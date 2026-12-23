@@ -1,50 +1,53 @@
 /* Sandwake's surface: bone-white engraving over the picture, and one sheet of worn metal. */
-:root { --bone: #f4e9d6; --ink: #2a1c12; --ember: #e2502a; --metal: #8d7a63; }
-#ui { position: fixed; inset: 0; pointer-events: none; color: var(--bone); font: 400 16px/1.35 Federo, serif; -webkit-user-select: none; user-select: none; overflow: hidden;
+:root { --bone: #f4e9d6; --ink: #2a1c12; --ember: #e2502a; }
+#ui { --mark: var(--bone); --edge: rgba(32, 20, 12, .6); --press: rgba(42, 26, 15, .3); --line: rgba(244, 233, 214, .55); }
+/* By day the desert is as bright as paper: then the marks are ink. */
+#ui.day { --mark: #2c1f15; --edge: rgba(255, 249, 238, .6); --press: rgba(255, 250, 240, .3); --line: rgba(44, 31, 21, .5); --ember: #c93712; }
+#ui { position: fixed; inset: 0; pointer-events: none; color: var(--mark); font: 400 16px/1.35 Federo, serif; -webkit-user-select: none; user-select: none; overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #ui p { margin: 0; }
 #ui button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; pointer-events: auto; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-#ui :focus-visible { outline: 2px solid var(--bone); outline-offset: 3px; }
+#ui :focus-visible { outline: 2px solid var(--mark); outline-offset: 3px; }
 
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: clamp(8px, 2.4vh, 18px);
-  padding: 0 24px clamp(18px, 7vh, 64px); pointer-events: auto; cursor: pointer; transition: opacity .7s ease; background: linear-gradient(0deg, rgba(38, 22, 12, .5), transparent 46%); }
+  padding: 0 24px clamp(18px, 7vh, 64px); pointer-events: auto; cursor: pointer; transition: opacity .7s ease; }
 .title.gone { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .7s ease, visibility 0s .7s; }
-.name { width: min(84vw, 96vh, 760px); height: auto; position: absolute; top: clamp(40px, 7vh, 84px); left: 50%; transform: translateX(-50%); overflow: visible; filter: drop-shadow(0 1px 10px rgba(70, 40, 22, .35)); }
-.name text { font: 400 112px Federo, serif; letter-spacing: 7px; fill: var(--bone); }
-#ui .go { font-size: clamp(24px, 6vh, 36px); line-height: 1; padding: .34em 1.5em .4em; border: 1.5px solid var(--bone); border-radius: 3px; position: relative; background: rgba(42, 26, 15, .28); }
+.name { width: min(84vw, 96vh, 760px); height: auto; position: absolute; top: clamp(40px, 7vh, 84px); left: 50%; transform: translateX(-50%); overflow: visible; filter: drop-shadow(0 1px 10px rgba(255, 249, 238, .0)); }
+.name text { font: 400 112px Federo, serif; letter-spacing: 7px; fill: var(--mark); }
+#ui .go { font-size: clamp(24px, 6vh, 36px); line-height: 1; padding: .34em 1.5em .4em; border: 1.5px solid var(--mark); border-radius: 3px; position: relative; background: var(--press); }
 /* Two rivets hold the plate. */
-.go::before, .go::after { content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--bone); }
+.go::before, .go::after { content: ""; position: absolute; top: 50%; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; background: var(--mark); }
 .go::before { left: 12px; } .go::after { right: 12px; }
-.how { max-width: 34em; font-size: clamp(14px, 2.6vh, 18px); text-wrap: balance; text-shadow: 0 1px 6px rgba(30, 16, 8, .6); }
+.how { max-width: 34em; font-size: clamp(14px, 2.6vh, 18px); text-wrap: balance; text-shadow: 0 1px 6px var(--edge); }
 .turn { display: none; font-size: 14px; opacity: .8; }
 
-.marks { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 12px; opacity: 0; transition: opacity .8s ease .4s; filter: drop-shadow(0 1px 2px rgba(40, 22, 10, .55)); }
+.marks { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 12px; opacity: 0; transition: opacity .8s ease .4s; filter: drop-shadow(0 1px 2px var(--edge)); }
 .marks.on { opacity: .94; }
 .num { width: 78px; font-family: B612, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .num b { font-weight: 400; font-size: 19px; letter-spacing: -.01em; } .num i { font: 400 13px Federo, serif; margin-left: 4px; opacity: .85; }
 .speed { text-align: right; }
 .wings { width: clamp(120px, 24vw, 216px); height: auto; display: block; margin-bottom: 7px; overflow: visible; }
 .wings path { fill: none; stroke-linecap: round; }
-.bed { stroke: var(--bone); stroke-width: 1; opacity: .4; }
-.fresh { stroke: var(--bone); stroke-width: 3; transition: stroke .3s; }
+.bed { stroke: var(--mark); stroke-width: 1; opacity: .4; }
+.fresh { stroke: var(--mark); stroke-width: 3; transition: stroke .3s; }
 .hot .fresh { stroke: var(--ember); } .hot .bed { stroke: var(--ember); opacity: .8; }
 .seized .bed { animation: seized .5s ease-in-out infinite alternate; }
 @keyframes seized { to { opacity: .2; stroke-width: 2.4; } }
-.hint { position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: clamp(17px, 3.2vh, 22px); opacity: 0; transition: opacity .45s; text-shadow: 0 1px 7px rgba(30, 16, 8, .75); }
+.hint { position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: clamp(17px, 3.2vh, 22px); opacity: 0; transition: opacity .45s; text-shadow: 0 1px 7px var(--edge); }
 .hint.on { opacity: 1; }
 
 .stick, .pull, .aim { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .25s; }
 .stick.on, .pull.on { opacity: .75; } .aim.on { opacity: .7; }
-.stick::before { content: ""; position: absolute; left: -64px; top: -64px; width: 126px; height: 126px; border: 1px solid var(--bone); border-radius: 50%; opacity: .55; }
-.knob { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; background: rgba(244, 233, 214, .34); border: 1.5px solid var(--bone); box-sizing: border-box; }
-.pull svg { position: absolute; left: -30px; top: -30px; width: 60px; height: 90px; fill: none; stroke: var(--bone); stroke-width: 1.5; stroke-linecap: round; }
-.pull.folded circle { fill: rgba(244, 233, 214, .34); } .pull.folded path { opacity: 0; }
-.aim::before { content: ""; position: absolute; left: -5px; top: -5px; width: 8px; height: 8px; border: 1.5px solid var(--bone); border-radius: 50%; }
+.stick::before { content: ""; position: absolute; left: -64px; top: -64px; width: 126px; height: 126px; border: 1px solid var(--mark); border-radius: 50%; opacity: .55; }
+.knob { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; background: var(--press); border: 1.5px solid var(--mark); box-sizing: border-box; }
+.pull svg { position: absolute; left: -30px; top: -30px; width: 60px; height: 90px; fill: none; stroke: var(--mark); stroke-width: 1.5; stroke-linecap: round; }
+.pull.folded circle { fill: var(--press); } .pull.folded path { opacity: 0; }
+.aim::before { content: ""; position: absolute; left: -5px; top: -5px; width: 8px; height: 8px; border: 1.5px solid var(--mark); border-radius: 50%; }
 #ui[data-source="touch"] .aim { display: none; }
 
 .corner { position: absolute; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); display: flex; gap: 8px; }
-#ui .tag { font-size: 15px; line-height: 1; min-height: 36px; padding: 0 13px 1px; border: 1px solid rgba(244, 233, 214, .55); border-radius: 3px; background: rgba(42, 26, 15, .3); }
-#ui .tag:active { background: rgba(42, 26, 15, .6); }
+#ui .tag { font-size: 15px; line-height: 1; min-height: 36px; padding: 0 13px 1px; border: 1px solid var(--line); border-radius: 3px; background: var(--press); }
+#ui .tag:active { background: var(--line); }
 
 .sheet { position: absolute; left: calc(10px + env(safe-area-inset-left)); top: calc(56px + env(safe-area-inset-top)); width: min(370px, calc(100% - 20px)); max-height: calc(100% - 66px); box-sizing: border-box; overflow: auto; overscroll-behavior: contain; pointer-events: auto; color: var(--ink);
   padding: 14px 16px; border-radius: 5px; background: repeating-linear-gradient(91deg, rgba(255, 244, 222, .05) 0 1px, transparent 1px 3px), linear-gradient(160deg, #c9b698, #ab9679 60%, #bba688);
@@ -62,7 +65,7 @@
 .foot { display: flex; flex-wrap: wrap; gap: 8px; }
 #ui .foot .tag { border-color: var(--ink); background: none; } #ui .foot .strong { background: var(--ink); color: var(--bone); margin-left: auto; }
 
-.veil { position: absolute; inset: 0; background: #cda77c; opacity: 0; }
+.veil { position: absolute; inset: 0; background: #cbb99c; opacity: 0; }
 .note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(30em, 86vw); text-align: center; font-size: 20px; pointer-events: auto; }
 .note[hidden] { display: none; }
 
@@ -74,20 +77,20 @@
 @media (prefers-reduced-motion: reduce) { .seized .bed { animation: none; opacity: .9; } }
 
 /* The leg: storm, you, goal on one line. */
-.leash { position: absolute; left: 50%; top: calc(22px + env(safe-area-inset-top)); width: min(44vw, 420px); height: 2px; transform: translateX(-50%); opacity: 0; transition: opacity .8s; filter: drop-shadow(0 1px 2px rgba(40, 22, 10, .55)); }
+.leash { position: absolute; left: 50%; top: calc(22px + env(safe-area-inset-top)); width: min(44vw, 420px); height: 2px; transform: translateX(-50%); opacity: 0; transition: opacity .8s; filter: drop-shadow(0 1px 2px var(--edge)); }
 .leash.on { opacity: .92; }
-.leash .way { position: absolute; right: 0; top: 0; height: 1px; background: var(--bone); opacity: .55; }
-.leash .wall { position: absolute; left: 0; top: -3px; height: 7px; min-width: 4px; border-radius: 1px 4px 4px 1px; background: linear-gradient(90deg, rgba(48, 28, 16, .25), #3b2416 70%, #6d4126); }
+.leash .way { position: absolute; right: 0; top: 0; height: 1px; background: var(--mark); opacity: .55; }
+.leash .wall { position: absolute; left: 0; top: -3px; height: 7px; min-width: 4px; border-radius: 1px 4px 4px 1px; background: linear-gradient(90deg, rgba(70, 42, 26, .2), #6d4126 75%, #54301b); }
 .leash.near .wall { background: linear-gradient(90deg, rgba(120, 40, 18, .4), var(--ember)); }
-.leash svg { position: absolute; fill: none; stroke: var(--bone); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.leash svg { position: absolute; fill: none; stroke: var(--mark); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .leash .me { width: 24px; height: 12px; margin-left: -12px; top: -7px; }
 .leash .end { width: 16px; height: 14px; right: -9px; top: -8px; }
-.goal { position: absolute; transform: translate(-50%, -100%); text-align: center; font: 13px/1.1 B612, sans-serif; opacity: 0; transition: opacity .6s; filter: drop-shadow(0 1px 2px rgba(40, 22, 10, .6)); white-space: nowrap; }
+.goal { position: absolute; transform: translate(-50%, -100%); text-align: center; font: 13px/1.1 B612, sans-serif; opacity: 0; transition: opacity .6s; filter: drop-shadow(0 1px 2px var(--edge)); white-space: nowrap; }
 .goal.on { opacity: .9; }
-.goal svg { display: block; width: 20px; height: 8px; margin: 3px auto 0; fill: none; stroke: var(--bone); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.goal svg { display: block; width: 20px; height: 8px; margin: 3px auto 0; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .goal.aside { transform: translate(-100%, -50%); } .goal.aside.left { transform: translate(0, -50%); }
 .goal.aside svg { transform: rotate(-90deg); margin: 6px 0 0 auto; } .goal.aside.left svg { transform: rotate(90deg); margin: 6px auto 0 0; }
-.times { position: absolute; left: 50%; top: calc(34px + env(safe-area-inset-top)); transform: translateX(-50%) scale(calc(1 + .35 * var(--k, 0))); transform-origin: 50% 0; font: 21px/1.2 Federo, serif; opacity: 0; transition: opacity .5s, color .4s; text-shadow: 0 1px 6px rgba(30, 16, 8, .7); }
+.times { position: absolute; left: 50%; top: calc(34px + env(safe-area-inset-top)); transform: translateX(-50%) scale(calc(1 + .35 * var(--k, 0))); transform-origin: 50% 0; font: 21px/1.2 Federo, serif; opacity: 0; transition: opacity .5s, color .4s; text-shadow: 0 1px 6px var(--edge); }
 .times.on { opacity: .72; } .times.on.up { opacity: 1; }
 #ui.plated .hint, #ui.plated .aim { opacity: 0; }
 /* The result: an engraved plate, screwed on for a moment. */

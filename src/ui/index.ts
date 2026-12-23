@@ -29,6 +29,8 @@ export interface Ui {
   frame(f: Flight, input: Input, dt: number, info: string): void;
   /** Covers the picture in the colour of sand, 0 to 1. */
   veil(v: number): void;
+  /** Dark marks on the bright desert by day, bone-white ones at night. */
+  ink(day: boolean): void;
   /** The browser took the picture away, or gave it back. */
   lost(on: boolean): void;
 }
@@ -77,12 +79,13 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
   root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note);
 
-  let started = false, open = false;
+  let started = false, open = false, inked = false;
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {},
     get sheetOpen() { return open; },
     start() { started = true; title.classList.add("gone"); marks.classList.add("on"); go.blur(); },
     veil(v) { veil.style.opacity = String(v); },
+    ink(day) { if (day !== inked) { inked = day; root.classList.toggle("day", day); } },
     lost(on) { note.textContent = T.lost; note.hidden = !on; veil.style.opacity = on ? "1" : "0"; },
     frame,
   };

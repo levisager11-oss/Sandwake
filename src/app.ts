@@ -26,9 +26,9 @@ const STEP = 1 / 120;
 /** A picture that took longer than this is not caught up with: better a slow moment than a leap. */
 const LONGEST = 0.1;
 /** Where the first flight begins. */
-const START = { x: -3000, z: 5200 };
+const START = { x: 1026, z: -1348 };
 /** On the title: how far the view is turned away from the sun, and the aircraft from the view (radians). */
-const ACROSS = 1.95, ASIDE = 0.75;
+const ACROSS = 1.2, ASIDE = 0.75;
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -196,7 +196,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       ui.veil(smooth(0.62, 1.0, fell) * (1 - smooth(1.1, 1.75, fell)));
       if (fell > 1.75) fell = -1;
     }
-    stage.time = later(stage.time, dt);
+    if (flying) stage.time = later(stage.time, dt);
+    ui.ink(stage.time > 6.4 && stage.time < 17.9);
     owed += dt;
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 

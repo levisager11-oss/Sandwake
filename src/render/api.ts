@@ -7,6 +7,7 @@ import type { Color, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer 
 import type { Flight } from "../flight/flight";
 import type { Pose } from "../core/types";
 import type { Rock } from "../world/rocks";
+import type { Storm } from "../world/storm";
 
 /** The light at the moment, for everything that is lit by its own shader (dust, trails). */
 export interface Light {
@@ -50,6 +51,18 @@ export interface AircraftModel {
 }
 
 export type { Flight, Pose };
+
+/** The storm's wall as one sees it, from the horizon until one is inside it. */
+export interface StormModel {
+  /** In the scene's space (see Stage.origin). */
+  group: Object3D;
+  /**
+   * `storm` as in world/storm.ts, or null when there is none. `inside`: how deep the aircraft is in
+   * it, 0 to 1. `ahead`: metres before the wall. `x`, `z`: where the eye is in the world.
+   */
+  update(storm: Storm | null, ahead: number, inside: number, x: number, y: number, z: number, origin: { x: number; z: number }, t: number, dt: number): void;
+  dispose(): void;
+}
 
 /** The rock islands, wrecks and landing tables around the aircraft. */
 export interface RocksModel {
