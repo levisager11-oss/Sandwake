@@ -12,3 +12,6 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **Music:** the quiet piece begins half a minute into a calm flight and after every landing, then there
   is more than a minute of silence. The string piece comes when the storm is closer than about 500 m.
 - **Thunder** follows the flash as late as the storm is far away.
+- **Havens and journey** (behind `?journey` until the havens can be seen): 58 names, three tempers,
+  eight kinds of cargo, eight small improvements. The first haven is simply the next one on the way.
+  A quarter of the damage is repaired at every haven, the rest only if one chooses the repair.
