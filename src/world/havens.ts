@@ -1,0 +1,95 @@
+// The havens in the dune sea: where they are, what they are called, and what they are like.
+// Always the same, like the rocks they lean on.
+import { height } from "./dunes";
+import { rand2 } from "./noise";
+import { islandIn, islandsNear, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
+
+export type Temper = "warm" | "cold" | "left";
+export type Lack = "letters" | "seeds" | "water" | "ore" | "glass" | "medicine" | "cloth" | "oil";
+export interface Haven {
+  /** Its square in the net; two whole numbers name a haven for good. */
+  i: number; j: number;
+  x: number; z: number;
+  name: string; temper: Temper; lacks: Lack;
+  /** Where one lands. */
+  table: Rock;
+  /** The rock it leans on, and the direction from the table to its wall. */
+  rock: Island | null; wall: number;
+}
+
+/** One haven at most in each square of this size (m). */
+export const NET = 10800;
+const NAMES = ["Ashkeld", "Morrun", "Ilvane", "Ossen", "Karrow", "Yshel", "Varrak", "Oremund", "Lissane", "Hollin", "Brack", "Ennor", "Quill", "Sarrow", "Thaddel", "Umbrin", "Weyra", "Zephane", "Korr", "Maldis", "Nerrin", "Ophar", "Pellan", "Rusk", "Selm", "Torvane", "Uldar", "Vesk", "Wend", "Yarrol", "Aldane", "Berrick", "Corveth", "Dessa", "Eskel", "Fennar", "Gorrim", "Hesk", "Imber", "Jorrin", "Keth", "Lorn", "Mirrow", "Nauth", "Orrel", "Perrin", "Quenna", "Rhost", "Sevrin", "Tamsel", "Ulm Tarr", "Vannic", "Wrenna", "Yldan", "Zarrel", "Old Ketter", "Two Lamps", "Last Water"];
+const LACKS: Lack[] = ["letters", "seeds", "water", "ore", "glass", "medicine", "cloth", "oil"];
+const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
+
+/** Open sand close to a wall: near enough for stairs and ropes, with free air on the other side. */
+function besideWall(is: Island): { x: number; z: number; wall: number } | null {
+  let best: { x: number; z: number; wall: number; bad: number } | null = null;
+  for (let k = 0; k < 24; k++) {
+    const a = k / 24 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    // From outside towards the rock until the wall is close.
+    for (let d = is.size * 1.7 + 160; d > 60; d -= 14) {
+      const x = Math.round(is.x + c * d), z = Math.round(is.z + s * d), y = height(x, z) + 26;
+      if (nearest(x, y, z, near).d > 74) continue;
+      if (near.d < 40) break;
+      let rough = 0;
+      for (let q = 0; q < 8; q++) rough = Math.max(rough, height(x + Math.cos(q * Math.PI / 4) * 80, z + Math.sin(q * Math.PI / 4) * 80) - height(x, z));
+      // Free air for the approach, away from the wall.
+      const wx = near.nx, wz = near.nz, l = Math.hypot(wx, wz) || 1;
+      let tight = 0;
+      for (const far of [150, 300, 480]) { nearest(x + wx / l * far, y + far * 0.12, z + wz / l * far, near); tight += Math.max(0, 70 - near.d); }
+      const bad = rough + tight * 1.5;
+      if (!best || bad < best.bad) best = { x, z, wall: Math.atan2(-wx, wz), bad };
+      break;
+    }
+  }
+  return best && best.bad < 160 ? best : null;
+}
+
+function build(i: number, j: number): Haven | null {
+  if (rand2(i, j, 101) > 0.9) return null;
+  const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
+  // The rocks of the middle of the square, in an order of their own.
+  const rocks: Island[] = [], n = Math.floor(NET * 0.36 / ROCKS);
+  for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const is = islandIn(Math.floor(mx / ROCKS) + a, Math.floor(mz / ROCKS) + b); if (is?.kind === "cliff") rocks.push(is); }
+  rocks.sort((a, b) => rand2(Math.round(a.x), Math.round(a.z), 102) - rand2(Math.round(b.x), Math.round(b.z), 102));
+  let spot: { x: number; z: number; wall: number } | null = null, rock: Island | null = null;
+  for (const is of rocks) { spot = besideWall(is); if (spot) { rock = is; break; } }
+  if (!spot) return null;
+  const t = rand2(i, j, 104);
+  // The same name must not stand next to itself: neighbours take steps that never meet.
+  const name = NAMES[((i * 7 + j * 19) % NAMES.length + NAMES.length) % NAMES.length];
+  return {
+    i, j, x: spot.x, z: spot.z, name, temper: t < 0.42 ? "warm" : t < 0.74 ? "cold" : "left",
+    lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: table(spot.x, spot.z), rock, wall: spot.wall,
+  };
+}
+
+const kept = new Map<string, Haven | null>();
+export function havenIn(i: number, j: number): Haven | null {
+  const key = i + "," + j;
+  let h = kept.get(key);
+  if (h === undefined) { if (kept.size > 200) kept.delete(kept.keys().next().value!); kept.set(key, h = build(i, j)); }
+  return h;
+}
+/** All havens within `far` metres, the nearest first. */
+export function havensNear(x: number, z: number, far: number): Haven[] {
+  const out: Haven[] = [];
+  for (let i = Math.floor((x - far) / NET); i <= Math.floor((x + far) / NET); i++) for (let j = Math.floor((z - far) / NET); j <= Math.floor((z + far) / NET); j++) {
+    const h = havenIn(i, j);
+    if (h && Math.hypot(h.x - x, h.z - z) <= far) out.push(h);
+  }
+  return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
+}
+/** How much rock lies along a way: 0 open sand, 1 full of it. */
+export function rockOn(ax: number, az: number, bx: number, bz: number): number {
+  const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+  let much = 0;
+  for (const is of islandsNear((ax + bx) / 2, (az + bz) / 2, l / 2 + 900)) {
+    if (is.kind === "wreck") continue;
+    const along = (is.x - ax) * ux + (is.z - az) * uz, off = Math.abs((is.x - ax) * uz - (is.z - az) * ux);
+    if (along > 500 && along < l - 500) much += Math.max(0, 1 - Math.max(0, off - is.size) / 420) * (is.kind === "needles" ? 1 : 0.7);
+  }
+  return Math.min(1, much / (l / 3600));
+}

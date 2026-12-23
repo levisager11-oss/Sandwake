@@ -35,7 +35,7 @@ export function createTrails(light: Light): Trails {
         float far = length(eye);
         vec3 wide = normalize(cross(aAlong, eye) + 1e-5);
         // Never thinner than about a pixel, or it would come and go.
-        vec3 p = position + wide * aLook.x * max(0.055, far * 0.0011);
+        vec3 p = position + wide * aLook.x * max(0.075, far * 0.0015);
         vSide = aLook.x; vA = aLook.y * smoothstep(3.0, 11.0, far);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
@@ -62,7 +62,7 @@ export function createTrails(light: Light): Trails {
     update(f, tips, body, origin, dimmed, t) {
       const speed = Math.hypot(f.vx, f.vy, f.vz), wide = 1 - f.fold;
       // Hard pulls, best seen when fast; a beat tears the air too.
-      strong = f.crashed || f.onSand ? 0 : wide * (smooth(1.9, 4.2, Math.abs(f.load)) * smooth(28, 48, speed) + 0.35 * f.power * smooth(0.02, 0.2, f.phase) * smooth(0.5, 0.34, f.phase));
+      strong = f.crashed || f.onSand ? 0 : wide * (smooth(1.6, 3.3, Math.abs(f.load)) * smooth(26, 44, speed) + 0.35 * f.power * smooth(0.02, 0.2, f.phase) * smooth(0.5, 0.34, f.phase));
       const was = (head + POINTS - 1) % POINTS;
       for (let w = 0; w < 2; w++) {
         at.copy(w ? tips.right : tips.left).applyMatrix4(body.matrixWorld);
@@ -84,7 +84,7 @@ export function createTrails(light: Light): Trails {
           const q = v + side;
           P[q * 3] = px[k] - origin.x; P[q * 3 + 1] = py[k]; P[q * 3 + 2] = pz[k] - origin.z;
           A[q * 3] = px[k] - px[n]; A[q * 3 + 1] = py[k] - py[n]; A[q * 3 + 2] = pz[k] - pz[n];
-          L[q * 2] = side * 2 - 1; L[q * 2 + 1] = 0.5 * life;
+          L[q * 2] = side * 2 - 1; L[q * 2 + 1] = 0.85 * life;
         }
       }
       mesh.visible = any > 0.01;

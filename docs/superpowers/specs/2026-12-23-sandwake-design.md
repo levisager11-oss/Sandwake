@@ -222,3 +222,31 @@ turning stay. ElevenLabs may be used sensibly for a few recordings and one or tw
 Music: **lonely and beautiful**, a few winds and strings, much silence. Havens: **each one
 different**, some warm, some cold or half abandoned. Open decisions are taken and written down in
 [the list for the owner](../../decisions.md).
+
+## Step 3 in detail
+
+The frame is the owner's ("A run" above, and "each haven different"). What follows are calls, made
+at night, and can be changed.
+
+**Havens** stand in a loose net, 7 to 16 km apart, each at the foot of a rock massif: a landing table,
+and beside it what people have cut into the wall. Every haven has a name, a temper (**warm**, **cold**
+or **half abandoned**) and something it lacks. They are always in the same place.
+
+**Arriving.** The plate with the result as now, with the delivered cargo. Then two quick choices:
+
+1. **One of three** for the aircraft, for this run only: usually three improvements; when the hull is
+   badly worn, one of them is a full repair. (A little is repaired at every haven anyway.)
+2. **The next leg on the map**: an engraved plate with the havens within reach, two or three of them
+   offered. Each shows its distance, how much rock lies on the way, and the cargo that goes there.
+
+Then a beat of the wings, and off. Nobody has to read more than a few words.
+
+**Cargo** is what the next haven lacks. It changes the flight a little and is worth points, times how
+well it arrived: *light* (letters, seeds), *heavy* (water, ore: the Heron climbs worse), *fragile*
+(glass, medicine: hard touches spoil it), *urgent* (worth more the farther the storm is behind).
+
+**Improvements** are small and can be felt: the wings tire more slowly, a second skin, a tighter turn,
+a better glide, softer landings, longer hands on the storm's edge. Never raw power.
+
+**Harder far out**: the storm keeps its pace, but it stands closer at every start; gusts grow; the
+short ways lead through more rock.

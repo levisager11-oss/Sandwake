@@ -1,0 +1,98 @@
+// A journey from haven to haven: what is carried, what has been improved, and what one can choose
+// between two legs. Only for this run; nothing in here makes the next run easier.
+import type { Spec } from "../flight/spec";
+import { havensNear, rockOn, type Haven, type Lack } from "../world/havens";
+import { rand2 } from "../world/noise";
+
+export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
+export interface Cargo { what: Lack; kind: CargoKind; worth: number; /** How well it still is, 0 to 1. */ state: number }
+export const KIND: Record<Lack, CargoKind> = { letters: "light", seeds: "light", water: "heavy", ore: "heavy", glass: "fragile", medicine: "urgent", cloth: "light", oil: "heavy" };
+
+export type GainId = "oil" | "skin" | "rudder" | "span" | "legs" | "edge" | "lungs" | "charm";
+/** Small, and each one can be felt: `times` how often it can be taken. */
+export const GAINS: Record<GainId, { times: number; change(s: Spec): void }> = {
+  /** The wings tire more slowly. */
+  oil: { times: 2, change: (s) => { s.tire *= 0.85; } },
+  /** They cool down faster in a glide. */
+  lungs: { times: 2, change: (s) => { s.coolGlide *= 1.3; s.coolFold *= 1.2; } },
+  /** It turns more tightly. */
+  rudder: { times: 2, change: (s) => { s.turn *= 1.08; s.rollQuick *= 1.08; } },
+  /** It loses less height gliding. */
+  span: { times: 2, change: (s) => { s.dragLift *= 0.86; s.drag *= 0.93; } },
+  /** It stands harder landings. */
+  legs: { times: 1, change: (s) => { s.crash *= 1.3; } },
+  // These three are felt outside the flight model.
+  skin: { times: 2, change: () => {} }, edge: { times: 1, change: () => {} }, charm: { times: 1, change: () => {} },
+};
+
+/** One of the three things a haven offers for the aircraft. */
+export type Choice = { type: "gain"; id: GainId } | { type: "repair" };
+export interface Way { to: Haven; far: number; rock: number; cargo: Cargo }
+
+export interface Journey {
+  seed: number;
+  at: Haven | null;
+  /** Legs flown, points in all, what is on board, and what has been improved. */
+  legs: number; points: number; cargo: Cargo | null; gains: GainId[];
+  hull: number;
+}
+export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1 });
+
+/** The aircraft as it is on this journey. Heavy cargo pulls at the wings. */
+export function fitted(base: Spec, j: Journey): Spec {
+  const s = { ...base };
+  for (const id of j.gains) GAINS[id].change(s);
+  if (j.cargo?.kind === "heavy") { s.power *= 0.9; s.stall *= 1.06; s.dragLift *= 1.12; }
+  return s;
+}
+const count = (j: Journey, id: GainId): number => j.gains.filter((g) => g === id).length;
+/** How much harm a blow does, and how long one lasts in the storm. */
+export const toughness = (j: Journey): number => 1 + 0.3 * count(j, "skin");
+/** How much faster daring counts. */
+export const daring = (j: Journey): number => 1 + 0.25 * count(j, "charm");
+/** How much better the storm's edge carries. */
+export const surfing = (j: Journey): number => 1 + 0.5 * count(j, "edge");
+
+/** Three different things for the aircraft; a full repair among them when it is badly worn. */
+export function choices(j: Journey): Choice[] {
+  const every = Object.keys(GAINS) as GainId[], luck = (id: GainId): number => rand2(j.legs, every.indexOf(id), j.seed);
+  const ids = every.filter((id) => count(j, id) < GAINS[id].times).sort((a, b) => luck(a) - luck(b));
+  const out: Choice[] = ids.slice(0, 3).map((id) => ({ type: "gain", id }));
+  if (j.hull < 0.62) out[Math.min(1, out.length)] = { type: "repair" };
+  return out;
+}
+export function take(j: Journey, c: Choice): void { if (c.type === "repair") j.hull = 1; else j.gains.push(c.id); }
+
+const cargoFor = (to: Haven, far: number, rock: number): Cargo => {
+  const kind = KIND[to.lacks], base = far / 1000 * (55 + 70 * rock);
+  return { what: to.lacks, kind, worth: Math.round(base * (kind === "light" ? 0.8 : kind === "urgent" ? 1 : 1.35) / 10) * 10, state: 1 };
+};
+
+/** Two or three havens to go on to: not back into the storm, and different enough to choose from. */
+export function ways(j: Journey, x: number, z: number, stormHeading: number): Way[] {
+  const from = j.at, all: Way[] = [];
+  for (const wide of [1.15, 1.6, 2.2]) {
+    all.length = 0;
+    for (const to of havensNear(x, z, 19000)) {
+      const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - stormHeading), Math.cos(a - stormHeading)));
+      if (to === from || far < 5200 || off > wide) continue;
+      const rock = rockOn(x, z, to.x, to.z);
+      all.push({ to, far, rock, cargo: cargoFor(to, far, rock) });
+    }
+    if (all.length >= 2) break;
+  }
+  if (all.length <= 3) return all;
+  // The nearest, the farthest, and the one with the most rock between: three kinds of courage.
+  const near = all[0], long = all[all.length - 1], rest = all.slice(1, -1).sort((a, b) => b.rock - a.rock);
+  return [near, rest[0], long];
+}
+
+/** How close the storm stands at the start of a leg (m): a little closer every time. */
+export const gap = (legs: number, won: number): number => Math.max(380, Math.min(1500, 780 - 45 * legs + 0.35 * Math.max(0, won - 600)));
+/** How much rougher the air is far out. */
+export const rough = (legs: number): number => Math.min(2.2, 1 + 0.13 * legs);
+
+/** A hard touch or the storm at work on what is on board. */
+export function shake(c: Cargo, harm: number): void { c.state = Math.max(0, c.state - harm * (c.kind === "fragile" ? 2.2 : 0.5)); }
+/** What it brings: its worth, by its state, and for urgent things by the lead before the storm (m). */
+export const pays = (c: Cargo, lead: number): number => Math.round(c.worth * c.state * (c.kind === "urgent" ? 0.5 + Math.min(1.5, lead / 1400) : 1));
