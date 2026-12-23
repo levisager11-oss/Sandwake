@@ -142,16 +142,16 @@ export function createDust(light: Light): Dust {
       void main() {
         float up = fract(aSeed.x + uT * (0.018 + 0.012 * aSeed.y));
         float y = up * up * 300.0 + 3.0;
-        float r = aFoot.w * (0.07 + 0.42 * up) * (0.45 + 0.75 * aSeed.z);
+        float r = aFoot.w * (0.26 + 0.34 * up) * (0.25 + 0.95 * aSeed.z);
         float a = aSeed.y * 6.283 + uT * (1.5 - 1.1 * up);
         vec3 p = aFoot.xyz + uLean * y + vec3(cos(a) * r, 0.0, sin(a) * r);
         vec4 mv = viewMatrix * vec4(p, 1.0);
-        float size = 7.0 + 30.0 * up;
+        float size = 15.0 + 38.0 * up;
         mv.xy += position.xy * vec2(size * 0.8, size * 1.35);
         vAt = position.xy; vEye = normalize(cameraPosition - p);
         float far = length(mv.xyz);
         // Thick enough to see from far away, gone when you are inside it.
-        vA = 0.15 * smoothstep(0.0, 0.06, up) * smoothstep(1.0, 0.45, up) * exp(-far / 2600.0) * smoothstep(30.0, 220.0, far) * step(0.5, aFoot.w);
+        vA = 0.075 * smoothstep(0.0, 0.12, up) * smoothstep(1.0, 0.35, up) * exp(-far / 2600.0) * smoothstep(30.0, 220.0, far) * step(0.5, aFoot.w);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
