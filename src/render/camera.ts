@@ -11,6 +11,8 @@ export interface Chase extends Shake {
   x: number; y: number; z: number;
   /** Where it looks (radians, as for the aircraft) and how far it leans. */
   heading: number; pitch: number; roll: number;
+  /** The pitch the picture is taken with. */
+  look: number;
   /** Vertical field of view in degrees. */
   fov: number;
   /** Farther away or nearer, 1 is normal. */
@@ -41,13 +43,13 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, fov: 62, distance: 1, calm: false,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, calm: false,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     reset(f) {
       lx = ly = lz = mx = my = mz = 0; shake = 0; lift = 0;
       vx = f.vx; vy = f.vy; vz = f.vz;
-      far = 16; c.heading = f.heading; c.pitch = aimPitch(f); c.roll = 0;
+      far = 16; c.heading = f.heading; c.pitch = aimPitch(f); c.look = c.pitch; c.roll = 0;
     },
 
     update(f, world, aspect, dt) {
@@ -77,10 +79,13 @@ export function createChase(): Chase {
       // Close to the sand it comes down as well, so that the ground rushes by.
       lift += (3.1 + 1.1 * smooth(30, 110, speed) - 1.1 * smooth(14, 3, f.above) * smooth(20, 40, speed) - lift) * ease(2.2);
 
+      // It looks a little below the way it flies, so that the aircraft sits near the middle.
       const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), sh = Math.sin(c.heading), ch = Math.cos(c.heading);
       c.x = f.x - lx - sh * cp * far - sh * -sp * lift * c.distance;
       c.y = f.y - ly - sp * far + cp * lift * c.distance;
       c.z = f.z - lz + ch * cp * far + ch * -sp * lift * c.distance;
+
+      c.look = c.pitch - 0.085;
 
       // Never into the sand, neither here nor halfway to the aircraft.
       const here = world.ground(c.x, c.z) + CLEAR;

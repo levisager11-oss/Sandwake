@@ -34,15 +34,18 @@ export interface Ui {
 /** One wing of the strain mark: its leading edge from the shoulder to the tip. */
 const WING = "M4 15 C 18 5, 34 2, 50 5 C 66 8, 84 9, 104 16";
 
+/** Only builds for testing can be tuned and looked into. */
+export const TESTING = import.meta.env.MODE !== "release";
+
 export function createUi(root: HTMLElement, s: Settings): Ui {
   // --- Title -----------------------------------------------------------------------------------
   const title = el("div", "title");
-  // The name, cut through by the wind: the lower part has drifted a little.
+  // The name, with the line of a dune drawn through it by the wind.
   title.innerHTML = `<svg class="name" viewBox="0 0 640 132" role="img" aria-label="Sandwake"><defs>
-    <clipPath id="over"><path d="M0 -20H640V62C520 40 430 92 300 78S90 60 0 88Z"/></clipPath>
-    <clipPath id="under"><path d="M0 93C90 65 170 97 300 83S520 45 640 67V160H0Z"/></clipPath></defs>
+    <clipPath id="over"><path d="M0 -20H640V80C560 74 470 44 384 44C300 58 190 86 0 88Z"/></clipPath>
+    <clipPath id="under"><path d="M0 91.5C190 89.5 300 62 384 48C470 48 560 78 640 84V160H0Z"/></clipPath></defs>
     <g clip-path="url(#over)"><text x="320" y="104" text-anchor="middle">SANDWAKE</text></g>
-    <g clip-path="url(#under)"><text x="329" y="104" text-anchor="middle">SANDWAKE</text></g></svg>`;
+    <g clip-path="url(#under)"><text x="324" y="104" text-anchor="middle">SANDWAKE</text></g></svg>`;
   const go = el("button", "go", T.start);
   const how = el("p", "how");
   const turn = el("p", "turn", T.turn);
@@ -66,7 +69,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   // --- Corner and sheet ------------------------------------------------------------------------
   const corner = el("div", "corner");
   const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag");
-  corner.append(tuneBtn, soundBtn);
+  if (TESTING) corner.append(tuneBtn);
+  corner.append(soundBtn);
   const sheet = el("form", "sheet"); sheet.hidden = true;
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
   root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note);
@@ -116,7 +120,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) for (const p of setters) p(); };
   tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });
   close.addEventListener("click", () => show(false));
-  addEventListener("keydown", (e) => { if (e.code === "Escape") show(!open && started); });
+  addEventListener("keydown", (e) => { if (TESTING && e.code === "Escape") show(!open && started); });
   reset.addEventListener("click", () => { const n = fresh(); Object.assign(s.tuning, n.tuning); s.distance = n.distance; s.hour = n.hour; for (const p of setters) p(); ui.onChange(); });
   let last = "";
   copy.addEventListener("click", () => {

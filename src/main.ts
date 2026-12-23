@@ -1,4 +1,5 @@
 import { createApp } from "./app";
+import { TESTING } from "./ui";
 import { lang, T } from "./ui/texts";
 
 document.documentElement.lang = lang;
@@ -8,7 +9,7 @@ function start(): void {
   try {
     const app = createApp(canvas, root);
     // Test builds can be looked into from outside.
-    if (import.meta.env.MODE !== "release") (window as unknown as { sandwake: unknown }).sandwake = app;
+    if (TESTING) (window as unknown as { sandwake: unknown }).sandwake = app;
     app.frame(0);
     app.go();
     // Two pictures later everything is on the graphics card, and the curtain can open.

@@ -103,7 +103,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const cam = stage.camera;
     eye.set(chase.x, chase.y, chase.z);
     cam.rotation.order = "YXZ";
-    cam.rotation.set(chase.pitch + chase.shakeY, -chase.heading + chase.shakeX, -chase.roll + chase.shakeR);
+    cam.rotation.set(chase.look + chase.shakeY, -chase.heading + chase.shakeX, -chase.roll + chase.shakeR);
     turn.setFromEuler(cam.rotation);
     let fov = chase.fov;
 

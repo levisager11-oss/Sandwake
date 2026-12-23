@@ -26,7 +26,12 @@ function build(): Rig {
   const out = ctx.createGain(); out.gain.value = 0;
   const press = ctx.createDynamicsCompressor();
   press.threshold.value = -16; press.ratio.value = 5; press.attack.value = 0.004; press.release.value = 0.22;
-  out.connect(press).connect(ctx.destination);
+  // Nothing below what a small speaker can move, and never louder than full.
+  const low = ctx.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 42; low.Q.value = 0.6;
+  const wall = ctx.createDynamicsCompressor();
+  wall.threshold.value = -7; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = 0.001; wall.release.value = 0.09;
+  const end = ctx.createGain(); end.gain.value = 0.72;
+  out.connect(low).connect(press).connect(wall).connect(end).connect(ctx.destination);
 
   // Six seconds of soft noise (more low than high), joined so that the loop cannot be heard.
   const len = ctx.sampleRate * 6, join = Math.floor(ctx.sampleRate * 0.4), hiss = ctx.createBuffer(1, len, ctx.sampleRate), d = hiss.getChannelData(0);
@@ -95,9 +100,9 @@ export function createSound(): Sound {
         const p = e.power;
         // The arm loads up, the skin catches the air, and the whole frame takes the blow.
         knock(r, 0.028 * p, 148 + Math.random() * 10, 0.09);
-        puff(r, 0.95 * p, 110, 430, 95, 0.36, 0.9);
-        thump(r, 0.5 * p, 74, 34, 0.24, 0.025);
-        puff(r, 0.16 * p, 700, 1900, 800, 0.09, 1.4, 0.2);
+        puff(r, 1.25 * p, 120, 460, 100, 0.36, 0.9);
+        thump(r, 0.55 * p, 96, 46, 0.24, 0.025);
+        puff(r, 0.3 * p, 700, 1900, 800, 0.09, 1.4, 0.2);
         puff(r, 0.26 * p, 160, 260, 140, 0.24, 1.1, 0.24);
       } else if (e.type === "seize") { knock(r, 0.2, 92, 0.5); knock(r, 0.13, 61, 0.7, 0.09); puff(r, 0.5, 420, 180, 70, 0.8, 2.2); }
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
@@ -111,14 +116,14 @@ export function createSound(): Sound {
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
       const v = f.crashed ? 0 : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
-      to(r.air.gain, 0.12 + 0.55 * Math.min(1.6, k * k) + 0.2 * pull);
+      to(r.air.gain, 0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull);
       to(r.airTone.frequency, 170 + 330 * k + 260 * pull);
-      to(r.rush.gain, 0.05 * k + 0.26 * k * k * (0.6 + 0.4 * f.fold) + 0.12 * pull);
+      to(r.rush.gain, 0.03 * k + 0.1 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull);
       to(r.rushTone.frequency, 420 + 760 * k);
-      to(r.howl.gain, 0.55 * dive + 0.1 * pull * smooth(50, 90, v));
+      to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
       to(r.howlTone.frequency, 260 + 5.2 * v);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
-      to(r.frame.gain, 0.5 * f.stalled + 0.35 * f.power);
+      to(r.frame.gain, 0.4 * f.stalled + 0.12 * f.power);
 
       // Wood, leather and cable under load: small dry cracks, denser the harder the pull.
       const stress = clamp(0.75 * pull + 0.85 * smooth(0.6, 1, f.strain) + (f.seized ? 0.4 : 0) + 0.3 * smooth(95, 125, v), 0, 1.4);
