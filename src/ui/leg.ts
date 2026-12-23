@@ -1,6 +1,7 @@
 // What a leg needs to be seen: one thin line on which the storm follows you to the goal, a small
 // mark where the goal lies, what every metre counts, and the plate with the result.
 import type { Run } from "../run/run";
+import type { Lack } from "../world/havens";
 import { T } from "./texts";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
@@ -15,7 +16,8 @@ const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.k
 export interface LegUi {
   /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera. */
   frame(run: Run | null, x: number, y: number, front: boolean): void;
-  result(run: Run, total: number, record: number): void;
+  /** `haven`: where one has arrived, what was on board, and what it brought. */
+  result(run: Run, total: number, record: number, haven?: { place: string; what: Lack; brought: number }): void;
   hide(): void;
 }
 
@@ -66,13 +68,14 @@ export function createLegUi(root: HTMLElement): LegUi {
       times.classList.toggle("up", run.score.calm === 0);
       times.style.setProperty("--k", String(clamp((run.score.times - 1) / 4, 0, 1)));
     },
-    result(run, total, record) {
+    result(run, total, record, haven) {
       const row = (name: string, value: string, cls = ""): string => `<p class="${cls}"><span>${name}</span><b>${value}</b></p>`;
       const s = run.score, n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
-      plate.innerHTML = `<h2>${run.end === "landed" ? T.landed : run.end === "torn" ? T.torn : T.crashed}</h2>`
+      plate.innerHTML = `<h2>${haven ? T.arrived + " " + haven.place : run.end === "landed" ? T.landed : run.end === "torn" ? T.torn : T.crashed}</h2>`
         + row(T.way, far(run.whole - run.least)) + row(T.bestTimes, "×" + s.best.toFixed(1))
         + (run.end === "landed" ? row(T.soft, "+" + run.soft) + row(T.early, "+" + run.early) : "")
-        + row(T.points, n(s.points), "sum") + (run.leg > 1 ? row(T.total, n(total)) : "") + row(T.record, n(record))
+        + (haven?.brought ? row(T[haven.what] + " " + T.delivered, "+" + n(haven.brought)) : "")
+        + row(T.points, n(s.points + (haven?.brought ?? 0)), "sum") + (run.leg > 1 ? row(T.total, n(total)) : "") + row(T.record, n(record))
         + `<p class="go-on">${run.end === "landed" ? T.onward : T.again}</p>`;
       plate.hidden = false; root.classList.add("plated");
       requestAnimationFrame(() => plate.classList.add("on"));

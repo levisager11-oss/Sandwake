@@ -36,12 +36,12 @@ export const depth = (ahead: number): number => smooth(15, -100, ahead);
 export const edge = (ahead: number): number => smooth(420, 40, ahead) * (1 - depth(ahead));
 
 /** Adds the storm's air to `out` (m/s). */
-export function stormWind(s: Storm, ahead: number, x: number, y: number, z: number, t: number, out: Vec3): void {
+export function stormWind(s: Storm, ahead: number, x: number, y: number, z: number, t: number, out: Vec3, carries = 1): void {
   if (ahead > 420) return;
   const e = edge(ahead), q = depth(ahead), sh = Math.sin(s.heading), ch = Math.cos(s.heading);
   // Before the wall the air is pushed along and up: one can ride it like the bow wave of a ship.
-  const push = 13 * e + 15 * q;
-  out.x += sh * push; out.z -= ch * push; out.y += 3.6 * e;
+  const push = 13 * e * carries + 15 * q;
+  out.x += sh * push; out.z -= ch * push; out.y += 3.6 * e * carries;
   if (q > 0) {
     const w = 1 / 85, p = t * 0.75;
     out.x += q * 21 * noise(x * w + p, z * w, 83);

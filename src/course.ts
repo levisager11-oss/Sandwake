@@ -1,0 +1,117 @@
+// From leg to leg: which run is flown at the moment, what happens when it ends, and what one can
+// choose before the next. The app only flies and draws.
+import type { Controls, World } from "./core/types";
+import type { Flight } from "./flight/flight";
+import { HERON } from "./flight/spec";
+import { choices, daring, fitted, gap, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
+import { newRun, runStep, type Run } from "./run/run";
+import type { HavenUi } from "./ui/haven";
+import type { LegUi } from "./ui/leg";
+import { save, type Settings } from "./ui/settings";
+import { windAt } from "./world/air";
+import type { Rock } from "./world/rocks";
+import { lead } from "./world/storm";
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+
+export interface Course {
+  readonly run: Run;
+  readonly world: World;
+  /** The landing tables of this leg: always the same list until the next one. */
+  readonly tables: Rock[];
+  /** The storm has had its way: it is gone until the next start. */
+  readonly calm: boolean;
+  /** The player has begun. */
+  begin(): void;
+  step(hands: Controls, dt: number): void;
+  /** After a leg, every picture: waits for the next beat or the next choice. */
+  wait(hands: Controls, dt: number): void;
+  /** A new aircraft is in the air after a crash. */
+  reborn(): void;
+}
+
+export function createCourse(o: {
+  flight(): Flight; settings: Settings; legUi: LegUi; havenUi: HavenUi;
+  /** With havens, choices and cargo, or simply from table to table. */
+  havens: boolean;
+  onLanded(): void;
+  /** The player has taken over again after a crash. */
+  onAgain(): void;
+}): Course {
+  const { settings, legUi, havenUi } = o;
+  let journey: Journey = newJourney(Math.floor(Math.random() * 1e6)), way: Way | null = null;
+  /** The first haven, seen from the open desert. */
+  const first = (f: Flight): Way | null => o.havens ? ways(journey, f.x, f.z, f.heading).sort((a, b) => a.far - b.far)[0] ?? null : null;
+  way = first(o.flight());
+  let run: Run = newRun(o.flight(), o.flight().heading, 1, undefined, null, 1, way?.to.table ?? null), tables = [run.goal], world = run.world, calm = false, total = 0;
+  // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
+  let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0;
+
+  function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; legUi.hide(); havenUi.hide(); }
+  function over(r: Run): void {
+    let brought = 0;
+    if (r.end === "landed") {
+      if (o.havens && way) {
+        journey.at = way.to; journey.legs++; journey.hull = Math.min(1, r.hull + 0.25);
+        if (journey.cargo) brought = pays(journey.cargo, Math.max(0, lead(r.storm, o.flight().x, o.flight().z)));
+        journey.cargo = null;
+      }
+      settings.landed = true; o.onLanded();
+    }
+    total += r.score.points + brought;
+    settings.record = Math.max(settings.record, Math.round(total)); save(settings);
+    const what = way;
+    setTimeout(() => { if (run === r) legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, what: what.cargo.what, brought } : undefined); }, r.end === "landed" ? 700 : 1500);
+  }
+  function go(w: Way): void {
+    const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
+    way = w; journey.cargo = w.cargo;
+    f.spec = fitted(HERON, journey);
+    setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs) }));
+  }
+
+  return {
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; },
+    begin() {
+      const f = o.flight(), far = Math.hypot(run.goal.x - f.x, run.goal.z - f.z);
+      // The goal that could be seen from the title, unless the wait has led far away from it.
+      const near = far > 6500 && far < 12500;
+      if (!near) way = first(f);
+      if (way) journey.cargo = way.cargo;
+      setOut(newRun(f, f.heading, 1, undefined, null, 1, near ? run.goal : way?.to.table ?? null));
+    },
+    step(hands, dt) {
+      runStep(run, o.flight(), hands, dt);
+      if (journey.cargo && run.harm > 0) shake(journey.cargo, run.harm);
+      if (run.end) over(run);
+    },
+    wait(hands, dt) {
+      // A choice can be made with the stick or the keys too.
+      if (havenUi.open) {
+        const by = Math.abs(hands.x) > Math.abs(hands.y) ? hands.x : -hands.y;
+        moved = Math.max(0, moved - dt);
+        if (Math.abs(by) > 0.55 && moved <= 0) { havenUi.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < 0.3) moved = 0;
+      }
+      empty = hands.beat > 0.3 ? (empty > 0.6 ? -1 : 0) : Math.max(0, empty) + dt;
+      if (empty !== -1) return;
+      empty = 0;
+      const f = o.flight();
+      if (run.end !== "landed") {
+        total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); way = first(f); if (way) journey.cargo = way.cargo;
+        f.spec = HERON;
+        o.onAgain();
+        setOut(newRun(f, f.heading, 1, undefined, null, 1, way?.to.table ?? null));
+      } else if (!o.havens || !journey.at) {
+        const turn = Math.sin(run.leg * 2.4) * 0.5;
+        setOut(newRun(f, run.storm.heading + turn, run.leg + 1, clamp(lead(run.storm, f.x, f.z), 600, 2600), run.goal, Math.min(1, run.hull + 0.4)));
+      } else if (stage === "result") {
+        stage = "gain"; legUi.hide();
+        havenUi.gains(journey.at.name, choices(journey), (c) => {
+          take(journey, c); stage = "way";
+          havenUi.ways(f.x, f.z, run.storm.heading, ways(journey, f.x, f.z, run.storm.heading), (w) => { stage = "ready"; go(w); });
+        });
+      } else if (havenUi.open) havenUi.steer(0);
+    },
+    reborn() { calm = true; world = { ground: run.world.ground, wind: windAt }; },
+  };
+}
