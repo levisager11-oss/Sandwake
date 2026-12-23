@@ -20,7 +20,10 @@ const en = {
   reset: "As built", copy: "Copy values", copied: "Copied", close: "Fly on",
   noGraphics: "This browser cannot draw Sandwake. It needs WebGL 2.",
   lost: "The picture was lost. Tap to load it again.",
-  kmh: "km/h", m: "m",
+  kmh: "km/h", m: "m", km: "km",
+  landed: "You made it", torn: "The storm took you", crashed: "Crashed",
+  way: "Flown", bestTimes: "Boldest", soft: "Soft landing", early: "Ahead of the storm", points: "Points", total: "In all", record: "Your best",
+  onward: "Beat your wings to fly on", again: "Beat your wings to try again",
 };
 export type Texts = Record<keyof typeof en, string>;
 const de: Texts = {
@@ -44,7 +47,10 @@ const de: Texts = {
   reset: "Wie gebaut", copy: "Werte kopieren", copied: "Kopiert", close: "Weiterfliegen",
   noGraphics: "Dieser Browser kann Sandwake nicht zeichnen. Es braucht WebGL 2.",
   lost: "Das Bild ging verloren. Tippe, um es neu zu laden.",
-  kmh: "km/h", m: "m",
+  kmh: "km/h", m: "m", km: "km",
+  landed: "Geschafft", torn: "Der Sturm hat dich geholt", crashed: "Abgestürzt",
+  way: "Geflogen", bestTimes: "Am kühnsten", soft: "Sanfte Landung", early: "Vor dem Sturm", points: "Punkte", total: "Insgesamt", record: "Dein Bestes",
+  onward: "Schlag mit den Flügeln: weiter", again: "Schlag mit den Flügeln: noch einmal",
 };
 export const all = { en, de };
 export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";

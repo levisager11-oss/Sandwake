@@ -7,7 +7,8 @@ export interface Sound {
   /** Browsers only allow sound after a touch: call this from one. */
   wake(): void;
   happen(e: Happening): void;
-  update(f: Flight, dt: number): void;
+  /** `ahead`: metres before the storm's wall, `inside`: how deep in it (0 to 1). */
+  update(f: Flight, dt: number, ahead?: number, inside?: number): void;
   /** Quiet while the game is paused or hidden. */
   pause(quiet: boolean): void;
 }
@@ -19,6 +20,7 @@ interface Rig {
   ctx: AudioContext; out: GainNode; hiss: AudioBuffer;
   air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
+  wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
 }
 
 function build(): Rig {
@@ -28,10 +30,10 @@ function build(): Rig {
   press.threshold.value = -16; press.ratio.value = 5; press.attack.value = 0.004; press.release.value = 0.22;
   // Nothing below what a small speaker can move, and never louder than full.
   const low = ctx.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 42; low.Q.value = 0.6;
-  const wall = ctx.createDynamicsCompressor();
-  wall.threshold.value = -7; wall.knee.value = 0; wall.ratio.value = 20; wall.attack.value = 0.001; wall.release.value = 0.09;
+  const brim = ctx.createDynamicsCompressor();
+  brim.threshold.value = -7; brim.knee.value = 0; brim.ratio.value = 20; brim.attack.value = 0.001; brim.release.value = 0.09;
   const end = ctx.createGain(); end.gain.value = 0.72;
-  out.connect(low).connect(press).connect(wall).connect(end).connect(ctx.destination);
+  out.connect(low).connect(press).connect(brim).connect(end).connect(ctx.destination);
 
   // Six seconds of soft noise (more low than high), joined so that the loop cannot be heard.
   const len = ctx.sampleRate * 6, join = Math.floor(ctx.sampleRate * 0.4), hiss = ctx.createBuffer(1, len, ctx.sampleRate), d = hiss.getChannelData(0);
@@ -56,7 +58,10 @@ function build(): Rig {
   const [howl, howlTone] = layer("bandpass", 420, 7, 0.91);
   const [sand] = layer("highpass", 3600, 0.3, 1.31);
   const [frame] = layer("bandpass", 74, 3.2, 0.6);
-  return { ctx, out, hiss, air, airTone, rush, rushTone, howl, howlTone, sand, frame };
+  // The storm: a deep roar one feels before one sees it, and hissing grit once inside.
+  const [wall, wallTone] = layer("lowpass", 90, 0.9, 0.42);
+  const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
+  return { ctx, out, hiss, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone };
 }
 
 export function createSound(): Sound {
@@ -107,10 +112,11 @@ export function createSound(): Sound {
       } else if (e.type === "seize") { knock(r, 0.2, 92, 0.5); knock(r, 0.13, 61, 0.7, 0.09); puff(r, 0.5, 420, 180, 70, 0.8, 2.2); }
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
       else if (e.type === "touch") { const v = clamp(e.hard / 8, 0.1, 1); thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
+      else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
       else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
       else { thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },
-    update(f, dt) {
+    update(f, dt, ahead = 1e9, inside = 0) {
       const r = rig;
       if (!r || r.ctx.state !== "running") return;
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
@@ -123,6 +129,11 @@ export function createSound(): Sound {
       to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
       to(r.howlTone.frequency, 260 + 5.2 * v);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
+      const close = smooth(2600, 60, ahead);
+      to(r.wall.gain, 0.95 * close * close + 0.35 * inside, 0.25);
+      to(r.wallTone.frequency, 62 + 70 * close + 150 * inside, 0.25);
+      to(r.grit.gain, inside * (0.3 + 0.12 * Math.sin(t * 3.1) + 0.1 * Math.sin(t * 7.7)), 0.1);
+      to(r.gritTone.frequency, 1500 + 900 * Math.sin(t * 0.9) * inside + 500, 0.15);
       to(r.frame.gain, 0.4 * f.stalled + 0.12 * f.power);
 
       // Wood, leather and cable under load: small dry cracks, denser the harder the pull.

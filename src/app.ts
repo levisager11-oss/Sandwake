@@ -15,7 +15,10 @@ import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
 import { load, save } from "./ui/settings";
 import { windAt } from "./world/air";
+import { newRun, runStep, type Run } from "./run/run";
+import { createLegUi } from "./ui/leg";
 import { later } from "./world/day";
+import { lead } from "./world/storm";
 import { height } from "./world/dunes";
 
 /** The flight moves in steps of this length, however fast the screen is. */
@@ -39,7 +42,10 @@ const SMOOTH = ["t", "x", "y", "z", "vx", "vy", "vz", "heading", "pitch", "roll"
 
 export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const settings = load();
-  const world: World = { ground: height, wind: windAt };
+  const open: World = { ground: height, wind: windAt };
+  let world = open;
+  // The legs with storm and rock are not shown to players yet.
+  const legs = TESTING && new URLSearchParams(location.search).has("leg"), legUi = createLegUi(root);
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings);
@@ -77,6 +83,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.wake();
     if (flying) return;
     flying = true; since = 0; input.center(); ui.start();
+    if (legs) setOut(newRun(f, f.heading));
   };
   ui.onStart = start;
   input.onUse = (source) => {
@@ -88,15 +95,38 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   chase.reset(f);
 
+  // --- Legs ------------------------------------------------------------------------------------
+  let run: Run | null = null, total = 0, empty = 0;
+  function setOut(next: Run): void { run = next; world = run.world; empty = 0; legUi.hide(); }
+  /** The leg is over: count it, show it, and wait for the next beat of the wings. */
+  function over(r: Run): void {
+    total += r.score.points;
+    settings.record = Math.max(settings.record, Math.round(total)); save(settings);
+    setTimeout(() => { if (run === r) legUi.result(r, total, settings.record); }, r.end === "landed" ? 700 : 1500);
+  }
+  /** Hands empty for a moment, then a beat: on to the next leg, or once more from the start. */
+  function waiting(r: Run, dt: number): void {
+    empty = input.controls.beat > 0.3 ? (empty > 1 ? -1 : 0) : Math.max(0, empty) + dt;
+    if (empty !== -1) return;
+    if (r.end === "landed") {
+      const turn = Math.sin(r.leg * 2.4) * 0.5, gap = clamp(lead(r.storm, f.x, f.z), 600, 2600);
+      setOut(newRun(f, r.storm.heading + turn, r.leg + 1, gap, r.goal, Math.min(1, r.hull + 0.4)));
+    } else { total = 0; taken = true; setOut(newRun(f, f.heading)); }
+  }
+
   // --- One step --------------------------------------------------------------------------------
   const auto: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
   function oneStep(): void {
     Object.assign(last, f);
-    if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto));
-    step(f, hands, world, STEP);
+    // Between two legs nobody steers: it stands on its table, or flies by itself.
+    if (run?.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
+    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto));
+    if (run && !run.end) { runStep(run, f, hands, STEP); if (run.end) over(run); }
+    else step(f, hands, world, STEP);
     for (const e of f.events) {
       if (flying || e.type === "beat") sound.happen(e);
       if (e.type === "crash") { fell = 0; dust.burst(f.x, f.y, f.z, e.hard); }
+      else if (e.type === "scrape") dust.burst(f.x, f.y + 1.5, f.z, e.hard * 0.4);
       else if (e.type === "touch" && e.hard > 1.5) dust.burst(f.x, f.y, f.z, e.hard * 0.6);
     }
     f.events.length = 0;
@@ -106,6 +136,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function again(): void {
     const s = Math.sin(f.heading), c = Math.cos(f.heading);
     f = begin(f.x - s * 160, f.z + c * 160, f.heading, 70, f.t);
+    if (run) { world = open; taken = false; } // it flies by itself until the next beat
     last = { ...f };
     chase.reset(f);
   }
@@ -129,11 +160,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       titleView += turnTo(titleView, sunward() + ACROSS) * (1 - Math.exp(-0.25 * dt));
       const view = titleView + 0.2 * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
       titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
-      titleEye.y = Math.max(titleEye.y, height(titleEye.x, titleEye.z) + 2.5);
+      titleEye.y = Math.max(titleEye.y, world.ground(titleEye.x, titleEye.z) + 2.5);
       at.set(seen.x, seen.y + (aspect < 1 ? 2.2 : tall < 430 ? 1.5 : 3.1), seen.z); // looks above it, to leave the name some sky
       titleTurn.setFromRotationMatrix(m.lookAt(titleEye, at, up));
       eye.lerp(titleEye, share); turn.slerp(titleTurn, share);
-      eye.y = Math.max(eye.y, height(eye.x, eye.z) + 1.4);
+      eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + 1.4);
       fov = mix(fov, aspect < 1 ? 62 : 50, share);
     }
     stage.begin(eye.x, eye.z);
@@ -145,6 +176,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
+  const goal = new Vector3();
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
     if (!w || !h) return;
@@ -156,6 +188,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
+    if (run?.end && fell < 0 && since > 1) waiting(run, dt);
     if (fell >= 0) {
       const before = fell;
       fell += dt;
@@ -180,7 +213,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     heron.update(pose, seen.speed, seen.t, dt);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);
     sound.pause(still || !flying);
-    sound.update(seen, dt);
+    sound.update(seen, dt, run && !run.end ? run.ahead : undefined, run && !run.end ? run.inside : 0);
+    if (run) {
+      goal.set(run.goal.x - stage.origin.x, run.goal.top + 14, run.goal.z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
+      const front = goal.z < 0;
+      goal.applyMatrix4(stage.camera.projectionMatrix);
+      legUi.frame(run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front);
+    }
     ui.frame(seen, input, dt || real, still ? facts() : "");
     if (draw) stage.draw(seen.t, dt);
   }
@@ -209,6 +248,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     async ready() { frame(0, false); await stage.warm(); },
     go, halt, frame, input, stage, ui, settings, sound,
     get flight() { return f; },
+    get run() { return run; },
     /** For checks: moves on by some seconds without drawing every picture. */
     skip(seconds: number, held?: Partial<Controls>) {
       for (let i = 0; i < seconds * 60; i++) {

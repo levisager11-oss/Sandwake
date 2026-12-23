@@ -2,12 +2,12 @@
 import { NEUTRAL, type Tuning } from "../flight/spec";
 import { START_HOUR } from "../world/day";
 
-export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean }
+export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean; record: number }
 const KEY = "sandwake.settings.2";
 
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: START_HOUR, invert: false,
-  calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false,
+  calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false, record: 0,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -17,7 +17,7 @@ export function load(text: string | null = read()): Settings {
   try {
     const o = JSON.parse(text ?? "{}") as Partial<Settings>;
     for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0, 2, s.tuning[k]);
-    s.distance = num(o.distance, 0.6, 1.8, s.distance); // The hour is not kept: every flight begins in the afternoon.
+    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); // The hour is not kept: every flight begins in the afternoon.
     for (const k of ["invert", "calm", "sound", "learned"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;
