@@ -38,9 +38,11 @@ it loads and picks one itself.
 | `src/world` | the dunes and the moving air, as plain functions of the place |
 | `src/render` | the picture: ground, sky, light, the Heron, dust, camera |
 | `src/input` | thumbs, mouse, keys and gamepad |
-| `src/audio` | all sound, made live |
+| `src/audio` | sound made live, with recordings from `public/audio` laid over it, and the music |
 | `src/ui` | title, marks, tuning sheet, English and German texts |
 
 The flight model and the ground you see read the same `height()`, so what looks like sand is sand.
+
+Recordings and music in `public/audio` were made with ElevenLabs.
 
 Lettering: Federo and B612, both under the SIL Open Font License. Drawing: Three.js, MIT.

@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { createConductor, type Piece, type Scene } from "../src/audio/music";
+
+const LENGTH = { calm: 116, danger: 118 };
+/** Plays a flight and notes what was heard when. */
+function play(seconds: number, scene: (t: number) => Partial<Scene>): { t: number; piece: Piece }[] {
+  const c = createConductor(), heard: { t: number; piece: Piece }[] = [];
+  let since = 0, last: Piece = null;
+  for (let t = 0; t < seconds; t += 0.1) {
+    const over = last !== null && since > LENGTH[last], p = c.step({ flying: true, landed: false, ahead: 1500, ...scene(t) }, 0.1, over);
+    if (p !== last || over) { heard.push({ t: Math.round(t), piece: p }); since = 0; last = p; }
+    since += 0.1;
+  }
+  return heard;
+}
+
+describe("the music", () => {
+  it("leaves much silence on a quiet flight", () => {
+    const h = play(600, () => ({}));
+    expect(h[0]).toMatchObject({ piece: "calm" });
+    expect(h[0].t).toBeGreaterThan(25);
+    for (let i = 2; i < h.length; i += 2) expect(h[i].t - h[i - 1].t).toBeGreaterThan(60);
+  });
+  it("comes in when the storm is close and goes when it is left behind, without flickering", () => {
+    const h = play(200, (t) => ({ ahead: t < 10 ? 1200 : t < 80 ? 400 + 120 * Math.sin(t * 2) : 1300 }));
+    expect(h[0]).toMatchObject({ piece: "danger" });
+    expect(h[0].t).toBeLessThan(20);
+    expect(h[1]).toMatchObject({ piece: null });
+    expect(h[1].t).toBeGreaterThan(80);
+    expect(h.filter((x) => x.piece === "danger").length).toBe(1);
+  });
+  it("greets a landing", () => {
+    const h = play(60, (t) => ({ landed: t > 20 }));
+    expect(h[0]).toMatchObject({ t: 20, piece: "calm" });
+  });
+});

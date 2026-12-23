@@ -1,7 +1,7 @@
 // The game's clockwork: hands to flight, flight to picture and sound, sixty times a second.
 import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Controls, World } from "./core/types";
-import { createSound } from "./audio";
+import { createSound, type Around } from "./audio";
 import { createFlight, step, type Flight } from "./flight/flight";
 import { HERON } from "./flight/spec";
 import { newPose, poseWings } from "./flight/wings";
@@ -205,7 +205,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
-  const goal = new Vector3();
+  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, flying: false, landed: false, flash: 0 };
   let level = stage.numbers.quality;
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
@@ -260,7 +260,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);
     sound.pause(still || !flying);
-    sound.update(seen, dt, flying && !run.end ? run.ahead : undefined, flying && !run.end ? run.inside : 0);
+    const storms = flying && !calm, cs = Math.cos(seen.heading), ss = Math.sin(seen.heading), tx = run.goal.x - seen.x, tz = run.goal.z - seen.z, from = run.storm.heading;
+    around.ahead = storms ? run.ahead : 1e9; around.inside = storms && !run.end ? run.inside : 0;
+    around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
+    around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
+    around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? (storm as { flash?: number }).flash ?? 0 : 0;
+    sound.update(seen, dt, around);
     if (flying) {
       goal.set(run.goal.x - stage.origin.x, run.goal.top + 14, run.goal.z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
       const front = goal.z < 0;

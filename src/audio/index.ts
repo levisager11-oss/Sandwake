@@ -1,14 +1,26 @@
 // All sound is made here while you fly, from noise and a few tones, so that every gust and every
 // wingbeat is exactly the one you see.
 import type { Flight, Happening } from "../flight/flight";
+import { createMusic, type Music } from "./music";
+import { createSamples, type Samples, type SoundName } from "./samples";
+
+/** What is around the aircraft, for the ear. Sides go from -1 (left) to 1 (right). */
+export interface Around {
+  /** Metres before the storm's wall, how deep inside it (0 to 1), and on which side it stands. */
+  ahead: number; inside: number; stormSide: number;
+  /** Metres to the landing table, and its side. */
+  table: number; tableSide: number;
+  flying: boolean; landed: boolean;
+  /** A flash in the storm just now, 0 to 1. */
+  flash: number;
+}
 
 export interface Sound {
   on: boolean;
   /** Browsers only allow sound after a touch: call this from one. */
   wake(): void;
   happen(e: Happening): void;
-  /** `ahead`: metres before the storm's wall, `inside`: how deep in it (0 to 1). */
-  update(f: Flight, dt: number, ahead?: number, inside?: number): void;
+  update(f: Flight, dt: number, around: Around): void;
   /** Quiet while the game is paused or hidden. */
   pause(quiet: boolean): void;
 }
@@ -21,6 +33,7 @@ interface Rig {
   air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
+  samples: Samples; music: Music;
 }
 
 function build(): Rig {
@@ -61,11 +74,12 @@ function build(): Rig {
   // The storm: a deep roar one feels before one sees it, and hissing grit once inside.
   const [wall, wallTone] = layer("lowpass", 90, 0.9, 0.42);
   const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
-  return { ctx, out, hiss, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone };
+  return { ctx, out, hiss, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
 }
 
 export function createSound(): Sound {
-  let rig: Rig | null = null, quiet = false, creak = 0;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false;
+  const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
   const puff = (r: Rig, vol: number, from: number, over: number, to: number, len: number, q: number, delay = 0): void => {
@@ -104,33 +118,51 @@ export function createSound(): Sound {
       if (e.type === "beat") {
         const p = e.power;
         // The arm loads up, the skin catches the air, and the whole frame takes the blow.
+        lastWing = (lastWing + 1 + Math.floor(Math.random() * 3)) % 4;
+        const real = r.samples.has("wing-1");
+        r.samples.play(("wing-" + (lastWing + 1)) as SoundName, 1.15 * p, between(0.9, 1.06));
         knock(r, 0.028 * p, 148 + Math.random() * 10, 0.09);
-        puff(r, 1.25 * p, 120, 460, 100, 0.36, 0.9);
-        thump(r, 0.55 * p, 96, 46, 0.24, 0.025);
+        puff(r, (real ? 0.6 : 1.25) * p, 120, 460, 100, 0.36, 0.9);
+        thump(r, (real ? 0.34 : 0.55) * p, 96, 46, 0.24, 0.025);
         puff(r, 0.3 * p, 700, 1900, 800, 0.09, 1.4, 0.2);
         puff(r, 0.26 * p, 160, 260, 140, 0.24, 1.1, 0.24);
       } else if (e.type === "seize") { knock(r, 0.2, 92, 0.5); knock(r, 0.13, 61, 0.7, 0.09); puff(r, 0.5, 420, 180, 70, 0.8, 2.2); }
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
-      else if (e.type === "touch") { const v = clamp(e.hard / 8, 0.1, 1); thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
+      else if (e.type === "touch") {
+        const v = clamp(e.hard / 8, 0.1, 1);
+        if (onTable) r.samples.play(e.hard > 3 ? "land-1" : "land-2", 0.35 + 0.6 * v, between(0.94, 1.04));
+        thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
       else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
       else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
-      else { thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
+      else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },
-    update(f, dt, ahead = 1e9, inside = 0) {
+    update(f, dt, around) {
+      const { ahead, inside } = around;
       const r = rig;
       if (!r || r.ctx.state !== "running") return;
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
       const v = f.crashed ? 0 : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
       to(r.air.gain, 0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull);
-      to(r.airTone.frequency, 170 + 330 * k + 260 * pull);
-      to(r.rush.gain, 0.03 * k + 0.1 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull);
+      to(r.airTone.frequency, 260 + 420 * k + 300 * pull);
+      to(r.rush.gain, 0.055 * k + 0.17 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull);
       to(r.rushTone.frequency, 420 + 760 * k);
       to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
       to(r.howlTone.frequency, 260 + 5.2 * v);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
-      const close = smooth(2600, 60, ahead);
-      to(r.wall.gain, 0.95 * close * close + 0.35 * inside, 0.25);
+      const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
+      to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
+      if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }
+      if (gale) to(gale.gain.gain, 3.8 * inside, 0.2);
+      if (place) { to(place.gain.gain, 0.5 * smooth(210, 30, around.table), 0.3); to(place.pan.pan, around.tableSide * 0.7, 0.3); }
+      onTable = around.table < 45;
+      // Thunder follows the flash as late as it is far away.
+      thunder -= dt;
+      if (around.flash > 0.45 && thunder < 0 && ahead < 3000) {
+        thunder = 4;
+        r.samples.play(Math.random() < 0.5 ? "thunder-1" : "thunder-2", (0.16 + 0.4 * close) * (0.6 + 0.4 * around.flash), between(0.86, 1.05), around.stormSide * 0.6, clamp(ahead / 340, 0.1, 5));
+      }
+      r.music.step(around, dt);
       to(r.wallTone.frequency, 62 + 70 * close + 150 * inside, 0.25);
       to(r.grit.gain, inside * (0.3 + 0.12 * Math.sin(t * 3.1) + 0.1 * Math.sin(t * 7.7)), 0.1);
       to(r.gritTone.frequency, 1500 + 900 * Math.sin(t * 0.9) * inside + 500, 0.15);
@@ -138,7 +170,8 @@ export function createSound(): Sound {
 
       // Wood, leather and cable under load: small dry cracks, denser the harder the pull.
       const stress = clamp(0.75 * pull + 0.85 * smooth(0.6, 1, f.strain) + (f.seized ? 0.4 : 0) + 0.3 * smooth(95, 125, v), 0, 1.4);
-      creak -= dt * stress * 17;
+      if (groan) to(groan.gain.gain, 0.5 * stress * stress, 0.12);
+      creak -= dt * stress * (groan ? 8 : 17);
       if (creak < 0 && stress > 0.05 && s.on && !quiet) {
         creak = 0.35 + Math.random() * 1.4;
         const tone = 170 + Math.random() * 420;
@@ -146,7 +179,7 @@ export function createSound(): Sound {
         if (Math.random() < 0.35) knock(r, 0.018 * stress, tone * 0.7, 0.06);
       }
     },
-    pause(q) { quiet = q; if (rig) rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); },
+    pause(q) { quiet = q; rig?.music.hush(q || !s.on); if (rig) rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); },
   };
   return s;
 }
