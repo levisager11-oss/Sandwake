@@ -1,0 +1,359 @@
+// Draws the dune sea: a net of points over every ring, and the look of the sand on it.
+import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector3, type IUniform, type PerspectiveCamera } from "three";
+import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
+import type { Detail } from "./detail";
+import type { Ground } from "./ground";
+import { HAZE_GLSL } from "./sky";
+import { WIND } from "../world/dunes";
+
+const NET = /* glsl */`
+const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
+uniform highp sampler2DArray uSlopes, uShape;
+uniform ivec4 uStart[RINGS]; // first cell drawn (xy) and how far the hole in the middle is off (zw)
+uniform vec3 uAt[RINGS];     // where that cell lies in the scene, and the width of a cell
+uniform vec3 uEye;
+uniform float uSide, uMorph0, uMorph1, uFloor;
+uniform int uInner;
+in vec3 aBlock;
+
+// A point of the net. The two points on both sides of a crest move onto it, so that it is a clean
+// line whichever way it runs, and not a row of teeth.
+vec3 place(int ring, ivec2 cell, vec2 at, float wide) {
+  ivec3 k = ivec3((cell * FINE) & (POINTS - 1), ring);
+  vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
+  vec3 p = vec3(at.x, shape.x + shape.y, at.y);
+  float jump = length(s.zw);
+  if (jump > 0.03) {
+    vec2 n = -s.zw / jump;
+    float point = wide / float(FINE), near = shape.z * 4.0 * point;
+    vec2 go = abs(n.x) > abs(n.y) ? vec2(-near / n.x, 0.0) : vec2(0.0, -near / n.y);
+    if (abs(go.x) + abs(go.y) < wide) {
+      // Its height there: from a little way upwind, where the sand is smooth, up to the edge.
+      float back = 1.3 * point;
+      vec3 uv = vec3((vec2(k.xy) + (go - n * back) / point + 0.5) / float(POINTS), float(ring));
+      vec4 h = textureLod(uShape, uv, 0.0), u = textureLod(uSlopes, uv, 0.0);
+      p.xz += go;
+      p.y = h.x + h.y + dot(u.xy - u.zw, n) * back;
+    }
+  }
+  return p;
+}
+`;
+
+const VERTEX = NET + /* glsl */`
+centroid out vec3 vPos;
+centroid out vec2 vRingUv;
+out vec2 vGround;
+out float vMorph;
+flat out int vRing;
+uniform vec2 uWrap[RINGS];
+
+void main() {
+  int ring = int(aBlock.z);
+  float wide = uAt[ring].z;
+  ivec2 i = ivec2(position.xz + aBlock.xy);
+  // The hole in the middle follows the ring inside it, which moves in smaller steps.
+  int a = int(uSide) / 4;
+  if (ring > uInner) {
+    if (i.x == a || i.x == 3 * a) i.x += uStart[ring].z;
+    if (i.y == a || i.y == 3 * a) i.y += uStart[ring].w;
+  }
+  ivec2 cell = uStart[ring].xy + i;
+  vec2 at = uAt[ring].xy + vec2(i) * wide;
+  vec2 off = abs(at - uEye.xz);
+  float far = max(max(off.x, off.y), uFloor) / wide;
+  float k = clamp((far - uMorph0) / (uMorph1 - uMorph0), 0.0, 1.0);
+  vec3 p = place(ring, cell, at, wide);
+  if (k > 0.0 && ring < RINGS - 1) {
+    // Towards its edge a ring turns into the coarser one that follows.
+    ivec2 odd = cell & 1;
+    p = mix(p, place(ring + 1, (cell - odd) / 2, at - vec2(odd) * wide, wide * 2.0), k);
+  }
+  vPos = p; vGround = p.xz; vRing = ring; vMorph = k;
+  vRingUv = (p.xz + uWrap[ring]) / (wide / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
+`;
+
+const FRAGMENT = HAZE_GLSL + /* glsl */`
+precision highp sampler2DArray;
+const int RINGS = ${RINGS};
+const float POINTS = ${POINTS}.0;
+uniform sampler2DArray uSlopes, uLight;
+uniform sampler2D uRipples, uVeil, uShade;
+uniform vec3 uEye, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
+uniform vec2 uUp[RINGS];      // where a ring's texture sits in that of the next one
+uniform float uPoint[RINGS], uBlend, uSunSlope, uSunSoft, uTime, uFar;
+uniform vec2 uWind, uTile[5];
+uniform vec4 uShadeX, uShadeY; uniform float uShadeOn;
+// Read inside the triangle even at its edge: past a crest the ground is another one.
+centroid in vec3 vPos;
+centroid in vec2 vRingUv;
+in vec2 vGround;
+in float vMorph;
+flat in int vRing;
+out vec4 oColour;
+
+struct Spot { vec2 slope; float horizon, sky, near, edge; };
+
+// What is known of a place in one ring. px, py: how far one pixel reaches along the ground.
+Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
+  vec4 s = textureLod(uSlopes, vec3(uv, float(ring)), 0.0), l = textureLod(uLight, vec3(uv, float(ring)), 0.0);
+  float jump = length(s.zw), near = l.w * 4.0;
+  Spot o;
+  o.edge = smoothstep(0.02, 0.12, jump);
+  if (jump > 0.02) {
+    // Next to a crest: how much of the pixel lies behind it. A side that is turned away from the
+    // eye cannot be seen, so it counts for nothing, or the skyline of a dune would be dotted.
+    vec2 n = -s.zw / jump, up = s.xy - s.zw, lee = s.xy + s.zw;
+    float foot = (abs(dot(n, px)) + abs(dot(n, py))) / uPoint[ring];
+    float behind = clamp(near / max(foot * 1.2, 0.32 / uPoint[ring]) + 0.5, 0.0, 1.0);
+    float a = max(V.y - dot(up, V.xz), 0.0) * (1.0 - behind), b = max(V.y - dot(lee, V.xz), 0.0) * behind;
+    behind = a + b > 1e-5 ? b / (a + b) : behind;
+    s.xy = mix(up, lee, behind);
+    if (abs(near) < 1.2) {
+      // The light differs from one side to the other, so read it a little further from the edge.
+      vec3 A = textureLod(uLight, vec3(uv + n * (-1.2 - near) / POINTS, float(ring)), 0.0).xyz;
+      vec3 B = textureLod(uLight, vec3(uv + n * (1.2 - near) / POINTS, float(ring)), 0.0).xyz;
+      l.xyz = mix(A, B, behind);
+    }
+  } else near = 9.0;
+  o.slope = s.xy; o.horizon = mix(l.x, l.y, uBlend); o.sky = l.z; o.near = near * uPoint[ring];
+  return o;
+}
+
+void main() {
+  vec3 toEye = uEye - vPos;
+  float dist = length(toEye);
+  vec3 V = toEye / dist;
+  vec2 px = dFdx(vGround), py = dFdy(vGround);
+
+  Spot s = spot(vRing, vRingUv, px, py, V);
+  if (vMorph > 0.004 && vRing < RINGS - 1) {
+    Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
+    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph);
+    s.sky = mix(s.sky, b.sky, vMorph); s.near = mix(s.near, b.near, vMorph); s.edge = mix(s.edge, b.edge, vMorph);
+  }
+
+  // Into the wind's own directions: x across, y along.
+  vec2 w = vec2(vPos.z * uWind.x - vPos.x * uWind.y, dot(vPos.xz, uWind));
+  vec2 wx = vec2(px.y * uWind.x - px.x * uWind.y, dot(px, uWind)), wy = vec2(py.y * uWind.x - py.x * uWind.y, dot(py, uWind));
+  float steep = length(s.slope), down = -dot(s.slope, uWind);
+  float slip = smoothstep(0.40, 0.52, steep);
+
+  // Clouds of coarser and finer sand, a kilometre and some ten metres wide.
+  vec4 broad = textureGrad(uVeil, w / 1370.0 + uTile[3], wx / 1370.0, wy / 1370.0);
+
+  // Ripples of three sizes: a hand, a man and a house wide. Each fades out before its waves come
+  // close to the width of a pixel, where they would turn into lines and flicker.
+  vec3 fade = 1.0 - smoothstep(0.10, 0.34, length(vec2(wx.y, wy.y)) / vec3(0.172, 1.8, 17.2));
+  vec4 r1 = textureGrad(uRipples, w / 7.9 + uTile[0], wx / 7.9, wy / 7.9);
+  vec4 r2 = textureGrad(uRipples, w / 83.0 + uTile[1], wx / 83.0, wy / 83.0);
+  mat2 lean = mat2(0.97815, 0.20791, -0.20791, 0.97815);
+  vec4 r3 = textureGrad(uRipples, lean * w / 790.0 + uTile[2], lean * wx / 790.0, lean * wy / 790.0);
+  float calm = 1.0 - slip;
+  float patchy = smoothstep(0.30, 0.72, broad.z);
+  vec2 g = (r1.xy - 0.5) * 0.60 * fade.x * calm * (0.45 + 0.55 * patchy)
+    + (r2.xy - 0.5) * 0.36 * fade.y * calm * (0.22 + 0.78 * patchy)
+    + (r3.xy - 0.5) * 0.075 * fade.z * calm * smoothstep(0.40, 0.75, broad.y + 0.1);
+
+  // One more look at the streaks: sand running with the wind, or slide marks on a slip face.
+  bool slides = slip > 0.5;
+  vec2 su = slides ? vec2(1.0 / 29.0, 1.0 / 60.0) : vec2(1.0 / 34.0, 1.0 / 150.0);
+  vec2 shift = slides ? uTile[4] : uTile[4] * vec2(1.7, 1.0) - vec2(0.0, uTime * 7.5 / 150.0);
+  vec4 veil = textureGrad(uVeil, w * su + shift, wx * su, wy * su);
+  float streak = (veil.x - 0.5) * abs(slip * 2.0 - 1.0);
+  if (slides) g.x += streak * mix(0.08, 0.34, smoothstep(0.38, 0.72, broad.z));
+
+  // Back to the world's directions.
+  vec2 bump = vec2(-uWind.y * g.x + uWind.x * g.y, uWind.x * g.x + uWind.y * g.y);
+  vec3 N = normalize(vec3(-s.slope - bump, 1.0).xzy);
+  vec3 G = normalize(vec3(-s.slope, 1.0).xzy);
+
+  // Colour of the sand: pale and fine where the wind sorts it, darker and redder in the hollows.
+  float hollow = 1.0 - s.sky;
+  float tone = (broad.y - 0.5) * 1.3 + (broad.z - 0.5) * 0.5;
+  vec3 sand = mix(vec3(0.64, 0.435, 0.260), vec3(0.50, 0.285, 0.145), clamp(0.42 + tone + hollow * 1.4 - (r2.z - 0.25) * 0.24 * calm - (r1.z - 0.25) * 0.10 * calm, 0.0, 1.0));
+  sand = mix(sand, vec3(0.61, 0.435, 0.275), slip * 0.55);
+  // Slides leave paler and darker tongues, and close by one sees the single grains.
+  sand *= 1.0 + (slides ? streak * 0.15 : 0.0) + (veil.z - 0.5) * 0.16 + (r1.w - 0.5) * 0.16;
+
+  float NV = clamp(dot(N, V), 0.02, 1.0), NL = dot(N, uSun);
+  float sunny = smoothstep(-uSunSoft, uSunSoft, uSunSlope - s.horizon) * smoothstep(-0.02, 0.05, dot(G, uSun));
+  if (uShadeOn > 0.0) {
+    vec2 q = vec2(dot(vec4(vPos, 1.0), uShadeX), dot(vec4(vPos, 1.0), uShadeY));
+    if (max(abs(q.x), abs(q.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, q * 0.5 + 0.5).r;
+  }
+
+  // Rough sand is flatter than chalk: it throws light back to where it came from (after Oren and Nayar).
+  float lit = max(NL, 0.0);
+  float ss = dot(uSun, V) - NL * NV, tt = ss > 0.0 ? max(max(NL, NV), 0.05) : 1.0;
+  float rough = lit * (0.76 + 0.36 * ss / tt);
+  // Against the sun grains shine a little at a flat angle.
+  vec3 H = normalize(uSun + V);
+  float NH = max(dot(N, H), 0.0), VH = clamp(1.0 - dot(V, H), 0.0, 1.0);
+  float sheen = lit * (0.05 + 0.95 * VH * VH * VH * VH * VH) * pow(NH, 14.0) * 1.5;
+
+  vec3 open = uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ;
+  vec3 colour = sand * (uSunLight * sunny * rough + max(open, 0.0) * 0.62 * s.sky * s.sky + uBounce * (hollow * 0.7 + 0.08 * (1.0 - N.y) + 0.02));
+  colour += uSunLight * sunny * sheen * vec3(1.0, 0.93, 0.84) * 0.5;
+
+  // Glitter: a few grains close by that happen to stand right.
+  float glint = r1.w * step(dist, 40.0);
+  if (glint > 0.93) {
+    float a = fract(glint * 977.0) * 6.2832, b = fract(glint * 6131.0) * 0.55;
+    vec3 M = normalize(N + vec3(cos(a) * b, 0.0, sin(a) * b));
+    colour += uSunLight * sunny * smoothstep(0.985, 0.999, dot(M, H)) * 2.2 * (glint - 0.93) / 0.07;
+  }
+
+  // Sand on the move, thickest just before and behind a crest.
+  float crest = s.edge * exp(-abs(s.near) / (s.near > 0.0 ? 5.0 : 11.0));
+  float drift = (slides ? 0.0 : clamp(streak * 0.6 + 0.2, 0.0, 1.0)) * (0.10 + 0.5 * crest) * smoothstep(0.35, 0.65, broad.z + 0.1);
+  float ahead = max(dot(-V, uSun), 0.0);
+  vec3 dust = vec3(0.62, 0.47, 0.32) * (uSunLight * mix(0.06, 1.0, sunny) * (0.30 + 0.8 * ahead * ahead * ahead) + open * 0.8);
+  colour = mix(colour, dust, drift * 0.55);
+
+  vec3 T = clear(uEye.y, vPos.y, dist) * (1.0 - smoothstep(uFar * 0.80, uFar * 0.97, dist));
+  oColour = vec4(colour * T + airLight(-V) * (1.0 - T), 1.0);
+}
+`;
+
+export interface Sand {
+  mesh: Mesh;
+  material: ShaderMaterial;
+  uniforms: Record<string, IUniform>;
+  /** Triangles sent to the graphics card for the last picture. */
+  triangles: number;
+  /** Cells along each side of the net: how fine the shape is drawn. */
+  setSide(side: number): void;
+  /** Chooses what to draw for this picture. `floor` is the height of the sand under the eye. */
+  update(ground: Ground, camera: PerspectiveCamera, origin: { x: number; z: number }, floor: number, t: number): void;
+  dispose(): void;
+}
+
+/** A square of cells with x and z from 0 to `n`, cut along the diagonal most crests follow. */
+function block(n: number): BufferGeometry {
+  const g = new BufferGeometry(), at: number[] = [], index: number[] = [];
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) at.push(x, 0, z);
+  for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const a = z * (n + 1) + x, b = a + n + 1;
+    index.push(a, b, a + 1, a + 1, b, b + 1);
+  }
+  g.setAttribute("position", new Float32BufferAttribute(at, 3));
+  g.setIndex(index);
+  return g;
+}
+
+const MAX_BLOCKS = 16 + 12 * RINGS;
+const TILES = [7.9, 83, 790, 1370, 47];
+
+export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>): Sand {
+  const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
+  const tiles = new Float32Array(TILES.length * 2);
+  const uniforms: Record<string, IUniform> = {
+    ...shared,
+    uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
+    uRipples: { value: detail.ripples }, uVeil: { value: detail.veil },
+    uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
+    uPoint: { value: Array.from({ length: RINGS }, (_, i) => cellOf(i) / FINE) },
+    uEye: { value: new Vector3() }, uSide: { value: 0 }, uMorph0: { value: 0 }, uMorph1: { value: 1 }, uFloor: { value: 0 }, uInner: { value: 0 },
+    uBlend: { value: 0 }, uTime: { value: 0 }, uFar: { value: 1 }, uWind: { value: [WIND.x, WIND.z] }, uTile: { value: tiles },
+  };
+  const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms });
+  const blocks = new InstancedBufferAttribute(new Float32Array(MAX_BLOCKS * 3), 3);
+  blocks.setUsage(DynamicDrawUsage);
+  let geometry = new InstancedBufferGeometry(), side = 0;
+  const mesh = new Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.matrixAutoUpdate = false;
+  const frustum = new Frustum(), m = new Matrix4();
+  // Rings start on even cells: they stand still while the eye moves, and jump by two.
+  const startOf = (eye: number, ring: number): number => 2 * Math.round((eye / cellOf(ring) - side / 2) / 2);
+
+  /** Whether a box can be in the picture. */
+  function seen(x0: number, z0: number, w: number, y1: number): boolean {
+    for (const p of frustum.planes) {
+      const n = p.normal;
+      if (n.x * (n.x > 0 ? x0 + w : x0) + n.y * (n.y > 0 ? y1 : 0) + n.z * (n.z > 0 ? z0 + w : z0) + p.constant < 0) return false;
+    }
+    return true;
+  }
+
+  const sand: Sand = {
+    mesh, material, uniforms, triangles: 0,
+    setSide(n) {
+      if (n === side) return;
+      side = n;
+      geometry.dispose();
+      const b = block(side / 4);
+      geometry = new InstancedBufferGeometry();
+      geometry.index = b.index;
+      geometry.setAttribute("position", b.getAttribute("position"));
+      geometry.setAttribute("aBlock", blocks);
+      mesh.geometry = geometry;
+      uniforms.uSide.value = side;
+      uniforms.uMorph1.value = side / 2 - 3;
+      uniforms.uMorph0.value = side / 2 * 0.66;
+    },
+    update(ground, camera, origin, floor, t) {
+      const eye = camera.position, ex = eye.x + origin.x, ez = eye.z + origin.z, q = side / 4;
+      (uniforms.uEye.value as Vector3).copy(eye);
+      uniforms.uTime.value = t % 3000;
+      uniforms.uBlend.value = ground.blend;
+      // From high up the finest rings are not needed.
+      const above = Math.max(0, eye.y - floor) * 0.8;
+      uniforms.uFloor.value = above;
+      let inner = ground.finest;
+      while (inner < RINGS - 3 && above / cellOf(inner) >= side / 2 - 3) inner++;
+      uniforms.uInner.value = inner;
+      let last = RINGS - 1;
+      while (last > 0 && side / 2 * cellOf(last - 1) > 15000) last--;
+      uniforms.uFar.value = Math.min(side / 2 * cellOf(last), 16500);
+
+      for (let i = 0; i < RINGS; i++) {
+        const c = cellOf(i), x = startOf(ex, i), z = startOf(ez, i), span = POINTS / FINE * c;
+        start[i * 4] = x; start[i * 4 + 1] = z;
+        if (i > 0) {
+          start[i * 4 + 2] = start[i * 4 - 4] / 2 - x - q;
+          start[i * 4 + 3] = start[i * 4 - 3] / 2 - z - q;
+        }
+        at[i * 3] = x * c - origin.x; at[i * 3 + 1] = z * c - origin.z; at[i * 3 + 2] = c;
+        const wx = origin.x - Math.floor(origin.x / span) * span, wz = origin.z - Math.floor(origin.z / span) * span;
+        wrapAt[i * 2] = wx; wrapAt[i * 2 + 1] = wz;
+      }
+      // From a ring's texture into the next one: half the scale, and moved by where each begins.
+      for (let i = 0; i < RINGS - 1; i++) for (const k of [0, 1]) {
+        const c = cellOf(i), a = wrapAt[i * 2 + k] / (CELL_SPAN * c), b = wrapAt[i * 2 + 2 + k] / (CELL_SPAN * c * 2);
+        up[i * 2 + k] = b - a * 0.5 + 0.25 / POINTS;
+      }
+      const s0 = origin.x * WIND.x + origin.z * WIND.z, c0 = origin.z * WIND.x - origin.x * WIND.z;
+      TILES.forEach((size, i) => {
+        // The third size of ripples lies a little askew.
+        const a = i === 2 ? 0.97815 * c0 - 0.20791 * s0 : c0, b = i === 2 ? 0.20791 * c0 + 0.97815 * s0 : s0;
+        tiles[i * 2] = a / size - Math.floor(a / size); tiles[i * 2 + 1] = b / size - Math.floor(b / size);
+      });
+
+      frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      let n = 0;
+      const a = blocks.array as Float32Array;
+      for (let i = inner; i <= last; i++) {
+        const c = cellOf(i);
+        for (let bz = 0; bz < 4; bz++) for (let bx = 0; bx < 4; bx++) {
+          if (i > inner && bx > 0 && bx < 3 && bz > 0 && bz < 3) continue;
+          if (!seen(at[i * 3] + (bx * q - 2) * c, at[i * 3 + 1] + (bz * q - 2) * c, (q + 4) * c, 175)) continue;
+          a[n * 3] = bx * q; a[n * 3 + 1] = bz * q; a[n * 3 + 2] = i;
+          n++;
+        }
+      }
+      blocks.clearUpdateRanges();
+      blocks.addUpdateRange(0, n * 3);
+      blocks.needsUpdate = true;
+      geometry.instanceCount = n;
+      sand.triangles = n * q * q * 2;
+    },
+    dispose() { geometry.dispose(); material.dispose(); },
+  };
+  return sand;
+}
+
+const CELL_SPAN = POINTS / FINE;
