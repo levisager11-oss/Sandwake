@@ -9,7 +9,7 @@
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: clamp(8px, 2.4vh, 18px);
   padding: 0 24px clamp(18px, 7vh, 64px); pointer-events: auto; cursor: pointer; transition: opacity .7s ease; background: linear-gradient(0deg, rgba(38, 22, 12, .5), transparent 46%); }
 .title.gone { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .7s ease, visibility 0s .7s; }
-.name { width: min(84vw, 105vh, 760px); height: auto; position: absolute; top: clamp(44px, 12vh, 120px); left: 50%; transform: translateX(-50%); overflow: visible; }
+.name { width: min(84vw, 96vh, 760px); height: auto; position: absolute; top: clamp(40px, 7vh, 84px); left: 50%; transform: translateX(-50%); overflow: visible; filter: drop-shadow(0 1px 10px rgba(70, 40, 22, .35)); }
 .name text { font: 400 112px Federo, serif; letter-spacing: 7px; fill: var(--bone); }
 #ui .go { font-size: clamp(24px, 6vh, 36px); line-height: 1; padding: .34em 1.5em .4em; border: 1.5px solid var(--bone); border-radius: 3px; position: relative; background: rgba(42, 26, 15, .28); }
 /* Two rivets hold the plate. */

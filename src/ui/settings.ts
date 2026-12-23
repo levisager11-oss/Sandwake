@@ -4,7 +4,7 @@ import { NEUTRAL, type Tuning } from "../flight/spec";
 export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean }
 const KEY = "sandwake.settings";
 /** The hour that shows the dunes at their best. */
-export const HOUR = 7.4;
+export const HOUR = 6.4;
 
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: HOUR, invert: false,

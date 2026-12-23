@@ -9,6 +9,7 @@ import { createInput } from "./input";
 import { createChase } from "./render/camera";
 import { createDust } from "./render/dust";
 import { createHeron } from "./render/heron";
+import { sunAt } from "./render/light";
 import { createStage } from "./render/stage";
 import { autopilot } from "./flight/autopilot";
 import { createUi } from "./ui";
@@ -21,7 +22,9 @@ const STEP = 1 / 120;
 /** A picture that took longer than this is not caught up with: better a slow moment than a leap. */
 const LONGEST = 0.1;
 /** Where the first flight begins. */
-const START = { x: 260, z: 1240, heading: 0.9 };
+const START = { x: -3000, z: 5200 };
+/** On the title: how far the view is turned away from the sun, and the aircraft from the view (radians). */
+const ACROSS = 1.95, ASIDE = 0.75;
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -45,7 +48,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     f.t = t; f.above = up;
     return f;
   };
-  let f = begin(START.x, START.z, START.heading, 34), last: Flight = { ...f };
+  stage.time = settings.hour;
+  const sun = new Vector3();
+  const sunward = (): number => { sunAt(stage.time, sun); return Math.atan2(sun.x, -sun.z); };
+  let f = begin(START.x, START.z, sunward() + ACROSS + ASIDE, 38), last: Flight = { ...f };
   const seen: Flight = { ...f }, pose = newPose(), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 
   let flying = false, taken = false, since = 0;      // the title is gone; the player holds the stick; for how long
@@ -111,15 +117,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const share = flying ? 1 - smooth(0, 1.9, since) : 1;
     if (share > 0) {
       titleTime += dt;
-      const a = seen.heading + 2.5 + 0.35 * Math.sin(titleTime * 0.07), far = aspect < 1 ? 25 : 19;
-      titleEye.set(seen.x + Math.sin(a) * far, seen.y + 0.6 + 1.4 * Math.sin(titleTime * 0.11), seen.z - Math.cos(a) * far);
+      // Always across the light: it draws the dunes, and the sun never stands behind the name.
+      const view = sunward() + ACROSS + 0.2 * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
+      titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
       titleEye.y = Math.max(titleEye.y, height(titleEye.x, titleEye.z) + 2.5);
-      // The aircraft flies under the name, not behind it.
-      at.set(seen.x + Math.sin(seen.heading) * 2, seen.y + (aspect < 1 ? 1.2 : 1.6), seen.z - Math.cos(seen.heading) * 2);
+      at.set(seen.x, seen.y + (aspect < 1 ? 2.2 : tall < 430 ? 1.5 : 3.1), seen.z); // looks above it, to leave the name some sky
       titleTurn.setFromRotationMatrix(m.lookAt(titleEye, at, up));
       eye.lerp(titleEye, share); turn.slerp(titleTurn, share);
       eye.y = Math.max(eye.y, height(eye.x, eye.z) + 1.4);
-      fov = mix(fov, aspect < 1 ? 62 : 46, share);
+      fov = mix(fov, aspect < 1 ? 62 : 50, share);
     }
     stage.begin(eye.x, eye.z);
     cam.position.set(eye.x - stage.origin.x, eye.y, eye.z - stage.origin.z);
@@ -201,6 +207,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
         chase.update(seen, world, (width || 16) / (tall || 9), 1 / 60);
       }
     },
+    get sunward() { return sunward(); },
     place(x: number, z: number, heading: number, high: number) { f = begin(x, z, heading, high, f.t); last = { ...f }; chase.reset(f); },
   };
 }
