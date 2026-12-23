@@ -1,7 +1,7 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from "three";
-import type { Stage } from "./api";
+import type { Stage, Veil } from "./api";
 import { createDetail } from "./detail";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
@@ -63,6 +63,8 @@ export type LandscapeStage = Stage & {
   readonly uniforms: Lighting["uniforms"];
   /** Share of the sun's and of the sky's light that the storm leaves for the aircraft. The ground knows by itself. */
   readonly dim: { sun: number; sky: number };
+  /** What hangs before the scene and is drawn after it (the storm). */
+  veil: Veil | null;
   /** Rocks of the moment (the landing tables of a flight). Set it whenever they change; the islands
    * of the world the stage finds by itself. */
   tables: readonly Rock[];
@@ -136,7 +138,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const stage: LandscapeStage = {
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
-    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 },
+    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null,
     lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
@@ -173,7 +175,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
       lighting.after();
-      post.show(frame++);
+      const hung = stage.veil;
+      if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
+      post.show(frame++, camera, hung);
       numbers.triangles = sand.triangles;
       numbers.work = performance.now() - began;
     },

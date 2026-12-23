@@ -196,3 +196,29 @@ gaps as their own kind of island were not chosen; a wreck's ribs are the gaps (c
 
 **Score** (owner): in flight only the multiplier, one small mark that grows when you fly low, close
 to rock or along the storm. The points come at the end.
+
+## After the first whole flight
+
+The owner flew it on an iPhone 17: difficulty good, landing worked the first time, smooth enough.
+"The storm looks absolutely atrocious", and the graphics should become perfect.
+
+**The storm, new** (owner): it looked solid, with hard edges, and moved wrongly. Wanted: real soft
+billows from afar that turn into a dark, blurred mass that swallows everything the closer it comes;
+rust and ochre, glowing where the sun shines through its edge; soft lightning inside, by day too.
+Inside one hardly sees anything: one's own wings, racing sand, a slightly brighter side where the
+way out is. No whirlwinds, no arms, no long announcement (not chosen).
+
+**The picture** (owner): the sand looks flat, above all away from the sun; the rocks look artificial.
+Rocks like **Wadi Rum**: massive, rounded sandstone mountains with deep vertical cracks and dark
+streaks, half drowned in sand. Film light (glow, rays through dust, flare over the wings, stronger
+evenings), a feeling of speed (blur at the edges in a dive, sand racing below, shimmering heat), more
+detail on the ground (stones, cracked earth in the valleys, dry shrubs, half-buried ruins). Every
+flight begins at another hour, and the afternoon gets better light. All out: up to 10 seconds of
+loading and a warm phone are fine, 60 pictures a second stay, weaker phones get a simpler picture.
+
+**Working through the night** (owner): look and feel first, until nothing big is left to improve;
+then step 3. The flying may be refined gently where it has flaws (landing, stall); weight, power and
+turning stay. ElevenLabs may be used sensibly for a few recordings and one or two pieces of music.
+Music: **lonely and beautiful**, a few winds and strings, much silence. Havens: **each one
+different**, some warm, some cold or half abandoned. Open decisions are taken and written down in
+[the list for the owner](../../decisions.md).

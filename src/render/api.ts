@@ -3,7 +3,7 @@
 // The scene is drawn relative to an origin that moves along with the flight, so that nothing
 // trembles however far out you are: scene position = world position - origin. Only x and z are
 // shifted, y stays the height above zero.
-import type { Color, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import type { Color, Object3D, PerspectiveCamera, Scene, Texture, Vector3, WebGLRenderer } from "three";
 import type { Flight } from "../flight/flight";
 import type { Pose } from "../core/types";
 import type { Rock } from "../world/rocks";
@@ -51,6 +51,21 @@ export interface AircraftModel {
 }
 
 export type { Flight, Pose };
+
+/**
+ * Something that hangs in the air between the eye and the scene and is drawn coarser than the rest:
+ * the storm. It is laid over the finished picture, sharp where something stands in front of it.
+ */
+export interface Veil {
+  /** False while there is nothing of it in the picture: then nothing is drawn or read. */
+  readonly active: boolean;
+  /** Its light (already multiplied) and, in alpha, the share of the scene's light that comes through. */
+  readonly texture: Texture;
+  /** For each of its pixels, the distance it was worked out for (metres along the view), in red. */
+  readonly depth: Texture;
+  /** Works it out for this picture. `scene.depth` is the scene's depth buffer in full size. */
+  render(renderer: WebGLRenderer, scene: { depth: Texture; width: number; height: number }, camera: PerspectiveCamera, frame: number): void;
+}
 
 /** The storm's wall as one sees it, from the horizon until one is inside it. */
 export interface StormModel {

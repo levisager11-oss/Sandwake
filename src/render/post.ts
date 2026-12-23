@@ -1,14 +1,16 @@
 // From the light in the scene to the picture on the screen: a faint glow round what is really
 // bright, one film curve, and a little noise so that the wide smooth sky shows no bands.
-import { HalfFloatType, LinearFilter, RGBAFormat, WebGLRenderTarget, type WebGLRenderer } from "three";
+import { DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
+import type { Veil } from "./api";
 import { drawInto, fill } from "./passes";
 
 const DOWN = /* glsl */`
-uniform sampler2D uFrom; uniform vec2 uTexel; uniform float uFirst;
+uniform sampler2D uFrom, uVeil; uniform vec2 uTexel; uniform float uFirst, uVeiled;
 out vec4 oOut;
 vec3 read(vec2 p) {
   vec3 c = min(textureLod(uFrom, p, 0.0).rgb, 40.0);
   if (uFirst > 0.0) {
+    if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = c * v.a + v.rgb; }
     // Only what is far brighter than sunlit sand glows.
     float b = max(c.r, max(c.g, c.b));
     c *= smoothstep(1.3, 3.2, b) / (1.0 + b * 0.06);
@@ -32,7 +34,7 @@ void main() {
 }
 `;
 const SHOW = /* glsl */`
-uniform sampler2D uPicture, uGlow; uniform vec2 uTexel; uniform float uGlowing, uSeed;
+uniform sampler2D uPicture, uGlow, uDepth, uVeil, uVeilDepth; uniform vec2 uTexel, uNearFar; uniform float uGlowing, uSeed, uVeiled;
 out vec4 oOut;
 // A film curve after AgX (Troy Sobotka; the short fit is Benjamin Wrensch's): bright colours turn
 // pale instead of garish, the way they do on film.
@@ -47,10 +49,29 @@ vec3 film(vec3 c) {
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.38);
   return clamp(back * c, 0.0, 1.0);
 }
+/** Metres along the view for a value of the depth buffer. */
+float metres(float d) { return uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x)); }
+// The coarse veil, brought to full size: of its four nearest pixels those count that were worked out
+// for the same distance, so that a wing before the storm keeps its sharp edge.
+vec4 veil(vec2 p) {
+  ivec2 size = textureSize(uVeil, 0);
+  vec2 g = p * vec2(size) - 0.5, f = fract(g);
+  ivec2 at = ivec2(floor(g));
+  float z = metres(textureLod(uDepth, p, 0.0).r), all = 0.0;
+  vec4 sum = vec4(0.0);
+  for (int i = 0; i < 4; i++) {
+    ivec2 o = ivec2(i & 1, i >> 1), c = clamp(at + o, ivec2(0), size - 1);
+    vec2 w = mix(1.0 - f, f, vec2(o));
+    float k = (w.x * w.y + 1e-4) / (0.02 + abs(texelFetch(uVeilDepth, c, 0).r - z) / z);
+    sum += texelFetch(uVeil, c, 0) * k; all += k;
+  }
+  return sum / all;
+}
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
   vec2 p = gl_FragCoord.xy * uTexel;
   vec3 c = textureLod(uPicture, p, 0.0).rgb;
+  if (uVeiled > 0.0) { vec4 v = veil(p); c = c * v.a + v.rgb; }
   if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing;
   c = film(c);
   float a = grain(gl_FragCoord.xy + uSeed), b = grain(gl_FragCoord.xy + uSeed + 71.7);
@@ -65,26 +86,29 @@ export interface Post {
   target: WebGLRenderTarget;
   /** Size of the drawn picture and of the canvas, both in real pixels. */
   resize(width: number, height: number, canvasW: number, canvasH: number, samples: number): void;
-  show(frame: number): void;
+  /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
+  show(frame: number, camera: PerspectiveCamera, veil: Veil | null): void;
   dispose(): void;
 }
 
 export function createPost(renderer: WebGLRenderer): Post {
   const options = { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false } as const;
-  let target = new WebGLRenderTarget(4, 4, { ...options, samples: 4 });
+  const withDepth = (w: number, h: number, samples: number): WebGLRenderTarget => new WebGLRenderTarget(w, h, { ...options, samples, depthTexture: new DepthTexture(w, h, UnsignedIntType) });
+  let target = withDepth(4, 4, 4);
   const small = Array.from({ length: SMALLER }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
   const wide = Array.from({ length: SMALLER - 1 }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
   const from = { value: small[0].texture }, texel = { value: [1, 1] }, withIt = { value: small[0].texture };
-  const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 } }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel });
-  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 } });
+  const veiled = { value: 0 }, veil = { value: small[0].texture as Texture }, veilDepth = { value: small[0].texture as Texture };
+  const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel });
+  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled });
 
   const post: Post = {
     get target() { return target; },
     resize(w, h, cw, ch, samples) {
       if (target.samples !== samples) {
-        target.dispose();
-        target = new WebGLRenderTarget(w, h, { ...options, samples, resolveDepthBuffer: false });
-        show.uniforms.uPicture.value = target.texture;
+        target.depthTexture?.dispose(); target.dispose();
+        target = withDepth(w, h, samples);
+        show.uniforms.uPicture.value = target.texture; show.uniforms.uDepth.value = target.depthTexture;
       } else target.setSize(w, h);
       // The glow is drawn small whatever the picture's size: that is cheap, and it stays the same width.
       let sw = Math.max(8, Math.round(cw / ch * 270)), sh = 270;
@@ -95,7 +119,10 @@ export function createPost(renderer: WebGLRenderer): Post {
       }
       show.uniforms.uTexel.value = [1 / cw, 1 / ch];
     },
-    show(frame) {
+    show(frame, camera, hung) {
+      veiled.value = hung?.active ? 1 : 0;
+      if (hung?.active) { veil.value = hung.texture; veilDepth.value = hung.depth; }
+      show.uniforms.uNearFar.value = [camera.near, camera.far];
       let last = target;
       small.forEach((s, i) => {
         from.value = last.texture; texel.value = [1 / s.width, 1 / s.height];
