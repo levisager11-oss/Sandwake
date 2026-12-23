@@ -1,0 +1,171 @@
+// Everything drawn over the picture: the title, a few thin marks while flying, short hints the
+// first time, and the tuning sheet of the test builds.
+import "@fontsource/federo/latin-400.css";
+import "@fontsource/b612/latin-400.css";
+import "./style.css";
+import type { Tuning } from "../flight/spec";
+import type { Flight } from "../flight/flight";
+import type { Input } from "../input";
+import { PULL, REACH } from "../input/stick";
+import { fresh, type Settings } from "./settings";
+import { T } from "./texts";
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+export interface Ui {
+  /** Called once the player wants to fly. */
+  onStart: () => void;
+  /** Something on the tuning sheet changed. */
+  onChange: () => void;
+  readonly sheetOpen: boolean;
+  start(): void;
+  frame(f: Flight, input: Input, dt: number, info: string): void;
+  /** Covers the picture in the colour of sand, 0 to 1. */
+  veil(v: number): void;
+  /** The browser took the picture away: offers to load it again. */
+  lost(): void;
+}
+
+/** One wing of the strain mark: its leading edge from the shoulder to the tip. */
+const WING = "M4 15 C 18 5, 34 2, 50 5 C 66 8, 84 9, 104 16";
+
+export function createUi(root: HTMLElement, s: Settings): Ui {
+  // --- Title -----------------------------------------------------------------------------------
+  const title = el("div", "title");
+  // The name, cut through by the wind: the lower part has drifted a little.
+  title.innerHTML = `<svg class="name" viewBox="0 0 640 132" role="img" aria-label="Sandwake"><defs>
+    <clipPath id="over"><path d="M0 -20H640V62C520 40 430 92 300 78S90 60 0 88Z"/></clipPath>
+    <clipPath id="under"><path d="M0 93C90 65 170 97 300 83S520 45 640 67V160H0Z"/></clipPath></defs>
+    <g clip-path="url(#over)"><text x="320" y="104" text-anchor="middle">SANDWAKE</text></g>
+    <g clip-path="url(#under)"><text x="329" y="104" text-anchor="middle">SANDWAKE</text></g></svg>`;
+  const go = el("button", "go", T.start);
+  const how = el("p", "how");
+  const turn = el("p", "turn", T.turn);
+  title.append(go, how, turn);
+
+  // --- Marks -----------------------------------------------------------------------------------
+  const marks = el("div", "marks");
+  marks.innerHTML = `<span class="num speed"><b></b><i>${T.kmh}</i></span>
+    <svg class="wings" viewBox="-108 0 216 22" aria-hidden="true">
+      <g><path class="bed" d="${WING}"/><path class="fresh" pathLength="100" d="${WING}"/></g>
+      <g transform="scale(-1 1)"><path class="bed" d="${WING}"/><path class="fresh" pathLength="100" d="${WING}"/></g>
+    </svg><span class="num high"><b></b><i>${T.m}</i></span>`;
+  const speed = marks.querySelector<HTMLElement>(".speed b")!, high = marks.querySelector<HTMLElement>(".high b")!;
+  const freshLines = [...marks.querySelectorAll<SVGPathElement>(".fresh")];
+  const hint = el("p", "hint");
+
+  const stick = el("div", "stick"), knob = el("i", "knob"); stick.append(knob);
+  const pull = el("div", "pull"); pull.innerHTML = `<svg viewBox="-30 -30 60 90"><circle r="27"/><path d="M-9 38 L0 47 L9 38"/></svg>`;
+  const aim = el("div", "aim");
+
+  // --- Corner and sheet ------------------------------------------------------------------------
+  const corner = el("div", "corner");
+  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag");
+  corner.append(tuneBtn, soundBtn);
+  const sheet = el("form", "sheet"); sheet.hidden = true;
+  const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
+  root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note);
+
+  let started = false, open = false;
+  const ui: Ui = {
+    onStart: () => {}, onChange: () => {},
+    get sheetOpen() { return open; },
+    start() { started = true; title.classList.add("gone"); marks.classList.add("on"); go.blur(); },
+    veil(v) { veil.style.opacity = String(v); },
+    lost() { note.textContent = T.lost; note.hidden = false; note.addEventListener("click", () => location.reload()); },
+    frame,
+  };
+  go.addEventListener("click", () => ui.onStart());
+  title.addEventListener("pointerup", (e) => { if (e.target !== go) ui.onStart(); });
+
+  const showSound = (): void => { soundBtn.textContent = s.sound ? T.soundOn : T.soundOff; };
+  showSound();
+  soundBtn.addEventListener("click", () => { s.sound = !s.sound; showSound(); soundBtn.blur(); ui.onChange(); });
+
+  const setters: (() => void)[] = [];
+  const slider = (label: string, lo: number, hi: number, step: number, get: () => number, set: (v: number) => void, show: (v: number) => string): void => {
+    const row = el("label", "row"), out = el("output", ""), r = el("input", "");
+    r.type = "range"; r.min = String(lo); r.max = String(hi); r.step = String(step);
+    const put = (): void => { r.value = String(get()); out.textContent = show(get()); r.style.setProperty("--at", String((get() - lo) / (hi - lo))); };
+    r.addEventListener("input", () => { set(Number(r.value)); put(); ui.onChange(); });
+    row.append(el("span", "", label), r, out); sheet.append(row); setters.push(put); put();
+  };
+  const percent = (v: number): string => Math.round(v * 100) + " %";
+  const tuning = (label: string, k: keyof Tuning, lo: number, hi: number): void => slider(label, lo, hi, 0.05, () => s.tuning[k], (v) => { s.tuning[k] = v; }, percent);
+  tuning(T.weight, "weight", 0.5, 1.8); tuning(T.power, "power", 0.6, 1.6); tuning(T.turning, "turning", 0.6, 1.5);
+  tuning(T.strain, "strain", 0, 2); tuning(T.assist, "assist", 0, 1);
+  slider(T.distance, 0.7, 1.6, 0.05, () => s.distance, (v) => { s.distance = v; }, percent);
+  slider(T.hour, 5.5, 19, 0.1, () => s.hour, (v) => { s.hour = v; }, (v) => Math.floor(v) + ":" + String(Math.round((v % 1) * 60) % 60).padStart(2, "0"));
+  const check = (label: string, k: "invert" | "calm"): void => {
+    const row = el("label", "row tick"), c = el("input", ""); c.type = "checkbox";
+    const put = (): void => { c.checked = s[k]; };
+    c.addEventListener("change", () => { s[k] = c.checked; ui.onChange(); });
+    row.append(c, el("span", "", label)); sheet.append(row); setters.push(put); put();
+  };
+  check(T.invert, "invert"); check(T.calm, "calm");
+  const info = el("p", "info"), foot = el("div", "foot");
+  const reset = el("button", "tag", T.reset), copy = el("button", "tag", T.copy), close = el("button", "tag strong", T.close);
+  for (const b of [reset, copy, close]) b.type = "button";
+  foot.append(reset, copy, close); sheet.append(info, foot);
+  sheet.addEventListener("submit", (e) => e.preventDefault());
+  const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) for (const p of setters) p(); };
+  tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });
+  close.addEventListener("click", () => show(false));
+  addEventListener("keydown", (e) => { if (e.code === "Escape") show(!open && started); });
+  reset.addEventListener("click", () => { const n = fresh(); Object.assign(s.tuning, n.tuning); s.distance = n.distance; s.hour = n.hour; for (const p of setters) p(); ui.onChange(); });
+  let last = "";
+  copy.addEventListener("click", () => {
+    const text = "Sandwake: " + JSON.stringify({ ...s.tuning, distance: s.distance, hour: s.hour, invert: s.invert, calm: s.calm, sees: last, screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio });
+    const done = (): void => { copy.textContent = T.copied; setTimeout(() => { copy.textContent = T.copy; }, 1400); };
+    // Inside a frame the clipboard may be closed: then the text is shown, ready to be copied by hand.
+    navigator.clipboard?.writeText(text).then(done, () => { info.textContent = text; }) ?? (info.textContent = text);
+  });
+
+  // --- Each picture ----------------------------------------------------------------------------
+  let lesson = s.learned ? 4 : 0, held = 0, shownSource = "", shownSpeed = -1, shownHigh = -1, tick = 0, burning = false;
+  function frame(f: Flight, input: Input, dt: number, text: string): void {
+    if (input.source !== shownSource) {
+      shownSource = input.source;
+      root.dataset.source = shownSource;
+      how.textContent = shownSource === "touch" ? T.steerTouch + ". " + T.wingTouch : shownSource === "keys" ? T.wingKeys : T.wingMouse;
+    }
+    if (open) { last = text; tick += dt; if (tick > 0.4) { tick = 0; info.textContent = text; } }
+    if (!started) return;
+
+    const kmh = Math.round(f.speed * 3.6), m = Math.round(f.above);
+    if (kmh !== shownSpeed) speed.textContent = String(shownSpeed = kmh);
+    if (m !== shownHigh) high.textContent = String(shownHigh = m);
+    const left = Math.max(0, 1 - f.strain) * 100;
+    for (const p of freshLines) p.style.strokeDasharray = left.toFixed(1) + " 200";
+    const hot = f.seized || f.strain > 0.72;
+    if (hot !== burning) { burning = hot; marks.classList.toggle("hot", hot); }
+    marks.classList.toggle("seized", f.seized);
+
+    // One short line at a time, and only until it has been done once.
+    const c = input.controls;
+    const doing = lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
+    held = doing ? held + dt : lesson === 1 ? held : 0;
+    if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
+    const line = f.seized ? T.seized : lesson >= 4 ? "" : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
+    if (hint.dataset.line !== line) { hint.dataset.line = line; hint.classList.toggle("on", !!line); if (line) hint.textContent = line; }
+
+    const a = input.touch.steer, w = input.touch.wing;
+    stick.classList.toggle("on", !!a);
+    if (a) {
+      stick.style.transform = `translate(${a.x0}px, ${a.y0}px)`;
+      const dx = a.x - a.x0, dy = a.y - a.y0, k = Math.min(1, REACH / Math.max(1, Math.hypot(dx, dy)));
+      knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
+    }
+    pull.classList.toggle("on", !!w);
+    if (w) { pull.style.transform = `translate(${w.x0}px, ${w.y0 + Math.min(PULL * 1.4, Math.max(0, w.y - w.y0))}px)`; pull.classList.toggle("folded", c.fold > 0); }
+    const mouse = input.source === "mouse" && input.pointer.on && !open;
+    aim.classList.toggle("on", mouse);
+    if (mouse) { const h = Math.min(root.clientWidth, root.clientHeight) * 0.42; aim.style.transform = `translate(${root.clientWidth / 2 + input.pointer.x * h}px, ${root.clientHeight / 2 - input.pointer.y * h}px)`; }
+  }
+  return ui;
+}

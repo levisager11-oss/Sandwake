@@ -14,6 +14,8 @@ export interface Input {
   /** Something was used for the first time or again after a pause. */
   onUse: ((s: Source) => void) | null;
   update(dt: number): void;
+  /** Takes where the mouse is now as the middle; the true middle comes back as it moves. */
+  center(): void;
   /** Lets go of everything. */
   clear(): void;
   dispose(): void;
@@ -30,10 +32,12 @@ export function createInput(el: HTMLElement): Input {
   const pointer = { x: 0, y: 0, on: false };
   let source: Source = matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
   let buttons = 0, kx = 0, ky = 0;
+  let mx = 0, my = 0, ox = 0, oy = 0; // where the mouse is, and how far its middle is still off
   const off = new AbortController();
   const opts = { signal: off.signal } as const;
 
-  const use = (s: Source): void => { source = s; input.onUse?.(s); };
+  let untouched = true; // nothing has been used since the flight began
+  const use = (s: Source): void => { source = s; untouched = false; input.onUse?.(s); };
   const any = (list: string[]): number => list.some((k) => held.has(k)) ? 1 : 0;
 
   el.addEventListener("pointerdown", (e) => {
@@ -47,7 +51,7 @@ export function createInput(el: HTMLElement): Input {
     try { el.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
   }, opts);
   el.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); if (source !== "mouse" && Math.hypot(e.movementX, e.movementY) > 2) use("mouse"); }
+    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); if ((source !== "mouse" || untouched) && Math.hypot(e.movementX, e.movementY) > 2) use("mouse"); }
     else {
       const r = el.getBoundingClientRect();
       for (const m of e.getCoalescedEvents?.() ?? []) touch.move(e.pointerId, m.clientX - r.left, m.clientY - r.top);
@@ -62,10 +66,19 @@ export function createInput(el: HTMLElement): Input {
 
   function point(e: PointerEvent): void {
     const r = el.getBoundingClientRect(), half = Math.min(r.width, r.height) * 0.42;
-    pointer.x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half));
-    pointer.y = Math.max(-1, Math.min(1, -(e.clientY - r.top - r.height / 2) / half));
+    const x = (e.clientX - r.left - r.width / 2) / half, y = -(e.clientY - r.top - r.height / 2) / half;
+    const off = Math.hypot(ox, oy);
+    if (off > 0) { const k = Math.max(0, 1 - 0.7 * Math.hypot(x - mx, y - my) / off); ox *= k; oy *= k; }
+    mx = x; my = y;
+    aim();
     pointer.on = true;
   }
+  function aim(): void {
+    const x = mx - ox, y = my - oy, d = Math.max(1, Math.hypot(x, y));
+    pointer.x = x / d; pointer.y = y / d;
+  }
+  // Over the title and the buttons the mouse is followed too, so that it is known when the flight begins.
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && e.target !== el) { point(e); buttons = 0; } }, opts);
   document.documentElement.addEventListener("mouseleave", () => { pointer.on = false; }, opts);
 
   addEventListener("keydown", (e) => {
@@ -115,6 +128,7 @@ export function createInput(el: HTMLElement): Input {
       }
       if (input.invert) controls.y = -controls.y;
     },
+    center() { ox = mx; oy = my; aim(); untouched = true; },
     clear,
     dispose() { off.abort(); },
   };

@@ -1,0 +1,51 @@
+// Every word a player sees, in English and German ("ss", never the sharp s).
+const en = {
+  start: "Fly",
+  turn: "Best held sideways",
+  steerTouch: "Left thumb steers",
+  wingTouch: "Right thumb: hold to beat, pull down to fold, let go to glide",
+  wingMouse: "Mouse steers. Hold left to beat, right to fold, let go to glide",
+  wingKeys: "Arrows steer. Space beats, Shift folds",
+  hintBeat: "Hold to beat your wings",
+  hintGlide: "Let go and glide",
+  hintFoldTouch: "Pull down to fold and dive",
+  hintFold: "Right button or Shift: fold and dive",
+  hintOpen: "Let go and swoop",
+  seized: "Wings seized: glide",
+  tune: "Tuning",
+  soundOn: "Sound on", soundOff: "Sound off",
+  weight: "Weight", power: "Wing power", turning: "Turning", strain: "Wing strain",
+  assist: "Help near the sand", distance: "Camera distance", hour: "Hour",
+  invert: "Pull back to climb", calm: "Calm camera",
+  reset: "As built", copy: "Copy values", copied: "Copied", close: "Fly on",
+  noGraphics: "This browser cannot draw Sandwake. It needs WebGL 2.",
+  lost: "The picture was lost. Tap to load it again.",
+  kmh: "km/h", m: "m",
+};
+export type Texts = Record<keyof typeof en, string>;
+const de: Texts = {
+  start: "Fliegen",
+  turn: "Am besten im Querformat",
+  steerTouch: "Linker Daumen lenkt",
+  wingTouch: "Rechter Daumen: halten schlägt, runterziehen faltet, loslassen gleitet",
+  wingMouse: "Die Maus lenkt. Links halten schlägt, rechts faltet, loslassen gleitet",
+  wingKeys: "Pfeile lenken. Leertaste schlägt, Umschalt faltet",
+  hintBeat: "Halten: mit den Flügeln schlagen",
+  hintGlide: "Loslassen und gleiten",
+  hintFoldTouch: "Runterziehen: falten und stürzen",
+  hintFold: "Rechte Taste oder Umschalt: falten und stürzen",
+  hintOpen: "Loslassen und hochschwingen",
+  seized: "Flügel blockiert: gleiten",
+  tune: "Abstimmen",
+  soundOn: "Ton an", soundOff: "Ton aus",
+  weight: "Gewicht", power: "Flügelkraft", turning: "Wendigkeit", strain: "Flügelbelastung",
+  assist: "Hilfe nahe am Sand", distance: "Abstand der Kamera", hour: "Uhrzeit",
+  invert: "Ziehen zum Steigen", calm: "Ruhige Kamera",
+  reset: "Wie gebaut", copy: "Werte kopieren", copied: "Kopiert", close: "Weiterfliegen",
+  noGraphics: "Dieser Browser kann Sandwake nicht zeichnen. Es braucht WebGL 2.",
+  lost: "Das Bild ging verloren. Tippe, um es neu zu laden.",
+  kmh: "km/h", m: "m",
+};
+export const all = { en, de };
+export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";
+export const T: Texts = all[lang];

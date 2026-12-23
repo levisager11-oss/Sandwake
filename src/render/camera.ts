@@ -1,0 +1,106 @@
+// The camera behind the aircraft. It hangs on a soft spring: thrown back by a hard beat, pressed
+// down in a pull-out, late into a turn. Most of the feeling of weight comes from here.
+import type { World } from "../core/types";
+import type { Flight } from "../flight/flight";
+import { noise } from "../world/noise";
+
+/** The shaking, kept apart so that the camera's own path stays smooth. */
+export interface Shake { shakeX: number; shakeY: number; shakeR: number }
+
+export interface Chase extends Shake {
+  x: number; y: number; z: number;
+  /** Where it looks (radians, as for the aircraft) and how far it leans. */
+  heading: number; pitch: number; roll: number;
+  /** Vertical field of view in degrees. */
+  fov: number;
+  /** Farther away or nearer, 1 is normal. */
+  distance: number;
+  /** No leaning and no shaking, for those who get sick from it. */
+  calm: boolean;
+  /** Puts it behind the aircraft at once. */
+  reset(f: Flight): void;
+  update(f: Flight, world: World, aspect: number, dt: number): void;
+}
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const DEG = 180 / Math.PI;
+
+/** Lowest height of the camera above the sand (m). */
+export const CLEAR = 1.4;
+
+export function createChase(): Chase {
+  // How far the aircraft has run away from the point the camera follows, and how fast.
+  let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0;
+  let vx = 0, vy = 0, vz = 0;
+  let far = 16, t = 0, shake = 0, lift = 0;
+
+  const aimPitch = (f: Flight): number => {
+    const v = Math.max(8, Math.hypot(f.vx, f.vy, f.vz));
+    return clamp(Math.asin(clamp(f.vy / v, -1, 1)) * 0.72 + f.pitch * 0.14, -1.15, 0.75);
+  };
+
+  const c: Chase = {
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, fov: 62, distance: 1, calm: false,
+    shakeX: 0, shakeY: 0, shakeR: 0,
+
+    reset(f) {
+      lx = ly = lz = mx = my = mz = 0; shake = 0; lift = 0;
+      vx = f.vx; vy = f.vy; vz = f.vz;
+      far = 16; c.heading = f.heading; c.pitch = aimPitch(f); c.roll = 0;
+    },
+
+    update(f, world, aspect, dt) {
+      if (dt <= 0) return;
+      t += dt;
+      const speed = Math.hypot(f.vx, f.vy, f.vz);
+      const ease = (rate: number): number => 1 - Math.exp(-rate * dt);
+
+      // The spring, pushed by every change of speed.
+      const w = 6.5, ax = clamp((f.vx - vx) / dt, -70, 70), ay = clamp((f.vy - vy) / dt, -70, 70), az = clamp((f.vz - vz) / dt, -70, 70);
+      vx = f.vx; vy = f.vy; vz = f.vz;
+      const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        mx += (ax * 0.8 - w * w * lx - 1.7 * w * mx) * h; lx += mx * h;
+        my += (ay * 0.8 - w * w * ly - 1.7 * w * my) * h; ly += my * h;
+        mz += (az * 0.8 - w * w * lz - 1.7 * w * mz) * h; lz += mz * h;
+      }
+
+      // Late into the turn, but looking where it leads.
+      const late = 5.2 - 1.6 * smooth(40, 110, speed);
+      c.heading += (f.heading + f.headingRate * 0.26 - c.heading) * ease(late);
+      c.pitch += (aimPitch(f) - c.pitch) * ease(3.4);
+      c.roll += ((c.calm ? 0 : 0.34 * f.roll) - c.roll) * ease(4);
+
+      const wantFar = (14.5 + 8.5 * smooth(35, 115, speed) - 1.5 * smooth(20, 5, speed)) * c.distance;
+      far += (wantFar - far) * ease(1.8);
+      // Close to the sand it comes down as well, so that the ground rushes by.
+      lift += (3.1 + 1.1 * smooth(30, 110, speed) - 1.1 * smooth(14, 3, f.above) * smooth(20, 40, speed) - lift) * ease(2.2);
+
+      const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), sh = Math.sin(c.heading), ch = Math.cos(c.heading);
+      c.x = f.x - lx - sh * cp * far - sh * -sp * lift * c.distance;
+      c.y = f.y - ly - sp * far + cp * lift * c.distance;
+      c.z = f.z - lz + ch * cp * far + ch * -sp * lift * c.distance;
+
+      // Never into the sand, neither here nor halfway to the aircraft.
+      const here = world.ground(c.x, c.z) + CLEAR;
+      const half = (world.ground((c.x + f.x) / 2, (c.z + f.z) / 2) + CLEAR) * 2 - f.y;
+      const least = Math.max(here, Math.min(half, f.y + 12));
+      if (c.y < least) c.y = least;
+
+      // Speed opens the view. A narrow screen needs a taller one to see as much to the sides.
+      const wide = 60 + 21 * smooth(36, 118, speed);
+      const across = 2 * Math.atan(Math.tan(wide / DEG / 2) * Math.max(aspect, 1.45)) * DEG;
+      const least2 = Math.min(across, 64 + 0.4 * (wide - 60));
+      const tall = 2 * Math.atan(Math.tan(least2 / DEG / 2) / aspect) * DEG;
+      const fov = clamp(Math.max(wide, aspect < 1.2 ? tall : 0), 40, 96);
+      c.fov += (fov - c.fov) * ease(2.6);
+
+      const rough = c.calm || f.crashed ? 0 : 0.5 * smooth(70, 125, speed) + 0.5 * smooth(9, 1, f.above) * smooth(25, 70, speed) + 0.4 * f.stalled + 0.35 * smooth(3.6, 6, Math.abs(f.load)) + (f.onSand ? 0.6 * smooth(3, 25, speed) : 0);
+      shake += (rough - shake) * ease(7);
+      const a = 0.0085 * shake;
+      c.shakeX = a * noise(t * 13, 0, 5); c.shakeY = a * noise(t * 13, 7, 6); c.shakeR = a * 1.3 * noise(t * 9, 3, 7);
+    },
+  };
+  return c;
+}

@@ -1,0 +1,295 @@
+// Sand in the air: thrown up by the wings and by a landing, rushing past the camera, turning in
+// the rising columns, with the birds that circle there and so show from far away where the air climbs.
+import {
+  AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute,
+  InstancedBufferGeometry, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3,
+} from "three";
+import type { World } from "../core/types";
+import type { Flight } from "../flight/flight";
+import { columnsNear } from "../world/air";
+import { WIND, WIND_SPEED } from "../world/dunes";
+import type { Light, Stage } from "./api";
+
+const PUFFS = 280, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
+/** Side of the box of grains that travels with the camera (m). */
+const BOX = 70;
+
+const LIT = /* glsl */ `
+uniform vec3 uSunDir, uSun, uSky, uBounce;
+// Dust glows when the sun is behind it and stays the colour of the sand otherwise.
+vec3 dustLight(vec3 toEye) {
+  float c = dot(-toEye, uSunDir);
+  float ahead = 0.42 / pow(max(1.0 + 0.36 - 1.2 * c, 0.05), 1.5) * 0.62 + 0.24;
+  return vec3(0.74, 0.55, 0.38) * (uSun * ahead * 0.32 + uSky * 0.42 + uBounce * 0.3);
+}`;
+const OUT = /* glsl */ `
+#include <tonemapping_fragment>
+#include <colorspace_fragment>`;
+
+const premultiplied = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
+
+interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number }
+
+export interface Dust {
+  group: Group;
+  /** How much of it: 1 on fast devices, less on slow ones. */
+  amount: number;
+  /** A cloud where something hit the sand; `hard` is the speed into it (m/s). */
+  burst(x: number, y: number, z: number, hard: number): void;
+  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage, t: number, dt: number): void;
+  dispose(): void;
+}
+
+export function createDust(light: Light): Dust {
+  const group = new Group();
+  const lit = { uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce } };
+  const throwaway: { dispose(): void }[] = [];
+  let seed = 1;
+  const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+
+  // --- Puffs ---------------------------------------------------------------------------------
+  const puffs: Puff[] = [];
+  const puffGeo = new InstancedBufferGeometry();
+  puffGeo.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  puffGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  const aPlace = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4).setUsage(DynamicDrawUsage);
+  const aLook = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4).setUsage(DynamicDrawUsage);
+  puffGeo.setAttribute("aPlace", aPlace); puffGeo.setAttribute("aLook", aLook);
+  puffGeo.instanceCount = 0;
+  const puffMat = new ShaderMaterial({
+    ...premultiplied, uniforms: lit,
+    vertexShader: /* glsl */ `
+      attribute vec4 aPlace, aLook; // place and size; density, turn, height above the sand, seed
+      varying vec2 vAt; varying float vDense, vSeed, vUp; varying vec3 vEye;
+      void main() {
+        vec3 p = aPlace.xyz;
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        float c = cos(aLook.y), s = sin(aLook.y);
+        mv.xy += mat2(c, s, -s, c) * position.xy * aPlace.w;
+        vEye = normalize(cameraPosition - p);
+        // Fade into the sand instead of being cut off by it.
+        vUp = aLook.z + dot(vec3(viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2]), vec3(mat2(c, s, -s, c) * position.xy * aPlace.w, 0.0));
+        vAt = position.xy; vDense = aLook.x * smoothstep(1.5, 7.0, -mv.z); vSeed = aLook.w;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vAt; varying float vDense, vSeed, vUp; varying vec3 vEye;
+      ${LIT}
+      float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vSeed * 57.0) * 4371.5); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        float r = length(vAt);
+        float cloud = n(vAt * 2.1 + vSeed * 9.0) * 0.62 + n(vAt * 4.7 - vSeed * 5.0) * 0.38;
+        float a = smoothstep(1.0, 0.15, r + (cloud - 0.5) * 0.9) * vDense * smoothstep(-0.1, 1.3, vUp);
+        if (a < 0.004) discard;
+        gl_FragColor = vec4(dustLight(vEye) * (0.86 + 0.28 * cloud) * a, a);
+        ${OUT}
+      }`,
+  });
+  const puffMesh = new Mesh(puffGeo, puffMat);
+  puffMesh.frustumCulled = false; puffMesh.renderOrder = 6;
+  group.add(puffMesh); throwaway.push(puffGeo, puffMat);
+
+  const add = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, dense: number, ground: number): void => {
+    if (puffs.length >= Math.round(PUFFS * dust.amount)) return;
+    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() });
+  };
+
+  // --- Grains rushing past -------------------------------------------------------------------
+  const grainGeo = new BufferGeometry();
+  const base = new Float32Array(GRAINS * 2 * 3), end = new Float32Array(GRAINS * 2 * 2);
+  for (let i = 0; i < GRAINS; i++) {
+    const x = rnd() * BOX, y = rnd() * BOX, z = rnd() * BOX, b = rnd();
+    for (let k = 0; k < 2; k++) { base.set([x, y, z], (i * 2 + k) * 3); end.set([k, b], (i * 2 + k) * 2); }
+  }
+  grainGeo.setAttribute("position", new BufferAttribute(base, 3));
+  grainGeo.setAttribute("aEnd", new BufferAttribute(end, 2));
+  const grain = { ...lit, uEye: { value: new Vector3() }, uWay: { value: new Vector3() }, uDense: { value: 0 } };
+  const grainMat = new ShaderMaterial({
+    ...premultiplied, uniforms: grain,
+    vertexShader: /* glsl */ `
+      attribute vec2 aEnd; uniform vec3 uEye, uWay; varying float vA; varying vec3 vEye;
+      void main() {
+        vec3 d = mod(position - uEye, ${BOX.toFixed(1)}) - ${(BOX / 2).toFixed(1)};
+        vec3 p = cameraPosition + d + uWay * aEnd.x;
+        float far = length(d);
+        vEye = normalize(-d);
+        vA = smoothstep(${(BOX / 2).toFixed(1)}, 14.0, far) * smoothstep(1.0, 4.0, far) * (0.35 + 0.65 * aEnd.y) * (1.0 - aEnd.x);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float uDense; varying float vA; varying vec3 vEye;
+      ${LIT}
+      void main() { float a = vA * uDense; gl_FragColor = vec4(dustLight(vEye) * 1.25 * a, a); ${OUT} }`,
+  });
+  const grains = new LineSegments(grainGeo, grainMat);
+  grains.frustumCulled = false; grains.renderOrder = 7;
+  group.add(grains); throwaway.push(grainGeo, grainMat);
+
+  // --- Columns of rising air -----------------------------------------------------------------
+  const colGeo = new InstancedBufferGeometry();
+  colGeo.setAttribute("position", puffGeo.getAttribute("position")); colGeo.setIndex([0, 1, 2, 0, 2, 3]);
+  const aSeed = new Float32Array(PER_COLUMN * COLUMNS * 4), aFoot = new InstancedBufferAttribute(new Float32Array(PER_COLUMN * COLUMNS * 4), 4);
+  for (let i = 0; i < PER_COLUMN * COLUMNS; i++) aSeed.set([rnd(), rnd(), rnd(), Math.floor(i / PER_COLUMN)], i * 4);
+  colGeo.setAttribute("aSeed", new InstancedBufferAttribute(aSeed, 4)); colGeo.setAttribute("aFoot", aFoot);
+  const col = { ...lit, uT: { value: 0 }, uLean: { value: new Vector3(WIND.x * 0.16, 1, WIND.z * 0.16) } };
+  const colMat = new ShaderMaterial({
+    ...premultiplied, uniforms: col,
+    vertexShader: /* glsl */ `
+      attribute vec4 aSeed, aFoot; // foot of the column and its radius
+      uniform float uT; uniform vec3 uLean; varying vec2 vAt; varying float vA; varying vec3 vEye;
+      void main() {
+        float up = fract(aSeed.x + uT * (0.018 + 0.012 * aSeed.y));
+        float y = up * up * 300.0 + 3.0;
+        float r = aFoot.w * (0.07 + 0.42 * up) * (0.45 + 0.75 * aSeed.z);
+        float a = aSeed.y * 6.283 + uT * (1.5 - 1.1 * up);
+        vec3 p = aFoot.xyz + uLean * y + vec3(cos(a) * r, 0.0, sin(a) * r);
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        float size = 7.0 + 30.0 * up;
+        mv.xy += position.xy * vec2(size * 0.8, size * 1.35);
+        vAt = position.xy; vEye = normalize(cameraPosition - p);
+        float far = length(mv.xyz);
+        // Thick enough to see from far away, gone when you are inside it.
+        vA = 0.15 * smoothstep(0.0, 0.06, up) * smoothstep(1.0, 0.45, up) * exp(-far / 2600.0) * smoothstep(30.0, 220.0, far) * step(0.5, aFoot.w);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vAt; varying float vA; varying vec3 vEye;
+      ${LIT}
+      void main() { float a = vA * pow(max(0.0, 1.0 - dot(vAt, vAt)), 1.6); if (a < 0.003) discard; gl_FragColor = vec4(dustLight(vEye) * a, a); ${OUT} }`,
+  });
+  const colMesh = new Mesh(colGeo, colMat);
+  colMesh.frustumCulled = false; colMesh.renderOrder = 5;
+  group.add(colMesh); throwaway.push(colGeo, colMat);
+
+  // --- Birds in them -------------------------------------------------------------------------
+  const birdGeo = new InstancedBufferGeometry();
+  // Body and two wings of two pieces each, seen from below or above: wing number, along, across.
+  birdGeo.setAttribute("position", new BufferAttribute(new Float32Array([
+    0, 0, -0.55, 0.12, 0, 0.1, -0.12, 0, 0.1, 0.12, 0, 0.1, 0.2, 0, 0.62, -0.2, 0, 0.62, -0.12, 0, 0.1,
+    0.05, 0, -0.2, 0.72, 0, -0.34, 0.1, 0, 0.22, 0.75, 0, 0.0, 1.5, 0, 0.12,
+    -0.05, 0, -0.2, -0.72, 0, -0.34, -0.1, 0, 0.22, -0.75, 0, 0.0, -1.5, 0, 0.12,
+  ]), 3));
+  birdGeo.setIndex([0, 1, 2, 3, 4, 5, 3, 5, 6, 7, 8, 9, 8, 10, 9, 8, 11, 10, 12, 14, 13, 13, 14, 15, 13, 15, 16]);
+  const bSeed = new Float32Array(BIRDS * COLUMNS * 4), bFoot = new InstancedBufferAttribute(new Float32Array(BIRDS * COLUMNS * 4), 4);
+  for (let i = 0; i < BIRDS * COLUMNS; i++) bSeed.set([rnd(), rnd(), rnd(), Math.floor(i / BIRDS)], i * 4);
+  birdGeo.setAttribute("aSeed", new InstancedBufferAttribute(bSeed, 4)); birdGeo.setAttribute("aFoot", bFoot);
+  const birdMat = new ShaderMaterial({
+    side: DoubleSide, uniforms: col,
+    vertexShader: /* glsl */ `
+      attribute vec4 aSeed, aFoot; uniform float uT; uniform vec3 uLean; varying float vFar, vShade;
+      void main() {
+        float y = 70.0 + 190.0 * aSeed.x + 12.0 * sin(uT * 0.11 + aSeed.y * 40.0);
+        float r = aFoot.w * (0.3 + 0.4 * aSeed.z);
+        float a = aSeed.y * 6.283 + uT * (11.0 / r);
+        // Mostly they sail; now and then a few beats.
+        float beat = smoothstep(0.75, 0.95, sin(uT * 0.45 + aSeed.x * 50.0)) * sin(uT * 11.0 + aSeed.z * 9.0);
+        vec3 p = position * 1.25;
+        float w = abs(position.x);
+        p.y += w * w * (0.13 + 0.42 * beat);
+        float b = -0.42; // leaning into the circle
+        p.xy = mat2(cos(b), sin(b), -sin(b), cos(b)) * p.xy;
+        vec2 out2 = vec2(cos(a), sin(a)), fwd = vec2(-sin(a), cos(a));
+        vec3 q = vec3(-out2.x * p.x - fwd.x * p.z, p.y, -out2.y * p.x - fwd.y * p.z);
+        vec3 at = aFoot.xyz + uLean * y + vec3(out2.x * r, 0.0, out2.y * r) + q * step(0.5, aFoot.w);
+        vec4 mv = viewMatrix * vec4(at, 1.0);
+        vFar = length(mv.xyz); vShade = 0.6 + 0.4 * w;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying float vFar, vShade; ${LIT}
+      void main() {
+        vec3 c = vec3(0.06, 0.045, 0.035) * (uSky * 1.2 + uSun * 0.35 + uBounce) * vShade;
+        gl_FragColor = vec4(mix(uSky * 0.5 + uSun * 0.08, c, exp(-vFar / 2600.0)), 1.0); ${OUT}
+      }`,
+  });
+  const birds = new Mesh(birdGeo, birdMat);
+  birds.frustumCulled = false;
+  group.add(birds); throwaway.push(birdGeo, birdMat);
+  let looked = -1, shown: { x: number; y: number; z: number; r: number }[] = [];
+
+  let owed = 0;
+  const tip = new Vector3();
+
+  const dust: Dust = {
+    group, amount: 1,
+
+    burst(x, y, z, hard) {
+      const n = Math.round(Math.min(60, 8 + hard * 3.2) * dust.amount);
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * 6.283, v = (0.35 + rnd()) * Math.min(11, 2 + hard * 0.6);
+        add(x + Math.cos(a) * 1.5, y - 1.2 + rnd(), z + Math.sin(a) * 1.5, Math.cos(a) * v, (0.4 + rnd()) * Math.min(8, 1 + hard * 0.4), Math.sin(a) * v, 1.1 + rnd() * 1.6, 2.6 + rnd() * 2.6, 1.1 + rnd() * 1.8, 0.4 + 0.25 * rnd(), y - 1.7);
+      }
+    },
+
+    update(f, tips, world, stage, t, dt) {
+      const { origin, camera } = stage;
+      // The wings press the air down: close to the sand it comes up in clouds behind them.
+      const close = Math.max(0, 1 - f.above / 11), speed = Math.hypot(f.vx, f.vy, f.vz);
+      if (close > 0 && !f.crashed) {
+        const beat = f.power * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
+        owed += dt * dust.amount * close * close * (46 * beat + 62 * Math.min(1, speed / 60) * (1 - 0.6 * f.fold) + 90 * skid);
+        while (owed > 1) {
+          owed--;
+          const which = rnd(), back = rnd() * speed * dt;
+          let x = f.x, z = f.z;
+          if (which < 0.72 && !f.onSand) {
+            tip.copy(rnd() < 0.5 ? tips.left : tips.right).multiplyScalar(0.35 + 0.6 * rnd());
+            const s = Math.sin(f.heading), c = Math.cos(f.heading);
+            x += c * tip.x - s * tip.z; z += s * tip.x + c * tip.z;
+          }
+          const gx = x - f.vx / Math.max(1, speed) * (back + 2), gz = z - f.vz / Math.max(1, speed) * (back + 2), g = world.ground(gx, gz);
+          const a = rnd() * 6.283, out = (1.2 + 3.5 * f.power) * rnd();
+          add(gx, g + 0.4 + rnd() * 0.7, gz, f.vx * 0.13 + Math.cos(a) * out, 0.8 + rnd() * (1.6 + 2.2 * f.power), f.vz * 0.13 + Math.sin(a) * out,
+            0.9 + rnd() * 1.1, 2.0 + rnd() * 2.8, 1.0 + rnd() * 1.7, (0.13 + 0.17 * rnd()) * (0.5 + close * 0.5) * (f.onSand ? 1.5 : 1), g);
+        }
+      } else owed = 0;
+
+      let n = 0;
+      for (let i = 0; i < puffs.length; i++) {
+        const p = puffs[i];
+        p.age += dt;
+        if (p.age >= p.life) continue;
+        const slow = Math.exp(-1.7 * dt), w = WIND_SPEED * 0.45;
+        p.vx = (p.vx - WIND.x * w) * slow + WIND.x * w; p.vz = (p.vz - WIND.z * w) * slow + WIND.z * w;
+        p.vy = (p.vy + 0.35) * slow - 0.35;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.size += p.grow * Math.exp(-1.1 * p.age) * dt;
+        puffs[n++] = p;
+      }
+      puffs.length = n;
+      for (let i = 0; i < n; i++) {
+        const p = puffs[i], k = p.age / p.life;
+        aPlace.setXYZW(i, p.x - origin.x, p.y, p.z - origin.z, p.size);
+        aLook.setXYZW(i, p.dense * Math.min(1, k * 9) * (1 - k) * (1 - k * 0.4), (p.seed - 0.5) * (6 + k * 1.5), p.y - p.ground, p.seed);
+      }
+      puffGeo.instanceCount = n; puffMesh.visible = n > 0;
+      aPlace.needsUpdate = aLook.needsUpdate = true;
+
+      // Grains: their streaks are as long as the way travelled while a camera's shutter is open.
+      const m = (v: number): number => ((v % BOX) + BOX) % BOX;
+      grain.uEye.value.set(m(camera.position.x + origin.x - t * WIND.x * 5), m(camera.position.y), m(camera.position.z + origin.z - t * WIND.z * 5));
+      grain.uWay.value.set(f.vx - WIND.x * 5, f.vy, f.vz - WIND.z * 5).multiplyScalar(1 / 55);
+      const low = Math.exp(-f.above / 28);
+      grain.uDense.value = Math.min(0.75, (0.1 + 0.5 * low) * Math.min(1, speed / 30) + 0.22 * Math.min(1, Math.max(0, speed - 55) / 50));
+      grainGeo.setDrawRange(0, Math.round(GRAINS * dust.amount) * 2);
+
+      // The nearest columns; looked up twice a second.
+      col.uT.value = t % 3600;
+      if (t - looked > 0.5 || t < looked) {
+        looked = t;
+        shown = columnsNear(f.x, f.z, 3200).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, COLUMNS).map((c) => ({ x: c.x, y: world.ground(c.x, c.z), z: c.z, r: c.r }));
+      }
+      for (let k = 0; k < COLUMNS; k++) {
+        const c = shown[k];
+        for (let i = 0; i < PER_COLUMN; i++) if (c) aFoot.setXYZW(k * PER_COLUMN + i, c.x - origin.x, c.y, c.z - origin.z, c.r); else aFoot.setXYZW(k * PER_COLUMN + i, 0, -9999, 0, 0);
+        for (let i = 0; i < BIRDS; i++) if (c) bFoot.setXYZW(k * BIRDS + i, c.x - origin.x, c.y, c.z - origin.z, c.r); else bFoot.setXYZW(k * BIRDS + i, 0, -9999, 0, 0);
+      }
+      aFoot.needsUpdate = bFoot.needsUpdate = true;
+    },
+
+    dispose() { for (const d of throwaway) d.dispose(); },
+  };
+  return dust;
+}

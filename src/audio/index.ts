@@ -1,0 +1,136 @@
+// All sound is made here while you fly, from noise and a few tones, so that every gust and every
+// wingbeat is exactly the one you see.
+import type { Flight, Happening } from "../flight/flight";
+
+export interface Sound {
+  on: boolean;
+  /** Browsers only allow sound after a touch: call this from one. */
+  wake(): void;
+  happen(e: Happening): void;
+  update(f: Flight, dt: number): void;
+  /** Quiet while the game is paused or hidden. */
+  pause(quiet: boolean): void;
+}
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+interface Rig {
+  ctx: AudioContext; out: GainNode; hiss: AudioBuffer;
+  air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
+  howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
+}
+
+function build(): Rig {
+  const ctx = new AudioContext({ latencyHint: "interactive" });
+  const out = ctx.createGain(); out.gain.value = 0;
+  const press = ctx.createDynamicsCompressor();
+  press.threshold.value = -16; press.ratio.value = 5; press.attack.value = 0.004; press.release.value = 0.22;
+  out.connect(press).connect(ctx.destination);
+
+  // Six seconds of soft noise (more low than high), joined so that the loop cannot be heard.
+  const len = ctx.sampleRate * 6, join = Math.floor(ctx.sampleRate * 0.4), hiss = ctx.createBuffer(1, len, ctx.sampleRate), d = hiss.getChannelData(0);
+  const raw = new Float32Array(len + join);
+  let a = 0, b = 0, c = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const w = Math.random() * 2 - 1;
+    a = 0.997 * a + 0.029 * w; b = 0.985 * b + 0.032 * w; c = 0.95 * c + 0.048 * w;
+    raw[i] = (a + b + c + w * 0.05) * 1.6;
+  }
+  for (let i = 0; i < len; i++) { const k = i < join ? i / join : 1; d[i] = k < 1 ? raw[i] * Math.sqrt(k) + raw[len + i] * Math.sqrt(1 - k) : raw[i]; }
+
+  const layer = (type: BiquadFilterType, freq: number, q: number, rate = 1): [GainNode, BiquadFilterNode] => {
+    const s = ctx.createBufferSource(); s.buffer = hiss; s.loop = true; s.playbackRate.value = rate;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0;
+    s.connect(f).connect(g).connect(out); s.start(0, Math.random() * 5);
+    return [g, f];
+  };
+  const [air, airTone] = layer("lowpass", 240, 0.4);
+  const [rush, rushTone] = layer("bandpass", 900, 0.55, 1.13);
+  const [howl, howlTone] = layer("bandpass", 420, 7, 0.91);
+  const [sand] = layer("highpass", 3600, 0.3, 1.31);
+  const [frame] = layer("bandpass", 74, 3.2, 0.6);
+  return { ctx, out, hiss, air, airTone, rush, rushTone, howl, howlTone, sand, frame };
+}
+
+export function createSound(): Sound {
+  let rig: Rig | null = null, quiet = false, creak = 0;
+
+  /** A burst of filtered noise: from, over, to are the tones it passes through. */
+  const puff = (r: Rig, vol: number, from: number, over: number, to: number, len: number, q: number, delay = 0): void => {
+    const t = r.ctx.currentTime + delay, s = r.ctx.createBufferSource(), f = r.ctx.createBiquadFilter(), g = r.ctx.createGain();
+    s.buffer = r.hiss; s.playbackRate.value = 0.9 + Math.random() * 0.25;
+    f.type = "bandpass"; f.Q.value = q;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(over, t + len * 0.38); f.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    s.connect(f).connect(g).connect(r.out); s.start(t, Math.random() * 4, len + 0.05);
+  };
+  const thump = (r: Rig, vol: number, from: number, to: number, len: number, delay = 0): void => {
+    const t = r.ctx.currentTime + delay, o = r.ctx.createOscillator(), g = r.ctx.createGain();
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(r.out); o.start(t); o.stop(t + len + 0.02);
+  };
+  /** A knock on metal or wood: a few tones that do not belong together and die at once. */
+  const knock = (r: Rig, vol: number, base: number, len: number, delay = 0): void => {
+    const t = r.ctx.currentTime + delay;
+    for (const [m, v] of [[1, 1], [2.76, 0.5], [5.4, 0.22]] as const) {
+      const o = r.ctx.createOscillator(), g = r.ctx.createGain();
+      o.type = "triangle"; o.frequency.value = base * m * (0.98 + Math.random() * 0.04);
+      g.gain.setValueAtTime(vol * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len / Math.sqrt(m));
+      o.connect(g).connect(r.out); o.start(t); o.stop(t + len);
+    }
+  };
+
+  const s: Sound = {
+    on: true,
+    wake() {
+      try { rig ??= build(); if (rig.ctx.state !== "running") void rig.ctx.resume(); } catch { /* no sound on this device */ }
+    },
+    happen(e) {
+      const r = rig;
+      if (!r || !s.on || quiet || r.ctx.state !== "running") return;
+      if (e.type === "beat") {
+        const p = e.power;
+        // The arm loads up, the skin catches the air, and the whole frame takes the blow.
+        knock(r, 0.028 * p, 148 + Math.random() * 10, 0.09);
+        puff(r, 0.95 * p, 110, 430, 95, 0.36, 0.9);
+        thump(r, 0.5 * p, 74, 34, 0.24, 0.025);
+        puff(r, 0.16 * p, 700, 1900, 800, 0.09, 1.4, 0.2);
+        puff(r, 0.26 * p, 160, 260, 140, 0.24, 1.1, 0.24);
+      } else if (e.type === "seize") { knock(r, 0.2, 92, 0.5); knock(r, 0.13, 61, 0.7, 0.09); puff(r, 0.5, 420, 180, 70, 0.8, 2.2); }
+      else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
+      else if (e.type === "touch") { const v = clamp(e.hard / 8, 0.1, 1); thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
+      else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
+      else { thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
+    },
+    update(f, dt) {
+      const r = rig;
+      if (!r || r.ctx.state !== "running") return;
+      const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
+      to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
+      const v = f.crashed ? 0 : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
+      to(r.air.gain, 0.12 + 0.55 * Math.min(1.6, k * k) + 0.2 * pull);
+      to(r.airTone.frequency, 170 + 330 * k + 260 * pull);
+      to(r.rush.gain, 0.05 * k + 0.26 * k * k * (0.6 + 0.4 * f.fold) + 0.12 * pull);
+      to(r.rushTone.frequency, 420 + 760 * k);
+      to(r.howl.gain, 0.55 * dive + 0.1 * pull * smooth(50, 90, v));
+      to(r.howlTone.frequency, 260 + 5.2 * v);
+      to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
+      to(r.frame.gain, 0.5 * f.stalled + 0.35 * f.power);
+
+      // Wood, leather and cable under load: small dry cracks, denser the harder the pull.
+      const stress = clamp(0.75 * pull + 0.85 * smooth(0.6, 1, f.strain) + (f.seized ? 0.4 : 0) + 0.3 * smooth(95, 125, v), 0, 1.4);
+      creak -= dt * stress * 17;
+      if (creak < 0 && stress > 0.05 && s.on && !quiet) {
+        creak = 0.35 + Math.random() * 1.4;
+        const tone = 170 + Math.random() * 420;
+        puff(r, 0.2 * stress, tone, tone * 1.25, tone * 0.8, 0.05 + Math.random() * 0.06, 14);
+        if (Math.random() < 0.35) knock(r, 0.018 * stress, tone * 0.7, 0.06);
+      }
+    },
+    pause(q) { quiet = q; if (rig) rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); },
+  };
+  return s;
+}
