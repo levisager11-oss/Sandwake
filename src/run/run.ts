@@ -58,9 +58,9 @@ export function place(x: number, z: number, heading: number, far: number): Rock 
 }
 
 
-/** The next leg from where the aircraft is. `gap`: metres the storm is behind. */
-export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Rock | null = null, hull = 1): Run {
-  const goal = place(f.x, f.z, heading, FIRST + MORE * (leg - 1)), dir = Math.atan2(goal.x - f.x, -(goal.z - f.z));
+/** The next leg from where the aircraft is. `gap`: metres the storm is behind. `to`: a goal that is known already. */
+export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Rock | null = null, hull = 1, to: Rock | null = null): Run {
+  const goal = to ?? place(f.x, f.z, heading, FIRST + MORE * (leg - 1)), dir = Math.atan2(goal.x - f.x, -(goal.z - f.z));
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {

@@ -26,7 +26,8 @@ export interface Ui {
   onOpen: () => void;
   readonly sheetOpen: boolean;
   start(): void;
-  frame(f: Flight, input: Input, dt: number, info: string): void;
+  /** `advice`: a short line for this moment, shown once the first hints are done. */
+  frame(f: Flight, input: Input, dt: number, info: string, advice?: string): void;
   /** Covers the picture in the colour of sand, 0 to 1. */
   veil(v: number): void;
   /** Dark marks on the bright desert by day, bone-white ones at night. */
@@ -138,7 +139,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   // --- Each picture ----------------------------------------------------------------------------
   let lesson = s.learned ? 4 : 0, held = 0, shownSource = "", shownSpeed = -1, shownHigh = -1, tick = 0, burning = false;
-  function frame(f: Flight, input: Input, dt: number, text: string): void {
+  function frame(f: Flight, input: Input, dt: number, text: string, advice = ""): void {
     if (input.source !== shownSource) {
       shownSource = input.source;
       root.dataset.source = shownSource;
@@ -161,7 +162,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     const doing = lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
     held = doing ? held + dt : lesson === 1 ? held : 0;
     if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
-    const line = f.seized ? T.seized : lesson >= 4 ? "" : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
+    const line = f.seized ? T.seized : lesson >= 4 || advice ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
     if (hint.dataset.line !== line) { hint.dataset.line = line; hint.classList.toggle("on", !!line); if (line) hint.textContent = line; }
 
     const a = input.touch.steer, w = input.touch.wing;

@@ -31,6 +31,7 @@
 .bed { stroke: var(--mark); stroke-width: 1; opacity: .4; }
 .fresh { stroke: var(--mark); stroke-width: 3; transition: stroke .3s; }
 .hot .fresh { stroke: var(--ember); } .hot .bed { stroke: var(--ember); opacity: .8; }
+.broken .bed { stroke: var(--ember); opacity: .9; stroke-width: 1.6; }
 .seized .bed { animation: seized .5s ease-in-out infinite alternate; }
 @keyframes seized { to { opacity: .2; stroke-width: 2.4; } }
 .hint { position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: clamp(17px, 3.2vh, 22px); opacity: 0; transition: opacity .45s; text-shadow: 0 1px 7px var(--edge); }
@@ -74,7 +75,8 @@
 @media (max-height: 340px) { .name { top: 48px; width: min(70vw, 92vh); } .how { font-size: 13px; line-height: 1.25; } .turn { display: none; } .title { padding-bottom: 12px; gap: 9px; }
   .marks { bottom: 8px; } .hint { bottom: 42px; } .num b { font-size: 16px; } .num { width: 64px; } .wings { margin-bottom: 5px; width: 110px; } }
 @media (max-width: 340px) { .num { width: 58px; } .num b { font-size: 16px; } .wings { width: 100px; } }
-@media (prefers-reduced-motion: reduce) { .seized .bed { animation: none; opacity: .9; } }
+@media (prefers-reduced-motion: reduce) { .broken .bed { stroke: var(--ember); opacity: .9; stroke-width: 1.6; }
+.seized .bed { animation: none; opacity: .9; } }
 
 /* The leg: storm, you, goal on one line. */
 .leash { position: absolute; left: 50%; top: calc(22px + env(safe-area-inset-top)); width: min(44vw, 420px); height: 2px; transform: translateX(-50%); opacity: 0; transition: opacity .8s; filter: drop-shadow(0 1px 2px var(--edge)); }

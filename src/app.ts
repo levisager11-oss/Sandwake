@@ -10,6 +10,7 @@ import { createChase } from "./render/camera";
 import { createDust } from "./render/dust";
 import { createHeron } from "./render/heron";
 import { sunAt } from "./render/light";
+import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
@@ -18,7 +19,9 @@ import { windAt } from "./world/air";
 import { newRun, runStep, type Run } from "./run/run";
 import { createLegUi } from "./ui/leg";
 import { later } from "./world/day";
+import { nearest, type Near } from "./world/rocks";
 import { lead } from "./world/storm";
+import { T } from "./ui/texts";
 import { height } from "./world/dunes";
 
 /** The flight moves in steps of this length, however fast the screen is. */
@@ -42,14 +45,13 @@ const SMOOTH = ["t", "x", "y", "z", "vx", "vy", "vz", "heading", "pitch", "roll"
 
 export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const settings = load();
-  const open: World = { ground: height, wind: windAt };
-  let world = open;
-  // The legs with storm and rock are not shown to players yet.
-  const legs = TESTING && new URLSearchParams(location.search).has("leg"), legUi = createLegUi(root);
+  let world: World = { ground: height, wind: windAt };
+  const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
-  const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings);
-  stage.scene.add(heron.group, dust.group);
+  const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
+  const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
+  stage.scene.add(heron.group, dust.group, rocks.group);
   stage.caster = heron.group;
   heron.group.rotation.order = "YXZ";
   if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
@@ -67,7 +69,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   let flying = false, taken = false, since = 0;      // the title is gone; the player holds the stick; for how long
   let owed = 0, awake = 1, fell = -1, fps = 60;      // steps to make up; time runs again after a pause; seconds since a crash
-  let titleTime = 0, titleView = sunward() + ACROSS;
+  let titleTime = 0, shown = 0, titleView = sunward() + ACROSS;
 
   let shownHour = settings.hour;
   const apply = (): void => {
@@ -83,7 +85,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.wake();
     if (flying) return;
     flying = true; since = 0; input.center(); ui.start();
-    if (legs) setOut(newRun(f, f.heading));
+    // The goal that could be seen from the title, unless the wait has led far away from it.
+    const far = Math.hypot(run.goal.x - f.x, run.goal.z - f.z);
+    setOut(newRun(f, f.heading, 1, undefined, null, 1, far > 7500 && far < 11500 ? run.goal : null));
   };
   ui.onStart = start;
   input.onUse = (source) => {
@@ -96,11 +100,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   chase.reset(f);
 
   // --- Legs ------------------------------------------------------------------------------------
-  let run: Run | null = null, total = 0, empty = 0;
-  function setOut(next: Run): void { run = next; world = run.world; empty = 0; legUi.hide(); }
+  let run: Run = newRun(f, f.heading), total = 0, empty = 0;
+  let tables = [run.goal];
+  world = run.world;
+  function setOut(next: Run): void { run = next; world = run.world; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; legUi.hide(); }
   /** The leg is over: count it, show it, and wait for the next beat of the wings. */
   function over(r: Run): void {
     total += r.score.points;
+    if (r.end === "landed") { settings.landed = true; titleView = chase.heading + 0.5; }
     settings.record = Math.max(settings.record, Math.round(total)); save(settings);
     setTimeout(() => { if (run === r) legUi.result(r, total, settings.record); }, r.end === "landed" ? 700 : 1500);
   }
@@ -119,9 +126,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function oneStep(): void {
     Object.assign(last, f);
     // Between two legs nobody steers: it stands on its table, or flies by itself.
-    if (run?.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
-    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto));
-    if (run && !run.end) { runStep(run, f, hands, STEP); if (run.end) over(run); }
+    if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
+    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto, nearest));
+    if (flying && !run.end) { runStep(run, f, hands, STEP); if (run.end) over(run); }
     else step(f, hands, world, STEP);
     for (const e of f.events) {
       if (flying || e.type === "beat") sound.happen(e);
@@ -135,8 +142,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** After a crash: back over the way it came, high enough to look around. */
   function again(): void {
     const s = Math.sin(f.heading), c = Math.cos(f.heading);
-    f = begin(f.x - s * 160, f.z + c * 160, f.heading, 70, f.t);
-    if (run) { world = open; taken = false; } // it flies by itself until the next beat
+    // Not inside a rock, and with room to turn.
+    let back = 160;
+    while (back < 1200 && nearest(f.x - s * back, height(f.x - s * back, f.z + c * back) + 73, f.z + c * back, near).d < 90) back += 80;
+    f = begin(f.x - s * back, f.z + c * back, f.heading, 70, f.t);
+    taken = false; // it flies by itself until the next beat
     last = { ...f };
     chase.reset(f);
   }
@@ -145,6 +155,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const eye = new Vector3(), turn = new Quaternion(), titleEye = new Vector3(), titleTurn = new Quaternion(), m = new Matrix4(), up = new Vector3(0, 1, 0), at = new Vector3();
   function placeCamera(dt: number, aspect: number): void {
     chase.update(seen, world, aspect, dt);
+    // Never inside a rock.
+    if (nearest(chase.x, chase.y, chase.z, near, tables).d < 2.5) { const out = 2.5 - near.d; chase.x += near.nx * out; chase.y += near.ny * out; chase.z += near.nz * out; }
     const cam = stage.camera;
     eye.set(chase.x, chase.y, chase.z);
     cam.rotation.order = "YXZ";
@@ -153,7 +165,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     let fov = chase.fov;
 
     // On the title it drifts along beside the aircraft; from there it swings in behind it.
-    const share = flying ? 1 - smooth(0, 1.9, since) : 1;
+    // After a landing it moves round it slowly in the same way.
+    shown = clamp(shown + (run.end === "landed" && fell < 0 ? dt / 2.6 : -dt / 1.4), 0, 1);
+    const share = Math.max(flying ? 1 - smooth(0, 1.9, since) : 1, smooth(0, 1, shown));
     if (share > 0) {
       titleTime += dt;
       // Always across the light: it draws the dunes, and the sun never stands behind the name.
@@ -177,6 +191,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
   const goal = new Vector3();
+  let level = stage.numbers.quality;
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
     if (!w || !h) return;
@@ -188,7 +203,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
-    if (run?.end && fell < 0 && since > 1) waiting(run, dt);
+    if (run.end && fell < 0 && since > 1) waiting(run, dt);
     if (fell >= 0) {
       const before = fell;
       fell += dt;
@@ -212,16 +227,18 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     heron.group.position.set(seen.x - stage.origin.x, seen.y - 0.14 * heave, seen.z - stage.origin.z);
     heron.group.rotation.set(seen.pitch + 0.02 * heave, -seen.heading, -seen.roll);
     heron.update(pose, seen.speed, seen.t, dt);
+    if (stage.numbers.quality !== level) rocks.setLevel(level = stage.numbers.quality);
+    rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);
     sound.pause(still || !flying);
-    sound.update(seen, dt, run && !run.end ? run.ahead : undefined, run && !run.end ? run.inside : 0);
-    if (run) {
+    sound.update(seen, dt, flying && !run.end ? run.ahead : undefined, flying && !run.end ? run.inside : 0);
+    if (flying) {
       goal.set(run.goal.x - stage.origin.x, run.goal.top + 14, run.goal.z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
       const front = goal.z < 0;
       goal.applyMatrix4(stage.camera.projectionMatrix);
       legUi.frame(run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front);
     }
-    ui.frame(seen, input, dt || real, still ? facts() : "");
+    ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end && !settings.landed && run.left < 1100 ? T.hintLand : "");
     if (draw) stage.draw(seen.t, dt);
   }
   function facts(): string {
@@ -246,10 +263,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   return {
     /** Places everything, then gets the graphics card ready behind the loading screen. */
-    async ready() { frame(0, false); await stage.warm(); },
+    async ready() { frame(0, false); await rocks.warm(f.x, f.z, tables); await stage.warm(); },
     go, halt, frame, input, stage, ui, settings, sound,
     get flight() { return f; },
     get run() { return run; },
+    rocks,
     /** For checks: moves on by some seconds without drawing every picture. */
     skip(seconds: number, held?: Partial<Controls>) {
       for (let i = 0; i < seconds * 60; i++) {

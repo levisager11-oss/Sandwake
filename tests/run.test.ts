@@ -103,7 +103,11 @@ describe("a leg with the storm behind", () => {
 });
 
 describe("rock against wings", () => {
-  const cliff = islandsNear(0, 0, 30000).filter((i) => i.kind === "cliff")[0].rocks[0];
+  // One that stands high over the sand on the way to it, so that nobody flies over it by chance.
+  const cliff = islandsNear(0, 0, 30000).filter((i) => i.kind === "cliff").map((i) => i.rocks[0]).find((k) => {
+    for (let q = 0; q <= 2.3; q += 0.1) if (height(k.x - k.r * k.long * q, k.z) > k.foot + (k.top - k.foot) * 0.35) return false;
+    return true;
+  })!;
   const towards = (off: number, speed = 45): [Flight, Run] => {
     const y = cliff.foot + (cliff.top - cliff.foot) * 0.6, d = cliff.r * cliff.long * 2.2;
     const f = createFlight(HERON, { x: cliff.x - d, z: cliff.z + off, y, heading: Math.PI / 2, speed });

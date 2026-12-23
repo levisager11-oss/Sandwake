@@ -1,11 +1,16 @@
 // Flies by itself behind the title and until the player takes over: long bends low over the dunes,
 // a few beats when it gets low, a glide when it can.
 import type { Controls, World } from "../core/types";
+import type { Near } from "../world/rocks";
 import type { Flight } from "./flight";
+import type { Nearest } from "./solids";
+
+const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
-export function autopilot(f: Flight, world: World, out: Controls): Controls {
+/** `nearest` tells of rock in the way; without it there is only sand. */
+export function autopilot(f: Flight, world: World, out: Controls, nearest?: Nearest): Controls {
   // Height over what lies ahead, not only below.
   let ground = -Infinity;
   for (const s of [0, 1, 2.2]) ground = Math.max(ground, world.ground(f.x + f.vx * s, f.z + f.vz * s));
@@ -16,5 +21,12 @@ export function autopilot(f: Flight, world: World, out: Controls): Controls {
   out.x = 0.34 * Math.sin(f.t * 0.13) + 0.16 * Math.sin(f.t * 0.31 + 1);
   out.y = clamp((34 - above) * 0.016 - f.vy * 0.035, -0.3, 0.45);
   out.fold = 0;
+  if (nearest) for (const look of [1.5, 3, 5, 7.5]) {
+    if (nearest(f.x + f.vx * look, f.y, f.z + f.vz * look, near).d > 45) continue;
+    // Round the side on which there is more room, and early.
+    const side = near.nx * Math.cos(f.heading) + near.nz * Math.sin(f.heading);
+    out.x = side >= 0 ? 0.75 : -0.75;
+    break;
+  }
   return out;
 }

@@ -6,6 +6,7 @@ import { HERON } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
 import { windAt } from "../src/world/air";
 import { height } from "../src/world/dunes";
+import { islandsNear, nearest, type Near } from "../src/world/rocks";
 
 const world: World = { ground: height, wind: windAt };
 
@@ -24,6 +25,26 @@ describe("flying by itself behind the title", () => {
       expect(high).toBeLessThan(190);
       expect(seized).toBe(false);
     }
+  }, 60000);
+});
+
+describe("flying by itself among rocks", () => {
+  it("goes round cliffs and needles", () => {
+    const out: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
+    let close = Infinity, met = 0, hits = 0;
+    for (const is of islandsNear(0, 0, 26000).filter((i) => !i.wreck).slice(0, 40)) {
+      const f = createFlight(HERON, { x: is.x - 900, z: is.z + 60, y: height(is.x - 900, is.z + 60) + 40, heading: Math.PI / 2, speed: 40 }), c: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+      let least = Infinity;
+      for (let i = 0; i < 45 * 120 && !f.crashed; i++) {
+        step(f, autopilot(f, world, c, nearest), world, 1 / 120);
+        if (i % 6 === 0) least = Math.min(least, nearest(f.x, f.y, f.z, out).d);
+      }
+      if (least < 260) met++;
+      if (least < 9 || f.crashed) hits++;
+      close = Math.min(close, least);
+    }
+    expect(met).toBeGreaterThan(15);
+    expect(hits).toBeLessThanOrEqual(2);
   }, 60000);
 });
 

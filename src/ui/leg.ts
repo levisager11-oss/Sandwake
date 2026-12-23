@@ -29,13 +29,22 @@ export function createLegUi(root: HTMLElement): LegUi {
   goal.prepend(goalText);
   const times = el("div", "times"), plate = el("div", "plate"); plate.hidden = true;
   root.append(line, goal, times, plate);
-  let shownTimes = "", shownFar = "";
+  // The outline of the wings in the middle of the marks: it breaks up as the aircraft does.
+  const beds = [...root.querySelectorAll<SVGPathElement>(".bed")];
+  for (const b of beds) b.setAttribute("pathLength", "100");
+  let shownTimes = "", shownFar = "", shownHull = 1;
 
   return {
     frame(run, x, y, front) {
       const on = !!run && !run.end;
       line.classList.toggle("on", on); goal.classList.toggle("on", on && run.left > 700);
       times.classList.toggle("on", on && run.score.times > 1.04);
+      const hull = run && !run.end ? Math.round(run.hull * 25) / 25 : 1;
+      if (hull !== shownHull) {
+        shownHull = hull;
+        for (const b of beds) b.style.strokeDasharray = hull > 0.97 ? "" : (1.5 + 13 * hull).toFixed(1) + " " + (1 + 7 * (1 - hull)).toFixed(1);
+        root.classList.toggle("broken", hull < 0.4);
+      }
       if (!run || !on) return;
       // Always the same scale: the whole leg and what lies behind it.
       const all = run.whole + 1500, at = clamp((run.whole - run.left + 1500) / all, 0, 1), storm = clamp(at - run.ahead / all, 0, 1);
