@@ -10,6 +10,7 @@ export type Happening =
   | { type: "beat"; power: number }
   | { type: "seize" } | { type: "free" }
   | { type: "touch"; hard: number }
+  | { type: "scrape"; hard: number }
   | { type: "liftoff" }
   | { type: "crash"; hard: number };
 
@@ -204,6 +205,9 @@ function touchSand(f: Flight, world: World, dt: number): void {
   // The sand's direction here.
   const e = 0.6;
   let nx = world.ground(f.x - e, f.z) - world.ground(f.x + e, f.z), nz = world.ground(f.x, f.z - e) - world.ground(f.x, f.z + e), ny = 2 * e;
+  // Sand is never steeper than this: it is the rim of a rock, and up here the rock is flat.
+  if (Math.abs(nx) > 3) nx = 0;
+  if (Math.abs(nz) > 3) nz = 0;
   const n = Math.hypot(nx, ny, nz);
   nx /= n; ny /= n; nz /= n;
   f.y = ground + s.stand;

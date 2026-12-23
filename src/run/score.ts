@@ -1,0 +1,43 @@
+// What daring is worth: flying low, close to rock and along the storm makes every metre count more.
+import type { Flight } from "../flight/flight";
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+export const MOST = 6;
+export interface Score {
+  points: number;
+  /** What every metre counts at the moment, 1 to MOST. */
+  times: number;
+  /** How daring it is right now (0 to 1), and by what. */
+  low: number; rock: number; storm: number;
+  /** Seconds since the last daring moment. */
+  calm: number;
+  /** The best it has been on this leg, and metres flown each way, for the result. */
+  best: number; lowFor: number; rockFor: number; stormFor: number;
+}
+export const newScore = (): Score => ({ points: 0, times: 1, low: 0, rock: 0, storm: 0, calm: 0, best: 1, lowFor: 0, rockFor: 0, stormFor: 0 });
+
+/** `nearer`: metres won towards the goal in this step. `rock`: metres to the nearest rock. `ahead`: metres before the storm. */
+export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: number, dt: number): void {
+  // Over the ground: with the storm in the back the air alone would seem slow.
+  const over = Math.hypot(f.vx, f.vz), fast = smooth(24, 42, over) * (f.onSand || f.crashed ? 0 : 1), way = over * dt;
+  s.low = fast * smooth(16, 5, f.above);
+  s.rock = fast * smooth(34, 9, rock);
+  s.storm = fast * (0.4 * smooth(330, 230, ahead) + 0.6 * smooth(170, 50, ahead)) * smooth(-60, 10, ahead);
+  if (s.low > 0.3) s.lowFor += way;
+  if (s.rock > 0.3) s.rockFor += way;
+  if (s.storm > 0.3) s.stormFor += way;
+  const dare = Math.min(1.6, s.low * 0.7 + s.rock + s.storm);
+  // The higher it is, the harder it grows.
+  if (dare > 0.15) { s.calm = 0; s.times = Math.min(MOST, s.times + dare * 0.2 * (1.15 - s.times / MOST) * dt); }
+  else {
+    s.calm += dt;
+    // A few seconds to breathe, then it slowly melts.
+    if (s.calm > 5) s.times = Math.max(1, s.times - 0.11 * dt);
+  }
+  s.best = Math.max(s.best, s.times);
+  if (nearer > 0) s.points += nearer * 0.1 * s.times;
+}
+/** Touching rock or sand hard takes most of it away. */
+export function spoil(s: Score): void { s.times = 1 + (s.times - 1) * 0.25; }

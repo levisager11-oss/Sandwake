@@ -1,0 +1,156 @@
+// One flight from a landing place to the next with the storm behind: what the world is made of on
+// the way, what has been reached, and how it ends. No picture and no sound.
+import type { Controls, World } from "../core/types";
+import { step, type Flight } from "../flight/flight";
+import { help } from "../flight/landing";
+import { touchRock, type Touch } from "../flight/solids";
+import { windAt } from "../world/air";
+import { height } from "../world/dunes";
+import { islandsNear, nearest, reach, table, type Rock } from "../world/rocks";
+import { before, buffet, depth, lead, move, PACE, stormWind, type Storm } from "../world/storm";
+import { count, newScore, spoil, type Score } from "./score";
+
+/** Length of the first leg, how much longer each following one is (m), and the lead at the start. */
+export const FIRST = 9500, MORE = 900, LEAD = 750;
+/** Seconds inside the storm until the aircraft breaks up. */
+export const HOLDS = 32;
+
+export type End = "landed" | "crashed" | "torn";
+export interface Run {
+  leg: number;
+  goal: Rock;
+  /** The table it started from, if any. */
+  from: Rock | null;
+  storm: Storm;
+  score: Score;
+  /** What is left of the aircraft: 1 whole, 0 breaks up. */
+  hull: number;
+  /** Metres to the goal: now, at the start, and the least so far. */
+  left: number; whole: number; least: number;
+  /** Metres before the wall, and how deep inside it (0 to 1). */
+  ahead: number; inside: number;
+  /** How much the helping hand helps, and metres to the nearest rock. */
+  helped: number; rock: number;
+  /** Seconds in the air, and seconds caught in the storm. */
+  time: number; caught: number;
+  end: End | null;
+  /** Points for the landing itself, set when it ends well. */
+  soft: number; early: number;
+  /** The hardest touch while landing (m/s). */
+  touch: number;
+  world: World;
+}
+
+/** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
+export function place(x: number, z: number, heading: number, far: number): Rock {
+  let best: { x: number; z: number; bad: number } | null = null;
+  for (let i = 0; i < 40; i++) {
+    const a = heading + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.035, d = far + (i % 5) * 60, px = Math.round(x + Math.sin(a) * d), pz = Math.round(z - Math.cos(a) * d);
+    // Low sand between the dunes is the best ground, and free air for the approach.
+    let rough = 0;
+    for (let k = 0; k < 8; k++) rough = Math.max(rough, height(px + Math.cos(k * Math.PI / 4) * 90, pz + Math.sin(k * Math.PI / 4) * 90) - height(px, pz));
+    let near = 0;
+    for (const is of islandsNear(px, pz, 1300)) near = Math.max(near, is.size + 170 - Math.hypot(is.x - px, is.z - pz));
+    const bad = Math.max(0, rough) + near * 5 + i * 0.4;
+    if (!best || bad < best.bad) best = { x: px, z: pz, bad };
+  }
+  return table(best!.x, best!.z);
+}
+
+
+/** The next leg from where the aircraft is. `gap`: metres the storm is behind. */
+export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Rock | null = null, hull = 1): Run {
+  const goal = place(f.x, f.z, heading, FIRST + MORE * (leg - 1)), dir = Math.atan2(goal.x - f.x, -(goal.z - f.z));
+  const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
+  const tables = from ? [from, goal] : [goal];
+  const run: Run = {
+    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, helped: 0, rock: 999, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0,
+    world: {
+      ground(x, z) {
+        let y = height(x, z);
+        const near = nearRockTop(x, z, tables);
+        if (near > y) y = near;
+        return y;
+      },
+      wind(x, y, z, t, o) {
+        windAt(x, y, z, t, o);
+        const a = before(storm, x, y, z, t);
+        stormWind(storm, a, x, y, z, t, o);
+        return o;
+      },
+    },
+  };
+  return run;
+}
+
+/** Tops one can stand on: the tables, and the flat heads of the great cliffs. */
+function nearRockTop(x: number, z: number, tables: readonly Rock[]): number {
+  let top = -Infinity;
+  for (const k of tables) top = Math.max(top, on(k, x, z));
+  for (const is of islandsAt(x, z)) for (const k of is.rocks) if (k.kind === "cliff") top = Math.max(top, on(k, x, z));
+  return top;
+}
+function on(k: Rock, x: number, z: number): number {
+  const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz);
+  if (d > k.r * k.long * 1.8) return -Infinity;
+  return d < reach(k, Math.atan2(dz, dx), 1) ? k.top : -Infinity;
+}
+let atX = NaN, atZ = NaN, here: ReturnType<typeof islandsNear> = [];
+/** The islands around, looked up again only after some way. */
+function islandsAt(x: number, z: number): typeof here {
+  if (!(Math.hypot(x - atX, z - atZ) < 200)) { atX = x; atZ = z; here = islandsNear(x, z, 1400); }
+  return here;
+}
+
+const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+
+/** One step of flight, storm, rock and score. `hands` is left as it is. */
+export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void {
+  if (run.end) return;
+  const { storm, goal } = run, tables = run.from ? [goal, run.from] : [goal];
+  Object.assign(mine, hands);
+  move(storm, dt);
+  run.time += dt;
+  run.ahead = before(storm, f.x, f.y, f.z, f.t);
+  run.inside = depth(run.ahead);
+
+  if (run.inside > 0) {
+    buffet(run.inside, f.t, felt);
+    mine.x = clamp(mine.x + felt.x, -1, 1); mine.y = clamp(mine.y + felt.y, -1, 1);
+    // Sand in every joint: the wings tire, the hull suffers.
+    f.strain = Math.min(1, f.strain + 0.035 * run.inside * dt);
+    run.hull -= run.inside * dt / HOLDS;
+    run.caught += run.inside * dt;
+  }
+  run.helped = help(f, { x: goal.x, z: goal.z, top: goal.top, r: goal.r }, mine, dt);
+  const first = f.events.length;
+  step(f, mine, run.world, dt);
+  touchRock(f, (x, y, z, o) => nearest(x, y, z, o, tables), touch);
+  run.rock = touch.near;
+  if (touch.harm > 0) { run.hull -= touch.harm; spoil(run.score); }
+
+  const left = Math.hypot(goal.x - f.x, goal.z - f.z), nearer = Math.max(0, run.least - left);
+  run.left = left; run.least = Math.min(run.least, left);
+  // Its own landing place is no daring rock.
+  count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt);
+
+  const home = left < goal.r * 1.05 && Math.abs(f.y - f.spec.stand - goal.top) < 1.2;
+  for (let i = first; i < f.events.length; i++) {
+    const e = f.events[i];
+    if (e.type !== "touch") continue;
+    if (home) run.touch = Math.max(run.touch, e.hard);
+    if (e.hard > 6) { run.hull -= (e.hard - 6) * 0.05; spoil(run.score); }
+  }
+  if (f.crashed) run.end = "crashed";
+  else if (run.hull <= 0) { run.hull = 0; run.end = "torn"; f.crashed = true; f.events.push({ type: "crash", hard: 16 }); }
+  else if (home && f.onSand && f.rest > 0.35) {
+    run.end = "landed";
+    run.soft = Math.round(250 * (1 - Math.min(1, run.touch / 7)));
+    run.early = Math.round(clamp(lead(storm, f.x, f.z) / 10, 0, 300));
+    run.score.points += run.soft + run.early;
+  }
+}
+
+/** Seconds until the wall is here, if one stayed. */
+export const arrives = (run: Run): number => Math.max(0, run.ahead) / PACE;
