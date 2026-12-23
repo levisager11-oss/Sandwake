@@ -1,0 +1,165 @@
+# Sandwake: design
+
+Decided with the owner in question rounds on 23 December 2026. "Owner" marks what they chose,
+"call" marks what was filled in for them and can be overruled at any time.
+
+## Intent
+
+A game for [Toki](https://playtoki.app) in which you fly heavy flapping-wing aircraft
+(ornithopters) across one huge dune sea while a sandstorm wall comes after you. It has some of the
+feeling of Dune, but its own world, names and designs.
+
+**The flying has to feel great. That is the most important part, and it comes first.**
+
+Goals (owner): runs in the browser on phone and desktop, looks really beautiful, stays smooth.
+
+What would make it a failure even if it works (owner):
+
+- **Generic look**: standard fonts, purple gradients, glowing buttons, emoji in menus.
+- **Empty world**: endless terrain in which nothing happens.
+- **Too much at half quality**: better to leave something out than to ship it half done. Nothing is
+  agreed as cuttable, so ask the owner before moving anything out of 1.0.
+- **Talking too much**: pop-ups, long texts, tutorials that interrupt, rewards flashing.
+
+Not in 1.0: landscapes other than dunes, live multiplayer, permanent power upgrades, fuel, trials,
+walking inside havens, a written story.
+
+## Flight
+
+Owner: a bird with weight. Momentum is everything: **beat** the wings to climb and accelerate,
+**fold** them to dive and gain speed, **spread** them to glide and ride rising air. The reference
+is the ornithopters of Dune (2021): heavy, real, powerful, sand everywhere.
+
+- **Wing strain** is the only limit (no fuel). Hard beating and sharp pull-outs strain the wings,
+  gliding and diving cool them. At the limit the wings seize until they have cooled (call).
+- The air: warm columns that lift, lift on the windward side of dunes, sinking air behind ridges,
+  dust devils, lightning at the storm's edge.
+- Near the sand the air carries better and the wings drag up dust (call).
+- **Phone** (owner): the left thumb steers with a stick that appears where it touches; the right
+  thumb held beats the wings, pulled down it folds them, let go you glide. Sideways is best and the
+  game suggests it; upright works fully.
+- **Computer** (owner): mouse, keyboard and gamepad. The mouse steers the nose, its buttons beat
+  and fold; everything also works on the keyboard alone.
+
+## Aircraft
+
+Owner: three to four that are very different, one of them armed. Birds and bats built by hand: two
+large jointed wings with ribs and tensioned skin that fold like a bat's, a tail that spreads, worn
+metal, leather and cloth, every joint seen working. Never a dragonfly.
+
+Working names (call):
+
+| Name | Flies like | Special |
+|---|---|---|
+| Heron | balanced courier, the first one | carries normal cargo |
+| Swift | light, fast, turns on a wingtip, breaks easily | small cargo only |
+| Lammer | a huge slow glider that hardly loses height | heavy cargo |
+| Shrike | nervous and strong | two homing darts, no cargo bonus |
+
+The Shrike's darts lock on when a raider stays in view for a moment (owner: lock and release).
+Downing a raider gives no points, so the lists stay fair (call).
+
+**Views** (owner): a living camera behind the aircraft, and a cockpit of its own for every aircraft
+in which speed, height, wing strain and distance to the storm are read from working instruments.
+
+## The storm
+
+Owner: a towering wall that hunts you and that you can play with. Its edge gives strong tailwind
+and points; inside it you are thrown about and the aircraft breaks up.
+
+## The desert
+
+Owner: **dunes only, perfect**, with rock islands (cliffs, arches, gaps, caves) and wrecks (crashed
+ornithopters, huge stranded carriers) standing in them. A real day cycle: the light moves on while
+you fly, a full day in about 20 minutes.
+
+Havens are cut into single cliffs: landing ledges, lights, cloth sails, heavy storm gates.
+
+The world tells its story by the place alone: wrecks, havens, short radio lines. You are a courier
+who carries what the havens need.
+
+## A run
+
+Owner: haven to haven. Pick the next leg on a map (short and risky, or long and safe), fly it, land
+yourself on a forgiving pad, make quick choices (deliver, repair, one of three upgrades for this
+run, new cargo), go on. Damage carries over. A crash ends the run. 10 to 20 minutes for a good one.
+
+- **Score** (owner): distance and delivered cargo, times a multiplier that grows by flying low,
+  close to rock and along the storm's edge, and is lost by hitting something or playing it safe.
+- **Difficulty** (owner): one. Nearly everyone reaches the second or third haven at the first try,
+  then storm, wind and raiders get tougher until everyone fails.
+- **Kept after a run** (owner): new things, never more power: aircraft, liveries, starting cargo.
+- **Raiders** (owner: hostile pilots). They fire slow darts you can see and dodge (call). Unarmed
+  aircraft lose them between rocks, in the dunes, or in the storm.
+
+## On the ground
+
+Owner: land anywhere. Get out and walk in first person to salvage wrecks, repair the aircraft,
+hide with folded wings, or anchor in the lee of rock and let the storm roll over you. Usually 30 to
+90 seconds. A handful of wrecks and caves have small interiors to explore with a lamp.
+
+## Modes in 1.0
+
+Owner: the **run**; the **daily run** (same desert, storm and offers for everyone, changes at 00:00
+UTC) with other players' crash sites as wrecks; **free flight** with a choice of light and pictures;
+a separate **flying school** of short lessons, which must not talk too much.
+
+Crash sites come from an own small Cloudflare Worker that keeps only today's (place, aircraft, Toki
+name) and deletes them after a day. Without a connection there are simply none. Toki's privacy text
+needs a line about it before release.
+
+## Look and sound
+
+- **Realistic** (owner): physical light, fine sand, detailed metal and cloth.
+- **Smooth first** (owner): 60 pictures a second on phones about four years old (iPhone 13, a
+  mid-range Android of 2023). The game lowers detail by itself until it is smooth.
+- **Interface from the aircraft's world** (owner): engraved metal, enamel dials, stitched cloth,
+  stamped cargo tags. In the outside view only a few thin marks at the edge.
+- **Sound** (owner): wings, wind, strain and storm are made live so they follow the flying; a few
+  music tracks from ElevenLabs that react to danger, used sensibly.
+- **Models** (owner: AI or libraries are fine where better, but not Higgsfield): built in code (call),
+  because the wings need exact joints; CC0 surfaces or objects where they look better.
+
+## Constraints
+
+- Everything works in Toki's small box on a phone (about 390x291), at 320x568, 390x844, 844x390,
+  820x1100, 1280x760 and 1920x1080. In fullscreen on a phone keep the top right 56x56 free.
+- English and German ("ss", never "ß"; „…“ quotes).
+- Nothing is loaded from other companies' servers. Under 100 MB, and as small as possible.
+- `toki.json`, GitHub Actions publishing and Toki's lists, achievements and moments as in the
+  owner's other games.
+- **Nothing goes to Toki, and no game goes on `main`, until the owner approves version 1.0.**
+
+## Approaches considered
+
+1. **Three.js with WebGL2 and own shaders for sand, sky and storm (chosen).** Runs on every target
+   phone, same base as Lowtide. The sand and the storm need custom graphics code.
+2. Three.js with WebGPU: more dust and particles, but a second version for phones without it.
+3. Godot or Unity for the web: ready-made tools, but a large download and a slow start on phones,
+   and unlike the owner's other repositories.
+
+## Order
+
+Each step ends with a new private test link for the owner.
+
+1. **Flying only**, tuned until the owner says it feels great.
+2. Storm, rock islands, landing, score.
+3. Havens, map, cargo, upgrades, day cycle.
+4. The other aircraft, cockpits, raiders.
+5. On foot.
+6. Flying school, daily run, crash sites, free flight, music, Toki.
+
+## Step 1 in detail
+
+One Heron over endless dunes, in good low light. In it: the flight model with beat, glide, fold,
+strain, ground effect and moving air; the jointed wings; the camera; all four ways to steer; live
+sound of wind and wings; a few thin marks for speed, height and strain; German and English.
+
+Touching the sand gently is a skid or a stop and you can take off again; hitting it hard is a crash
+that puts you back in the air within two seconds. Real landing comes with step 2.
+
+A small **tuning sheet** (only in test builds) lets the owner change how heavy, strong and quick the
+Heron is and the time of day, and copy the values to send them back.
+
+Left to the builder: every number of the flight model, the shapes of the Heron, how the dunes are
+made and drawn.
