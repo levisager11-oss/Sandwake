@@ -9,7 +9,7 @@ import { createInput } from "./input";
 import { createChase } from "./render/camera";
 import { createDust } from "./render/dust";
 import { createHeron } from "./render/heron";
-import { sunAt } from "./render/light";
+import { paleAt, sunAt } from "./render/light";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
 import { createStorm } from "./render/storm";
@@ -19,7 +19,7 @@ import { load, save } from "./ui/settings";
 import { windAt } from "./world/air";
 import { newRun, runStep, type Run } from "./run/run";
 import { createLegUi } from "./ui/leg";
-import { later } from "./world/day";
+import { later, nextStart } from "./world/day";
 import { nearest, type Near } from "./world/rocks";
 import { lead } from "./world/storm";
 import { T } from "./ui/texts";
@@ -46,6 +46,9 @@ const SMOOTH = ["t", "x", "y", "z", "vx", "vy", "vz", "heading", "pitch", "roll"
 
 export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const settings = load();
+  /** Every flight begins at another hour. */
+  const another = (): number => { const h = nextStart(settings.begun, Math.random()); settings.begun = [...settings.begun, h].slice(-4); save(settings); return h; };
+  settings.hour = another();
   let world: World = { ground: height, wind: windAt };
   const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
@@ -65,7 +68,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   stage.time = settings.hour;
   const sun = new Vector3();
-  const sunward = (): number => { sunAt(stage.time, sun); return Math.atan2(sun.x, -sun.z); };
+  /** Where the light comes from: the sun, or at night the great moon. */
+  const sunward = (): number => { (stage.time > 5.9 && stage.time < 18.1 ? sunAt : paleAt)(stage.time, sun); return Math.atan2(sun.x, -sun.z); };
   let f = begin(START.x, START.z, sunward() + ACROSS + ASIDE, 38), last: Flight = { ...f };
   const seen: Flight = { ...f }, pose = newPose(), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 
@@ -152,6 +156,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     f = begin(f.x - s * back, f.z + c * back, f.heading, 70, f.t);
     taken = false; // it flies by itself until the next beat, and in peace
     calm = true; world = { ground: run.world.ground, wind: windAt };
+    stage.time = settings.hour = shownHour = another();
     last = { ...f };
     chase.reset(f);
   }
@@ -246,6 +251,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.tables = tables;
     const cam = stage.camera.position;
     storm.update(flying && !calm ? run.storm : null, run.ahead, run.inside, cam.x + stage.origin.x, cam.y, cam.z + stage.origin.z, stage.origin, seen.t, dt);
+    // The feeling of the moment: rushing in a dive, hot ground at noon, dust near the storm.
+    const mood = stage.mood, speed = Math.hypot(seen.vx, seen.vy, seen.vz), high = smooth(0.25, 0.6, Math.sin((stage.time - 6) / 12 * Math.PI));
+    mood.rush += ((settings.calm || !flying || seen.crashed ? 0 : smooth(58, 112, speed)) - mood.rush) * (1 - Math.exp(-3 * dt));
+    mood.heat = 0.35 * high + 0.65 * high * high; mood.time = seen.t;
+    mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside) : 0;
     stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);

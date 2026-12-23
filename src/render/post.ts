@@ -1,7 +1,8 @@
 // From the light in the scene to the picture on the screen: a faint glow round what is really
 // bright, one film curve, and a little noise so that the wide smooth sky shows no bands.
-import { DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
-import type { Veil } from "./api";
+import { Color, DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
+import type { Light, Veil } from "./api";
+import { createLens, type Mood } from "./lens";
 import { drawInto, fill } from "./passes";
 
 const DOWN = /* glsl */`
@@ -34,7 +35,11 @@ void main() {
 }
 `;
 const SHOW = /* glsl */`
-uniform sampler2D uPicture, uGlow, uDepth, uVeil, uVeilDepth; uniform vec2 uTexel, uNearFar; uniform float uGlowing, uSeed, uVeiled;
+uniform sampler2D uPicture, uGlow, uDepth, uVeil, uVeilDepth, uLens; uniform vec2 uTexel, uNearFar; uniform float uGlowing, uSeed, uVeiled;
+uniform vec4 uSunAt;   // where the sun is in the picture, how much of it, and the picture's width by its height
+uniform vec3 uSunTint, uUp; // colour of its light; the sky's up as the camera sees it
+uniform vec4 uMood;    // rushing, heat, dust, seconds
+uniform float uTall;   // half the height of the view, one metre away
 out vec4 oOut;
 // A film curve after AgX (Troy Sobotka; the short fit is Benjamin Wrensch's): bright colours turn
 // pale instead of garish, the way they do on film.
@@ -69,10 +74,44 @@ vec4 veil(vec2 p) {
 }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
-  vec2 p = gl_FragCoord.xy * uTexel;
+  vec2 p = gl_FragCoord.xy * uTexel, wide = vec2(uSunAt.w, 1.0);
+  float far = metres(textureLod(uDepth, p, 0.0).r);
+  if (uMood.y > 0.0 && far > 400.0) {
+    // Hot air over the sand: only right at the horizon does one look through enough of it.
+    float el = dot(normalize(vec3((p * 2.0 - 1.0) * wide * uTall, -1.0)), uUp), t = uMood.w;
+    float band = uMood.y * exp(-el * el * 900.0) * smoothstep(400.0, 2200.0, far);
+    vec2 q = p + band * vec2(sin(p.y * 760.0 - t * 11.0 + 2.2 * sin(p.x * 47.0 + t * 1.7)), 1.6 * sin(p.x * 210.0 + t * 5.3 + 2.0 * sin(p.y * 330.0 - t * 7.0))) * 0.00085;
+    if (metres(textureLod(uDepth, q, 0.0).r) > 300.0) p = q;
+  }
   vec3 c = textureLod(uPicture, p, 0.0).rgb;
   if (uVeiled > 0.0) { vec4 v = veil(p); c = c * v.a + v.rgb; }
+  if (uMood.x > 0.0 && far > 45.0) {
+    // Rushing along, the edges of the picture smear away from where one is heading. The aircraft stays sharp.
+    vec2 off = p - vec2(0.5, 0.54);
+    float much = uMood.x * smoothstep(0.24, 0.80, length(off * wide) / max(1.0, uSunAt.w * 0.62));
+    if (much > 0.01) {
+      vec3 sum = c; float all = 1.0, shift = grain(gl_FragCoord.xy + uSeed);
+      for (int i = 0; i < 6; i++) {
+        vec2 q = p - off * much * 0.085 * (float(i) + shift) / 6.0;
+        float w = step(45.0, metres(textureLod(uDepth, q, 0.0).r));
+        vec3 s = textureLod(uPicture, q, 0.0).rgb;
+        if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, q, 0.0); s = s * v.a + v.rgb; }
+        sum += s * w; all += w;
+      }
+      c = sum / all;
+    }
+  }
+  if (uSunAt.z > 0.0) {
+    // Rays, and the glare round the sun as far as it is not covered.
+    vec2 off = (p - uSunAt.xy) * wide;
+    float free = textureLod(uLens, clamp(uSunAt.xy, 0.01, 0.99), 0.0).a, r2 = dot(off, off);
+    c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.10 + 0.55 * uMood.z);
+    c += uSunTint * free * uSunAt.z * (0.009 / (0.030 + r2) + 0.020 / (1.0 + 7.0 * r2));
+  }
   if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing;
+  // A lens gives its corners a little less light.
+  vec2 corner = (gl_FragCoord.xy * uTexel - 0.5) * vec2(0.92, 1.0);
+  c *= 1.0 - 0.34 * smoothstep(0.30, 0.95, dot(corner, corner) * 1.9);
   c = film(c);
   float a = grain(gl_FragCoord.xy + uSeed), b = grain(gl_FragCoord.xy + uSeed + 71.7);
   oOut = vec4(c + (a + b - 1.0) / 255.0, 1.0);
@@ -87,7 +126,7 @@ export interface Post {
   /** Size of the drawn picture and of the canvas, both in real pixels. */
   resize(width: number, height: number, canvasW: number, canvasH: number, samples: number): void;
   /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
-  show(frame: number, camera: PerspectiveCamera, veil: Veil | null): void;
+  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood): void;
   dispose(): void;
 }
 
@@ -98,9 +137,11 @@ export function createPost(renderer: WebGLRenderer): Post {
   const small = Array.from({ length: SMALLER }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
   const wide = Array.from({ length: SMALLER - 1 }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
   const from = { value: small[0].texture }, texel = { value: [1, 1] }, withIt = { value: small[0].texture };
-  const veiled = { value: 0 }, veil = { value: small[0].texture as Texture }, veilDepth = { value: small[0].texture as Texture };
+  const veiled = { value: 0 }, veil = { value: wide[0].texture as Texture }, veilDepth = { value: small[0].texture as Texture };
   const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel });
-  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled });
+  const lens = createLens();
+  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
+    uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 } });
 
   const post: Post = {
     get target() { return target; },
@@ -118,11 +159,17 @@ export function createPost(renderer: WebGLRenderer): Post {
         if (i < SMALLER - 1) wide[i].setSize(Math.max(4, sw >> i), Math.max(4, sh >> i));
       }
       show.uniforms.uTexel.value = [1 / cw, 1 / ch];
+      lens.resize(cw / ch);
     },
-    show(frame, camera, hung) {
+    show(frame, camera, hung, light, mood) {
       veiled.value = hung?.active ? 1 : 0;
       if (hung?.active) { veil.value = hung.texture; veilDepth.value = hung.depth; }
-      show.uniforms.uNearFar.value = [camera.near, camera.far];
+      const u = show.uniforms;
+      u.uNearFar.value[0] = camera.near; u.uNearFar.value[1] = camera.far;
+      lens.render(renderer, target.texture, target.depthTexture!, hung?.active ? hung.texture : null, camera, light.dir);
+      u.uSunAt.value.set(lens.at[0], lens.at[1], lens.strength, camera.aspect); u.uSunTint.value = light.sun;
+      u.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+      u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;
       small.forEach((s, i) => {
         from.value = last.texture; texel.value = [1 / s.width, 1 / s.height];
@@ -140,7 +187,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       drawInto(renderer, null, show);
     },
     dispose() {
-      target.dispose(); small.forEach((s) => s.dispose()); wide.forEach((s) => s.dispose());
+      target.depthTexture?.dispose(); target.dispose(); lens.dispose(); small.forEach((s) => s.dispose()); wide.forEach((s) => s.dispose());
       down.dispose(); up.dispose(); show.dispose();
     },
   };

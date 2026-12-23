@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { later, pace } from "../src/world/day";
+import { later, nextStart, pace, STARTS } from "../src/world/day";
 
 describe("the day", () => {
   it("takes about 20 minutes, and the night less than the day", () => {
@@ -21,5 +21,17 @@ describe("the day", () => {
       expect(pace(h)).toBeGreaterThan(0.01);
       expect(Math.abs(pace(h) - pace((h + 0.05) % 24))).toBeLessThan(0.002);
     }
+  });
+
+  it("begins every flight at another hour than the last three", () => {
+    let past: number[] = [];
+    const seen = new Set<number>();
+    for (let i = 0; i < 200; i++) {
+      const h = nextStart(past, (i * 0.618) % 1);
+      expect(past.slice(-3)).not.toContain(h);
+      past = [...past, h]; seen.add(h);
+    }
+    expect(past[0]).toBe(STARTS[0]);
+    expect(seen.size).toBe(STARTS.length);
   });
 });

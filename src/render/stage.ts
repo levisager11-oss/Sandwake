@@ -2,6 +2,7 @@
 // as the device can do smoothly.
 import { NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from "three";
 import type { Stage, Veil } from "./api";
+import type { Mood } from "./lens";
 import { createDetail } from "./detail";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
@@ -65,6 +66,8 @@ export type LandscapeStage = Stage & {
   readonly dim: { sun: number; sky: number };
   /** What hangs before the scene and is drawn after it (the storm). */
   veil: Veil | null;
+  /** What the moment feels like, for the last touches on the picture. */
+  readonly mood: Mood;
   /** Rocks of the moment (the landing tables of a flight). Set it whenever they change; the islands
    * of the world the stage finds by itself. */
   tables: readonly Rock[];
@@ -138,7 +141,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const stage: LandscapeStage = {
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
-    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null,
+    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
     lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
@@ -177,7 +180,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       lighting.after();
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
-      post.show(frame++, camera, hung);
+      post.show(frame++, camera, hung, lighting.light, stage.mood);
       numbers.triangles = sand.triangles;
       numbers.work = performance.now() - began;
     },

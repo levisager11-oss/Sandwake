@@ -1,12 +1,14 @@
 // What a player has set, kept in the browser. A broken or missing store never stops the game.
 import { NEUTRAL, type Tuning } from "../flight/spec";
-import { START_HOUR } from "../world/day";
+import { STARTS } from "../world/day";
 
-export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean; landed: boolean; record: number }
+export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean; landed: boolean; record: number;
+  /** The hours of the last flights, so that the next one begins at another. */
+  begun: number[] }
 const KEY = "sandwake.settings.2";
 
 export const fresh = (): Settings => ({
-  tuning: { ...NEUTRAL }, distance: 1, hour: START_HOUR, invert: false,
+  tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false, landed: false, record: 0,
 });
 
@@ -17,7 +19,7 @@ export function load(text: string | null = read()): Settings {
   try {
     const o = JSON.parse(text ?? "{}") as Partial<Settings>;
     for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0, 2, s.tuning[k]);
-    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); // The hour is not kept: every flight begins in the afternoon.
+    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
     for (const k of ["invert", "calm", "sound", "learned", "landed"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;
