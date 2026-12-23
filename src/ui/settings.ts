@@ -1,13 +1,12 @@
 // What a player has set, kept in the browser. A broken or missing store never stops the game.
 import { NEUTRAL, type Tuning } from "../flight/spec";
+import { START_HOUR } from "../world/day";
 
 export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean }
-const KEY = "sandwake.settings";
-/** The hour that shows the dunes at their best. */
-export const HOUR = 6.4;
+const KEY = "sandwake.settings.2";
 
 export const fresh = (): Settings => ({
-  tuning: { ...NEUTRAL }, distance: 1, hour: HOUR, invert: false,
+  tuning: { ...NEUTRAL }, distance: 1, hour: START_HOUR, invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false,
 });
 
@@ -18,7 +17,7 @@ export function load(text: string | null = read()): Settings {
   try {
     const o = JSON.parse(text ?? "{}") as Partial<Settings>;
     for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0, 2, s.tuning[k]);
-    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.hour = num(o.hour, 5, 20, s.hour);
+    s.distance = num(o.distance, 0.6, 1.8, s.distance); // The hour is not kept: every flight begins in the afternoon.
     for (const k of ["invert", "calm", "sound", "learned"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;

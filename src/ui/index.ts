@@ -22,6 +22,8 @@ export interface Ui {
   onStart: () => void;
   /** Something on the tuning sheet changed. */
   onChange: () => void;
+  /** The tuning sheet is about to show what is set. */
+  onOpen: () => void;
   readonly sheetOpen: boolean;
   start(): void;
   frame(f: Flight, input: Input, dt: number, info: string): void;
@@ -77,7 +79,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   let started = false, open = false;
   const ui: Ui = {
-    onStart: () => {}, onChange: () => {},
+    onStart: () => {}, onChange: () => {}, onOpen: () => {},
     get sheetOpen() { return open; },
     start() { started = true; title.classList.add("gone"); marks.classList.add("on"); go.blur(); },
     veil(v) { veil.style.opacity = String(v); },
@@ -105,7 +107,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   tuning(T.weight, "weight", 0.5, 1.8); tuning(T.power, "power", 0.6, 1.6); tuning(T.turning, "turning", 0.6, 1.5);
   tuning(T.strain, "strain", 0, 2); tuning(T.assist, "assist", 0, 1);
   slider(T.distance, 0.7, 1.6, 0.05, () => s.distance, (v) => { s.distance = v; }, percent);
-  slider(T.hour, 5.5, 19, 0.1, () => s.hour, (v) => { s.hour = v; }, (v) => Math.floor(v) + ":" + String(Math.round((v % 1) * 60) % 60).padStart(2, "0"));
+  slider(T.hour, 0, 23.9, 0.1, () => s.hour, (v) => { s.hour = v; }, (v) => Math.floor(v) + ":" + String(Math.round((v % 1) * 60) % 60).padStart(2, "0"));
   const check = (label: string, k: "invert" | "calm"): void => {
     const row = el("label", "row tick"), c = el("input", ""); c.type = "checkbox";
     const put = (): void => { c.checked = s[k]; };
@@ -118,7 +120,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   for (const b of [reset, copy, close]) b.type = "button";
   foot.append(reset, copy, close); sheet.append(info, foot);
   sheet.addEventListener("submit", (e) => e.preventDefault());
-  const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) for (const p of setters) p(); };
+  const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } };
   tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });
   close.addEventListener("click", () => show(false));
   addEventListener("keydown", (e) => { if (TESTING && e.code === "Escape") show(!open && started); });

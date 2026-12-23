@@ -3,7 +3,7 @@
 Fly flapping-wing aircraft over an endless desert. A game for the browser, on phone and desktop,
 made for [Toki](https://playtoki.app).
 
-**Now:** step 1, only the flying. One aircraft, the Heron, over the dunes. No storm, no havens yet.
+**Now:** the flying, tuned by its owner, over a dune sea with a moving day. No storm, no havens yet.
 What the finished game will be is in the
 [design](docs/superpowers/specs/2026-12-23-sandwake-design.md).
 
@@ -28,7 +28,9 @@ npm test
 npm run build    # into dist/, every path relative
 ```
 
-`npx vite build --mode release` leaves out the tuning sheet and the hooks for checks.
+`npx vite build --mode release` leaves out the tuning sheet and the hooks for checks. In test builds
+`?quality=0` to `?quality=3` fixes the level of detail; without it the game measures the device while
+it loads and picks one itself.
 
 | Folder | What is in it |
 |---|---|

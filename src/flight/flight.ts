@@ -139,7 +139,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   // Leaning turns it; hardly moving, the tail and the wings turn it on the spot.
   const slow = 1 - smooth(14, 32, V);
   const pull = Math.min(1, V * V * area / (s.stall * s.stall) / Math.max(1, 1 / Math.cos(clamp(f.roll, -1.3, 1.3))));
-  const turn = G * Math.tan(clamp(f.roll, -1.3, 1.3)) / Math.max(V, 20) * 1.1 * tune.turning * pull + x * 0.95 * slow * (f.onSand && f.power < 0.1 ? 0 : 1);
+  const turn = G * Math.tan(clamp(f.roll, -1.3, 1.3)) / Math.max(V, 20) * s.turn * tune.turning * pull + x * 0.95 * slow * (f.onSand && f.power < 0.1 ? 0 : 1);
   f.headingRate = ease(f.headingRate, turn, 9, dt);
   f.heading += f.headingRate * dt;
 
@@ -186,7 +186,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   else strain -= f.onSand ? 0.25 : s.coolGlide + (s.coolFold - s.coolGlide) * f.fold;
   const over = Math.abs(f.load) - s.strainLoad;
   if (over > 0) strain += 0.045 * over * over + 0.04 * over;
-  if (strain > 0) strain *= tune.strain;
+  if (strain > 0) strain *= s.tire * tune.strain;
   f.strain = clamp(f.strain + strain * dt, 0, 1);
   if (!f.seized && f.strain >= 1) { f.seized = true; f.events.push({ type: "seize" }); }
   if (f.seized && f.strain < 0.5) { f.seized = false; f.events.push({ type: "free" }); }

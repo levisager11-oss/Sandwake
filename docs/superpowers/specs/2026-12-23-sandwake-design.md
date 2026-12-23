@@ -111,6 +111,12 @@ needs a line about it before release.
 ## Look and sound
 
 - **Realistic** (owner): physical light, fine sand, detailed metal and cloth.
+- **Pale and monumental** (owner, after flying step 1): like the 2021 film: hazy, bleached, huge,
+  almost no colour, strong shapes and scale. Sand that is real up close, higher and sharper dunes
+  with a few giants you see from far away, layers of dust that let crests stand behind one another.
+- **Clearly another world** (owner): two different moons, a large pale one and a small dark reddish
+  one, each on its own path. Nights with stars and moonlight strong enough to fly by.
+- **The Heron** (owner): finer materials and livelier movement; its shape stays.
 - **Smooth first** (owner): 60 pictures a second on phones about four years old (iPhone 13, a
   mid-range Android of 2023). The game lowers detail by itself until it is smooth.
 - **Interface from the aircraft's world** (owner): engraved metal, enamel dials, stitched cloth,
@@ -142,7 +148,9 @@ needs a line about it before release.
 
 Each step ends with a new private test link for the owner.
 
-1. **Flying only**, tuned until the owner says it feels great.
+1. **Flying only**, tuned until the owner says it feels great. *Done: the owner's values (heavier,
+   stronger wings, camera farther away) are now the Heron itself.*
+   Then **better graphics** with a link of their own (owner: graphics first), with the moving day.
 2. Storm, rock islands, landing, score.
 3. Havens, map, cargo, upgrades, day cycle.
 4. The other aircraft, cockpits, raiders.
@@ -163,3 +171,28 @@ Heron is and the time of day, and copy the values to send them back.
 
 Left to the builder: every number of the flight model, the shapes of the Heron, how the dunes are
 made and drawn.
+
+## Step 2 in detail
+
+Decided with the owner after step 1.
+
+**The flight** (owner): one leg with a goal. From one rock to a landing place about 3 to 5 minutes
+away, the storm behind you from the first second. Land there and you have made it. Then the result,
+and the next leg starts from where you stand, a little longer (call).
+
+**The storm** (owner): slow and unstoppable. It always comes at the same pace: you can win a lead,
+but every detour, landing and mistake costs. Being caught is **a fight you can win**: dark, violent,
+hardly any view, the wings tire fast; with skill you are out again within about 20 seconds.
+Along its edge the tailwind carries you and the multiplier grows. Pace (call): about 34 m/s, a bit
+slower than an unhurried glide, so that beating or diving wins ground and climbing loses it.
+
+**Landing** (owner): by hand with a helping hand. You slow down, pull up and beat to touch down
+yourself; close to the landing place the aircraft steadies itself, so that nearly everyone manages
+it the first time. Landing anywhere else stays possible, without the help.
+
+**Rock islands** (owner): giant lone cliffs you see from kilometres away and steer by; forests of
+needles you weave between; wrecks among them, half buried, some big enough to fly through. Arches and
+gaps as their own kind of island were not chosen; a wreck's ribs are the gaps (call).
+
+**Score** (owner): in flight only the multiplier, one small mark that grows when you fly low, close
+to rock or along the storm. The points come at the end.

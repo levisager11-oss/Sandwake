@@ -82,4 +82,25 @@ describe("the resolution follows the device", () => {
     let t = 0;
     while (t < 3.5) { expect(p.tick(1 / 20)).toBe(false); t += 1 / 20; }
   });
+
+  it("is not fooled by single hitches on a fast phone", () => {
+    // Loading, a new shader, a moved slider: 60 frames a second with a long frame every few seconds.
+    for (const [every, long] of [[2.5, 0.25], [1.2, 0.12], [4, 0.6]]) {
+      const pacer = createPacer();
+      let t = 0, next = 1, lowest = 0;
+      while (t < 90) {
+        const frame = t > next ? long : 1 / 60;
+        if (t > next) next += every;
+        pacer.tick(frame);
+        lowest = Math.max(lowest, pacer.at);
+        t += frame;
+      }
+      expect(lowest).toBe(0);
+    }
+  });
+
+  it("still sees a phone that is really too slow within a few seconds", () => {
+    const r = run(fill(34), 12);
+    expect(r.lowest).toBeGreaterThan(0);
+  });
 });

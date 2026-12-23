@@ -6,20 +6,25 @@ import { createDetail } from "./detail";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting } from "./light";
-import { createPacer } from "./pacer";
+import { createPacer, SCALES } from "./pacer";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createSmoke } from "./smoke";
 import { height } from "../world/dunes";
 
-export type Quality = 0 | 1 | 2;
+export type Quality = 0 | 1 | 2 | 3;
 
-/** What the three levels of quality mean. */
+/** What the levels of quality mean: cells of ground along a side, samples for smooth edges, real
+ * pixels per CSS pixel and in all. */
 const LEVELS = [
   { side: 128, samples: 2, ratio: 1.5, pixels: 1.1e6 },
   { side: 176, samples: 4, ratio: 2, pixels: 1.9e6 },
-  { side: 240, samples: 4, ratio: 2, pixels: 3.8e6 },
+  { side: 240, samples: 4, ratio: 2.5, pixels: 3.8e6 },
+  { side: 240, samples: 4, ratio: 3, pixels: 6e6 },
 ] as const;
+/** A picture may take this long on the graphics card (ms) for a level to be chosen: two thirds of
+ * what 60 a second allow, because a phone gets slower when it gets warm. */
+const ROOM = 10.5;
 /** The picture never gets coarser than this (real pixels per CSS pixel). */
 const LEAST = 0.8;
 
@@ -45,13 +50,17 @@ export interface StageNumbers {
   strips: number;
   /** All rings of ground are ready. */
   complete: boolean;
-  /** Processor time of the last `draw` (ms). */
+  /** Processor time of the last `draw` (ms), and what a picture took on the graphics card at the start. */
   work: number;
+  took: number;
 }
 
 export type LandscapeStage = Stage & {
   readonly numbers: StageNumbers;
   setQuality(level: Quality): void;
+  /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
+   * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
+  warm(): Promise<void>;
   /** Largest difference between the drawn ground of a ring and `height` (m). Slow, for checking. */
   check(ring: number): { worst: number; mean: number };
 };
@@ -68,6 +77,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   let level: Quality = options.quality ?? (touch ? 1 : 2);
+  const setLevel = (): void => {
+    sand.setSide(LEVELS[level].side);
+    for (const part of [sand, smoke]) (part as { setLevel?(l: number): void }).setLevel?.(level);
+  };
   const lighting = createLighting(renderer, scene);
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
@@ -76,11 +89,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const heaven = createHeaven(lighting.uniforms);
   const post = createPost(renderer);
   scene.add(sand.mesh, heaven.mesh, smoke.mesh);
-  sand.setSide(LEVELS[level].side);
+  setLevel();
 
   const origin = { x: 0, z: 0 };
-  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0 };
+  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false;
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0 };
 
   /** Real pixels per CSS pixel at the full resolution of the level. */
   const ratio = (): number => {
@@ -123,7 +136,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
-      if (options.pace !== false && real < 0.5) {
+      if (options.pace !== false && !warming && real < 0.5) {
         if (pacer.tick(real)) fit();
         if (options.quality === undefined && level > 0 && pacer.spent && !pacer.trying && pacer.slowFor > 5) stage.setQuality((level - 1) as Quality);
       }
@@ -154,9 +167,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     },
     setQuality(next) {
       level = next;
-      sand.setSide(LEVELS[level].side);
+      setLevel();
       pacer.restart(3);
       fit();
+    },
+    async warm() {
+      warming = true;
+      try { await prepare(); } finally { warming = false; }
     },
     check(ring) {
       const held = ground.map.rings[ring], got = ground.heights(ring), c = 2 ** ring / 2, n = Math.sqrt(got.length);
@@ -175,6 +192,49 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       renderer.dispose();
     },
   };
+  async function prepare(): Promise<void> {
+    // The shaders first, side by side where the browser can, so that the loading screen keeps moving.
+    renderer.setRenderTarget(post.target);
+    try { await renderer.compileAsync(scene, camera); } catch { /* they are built with the first picture then */ }
+    renderer.setRenderTarget(null);
+    const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); await breathe(); }
+    if (options.quality !== undefined || options.pace === false) return;
+
+    // How long does a picture really take? Reading one pixel back waits for the graphics card.
+    const gl = renderer.getContext(), pixel = new Uint8Array(4);
+    const wait = (): void => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
+    const measure = (): number => {
+      stage.draw(0, 0); wait();
+      const start = performance.now();
+      stage.draw(0, 0); wait();
+      const one = performance.now() - start;
+      if (one > 40) return one;
+      const from = performance.now();
+      for (let i = 0; i < 4; i++) stage.draw(0, 0);
+      wait();
+      return (performance.now() - from) / 4;
+    };
+    const first = measure();
+    // A sharper level only where the one before leaves clear room for it.
+    let took = first;
+    const next = (to: Quality): number => { stage.setQuality(to); return measure(); };
+    if (first > ROOM) while (took > ROOM && level > 0) { took = next((level - 1) as Quality); await breathe(); }
+    else while (level < 3 && took < ROOM * 0.7) {
+      const up = (level + 1) as Quality, now = next(up);
+      await breathe();
+      if (now > ROOM) { stage.setQuality((up - 1) as Quality); break; }
+      took = now;
+    }
+    numbers.took = took;
+    // Still too slow on the lowest level: begin with fewer pixels instead of finding out in flight.
+    let step = 0;
+    while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > ROOM && ratio() * SCALES[step] > LEAST) step++;
+    pacer.restart(1.5, step);
+    fit();
+    stage.draw(0, 0); wait();
+  }
+
   stage.resize(canvas.clientWidth || 300, canvas.clientHeight || 150);
   return stage;
 }

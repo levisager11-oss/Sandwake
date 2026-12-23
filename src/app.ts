@@ -10,11 +10,12 @@ import { createChase } from "./render/camera";
 import { createDust } from "./render/dust";
 import { createHeron } from "./render/heron";
 import { sunAt } from "./render/light";
-import { createStage } from "./render/stage";
+import { createStage, type Quality } from "./render/stage";
 import { autopilot } from "./flight/autopilot";
-import { createUi } from "./ui";
+import { createUi, TESTING } from "./ui";
 import { load, save } from "./ui/settings";
 import { windAt } from "./world/air";
+import { later } from "./world/day";
 import { height } from "./world/dunes";
 
 /** The flight moves in steps of this length, however fast the screen is. */
@@ -30,13 +31,17 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 
+/** The shorter way round from one direction to another. */
+const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
 /** What moves smoothly between two steps of the flight. */
 const SMOOTH = ["t", "x", "y", "z", "vx", "vy", "vz", "heading", "pitch", "roll", "headingRate", "rollRate", "speed", "above", "load"] as const;
 
 export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const settings = load();
   const world: World = { ground: height, wind: windAt };
-  const stage = createStage(canvas, { onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
+  const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
+  const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings);
   stage.scene.add(heron.group, dust.group);
   stage.caster = heron.group;
@@ -56,15 +61,18 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   let flying = false, taken = false, since = 0;      // the title is gone; the player holds the stick; for how long
   let owed = 0, awake = 1, fell = -1, fps = 60;      // steps to make up; time runs again after a pause; seconds since a crash
-  let titleTime = 0;
+  let titleTime = 0, titleView = sunward() + ACROSS;
 
+  let shownHour = settings.hour;
   const apply = (): void => {
     chase.distance = settings.distance; chase.calm = settings.calm; input.invert = settings.invert;
-    sound.on = settings.sound; stage.time = settings.hour;
+    sound.on = settings.sound;
+    if (settings.hour !== shownHour) stage.time = shownHour = settings.hour; // only when it was moved
     save(settings);
   };
   apply();
   ui.onChange = apply;
+  ui.onOpen = () => { settings.hour = shownHour = Math.round(stage.time * 10) / 10; };
   const start = (): void => {
     sound.wake();
     if (flying) return;
@@ -118,7 +126,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (share > 0) {
       titleTime += dt;
       // Always across the light: it draws the dunes, and the sun never stands behind the name.
-      const view = sunward() + ACROSS + 0.2 * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
+      titleView += turnTo(titleView, sunward() + ACROSS) * (1 - Math.exp(-0.25 * dt));
+      const view = titleView + 0.2 * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
       titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
       titleEye.y = Math.max(titleEye.y, height(titleEye.x, titleEye.z) + 2.5);
       at.set(seen.x, seen.y + (aspect < 1 ? 2.2 : tall < 430 ? 1.5 : 3.1), seen.z); // looks above it, to leave the name some sky
@@ -136,7 +145,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
-  function frame(real: number): void {
+  function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
     if (!w || !h) return;
     if (w !== width || h !== tall) stage.resize(width = w, tall = h);
@@ -154,6 +163,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       ui.veil(smooth(0.62, 1.0, fell) * (1 - smooth(1.1, 1.75, fell)));
       if (fell > 1.75) fell = -1;
     }
+    stage.time = later(stage.time, dt);
     owed += dt;
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 
@@ -172,7 +182,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.pause(still || !flying);
     sound.update(seen, dt);
     ui.frame(seen, input, dt || real, still ? facts() : "");
-    stage.draw(seen.t, dt);
+    if (draw) stage.draw(seen.t, dt);
   }
   function facts(): string {
     const n = stage.numbers;
@@ -195,6 +205,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   });
 
   return {
+    /** Places everything, then gets the graphics card ready behind the loading screen. */
+    async ready() { frame(0, false); await stage.warm(); },
     go, halt, frame, input, stage, ui, settings, sound,
     get flight() { return f; },
     /** For checks: moves on by some seconds without drawing every picture. */
