@@ -23,16 +23,17 @@ const NAMES = ["Ashkeld", "Morrun", "Ilvane", "Ossen", "Karrow", "Yshel", "Varra
 const LACKS: Lack[] = ["letters", "seeds", "water", "ore", "glass", "medicine", "cloth", "oil"];
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 
-/** Open sand close to a wall: near enough for stairs and ropes, with free air on the other side. */
+/** Open sand close to a wall: near enough for bridges and ropes, far enough for a landing that runs
+ * too long, and with free air on the other side. */
 function besideWall(is: Island): { x: number; z: number; wall: number } | null {
   let best: { x: number; z: number; wall: number; bad: number } | null = null;
   for (let k = 0; k < 24; k++) {
     const a = k / 24 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     // From outside towards the rock until the wall is close.
-    for (let d = is.size * 1.7 + 160; d > 60; d -= 14) {
+    for (let d = is.size * 1.7 + 220; d > 60; d -= 14) {
       const x = Math.round(is.x + c * d), z = Math.round(is.z + s * d), y = height(x, z) + 26;
-      if (nearest(x, y, z, near).d > 74) continue;
-      if (near.d < 40) break;
+      if (nearest(x, y, z, near).d > 108) continue;
+      if (near.d < 76) break;
       let rough = 0;
       for (let q = 0; q < 8; q++) rough = Math.max(rough, height(x + Math.cos(q * Math.PI / 4) * 80, z + Math.sin(q * Math.PI / 4) * 80) - height(x, z));
       // Free air for the approach, away from the wall.

@@ -14,8 +14,8 @@ describe("the havens", () => {
     for (const t of ["warm", "cold", "left"]) expect(all.filter((h) => h.temper === t).length).toBeGreaterThan(3);
     for (const h of all) {
       const d = nearest(h.x, h.table.top + 4, h.z, near).d;
-      expect(d).toBeGreaterThan(36);
-      expect(d).toBeLessThan(80);
+      expect(d).toBeGreaterThan(70);
+      expect(d).toBeLessThan(116);
       expect(h.table.top - height(h.x, h.z)).toBeGreaterThan(15);
     }
   }, 60000);

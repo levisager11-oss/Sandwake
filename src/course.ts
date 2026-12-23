@@ -21,6 +21,8 @@ export interface Course {
   readonly tables: Rock[];
   /** The storm has had its way: it is gone until the next start. */
   readonly calm: boolean;
+  /** The haven this leg leads to, if there are havens. */
+  readonly way: Way | null;
   /** The player has begun. */
   begin(): void;
   step(hands: Controls, dt: number): void;
@@ -71,7 +73,7 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; },
     begin() {
       const f = o.flight(), far = Math.hypot(run.goal.x - f.x, run.goal.z - f.z);
       // The goal that could be seen from the title, unless the wait has led far away from it.
