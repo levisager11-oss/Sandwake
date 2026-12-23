@@ -19,8 +19,8 @@ uniform vec3 uSunDir, uSun, uSky, uBounce;
 // Dust glows when the sun is behind it and stays the colour of the sand otherwise.
 vec3 dustLight(vec3 toEye) {
   float c = dot(-toEye, uSunDir);
-  float ahead = 0.42 / pow(max(1.0 + 0.36 - 1.2 * c, 0.05), 1.5) * 0.62 + 0.24;
-  return vec3(0.74, 0.55, 0.38) * (uSun * ahead * 0.32 + uSky * 0.42 + uBounce * 0.3);
+  float ahead = 0.2 / pow(max(1.36 - 1.2 * c, 0.05), 1.5) + 0.62;
+  return vec3(0.95, 0.76, 0.56) * (uSun * ahead * 0.32 + uSky * 0.45 + uBounce * 0.45);
 }`;
 const OUT = /* glsl */ `
 #include <tonemapping_fragment>
@@ -60,7 +60,8 @@ export function createDust(light: Light): Dust {
     ...premultiplied, uniforms: lit,
     vertexShader: /* glsl */ `
       attribute vec4 aPlace, aLook; // place and size; density, turn, height above the sand, seed
-      varying vec2 vAt; varying float vDense, vSeed, vUp; varying vec3 vEye;
+      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp; varying vec3 vEye, vSun;
+      uniform vec3 uSunDir;
       void main() {
         vec3 p = aPlace.xyz;
         vec4 mv = viewMatrix * vec4(p, 1.0);
@@ -69,11 +70,12 @@ export function createDust(light: Light): Dust {
         vEye = normalize(cameraPosition - p);
         // Fade into the sand instead of being cut off by it.
         vUp = aLook.z + dot(vec3(viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2]), vec3(mat2(c, s, -s, c) * position.xy * aPlace.w, 0.0));
+        vRound = mat2(c, s, -s, c) * position.xy; vSun = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
         vAt = position.xy; vDense = aLook.x * smoothstep(1.5, 7.0, -mv.z); vSeed = aLook.w;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vAt; varying float vDense, vSeed, vUp; varying vec3 vEye;
+      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp; varying vec3 vEye, vSun;
       ${LIT}
       float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vSeed * 57.0) * 4371.5); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -81,9 +83,12 @@ export function createDust(light: Light): Dust {
       void main() {
         float r = length(vAt);
         float cloud = n(vAt * 2.1 + vSeed * 9.0) * 0.62 + n(vAt * 4.7 - vSeed * 5.0) * 0.38;
-        float a = smoothstep(1.0, 0.15, r + (cloud - 0.5) * 0.9) * vDense * smoothstep(-0.1, 1.3, vUp);
+        float a = smoothstep(1.0, 0.2, r + (cloud - 0.5) * 1.0) * vDense * smoothstep(-0.1, 0.9, vUp);
         if (a < 0.004) discard;
-        gl_FragColor = vec4(dustLight(vEye) * (0.86 + 0.28 * cloud) * a, a);
+        // Shaded like a small cloud: bright towards the sun, darker away from it.
+        vec3 n3 = vec3(vRound, sqrt(max(0.0, 1.0 - min(1.0, dot(vRound, vRound)))));
+        float side = 0.72 + 0.42 * dot(normalize(n3 + 0.001), vSun) + 0.5 * (cloud - 0.5);
+        gl_FragColor = vec4(dustLight(vEye) * max(0.35, side + 0.2) * a, a);
         ${OUT}
       }`,
   });
@@ -219,7 +224,7 @@ export function createDust(light: Light): Dust {
       const n = Math.round(Math.min(60, 8 + hard * 3.2) * dust.amount);
       for (let i = 0; i < n; i++) {
         const a = rnd() * 6.283, v = (0.35 + rnd()) * Math.min(11, 2 + hard * 0.6);
-        add(x + Math.cos(a) * 1.5, y - 1.2 + rnd(), z + Math.sin(a) * 1.5, Math.cos(a) * v, (0.4 + rnd()) * Math.min(8, 1 + hard * 0.4), Math.sin(a) * v, 1.1 + rnd() * 1.6, 2.6 + rnd() * 2.6, 1.1 + rnd() * 1.8, 0.4 + 0.25 * rnd(), y - 1.7);
+        add(x + Math.cos(a) * 1.5, y - 2.4 + rnd(), z + Math.sin(a) * 1.5, Math.cos(a) * v, (0.4 + rnd()) * Math.min(8, 1 + hard * 0.4), Math.sin(a) * v, 1.1 + rnd() * 1.6, 2.6 + rnd() * 2.6, 1.1 + rnd() * 1.8, 0.3 + 0.25 * rnd(), y - 2.9);
       }
     },
 
@@ -229,7 +234,8 @@ export function createDust(light: Light): Dust {
       const close = Math.max(0, 1 - f.above / 11), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {
         const beat = f.power * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
-        owed += dt * dust.amount * close * close * (46 * beat + 62 * Math.min(1, speed / 60) * (1 - 0.6 * f.fold) + 90 * skid);
+        const fast = Math.min(1, speed / 50);
+        owed += dt * dust.amount * close * (60 * beat + 190 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;
           const which = rnd(), back = rnd() * speed * dt;
@@ -241,8 +247,9 @@ export function createDust(light: Light): Dust {
           }
           const gx = x - f.vx / Math.max(1, speed) * (back + 2), gz = z - f.vz / Math.max(1, speed) * (back + 2), g = world.ground(gx, gz);
           const a = rnd() * 6.283, out = (1.2 + 3.5 * f.power) * rnd();
-          add(gx, g + 0.4 + rnd() * 0.7, gz, f.vx * 0.13 + Math.cos(a) * out, 0.8 + rnd() * (1.6 + 2.2 * f.power), f.vz * 0.13 + Math.sin(a) * out,
-            0.9 + rnd() * 1.1, 2.0 + rnd() * 2.8, 1.0 + rnd() * 1.7, (0.13 + 0.17 * rnd()) * (0.5 + close * 0.5) * (f.onSand ? 1.5 : 1), g);
+          // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
+          add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * (0.3 + 0.3 * rnd()) + Math.cos(a) * out, 0.8 + rnd() * (2.2 + 2.2 * f.power), f.vz * (0.3 + 0.3 * rnd()) + Math.sin(a) * out,
+            0.5 + rnd() * 0.8, 1.8 + rnd() * 3.4, (1.0 + rnd() * 1.7) * (1 - 0.5 * fast), (0.3 + 0.35 * rnd()) * (0.35 + close * 0.65) * (f.onSand ? 1.4 : 1), g);
         }
       } else owed = 0;
 

@@ -2,7 +2,7 @@
 
 export interface Spec {
   name: string;
-  /** Height of the shoulders above the sand when it stands or lies on its belly (m). */
+  /** Height of the shoulders above the sand when it stands (m). */
   stand: number;
   span: number;
   /** The slowest it can fly level with spread wings (m/s). */
@@ -38,7 +38,7 @@ export const GRAVITY = 11;
 /** The balanced courier: heavy enough to feel, forgiving enough to learn on. */
 export const HERON: Spec = {
   name: "Heron",
-  stand: 1.7,
+  stand: 2.9,
   span: 15,
   stall: 17,
   maxLoad: 6,

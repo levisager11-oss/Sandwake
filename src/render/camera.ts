@@ -77,7 +77,7 @@ export function createChase(): Chase {
       const wantFar = (14.5 + 8.5 * smooth(35, 115, speed) - 1.5 * smooth(20, 5, speed)) * c.distance;
       far += (wantFar - far) * ease(1.8);
       // Close to the sand it comes down as well, so that the ground rushes by.
-      lift += (3.1 + 1.1 * smooth(30, 110, speed) - 1.1 * smooth(14, 3, f.above) * smooth(20, 40, speed) - lift) * ease(2.2);
+      lift += (4.4 + 0.9 * smooth(30, 110, speed) - 1.0 * smooth(14, 3, f.above) * smooth(20, 40, speed) - lift) * ease(2.2);
 
       // It looks a little below the way it flies, so that the aircraft sits near the middle.
       const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), sh = Math.sin(c.heading), ch = Math.cos(c.heading);

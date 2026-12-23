@@ -33,7 +33,7 @@ const SMOOTH = ["t", "x", "y", "z", "vx", "vy", "vz", "heading", "pitch", "roll"
 export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const settings = load();
   const world: World = { ground: height, wind: windAt };
-  const stage = createStage(canvas);
+  const stage = createStage(canvas, { onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings);
   stage.scene.add(heron.group, dust.group);
   stage.caster = heron.group;
@@ -169,8 +169,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.draw(seen.t, dt);
   }
   function facts(): string {
-    const r = stage.renderer.info.render;
-    return Math.round(fps) + " fps, " + canvas.width + " × " + canvas.height + ", " + r.calls + " calls, " + Math.round(r.triangles / 1000) + "k";
+    const n = stage.numbers;
+    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality;
   }
 
   // --- The clock -------------------------------------------------------------------------------
@@ -187,7 +187,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (document.hidden) { halt(); sound.pause(true); }
     else { awake = 0; go(); } // time starts again gently, until the hands are back
   });
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); halt(); sound.pause(true); ui.lost(); });
 
   return {
     go, halt, frame, input, stage, ui, settings, sound,

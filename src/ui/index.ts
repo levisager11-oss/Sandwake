@@ -27,8 +27,8 @@ export interface Ui {
   frame(f: Flight, input: Input, dt: number, info: string): void;
   /** Covers the picture in the colour of sand, 0 to 1. */
   veil(v: number): void;
-  /** The browser took the picture away: offers to load it again. */
-  lost(): void;
+  /** The browser took the picture away, or gave it back. */
+  lost(on: boolean): void;
 }
 
 /** One wing of the strain mark: its leading edge from the shoulder to the tip. */
@@ -81,9 +81,10 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     get sheetOpen() { return open; },
     start() { started = true; title.classList.add("gone"); marks.classList.add("on"); go.blur(); },
     veil(v) { veil.style.opacity = String(v); },
-    lost() { note.textContent = T.lost; note.hidden = false; note.addEventListener("click", () => location.reload()); },
+    lost(on) { note.textContent = T.lost; note.hidden = !on; veil.style.opacity = on ? "1" : "0"; },
     frame,
   };
+  note.addEventListener("click", () => location.reload());
   go.addEventListener("click", () => ui.onStart());
   title.addEventListener("pointerup", (e) => { if (e.target !== go) ui.onStart(); });
 
