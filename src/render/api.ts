@@ -6,6 +6,7 @@
 import type { Color, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import type { Flight } from "../flight/flight";
 import type { Pose } from "../core/types";
+import type { Rock } from "../world/rocks";
 
 /** The light at the moment, for everything that is lit by its own shader (dust, trails). */
 export interface Light {
@@ -49,3 +50,15 @@ export interface AircraftModel {
 }
 
 export type { Flight, Pose };
+
+/** The rock islands, wrecks and landing tables around the aircraft. */
+export interface RocksModel {
+  /** In the scene's space (see Stage.origin). */
+  group: Object3D;
+  /**
+   * Shows what stands around a place in the world, and lets go of what is far behind. `tables` are
+   * the landing places of this flight. Called every frame; new islands are built a piece at a time.
+   */
+  update(x: number, z: number, origin: { x: number; z: number }, tables: readonly Rock[], t: number, dt: number): void;
+  dispose(): void;
+}
