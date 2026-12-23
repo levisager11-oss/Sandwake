@@ -58,7 +58,8 @@ export function choices(j: Journey): Choice[] {
   const every = Object.keys(GAINS) as GainId[], luck = (id: GainId): number => rand2(j.legs, every.indexOf(id), j.seed);
   const ids = every.filter((id) => count(j, id) < GAINS[id].times).sort((a, b) => luck(a) - luck(b));
   const out: Choice[] = ids.slice(0, 3).map((id) => ({ type: "gain", id }));
-  if (j.hull < 0.62) out[Math.min(1, out.length)] = { type: "repair" };
+  // Far out there is not much left to improve; a repair is always worth something.
+  if (j.hull < 0.62 || out.length < 3) out[Math.min(out.length < 3 ? out.length : 1, 2)] = { type: "repair" };
   return out;
 }
 export function take(j: Journey, c: Choice): void { if (c.type === "repair") j.hull = 1; else j.gains.push(c.id); }
