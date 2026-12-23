@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sandwake: plates and tags</title>
+<style>html, body { margin: 0; height: 100%; background: linear-gradient(#b9bfcc, #d9d0c0 45%, #c0a988); overflow: hidden; }</style>
+<div id="ui" class="day"></div>
+<script type="module">
+  // ?gains or ?ways: what one sees in a haven, without the game around it.
+  import "@fontsource/federo/latin-400.css"; import "@fontsource/b612/latin-400.css"; import "/src/ui/style.css";
+  import { createHavenUi } from "/src/ui/haven.ts"; import { choices, newJourney, ways } from "/src/run/journey.ts"; import { havensNear } from "/src/world/havens.ts";
+  const at = havensNear(0, 0, 30000)[2], j = newJourney(5, at), ui = createHavenUi(document.querySelector("#ui"));
+  if (location.search.includes("ways")) ui.ways(at.x, at.z, 0.6, ways(j, at.x, at.z, 0.6), (w) => console.log(w.to.name)); else ui.gains(at.name, choices(j), (c) => console.log(c));
+  addEventListener("keydown", (e) => ui.steer(e.code === "ArrowDown" || e.code === "ArrowRight" ? 1 : e.code === "ArrowUp" || e.code === "ArrowLeft" ? -1 : 0));
+  window.done = true;
+</script>

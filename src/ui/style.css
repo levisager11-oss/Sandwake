@@ -111,3 +111,25 @@
 @media (min-aspect-ratio: 5/4) { .plate { left: auto; right: calc(14px + env(safe-area-inset-right)); width: min(310px, 46vw); transform: translate(12px, -50%); } .plate.on { transform: translate(0, -50%); } }
 @media (max-aspect-ratio: 5/4) { .plate { top: auto; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); } .plate.on { transform: translate(-50%, 0); } }
 @media (min-aspect-ratio: 5/4) and (max-height: 340px) { .plate { padding: 9px 13px 8px; } #ui .plate p { font-size: 13px; gap: 8px; } .plate b { font-size: 13px; } .plate h2 { font-size: 19px; } }
+
+/* Choosing in a haven: metal tags, and a map scratched into a plate. */
+.choice { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: 50%; width: min(372px, 52vw); max-height: calc(100% - 24px); box-sizing: border-box; overflow: auto; padding: 14px 16px 15px; transform: translate(12px, -50%); opacity: 0; transition: opacity .4s, transform .4s; pointer-events: auto; color: var(--ink); border-radius: 5px;
+  background: repeating-linear-gradient(91deg, rgba(255, 244, 222, .05) 0 1px, transparent 1px 3px), linear-gradient(160deg, #d2c4ab, #b3a288 60%, #c4b397); box-shadow: inset 0 1px 0 rgba(255, 248, 232, .6), inset 0 -1px 0 rgba(40, 24, 12, .35), 0 12px 40px rgba(30, 16, 8, .45); }
+.choice[hidden] { display: none; } .choice.on { opacity: 1; transform: translate(0, -50%); }
+.choice h2 { margin: 0 0 8px; font: 400 24px/1.05 Federo, serif; }
+#ui .choice .where { margin: -4px 0 9px; font-size: 15px; opacity: .75; }
+.tags { display: grid; gap: 7px; }
+#ui .offer { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 54px; padding: 7px 12px; text-align: left; color: var(--ink); border: 1px solid rgba(42, 28, 18, .38); border-radius: 4px; background: rgba(255, 247, 230, .16); transition: background .15s, border-color .15s; }
+#ui .offer.marked { background: rgba(255, 248, 233, .5); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+#ui .offer.taken { background: var(--ink); color: #f4e9d6; }
+.offer b { display: block; font: 400 18px/1.15 Federo, serif; } .offer i { display: block; font: 13px/1.3 B612, sans-serif; opacity: .82; }
+.sign { flex: none; width: 34px; height: 34px; } .sign path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.chart { display: block; width: 100%; margin: 0 0 9px; border: 1px solid rgba(42, 28, 18, .38); border-radius: 3px; background: rgba(60, 38, 22, .07); }
+.chart path { fill: none; stroke: var(--ink); stroke-linecap: round; } .chart .dune { stroke-width: .5; opacity: .28; }
+.chart .front path { stroke: #7a2c12; stroke-width: 1; opacity: .75; } .chart .route { stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; } .chart .route.lit { stroke-width: 2; stroke-dasharray: none; opacity: 1; }
+.chart .tooth { stroke-width: .9; opacity: .7; } .chart .here { stroke-width: 1.8; } .chart circle { fill: #cdbea4; stroke: var(--ink); stroke-width: 1.4; } .chart .lit circle { fill: var(--ink); }
+.chart text { font: 12px Federo, serif; fill: var(--ink); opacity: .8; } .chart .lit text { opacity: 1; font-size: 13.5px; }
+.map .tags { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } #ui .map .offer { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 9px; } .map .sign { width: 26px; height: 26px; } .map .offer b { font-size: 16px; } .map .offer i { font-size: 12px; }
+#ui.choosing .marks, #ui.choosing .hint { opacity: 0; }
+@media (max-aspect-ratio: 5/4) { .choice { right: 50%; top: auto; bottom: calc(18px + env(safe-area-inset-bottom)); width: min(400px, 94vw); transform: translate(50%, 12px); } .choice.on { transform: translate(50%, 0); } }
+@media (max-height: 340px) { .choice { padding: 8px 10px 9px; width: min(330px, 62vw); } .choice h2 { font-size: 18px; margin-bottom: 5px; } #ui .choice .where { display: none; } .tags { gap: 5px; } #ui .offer { min-height: 44px; padding: 4px 9px; } .offer b { font-size: 15px; } .offer i { font-size: 12px; } .sign { width: 26px; height: 26px; } .chart { margin-bottom: 6px; } .map .sign { display: none; } #ui .map .offer { padding: 5px 7px; } .map .offer i { font-size: 11px; } }

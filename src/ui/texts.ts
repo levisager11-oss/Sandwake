@@ -25,6 +25,15 @@ const en = {
   landed: "You made it", torn: "The storm took you", crashed: "Crashed",
   way: "Flown", bestTimes: "Boldest", soft: "Soft landing", early: "Ahead of the storm", points: "Points", total: "In all", record: "Your best",
   onward: "Beat your wings to fly on", again: "Beat your wings to try again",
+  arrived: "Arrived in", chooseGain: "One thing for the Heron", chooseWay: "Where next?",
+  oilName: "Oiled joints", oilText: "Wings tire more slowly", lungsName: "New bellows", lungsText: "Wings recover faster",
+  rudderName: "Trimmed tail", rudderText: "Turns tighter", spanName: "Longer fingers", spanText: "Glides farther",
+  legsName: "Sprung legs", legsText: "Forgives hard landings", skinName: "Second skin", skinText: "Takes more harm",
+  edgeName: "Storm fringe", edgeText: "The storm's edge carries you better", charmName: "Pilot's charm", charmText: "Daring counts more",
+  repairName: "Full repair", repairText: "As good as new",
+  letters: "Letters", seeds: "Seeds", water: "Water", ore: "Ore", glass: "Glass", medicine: "Medicine", cloth: "Cloth", oil: "Oil",
+  light: "light", heavy: "heavy", fragile: "fragile", urgent: "urgent", openSand: "open sand", someRock: "some rock", muchRock: "much rock",
+  delivered: "delivered", takeOff: "Beat your wings to take off",
 };
 export type Texts = Record<keyof typeof en, string>;
 const de: Texts = {
@@ -53,6 +62,15 @@ const de: Texts = {
   landed: "Geschafft", torn: "Der Sturm hat dich geholt", crashed: "Abgestürzt",
   way: "Geflogen", bestTimes: "Am kühnsten", soft: "Sanfte Landung", early: "Vor dem Sturm", points: "Punkte", total: "Insgesamt", record: "Dein Bestes",
   onward: "Schlag mit den Flügeln: weiter", again: "Schlag mit den Flügeln: noch einmal",
+  arrived: "Angekommen in", chooseGain: "Eins für den Heron", chooseWay: "Wohin jetzt?",
+  oilName: "Geölte Gelenke", oilText: "Die Flügel ermüden langsamer", lungsName: "Neue Bälge", lungsText: "Die Flügel erholen sich schneller",
+  rudderName: "Getrimmter Schwanz", rudderText: "Dreht enger", spanName: "Längere Finger", spanText: "Gleitet weiter",
+  legsName: "Gefederte Beine", legsText: "Verzeiht harte Landungen", skinName: "Zweite Haut", skinText: "Hält mehr aus",
+  edgeName: "Sturmfransen", edgeText: "Der Rand des Sturms trägt dich besser", charmName: "Glücksbringer", charmText: "Kühnheit zählt mehr",
+  repairName: "Ganz reparieren", repairText: "So gut wie neu",
+  letters: "Briefe", seeds: "Saatgut", water: "Wasser", ore: "Erz", glass: "Glas", medicine: "Medizin", cloth: "Stoff", oil: "Öl",
+  light: "leicht", heavy: "schwer", fragile: "zerbrechlich", urgent: "eilig", openSand: "offener Sand", someRock: "etwas Fels", muchRock: "viel Fels",
+  delivered: "abgeliefert", takeOff: "Schlag mit den Flügeln: abheben",
 };
 export const all = { en, de };
 export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";
