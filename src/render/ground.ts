@@ -42,8 +42,9 @@ void main() {
   Crest c;
   float h = sand(p, 0, 0, fine, c);
   // Close to a crest keep the slopes of both sides, as their middle and half their difference.
-  float reach = min(3.0 * uPoint, c.which == 3 ? 10.0 : 50.0);
-  float w = 1.0 - smoothstep(0.66 * reach, reach, abs(c.near));
+  float reach = min(3.0 * uPoint, c.which == 3 ? 10.0 : c.which == 2 ? 40.0 : 130.0);
+  // (Halfway between two crests neither of them counts, or an edge would show where there is none.)
+  float w = (1.0 - smoothstep(0.66 * reach, reach, abs(c.near))) * smoothstep(0.3, 1.8, (abs(c.next) - abs(c.near)) / uPoint);
   if (w > 0.0) {
     vec2 up = slopes(p, c.which, -1, fine), lee = slopes(p, c.which, 1, fine);
     vec2 jump = (lee - up) * 0.5 * w;
@@ -100,13 +101,13 @@ float sharp(vec2 p, float t) {
 
 float horizon(vec2 p, float h, vec2 d) {
   float best = -1.0, at = uPoint, t = uPoint;
-  for (int i = 0; i < 38 && t < 2600.0 + uPoint * 40.0; i++) {
+  for (int i = 0; i < 38 && t < 7000.0; i++) {
     float s = (height(p + d * t, t) - h) / t;
     if (s > best) { best = s; at = t; }
-    t = t * 1.2 + uPoint * 0.5;
+    t = t * 1.24 + uPoint * 0.5;
   }
   // Look closer round the highest point, or the edges of far shadows would come out in steps.
-  float a = max(uPoint, (at - uPoint * 0.5) / 1.2), b = at * 1.2 + uPoint * 0.5;
+  float a = max(uPoint, (at - uPoint * 0.5) / 1.24), b = at * 1.24 + uPoint * 0.5;
   for (int i = 0; i < 6; i++) {
     float u = mix(a, b, 0.382), v = mix(a, b, 0.618);
     float su = (sharp(p + d * u, at) - h) / u, sv = (sharp(p + d * v, at) - h) / v;
@@ -151,7 +152,7 @@ export interface Ground {
   /** The finest ring that is ready. */
   finest: number;
   follow(eyeX: number, eyeZ: number, most: number): number;
-  /** The sun stands in this direction now (angle in the ground's plane). True while still at work. */
+  /** The light comes from this direction now (angle in the ground's plane). True while still at work. */
   aim(angle: number): boolean;
   /** Everything was lost: start again. */
   lost(): void;
@@ -238,19 +239,20 @@ export function createGround(renderer: WebGLRenderer): Ground {
       return strips.length;
     },
     aim(angle) {
-      const off = Math.abs(angle - angles[newer]);
-      if (!aimed || off > 4 * SUN_STEP) {
-        // The first time, or the hour was changed by hand: everything at once.
-        const all = aimed;
+      const past = (a: number, b: number): number => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
+      const off = past(angle, angles[newer]);
+      if (!aimed) {
         angles[0] = angles[1] = angle;
         aimed = true; job = -1; ground.blend = newer;
-        if (all) map.rings.forEach((r, i) => { if (!r.empty) for (const slot of [0, 1]) horizon(slot, { ring: i, x: 0, z: 0, w: POINTS, h: POINTS }); });
         return false;
       }
-      if (job < 0 && off > 0.02 * SUN_STEP && Math.abs(ground.blend - newer) < 1e-3) {
-        // The sun has reached the newer horizon. The older one is not seen now: aim it ahead.
+      const settled = Math.abs(ground.blend - newer) < 1e-3;
+      if (job < 0 && (settled || Math.abs(off) > 4 * SUN_STEP) && Math.abs(off) > 0.02 * SUN_STEP) {
+        // The light has reached the newer horizon. The older one is not seen now: aim it ahead. If
+        // the light has jumped somewhere else, aim it right there and fade over once it is ready.
         const older = 1 - newer;
-        angles[older] = angles[newer] + Math.sign(angle - angles[newer]) * SUN_STEP;
+        angles[older] = Math.abs(off) > 4 * SUN_STEP ? angle : angles[newer] + Math.sign(off) * SUN_STEP;
+        if (!settled) ground.blend = newer;
         newer = older; job = 0;
       }
       if (job >= 0 && job < RINGS * SLICES) {
@@ -259,10 +261,10 @@ export function createGround(renderer: WebGLRenderer): Ground {
         if (++job < RINGS * SLICES) return true;
         job = -1;
       }
-      const older = 1 - newer, span = angles[newer] - angles[older];
-      const want = span === 0 ? 1 : Math.min(1, Math.max(0, (angle - angles[older]) / span));
-      const share = newer === 1 ? want : 1 - want;
-      ground.blend += Math.max(-0.02, Math.min(0.02, share - ground.blend));
+      const older = 1 - newer, span = past(angles[newer], angles[older]);
+      const want = Math.abs(span) < 1e-6 ? 1 : Math.min(1, Math.max(0, past(angle, angles[older]) / span));
+      const share = newer === 1 ? want : 1 - want, most = Math.abs(span) > 2 * SUN_STEP ? 0.05 : 0.02;
+      ground.blend += Math.max(-most, Math.min(most, share - ground.blend));
       return false;
     },
     lost() { map.clear(); job = -1; ground.finest = RINGS - 1; },

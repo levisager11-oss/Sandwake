@@ -7,16 +7,16 @@ import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilte
 
 /** Kilometres and per kilometre in this file; red, green, blue. */
 const GROUND = 6360, TOP = GROUND + 60;
-const RAYLEIGH = [5.802e-3, 13.558e-3, 33.1e-3], RAYLEIGH_H = 8;
-/** Dust that hangs in the lowest kilometre and a half, and what the wind stirs up below that. */
-const DUST = 0.036, DUST_H = 1.4, LOW = 0.1, LOW_H = 0.18;
+const RAYLEIGH = [4.0e-3, 8.6e-3, 18.5e-3], RAYLEIGH_H = 8;
+/** Dust that hangs in the lowest kilometre and a half, and what lies thick in the valleys below. */
+const DUST = 0.074, DUST_H = 1.5, LOW = 0.46, LOW_H = 0.07;
 /** Dust takes away a little more blue than red, and swallows some of it: that is what makes it warm. */
-const DUST_OUT = [0.96, 1.0, 1.06], DUST_KEEP = [0.978, 0.935, 0.84];
+const DUST_OUT = [0.98, 1.0, 1.03], DUST_KEEP = [0.986, 0.962, 0.905];
 const OZONE = [0.65e-3, 1.881e-3, 0.085e-3];
 /** What little light is left at night. */
-const NIGHT = [2.0e-5, 3.0e-5, 5.6e-5];
+const NIGHT = [2.6e-5, 3.7e-5, 5.8e-5];
 /** Colour of the sand as the air sees it. */
-const SAND = [0.46, 0.31, 0.19];
+const SAND = [0.47, 0.385, 0.29];
 
 /** Haze of the terrain, for the shaders: per metre and height scale in metres of both dust layers. */
 const HAZE = { dust: DUST / 1000, dustH: DUST_H * 1000, low: LOW / 1000, lowH: LOW_H * 1000 };
@@ -25,7 +25,9 @@ export const TABLE_W = 64, TABLE_H = 96;
 /** The table holds the light times this, so that the night does not get lost in rounding. */
 const SCALE = 64;
 /** Rows of the table worked out in one go. */
-const ROWS = 2;
+const ROWS = 2, HURRY = 6;
+/** The sun moving on by more than this at once (radians) is a jump. */
+const JUMP = 0.05;
 
 const PI = Math.PI;
 const hg = (c: number, g: number): number => (1 - g * g) / (4 * PI * Math.pow(1 + g * g - 2 * g * c, 1.5));
@@ -135,16 +137,18 @@ vec3 airColour(vec3 d) {
 /** Shared by everything that shows far things through the air. */
 export const HAZE_GLSL = AIR + /* glsl */`
 uniform float uExposure;
-uniform vec3 uBalance;
+uniform vec3 uBalance, uMoon, uMoonAir;
 // How much of a thing's light still arrives from a distance, seen from height a to height b.
 vec3 clear(float a, float b, float dist) {
   vec4 e = exp(-vec4(a, b, a, b) / vec4(${HAZE.dustH.toFixed(1)}, ${HAZE.dustH.toFixed(1)}, ${HAZE.lowH.toFixed(1)}, ${HAZE.lowH.toFixed(1)}));
   float dy = b - a;
   vec2 mean = abs(dy) < 1.0 ? e.xz : (e.xz - e.yw) * vec2(${HAZE.dustH.toFixed(1)}, ${HAZE.lowH.toFixed(1)}) / dy;
   float depth = dot(mean, vec2(${HAZE.dust.toExponential()}, ${HAZE.low.toExponential()})) * dist;
-  return exp(-depth * vec3(0.97, 1.0, 1.1));
+  // The first kilometre stays clear, a little clearer than in life, for the sake of the sand's detail.
+  return exp(-depth * dist / (dist + 1500.0) * vec3(0.98, 1.0, 1.05));
 }
-vec3 airLight(vec3 d) { return airColour(d) * (uExposure / ${SCALE}.0) * uBalance; }
+// At night the big moon lights the dust, most of all round itself.
+vec3 airLight(vec3 d) { return airColour(d) * (uExposure / ${SCALE}.0) * uBalance + uMoonAir * (0.3 + 1.0 / (1.0 + 34.0 * (1.0 - dot(d, uMoon)))); }
 `;
 
 export interface Sky {
@@ -153,6 +157,10 @@ export interface Sky {
   update(sun: Vector3, all?: boolean): boolean;
   /** Sunlight at the ground (red, green, blue; 1 is what arrives above the air). */
   sun: number[];
+  /** The sun has jumped, and its new sky is not ready yet: go on with the old one. */
+  readonly waiting: boolean;
+  /** The same for any light that stands as high as `y` (sine of its angle), into `o`. */
+  through(y: number, o: number[]): void;
   /** Mean light of the open sky on a level surface, and the same per axis (x, y, z) for its slant. */
   round: Float32Array;
   /** Colour of the air in a direction, from the table. */
@@ -166,8 +174,9 @@ export function createSky(): Sky {
   const table = new DataTexture(half, TABLE_W, TABLE_H, RGBAFormat, HalfFloatType);
   table.minFilter = table.magFilter = LinearFilter;
   table.wrapS = table.wrapT = ClampToEdgeWrapping;
+  const goal = new Float32Array(12);
   const used = new Vector3(), now = new Vector3(0, 1, 0);
-  let row = 0, left = 0;
+  let row = 0, left = 0, jump = false;
   const T = [1, 1, 1], L = [0, 0, 0], S = [0, 0, 0];
 
   function line(j: number): void {
@@ -201,26 +210,40 @@ export function createSky(): Sky {
       const k = (j * TABLE_W + i) * 3, m = (j * TABLE_W + i) * 4;
       for (let c = 0; c < 3; c++) {
         raw[k + c] = L[c] + NIGHT[c] * (1.25 - 0.5 * Math.abs(y));
-        half[m + c] = DataUtils.toHalfFloat(raw[k + c] * SCALE);
+        if (!jump) half[m + c] = DataUtils.toHalfFloat(raw[k + c] * SCALE);
       }
       half[m + 3] = 15360;
     }
   }
 
   const sky: Sky = {
+    through: (y, o) => sunlight(0.03, y, o),
     table, sun: [1, 1, 1], round: new Float32Array(12),
     update(sun, all = false) {
-      now.copy(sun);
-      sunlight(0.03, sun.y, sky.sun);
-      if (all) { used.copy(sun); row = 0; left = TABLE_H; }
-      else if (left <= 0 && used.angleTo(sun) > 0.0008) { used.copy(sun); left = TABLE_H; }
+      if (all) { used.copy(sun); row = 0; left = TABLE_H; jump = false; }
+      else if (left <= 0 && used.angleTo(sun) > 0.0008) {
+        // When the hour has jumped, the whole new sky is worked out before any of it is shown.
+        jump = used.angleTo(sun) > JUMP;
+        used.copy(sun); left = TABLE_H;
+        if (jump) row = 0;
+      }
+      if (!jump) { now.copy(sun); sunlight(0.03, sun.y, sky.sun); } else now.copy(used);
+      // The sum over the sky is only known anew once in a while. Following it slowly keeps the
+      // camera's setting, which hangs on it, from jumping each time.
+      if (!jump) for (let i = 0; i < goal.length; i++) sky.round[i] += (goal[i] - sky.round[i]) * 0.045;
       if (left <= 0) return false;
-      if (row === 0 || all) scatterMany(sun.y);
-      for (let k = all ? TABLE_H : ROWS; k > 0 && left > 0; k--) { line(row); row = (row + 1) % TABLE_H; left--; }
-      table.needsUpdate = true;
-      if (left <= 0) gather();
+      if (row === 0 || all) scatterMany(now.y);
+      for (let k = all ? TABLE_H : jump ? HURRY : ROWS; k > 0 && left > 0; k--) { line(row); row = (row + 1) % TABLE_H; left--; }
+      if (left <= 0) {
+        if (jump) { for (let i = 0; i < TABLE_W * TABLE_H; i++) for (let c = 0; c < 3; c++) half[i * 4 + c] = DataUtils.toHalfFloat(raw[i * 3 + c] * SCALE); sunlight(0.03, now.y, sky.sun); }
+        gather();
+        if (jump || all) sky.round.set(goal);
+        jump = false;
+      }
+      if (!jump) table.needsUpdate = true;
       return true;
     },
+    get waiting() { return jump; },
     look(x, y, z, o) {
       const el = Math.asin(Math.max(-1, Math.min(1, y))) / (PI / 2);
       const l = Math.hypot(x, z) * Math.hypot(now.x, now.z);
@@ -235,7 +258,7 @@ export function createSky(): Sky {
 
   /** Adds up the light of the upper half of the sky: as a whole and how it leans to each side. */
   function gather(): void {
-    const o = [0, 0, 0], sum = sky.round;
+    const o = [0, 0, 0], sum = goal;
     sum.fill(0);
     const N = 10, M = 20;
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {

@@ -43,8 +43,8 @@ vec3 film(vec3 c) {
   vec3 q = c * c, r = q * q;
   c = 15.5 * r * q - 40.14 * r * c + 31.96 * r - 6.868 * q * c + 0.4298 * q + 0.1191 * c - 0.00232;
   // A little more bite and colour than the plain curve.
-  c = pow(max(c, 0.0), vec3(1.48));
-  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.26);
+  c = pow(max(c, 0.0), vec3(2.15));
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.16);
   return clamp(back * c, 0.0, 1.0);
 }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }

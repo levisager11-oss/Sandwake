@@ -5,7 +5,7 @@ import type { Stage } from "./api";
 import { createDetail } from "./detail";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
-import { createLighting } from "./light";
+import { createLighting, type Lighting } from "./light";
 import { createPacer, SCALES } from "./pacer";
 import { createPost } from "./post";
 import { createSand } from "./sand";
@@ -57,6 +57,8 @@ export interface StageNumbers {
 
 export type LandscapeStage = Stage & {
   readonly numbers: StageNumbers;
+  /** Sun, moon, sky and haze as shaders read them, for others that stand in the same light. */
+  readonly uniforms: Lighting["uniforms"];
   setQuality(level: Quality): void;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
@@ -86,7 +88,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   const sand = createSand(ground, detail, lighting.uniforms);
   const smoke = createSmoke(ground, detail, sand.uniforms);
-  const heaven = createHeaven(lighting.uniforms);
+  const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer);
   scene.add(sand.mesh, heaven.mesh, smoke.mesh);
   setLevel();
@@ -114,7 +116,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const onLost = (e: Event): void => { e.preventDefault(); lost = true; options.onLost?.(true); };
   const onBack = (): void => {
     lost = false;
-    ground.lost(); detail.paint(); lighting.lost();
+    ground.lost(); detail.paint(); heaven.paint(); lighting.lost();
     pacer.restart(4);
     options.onLost?.(false);
   };
@@ -122,7 +124,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   canvas.addEventListener("webglcontextrestored", onBack);
 
   const stage: LandscapeStage = {
-    renderer, scene, camera, light: lighting.light, origin, numbers,
+    renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
     caster: null as Object3D | null,
     begin(eyeX, eyeZ) {
@@ -149,8 +151,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
       numbers.complete = ground.map.rings.every((r) => !r.empty);
       lighting.follow(stage.caster, origin);
+      if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       sand.update(ground, camera, origin, height(x, z), t);
-      smoke.update(camera, origin, ground.finest <= 3 && lighting.light.dir.y > -0.1);
+      smoke.update(camera, origin, ground.finest <= 3);
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
       lighting.after();

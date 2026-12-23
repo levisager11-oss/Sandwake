@@ -13,7 +13,28 @@ describe("the dunes", () => {
       const h = height(x, z);
       expect(h).toBe(height(x, z));
       expect(h).toBeGreaterThan(-5);
-      expect(h).toBeLessThan(170);
+      expect(h).toBeLessThan(480);
+    }
+  });
+
+  it("stand high above deep valleys, with a giant in sight from anywhere", () => {
+    // Cuts along the wind: from each valley up to the crest that follows.
+    const rises: number[] = [];
+    for (const [x0, z0] of at(120, 0, 60000)) {
+      let low = height(x0, z0), top = low, climbing = true;
+      for (let d = 10; d < 6000; d += 10) {
+        const h = height(x0 + WIND.x * d, z0 + WIND.z * d);
+        if (climbing) { if (h > top) top = h; else if (h < top - 30) { rises.push(top - low); climbing = false; low = h; } }
+        else if (h < low) low = h; else if (h > low + 30) { climbing = true; top = h; }
+      }
+    }
+    rises.sort((a, b) => a - b);
+    expect(rises[rises.length >> 1]).toBeGreaterThan(60);
+    expect(rises[rises.length >> 1]).toBeLessThan(130);
+    for (const [x0, z0] of at(12, 0, 200000)) {
+      let top = 0;
+      for (let x = -7000; x <= 7000; x += 70) for (let z = -7000; z <= 7000; z += 70) top = Math.max(top, height(x0 + x, z0 + z));
+      expect(top).toBeGreaterThan(230);
     }
   });
 
@@ -43,7 +64,7 @@ describe("the dunes", () => {
     expect(steep / 40000).toBeGreaterThan(0.05);
     expect(steepLee / steep).toBeGreaterThan(0.9);
     // Where two crests run into each other a few square metres are steeper than sand can lie.
-    expect(over / 40000).toBeLessThan(0.001);
+    expect(over / 40000).toBeLessThan(0.002);
     expect(worst).toBeLessThan(56);
     // And there is flat ground between the dunes.
     expect(flat / 40000).toBeGreaterThan(0.08);

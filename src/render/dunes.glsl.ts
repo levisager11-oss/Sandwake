@@ -8,6 +8,7 @@
 /** cos and sin of an angle in degrees, as a vec2 in shader language. */
 const dir = (deg: number) => `vec2(${Math.cos(deg * Math.PI / 180).toFixed(9)}, ${Math.sin(deg * Math.PI / 180).toFixed(9)})`;
 
+/** Needs `uPoint`, the metres between two points of the picture's data. */
 export const DUNES = /* glsl */`
 const vec2 WIND = ${dir(28)};
 const float REPOSE = 0.61;
@@ -50,7 +51,8 @@ float join(float a, float b, float k) {
 
 // The crest nearest to a place, as far as it is known yet.
 // near: metres to it, positive behind it (on the slip face side). which: the system it belongs to.
-struct Crest { float near; int which; };
+// next: the same to the second nearest.
+struct Crest { float near; int which; float next; };
 
 // side: -1 goes on as if there were no crest and the upwind slope rose on, 1 the same for the slip
 // face, 0 is the real thing. (Used on both sides of a crest to know its two slopes.)
@@ -74,19 +76,21 @@ float ahead(float t, float lee) {
 float soft(float share, float least) { return sqrt(share * share + least * least); }
 
 void offer(inout Crest c, float near, int which, bool stands) {
-  if (stands && abs(near) < abs(c.near)) { c.near = near; c.which = which; }
+  if (!stands) return;
+  if (abs(near) < abs(c.near)) { c.next = c.near; c.near = near; c.which = which; }
+  else if (abs(near) < abs(c.next)) c.next = near;
 }
 
-const float L1 = 300.0, L2 = 540.0, L3 = 58.0, SPLIT = 1500.0, GREAT = 2900.0;
-const vec2 R2 = ${dir(71)}, R3 = ${dir(41)};
+const float L1 = 1040.0, L2 = 360.0, L3 = 58.0, SPLIT = 5200.0, GREAT = 6600.0;
+const vec2 R2 = ${dir(66)}, R3 = ${dir(41)};
 
 vec2 turnInto(vec2 p, vec2 d) { return vec2(p.y * d.x - p.x * d.y, dot(p, d)); } // (across, along)
 
 float great(vec2 p, float r, float top, float reach, int turned, uint dice, int which, int side, inout Crest crest) {
-  float twist = (float(dice & 15u) / 7.5 - 1.0) * 0.9 / reach;
-  vec3 n = sloped(vec2(p.x / 260.0 + float(dice & 255u), p.y / 260.0), 63u);
-  float curl = twist * r + 0.34 * n.x;
-  vec2 g = twist * p / (r + 1.0) + 0.34 / 260.0 * n.yz;
+  float twist = (float(dice & 15u) / 7.5 - 1.0) * 0.8 / reach;
+  vec3 n = sloped(vec2(p.x / 820.0 + float(dice & 255u), p.y / 820.0), 63u);
+  float curl = twist * r + 0.4 * n.x;
+  vec2 g = twist * p / (r + 1.0) + 0.4 / 820.0 * n.yz;
   float q = curl * curl, cc = 1.0 - q * (0.5 - q / 24.0), cs = curl * (1.0 - q * (1.0 / 6.0 - q / 120.0));
   vec2 u = vec2(p.x * cc - p.y * cs, p.x * cs + p.y * cc), v = vec2(g.x * cc - g.y * cs, g.x * cs + g.y * cc);
   int arms = 3 + int(dice >> 8 & 1u);
@@ -95,39 +99,44 @@ float great(vec2 p, float r, float top, float reach, int turned, uint dice, int 
   for (int a = 0; a < arms; a++) {
     int d = (turned + int(floor(float(a) * gap + (float(dice >> (a * 2) & 3u) - 1.5) * 2.6 + 64.0))) & 63;
     vec2 e = vec2(cos(float(d) * 0.09817477042468103), sin(float(d) * 0.09817477042468103));
-    float along = dot(u, e), across = u.y * e.x - u.x * e.y;
+    float along = dot(u, e), away = max(along, 0.0);
+    float snake = away / (away + 260.0), phase = away / 118.0 + float(a) * 2.1 + float(dice & 63u);
+    float across = u.y * e.x - u.x * e.y + 30.0 * snake * sin(phase);
     float far = along / (reach * (a == 0 ? 1.0 : 0.72 + float(dice >> (a + 2) & 3u) * 0.09));
     if (far >= 1.0) continue;
     float f = far > 0.0 ? 1.0 - far : 1.0;
-    float ridge = top * f * (0.45 + 0.55 * f) + (far > 0.0 ? 0.0 : along * 0.42);
+    float ridge = top * f * (0.3 + 0.7 * f) * (1.0 + 0.07 * snake * sin(phase * 0.61 + 1.7)) + (far > 0.0 ? 0.0 : along * 0.45);
     if (ridge <= 0.0) continue;
     float squeeze = length(vec2(along * v.x - e.y, along * v.y + e.x));
     bool lee = side != 0 && which == 10 + a ? side > 0 : across > 0.0;
-    float w = across * (lee ? 0.57 : -0.42) / (squeeze * ridge);
-    float flank = w < 0.8 ? ridge * (1.0 - w) : w < 1.2 ? ridge * (1.2 - w) * (1.2 - w) * 1.25 : 0.0;
+    float w = across * (lee ? 0.58 : -0.46) / (squeeze * ridge);
+    float flank = w < 0.6 ? ridge * (1.0 - w) : w < 1.4 ? ridge * (1.4 - w) * (1.4 - w) * 0.625 : 0.0;
     if (flank > best && far > 0.0) { best = flank; bestNear = across / squeeze; bestArm = a; }
-    h = join(h, flank, 3.0);
+    h = join(h, flank, 5.0);
   }
-  offer(crest, bestNear, 10 + bestArm, best > 0.5 && best > h - 1.0);
+  // Right at the peak all arms meet, and no single edge would do it justice.
+  offer(crest, bestNear, 10 + bestArm, r > 3.0 * uPoint && best > 0.5 && best > h - 1.5);
   return h;
 }
 
 // Height of the sand. (which, side) bends one system's crest as told above. fine: 1 with the small
 // dunes, 0 without them (far away they are smaller than a point of the picture).
 float sand(vec2 w, int which, int side, float fine, out Crest crest) {
-  crest = Crest(1e5, 0);
-  float land = 30.0 + 22.0 * noise(w / 3900.0, 11u) + 10.0 * noise(w / 1450.0, 12u);
+  crest = Crest(1e5, 0, 1e5);
   vec2 cs = turnInto(w, WIND);
+  float land = 38.0 + 26.0 * noise(w / 6100.0, 11u) + 7.0 * noise(w / 1900.0, 12u) + 10.0 * noise(cs / vec2(1500.0, 390.0), 13u);
 
   float p = cs.y / L1;
   vec2 g = vec2(0.0, 1.0 / L1);
-  vec3 n = sloped(cs / vec2(760.0, 1250.0), 21u);
-  p += 0.95 * n.x; g += 0.95 * n.yz / vec2(760.0, 1250.0);
+  vec3 n = sloped(cs / vec2(2700.0, 4400.0), 21u);
+  p += 0.95 * n.x; g += 0.95 * n.yz / vec2(2700.0, 4400.0);
+  n = sloped(cs / vec2(310.0, 900.0), 26u);
+  p += 0.035 * n.x; g += 0.035 * n.yz / vec2(310.0, 900.0);
   float whole = 1.0;
   {
     vec2 cell = floor(cs / SPLIT);
     uint h = hash2(int(cell.x), int(cell.y), 51u);
-    float halfway = 110.0 + float(h & 255u) * 0.6;
+    float halfway = 380.0 + float(h & 255u) * 2.1;
     vec2 d = cs - (cell + 0.5 + (vec2(h >> 8 & 255u, h >> 16 & 255u) / 255.0 - 0.5) * 0.12) * SPLIT;
     float x1 = d.x + halfway, x2 = d.x - halfway, y = d.y, r = length(d);
     if (r < SPLIT * 0.43) {
@@ -136,65 +145,64 @@ float sand(vec2 w, int which, int side, float fine, out Crest crest) {
       float turn = ((h >> 24 & 1u) == 1u ? 1.0 : -1.0) / 6.283185307179586;
       float a = (atan(y, -x1) - atan(y, -x2)) * turn;
       p += a * win;
-      float q1 = 1.0 / (x1 * x1 + y * y + 30.0), q2 = 1.0 / (x2 * x2 + y * y + 30.0);
+      float q1 = 1.0 / (x1 * x1 + y * y + 360.0), q2 = 1.0 / (x2 * x2 + y * y + 360.0);
       float t = (r - w0) / wide;
       float dw = t > 0.0 && t < 1.0 ? -6.0 * t * (1.0 - t) / wide / r : 0.0;
       g += vec2(y * q1 - y * q2, -x1 * q1 + x2 * q2) * turn * win + a * dw * d;
-      whole = ramp(10.0, 150.0, sqrt(min(x1 * x1, x2 * x2) + y * y));
+      whole = ramp(35.0, 520.0, sqrt(min(x1 * x1, x2 * x2) + y * y));
     }
   }
   float far = 1.0 / sqrt(dot(g, g) + 0.4 / (L1 * L1));
-  n = sloped(cs / vec2(250.0, 700.0), 22u);
-  float horns = 0.6 + 0.4 * noise(cs / vec2(1300.0, 1500.0), 25u);
+  n = sloped(cs / vec2(860.0, 2400.0), 22u);
+  float horns = 0.52 + 0.4 * noise(cs / vec2(4300.0, 5000.0), 25u);
   p += horns * sqrt(n.x * n.x + 0.05);
-  vec2 ga = horns * n.yz / vec2(250.0, 700.0);
+  vec2 ga = horns * n.yz / vec2(860.0, 2400.0);
   float run = sqrt(dot(g, g) + dot(ga, ga) + dot(g, ga) * 2.0 * n.x / sqrt(n.x * n.x + 0.12));
-  float plenty = noise(w / 1100.0, 23u), wave = noise(cs / vec2(230.0, 260.0), 24u);
-  float steep = 0.135 * ramp(-0.55, 0.2, plenty + 0.35 * wave) * (0.74 + 0.3 * wave) * whole;
+  float plenty = noise(w / 3800.0, 23u), wave = noise(cs / vec2(760.0, 880.0), 24u);
+  float steep = 0.144 * ramp(-0.72, 0.05, plenty + 0.3 * wave) * (0.8 + 0.28 * wave) * whole;
   float h1 = steep * far;
-  float lee1 = min(0.6, soft(h1 * run / REPOSE, 0.013)), t1 = fract(p);
+  float lee1 = min(0.6, soft(h1 * run / REPOSE, 0.02)), t1 = fract(p);
   float h = dune(t1, lee1, h1, which == 1 ? side : 0);
-  float calm = ramp(0.02, 0.2, t1) * (1.0 - ramp(1.0 - lee1 - 0.34, 1.0 - lee1 - 0.08, t1));
   // True distance to the crest: here the horns count for what they are.
   vec2 gt = g + ga * n.x / sqrt(n.x * n.x + 0.05);
-  float near1 = ahead(t1, lee1) / max(length(gt), 0.2 / L1), top1 = h;
+  offer(crest, ahead(t1, lee1) / max(length(gt), 0.2 / L1), 1, h1 > 1.0);
+  float big = ramp(12.0, 45.0, h1);
+  float calm = 1.0 - big * (1.0 - ramp(0.07, 0.24, t1) * (1.0 - ramp(1.0 - lee1 - 0.3, 1.0 - lee1 - 0.07, t1)));
 
-  float cross = ramp(0.02, 0.62, noise(w / 1700.0, 31u));
-  float near2 = 1e5, top2 = -1.0;
-  if (cross > 0.004) {
+  float cross = calm * ramp(-0.02, 0.26, noise(w / 1500.0, 31u) + 0.2 * (1.0 - big)) - 0.004;
+  if (cross > 0.0) {
     vec2 c2 = turnInto(w, R2);
-    n = sloped(c2 / vec2(620.0, 1500.0), 32u);
-    vec2 g2 = vec2(0.0, 1.0 / L2) + 0.7 * n.yz / vec2(620.0, 1500.0);
+    n = sloped(c2 / vec2(540.0, 1200.0), 32u);
+    vec2 g2 = vec2(0.0, 1.0 / L2) + 0.8 * n.yz / vec2(540.0, 1200.0);
     float run2 = length(g2);
-    float h2 = cross * (0.115 + 0.035 * noise(c2 / vec2(340.0, 420.0), 33u)) / sqrt(run2 * run2 + 0.4 / (L2 * L2));
-    float lee2 = soft(h2 * run2 / REPOSE, 0.008), t2 = fract(c2.y / L2 + 0.7 * n.x), d2 = dune(t2, lee2, h2, which == 2 ? side : 0);
-    calm *= 1.0 - ramp(0.0, 1.5, d2) * ramp(-4.0, 0.0, d2 - h) * ramp(1.0 - lee2 - 0.12, 1.0 - lee2 - 0.02, t2);
-    near2 = ahead(t2, lee2) / run2; top2 = d2;
-    h = join(h, d2, 6.0);
+    float h2 = cross * (0.094 + 0.03 * noise(c2 / vec2(340.0, 420.0), 33u)) / sqrt(run2 * run2 + 0.4 / (L2 * L2));
+    float lee2 = soft(h2 * run2 / 0.55, 0.03), t2 = fract(c2.y / L2 + 0.8 * n.x);
+    h += dune(t2, lee2, h2, which == 2 ? side : 0);
+    offer(crest, ahead(t2, lee2) / run2, 2, h2 > 0.8);
+    calm *= 1.0 - ramp(1.0, 6.0, h2) * (1.0 - ramp(0.02, 0.2, t2) * (1.0 - ramp(1.0 - lee2 - 0.3, 1.0 - lee2 - 0.06, t2)));
   }
 
   vec2 cell = floor(w / GREAT);
   uint r1 = hash2(int(cell.x), int(cell.y), 61u);
-  if ((r1 & 7u) < 5u) {
+  if ((r1 & 7u) < 7u) {
     uint r2 = hash2(int(cell.x), int(cell.y), 62u);
-    float top = 78.0 + float(r1 >> 3 & 255u) * 0.17, reach = top * (4.4 + float(r1 >> 11 & 255u) * 0.004);
-    float free = GREAT / 2.0 - reach - 60.0;
+    float top = 250.0 + float(r1 >> 3 & 255u) * 0.41, reach = top * (4.5 + float(r1 >> 11 & 255u) * 0.004);
+    float free = GREAT / 2.0 - reach - 250.0;
     vec2 d = w - (cell + 0.5) * GREAT - (vec2(r2 & 1023u, r2 >> 10 & 1023u) / 511.5 - 1.0) * free;
     float r = length(d);
-    if (r < reach + 60.0) {
-      Crest arm = Crest(1e5, 0);
+    if (r < reach + 250.0) {
+      Crest arm = Crest(1e5, 0, 1e5);
       float star = great(d, r, top, reach, int(r1 >> 19 & 63u), r2 >> 20, which, side, arm);
-      calm *= 1.0 - ramp(0.0, 1.5, star) * ramp(-5.0, 0.0, star - h);
-      offer(crest, arm.near, arm.which, star > h - 1.0);
-      h = join(h, star, 7.0);
+      calm *= 1.0 - ramp(0.0, 4.0, star) * ramp(-12.0, 0.0, star - h);
+      // Only the crests of what stands out count.
+      if (star > h + 1.5) crest = arm; else if (star > h - 1.5) offer(crest, arm.near, arm.which, true);
+      h = join(h, star, 14.0);
     }
   }
-  offer(crest, near1, 1, h1 > 0.12 && top1 > h - 1.0);
-  offer(crest, near2, 2, top2 > 0.12 && top2 > h - 1.0);
 
   vec2 c3 = turnInto(w, R3);
-  float little = fine * 0.066 * calm * ramp(-0.1, 0.6, noise(c3 / vec2(150.0, 110.0), 41u));
-  if (little > 0.001) {
+  float little = fine * (0.066 * calm * ramp(0.12, 0.6, noise(c3 / vec2(150.0, 110.0), 41u)) - 0.001);
+  if (little > 0.0) {
     n = sloped(c3 / vec2(95.0, 230.0), 42u);
     vec2 g3 = vec2(0.0, 1.0 / L3) + 0.8 * n.yz / vec2(95.0, 230.0);
     float run3 = length(g3), h3 = little / sqrt(run3 * run3 + 1.0 / (4.0 * L3 * L3));
@@ -202,6 +210,6 @@ float sand(vec2 w, int which, int side, float fine, out Crest crest) {
     h += dune(t3, lee3, h3, which == 3 ? side : 0);
     offer(crest, ahead(t3, lee3) / run3, 3, h3 > 0.12);
   }
-  return land + h + 1.6 * wave;
+  return land + h;
 }
 `;

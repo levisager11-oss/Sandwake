@@ -8,19 +8,21 @@ import type { Ground } from "./ground";
 import { HAZE_GLSL } from "./sky";
 import { WIND } from "../world/dunes";
 
-/** The ring whose crests smoke, how many of its cells along each side are searched, how many sheets
- * lie over each other, and the steps along one. */
-const RING = 3, GRID = 72, SHEETS = 2, STEPS = 4;
+/** The ring whose crests smoke, how many sheets lie over each other, and the steps along one. */
+const RING = 4, SHEETS = 2, STEPS = 4;
+/** How many of the ring's cells along each side are searched, for each level of quality. */
+const GRIDS = [32, 48, 60, 72] as const;
 
 const VERTEX = HAZE_GLSL + /* glsl */`
 precision highp sampler2DArray;
-const int POINTS = ${POINTS}, FINE = ${FINE}, GRID = ${GRID}, SHEETS = ${SHEETS};
+const int POINTS = ${POINTS}, FINE = ${FINE}, SHEETS = ${SHEETS};
 const float CELL = ${cellOf(RING).toFixed(1)}, POINT = CELL / float(FINE);
 uniform sampler2DArray uSlopes, uShape, uLight;
 uniform ivec2 uFirst; // the first cell searched, and where it lies in the scene
 uniform vec2 uCorner, uWind, uAway;
+uniform int uGrid;
 uniform float uTime, uBlend, uSunSlope, uSunSoft;
-uniform vec3 uEye, uSunLight, uSky0;
+uniform vec3 uEye, uLamp, uSunLight, uSky0;
 out vec3 vRead; // across the wind, along it, and how far out
 out vec4 vColour;
 out float vSheet;
@@ -39,7 +41,7 @@ void main() {
   gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   vRead = vec3(0.0); vColour = vec4(0.0); vSheet = float(gl_InstanceID % SHEETS);
   int id = gl_InstanceID / SHEETS;
-  ivec2 i = ivec2(id % GRID, id / GRID), cell = uFirst + i;
+  ivec2 i = ivec2(id % uGrid, id / uGrid), cell = uFirst + i;
   ivec2 k = (cell * FINE) & (POINTS - 1);
   vec4 s = texelFetch(uSlopes, ivec3(k, ${RING}), 0);
   float jump = length(s.zw);
@@ -75,9 +77,9 @@ void main() {
   float strong = smoothstep(0.22, 0.85, gust) * smoothstep(0.16, 0.42, jump) * smoothstep(0.3, 0.75, min(n.x, dot(n, uWind)));
 
   // It leaves the edge level, lifts a little and sinks again.
-  float far = position.y, len = 16.0 + 12.0 * gust + 5.0 * vSheet;
+  float far = position.y, len = 24.0 + 20.0 * gust + 8.0 * vSheet;
   p.xz += uWind * far * len;
-  p.y += 0.05 + (0.9 + 2.6 * vSheet) * far - (3.2 + 0.6 * vSheet) * far * far;
+  p.y += 0.05 + (1.4 + 4.2 * vSheet) * far - (5.0 + 1.0 * vSheet) * far * far;
   vRead = vec3(w.x, w.y + far * len, far);
 
   vec3 toEye = uEye - p;
@@ -85,13 +87,13 @@ void main() {
   toEye /= dist;
   vec4 l = textureLod(uLight, vec3(((at - n * POINT * 2.6) / POINT + 0.5) / float(POINTS), float(${RING})), 0.0);
   sunny = smoothstep(-uSunSoft, uSunSoft, uSunSlope - mix(l.x, l.y, uBlend) + 0.01);
-  float ahead = max(dot(-toEye, uSun), 0.0);
-  vec3 lit = vec3(0.66, 0.50, 0.34) * (uSunLight * sunny * (0.24 + 0.28 * ahead * ahead + 0.6 * pow(ahead, 12.0)) + uSky0 * 0.9);
+  float ahead = max(dot(-toEye, uLamp), 0.0);
+  vec3 lit = vec3(0.68, 0.59, 0.47) * (uSunLight * sunny * (0.24 + 0.28 * ahead * ahead + 0.6 * pow(ahead, 12.0)) + uSky0 * 0.9);
   vec3 T = clear(uEye.y, p.y, dist);
   // A sheet seen on edge is a longer way through the sand, but it must not turn into a line.
   float edge = abs(toEye.y);
   float alpha = strong * smoothstep(0.02, 0.12, edge) * mix(1.35, 0.8, edge) * (vSheet > 0.5 ? 0.42 : 0.60);
-  off = abs(p.xz - uEye.xz) / (CELL * float(GRID) * 0.5);
+  off = abs(p.xz - uEye.xz) / (CELL * float(uGrid) * 0.5);
   alpha *= smoothstep(4.0, 18.0, dist) * (1.0 - smoothstep(0.7, 0.92, max(off.x, off.y)));
   vColour = vec4(lit * T + airLight(-toEye) * (1.0 - T), alpha);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -119,16 +121,18 @@ void main() {
 
 export interface Smoke {
   mesh: Mesh;
+  /** How far and how thick: 0 a third of it, 3 everything. */
+  setLevel(level: 0 | 1 | 2 | 3): void;
   update(camera: PerspectiveCamera, origin: { x: number; z: number }, ready: boolean): void;
   dispose(): void;
 }
 
 /** Takes the sand's own uniforms, so the time, the light and the ground are the same for both. */
 export function createSmoke(ground: Ground, detail: Detail, sand: Record<string, IUniform>): Smoke {
-  const first = { value: [0, 0] as number[] }, corner = { value: [0, 0] as number[] }, away = { value: [0, 0] as number[] };
+  const first = { value: [0, 0] as number[] }, corner = { value: [0, 0] as number[] }, away = { value: [0, 0] as number[] }, size = { value: GRIDS[2] as number };
   const material = new ShaderMaterial({
     glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT,
-    uniforms: { ...sand, uSlopes: { value: ground.slopes }, uVeil: { value: detail.veil }, uFirst: first, uCorner: corner, uAway: away },
+    uniforms: { ...sand, uSlopes: { value: ground.slopes }, uVeil: { value: detail.veil }, uFirst: first, uCorner: corner, uAway: away, uGrid: size },
     transparent: true, side: DoubleSide, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
   });
   const g = new InstancedBufferGeometry();
@@ -138,15 +142,16 @@ export function createSmoke(ground: Ground, detail: Detail, sand: Record<string,
   for (let i = 0; i < STEPS * 2; i += 2) index.push(i, i + 1, i + 2, i + 2, i + 1, i + 3);
   g.setAttribute("position", new Float32BufferAttribute(at, 3));
   g.setIndex(index);
-  g.instanceCount = GRID * GRID * SHEETS;
+  g.instanceCount = size.value * size.value * SHEETS;
   const mesh = new Mesh(g, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
   mesh.renderOrder = 2;
   return {
     mesh,
+    setLevel(level) { size.value = GRIDS[level]; g.instanceCount = size.value * size.value * SHEETS; },
     update(camera, origin, ready) {
       mesh.visible = ready;
-      const c = cellOf(RING), x = Math.round((camera.position.x + origin.x) / c) - GRID / 2, z = Math.round((camera.position.z + origin.z) / c) - GRID / 2;
+      const c = cellOf(RING), x = Math.round((camera.position.x + origin.x) / c) - size.value / 2, z = Math.round((camera.position.z + origin.z) / c) - size.value / 2;
       first.value = [x, z];
       // World place in the wind's directions, cut at a length that all its waves can live with.
       const cut = (a: number): number => a - Math.round(a / 5460) * 5460;

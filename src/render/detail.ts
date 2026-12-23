@@ -1,12 +1,12 @@
-// The fine marks on the sand, painted once at the start into two small textures that repeat:
+// The fine marks on the sand, painted once at the start into two textures that repeat:
 // ripples the wind has drawn, and streaks, clouds and single grains.
 //
 // Both are sums of waves that fit the tile exactly, so there is no seam. Waves of nearly the same
 // length and direction run together and apart again, which gives the forks that real ripples have.
-import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
+import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { drawInto, fill } from "./passes";
 
-const SIZE = 512;
+const SIZE = 512, FINE_SIZE = 1024;
 /** Ripples across one tile, from its upwind to its downwind side. */
 const WAVES = 46;
 
@@ -32,10 +32,10 @@ float cloud(vec2 p, float top, float seed) {
 }
 `;
 
-// x across the wind, y along it. Out: slope across and along, height, and a random grain.
-const RIPPLES = COMMON + /* glsl */`
-vec2 field(vec2 p) {
-  vec2 s = vec2(0.0);
+// x across the wind, y along it. First the waves themselves ...
+const WAVE = COMMON + /* glsl */`
+void main() {
+  vec2 p = gl_FragCoord.xy / ${FINE_SIZE}.0, s = vec2(0.0);
   for (int i = 0; i < 34; i++) {
     float n = float(i);
     float g1 = sqrt(-2.0 * log(rnd(n + 1.0) + 1e-4)), g2 = 6.2832 * rnd(n + 40.0);
@@ -43,21 +43,24 @@ vec2 field(vec2 p) {
     float a = 6.2831853 * (dot(k, p) + rnd(n + 80.0));
     s += vec2(cos(a), sin(a));
   }
-  return s / sqrt(34.0);
+  oOut = vec4(s / sqrt(34.0), 0.0, 1.0);
 }
-float ripple(vec2 p) {
-  vec2 f = field(p);
+`;
+// ... then the ripples they stand for: slope across and along, height, and a random grain.
+const RIPPLES = COMMON + /* glsl */`
+uniform sampler2D uWave;
+float ripple(ivec2 p) {
+  vec2 f = texelFetch(uWave, p & ${FINE_SIZE - 1}, 0).xy;
   float t = fract(atan(f.y, f.x) / 6.2831853), full = smoothstep(0.05, 0.75, length(f));
-  // Upwind side long, lee side short, like a little dune.
-  float h = t < 0.68 ? smoothstep(0.0, 1.0, t / 0.68) : 1.0 - smoothstep(0.0, 1.0, (t - 0.68) / 0.32);
-  return h * full;
+  // Like a little dune: a long rounded back that ends in an edge, and a short steep front.
+  float u = t / 0.70, v = (t - 0.70) / 0.30;
+  return (t < 0.70 ? u * u * (1.9 - 0.9 * u) : (1.0 - v) * (1.0 - v) * (1.0 + 0.6 * v)) * full;
 }
 void main() {
-  vec2 p = gl_FragCoord.xy / ${SIZE}.0;
-  float e = 0.5 / ${SIZE}.0;
+  ivec2 p = ivec2(gl_FragCoord.xy);
   // Slopes in units of "ripple heights per ripple length".
-  vec2 g = vec2(ripple(p + vec2(e, 0)) - ripple(p - vec2(e, 0)), ripple(p + vec2(0, e)) - ripple(p - vec2(0, e))) / (2.0 * e * ${WAVES}.0);
-  oOut = vec4(g * 0.125 + 0.5, ripple(p), cell(ivec2(gl_FragCoord.xy)));
+  vec2 g = vec2(ripple(p + ivec2(1, 0)) - ripple(p - ivec2(1, 0)), ripple(p + ivec2(0, 1)) - ripple(p - ivec2(0, 1))) * ${FINE_SIZE}.0 / (2.0 * ${WAVES}.0);
+  oOut = vec4(clamp(g * 0.125 + 0.5, 0.0, 1.0), ripple(p), cell(p));
 }
 `;
 
@@ -81,20 +84,18 @@ void main() {
 export interface Detail { ripples: Texture; veil: Texture; dispose(): void; paint(): void }
 
 export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
-  const make = (): WebGLRenderTarget => new WebGLRenderTarget(SIZE, SIZE, {
+  const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, {
     depthBuffer: false, format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
     minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: sharp,
   });
-  const a = make(), b = make();
+  const a = make(FINE_SIZE), b = make(SIZE);
   const detail: Detail = {
     ripples: a.texture, veil: b.texture,
     paint() {
-      for (const [t, code] of [[a, RIPPLES], [b, VEIL]] as const) {
-        const m = fill(code, {});
-        drawInto(renderer, t, m);
-        renderer.setRenderTarget(null);
-        m.dispose();
-      }
+      const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: { value: waves.texture } })], [b, fill(VEIL, {})]] as const;
+      for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
+      waves.dispose();
     },
     dispose() { a.dispose(); b.dispose(); },
   };
