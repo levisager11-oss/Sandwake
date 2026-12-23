@@ -12,6 +12,7 @@ import { createHeron } from "./render/heron";
 import { sunAt } from "./render/light";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
+import { createStorm } from "./render/storm";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
 import { load, save } from "./ui/settings";
@@ -31,7 +32,7 @@ const LONGEST = 0.1;
 /** Where the first flight begins. */
 const START = { x: 1026, z: -1348 };
 /** On the title: how far the view is turned away from the sun, and the aircraft from the view (radians). */
-const ACROSS = 1.2, ASIDE = 0.75;
+const ACROSS = 1.2, ASIDE = -0.75;
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -51,7 +52,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
-  stage.scene.add(heron.group, dust.group, rocks.group);
+  let storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
+  stage.scene.add(heron.group, dust.group, rocks.group, storm.group);
   stage.caster = heron.group;
   heron.group.rotation.order = "YXZ";
   if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
@@ -90,6 +92,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     setOut(newRun(f, f.heading, 1, undefined, null, 1, far > 7500 && far < 11500 ? run.goal : null));
   };
   ui.onStart = start;
+  // Phones only let sound begin when a finger is lifted.
+  document.addEventListener("touchend", () => sound.wake(), { passive: true });
   input.onUse = (source) => {
     sound.wake();
     // A key or a gamepad starts the flight and holds the stick at once.
@@ -100,10 +104,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   chase.reset(f);
 
   // --- Legs ------------------------------------------------------------------------------------
-  let run: Run = newRun(f, f.heading), total = 0, empty = 0;
+  let run: Run = newRun(f, f.heading), total = 0, empty = 0, calm = false; // calm: the storm has had its way
   let tables = [run.goal];
   world = run.world;
-  function setOut(next: Run): void { run = next; world = run.world; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; legUi.hide(); }
+  function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; legUi.hide(); }
   /** The leg is over: count it, show it, and wait for the next beat of the wings. */
   function over(r: Run): void {
     total += r.score.points;
@@ -146,7 +150,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     let back = 160;
     while (back < 1200 && nearest(f.x - s * back, height(f.x - s * back, f.z + c * back) + 73, f.z + c * back, near).d < 90) back += 80;
     f = begin(f.x - s * back, f.z + c * back, f.heading, 70, f.t);
-    taken = false; // it flies by itself until the next beat
+    taken = false; // it flies by itself until the next beat, and in peace
+    calm = true; world = { ground: run.world.ground, wind: windAt };
     last = { ...f };
     chase.reset(f);
   }
@@ -176,6 +181,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
       titleEye.y = Math.max(titleEye.y, world.ground(titleEye.x, titleEye.z) + 2.5);
       at.set(seen.x, seen.y + (aspect < 1 ? 2.2 : tall < 430 ? 1.5 : 3.1), seen.z); // looks above it, to leave the name some sky
+      if (flying && shown > 0) {
+        // Beside the plate with the result, or above it on a tall screen.
+        const aside = aspect > 1.25 ? 4.6 : 0;
+        at.set(seen.x + cv * aside, seen.y - (aspect > 1.25 ? 0 : 5.5), seen.z + sv * aside);
+      }
       titleTurn.setFromRotationMatrix(m.lookAt(titleEye, at, up));
       eye.lerp(titleEye, share); turn.slerp(titleTurn, share);
       eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + 1.4);
@@ -212,7 +222,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (fell > 1.75) fell = -1;
     }
     if (flying) stage.time = later(stage.time, dt);
-    ui.ink(stage.time > 6.4 && stage.time < 17.9);
+    ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42);
+    chase.storm = flying && !run.end ? run.inside : 0;
     owed += dt;
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 
@@ -227,7 +238,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     heron.group.position.set(seen.x - stage.origin.x, seen.y - 0.14 * heave, seen.z - stage.origin.z);
     heron.group.rotation.set(seen.pitch + 0.02 * heave, -seen.heading, -seen.roll);
     heron.update(pose, seen.speed, seen.t, dt);
-    if (stage.numbers.quality !== level) rocks.setLevel(level = stage.numbers.quality);
+    if (stage.numbers.quality !== level) {
+      rocks.setLevel(level = stage.numbers.quality);
+      stage.scene.remove(storm.group); storm.dispose();
+      storm = createStorm(stage.uniforms, { level }); stage.scene.add(storm.group);
+    }
+    stage.tables = tables;
+    const cam = stage.camera.position;
+    storm.update(flying && !calm ? run.storm : null, run.ahead, run.inside, cam.x + stage.origin.x, cam.y, cam.z + stage.origin.z, stage.origin, seen.t, dt);
+    stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);
     sound.pause(still || !flying);
@@ -263,7 +282,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   return {
     /** Places everything, then gets the graphics card ready behind the loading screen. */
-    async ready() { frame(0, false); await rocks.warm(f.x, f.z, tables); await stage.warm(); },
+    async ready() {
+      frame(0, false);
+      await rocks.warm(f.x, f.z, tables);
+      // The storm once, close enough to need all of it: its first sight must not stutter, and the
+      // device is measured with it.
+      const cam = stage.camera.position, x = cam.x + stage.origin.x, z = cam.z + stage.origin.z, h = run.storm.heading;
+      storm.update({ x: x - Math.sin(h) * 90, z: z + Math.cos(h) * 90, heading: h }, 90, 0, x, cam.y, z, stage.origin, seen.t, 0);
+      await stage.warm();
+    },
     go, halt, frame, input, stage, ui, settings, sound,
     get flight() { return f; },
     get run() { return run; },

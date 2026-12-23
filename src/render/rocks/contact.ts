@@ -35,6 +35,7 @@ out vec4 oColour;
 void main() {
   float q = 1.0 - vOut.x, dark = q * q * (0.45 + 0.55 * q) * vOut.y;
   vec3 to = uEye - vPos; float dist = length(to);
+  dark *= exp(-0.6 * stormMurk(-to / dist, dist));
   oColour = vec4(airLight(-to / dist) * (1.0 - left(vPos, dist)) * dark, dark);
 }
 `;

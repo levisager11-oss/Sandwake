@@ -149,7 +149,7 @@ void main() {
   float sandy = max(smoothstep(0.55, 0.85, N.y + tone * 0.5) * 0.85, 1.0 - smoothstep(0.0, 1.3, vAbove + tone * 2.5));
   colour = mix(colour, SAND * (0.95 + tone * 0.2), sandy);
   float open = (0.42 + 0.58 * smoothstep(-0.5, 6.0, vAbove)) * (plate ? 1.25 : 1.0);
-  float sunny = smoothstep(-0.02, 0.01, uLamp.y) * (uLevel > 0 ? shaded(vPos) : 1.0);
+  float sunny = reaches(vPos) * (uLevel > 0 ? shaded(vPos) : 1.0);
   float shine = timber ? 0.0 : pow(max(dot(N, normalize(uLamp + V)), 0.0), 18.0) * 0.10 * (1.0 - sandy);
   colour = colour * (uSunLight * sunny * rough(N, V) + around(N, open)) + uSunLight * sunny * shine;
   oColour = vec4(through(colour, vPos, V, dist), 1.0);

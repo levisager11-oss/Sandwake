@@ -147,7 +147,7 @@ void main() {
   float soft = 0.035 + 0.05 * uNight;
   float sunny = smoothstep(-soft, soft, to - free.x) * smoothstep(-soft, soft, free.y - to) * smoothstep(-0.03, 0.08, dot(G, uLamp));
   // The dunes throw their shadows on its foot when the sun is low.
-  sunny *= smoothstep(-9.0, 9.0, vPos.y - vMore.x) * smoothstep(-0.02, 0.01, uLamp.y);
+  sunny *= smoothstep(-9.0, 9.0, vPos.y - vMore.x) * reaches(vPos);
   if (uLevel > 0) sunny *= shaded(vPos);
   // Cracks lie in the dark, and so does the last bit above the sand.
   float crack = clamp(big.b * 1.3, 0.0, 1.0) * clamp(fine.b * 1.3, 0.0, 1.0);

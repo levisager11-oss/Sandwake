@@ -63,6 +63,13 @@ export function createInput(el: HTMLElement): Input {
   el.addEventListener("pointercancel", lift, opts);
   el.addEventListener("lostpointercapture", lift, opts);
   el.addEventListener("contextmenu", (e) => e.preventDefault(), opts);
+  // A phone takes a resting thumb for someone selecting text: it shows its magnifying glass, marks
+  // things or zooms. Only refusing the touch itself stops that. Buttons and sliders keep theirs.
+  const ours = (e: Event): void => {
+    if (e.target instanceof Element && e.target.closest("button, input, label, .sheet, .note")) return;
+    if (e.cancelable) e.preventDefault();
+  };
+  for (const type of ["touchstart", "touchmove", "touchend", "gesturestart", "dblclick", "selectstart"]) document.addEventListener(type, ours, { passive: false, signal: off.signal });
 
   function point(e: PointerEvent): void {
     const r = el.getBoundingClientRect(), half = Math.min(r.width, r.height) * 0.42;

@@ -72,7 +72,7 @@ void main() {
   vec3 N = normalize(G - vec3(g.x - 0.5, (g.y - 0.5) * 0.7, g.x - 0.5) * 0.8);
   vec3 colour = mix(vec3(0.120, 0.110, 0.102), vec3(0.420, 0.370, 0.318), clamp(0.55 + (g.a - 0.5) * 1.2 + (vSun.y - 0.5) * 0.5, 0.0, 1.0)) * mix(0.55, 1.0, clamp(g.b * 1.35, 0.0, 1.0));
   colour = mix(colour, SAND, smoothstep(0.72, 0.95, G.y + (g.a - 0.5) * 0.7) * 0.75);
-  float sunny = vSun.x * smoothstep(-0.02, 0.01, uLamp.y) * (uLevel > 0 ? shaded(vPos) : 1.0);
+  float sunny = vSun.x * reaches(vPos) * (uLevel > 0 ? shaded(vPos) : 1.0);
   colour *= uSunLight * sunny * rough(N, V) + around(N, 0.55 + 0.35 * G.y);
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }

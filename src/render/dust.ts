@@ -2,7 +2,7 @@
 // the rising columns, with the birds that circle there and so show from far away where the air climbs.
 import {
   AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute,
-  InstancedBufferGeometry, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3,
+  InstancedBufferGeometry, LineSegments, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector2, Vector3,
 } from "three";
 import type { World } from "../core/types";
 import type { Flight } from "../flight/flight";
@@ -15,12 +15,12 @@ const PUFFS = 280, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
 const BOX = 70;
 
 const LIT = /* glsl */ `
-uniform vec3 uSunDir, uSun, uSky, uBounce;
+uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim;
 // Dust glows when the sun is behind it and stays the colour of the sand otherwise.
 vec3 dustLight(vec3 toEye) {
   float c = dot(-toEye, uSunDir);
   float ahead = 0.2 / pow(max(1.36 - 1.2 * c, 0.05), 1.5) + 0.62;
-  return vec3(0.9, 0.79, 0.66) * (uSun * ahead * 0.32 + uSky * 0.45 + uBounce * 0.45);
+  return vec3(0.9, 0.79, 0.66) * (uSun * ahead * 0.32 * uDim.x + (uSky * 0.45 + uBounce * 0.45) * uDim.y);
 }`;
 const OUT = /* glsl */ `
 #include <tonemapping_fragment>
@@ -36,13 +36,13 @@ export interface Dust {
   amount: number;
   /** A cloud where something hit the sand; `hard` is the speed into it (m/s). */
   burst(x: number, y: number, z: number, hard: number): void;
-  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage, t: number, dt: number): void;
+  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number } }, t: number, dt: number): void;
   dispose(): void;
 }
 
 export function createDust(light: Light): Dust {
   const group = new Group();
-  const lit = { uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce } };
+  const lit = { uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) } };
   const throwaway: { dispose(): void }[] = [];
   let seed = 1;
   const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -230,6 +230,7 @@ export function createDust(light: Light): Dust {
 
     update(f, tips, world, stage, t, dt) {
       const { origin, camera } = stage;
+      lit.uDim.value.set(stage.dim.sun, stage.dim.sky);
       // The wings press the air down: close to the sand it comes up in clouds behind them.
       const close = Math.max(0, 1 - f.above / 11), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {

@@ -4,6 +4,7 @@ import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
 import type { Detail } from "./detail";
 import type { Ground } from "./ground";
 import { HAZE_GLSL } from "./sky";
+import { STORM_AIR_GLSL } from "./storm/air.glsl";
 import { height, slopeAt, WIND } from "../world/dunes";
 
 /** How many places of loose sand are remembered. */
@@ -78,7 +79,7 @@ void main() {
 }
 `;
 
-const FRAGMENT = HAZE_GLSL + /* glsl */`
+const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + /* glsl */`
 precision highp sampler2DArray;
 const int RINGS = ${RINGS};
 const float POINTS = ${POINTS}.0;
@@ -217,6 +218,7 @@ void main() {
     if (max(abs(q.x), abs(q.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, q * 0.5 + 0.5).r;
   }
 
+  sunny *= stormSun(vPos, uEye, uLamp);
   // Rough sand is flatter than chalk: it throws light back to where it came from (after Oren and Nayar).
   float lit = max(NL, 0.0);
   float ss = dot(uLamp, V) - NL * NV, tt = ss > 0.0 ? max(max(NL, NV), 0.05) : 1.0;
@@ -245,8 +247,12 @@ void main() {
   // Running sand smokes a little, and that shows even in the shade.
   colour = mix(colour, dust * (1.0 + 0.5 * loose), min(drift * 0.55 + loose * 0.7, 0.85));
 
+  colour *= stormShade(vPos, uEye);
+
   vec3 T = clear(uEye.y, vPos.y, dist) * (1.0 - smoothstep(uFar * 0.80, uFar * 0.97, dist));
   oColour = vec4(colour * T + airLight(-V) * (1.0 - T), 1.0);
+  // The storm's murk lies before everything else.
+  oColour.rgb = mix(stormColour(-V, vPos.y, max(uSky0, 0.0), uSunLight), oColour.rgb, exp(-0.6 * stormMurk(-V, dist)));
 }
 `;
 

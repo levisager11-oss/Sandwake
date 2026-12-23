@@ -89,7 +89,7 @@ void main() {
   vec3 colour = vKind < 0.5 ? vec3(0.30, 0.26, 0.22) * (0.7 + g.a * 0.6) : cloth ? mix(vec3(0.190, 0.082, 0.064), vec3(0.36, 0.28, 0.22), smoothstep(0.30, 0.8, g.a) * 0.6)
     : vKind < 2.5 ? vec3(0.16, 0.12, 0.085) * (0.6 + g.a * 0.8) : vec3(0.36, 0.32, 0.275) * (0.6 + g.a * 0.8);
   // Thin cloth lets the sun through.
-  float sunny = smoothstep(-0.02, 0.01, uLamp.y), back = cloth ? max(-dot(N, uLamp), 0.0) * 0.4 : 0.0;
+  float sunny = reaches(vPos), back = cloth ? max(-dot(N, uLamp), 0.0) * 0.4 : 0.0;
   vec3 lit = uSunLight * sunny * (rough(N, V) + back) + around(N, 0.9);
   colour *= lit;
   if (vKind > 1.5 && vKind < 2.5) colour += vec3(1.0, 0.42, 0.12) * uGlow * smoothstep(0.6, 1.0, N.y) * 0.9;
@@ -133,7 +133,8 @@ in vec2 vOn;
 flat in float vPart, vStrong;
 out vec4 oColour;
 void main() {
-  vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, t = left(vPos, dist);
+  vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist;
+  float murk = exp(-0.6 * stormMurk(-V, dist)); vec3 t = left(vPos, dist) * murk;
   vec3 light = vec3(0.0); float a = 0.0;
   if (vPart < 0.5) {
     float h = vOn.y, wide = 0.7 + 0.036 * h, x = vOn.x;
@@ -146,7 +147,7 @@ void main() {
     a = clamp(a * mix(1.0, 2.4, smoothstep(900.0, 5000.0, dist)), 0.0, 0.92) * vStrong;
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), V));
     float turned = 0.5 + 0.5 * dot(side, uLamp) * x, ahead = max(dot(-V, uLamp), 0.0);
-    float sunny = smoothstep(-0.02, 0.01, uLamp.y);
+    float sunny = reaches(vPos);
     light = vec3(0.33, 0.315, 0.30) * (0.75 + 0.6 * h / 760.0) * (uSunLight * sunny * (0.16 + 0.55 * turned * turned + 0.9 * ahead * ahead * ahead * ahead * ahead * ahead) + around(vec3(0.0, 0.3, 0.0), 0.75));
     // The fire lights its own smoke. At night that is the mark one sees over the dunes: a warm
     // thread that slowly swells and sinks.
@@ -163,7 +164,8 @@ void main() {
     float f = pow(max(0.0, 1.0 - r), 3.0) * 0.22 + smoothstep(0.13, 0.0, r) * 1.1;
     oColour = vec4(vec3(1.0, 0.52, 0.22) * f * uGlow * slow * mix(0.12, 1.0, uNight) * mix(t, vec3(1.0), 0.3) * vStrong, 0.0); return;
   }
-  oColour = vec4((light * t + airLight(-V) * (1.0 - t)) * a, a);
+  a *= murk;
+  oColour = vec4((light * t / max(murk, 0.01) * stormShade(vPos, uEye) + airLight(-V) * (1.0 - t / max(murk, 0.01))) * a, a);
 }
 `;
 

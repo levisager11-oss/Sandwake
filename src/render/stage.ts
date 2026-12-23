@@ -10,6 +10,7 @@ import { createPacer, SCALES } from "./pacer";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createSmoke } from "./smoke";
+import { stormUniforms } from "./storm";
 import { height } from "../world/dunes";
 import type { Rock } from "../world/rocks";
 
@@ -60,6 +61,8 @@ export type LandscapeStage = Stage & {
   readonly numbers: StageNumbers;
   /** Sun, moon, sky and haze as shaders read them, for others that stand in the same light. */
   readonly uniforms: Lighting["uniforms"];
+  /** Share of the sun's and of the sky's light that the storm leaves for the aircraft. The ground knows by itself. */
+  readonly dim: { sun: number; sky: number };
   /** Rocks of the moment (the landing tables of a flight). Set it whenever they change; the islands
    * of the world the stage finds by itself. */
   tables: readonly Rock[];
@@ -90,6 +93,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (const part of [sand, smoke]) (part as { setLevel?(l: number): void }).setLevel?.(level);
   };
   const lighting = createLighting(renderer, scene);
+  Object.assign(lighting.uniforms, stormUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   const sand = createSand(ground, detail, lighting.uniforms);
@@ -132,7 +136,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const stage: LandscapeStage = {
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
-    caster: null as Object3D | null, tables: [],
+    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 },
     lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
@@ -161,7 +165,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb);
       numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
       numbers.complete = ground.map.rings.every((r) => !r.empty);
-      lighting.follow(stage.caster, origin, ground.blockers, dt);
+      lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun);
+      scene.environmentIntensity = stage.dim.sky;
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       sand.update(ground, camera, origin, height(x, z), t);
       smoke.update(camera, origin, ground.finest <= 3);

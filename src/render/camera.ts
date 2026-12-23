@@ -17,6 +17,8 @@ export interface Chase extends Shake {
   fov: number;
   /** Farther away or nearer, 1 is normal. */
   distance: number;
+  /** How deep in the storm it is, 0 to 1: it is shaken there. */
+  storm: number;
   /** No leaning and no shaking, for those who get sick from it. */
   calm: boolean;
   /** Puts it behind the aircraft at once. */
@@ -43,7 +45,7 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, calm: false,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, calm: false, storm: 0,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     reset(f) {
@@ -101,7 +103,7 @@ export function createChase(): Chase {
       const fov = clamp(Math.max(wide, aspect < 1.2 ? tall : 0), 40, 96);
       c.fov += (fov - c.fov) * ease(2.6);
 
-      const rough = c.calm || f.crashed ? 0 : 0.5 * smooth(70, 125, speed) + 0.5 * smooth(9, 1, f.above) * smooth(25, 70, speed) + 0.4 * f.stalled + 0.35 * smooth(3.6, 6, Math.abs(f.load)) + (f.onSand ? 0.6 * smooth(3, 25, speed) : 0);
+      const rough = c.calm || f.crashed ? 0 : 0.5 * smooth(70, 125, speed) + 0.5 * smooth(9, 1, f.above) * smooth(25, 70, speed) + 0.4 * f.stalled + 0.35 * smooth(3.6, 6, Math.abs(f.load)) + (f.onSand ? 0.6 * smooth(3, 25, speed) : 0) + 1.3 * c.storm;
       shake += (rough - shake) * ease(7);
       const a = 0.0085 * shake;
       c.shakeX = a * noise(t * 13, 0, 5); c.shakeY = a * noise(t * 13, 7, 6); c.shakeR = a * 1.3 * noise(t * 9, 3, 7);

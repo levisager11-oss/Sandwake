@@ -107,3 +107,7 @@
 @media (max-height: 340px) { .plate { padding: 10px 20px 9px; } .plate h2 { font-size: 22px; margin-bottom: 4px; } #ui .plate p { font-size: 14px; line-height: 1.35; } #ui .plate .sum { font-size: 16px; margin-top: 3px; padding-top: 3px; } #ui .plate .go-on { margin-top: 5px; font-size: 13px; } .leash { width: 30vw; left: 62%; top: 20px; } .times { left: 62%; top: 28px; font-size: 17px; } }
 @media (max-width: 480px) { .leash { top: calc(66px + env(safe-area-inset-top)); width: 70vw; } .times { top: calc(76px + env(safe-area-inset-top)); } }
 @media (max-width: 480px) and (max-height: 340px) { .leash { width: 34vw; left: 64%; top: 22px; } .times { left: 64%; top: 30px; } }
+/* Beside the aircraft on a wide screen, below it on a tall one: it stands there to be looked at. */
+@media (min-aspect-ratio: 5/4) { .plate { left: auto; right: calc(14px + env(safe-area-inset-right)); width: min(310px, 46vw); transform: translate(12px, -50%); } .plate.on { transform: translate(0, -50%); } }
+@media (max-aspect-ratio: 5/4) { .plate { top: auto; bottom: calc(74px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); } .plate.on { transform: translate(-50%, 0); } }
+@media (min-aspect-ratio: 5/4) and (max-height: 340px) { .plate { padding: 9px 13px 8px; } #ui .plate p { font-size: 13px; gap: 8px; } .plate b { font-size: 13px; } .plate h2 { font-size: 19px; } }

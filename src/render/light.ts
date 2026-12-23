@@ -118,7 +118,7 @@ export interface Lighting {
   climb: number;
   update(hour: number): void;
   /** Turns the lamp and its shadow to the caster. `origin` belongs to the scene. */
-  follow(caster: Object3D | null, origin: { x: number; z: number }, blockers: Blockers, dt: number): void;
+  follow(caster: Object3D | null, origin: { x: number; z: number }, blockers: Blockers, dt: number, dim?: number): void;
   /** Share of the lamp's light (0 to 1) that reaches a place in the world past dunes and rocks. */
   reaches(x: number, y: number, z: number, blockers: Blockers): number;
   /** After a picture: prepares the caster's shadow for the next one. */
@@ -244,7 +244,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       }
       return free * blockers.light(x, y, z, lighting.angle, lighting.rise, wide);
     },
-    follow(caster, origin, blockers, dt) {
+    follow(caster, origin, blockers, dt, dim = 1) {
       if (caster !== known) {
         known = caster; radius = 6; frames = 0; shape = false;
       }
@@ -272,7 +272,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       lastX = x; lastZ = z;
       const top = Math.max(light.sun.r, light.sun.g, light.sun.b, 1e-6);
       lamp.color.setRGB(light.sun.r / top, light.sun.g / top, light.sun.b / top);
-      lamp.intensity = PI * top * free;
+      lamp.intensity = PI * top * free * dim;
 
       // The shadow on the sand, seen along the sun's rays.
       drop = 0;
