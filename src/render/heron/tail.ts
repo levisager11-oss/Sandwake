@@ -32,7 +32,8 @@ const WIRES = [
   { from: [0.03, 0.27, 2.62], to: [0.03, 0.26, 0.05] }, { from: [0, -0.4, 2.62], to: [0, -0.25, 0.05] },
 ] as const;
 
-export function solveTail(rig: TailRig, spread: number, tip: number, roll: number, shiver: number, t: number): void {
+/** `lag` is how far each vane still hangs behind the hub (radians). */
+export function solveTail(rig: TailRig, spread: number, tip: number, roll: number, lag: ArrayLike<number>, shiver: number, t: number): void {
   const { hub } = rig;
   place(hub, TAIL_ROOT.x, TAIL_ROOT.y, TAIL_ROOT.z);
   pitch(hub, -tip);
@@ -45,7 +46,7 @@ export function solveTail(rig: TailRig, spread: number, tip: number, roll: numbe
     walk(f, q * 0.1, 0.06 - 0.024 * Math.abs(k - 4), 0.06);
     back(f, 90 * DEG - q * wide * (0.94 + 0.06 * far));
     // The fan is arched, more so when it is open, and its outer vanes shiver first.
-    lift(f, -far * far * (0.03 + 0.1 * s) + tip * 0.12 + shiver * 0.03 * (0.4 + far) * Math.sin(t * 47 + k * 1.9));
+    lift(f, -far * far * (0.03 + 0.1 * s) + tip * 0.12 + lag[k] + shiver * 0.03 * (0.4 + far) * Math.sin(t * 47 + k * 1.9));
     pitch(f, q * (0.06 + 0.16 * s));
   }
   WIRES.forEach((w, i) => {
@@ -102,22 +103,26 @@ export const FEET = -2.95;
 export interface LegRig { thigh: Frame; shank: Frame; toes: Frame; spur: Frame }
 export const createLeg = (): LegRig => ({ thigh: frame(), shank: frame(), toes: frame(), spur: frame() });
 
-/** Tucked, the legs trail along the belly as a heron's do. Out, they stand like a wader's. */
-export function solveLeg(rig: LegRig, out: number): void {
+/**
+ * Tucked, the legs trail along the belly as a heron's do. Out, they stand like a wader's, or
+ * dangle: `swing` moves them, and `hang` (0 to 1) lets the toes droop while nothing carries them.
+ */
+export function solveLeg(rig: LegRig, out: number, swing: { thigh: number; shank: number; sway: number }, hang: number): void {
   const t = Math.min(1, Math.max(0, out)), a = t * t * (3 - 2 * t);
   const { thigh, shank, toes, spur } = rig;
   place(thigh, HIP.x, HIP.y, HIP.z);
-  lift(thigh, mix(-0.07, 0.2, a));
+  lift(thigh, mix(-0.07, 0.2, a) + swing.sway * a);
   back(thigh, 90 * DEG);
   copy(shank, thigh);
-  lift(thigh, -mix(-19, 72, a) * DEG);
+  lift(thigh, -mix(-19, 72, a) * DEG + swing.thigh * 0.8 * a);
   shank[9] = thigh[9] + thigh[0] * THIGH_LONG; shank[10] = thigh[10] + thigh[1] * THIGH_LONG; shank[11] = thigh[11] + thigh[2] * THIGH_LONG;
   copy(toes, shank);
-  lift(shank, -mix(-19, 128, a) * DEG);
+  lift(shank, -mix(-19, 128, a) * DEG + (swing.thigh + swing.shank) * a);
   toes[9] = shank[9] + shank[0] * SHANK_LONG; toes[10] = shank[10] + shank[1] * SHANK_LONG; toes[11] = shank[11] + shank[2] * SHANK_LONG;
   copy(spur, toes);
-  lift(toes, -mix(-12, 180, a) * DEG);
-  lift(spur, -mix(-26, 8, a) * DEG);
+  const droop = hang * a, trail = (swing.thigh + swing.shank) * a;
+  lift(toes, -mix(-12, 180, a) * DEG + 0.95 * droop + trail);
+  lift(spur, -mix(-26, 8, a) * DEG - 0.7 * droop + trail);
 }
 
 export function buildLeg(s: Solid, side: number, cells: Cells): void {

@@ -1,20 +1,21 @@
 // Plates, leather, horn and steel. The hull wears a heron's colours: chalk-white head and throat, a
 // dark stripe from the eye to the nape, a slate back. Old paint on bronze: it has gone at the
 // edges, the rivets weep, and sand has settled wherever the wind lets it.
-import type { DataTexture } from "three";
 import { SHEET_SIZE, square, type CellName } from "./cells";
 import { BOOM, LAPS, hullU, hullV, onHull, section } from "./hull";
-import { TILE, deep, dice, noiseTile, pen, soft, textures, trace, type Pen, type Sheets } from "./paint";
+import { TILE, deep, dice, noiseTile, pen, stretch, textures, trace, type Painted, type Pen, type Sheets } from "./paint";
 
 const N = SHEET_SIZE, HULL_ROWS = 512;
 
-export function paintMetal(smooth: number): { map: DataTexture; normalMap: DataTexture; formMap: DataTexture } {
+/** `share` 1 paints the sheet at its full size, 0.5 at half. */
+export function paintMetal(share: number, smooth: number): Painted {
+  const n = N * share;
   // Wear here: red is where the paint has gone, green is sand and dust, blue is soot and oil.
-  const s: Sheets = { colour: pen(N, N, "#40464c"), form: pen(N, N, "rgb(128,150,30)"), wear: pen(N, N, "#000") };
-  for (const g of [s.colour, s.form, s.wear]) { g.lineCap = "round"; g.lineJoin = "round"; }
+  const s: Sheets = { colour: pen(n, n, "#3d444c"), form: pen(n, n, "rgb(128,104,84)"), wear: pen(n, n, "#000") };
+  for (const g of [s.colour, s.form, s.wear]) { g.scale(share, share); g.lineCap = "round"; g.lineJoin = "round"; }
   paintHull(s, dice(31));
   paintSquares(s, dice(63));
-  return finish(s, smooth);
+  return finish(s, share, smooth);
 }
 
 /** Pixels for a place on the hull. */
@@ -46,10 +47,11 @@ function paintHull(s: Sheets, roll: () => number): void {
 
   // Colours first.
   band(colour, -4.2, -2.92, "#4a4038"); band(form, -4.2, -2.92, "rgb(128,112,225)");
-  band(colour, -2.92, -0.98, "#c3b79c"); band(form, -2.92, -0.98, "rgb(128,150,20)");
+  band(colour, -2.92, -0.98, "#c3b79c"); band(form, -2.92, -0.98, "rgb(128,142,26)");
   const PI = Math.PI;
   // Throat and belly stay pale, with the dark dashes a heron has down its neck.
   area(colour, [[-0.98, 1.95], [-0.36, 2.15], [0.5, 2.3], [1.1, 2.5], [1.62, 2.75], [1.62, PI], [-0.98, PI]], "#b9ab8d");
+  area(form, [[-0.98, 1.95], [-0.36, 2.15], [0.5, 2.3], [1.1, 2.5], [1.62, 2.75], [1.62, PI], [-0.98, PI]], "rgb(128,146,24)");
   for (let k = 0; k < 15; k++) {
     const z = -2.0 + k * 0.17, a = 2.72 + (k % 2) * 0.17;
     area(colour, [[z, a - 0.05], [z + 0.2, a - 0.035], [z + 0.24, a], [z + 0.2, a + 0.035], [z, a + 0.05]], "#3b4046");
@@ -86,18 +88,19 @@ function paintHull(s: Sheets, roll: () => number): void {
     }
   }
 
-  const line = (pts: readonly (readonly [number, number])[], way: number, wide = 2): void => {
+  const line = (pts: readonly (readonly [number, number])[], way: number, wide = 2.6): void => {
     const px = pts.map(([z, a]) => at(z, a * way));
     form.strokeStyle = "rgb(70,190,20)"; form.lineWidth = wide; trace(form, px); form.stroke();
-    colour.strokeStyle = "rgba(12,10,8,0.7)"; colour.lineWidth = wide * 0.8; trace(colour, px); colour.stroke();
+    colour.strokeStyle = "rgba(214,204,182,0.34)"; colour.lineWidth = wide * 0.7; trace(colour, px.map(([x, y]): [number, number] => [x + 1.8, y + 1.8])); colour.stroke();
+    colour.strokeStyle = "rgba(10,8,7,0.85)"; colour.lineWidth = wide; trace(colour, px); colour.stroke();
     wear.strokeStyle = "rgba(75,0,0,1)"; wear.lineWidth = wide * 3; wear.globalCompositeOperation = "lighter"; trace(wear, px); wear.stroke();
     wear.globalCompositeOperation = "source-over";
   };
-  const rivet = (z: number, a: number, r = 0.0095): void => {
+  const rivet = (z: number, a: number, r = 0.0135): void => {
     const [x, y] = at(z, a), rx = r * long, ry = r * round(z);
     form.fillStyle = "rgb(205,120,130)"; form.beginPath(); form.ellipse(x, y, rx, ry, 0, 0, 7); form.fill();
-    colour.fillStyle = "rgba(205,190,158,0.28)"; colour.beginPath(); colour.ellipse(x - 0.4, y - 0.4, rx * 0.8, ry * 0.8, 0, 0, 7); colour.fill();
-    colour.strokeStyle = "rgba(14,10,8,0.3)"; colour.lineWidth = 0.7; colour.beginPath(); colour.arc(x + 0.4, y + 0.5, Math.max(rx, ry) * 1.1, 0, 2.4); colour.stroke();
+    colour.fillStyle = "rgba(214,202,176,0.46)"; colour.beginPath(); colour.ellipse(x - 0.4, y - 0.4, rx * 0.8, ry * 0.8, 0, 0, 7); colour.fill();
+    colour.strokeStyle = "rgba(10,8,6,0.5)"; colour.lineWidth = 0.9; colour.beginPath(); colour.arc(x + 0.4, y + 0.5, Math.max(rx, ry) * 1.1, 0, 2.4); colour.stroke();
     // It weeps with the airflow.
     if (roll() < 0.4) {
       const l = (0.05 + 0.16 * roll()) * long, f = colour.createLinearGradient(x, 0, x + l, 0);
@@ -111,16 +114,16 @@ function paintHull(s: Sheets, roll: () => number): void {
     for (const way of [1, -1]) {
       for (const a of some) {
         line([[z0, a], [z1, a]], way);
-        const n = Math.floor((z1 - z0) / 0.075);
-        if (r > 1) for (let k = 0; k < n; k++) for (const d of [-0.045, 0.045]) rivet(z0 + 0.04 + k * 0.075, (a + d * (0.6 / section(z0).w)) * way);
+        const n = Math.floor((z1 - z0) / 0.1);
+        if (r > 1) for (let k = 0; k < n; k++) for (const d of [-0.05, 0.05]) rivet(z0 + 0.05 + k * 0.1, (a + d * (0.6 / section(z0).w)) * way);
       }
     }
     // Along the lap: a row of rivets, paint rubbed off at the lip, sand behind it, shade in front.
-    if (r > 1) { const n = Math.round(girth[Math.round((z1 + 4.2) * 10)] / 0.09); for (let k = 0; k < n; k++) rivet(z1 - 0.055, (k / n * 2 - 1) * PI); }
+    if (r > 1) { const n = Math.round(girth[Math.round((z1 + 4.2) * 10)] / 0.115); for (let k = 0; k < n; k++) rivet(z1 - 0.055, (k / n * 2 - 1) * PI); }
     const x = hullU(z1) * N;
-    const f = wear.createLinearGradient(x - 10, 0, x + 1, 0);
-    f.addColorStop(0, "rgba(255,0,0,0)"); f.addColorStop(1, "rgba(255,0,0,0.62)");
-    wear.globalCompositeOperation = "lighter"; wear.fillStyle = f; wear.fillRect(x - 10, 0, 11, HULL_ROWS);
+    const f = wear.createLinearGradient(x - 14, 0, x + 1, 0);
+    f.addColorStop(0, "rgba(255,0,0,0)"); f.addColorStop(1, "rgba(255,0,0,0.6)");
+    wear.globalCompositeOperation = "lighter"; wear.fillStyle = f; wear.fillRect(x - 14, 0, 15, HULL_ROWS);
     const d = wear.createLinearGradient(x, 0, x + 26, 0);
     d.addColorStop(0, "rgba(0,230,60,1)"); d.addColorStop(1, "rgba(0,0,0,1)");
     wear.fillStyle = d; wear.fillRect(x, 0, 26, HULL_ROWS);
@@ -134,7 +137,7 @@ function paintHull(s: Sheets, roll: () => number): void {
     const px = pts.map(([z, a]) => at(z, a * way));
     trace(form, px, true); form.fillStyle = "rgb(150,150,40)"; form.fill();
     trace(colour, px, true); colour.fillStyle = roll() < 0.5 ? "rgba(236,222,190,0.14)" : "rgba(20,16,12,0.22)"; colour.fill();
-    line(pts, way, 2);
+    line(pts, way);
     for (const [z, a] of [[z0 + 0.035, a0 + 0.05], [z1 - 0.035, a0 + 0.05], [z0 + 0.035, a1 - 0.05], [z1 - 0.035, a1 - 0.05]]) rivet(z, a * way, 0.016);
   };
   hatch(-1.75, -1.3, 1.62, 2.02, 1); hatch(-1.8, -1.45, 1.66, 1.98, -1);
@@ -157,8 +160,8 @@ function paintHull(s: Sheets, roll: () => number): void {
 
   // Sand lies on the back, soot trails from the gills, scratches run lengthwise.
   const veil = wear.createLinearGradient(0, 0, 0, HULL_ROWS);
-  veil.addColorStop(0, "rgba(0,60,0,1)"); veil.addColorStop(0.3, "rgba(0,0,0,1)"); veil.addColorStop(0.42, "rgba(0,70,0,1)"); veil.addColorStop(0.5, "rgba(0,100,0,1)");
-  veil.addColorStop(0.58, "rgba(0,70,0,1)"); veil.addColorStop(0.7, "rgba(0,0,0,1)"); veil.addColorStop(1, "rgba(0,60,0,1)");
+  veil.addColorStop(0, "rgba(0,60,0,1)"); veil.addColorStop(0.3, "rgba(0,0,0,1)"); veil.addColorStop(0.42, "rgba(0,34,0,1)"); veil.addColorStop(0.5, "rgba(0,52,0,1)");
+  veil.addColorStop(0.58, "rgba(0,34,0,1)"); veil.addColorStop(0.7, "rgba(0,0,0,1)"); veil.addColorStop(1, "rgba(0,60,0,1)");
   wear.globalCompositeOperation = "lighter"; wear.fillStyle = veil; wear.fillRect(0, 0, N, HULL_ROWS);
   for (const way of [1, -1]) for (let k = 0; k < 5; k++) {
     // Soot from the gills.
@@ -198,7 +201,7 @@ function paintSquares(s: Sheets, roll: () => number): void {
     }
   };
   // Cast bronze, hammered.
-  inside(fill("bronze", "#50453a", "rgb(128,122,220)", "rgb(34,50,20)"), () => {
+  inside(fill("bronze", "#54483a", "rgb(128,104,224)", "rgb(34,50,20)"), () => {
     for (let k = 0; k < 260; k++) {
       const x = roll() * 256, y = roll() * 256, r = 4 + roll() * 9, f = form.createRadialGradient(x, y, 0, x, y, r);
       f.addColorStop(0, "rgba(96,118,225,0.5)"); f.addColorStop(1, "rgba(128,118,225,0)");
@@ -206,18 +209,18 @@ function paintSquares(s: Sheets, roll: () => number): void {
     }
     scratch(60, 170);
   });
-  inside(fill("steel", "#474a4c", "rgb(128,112,225)", "rgb(60,50,50)"), () => scratch(80, 200));
+  inside(fill("steel", "#4b4f53", "rgb(128,88,235)", "rgb(60,50,50)"), () => scratch(80, 200));
   // Oxblood leather, creased, darker in the folds.
-  inside(fill("leather", "#50241c", "rgb(128,150,0)", "rgb(30,60,20)"), () => {
+  inside(fill("leather", "#46201a", "rgb(128,102,0)", "rgb(30,30,20)"), () => {
     for (let k = 0; k < 130; k++) {
       const x = roll() * 256, y = roll() * 256, l = 10 + roll() * 34, a = (roll() - 0.5) * 1.2 + 1.57;
-      form.strokeStyle = "rgba(88,175,0,0.55)"; form.lineWidth = 1 + roll() * 1.6; trace(form, [[x, y], [x + Math.cos(a) * l * 0.5 + 3, y + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l]]); form.stroke();
+      form.strokeStyle = "rgba(84,138,0,0.55)"; form.lineWidth = 1 + roll() * 1.6; trace(form, [[x, y], [x + Math.cos(a) * l * 0.5 + 3, y + Math.sin(a) * l * 0.5], [x + Math.cos(a) * l, y + Math.sin(a) * l]]); form.stroke();
       colour.strokeStyle = "rgba(24,10,8,0.3)"; colour.lineWidth = 1; colour.stroke(); trace(colour, [[x, y], [x + Math.cos(a) * l, y + Math.sin(a) * l]]); colour.stroke();
     }
     scratch(50, 110);
   });
   // Horn: long dark fibres, polished by hands.
-  inside(fill("horn", "#33271e", "rgb(128,96,0)", "rgb(20,40,0)"), () => {
+  inside(fill("horn", "#33271e", "rgb(128,78,0)", "rgb(20,20,0)"), () => {
     for (let k = 0; k < 220; k++) {
       const y = roll() * 256, x = roll() * 256, l = 40 + roll() * 160;
       colour.strokeStyle = roll() < 0.5 ? "rgba(96,72,48,0.35)" : "rgba(12,8,6,0.4)"; colour.lineWidth = 0.8 + roll() * 1.6; trace(colour, [[x, y], [x + l, y + (roll() - 0.5) * 6]]); colour.stroke();
@@ -225,7 +228,7 @@ function paintSquares(s: Sheets, roll: () => number): void {
     }
     for (let k = 0; k < 7; k++) { const x = 18 + k * 36; colour.fillStyle = "rgba(84,64,42,0.4)"; colour.fillRect(x, 0, 5, 256); form.fillStyle = "rgba(165,120,0,0.8)"; form.fillRect(x, 0, 5, 256); }
   });
-  inside(fill("rod", "#b1aca0", "rgb(128,62,250)", "rgb(0,30,30)"), () => scratch(30, 60));
+  inside(fill("rod", "#c9c5ba", "rgb(128,42,252)", "rgb(0,10,20)"), () => scratch(30, 60));
   // Coat cloth.
   inside(fill("canvas", "#7f6e50", "rgb(128,228,0)", "rgb(0,70,30)"), () => {
     for (let k = 0; k < 60; k++) { const x = roll() * 256; form.strokeStyle = "rgba(90,228,0,0.4)"; form.lineWidth = 3 + roll() * 5; trace(form, [[x, roll() * 256], [x + (roll() - 0.5) * 60, roll() * 256]]); form.stroke(); }
@@ -234,42 +237,50 @@ function paintSquares(s: Sheets, roll: () => number): void {
   fill("enamel", "#4d7a80", "rgb(128,150,0)", "rgb(40,40,20)");
 }
 
-function finish(s: Sheets, smooth: number): { map: DataTexture; normalMap: DataTexture; formMap: DataTexture } {
-  const c = s.colour.getImageData(0, 0, N, N).data;
-  const form = s.form.getImageData(0, 0, N, N).data, wear = s.wear.getImageData(0, 0, N, N).data;
+function finish(s: Sheets, share: number, smooth: number): Painted {
+  const size = N * share, c = s.colour.getImageData(0, 0, size, size).data;
+  const form = s.form.getImageData(0, 0, size, size).data, wear = s.wear.getImageData(0, 0, size, size).data;
   const cloud = noiseTile(4, 32, 0.65, 15), grit = noiseTile(16, 128, 0.85, 16);
-  const height = new Float32Array(N * N), out = new Uint8Array(N * N * 4), M = TILE - 1;
-  for (let y = 0, i = 0; y < N; y++) for (let x = 0; x < N; x++, i++) {
-    const k = i * 4;
-    const n = cloud[(y & M) * TILE + (x & M)], g = grit[(y & M) * TILE + (x & M)];
-    const wide = soft(cloud, x / 4 + 9, y / 2 + 31);
-    // Lines drawn out by the wind.
-    const run = soft(grit, x / 16, y);
-    let r = c[k], e = c[k + 1], b = c[k + 2], metal = form[k + 2] / 255, rough = form[k + 1] / 255;
-    const grime = 0.8 + 0.26 * wide + 0.14 * (g - 0.5);
-    r *= grime; e *= grime; b *= grime;
-    let up = form[k] / 255 + (g - 0.5) * 0.035;
-    // Paint chips where it is worn and the noise agrees; bare bronze shows, brighter at the rim.
-    let bare = wear[k] / 255 * 0.9 + (g - 0.5) * 0.62 + (n - 0.5) * 0.34;
-    bare = bare < 0.5 ? 0 : bare > 0.66 ? 1 : (bare - 0.5) / 0.16;
-    if (bare > 0) {
-      const l = 0.75 + 0.5 * g, old = metal > 0.9 ? 1 : 0;
-      const br = (old ? 188 : 128) * l, be = (old ? 182 : 110) * l, bb = (old ? 170 : 88) * l;
-      r += (br - r) * bare; e += (be - e) * bare; b += (bb - b) * bare;
-      metal += (0.9 - metal) * bare; rough += (0.36 - rough) * bare;
-      up -= bare * 0.03 * (1 - metal);
+  const height = new Float32Array(size * size), out = new Uint8Array(size * size * 4), M = TILE - 1, step = 1 / share;
+  const wides = new Float32Array(size), runs = new Float32Array(size);
+  for (let y = 0, i = 0; y < size; y++) {
+    const Y = y * step, row = (Y & M) * TILE;
+    // Broad stains, and lines drawn out by the wind.
+    if (y % 2 === 0) stretch(cloud, wides, Y / 2 + 31, 9, step / 4);
+    stretch(grit, runs, Y, 0, step / 16);
+    for (let x = 0; x < size; x++, i++) {
+      const k = i * 4, X = (x * step) & M;
+      const n = cloud[row + X], g = grit[row + X], wide = wides[x], run = runs[x];
+      let r = c[k], e = c[k + 1], b = c[k + 2], metal = form[k + 2] / 255, rough = form[k + 1] / 255;
+      const grime = 0.78 + 0.3 * wide + 0.12 * (g - 0.5) + 0.1 * (run - 0.5);
+      r *= grime; e *= grime; b *= grime;
+      let up = form[k] / 255 + (g - 0.5) * 0.03;
+      // Paint chips where it is worn and the noise agrees; bare bronze shows, brighter at the rim.
+      let bare = wear[k] / 255 * 0.9 + (g - 0.5) * 0.62 + (n - 0.5) * 0.34;
+      bare = bare < 0.5 ? 0 : bare > 0.66 ? 1 : (bare - 0.5) / 0.16;
+      if (bare > 0) {
+        const l = 0.8 + 0.5 * g, old = metal > 0.7;
+        r += ((old ? 206 : 138) * l - r) * bare; e += ((old ? 198 : 120) * l - e) * bare; b += ((old ? 184 : 96) * l - b) * bare;
+        metal += (0.94 - metal) * bare; rough += (0.27 - rough) * bare;
+        up -= bare * 0.035 * (1 - metal);
+      }
+      const soot = Math.min(1, wear[k + 2] / 255 * (0.45 + 0.9 * run));
+      r *= 1 - 0.7 * soot; e *= 1 - 0.72 * soot; b *= 1 - 0.74 * soot;
+      rough += (0.75 - rough) * soot * 0.6; metal *= 1 - 0.6 * soot;
+      const dust = Math.min(1, wear[k + 1] / 255 * (0.2 + 1.35 * run * (0.4 + n)));
+      r += (176 - r) * dust * 0.55; e += (146 - e) * dust * 0.55; b += (106 - b) * dust * 0.55;
+      rough += (0.94 - rough) * dust * 0.8; metal *= 1 - 0.85 * dust;
+      const pale = (0.3 * r + 0.59 * e + 0.11 * b) * 0.22;
+      r = r * 0.78 + pale; e = e * 0.78 + pale; b = b * 0.78 + pale;
+      c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b);
+      // The fourth channel is grain: where edges wear first and sand holds on.
+      const grain = 0.5 + 0.62 * (g - 0.5) + 0.55 * (n - 0.5);
+      c[k + 3] = grain < 0.01 ? 2 : grain > 1 ? 255 : 255 * grain;
+      height[i] = up;
+      // Streaks of wiping and wind break up every highlight.
+      rough += (n - 0.5) * 0.16 + (g - 0.5) * 0.06 + (run - 0.5) * 0.14;
+      out[k + 2] = 255 * (rough < 0.13 ? 0.13 : rough > 1 ? 1 : rough); out[k + 3] = 255 * metal;
     }
-    const soot = Math.min(1, wear[k + 2] / 255 * (0.45 + 0.9 * run));
-    r *= 1 - 0.7 * soot; e *= 1 - 0.72 * soot; b *= 1 - 0.74 * soot;
-    rough += (0.75 - rough) * soot * 0.6; metal *= 1 - 0.6 * soot;
-    const dust = Math.min(1, wear[k + 1] / 255 * (0.25 + 1.3 * run * (0.4 + n)));
-    r += (176 - r) * dust * 0.62; e += (146 - e) * dust * 0.62; b += (106 - b) * dust * 0.62;
-    rough += (0.94 - rough) * dust * 0.85; metal *= 1 - 0.85 * dust;
-    c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b); c[k + 3] = 255;
-    height[i] = up;
-    out[k] = 255;
-    out[k + 1] = 255 * Math.min(1, Math.max(0.12, rough + (n - 0.5) * 0.22 + (g - 0.5) * 0.08));
-    out[k + 2] = 255 * metal; out[k + 3] = 255;
   }
-  return textures(N, c, height, out, 3, smooth);
+  return textures(size, c, height, out, 3.2 * share, smooth);
 }

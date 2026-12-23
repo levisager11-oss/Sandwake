@@ -1,7 +1,8 @@
 // The greenhouse canopy, the pilot under it and the deck behind it.
 import { BufferAttribute, BufferGeometry } from "three";
 import { aim, frame, place } from "./frame";
-import { hullU, hullV, onHull } from "./hull";
+import { hullU, hullV, neckAt, onHull } from "./hull";
+import { BODY, HEAD } from "./joints";
 import type { Cell, Solid } from "./solid";
 
 /** Hoops of the canopy: z, half width at the sill, height of the sill, height of the glass. */
@@ -32,16 +33,17 @@ export function bar(s: Solid, a: readonly number[], b: readonly number[], wide: 
 }
 
 export function buildCockpit(s: Solid, cells: Record<"bronze" | "steel" | "leather" | "rod" | "canvas" | "dark" | "enamel", Cell>): void {
-  s.bone = 0; s.shade = 1;
-  // The frame wears the same chalk paint as the head around it.
-  s.cell = { u: hullU(-1.9), v: hullV(2.16), w: hullU(-1.3) - hullU(-1.9), h: hullV(2.6) - hullV(2.16), metres: 0.6 };
+  s.bone = HEAD; s.shade = 1;
+  // Thin dark bars rubbed bright by hands: the glass should be seen, not its cage.
+  s.cell = cells.bronze;
   for (let h = 0; h < HOOPS.length; h++) {
-    const w = h === 0 || h === HOOPS.length - 1 ? 0.05 : 0.036;
-    for (let k = 0; k < 5; k++) bar(s, corner(h, k), corner(h, k + 1), w, 0.034, [0, 0, 1]);
-    if (h) for (let k = 0; k < 6; k++) bar(s, corner(h - 1, k), corner(h, k), k === 0 || k === 5 ? 0.06 : 0.03, 0.03);
+    const w = h === 0 || h === HOOPS.length - 1 ? 0.044 : 0.024;
+    for (let k = 0; k < 5; k++) bar(s, corner(h, k), corner(h, k + 1), w, 0.026, [0, 0, 1]);
+    if (h) for (let k = 0; k < 6; k++) bar(s, corner(h - 1, k), corner(h, k), k === 0 || k === 5 ? 0.05 : 0.019, k === 0 || k === 5 ? 0.034 : 0.022);
   }
   // The deck behind the glass runs down into the back.
   const back = HOOPS[HOOPS.length - 1], rows = 8, p = [0, 0, 0];
+  s.bend = neckAt;
   s.home().sheet(10, rows, (i, j, out) => {
     const t = j / rows, a = (i / 10) * (BENT.length - 1), k = Math.min(4, Math.floor(a)), q = a - k;
     const x = (BENT[k][0] + (BENT[k + 1][0] - BENT[k][0]) * q) * back[1];
@@ -53,7 +55,9 @@ export function buildCockpit(s: Solid, cells: Record<"bronze" | "steel" | "leath
     out[0] = x + (p[0] - x) * m; out[1] = y + (p[1] - y) * m; out[2] = z;
   }, (i, j) => [hullU(back[0] + (j / rows) * DECK), hullV(Math.PI * 0.27 * (1 - (2 * i) / 10))], false);
 
+  s.bend = null;
   buildPilot(s, cells);
+  s.bone = BODY;
 }
 
 function buildPilot(s: Solid, cells: Record<"bronze" | "steel" | "leather" | "rod" | "canvas" | "dark" | "enamel", Cell>): void {
@@ -115,7 +119,9 @@ export function glassGeometry(): BufferGeometry {
     const at = pos.length / 3;
     q.forEach((p, i) => {
       pos.push(p[0] - nx * 0.008, p[1] - ny * 0.008, p[2] - nz * 0.008);
-      nor.push(nx, ny, nz);
+      // Every pane is blown a little round, so that the sky slides across it instead of blinking.
+      const mx = p[0] - (q[0][0] + q[2][0]) / 2, my = p[1] - (q[0][1] + q[2][1]) / 2, mz = p[2] - (q[0][2] + q[2][2]) / 2;
+      nor.push(nx + mx * 0.9, ny + my * 0.9, nz + mz * 0.9);
       uv.push(i === 0 || i === 3 ? 0 : 1, i < 2 ? 0 : 1);
     });
     index.push(at, at + 1, at + 2, at, at + 2, at + 3);

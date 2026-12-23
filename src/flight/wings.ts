@@ -5,6 +5,7 @@ import type { Flight } from "./flight";
 const side = (): WingSide => ({ flap: 0.1, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0.4 });
 export const newPose = (): Pose => ({
   left: side(), right: side(), tailSpread: 0.3, tailPitch: 0, tailRoll: 0, legs: 0, phase: 0, power: 0, shiver: 0, strain: 0,
+  headYaw: 0, headPitch: 0, headRoll: 0, stand: 0,
 });
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -56,10 +57,23 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
   const slow = 1 - smooth(16, 34, f.speed);
   pose.tailSpread = near(pose.tailSpread, clamp(0.28 + 0.6 * slow + 0.3 * Math.max(0, hands.y) + 0.25 * Math.abs(lean) - 0.3 * F, 0, 1) * (1 - 0.8 * rest), 7, dt);
   pose.tailPitch = near(pose.tailPitch, clamp(0.36 * hands.y - 0.05 * press * w + 0.2 * slow * (f.onSand ? 0 : 1), -0.6, 0.6), 9, dt);
-  pose.tailRoll = near(pose.tailRoll, 0.42 * lean, 8, dt);
+  // It leans into the turn at once, then levels itself against the bank, so that it stays a fan and no blade.
+  pose.tailRoll = near(pose.tailRoll, 0.4 * lean - 0.75 * clamp(f.roll, -1.1, 1.1) * (1 - F), 8, dt);
   // The legs come out for the sand, and stay in when it is only a low pass at speed.
   const land = f.onSand ? 1 : smooth(12, 5, f.above) * (1 - smooth(27, 36, f.speed)) * (1 - F);
   pose.legs = near(pose.legs, land, land > pose.legs ? 6 : 3.5, dt);
+  // The head goes first: it looks where the hands want to go, long before the heavy body follows,
+  // and stays level as far as the neck allows. On the sand it looks about, in quick turns like a bird.
+  const calm = 1 - 0.7 * F;
+  let yaw = 0.24 * clamp(hands.x, -1, 1) + 0.12 * clamp(f.headingRate, -1, 1), nod = 0.13 * clamp(hands.y, -1, 1) - 0.16 * clamp(f.pitch, -0.8, 0.8);
+  if (f.onSand && f.rest > 1.4 && w < 0.1) {
+    const n = Math.floor(f.t / 1.9), look = Math.sin(n * 12.9898) * 43758.5453, up = Math.sin(n * 78.233) * 43758.5453;
+    yaw += 0.34 * (2 * (look - Math.floor(look)) - 1); nod += 0.14 * (up - Math.floor(up)) - 0.05;
+  }
+  pose.headYaw = near(pose.headYaw, yaw * calm, 13, dt);
+  pose.headPitch = near(pose.headPitch, nod * calm, 11, dt);
+  pose.headRoll = near(pose.headRoll, -0.3 * clamp(f.roll, -0.9, 0.9) * calm, 9, dt);
+  pose.stand = near(pose.stand, f.onSand ? 1 : 0, f.onSand ? 25 : 8, dt);
   pose.phase = f.phase;
   pose.power = w;
   pose.strain = f.strain;

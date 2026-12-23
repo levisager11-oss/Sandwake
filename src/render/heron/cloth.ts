@@ -1,9 +1,11 @@
 // How cloth meets light: a normal lit surface through which the sun also shines.
 //
 // Built on the standard material, so shadows, sky and haze work as they do everywhere else. Added:
-// light that falls on the far side comes through warm, ribs and seams stay dark in it, and folds
-// show more where the cloth is slack.
+// light that falls on the far side comes through warm, ribs and seams stay dark in it, folds show
+// more where the cloth is slack, and from close by one sees the threads.
 import { DoubleSide, MeshStandardMaterial, ShaderChunk, Vector2, type DataTexture } from "three";
+import { FORM, relief } from "./metal";
+import { SHEET } from "./skin";
 
 /** The far side of a thin sheet must not shade itself: step towards the light, whichever side it is on. */
 const shadowSide = ShaderChunk.shadowmap_vertex.replace("vec4 shadowWorldPosition;", /* glsl */`
@@ -17,10 +19,12 @@ const shadowSide = ShaderChunk.shadowmap_vertex.replace("vec4 shadowWorldPositio
   #endif
 `);
 
-export function clothMaterial(paint: { map: DataTexture; normalMap: DataTexture; formMap: DataTexture }): MeshStandardMaterial {
+/** Metres of cloth across the whole sheet, and the distance between two threads. */
+const ACROSS = SHEET.x1 - SHEET.x0, DOWN = (SHEET.z1 - SHEET.z0) * SHEET.size / SHEET.rows, THREAD = 0.0085;
+
+export function clothMaterial(paint: { map: DataTexture; form: DataTexture }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({
-    map: paint.map, normalMap: paint.normalMap, roughnessMap: paint.formMap,
-    roughness: 1, metalness: 0, side: DoubleSide, normalScale: new Vector2(1, 1),
+    map: paint.map, normalMap: paint.form, metalness: 0, side: DoubleSide, normalScale: new Vector2(1.15, 1.15),
   });
   m.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -29,8 +33,22 @@ export function clothMaterial(paint: { map: DataTexture; normalMap: DataTexture;
       .replace("#include <shadowmap_vertex>", shadowSide);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vSlack;")
-      .replace("mapN.xy *= normalScale;", "")
-      .replace("#include <normal_fragment_maps>", ShaderChunk.normal_fragment_maps.replace("mapN.xy *= normalScale;", "mapN.xy *= normalScale * ( 0.75 + 0.9 * vSlack );"))
+      .replace("#include <map_fragment>", /* glsl */`
+        #include <map_fragment>
+        ${FORM}
+        // Plain weave, over and under, as long as a thread is wider than a pixel.
+        vec2 cloth = vMapUv * vec2( ${(ACROSS / THREAD).toFixed(1)}, ${(DOWN / THREAD).toFixed(1)} ) * 3.14159265;
+        float near = 1.0 - smoothstep( 0.5, 1.5, length( fwidth( cloth ) ) );
+        vec2 up = sin( cloth ), over = up * up;
+        float cross = up.x * up.y * near;
+        // Leather is smoother than cloth and has no threads.
+        cross *= smoothstep( 0.45, 0.65, form.b );
+        diffuseColor.rgb *= 1.0 - 0.2 * near * ( 1.0 - max( over.x, over.y ) ) + 0.05 * cross;
+        diffuseColor.a = 1.0;
+      `)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = form.b;")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = 0.0;")
+      .replace("#include <normal_fragment_maps>", relief("( 0.7 + 1.1 * vSlack )").replace("normal = ", "lean += vec2( cos( cloth.x ) * up.y, cos( cloth.y ) * up.x ) * 0.16 * near * smoothstep( 0.45, 0.65, form.b );\n  normal = "))
       .replace("#include <lights_physical_pars_fragment>", /* glsl */`
         #include <lights_physical_pars_fragment>
         /** How much light the cloth lets through here, already coloured by it. */
@@ -51,7 +69,7 @@ export function clothMaterial(paint: { map: DataTexture; normalMap: DataTexture;
         // Woven thread has no gloss where the light grazes it; a smooth sheet would turn white there.
         material.specularF90 = 0.22;
         vec3 dyed = diffuseColor.rgb;
-        clothGlow = RECIPROCAL_PI * texelRoughness.r * mix( dyed, sqrt( dyed ), 0.35 ) * vec3( 1.05, 0.74, 0.44 );
+        clothGlow = RECIPROCAL_PI * form.a * mix( dyed, sqrt( dyed ), 0.35 ) * vec3( 1.0, 0.8, 0.56 );
       `)
       .replace("#include <lights_fragment_maps>", /* glsl */`
         #include <lights_fragment_maps>

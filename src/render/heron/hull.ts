@@ -1,4 +1,5 @@
 // The body: a deep-chested hull of lapped plates that narrows to a waist and a slim boom.
+import { BLADE, BODY, HEAD, sideOf } from "./joints";
 import type { Cell, Solid } from "./solid";
 
 /** One cross-section: half width, height of the widest place, top, bottom, and how square each half is. */
@@ -81,9 +82,19 @@ export const BOOM = { from: 1.62, to: 3.55, stringers: 10 } as const;
 
 const TAU = Math.PI * 2;
 
+/** Where the neck turns: between the plates in front of the shoulders. And where the beak sits. */
+export const NECK = { x: 0, y: -0.2, z: -0.62 }, JAW = { x: 0, y: -0.36, z: -2.9 };
+/** The neck bends evenly over two rows of plates, and the beak moves in its collar. */
+export function neckAt(_: number, z: number): { bone: number; next: number } {
+  if (z < -2.5) return { bone: HEAD, next: Math.min(1, Math.max(0, (-2.86 - z) / 0.08)) };
+  const t = Math.min(1, Math.max(0, (-0.34 - z) / 0.72));
+  return { bone: BODY, next: t * t * (3 - 2 * t) };
+}
+
 export function buildHull(s: Solid, cells: Record<"bronze" | "steel" | "leather" | "rod" | "canvas" | "dark", Cell>): void {
   s.home();
-  s.bone = 0;
+  s.bone = BODY;
+  s.bend = neckAt;
   s.shade = 1;
 
   // Plates lap from nose to tail like feathers: each row widens to its rear edge and ends in a lip.
@@ -103,7 +114,8 @@ export function buildHull(s: Solid, cells: Record<"bronze" | "steel" | "leather"
         onHull(z1 + (j === long + 1 ? 0.012 : 0.004), a, j === long + 1 ? raise * 0.55 : -0.02, out);
       }
     }, (i, j) => [hullU(Math.min(z1, z0 + (z1 - z0) * Math.min(1, j / long))), hullV((i / around - 0.5) * TAU)],
-    true, (i, j) => (j < 1 && r > 0 ? 0.45 : j > long ? 0.6 : 1) * shadeAt((i / around - 0.5) * TAU, z0 + (z1 - z0) * j / long));
+    true, (i, j) => (j < 1 && r > 0 ? 0.45 : j > long ? 0.6 : 1) * shadeAt((i / around - 0.5) * TAU, z0 + (z1 - z0) * j / long),
+    (_, j) => (j > long ? 1 : j === long ? 0.8 : 0));
   }
 
   // The boom: cloth drawn over stringers, hollow between them. Lines run lengthwise only, so that
@@ -126,20 +138,27 @@ export function buildHull(s: Solid, cells: Record<"bronze" | "steel" | "leather"
   }
 
   // Shoulder blades: two long plates over the bearings, the strongest shape seen from behind.
+  s.bend = null;
   for (const way of [1, -1]) {
+    s.bone = sideOf(way > 0 ? 0 : 1) + BLADE;
     patch(s, -0.62, 1.62, (u) => way * (0.74 - 0.12 * u + 0.1 * u * u), (u) => 0.36 * Math.sin(Math.PI * Math.min(1, 0.16 + 0.84 * u) ** 0.8) ** 0.7 + 0.012,
       0.075, 0.03, 10, 18);
   }
   // The keel: a breastbone that takes the pull of the rams.
+  s.bone = BODY; s.bend = neckAt;
   for (const [z0, z1] of [[-1.5, -0.55], [-0.62, 0.5], [0.42, 1.35]] as const) {
     patch(s, z0, z1, () => Math.PI, () => 0.13, 0.05, 0.03, 6, 8);
   }
 
+  s.bend = null;
   // The yoke: two cast hoops round the chest that carry the shoulder bearings.
   s.cell = cells.bronze;
   for (const [z, w] of [[-0.36, 0.11], [0.36, 0.11]] as const) hoop(s, z, w, 0.075, 40);
   s.cell = cells.steel;
-  for (const [z, w, h] of [[-2.92, 0.07, 0.03], [3.5, 0.1, 0.035]] as const) hoop(s, z, w, h, 28);
+  hoop(s, 3.5, 0.1, 0.035, 28);
+  s.bone = HEAD;
+  hoop(s, -2.92, 0.07, 0.03, 28);
+  s.bone = BODY;
 
 }
 
@@ -172,7 +191,8 @@ export function patch(
   }, plain ?? ((i, j) => {
     const v = Math.min(1, Math.max(0, (j - 2) / nv)), u = Math.min(1, Math.max(0, (i - 2) / nu)) * 2 - 1;
     return [hullU(z0 + (z1 - z0) * v), hullV(mid(v) + u * half(v))];
-  }), true, (i, j) => (i === 0 || j === 0 || i === nu + 4 || j === nv + 4 ? 0.35 : 1));
+  }), true, (i, j) => (i === 0 || j === 0 || i === nu + 4 || j === nv + 4 ? 0.35 : 1),
+    (i, j) => (i === 0 || j === 0 || i === nu + 4 || j === nv + 4 ? 0.3 : i === 1 || j === 1 || i === nu + 3 || j === nv + 3 ? 0.95 : i === 2 || j === 2 || i === nu + 2 || j === nv + 2 ? 0.35 : 0));
 }
 
 /** A raised band round the hull. */
@@ -183,5 +203,5 @@ function hoop(s: Solid, z: number, wide: number, high: number, around: number): 
     const [a, b] = shape[j];
     onHull(z + a * wide, (i / around - 0.5) * TAU, b * high, out, section(z));
     out[2] = z + a * wide;
-  }, uv, true, (_, j) => (j === 0 || j === 5 ? 0.4 : 1));
+  }, uv, true, (_, j) => (j === 0 || j === 5 ? 0.4 : 1), (_, j) => [0, 1, 0.75, 0.75, 1, 0][j]);
 }

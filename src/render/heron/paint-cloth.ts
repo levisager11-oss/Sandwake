@@ -2,9 +2,8 @@
 // pale and dyed dark where a heron's flight feathers are. Laced over the ribs, hemmed, patched.
 //
 // Everything is drawn in metres of the stretched-out wing, so a seam lies where it would be sewn.
-import type { DataTexture } from "three";
 import { SHEET } from "./skin";
-import { TILE, deep, dice, noiseTile, pen, soft, textures, trace, type Pen, type Sheets } from "./paint";
+import { TILE, deep, dice, noiseTile, pen, stretch, textures, trace, type Painted, type Pen, type Sheets } from "./paint";
 
 /** Where things are on the stretched-out right wing, seen from above: [out, back] in metres. */
 export interface Plan {
@@ -31,40 +30,50 @@ const DYE = [0.8, 0.72, 0.64, 0.52, 0.38, 0.3, 0.26];
 const S = SHEET;
 const X = S.size / (S.x1 - S.x0), Z = S.rows / (S.z1 - S.z0);
 
-export function paintCloth(plan: Plan, smooth: number): { map: DataTexture; normalMap: DataTexture; formMap: DataTexture } {
-  const size = S.size;
+/** `share` 1 paints the sheet at its full size, 0.5 at half. */
+export function paintCloth(plan: Plan, share: number, smooth: number): Painted {
+  const size = S.size * share;
   // Wear here: red is dust and bleach, green is oil and dirt, blue is dye.
   const s: Sheets = { colour: pen(size, size, "#ded3bc"), form: pen(size, size, "rgb(128,205,255)"), wear: pen(size, size, "#000") };
   for (let side = 0; side < 2; side++) {
     for (const g of [s.colour, s.form, s.wear]) {
       g.save();
-      g.beginPath(); g.rect(0, side * S.rows, size, S.rows); g.clip();
-      g.setTransform(X, 0, 0, Z, -S.x0 * X, side * S.rows - S.z0 * Z);
+      g.beginPath(); g.rect(0, side * S.rows * share, size, S.rows * share); g.clip();
+      g.setTransform(X * share, 0, 0, Z * share, -S.x0 * X * share, (side * S.rows - S.z0 * Z) * share);
       g.lineCap = "round"; g.lineJoin = "round";
     }
     paintWing(s, plan, dice(side ? 9127 : 4211));
     for (const g of [s.colour, s.form, s.wear]) g.restore();
   }
+  for (const g of [s.colour, s.form, s.wear]) g.setTransform(share, 0, 0, share, 0, 0);
   paintTail(s, dice(77));
-  return finish(s, size, smooth);
+  return finish(s, size, share, smooth);
 }
 
-/** A line of stitches with the needle's pull on either side. */
-function stitch(s: Sheets, pts: readonly P[], length = 0.045, gap = 0.035, tone = "rgba(58,44,30,0.75)"): void {
-  for (const [g, style, wide] of [[s.form, "rgba(84,205,120,0.6)", 0.016], [s.colour, tone, 0.011]] as const) {
-    g.strokeStyle = style; g.lineWidth = wide; g.setLineDash([length, gap]);
+/** A sewn thread: close stitches, so that from afar it is one thin line. */
+function stitch(s: Sheets, pts: readonly P[], tone = "rgba(58,44,30,0.7)", length = 0.03, gap = 0.012): void {
+  for (const [g, style, wide] of [[s.form, "rgba(110,205,120,0.5)", 0.012], [s.colour, tone, 0.009]] as const) {
+    g.strokeStyle = style; g.lineWidth = wide; g.lineCap = "butt"; g.setLineDash([length, gap]);
     trace(g, pts); g.stroke();
-    g.setLineDash([]);
+    g.setLineDash([]); g.lineCap = "round";
   }
 }
 
-/** Two strips of cloth sewn together: a double layer, a shadow beside it, a row of stitches. */
-function seam(s: Sheets, pts: readonly P[], wide = 0.034): void {
-  s.form.lineWidth = wide; s.form.strokeStyle = "rgb(156,212,140)"; trace(s.form, pts); s.form.stroke();
-  s.colour.lineWidth = wide; s.colour.strokeStyle = "rgba(128,108,78,0.4)"; trace(s.colour, pts); s.colour.stroke();
-  s.colour.lineWidth = 0.009; s.colour.strokeStyle = "rgba(60,45,30,0.5)";
-  trace(s.colour, pts.map((p): P => [p[0] + wide * 0.5, p[1] + wide * 0.2])); s.colour.stroke();
-  stitch(s, pts, 0.022, 0.03, "rgba(226,212,182,0.4)");
+/** The line moved sideways, to the right of its direction. */
+const beside = (pts: readonly P[], by: number): P[] => pts.map((p, i) => {
+  const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+  return [p[0] - dz / l * by, p[1] + dx / l * by];
+});
+
+/** Two strips of cloth felled together: four layers in a flat band, sewn down along both sides. */
+function seam(s: Sheets, pts: readonly P[], wide = 0.058): void {
+  const { colour, form } = s;
+  form.lineWidth = wide; form.strokeStyle = "rgb(172,214,132)"; trace(form, pts); form.stroke();
+  colour.lineWidth = wide; colour.strokeStyle = "rgba(112,92,64,0.42)"; trace(colour, pts); colour.stroke();
+  // One side of the band catches the light, the other keeps the dust and the shade.
+  colour.lineWidth = 0.012; colour.strokeStyle = "rgba(48,36,24,0.6)"; trace(colour, beside(pts, wide * 0.55)); colour.stroke();
+  colour.strokeStyle = "rgba(250,242,222,0.5)"; trace(colour, beside(pts, -wide * 0.5)); colour.stroke();
+  for (const way of [-0.3, 0.3]) stitch(s, beside(pts, wide * way), "rgba(236,224,196,0.28)");
 }
 
 /** A strip along a line that gets narrower: `w0` to `w1` wide. */
@@ -120,7 +129,7 @@ function paintWing(s: Sheets, plan: Plan, roll: () => number): void {
     }
     const v = 0.34 + 0.3 * roll(), pts: P[] = [];
     for (let i = 0; i <= 4; i++) pts.push(between(on(ribs[p], v), on(ribs[p + 1], v + 0.02), i / 4));
-    seam(s, pts, 0.04);
+    seam(s, pts, 0.07);
   }
 
   // Folds that never iron out, running from the ends of the ribs into the panels.
@@ -144,11 +153,11 @@ function paintWing(s: Sheets, plan: Plan, roll: () => number): void {
       const x = i * w * (0.75 + roll() * 0.4), z = j * h * (0.75 + roll() * 0.4);
       quad.push([c[0] + x * Math.cos(a) - z * Math.sin(a), c[1] + x * Math.sin(a) + z * Math.cos(a)]);
     }
-    trace(form, quad, true); form.fillStyle = "rgb(176,212,96)"; form.fill();
-    trace(colour, quad, true); colour.fillStyle = tones[Math.floor(roll() * tones.length)]; colour.globalAlpha = 0.6; colour.fill(); colour.globalAlpha = 1;
+    trace(form, quad, true); form.fillStyle = "rgb(188,214,96)"; form.fill();
+    trace(colour, quad, true); colour.fillStyle = tones[Math.floor(roll() * tones.length)]; colour.globalAlpha = 0.72; colour.fill(); colour.globalAlpha = 1;
     colour.lineWidth = 0.012; colour.strokeStyle = "rgba(50,38,26,0.5)"; colour.stroke();
     const inner = quad.map((q) => between(q, c, 0.12));
-    stitch(s, [...inner, inner[0]], 0.035, 0.03, "rgba(48,36,26,0.85)");
+    stitch(s, [...inner, inner[0]], "rgba(40,28,20,0.8)");
   }
 
   // The hem: a folded edge with a cord in it.
@@ -156,16 +165,16 @@ function paintWing(s: Sheets, plan: Plan, roll: () => number): void {
     for (const [g, wide, style] of [[colour, 0.16, "rgba(96,78,56,0.55)"], [form, 0.16, "rgb(170,215,80)"], [form, 0.05, "rgb(210,200,20)"], [colour, 0.05, "rgba(52,40,30,0.8)"]] as const) {
       g.lineWidth = wide; g.strokeStyle = style; trace(g, hem); g.stroke();
     }
-    stitch(s, hem.map((q): P => [q[0], q[1] - 0.095]), 0.045, 0.035, "rgba(230,216,186,0.5)");
+    stitch(s, hem.map((q): P => [q[0], q[1] - 0.095]), "rgba(230,216,186,0.45)");
   }
 
   // Sleeves of oiled canvas over the ribs, laced on both sides.
   for (let r = 1; r <= 6; r++) {
     const w0 = r > 2 ? 0.22 : 0.19, w1 = 0.1;
     ribbon(form, ribs[r], w0 + 0.03, w1 + 0.02, "rgb(110,190,90)");
-    ribbon(form, ribs[r], w0, w1, "rgb(186,180,14)");
+    ribbon(form, ribs[r], w0, w1, "rgb(190,118,14)");
     ribbon(colour, ribs[r], w0 + 0.03, w1 + 0.025, "rgba(44,34,25,0.5)");
-    ribbon(colour, ribs[r], w0, w1, r === 6 ? "#54281f" : "#57452f");
+    ribbon(colour, ribs[r], w0, w1, r === 6 ? "#4a231b" : "#463626");
     ribbon(wear, ribs[r], w0, w1, "rgb(0,40,0)");
     // Lashings, tied by hand: no two the same distance apart, little darker than the sleeve.
     for (let v = 0.06; v < 0.95; v += 0.05 + 0.045 * roll()) {
@@ -179,10 +188,10 @@ function paintWing(s: Sheets, plan: Plan, roll: () => number): void {
 
   // Leather where the wing takes the knocks: the leading edge, the elbow, the wrist, the waist.
   const edge = plan.edge;
-  ribbon(form, edge, 0.36, 0.3, "rgb(182,160,8)");
+  ribbon(form, edge, 0.36, 0.3, "rgb(182,98,8)");
   ribbon(colour, edge, 0.4, 0.33, "rgba(40,28,20,0.4)");
-  ribbon(colour, edge, 0.36, 0.3, "#572a21");
-  stitch(s, edge.map((q): P => [q[0], q[1] + 0.155]), 0.05, 0.035, "rgba(214,190,150,0.7)");
+  ribbon(colour, edge, 0.36, 0.3, "#4a231b");
+  stitch(s, edge.map((q): P => [q[0], q[1] + 0.155]), "rgba(214,190,150,0.6)");
   /** A rounded piece of leather sewn on, `long` along the wing's depth. */
   const gusset = (c: P, r: number, long: number, tone: string): void => {
     const pts: P[] = [], p1 = roll() * 6, p2 = roll() * 6;
@@ -190,14 +199,14 @@ function paintWing(s: Sheets, plan: Plan, roll: () => number): void {
       const a = (i / 28) * Math.PI * 2, k = r * (1 + 0.09 * Math.sin(a * 2 + p1) + 0.05 * Math.sin(a * 5 + p2));
       pts.push([c[0] + Math.cos(a) * k, c[1] + Math.sin(a) * k * long]);
     }
-    trace(form, pts, true); form.fillStyle = "rgb(172,165,8)"; form.fill();
+    trace(form, pts, true); form.fillStyle = "rgb(178,96,8)"; form.fill();
     trace(colour, pts, true); colour.fillStyle = tone; colour.fill();
     colour.lineWidth = 0.016; colour.strokeStyle = "rgba(30,20,14,0.5)"; colour.stroke();
     const inner = pts.map((q) => between(q, c, 0.1));
-    stitch(s, [...inner, inner[0]], 0.028, 0.026, "rgba(206,184,146,0.5)");
+    stitch(s, [...inner, inner[0]], "rgba(206,184,146,0.5)");
   };
-  gusset([plan.wrist[0] + 0.08, plan.wrist[1] + 0.1], 0.36, 1.05, "#4b221b");
-  gusset([plan.elbow[0], plan.elbow[1] + 0.06], 0.27, 1.25, "#4b221b");
+  gusset([plan.wrist[0] + 0.08, plan.wrist[1] + 0.1], 0.36, 1.05, "#421d16");
+  gusset([plan.elbow[0], plan.elbow[1] + 0.06], 0.27, 1.25, "#421d16");
   gusset(ribs[0][ribs[0].length - 1], 0.2, 1.3, "#57452f");
   for (let r = 1; r <= 6; r++) gusset(ribs[r][ribs[r].length - 1], 0.13, 1.3, "#46351f");
 
@@ -246,37 +255,51 @@ function paintTail(s: Sheets, roll: () => number): void {
   }
 }
 
-function finish(s: Sheets, size: number, smooth: number): { map: DataTexture; normalMap: DataTexture; formMap: DataTexture } {
-  const image = s.colour.getImageData(0, 0, size, size), c = image.data;
+function finish(s: Sheets, size: number, share: number, smooth: number): Painted {
+  const c = s.colour.getImageData(0, 0, size, size).data;
   const form = s.form.getImageData(0, 0, size, size).data, wear = s.wear.getImageData(0, 0, size, size).data;
   const cloud = noiseTile(4, 32, 0.6, 5), grit = noiseTile(32, 128, 0.8, 6);
-  const height = new Float32Array(size * size), out = new Uint8Array(size * size * 4), M = TILE - 1;
-  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
-    const k = i * 4;
-    const n = cloud[(y & M) * TILE + (x & M)], g = grit[(y & M) * TILE + (x & M)];
-    // Streaks run with the air, from front to back.
-    const run = soft(cloud, x * 2 + 60, y / 8), wide = soft(cloud, x / 4, y / 4);
-    let r = c[k], e = c[k + 1], b = c[k + 2], thin = form[k + 2] / 255;
-    // Dye: faded to brown at its edge, blue-black where it is deep.
-    let d = wear[k + 2] / 255 + (n - 0.5) * 0.2 + (run - 0.5) * 0.34;
-    d = d < 0.3 ? 0 : d > 0.86 ? 1 : (d - 0.3) / 0.56;
-    d *= wear[k + 2] > 0 ? 1 : 0;
-    if (d > 0) {
-      const fade = 0.8 + 0.4 * wide, q = d * (0.86 + 0.14 * n);
-      const tr = r * 0.17 * fade + 12, te = e * 0.19 * fade + 14, tb = b * 0.24 * fade + 16;
-      const warm = 1 - Math.abs(d - 0.45) * 2, m = warm > 0 ? warm * 14 : 0;
-      r += (tr - r) * q + m; e += (te - e) * q + m * 0.4; b += (tb - b) * q - m * 0.5;
-      thin *= 1 - 0.55 * d;
+  const height = new Float32Array(size * size), out = new Uint8Array(size * size * 4), M = TILE - 1, step = 1 / share;
+  const runs = new Float32Array(size), wides = new Float32Array(size), warp = new Float32Array(size), weft = new Float32Array(size);
+  for (let y = 0, i = 0; y < size; y++) {
+    const Y = y * step, row = (Y & M) * TILE;
+    // Streaks run with the air, from front to back. Threads of uneven thickness run both ways.
+    // What hardly changes from row to row is read for every fourth only.
+    if (y % 4 === 0) { stretch(cloud, runs, Y / 8, 60, 2 * step); stretch(cloud, wides, Y / 4, 0, step / 4); stretch(grit, weft, Y / 26, 7, step * 0.8); }
+    stretch(grit, warp, Y * 0.8, 0, step / 26);
+    for (let x = 0; x < size; x++, i++) {
+      const k = i * 4, X = (x * step) & M;
+      const n = cloud[row + X], g = grit[row + X], run = runs[x], wide = wides[x];
+      let r = c[k], e = c[k + 1], b = c[k + 2], thin = form[k + 2] / 255, rough = form[k + 1];
+      // Leather has no threads.
+      const thread = rough > 150 ? warp[x] + weft[x] - 1 : 0;
+      // Dye: faded to brown at its edge, blue-black where it is deep.
+      const blue = wear[k + 2];
+      if (blue > 0) {
+        let d = blue / 255 + (n - 0.5) * 0.2 + (run - 0.5) * 0.34;
+        d = d < 0.3 ? 0 : d > 0.86 ? 1 : (d - 0.3) / 0.56;
+        if (d > 0) {
+          const fade = 0.8 + 0.4 * wide + 0.35 * thread, q = d * (0.86 + 0.14 * n);
+          const tr = r * 0.17 * fade + 12, te = e * 0.19 * fade + 14, tb = b * 0.24 * fade + 16;
+          const warm = 1 - Math.abs(d - 0.45) * 2, m = warm > 0 ? warm * 14 : 0;
+          r += (tr - r) * q + m; e += (te - e) * q + m * 0.4; b += (tb - b) * q - m * 0.5;
+          thin *= 1 - 0.55 * d;
+        }
+      }
+      const oil = Math.min(1, wear[k + 1] / 255 * (0.5 + n)), dust = Math.min(1, wear[k] / 255 * (0.3 + 1.2 * run));
+      const shade = (0.9 + 0.12 * wide + 0.07 * (n - 0.5) + 0.06 * (g - 0.5) + 0.08 * (run - 0.5) + 0.12 * thread) * (1 - 0.42 * oil);
+      r *= shade; e *= shade * (1 - 0.06 * oil); b *= shade * (1 - 0.16 * oil);
+      r += (212 - r) * dust * 0.45; e += (190 - e) * dust * 0.45; b += (152 - b) * dust * 0.45;
+      // Bleached: evening light brings colour enough.
+      const pale = (0.3 * r + 0.59 * e + 0.11 * b) * 0.42;
+      r = r * 0.58 + pale; e = e * 0.58 + pale; b = b * 0.58 + pale;
+      c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b); c[k + 3] = 255;
+      height[i] = form[k] / 255 + (g - 0.5) * 0.03 + (n - 0.5) * 0.1 + thread * 0.085;
+      rough = rough * (0.94 + 0.12 * g) - 70 * oil + 30 * dust;
+      out[k + 2] = rough > 255 ? 255 : rough < 72 ? 72 : rough;
+      const through = 255 * thin * (0.72 + 0.28 * n + 0.2 * thread) * (1 - 0.35 * oil);
+      out[k + 3] = through > 255 ? 255 : through < 0 ? 0 : through;
     }
-    const oil = Math.min(1, wear[k + 1] / 255 * (0.5 + n)), dust = Math.min(1, wear[k] / 255 * (0.3 + 1.2 * run));
-    const shade = (0.9 + 0.12 * wide + 0.07 * (n - 0.5) + 0.12 * (g - 0.5) + 0.08 * (run - 0.5)) * (1 - 0.42 * oil);
-    r = r * shade; e = e * shade * (1 - 0.06 * oil); b = b * shade * (1 - 0.16 * oil);
-    r += (212 - r) * dust * 0.45; e += (190 - e) * dust * 0.45; b += (152 - b) * dust * 0.45;
-    c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b); c[k + 3] = 255;
-    height[i] = form[k] / 255 + (g - 0.5) * 0.05 + (n - 0.5) * 0.12;
-    out[k] = 255 * thin * (0.72 + 0.28 * n) * (1 - 0.35 * oil);
-    out[k + 1] = Math.min(255, Math.max(90, form[k + 1] * (0.94 + 0.12 * g) - 70 * oil + 30 * dust));
-    out[k + 2] = 0; out[k + 3] = 255;
   }
-  return textures(size, c, height, out, 3.4, smooth);
+  return textures(size, c, height, out, 3.4 * share, smooth);
 }

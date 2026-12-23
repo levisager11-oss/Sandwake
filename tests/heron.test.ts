@@ -2,7 +2,9 @@
 import { describe, expect, it } from "vitest";
 import type { WingSide } from "../src/core/types";
 import { NODES, RIBS, createRig, solve } from "../src/render/heron/rig";
+import { createLife } from "../src/render/heron/life";
 import { RAMS } from "../src/render/heron/wing";
+import { newPose } from "../src/flight/wings";
 
 const side = (s: Partial<WingSide> = {}): WingSide => ({ flap: 0.06, sweep: 0, twist: 0, fold: 0, hand: 0.1, billow: 0.5, ...s });
 const tip = (s: Partial<WingSide>): number[] => {
@@ -48,5 +50,44 @@ describe("wing of the Heron", () => {
       expect(low[i], `ram ${i}, shortest`).toBeGreaterThan(Math.max(barrel, rod));
       if (rod) expect(high[i], `ram ${i}, longest`).toBeLessThan(barrel + rod - 0.02);
     });
+  });
+});
+
+describe("what gives way on the Heron", () => {
+  /** Beats for some seconds, then flies on without; returns what was seen thirty times a second. */
+  const ride = (fps: number): number[][] => {
+    const life = createLife(), pose = newPose(), seen: number[][] = [];
+    for (let i = 1; i <= fps * 6; i++) {
+      const t = i / fps, w = t < 3 ? 1 : 0, a = t * 2.4 * 2 * Math.PI;
+      pose.phase = (t * 2.4) % 1; pose.power = w; pose.headYaw = w ? 0.2 : -0.2;
+      for (const s of [pose.left, pose.right]) { s.flap = 0.16 + 0.55 * w * Math.cos(a); s.billow = 0.4 + 0.5 * w * Math.sin(a); s.hand = 0.2 * w * Math.sin(a); }
+      life.update(pose, 40, 1 / fps);
+      if (i % (fps / 30) === 0) seen.push([...life.sides[0].ribs, ...life.sides[1].air, life.neck.yaw, life.tail.tip, life.sides[0].thigh]);
+    }
+    return seen;
+  };
+
+  it("moves alike at 30 and at 120 pictures a second", () => {
+    const fine = ride(120), coarse = ride(30);
+    // The ribs bend by half a radian; where the beat stops dead, a coarse clock is up to a picture late.
+    fine.forEach((row, i) => row.forEach((v, k) => expect(Math.abs(v - coarse[i][k])).toBeLessThan(0.2)));
+  });
+
+  it("bends the outer fingers most, and comes to rest when nothing moves it", () => {
+    const seen = ride(60), most = (k: number, a: number, b: number): number => Math.max(...seen.slice(a, b).map((r) => Math.abs(r[k])));
+    expect(most(RIBS - 1, 30, 90)).toBeGreaterThan(most(0, 30, 90) * 1.5);
+    const last = seen.slice(-10).map((r) => r[RIBS - 1]);
+    expect(Math.max(...last) - Math.min(...last)).toBeLessThan(0.01);
+  });
+
+  it("stands still while time stands still, and survives a long pause", () => {
+    const life = createLife(), pose = newPose();
+    life.update(pose, 40, 1 / 60);
+    pose.right.flap = 0.7;
+    const before = life.sides[0].ribs[5];
+    life.update(pose, 40, 0);
+    expect(life.sides[0].ribs[5]).toBe(before);
+    life.update(pose, 40, 3);
+    for (const v of life.sides[0].ribs) expect(Number.isFinite(v)).toBe(true);
   });
 });

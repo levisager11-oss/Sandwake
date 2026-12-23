@@ -42,16 +42,18 @@ export function noiseTile(from: number, to: number, fall: number, seed: number):
   return out;
 }
 
-/** A noise tile read between its points, for stretching it without steps. */
-export function soft(tile: Float32Array, x: number, y: number): number {
-  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, M = TILE - 1;
-  const r0 = (j & M) * TILE, r1 = ((j + 1) & M) * TILE, c0 = i & M, c1 = (i + 1) & M;
-  const top = tile[r0 + c0] + (tile[r0 + c1] - tile[r0 + c0]) * u, low = tile[r1 + c0] + (tile[r1 + c1] - tile[r1 + c0]) * u;
-  return top + (low - top) * v;
+/** One row of a noise tile at height `y`, stretched along x without steps: `out[i]` is read at `from + i * by`. */
+export function stretch(tile: Float32Array, out: Float32Array, y: number, from: number, by: number): void {
+  const j = Math.floor(y), v = y - j, M = TILE - 1, r0 = (j & M) * TILE, r1 = ((j + 1) & M) * TILE;
+  for (let k = 0; k < out.length; k++) {
+    const x = from + k * by, i = x | 0, u = x - i, c0 = i & M, c1 = (i + 1) & M;
+    const top = tile[r0 + c0] + (tile[r0 + c1] - tile[r0 + c0]) * u, low = tile[r1 + c0] + (tile[r1 + c1] - tile[r1 + c0]) * u;
+    out[k] = top + (low - top) * v;
+  }
 }
 
 /** Desert light and the film curve lift every dark tone, so the darks are painted deeper than they should look. */
-const DEEP = Uint8Array.from({ length: 256 }, (_, i) => 255 * (i / 255) ** 1.26);
+const DEEP = Uint8Array.from({ length: 256 }, (_, i) => 255 * (i / 255) ** 1.16);
 export const deep = (v: number): number => DEEP[v < 0 ? 0 : v > 255 ? 255 : v | 0];
 
 export function pen(width: number, height: number, fill: string): Pen {
@@ -81,18 +83,19 @@ export function trace(g: Pen, pts: readonly (readonly number[])[], close = false
   if (close) g.closePath();
 }
 
-/** Colour, normal and roughness textures from finished pixels. `depth` is the strength of the relief. */
-export function textures(size: number, colour: Uint8ClampedArray, height: Float32Array, rough: Uint8Array, depth: number, smooth: number): {
-  map: DataTexture; normalMap: DataTexture; formMap: DataTexture;
-} {
-  const n = size * size, bumps = new Uint8Array(n * 4);
+/**
+ * Finished pixels as two textures: `map` with the colour, and `form`, where `rough` already holds
+ * roughness (blue) and the material's own channel (alpha) and the relief is added as a normal in
+ * red and green. `depth` is the strength of the relief.
+ */
+export function textures(size: number, colour: Uint8ClampedArray, height: Float32Array, rough: Uint8Array, depth: number, smooth: number): Painted {
   for (let y = 0; y < size; y++) {
     const up = (y > 0 ? y - 1 : 0) * size, low = (y < size - 1 ? y + 1 : y) * size, row = y * size;
     for (let x = 0; x < size; x++) {
       const l = x > 0 ? x - 1 : 0, r = x < size - 1 ? x + 1 : x;
       const dx = (height[row + l] - height[row + r]) * depth, dy = (height[up + x] - height[low + x]) * depth;
       const s = 127.5 / Math.sqrt(dx * dx + dy * dy + 1), i = (row + x) * 4;
-      bumps[i] = 127.5 + dx * s; bumps[i + 1] = 127.5 + dy * s; bumps[i + 2] = 127.5 + s; bumps[i + 3] = 255;
+      rough[i] = 127.5 + dx * s; rough[i + 1] = 127.5 + dy * s;
     }
   }
   const make = (data: Uint8Array, coloured: boolean): DataTexture => {
@@ -105,5 +108,6 @@ export function textures(size: number, colour: Uint8ClampedArray, height: Float3
     t.needsUpdate = true;
     return t;
   };
-  return { map: make(new Uint8Array(colour.buffer), true), normalMap: make(bumps, false), formMap: make(rough, false) };
+  return { map: make(new Uint8Array(colour.buffer), true), form: make(rough, false) };
 }
+export interface Painted { map: DataTexture; form: DataTexture }

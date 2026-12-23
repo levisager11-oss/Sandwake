@@ -7,10 +7,13 @@ import {
   PerspectiveCamera, PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderer,
 } from "three";
 import type { Pose, WingSide } from "../src/core/types";
+import { createFlight, type Flight } from "../src/flight/flight";
+import { HERON } from "../src/flight/spec";
+import { newPose, poseWings } from "../src/flight/wings";
 import { createHeron } from "../src/render/heron/index";
 
 export interface Cam { az?: number; el?: number; dist?: number; fov?: number; at?: [number, number, number]; sun?: [number, number]; roll?: number }
-export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number }
+export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number }
 
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -82,6 +85,7 @@ export function pose(p: Shot["pose"] = {}): Pose {
     left: { ...w, ...p.left }, right: { ...w, ...p.right },
     tailSpread: p.tailSpread ?? 0.35, tailPitch: p.tailPitch ?? 0.04, tailRoll: p.tailRoll ?? 0, legs: p.legs ?? 0,
     phase: p.phase ?? 0, power: p.power ?? 0, shiver: p.shiver ?? 0, strain: p.strain ?? 0,
+    headYaw: p.headYaw ?? 0, headPitch: p.headPitch ?? 0, headRoll: p.headRoll ?? 0, stand: p.stand ?? (p.legs ?? 0),
   };
 }
 
@@ -95,7 +99,10 @@ function one(shot: Shot, x: number, y: number, w: number, h: number): void {
   camera.fov = c.fov ?? 50; camera.aspect = w / h; camera.updateProjectionMatrix();
   light(...(c.sun ?? [-125, 24]));
   ground.position.y = shot.ground ?? -14;
-  heron.update(pose(shot.pose), shot.speed ?? 38, shot.t ?? 1.3, 1 / 60);
+  // Springs need a moment to come to rest in a new pose.
+  const held = pose(shot.pose);
+  heron.group.position.set(0, 0, 0); heron.group.rotation.set(0, 0, 0);
+  if (shot.live) live(shot.live, shot.lead ?? 0); else for (let i = 0; i < 90; i++) heron.update(held, shot.speed ?? 38, shot.t ?? 1.3, 1 / 60);
   sky.visible = ground.visible = mode !== "shape";
   scene.overrideMaterial = null;
   const kept = heron.group.children.map((m) => (m as Mesh).material);
@@ -165,8 +172,26 @@ async function staged(shot: Shot & { land?: Scenery }): Promise<string> {
   return c.toDataURL("image/png");
 }
 
+/** What the flight code asks for in steady flight, moved on for some seconds; for looking at living movement. */
+interface Ride { fps?: number; beat?: number; hz?: number; speed?: number; x?: number; y?: number; roll?: number; turn?: number; fold?: number; stalled?: number; above?: number; onSand?: boolean; load?: number }
+const ride = { f: null as Flight | null, pose: newPose(), t: 0, phase: 0 };
+function live(r: Ride, seconds: number): void {
+  const dt = 1 / (r.fps ?? 60), f = ride.f ??= createFlight(HERON, { x: 0, z: 0, y: 200, heading: 0, speed: 40 });
+  for (let i = 0; i < Math.round(seconds / dt); i++) {
+    ride.t += dt; ride.phase = r.beat ? (ride.phase + (r.hz ?? 2.4) * dt) % 1 : 0;
+    const p = ride.phase, w = r.beat ?? 0;
+    Object.assign(f, { t: ride.t, phase: p, power: w, speed: r.speed ?? 40, fold: r.fold ?? 0, stalled: r.stalled ?? 0, above: r.above ?? 60, onSand: r.onSand ?? false, rest: r.onSand ? ride.t : 0,
+      load: r.load ?? 1 + w * (p < 0.5 ? 2.2 : -0.6) * Math.abs(Math.sin(p * 2 * Math.PI)) });
+    f.roll += ((r.roll ?? 0) - f.roll) * (1 - Math.exp(-2.2 * dt)); f.rollRate = ((r.roll ?? 0) - f.roll) * 2.2; f.headingRate = r.turn ?? f.roll * 0.5;
+    poseWings(f, { x: r.x ?? 0, y: r.y ?? 0, beat: w, fold: r.fold ?? 0 }, ride.pose, dt);
+    heron.update(ride.pose, r.speed ?? 40, ride.t, dt);
+    const heave = Math.sin(p * 2 * Math.PI) * w;
+    heron.group.position.y = -0.14 * heave; heron.group.rotation.set(0.02 * heave, 0, -f.roll, "YXZ");
+  }
+}
+
 const q = new URLSearchParams(location.search);
 const read = <T>(k: string): T | undefined => (q.has(k) ? JSON.parse(q.get(k) as string) as T : undefined);
-Object.assign(window, { shoot, staged, measure, heron, buildMs });
+Object.assign(window, { live, shoot, staged, measure, heron, buildMs });
 shoot([{ pose: read("pose"), cam: read("cam"), mode: (q.get("mode") as Shot["mode"]) ?? "full", t: read("t"), ground: read("ground") }], 1, Number(q.get("w") ?? 960), Number(q.get("h") ?? 540));
 Object.assign(window, { __ready: true });

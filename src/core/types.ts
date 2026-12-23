@@ -53,4 +53,8 @@ export interface Pose {
   shiver: number;
   /** How strained the wings are, 0 to 1. */
   strain: number;
+  /** Where the head looks, measured from the body: right, up, and right side down are positive. */
+  headYaw: number; headPitch: number; headRoll: number;
+  /** How much of the weight stands on the legs, 0 to 1. */
+  stand: number;
 }

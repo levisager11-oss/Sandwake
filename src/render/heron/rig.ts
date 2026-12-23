@@ -29,17 +29,17 @@ interface Rib {
   bow: number;
   /** Slope where it starts, and how far it curves down to its end: the wing's arch. */
   rise: number; arch: number;
-  /** How far load bends it. */
+  /** How far the full load bends it from root to tip (radians). */
   give: number;
 }
 
 export const PLAN: readonly Rib[] = [
-  { length: 2.25, open: 97 * DEG, shut: 98 * DEG, bow: 0, rise: 0.15, arch: 0.44, give: 0.14 },
-  { length: 2.5, open: 89 * DEG, shut: 96 * DEG, bow: 0, rise: 0.17, arch: 0.46, give: 0.16 },
-  { length: 2.8, open: 68 * DEG, shut: 95 * DEG, bow: 7 * DEG, rise: 0.1, arch: 0.42, give: 0.22 },
-  { length: 3.2, open: 44 * DEG, shut: 96.5 * DEG, bow: 12 * DEG, rise: 0.05, arch: 0.34, give: 0.26 },
-  { length: 3.62, open: 20 * DEG, shut: 98 * DEG, bow: 17 * DEG, rise: 0.02, arch: 0.27, give: 0.29 },
-  { length: 3.84, open: 0 * DEG, shut: 99.5 * DEG, bow: 24 * DEG, rise: 0, arch: 0.22, give: 0.28 },
+  { length: 2.25, open: 97 * DEG, shut: 98 * DEG, bow: 0, rise: 0.15, arch: 0.44, give: 0.18 },
+  { length: 2.5, open: 89 * DEG, shut: 96 * DEG, bow: 0, rise: 0.17, arch: 0.46, give: 0.22 },
+  { length: 2.8, open: 68 * DEG, shut: 95 * DEG, bow: 7 * DEG, rise: 0.1, arch: 0.42, give: 0.32 },
+  { length: 3.2, open: 44 * DEG, shut: 96.5 * DEG, bow: 12 * DEG, rise: 0.05, arch: 0.34, give: 0.4 },
+  { length: 3.62, open: 20 * DEG, shut: 98 * DEG, bow: 17 * DEG, rise: 0.02, arch: 0.27, give: 0.46 },
+  { length: 3.84, open: 0 * DEG, shut: 99.5 * DEG, bow: 24 * DEG, rise: 0, arch: 0.22, give: 0.45 },
 ];
 
 /** Radius of a rib at its root (m): the leading finger carries the most. */
@@ -72,10 +72,13 @@ export function createRig(): WingRig {
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 const clamp = (x: number, a: number, b: number): number => x < a ? a : x > b ? b : x;
 
-/** Puts every joint of the wing where the pose wants it. */
-export function solve(rig: WingRig, p: WingSide, shiver: number, t: number, phase: number): void {
+/**
+ * Puts every joint of the wing where the pose wants it. `soft` brings the bending of the ribs and
+ * the hand with their own weight; without it both follow the pose at once.
+ */
+export function solve(rig: WingRig, p: WingSide, shiver: number, t: number, phase: number, soft: { ribs: ArrayLike<number>; hand: number } | null = null): void {
   const f = clamp(p.fold, 0, 1), e = 1 - f;
-  const { arm, fore, hand, inner, middle, outer, ribs } = rig;
+  const { arm, fore, hand, inner, middle, outer, ribs } = rig, tips = soft ? soft.hand : p.hand;
 
   // Folded, the wing lies on the flank like a roof, and what turns the open wing hardly moves it:
   // otherwise a folded wing would swing through the body.
@@ -91,19 +94,19 @@ export function solve(rig: WingRig, p: WingSide, shiver: number, t: number, phas
 
   copy(middle, inner);
   middle[9] = arm[9] + arm[0] * ARM; middle[10] = arm[10] + arm[1] * ARM; middle[11] = arm[11] + arm[2] * ARM;
-  lift(middle, (-0.21 + p.hand * 0.28) * e);
+  lift(middle, (-0.21 + tips * 0.28) * e);
   copy(fore, middle);
   back(fore, mix(-18 * DEG, -76 * DEG, f));
 
   copy(outer, middle);
   outer[9] = fore[9] + fore[0] * FOREARM; outer[10] = fore[10] + fore[1] * FOREARM; outer[11] = fore[11] + fore[2] * FOREARM;
-  lift(outer, (-0.24 + p.hand * 0.72) * e);
+  lift(outer, (-0.24 + tips * 0.72) * e);
   copy(hand, outer);
   back(hand, mix(4 * DEG, 88 * DEG, f));
 
   const load = clamp(p.billow, -1.3, 1.6) * (0.35 + 0.65 * e);
   for (let r = 0; r < RIBS; r++) {
-    const rib = PLAN[r], row = ribs[r], first = row[0];
+    const rib = PLAN[r], row = ribs[r], first = row[0], flex = soft ? soft.ribs[r] : load * rib.give;
     if (r === 0) copy(first, middle);
     else if (r === 1) {
       copy(first, middle);
@@ -117,7 +120,7 @@ export function solve(rig: WingRig, p: WingSide, shiver: number, t: number, phas
       for (let i = 0; i < 9; i++) first[i] = outer[i];
     }
     back(first, mix(rib.open, rib.shut, f));
-    lift(first, rib.rise * (1 - 0.6 * f) + load * rib.give * 0.12);
+    lift(first, rib.rise * (1 - 0.6 * f) + flex * 0.12);
 
     const n = NODES - 1, step = rib.length / n;
     const bow = rib.bow * (1 - 0.8 * f) / n;
@@ -125,7 +128,7 @@ export function solve(rig: WingRig, p: WingSide, shiver: number, t: number, phas
       const f1 = copy(row[j], row[j - 1]);
       const s = j / n;
       // Load bends the thin outer half most; shivering runs out along the rib as a wave.
-      const bend = -rib.arch * (0.5 + s) * (1 - 0.65 * f) + load * rib.give * 2.2 * s
+      const bend = -rib.arch * (0.5 + s) * (1 - 0.65 * f) + flex * 2 * s
         + shiver * 0.5 * s * Math.sin(t * 57 + r * 2.1 - s * 4 + phase);
       back(f1, bow * (0.6 + 0.8 * s));
       lift(f1, bend / n);

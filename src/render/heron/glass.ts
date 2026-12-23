@@ -3,7 +3,7 @@
 import { MeshStandardMaterial } from "three";
 
 export function glassMaterial(): MeshStandardMaterial {
-  const m = new MeshStandardMaterial({ color: 0x1c2421, roughness: 0.07, metalness: 0, transparent: true, opacity: 0.2, depthWrite: false, premultipliedAlpha: true });
+  const m = new MeshStandardMaterial({ color: 0x1c2421, roughness: 0.055, metalness: 0, transparent: true, opacity: 0.2, depthWrite: false, premultipliedAlpha: true });
   m.defines = { USE_UV: "" };
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader
@@ -17,7 +17,7 @@ export function glassMaterial(): MeshStandardMaterial {
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix( roughness, 0.8, haze );")
       .replace("#include <opaque_fragment>", /* glsl */`
         // Reflections lie on top of what is seen through the pane and are not thinned out with it.
-        vec3 shine = totalSpecular * 1.7;
+        vec3 shine = totalSpecular * 3.2;
         diffuseColor.a = saturate( diffuseColor.a + max( shine.r, max( shine.g, shine.b ) ) * 0.35 );
         gl_FragColor = vec4( totalDiffuse + shine / max( diffuseColor.a, 0.05 ), diffuseColor.a );
       `);

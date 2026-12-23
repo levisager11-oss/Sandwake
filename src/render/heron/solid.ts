@@ -29,8 +29,8 @@ export class Solid {
   cell: Cell = { u: 0, v: 0, w: 1, h: 1, metres: 1 };
   /** Where parts are placed, in the joint's space. */
   readonly at: Frame = frame();
-  /** Along a part that bends: which joint and the next one's share, for a distance x. */
-  bend: ((x: number) => { bone: number; next: number }) | null = null;
+  /** For parts that bend: which joint a place (x, z) hangs on, and the next joint's share of it. */
+  bend: ((x: number, z: number) => { bone: number; next: number }) | null = null;
   private slip = 0;
 
   get triangles(): number { return this.index.length / 3; }
@@ -40,7 +40,7 @@ export class Solid {
   home(): this { place(this.at, 0, 0, 0); return this; }
 
   /** Adds a point given in the part's own space. */
-  point(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, shade = 1): number {
+  point(x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, shade = 1, worn = 0): number {
     const m = this.at, side = this.mirror ? -1 : 1;
     const px = m[0] * x + m[3] * y + m[6] * z + m[9];
     this.pos.push(px * side, m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]);
@@ -49,9 +49,9 @@ export class Solid {
     this.nor.push((m[0] * nx + m[3] * ny + m[6] * nz) * side, m[1] * nx + m[4] * ny + m[7] * nz, m[2] * nx + m[5] * ny + m[8] * nz);
     this.uvs.push(u, v);
     const t = Math.round(255 * Math.min(1, Math.max(0, this.shade * shade)));
-    this.tone.push(t, t, t);
+    this.tone.push(t, Math.round(255 * Math.min(1, Math.max(0, worn))), 0);
     if (this.bend) {
-      const b = this.bend(px);
+      const b = this.bend(px, m[2] * x + m[5] * y + m[8] * z + m[11]);
       this.bones.push(b.bone, b.bone + 1, 0, 0);
       this.weights.push(1 - b.next, b.next, 0, 0);
     } else {
@@ -96,7 +96,14 @@ export class Solid {
       const l = Math.hypot(dx, dr) || 1;
       slope.push([-dr / l, dx / l]);
     }
-    const ring = (s: Stop, along: number, out: number): number => {
+    // An edge is worn where the outline turns outwards sharply, or ends in a lid.
+    const proud = stops.map((s, i) => {
+      if (flat) return 0.42;
+      if (i === 0 || i === n - 1) return caps && s.r > 0.008 ? 1 : 0;
+      const a = slope[i - 1], b = slope[i];
+      return a[0] * b[0] + a[1] * b[1] < CREASE && a[1] * b[0] - a[0] * b[1] > 0 ? 1 : 0;
+    });
+    const ring = (s: Stop, along: number, out: number, worn: number): number => {
       let start = -1;
       const q = s.q ?? s.r, most = Math.max(s.r, q);
       // An oval's normal leans towards its flat side.
@@ -109,7 +116,7 @@ export class Solid {
           const c = Math.cos(a), d = Math.sin(a);
           const [u, v] = uv((s.x - first.x) / span, k / sides);
           const id = this.point(s.x, (s.y ?? 0) + c * s.r, (s.z ?? 0) + d * q,
-            along, out * Math.cos(na) * wide, out * Math.sin(na) * high, u, v);
+            along, out * Math.cos(na) * wide, out * Math.sin(na) * high, u, v, 1, worn);
           if (start < 0) start = id;
         }
       }
@@ -120,10 +127,21 @@ export class Solid {
       let a0 = ax, o0 = ay, a1 = ax, o1 = ay;
       if (i > 0) { const p = slope[i - 1]; if (p[0] * ax + p[1] * ay > CREASE) { a0 += p[0]; o0 += p[1]; } }
       if (i < n - 2) { const p = slope[i + 1]; if (p[0] * ax + p[1] * ay > CREASE) { a1 += p[0]; o1 += p[1]; } }
-      const p = ring(stops[i], a0, o0), q = ring(stops[i + 1], a1, o1);
-      for (let k = 0; k < sides; k++) {
-        const j = flat ? k * 2 + 1 : k, j2 = j + 1;
-        this.quad(p + j, p + j2, q + j2, q + j);
+      // On long stretches the wear ends a finger's breadth from the edge.
+      const A = stops[i], B = stops[i + 1], reach = 0.035 / Math.hypot(B.x - A.x, B.r - A.r), wa = proud[i], wb = proud[i + 1];
+      const cuts = [0];
+      if (!flat && reach < 0.35) { if (wa) cuts.push(reach); if (wb) cuts.push(1 - reach); }
+      cuts.push(1);
+      let p = -1;
+      for (const t of cuts) {
+        const h = 1 - t, l = Math.hypot(a0 * h + a1 * t, o0 * h + o1 * t);
+        const at: Stop = t === 0 ? A : t === 1 ? B : { x: A.x * h + B.x * t, r: A.r * h + B.r * t, q: (A.q ?? A.r) * h + (B.q ?? B.r) * t, y: (A.y ?? 0) * h + (B.y ?? 0) * t, z: (A.z ?? 0) * h + (B.z ?? 0) * t };
+        const q = ring(at, (a0 * h + a1 * t) / l, (o0 * h + o1 * t) / l, t === 0 ? wa : t === 1 ? wb : cuts.length > 2 ? 0 : wa * h + wb * t);
+        if (p >= 0) for (let k = 0; k < sides; k++) {
+          const j = flat ? k * 2 + 1 : k, j2 = j + 1;
+          this.quad(p + j, p + j2, q + j2, q + j);
+        }
+        p = q;
       }
     }
     if (caps) {
@@ -141,7 +159,7 @@ export class Solid {
     for (let k = 0; k <= sides; k++) {
       const a = (k / sides) * Math.PI * 2 + turn, c = Math.cos(a), d = Math.sin(a);
       const [u, v] = uv(0.5 + c * 0.2, 0.5 + d * 0.2);
-      const id = this.point(s.x, (s.y ?? 0) + c * s.r, (s.z ?? 0) + d * q, way, 0, 0, u, v);
+      const id = this.point(s.x, (s.y ?? 0) + c * s.r, (s.z ?? 0) + d * q, way, 0, 0, u, v, 1, 0.55);
       if (prev >= 0) { if (way > 0) this.tri(mid, prev, id); else this.tri(mid, id, prev); }
       prev = id;
     }
@@ -170,9 +188,9 @@ export class Solid {
       const flat: number[] = [], rim: number[] = [], low: number[] = [];
       inset.forEach((p, i) => {
         const [u, v] = at(outline[i]);
-        flat.push(this.point(p.x - p.nx * bevel, y + half * way, p.z - p.nz * bevel, 0, way, 0, u, v));
-        rim.push(this.point(p.x, y + (half - bevel) * way, p.z, p.nx, 0.7 * way, p.nz, u, v));
-        low.push(this.point(p.x, y, p.z, p.nx, 0, p.nz, u, v, 0.8));
+        flat.push(this.point(p.x - p.nx * bevel, y + half * way, p.z - p.nz * bevel, 0, way, 0, u, v, 1, 0.8));
+        rim.push(this.point(p.x, y + (half - bevel) * way, p.z, p.nx, 0.7 * way, p.nz, u, v, 1, 1));
+        low.push(this.point(p.x, y, p.z, p.nx, 0, p.nz, u, v, 0.8, 0.3));
       });
       for (let i = 0; i < n; i++) {
         const k = (i + 1) % n;
@@ -198,7 +216,7 @@ export class Solid {
 
   /** A curved sheet from a grid of points, with normals from its neighbours. `flip` turns it over. */
   sheet(nu: number, nv: number, at: (i: number, j: number, out: number[]) => void,
-    uv: (i: number, j: number) => [number, number], flip = false, shade?: (i: number, j: number) => number): this {
+    uv: (i: number, j: number) => [number, number], flip = false, shade?: (i: number, j: number) => number, worn?: (i: number, j: number) => number): this {
     const grid = new Float64Array((nu + 1) * (nv + 1) * 3), p = [0, 0, 0];
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
       at(i, j, p);
@@ -212,7 +230,7 @@ export class Solid {
       const bx = g(i, j1, 0) - g(i, j0, 0), by = g(i, j1, 1) - g(i, j0, 1), bz = g(i, j1, 2) - g(i, j0, 2);
       const [u, v] = uv(i, j);
       this.point(g(i, j, 0), g(i, j, 1), g(i, j, 2),
-        way * (ay * bz - az * by), way * (az * bx - ax * bz), way * (ax * by - ay * bx), u, v, shade ? shade(i, j) : 1);
+        way * (ay * bz - az * by), way * (az * bx - ax * bz), way * (ax * by - ay * bx), u, v, shade ? shade(i, j) : 1, worn ? worn(i, j) : 0);
     }
     for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
       const a = base + j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1;
