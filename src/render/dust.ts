@@ -20,7 +20,7 @@ uniform vec3 uSunDir, uSun, uSky, uBounce;
 vec3 dustLight(vec3 toEye) {
   float c = dot(-toEye, uSunDir);
   float ahead = 0.2 / pow(max(1.36 - 1.2 * c, 0.05), 1.5) + 0.62;
-  return vec3(0.95, 0.76, 0.56) * (uSun * ahead * 0.32 + uSky * 0.45 + uBounce * 0.45);
+  return vec3(0.9, 0.79, 0.66) * (uSun * ahead * 0.32 + uSky * 0.45 + uBounce * 0.45);
 }`;
 const OUT = /* glsl */ `
 #include <tonemapping_fragment>

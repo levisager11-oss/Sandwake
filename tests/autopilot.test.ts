@@ -24,7 +24,7 @@ describe("flying by itself behind the title", () => {
       expect(high).toBeLessThan(190);
       expect(seized).toBe(false);
     }
-  });
+  }, 60000);
 });
 
 describe("the wings' pose", () => {

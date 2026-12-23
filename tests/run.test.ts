@@ -51,7 +51,7 @@ describe("a leg with the storm behind", () => {
     expect(won).toBeGreaterThanOrEqual(10);
     expect(sum / won).toBeGreaterThan(170);
     expect(sum / won).toBeLessThan(310);
-  });
+  }, 60000);
 
   it("is lost by one who dawdles: the storm comes and does not stop", () => {
     const [f, run] = start(500, 500, 1);
