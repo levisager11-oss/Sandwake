@@ -96,9 +96,14 @@ export function createInput(el: HTMLElement): Input {
   addEventListener("blur", clear, opts);
   document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, opts);
 
+  let padsAllowed = true;
   function pad(): boolean {
     let used = false;
-    for (const p of navigator.getGamepads?.() ?? []) {
+    if (!padsAllowed) return false;
+    let pads: (Gamepad | null)[] = [];
+    // Inside a frame that may not see gamepads the question itself is an error: ask once, then never again.
+    try { pads = navigator.getGamepads?.() ?? []; } catch { padsAllowed = false; }
+    for (const p of pads) {
       if (!p || !p.connected || p.mapping !== "standard") continue;
       const x = curve(p.axes[0] ?? 0), y = curve(-(p.axes[1] ?? 0));
       const beat = Math.max(p.buttons[7]?.value ?? 0, p.buttons[0]?.value ?? 0), fold = Math.max(p.buttons[6]?.value ?? 0, p.buttons[1]?.value ?? 0);
