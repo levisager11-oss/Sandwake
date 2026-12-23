@@ -76,7 +76,7 @@ export type LandscapeStage = Stage & {
   setQuality(level: Quality): void;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
-  warm(): Promise<void>;
+  warm(report?: (share: number) => void): Promise<void>;
   /** Largest difference between the drawn ground of a ring and `height` (m). Slow, for checking. */
   check(ring: number): { worst: number; mean: number };
 };
@@ -197,9 +197,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    async warm() {
+    async warm(report = () => {}) {
       warming = true;
-      try { await prepare(); } finally { warming = false; }
+      try { await prepare(report); } finally { warming = false; }
     },
     check(ring) {
       const held = ground.map.rings[ring], got = ground.heights(ring), c = 2 ** ring / 2, n = Math.sqrt(got.length);
@@ -218,13 +218,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       renderer.dispose();
     },
   };
-  async function prepare(): Promise<void> {
+  async function prepare(report: (share: number) => void): Promise<void> {
     // The shaders first, side by side where the browser can, so that the loading screen keeps moving.
     renderer.setRenderTarget(post.target);
     try { await renderer.compileAsync(scene, camera); } catch { /* they are built with the first picture then */ }
     renderer.setRenderTarget(null);
+    report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-    for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); await breathe(); }
+    for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }
     if (options.quality !== undefined || options.pace === false) return;
 
     // How long does a picture really take? Reading one pixel back waits for the graphics card.
@@ -242,6 +243,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       return (performance.now() - from) / 4;
     };
     const first = measure();
+    report(0.8);
     // A sharper level only where the one before leaves clear room for it.
     let took = first;
     const next = (to: Quality): number => { stage.setQuality(to); return measure(); };

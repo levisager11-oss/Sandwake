@@ -14,17 +14,16 @@
       #splash { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: linear-gradient(180deg, #dcd5c9, #c4b295); transition: opacity .8s ease; pointer-events: none; }
       #splash.gone { opacity: 0; }
       #splash svg { width: min(60vw, 420px); overflow: visible; fill: none; stroke: #4a2f1c; stroke-width: 2; stroke-linecap: round; }
-      #splash path { stroke-dasharray: 100; animation: drift 1.8s ease-in-out infinite; }
+      #splash path { stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset .7s cubic-bezier(.3, .6, .3, 1); }
+      #splash .bed { opacity: .18; stroke-dashoffset: 0; }
       #splash p { position: absolute; margin: 0; max-width: 26em; padding: 0 24px; text-align: center; color: #3a2414; font: 18px/1.4 Federo, Georgia, serif; }
       #splash.failed svg { display: none; }
-      @keyframes drift { from { stroke-dashoffset: 100; } 55%, to { stroke-dashoffset: -100; } }
-      @media (prefers-reduced-motion: reduce) { #splash path { animation: none; stroke-dasharray: none; } }
     </style>
   </head>
   <body>
     <canvas id="stage"></canvas>
     <div id="ui"></div>
-    <div id="splash"><svg viewBox="0 0 400 60" aria-hidden="true"><path pathLength="100" d="M0 48 C90 46 150 10 226 8 C246 22 270 46 400 50" /></svg><p></p></div>
+    <div id="splash"><svg viewBox="0 0 400 60" aria-hidden="true"><path pathLength="100" d="M0 48 C90 46 150 10 226 8 C246 22 270 46 400 50" /><path class="bed" pathLength="100" d="M0 48 C90 46 150 10 226 8 C246 22 270 46 400 50" /></svg><p></p></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

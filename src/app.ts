@@ -13,6 +13,7 @@ import { paleAt, sunAt } from "./render/light";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
 import { createStorm } from "./render/storm";
+import { createTrails } from "./render/trails";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
 import { load, save } from "./ui/settings";
@@ -53,10 +54,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
-  const heron = createHeron(), dust = createDust(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
+  const heron = createHeron(), dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
   let storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
-  stage.scene.add(heron.group, dust.group, rocks.group, storm.group);
+  stage.scene.add(heron.group, dust.group, trails.mesh, rocks.group, storm.group);
   stage.caster = heron.group;
   heron.group.rotation.order = "YXZ";
   if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
@@ -205,7 +206,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
-  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, flying: false, landed: false, flash: 0 };
+  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, flying: false, landed: false, flash: 0, rock: 999, rockSide: 0 };
   let level = stage.numbers.quality;
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
@@ -258,6 +259,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside) : 0;
     stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
+    heron.group.updateMatrixWorld();
+    if (dt > 0) trails.update(seen, heron.tips, heron.group, stage.origin, stage.dim, seen.t);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);
     sound.pause(still || !flying);
     const storms = flying && !calm, cs = Math.cos(seen.heading), ss = Math.sin(seen.heading), tx = run.goal.x - seen.x, tz = run.goal.z - seen.z, from = run.storm.heading;
@@ -265,6 +268,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
     around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? (storm as { flash?: number }).flash ?? 0 : 0;
+    around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
       goal.set(run.goal.x - stage.origin.x, run.goal.top + 14, run.goal.z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
@@ -297,14 +301,16 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   return {
     /** Places everything, then gets the graphics card ready behind the loading screen. */
-    async ready() {
+    async ready(report: (share: number) => void = () => {}) {
       frame(0, false);
+      report(0.05);
       await rocks.warm(f.x, f.z, tables);
+      report(0.4);
       // The storm once, close enough to need all of it: its first sight must not stutter, and the
       // device is measured with it.
       const cam = stage.camera.position, x = cam.x + stage.origin.x, z = cam.z + stage.origin.z, h = run.storm.heading;
       storm.update({ x: x - Math.sin(h) * 90, z: z + Math.cos(h) * 90, heading: h }, 90, 0, x, cam.y, z, stage.origin, seen.t, 0);
-      await stage.warm();
+      await stage.warm((share) => report(0.4 + 0.6 * share));
     },
     go, halt, frame, input, stage, ui, settings, sound,
     get flight() { return f; },

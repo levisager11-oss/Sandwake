@@ -11,6 +11,8 @@ export interface Around {
   /** Metres to the landing table, and its side. */
   table: number; tableSide: number;
   flying: boolean; landed: boolean;
+  /** Metres to the nearest rock, and its side. */
+  rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
   flash: number;
 }
@@ -78,17 +80,18 @@ function build(): Rig {
 }
 
 export function createSound(): Sound {
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
-  const puff = (r: Rig, vol: number, from: number, over: number, to: number, len: number, q: number, delay = 0): void => {
+  const puff = (r: Rig, vol: number, from: number, over: number, to: number, len: number, q: number, delay = 0, side = 0): void => {
     const t = r.ctx.currentTime + delay, s = r.ctx.createBufferSource(), f = r.ctx.createBiquadFilter(), g = r.ctx.createGain();
     s.buffer = r.hiss; s.playbackRate.value = 0.9 + Math.random() * 0.25;
     f.type = "bandpass"; f.Q.value = q;
     f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(over, t + len * 0.38); f.frequency.exponentialRampToValueAtTime(to, t + len);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-    s.connect(f).connect(g).connect(r.out); s.start(t, Math.random() * 4, len + 0.05);
+    if (side) { const p = r.ctx.createStereoPanner(); p.pan.value = clamp(side, -1, 1); s.connect(f).connect(g).connect(p).connect(r.out); } else s.connect(f).connect(g).connect(r.out);
+    s.start(t, Math.random() * 4, len + 0.05);
   };
   const thump = (r: Rig, vol: number, from: number, to: number, len: number, delay = 0): void => {
     const t = r.ctx.currentTime + delay, o = r.ctx.createOscillator(), g = r.ctx.createGain();
@@ -155,6 +158,15 @@ export function createSound(): Sound {
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }
       if (gale) to(gale.gain.gain, 3.8 * inside, 0.2);
       if (place) { to(place.gain.gain, 0.5 * smooth(210, 30, around.table), 0.3); to(place.pan.pan, around.tableSide * 0.7, 0.3); }
+      // Rock that goes by close: the air between is squeezed, just when it is nearest.
+      passed -= dt;
+      if (around.rock > lastRock + 0.02 && lastRock < 26 && v > 26 && passed < 0 && around.table > 120) {
+        passed = 0.55;
+        const near = smooth(28, 5, lastRock) * smooth(24, 60, v), len = clamp(24 / v, 0.22, 0.6);
+        puff(r, 1.5 * near, 260, 1500, 340, len, 0.7, 0, around.rockSide * 0.9);
+        puff(r, 0.8 * near, 1500, 3600, 900, len * 0.7, 0.8, 0, around.rockSide * 0.9);
+      }
+      lastRock = around.rock;
       onTable = around.table < 45;
       // Thunder follows the flash as late as it is far away.
       thunder -= dt;

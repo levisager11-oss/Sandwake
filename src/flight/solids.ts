@@ -7,12 +7,13 @@ const at: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 /** Half as wide as the body, and where along the wing it is felt for rock (share of the half span). */
 const BODY = 1.9, WING = 0.86;
 
-/** Harm of the last step, 0 to 1, and how far away the nearest rock is. */
-export interface Touch { harm: number; near: number }
+/** Harm of the last step, 0 to 1, how far away the nearest rock is, and on which side (-1 left, 1 right). */
+export interface Touch { harm: number; near: number; side: number }
 
 export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
   out.harm = 0;
   out.near = nearest(f.x, f.y, f.z, at).d;
+  out.side = -(at.nx * Math.cos(f.heading) + at.nz * Math.sin(f.heading));
   if (f.crashed || out.near > f.spec.span) return out;
   if (at.d < BODY) {
     const into = -(f.vx * at.nx + f.vy * at.ny + f.vz * at.nz), push = BODY - at.d;

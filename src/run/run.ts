@@ -30,7 +30,7 @@ export interface Run {
   /** Metres before the wall, and how deep inside it (0 to 1). */
   ahead: number; inside: number;
   /** How much the helping hand helps, and metres to the nearest rock. */
-  helped: number; rock: number;
+  helped: number; rock: number; rockSide: number;
   /** Seconds in the air, and seconds caught in the storm. */
   time: number; caught: number;
   end: End | null;
@@ -64,7 +64,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, helped: 0, rock: 999, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0,
+    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0,
     world: {
       ground(x, z) {
         let y = height(x, z);
@@ -102,7 +102,7 @@ function islandsAt(x: number, z: number): typeof here {
   return here;
 }
 
-const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999, side: 0 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 /** One step of flight, storm, rock and score. `hands` is left as it is. */
@@ -127,7 +127,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   const first = f.events.length;
   step(f, mine, run.world, dt);
   touchRock(f, (x, y, z, o) => nearest(x, y, z, o, tables), touch);
-  run.rock = touch.near;
+  run.rock = touch.near; run.rockSide = touch.side;
   if (touch.harm > 0) { run.hull -= touch.harm; spoil(run.score); }
 
   const left = Math.hypot(goal.x - f.x, goal.z - f.z), nearer = Math.max(0, run.least - left);
