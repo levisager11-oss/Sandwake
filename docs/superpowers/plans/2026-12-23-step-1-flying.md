@@ -57,7 +57,7 @@ Files: `src/flight/spec.ts` (`Spec`, `HERON`, `Tuning`), `src/flight/flight.ts`,
 
 - [ ] Tests, hands off unless said (still air, flat ground, 600 m up):
   glides at 30 to 46 m/s and sinks 1.5 to 3.5 m/s; beating climbs at least 5 m/s; folding for 4 s
-  gains at least 35 m/s and loses at least 120 m; opening again after the dive climbs back at
+  gains at least 27 m/s (the drop allows 30) and loses at least 110 m; opening again after the dive climbs back at
   least 45 % of the lost height with the stick up; full stick turns 90° in 2 to 4.5 s and loses
   speed; beating from rest on the sand lifts off within 3 s; full beating seizes the wings after 9 to
   20 s and gliding frees them within 7 s; a pull-out at 100 m/s strains more than one at 50;

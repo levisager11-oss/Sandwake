@@ -1,0 +1,122 @@
+// Everything the pilot can hold: a phone, a mouse, a keyboard, a gamepad. Whatever was used last steers.
+import type { Controls } from "../core/types";
+import { createTouch, curve, type Touch } from "./stick";
+
+export type Source = "touch" | "mouse" | "keys" | "pad";
+export interface Input {
+  readonly controls: Controls;
+  readonly source: Source;
+  readonly touch: Touch;
+  /** Where the mouse points, -1 to 1 from the middle, for its mark. */
+  readonly pointer: { x: number; y: number; on: boolean };
+  /** Nose down when pulling up, for those who learned it that way. */
+  invert: boolean;
+  /** Something was used for the first time or again after a pause. */
+  onUse: ((s: Source) => void) | null;
+  update(dt: number): void;
+  /** Lets go of everything. */
+  clear(): void;
+  dispose(): void;
+}
+
+const LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], UP = ["ArrowUp", "KeyW"], DOWN = ["ArrowDown", "KeyS"];
+const BEAT = ["Space"], FOLD = ["ShiftLeft", "ShiftRight", "KeyC"];
+const OURS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, ...BEAT, ...FOLD]);
+
+export function createInput(el: HTMLElement): Input {
+  const controls: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+  const touch = createTouch();
+  const held = new Set<string>();
+  const pointer = { x: 0, y: 0, on: false };
+  let source: Source = matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
+  let buttons = 0, kx = 0, ky = 0;
+  const off = new AbortController();
+  const opts = { signal: off.signal } as const;
+
+  const use = (s: Source): void => { source = s; input.onUse?.(s); };
+  const any = (list: string[]): number => list.some((k) => held.has(k)) ? 1 : 0;
+
+  el.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); use("mouse"); }
+    else {
+      const r = el.getBoundingClientRect();
+      touch.down(e.pointerId, e.clientX - r.left, e.clientY - r.top, r.width);
+      use("touch");
+    }
+    try { el.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
+  }, opts);
+  el.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); if (source !== "mouse" && Math.hypot(e.movementX, e.movementY) > 2) use("mouse"); }
+    else {
+      const r = el.getBoundingClientRect();
+      for (const m of e.getCoalescedEvents?.() ?? []) touch.move(e.pointerId, m.clientX - r.left, m.clientY - r.top);
+      touch.move(e.pointerId, e.clientX - r.left, e.clientY - r.top);
+    }
+  }, opts);
+  const lift = (e: PointerEvent): void => { if (e.pointerType === "mouse") buttons = e.type === "pointerup" ? e.buttons : 0; else touch.up(e.pointerId); };
+  el.addEventListener("pointerup", lift, opts);
+  el.addEventListener("pointercancel", lift, opts);
+  el.addEventListener("lostpointercapture", lift, opts);
+  el.addEventListener("contextmenu", (e) => e.preventDefault(), opts);
+
+  function point(e: PointerEvent): void {
+    const r = el.getBoundingClientRect(), half = Math.min(r.width, r.height) * 0.42;
+    pointer.x = Math.max(-1, Math.min(1, (e.clientX - r.left - r.width / 2) / half));
+    pointer.y = Math.max(-1, Math.min(1, -(e.clientY - r.top - r.height / 2) / half));
+    pointer.on = true;
+  }
+  document.documentElement.addEventListener("mouseleave", () => { pointer.on = false; }, opts);
+
+  addEventListener("keydown", (e) => {
+    if (!OURS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.target instanceof HTMLInputElement) return;
+    e.preventDefault();
+    if (!e.repeat) { held.add(e.code); use("keys"); }
+  }, opts);
+  addEventListener("keyup", (e) => { held.delete(e.code); }, opts);
+  const clear = (): void => {
+    held.clear(); buttons = 0; touch.clear(); kx = ky = 0;
+    controls.x = controls.y = controls.beat = controls.fold = 0;
+  };
+  // A call, another tab, another window: nobody holds anything any more.
+  addEventListener("blur", clear, opts);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, opts);
+
+  function pad(): boolean {
+    let used = false;
+    for (const p of navigator.getGamepads?.() ?? []) {
+      if (!p || !p.connected || p.mapping !== "standard") continue;
+      const x = curve(p.axes[0] ?? 0), y = curve(-(p.axes[1] ?? 0));
+      const beat = Math.max(p.buttons[7]?.value ?? 0, p.buttons[0]?.value ?? 0), fold = Math.max(p.buttons[6]?.value ?? 0, p.buttons[1]?.value ?? 0);
+      if (x || y || beat > 0.1 || fold > 0.1) { if (source !== "pad") use("pad"); used = true; }
+      if (source === "pad") { controls.x = x; controls.y = y; controls.beat = fold > 0.35 ? 0 : beat > 0.1 ? beat : 0; controls.fold = fold > 0.35 ? 1 : 0; return true; }
+    }
+    return used;
+  }
+
+  const input: Input = {
+    controls, touch, pointer, invert: false, onUse: null,
+    get source() { return source; },
+    update(dt) {
+      if (pad()) { /* done */ }
+      else if (source === "touch") Object.assign(controls, touch.controls);
+      else {
+        // Keys are on or off: ease them in, so that a tap is a small correction.
+        const tx = any(RIGHT) - any(LEFT), ty = any(UP) - any(DOWN);
+        const go = (v: number, to: number): number => { const r = (to === 0 || to * v < 0 ? 7 : 3.4) * dt; return v < to ? Math.min(to, v + r) : Math.max(to, v - r); };
+        kx = go(kx, tx); ky = go(ky, ty);
+        const keysTurn = tx || ty || Math.abs(kx) > 0.01 || Math.abs(ky) > 0.01;
+        const mouse = source === "mouse" && pointer.on;
+        controls.x = keysTurn ? kx : mouse ? curve(pointer.x) : 0;
+        controls.y = keysTurn ? ky : mouse ? curve(pointer.y) : 0;
+        controls.fold = any(FOLD) || buttons & 2 ? 1 : 0;
+        controls.beat = !controls.fold && (any(BEAT) || buttons & 1) ? 1 : 0;
+      }
+      if (input.invert) controls.y = -controls.y;
+    },
+    clear,
+    dispose() { off.abort(); },
+  };
+  return input;
+}

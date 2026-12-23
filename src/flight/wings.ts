@@ -1,0 +1,68 @@
+// From the state of a flight to how its wings, tail and legs are held.
+import type { Controls, Pose, WingSide } from "../core/types";
+import type { Flight } from "./flight";
+
+const side = (): WingSide => ({ flap: 0.1, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0.4 });
+export const newPose = (): Pose => ({
+  left: side(), right: side(), tailSpread: 0.3, tailPitch: 0, tailRoll: 0, legs: 0, phase: 0, power: 0, shiver: 0, strain: 0,
+});
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const near = (v: number, to: number, rate: number, dt: number): number => v + (to - v) * (1 - Math.exp(-rate * dt));
+
+/** Top and bottom of a full wingbeat at the shoulder (radians). */
+const TOP = 0.74, BOTTOM = -0.42;
+
+/**
+ * Where the arm stands in a wingbeat, 1 at the top and -1 at the bottom. The stroke down is
+ * quick at its start and presses on to the end; the lift takes its time.
+ */
+export function beatAt(phase: number): number {
+  const p = phase < 0.5 ? Math.pow(phase * 2, 0.88) * 0.5 : 0.5 + Math.pow((phase - 0.5) * 2, 1.08) * 0.5;
+  return Math.cos(p * 2 * Math.PI);
+}
+
+/** Moves `pose` on to fit the flight. Called once a picture; `hands` moves tail and wingtips at once. */
+export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): Pose {
+  const w = f.power, F = f.fold, up = f.phase >= 0.5;
+  const lift = up ? Math.sin((f.phase - 0.5) * 2 * Math.PI) : 0;      // 0 to 1 to 0 on the way up
+  const press = up ? 0 : Math.sin(f.phase * 2 * Math.PI);             // the same on the way down
+  const load = clamp(f.load, -1.5, 6);
+
+  // Resting on the sand the wings come in after a moment, like those of a sitting bird.
+  const rest = f.onSand ? smooth(0.6, 2.2, f.rest) * (1 - w) * 0.86 : 0;
+  const closed = Math.max(F, rest);
+
+  const glide = 0.1 + 0.035 * load + 0.05 * f.stalled;
+  const beat = (TOP + BOTTOM) / 2 + (TOP - BOTTOM) / 2 * beatAt(f.phase);
+  const reach = 0.35 + 0.65 * w;
+  const flap = glide + (beat - glide) * w * reach;
+
+  const lean = clamp(hands.x, -1, 1) * (1 - closed), turn = clamp(f.rollRate, -2, 2);
+  const one = (s: WingSide, sign: number): void => {
+    // sign: +1 for the wing that has to rise when leaning this way.
+    const give = sign * (0.09 * lean + 0.03 * turn);
+    s.flap = near(s.flap, (flap + give) * (1 - closed) - 0.06 * closed, 40, dt);
+    s.sweep = near(s.sweep, (-0.07 + 0.13 * lift * w - 0.12 * press * w + 0.0022 * clamp(f.speed - 40, 0, 60) - 0.1 * f.stalled) * (1 - closed), 18, dt);
+    s.twist = near(s.twist, (0.03 * load - 0.24 * press * w + 0.26 * lift * w + sign * 0.16 * lean + 0.22 * f.stalled) * (1 - closed), 24, dt);
+    s.fold = near(s.fold, clamp(closed + (0.36 * lift * w + 0.1 * smooth(50, 105, f.speed) + sign * -0.07 * Math.max(0, -sign * lean)) * (1 - closed), 0, 1), 30, dt);
+    s.hand = near(s.hand, (0.05 + 0.05 * load + 0.24 * press * w - 0.42 * lift * w + 0.1 * smooth(12, 0, f.above) * (f.onSand ? 0 : 1)) * (1 - closed), 26, dt);
+    s.billow = near(s.billow, (clamp(0.28 + 0.16 * load, -0.5, 1) * (1 - w) + (0.95 * press - 0.45 * lift + 0.1) * w) * (1 - closed), 22, dt);
+  };
+  one(pose.left, 1);
+  one(pose.right, -1);
+
+  const slow = 1 - smooth(16, 34, f.speed);
+  pose.tailSpread = near(pose.tailSpread, clamp(0.28 + 0.6 * slow + 0.3 * Math.max(0, hands.y) + 0.25 * Math.abs(lean) - 0.3 * F, 0, 1) * (1 - 0.8 * rest), 7, dt);
+  pose.tailPitch = near(pose.tailPitch, clamp(0.36 * hands.y - 0.05 * press * w + 0.2 * slow * (f.onSand ? 0 : 1), -0.6, 0.6), 9, dt);
+  pose.tailRoll = near(pose.tailRoll, 0.42 * lean, 8, dt);
+  // The legs come out for the sand, and stay in when it is only a low pass at speed.
+  const land = f.onSand ? 1 : smooth(12, 5, f.above) * (1 - smooth(27, 36, f.speed)) * (1 - F);
+  pose.legs = near(pose.legs, land, land > pose.legs ? 6 : 3.5, dt);
+  pose.phase = f.phase;
+  pose.power = w;
+  pose.strain = f.strain;
+  pose.shiver = near(pose.shiver, clamp(0.75 * f.stalled + (f.seized ? 0.5 : 0) + 0.4 * smooth(0.75, 1, f.strain) + 0.7 * smooth(80, 125, f.speed) + 0.35 * smooth(3.5, 6, load), 0, 1), 10, dt);
+  return pose;
+}
