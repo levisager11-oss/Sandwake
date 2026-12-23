@@ -7,6 +7,7 @@
 // is just below the horizon and the moon still too weak to matter, so nobody sees it happen.
 import { Color, DirectionalLight, HalfFloatType, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix3, Object3D, Sphere, Box3, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget, type IUniform, type Scene, type WebGLRenderer } from "three";
 import type { Light } from "./api";
+import type { Blockers } from "./blockers";
 import { drawInto, fill } from "./passes";
 import { createSky, HAZE_GLSL, type Sky } from "./sky";
 import { height } from "../world/dunes";
@@ -112,9 +113,14 @@ export interface Lighting {
   lamp: DirectionalLight;
   /** Angle of the sun in the ground's plane, and the slope at which one looks up to it. */
   angle: number;
+  rise: number;
+  /** How the slope changes with the angle. */
+  climb: number;
   update(hour: number): void;
   /** Turns the lamp and its shadow to the caster. `origin` belongs to the scene. */
-  follow(caster: Object3D | null, origin: { x: number; z: number }): void;
+  follow(caster: Object3D | null, origin: { x: number; z: number }, blockers: Blockers, dt: number): void;
+  /** Share of the lamp's light (0 to 1) that reaches a place in the world past dunes and rocks. */
+  reaches(x: number, y: number, z: number, blockers: Blockers): number;
   /** After a picture: prepares the caster's shadow for the next one. */
   after(): void;
   lost(): void;
@@ -125,7 +131,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
   const sky = createSky();
   const light: Light = { dir: new Vector3(0, 1, 0), sun: new Color(), sky: new Color(), bounce: new Color() };
   const v = (): Vector3 => new Vector3();
-  const sunDir = new Vector3(0, 1, 0), pale = v(), red = v(), byMoon = [0, 0, 0];
+  const sunDir = new Vector3(0, 1, 0), pale = v(), red = v(), ahead = v(), byMoon = [0, 0, 0];
   const uniforms: Record<string, IUniform> = {
     uAir: { value: sky.table }, uSun: { value: sunDir }, uLamp: { value: light.dir }, uMoon: { value: pale }, uRed: { value: red }, uMoonAir: { value: v() }, uNight: { value: 0 }, uTurn: { value: new Matrix3() }, uSunLight: { value: light.sun }, uBounce: { value: light.bounce },
     uSky0: { value: v() }, uSkyX: { value: v() }, uSkyY: { value: v() }, uSkyZ: { value: v() },
@@ -168,12 +174,13 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
 
   const box = new Box3(), ball = new Sphere(), mid = v(), axisX = v(), axisY = v(), axisZ = v();
   const turnX = v(), turnY = v(), turnZ = v();
-  let known: Object3D | null = null, radius = 8, drop = 0, frames = 0, wide = 0.0047, shown = 12, asked = 12;
+  let known: Object3D | null = null, radius = 8, drop = 0, frames = 0, wide = 0.0047, shown = 12, asked = 12, free = 1, lastX = Infinity, lastZ = 0;
 
   const lighting: Lighting = {
-    light, sky, uniforms, lamp, angle: 0,
+    light, sky, uniforms, lamp, angle: 0, rise: 0, climb: 0,
     update(hour) {
-      const waited = sky.waiting, changed = sky.update(sunAt(hour, sunDir), stale);
+      const waited = sky.waiting;
+      sky.update(sunAt(hour, sunDir), stale);
       // After a jump all light waits for the new sky, and then changes in one go. The sky is that of
       // the hour first asked for, even if the hour has moved on since.
       if (sky.waiting) { if (!waited) asked = hour; hour = shown; } else { if (waited) hour = asked; shown = hour; }
@@ -186,7 +193,9 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       const direct = [0, 1, 2].map((c) => night ? strong * MOON_TINT[c] * Math.pow(byMoon[c], 0.4) : sky.sun[c]);
       const flat = Math.hypot(light.dir.x, light.dir.z);
       lighting.angle = Math.atan2(light.dir.z, light.dir.x);
-      uniforms.uSunSlope.value = light.dir.y / Math.max(1e-3, flat);
+      uniforms.uSunSlope.value = lighting.rise = light.dir.y / Math.max(1e-3, flat);
+      const soon = (night ? paleAt : sunAt)(hour + 0.02, ahead), on = Math.atan2(soon.z, soon.x) - lighting.angle, by = Math.abs(on) > Math.PI ? on - Math.sign(on) * 2 * Math.PI : on;
+      lighting.climb = Math.abs(by) > 1e-5 ? (soon.y / Math.max(1e-3, Math.hypot(soon.x, soon.z)) - lighting.rise) / by : 0;
       // The moon is a wide lamp: its shadows are softer.
       wide = night ? 0.024 : 0.0047;
       uniforms.uSunSoft.value = 1.32 * wide / Math.max(0.05, flat * flat);
@@ -201,7 +210,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       const exposure = (0.62 - 0.04 * dark + 0.80 * day + 0.50 * Math.max(0, sunDir.y)) / (bright * 0.42 / PI + 0.00012);
       uniforms.uExposure.value = exposure; uniforms.uNight.value = dark;
       const balance = uniforms.uBalance.value as Vector3;
-      const pull = day > 0 ? 0.72 - 0.27 * day : 0.72 - 0.66 * ease(-0.05, -0.2, sunDir.y);
+      const pull = day > 0 ? 0.72 - 0.54 * day : 0.72 - 0.66 * ease(-0.05, -0.2, sunDir.y);
       const tint = here.map((e) => Math.pow(Math.max(1e-6, bright) / Math.max(1e-6, e), pull));
       balance.set(tint[0], tint[1], tint[2]);
       const k = (c: number): number => exposure * balance.getComponent(c) / PI;
@@ -223,9 +232,19 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
 
       if (stale) for (let m = 0; m < MIRROR_STEPS; m++) reflect(m);
       else if (mirrorStep < MIRROR_STEPS) reflect(mirrorStep);
-      else if (!changed && (seen.angleTo(light.dir) > 0.02 || Math.abs(seenExposure / exposure - 1) > 0.03)) reflect(0);
+      else if (seen.angleTo(light.dir) > 0.02 || Math.abs(seenExposure / exposure - 1) > 0.03) reflect(0);
     },
-    follow(caster, origin) {
+    reaches(x, y, z, blockers) {
+      let free = 1;
+      for (let t = 4; t < 4000; t *= 1.4) {
+        const up = y + light.dir.y * t;
+        if (up > 480) break;
+        free = Math.min(free, 0.5 + (up - height(x + light.dir.x * t, z + light.dir.z * t)) / (t * 0.02 + 2));
+        if (free <= 0) return 0;
+      }
+      return free * blockers.light(x, y, z, lighting.angle, lighting.rise, wide);
+    },
+    follow(caster, origin, blockers, dt) {
       if (caster !== known) {
         known = caster; radius = 6; frames = 0; shape = false;
       }
@@ -247,16 +266,13 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       lamp.position.copy(mid).addScaledVector(light.dir, radius * 2);
       lamp.target.updateMatrixWorld(); lamp.updateMatrixWorld();
 
-      // How much sun reaches the caster itself: look along the ray for a dune that stands in the way.
-      let free = 1, x = mid.x + origin.x, z = mid.z + origin.z;
-      if (caster) for (let t = 4; t < 4000; t *= 1.4) {
-        const y = mid.y + light.dir.y * t;
-        if (y > 480) break;
-        free = Math.min(free, 0.5 + (y - height(x + light.dir.x * t, z + light.dir.z * t)) / (t * 0.02 + 2));
-      }
+      // How much of the light reaches the caster itself. It changes softly: wings have a width.
+      const x = mid.x + origin.x, z = mid.z + origin.z, now = caster ? Math.min(1, lighting.reaches(x, mid.y, z, blockers)) : 1;
+      free = Math.hypot(x - lastX, z - lastZ) > 60 ? now : free + (now - free) * (1 - Math.exp(-dt / 0.12));
+      lastX = x; lastZ = z;
       const top = Math.max(light.sun.r, light.sun.g, light.sun.b, 1e-6);
       lamp.color.setRGB(light.sun.r / top, light.sun.g / top, light.sun.b / top);
-      lamp.intensity = PI * top * Math.max(0, Math.min(1, free));
+      lamp.intensity = PI * top * free;
 
       // The shadow on the sand, seen along the sun's rays.
       drop = 0;

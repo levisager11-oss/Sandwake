@@ -33,7 +33,7 @@ function place(v: View): void {
   if (v.look) c.lookAt(new Vector3(v.look[0] - stage.origin.x, v.look[1], v.look[2] - stage.origin.z));
   else c.quaternion.setFromEuler(new Euler((v.pitch ?? -4) * DEG, -(v.heading ?? 0) * DEG, 0, "YXZ"));
 }
-const draw = (v: View, t: number): void => { rocks.update(v.x, v.z, stage.origin, tables, t, 1 / 60); stage.draw(t, 1 / 60); };
+const draw = (v: View, t: number): void => { stage.tables = tables; rocks.update(v.x, v.z, stage.origin, tables, t, 1 / 60); stage.draw(t, 1 / 60); };
 
 async function shot(v: View): Promise<unknown> {
   const jump = v.hour !== undefined && Math.abs(v.hour - stage.time) > 0.01;

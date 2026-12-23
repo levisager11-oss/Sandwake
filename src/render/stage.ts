@@ -11,6 +11,7 @@ import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createSmoke } from "./smoke";
 import { height } from "../world/dunes";
+import type { Rock } from "../world/rocks";
 
 export type Quality = 0 | 1 | 2 | 3;
 
@@ -59,6 +60,11 @@ export type LandscapeStage = Stage & {
   readonly numbers: StageNumbers;
   /** Sun, moon, sky and haze as shaders read them, for others that stand in the same light. */
   readonly uniforms: Lighting["uniforms"];
+  /** Rocks of the moment (the landing tables of a flight). Set it whenever they change; the islands
+   * of the world the stage finds by itself. */
+  tables: readonly Rock[];
+  /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
+  lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
@@ -94,7 +100,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   setLevel();
 
   const origin = { x: 0, z: 0 };
-  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false;
+  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0;
   const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0 };
 
   /** Real pixels per CSS pixel at the full resolution of the level. */
@@ -126,7 +132,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const stage: LandscapeStage = {
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
-    caster: null as Object3D | null,
+    caster: null as Object3D | null, tables: [],
+    lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
       if (Math.abs(eyeX - origin.x) > 1536 || Math.abs(eyeZ - origin.z) > 1536) {
@@ -147,10 +154,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       camera.updateMatrixWorld();
       const p = camera.position, x = p.x + origin.x, z = p.z + origin.z;
       lighting.update(stage.time);
-      const aiming = ground.aim(lighting.angle);
+      const jumped = Math.hypot(x - lastX, z - lastZ) > 1500;
+      lastX = x; lastZ = z;
+      if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
+      if (jumped) ground.restart();
+      const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb);
       numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
       numbers.complete = ground.map.rings.every((r) => !r.empty);
-      lighting.follow(stage.caster, origin);
+      lighting.follow(stage.caster, origin, ground.blockers, dt);
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       sand.update(ground, camera, origin, height(x, z), t);
       smoke.update(camera, origin, ground.finest <= 3);

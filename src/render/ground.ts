@@ -6,7 +6,8 @@
 // stands higher than that, so as the sun climbs or sinks nothing has to be worked out again, and
 // the shadow's edge gets softer the further away its dune is, as it really does.
 import { DataArrayTexture, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat, WebGLArrayRenderTarget, type Texture, type WebGLRenderer } from "three";
-import { CELLS, cellOf, createClipmap, FINE, POINTS, RINGS, type Clipmap, type Strip } from "./clipmap";
+import { BLOCKERS_GLSL, createBlockers, type Blockers } from "./blockers";
+import { CELLS, cellOf, createClipmap, FINE, POINTS, RINGS, wrap, type Clipmap, type Strip } from "./clipmap";
 import { DUNES } from "./dunes.glsl";
 import { drawInto, fill } from "./passes";
 
@@ -60,11 +61,12 @@ void main() {
 }
 `;
 
-const LIGHT = SIZES + /* glsl */`
+const LIGHT = SIZES + BLOCKERS_GLSL + /* glsl */`
 uniform sampler2DArray uShape, uSlopes;
 uniform int uRing;
 uniform vec4 uHeld[RINGS]; // middle of what each ring holds, half its width, metres per point
-uniform vec2 uSunA, uSunB;
+uniform vec2 uSunA, uSunB; // directions of the light ...
+uniform float uRiseA, uRiseB; // ... and how steeply one looks up to it there
 layout(location = 0) out vec4 oLight;
 
 float height(vec2 p, float t) {
@@ -123,7 +125,7 @@ void main() {
   vec4 shape = texelFetch(uShape, k, 0);
   float h = shape.x + shape.y;
   float sky = 0.0;
-#ifdef WHOLE
+#if defined(WHOLE) || defined(SKY)
   for (int i = 0; i < 8; i++) {
     float a = (float(i) + 0.5) * 0.7853981633974483;
     vec2 d = vec2(cos(a), sin(a));
@@ -131,10 +133,17 @@ void main() {
     for (int j = 0; j < 7; j++) { s = max(s, (height(p + d * t, t * 4.0) - h) / t); t *= 2.6; }
     sky += 0.125 / (1.0 + s * s);
   }
-  oLight = vec4(horizon(p, h, uSunA), horizon(p, h, uSunB), sky, shape.z);
+  sky *= under(uRocksNow, p, h);
+#endif
+#ifdef WHOLE
+  oLight = vec4(rocks(uRocksA, p, h, uSunA, uRiseA, horizon(p, h, uSunA)), rocks(uRocksB, p, h, uSunB, uRiseB, horizon(p, h, uSunB)), sky, shape.z);
 #else
-  // Only one of the two horizons is written, see "aim".
-  oLight = vec4(horizon(p, h, uSunA));
+  // Only one of the four values is written, see "aim" and "renew".
+#ifdef SKY
+  oLight = vec4(sky);
+#else
+  oLight = vec4(rocks(uRocksA, p, h, uSunA, uRiseA, horizon(p, h, uSunA)));
+#endif
 #endif
 }
 `;
@@ -152,8 +161,15 @@ export interface Ground {
   /** The finest ring that is ready. */
   finest: number;
   follow(eyeX: number, eyeZ: number, most: number): number;
-  /** The light comes from this direction now (angle in the ground's plane). True while still at work. */
-  aim(angle: number): boolean;
+  /** The light comes from this direction now: its angle in the ground's plane, how steeply one looks
+   * up to it, and how that changes with the angle. True while still at work. */
+  aim(angle: number, rise: number, climb: number): boolean;
+  /** What throws shadows besides the dunes. */
+  blockers: Blockers;
+  /** The blockers have changed: their shadows fade in and out with the next look at the light. */
+  renew(): void;
+  /** The eye has jumped: start with the light as it is now. */
+  restart(): void;
   /** Everything was lost: start again. */
   lost(): void;
   heights(ring: number): Float32Array;
@@ -182,19 +198,20 @@ function target(count: number): WebGLArrayRenderTarget {
 }
 
 export function createGround(renderer: WebGLRenderer): Ground {
-  const map = createClipmap();
+  const map = createClipmap(), blockers = createBlockers();
   const relief = target(2), lit = target(1);
   const first = { value: [0, 0] as number[] }, point = { value: 1 }, ring = { value: 0 };
   const held = { value: new Float32Array(RINGS * 4) };
   const sunA = { value: [1, 0] }, sunB = { value: [1, 0] };
+  const riseA = { value: 0 }, riseB = { value: 0 }, rocksA = { value: blockers.tables[0] };
   const shape = { value: relief.textures[1] };
   const reliefPass = fill(RELIEF, { uFirst: first, uPoint: point });
-  const lightUniforms = { uFirst: first, uPoint: point, uShape: shape, uSlopes: { value: relief.textures[0] }, uRing: ring, uHeld: held, uSunA: sunA, uSunB: sunB };
-  const wholePass = fill(LIGHT, lightUniforms, { WHOLE: 1 }), horizonPass = fill(LIGHT, lightUniforms);
+  const lightUniforms = { uFirst: first, uPoint: point, uShape: shape, uSlopes: { value: relief.textures[0] }, uRing: ring, uHeld: held, uSunA: sunA, uSunB: sunB, uRiseA: riseA, uRiseB: riseB, uRocksA: rocksA, uRocksB: { value: blockers.tables[1] }, uRocksNow: blockers.newest };
+  const wholePass = fill(LIGHT, lightUniforms, { WHOLE: 1 }), horizonPass = fill(LIGHT, lightUniforms), skyPass = fill(LIGHT, lightUniforms, { SKY: 1 });
 
   // The two horizons belong to these angles. The sun is between them, or just past the newer one.
-  const angles = [0, 0];
-  let newer = 1, aimed = false, job = -1;
+  const angles = [0, 0], rises = [0, 0];
+  let newer = 1, aimed = false, job = -1, stale = false, built = false;
 
   const setSun = (u: { value: number[] }, a: number): void => { u.value = [Math.cos(a), Math.sin(a)]; };
 
@@ -216,7 +233,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
   /** Works one of the two horizons out again for a slice of a ring. */
   function horizon(slot: number, s: Strip): void {
     const gl = renderer.getContext();
-    setSun(sunA, angles[slot]);
+    setSun(sunA, angles[slot]); riseA.value = rises[slot]; rocksA.value = blockers.tables[slot];
     prepare(s, lit);
     renderer.state.buffers.color.setMask(true);
     gl.colorMask(slot === 0, slot === 1, false, false);
@@ -224,35 +241,81 @@ export function createGround(renderer: WebGLRenderer): Ground {
     gl.colorMask(true, true, true, true);
   }
 
+  /** The open sky of a strip alone. */
+  function open(s: Strip): void {
+    const gl = renderer.getContext();
+    prepare(s, lit);
+    renderer.state.buffers.color.setMask(true);
+    gl.colorMask(false, false, true, false);
+    drawInto(renderer, lit, skyPass, s.ring);
+    gl.colorMask(true, true, true, true);
+  }
+
+  /** The open sky round a place, in all rings and all at once. (What comes into range is far away and
+   * lies only in coarse rings, so these are small pieces.) */
+  function openRound(x: number, z: number, r: number): void {
+    map.rings.forEach((ring, i) => {
+      if (ring.empty) return;
+      const p = pointOf(i), x0 = Math.max(ring.x * FINE, Math.floor((x - r) / p)), x1 = Math.min(ring.x * FINE + POINTS, Math.ceil((x + r) / p)), z0 = Math.max(ring.z * FINE, Math.floor((z - r) / p)), z1 = Math.min(ring.z * FINE + POINTS, Math.ceil((z + r) / p));
+      // Cut where the layer wraps round.
+      for (let a = x0; a < x1;) {
+        const w = Math.min(x1 - a, POINTS - wrap(a, POINTS));
+        for (let b = z0; b < z1;) { const h = Math.min(z1 - b, POINTS - wrap(b, POINTS)); open({ ring: i, x: wrap(a, POINTS), z: wrap(b, POINTS), w, h }); b += h; }
+        a += w;
+      }
+    });
+  }
+
+  /** The whole light of a strip: both horizons and the open sky. */
+  function whole(s: Strip): void {
+    setSun(sunA, angles[0]); setSun(sunB, angles[1]);
+    riseA.value = rises[0]; riseB.value = rises[1]; rocksA.value = blockers.tables[0];
+    prepare(s, lit); drawInto(renderer, lit, wholePass, s.ring);
+  }
+
   const ground: Ground = {
-    map, slopes: relief.textures[0], shape: relief.textures[1], light: lit.texture, blend: 1, finest: RINGS - 1,
+    map, blockers, slopes: relief.textures[0], shape: relief.textures[1], light: lit.texture, blend: 1, finest: RINGS - 1,
     follow(eyeX, eyeZ, most) {
       const strips = map.follow(eyeX, eyeZ, most);
       if (strips.length) {
         // The relief of all strips first: the light looks across several rings.
         for (const s of strips) { prepare(s, relief); drawInto(renderer, relief, reliefPass, s.ring); }
         hold();
-        setSun(sunA, angles[0]); setSun(sunB, angles[1]);
-        for (const s of strips) { prepare(s, lit); drawInto(renderer, lit, wholePass, s.ring); }
+        for (const s of strips) whole(s);
+        // One point with the shader that follows the sun, once for each of the two channels it writes:
+        // the graphics card builds both now, and not in flight.
+        if (!built) { built = true; for (const slot of [0, 1]) horizon(slot, { ring: strips[0].ring, x: 0, z: 0, w: 1, h: 1 }); open({ ring: strips[0].ring, x: 0, z: 0, w: 1, h: 1 }); }
       }
       ground.finest = Math.max(0, map.rings.findIndex((r) => !r.empty));
       return strips.length;
     },
-    aim(angle) {
+    restart() { aimed = false; },
+    renew() {
+      stale = true;
+    },
+    aim(angle, rise, climb) {
       const past = (a: number, b: number): number => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
       const off = past(angle, angles[newer]);
       if (!aimed) {
-        angles[0] = angles[1] = angle;
+        angles[0] = angles[1] = angle; rises[0] = rises[1] = rise;
+        blockers.turn(0, angle); blockers.turn(1, angle);
+        // (Coarse rings that outlast a jump still hold the old light: they get theirs with the next look.)
+        stale = map.rings.some((r) => !r.empty);
+        if (!stale) blockers.changed();
         aimed = true; job = -1; ground.blend = newer;
         return false;
       }
       const settled = Math.abs(ground.blend - newer) < 1e-3;
-      if (job < 0 && (settled || Math.abs(off) > 4 * SUN_STEP) && Math.abs(off) > 0.02 * SUN_STEP) {
+      if (job < 0 && (settled || Math.abs(off) > 4 * SUN_STEP) && (stale || Math.abs(off) > 0.02 * SUN_STEP)) {
         // The light has reached the newer horizon. The older one is not seen now: aim it ahead. If
         // the light has jumped somewhere else, aim it right there and fade over once it is ready.
         const older = 1 - newer;
-        angles[older] = Math.abs(off) > 4 * SUN_STEP ? angle : angles[newer] + Math.sign(off) * SUN_STEP;
-        if (!settled) ground.blend = newer;
+        // Rocks that have come or gone are only ever written there, so nobody sees half of a shadow.
+        angles[older] = Math.abs(off) > 4 * SUN_STEP ? angle : Math.abs(off) > 0.02 * SUN_STEP ? angles[newer] + Math.sign(off) * SUN_STEP : angles[newer];
+        rises[older] = rise + climb * past(angles[older], angle);
+        blockers.turn(older, angles[older]);
+        if (stale) { stale = false; for (const [x, z, r] of blockers.changed()) openRound(x, z, r); }
+        ground.blend = newer;
         newer = older; job = 0;
       }
       if (job >= 0 && job < RINGS * SLICES) {
@@ -267,7 +330,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
       ground.blend += Math.max(-most, Math.min(most, share - ground.blend));
       return false;
     },
-    lost() { map.clear(); job = -1; ground.finest = RINGS - 1; },
+    lost() { map.clear(); job = -1; built = false; ground.finest = RINGS - 1; },
     heights(i) {
       // Only for checking: reads one ring's heights back, in the order of its layer.
       const gl = renderer.getContext() as WebGL2RenderingContext;
@@ -280,7 +343,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
       for (let k = 0; k < out.length; k++) out[k] = raw[k * 4] + raw[k * 4 + 1];
       return out;
     },
-    dispose() { relief.dispose(); lit.dispose(); reliefPass.dispose(); wholePass.dispose(); horizonPass.dispose(); },
+    dispose() { blockers.dispose(); relief.dispose(); lit.dispose(); reliefPass.dispose(); wholePass.dispose(); horizonPass.dispose(); skyPass.dispose(); },
   };
   return ground;
 }

@@ -3,7 +3,7 @@
 // Worked out on the processor into one small table: the colour of the air for every direction.
 // The sky is that table, and so is the haze that lies over far dunes, so the two always meet
 // without a seam. When the sun moves, the table is renewed a few rows at a time.
-import { ClampToEdgeWrapping, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector3 } from "three";
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, RGBAFormat, Vector3 } from "three";
 
 /** Kilometres and per kilometre in this file; red, green, blue. */
 const GROUND = 6360, TOP = GROUND + 60;
@@ -153,7 +153,7 @@ vec3 airLight(vec3 d) { return airColour(d) * (uExposure / ${SCALE}.0) * uBalanc
 
 export interface Sky {
   table: DataTexture;
-  /** Moves the sun and renews part of the table (all of it with `all`). True if something changed. */
+  /** Moves the sun and works on the next sky (all of it at once with `all`). True if the one shown changed. */
   update(sun: Vector3, all?: boolean): boolean;
   /** Sunlight at the ground (red, green, blue; 1 is what arrives above the air). */
   sun: number[];
@@ -170,18 +170,25 @@ export interface Sky {
 
 export function createSky(): Sky {
   if (!ready) prepare();
-  const raw = new Float32Array(TABLE_W * TABLE_H * 3), half = new Uint16Array(TABLE_W * TABLE_H * 4);
+  // A sky takes many pictures to work out, and a half-finished one would show as a line that travels
+  // through the air. So the next one is made out of sight, while the one shown fades evenly from the
+  // last finished sky to the newest.
+  const COUNT = TABLE_W * TABLE_H * 3;
+  let made = new Float32Array(COUNT), from = new Float32Array(COUNT), to = new Float32Array(COUNT);
+  const raw = new Float32Array(COUNT), half = new Uint16Array(TABLE_W * TABLE_H * 4).fill(15360);
+  const scaled = new Float32Array(COUNT), bits = new Int32Array(scaled.buffer);
+  let faded = 1, done = false; // how far the fade is, and whether the next sky waits for its end
   const table = new DataTexture(half, TABLE_W, TABLE_H, RGBAFormat, HalfFloatType);
   table.minFilter = table.magFilter = LinearFilter;
   table.wrapS = table.wrapT = ClampToEdgeWrapping;
   const goal = new Float32Array(12);
   const used = new Vector3(), now = new Vector3(0, 1, 0);
-  let row = 0, left = 0, jump = false;
+  let left = 0, jump = false;
   const T = [1, 1, 1], L = [0, 0, 0], S = [0, 0, 0];
 
   function line(j: number): void {
     const el = angleOf(j / (TABLE_H - 1)), y = Math.sin(el), q = Math.cos(el);
-    const mu = now.y, sunS = Math.sqrt(Math.max(0, 1 - mu * mu));
+    const mu = used.y, sunS = Math.sqrt(Math.max(0, 1 - mu * mu));
     const h0 = 0.04, r = GROUND + h0;
     // Looking down there is no ground in the way: this is the colour a very far dune would fade into.
     const end = y > 0 ? Math.min(420, -r * y + Math.sqrt(r * r * (y * y - 1) + TOP * TOP)) : 420;
@@ -207,12 +214,8 @@ export function createSky(): Sky {
         }
         if (T[1] < 0.002) break;
       }
-      const k = (j * TABLE_W + i) * 3, m = (j * TABLE_W + i) * 4;
-      for (let c = 0; c < 3; c++) {
-        raw[k + c] = L[c] + NIGHT[c] * (1.25 - 0.5 * Math.abs(y));
-        if (!jump) half[m + c] = DataUtils.toHalfFloat(raw[k + c] * SCALE);
-      }
-      half[m + 3] = 15360;
+      const k = (j * TABLE_W + i) * 3;
+      for (let c = 0; c < 3; c++) made[k + c] = L[c] + NIGHT[c] * (1.25 - 0.5 * Math.abs(y));
     }
   }
 
@@ -220,41 +223,62 @@ export function createSky(): Sky {
     through: (y, o) => sunlight(0.03, y, o),
     table, sun: [1, 1, 1], round: new Float32Array(12),
     update(sun, all = false) {
-      if (all) { used.copy(sun); row = 0; left = TABLE_H; jump = false; }
-      else if (left <= 0 && used.angleTo(sun) > 0.0008) {
-        // When the hour has jumped, the whole new sky is worked out before any of it is shown.
-        jump = used.angleTo(sun) > JUMP;
-        used.copy(sun); left = TABLE_H;
-        if (jump) row = 0;
+      if (all) { used.copy(sun); left = TABLE_H; jump = false; done = false; }
+      else {
+        const far = used.angleTo(sun);
+        // When the hour has jumped, everything starts again from the new one, and the old sky stays
+        // until the new one is whole.
+        if (far > JUMP) { jump = true; used.copy(sun); left = TABLE_H; done = false; }
+        else if (left <= 0 && !done && far > 0.0008) { used.copy(sun); left = TABLE_H; }
       }
-      if (!jump) { now.copy(sun); sunlight(0.03, sun.y, sky.sun); } else now.copy(used);
+      if (!jump) { now.copy(sun); sunlight(0.03, sun.y, sky.sun); }
       // The sum over the sky is only known anew once in a while. Following it slowly keeps the
       // camera's setting, which hangs on it, from jumping each time.
       if (!jump) for (let i = 0; i < goal.length; i++) sky.round[i] += (goal[i] - sky.round[i]) * 0.045;
-      if (left <= 0) return false;
-      if (row === 0 || all) scatterMany(now.y);
-      for (let k = all ? TABLE_H : jump ? HURRY : ROWS; k > 0 && left > 0; k--) { line(row); row = (row + 1) % TABLE_H; left--; }
-      if (left <= 0) {
-        if (jump) { for (let i = 0; i < TABLE_W * TABLE_H; i++) for (let c = 0; c < 3; c++) half[i * 4 + c] = DataUtils.toHalfFloat(raw[i * 3 + c] * SCALE); sunlight(0.03, now.y, sky.sun); }
-        gather();
-        if (jump || all) sky.round.set(goal);
-        jump = false;
+
+      let changed = false;
+      if (left > 0) {
+        if (left === TABLE_H) scatterMany(used.y);
+        for (let k = all ? TABLE_H : jump ? HURRY : ROWS; k > 0 && left > 0; k--) line(TABLE_H - left--);
+        done = left <= 0;
       }
-      if (!jump) table.needsUpdate = true;
-      return true;
+      if (faded < 1) { faded = Math.min(1, faded + ROWS / TABLE_H); changed = true; }
+      if (done && (faded >= 1 || jump || all)) {
+        done = false;
+        const old = from;
+        from = to; to = made; made = old;
+        gather();
+        if (jump || all) {
+          from.set(to); faded = 1; changed = true;
+          now.copy(used); sunlight(0.03, now.y, sky.sun); sky.round.set(goal);
+          jump = false;
+        } else faded = 0;
+      }
+      if (changed) {
+        for (let i = 0; i < COUNT; i++) scaled[i] = (raw[i] = from[i] + (to[i] - from[i]) * faded) * SCALE;
+        // To half precision straight from the bits, rounded: light is never negative and never huge.
+        for (let i = 0, m = 0; i < COUNT; i += 3, m += 4) {
+          half[m] = Math.max(0, bits[i] - 0x37fff000 >> 13); half[m + 1] = Math.max(0, bits[i + 1] - 0x37fff000 >> 13); half[m + 2] = Math.max(0, bits[i + 2] - 0x37fff000 >> 13);
+        }
+        table.needsUpdate = true;
+      }
+      return changed;
     },
     get waiting() { return jump; },
-    look(x, y, z, o) {
-      const el = Math.asin(Math.max(-1, Math.min(1, y))) / (PI / 2);
-      const l = Math.hypot(x, z) * Math.hypot(now.x, now.z);
-      const away = Math.acos(Math.max(-1, Math.min(1, l > 1e-6 ? (x * now.x + z * now.z) / l : 1))) / PI;
-      const u = Math.sqrt(away) * (TABLE_W - 1), v = (0.5 + 0.5 * Math.sign(el) * Math.sqrt(Math.abs(el))) * (TABLE_H - 1);
-      const i = Math.min(TABLE_W - 2, Math.floor(u)), j = Math.min(TABLE_H - 2, Math.floor(v)), f = u - i, g = v - j;
-      const k = (j * TABLE_W + i) * 3, n = k + TABLE_W * 3;
-      for (let c = 0; c < 3; c++) o[c] = (raw[k + c] * (1 - f) + raw[k + 3 + c] * f) * (1 - g) + (raw[n + c] * (1 - f) + raw[n + 3 + c] * f) * g;
-    },
+    look: (x, y, z, o) => lookIn(raw, x, y, z, o),
     dispose() { table.dispose(); },
   };
+
+  /** Colour of the air in a direction, from one of the tables. */
+  function lookIn(from: Float32Array, x: number, y: number, z: number, o: number[]): void {
+    const el = Math.asin(Math.max(-1, Math.min(1, y))) / (PI / 2);
+    const l = Math.hypot(x, z) * Math.hypot(now.x, now.z);
+    const away = Math.acos(Math.max(-1, Math.min(1, l > 1e-6 ? (x * now.x + z * now.z) / l : 1))) / PI;
+    const u = Math.sqrt(away) * (TABLE_W - 1), v = (0.5 + 0.5 * Math.sign(el) * Math.sqrt(Math.abs(el))) * (TABLE_H - 1);
+    const i = Math.min(TABLE_W - 2, Math.floor(u)), j = Math.min(TABLE_H - 2, Math.floor(v)), f = u - i, g = v - j;
+    const k = (j * TABLE_W + i) * 3, n = k + TABLE_W * 3;
+    for (let c = 0; c < 3; c++) o[c] = (from[k + c] * (1 - f) + from[k + 3 + c] * f) * (1 - g) + (from[n + c] * (1 - f) + from[n + 3 + c] * f) * g;
+  }
 
   /** Adds up the light of the upper half of the sky: as a whole and how it leans to each side. */
   function gather(): void {
@@ -263,7 +287,7 @@ export function createSky(): Sky {
     const N = 10, M = 20;
     for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) {
       const y = (i + 0.5) / N, q = Math.sqrt(1 - y * y), a = (j + 0.5) / M * 2 * PI, x = q * Math.cos(a), z = q * Math.sin(a);
-      sky.look(x, y, z, o);
+      lookIn(to, x, y, z, o);
       for (let c = 0; c < 3; c++) {
         const v = o[c] * 2 * PI / (N * M);
         sum[c] += v; sum[3 + c] += v * x; sum[6 + c] += v * y; sum[9 + c] += v * z;
