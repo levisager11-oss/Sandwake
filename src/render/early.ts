@@ -14,11 +14,11 @@ export function early(geometry: BufferGeometry, material: Material, over = false
   material.addEventListener("dispose", () => known.delete(material));
 }
 
-/** Begins to build them all, side by side where the browser can. Resolves when they are ready. */
-export function build(renderer: WebGLRenderer, camera: Camera): Promise<unknown> {
+/** All of them, to be built. */
+export function all(): Scene {
   const scene = new Scene();
   for (const { mesh } of known.values()) scene.add(mesh);
-  return renderer.compileAsync(scene, camera);
+  return scene;
 }
 
 /** Those that are drawn onto the screen. */

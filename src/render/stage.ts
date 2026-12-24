@@ -1,11 +1,12 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { clearAt, moveClouds } from "./clouds";
-import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4 } from "three";
+import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
-import { build, drawOnce, overAll } from "./early";
+import { all, drawOnce, overAll } from "./early";
+import { buildEach, type Built } from "./builder";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
@@ -36,6 +37,8 @@ const LEVELS = [
 /** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm: nothing
  * else takes as long. Of the 16.7 that 60 a second allow this leaves a computer most of what it needs. */
 const ROOM = 13;
+/** Pixels of the first pictures on a computer, of which nobody knows yet how fast it is. */
+const SMALL = 60000;
 /** The same for a phone. It holds its full speed for some ten seconds only, then it would become too hot and goes at half
  * of it (measured on an iPhone 17). What it can keep up is what counts. */
 const LASTING = 7;
@@ -70,6 +73,8 @@ export interface StageNumbers {
   took: number;
   /** What it took on each level that was tried then (0: not tried), looking at the storm. */
   tried: [number, number, number, number];
+  /** Each shader and how long it took to build (only on computers), two small pictures (ms), and the graphics card's name. */
+  built: Built[]; guess: number[]; card: string;
   /** The scene's light is held in half the memory (see slim.ts). */
   slim: boolean;
   /** How much had to be given up because this device drew nothing: 0 nothing, 1 what saves memory, 2 smooth edges too. */
@@ -112,6 +117,20 @@ export type LandscapeStage = Stage & {
   check(ring: number): { worst: number; mean: number };
 };
 
+function cardOf(renderer: WebGLRenderer): string {
+  const gl = renderer.getContext(), more = gl.getExtension("WEBGL_debug_renderer_info");
+  return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+}
+/** Whether the processor has to do the graphics card's work, by the name of what draws. */
+export const noCard = (card: string): boolean => /swiftshader|llvmpipe|softpipe|basic render|software/i.test(card);
+
+/** How many pixels a computer can draw in `most` ms, going by two small pictures; Infinity if it is enough for `all`. */
+export function affordable(a: { n: number; ms: number }, b: { n: number; ms: number }, all: number, most: number, least: number): number {
+  const each = b.n > a.n ? Math.max(0, (b.ms - a.ms) / (b.n - a.n)) : 0, always = b.ms - each * b.n;
+  if (always + each * all <= most) return Infinity;
+  return Math.min(all, Math.max(least, each > 0 ? (most - always) / each : least));
+}
+
 export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {}): LandscapeStage {
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
   renderer.toneMapping = NoToneMapping;
@@ -123,7 +142,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   scene.add(camera);
 
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  let level: Quality = options.quality ?? (touch ? 1 : 2), held = options.quality !== undefined, best: Quality = level;
+  // A computer may be anything from a large graphics card to none at all: there it begins with the least, very small.
+  const careful = !touch && options.quality === undefined && options.pace !== false;
+  let cap = careful ? SMALL : Infinity; // the most pixels there may be
+  let level: Quality = options.quality ?? (touch ? 1 : careful ? 0 : 2), held = options.quality !== undefined, best: Quality = level;
   /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
    * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
   const LEAST = touch ? 1.2 : 0.8;
@@ -150,7 +172,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const origin = { x: 0, z: 0 };
   let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
@@ -158,7 +180,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   /** Real pixels per CSS pixel at the full resolution of the level. */
   const ratio = (): number => {
     const l = LEVELS[level], r = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, l.ratio);
-    return Math.min(r, Math.sqrt(l.pixels / Math.max(1, cssW * cssH)));
+    return Math.min(r, Math.sqrt(Math.min(l.pixels, cap) / Math.max(1, cssW * cssH)));
   };
   const pacer = createPacer(() => ratio() * pacer.scale > LEAST, (frame) => blamed(frame, numbers.took));
 
@@ -296,16 +318,24 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       renderer.dispose();
     },
   };
-  /** Begins to build all shaders that are not there yet, side by side where the browser can. */
-  const buildAll = (): Promise<unknown> => (async () => {
+  /** Builds all shaders that are not there yet: on a phone side by side, on a computer a few at a time. */
+  let building: Promise<unknown> = Promise.resolve(), onBuilt = (_left: number): void => {};
+  const buildAll = (): Promise<unknown> => building = building.then(async () => {
     // What shines mirrors the sky: without it those shaders would be built now, and once more with the first picture.
     lighting.update(stage.time);
-    renderer.setRenderTarget(post.target);
-    const all: Promise<unknown>[] = [renderer.compileAsync(scene, camera), build(renderer, camera)];
-    renderer.setRenderTarget(null);
-    all.push(renderer.compileAsync(over.scene, camera));
-    await Promise.all(all);
-  })().catch(() => { /* they are built with the first picture then */ });
+    const into = (target: WebGLRenderTarget | null) => (): void => { renderer.setRenderTarget(target); };
+    if (touch) {
+      into(post.target)();
+      const each: Promise<unknown>[] = [renderer.compileAsync(scene, camera), renderer.compileAsync(all(), camera)];
+      into(null)();
+      each.push(renderer.compileAsync(over.scene, camera));
+      await Promise.all(each);
+      return;
+    }
+    const atOnce = (navigator.hardwareConcurrency ?? 4) > 4 ? 2 : 1;
+    for (const [things, target] of [[scene, post.target], [all(), post.target], [over.scene, null]] as const) await buildEach(renderer, camera, things, into(target), atOnce, numbers.built, (left) => onBuilt(left));
+    into(null)();
+  }).catch(() => { /* they are built with the first picture then */ });
 
   /** Whether the finished picture is one single colour, as it is when something in it does not work here. */
   function blank(): boolean {
@@ -320,6 +350,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     return most - least < 5;
   }
   async function prepare(report: (share: number) => void): Promise<void> {
+    // (Nobody knows how many are still to come: the line goes on a little with each.)
+    let share = 0;
+    onBuilt = () => report(share += (0.35 - share) * 0.05);
     await buildAll();
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -369,13 +402,26 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (const from = performance.now(); performance.now() - from < 600;) { for (let i = 0; i < 3; i++) stage.draw(0, 0); wait(); await breathe(); }
     // A phone that was at rest shows too much time even so. A little too sharp to begin with is put right in
     // flight within seconds; too coarse is what one sees all the time. So it goes down late, and up only with room.
-    const most = touch ? 22 : ROOM, room = touch ? LASTING : ROOM * 0.7, first = measure();
+    const most = touch ? 22 : ROOM, room = touch ? LASTING : ROOM * 0.7;
+    if (careful) {
+      // Two small pictures tell what a large one would take, without ever drawing one that is too much: on a weak
+      // computer a single one can hold up everything else for seconds.
+      const area = cssW * cssH, count = (): number => canvas.width * canvas.height, a = timed(), n = count();
+      cap = SMALL * 4; fit();
+      const b = timed(), m = count();
+      cap = Infinity;
+      cap = affordable({ n, ms: a }, { n: m, ms: b }, area * ratio() ** 2, most, area / 4);
+      fit();
+      numbers.guess = [a, b].map((ms) => Math.round(ms * 10) / 10);
+      await breathe();
+    }
+    const first = measure();
     report(0.8);
     // A sharper level only where the one before leaves clear room for it.
     let took = first;
     const next = (to: Quality): number => { stage.setQuality(to); return measure(); };
     if (first > most) while (took > most && level > 0) { took = next((level - 1) as Quality); await breathe(); }
-    else while (level < 3 && took < room) {
+    else while (level < 3 && took < room && cap === Infinity) {
       const up = (level + 1) as Quality, now = next(up);
       await breathe();
       if (now > (touch ? LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }

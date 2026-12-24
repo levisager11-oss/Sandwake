@@ -1,5 +1,6 @@
 // Everything drawn over the picture: the title, a few thin marks while flying, short hints the
 // first time, and the tuning sheet of the test builds.
+import { store } from "../store";
 import "@fontsource/federo/latin-400.css";
 import "@fontsource/b612/latin-400.css";
 import "./style.css";
@@ -165,12 +166,11 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
       root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
       // A phone that is not touched goes dark: it may be asked not to.
       const awake = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null);
-      const host = (window as Window & { claude?: { use?(name: string): Promise<unknown> } }).claude;
-      const store = Promise.resolve(host?.use?.("db") ?? null).catch(() => null) as Promise<{ doc(path: string): { set(data: object): Promise<unknown> } } | null>;
+      const kept = store();
       void ui.onMeasure((text) => { line.textContent = T.gauging + " " + text; }).then(async (text) => {
         measured = text;
         line.textContent = T.gaugeSending; more.textContent = "";
-        const db = await Promise.race([store, new Promise<null>((r) => setTimeout(() => r(null), 20000))]);
+        const db = await Promise.race([kept, new Promise<null>((r) => setTimeout(() => r(null), 20000))]);
         await db?.doc("measures/" + Date.now()).set({ at: new Date().toISOString(), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, build: String(import.meta.env.VITE_BUILD ?? ""), measured: text });
         line.textContent = db ? T.gaugeDone : T.gaugeCopy; again.hidden = !!db;
       }).catch((e: unknown) => { line.textContent = T.gaugeCopy + " (" + String(e).slice(0, 80) + ")"; again.hidden = false; }).finally(() => { void awake?.then((lock) => lock?.release()); });

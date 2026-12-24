@@ -1,4 +1,6 @@
 import { createApp } from "./app";
+import { noCard } from "./render/stage";
+import { store } from "./store";
 import { TESTING } from "./ui";
 import { lang, T } from "./ui/texts";
 import { FORMS, growShape, type RockKind } from "./world/rockforms";
@@ -24,7 +26,19 @@ async function start(): Promise<void> {
     show(0.4); await breathe();
     // Test builds can be looked into from outside.
     if (TESTING) (window as unknown as { sandwake: unknown }).sandwake = app;
-    await app.ready((share) => show(0.4 + 0.6 * share));
+    // If it takes long, it says so; and builds for testing write down where the time goes, even if nobody waits for the end.
+    const words = splash.querySelector("p")!, n = app.stage.numbers, from = performance.now(), id = Date.now();
+    let at = 0.4, done = false;
+    if (noCard(n.card)) words.textContent = T.noCard;
+    const note = async (): Promise<void> => {
+      const db = await store(), seconds = Math.round((performance.now() - from) / 1000);
+      await db?.doc("loads/" + id).set({ at: new Date().toISOString(), build: String(import.meta.env.VITE_BUILD ?? ""), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, card: n.card, cores: navigator.hardwareConcurrency ?? 0,
+        seconds, share: Math.round(at * 100), done, built: n.built.map((b) => b.name + ": " + (b.ms ?? "...")).join(", "), guess: n.guess.join(" "), tried: n.tried.map((ms) => ms.toFixed(1)).join(" "), picture: n.width + "x" + n.height + " level " + n.quality });
+    };
+    const slow = setInterval(() => { words.textContent ||= T.firstTime; if (TESTING) note().catch(() => {}); }, 8000);
+    try { await app.ready((share) => show(at = 0.4 + 0.6 * share)); } finally { clearInterval(slow); }
+    done = true;
+    if (TESTING && performance.now() - from > 8000) note().catch(() => {});
     app.go();
     splash.classList.add("gone");
     setTimeout(() => splash.remove(), 900);
