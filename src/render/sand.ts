@@ -94,6 +94,7 @@ const int SKIMS = ${SKIMS};
 uniform sampler2DArray uSlopes, uLight;
 uniform sampler2D uRipples, uVeil, uCrust, uShade;
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
+uniform float uNight;
 uniform vec2 uUp[RINGS];      // where a ring's texture sits in that of the next one
 uniform float uPoint[RINGS], uBlend, uSunSlope, uSunSoft, uTime, uFar;
 uniform vec2 uWind, uTile[9];
@@ -293,7 +294,7 @@ void main() {
 
   vec3 open = uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ;
   // Shade is not grey: the sunlit sand all round throws its colour into it.
-  vec3 colour = sand * mix(vec3(1.10, 0.995, 0.885), vec3(1.0), sunny) * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + 0.55 * (1.0 - N.y) + 0.03));
+  vec3 colour = sand * mix(vec3(1.10, 0.995, 0.885), vec3(1.0), max(sunny, uNight)) * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + mix(0.55, 0.16, uNight) * (1.0 - N.y) + 0.03 - 0.02 * uNight));
   colour += uSunLight * sunny * sheen * vec3(1.0, 0.96, 0.90) * 0.5;
 
   // Glitter: here and there a grain that happens to stand right. The nearer, the more of them.
