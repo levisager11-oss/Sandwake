@@ -12,9 +12,13 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **Music:** the quiet piece begins half a minute into a calm flight and after every landing, then there
   is more than a minute of silence. The string piece comes when the storm is closer than about 500 m.
 - **Thunder** follows the flash as late as the storm is far away.
-- **Havens and journey** (behind `?journey` until the havens can be seen): 58 names, three tempers,
-  eight kinds of cargo, eight small improvements. The first haven is simply the next one on the way.
-  A quarter of the damage is repaired at every haven, the rest only if one chooses the repair.
+- **The journey is on for everybody.** 58 names, three tempers, eight kinds of cargo, eight small
+  improvements, a map with two or three ways. A quarter of the damage is repaired at every haven, the
+  rest only if one chooses the repair. No storm can carry you off while you read and choose.
+- **How the havens look:** warm (7 ground plans, caves with houses, dyed cloths, lamps, people who
+  wave), cold (6 severe fronts, causeway, white lamps, one or two people who only turn their heads),
+  half abandoned (the warm ones in ruins, one lamp, one person or nobody). Neighbours never look alike.
+  The streamers on a table tell its temper: red, grey, or bleached and torn.
 - **The sun** no longer burns a white hole into the sky: the brightest light rolls off softly and a
   little golden, like on film. One line in `post.ts`, easy to turn.
 - **Landing**: on the last metres the Heron raises its wings, spreads its tail, puts its legs forward
@@ -30,3 +34,7 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **The storm on later legs**: the pace stays even during a leg, but from the third leg on it is about
   3 % faster each time (34 m/s at first, at most 44). Simulated pilots reach 2 to 12 legs.
 - **Eight starting places**, one for each hour, chosen by hand. The first haven ever is a warm one.
+- **Twelve defects** found by a second pair of eyes and fixed. The worst: after waiting on the title the
+  storm could stand before you, and music probably never played on an iPhone.
+- **Not done, needs a word:** a third piece of music would cost about 1,500 credits; one or two were
+  allowed and two are there. The calm piece now returns at slightly different pitches instead.
