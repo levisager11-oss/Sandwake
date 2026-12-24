@@ -35,6 +35,26 @@ export interface Spec {
   strainLoad: number;
   /** Hardest touch it survives (m/s into the sand). */
   crash: number;
+
+  // What the Heron does not have to say about itself: for it these are as they always were.
+  /** Speeds between which the nose rests with hands off (m/s), and where it then points (radians). */
+  calmFrom: number; calmTo: number; calmNose: number;
+  /** How quickly the wings open, close and take up a beat; how steeply it throws itself down folded. */
+  nimble: number; plunge: number;
+  /** How it turns on the spot when it hardly moves (rad/s). */
+  pivot: number;
+  /** How much of rising air it catches. */
+  soar: number;
+  /** A stall throws it over one wing, this far (radians), and gusts tug at it. */
+  snap: number; restless: number;
+  /** What it stands in blows, hard touches and the storm: less than 1 breaks sooner. */
+  sturdy: number;
+  /** From how far off the helping hand takes the approach, and how firmly it brakes. */
+  approach: number; braking: number;
+  /** Top and bottom of a full wingbeat at the shoulder, and how the arm is held in a glide (radians). */
+  beatTop: number; beatLow: number; held: number;
+  /** Which cargo it is made for. */
+  takes: "all" | "light" | "heavy";
 }
 
 export const GRAVITY = 11;
@@ -59,7 +79,72 @@ export const HERON: Spec = {
   tire: 0.95,
   strainLoad: 3.2,
   crash: 11,
+  calmFrom: 36, calmTo: 43, calmNose: -0.058,
+  nimble: 1, plunge: 1, pivot: 0.95, soar: 1, snap: 0, restless: 0, sturdy: 1, approach: 1, braking: 1,
+  beatTop: 0.74, beatLow: -0.42, held: 0.1,
+  takes: "all",
 };
+
+/** Light and nervous: turns on a wingtip and pays for it with speed, tires fast and recovers fast, breaks easily. */
+export const SWIFT: Spec = {
+  name: "Swift",
+  stand: 2.18,
+  span: 11,
+  stall: 16.5,
+  maxLoad: 7.5,
+  drag: 1.55e-4, dragFast: 2.5e-6,
+  dragLift: 3.6,
+  foldLift: 0.24, foldDrag: 0.36,
+  power: 285, push: 11, hover: 1.75,
+  rate: 3, rateFull: 4.3,
+  maxBank: 1.33, maxUp: 1.0, maxDown: 1.1,
+  rollQuick: 5.2, pitchQuick: 3.9,
+  follow: 0.29,
+  turn: 1.25,
+  strainBeat: 0.135, coolGlide: 0.2, coolFold: 0.28,
+  tire: 1,
+  strainLoad: 4.3,
+  crash: 8.5,
+  calmFrom: 38, calmTo: 41, calmNose: -0.07,
+  nimble: 1.45, plunge: 1.3, pivot: 1.25, soar: 0.9, snap: 0.95, restless: 1.4, sturdy: 0.72, approach: 0.9, braking: 1.1,
+  beatTop: 0.84, beatLow: -0.42, held: 0.02,
+  takes: "light",
+};
+
+/** A huge slow glider: hardly loses height and lives on rising air, but only has a few strong strokes and needs room. */
+export const LAMMER: Spec = {
+  name: "Lammer",
+  stand: 4.93,
+  span: 26,
+  stall: 16,
+  maxLoad: 3.4,
+  drag: 0.35e-4, dragFast: 3.9e-6,
+  dragLift: 1.2,
+  foldLift: 0.45, foldDrag: 0.7,
+  power: 128, push: 6, hover: 1.15,
+  rate: 0.8, rateFull: 1.05,
+  maxBank: 0.92, maxUp: 0.62, maxDown: 0.75,
+  rollQuick: 1.75, pitchQuick: 1.75,
+  follow: 0.62,
+  turn: 0.95,
+  strainBeat: 0.115, coolGlide: 0.035, coolFold: 0.055,
+  tire: 1,
+  strainLoad: 2.2,
+  crash: 13,
+  calmFrom: 35, calmTo: 41, calmNose: -0.028,
+  nimble: 0.55, plunge: 0.72, pivot: 0.55, soar: 1.5, snap: 0, restless: 0, sturdy: 1.45, approach: 1.5, braking: 0.8,
+  beatTop: 0.66, beatLow: -0.38, held: 0.13,
+  takes: "heavy",
+};
+
+export type Craft = "heron" | "swift" | "lammer";
+/** In the order in which they stand beside each other. */
+export const CRAFTS: readonly Craft[] = ["swift", "heron", "lammer"];
+export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER };
+/** How large it is: 1 is the Heron. */
+export const sizeOf = (s: Spec): number => s.span / 15;
+/** How much farther its wingtips reach than the Heron's (m). */
+export const wider = (s: Spec): number => (s.span - 15) / 2;
 
 /** What the tuning sheet changes: factors around 1. */
 export interface Tuning { weight: number; power: number; turning: number; strain: number; assist: number }

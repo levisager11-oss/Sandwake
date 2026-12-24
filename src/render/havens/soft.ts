@@ -73,7 +73,7 @@ export class Soft {
     for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const o = top + r * (A + 1) + a; this.quad(o, o + 1, o + A + 2, o + A + 1); }
     this.loose = this.corners;
     // --- Smoke, trickling sand, and the stars of all lamps outside.
-    for (const q of k.smokes) { const f = this.points, n = 14, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
+    for (const q of k.smokes) { const f = this.points, n = 14, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, q.steam ? 1 : 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
     for (const q of k.falls) { const f = this.points, n = 5, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x + e * q.wide / 2, q.y - q.deep * i / n, q.z + 0.5 * Math.sqrt(i / n), e, i / n, q.wide, d, FALL, q.deep); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
     free.forEach(star);
     for (const name of ["aAt", "aMore", "aKind"]) { const a = this.geometry.getAttribute(name) as BufferAttribute; a.addUpdateRange(0, this.points * a.itemSize); a.needsUpdate = true; }
@@ -104,11 +104,12 @@ void main() {
     vec3 z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z)), y = cross(z, x);
     p += z * min(1.0, d * 0.02) + (x * aMore.x + y * aMore.y) * size; vPos = p; vRim = d;
   } else if (vKind < 4.5) {
-    float h = aMore.y * aMore.y * 62.0, a = aMore.y;
+    // (Steam from a kettle is gone after a few metres.)
+    bool steam = aKind.y > 0.5; float a = aMore.y, h = a * a * (steam ? 4.5 : 62.0);
     vec3 wind = turned(vec3(uTurn.z, 0.0, uTurn.w));
-    p += wind * (h * 0.10 + 26.0 * a * a * a) + vec3(0.0, h, 0.0) + cross(wind, vec3(0.0, 1.0, 0.0)) * (sin(h * 0.10 - uTime * 0.35 + aMore.w * 9.0) * 1.6 * a);
+    p += wind * (steam ? 1.6 * a * a : h * 0.10 + 26.0 * a * a * a) + vec3(0.0, h, 0.0) + cross(wind, vec3(0.0, 1.0, 0.0)) * (steam ? sin(h * 1.6 - uTime * 1.3 + aMore.w * 9.0) * 0.16 * a : sin(h * 0.10 - uTime * 0.35 + aMore.w * 9.0) * 1.6 * a);
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uEye - p));
-    p += side * aMore.x * max(0.35 + h * 0.055, d * 0.0015); vPos = p; vOn.y = h;
+    p += side * aMore.x * max(steam ? 0.14 + 0.45 * a : 0.35 + h * 0.055, d * 0.0015); vPos = p; vOn.y = h;
   } else vPos = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef OVER
@@ -133,7 +134,7 @@ void main() {
   if (vKind < 2.5) {
     vec3 N = normalize(vNormal);
     float sunny = reaches(vPos), shut = 0.0;
-    if (sunny > 0.0) { vec2 c = sunPast(vPos, N, 2.2); sunny *= c.y * smoothstep(-9.0, 9.0, vPos.y - uDune); shut = 1.0 - c.x; }
+    if (sunny > 0.0) { vec2 c = sunPast(vPos, N, uLevel > 2 ? 2.2 : 0.0); sunny *= c.y * smoothstep(-9.0, 9.0, vPos.y - uDune); shut = 1.0 - c.x; }
     // The share of the light here that comes straight from the sun or the moon.
     vec3 sun = uSunLight * max(dot(N, uLamp), 0.0) * 0.85 * sunny, sky = around(N, 0.8);
     float share = dot(sun, vec3(1.0)) / max(dot(sun + sky, vec3(1.0)), 1e-6), dark = shut * share * vRim * smoothstep(0.02, 0.09, uLamp.y) * murk;
@@ -152,10 +153,12 @@ void main() {
   }
   vec3 light; float a;
   if (vKind < 4.5) {
-    float h = vOn.y, n = texture(uSkins, vec3(vOn.x * 0.05 + vOn.w, h * 0.011 - uTime * 0.014, ${STONE}.0)).a, body = 1.0 - vOn.x * vOn.x;
-    a = body * smoothstep(0.30, 0.75, n + body * 0.25) * 0.55 * exp(-h / 26.0) * smoothstep(0.0, 2.0, h) * (1.0 - smoothstep(44.0, 62.0, h)) * vOn.z;
+    bool steam = vRim > 0.5;
+    float h = vOn.y, n = texture(uSkins, steam ? vec3(vOn.x * 0.03 + vOn.w, h * 0.085 - uTime * 0.11, ${STONE}.0) : vec3(vOn.x * 0.05 + vOn.w, h * 0.011 - uTime * 0.014, ${STONE}.0)).a, body = max(1.0 - vOn.x * vOn.x, 0.0);
+    a = steam ? body * smoothstep(0.38, 0.72, n + body * 0.22) * 0.65 * smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(1.6, 4.4, h)) * vOn.z
+      : body * smoothstep(0.30, 0.75, n + body * 0.25) * 0.55 * exp(-h / 26.0) * smoothstep(0.0, 2.0, h) * (1.0 - smoothstep(44.0, 62.0, h)) * vOn.z;
     a = clamp(a * mix(1.0, 1.8, smoothstep(600.0, 2500.0, dist)), 0.0, 0.8);
-    light = vec3(0.34, 0.325, 0.31) * (uSunLight * reaches(vPos) * 0.30 + around(vec3(0.0, 0.3, 0.0), 0.85));
+    light = (steam ? vec3(0.55, 0.53, 0.50) : vec3(0.34, 0.325, 0.31)) * (uSunLight * reaches(vPos) * 0.30 + around(vec3(0.0, 0.3, 0.0), 0.85));
   } else {
     // Sand that runs over an edge in threads.
     vec4 g = texture(uSkins, vec3(vOn.x * vOn.z * 0.16 + vOn.w * 7.0, vOn.y * vRim * 0.020 - uTime * 0.19, ${RUST}.0));

@@ -7,6 +7,7 @@ import type { Tuning } from "../flight/spec";
 import type { Flight } from "../flight/flight";
 import type { Input } from "../input";
 import { PULL, REACH } from "../input/stick";
+import { createChooser, type Chooser } from "./chooser";
 import { fresh, type Settings } from "./settings";
 import { T } from "./texts";
 
@@ -31,7 +32,16 @@ export interface Ui {
   /** Shows which level the picture is drawn at now. */
   level(now: number): void;
   readonly sheetOpen: boolean;
+  /** The aircraft on the title. */
+  readonly chooser: Chooser;
   start(): void;
+  /** Back to the title. */
+  title(): void;
+  /** The journey is over: a button leads back to the title. */
+  over(on: boolean): void;
+  onTitle: () => void;
+  /** A quiet plate for a while: something has been earned. */
+  tell(head: string, line: string): void;
   /** `advice`: a short line for this moment, shown once the first hints are done. */
   frame(f: Flight, input: Input, dt: number, info: string, advice?: string): void;
   /** Covers the picture in the colour of sand, 0 to 1. */
@@ -60,7 +70,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const go = el("button", "go", T.start);
   const how = el("p", "how");
   const turn = el("p", "turn", T.turn);
-  title.append(go, how, turn);
+  const chooser = createChooser(title, go);
+  title.append(chooser.plate, how, turn);
 
   // --- Marks -----------------------------------------------------------------------------------
   const marks = el("div", "marks");
@@ -79,27 +90,32 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   // --- Corner and sheet ------------------------------------------------------------------------
   const corner = el("div", "corner");
-  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag"), qualityBtn = el("button", "tag");
+  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag"), qualityBtn = el("button", "tag"), hangar = el("button", "tag hangar", T.hangar);
   if (TESTING) corner.append(tuneBtn);
-  corner.append(soundBtn, qualityBtn);
+  corner.append(soundBtn, qualityBtn, hangar); hangar.hidden = true;
+  const news = el("div", "news"), newsHead = el("b", ""), newsLine = el("span", ""); news.append(newsHead, newsLine); news.setAttribute("role", "status");
   const sheet = el("form", "sheet"); sheet.hidden = true;
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
-  root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note);
+  root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note, news);
 
-  let started = false, open = false, inked = false;
+  let started = false, open = false, inked = false, telling: ReturnType<typeof setTimeout> | undefined;
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { drawn = now; showQuality(); },
     get sheetOpen() { return open; },
-    start() { started = true; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); },
+    chooser, onTitle: () => {},
+    start() { started = true; chooser.on = false; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); ui.over(false); },
+    title() { started = false; chooser.on = true; title.classList.remove("gone"); marks.classList.remove("on"); hint.classList.remove("on"); hint.dataset.line = ""; root.classList.remove("aloft"); ui.over(false); },
+    over(on) { if (hangar.hidden === on) { hangar.hidden = !on; root.classList.toggle("ended", on); } },
+    tell(head, line) { newsHead.textContent = head; newsLine.textContent = line; news.classList.add("on"); clearTimeout(telling); telling = setTimeout(() => news.classList.remove("on"), 9000); },
     veil(v) { veil.style.opacity = String(v); },
     ink(day) { if (day !== inked) { inked = day; root.classList.toggle("day", day); } },
     lost(on) { note.textContent = T.lost; note.hidden = !on; veil.style.opacity = on ? "1" : "0"; },
     frame,
   };
   note.addEventListener("click", () => location.reload());
-  go.addEventListener("click", () => ui.onStart());
-  title.addEventListener("pointerup", (e) => { if (e.target !== go) ui.onStart(); });
+  chooser.onTap = () => ui.onStart();
+  hangar.addEventListener("click", () => { hangar.blur(); ui.onTitle(); });
 
   const showSound = (): void => { soundBtn.textContent = s.sound ? T.soundOn : T.soundOff; };
   showSound();
@@ -147,7 +163,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     void ui.onMeasure(say).then(say, (e: unknown) => say(String(e))).finally(() => { gauge.disabled = close.disabled = false; });
   });
   sheet.addEventListener("submit", (e) => e.preventDefault());
-  const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } else { measured = ""; sheet.classList.remove("bare"); } };
+  const show = (v: boolean): void => { open = v; chooser.on = !v && !started; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } else { measured = ""; sheet.classList.remove("bare"); } };
   tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });
   close.addEventListener("click", () => show(false));
   addEventListener("keydown", (e) => { if (TESTING && e.code === "Escape") show(!open && started); });
@@ -169,7 +185,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
       how.textContent = shownSource === "touch" ? T.steerTouch + ". " + T.wingTouch : shownSource === "keys" ? T.wingKeys : T.wingMouse;
     }
     if (open) { last = text; tick += dt; if (tick > 0.4) { tick = 0; info.textContent = measured || text; } }
-    if (!started) return;
+    if (!started) { chooser.frame(); return; }
+    if (!hangar.hidden) chooser.frame(ui.onTitle);
 
     // (Eight times a second: faster nobody reads, and each change is painted anew.)
     if ((counted -= dt) <= 0) {

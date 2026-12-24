@@ -6,7 +6,8 @@ import { T } from "./texts";
 
 export interface HavenUi {
   readonly open: boolean;
-  gains(place: string, list: Choice[], pick: (c: Choice) => void): void;
+  /** `craft`: what it is for, by name. */
+  gains(place: string, list: Choice[], pick: (c: Choice) => void, craft: string): void;
   ways(x: number, z: number, storm: number, list: Way[], pick: (w: Way) => void): void;
   /** Moves the mark (-1, 1) or takes what is marked (0). */
   steer(by: -1 | 0 | 1): void;
@@ -39,10 +40,10 @@ export function createHavenUi(root: HTMLElement): HavenUi {
 
   return {
     get open() { return open; },
-    gains(place, list, pick) {
+    gains(place, list, pick, craft) {
       box.className = "choice";
       onMark = () => {};
-      show(T.chooseGain, `<p class="where">${text(place)}</p>`, list, (c) => {
+      show(T.chooseGain + " " + craft, `<p class="where">${text(place)}</p>`, list, (c) => {
         const id = c.type === "repair" ? "repair" : c.id;
         return `${sign(id)}<span><b>${T[(id + "Name") as "oilName"]}</b><i>${T[(id + "Text") as "oilText"]}</i></span>`;
       }, pick);

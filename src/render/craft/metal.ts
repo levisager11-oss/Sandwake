@@ -4,6 +4,7 @@
 // The paint knows scratches, seams and rivets. The shape itself knows two more things, kept in the
 // points of the mesh: how shaded a corner is, and where an edge stands proud and is rubbed bright.
 import { MeshStandardMaterial, Vector2, type DataTexture } from "three";
+import { twoJoints } from "./shadow";
 
 /** Reads the packed sheet once: normal in red and green, roughness in blue, the fourth is up to the material. */
 export const FORM = /* glsl */`vec4 form = texture2D( normalMap, vNormalMapUv );`;
@@ -16,9 +17,10 @@ export const relief = (strength: string): string => /* glsl */`
 export function metalMaterial(paint: { map: DataTexture; form: DataTexture }): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map: paint.map, normalMap: paint.form, normalScale: new Vector2(1.25, 1.25), vertexColors: true });
   m.onBeforeCompile = (shader) => {
+    twoJoints(shader);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying float vUpper;")
-      .replace("#include <skinnormal_vertex>", "#include <skinnormal_vertex>\nvUpper = objectNormal.y;");
+      .replace("#include <defaultnormal_vertex>", "vUpper = objectNormal.y;\n#include <defaultnormal_vertex>");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vUpper;")
       .replace("#include <color_fragment>", /* glsl */`
@@ -33,7 +35,7 @@ export function metalMaterial(paint: { map: DataTexture; form: DataTexture }): M
         bright = mix( diffuseColor.rgb * 1.75 + 0.012, bright, hard );
         // Rims thinner than a pixel would only sparkle: from afar they turn duller instead.
         float afar = smoothstep( 0.006, 0.034, length( fwidth( vViewPosition ) ) );
-        worn *= 1.0 - 0.42 * afar;
+        worn *= 1.0 - 0.68 * afar;
         // No surface sends back more light than it gets.
         bright = min( bright, vec3( 0.86, 0.84, 0.8 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, bright, worn * ( 0.55 + 0.25 * hard + 0.2 * solid ) );
@@ -51,6 +53,6 @@ export function metalMaterial(paint: { map: DataTexture; form: DataTexture }): M
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;")
       .replace("#include <normal_fragment_maps>", relief("1.0"));
   };
-  m.customProgramCacheKey = () => "heron-metal";
+  m.customProgramCacheKey = () => "craft-metal";
   return m;
 }

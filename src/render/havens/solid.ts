@@ -2,7 +2,8 @@
 // clay, cloth that moves in the wind, ropes, lamps, and rooms one can look into.
 import { CustomBlending, GLSL3, MaxEquation, OneFactor, ShaderMaterial, type IUniform } from "three";
 import { LIT_GLSL } from "../rocks/lit.glsl";
-import { GRAIN, RUST, STONE, TILE, TIMBER } from "../rocks/skins";
+import { FACE, GRAIN, RUST, STONE, TILE, TIMBER, WALL } from "../rocks/skins";
+import { RANGES } from "../rocks/walls";
 import * as K from "./kit";
 
 /** From a haven's own space into the scene, and what the wind and time do to things on the way. */
@@ -65,6 +66,9 @@ void shape(out vec3 p, out vec3 n, vec3 eye) {
   } else if (stuff == ${K.POLE}) {
     p += n * max(0.0, distance(p, eye) * 0.00040 - aOn.x);
     p.xz += uTurn.zw * aOn.z * (0.5 + 0.5 * sin(uTime * 0.8 + aHow.y * 40.0));
+  } else if (stuff == ${K.LIFT}) {
+    // Up, a rest, down, a rest; the rope above it gets shorter and longer.
+    float c = fract(uTime * 0.021 + aOn.z); p.y += aOn.x * aOn.y * (smoothstep(0.06, 0.42, c) - smoothstep(0.56, 0.94, c));
   } else if (stuff == ${K.TURN}) {
     float a = uTime * aOn.z + aOn.w * 6.2832, c = cos(a), s = sin(a);
     vec2 q = p.xz - aOn.xy; p.xz = aOn.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z);
@@ -81,8 +85,9 @@ void main() {
   vec3 p, n, eye = back(uEye - uAt.xyz);
   shape(p, n, eye);
   int stuff = int(aHow.x * 255.0 + 0.5), dye = int(aHow.w * 255.0 + 0.5);
-  vStuff = stuff == ${K.POLE} ? ivec2(dye, 0) : ivec2(stuff, dye);
-  vDice = aHow.y; vOn = stuff == ${K.POLE} ? vec4(aOn.y, aOn.w * 6.2832 * aOn.x, p.y, 0.0) : aOn; vBake = vec2(aNormal.w, aHow.z * aHow.z * 2.0);
+  bool lift = stuff == ${K.LIFT};
+  vStuff = stuff == ${K.POLE} || lift ? ivec2(dye, 0) : ivec2(stuff, dye);
+  vDice = aHow.y; vOn = stuff == ${K.POLE} ? vec4(aOn.y, aOn.w * 6.2832 * aOn.x, p.y, 0.0) : lift ? vec4(aAt.x + aAt.z, aAt.y, 9.0, 0.5) : aOn; vBake = vec2(aNormal.w, aHow.z * aHow.z * 2.0);
   vOwn = p; vNormal = turned(n);
   vPos = uAt.xyz + turned(p);
   bool deep = stuff == ${K.DEEP};
@@ -170,7 +175,10 @@ void main() {
   vec3 N = G, colour; float open = vBake.x, back_ = 0.0, shine = 0.0, dusty = 1.0;
   bool stone = stuff == ${K.ROCK} || stuff == ${K.DEEP} || stuff == ${K.WASH} || stuff == ${K.DRESSED} || stuff == ${K.SAND};
   if (stone) {
-    vec4 T = texture(uSkins, vec3(q / ${(TILE[0] * 0.5).toFixed(1)} + 0.37, ${STONE}.0)), t = vec4(0.5, 0.5, 0.74, 0.5);
+    // Rock that has been cut shows its thin layers and hollows; what has been smoothed or blown together does not.
+    bool rough_ = stuff == ${K.ROCK} || stuff == ${K.DEEP} || stuff == ${K.WASH};
+    vec4 T = texture(uSkins, rough_ ? vec3(q / 19.0 + 0.37, ${FACE}.0) : vec3(q / ${(TILE[0] * 0.5).toFixed(1)} + 0.37, ${STONE}.0)), t = vec4(0.5, 0.5, 0.74, 0.5);
+    if (rough_) T.b = 0.74 + (T.b - 0.655) * 0.85;
     float close = 1.0 - smoothstep(120.0, 380.0, dist);
     if (close > 0.0 && uLevel > 0) t = mix(t, texture(uSkins, vec3(q / ${TILE[1].toFixed(1)}, ${GRAIN}.0)), close);
     float pits = clamp(T.b * 1.35, 0.0, 1.0) * clamp(t.b * 1.35, 0.0, 1.0), loose = (T.a - 0.5) * 1.4 + (t.a - 0.5) * 0.8;
@@ -185,9 +193,13 @@ void main() {
       N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.9 * bite - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 1.4 * bite);
       float tone = 0.60 + (T.a - 0.5) * 0.95 + (t.a - 0.5) * 0.5 + (vDice - 0.5) * 0.07;
       float bed = 0.5 + 0.5 * sin(vOwn.y * 0.55 + (T.a - 0.5) * 3.0);
-      // Rock nobody has cut is dark with varnish, in long tongues that hang down it.
-      if (stuff == ${K.ROCK} && vStuff.y == ${K.RAW}) tone -= 0.13 + 0.16 * smoothstep(0.42, 0.75, texture(uSkins, vec3(q.x / 47.0, q.y / 160.0, ${STONE}.0)).a) * smoothstep(0.7, 0.2, own.y);
-      vec3 mid = mix(vec3(0.300, 0.246, 0.214), vec3(0.318, 0.260, 0.208), bed);
+      // Rock nobody has cut has its beds and ledges like the cliff, and the varnish that hangs down from them.
+      if (stuff == ${K.ROCK} && vStuff.y == ${K.RAW}) {
+        vec4 W = texture(uSkins, vec3(q / 82.0 + 0.21, ${WALL}.0)); float side = 1.0 - smoothstep(0.35, 0.75, own.y);
+        tone += (W.a - 0.60) * 1.15 * side - 0.05; pits *= clamp(1.0 + min(W.b - 0.52, 0.0) * 1.8, 0.4, 1.0);
+        N = normalize(N - (tx * (W.x - 0.498) + ty * (W.y - 0.498)) * ${(0.8 / RANGES.wall.steep).toFixed(2)} * side);
+      }
+      vec3 mid = mix(vec3(0.316, 0.250, 0.210), vec3(0.332, 0.264, 0.202), bed);
       colour = tone < 0.55 ? mix(vec3(0.078, 0.066, 0.058), mid, smoothstep(0.08, 0.57, tone)) : mix(mid, vec3(0.470, 0.405, 0.335), smoothstep(0.54, 1.0, tone));
       if (stuff == ${K.DRESSED}) {
         // Great blocks, set without mortar by somebody who measured everything.
@@ -261,7 +273,7 @@ void main() {
 
   float sunny = reaches(vPos);
   if (sunny > 0.0) {
-    vec2 c = sunPast(vPos, G * (back_ > 0.0 ? 2.0 : 1.0), uLevel > 1 ? 1.0 : 0.0);
+    vec2 c = sunPast(vPos, G * (back_ > 0.0 ? 2.0 : 1.0), uLevel > 2 ? 1.0 : 0.0);
     sunny *= c.x * c.y * smoothstep(-9.0, 9.0, vPos.y - uDune);
     if (uLevel > 0) sunny *= shaded(vPos);
   }

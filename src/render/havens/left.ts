@@ -3,12 +3,12 @@
 import { drift, type Floor } from "./caves";
 import type { House } from "./house";
 import { burrow, plug } from "./house";
-import { BROWN, clamp, INDIGO, type Kit, LINEN, MADDER, mix, OCHRE, RAW, ROCK, ROSE, SITS, smooth, STANDS, WOOD } from "./kit";
+import { BEARS_LAMP, BROWN, clamp, INDIGO, KEEPS, type Kit, LINEN, MADDER, mix, OCHRE, RAW, ROCK, ROSE, SITS, smooth, STANDS, WOOD } from "./kit";
 import { GALLERY, layout } from "./layout";
 import { freeOf, person } from "./life";
-import { flight, heap, jar, ladder, lantern, mast, type Look, type P3 } from "./pieces";
+import { flight, heap, jar, ladder, lantern, mast, settle, type Look, type P3 } from "./pieces";
 import type { Site } from "./site";
-import { browOf, climb, holds, onFire, row, type RowPlan } from "./warm";
+import { browOf, climb, holds, mastTops, onFire, row, type RowPlan } from "./warm";
 import { bridge, catcher, curtain, pennon } from "./works";
 
 /** Stones where something has come down. */
@@ -104,10 +104,14 @@ export function* left(k: Kit, s: Site): Generator<void> {
   k.use(WOOD, 0); k.pole([[at.x, y - 0.1, at.z], [at.x + 0.05, y + 2.7, at.z]], 0.05, 5); k.use(WOOD, 0); k.pole([[at.x, y + 2.6, at.z], [at.x - 0.55, y + 2.62, at.z + 0.25]], 0.035, 4);
   lantern(k, at.x - 0.5, y + 2.32, at.z + 0.24, 1.9, 11, 1.5);
   // Somebody sits under it, or nobody does.
-  if (k.chance(0.68)) { person(k, at.x - 1.0, y, at.z + 0.65, k.chance(0.5) ? SITS : STANDS, 0.1); jar(k, at.x - 1.8, y, at.z + 0.4, 0.8); } else jar(k, at.x - 1.1, y, at.z + 0.5, 1);
+  if (k.chance(0.68)) { person(k, at.x - 1.0, y, at.z + 0.65, k.chance(0.5) ? SITS : STANDS, 0.1); Object.assign(k.people[k.people.length - 1], { does: KEEPS, bears: BEARS_LAMP, size: 1 }); jar(k, at.x - 1.8, y, at.z + 0.4, 0.8); } else jar(k, at.x - 1.1, y, at.z + 0.5, 1);
   // --- At the table: what is left of a gate, and a stone somebody has put there.
   const rim = (px: number): number => s.far - Math.sqrt(Math.max(0, 31 * 31 - px * px));
   if (!near(tx - 2, rim(tx - 2))) mast(k, tx - 2, s.deck, rim(tx - 2) + 0.4, 5, 0.13, [-0.35, 0.1]);
   if (!near(tx + 2, rim(tx + 2))) mast(k, tx + 2, s.deck, rim(tx + 2) + 0.4, 2.1, 0.13, [0.1, 0]);
   { const x = tx + (k.chance(0.5) ? 7 : -7), z = rim(x) + 2; if (!near(x, z)) { k.use(ROCK, 0); k.box(x, s.deck + 0.35, z, 0.5, 0.42, 0.4, 0.6); k.use(ROCK, 0); k.box(x + 0.1, s.deck + 0.95, z, 0.32, 0.24, 0.3, 1.2); k.use(ROCK, 0); k.box(x, s.deck + 1.32, z + 0.02, 0.2, 0.16, 0.2, 0.2); jar(k, x + 1.1, s.deck + 0.02, z + 0.2, 0.9); } }
+  // The birds have the place to themselves.
+  Object.assign(k.circle, { x: tx * 0.5, y: Math.max(s.deck + 10, 9), z: s.far * 0.55, r: 26 });
+  mastTops(k, s);
+  settle(k, 28);
 }

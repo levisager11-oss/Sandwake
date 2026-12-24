@@ -1,6 +1,6 @@
 // A haven built by somebody with a plan: one tall front, cut into the rock as if with a knife, a gate, a
 // straight way to the table, lamps in a line. No cloth, no colour, and hardly anybody.
-import { DRESSED, IRON, type Kit, mix, ROOM, STARES, TURN } from "./kit";
+import { BEARS_LANCE, DRESSED, IRON, type Kit, mix, ROOM, STARES, TURN } from "./kit";
 import { person } from "./life";
 import { lantern, type P3 } from "./pieces";
 import type { Site } from "./site";
@@ -12,7 +12,7 @@ interface Field { d: number; stuff?: number; lit?: number; room?: readonly [numb
 /** A front of flat fields at different depths, with sharp edges between them. xs and ys: its lines. The outer
  * lines follow `edge`. Everything lies before or behind the plane z(y). */
 function relief(k: Kit, xs: readonly number[], ys: readonly number[], edge: (y: number) => readonly [number, number], z: (y: number) => number, field: (i: number, j: number) => Field, most = 4.2): void {
-  const nx = xs.length - 1, ny = ys.length - 1, X = (i: number, y: number): number => i === 0 ? edge(y)[0] : i === nx ? edge(y)[1] : xs[i], G = k.fine > 1 ? most * 0.6 : most;
+  const nx = xs.length - 1, ny = ys.length - 1, X = (i: number, y: number): number => { const [a, b] = edge(y); return i === 0 ? a : i === nx ? b : Math.min(b - 0.01 * (nx - i), Math.max(a + 0.01 * i, xs[i])); }, G = k.fine > 1 ? most * 0.6 : most;
   const F: Field[] = []; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) F.push(field(i, j));
   /** A flat piece between four places, in parts small enough for lamplight. */
   const face = (p: (u: number, v: number) => P3, wide: number, high: number, n: P3, open: (u: number, v: number) => number, f: Field, room = false): void => {
@@ -255,4 +255,12 @@ export function* cold(k: Kit, s: Site): Generator<void> {
   // Somebody stands there. They do not move.
   person(k, k.between(-1, 1), s.deck, tz + 3.4, STARES, 0); k.people[k.people.length - 1].dye = 4; k.people[k.people.length - 1].size = 1.12;
   if (k.chance(0.6)) { const q = court - 3; person(k, cx + k.between(3, 5), y0, q, STARES, 0); k.people[k.people.length - 1].dye = 4; k.people[k.people.length - 1].size = 1.1; }
+  // Two guards before the stones, a lance with a white light in the hand. Two more stand at the gate.
+  k.aside(() => {
+    const foot = Math.max(z(0) + 1.6, s.most(gate.x, 2, 4, 4) + 1.2);
+    for (const [x, y, q] of [[wx + 1.7, s.deck, tz + 2.6], [-wx - 1.7, s.deck, tz + 2.6], [gate.x - gate.w - 1.3, y0, foot], [gate.x + gate.w + 1.3, y0, foot]] as const) {
+      if (y === s.deck && near(x, q)) continue;
+      person(k, x, y, q, STARES, 0); Object.assign(k.people[k.people.length - 1], { dye: 4, size: 1.12, bears: BEARS_LANCE });
+    }
+  });
 }

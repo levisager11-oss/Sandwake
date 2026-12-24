@@ -94,6 +94,7 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
       mesh.visible = uStrong.value > 0 && L.y > 0.03;
       if (L.y < 0.03) return;
       const m = moundOf(w), ground = (x: number, z: number): number => height(x, z) + heapAt(w, x - m.x, z - m.z);
+      let round = false;
       for (let n = 0; n < EACH; n++) {
         if (at === 0) top = shade();
         const p = points[at], o = at * 4;
@@ -103,10 +104,10 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
         s = Math.min(s, 260);
         const x = p.x - L.x * s, z = p.z - L.z * s, y = ground(x, z);
         falls[o] = x - w.x; falls[o + 1] = y - w.y; falls[o + 2] = z - w.z; falls[o + 3] = s;
-        if (++at === points.length) { at = 0; whole = true; }
+        if (++at === points.length) { at = 0; whole = round = true; }
       }
-      // The bands between the points.
-      if (!whole) return;
+      // The bands between the points, once all of them have been followed again.
+      if (!round) return;
       for (let i = 0; i < points.length; i++) {
         const p = points[i], a = (p.last < 0 ? i : p.last) * 4, b = (p.next < 0 ? i : p.next) * 4, o = i * 4, dx = falls[b] - falls[a], dz = falls[b + 2] - falls[a + 2], l = Math.hypot(dx, dz) || 1;
         // The farther it falls the softer its edge.

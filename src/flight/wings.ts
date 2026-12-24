@@ -1,6 +1,7 @@
 // From the state of a flight to how its wings, tail and legs are held.
 import type { Controls, Pose, WingSide } from "../core/types";
 import type { Flight } from "./flight";
+import { sizeOf } from "./spec";
 
 const side = (): WingSide => ({ flap: 0.1, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0.4 });
 export const newPose = (): Pose => ({
@@ -11,9 +12,6 @@ export const newPose = (): Pose => ({
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const near = (v: number, to: number, rate: number, dt: number): number => v + (to - v) * (1 - Math.exp(-rate * dt));
-
-/** Top and bottom of a full wingbeat at the shoulder (radians). */
-const TOP = 0.74, BOTTOM = -0.42;
 
 /**
  * Where the arm stands in a wingbeat, 1 at the top and -1 at the bottom. The stroke down is
@@ -29,14 +27,16 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
   const S = f.settle, w = Math.max(f.power, 0.7 * S), F = f.fold, up = f.phase >= 0.5;
   const lift = up ? Math.sin((f.phase - 0.5) * 2 * Math.PI) : 0;      // 0 to 1 to 0 on the way up
   const press = up ? 0 : Math.sin(f.phase * 2 * Math.PI);             // the same on the way down
-  const load = clamp(f.load, -1.5, 6);
+  const load = clamp(f.load, -1.5, 6), { beatTop: TOP, beatLow: BOTTOM, held } = f.spec, size = sizeOf(f.spec);
+  /** Small quick wings are followed more closely, or the beat would drown. */
+  const quick = Math.max(1, f.spec.nimble);
 
   // Resting on the sand the wings come in after a moment, like those of a sitting bird.
   const rest = f.onSand ? smooth(0.6, 2.2, f.rest) * (1 - w) * 0.86 : 0;
   const closed = Math.max(F, rest);
 
   // Setting down: the wings stand up and forward and catch the air like two hands.
-  const glide = 0.1 + 0.035 * load + 0.05 * f.stalled + 0.24 * S;
+  const glide = held + 0.035 * load + 0.05 * f.stalled + 0.24 * S;
   const beat = (TOP + BOTTOM) / 2 + (TOP - BOTTOM) / 2 * beatAt(f.phase);
   const reach = 0.35 + 0.65 * w;
   const flap = glide + (beat - glide) * w * reach;
@@ -45,11 +45,11 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
   const one = (s: WingSide, sign: number): void => {
     // sign: +1 for the wing that has to rise when leaning this way.
     const give = sign * (0.09 * lean + 0.03 * turn);
-    s.flap = near(s.flap, (flap + give) * (1 - closed) - 0.06 * closed, 40, dt);
-    s.sweep = near(s.sweep, (-0.07 + 0.13 * lift * w - 0.12 * press * w + 0.0022 * clamp(f.speed - 40, 0, 60) - 0.1 * f.stalled - 0.17 * S) * (1 - closed), 18, dt);
-    s.twist = near(s.twist, (0.03 * load - 0.24 * press * w + 0.26 * lift * w + sign * 0.16 * lean + 0.22 * f.stalled + 0.30 * S) * (1 - closed), 24, dt);
-    s.fold = near(s.fold, clamp(closed + (0.36 * lift * w + 0.1 * smooth(50, 105, f.speed) + sign * -0.07 * Math.max(0, -sign * lean)) * (1 - closed), 0, 1), 30, dt);
-    s.hand = near(s.hand, (0.05 + 0.05 * load + 0.24 * press * w - 0.42 * lift * w + 0.1 * smooth(12, 0, f.above) * (f.onSand ? 0 : 1)) * (1 - closed), 26, dt);
+    s.flap = near(s.flap, (flap + give) * (1 - closed) - 0.06 * closed, 40 * quick, dt);
+    s.sweep = near(s.sweep, (-0.07 + 0.13 * lift * w - 0.12 * press * w + 0.0022 * clamp(f.speed - 40, 0, 60) - 0.1 * f.stalled - 0.17 * S) * (1 - closed), 18 * quick, dt);
+    s.twist = near(s.twist, (0.03 * load - 0.24 * press * w + 0.26 * lift * w + sign * 0.16 * lean + 0.22 * f.stalled + 0.30 * S) * (1 - closed), 24 * quick, dt);
+    s.fold = near(s.fold, clamp(closed + (0.36 * lift * w + 0.1 * smooth(50, 105, f.speed) + sign * -0.07 * Math.max(0, -sign * lean)) * (1 - closed), 0, 1), 30 * quick, dt);
+    s.hand = near(s.hand, (0.05 + 0.05 * load + 0.24 * press * w - 0.42 * lift * w + 0.1 * smooth(12 * size, 0, f.above) * (f.onSand ? 0 : 1)) * (1 - closed), 26 * quick, dt);
     s.billow = near(s.billow, (clamp(0.28 + 0.16 * load, -0.5, 1) * (1 - w) + (0.95 * press - 0.45 * lift + 0.1) * w) * (1 - closed), 22, dt);
   };
   one(pose.left, 1);
@@ -61,7 +61,7 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
   // It leans into the turn at once, then levels itself against the bank, so that it stays a fan and no blade.
   pose.tailRoll = near(pose.tailRoll, 0.4 * lean - 0.75 * clamp(f.roll, -1.1, 1.1) * (1 - F), 8, dt);
   // The legs come out for the sand, and stay in when it is only a low pass at speed.
-  const land = f.onSand ? 1 : Math.max(smooth(0.05, 0.45, S), smooth(12, 5, f.above) * (1 - smooth(27, 36, f.speed)) * (1 - F));
+  const land = f.onSand ? 1 : Math.max(smooth(0.05, 0.45, S), smooth(12 * size, 5 * size, f.above) * (1 - smooth(27, 36, f.speed)) * (1 - F));
   pose.legs = near(pose.legs, land, land > pose.legs ? 6 : 3.5, dt);
   // The head goes first: it looks where the hands want to go, long before the heavy body follows,
   // and stays level as far as the neck allows. On the sand it looks about, in quick turns like a bird.

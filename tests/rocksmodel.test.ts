@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3, type IUniform } from "three";
+import { type DataTexture, PerspectiveCamera, Vector3, type IUniform, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
 import { createSheet, KINDS, LEVELS, PATCH, ROWS, WALL } from "../src/render/rocks/forms";
 import { createPatches } from "../src/render/rocks/patches";
@@ -91,6 +91,28 @@ describe("the drawn rocks", () => {
   });
 });
 
+describe("the tables of the rocks", () => {
+  it("send only the rows that have changed, and put them where they belong", () => {
+    const stands = createStands(), list = rocks("cliff").slice(0, 5), all = list.map((k) => stands.add(k, formOf(k), 512, list)!);
+    for (const s of all) while (!stands.measure(s, Infinity));
+    // What the graphics card would hold.
+    const held = new Map([stands.table, stands.feet, stands.veils].map((t) => [t, (t.image.data as Float32Array).slice()] as const));
+    const renderer = { copyTextureToTexture(from: DataTexture, to: DataTexture, _: null, at: { x: number; y: number }) { expect(at.x).toBe(0); expect(from.image.width).toBe(to.image.width); held.get(to)!.set(from.image.data as Float32Array, at.y * to.image.width * 4); } } as unknown as WebGLRenderer;
+    const same = (): void => { for (const [t, d] of held) { const now = t.image.data as Float32Array; let off = 0; for (let i = 0; i < d.length; i++) if (d[i] !== now[i]) off++; expect(off).toBe(0); } };
+    stands.send(renderer); same();
+    expect(stands.send(renderer)).toBe(0);
+    // Three rocks learn how others stand before their light, one is told that it lies in the shade.
+    for (const s of all.slice(0, 3)) stands.veil(s, 1.2, 0.3);
+    stands.tell(all[4], 80, 0.5);
+    const bytes = stands.send(renderer);
+    expect(bytes).toBeGreaterThan(0); expect(bytes).toBeLessThan(5000); same();
+    // The scene's zero point has moved: every rock, but no more than that.
+    stands.shift({ x: 2048, z: -1024 });
+    expect(stands.send(renderer)).toBeLessThan(5 * 96 + 1); same();
+    stands.dispose();
+  });
+});
+
 describe("the drawn wrecks", () => {
   it("follow their beams, and what is only for show stays near a beam or low over the sand", () => {
     const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -119,10 +141,10 @@ describe("the model as a whole", () => {
     do model.update(0, 0, origin, goal, 0, 1 / 60); while (model.numbers.waiting > 0 && ++frames < 4000);
     expect(model.numbers.waiting).toBe(0);
     let most = 0;
-    for (let i = 0; i < 900; i++) { const x = i * 6, z = -i * 7; model.update(x, z, origin, goal, i / 60, 1 / 60); look(x, z); most = Math.max(most, model.numbers.triangles); expect(model.numbers.calls).toBeLessThanOrEqual(8); }
-    expect(most).toBeLessThan(125000);
+    for (let i = 0; i < 900; i++) { const x = i * 6, z = -i * 7; model.update(x, z, origin, goal, i / 60, 1 / 60); look(x, z); most = Math.max(most, model.numbers.triangles); expect(model.numbers.calls).toBeLessThanOrEqual(10); }
+    expect(most).toBeLessThan(90000);
     expect(most).toBeGreaterThan(8000);
-    expect(model.numbers.bytes).toBeLessThan(18e6);
+    expect(model.numbers.bytes).toBeLessThan(21e6);
     model.dispose();
   }, 60000);
 });

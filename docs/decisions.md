@@ -81,3 +81,18 @@ changed with a word.
 - Twenty defects in the flow of the game were found and fixed. The worst: after waiting on the title the
   storm could stand before you, the first goal could jump 16 km away, and music probably never played on
   an iPhone.
+
+## 24 December, by day
+
+- **Made for what a phone can keep up.** An iPhone 17 goes at about half speed after some ten seconds of full work,
+  so a level is chosen by what lasts. What costs nothing visible was cut: tiny triangles of sand, rock and
+  aircraft, sharpness beyond 2.6 pixels to a point, page elements that were painted anew in every picture.
+- **The quality button:** left to the game, or low to ultra. A level chosen by hand stays, but its sharpness gives way
+  before it stutters.
+- **Clouds** and their shade on the dunes; regions of red and of nearly white sand; slides on the steep faces.
+- **The Swift and the Lammer** fly very differently, and simulated pilots finish journeys in both. The deeds: the
+  third haven of one journey, ten loads delivered. In test builds all are open.
+- **A button "Other aircraft"** after a crash leads back to the title. In mid-journey one cannot change.
+- **The Swift carries light things only.** A haven that lacks something heavy gets letters, seeds or cloth instead. For
+  the Lammer heavy cargo costs nothing and pays about half more.
+- **Havens** have pack animals, birds that fly up when one lands, drying cloth, smoke from kitchens, more to do.

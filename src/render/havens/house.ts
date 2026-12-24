@@ -1,7 +1,7 @@
 // A house on a ledge: thick walls that lean in a little, round corners, a flat roof with a low wall
 // round it, a few openings where somebody needed them. No two are alike, and none is quite straight.
 import { BARE, Kit, LINEN, mix, RAW, ROCK, smooth, WASH, WOOD } from "./kit";
-import { cell, cloth, type Depth, type Look, type Opening } from "./pieces";
+import { cell, cloth, type Depth, type Look, type Opening, perch } from "./pieces";
 
 export interface House {
   x0: number; x1: number; y: number; top: number;
@@ -10,6 +10,8 @@ export interface House {
   /** Its doors: place, floor. */
   doors: { x: number; y: number; z: number }[];
   dye: number;
+  /** It has a dome in place of a terrace: nothing can stand on it. */
+  domed: boolean;
 }
 export interface HousePlan { x0: number; x1: number; y: number; top: number; z: number; turn: number; rear: (x: number) => number; lit: number; paint: number; dyes: readonly number[]; sky: number; awnings: number; ruin: number }
 
@@ -70,7 +72,35 @@ export function house(k: Kit, o: HousePlan): House {
     const x = way < 0 ? o.x0 : o.x1, xin = x - way * (T + lean * 0.7 * high), c = crest(x), y0 = inner(x);
     k.sheet(2, 2, (u, v, p) => { const z = mix(o.rear(x) - 0.4, front(x, c) - R * 0.6, way < 0 ? 1 - u : u), i = Math.round(v * 2); p.x = i === 0 ? xin : i === 1 ? xin - way * -0.02 : x - way * lean * 0.7 * high; p.y = i === 0 ? y0 : c; p.z = z; p.a = 9; p.b = 1.5; p.d = paint; p.open = o.sky * 0.85; });
   }
-  return { x0: o.x0, x1: o.x1, y: o.y, top: o.top, front, rear: o.rear, doors, dye };
+  const domed = k.aside(() => finish(k, o, front, crest, doors, stuff, dye, dice));
+  return { x0: o.x0, x1: o.x1, y: o.y, top: o.top, front, rear: o.rear, doors, dye, domed };
+}
+
+/** What makes a house out of a box: the ends of its roof beams, a dome or a ladder on top, carpets over the
+ * wall, a lintel, a shutter. Whether it has a dome. */
+function finish(k: Kit, o: HousePlan, front: Depth, crest: (x: number) => number, doors: House["doors"], stuff: number, dye: number, dice: number): boolean {
+  const wide = o.x1 - o.x0, mid = (o.x0 + o.x1) / 2, tiny = k.tiny, old = o.ruin > 0;
+  k.tiny = true;
+  // Beams that look out under the roof, none as long as the next.
+  if (k.chance(0.75)) { const n = Math.max(3, Math.round(wide / k.between(0.85, 1.25))), y = o.top - k.between(0.28, 0.5); for (let i = 0; i < n; i++) { const x = mix(o.x0 + 0.6, o.x1 - 0.6, (i + 0.5) / n), r = k.between(0.06, 0.09), l = k.between(0.16, 0.42); if (crest(x) < y + 0.3 || (old && k.chance(0.4))) continue; k.use(WOOD, 0); k.box(x, y + 0.05 * (k.roll() - 0.5), front(x, y) + l - 0.1, r, r, l, 0, 0, 0, true); } }
+  for (const d of doors) if (k.chance(0.5)) { k.use(WOOD, 0); k.box(d.x, d.y + 2.62, front(d.x, d.y + 2.6) + 0.02, 0.95, 0.10, 0.14, 0, 0, 0, true); }
+  for (const e of [-1, 1]) { const x = mid + e * wide * 0.32, c = crest(x); if (c > (old ? o.y + 1.5 : o.top + 0.3)) perch(k, x, c, front(x, c) - 0.2); }
+  if (old) { k.tiny = tiny; return false; }
+  // A carpet or two that air over the wall of the roof.
+  if (k.chance(0.42)) for (let i = 0, x = o.x0 + k.between(0.8, wide * 0.5); i < 2 && x < o.x1 - 1.6; i++, x += k.between(1.7, 2.6)) {
+    const w = k.between(0.9, 1.4), c = Math.min(crest(x), crest(x + w)) + 0.03, l = k.between(1.0, 1.9), f = (px: number, y: number): number => front(px, y) + 0.06;
+    cloth(k, [x, c, f(x, c)], [x + w, c, f(x + w, c)], [x + w, c - l, f(x + w, c - l) + 0.05], [x, c - l, f(x, c - l) + 0.05], k.pick(o.dyes), 0.0, [0.0, 0.10], 3, 3);
+    cloth(k, [x, c - 0.25, f(x, c) - 0.42], [x + w, c - 0.25, f(x + w, c) - 0.42], [x + w, c + 0.01, f(x + w, c) - 0.01], [x, c + 0.01, f(x, c) - 0.01], k.pick(o.dyes), 0.0, [0.0, 0.0], 2, 1);
+  }
+  k.tiny = tiny;
+  const zf = front(mid, o.top), zb = o.rear(mid), deep = zf - zb, r = Math.min(wide / 2 - 0.7, deep / 2 - 0.5, 2.4);
+  if (r < 1.2 || wide > 7.4 || !k.chance(0.34)) return false;
+  // A dome of clay, washed like the walls, with a knob on top and small holes for the light.
+  const high = Math.min(1.35, r * 0.72), z = zf - r - 0.75;
+  k.use(stuff === ROCK ? WASH : stuff, stuff === ROCK ? BARE : dye, dice);
+  k.turned(mid, o.top - 0.05, z, [[r * 1.04, 0], [r * 1.0, high * 0.30], [r * 0.86, high * 0.62], [r * 0.60, high * 0.86], [r * 0.28, high * 0.98], [0.10, high * 1.01], [0.09, high * 1.16], [0.02, high * 1.2]], k.fine > 1 ? 14 : 10, 0.95);
+  perch(k, mid, o.top + high * 1.18, z);
+  return true;
 }
 
 /** A wall whose upper part has fallen. */

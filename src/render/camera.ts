@@ -17,6 +17,8 @@ export interface Chase extends Shake {
   fov: number;
   /** Farther away or nearer, 1 is normal. */
   distance: number;
+  /** How quickly it follows: 1 behind the Heron, less behind something huge. */
+  quick: number;
   /** How deep in the storm it is, 0 to 1: it is shaken there. */
   storm: number;
   /** No leaning and no shaking, for those who get sick from it. */
@@ -45,7 +47,7 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, calm: false, storm: 0,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     reset(f) {
@@ -61,7 +63,7 @@ export function createChase(): Chase {
       const ease = (rate: number): number => 1 - Math.exp(-rate * dt);
 
       // The spring, pushed by every change of speed.
-      const w = 6.5, ax = clamp((f.vx - vx) / dt, -70, 70), ay = clamp((f.vy - vy) / dt, -70, 70), az = clamp((f.vz - vz) / dt, -70, 70);
+      const w = 6.5 * c.quick, ax = clamp((f.vx - vx) / dt, -70, 70), ay = clamp((f.vy - vy) / dt, -70, 70), az = clamp((f.vz - vz) / dt, -70, 70);
       vx = f.vx; vy = f.vy; vz = f.vz;
       const n = Math.max(1, Math.ceil(dt * 120)), h = dt / n;
       for (let i = 0; i < n; i++) {
@@ -71,10 +73,10 @@ export function createChase(): Chase {
       }
 
       // Late into the turn, but looking where it leads.
-      const late = 5.2 - 1.6 * smooth(40, 110, speed);
+      const late = (5.2 - 1.6 * smooth(40, 110, speed)) * c.quick;
       c.heading += (f.heading + f.headingRate * 0.26 - c.heading) * ease(late);
-      c.pitch += (aimPitch(f) - c.pitch) * ease(3.4);
-      c.roll += ((c.calm ? 0 : 0.34 * f.roll) - c.roll) * ease(4);
+      c.pitch += (aimPitch(f) - c.pitch) * ease(3.4 * c.quick);
+      c.roll += ((c.calm ? 0 : 0.34 * f.roll) - c.roll) * ease(4 * c.quick);
 
       const wantFar = (18.1 + 10.6 * smooth(35, 115, speed) - 1.9 * smooth(20, 5, speed)) * c.distance;
       far += (wantFar - far) * ease(1.8);

@@ -14,8 +14,8 @@ export interface Cast {
   uniforms: Record<string, IUniform>;
   /** The mountains round a haven, for the light only. */
   mountains(s: Site): Generator<void, BufferGeometry>;
-  /** Draws the haven as the light sees it now. */
-  draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, people: Mesh | null, corners: number, s: Site, light: Vector3, at: { x: number; z: number }): void;
+  /** Draws the haven and whoever lives there as the light sees them now. */
+  draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, living: readonly Mesh[], corners: number, s: Site, light: Vector3, at: { x: number; z: number }): void;
   /** Follows the scene's zero point. */
   follow(s: Site | null, at: { x: number; z: number }): void;
   setSize(size: number): void;
@@ -52,8 +52,8 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
 `,
   });
   const empty = fill("out vec4 oOut; void main() { oOut = vec4(-1e4); }", {});
-  const scene = new Scene(), camera = new Camera(), things = new Mesh(new BufferGeometry(), solidCaster), bodies = new Mesh(new BufferGeometry(), rockCaster), crowd = new Mesh(new BufferGeometry(), crowdCaster);
-  for (const m of [things, bodies, crowd]) { m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); }
+  const scene = new Scene(), camera = new Camera(), things = new Mesh(new BufferGeometry(), solidCaster), bodies = new Mesh(new BufferGeometry(), rockCaster), crowds = [0, 1].map(() => new Mesh(new BufferGeometry(), crowdCaster));
+  for (const m of [things, bodies, ...crowds]) { m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); }
   scene.matrixWorldAutoUpdate = false;
   const ax = new Vector3(), ay = new Vector3(), v = new Vector3(), keptEye = new Vector3(), UPWARD = new Vector3(0, 1, 0);
   let of: Site | null = null;
@@ -78,7 +78,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       g.setAttribute("aAt", new BufferAttribute(at, 3)); g.setIndex(new BufferAttribute(new Uint16Array(index), 1));
       return g;
     },
-    draw(renderer, solid, rocks, people, corners, s, L, at) {
+    draw(renderer, solid, rocks, living, corners, s, L, at) {
       target ??= make(size);
       ax.crossVectors(UPWARD, L).normalize(); ay.crossVectors(L, ax);
       // As narrow as it can be round the haven, its table and the way between them.
@@ -96,7 +96,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       cast.follow(s, at);
       uFrom.value = [s.x - at.x, 0, s.z - at.z];
       solid.setDrawRange(0, corners);
-      things.geometry = solid; bodies.geometry = rocks; crowd.visible = !!people; if (people) crowd.geometry = people.geometry;
+      things.geometry = solid; bodies.geometry = rocks; crowds.forEach((c, i) => { c.visible = i < living.length; if (c.visible) c.geometry = living[i].geometry; });
       // Ropes turn towards whoever looks, and here that is the light.
       keptEye.copy(eye.value as Vector3);
       (eye.value as Vector3).set(s.x - at.x, s.y, s.z - at.z).addScaledVector(L, 260);

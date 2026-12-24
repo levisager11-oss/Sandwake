@@ -2,6 +2,7 @@
 // long as the pilot means to land. It never takes the stick away.
 import type { Controls } from "../core/types";
 import type { Flight } from "./flight";
+import { sizeOf } from "./spec";
 
 export interface Place { x: number; z: number; top: number; r: number }
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -11,10 +12,10 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 export function helping(f: Flight, p: Place, hands: Controls): number {
   if (f.onSand || f.crashed) return 0;
   const dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz), up = f.y - f.spec.stand - p.top;
-  const v = Math.hypot(f.vx, f.vz);
+  const v = Math.hypot(f.vx, f.vz), long = f.spec.approach;
   // Close by and hardly moving it means to land, wherever it drifts.
-  const towards = far < p.r ? 1 : Math.max(smooth(0.35, 0.8, (dx * f.vx + dz * f.vz) / (far * Math.max(6, v))), smooth(15, 9, v) * smooth(p.r + 70, p.r + 25, far));
-  return smooth(p.r + 210, p.r + 40, far) * smooth(75, 30, up) * smooth(-30, -16, up) * towards * (1 - 0.85 * hands.fold) * (1 - smooth(0.6, 1, hands.beat) * smooth(0.35, 0.8, hands.y));
+  const towards = far < p.r ? 1 : Math.max(smooth(0.35, 0.8, (dx * f.vx + dz * f.vz) / (far * Math.max(6, v))), smooth(15, 9, v) * smooth(p.r + 70 * long, p.r + 25 * long, far));
+  return smooth(p.r + 210 * long, p.r + 40 * long, far) * smooth(75 * long, 30 * long, up) * smooth(-30, -16, up) * towards * (1 - 0.85 * hands.fold) * (1 - smooth(0.6, 1, hands.beat) * smooth(0.35, 0.8, hands.y));
 }
 
 /** On the place itself the feet hold it back before the rim, unless the wings are beating. */
@@ -29,9 +30,10 @@ function grip(f: Flight, p: Place, hands: Controls): void {
 export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   if (f.onSand) grip(f, p, hands);
   const k = helping(f, p, hands);
+  f.held = k;
   if (k <= 0) return 0;
   const dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz), up = f.y - f.spec.stand - p.top;
-  const s = Math.sin(f.heading), c = Math.cos(f.heading);
+  const s = Math.sin(f.heading), c = Math.cos(f.heading), { approach: long, braking } = f.spec, size = sizeOf(f.spec);
   // Towards the middle, unless that lies behind.
   const side = (dx * c + dz * s) / Math.max(12, far), front = dx * s - dz * c;
   if (front > 0) hands.x = clamp(hands.x * (1 - 0.45 * k) + side * 1.1 * k * smooth(4, 30, far), -1, 1);
@@ -50,12 +52,12 @@ export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   // Past the middle and still in the air it waits, rather than drifting out over the far rim.
   const past = smooth(0, -0.55 * p.r, front) * smooth(0.4, 2.5, up);
   const want = (9 + 0.17 * Math.max(0, far - p.r * 0.5)) * (1 - 0.75 * under * smooth(p.r + 90, p.r + 15, far)) * (1 - 0.8 * past), v = Math.hypot(f.vx, f.vz);
-  if (v > want) { const q = Math.exp(-(0.95 + 1.4 * under + 1.6 * past) * k * clamp((v - want) / 10, 0, 1) * dt); f.vx *= q; f.vz *= q; }
+  if (v > want) { const q = Math.exp(-(0.95 + 1.4 * under + 1.6 * past) * k * clamp((v - want) / 10, 0, 1) * braking * dt); f.vx *= q; f.vz *= q; }
   // Down a soft slope that ends on the place, never harder than it can bear.
   const over = Math.max(0, far - p.r * 0.7), path = 1.2 + over * 0.13, high = up - path, sink = clamp((path + 3 * under - up) * 0.55, -4.2 - 5.5 * smooth(5, 24, high), 3.2 + 7 * under);
   f.vy += clamp(sink - f.vy, -9, 16) * (1 - Math.exp(-2.4 * k * dt));
   hands.y = clamp(hands.y * (1 - 0.5 * k) + 0.18 * k, -1, 1);
   // The slower and lower, the more it lands like a bird.
-  f.settling = k * smooth(25, 14, v) * smooth(17, 7, up) * (f.seized ? 0.4 : 1);
+  f.settling = k * smooth(25, 14, v) * smooth(17 * size, 7 * size, up) * (f.seized ? 0.4 : 1);
   return k;
 }

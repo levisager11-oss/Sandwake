@@ -1,15 +1,17 @@
 // The Heron's skeleton, checked without a picture: both sides alike, nothing pulled apart.
 import { describe, expect, it } from "vitest";
 import type { WingSide } from "../src/core/types";
-import { NODES, RIBS, createRig, solve } from "../src/render/heron/rig";
-import { createLife } from "../src/render/heron/life";
-import { RAMS } from "../src/render/heron/wing";
+import { NODES, createRig, solve } from "../src/render/craft/rig";
+import { createLife } from "../src/render/craft/life";
+import { SOFT, WING } from "../src/render/craft/heron/plan";
+import { RAMS } from "../src/render/craft/heron/wing";
 import { newPose } from "../src/flight/wings";
 
+const RIBS = WING.ribs.length;
 const side = (s: Partial<WingSide> = {}): WingSide => ({ flap: 0.06, sweep: 0, twist: 0, fold: 0, hand: 0.1, billow: 0.5, ...s });
 const tip = (s: Partial<WingSide>): number[] => {
-  const rig = createRig();
-  solve(rig, side(s), 0, 0, 0);
+  const rig = createRig(WING);
+  solve(WING, rig, side(s), 0, 0, 0);
   return [...rig.ribs[RIBS - 1][NODES - 1].slice(9, 12)];
 };
 
@@ -35,11 +37,11 @@ describe("wing of the Heron", () => {
   });
 
   it("keeps every ram in one piece through the whole beat", () => {
-    const rig = createRig(), low = RAMS.map(() => Infinity), high = RAMS.map(() => 0);
+    const rig = createRig(WING), low = RAMS.map(() => Infinity), high = RAMS.map(() => 0);
     for (let flap = -0.5; flap <= 0.86; flap += 0.08) for (let fold = 0; fold <= 1; fold += 0.1) for (const sweep of [-0.2, 0, 0.15]) for (const twist of [-0.3, 0, 0.3]) {
       // A closed wing no longer beats.
       if (fold > 0.5 && Math.abs(flap) > 0.45) continue;
-      solve(rig, side({ flap, fold, sweep, twist }), 0, 0, 0);
+      solve(WING, rig, side({ flap, fold, sweep, twist }), 0, 0, 0);
       const a = rig.arm;
       RAMS.forEach(({ from, to }, i) => {
         const d = Math.hypot(...[0, 1, 2].map((c) => a[9 + c] + a[c] * to[0] + a[3 + c] * to[1] + a[6 + c] * to[2] - from[c]));
@@ -56,7 +58,7 @@ describe("wing of the Heron", () => {
 describe("what gives way on the Heron", () => {
   /** Beats for some seconds, then flies on without; returns what was seen thirty times a second. */
   const ride = (fps: number): number[][] => {
-    const life = createLife(), pose = newPose(), seen: number[][] = [];
+    const life = createLife(SOFT), pose = newPose(), seen: number[][] = [];
     for (let i = 1; i <= fps * 6; i++) {
       const t = i / fps, w = t < 3 ? 1 : 0, a = t * 2.4 * 2 * Math.PI;
       pose.phase = (t * 2.4) % 1; pose.power = w; pose.headYaw = w ? 0.2 : -0.2;
@@ -81,7 +83,7 @@ describe("what gives way on the Heron", () => {
   });
 
   it("stands still while time stands still, and survives a long pause", () => {
-    const life = createLife(), pose = newPose();
+    const life = createLife(SOFT), pose = newPose();
     life.update(pose, 40, 1 / 60);
     pose.right.flap = 0.7;
     const before = life.sides[0].ribs[5];

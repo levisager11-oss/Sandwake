@@ -3,12 +3,13 @@ import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
 import { createFlight, step, type Flight } from "./flight/flight";
-import { HERON } from "./flight/spec";
+import { CRAFTS, SPECS, sizeOf, type Craft } from "./flight/spec";
 import { newPose, poseWings } from "./flight/wings";
+import { createHangar, type CraftModel } from "./craft";
+import { createFormation, put, VIEW } from "./formation";
 import { createInput } from "./input";
 import { createChase } from "./render/camera";
 import { createDust } from "./render/dust";
-import { createHeron } from "./render/heron";
 import { paleAt, sunAt } from "./render/light";
 import { createHavens } from "./render/havens";
 import { createRocks } from "./render/rocks";
@@ -23,6 +24,8 @@ import { keeps, load, save } from "./ui/settings";
 import { createCourse } from "./course";
 import { createHavenUi } from "./ui/haven";
 import { createLegUi } from "./ui/leg";
+import { earned } from "./run/deeds";
+import type { CargoKind } from "./run/journey";
 import { anyStart, later, nextStart, placeAt } from "./world/day";
 import { nearest, type Near } from "./world/rocks";
 import { T } from "./ui/texts";
@@ -56,19 +59,23 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   let lost = false; // the browser has taken the picture away
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : settings.quality >= 0 ? settings.quality as Quality : undefined, onLost(on) { lost = on; ui.lost(on); sound.pause(true); if (on) halt(); else { awake = 0; go(); } } });
-  const heron = createHeron(), dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
+  const dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
   const havens = createHavens(stage.uniforms, { level: stage.numbers.quality, renderer: stage.renderer, skins: rocks.skins });
   const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
   stage.veil = storm.veil;
-  stage.scene.add(heron.group, dust.group, rocks.group, havens.group, storm.group);
+  stage.scene.add(dust.group, rocks.group, havens.group, storm.group);
   stage.over.add(dust.over, trails.mesh);
-  stage.caster = heron.group;
-  heron.group.rotation.order = "YXZ";
+  const hangar = createHangar(stage.scene, stage.renderer, stage.numbers.quality);
+  /** In builds for testing all can be flown; with ?deeds they have to be earned there too. */
+  const given = TESTING && !new URLSearchParams(location.search).has("deeds"), mine = (c: Craft): boolean => given || earned(c, settings.deeds);
+  /** What one looks at, what one flies: the same, unless one looks at one that has not been earned. */
+  let kind: Craft = mine(settings.craft) ? settings.craft : "heron", flies: Craft = kind, body = hangar.build(kind);
+  body.group.visible = true; stage.caster = body.group;
   if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
 
   const begin = (x: number, z: number, heading: number, up: number, t = 0): Flight => {
-    const f = createFlight(HERON, { x, z, y: height(x, z) + HERON.stand + up, heading, speed: 40, tuning: settings.tuning });
+    const spec = SPECS[kind], f = createFlight(spec, { x, z, y: height(x, z) + spec.stand + up, heading, speed: 40, tuning: settings.tuning });
     f.t = t; f.above = up;
     return f;
   };
@@ -86,8 +93,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let titleTime = 0, shown = 0, titleView = sunward() + ACROSS;
 
   let shownHour = settings.hour;
+  /** Camera and sound suit the size of what is flown. */
+  const fit = (): void => { chase.distance = settings.distance * VIEW[kind].far; chase.quick = VIEW[kind].quick; sound.size = sizeOf(SPECS[kind]); };
   const apply = (): void => {
-    chase.distance = settings.distance; chase.calm = settings.calm; input.invert = settings.invert;
+    fit(); chase.calm = settings.calm; input.invert = settings.invert;
     sound.on = settings.sound;
     if (settings.hour !== shownHour) stage.time = shownHour = settings.hour; // only when it was moved
     save(settings);
@@ -99,6 +108,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const start = (): void => {
     sound.wake();
     if (flying) return;
+    // (Whoever is in such a hurry that the chosen one is not built yet waits a moment for it.)
+    const to = formation.awaited && mine(formation.awaited) ? formation.awaited : flies;
+    if (formation.awaited || kind !== to) { hangar.build(to); formation.choose(to); }
+    settings.craft = kind; save(settings);
     flying = true; since = 0; input.center(); ui.start();
     course.begin();
   };
@@ -115,9 +128,45 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   chase.reset(f);
 
+  // --- From one aircraft to the next -------------------------------------------------------------
+  const formation = createFormation({
+    hangar, now: () => ({ kind, body, f, last, pose, hands }), view: () => titleView,
+    take(next) {
+      ({ kind, body, f, last } = next);
+      Object.assign(seen, f); Object.assign(pose, next.pose);
+      body.shade(!mine(kind));
+      if (mine(kind)) flies = kind;
+      chase.reset(f); fit(); dress();
+    },
+  });
+  /** The plate on the title says which one it is. */
+  const dress = (): void => { const c = formation.awaited ?? kind; ui.chooser.show(c, mine(c), flies, settings.deeds); };
+  dress();
+  ui.chooser.onStep = (by) => {
+    const next = CRAFTS[CRAFTS.indexOf(formation.awaited ?? kind) + by];
+    // (Not while the camera is still on its way back to the title.)
+    if (!flying && beside === 1 && next) { formation.choose(next); dress(); }
+  };
+  ui.chooser.onDrag = (dx) => formation.pull(dx);
+  /** Back to the title when a journey is over: to try another aircraft. */
+  ui.onTitle = () => {
+    if (!flying || fell >= 0 || !course.run.end || course.run.end === "landed") return;
+    flying = taken = false; since = 0; titleView = chase.heading;
+    formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
+  };
+  let lonely = false; // the others have been let go of
+  /** Those that nobody can look at cost no memory in flight. After a crash they are fetched again. */
+  function hold(): void {
+    if (stage.caster !== body.group && (flying || formation.settled)) stage.caster = body.group;
+    const all = !flying || !!course.run.end && course.run.end !== "landed";
+    if (all && lonely) { lonely = false; hangar.fill(); } else if (!all && !lonely && since > 4 && formation.alone) { lonely = true; hangar.keep(body); }
+    if (!flying && beside === 1 && formation.awaited && hangar.get(formation.awaited)) { formation.choose(formation.awaited); dress(); }
+  }
+
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
-    flight: () => f, settings, legUi, havenUi: createHavenUi(root),
+    flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi: createHavenUi(root),
+    onEarned(c) { if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); },
   });
 
@@ -141,6 +190,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       else if (e.type === "touch" && e.hard > 1.5) dust.burst(f.x, f.y, f.z, e.hard * 0.6);
     }
     f.events.length = 0;
+    formation.step(world, STEP);
   }
 
   /** After a crash: back over the way it came, high enough to look around. */
@@ -161,6 +211,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- The camera ------------------------------------------------------------------------------
   const eye = new Vector3(), turn = new Quaternion(), titleEye = new Vector3(), titleTurn = new Quaternion(), m = new Matrix4(), up = new Vector3(0, 1, 0), at = new Vector3();
   /** Where the slow camera looks: across the light, or in a haven at its houses. */
+  /** 1 on the title, 0 behind the aircraft. */
+  let beside = 1;
   function lookAcross(): number {
     const across = sunward() + ACROSS, haven = flying && course.run.end === "landed" ? course.way?.to : null;
     return haven ? havens.facing(haven) + 0.05 : across;
@@ -180,19 +232,21 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // On the title it drifts along beside the aircraft; from there it swings in behind it.
     // After a landing it moves round it slowly in the same way.
     shown = clamp(shown + (run.end === "landed" && fell < 0 ? dt / 2.6 : -dt / 1.4), 0, 1);
-    const share = Math.max(flying ? 1 - smooth(0, 1.9, since) : 1, smooth(0, 1, shown));
+    beside = clamp(beside + (flying ? -dt : dt) / 1.9, 0, 1);
+    formation.glide(dt, titleView, tall); hold();
+    const share = Math.max(smooth(0, 1, beside), smooth(0, 1, shown));
     if (share > 0) {
       titleTime += dt;
       // Always across the light: it draws the dunes, and the sun never stands behind the name.
       titleView += turnTo(titleView, lookAcross()) * (1 - Math.exp(-0.25 * dt));
-      const view = titleView + (flying && shown > 0 ? 0.1 : 0.2) * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
-      titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
+      const view = titleView + (flying && shown > 0 ? 0.1 : 0.2) * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), big = flying && shown > 0 ? VIEW[kind].title : formation.size, { off } = formation, far = aspect < 1 ? 27 * big ** 2 : 19 * big, mx = seen.x + off.x, my = seen.y + off.y, mz = seen.z + off.z;
+      titleEye.set(mx - sv * far, my + (5.2 + 1.2 * Math.sin(titleTime * 0.13)) * big, mz + cv * far);
       titleEye.y = Math.max(titleEye.y, world.ground(titleEye.x, titleEye.z) + 2.5);
-      at.set(seen.x, seen.y + (aspect < 1 ? 2.2 : tall < 430 ? 1.5 : 3.1), seen.z); // looks above it, to leave the name some sky
+      at.set(mx, my + (aspect < 1 ? (tall < 640 ? -2 : 1) : tall < 430 ? 1.5 : 3.1) * (big > 1 ? 2 - big : big), mz); // looks above it, to leave the name some sky
       if (flying && shown > 0) {
         // Beside the plate with the result, or above it on a tall screen.
-        const aside = aspect > 1.25 ? 4.6 : 0;
-        at.set(seen.x + cv * aside, seen.y + (aspect > 1.25 ? 3 : -5.5), seen.z + sv * aside);
+        const aside = aspect > 1.25 ? 4.6 * big : 0;
+        at.set(seen.x + cv * aside, seen.y + (aspect > 1.25 ? 3 : -5.5) * big, seen.z + sv * aside);
       }
       titleTurn.setFromRotationMatrix(m.lookAt(titleEye, at, up));
       eye.lerp(titleEye, share); turn.slerp(titleTurn, share);
@@ -209,7 +263,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
   const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, haven: null, flying: false, landed: false, flash: 0, rock: 999, rockSide: 0 };
-  let level = stage.numbers.quality;
+  let level = stage.numbers.quality, loaded: CargoKind | null = null, laden: CraftModel | null = null; // what hangs under which aircraft
   ui.level(level);
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
@@ -239,23 +293,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     const k = owed / STEP;
-    Object.assign(seen, f);
-    if (!f.crashed) for (const key of SMOOTH) seen[key] = mix(last[key], f[key], k);
+    const between = (s: Flight, a: Flight, b: Flight): void => { Object.assign(s, b); if (!b.crashed) for (const key of SMOOTH) s[key] = mix(a[key], b[key], k); };
+    between(seen, last, f);
     if (dt > 0) poseWings(seen, hands, pose, dt);
 
     placeCamera(dt, w / h);
     const { run, world, tables, calm } = course;
-    // The body rides on its own wingbeats.
-    const heave = Math.sin(seen.phase * 2 * Math.PI) * Math.max(seen.power, 0.7 * seen.settle);
-    heron.group.position.set(seen.x - stage.origin.x, seen.y - 0.14 * heave, seen.z - stage.origin.z);
-    heron.group.rotation.set(seen.pitch + 0.02 * heave + 0.26 * seen.settle, -seen.heading, -seen.roll);
-    heron.update(pose, seen.speed, seen.t, dt);
+    put(body, seen, pose, stage.origin, dt);
+    formation.show(between, stage.origin, dt);
     if (stage.numbers.quality !== level) {
       ui.level(stage.numbers.quality);
       rocks.setLevel(level = stage.numbers.quality);
       havens.setLevel(level);
-      storm.setLevel(level);
+      storm.setLevel(level); hangar.setLevel(level);
     }
+    const load = flying ? course.load : null;
+    if (load !== loaded || body !== laden) (laden = body).cargo(loaded = load);
     stage.tables = tables;
     const cam = stage.camera.position;
     storm.update(flying && !calm ? run.storm : null, run.ahead, run.inside, cam.x + stage.origin.x, cam.y, cam.z + stage.origin.z, stage.origin, seen.t, dt);
@@ -267,9 +320,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
-    heron.group.updateMatrixWorld();
-    if (dt > 0) trails.update(seen, heron.tips, heron.group, stage.origin, stage.dim, seen.t);
-    dust.update(seen, heron.tips, world, stage, seen.t, dt);
+    body.group.updateMatrixWorld();
+    if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);
+    dust.update(seen, body.tips, world, stage, seen.t, dt);
     sound.pause(still || !flying);
     const storms = flying && !calm, cs = Math.cos(seen.heading), ss = Math.sin(seen.heading), tx = run.goal.x - seen.x, tz = run.goal.z - seen.z, from = run.storm.heading;
     around.ahead = storms ? run.ahead : 1e9; around.inside = storms && !run.end ? run.inside : 0;
@@ -286,6 +339,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       legUi.frame(run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, course.way?.to.name);
     }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end && !settings.landed && run.left < 1100 ? T.hintLand : "");
+    ui.over(flying && fell < 0 && !!run.end && run.end !== "landed");
     if (draw) stage.draw(seen.t, dt);
   }
   function facts(): string {
@@ -303,9 +357,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       const page = (): (() => void) => { const back = [never(ui, "frame")(), never(legUi, "frame")()]; root.classList.add("still"); return () => { root.classList.remove("still"); back.forEach((f) => f()); }; };
       const quiet = (): (() => void) => { sound.pause(true); const back = [never(sound, "update")(), never(sound, "pause")()]; return () => { back.forEach((f) => f()); sound.pause(false); }; };
       return await measure({
-        stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group, aircraft: heron.group },
+        stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group },
         jobs: { page, sound: quiet, picture: never(stage, "draw"), "rock work": never(rocks, "update"), "haven work": never(havens, "update"), dust: never(dust, "update") },
-        setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
+        setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); hangar.setLevel(l); },
         async fly(seconds) {
           proving = true; taken = false;
           const all: number[] = [], works: number[] = [], from = await nextFrame();
@@ -351,6 +405,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       report(0.05);
       await rocks.warm(f.x, f.z, course.tables);
       await havens.warm(course.way?.to ?? null, null, stage.origin);
+      // All three stand ready on the title: one goes from one to the next without waiting.
+      for (const c of CRAFTS) { hangar.build(c); await new Promise((r) => setTimeout(r, 0)); }
       report(0.4);
       // The storm once, close enough to need all of it: its first sight must not stutter, and the
       // device is measured with it.
@@ -363,6 +419,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     get run() { return course.run; },
     course,
     rocks,
+    get craft() { return kind; }, hangar,
+    /** For checks: looks at another aircraft, as a swipe does. */
+    choose: formation.choose,
     /** For checks: moves on by some seconds without drawing every picture. */
     skip(seconds: number, held?: Partial<Controls>) {
       for (let i = 0; i < seconds * 60; i++) {

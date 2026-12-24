@@ -1,14 +1,15 @@
 // A haven where people have lived for generations: caves full of houses, cloth against the sun, lines
 // with flags, and light in every other window.
 import { WIND } from "../../world/dunes";
+import { rand2 } from "../../world/noise";
 import type { CavePlan, Floor } from "./caves";
 import { burrow, house, plug, type House } from "./house";
-import { INDIGO, type Kit, LINEN, MADDER, OCHRE, ROSE, SAGE } from "./kit";
+import { INDIGO, type Kit, LINEN, MADDER, OCHRE, ROSE, SAGE, SITS, STANDS } from "./kit";
 import { CLEFT, GALLERY, layout, STACK, STEPS } from "./layout";
-import { company, freeOf, stall, washing, welcome } from "./life";
-import { flags, flight, heap, ladder, lantern, mast, type Look, type P3 } from "./pieces";
+import { beast, caravan, company, crossers, freeOf, stall, washing, welcome } from "./life";
+import { flags, flight, heap, ladder, lantern, mast, perch, settle, type Look, type P3 } from "./pieces";
 import type { Site } from "./site";
-import { bridge, catcher, craft, crane, curtain, pennon } from "./works";
+import { bridge, catcher, craft, crane, curtain, dyers, lift, pennon } from "./works";
 
 /** A long ladder to a floor from the next one below that lies under a part of it. */
 export function climb(k: Kit, floors: readonly Floor[], f: Floor): void {
@@ -40,6 +41,11 @@ export function* row(k: Kit, f: Floor, from: number, to: number, o: RowPlan, out
 export function onFire(s: Site): (x: number, z: number) => boolean {
   const down = Math.atan2(WIND.z, WIND.x), c = Math.cos(s.face), q = Math.sin(s.face), list = [-1.25, -0.68, 0.16, 0.74, 1.32].map((o) => [28.6, down + o]).concat([[25.5, down]]).map(([r, a]) => { const wx = Math.cos(a) * r, wz = Math.sin(a) * r; return [c * wx + q * wz, s.far + c * wz - q * wx]; });
   return (x, z) => list.some(([a, b]) => Math.hypot(a - x, b - z) < 4.2);
+}
+/** The tops of those masts: birds like them best (see rocks/marks.ts). */
+export function mastTops(k: Kit, s: Site): void {
+  const down = Math.atan2(WIND.z, WIND.x), c = Math.cos(s.face), q = Math.sin(s.face);
+  [-1.25, -0.68, 0.16, 0.74, 1.32].forEach((o, i) => { const tall = i === 2 ? 25 : 13.5 + 4 * rand2(i, 1, 301), r = 28.6 + 0.05 * tall, wx = Math.cos(down + o) * r, wz = Math.sin(down + o) * r; perch(k, c * wx + q * wz, s.deck + tall + 0.02, s.far + c * wz - q * wx); });
 }
 /** The nearest place towards the middle where a broad cloth has rock behind it all the way. `e`: on which side it is. */
 export function holds(s: Site, x: number, top: number, wide: number, e: number): number {
@@ -118,7 +124,7 @@ export function* warm(k: Kit, s: Site): Generator<void> {
   }
   // --- Cloth.
   yield* hangings(k, s, floors.find((f) => f.cave === 0)!, main, dyes, scheme === GALLERY ? 7 : scheme === CLEFT || scheme === STEPS ? 2 : scheme === STACK ? 1 : 4);
-  const roofs = [...homes].filter((h) => h.x1 - h.x0 > 4.6).sort((a, b) => b.front(0, 0) - a.front(0, 0));
+  const roofs = [...homes].filter((h) => h.x1 - h.x0 > 4.6 && !h.domed).sort((a, b) => b.front(0, 0) - a.front(0, 0));
   let sails = 0;
   for (const h of roofs) {
     const x = (h.x0 + h.x1) / 2, z = h.front(x, h.top) - 2.6, outside = z > s.wall(x, h.top + 9) - 1;
@@ -134,6 +140,23 @@ export function* warm(k: Kit, s: Site): Generator<void> {
   for (const h of homes) for (const d of h.doors) { const e = k.chance(0.5) ? 1.45 : -1.45; if (k.chance(0.7)) heap(k, d.x + e, d.y, d.z + 0.55, 2 + Math.floor(k.roll() * 3), 0.8); if (k.chance(0.4)) lantern(k, d.x - e * 0.65, d.y + 2.2, d.z + 0.3, 0.9, 6); }
   for (const f of [ground, first, ...wings, ...upper]) company(k, f, homes, f === first ? 3 : f === ground ? 3 : 1);
   welcome(k, s, tx, dyes, near);
+  crossers(k, { a: [bx, 0, bz], b: [tx, s.deck + 0.08, s.far - 31], props }, 3);
+  yield* caravan(k, s, 3, props.map((t) => [bx + (tx - bx) * t, bz + (s.far - 31 - bz) * t] as const));
+  yield;
+  // --- What moves and works: a lift from the ledge up to the brow, cloth on the dyers' frames, animals at rest.
+  k.aside(() => {
+    const cave = floors.find((f) => f.cave === 0)!, spots = [...wings, ground].flatMap((f) => [0.12, 0.3, 0.5, 0.7, 0.88].map((t) => ({ f, x: f.x0 + (f.x1 - f.x0) * t })));
+    const free = (f: Floor, x: number, z: number, wide: number, deep: number): boolean => z < f.edge(x) - 0.4 && z - deep > f.rear(x) && [-wide, 0, wide].every((e) => freeOf(homes, x + e, z - deep, 0.4)) && !clear(f).some((q) => x > q[0] - wide && x < q[1] + wide);
+    let lifts = 0, frames = 0, herd = 0;
+    for (const { f, x } of spots) {
+      if (lifts < 1 && x > f.x0 + 3 && x < f.x1 - 3) {
+        const beam = f === ground && x > main.x0 + 2 && x < main.x1 - 2 ? browOf(s, cave, x) + 1.6 : f.y + k.between(17, 24), z = Math.max(s.most(x, beam - 4, 2, 6), f.rear(x)) + 2.0;
+        if (beam - f.y > 10 && beam < 44 && s.wall(x, beam) > -30 && free(f, x, z + 1, 1.7, 2.2) && !hung.some((c) => c(x))) { lift(k, x, z, f.height(x, z), beam, s.wall); lifts++; continue; }
+      }
+      if (frames < 1 && f.x1 - f.x0 > 15) { const n = 6, z = (px: number): number => f.edge(px) - 2.2; if (x - 6 > f.x0 && x + 6 < f.x1 && [-5.5, -2.7, 0, 2.7, 5.5].every((e) => free(f, x + e, z(x + e), 0.6, 1.4))) { dyers(k, x, (px) => f.height(px, z(px)), z, n, dyes); frames++; continue; } }
+      if (herd < 2) { const z = f.edge(x) - 2.6; if (free(f, x, z, 1.9, 1.2)) { beast(k, x, f.height(x, z), z, herd ? SITS : STANDS, k.between(-1.8, 1.8)); herd++; } }
+    }
+  });
   for (let n = 0; n < 3 && homes.length; n++) { const h = k.pick(homes); k.smokes.push({ x: k.between(h.x0 + 1, h.x1 - 1), y: h.top, z: h.front(h.x0, h.top) - 2, strong: k.between(0.5, 1) }); }
   yield;
   // --- Lines from the brow of the cave to the table.
@@ -142,4 +165,7 @@ export function* warm(k: Kit, s: Site): Generator<void> {
     const post = mast(k, x, s.deck, z, k.between(7, 9.5), 0.13), at = (main.x0 + main.x1) / 2 + e * (main.x1 - main.x0) * k.between(0.12, 0.3), y = browOf(s, floors.find((f) => f.cave === 0)!, at) + 1.4, from: P3 = [at, y, s.wall(at, y) - 0.1];
     flags(k, from, post, k.between(7, 11), k.between(1.7, 2.4), dyes, 4);
   }
+  Object.assign(k.circle, { x: (tx + bx) / 2, y: Math.max(s.deck + 11, 9), z: s.far * 0.55, r: 27 });
+  mastTops(k, s);
+  settle(k, 28);
 }

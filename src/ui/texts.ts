@@ -26,7 +26,7 @@ const en = {
   landed: "You made it", torn: "The storm took you", crashed: "Crashed",
   way: "Flown", bestTimes: "Boldest", soft: "Soft landing", early: "Ahead of the storm", points: "Points", total: "In all", record: "Your best",
   onward: "Beat your wings to fly on", again: "Beat your wings to try again",
-  arrived: "Arrived in", reached: "Havens reached", chooseGain: "One thing for the Heron", chooseWay: "Where next?",
+  arrived: "Arrived in", reached: "Havens reached", chooseGain: "One thing for the", chooseWay: "Where next?",
   oilName: "Oiled joints", oilText: "Wings tire more slowly", lungsName: "New bellows", lungsText: "Wings recover faster",
   rudderName: "Trimmed tail", rudderText: "Turns tighter", spanName: "Longer fingers", spanText: "Glides farther",
   legsName: "Sprung legs", legsText: "Forgives hard landings", skinName: "Second skin", skinText: "Takes more harm",
@@ -38,6 +38,9 @@ const en = {
   warm0: "They kept a lamp lit for you.", warm1: "Bread, tea, and far too many questions.", warm2: "Someone waved before you had stopped.", warm3: "The children want to touch the wings.",
   cold0: "They weigh everything twice.", cold1: "Nobody asks about the storm.", cold2: "The gate was open before you knocked.", cold3: "The lamps here never go out.",
   left0: "One lamp still burns.", left1: "The lower rooms belong to the sand.", left2: "The others will come back, says the old one.", left3: "Somewhere a bell rings by itself.",
+  heronLine: "Balanced and strong, carries everything", swiftLine: "Fast and nervous, breaks easily", lammerLine: "Huge and slow, lives on rising air",
+  swiftDeed: "Yours at the third haven of one journey", lammerDeed: "Yours after ten loads delivered", soFar: "so far",
+  flyThe: "Fly the *", isYours: "The * is yours", waits: "It waits on the title", hangar: "Other aircraft", former: "Previous aircraft", next: "Next aircraft",
 };
 export type Texts = Record<keyof typeof en, string>;
 const de: Texts = {
@@ -67,7 +70,7 @@ const de: Texts = {
   landed: "Geschafft", torn: "Der Sturm hat dich geholt", crashed: "Abgestürzt",
   way: "Geflogen", bestTimes: "Am kühnsten", soft: "Sanfte Landung", early: "Vor dem Sturm", points: "Punkte", total: "Insgesamt", record: "Dein Bestes",
   onward: "Schlag mit den Flügeln: weiter", again: "Schlag mit den Flügeln: noch einmal",
-  arrived: "Angekommen in", reached: "Erreichte Häfen", chooseGain: "Eins für den Heron", chooseWay: "Wohin jetzt?",
+  arrived: "Angekommen in", reached: "Erreichte Häfen", chooseGain: "Eins für den", chooseWay: "Wohin jetzt?",
   oilName: "Geölte Gelenke", oilText: "Die Flügel ermüden langsamer", lungsName: "Neue Bälge", lungsText: "Die Flügel erholen sich schneller",
   rudderName: "Getrimmter Schwanz", rudderText: "Dreht enger", spanName: "Längere Finger", spanText: "Gleitet weiter",
   legsName: "Gefederte Beine", legsText: "Verzeiht harte Landungen", skinName: "Zweite Haut", skinText: "Hält mehr aus",
@@ -79,6 +82,9 @@ const de: Texts = {
   warm0: "Sie haben dir ein Licht angelassen.", warm1: "Brot, Tee und viel zu viele Fragen.", warm2: "Jemand winkte, bevor du standest.", warm3: "Die Kinder wollen die Flügel anfassen.",
   cold0: "Hier wird alles zweimal gewogen.", cold1: "Niemand fragt nach dem Sturm.", cold2: "Das Tor stand offen, bevor du geklopft hast.", cold3: "Die Lampen gehen hier nie aus.",
   left0: "Eine Lampe brennt noch.", left1: "Die unteren Räume gehören dem Sand.", left2: "Die anderen kommen zurück, sagt der Alte.", left3: "Irgendwo läutet eine Glocke von selbst.",
+  heronLine: "Ausgewogen und stark, trägt alles", swiftLine: "Schnell und nervös, bricht leicht", lammerLine: "Riesig und langsam, lebt vom Aufwind",
+  swiftDeed: "Gehört dir beim dritten Hafen einer Reise", lammerDeed: "Gehört dir nach zehn gelieferten Ladungen", soFar: "bisher",
+  flyThe: "* fliegen", isYours: "Der * gehört dir", waits: "Er wartet auf dem Titelbild", hangar: "Anderer Flieger", former: "Voriger Flieger", next: "Nächster Flieger",
 };
 export const all = { en, de };
 export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";

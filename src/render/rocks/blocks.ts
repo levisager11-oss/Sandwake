@@ -1,5 +1,7 @@
 // Fallen blocks, half sunk in the ramps of sand before the great walls, in heaps where a slab came
-// down. They are what tells the eye how large everything else is. None stands out more than about two metres.
+// down. They are what tells the eye how large everything else is. Out on the ramps none stands out more
+// than about two metres, because nothing stops an aircraft there. A few as large as houses lean right
+// against the wall, where nobody can fly anyway.
 import { BoxGeometry, DynamicDrawUsage, Float32BufferAttribute, GLSL3, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, Mesh, ShaderMaterial, Vector3, type IUniform, type Texture } from "three";
 import { height, slopeAt } from "../../world/dunes";
 import { rand2 } from "../../world/noise";
@@ -7,12 +9,15 @@ import { driftAt, rampAt, type Drift } from "../../world/rocks";
 import { rowAt } from "../../world/rockforms";
 import { SPAN, ROWS, KINDS, type Sheet } from "./forms";
 import { LIT_GLSL } from "./lit.glsl";
-import { GRAIN, TILE } from "./skins";
+import { FACE, FACE_M, GRAIN, TILE } from "./skins";
+import { RANGES } from "./walls";
 import { OTHERS_GLSL, STANDS_GLSL, type Stand, type Stands } from "./stands";
 
-const SIZE = 12, MOST = 240;
+const SIZE = 12, MOST = 288;
 /** Blocks round each cliff. */
-export const EACH = 80;
+export const EACH = 96;
+/** From this one on they are great ones at the foot of the wall, and what has broken off them. */
+const GREAT = 80;
 /** Seen from here on (m). */
 export const BLOCKS = 1200;
 
@@ -24,14 +29,15 @@ export function strew(s: Stand, sheet: Sheet): boolean {
   const slope = { x: 0, z: 0 }, shape = sheet.forms[s.layer]!.shape;
   for (const end = Math.min(EACH, s.strewn + 20); s.strewn < end; s.strewn++) {
     // They have fallen in heaps, each heap from one place of the wall: large ones have rolled farthest.
-    const i = s.strewn, heap = Math.floor(i / 16), d = (n: number): number => rand2(i, n, id), a = (rand2(heap, 9, id) + (d(1) + d(7) - 1) * 0.055) * Math.PI * 2, size = 0.7 + 6.5 * d(2) ** 3.4;
-    const w = driftAt(k, a, drift), off = d(4) < 0.86 ? w.wide * (0.02 + 0.50 * d(5) ** 1.6 * (0.45 + size / 9)) : w.wide * d(5), r = w.from + off, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const i = s.strewn, great = i >= GREAT, heap = great ? 7 + ((i - GREAT) >> 2) : Math.floor(i / 16), d = (n: number): number => rand2(i, n, id), first = great && (i & 3) === 0;
+    const a = (rand2(heap, 9, id) + (d(1) + d(7) - 1) * (great ? first ? 0 : 0.045 : 0.055)) * Math.PI * 2, size = first ? 5 + 4.5 * d(2) : great ? 1.6 + 2.8 * d(2) : 0.7 + 6.5 * d(2) ** 3.4;
+    const w = driftAt(k, a, drift), off = great ? size * (first ? 0.15 : 0.9 * d(4)) : d(4) < 0.86 ? w.wide * (0.02 + 0.50 * d(5) ** 1.6 * (0.45 + size / 9)) : w.wide * d(5), r = w.from + off, x = Math.cos(a) * r, z = Math.sin(a) * r;
     const y = height(k.x + x, k.z + z) + rampAt(w, off);
     slopeAt(k.x + x, k.z + z, slope, 2);
     const fall = -2 * w.high * Math.max(0, 1 - off / w.wide) / w.wide;
     // The place in the bare form, for the shadow of the wall.
     const c = Math.cos(a - k.turn) / k.long, q = Math.sin(a - k.turn), round = (Math.atan2(q, c) - spin) / (Math.PI * 2);
-    out.set([x, y - Math.max(size * 0.30, size * 0.8 - 2), z, size, s.slot, d(6) * 6.28, round - Math.floor(round), rowAt(shape, Math.max(0.02, (y - k.foot) / s.tall)) / ROWS, slope.x + fall * Math.cos(a), slope.z + fall * Math.sin(a), 0, 0], i * SIZE);
+    out.set([x, great ? y - size * 0.12 : y - Math.max(size * 0.30, size * 0.8 - 2), z, size, s.slot, d(6) * 6.28, round - Math.floor(round), rowAt(shape, Math.max(0.02, (y - k.foot) / s.tall)) / ROWS, slope.x + fall * Math.cos(a), slope.z + fall * Math.sin(a), 0, 0], i * SIZE);
   }
   return s.strewn === EACH;
 }
@@ -43,12 +49,13 @@ uniform vec3 uEye, uLamp;
 uniform vec2 uKind;
 in vec4 aAt, aHow, aLie;
 out vec3 vPos, vNormal, vOwn;
-flat out vec2 vSun; // how much of the light arrives, dice
+flat out vec3 vSun; // how much of the light arrives, dice, size (m)
 void main() {
   int slot = int(aHow.x);
   vec4 s0 = stand(slot, 0), m = stand(slot, 1), s3 = stand(slot, 3);
   float c = cos(aHow.y), s = sin(aHow.y), flat_ = 0.62 + 0.3 * fract(aHow.y * 7.3), far = distance(vec3(s0.x + aAt.x, aAt.y, s0.y + aAt.z), uEye);
-  float size = aAt.w * (1.0 - smoothstep(${(BLOCKS * 0.7).toFixed(1)}, ${BLOCKS.toFixed(1)}, far));
+  // A small one is gone long before a great one: it would only be a crumb of a few pixels.
+  float end = min(60.0 + aAt.w * 190.0, ${BLOCKS.toFixed(1)}), size = aAt.w * (1.0 - smoothstep(end * 0.65, end, far));
   vec3 p = position * vec3(1.0 + 0.4 * fract(aHow.y * 3.1), flat_, 1.0), n = normalize(normal / vec3(1.0, flat_, 1.0));
   p = vec3(c * p.x - s * p.z, p.y + 0.2 * p.x, s * p.x + c * p.z); n = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
   vOwn = p * aAt.w + aHow.y * 9.0; vNormal = n;
@@ -60,7 +67,7 @@ void main() {
   vec4 w = (textureLod(uWindow, vec3(aHow.zw, stand(slot, 2).z), 0.0) * 2.0 - 1.0) * ${SPAN.toFixed(5)};
   vec2 free = mix(w.xy, w.zw, rise);
   float to = turnOf(ray) - aHow.z * 6.283185307; to -= 6.283185307 * floor(to / 6.283185307 + 0.5);
-  vSun = vec2(smoothstep(-0.05, 0.05, to - free.x) * smoothstep(-0.05, 0.05, free.y - to) * smoothstep(-9.0, 9.0, aAt.y - s3.x) * smoothstep(-0.02, 0.06, dot(normalize(vec3(-aLie.x, 1.0, -aLie.y)), uLamp)) * others(aAt.xz, aAt.y, stand(slot, 4), aHow.x), fract(aHow.y * 5.7));
+  vSun = vec3(smoothstep(-0.05, 0.05, to - free.x) * smoothstep(-0.05, 0.05, free.y - to) * smoothstep(-9.0, 9.0, aAt.y - s3.x) * smoothstep(-0.02, 0.06, dot(normalize(vec3(-aLie.x, 1.0, -aLie.y)), uLamp)) * others(aAt.xz, aAt.y, stand(slot, 4), aHow.x), fract(aHow.y * 5.7), aAt.w);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }
 `;
@@ -68,15 +75,20 @@ const FRAGMENT = LIT_GLSL + /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uSkins; uniform int uLevel;
 in vec3 vPos, vNormal, vOwn;
-flat in vec2 vSun;
+flat in vec3 vSun;
 out vec4 oColour;
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal), a = abs(G);
-  vec4 g = texture(uSkins, vec3((a.y > max(a.x, a.z) ? vOwn.xz : a.x > a.z ? vOwn.zy : vOwn.xy) / ${TILE[1].toFixed(1)}, ${GRAIN}.0));
-  vec3 N = normalize(G - vec3(g.x - 0.5, (g.y - 0.5) * 0.7, g.x - 0.5) * 0.8);
-  vec3 colour = mix(vec3(0.130, 0.106, 0.094), vec3(0.390, 0.330, 0.272), clamp(0.50 + (g.a - 0.5) * 1.1 + (vSun.y - 0.5) * 0.7, 0.0, 1.0)) * mix(0.55, 1.0, clamp(g.b * 1.35, 0.0, 1.0));
+  // Small ones show the grain of the stone, great ones its layers and hollows.
+  bool top = a.y > max(a.x, a.z), aside = a.x > a.z, big = vSun.z > 2.2; vec2 q = top ? vOwn.xz : aside ? vOwn.zy : vOwn.xy;
+  vec4 g = texture(uSkins, vec3(q / (big ? ${(FACE_M * 0.7).toFixed(1)} : ${TILE[1].toFixed(1)}), big ? ${FACE}.0 : ${GRAIN}.0));
+  vec2 push = (g.xy - 0.498) * (big ? ${(0.9 / RANGES.face.steep).toFixed(3)} : 0.8); float pits = clamp(big ? 0.25 + g.b * 1.15 : g.b * 1.35, 0.0, 1.0), pale = big ? g.a + 0.012 : g.a;
+  vec3 N = normalize(G - (top ? vec3(push.x, 0.0, push.y) : aside ? vec3(0.0, push.y, push.x) : vec3(push.x, push.y, 0.0)));
+  vec3 colour = mix(vec3(0.158, 0.118, 0.094), vec3(0.440, 0.352, 0.272), clamp(0.52 + (pale - 0.5) * 1.4 + (vSun.y - 0.5) * 0.7, 0.0, 1.0)) * mix(0.55, 1.0, pits);
   colour = mix(colour, SAND, smoothstep(0.72, 0.95, G.y + (g.a - 0.5) * 0.7) * 0.75);
   float sunny = vSun.x * reaches(vPos) * (uLevel > 0 ? shaded(vPos) : 1.0);
+  // (In the shade it takes a little of the colour of the sunlit sand all round, or it would lie there grey.)
+  colour *= mix(vec3(1.10, 1.01, 0.90), vec3(1.0), clamp(sunny, 0.0, 1.0));
   colour *= uSunLight * sunny * rough(N, V) + around(N, 0.55 + 0.35 * G.y);
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
@@ -84,13 +96,13 @@ void main() {
 
 /** A cube broken along flat faces and then worn round by sand: soft edges, a lump here and there. */
 function worn(): { at: Float32BufferAttribute; normal: Float32BufferAttribute; count: number } {
-  const box = new BoxGeometry(2, 2, 2, 3, 3, 3).toNonIndexed(), p = box.getAttribute("position"), v = new Vector3(), e = new Vector3();
+  const box = new BoxGeometry(2, 2, 2, 2, 2, 2).toNonIndexed(), p = box.getAttribute("position"), v = new Vector3(), e = new Vector3();
   const planes = Array.from({ length: 9 }, (_, i) => { const y = 1 - 2 * (i + 0.5) / 9, a = i * 2.4 + 0.9 * rand2(i, 1, 311), r = Math.sqrt(1 - y * y); return [Math.cos(a) * r, y, Math.sin(a) * r, 0.66 + 0.30 * rand2(i, 2, 311)]; });
   const reach = (d: Vector3): number => {
-    // The soft least of the distances to all faces.
+    // The least of the distances to all faces, worn a little round.
     let sum = 0;
-    for (const q of planes) { const c = d.x * q[0] + d.y * q[1] + d.z * q[2]; if (c > 0.05) sum += (c / q[3]) ** 9; }
-    return Math.min(1.25, sum ** (-1 / 9)) + 0.035 * Math.sin(d.x * 7 + 1) * Math.sin(d.y * 6) * Math.sin(d.z * 8 + 2);
+    for (const q of planes) { const c = d.x * q[0] + d.y * q[1] + d.z * q[2]; if (c > 0.05) sum += (c / q[3]) ** 13; }
+    return Math.min(1.25, sum ** (-1 / 13)) + 0.035 * Math.sin(d.x * 7 + 1) * Math.sin(d.y * 6) * Math.sin(d.z * 8 + 2);
   };
   const at: number[] = [], normal: number[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3();
   for (let i = 0; i < p.count; i++) {

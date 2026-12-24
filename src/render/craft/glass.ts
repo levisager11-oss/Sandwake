@@ -22,6 +22,6 @@ export function glassMaterial(): MeshStandardMaterial {
         gl_FragColor = vec4( totalDiffuse + shine / max( diffuseColor.a, 0.05 ), diffuseColor.a );
       `);
   };
-  m.customProgramCacheKey = () => "heron-glass";
+  m.customProgramCacheKey = () => "craft-glass";
   return m;
 }

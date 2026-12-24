@@ -1,5 +1,6 @@
 // What daring is worth: flying low, close to rock and along the storm makes every metre count more.
 import type { Flight } from "../flight/flight";
+import { wider } from "../flight/spec";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -22,8 +23,10 @@ export const newScore = (): Score => ({ points: 0, times: 1, low: 0, rock: 0, st
 export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: number, dt: number, quick = 1): void {
   // Over the ground: with the storm in the back the air alone would seem slow.
   const over = Math.hypot(f.vx, f.vz), fast = smooth(24, 42, over) * (f.onSand || f.crashed ? 0 : 1), way = over * dt;
-  s.low = fast * smooth(16, 5, f.above);
-  s.rock = fast * smooth(34, 9, rock);
+  // What is close is measured from the wingtips, not from the middle.
+  const wide = wider(f.spec);
+  s.low = fast * smooth(16, 5, f.above - 0.45 * wide);
+  s.rock = fast * smooth(34, 9, rock - wide);
   s.storm = fast * (0.4 * smooth(330, 230, ahead) + 0.6 * smooth(170, 50, ahead)) * smooth(-60, 10, ahead);
   if (s.low > 0.3) s.lowFor += way;
   if (s.rock > 0.3) s.rockFor += way;

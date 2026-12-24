@@ -1,7 +1,7 @@
 // The table of all rocks that are shown, as the shaders read it: where each one stands, how its form
 // is turned and stretched, how the sand lies round it, and what other rock stands before its light.
 import { TURN_GLSL } from "../sure.glsl";
-import { DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat } from "three";
+import { DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat, Vector2, type WebGLRenderer } from "three";
 import { height } from "../../world/dunes";
 import { rampsOf, ROUND, spinOf, widest, type Rock } from "../../world/rocks";
 import { LOW, newSkyline, overlay } from "../blockers";
@@ -73,6 +73,12 @@ export interface Stands {
   tell(s: Stand, shade: number, risen: number): void;
   /** Works out how other rock stands before the light of this one. */
   veil(s: Stand, angle: number, slope: number): void;
+  /**
+   * Sends the rows that have changed to the graphics card, and only those: a few kilobytes in place of
+   * more than a megabyte. To be called before anything of the picture is drawn, because a texture that
+   * changes in the middle of it makes a phone put the half finished picture aside. Gives the bytes sent.
+   */
+  send(renderer: WebGLRenderer | null): number;
   dispose(): void;
 }
 
@@ -89,6 +95,14 @@ export function createStands(): Stands {
   veils.minFilter = veils.magFilter = LinearFilter; veils.needsUpdate = true;
   const used: (Stand | null)[] = Array.from({ length: SLOTS }, () => null), at = { x: 0, z: 0 }, T = TEXELS * 4;
   const put = (s: Stand): void => { data[s.slot * T] = s.rock.x - at.x; data[s.slot * T + 1] = s.rock.z - at.z; };
+  // Rows that have changed, for each of the three tables, and a window on every row of them: Three.js would
+  // hand the whole table to the browser even if it is told which rows count.
+  const strips = [
+    { to: table, wide: TEXELS, rows: 1, now: new Uint8Array(SLOTS), many: 0, views: Array.from({ length: SLOTS }, (_, i) => data.subarray(i * T, (i + 1) * T) as Float32Array | Uint16Array) },
+    { to: feet, wide: ROUND, rows: ROWS, now: new Uint8Array(SLOTS), many: 0, views: Array.from({ length: SLOTS }, (_, i) => feetData.subarray(i * ROWS * ROUND * 4, (i + 1) * ROWS * ROUND * 4) as Float32Array | Uint16Array) },
+    { to: veils, wide: ACROSS, rows: 1, now: new Uint8Array(SLOTS), many: 0, views: Array.from({ length: SLOTS }, (_, i) => veilData.subarray(i * ACROSS * 4, (i + 1) * ACROSS * 4) as Float32Array | Uint16Array) },
+  ].map((s) => { const strip = new DataTexture(s.views[0], s.wide, s.rows, RGBAFormat, s.to.type); return { ...s, strip }; });
+  const [ROW, FOOT, VEIL] = strips, place = new Vector2(), mark = (s: typeof ROW, slot: number): void => { if (!s.now[slot]) { s.now[slot] = 1; s.many++; } };
   const line = newSkyline(ACROSS), { top, ridge, high, top2, ridge2, high2 } = line, own = [0, 0, 0, 0];
 
   function clear(): void { top.fill(LOW); ridge.fill(0); high.fill(LOW); top2.fill(LOW); ridge2.fill(0); high2.fill(LOW); }
@@ -110,7 +124,7 @@ export function createStands(): Stands {
       data.fill(0, slot * T, slot * T + T);
       put(s);
       data.set([k.foot, s.tall, ...m, k.leanX, k.leanZ, layer, s.fine, -1e4, 0, (k.seed * 7.31) % 1, k.kind === "cliff" ? 0 : k.kind === "needle" ? 1 : 2], slot * T + 2);
-      table.needsUpdate = true;
+      mark(ROW, slot);
       return s;
     },
     remove(s) { if (used[s.slot] === s) used[s.slot] = null; },
@@ -130,22 +144,20 @@ export function createStands(): Stands {
         feetData[v] = height(k.x + c * from, k.z + z * from); feetData[v + 1] = tall; feetData[v + 2] = far; feetData[v + 3] = most;
         if (s.measured < ROUND && performance.now() >= until) return false;
       }
-      for (let row = 0; row < ROWS; row++) feet.addUpdateRange(o + row * ROUND * 4, ROUND * 4);
-      feet.needsUpdate = true;
+      mark(FOOT, s.slot);
       s.ready = true;
       return true;
     },
     shift(origin) {
       if (origin.x === at.x && origin.z === at.z) return;
       at.x = origin.x; at.z = origin.z;
-      for (const s of used) if (s) put(s);
-      table.needsUpdate = true;
+      for (const s of used) if (s) { put(s); mark(ROW, s.slot); }
     },
     tell(s, shade, risen) {
       const o = s.slot * T + 12;
       if (Math.abs(data[o] - shade) < 0.05 && Math.abs(data[o + 1] - risen) < 0.0005) return;
       data[o] = shade; data[o + 1] = risen;
-      table.needsUpdate = true;
+      mark(ROW, s.slot);
     },
     veil(s, angle, slope) {
       const o = s.slot * T + 16, k = s.rock, dx = Math.cos(angle), dz = Math.sin(angle), H = DataUtils.toHalfFloat;
@@ -161,11 +173,28 @@ export function createStands(): Stands {
       if (any) {
         const v = s.slot * ACROSS * 4;
         for (let q = 0; q < ACROSS; q++) { veilData[v + q * 4] = H(top[q]); veilData[v + q * 4 + 1] = H(ridge[q]); veilData[v + q * 4 + 2] = H(top2[q]); veilData[v + q * 4 + 3] = H(ridge2[q]); }
-        veils.addUpdateRange(v, ACROSS * 4); veils.needsUpdate = true;
+        mark(VEIL, s.slot);
       }
       data[o] = any ? s.wide : 0; data[o + 1] = dx; data[o + 2] = dz; data[o + 3] = slope;
-      table.needsUpdate = true;
+      mark(ROW, s.slot);
     },
-    dispose() { table.dispose(); feet.dispose(); veils.dispose(); },
+    send(renderer) {
+      let bytes = 0;
+      for (const s of strips) {
+        if (!s.many) continue;
+        const all = s.views[0].byteLength * SLOTS;
+        // (Without a graphics card at hand, or when much has changed at once: the whole table.)
+        if (!renderer || s.many > 40) { s.to.needsUpdate = true; bytes += all; s.now.fill(0); s.many = 0; continue; }
+        for (let slot = 0; slot < SLOTS && s.many; slot++) {
+          if (!s.now[slot]) continue;
+          s.now[slot] = 0; s.many--;
+          s.strip.image.data = s.views[slot];
+          renderer.copyTextureToTexture(s.strip, s.to, null, place.set(0, slot * s.rows));
+          bytes += s.views[slot].byteLength;
+        }
+      }
+      return bytes;
+    },
+    dispose() { table.dispose(); feet.dispose(); veils.dispose(); for (const s of strips) s.strip.dispose(); },
   };
 }

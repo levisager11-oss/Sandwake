@@ -21,6 +21,8 @@ export interface Around {
 
 export interface Sound {
   on: boolean;
+  /** How large the aircraft is, 1 is the Heron: small wings sound high and light, great ones deep and heavy. */
+  size: number;
   /** Browsers only allow sound after a touch: call this from one. */
   wake(): void;
   happen(e: Happening): void;
@@ -114,7 +116,7 @@ export function createSound(): Sound {
   };
 
   const s: Sound = {
-    on: true,
+    on: true, size: 1,
     wake() {
       try { rig ??= build(); if (rig.ctx.state !== "running") void rig.ctx.resume(); } catch { /* no sound on this device */ }
     },
@@ -126,12 +128,14 @@ export function createSound(): Sound {
         // The arm loads up, the skin catches the air, and the whole frame takes the blow.
         lastWing = (lastWing + 1 + Math.floor(Math.random() * 3)) % 4;
         const real = r.samples.has("wing-1");
-        r.samples.play(("wing-" + (lastWing + 1)) as SoundName, 1.15 * p, between(0.9, 1.06));
-        knock(r, 0.028 * p, 148 + Math.random() * 10, 0.09);
-        puff(r, (real ? 0.6 : 1.25) * p, 120, 460, 100, 0.36, 0.9);
-        thump(r, (real ? 0.34 : 0.55) * p, 96, 46, 0.24, 0.025);
-        puff(r, 0.3 * p, 700, 1900, 800, 0.09, 1.4, 0.2);
-        puff(r, 0.26 * p, 160, 260, 140, 0.24, 1.1, 0.24);
+        // Pitch, length and weight by size: a beat of the great one is one long, deep breath.
+        const high = s.size ** -0.55, long = s.size ** 0.8, weight = s.size ** 0.45;
+        r.samples.play(("wing-" + (lastWing + 1)) as SoundName, 1.15 * p * Math.min(1.2, weight), between(0.9, 1.06) * high);
+        knock(r, 0.028 * p * weight, (148 + Math.random() * 10) * high, 0.09 * long);
+        puff(r, (real ? 0.6 : 1.25) * p * Math.min(1.25, weight), 120 * high, 460 * high, 100 * high, 0.36 * long, 0.9);
+        thump(r, (real ? 0.34 : 0.55) * p * weight * weight, 96 * high, 46 * high, 0.24 * long, 0.025);
+        puff(r, 0.3 * p / weight, 700 * high, 1900 * high, 800 * high, 0.09 * long, 1.4, 0.2 * long);
+        puff(r, 0.26 * p, 160 * high, 260 * high, 140 * high, 0.24 * long, 1.1, 0.24 * long);
       } else if (e.type === "seize") { knock(r, 0.2, 92, 0.5); knock(r, 0.13, 61, 0.7, 0.09); puff(r, 0.5, 420, 180, 70, 0.8, 2.2); }
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
       else if (e.type === "touch") {
@@ -148,13 +152,15 @@ export function createSound(): Sound {
       if (!r || r.ctx.state !== "running") return;
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
+      // The wind sings higher round small wings and rumbles in great ones.
+      const tone = s.size ** -0.4, body = s.size ** 0.35;
       const v = f.crashed ? 0 : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
-      to(r.air.gain, 0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull);
-      to(r.airTone.frequency, 260 + 420 * k + 300 * pull);
-      to(r.rush.gain, 0.055 * k + 0.17 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull);
-      to(r.rushTone.frequency, 420 + 760 * k);
+      to(r.air.gain, (0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull) * body);
+      to(r.airTone.frequency, (260 + 420 * k + 300 * pull) * tone);
+      to(r.rush.gain, (0.055 * k + 0.17 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull) / Math.sqrt(body));
+      to(r.rushTone.frequency, (420 + 760 * k) * tone);
       to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
-      to(r.howlTone.frequency, 260 + 5.2 * v);
+      to(r.howlTone.frequency, (260 + 5.2 * v) * tone);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
@@ -196,9 +202,9 @@ export function createSound(): Sound {
       creak -= dt * stress * (groan ? 8 : 17);
       if (creak < 0 && stress > 0.05 && s.on && !quiet) {
         creak = 0.35 + Math.random() * 1.4;
-        const tone = 170 + Math.random() * 420;
-        puff(r, 0.2 * stress, tone, tone * 1.25, tone * 0.8, 0.05 + Math.random() * 0.06, 14);
-        if (Math.random() < 0.35) knock(r, 0.018 * stress, tone * 0.7, 0.06);
+        const crack = (170 + Math.random() * 420) * tone;
+        puff(r, 0.2 * stress, crack, crack * 1.25, crack * 0.8, 0.05 + Math.random() * 0.06, 14);
+        if (Math.random() < 0.35) knock(r, 0.018 * stress, crack * 0.7, 0.06);
       }
     },
     pause(q) { quiet = q; rig?.music.hush(q || !s.on); if (rig) rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); },

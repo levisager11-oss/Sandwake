@@ -4,7 +4,8 @@ Fly flapping-wing aircraft over an endless desert. A game for the browser, on ph
 made for [Toki](https://playtoki.app).
 
 **Now:** fly from haven to haven, always ahead of a storm that never stops. Land by hand, pick one
-improvement and the next way on a map, carry what the next haven lacks. One aircraft so far, the Heron.
+improvement and the next way on a map, carry what the next haven lacks. Three aircraft, each to be learned
+anew: the Heron (balanced), the Swift (light, quick, fragile) and the Lammer (huge, slow, lives on rising air).
 What the finished game will be is in the [design](docs/superpowers/specs/2026-12-23-sandwake-design.md);
 what was decided along the way is in [decisions](docs/decisions.md).
 
@@ -32,7 +33,8 @@ npm run build    # into dist/, every path relative
 
 `npx vite build --mode release` leaves out the tuning sheet and the hooks for checks. In test builds
 `?quality=0` to `?quality=3` fixes the level of detail; without it the game measures the device while
-it loads and picks one itself. `?hour=20.8` begins at that hour, at its own place.
+it loads and picks one itself, and there is a button for it. `?deeds` makes one earn the aircraft, which are all
+open in test builds. `?hour=20.8` begins at that hour, at its own place.
 
 | Folder | What is in it |
 |---|---|

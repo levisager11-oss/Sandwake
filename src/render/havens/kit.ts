@@ -3,10 +3,10 @@
 import { noise, rand2 } from "../../world/noise";
 
 /** What things are made of. The shader knows them by these numbers. */
-export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14;
-/** Dyes of cloth and paint. */
+export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15;
 /** Rock that nobody has cut (instead of a dye): dark with varnish like the cliff. */
 export const RAW = 1;
+/** Dyes of cloth and paint. */
 export const LINEN = 0, INDIGO = 1, OCHRE = 2, MADDER = 3, NIGHT = 4, ROSE = 5, SAGE = 6, BROWN = 7, BARE = 8;
 
 export const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -17,9 +17,18 @@ export const TAU = Math.PI * 2;
 /** A lamp: where it is, how strong, how far it reaches (m), and how large its star is from afar (0: none). */
 export interface Lamp { x: number; y: number; z: number; power: number; reach: number; star: number; dice: number }
 /** Somebody: where they stand, where they look, what they do and wear. */
-export interface Person { x: number; y: number; z: number; turn: number; size: number; dice: number; dye: number; does: number; toX: number; toZ: number }
-/** What people do: stand, walk to and fro, wave, sit, stand quite still until somebody has come. */
-export const STANDS = 0, WALKS = 1, WAVES = 2, SITS = 3, STARES = 4;
+export interface Person { x: number; y: number; z: number; turn: number; size: number; dice: number; dye: number; does: number; toX: number; toZ: number;
+  /** What they carry (0: nothing). */
+  bears: number;
+  /** How high the place lies they go to; on a bridge also where its supports stand (shares of the way) and its
+   * length (m). For an animal that walks: the height of the sand at one and two thirds of its way, and at its end. */
+  run: [number, number, number, number] }
+/** What people do: stand, walk to and fro, wave, sit, stand quite still until somebody has come, run to
+ * meet them, hop about, keep the last lamp. */
+export const STANDS = 0, WALKS = 1, WAVES = 2, SITS = 3, STARES = 4, RUNS = 5, HOPS = 6, KEEPS = 7;
+export const BEARS_WATER = 1, BEARS_BUNDLE = 2, BEARS_LAMP = 3, BEARS_STAFF = 4, BEARS_LANCE = 5;
+/** Where a bird sits. */
+export interface Perch { x: number; y: number; z: number; size: number; dice: number }
 
 export interface Spot { x: number; y: number; z: number; a: number; b: number; c: number; d: number; open: number }
 
@@ -37,14 +46,17 @@ export class Kit {
   points = 0;
   /** Corners of what is always drawn, filled from the front, and of small things, filled from the back. */
   big = 0; small = 0;
-  /** Small things are left out from afar. */
-  tiny = false;
+  /** Small things are left out from afar; but not those that stand on the table (from here on, out of the wall):
+   * they are close to whoever has landed. */
+  tiny = false; table = 1e9;
   /** Holes in the drawn rock: places and corners (see portal.ts). */
   readonly holes = new Float32Array(9000); readonly holeIndex = new Uint16Array(18000);
   holePoints = 0; holeCorners = 0;
-  readonly lamps: Lamp[] = []; readonly people: Person[] = [];
+  readonly lamps: Lamp[] = []; readonly people: Person[] = []; readonly beasts: Person[] = [];
+  /** Places where birds like to sit, and where they circle when they have been startled. */
+  readonly perches: Perch[] = []; readonly circle = { x: 0, y: 24, z: 40, r: 30 };
   /** Threads of smoke: where each rises, how strong. */
-  readonly smokes: { x: number; y: number; z: number; strong: number }[] = [];
+  readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean }[] = [];
   /** Sand that trickles over edges: from, how wide, how deep it falls. */
   readonly falls: { x: number; y: number; z: number; wide: number; deep: number }[] = [];
   /** Where the rock has been cut away (across, up), and where something stands on the sand (across, up, out). */
@@ -62,11 +74,17 @@ export class Kit {
   constructor(readonly seed: number) {}
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = 0;
-    this.lamps.length = this.people.length = this.smokes.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
+    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = null;
+    this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */
-  roll(): number { return rand2(this.at++, this.seed, 881); }
+  roll(): number { return this.beside ? rand2(this.other++, this.seed, 887) : rand2(this.at++, this.seed, 881); }
+  private other = 0; private beside = false;
+  /** Does something with dice of its own, so that whatever is added to a haven leaves the rest of it as it was. */
+  aside<T>(f: () => T): T { const before = this.beside; this.beside = true; try { return f(); } finally { this.beside = before; } }
+  /** What is built now hangs on a rope that goes up and down: from `low` upwards it is the rope itself, up to
+   * where that is fast (`high`); it is pulled up by `way` metres. */
+  hoist: { low: number; high: number; way: number; phase: number } | null = null;
   /** Dice for what does not matter: how often it is asked hangs on how finely things are made. */
   shake(): number { return rand2(this.shaken++, this.seed, 883); }
   between(a: number, b: number): number { return a + (b - a) * this.roll(); }
@@ -84,12 +102,14 @@ export class Kit {
     this.faces[q] = nx * l; this.faces[q + 1] = ny * l; this.faces[q + 2] = nz * l; this.faces[q + 3] = clamp(open, 0, 1) * 127;
     this.on[q] = a; this.on[q + 1] = b; this.on[q + 2] = c; this.on[q + 3] = this.stuff === CLOTH ? d + 4 * this.torn : d;
     this.how[q] = this.stuff; this.how[q + 1] = this.dice * 255; this.how[q + 2] = 0; this.how[q + 3] = this.dye;
+    const up = this.hoist;
+    if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
     this.points = n + 1;
     return n;
   }
   corner(a: number, b: number, c: number): void {
     if (this.big + this.small + 3 > CORNERS || a === b || b === c || a === c) return;
-    if (this.tiny) { const o = CORNERS - this.small - 3; this.index[o] = a; this.index[o + 1] = b; this.index[o + 2] = c; this.small += 3; }
+    if (this.tiny && this.places[a * 3 + 2] < this.table) { const o = CORNERS - this.small - 3; this.index[o] = a; this.index[o + 1] = b; this.index[o + 2] = c; this.small += 3; }
     else { const o = this.big; this.index[o] = a; this.index[o + 1] = b; this.index[o + 2] = c; this.big += 3; }
   }
   /** a, b, c, d go round the piece, against the clock as seen from its front. */

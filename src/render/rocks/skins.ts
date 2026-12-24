@@ -4,10 +4,14 @@
 // painted form underneath, so that nobody sees the skins repeat.
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType } from "three";
 import { hash2, rand2 } from "../../world/noise";
+import { CROWN_M, FACE_M, paintCrown, paintFace, paintWall, WALL_M } from "./walls";
 
 export const SKIN = 512;
 /** Layers, and the width of one repeat (m) of the first two. */
 export const STONE = 0, GRAIN = 1, TIMBER = 2, RUST = 3, TILE = [74, 6.7] as const;
+/** Relief in metres (see walls.ts), and the width of one repeat of each. */
+export const WALL = 4, CROWN = 5, FACE = 6, LAYERS = 7;
+export { CROWN_M, FACE_M, WALL_M };
 const N = SKIN, TAU = Math.PI * 2;
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
@@ -138,10 +142,13 @@ function* work(data: Uint8Array): Generator<void> {
     for (let n = 0; n < 120; n++) { const r = 1.6 + 5 * rand2(n, 3, 711) ** 3; pit(rand2(n, 1, 711) * N, rand2(n, 2, 711) * N, r, r, 0.35, -0.10); }
     yield* out(RUST, 260, [4, 9], 0.6);
   }
+  yield* paintWall(data, WALL);
+  yield* paintCrown(data, CROWN);
+  yield* paintFace(data, FACE);
 }
 
 export function createSkins(): Skins {
-  const data = new Uint8Array(N * N * 4 * 4).fill(128), texture = new DataArrayTexture(data, N, N, 4);
+  const data = new Uint8Array(N * N * 4 * LAYERS).fill(128), texture = new DataArrayTexture(data, N, N, LAYERS);
   texture.format = RGBAFormat; texture.type = UnsignedByteType;
   texture.wrapS = texture.wrapT = RepeatWrapping;
   texture.magFilter = LinearFilter; texture.minFilter = LinearMipmapLinearFilter; texture.generateMipmaps = true;

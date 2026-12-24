@@ -4,7 +4,7 @@
 // speed and the spread of the wings allow. Everything that feels like flying comes out of that one
 // rule: slow means mushy, fast means strong, a pull costs speed, folded wings are a falling stone.
 import type { Controls, Vec3, World } from "../core/types";
-import { GRAVITY as G, NEUTRAL, type Spec, type Tuning } from "./spec";
+import { GRAVITY as G, NEUTRAL, sizeOf, type Spec, type Tuning } from "./spec";
 
 export type Happening =
   | { type: "beat"; power: number }
@@ -30,12 +30,16 @@ export interface Flight {
   strain: number; seized: boolean;
   /** Setting down like a bird, 0 to 1: legs forward, wings up, braking beats. The helping hand asks for it. */
   settle: number; settling: number;
+  /** How firmly the helping hand holds it at the moment, 0 to 1. */
+  held: number;
   /** When rock last did it harm (s): one touch counts once, however long it scrapes along. */
   sore: number;
   /** Speed through the air, how fast it climbs, height above the sand, pull in times its weight. */
   speed: number; climb: number; above: number; load: number;
   /** 0 is flying, 1 is falling because the wings do not carry. */
   stalled: number;
+  /** The side to which a stall has thrown it (-1, 0, 1). */
+  dropped: number;
   /** Rising or sinking of the air it is in (m/s). */
   lift: number;
   onSand: boolean;
@@ -55,8 +59,8 @@ export function createFlight(spec: Spec, at: Start): Flight {
     x: at.x, y: at.y, z: at.z,
     vx: Math.sin(at.heading) * c, vy: at.speed ? Math.sin(p) * at.speed : 0, vz: -Math.cos(at.heading) * c,
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
-    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, sore: -9,
-    speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, lift: 0,
+    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, sore: -9,
+    speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, dropped: 0, lift: 0,
     onSand: false, rest: 0, crashed: false, events: [],
   };
 }
@@ -77,15 +81,19 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   f.t += dt;
   const x = clamp(hands.x, -1, 1), y = clamp(hands.y, -1, 1);
   world.wind(f.x, f.y, f.z, f.t, wind);
+  // Long wings catch rising air from far and wide. (Only so much of it: the storm would throw them out of the picture.)
+  if (wind.y > 0) wind.y += (s.soar - 1) * Math.min(wind.y, 11);
+  // A light one is tugged at by every change in the air.
+  f.rollRate += s.restless * clamp(wind.y - f.lift, -0.12, 0.12);
   f.lift = wind.y;
 
   // --- The wings ---------------------------------------------------------------------------
   const wantFold = clamp(hands.fold, 0, 1);
   // They close in a third of a second and open a little slower: the air has to catch them.
-  f.fold = ease(f.fold, wantFold, wantFold > f.fold ? 9 : 6, dt);
+  f.fold = ease(f.fold, wantFold, (wantFold > f.fold ? 9 : 6) * s.nimble, dt);
   const wantPower = f.seized ? 0 : clamp(hands.beat, 0, 1) * (1 - wantFold);
   if (wantPower > 0 && f.power < 0.03) f.phase = 0.96; // a new beat starts with a stroke down, at once
-  f.power = ease(f.power, wantPower, wantPower > f.power ? 11 : 6, dt);
+  f.power = ease(f.power, wantPower, (wantPower > f.power ? 11 : 6) * s.nimble, dt);
   if (f.power < 0.002) f.power = 0;
   f.settle = ease(f.settle, f.onSand ? 0 : f.settling, f.settling > f.settle ? 4 : 5, dt); f.settling = 0;
   if (f.settle < 0.002) f.settle = 0;
@@ -113,7 +121,14 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   // Little air over the wings means little to turn it with.
   const grip = clamp(V / 30, 0.3, 1.2);
   const heavy = 1 / tune.weight;
-  const bank = f.onSand ? 0 : x * Math.min(1.35, s.maxBank * (0.85 + 0.15 * tune.turning)) * (1 - 0.35 * f.fold);
+  let bank = f.onSand ? 0 : x * Math.min(1.35, s.maxBank * (0.85 + 0.15 * tune.turning)) * (1 - 0.35 * f.fold);
+  // (Not where the helping hand holds it, nor on the cushion of air over the sand.)
+  const snap = s.snap * (1 - near) * (1 - f.held); f.held = 0;
+  if (snap > 0) {
+    // One wing lets go first, the one that hangs already. The stick against it, or the nose down, catches it.
+    if (f.stalled < 0.12) f.dropped = 0; else if (!f.dropped && f.stalled > 0.3) f.dropped = f.roll < 0 || f.roll === 0 && x < 0 ? -1 : 1;
+    bank += f.dropped * snap * f.stalled;
+  }
   const rq = s.rollQuick * heavy * (0.55 + 0.45 * grip);
   f.rollRate += (rq * rq * (bank - f.roll) - 1.8 * rq * f.rollRate) * dt;
   f.roll += f.rollRate * dt;
@@ -121,24 +136,25 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   // Hands off, the nose looks for the speed at which the aircraft glides best: too slow and it
   // drops a little, too fast and it rises. That is why opening the wings after a dive swoops up.
   const path = Math.asin(clamp(dy, -1, 1));
-  let trim = -0.058 - clamp((36 - V) * 0.012, 0, 0.3) + clamp((V - 43) * 0.0135, 0, 0.45);
+  let trim = s.calmNose - clamp((s.calmFrom - V) * 0.012, 0, 0.3) + clamp((V - s.calmTo) * 0.0135, 0, 0.45);
   trim += (0.24 - trim * 0.6) * f.power;
   // Folded, it throws itself down like a falcon.
-  trim += (clamp(path - 0.2, -1.08, -0.92) - trim) * f.fold;
+  trim += (clamp(path - 0.2, -1.08 * s.plunge, -0.92 * s.plunge) - trim) * f.fold;
   let nose = trim + (y > 0 ? y * s.maxUp : y * s.maxDown) * (1 - 0.35 * f.fold);
   if (f.fold > 0) nose = Math.min(nose, 1.2 - 1.5 * f.fold);
   // Too slow for the nose to stay up there.
   const carry = V * V * area / (s.stall * s.stall) + f.power * s.hover * (1 - smooth(12, 30, V));
   f.stalled = ease(f.stalled, f.onSand ? 0 : (1 - smooth(0.75, 1.25, carry)) * (1 - f.fold), 6, dt);
-  nose = Math.min(nose, 0.9 - 1.5 * f.stalled);
+  nose = Math.min(nose, 0.9 - (1.5 + 0.4 * snap) * f.stalled);
 
   // Close to the sand a light hand helps over the next slope, unless the pilot means to go down.
-  if (tune.assist > 0 && !f.onSand && f.above < 45) {
+  const size = sizeOf(s);
+  if (tune.assist > 0 && !f.onSand && f.above < 45 * size) {
     const look = 0.9, gx = f.x + f.vx * look, gz = f.z + f.vz * look;
     const rise = (world.ground(gx, gz) - ground) / Math.max(12, Math.hypot(f.vx, f.vz) * look);
     const room = f.y + f.vy * look - world.ground(gx, gz) - s.stand;
-    const want = Math.atan(rise) + clamp((7 - room) * 0.03, 0, 0.35);
-    const help = tune.assist * smooth(14, 2, room) * (1 - f.fold) * (1 - smooth(0.25, 0.8, -y)) * smooth(18, 32, V);
+    const want = Math.atan(rise) + clamp((7 * size - room) * 0.03, 0, 0.35);
+    const help = tune.assist * smooth(14 * size, 2 * size, room) * (1 - f.fold) * (1 - smooth(0.25, 0.8, -y)) * smooth(18, 32, V);
     if (want > nose) nose += (want - nose) * 0.8 * help;
   }
   const pq = s.pitchQuick * heavy * (0.6 + 0.4 * grip) * (1 + 0.5 * f.fold);
@@ -148,7 +164,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   // Leaning turns it; hardly moving, the tail and the wings turn it on the spot.
   const slow = 1 - smooth(14, 32, V);
   const pull = Math.min(1, V * V * area / (s.stall * s.stall) / Math.max(1, 1 / Math.cos(clamp(f.roll, -1.3, 1.3))));
-  const turn = G * Math.tan(clamp(f.roll, -1.3, 1.3)) / Math.max(V, 20) * s.turn * tune.turning * pull + x * 0.95 * slow * (f.onSand && f.power < 0.1 ? 0 : 1);
+  const turn = G * Math.tan(clamp(f.roll, -1.3, 1.3)) / Math.max(V, 20) * s.turn * tune.turning * pull + x * s.pivot * slow * (f.onSand && f.power < 0.1 ? 0 : 1);
   f.headingRate = ease(f.headingRate, turn, 9, dt);
   f.heading += f.headingRate * dt;
 

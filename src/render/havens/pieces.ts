@@ -154,10 +154,22 @@ export function banner(k: Kit, x: number, y: number, z: number, wide: number, lo
   });
 }
 
+/** Notes a place where a bird may sit. */
+export function perch(k: Kit, x: number, y: number, z: number): void { k.aside(() => { k.perches.push({ x, y, z, size: k.between(1.25, 1.75), dice: k.roll() }); }); }
+/** Chooses those who are at home: as many as there may be, some of them side by side. */
+export function settle(k: Kit, most: number): void {
+  k.aside(() => {
+    const all = k.perches, kept: typeof all[number][] = [];
+    while (all.length && kept.length < most) { const i = Math.floor(k.roll() * all.length); kept.push(...all.splice(i, 1 + Math.floor(k.roll() * 3))); }
+    all.length = 0; all.push(...kept.slice(0, most));
+  });
+}
+
 /** A line with small flags, and lamps between them if there are any. */
 export function flags(k: Kit, a: P3, b: P3, sag: number, every: number, dyes: readonly number[], lamps = 0): void {
   const long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), line = k.hang(a, b, sag, Math.max(6, Math.round(long / 6)));
   k.use(WOOD, 0); k.rope(line, 0.022, long * 0.004);
+  for (let i = 1; i < 14; i++) { const t = (i + 0.4) / 15; perch(k, mix(a[0], b[0], t), mix(a[1], b[1], t) - sag * 4 * t * (1 - t) + 0.03, mix(a[2], b[2], t)); }
   const n = Math.floor(long / every), dx = (b[0] - a[0]) / long, dz = (b[2] - a[2]) / long, tiny = k.tiny;
   k.tiny = true;
   for (let i = 1; i < n; i++) {
@@ -219,7 +231,7 @@ export function mast(k: Kit, x: number, y: number, z: number, tall: number, thic
   k.use(WOOD, 0);
   const at = (t: number): [number, number, number] => [x + lean[0] * tall * t * t, y + tall * t * Math.sqrt(1 - 0.5 * (lean[0] ** 2 + lean[1] ** 2)), z + lean[1] * tall * t * t];
   k.pole([at(0), at(0.35), at(0.7), at(1)], [thick, thick * 0.92, thick * 0.72, thick * 0.4], 6, 0.05);
-  const top = at(1);
+  const top = at(1); perch(k, top[0], top[1] + 0.02, top[2]);
   for (const s of stays) { k.use(WOOD, 0); k.rope(k.hang(at(0.86), s, 0.25, 4), 0.02, 0.05); }
   return top;
 }

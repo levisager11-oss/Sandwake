@@ -1,6 +1,7 @@
 // Chooses which patches of which rocks are drawn, and how finely. A rock's surface is a sheet
 // rolled round it; the sheet is cut into patches of 8 by 8 quads that halve in size as the eye
-// comes closer. Between two sizes the points glide into place, so nothing jumps.
+// comes closer; far away one patch of 4 by 4 has to do for half a rock. Between two sizes the points
+// glide into place, so nothing jumps.
 import { Frustum, Matrix4, Vector3, type PerspectiveCamera } from "three";
 import { CORE, LEVELS, PATCH, type Sheet } from "./forms";
 import type { Stand } from "./stands";
@@ -9,6 +10,9 @@ export interface Patches {
   /** Slot, level, column and row of every patch. */
   data: Uint16Array;
   count: number;
+  /** The same for whole sides of rocks far away, which are drawn with a quarter of the triangles. */
+  far: Uint16Array;
+  distant: number;
   /** Distance at which quads double, in widths of a quad. */
   near: number;
   begin(camera: PerspectiveCamera): void;
@@ -50,19 +54,25 @@ export function createPatches(most: number): Patches {
       for (let q = 0; q < 2; q++) for (let p = 0; p < 2; p++) if (a * 2 + p < w && b * 2 + q < h) visit(level - 1, a * 2 + p, b * 2 + q);
       return;
     }
+    if (level === LEVELS - 1 && d > s.fine * self.near * (1 << level)) {
+      if (self.distant >= most) return;
+      const n = self.distant++ * 4, size = PATCH << level;
+      self.far[n] = s.slot; self.far[n + 1] = level; self.far[n + 2] = a * size; self.far[n + 3] = b * size;
+      return;
+    }
     if (self.count >= most) return;
     const n = self.count++ * 4, size = PATCH << level;
     self.data[n] = s.slot; self.data[n + 1] = level; self.data[n + 2] = a * size; self.data[n + 3] = b * size;
   }
 
   const self: Patches = {
-    data: new Uint16Array(most * 4), count: 0, near: 100,
+    data: new Uint16Array(most * 4), count: 0, far: new Uint16Array(most * 4), distant: 0, near: 100,
     begin(camera) {
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       frustum.planes.forEach((p, i) => { planes[i * 4] = p.normal.x; planes[i * 4 + 1] = p.normal.y; planes[i * 4 + 2] = p.normal.z; planes[i * 4 + 3] = p.constant; });
       eye.setFromMatrixPosition(camera.matrixWorld);
       ex = eye.x; ey = eye.y; ez = eye.z;
-      self.count = 0;
+      self.count = self.distant = 0;
     },
     sees(x, y, z, r) {
       for (let i = 0; i < 24; i += 4) if (planes[i] * x + planes[i + 1] * y + planes[i + 2] * z + planes[i + 3] < -r) return false;

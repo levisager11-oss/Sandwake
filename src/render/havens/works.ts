@@ -1,7 +1,7 @@
 // What people have built on and between their ledges: sails that catch the wind for the rooms below,
 // curtains before the caves, a crane, bridges to the landing table, aircraft under their covers.
-import { CLOTH, type Kit, LINEN, mix, ROCK, SACK, smooth, WOOD } from "./kit";
-import { banner, lantern, type P3 } from "./pieces";
+import { CLAY, CLOTH, type Kit, LINEN, mix, ROCK, SACK, smooth, WOOD } from "./kit";
+import { banner, cloth, heap, jar, lantern, perch, type P3 } from "./pieces";
 
 /** A wind catcher: two bowed spars like the edges of a tall leaf, sailcloth between them, turned towards
  * the wind on a short mast; from its foot a sleeve of cloth leads the air down into the roof. */
@@ -25,6 +25,7 @@ export function catcher(k: Kit, x: number, y: number, z: number, tall: number, w
     k.use(SACK, dye);
     if (torn <= 0) k.turned(x, y - 0.1, z, [[0.62, 0], [0.42, foot * 0.35], [0.40, foot * 0.75], [wide * 0.20, foot * 1.12]], 7, 0.8);
   }
+  { const t = at(0, 1, 0); perch(k, t[0], t[1] + 0.02, t[2]); }
   k.torn = 0;
   if (torn <= 0) for (const e of [-1, 1]) { const p = at(e * bow(0.6), 0.6, 0); k.use(WOOD, 0); k.rope(k.hang(p, [x + c * e * 1.1 - s * 0.9, y, z - s * e * 1.1 - c * 0.9], 0.15, 4), 0.018, 0.03); }
 }
@@ -45,6 +46,37 @@ export function pennon(k: Kit, x: number, top: number, wide: number, long: numbe
   banner(k, x, top, z, wide, long, dye, wall, 1.7);
 }
 
+/** A lift: a platform on four ropes that somebody winds up and down between a ledge and a beam high above it. */
+export function lift(k: Kit, x: number, z: number, foot: number, beam: number, wall: (x: number, y: number) => number): void {
+  k.aside(() => {
+    const W = 1.35, D = 0.95, back = wall(x, beam) - 0.6, tiny = k.tiny;
+    for (const e of [-1, 1]) { k.use(WOOD, 0); k.pole([[x + e * W * 0.8, beam + 0.05, back], [x + e * W * 0.8, beam + 0.25, z + 1.2]], [0.17, 0.12], 5, 0, true); k.pole([[x + e * W * 0.8, beam - 2.4, wall(x + e * W * 0.8, beam - 2.4) - 0.3], [x + e * W * 0.8, beam + 0.05, z - 0.5]], 0.10, 4); perch(k, x + e * W * 0.8, beam + 0.36, z + 1.0); }
+    // The drum the ropes run over.
+    k.use(WOOD, 0); k.pole([[x - W * 1.1, beam + 0.42, z], [x + W * 1.1, beam + 0.42, z]], [0.26, 0.26], 8, 0, true);
+    k.hoist = { low: foot + 1.9, high: beam + 0.3, way: Math.max(2, beam - foot - 4.2), phase: k.roll() };
+    k.use(WOOD, 0); k.box(x, foot + 0.12, z, W, 0.07, D, 0, 0, 0, true);
+    for (const e of [-1, 1]) { k.box(x + e * W * 0.96, foot + 0.55, z, 0.05, 0.05, D); for (const f of [-1, 1]) { k.box(x + e * W * 0.95, foot + 0.55, z + f * D * 0.95, 0.045, 0.45, 0.045); k.pole([[x + e * W * 0.95, foot + 0.95, z + f * D * 0.95], [x + e * W * 0.55, foot + 1.9, z], [x + e * W * 0.55, beam + 0.3, z]], 0.028, 3); } }
+    k.tiny = true;
+    heap(k, x - 0.35, foot + 0.18, z, 3, 0.4); k.use(CLAY, 0); jar(k, x + 0.6, foot + 0.2, z + 0.2, 1.05);
+    k.tiny = tiny; k.hoist = null;
+  });
+}
+/** Where cloth is dyed: a row of tall frames, long wet lengths over them, tubs of colour at their feet. */
+export function dyers(k: Kit, x: number, y: (x: number) => number, z: (x: number) => number, n: number, dyes: readonly number[]): void {
+  k.aside(() => {
+    const step = 1.75, high = k.between(5.2, 6.4), at = (i: number): P3 => { const px = x + (i - n / 2) * step; return [px, y(px), z(px)]; };
+    for (let i = 0; i <= n; i += 2) { const [px, py, pz] = at(i); k.use(WOOD, 0); k.pole([[px, py - 0.2, pz], [px + 0.05, py + high + 0.35, pz]], [0.10, 0.06], 5, 0, true); k.pole([[px, py + high * 0.7, pz], [px, py - 0.1, pz - 1.3]], 0.05, 4); perch(k, px + 0.05, py + high + 0.38, pz); }
+    { const a = at(0), b = at(n); k.use(WOOD, 0); k.pole([[a[0] - 0.4, a[1] + high, a[2]], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + high - 0.08, (a[2] + b[2]) / 2], [b[0] + 0.4, b[1] + high, b[2]]], 0.055, 4); }
+    for (let i = 0; i < n; i++) {
+      const a = at(i + 0.14), b = at(i + 0.86), long = high * k.between(0.72, 0.93), dye = dyes[Math.floor(k.roll() * dyes.length)];
+      cloth(k, [a[0], a[1] + high - 0.02, a[2] + 0.07], [b[0], b[1] + high - 0.02, b[2] + 0.07], [b[0] - 0.06, b[1] + high - long, b[2] + 0.1], [a[0] + 0.06, a[1] + high - long + k.between(-0.2, 0.2), a[2] + 0.1], dye, 0.03, [0.02, 0.75], 3, k.fine > 1 ? 9 : 6);
+    }
+    const tiny = k.tiny; k.tiny = true;
+    for (let i = 1; i < n; i += 2) { const [px, py, pz] = at(i); k.use(CLAY, 0); k.turned(px, py - 0.05, pz + 0.9, [[0.42, 0], [0.55, 0.28], [0.58, 0.52], [0.50, 0.53], [0.44, 0.40], [0.02, 0.39]], 8, 0.8); }
+    k.tiny = tiny;
+  });
+}
+
 /** A small crane of timber at the edge of a ledge, with something on its rope. */
 export function crane(k: Kit, x: number, y: number, z: number, turn: number, down: number): void {
   const c = Math.cos(turn), s = Math.sin(turn), p = (a: number, up: number, o = 0): P3 => [x + s * a + c * o, y + up, z + c * a - s * o];
@@ -53,6 +85,7 @@ export function crane(k: Kit, x: number, y: number, z: number, turn: number, dow
   k.use(WOOD, 0); k.pole([p(0.1, 5.5), p(-2.4, 0, 1.2)], 0.07, 4); k.pole([p(0.1, 5.5), p(-2.4, 0, -1.2)], 0.07, 4);
   k.rope([p(0.1, 5.6), p(5.5, 6.65)], 0.03); k.rope([p(5.5, 6.6), p(5.5, -down + 1.4)], 0.028, 0.12);
   const tiny = k.tiny; k.tiny = true;
+  { const t = p(4.6, 6.62); perch(k, t[0], t[1], t[2]); }
   // Its winch, and a net full of jars.
   k.use(WOOD, 0); k.pole([p(-0.4, 1.15, -0.55), p(-0.4, 1.15, 0.55)], 0.2, 7, 0, true);
   k.use(SACK, LINEN); const [lx, ly, lz] = p(5.5, -down); k.turned(lx, ly, lz, [[0.1, 0], [0.55, 0.25], [0.62, 0.65], [0.36, 1.1], [0.05, 1.45]], 7);

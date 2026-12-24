@@ -5,7 +5,7 @@
 // more where the cloth is slack, and from close by one sees the threads.
 import { DoubleSide, MeshStandardMaterial, ShaderChunk, Vector2, type DataTexture } from "three";
 import { FORM, relief } from "./metal";
-import { SHEET } from "./skin";
+import { CLOTH_SIZE, type Sheet } from "./sheet";
 
 /** The far side of a thin sheet must not shade itself: step towards the light, whichever side it is on. */
 const shadowSide = ShaderChunk.shadowmap_vertex.replace("vec4 shadowWorldPosition;", /* glsl */`
@@ -19,47 +19,68 @@ const shadowSide = ShaderChunk.shadowmap_vertex.replace("vec4 shadowWorldPositio
   #endif
 `);
 
-/** Metres of cloth across the whole sheet, and the distance between two threads. */
-const ACROSS = SHEET.x1 - SHEET.x0, DOWN = (SHEET.z1 - SHEET.z0) * SHEET.size / SHEET.rows, THREAD = 0.0085;
+/** Distance between two threads (m). */
+const THREAD = 0.0085;
 
-export function clothMaterial(paint: { map: DataTexture; form: DataTexture }): MeshStandardMaterial {
+export interface Cloth {
+  material: MeshStandardMaterial;
+  /** From level 2 on one sees the threads from close by. No shader has to be built anew for it. */
+  setLevel(level: number): void;
+}
+
+export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sheet: Sheet, level: number): Cloth {
+  // Threads across the whole sheet, both ways; none at all where they would only cost.
+  const weave = { value: new Vector2() }, setLevel = (l: number): void => {
+    weave.value.set(sheet.x1 - sheet.x0, (sheet.z1 - sheet.z0) * CLOTH_SIZE / sheet.rows).multiplyScalar(l > 1 ? Math.PI / THREAD : 0);
+  };
+  setLevel(level);
   const m = new MeshStandardMaterial({
     map: paint.map, normalMap: paint.form, metalness: 0, side: DoubleSide, normalScale: new Vector2(1.15, 1.15),
   });
   m.onBeforeCompile = (shader) => {
+    shader.uniforms.uWeave = weave;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSlack = slack;")
       .replace("#include <shadowmap_vertex>", shadowSide);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vSlack;")
+      .replace("#include <common>", "#include <common>\nvarying float vSlack;\nuniform vec2 uWeave;")
       .replace("#include <map_fragment>", /* glsl */`
         #include <map_fragment>
         ${FORM}
-        // Plain weave, over and under, as long as a thread is wider than a pixel.
-        vec2 cloth = vMapUv * vec2( ${(ACROSS / THREAD).toFixed(1)}, ${(DOWN / THREAD).toFixed(1)} ) * 3.14159265;
-        float near = 1.0 - smoothstep( 0.5, 1.5, length( fwidth( cloth ) ) );
-        vec2 up = sin( cloth ), over = up * up;
-        float cross = up.x * up.y * near;
-        // Leather is smoother than cloth and has no threads.
-        cross *= smoothstep( 0.45, 0.65, form.b );
-        diffuseColor.rgb *= 1.0 - 0.2 * near * ( 1.0 - max( over.x, over.y ) ) + 0.05 * cross;
+        vec2 threads = vec2( 0.0 );
+        if ( uWeave.x > 0.0 ) {
+          // Plain weave, over and under, as long as a thread is wider than a pixel.
+          vec2 cloth = vMapUv * uWeave;
+          float near = 1.0 - smoothstep( 0.5, 1.5, length( fwidth( cloth ) ) );
+          vec2 up = sin( cloth ), over = up * up;
+          // Leather is smoother than cloth and has no threads.
+          float woven = smoothstep( 0.45, 0.65, form.b ), cross = up.x * up.y * near * woven;
+          diffuseColor.rgb *= 1.0 - 0.2 * near * ( 1.0 - max( over.x, over.y ) ) + 0.05 * cross;
+          threads = vec2( cos( cloth.x ) * up.y, cos( cloth.y ) * up.x ) * 0.16 * near * woven;
+        }
         diffuseColor.a = 1.0;
       `)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = form.b;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = 0.0;")
-      .replace("#include <normal_fragment_maps>", relief("( 0.7 + 1.1 * vSlack )").replace("normal = ", "lean += vec2( cos( cloth.x ) * up.y, cos( cloth.y ) * up.x ) * 0.16 * near * smoothstep( 0.45, 0.65, form.b );\n  normal = "))
+      .replace("#include <normal_fragment_maps>", relief("( 0.7 + 1.1 * vSlack )").replace("normal = ", "lean += threads;\n  normal = "))
       .replace("#include <lights_physical_pars_fragment>", /* glsl */`
         #include <lights_physical_pars_fragment>
         /** How much light the cloth lets through here, already coloured by it. */
         vec3 clothGlow;
         void RE_Direct_Cloth( const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight ) {
           RE_Direct_Physical( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-          float behind = saturate( - dot( geometryNormal, directLight.direction ) * 0.9 + 0.1 );
-          // Waxed linen scatters forwards: brightest where you look through it towards the sun.
+          float turned = dot( geometryNormal, directLight.direction ), behind = saturate( 0.1 - 0.9 * turned );
+          // Waxed cloth scatters forwards: brightest where you look through it towards the sun. Low light that
+          // only runs along it sets its threads aglow as well, on both sides.
           float ahead = saturate( - dot( geometryViewDir, directLight.direction ) );
           ahead *= ahead; ahead *= ahead;
-          reflectedLight.directDiffuse += directLight.color * clothGlow * behind * ( 0.75 + 1.5 * ahead );
+          // What the bones throw on the side towards the sun is blurred by the time it is through.
+          vec3 lamp = directLight.color;
+          #if NUM_DIR_LIGHTS > 0
+            lamp = mix( lamp, directionalLights[ 0 ].color, 0.6 );
+          #endif
+          reflectedLight.directDiffuse += lamp * clothGlow * ( behind * ( 0.8 + 2.2 * ahead ) + 1.7 * ahead * saturate( 1.0 - 1.4 * abs( turned ) ) );
         }
         #undef RE_Direct
         #define RE_Direct RE_Direct_Cloth
@@ -69,7 +90,7 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }): M
         // Woven thread has no gloss where the light grazes it; a smooth sheet would turn white there.
         material.specularF90 = 0.22;
         vec3 dyed = diffuseColor.rgb;
-        clothGlow = RECIPROCAL_PI * form.a * mix( dyed, sqrt( dyed ), 0.35 ) * vec3( 1.0, 0.8, 0.56 );
+        clothGlow = RECIPROCAL_PI * form.a * mix( dyed, sqrt( dyed ), 0.5 ) * vec3( 1.0, 0.79, 0.54 );
       `)
       .replace("#include <lights_fragment_maps>", /* glsl */`
         #include <lights_fragment_maps>
@@ -79,6 +100,6 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }): M
         #endif
       `);
   };
-  m.customProgramCacheKey = () => "heron-cloth";
-  return m;
+  m.customProgramCacheKey = () => "craft-cloth";
+  return { material: m, setLevel };
 }

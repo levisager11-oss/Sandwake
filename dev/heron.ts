@@ -1,5 +1,6 @@
-// A stand for the Heron: neutral evening light, any pose, any camera, several pictures on a sheet.
+// A stand for the aircraft: neutral evening light, any pose, any camera, several pictures on a sheet.
 //
+// ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?cargo=heavy loads it.
 // From the address: ?pose={"fold":0.4}&cam={"az":20,"el":12,"dist":16}&mode=full&w=1280&h=720
 // or from a script: await window.shoot([{ pose, cam, mode, t, speed }], columns, width, height)
 import {
@@ -8,9 +9,10 @@ import {
 } from "three";
 import type { Pose, WingSide } from "../src/core/types";
 import { createFlight, type Flight } from "../src/flight/flight";
-import { HERON } from "../src/flight/spec";
+import { SPECS, type Craft as Kind } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
-import { createHeron } from "../src/render/heron/index";
+import type { CargoKind } from "../src/run/journey";
+import { createCraft, timeCraft, type Craft } from "../src/render/craft";
 
 export interface Cam { az?: number; el?: number; dist?: number; fov?: number; at?: [number, number, number]; sun?: [number, number]; roll?: number }
 export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number }
@@ -52,10 +54,18 @@ sun.shadow.normalBias = 0.03; sun.shadow.bias = -0.0004;
 Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 80 });
 scene.add(sun, sun.target);
 
-const t0 = performance.now();
-const heron = createHeron();
-const buildMs = performance.now() - t0;
-scene.add(heron.group);
+const asked = new URLSearchParams(location.search);
+let kind = (asked.get("craft") ?? "heron") as Kind, buildMs = 0, heron: Craft;
+/** Puts another aircraft on the stand. */
+function craft(next: Kind, cargo: CargoKind | null = null, level = 2): void {
+  const t0 = performance.now(), old = heron as Craft | undefined;
+  heron = createCraft(kind = next, { level });
+  buildMs = performance.now() - t0;
+  heron.cargo(cargo);
+  scene.add(heron.group);
+  if (old) { scene.remove(old.group); old.dispose(); }
+  ride.f = null;
+}
 const camera = new PerspectiveCamera(50, 1, 0.1, 1000);
 const pmrem = new PMREMGenerator(renderer);
 const black = new MeshBasicMaterial({ color: 0x000000, side: 2, toneMapped: false });
@@ -140,17 +150,21 @@ function measure(n = 2000): number {
 
 /** One picture in the real landscape, once it exists: returns it as a data address. */
 interface Scenery { hour?: number; heading?: number; x?: number; z?: number; up?: number; roll?: number; pitch?: number; back?: number; high?: number; side?: number; look?: number; fov?: number; w?: number; h?: number; quality?: 0 | 1 | 2 }
-let land: { stage: import("../src/render/stage").LandscapeStage; bird: ReturnType<typeof createHeron>; canvas: HTMLCanvasElement; seen?: string } | null = null;
+let land: { stage: import("../src/render/stage").LandscapeStage; bird: Craft; kind: Kind; canvas: HTMLCanvasElement; seen?: string } | null = null;
 async function staged(shot: Shot & { land?: Scenery }): Promise<string> {
   const l = shot.land ?? {}, { height } = await import("../src/world/dunes");
+  if (land && land.kind !== kind) {
+    land.stage.scene.remove(land.bird.group); land.bird.dispose();
+    land.bird = createCraft(land.kind = kind); land.stage.scene.add(land.bird.group); land.stage.caster = land.bird.group;
+  }
   if (!land) {
     const c = document.createElement("canvas");
     document.body.append(c);
     const { createStage } = await import("../src/render/stage");
-    const stage = createStage(c, { quality: l.quality ?? 1, pace: false }), bird = createHeron();
+    const stage = createStage(c, { quality: l.quality ?? 1, pace: false }), bird = createCraft(kind);
     stage.scene.add(bird.group);
     stage.caster = bird.group;
-    land = { stage, bird, canvas: c };
+    land = { stage, bird, canvas: c, kind };
   }
   const fresh = land.seen !== `${l.x} ${l.z}`;
   land.seen = `${l.x} ${l.z}`;
@@ -176,7 +190,7 @@ async function staged(shot: Shot & { land?: Scenery }): Promise<string> {
 interface Ride { fps?: number; beat?: number; hz?: number; speed?: number; x?: number; y?: number; roll?: number; turn?: number; fold?: number; stalled?: number; above?: number; onSand?: boolean; load?: number }
 const ride = { f: null as Flight | null, pose: newPose(), t: 0, phase: 0 };
 function live(r: Ride, seconds: number): void {
-  const dt = 1 / (r.fps ?? 60), f = ride.f ??= createFlight(HERON, { x: 0, z: 0, y: 200, heading: 0, speed: 40 });
+  const dt = 1 / (r.fps ?? 60), f = ride.f ??= createFlight(SPECS[kind], { x: 0, z: 0, y: 200, heading: 0, speed: 40 });
   for (let i = 0; i < Math.round(seconds / dt); i++) {
     ride.t += dt; ride.phase = r.beat ? (ride.phase + (r.hz ?? 2.4) * dt) % 1 : 0;
     const p = ride.phase, w = r.beat ?? 0;
@@ -190,8 +204,20 @@ function live(r: Ride, seconds: number): void {
   }
 }
 
-const q = new URLSearchParams(location.search);
+const q = asked;
 const read = <T>(k: string): T | undefined => (q.has(k) ? JSON.parse(q.get(k) as string) as T : undefined);
-Object.assign(window, { live, shoot, staged, measure, heron, buildMs });
+craft(kind, asked.get("cargo") as CargoKind | null);
+Object.assign(window, { live, shoot, staged, measure, craft, times: timeCraft });
+Object.defineProperty(window, "heron", { get: () => heron });
 shoot([{ pose: read("pose"), cam: read("cam"), mode: (q.get("mode") as Shot["mode"]) ?? "full", t: read("t"), ground: read("ground") }], 1, Number(q.get("w") ?? 960), Number(q.get("h") ?? 540));
+if (asked.has("turn") || asked.has("beat")) {
+  const w = innerWidth, h = innerHeight, at = Number(asked.get("az") ?? 0), speed = Number(asked.get("speed") ?? 40), spin = Number(asked.get("turn") ?? 0);
+  let last = performance.now(), az = at;
+  const tick = (now: number): void => {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; az += spin * 20 * dt;
+    shoot([{ live: { beat: Number(asked.get("beat") ?? 0), hz: SPECS[kind].rateFull, speed, fold: Number(asked.get("fold") ?? 0), roll: Number(asked.get("roll") ?? 0), fps: 1 / Math.max(0.004, dt) }, lead: Math.max(0.004, dt), cam: { az, el: Number(asked.get("el") ?? 15), dist: Number(asked.get("dist") ?? 1.3 * SPECS[kind].span) } }], 1, w, h);
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
 Object.assign(window, { __ready: true });

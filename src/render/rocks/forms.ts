@@ -94,8 +94,10 @@ export function createSheet(columns: number, list: readonly { kind: Kind; form: 
     for (let i = 0; i < W; i++) {
       const r = b.r[j * W + i], t = i / W;
       if (j >= WALL) { seen[j * W + i] = r; continue; }
+      // On the round top all that is told by direction would run together: there it fades.
+      const fall = (b.r[Math.max(0, j - 2) * W + i] - b.r[Math.min(WALL, j + 2) * W + i]) / Math.max(1e-5, (b.u[Math.min(WALL, j + 2)] - b.u[Math.max(0, j - 2)]) * A);
       // Thin cracks from top to bottom, and little steps where beds meet.
-      const cells = many(61), q = 1 - Math.min(1, Math.abs(band(t, cells, u * cells * A / TAU * 0.13, S)) * 5), full = Math.min(1, r * 1.4) / Math.sqrt(fine);
+      const cells = many(61), q = 1 - Math.min(1, Math.abs(band(t, cells, u * cells * A / TAU * 0.13, S)) * 5), full = Math.min(1, r * 1.4) / Math.sqrt(fine) * (1 - 0.9 * smooth(0.8, 2.6, fall));
       seen[j * W + i] = r + full * (-0.017 * q * q + 0.0045 * band(t, many(120), u * many(120) * A / TAU, S + 1) + 0.0055 * band(t, 9, u * 47 * A + 1.4 * band(t, 7, u * 6, S + 2), S + 3));
     }
   }
@@ -212,10 +214,10 @@ export function createSheet(columns: number, list: readonly { kind: Kind; form: 
 
       // Colour: beds of paler and darker stone, clouds, varnish, fresh pale faces, the old dark foot.
       const warp = band(t, 5, u * 3, S) * 0.03, next = b.beds[Math.min(b.beds.length - 1, bed + 1)], here = b.beds[bed], edge = smooth(here.top - 0.02, here.top + 0.02, u + warp);
-      const tone = mix(here.tone, next.tone, edge) - 0.5, broad = band(t, 7, u * 7 * A / TAU * 0.6, S + 1), mid = band(t, Math.round(26 * fine), u * 26 * fine * A / TAU, S + 2), thin = band(t, 6, u * 41 + 0.8 * broad, S + 3);
+      const flat = smooth(0.35, 0.8, -dr * l), tone = mix(here.tone, next.tone, edge) - 0.5, broad = band(t, 7, u * 7 * A / TAU * 0.6, S + 1), mid = band(t, Math.round(26 * fine), u * 26 * fine * A / TAU, S + 2), thin = band(t, 6, u * 41 + 0.8 * broad, S + 3);
       const run = 0.62 * band(t, Math.round(58 * fine), u * 2.2, S + 4) + 0.5 * band(t, Math.round(150 * fine), u * 5, S + 5), mark = j < WALL ? b.mark[j * W + i] / 100 : 0;
-      const dark = (j < WALL ? wash[j * W + i] : 0) * smooth(-0.30, 0.28, run) * (1 - 0.85 * Math.max(0, mark));
-      const stain = smooth(0.12, 0.5, run + 0.4 * broad) * smooth(-0.1, 0.5, broad) * 0.5 * (1 - Math.max(0, mark));
+      const dark = (j < WALL ? wash[j * W + i] : 0) * smooth(-0.30, 0.28, run) * (1 - 0.85 * Math.max(0, mark)) * (1 - 0.8 * flat);
+      const stain = smooth(0.12, 0.5, run + 0.4 * broad) * smooth(-0.1, 0.5, broad) * 0.5 * (1 - Math.max(0, mark)) * (1 - flat);
       skinData[o + 3] = byte(0.60 + 0.20 * tone + 0.09 * broad + 0.07 * mid + 0.05 * thin - 0.40 * Math.max(dark, stain * 0.8) + 0.17 * Math.max(0, mark) - 0.20 * Math.max(0, -mark) - 0.9 * Math.max(0, Math.min(0.12, deep)));
     }
   }

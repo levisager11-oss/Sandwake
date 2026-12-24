@@ -3,7 +3,7 @@
 // Rocks are a handful of painted forms, turned and stretched. So a new island needs no new mesh:
 // only the sand round its rocks has to be measured. All such work waits in a line and is done for
 // at most two milliseconds a picture, the nearest first.
-import { LOD, Matrix4, Vector3, type IUniform, type PerspectiveCamera, type Texture } from "three";
+import { LOD, Matrix4, Vector3, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { RocksModel } from "../api";
 import type { LandscapeStage } from "../stage";
 import { height } from "../../world/dunes";
@@ -14,7 +14,7 @@ import { CASTS, createCasts } from "./casts";
 import { createSheet, KINDS } from "./forms";
 import { FAR } from "./lit.glsl";
 import { createPatches } from "./patches";
-import { createSkins, SKIN } from "./skins";
+import { createSkins, LAYERS, SKIN } from "./skins";
 import { createStands, type Stand } from "./stands";
 import { createMarks } from "./marks";
 import { createStone } from "./stone";
@@ -26,7 +26,7 @@ const SEEN = { cliff: FAR, needle: 8200, table: 12000 } as const, WRECK = 5200, 
 const BUDGET = 2;
 /** What the levels of quality mean: quads are at least this far away, in their own widths; triangles in
  * all; and how far off the small parts of a wreck are drawn (m). */
-const FINE = [46, 56, 66, 84] as const, MOST = [62e3, 86e3, 112e3, 136e3] as const, WHOLE = [650, 1000, 1500, 1900] as const;
+const FINE = [46, 56, 66, 84] as const, MOST = [48e3, 64e3, 80e3, 110e3] as const, WHOLE = [650, 1000, 1500, 1900] as const;
 
 interface Site { island: Island; key: string; stands: Stand[]; hulk: Hulk | null }
 
@@ -34,7 +34,7 @@ export interface Rocks extends RocksModel {
   /** The stone's close-up skins, for others who build with the same stone. */
   readonly skins: Texture;
   /** Numbers for looking inside. Read only. */
-  readonly numbers: { triangles: number; calls: number; waiting: number; build: number; worst: number; choose: number; bytes: number };
+  readonly numbers: { triangles: number; calls: number; waiting: number; build: number; worst: number; choose: number; bytes: number; sent: number };
   setLevel(level: 0 | 1 | 2 | 3): void;
   /** Builds everything in sight behind the loading screen, in pieces of about 12 ms. */
   warm(x: number, z: number, tables: readonly Rock[]): Promise<void>;
@@ -59,12 +59,16 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   const hulks = createHulks(skins.texture, shared), marks = createMarks(skins.texture, shared), afloat = Array.from({ length: WRECKS }, () => ({ hulk: null as Hulk | null, sunk: 0, whole: false }));
   const casts = createCasts(shared);
   const group = new Watcher(look);
-  group.add(cliffs.mesh, needles.mesh, blocks.mesh, hulks.mesh, marks.solid, casts.mesh, marks.air);
+  group.add(...cliffs.meshes, ...needles.meshes, blocks.mesh, hulks.mesh, marks.solid, casts.mesh, marks.air);
+
+  // Whoever draws is known from the first picture on; until then the tables go over as a whole.
+  let renderer: WebGLRenderer | null = null;
+  for (const o of [...cliffs.meshes, ...needles.meshes]) o.onBeforeRender = (r) => { renderer = r; };
 
   const sites = new Map<string, Site>(), goals: Stand[] = [], empty = new Set<string>();
   const origin = { x: 0, z: 0 }, wanted: { i: number; j: number; d: number }[] = [];
   let atI = NaN, atJ = NaN, px = 0, pz = 0, turn = 0, clock = 0, near = FINE[level] as number;
-  const numbers = { triangles: 0, calls: 0, waiting: 0, build: 0, worst: 0, choose: 0, bytes: broad.bytes + slim.bytes + SKIN * SKIN * 4 * 4 * 4 / 3 };
+  const numbers = { triangles: 0, calls: 0, waiting: 0, build: 0, worst: 0, choose: 0, bytes: broad.bytes + slim.bytes + SKIN * SKIN * 4 * LAYERS * 4 / 3, sent: 0 };
   const layerOf = (k: Rock): number => k.kind === "table" ? FORMS.needle + formOf(k) : formOf(k);
   const sheetOf = (k: Rock) => k.kind === "cliff" ? broad : slim;
   const add = (k: Rock, others: readonly Rock[] = []): Stand | null => stands.add(k, layerOf(k), sheetOf(k).columns, others);
@@ -175,7 +179,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     }
     clockTurn++;
   }
-  let clockTurn = 0, again = 0;
+  let clockTurn = 0, again = 0, beat = 0;
   const lamp = new Vector3();
   const shownStands: Stand[] = [];
 
@@ -189,6 +193,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     for (const g of goals) drawn(g, slim, chosenSlim);
     for (const s of sites.values()) for (const one of s.stands) one.rock.kind === "cliff" ? drawn(one, broad, chosenBroad, reachOf(s.island)) : drawn(one, slim, chosenSlim, reachOf(s.island));
     cliffs.update(); needles.update(); blocks.end();
+    numbers.sent = stands.send(renderer);
     let n = 0;
     for (const s of sites.values()) {
       if (!s.hulk || n === WRECKS) continue;
@@ -207,7 +212,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
       marks.places.set([k.x - origin.x, k.top, k.z - origin.z, Math.min(1, (SEEN.table - d) / 900) + (temper === "cold" ? 10 : temper === "left" ? 20 : 0)], shown++ * 4);
     }
     marks.show(shown, clock);
-    n = (chosenBroad.count + chosenSlim.count) * 128 + hulks.triangles + marks.triangles + blocks.triangles;
+    n = (chosenBroad.count + chosenSlim.count) * 128 + (chosenBroad.distant + chosenSlim.distant) * 32 + hulks.triangles + marks.triangles + blocks.triangles;
     // Too many triangles: a little coarser from the next picture on, and back again when there is room.
     if (n > MOST[level]) near = Math.max(30, near * 0.96); else if (n < MOST[level] * 0.85) near = Math.min(FINE[level], near * 1.01);
     numbers.triangles = n;
@@ -221,22 +226,29 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
       const began = performance.now();
       px = x; pz = z; clock = t; origin.x = at.x; origin.z = at.z;
       stands.shift(at);
-      seek(); sort(); seat(tables);
+      // (Whatever has come into sight can wait for a tenth of a second.)
+      if (beat % 6 === 0 || waiting || wanted.length) { seek(); sort(); }
+      seat(tables);
       build(began + BUDGET);
-      // The dunes' shadows move slowly: a few rocks a picture are enough.
-      let n = 0;
-      // (When the hour has jumped they all want to know again, and soon.)
+      // All that hangs on the light changes slowly: the sun needs a second for a third of a degree. So a few
+      // rocks are looked at again now and then, and in most pictures none. (When the hour has jumped they
+      // all want to know again, and soon.)
       const L = uniforms.uLamp.value as Vector3;
       if (L.dot(lamp) < 0.99) again = 24;
       lamp.copy(L);
       const all = again === 24;
-      const count = goals.length + sites.size;
-      turn = (turn + 1) % Math.max(1, count);
-      for (const g of goals) if (n++ === turn || all) g.shade = shade(g.rock);
-      for (const s of sites.values()) if (n++ === turn || all) for (const one of s.stands) one.shade = shade(one.rock);
-      shownStands.length = 0;
-      for (const s of sites.values()) for (const one of s.stands) if (one.ready && far(one.rock) < 9000) shownStands.push(one);
-      veil(again > 0 ? 12 : 3);
+      if (all || ++beat % 4 === 0) {
+        const count = goals.length + sites.size;
+        turn = (turn + 1) % Math.max(1, count);
+        let n = 0;
+        for (const g of goals) if (n++ === turn || all) g.shade = shade(g.rock);
+        for (const s of sites.values()) if (n++ === turn || all) for (const one of s.stands) one.shade = shade(one.rock);
+      }
+      if (again > 0 || beat % 3 === 0) {
+        shownStands.length = 0;
+        for (const s of sites.values()) for (const one of s.stands) if (one.ready && far(one.rock) < 9000) shownStands.push(one);
+        veil(again > 0 ? 12 : 1);
+      }
       if (again > 0) again--;
       // The nearest wreck throws its shadow.
       let cast: Hulk | null = null, least = CASTS;

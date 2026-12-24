@@ -131,7 +131,7 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 /** One step of flight, storm, rock and score. `hands` is left as it is. */
 export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void {
   if (run.end) return;
-  const { storm, goal } = run, tables = run.from ? [goal, run.from] : [goal];
+  const { storm, goal } = run, tough = run.rules.tough * f.spec.sturdy, tables = run.from ? [goal, run.from] : [goal];
   Object.assign(mine, hands);
   move(storm, dt, run.rules.haste);
   run.time += dt; run.harm = 0;
@@ -143,7 +143,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     mine.x = clamp(mine.x + felt.x, -1, 1); mine.y = clamp(mine.y + felt.y, -1, 1);
     // Sand in every joint: the wings tire, the hull suffers.
     f.strain = Math.min(1, f.strain + 0.035 * run.inside * dt);
-    run.hull -= run.inside * dt / (HOLDS * run.rules.tough);
+    run.hull -= run.inside * dt / (HOLDS * tough);
     run.harm = run.inside * dt / HOLDS;
     run.caught += run.inside * dt;
   }
@@ -152,7 +152,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   step(f, mine, run.world, dt);
   touchRock(f, (x, y, z, o) => nearest(x, y, z, o, tables), touch);
   run.rock = touch.near; run.rockSide = touch.side;
-  if (touch.harm > 0) { run.hull -= touch.harm / run.rules.tough; run.harm += touch.harm; spoil(run.score); }
+  if (touch.harm > 0) { run.hull -= touch.harm / tough; run.harm += touch.harm; spoil(run.score); }
 
   const left = Math.hypot(goal.x - f.x, goal.z - f.z), nearer = Math.max(0, run.least - left);
   run.left = left; run.least = Math.min(run.least, left);
@@ -164,7 +164,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     const e = f.events[i];
     if (e.type !== "touch") continue;
     if (home) run.touch = Math.max(run.touch, e.hard);
-    if (e.hard > 6) { run.hull -= (e.hard - 6) * 0.05 / run.rules.tough; spoil(run.score); }
+    if (e.hard > 6 * f.spec.sturdy) { run.hull -= (e.hard - 6 * f.spec.sturdy) * 0.05 / tough; spoil(run.score); }
     if (e.hard > 2.5) run.harm += (e.hard - 2.5) * 0.06;
   }
   if (f.crashed) run.end = "crashed";

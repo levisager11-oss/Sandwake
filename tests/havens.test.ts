@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACROSS, survey, type Site } from "../src/render/havens/site";
-import { CLOTH, CORNERS, Kit, LAMP, POINTS, POLE, ROPE, SAND, TURN, WOOD } from "../src/render/havens/kit";
+import { CLOTH, CORNERS, Kit, LAMP, POINTS, POLE, ROPE, SAND, STARES, TURN, WOOD } from "../src/render/havens/kit";
+import { CROWD } from "../src/render/havens/people";
 import { plan } from "../src/render/havens/plan";
 import { Soft } from "../src/render/havens/soft";
 import { createHavens } from "../src/render/havens";
@@ -34,14 +35,14 @@ describe("the havens", () => {
 
   it("keep the budget", () => {
     for (const { h, k, soft } of built) {
-      const people = k.people.length * 370;
-      expect((k.big + k.small + k.holeCorners + soft.corners) / 3 + people, h.name).toBeLessThan(40000);
+      const living = k.people.length * 570 + k.beasts.length * 760 + k.perches.length * 60;
+      expect((k.big + k.small + k.holeCorners + soft.corners) / 3 + living, h.name).toBeLessThan(60000);
     }
     // The lowest level is clearly cheaper.
     let plain = 0, usual = 0;
     for (const b of built.slice(0, 12)) { const { k } = raise(b.h, 0); plain += k.big + k.small; usual += b.k.big + b.k.small; }
     expect(plain).toBeLessThan(usual);
-    for (const h of all) { const { k, soft } = raise(h, 2); expect((k.big + k.small + k.holeCorners + soft.corners) / 3 + k.people.length * 370, h.name).toBeLessThan(90000); }
+    for (const h of all) { const { k, soft } = raise(h, 2); expect((k.big + k.small + k.holeCorners + soft.corners) / 3 + k.people.length * 570 + k.beasts.length * 760, h.name).toBeLessThan(90000); }
   }, 60000);
 
   it("are the same every time, and nowhere alike", () => {
@@ -52,7 +53,7 @@ describe("the havens", () => {
     // Finer or coarser, the same people stand in the same places.
     const fine = raise(all[3], 2);
     expect(fine.k.people).toEqual(one.k.people);
-    expect(new Set(built.map((b) => b.k.points)).size).toBe(built.length);
+    expect(new Set(built.map((b) => `${b.k.points} ${b.k.big} ${b.k.small} ${b.k.holePoints}`)).size).toBe(built.length);
   });
 
   it("know where the wall really is", () => {
@@ -80,7 +81,9 @@ describe("the havens", () => {
         expect(low, `${h.name} at ${lx.toFixed(0)}, ${lz.toFixed(0)}`).toBeLessThan(drifted(wx, wz, height(wx, wz)) - s.y + 0.5);
       }
       // Everybody has something under their feet: a surface that looks up, close below them.
-      for (const p of k.people) {
+      for (const p of [...k.people, ...k.beasts]) {
+        // (A caravan goes over the open sand.)
+        if (p.run[3] < 0) { const [wx, wz] = s.world(p.x, p.z); expect(Math.abs(drifted(wx, wz, height(wx, wz)) - s.y - p.y)).toBeLessThan(0.3); continue; }
         let best = Infinity;
         for (let i = 0; i < k.big; i += 3) {
           const [a, b, c] = [k.index[i] * 3, k.index[i + 1] * 3, k.index[i + 2] * 3], P = k.places;
@@ -91,7 +94,8 @@ describe("the havens", () => {
           best = Math.min(best, Math.abs(u * P[a + 1] + v * P[b + 1] + (1 - u - v) * P[c + 1] - p.y));
         }
         const onTable = Math.hypot(p.x, p.z - s.far) < 33 && Math.abs(p.y - s.deck) < 0.3;
-        expect(onTable ? 0 : best, `${h.name}: somebody at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`).toBeLessThan(0.45);
+        // (Whoever crosses a bridge starts on the step before it.)
+        expect(onTable ? 0 : best, `${h.name}: somebody at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`).toBeLessThan(p.run[3] > 0 ? 0.6 : 0.45);
       }
     }
   }, 60000);
@@ -132,9 +136,9 @@ describe("the havens", () => {
   it("burn many lamps where people live, white ones in the cold, and one where they have left", () => {
     for (const { h, k } of built) {
       const stars = k.lamps.filter((l) => l.star > 0).length;
-      if (h.temper === "warm") { expect(stars, h.name).toBeGreaterThan(20); expect(k.people.length).toBeGreaterThanOrEqual(6); expect(k.people.length).toBeLessThanOrEqual(20); }
-      else if (h.temper === "cold") { expect(stars).toBeGreaterThan(8); expect(k.people.length).toBeLessThanOrEqual(2); }
-      else { expect(k.lamps.length, h.name).toBe(1); expect(k.people.length).toBeLessThanOrEqual(1); }
+      if (h.temper === "warm") { expect(stars, h.name).toBeGreaterThan(20); expect(k.people.length).toBeGreaterThanOrEqual(6); expect(k.people.length).toBeLessThanOrEqual(CROWD); expect(k.perches.length).toBeGreaterThan(15); expect(k.beasts.length).toBeGreaterThan(1); }
+      else if (h.temper === "cold") { expect(stars).toBeGreaterThan(8); expect(k.people.length).toBeLessThanOrEqual(6); expect(k.people.every((p) => p.does === STARES)).toBe(true); expect(k.beasts.length + k.perches.length).toBe(0); }
+      else { expect(k.lamps.length, h.name).toBe(1); expect(k.people.length).toBeLessThanOrEqual(1); expect(k.perches.length).toBeGreaterThan(10); }
     }
   });
 
@@ -144,11 +148,11 @@ describe("the havens", () => {
     do { model.update(a, null, a.x, a.z, origin, n / 60, 1 / 60, a.table.top + 3); n++; } while (model.numbers.waiting && n < 20000);
     expect(n).toBeGreaterThan(20); expect(n).toBeLessThan(20000);
     for (let i = 0; i < 30; i++) model.update(a, null, a.x, a.z, origin, 9 + i / 60, 1 / 60, a.table.top + 3);
-    expect(model.numbers.triangles).toBeGreaterThan(5000); expect(model.numbers.calls).toBeLessThanOrEqual(6);
+    expect(model.numbers.triangles).toBeGreaterThan(5000); expect(model.numbers.calls).toBeLessThanOrEqual(8);
     expect(Math.abs(Math.atan2(Math.sin(model.facing(a) - a.wall), Math.cos(model.facing(a) - a.wall)))).toBeLessThan(1.2);
     n = 0; do { model.update(b, a, a.x, a.z, origin, 20, 1 / 60, a.table.top + 3); n++; } while (model.numbers.waiting && n < 20000);
     model.update(b, a, a.x, a.z, origin, 21, 1 / 60);
-    expect(model.numbers.triangles).toBeLessThan(40000); expect(model.numbers.calls).toBeLessThanOrEqual(6);
+    expect(model.numbers.triangles).toBeLessThan(60000); expect(model.numbers.calls).toBeLessThanOrEqual(8);
     model.dispose();
   }, 60000);
 });

@@ -7,7 +7,7 @@ export type Pen = CanvasRenderingContext2D;
 /** Side of the noise tiles, a power of two. */
 export const TILE = 256;
 
-/** The same row of random numbers every time, so that every Heron is the same Heron. */
+/** The same row of random numbers every time, so that every aircraft of a kind is the same. */
 export function dice(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -75,6 +75,12 @@ export interface Sheets {
   wear: Pen;
 }
 
+/**
+ * A browser only notes down what is drawn and does it when somebody looks: all at once, which takes longer than a
+ * picture may. So one looks now and then. For the end of a piece of work: `yield settle(s)`.
+ */
+export function settle(s: Sheets): void { s.colour.getImageData(0, 0, 1, 1); s.form.getImageData(0, 0, 1, 1); s.wear.getImageData(0, 0, 1, 1); }
+
 /** Lines through points, in whatever units the pen is set to. */
 export function trace(g: Pen, pts: readonly (readonly number[])[], close = false): void {
   g.beginPath();
@@ -88,8 +94,9 @@ export function trace(g: Pen, pts: readonly (readonly number[])[], close = false
  * roughness (blue) and the material's own channel (alpha) and the relief is added as a normal in
  * red and green. `depth` is the strength of the relief.
  */
-export function textures(size: number, colour: Uint8ClampedArray, height: Float32Array, rough: Uint8Array, depth: number, smooth: number): Painted {
+export function* textures(size: number, colour: Uint8ClampedArray, height: Float32Array, rough: Uint8Array, depth: number, smooth: number): Generator<void, Painted> {
   for (let y = 0; y < size; y++) {
+    if (y % 256 === 255) yield;
     const up = (y > 0 ? y - 1 : 0) * size, low = (y < size - 1 ? y + 1 : y) * size, row = y * size;
     for (let x = 0; x < size; x++) {
       const l = x > 0 ? x - 1 : 0, r = x < size - 1 ? x + 1 : x;

@@ -12,7 +12,8 @@ export const square = (name: CellName): { x: number; y: number; size: number } =
   return { x: (i % 4) * 256, y: 512 + Math.floor(i / 4) * 256, size: 256 };
 };
 
+export type Cells = Record<CellName, Cell>;
 export const CELLS = Object.fromEntries(names.map((name) => {
   const q = square(name);
   return [name, { u: q.x / SHEET_SIZE, v: q.y / SHEET_SIZE, w: q.size / SHEET_SIZE, h: q.size / SHEET_SIZE, metres: 1.6 }];
-})) as Record<CellName, Cell>;
+})) as Cells;

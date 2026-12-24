@@ -1,0 +1,32 @@
+// The list of moving parts, in the order in which their matrices go to the graphics card. All
+// aircraft share it; only the number of ribs differs, so those stand at the end of each side.
+import { NODES } from "./rig";
+
+/** Every second point of a rib carries a joint; the metal between them bends evenly. */
+export const RIB_JOINTS = (NODES + 1) / 2;
+export const EDGE_JOINTS = 5;
+
+export const BODY = 0, HEAD = 1, BEAK = 2, TAIL = 3, TAIL_WIRE = 4;
+/** The pilot leans in the seat and looks about. */
+export const PILOT = TAIL_WIRE + 4, LOOK = PILOT + 1;
+/** What hangs or is lashed below, and the ropes it hangs on. */
+export const LOAD = LOOK + 1, LOADS = 3, ROPE = LOAD + LOADS, ROPES = 8;
+/** Vanes of the tail fan, at most `MOST_VANES`. */
+export const VANE = ROPE + ROPES, MOST_VANES = 12;
+const SIDES = VANE + MOST_VANES;
+
+/** Joints of one side, counted from `sideOf`. */
+export const ARM = 0, FORE = 1, HAND = 2, EDGE = 3;
+/** Three rams per side, each a cylinder and a rod: press down, raise, trim. */
+export const RAM = EDGE + EDGE_JOINTS;
+export const WIRE = RAM + 6;
+export const THIGH = WIRE + 4, SHANK = THIGH + 1, TOES = SHANK + 1, SPUR = TOES + 1;
+/** Plates over the vents of the drive, one behind the other. */
+export const GILL = SPUR + 1, GILLS = 5;
+/** The long plate over the shoulder, which the arm lifts from below. */
+export const BLADE = GILL + GILLS;
+export const RIB = BLADE + 1;
+
+/** First joint of a side: 0 is right, 1 is left. */
+export const sideOf = (side: number, ribs: number): number => SIDES + side * (RIB + ribs * RIB_JOINTS);
+export const jointsFor = (ribs: number): number => SIDES + 2 * (RIB + ribs * RIB_JOINTS);

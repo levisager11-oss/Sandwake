@@ -2,8 +2,9 @@
 // choose before the next. The app only flies and draws.
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
-import { HERON } from "./flight/spec";
-import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type Journey, type Way } from "./run/journey";
+import type { Craft, Spec } from "./flight/spec";
+import { note } from "./run/deeds";
+import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type Journey, type Way } from "./run/journey";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -28,6 +29,8 @@ export interface Course {
   readonly calm: boolean;
   /** The haven this leg leads to, if there are havens. */
   readonly way: Way | null;
+  /** What is on board. */
+  readonly load: CargoKind | null;
   /** The haven it has just set out from. */
   readonly from: Haven | null;
   /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
@@ -50,6 +53,10 @@ export interface Course {
 
 export function createCourse(o: {
   flight(): Flight; settings: Settings; legUi: LegUi; havenUi: HavenUi;
+  /** The aircraft as it is built, before a journey changes it. */
+  craft(): Spec;
+  /** Another aircraft has been earned. */
+  onEarned(c: Craft): void;
   onLanded(): void;
   /** The player has taken over again after a crash, or sets out from a haven. */
   onAgain(): void; onOut(): void;
@@ -78,7 +85,7 @@ export function createCourse(o: {
   function anew(): void {
     const f = o.flight(), old = run.goal, goal = keep(f, 1);
     total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null;
-    f.spec = fitted(HERON, journey);
+    f.spec = fitted(o.craft(), journey);
     setOut(newRun(f, f.heading, 1, undefined, still(old, goal), 1, goal));
     begun = true;
   }
@@ -92,6 +99,7 @@ export function createCourse(o: {
         journey.at = way.to; journey.legs++; journey.hull = Math.min(1, r.hull + 0.25);
         if (journey.cargo) brought = pays(journey.cargo, Math.max(0, won));
         journey.cargo = null;
+        for (const c of note(settings.deeds, journey.legs, brought > 0)) o.onEarned(c);
       }
       settings.landed = true; o.onLanded();
     }
@@ -103,14 +111,14 @@ export function createCourse(o: {
   function go(w: Way): void {
     const f = o.flight(), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
     left = way?.to ?? null; way = w; journey.cargo = w.cargo;
-    f.spec = fitted(HERON, journey);
+    f.spec = fitted(o.craft(), journey);
     facing = launch(f.x, f.y, f.z, a);
     o.onOut();
     setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs), haste: haste(journey.legs) }));
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get from() { return left; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get load() { return journey.cargo?.kind ?? null; }, get from() { return left; },
     aim(x, z, heading) {
       left = way?.to ?? left; // the one it was flying to does not vanish
       way = first({ x, z, heading });
@@ -170,8 +178,8 @@ export function createCourse(o: {
         stage = "gain"; legUi.hide();
         havenUi.gains(journey.at.name, choices(journey), (c) => {
           take(journey, c); stage = "way";
-          havenUi.ways(f.x, f.z, run.storm.heading, ways(journey, f.x, f.z, run.storm.heading), (w) => { stage = "ready"; go(w); });
-        });
+          havenUi.ways(f.x, f.z, run.storm.heading, ways(journey, f.x, f.z, run.storm.heading, o.craft().takes), (w) => { stage = "ready"; go(w); });
+        }, o.craft().name);
       } else if (havenUi.open) havenUi.steer(0);
     },
     prepare(ms) {
