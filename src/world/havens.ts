@@ -2,7 +2,7 @@
 // Always the same, like the rocks they lean on.
 import { height } from "./dunes";
 import { rand2 } from "./noise";
-import { drifted, islandIn, islandsNear, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
+import { drifted, islandIn, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
 
 export type Temper = "warm" | "cold" | "left";
 export type Lack = "letters" | "seeds" | "water" | "ore" | "glass" | "medicine" | "cloth" | "oil";
@@ -118,14 +118,24 @@ export function havensNear(x: number, z: number, far: number): Haven[] {
   }
   return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
 }
-/** How much rock lies along a way: 0 open sand, 1 full of it. */
-export function rockOn(ax: number, az: number, bx: number, bz: number): number {
-  const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l;
+/** Counts the rock along a way, square by square, so that it can be done in flight without a hitch. */
+export function* countRock(ax: number, az: number, bx: number, bz: number): Generator<undefined, number> {
+  const l = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l, uz = (bz - az) / l, wide = ROCKS * 0.71 + 1300;
   let much = 0;
-  for (const is of islandsNear((ax + bx) / 2, (az + bz) / 2, l / 2 + 900)) {
-    if (is.kind === "wreck") continue;
+  for (let i = Math.floor((Math.min(ax, bx) - 1300) / ROCKS); i <= Math.floor((Math.max(ax, bx) + 1300) / ROCKS); i++) for (let j = Math.floor((Math.min(az, bz) - 1300) / ROCKS); j <= Math.floor((Math.max(az, bz) + 1300) / ROCKS); j++) {
+    if (Math.abs(((i + 0.5) * ROCKS - ax) * uz - ((j + 0.5) * ROCKS - az) * ux) > wide) continue;
+    const is = islandIn(i, j);
+    yield;
+    if (!is || is.kind === "wreck") continue;
     const along = (is.x - ax) * ux + (is.z - az) * uz, off = Math.abs((is.x - ax) * uz - (is.z - az) * ux);
     if (along > 500 && along < l - 500) much += Math.max(0, 1 - Math.max(0, off - is.size) / 420) * (is.kind === "needles" ? 1 : 0.7);
   }
   return Math.min(1, much / (l / 3600));
+}
+/** How much rock lies along a way: 0 open sand, 1 full of it. */
+export function rockOn(ax: number, az: number, bx: number, bz: number): number {
+  const work = countRock(ax, az, bx, bz);
+  let r = work.next();
+  while (!r.done) r = work.next();
+  return r.value;
 }

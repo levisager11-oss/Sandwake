@@ -11,7 +11,7 @@ import { save, type Settings } from "./ui/settings";
 import { T } from "./ui/texts";
 import { windAt } from "./world/air";
 import type { Rock } from "./world/rocks";
-import { lookAhead, type Haven } from "./world/havens";
+import { countRock, havensNear, lookAhead, type Haven } from "./world/havens";
 import { rand2 } from "./world/noise";
 import { before, lead, move } from "./world/storm";
 
@@ -63,7 +63,7 @@ export function createCourse(o: {
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
   let facing: number | null = null; // where it turns to on its feet before it takes off
   let won = 0; // the lead with which it landed
-  let known: Run | null = null; // the leg whose havens beyond are worked out
+  let known: Run | null = null, looking: Run | null = null, toLook: Haven[] | null = null, counting: Generator<undefined, number> | null = null; // the leg whose havens beyond are worked out
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
 
   /** The goal in sight while it still suits, or another one. */
@@ -172,7 +172,14 @@ export function createCourse(o: {
     prepare(ms) {
       if (known === run) return;
       const x = run.goal.x, z = run.goal.z;
-      if (lookAhead(x, z, 30000, ms)) known = run;
+      if (looking !== run) { looking = run; toLook = null; counting = null; }
+      if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, 19000); return; }
+      // Then the rocks along each of the ways, a square at a time: the map must open at once.
+      const until = performance.now() + ms;
+      do {
+        if (!counting) { const h = toLook.pop(); if (!h) { known = run; return; } counting = countRock(x, z, h.x, h.z); }
+        if (counting.next().done) counting = null;
+      } while (performance.now() < until);
     },
     reborn() { calm = true; world = { ground: run.world.ground, wind: windAt }; },
   };
