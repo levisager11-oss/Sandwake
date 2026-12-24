@@ -1,6 +1,8 @@
 // What a player has set, kept in the browser. A broken or missing store never stops the game.
 import { CRAFTS, NEUTRAL, type Craft, type Tuning } from "../flight/spec";
+import { hasSail, type SailId } from "../render/craft/sails";
 import type { Deeds } from "../run/deeds";
+import { FEATS, type Kept } from "../run/feats";
 import type { Tries } from "../run/day";
 import { STARTS } from "../world/day";
 
@@ -21,6 +23,8 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   day: Tries | null;
   /** The last free flight: at which of the starting hours, and whether with a storm. */
   free: { hour: number; storm: boolean };
+  /** What one has done that is worth remembering, and the sail each aircraft wears (none: the cloth it was built with). */
+  feats: Kept; sails: Partial<Record<Craft, SailId>>;
   /** For testing: a raider on every leg. */
   raiders: boolean }
 const KEY = "sandwake.settings.2";
@@ -28,7 +32,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false }, raiders: false,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false }, feats: { done: [], havens: 0 }, sails: {}, raiders: false,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -44,6 +48,9 @@ export function load(text: string | null = read()): Settings {
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
     if (typeof o.day?.id === "string" && o.day.id.length === 10) s.day = { id: o.day.id, used: Math.floor(num(o.day.used, 0, 99, 0)), best: num(o.day.best, 0, 1e7, 0) };
     if (STARTS.includes(o.free?.hour as 16.6)) s.free = { hour: o.free!.hour, storm: o.free!.storm === true };
+    if (Array.isArray(o.feats?.done)) s.feats.done = FEATS.filter((id) => o.feats!.done.includes(id));
+    s.feats.havens = Math.floor(num(o.feats?.havens, 0, 1e6, 0));
+    for (const c of CRAFTS) { const id = o.sails?.[c]; if (hasSail(c, id)) s.sails[c] = id; }
     for (const k of ["asked", "invert", "calm", "sound", "learned", "landed", "inside", "walked", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;

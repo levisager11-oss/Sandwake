@@ -46,11 +46,11 @@ interface Layer { k: number; tiles: Map<string, Tile> }
 interface Mark { goal: Goal; sign: MarkKind; shown: number }
 
 export function createMap(root: HTMLElement): MapUi {
-  const box = document.createElement("div"); box.className = "map"; box.hidden = true;
-  box.innerHTML = `<canvas role="img"></canvas><button type="button" class="tag map-back"></button><div class="map-goal" role="status"><b></b><i></i><button type="button"><svg viewBox="-8 -8 16 16" aria-hidden="true"><path d="M-5 -5L5 5M5 -5L-5 5"/></svg></button></div>`;
+  const box = document.createElement("div"); box.className = "atlas"; box.hidden = true;
+  box.innerHTML = `<canvas role="img"></canvas><button type="button" class="tag atlas-back"></button><div class="atlas-goal" role="status"><b></b><i></i><button type="button"><svg viewBox="-8 -8 16 16" aria-hidden="true"><path d="M-5 -5L5 5M5 -5L-5 5"/></svg></button></div>`;
   const wish = wishButton(root, "to-map", F.map, "M5 8L12 5.5L20 8L27 5.5V24L20 26.5L12 24L5 26.5ZM12 5.5V24M20 8V26.5", "KeyM", () => { if (!isOpen) ui.onWish(); });
   root.append(box);
-  const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d", { alpha: false })!, back = box.querySelector<HTMLButtonElement>(".map-back")!, plate = box.querySelector<HTMLElement>(".map-goal")!, [title, way, drop] = [plate.querySelector("b")!, plate.querySelector("i")!, plate.querySelector("button")!];
+  const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d", { alpha: false })!, back = box.querySelector<HTMLButtonElement>(".atlas-back")!, plate = box.querySelector<HTMLElement>(".atlas-goal")!, [title, way, drop] = [plate.querySelector("b")!, plate.querySelector("i")!, plate.querySelector("button")!];
   canvas.setAttribute("aria-label", F.map); back.textContent = T.close; drop.setAttribute("aria-label", F.noGoal);
 
   let at: Opened = { x: 0, z: 0, heading: 0, storm: null, goal: null }, isOpen = false, since = 0, dirty = true;

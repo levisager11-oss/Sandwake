@@ -120,6 +120,13 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   root.append(lid, aim, stick, pull, marks, hint, got, title, corner, view, sheet, veil, note, news);
 
   let started = false, open = false, inked = false, within = false, shut = 0, shownGot = -1, covered = 0, telling: ReturnType<typeof setTimeout> | undefined;
+  const news0: [string, string][] = [];
+  function nextNews(): void {
+    const now = news0.shift();
+    if (!now) { telling = undefined; return; }
+    [newsHead.textContent, newsLine.textContent] = now; news.classList.add("on");
+    telling = setTimeout(() => { news.classList.remove("on"); telling = setTimeout(nextNews, 1100); }, news0.length ? 4200 : 6500);
+  }
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { drawn = now; showQuality(); },
@@ -129,7 +136,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     start() { started = true; chooser.on = false; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); ui.over(false); },
     title() { started = false; chooser.on = true; title.classList.remove("gone"); marks.classList.remove("on"); hint.classList.remove("on"); hint.dataset.line = ""; root.classList.remove("aloft"); ui.over(false); },
     over(on, says = T.hangar, school = false) { if (schooling.hidden === school) schooling.hidden = !school; if (hangar.textContent !== says) hangar.textContent = says; if (hangar.hidden === on) { hangar.hidden = !on; const done = says === T.hangar; root.classList.toggle("ended", on && done); root.classList.toggle("away", on && !done); } },
-    tell(head, line) { newsHead.textContent = head; newsLine.textContent = line; news.classList.add("on"); clearTimeout(telling); telling = setTimeout(() => news.classList.remove("on"), 9000); },
+    // (Several at once wait for one another, and then each stays a little less long.)
+    tell(head, line) { news0.push([head, line]); if (!telling) nextNews(); },
     veil(v) { covered = v; veil.style.opacity = String(v); }, get covered() { return covered; },
     ink(day) { if (day !== inked) { inked = day; root.classList.toggle("day", day); } },
     onView: () => {},

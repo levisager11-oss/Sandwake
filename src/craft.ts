@@ -1,7 +1,7 @@
 // The seam between the flight and what one sees of it: where the models of the aircraft are kept. Only what
 // can be seen costs memory: beside the one that is flown the others are there on the title and after a journey.
 import { type Color, type Material, type Mesh, type Scene, type WebGLRenderer } from "three";
-import { bringCraft, createCraft, type Coming, type Craft as Model } from "./render/craft";
+import { bringCraft, changeSail, createCraft, type Coming, type Craft as Model, type SailId } from "./render/craft";
 import { CRAFTS, type Craft } from "./flight/spec";
 
 export interface CraftModel extends Model {
@@ -27,6 +27,8 @@ export interface Hangar {
   fill(first?: Craft): void;
   /** One is being made ready just now. */
   readonly busy: boolean;
+  /** What `worn` says has changed: the one that is there is given its new sail, a little in every picture. */
+  rig(kind: Craft): void;
   /** Lets go of all but these. */
   keep(...models: CraftModel[]): void;
   setLevel(level: number): void;
@@ -34,31 +36,45 @@ export interface Hangar {
   readonly took: Record<Craft, number>;
 }
 
-export function createHangar(scene: Scene, renderer: WebGLRenderer, level: number): Hangar {
-  const here = new Map<Craft, CraftModel>();
+/** `worn`: the sail each of them wears, or null for the cloth it was built with. */
+export function createHangar(scene: Scene, renderer: WebGLRenderer, level: number, worn: (kind: Craft) => SailId | null = () => null): Hangar {
+  const here = new Map<Craft, CraftModel>(), wears = new Map<Craft, SailId | null>();
+  /** A sail that is still being painted. */
+  let painting: { kind: Craft; work: { cancel(): void } } | null = null;
+  const lay = (kind?: Craft): void => { if (painting && (!kind || painting.kind === kind)) { painting.work.cancel(); painting = null; } };
   let coming: { kind: Craft; work: Coming } | null = null;
-  const place = (kind: Craft, model: Model): CraftModel => {
+  const place = (kind: Craft, model: Model, sail: SailId | null): CraftModel => {
+    wears.set(kind, sail);
     const m = shaded(model);
     m.group.rotation.order = "YXZ"; m.group.visible = false;
     m.setLevel(level);
     here.set(kind, m); scene.add(m.group);
+    if (sail !== worn(kind)) hangar.rig(kind); // (another one was chosen while it was being built)
     return m;
   };
   const stop = (): void => { coming?.work.cancel(); coming = null; };
   const hangar: Hangar = {
     get: (kind) => here.get(kind) ?? null, get busy() { return coming !== null; },
-    build(kind) { if (coming?.kind === kind) stop(); const from = performance.now(), m = here.get(kind) ?? place(kind, createCraft(kind, { level })); hangar.took[kind] = Math.round(performance.now() - from); return m; },
+    build(kind) { if (coming?.kind === kind) stop(); const from = performance.now(), sail = worn(kind), m = here.get(kind) ?? place(kind, createCraft(kind, { level, sail }), sail); hangar.took[kind] = Math.round(performance.now() - from); return m; },
     took: { swift: 0, heron: 0, lammer: 0, shrike: 0 },
     fill(first) {
       const kind = first && !here.has(first) ? first : CRAFTS.find((c) => !here.has(c));
       if (!kind || coming?.kind === kind || coming && !first) return;
       stop();
-      const mine = coming = { kind, work: bringCraft(kind, renderer, { level }) };
-      void mine.work.ready.then((model) => { if (!model) return; if (coming !== mine) { model.dispose(); return; } coming = null; place(kind, model); hangar.fill(); });
+      const sail = worn(kind), mine = coming = { kind, work: bringCraft(kind, renderer, { level, sail }) };
+      void mine.work.ready.then((model) => { if (!model) return; if (coming !== mine) { model.dispose(); return; } coming = null; place(kind, model, sail); hangar.fill(); });
+    },
+    rig(kind) {
+      const m = here.get(kind), sail = worn(kind);
+      if (!m) return;
+      lay();
+      if (wears.get(kind) === sail) return;
+      const work = changeSail(m, sail), mine = painting = { kind, work };
+      void work.ready.then((done) => { if (done) wears.set(kind, sail); if (painting === mine) painting = null; });
     },
     keep(...models) {
       stop();
-      for (const [kind, m] of here) if (!models.includes(m)) { here.delete(kind); scene.remove(m.group); m.dispose(); }
+      for (const [kind, m] of here) if (!models.includes(m)) { lay(kind); here.delete(kind); scene.remove(m.group); m.dispose(); }
     },
     setLevel(l) { level = l; for (const m of here.values()) m.setLevel(l); },
   };

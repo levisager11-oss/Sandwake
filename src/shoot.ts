@@ -23,7 +23,9 @@ export function shoot(stage: LandscapeStage, w: number, h: number, t: number): P
   try {
     renderer.setPixelRatio(1); renderer.setSize(size.w, size.h, false);
     stage.force(side, numbers.plain > 1 ? 0 : 4, size.w / full);
-    stage.draw(t, 0);
+    // (The storm is drawn coarser than the rest, in a share of this size, and grows clear over some pictures.)
+    numbers.width = size.w; numbers.height = size.h;
+    for (let n = stage.veil?.active ? 6 : 1; n > 0; n--) stage.draw(t, 0);
     // What the canvas shows is copied at once; only the packing takes its time, beside everything else.
     return new Promise((done) => canvas.toBlob(done, "image/png"));
   } finally {

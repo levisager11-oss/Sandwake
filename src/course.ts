@@ -109,7 +109,11 @@ export function createCourse(o: {
   /** The player has taken over again after a crash, or sets out from a haven. */
   onAgain(): void; onOut(): void;
   /** After every leg, landed or not: points in all, havens reached. Gives back the best that belongs beside it on the plate, and what that is called. */
-  onOver(total: number, legs: number): { best: number; name: string };
+  onOver(total: number, legs: number, brought: CargoKind | null): { best: number; name: string };
+  /** So many raiders have just been shaken off. */
+  onShaken?(many: number): void;
+  /** A whole new journey has begun. */
+  onJourney?(): void;
   /** A daily run begins anew from where it always begins: the app sees to that. */
   onRetry(): void;
 }): Course {
@@ -138,6 +142,7 @@ export function createCourse(o: {
   const still = (old: Rock, goal: Rock | null): Rock | null => old !== goal && Math.hypot(old.x - o.flight().x, old.z - o.flight().z) < 9000 ? old : null;
   /** A whole new journey from where the aircraft is. */
   function anew(): void {
+    o.onJourney?.();
     const f = o.flight(), old = run.goal, goal = keep(f, 1);
     total = 0; journey = newJourney(daily?.seed ?? Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null; 
     // (On the day everybody's ropes tear at the same moments.)
@@ -155,13 +160,13 @@ export function createCourse(o: {
   }
   function setOut(next: Run): void { moor = null; run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); prey(); }
   function over(r: Run): void {
-    let brought = 0, found = 0;
+    let brought = 0, found = 0, load: CargoKind | null = null;
     if (raid) letGo(raid);
     if (r.end === "landed") {
       won = lead(r.storm, o.flight().x, o.flight().z);
       if (way) {
         journey.at = way.to; journey.legs++; journey.hull = Math.min(1, r.hull + 0.25);
-        if (journey.cargo) brought = pays(journey.cargo, Math.max(0, won));
+        if (journey.cargo) { brought = pays(journey.cargo, Math.max(0, won)); if (brought > 0) load = journey.cargo.kind; }
         journey.cargo = null;
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
@@ -171,7 +176,7 @@ export function createCourse(o: {
     }
     total += r.score.points + brought;
     if (!daily) settings.record = Math.max(settings.record, Math.round(total));
-    const what = way, legs = journey.legs, beside = o.onOver(Math.round(total), legs); save(settings);
+    const what = way, legs = journey.legs, beside = o.onOver(Math.round(total), legs, load); save(settings);
     setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, beside, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought: brought - found, found } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
   }
   function go(w: Way): void {
@@ -228,7 +233,7 @@ export function createCourse(o: {
       runStep(run, o.flight(), hands, dt);
       if (raid && !run.end) {
         raidStep(raid, run, o.flight(), run.world, dt);
-        if (raid.shaken > shaken) { for (const c of noteShaken(settings.deeds, raid.shaken - shaken)) o.onEarned(c); shaken = raid.shaken; save(settings); }
+        if (raid.shaken > shaken) { o.onShaken?.(raid.shaken - shaken); for (const c of noteShaken(settings.deeds, raid.shaken - shaken)) o.onEarned(c); shaken = raid.shaken; save(settings); }
       }
       if (journey.cargo && run.harm > 0) shake(journey.cargo, run.harm);
       follow(wounds, run.hull);

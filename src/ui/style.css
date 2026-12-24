@@ -39,6 +39,10 @@
 .ways button::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 1px; height: 7px; border-top: 1.6px solid var(--mark); border-radius: 50% 50% 0 0 / 100% 100% 0 0; transform: scaleX(0); transition: transform .35s cubic-bezier(.3, .7, .3, 1); }
 .ways .here::after { transform: scaleX(1); }
 /* Small choices under the plate: words, or rounds of cloth. */
+/* (On low screens they stand where the way to fly is explained: the aircraft has to stay free.) */
+@media (max-height: 480px) { .title.choosing .how { display: none; } }
+/* (And where there is no room for both, the words are what a free flight needs.) */
+@media (max-width: 520px) { .choices:has(button:not(.cloth)) .cloth { display: none; } }
 .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px clamp(6px, 1.6vw, 18px); margin-top: -4px; } .choices[hidden] { display: none; }
 #ui .choices button { min-height: 40px; padding: 0 10px 2px; font-size: clamp(15px, 2.9vh, 19px); text-shadow: 0 0 3px var(--halo), 0 0 10px var(--halo); }
 #ui .choices .cloth { min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
@@ -233,40 +237,40 @@
 
 /* --- The map and the photo mode (map.ts, photo.ts) ----------------------------------------------- */
 /* The map: worn cloth from edge to edge, the same by day and by night. */
-.map { position: absolute; inset: 0; z-index: 4; pointer-events: auto; background: #e4dac5; --mark: #33211a; --line: rgba(51, 33, 26, .5); --press: rgba(237, 228, 208, .95); color: var(--mark); opacity: 0; transform: translateY(14px); transition: opacity .3s ease, transform .32s cubic-bezier(.2, .7, .3, 1); }
-.map[hidden] { display: none; } .map.on { opacity: 1; transform: none; }
-.map canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } .map canvas.held { cursor: grabbing; }
+.atlas { position: absolute; inset: 0; z-index: 4; pointer-events: auto; background: #e4dac5; --mark: #33211a; --line: rgba(51, 33, 26, .5); --press: rgba(237, 228, 208, .95); color: var(--mark); opacity: 0; transform: translateY(14px); transition: opacity .3s ease, transform .32s cubic-bezier(.2, .7, .3, 1); }
+.atlas[hidden] { display: none; } .atlas.on { opacity: 1; transform: none; }
+.atlas canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } .atlas canvas.held { cursor: grabbing; }
 /* Towards its edges it has seen more hands. */
-.map::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 clamp(26px, 9vmin, 90px) rgba(96, 66, 38, .36), inset 0 0 5px rgba(70, 44, 24, .4); }
-#ui .map .map-back { position: absolute; z-index: 1; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); min-height: 40px; padding: 0 15px 1px; font-size: 16px; }
-.map-goal { position: absolute; z-index: 1; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 11px; max-width: calc(100% - 190px); box-sizing: border-box; padding: 0 2px 0 15px; border: 1px solid var(--line); border-radius: 3px; background: var(--press); white-space: nowrap; transform: translate(-50%, 10px); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility 0s .25s; }
-.map-goal.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .25s, transform .25s; }
-.map-goal b { font: 400 18px/1.2 Federo, serif; overflow: hidden; text-overflow: ellipsis; } .map-goal i { font: 13px/1 B612, sans-serif; opacity: .85; }
-#ui .map-goal button { width: 40px; height: 40px; display: grid; place-items: center; opacity: .75; } #ui .map-goal button:hover { opacity: 1; } .map-goal svg { width: 15px; height: 15px; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; }
-@media (max-width: 480px) { .map-goal { left: auto; right: calc(10px + env(safe-area-inset-right)); transform: translate(0, 10px); max-width: calc(100% - 110px); } .map-goal.on { transform: none; } }
-@media (max-height: 340px) { .map-goal { bottom: calc(9px + env(safe-area-inset-bottom)); } .map-goal b { font-size: 16px; } #ui .map .map-back { min-height: 36px; font-size: 15px; } }
+.atlas::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 clamp(26px, 9vmin, 90px) rgba(96, 66, 38, .36), inset 0 0 5px rgba(70, 44, 24, .4); }
+#ui .atlas .atlas-back { position: absolute; z-index: 1; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); min-height: 40px; padding: 0 15px 1px; font-size: 16px; }
+.atlas-goal { position: absolute; z-index: 1; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 11px; max-width: calc(100% - 190px); box-sizing: border-box; padding: 0 2px 0 15px; border: 1px solid var(--line); border-radius: 3px; background: var(--press); white-space: nowrap; transform: translate(-50%, 10px); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility 0s .25s; }
+.atlas-goal.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .25s, transform .25s; }
+.atlas-goal b { font: 400 18px/1.2 Federo, serif; overflow: hidden; text-overflow: ellipsis; } .atlas-goal i { font: 13px/1 B612, sans-serif; opacity: .85; }
+#ui .atlas-goal button { width: 40px; height: 40px; display: grid; place-items: center; opacity: .75; } #ui .atlas-goal button:hover { opacity: 1; } .atlas-goal svg { width: 15px; height: 15px; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; }
+@media (max-width: 480px) { .atlas-goal { left: auto; right: calc(10px + env(safe-area-inset-right)); transform: translate(0, 10px); max-width: calc(100% - 110px); } .atlas-goal.on { transform: none; } }
+@media (max-height: 340px) { .atlas-goal { bottom: calc(9px + env(safe-area-inset-bottom)); } .atlas-goal b { font-size: 16px; } #ui .atlas .atlas-back { min-height: 36px; font-size: 15px; } }
 /* Their two buttons stand beside the one that leads into the cabin. */
 #ui .view.to-map { right: calc(62px + env(safe-area-inset-right)); } #ui .view.to-photo { right: calc(110px + env(safe-area-inset-right)); }
 /* The photo mode: everything written goes, but for one thin row. */
 #ui.shooting > :not(.photo) { visibility: hidden !important; transition: none !important; }
 .photo { position: absolute; inset: 0; z-index: 4; } .photo[hidden] { display: none; }
 .photo .air { position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; } .photo .air:active { cursor: grabbing; }
-.row-of { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: clamp(4px, 1.8vw, 20px); width: min(560px, calc(100% - 20px)); box-sizing: border-box; transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+.photo .row-of { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; justify-content: space-between; gap: clamp(4px, 1.8vw, 20px); width: min(560px, calc(100% - 20px)); box-sizing: border-box; transform: translate(-50%, 10px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
 .photo.on .row-of { opacity: .92; transform: translate(-50%, 0); pointer-events: auto; }
 #ui .photo .out { min-height: 40px; }
-.dial, .arc { cursor: ew-resize; touch-action: none; }
-.dial { flex: none; width: 44px; height: 44px; } .row-of svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--mark); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.dial circle { fill: var(--press); } .dial.held circle, .dial:hover circle { stroke-width: 2.2; }
-.arc { position: relative; flex: 1 1 auto; min-width: 84px; max-width: 250px; height: 56px; } .arc .land { opacity: .4; stroke-width: 1; } .arc .sky { opacity: .75; stroke-width: 1.2; }
-.arc .sun circle { fill: var(--mark); } .arc .sun path { stroke-width: 1.3; } .arc .pale circle { fill: var(--press); } .arc .pale path { stroke-width: 1; } .arc .red { fill: var(--ember); stroke: none; }
-.arc output { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); font: 14px/1 B612, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px var(--edge), 0 0 9px var(--edge); opacity: 0; transition: opacity .4s; } .arc output.on { opacity: 1; }
-#ui .shutter { flex: none; width: 58px; height: 58px; } .shutter .full { fill: var(--mark); stroke: none; opacity: .85; transition: transform .12s; } .shutter:active .full { transform: scale(.88); }
+.photo .dial, .photo .hours { cursor: ew-resize; touch-action: none; }
+.photo .dial { flex: none; width: 44px; height: 44px; } .photo .row-of svg { display: block; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--mark); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 1.5px var(--edge)) drop-shadow(0 0 5px var(--halo)); }
+.photo .dial circle { fill: var(--press); } .photo .dial.held circle, .photo .dial:hover circle { stroke-width: 2.2; }
+.photo .hours { position: relative; flex: 1 1 auto; min-width: 84px; max-width: 250px; height: 56px; } .photo .hours .land { opacity: .4; stroke-width: 1; } .photo .hours .sky { opacity: .75; stroke-width: 1.2; }
+.photo .hours .sun circle { fill: var(--mark); } .photo .hours .sun path { stroke-width: 1.3; } .photo .hours .pale circle { fill: var(--press); } .photo .hours .pale path { stroke-width: 1; } .photo .hours .red { fill: var(--ember); stroke: none; }
+.photo .hours output { position: absolute; left: 50%; top: 58%; transform: translate(-50%, -50%); font: 14px/1 B612, sans-serif; font-variant-numeric: tabular-nums; text-shadow: 0 0 4px var(--edge), 0 0 9px var(--edge); opacity: 0; transition: opacity .4s; } .photo .hours output.on { opacity: 1; }
+#ui .photo .shutter { flex: none; width: 58px; height: 58px; } .photo .shutter .full { fill: var(--mark); stroke: none; opacity: .85; transition: transform .12s; } .photo .shutter:active .full { transform: scale(.88); }
 .photo .flash, .photo .cover { position: absolute; inset: 0; pointer-events: none; opacity: 0; } .photo .flash { background: #fff8ea; transition: opacity .7s cubic-bezier(.2, .5, .4, 1); } .photo .flash.on { opacity: .94; transition: opacity .06s linear; }
 .photo .cover { background: #cbb99c; transition: opacity .42s; } .photo .cover.on { opacity: 1; transition: opacity .22s; }
 /* The picture itself, large, where it can be neither shared nor saved: a long press keeps it. */
-.print { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; box-sizing: border-box; pointer-events: auto; background: rgba(28, 20, 14, .86); --mark: var(--bone); --line: rgba(244, 233, 214, .55); --press: rgba(42, 26, 15, .3); color: var(--bone); } .print[hidden] { display: none; }
-.print img { min-height: 0; max-width: 100%; flex: 0 1 auto; object-fit: contain; border: 5px solid #efe6d3; box-sizing: border-box; pointer-events: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
-#ui .print p { font-size: 15px; text-align: center; } .print div { display: flex; gap: 10px; }
-@media (max-height: 340px) { .row-of { bottom: calc(6px + env(safe-area-inset-bottom)); } #ui .shutter { width: 52px; height: 52px; } #ui .print p { font-size: 13px; } }
-@media (max-width: 340px) { .dial { width: 38px; height: 38px; } #ui .photo .out { padding: 0 9px 1px; } }
+.photo .print { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; box-sizing: border-box; pointer-events: auto; background: rgba(28, 20, 14, .86); --mark: var(--bone); --line: rgba(244, 233, 214, .55); --press: rgba(42, 26, 15, .3); color: var(--bone); } .photo .print[hidden] { display: none; }
+.photo .print img { min-height: 0; max-width: 100%; flex: 0 1 auto; object-fit: contain; border: 5px solid #efe6d3; box-sizing: border-box; pointer-events: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }
+#ui .print p { font-size: 15px; text-align: center; } .photo .print div { display: flex; gap: 10px; }
+@media (max-height: 340px) { .photo .row-of { bottom: calc(6px + env(safe-area-inset-bottom)); } #ui .photo .shutter { width: 52px; height: 52px; } #ui .print p { font-size: 13px; } }
+@media (max-width: 340px) { .photo .dial { width: 38px; height: 38px; } #ui .photo .out { padding: 0 9px 1px; } }
 @media (prefers-reduced-motion: reduce) { .photo .flash.on { opacity: .4; } }

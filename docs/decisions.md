@@ -185,3 +185,7 @@ changed with a word.
   - *Crash sites:* the server (`server/fallen`) is up since 2026-12-24, with the owner's yes. Only the released build talks to it; builds for testing invent
     their wrecks, or every automatic test would leave one. At most a dozen lie along a leg, none closer than 300 m to another.
   - *Free flight* stays one when the player first touches the stick (that begins a journey elsewhere), and its storm sets out from there.
+  - *Feats:* 23 of them, the same in the game and in Toki's list; twelve bring a sail, three an aircraft. Everything counts but the flying school, also
+    what one finds in a free flight. Five kilometres without a beat and a dive of 400 m, because the Heron glides ten kilometres from 1,000 m.
+  - *Sails* stand on the title as rounds of cloth under the plate, for those who have landed once; before that there is the line on how to fly. Those one has
+    not earned are dashed rings, and a touch says what they are for. Test builds have them all.
