@@ -11,7 +11,7 @@ import { WIND, WIND_SPEED } from "../world/dunes";
 import type { Light, Stage } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
-const PUFFS = 280, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
+const PUFFS = 340, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
 /** Side of the box of grains that travels with the camera (m). */
 const BOX = 70;
 
@@ -240,7 +240,7 @@ export function createDust(light: Light): Dust {
       if (close > 0 && !f.crashed) {
         const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
         const fast = Math.min(1, speed / 50);
-        owed += dt * dust.amount * close * (70 * beat + 250 * fast * (1 - 0.5 * f.fold) + 110 * skid);
+        owed += dt * dust.amount * close * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;
           const which = rnd(), back = rnd() * speed * dt;
@@ -255,7 +255,7 @@ export function createDust(light: Light): Dust {
           // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
           const drag = 0.62 + 0.3 * rnd();
           add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * drag + Math.cos(a) * out, 0.8 + rnd() * (2.6 + 2.2 * f.power), f.vz * drag + Math.sin(a) * out,
-            0.7 + rnd() * 1.0, 2.6 + rnd() * 4.6, (1.2 + rnd() * 2.0) * (1 - 0.4 * fast), (0.45 + 0.45 * rnd()) * (0.4 + close * 0.6) * (f.onSand ? 1.4 : 1), g);
+            1.1 + rnd() * 1.5, 4.5 + rnd() * 7, (1.0 + rnd() * 1.7) * (1 - 0.3 * fast), (0.9 + 0.7 * rnd()) * (0.3 + close * 0.7) * (f.onSand ? 1.4 : 1), g);
         }
       } else owed = 0;
 
@@ -275,7 +275,7 @@ export function createDust(light: Light): Dust {
       for (let i = 0; i < n; i++) {
         const p = puffs[i], k = p.age / p.life;
         aPlace.setXYZW(i, p.x - origin.x, p.y, p.z - origin.z, p.size);
-        aLook.setXYZW(i, p.dense * Math.min(1, k * 9) * (1 - k) * (1 - k * 0.4), (p.seed - 0.5) * (6 + k * 1.5), p.y - p.ground, p.seed);
+        aLook.setXYZW(i, p.dense * Math.min(1, k * 14) * (1 - k) * (1 - k * 0.4), (p.seed - 0.5) * (6 + k * 1.5), p.y - p.ground, p.seed);
       }
       puffGeo.instanceCount = n; puffMesh.visible = n > 0;
       aPlace.needsUpdate = aLook.needsUpdate = true;
