@@ -7,7 +7,7 @@ import {
 import type { World } from "../core/types";
 import type { Flight } from "../flight/flight";
 import { columnsNear } from "../world/air";
-import { WIND, WIND_SPEED } from "../world/dunes";
+import { height, WIND, WIND_SPEED } from "../world/dunes";
 import type { Light, Stage } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
@@ -251,6 +251,8 @@ export function createDust(light: Light): Dust {
             x += c * tip.x - s * tip.z; z += s * tip.x + c * tip.z;
           }
           const gx = x - f.vx / Math.max(1, speed) * (back + 2), gz = z - f.vz / Math.max(1, speed) * (back + 2), g = world.ground(gx, gz);
+          // On rock and on a stone table there is only what the wind has left there.
+          if (g - height(gx, gz) > 3 && rnd() < 0.72) continue;
           const a = rnd() * 6.283, out = (1.2 + 3.5 * f.power) * rnd();
           // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
           const drag = 0.62 + 0.3 * rnd();

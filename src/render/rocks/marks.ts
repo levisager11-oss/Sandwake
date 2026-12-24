@@ -98,7 +98,7 @@ void main() {
   if (cloth && vTemper > 0.5) {
     // Cold havens fly plain grey linen. In the half abandoned ones the sun has bleached it and the wind has torn it.
     colour = vTemper < 1.5 ? mix(vec3(0.185, 0.200, 0.220), vec3(0.27, 0.28, 0.29), g.a) : mix(vec3(0.33, 0.265, 0.20), vec3(0.42, 0.355, 0.285), g.a);
-    if (vTemper > 1.5 && cloud(vOn * vec2(0.31, 0.83) + 0.37) < 0.16 + 0.036 * vOn.x) discard;
+    if (vTemper > 1.5 && cloud(vOn * vec2(0.055, 0.16) + 0.37) < 0.22 + 0.030 * vOn.x) discard;
   }
   // Thin cloth lets the sun through.
   float sunny = reaches(vPos), back = cloth ? max(-dot(N, uLamp), 0.0) * 0.4 : 0.0;
