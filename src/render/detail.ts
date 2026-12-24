@@ -10,6 +10,8 @@ import { drawInto, fill } from "./passes";
 const SIZE = 512, FINE_SIZE = 1024;
 /** Ripples across one tile, from its upwind to its downwind side. */
 const WAVES = 46;
+/** Width of the tile of small cracks (m). */
+export const CLAY = 15;
 
 const COMMON = /* glsl */`
 out vec4 oOut;
@@ -47,9 +49,27 @@ void main() {
   oOut = vec4(s / sqrt(34.0), 0.0, 1.0);
 }
 `;
-// ... then the ripples they stand for: slope across and along, height, and a random grain.
+// ... then the ripples they stand for: slope across and along, and height. The last value has nothing to
+// do with them: stones, for the floors that are covered with them.
 const RIPPLES = COMMON + /* glsl */`
 uniform sampler2D uWave;
+// Stones of several sizes, lying loose and never on top of each other.
+float stones(vec2 p) {
+  float h = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float n = k == 0 ? 64.0 : k == 1 ? 120.0 : 230.0;
+    vec2 q = p * n, c = floor(q);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = c + vec2(i, j); ivec2 id = ivec2(mod(g, n)) + 300 * (k + 1);
+      if (cell(id * 3) > (k == 0 ? 0.12 : k == 1 ? 0.26 : 0.40)) continue;
+      vec2 r = q - g - 0.25 - 0.5 * vec2(cell(id * 5), cell(id * 13));
+      float a = cell(id * 17) * 3.14, big = 0.16 + 0.22 * cell(id * 19);
+      r = vec2(r.x * cos(a) + r.y * sin(a), (r.y * cos(a) - r.x * sin(a)) * 1.5) / big;
+      h = max(h, (1.0 - smoothstep(0.35, 1.0, length(r))) * (k == 0 ? 1.0 : k == 1 ? 0.7 : 0.45));
+    }
+  }
+  return h;
+}
 float ripple(ivec2 p) {
   vec2 f = texelFetch(uWave, p & ${FINE_SIZE - 1}, 0).xy;
   float t = fract(atan(f.y, f.x) / 6.2831853), full = smoothstep(0.05, 0.75, length(f));
@@ -61,7 +81,7 @@ void main() {
   ivec2 p = ivec2(gl_FragCoord.xy);
   // Slopes in units of "ripple heights per ripple length".
   vec2 g = vec2(ripple(p + ivec2(1, 0)) - ripple(p - ivec2(1, 0)), ripple(p + ivec2(0, 1)) - ripple(p - ivec2(0, 1))) * ${FINE_SIZE}.0 / (2.0 * ${WAVES}.0);
-  oOut = vec4(clamp(g * 0.125 + 0.5, 0.0, 1.0), ripple(p), cell(p));
+  oOut = vec4(clamp(g * 0.125 + 0.5, 0.0, 1.0), ripple(p), stones(gl_FragCoord.xy / ${FINE_SIZE}.0));
 }
 `;
 
@@ -82,58 +102,62 @@ void main() {
 }
 `;
 
-// The crust. Clay breaks into plates whose edges curl up a little; between them run the cracks, wide
-// ones and thin ones. (Slope in xy; in z the crack, 0, or the tone of the plate, 0.55 to 1; in w stones.)
-const CRUST = COMMON + /* glsl */`
-const float N = 13.0;
-vec2 seed(vec2 c) { ivec2 i = ivec2(mod(c, N)); return vec2(cell(i * 7 + 131), cell(i * 11 + 977)); }
-// Distance to the nearest crack, and the number of the plate.
-vec3 plates(vec2 p) {
+// The crust of dried ground. First its shape: large cracks, lesser ones between them and hairlines in
+// some places only. Each crack changes its width on its way, and where that comes to nothing it ends.
+// (In x the height, in y how open a crack is, in z the tone of the ground on a larger scale.)
+const CRUST_SHAPE = COMMON + /* glsl */`
+const float TILE = ${CLAY.toFixed(1)}; // metres
+vec2 seed(vec2 c, float n, int s) { ivec2 i = ivec2(mod(c, n)); return vec2(cell(i * 7 + s), cell(i * 11 + s + 977)); }
+// Metres to the nearest border between plates, n of them along the tile, and which plate it is.
+vec3 border(vec2 p, float n, int s) {
+  p *= n;
   vec2 c = floor(p), f = p - c, best = vec2(0.0), own = vec2(0.0);
   float d = 9.0;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-    vec2 g = vec2(i, j), r = g + 0.08 + 0.84 * seed(c + g) - f;
+    vec2 g = vec2(i, j), r = g + seed(c + g, n, s) - f;
     float q = dot(r, r);
     if (q < d) { d = q; best = r; own = g; }
   }
   d = 9.0;
   for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
-    vec2 g = own + vec2(i, j), r = g + 0.08 + 0.84 * seed(c + g) - f;
+    vec2 g = own + vec2(i, j), r = g + seed(c + g, n, s) - f;
     if (dot(r - best, r - best) > 1e-5) d = min(d, dot(0.5 * (r + best), normalize(r - best)));
   }
-  return vec3(d, mod(c + own, N));
+  return vec3(d / n * TILE, mod(c + own, n));
 }
-float height(vec2 p, out vec2 tone) {
-  // The lines waver, and every crack has its own width.
-  vec2 w = p + vec2(cloud(p, 22.0, 900.0), cloud(p, 22.0, 940.0)) * 0.0036;
-  vec3 a = plates(w * N);
-  float wide = 0.030 + 0.022 * clamp(cloud(p, 14.0, 980.0) * 0.5 + 0.5, 0.0, 1.5);
-  float open = smoothstep(wide * 0.35, wide * 1.5, a.x);
-  tone = vec2(open, cell(ivec2(a.yz) + 40));
-  return open * (0.7 + 0.3 * exp(-a.x * 9.0));
-}
-// Stones of several sizes, lying loose and never on top of each other.
-float stones(vec2 p) {
-  float h = 0.0;
-  for (int k = 0; k < 3; k++) {
-    float n = k == 0 ? 64.0 : k == 1 ? 120.0 : 230.0;
-    vec2 q = p * n, c = floor(q);
-    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-      vec2 g = c + vec2(i, j); ivec2 id = ivec2(mod(g, n)) + 300 * (k + 1);
-      if (cell(id * 3) > (k == 0 ? 0.12 : k == 1 ? 0.26 : 0.40)) continue;
-      vec2 r = q - g - 0.25 - 0.5 * vec2(cell(id * 5), cell(id * 13));
-      float a = cell(id * 17) * 3.14, big = 0.16 + 0.22 * cell(id * 19);
-      r = vec2(r.x * cos(a) + r.y * sin(a), (r.y * cos(a) - r.x * sin(a)) * 1.5) / big;
-      h = max(h, (1.0 - smoothstep(0.35, 1.0, length(r))) * (k == 0 ? 1.0 : k == 1 ? 0.7 : 0.45));
-    }
-  }
-  return h;
-}
+// A crack w metres wide at a place d metres from its middle.
+float crack(float d, float w) { return w <= 0.0 ? 0.0 : (1.0 - smoothstep(0.35 * w, w + 0.010, d)) * min(1.0, w / 0.014); }
 void main() {
-  vec2 p = gl_FragCoord.xy / ${FINE_SIZE}.0, e = vec2(1.0 / ${FINE_SIZE}.0, 0.0), tone, t;
-  float h = height(p, tone);
-  vec2 g = vec2(height(p + e, t) - height(p - e, t), height(p + e.yx, t) - height(p - e.yx, t)) * ${FINE_SIZE}.0 / (2.0 * N);
-  oOut = vec4(clamp(g * 0.07 + 0.5, 0.0, 1.0), tone.x * (0.55 + 0.45 * tone.y), stones(p));
+  vec2 p = gl_FragCoord.xy / ${FINE_SIZE}.0;
+  // Bent strongly on a large scale, so that the plates are small here and wide there, and a little on
+  // a small one, so that no border is straight.
+  vec2 bend = vec2(cloud(p, 3.0, 900.0), cloud(p, 3.0, 940.0)), waver = vec2(cloud(p, 34.0, 1010.0), cloud(p, 34.0, 1050.0));
+  float n1 = cloud(p, 13.0, 1100.0), n2 = cloud(p, 19.0, 1150.0), n3 = cloud(p, 6.0, 1200.0), n4 = cloud(p, 60.0, 1300.0);
+  vec2 w = p + bend * 0.0110 + waver * 0.0026;
+  // The lesser cracks begin anew in every plate, so they end at its borders and never cross them.
+  vec3 b1 = border(w, 11.0, 131), b2 = border(w + waver * 0.0012 + seed(b1.yz, 11.0, 63), 24.0, 517), b3 = border(w - waver * 0.0010 + seed(b1.yz, 11.0, 71) + seed(b2.yz, 24.0, 87), 47.0, 1731);
+  float d1 = b1.x, d2 = b2.x, d3 = b3.x;
+  float w1 = 0.013 + 0.017 * n1, w2 = 0.0085 + 0.010 * n2 + 0.005 * n3, w3 = 0.0085 * (n3 + 0.15) + 0.004 * n1;
+  float open = max(crack(d1, w1), max(crack(d2, w2), 0.75 * crack(d3, w3)));
+  // The edges have curled up in drying, some more than others.
+  float curl = 0.010 * (0.6 + 0.5 * n2) * exp(-d1 / 0.10) * step(0.0, w1) + 0.006 * max(0.4 + 0.6 * n1, 0.0) * exp(-d2 / 0.05) * smoothstep(0.0, 0.006, w2);
+  float h = (1.0 - open) * (0.022 + max(curl, 0.0)) + 0.0022 * n4;
+  // Seen from higher up: soft stains, and a weak net of old wide cracks, broken and uneven.
+  vec2 q = p + vec2(cloud(p, 9.0, 1400.0), cloud(p, 9.0, 1440.0)) * 0.012;
+  float old = border(q, 7.0, 2711).x / TILE, broken = smoothstep(-0.1, 1.1, cloud(p, 11.0, 1500.0)), wide = 0.0016 + 0.0013 * cloud(p, 8.0, 1550.0);
+  float stain = 0.54 + 0.120 * cloud(p, 7.0, 1600.0) + 0.095 * cloud(p, 40.0, 1650.0);
+  oOut = vec4(h * 20.0, open, stain - 0.10 * broken * (1.0 - smoothstep(0.2 * wide, wide + 0.0022, old)), 1.0);
+}
+`;
+// ... then what is read in flight: slope in xy, open cracks in z, the larger tone in w.
+const CRUST = COMMON + /* glsl */`
+uniform sampler2D uShape;
+float height(ivec2 p) { return texelFetch(uShape, p & ${FINE_SIZE - 1}, 0).x / 20.0; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 g = vec2(height(p + ivec2(1, 0)) - height(p - ivec2(1, 0)), height(p + ivec2(0, 1)) - height(p - ivec2(0, 1))) * ${FINE_SIZE}.0 / ${(2 * CLAY).toFixed(1)};
+  vec4 s = texelFetch(uShape, p, 0);
+  oOut = vec4(clamp(g * 0.35 + 0.5, 0.0, 1.0), s.y, clamp(s.z, 0.0, 1.0));
 }
 `;
 
@@ -149,7 +173,8 @@ export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
     ripples: a.texture, veil: b.texture, crust: c.texture,
     paint() {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
-      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: { value: waves.texture } })], [b, fill(VEIL, {})], [c, fill(CRUST, {})]] as const;
+      const wave = { value: waves.texture };
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [b, fill(VEIL, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })]] as const;
       for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
       waves.dispose();
     },

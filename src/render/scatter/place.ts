@@ -83,9 +83,9 @@ export function fillPatch(p: Patch, i: number, j: number): void {
 // --- Ruins -------------------------------------------------------------------------------------
 /** Side of the squares of which some hold a ruin (m). */
 export const RUINS = 1900;
-export type RuinKind = "posts" | "columns" | "walls" | "face" | "hand";
+export type RuinKind = "posts" | "columns" | "walls" | "steps";
 export interface Ruin { kind: RuinKind; x: number; z: number; turn: number; seed: number }
-const ORDER: readonly RuinKind[] = ["posts", "columns", "face", "walls", "posts", "hand", "columns", "walls"];
+const ORDER: readonly RuinKind[] = ["posts", "columns", "steps", "walls", "posts", "walls", "steps", "columns"];
 
 /** The ruin in a square, or none. They stand where the dunes have just let go of them: at the edge of a
  * bare floor, on ground that is nearly level. */

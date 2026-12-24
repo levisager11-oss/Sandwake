@@ -17,6 +17,8 @@ const OZONE = [0.65e-3, 1.881e-3, 0.085e-3];
 const NIGHT = [2.6e-5, 3.7e-5, 5.8e-5];
 /** The white of a horizon under a high sun. */
 const WHITE = [1.02, 1.0, 0.965];
+/** How much of the light overhead is taken away then: most of the red, so that a clear blue is left. */
+const DEEP = [0.57, 0.49, 0.36];
 /** Colour of the sand as the air sees it. */
 const SAND = [0.47, 0.385, 0.29];
 
@@ -194,7 +196,7 @@ export function createSky(): Sky {
     const el = angleOf(j / (TABLE_H - 1)), y = Math.sin(el), q = Math.cos(el);
     // Under a high sun the picture is taken like on film with a strong filter: a deep sky overhead and
     // a horizon that glares white.
-    const noon = smooth(0.12, 0.50, used.y), deep = 1 - 0.46 * noon * smooth(0.02, 0.62, y), glare = 0.50 * noon * Math.exp(-((Math.max(0, y) / 0.11) ** 2));
+    const noon = smooth(0.12, 0.50, used.y), deep = noon * smooth(0.02, 0.38, y), glare = 0.55 * noon * Math.exp(-((Math.max(0, y) / 0.085) ** 2));
     const mu = used.y, sunS = Math.sqrt(Math.max(0, 1 - mu * mu));
     const h0 = 0.04, r = GROUND + h0;
     // Looking down there is no ground in the way: this is the colour a very far dune would fade into.
@@ -222,8 +224,8 @@ export function createSky(): Sky {
         if (T[1] < 0.002) break;
       }
       const k = (j * TABLE_W + i) * 3;
-      const grey = (L[0] * 0.3 + L[1] * 0.55 + L[2] * 0.15) * (1 + 2.0 * glare);
-      for (let c = 0; c < 3; c++) made[k + c] = (L[c] + (grey * WHITE[c] - L[c]) * glare * 1.2) * deep + NIGHT[c] * (1.25 - 0.5 * Math.abs(y));
+      const grey = (L[0] * 0.3 + L[1] * 0.55 + L[2] * 0.15) * (1 + 2.6 * glare);
+      for (let c = 0; c < 3; c++) made[k + c] = (L[c] + (grey * WHITE[c] - L[c]) * glare) * (1 - DEEP[c] * deep) + NIGHT[c] * (1.25 - 0.5 * Math.abs(y));
     }
   }
 

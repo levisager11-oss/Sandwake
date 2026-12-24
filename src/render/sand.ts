@@ -1,8 +1,9 @@
 // Draws the dune sea: a net of points over every ring, and the look of the sand on it.
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
 import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
-import type { Detail } from "./detail";
+import { CLAY, type Detail } from "./detail";
 import type { Ground } from "./ground";
+import { RUIN_SUN_GLSL, sunUniforms } from "./scatter/sun";
 import { HAZE_GLSL } from "./sky";
 import { STORM_AIR_GLSL } from "./storm/air.glsl";
 import { height, slopeAt, WIND } from "../world/dunes";
@@ -85,7 +86,7 @@ void main() {
 }
 `;
 
-const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + /* glsl */`
+const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + /* glsl */`
 precision highp sampler2DArray;
 const int RINGS = ${RINGS};
 const float POINTS = ${POINTS}.0;
@@ -95,7 +96,7 @@ uniform sampler2D uRipples, uVeil, uCrust, uShade;
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
 uniform vec2 uUp[RINGS];      // where a ring's texture sits in that of the next one
 uniform float uPoint[RINGS], uBlend, uSunSlope, uSunSoft, uTime, uFar;
-uniform vec2 uWind, uTile[8];
+uniform vec2 uWind, uTile[9];
 uniform int uLevel;           // 0 the lightest
 uniform vec4 uSkim[SKIMS];    // where something flew low over a slip face: place (xz), age (s), strength
 uniform float uSkimming;
@@ -160,15 +161,25 @@ void main() {
 
   // Clouds of coarser and finer sand, a kilometre and some ten metres wide, and streets of wind.
   vec4 broad = textureGrad(uVeil, w / 1370.0 + uTile[3], wx / 1370.0, wy / 1370.0);
-  // Bare floor between the dunes, torn at its edge where sand blows over it.
-  float torn = (broad.z - 0.5) * 0.9 + (broad.y - 0.5) * 0.5, bare = smoothstep(0.34, 0.52, abs(vLay.x) + torn) * smoothstep(0.02, 0.15, abs(vLay.x)) * (1.0 - smoothstep(0.10, 0.22, steep));
-  float clay = vLay.x > 0.0 ? bare : 0.0, stony = bare - clay;
+  // Bare floor between the dunes. The sand thins out over it slowly and raggedly, and lies on it in
+  // long tongues the wind has drawn.
+  vec4 crust = vec4(0.5), stains = vec4(0.5);
+  float level = abs(vLay.x), bare = 0.0;
+  if (level > 0.02) {
+    stains = textureGrad(uCrust, w.yx / 118.0 + uTile[7], wx.yx / 118.0, wy.yx / 118.0);
+    float torn = (broad.z - 0.5) * 0.9 + (broad.y - 0.5) * 0.5 + (stains.w - 0.5) * 0.8;
+    bare = smoothstep(0.35, 0.59, level + torn) * smoothstep(0.02, 0.15, level) * (1.0 - smoothstep(0.10, 0.22, steep));
+    bare *= 1.0 - 0.92 * smoothstep(0.55, 0.68, broad.x * 0.50 + broad.z * 0.50 + (stains.w - 0.5) * 0.45);
+  }
+  float clay = vLay.x > 0.0 ? bare : 0.0;
 
   // Ripples of three sizes: a hand, a man and a house wide. Each fades out before its waves come
   // close to the width of a pixel, where they would turn into lines and flicker.
   vec3 fade = 1.0 - smoothstep(0.10, 0.34, length(vec2(wx.y, wy.y)) / vec3(0.172, 1.8, 17.2));
   float calm = (1.0 - slip) * (1.0 - bare);
-  float close = 1.0 - smoothstep(18.0, 55.0, dist);
+  // (On the lesser levels the grains end where the widest ripples begin, so that only one of the two is read.)
+  float close = uLevel > 1 ? 1.0 - smoothstep(18.0, 55.0, dist) : (1.0 - smoothstep(14.0, 30.0, dist)) * (1.0 - smoothstep(0.0, 0.1, bare));
+  float afar = uLevel > 1 ? 1.0 : uLevel == 1 ? smoothstep(30.0, 52.0, dist) : 0.0;
   vec4 r1 = vec4(0.5, 0.5, 0.25, 0.5), r2 = r1, r3 = r1, grains = vec4(0.5);
   vec2 g = vec2(0.0);
   float patchy = 0.0;
@@ -176,24 +187,30 @@ void main() {
     r1 = textureGrad(uRipples, w / 7.9 + uTile[0], wx / 7.9, wy / 7.9);
     r2 = textureGrad(uRipples, w / 83.0 + uTile[1], wx / 83.0, wy / 83.0);
     mat2 lean = mat2(0.97815, 0.20791, -0.20791, 0.97815);
-    if (uLevel > 1 || uLevel == 1 && close < 1.0) r3 = textureGrad(uRipples, lean * w / 790.0 + uTile[2], lean * wx / 790.0, lean * wy / 790.0);
+    if (afar > 0.0) r3 = textureGrad(uRipples, lean * w / 790.0 + uTile[2], lean * wx / 790.0, lean * wy / 790.0);
     // Coarse dark sand lies in patches with a clear edge, and there the ripples stand higher.
     patchy = smoothstep(0.46, 0.54, broad.z * 0.62 + broad.y * 0.38 + (r3.z - 0.25) * 0.20 - (vLay.y - 0.5) * 0.12) * calm;
     g = (r1.xy - 0.5) * 0.78 * fade.x * calm * (0.45 + 0.55 * patchy)
       + (r2.xy - 0.5) * 0.46 * fade.y * calm * (0.35 + 0.65 * patchy)
-      + (r3.xy - 0.5) * 0.17 * fade.z * calm * (uLevel > 1 ? 1.0 : 1.0 - close) * (0.55 + 0.45 * patchy);
+      + (r3.xy - 0.5) * 0.17 * fade.z * calm * afar * (0.55 + 0.45 * patchy);
   }
   // Close by the sand is a skin of grains: little lumps, light and dark ones, and some that shine.
   if (uLevel > 0 && close > 0.0) {
     grains = textureGrad(uVeil, w / 2.1 + uTile[5], wx / 2.1, wy / 2.1);
     g += (grains.zw - 0.5) * vec2(0.22, 0.16) * close;
   }
-  // The crust of the floors: clay in plates two metres and nine metres wide, or stones.
-  vec4 c1 = vec4(0.5, 0.5, 0.77, 0.1), c2 = c1;
+  // The skin of the floors. One sees its small plates only from close by, before they come near to the
+  // size of a pixel, and only where hardly any sand lies in their cracks.
+  float split = 0.0;
   if (bare > 0.01) {
-    c1 = textureGrad(uCrust, w / 27.0 + uTile[6], wx / 27.0, wy / 27.0);
-    c2 = textureGrad(uCrust, w.yx / 118.0 + uTile[7], wx.yx / 118.0, wy.yx / 118.0);
-    g += ((c1.xy - 0.5) * 1.1 + (c2.yx - 0.5) * 0.30 * smoothstep(15.0, 130.0, dist)) * clay;
+    float foot = max(length(wx), length(wy)), seen = (1.0 - smoothstep(0.035, 0.15, foot)) * (1.0 - smoothstep(40.0, 72.0, dist));
+    if (vLay.x < 0.0) crust = textureGrad(uRipples, w / 11.0 + uTile[6], wx / 11.0, wy / 11.0);
+    else if (seen > 0.0) {
+      crust = textureGrad(uCrust, w / ${CLAY.toFixed(1)} + uTile[8], wx / ${CLAY.toFixed(1)}, wy / ${CLAY.toFixed(1)});
+      seen *= smoothstep(0.45, 0.95, bare) * (1.0 - 0.85 * smoothstep(0.50, 0.66, stains.w * 0.65 + broad.z * 0.35));
+      split = crust.z * seen;
+      g += (crust.xy - 0.5) * 1.5 * seen;
+    }
   }
 
   // One more look at the streaks: sand running with the wind, or slide marks on a slip face.
@@ -227,8 +244,12 @@ void main() {
   // Colour of the sand: pale and fine on the crests, where the wind sorts it, coarser and darker in the
   // troughs behind them and in the streets the wind has swept.
   float hollow = 1.0 - s.sky, streets = broad.x - 0.5;
-  float tone = 0.36 + (0.55 - vLay.y) * 1.15 + (hollow - 0.06) * 2.6 + (broad.y - 0.5) * 0.7 + streets * 0.25 + patchy * 0.36;
+  float tone = 0.30 + (0.55 - vLay.y) * 1.10 + (hollow - 0.06) * 2.6 + (broad.y - 0.5) * 0.7 + streets * 0.25 + patchy * 0.36;
   tone += ((0.25 - r2.z) * 0.24 + (0.25 - r1.z) * 0.10 + (0.25 - r3.z) * 0.55 * fade.z + streak * 0.10) * calm;
+  // With the sun behind one's back the dunes hide their shadows. There one tells them apart by their
+  // sand alone, so there it differs more, as it does to the eye.
+  float back = max(dot(uLamp, V), 0.0), behind = back * back * smoothstep(0.05, 0.25, uLamp.y);
+  tone = 0.36 + (tone - 0.36) * (1.0 + 1.0 * behind) + 0.17 * behind;
   vec3 sand = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(tone, 0.0, 1.0));
   sand = mix(sand, vec3(0.65, 0.555, 0.435), slip * 0.55);
   // Slides leave paler and darker tongues, and close by one sees the single grains.
@@ -237,14 +258,16 @@ void main() {
   // Less light gets down between the ripples.
   sand *= (1.0 - calm * fade.x * (0.20 - 0.42 * r1.z)) * (1.0 - calm * fade.y * (0.16 - 0.36 * r2.z));
   if (bare > 0.01) {
-    // Clay is the palest thing in the desert, its cracks are dark or blown full of sand. Stones are dark.
-    float over = smoothstep(0.50, 0.72, broad.z * 0.55 + veil.x * 0.45);
-    // Where the last water stood, deepest in the hollow, the clay is darker, and it left rims of salt.
-    float damp = smoothstep(0.55, 1.05, abs(vLay.x) + torn * 0.8), rim = damp * (1.0 - damp) * 4.0;
-    vec3 mud = mix(vec3(0.66, 0.59, 0.495), vec3(0.50, 0.43, 0.345), damp * 0.8) + rim * 0.07;
-    mud *= (0.60 + 0.50 * c1.z) * mix(1.0, 0.76 + 0.30 * c2.z, smoothstep(15.0, 130.0, dist));
-    vec3 rubble = mix(vec3(0.44, 0.365, 0.29), vec3(0.25, 0.20, 0.165), clamp(c1.w * 1.1 + c2.w * 0.22 + (broad.y - 0.5) * 0.8, 0.0, 1.0));
-    sand = mix(sand, mix(vLay.x > 0.0 ? mud : rubble, sand, over * 0.75), bare);
+    // Clay is pale and even. Where the last water stood it is darker, and its shores have left salt.
+    // Here and there one sees the shallow bed in which it came.
+    float pool = broad.y * 0.60 + stains.w * 0.40 + (level - 0.85) * 0.25, wet = smoothstep(0.54, 0.68, pool);
+    float salt = smoothstep(0.48, 0.54, pool) * (1.0 - smoothstep(0.55, 0.63, pool)) * smoothstep(0.42, 0.60, stains.w);
+    float way = abs(broad.z * 0.30 + broad.y * 0.70 - 0.475), bed = 1.0 - smoothstep(0.004, 0.014, way), bank = smoothstep(0.008, 0.016, way) * (1.0 - smoothstep(0.016, 0.030, way));
+    vec3 mud = mix(vec3(0.665, 0.580, 0.468), vec3(0.475, 0.378, 0.275), wet * 0.62) + salt * vec3(0.085, 0.092, 0.098);
+    mud *= (0.72 + 0.52 * stains.w) * (1.0 - 0.20 * bed + 0.06 * bank) * (1.0 + (veil.z - 0.5) * 0.10);
+    mud = mix(mud, vec3(0.27, 0.205, 0.145), split * 0.80);
+    vec3 rubble = mix(vec3(0.44, 0.365, 0.29), vec3(0.25, 0.20, 0.165), clamp(crust.w * 1.1 + (stains.w - 0.5) * 0.9 + (broad.y - 0.5) * 0.7, 0.0, 1.0));
+    sand = mix(sand, vLay.x > 0.0 ? mud : rubble, bare);
   }
 
   float NV = clamp(dot(N, V), 0.02, 1.0), NL = dot(N, uLamp);
@@ -254,22 +277,22 @@ void main() {
     if (max(abs(q.x), abs(q.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, q * 0.5 + 0.5).r;
   }
 
-  sunny *= stormSun(vPos, uEye, uLamp);
+  sunny *= stormSun(vPos, uEye, uLamp) * ruinSun(vPos, 0.10, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
   // Rough sand is flatter than chalk: it throws light back to where it came from (after Oren and Nayar).
   float lit = max(NL, 0.0);
   float ss = dot(uLamp, V) - NL * NV, tt = ss > 0.0 ? max(max(NL, NV), 0.05) : 1.0;
   float rough = lit * (0.76 + 0.36 * ss / tt);
   // The unseen grains and ripples throw shadows too: what leans away from a high sun darkens faster
   // than chalk would, and right across from the sun, where they hide their own shadows, it glows.
-  float even = max(uLamp.y, 0.05), back = max(dot(uLamp, V), 0.0);
-  rough *= pow(clamp(lit / even, 0.05, 1.8), 0.85 * smoothstep(0.10, 0.40, uLamp.y)) * (0.93 + 0.07 * back * back + 0.12 * pow(back, 40.0));
+  float even = max(uLamp.y, 0.05);
+  rough *= pow(clamp(lit / even, 0.05, 1.8), 0.85 * smoothstep(0.10, 0.40, uLamp.y)) * (0.95 - 0.05 * behind + 0.13 * pow(back, 40.0));
   // Against the sun grains shine a little at a flat angle.
   vec3 H = normalize(uLamp + V);
   float NH = max(dot(N, H), 0.0), VH = clamp(1.0 - dot(V, H), 0.0, 1.0);
   float sheen = lit * (0.05 + 0.95 * VH * VH * VH * VH * VH) * pow(NH, 14.0) * 1.5;
 
   vec3 open = uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ;
-  vec3 colour = sand * (uSunLight * sunny * rough + max(open, 0.0) * vec3(0.445, 0.490, 0.555) * s.sky + uBounce * (hollow * 0.20 + 0.16 * (1.0 - N.y) + 0.01));
+  vec3 colour = sand * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + 0.16 * (1.0 - N.y) + 0.01));
   colour += uSunLight * sunny * sheen * vec3(1.0, 0.96, 0.90) * 0.5;
 
   // Glitter: here and there a grain that happens to stand right. The nearer, the more of them.
@@ -334,9 +357,9 @@ const TILES = [7.9, 83, 790, 1370];
 
 export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>): Sand {
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
-  const tiles = new Float32Array(16);
+  const tiles = new Float32Array(18);
   const uniforms: Record<string, IUniform> = {
-    ...shared,
+    ...shared, ...sunUniforms(),
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
@@ -440,7 +463,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       tiles[6] += 0.5; tiles[7] += 0.3;
       const part = (a: number): number => a - Math.floor(a);
       tiles[8] = part(c0 / 47); tiles[9] = part(s0 / 260); tiles[10] = part(c0 / 2.1); tiles[11] = part(s0 / 2.1);
-      tiles[12] = part(c0 / 27); tiles[13] = part(s0 / 27); tiles[14] = part(s0 / 118); tiles[15] = part(c0 / 118);
+      tiles[12] = part(c0 / 11); tiles[13] = part(s0 / 11); tiles[14] = part(s0 / 118); tiles[15] = part(c0 / 118); tiles[16] = part(c0 / CLAY); tiles[17] = part(s0 / CLAY);
 
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       let n = 0;

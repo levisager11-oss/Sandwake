@@ -1,10 +1,12 @@
 // The shapes of what lies on the sand, built from numbers: a stone, a dead tree, and the pieces ruins
-// are made of (blocks, drums of columns, a face, fingers, drifts of sand).
+// are made of (cut blocks and drums of columns).
 import { noise, rand2 } from "../../world/noise";
 
 /** Triangles being gathered. `extra` numbers per point follow place and normal. */
 export class Shape {
   at: number[] = []; normal: number[] = []; index: number[] = [];
+  /** Where a point lies on its own face, in metres: what the grain of the stone is drawn with. */
+  face: number[] = [];
   get points(): number { return this.at.length / 3; }
   point(x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
     const l = Math.hypot(nx, ny, nz) || 1;
@@ -73,101 +75,69 @@ export function tree(): Shape {
   return s;
 }
 
-/** A sheet of points from a function of two numbers from 0 to 1, with smooth normals. */
-function sheet(cols: number, rows: number, f: (u: number, v: number) => [number, number, number]): Shape {
-  const s = new Shape();
-  for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) { const [x, y, z] = f(i / cols, j / rows); s.point(x, y, z, 0, 1, 0); }
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1; s.index.push(a, b, c, b, c + 1, c); }
-  return s.smooth();
-}
-
-/** A squared stone (each side from -1 to 1) whose edges the sand has worn; `seed` picks one of many. */
-export function block(seed: number): Shape {
-  const s = new Shape(), N = 2;
-  const worn = (x: number, y: number, z: number): [number, number, number] => {
-    const edges = (Math.abs(x) > 0.9 ? 1 : 0) + (Math.abs(y) > 0.9 ? 1 : 0) + (Math.abs(z) > 0.9 ? 1 : 0);
-    const n = 0.5 + 0.7 * noise(x * 1.7 + seed * 3.1, z * 1.7 + y * 2.3, 94), pull = edges === 3 ? 0.07 + 0.17 * Math.max(0, n) : edges === 2 ? 0.02 + 0.07 * Math.max(0, n) : -0.03 * n;
-    return [x * (1 - pull), y * (1 - pull), z * (1 - pull)];
+/**
+ * A block of cut stone with sides of 2 * (a, b, c) metres. Its faces are flat, its edges broken by age:
+ * a narrow worn rim all round, and here and there a corner or a piece of an edge is gone. `cut` takes off
+ * the top aslant, `taper` draws it in towards the top. A `fine` one can also lose a piece in the middle of an edge.
+ */
+export function block(seed: number, a: number, b: number, c: number, cut = 0, taper = 0, fine = false): Shape {
+  const s = new Shape(), half = [a, b, c], rim = half.map((h) => Math.min(0.085, h * 0.26) / h);
+  const lattice = (axis: number): number[] => [-1, -1 + rim[axis] * 1.6, ...(fine ? [-0.2 + 0.4 * rand2(seed, axis, 120)] : []), 1 - rim[axis] * 1.6, 1];
+  const lines = [0, 1, 2].map(lattice);
+  const worn = (p: number[]): number[] => {
+    // How many outer planes meet here: three at a corner, two along an edge.
+    const outer = [0, 1, 2].filter((k) => Math.abs(p[k]) > 0.999), out = p.slice();
+    if (outer.length > 1) {
+      const key = p.reduce((sum, v, k) => sum + Math.round((v + 1) * 50) * [1, 131, 17161][k], 0), luck = rand2(key, seed, 121);
+      const chip = outer.length === 3 ? (luck < 0.45 ? 0.05 + 0.22 * rand2(key, seed, 122) : 0.03) : luck < 0.22 ? 0.03 + 0.10 * rand2(key, seed, 122) : 0.016;
+      // (Never past the inner end of the rim, or the stone would fold over.)
+      for (const k of outer) out[k] -= Math.sign(p[k]) * Math.min(1.25 * rim[k], chip * (0.6 + 0.8 * rand2(key + k, seed, 123)) / half[k]);
+    }
+    // No face is quite flat any more.
+    if (outer.length === 1) out[outer[0]] -= Math.sign(p[outer[0]]) * 0.014 * (0.5 + 0.5 * noise(p[0] * 2 + seed, p[1] * 2 + p[2] * 3, 124)) / half[outer[0]];
+    const x = out[0] * a, z = out[2] * c, up = (out[1] + 1) / 2, y = out[1] * b - (cut ? up * up * b * (cut * (0.5 + 0.5 * out[0]) + 0.18 * cut * noise(out[0] * 1.7 + seed, out[2] * 2, 125)) : 0);
+    return [x * (1 - taper * up), y, z * (1 - taper * up)];
   };
   for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
-    const first = s.points;
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const u = i / N * 2 - 1, v = j / N * 2 - 1, p: [number, number, number] = axis === 0 ? [side, u, v] : axis === 1 ? [v, side, u] : [u, v, side];
-      const [x, y, z] = worn(...p);
-      s.point(x, y, z, (axis === 0 ? side : 0) + p[0] * 0.22, (axis === 1 ? side : 0) + p[1] * 0.22, (axis === 2 ? side : 0) + p[2] * 0.22);
+    const [i1, i2] = axis === 0 ? [1, 2] : axis === 1 ? [2, 0] : [0, 1], first = s.points, L1 = lines[i1], L2 = lines[i2];
+    for (const v of L2) for (const u of L1) {
+      const p = [0, 0, 0]; p[axis] = side; p[i1] = u; p[i2] = v;
+      const [x, y, z] = worn(p), n = [0, 0, 0];
+      n[axis] = side;
+      // The rim catches the light: there the face turns over to its neighbour.
+      if (Math.abs(u) > 0.999) n[i1] = Math.sign(u) * 0.75;
+      if (Math.abs(v) > 0.999) n[i2] = Math.sign(v) * 0.75;
+      s.point(x, y, z, n[0], n[1], n[2]);
+      // The beds of the stone lie level: the second number is always the one that goes up.
+      const e = u * half[i1], f = v * half[i2];
+      s.face.push((axis === 0 ? f : e) + axis * 3.1, (axis === 0 ? e : f) + side * 1.7);
     }
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = first + j * (N + 1) + i, b = a + 1, c = a + N + 1; if (side > 0) s.index.push(a, b, c, b, c + 1, c); else s.index.push(a, c, b, b, c, c + 1); }
+    const N = L1.length;
+    for (let j = 0; j < L2.length - 1; j++) for (let i = 0; i < N - 1; i++) { const k = first + j * N + i, l = k + N; if (side > 0) s.index.push(k, k + 1, l, k + 1, l + 1, l); else s.index.push(k, l, k + 1, k + 1, l, l + 1); }
   }
   return s;
 }
 
-/** A drum of a column, radius 1 and from -1 to 1 high, with shallow flutes. `broken` tears its top off aslant. */
-export function drum(seed: number, broken: boolean): Shape {
-  const s = new Shape(), cols = 14;
-  const top = (c: number, n: number): number => broken ? 0.15 + 0.55 * c + 0.5 * noise(c * 2 + seed, n * 2, 95) : 1 - 0.05 * Math.max(0, noise(c * 2 + seed, n * 2, 95));
-  for (let j = 0; j <= 2; j++) for (let i = 0; i <= cols; i++) {
-    const a = i / cols * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), r = ((i & 1) ? 0.94 : 1) * (j === 1 ? 1 : 0.95) * (1 + 0.04 * noise(c * 2 + seed, n * 2 + j, 96));
-    s.point(c * r, -1 + (top(c, n) + 1) * j / 2, n * r, c, 0, n);
+/** A drum of a column, `r` wide from its middle and 2 * `h` high, worn round at its rims. `broken` tears
+ * its top off aslant. */
+export function drum(seed: number, r: number, h: number, broken: boolean): Shape {
+  const s = new Shape(), cols = 22;
+  const top = (c: number, n: number): number => broken ? h * (0.1 + 0.55 * c + 0.45 * noise(c * 2 + seed, n * 2, 95)) : h;
+  const wide = (c: number, n: number, v: number): number => r * (1 + 0.025 * noise(c * 1.7 + seed, n * 1.7 + v, 96) - 0.10 * Math.max(0, noise(c * 3 + seed, n * 3 + v * 2, 97) - 0.25));
+  // From the lower rim up and over onto the top.
+  const rows: [number, number, number][] = [[-1, 0.955, -0.7], [-1 + 0.07 / h, 1, -0.1], [0, 1.0, 0], [1 - 0.07 / h, 1, 0.1], [1, 0.95, 0.7]];
+  for (const [v, k, up] of rows) for (let i = 0; i <= cols; i++) {
+    const a = i / cols * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), w = wide(c, n, v) * k * (i & 1 ? 0.982 : 1);
+    s.point(c * w, -h + (v + 1) / 2 * (top(c, n) + h), n * w, c, up, n);
+    s.face.push(a * r, v * h);
   }
-  for (let j = 0; j < 2; j++) for (let i = 0; i < cols; i++) { const a = j * (cols + 1) + i, b = a + 1, c = a + cols + 1; s.index.push(a, c, b, b, c, c + 1); }
-  const mid = s.point(0, top(0, 0), 0, broken ? -0.45 : 0, 1, 0), first = s.points;
-  for (let i = 0; i <= cols; i++) { const a = i / cols * Math.PI * 2, c = Math.cos(a), n = Math.sin(a); s.point(c * 0.93, top(c, n), n * 0.93, broken ? -0.45 : 0, 1, 0); }
-  for (let i = 0; i < cols; i++) s.index.push(mid, first + i + 1, first + i);
+  const N = cols + 1;
+  for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < cols; i++) { const a = j * N + i, b = a + 1, c = a + N; s.index.push(a, c, b, b, c, c + 1); }
+  for (const side of [1, -1]) {
+    const mid = s.point(0, side > 0 ? top(0, 0) : -h, 0, side > 0 && broken ? -0.45 : 0, side, 0), first = s.points;
+    s.face.push(5, 5);
+    for (let i = 0; i <= cols; i++) { const a = i / cols * Math.PI * 2, c = Math.cos(a), n = Math.sin(a), w = wide(c, n, side) * 0.95; s.point(c * w, side > 0 ? top(c, n) : -h, n * w, side > 0 && broken ? -0.45 : 0, side, 0); s.face.push(5 + c * r, 5 + n * r); }
+    for (let i = 0; i < cols; i++) if (side > 0) s.index.push(mid, first + i + 1, first + i); else s.index.push(mid, first + i, first + i + 1);
+  }
   return s;
-}
-
-const bell = (x: number, at: number, wide: number): number => Math.exp(-(((x - at) / wide) ** 2));
-const step = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-/** The face of a statue nobody remembers, looking along +z: 2 high (y from -1 to 1) and 1.3 wide. Long and
- * calm, the eyes closed to slits, three grooves down each cheek and a disc on the brow. */
-export function face(fine: boolean): Shape {
-  return sheet(fine ? 44 : 22, fine ? 60 : 30, (u, v) => {
-    // Points lie closer together in the middle, where there is more to see.
-    const p = (u - 0.5) * 2, q = (v - 0.5) * 2, a = (p * 0.62 + p * p * p * 0.38) * 1.75, y = q * 1.02;
-    const wide = 0.64 * Math.sqrt(Math.max(0.02, 1 - Math.abs(y) ** 2.6)) * (1 - 0.20 * step(-0.1, -1, y)) + 0.03;
-    const x = Math.sin(a) * wide, side = Math.abs(x);
-    let z = Math.cos(a) * 0.62 * Math.sqrt(Math.max(0.0, 1 - 0.72 * y * y));
-    const front = step(0.1, 0.6, Math.cos(a));
-    let d = 0;
-    d += 0.060 * bell(y, 0.30 - 0.10 * side, 0.055) * step(0.52, 0.40, side); // brow
-    d -= 0.115 * bell(side, 0.25, 0.13) * bell(y, 0.17, 0.085); // sockets
-    d += 0.060 * bell(side, 0.25, 0.10) * bell(y, 0.155, 0.045); // lids
-    d -= 0.030 * bell(y, 0.135 - 0.05 * bell(side, 0.25, 0.1), 0.012) * step(0.38, 0.33, side) * step(0.12, 0.17, side); // slits
-    d += (0.07 + 0.13 * step(0.28, -0.12, y)) * bell(side, 0, 0.060 + 0.035 * step(0.2, -0.12, y)) * step(-0.18, -0.12, y) * step(0.40, 0.26, y); // nose
-    d += 0.045 * (bell(y, -0.325, 0.032) + bell(y, -0.405, 0.036)) * step(0.23, 0.10, side); // lips
-    d -= 0.030 * bell(y, -0.365, 0.014) * step(0.25, 0.18, side);
-    d += 0.070 * bell(y, -0.70, 0.13) * bell(side, 0, 0.20); // chin
-    d += 0.030 * bell(side, 0.36, 0.13) * bell(y, -0.05, 0.16); // cheeks
-    for (const g of [0.34, 0.41, 0.48]) d -= 0.022 * bell(side, g, 0.011) * step(0.04, -0.03, y) * step(-0.46, -0.36, y);
-    const disc = Math.hypot(x, y - 0.55); d += 0.035 * step(0.125, 0.105, disc) - 0.02 * bell(disc, 0.062, 0.012);
-    // A cap with a band and flutes above the brow and down both sides.
-    const cap = Math.max(step(0.70, 0.74, y), step(0.545, 0.575, side) * step(-0.95, -0.7, y));
-    d += cap * (0.06 + 0.018 * Math.cos(a * 34));
-    // Worn, and one piece of the cheek has broken off.
-    d += 0.010 * noise(x * 7, y * 7, 97) - 0.10 * step(0.02, 0.10, 0.17 - Math.hypot(x - 0.42, (y + 0.52) * 0.8) + 0.07 * noise(x * 6 + 4, y * 6, 98));
-    z += d * front;
-    return [x * (1 + 0.10 * d), y, z - 0.18];
-  });
-}
-
-/** A stone finger, 1 high, its root at zero, bending towards +z. `cut` breaks it off at this height. */
-export function finger(cut: number): Shape {
-  const cols = 12, rows = 14;
-  return sheet(cols, rows + 2, (u, v) => {
-    const t = Math.min(1, v * (rows + 2) / rows), end = v >= 1 ? 1 : 0, y = t * cut, a = -u * Math.PI * 2;
-    const tip = cut >= 1 ? Math.sqrt(Math.max(0, 1 - Math.max(0, (y - 0.90) / 0.10) ** 2)) : end ? 0 : 1;
-    const r = (0.150 - 0.045 * y + 0.014 * (bell(y, 0.36, 0.05) + bell(y, 0.68, 0.045)) - 0.008 * (bell(y, 0.355, 0.012) + bell(y, 0.675, 0.012))) * tip;
-    const nail = cut >= 1 ? 0.02 * step(0.80, 0.83, y) * step(-0.4, -0.7, Math.sin(a)) : 0;
-    const bend = 0.30 * y * y;
-    return [Math.cos(a) * r, y - 0.10 * y * y * y - (cut < 1 && t === 1 ? 0.03 * Math.cos(a) : 0), Math.sin(a) * (r - nail) * 0.92 + bend];
-  });
-}
-
-/** Sand blown against something: a low back, 1 long (x from 0 to 1), 1 wide (z from -0.5 to 0.5), 1 high. */
-export function drift(): Shape {
-  return sheet(7, 8, (u, v) => {
-    const z = 0.5 - v, w = Math.max(0, 1 - (2 * z) ** 2), up = step(-0.02, 0.16, u) * (1 - u) ** 1.6 * w * w;
-    return [u, up, z * (1 - 0.45 * u)];
-  });
 }

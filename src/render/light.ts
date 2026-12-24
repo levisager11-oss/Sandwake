@@ -173,7 +173,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
   let shape = false;
 
   const box = new Box3(), ball = new Sphere(), mid = v(), axisX = v(), axisY = v(), axisZ = v();
-  const turnX = v(), turnY = v(), turnZ = v();
+  const turnX = v(), turnY = v(), turnZ = v(), tinted = v();
   let known: Object3D | null = null, radius = 8, drop = 0, frames = 0, wide = 0.0047, shown = 12, asked = 12, free = 1, lastX = Infinity, lastZ = 0;
 
   const lighting: Lighting = {
@@ -207,7 +207,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       const here = [0, 1, 2].map((c) => direct[c] * Math.max(0.24, light.dir.y) * (light.dir.y > -0.02 ? 1 : 0) + up[c]);
       const bright = here[0] * 0.3 + here[1] * 0.59 + here[2] * 0.11;
       const day = ease(-0.05, 0.08, sunDir.y);
-      const exposure = (0.62 - 0.04 * dark + 0.80 * day - 0.14 * Math.max(0, sunDir.y)) / (bright * 0.42 / PI + 0.00012);
+      const exposure = (0.62 - 0.04 * dark + 0.80 * day + 0.28 * Math.max(0, sunDir.y)) / (bright * 0.42 / PI + 0.00012);
       uniforms.uExposure.value = exposure; uniforms.uNight.value = dark; uniforms.uDrift.value = hour * 0.22;
       const balance = uniforms.uBalance.value as Vector3;
       const pull = day > 0 ? 0.72 - 0.54 * day : 0.72 - 0.66 * ease(-0.05, -0.2, sunDir.y);
@@ -215,15 +215,19 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       balance.set(tint[0], tint[1], tint[2]);
       const k = (c: number): number => exposure * balance.getComponent(c) / PI;
 
-      light.sun.setRGB(direct[0] * k(0), direct[1] * k(1), direct[2] * k(2));
-      light.sky.setRGB(up[0] * k(0), up[1] * k(1), up[2] * k(2));
+      // Under a high sun the light is a little warmer than it would be, as the sky above is a deeper blue.
+      // What the open sky gives in the shade is more than in life, by day to keep the shadows open, and
+      // by night because eyes that have grown used to the dark make out what lies in it.
+      const noon = ease(0.12, 0.5, sunDir.y), open = 1 + 0.40 * noon + 0.50 * dark, cold = 0.08 * dark;
+      light.sun.setRGB(direct[0] * k(0) * (1 + 0.035 * noon), direct[1] * k(1), direct[2] * k(2) * (1 - 0.06 * noon));
+      light.sky.setRGB(up[0] * k(0) * open * (1 - cold), up[1] * k(1) * open, up[2] * k(2) * open * (1 + cold));
       const lit = (c: number): number => SAND[c] * (direct[c] * Math.max(0, light.dir.y) + up[c]) * k(c);
       light.bounce.setRGB(lit(0), lit(1), lit(2));
       const glow = strong * 0.045;
       (uniforms.uMoonAir.value as Vector3).set(MOON_TINT[0] * k(0), MOON_TINT[1] * k(1), MOON_TINT[2] * k(2)).multiplyScalar(glow * 1.5);
       ([["uSky0", 0, 0.25], ["uSkyX", 3, 0.5], ["uSkyY", 6, 0.5], ["uSkyZ", 9, 0.5]] as const).forEach(([name, at, share]) => {
         const more = at === 0 ? glow : 0;
-        (uniforms[name].value as Vector3).set((sum[at] * share + more * MOON_TINT[0]) * k(0), (sum[at + 1] * share + more * MOON_TINT[1]) * k(1), (sum[at + 2] * share + more * MOON_TINT[2]) * k(2));
+        (uniforms[name].value as Vector3).set((sum[at] * share + more * MOON_TINT[0]) * k(0), (sum[at + 1] * share + more * MOON_TINT[1]) * k(1), (sum[at + 2] * share + more * MOON_TINT[2]) * k(2)).multiplyScalar(open).multiply(tinted.set(1 - cold, 1, 1 + cold));
       });
       // The stars turn about the axis of the sun's path.
       const w = hour / 12 * PI, X = turnX.set(Math.cos(SET), 0, Math.sin(SET)), Y = turnY.set(-Math.sin(LEAN) * Math.sin(SET), Math.cos(LEAN), Math.sin(LEAN) * Math.cos(SET)), Z = turnZ.crossVectors(X, Y);
