@@ -34,7 +34,13 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **The storm on later legs**: the pace stays even during a leg, but from the third leg on it is about
   3 % faster each time (34 m/s at first, at most 44). Simulated pilots reach 2 to 12 legs.
 - **Eight starting places**, one for each hour, chosen by hand. The first haven ever is a warm one.
+  Flights begin across the light: into the sun every dune showed only its flat dark side.
 - **Twelve defects** found by a second pair of eyes and fixed. The worst: after waiting on the title the
   storm could stand before you, and music probably never played on an iPhone.
 - **Not done, needs a word:** a third piece of music would cost about 1,500 credits; one or two were
   allowed and two are there. The calm piece now returns at slightly different pitches instead.
+- **The storm comes on while you read** the plate and choose, up to the distance at which the next leg
+  begins. You hear it.
+- **Music** now takes the same way as all other sounds. An audio element inside a frame can be silenced
+  by a phone for several reasons. The calm piece greets every landing.
+- **Shade** on the dunes takes a little of the warm colour of the sand around it. It was grey.
