@@ -1,9 +1,11 @@
 // The look of everything that lies in a place, in one shader: painted plates that the sand has blasted, bare metal and
 // horn, torn cloth with the sun behind it, old wood, broken glass, blown sand, and the birds overhead.
-import { GLSL3, ShaderMaterial, type IUniform, type Texture, type Vector3 } from "three";
+import { AddEquation, CustomBlending, GLSL3, NoBlending, OneFactor, ShaderMaterial, type IUniform, type Mesh, type Texture, type Vector3 } from "three";
 import { WIND } from "../../world/dunes";
+import { BAY, FIRST } from "../../world/giant-form";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { GRAIN, RUST, STONE, TIMBER } from "../rocks/skins";
+import { CAVE_GLSL, caveUniforms, CLAY, ROCK, WOOL } from "./cave-stone.glsl";
 import * as M from "./mould";
 import { TORCH_GLSL } from "../torch";
 import { PAST_GLSL } from "./past.glsl";
@@ -27,6 +29,25 @@ void main() {
     p *= aOn.w * max(1.0, far * 0.0011);
     p.y += abs(p.x) * beat; p.xy = spin(p.xy, 0.38); p.xz = spin(p.xz, own + 3.1416);
     p += vec3(cos(own) * r, aOn.z + 5.0 * sin(own * 0.6 + dice), sin(own) * r); n = vec3(0.0, 1.0, 0.0);
+  } else if (vStuff.x == ${M.PANE}) {
+    // A round window, given by its middle (aOn: across, up, which one of its row). In a low sun they flash one after the
+    // other, from afar larger than they are.
+    vec3 to = uEye - (modelMatrix * vec4(p, 1.0)).xyz; float far = length(to), run = abs(fract(aOn.z * 0.029 - uTime * 0.10) - 0.5);
+    float flash = vStuff.y > 3 ? 0.0 : smoothstep(0.035, 0.012, run) * smoothstep(90.0, 220.0, far) * smoothstep(0.62, 0.30, uLamp.y) * smoothstep(-0.25, 0.1, dot(n, uLamp)) * smoothstep(0.0, 0.2, dot(n, to) / far);
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n)); p += (side * aOn.x + cross(n, side) * aOn.y) * mix(1.0, max(1.0, far * 0.0023), flash);
+    n = normalize(mix(n, normalize(to / far + uLamp), flash));
+  } else if (vStuff.x == ${M.SHAFT}) {
+    // A band along the light, from the hole on, that always turns its broad side to the eye. (aOn: across, along, half as wide, how long.)
+    vec3 mid = p - uLamp * aOn.w * aOn.y, side = cross(uLamp, uEye - (modelMatrix * vec4(mid, 1.0)).xyz);
+    p = mid + side / max(length(side), 1e-3) * aOn.x * aOn.z * (1.0 + 0.10 * aOn.y);
+  } else if (vStuff.x == ${M.MOTE}) {
+    // Dust: it sinks through the light, and is carried about a little. (aOn: its corner, when, how long the way is; aNormal: where in the shaft.)
+    float s = fract(uTime * (0.010 + 0.012 * aHow.z) + aOn.z), wave = aHow.z * 40.0;
+    vec3 across = normalize(cross(uLamp, vec3(0.31, 0.9, 0.2))), up = cross(across, uLamp), mid = p - uLamp * aOn.w * s + (across * aNormal.x + up * aNormal.y) * aHow.w * 2.0 + 0.05 * vec3(sin(uTime * 0.31 + wave), 0.0, cos(uTime * 0.23 + wave * 1.7));
+    vec3 to = uEye - (modelMatrix * vec4(mid, 1.0)).xyz; float d = length(to), wide = max(0.002 + 0.003 * aHow.z * aHow.z, d * 0.0011);
+    to /= max(d, 1e-3); vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to));
+    p = mid + (side * aOn.x + cross(to, side) * aOn.y) * wide;
+    vHow = vec3(aHow.y * smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.92, s) * (0.6 + 0.4 * sin(uTime * (0.6 + aHow.z) + wave)) * min(1.0, 0.0045 / wide) * smoothstep(0.25, 0.7, d), 0.0, 0.0);
   } else if (aNormal.w > 0.0) {
     // Cloth beats, in gusts, most where nothing holds it: the waves run with the wind.
     float along = dot(p.xz, WIND) * 1.7 + p.y * 1.1, gust = 0.55 + 0.45 * sin(uTime * 0.53 + along * 0.13) * sin(uTime * 0.21 + 1.0), a = uTime * 6.1 - along * 1.9, b = uTime * 9.7 - along * 3.7 + aAt.x * 1.3;
@@ -54,8 +75,8 @@ void main() {
 const FRAGMENT = LIT_GLSL + PAST_GLSL + TORCH_GLSL + /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uSkins, uMap, uForm;
-uniform float uTime; uniform int uLevel;
-in vec3 vPos, vNormal, vOwn, vFace; in vec4 vOn; in vec3 vHow; flat in ivec2 vStuff;
+uniform float uTime, uDay; uniform int uLevel; // uDay: how much daylight gets to a thing that lies in the dark or is carried there
+${CAVE_GLSL}in vec3 vPos, vNormal, vOwn, vFace; in vec4 vOn; in vec3 vHow; flat in ivec2 vStuff;
 out vec4 oColour;
 
 /** Turns a surface by a painted relief, along the way in which the paint lies on it. */
@@ -66,31 +87,45 @@ vec3 turned(vec3 N, vec2 lean, vec2 uv) {
 }
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
-  int stuff = vStuff.x;
+  int stuff = vStuff.x, sheet = vStuff.y & 3;
+  if (stuff == ${M.SHAFT}) {
+    // Thicker here and thinner there, as smoke is; soft at every edge. (These are laid over the picture as light, see giant-light.ts.)
+    float x = 1.0 - vOn.x * vOn.x, along = vOn.y, ahead = max(dot(-V, uLamp), 0.0);
+    vec2 u = vec2(vOn.x * 0.23 + vHow.y * 7.0, along * vOn.w * 0.10 - uTime * 0.004);
+    float murk = textureLod(uSkins, vec3(u, ${RUST}.0), 2.0).a * 0.6 + textureLod(uSkins, vec3(u * 2.7 + uTime * 0.003, ${GRAIN}.0), 2.0).a * 0.4;
+    float light = vHow.x * x * x * smoothstep(0.0, 0.06, along) * smoothstep(1.0, 0.70, along) * smoothstep(0.4, 3.0, dist) * (0.75 + 0.5 * smoothstep(0.25, 0.65, murk));
+    oColour = vec4(uSunLight * vec3(1.0, 0.90, 0.76) * light * (0.70 + 1.3 * ahead * ahead) * 0.14 * reaches(vPos), 0.0); return;
+  }
+  if (stuff == ${M.MOTE}) { oColour = vec4(uSunLight * vec3(1.0, 0.92, 0.80) * max(vHow.x, 0.0) * smoothstep(1.0, 0.2, dot(vOn.xy, vOn.xy)) * 0.5 * reaches(vPos), 0.0); return; }
   // (A bird has told the vertex shader other things in their place.)
-  bool within = !gl_FrontFacing, cloth = stuff == ${M.CLOTH}, bird = stuff == ${M.BIRD};
+  bool within = !gl_FrontFacing, cloth = stuff == ${M.CLOTH}, bird = stuff == ${M.BIRD} || stuff == ${M.PANE}, indoors = vStuff.y > 3;
   float shade = vHow.x, worn = vHow.y, age = vHow.z, left_ = bird ? 9.0 : vOn.z, above = bird ? 9.0 : vOn.w;
-  if (within) G = -G;
+  if (within && stuff != ${ROCK}) G = -G;
+  float day = uDay;
+  if (indoors) { day = shade * shade * shade; shade = 1.0; }
+  // (Whoever sees the stone of a cave from behind looks in from afar, where nothing is drawn of the inside: there it is only dark.)
+  if (stuff == ${ROCK} && within && dot(G, V) < -0.2) day = 0.0;
 
   // The close-up skins are laid on from the side a place faces most.
   vec3 f = abs(vFace); bool flat_ = f.y > 0.7, aside = f.x > f.z;
   vec2 q = flat_ ? vOwn.xz : aside ? vOwn.zy : vOwn.xy;
   float close = 1.0 - smoothstep(10.0, 34.0, dist);
-  vec4 coarse = texture(uSkins, vec3(q / 2.3 + 0.17, ${RUST}.0)), fine = vec4(0.5, 0.5, 0.74, 0.5);
-  if (close > 0.0 && uLevel > 0) fine = mix(fine, texture(uSkins, vec3(q / 0.61 + 0.4, ${GRAIN}.0)), close);
+  vec4 coarse = vec4(0.5, 0.5, 0.74, 0.44), fine = vec4(0.5, 0.5, 0.74, 0.5);
+  if (stuff != ${ROCK}) coarse = texture(uSkins, vec3(q / 2.3 + 0.17, ${RUST}.0));
+  if (stuff != ${ROCK} && close > 0.0 && uLevel > 0) fine = mix(fine, texture(uSkins, vec3(q / 0.61 + 0.4, ${GRAIN}.0)), close);
   vec2 bump = (coarse.xy - 0.5) * 0.5 + (fine.xy - 0.5) * 0.7;
   float mottle = coarse.a - 0.44, grit = fine.a - 0.5;
 
   if (left_ < 1.5) {
     // Torn: cloth frays into threads, metal and wood break off in teeth.
-    float fray = cloth ? (texture(uSkins, vec3(vOn.xy * vec2(9.0, 41.0), ${TIMBER}.0)).a - 0.5) * 0.36 + mottle * 0.30 : mottle * 0.10 + grit * 0.03;
+    float fray = stuff == ${M.PLATE} ? mottle * 0.20 + grit * 0.04 : cloth ? (texture(uSkins, vec3(vOn.xy * vec2(9.0, 41.0), ${TIMBER}.0)).a - 0.5) * 0.36 + mottle * 0.30 : mottle * 0.10 + grit * 0.03;
     if (left_ + fray < 0.0) discard;
     left_ += fray;
   }
-  vec3 N = G, colour; float open = shade, shine = 0.0, gloss = 0.0, back = 0.0, dusty = 1.0, metal = 0.0;
+  vec3 N = G, colour = vec3(0.0); float open = shade, shine = 0.0, gloss = 0.0, back = 0.0, dusty = 1.0, metal = 0.0;
   vec3 rust = mix(vec3(0.050, 0.042, 0.040), vec3(0.215, 0.125, 0.075), smoothstep(0.22, 0.80, coarse.a + grit * 0.4)) * mix(0.6, 1.0, fine.b * 1.3);
   if (stuff == ${M.HULL} || stuff == ${M.HARD} || cloth) {
-    vec3 at = vec3(vOn.xy, float(vStuff.y * 2 + (cloth ? 1 : 0)));
+    vec3 at = vec3(vOn.xy, float(sheet * 2 + (cloth ? 1 : 0)));
     vec4 paint = texture(uMap, at), form = texture(uForm, at);
     colour = paint.rgb;
     float grey = dot(colour, vec3(0.33, 0.45, 0.22));
@@ -105,7 +140,7 @@ void main() {
       if (worn > 0.0) { colour = mix(colour, vec3(0.115, 0.078, 0.040) * (0.55 + 0.9 * weave.a), worn); back *= 1.0 - worn; shine = 0.10 * worn; gloss = 0.35; dusty *= 1.0 - 0.6 * worn; }
     } else {
       float hard = smoothstep(0.03, 0.09, form.a); metal = smoothstep(0.6, 0.85, form.a);
-      bool hull = stuff == ${M.HULL}, planks = hull && vStuff.y == 2;
+      bool hull = stuff == ${M.HULL}, planks = hull && sheet == 2;
       N = turned(G, -(form.xy * 2.0 - 1.0) * 1.2, vOn.xy);
       // Bleached first, then flaking: from its edges, from where it was rubbed, and in maps.
       vec3 bone = vec3(0.60, 0.535, 0.43) * (0.55 + 1.1 * grey);
@@ -127,8 +162,8 @@ void main() {
       }
       // Rust and dust run down from every edge.
       if (f.y < 0.8) { float run = smoothstep(0.52, 0.86, texture(uSkins, vec3((aside ? vOwn.z : vOwn.x) * 1.35, vOwn.y * 0.085, ${STONE}.0)).a + mottle * 0.3); colour = mix(colour, rust * 1.25 + vec3(0.03, 0.02, 0.01), run * hard * (0.22 + 0.4 * age)); }
-      // What somebody has kept in oil is still bright.
-      float kept = metal * smoothstep(0.24, 0.08, age);
+      // What somebody has kept in oil is still bright. (Small things only, which are all cut from the first sheet: a hull is not.)
+      float kept = hull || sheet > 0 ? 0.0 : metal * smoothstep(0.24, 0.08, age);
       colour = mix(colour, vec3(0.62, 0.46, 0.25) * (0.35 + 0.65 * smoothstep(0.0, 0.5, colour.r)), kept * (0.35 + 0.55 * worn));
       shine = mix(0.03, 0.16, metal) * (1.0 - 0.75 * bare) + 0.42 * kept; gloss = mix(0.25, 0.6, metal) * (1.0 - 0.6 * age) + 0.18 * kept;
       // Torn edges are bent and bright.
@@ -137,12 +172,51 @@ void main() {
   } else if (stuff == ${M.WOOD}) {
     vec4 g = texture(uSkins, vec3(vOn.x / 2.1, vOn.y / 0.9, ${TIMBER}.0));
     colour = mix(mix(vec3(0.080, 0.056, 0.038), vec3(0.345, 0.250, 0.165), g.a), mix(vec3(0.14, 0.12, 0.10), vec3(0.50, 0.455, 0.39), g.a), smoothstep(0.1, 0.8, age)) * mix(0.35, 1.0, clamp(g.b * 1.35, 0.0, 1.0));
+    // (worn: a coat of white paint, of which some is left.)
+    if (worn > 0.0) colour = mix(colour, vec3(0.56, 0.52, 0.42) * (0.70 + 0.45 * g.a), worn * smoothstep(0.62, 0.48, coarse.a + (g.a - 0.5) * 0.35 + grit * 0.4));
     bump = (g.yx - 0.5) * 1.2 + (fine.xy - 0.5) * 0.25;
-    colour *= 1.0 - 0.35 * smoothstep(0.06, 0.0, left_);
+    colour *= 1.0 - 0.35 * smoothstep(0.06, 0.0, left_); if (indoors) dusty = 0.6;
   } else if (stuff == ${M.SAND}) {
     float r = sin(dot(vPos.xz, vec2(${WIND.x.toFixed(3)}, ${WIND.z.toFixed(3)})) * 41.0 + mottle * 9.0 + 2.0 * sin(dot(vPos.xz, vec2(${(-WIND.z).toFixed(3)}, ${WIND.x.toFixed(3)})) * 5.0)) * (1.0 - smoothstep(6.0, 22.0, dist));
     colour = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(0.40 + mottle * 0.9 + grit * 0.6 - 0.12 * r, 0.0, 1.0));
     bump = bump * 0.35 + vec2(0.0, 0.0); N = normalize(G + vec3(${WIND.x.toFixed(3)}, 0.0, ${WIND.z.toFixed(3)}) * r * 0.10); dusty = 0.0;
+    if (above > 50.0) { N = G; colour = caveSand(uSkins, vPos.xz, worn, dist, N); bump = vec2(0.0); } // (the floor of a cave: here age tells how open it lies)
+  } else if (stuff == ${M.PLATE}) {
+    // Large plates in rows, riveted one over the other (vOn: metres along, rows round). Each is a little dented and a little
+    // otherwise than its neighbour; of the paint only maps are left.
+    float wide = 1.0 - 0.75 * smoothstep(25.0, 160.0, dist);
+    vec2 seam = vec2(abs(fract((vOn.x - ${FIRST.toFixed(1)}) / ${(BAY / 2).toFixed(2)} + 0.5) - 0.5) * ${(BAY / 2).toFixed(2)}, abs(fract(vOn.y + 0.5) - 0.5) * 2.2);
+    vec4 dent = texture(uSkins, vec3(vOn.x / 7.3, vOn.y * 0.31, ${RUST}.0)); float near = 1.0 - smoothstep(7.0, 24.0, dist), line = min(seam.x, seam.y), flaked = smoothstep(indoors ? -0.05 : -0.16, indoors ? 0.05 : 0.22, (mottle * 0.75 + grit * 0.25) * wide + (dent.a - 0.44) * 0.8 + age * 0.34 - 0.27);
+    vec3 paint = sheet == 0 ? vec3(0.070, 0.056, 0.050) : sheet == 1 ? vec3(0.155, 0.046, 0.030) : sheet == 2 ? vec3(0.47, 0.405, 0.305) : vec3(0.115, 0.165, 0.150), sheen = mix(vec3(0.125, 0.096, 0.074), rust * 1.05, smoothstep(0.35, 0.62, coarse.a + age * 0.2));
+    if (indoors) paint = paint * 1.5 * mix(0.55, 1.0, smoothstep(0.30, 0.60, dent.a)); // (it never saw the sun, only smoke)
+    // (Outside sun and sand have worked on it evenly: there the plates differ, not the spots on them.)
+    else paint = mix(paint, vec3(dot(paint, vec3(0.4))) + vec3(0.050, 0.038, 0.026), 0.18 + 0.30 * smoothstep(0.35, 0.85, age)) * (1.10 + 0.75 * fract(age * 7.0));
+    colour = mix(paint * (0.80 + 0.45 * fine.a), sheen, flaked * 0.55);
+    bump = bump * (0.30 + 0.7 * flaked) + (dent.xy - 0.5) * 0.75;
+    if (near > 0.0) {
+      // Rivets along every seam, and the edge of the plate above.
+      vec2 dot_ = seam.x < seam.y ? vec2(fract(vOn.y * 2.2 / 0.15) - 0.5, (seam.x - 0.07) / 0.15) : vec2(fract(vOn.x / 0.15) - 0.5, (seam.y - 0.07) / 0.15);
+      float head = smoothstep(0.17, 0.09, length(dot_)) * (1.0 - smoothstep(3.0, 11.0, dist));
+      bump -= dot_ * head * 3.0; colour *= mix(1.0, 0.45, smoothstep(0.022, 0.0, line) * near); colour = mix(colour, sheen * 1.35, head * 0.5);
+    }
+    if (f.y < 0.8 && !indoors) { float run = smoothstep(0.50, 0.86, texture(uSkins, vec3((aside ? vOwn.z : vOwn.x) * 0.42, vOwn.y * 0.05, ${STONE}.0)).a + mottle * 0.3); colour = mix(colour, rust * 1.3 + vec3(0.03, 0.02, 0.01), run * 0.6); }
+    // Every plate is worn pale where the next one lies over it.
+    if (!indoors) colour = mix(colour, vec3(0.30, 0.245, 0.185), 0.30 * smoothstep(0.22, 0.02, line));
+    colour = mix(colour, vec3(0.30, 0.25, 0.20), 0.5 * smoothstep(0.05, 0.0, left_));
+    if (within && !indoors) open *= 0.12;
+    if (!indoors) mottle *= 0.22; // (dust lies on it as a film, not in patches)
+    shine = 0.10 * (1.0 - 0.5 * flaked); gloss = 0.42; dusty = indoors ? 0.5 : 0.15 + 0.25 * smoothstep(0.25, 0.80, dent.a);
+  } else if (stuff == ${M.PANE}) {
+    // Panes that nobody has wiped for a lifetime: from indoors the day behind them glows in the dirt.
+    float dim = smoothstep(0.20, 0.70, coarse.a + grit * 0.4 + 0.25 * smoothstep(0.2, 0.42, length(vOn.xy))); colour = mix(vec3(0.030, 0.036, 0.034), vec3(0.26, 0.215, 0.155), dim * 0.8); bump *= 0.06; shine = indoors ? 0.0 : 0.85 * (1.0 - 0.7 * dim); gloss = 0.985; dusty = 0.0;
+    // (worn: there is no pane left. One sees the sky through it, or from outside the dark.)
+    if (worn > 0.5) { dim = 0.0; colour *= 0.3; shine = 0.0; }
+    if (indoors) { colour = mix(vec3(0.62, 0.74, 0.90), vec3(0.36, 0.34, 0.33), dim); back = 0.75 + worn; day = 0.0; }
+  } else if (stuff == ${CLAY}) {
+    colour = clay(vOn.xy, mottle, grit, age); bump = bump * 0.55 + vec2(0.0, sin(vOn.y * 190.0) * 0.05); shine = 0.02; gloss = 0.3; dusty = 0.8;
+  } else if (stuff == ${WOOL}) {
+    vec4 weave = texture(uSkins, vec3(vOn.xy * vec2(1.7, 9.0), ${TIMBER}.0));
+    colour = wool(vOn.xy, weave.a, mottle); bump = (weave.yx - 0.5) * 0.9; dusty = 0.45;
   } else if (stuff == ${M.GLASS}) {
     float dim = smoothstep(0.15, 0.62, coarse.a + grit * 0.5 + age * 0.35); colour = mix(vec3(0.030, 0.036, 0.034), vec3(0.24, 0.20, 0.15), dim * 0.8); bump *= 0.10; shine = 0.85 * (1.0 - 0.85 * dim); gloss = 0.985; dusty = 0.7;
   } else if (bird) {
@@ -154,14 +228,34 @@ void main() {
   if (!cloth) N = normalize(N - (tx * bump.x + ty * bump.y) * 0.62);
 
   // Sand lies on what faces up, in every corner, and has been blown against what goes into the ground.
-  float lies = max(smoothstep(0.55, 0.92, N.y + mottle * 0.9 + (1.0 - shade) * 0.5) * 0.8, 1.0 - smoothstep(-0.03, 0.17, above + mottle * 0.35 + grit * 0.05)) * dusty * (0.3 + 0.7 * smoothstep(0.12, 0.3, age)); // (what one can take has not lain there as long)
+  float lies = max(smoothstep(0.55, 0.92, (stuff == ${M.PLATE} ? G.y : N.y) + mottle * 0.9 + (1.0 - shade) * 0.5) * 0.8, 1.0 - smoothstep(-0.03, 0.17, above + mottle * 0.35 + grit * 0.05)) * dusty * (0.3 + 0.7 * smoothstep(0.12, 0.3, age)); // (what one can take has not lain there as long)
   colour = mix(colour, vec3(0.60, 0.50, 0.385) * (0.88 + 0.35 * grit), lies);
   shine *= 1.0 - lies; open *= 0.45 + 0.55 * smoothstep(-0.05, 0.75, above);
+  if (above > 50.0) open = min(1.0, age * 2.0);
+  float deep = 1.0;
+  if (stuff == ${ROCK}) {
+    N = G; shine = 0.0; deep = vOn.y;
+    rock(vOwn, V, dist, vOn.x, deep, above, N, colour, open);
+    // Daylight has come one way in there (worn and age tell which): that brings out the grain of the stone.
+    vec3 way = vec3(vHow.y * 2.0 - 1.0, 0.0, vHow.z * 2.0 - 1.0); way.y = sqrt(max(0.0, 1.0 - dot(way, way)));
+    day *= mix((0.22 + max(dot(N, way), 0.0)) / (0.22 + max(dot(G, way), 0.0)), 1.0, smoothstep(0.5, 0.9, day));
+  }
 
   float sunny = reaches(vPos);
-  if (sunny > 0.0) sunny *= sunPast(vPos, G, cloth ? 0.05 : 0.0) * shaded(vPos);
+  if (sunny > 0.0) {
+    // (In a cave the edges of the light are looked at from close by. The grain of the stone frays them.)
+    if (stuff == ${ROCK} || above > 50.0) sunny *= sunIn(vPos + (N - G) * 0.12, G, stuff == ${ROCK} ? 0.06 : 0.0);
+    else sunny *= sunPast(vPos - (indoors && stuff == ${M.PANE} ? G * 0.5 : vec3(0.0)), G, cloth ? 0.05 : 0.0);
+    sunny *= shaded(vPos);
+    // (Where nobody has worked out how the sun gets in: what sees no sky has none.)
+    if (indoors || uDay < 1.0) { vec2 at = abs(vec2(dot(vec4(vPos, 1.0), uPastX), dot(vec4(vPos, 1.0), uPastY)) - 0.5); if (uPastHow.x < 1.0 || max(at.x, at.y) > 0.49) sunny *= smoothstep(0.20, 0.55, day); }
+  }
+  if (stuff == ${M.SAND}) colour *= mix(vec3(1.0), vec3(1.10, 0.995, 0.885), (1.0 - sunny) * day); // (as the desert does)
   vec3 sun = uSunLight * sunny;
-  vec3 lit = sun * rough(N, V) + around(N, open) + torch(vPos, N);
+  vec3 lamp = torch(vPos, N) * (stuff == ${ROCK} || above > 50.0 ? open : 1.0), lit = sun * rough(N, V) * (stuff == ${ROCK} ? mix(1.0, open, 0.6) : 1.0) + around(N, open) * day + lamp;
+  // (And what the sun has lit in there lights the rest of the room.)
+  if (indoors) lit += uSunLight * vec3(1.0, 0.80, 0.58) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
+  if (indoors || uDay < 1.0) lit += glow(vPos, N) * open * deep;
   if (back > 0.0) {
     // What falls on its far side comes through warm; brightest where one looks through it towards the sun.
     float turned_ = dot(G, uLamp), ahead = max(-dot(V, uLamp), 0.0); ahead *= ahead; ahead *= ahead;
@@ -172,15 +266,28 @@ void main() {
   if (shine > 0.0) {
     vec3 H = normalize(uLamp + V), R = reflect(-V, N); float hit = max(dot(N, H), 0.0), wide = mix(12.0, 1600.0, gloss * gloss * gloss * gloss);
     vec3 tint = mix(vec3(1.0), vec3(1.0, 0.86, 0.66), metal * 0.7);
-    colour += tint * shine * (sun * pow(hit, wide) * min(0.5 + 0.03 * wide, 16.0) + max(uSky0 + R.x * uSkyX + R.y * uSkyY + R.z * uSkyZ, 0.0) * 0.55 * open * (0.35 + 0.65 * pow(1.0 - max(dot(N, V), 0.0), 3.0) + metal * 0.5));
+    colour += tint * shine * (sun * pow(hit, wide) * min(0.5 + 0.03 * wide, 16.0) + max(uSky0 + R.x * uSkyX + R.y * uSkyY + R.z * uSkyZ, 0.0) * 0.55 * open * day * (0.35 + 0.65 * pow(1.0 - max(dot(N, V), 0.0), 3.0) + metal * 0.5));
+    // The flame of the lamp in brass and glass.
+    if (uTorch.w > 0.0) { vec3 l = uTorch.xyz - vPos; float q = dot(l, l); colour += tint * shine * vec3(1.0, 0.60, 0.27) * uTorch.w * pow(max(dot(N, normalize(l * inversesqrt(q) + V)), 0.0), min(wide, 260.0)) * min(0.5 + 0.03 * wide, 6.0) / (0.35 + q); }
   }
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
 `;
 
-export interface Stuff { material: ShaderMaterial; time: { value: number }; level: { value: number } }
+const day = { value: 1 };
+/** Lets a single thing with this look tell how much daylight gets to it: `userData.day`, from 1 in the open to 0 in full dark. */
+export function lightOf(mesh: Mesh): Mesh {
+  mesh.userData.day = 1;
+  const tell = (material: ShaderMaterial, now: number): void => { if (day.value !== now) { day.value = now; material.uniformsNeedUpdate = true; } };
+  mesh.onBeforeRender = (_r, _s, _c, _g, m) => tell(m as ShaderMaterial, (mesh.userData.day as number) ** 3);
+  mesh.onAfterRender = (_r, _s, _c, _g, m) => tell(m as ShaderMaterial, 1);
+  return mesh;
+}
+export interface Stuff { material: ShaderMaterial; /** The same, but laid over the picture as light: for SHAFT and MOTE. */ light: ShaderMaterial; time: { value: number }; level: { value: number } }
 export function createStuff(shared: Record<string, IUniform>, skins: Texture, paint: Paint, past: Record<string, IUniform>, eye: Vector3): Stuff {
   const time = { value: 0 }, level = { value: 2 };
-  const material = new ShaderMaterial({ name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2, uniforms: { ...shared, ...past, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form } } });
-  return { material, time, level };
+  // (Not the usual blending, which would make another program of the second one: so they are one and the same.)
+  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form } } };
+  const material = new ShaderMaterial({ ...common, blending: NoBlending }), light = new ShaderMaterial({ ...common, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor });
+  return { material, light, time, level };
 }

@@ -1,11 +1,13 @@
 // What lies out there for whoever lands and climbs out. Always the same, like the rocks. Every kind of place stands in
 // the same net and has one line in KINDS.
 import type { Craft } from "../flight/spec";
+import { CAVES, raiseCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
+import { raiseGiant, REACH } from "./giant";
 import { havensNear, lookAhead as havensAhead } from "./havens";
 import { rand2 } from "./noise";
-import { CELL as ROCKS, drifted, islandIn } from "./rocks";
+import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
 export type PlaceKind = "courier" | "giant" | "cave";
 export type FindKind = "part" | "cargo" | "rare";
@@ -36,6 +38,8 @@ export interface Place {
   dark?(x: number, z: number): number;
   shelter?(x: number, z: number): number;
   floor?(x: number, z: number): number;
+  /** Where it is large enough to fly against: metres to what is solid, less than 0 in it. Asked for only as near as its reach and some 60 m. */
+  stone?(x: number, y: number, z: number): number;
 }
 
 /** One place at most in each square of this size (m). */
@@ -54,11 +58,13 @@ interface Kind {
   reach: number;
   /** The sand it needs: level over so many metres to all sides, so steep at most, and so far off an even slope (m). And how far from its middle one lands. */
   level: { r: number; slope: number; off: number }; land: number;
-  /** Leaves everything that takes long for later (see `floor`). */
-  raise(i: number, j: number, x: number, z: number, layout: number, sand: (x: number, z: number) => number): Place;
+  /** Leaves everything that takes long for later (see `floor`), or comes in small steps. Null: it cannot lie there after all. */
+  raise(i: number, j: number, x: number, z: number, layout: number, sand: (x: number, z: number) => number): Place | Generator<undefined, Place | null>;
 }
 /** The first one whose turn it is in a square and that finds room there has it. */
 const KINDS: readonly Kind[] = [
+  { kind: "giant", often: 6, turn: 0, layouts: 1, reach: REACH, level: { r: 50, slope: 0.09, off: 2.2 }, land: 112, raise: raiseGiant },
+  { kind: "cave", often: 5, turn: 2, layouts: CAVES.length, reach: 34, level: { r: 20, slope: 0.11, off: 1.0 }, land: 88, raise: raiseCave },
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
@@ -94,7 +100,8 @@ function* build(i: number, j: number): Generator<undefined, Place | null> {
     if (mod(i + 3 * j, kind.often) !== kind.turn) continue;
     const at = yield* room(i, j, mx, mz, kind, near);
     // Neighbours never show the same.
-    if (at) return kind.raise(i, j, at.x, at.z, mod(i + 2 * j, kind.layouts), sand);
+    const made = at && kind.raise(i, j, at.x, at.z, mod(i + 2 * j, kind.layouts), sand), place = made && "next" in made ? yield* made : made;
+    if (place) return place;
   }
   return null;
 }
@@ -192,12 +199,31 @@ export function placesNear(x: number, z: number, far: number, known = false): Pl
   return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
 }
 
+/** The nearest rock, as `nearest` in rocks.ts tells it, or the nearest place that is as solid as one: for whoever flies. */
+export function nearestStone(x: number, y: number, z: number, out: Near, extra: readonly Rock[] = []): Near {
+  nearest(x, y, z, out, extra);
+  const p = squareOf(x, z);
+  if (!p?.stone || Math.hypot(x - p.x, z - p.z) > far + 60) return out;
+  const d = p.stone(x, y, z);
+  if (d >= out.d) return out;
+  out.d = d; out.rock = null;
+  // Which way it faces only matters close by; from farther off it is simply away from its middle.
+  const e = 0.35, near = d < 7, nx = near ? p.stone(x + e, y, z) - p.stone(x - e, y, z) : x - p.x, ny = near ? p.stone(x, y + e, z) - p.stone(x, y - e, z) : 0, nz = near ? p.stone(x, y, z + e) - p.stone(x, y, z - e) : z - p.z, l = Math.hypot(nx, ny, nz);
+  if (l > 1e-6) { out.nx = nx / l; out.ny = ny / l; out.nz = nz / l; } else { out.nx = out.nz = 0; out.ny = 1; }
+  return out;
+}
+
 let hereI = NaN, hereJ = NaN, here: Place | null | undefined, told = -1, far = 0;
+/** The place of the square one is in, if it is known; `far` tells how far it goes. */
+function squareOf(x: number, z: number): Place | null | undefined {
+  const j = Math.floor(z / NET), i = Math.floor(x / NET - (j & 1) * 0.5);
+  if (i !== hereI || j !== hereJ || (here === undefined && told !== made)) { hereI = i; hereJ = j; told = made; here = kept.get(i + "," + j); far = here ? reachOf(here) : 0; }
+  return here;
+}
 /** The sand blown together at places, over the dunes and what lies against rock (m): part of the ground one lands and
  * walks on. Costs next to nothing, and knows only of places that have been worked out: those are all one can get to. */
 export function moundAt(x: number, z: number): number {
-  const j = Math.floor(z / NET), i = Math.floor(x / NET - (j & 1) * 0.5);
-  if (i !== hereI || j !== hereJ || (here === undefined && told !== made)) { hereI = i; hereJ = j; told = made; here = kept.get(i + "," + j); far = here ? reachOf(here) : 0; }
+  const here = squareOf(x, z);
   // (No place lies so near the edge of its square that its sand would reach into the next one.)
   let up = here && Math.abs(x - here.x) < far && Math.abs(z - here.z) < far ? here.mound(x, z) : 0;
   for (const p of bared) if (Math.abs(x - p.x) < 16 && Math.abs(z - p.z) < 16) up = Math.max(up, p.mound(x, z));

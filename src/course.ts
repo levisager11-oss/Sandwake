@@ -18,7 +18,7 @@ import { windAt } from "./world/air";
 import { nearest, type Near, type Rock } from "./world/rocks";
 import { countRock, havensNear, lookAhead, type Haven } from "./world/havens";
 import { rand2 } from "./world/noise";
-import type { FindKind } from "./world/places";
+import { nearestStone, type FindKind } from "./world/places";
 import { before, lead, move } from "./world/storm";
 
 const about = (raid: Raid): boolean => { for (const r of raid.raiders) if (!r.done) return true; return false; };
@@ -30,7 +30,7 @@ const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 /** How much a rock between the aircraft and the storm keeps the wind off, 0 to 1. */
 function leeOf(run: Run, f: Flight): number {
   let most = 0;
-  for (const far of [14, 26, 42]) { nearest(f.x - Math.sin(run.storm.heading) * far, f.y + 3, f.z + Math.cos(run.storm.heading) * far, near); most = Math.max(most, clamp(1 - near.d / 14, 0, 1)); }
+  for (const far of [14, 26, 42]) { nearestStone(f.x - Math.sin(run.storm.heading) * far, f.y + 3, f.z + Math.cos(run.storm.heading) * far, near); most = Math.max(most, clamp(1 - near.d / 14, 0, 1)); }
   return most;
 }
 

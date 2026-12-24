@@ -6,8 +6,14 @@ import type { Frame } from "../craft/frame";
 
 /** What something is made of. */
 export const HULL = 0, HARD = 1, CLOTH = 2, WOOD = 3, SAND = 4, GLASS = 5, MIRROR = 6, BIRD = 7;
+/** (8 and 9 are the caves'.) A round window, light in the dust with the grains in it, and the plates of the giant. */
+export const PANE = 10, SHAFT = 11, MOTE = 12, PLATE = 13;
+/** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
+export const WITHIN = 4;
+/** The dark needs the finer steps. */
+export const kept = (light: number): number => Math.min(1, Math.max(0, light)) ** (1 / 3);
 /** Room for this many points and corners in one place, both forms together. */
-export const POINTS = 62000, CORNERS = 330000;
+export const POINTS = 65000, CORNERS = 330000;
 /** Whole: nothing of it is torn anywhere near. */
 export const WHOLE = 9;
 
@@ -26,6 +32,8 @@ export interface Point {
 export interface Parts {
   /** All of it for whoever stands before it, and what one sees of it from afar. The birds have to go along with either. */
   near: [number, number]; far: [number, number];
+  /** What is very large has one more between them. */
+  middle?: [number, number];
   birds: [number, number];
   /** What throws shadows. */
   cast: [number, number];
@@ -44,7 +52,7 @@ export class Mould {
   /** For whoever stands before it; otherwise for from afar. */
   fine = true;
   age = 0;
-  /** Which quarter of the painted sheets the aircraft has (0 to 3). */
+  /** Which quarter of the painted sheets the aircraft has, or which paint a plate (0 to 3); and see WITHIN. */
   sheet = 0;
   private mirror = false; private c = 1; private s = 0;
   constructor(private readonly room = POINTS, private readonly most = CORNERS) {
@@ -56,11 +64,13 @@ export class Mould {
   slope: readonly [number, number] = [0, 0];
   /** Points up to here tell how large it is: those of one of its forms. */
   body = 0;
+  /** So much of it is enough to be shown from afar while the rest is still being built. */
+  first: { points: number; corners: number } | null = null;
   /** Points and corners that found no room. */
   lost = 0;
 
   /** Begins anew. Everything is given in the space of the place and kept as it lies in the world, round the same zero: turned, and as in a mirror if `mirror`. */
-  clear(turn: number, mirror: boolean): void { this.points = this.corners = this.lost = 0; this.c = Math.cos(turn); this.s = Math.sin(turn); this.mirror = mirror; }
+  clear(turn: number, mirror: boolean): void { this.points = this.corners = this.lost = 0; this.first = null; this.c = Math.cos(turn); this.s = Math.sin(turn); this.mirror = mirror; }
 
   /** The sand the thing lies on, in the world's directions round it: `sand` with its mounds, `open` without them. */
   lie(sand: (x: number, z: number) => number, open: (x: number, z: number) => number): void {
@@ -70,6 +80,9 @@ export class Mould {
   }
   /** A place in the world's directions (as in `at`) back in the own space. */
   own(k: number): [number, number, number] { const x = this.at[k * 3], z = this.at[k * 3 + 2]; return [(this.c * x + this.s * z) * (this.mirror ? -1 : 1), this.at[k * 3 + 1], this.c * z - this.s * x]; }
+
+  /** And the way it faces there. */
+  look(k: number): [number, number, number] { const x = this.normal[k * 4] / 127, z = this.normal[k * 4 + 2] / 127; return [(this.c * x + this.s * z) * (this.mirror ? -1 : 1), this.normal[k * 4 + 1] / 127, this.c * z - this.s * x]; }
 
   /** One more point, as it lies in the place. */
   put(p: Point, what: number, told?: readonly number[]): number {
@@ -86,6 +99,15 @@ export class Mould {
     if (this.corners + 3 > this.most) { this.lost++; return; }
     this.index[this.corners++] = a; this.index[this.corners++] = this.mirror ? c : b; this.index[this.corners++] = this.mirror ? b : c;
   }
+
+  /** A face the way round in which its points say they look. */
+  face(a: number, b: number, c: number): void {
+    const { at, normal: n } = this, x = at[b * 3] - at[a * 3], y = at[b * 3 + 1] - at[a * 3 + 1], z = at[b * 3 + 2] - at[a * 3 + 2], u = at[c * 3] - at[a * 3], v = at[c * 3 + 1] - at[a * 3 + 1], w = at[c * 3 + 2] - at[a * 3 + 2];
+    const same = (y * w - z * v) * n[a * 4] + (z * u - x * w) * n[a * 4 + 1] + (x * v - y * u) * n[a * 4 + 2] >= 0;
+    if (same !== this.mirror) this.tri(a, b, c); else this.tri(a, c, b);
+  }
+  /** The corners between two places once more, for another form that shares them. */
+  again(from: number, to: number): void { for (let i = from; i < to && this.corners < this.most; i++) this.index[this.corners++] = this.index[i]; }
 
   private readonly map = new Int32Array(70000);
   private readonly held: Point[] = [];
@@ -117,6 +139,13 @@ export class Mould {
       this.tri(id(a), id(b), id(c));
       if (i % (STEP * 6) === STEP * 6 - 3) yield;
     }
+  }
+  /** Of what has just been taken, from corner `from` on: whatever hangs together with none of the points that are `fast` would hang in the air, and goes. */
+  prune(from: number, many: number, fast: (k: number) => boolean): void {
+    const { index, map, on } = this, up = new Map<number, number>(), root = (a: number): number => { let b = a; for (let c = up.get(b) ?? b; c !== b; c = up.get(b) ?? b) b = c; return b; }, whole = (a: number): boolean => on[a * 4 + 2] > 0.03;
+    for (let i = from; i < this.corners; i += 3) for (const [a, b] of [[index[i], index[i + 1]], [index[i + 1], index[i + 2]], [index[i + 2], index[i]]]) if (whole(a) && whole(b)) { const p = root(a), q = root(b); if (p !== q) up.set(p, q); }
+    const held = new Set<number>(); for (let k = 0; k < many; k++) if (map[k] >= 0 && fast(k)) held.add(root(map[k]));
+    for (let i = from; i < this.corners; i++) if (whole(index[i]) && !held.has(root(index[i]))) on[index[i] * 4 + 2] = -1;
   }
   /** Points for each other as many as `f` gives: nu by nv pieces, normals from the neighbours. `f` fills the point. */
   net(nu: number, nv: number, what: number, f: (u: number, v: number, p: Point) => void): void {

@@ -11,8 +11,8 @@ const HELD: Record<FindKind, { x: number; y: number; z: number; turn: number; ti
 
 export interface Arms {
   group: Object3D;
-  /** Every picture, after the camera stands. `kind`: what one holds, or null. `eye`, `turn`: the camera in the scene. */
-  update(kind: FindKind | null, w: Walker | null, eye: Vector3, turn: Quaternion, storm: number, dt: number): void;
+  /** Every picture, after the camera stands. `kind`: what one holds, or null. `eye`, `turn`: the camera in the scene. `dark`: how dark it is there, 0 to 1. */
+  update(kind: FindKind | null, w: Walker | null, eye: Vector3, turn: Quaternion, storm: number, dark: number, dt: number): void;
 }
 
 export function createArms(make: (kind: FindKind) => { group: Object3D }): Arms {
@@ -21,7 +21,7 @@ export function createArms(make: (kind: FindKind) => { group: Object3D }): Arms 
   group.visible = false; group.name = "arms";
   return {
     group,
-    update(kind, w, eye, turn, storm, dt) {
+    update(kind, w, eye, turn, storm, dark, dt) {
       if (kind && kind !== shown) {
         if (shown) own[shown]!.visible = false;
         (own[kind] ??= (() => { const m = make(kind).group; m.renderOrder = 0.13; group.add(m); return m; })()).visible = true;
@@ -41,7 +41,7 @@ export function createArms(make: (kind: FindKind) => { group: Object3D }): Arms 
       side.set(at.x + sway + 0.012 * much * Math.cos(w.gait * Math.PI), at.y + nod - 0.016 * much * Math.abs(step) - 0.45 * (1 - rise) + 0.10 * low + 0.004 * w.breath * Math.sin(w.t * 3), at.z + 0.06 * low).applyQuaternion(turn);
       group.position.copy(eye).add(side);
       group.quaternion.copy(turn).multiply(q.setFromAxisAngle(z, -0.35 * sway + 0.012 * much * Math.cos(w.gait * Math.PI) + 0.05 * storm * Math.sin(w.t * 11)));
-      const m = own[shown]!; m.rotation.order = "YXZ"; m.rotation.set(at.tilt + 0.5 * nod, at.turn + 0.8 * sway, 0); m.position.set(0, 0, 0);
+      const m = own[shown]!; m.userData.day = 1 - dark; m.rotation.order = "YXZ"; m.rotation.set(at.tilt + 0.5 * nod, at.turn + 0.8 * sway, 0); m.position.set(0, 0, 0);
     },
   };
 }

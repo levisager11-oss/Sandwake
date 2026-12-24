@@ -16,6 +16,8 @@ const TRIS = 700, ROWS = 12;
 /** What throws the shadows: some of the corners of a mould, in the space of the place, and what goes on round it. */
 export interface Caster {
   mould: Mould; from: number; to: number;
+  /** For whoever stands in it the table holds only what lies round there, and that from the full form (`fine`: its corners). The shade on the sand outside stays as it is meanwhile. */
+  look?: { x: number; y: number; z: number; r: number } | null; fine?: [number, number];
   /** The middle of all of it, how far it reaches from there, and how high it stands (m). */
   x: number; y: number; z: number; r: number;
   /** Height of the sand and of the place's own zero, in the place's space. */
@@ -88,7 +90,7 @@ export function createPast(shared: Record<string, IUniform>, eye: Vector3): Past
 
   /** Triangles as the light sees them: how near to it each texel of the table is. */
   const px = new Float64Array(3), py = new Float64Array(3), pd = new Float64Array(3), pl = new Float64Array(3);
-  function* throwAll(at: Float32Array, on: Float32Array, idx: Uint16Array, from: number, to: number, { x: ex, y: ey, z: ez, r }: Caster, toX: number): Generator<void> {
+  function* throwAll(at: Float32Array, on: Float32Array, idx: Uint16Array, from: number, to: number, { x: ex, y: ey, z: ez, r }: Pick<Caster, "x" | "y" | "z" | "r">, toX: number): Generator<void> {
     for (let i = from, n = 0; i < to; i += 3) {
       for (let k = 0; k < 3; k++) {
         const v = idx[i + k], x = at[v * 3] - ex, y = at[v * 3 + 1] - ey, z = at[v * 3 + 2] - ez;
@@ -110,17 +112,18 @@ export function createPast(shared: Record<string, IUniform>, eye: Vector3): Past
   }
 
   function* work(c: Caster): Generator<void> {
-    const { mould: m, r } = c, ex = c.x, ey = c.y, ez = c.z;
+    const { mould: m } = c, { x: ex, y: ey, z: ez, r } = round;
     ax.crossVectors(UP, L).normalize(); ay.crossVectors(L, ax);
     near.fill(0);
     yield;
     const toX = N / 2 / r;
-    yield* throwAll(m.at, m.on, m.index, c.from, c.to, c, toX);
+    yield* throwAll(m.at, m.on, m.index, ...(alone && c.fine || [c.from, c.to] as const), round, toX);
     for (const { shape, f } of c.more) {
       const from = shape.getAttribute("aAt").array as Float32Array, moved = new Float32Array(from.length);
       for (let k = 0; k < from.length; k += 3) for (let a = 0; a < 3; a++) moved[k + a] = f[a] * from[k] + f[3 + a] * from[k + 1] + f[6 + a] * from[k + 2] + f[9 + a];
-      yield* throwAll(moved, shape.getAttribute("aOn").array as Float32Array, shape.index!.array as Uint16Array, 0, shape.index!.count, c, toX);
+      yield* throwAll(moved, shape.getAttribute("aOn").array as Float32Array, shape.index!.array as Uint16Array, 0, shape.index!.count, round, toX);
     }
+    if (alone) return;
     // Where the sheet lies: away from the light, as long as the shadow is.
     const flat = Math.hypot(L.x, L.z) || 1e-3, dx = -L.x / flat, dz = -L.z / flat, tall = Math.min(10, c.y - c.ground(c.x, c.z) + r);
     reach = Math.min(LONGEST, r * 0.6 + tall * flat / Math.max(0.09, L.y));
@@ -178,32 +181,36 @@ export function createPast(shared: Record<string, IUniform>, eye: Vector3): Past
     }
   }
 
-  let of: Caster | null = null, job: Generator<void> | null = null, seen = 0, ready = false, since = 0;
+  let of: Caster | null = null, job: Generator<void> | null = null, seen = 0, ready = false, since = 0, laid = false;
   const shown = new Vector3();
+  /** What the table holds: all of it, or `alone` what lies round somebody inside. */
+  let round = { x: 0, y: 0, z: 0, r: 1 }, held = round, alone = false;
   function hand(c: Caster): void {
     // The new table and the new sheet are shown in the same picture.
     (table.image.data as Uint8Array).set(new Uint8Array(near.buffer)); table.needsUpdate = true;
+    held = round;
+    { const k = 0.5 / round.r, put = (o: number[], d: Vector3): void => { o[0] = d.x * k; o[1] = d.y * k; o[2] = d.z * k; o[3] = 0.5 - (round.x * d.x + round.y * d.y + round.z * d.z) * k; }; put(X, ax); put(Y, ay); put(Z, L); how[1] = k; }
+    shown.copy(L); ready = true; since = 0;
+    if (alone) return;
     (shade.image.data as Uint8Array).set(bytes); shade.needsUpdate = true;
-    const k = 0.5 / c.r, p = place.array as Float32Array, flat = Math.hypot(L.x, L.z) || 1e-3;
-    const put = (o: number[], d: Vector3, by: number): void => { o[0] = d.x * by; o[1] = d.y * by; o[2] = d.z * by; o[3] = 0.5 - (c.x * d.x + c.y * d.y + c.z * d.z) * by; };
-    put(X, ax, k); put(Y, ay, k); put(Z, L, k); how[1] = k;
+    const p = place.array as Float32Array, flat = Math.hypot(L.x, L.z) || 1e-3;
     for (let j = 0; j <= ALONG; j++) for (let i = 0; i <= ACROSS; i++) { const o = j * (ACROSS + 1) + i, t = alongAt(j / ALONG, c.r), s = (i / ACROSS * 2 - 1) * c.r; p[o * 3] = c.x + ax.x * s - L.x / flat * t; p[o * 3 + 1] = heights[o]; p[o * 3 + 2] = c.z + ax.z * s - L.z / flat * t; }
     place.needsUpdate = true;
     const a = duneShade(c.at.x, c.at.z, L), b = duneShade(c.at.x + 4, c.at.z, L);
     how[2] = a; how[3] = 0.35 + Math.min(3, Math.abs(a - b) * 0.5);
-    shown.copy(L); ready = true; since = 0;
   }
 
   return {
     uniforms, mesh,
     update(c, far, light, origin, dt) {
-      if (c !== of) { of = c; job = null; ready = false; seen = 0; }
+      if (c !== of) { of = c; job = null; ready = false; seen = 0; laid = false; }
       since += dt;
       if (!c || light.y < 0.02) { mesh.visible = false; how[0] = 0; how[2] = c ? how[2] : -1e4; return; }
       if (ready && shown.dot(light) < 0.99) { ready = false; seen = 0; job = null; }
       // Close by it follows the sun as it goes; from the air now and then will do.
-      if (!job && (!ready || since > (far < 120 ? 0.5 : far < 500 ? 2 : 6) && shown.distanceToSquared(light) > 1e-6)) { L.copy(light); job = work(c); }
-      if (job) { const until = performance.now() + (ready ? 0.35 : 1); do { if (job.next().done) { job = null; hand(c); break; } } while (performance.now() < until); }
+      const want = laid && c.look || c, moved = ready && (want.x !== held.x || want.z !== held.z || want.r !== held.r);
+      if (!job && (!ready || moved || since > (far < 120 ? 0.5 : far < 500 ? 2 : 6) && shown.distanceToSquared(light) > 1e-6)) { L.copy(light); round = { x: want.x, y: want.y, z: want.z, r: want.r }; alone = want !== c; job = work(c); }
+      if (job) { const until = performance.now() + (ready && !moved ? 0.35 : 1); do { if (job.next().done) { job = null; hand(c); laid = true; break; } } while (performance.now() < until); }
       seen = Math.min(1, seen + (ready ? dt * 1.6 : 0)); how[0] = seen;
       const sx = c.at.x - origin.x, sz = c.at.z - origin.z;
       for (const [name, o] of [["uPastX", X], ["uPastY", Y], ["uPastZ", Z]] as const) { const u = uniforms[name].value as number[]; u[0] = o[0]; u[1] = o[1]; u[2] = o[2]; u[3] = o[3] - o[0] * sx - o[1] * c.at.y - o[2] * sz; }

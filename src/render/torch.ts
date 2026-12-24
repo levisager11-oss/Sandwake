@@ -13,7 +13,7 @@ vec3 torch(vec3 p, vec3 n) {
   if (uTorch.w <= 0.0) return vec3(0.0);
   vec3 to = uTorch.xyz - p; float q = dot(to, to), turned = dot(n, to) * inversesqrt(q);
   // (A small flame, but in a room its light comes back from all walls: what is turned away is never quite black.)
-  return vec3(1.0, 0.60, 0.27) * uTorch.w * (max(turned, 0.0) * 0.88 + 0.12) / (0.35 + q) * smoothstep(900.0, 300.0, q);
+  return vec3(1.0, 0.60, 0.27) * uTorch.w * (max(turned, 0.0) * 0.88 + 0.12) / (1.2 + q) * smoothstep(900.0, 300.0, q);
 }
 `;
 
@@ -31,7 +31,7 @@ export interface Torch {
 }
 
 /** How bright the flame is, in the light of the pictures; and how far one's eyes open in full darkness. */
-const FLAME = 0.62, WIDE = 3.4;
+const FLAME = 4.2, WIDE = 3.4;
 
 export function createTorch(): Torch {
   const at = { x: 0, y: 0, z: 0 };

@@ -1,18 +1,24 @@
 // What lies in the desert for whoever climbs out, as one sees it. The two nearest places are there at once; each is put
 // together out of sight, a little in every picture, long before one can make it out.
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, LOD, Matrix4, Mesh, Sphere, Vector3, type IUniform, type Object3D, type PerspectiveCamera, type Texture } from "three";
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, LOD, Matrix4, Mesh, Sphere, Vector3, type IUniform, type Object3D, type PerspectiveCamera, type ShaderMaterial, type Texture } from "three";
 import { height } from "../../world/dunes";
 import { heading as headingOf, LAYOUTS, out } from "../../world/couriers";
+import type { GiantPlace } from "../../world/giant";
 import { lookAhead, placesNear, reachOf, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
 import { drifted } from "../../world/rocks";
 import { createSkins, type Skins } from "../rocks/skins";
+import type { CavePlace } from "../../world/caves";
+import { daylight, raiseCave } from "./cave";
+import { createInside } from "./cave-inside";
 import { createFinds } from "./finds";
-import { Mould, POINTS, type Parts } from "./mould";
+import { kept, Mould, POINTS, WITHIN, type Parts } from "./mould";
 import { createPast, type Caster } from "./past";
-import { raise } from "./raise";
+import { closeTo, dayAt, raiseGiant } from "./giant";
+import { createShafts } from "./giant-light";
+import { flock, raise } from "./raise";
 import { puppetOf } from "./puppet";
 import { createPaint, SHEETS } from "./sheets";
-import { createStuff } from "./stuff";
+import { createStuff, lightOf } from "./stuff";
 import { at, within } from "./things";
 
 export interface PlacesModel {
@@ -25,7 +31,7 @@ export interface PlacesModel {
   update(x: number, z: number, y: number, origin: { x: number; z: number }, t: number, dt: number): void;
   /** It is gone from where it lay. */
   take(find: Find): void;
-  /** One of them on its own, as large as life, round its middle: for the hands. */
+  /** One of them on its own, as large as life, round its middle: for the hands. (In the dark, tell it: see `lightOf`.) */
   createFind(kind: FindKind): { group: Object3D };
   setLevel(level: number): void;
   /** Builds and paints what is near behind the loading screen, and gets everything else ready. */
@@ -38,8 +44,8 @@ export interface PlacesOptions { level?: number; /** The skins of the rocks, if 
 /** What only whoever stands before a place or in it sees: one more draw. */
 export interface Inside {
   mesh: Mesh;
-  /** Every picture. `p`: the nearest place, if it is of this kind; `far`: how far away it is; `zero`: height of its mesh's own zero. `again`: the shadows have to be worked out anew. */
-  show(p: Place | null, far: number, zero: number, caster: Caster | null, again: () => void, light: Vector3, origin: { x: number; z: number }, t: number, dt: number): void;
+  /** Every picture. `p`: the nearest place, if it is of this kind; `far`: how far away it is; `zero`: height of its mesh's own zero. `again`: the shadows have to be worked out anew. `drawn`: the place's own mesh, once it is seen. */
+  show(p: Place | null, far: number, zero: number, caster: Caster | null, again: () => void, light: Vector3, origin: { x: number; z: number }, t: number, dt: number, drawn: Mesh | null): void;
   dispose(): void;
 }
 /** How each kind of place is put together: one line for each. */
@@ -48,14 +54,19 @@ interface Drawn {
   raise(m: Mould, p: Place, zero: number): Generator<void, Parts>;
   /** Upright ovals close to which hardly any sky is seen (see `Caster`). */
   close?(p: Place): Caster["close"];
-  inside?(shared: Record<string, IUniform>, past: Record<string, IUniform>, eye: Vector3, skins: Texture): Inside;
+  /** How much daylight gets to where a find lies, 0 to 1, if it can lie indoors. Asked once everything else is there. */
+  day?(p: Place, find: Find): number;
+  /** `light`: the places' own shader, laid over the picture as light. */
+  inside?(shared: Record<string, IUniform>, past: Record<string, IUniform>, eye: Vector3, skins: Texture, light: ShaderMaterial): Inside;
 }
 const KINDS: Partial<Record<PlaceKind, Drawn>> = {
+  giant: { raise: (m, p, zero) => raiseGiant(m, p as GiantPlace, zero, flock), close: (p) => closeTo(p as GiantPlace), day: (p, f) => dayAt(p as GiantPlace, f), inside: createShafts },
+  cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
   courier: { raise, close: (p) => LAYOUTS[p.layout].solids.map(([sx, sz, way, long, wide]) => { const a = out(p, sx, sz); return { x: a.x - p.x, z: a.z - p.z, way: headingOf(p, way), long, wide }; }) },
 };
 
-/** A place is worked out from here on (m), built, shown, and let go of; in full from there on, and what can be taken. */
-const KNOWN = 5200, BUILT = 3200, SEEN = 2600, FULLY = [35, 50, 75, 100] as const, SMALL = 160;
+/** A place is worked out from here on (m); in full from there on, and what can be taken. What is large is shown from farther away, and built a while before that. */
+const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => Math.min(4600, 2600 + 40 * (reachOf(p) - 16)), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.1, SENT = 7000;
 
@@ -83,7 +94,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   // (By place: the finds themselves are made anew when one comes back after a long time.)
   const slots = [slot(), slot()], taken = new Set<string>(), nameOf = (f: Find): string => f.kind + Math.round(f.x) + "," + Math.round(f.z);
   group.add(past.mesh);
-  const insides = (Object.keys(KINDS) as PlaceKind[]).flatMap((kind) => { const it = KINDS[kind]!.inside?.(uniforms, past.uniforms, eye, options.skins ?? skins!.texture); if (it) group.add(it.mesh); return it ? [{ kind, it }] : []; });
+  const insides = (Object.keys(KINDS) as PlaceKind[]).flatMap((kind) => { const it = KINDS[kind]!.inside?.(uniforms, past.uniforms, eye, options.skins ?? skins!.texture, stuff.light); if (it) group.add(it.mesh); return it ? [{ kind, it }] : []; });
 
   let near: Place[] = [], beat = 0;
   function* build(s: Slot, p: Place): Generator<void> {
@@ -102,19 +113,26 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     const m = s.mould;
     m.clear(p.turn, p.mirror); m.lie(sand, (x, z) => drifted(p.x + x, p.z + z, height(p.x + x, p.z + z)));
     const drawn = KINDS[p.kind]!, parts = s.parts = yield* drawn.raise(m, p, s.y);
+    if (drawn.day) for (const f of s.finds) {
+      const g = f.mesh.geometry = f.mesh.geometry.clone(), how = g.getAttribute("aHow") as BufferAttribute, light = kept(drawn.day(p, f.find)), a = how.array as Uint8Array;
+      for (let k = 0; k < a.length; k += 4) { a[k] += 16 * WITHIN; a[k + 1] *= light; }
+      yield;
+    }
     // How large it is in all, for the light and for the picture.
     let r = 0, top = 0;
     for (let k = 0; k < m.body; k++) if (m.at[k * 3 + 1] > sand(m.at[k * 3], m.at[k * 3 + 2]) - 0.2) { r = Math.max(r, Math.hypot(m.at[k * 3], m.at[k * 3 + 2])); top = Math.max(top, m.at[k * 3 + 1]); if (k % 9000 === 8999) yield; }
     const mid = top * 0.42;
-    s.caster = { mould: m, from: parts.cast[0], to: parts.cast[1], x: 0, y: mid, z: 0, r: Math.hypot(r, top - mid) + 0.1, ground: sand, at: { x: p.x, y: s.y, z: p.z }, close: drawn.close?.(p) ?? [], more: s.finds.map(({ find }) => ({ shape: models.shape(find.kind), f: within(at(find.x - p.x, find.y - s.y, find.z - p.z, find.turn), at(0, 0, 0, 0, 0, -find.tilt)) })) };
+    s.caster = { mould: m, from: parts.cast[0], to: parts.cast[1], x: 0, y: mid, z: 0, r: Math.hypot(r, top - mid) + 0.1, fine: parts.near, ground: sand, at: { x: p.x, y: s.y, z: p.z }, close: drawn.close?.(p) ?? [], more: s.finds.map(({ find }) => ({ shape: models.shape(find.kind), f: within(at(find.x - p.x, find.y - s.y, find.z - p.z, find.turn), at(0, 0, 0, 0, 0, -find.tilt)) })) };
     s.ball.radius = s.caster.r;
   }
-  function clear(s: Slot): void { s.place = null; s.work = null; s.built = false; s.sent = 0; s.caster = null; s.mesh.visible = false; for (const f of s.finds) group.remove(f.mesh); s.finds.length = 0; }
+  function clear(s: Slot): void { s.work = null; s.built = false; s.sent = 0; s.caster = null; s.mould.first = null; s.mesh.visible = false; for (const f of s.finds) drop(f.mesh, s.place); s.finds.length = 0; s.place = null; }
+  function drop(mesh: Mesh, p: Place | null): void { group.remove(mesh); if (p && KINDS[p.kind]!.day) mesh.geometry.dispose(); }
   /** The two nearest get a slot each, long before one can make them out. */
   function choose(x: number, z: number): void {
-    near = placesNear(x, z, BUILT * 1.15, true);
-    const want = near.filter((p) => Math.hypot(p.x - x, p.z - z) < BUILT).slice(0, slots.length);
-    for (const s of slots) if (s.place && !want.includes(s.place) && Math.hypot(s.place.x - x, s.place.z - z) > (want.length === slots.length ? Math.hypot(want[1].x - x, want[1].z - z) * 1.1 : BUILT * 1.1)) clear(s);
+    near = placesNear(x, z, KNOWN * 1.1, true);
+    // (How far beyond the distance at which it has to be there; whoever has a slot keeps it for a while.)
+    const beyond = (p: Place): number => Math.hypot(p.x - x, p.z - z) - seenFrom(p) - AHEAD, want = near.filter((p) => beyond(p) < 0).sort((a, b) => beyond(a) - beyond(b)).slice(0, slots.length);
+    for (const s of slots) if (s.place && !want.includes(s.place) && beyond(s.place) > (want.length === slots.length ? beyond(want[1]) : 0) + 250) clear(s);
     for (const p of want) {
       if (slots.some((s) => s.place === p)) continue;
       const s = slots.find((o) => !o.place);
@@ -128,11 +146,13 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     for (const s of slots) while (s.work) { if (s.work.next().done) { s.work = null; s.built = true; } if (performance.now() >= until) return false; }
     return true;
   }
+  /** So much of a slot can be shown: the plainest form, or all of it. */
+  const whole = (s: Slot): { points: number; corners: number } | null => s.built ? s.mould : s.mould.first;
   function send(s: Slot, most: number): void {
-    const n = Math.min(most, s.mould.points - s.sent), g = s.geometry;
+    const { points, corners } = whole(s)!, n = Math.min(most, points - s.sent), g = s.geometry;
     for (const name of ["aAt", "aNormal", "aOn", "aHow"]) { const a = g.getAttribute(name) as BufferAttribute; a.addUpdateRange(s.sent * a.itemSize, n * a.itemSize); a.needsUpdate = true; }
     s.sent += n;
-    if (s.sent >= s.mould.points) { g.index!.addUpdateRange(0, s.mould.corners); g.index!.needsUpdate = true; }
+    if (s.sent >= points) { g.index!.addUpdateRange(0, corners); g.index!.needsUpdate = true; }
   }
 
   const frustum = new Frustum(), lens = new Matrix4();
@@ -143,11 +163,15 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     numbers.triangles = numbers.calls = 0;
     for (const s of slots) {
-      const ready = s.built && s.sent >= s.mould.points && s.far < SEEN;
-      if (ready) {
-        s.ball.center.set(s.mesh.position.x, s.mesh.position.y + s.caster!.y, s.mesh.position.z);
+      const there = s.place && whole(s), ready = s.built && s.sent >= s.mould.points && s.far < seenFrom(s.place!);
+      if (!ready && there && s.sent >= there.points && s.far < seenFrom(s.place!)) {
+        s.ball.center.copy(s.mesh.position); s.ball.radius = reachOf(s.place!); s.mesh.visible = frustum.intersectsSphere(s.ball);
+        const { corners } = s.mould.first!; s.geometry.setDrawRange(0, corners);
+        if (s.mesh.visible) { numbers.calls++; numbers.triangles += corners / 3; }
+      } else if (ready) {
+        s.ball.center.set(s.mesh.position.x, s.mesh.position.y + s.caster!.y, s.mesh.position.z); s.ball.radius = s.caster!.r;
         // (The birds circle high over it: from near by they are seen when it is not.)
-        const r = s.ball.radius, whole = eye.distanceTo(s.ball.center) < FULLY[level] + Math.max(0, r - 10), itself = frustum.intersectsSphere(s.ball), [from, to] = s.parts![itself ? whole ? "near" : "far" : "birds"];
+        const r = s.ball.radius, whole = eye.distanceTo(s.ball.center) < FULLY[level] + Math.max(0, r - 10), itself = frustum.intersectsSphere(s.ball), parts = s.parts!, [from, to] = !itself ? parts.birds : whole ? parts.near : eye.distanceTo(s.ball.center) < MIDDLE && parts.middle || parts.far;
         s.ball.radius = 75; s.mesh.visible = frustum.intersectsSphere(s.ball); s.ball.radius = r;
         s.geometry.setDrawRange(from, to - from);
         if (s.mesh.visible) { numbers.calls++; numbers.triangles += s.geometry.drawRange.count / 3; }
@@ -169,24 +193,25 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       let first: Slot | null = null;
       for (const s of slots) {
         s.far = s.place ? Math.hypot(s.place.x - x, s.place.z - z, y - s.y) : 1e9;
-        if (!s.place || !s.built) continue;
+        if (!s.place || !whole(s)) continue;
         s.mesh.position.set(s.place.x - origin.x, s.y, s.place.z - origin.z);
-        for (const f of s.finds) f.mesh.position.set(f.find.x - origin.x, f.find.y, f.find.z - origin.z);
-        if (s.sent < s.mould.points) send(s, warming ? POINTS : SENT);
-        if (!first || s.far < first.far) first = s;
+        // (How high they lie is only known with the rest of it: whoever asked before would have to wait for all of that.)
+        if (s.built) for (const f of s.finds) f.mesh.position.set(f.find.x - origin.x, f.find.y, f.find.z - origin.z);
+        if (s.sent < whole(s)!.points) send(s, warming ? POINTS : SENT);
+        if (s.built && (!first || s.far < first.far)) first = s;
       }
       const light = uniforms.uLamp.value as Vector3;
       past.update(first?.caster ?? null, first?.far ?? 1e9, light, origin, dt);
-      for (const { kind, it } of insides) it.show(first?.place?.kind === kind ? first.place : null, first?.far ?? 1e9, first?.y ?? 0, first?.caster ?? null, past.again, light, origin, t, dt);
+      for (const { kind, it } of insides) it.show(first?.place?.kind === kind ? first.place : null, first?.far ?? 1e9, first?.y ?? 0, first?.caster ?? null, past.again, light, origin, t, dt, first?.mesh.visible ? first.mesh : null);
       cull = !warming;
       numbers.build = performance.now() - began; numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
     take(find) {
       const name = nameOf(find);
       taken.add(name);
-      for (const s of slots) { const k = s.finds.findIndex((f) => nameOf(f.find) === name); if (k < 0) continue; group.remove(s.finds[k].mesh); s.finds.splice(k, 1); s.caster?.more.splice(k, 1); past.again(); }
+      for (const s of slots) { const k = s.finds.findIndex((f) => nameOf(f.find) === name); if (k < 0) continue; drop(s.finds[k].mesh, s.place); s.finds.splice(k, 1); s.caster?.more.splice(k, 1); past.again(); }
     },
-    createFind: (kind) => ({ group: models.mesh(kind) }),
+    createFind: (kind) => ({ group: lightOf(models.mesh(kind)) }),
     setLevel(l) { level = Math.max(0, Math.min(3, l)); stuff.level.value = level; },
     async warm(x, z) {
       const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -196,7 +221,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       choose(x, z);
       while (!work(performance.now() + 12)) await breathe();
     },
-    dispose() { for (const s of slots) { clear(s); s.geometry.dispose(); } for (const { it } of insides) it.dispose(); models.dispose(); past.dispose(); stuff.material.dispose(); paint.dispose(); skins?.dispose(); group.removeFromParent(); },
+    dispose() { for (const s of slots) { clear(s); s.geometry.dispose(); } for (const { it } of insides) it.dispose(); models.dispose(); past.dispose(); stuff.material.dispose(); stuff.light.dispose(); paint.dispose(); skins?.dispose(); group.removeFromParent(); },
   };
   let warming = false;
   model.setLevel(level);

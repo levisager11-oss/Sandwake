@@ -35,7 +35,7 @@ import { createCourse } from "./course";
 import { canLeave, choose, hold as holdOn, leave as stepOut, sores, type Afoot, type Chance } from "./run/afoot";
 import { CALM, DRIVES, REGAINS, ROPES, SHELTER } from "./run/moor";
 import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
-import { layBare, moundAt, reachOf, type Find } from "./world/places";
+import { layBare, moundAt, nearestStone, placeIn, reachOf, type Find } from "./world/places";
 import { createFootUi } from "./ui/foot";
 import { createHavenUi } from "./ui/haven";
 import { createLegUi } from "./ui/leg";
@@ -399,7 +399,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
-    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto, nearest, toward));
+    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto, nearestStone, toward));
     if (afoot && !run.end) { afoot.caught = course.stand(afoot.walker, afoot.caught, indoors > 0.5, STEP); tore ||= course.moor!.torn >= 0; }
     // Sitting in it while the ropes hold: the storm rolls over, until the wings beat.
     else if (flying && taken && !run.end && course.moored && hands.beat < 0.3) { course.stand(f, 0, true, STEP); tore ||= course.moor!.torn >= 0; }
@@ -446,7 +446,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const { run, world, tables } = course;
     chase.update(seen, world, aspect, dt);
     // Never inside a rock.
-    if (nearest(chase.x, chase.y, chase.z, near, tables).d < 2.5) { const out = 2.5 - near.d; chase.x += near.nx * out; chase.y += near.ny * out; chase.z += near.nz * out; }
+    if (nearestStone(chase.x, chase.y, chase.z, near, tables).d < 2.5) { const out = 2.5 - near.d; chase.x += near.nx * out; chase.y += near.ny * out; chase.z += near.nz * out; }
     const cam = stage.camera;
     eye.set(chase.x, chase.y, chase.z);
     cam.rotation.order = "YXZ";
@@ -567,11 +567,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
     places.update(cam.x + stage.origin.x, cam.z + stage.origin.z, cam.y, stage.origin, seen.t, dt);
     indoors = afoot ? within("shelter", afoot.walker.x, afoot.walker.z) : 0;
-    torch.update(afoot && away > 0.5 ? afoot.walker : null, afoot ? within("dark", afoot.walker.x, afoot.walker.z) : 0, stage.origin, dt);
+    const gloom = afoot ? within("dark", afoot.walker.x, afoot.walker.z) : 0;
+    torch.update(afoot && away > 0.5 ? afoot.walker : null, gloom, stage.origin, dt);
     mood.near = clamp(mood.near + (flying && f.onSand && !f.crashed && speed < 4 ? dt : -dt) / 0.8, 0, 1);
     mood.eyes = 1 + (torch.eyes - 1) * away;
     if (torch.turned) sound.lamp(torch.turned > 0);
-    arms.update(haul.arms, afoot?.walker ?? null, cam, stage.camera.quaternion, run.inside, dt);
+    arms.update(haul.arms, afoot?.walker ?? null, cam, stage.camera.quaternion, run.inside, gloom, dt);
     for (const [q, m] of laid) m.position.set(q.x - stage.origin.x, q.y, q.z - stage.origin.z);
     if (cockpit.inside) {
       const { raid } = course, dx = run.goal.x - seen.x, dz = run.goal.z - seen.z;
@@ -683,7 +684,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     /** For checks: looks at another aircraft, as a swipe does. */
     choose: formation.choose,
     cockpit,
-    get afoot() { return afoot; }, get body() { return body; }, climbOut, climbIn, places, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
+    get afoot() { return afoot; }, get body() { return body; }, climbOut, climbIn, places, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
     /** For checks: the hands of the pilot who flies the title, on the way to the goal. */
     steer(): void { const g = course.run.goal; autopilot(f, course.world, input.controls, nearest, Math.atan2(g.x - f.x, -(g.z - f.z))); },
     /** For checks: moves on by some seconds without drawing every picture. */

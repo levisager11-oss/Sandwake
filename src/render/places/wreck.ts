@@ -159,7 +159,7 @@ export function* lay(m: Mould, p: Puppet, craft: keyof typeof BODIES, piece: Pie
       if (on) {
         const { z } = q, a = round(q), end = piece.ends?.(z, a) ?? WHOLE;
         if (hull) { q.left = Math.min(end, piece.hull?.(z, a) ?? WHOLE); if (q.left > -0.5) dent(q, z, a, seed, q.left); }
-        else q.left = Math.min(WHOLE, end + (piece.trunk ? -0.06 : 0.16));
+        else q.left = Math.min(WHOLE, end + (piece.trunk ? -0.30 : 0.16));
       }
       warp?.(q); carry(q, seat);
       return hull ? HULL : HARD;
@@ -167,7 +167,7 @@ export function* lay(m: Mould, p: Puppet, craft: keyof typeof BODIES, piece: Pie
     yield;
   }
   // The sails, and the vanes of the tail.
-  const skin = p.skin, own = { right: groups.includes("right"), left: groups.includes("left"), tail: groups.includes("tail"), head: groups.includes("head") }, sag = piece.sag ?? 0.12;
+  const skin = p.skin, own = { right: groups.includes("right"), left: groups.includes("left"), tail: groups.includes("tail"), head: groups.includes("head") }, sag = piece.sag ?? 0.12, from = m.corners;
   yield* m.taking(skin, (q, k) => {
     const s = seamAt(p, k, seam), wing = s.part === "panel" || s.part === "front" || s.part === "feather", rib = p.kit.skin.ribbons[s.p]?.on;
     if (wing ? !(s.side ? own.left : own.right) : s.part === "vane" ? !own.tail : rib === "neck" ? !own.head : typeof rib === "number" ? !(p.kit.skin.ribbons[s.p].side ? own.left : own.right) : !own.tail) return -1;
@@ -179,6 +179,13 @@ export function* lay(m: Mould, p: Puppet, craft: keyof typeof BODIES, piece: Pie
     warp?.(q); carry(q, seat);
     q.y -= sag * loose * (1 + 0.4 * Math.sin(s.u * 7 + s.p * 2 + s.v * 3));
     return CLOTH;
+  });
+  yield;
+  // Cloth is held by its arm and by the ribs on both sides, as far as they are there.
+  m.prune(from, skin.getAttribute("position").count, (k) => {
+    const s = seamAt(p, k, seam);
+    if (s.part !== "panel") return s.v < 0.05 || (s.part === "front" && s.v > 0.95);
+    return s.v < 0.03 || (s.u < 0.03 && s.v < (piece.rib?.(s.side, s.p) ?? 1)) || (s.u > 0.97 && s.v < (piece.rib?.(s.side, s.p + 1) ?? 1));
   });
   yield;
   if (piece.frames && groups.includes("hull")) yield* ribsOf(m, body, piece, seat);

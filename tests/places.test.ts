@@ -15,7 +15,7 @@ import { drifted, islandsNear } from "../src/world/rocks";
 import { EYES } from "../src/walk/walker";
 
 const sand = (x: number, z: number): number => drifted(x, z, height(x, z));
-const all = placesNear(0, 0, 16000), run = <T>(g: Generator<void, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+const all = placesNear(0, 0, 16000), couriers = all.filter((p) => p.kind === "courier"), run = <T>(g: Generator<void, T>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 
 describe("where places lie", () => {
   it("one or two of them near the way of most legs, and rarely none", () => {
@@ -56,15 +56,15 @@ describe("where places lie", () => {
     const known = placesNear(-90000, 30000, 4000, true);
     expect(known.length).toBeGreaterThan(3);
     for (const p of known) expect(placeIn(p.i, p.j)).toBe(p);
-    for (const p of all) for (const o of all) if (p !== o && Math.hypot(p.x - o.x, p.z - o.z) < NET * 1.1) expect(p.layout, `${p.i},${p.j} and ${o.i},${o.j}`).not.toBe(o.layout);
-    expect(new Set(all.map((p) => p.layout)).size).toBe(LAYOUTS.length);
+    for (const p of all) for (const o of all) if (p !== o && p.kind === o.kind && Math.hypot(p.x - o.x, p.z - o.z) < NET * 1.1) expect(p.layout, `${p.i},${p.j} and ${o.i},${o.j}`).not.toBe(o.layout);
+    expect(new Set(couriers.map((p) => p.layout)).size).toBe(LAYOUTS.length);
   }, 60000);
 });
 
 describe("what one meets there on foot", () => {
   it("every find lies on the sand, within reach of somebody who stands beside it, and not inside the wreck", () => {
     let rare = 0;
-    for (const p of all) {
+    for (const p of couriers) {
       const name = `${LAYOUTS[p.layout].name} ${p.i},${p.j}`;
       expect(p.finds.length, name).toBeGreaterThan(0);
       expect(p.finds.some((f) => f.kind !== "rare"), name).toBe(true);
@@ -80,11 +80,11 @@ describe("what one meets there on foot", () => {
         expect(Math.hypot(in_.x - f.x, in_.z - f.z), `${name}: ${f.kind} lies in the wreck`).toBeLessThan(0.36);
       }
     }
-    expect(rare / all.length).toBeGreaterThan(0.08); expect(rare / all.length).toBeLessThan(0.3);
+    expect(rare / couriers.length).toBeGreaterThan(0.08); expect(rare / couriers.length).toBeLessThan(0.3);
   });
 
   it("nobody walks through a wreck, and nobody is held where nothing is", () => {
-    for (const p of all.slice(0, 24)) {
+    for (const p of couriers.slice(0, 24)) {
       for (const [sx, sz] of LAYOUTS[p.layout].solids) { const at = out(p, sx + 0.01, sz), was = { ...at }; p.solid(at, 0); expect(Math.hypot(at.x - was.x, at.z - was.z)).toBeGreaterThan(0.1); }
       const far = { x: p.x + 9, z: p.z + 9 }; p.solid(far, 0);
       expect(far).toEqual({ x: p.x + 9, z: p.z + 9 });
@@ -92,7 +92,7 @@ describe("what one meets there on foot", () => {
   });
 
   it("sand lies against it in low mounds that run out softly", () => {
-    for (const p of all.slice(0, 24)) {
+    for (const p of couriers.slice(0, 24)) {
       let most = 0, steep = 0;
       for (let i = -24; i <= 24; i++) for (let j = -24; j <= 24; j++) { const x = p.x + i * 0.5, z = p.z + j * 0.5, m = p.mound(x, z); most = Math.max(most, m); steep = Math.max(steep, Math.abs(p.mound(x + 0.1, z) - m) / 0.1); }
       expect(most).toBeGreaterThan(0.35); expect(most).toBeLessThan(1.3); expect(steep).toBeLessThan(0.62);
@@ -190,9 +190,12 @@ describe("how they are built", () => {
     expect(mesh.length).toBeGreaterThan(2);
     let x = goal.x + 3400;
     for (let i = 0; i < 6000 && x > goal.x + 20; i++, x -= 1.2) places.update(x, goal.z, 200, origin, i / 60, 1 / 60);
-    expect([places.near[0].i, places.near[0].j]).toEqual([goal.i, goal.j]); expect(places.numbers.waiting).toBe(false);
+    expect([places.near[0].i, places.near[0].j]).toEqual([goal.i, goal.j]);
     const shown = (): number => places.group.children.filter((o) => Math.abs(o.position.x - goal.finds[0].x) < 1e-6 && Math.abs(o.position.z - goal.finds[0].z) < 1e-6).length;
+    // (What can be taken there only has its place once all of it is there. Others farther off may still be built.)
     expect(shown()).toBe(1);
+    for (let i = 0; i < 6000 && places.numbers.waiting; i++) places.update(x, goal.z, 200, origin, 60, 1 / 60);
+    expect(places.numbers.waiting).toBe(false);
     places.take(goal.finds[0]);
     expect(shown()).toBe(0);
     // It does not come back either.

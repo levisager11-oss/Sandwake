@@ -9,7 +9,7 @@ import { height } from "../world/dunes";
 import { noise } from "../world/noise";
 import { drifted, islandsNear, nearest, reach, table, type Rock } from "../world/rocks";
 import { before, buffet, depth, lead, move, PACE, stormWind, type Storm } from "../world/storm";
-import { moundAt } from "../world/places";
+import { moundAt, nearestStone } from "../world/places";
 import { BEHIND, FASTER } from "./moor";
 import { count, newScore, spoil, type Score } from "./score";
 
@@ -155,7 +155,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   if (run.helped <= 0 && run.inside <= 0) alight(f, mine, run.world, dt); else f.alights = 0;
   const first = f.events.length;
   step(f, mine, run.world, dt);
-  touchRock(f, (x, y, z, o) => nearest(x, y, z, o, tables), touch);
+  touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
   run.rock = touch.near; run.rockSide = touch.side;
   if (touch.harm > 0) { run.hull -= touch.harm / tough; run.harm += touch.harm; spoil(run.score); }
 

@@ -160,3 +160,14 @@ changed with a word.
   - *Deep in the storm the sky behind the dust is dark.* It cannot be seen there, but every outline before it glittered.
   - *Couriers* lie in a net of 2450 m, never within 400 m of rock or 1500 m of a haven; three legs in four pass one or two. After a storm
     that has rolled over one, another one lies bare within 240 m.
+- **Places one can walk into (step 5, last part):**
+  - *Three kinds in one net:* a square of 2450 m holds a crashed courier, a cave (about one in five) or the stranded giant (about one in six,
+    never two within 3.9 km). All of them are always in the same spot, like the rocks.
+  - *Caves* are outcrops of their own, 25 to 40 m across: a dome with a hole in its roof, leaning slabs with a cleft, a long hollow with two
+    mouths. The great rocks stay as they are; cutting a mouth into them would have cost every picture of the flight.
+  - *The giant* is about 125 m long, broken in two, with four ways in. The rare part, when there is one, lies in the darkest room.
+  - *The lamp* lights itself when it gets dark and goes out in the light: nothing to press. One's eyes open to 3.4 times in the dark, slowly, and
+    close quickly outside, so the way out is a white hole for a moment.
+  - *Inside one is out of the storm*, on foot. The aircraft outside is not: it still wants its ropes.
+  - *Caves and the giant stop an aircraft* as rock does; through the gap of the giant one can fly.
+  - *Building them costs no smoothness:* in a flight past fifteen of them it took nothing in half of all pictures and never more than 2.9 ms.

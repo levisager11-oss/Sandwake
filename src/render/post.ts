@@ -268,10 +268,11 @@ void main() {
     // Rays, and the glare round the sun as far as it is not covered.
     vec2 off = (p - uSunAt.xy) * wide;
     float r2 = dot(off, off);
-    c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.045 + 0.5 * uMood.z);
-    c += uSunTint * vFree * uSunAt.z * (0.0030 / (0.008 + r2) + 0.008 / (1.0 + 7.0 * r2));
+    // (A lens does not get used to the dark as the eyes behind it do: through a crack in a cave the sun would be one white fog.)
+    c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.045 + 0.5 * uMood.z) / uEyes;
+    c += uSunTint * vFree * uSunAt.z / uEyes * (0.0030 / (0.008 + r2) + 0.008 / (1.0 + 7.0 * r2));
   }
-  if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing;
+  if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing / uEyes;
   // A lens gives its corners a little less light.
   vec2 corner = (gl_FragCoord.xy * uTexel - 0.5) * vec2(0.92, 1.0);
   c *= 1.0 - 0.34 * smoothstep(0.30, 0.95, dot(corner, corner) * 1.9);
