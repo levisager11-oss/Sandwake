@@ -1,6 +1,6 @@
 // The look of everything that lies in a place, in one shader: painted plates that the sand has blasted, bare metal and
 // horn, torn cloth with the sun behind it, old wood, broken glass, blown sand, and the birds overhead.
-import { AddEquation, CustomBlending, GLSL3, NoBlending, OneFactor, ShaderMaterial, type IUniform, type Mesh, type Texture, type Vector3 } from "three";
+import { AddEquation, CustomBlending, GLSL3, NoBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform, type Mesh, type Texture, type Vector3 } from "three";
 import { WIND } from "../../world/dunes";
 import { BAY, FIRST } from "../../world/giant-form";
 import { LIT_GLSL } from "../rocks/lit.glsl";
@@ -36,6 +36,16 @@ void main() {
     float flash = vStuff.y > 3 ? 0.0 : smoothstep(0.035, 0.012, run) * smoothstep(90.0, 220.0, far) * smoothstep(0.62, 0.30, uLamp.y) * smoothstep(-0.25, 0.1, dot(n, uLamp)) * smoothstep(0.0, 0.2, dot(n, to) / far);
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n)); p += (side * aOn.x + cross(n, side) * aOn.y) * mix(1.0, max(1.0, far * 0.0023), flash);
     n = normalize(mix(n, normalize(to / far + uLamp), flash));
+  } else if (vStuff.x == ${M.SHAFT} && vStuff.y == ${M.SMOKE}) {
+    // Smoke, puff after puff: it creeps away from where it burns, low over the sand and with the wind, and grows as it goes.
+    // (aOn: across, up, when, how large; aHow: how thick, dice, how high it rises.)
+    float s = fract(uTime * (0.034 + 0.012 * aHow.z) + aOn.z), wide = aOn.w * mix(0.30, 3.3, pow(s, 0.7));
+    vec3 mid = p + vec3(WIND.x, 0.0, WIND.y) * (s * (20.0 + 12.0 * aHow.z)) + vec3(-WIND.y, 0.0, WIND.x) * (aHow.z - 0.5) * 7.0 * s; mid.y += wide * 0.60 + aHow.w * 13.0 * s;
+    vec3 to = uEye - (modelMatrix * vec4(mid, 1.0)).xyz; float d = length(to); to /= max(d, 1e-3); vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to));
+    p = mid + (side * aOn.x * 1.5 + cross(to, side) * aOn.y) * wide; vHow = vec3(aHow.y * smoothstep(0.0, 0.10, s) * (1.0 - s) * (1.0 - s) * smoothstep(0.8, 4.0, d), aHow.z, s);
+  } else if (vStuff.x == ${M.SHAFT} && vStuff.y == ${M.FURROW}) {
+    // It lies on the sand; as if a little nearer, but only for what hides it (see past.ts): the net of the desert is coarser than its walls.
+    vec3 there = (modelMatrix * vec4(p, 1.0)).xyz; p += (uEye - there) * min((0.16 + 0.004 * distance(there, uEye)) / max(uEye.y - there.y, 0.6), 0.25);
   } else if (vStuff.x == ${M.SHAFT}) {
     // A band along the light, from the hole on, that always turns its broad side to the eye. (aOn: across, along, half as wide, how long.)
     vec3 mid = p - uLamp * aOn.w * aOn.y, side = cross(uLamp, uEye - (modelMatrix * vec4(mid, 1.0)).xyz);
@@ -74,7 +84,7 @@ void main() {
 `;
 const FRAGMENT = LIT_GLSL + PAST_GLSL + TORCH_GLSL + /* glsl */`
 precision highp sampler2DArray;
-uniform sampler2DArray uSkins, uMap, uForm;
+uniform sampler2DArray uSkins, uMap, uForm; uniform sampler2D uNames;
 uniform float uTime, uDay; uniform int uLevel; // uDay: how much daylight gets to a thing that lies in the dark or is carried there
 ${CAVE_GLSL}in vec3 vPos, vNormal, vOwn, vFace; in vec4 vOn; in vec3 vHow; flat in ivec2 vStuff;
 out vec4 oColour;
@@ -88,6 +98,29 @@ vec3 turned(vec3 N, vec2 lean, vec2 uv) {
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
   int stuff = vStuff.x, sheet = vStuff.y & 3;
+  if (stuff == ${M.SHAFT} && sheet == ${M.SMOKE}) {
+    // Grey-brown from oiled cloth, torn into wisps at its edges; the sun shines a little through it.
+    float r = dot(vOn.xy, vOn.xy); vec2 u = vOn.xy * 0.16 + vec2(vHow.y * 5.0, vHow.y * 3.0 - uTime * 0.012);
+    float murk = textureLod(uSkins, vec3(u, ${RUST}.0), 1.0).a * 0.62 + textureLod(uSkins, vec3(u * 2.3 + vHow.z * 0.3, ${GRAIN}.0), 1.0).a * 0.38, ahead = max(dot(-V, uLamp), 0.0);
+    float thick = clamp(vHow.x * smoothstep(1.0, 0.1, r + (0.52 - murk) * 1.6) * (0.75 + 1.1 * murk), 0.0, 0.92);
+    vec3 smoke = mix(vec3(0.150, 0.138, 0.128), vec3(0.42, 0.395, 0.365), sqrt(vHow.z)) * (uSunLight * reaches(vPos) * (0.34 + 0.9 * ahead * ahead * ahead) + around(vec3(0.0, 1.0, 0.0), 1.0) * vec3(1.22, 1.0, 0.78));
+    oColour = vec4(through(smoke, vPos, V, dist) * thick, thick); return;
+  }
+  if (stuff == ${M.SHAFT} && sheet == ${M.FURROW}) {
+    // What a hull has scraped into the sand. The sand itself is there already: this only gives and takes light as the hollow and
+    // its walls would, and evens the ripples out. (vOn: metres to the right of its middle and along it, half as wide; vNormal: to the right.)
+    float u = vOn.x, w = vOn.z, e = 0.05;
+    vec4 lines = texture(uSkins, vec3(u * 0.85 + 0.3, vOn.y * 0.045, ${RUST}.0)), grit = texture(uSkins, vec3(vOn.xy * vec2(1.1, 0.42), ${GRAIN}.0));
+    float wall = abs(u) - w + (lines.a - 0.44) * 0.35 + (grit.a - 0.5) * 0.10, deep = smoothstep(0.10, -0.55 * w, wall), cover = vHow.x * smoothstep(0.80, 0.10, wall);
+    // How steeply it rises to the right: up out of the hollow, over the wall and down again; here more of it has slid back, there less.
+    float broken = mix(0.25, 1.35, smoothstep(0.25, 0.70, textureLod(uSkins, vec3(vOn.xy * vec2(0.21, 0.13), ${RUST}.0), 2.0).a));
+    float steep = broken * sign(u) * (0.85 * exp(-pow((wall + 0.16) / 0.20, 2.0)) - 0.50 * exp(-pow((wall - 0.36) / 0.24, 2.0))) + ((lines.x - 0.5) * 1.5 + (grit.x - 0.5) * 0.7) * (0.35 + 0.65 * deep);
+    vec3 up = normalize(vec3(0.0, 1.0, 0.0) - normalize(vNormal) * steep * cover), sun = uSunLight * reaches(vPos) * sunPast(vPos, vec3(0.0, 1.0, 0.0), 0.05);
+    vec3 was = sun * max(uLamp.y, 0.0) + around(vec3(0.0, 1.0, 0.0), 1.0), is = sun * max(dot(up, uLamp), 0.0) + around(up, 1.0 - 0.45 * deep * cover);
+    float turned_ = max(dot(is, vec3(0.33)) / max(dot(was, vec3(0.33)), 1e-5), 0.45), even = 0.42 * deep * cover, keeps = min(turned_, 1.0) * (1.0 - even);
+    vec3 more = SAND * was * min(max(turned_ - 1.0, 0.0), 0.5) * (1.0 - even) * left(vPos, dist);
+    oColour = vec4(more + through(SAND * vec3(0.93, 0.90, 0.86) * is, vPos, V, dist) * even + airLight(-V) * (1.0 - left(vPos, dist)) * (1.0 - min(turned_, 1.0)) * (1.0 - even), 1.0 - keeps); return;
+  }
   if (stuff == ${M.SHAFT}) {
     // Thicker here and thinner there, as smoke is; soft at every edge. (These are laid over the picture as light, see giant-light.ts.)
     float x = 1.0 - vOn.x * vOn.x, along = vOn.y, ahead = max(dot(-V, uLamp), 0.0);
@@ -206,6 +239,13 @@ void main() {
     if (within && !indoors) open *= 0.12;
     if (!indoors) mottle *= 0.22; // (dust lies on it as a film, not in patches)
     shine = 0.10 * (1.0 - 0.5 * flaked); gloss = 0.42; dusty = indoors ? 0.5 : 0.15 + 0.25 * smoothstep(0.25, 0.80, dent.a);
+  } else if (stuff == ${M.NAMED}) {
+    // A plate of yellow metal, the letters struck into it and blackened (vOn: across and up in its half of the picture).
+    vec2 at = vec2(vOn.x, (vOn.y + float(sheet)) * 0.5), e = vec2(1.6 / 512.0, 1.6 / 256.0); float ink = texture(uNames, at).r, edge = min(min(vOn.x, 1.0 - vOn.x) * 4.0, min(vOn.y, 1.0 - vOn.y));
+    vec2 lean = vec2(textureLod(uNames, at + vec2(e.x, 0.0), 1.0).r - textureLod(uNames, at - vec2(e.x, 0.0), 1.0).r, textureLod(uNames, at + vec2(0.0, e.y), 1.0).r - textureLod(uNames, at - vec2(0.0, e.y), 1.0).r);
+    N = turned(G, -lean * 1.1, vOn.xy); bump *= 0.12;
+    colour = mix(vec3(0.50, 0.385, 0.215) * (0.80 + 0.45 * fine.a + 0.35 * mottle), vec3(0.040, 0.030, 0.024), ink * 0.94) * mix(0.45, 1.0, smoothstep(0.0, 0.05, edge));
+    metal = 1.0; shine = 0.17 * (1.0 - ink); gloss = 0.46; dusty = 0.0;
   } else if (stuff == ${M.PANE}) {
     // Panes that nobody has wiped for a lifetime: from indoors the day behind them glows in the dirt.
     float dim = smoothstep(0.20, 0.70, coarse.a + grit * 0.4 + 0.25 * smoothstep(0.2, 0.42, length(vOn.xy))); colour = mix(vec3(0.030, 0.036, 0.034), vec3(0.26, 0.215, 0.155), dim * 0.8); bump *= 0.06; shine = indoors ? 0.0 : 0.85 * (1.0 - 0.7 * dim); gloss = 0.985; dusty = 0.0;
@@ -252,10 +292,13 @@ void main() {
   }
   if (stuff == ${M.SAND}) colour *= mix(vec3(1.0), vec3(1.10, 0.995, 0.885), (1.0 - sunny) * day); // (as the desert does)
   vec3 sun = uSunLight * sunny;
-  vec3 lamp = torch(vPos, N) * (stuff == ${ROCK} || above > 50.0 ? open : 1.0), lit = sun * rough(N, V) * (stuff == ${ROCK} ? mix(1.0, open, 0.6) : 1.0) + around(N, open) * day + lamp;
+  // (At the end all light loses what the storm takes from the sky. The lamp burns on.)
+  float gale = stormShade(vPos, uEye);
+  vec3 lamp = torch(vPos, N) / gale * (stuff == ${ROCK} || above > 50.0 ? open : 1.0), lit = sun * rough(N, V) * (stuff == ${ROCK} ? mix(1.0, open, 0.6) : 1.0) + around(N, open) * day + lamp;
   // (And what the sun has lit in there lights the rest of the room.)
   if (indoors) lit += uSunLight * vec3(1.0, 0.80, 0.58) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
   if (indoors || uDay < 1.0) lit += glow(vPos, N) * open * deep;
+  if ((indoors || above > 50.0) && dot(uWallZ.xyz, uWallZ.xyz) > 0.5) lit += room(vPos) / gale * open * deep; // (only with a cave near by has that wall a direction)
   if (back > 0.0) {
     // What falls on its far side comes through warm; brightest where one looks through it towards the sun.
     float turned_ = dot(G, uLamp), ahead = max(-dot(V, uLamp), 0.0); ahead *= ahead; ahead *= ahead;
@@ -283,11 +326,11 @@ export function lightOf(mesh: Mesh): Mesh {
   mesh.onAfterRender = (_r, _s, _c, _g, m) => tell(m as ShaderMaterial, 1);
   return mesh;
 }
-export interface Stuff { material: ShaderMaterial; /** The same, but laid over the picture as light: for SHAFT and MOTE. */ light: ShaderMaterial; time: { value: number }; level: { value: number } }
-export function createStuff(shared: Record<string, IUniform>, skins: Texture, paint: Paint, past: Record<string, IUniform>, eye: Vector3): Stuff {
+export interface Stuff { material: ShaderMaterial; /** The same, but laid over the picture as light (or as smoke, which also takes some away): for SHAFT and MOTE. */ light: ShaderMaterial; time: { value: number }; level: { value: number } }
+export function createStuff(shared: Record<string, IUniform>, skins: Texture, paint: Paint, past: Record<string, IUniform>, eye: Vector3, names: Texture): Stuff {
   const time = { value: 0 }, level = { value: 2 };
   // (Not the usual blending, which would make another program of the second one: so they are one and the same.)
-  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form } } };
-  const material = new ShaderMaterial({ ...common, blending: NoBlending }), light = new ShaderMaterial({ ...common, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor });
+  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form }, uNames: { value: names } } };
+  const material = new ShaderMaterial({ ...common, blending: NoBlending }), light = new ShaderMaterial({ ...common, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   return { material, light, time, level };
 }

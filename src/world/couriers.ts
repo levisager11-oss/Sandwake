@@ -61,7 +61,8 @@ export const LAYOUTS: readonly Layout[] = [
 const TAU = Math.PI * 2;
 /** Directions in which a mound is measured: as many as for the ramps of a rock. */
 export const ROUND = 64;
-function heap(x: number, z: number, high: number, long: number, wide: number, heading: number, seed: number): Heap {
+/** Sand in a mound, so high, half as long along `heading` as `long`. */
+export function heap(x: number, z: number, high: number, long: number, wide: number, heading: number, seed: number): Heap {
   const at = new Float32Array(ROUND * 3);
   let swept = 0;
   for (let k = 0; k < ROUND; k++) {

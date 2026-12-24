@@ -6,6 +6,7 @@ import { heading, heapUp, out, ROUND } from "./couriers";
 import { WIND } from "./dunes";
 import { noise, rand2 } from "./noise";
 import type { Find, FindKind, Heap, Place } from "./places";
+import { late, rest } from "./steps";
 
 /** x, z, over the floor, turn, tilt: as with the couriers. */
 type Spot = readonly [number, number, number, number, number];
@@ -70,17 +71,21 @@ function mound(x: number, z: number, high: number, long: number, wide: number, w
   return { x, z, at, swept };
 }
 
-export function raiseCave(i: number, j: number, x: number, z: number, layout: number, sand: (x: number, z: number) => number): CavePlace {
+/** The whole place at once: for tests and for pages that look at one. */
+export function raiseCave(...told: Parameters<typeof layCave>): CavePlace { const g = layCave(...told); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+/** In small steps. All that takes long is only worked out when somebody comes near (see `ready`). */
+export function* layCave(i: number, j: number, x: number, z: number, layout: number, sand: (x: number, z: number) => number): Generator<undefined, CavePlace> {
   const plan = CAVES[layout], d = (n: number): number => rand2(i, j, 240 + n), mirror = plan.mirror && d(0) < 0.5, turn = plan.looks + (d(1) - 0.5) * 0.18, seat = { x, z, turn, mirror }, c = Math.cos(turn), s = Math.sin(turn);
   // (`own` gives a new pair; what is asked for in every picture uses these two instead.)
   let ox = 0, oz = 0;
   const come = (wx: number, wz: number): void => { ox = (c * (wx - x) + s * (wz - z)) * (mirror ? -1 : 1); oz = c * (wz - z) - s * (wx - x); }, own = (wx: number, wz: number): { x: number; z: number } => { come(wx, wz); return { x: ox, z: oz }; };
   const sun = own(x + NOON.x, z + NOON.z), form = cutForm(layout, d(2), sun.x, sun.z);
+  yield* rest();
 
   // It stands on the plane that fits the sand best, lifted so that no dune comes through its floor.
   let gx = 0, gz = 0, mean = 0, n = 0, q = 0;
   const seen: [number, number, number][] = [];
-  for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) { const w = out(seat, a, b), y = sand(w.x, w.z); seen.push([a, b, y]); gx += a * y; gz += b * y; mean += y; q += a * a; n++; }
+  for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) { if (late()) yield* rest(); const w = out(seat, a, b), y = sand(w.x, w.z); seen.push([a, b, y]); gx += a * y; gz += b * y; mean += y; q += a * a; n++; }
   gx /= q; gz /= q; mean /= n;
   let over = 0;
   for (const [a, b, y] of seen) if (form.way.some(([wx, wz]) => Math.hypot(wx - a, wz - b) < 5)) over = Math.max(over, y - mean - gx * a - gz * b);
@@ -88,9 +93,10 @@ export function raiseCave(i: number, j: number, x: number, z: number, layout: nu
 
   // Sand against the foot of it: high where the wind comes from, a long tail where it goes to, and some of it blown into the mouths.
   const heaps: Heap[] = [], blown = Math.atan2(WIND.x, -WIND.z);
-  const outer = (a: number): number => { let r = form.r + 1; while (r > 5 && form.rock(Math.cos(a) * r, 0.6, Math.sin(a) * r) > 0) r -= 0.5; return r; };
   for (let k = 0; k < 8; k++) {
-    const a = (k + 0.5) / 8 * TAU, r = outer(a), px = Math.cos(a) * r, pz = Math.sin(a) * r;
+    const a = (k + 0.5) / 8 * TAU, ux = Math.cos(a), uz = Math.sin(a);
+    let r = form.r + 1; while (r > 5 && form.rock(ux * r, 0.6, uz * r) > 0) { r -= 0.5; if (late()) yield* rest(); }
+    const px = ux * r, pz = uz * r;
     if (form.mouths.some((m) => Math.hypot(m.x - px, m.z - pz) < 7.5)) continue;
     const w = out(seat, px, pz), into = ((w.x - x) * WIND.x + (w.z - z) * WIND.z) / Math.max(1, r), high = (into < 0 ? 0.75 + 1.25 * into * into : 0.55 + 0.35 * into) * (0.8 + 0.4 * d(10 + k)), tail = into > 0.75;
     heaps.push(mound(w.x + (tail ? WIND.x * 2.5 : 0), w.z + (tail ? WIND.z * 2.5 : 0), high, tail ? 11 : 6.5 + 2 * d(20 + k), tail ? 5 : Math.max(5, high * 2.9), tail ? blown : Math.atan2(w.x - x, -(w.z - z)) + Math.PI / 2, d(30 + k)));
@@ -115,7 +121,7 @@ export function raiseCave(i: number, j: number, x: number, z: number, layout: nu
   // (The dunes are smooth: a point to a metre will do.)
   function* begin(): Generator<void, Ground> {
     const M = 54, dunes = new Float32Array(M * M);
-    for (let b = 0; b < M; b++) { for (let a = 0; a < M; a++) { const w = out(seat, a - 26.5, b - 26.5); dunes[b * M + a] = sand(w.x, w.z) - base(a - 26.5, b - 26.5); } if (b % 3 === 2) yield; }
+    for (let b = 0; b < M; b++) { for (let a = 0; a < M; a++) { const w = out(seat, a - 26.5, b - 26.5); dunes[b * M + a] = sand(w.x, w.z) - base(a - 26.5, b - 26.5); if ((a & 7) === 7 && late()) yield* rest(); } }
     while (stand()) yield;
     return yield* explore(form, (a, b) => {
       const u = a + 26.5, v = b + 26.5, p = Math.floor(u), r = Math.floor(v), f = u - p, g = v - r, o = r * M + p, w = out(seat, a, b);

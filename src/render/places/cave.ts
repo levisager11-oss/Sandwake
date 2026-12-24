@@ -10,6 +10,7 @@ import { INSIDE, sheetOf, type Sheet } from "./cave-sheet";
 import { FLOOR, kept, ROCK } from "./cave-stone.glsl";
 import { SAND, WHOLE, WITHIN, type Mould, type Parts, type Point } from "./mould";
 import { stores } from "./cave-stores";
+import { late, rest } from "../../world/steps";
 
 /** What lies on the sand before and in the mouths of each cave (see cave-sheet.ts). */
 const sheets = new WeakMap<CavePlace, Sheet>();
@@ -21,7 +22,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 /** In small steps. `zero`: height in the world of the mesh's own zero. `flock`: the birds. */
 export function* raiseCave(m: Mould, p: CavePlace, zero: number, flock: (m: Mould, seed: number) => void): Generator<void, Parts & { middle: [number, number] }> {
   const { cave } = p, { form } = cave;
-  yield* cave.ready(); yield* need(p.layout);
+  yield* cave.ready();
   const g = cave.ground(), side = p.mirror ? -1 : 1, c = Math.cos(p.turn), s = Math.sin(p.turn), up = (x: number, z: number): number => cave.base(x, z) - zero;
   m.ground = (x, z) => between(g.on, x, z) + up(x, z);
   const from = new Float64Array(3), q = blank();
@@ -37,16 +38,18 @@ export function* raiseCave(m: Mould, p: CavePlace, zero: number, flock: (m: Moul
       const wx = c * from[0] * side - s * from[2], wz = s * from[0] * side + c * from[2], deep = form.hollow(x, y, z) < 0.6 ? smooth(1.0, 5.0, between(g.depth, x, z)) * (1 - smooth(0.12, 0.40, light)) : 0;
       q.x = x; q.y = y + up(x, z); q.z = z; q.nx = nx; q.ny = ny; q.nz = nz; q.shade = kept(light); q.worn = wx * 0.5 + 0.5; m.age = wz * 0.5 + 0.5;
       m.put(q, ROCK, [form.beds(x, y, z), deep, WHOLE, y - between(g.on, x, z)]);
-      if (k % 60 === 59) yield;
+      if (late()) yield* rest();
     }
     return first;
   }
-  function* faces(first: number, of: Uint16Array): Generator<void> { for (let k = 0; k < of.length; k += 3) { m.tri(first + of[k], first + of[k + 1], first + of[k + 2]); if (k % 12000 === 11997) yield; } yield; }
+  function* faces(first: number, of: Uint16Array): Generator<void> { for (let k = 0; k < of.length; k += 3) { m.tri(first + of[k], first + of[k + 1], first + of[k + 2]); if ((k & 255) === 255 && late()) yield* rest(); } }
 
   const rough = yield* cut(cave, true);
   yield* faces(yield* lay(rough), rough.outer);
   const birds = m.corners;
   m.sheet = 0; flock(m, p.seed);
+  m.first = { points: m.points, corners: m.corners }; // (from afar that will do until all of it is there)
+  yield* need(p.layout);
   const near = m.corners, skin = yield* cut(cave), first = yield* lay(skin);
   yield* faces(first, skin.outer);
   yield* cairn(m, p, up);
@@ -77,12 +80,12 @@ function* floor(m: Mould, cave: Cave, up: (x: number, z: number) => number): Gen
   for (let j = step; j < SIDE - step; j += step) {
     for (let i = step; i < SIDE - step; i += step) {
       const o = j * SIDE + i;
+      if (late()) yield* rest();
       if (!there(o) && !there(o + step) && !there(o + step * SIDE) && !there(o + step * SIDE + step)) continue;
       if ([o, o + step, o + step * SIDE, o + step * SIDE + step].some((k) => g.floor[k] !== g.floor[k])) continue;
       const a = id(i, j), b = id(i + step, j), c = id(i, j + step), d = id(i + step, j + step);
       m.tri(a, c, b); m.tri(b, c, d);
     }
-    if (j % 6 === 0) yield;
   }
 }
 
@@ -95,13 +98,14 @@ function* lit(m: Mould, p: CavePlace, g: ReturnType<Cave["ground"]>, from: numbe
   for (let k = from; k < m.points; k++) {
     const [x, y, z] = m.own(k), a = m.normal[k * 4] / 127, b = m.normal[k * 4 + 1] / 127, d = m.normal[k * 4 + 2] / 127;
     m.how[k * 4 + 1] = 255 * kept(g.light.at(x, y - up(x, z), z, (c * a + s * d) * side, b, c * d - s * a) * m.how[k * 4 + 1] / 255);
-    if (k % 80 === 79) yield;
+    if ((k & 3) === 3 && late()) yield* rest();
   }
 }
 
 /** Stones that somebody has carried up and piled above the mouth, against the sky, long ago: some have rolled off since. */
 function* cairn(m: Mould, p: CavePlace, up: (x: number, z: number) => number): Generator<void> {
   const { form } = p.cave, [cx, cz] = form.cairn, dice = (n: number): number => rand2(n, 3, Math.floor(p.seed * 9973));
+  yield* rest();
   const top = (x: number, z: number): number => { let y = form.top + 2; while (y > 2 && form.rock(x, y, z) > 0) y -= 0.03; return y; };
   const y = Math.min(top(cx, cz), top(cx + 0.4, cz), top(cx - 0.4, cz)), one = (n: number, x: number, high: number, z: number, a: number, b: number): void => stone(m, x, high + up(cx, cz), z, a, b, a * (0.7 + 0.25 * dice(n + 80)), dice(n + 100) * 6.28, n * 17 + Math.floor(p.seed * 500));
   m.age = 0.5;
@@ -110,7 +114,7 @@ function* cairn(m: Mould, p: CavePlace, up: (x: number, z: number) => number): G
     const under = ring === 5 ? top(x, z) : y;
     if (under < y - 0.6) continue; // (that one has gone over the edge)
     one(n, x, under + high, z, big, ring === 4 ? big * 1.6 : big * (0.55 + 0.25 * dice(n + 40)));
-    yield;
+    if (late()) yield* rest();
   }
 }
 /** A loose stone, worn round: half its size, how it is turned. `within`: the light in the cave is still to come. */

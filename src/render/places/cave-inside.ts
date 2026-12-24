@@ -75,9 +75,9 @@ void main() {
     // lamp, and farther in turns into the sand on the floor of the cave, which is drawn with the stone.
     vec3 N = normalize(vNormal), sand = caveSand(uSkins, vPos.xz, vOn.z, dist, N);
     float day = vOn.x * vOn.x * vOn.x, own = vOn.y;
-    float free = reaches(vPos); vec3 sun = uSunLight * free * sunIn(vPos, N, 0.02) * untold(vPos, day) * shaded(vPos), sky = around(N, 1.0), bare = sun * rough(N, V), lamp = torch(vPos, N) + glow(vPos, N) * own;
+    float free = reaches(vPos); vec3 sun = uSunLight * free * sunIn(vPos, N, 0.02) * untold(vPos, day) * shaded(vPos), sky = around(N, 1.0), bare = sun * rough(N, V), lamp = torch(vPos, N) + (glow(vPos, N) + room(vPos)) * own;
     float left_ = dot(bare + sky * day, vec3(1.0)) / max(dot(bare + sky, vec3(1.0)), 1e-6);
-    oColour = vec4(sand * (own * (bare + (sky + uSunLight * vec3(1.0, 0.80, 0.58) * free * 0.24) * day) + lamp), 1.0 - (1.0 - own) * left_) * smoothstep(${SEEN.toFixed(1)}, ${(SEEN * 0.7).toFixed(1)}, dist);
+    oColour = vec4(sand * (own * (bare + (sky + uSunLight * vec3(1.0, 0.80, 0.58) * free * 0.24) * day) * stormShade(vPos, uEye) + lamp), 1.0 - (1.0 - own) * left_) * smoothstep(${SEEN.toFixed(1)}, ${(SEEN * 0.7).toFixed(1)}, dist);
   } else if (vKind < 1.5) {
     float x = 1.0 - vOn.x * vOn.x, along = vOn.y;
     // Thicker here and thinner there, as smoke is.

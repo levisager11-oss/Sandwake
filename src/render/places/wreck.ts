@@ -182,7 +182,7 @@ export function* lay(m: Mould, p: Puppet, craft: keyof typeof BODIES, piece: Pie
   });
   yield;
   // Cloth is held by its arm and by the ribs on both sides, as far as they are there.
-  m.prune(from, skin.getAttribute("position").count, (k) => {
+  yield* m.prune(from, skin.getAttribute("position").count, (k) => {
     const s = seamAt(p, k, seam);
     if (s.part !== "panel") return s.v < 0.05 || (s.part === "front" && s.v > 0.95);
     return s.v < 0.03 || (s.u < 0.03 && s.v < (piece.rib?.(s.side, s.p) ?? 1)) || (s.u > 0.97 && s.v < (piece.rib?.(s.side, s.p + 1) ?? 1));

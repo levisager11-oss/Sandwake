@@ -22,7 +22,7 @@ const FAR = 14500, NEAR = 6500;
 /** How far beside a rock its shadow's edge is still told (radians): more than the light moves from one look to the next. */
 const SIDE = 0.07;
 /** From here on the sand that lies against a crashed courier is there (m): long before one can make it out. */
-const BLOWN = 3600;
+const BLOWN = 3600, SCRAPED = 900;
 
 export const BLOCKERS_GLSL = /* glsl */`
 uniform sampler2D uRocksA, uRocksB, uRocksNow; // one for each direction of the light, and the newest of them
@@ -301,7 +301,9 @@ export function createBlockers(): Blockers {
       out.set([x, z, r, 0], g * 4); out.set([first, row, 0], (WIDE + g++) * 4);
     };
     put(goals);
-    for (const p of sites) put(p.heaps);
+    for (const p of sites) if (p.kind !== "fallen") put(p.heaps);
+    // (All of today's wrecks share one group: there are not many to spare.)
+    put(sites.flatMap((p) => p.kind === "fallen" ? p.heaps : []));
     for (const is of near.values()) if (is.wreck) { if (far(is.x, is.z) < NEAR) put([is.wreck]); } else put(far(is.x, is.z) < NEAR ? is.rocks : is.rocks.filter((k) => k.kind === "cliff"));
     for (const k of lie) if (!now.has(k)) { const m = "bones" in k ? moundOf(k) : k; moved.push([m.x, m.z, "swept" in k ? k.swept : rampsOf(k).swept]); }
     lie = now;
@@ -319,7 +321,7 @@ export function createBlockers(): Blockers {
       px = x; pz = z;
       if (now.length !== goals.length || now.some((k, i) => k !== goals[i])) { goals = [...now]; dirty = true; }
       // Places are worked out by whoever shows them; what is known of them is asked for a few times a second.
-      if (all || beat++ % 12 === 0) { const known = placesNear(x, z, BLOWN, true); if (known.length !== sites.length || known.some((p) => !sites.includes(p))) { sites = known; dirty = true; } }
+      if (all || beat++ % 12 === 0) { const known = placesNear(x, z, BLOWN, true).filter((p) => p.kind !== "fallen" || Math.hypot(p.x - x, p.z - z) < SCRAPED); if (known.length !== sites.length || known.some((p) => !sites.includes(p))) { sites = known; dirty = true; } }
       const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
       if (i !== atI || j !== atJ) {
         atI = i; atJ = j; dirty = true;

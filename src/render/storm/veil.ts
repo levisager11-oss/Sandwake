@@ -28,6 +28,7 @@ uniform vec4 uWay; // heading (x, z), and the direction along the wall
 uniform float uShaded, uShift, uPixel, uNight, uDirect, uMost;
 uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uStride; uniform float uFine, uNearly, uRacing;
 uniform float uStormThin;
+uniform float uStill; // so far before the eye the air is still: indoors (m)
 uniform vec4 uFlash; // where lightning glows in the cloud, and how much
 layout(location = 0) out vec4 oLight;
 layout(location = 1) out vec4 oPlace;
@@ -153,7 +154,7 @@ void main() {
     }
     full = full * full * (3.0 - 2.0 * full);
     stand = smoothstep(-0.17, 0.13, stand);
-    float thick = max(max(full, fine), hug * 0.5), much = min(bite, end - t);
+    float thick = max(max(full, fine), hug * 0.5), much = max(min(t + bite, end) - max(t, uStill), 0.0);
     if (thick > 0.004) {
       float gone = exp(-thick * uStormThin * uStormThin * (1.0 + 0.5 * smoothstep(10.0, 90.0, deep)) * ${THICK.toFixed(5)} * much), w = T * (1.0 - gone);
       if (first < 0.0) first = t;

@@ -6,6 +6,7 @@
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Frustum, GLSL3, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferGeometry, Matrix4, Mesh, ShaderMaterial, Sphere, Vector2, type IUniform, type PerspectiveCamera, type WebGLRenderer } from "three";
 import { boulder, stone, tree, type Shape } from "./forms";
 import { markMaterial, markShape } from "./marks";
+import { placesNear } from "../../world/places";
 import { fillPatch, KINDS, newPatch, PATCH, RUINS, ruinIn, STRIDE, type Kind, type Patch, type Ruin } from "./place";
 import { INDEX_MOST, newHeap, POINTS_MOST, raise, settle, type Heap } from "./ruins";
 import { twigPictures } from "./shrub";
@@ -61,6 +62,14 @@ function sheets(): InstancedBufferGeometry {
   g.setAttribute("aRead", new BufferAttribute(new Float32Array(read), 2));
   g.setIndex(index);
   return g;
+}
+
+/** Nothing grows or lies where a cave stands, neither in its rooms nor in its walls. (Places are known long before anybody is so near.) */
+function clear(p: Patch): void {
+  for (const c of placesNear((p.i + 0.5) * PATCH, (p.j + 0.5) * PATCH, PATCH * 0.71 + 24, true)) if (c.kind === "cave") for (const kind of KINDS) {
+    const d = p.data[kind];
+    for (let n = p.count[kind] - 1; n >= 0; n--) if (Math.hypot(d[n * STRIDE] - c.x, d[n * STRIDE + 2] - c.z) < 24) { const last = --p.count[kind]; d.copyWithin(n * STRIDE, last * STRIDE, (last + 1) * STRIDE); }
+  }
 }
 
 /** Takes the sand's own uniforms, so light, air and the ground's maps are the same for both. The shadow of
@@ -126,6 +135,7 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
     }
     if (!best) return false;
     fillPatch(best, bi, bj);
+    clear(best);
     return true;
   }
 

@@ -170,4 +170,13 @@ changed with a word.
     close quickly outside, so the way out is a white hole for a moment.
   - *Inside one is out of the storm*, on foot. The aircraft outside is not: it still wants its ropes.
   - *Caves and the giant stop an aircraft* as rock does; through the gap of the giant one can fly.
-  - *Building them costs no smoothness:* in a flight past fifteen of them it took nothing in half of all pictures and never more than 2.9 ms.
+  - *Building them has to stay out of the way:* it goes in steps of about 0.6 ms, by the clock, and time one step overdraws is taken off the next
+    pictures. (The first caves took single steps of 10 to 20 ms. A measurement had missed that: its aircraft had set down after a kilometre.)
+- **Step 6, the way to 1.0:**
+  - *Each way on the title shows its own place:* choosing the school or the day travels there behind a veil of sand; everything is built when it falls.
+    Up and down on the keyboard go from way to way, as left and right go from aircraft to aircraft.
+  - *The school* lies round one haven, Yshel: a wide slalom between fifteen needles, a column of warm air, level sand. The teacher draws a thin
+    thread behind it, or one would lose it against the rock. It flies slower the farther one is behind, circles when one is far off, and comes to whoever is lost.
+    After a crash one is behind it again, nobody says a word about it. Every lesson was flown to its end by a pupil in the tests: 15 to 80 seconds.
+  - *In the lesson about warm air* it rises from farther round than elsewhere: a beginner's circles are wider than any column.
+  - *The first start* asks one question. After a crash before the first landing the school is offered once more, as a button beside "Other aircraft".

@@ -19,7 +19,8 @@ export interface Trails {
   dispose(): void;
 }
 
-export function createTrails(light: Light): Trails {
+/** `always`: drawn at least so strongly the whole time, close behind the body: the way somebody has flown, for whoever follows. */
+export function createTrails(light: Light, always = 0): Trails {
   const geo = new BufferGeometry(), count = DRAWN * 2 * 2;
   const place = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage), along = new BufferAttribute(new Float32Array(count * 3), 3).setUsage(DynamicDrawUsage), look = new BufferAttribute(new Float32Array(count * 2), 2).setUsage(DynamicDrawUsage);
   geo.setAttribute("position", place); geo.setAttribute("aAlong", along); geo.setAttribute("aLook", look);
@@ -72,9 +73,10 @@ export function createTrails(light: Light): Trails {
       last = t;
       pull += (Math.abs(f.load) - pull) * (1 - Math.exp(-dt / 0.35));
       strong = f.crashed || f.onSand ? 0 : wide * smooth(1.45, 2.5, pull) * smooth(24, 40, speed) * Math.max(smooth(0.35, 0.8, Math.abs(Math.sin(f.roll))), smooth(46, 60, speed)) * (1 - 0.85 * f.power);
+      if (always && !f.crashed && !f.onSand) strong = Math.max(strong, always);
       const was = (head + POINTS - 1) % POINTS;
       for (let w = 0; w < 2; w++) {
-        at.copy(w ? tips.right : tips.left).applyMatrix4(body.matrixWorld);
+        at.copy(w ? tips.right : tips.left).multiplyScalar(always ? 0.24 : 1).applyMatrix4(body.matrixWorld);
         const x = at.x + origin.x, z = at.z + origin.z, k = w * POINTS + head;
         px[k] = x; py[k] = at.y; pz[k] = z; born[k] = t; force[k] = strong;
       }

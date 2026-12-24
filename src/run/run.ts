@@ -49,6 +49,8 @@ export interface Run {
   rules: Rules;
   /** How much of the storm is left: 1 as it comes, less while it thins out over somebody who has let it roll over; and seconds of calm still to come once it is gone. */
   thin: number; calm: number;
+  /** Nothing ends it and nothing counts: the flying school and free flight. And whether there is a storm at all. */
+  free: boolean; storms: boolean;
   /** Harm taken in the last step, for what is on board. */
   harm: number;
   /** What broke it in the end was a raider's dart, not the storm. */
@@ -88,7 +90,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false,
+    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false,
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
@@ -104,7 +106,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
           const g = 3.2 * (rules.rough - 1);
           o.x += g * noise(x / 130 + t * 0.21, z / 130, 91); o.y += g * 0.9 * noise(x / 90, z / 90 - t * 0.24, 92); o.z += g * noise(z / 130, x / 130 - t * 0.19, 93);
         }
-        if (run.calm <= 0 && run.thin > 0.3) stormWind(storm, before(storm, x, y, z, t), x, y, z, t, o, rules.surf);
+        if (run.storms && run.calm <= 0 && run.thin > 0.3) stormWind(storm, before(storm, x, y, z, t), x, y, z, t, o, rules.surf);
         return o;
       },
     },
@@ -131,6 +133,8 @@ function islandsAt(x: number, z: number): typeof here {
   return here;
 }
 
+/** Where nothing ends a flight the hull is never worse than this: it still shows what has happened to it. */
+const HOLDS_ON = 0.3;
 const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999, side: 0 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
@@ -172,6 +176,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     if (e.hard > 6 * f.spec.sturdy) { run.hull -= (e.hard - 6 * f.spec.sturdy) * 0.05 / tough; spoil(run.score); }
     if (e.hard > 2.5) run.harm += (e.hard - 2.5) * 0.06;
   }
+  if (run.free) { run.hull = Math.max(run.hull, HOLDS_ON); return; }
   if (f.crashed) run.end = "crashed";
   else if (run.hull <= 0) { run.hull = 0; lose(run, f); }
   else if (home && f.onSand && f.rest > 0.35) {
@@ -199,6 +204,7 @@ export function standStep(run: Run, f: Flight, at: { x: number; y: number; z: nu
 /** The storm comes on, or it is calm for a while and then another one rises. Gives back how deep the aircraft is in it. */
 function weather(run: Run, f: Flight, at: { x: number; y: number; z: number }, pace: number, dt: number): number {
   const { storm } = run;
+  if (!run.storms) { run.ahead = 1e9; run.inside = 0; return 0; }
   if (run.calm > 0) {
     run.ahead = 1e9; run.inside = 0;
     if ((run.calm -= dt) <= 0) nextStorm(run, f);
@@ -212,6 +218,7 @@ function weather(run: Run, f: Flight, at: { x: number; y: number; z: number }, p
 export function gnaw(run: Run, f: Flight, much: number): void {
   if (run.end || much <= 0) return;
   run.hull -= much / (run.rules.tough * f.spec.sturdy); run.harm += much;
+  if (run.free) run.hull = Math.max(run.hull, HOLDS_ON);
   if (run.hull <= 0) { run.hull = 0; lose(run, f); }
 }
 /** Another storm in place of the one that has moved on: well behind, and a little faster than that. */

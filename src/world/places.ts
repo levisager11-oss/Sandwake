@@ -1,15 +1,17 @@
 // What lies out there for whoever lands and climbs out. Always the same, like the rocks. Every kind of place stands in
 // the same net and has one line in KINDS.
 import type { Craft } from "../flight/spec";
-import { CAVES, raiseCave } from "./caves";
+import type { Fallen } from "../net/fallen";
+import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
+import { raiseFallen, REACH as FALLEN } from "./fallen";
 import { raiseGiant, REACH } from "./giant";
 import { havensNear, lookAhead as havensAhead } from "./havens";
 import { rand2 } from "./noise";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave";
+export type PlaceKind = "courier" | "giant" | "cave" | "fallen";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -64,11 +66,11 @@ interface Kind {
 /** The first one whose turn it is in a square and that finds room there has it. */
 const KINDS: readonly Kind[] = [
   { kind: "giant", often: 6, turn: 0, layouts: 1, reach: REACH, level: { r: 50, slope: 0.09, off: 2.2 }, land: 112, raise: raiseGiant },
-  { kind: "cave", often: 5, turn: 2, layouts: CAVES.length, reach: 34, level: { r: 20, slope: 0.11, off: 1.0 }, land: 88, raise: raiseCave },
+  { kind: "cave", often: 5, turn: 2, layouts: CAVES.length, reach: 34, level: { r: 20, slope: 0.11, off: 1.0 }, land: 88, raise: layCave },
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -153,18 +155,66 @@ function squares(x: number, z: number, far: number, each: (i: number, j: number)
 /** Works for at most about `ms` on the places within `far` of here that are not known yet, the nearest first. True when all are. */
 export function lookAhead(x: number, z: number, far: number, ms: number): boolean {
   const until = performance.now() + ms;
-  do {
-    if (!begun) {
-      let least = Infinity, key = "", at: [number, number] | null = null;
-      squares(x, z, far, (i, j) => { const d = Math.hypot((i + 0.5 + (j & 1) * 0.5) * NET - x, (j + 0.5) * NET - z), k = i + "," + j; if (d < least && !kept.has(k)) { least = d; key = k; at = [i, j]; } });
-      if (!at) return true;
-      begun = { key, work: build(at[0], at[1]) };
-    }
-    const r = begun.work.next();
-    if (r.done) { keep(begun.key, r.value); begun = null; }
-  } while (performance.now() < until);
+  do if (!lookOn(x, z, far) && !layOn(x, z, far)) return true; while (performance.now() < until);
   return false;
 }
+/** One small step on those of the net. False if all are known. */
+function lookOn(x: number, z: number, far: number): boolean {
+  if (!begun) {
+    let least = Infinity, key = "", at: [number, number] | null = null;
+    squares(x, z, far, (i, j) => { const d = Math.hypot((i + 0.5 + (j & 1) * 0.5) * NET - x, (j + 0.5) * NET - z), k = i + "," + j; if (d < least && !kept.has(k)) { least = d; key = k; at = [i, j]; } });
+    if (!at) return false;
+    begun = { key, work: build(at[0], at[1]) };
+  }
+  const r = begun.work.next();
+  if (r.done) { keep(begun.key, r.value); begun = null; }
+  return true;
+}
+
+/** Who came down today: where, and the wreck, once it has been laid down (null: there was no room for it). */
+interface Down { site: Fallen; place?: Place | null }
+let came: Down[] = [], down: Place[] = [], laying: { of: Down; work: Generator<undefined, Place | null> } | null = null;
+/** From now on these lie in the desert beside all else, and no others; null: none. Each is laid down by `lookAhead` when somebody comes near. Those that lie there already stay as they are. */
+export function fallenHere(list: readonly Fallen[] | null): void {
+  const same = (a: Fallen, b: Fallen): boolean => a.x === b.x && a.z === b.z && a.craft === b.craft && a.name === b.name;
+  came = (list ?? []).map((site) => came.find((o) => same(o.site, site)) ?? { site });
+  down = came.flatMap((o) => o.place ? [o.place] : []);
+  if (laying && !came.includes(laying.of)) laying = null;
+}
+/** One small step on the nearest of them. False if all lie there. */
+function layOn(x: number, z: number, far: number): boolean {
+  if (!laying) {
+    let least = far, of: Down | null = null;
+    for (const o of came) if (o.place === undefined) { const d = Math.hypot(o.site.x - x, o.site.z - z); if (d <= least) { least = d; of = o; } }
+    if (!of) return false;
+    laying = { of, work: lay(of.site) };
+  }
+  const r = laying.work.next();
+  if (r.done) { laying.of.place = r.value; if (r.value) down.push(r.value); laying = null; }
+  return true;
+}
+/** So far from where somebody came down their wreck may lie, if there is no room for it (m); and so far from a haven's table it does at least. */
+const ASIDE = 150, TABLE = 190;
+function* lay(site: Fallen): Generator<undefined, Place | null> {
+  // (What else lies there has to be known first: nobody lies in the giant into which they flew.)
+  while (lookOn(site.x, site.z, ASIDE + 120)) yield;
+  let best: { x: number; z: number; bad: number } | null = null;
+  for (let k = 0; k < 40 && (best?.bad ?? 1) > 0.8; k++) {
+    const a = k * 2.4, r = ASIDE * Math.sqrt(k / 39), x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r;
+    yield;
+    level(x, z, 7, flat);
+    if (flat.slope > 0.24 || flat.off > 0.8) continue;
+    const bad = flat.slope * 3 + flat.off + r * 0.012;
+    if (best && bad > best.bad) continue;
+    yield;
+    if (nearest(x, sand(x, z) + 2, z, stone).d < 14 || havensNear(x, z, TABLE).length || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
+    best = { x, z, bad };
+  }
+  yield;
+  return best && raiseFallen(site, best.x, best.z, sand);
+}
+const stone: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
+
 /** Something a storm has blown free: it lies there from then on, beside what the net holds. The last few are remembered. */
 const bared: Place[] = [];
 /** The storm lays a courier bare, between 110 and 240 m from here, where the ground allows it; in small steps. `luck`: 0 to 1, another one each time. Null if there is no room for it. */
@@ -194,8 +244,10 @@ function islandsAbout(x: number, z: number): boolean {
 /** All places within `far` metres, the nearest first. `known`: only those that have been worked out already, which costs nothing. */
 export function placesNear(x: number, z: number, far: number, known = false): Place[] {
   const out: Place[] = [];
+  if (!known) while (layOn(x, z, far + ASIDE)) { /* until all of them lie there */ }
   squares(x, z, far, (i, j) => { const p = known ? kept.get(i + "," + j) : placeIn(i, j); if (p && Math.hypot(p.x - x, p.z - z) <= far) out.push(p); });
   for (const p of bared) if (Math.hypot(p.x - x, p.z - z) <= far) out.push(p);
+  for (const p of down) if (Math.hypot(p.x - x, p.z - z) <= far) out.push(p);
   return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
 }
 
@@ -227,5 +279,6 @@ export function moundAt(x: number, z: number): number {
   // (No place lies so near the edge of its square that its sand would reach into the next one.)
   let up = here && Math.abs(x - here.x) < far && Math.abs(z - here.z) < far ? here.mound(x, z) : 0;
   for (const p of bared) if (Math.abs(x - p.x) < 16 && Math.abs(z - p.z) < 16) up = Math.max(up, p.mound(x, z));
+  for (const p of down) if (Math.abs(x - p.x) < FALLEN && Math.abs(z - p.z) < FALLEN) up = Math.max(up, p.mound(x, z));
   return up;
 }

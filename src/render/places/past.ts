@@ -47,7 +47,10 @@ void main() {
   vPos = (modelMatrix * vec4(aAt, 1.0)).xyz; vOn = aOn;
   // As if it lay a hand higher, but only for what hides it: the sand is drawn a little otherwise than it is worked out
   // here, more so far away. (What stands here is drawn after it.)
-  float d = distance(vPos, uEye), lift = (0.20 + 0.0016 * d) / max(uEye.y - vPos.y, 0.6);
+  float d = distance(vPos, uEye);
+  // (And a few centimetres really higher: its net cuts off the crests of the sand, and a bright line would be left along them.)
+  vPos.y += min(0.02 + 0.010 * d, 0.12);
+  float lift = (0.20 + 0.0016 * d) / max(uEye.y - vPos.y, 0.6);
   gl_Position = projectionMatrix * viewMatrix * vec4(mix(vPos, uEye, min(lift, 0.18)), 1.0);
 }
 `;

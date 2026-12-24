@@ -10,7 +10,7 @@ import { plates, tatters, type Piece, type Seam } from "./wreck";
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** A ragged way round a hull where it broke: metres past z, more at some places than at others. */
 const jag = (a: number, seed: number): number => 0.22 * Math.sin(a * 2 + seed * 9) + 0.13 * Math.sin(a * 5 + seed * 31) + 0.07 * Math.sin(a * 11 + seed * 57);
-const ends = (from: number, to: number, seed: number) => (z: number, a: number): number => Math.min(from > -50 ? z - from - jag(a, seed) : WHOLE, to < 50 ? to - z + jag(a, seed + 1) : WHOLE);
+export const ends = (from: number, to: number, seed: number) => (z: number, a: number): number => Math.min(from > -50 ? z - from - jag(a, seed) : WHOLE, to < 50 ? to - z + jag(a, seed + 1) : WHOLE);
 /** Bends the hull downwards behind (or before) a place: its back is broken there. */
 const sagAt = (z0: number, by: number, over: number) => (p: Point): void => {
   const t = clamp((p.z - z0) / over, 0, 1), a = by * t * t * (3 - 2 * t);

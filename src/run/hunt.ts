@@ -1,6 +1,7 @@
 // One raider: what it knows, what it wants, and how it holds the stick for it. It flies like everybody else, with
 // wings that have to carry it and rock it can run into; nothing here moves it by hand.
 import { step, type Flight } from "../flight/flight";
+import { guide, turnTo } from "../flight/guide";
 import { touchRock, type Touch } from "../flight/solids";
 import { GRAVITY, sizeOf, wider } from "../flight/spec";
 import { height } from "../world/dunes";
@@ -65,7 +66,6 @@ const LOOK = 0.2, GUESS = 3.8;
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, touch: Touch = { harm: 0, near: 999, side: 0 };
 
 /** From how far off somebody is noticed at all (m): over open sand like a bird in the sky; low over the dunes or along a
@@ -132,17 +132,7 @@ function flyTo(h: Hunter, x: number, y: number, z: number, speed: number): void 
   steer(h, Math.atan2(dx, -dz), Math.min(0.5, Math.atan2(Math.max(y, h.floor) - e.y, Math.max(20, Math.hypot(dx, dz)))), speed);
 }
 /** Towards a direction, along a path that climbs or falls so steeply (radians); never into the sand it will be over. */
-function steer(h: Hunter, to: number, slope: number, speed: number): void {
-  const e = h.f, c = h.hands, v = Math.max(12, Math.hypot(e.vx, e.vy, e.vz)), path = Math.asin(clamp(e.vy / v, -1, 1)), low = e.y - h.floor;
-  c.x = h.dodge ? h.dodge : clamp(turnTo(e.heading, to) * 1.9 - e.headingRate * 0.7, -1, 1);
-  const rise = clamp(low < 0 ? Math.max(slope, 0.35) : slope, low < 15 ? -0.08 : low < 60 ? -0.35 : -1.05, 1.05);
-  // Fast, the nose wants up by itself, slow it wants down, and beating lifts it: a pilot knows that.
-  const { calmNose, calmFrom, calmTo, maxUp, maxDown } = e.spec, trim = (calmNose - clamp((calmFrom - v) * 0.012, 0, 0.3) + clamp((v - calmTo) * 0.0135, 0, 0.45)) * (1 - 0.6 * e.power) + 0.24 * e.power, nose = rise - trim + (rise - path) * 0.9;
-  c.y = clamp(nose / (nose > 0 ? maxUp : maxDown), -1, 1);
-  // It stoops with folded wings when there is height for it, and beats when it is slow or has to climb.
-  c.fold = rise < -0.4 && low > 90 && v < speed + 26 ? 1 : 0;
-  c.beat = !c.fold && !e.seized && e.strain < 0.9 && (v < speed || rise > 0.12 && v < speed + 8) ? 1 : 0;
-}
+const steer = (h: Hunter, to: number, slope: number, speed: number): void => guide(h.f, h.hands, h.f.y - h.floor, to, slope, speed, h.dodge);
 
 /** One step of a raider: what it is up to, its hands, and its flight. True when it lets go of a dart. */
 export function hunt(raid: Raid, h: Hunter, run: Run, f: Flight, dt: number): boolean {

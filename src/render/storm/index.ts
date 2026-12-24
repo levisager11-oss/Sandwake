@@ -40,7 +40,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 
 export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }: { level?: 0 | 1 | 2 | 3 } = {}): Storming {
   const front = createFront(), volume = createVolume(), flashAt = new Vector4();
-  const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt }, uStormThin: stormUniforms.uStormThin };
+  const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt }, uStormThin: stormUniforms.uStormThin, uStill: { value: 0 } };
   const veil = createVeil(uniforms, own, volume, level), race = createRace(uniforms, level), group = new Group();
   veil.after = race.draw;
   const heading = { x: 0, z: -1 }, flash: Flash = { strong: 0, aside: 0, high: 0 };
@@ -50,11 +50,11 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
   return {
     group, veil,
     get gloom() { return gloom; }, get sun() { return sun; }, get flash() { return stormUniforms.uStorm.value.w > 0 ? flash.strong : 0; },
-    update(storm: Storm | null, _ahead, _inside, x, y, z, origin, t, dt, thin = 1) {
+    update(storm: Storm | null, _ahead, _inside, x, y, z, origin, t, dt, thin = 1, indoors = 0) {
       const air = stormUniforms.uStorm.value;
       veil.active = false;
       if (!storm) { air.w = 0; stormUniforms.uStormGlow.value.w = 0; stormUniforms.uStormSky.value = 1; gloom = 0; sun = 1; return; }
-      stormUniforms.uStormThin.value = thin;
+      stormUniforms.uStormThin.value = thin; own.uStill.value = 26 * indoors;
       heading.x = Math.sin(storm.heading); heading.z = -Math.cos(storm.heading);
       // All that follows is about the eye, which hangs a little behind the aircraft.
       const near = before(storm, x, y, z, t), e = 110;
@@ -85,7 +85,7 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
       now.x = origin.x; now.z = origin.z; now.ex = x; now.ez = z; now.t = t; now.most = front.most;
       veil.place(now);
       veil.active = near < FAR;
-      race.update(heading, x, y, z, t, dt, smooth(-10, -80, near) * thin);
+      race.update(heading, x, y, z, t, dt, smooth(-10, -80, near) * thin * (1 - indoors));
 
       const lamp = uniforms.uLamp.value as Vector3;
       const facing = -(lamp.x * heading.x + lamp.z * heading.z);

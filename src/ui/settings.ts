@@ -14,6 +14,8 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   inside: boolean;
   /** Has walked before: nobody has to say how. */
   walked: boolean;
+  /** The lessons of the flying school that are done, and whether one has been asked if one wants to learn. */
+  lessons: string[]; asked: boolean;
   /** For testing: a raider on every leg. */
   raiders: boolean }
 const KEY = "sandwake.settings.2";
@@ -21,7 +23,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, raiders: false,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, raiders: false,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -34,7 +36,8 @@ export function load(text: string | null = read()): Settings {
     s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.quality = Math.round(num(o.quality, -1, 3, -1)); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
     if (CRAFTS.includes(o.craft as Craft)) s.craft = o.craft!;
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0));
-    for (const k of ["invert", "calm", "sound", "learned", "landed", "inside", "walked", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
+    if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
+    for (const k of ["asked", "invert", "calm", "sound", "learned", "landed", "inside", "walked", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;
 }

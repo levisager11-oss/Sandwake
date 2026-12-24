@@ -7,10 +7,12 @@ import { LAMMER_KIT } from "./lammer";
 import type { Kit } from "./kit";
 import { makeCraft, type Craft, type CraftOptions } from "./model";
 import { RAIDER_KIT } from "./raider";
+import type { SailId } from "./sails";
 import { SHRIKE_KIT } from "./shrike";
 import { SWIFT_KIT } from "./swift";
 
 export type { Craft, CraftOptions } from "./model";
+export { SAILS, hasSail, type SailId } from "./sails";
 
 /** All there are models of: what one can fly, and what the raiders fly. */
 export type Model = Kind | "raider";
@@ -30,6 +32,17 @@ export function createCraft(kind: Model, options?: CraftOptions): Craft {
 }
 export const createHeron = (options?: CraftOptions): Craft => createCraft("heron", options);
 
+const picture = (): Promise<void> => new Promise((go) => { if (document.hidden) setTimeout(go, 30); else requestAnimationFrame(() => go()); });
+/** Does a piece of work over many pictures, `budget` milliseconds in each. Null when it was called off. */
+async function spread<T>(work: Generator<void, T>, budget: number, off: () => boolean): Promise<T | null> {
+  for (;;) {
+    await picture();
+    if (off()) { work.return(undefined as T); return null; }
+    const from = performance.now();
+    do { const step = work.next(); if (step.done) return step.value; } while (performance.now() - from < budget);
+  }
+}
+
 export interface Coming {
   /** The finished aircraft, its pictures already on the graphics card; or null when it was called off. */
   readonly ready: Promise<Craft | null>;
@@ -44,26 +57,29 @@ export interface Coming {
  */
 export function bringCraft(kind: Model, renderer: WebGLRenderer, options?: CraftOptions, budget = 4): Coming {
   let off = false;
-  const next = (): Promise<void> => new Promise((go) => { if (document.hidden) setTimeout(go, 30); else requestAnimationFrame(() => go()); });
   const work = async (): Promise<Craft | null> => {
-    const parts = makeCraft(KITS[kind], options);
-    let craft: Craft | null = null;
-    while (!craft) {
-      await next();
-      if (off) return null;
-      const from = performance.now();
-      do { const step = parts.next(); if (step.done) { craft = step.value; break; } } while (performance.now() - from < budget);
-    }
+    const craft = await spread(makeCraft(KITS[kind], options), budget, () => off);
+    if (!craft) return null;
     for (const t of craft.textures) {
-      await next();
+      await picture();
       if (off) { craft.dispose(); return null; }
       renderer.initTexture(t);
     }
-    await next();
+    await picture();
     if (off) { craft.dispose(); return null; }
     return craft;
   };
   return { ready: work(), cancel() { off = true; } };
+}
+
+/**
+ * Gives one that is there already another sail (null: the cloth it was built with), `budget` milliseconds of work in every
+ * picture. It keeps the old one until the new one is finished; `ready` says whether it was. Call off what is still being
+ * painted before you ask for another, and before you dispose of the aircraft.
+ */
+export function changeSail(craft: Craft, id: SailId | null, budget = 2): { readonly ready: Promise<boolean>; cancel(): void } {
+  let off = false;
+  return { ready: spread(craft.sail(id), budget, () => off).then(() => !off), cancel() { off = true; } };
 }
 
 /** How long each piece of the work takes (ms), for checks. */

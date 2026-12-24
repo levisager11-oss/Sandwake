@@ -8,6 +8,8 @@ import type { Frame } from "../craft/frame";
 export const HULL = 0, HARD = 1, CLOTH = 2, WOOD = 3, SAND = 4, GLASS = 5, MIRROR = 6, BIRD = 7;
 /** (8 and 9 are the caves'.) A round window, light in the dust with the grains in it, and the plates of the giant. */
 export const PANE = 10, SHAFT = 11, MOTE = 12, PLATE = 13;
+/** (14 is the caves'.) A plate with a name stamped into it. And a SHAFT with one of these sheets is not light but smoke, or a furrow in the sand. */
+export const NAMED = 15, SMOKE = 1, FURROW = 2;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
 /** The dark needs the finer steps. */
@@ -54,6 +56,8 @@ export class Mould {
   age = 0;
   /** Which quarter of the painted sheets the aircraft has, or which paint a plate (0 to 3); and see WITHIN. */
   sheet = 0;
+  /** Which half of the picture of names is this one's (see plaque.ts). */
+  tile = 0;
   private mirror = false; private c = 1; private s = 0;
   constructor(private readonly room = POINTS, private readonly most = CORNERS) {
     this.at = new Float32Array(room * 3); this.normal = new Int8Array(room * 4); this.on = new Float32Array(room * 4); this.how = new Uint8Array(room * 4); this.index = new Uint16Array(most);
@@ -140,12 +144,16 @@ export class Mould {
       if (i % (STEP * 6) === STEP * 6 - 3) yield;
     }
   }
-  /** Of what has just been taken, from corner `from` on: whatever hangs together with none of the points that are `fast` would hang in the air, and goes. */
-  prune(from: number, many: number, fast: (k: number) => boolean): void {
-    const { index, map, on } = this, up = new Map<number, number>(), root = (a: number): number => { let b = a; for (let c = up.get(b) ?? b; c !== b; c = up.get(b) ?? b) b = c; return b; }, whole = (a: number): boolean => on[a * 4 + 2] > 0.03;
-    for (let i = from; i < this.corners; i += 3) for (const [a, b] of [[index[i], index[i + 1]], [index[i + 1], index[i + 2]], [index[i + 2], index[i]]]) if (whole(a) && whole(b)) { const p = root(a), q = root(b); if (p !== q) up.set(p, q); }
-    const held = new Set<number>(); for (let k = 0; k < many; k++) if (map[k] >= 0 && fast(k)) held.add(root(map[k]));
-    for (let i = from; i < this.corners; i++) if (whole(index[i]) && !held.has(root(index[i]))) on[index[i] * 4 + 2] = -1;
+  /** Of what has just been taken, from corner `from` on: whatever hangs together with none of the points that are `fast` would hang in the air, and goes. In small steps. */
+  *prune(from: number, many: number, fast: (k: number) => boolean): Generator<void> {
+    const { index, map, on } = this, up = new Int32Array(this.points), held = new Uint8Array(this.points), whole = (a: number): boolean => on[a * 4 + 2] > 0.03;
+    for (let k = 0; k < up.length; k++) up[k] = k;
+    const root = (a: number): number => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; }, tie = (a: number, b: number): void => { if (whole(a) && whole(b)) up[root(a)] = root(b); };
+    for (let i = from; i < this.corners; i += 3) { const a = index[i], b = index[i + 1], c = index[i + 2]; tie(a, b); tie(b, c); tie(c, a); if ((i - from) % (STEP * 24) === STEP * 24 - 3) yield; }
+    yield;
+    for (let k = 0; k < many; k++) { if (map[k] >= 0 && fast(k)) held[root(map[k])] = 1; if (k % (STEP * 8) === STEP * 8 - 1) yield; }
+    yield;
+    for (let i = from; i < this.corners; i++) { const a = index[i]; if (whole(a) && !held[root(a)]) on[a * 4 + 2] = -1; if ((i - from) % (STEP * 24) === STEP * 24 - 1) yield; }
   }
   /** Points for each other as many as `f` gives: nu by nv pieces, normals from the neighbours. `f` fills the point. */
   net(nu: number, nv: number, what: number, f: (u: number, v: number, p: Point) => void): void {

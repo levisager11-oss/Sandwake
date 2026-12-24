@@ -42,6 +42,12 @@ export function* litter(m: Mould, name: string, seed: number): Generator<void> {
     for (let k = 0; k < 6; k++) things.push(shed(0.2 + 0.32 * k + (d(400 + k) - 0.5) * 2.4, 0.7 + 0.96 * k + d(410 + k), 0.35 + 0.45 * d(420 + k), 0.4 + 0.5 * d(430 + k), d(440 + k) * 6.28, 0.5 * (d(450 + k) - 0.5), 0.7 * (d(460 + k) - 0.5), 470 + k));
     things.push(...boards(-0.9, 3.6, 5, 480), cable(0.4, 0.3, 0.5, 1.6, 3.6, 0.014, 4), cable(-0.3, 0.35, 0.35, -1.6, 2.0, 0.010, 7, "rod"));
     small.push(() => goggles(m, on(1.2, -2.9, 0, 2.4)), () => spanner(m, on(1.1, 0.9, 0, 0.5)), () => flask(m, on(-1.5, 2.6, 0, 1.2)));
+  } else if (name === "slid" || name === "rolled") {
+    // All that it lost on its way lies along the furrow, the last of it close by.
+    const many = name === "slid" ? 5 : 7;
+    for (let k = 0; k < many; k++) { const far = 2.4 + (k + d(600 + k)) * 2.0; things.push(shed((d(610 + k) < 0.5 ? -1 : 1) * (0.9 + 1.5 * d(620 + k)), far, 0.25 + 0.35 * d(630 + k), 0.3 + 0.45 * d(640 + k), d(650 + k) * 6.28, 0.5 * (d(660 + k) - 0.5), 0.7 * (d(670 + k) - 0.5), 680 + k)); }
+    things.push(cable(0.35, 0.9, 0.5, 1.9, 3.6, 0.013, 9), cable(-0.4, 0.4, 0.45, -1.4, 2.9, 0.010, 11, "rod"));
+    small.push(() => goggles(m, on(1.3, 2.6, 0, 1.1)), () => spanner(m, on(-1.2, 3.3, 0, 2.2)));
   } else if (name === "back") {
     things.push(...boards(2.1, 1.9, 6, 500), shed(-2.6, -1.8, 0.8, 1.0, 0.9, 0.2, 0.3, 19), shed(2.7, -0.6, 0.6, 0.8, 2.6, -0.15, 0.4, 21));
     small.push(() => spanner(m, on(1.3, -1.4, 0, 1.9)), () => flask(m, on(-1.2, -2.7, 0, 0.4)));

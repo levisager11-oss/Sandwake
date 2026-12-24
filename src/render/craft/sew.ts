@@ -2,7 +2,7 @@
 //
 // Everything is drawn in metres of the stretched-out wing, so a seam lies where it would be sewn.
 import { CLOTH_SIZE, SWATCH, THREAD, type Piece, type Sheet } from "./sheet";
-import { TILE, deep, noiseTile, pen, stretch, textures, trace, type Painted, type Pen, type Sheets } from "./paint";
+import { TILE, deep, noiseLayers, pen, stretch, textures, trace, type Painted, type Pen, type Sheets } from "./paint";
 
 export type P = readonly [number, number];
 export const between = (a: P, b: P, t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
@@ -14,10 +14,16 @@ export function on(rib: readonly P[], v: number): [number, number] {
 /** A place between two ribs: u from the first to the second, v along them. */
 export const amid = (a: readonly P[], b: readonly P[], u: number, v: number): [number, number] => between(on(a, v), on(b, v), u);
 
-/** Sheets to paint on. Wear here: red is dust and bleach, green is oil and dirt, blue is dye. */
-export function clothSheets(share: number, ground: string, form = "rgb(128,205,255)"): Sheets {
-  const size = CLOTH_SIZE * share;
-  return { colour: pen(size, size, ground), form: pen(size, size, form), wear: pen(size, size, "#000") };
+/** Sheets to paint on, laid out one after the other. Wear here: red is dust and bleach, green is oil and dirt, blue is dye. */
+export function* layOut(share: number, ground: string, relief = "rgb(128,205,255)"): Generator<void, Sheets> {
+  const size = CLOTH_SIZE * share, sheets: Pen[] = [];
+  // (Looked at once, so that each is there before the next: see `settle`.)
+  for (const tone of [ground, relief, "#000"]) { const g = pen(size, size, tone); g.getImageData(0, 0, 1, 1); sheets.push(g); yield; }
+  return { colour: sheets[0], form: sheets[1], wear: sheets[2] };
+}
+export function clothSheets(share: number, ground: string, form?: string): Sheets {
+  const sheets = layOut(share, ground, form);
+  for (;;) { const step = sheets.next(); if (step.done) return step.value; }
 }
 const all = (s: Sheets): Pen[] => [s.colour, s.form, s.wear];
 
@@ -226,47 +232,51 @@ export interface Look {
   thin: number;
 }
 
+/** Rows of a full sheet that are finished in one step. */
+const ROWS = 16;
+
 /** Threads, streaks, dirt and dye over what was drawn, and out of it the finished textures. */
 export function* finishCloth(s: Sheets, share: number, smooth: number, look: Look): Generator<void, Painted> {
-  const size = CLOTH_SIZE * share;
-  const c = s.colour.getImageData(0, 0, size, size).data;
+  const size = CLOTH_SIZE * share, rows = ROWS / share;
+  const cloud = yield* noiseLayers(4, 32, 0.6, 5), grit = yield* noiseLayers(32, 128, 0.8, 6);
+  const c = new Uint8ClampedArray(size * size * 4), out = new Uint8Array(size * size * 4);
   yield;
-  const form = s.form.getImageData(0, 0, size, size).data;
-  yield;
-  const wear = s.wear.getImageData(0, 0, size, size).data;
-  yield;
-  const cloud = noiseTile(4, 32, 0.6, 5), grit = noiseTile(32, 128, 0.8, 6);
-  yield;
-  const height = new Float32Array(size * size), out = new Uint8Array(size * size * 4), M = TILE - 1, step = 1 / share;
+  const height = new Float32Array(size * size), M = TILE - 1, step = 1 / share;
   const runs = new Float32Array(size), wides = new Float32Array(size), warp = new Float32Array(size), weft = new Float32Array(size);
   const [dr, de, db] = look.dye, [ar, ae, ab] = look.tint, { bleach } = look, own = 1 - bleach;
-  for (let y = 0, i = 0; y < size; y++) {
-    if (y % 64 === 63) yield;
+  // What was drawn is looked at a strip at a time.
+  let form = c, wear = c;
+  for (let y = 0, i = 0, top = 0; y < size; y++) {
+    if (y % rows === 0) {
+      if (y) yield;
+      top = y * size * 4;
+      c.set(s.colour.getImageData(0, y, size, rows).data, top); form = s.form.getImageData(0, y, size, rows).data; wear = s.wear.getImageData(0, y, size, rows).data;
+    }
     const Y = y * step, row = (Y & M) * TILE;
     // Streaks run with the air, from front to back. Threads of uneven thickness run both ways.
     // What hardly changes from row to row is read for every fourth only.
     if (y % 4 === 0) { stretch(cloud, runs, Y / 8, 60, 2 * step); stretch(cloud, wides, Y / 4, 0, step / 4); stretch(grit, weft, Y / 26, 7, step * 0.8); }
     stretch(grit, warp, Y * 0.8, 0, step / 26);
     for (let x = 0; x < size; x++, i++) {
-      const k = i * 4, X = (x * step) & M;
+      const k = i * 4, q = k - top, X = (x * step) & M;
       const n = cloud[row + X], g = grit[row + X], run = runs[x], wide = wides[x];
-      let r = c[k], e = c[k + 1], b = c[k + 2], thin = form[k + 2] / 255 * look.thin, rough = form[k + 1];
+      let r = c[k], e = c[k + 1], b = c[k + 2], thin = form[q + 2] / 255 * look.thin, rough = form[q + 1];
       // Leather has no threads.
       const thread = rough > 150 ? (warp[x] + weft[x] - 1) * look.thread : 0;
       // Dye: faded to brown at its edge, deepest at the hem.
-      const blue = wear[k + 2];
+      const blue = wear[q + 2];
       if (blue > 0) {
         let d = blue / 255 + (n - 0.5) * 0.2 + (run - 0.5) * 0.34;
         d = d < 0.3 ? 0 : d > 0.86 ? 1 : (d - 0.3) / 0.56;
         if (d > 0) {
-          const fade = 0.8 + 0.4 * wide + 0.35 * thread, q = d * (0.86 + 0.14 * n);
+          const fade = 0.8 + 0.4 * wide + 0.35 * thread, much = d * (0.86 + 0.14 * n);
           const tr = r * dr * fade + ar, te = e * de * fade + ae, tb = b * db * fade + ab;
           const warm = 1 - Math.abs(d - 0.45) * 2, m = warm > 0 ? warm * 14 : 0;
-          r += (tr - r) * q + m; e += (te - e) * q + m * 0.4; b += (tb - b) * q - m * 0.5;
+          r += (tr - r) * much + m; e += (te - e) * much + m * 0.4; b += (tb - b) * much - m * 0.5;
           thin *= 1 - look.takes * d;
         }
       }
-      const oil = Math.min(1, wear[k + 1] / 255 * (0.5 + n)), dust = Math.min(1, wear[k] / 255 * (0.3 + 1.2 * run));
+      const oil = Math.min(1, wear[q + 1] / 255 * (0.5 + n)), dust = Math.min(1, wear[q] / 255 * (0.3 + 1.2 * run));
       const shade = (0.9 + 0.12 * wide + 0.07 * (n - 0.5) + 0.06 * (g - 0.5) + 0.08 * (run - 0.5) + 0.12 * thread) * (1 - 0.42 * oil);
       r *= shade; e *= shade * (1 - 0.06 * oil); b *= shade * (1 - 0.16 * oil);
       r += (212 - r) * dust * 0.45; e += (190 - e) * dust * 0.45; b += (152 - b) * dust * 0.45;
@@ -274,7 +284,7 @@ export function* finishCloth(s: Sheets, share: number, smooth: number, look: Loo
       const pale = (0.3 * r + 0.59 * e + 0.11 * b) * bleach;
       r = r * own + pale; e = e * own + pale; b = b * own + pale;
       c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b); c[k + 3] = 255;
-      height[i] = form[k] / 255 + (g - 0.5) * 0.03 + (n - 0.5) * 0.1 + thread * 0.085;
+      height[i] = form[q] / 255 + (g - 0.5) * 0.03 + (n - 0.5) * 0.1 + thread * 0.085;
       rough = rough * (0.94 + 0.12 * g) - 70 * oil + 30 * dust;
       out[k + 2] = rough > 255 ? 255 : rough < 72 ? 72 : rough;
       // (Oiled cloth lets more light through, not less, unless dirt has settled in it.)

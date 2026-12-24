@@ -17,9 +17,11 @@ import { createLife } from "./life";
 import { metalMaterial } from "./metal";
 import { createRest } from "./rest";
 import { NODES, createRig, solve } from "./rig";
+import type { SailId } from "./sails";
 import { castMaterial, castPlainly, within } from "./shadow";
+import { CLOTH_SIZE } from "./sheet";
 import { createSkin } from "./skin";
-import { alive, discard, makeStock, type Stock } from "./stock";
+import { SMOOTH, alive, discard, makeStock, type Stock } from "./stock";
 import { createLeg, createTail, feetOf, solveLeg, solveTail } from "./tail";
 
 export type { Kit, Ram } from "./kit";
@@ -54,6 +56,11 @@ export interface Craft extends AircraftModel {
   foot(left: 0 | 1, out: { x: number; y: number; z: number }): void;
   /** How hard a storm blows over it while it rests on the sand (m/s). Without one there is always a breeze. */
   gale(speed: number): void;
+  /**
+   * Paints another sail (null: the cloth it was built with) in small steps, out of sight; with the last one it is there. It uses the
+   * textures there are. Whoever changes their mind drops this one and starts another. What shares its paint with others keeps it.
+   */
+  sail(id: SailId | null): Generator<void>;
   /** A wing snaps at the wrist and hangs (1 the right one, -1 the left one); 0 makes it whole again. */
   broken?(side: -1 | 0 | 1): void;
 }
@@ -63,6 +70,8 @@ export interface CraftOptions {
   fine?: boolean;
   /** The level of quality, 0 to 3. */
   level?: number;
+  /** The sail it wears from the start. */
+  sail?: SailId | null;
 }
 
 /** Joints written straight into the texture the graphics card reads, without a tree of objects. */
@@ -79,7 +88,7 @@ export class Joints extends Skeleton {
 export function* makeCraft(kit: Kit, options: CraftOptions = {}): Generator<void, Craft> {
   let stock = alive.get(kit);
   if (!stock) {
-    stock = yield* makeStock(kit, !kit.common && (options.fine ?? true));
+    stock = yield* makeStock(kit, !kit.common && (options.fine ?? true), kit.common ? null : options.sail ?? null);
     // (Somebody else may have been quicker.)
     const other = alive.get(kit);
     if (other) { discard(stock); stock = other; } else if (kit.common) alive.set(kit, stock);
@@ -221,7 +230,17 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     limp.fold = p.fold * (1 - 0.7 * k) + 0.12 * k; limp.hand = p.hand * (1 - k); limp.billow = p.billow * (1 - k) + 0.35 * k * Math.sin(t * 13.3);
   }
 
+  // Two sheets of four megabytes in one picture would be too much: the relief, which hardly differs, follows the colour two pictures later.
+  let late = 0;
+  function* sail(id: SailId | null): Generator<void> {
+    if (kit.common) return;
+    const { map, form } = yield* kit.paintSoft(skin.plan, linen.map.image.width / CLOTH_SIZE, SMOOTH, id);
+    linen.map.image = map.image; linen.form.image = form.image;
+    linen.map.needsUpdate = true; late = 3;
+  }
+
   function update(asked: Pose, speed: number, t: number, dt: number): void {
+    if (late && !--late) linen.form.needsUpdate = true;
     if (distant) { machine.visible = !off; distant.visible = off; }
     // The heads of the darts spark, never twice alike.
     if (sparks) hard.emissiveIntensity = 1.6 + 5 * Math.max(0, Math.sin(t * 37) * Math.sin(t * 23.7 + 1) * Math.sin(t * 5.1)) ** 2;
@@ -377,7 +396,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     inside(on, apart = 0) { within0 = on; skin.plumes = !on; seen.bare.value = on ? sideJoints(RIBS) : 0; seen.apart.value = on ? apart : 0; if (canopy) canopy.visible = !on; },
     setLevel(l) { weave(l); full = l > 2; if (full) off = false; },
     textures: [metal.map, metal.form, linen.map, linen.form],
-    ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken,
+    ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken, sail,
     dispose() {
       sails.geometry.dispose(); canopy?.geometry.dispose();
       if (--stock.users <= 0) { if (alive.get(kit) === stock) alive.delete(kit); discard(stock); }

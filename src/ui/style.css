@@ -32,6 +32,18 @@
 .beside svg { width: 24px; height: 40px; fill: none; stroke: var(--mark); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--halo)); }
 #ui .beside:hover { opacity: 1; } #ui .beside:disabled { opacity: 0; cursor: default; } #ui[data-source="touch"] .beside { display: none; }
 #ui .title button { touch-action: none; }
+/* The four ways into the desert, in one line under the name: the chosen one stands on a small dune. */
+.ways { position: absolute; left: 50%; top: calc(clamp(40px, 7vh, 84px) + .206 * min(84vw, 96vh, 760px) + clamp(2px, 1.4vh, 14px)); transform: translateX(-50%); display: flex; gap: clamp(2px, 1.2vw, 14px); white-space: nowrap; text-shadow: 0 0 3px var(--halo), 0 0 10px var(--halo), 0 0 20px var(--halo); }
+#ui .ways button { position: relative; min-height: 44px; padding: 0 clamp(9px, 1.5vw, 18px) 3px; font-size: clamp(16px, 3.4vh, 22px); opacity: .8; transition: opacity .25s; }
+#ui .ways button:hover, #ui .ways .here { opacity: 1; }
+.ways button::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 1px; height: 7px; border-top: 1.6px solid var(--mark); border-radius: 50% 50% 0 0 / 100% 100% 0 0; transform: scaleX(0); transition: transform .35s cubic-bezier(.3, .7, .3, 1); }
+.ways .here::after { transform: scaleX(1); }
+.first { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: clamp(0px, 4vh, 40px); } .first[hidden] { display: none; }
+#ui .first .go { font-size: clamp(20px, 5vh, 30px); min-width: min(11.5em, 84vw); }
+.title.asks .ways, .title.asks .pick, .title.asks .beside, .title.asks .how { display: none; }
+.dots.one { visibility: hidden; }
+/* Under the one line of a lesson: how much of it is done. */
+.got { position: absolute; left: 50%; bottom: calc(52px + env(safe-area-inset-bottom)); width: min(220px, 40vw); height: 2px; background: var(--mark); transform-origin: 50% 0; transform: translateX(-50%) scaleX(0); opacity: 0; transition: opacity .4s, transform .25s linear; will-change: transform; } .got.on { opacity: .85; }
 .how { max-width: 34em; font-size: clamp(14px, 2.6vh, 18px); text-wrap: balance; text-shadow: 0 1px 6px var(--edge); }
 .turn { display: none; font-size: 14px; opacity: .8; }
 
@@ -48,7 +60,7 @@
 .broken .bed { stroke: var(--ember); opacity: .9; stroke-width: 1.6; }
 .seized .bed { animation: seized .5s ease-in-out infinite alternate; }
 @keyframes seized { to { opacity: .2; stroke-width: 2.4; } }
-.hint { position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: clamp(17px, 3.2vh, 22px); opacity: 0; transition: opacity .45s; text-shadow: 0 1px 7px var(--edge); }
+.hint { position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: clamp(17px, 3.2vh, 22px); opacity: 0; transition: opacity .45s; text-shadow: 0 0 3px var(--edge), 0 0 8px var(--edge), 0 0 16px var(--edge); }
 .hint.on { opacity: 1; }
 
 .stick, .pull, .aim, .knob { will-change: transform; }
@@ -94,7 +106,7 @@
 @media (max-aspect-ratio: 1/1) { .pick { grid-template: "who" auto "line" auto "dots" auto "go" auto / 1fr; width: min(320px, 78vw); } .who { font-size: clamp(26px, 4vh, 34px); padding: 11px 12px 0; } #ui .line { padding: 3px 14px 0; font-size: 16px; } .dots { padding: 9px 0 10px; } #ui .pick .go, #ui .pick.locked .go { border-width: 1.5px 0 0; padding: .4em 1em .46em; } }
 @media (max-width: 340px) { .who { font-size: 23px; padding-top: 7px; } #ui .line { font-size: 14px; } .dots { padding: 6px 0 7px; } }
 /* Toki's small box on a phone. */
-@media (max-height: 340px) { .name { top: 48px; width: min(70vw, 92vh); } .how { font-size: 13px; line-height: 1.25; } .turn { display: none; } .title { padding-bottom: calc(6px + env(safe-area-inset-bottom)); gap: 4px; } .who { font-size: 20px; padding: 5px 6px 0; } .dots { padding: 4px 0 5px; } #ui .line { font-size: 12.5px; line-height: 1.15; padding: 3px 9px; } #ui .pick .go { min-width: 0; } /* (below the tail) */
+@media (max-height: 340px) { .name { top: 48px; width: min(70vw, 92vh); } .ways { top: calc(46px + .206 * min(70vw, 92vh)); } #ui .ways button { min-height: 36px; font-size: 15px; } .got { bottom: 36px; } .how { font-size: 13px; line-height: 1.25; } .turn { display: none; } .title { padding-bottom: calc(6px + env(safe-area-inset-bottom)); gap: 4px; } .who { font-size: 20px; padding: 5px 6px 0; } .dots { padding: 4px 0 5px; } #ui .line { font-size: 12.5px; line-height: 1.15; padding: 3px 9px; } #ui .pick .go { min-width: 0; } /* (below the tail) */
   .marks { bottom: 8px; } .hint { bottom: 42px; } .num b { font-size: 16px; } .num { width: 64px; } .wings { margin-bottom: 5px; width: 110px; } }
 @media (max-width: 340px) { .num { width: 58px; } .num b { font-size: 16px; } .wings { width: 100px; } }
 @media (prefers-reduced-motion: reduce) { .broken .bed { stroke: var(--ember); opacity: .9; stroke-width: 1.6; }
@@ -173,6 +185,8 @@
 @media (max-width: 480px) and (max-height: 340px) { .leash { top: 58px; } .times { top: 64px; } .news { bottom: 38px; } }
 /* Once the journey is over they come forward again: one of them leads to the other aircraft. */
 #ui.aloft.ended:not(.sheeted) .corner { opacity: 1; }
+/* In a lesson and in free flight only the way back is there. */
+#ui.away:not(.sheeted) .corner .tag:not(.hangar) { display: none; } #ui.aloft.away:not(.sheeted) .corner { opacity: .72; }
 
 /* Raiders: where they are, what is locked on to, and the darts. */
 .threat, .lock { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; transition: opacity .25s; }

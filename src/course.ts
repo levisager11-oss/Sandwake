@@ -59,6 +59,8 @@ export interface Course {
   idle(dt: number): number | undefined;
   /** The player has begun. */
   begin(): void;
+  /** Another kind of flight, that nothing ends and nothing counts of: a lesson, or free flight. `to`: the haven it is about, if there is one. */
+  outing(next: Run, to: Haven | null): void;
   step(hands: Controls, dt: number): void;
   /** A step while the pilot is on foot at `at`. `caught`: how long the storm has had hold of one (s); gives back how long it is now. */
   stand(at: { x: number; y: number; z: number; pace?: number }, caught: number, sheltered: boolean, dt: number): number;
@@ -198,6 +200,12 @@ export function createCourse(o: {
       return to && Math.atan2(to.x - f.x, -(to.z - f.z));
     },
     begin() { anew(); },
+    outing(next, to) {
+      const f = o.flight();
+      left = null; way = to && wayTo(to, f.x, f.z); journey = newJourney(1); f.spec = fitted(o.craft(), journey);
+      wounds = newWounds(1); spares = 3;
+      setOut(next); raid = null; begun = true;
+    },
     step(hands, dt) {
       if (facing !== null) {
         // It steps round until it has free air before it, and only then the wings may beat.
@@ -227,7 +235,7 @@ export function createCourse(o: {
       sheltered ||= !!moor && fast(moor) > 0 && Math.hypot(at.x - f.x, at.z - f.z) < SHELTER;
       if (raid && !run.end) { if (raid.stirs !== null) raid.stirs += (((at.pace ?? 0) > 0.9 ? 1 : 0) - raid.stirs) * (1 - Math.exp(-0.4 * dt)); raidStep(raid, run, f, run.world, dt); }
       caught = run.inside > 0.25 && !sheltered ? caught + dt : Math.max(0, caught - dt);
-      if (!run.end && caught > LASTS) lose(run, f);
+      if (!run.end && !run.free && caught > LASTS) lose(run, f);
       follow(wounds, run.hull);
       if (run.end) over(run);
       return caught;

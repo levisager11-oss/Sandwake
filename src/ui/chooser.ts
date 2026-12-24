@@ -1,4 +1,4 @@
-// Choosing the aircraft on the title: a plate with its name and one line about it, and every way to go on
+// Choosing on the title, an aircraft or a lesson: a plate with its name and one line about it, and every way to go on
 // to the next one. A swipe never starts the flight, a tap always does.
 import { CRAFTS, SPECS, type Craft } from "../flight/spec";
 import { progress, type Deeds } from "../run/deeds";
@@ -6,6 +6,17 @@ import { T } from "./texts";
 
 /** From how far on a finger is moving and no longer tapping, and how far or how fast (px, px/ms) it has to go for the next one. */
 const MOVES = 10, FAR = 44, FAST = 0.35;
+
+/** What stands on the plate: a name, a line, the word on the button, and which of how many it is. */
+export interface Plate { name: string; line: string; go: string; many: number; at: number; /** It has to be earned first. */ locked?: boolean }
+/** An aircraft. `open`: it can be flown; `other`: the one that flies instead. */
+export function plateOf(craft: Craft, open: boolean, other: Craft, deeds: Deeds): Plate {
+  const [now, all] = progress(craft, deeds);
+  return {
+    name: SPECS[craft].name, many: CRAFTS.length, at: CRAFTS.indexOf(craft), locked: !open, go: open ? T.start : T.flyThe.replace("*", SPECS[other].name),
+    line: open || craft === "heron" ? T[`${craft}Line`] : T[`${craft}Deed`] + (now ? `, ${Math.min(now, all - 1)} ${T.soFar}` : ""),
+  };
+}
 
 export interface Chooser {
   /** Where it goes on the plate, the button to start in its middle. */
@@ -17,8 +28,7 @@ export interface Chooser {
   /** A finger pulls at the picture (px to the right); 0 once it lets go. */
   onDrag: (dx: number) => void;
   onTap: () => void;
-  /** `open`: it can be flown; `other`: the one that flies instead. */
-  show(craft: Craft, open: boolean, other: Craft, deeds: Deeds): void;
+  show(p: Plate): void;
   /** Asks the gamepads, once a picture. `instead`: what a shoulder button does while the title is not there. */
   frame(instead?: () => void): void;
 }
@@ -26,8 +36,8 @@ export interface Chooser {
 function el(tag: string, cls: string, text = ""): HTMLElement { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; }
 
 export function createChooser(title: HTMLElement, go: HTMLButtonElement): Chooser {
-  const plate = el("div", "pick"), name = el("b", "who"), line = el("p", "line"), dots = el("span", "dots"), spots = CRAFTS.map(() => el("i", ""));
-  dots.append(...spots); dots.setAttribute("aria-hidden", "true");
+  const plate = el("div", "pick"), name = el("b", "who"), line = el("p", "line"), dots = el("span", "dots");
+  dots.setAttribute("aria-hidden", "true");
   name.setAttribute("aria-live", "polite");
   plate.append(name, dots, go, line);
   const side = (by: -1 | 1): HTMLButtonElement => {
@@ -42,15 +52,13 @@ export function createChooser(title: HTMLElement, go: HTMLButtonElement): Choose
 
   const c: Chooser = {
     plate, on: true, onStep: () => {}, onDrag: () => {}, onTap: () => {},
-    show(craft, open, other, deeds) {
-      const i = CRAFTS.indexOf(craft);
-      name.textContent = SPECS[craft].name;
-      const [now, all] = progress(craft, deeds);
-      line.textContent = open || craft === "heron" ? T[`${craft}Line`] : T[`${craft}Deed`] + (now ? `, ${Math.min(now, all - 1)} ${T.soFar}` : "");
-      go.textContent = open ? T.start : T.flyThe.replace("*", SPECS[other].name);
-      plate.classList.toggle("locked", !open);
-      spots.forEach((s, k) => s.classList.toggle("here", k === i));
-      before.disabled = i === 0; after.disabled = i === CRAFTS.length - 1;
+    show(p) {
+      name.textContent = p.name; line.textContent = p.line; go.textContent = p.go;
+      plate.classList.toggle("locked", !!p.locked);
+      while (dots.childElementCount < p.many) dots.append(el("i", ""));
+      while (dots.childElementCount > p.many) dots.lastElementChild!.remove();
+      [...dots.children].forEach((s, k) => s.classList.toggle("here", k === p.at)); dots.classList.toggle("one", p.many < 2);
+      before.disabled = p.at <= 0; after.disabled = p.at >= p.many - 1;
     },
     frame,
   };

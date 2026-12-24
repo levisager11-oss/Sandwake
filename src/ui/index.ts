@@ -10,6 +10,7 @@ import type { Input } from "../input";
 import { PULL, REACH } from "../input/stick";
 import { createChooser, type Chooser } from "./chooser";
 import { fresh, type Settings } from "./settings";
+import { createWays, type Ways } from "./ways";
 import { T } from "./texts";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ""): HTMLElementTagNameMap[K] {
@@ -33,20 +34,26 @@ export interface Ui {
   /** Shows which level the picture is drawn at now. */
   level(now: number): void;
   readonly sheetOpen: boolean;
-  /** The aircraft on the title. */
+  /** The aircraft or the lesson on the title, and the ways into the desert. */
   readonly chooser: Chooser;
+  readonly ways: Ways;
+  /** How much of what a lesson asks for is done, 0 to 1; null: no lesson. */
+  got(share: number | null): void;
   start(): void;
   /** Back to the title. */
   title(): void;
   /** The journey is over: a button leads back to the title. */
-  over(on: boolean): void;
+  over(on: boolean, says?: string, school?: boolean): void;
   onTitle: () => void;
+  /** Beside it, for whoever has never landed: the way to the flying school. */
+  onSchool: () => void;
   /** A quiet plate for a while: something has been earned. */
   tell(head: string, line: string): void;
   /** `advice`: a short line for this moment, shown once the first hints are done. */
   frame(f: Flight, input: Input, dt: number, info: string, advice?: string): void;
   /** Covers the picture in the colour of sand, 0 to 1. */
   veil(v: number): void;
+  readonly covered: number;
   /** Dark marks on the bright desert by day, bone-white ones at night. */
   ink(day: boolean): void;
   /** One sits in the cabin: what can be read there is not written over the picture as well. `lid`: how far the eyes are shut in between. */
@@ -76,7 +83,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const go = el("button", "go", T.start);
   const how = el("p", "how");
   const turn = el("p", "turn", T.turn);
-  const chooser = createChooser(title, go);
+  const chooser = createChooser(title, go), ways = createWays(title);
   title.append(chooser.plate, how, turn);
 
   // --- Marks -----------------------------------------------------------------------------------
@@ -88,7 +95,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     </svg><span class="num high"><b></b><i>${T.m}</i></span>`;
   const speed = marks.querySelector<HTMLElement>(".speed b")!, high = marks.querySelector<HTMLElement>(".high b")!;
   const freshLines = [...marks.querySelectorAll<SVGPathElement>(".fresh")];
-  const hint = el("p", "hint");
+  const hint = el("p", "hint"), got = el("i", "got");
 
   const stick = el("div", "stick"), knob = el("i", "knob"); stick.append(knob);
   const pull = el("div", "pull"); pull.innerHTML = `<svg viewBox="-30 -30 60 90"><circle r="27"/><path d="M-9 38 L0 47 L9 38"/></svg>`;
@@ -96,9 +103,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   // --- Corner and sheet ------------------------------------------------------------------------
   const corner = el("div", "corner");
-  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag"), qualityBtn = el("button", "tag"), hangar = el("button", "tag hangar", T.hangar);
+  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag"), qualityBtn = el("button", "tag"), hangar = el("button", "tag hangar", T.hangar), schooling = el("button", "tag hangar", T.toSchool);
   if (TESTING) corner.append(tuneBtn);
-  corner.append(soundBtn, qualityBtn, hangar); hangar.hidden = true;
+  corner.append(soundBtn, qualityBtn, hangar, schooling); hangar.hidden = schooling.hidden = true;
   const news = el("div", "news"), newsHead = el("b", ""), newsLine = el("span", ""); news.append(newsHead, newsLine); news.setAttribute("role", "status");
   const sheet = el("form", "sheet"); sheet.hidden = true;
   const view = el("button", "view"), lid = el("div", "lid");
@@ -106,19 +113,20 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   view.setAttribute("aria-label", T.view); view.setAttribute("aria-pressed", "false"); view.hidden = true;
   view.addEventListener("click", () => { view.blur(); ui.onView(); });
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
-  root.append(lid, aim, stick, pull, marks, hint, title, corner, view, sheet, veil, note, news);
+  root.append(lid, aim, stick, pull, marks, hint, got, title, corner, view, sheet, veil, note, news);
 
-  let started = false, open = false, inked = false, within = false, shut = 0, telling: ReturnType<typeof setTimeout> | undefined;
+  let started = false, open = false, inked = false, within = false, shut = 0, shownGot = -1, covered = 0, telling: ReturnType<typeof setTimeout> | undefined;
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { drawn = now; showQuality(); },
     get sheetOpen() { return open; },
-    chooser, onTitle: () => {},
+    chooser, ways, onTitle: () => {}, onSchool: () => {},
+    got(share) { const v = share === null ? -1 : Math.round(share * 60) / 60; if (v === shownGot) return; got.classList.toggle("on", v >= 0); if (v >= 0) got.style.transform = `translateX(-50%) scaleX(${v})`; shownGot = v; },
     start() { started = true; chooser.on = false; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); ui.over(false); },
     title() { started = false; chooser.on = true; title.classList.remove("gone"); marks.classList.remove("on"); hint.classList.remove("on"); hint.dataset.line = ""; root.classList.remove("aloft"); ui.over(false); },
-    over(on) { if (hangar.hidden === on) { hangar.hidden = !on; root.classList.toggle("ended", on); } },
+    over(on, says = T.hangar, school = false) { if (schooling.hidden === school) schooling.hidden = !school; if (hangar.textContent !== says) hangar.textContent = says; if (hangar.hidden === on) { hangar.hidden = !on; const done = says === T.hangar; root.classList.toggle("ended", on && done); root.classList.toggle("away", on && !done); } },
     tell(head, line) { newsHead.textContent = head; newsLine.textContent = line; news.classList.add("on"); clearTimeout(telling); telling = setTimeout(() => news.classList.remove("on"), 9000); },
-    veil(v) { veil.style.opacity = String(v); },
+    veil(v) { covered = v; veil.style.opacity = String(v); }, get covered() { return covered; },
     ink(day) { if (day !== inked) { inked = day; root.classList.toggle("day", day); } },
     onView: () => {},
     views(on) { if (view.hidden === on) view.hidden = !on; },
@@ -129,6 +137,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   note.addEventListener("click", () => location.reload());
   chooser.onTap = () => ui.onStart();
   hangar.addEventListener("click", () => { hangar.blur(); ui.onTitle(); });
+  schooling.addEventListener("click", () => { schooling.blur(); ui.onSchool(); });
 
   const showSound = (): void => { soundBtn.textContent = s.sound ? T.soundOn : T.soundOff; };
   showSound();

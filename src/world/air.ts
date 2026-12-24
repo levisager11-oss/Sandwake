@@ -9,7 +9,7 @@ export interface Column { x: number; z: number; r: number; up: number; top: numb
 
 const CELL = 1050;
 /** How far a column leans with the wind per metre of height. */
-const LEAN = 0.16;
+export const LEAN = 0.16;
 
 function columnIn(i: number, j: number): Column | null {
   if (rand2(i, j, 71) > 0.62) return null;

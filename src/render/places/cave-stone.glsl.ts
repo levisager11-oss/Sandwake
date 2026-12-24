@@ -31,6 +31,9 @@ vec3 glow(vec3 p, vec3 n) {
   vec3 to = uGlow.xyz + vec3(0.0, 0.25, 0.0) - p; float q = dot(to, to), l = inversesqrt(q + 0.01);
   return uSunLight * vec3(1.0, 0.80, 0.58) * uGlow.w * (max(dot(n, to) * l, 0.0) / (1.2 + q) + 0.013);
 }
+// What the lamp has lit comes back from all the walls, warmer than it was: at night, or with the storm outside, that is what shows
+// how large a room is.
+vec3 room(vec3 p) { vec3 to = uTorch.xyz - p; return vec3(1.0, 0.50, 0.20) * uTorch.w * 0.020 * smoothstep(280.0, 30.0, dot(to, to)); }
 // As sunPast, but from nine places of the table, not four: whoever stands beside a patch of sun on the floor sees its edge.
 float sunIn(vec3 p, vec3 n, float loose) {
   float dune = smoothstep(-1.0, 1.0, (p.y - uPastHow.z) / uPastHow.w);

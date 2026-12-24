@@ -8,6 +8,7 @@ import type { Hitch } from "./hitch";
 import type { Softness } from "./life";
 import type { Painted } from "./paint";
 import type { Sits } from "./rest";
+import type { SailId } from "./sails";
 import type { Plan, SkinPlan } from "./skin";
 import type { Solid } from "./solid";
 import type { LegPlan } from "./tail";
@@ -46,7 +47,8 @@ export interface Kit {
   /** The canopy; without one there is a draw call less. */
   glass?(): BufferGeometry;
   paintHard(share: number, smooth: number): Generator<void, Painted>;
-  paintSoft(plan: Plan, share: number, smooth: number): Generator<void, Painted>;
+  /** Without a `sail` the cloth it was built with. */
+  paintSoft(plan: Plan, share: number, smooth: number, sail?: SailId | null): Generator<void, Painted>;
   /** Its size with spread wings (m). The shadow it throws is drawn as finely as this is small. */
   reach: { x: number; low: number; high: number; front: number; rear: number };
   /** The smallest thing one can see from where one flies it (m), and how far away that begins: metres times half the height of the view. */

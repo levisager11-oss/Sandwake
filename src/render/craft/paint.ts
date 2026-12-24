@@ -18,8 +18,8 @@ export function dice(seed: number): () => number {
   };
 }
 
-/** Seamless noise from 0 to 1, built from layers of `from` to `to` spots across the tile. */
-export function noiseTile(from: number, to: number, fall: number, seed: number): Float32Array {
+/** Seamless noise from 0 to 1, built from layers of `from` to `to` spots across the tile; a layer at a time. */
+export function* noiseLayers(from: number, to: number, fall: number, seed: number): Generator<void, Float32Array> {
   const out = new Float32Array(TILE * TILE), roll = dice(seed);
   let amp = 1, sum = 0;
   for (let n = from; n <= to; n *= 2) {
@@ -36,10 +36,16 @@ export function noiseTile(from: number, to: number, fall: number, seed: number):
     }
     sum += amp;
     amp *= fall;
+    yield;
   }
   // Spread to the full range, otherwise many layers wash each other out.
   for (let i = 0; i < out.length; i++) out[i] = Math.min(1, Math.max(0, (out[i] / sum - 0.5) * 1.9 + 0.5));
   return out;
+}
+
+export function noiseTile(from: number, to: number, fall: number, seed: number): Float32Array {
+  const layers = noiseLayers(from, to, fall, seed);
+  for (;;) { const step = layers.next(); if (step.done) return step.value; }
 }
 
 /** One row of a noise tile at height `y`, stretched along x without steps: `out[i]` is read at `from + i * by`. */
@@ -89,6 +95,8 @@ export function trace(g: Pen, pts: readonly (readonly number[])[], close = false
   if (close) g.closePath();
 }
 
+/** How many pixels are given their relief in one step. */
+const PIXELS = 1 << 16;
 /**
  * Finished pixels as two textures: `map` with the colour, and `form`, where `rough` already holds
  * roughness (blue) and the material's own channel (alpha) and the relief is added as a normal in
@@ -96,7 +104,7 @@ export function trace(g: Pen, pts: readonly (readonly number[])[], close = false
  */
 export function* textures(size: number, colour: Uint8ClampedArray, height: Float32Array, rough: Uint8Array, depth: number, smooth: number): Generator<void, Painted> {
   for (let y = 0; y < size; y++) {
-    if (y % 256 === 255) yield;
+    if (y * size % PIXELS === 0 && y) yield;
     const up = (y > 0 ? y - 1 : 0) * size, low = (y < size - 1 ? y + 1 : y) * size, row = y * size;
     for (let x = 0; x < size; x++) {
       const l = x > 0 ? x - 1 : 0, r = x < size - 1 ? x + 1 : x;

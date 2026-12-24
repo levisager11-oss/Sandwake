@@ -86,7 +86,7 @@ export interface StormModel {
    * `storm` as in world/storm.ts, or null when there is none. `inside`: how deep the aircraft is in
    * it, 0 to 1. `ahead`: metres before the wall. `x`, `z`: where the eye is in the world. `thin`: 1 as it comes, less when it has raged and moves on.
    */
-  update(storm: Storm | null, ahead: number, inside: number, x: number, y: number, z: number, origin: { x: number; z: number }, t: number, dt: number, thin?: number): void;
+  update(storm: Storm | null, ahead: number, inside: number, x: number, y: number, z: number, origin: { x: number; z: number }, t: number, dt: number, thin?: number, indoors?: number): void;
   dispose(): void;
 }
 

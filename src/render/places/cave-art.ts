@@ -3,6 +3,7 @@
 // is still there the stone itself decides (see cave-stone.glsl.ts).
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType } from "three";
 import { noise, rand2 } from "../../world/noise";
+import { late, rest } from "../../world/steps";
 
 /** Points across and up; and how many of them go into a metre of the wall. */
 const W = 1024, H = 344, M = 172;
@@ -14,7 +15,7 @@ type Pigment = 0 | 1 | 2;
 class Hand {
   readonly on = new Float32Array(W * H * 3);
   /** What is still to be done, stroke by stroke: each is a step of its own. */
-  readonly todo: (() => void)[] = [];
+  readonly todo: (() => Generator<void>)[] = [];
   private n = 0;
   constructor(private readonly seed: number) {}
   dice(): number { return rand2(this.n++, this.seed, 961); }
@@ -22,13 +23,14 @@ class Hand {
   stroke(pigment: Pigment, pts: readonly P[], r0: number, r1 = r0, full = 1): void {
     const own = this.dice() * 90; this.todo.push(() => this.draw(pigment, pts, r0, r1, full, own));
   }
-  private draw(pigment: Pigment, pts: readonly P[], r0: number, r1: number, full: number, own: number): void {
+  private *draw(pigment: Pigment, pts: readonly P[], r0: number, r1: number, full: number, own: number): Generator<void> {
     let long = 0, gone = 0;
     for (let i = 1; i < pts.length; i++) long += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay] = pts[i - 1], [bx, by] = pts[i], ex = bx - ax, ey = by - ay, l = Math.hypot(ex, ey) || 1e-6, most = Math.max(r0, r1) * 1.5 + 0.012;
       const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - most) * M)), x1 = Math.min(W - 1, Math.ceil((Math.max(ax, bx) + most) * M)), y0 = Math.max(0, Math.floor((Math.min(ay, by) - most) * M)), y1 = Math.min(H - 1, Math.ceil((Math.max(ay, by) + most) * M));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        if ((x & 15) === 0 && late()) yield* rest();
         const px = (x + 0.5) / M, py = (y + 0.5) / M, t = Math.min(1, Math.max(0, ((px - ax) * ex + (py - ay) * ey) / (l * l))), s = (gone + t * l) / Math.max(long, 1e-6), r = (r0 + (r1 - r0) * s) * (1 + 0.28 * noise(px * 23 + own, py * 23, 962)), d = Math.hypot(px - ax - ex * t, py - ay - ey * t) - r;
         const dry = 1 - 0.55 * s * s * Math.max(0, noise(px * 60 + own, py * 60, 963) + 0.4), k = (y * W + x) * 3 + pigment;
         this.on[k] = Math.max(this.on[k], Math.min(1, Math.max(0, 0.5 - d * M / 2.2)) * full * dry);
@@ -103,11 +105,12 @@ class Hand {
   }
   /** A hand laid on the wall: printed, or left free where paint was blown over it. */
   hand(pigment: Pigment, x: number, y: number, s: number, turn: number, blown: boolean, left = false): void { const own = this.dice() * 50; this.todo.push(() => this.lay(pigment, x, y, s, turn, blown, left, own)); }
-  private lay(pigment: Pigment, x: number, y: number, s: number, turn: number, blown: boolean, left: boolean, own: number): void {
+  private *lay(pigment: Pigment, x: number, y: number, s: number, turn: number, blown: boolean, left: boolean, own: number): Generator<void> {
     const c = Math.cos(turn), q = Math.sin(turn), m = left ? -1 : 1, at = (a: number, b: number): P => [x + (a * m * c - b * q) * s, y + (a * m * q + b * c) * s];
     const limbs: [P, P, number, number][] = [[at(0, -0.10), at(0.02, 0.16), 0.24, 0.235], [at(-0.17, 0.26), at(-0.23, 0.62), 0.060, 0.048], [at(-0.06, 0.32), at(-0.075, 0.76), 0.064, 0.050], [at(0.065, 0.32), at(0.085, 0.72), 0.063, 0.049], [at(0.175, 0.24), at(0.235, 0.56), 0.055, 0.042], [at(-0.17, -0.04), at(-0.46, 0.20), 0.076, 0.055]];
     const far = blown ? 1.35 : 0.95, x0 = Math.max(0, Math.floor((x - s * far) * M)), x1 = Math.min(W - 1, Math.ceil((x + s * far) * M)), y0 = Math.max(0, Math.floor((y - s * far) * M)), y1 = Math.min(H - 1, Math.ceil((y + s * far) * M));
     for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+      if ((i & 15) === 0 && late()) yield* rest();
       const px = (i + 0.5) / M, py = (j + 0.5) / M; let d = 9;
       for (const [a, b, r0, r1] of limbs) { const ex = b[0] - a[0], ey = b[1] - a[1], t = Math.min(1, Math.max(0, ((px - a[0]) * ex + (py - a[1]) * ey) / (ex * ex + ey * ey))); d = Math.min(d, Math.hypot(px - a[0] - ex * t, py - a[1] - ey * t) - (r0 + (r1 - r0) * t) * s); }
       const in_ = Math.min(1, Math.max(0, 0.5 - d * M / 2.4)), k = (j * W + i) * 3 + pigment, mist = Math.max(0, 1 - Math.hypot(px - x, py - y - s * 0.2) / (s * 1.12)), grain = 0.75 + 0.5 * noise(px * 70 + own, py * 70, 964);
@@ -121,32 +124,32 @@ class Hand {
   }
 }
 
-function compose(layout: number): Hand {
+function* compose(layout: number): Generator<void, Hand> {
   const h = new Hand(layout + 1);
   if (layout === 0) {
     // The storm comes, and all that has wings flees before it; those who have none lift their arms.
     h.storm(1.45, 1.10, 0.66, 3.2, 1);
     h.dunes(0.10, 3, 0.3, 5.4);
-    for (let k = 0; k < 9; k++) h.person(k === 4 ? SOOT : OCHRE, 2.62 + k * 0.235 + 0.05 * h.dice(), 0.30 + 0.035 * Math.sin(k * 1.4), 0.36 + 0.07 * h.dice(), 0.75 + 0.25 * h.dice(), -0.25 + 0.5 * h.dice(), k === 6);
-    for (const [x, y, s, up, tilt] of [[2.75, 1.42, 0.46, 0.9, 0.10], [3.32, 1.62, 0.40, 0.5, 0.18], [3.42, 1.22, 0.34, 1.0, 0.02], [3.95, 1.50, 0.44, 0.75, 0.12], [4.42, 1.72, 0.30, 0.4, 0.2], [2.98, 1.02, 0.28, 0.7, 0.05]] as const) h.bird(x === 3.32 ? SOOT : OCHRE, x, y, s, 1, up, tilt);
+    for (let k = 0; k < 9; k++) { if (late()) yield* rest(); h.person(k === 4 ? SOOT : OCHRE, 2.62 + k * 0.235 + 0.05 * h.dice(), 0.30 + 0.035 * Math.sin(k * 1.4), 0.36 + 0.07 * h.dice(), 0.75 + 0.25 * h.dice(), -0.25 + 0.5 * h.dice(), k === 6); }
+    for (const [x, y, s, up, tilt] of [[2.75, 1.42, 0.46, 0.9, 0.10], [3.32, 1.62, 0.40, 0.5, 0.18], [3.42, 1.22, 0.34, 1.0, 0.02], [3.95, 1.50, 0.44, 0.75, 0.12], [4.42, 1.72, 0.30, 0.4, 0.2], [2.98, 1.02, 0.28, 0.7, 0.05]] as const) { if (late()) yield* rest(); h.bird(x === 3.32 ? SOOT : OCHRE, x, y, s, 1, up, tilt); }
     h.disc(CHALK, 4.98, 1.60, 0.135, 0.95); h.stroke(SOOT, Array.from({ length: 26 }, (_, i): P => [4.98 + Math.cos(i / 25 * TAU) * 0.165, 1.60 + Math.sin(i / 25 * TAU) * 0.165]), 0.0055); h.disc(OCHRE, 5.36, 1.33, 0.050);
-    for (const [x, y, s, a, blown, left, p] of [[5.18, 0.72, 0.155, 0.2, true, false, OCHRE], [5.52, 0.86, 0.150, -0.15, true, true, OCHRE], [5.42, 0.50, 0.135, 0.35, false, false, CHALK], [0.42, 0.66, 0.150, -0.2, true, true, SOOT], [0.36, 1.40, 0.125, 0.3, false, false, OCHRE]] as const) h.hand(p, x, y, s, a, blown, left);
+    for (const [x, y, s, a, blown, left, p] of [[5.18, 0.72, 0.155, 0.2, true, false, OCHRE], [5.52, 0.86, 0.150, -0.15, true, true, OCHRE], [5.42, 0.50, 0.135, 0.35, false, false, CHALK], [0.42, 0.66, 0.150, -0.2, true, true, SOOT], [0.36, 1.40, 0.125, 0.3, false, false, OCHRE]] as const) { if (late()) yield* rest(); h.hand(p, x, y, s, a, blown, left); }
   } else if (layout === 1) {
     // One great bird, and all of them under its wings.
     h.great(2.95, 1.22, 2.5);
-    for (let k = 0; k < 13; k++) { const x = 1.80 + k * 0.19 + 0.03 * h.dice(); h.person(k % 5 === 2 ? SOOT : OCHRE, x, 0.20 + 0.03 * Math.cos(k), 0.27 + 0.05 * h.dice(), 0.95, 0.15 * Math.sign(2.95 - x), k === 6); }
+    for (let k = 0; k < 13; k++) { if (late()) yield* rest(); const x = 1.80 + k * 0.19 + 0.03 * h.dice(); h.person(k % 5 === 2 ? SOOT : OCHRE, x, 0.20 + 0.03 * Math.cos(k), 0.27 + 0.05 * h.dice(), 0.95, 0.15 * Math.sign(2.95 - x), k === 6); }
     h.storm(0.78, 1.32, 0.34, 2.4, -1);
-    for (const [x, y, s] of [[4.75, 1.62, 0.30], [5.10, 1.42, 0.26], [5.40, 1.66, 0.24], [4.80, 1.18, 0.22]] as const) h.bird(SOOT, x, y, s, -1, 0.7, 0.05);
-    for (const [x, y, s, a, blown, left, p] of [[4.72, 0.55, 0.150, 0.1, true, false, OCHRE], [5.10, 0.70, 0.155, -0.2, true, true, OCHRE], [5.42, 0.48, 0.145, 0.25, true, false, SOOT], [1.02, 0.50, 0.150, -0.1, true, true, OCHRE], [0.62, 0.62, 0.140, 0.2, false, false, CHALK], [5.55, 1.05, 0.120, 0.4, false, false, OCHRE]] as const) h.hand(p, x, y, s, a, blown, left);
+    for (const [x, y, s] of [[4.75, 1.62, 0.30], [5.10, 1.42, 0.26], [5.40, 1.66, 0.24], [4.80, 1.18, 0.22]] as const) { if (late()) yield* rest(); h.bird(SOOT, x, y, s, -1, 0.7, 0.05); }
+    for (const [x, y, s, a, blown, left, p] of [[4.72, 0.55, 0.150, 0.1, true, false, OCHRE], [5.10, 0.70, 0.155, -0.2, true, true, OCHRE], [5.42, 0.48, 0.145, 0.25, true, false, SOOT], [1.02, 0.50, 0.150, -0.1, true, true, OCHRE], [0.62, 0.62, 0.140, 0.2, false, false, CHALK], [5.55, 1.05, 0.120, 0.4, false, false, OCHRE]] as const) { if (late()) yield* rest(); h.hand(p, x, y, s, a, blown, left); }
   } else {
     // A long line of them on their way, with the storm behind and birds ahead.
     h.dunes(0.12, 4, 0.2, 5.8);
     h.storm(4.85, 1.12, 0.58, 2.8, -1);
-    for (let k = 0; k < 14; k++) { const x = 0.55 + k * 0.255; h.person(k % 6 === 3 ? SOOT : OCHRE, x, 0.40 + 0.05 * Math.sin(x * 2.1), (k % 5 === 1 ? 0.24 : 0.34) + 0.05 * h.dice(), k % 4 ? 0.12 : 0.9, -0.55); if (k % 4 === 2) h.stroke(CHALK, [[x + 0.02, 0.72], [x + 0.11, 0.70]], 0.030, 0.024); }
+    for (let k = 0; k < 14; k++) { if (late()) yield* rest(); const x = 0.55 + k * 0.255; h.person(k % 6 === 3 ? SOOT : OCHRE, x, 0.40 + 0.05 * Math.sin(x * 2.1), (k % 5 === 1 ? 0.24 : 0.34) + 0.05 * h.dice(), k % 4 ? 0.12 : 0.9, -0.55); if (k % 4 === 2) h.stroke(CHALK, [[x + 0.02, 0.72], [x + 0.11, 0.70]], 0.030, 0.024); }
     // They fly as wild ones do, in an angle.
-    for (let k = -4; k <= 4; k++) h.bird(k % 2 ? SOOT : OCHRE, 0.75 + Math.abs(k) * 0.33, 1.42 + k * 0.085, 0.27, -1, 0.65 + 0.1 * (k & 1), 0.03);
+    for (let k = -4; k <= 4; k++) { if (late()) yield* rest(); h.bird(k % 2 ? SOOT : OCHRE, 0.75 + Math.abs(k) * 0.33, 1.42 + k * 0.085, 0.27, -1, 0.65 + 0.1 * (k & 1), 0.03); }
     h.disc(CHALK, 3.05, 1.66, 0.12, 0.95); h.disc(OCHRE, 3.42, 1.78, 0.045);
-    for (const [x, y, s, a, blown, left, p] of [[3.15, 1.12, 0.150, 0.15, true, false, OCHRE], [3.52, 1.30, 0.140, -0.2, true, true, SOOT], [5.72, 0.62, 0.145, 0.1, false, false, CHALK]] as const) h.hand(p, x, y, s, a, blown, left);
+    for (const [x, y, s, a, blown, left, p] of [[3.15, 1.12, 0.150, 0.15, true, false, OCHRE], [3.52, 1.30, 0.140, -0.2, true, true, SOOT], [5.72, 0.62, 0.145, 0.1, false, false, CHALK]] as const) { if (late()) yield* rest(); h.hand(p, x, y, s, a, blown, left); }
   }
   return h;
 }
@@ -155,17 +158,17 @@ const made: (DataTexture | null)[] = [null, null, null];
 /** Paints the wall of an arrangement, in small steps, if nobody has yet. */
 export function* need(layout: number): Generator<void> {
   if (made[layout]) return;
-  const { on, todo } = compose(layout), data = new Uint8Array(W * H * 4);
+  const { on, todo } = yield* compose(layout), data = new Uint8Array(W * H * 4);
   yield;
-  for (const one of todo) { one(); yield; }
+  for (const one of todo) yield* one();
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
+      if ((x & 63) === 0 && late()) yield* rest();
       // Water has run over some of it, and here and there a scale has come off.
       const u = x / M, v = y / M, gone = Math.max(0, noise(u * 1.3 + layout * 7, v * 1.6, 966) * 0.9 + noise(u * 5.1, v * 3.3 + layout * 3, 967) * 0.45 + 0.4 * Math.max(0, noise(u * 7, v * 0.7, 968)) - 0.06), edge = Math.min(1, Math.min(x, W - 1 - x, y, H - 1 - y) / 14), k = y * W + x;
       for (let p = 0; p < 3; p++) data[k * 4 + p] = 255 * edge * on[k * 3 + p] * Math.max(0.16, 1 - gone * (p === CHALK ? 1.3 : 1.15));
       data[k * 4 + 3] = 255;
     }
-    if (y % 4 === 3) yield;
   }
   const t = new DataTexture(data, W, H, RGBAFormat, UnsignedByteType);
   t.minFilter = LinearMipmapLinearFilter; t.magFilter = LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;

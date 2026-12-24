@@ -1,6 +1,7 @@
 // How much daylight finds its way into a cave: the hollow is cut into cubes, and from each one looks out in many
 // directions. What one sees of the sky is light, and what one sees of a wall throws back some of the light that is there.
 import type { Form } from "./cave-form";
+import { late, rest } from "./steps";
 
 /** Cubes to a side, their size (m), and where the lowest one begins. */
 export const NX = 70, NY = 28, CUBE = 0.72, LOW = -3.6, MID = NX * CUBE / 2;
@@ -34,6 +35,7 @@ export function* lighten(form: Form, sand: (x: number, z: number) => number): Ge
   for (let k = 0; k < BX; k++) for (let i = 0; i < BX; i++) {
     const x = (i + 0.5) * BLOCK - MID, z = (k + 0.5) * BLOCK - MID, far = Math.hypot(x, z) > form.r + 5;
     for (let j = 0; j < BY; j++) {
+      if (late()) yield* rest();
       const y = LOW + (j + 0.5) * BLOCK, d = far || y > form.top + 1.5 ? 3 : form.rock(x, y, z);
       near[blockOf(i, j, k)] = d;
       for (let n = 0; n < 8; n++) {
@@ -41,7 +43,6 @@ export function* lighten(form: Form, sand: (x: number, z: number) => number): Ge
         if (one < 0) { kind[cube(i * 2 + a, j * 2 + b, k * 2 + c)] = STONE; if (y > 1.5) roof[(k * 2 + c) * NX + i * 2 + a] = 1; }
       }
     }
-    if (i & 1) yield;
   }
   // The holes are closed for all who look about (they would see the sky through them by chance, or not); what comes in there is worked out after.
   for (const h of form.holes) {
@@ -52,12 +53,13 @@ export function* lighten(form: Form, sand: (x: number, z: number) => number): Ge
     }
   }
   yield;
-  for (let k = 0; k < NX; k++) { for (let i = 0; i < NX; i++) { const s = sand((i + 0.5) * CUBE - MID, (k + 0.5) * CUBE - MID); for (let j = 0; j < NY && LOW + (j + 0.5) * CUBE < s; j++) kind[cube(i, j, k)] ||= GROUND; } if (k % 4 === 3) yield; }
+  for (let k = 0; k < NX; k++) { for (let i = 0; i < NX; i++) { const s = sand((i + 0.5) * CUBE - MID, (k + 0.5) * CUBE - MID); for (let j = 0; j < NY && LOW + (j + 0.5) * CUBE < s; j++) kind[cube(i, j, k)] ||= GROUND; } if (late()) yield* rest(); }
 
   // Where it is worth looking: beside stone, and wherever there is stone overhead.
   const which = new Int32Array(NX * NX * NY).fill(-1), list: number[] = [];
   for (let k = 1; k < NX - 1; k++) {
     for (let i = 1; i < NX - 1; i++) for (let j = 1; j < NY - 1; j++) {
+      if (j === 1 && late()) yield* rest();
       const o = cube(i, j, k);
       if (kind[o] !== AIR) continue;
       let beside = false;
@@ -67,7 +69,6 @@ export function* lighten(form: Form, sand: (x: number, z: number) => number): Ge
       if (!beside && roof[k * NX + i]) for (let b = j + 1; b < Math.min(NY, j + 12) && !beside; b++) beside = kind[cube(i, b, k)] === STONE;
       if (beside) { which[o] = list.length; list.push(o); }
     }
-    if (k & 1) yield;
   }
   const ways = Array.from({ length: RAYS * 2 }, (_, n) => { const m = n >> 1, y = 1 - (m + 0.5) * 2 / RAYS, r = Math.sqrt(1 - y * y), a = m * 2.399963 + (n & 1) * 1.2; return [Math.cos(a) * r, y, Math.sin(a) * r]; });
   // What each of them meets: -1 the sky, else the last cube before the wall; and the light from outside that is seen at once.
@@ -94,7 +95,7 @@ export function* lighten(form: Form, sand: (x: number, z: number) => number): Ge
       const share = Math.min(0.3, h.wide * h.high * through / (4 * (r * r + 0.4))) * Math.min(1, (through - 0.3) * 2.2), p = n * 4;
       direct[p] += share; direct[p + 1] += share * dx / r; direct[p + 2] += share * dy / r; direct[p + 3] += share * dz / r;
     }
-    if (n % 16 === 15) yield;
+    if (late()) yield* rest();
   }
   for (let run = 0; run < 7; run++) {
     const before = sum.slice();
@@ -106,7 +107,7 @@ export function* lighten(form: Form, sand: (x: number, z: number) => number): Ge
       }
       const p = n * 4;
       sum[p] = a / RAYS + direct[p]; sum[p + 1] = b / RAYS + direct[p + 1]; sum[p + 2] = c / RAYS + direct[p + 2]; sum[p + 3] = d / RAYS + direct[p + 3];
-      if (n % 500 === 499) yield;
+      if ((n & 31) === 31 && late()) yield* rest();
     }
   }
   yield;

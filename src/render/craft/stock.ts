@@ -5,12 +5,13 @@ import { buildRings } from "./hitch";
 import { sideOf } from "./joints";
 import type { Kit } from "./kit";
 import type { Painted } from "./paint";
+import type { SailId } from "./sails";
 import { createSkin, type Skin } from "./skin";
 import { AFAR, CAST, FULL, Solid } from "./solid";
 import { buildLeg, buildTail } from "./tail";
 
 /** Sharpness of surfaces seen at a slant. */
-const SMOOTH = 8;
+export const SMOOTH = 8;
 const KINDS = ["none", "light", "heavy", "fragile", "urgent"] as const;
 
 type Form = ReturnType<Solid["geometry"]>;
@@ -24,7 +25,7 @@ export function discard({ body, small, metal, linen }: Stock): void {
   for (const set of [metal, linen]) { set.map.dispose(); set.form.dispose(); }
 }
 
-export function* makeStock(kit: Kit, fine: boolean): Generator<void, Stock> {
+export function* makeStock(kit: Kit, fine: boolean, sail: SailId | null): Generator<void, Stock> {
   const { wing: bones, tail: fanPlan } = kit.skin, side = (left: number): number => sideOf(left, bones.ribs.length), forms: Solid[] = [];
   // In full, as it looks from where one flies, and for the shadow.
   for (const detail of kit.common ? [AFAR, CAST] : [FULL, AFAR, CAST]) {
@@ -46,6 +47,6 @@ export function* makeStock(kit: Kit, fine: boolean): Generator<void, Stock> {
   yield;
   const first = createSkin(kit.skin);
   yield;
-  const share = fine ? 1 : 0.5, metal = yield* kit.paintHard(share, SMOOTH), linen = yield* kit.paintSoft(first.plan, share, SMOOTH);
+  const share = fine ? 1 : 0.5, metal = yield* kit.paintHard(share, SMOOTH), linen = yield* kit.paintSoft(first.plan, share, SMOOTH, sail);
   return { body, small, metal, linen, first, users: 0 };
 }

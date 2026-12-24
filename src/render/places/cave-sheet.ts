@@ -3,6 +3,7 @@
 import { between, CELL, HALF, SIDE } from "../../world/cave-ground";
 import type { CavePlace } from "../../world/caves";
 import { kept } from "./cave-stone.glsl";
+import { late, rest } from "../../world/steps";
 
 /** From so deep in on the floor has a mesh of its own; before that it is the sand of the desert (m). */
 export const INSIDE = 4.4;
@@ -44,13 +45,12 @@ export function* sheetOf(p: CavePlace, zero: number): Generator<void, Sheet> {
   };
   for (let j = STEP; j < SIDE - STEP; j += STEP) {
     for (let i = STEP; i < SIDE - STEP; i += STEP) {
+      if (late()) yield* rest();
       const a = j * SIDE + i, b = a + STEP, c = a + STEP * SIDE, d = c + STEP;
       if (Math.hypot(X(a), Z(a)) > form.r + 5 || sheet.points > SHEET - 4 || !(hides(a) || hides(b) || hides(c) || hides(d))) continue;
       const q = [spot(a), spot(b), spot(c), spot(d)];
       sheet.index.push(q[0], q[2], q[1], q[1], q[2], q[3]);
-      if (sheet.points % 4 === 0) yield;
     }
-    yield;
   }
   return sheet;
 }
