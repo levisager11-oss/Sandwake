@@ -292,7 +292,8 @@ void main() {
   float sheen = lit * (0.05 + 0.95 * VH * VH * VH * VH * VH) * pow(NH, 14.0) * 1.5;
 
   vec3 open = uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ;
-  vec3 colour = sand * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + 0.16 * (1.0 - N.y) + 0.01));
+  // Shade is not grey: the sunlit sand all round throws its colour into it.
+  vec3 colour = sand * mix(vec3(1.10, 0.995, 0.885), vec3(1.0), sunny) * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + 0.55 * (1.0 - N.y) + 0.03));
   colour += uSunLight * sunny * sheen * vec3(1.0, 0.96, 0.90) * 0.5;
 
   // Glitter: here and there a grain that happens to stand right. The nearer, the more of them.
