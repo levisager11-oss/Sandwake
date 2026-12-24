@@ -158,8 +158,9 @@ void main() {
   c *= 1.0 - 0.34 * smoothstep(0.30, 0.95, dot(corner, corner) * 1.9);
   // The dusty air round the sun is so bright that it would be one white hole. Film lets it roll off
   // softly, and a little golden.
-  float top = max(c.r, max(c.g, c.b));
-  if (top > 2.4) c *= (2.4 + pow(top - 2.4, 0.78)) / top * mix(vec3(1.0), vec3(1.04, 0.985, 0.90), smoothstep(2.4, 9.0, top));
+  vec2 toSun = (gl_FragCoord.xy * uTexel - uSunAt.xy) * wide;
+  float top = max(c.r, max(c.g, c.b)), round = uSunAt.z > 0.0 ? smoothstep(0.0, 0.25, uSunAt.z) * exp(-2.6 * dot(toSun, toSun)) : 0.0;
+  if (top > 2.4) c *= mix(vec3(1.0), (2.4 + pow(top - 2.4, 0.78)) / top * mix(vec3(1.0), vec3(1.04, 0.985, 0.90), smoothstep(2.4, 9.0, top)), round);
   c = film(c);
   float a = grain(gl_FragCoord.xy + uSeed), b = grain(gl_FragCoord.xy + uSeed + 71.7);
   oOut = vec4(c + (a + b - 1.0) / 255.0, 1.0);
