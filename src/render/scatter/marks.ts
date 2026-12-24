@@ -67,7 +67,7 @@ void main() {
     vec4 grain = texture(uVeil, vPos.xz / 2.7);
     // Right under the thing hardly any light arrives.
     float deep = 1.0 - (vKind.x < 1.5 ? 0.50 : 0.42) * exp(-dot(vAt, vAt) * (vKind.x < 1.5 ? 3.0 : 9.0));
-    vec3 colour = through(lit(FRESH * (0.90 + 0.20 * grain.z) * deep, n, v, vPos, vLit.x, vLit.y * deep, 0.0), vPos, v, dist);
+    vec3 colour = through(lit(warmed(FRESH, vLit.x) * (0.90 + 0.20 * grain.z) * deep, n, v, vPos, vLit.x, vLit.y * deep, 0.0), vPos, v, dist);
     oColour = vec4(colour * cover, 1.0 - cover);
     return;
   }

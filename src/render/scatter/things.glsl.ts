@@ -121,7 +121,7 @@ void main() {
     own = mix(vec3(0.645, 0.548, 0.428), vec3(0.520, 0.418, 0.308), clamp(0.70 - 0.45 * (vMore.y - 2.0) + (grain.z - 0.5) * 0.8 + (0.25 - r1.z) * 0.3 * fade.x, 0.0, 1.0));
     own *= (1.0 - fade.x * (0.16 - 0.34 * r1.z)) * (1.0 - fade.y * (0.10 - 0.22 * r2.z));
     alpha = clamp(smoothstep(0.04, 0.85, vMore.y - 2.0 + (grain.z - 0.5) * 0.45) + (dice - 0.5) * 0.24, 0.0, 1.0);
-    oColour = vec4(through(lit(own, n, v, vPos, sun, vLit.y, 0.0), vPos, v, dist), alpha);
+    oColour = vec4(through(lit(warmed(own, sun), n, v, vPos, sun, vLit.y, 0.0), vPos, v, dist), alpha);
     return;
   }
   // Old cut stone: a fine grain, pits, beds that weather out, dark runs from above, sand in every pore.
