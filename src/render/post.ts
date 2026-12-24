@@ -107,6 +107,24 @@ vec3 scene(vec2 p) {
   }
   return c + below(c) * uRaise;
 }
+// The same, but where the picture has fewer pixels than the screen its edges are kept sharp (Catmull and Rom's curve, in
+// five reads instead of sixteen) and not smeared out. Bright light is held down meanwhile, or the sun would ring.
+uniform float uFiner;
+vec3 held(vec2 p) { vec3 c = textureLod(uPicture, p, 0.0).rgb; return c / (1.0 + max(c.r, max(c.g, c.b))); }
+vec3 sharp(vec2 p) {
+  vec3 plain = scene(p);
+  if (uFiner <= 0.0) return plain;
+  vec2 size = vec2(textureSize(uPicture, 0)), q = p * size, m = floor(q - 0.5) + 0.5, f = q - m;
+  vec2 w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w = w1 + w2;
+  vec2 a = (m - 1.0) / size, b = (m + w2 / w) / size, d = (m + 2.0) / size;
+  vec3 up = held(vec2(b.x, a.y)), left = held(vec2(a.x, b.y)), mid = held(b), right = held(vec2(d.x, b.y)), low = held(vec2(b.x, d.y));
+  float wu = w.x * w0.y, wl = w0.x * w.y, wm = w.x * w.y, wr = w3.x * w.y, wd = w.x * w3.y;
+  vec3 c = (up * wu + left * wl + mid * wm + right * wr + low * wd) / (wu + wl + wm + wr + wd);
+  c = clamp(c, min(mid, min(min(up, low), min(left, right))), max(mid, max(max(up, low), max(left, right))));
+  if (broken(c)) return plain;
+  c /= max(1.0 - max(c.r, max(c.g, c.b)), 1e-4);
+  return c + below(c) * uRaise;
+}
 /** Metres along the view for a value of the depth buffer. */
 float metres(float d) { return uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x)); }
 // The coarse veil for something that is z metres away, at full size. The veil knows where along each
@@ -220,7 +238,7 @@ void main() {
     if (there > 300.0) { p = q; here = there; }
     }
   }
-  vec3 c = scene(p);
+  vec3 c = sharp(p);
   if (uVeiled > 0.0) c = behind(c, p, real(here));
   if (uMood.x > 0.0 && far > 45.0) {
     // Rushing along, the edges of the picture smear away from where one is heading. The aircraft stays sharp.
@@ -287,7 +305,7 @@ export function createPost(renderer: WebGLRenderer): Post {
   const veiled = { value: 0 }, veil = { value: wide.texture as Texture }, veilDepth = { value: small[0].texture as Texture };
   const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel, uWide: { value: [1, 1] } });
   const lens = createLens(), ahead = new Vector3();
-  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide.texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
+  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide.texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uFiner: { value: 0 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
     uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
 
   const post: Post = {
@@ -303,7 +321,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       if (sw > 480) { sh = Math.round(sh * 480 / sw); sw = 480; }
       wide.setSize(sw, sh);
       small.forEach((s, i) => s.setSize(Math.max(4, sw >> i * 2), Math.max(4, sh >> i * 2)));
-      show.uniforms.uTexel.value = [1 / cw, 1 / ch];
+      show.uniforms.uTexel.value = [1 / cw, 1 / ch]; show.uniforms.uFiner.value = w < cw * 0.98 ? 1 : 0;
       lens.resize(cw / ch);
     },
     plain() {

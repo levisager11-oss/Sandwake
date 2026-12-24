@@ -58,6 +58,7 @@ centroid out vec2 vLay;
 flat out int vRing;
 out float vRegion;
 uniform vec2 uWrap[RINGS];
+uniform int uReady; // the finest ring that holds anything yet
 uniform sampler2D uVeil; uniform vec2 uWind, uTile[12];
 
 void main() {
@@ -83,11 +84,14 @@ void main() {
     p = mix(p, place(ring + 1, (cell - odd) / 2, at - vec2(odd) * wide, wide * 2.0, lay), k);
     vLay = mix(vLay, lay, k);
   }
-  vPos = p; vGround = p.xz; vRing = ring; vMorph = k;
+  // It is shaded with what the next finer ring knows, which reaches as far as this one is drawn: what comes into the
+  // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
+  int fine = max(ring - 1, uReady);
+  vPos = p; vGround = p.xz; vRing = fine; vMorph = ring > uReady ? k : 0.0;
   // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
   vec2 land = vec2(p.z * uWind.x - p.x * uWind.y, dot(p.xz, uWind)) / 9700.0 + uTile[11];
   vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
-  vRingUv = (p.xz + uWrap[ring]) / (wide / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
+  vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -392,7 +396,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
     uPoint: { value: Array.from({ length: RINGS }, (_, i) => cellOf(i) / FINE) },
-    uEye: { value: new Vector3() }, uSide: { value: 0 }, uMorph0: { value: 0 }, uMorph1: { value: 1 }, uFloor: { value: 0 }, uInner: { value: 0 },
+    uEye: { value: new Vector3() }, uSide: { value: 0 }, uMorph0: { value: 0 }, uMorph1: { value: 1 }, uFloor: { value: 0 }, uInner: { value: 0 }, uReady: { value: 0 },
     uBlend: { value: 0 }, uTime: { value: 0 }, uFar: { value: 1 }, uWind: { value: [WIND.x, WIND.z] }, uTile: { value: tiles },
     uLevel: { value: 2 }, uSkim: { value: Array.from({ length: SKIMS }, () => new Vector4(0, 0, 0, 0)) }, uSkimming: { value: 0 },
   };
@@ -460,6 +464,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       const above = Math.max(0, eye.y - floor) * 0.8;
       uniforms.uFloor.value = above;
       let inner = ground.finest;
+      uniforms.uReady.value = inner;
       while (inner < RINGS - 3 && above / cellOf(inner) >= side / 2 - 3) inner++;
       uniforms.uInner.value = inner;
       let last = RINGS - 1;

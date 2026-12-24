@@ -102,3 +102,9 @@ changed with a word.
   165 seconds to build on a laptop, then the graphics card gave up. It is called in one place now, in a loop: 1.5 seconds
   with Microsoft's compiler instead of 94 on the same machine. Large functions are called once.
 - **Computers begin small:** shaders two at a time, two small pictures, and from those the size and the level.
+- **Nothing grows out of the sand close ahead:** far sand is shaded with the data of the next finer ring, which was there
+  already, and small dunes and crescents end twice as far out. Same cost, no more shimmer.
+- **A computer's window always gets its own pixels.** Where the picture is drawn smaller, our last pass enlarges it with a
+  sharper filter; on computers it never has less than one pixel to a point.
+- **The aircraft's shadow on itself is drawn in every picture.** Every second one shimmered. The soft one on the sand may
+  skip one.

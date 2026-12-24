@@ -34,16 +34,15 @@ export async function measure({ stage, parts, jobs, setLevel, fly }: Subject, sa
   let level: Quality = 2;
   const probe = (p: Partial<Probe>) => (): (() => void) => { Object.assign(stage.probe, p); return () => { Object.assign(stage.probe, ALL); }; };
   const without = (part: Object3D) => (): (() => void) => { const holder = part.parent; holder?.remove(part); return () => { holder?.add(part); }; };
-  const like = (samples: number, scale: number) => (): (() => void) => { stage.force(level === 3 ? 128 : 104, samples, scale); return () => setLevel(stage.numbers.quality); };
+  const like = (samples: number, scale: number) => (): (() => void) => { stage.force(level === 3 ? 120 : 104, samples, scale); return () => setLevel(stage.numbers.quality); };
   const suspects: [string, () => () => void][] = [
-    ["glow", probe({ glow: false })], ["dome", probe({ dome: 0 })], ["sand", without(parts.sand)], ["rocks", without(parts.rocks)], ["havens", without(parts.havens)],
-    ["shadow", probe({ shadow: false })], ["samples 2", like(2, 1)], ["half", like(4, 0.7)],
+    ["glow", probe({ glow: false })], ["sand", without(parts.sand)], ["rocks", without(parts.rocks)], ["shadow", probe({ shadow: false })], ["samples 2", like(2, 1)], ["half", like(4, 0.7)],
   ];
   // Fingers on the glass, counted: a touch may wake the phone up.
   let touches = 0;
   const touched = (): void => { touches++; };
   addEventListener("pointerdown", touched, true);
-  const all = 4 + TIMES * suspects.length;
+  const all = 5 + TIMES * suspects.length;
   let at = 0;
   const step = (name: string): void => say(++at + " / " + all + "  " + name);
   const clock = (): string => "@" + ((performance.now() - began) / 1000).toFixed(0);
@@ -51,7 +50,12 @@ export async function measure({ stage, parts, jobs, setLevel, fly }: Subject, sa
   const tire = async (): Promise<Flown> => { let slow = 0; return fly(30, (ms) => (slow = ms > TIRED ? slow + 1 : 0) >= 2); };
   Object.assign(stage.probe, ALL);
   try {
-    for (const l of [2, 3] as const) { setLevel(l); step("level " + l); await wait(4000); row("L" + l, await fly(45)); }
+    // As it is played, for long: the picture may lose sharpness and win it back.
+    setLevel(2); stage.probe.pace = true; step("as played"); await wait(4000);
+    const from = stage.numbers.story.length;
+    row("played", await fly(100)); lines.push("  " + stage.numbers.width + "×" + stage.numbers.height + ", " + stage.numbers.story.slice(from).join(" | ") + "\n");
+    stage.probe.pace = false;
+    for (const l of [2, 3] as const) { setLevel(l); step("level " + l); await wait(4000); row("L" + l + " " + stage.numbers.width + "×" + stage.numbers.height, await fly(l === 2 ? 30 : 40)); }
     // (If high no longer makes it slow, the suspects are looked for in ultra.)
     setLevel(level); step("tiring"); await wait(500);
     if ((await tire()).seconds.slice(-2).some((ms) => ms < TIRED)) { setLevel(level = 3); step("tiring"); row("L2 holds, L3", await tire()); } else at++;

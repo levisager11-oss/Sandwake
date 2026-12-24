@@ -32,7 +32,9 @@ layout(location = 1) out vec4 oShape;
 #define REACH max(0.5, uPoint * 0.5)
 void main() {
   vec2 p = place();
-  vec2 fine = 1.0 - smoothstep(vec2(4.0, 10.0), vec2(10.0, 24.0), vec2(uPoint));
+  // (Small dunes and crescents end where they are hardly wider than two or three points. The farther out that is, the less
+  // one sees them grow out of the sand ahead.)
+  vec2 fine = 1.0 - smoothstep(vec2(8.0, 16.0), vec2(20.0, 40.0), vec2(uPoint));
   // "sand" is by far the largest function there is, and browsers on Windows put a copy of it wherever it is called: with
   // seventeen calls building this took minutes. So it stands here once, and what it is asked for goes round and round:
   // first the height; then, four at a time, the slopes upwind and on the slip face, and those of the ground as it is.

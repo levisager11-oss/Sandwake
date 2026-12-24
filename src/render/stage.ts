@@ -28,11 +28,12 @@ export type Quality = 0 | 1 | 2 | 3;
  * (The net of the ground is as coarse as it can be without showing at the skyline of a dune: with four samples to a
  * pixel nothing is as dear as triangles of a few pixels, and shape and shadow come from textures anyway. And more
  * than two and a half pixels to a CSS pixel nobody sees in a moving picture on a phone.) */
+// (Not more than 120 cells: the sand is shaded with the data of the next finer ring, which reaches no farther.)
 const LEVELS = [
   { side: 80, samples: 2, ratio: 1.5, pixels: 1.1e6 },
-  { side: 88, samples: 4, ratio: 2, pixels: 1.7e6 },
+  { side: 88, samples: 4, ratio: 2, pixels: 2.1e6 }, // (a window as large as a common screen)
   { side: 104, samples: 4, ratio: 2.25, pixels: 2.9e6 },
-  { side: 128, samples: 4, ratio: 2.6, pixels: 5e6 },
+  { side: 120, samples: 4, ratio: 2.6, pixels: 5e6 },
 ] as const;
 /** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm: nothing
  * else takes as long. Of the 16.7 that 60 a second allow this leaves a computer most of what it needs. */
@@ -148,7 +149,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let level: Quality = options.quality ?? (touch ? 1 : careful ? 0 : 2), held = options.quality !== undefined, best: Quality = level;
   /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
    * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
-  const LEAST = touch ? 1.2 : 0.8;
+  const LEAST = touch ? 1.2 : 1;
   const setLevel = (): void => {
     sand.setSide(LEVELS[level].side);
     for (const part of [sand, smoke, scatter, heaven]) (part as { setLevel?(l: number): void }).setLevel?.(level);
@@ -171,6 +172,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   setLevel();
 
   const origin = { x: 0, z: 0 };
+  let casting = false, shaded: Object3D | null = null;
   let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
   const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
@@ -186,7 +188,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   function fit(): void {
     const full = ratio(), now = Math.max(Math.min(full, LEAST), full * pacer.scale);
-    renderer.setPixelRatio(full);
+    // A computer's window gets every pixel it has, whatever the picture is drawn with: else the browser would stretch it, and
+    // it does that worse than the last pass. (A weak one is spared that.)
+    const own = touch || cap < Infinity ? full : Math.max(full, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / Math.max(1, cssW * cssH))));
+    renderer.setPixelRatio(own);
     renderer.setSize(cssW, cssH, false);
     const w = Math.max(2, Math.round(cssW * now)), h = Math.max(2, Math.round(cssH * now));
     post.resize(w, h, canvas.width, canvas.height, plain > 1 ? 0 : LEVELS[level].samples);
@@ -268,7 +273,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         renderer.render(scene, camera);
         scene.visible = true;
       }
-      if (probe.shadow) lighting.after();
+      // The soft shadow on the sand is made for every second picture, and moves along with the aircraft in the one between: that
+      // saves a phone that has slowed down two targets. (Not so the sharp one on the aircraft itself: there one sees it shimmer.)
+      if (probe.shadow && (warming || jumped || stage.caster !== shaded || (casting = !casting))) lighting.after();
+      shaded = stage.caster;
       if (!probe.after) return;
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
