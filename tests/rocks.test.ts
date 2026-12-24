@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { height } from "../src/world/dunes";
-import { CELL, islandIn, islandsNear, nearest, reach, SIGHT, table, type Near } from "../src/world/rocks";
+import { between, CELL, driftAt, drifted, formOf, islandIn, islandsNear, nearest, nearRock, rampAt, reach, SIGHT, table, type Drift, type Near } from "../src/world/rocks";
+import { LEGS } from "../src/world/rockforms";
 
 const out: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 const all = islandsNear(0, 0, 40000);
@@ -28,30 +29,77 @@ describe("the rock islands", () => {
         const a = i / 16 * Math.PI * 2, r = reach(k, a, 0);
         expect(k.foot).toBeLessThan(height(k.x + Math.cos(a) * r, k.z + Math.sin(a) * r) + 12);
       }
-      if (k.kind === "cliff") expect(k.top - height(k.x, k.z)).toBeGreaterThan(150);
+      if (k.kind === "cliff" && is.kind === "cliff") expect(k.top - height(k.x, k.z)).toBeGreaterThan(80);
     }
   });
 
   it("know the way out: following the normal leaves the rock", () => {
-    let tried = 0;
+    let tried = 0, long = 0;
     for (const is of all.slice(0, 60)) for (const k of is.rocks) for (const u of [0.35, 0.6, 0.85]) for (const a of [0.3, 2.1, 4.4]) {
       const r = reach(k, a, u) * 0.93, x = k.x + k.leanX * u * u + Math.cos(a) * r, z = k.z + k.leanZ * u * u + Math.sin(a) * r, y = k.foot + (k.top - k.foot) * u;
       nearest(x, y, z, out);
       expect(out.d).toBeLessThan(0);
-      expect(Math.hypot(out.nx, out.ny, out.nz)).toBeCloseTo(1, 5);
-      const d = out.d, step = -d * 1.6 + 1.5;
-      nearest(x + out.nx * step, y + out.ny * step, z + out.nz * step, out);
-      expect(out.d).toBeGreaterThan(d);
+      // (Where two bodies have grown together the way out of one can lead a little into the other.)
+      let px = x, py = y, pz = z, steps = 0;
+      while (out.d < 0 && steps++ < 12) {
+        expect(Math.hypot(out.nx, out.ny, out.nz)).toBeCloseTo(1, 5);
+        const step = -out.d * 1.3 + 1;
+        px += out.nx * step; py += out.ny * step; pz += out.nz * step;
+        nearest(px, py, pz, out);
+      }
+      if (steps > 5) long++;
       tried++;
     }
     expect(tried).toBeGreaterThan(300);
+    expect(long / tried).toBeLessThan(0.04);
   });
 
-  it("leave room for wings between the needles", () => {
-    for (const is of all.filter((i) => i.kind === "needles").slice(0, 30)) for (const a of is.rocks) for (const b of is.rocks) {
-      if (a === b) continue;
-      expect(Math.hypot(a.x - b.x, a.z - b.z) - a.r - b.r).toBeGreaterThan(30);
+  it("have ways between them that are wide enough for wings, or plainly closed", () => {
+    let open = 0, shut = 0;
+    for (const is of all.filter((i) => !i.wreck).slice(0, 60)) for (const a of is.rocks) for (const b of is.rocks) {
+      // (The two legs of an arch meet high up.)
+      if (a === b || (a.kind === "needle" && b.kind === "needle" && formOf(a) >= LEGS && formOf(b) >= LEGS)) continue;
+      const way = between(a, b);
+      if (way < 0) { shut++; expect(way).toBeLessThan(-0.1 * Math.min(a.r, b.r)); continue; }
+      open++;
+      expect(way).toBeGreaterThan(44);
+      // Measured on the rocks themselves, half way up the lower one.
+      const y = Math.max(a.foot, b.foot) + 0.45 * Math.min(a.top - a.foot, b.top - b.foot);
+      let least = Infinity;
+      for (let q = 0; q < 48; q++) {
+        const t = q / 48 * Math.PI * 2, u = (y - a.foot) / (a.top - a.foot), r = reach(a, t, u);
+        out.d = 1e3; nearRock(b, a.x + a.leanX * u * u + Math.cos(t) * r, y, a.z + a.leanZ * u * u + Math.sin(t) * r, out); least = Math.min(least, out.d);
+      }
+      expect(least).toBeGreaterThan(30);
     }
+    expect(open).toBeGreaterThan(100);
+    expect(shut).toBeGreaterThan(20);
+  });
+
+  it("are mountains: wide ranges of a few bodies, 125 to 500 metres high", () => {
+    for (const is of all.filter((i) => i.kind === "cliff").slice(0, 40)) {
+      const bodies = is.rocks.filter((k) => k.kind === "cliff");
+      expect(bodies.length).toBeLessThanOrEqual(6);
+      let long = 0;
+      for (const a of bodies) for (const b of bodies) long = Math.max(long, Math.hypot(a.x - b.x, a.z - b.z) + a.r + b.r);
+      expect(long).toBeLessThan(1400);
+      for (const k of bodies) { expect(k.top - height(k.x, k.z)).toBeGreaterThan(80); expect(k.top - height(k.x, k.z)).toBeLessThan(560); }
+      expect(Math.max(...bodies.map((k) => k.top - height(k.x, k.z)))).toBeGreaterThan(150);
+    }
+  });
+
+  it("have ramps of blown sand that begin at the wall, fall softly and end in the open sand", () => {
+    const d: Drift = { from: 0, high: 0, wide: 0 };
+    for (const is of all.filter((i) => i.rocks.length).slice(0, 30)) for (const k of is.rocks) for (const a of [0.4, 2, 3.7, 5.2]) {
+      driftAt(k, a, d);
+      expect(d.high).toBeGreaterThan(0);
+      expect(2 * d.high / d.wide).toBeLessThan(0.72);
+      expect(rampAt(d, d.wide)).toBe(0);
+      const at = (off: number): number => { const x = k.x + Math.cos(a) * (d.from + off), z = k.z + Math.sin(a) * (d.from + off); return drifted(x, z, 0); };
+      // (The game reads the ramps from a table of 64 directions, so it is a little off between two of them.)
+      expect(at(d.wide * 0.3)).toBeGreaterThanOrEqual(d.high * 0.36 - 2.5);
+    }
+    expect(drifted(50000, 50000, 12)).toBeGreaterThanOrEqual(12);
   });
 
   it("have wrecks one can fly through: some gaps between ribs are wide enough", () => {

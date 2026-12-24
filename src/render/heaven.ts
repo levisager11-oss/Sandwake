@@ -16,7 +16,7 @@ void main() {
 `;
 const FRAGMENT = HAZE_GLSL + /* glsl */`
 uniform vec3 uSunLight, uRed;
-uniform float uNight;
+uniform float uNight, uDrift;
 uniform mat3 uTurn;
 uniform sampler2D uFaces, uVeil;
 in vec3 vDir;
@@ -69,6 +69,17 @@ void main() {
   float way = 1.0 / (max(d.y, 0.0) + 0.045);
   vec3 through = exp(-vec3(0.075, 0.098, 0.135) * way);
   float open = 1.0;
+  if (d.y > 0.015 && uNight < 1.0) {
+    // Thin high ice clouds: torn veils whose threads bend with the wind up there.
+    vec2 p = d.xz / (d.y + 0.16) + vec2(uDrift, -0.4 * uDrift);
+    vec4 wide = texture(uVeil, p * 0.083 + 0.31);
+    vec2 q = vec2(p.x * 0.53 - p.y * 0.85, p.x * 0.85 + p.y * 0.53) + (wide.yz - 0.5) * vec2(1.5, 0.6);
+    float hair = texture(uVeil, q * vec2(0.20, 0.036)).z * 0.6 + texture(uVeil, q * vec2(0.52, 0.085) + 0.5).z * 0.4;
+    float ice = smoothstep(0.42, 0.80, wide.y * 0.62 + hair * 0.38) * smoothstep(0.36, 0.72, hair);
+    ice *= smoothstep(0.02, 0.24, d.y) * (1.0 - uNight);
+    float ahead = max(c, 0.0), white = 0.17 + 0.12 * ahead * ahead + 0.5 * pow(ahead, 24.0);
+    colour += ice * (uSunLight * white + colour * 0.10);
+  }
   float shine = uExposure * 0.085;
   shine = shine / (1.0 + shine / 1.55);
   vec4 a = moon(d, uMoon, ${Math.sin(PALE).toFixed(6)}, 0.0, vec3(1.0, 0.965, 0.90), 1.0);

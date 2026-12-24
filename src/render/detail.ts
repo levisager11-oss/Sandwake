@@ -1,5 +1,6 @@
-// The fine marks on the sand, painted once at the start into two textures that repeat:
-// ripples the wind has drawn, and streaks, clouds and single grains.
+// The fine marks on the ground, painted once at the start into three textures that repeat:
+// ripples the wind has drawn; streaks, clouds and single grains; and the crust of the valley floors,
+// clay that has dried and cracked, and stones.
 //
 // Both are sums of waves that fit the tile exactly, so there is no seam. Waves of nearly the same
 // length and direction run together and apart again, which gives the forks that real ripples have.
@@ -81,23 +82,78 @@ void main() {
 }
 `;
 
-export interface Detail { ripples: Texture; veil: Texture; dispose(): void; paint(): void }
+// The crust. Clay breaks into plates whose edges curl up a little; between them run the cracks, wide
+// ones and thin ones. (Slope in xy; in z the crack, 0, or the tone of the plate, 0.55 to 1; in w stones.)
+const CRUST = COMMON + /* glsl */`
+const float N = 13.0;
+vec2 seed(vec2 c) { ivec2 i = ivec2(mod(c, N)); return vec2(cell(i * 7 + 131), cell(i * 11 + 977)); }
+// Distance to the nearest crack, and the number of the plate.
+vec3 plates(vec2 p) {
+  vec2 c = floor(p), f = p - c, best = vec2(0.0), own = vec2(0.0);
+  float d = 9.0;
+  for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+    vec2 g = vec2(i, j), r = g + 0.08 + 0.84 * seed(c + g) - f;
+    float q = dot(r, r);
+    if (q < d) { d = q; best = r; own = g; }
+  }
+  d = 9.0;
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 g = own + vec2(i, j), r = g + 0.08 + 0.84 * seed(c + g) - f;
+    if (dot(r - best, r - best) > 1e-5) d = min(d, dot(0.5 * (r + best), normalize(r - best)));
+  }
+  return vec3(d, mod(c + own, N));
+}
+float height(vec2 p, out vec2 tone) {
+  // The lines waver, and every crack has its own width.
+  vec2 w = p + vec2(cloud(p, 22.0, 900.0), cloud(p, 22.0, 940.0)) * 0.0036;
+  vec3 a = plates(w * N);
+  float wide = 0.030 + 0.022 * clamp(cloud(p, 14.0, 980.0) * 0.5 + 0.5, 0.0, 1.5);
+  float open = smoothstep(wide * 0.35, wide * 1.5, a.x);
+  tone = vec2(open, cell(ivec2(a.yz) + 40));
+  return open * (0.7 + 0.3 * exp(-a.x * 9.0));
+}
+// Stones of several sizes, lying loose and never on top of each other.
+float stones(vec2 p) {
+  float h = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float n = k == 0 ? 64.0 : k == 1 ? 120.0 : 230.0;
+    vec2 q = p * n, c = floor(q);
+    for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+      vec2 g = c + vec2(i, j); ivec2 id = ivec2(mod(g, n)) + 300 * (k + 1);
+      if (cell(id * 3) > (k == 0 ? 0.12 : k == 1 ? 0.26 : 0.40)) continue;
+      vec2 r = q - g - 0.25 - 0.5 * vec2(cell(id * 5), cell(id * 13));
+      float a = cell(id * 17) * 3.14, big = 0.16 + 0.22 * cell(id * 19);
+      r = vec2(r.x * cos(a) + r.y * sin(a), (r.y * cos(a) - r.x * sin(a)) * 1.5) / big;
+      h = max(h, (1.0 - smoothstep(0.35, 1.0, length(r))) * (k == 0 ? 1.0 : k == 1 ? 0.7 : 0.45));
+    }
+  }
+  return h;
+}
+void main() {
+  vec2 p = gl_FragCoord.xy / ${FINE_SIZE}.0, e = vec2(1.0 / ${FINE_SIZE}.0, 0.0), tone, t;
+  float h = height(p, tone);
+  vec2 g = vec2(height(p + e, t) - height(p - e, t), height(p + e.yx, t) - height(p - e.yx, t)) * ${FINE_SIZE}.0 / (2.0 * N);
+  oOut = vec4(clamp(g * 0.07 + 0.5, 0.0, 1.0), tone.x * (0.55 + 0.45 * tone.y), stones(p));
+}
+`;
+
+export interface Detail { ripples: Texture; veil: Texture; crust: Texture; dispose(): void; paint(): void }
 
 export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
   const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, {
     depthBuffer: false, format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
     minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: sharp,
   });
-  const a = make(FINE_SIZE), b = make(SIZE);
+  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE);
   const detail: Detail = {
-    ripples: a.texture, veil: b.texture,
+    ripples: a.texture, veil: b.texture, crust: c.texture,
     paint() {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
-      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: { value: waves.texture } })], [b, fill(VEIL, {})]] as const;
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: { value: waves.texture } })], [b, fill(VEIL, {})], [c, fill(CRUST, {})]] as const;
       for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
       waves.dispose();
     },
-    dispose() { a.dispose(); b.dispose(); },
+    dispose() { a.dispose(); b.dispose(); c.dispose(); },
   };
   detail.paint();
   return detail;

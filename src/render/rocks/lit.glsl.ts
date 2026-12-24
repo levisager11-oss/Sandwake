@@ -31,7 +31,7 @@ float shaded(vec3 p) {
 vec3 left(vec3 p, float dist) { return clear(uEye.y, p.y, dist) * (1.0 - smoothstep(${(FAR * 0.84).toFixed(1)}, ${(FAR * 0.985).toFixed(1)}, dist)); }
 vec3 through(vec3 colour, vec3 p, vec3 v, float dist) {
   vec3 t = left(p, dist);
-  colour = colour * stormShade(p, uEye) * t + airLight(-v) * (1.0 - t);
+  colour = colour * stormShade(p, uEye) * t + stormAir(airLight(-v), p, uEye, uLamp, uSky0) * (1.0 - t);
   return mix(stormColour(-v, p.y, max(uSky0, 0.0), uSunLight), colour, exp(-0.6 * stormMurk(-v, dist)));
 }
 `;

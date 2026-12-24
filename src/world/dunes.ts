@@ -74,18 +74,22 @@ function dune(t: number, lee: number, h: number): number {
 /** Share of a dune its slip face takes. Low dunes are too small for one: their lee side is just round. */
 const soft = (share: number, least: number): number => Math.sqrt(share * share + least * least);
 
-const L1 = 1040, L2 = 360, L3 = 58;
+const L1 = 1040, L2 = 360, L3 = 58, L4 = 172;
 const R2 = { x: Math.cos(66 * DEG), z: Math.sin(66 * DEG) };
 const R3 = { x: Math.cos(41 * DEG), z: Math.sin(41 * DEG) };
+const R4 = { x: Math.cos(12 * DEG), z: Math.sin(12 * DEG) };
 /** Side of the squares in which rows of dunes end or split, and of those with a giant dune. */
 const SPLIT = 5200, GREAT = 6600;
+
+// What the last call of `height` found out about the place besides its height, see `groundAt`.
+let floorHere = 0, panHere = 0;
 
 /** Height of the sand (m), about 0 to 420. */
 export function height(x: number, z: number): number {
   const s = x * WIND.x + z * WIND.z, c = z * WIND.x - x * WIND.z;
   // The land under the dunes: kilometres wide, and long low swells across the wind, so that no
   // valley is a flat floor.
-  const land = 38 + 26 * noise(x / 6100, z / 6100, 11) + 7 * noise(x / 1900, z / 1900, 12) + 10 * noise(c / 1500, s / 390, 13);
+  const land = 38 + 26 * noise(x / 6100, z / 6100, 11) + 7 * noise(x / 1900, z / 1900, 12) + 8 * noise(c / 1500, s / 390, 13);
 
   // The great rows. `p` counts dunes downwind, (pc, ps) is how fast it does across and along the wind.
   let p = s / L1, ps = 1 / L1, pc = 0;
@@ -137,7 +141,9 @@ export function height(x: number, z: number): number {
   // The valleys and the last rise to the crest lie clean. Lesser dunes ride on the slope between,
   // and wherever the great rows run out.
   const big = smooth(12, 45, h1);
-  let calm = 1 - big * (1 - smooth(0.07, 0.24, t1) * (1 - smooth(1 - lee1 - 0.3, 1 - lee1 - 0.07, t1)));
+  let calm = 1 - big * (1 - smooth(0.08, 0.24, t1) * (1 - smooth(1 - lee1 - 0.15, 1 - lee1 - 0.03, t1)));
+  // Where the crescents may ride: nearly up to the crest, but never on a slip face or at its foot.
+  let ride = 1 - smooth(6, 24, h1) * (1 - smooth(0.07, 0.22, t1) * (1 - 0.6 * smooth(1 - lee1 - 0.2, 1 - lee1 - 0.07, t1)) * (1 - smooth(1 - lee1 - 0.05, 1 - lee1 - 0.006, t1)));
 
   // Lesser dunes from the season when the wind blows from elsewhere: they run across the rows.
   const cross = calm * smooth(-0.02, 0.26, noise(x / 1500, z / 1500, 31) + 0.2 * (1 - big)) - 0.004;
@@ -150,7 +156,8 @@ export function height(x: number, z: number): number {
     // (Their slip faces lie on a slope of their own, so they fall a little less steeply.)
     const lee2 = soft(h2 * run2 / 0.55, 0.03), t2 = p2 - Math.floor(p2);
     h += dune(t2, lee2, h2);
-    calm *= 1 - smooth(1, 6, h2) * (1 - smooth(0.02, 0.2, t2) * (1 - smooth(1 - lee2 - 0.3, 1 - lee2 - 0.06, t2)));
+    const slope = 1 - smooth(1, 6, h2) * (1 - smooth(0.02, 0.2, t2) * (1 - smooth(1 - lee2 - 0.3, 1 - lee2 - 0.06, t2)));
+    calm *= slope; ride *= slope;
   }
 
   // Giants: winds from all sides pile them up to a peak from which sharp arms wind down. They
@@ -164,23 +171,56 @@ export function height(x: number, z: number): number {
     const dx = x - (i + 0.5) * GREAT - ((r2 & 1023) / 511.5 - 1) * free, dz = z - (j + 0.5) * GREAT - ((r2 >>> 10 & 1023) / 511.5 - 1) * free;
     const r = Math.sqrt(dx * dx + dz * dz);
     if (r < reach + 250) {
-      const star = great(dx, dz, r, top, reach, r1 >>> 19 & 63, r2 >>> 20);
-      calm *= 1 - smooth(0, 4, star) * smooth(-12, 0, star - h);
+      const star = great(dx, dz, r, top, reach, r1 >>> 19 & 63, r2 >>> 20) * (1 - smooth(reach, reach + 240, r));
+      const under = 1 - smooth(0, 4, star) * smooth(-12, 0, star - h);
+      calm *= under; ride *= under;
       h = join(h, star, 14);
     }
   }
 
+  // Crescents some metres high that climb the long slopes in broken chains, so that no slope is ever
+  // bare. Where `n` runs through zero their horns end, each lobe between is one crescent.
+  ride = ride * (0.24 + 0.76 * smooth(-0.4, 0.25, noise(x / 1230, z / 1230, 71))) - 0.02;
+  if (ride > 0) {
+    const s4 = x * R4.x + z * R4.z, c4 = z * R4.x - x * R4.z;
+    n = sloped(c4 / 540, s4 / 760, 72);
+    let p4 = s4 / L4 + 0.9 * n;
+    const q1 = 0.9 / 540 * du, q2 = 1 / L4 + 0.9 / 760 * dv;
+    n = sloped(c4 / 128, s4 / 240, 73);
+    const bow = Math.sqrt(n * n + 0.012);
+    p4 += 0.62 * bow;
+    const a1 = 0.62 / 128 * du, a2 = 0.62 / 240 * dv, bend = 2 * n / Math.sqrt(n * n + 0.05);
+    const run4 = Math.sqrt(q1 * q1 + q2 * q2 + a1 * a1 + a2 * a2 + (q1 * a1 + q2 * a2) * bend);
+    const h4 = ride * (0.012 + 0.070 * smooth(0.04, 0.5, bow)) / Math.sqrt(q1 * q1 + q2 * q2 + 0.3 / (L4 * L4));
+    const lee4 = Math.min(0.5, soft(h4 * run4 / 0.6, 0.07)), t4 = p4 - Math.floor(p4);
+    h += dune(t4, lee4, h4);
+    calm *= 1 - smooth(0.5, 3, h4) * (1 - smooth(0.02, 0.2, t4) * (1 - smooth(1 - lee4 - 0.25, 1 - lee4 - 0.05, t4)));
+  }
+
+  // The bare floor between the dunes, where the wind has carried off the sand down to what lies under
+  // it: clay in some valleys, stones in others.
+  floorHere = 1 - smooth(2, 9, h);
+  panHere = floorHere > 0 ? smooth(-0.02, 0.16, noise(x / 2100, z / 2100, 75)) : 0;
+
   // Small dunes, a few metres high.
   const s3 = x * R3.x + z * R3.z, c3 = z * R3.x - x * R3.z;
-  const small = 0.066 * calm * smooth(0.12, 0.6, noise(c3 / 150, s3 / 110, 41)) - 0.001;
+  const small = calm * (0.016 + 0.066 * smooth(-0.2, 0.5, noise(c3 / 170, s3 / 120, 41))) * (1 - 0.6 * floorHere) - 0.009;
   if (small > 0) {
     n = sloped(c3 / 95, s3 / 230, 42);
     const p3 = s3 / L3 + 0.8 * n, q1 = 0.8 / 95 * du, q2 = 1 / L3 + 0.8 / 230 * dv;
     const run3 = Math.sqrt(q1 * q1 + q2 * q2);
     const h3 = small / Math.sqrt(run3 * run3 + 1 / (4 * L3 * L3));
-    h += dune(p3 - Math.floor(p3), soft(h3 * run3 / REPOSE, 0.05), h3);
+    h += dune(p3 - Math.floor(p3), soft(h3 * run3 / REPOSE, 0.08), h3);
   }
   return land + h;
+}
+
+/** What the ground is at a place: how much of it is bare floor between the dunes (0 to 1), and how
+ * much of that is dried clay (the rest is stones). Also its height. */
+export interface Lie { y: number; floor: number; pan: number }
+export function groundAt(x: number, z: number, out: Lie): Lie {
+  out.y = height(x, z); out.floor = floorHere; out.pan = panHere;
+  return out;
 }
 
 const CX = new Float64Array(64), CZ = new Float64Array(64);
@@ -198,19 +238,34 @@ function great(x: number, z: number, r: number, top: number, reach: number, turn
   let h = 0;
   for (let a = 0; a < arms; a++) {
     const d = turned + Math.floor(a * gap + ((dice >>> (a * 2) & 3) - 1.5) * 2.6 + 64) & 63;
-    const along = ux * CX[d] + uz * CZ[d], away = along > 0 ? along : 0;
+    const along = ux * CX[d] + uz * CZ[d], beside = uz * CX[d] - ux * CZ[d];
+    // The way out along the arm. It begins softly, so that no edge shows where the arm leaves the peak.
+    const root = Math.sqrt(along * along + 14400), away = along > 0 ? root - 120 : 0, ease = along > 0 ? along / root : 0;
+    const long = reach * (a === 0 ? 1 : 0.72 + (dice >>> (a + 2) & 3) * 0.09), f = 1 - away / long;
+    if (f <= 0) continue;
     // Each arm winds from side to side on its way down, more so further out.
     const snake = away / (away + 260), phase = away / 118 + a * 2.1 + (dice & 63);
-    const across = uz * CX[d] - ux * CZ[d] + 30 * snake * Math.sin(phase);
-    const far = along / (reach * (a === 0 ? 1 : 0.72 + (dice >>> (a + 2) & 3) * 0.09));
-    if (far >= 1) continue;
-    const f = far > 0 ? 1 - far : 1;
+    let across = beside + 30 * snake * Math.sin(phase);
     // Steep towards the peak, long and low at the end, with lesser tops on the way.
-    const crest = top * f * (0.3 + 0.7 * f) * (1 + 0.07 * snake * Math.sin(phase * 0.61 + 1.7)) + (far > 0 ? 0 : along * 0.45);
-    if (crest <= 0) continue;
-    // The curling squeezes the sides together: measured square to the crest they stay as steep as sand allows.
-    const e = along * vx - CZ[d], f2 = along * vz + CX[d], squeeze = Math.sqrt(e * e + f2 * f2);
-    const u = Math.abs(across) * (across > 0 ? 0.58 : 0.46) / (squeeze * crest);
+    const tops = 1 + 0.07 * snake * Math.sin(phase * 0.61 + 1.7), crest = top * f * (0.3 + 0.7 * f) * tops;
+    let drop: number;
+    if (along > 0) {
+      // How the crest falls off and how fast one gets away from it, as slopes in the plane. The sides
+      // are laid so that they and the crest's own fall together are just as steep as sand can lie.
+      // (Far down the side only the side itself counts.)
+      const wind = ease * 30 * (260 * Math.sin(phase) / ((away + 260) * (away + 260)) + snake * Math.cos(phase) / 118);
+      const ax = along * vx - CZ[d] + wind * CX[d], az = along * vz + CX[d] + wind * CZ[d];
+      const fall = ease * top / long * (0.3 + 1.4 * f) * tops, holds = across > 0 ? 0.62 : 0.46;
+      const near = 1 / (1 + across * across * 5e-5), q = ax * ax + az * az, both = (CX[d] * ax + CZ[d] * az) * (across > 0 ? -fall : fall) * near;
+      // (Where an arm curls too tightly to be measured, it stays a little too flat.)
+      drop = Math.min(1.1, Math.max(0.25, (both + Math.sqrt(Math.max(0, both * both + q * (holds * holds - fall * fall * near)))) / q));
+    } else {
+      // Behind the peak lies a cone, a little steeper, so that the other arms hide it.
+      const back = -along / (r + 0.01), holds = beside > 0 ? 0.62 : 0.46;
+      drop = holds + (0.7 - holds) * back;
+      across = r;
+    }
+    const u = Math.abs(across) * drop / crest;
     // Straight down from the edge, then flaring out into the plain.
     const side = u < 0.6 ? crest * (1 - u) : u < 1.4 ? crest * (1.4 - u) * (1.4 - u) * 0.625 : 0;
     h = join(h, side, 5);

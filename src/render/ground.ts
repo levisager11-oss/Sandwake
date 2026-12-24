@@ -6,7 +6,7 @@
 // stands higher than that, so as the sun climbs or sinks nothing has to be worked out again, and
 // the shadow's edge gets softer the further away its dune is, as it really does.
 import { DataArrayTexture, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat, WebGLArrayRenderTarget, type Texture, type WebGLRenderer } from "three";
-import { BLOCKERS_GLSL, createBlockers, type Blockers } from "./blockers";
+import { BLOCKERS_GLSL, createBlockers, HEAPS_GLSL, type Blockers } from "./blockers";
 import { CELLS, cellOf, createClipmap, FINE, POINTS, RINGS, wrap, type Clipmap, type Strip } from "./clipmap";
 import { DUNES } from "./dunes.glsl";
 import { drawInto, fill } from "./passes";
@@ -25,25 +25,26 @@ vec2 place() {
 }
 `;
 
-const RELIEF = SIZES + DUNES + /* glsl */`
+const RELIEF = SIZES + DUNES + HEAPS_GLSL + /* glsl */`
 layout(location = 0) out vec4 oSlopes;
 layout(location = 1) out vec4 oShape;
 
 #define REACH max(0.5, uPoint * 0.5)
-vec2 slopes(vec2 p, int which, int side, float fine) {
+vec2 slopes(vec2 p, int which, int side, vec2 fine) {
   Crest c;
   float e = REACH;
-  return vec2(sand(p + vec2(e, 0), which, side, fine, c) - sand(p - vec2(e, 0), which, side, fine, c),
-    sand(p + vec2(0, e), which, side, fine, c) - sand(p - vec2(0, e), which, side, fine, c)) / (2.0 * e);
+  return vec2(sand(p + vec2(e, 0), which, side, fine.x, fine.y, c) - sand(p - vec2(e, 0), which, side, fine.x, fine.y, c),
+    sand(p + vec2(0, e), which, side, fine.x, fine.y, c) - sand(p - vec2(0, e), which, side, fine.x, fine.y, c)) / (2.0 * e);
 }
 
 void main() {
   vec2 p = place();
-  float fine = 1.0 - smoothstep(4.0, 10.0, uPoint);
+  vec2 fine = 1.0 - smoothstep(vec2(4.0, 10.0), vec2(10.0, 24.0), vec2(uPoint));
   Crest c;
-  float h = sand(p, 0, 0, fine, c);
+  float h = sand(p, 0, 0, fine.x, fine.y, c);
+  vec2 lay = gLay;
   // Close to a crest keep the slopes of both sides, as their middle and half their difference.
-  float reach = min(3.0 * uPoint, c.which == 3 ? 10.0 : c.which == 2 ? 40.0 : 130.0);
+  float reach = min(3.0 * uPoint, c.which == 3 ? 10.0 : c.which == 4 ? 18.0 : c.which == 2 ? 40.0 : 130.0);
   // (Halfway between two crests neither of them counts, or an edge would show where there is none.)
   float w = (1.0 - smoothstep(0.66 * reach, reach, abs(c.near))) * smoothstep(0.3, 1.8, (abs(c.next) - abs(c.near)) / uPoint);
   if (w > 0.0) {
@@ -55,9 +56,14 @@ void main() {
   } else {
     oSlopes = vec4(slopes(p, 0, 0, fine), 0.0, 0.0);
   }
+  // Sand that the wind has blown up against rock lies on top of it, clean and pale.
+  float heap = heaped(p), e = max(1.0, uPoint * 0.5);
+  oSlopes.xy += vec2(heaped(p + vec2(e, 0)) - heaped(p - vec2(e, 0)), heaped(p + vec2(0, e)) - heaped(p - vec2(0, e))) / (2.0 * e);
+  h += heap; lay = mix(lay, vec2(0.0, 0.62), smoothstep(0.0, 4.0, heap));
+  // (The last value holds two small numbers, see "gLay". Only the net of points reads it, unfiltered.)
   // Whole metres and the rest apart: together they are exact to half a millimetre, and both can be
   // read between two points on every phone.
-  oShape = vec4(floor(h), h - floor(h), clamp(c.near / (4.0 * uPoint), -1.0, 1.0), 1.0);
+  oShape = vec4(floor(h), h - floor(h), clamp(c.near / (4.0 * uPoint), -1.0, 1.0), floor(lay.x * 15.0 + 15.5) + 32.0 * floor(lay.y * 31.0 + 0.5));
 }
 `;
 
@@ -131,7 +137,7 @@ void main() {
     vec2 d = vec2(cos(a), sin(a));
     float s = 0.0, t = uPoint * 2.0;
     for (int j = 0; j < 7; j++) { s = max(s, (height(p + d * t, t * 4.0) - h) / t); t *= 2.6; }
-    sky += 0.125 / (1.0 + s * s);
+    sky += 0.125 * (1.0 - s / sqrt(1.0 + s * s));
   }
   sky *= under(uRocksNow, p, h);
 #endif
@@ -152,7 +158,7 @@ export interface Ground {
   map: Clipmap;
   /** Slopes: middle of both sides of the nearest crest (xy), half their difference (zw). */
   slopes: Texture;
-  /** Height in whole metres and the rest (xy), distance to the nearest crest (z). */
+  /** Height in whole metres and the rest (xy), distance to the nearest crest (z), what lies there (w). */
   shape: Texture;
   /** Horizon towards the two sun directions (xy), open sky (z), distance to the crest (w). */
   light: Texture;
@@ -205,7 +211,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
   const sunA = { value: [1, 0] }, sunB = { value: [1, 0] };
   const riseA = { value: 0 }, riseB = { value: 0 }, rocksA = { value: blockers.tables[0] };
   const shape = { value: relief.textures[1] };
-  const reliefPass = fill(RELIEF, { uFirst: first, uPoint: point });
+  const reliefPass = fill(RELIEF, { uFirst: first, uPoint: point, uHeaps: { value: blockers.heaps } });
   const lightUniforms = { uFirst: first, uPoint: point, uShape: shape, uSlopes: { value: relief.textures[0] }, uRing: ring, uHeld: held, uSunA: sunA, uSunB: sunB, uRiseA: riseA, uRiseB: riseB, uRocksA: rocksA, uRocksB: { value: blockers.tables[1] }, uRocksNow: blockers.newest };
   const wholePass = fill(LIGHT, lightUniforms, { WHOLE: 1 }), horizonPass = fill(LIGHT, lightUniforms), skyPass = fill(LIGHT, lightUniforms, { SKY: 1 });
 
@@ -251,16 +257,16 @@ export function createGround(renderer: WebGLRenderer): Ground {
     gl.colorMask(true, true, true, true);
   }
 
-  /** The open sky round a place, in all rings and all at once. (What comes into range is far away and
+  /** Works something out again round a place, in all rings and all at once: its open sky, or its relief. (What comes into range is far away and
    * lies only in coarse rings, so these are small pieces.) */
-  function openRound(x: number, z: number, r: number): void {
+  function round(x: number, z: number, r: number, work: (s: Strip) => void): void {
     map.rings.forEach((ring, i) => {
       if (ring.empty) return;
       const p = pointOf(i), x0 = Math.max(ring.x * FINE, Math.floor((x - r) / p)), x1 = Math.min(ring.x * FINE + POINTS, Math.ceil((x + r) / p)), z0 = Math.max(ring.z * FINE, Math.floor((z - r) / p)), z1 = Math.min(ring.z * FINE + POINTS, Math.ceil((z + r) / p));
       // Cut where the layer wraps round.
       for (let a = x0; a < x1;) {
         const w = Math.min(x1 - a, POINTS - wrap(a, POINTS));
-        for (let b = z0; b < z1;) { const h = Math.min(z1 - b, POINTS - wrap(b, POINTS)); open({ ring: i, x: wrap(a, POINTS), z: wrap(b, POINTS), w, h }); b += h; }
+        for (let b = z0; b < z1;) { const h = Math.min(z1 - b, POINTS - wrap(b, POINTS)); work({ ring: i, x: wrap(a, POINTS), z: wrap(b, POINTS), w, h }); b += h; }
         a += w;
       }
     });
@@ -292,6 +298,8 @@ export function createGround(renderer: WebGLRenderer): Ground {
     restart() { aimed = false; },
     renew() {
       stale = true;
+      // Sand blown up against rock is part of the ground.
+      for (const [x, z, r] of blockers.heaped()) round(x, z, r, (s) => { prepare(s, relief); drawInto(renderer, relief, reliefPass, s.ring); });
     },
     aim(angle, rise, climb) {
       const past = (a: number, b: number): number => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
@@ -314,7 +322,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
         angles[older] = Math.abs(off) > 4 * SUN_STEP ? angle : Math.abs(off) > 0.02 * SUN_STEP ? angles[newer] + Math.sign(off) * SUN_STEP : angles[newer];
         rises[older] = rise + climb * past(angles[older], angle);
         blockers.turn(older, angles[older]);
-        if (stale) { stale = false; for (const [x, z, r] of blockers.changed()) openRound(x, z, r); }
+        if (stale) { stale = false; for (const [x, z, r] of blockers.changed()) round(x, z, r, open); }
         ground.blend = newer;
         newer = older; job = 0;
       }

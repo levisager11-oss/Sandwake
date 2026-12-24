@@ -4,6 +4,7 @@ import { AddEquation, BufferGeometry, CustomBlending, Float32BufferAttribute, GL
 import { WIND } from "../../world/dunes";
 import { rand2 } from "../../world/noise";
 import { LIT_GLSL } from "./lit.glsl";
+import { STONE as ROCK } from "./skins";
 
 /** Tables shown at once. */
 const MOST = 4;
@@ -51,6 +52,11 @@ function fittings(): BufferGeometry {
   return g;
 }
 
+/** Soft uneven clouds, from the same skins as the stone. */
+const CLOUD = /* glsl */`precision highp sampler2DArray;
+uniform sampler2DArray uSkins;
+float cloud(vec2 p) { return clamp((texture(uSkins, vec3(p, ${ROCK}.0)).a - 0.5) * 1.8 + 0.5, 0.0, 1.0); }`;
+
 const FIT_VERTEX = /* glsl */`
 uniform float uTime; uniform vec2 uWindTo;
 in vec4 aMore, aTable; // kind, along, length or round, dice; place of the table and how strongly it is shown
@@ -76,7 +82,8 @@ void main() {
 }
 `;
 const FIT_FRAGMENT = LIT_GLSL + /* glsl */`
-uniform sampler2D uGrain; uniform vec3 uFire; uniform float uGlow;
+${CLOUD}
+uniform vec3 uFire; uniform float uGlow;
 in vec3 vPos, vNormal;
 flat in float vKind;
 in vec2 vOn;
@@ -85,7 +92,7 @@ void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, N = normalize(vNormal);
   bool cloth = vKind > 0.5 && vKind < 1.5;
   if (dot(N, V) < 0.0) N = -N;
-  vec4 g = texture(uGrain, vOn * vec2(0.21, 0.37));
+  vec4 g = vec4(cloud(vOn * vec2(0.21, 0.37)));
   vec3 colour = vKind < 0.5 ? vec3(0.30, 0.26, 0.22) * (0.7 + g.a * 0.6) : cloth ? mix(vec3(0.190, 0.082, 0.064), vec3(0.36, 0.28, 0.22), smoothstep(0.30, 0.8, g.a) * 0.6)
     : vKind < 2.5 ? vec3(0.16, 0.12, 0.085) * (0.6 + g.a * 0.8) : vec3(0.36, 0.32, 0.275) * (0.6 + g.a * 0.8);
   // Thin cloth lets the sun through.
@@ -127,7 +134,8 @@ void main() {
 }
 `;
 const AIR_FRAGMENT = LIT_GLSL + /* glsl */`
-uniform sampler2D uGrain; uniform float uTime, uGlow, uNight;
+${CLOUD}
+uniform float uTime, uGlow, uNight;
 in vec3 vPos;
 in vec2 vOn;
 flat in float vPart, vStrong;
@@ -140,7 +148,7 @@ void main() {
     float h = vOn.y, wide = 0.7 + 0.036 * h, x = vOn.x;
     // Wisps that climb with the smoke, finer near the fire.
     vec2 q = vec2(x * 0.055 + h * 0.0004, sqrt(h) * 0.10 - uTime * 0.028);
-    float n = texture(uGrain, q.yx * vec2(1.0, 1.9)).a * 0.6 + texture(uGrain, q * vec2(3.1, 2.3) + 0.4).a * 0.4;
+    float n = cloud(q.yx * vec2(1.0, 1.9)) * 0.6 + cloud(q * vec2(3.1, 2.3) + 0.4) * 0.4;
     float body = 1.0 - x * x;
     a = body * smoothstep(0.20, 0.75, n + body * 0.35 - 0.10) * (0.86 * exp(-h / 520.0)) * (1.0 - smoothstep(${(HIGH * 0.72).toFixed(1)}, ${HIGH}.0, h)) * smoothstep(0.0, 4.0, h);
     // Seen from afar it stays a clear line.
@@ -154,7 +162,7 @@ void main() {
     light += vec3(1.0, 0.40, 0.12) * uGlow * (1.5 * exp(-h / 9.0) + uNight * (0.75 + 0.25 * sin(uTime * 0.8 - h * 0.02)) * 0.85 * exp(-h / 230.0));
   } else if (vPart < 1.5) {
     // Tongues of flame.
-    float y = vOn.y * 0.5 + 0.5, n = texture(uGrain, vec2(vOn.x * 0.10 + 0.3, y * 0.13 - uTime * 0.42)).a, r = abs(vOn.x + (n - 0.5) * 1.3 * y);
+    float y = vOn.y * 0.5 + 0.5, n = cloud(vec2(vOn.x * 0.10 + 0.3, y * 0.13 - uTime * 0.42)), r = abs(vOn.x + (n - 0.5) * 1.3 * y);
     float f = smoothstep(0.62 * (1.0 - y) + 0.05, 0.0, r) * smoothstep(0.0, 0.15, y) * smoothstep(1.0, 0.45, y + (n - 0.5) * 0.7);
     light = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.72, 0.32), f) * f * uGlow * 5.0; a = 0.0;
     oColour = vec4(light * t * vStrong, 0.0); return;
@@ -165,7 +173,7 @@ void main() {
     oColour = vec4(vec3(1.0, 0.52, 0.22) * f * uGlow * slow * mix(0.12, 1.0, uNight) * mix(t, vec3(1.0), 0.3) * vStrong, 0.0); return;
   }
   a *= murk;
-  oColour = vec4((light * t / max(murk, 0.01) * stormShade(vPos, uEye) + airLight(-V) * (1.0 - t / max(murk, 0.01))) * a, a);
+  oColour = vec4((light * t / max(murk, 0.01) * stormShade(vPos, uEye) + stormAir(airLight(-V), vPos, uEye, uLamp, uSky0) * (1.0 - t / max(murk, 0.01))) * a, a);
 }
 `;
 
@@ -177,9 +185,9 @@ export interface Marks {
   dispose(): void;
 }
 
-export function createMarks(grain: Texture, shared: Record<string, IUniform>): Marks {
+export function createMarks(skins: Texture, shared: Record<string, IUniform>): Marks {
   const places = new Float32Array(MOST * 4), list = new InstancedBufferAttribute(places, 4);
-  const uTime = { value: 0 }, uniforms: Record<string, IUniform> = { ...shared, uGrain: { value: grain }, uTime, uWindTo: { value: [WIND.x, WIND.z] }, uFire: { value: [FIRE.x, FIRE.y, FIRE.z] }, uGlow: { value: 1 } };
+  const uTime = { value: 0 }, uniforms: Record<string, IUniform> = { ...shared, uSkins: { value: skins }, uTime, uWindTo: { value: [WIND.x, WIND.z] }, uFire: { value: [FIRE.x, FIRE.y, FIRE.z] }, uGlow: { value: 1 } };
   const fit = fittings(), solidShape = new InstancedBufferGeometry();
   solidShape.index = fit.index;
   for (const n of ["position", "normal", "aMore"]) solidShape.setAttribute(n, fit.getAttribute(n));

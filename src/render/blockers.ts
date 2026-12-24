@@ -6,12 +6,13 @@
 // the graphics card as a small table, where `ground.ts` asks for each place of the sand how high
 // the rock stands before the light, as it does with the dunes.
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
-import { CELL, form, formOf, islandIn, spinOf, type Island, type Rock, type RockKind } from "../world/rocks";
+import { CELL, formOf, islandIn, moundOf, rampsKnown, rampsOf, ROUND as ROUNDS, spinOf, widest, type Island, type Rock, type Wreck } from "../world/rocks";
+import { reachIn, shapeOf, type RockKind } from "../world/rockforms";
 
-/** The shares of a rock's height at which its width is known: closer where the skirt meets the wall, and at the top. */
-const LEVELS = [0, 0.05, 0.1, 0.16, 0.22, 0.28, 0.36, 0.45, 0.54, 0.63, 0.72, 0.8, 0.87, 0.93, 0.97, 1];
+/** The shares of a rock's height at which its width is known: closer towards the top, which is round. */
+export const LEVELS = [0, 0.06, 0.15, 0.27, 0.40, 0.52, 0.62, 0.70, 0.77, 0.83, 0.88, 0.92, 0.95, 0.975, 0.99, 1];
 /** Directions in which a form is measured, and directions from which its width is known. */
-const ROUND = 48, TURNS = 64;
+const ROUND = 96, TURNS = 64;
 /** Rows of the table: how many islands and how many rocks there can be. Both have room to spare. */
 const WIDE = 64, MOST = 420;
 /** How far off a cliff still counts, and a needle (m): farther away their shadows cannot be made out. */
@@ -45,11 +46,14 @@ float rocks(sampler2D table, vec2 p, float h, vec2 d, float slope, float best) {
       float at = -dot(to, e);
       if (along <= 0.0 || abs(at) > rock.z + ${SIDE} * along) continue;
       vec2 last = vec2(0.0);
+      float skew = texelFetch(table, ivec2(${LEVELS.length + 1}, k), 0).y;
       for (int j = 0; j < ${LEVELS.length}; j++) {
         vec4 q = texelFetch(table, ivec2(1 + j, k), 0); // height, its two sides, how much nearer its near face is
         // The top hides the light with its near edge, which bends back towards the sides.
         float broad = max(0.5 * (q.z - q.y), 0.5), off = (at - 0.5 * (q.y + q.z)) / broad;
-        vec2 now = vec2((q.x - h) / max(along - q.w * sqrt(max(1.0 - off * off, 0.0)), 1.0), slope + gain * min(at - q.y, q.z - at) / max(along, 1.0));
+        // (That of a long rock standing aslant is nearer on one side.)
+        float aside = skew * broad, face = aside * clamp(off, -1.0, 1.0) - sqrt(max(q.w * q.w - aside * aside, 0.0) * max(1.0 - off * off, 0.0));
+        vec2 now = vec2((q.x - h) / max(along + face, 1.0), slope + gain * min(at - q.y, q.z - at) / max(along, 1.0));
         best = max(best, min(now.x, now.y));
         // Between two heights the two may cross.
         float a = last.x - last.y, b = now.x - now.y;
@@ -79,6 +83,34 @@ float under(sampler2D table, vec2 p, float h) {
 }
 `;
 
+/** Cosines of the angles between the two sets of directions. */
+const TURNED = Float32Array.from({ length: 192 }, (_, i) => Math.cos(i / 96 * Math.PI));
+/** Sand that the wind has blown up against rock and into wrecks: part of the ground itself. */
+export const HEAPS_GLSL = /* glsl */`
+uniform sampler2D uHeaps;
+// How high it lies over the open sand.
+float heaped(vec2 p) {
+  float up = 0.0;
+  int groups = int(texelFetch(uHeaps, ivec2(0, 1), 0).z);
+  for (int g = 0; g < groups; g++) {
+    vec4 group = texelFetch(uHeaps, ivec2(g, 0), 0);
+    if (distance(group.xy, p) > group.z) continue;
+    ivec2 span = ivec2(texelFetch(uHeaps, ivec2(g, 1), 0).xy);
+    for (int k = span.x; k < span.y; k++) {
+      vec2 d = p - vec2(texelFetch(uHeaps, ivec2(0, k), 0).w, texelFetch(uHeaps, ivec2(1, k), 0).w);
+      float far = length(d);
+      if (far > texelFetch(uHeaps, ivec2(2, k), 0).w) continue;
+      float a = (atan(d.y, d.x) / 6.283185307 + 1.0) * ${ROUNDS}.0; int i = int(a);
+      // The foot of the wall, how high the sand lies there, how far it runs out (the same as world/rocks.ts).
+      vec3 r = mix(texelFetch(uHeaps, ivec2(i % ${ROUNDS}, k), 0).xyz, texelFetch(uHeaps, ivec2((i + 1) % ${ROUNDS}, k), 0).xyz, a - float(i));
+      float t = max(1.0 - (far - r.x) / r.z, 0.0), x = 1.0 - min(far * far / (r.z * r.z), 1.0);
+      up = max(up, r.y < 0.0 ? -r.y * x * x : r.y * min(1.7, t * t));
+    }
+  }
+  return up;
+}
+`;
+
 const outlines = new Map<string, Float32Array>();
 /** How wide a form is at each of the levels, seen from all sides: the farthest it reaches in a direction. */
 function outline(kind: RockKind, i: number): Float32Array {
@@ -87,10 +119,10 @@ function outline(kind: RockKind, i: number): Float32Array {
   if (!out) {
     out = new Float32Array(LEVELS.length * TURNS);
     for (let l = 0; l < LEVELS.length; l++) {
-      const reach = Array.from({ length: ROUND }, (_, a) => form(kind, i, Math.cos(a / ROUND * 2 * Math.PI), Math.sin(a / ROUND * 2 * Math.PI), LEVELS[l]));
+      const shape = shapeOf(kind, i), reach = Array.from({ length: ROUND }, (_, a) => reachIn(shape, a / ROUND, LEVELS[l]));
       for (let t = 0; t < TURNS; t++) {
         let far = 0;
-        for (let a = 0; a < ROUND; a++) far = Math.max(far, reach[a] * Math.cos((a / ROUND - t / TURNS) * 2 * Math.PI));
+        for (let a = 0; a < ROUND; a++) far = Math.max(far, reach[a] * TURNED[((a * 2 - t * 3) % 192 + 192) % 192]);
         out[l * TURNS + t] = far;
       }
     }
@@ -111,14 +143,93 @@ function extent(p: Placed, level: number, a: number): number {
   return k.r * Math.hypot(c, s) * (p.shape[o + i % TURNS] * (1 - f) + p.shape[o + (i + 1) % TURNS] * f);
 }
 
+const rings = new Map<string, Float32Array>(), RING = 64;
+/** The bare outline of a form at each of the levels: x and z of points all round. */
+function ringOf(kind: RockKind, i: number): Float32Array {
+  const key = kind + i;
+  let out = rings.get(key);
+  if (!out) {
+    const shape = shapeOf(kind, i);
+    out = new Float32Array(LEVELS.length * RING * 2);
+    for (let l = 0; l < LEVELS.length; l++) for (let a = 0; a < RING; a++) { const r = reachIn(shape, a / RING, LEVELS[l]), t = a / RING * 2 * Math.PI; out[(l * RING + a) * 2] = Math.cos(t) * r; out[(l * RING + a) * 2 + 1] = Math.sin(t) * r; }
+    rings.set(key, out);
+  }
+  return out;
+}
+/** What stands before the light, in even steps across it: how high it is there and where (towards the
+ * light) its near face lies. The highest, as one looks up along the light, and the second highest. */
+export interface Skyline { top: Float32Array; ridge: Float32Array; high: Float32Array; top2: Float32Array; ridge2: Float32Array; high2: Float32Array }
+export const LOW = -9000;
+export const newSkyline = (n: number): Skyline => ({ top: new Float32Array(n), ridge: new Float32Array(n), high: new Float32Array(n), top2: new Float32Array(n), ridge2: new Float32Array(n), high2: new Float32Array(n) });
+let face = new Float32Array(0), whole = face, tall = face, where = face, edge = face;
+/**
+ * Lays a rock over a skyline that reaches `R` to both sides. m: from its bare form into the world;
+ * along, off: where its axis stands, towards the light (dx, dz) and across it.
+ */
+export function overlay(line: Skyline, rock: Rock, m: readonly number[], along: number, off: number, R: number, dx: number, dz: number, slope: number): void {
+  const N = line.top.length, ring = ringOf(rock.kind, formOf(rock)), step = 2 * R / (N - 1);
+  if (face.length !== N) { face = new Float32Array(N); whole = new Float32Array(N); tall = new Float32Array(N); where = new Float32Array(N); edge = new Float32Array(N); }
+  whole.fill(LOW); tall.fill(LOW); where.fill(along); edge.fill(0);
+  // Across and along the light, straight from the bare form.
+  const ax = -dz * m[0] + dx * m[2], az = -dz * m[1] + dx * m[3], bx = dx * m[0] + dz * m[2], bz = dx * m[1] + dz * m[3];
+  const leanA = -dz * rock.leanX + dx * rock.leanZ, leanB = dx * rock.leanX + dz * rock.leanZ;
+  let before = rock.foot, lo0 = 0, hi0 = 0;
+  for (let l = 0; l < LEVELS.length; l += l < 13 ? 2 : 1) {
+    const u = LEVELS[l], y = rock.foot + (rock.top - rock.foot) * u, o = l * RING * 2, sa = off + leanA * u * u, sb = along + leanB * u * u;
+    face.fill(1e6);
+    let x0 = ring[o + RING * 2 - 2], z0 = ring[o + RING * 2 - 1], p0 = x0 * ax + z0 * az + sa, a0 = x0 * bx + z0 * bz + sb, lo = 1e6, hi = -1e6;
+    for (let k = 0; k < RING; k++) {
+      const x = ring[o + k * 2], z = ring[o + k * 2 + 1], p = x * ax + z * az + sa, a = x * bx + z * bz + sb;
+      if (p < lo) lo = p;
+      if (p > hi) hi = p;
+      const from = Math.max(0, Math.ceil((Math.min(p0, p) + R) / step)), to = Math.min(N - 1, Math.floor((Math.max(p0, p) + R) / step));
+      for (let q = from; q <= to; q++) { const t = p === p0 ? 0 : (q * step - R - p0) / (p - p0), v = a0 + (a - a0) * t; if (v < face[q]) face[q] = v; }
+      p0 = p; a0 = a;
+    }
+    for (let q = 0; q < N; q++) {
+      const p = q * step - R;
+      let h: number, at: number;
+      if (p >= lo && p <= hi) { h = y; at = face[q] < 1e6 ? face[q] : sb; edge[q] = l; }
+      else if (l === 0) { h = y - (p < lo ? lo - p : p - hi) * 6; at = sb; edge[q] = -1; }
+      else if (edge[q] >= 0 && edge[q] < 100) {
+        // Between two heights the edge runs aslant. Above that there is nothing left here.
+        const t = p < lo ? (p - lo0) / (lo - lo0 || 1) : (hi0 - p) / (hi0 - hi || 1);
+        h = before + (y - before) * Math.min(1, Math.max(0, t)); at = where[q]; edge[q] = 100;
+      } else continue;
+      const t = h - slope * at;
+      if (t > whole[q]) { whole[q] = t; tall[q] = h; where[q] = at; }
+    }
+    before = y; lo0 = lo; hi0 = hi;
+  }
+  const { top, ridge, high, top2, ridge2, high2 } = line;
+  for (let q = 0; q < N; q++) {
+    if (whole[q] > high[q]) { high2[q] = high[q]; top2[q] = top[q]; ridge2[q] = ridge[q]; high[q] = whole[q]; top[q] = tall[q]; ridge[q] = where[q]; }
+    else if (whole[q] > high2[q]) { high2[q] = whole[q]; top2[q] = tall[q]; ridge2[q] = where[q]; }
+  }
+}
+const placed = (rock: Rock): Placed => ({ rock, shape: outline(rock.kind, formOf(rock)), spin: spinOf(rock), wide: widest(rock) + Math.hypot(rock.leanX, rock.leanZ) });
+
+/** How far towards the light the outermost point on one side of a rock lies, in half widths: a long rock
+ * that stands aslant to the light has one side nearer than the other. */
+function skewOf(k: Rock, dx: number, dz: number): number {
+  const c = Math.cos(k.turn), s = Math.sin(k.turn), l2 = k.long * k.long;
+  // Along and across the rock: the light, and the direction across the light.
+  const a = dx * c + dz * s, b = -dx * s + dz * c, p = -dz * c + dx * s, q = dz * s + dx * c;
+  return (a * p * l2 + b * q) / (p * p * l2 + q * q);
+}
+
 export interface Blockers {
   /** One table for each of the two directions the ground keeps. */
   readonly tables: readonly [DataTexture, DataTexture];
   readonly groups: { value: number };
   /** The table written last. */
   readonly newest: { value: DataTexture };
+  /** The blown sand. */
+  readonly heaps: DataTexture;
   /** Round places (x, z, radius) whose open sky has changed since this was last asked. */
   changed(): readonly [number, number, number][];
+  /** The same for places where blown sand has come or gone. */
+  heaped(): readonly [number, number, number][];
   /**
    * Takes up what has come near and lets go of what is far behind, a little at a time (`all`: at
    * once). True if something changed and is complete now: time to write the tables anew.
@@ -137,11 +248,12 @@ export function createBlockers(): Blockers {
     t.minFilter = t.magFilter = NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
     return t;
   };
-  const tables = [make(), make()] as const, count = { value: 0 };
+  const tables = [make(), make()] as const, heaps = make(), count = { value: 0 };
+  let lie = new Set<Rock | Wreck>();
+  const moved: [number, number, number][] = [];
   const near = new Map<string, Island>(), none = new Set<string>(), wanted: [number, number, number][] = [];
   let groups: Group[] = [], goals: readonly Rock[] = [], atI = NaN, atJ = NaN, dirty = false, px = 0, pz = 0;
 
-  const put = (rock: Rock): Placed => ({ rock, shape: outline(rock.kind, formOf(rock)), spin: spinOf(rock), wide: rock.r * rock.long * 1.75 + Math.hypot(rock.leanX, rock.leanZ) });
   const far = (x: number, z: number): number => Math.hypot(x - px, z - pz);
   const known = (k: Rock): boolean => outlines.has(k.kind + formOf(k));
 
@@ -150,22 +262,53 @@ export function createBlockers(): Blockers {
     const next: Group[] = [], add = (rocks: readonly Rock[]): boolean => {
       if (!rocks.length || next.length >= WIDE) return true;
       for (const k of rocks) if (!known(k)) { outline(k.kind, formOf(k)); if (!all) return false; }
-      const x = rocks.reduce((a, k) => a + k.x, 0) / rocks.length, z = rocks.reduce((a, k) => a + k.z, 0) / rocks.length, placed = rocks.map(put);
-      next.push({ x, z, rocks: placed, top: Math.max(...rocks.map((k) => k.top)), r: Math.max(...placed.map((p) => Math.hypot(p.rock.x - x, p.rock.z - z) + p.wide)) });
+      const x = rocks.reduce((a, k) => a + k.x, 0) / rocks.length, z = rocks.reduce((a, k) => a + k.z, 0) / rocks.length, put = rocks.map(placed);
+      next.push({ x, z, rocks: put, top: Math.max(...rocks.map((k) => k.top)), r: Math.max(...put.map((p) => Math.hypot(p.rock.x - x, p.rock.z - z) + p.wide)) });
       return true;
     };
+    // The ramps of a rock take a fifth of a millisecond.
+    for (const list of [goals, ...[...near.values()].map((is) => far(is.x, is.z) < NEAR || is.kind === "cliff" ? is.wreck ? [is.wreck] : is.rocks : [])]) for (const k of list) if (!rampsKnown(k)) { rampsOf(k); if (!all && performance.now() > until) return false; }
     if (!add(goals)) return false;
     for (const is of near.values()) if (!add(far(is.x, is.z) < NEAR ? is.rocks : is.rocks.filter((k) => k.kind === "cliff"))) return false;
     // Where a rock has come or gone the sky over the sand round it changes, out to three times its height.
     const old = new Set(groups.flatMap((g) => g.rocks.map((p) => p.rock))), fresh = new Set(next.flatMap((g) => g.rocks.map((p) => p.rock)));
     for (const g of [...groups, ...next]) if (g.rocks.some((p) => old.has(p.rock) !== fresh.has(p.rock))) places.push([g.x, g.z, g.r + 3 * Math.max(...g.rocks.map((p) => p.rock.top - p.rock.foot))]);
     groups = next; count.value = next.length;
+    heap();
     return true;
   }
+  /** Writes the table of blown sand, and notes where some has come or gone. */
+  function heap(): void {
+    const out = heaps.image.data as Float32Array, now = new Set<Rock | Wreck>();
+    let row = 2, g = 0;
+    const put = (list: readonly (Rock | Wreck)[]): void => {
+      if (!list.length || g >= WIDE) return;
+      const at = list.map((k) => "bones" in k ? moundOf(k) : k), x = at.reduce((a, k) => a + k.x, 0) / at.length, z = at.reduce((a, k) => a + k.z, 0) / at.length, first = row;
+      let r = 0;
+      list.forEach((k, n) => {
+        if (row >= MOST + 2) return;
+        const { at: ramp, swept } = rampsOf(k), o = row++ * WIDE * 4;
+        for (let i = 0; i < ROUNDS; i++) { out[o + i * 4] = ramp[i * 3]; out[o + i * 4 + 1] = ramp[i * 3 + 1]; out[o + i * 4 + 2] = ramp[i * 3 + 2]; }
+        out[o + 3] = at[n].x; out[o + 7] = at[n].z; out[o + 11] = swept;
+        r = Math.max(r, Math.hypot(at[n].x - x, at[n].z - z) + swept);
+        now.add(k);
+        if (!lie.has(k)) moved.push([at[n].x, at[n].z, swept]);
+      });
+      out.set([x, z, r, 0], g * 4); out.set([first, row, 0], (WIDE + g++) * 4);
+    };
+    put(goals);
+    for (const is of near.values()) if (is.wreck) { if (far(is.x, is.z) < NEAR) put([is.wreck]); } else put(far(is.x, is.z) < NEAR ? is.rocks : is.rocks.filter((k) => k.kind === "cliff"));
+    for (const k of lie) if (!now.has(k)) { const m = "bones" in k ? moundOf(k) : k; moved.push([m.x, m.z, rampsOf(k).swept]); }
+    lie = now;
+    out[WIDE * 4 + 2] = g;
+    heaps.needsUpdate = true;
+  }
+  let until = 0;
 
   const places: [number, number, number][] = [], newest = { value: tables[0] };
   const blockers: Blockers = {
-    tables, groups: count, newest,
+    tables, heaps, groups: count, newest,
+    heaped: () => moved.splice(0),
     changed: () => places.splice(0),
     follow(x, z, now, all) {
       px = x; pz = z;
@@ -184,10 +327,10 @@ export function createBlockers(): Blockers {
         wanted.sort((a, b) => b[0] - a[0]);
       }
       // An island takes up to a millisecond, unless somebody has asked for it before.
-      const until = performance.now() + 0.7;
+      until = performance.now() + 0.7;
       while (wanted.length && (performance.now() < until || (all && wanted[wanted.length - 1][0] < NEAR))) {
         const [, a, b] = wanted.pop()!, is = islandIn(a, b), key = a + "," + b;
-        if (is?.rocks.length) near.set(key, is); else none.add(key);
+        if (is) near.set(key, is); else none.add(key);
       }
       // After a jump what is close by counts at once, and the rest as soon as it is there.
       if (!dirty || (wanted.length && !all) || !gather(all)) return false;
@@ -214,7 +357,8 @@ export function createBlockers(): Blockers {
             out[q + 3] = extent(p, l, angle + Math.PI) - (dx * k.leanX + dz * k.leanZ) * u * u;
           });
           // For the open sky a rock counts as round.
-          out[o + 4 + LEVELS.length * 4] = k.r * Math.sqrt(k.long) * (k.kind === "cliff" ? 0.86 : 0.9);
+          out[o + 4 + LEVELS.length * 4] = k.r * Math.sqrt(k.long) * 0.92;
+          out[o + 5 + LEVELS.length * 4] = skewOf(k, dx, dz);
         }
       });
       t.needsUpdate = true;
@@ -232,10 +376,12 @@ export function createBlockers(): Blockers {
           const gain = 1.32 * Math.sqrt(1 + slope * slope), blur = (soft + 3 / Math.max(along, 1)) * gain;
           if ((k.top - y) / Math.max(along - p.wide, 1) < slope - blur) continue;
           let best = -Infinity, lastTop = 0, lastSide = 0;
+          const skew = skewOf(k, dx, dz);
           for (let l = 0; l < LEVELS.length; l++) {
             const u = LEVELS[l], lean = (dx * k.leanZ - dz * k.leanX) * u * u, lo = lean - extent(p, l, side + Math.PI), hi = lean + extent(p, l, side);
             const off = (at - (lo + hi) / 2) / Math.max((hi - lo) / 2, 0.5), deep = extent(p, l, angle + Math.PI) - (dx * k.leanX + dz * k.leanZ) * u * u;
-            const top = (k.foot + (k.top - k.foot) * u - y) / Math.max(along - deep * Math.sqrt(Math.max(0, 1 - off * off)), 1), edge = slope + gain * Math.min(at - lo, hi - at) / Math.max(along, 1);
+            const aside = skew * Math.max((hi - lo) / 2, 0.5), face = aside * Math.max(-1, Math.min(1, off)) - Math.sqrt(Math.max(0, deep * deep - aside * aside) * Math.max(0, 1 - off * off));
+            const top = (k.foot + (k.top - k.foot) * u - y) / Math.max(along + face, 1), edge = slope + gain * Math.min(at - lo, hi - at) / Math.max(along, 1);
             best = Math.max(best, Math.min(top, edge));
             const c = lastTop - lastSide, e = top - edge;
             if (l > 0 && c * e < 0) best = Math.max(best, lastTop + (top - lastTop) * c / (c - e));
@@ -246,7 +392,7 @@ export function createBlockers(): Blockers {
       }
       return least;
     },
-    dispose() { tables.forEach((t) => t.dispose()); },
+    dispose() { tables.forEach((t) => t.dispose()); heaps.dispose(); },
   };
   return blockers;
 }

@@ -15,8 +15,8 @@ import { height } from "../world/dunes";
 const PI = Math.PI, DEG = PI / 180;
 /** Where the sun goes down (angle in the ground's plane) and how far its path leans to one side.
  * It sets upwind: from noon on the steep sides of all dunes lie in shadow, longer by the hour. It
- * never climbs higher than 43 degrees, so there are shadows all day. */
-const SET = 172 * DEG, LEAN = 47 * DEG;
+ * never climbs higher than 36 degrees, so there are shadows all day. */
+const SET = 172 * DEG, LEAN = 54 * DEG;
 const SAND = [0.57, 0.475, 0.36];
 
 /** Direction to the sun at an hour of the day. It rises at 6 and sets at 18. */
@@ -133,7 +133,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
   const v = (): Vector3 => new Vector3();
   const sunDir = new Vector3(0, 1, 0), pale = v(), red = v(), ahead = v(), byMoon = [0, 0, 0];
   const uniforms: Record<string, IUniform> = {
-    uAir: { value: sky.table }, uSun: { value: sunDir }, uLamp: { value: light.dir }, uMoon: { value: pale }, uRed: { value: red }, uMoonAir: { value: v() }, uNight: { value: 0 }, uTurn: { value: new Matrix3() }, uSunLight: { value: light.sun }, uBounce: { value: light.bounce },
+    uAir: { value: sky.table }, uSun: { value: sunDir }, uLamp: { value: light.dir }, uMoon: { value: pale }, uRed: { value: red }, uMoonAir: { value: v() }, uNight: { value: 0 }, uDrift: { value: 0 }, uTurn: { value: new Matrix3() }, uSunLight: { value: light.sun }, uBounce: { value: light.bounce },
     uSky0: { value: v() }, uSkyX: { value: v() }, uSkyY: { value: v() }, uSkyZ: { value: v() },
     uSunSlope: { value: 0 }, uSunSoft: { value: 0.005 }, uExposure: { value: 1 }, uBalance: { value: new Vector3(1, 1, 1) },
     uShade: { value: null }, uShadeX: { value: [0, 0, 0, 0] }, uShadeY: { value: [0, 0, 0, 0] }, uShadeOn: { value: 0 },
@@ -207,8 +207,8 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       const here = [0, 1, 2].map((c) => direct[c] * Math.max(0.24, light.dir.y) * (light.dir.y > -0.02 ? 1 : 0) + up[c]);
       const bright = here[0] * 0.3 + here[1] * 0.59 + here[2] * 0.11;
       const day = ease(-0.05, 0.08, sunDir.y);
-      const exposure = (0.62 - 0.04 * dark + 0.80 * day + 0.50 * Math.max(0, sunDir.y)) / (bright * 0.42 / PI + 0.00012);
-      uniforms.uExposure.value = exposure; uniforms.uNight.value = dark;
+      const exposure = (0.62 - 0.04 * dark + 0.80 * day - 0.14 * Math.max(0, sunDir.y)) / (bright * 0.42 / PI + 0.00012);
+      uniforms.uExposure.value = exposure; uniforms.uNight.value = dark; uniforms.uDrift.value = hour * 0.22;
       const balance = uniforms.uBalance.value as Vector3;
       const pull = day > 0 ? 0.72 - 0.54 * day : 0.72 - 0.66 * ease(-0.05, -0.2, sunDir.y);
       const tint = here.map((e) => Math.pow(Math.max(1e-6, bright) / Math.max(1e-6, e), pull));

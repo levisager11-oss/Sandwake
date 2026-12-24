@@ -1,0 +1,104 @@
+// Where stones, shrubs, dead trees and ruins lie. Plain functions of the place, like the dunes: what
+// lies somewhere lies there on every flight. They follow the ground: stones on the floors the wind has
+// swept, shrubs where a dune shelters them and at the edge of the clay, dead trees on the clay itself.
+// Nothing on slip faces, nothing in rocks.
+import { groundAt, height, WIND, type Lie } from "../../world/dunes";
+import { noise, rand2 } from "../../world/noise";
+import { CELL as ISLANDS, islandIn } from "../../world/rocks";
+
+/** Side of the squares that are filled in one go (m). */
+export const PATCH = 128;
+/** The most of each kind in one square, and how many numbers describe one thing:
+ * place (x, y, z), size, turn (radians), dice (0 to 1), slope of the ground (x, z). */
+export const MOST = { stones: 44, shrubs: 30, trees: 9 } as const, STRIDE = 8;
+export type Kind = keyof typeof MOST;
+export const KINDS: readonly Kind[] = ["stones", "shrubs", "trees"];
+
+export interface Patch { i: number; j: number; ready: boolean; low: number; high: number; count: Record<Kind, number>; data: Record<Kind, Float32Array> }
+export const newPatch = (): Patch => ({
+  i: 0, j: 0, ready: false, low: 0, high: 0, count: { stones: 0, shrubs: 0, trees: 0 },
+  data: { stones: new Float32Array(MOST.stones * STRIDE), shrubs: new Float32Array(MOST.shrubs * STRIDE), trees: new Float32Array(MOST.trees * STRIDE) },
+});
+
+const TAU = Math.PI * 2, lie: Lie = { y: 0, floor: 0, pan: 0 };
+/** Steeper than this (rise over run) nothing keeps its place. */
+const HOLDS = 0.3;
+
+/** Whether a place is free of rock. */
+export function free(x: number, z: number, room: number): boolean {
+  const i = Math.floor(x / ISLANDS), j = Math.floor(z / ISLANDS);
+  for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
+    const is = islandIn(a, b);
+    if (!is || Math.hypot(is.x - x, is.z - z) > is.size + room + 60) continue;
+    if (is.wreck && Math.hypot(is.x - x, is.z - z) < is.wreck.length * 0.6 + room) return false;
+    for (const k of is.rocks) if (Math.hypot(k.x - x, k.z - z) < k.r * k.long * 1.25 + room) return false;
+  }
+  return true;
+}
+
+/** Fills a square with all that lies in it. */
+export function fillPatch(p: Patch, i: number, j: number): void {
+  p.i = i; p.j = j; p.ready = true; p.low = Infinity; p.high = -Infinity;
+  let dice = 0;
+  const roll = (): number => rand2(i * 131 + dice++, j, 81);
+  const put = (kind: Kind, x: number, z: number, size: number, far: number): boolean => {
+    if (p.count[kind] >= MOST[kind]) return false;
+    // The slope over about the width of the thing and the visible net of points.
+    const y = height(x, z), sx = (height(x + 1.5, z) - y) / 1.5, sz = (height(x, z + 1.5) - y) / 1.5;
+    if (Math.hypot(sx, sz) > HOLDS || !free(x, z, far)) return false;
+    const d = p.data[kind], o = p.count[kind]++ * STRIDE;
+    d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = size; d[o + 4] = roll() * TAU; d[o + 5] = roll(); d[o + 6] = sx; d[o + 7] = sz;
+    if (y < p.low) p.low = y;
+    if (y > p.high) p.high = y;
+    return true;
+  };
+  for (const k of KINDS) p.count[k] = 0;
+
+  // Everything comes in groups round a middle, long in the wind's direction, thinning out to the rim.
+  const group = (x: number, z: number, many: number, wide: number, one: (x: number, z: number, out: number) => void): void => {
+    for (let n = 0; n < many; n++) {
+      const out = roll() ** 0.8, a = roll() * TAU, u = Math.cos(a) * out * wide * 1.7, v = Math.sin(a) * out * wide;
+      one(x + u * WIND.x - v * WIND.z, z + u * WIND.z + v * WIND.x, out);
+    }
+  };
+  for (let n = 0; n < 5; n++) {
+    const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH;
+    groundAt(x, z, lie);
+    const { y, floor, pan } = lie, rich = noise(x / 420, z / 420, 82);
+    if (floor > 0.55 && pan < 0.45 && rich > -0.25) {
+      const big = 0.5 + 1.5 * roll() ** 4;
+      group(x, z, 8 + Math.floor(roll() * 16), 9 + 16 * roll(), (a, b, out) => { if (groundAt(a, b, lie).floor > 0.35) put("stones", a, b, (0.22 + big * roll() ** 3) * (1.15 - 0.5 * out), 2); });
+    }
+    if (floor > 0.9 && pan > 0.7 && n < 2 && noise(x / 330, z / 330, 83) > 0.12) {
+      group(x, z, 3 + Math.floor(roll() * 5), 26 + 22 * roll(), (a, b) => { if (groundAt(a, b, lie).floor > 0.75) put("trees", a, b, 2.6 + 3.0 * roll(), 8); });
+    }
+    // In the lee of a rise, or where the floor begins.
+    const lee = height(x - WIND.x * 26, z - WIND.z * 26) - y;
+    if ((floor > 0.06 && floor < 0.85 ? 0.7 : 0) + (lee > 1.2 ? 0.55 : 0) + rich * 0.8 > 0.62 + 0.3 * roll()) {
+      group(x, z, 4 + Math.floor(roll() * 11), 7 + 12 * roll(), (a, b, out) => { put("shrubs", a, b, (0.55 + 1.15 * roll() ** 1.6) * (1.1 - 0.35 * out), 2); });
+    }
+  }
+}
+
+// --- Ruins -------------------------------------------------------------------------------------
+/** Side of the squares of which some hold a ruin (m). */
+export const RUINS = 1900;
+export type RuinKind = "posts" | "columns" | "walls" | "face" | "hand";
+export interface Ruin { kind: RuinKind; x: number; z: number; turn: number; seed: number }
+const ORDER: readonly RuinKind[] = ["posts", "columns", "face", "walls", "posts", "hand", "columns", "walls"];
+
+/** The ruin in a square, or none. They stand where the dunes have just let go of them: at the edge of a
+ * bare floor, on ground that is nearly level. */
+export function ruinIn(i: number, j: number): Ruin | null {
+  if (rand2(i, j, 84) > 0.62) return null;
+  let best = 0.25, x = 0, z = 0;
+  for (let n = 0; n < 26; n++) {
+    const a = (i + 0.12 + 0.76 * rand2(i * 37 + n, j, 85)) * RUINS, b = (j + 0.12 + 0.76 * rand2(i, j * 37 + n, 86)) * RUINS;
+    const { floor, y } = groundAt(a, b, lie), level = Math.hypot(height(a + 14, b) - height(a - 14, b), height(a, b + 14) - height(a, b - 14)) / 28;
+    const fits = Math.min(1, floor * 1.6) - level * 6 - Math.max(0, y - 90) * 0.01;
+    if (fits > best && free(a, b, 90)) { best = fits; x = a; z = b; }
+  }
+  if (best === 0.25) return null;
+  const seed = Math.floor(rand2(i, j, 87) * 1e6);
+  return { kind: ORDER[(Math.floor(rand2(i, j, 88) * 97) + i * 3 + j * 5 & 7)], x, z, turn: rand2(i, j, 89) * TAU, seed };
+}

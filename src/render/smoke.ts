@@ -23,9 +23,10 @@ uniform vec2 uCorner, uWind, uAway;
 uniform int uGrid;
 uniform float uTime, uBlend, uSunSlope, uSunSoft;
 uniform vec3 uEye, uLamp, uSunLight, uSky0;
-out vec3 vRead; // across the wind, along it, and how far out
-out vec4 vColour;
-out float vSheet;
+// Read inside the triangle even at its edge: a sheet seen from its side would shine out as a dot.
+centroid out vec3 vRead; // across the wind, along it, and how far out
+centroid out vec4 vColour;
+flat out float vSheet;
 
 // The crest near a place (in metres, in the ring's own layer), looked for along x: the wind blows
 // mostly that way, so every crest that smokes is crossed.
@@ -103,16 +104,16 @@ void main() {
 const FRAGMENT = /* glsl */`
 uniform sampler2D uVeil;
 uniform float uTime;
-in vec3 vRead;
-in vec4 vColour;
-in float vSheet;
+centroid in vec3 vRead;
+centroid in vec4 vColour;
+flat in float vSheet;
 out vec4 oColour;
 void main() {
   // Threads along the wind, torn by clouds that run a little faster.
   float run = uTime * (13.0 + 4.0 * vSheet);
   float thread = texture(uVeil, vec2(vRead.x / 31.0 + vSheet * 0.37, (vRead.y - run) / 130.0)).x;
   float cloud = texture(uVeil, vec2(vRead.x / 260.0 + vSheet * 0.61, (vRead.y - run * 1.15) / 420.0)).z;
-  float far = vRead.z, out_ = 1.0 - far;
+  float far = clamp(vRead.z, 0.0, 1.0), out_ = 1.0 - far;
   float body = thread * 0.42 + cloud * 0.95 - 0.19;
   float a = vColour.a * smoothstep(0.0, 0.03, far) * out_ * out_ * smoothstep(0.12 + 0.35 * far, 0.62 + 0.30 * far, body);
   oColour = vec4(vColour.rgb * a, a);

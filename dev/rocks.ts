@@ -5,12 +5,12 @@
 //   islands(kind, n)            the nearest islands of a kind, as plain numbers
 //   shot(view)                  places the camera, draws until everything is there, then resolves.
 //                               view: x, z, y (absolute) or up (over the sand), heading, pitch, fov,
-//                               hour, t, or look: [x, y, z] to look at a place.
+//                               hour, t, n (pictures drawn before), or look: [x, y, z] to look at a place.
 import { Euler, Vector3 } from "three";
 import { createRocks } from "../src/render/rocks";
 import { createStage, type Quality } from "../src/render/stage";
 import { height } from "../src/world/dunes";
-import { islandsNear, table, type Rock } from "../src/world/rocks";
+import { islandsNear, nearest, table, type Rock } from "../src/world/rocks";
 
 const q = new URLSearchParams(location.search), num = (name: string, other: number): number => q.has(name) ? Number(q.get(name)) : other;
 const canvas = document.getElementById("c") as HTMLCanvasElement, text = document.getElementById("numbers")!;
@@ -21,7 +21,7 @@ stage.scene.add(rocks.group);
 const resize = (): void => stage.resize(innerWidth, innerHeight);
 addEventListener("resize", resize); resize();
 
-interface View { x: number; z: number; y?: number; up?: number; heading?: number; pitch?: number; fov?: number; hour?: number; t?: number; look?: [number, number, number]; tables?: Rock[] }
+interface View { x: number; z: number; y?: number; up?: number; heading?: number; pitch?: number; fov?: number; hour?: number; t?: number; look?: [number, number, number]; tables?: Rock[]; n?: number }
 const DEG = Math.PI / 180;
 let tables: Rock[] = [], clock = 10;
 
@@ -43,7 +43,7 @@ async function shot(v: View): Promise<unknown> {
   place(v);
   await rocks.warm(v.x, v.z, tables);
   stage.resize(64, 36);
-  for (let i = 0; i < (jump ? 90 : 14); i++) draw(v, clock + i / 60);
+  for (let i = 0; i < (v.n ?? (jump ? 90 : 14)); i++) draw(v, clock + i / 60);
   resize();
   draw(v, clock + 0.3);
   stage.renderer.getContext().finish();
@@ -55,6 +55,9 @@ Object.assign(window, { rocks: {
   shot, stage, model: rocks, height,
   islands: (kind: string, n = 6, x = 0, z = 0) => islandsNear(x, z, 40000).filter((i) => i.kind === kind).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, n),
   table: (x: number, z: number) => table(x, z),
+  near: (x: number, y: number, z: number) => nearest(x, y, z, { d: 0, nx: 0, ny: 0, nz: 0, rock: null }).d,
+  /** The picture as it is now, read back before anything can clear it. */
+  png: () => { stage.draw(clock, 0); return canvas.toDataURL("image/jpeg", 0.93); },
 } });
 
 if (q.has("fly")) {

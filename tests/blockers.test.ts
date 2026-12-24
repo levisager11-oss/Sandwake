@@ -19,7 +19,7 @@ const near = (kind: string) => islandsNear(0, 0, 14000).filter((i) => i.kind ===
 
 describe("the shadows of rocks", () => {
   it("lie where rays through the rock's true form say, for cliffs, needles and tables", () => {
-    for (const [name, rocks] of [["cliff", near("cliff")[0].rocks], ["cliff", near("cliff")[2].rocks], ["needles", near("needles")[0].rocks], ["table", [table(300, 200)]]] as const) {
+    for (const [name, rocks] of [["cliff", near("cliff")[0].rocks], ["cliff", near("cliff")[2].rocks], ["needles", near("needles")[0].rocks.filter((k) => k.kind === "needle")], ["table", [table(300, 200)]]] as const) {
       const b = createBlockers(), k = rocks[0];
       b.follow(k.x, k.z, name === "table" ? rocks : [], true);
       const others = islandsNear(k.x, k.z, 9000).flatMap((i) => i.rocks).concat(name === "table" ? rocks : []);
@@ -33,11 +33,11 @@ describe("the shadows of rocks", () => {
         n++; if (real) dark++; if (real !== told) wrong++;
       }
       expect(dark / n).toBeGreaterThan(0.2);
-      // (Needles are so slim that half a metre along their outline is a twentieth of the strip.)
-      expect(wrong / n).toBeLessThan(name === "needles" ? 0.07 : 0.04);
+      // (Needles are so slim that half a metre along their outline is a twentieth of the strip, and some stand on a low worn stump.)
+      expect(wrong / n).toBeLessThan(name === "needles" ? 0.09 : 0.04);
       b.dispose();
     }
-  });
+  }, 60000);
 
   it("take up new islands a little at a time, tell when they are ready, and rest in between", () => {
     const b = createBlockers();

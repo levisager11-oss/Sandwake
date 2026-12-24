@@ -2,7 +2,7 @@
 // Always the same, like the rocks they lean on.
 import { height } from "./dunes";
 import { rand2 } from "./noise";
-import { islandIn, islandsNear, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
+import { drifted, islandIn, islandsNear, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
 
 export type Temper = "warm" | "cold" | "left";
 export type Lack = "letters" | "seeds" | "water" | "ore" | "glass" | "medicine" | "cloth" | "oil";
@@ -31,7 +31,7 @@ function besideWall(is: Island): { x: number; z: number; wall: number } | null {
     const a = k / 24 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
     // From outside towards the rock until the wall is close.
     for (let d = is.size * 1.7 + 220; d > 60; d -= 14) {
-      const x = Math.round(is.x + c * d), z = Math.round(is.z + s * d), y = height(x, z) + 26;
+      const x = Math.round(is.x + c * d), z = Math.round(is.z + s * d), sand = height(x, z), y = drifted(x, z, sand) + 26;
       if (nearest(x, y, z, near).d > 108) continue;
       if (near.d < 76) break;
       let rough = 0;
@@ -40,7 +40,7 @@ function besideWall(is: Island): { x: number; z: number; wall: number } | null {
       const wx = near.nx, wz = near.nz, l = Math.hypot(wx, wz) || 1;
       let tight = 0;
       for (const far of [150, 300, 480]) { nearest(x + wx / l * far, y + far * 0.12, z + wz / l * far, near); tight += Math.max(0, 70 - near.d); }
-      const bad = rough + tight * 1.5;
+      const bad = rough + tight * 1.5 + (y - 26 - sand) * 0.8; // (not high up on sand blown against the wall)
       if (!best || bad < best.bad) best = { x, z, wall: Math.atan2(-wx, wz), bad };
       break;
     }

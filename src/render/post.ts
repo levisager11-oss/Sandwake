@@ -34,13 +34,8 @@ void main() {
   oOut = vec4(s * 0.25 * 0.72 + textureLod(uWith, p, 0.0).rgb, 1.0);
 }
 `;
-const SHOW = /* glsl */`
-uniform sampler2D uPicture, uGlow, uDepth, uVeil, uVeilDepth, uLens; uniform vec2 uTexel, uNearFar; uniform float uGlowing, uSeed, uVeiled;
-uniform vec4 uSunAt;   // where the sun is in the picture, how much of it, and the picture's width by its height
-uniform vec3 uSunTint, uUp; // colour of its light; the sky's up as the camera sees it
-uniform vec4 uMood;    // rushing, heat, dust, seconds
-uniform float uTall;   // half the height of the view, one metre away
-out vec4 oOut;
+/** The film curve, for those who draw over the finished picture. */
+export const FILM_GLSL = /* glsl */`
 // A film curve after AgX (Troy Sobotka; the short fit is Benjamin Wrensch's): bright colours turn
 // pale instead of garish, the way they do on film.
 vec3 film(vec3 c) {
@@ -54,23 +49,72 @@ vec3 film(vec3 c) {
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.38);
   return clamp(back * c, 0.0, 1.0);
 }
-/** Metres along the view for a value of the depth buffer. */
+`;
+const SHOW = /* glsl */`
+uniform sampler2D uPicture, uGlow, uDepth, uVeil, uVeilDepth, uLens; uniform vec2 uTexel, uNearFar; uniform float uGlowing, uSeed, uVeiled;
+uniform vec4 uSunAt;   // where the sun is in the picture, how much of it, and the picture's width by its height
+uniform vec3 uSunTint, uUp; // colour of its light; the sky's up as the camera sees it
+uniform vec4 uMood;    // rushing, heat, dust, seconds
+uniform float uTall;   // half the height of the view, one metre away
+out vec4 oOut;
+${FILM_GLSL}/** Metres along the view for a value of the depth buffer. */
 float metres(float d) { return uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x)); }
-// The coarse veil, brought to full size: of its four nearest pixels those count that were worked out
-// for the same distance, so that a wing before the storm keeps its sharp edge.
-vec4 veil(vec2 p) {
-  ivec2 size = textureSize(uVeil, 0);
-  vec2 g = p * vec2(size) - 0.5, f = fract(g);
-  ivec2 at = ivec2(floor(g));
-  float z = metres(textureLod(uDepth, p, 0.0).r), all = 0.0;
-  vec4 sum = vec4(0.0);
-  for (int i = 0; i < 4; i++) {
-    ivec2 o = ivec2(i & 1, i >> 1), c = clamp(at + o, ivec2(0), size - 1);
-    vec2 w = mix(1.0 - f, f, vec2(o));
-    float k = (w.x * w.y + 1e-4) / (0.02 + abs(texelFetch(uVeilDepth, c, 0).r - z) / z);
-    sum += texelFetch(uVeil, c, 0) * k; all += k;
+// The coarse veil for something that is z metres away, at full size. The veil knows where along each
+// ray the cloud begins and how quickly it closes: what stands before it stays free of it, crisp to
+// the pixel, and what stands in it sinks in slowly.
+vec4 veil(vec2 p, float z) {
+  vec4 v = textureLod(uVeil, p, 0.0), k = textureLod(uVeilDepth, p, 0.0);
+  if (k.w > 0.05) {
+    // At the edge of a crest or a rock: those pixels do not count that ended before this place.
+    ivec2 size = textureSize(uVeil, 0);
+    vec2 g = p * vec2(size) - 0.5, f = fract(g);
+    ivec2 at = ivec2(floor(g));
+    float all = 0.0;
+    v = vec4(0.0); k = vec4(0.0);
+    for (int i = 0; i < 4; i++) {
+      ivec2 o = ivec2(i & 1, i >> 1), c = clamp(at + o, ivec2(0), size - 1);
+      vec2 w = mix(1.0 - f, f, vec2(o));
+      vec4 kc = texelFetch(uVeilDepth, c, 0);
+      float much = (w.x * w.y + 1e-3) * (kc.z > 0.9 * min(z, 50000.0) ? 1.0 : 1e-4);
+      v += texelFetch(uVeil, c, 0) * much; k += kc * much; all += much;
+    }
+    v /= all; k /= all;
   }
-  return sum / all;
+  float o = 1.0 - v.a;
+  if (o < 0.003) return v;
+  // Dust begins thinly, so it closes slowly at first. At the end of the view all of it has been passed.
+  vec2 x = 0.9 * max(vec2(z, k.z) * o - k.x, 0.0) / k.y, shut = 1.0 - exp(-x * sqrt(x));
+  float much = min(shut.x / max(shut.y, 1e-3), 1.0);
+  return vec4(v.rgb * much, 1.0 - o * much);
+}
+float away(vec2 p) { return metres(textureLod(uDepth, p, 0.0).r); }
+// The veil before the scene's colour c. A pixel on the edge of a wing holds some of the wing and some
+// of what is behind it: the two are told apart, or the bright sky would shine round it before the cloud.
+vec3 behind(vec3 c, vec2 p, float z) {
+  vec4 v = veil(p, z);
+  vec2 e = 1.0 / vec2(textureSize(uPicture, 0)), dn = vec2(0.0), df = vec2(0.0);
+  float zn = z, zf = z;
+  for (int i = 0; i < 4; i++) {
+    vec2 d = i < 2 ? vec2(float(i * 2 - 1) * e.x, 0.0) : vec2(0.0, float(i * 2 - 5) * e.y);
+    float n = away(p + d);
+    if (n < zn) { zn = n; dn = d; }
+    if (n > zf) { zf = n; df = d; }
+  }
+  if (zf > 1.25 * zn) {
+    // The nearest and the farthest beside it, one pixel farther out where that is still the same thing: the next one is often mixed itself.
+    vec2 pn = p + dn, pf = p + df;
+    float on = away(pn + dn), of = away(pf + df);
+    if (max(on / zn, zn / on) < 1.25) pn += dn;
+    if (max(of / zf, zf / of) < 1.25) pf += df;
+    vec4 near = veil(pn, zn), far = veil(pf, zf);
+    if (abs(near.a - far.a) > 0.04) {
+      vec3 a = textureLod(uPicture, pn, 0.0).rgb, b = textureLod(uPicture, pf, 0.0).rgb, d = a - b;
+      // Where both look alike nobody can tell: then it is half of each.
+      float same = 0.01 * dot(a + b, a + b) + 1e-6, share = clamp((dot(c - b, d) + 0.5 * same) / (dot(d, d) + same), 0.0, 1.0);
+      return mix(b * far.a + far.rgb, a * near.a + near.rgb, share);
+    }
+  }
+  return c * v.a + v.rgb;
 }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
@@ -84,7 +128,7 @@ void main() {
     if (metres(textureLod(uDepth, q, 0.0).r) > 300.0) p = q;
   }
   vec3 c = textureLod(uPicture, p, 0.0).rgb;
-  if (uVeiled > 0.0) { vec4 v = veil(p); c = c * v.a + v.rgb; }
+  if (uVeiled > 0.0) c = behind(c, p, away(p));
   if (uMood.x > 0.0 && far > 45.0) {
     // Rushing along, the edges of the picture smear away from where one is heading. The aircraft stays sharp.
     vec2 off = p - vec2(0.5, 0.54);
@@ -93,9 +137,9 @@ void main() {
       vec3 sum = c; float all = 1.0, shift = grain(gl_FragCoord.xy + uSeed);
       for (int i = 0; i < 6; i++) {
         vec2 q = p - off * much * 0.085 * (float(i) + shift) / 6.0;
-        float w = step(45.0, metres(textureLod(uDepth, q, 0.0).r));
+        float z = away(q), w = step(45.0, z);
         vec3 s = textureLod(uPicture, q, 0.0).rgb;
-        if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, q, 0.0); s = s * v.a + v.rgb; }
+        if (uVeiled > 0.0) { vec4 v = veil(q, z); s = s * v.a + v.rgb; }
         sum += s * w; all += w;
       }
       c = sum / all;
@@ -105,8 +149,8 @@ void main() {
     // Rays, and the glare round the sun as far as it is not covered.
     vec2 off = (p - uSunAt.xy) * wide;
     float free = textureLod(uLens, clamp(uSunAt.xy, 0.01, 0.99), 0.0).a, r2 = dot(off, off);
-    c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.10 + 0.55 * uMood.z);
-    c += uSunTint * free * uSunAt.z * (0.009 / (0.030 + r2) + 0.020 / (1.0 + 7.0 * r2));
+    c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.045 + 0.5 * uMood.z);
+    c += uSunTint * free * uSunAt.z * (0.008 / (0.026 + r2) + 0.010 / (1.0 + 7.0 * r2));
   }
   if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing;
   // A lens gives its corners a little less light.

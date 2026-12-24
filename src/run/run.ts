@@ -52,6 +52,8 @@ export interface Run {
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
 export function place(x: number, z: number, heading: number, far: number): Rock {
   let best: { x: number; z: number; bad: number } | null = null;
+  // Mountains that could stand on the straight way there: one should pass them, not run into them.
+  const range = islandsNear(x + Math.sin(heading) * far * 0.5, z - Math.cos(heading) * far * 0.5, far * 0.75).flatMap((is) => is.rocks.filter((k) => k.kind === "cliff"));
   for (let i = 0; i < 40; i++) {
     const a = heading + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.035, d = far + (i % 5) * 60, px = Math.round(x + Math.sin(a) * d), pz = Math.round(z - Math.cos(a) * d);
     // Low sand between the dunes is the best ground, and free air for the approach.
@@ -59,7 +61,15 @@ export function place(x: number, z: number, heading: number, far: number): Rock 
     for (let k = 0; k < 8; k++) rough = Math.max(rough, height(px + Math.cos(k * Math.PI / 4) * 90, pz + Math.sin(k * Math.PI / 4) * 90) - height(px, pz));
     let near = 0;
     for (const is of islandsNear(px, pz, 1300)) near = Math.max(near, is.size + 170 - Math.hypot(is.x - px, is.z - pz));
-    const bad = Math.max(0, rough) + near * 5 + i * 0.4;
+    let wall = 0;
+    for (const k of range) {
+      const dx = k.x - x, dz = k.z - z, along = dx * Math.sin(a) - dz * Math.cos(a), off = Math.abs(dx * Math.cos(a) + dz * Math.sin(a));
+      if (along > 0 && along < d) wall = Math.max(wall, k.r * k.long + 110 - off);
+    }
+    // No high dune right before it: one sees it coming, and does not arrive far above it.
+    let hill = 0;
+    for (const q of [250, 450, 700]) hill = Math.max(hill, height(px - Math.sin(a) * q, pz + Math.cos(a) * q) - height(px, pz) - 8);
+    const bad = Math.max(0, rough) + hill * 0.9 + near * 5 + wall * 0.6 + i * 0.4;
     if (!best || bad < best.bad) best = { x: px, z: pz, bad };
   }
   return table(best!.x, best!.z);

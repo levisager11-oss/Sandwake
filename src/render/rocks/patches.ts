@@ -2,7 +2,7 @@
 // rolled round it; the sheet is cut into patches of 8 by 8 quads that halve in size as the eye
 // comes closer. Between two sizes the points glide into place, so nothing jumps.
 import { Frustum, Matrix4, Vector3, type PerspectiveCamera } from "three";
-import { LEVELS, PATCH, WALL, type Sheet } from "./forms";
+import { CORE, LEVELS, PATCH, type Sheet } from "./forms";
 import type { Stand } from "./stands";
 
 export interface Patches {
@@ -33,7 +33,7 @@ export function createPatches(most: number): Patches {
     // Over the top one looks past it.
     const hi = Math.max(py, y) + half, lo = Math.min(py, y) - half;
     if (hi > 0.98) return false;
-    const a = Math.max(0, Math.floor(lo * WALL / 8)), b = Math.min(core.length - 1, Math.floor(hi * WALL / 8));
+    const a = Math.max(0, Math.floor(lo * CORE)), b = Math.min(CORE - 1, Math.floor(hi * CORE));
     for (let i = a; i <= b; i++) if (off > core[i] * 0.97) return false;
     return true;
   }

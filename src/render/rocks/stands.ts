@@ -1,12 +1,14 @@
-// The table of all rocks that are shown, as the shaders read it: where each one stands, how its
-// form is turned and stretched, and where the sand meets it all round.
-import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
-import { height, WIND } from "../../world/dunes";
-import { spinOf, type Rock } from "../../world/rocks";
-import { WALL, type Form } from "./forms";
+// The table of all rocks that are shown, as the shaders read it: where each one stands, how its form
+// is turned and stretched, how the sand lies round it, and what other rock stands before its light.
+import { DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat } from "three";
+import { height } from "../../world/dunes";
+import { rampsOf, ROUND, spinOf, widest, type Rock } from "../../world/rocks";
+import { LOW, newSkyline, overlay } from "../blockers";
 
-/** Rocks shown at once, and places round each of them where the sand is measured. */
-export const SLOTS = 384, ROUND = 64;
+/** Rocks shown at once, places round each of them where the sand is measured, and across the light. */
+export const SLOTS = 384, ACROSS = 128;
+/** Texels of a rock, and rows of the table of its surroundings. */
+const TEXELS = 6, ROWS = 2;
 
 /** Numbers of a rock that the choice of patches uses. `m` takes the bare form into the world. */
 export interface Stand {
@@ -19,95 +21,118 @@ export interface Stand {
   fine: number;
   /** Metres it reaches from its axis at most. */
   wide: number;
+  /** Other rock that stands close enough to take light from it. */
+  others: Rock[];
   /** Fallen blocks round it, once it has come near (see blocks.ts). */
   blocks: Float32Array | null; strewn: number;
   /** Height up to which dunes shade it from the light now. */
   shade: number;
-  /** The sand round it is known. */
+  /** The sand round it is known up to this place; all of it is. */
+  measured: number;
   ready: boolean;
 }
 
 export const STANDS_GLSL = /* glsl */`
 uniform highp sampler2D uStands, uFeet;
 vec4 stand(int slot, int k) { return texelFetch(uStands, ivec2(k, slot), 0); }
-// Where the sand meets a rock, by the direction in its bare form (0 to 1 all round).
+// What is known of the surroundings of a rock in a direction of the world (0 to 1 all round):
+// 0: the foot of the wall (from the axis) and the ramp's height and width there; 1: the open sand
+// there, and other rock on that side: its top, how far off, and how much of the view it fills.
 vec4 footAt(int slot, float round, int k) {
   float x = fract(round) * ${ROUND}.0; int i = int(x);
-  return mix(texelFetch(uFeet, ivec2(i % ${ROUND}, slot * 2 + k), 0), texelFetch(uFeet, ivec2((i + 1) % ${ROUND}, slot * 2 + k), 0), fract(x));
+  return mix(texelFetch(uFeet, ivec2(i % ${ROUND}, slot * ${ROWS} + k), 0), texelFetch(uFeet, ivec2((i + 1) % ${ROUND}, slot * ${ROWS} + k), 0), fract(x));
+}
+// How high the ramp stands over the open sand, off metres before the wall.
+float ramp(vec4 foot, float off) { float t = max(1.0 - off / foot.w, 0.0); return foot.z * min(1.7, t * t); }
+`;
+/** Whether other rock stands between a place on a rock and the light. */
+export const OTHERS_GLSL = /* glsl */`
+uniform sampler2D uOthers;
+// rel: from the axis of the rock; own: half width of the row, direction and steepness of the light it was made for.
+float others(vec2 rel, float y, vec4 own, float slot) {
+  if (own.x <= 0.0) return 1.0;
+  float along = dot(rel, own.yz), at = clamp(dot(rel, vec2(-own.z, own.y)) / own.x, -1.0, 1.0);
+  // The tops and ridges of the two highest things there.
+  vec4 o = textureLod(uOthers, vec2((at * ${ACROSS - 1}.0 + ${ACROSS}.0) / ${2 * ACROSS}.0, (slot + 0.5) / ${SLOTS}.0), 0.0);
+  vec2 off = o.yw - along, w = 1.6 + max(off, 0.0) * 0.0075;
+  vec2 lit = max(smoothstep(-w, w, y - o.xz + own.w * off), smoothstep(2.0, 12.0, -off));
+  return lit.x * lit.y;
 }
 `;
 
-/** How far round a rock its contact with the sand is darkened (m). */
-export const wideOf = (k: Rock): number => k.kind === "cliff" ? Math.min(34, k.r * 0.2) : Math.min(15, k.r * 0.7);
-
 export interface Stands {
-  table: DataTexture; feet: DataTexture;
-  add(rock: Rock, layer: number, columns: number): Stand | null;
+  table: DataTexture; feet: DataTexture; veils: DataTexture;
+  add(rock: Rock, layer: number, columns: number, others: readonly Rock[]): Stand | null;
   remove(s: Stand): void;
-  /** Measures the sand round a rock. */
-  measure(s: Stand, form: Form, columns: number): void;
+  /** Goes on measuring the sand round a rock until a time (ms). True when all is known. */
+  measure(s: Stand, until: number): boolean;
   /** Moves everything along when the scene's zero point has moved. */
   shift(origin: { x: number; z: number }): void;
   /** Height up to which dunes shade the rock, and how far it has risen out of the sand (0 to 1). */
   tell(s: Stand, shade: number, risen: number): void;
+  /** Works out how other rock stands before the light of this one. */
+  veil(s: Stand, angle: number, slope: number): void;
   dispose(): void;
 }
 
+const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
 export function createStands(): Stands {
-  const texels = 4, data = new Float32Array(SLOTS * texels * 4), feetData = new Float32Array(ROUND * SLOTS * 2 * 4);
+  const data = new Float32Array(SLOTS * TEXELS * 4), feetData = new Float32Array(ROUND * SLOTS * ROWS * 4), veilData = new Uint16Array(ACROSS * SLOTS * 4);
   const make = (d: Float32Array, w: number, h: number): DataTexture => {
     const t = new DataTexture(d, w, h, RGBAFormat, FloatType);
     t.minFilter = t.magFilter = NearestFilter; t.needsUpdate = true;
     return t;
   };
-  const table = make(data, texels, SLOTS), feet = make(feetData, ROUND, SLOTS * 2);
-  const used: (Stand | null)[] = Array.from({ length: SLOTS }, () => null), at = { x: 0, z: 0 };
-  const put = (s: Stand): void => { data[s.slot * 16] = s.rock.x - at.x; data[s.slot * 16 + 1] = s.rock.z - at.z; };
+  const table = make(data, TEXELS, SLOTS), feet = make(feetData, ROUND, SLOTS * ROWS), veils = new DataTexture(veilData, ACROSS, SLOTS, RGBAFormat, HalfFloatType);
+  veils.minFilter = veils.magFilter = LinearFilter; veils.needsUpdate = true;
+  const used: (Stand | null)[] = Array.from({ length: SLOTS }, () => null), at = { x: 0, z: 0 }, T = TEXELS * 4;
+  const put = (s: Stand): void => { data[s.slot * T] = s.rock.x - at.x; data[s.slot * T + 1] = s.rock.z - at.z; };
+  const line = newSkyline(ACROSS), { top, ridge, high, top2, ridge2, high2 } = line, own = [0, 0, 0, 0];
+
+  function clear(): void { top.fill(LOW); ridge.fill(0); high.fill(LOW); top2.fill(LOW); ridge2.fill(0); high2.fill(LOW); }
+  /** From the bare form of a rock into the world: turned by its spin, stretched along x, turned again, made larger. */
+  function into(k: Rock, m: number[]): void {
+    const ct = Math.cos(k.turn), st = Math.sin(k.turn), p = spinOf(k), cp = Math.cos(p), sp = Math.sin(p), r = k.r, l = k.long;
+    m[0] = r * (ct * l * cp - st * sp); m[1] = r * (-ct * l * sp - st * cp); m[2] = r * (st * l * cp + ct * sp); m[3] = r * (-st * l * sp + ct * cp);
+  }
 
   return {
-    table, feet,
-    add(k, layer, columns) {
+    table, feet, veils,
+    add(k, layer, columns, others) {
       const slot = used.indexOf(null);
       if (slot < 0) return null;
-      const ct = Math.cos(k.turn), st = Math.sin(k.turn), p = spinOf(k), cp = Math.cos(p), sp = Math.sin(p), r = k.r, l = k.long;
-      // Turned by its spin, stretched along x, turned again, made larger.
-      const m: Stand["m"] = [r * (ct * l * cp - st * sp), r * (-ct * l * sp - st * cp), r * (st * l * cp + ct * sp), r * (-st * l * sp + ct * cp)];
-      const s: Stand = { rock: k, slot, layer, tall: k.top - k.foot, m, fine: Math.PI * 2 * r * (1 + k.long) * 0.55 / columns, wide: r * l * 2 + Math.hypot(k.leanX, k.leanZ), blocks: null, strewn: 0, shade: -1e4, ready: false };
+      const r = k.r, l = k.long, far = widest(k), lean = Math.hypot(k.leanX, k.leanZ), m: Stand["m"] = [0, 0, 0, 0];
+      into(k, m);
+      const s: Stand = { rock: k, slot, layer, tall: k.top - k.foot, m, fine: Math.PI * 2 * r * (1 + l) * 0.5 / columns, wide: far + lean, others: others.filter((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < (k.r + o.r) * 2 + 900), blocks: null, strewn: 0, shade: -1e4, measured: 0, ready: false };
       used[slot] = s;
+      data.fill(0, slot * T, slot * T + T);
       put(s);
-      data.set([k.foot, s.tall, ...m, k.leanX, k.leanZ, layer, s.fine, -1e4, 0, (k.seed * 7.31) % 1, k.kind === "cliff" ? 0 : k.kind === "needle" ? 1 : 2], slot * 16 + 2);
+      data.set([k.foot, s.tall, ...m, k.leanX, k.leanZ, layer, s.fine, -1e4, 0, (k.seed * 7.31) % 1, k.kind === "cliff" ? 0 : k.kind === "needle" ? 1 : 2], slot * T + 2);
       table.needsUpdate = true;
       return s;
     },
     remove(s) { if (used[s.slot] === s) used[s.slot] = null; },
-    measure(s, form, columns) {
-      const k = s.rock, by = k.kind === "cliff" ? 1 : 2, o = s.slot * 2 * ROUND * 4, wide = wideOf(k);
-      for (let i = 0; i < ROUND; i += by) {
-        const a = i / ROUND * Math.PI * 2, c = Math.cos(a), z = Math.sin(a), col = Math.round(i / ROUND * columns) % columns;
-        // Climbs up the wall until it comes out of the sand.
-        let u = 0.03, h = 0, x0 = 0, z0 = 0;
-        for (let n = 0; n < 7; n++) {
-          const v = Math.min(WALL - 1.001, u * WALL), j = Math.floor(v), r = form.reach[j * columns + col] + (form.reach[(j + 1) * columns + col] - form.reach[j * columns + col]) * (v - j);
-          x0 = (s.m[0] * c + s.m[1] * z) * r + k.leanX * u * u; z0 = (s.m[2] * c + s.m[3] * z) * r + k.leanZ * u * u;
-          h = height(k.x + x0, k.z + z0);
-          const next = Math.min(0.98, Math.max(0, (h - k.foot) / s.tall));
-          if (Math.abs(next - u) * s.tall < 0.3) { u = next; break; }
-          u = n < 2 ? next : (u + next) / 2;
+    measure(s, until) {
+      const k = s.rock, o = s.slot * ROWS * ROUND * 4, ramps = rampsOf(k).at;
+      for (; s.measured < ROUND;) {
+        const i = s.measured++, a = i / ROUND * Math.PI * 2, c = Math.cos(a), z = Math.sin(a), from = ramps[i * 3];
+        const n = o + i * 4, v = n + ROUND * 4;
+        feetData[n] = c * from; feetData[n + 1] = z * from; feetData[n + 2] = ramps[i * 3 + 1]; feetData[n + 3] = ramps[i * 3 + 2];
+        // Other rock on this side.
+        let most = 0, tall = -1e4, far = 1e4;
+        for (const b of s.others) {
+          const dx = b.x - k.x, dz = b.z - k.z, dist = Math.hypot(dx, dz), rb = b.r * Math.sqrt(b.long), gap = Math.max(4, dist - rb - from), aside = Math.abs(Math.atan2(dx * -z + dz * c, dx * c + dz * z)), half = Math.asin(Math.min(1, rb / dist));
+          const fills = (1 - smooth(half * 0.6, half * 1.3 + 0.35, aside)) * Math.min(1, (b.top - k.foot) / (gap + 30));
+          if (fills > most) { most = fills; tall = b.top; far = gap; }
         }
-        const l = Math.hypot(x0, z0) || 1, dx = x0 / l, dz = z0 / l;
-        const n = (o + i * 4), q = n + ROUND * 4;
-        feetData[n] = x0; feetData[n + 1] = z0; feetData[n + 2] = h;
-        // Sand lies higher on the side the wind comes from.
-        feetData[n + 3] = -(dx * WIND.x + dz * WIND.z);
-        [0.18, 0.42, 0.7, 1].forEach((f, e) => { feetData[q + e] = height(k.x + x0 + dx * wide * f, k.z + z0 + dz * wide * f); });
+        feetData[v] = height(k.x + c * from, k.z + z * from); feetData[v + 1] = tall; feetData[v + 2] = far; feetData[v + 3] = most;
+        if (s.measured < ROUND && performance.now() >= until) return false;
       }
-      if (by === 2) for (let i = 1; i < ROUND; i += 2) for (let row = 0; row < 2; row++) for (let c = 0; c < 4; c++) {
-        const w = o + row * ROUND * 4;
-        feetData[w + i * 4 + c] = (feetData[w + (i - 1) * 4 + c] + feetData[w + (i + 1) % ROUND * 4 + c]) / 2;
-      }
-      for (let row = 0; row < 2; row++) feet.addUpdateRange(o + row * ROUND * 4, ROUND * 4);
+      for (let row = 0; row < ROWS; row++) feet.addUpdateRange(o + row * ROUND * 4, ROUND * 4);
       feet.needsUpdate = true;
       s.ready = true;
+      return true;
     },
     shift(origin) {
       if (origin.x === at.x && origin.z === at.z) return;
@@ -116,11 +141,30 @@ export function createStands(): Stands {
       table.needsUpdate = true;
     },
     tell(s, shade, risen) {
-      const o = s.slot * 16 + 12;
+      const o = s.slot * T + 12;
       if (Math.abs(data[o] - shade) < 0.05 && Math.abs(data[o + 1] - risen) < 0.0005) return;
       data[o] = shade; data[o + 1] = risen;
       table.needsUpdate = true;
     },
-    dispose() { table.dispose(); feet.dispose(); },
+    veil(s, angle, slope) {
+      const o = s.slot * T + 16, k = s.rock, dx = Math.cos(angle), dz = Math.sin(angle), H = DataUtils.toHalfFloat;
+      let any = false;
+      clear();
+      if (slope < 6) for (const b of s.others) {
+        const rx = b.x - k.x, rz = b.z - k.z, along = rx * dx + rz * dz, off = -rx * dz + rz * dx;
+        // Only what stands towards the light and is high enough.
+        if (along < -b.r * 0.3 || Math.abs(off) > s.wide + b.r * b.long * 2 || b.top - slope * Math.max(0, along - s.wide - b.r * b.long) < k.foot) continue;
+        any = true;
+        into(b, own); overlay(line, b, own, along, off, s.wide, dx, dz, slope);
+      }
+      if (any) {
+        const v = s.slot * ACROSS * 4;
+        for (let q = 0; q < ACROSS; q++) { veilData[v + q * 4] = H(top[q]); veilData[v + q * 4 + 1] = H(ridge[q]); veilData[v + q * 4 + 2] = H(top2[q]); veilData[v + q * 4 + 3] = H(ridge2[q]); }
+        veils.addUpdateRange(v, ACROSS * 4); veils.needsUpdate = true;
+      }
+      data[o] = any ? s.wide : 0; data[o + 1] = dx; data[o + 2] = dz; data[o + 3] = slope;
+      table.needsUpdate = true;
+    },
+    dispose() { table.dispose(); feet.dispose(); veils.dispose(); },
   };
 }

@@ -61,10 +61,18 @@ export interface Veil {
   readonly active: boolean;
   /** Its light (already multiplied) and, in alpha, the share of the scene's light that comes through. */
   readonly texture: Texture;
-  /** For each of its pixels, the distance it was worked out for (metres along the view), in red. */
+  /**
+   * For each of its pixels, in metres along the view: where it begins and how far on it has mostly
+   * closed (both times one minus alpha), where the view ended, and whether that is an edge (0 to 1).
+   */
   readonly depth: Texture;
-  /** Works it out for this picture. `scene.depth` is the scene's depth buffer in full size. */
+  /**
+   * Works it out for this picture. `scene.depth` is the scene's depth buffer in full size. It may
+   * find that nothing of it is in the view, and turns `active` off for this picture then.
+   */
   render(renderer: WebGLRenderer, scene: { depth: Texture; width: number; height: number }, camera: PerspectiveCamera, frame: number): void;
+  /** What flies right before the lens, drawn over the finished picture on the canvas. */
+  after?(renderer: WebGLRenderer, camera: PerspectiveCamera): void;
 }
 
 /** The storm's wall as one sees it, from the horizon until one is inside it. */

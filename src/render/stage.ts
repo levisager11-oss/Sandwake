@@ -8,8 +8,10 @@ import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
 import { createPacer, SCALES } from "./pacer";
+import { createOver } from "./over";
 import { createPost } from "./post";
 import { createSand } from "./sand";
+import { createScatter } from "./scatter";
 import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
 import { height } from "../world/dunes";
@@ -64,6 +66,8 @@ export type LandscapeStage = Stage & {
   readonly uniforms: Lighting["uniforms"];
   /** Share of the sun's and of the sky's light that the storm leaves for the aircraft. The ground knows by itself. */
   readonly dim: { sun: number; sky: number };
+  /** What floats thinly in the air, drawn over the finished picture (see over.ts). */
+  readonly over: Scene;
   /** What hangs before the scene and is drawn after it (the storm). */
   veil: Veil | null;
   /** What the moment feels like, for the last touches on the picture. */
@@ -95,17 +99,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let level: Quality = options.quality ?? (touch ? 1 : 2);
   const setLevel = (): void => {
     sand.setSide(LEVELS[level].side);
-    for (const part of [sand, smoke]) (part as { setLevel?(l: number): void }).setLevel?.(level);
+    for (const part of [sand, smoke, scatter]) (part as { setLevel?(l: number): void }).setLevel?.(level);
   };
   const lighting = createLighting(renderer, scene);
   Object.assign(lighting.uniforms, stormUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   const sand = createSand(ground, detail, lighting.uniforms);
-  const smoke = createSmoke(ground, detail, sand.uniforms);
+  const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms);
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
-  const post = createPost(renderer);
-  scene.add(sand.mesh, heaven.mesh, smoke.mesh);
+  const post = createPost(renderer), over = createOver();
+  scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
   setLevel();
 
   const origin = { x: 0, z: 0 };
@@ -139,6 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   canvas.addEventListener("webglcontextrestored", onBack);
 
   const stage: LandscapeStage = {
+    over: over.scene,
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
     caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
@@ -175,12 +180,15 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       sand.update(ground, camera, origin, height(x, z), t);
       smoke.update(camera, origin, ground.finest <= 3);
+      scatter.update(camera, origin, stage.tables, warming || jumped);
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
       lighting.after();
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
       post.show(frame++, camera, hung, lighting.light, stage.mood);
+      over.draw(renderer, camera, post.target.depthTexture!);
+      if (hung?.active) hung.after?.(renderer, camera);
       numbers.triangles = sand.triangles;
       numbers.work = performance.now() - began;
     },
@@ -214,7 +222,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     dispose() {
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
-      sand.dispose(); smoke.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
+      sand.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
       renderer.dispose();
     },
   };
@@ -223,6 +231,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     renderer.setRenderTarget(post.target);
     try { await renderer.compileAsync(scene, camera); } catch { /* they are built with the first picture then */ }
     renderer.setRenderTarget(null);
+    try { await renderer.compileAsync(over.scene, camera); } catch { /* the same */ }
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }

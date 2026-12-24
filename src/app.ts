@@ -53,9 +53,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
-  const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality, sand: stage.sand });
-  let storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
-  stage.scene.add(heron.group, dust.group, trails.mesh, rocks.group, storm.group);
+  const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
+  const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
+  stage.veil = storm.veil;
+  stage.scene.add(heron.group, dust.group, rocks.group, storm.group);
+  stage.over.add(dust.over, trails.mesh);
   stage.caster = heron.group;
   heron.group.rotation.order = "YXZ";
   if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
@@ -229,8 +231,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     heron.update(pose, seen.speed, seen.t, dt);
     if (stage.numbers.quality !== level) {
       rocks.setLevel(level = stage.numbers.quality);
-      stage.scene.remove(storm.group); storm.dispose();
-      storm = createStorm(stage.uniforms, { level }); stage.scene.add(storm.group);
+      storm.setLevel(level);
     }
     stage.tables = tables;
     const cam = stage.camera.position;
@@ -250,7 +251,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.ahead = storms ? run.ahead : 1e9; around.inside = storms && !run.end ? run.inside : 0;
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
-    around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? (storm as { flash?: number }).flash ?? 0 : 0;
+    around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? storm.flash : 0;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {

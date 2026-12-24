@@ -3,6 +3,7 @@
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type Object3D } from "three";
 import type { Flight } from "../flight/flight";
 import type { Light } from "./api";
+import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
 /** Points each thread remembers, the way between two of them (m), and how long it stays (s). */
 const POINTS = 56, STEP = 2.6, STAYS = 1.5;
@@ -25,27 +26,27 @@ export function createTrails(light: Light): Trails {
   geo.setIndex(index);
   const dim = { value: [1, 1] };
   const mat = new ShaderMaterial({
-    transparent: true, depthWrite: false, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
-    uniforms: { uSun: { value: light.sun }, uSky: { value: light.sky }, uDim: dim },
+    transparent: true, depthWrite: false, depthTest: false, side: DoubleSide, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { ...overUniforms, uSun: { value: light.sun }, uSky: { value: light.sky }, uDim: dim },
     vertexShader: /* glsl */`
       attribute vec3 aAlong; attribute vec2 aLook; // which side of the thread; how strong
-      varying float vSide, vA;
+      varying float vSide, vA, vFar;
+      ${BEFORE_GLSL}
       void main() {
         vec3 eye = cameraPosition - position;
         float far = length(eye);
         vec3 wide = normalize(cross(aAlong, eye) + 1e-5);
         // Never thinner than about a pixel, or it would come and go.
         vec3 p = position + wide * aLook.x * max(0.075, far * 0.0015);
-        vSide = aLook.x; vA = aLook.y * smoothstep(3.0, 11.0, far);
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+        vSide = aLook.x; vA = aLook.y * smoothstep(3.0, 11.0, far) * unveiled(p);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); vFar = gl_Position.w;
       }`,
     fragmentShader: /* glsl */`
-      uniform vec3 uSun, uSky; uniform vec2 uDim; varying float vSide, vA;
+      uniform vec3 uSun, uSky; uniform vec2 uDim; varying float vSide, vA, vFar;
+      ${OVER_GLSL}
       void main() {
-        float a = vA * (1.0 - vSide * vSide);
-        gl_FragColor = vec4((uSun * 0.34 * uDim.x + uSky * 0.55 * uDim.y) * a, a);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
+        float a = vA * (1.0 - vSide * vSide) * free(vFar, 0.3);
+        gl_FragColor = vec4(film(uSun * 0.34 * uDim.x + uSky * 0.55 * uDim.y) * a, a);
       }`,
   });
   const mesh = new Mesh(geo, mat);

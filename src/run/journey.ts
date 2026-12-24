@@ -72,9 +72,10 @@ const cargoFor = (to: Haven, far: number, rock: number): Cargo => {
 /** Two or three havens to go on to: not back into the storm, and different enough to choose from. */
 export function ways(j: Journey, x: number, z: number, stormHeading: number): Way[] {
   const from = j.at, all: Way[] = [];
-  for (const wide of [1.15, 1.6, 2.2]) {
+  // (Here and there a neighbour is missing: then one has to look farther out, or the journey would end here.)
+  for (const [wide, reach] of [[1.15, 19000], [1.6, 19000], [2.2, 19000], [2.2, 30000]]) {
     all.length = 0;
-    for (const to of havensNear(x, z, 19000)) {
+    for (const to of havensNear(x, z, reach)) {
       const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - stormHeading), Math.cos(a - stormHeading)));
       if (to === from || far < 5200 || off > wide) continue;
       const rock = rockOn(x, z, to.x, to.z);

@@ -7,6 +7,8 @@
 //   check       compare the drawn ground with height() and print it
 //   show        an expression of the sand shader to draw instead of the colour, e.g. vec3(s.sky)
 //   fly         metres per second: fly on ahead (without `still`)
+//   bench       draw nothing by itself: `shot({ x, z, heading, up, hour, ... })` from outside takes
+//               one picture after the other and answers with it as a data address
 import { BoxGeometry, Euler, Group, Mesh, MeshStandardMaterial, SphereGeometry, type ShaderMaterial } from "three";
 import { createStage, type Quality } from "../src/render/stage";
 import { height } from "../src/world/dunes";
@@ -29,10 +31,20 @@ out.view = view;
 stage.camera.fov = num("fov", 70);
 resize();
 
-if (q.has("show")) stage.scene.traverse((o) => {
-  const m = (o as Mesh).material as ShaderMaterial | undefined;
-  if (m?.uniforms?.uSlopes && !m.uniforms.uFirst) m.fragmentShader = m.fragmentShader.replace(/oColour = [^;]*;/, `oColour = vec4(${q.get("show")}, 1.0);`);
-});
+let plain = "", shows = "";
+/** Draws an expression of the sand's shader instead of its colour, or the sand again. */
+function show(what: string): void {
+  if (what === shows) return;
+  shows = what;
+  stage.scene.traverse((o) => {
+    const m = (o as Mesh).material as ShaderMaterial | undefined;
+    if (!m?.uniforms?.uSlopes || m.uniforms.uFirst || m.uniforms.uTwigs) return;
+    plain ||= m.fragmentShader;
+    m.fragmentShader = what ? plain.replace(/}\s*$/, `  oColour = vec4(${what}, 1.0);\n}`) : plain;
+    m.needsUpdate = true;
+  });
+}
+show(q.get("show") ?? "");
 
 const stand = new Group();
 if (q.has("caster")) {
@@ -61,7 +73,41 @@ function picture(t: number, dt: number): void {
 }
 out.picture = picture;
 
-if (q.has("still")) {
+/** One picture of a place as the game shows it: the aircraft stands `up` metres over the sand and the
+ * camera hangs behind it. Everything is ready before it is taken. `more`: seconds between further ones. */
+interface Shot { x: number; z: number; heading: number; up?: number; pitch?: number; hour?: number; t?: number; fov?: number; behind?: number; y?: number; w?: number; h?: number; heron?: boolean; speed?: number; more?: number; count?: number; show?: string }
+let asked = q.has("hour") ? -1 : 0;
+function shot(s: Shot): string[] {
+  const c = stage.camera, a = s.heading * DEG, far = s.behind ?? 20, out: string[] = [];
+  const put = (k: number, t: number): void => {
+    const go = (s.speed ?? 0) * k, x = s.x + Math.sin(a) * go, z = s.z - Math.cos(a) * go, y = s.y ?? height(x, z) + (s.up ?? 30);
+    const ex = x - Math.sin(a) * far, ez = z + Math.cos(a) * far;
+    stage.begin(ex, ez);
+    c.fov = s.fov ?? 64; c.updateProjectionMatrix();
+    c.position.set(ex - stage.origin.x, Math.max(y + (far > 0 ? 5.5 : 0), height(ex, ez) + 1.4), ez - stage.origin.z);
+    c.quaternion.setFromEuler(new Euler((s.pitch ?? -5) * DEG, -a, 0, "YXZ"));
+    stand.visible = s.heron !== false && far > 0;
+    stand.position.set(x - stage.origin.x, y, z - stage.origin.z);
+    stand.rotation.set(0, -a, 0);
+    scatter?.(x, z);
+    stage.draw(t, 1 / 60);
+  };
+  show(s.show ?? "");
+  const t = s.t ?? 10, w = s.w ?? innerWidth, h = s.h ?? innerHeight;
+  stage.time = s.hour ?? stage.time;
+  stage.resize(64, Math.round(64 * h / w));
+  const jump = asked >= 0 && Math.abs(stage.time - asked) > 0.01; asked = stage.time;
+  for (let i = 0; i < (jump ? 90 : 10) || !stage.numbers.complete && i < 200; i++) put(0, t);
+  stage.resize(w, h);
+  for (let i = 0; i < (s.count ?? 1); i++) { put(i * (s.more ?? 0.3), t + i * (s.more ?? 0.3)); out.push(canvas.toDataURL("image/png")); }
+  return out;
+}
+/** What else has to follow the eye (nothing yet). */
+const scatter = null as ((x: number, z: number) => void) | null;
+Object.assign(out, { shot, height, drawn: () => ({ ...stage.renderer.info.render, sand: stage.numbers.triangles }) });
+
+if (q.has("bench")) out.__ready = true;
+else if (q.has("still")) {
   const t = num("t", 10), gl = stage.renderer.getContext();
   // A few tiny pictures first, while the rings of ground fill up. Then the real one.
   stage.resize(64, 64 * innerHeight / innerWidth);

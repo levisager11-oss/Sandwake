@@ -23,9 +23,13 @@ export function autopilot(f: Flight, world: World, out: Controls, nearest?: Near
   out.fold = 0;
   if (nearest) for (const look of [1.5, 3, 5, 7.5]) {
     if (nearest(f.x + f.vx * look, f.y, f.z + f.vz * look, near).d > 45) continue;
-    // Round the side on which there is more room, and early.
-    const side = near.nx * Math.cos(f.heading) + near.nz * Math.sin(f.heading);
-    out.x = side >= 0 ? 0.75 : -0.75;
+    // Round the side on which there is more room, and early. Once it leans to one side it stays with it.
+    let room = 110 * f.roll;
+    for (const turn of [-1.1, -0.55, 0.55, 1.1]) {
+      const a = f.heading + turn, far = Math.max(120, f.speed * look * 0.9);
+      room += Math.sign(turn) * nearest(f.x + Math.sin(a) * far, f.y, f.z - Math.cos(a) * far, near).d;
+    }
+    out.x = (room >= 0 ? 1 : -1) * (look < 4 ? 1 : 0.75);
     break;
   }
   return out;

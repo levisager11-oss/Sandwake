@@ -1,91 +1,67 @@
-// Where the drawn wall stands: column by column along the front, from the same rule one flies by.
-import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
+// Where the front runs, how high the storm stands and how high the sand lies there: one strip of
+// numbers along the wall, from the same rule one flies by. It lies still in the world while the eye
+// moves along it, so nothing of it trembles.
+import { DataTexture, DataUtils, HalfFloatType, LinearFilter, RepeatWrapping, RGBAFormat } from "three";
 import { noise } from "../../world/noise";
 import { height } from "../../world/dunes";
 import { before, type Storm } from "../../world/storm";
 
-/** The wall is drawn this far to each side (m). Long before that the haze has swallowed it. */
-export const REACH = 13000;
-/** Sizes of the repeats of the four layers of billows (m), each a quarter of the one before. */
-export const TILES = [1720, 430, 107.5, 26.875] as const;
-/** The whole pattern across the wall comes back after this many metres, and up the wall after these. */
-export const PERIOD = TILES[0] * 8, PERIOD_UP = TILES[0] * 4;
-/** How high the two drawn layers of billows stand out of the wall (m): near the ground, and high up. */
-export const STAND = { low: [34, 17], high: [235, 92], from: 90, to: 620 } as const;
-/** How far a billow hangs over what is below it, as a share of how far it stands out. */
-export const HANG = 0.42;
-/** How far the wall's crown runs back from its edge (m). */
-export const CROWN = 650;
-
-const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** Places along the strip, and metres from one to the next. */
+export const PLACES = 1024, APART = 26;
+/** The strip comes back after this many metres. The storm has faded into the air before (see FAR). */
+export const WIDE = PLACES * APART, FAR = 12500;
+/** How far the storm's top runs back from its edge (m). */
+export const CROWN = 380;
 
 /** How far the wall hangs back at a height, as in world/storm.ts. */
 export const back = (y: number): number => 90 * (Math.max(0, y) / 420) ** 1.5;
-/** How high the wall stands at a place along it (m): 850 to 1550, never level. */
-export const top = (across: number, t: number): number => 1210 + 260 * noise(across / 3100, t / 260, 91) + 110 * noise(across / 940, t / 120, 92);
-
-/** The outline of the wall from its foot (0) over its top and back (1): height and metres back. */
-export function outline(s: number, ground: number, high: number, out: { y: number; back: number }): void {
-  const r = 1 - s;
-  out.y = ground + (high - ground) * (1 - r ** 1.75);
-  out.back = back(out.y) + CROWN * s ** 5;
-}
-/** Share of the outline that a row of points stands for: closer together near the ground. */
-export const rowAt = (j: number, rows: number): number => (j / rows) ** 1.25;
+/** How high the storm stands at a place along it (m): never level, with a few towers. */
+export const top = (across: number, t: number): number => 1030 + 300 * noise(across / 2900, t / 260, 91) + 170 * noise(across / 1050, t / 120, 92);
 
 export interface Front {
-  /** First row: metres from the eye, front, ground, top. Second row: slope of the front. */
+  /** Per place: metres the front runs ahead of the straight line, top, ground, and how thick the foot smokes. */
   texture: DataTexture;
-  columns: number;
   /** Metres along the wall at which the eye stands. */
   across: number;
-  /** Metres from the eye along the wall for a share from -1 to 1. */
-  place(share: number): number;
-  /** Width of a column right before the eye (m), and the distance at which they start to widen. */
-  readonly step: number; readonly near: number;
-  update(storm: Storm, x: number, z: number, ahead: number, t: number): void;
+  /** The same as a place in the texture (0 to 1). */
+  at: number;
+  update(storm: Storm, x: number, z: number, t: number): void;
 }
 
-/** How far the front runs ahead of the storm's straight line, some metres along it. */
-export const bulge = (s: Storm, ch: number, sh: number, along: number, t: number): number => -before(s, s.x + ch * along, 0, s.z + sh * along, t);
-
-export function createFront(columns: number): Front {
-  const data = new Float32Array(columns * 2 * 4), texture = new DataTexture(data, columns, 2, RGBAFormat, FloatType);
-  texture.minFilter = texture.magFilter = NearestFilter;
-  let near = 100, curl = Math.asinh(REACH / near), next = 0, ready = false;
-  const ground = new Float32Array(columns);
+export function createFront(): Front {
+  const data = new Uint16Array(PLACES * 4), texture = new DataTexture(data, PLACES, 1, RGBAFormat, HalfFloatType), half = DataUtils.toHalfFloat;
+  texture.minFilter = texture.magFilter = LinearFilter;
+  texture.wrapS = RepeatWrapping;
+  /** Which place of the wall each number was worked out for. */
+  const held = new Float64Array(PLACES).fill(NaN), ground = new Float32Array(PLACES);
+  let turn = 0, heading = NaN, last = 0;
   const front: Front = {
-    texture, columns, across: 0,
-    place: (share) => near * Math.sinh(share * curl),
-    get step() { return near * curl * 2 / (columns - 1); }, get near() { return near; },
-    update(storm, x, z, ahead, t) {
-      const sh = Math.sin(storm.heading), ch = Math.cos(storm.heading);
-      const across = front.across = (x - storm.x) * ch + (z - storm.z) * sh;
-      // Close by the columns crowd together before the eye, from afar they spread out evenly.
-      near = Math.min(1200, Math.max(75, Math.abs(ahead) * 0.4)); curl = Math.asinh(REACH / near);
-      for (let i = 0; i < columns; i++) {
-        const off = front.place(i / (columns - 1) * 2 - 1), a = across + off, k = i * 4, b = bulge(storm, ch, sh, a, t);
-        data[k] = off; data[k + 1] = b;
-        data[k + 3] = top(a, t);
-        data[k + columns * 4] = (bulge(storm, ch, sh, a + 12, t) - b) / 12;
-        // Its foot is hidden in dust, so the ground there may be a few pictures old.
-        if ((i + next) % 4 === 0 || !ready) ground[i] = height(storm.x + ch * a + sh * b, storm.z + sh * a - ch * b);
+    texture, across: 0, at: 0,
+    update(storm, x, z, t) {
+      const sh = Math.sin(storm.heading), ch = Math.cos(storm.heading), across = (x - storm.x) * ch + (z - storm.z) * sh;
+      if (storm.heading !== heading || Math.abs(across - front.across) > WIDE / 4 || Math.abs(t - last) > 0.5) held.fill(NaN); // another storm
+      heading = storm.heading; last = t; front.across = across;
+      const mid = Math.round(across / APART);
+      for (let i = 0; i < PLACES; i++) {
+        const k = mid - PLACES / 2 + i, j = ((k % PLACES) + PLACES) % PLACES;
+        // It changes slowly: a quarter of it each picture is enough. Places that come into reach are new.
+        const fresh = held[j] !== k;
+        if (!fresh && (k & 3) !== (turn & 3)) continue;
+        held[j] = k;
+        const a = k * APART, b = -before(storm, storm.x + ch * a, 0, storm.z + sh * a, t);
+        if (fresh || (k & 15) === (turn & 15)) {
+          // The dust does not follow every dune: a mean over some way.
+          let sum = 0;
+          for (let n = -2; n <= 2; n++) sum += height(storm.x + ch * (a + n * 45) + sh * (b + n * 23), storm.z + sh * (a + n * 45) - ch * (b + n * 23));
+          ground[j] = sum / 5;
+        }
+        data[j * 4] = half(b); data[j * 4 + 1] = half(top(a, t)); data[j * 4 + 2] = half(ground[j]);
+        data[j * 4 + 3] = half(0.5 + 0.5 * noise(a / 420, t / 30, 93));
       }
-      ready = true;
-      // Dust does not follow every edge of the sand.
-      for (let i = 0; i < columns; i++) {
-        let sum = 0;
-        for (let j = -3; j <= 3; j++) sum += ground[Math.min(columns - 1, Math.max(0, i + j))];
-        data[i * 4 + 2] = sum / 7;
-      }
-      next++;
+      turn++;
+      front.at = ((across / APART + 0.5) / PLACES) % 1;
       texture.needsUpdate = true;
     },
   };
   return front;
-}
-
-/** The two drawn layers of billows at a height: metres they stand out from their mean. */
-export function stand(y: number, layer: 0 | 1): number {
-  return STAND.low[layer] + (STAND.high[layer] - STAND.low[layer]) * smooth(STAND.from, STAND.to, y);
 }
