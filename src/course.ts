@@ -33,8 +33,8 @@ export interface Course {
   /** The player has begun. */
   begin(): void;
   step(hands: Controls, dt: number): void;
-  /** After a leg, every picture: waits for the next beat or the next choice. */
-  wait(hands: Controls, dt: number): void;
+  /** After a leg, every picture: waits for the next beat or the next choice. `blind`: keys or a gamepad, which cannot point at a tag. */
+  wait(hands: Controls, dt: number, blind: boolean): void;
   /** Works for about `ms` on the havens one will be able to choose from, long before they are needed. */
   prepare(ms: number): void;
   /** A new aircraft is in the air after a crash. */
@@ -109,8 +109,10 @@ export function createCourse(o: {
       if (journey.cargo && run.harm > 0) shake(journey.cargo, run.harm);
       if (run.end) over(run);
     },
-    wait(hands, dt) {
-      // A choice can be made with the stick or the keys too.
+    wait(hands, dt, blind) {
+      // Keys and sticks move the mark and take with a beat. A finger or a mouse has to hit the tag:
+      // a stray touch beside it must not choose anything.
+      if (havenUi.open && !blind) { empty = 0; return; }
       if (havenUi.open) {
         const by = Math.abs(hands.x) > Math.abs(hands.y) ? hands.x : -hands.y;
         moved = Math.max(0, moved - dt);
