@@ -44,3 +44,9 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **Music** now takes the same way as all other sounds. An audio element inside a frame can be silenced
   by a phone for several reasons. The calm piece greets every landing.
 - **Shade** on the dunes takes a little of the warm colour of the sand around it. It was grey.
+- **Eight more defects** found and fixed in a second careful reading: a goal that jumped 16 km away on the
+  title, storm music that stayed silent after its first end, tables that vanished beside their havens.
+- **A journey begins with letters**, always a light load: nobody should learn flying with a heavy one.
+- **The storm sets out when you take the stick**, not when you press Fly.
+- **Your test page keeps nothing** (it runs in a closed frame), so records and hours are forgotten when it
+  is loaded again. Instead of always beginning at 16:36 it now picks any of the eight hours.
