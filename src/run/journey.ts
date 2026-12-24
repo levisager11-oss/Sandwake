@@ -126,6 +126,8 @@ export function firstWay(x: number, z: number, heading: number): Way | null {
 
 /** How close the storm stands at the start of a leg (m): a little closer every time. */
 export const gap = (legs: number, won: number): number => Math.max(380, Math.min(1500, 780 - 45 * legs + 0.35 * Math.max(0, won - 600)));
+/** The storm keeps one pace all through a leg; from the third leg on it is a little faster each time. */
+export const haste = (legs: number): number => Math.min(1.3, 1 + 0.028 * Math.max(0, legs - 1));
 /** How much rougher the air is far out. */
 export const rough = (legs: number): number => Math.min(2.2, 1 + 0.13 * legs);
 

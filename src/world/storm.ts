@@ -23,8 +23,10 @@ export function before(s: Storm, x: number, y: number, z: number, t: number): nu
   return lead(s, x, z) - bulge + 90 * (Math.max(0, y) / 420) ** 1.5;
 }
 
-export function move(s: Storm, dt: number): void {
-  s.x += Math.sin(s.heading) * PACE * dt; s.z -= Math.cos(s.heading) * PACE * dt;
+/** `haste`: its pace on this leg, 1 is the usual one. */
+export function move(s: Storm, dt: number, haste = 1): void {
+  const way = PACE * haste * dt;
+  s.x += Math.sin(s.heading) * way; s.z -= Math.cos(s.heading) * way;
 }
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;

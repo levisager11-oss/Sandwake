@@ -17,8 +17,8 @@ export const FIRST = 9500, MORE = 900, LEAD = 750;
 export const HOLDS = 32;
 
 /** What a journey has changed about the rules: 1 each is how it is without. */
-export interface Rules { tough: number; dare: number; surf: number; rough: number }
-export const PLAIN: Rules = { tough: 1, dare: 1, surf: 1, rough: 1 };
+export interface Rules { tough: number; dare: number; surf: number; rough: number; haste: number }
+export const PLAIN: Rules = { tough: 1, dare: 1, surf: 1, rough: 1, haste: 1 };
 
 export type End = "landed" | "crashed" | "torn";
 export interface Run {
@@ -133,7 +133,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   if (run.end) return;
   const { storm, goal } = run, tables = run.from ? [goal, run.from] : [goal];
   Object.assign(mine, hands);
-  move(storm, dt);
+  move(storm, dt, run.rules.haste);
   run.time += dt; run.harm = 0;
   run.ahead = before(storm, f.x, f.y, f.z, f.t);
   run.inside = depth(run.ahead);
@@ -178,4 +178,4 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
 }
 
 /** Seconds until the wall is here, if one stayed. */
-export const arrives = (run: Run): number => Math.max(0, run.ahead) / PACE;
+export const arrives = (run: Run): number => Math.max(0, run.ahead) / (PACE * run.rules.haste);

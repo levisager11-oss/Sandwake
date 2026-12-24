@@ -3,7 +3,7 @@
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import { HERON } from "./flight/spec";
-import { choices, daring, firstWay, fitted, gap, launch, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
+import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -80,7 +80,7 @@ export function createCourse(o: {
     way = w; journey.cargo = w.cargo;
     f.spec = fitted(HERON, journey);
     facing = launch(f.x, f.y, f.z, a);
-    setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs) }));
+    setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs), haste: haste(journey.legs) }));
   }
 
   return {

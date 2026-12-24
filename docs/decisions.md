@@ -21,3 +21,12 @@ What was decided while the owner slept, newest last. Everything here can be chan
   and brakes with a few beats. Only to see and hear: the way it lands is exactly the same.
 - **Wing trails**: fine arcs from the wingtips in hard turns.
 - **Sound of the havens**: three more recordings, about 140 credits (about 2,080 in all tonight).
+- **Landing, gently refined**: who comes in too high is let down faster; past the middle the Heron
+  waits over the place instead of drifting across; its feet grip before the rim; who hangs beside the
+  table, slow and helpless, is turned and drawn in; one scrape along rock counts once. A normal
+  landing feels as before.
+- **Fair ways**: before take-off in a haven the Heron steps round until it has free air before it. The
+  map prefers havens that can be reached from their open side, 8 to 14 km away.
+- **The storm on later legs**: the pace stays even during a leg, but from the third leg on it is about
+  3 % faster each time (34 m/s at first, at most 44). Simulated pilots reach 2 to 12 legs.
+- **Eight starting places**, one for each hour, chosen by hand. The first haven ever is a warm one.
