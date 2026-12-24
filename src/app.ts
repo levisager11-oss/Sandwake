@@ -1,5 +1,5 @@
 // The game's clockwork: hands to flight, flight to picture and sound, sixty times a second.
-import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from "three";
+import { Matrix4, Quaternion, Vector3 } from "three";
 import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
 import { createFlight, step, type Flight } from "./flight/flight";
@@ -13,7 +13,7 @@ import { paleAt, sunAt } from "./render/light";
 import { createHavens } from "./render/havens";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
-import { measure } from "./render/measure";
+import { measure, nextFrame } from "./render/measure";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
 import { autopilot } from "./flight/autopilot";
@@ -214,7 +214,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (w !== width || h !== tall) stage.resize(width = w, tall = h);
     if (real > 0) fps += (1 / Math.max(real, 0.001) - fps) * 0.05;
 
-    const still = ui.sheetOpen;
+    const still = ui.sheetOpen && !proving;
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     input.update(Math.min(real, LONGEST));
@@ -289,18 +289,31 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "") + "\n" + n.story.join(" | ");
   }
 
-  /** Measures this device part by part (see render/measure.ts). Nothing moves meanwhile. */
+  /** Measures this device (see render/measure.ts): first in flight, by itself, then part by part. */
+  let proving = false;
   ui.onMeasure = async (say) => {
-    const wasRunning = running !== 0, cam = stage.camera, straight = cam.quaternion.clone(), parts: Record<string, Object3D> = { ...stage.parts, rocks: rocks.group, havens: havens.group, aircraft: heron.group };
+    const wasRunning = running !== 0, held = taken;
     halt(); sound.pause(true);
-    // Near the storm, or it would cost nothing.
-    const x = cam.position.x + stage.origin.x, z = cam.position.z + stage.origin.z, h = course.run.storm.heading, own = course.run.storm;
-    const place = (far: number): void => storm.update({ x: x - Math.sin(h) * far, z: z + Math.cos(h) * far, heading: h }, far, 0, x, cam.position.y, z, stage.origin, seen.t, 0);
-    place(400);
     try {
-      return await measure({ stage, parts, setLevel(l) { stage.setQuality(l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
-        look(back) { place(400); cam.quaternion.copy(straight); if (back) cam.quaternion.setFromEuler(new Euler(0.05, -(h + Math.PI), 0, "YXZ")); } }, say) + "\n" + facts();
-    } finally { cam.quaternion.copy(straight); storm.update(flying && !course.calm ? own : null, course.run.ahead, course.run.inside, x, cam.position.y, z, stage.origin, seen.t, 0); level = stage.numbers.quality; if (wasRunning) go(); }
+      return await measure({
+        stage, setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
+        async fly(seconds) {
+          proving = true; taken = false;
+          const all: number[] = [], works: number[] = [], from = await nextFrame();
+          let last = from;
+          while (last - from < seconds * 1000) {
+            const now = await nextFrame(), began = performance.now();
+            frame(Math.min((now - last) / 1000, 1));
+            // (The first second belongs to the change.)
+            if (now - from > 1200) { all.push(now - last); works.push(performance.now() - began); }
+            last = now;
+          }
+          proving = false; taken = held;
+          works.sort((a, b) => a - b);
+          return { fps: 1000 * all.length / all.reduce((a, b) => a + b, 0), late: all.filter((ms) => ms > 21).length / all.length, work: works[works.length >> 1], worst: works[works.length - 1] };
+        },
+      }, say) + "\n" + facts();
+    } finally { proving = false; taken = held; if (wasRunning) go(); }
   };
 
   // --- The clock -------------------------------------------------------------------------------

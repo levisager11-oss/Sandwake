@@ -45,6 +45,9 @@ export interface StageOptions {
   onLost?(lost: boolean): void;
 }
 
+/** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
+export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean }
+
 /** Numbers for looking inside. Read only. */
 export interface StageNumbers {
   quality: Quality;
@@ -87,10 +90,7 @@ export type LandscapeStage = Stage & {
   /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
   lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
-  /** The parts of the landscape by name, for measuring. */
-  readonly parts: Record<string, Object3D>;
-  /** For measuring: a share of the level's resolution and a number of samples, until the next change of level. */
-  force(scale: number, samples: number): void;
+  readonly probe: Probe;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   warm(report?: (share: number) => void): Promise<void>;
@@ -126,7 +126,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
-  const parts = { sand: sand.mesh, sky: heaven.mesh, smoke: smoke.mesh, stones: scatter.group };
+  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true };
+  // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
+  // nothing is judged before that.
+  let touched = false;
+  const wake = (): void => { if (touched) return; touched = true; pacer.restart(2, pacer.at); };
+  for (const e of ["pointerdown", "keydown"]) addEventListener(e, wake, { once: true, capture: true });
   setLevel();
 
   const origin = { x: 0, z: 0 };
@@ -163,7 +168,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   canvas.addEventListener("webglcontextrestored", onBack);
 
   const stage: LandscapeStage = {
-    over: over.scene, parts,
+    over: over.scene, probe,
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
     caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
@@ -179,7 +184,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
-      if (options.pace !== false && !warming && real < 0.5) {
+      if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
         const how = state();
         if (pacer.tick(real)) { fit(); told(how); }
         if (options.quality === undefined && level > 0 && tooMuch(pacer)) {
@@ -203,8 +208,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       lastX = x; lastZ = z; lastHour = stage.time;
       if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
       if (jumped) ground.restart();
-      const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb, hurry > 0);
-      numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
+      if (probe.ground) {
+        const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb, hurry > 0);
+        numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
+      }
       numbers.complete = ground.map.rings.every((r) => !r.empty);
       lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun);
       scene.environmentIntensity = stage.dim.sky;
@@ -212,11 +219,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       sand.update(ground, camera, origin, height(x, z), t);
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
-      post.before();
-      renderer.setRenderTarget(post.target);
-      renderer.render(scene, camera);
-      post.after();
-      lighting.after();
+      renderer.shadowMap.autoUpdate = probe.shadow;
+      if (probe.scene) {
+        scene.visible = probe.things;
+        post.before();
+        renderer.setRenderTarget(post.target);
+        renderer.render(scene, camera);
+        post.after();
+        scene.visible = true;
+      }
+      if (probe.shadow) lighting.after();
+      if (!probe.after) return;
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
       post.show(frame++, camera, hung, lighting.light, stage.mood);
@@ -238,7 +251,6 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    force(scale, samples) { post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples); },
     async warm(report = () => {}) {
       warming = true;
       try { await prepare(report); } finally { warming = false; }
@@ -331,12 +343,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     };
     // (A graphics card that has rested runs slowly at first, to save power: it is woken up before anything is judged.)
     for (const from = performance.now(); performance.now() - from < 600;) { for (let i = 0; i < 3; i++) stage.draw(0, 0); wait(); await breathe(); }
-    const first = measure();
+    // A phone that was at rest shows too much time even so. A little too sharp to begin with is put right in
+    // flight within seconds; too coarse is what one sees all the time.
+    const most = touch ? 28 : ROOM, first = measure();
     report(0.8);
     // A sharper level only where the one before leaves clear room for it.
     let took = first;
     const next = (to: Quality): number => { stage.setQuality(to); return measure(); };
-    if (first > ROOM) while (took > ROOM && level > 0) { took = next((level - 1) as Quality); await breathe(); }
+    if (first > most) while (took > most && level > 0) { took = next((level - 1) as Quality); await breathe(); }
     else while (level < 3 && took < ROOM * 0.7) {
       const up = (level + 1) as Quality, now = next(up);
       await breathe();
@@ -346,7 +360,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     numbers.took = took;
     // Still too slow on the lowest level: begin with fewer pixels instead of finding out in flight.
     let step = 0;
-    while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > ROOM && ratio() * SCALES[step] > LEAST) step++;
+    while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > most && ratio() * SCALES[step] > LEAST) step++;
     pacer.restart(1.5, step);
     fit(); told("start");
     camera.quaternion.copy(ahead);
