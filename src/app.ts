@@ -266,7 +266,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       goal.set(run.goal.x - stage.origin.x, run.goal.top + 14, run.goal.z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
       const front = goal.z < 0;
       goal.applyMatrix4(stage.camera.projectionMatrix);
-      legUi.frame(run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front);
+      legUi.frame(run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, course.way?.to.name);
     }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end && !settings.landed && run.left < 1100 ? T.hintLand : "");
     if (draw) stage.draw(seen.t, dt);

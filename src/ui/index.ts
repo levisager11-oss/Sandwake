@@ -84,7 +84,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {},
     get sheetOpen() { return open; },
-    start() { started = true; title.classList.add("gone"); marks.classList.add("on"); go.blur(); },
+    start() { started = true; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); },
     veil(v) { veil.style.opacity = String(v); },
     ink(day) { if (day !== inked) { inked = day; root.classList.toggle("day", day); } },
     lost(on) { note.textContent = T.lost; note.hidden = !on; veil.style.opacity = on ? "1" : "0"; },

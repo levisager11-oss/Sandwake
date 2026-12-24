@@ -14,8 +14,8 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.km : Math.round(m / 10) * 10 + " " + T.m;
 
 export interface LegUi {
-  /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera. */
-  frame(run: Run | null, x: number, y: number, front: boolean): void;
+  /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera, `name`: what it is called. */
+  frame(run: Run | null, x: number, y: number, front: boolean, name?: string): void;
   /** `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
   result(run: Run, total: number, record: number, haven?: { place: string; words: string; what: Lack; brought: number }): void;
   hide(): void;
@@ -37,7 +37,7 @@ export function createLegUi(root: HTMLElement): LegUi {
   let shownTimes = "", shownFar = "", shownHull = 1;
 
   return {
-    frame(run, x, y, front) {
+    frame(run, x, y, front, name) {
       const on = !!run && !run.end;
       line.classList.toggle("on", on); goal.classList.toggle("on", on && run.left > 700);
       times.classList.toggle("on", on && run.score.times > 1.04);
@@ -61,7 +61,8 @@ export function createLegUi(root: HTMLElement): LegUi {
       goal.classList.toggle("left", !inPicture && px < 0.5);
       goal.style.left = (px * 100).toFixed(2) + "%";
       goal.style.top = (clamp(inPicture ? y : 0.42, 0.14, 0.7) * 100).toFixed(2) + "%";
-      const f = far(run.left);
+      // Its name for the first moments, and again when one sees it.
+      const f = (name && (run.time < 9 || run.left < 1500) ? name + ", " : "") + far(run.left);
       if (f !== shownFar) goalText.textContent = shownFar = f;
       const t = "×" + run.score.times.toFixed(1);
       if (t !== shownTimes) times.textContent = shownTimes = t;
