@@ -166,7 +166,7 @@ void main() {
   float crack = mix(1.0, pits, 0.85 * (1.0 - sandy));
   open *= crack * vRel.z * (0.62 + 0.38 * smoothstep(-1.0, 9.0, vAt.w));
 
-  colour *= uSunLight * sunny * rough(N, V) * mix(1.0, crack, 0.6) + around(N, open);
+  colour *= uSunLight * sunny * rough(N, V) * mix(1.0, crack, 0.6) + around(N, open) * (1.0 + 0.9 * uNight); // at night eyes get used to the dark: rock keeps its form
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
 `;
