@@ -11,6 +11,10 @@ async function start(): Promise<void> {
   const crest = splash.querySelector<SVGPathElement>("path")!, show = (share: number): void => { crest.style.strokeDashoffset = String(100 - 100 * share); };
   const breathe = (ms = 30): Promise<void> => new Promise((r) => setTimeout(r, ms));
   try {
+    // Without this there is nothing to wait for. (A canvas of its own: the real one is set up later.)
+    const probe = document.createElement("canvas").getContext("webgl2");
+    if (!probe) throw new Error("no WebGL 2");
+    probe.getExtension("WEBGL_lose_context")?.loseContext();
     show(0.04); await breathe();
     // The rocks' forms take longest to work out: a little at a time, so that the crest keeps growing.
     const forms = (Object.keys(FORMS) as RockKind[]).flatMap((kind) => Array.from({ length: FORMS[kind] }, (_, i) => [kind, i] as const));
