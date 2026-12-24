@@ -191,3 +191,5 @@ changed with a word.
     not earned are dashed rings, and a touch says what they are for. Test builds have them all.
   - *Music:* two more pieces from ElevenLabs, 1,612 credits: one in D major for the calm after a storm, one for the nights, which is also heard on the title. Measured
     as the first two were: no pulse in them, equally loud. Unpacked each takes some 20 MB, so only two are kept: the storm's, and the one wanted last.
+  - *Toki:* `toki.json` holds the words, 23 feats and three lists, `npm run build` makes the released game (what Toki runs). The cover and the five pictures are the game
+    itself at its highest level, only the name is set on the cover. The workflow puts the game on Toki with every push to `main`, so nothing of it is on `main` before the owner's yes.

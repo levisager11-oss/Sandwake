@@ -150,15 +150,16 @@ function* giant(x0: number, z0: number, arms: Crest[]): Generator<undefined, voi
 const kept = new Map<string, Square>();
 /** What the chart shows of a square, if it is known. */
 export const squareAt = (i: number, j: number): Square | undefined => kept.get(i + "," + j);
-/** Works one out, in steps of a fraction of a millisecond. (An island nobody has seen yet takes longer, in one piece.) */
-export function* lay(i: number, j: number): Generator<undefined, Square> {
+/** Works one out, in steps of a fraction of a millisecond. One after the other: they share the net above. True: the next step takes
+ * longer, some milliseconds in one piece (an island nobody has asked for yet). */
+export function* lay(i: number, j: number): Generator<true | undefined, Square> {
   const key = i + "," + j, known = kept.get(key);
   if (known) return known;
   const it: Square = { crests: [], slopes: [], arms: [], island: null };
   yield* rows(i * SQUARE, j * SQUARE, it.crests, it.slopes);
   yield;
   yield* giant(i * SQUARE, j * SQUARE, it.arms);
-  yield;
+  yield true;
   it.island = islandIn(i, j);
   if (kept.size > 900) kept.delete(kept.keys().next().value!);
   kept.set(key, it);
@@ -172,9 +173,10 @@ export function outline(k: Rock, share: number, points: number): Float32Array {
   return out;
 }
 
-/** The front of the storm near a place: x and z in turn, from its right to its left, `far` to both sides. */
-export function frontOf(s: Storm, t: number, x: number, z: number, far: number, step: number): Float32Array {
-  const ux = Math.cos(s.heading), uz = Math.sin(s.heading), mid = (x - s.x) * ux + (z - s.z) * uz, n = Math.ceil(2 * far / step) + 1, out = new Float32Array(n * 2);
-  for (let k = 0; k < n; k++) { const a = mid + far - k * step, px = s.x + ux * a, pz = s.z + uz * a, on = -before(s, px, 0, pz, t); out[k * 2] = px + Math.sin(s.heading) * on; out[k * 2 + 1] = pz - Math.cos(s.heading) * on; }
-  return out;
+/** The front of the storm near a place: x and z in turn, `far` to both sides. Its points lie `step` apart (m) and always in the same
+ * spots, wherever one looks from; `first` is the number of the first one along the front. */
+export function frontOf(s: Storm, t: number, x: number, z: number, far: number, step: number): { line: Float32Array; first: number } {
+  const ux = Math.cos(s.heading), uz = Math.sin(s.heading), first = Math.floor(((x - s.x) * ux + (z - s.z) * uz - far) / step), n = Math.ceil(2 * far / step) + 2, line = new Float32Array(n * 2);
+  for (let k = 0; k < n; k++) { const a = (first + k) * step, px = s.x + ux * a, pz = s.z + uz * a, on = -before(s, px, 0, pz, t); line[k * 2] = px + Math.sin(s.heading) * on; line[k * 2 + 1] = pz - Math.cos(s.heading) * on; }
+  return { line, first };
 }

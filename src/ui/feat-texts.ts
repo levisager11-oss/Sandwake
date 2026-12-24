@@ -1,4 +1,4 @@
-// What the feats are called and what one does for them, in English and German: in the game, and in Toki's list (scripts/toki.ts).
+// What the feats are called and what one does for them, in English and German: in the game, and in toki.json, for Toki.s list (tests/toki.test.ts watches over it).
 import type { FeatId } from "../run/feats";
 
 /** A name of at most 40 letters, a line of at most 120, and a sign for Toki's list. */

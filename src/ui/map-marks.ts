@@ -68,7 +68,7 @@ export function bird(g: CanvasRenderingContext2D, v: View, x: number, y: number,
 }
 /** A name beside its sign, on the side where there is room. */
 export function name(g: CanvasRenderingContext2D, v: View, text: string, x: number, z: number, shown: number, strong: boolean): void {
-  const px = v.ox + x * v.k, py = v.oz + z * v.k, off = 15 * v.d;
+  const px = v.ox + x * v.k, py = v.oz + z * v.k, off = (strong ? 20 : 15) * v.d;
   if (px < -6 * v.d || py < -6 * v.d || px > v.w + 6 * v.d || py > v.h + 6 * v.d) return;
   const size = (strong ? 18 : 16.5) * v.d; g.font = `400 ${size}px Federo, serif`; g.textBaseline = "middle"; g.lineJoin = "round";
   const wide = g.measureText(text).width, aside = px + off + wide > v.w - 8 * v.d ? -off - wide : off;
@@ -97,27 +97,24 @@ export function chosen(g: CanvasRenderingContext2D, v: View, x: number, z: numbe
 
 /** The storm: the line it has reached, and behind it strokes that thin out, as one draws what one would rather not go near. */
 export function front(g: CanvasRenderingContext2D, v: View, s: Storm, t: number): void {
-  const { k, d, w, h } = v, far = Math.hypot(w, h) * 0.55 / k, cx = (w / 2 - v.ox) / k, cz = (h / 2 - v.oz) / k, line = frontOf(s, t, cx, cz, far, Math.max(45, 5 * d / k)), n = line.length / 2;
+  const { k, d, w, h } = v, far = Math.hypot(w, h) * 0.55 / k, cx = (w / 2 - v.ox) / k, cz = (h / 2 - v.oz) / k, step = Math.max(45, 5 * d / k), { line, first } = frontOf(s, t, cx, cz, far, step), n = line.length / 2;
   // Backwards, away from where it is going.
   const bx = -Math.sin(s.heading), by = Math.cos(s.heading), deep = Math.min(120 * d, Math.max(46 * d, 3400 * k)), px = (i: number): number => v.ox + line[i * 2] * k, py = (i: number): number => v.oz + line[i * 2 + 1] * k;
   const mx = v.ox + (s.x + ((cx - s.x) * Math.cos(s.heading) + (cz - s.z) * Math.sin(s.heading)) * Math.cos(s.heading)) * k, my = v.oz + (s.z + ((cx - s.x) * Math.cos(s.heading) + (cz - s.z) * Math.sin(s.heading)) * Math.sin(s.heading)) * k;
   const shade = g.createLinearGradient(mx, my, mx + bx * deep * 1.6, my + by * deep * 1.6); shade.addColorStop(0, "rgba(104,66,40,.36)"); shade.addColorStop(0.5, "rgba(120,82,54,.22)"); shade.addColorStop(1, "rgba(130,96,66,.17)");
-  g.beginPath(); for (let i = 0; i < n; i++) g.lineTo(px(i), py(i)); const all = 3 * (w + h); g.lineTo(px(n - 1) + bx * all, py(n - 1) + by * all); g.lineTo(px(0) + bx * all, py(0) + by * all); g.closePath(); g.fillStyle = shade; g.fill();
-  const strokes = new Path2D(), light = new Path2D(), sx = bx * 0.86 - by * 0.5, sy = by * 0.86 + bx * 0.5, gap = 6.2 * d;
-  let since = 0, count = 0;
-  for (let i = 0; i + 1 < n; i++) {
-    const ax = px(i), ay = py(i), l = Math.hypot(px(i + 1) - ax, py(i + 1) - ay);
-    for (since += l; since >= gap; since -= gap) {
-      const u = 1 - (since - gap) / Math.max(l, 1e-6), x = ax + (px(i + 1) - ax) * u, y = ay + (py(i + 1) - ay) * u, a = rand2(++count, 1, 981), b = rand2(count, 2, 981), one = deep * (0.34 + 0.36 * a);
-      strokes.moveTo(x, y); strokes.lineTo(x + sx * one, y + sy * one);
-      light.moveTo(x + sx * (one + 7 * d), y + sy * (one + 7 * d)); light.lineTo(x + sx * (one + deep * (0.24 + 0.4 * b)), y + sy * (one + deep * (0.24 + 0.4 * b)));
-    }
+  // Its brow, billow by billow.
+  const ends = [0]; for (let j = Math.ceil(first / 3); j * 3 + 1 < first + n; j++) { const i = j * 3 + Math.floor(2 * rand2(j, 3, 981)) - first; if (i > 0) ends.push(i); }
+  const brow = (p: Path2D): Path2D => { p.moveTo(px(0), py(0)); for (let q = 1; q < ends.length; q++) { const i = ends[q - 1], to = ends[q], high = Math.hypot(px(to) - px(i), py(to) - py(i)) * 0.62; p.quadraticCurveTo((px(i) + px(to)) / 2 - bx * high, (py(i) + py(to)) / 2 - by * high, px(to), py(to)); } return p; };
+  const area = brow(new Path2D()), all = 3 * (w + h), end = ends[ends.length - 1];
+  area.lineTo(px(end) + bx * all, py(end) + by * all); area.lineTo(px(0) + bx * all, py(0) + by * all); area.closePath(); g.fillStyle = shade; g.fill(area);
+  const strokes = new Path2D(), light = new Path2D(), sx = bx * 0.86 - by * 0.5, sy = by * 0.86 + bx * 0.5, many = Math.max(1, Math.round(step * k / (6.2 * d)));
+  for (let i = 0; i + 1 < n; i++) for (let q = 0; q < many; q++) {
+    const u = q / many, x = px(i) + (px(i + 1) - px(i)) * u, y = py(i) + (py(i + 1) - py(i)) * u, one = deep * (0.34 + 0.36 * rand2(first + i, q, 981)), on = one + deep * (0.24 + 0.4 * rand2(first + i, q + 40, 981));
+    strokes.moveTo(x, y); strokes.lineTo(x + sx * one, y + sy * one);
+    light.moveTo(x + sx * (one + 7 * d), y + sy * (one + 7 * d)); light.lineTo(x + sx * on, y + sy * on);
   }
   g.lineCap = "round"; g.lineWidth = 1.15 * d; g.strokeStyle = "rgba(78,36,18,.78)"; g.stroke(strokes); g.lineWidth = 0.8 * d; g.strokeStyle = "rgba(78,36,18,.42)"; g.stroke(light);
-  // Its brow, billow by billow.
-  g.beginPath(); g.moveTo(px(0), py(0));
-  for (let i = 0, k0 = 0; i + 1 < n; k0++) { const to = Math.min(n - 1, i + 2 + Math.floor(3 * rand2(k0, 3, 981))), high = Math.hypot(px(to) - px(i), py(to) - py(i)) * 0.62; g.quadraticCurveTo((px(i) + px(to)) / 2 - bx * high, (py(i) + py(to)) / 2 - by * high, px(to), py(to)); i = to; }
-  g.lineWidth = 1.7 * d; g.strokeStyle = "#5e2712"; g.stroke();
+  g.lineWidth = 1.7 * d; g.strokeStyle = "#5e2712"; g.stroke(brow(new Path2D()));
 }
 
 /** How long a round number of kilometres is, in the lower left corner. */

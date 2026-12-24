@@ -39,13 +39,13 @@ sand, close past rock, along the edge of the storm.
 npm install
 npm run dev      # http://127.0.0.1:5250
 npm test
-npm run build    # into dist/, every path relative
+npm run build    # the released game, into dist/, every path relative
 ```
 
-`npx vite build --mode release` leaves out the tuning sheet and the hooks for checks. In test builds
+`npm run build:test` keeps the tuning sheet and the hooks for checks. In test builds
 `?quality=0` to `?quality=3` fixes the level of detail; without it the game measures the device while
-it loads and picks one itself, and there is a button for it. `?deeds` makes one earn the aircraft, which are all
-open in test builds. `?hour=20.8` begins at that hour, at its own place.
+it loads and picks one itself, and there is a button for it. `?deeds` makes one earn the aircraft and the sails, which are all
+there in test builds, and the wrecks of the daily run are invented. `?hour=20.8` begins at that hour, at its own place.
 
 | Folder | What is in it |
 |---|---|

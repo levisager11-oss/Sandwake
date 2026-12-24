@@ -147,8 +147,8 @@ function island(g: CanvasRenderingContext2D, is: Island, look: Look, x0: number,
   for (const r of all) rock(g, r, look, x0, z0);
 }
 
-/** Draws a tile whose upper left corner lies at (x0, z0), in steps of about a millisecond at most. */
-export function* paint(g: CanvasRenderingContext2D, x0: number, z0: number, look: Look): Generator<undefined, void> {
+/** Draws a tile whose upper left corner lies at (x0, z0), in steps of about a millisecond at most. True: the next one takes longer (see `lay`). */
+export function* paint(g: CanvasRenderingContext2D, x0: number, z0: number, look: Look): Generator<true | undefined, void> {
   const { k, d } = look, wide = TILE / k, about = 900, squares = [], islands: Island[] = [];
   g.setTransform(1, 0, 0, 1, 0, 0); g.lineCap = "round"; g.lineJoin = "round";
   cloth(g, x0, z0, TILE, TILE, look);

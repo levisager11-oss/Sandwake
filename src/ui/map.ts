@@ -34,7 +34,7 @@ export interface MapUi {
 }
 
 /** What it may take in one picture (ms). */
-const BUDGET = 3;
+const BUDGET = 2.6;
 /** Places are looked for as far as this (m), the nearest first: farther out places.ts would forget the first ones over the last. */
 const PLACES = 16000;
 /** How near a finger or the mouse has to come (px), and how far it may tremble in a tap. */
@@ -57,7 +57,7 @@ export function createMap(root: HTMLElement): MapUi {
   // The middle of the view in the world, CSS pixels to a metre, and where the middle is on its way to.
   let x = 0, z = 0, s = 0.04, to: { x: number; z: number } | null = null, vx = 0, vz = 0;
   let wide = 0, tall = 0, d = 1, still = 0; // the box (px), device pixels to one of them; for how long nobody has zoomed (s)
-  let layer: Layer = { k: 0, tiles: new Map() }, under: Layer | null = null, job: { tile: Tile | null; work: Generator<undefined, void> } | null = null, ready = false;
+  let layer: Layer = { k: 0, tiles: new Map() }, under: Layer | null = null, job: { tile: Tile | null; work: Generator<true | undefined, void> } | null = null, ready = false, long = false, turn = false;
   const pool: HTMLCanvasElement[] = [], marks: Mark[] = [];
   let sought = 0, found = 0, looked = 0, goal: Mark["goal"] | null = null, sewn = 0;
 
@@ -66,7 +66,9 @@ export function createMap(root: HTMLElement): MapUi {
   const look = (): Look => ({ k: layer.k, d, x: at.x, z: at.z });
 
   // --- Tiles --------------------------------------------------------------------------------------
-  const free = (l: Layer | null): void => { for (const t of l?.tiles.values() ?? []) pool.push(t.c); l?.tiles.clear(); };
+  /** A few are kept for the next ones, the others give their memory back at once. */
+  const spare = (c: HTMLCanvasElement): void => { if (pool.length < 12) pool.push(c); else c.width = c.height = 0; };
+  const free = (l: Layer | null): void => { for (const t of l?.tiles.values() ?? []) spare(t.c); l?.tiles.clear(); };
   /** The tiles that a view needs, `more` of them beyond each edge. */
   function need(v: View, more: number): { i: number; j: number; off: number }[] {
     const out: { i: number; j: number; off: number }[] = [], a = Math.floor(-v.ox / TILE) - more, b = Math.floor(-v.oz / TILE) - more, c = Math.floor((v.w - v.ox) / TILE) + more, e = Math.floor((v.h - v.oz) / TILE) + more;
@@ -76,10 +78,10 @@ export function createMap(root: HTMLElement): MapUi {
   /** The next tile to be drawn: the one nearest to the middle. */
   function next(v: View): Tile | null {
     for (const more of [0, 1]) {
-      if (more && layer.tiles.size > 44) return null; // (What lies beyond the edge is drawn ahead only while memory allows it.)
+      if (more && layer.tiles.size > 34) return null; // (What lies beyond the edge is drawn ahead only while memory allows it.)
       const open = need(v, more).filter((q) => !layer.tiles.has(q.i + "," + q.j)).sort((p, q) => p.off - q.off)[0];
       if (!open) continue;
-      for (const [key, t] of layer.tiles) if (layer.tiles.size > 40 && (Math.abs(v.ox + (t.i + 0.5) * TILE - v.w / 2) > v.w / 2 + 2.5 * TILE || Math.abs(v.oz + (t.j + 0.5) * TILE - v.h / 2) > v.h / 2 + 2.5 * TILE)) { pool.push(t.c); layer.tiles.delete(key); }
+      for (const [key, t] of layer.tiles) if (layer.tiles.size > 30 && (Math.abs(v.ox + (t.i + 0.5) * TILE - v.w / 2) > v.w / 2 + 2.5 * TILE || Math.abs(v.oz + (t.j + 0.5) * TILE - v.h / 2) > v.h / 2 + 2.5 * TILE)) { spare(t.c); layer.tiles.delete(key); }
       const c = pool.pop() ?? document.createElement("canvas");
       if (c.width !== TILE) c.width = c.height = TILE;
       const t: Tile = { i: open.i, j: open.j, c, g: c.getContext("2d", { alpha: false })!, done: false, shown: 0 };
@@ -95,6 +97,7 @@ export function createMap(root: HTMLElement): MapUi {
     ready = true; dirty = true;
   }
   function work(until: number): void {
+    if (!long && performance.now() >= until) return;
     if (!job) {
       if (!ready) job = { tile: null, work: begin() };
       else {
@@ -102,7 +105,11 @@ export function createMap(root: HTMLElement): MapUi {
         if (Math.abs(v.k / layer.k - 1) > 1e-6) {
           if (still < 0.12) return;
           // Sharp again: what there was lies under it until it is drawn.
-          if ([...layer.tiles.values()].some((t) => t.done)) { free(under); under = layer; } else free(layer);
+          if ([...layer.tiles.values()].some((t) => t.done)) {
+            free(under); under = layer;
+            const side = TILE * v.k / layer.k;
+            for (const [key, t] of layer.tiles) if (!t.done || v.ox + (t.i + 1) * side < 0 || v.oz + (t.j + 1) * side < 0 || v.ox + t.i * side > v.w || v.oz + t.j * side > v.h) { spare(t.c); layer.tiles.delete(key); }
+          } else free(layer);
           layer = { k: v.k, tiles: new Map() };
         }
         const t = next(v);
@@ -110,7 +117,13 @@ export function createMap(root: HTMLElement): MapUi {
         job = { tile: t, work: paint(t.g, t.i * TILE / layer.k, t.j * TILE / layer.k, look()) };
       }
     }
-    while (performance.now() < until) if (job.work.next().done) { if (job.tile) job.tile.done = true; job = null; dirty = true; return; }
+    // (A long step has a picture to itself.)
+    if (long) { long = false; until = 0; }
+    do {
+      const r = job.work.next();
+      if (r.done) { if (job.tile) job.tile.done = true; job = null; dirty = true; return; }
+      if (r.value) { long = true; return; }
+    } while (performance.now() < until);
   }
 
   // --- What lies out there -------------------------------------------------------------------------
@@ -177,7 +190,7 @@ export function createMap(root: HTMLElement): MapUi {
     wide = w; tall = h;
     // (Not more than some eight million pixels, however large the screen.)
     const fine = Math.min(devicePixelRatio || 1, 3, Math.sqrt(8.4e6 / (w * h)));
-    if (fine !== d) { d = fine; unprint(); ready = false; job = null; free(under); under = null; free(layer); layer.k = 0; }
+    if (fine !== d) { d = fine; unprint(); ready = long = false; job = null; free(under); under = null; free(layer); layer.k = 0; }
     canvas.width = Math.round(w * d); canvas.height = Math.round(h * d);
     if (first) s = clamp(Math.max(w, h) / 22000, 0.024, 0.07);
     s = clamp(s, least(), most()); dirty = true;
@@ -252,7 +265,7 @@ export function createMap(root: HTMLElement): MapUi {
     },
     close() {
       if (!isOpen) return;
-      isOpen = false; job = null; box.classList.remove("on"); back.blur();
+      isOpen = long = false; job = null; box.classList.remove("on"); back.blur();
       // A phone gets its memory back at once when it cannot be seen any more.
       setTimeout(() => { if (isOpen) return; box.hidden = true; free(under); under = null; free(layer); layer.k = 0; for (const c of pool) c.width = c.height = 0; pool.length = 0; canvas.width = canvas.height = 0; unprint(); ready = false; }, 340);
       ui.onClose();
@@ -269,9 +282,8 @@ export function createMap(root: HTMLElement): MapUi {
       if (goal && sewn < 1) { sewn = Math.min(1, sewn + dt / 0.55); dirty = true; }
       for (const l of [under, layer]) for (const t of l?.tiles.values() ?? []) if (t.done && t.shown < 1) { t.shown = Math.min(1, t.shown + dt / 0.3); dirty = true; }
       for (const m of marks) if (m.shown < 1) { m.shown = Math.min(1, m.shown + dt / 0.45); dirty = true; }
-      // (While it opens the sheet itself comes first.)
-      if (ready) search();
-      if (dirty) { dirty = false; compose(); }
+      if (ready && !long && (!dirty || (turn = !turn))) search();
+      if (dirty && !long) { dirty = false; compose(); }
       work(until);
     },
   };

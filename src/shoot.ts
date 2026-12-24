@@ -5,7 +5,7 @@ import { noCard, type LandscapeStage } from "./render/stage";
 
 /** As many pixels as a device can surely draw once (its graphics memory holds some forty to sixty bytes for each of them): phones by
  * the level they keep up, computers likewise. A weak one gets what it draws all the time. */
-const PHONE = [1.9e6, 2.8e6, 3.3e6, 3.3e6], DESK = [2.1e6, 4.2e6, 8.3e6, 8.3e6];
+const PHONE = [1.9e6, 2.8e6, 3.3e6, 3.3e6], DESK = [2.1e6, 4.2e6, 8.2944e6, 8.2944e6];
 
 /** How large the picture is to be. `now`: the size at which the canvas is drawn. */
 export function sizeFor(now: { w: number; h: number }, touch: boolean, level: number, weak: boolean, most: number): { w: number; h: number } {
