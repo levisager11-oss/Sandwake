@@ -14,6 +14,7 @@ import { createHavens } from "./render/havens";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
 import { measure, nextFrame } from "./render/measure";
+import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
 import { autopilot } from "./flight/autopilot";
@@ -289,7 +290,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   function facts(): string {
     const n = stage.numbers;
-    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "") + "\n" + n.story.join(" | ");
+    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "") + "\n" + n.story.join(" | ") + "\n" + recorder.summary();
   }
 
   /** Measures this device (see render/measure.ts): first in flight, by itself, then part by part. */
@@ -299,7 +300,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     halt(); sound.pause(true);
     try {
       return await measure({
-        stage, setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
+        stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group, aircraft: heron.group }, setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
         async fly(seconds) {
           proving = true; taken = false;
           const all: number[] = [], works: number[] = [], from = await nextFrame();
@@ -319,13 +320,17 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     } finally { proving = false; taken = held; if (wasRunning) go(); }
   };
 
+  const recorder = createRecorder();
+
   // --- The clock -------------------------------------------------------------------------------
   let before = 0, running = 0, begun = false;
   const tick = (now: number): void => {
     running = requestAnimationFrame(tick);
     const real = before ? (now - before) / 1000 : 0;
     before = now;
+    const began = performance.now();
     frame(Math.min(real, 1));
+    if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
   const go = (): void => { begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
   const halt = (): void => { cancelAnimationFrame(running); running = 0; };

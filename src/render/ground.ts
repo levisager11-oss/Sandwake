@@ -185,8 +185,9 @@ export interface Ground {
 
 /** How far the sun moves on before the next horizon is worked out. */
 const SUN_STEP = 1.5 * Math.PI / 180;
-/** A ring's horizon is worked out again in this many slices, one a frame. */
-const SLICES = 4;
+/** A ring's horizon is worked out again in this many slices, one a frame. Thin ones: a thick one takes a phone
+ * milliseconds, and as this comes back every few seconds the flight would stutter in time with it. */
+const SLICES = 16;
 
 function target(count: number): WebGLArrayRenderTarget {
   const t = new WebGLArrayRenderTarget(POINTS, POINTS, RINGS, { count, depthBuffer: false, type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: false });
@@ -329,7 +330,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
         newer = older; job = 0;
       }
       if (job >= 0 && job < RINGS * SLICES) {
-        for (let n = hurried ? RINGS : 1; n > 0 && job < RINGS * SLICES; n--, job++) {
+        for (let n = hurried ? RINGS * SLICES / 4 : 1; n > 0 && job < RINGS * SLICES; n--, job++) {
           const i = Math.floor(job / SLICES), h = POINTS / SLICES;
           if (!map.rings[i].empty) horizon(newer, { ring: i, x: 0, z: (job % SLICES) * h, w: POINTS, h });
         }

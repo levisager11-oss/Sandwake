@@ -1,6 +1,6 @@
 // The sky behind everything: the air's own colour in every direction, the sun in it, two moons and,
 // when it is dark, the stars.
-import { CLOUD_SKY_GLSL } from "./clouds";
+import { createDome, DOMED_GLSL, type Dome } from "./clouds";
 import { BufferAttribute, BufferGeometry, GLSL3, LessEqualDepth, Mesh, ShaderMaterial, type IUniform, type Texture, type WebGLRenderer } from "three";
 import { PALE, RED } from "./light";
 import { createMoons } from "./moons";
@@ -17,13 +17,11 @@ void main() {
 }
 `;
 const FRAGMENT = HAZE_GLSL + STREWN_GLSL + /* glsl */`
-uniform vec3 uSunLight, uRed, uLamp, uSky0, uBounce;
+uniform vec3 uSunLight, uRed;
 uniform float uNight, uDrift;
 uniform mat3 uTurn;
 uniform sampler2D uFaces, uVeil;
-uniform int uSteps;
-uniform float uSeed;
-` + CLOUD_SKY_GLSL + /* glsl */`
+` + DOMED_GLSL + /* glsl */`
 in vec3 vDir;
 out vec4 oColour;
 
@@ -69,7 +67,7 @@ vec3 stars(vec3 d, float many, float rare, float px) {
 void main() {
   vec3 d = normalize(vDir);
   float c = dot(d, uSun), off = acos(clamp(c, -1.0, 1.0)), px = length(fwidth(d)) * 0.62;
-  vec3 air = airLight(d), colour = air;
+  vec3 colour = airLight(d);
   // What the air on the way lets through.
   float way = 1.0 / (max(d.y, 0.0) + 0.045);
   vec3 through = exp(-vec3(0.075, 0.098, 0.135) * way);
@@ -105,22 +103,20 @@ void main() {
   float rim = sqrt(max(0.0, 1.0 - off * off / (0.0049 * 0.0049)));
   float low = smoothstep(-0.015, 0.0, d.y) * (1.0 - uNight) * step(-0.014, uSun.y);
   colour += uSunLight * low * (disc * (0.45 + 0.55 * rim) * 26.0 + 0.55 * exp(-off * 26.0) + 1.7 * exp(-off * 110.0));
-  vec4 clouds = cloudSky(d, cameraPosition, air, fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715)))));
+  vec4 clouds = domed(d);
   colour = colour * clouds.a + clouds.rgb;
   oColour = vec4(strewn(colour), 1.0);
 }
 `;
 
-export function createHeaven(renderer: WebGLRenderer, shared: Record<string, IUniform>, veil: Texture): { mesh: Mesh; paint(): void; setLevel(level: number): void; dispose(): void } {
+export function createHeaven(renderer: WebGLRenderer, shared: Record<string, IUniform>, veil: Texture): { mesh: Mesh; dome: Dome; paint(): void; setLevel(level: number): void; dispose(): void } {
   const g = new BufferGeometry(), moons = createMoons(renderer);
   g.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-  const uniforms = { ...shared, uFaces: { value: moons.faces }, uVeil: { value: veil }, uSteps: { value: 6 }, uSeed: { value: 0 } };
+  const dome = createDome(shared, veil);
+  const uniforms = { ...shared, uFaces: { value: moons.faces }, uVeil: { value: veil }, ...dome.uniforms };
   const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, depthWrite: false, depthFunc: LessEqualDepth });
   const mesh = new Mesh(g, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
   mesh.renderOrder = 1;
-  // The steps through the clouds are strewn unlike in every picture: the eye takes sixteen of them together.
-  let turn = 0;
-  mesh.onBeforeRender = () => { uniforms.uSeed.value = (turn = (turn + 1) % 16) * 5.588; };
-  return { mesh, paint: moons.paint, setLevel(level) { uniforms.uSteps.value = [4, 6, 10, 12][level]; }, dispose() { g.dispose(); material.dispose(); moons.dispose(); } };
+  return { mesh, dome, paint() { moons.paint(); dome.lost(); }, setLevel(level) { dome.setLevel(level); }, dispose() { g.dispose(); material.dispose(); moons.dispose(); dome.dispose(); } };
 }

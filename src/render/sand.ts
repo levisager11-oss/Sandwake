@@ -56,7 +56,9 @@ out vec2 vGround;
 centroid out float vMorph;
 centroid out vec2 vLay;
 flat out int vRing;
+out float vRegion;
 uniform vec2 uWrap[RINGS];
+uniform sampler2D uVeil; uniform vec2 uWind, uTile[12];
 
 void main() {
   int ring = int(aBlock.z);
@@ -82,6 +84,9 @@ void main() {
     vLay = mix(vLay, lay, k);
   }
   vPos = p; vGround = p.xz; vRing = ring; vMorph = k;
+  // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
+  vec2 land = vec2(p.z * uWind.x - p.x * uWind.y, dot(p.xz, uWind)) / 9700.0 + uTile[11];
+  vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
   vRingUv = (p.xz + uWrap[ring]) / (wide / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
@@ -110,6 +115,7 @@ in vec2 vGround;
 centroid in float vMorph;
 centroid in vec2 vLay;
 flat in int vRing;
+in float vRegion;
 out vec4 oColour;
 
 struct Spot { vec2 slope; float horizon, sky, near, edge; };
@@ -269,8 +275,7 @@ void main() {
   tone = 0.36 + (tone - 0.36) * (1.0 + 1.0 * behind) + 0.17 * behind;
   vec3 sand = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(tone, 0.0, 1.0));
   sand = mix(sand, vec3(0.65, 0.555, 0.435), slip * 0.55);
-  // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
-  float region = textureLod(uVeil, w / 9700.0 + uTile[11], 3.0).y * 0.7 + textureLod(uVeil, w / 9700.0 + uTile[11] + 0.37, 3.0).x * 0.3 + (broad.y - 0.5) * 0.05;
+  float region = vRegion + (broad.y - 0.5) * 0.05;
   sand *= mix(mix(vec3(1.0), vec3(1.10, 0.90, 0.71), 0.75 * smoothstep(0.51, 0.62, region)), vec3(1.05, 1.07, 1.10), 0.7 * smoothstep(0.48, 0.38, region));
   // Heavy dark grains stay behind where the wind has carried the light ones off: in the troughs of the ripples.
   sand *= 1.0 - calm * (0.17 * smoothstep(0.30, 0.06, r2.z) * fade.y + 0.15 * smoothstep(0.30, 0.06, r1.z) * fade.x) * (0.35 + 0.65 * patchy);

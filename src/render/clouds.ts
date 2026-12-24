@@ -1,7 +1,10 @@
 // Fair weather clouds, and the shadows they throw on the desert. Both are read from one and the same map, so a
 // cloud before the sun and the shade one flies in belong together. The map is painted by the processor, because
 // the aircraft has to know too whether it is in the sun.
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4 } from "three";
+import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4, WebGLRenderTarget, type IUniform, type Texture, type Vector3, type WebGLRenderer } from "three";
+import { drawInto, fill } from "./passes";
+import { HAZE_GLSL } from "./sky";
+import { TURN_GLSL } from "./sure.glsl";
 
 const SIZE = 256;
 /** Width of the map on the ground (m), height of the clouds' flat undersides and how thick they grow (m). */
@@ -97,8 +100,8 @@ float cloudSun(vec3 p, vec3 lamp) {
 #endif
 `;
 
-/** For the sky: needs uSunLight, uSky0, uBounce, uLamp, uVeil (soft clouds in y and z) and uSteps. */
-export const CLOUD_SKY_GLSL = CLOUD_SHADE_GLSL + /* glsl */`
+/** Needs uSunLight, uSky0, uBounce, uLamp and uVeil (soft clouds in y and z). */
+const CLOUD_SKY_GLSL = CLOUD_SHADE_GLSL + /* glsl */`
 float cloudBody(vec2 q, float h, float lod) {
   vec4 m = textureLod(uClouds, q, lod);
   // (Its curls differ from one height to the next, or it would look like cloth hanging down in folds.)
@@ -121,14 +124,14 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
   // Towards the sun its edges shine, away from it one sees its white side.
   float shine = 0.42 + 0.38 * c * c + 2.2 * pow(max(c, 0.0), 14.0);
   vec3 open = max(uSky0, 0.0), below = uBounce * 0.30;
-  for (int i = 0; i < uSteps; i++) {
-    float h = (float(i) + strewn) / float(uSteps);
+  for (int i = 0; i < STEPS; i++) {
+    float h = (float(i) + strewn) / float(STEPS);
     vec2 q = (eye.xz + d.xz * (far + h * ${THICK}.0 * slope)) / ${WIDE}.0 + uCloud.xy;
     float body = cloudBody(q, h, lod);
     if (body <= 0.004) continue;
     // What stands between here and the sun.
     float before = cloudBody(q + lean * 0.30, min(h + 0.18, 1.0), lod) + 0.8 * cloudBody(q + lean * 0.85, min(h + 0.42, 1.0), lod + 0.7);
-    float a = 1.0 - exp(-body * 5.2 / float(uSteps));
+    float a = 1.0 - exp(-body * 5.2 / float(STEPS));
     vec3 light = uSunLight * shine * (0.86 * exp(-1.9 * before) + 0.14 * exp(-0.45 * before)) + open * mix(0.36, 0.72, h) + below * (1.0 - 0.7 * h);
     sum += left * a * light; left *= 1.0 - a;
     if (left < 0.03) break;
@@ -138,3 +141,98 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
   return vec4(mix(air * (1.0 - left), sum, seen) * here, 1.0 - (1.0 - left) * here);
 }
 `;
+
+// --- The dome ------------------------------------------------------------------------------------
+// To look through the clouds takes a hundred readings for every point of the sky, far too many to do it anew in each
+// picture. But they are far away and change slowly: so the whole sky is worked out into a dome, a narrow strip of it
+// in each picture, and what is drawn is only read from there. The eye flies on meanwhile. For each direction it is
+// worked out which place of the clouds lies there, and where that was seen from the place the dome was made for.
+
+const WIDTHS = [1024, 1536, 2048, 2048], TALL = 512, STRIPS = 48, STEPS = 20;
+const BEND = 0.018; // see `slope` above
+
+const DOME = HAZE_GLSL + /* glsl */`
+#define STEPS ${STEPS}
+uniform vec3 uSunLight, uLamp, uSky0, uBounce, uEyeAt;
+uniform sampler2D uVeil;
+uniform vec2 uSize; uniform float uSeed;
+out vec4 oOut;
+` + CLOUD_SKY_GLSL + /* glsl */`
+void main() {
+  vec2 p = gl_FragCoord.xy / uSize;
+  // (Finer towards the horizon, where the clouds draw together.)
+  float y = p.y * p.y, a = p.x * 6.283185307, flat_ = sqrt(max(1.0 - y * y, 0.0));
+  vec3 d = vec3(cos(a) * flat_, y, sin(a) * flat_);
+  oOut = cloudSky(d, uEyeAt, airLight(d), fract(52.9829189 * fract(dot(gl_FragCoord.xy + uSeed, vec2(0.06711056, 0.00583715)))));
+}
+`;
+/** `domed(d)`: light of the clouds in a direction (rgb), and how much of what lies behind they leave (a). */
+export const DOMED_GLSL = TURN_GLSL + /* glsl */`
+uniform sampler2D uDome, uDomeNext;
+uniform vec4 uDomeAt, uDomeNextAt; // how far the eye has come since each was made (xz, m), its height then and now
+uniform float uDomeMix;
+vec4 domeOf(sampler2D dome, vec3 d, vec4 at) {
+  vec2 h = d.xz * ((${HIGH}.0 - at.w) / (d.y + ${BEND})) + at.xy;
+  float t2 = dot(h, h) / ((${HIGH}.0 - at.z) * (${HIGH}.0 - at.z));
+  float y = (sqrt(1.0 + t2 - t2 * ${(BEND * BEND).toFixed(6)}) - t2 * ${BEND}) / (1.0 + t2);
+  return textureLod(dome, vec2(turnOf(h) / 6.283185307, sqrt(clamp(y, 0.0, 1.0))), 0.0);
+}
+vec4 domed(vec3 d) {
+  if (d.y < 0.004) return vec4(0.0, 0.0, 0.0, 1.0);
+  return mix(domeOf(uDome, d, uDomeAt), domeOf(uDomeNext, d, uDomeNextAt), uDomeMix);
+}
+`;
+
+export interface Dome {
+  uniforms: Record<string, IUniform>;
+  /** Works on the next dome; `whole`: all of it at once, because the light or the place has leapt. */
+  update(renderer: WebGLRenderer, eye: Vector3, origin: { x: number; z: number }, whole: boolean): void;
+  setLevel(level: number): void;
+  lost(): void;
+  dispose(): void;
+}
+
+export function createDome(shared: Record<string, IUniform>, veil: Texture): Dome {
+  const make = (): WebGLRenderTarget => new WebGLRenderTarget(4, 4, { type: HalfFloatType, format: RGBAFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
+  /** A dome, and the place on the map (m, never wrapped) and the height it was made for. */
+  const domes = [0, 1, 2].map(() => ({ target: make(), x: 0, z: 0, y: 0 }));
+  const eyeAt = { value: { x: 0, y: 0, z: 0 } }, size = { value: [4, 4] }, seed = { value: 0 };
+  const material = fill(DOME, { ...shared, uVeil: { value: veil }, uEyeAt: eyeAt, uSize: size, uSeed: seed });
+  const uniforms = { uDome: { value: domes[0].target.texture as Texture }, uDomeNext: { value: domes[1].target.texture as Texture }, uDomeAt: { value: new Vector4() }, uDomeNextAt: { value: new Vector4() }, uDomeMix: { value: 0 } };
+  let wide = 0, strip = 0, made = 0, old = 0, next = 1, work = 2;
+  /** Where the eye is over the map of clouds, which drifts. */
+  const over = (eye: Vector3, origin: { x: number; z: number }): { x: number; z: number } => ({ x: eye.x + origin.x + shiftX * WIDE, z: eye.z + origin.z + shiftZ * WIDE });
+  /** The shorter way round: at midnight the drift begins anew, one whole map farther back. */
+  const since = (a: number, b: number): number => { const d = a - b; return d - WIDE * Math.round(d / WIDE); };
+  function paint(renderer: WebGLRenderer, eye: Vector3, origin: { x: number; z: number }, from: number, to: number): void {
+    const d = domes[work], t = d.target;
+    if (from === 0) { const o = over(eye, origin); d.x = o.x; d.z = o.z; d.y = eye.y; seed.value = (made % 16) * 5.588; }
+    // (All strips of one dome are seen from the place where its first was.)
+    const o = over(eye, origin);
+    eyeAt.value.x = eye.x - since(o.x, d.x); eyeAt.value.z = eye.z - since(o.z, d.z); eyeAt.value.y = d.y;
+    t.scissorTest = true; t.scissor.set(from, 0, to - from, TALL);
+    drawInto(renderer, t, material);
+  }
+  function turn(): void { const done = work; work = old; old = next; next = done; strip = 0; made++; }
+  return {
+    uniforms,
+    update(renderer, eye, origin, whole) {
+      if (whole || made < 2) { for (let i = 0; i < 2; i++) { paint(renderer, eye, origin, 0, wide); turn(); } }
+      else { paint(renderer, eye, origin, Math.floor(strip * wide / STRIPS), Math.floor((strip + 1) * wide / STRIPS)); if (++strip === STRIPS) turn(); }
+      const o = over(eye, origin);
+      for (const [u, tex, k] of [[uniforms.uDomeAt, uniforms.uDome, old], [uniforms.uDomeNextAt, uniforms.uDomeNext, next]] as const) {
+        const d = domes[k];
+        u.value.set(since(o.x, d.x), since(o.z, d.z), d.y, eye.y); tex.value = d.target.texture;
+      }
+      uniforms.uDomeMix.value = strip / STRIPS;
+    },
+    setLevel(level) {
+      if (WIDTHS[level] === wide) return;
+      wide = WIDTHS[level]; made = strip = 0;
+      size.value = [wide, TALL];
+      for (const d of domes) d.target.setSize(wide, TALL);
+    },
+    lost() { made = strip = 0; },
+    dispose() { domes.forEach((d) => d.target.dispose()); material.dispose(); },
+  };
+}

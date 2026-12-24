@@ -1,5 +1,6 @@
 // Asks a device what each part of the picture costs it. Only in builds for testing: the numbers of a real
 // phone decide what is worth making cheaper, and what it could show on top.
+import type { Object3D } from "three";
 import type { LandscapeStage, Probe, Quality } from "./stage";
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -10,6 +11,8 @@ export interface Flown { fps: number; late: number; work: number; worst: number 
 
 export interface Subject {
   stage: LandscapeStage;
+  /** Things that can be left out, by name. */
+  parts: Record<string, Object3D>;
   setLevel(level: Quality): void;
   /** Lets the aircraft fly by itself for some seconds, drawn the way the game does it. */
   fly(seconds: number): Promise<Flown>;
@@ -17,7 +20,7 @@ export interface Subject {
 
 const ALL: Probe = { pace: false, scene: true, things: true, shadow: true, ground: true, after: true };
 
-export async function measure({ stage, setLevel, fly }: Subject, say: (text: string) => void): Promise<string> {
+export async function measure({ stage, parts, setLevel, fly }: Subject, say: (text: string) => void): Promise<string> {
   const gl = stage.renderer.getContext(), pixel = new Uint8Array(4), was = stage.numbers.quality, before = { ...stage.probe };
   const done = (): void => { stage.renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
   const set = (p: Partial<Probe>): void => { Object.assign(stage.probe, ALL, p); };
@@ -39,22 +42,17 @@ export async function measure({ stage, setLevel, fly }: Subject, say: (text: str
   try {
     set({});
     // First what counts: does it keep up in flight?
-    for (const l of [1, 2, 3] as const) {
+    for (const l of [2, 3] as const) {
       setLevel(l);
-      const f = await fly(3.2);
+      const f = await fly(4);
       add("L" + l + " " + stage.numbers.width + "×" + stage.numbers.height + ": " + f.fps.toFixed(0) + " fps, " + Math.round(f.late * 100) + "% late, work " + f.work.toFixed(1) + " to " + f.worst.toFixed(1) + " ms");
     }
     // Then where the time goes, standing still.
-    setLevel(1); await takes({}, 1200);
-    for (const l of [1, 3] as const) {
+    await takes({}, 900);
+    for (const l of [3, 2] as const) {
       setLevel(l);
-      const out = ["L" + l + " all " + await takes()];
-      out.push("nothing " + await takes({ scene: false, shadow: false, ground: false, after: false }));
-      out.push("scene " + await takes({ after: false }));
-      out.push("empty scene " + await takes({ after: false, things: false, shadow: false, ground: false }));
-      out.push("after " + await takes({ scene: false, shadow: false, ground: false }));
-      out.push("no shadow " + await takes({ shadow: false }));
-      out.push("no ground " + await takes({ ground: false }));
+      const out = ["L" + l + " all " + await takes(), "scene " + await takes({ after: false }), "after " + await takes({ scene: false, shadow: false, ground: false }), "no shadow " + await takes({ shadow: false })];
+      for (const [name, part] of Object.entries(parts)) { const holder = part.parent; holder?.remove(part); out.push("no " + name + " " + await takes()); holder?.add(part); }
       out.push("all " + await takes());
       add(out.join(", "));
     }

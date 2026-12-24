@@ -71,6 +71,8 @@ export interface StageNumbers {
   plain: 0 | 1 | 2;
   /** Every change of level and resolution so far: when, to what, how long a picture took and how many came late. */
   story: string[];
+  /** The shadows of the dunes are being worked out for the next place of the sun. */
+  aiming: boolean;
 }
 
 export type LandscapeStage = Stage & {
@@ -94,6 +96,8 @@ export type LandscapeStage = Stage & {
   /** The player's own level: nothing is made coarser then, whatever happens. Null: the stage chooses again. */
   hold(level: Quality | null): void;
   readonly probe: Probe;
+  /** The parts of the landscape by name, for measuring. */
+  readonly parts: Record<string, Object3D>;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   warm(report?: (share: number) => void): Promise<void>;
@@ -139,7 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const origin = { x: 0, z: 0 };
   let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [] };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
@@ -171,7 +175,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   canvas.addEventListener("webglcontextrestored", onBack);
 
   const stage: LandscapeStage = {
-    over: over.scene, probe,
+    over: over.scene, probe, parts: { sand: sand.mesh, sky: heaven.mesh, stones: scatter.group },
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
     caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
@@ -209,12 +213,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);
+      heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1); // (by then the new light is there)
       lastX = x; lastZ = z; lastHour = stage.time;
       if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
       if (jumped) ground.restart();
       if (probe.ground) {
         const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb, hurry > 0);
-        numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
+        numbers.strips = ground.follow(x, z, aiming ? 2 : 3); numbers.aiming = aiming;
       }
       numbers.complete = ground.map.rings.every((r) => !r.empty);
       const flying = stage.caster?.position, clear = flying ? clearAt(flying.x + origin.x, flying.y, flying.z + origin.z, lighting.light.dir) : 1;
