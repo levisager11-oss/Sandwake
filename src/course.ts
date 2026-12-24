@@ -12,10 +12,11 @@ import { T } from "./ui/texts";
 import { windAt } from "./world/air";
 import type { Rock } from "./world/rocks";
 import { lookAhead, type Haven } from "./world/havens";
+import { rand2 } from "./world/noise";
 import { lead } from "./world/storm";
 
 /** One of a few short lines for each kind of haven; a haven keeps its own. */
-const wordsOf = (h: Haven): string => T[`${h.temper}${(((h.i * 3 + h.j * 5) % 4 + 4) % 4) as 0 | 1 | 2 | 3}`];
+const wordsOf = (h: Haven): string => T[`${h.temper}${Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3}`];
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 export interface Course {

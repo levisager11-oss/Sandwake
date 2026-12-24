@@ -236,7 +236,7 @@ export function createDust(light: Light): Dust {
       const { origin, camera } = stage;
       lit.uDim.value.set(stage.dim.sun, stage.dim.sky);
       // The wings press the air down: close to the sand it comes up in clouds behind them.
-      const close = Math.max(0, 1 - f.above / 11), speed = Math.hypot(f.vx, f.vy, f.vz);
+      const low = Math.max(0, 1 - f.above / 17), close = low * low * (3 - 2 * low), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {
         const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
         const fast = Math.min(1, speed / 50);
@@ -254,7 +254,7 @@ export function createDust(light: Light): Dust {
           const a = rnd() * 6.283, out = (1.2 + 3.5 * f.power) * rnd();
           // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
           add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * (0.3 + 0.3 * rnd()) + Math.cos(a) * out, 0.8 + rnd() * (2.2 + 2.2 * f.power), f.vz * (0.3 + 0.3 * rnd()) + Math.sin(a) * out,
-            0.5 + rnd() * 0.8, 1.8 + rnd() * 3.4, (1.0 + rnd() * 1.7) * (1 - 0.5 * fast), (0.3 + 0.35 * rnd()) * (0.35 + close * 0.65) * (f.onSand ? 1.4 : 1), g);
+            0.7 + rnd() * 1.0, 2.6 + rnd() * 4.6, (1.2 + rnd() * 2.0) * (1 - 0.4 * fast), (0.38 + 0.4 * rnd()) * (0.35 + close * 0.65) * (f.onSand ? 1.4 : 1), g);
         }
       } else owed = 0;
 
