@@ -222,10 +222,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       renderer.shadowMap.autoUpdate = probe.shadow;
       if (probe.scene) {
         scene.visible = probe.things;
-        post.before();
         renderer.setRenderTarget(post.target);
         renderer.render(scene, camera);
-        post.after();
         scene.visible = true;
       }
       if (probe.shadow) lighting.after();

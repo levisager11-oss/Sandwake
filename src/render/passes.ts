@@ -28,28 +28,8 @@ export function fill(fragment: string, uniforms: Record<string, IUniform>, defin
   return material;
 }
 
-let careful = false;
-/** For a graphics card that takes forgetting too literally: from now on everything is kept. */
-export function keepAll(): void { careful = true; }
-const PARTS = [0, 1, 2, 3].map((n) => Array.from({ length: n + 1 }, (_, i) => 0x8ce0 + i)); // COLOR_ATTACHMENT0 and on
-/** What the target in use holds is not needed any more. A phone's graphics card would read all of it
- * back from memory otherwise, only to draw over it. */
-function forget(renderer: WebGLRenderer, target: WebGLRenderTarget): void {
-  if (careful) return;
-  const gl = renderer.getContext() as WebGL2RenderingContext;
-  gl.invalidateFramebuffer(gl.FRAMEBUFFER, PARTS[target.textures.length - 1]);
-}
-
-/** The same for a target with several samples to a pixel: before the scene is drawn for the plain
- * picture they become, and once they are that picture for the samples themselves. */
-export function forgetPicture(renderer: WebGLRenderer, target: WebGLRenderTarget, samples: boolean): void {
-  const gl = renderer.getContext() as WebGL2RenderingContext, held = renderer.properties.get(target) as { __webglFramebuffer?: WebGLFramebuffer; __webglMultisampledFramebuffer?: WebGLFramebuffer };
-  if (careful) return;
-  const from = samples ? held.__webglMultisampledFramebuffer : held.__webglFramebuffer;
-  if (!from || !held.__webglMultisampledFramebuffer) return; // not made yet, or one sample only: then both are the same
-  renderer.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER, from);
-  gl.invalidateFramebuffer(gl.DRAW_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-}
+// (What a target held before is not declared forgotten, although `invalidateFramebuffer` is there for that: browsers
+// must not show what is left in memory, so they wipe it each time. On an iPhone that took longer than all the rest.)
 
 /** Draws `material` into a target (null is the screen), into one layer of it if it has several. */
 export function drawInto(renderer: WebGLRenderer, target: WebGLRenderTarget | null, material: RawShaderMaterial, layer = 0, mip = 0): void {
@@ -58,8 +38,6 @@ export function drawInto(renderer: WebGLRenderer, target: WebGLRenderTarget | nu
   renderer.shadowMap.autoUpdate = false;
   mesh.material = material;
   renderer.setRenderTarget(target, layer, mip);
-  // (The ground renews single strips of its layers: those keep the rest.)
-  if (target && !target.scissorTest) forget(renderer, target);
   renderer.render(scene, camera);
   renderer.autoClear = clear;
   renderer.shadowMap.autoUpdate = shadows;

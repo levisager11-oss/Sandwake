@@ -4,7 +4,7 @@ import { BROKEN_GLSL } from "./sure.glsl";
 import { Color, DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { Light, Veil } from "./api";
 import { createLens, type Mood } from "./lens";
-import { drawInto, fill, forgetPicture, HEAD, keepAll } from "./passes";
+import { drawInto, fill, HEAD } from "./passes";
 import { BELOW_GLSL, SLIM, slimUniforms, trySlim } from "./slim";
 
 const DOWN = /* glsl */`
@@ -238,11 +238,8 @@ export interface Post {
   target: WebGLRenderTarget;
   /** Size of the drawn picture and of the canvas, both in real pixels. */
   resize(width: number, height: number, canvasW: number, canvasH: number, samples: number): void;
-  /** Call right before and right after the scene is drawn: what a phone need not keep in memory. */
   /** Gives up all that saves memory, for a card that cannot be trusted with it. */
   plain(): void;
-  before(): void;
-  after(): void;
   /** Draws the rays once, wherever the sun is, so that they are ready when it comes into view. */
   early(camera: PerspectiveCamera): void;
   /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
@@ -283,15 +280,12 @@ export function createPost(renderer: WebGLRenderer): Post {
       lens.resize(cw / ch);
     },
     plain() {
-      keepAll();
       raise = null; light = options; slimUniforms.uStep.value.set(0, 0, 0); show.uniforms.uRaise.value = new Vector3();
       const { width, height, samples } = target;
       target.depthTexture?.dispose(); target.dispose();
       target = withDepth(width, height, samples);
       show.uniforms.uPicture.value = target.texture; show.uniforms.uDepth.value = target.depthTexture;
     },
-    before() { forgetPicture(renderer, target, false); },
-    after() { forgetPicture(renderer, target, true); },
     early(camera) { lens.render(renderer, target.texture, target.depthTexture!, null, camera, camera.getWorldDirection(ahead)); },
     show(frame, camera, hung, light, mood) {
       veiled.value = hung?.active ? 1 : 0;
