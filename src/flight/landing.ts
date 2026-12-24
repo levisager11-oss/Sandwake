@@ -35,5 +35,7 @@ export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   const over = Math.max(0, far - p.r * 0.7), path = 1.2 + over * 0.13, sink = clamp((path + 3 * under - up) * 0.55, -4.2, 3.2 + 7 * under);
   f.vy += clamp(sink - f.vy, -9, 16) * (1 - Math.exp(-2.4 * k * dt));
   hands.y = clamp(hands.y * (1 - 0.5 * k) + 0.18 * k, -1, 1);
+  // The slower and lower, the more it lands like a bird.
+  f.settling = k * smooth(25, 14, v) * smooth(17, 7, up) * (f.seized ? 0.4 : 1);
   return k;
 }

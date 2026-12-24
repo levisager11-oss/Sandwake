@@ -2,7 +2,7 @@
 // wingbeat is exactly the one you see.
 import type { Flight, Happening } from "../flight/flight";
 import { createMusic, type Music } from "./music";
-import { createSamples, type Samples, type SoundName } from "./samples";
+import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
 
 /** What is around the aircraft, for the ear. Sides go from -1 (left) to 1 (right). */
 export interface Around {
@@ -10,6 +10,8 @@ export interface Around {
   ahead: number; inside: number; stormSide: number;
   /** Metres to the landing table, and its side. */
   table: number; tableSide: number;
+  /** What kind of haven lies there, if any: each sounds different. */
+  haven: "warm" | "cold" | "left" | null;
   flying: boolean; landed: boolean;
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
@@ -80,6 +82,7 @@ function build(): Rig {
 }
 
 export function createSound(): Sound {
+  const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
   let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -158,6 +161,13 @@ export function createSound(): Sound {
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }
       if (gale) to(gale.gain.gain, 3.8 * inside, 0.2);
       if (place) { to(place.gain.gain, 0.5 * smooth(210, 30, around.table), 0.3); to(place.pan.pan, around.tableSide * 0.7, 0.3); }
+      for (const kind of ["warm", "cold", "left"] as const) {
+        // One hears it on the last part of the approach, and all the more once the wings are still.
+        const much = around.haven === kind ? smooth(330, 60, around.table) * (around.landed ? 1 : 0.45) : 0;
+        if (much > 0.01) homes[kind] ??= r.samples.loop(`haven-${kind}`);
+        const home = homes[kind];
+        if (home) { to(home.gain.gain, 0.42 * much, 0.8); to(home.pan.pan, around.tableSide * 0.4, 0.5); }
+      }
       // Rock that goes by close: the air between is squeezed, just when it is nearest.
       passed -= dt;
       if (around.rock > lastRock + 0.02 && lastRock < 26 && v > 26 && passed < 0 && around.table > 120) {

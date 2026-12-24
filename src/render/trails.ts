@@ -6,7 +6,7 @@ import type { Light } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
 /** Points each thread remembers, the way between two of them (m), and how long it stays (s). */
-const POINTS = 56, STEP = 2.6, STAYS = 1.5;
+const POINTS = 96, STEP = 1.2, STAYS = 1.5;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -37,7 +37,7 @@ export function createTrails(light: Light): Trails {
         float far = length(eye);
         vec3 wide = normalize(cross(aAlong, eye) + 1e-5);
         // Never thinner than about a pixel, or it would come and go.
-        vec3 p = position + wide * aLook.x * max(0.075, far * 0.0015);
+        vec3 p = position + wide * aLook.x * max(0.07, far * 0.0016);
         vSide = aLook.x; vA = aLook.y * smoothstep(3.0, 11.0, far) * unveiled(p);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); vFar = gl_Position.w;
       }`,
@@ -45,8 +45,8 @@ export function createTrails(light: Light): Trails {
       uniform vec3 uSun, uSky; uniform vec2 uDim; varying float vSide, vA, vFar;
       ${OVER_GLSL}
       void main() {
-        float a = vA * (1.0 - vSide * vSide) * free(vFar, 0.3);
-        gl_FragColor = vec4(film(uSun * 0.34 * uDim.x + uSky * 0.55 * uDim.y) * a, a);
+        float q = 1.0 - vSide * vSide, a = vA * q * q * free(vFar, 0.3);
+        gl_FragColor = vec4(film(uSun * 0.52 * uDim.x + uSky * 0.75 * uDim.y) * a, a);
       }`,
   });
   const mesh = new Mesh(geo, mat);
@@ -63,7 +63,7 @@ export function createTrails(light: Light): Trails {
     update(f, tips, body, origin, dimmed, t) {
       const speed = Math.hypot(f.vx, f.vy, f.vz), wide = 1 - f.fold;
       // Hard pulls, best seen when fast; a beat tears the air too.
-      strong = f.crashed || f.onSand ? 0 : wide * (smooth(1.6, 3.3, Math.abs(f.load)) * smooth(26, 44, speed) + 0.35 * f.power * smooth(0.02, 0.2, f.phase) * smooth(0.5, 0.34, f.phase));
+      strong = f.crashed || f.onSand ? 0 : wide * (smooth(1.45, 2.5, Math.abs(f.load)) * smooth(24, 40, speed) + 0.35 * f.power * smooth(0.02, 0.2, f.phase) * smooth(0.5, 0.34, f.phase));
       const was = (head + POINTS - 1) % POINTS;
       for (let w = 0; w < 2; w++) {
         at.copy(w ? tips.right : tips.left).applyMatrix4(body.matrixWorld);
@@ -79,13 +79,13 @@ export function createTrails(light: Light): Trails {
       const P = place.array as Float32Array, A = along.array as Float32Array, L = look.array as Float32Array;
       for (let w = 0; w < 2; w++) for (let i = 0; i < POINTS; i++) {
         const k = w * POINTS + (head - i + POINTS) % POINTS, n = w * POINTS + (head - Math.min(POINTS - 1, i + 1) + POINTS) % POINTS, age = t - born[k], v = (w * POINTS + i) * 2;
-        const life = age >= 0 && age < STAYS && Math.hypot(px[k] - px[n], pz[k] - pz[n]) < 30 ? (1 - age / STAYS) ** 1.6 * force[k] * Math.min(1, i / 2) : 0;
+        const life = age >= 0 && age < STAYS && Math.hypot(px[k] - px[n], pz[k] - pz[n]) < 30 ? (1 - age / STAYS) ** 1.6 * force[k] * Math.min(1, i / 5) : 0;
         any += life;
         for (let side = 0; side < 2; side++) {
           const q = v + side;
           P[q * 3] = px[k] - origin.x; P[q * 3 + 1] = py[k]; P[q * 3 + 2] = pz[k] - origin.z;
           A[q * 3] = px[k] - px[n]; A[q * 3 + 1] = py[k] - py[n]; A[q * 3 + 2] = pz[k] - pz[n];
-          L[q * 2] = side * 2 - 1; L[q * 2 + 1] = 0.85 * life;
+          L[q * 2] = side * 2 - 1; L[q * 2 + 1] = 0.55 * life;
         }
       }
       mesh.visible = any > 0.01;

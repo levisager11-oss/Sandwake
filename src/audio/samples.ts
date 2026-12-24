@@ -1,9 +1,9 @@
 // Recorded sounds. They join the live ones as soon as they are loaded; without them the game still
 // sounds, only plainer.
 
-export const SOUNDS = ["wing-1", "wing-2", "wing-3", "wing-4", "wall", "inside", "creak", "table", "thunder-1", "thunder-2", "land-1", "land-2", "crash"] as const;
+export const SOUNDS = ["wing-1", "wing-2", "wing-3", "wing-4", "wall", "inside", "creak", "table", "thunder-1", "thunder-2", "land-1", "land-2", "crash", "haven-warm", "haven-cold", "haven-left"] as const;
 export type SoundName = typeof SOUNDS[number];
-const LOOPS = new Set<SoundName>(["wall", "inside", "creak", "table"]);
+const LOOPS = new Set<SoundName>(["wall", "inside", "creak", "table", "haven-warm", "haven-cold", "haven-left"]);
 
 /** The bytes of a file in `audio/`, or from the page itself where everything is packed into one. */
 export async function bytes(name: string): Promise<ArrayBuffer> {

@@ -238,7 +238,7 @@ export function createDust(light: Light): Dust {
       // The wings press the air down: close to the sand it comes up in clouds behind them.
       const close = Math.max(0, 1 - f.above / 11), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {
-        const beat = f.power * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
+        const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
         const fast = Math.min(1, speed / 50);
         owed += dt * dust.amount * close * (60 * beat + 190 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {

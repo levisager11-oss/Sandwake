@@ -109,7 +109,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
     flight: () => f, settings, legUi, havenUi: createHavenUi(root), havens: TESTING && new URLSearchParams(location.search).has("journey"),
-    onLanded() { titleView = chase.heading + 0.5; }, onAgain() { taken = true; },
+    onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; },
   });
 
   // --- One step --------------------------------------------------------------------------------
@@ -147,6 +147,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- The camera ------------------------------------------------------------------------------
   const eye = new Vector3(), turn = new Quaternion(), titleEye = new Vector3(), titleTurn = new Quaternion(), m = new Matrix4(), up = new Vector3(0, 1, 0), at = new Vector3();
+  /** Where the slow camera looks: across the light, or in a haven at its houses. */
+  function lookAcross(): number {
+    const across = sunward() + ACROSS, haven = flying && course.run.end === "landed" ? course.way?.to : null;
+    return haven ? haven.wall + 0.35 * Math.sign(turnTo(haven.wall, across)) : across;
+  }
   function placeCamera(dt: number, aspect: number): void {
     const { run, world, tables } = course;
     chase.update(seen, world, aspect, dt);
@@ -166,7 +171,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (share > 0) {
       titleTime += dt;
       // Always across the light: it draws the dunes, and the sun never stands behind the name.
-      titleView += turnTo(titleView, sunward() + ACROSS) * (1 - Math.exp(-0.25 * dt));
+      titleView += turnTo(titleView, lookAcross()) * (1 - Math.exp(-0.25 * dt));
       const view = titleView + 0.2 * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
       titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
       titleEye.y = Math.max(titleEye.y, world.ground(titleEye.x, titleEye.z) + 2.5);
@@ -190,7 +195,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0;
-  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, flying: false, landed: false, flash: 0, rock: 999, rockSide: 0 };
+  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, haven: null, flying: false, landed: false, flash: 0, rock: 999, rockSide: 0 };
   let level = stage.numbers.quality;
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
@@ -225,9 +230,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     placeCamera(dt, w / h);
     const { run, world, tables, calm } = course;
     // The body rides on its own wingbeats.
-    const heave = Math.sin(seen.phase * 2 * Math.PI) * seen.power;
+    const heave = Math.sin(seen.phase * 2 * Math.PI) * Math.max(seen.power, 0.7 * seen.settle);
     heron.group.position.set(seen.x - stage.origin.x, seen.y - 0.14 * heave, seen.z - stage.origin.z);
-    heron.group.rotation.set(seen.pitch + 0.02 * heave, -seen.heading, -seen.roll);
+    heron.group.rotation.set(seen.pitch + 0.02 * heave + 0.26 * seen.settle, -seen.heading, -seen.roll);
     heron.update(pose, seen.speed, seen.t, dt);
     if (stage.numbers.quality !== level) {
       rocks.setLevel(level = stage.numbers.quality);
@@ -251,6 +256,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.ahead = storms ? run.ahead : 1e9; around.inside = storms && !run.end ? run.inside : 0;
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
+    around.haven = course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? storm.flash : 0;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);

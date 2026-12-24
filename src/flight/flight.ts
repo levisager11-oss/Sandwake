@@ -28,6 +28,8 @@ export interface Flight {
   /** Where in a wingbeat: down from 0 to 0.5, up from 0.5 to 1. */
   phase: number;
   strain: number; seized: boolean;
+  /** Setting down like a bird, 0 to 1: legs forward, wings up, braking beats. The helping hand asks for it. */
+  settle: number; settling: number;
   /** Speed through the air, how fast it climbs, height above the sand, pull in times its weight. */
   speed: number; climb: number; above: number; load: number;
   /** 0 is flying, 1 is falling because the wings do not carry. */
@@ -51,7 +53,7 @@ export function createFlight(spec: Spec, at: Start): Flight {
     x: at.x, y: at.y, z: at.z,
     vx: Math.sin(at.heading) * c, vy: at.speed ? Math.sin(p) * at.speed : 0, vz: -Math.cos(at.heading) * c,
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
-    power: 0, fold: 0, phase: 0, strain: 0, seized: false,
+    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0,
     speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, lift: 0,
     onSand: false, rest: 0, crashed: false, events: [],
   };
@@ -83,10 +85,14 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   if (wantPower > 0 && f.power < 0.03) f.phase = 0.96; // a new beat starts with a stroke down, at once
   f.power = ease(f.power, wantPower, wantPower > f.power ? 11 : 6, dt);
   if (f.power < 0.002) f.power = 0;
-  if (f.power > 0) {
+  f.settle = ease(f.settle, f.onSand ? 0 : f.settling, f.settling > f.settle ? 4 : 5, dt); f.settling = 0;
+  if (f.settle < 0.002) f.settle = 0;
+  // Braking beats hold it up and take speed away: they show and sound, and push nowhere.
+  const work = Math.max(f.power, 0.7 * f.settle);
+  if (work > 0) {
     const before = f.phase;
-    f.phase += dt * (s.rate + (s.rateFull - s.rate) * f.power);
-    if (f.phase >= 1) { f.phase -= 1; if (f.power > 0.1) f.events.push({ type: "beat", power: f.power }); }
+    f.phase += dt * (s.rate + (s.rateFull - s.rate) * work);
+    if (f.phase >= 1) { f.phase -= 1; if (work > 0.1) f.events.push({ type: "beat", power: work }); }
     else if (before < 0.5 && f.phase >= 0.5 && f.power < 0.1) f.power = 0;
   }
   const spread = 1 - f.fold;
