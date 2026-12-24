@@ -207,11 +207,12 @@ void main() {
   vec2 p = gl_FragCoord.xy * uTexel, wide = vec2(uSunAt.w, 1.0);
   float far = metres(textureLod(uDepth, p, 0.0).r), here = far;
   if (uMood.y > 0.0 && far > 400.0) {
-    // Hot air over the sand: only right at the horizon does one look through enough of it.
+    // Hot air over the sand: only right at the horizon does one look through enough of it. (Long waves: a few pixels
+    // short, they cut saw teeth into every rock out there.)
     float el = dot(vec3((p * 2.0 - 1.0) * wide * uTall, -1.0), uUp), t = uMood.w; // (as good as its sine there)
     float band = abs(el) > 0.075 ? 0.0 : uMood.y * exp(-el * el * 900.0) * smoothstep(400.0, 2200.0, far);
     if (band > 0.02) {
-    vec2 q = p + band * vec2(sin(p.y * 760.0 - t * 11.0 + 2.2 * sin(p.x * 47.0 + t * 1.7)), 1.6 * sin(p.x * 210.0 + t * 5.3 + 2.0 * sin(p.y * 330.0 - t * 7.0))) * 0.00085;
+    vec2 q = p + band * vec2(sin(p.y * 230.0 - t * 5.0 + 2.2 * sin(p.x * 31.0 + t * 1.7)), 1.2 * sin(p.x * 95.0 + t * 3.1 + 2.0 * sin(p.y * 120.0 - t * 3.7))) * 0.00085;
     float there = metres(textureLod(uDepth, q, 0.0).r);
     if (there > 300.0) { p = q; here = there; }
     }
