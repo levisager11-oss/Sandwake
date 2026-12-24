@@ -3,6 +3,7 @@
 import type { Spec } from "../flight/spec";
 import { havensNear, rockOn, type Haven, type Lack } from "../world/havens";
 import { rand2 } from "../world/noise";
+import { nearest, type Near } from "../world/rocks";
 
 export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
 export interface Cargo { what: Lack; kind: CargoKind; worth: number; /** How well it still is, 0 to 1. */ state: number }
@@ -69,24 +70,46 @@ const cargoFor = (to: Haven, far: number, rock: number): Cargo => {
   return { what: to.lacks, kind, worth: Math.round(base * (kind === "light" ? 0.8 : kind === "urgent" ? 1 : 1.35) / 10) * 10, state: 1 };
 };
 
+const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+/** A haven leans on its rock: coming from behind that, one would have to fly round it first. */
+const open = (to: Haven, a: number): boolean => between(a, to.wall) < 1.85;
+
+const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
+/** Where to take off to from a table: as nearly towards the goal as there is free air. */
+export function launch(x: number, y: number, z: number, want: number): number {
+  let best = want, least = Infinity;
+  for (let i = 0; i < 25; i++) {
+    const a = want + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.22;
+    let tight = 0;
+    for (const far of [45, 80, 120, 170, 230, 300, 400]) tight += Math.max(0, 34 + far * 0.05 - nearest(x + Math.sin(a) * far, y + 6 + far * 0.05, z - Math.cos(a) * far, near).d);
+    const bad = tight * 0.06 + between(a, want);
+    if (bad < least) { least = bad; best = a; }
+  }
+  return best;
+}
+
 /** Two or three havens to go on to: not back into the storm, and different enough to choose from. */
 export function ways(j: Journey, x: number, z: number, stormHeading: number): Way[] {
-  const from = j.at, all: Way[] = [];
+  const from = j.at, all: { way: Way; bad: number }[] = [];
   // (Here and there a neighbour is missing: then one has to look farther out, or the journey would end here.)
-  for (const [wide, reach] of [[1.15, 19000], [1.6, 19000], [2.2, 19000], [2.2, 30000]]) {
+  for (const reach of [19000, 30000]) {
     all.length = 0;
     for (const to of havensNear(x, z, reach)) {
-      const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - stormHeading), Math.cos(a - stormHeading)));
-      if (to === from || far < 5200 || off > wide) continue;
-      const rock = rockOn(x, z, to.x, to.z);
-      all.push({ to, far, rock, cargo: cargoFor(to, far, rock) });
+      const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = between(a, stormHeading);
+      if (to === from || far < 5200 || off > 2.3) continue;
+      // Better not back towards the storm, not round the back of a rock, not through the one behind this haven, and not for ever.
+      const bad = Math.max(0, off - 1.15) + (open(to, a) ? 0 : 1.5) + (from ? Math.max(0, 1.1 - between(a, from.wall)) : 0) + Math.max(0, far - 13500) / 4000;
+      all.push({ bad, way: { to, far, rock: rockOn(x, z, to.x, to.z), cargo: cargoFor(to, far, 0) } });
     }
     if (all.length >= 2) break;
   }
-  if (all.length <= 3) return all;
+  all.sort((a, b) => a.bad - b.bad);
+  const good = all.filter((w, i) => i < 2 || w.bad < 0.7 || i < 3 && w.bad < 1.6).map((w) => w.way).sort((a, b) => a.far - b.far);
+  for (const w of good) w.cargo = cargoFor(w.to, w.far, w.rock);
+  if (good.length <= 3) return good;
   // The nearest, the farthest, and the one with the most rock between: three kinds of courage.
-  const near = all[0], long = all[all.length - 1], rest = all.slice(1, -1).sort((a, b) => b.rock - a.rock);
-  return [near, rest[0], long];
+  const rest = good.slice(1, -1).sort((a, b) => b.rock - a.rock);
+  return [good[0], rest[0], good[good.length - 1]];
 }
 
 /** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. */
@@ -94,7 +117,7 @@ export function firstWay(x: number, z: number, heading: number): Way | null {
   let best: Way | null = null, least = Infinity;
   for (const to of havensNear(x, z, 19000)) {
     const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading)));
-    const bad = Math.abs(far - 8200) + 1600 * off + (far < 4500 ? 9000 : 0);
+    const bad = Math.abs(far - 8200) + 1600 * off + (far < 4500 ? 9000 : 0) + (open(to, a) ? 0 : 6000);
     if (bad < least) { least = bad; best = { to, far, rock: 0, cargo: cargoFor(to, far, 0) }; }
   }
   if (best) { best.rock = rockOn(x, z, best.to.x, best.to.z); best.cargo = cargoFor(best.to, best.far, best.rock); }

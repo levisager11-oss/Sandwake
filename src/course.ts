@@ -3,7 +3,7 @@
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import { HERON } from "./flight/spec";
-import { choices, daring, firstWay, fitted, gap, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
+import { choices, daring, firstWay, fitted, gap, launch, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -55,6 +55,7 @@ export function createCourse(o: {
   way = first(o.flight());
   let run: Run = newRun(o.flight(), o.flight().heading, 1, undefined, null, 1, way?.to.table ?? null), tables = [run.goal], world = run.world, calm = false, total = 0;
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
+  let facing: number | null = null; // where it turns to on its feet before it takes off
   let known: Run | null = null; // the leg whose havens beyond are worked out
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0;
 
@@ -78,6 +79,7 @@ export function createCourse(o: {
     const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
     way = w; journey.cargo = w.cargo;
     f.spec = fitted(HERON, journey);
+    facing = launch(f.x, f.y, f.z, a);
     setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs) }));
   }
 
@@ -96,6 +98,12 @@ export function createCourse(o: {
       setOut(newRun(f, f.heading, 1, undefined, null, 1, near ? run.goal : way?.to.table ?? null));
     },
     step(hands, dt) {
+      if (facing !== null) {
+        // It steps round until it has free air before it, and only then the wings may beat.
+        const f = o.flight(), off = Math.atan2(Math.sin(facing - f.heading), Math.cos(facing - f.heading));
+        if (!f.onSand || Math.abs(off) < 0.06) facing = null;
+        else { f.heading += Math.sign(off) * Math.min(Math.abs(off), Math.min(2.6, 0.5 + 3 * Math.abs(off)) * dt); hands.x = hands.y = hands.beat = hands.fold = 0; }
+      }
       runStep(run, o.flight(), hands, dt);
       if (journey.cargo && run.harm > 0) shake(journey.cargo, run.harm);
       if (run.end) over(run);

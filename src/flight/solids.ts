@@ -10,6 +10,13 @@ const BODY = 1.9, WING = 0.86;
 /** Harm of the last step, 0 to 1, how far away the nearest rock is, and on which side (-1 left, 1 right). */
 export interface Touch { harm: number; near: number; side: number }
 
+/** One touch counts once: scraping along a wall for a second is not twenty blows. */
+function hurt(f: Flight, harm: number): number {
+  if (f.t - f.sore < 0.6 && f.t >= f.sore) return 0;
+  f.sore = f.t;
+  return harm;
+}
+
 export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
   out.harm = 0;
   out.near = nearest(f.x, f.y, f.z, at).d;
@@ -29,7 +36,7 @@ export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
       f.vx *= 0.9; f.vy *= 0.9; f.vz *= 0.9;
       const side = at.nx * Math.cos(f.heading) + at.nz * Math.sin(f.heading);
       f.heading += Math.sign(side) * Math.min(0.35, 0.05 + into * 0.022);
-      out.harm = 0.06 + into * 0.028;
+      out.harm = hurt(f, 0.06 + into * 0.028);
       f.events.push({ type: "scrape", hard: into });
     }
     return out;
@@ -43,7 +50,7 @@ export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
     f.x -= rx * at.d * -side; f.z -= rz * at.d * -side;
     f.roll += -side * 0.35; f.rollRate = -side * 2.2; f.headingRate += side * 0.5;
     f.vx = f.vx * 0.93 + at.nx * 4; f.vy = f.vy * 0.93 + at.ny * 4; f.vz = f.vz * 0.93 + at.nz * 4;
-    out.harm = 0.05 + v * 0.0016;
+    out.harm = hurt(f, 0.05 + v * 0.0016);
     f.events.push({ type: "scrape", hard: 3 + v * 0.05 });
     break;
   }

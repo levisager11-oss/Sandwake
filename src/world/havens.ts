@@ -17,6 +17,8 @@ export interface Haven {
   rock: Island | null; wall: number;
 }
 
+/** The haven of the very first flight: whoever outruns the storm for the first time is waved at. */
+const FIRST = [-2, 3];
 /** One haven at most in each square of this size (m). */
 export const NET = 10800;
 const NAMES = ["Ashkeld", "Morrun", "Ilvane", "Ossen", "Karrow", "Yshel", "Varrak", "Oremund", "Lissane", "Hollin", "Brack", "Ennor", "Quill", "Sarrow", "Thaddel", "Umbrin", "Weyra", "Zephane", "Korr", "Maldis", "Nerrin", "Ophar", "Pellan", "Rusk", "Selm", "Torvane", "Uldar", "Vesk", "Wend", "Yarrol", "Aldane", "Berrick", "Corveth", "Dessa", "Eskel", "Fennar", "Gorrim", "Hesk", "Imber", "Jorrin", "Keth", "Lorn", "Mirrow", "Nauth", "Orrel", "Perrin", "Quenna", "Rhost", "Sevrin", "Tamsel", "Ulm Tarr", "Vannic", "Wrenna", "Yldan", "Zarrel", "Old Ketter", "Two Lamps", "Last Water"];
@@ -64,7 +66,7 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   // The same name must not stand next to itself: neighbours take steps that never meet.
   const name = NAMES[((i * 7 + j * 19) % NAMES.length + NAMES.length) % NAMES.length];
   return {
-    i, j, x: spot.x, z: spot.z, name, temper: t < 0.42 ? "warm" : t < 0.74 ? "cold" : "left",
+    i, j, x: spot.x, z: spot.z, name, temper: i === FIRST[0] && j === FIRST[1] || t < 0.42 ? "warm" : t < 0.74 ? "cold" : "left",
     lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: table(spot.x, spot.z), rock, wall: spot.wall,
   };
 }

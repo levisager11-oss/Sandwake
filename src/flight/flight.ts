@@ -30,6 +30,8 @@ export interface Flight {
   strain: number; seized: boolean;
   /** Setting down like a bird, 0 to 1: legs forward, wings up, braking beats. The helping hand asks for it. */
   settle: number; settling: number;
+  /** When rock last did it harm (s): one touch counts once, however long it scrapes along. */
+  sore: number;
   /** Speed through the air, how fast it climbs, height above the sand, pull in times its weight. */
   speed: number; climb: number; above: number; load: number;
   /** 0 is flying, 1 is falling because the wings do not carry. */
@@ -53,7 +55,7 @@ export function createFlight(spec: Spec, at: Start): Flight {
     x: at.x, y: at.y, z: at.z,
     vx: Math.sin(at.heading) * c, vy: at.speed ? Math.sin(p) * at.speed : 0, vz: -Math.cos(at.heading) * c,
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
-    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0,
+    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, sore: -9,
     speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, lift: 0,
     onSand: false, rest: 0, crashed: false, events: [],
   };
