@@ -8,6 +8,8 @@ import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, R
 import { drawInto, fill } from "./passes";
 
 const SIZE = 512, FINE_SIZE = 1024;
+/** The smallest copy of the ripples and of the crust: one point that holds the mean of all. */
+export const LAST = Math.log2(FINE_SIZE);
 /** Ripples across one tile, from its upwind to its downwind side. */
 const WAVES = 46;
 /** Width of the tile of small cracks (m). */

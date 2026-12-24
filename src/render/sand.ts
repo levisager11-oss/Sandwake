@@ -1,10 +1,11 @@
 // Draws the dune sea: a net of points over every ring, and the look of the sand on it.
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
 import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
-import { CLAY, type Detail } from "./detail";
+import { CLAY, LAST, type Detail } from "./detail";
 import type { Ground } from "./ground";
 import { RUIN_SUN_GLSL, sunUniforms } from "./scatter/sun";
 import { HAZE_GLSL } from "./sky";
+import { STREWN_GLSL } from "./slim";
 import { STORM_AIR_GLSL } from "./storm/air.glsl";
 import { height, slopeAt, WIND } from "../world/dunes";
 
@@ -86,11 +87,11 @@ void main() {
 }
 `;
 
-const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + /* glsl */`
+const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + STREWN_GLSL + /* glsl */`
 precision highp sampler2DArray;
 const int RINGS = ${RINGS};
 const float POINTS = ${POINTS}.0;
-const int SKIMS = ${SKIMS};
+const int SKIMS = ${SKIMS}, LAST = ${LAST}; // the smallest copy of a texture, a single point
 uniform sampler2DArray uSlopes, uLight;
 uniform sampler2D uRipples, uVeil, uCrust, uShade;
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
@@ -176,7 +177,9 @@ void main() {
 
   // Ripples of three sizes: a hand, a man and a house wide. Each fades out before its waves come
   // close to the width of a pixel, where they would turn into lines and flicker.
-  vec3 fade = 1.0 - smoothstep(0.10, 0.34, length(vec2(wx.y, wy.y)) / vec3(0.172, 1.8, 17.2));
+  vec3 waves = length(vec2(wx.y, wy.y)) / vec3(0.172, 1.8, 17.2), fade = 1.0 - smoothstep(0.10, 0.34, waves);
+  // Where a pixel holds several whole waves nothing is left of them but their mean: no need to look.
+  vec2 lost = smoothstep(2.0, 3.0, waves.xy);
   float calm = (1.0 - slip) * (1.0 - bare);
   // (On the lesser levels the grains end where the widest ripples begin, so that only one of the two is read.)
   float close = uLevel > 1 ? 1.0 - smoothstep(18.0, 55.0, dist) : (1.0 - smoothstep(14.0, 30.0, dist)) * (1.0 - smoothstep(0.0, 0.1, bare));
@@ -185,8 +188,10 @@ void main() {
   vec2 g = vec2(0.0);
   float patchy = 0.0;
   if (calm > 0.01) {
-    r1 = textureGrad(uRipples, w / 7.9 + uTile[0], wx / 7.9, wy / 7.9);
-    r2 = textureGrad(uRipples, w / 83.0 + uTile[1], wx / 83.0, wy / 83.0);
+    vec4 mean = lost.x > 0.0 ? texelFetch(uRipples, ivec2(0), LAST) : r1;
+    if (lost.x < 1.0) r1 = textureGrad(uRipples, w / 7.9 + uTile[0], wx / 7.9, wy / 7.9);
+    if (lost.y < 1.0) r2 = textureGrad(uRipples, w / 83.0 + uTile[1], wx / 83.0, wy / 83.0);
+    r1 = mix(r1, mean, lost.x); r2 = mix(r2, mean, lost.y);
     mat2 lean = mat2(0.97815, 0.20791, -0.20791, 0.97815);
     if (afar > 0.0) r3 = textureGrad(uRipples, lean * w / 790.0 + uTile[2], lean * wx / 790.0, lean * wy / 790.0);
     // Coarse dark sand lies in patches with a clear edge, and there the ripples stand higher.
@@ -317,7 +322,7 @@ void main() {
   vec3 T = clear(uEye.y, vPos.y, dist) * (1.0 - smoothstep(uFar * 0.80, uFar * 0.97, dist));
   oColour = vec4(colour * T + stormAir(airLight(-V), vPos, uEye, uLamp, uSky0) * (1.0 - T), 1.0);
   // The storm's murk lies before everything else.
-  oColour.rgb = mix(stormColour(-V, vPos.y, max(uSky0, 0.0), uSunLight), oColour.rgb, exp(-0.6 * stormMurk(-V, dist)));
+  oColour.rgb = strewn(mix(stormColour(-V, vPos.y, max(uSky0, 0.0), uSunLight), oColour.rgb, exp(-0.6 * stormMurk(-V, dist))));
 }
 `;
 
@@ -377,6 +382,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.matrixAutoUpdate = false;
+  mesh.renderOrder = 0.1; // after all that stands before it: what they cover is not worked out
   const frustum = new Frustum(), m = new Matrix4(), slope = { x: 0, z: 0 };
   const skims = Array.from({ length: SKIMS }, () => ({ x: 0, z: 0, t: 0, strong: 0 }));
   // Rings start on even cells: they stand still while the eye moves, and jump by two.

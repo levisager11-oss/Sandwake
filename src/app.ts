@@ -285,7 +285,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   function facts(): string {
     const n = stage.numbers;
-    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality;
+    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "");
   }
 
   // --- The clock -------------------------------------------------------------------------------

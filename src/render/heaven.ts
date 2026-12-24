@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry, GLSL3, LessEqualDepth, Mesh, ShaderMat
 import { PALE, RED } from "./light";
 import { createMoons } from "./moons";
 import { HAZE_GLSL } from "./sky";
+import { STREWN_GLSL } from "./slim";
 
 const VERTEX = /* glsl */`
 out vec3 vDir;
@@ -14,7 +15,7 @@ void main() {
   vDir = (vec4(d.xyz / d.w, 0.0) * viewMatrix).xyz;
 }
 `;
-const FRAGMENT = HAZE_GLSL + /* glsl */`
+const FRAGMENT = HAZE_GLSL + STREWN_GLSL + /* glsl */`
 uniform vec3 uSunLight, uRed;
 uniform float uNight, uDrift;
 uniform mat3 uTurn;
@@ -100,7 +101,7 @@ void main() {
   float rim = sqrt(max(0.0, 1.0 - off * off / (0.0049 * 0.0049)));
   float low = smoothstep(-0.015, 0.0, d.y) * (1.0 - uNight) * step(-0.014, uSun.y);
   colour += uSunLight * low * (disc * (0.45 + 0.55 * rim) * 26.0 + 0.55 * exp(-off * 26.0) + 1.7 * exp(-off * 110.0));
-  oColour = vec4(colour, 1.0);
+  oColour = vec4(strewn(colour), 1.0);
 }
 `;
 

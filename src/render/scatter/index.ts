@@ -67,7 +67,8 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
   const tr = tree(), group = new Group(), origin2 = { value: new Vector2() }, fade = { value: 600 }, trees = { value: 600 }, twigs = twigPictures(tr);
   const uniforms: Record<string, IUniform> = { ...sunUniforms(), ...sand, uOrigin: origin2, uTwigs: { value: twigs } };
   const make = (what: string): ShaderMaterial => new ShaderMaterial({
-    glslVersion: GLSL3, uniforms: { ...uniforms, uFade: what === "TREE" ? trees : fade }, side: DoubleSide, alphaToCoverage: true, defines: { [what]: 1 },
+    // (Only the shrubs and the heaped sand of the ruins have edges that fray out. On the others it would cost and do nothing.)
+    glslVersion: GLSL3, uniforms: { ...uniforms, uFade: what === "TREE" ? trees : fade }, side: DoubleSide, alphaToCoverage: what === "SHRUB" || what === "RUIN", defines: { [what]: 1 },
     vertexShader: what === "RUIN" ? RUIN : THING, fragmentShader: FRAGMENT,
   });
   const forms: Record<Kind, InstancedBufferGeometry> = { stones: solid(stone()), shrubs: sheets(), trees: solid(tr) };

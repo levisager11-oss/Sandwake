@@ -3,7 +3,8 @@
 import { Color, DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { Light, Veil } from "./api";
 import { createLens, type Mood } from "./lens";
-import { drawInto, fill } from "./passes";
+import { drawInto, fill, forgetPicture, HEAD, keepAll } from "./passes";
+import { BELOW_GLSL, SLIM, slimUniforms, trySlim } from "./slim";
 
 const DOWN = /* glsl */`
 uniform sampler2D uFrom, uVeil; uniform vec2 uTexel; uniform float uFirst, uVeiled;
@@ -50,14 +51,27 @@ vec3 film(vec3 c) {
   return clamp(back * c, 0.0, 1.0);
 }
 `;
+// How much of the sun is free is the same for the whole picture: looked up once.
+const SHOW_ONCE = HEAD + /* glsl */`
+in vec3 position;
+uniform sampler2D uLens; uniform vec4 uSunAt;
+flat out float vFree;
+void main() {
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+  vFree = uSunAt.z > 0.0 ? textureLod(uLens, clamp(uSunAt.xy, 0.01, 0.99), 0.0).a : 0.0;
+}
+`;
 const SHOW = /* glsl */`
 uniform sampler2D uPicture, uGlow, uDepth, uVeil, uVeilDepth, uLens; uniform vec2 uTexel, uNearFar; uniform float uGlowing, uSeed, uVeiled;
+uniform vec3 uRaise;   // what the rounding in the picture has taken away (see slim.ts)
 uniform vec4 uSunAt;   // where the sun is in the picture, how much of it, and the picture's width by its height
 uniform vec3 uSunTint, uUp; // colour of its light; the sky's up as the camera sees it
 uniform vec4 uMood;    // rushing, heat, dust, seconds
 uniform float uTall;   // half the height of the view, one metre away
+flat in float vFree;
 out vec4 oOut;
-${FILM_GLSL}/** Metres along the view for a value of the depth buffer. */
+${FILM_GLSL}${BELOW_GLSL}vec3 scene(vec2 p) { vec3 c = textureLod(uPicture, p, 0.0).rgb; return c + below(c) * uRaise; }
+/** Metres along the view for a value of the depth buffer. */
 float metres(float d) { return uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x)); }
 // The coarse veil for something that is z metres away, at full size. The veil knows where along each
 // ray the cloud begins and how quickly it closes: what stands before it stays free of it, crisp to
@@ -88,7 +102,8 @@ vec4 veil(vec2 p, float z) {
   return vec4(v.rgb * much, 1.0 - o * much);
 }
 // Nothing is ever nearer than a metre: such a depth is a stray point of some net, and no veil would lie on it.
-float away(vec2 p) { float z = metres(textureLod(uDepth, p, 0.0).r); return z < 1.0 ? 40000.0 : z; }
+float real(float z) { return z < 1.0 ? 40000.0 : z; }
+float away(vec2 p) { return real(metres(textureLod(uDepth, p, 0.0).r)); }
 // A colour of the scene with a veil before it. The sun's own disc is so bright that a white dot of it
 // would be left in the thickest dust, where only its glow gets through.
 vec3 under(vec3 c, vec4 v) { return min(c, vec3(1.6 / max(1.0 - v.a, 0.01))) * v.a + v.rgb; }
@@ -117,7 +132,7 @@ vec3 behind(vec3 c, vec2 p, float z) {
     if (max(of / zf, zf / of) < 1.25) pf += df;
     vec4 near = veil(pn, zn), far = veil(pf, zf);
     if (abs(near.a - far.a) > 0.04) {
-      vec3 a = textureLod(uPicture, pn, 0.0).rgb, b = textureLod(uPicture, pf, 0.0).rgb, d = a - b;
+      vec3 a = scene(pn), b = scene(pf), d = a - b;
       // The thread itself is what is left when half of what lies behind it is taken away.
       if (thin) return under(max(c - 0.5 * b, 0.0), vec4(near.rgb * 0.5, near.a)) + 0.5 * under(b, far);
       // Where both look alike nobody can tell: then it is half of each.
@@ -130,16 +145,17 @@ vec3 behind(vec3 c, vec2 p, float z) {
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
   vec2 p = gl_FragCoord.xy * uTexel, wide = vec2(uSunAt.w, 1.0);
-  float far = metres(textureLod(uDepth, p, 0.0).r);
+  float far = metres(textureLod(uDepth, p, 0.0).r), here = far;
   if (uMood.y > 0.0 && far > 400.0) {
     // Hot air over the sand: only right at the horizon does one look through enough of it.
     float el = dot(normalize(vec3((p * 2.0 - 1.0) * wide * uTall, -1.0)), uUp), t = uMood.w;
     float band = uMood.y * exp(-el * el * 900.0) * smoothstep(400.0, 2200.0, far);
     vec2 q = p + band * vec2(sin(p.y * 760.0 - t * 11.0 + 2.2 * sin(p.x * 47.0 + t * 1.7)), 1.6 * sin(p.x * 210.0 + t * 5.3 + 2.0 * sin(p.y * 330.0 - t * 7.0))) * 0.00085;
-    if (metres(textureLod(uDepth, q, 0.0).r) > 300.0) p = q;
+    float there = metres(textureLod(uDepth, q, 0.0).r);
+    if (there > 300.0) { p = q; here = there; }
   }
-  vec3 c = textureLod(uPicture, p, 0.0).rgb;
-  if (uVeiled > 0.0) c = behind(c, p, away(p));
+  vec3 c = scene(p);
+  if (uVeiled > 0.0) c = behind(c, p, real(here));
   if (uMood.x > 0.0 && far > 45.0) {
     // Rushing along, the edges of the picture smear away from where one is heading. The aircraft stays sharp.
     vec2 off = p - vec2(0.5, 0.54);
@@ -149,7 +165,7 @@ void main() {
       for (int i = 0; i < 6; i++) {
         vec2 q = p - off * much * 0.085 * (float(i) + shift) / 6.0;
         float z = away(q), w = step(45.0, z);
-        vec3 s = textureLod(uPicture, q, 0.0).rgb;
+        vec3 s = scene(q);
         if (uVeiled > 0.0) s = under(s, veil(q, z));
         sum += s * w; all += w;
       }
@@ -159,9 +175,9 @@ void main() {
   if (uSunAt.z > 0.0) {
     // Rays, and the glare round the sun as far as it is not covered.
     vec2 off = (p - uSunAt.xy) * wide;
-    float free = textureLod(uLens, clamp(uSunAt.xy, 0.01, 0.99), 0.0).a, r2 = dot(off, off);
+    float r2 = dot(off, off);
     c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.045 + 0.5 * uMood.z);
-    c += uSunTint * free * uSunAt.z * (0.0030 / (0.008 + r2) + 0.008 / (1.0 + 7.0 * r2));
+    c += uSunTint * vFree * uSunAt.z * (0.0030 / (0.008 + r2) + 0.008 / (1.0 + 7.0 * r2));
   }
   if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing;
   // A lens gives its corners a little less light.
@@ -185,6 +201,13 @@ export interface Post {
   target: WebGLRenderTarget;
   /** Size of the drawn picture and of the canvas, both in real pixels. */
   resize(width: number, height: number, canvasW: number, canvasH: number, samples: number): void;
+  /** Call right before and right after the scene is drawn: what a phone need not keep in memory. */
+  /** Gives up all that saves memory, for a card that cannot be trusted with it. */
+  plain(): void;
+  before(): void;
+  after(): void;
+  /** Draws the rays once, wherever the sun is, so that they are ready when it comes into view. */
+  early(camera: PerspectiveCamera): void;
   /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
   show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood): void;
   dispose(): void;
@@ -192,16 +215,17 @@ export interface Post {
 
 export function createPost(renderer: WebGLRenderer): Post {
   const options = { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false } as const;
-  const withDepth = (w: number, h: number, samples: number): WebGLRenderTarget => new WebGLRenderTarget(w, h, { ...options, samples, depthTexture: new DepthTexture(w, h, UnsignedIntType) });
+  let raise = trySlim(renderer), light: typeof options | (Omit<typeof options, "type" | "format"> & typeof SLIM) = raise ? { ...options, ...SLIM } : options;
+  const withDepth = (w: number, h: number, samples: number): WebGLRenderTarget => new WebGLRenderTarget(w, h, { ...light, samples, depthTexture: new DepthTexture(w, h, UnsignedIntType) });
   let target = withDepth(4, 4, 4);
   const small = Array.from({ length: SMALLER }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
   const wide = Array.from({ length: SMALLER - 1 }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
   const from = { value: small[0].texture }, texel = { value: [1, 1] }, withIt = { value: small[0].texture };
   const veiled = { value: 0 }, veil = { value: wide[0].texture as Texture }, veilDepth = { value: small[0].texture as Texture };
   const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel });
-  const lens = createLens();
+  const lens = createLens(), ahead = new Vector3();
   const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
-    uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 } });
+    uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
 
   const post: Post = {
     get target() { return target; },
@@ -221,6 +245,17 @@ export function createPost(renderer: WebGLRenderer): Post {
       show.uniforms.uTexel.value = [1 / cw, 1 / ch];
       lens.resize(cw / ch);
     },
+    plain() {
+      keepAll();
+      raise = null; light = options; slimUniforms.uStep.value.set(0, 0, 0); show.uniforms.uRaise.value = new Vector3();
+      const { width, height, samples } = target;
+      target.depthTexture?.dispose(); target.dispose();
+      target = withDepth(width, height, samples);
+      show.uniforms.uPicture.value = target.texture; show.uniforms.uDepth.value = target.depthTexture;
+    },
+    before() { forgetPicture(renderer, target, false); },
+    after() { forgetPicture(renderer, target, true); },
+    early(camera) { lens.render(renderer, target.texture, target.depthTexture!, null, camera, camera.getWorldDirection(ahead)); },
     show(frame, camera, hung, light, mood) {
       veiled.value = hung?.active ? 1 : 0;
       if (hung?.active) { veil.value = hung.texture; veilDepth.value = hung.depth; }

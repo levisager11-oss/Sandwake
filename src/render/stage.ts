@@ -1,17 +1,19 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
-import { NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D } from "three";
+import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4 } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
+import { build, drawOnce, overAll } from "./early";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
-import { createPacer, SCALES } from "./pacer";
+import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
 import { createOver } from "./over";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createScatter } from "./scatter";
+import { slimUniforms } from "./slim";
 import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
 import { height } from "../world/dunes";
@@ -27,9 +29,10 @@ const LEVELS = [
   { side: 240, samples: 4, ratio: 2.5, pixels: 3.8e6 },
   { side: 240, samples: 4, ratio: 3, pixels: 6e6 },
 ] as const;
-/** A picture may take this long on the graphics card (ms) for a level to be chosen: two thirds of
- * what 60 a second allow, because a phone gets slower when it gets warm. */
-const ROOM = 10.5;
+/** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm:
+ * nothing else takes as long. Of the 16.7 that 60 a second allow this leaves room for most of what a
+ * phone loses when it gets warm, and in all other views for much more. */
+const ROOM = 13;
 /** The picture never gets coarser than this (real pixels per CSS pixel). */
 const LEAST = 0.8;
 
@@ -58,6 +61,12 @@ export interface StageNumbers {
   /** Processor time of the last `draw` (ms), and what a picture took on the graphics card at the start. */
   work: number;
   took: number;
+  /** What it took on each level that was tried then (0: not tried), looking at the storm. */
+  tried: [number, number, number, number];
+  /** The scene's light is held in half the memory (see slim.ts). */
+  slim: boolean;
+  /** How much had to be given up because this device drew nothing: 0 nothing, 1 what saves memory, 2 smooth edges too. */
+  plain: 0 | 1 | 2;
 }
 
 export type LandscapeStage = Stage & {
@@ -102,7 +111,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (const part of [sand, smoke, scatter]) (part as { setLevel?(l: number): void }).setLevel?.(level);
   };
   const lighting = createLighting(renderer, scene);
-  Object.assign(lighting.uniforms, stormUniforms); // before anything takes them over
+  Object.assign(lighting.uniforms, stormUniforms, slimUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   const sand = createSand(ground, detail, lighting.uniforms);
@@ -114,21 +123,22 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const origin = { x: 0, z: 0 };
   let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0 };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0 };
+  let plain: 0 | 1 | 2 = 0;
 
   /** Real pixels per CSS pixel at the full resolution of the level. */
   const ratio = (): number => {
     const l = LEVELS[level], r = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, l.ratio);
     return Math.min(r, Math.sqrt(l.pixels / Math.max(1, cssW * cssH)));
   };
-  const pacer = createPacer(() => ratio() * pacer.scale > LEAST);
+  const pacer = createPacer(() => ratio() * pacer.scale > LEAST, (frame) => blamed(frame, numbers.took));
 
   function fit(): void {
     const full = ratio(), now = Math.max(Math.min(full, LEAST), full * pacer.scale);
     renderer.setPixelRatio(full);
     renderer.setSize(cssW, cssH, false);
     const w = Math.max(2, Math.round(cssW * now)), h = Math.max(2, Math.round(cssH * now));
-    post.resize(w, h, canvas.width, canvas.height, LEVELS[level].samples);
+    post.resize(w, h, canvas.width, canvas.height, plain > 1 ? 0 : LEVELS[level].samples);
     numbers.scale = now / full; numbers.width = w; numbers.height = h; numbers.quality = level;
   }
 
@@ -161,7 +171,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       before = began;
       if (options.pace !== false && !warming && real < 0.5) {
         if (pacer.tick(real)) fit();
-        if (options.quality === undefined && level > 0 && pacer.spent && !pacer.trying && pacer.slowFor > 5) stage.setQuality((level - 1) as Quality);
+        if (options.quality === undefined && level > 0 && tooMuch(pacer)) {
+          const now = ratio() * pacer.scale;
+          level = (level - 1) as Quality;
+          setLevel();
+          pacer.restart(3, stepFor(now, ratio()));
+          fit();
+        }
       }
       renderer.info.reset();
       scene.updateMatrixWorld();
@@ -181,8 +197,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       sand.update(ground, camera, origin, height(x, z), t);
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
+      post.before();
       renderer.setRenderTarget(post.target);
       renderer.render(scene, camera);
+      post.after();
       lighting.after();
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
@@ -226,21 +244,63 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       renderer.dispose();
     },
   };
-  async function prepare(report: (share: number) => void): Promise<void> {
-    // The shaders first, side by side where the browser can, so that the loading screen keeps moving.
+  /** Begins to build all shaders that are not there yet, side by side where the browser can. */
+  const buildAll = (): Promise<unknown> => (async () => {
+    // What shines mirrors the sky: without it those shaders would be built now, and once more with the first picture.
+    lighting.update(stage.time);
     renderer.setRenderTarget(post.target);
-    try { await renderer.compileAsync(scene, camera); } catch { /* they are built with the first picture then */ }
+    const all: Promise<unknown>[] = [renderer.compileAsync(scene, camera), build(renderer, camera)];
     renderer.setRenderTarget(null);
-    try { await renderer.compileAsync(over.scene, camera); } catch { /* the same */ }
+    all.push(renderer.compileAsync(over.scene, camera));
+    await Promise.all(all);
+  })().catch(() => { /* they are built with the first picture then */ });
+
+  /** Whether the finished picture is one single colour, as it is when something in it does not work here. */
+  function blank(): boolean {
+    stage.draw(0, 0);
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = new Uint8Array(4);
+    renderer.setRenderTarget(null);
+    let least = 255, most = 0;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+      gl.readPixels(Math.floor((i + 0.5) / 6 * w), Math.floor((j + 0.5) / 6 * h), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      for (let c = 0; c < 3; c++) { least = Math.min(least, p[c]); most = Math.max(most, p[c]); }
+    }
+    return most - least < 5;
+  }
+  async function prepare(report: (share: number) => void): Promise<void> {
+    await buildAll();
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }
+    // Nobody could try this on every phone. If there is no picture, it is drawn in a plainer way.
+    while (plain < 2 && blank()) {
+      numbers.plain = plain = (plain + 1) as 1 | 2;
+      if (plain === 1) post.plain(); else fit();
+      numbers.slim = false;
+      await breathe();
+    }
+    // Now all that this moment does not show, into one point of the picture.
+    const { target } = post;
+    target.scissorTest = true; target.scissor.set(0, 0, 1, 1);
+    renderer.setRenderTarget(target); drawOnce(renderer, scene, camera);
+    target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height);
+    await breathe();
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.setRenderTarget(null);
+    drawOnce(renderer, over.scene, camera); drawOnce(renderer, overAll(), camera);
+    renderer.setScissorTest(false);
+    post.early(camera);
+    await breathe();
     if (options.quality !== undefined || options.pace === false) return;
 
-    // How long does a picture really take? Reading one pixel back waits for the graphics card.
+    // How long does a picture really take? Always looked at with the storm filling much of it, or the level
+    // would hang on which way a flight happens to begin.
+    const storm = lighting.uniforms.uStorm.value as Vector4, ahead = camera.quaternion.clone();
+    if (storm.w > 0) camera.quaternion.setFromEuler(new Euler(-0.06, Math.atan2(storm.x, storm.y) + 0.4, 0, "YXZ"));
+    // Reading one pixel back waits for the graphics card.
     const gl = renderer.getContext(), pixel = new Uint8Array(4);
     const wait = (): void => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
-    const measure = (): number => {
+    const measure = (): number => numbers.tried[level] = timed();
+    const timed = (): number => {
       stage.draw(0, 0); wait();
       const start = performance.now();
       stage.draw(0, 0); wait();
@@ -269,9 +329,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > ROOM && ratio() * SCALES[step] > LEAST) step++;
     pacer.restart(1.5, step);
     fit();
+    camera.quaternion.copy(ahead);
     stage.draw(0, 0); wait();
   }
 
   stage.resize(canvas.clientWidth || 300, canvas.clientHeight || 150);
+  // As soon as everybody has put their things into the scene: it goes on while the processor paints the rocks.
+  void Promise.resolve().then(buildAll);
   return stage;
 }

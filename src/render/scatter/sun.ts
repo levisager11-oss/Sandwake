@@ -2,6 +2,7 @@
 // stones themselves know what lies in shadow. The sand draws those shadows with its own light, so they
 // have the colour and the grain of all others. They are sharp at the foot of a stone and soft at its top.
 import { DepthTexture, DoubleSide, GLSL3, Matrix4, Mesh, NearestFilter, Camera, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type BufferGeometry, type IUniform, type WebGLRenderer } from "three";
+import { early } from "../early";
 import type { Heap } from "./ruins";
 
 const WIDE = 1024, TALL = 512;
@@ -55,6 +56,7 @@ export function createRuinSun(renderer: WebGLRenderer | null, geometry: BufferGe
   const scene = new Scene(), camera = new Camera(), mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
   scene.add(mesh); scene.matrixWorldAutoUpdate = false;
+  early(geometry, material);
   const X = new Vector3(), Y = new Vector3(), A = new Vector3(), drawn = new Vector3();
   let shown: Heap | null = null, age = 0, seed = NaN;
   return {

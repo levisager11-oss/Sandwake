@@ -42,7 +42,7 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
   const veil = createVeil(uniforms, own, volume, level), race = createRace(uniforms, level), group = new Group();
   veil.after = race.draw;
   const heading = { x: 0, z: -1 }, flash: Flash = { strong: 0, aside: 0, high: 0 };
-  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0 };
+  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0, most: 0, within: front.within };
   let gloom = 0, sun = 1;
 
   return {
@@ -75,7 +75,7 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
 
       own.uFrontAt.value = front.at; own.uClose.value = smooth(1300, 60, near); own.uNearly.value = 0.16 * smooth(190, 0, near); own.uRacing.value = smooth(10, -70, near);
       now.across = front.across; now.y = y; now.lead = own_; now.ahead = near; now.gone = storm.x * heading.x + storm.z * heading.z;
-      now.x = origin.x; now.z = origin.z; now.ex = x; now.ez = z; now.t = t;
+      now.x = origin.x; now.z = origin.z; now.ex = x; now.ez = z; now.t = t; now.most = front.most;
       veil.place(now);
       veil.active = near < FAR;
       race.update(heading, x, y, z, t, dt, smooth(-10, -80, near));

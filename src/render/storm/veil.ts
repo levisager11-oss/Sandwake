@@ -24,7 +24,7 @@ uniform sampler2D uDepth;
 uniform vec2 uSize, uNearFar; uniform vec3 uRayX, uRayY, uRayZ; // the view's directions in the storm's space
 uniform vec3 uFrom, uLampAt, uSunLight, uSky0, uSkyY; // the eye there; the light
 uniform vec4 uWay; // heading (x, z), and the direction along the wall
-uniform float uShaded, uShift, uPixel, uNight;
+uniform float uShaded, uShift, uPixel, uNight, uMost;
 uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uFine, uNearly, uRacing;
 uniform vec4 uFlash; // where lightning glows in the cloud, and how much
 layout(location = 0) out vec4 oLight;
@@ -90,6 +90,7 @@ void main() {
   if (limit < ${NEAR.toFixed(1)} || limit > 30000.0) limit = 60000.0;
   float end = min(limit * slant, ${(FAR + 500).toFixed(1)});
   if (d.y < 0.0) end = min(end, uFrom.y / -d.y); // no sand lies lower than zero
+  if (d.z > 0.0) end = min(end, max(uMost - uFrom.z, 0.0) / d.z); // and no dust farther ahead of the wall than this
   float shift = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShift);
 
   float t = 0.0, T = 1.0, first = -1.0, sum = 0.0, fastest = length(d.yz) * 1.15 + abs(d.x) * 0.6, c0 = dot(d, uLampAt);
@@ -227,6 +228,9 @@ export interface Clouding {
   gone: number;
   /** Where the scene's zero point is in the world. */
   x: number; z: number;
+  /** No dust hangs farther ahead of the straight line than this (m), and whether any of it can be in a
+   * view that looks away from the wall (see front.ts). */
+  most: number; within(lead: number, left: number, right: number): boolean;
   /** The eye in the world: a leap of it, or of the storm, ends what the veil remembers. */
   ex: number; ez: number;
   t: number;
@@ -249,14 +253,14 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
   const v3 = (): IUniform<Vector3> => ({ value: new Vector3() });
   const size = { value: [4, 4] }, rayX = v3(), rayY = v3(), rayZ = v3(), from = v3(), lampAt = v3(), bigAt = v3(), smallAt = v3(), tinyAt = v3(), raceAt = v3(), roll = { value: new Vector4() };
   const nearFar = { value: [0.4, 40000] }, way = { value: new Vector4() }, shift = { value: 0 }, pixel = { value: 0.01 }, depth = { value: null as Texture | null };
-  const then = { value: new Matrix4() }, keep = { value: 0 }, old = { value: null as Texture | null }, oldPlace = { value: null as Texture | null };
+  const most = { value: 0 }, then = { value: new Matrix4() }, keep = { value: 0 }, old = { value: null as Texture | null }, oldPlace = { value: null as Texture | null };
   const big = turned(0.52, 0.83, 0.37, BIG), small = turned(-0.71, 0.44, 1.13, SMALL);
   const steps = { value: 0 }, fine = { value: 0 };
   let newest = 0, lastFrame = -9;
-  const all = { ...uniforms, ...own, uVolume: { value: volume.texture }, uDepth: depth, uSize: size, uNearFar: nearFar, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uFrom: from, uLampAt: lampAt, uWay: way, uShift: shift, uPixel: pixel, uBig: { value: big }, uSmall: { value: small }, uBigAt: bigAt, uSmallAt: smallAt, uTinyAt: tinyAt, uRaceAt: raceAt, uRoll: roll, uSmallPoints: { value: SIDE / SMALL }, uSteps: steps, uFine: fine };
+  const all = { ...uniforms, ...own, uVolume: { value: volume.texture }, uDepth: depth, uSize: size, uNearFar: nearFar, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uFrom: from, uLampAt: lampAt, uWay: way, uShift: shift, uPixel: pixel, uBig: { value: big }, uSmall: { value: small }, uBigAt: bigAt, uSmallAt: smallAt, uTinyAt: tinyAt, uRaceAt: raceAt, uRoll: roll, uSmallPoints: { value: SIDE / SMALL }, uSteps: steps, uFine: fine, uMost: most };
   const march = fill(MARCH, all);
   const gather = fill(GATHER, { uNew: { value: fresh.textures[0] }, uNewPlace: { value: fresh.textures[1] }, uOld: old, uOldPlace: oldPlace, uSize: size, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uThen: then, uKeep: keep });
-  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading: { x: 0, z: -1 }, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0 };
+  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading: { x: 0, z: -1 }, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0, most: 0, within: () => true };
   const before = { gone: 0, x: 0, z: 0, ex: 0, ez: 0, view: new Matrix4(), hx: 0, hz: 0 };
   const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), corner = new Vector3(), view = new Matrix4(), frameOf = new Matrix4();
   const into = (v: Vector3, o: Vector3): Vector3 => { const h = now.heading; return o.set(-v.x * h.z + v.z * h.x, v.y, v.x * h.x + v.z * h.z); };
@@ -274,9 +278,15 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
       camera.matrixWorld.extractBasis(X, Y, Z);
       into(X, rayX.value).multiplyScalar(tall * camera.aspect); into(Y, rayY.value).multiplyScalar(tall); into(Z.negate(), rayZ.value);
       // Does any corner of the view look towards the storm? If not, there is nothing to draw.
-      let back = -1;
-      for (let i = 0; i < 4; i++) { corner.copy(rayZ.value).addScaledVector(rayX.value, i & 1 ? 1 : -1).addScaledVector(rayY.value, i & 2 ? 1 : -1).normalize(); back = Math.max(back, -corner.z); }
-      if (now.ahead > 400 && back < -0.45) { veil.active = false; return; }
+      // One that looks away from it may still see it at its sides, where the wall runs to the horizon.
+      let back = -1, left = 0, right = 0;
+      for (let i = 0; i < 4; i++) {
+        corner.copy(rayZ.value).addScaledVector(rayX.value, i & 1 ? 1 : -1).addScaledVector(rayY.value, i & 2 ? 1 : -1).normalize();
+        back = Math.max(back, -corner.z);
+        if (corner.z > 0) { right = Math.max(right, corner.x / corner.z); left = Math.max(left, -corner.x / corner.z); }
+      }
+      if ((now.ahead > 400 && back < -0.45) || (back < 0 && !now.within(now.lead, left, right))) { veil.active = false; return; }
+      most.value = now.most;
       const w = Math.max(8, Math.round(scene.width / veil.coarse)), h = Math.max(8, Math.round(scene.height / veil.coarse));
       let follows = frame === lastFrame + 1 && before.hx === now.heading.x && before.hz === now.heading.z && Math.abs(now.gone - before.gone) < 30 && Math.hypot(now.ex - before.ex, now.ez - before.ez) < 60;
       if (w !== fresh.width || h !== fresh.height) { fresh.setSize(w, h); kept[0].setSize(w, h); kept[1].setSize(w, h); follows = false; }

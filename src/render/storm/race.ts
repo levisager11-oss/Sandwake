@@ -1,6 +1,7 @@
 // Sand that races past the eye inside the storm: soft short streaks, drawn over the finished picture
 // because they fly right before the lens. They stretch along their way as a camera would see them.
 import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, Scene, Vector3, type IUniform, type PerspectiveCamera, type WebGLRenderer } from "three";
+import { early } from "../early";
 import { HEAD } from "../passes";
 import { FILM_GLSL } from "../post";
 
@@ -58,6 +59,7 @@ export function createRace(uniforms: Record<string, IUniform>, level: 0 | 1 | 2 
   const mesh = new Mesh(g, material), scene = new Scene(), last = new Vector3(NaN), speed = new Vector3(), blown = new Vector3();
   mesh.frustumCulled = false;
   scene.add(mesh);
+  early(g, material, true);
   const cut = (v: number): number => ((v % BOX) + BOX) % BOX;
   return {
     update(heading, x, y, z, t, dt, much) {

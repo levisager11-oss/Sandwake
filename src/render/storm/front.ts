@@ -12,6 +12,8 @@ export const PLACES = 1024, APART = 26;
 export const WIDE = PLACES * APART, FAR = 12500;
 /** How far the storm's top runs back from its edge (m). */
 export const CROWN = 330;
+/** Over these heights above the sand it is set free from the rules and billows (m). */
+export const LOOSE = [30, 330] as const;
 
 /** How far the wall hangs back at a height, as in world/storm.ts. */
 export const back = (y: number): number => 90 * (Math.max(0, y) / 420) ** 1.5;
@@ -62,6 +64,23 @@ export function outward(across: number, y: number, ground: number, t: number): n
   return own.lean * h * h + own.belly * Math.exp(-u * u) * smooth(40, 200, y - ground);
 }
 
+/**
+ * How far ahead of the wall's own line any dust can hang at a place with this shape (m). The same sums as
+ * "before", "outward" and "reach" in cloud.glsl.ts, looked at from the sand up to where the view ends.
+ */
+export function dusty(w: Shape, ground: number): number {
+  let most = -1e4;
+  for (let y = 0; y <= 2700; y += 90) {
+    const over = y - ground, h = y / w.top, low = Math.min(h, 1.15), u = (over - w.at) / 170, r = Math.sqrt(y / 420), h5 = h ** 5;
+    const out = w.lean * low * low + w.belly * Math.exp(-u * u) * smooth(40, 200, over), g = 0.3214 * r - 2 * w.lean * Math.min(h, 1) / w.top + CROWN * 6 * h5 / w.top;
+    const reach = 75 + 175 * smooth(LOOSE[0], LOOSE[1], over) + 90 * (1 - smooth(50, 110, over));
+    most = Math.max(most, reach * Math.sqrt(1 + g * g) + out - 90 * r * r * r - CROWN * h5 * h);
+  }
+  return most;
+}
+/** What may be missed between the heights looked at, between two places and until the next look (m). */
+const SPARE = 40;
+
 export interface Front {
   /**
    * Per place, first row: metres the front runs ahead of the straight line, how it slants along the wall,
@@ -72,7 +91,14 @@ export interface Front {
   across: number;
   /** The same as a place in the texture (0 to 1). */
   at: number;
+  /** No dust is farther ahead of the straight line than this (m), anywhere along the strip. */
+  most: number;
   update(storm: Storm, x: number, z: number, t: number): void;
+  /**
+   * Whether any dust can be in a view that starts `lead` metres ahead of the straight line and looks away
+   * from the wall. For each metre ahead it opens by `left` and `right` metres along the wall.
+   */
+  within(lead: number, left: number, right: number): boolean;
 }
 
 export function createFront(): Front {
@@ -80,11 +106,11 @@ export function createFront(): Front {
   texture.minFilter = texture.magFilter = LinearFilter;
   texture.wrapS = RepeatWrapping;
   /** Which place of the wall each number was worked out for. */
-  const held = new Float64Array(PLACES).fill(NaN), ground = new Float32Array(PLACES);
+  const held = new Float64Array(PLACES).fill(NaN), ground = new Float32Array(PLACES), runs = new Float32Array(PLACES), stands = new Float32Array(PLACES);
   const now: Shape = { top: 0, lean: 0, belly: 0, at: 0 };
-  let turn = 0, heading = NaN, last = 0;
+  let turn = 0, heading = NaN, last = 0, line = 0;
   const front: Front = {
-    texture, across: 0, at: 0,
+    texture, across: 0, at: 0, most: 0,
     update(storm, x, z, t) {
       const sh = Math.sin(storm.heading), ch = Math.cos(storm.heading), across = (x - storm.x) * ch + (z - storm.z) * sh;
       if (storm.heading !== heading || Math.abs(across - front.across) > WIDE / 4 || Math.abs(t - last) > 0.5) held.fill(NaN); // another storm
@@ -104,6 +130,8 @@ export function createFront(): Front {
           ground[j] = sum / 5;
         }
         shape(a, t, now);
+        runs[j] = b;
+        if (fresh || (k & 15) === (turn & 15)) stands[j] = dusty(now, ground[j]) + SPARE;
         const m = (j + PLACES) * 4, side = -before(storm, storm.x + ch * (a + 40), 0, storm.z + sh * (a + 40), t);
         data[j * 4] = half(b); data[j * 4 + 1] = half((side - b) / 40); data[j * 4 + 2] = half(ground[j]);
         data[j * 4 + 3] = half(0.5 + 0.5 * noise(a / 420, t / 30, 93));
@@ -112,6 +140,18 @@ export function createFront(): Front {
       turn++;
       front.at = ((across / APART + 0.5) / PLACES) % 1;
       texture.needsUpdate = true;
+      // (High up the shader reads the wall's line a little farther along: so the farthest of it counts for all.)
+      let ahead = -1e4, out = -1e4;
+      for (let j = 0; j < PLACES; j++) { if (runs[j] > ahead) ahead = runs[j]; if (stands[j] > out) out = stands[j]; }
+      line = ahead; front.most = ahead + out;
+    },
+    within(lead, left, right) {
+      for (let j = 0; j < PLACES; j++) {
+        const along = held[j] * APART - front.across, open = along > 0 ? right : left, off = Math.max(0, Math.abs(along) - APART);
+        if (off > FAR + 600 || line + stands[j] < lead) continue;
+        if (off <= (line + stands[j] - lead) * open || off === 0) return true;
+      }
+      return false;
     },
   };
   return front;

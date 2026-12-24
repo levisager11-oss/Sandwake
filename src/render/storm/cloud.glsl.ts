@@ -1,13 +1,13 @@
 // The cloud itself: how thick the dust is at a place, and how light gets through it. Everything here
 // happens in the storm's own space: metres along the wall (from the eye), height, metres ahead.
-import { CROWN, WIDE } from "./front";
+import { CROWN, LOOSE, WIDE } from "./front";
 
 /** How thick the dust is where it is thickest (per metre): one sees about thirty metres. */
 export const THICK = 1 / 30;
 /** Mean of each channel of the volume, as measured: what stands out of the wall and what is missing are equal. */
 export const MEAN = [0.629, 0.572, 0.572] as const;
 /** How far the large, middle and small lumps stand out (m): near the sand, and high up. */
-export const STAND = { low: [40, 24, 10], high: [240, 135, 52], from: 30, to: 330 } as const;
+export const STAND = { low: [40, 24, 10], high: [240, 135, 52], from: LOOSE[0], to: LOOSE[1] } as const;
 
 const list = (v: readonly number[]): string => "vec3(" + v.map((x) => x.toFixed(4)).join(", ") + ")";
 

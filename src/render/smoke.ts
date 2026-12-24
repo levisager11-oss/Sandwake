@@ -116,6 +116,8 @@ void main() {
   float far = clamp(vRead.z, 0.0, 1.0), out_ = 1.0 - far;
   float body = thread * 0.42 + cloud * 0.95 - 0.19;
   float a = vColour.a * smoothstep(0.0, 0.03, far) * out_ * out_ * smoothstep(0.12 + 0.35 * far, 0.62 + 0.30 * far, body);
+  // Most of a sheet is as good as nothing, and mixing that in would take time and round the sand below once more.
+  if (a < 0.003) discard;
   oColour = vec4(vColour.rgb * a, a);
 }
 `;
