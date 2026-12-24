@@ -400,3 +400,62 @@ the next wall rises behind, a little faster than the last.
 3. Ropes, the storm rolling over one, the calm, the next storm.
 4. The stranded giant and caves with a lamp; hiding from a raider.
 
+
+## Step 6 in detail: the way to 1.0
+
+Asked and answered on 24 December. "Owner" marks the answers, the rest are calls.
+
+**What it is for:** the game is there; now one has to find into it, come back tomorrow, and meet others in it without ever being online together.
+What would spoil it: menus, a school that lectures, a daily run one has to study, marks all over the desert.
+
+**The title** stays what it is: the aircraft in the light, one tap and one flies. Under the name four words in thin letters: *Journey*, *Today*, *School*,
+*Free flight*. Whoever opens Sandwake for the very first time is asked one thing (owner: let them choose): *Learn to fly* or *Fly right away*.
+
+**Flying school** (owner: follow the teacher). An old courier in a much-mended Heron flies ahead and one does as it does. Six lessons of 30 to 60
+seconds, one short line each: beating and gliding; leaning round rocks; folding, diving and what the speed gives back; warm air without a beat; landing on
+a haven's table; the edge of the storm, then down into the sand and four ropes. The teacher waits for whoever falls behind and never scolds. A lesson is done
+when one has stayed with it. Each can be taken alone and again. No points, no raiders, nobody dies: after a crash one is behind the teacher again.
+
+**The daily run** (owner: until one crashes, three tries, the day decides the aircraft). From 00:00 UTC on everybody has the same start, hour, storm, offers,
+raiders and aircraft, also one that is not earned yet. The best of three counts and goes on the list. A try is used up with its first haven or its crash, so
+a false start in the first half minute is given back. After three one can fly the day again, without it counting.
+
+**Crash sites** (owner: land and salvage). Where others came down today in the daily run their aircraft lies as a wreck, with the Toki name on a stamped
+plate. One can land there and take one thing: a bundle of parts or the cargo it carried. At most a dozen on a leg, never at a haven's table, chosen so that they are spread out.
+A tiny server of its own keeps them (Cloudflare, like the rooms of Coastr): day, place, aircraft, leg, name; nothing else, and all of it is deleted after a day. Without
+a connection there are none, and the game says nothing about it.
+*To know:* the server cannot check a name. It lets through letters and digits only, at most 20, and few from one address; still somebody with bad intent
+could send a wrong one. Toki's privacy text needs one sentence about it; the owner gets it written out.
+
+**Free flight** (owner: photo mode, storm on or off, places on the map; no flock). One chooses the aircraft, the hour, one of the eight starts and whether there is a storm;
+it plays along but never ends the flight. A map shows havens, caves, the giant and couriers within some twenty kilometres; tapping one sets it as the goal. Photo
+mode stops time: the camera moves freely, the hour can be turned, the picture is saved without anything written on it.
+
+**Sails** (owner: earned by deeds). Three for each aircraft, twelve in all, painted by the game itself: patterns of our own world (storm spiral, feathers, haven
+signs), never a flag. Chosen on the title below the aircraft. Each for one deed that suits it, told in a few words as long as it is not done.
+
+**Deeds on Toki** (owner: a mix). Twenty: ten moments and finds (first haven, the drawings in a cave, the cabin of the giant, a storm that rolled over one, a raider that
+gave up, a stranger's cargo brought home, a flight through the gap of the giant, a night landed, mended in the last light, a rare part), ten of skill (third, fifth and
+eighth haven, 5,000 and 15,000 points, three soft landings in a row, a leg without a beat in warm air, all six lessons, three days of the daily run, all twelve sails). Five of them say
+only a hint until they are done.
+
+**Lists** (owner): best journey; today (Toki's list that starts anew each day); farthest, by havens reached.
+
+**Music** (owner: two more pieces, about 3,000 credits): one for the golden calm after the storm, one for the title and the nights. Same voice as the two there are.
+
+**Toki:** `toki.json` in both languages, a cover and five pictures out of the real game, the publishing workflow as in the owner's other games. All of it lies on the branch;
+nothing goes to `main` before the owner has said that this is 1.0.
+
+### Approaches
+
+1. **All modes are the one flight there is, with other rules (chosen).** A mode is a small table: where, when, which aircraft, what ends it, what counts. School, day and free
+   flight reuse course, storm, places and havens, and everything learned about smoothness stays true.
+2. *A game of its own for each mode:* freer, but four times the faults.
+3. For crash sites: *Toki's own sharing of creations* instead of a server. It would need nothing new, but every crash would lie as an entry in the game's gallery and stay there.
+
+### Order, each with a link
+
+1. The title with its four ways, and the flying school.
+2. The daily run with its three tries, and the crash sites (first with made-up ones; the server is put up only after the owner's yes).
+3. Free flight with map and photo mode.
+4. Sails, deeds, lists, music, everything for Toki. Then the whole game is played through and checked once more: that is the candidate for 1.0.
