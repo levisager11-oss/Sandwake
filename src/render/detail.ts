@@ -4,6 +4,7 @@
 //
 // Both are sums of waves that fit the tile exactly, so there is no seam. Waves of nearly the same
 // length and direction run together and apart again, which gives the forks that real ripples have.
+import { TURN_GLSL } from "./sure.glsl";
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { drawInto, fill } from "./passes";
 
@@ -15,7 +16,7 @@ const WAVES = 46;
 /** Width of the tile of small cracks (m). */
 export const CLAY = 15;
 
-const COMMON = /* glsl */`
+const COMMON = /* glsl */`${TURN_GLSL}
 out vec4 oOut;
 float rnd(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 float cell(ivec2 p) {
@@ -74,7 +75,7 @@ float stones(vec2 p) {
 }
 float ripple(ivec2 p) {
   vec2 f = texelFetch(uWave, p & ${FINE_SIZE - 1}, 0).xy;
-  float t = fract(atan(f.y, f.x) / 6.2831853), full = smoothstep(0.05, 0.75, length(f));
+  float t = fract(turnOf(f) / 6.2831853), full = smoothstep(0.05, 0.75, length(f));
   // Like a little dune: a long rounded back that ends in an edge, and a short steep front.
   float u = t / 0.70, v = (t - 0.70) / 0.30;
   return (t < 0.70 ? u * u * (1.9 - 0.9 * u) : (1.0 - v) * (1.0 - v) * (1.0 + 0.6 * v)) * full;

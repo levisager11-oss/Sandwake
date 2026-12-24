@@ -1,5 +1,6 @@
 // What the air and a lens add to the light: rays that come past dunes, wings and clouds, and the
 // glare of the sun. Worked out very small: it is soft anyway.
+import { BROKEN_GLSL } from "./sure.glsl";
 import { HalfFloatType, LinearFilter, RGBAFormat, Vector3, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import { drawInto, fill } from "./passes";
 
@@ -19,13 +20,14 @@ export interface Mood {
 const MASK = /* glsl */`
 uniform sampler2D uPicture, uDepth, uVeil; uniform vec2 uTexel, uSunAt; uniform float uVeiled, uWide;
 out vec4 oOut;
-void main() {
+${BROKEN_GLSL}void main() {
   vec2 p = gl_FragCoord.xy * uTexel, off = (p - uSunAt) * vec2(uWide, 1.0);
   float near = 1.0 / (1.0 + 14.0 * dot(off, off)), open = 0.0;
   // Four looks at the depth, or thin wings would flicker in the rays.
   for (int i = 0; i < 4; i++) open += step(0.99999, textureLod(uDepth, p + (vec2(float(i & 1), float(i >> 1)) - 0.5) * uTexel * 0.6, 0.0).r) * 0.25;
   if (uVeiled > 0.0) open *= textureLod(uVeil, p, 0.0).a;
-  vec3 c = min(textureLod(uPicture, p, 0.0).rgb, 6.0);
+  vec3 c = textureLod(uPicture, p, 0.0).rgb;
+  c = broken(c) ? vec3(0.0) : min(c, 6.0); // (one such point would spoil every ray)
   oOut = vec4(c * open * near * near, open * near);
 }
 `;

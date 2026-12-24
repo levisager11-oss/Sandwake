@@ -1,5 +1,6 @@
 // From the light in the scene to the picture on the screen: a faint glow round what is really
 // bright, one film curve, and a little noise so that the wide smooth sky shows no bands.
+import { BROKEN_GLSL } from "./sure.glsl";
 import { Color, DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { Light, Veil } from "./api";
 import { createLens, type Mood } from "./lens";
@@ -9,8 +10,9 @@ import { BELOW_GLSL, SLIM, slimUniforms, trySlim } from "./slim";
 const DOWN = /* glsl */`
 uniform sampler2D uFrom, uVeil; uniform vec2 uTexel; uniform float uFirst, uVeiled;
 out vec4 oOut;
-vec3 read(vec2 p) {
-  vec3 c = min(textureLod(uFrom, p, 0.0).rgb, 40.0);
+${BROKEN_GLSL}vec3 read(vec2 p) {
+  vec3 c = textureLod(uFrom, p, 0.0).rgb;
+  c = broken(c) ? vec3(0.0) : min(c, 40.0);
   if (uFirst > 0.0) {
     if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = c * min(1.0, 1.6 / (max(1.0 - v.a, 0.01) * max(max(c.r, max(c.g, c.b)), 1e-4))) * v.a + v.rgb; }
     // Only what is far brighter than sunlit sand glows.
@@ -70,7 +72,18 @@ uniform vec4 uMood;    // rushing, heat, dust, seconds
 uniform float uTall;   // half the height of the view, one metre away
 flat in float vFree;
 out vec4 oOut;
-${FILM_GLSL}${BELOW_GLSL}vec3 scene(vec2 p) { vec3 c = textureLod(uPicture, p, 0.0).rgb; return c + below(c) * uRaise; }
+${FILM_GLSL}${BELOW_GLSL}${BROKEN_GLSL}bool hole(vec3 c) { return broken(c) || max(c.r, max(c.g, c.b)) <= 0.0; }
+vec3 scene(vec2 p) {
+  vec3 c = textureLod(uPicture, p, 0.0).rgb;
+  // Should a shader ever fail at a point, it takes the colour of the next sound one: black is what nobody forgives.
+  // (Some cards write a nought for it. Nothing real is that black: there is always air before it.)
+  if (hole(c)) {
+    vec2 e = 1.0 / vec2(textureSize(uPicture, 0));
+    for (int i = 0; i < 24 && hole(c); i++) { float a = float(i) * 2.4, r = 1.5 + float(i) * 0.75; c = textureLod(uPicture, p + vec2(cos(a), sin(a)) * r * e, 0.0).rgb; }
+    if (broken(c)) c = vec3(0.0);
+  }
+  return c + below(c) * uRaise;
+}
 /** Metres along the view for a value of the depth buffer. */
 float metres(float d) { return uNearFar.x * uNearFar.y / (uNearFar.y - d * (uNearFar.y - uNearFar.x)); }
 // The coarse veil for something that is z metres away, at full size. The veil knows where along each

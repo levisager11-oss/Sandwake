@@ -1,4 +1,5 @@
 // How stones, shrubs, dead trees and ruins are drawn. Each is lit as the sand round it is.
+import { TURN_GLSL } from "../sure.glsl";
 import { LIT_GLSL, PLACE_GLSL } from "./lit.glsl";
 import { RUIN_SUN_GLSL } from "./sun";
 
@@ -61,7 +62,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
-export const FRAGMENT = LIT_GLSL + /* glsl */`
+export const FRAGMENT = LIT_GLSL + /* glsl */`${TURN_GLSL}
 in vec3 vPos; in vec3 vNormal; in vec2 vLit; in vec4 vMore;
 uniform vec2 uOrigin;
 out vec4 oColour;
@@ -86,7 +87,7 @@ void main() {
   // Thin twigs grow faint in the distance: what is left of them must still cover as much.
   float far = clamp(log2(max(length(dFdx(vRead)), length(dFdy(vRead))) * 200.0), 0.0, 4.0);
   // (Its outline is uneven, and every shrub has its own.)
-  float turn = atan(at.y, at.x), rim = 0.86 + 0.10 * sin(turn * 5.0 + vMore.y * 40.0) + 0.07 * sin(turn * 11.0 + vMore.y * 90.0);
+  float turn = turnOf(at), rim = 0.86 + 0.10 * sin(turn * 5.0 + vMore.y * 40.0) + 0.07 * sin(turn * 11.0 + vMore.y * 90.0);
   float alpha = twig.a * (1.0 - smoothstep(rim - 0.24, rim, length(at))) * (1.0 + 0.24 * far);
   alpha = clamp(alpha + (dither(gl_FragCoord.xy) - 0.5) * 0.20, 0.0, 1.0);
   if (alpha < 0.14) discard;

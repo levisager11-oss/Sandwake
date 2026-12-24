@@ -1,4 +1,5 @@
 // Draws all rocks of one sheet of forms in a single call: a patch of 8 by 8 quads, many times.
+import { TURN_GLSL } from "../sure.glsl";
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type IUniform, type Texture } from "three";
 import { KINDS, LEVELS, PATCH, ROWS, SPAN, type Sheet } from "./forms";
 import { LIT_GLSL } from "./lit.glsl";
@@ -43,7 +44,7 @@ void main() {
   vPos = p;
   vRel.xy = p.xz - s0.xy;
   // The line where blown sand begins, and other rock that stands close by and takes some of the sky.
-  float round = atan(vRel.y, vRel.x) / 6.283185307, off = length(vRel.xy);
+  float round = turnOf(vRel.xy) / 6.283185307, off = length(vRel.xy);
   vec4 foot = footAt(slot, round, 0), by = footAt(slot, round, 1);
   off -= length(foot.xy);
   vAt = vec4(g / vec2(uColumns, ${ROWS}.0), f.y, p.y - by.x - ramp(foot, min(off, 0.0)));
@@ -55,13 +56,13 @@ void main() {
   float det = m.x * m.w - m.y * m.z;
   vec2 ray = vec2(m.w * uLamp.x - m.y * uLamp.z, m.x * uLamp.z - m.z * uLamp.x) / det;
   float flatly = max(length(ray), 1e-6), rise = uLamp.y / s0.w / flatly;
-  vRay = vec4(atan(ray.y, ray.x), clamp((rise - kind.y) / (kind.z - kind.y), 0.0, 1.35), s2.w, float(slot));
+  vRay = vec4(turnOf(ray), clamp((rise - kind.y) / (kind.z - kind.y), 0.0, 1.35), s2.w, float(slot));
   vOwn = stand(slot, 4);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
 
-const FRAGMENT = LIT_GLSL + OTHERS_GLSL + /* glsl */`
+const FRAGMENT = LIT_GLSL + OTHERS_GLSL + /* glsl */`${TURN_GLSL}
 precision highp sampler2DArray;
 uniform sampler2DArray uSkin, uWindow, uSkins;
 uniform int uLevel;
@@ -136,7 +137,7 @@ void main() {
   if (head) {
     // The landing table: worn stone, a wide ring of lime laid into it, a dark heart to aim for, and
     // twelve short strokes at the rim. Sand has blown over it from one side.
-    float r = length(vRel.xy), turn = atan(vRel.y, vRel.x) / 6.283185307 * 12.0;
+    float r = length(vRel.xy), turn = turnOf(vRel.xy) / 6.283185307 * 12.0;
     vec4 T = texture(uSkins, vec3(vRel.xy / 31.0, ${STONE}.0)), t = texture(uSkins, vec3(vRel.xy / 4.7 + 0.3, ${GRAIN}.0));
     float wear = (T.a - 0.5) * 1.8 + (t.a - 0.5) * 1.1 + (T.b - 0.74) * 0.8, soft = 0.08 + dist * 0.0012;
     float ring = smoothstep(-soft, soft, 1.25 - abs(r - 21.0)), rim = smoothstep(-soft, soft, 0.16 - abs(r - 23.2)) + smoothstep(-soft, soft, 0.16 - abs(r - 18.8));

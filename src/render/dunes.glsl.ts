@@ -5,11 +5,13 @@
 // if the picture only knew the slope every half metre, edges would look frayed. With the distance
 // to the edge and the slopes on both sides of it, every pixel lands on the right side.
 
+import { TURN_GLSL } from "./sure.glsl";
+
 /** cos and sin of an angle in degrees, as a vec2 in shader language. */
 const dir = (deg: number) => `vec2(${Math.cos(deg * Math.PI / 180).toFixed(9)}, ${Math.sin(deg * Math.PI / 180).toFixed(9)})`;
 
 /** Needs `uPoint`, the metres between two points of the picture's data. */
-export const DUNES = /* glsl */`
+export const DUNES = /* glsl */`${TURN_GLSL}
 const vec2 WIND = ${dir(28)};
 const float REPOSE = 0.61;
 
@@ -156,7 +158,7 @@ float sand(vec2 w, int which, int side, float fine, float middling, out Crest cr
       float w0 = halfway * 1.05, wide = SPLIT * 0.43 - w0;
       float win = 1.0 - ramp(w0, SPLIT * 0.43, r);
       float turn = ((h >> 24 & 1u) == 1u ? 1.0 : -1.0) / 6.283185307179586;
-      float a = (atan(y, -x1) - atan(y, -x2)) * turn;
+      float a = (turnOf(vec2(-x1, y)) - turnOf(vec2(-x2, y))) * turn;
       p += a * win;
       float q1 = 1.0 / (x1 * x1 + y * y + 360.0), q2 = 1.0 / (x2 * x2 + y * y + 360.0);
       float t = (r - w0) / wide;

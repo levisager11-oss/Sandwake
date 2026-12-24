@@ -1,5 +1,6 @@
 // The people of a haven: small robed figures who stand about, walk a few steps, look up at whoever
 // comes flying, and wave. One form for all, moved by the graphics card.
+import { TURN_GLSL } from "../sure.glsl";
 import { AddEquation, BufferGeometry, CustomBlending, DynamicDrawUsage, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, MaxEquation, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from "three";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { TIMBER } from "../rocks/skins";
@@ -38,7 +39,7 @@ function figure(): BufferGeometry {
   return g;
 }
 
-const MOVE = PLACE_GLSL + /* glsl */`
+const MOVE = PLACE_GLSL + /* glsl */`${TURN_GLSL}
 uniform vec4 uGuest;  // where the aircraft is, in the haven's own space, and how much it is noticed
 uniform vec2 uGreet;  // seconds since it came close, and since it landed (less than 0: it has not)
 in vec3 aAt, aNormal; in vec2 aPart;
@@ -53,13 +54,13 @@ void figure(out vec3 p, out vec3 n, out vec3 at, float still) {
     vec2 way = aWay.xy - at.xz; float far = length(way), go = far / 0.95, rest = 3.0 + 5.0 * dice, all = 2.0 * (go + rest), c = mod(t, all);
     float k = c < go ? c / go : c < go + rest ? 1.0 : c < 2.0 * go + rest ? 1.0 - (c - go - rest) / go : 0.0, back_ = step(go + rest, c);
     walk = step(0.001, k) * step(k, 0.999) ;
-    at.xz += way * k; float ahead = atan(way.x, way.y);
+    at.xz += way * k; float ahead = turnOf(way.yx);
     // They turn round while they rest.
     turn = ahead + 3.14159 * (c < go + rest ? smoothstep(go + rest - 1.2, go + rest, c) : 1.0 + smoothstep(all - 1.2, all, c));
   }
-  vec3 to = uGuest.xyz - at; float side = atan(to.x, to.z) - turn; side -= 6.28318 * floor(side / 6.28318 + 0.5);
+  vec3 to = uGuest.xyz - at; float side = turnOf(to.zx) - turn; side -= 6.28318 * floor(side / 6.28318 + 0.5);
   float notice = uGuest.w * (does == ${STARES}.0 ? smoothstep(1.0 + dice * 2.0, 6.0 + dice * 3.0, uGreet.y) : smoothstep(dice * 1.5, dice * 1.5 + 1.0, uGreet.x)) * (1.0 - walk);
-  float up = atan(to.y, length(to.xz));
+  float up = turnOf(vec2(length(to.xz), to.y));
   // Breathing, a shift of weight from one foot to the other.
   float idle = does == ${STARES}.0 ? 0.0 : sin(t * 0.7) * 0.5 + 0.5 * sin(t * 0.31 + 2.0);
   float body = side * notice * (does == ${SITS}.0 ? 0.25 : 0.72), sit = does == ${SITS}.0 ? 1.0 : 0.0;
@@ -86,7 +87,7 @@ void figure(out vec3 p, out vec3 n, out vec3 at, float still) {
   vec2 wind = spin(uTurn.zw, turn + body);
   float loose = aPart.x < ${ROBE}.5 ? 0.05 * (1.0 - smoothstep(0.0, 0.9, aAt.y)) : aPart.x > ${TAIL - 0.5} && aPart.x < ${TAIL}.5 ? 0.13 * aPart.y * aPart.y : 0.0;
   p.xz += wind * loose * (1.0 + 0.8 * sin(t * 3.1 + aAt.y * 5.0 + aAt.x * 3.0));
-  if (aPart.x < ${ROBE}.5) { p.z += walk * 0.10 * sin(t * 5.6 + (aAt.x > 0.0 ? 3.14 : 0.0)) * (1.0 - smoothstep(0.1, 0.7, aAt.y)); n.xz += 0.35 * vec2(cos(atan(aAt.z, aAt.x) * 5.0 + dice * 9.0)) * (1.0 - smoothstep(0.5, 1.2, aAt.y)) * vec2(-aNormal.z, aNormal.x); }
+  if (aPart.x < ${ROBE}.5) { p.z += walk * 0.10 * sin(t * 5.6 + (aAt.x > 0.0 ? 3.14 : 0.0)) * (1.0 - smoothstep(0.1, 0.7, aAt.y)); n.xz += 0.35 * vec2(cos(turnOf(aAt.xz) * 5.0 + dice * 9.0)) * (1.0 - smoothstep(0.5, 1.2, aAt.y)) * vec2(-aNormal.z, aNormal.x); }
   p.x += 0.03 * idle * smoothstep(0.3, 1.4, aAt.y); p.y += walk * 0.025 * abs(sin(t * 5.6));
   p *= aHow.x;
   p.xz = spin(p.xz, turn + body); n.xz = spin(n.xz, turn + body);
@@ -110,7 +111,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(nearer(vPos, uEye, 0.02), 1.0);
 }
 `;
-const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`
+const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`${TURN_GLSL}
 precision highp sampler2DArray;
 uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uCold;
 in vec3 vPos, vNormal, vOwn; flat in vec4 vWho; in vec2 vPart;
@@ -137,7 +138,7 @@ void main() {
   colour *= 0.65 + 0.7 * g.a;
   float open = (0.40 + 0.60 * smoothstep(0.0, 1.5, vOwn.y)) * 0.85;
   // Folds, and shade where the cloak hangs over the robe.
-  N = normalize(N + vec3(N.z, 0.0, -N.x) * 0.45 * sin(atan(vOwn.z, vOwn.x) * 9.0 + vOwn.y * 2.0 + vWho.x * 30.0) * (head ? 0.4 : 1.0));
+  N = normalize(N + vec3(N.z, 0.0, -N.x) * 0.45 * sin(turnOf(vOwn.xz) * 9.0 + vOwn.y * 2.0 + vWho.x * 30.0) * (head ? 0.4 : 1.0));
   if (vPart.x > ${TAIL - 0.5} && !gl_FrontFacing) open *= 0.4;
   colour *= uSunLight * sunny * (rough(N, V) + 0.10) + around(N, open) + uLit.rgb * uLit.w * vWho.z * 1.6;
   oColour = vec4(through(colour, vPos, V, dist), 1.0);

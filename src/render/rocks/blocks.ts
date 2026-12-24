@@ -59,7 +59,7 @@ void main() {
   float rise = clamp((uLamp.y / s0.w / max(length(ray), 1e-6) - uKind.x) / (uKind.y - uKind.x), 0.0, 1.35);
   vec4 w = (textureLod(uWindow, vec3(aHow.zw, stand(slot, 2).z), 0.0) * 2.0 - 1.0) * ${SPAN.toFixed(5)};
   vec2 free = mix(w.xy, w.zw, rise);
-  float to = atan(ray.y, ray.x) - aHow.z * 6.283185307; to -= 6.283185307 * floor(to / 6.283185307 + 0.5);
+  float to = turnOf(ray) - aHow.z * 6.283185307; to -= 6.283185307 * floor(to / 6.283185307 + 0.5);
   vSun = vec2(smoothstep(-0.05, 0.05, to - free.x) * smoothstep(-0.05, 0.05, free.y - to) * smoothstep(-9.0, 9.0, aAt.y - s3.x) * smoothstep(-0.02, 0.06, dot(normalize(vec3(-aLie.x, 1.0, -aLie.y)), uLamp)) * others(aAt.xz, aAt.y, stand(slot, 4), aHow.x), fract(aHow.y * 5.7));
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }

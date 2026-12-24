@@ -5,6 +5,7 @@
 // sides, and then the outline of any rock towards any light is only looked up. The outlines go to
 // the graphics card as a small table, where `ground.ts` asks for each place of the sand how high
 // the rock stands before the light, as it does with the dunes.
+import { TURN_GLSL } from "./sure.glsl";
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
 import { CELL, formOf, islandIn, moundOf, rampsKnown, rampsOf, ROUND as ROUNDS, spinOf, widest, type Island, type Rock, type Wreck } from "../world/rocks";
 import { reachIn, shapeOf, type RockKind } from "../world/rockforms";
@@ -86,7 +87,7 @@ float under(sampler2D table, vec2 p, float h) {
 /** Cosines of the angles between the two sets of directions. */
 const TURNED = Float32Array.from({ length: 192 }, (_, i) => Math.cos(i / 96 * Math.PI));
 /** Sand that the wind has blown up against rock and into wrecks: part of the ground itself. */
-export const HEAPS_GLSL = /* glsl */`
+export const HEAPS_GLSL = /* glsl */`${TURN_GLSL}
 uniform sampler2D uHeaps;
 // How high it lies over the open sand.
 float heaped(vec2 p) {
@@ -100,7 +101,7 @@ float heaped(vec2 p) {
       vec2 d = p - vec2(texelFetch(uHeaps, ivec2(0, k), 0).w, texelFetch(uHeaps, ivec2(1, k), 0).w);
       float far = length(d);
       if (far > texelFetch(uHeaps, ivec2(2, k), 0).w) continue;
-      float a = (atan(d.y, d.x) / 6.283185307 + 1.0) * ${ROUNDS}.0; int i = int(a);
+      float a = (turnOf(d) / 6.283185307 + 1.0) * ${ROUNDS}.0; int i = int(a);
       // The foot of the wall, how high the sand lies there, how far it runs out (the same as world/rocks.ts).
       vec3 r = mix(texelFetch(uHeaps, ivec2(i % ${ROUNDS}, k), 0).xyz, texelFetch(uHeaps, ivec2((i + 1) % ${ROUNDS}, k), 0).xyz, a - float(i));
       float t = max(1.0 - (far - r.x) / r.z, 0.0), x = 1.0 - min(far * far / (r.z * r.z), 1.0);

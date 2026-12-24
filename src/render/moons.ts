@@ -1,11 +1,12 @@
 // The faces of the two moons, painted once at the start. Side by side in one texture: how the
 // ground leans (red, green), how light it is (blue), and where a disc ends (alpha).
+import { TURN_GLSL } from "./sure.glsl";
 import { ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { drawInto, fill } from "./passes";
 
 const SIZE = 512;
 
-const FACE = /* glsl */`
+const FACE = /* glsl */`${TURN_GLSL}
 out vec4 oOut;
 float rnd(float n) { return fract(sin(n * 12.9898 + 4.1414) * 43758.5453); }
 vec3 ball(float n) {
@@ -43,7 +44,7 @@ vec2 ground(vec3 p, bool red) {
     g.x += deep * (bowl + 0.42 * rim);
     if (!red && rnd(n + 5.1) > 0.90) {
       vec3 d = p - at;
-      float turn = atan(dot(d, normalize(cross(at, vec3(0.3, 1.0, 0.1)))), dot(d, normalize(cross(at, vec3(1.0, 0.2, 0.0)))));
+      float turn = turnOf(vec2(dot(d, normalize(cross(at, vec3(1.0, 0.2, 0.0)))), dot(d, normalize(cross(at, vec3(0.3, 1.0, 0.1))))));
       g.y += exp(-q * 0.75) * (0.55 + 0.45 * sin(turn * 9.0 + rnd(n) * 6.0) * sin(turn * 5.0));
     }
   }

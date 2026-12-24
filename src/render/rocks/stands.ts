@@ -1,5 +1,6 @@
 // The table of all rocks that are shown, as the shaders read it: where each one stands, how its form
 // is turned and stretched, how the sand lies round it, and what other rock stands before its light.
+import { TURN_GLSL } from "../sure.glsl";
 import { DataTexture, DataUtils, FloatType, HalfFloatType, LinearFilter, NearestFilter, RGBAFormat } from "three";
 import { height } from "../../world/dunes";
 import { rampsOf, ROUND, spinOf, widest, type Rock } from "../../world/rocks";
@@ -32,7 +33,7 @@ export interface Stand {
   ready: boolean;
 }
 
-export const STANDS_GLSL = /* glsl */`
+export const STANDS_GLSL = /* glsl */`${TURN_GLSL}
 uniform highp sampler2D uStands, uFeet;
 vec4 stand(int slot, int k) { return texelFetch(uStands, ivec2(k, slot), 0); }
 // What is known of the surroundings of a rock in a direction of the world (0 to 1 all round):
