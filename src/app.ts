@@ -31,7 +31,7 @@ const STEP = 1 / 120;
 /** A picture that took longer than this is not caught up with: better a slow moment than a leap. */
 const LONGEST = 0.1;
 /** On the title: how far the view is turned away from the sun, and the aircraft from the view (radians). */
-const ACROSS = 1.2, ASIDE = -0.75;
+const ACROSS = 1.2, ASIDE = 0.45;
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -74,7 +74,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const sun = new Vector3();
   /** Where the light comes from: the sun, or at night the great moon. */
   const sunward = (): number => { (stage.time > 5.9 && stage.time < 18.1 ? sunAt : paleAt)(stage.time, sun); return Math.atan2(sun.x, -sun.z); };
-  const first = placeAt(settings.hour);
+  const first = placeAt(settings.hour), spot = TESTING ? new URLSearchParams(location.search).get("at")?.split(",").map(Number) : null;
+  if (spot?.length === 2) { first.x = spot[0]; first.z = spot[1]; }
   let f = begin(first.x, first.z, sunward() + ACROSS + ASIDE, 38), last: Flight = { ...f };
   const seen: Flight = { ...f }, pose = newPose(), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 

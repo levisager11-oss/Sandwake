@@ -35,7 +35,7 @@ describe("a journey", () => {
     for (const h of STARTS) {
       (h > 5.9 && h < 18.1 ? sunAt : paleAt)(h, sun);
       // (As the title has it: see ACROSS and ASIDE in app.ts.)
-      const { x, z } = placeAt(h), heading = Math.atan2(sun.x, -sun.z) + 0.45, w = firstWay(x, z, heading)!;
+      const { x, z } = placeAt(h), heading = Math.atan2(sun.x, -sun.z) + 1.65, w = firstWay(x, z, heading)!;
       const a = Math.atan2(w.to.x - x, -(w.to.z - z));
       expect(nearest(x, height(x, z) + 38, z, near).d, "at " + h).toBeGreaterThan(60);
       expect(w.far, "at " + h).toBeGreaterThan(6500);

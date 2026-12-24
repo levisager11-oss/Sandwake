@@ -17,7 +17,7 @@ import { nearest } from "../src/world/rocks";
 function setting(hour: number) {
   const sun = new Vector3(), { x, z } = placeAt(hour);
   (hour > 5.9 && hour < 18.1 ? sunAt : paleAt)(hour, sun);
-  const world = { f: createFlight(HERON, { x, z, y: height(x, z) + 40, heading: Math.atan2(sun.x, -sun.z) + 0.45, speed: 40 }) as Flight, open: false, plates: 0, picks: [] as (() => void)[], out: 0 };
+  const world = { f: createFlight(HERON, { x, z, y: height(x, z) + 40, heading: Math.atan2(sun.x, -sun.z) + 1.65, speed: 40 }) as Flight, open: false, plates: 0, picks: [] as (() => void)[], out: 0 };
   const havenUi: HavenUi = {
     get open() { return world.open; },
     gains(_p, list, pick) { world.open = true; world.picks = list.map((c) => () => { world.open = false; pick(c); }); },
