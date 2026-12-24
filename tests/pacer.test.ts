@@ -169,3 +169,26 @@ describe("the resolution follows the device", () => {
     expect(worst).toBeLessThan(0.045);
   });
 });
+
+describe("a phone that has slowed down", () => {
+  // As recorded on an iPhone 17: from second 37 on this share of the pictures came late, at each step of the resolution.
+  const LATE = [0.2, 0.1, 0.08, 0, 0], TIRED = 37;
+  const fly = (bold: boolean, seconds: number) => {
+    const pacer = createPacer(() => true, () => true, bold);
+    let t = 0, owed = 0, settled = 0, late = 0, changes = 0;
+    while (t < seconds) {
+      owed += t > TIRED ? LATE[pacer.at] : 0;
+      const slow = owed >= 1; if (slow) { owed--; late++; settled = t; }
+      const real = slow ? 2 / 60 : 1 / 60;
+      if (pacer.tick(real)) changes++;
+      t += real;
+    }
+    return { at: pacer.at, stutters: settled - TIRED, late, changes };
+  };
+  it("is smooth again within ten seconds, not half a minute", () => {
+    const now = fly(true, 100), before = fly(false, 100);
+    expect(now.stutters).toBeLessThan(10); expect(now.late).toBeLessThan(before.late * 0.6);
+    expect(now.at).toBe(3); expect(now.changes).toBe(2);
+  });
+  it("leaves the resolution alone while the phone keeps up", () => { expect(fly(true, 36)).toMatchObject({ at: 0, changes: 0 }); });
+});

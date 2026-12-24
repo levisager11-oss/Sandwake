@@ -29,7 +29,8 @@ const RELIEF = SIZES + DUNES + HEAPS_GLSL + /* glsl */`
 layout(location = 0) out vec4 oSlopes;
 layout(location = 1) out vec4 oShape;
 
-#define REACH max(0.5, uPoint * 0.5)
+// How far to both sides a slope is taken: as far as the next point, so that nothing between two of them is missed.
+#define REACH max(0.5, uPoint)
 void main() {
   vec2 p = place();
   // (Small dunes and crescents end where they are hardly wider than two or three points. The farther out that is, the less

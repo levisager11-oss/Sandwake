@@ -139,12 +139,15 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
     // (Never quite nothing of either: right on the skyline the net may stand out a little past the edge.)
     float a = max(V.y - dot(up, V.xz), 0.0) * (1.001 - behind), b = max(V.y - dot(lee, V.xz), 0.0) * (0.001 + behind);
     behind = a + b > 1e-7 ? b / (a + b) : behind;
-    s.xy = mix(up, lee, behind);
+    // (Where two crests meet neither counts, and what is known of them is a jumble: there it fades into the plain slope.
+    // Without that the shade had teeth at every such place.)
+    float sure = smoothstep(0.02, 0.17, jump);
+    s.xy = mix(s.xy, mix(up, lee, behind), sure);
     if (abs(near) < 1.2) {
       // The light differs from one side to the other, so read it a little further from the edge.
       vec3 A = textureLod(uLight, vec3(uv + n * (-1.2 - near) / POINTS, float(ring)), 0.0).xyz;
       vec3 B = textureLod(uLight, vec3(uv + n * (1.2 - near) / POINTS, float(ring)), 0.0).xyz;
-      l.xyz = mix(A, B, behind);
+      l.xyz = mix(l.xyz, mix(A, B, behind), sure);
     }
   } else near = 9.0;
   o.slope = s.xy; o.horizon = mix(l.x, l.y, uBlend); o.sky = l.z; o.near = near * uPoint[ring];
@@ -242,7 +245,7 @@ void main() {
     vec2 a = vec2(44.0, 62.0), b = vec2(139.0, 205.0);
     tongue = textureGrad(uSlides, w / a + uTile[9], wx / a, wy / a);
     if (uLevel > 0) sheet = textureGrad(uSlides, w / b + uTile[10], wx / b, wy / b);
-    g += ((tongue.xy - 0.5) * 0.44 + (sheet.xy - 0.5) * 0.42) * slip;
+    g += ((tongue.xy - 0.5) * 0.28 + (sheet.xy - 0.5) * 0.28) * slip;
   }
   // Sand set loose by a low pass runs down the slip face in tongues, and settles again. A little of it runs by
   // itself, here and there under the crest where the wind drops new sand over the edge.
@@ -258,8 +261,9 @@ void main() {
     loose = min(loose, 1.0);
     if (loose > 0.01) {
       vec4 a = textureGrad(uVeil, w / vec2(9.0, 38.0) + vec2(0.0, uTime * -0.17), wx / vec2(9.0, 38.0), wy / vec2(9.0, 38.0));
-      loose *= smoothstep(0.42, 0.62, a.x * 0.7 + a.z * 0.3);
-      g += vec2(a.x - 0.5, a.z - 0.5) * 0.9 * loose;
+      // (It thins out towards the foot, where the face is less steep: else it would end there as if cut off.)
+      loose *= smoothstep(0.36, 0.72, a.x * 0.7 + a.z * 0.3) * smoothstep(0.55, 0.92, slip);
+      g += vec2(a.x - 0.5, a.z - 0.5) * 0.6 * loose;
     }
   }
 
@@ -285,7 +289,7 @@ void main() {
   sand *= 1.0 - calm * (0.17 * smoothstep(0.30, 0.06, r2.z) * fade.y + 0.15 * smoothstep(0.30, 0.06, r1.z) * fade.x) * (0.35 + 0.65 * patchy);
   // Slides leave paler and darker tongues, and close by one sees the single grains.
   sand *= 1.0 + (slides ? streak * 0.17 + (broad.z - 0.5) * 0.30 * (slip * 2.0 - 1.0) : 0.0) + slip * ((tongue.z - 0.5) * 0.26 + (sheet.z - 0.5) * 0.26 + (tongue.w - 0.42) * 0.36 + (sheet.w - 0.42) * 0.36) + (veil.z - 0.5) * 0.14 + (grains.w - 0.5) * 0.42 * close + (grains.z - 0.5) * 0.12 * close;
-  sand *= 1.0 + loose * 0.45;
+  sand *= 1.0 + loose * 0.24;
   // Less light gets down between the ripples.
   sand *= (1.0 - calm * fade.x * (0.20 - 0.42 * r1.z)) * (1.0 - calm * fade.y * (0.16 - 0.36 * r2.z));
   if (bare > 0.01) {
@@ -302,7 +306,9 @@ void main() {
   }
 
   float NV = clamp(dot(N, V), 0.02, 1.0), NL = dot(N, uLamp);
-  float sunny = smoothstep(-uSunSoft, uSunSoft, uSunSlope - s.horizon) * smoothstep(-0.02, 0.05, dot(G, uLamp));
+  // (The edge of a shade is at least as soft as a pixel is wide, or it would be a staircase.)
+  float penumbra = max(uSunSoft, min(0.75 * fwidth(s.horizon), 0.25));
+  float sunny = smoothstep(-penumbra, penumbra, uSunSlope - s.horizon) * smoothstep(-0.02, 0.05, dot(G, uLamp));
   if (uShadeOn > 0.0) {
     vec2 q = vec2(dot(vec4(vPos, 1.0), uShadeX), dot(vec4(vPos, 1.0), uShadeY));
     if (max(abs(q.x), abs(q.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, q * 0.5 + 0.5).r;

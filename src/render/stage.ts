@@ -184,7 +184,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const l = LEVELS[level], r = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, l.ratio);
     return Math.min(r, Math.sqrt(Math.min(l.pixels, cap) / Math.max(1, cssW * cssH)));
   };
-  const pacer = createPacer(() => ratio() * pacer.scale > LEAST, (frame) => blamed(frame, numbers.took));
+  const pacer = createPacer(() => ratio() * pacer.scale > LEAST, (frame) => blamed(frame, numbers.took), touch);
 
   function fit(): void {
     const full = ratio(), now = Math.max(Math.min(full, LEAST), full * pacer.scale);

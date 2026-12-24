@@ -63,8 +63,12 @@ export interface Pacer {
 /**
  * @param canLower whether the scale at index `at` may still be lowered (the pixel ratio has a floor)
  * @param likely whether the graphics card can be the reason for frames that take this long (s)
+ * @param bold for a phone, which goes at full speed for half a minute and is then slower for good: the first step down is a
+ * double one, fewer late frames are put up with, and it is long before more is tried again. (Measured on an iPhone 17:
+ * step by step it stuttered lightly for 25 seconds until the right one was found.)
  */
-export function createPacer(canLower: (at: number) => boolean = () => true, likely: (frame: number) => boolean = () => true): Pacer {
+export function createPacer(canLower: (at: number) => boolean = () => true, likely: (frame: number) => boolean = () => true, bold = false): Pacer {
+  const losing = bold ? 0.035 : LOSING, rest = bold ? 90 : 12;
   let at = 0, avg = 1 / 60, slowFor = 0, fastFor = 0, grace = 4;
   let upWait = 4, downBlock = 0, blockLen = 20;
   let trial: { dir: -1 | 1; before: number; late: number; left: number; origin: number; steps: number } | null = null;
@@ -128,7 +132,7 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
     // (Looked at a few times a second: it changes slowly.)
     if (++ticks % 8 === 0) late = lateOnes();
     if (grace > 0) { grace -= real; return false; }
-    const slow = avg > SLOW || late > LOSING;
+    const slow = avg > SLOW || late > losing;
     if (slow) slowFor += real; else slowFor = Math.max(0, slowFor - real * 0.5);
     if (downBlock > 0) downBlock -= real;
 
@@ -136,16 +140,16 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
       trial.left -= real;
       const t = trial;
       // A step up that is plainly too much is not watched to its end.
-      if (t.left > 0 && !(t.dir > 0 && t.left < TRIAL - 0.5 && (avg > SLOW || late > 2 * LOSING))) return false;
+      if (t.left > 0 && !(t.dir > 0 && t.left < TRIAL - 0.5 && (avg > SLOW || late > 2 * losing))) return false;
       late = lateOnes();
       trial = null;
       if (t.dir > 0) {
-        if (avg <= SLOW && late <= LOSING) return false;
+        if (avg <= SLOW && late <= losing) return false;
         at = t.origin; upWait = Math.min(300, upWait * 2); slowFor = 0;
         return true;
       }
       // Better are quicker frames, or far fewer late ones.
-      if (avg <= t.before * 0.93 || (t.late > LOSING && late < t.late * 0.4)) { slowFor = 0; upWait = Math.max(upWait, 12); return false; }
+      if (avg <= t.before * 0.93 || (t.late > losing && late < t.late * 0.4)) { slowFor = 0; upWait = Math.max(upWait, rest); return false; }
       if (t.steps < 2 && lower()) {
         at++;
         trial = { dir: -1, before: t.before, late: t.late, left: TRIAL, origin: t.origin, steps: 2 };
@@ -161,6 +165,7 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
         if (!likely(avg)) blockLen = Math.max(blockLen, 300);
         trial = { dir: -1, before: avg, late, left: TRIAL, origin: at, steps: 1 };
         at++;
+        if (bold && at === 1 && lower()) at++;
         return true;
       }
     } else if (avg < FAST && late < STEADY && at > 0) {
