@@ -1,6 +1,6 @@
 // The photo mode: time stands still, and there is only a thin row of things to turn. The hour on an arc with the sun and the
 // moons, a level, a lens and the shutter. How the camera flies is in src/photo.ts, how a picture is taken in src/shoot.ts.
-import { Vector3 } from "three";
+import { Vector3, type Object3D } from "three";
 import { createFlyer, createThumbs, fovOf, LEAN, lensOf, type About, type Hands, type Shot } from "../photo";
 import { fileName, give, save, shoot } from "../shoot";
 import { paleAt, redAt, sunAt } from "../render/light";
@@ -60,6 +60,8 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
   let about: About = { x: 0, y: 0, z: 0, keep: 3, ground: o.ground, stone: o.stone }, from: Shot = { ...flyer.at };
   let state: "shut" | "open" | "waits" | "flashes" | "leaves" | "covers" = "shut", since = 0, still = 0;
   let hour = 0, wanted = 0, turned = false, rush = 0, near = 0; // as it was before, as it is to be, and whether the light may still be on its way; what the moment felt like
+  /** Grains that rush past somebody who flies along (see render/dust.ts): for a camera that stands still they would be scratches on the picture. */
+  let grains: Object3D[] = [];
   let dragged = false, mx = 0, my = 0, shown = "", told = 0, url = "";
 
   // --- The hour, the level and the lens --------------------------------------------------------------
@@ -152,7 +154,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
   /** Whether the sand is all there, and sky, haze and shadows have caught up with an hour that was turned. */
   const settled = (): boolean => { const n = stage.numbers; if (!turned) return n.strips === 0; still = n.aiming || n.strips > 0 || Math.abs(stage.time - wanted) > 0.002 ? 0 : still + 1; if (still < 4) return false; turned = false; return true; };
   function finish(): void {
-    stage.mood.rush = rush; stage.mood.near = near;
+    stage.mood.rush = rush; stage.mood.near = near; for (const g of grains) g.visible = true;
     state = "shut"; root.classList.remove("shooting"); box.classList.remove("on"); putAway();
     setTimeout(() => { if (state === "shut") box.hidden = true; }, 450);
     ui.onClose();
@@ -166,6 +168,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
       from = { ...view }; about = { ...what, ground: o.ground, stone: o.stone };
       flyer.begin(view); lean = flyer.roll; thumbs.clear(); held.clear(); dragged = false; hands.turn = hands.tilt = 0; hands.zoom = 1;
       hour = wanted = stage.time; turned = false; rush = stage.mood.rush; near = stage.mood.near; shown = ""; told = 0;
+      grains = []; stage.over.traverse((q) => { if (q.type === "LineSegments" && q.visible) grains.push(q); }); for (const g of grains) g.visible = false;
       go("open"); cover.classList.remove("on"); box.hidden = false; root.classList.add("shooting");
       requestAnimationFrame(() => box.classList.add("on"));
     },
