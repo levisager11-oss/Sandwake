@@ -29,6 +29,8 @@ export function createConductor() {
 
 export interface Music { step(s: Scene, dt: number): void; hush(quiet: boolean): void }
 const LEVEL = { calm: 0.55, danger: 0.5 } as const;
+/** The calm piece comes back a semitone lower and slower, then a little higher, so that it does not wear out. */
+const PITCH = [1, 0.944, 1.03];
 
 export function createMusic(ctx: AudioContext, out: AudioNode): Music {
   const lead = createConductor(), players = {} as Record<"calm" | "danger", { el: HTMLAudioElement; gain: GainNode; ready: boolean }>;
@@ -39,7 +41,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
     const p: { el: HTMLAudioElement; gain: GainNode; ready: boolean } = players[name] = { el, gain, ready: false };
     void bytes(name).then((b) => { el.src = URL.createObjectURL(new Blob([b], { type: "audio/mpeg" })); p.ready = true; }, () => { /* silence is fine too */ });
   }
-  let now: Piece = null, hushed = false;
+  let now: Piece = null, hushed = false, heard = 0;
   return {
     step(s, dt) {
       const over = now !== null && players[now].el.ended, next = lead.step(s, dt, over);
@@ -50,7 +52,8 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
         if (now) {
           const p = players[now];
           if (!p.ready) { now = null; return; }
-          p.el.currentTime = 0;
+          p.el.currentTime = 0; p.el.preservesPitch = false;
+          p.el.playbackRate = now === "calm" ? PITCH[heard++ % PITCH.length] : 1;
           p.gain.gain.cancelScheduledValues(t); p.gain.gain.setValueAtTime(0, t); p.gain.gain.linearRampToValueAtTime(LEVEL[now], t + 3);
           void p.el.play().catch(() => { /* the browser wants a touch first; the next piece will have it */ });
         }
