@@ -12,7 +12,8 @@ export function createConductor() {
     get piece() { return piece; },
     /** `over`: the piece that was playing has come to its end. */
     step(s: Scene, dt: number, over: boolean): Piece {
-      if (over) { piece = null; quiet = 75; }
+      // (With the storm still there it comes back, after half a minute of silence.)
+      if (over) { if (piece === "danger") close = -30; piece = null; quiet = 75; }
       close = s.flying && !s.landed && s.ahead < 520 ? close + dt : 0;
       away = !s.flying || s.landed || s.ahead > 900 ? away + dt : 0;
       played = piece ? played + dt : 0;
@@ -48,6 +49,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
   let now: Piece = null, playing: { source: AudioBufferSourceNode; gain: GainNode; rate: number } | null = null, over = false, hushed = false, heard = 0;
   return {
     step(s, dt) {
+      if (over) now = null;
       const next = lead.step(s, dt, over);
       over = false;
       if (next === now) return;

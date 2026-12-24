@@ -48,7 +48,7 @@ describe("a new flight", () => {
         idle(world, course, until - waited); waited = until;
         expect(world.f.crashed, hour + " after " + until).toBe(false);
         // Begun here and now, on a copy of the moment.
-        expect(off(world.f, course), hour + " after " + until + " s").toBeLessThan(1);
+        expect(off(world.f, course), hour + " after " + until + " s").toBeLessThan(1.6); // (it may be going round a rock)
       }
       course.begin();
       const f = world.f, r = course.run;
@@ -57,6 +57,28 @@ describe("a new flight", () => {
       expect((f.x - r.storm.x) * Math.sin(f.heading) - (f.z - r.storm.z) * Math.cos(f.heading)).toBeGreaterThan(300);
     }
   }, 120000);
+
+  it("keeps its goal while it only swerves, and never begins with a leg for ever", () => {
+    let changes = 0, longest = 0;
+    for (const hour of STARTS) {
+      const { world, course } = setting(hour);
+      let goal = course.run.goal;
+      for (let t = 0; t < 180; t += 5) {
+        idle(world, course, 5);
+        if (course.run.goal !== goal) { changes++; goal = course.run.goal; }
+        longest = Math.max(longest, Math.hypot(goal.x - world.f.x, goal.z - world.f.z));
+      }
+      course.begin();
+      expect(course.run.whole, "at " + hour).toBeLessThan(16500);
+    }
+    // About one new goal for each eight kilometres, not one for each bend.
+    expect(changes).toBeLessThan(8 * 5);
+    expect(longest).toBeLessThan(19000);
+  }, 120000);
+
+  it("begins with a light bag of letters", () => {
+    for (const hour of STARTS) { const { course } = setting(hour); course.begin(); expect(course.way!.cargo.what).toBe("letters"); expect(course.way!.cargo.worth).toBeGreaterThan(150); }
+  }, 60000);
 });
 
 describe("between two legs", () => {

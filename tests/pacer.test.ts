@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createPacer, SCALES } from "../src/render/pacer";
+import { blamed, createPacer, SCALES, stepFor, tooMuch } from "../src/render/pacer";
 
 /**
  * Runs the pacer on a pretend device for `seconds`: `work(scale)` is the time drawing a frame
@@ -102,5 +102,70 @@ describe("the resolution follows the device", () => {
   it("still sees a phone that is really too slow within a few seconds", () => {
     const r = run(fill(34), 12);
     expect(r.lowest).toBeGreaterThan(0);
+  });
+
+  /** A phone draws ahead: a card that needs a little too long shows most frames in time and drops one now and then. */
+  function drawnAhead(work: (scale: number, t: number) => number, seconds: number, pacer = createPacer()) {
+    let t = 0, ready = 0, shown = 0, late = 0, frames = 0;
+    const from: number[] = [];
+    while (t < seconds) {
+      ready = Math.max(ready, t - 1 / 60) + work(pacer.scale, t);
+      let next = shown + 1;
+      while (next / 60 < ready - 1e-9) next++;
+      const frame = (next - shown) / 60;
+      shown = next; t += frame;
+      if (t > seconds - 10) { frames++; if (frame > 0.02) late++; }
+      if (pacer.tick(frame)) from.push(+t.toFixed(1));
+    }
+    return { pacer, late: late / frames, from };
+  }
+
+  it("sees a phone that has become hot and drops one picture in six", () => {
+    // 12 ms when cool, 19 ms when hot: 52 a second, and yet the typical frame is a good one.
+    const r = drawnAhead((s, t) => (2 + (t < 20 ? 10 : 17) * s * s) / 1000, 60);
+    expect(r.from[0]).toBeGreaterThan(20); expect(r.from[0]).toBeLessThan(28);
+    expect(r.pacer.at).toBe(1);
+    expect(r.late).toBeLessThan(0.02);
+    // It stays there: a try at more pixels now and then, and rarer each time.
+    const on = drawnAhead((s) => (2 + 17 * s * s) / 1000, 600, r.pacer);
+    expect(on.from.length).toBeLessThan(14);
+  });
+
+  it("leaves a phone alone that just makes it", () => {
+    const r = drawnAhead((s) => (2 + 14.2 * s * s) / 1000, 300);
+    expect(r.from.length).toBe(0);
+  });
+
+  it("does not take the saving of power for a slow card", () => {
+    // 30 pictures a second whatever is drawn, by a card that took 9 ms for one behind the loading screen.
+    const p = createPacer(() => true, (frame) => blamed(frame, 9));
+    let blurred = 0, lower = 0;
+    for (let t = 0; t < 600; t += 1 / 30) { p.tick(1 / 30); if (p.at > 0) blurred += 1 / 30; if (tooMuch(p)) lower++; }
+    expect(blurred).toBeLessThan(20);
+    expect(lower).toBe(0);
+    // The same card, hot, is still found out. And one that nobody has measured is judged as before.
+    expect(blamed(1 / 48, 9)).toBe(true); expect(blamed(1 / 30, 0)).toBe(true); expect(blamed(1 / 30, 1)).toBe(true);
+  });
+
+  it("never begins a lower level with more pixels than before", () => {
+    for (const [now, full] of [[1.5, 2.5], [2.16, 2.5], [1.0, 2], [2.55, 2.5], [0.9, 1.5]]) {
+      const step = stepFor(now, full);
+      expect(full * SCALES[step]).toBeLessThanOrEqual(now * 1.01 + (step === SCALES.length - 1 ? 9 : 0));
+      if (step > 0) expect(full * SCALES[step - 1]).toBeGreaterThan(now);
+    }
+  });
+
+  it("comes down to a level it can hold without a detour", () => {
+    // As in stage.ts: four levels, and a phone for which the highest was far too much.
+    const full = [1.5, 2, 2.5, 3];
+    let level = 3, worst = 0, before = Infinity;
+    const p = createPacer(() => full[level] * p.scale > 0.8);
+    for (let t = 0, shown = 0; t < 120;) {
+      const pixels = (full[level] * p.scale) ** 2, frame = Math.max(1, Math.ceil((4 + level + pixels * 9) / 1000 * 60)) / 60;
+      if (t > 10 && level < 3) worst = Math.max(worst, frame);
+      p.tick(frame); t += frame; shown++;
+      if (tooMuch(p) && level > 0) { const now = full[level] * p.scale; level--; p.restart(3, stepFor(now, full[level])); expect(full[level] * p.scale).toBeLessThanOrEqual(before); before = now; }
+    }
+    expect(worst).toBeLessThan(0.045);
   });
 });

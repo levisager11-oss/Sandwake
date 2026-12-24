@@ -24,5 +24,7 @@ export function load(text: string | null = read()): Settings {
   } catch { /* start fresh */ }
   return s;
 }
+/** False where the browser keeps nothing (some frames, private windows). */
+export function keeps(): boolean { try { localStorage.setItem(KEY + ".try", "1"); localStorage.removeItem(KEY + ".try"); return true; } catch { return false; } }
 function read(): string | null { try { return localStorage.getItem(KEY); } catch { return null; } }
 export function save(s: Settings): void { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* not kept then */ } }

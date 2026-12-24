@@ -151,6 +151,8 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
 
   const light = new Vector3();
   let clock = 0;
+  // After the picture was lost and came back its shadows are empty: draw them anew at once.
+  options.renderer?.domElement.addEventListener("webglcontextrestored", () => cast.follow(null, { x: 0, z: 0 }));
   const model: HavensModel = {
     group, numbers,
     update(goal, from, x, z, origin, t, dt, y) {

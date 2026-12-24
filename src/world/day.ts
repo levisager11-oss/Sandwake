@@ -13,6 +13,8 @@ export function placeAt(hour: number): { x: number; z: number } {
   const at = STARTS.reduce((a, b) => Math.abs(b - hour) < Math.abs(a - hour) ? b : a), [x, z] = PLACES[at];
   return { x, z };
 }
+/** An hour for browsers that keep nothing: otherwise every visit would begin with the same flight. */
+export const anyStart = (chance: number): number => STARTS[Math.min(STARTS.length - 1, Math.floor(chance * STARTS.length))];
 /** The hour for the next flight, never one of the last three. `chance` from 0 to 1. */
 export function nextStart(past: readonly number[], chance: number): number {
   if (!past.length) return STARTS[0];

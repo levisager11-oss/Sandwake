@@ -29,6 +29,12 @@ describe("the music", () => {
     expect(h[1].t).toBeGreaterThan(80);
     expect(h.filter((x) => x.piece === "danger").length).toBe(1);
   });
+  it("comes back after a rest when the storm simply stays", () => {
+    const h = play(400, () => ({ ahead: 300 })).filter((x) => x.piece === "danger");
+    expect(h.length).toBeGreaterThan(1);
+    expect(h[1].t - h[0].t).toBeGreaterThan(LENGTH.danger + 20);
+    expect(h[1].t - h[0].t).toBeLessThan(LENGTH.danger + 60);
+  });
   it("greets a landing", () => {
     const h = play(60, (t) => ({ landed: t > 20 }));
     expect(h[0]).toMatchObject({ t: 22, piece: "calm" }); // a breath after it

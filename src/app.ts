@@ -17,11 +17,11 @@ import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
-import { load, save } from "./ui/settings";
+import { keeps, load, save } from "./ui/settings";
 import { createCourse } from "./course";
 import { createHavenUi } from "./ui/haven";
 import { createLegUi } from "./ui/leg";
-import { later, nextStart, placeAt } from "./world/day";
+import { anyStart, later, nextStart, placeAt } from "./world/day";
 import { nearest, type Near } from "./world/rocks";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
@@ -46,7 +46,7 @@ const SMOOTH = ["t", "x", "y", "z", "vx", "vy", "vz", "heading", "pitch", "roll"
 export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const settings = load();
   /** Every flight begins at another hour. */
-  const another = (): number => { const h = nextStart(settings.begun, Math.random()); settings.begun = [...settings.begun, h].slice(-4); save(settings); return h; };
+  const another = (): number => { const h = settings.begun.length || keeps() ? nextStart(settings.begun, Math.random()) : anyStart(Math.random()); settings.begun = [...settings.begun, h].slice(-4); save(settings); return h; };
   settings.hour = another();
   const wanted = TESTING ? new URLSearchParams(location.search).get("hour") : null;
   if (wanted) settings.hour = Number(wanted);
@@ -106,7 +106,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.wake();
     // A key or a gamepad starts the flight and holds the stick at once.
     if (!flying && (source === "keys" || source === "pad")) start();
-    if (flying && !course.run.end) taken = true;
+    // The storm only sets out when somebody holds the stick.
+    if (flying && !course.run.end && !taken) { taken = true; if (since > 2.5) course.begin(); }
   };
 
   chase.reset(f);
@@ -128,7 +129,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
     else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto, nearest, toward));
-    if (flying && !run.end) course.step(hands, STEP);
+    if (flying && taken && !run.end) course.step(hands, STEP);
     else step(f, hands, run.end === "landed" ? sheltered : world, STEP);
     for (const e of f.events) {
       if (flying || e.type === "beat") sound.happen(e);
@@ -146,7 +147,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     let back = 160;
     while (back < 1200 && nearest(f.x - s * back, height(f.x - s * back, f.z + c * back) + 73, f.z + c * back, near).d < 90) back += 80;
     const x = f.x - s * back, z = f.z + c * back;
-    f = begin(x, z, course.aim(x, z, f.heading), 70, f.t);
+    f = begin(x, z, toward = course.aim(x, z, f.heading), 70, f.t);
     taken = false; // it flies by itself until the next beat, and in peace
     course.reborn();
     stage.time = settings.hour = shownHour = another();
@@ -269,7 +270,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.ahead = storms ? run.ahead : 1e9; around.inside = storms && !run.end ? run.inside : 0;
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
-    around.haven = course.way?.to.temper ?? null;
+    around.haven = calm ? null : course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? storm.flash : 0;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);

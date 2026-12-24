@@ -117,17 +117,19 @@ export function wayTo(to: Haven, x: number, z: number): Way {
   const far = Math.hypot(to.x - x, to.z - z), rock = rockOn(x, z, to.x, to.z);
   return { to, far, rock, cargo: cargoFor(to, far, rock) };
 }
-/** Whether a first leg to there can begin here: neither next door nor for ever, and before the nose. */
-export function suits(to: { x: number; z: number }, x: number, z: number, heading: number): boolean {
+/** The first cargo of a journey is always a bag of letters: nobody has to learn flying with a heavy load. */
+export const withLetters = (w: Way): Way => ({ ...w, cargo: { what: "letters", kind: "light", worth: Math.round(w.far / 1000 * (55 + 70 * w.rock) * 0.08) * 10, state: 1 } });
+/** Whether a first leg to there can begin here: neither next door nor for ever, and at most `wide` (radians) off the nose. */
+export function suits(to: { x: number; z: number }, x: number, z: number, heading: number, wide = 0.7): boolean {
   const far = Math.hypot(to.x - x, to.z - z);
-  return far > 5200 && far < 12500 && between(Math.atan2(to.x - x, -(to.z - z)), heading) < 0.7;
+  return far > 5200 && far < 12500 && between(Math.atan2(to.x - x, -(to.z - z)), heading) < wide;
 }
 /** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. */
 export function firstWay(x: number, z: number, heading: number): Way | null {
   let best: Haven | null = null, least = Infinity;
   for (const to of havensNear(x, z, 19000)) {
     const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading)));
-    const bad = Math.abs(far - 8200) + 1600 * off + 12000 * Math.max(0, off - 0.65) + (far < 5200 ? 30000 : 0) + (open(to, a) ? 0 : 6000);
+    const bad = Math.abs(far - 8200) + 1600 * off + 12000 * Math.max(0, off - 0.65) + (far < 5200 ? 30000 : 0) + 2.5 * Math.max(0, far - 12500) + (open(to, a) ? 0 : 6000);
     if (bad < least) { least = bad; best = to; }
   }
   return best && wayTo(best, x, z);

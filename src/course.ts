@@ -3,7 +3,7 @@
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import { HERON } from "./flight/spec";
-import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, suits, ways, wayTo, type Journey, type Way } from "./run/journey";
+import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type Journey, type Way } from "./run/journey";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -67,16 +67,19 @@ export function createCourse(o: {
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
 
   /** The goal in sight while it still suits, or another one. */
-  function keep(f: Flight): Rock | null {
-    way = way && suits(way.to, f.x, f.z, f.heading) ? wayTo(way.to, f.x, f.z) : first(f);
+  function keep(f: Flight, wide: number): Rock | null {
+    way = way && suits(way.to, f.x, f.z, f.heading, wide) ? wayTo(way.to, f.x, f.z) : first(f);
+    if (way) way = withLetters(way);
     return way?.to.table ?? null;
   }
+  /** The table one was flying to before: it stays standing while it can be seen. */
+  const still = (old: Rock, goal: Rock | null): Rock | null => old !== goal && Math.hypot(old.x - o.flight().x, old.z - o.flight().z) < 9000 ? old : null;
   /** A whole new journey from where the aircraft is. */
   function anew(): void {
-    const f = o.flight(), goal = keep(f);
-    left = null; total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null;
+    const f = o.flight(), old = run.goal, goal = keep(f, 1);
+    total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null;
     f.spec = fitted(HERON, journey);
-    setOut(newRun(f, f.heading, 1, undefined, null, 1, goal));
+    setOut(newRun(f, f.heading, 1, undefined, still(old, goal), 1, goal));
     begun = true;
   }
 
@@ -109,6 +112,7 @@ export function createCourse(o: {
   return {
     get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get from() { return left; },
     aim(x, z, heading) {
+      left = way?.to ?? left; // the one it was flying to does not vanish
       way = first({ x, z, heading });
       return way ? Math.atan2(way.to.x - x, -(way.to.z - z)) : heading;
     },
@@ -117,9 +121,10 @@ export function createCourse(o: {
       // (Not on a leg that has begun and that nobody has taken the stick for yet.)
       if ((!begun || run.end) && (checked -= dt) < 0) {
         checked = 2;
-        const goal = keep(f);
+        // (A wide angle: going round a rock it looks elsewhere for a moment, and that is no reason to turn away.)
+        const goal = keep(f, 1.35);
         // (On the title the goal can be seen; after a crash the old leg is still on the plate.)
-        if (!run.end && goal !== run.goal) { run = newRun(f, f.heading, 1, undefined, null, 1, goal); world = run.world; tables = [run.goal]; }
+        if (!run.end && goal !== run.goal) { run = newRun(f, f.heading, 1, undefined, still(run.goal, goal), 1, goal); world = run.world; tables = run.from ? [run.goal, run.from] : [run.goal]; }
       }
       const to = run.end ? way?.to : run.goal;
       return to && Math.atan2(to.x - f.x, -(to.z - f.z));

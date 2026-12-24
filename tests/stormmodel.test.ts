@@ -2,7 +2,7 @@ import { DataUtils, Vector3, type IUniform } from "three";
 import { describe, expect, it } from "vitest";
 import { createStorm, stormUniforms } from "../src/render/storm";
 import { MEAN, STAND } from "../src/render/storm/cloud.glsl";
-import { APART, back, createFront, FAR, PLACES, shape, top, WIDE } from "../src/render/storm/front";
+import { APART, back, createFront, CROWN, FAR, LOOSE, outward, PLACES, shape, top, WIDE } from "../src/render/storm/front";
 import { LATEST, lightning, PIECE } from "../src/render/storm/lightning";
 import { height } from "../src/world/dunes";
 import { before, move, type Storm } from "../src/world/storm";
@@ -45,6 +45,37 @@ describe("the drawn storm", () => {
     expect(most - least).toBeGreaterThan(350); expect(moved / 240).toBeGreaterThan(8); // metres a second
     // Along the wall too it is one smooth line.
     for (let a = -9000; a < 9000; a += APART) expect(Math.abs(top(a + APART, 33) - top(a, 33))).toBeLessThan(90);
+  });
+  it("is left out of the picture only where none of it can be seen", () => {
+    // How far ahead of its line dust can hang, by the sums of the shader, at every few metres of height.
+    const smooth = (a: number, b: number, x: number): number => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+    const w = { top: 0, lean: 0, belly: 0, at: 0 }, front = createFront(), s = { ...storm };
+    const farthest = (a: number, t: number): number => {
+      shape(a, t, w);
+      const z = height(s.x + ch * a, s.z + sh * a);
+      let most = -1e4;
+      for (let y = 0; y < 2600; y += 11) {
+        const h = y / w.top, r = Math.sqrt(y / 420), g = 0.3214 * r - 2 * w.lean * Math.min(h, 1) / w.top + CROWN * 6 * h ** 5 / w.top, over = y - z;
+        const reach = 75 + 175 * smooth(LOOSE[0], LOOSE[1], over) + 90 * (1 - smooth(50, 110, over));
+        most = Math.max(most, outward(a, y, z, t) + reach * Math.sqrt(1 + g * g) - back(y) - CROWN * h ** 6);
+      }
+      return most;
+    };
+    let seen = 0, not = 0;
+    for (const t of [3, 61, 140, 222]) {
+      for (let k = 0; k < 20; k++) front.update(s, 1500, -3900, t + k / 60);
+      const now = t + 19 / 60, places: [number, number][] = [];
+      for (let off = -11000; off < 11000; off += 137) places.push([off, farthest(front.across + off, now) - before(s, s.x + ch * (front.across + off), 0, s.z + sh * (front.across + off), now)]);
+      for (const [, z] of places) expect(z).toBeLessThan(front.most);
+      for (let lead = 150; lead < 1500; lead += 90) for (const turn of [-0.6, -0.3, 0, 0.2, 0.5]) {
+        // A view about as wide as that of a phone held sideways, turned a little off the way straight ahead.
+        const right = Math.tan(Math.min(1.5, 0.98 + turn)), left = Math.tan(Math.min(1.5, 0.98 - turn));
+        if (front.within(lead, left, right)) { seen++; continue; }
+        not++;
+        for (const [off, z] of places) expect(z).toBeLessThan(lead + Math.abs(off) / (off > 0 ? right : left));
+      }
+    }
+    expect(seen).toBeGreaterThan(40); expect(not).toBeGreaterThan(40);
   });
   it("fades out before its strip comes back", () => {
     expect(FAR).toBeLessThan(WIDE / 2); expect(APART * PLACES).toBe(WIDE);
