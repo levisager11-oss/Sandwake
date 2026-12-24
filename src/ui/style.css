@@ -1,8 +1,8 @@
 /* Sandwake's surface: bone-white engraving over the picture, and one sheet of worn metal. */
 :root { --bone: #f4e9d6; --ink: #2a1c12; --ember: #e2502a; }
-#ui { --mark: var(--bone); --edge: rgba(32, 20, 12, .6); --press: rgba(42, 26, 15, .3); --line: rgba(244, 233, 214, .55); }
+#ui { --halo: rgba(18, 14, 20, .35); --mark: var(--bone); --edge: rgba(32, 20, 12, .6); --press: rgba(42, 26, 15, .3); --line: rgba(244, 233, 214, .55); }
 /* By day the desert is as bright as paper: then the marks are ink. */
-#ui.day { --mark: #2c1f15; --edge: rgba(255, 249, 238, .6); --press: rgba(255, 250, 240, .3); --line: rgba(44, 31, 21, .5); --ember: #c93712; }
+#ui.day { --halo: rgba(255, 246, 230, .62); --mark: #2c1f15; --edge: rgba(255, 249, 238, .6); --press: rgba(255, 250, 240, .3); --line: rgba(44, 31, 21, .5); --ember: #c93712; }
 #ui { position: fixed; inset: 0; pointer-events: none; color: var(--mark); font: 400 16px/1.35 Federo, serif; -webkit-user-select: none; user-select: none; overflow: hidden;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 #ui p { margin: 0; }
@@ -12,7 +12,7 @@
 .title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; gap: clamp(8px, 2.4vh, 18px);
   padding: 0 24px clamp(18px, 7vh, 64px); pointer-events: auto; cursor: pointer; transition: opacity .7s ease; }
 .title.gone { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity .7s ease, visibility 0s .7s; }
-.name { width: min(84vw, 96vh, 760px); height: auto; position: absolute; top: clamp(40px, 7vh, 84px); left: 50%; transform: translateX(-50%); overflow: visible; filter: drop-shadow(0 1px 10px rgba(255, 249, 238, .0)); }
+.name { width: min(84vw, 96vh, 760px); height: auto; position: absolute; top: clamp(40px, 7vh, 84px); left: 50%; transform: translateX(-50%); overflow: visible; filter: drop-shadow(0 0 2px var(--halo)) drop-shadow(0 0 16px var(--halo)); }
 .name text { font: 400 112px Federo, serif; letter-spacing: 7px; fill: var(--mark); }
 #ui .go { font-size: clamp(24px, 6vh, 36px); line-height: 1; padding: .34em 1.5em .4em; border: 1.5px solid var(--mark); border-radius: 3px; position: relative; background: var(--press); }
 /* Two rivets hold the plate. */
