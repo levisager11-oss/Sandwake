@@ -240,7 +240,7 @@ export function createDust(light: Light): Dust {
       if (close > 0 && !f.crashed) {
         const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
         const fast = Math.min(1, speed / 50);
-        owed += dt * dust.amount * close * (60 * beat + 190 * fast * (1 - 0.5 * f.fold) + 110 * skid);
+        owed += dt * dust.amount * close * (70 * beat + 250 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;
           const which = rnd(), back = rnd() * speed * dt;
@@ -253,8 +253,9 @@ export function createDust(light: Light): Dust {
           const gx = x - f.vx / Math.max(1, speed) * (back + 2), gz = z - f.vz / Math.max(1, speed) * (back + 2), g = world.ground(gx, gz);
           const a = rnd() * 6.283, out = (1.2 + 3.5 * f.power) * rnd();
           // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
-          add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * (0.3 + 0.3 * rnd()) + Math.cos(a) * out, 0.8 + rnd() * (2.2 + 2.2 * f.power), f.vz * (0.3 + 0.3 * rnd()) + Math.sin(a) * out,
-            0.7 + rnd() * 1.0, 2.6 + rnd() * 4.6, (1.2 + rnd() * 2.0) * (1 - 0.4 * fast), (0.38 + 0.4 * rnd()) * (0.35 + close * 0.65) * (f.onSand ? 1.4 : 1), g);
+          const drag = 0.62 + 0.3 * rnd();
+          add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * drag + Math.cos(a) * out, 0.8 + rnd() * (2.6 + 2.2 * f.power), f.vz * drag + Math.sin(a) * out,
+            0.7 + rnd() * 1.0, 2.6 + rnd() * 4.6, (1.2 + rnd() * 2.0) * (1 - 0.4 * fast), (0.45 + 0.45 * rnd()) * (0.4 + close * 0.6) * (f.onSand ? 1.4 : 1), g);
         }
       } else owed = 0;
 
