@@ -16,8 +16,8 @@ const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.k
 export interface LegUi {
   /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera, `name`: what it is called. */
   frame(run: Run | null, x: number, y: number, front: boolean, name?: string): void;
-  /** `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
-  result(run: Run, total: number, record: number, haven?: { place: string; words: string; what: Lack; brought: number }): void;
+  /** `reached`: havens on the way, at the end of a journey. `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
+  result(run: Run, total: number, record: number, haven?: { place: string; words: string; what: Lack; brought: number }, reached?: number): void;
   hide(): void;
 }
 
@@ -69,11 +69,11 @@ export function createLegUi(root: HTMLElement): LegUi {
       times.classList.toggle("up", run.score.calm === 0);
       times.style.setProperty("--k", String(clamp((run.score.times - 1) / 4, 0, 1)));
     },
-    result(run, total, record, haven) {
+    result(run, total, record, haven, reached) {
       const row = (name: string, value: string, cls = ""): string => `<p class="${cls}"><span>${name}</span><b>${value}</b></p>`;
       const s = run.score, n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
       plate.innerHTML = `<h2>${haven ? T.arrived + " " + haven.place : run.end === "landed" ? T.landed : run.end === "torn" ? T.torn : T.crashed}</h2>${haven ? `<p class="words">${haven.words}</p>` : ""}`
-        + row(T.way, far(run.whole - run.least)) + row(T.bestTimes, "×" + s.best.toFixed(1))
+        + (reached ? row(T.reached, String(reached)) : "") + row(T.way, far(run.whole - run.least)) + row(T.bestTimes, "×" + s.best.toFixed(1))
         + (run.end === "landed" ? row(T.soft, "+" + run.soft) + row(T.early, "+" + run.early) : "")
         + (haven?.brought ? row(T[haven.what] + " " + T.delivered, "+" + n(haven.brought)) : "")
         + row(T.points, n(s.points + (haven?.brought ?? 0)), "sum") + (run.leg > 1 ? row(T.total, n(total)) : "") + row(T.record, n(record))

@@ -93,8 +93,8 @@ export function createCourse(o: {
     }
     total += r.score.points + brought;
     settings.record = Math.max(settings.record, Math.round(total)); save(settings);
-    const what = way;
-    setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought } : undefined); }, r.end === "landed" ? 700 : 1500);
+    const what = way, legs = journey.legs;
+    setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
   }
   function go(w: Way): void {
     const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
