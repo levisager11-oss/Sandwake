@@ -13,7 +13,7 @@ import { windAt } from "./world/air";
 import type { Rock } from "./world/rocks";
 import { lookAhead, type Haven } from "./world/havens";
 import { rand2 } from "./world/noise";
-import { lead } from "./world/storm";
+import { before, lead, move } from "./world/storm";
 
 /** One of a few short lines for each kind of haven; a haven keeps its own. */
 const wordsOf = (h: Haven): string => T[`${h.temper}${Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3}`];
@@ -62,6 +62,7 @@ export function createCourse(o: {
   let run: Run = newRun(o.flight(), o.flight().heading, 1, undefined, null, 1, way?.to.table ?? null), tables = [run.goal], world = run.world, calm = false, total = 0;
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
   let facing: number | null = null; // where it turns to on its feet before it takes off
+  let won = 0; // the lead with which it landed
   let known: Run | null = null; // the leg whose havens beyond are worked out
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
 
@@ -83,9 +84,10 @@ export function createCourse(o: {
   function over(r: Run): void {
     let brought = 0;
     if (r.end === "landed") {
+      won = lead(r.storm, o.flight().x, o.flight().z);
       if (way) {
         journey.at = way.to; journey.legs++; journey.hull = Math.min(1, r.hull + 0.25);
-        if (journey.cargo) brought = pays(journey.cargo, Math.max(0, lead(r.storm, o.flight().x, o.flight().z)));
+        if (journey.cargo) brought = pays(journey.cargo, Math.max(0, won));
         journey.cargo = null;
       }
       settings.landed = true; o.onLanded();
@@ -96,7 +98,7 @@ export function createCourse(o: {
     setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
   }
   function go(w: Way): void {
-    const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
+    const f = o.flight(), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
     left = way?.to ?? null; way = w; journey.cargo = w.cargo;
     f.spec = fitted(HERON, journey);
     facing = launch(f.x, f.y, f.z, a);
@@ -135,6 +137,11 @@ export function createCourse(o: {
       if (run.end) over(run);
     },
     wait(hands, dt, blind) {
+      if (run.end === "landed" && journey.at) {
+        // It does not stop while one reads and chooses: it comes on until it stands where the next leg begins.
+        const f = o.flight(), s = run.storm;
+        if (lead(s, f.x, f.z) > gap(journey.legs, won)) { move(s, dt, haste(journey.legs)); run.ahead = before(s, f.x, f.y, f.z, f.t); }
+      }
       // Keys and sticks move the mark and take with a beat. A finger or a mouse has to hit the tag:
       // a stray touch beside it must not choose anything.
       if (!plated || havenUi.open && !blind) { empty = 0; return; }

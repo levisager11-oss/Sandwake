@@ -102,6 +102,17 @@ describe("between two legs", () => {
     expect(left).toBeGreaterThan(0.1); expect(left).toBeLessThan(4);
   }, 30000);
 
+  it("lets the storm come on while one reads, but never over the table", () => {
+    const { world, course } = setting(16.6);
+    course.begin(); land(world, course);
+    const s = course.run.storm; s.x -= Math.sin(s.heading) * 1500; s.z += Math.cos(s.heading) * 1500;
+    const away = (): number => (world.f.x - s.x) * Math.sin(s.heading) - (world.f.z - s.z) * Math.cos(s.heading), first = away();
+    wait(course, 10);
+    expect(away()).toBeLessThan(first - 250);
+    wait(course, 400);
+    expect(away()).toBeGreaterThan(370);
+  }, 30000);
+
   it("begins anew with a goal that suits, however long one waits after a crash", () => {
     const { world, course } = setting(15.2);
     course.begin();
