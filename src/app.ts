@@ -138,7 +138,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Not inside a rock, and with room to turn.
     let back = 160;
     while (back < 1200 && nearest(f.x - s * back, height(f.x - s * back, f.z + c * back) + 73, f.z + c * back, near).d < 90) back += 80;
-    f = begin(f.x - s * back, f.z + c * back, f.heading, 70, f.t);
+    const x = f.x - s * back, z = f.z + c * back;
+    f = begin(x, z, course.aim(x, z, f.heading), 70, f.t);
     taken = false; // it flies by itself until the next beat, and in peace
     course.reborn();
     stage.time = settings.hour = shownHour = another();

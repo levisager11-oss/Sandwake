@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { HERON } from "../src/flight/spec";
-import { choices, fitted, GAINS, gap, newJourney, pays, shake, take, ways } from "../src/run/journey";
+import { Vector3 } from "three";
+import { paleAt, sunAt } from "../src/render/light";
+import { choices, firstWay, fitted, GAINS, gap, newJourney, pays, shake, take, ways } from "../src/run/journey";
+import { placeAt, STARTS } from "../src/world/day";
 import { height } from "../src/world/dunes";
 import { havenIn, havensNear } from "../src/world/havens";
 import { nearest, type Near } from "../src/world/rocks";
@@ -27,6 +30,20 @@ describe("the havens", () => {
 });
 
 describe("a journey", () => {
+  it("begins at every hour in free air, with a haven about eight kilometres ahead", () => {
+    const sun = new Vector3();
+    for (const h of STARTS) {
+      (h > 5.9 && h < 18.1 ? sunAt : paleAt)(h, sun);
+      // (As the title has it: see ACROSS and ASIDE in app.ts.)
+      const { x, z } = placeAt(h), heading = Math.atan2(sun.x, -sun.z) + 0.45, w = firstWay(x, z, heading)!;
+      const a = Math.atan2(w.to.x - x, -(w.to.z - z));
+      expect(nearest(x, height(x, z) + 38, z, near).d, "at " + h).toBeGreaterThan(60);
+      expect(w.far, "at " + h).toBeGreaterThan(6500);
+      expect(w.far, "at " + h).toBeLessThan(10500);
+      expect(Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading))), "at " + h).toBeLessThan(0.3);
+    }
+  }, 60000);
+
   it("always finds a way on, for ten legs in many directions", () => {
     let short = 0, long = 0;
     for (let k = 0; k < 4; k++) {

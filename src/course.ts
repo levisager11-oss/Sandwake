@@ -3,7 +3,7 @@
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import { HERON } from "./flight/spec";
-import { choices, daring, fitted, gap, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
+import { choices, daring, firstWay, fitted, gap, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -27,6 +27,8 @@ export interface Course {
   readonly calm: boolean;
   /** The haven this leg leads to, if there are havens. */
   readonly way: Way | null;
+  /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
+  aim(x: number, z: number, heading: number): number;
   /** The player has begun. */
   begin(): void;
   step(hands: Controls, dt: number): void;
@@ -49,7 +51,7 @@ export function createCourse(o: {
   const { settings, legUi, havenUi } = o;
   let journey: Journey = newJourney(Math.floor(Math.random() * 1e6)), way: Way | null = null;
   /** The first haven, seen from the open desert. */
-  const first = (f: Flight): Way | null => o.havens ? ways(journey, f.x, f.z, f.heading).sort((a, b) => a.far - b.far)[0] ?? null : null;
+  const first = (f: { x: number; z: number; heading: number }): Way | null => o.havens ? firstWay(f.x, f.z, f.heading) : null;
   way = first(o.flight());
   let run: Run = newRun(o.flight(), o.flight().heading, 1, undefined, null, 1, way?.to.table ?? null), tables = [run.goal], world = run.world, calm = false, total = 0;
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
@@ -81,6 +83,10 @@ export function createCourse(o: {
 
   return {
     get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; },
+    aim(x, z, heading) {
+      way = first({ x, z, heading });
+      return way ? Math.atan2(way.to.x - x, -(way.to.z - z)) : heading;
+    },
     begin() {
       const f = o.flight(), far = Math.hypot(run.goal.x - f.x, run.goal.z - f.z);
       // The goal that could be seen from the title, unless the wait has led far away from it.
@@ -106,7 +112,7 @@ export function createCourse(o: {
       empty = 0;
       const f = o.flight();
       if (run.end !== "landed") {
-        total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); way = first(f); if (way) journey.cargo = way.cargo;
+        total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); way ??= first(f); if (way) journey.cargo = way.cargo;
         f.spec = HERON;
         o.onAgain();
         setOut(newRun(f, f.heading, 1, undefined, null, 1, way?.to.table ?? null));

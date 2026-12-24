@@ -89,6 +89,18 @@ export function ways(j: Journey, x: number, z: number, stormHeading: number): Wa
   return [near, rest[0], long];
 }
 
+/** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. */
+export function firstWay(x: number, z: number, heading: number): Way | null {
+  let best: Way | null = null, least = Infinity;
+  for (const to of havensNear(x, z, 19000)) {
+    const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading)));
+    const bad = Math.abs(far - 8200) + 1600 * off + (far < 4500 ? 9000 : 0);
+    if (bad < least) { least = bad; best = { to, far, rock: 0, cargo: cargoFor(to, far, 0) }; }
+  }
+  if (best) { best.rock = rockOn(x, z, best.to.x, best.to.z); best.cargo = cargoFor(best.to, best.far, best.rock); }
+  return best;
+}
+
 /** How close the storm stands at the start of a leg (m): a little closer every time. */
 export const gap = (legs: number, won: number): number => Math.max(380, Math.min(1500, 780 - 45 * legs + 0.35 * Math.max(0, won - 600)));
 /** How much rougher the air is far out. */
