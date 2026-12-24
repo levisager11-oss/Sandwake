@@ -149,6 +149,9 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
 // worked out which place of the clouds lies there, and where that was seen from the place the dome was made for.
 
 const WIDTHS = [1024, 1536, 2048, 2048], TALL = 512, STRIPS = 48, STEPS = 20;
+/** Pictures from one strip to the next. A strip is hardly any work, but a phone that has slowed down (measured: iPhone 17,
+ * 28 ms a picture with one in each, 17 ms without) loses much time by being sent to another target first. */
+const REST = 8;
 const BEND = 0.018; // see `slope` above
 
 const DOME = HAZE_GLSL + /* glsl */`
@@ -185,8 +188,9 @@ vec4 domed(vec3 d) {
 
 export interface Dome {
   uniforms: Record<string, IUniform>;
-  /** Works on the next dome; `whole`: all of it at once, because the light or the place has leapt. */
-  update(renderer: WebGLRenderer, eye: Vector3, origin: { x: number; z: number }, whole: boolean): void;
+  /** Works on the next dome; `whole`: all of it at once, because the light or the place has leapt; `rest`: a strip only in
+   * every so many pictures (0: never). */
+  update(renderer: WebGLRenderer, eye: Vector3, origin: { x: number; z: number }, whole: boolean, rest?: number): void;
   setLevel(level: number): void;
   lost(): void;
   dispose(): void;
@@ -199,7 +203,7 @@ export function createDome(shared: Record<string, IUniform>, veil: Texture): Dom
   const eyeAt = { value: { x: 0, y: 0, z: 0 } }, size = { value: [4, 4] }, seed = { value: 0 };
   const material = fill(DOME, { ...shared, uVeil: { value: veil }, uEyeAt: eyeAt, uSize: size, uSeed: seed });
   const uniforms = { uDome: { value: domes[0].target.texture as Texture }, uDomeNext: { value: domes[1].target.texture as Texture }, uDomeAt: { value: new Vector4() }, uDomeNextAt: { value: new Vector4() }, uDomeMix: { value: 0 } };
-  let wide = 0, strip = 0, made = 0, old = 0, next = 1, work = 2;
+  let wide = 0, strip = 0, waited = 0, made = 0, old = 0, next = 1, work = 2;
   /** Where the eye is over the map of clouds, which drifts. */
   const over = (eye: Vector3, origin: { x: number; z: number }): { x: number; z: number } => ({ x: eye.x + origin.x + shiftX * WIDE, z: eye.z + origin.z + shiftZ * WIDE });
   /** The shorter way round: at midnight the drift begins anew, one whole map farther back. */
@@ -216,15 +220,15 @@ export function createDome(shared: Record<string, IUniform>, veil: Texture): Dom
   function turn(): void { const done = work; work = old; old = next; next = done; strip = 0; made++; }
   return {
     uniforms,
-    update(renderer, eye, origin, whole) {
+    update(renderer, eye, origin, whole, rest = REST) {
       if (whole || made < 2) { for (let i = 0; i < 2; i++) { paint(renderer, eye, origin, 0, wide); turn(); } }
-      else { paint(renderer, eye, origin, Math.floor(strip * wide / STRIPS), Math.floor((strip + 1) * wide / STRIPS)); if (++strip === STRIPS) turn(); }
+      else if (rest && ++waited >= rest) { waited = 0; paint(renderer, eye, origin, Math.floor(strip * wide / STRIPS), Math.floor((strip + 1) * wide / STRIPS)); if (++strip === STRIPS) turn(); }
       const o = over(eye, origin);
       for (const [u, tex, k] of [[uniforms.uDomeAt, uniforms.uDome, old], [uniforms.uDomeNextAt, uniforms.uDomeNext, next]] as const) {
         const d = domes[k];
         u.value.set(since(o.x, d.x), since(o.z, d.z), d.y, eye.y); tex.value = d.target.texture;
       }
-      uniforms.uDomeMix.value = strip / STRIPS;
+      uniforms.uDomeMix.value = (strip + (rest ? waited / rest : 0)) / STRIPS;
     },
     setLevel(level) {
       if (WIDTHS[level] === wide) return;

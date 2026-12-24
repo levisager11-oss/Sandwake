@@ -357,7 +357,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
         stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group },
         jobs: { "rock work": never(rocks, "update"), "haven work": never(havens, "update"), dust: never(dust, "update"), picture: never(stage, "draw") },
         setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); hangar.setLevel(l); },
-        words: { hold: T.gaugeHold, lift: T.gaugeLift },
         async fly(seconds, enough) {
           const all: number[] = [], works: number[] = [], each: number[] = [], from = await nextFrame();
           let last = from, second = from, n = 0;

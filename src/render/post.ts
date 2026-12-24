@@ -269,7 +269,7 @@ export interface Post {
   /** Draws the rays once, wherever the sun is, so that they are ready when it comes into view. */
   early(camera: PerspectiveCamera): void;
   /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
-  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood, parts?: { glow: boolean; rays: boolean }): void;
+  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood, parts?: { glow: number; rays: boolean }): void;
   dispose(): void;
 }
 
@@ -313,7 +313,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       show.uniforms.uPicture.value = target.texture; show.uniforms.uDepth.value = target.depthTexture;
     },
     early(camera) { lens.render(renderer, target.texture, target.depthTexture!, null, camera, camera.getWorldDirection(ahead)); },
-    show(frame, camera, hung, light, mood, parts = { glow: true, rays: true }) {
+    show(frame, camera, hung, light, mood, parts = { glow: SMALLER, rays: true }) {
       veiled.value = hung?.active ? 1 : 0;
       if (hung?.active) { veil.value = hung.texture; veilDepth.value = hung.depth; }
       const u = show.uniforms;
@@ -324,13 +324,13 @@ export function createPost(renderer: WebGLRenderer): Post {
       u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;
       if (parts.glow) {
-        small.forEach((s, i) => {
+        small.slice(0, parts.glow).forEach((s, i) => {
           from.value = last.texture; texel.value = [1 / s.width, 1 / s.height];
           down.uniforms.uFirst.value = i === 0 ? 1 : 0;
           drawInto(renderer, s, down);
           last = s;
         });
-        for (let i = SMALLER - 2; i >= 0; i--) {
+        for (let i = parts.glow - 2; i >= 0; i--) {
           from.value = last.texture; withIt.value = small[i].texture;
           texel.value = [1 / wide[i].width, 1 / wide[i].height];
           drawInto(renderer, wide[i], up);

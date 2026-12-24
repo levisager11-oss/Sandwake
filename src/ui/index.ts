@@ -26,7 +26,7 @@ export interface Ui {
   /** The tuning sheet is about to show what is set. */
   onOpen: () => void;
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
-  onMeasure: (say: (text: string, bare?: boolean) => void) => Promise<string>;
+  onMeasure: (say: (text: string) => void) => Promise<string>;
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
@@ -167,8 +167,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
       const awake = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null);
       const host = (window as Window & { claude?: { use?(name: string): Promise<unknown> } }).claude;
       const store = Promise.resolve(host?.use?.("db") ?? null).catch(() => null) as Promise<{ doc(path: string): { set(data: object): Promise<unknown> } } | null>;
-      void ui.onMeasure((text, bare) => { line.textContent = bare ? text : T.gauging + " " + text; line.classList.toggle("ask", !!bare); }).then(async (text) => {
-        measured = text; line.classList.remove("ask");
+      void ui.onMeasure((text) => { line.textContent = T.gauging + " " + text; }).then(async (text) => {
+        measured = text;
         line.textContent = T.gaugeSending; more.textContent = "";
         const db = await Promise.race([store, new Promise<null>((r) => setTimeout(() => r(null), 20000))]);
         await db?.doc("measures/" + Date.now()).set({ at: new Date().toISOString(), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, build: String(import.meta.env.VITE_BUILD ?? ""), measured: text });

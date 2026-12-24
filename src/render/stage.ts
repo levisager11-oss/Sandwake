@@ -52,7 +52,7 @@ export interface StageOptions {
 }
 
 /** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
-export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; glow: boolean; rays: boolean; dome: boolean }
+export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; /** How many sizes of glow (4: all). */ glow: number; rays: boolean; /** Pictures from strip to strip of the clouds; 0: never. */ dome: number | undefined }
 
 /** Numbers for looking inside. Read only. */
 export interface StageNumbers {
@@ -140,7 +140,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
-  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: true };
+  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: 4, rays: true, dome: undefined };
   // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
   // nothing is judged before that.
   let touched = false;
@@ -221,7 +221,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);
-      if (probe.dome) heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1); // (by then the new light is there)
+      heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1, probe.dome); // (by then the new light is there)
       lastX = x; lastZ = z; lastHour = stage.time;
       if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
       if (jumped) ground.restart();

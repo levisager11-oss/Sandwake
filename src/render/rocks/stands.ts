@@ -95,13 +95,14 @@ export function createStands(): Stands {
   veils.minFilter = veils.magFilter = LinearFilter; veils.needsUpdate = true;
   const used: (Stand | null)[] = Array.from({ length: SLOTS }, () => null), at = { x: 0, z: 0 }, T = TEXELS * 4;
   const put = (s: Stand): void => { data[s.slot * T] = s.rock.x - at.x; data[s.slot * T + 1] = s.rock.z - at.z; };
-  // Rows that have changed, for each of the three tables, and a window on every row of them: Three.js would
-  // hand the whole table to the browser even if it is told which rows count.
+  // Rows that have changed, for each of the three tables. From the first to the last of them they go to the graphics card
+  // in one piece: a piece for each would be fewer bytes, but up to forty interruptions in one picture. (Three.js would
+  // hand the whole table to the browser even if it is told which rows count.)
   const strips = [
-    { to: table, wide: TEXELS, rows: 1, now: new Uint8Array(SLOTS), many: 0, views: Array.from({ length: SLOTS }, (_, i) => data.subarray(i * T, (i + 1) * T) as Float32Array | Uint16Array) },
-    { to: feet, wide: ROUND, rows: ROWS, now: new Uint8Array(SLOTS), many: 0, views: Array.from({ length: SLOTS }, (_, i) => feetData.subarray(i * ROWS * ROUND * 4, (i + 1) * ROWS * ROUND * 4) as Float32Array | Uint16Array) },
-    { to: veils, wide: ACROSS, rows: 1, now: new Uint8Array(SLOTS), many: 0, views: Array.from({ length: SLOTS }, (_, i) => veilData.subarray(i * ACROSS * 4, (i + 1) * ACROSS * 4) as Float32Array | Uint16Array) },
-  ].map((s) => { const strip = new DataTexture(s.views[0], s.wide, s.rows, RGBAFormat, s.to.type); return { ...s, strip }; });
+    { to: table, wide: TEXELS, rows: 1, all: data as Float32Array | Uint16Array },
+    { to: feet, wide: ROUND, rows: ROWS, all: feetData as Float32Array | Uint16Array },
+    { to: veils, wide: ACROSS, rows: 1, all: veilData as Float32Array | Uint16Array },
+  ].map((s) => ({ ...s, now: new Uint8Array(SLOTS), many: 0, long: s.wide * s.rows * 4, strip: new DataTexture(s.all, s.wide, s.rows, RGBAFormat, s.to.type) }));
   const [ROW, FOOT, VEIL] = strips, place = new Vector2(), mark = (s: typeof ROW, slot: number): void => { if (!s.now[slot]) { s.now[slot] = 1; s.many++; } };
   const line = newSkyline(ACROSS), { top, ridge, high, top2, ridge2, high2 } = line, own = [0, 0, 0, 0];
 
@@ -182,16 +183,13 @@ export function createStands(): Stands {
       let bytes = 0;
       for (const s of strips) {
         if (!s.many) continue;
-        const all = s.views[0].byteLength * SLOTS;
-        // (Without a graphics card at hand, or when much has changed at once: the whole table.)
-        if (!renderer || s.many > 40) { s.to.needsUpdate = true; bytes += all; s.now.fill(0); s.many = 0; continue; }
-        for (let slot = 0; slot < SLOTS && s.many; slot++) {
-          if (!s.now[slot]) continue;
-          s.now[slot] = 0; s.many--;
-          s.strip.image.data = s.views[slot];
-          renderer.copyTextureToTexture(s.strip, s.to, null, place.set(0, slot * s.rows));
-          bytes += s.views[slot].byteLength;
-        }
+        // (Without a graphics card at hand: the whole table.)
+        if (!renderer) { s.to.needsUpdate = true; bytes += s.all.byteLength; s.now.fill(0); s.many = 0; continue; }
+        const first = s.now.indexOf(1), end = s.now.lastIndexOf(1) + 1, part = s.all.subarray(first * s.long, end * s.long);
+        s.strip.image.data = part; s.strip.image.height = (end - first) * s.rows;
+        renderer.copyTextureToTexture(s.strip, s.to, null, place.set(0, first * s.rows));
+        bytes += part.byteLength;
+        s.now.fill(0); s.many = 0;
       }
       return bytes;
     },
