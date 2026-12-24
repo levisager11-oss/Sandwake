@@ -236,7 +236,7 @@ export function createDust(light: Light): Dust {
       const { origin, camera } = stage;
       lit.uDim.value.set(stage.dim.sun, stage.dim.sky);
       // The wings press the air down: close to the sand it comes up in clouds behind them.
-      const low = Math.max(0, 1 - f.above / 17), close = low * low * (3 - 2 * low), speed = Math.hypot(f.vx, f.vy, f.vz);
+      const nigh = Math.max(0, 1 - f.above / 17), close = nigh * nigh * (3 - 2 * nigh), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {
         const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
         const fast = Math.min(1, speed / 50);
