@@ -189,3 +189,5 @@ changed with a word.
     what one finds in a free flight. Five kilometres without a beat and a dive of 400 m, because the Heron glides ten kilometres from 1,000 m.
   - *Sails* stand on the title as rounds of cloth under the plate, for those who have landed once; before that there is the line on how to fly. Those one has
     not earned are dashed rings, and a touch says what they are for. Test builds have them all.
+  - *Music:* two more pieces from ElevenLabs, 1,612 credits: one in D major for the calm after a storm, one for the nights, which is also heard on the title. Measured
+    as the first two were: no pulse in them, equally loud. Unpacked each takes some 20 MB, so only two are kept: the storm's, and the one wanted last.

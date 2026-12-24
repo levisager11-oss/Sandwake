@@ -11,6 +11,8 @@ import { createSamples, type Loop, type Samples, type SoundName } from "./sample
 export interface Around {
   /** Metres before the storm's wall, how deep inside it (0 to 1), and on which side it stands. */
   ahead: number; inside: number; stormSide: number;
+  /** The sun is down. */
+  night?: boolean;
   /** Metres to the landing table, and its side. */
   table: number; tableSide: number;
   /** What kind of haven lies there, if any: each sounds different. */

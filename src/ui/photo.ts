@@ -59,7 +59,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
   const flyer = createFlyer(), thumbs = createThumbs(), hands: Hands = { x: 0, y: 0, up: 0, slow: false, turn: 0, tilt: 0, zoom: 1 }, held = new Set<string>();
   let about: About = { x: 0, y: 0, z: 0, keep: 3, ground: o.ground, stone: o.stone }, from: Shot = { ...flyer.at };
   let state: "shut" | "open" | "waits" | "flashes" | "leaves" | "covers" = "shut", since = 0, still = 0;
-  let hour = 0, wanted = 0, rush = 0, near = 0; // as it was before; as it is to be; what the moment felt like
+  let hour = 0, wanted = 0, turned = false, rush = 0, near = 0; // as it was before, as it is to be, and whether the light may still be on its way; what the moment felt like
   let dragged = false, mx = 0, my = 0, shown = "", told = 0, url = "";
 
   // --- The hour, the level and the lens --------------------------------------------------------------
@@ -90,7 +90,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
     e.addEventListener("pointerup", end); e.addEventListener("pointercancel", end);
     e.addEventListener("keydown", (k) => { const s = k.code === "ArrowLeft" ? -1 : k.code === "ArrowRight" ? 1 : 0; if (!s || state !== "open") return; by(s * 5); k.preventDefault(); k.stopPropagation(); });
   }
-  const turnTo = (h: number): void => { wanted = wrap(h); told = 1.4; };
+  const turnTo = (h: number): void => { wanted = wrap(h); turned = true; told = 1.4; };
   // The sun stays under the finger.
   pull(arc, (dx) => turnTo(wanted + dx / Math.max(60, arc.clientWidth * 2 * ARC / 224) * 12));
   let lean = 0;
@@ -139,18 +139,18 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
     go("open");
     void asked.then(async (blob) => {
       if (!blob || await give(blob, name) !== "shown") return;
-      URL.revokeObjectURL(url); img.src = url = URL.createObjectURL(blob); img.alt = name; print.hidden = false;
+      URL.revokeObjectURL(url); img.src = url = URL.createObjectURL(blob); img.alt = name; print.hidden = false; box.classList.add("printed");
       $<HTMLButtonElement>(".keep").onclick = () => { void give(blob, name).then((how) => { if (how === "shown") save(blob, name); }); };
     }).catch(() => { /* then there is none */ });
   }
-  function putAway(): void { print.hidden = true; img.removeAttribute("src"); URL.revokeObjectURL(url); }
+  function putAway(): void { print.hidden = true; box.classList.remove("printed"); img.removeAttribute("src"); URL.revokeObjectURL(url); }
   $<HTMLButtonElement>(".away").addEventListener("click", putAway);
   // The page refuses to let a finger mark or keep anything; here it may.
   for (const type of ["touchstart", "touchmove", "touchend", "selectstart"]) print.addEventListener(type, (e) => e.stopPropagation());
   $<HTMLButtonElement>(".out").addEventListener("click", () => ui.close());
 
-  /** Whether sky, haze and shadows have caught up with the hour. */
-  const settled = (): boolean => { const n = stage.numbers; still = n.aiming || n.strips > 0 || Math.abs(stage.time - wanted) > 0.002 ? 0 : still + 1; return still > 3; };
+  /** Whether the sand is all there, and sky, haze and shadows have caught up with an hour that was turned. */
+  const settled = (): boolean => { const n = stage.numbers; if (!turned) return n.strips === 0; still = n.aiming || n.strips > 0 || Math.abs(stage.time - wanted) > 0.002 ? 0 : still + 1; if (still < 4) return false; turned = false; return true; };
   function finish(): void {
     stage.mood.rush = rush; stage.mood.near = near;
     state = "shut"; root.classList.remove("shooting"); box.classList.remove("on"); putAway();
@@ -165,7 +165,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
       if (state !== "shut") return;
       from = { ...view }; about = { ...what, ground: o.ground, stone: o.stone };
       flyer.begin(view); lean = flyer.roll; thumbs.clear(); held.clear(); dragged = false; hands.turn = hands.tilt = 0; hands.zoom = 1;
-      hour = wanted = stage.time; rush = stage.mood.rush; near = stage.mood.near; shown = ""; told = 0;
+      hour = wanted = stage.time; turned = false; rush = stage.mood.rush; near = stage.mood.near; shown = ""; told = 0;
       go("open"); cover.classList.remove("on"); box.hidden = false; root.classList.add("shooting");
       requestAnimationFrame(() => box.classList.add("on"));
     },
@@ -173,9 +173,9 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
       if (state !== "open") return;
       thumbs.clear(); held.clear(); stick.classList.remove("on");
       // Time stood still, so it is as late as it was. If the hour was turned, sand blows over it until the light is back.
-      const turned = Math.abs(Math.atan2(Math.sin((hour - wanted) * Math.PI / 12), Math.cos((hour - wanted) * Math.PI / 12))) > 0.004;
-      box.classList.remove("on"); go(turned ? "covers" : "leaves");
-      cover.classList.toggle("on", turned);
+      const other = Math.abs(hour - wanted) > 0.01;
+      box.classList.remove("on"); go(other ? "covers" : "leaves");
+      cover.classList.toggle("on", other);
     },
     frame(dt) {
       if (state === "shut") return;
@@ -189,7 +189,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
         if (settled() || since > PATIENCE) { go("flashes"); flash.classList.add("on"); ui.onShot(); }
       } else if (state === "flashes") { if (since > 0.09) take(); }
       else if (state === "leaves") { if (flyer.home(from, dt) || since > 1.2) { Object.assign(flyer.at, from); finish(); } }
-      else if (since > 0.26) { stage.time = wanted = hour; Object.assign(flyer.at, from); if (since > 0.6 && settled() || since > 2) { cover.classList.remove("on"); finish(); } }
+      else if (since > 0.26) { stage.time = wanted = hour; turned = true; Object.assign(flyer.at, from); if (since > 0.6 && settled() || since > 2) { cover.classList.remove("on"); finish(); } }
       stage.mood.rush = 0; stage.mood.near = Math.min(1, stage.mood.near + dt / 0.8);
       const { at: s } = flyer, cam = stage.camera;
       stage.begin(s.x, s.z);

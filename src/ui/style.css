@@ -267,6 +267,7 @@
 #ui .photo .shutter { flex: none; width: 58px; height: 58px; } .photo .shutter .full { fill: var(--mark); stroke: none; opacity: .85; transition: transform .12s; } .photo .shutter:active .full { transform: scale(.88); }
 .photo .flash, .photo .cover { position: absolute; inset: 0; pointer-events: none; opacity: 0; } .photo .flash { background: #fff8ea; transition: opacity .7s cubic-bezier(.2, .5, .4, 1); } .photo .flash.on { opacity: .94; transition: opacity .06s linear; }
 .photo .cover { background: #cbb99c; transition: opacity .42s; } .photo .cover.on { opacity: 1; transition: opacity .22s; }
+#ui .photo.printed .row-of { visibility: hidden; }
 /* The picture itself, large, where it can be neither shared nor saved: a long press keeps it. */
 .photo .print { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; box-sizing: border-box; pointer-events: auto; background: rgba(28, 20, 14, .86); --mark: var(--bone); --line: rgba(244, 233, 214, .55); --press: rgba(42, 26, 15, .3); color: var(--bone); } .photo .print[hidden] { display: none; }
 .photo .print img { min-height: 0; max-width: 100%; flex: 0 1 auto; object-fit: contain; border: 5px solid #efe6d3; box-sizing: border-box; pointer-events: auto; -webkit-touch-callout: default; -webkit-user-select: auto; user-select: auto; }

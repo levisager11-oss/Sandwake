@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createConductor, type Piece, type Scene } from "../src/audio/music";
 
-const LENGTH = { calm: 116, danger: 118 };
+const LENGTH = { calm: 116, danger: 118, golden: 95, night: 120 };
 /** Plays a flight and notes what was heard when. */
 function play(seconds: number, scene: (t: number) => Partial<Scene>): { t: number; piece: Piece }[] {
   const c = createConductor(), heard: { t: number; piece: Piece }[] = [];
@@ -43,5 +43,17 @@ describe("the music", () => {
     const h = play(80, (t) => ({ ahead: 300, landed: t > 20 }));
     expect(h.map((x) => x.piece)).toEqual(["danger", null, "calm"]);
     expect(h[1].t).toBe(20); expect(h[2].t).toBe(22);
+  });
+  it("has a piece of its own for the nights, also as a welcome", () => {
+    expect(play(60, () => ({ night: true }))[0]).toMatchObject({ piece: "night" });
+    expect(play(60, (t) => ({ night: true, landed: t > 20 }))[0]).toMatchObject({ t: 22, piece: "night" });
+  });
+  it("plays that on the title too, a few breaths after it has come, and lets go of it when one sets out", () => {
+    const h = play(120, (t) => ({ flying: t > 40 })); expect(h[0]).toMatchObject({ t: 3, piece: "night" }); expect(h[1]).toMatchObject({ t: 40, piece: null }); expect(h[2].piece).toBe("calm"); expect(h[2].t).toBeGreaterThan(65);
+    const rests = play(400, () => ({ flying: false })); expect(rests[2].t - rests[1].t).toBeGreaterThan(40);
+  });
+  it("once the storm has gone over one: silence, then the warm one, also on foot, until it has ended", () => {
+    const h = play(140, (t) => ({ ahead: t < 30 ? 100 : t < 125 ? 1e9 : 2700, golden: t >= 30 && t < 125, foot: { pace: 0 } as Scene["foot"] }));
+    expect(h[0]).toMatchObject({ t: 36, piece: "golden" }); expect(h[1].t).toBeGreaterThan(120); expect(h.filter((x) => x.piece).length).toBe(1);
   });
 });
