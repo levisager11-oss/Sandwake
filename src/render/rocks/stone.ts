@@ -208,7 +208,7 @@ void main() {
     float dust = smoothstep(0.20, 0.85, (T.a - 0.3) * 1.2 + 0.5 * smoothstep(20.0, 33.0, r) + 0.012 * dot(vRel.xy, vec2(0.88, 0.47)) - 0.12 * laid);
     dust = max(dust, 0.9 * smoothstep(0.30, 0.8, gap + (t.a - 0.5) * 1.5 + 0.25 * (T.a - 0.55)));
     colour = mix(colour, SAND, dust * 0.72);
-    vec2 push = ((T.xy - 0.498) / CROWNS.z * 0.34 * (1.0 - laid * 0.75) + (F.yx - 0.498) / FACES.z * 0.16 * (1.0 - dust * 0.7) + (t.xy - 0.498) * 1.0);
+    vec2 push = ((T.xy - 0.498) / CROWNS.z * 0.26 * (1.0 - laid * 0.75) + (F.yx - 0.498) / FACES.z * 0.16 * (1.0 - dust * 0.7) + (t.xy - 0.498) * 1.0);
     N = normalize(vec3(-push.x, 1.0, -push.y));
     sandy = 1.0; open = 1.0 - 0.45 * gap - 0.35 * joint; crack = 1.0 - 0.6 * gap * (1.0 - dust * 0.5);
   }
