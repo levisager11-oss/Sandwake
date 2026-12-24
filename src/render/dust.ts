@@ -86,7 +86,7 @@ export function createDust(light: Light): Dust {
       void main() {
         float r = length(vAt);
         float cloud = n(vAt * 2.1 + vSeed * 9.0) * 0.62 + n(vAt * 4.7 - vSeed * 5.0) * 0.38;
-        float a = smoothstep(1.0, 0.2, r + (cloud - 0.5) * 1.0) * vDense * smoothstep(-2.5, 1.5, vUp);
+        float a = smoothstep(1.0, 0.2, r + (cloud - 0.5) * 1.0) * smoothstep(1.0, 0.72, r) * vDense * smoothstep(-2.5, 1.5, vUp);
         a *= free(vFar, 2.6);
         if (a < 0.004) discard;
         // Shaded like a small cloud: bright towards the sun, darker away from it.
@@ -255,7 +255,7 @@ export function createDust(light: Light): Dust {
           // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
           const drag = 0.62 + 0.3 * rnd();
           add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * drag + Math.cos(a) * out, 0.8 + rnd() * (2.6 + 2.2 * f.power), f.vz * drag + Math.sin(a) * out,
-            1.1 + rnd() * 1.5, 4.5 + rnd() * 7, (1.0 + rnd() * 1.7) * (1 - 0.3 * fast), (0.62 + 0.55 * rnd()) * (0.25 + close * 0.75) * (f.onSand ? 1.4 : 1), g);
+            1.1 + rnd() * 1.5, 4.5 + rnd() * 7, (1.0 + rnd() * 1.7) * (1 - 0.3 * fast), (0.62 + 0.55 * rnd()) * (0.25 + close * 0.75) * (f.onSand ? 0.9 : 1), g);
         }
       } else owed = 0;
 
