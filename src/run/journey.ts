@@ -112,16 +112,25 @@ export function ways(j: Journey, x: number, z: number, stormHeading: number): Wa
   return [good[0], rest[0], good[good.length - 1]];
 }
 
+/** The way to a haven as it is from here. */
+export function wayTo(to: Haven, x: number, z: number): Way {
+  const far = Math.hypot(to.x - x, to.z - z), rock = rockOn(x, z, to.x, to.z);
+  return { to, far, rock, cargo: cargoFor(to, far, rock) };
+}
+/** Whether a first leg to there can begin here: neither next door nor for ever, and before the nose. */
+export function suits(to: { x: number; z: number }, x: number, z: number, heading: number): boolean {
+  const far = Math.hypot(to.x - x, to.z - z);
+  return far > 5200 && far < 12500 && between(Math.atan2(to.x - x, -(to.z - z)), heading) < 0.7;
+}
 /** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. */
 export function firstWay(x: number, z: number, heading: number): Way | null {
-  let best: Way | null = null, least = Infinity;
+  let best: Haven | null = null, least = Infinity;
   for (const to of havensNear(x, z, 19000)) {
     const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading)));
-    const bad = Math.abs(far - 8200) + 1600 * off + (far < 4500 ? 9000 : 0) + (open(to, a) ? 0 : 6000);
-    if (bad < least) { least = bad; best = { to, far, rock: 0, cargo: cargoFor(to, far, 0) }; }
+    const bad = Math.abs(far - 8200) + 1600 * off + 12000 * Math.max(0, off - 0.65) + (far < 5200 ? 30000 : 0) + (open(to, a) ? 0 : 6000);
+    if (bad < least) { least = bad; best = to; }
   }
-  if (best) { best.rock = rockOn(x, z, best.to.x, best.to.z); best.cargo = cargoFor(best.to, best.far, best.rock); }
-  return best;
+  return best && wayTo(best, x, z);
 }
 
 /** How close the storm stands at the start of a leg (m): a little closer every time. */

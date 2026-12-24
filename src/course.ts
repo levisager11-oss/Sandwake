@@ -3,7 +3,7 @@
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import { HERON } from "./flight/spec";
-import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, ways, type Journey, type Way } from "./run/journey";
+import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, suits, ways, wayTo, type Journey, type Way } from "./run/journey";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -30,11 +30,16 @@ export interface Course {
   readonly way: Way | null;
   /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
   aim(x: number, z: number, heading: number): number;
+  /** While it flies by itself: where to, so that there is always a goal before the nose when the player begins. */
+  idle(dt: number): number | undefined;
   /** The player has begun. */
   begin(): void;
   step(hands: Controls, dt: number): void;
-  /** After a leg, every picture: waits for the next beat or the next choice. `blind`: keys or a gamepad, which cannot point at a tag. */
-  wait(hands: Controls, dt: number, blind: boolean): void;
+  /**
+   * After a leg, every picture: waits for the next beat or the next choice. `blind`: how far keys or a
+   * stick must be pushed to move the mark; 0 for a finger or a mouse, which can point at a tag.
+   */
+  wait(hands: Controls, dt: number, blind: number): void;
   /** Works for about `ms` on the havens one will be able to choose from, long before they are needed. */
   prepare(ms: number): void;
   /** A new aircraft is in the air after a crash. */
@@ -46,8 +51,8 @@ export function createCourse(o: {
   /** With havens, choices and cargo, or simply from table to table. */
   havens: boolean;
   onLanded(): void;
-  /** The player has taken over again after a crash. */
-  onAgain(): void;
+  /** The player has taken over again after a crash, or sets out from a haven. */
+  onAgain(): void; onOut(): void;
 }): Course {
   const { settings, legUi, havenUi } = o;
   let journey: Journey = newJourney(Math.floor(Math.random() * 1e6)), way: Way | null = null;
@@ -58,9 +63,24 @@ export function createCourse(o: {
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
   let facing: number | null = null; // where it turns to on its feet before it takes off
   let known: Run | null = null; // the leg whose havens beyond are worked out
-  let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0;
+  let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
 
-  function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; legUi.hide(); havenUi.hide(); }
+  /** The goal in sight while it still suits, or another one. */
+  function keep(f: Flight): Rock | null {
+    if (!o.havens) return suits(run.goal, f.x, f.z, f.heading) && !run.end ? run.goal : null;
+    way = way && suits(way.to, f.x, f.z, f.heading) ? wayTo(way.to, f.x, f.z) : first(f);
+    return way?.to.table ?? null;
+  }
+  /** A whole new journey from where the aircraft is. */
+  function anew(): void {
+    const f = o.flight(), goal = keep(f);
+    total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null;
+    f.spec = fitted(HERON, journey);
+    setOut(newRun(f, f.heading, 1, undefined, null, 1, goal));
+    begun = true;
+  }
+
+  function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); }
   function over(r: Run): void {
     let brought = 0;
     if (r.end === "landed") {
@@ -74,13 +94,14 @@ export function createCourse(o: {
     total += r.score.points + brought;
     settings.record = Math.max(settings.record, Math.round(total)); save(settings);
     const what = way;
-    setTimeout(() => { if (run === r) legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought } : undefined); }, r.end === "landed" ? 700 : 1500);
+    setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought } : undefined); }, r.end === "landed" ? 700 : 1500);
   }
   function go(w: Way): void {
     const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
     way = w; journey.cargo = w.cargo;
     f.spec = fitted(HERON, journey);
     facing = launch(f.x, f.y, f.z, a);
+    o.onOut();
     setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs), haste: haste(journey.legs) }));
   }
 
@@ -90,14 +111,19 @@ export function createCourse(o: {
       way = first({ x, z, heading });
       return way ? Math.atan2(way.to.x - x, -(way.to.z - z)) : heading;
     },
-    begin() {
-      const f = o.flight(), far = Math.hypot(run.goal.x - f.x, run.goal.z - f.z);
-      // The goal that could be seen from the title, unless the wait has led far away from it.
-      const near = far > 6500 && far < 12500;
-      if (!near) way = first(f);
-      if (way) journey.cargo = way.cargo;
-      setOut(newRun(f, f.heading, 1, undefined, null, 1, near ? run.goal : way?.to.table ?? null));
+    idle(dt) {
+      const f = o.flight();
+      // (Not on a leg that has begun and that nobody has taken the stick for yet.)
+      if ((!begun || run.end) && (checked -= dt) < 0) {
+        checked = 2;
+        const goal = keep(f);
+        // (On the title the goal can be seen; after a crash the old leg is still on the plate.)
+        if (!run.end && goal !== run.goal) { run = newRun(f, f.heading, 1, undefined, null, 1, goal); world = run.world; tables = [run.goal]; }
+      }
+      const to = run.end ? way?.to : run.goal;
+      return to && Math.atan2(to.x - f.x, -(to.z - f.z));
     },
+    begin() { anew(); },
     step(hands, dt) {
       if (facing !== null) {
         // It steps round until it has free air before it, and only then the wings may beat.
@@ -112,21 +138,19 @@ export function createCourse(o: {
     wait(hands, dt, blind) {
       // Keys and sticks move the mark and take with a beat. A finger or a mouse has to hit the tag:
       // a stray touch beside it must not choose anything.
-      if (havenUi.open && !blind) { empty = 0; return; }
+      if (!plated || havenUi.open && !blind) { empty = 0; return; }
       if (havenUi.open) {
-        const by = Math.abs(hands.x) > Math.abs(hands.y) ? hands.x : -hands.y;
+        const up = settings.invert ? -hands.y : hands.y, by = Math.abs(hands.x) > Math.abs(up) ? hands.x : -up;
         moved = Math.max(0, moved - dt);
-        if (Math.abs(by) > 0.55 && moved <= 0) { havenUi.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < 0.3) moved = 0;
+        if (Math.abs(by) > blind && moved <= 0) { havenUi.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < blind * 0.5) moved = 0;
       }
       empty = hands.beat > 0.3 ? (empty > 0.6 ? -1 : 0) : Math.max(0, empty) + dt;
       if (empty !== -1) return;
       empty = 0;
       const f = o.flight();
       if (run.end !== "landed") {
-        total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); way ??= first(f); if (way) journey.cargo = way.cargo;
-        f.spec = HERON;
         o.onAgain();
-        setOut(newRun(f, f.heading, 1, undefined, null, 1, way?.to.table ?? null));
+        anew();
       } else if (!o.havens || !journey.at) {
         const turn = Math.sin(run.leg * 2.4) * 0.5;
         setOut(newRun(f, run.storm.heading + turn, run.leg + 1, clamp(lead(run.storm, f.x, f.z), 600, 2600), run.goal, Math.min(1, run.hull + 0.4)));

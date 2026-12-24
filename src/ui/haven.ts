@@ -52,21 +52,21 @@ export function createHavenUi(root: HTMLElement): HavenUi {
       // The storm comes from below, so up is away from it.
       const s = Math.sin(storm), c = Math.cos(storm), side = (w: Way): number => (w.to.x - x) * c + (w.to.z - z) * s, ahead = (w: Way): number => (w.to.x - x) * s - (w.to.z - z) * c;
       // As large as the plate allows, the same scale in both directions; where one stands moves to make room.
-      const lo = Math.min(0, ...list.map(side)), hi = Math.max(0, ...list.map(side)), top = Math.max(4000, ...list.map(ahead)), size = Math.min(92 / top, 210 / Math.max(1, hi - lo)), mid = 150 - (lo + hi) / 2 * size;
-      const spot = (w: Way): [number, number] => [mid + side(w) * size, 112 - ahead(w) * size];
+      const lo = Math.min(0, ...list.map(side)), hi = Math.max(0, ...list.map(side)), top = Math.max(4000, ...list.map(ahead)), low = Math.min(0, ...list.map(ahead)), size = Math.min(92 / (top - low), 210 / Math.max(1, hi - lo)), base = 112 + low * size, mid = 150 - (lo + hi) / 2 * size;
+      const spot = (w: Way): [number, number] => [mid + side(w) * size, base - ahead(w) * size];
       let lines = "", marks = "";
       list.forEach((w, i) => {
         const [px, py] = spot(w), bend = (px - mid) * 0.12;
-        lines += `<path class="route r${i}" d="M${mid.toFixed(1)} 112Q${(mid + px) / 2 + bend} ${(112 + py) / 2} ${px.toFixed(1)} ${py.toFixed(1)}"/>`;
+        lines += `<path class="route r${i}" d="M${mid.toFixed(1)} ${base.toFixed(1)}Q${(mid + px) / 2 + bend} ${(base + py) / 2} ${px.toFixed(1)} ${py.toFixed(1)}"/>`;
         // Rock on the way: small teeth beside the line.
         const teeth = Math.round(w.rock * 6);
-        for (let k = 0; k < teeth; k++) { const q = (k + 1.4) / (teeth + 1.6), tx = mid + (px - mid) * q + (k % 2 ? 10 : -10), ty = 112 + (py - 112) * q; lines += `<path class="tooth" d="M${(tx - 4).toFixed(1)} ${(ty + 3).toFixed(1)}l4-9 4 9z"/>`; }
+        for (let k = 0; k < teeth; k++) { const q = (k + 1.4) / (teeth + 1.6), tx = mid + (px - mid) * q + (k % 2 ? 10 : -10), ty = base + (py - base) * q; lines += `<path class="tooth" d="M${(tx - 4).toFixed(1)} ${(ty + 3).toFixed(1)}l4-9 4 9z"/>`; }
         const left = px > 205;
         marks += `<g class="town t${i}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"/><text x="${(px + (left ? -9 : 9)).toFixed(1)}" y="${(py + 4).toFixed(1)}" text-anchor="${left ? "end" : "start"}">${text(w.to.name)}</text></g>`;
       });
       const dunes = Array.from({ length: 9 }, (_, i) => `<path class="dune" d="M${-10 + i * 3} ${12 + i * 12}q40 ${-9 + (i % 3) * 3} 82 0t84 ${i % 2 ? 3 : -3}t90 0t80 2"/>`).join("");
       const hatch = Array.from({ length: 34 }, (_, i) => `<path d="M${i * 10 - 20} 150l16-26"/>`).join("");
-      const picture = `<svg class="chart" viewBox="0 0 300 140" aria-hidden="true">${dunes}<g class="front">${hatch}<path d="M0 126q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/></g>${lines}<path class="here" d="M${(mid - 9).toFixed(1)} 110c4-5 7-4 9 0 2-4 5-5 9 0"/>${marks}</svg>`;
+      const picture = `<svg class="chart" viewBox="0 0 300 140" aria-hidden="true">${dunes}<g class="front">${hatch}<path d="M0 126q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/></g>${lines}<path class="here" d="M${(mid - 9).toFixed(1)} ${(base - 2).toFixed(1)}c4-5 7-4 9 0 2-4 5-5 9 0"/>${marks}</svg>`;
       onMark = (i) => { box.querySelectorAll(".route, .town").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
       show(T.chooseWay, picture, list, (w) => `${sign(w.cargo.what)}<span><b>${text(w.to.name)}</b><i>${km(w.far)}, ${w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${T[w.cargo.what]}, ${T[w.cargo.kind]}</i></span>`, pick);
     },

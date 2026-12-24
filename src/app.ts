@@ -51,7 +51,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   if (wanted) settings.hour = Number(wanted);
   const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
-  const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
+  let lost = false; // the browser has taken the picture away
+  const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(on) { lost = on; ui.lost(on); sound.pause(true); if (on) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
   const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
@@ -102,7 +103,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.wake();
     // A key or a gamepad starts the flight and holds the stick at once.
     if (!flying && (source === "keys" || source === "pad")) start();
-    if (flying) taken = true;
+    if (flying && !course.run.end) taken = true;
   };
 
   chase.reset(f);
@@ -110,19 +111,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
     flight: () => f, settings, legUi, havenUi: createHavenUi(root), havens: TESTING && new URLSearchParams(location.search).has("journey"),
-    onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; },
+    onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); },
   });
 
   // --- One step --------------------------------------------------------------------------------
   const auto: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+  /** On its table no storm can carry it off while one reads and chooses. */
+  const sheltered: World = { ground: (x, z) => course.world.ground(x, z), wind(_x, _y, _z, _t, o) { o.x = o.y = o.z = 0; return o; } };
+  let toward: number | undefined;
   function oneStep(): void {
     Object.assign(last, f);
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
-    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto, nearest));
+    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, world, auto, nearest, toward));
     if (flying && !run.end) course.step(hands, STEP);
-    else step(f, hands, world, STEP);
+    else step(f, hands, run.end === "landed" ? sheltered : world, STEP);
     for (const e of f.events) {
       if (flying || e.type === "beat") sound.happen(e);
       if (e.type === "crash") { fell = 0; dust.burst(f.x, f.y, f.z, e.hard); }
@@ -210,7 +214,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
-    if (course.run.end && fell < 0 && since > 1) course.wait(input.controls, dt, input.source === "keys" || input.source === "pad");
+    if (course.run.end && fell < 0 && since > 1 && !still) course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0);
+    if (fell < 0 && course.run.end !== "landed" && !(flying && taken)) toward = course.idle(dt);
     course.prepare(1);
     if (fell >= 0) {
       const before = fell;
@@ -278,18 +283,18 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
 
   // --- The clock -------------------------------------------------------------------------------
-  let before = 0, running = 0;
+  let before = 0, running = 0, begun = false;
   const tick = (now: number): void => {
     running = requestAnimationFrame(tick);
     const real = before ? (now - before) / 1000 : 0;
     before = now;
     frame(Math.min(real, 1));
   };
-  const go = (): void => { if (!running) { before = 0; running = requestAnimationFrame(tick); } };
+  const go = (): void => { begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
   const halt = (): void => { cancelAnimationFrame(running); running = 0; };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { halt(); sound.pause(true); }
-    else { awake = 0; go(); } // time starts again gently, until the hands are back
+    else if (begun) { awake = 0; go(); } // time starts again gently, until the hands are back
   });
 
   return {

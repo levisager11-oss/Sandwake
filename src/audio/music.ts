@@ -27,18 +27,22 @@ export function createConductor() {
   };
 }
 
-export interface Music { step(s: Scene, dt: number): void; hush(quiet: boolean): void }
+export interface Music {
+  step(s: Scene, dt: number): void; hush(quiet: boolean): void;
+  /** Call while a finger is lifted: phones let a piece play later only if it has been started once by hand. */
+  prime(): void;
+}
 const LEVEL = { calm: 0.55, danger: 0.5 } as const;
 /** The calm piece comes back a semitone lower and slower, then a little higher, so that it does not wear out. */
 const PITCH = [1, 0.944, 1.03];
 
 export function createMusic(ctx: AudioContext, out: AudioNode): Music {
-  const lead = createConductor(), players = {} as Record<"calm" | "danger", { el: HTMLAudioElement; gain: GainNode; ready: boolean }>;
+  const lead = createConductor(), players = {} as Record<"calm" | "danger", { el: HTMLAudioElement; gain: GainNode; ready: boolean; primed: boolean }>;
   for (const name of ["calm", "danger"] as const) {
     const el = new Audio(), gain = ctx.createGain();
     gain.gain.value = 0; el.preload = "auto";
     ctx.createMediaElementSource(el).connect(gain).connect(out);
-    const p: { el: HTMLAudioElement; gain: GainNode; ready: boolean } = players[name] = { el, gain, ready: false };
+    const p: { el: HTMLAudioElement; gain: GainNode; ready: boolean; primed: boolean } = players[name] = { el, gain, ready: false, primed: false };
     void bytes(name).then((b) => { el.src = URL.createObjectURL(new Blob([b], { type: "audio/mpeg" })); p.ready = true; }, () => { /* silence is fine too */ });
   }
   let now: Piece = null, hushed = false, heard = 0;
@@ -57,6 +61,15 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
           p.gain.gain.cancelScheduledValues(t); p.gain.gain.setValueAtTime(0, t); p.gain.gain.linearRampToValueAtTime(LEVEL[now], t + 3);
           void p.el.play().catch(() => { /* the browser wants a touch first; the next piece will have it */ });
         }
+      }
+    },
+    prime() {
+      for (const name of ["calm", "danger"] as const) {
+        const p = players[name];
+        if (!p.ready || p.primed) continue;
+        p.primed = true;
+        // Silent, for a blink; if it is refused the next touch tries again.
+        if (now !== name) void p.el.play().then(() => { if (now !== name) { p.el.pause(); p.el.currentTime = 0; } }, () => { p.primed = false; });
       }
     },
     hush(quiet) {
