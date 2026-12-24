@@ -72,7 +72,7 @@
 
 @media (orientation: portrait) and (pointer: coarse) { .turn { display: block; } .marks { gap: 7px; } .num { width: 70px; } }
 /* Toki's small box on a phone. */
-@media (max-height: 340px) { .name { top: 48px; width: min(70vw, 92vh); } .how { font-size: 13px; line-height: 1.25; } .turn { display: none; } .title { padding-bottom: 12px; gap: 9px; }
+@media (max-height: 340px) { .name { top: 48px; width: min(70vw, 92vh); } .how { font-size: 13px; line-height: 1.25; } .turn { display: none; } .title { padding-bottom: calc(6px + env(safe-area-inset-bottom)); gap: 4px; } /* (below the tail) */
   .marks { bottom: 8px; } .hint { bottom: 42px; } .num b { font-size: 16px; } .num { width: 64px; } .wings { margin-bottom: 5px; width: 110px; } }
 @media (max-width: 340px) { .num { width: 58px; } .num b { font-size: 16px; } .wings { width: 100px; } }
 @media (prefers-reduced-motion: reduce) { .broken .bed { stroke: var(--ember); opacity: .9; stroke-width: 1.6; }
