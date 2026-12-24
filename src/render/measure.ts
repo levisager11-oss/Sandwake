@@ -23,7 +23,7 @@ export interface Subject {
   fly(seconds: number, enough?: (lastSecond: number) => boolean): Promise<Flown>;
 }
 
-const ALL: Probe = { pace: false, scene: true, things: true, shadow: true, ground: true, after: true, glow: 4, rays: true, dome: undefined };
+const ALL: Probe = { pace: false, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: undefined };
 /** Slower than this (ms) and the phone is saving its strength. */
 const TIRED = 20.5;
 
@@ -31,12 +31,13 @@ const TIMES = 3;
 
 export async function measure({ stage, parts, jobs, setLevel, fly }: Subject, say: (text: string) => void): Promise<string> {
   const was = stage.numbers.quality, before = { ...stage.probe }, lines: string[] = [], began = performance.now();
+  let level: Quality = 2;
   const probe = (p: Partial<Probe>) => (): (() => void) => { Object.assign(stage.probe, p); return () => { Object.assign(stage.probe, ALL); }; };
   const without = (part: Object3D) => (): (() => void) => { const holder = part.parent; holder?.remove(part); return () => { holder?.add(part); }; };
-  const like = (side: number, samples: number, scale: number) => (): (() => void) => { stage.force(side, samples, scale); return () => setLevel(stage.numbers.quality); };
+  const like = (samples: number, scale: number) => (): (() => void) => { stage.force(level === 3 ? 128 : 104, samples, scale); return () => setLevel(stage.numbers.quality); };
   const suspects: [string, () => () => void][] = [
-    ["dome each", probe({ dome: 1 })], ["dome never", probe({ dome: 0 })], ["glow 2", probe({ glow: 2 })], ["glow 0", probe({ glow: 0 })], ["both 0", probe({ dome: 0, glow: 0 })],
-    ["rows", jobs["rock work"]], ["sand", without(parts.sand)], ["half", like(104, 4, 0.7)],
+    ["glow", probe({ glow: false })], ["dome", probe({ dome: 0 })], ["sand", without(parts.sand)], ["rocks", without(parts.rocks)], ["havens", without(parts.havens)],
+    ["shadow", probe({ shadow: false })], ["samples 2", like(2, 1)], ["half", like(4, 0.7)],
   ];
   // Fingers on the glass, counted: a touch may wake the phone up.
   let touches = 0;
@@ -52,7 +53,6 @@ export async function measure({ stage, parts, jobs, setLevel, fly }: Subject, sa
   try {
     for (const l of [2, 3] as const) { setLevel(l); step("level " + l); await wait(4000); row("L" + l, await fly(45)); }
     // (If high no longer makes it slow, the suspects are looked for in ultra.)
-    let level: Quality = 2;
     setLevel(level); step("tiring"); await wait(500);
     if ((await tire()).seconds.slice(-2).some((ms) => ms < TIRED)) { setLevel(level = 3); step("tiring"); row("L2 holds, L3", await tire()); } else at++;
     let spare = 3;

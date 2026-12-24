@@ -33,7 +33,7 @@ async function start(): Promise<void> {
     const note = async (): Promise<void> => {
       const db = await store(), seconds = Math.round((performance.now() - from) / 1000);
       await db?.doc("loads/" + id).set({ at: new Date().toISOString(), build: String(import.meta.env.VITE_BUILD ?? ""), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, card: n.card, cores: navigator.hardwareConcurrency ?? 0,
-        seconds, share: Math.round(at * 100), done, built: n.built.map((b) => b.name + ": " + (b.ms ?? "...")).join(", "), guess: n.guess.join(" "), tried: n.tried.map((ms) => ms.toFixed(1)).join(" "), picture: n.width + "x" + n.height + " level " + n.quality });
+        seconds, share: Math.round(at * 100), done, lost: n.lost, built: n.built.map((b) => b.name + ": " + (b.ms ?? "...")).join(", "), guess: n.guess.join(" "), tried: n.tried.map((ms) => ms.toFixed(1)).join(" "), picture: n.width + "x" + n.height + " level " + n.quality });
     };
     const slow = setInterval(() => { words.textContent ||= T.firstTime; if (TESTING) note().catch(() => {}); }, 8000);
     try { await app.ready((share) => show(at = 0.4 + 0.6 * share)); } finally { clearInterval(slow); }

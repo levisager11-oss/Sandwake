@@ -30,35 +30,54 @@ layout(location = 0) out vec4 oSlopes;
 layout(location = 1) out vec4 oShape;
 
 #define REACH max(0.5, uPoint * 0.5)
-vec2 slopes(vec2 p, int which, int side, vec2 fine) {
-  Crest c;
-  float e = REACH;
-  return vec2(sand(p + vec2(e, 0), which, side, fine.x, fine.y, c) - sand(p - vec2(e, 0), which, side, fine.x, fine.y, c),
-    sand(p + vec2(0, e), which, side, fine.x, fine.y, c) - sand(p - vec2(0, e), which, side, fine.x, fine.y, c)) / (2.0 * e);
-}
-
 void main() {
   vec2 p = place();
   vec2 fine = 1.0 - smoothstep(vec2(4.0, 10.0), vec2(10.0, 24.0), vec2(uPoint));
-  Crest c;
-  float h = sand(p, 0, 0, fine.x, fine.y, c);
-  vec2 lay = gLay;
-  // Close to a crest keep the slopes of both sides, as their middle and half their difference.
-  float reach = min(3.0 * uPoint, c.which == 3 ? 10.0 : c.which == 4 ? 18.0 : c.which == 2 ? 40.0 : 130.0);
-  // (Halfway between two crests neither of them counts, or an edge would show where there is none.)
-  float w = (1.0 - smoothstep(0.66 * reach, reach, abs(c.near))) * smoothstep(0.3, 1.8, (abs(c.next) - abs(c.near)) / uPoint);
+  // "sand" is by far the largest function there is, and browsers on Windows put a copy of it wherever it is called: with
+  // seventeen calls building this took minutes. So it stands here once, and what it is asked for goes round and round:
+  // first the height; then, four at a time, the slopes upwind and on the slip face, and those of the ground as it is.
+  Crest c = Crest(1e5, 0, 1e5);
+  vec2 lay = vec2(0.0), part[3];
+  part[0] = part[1] = part[2] = vec2(0.0);
+  float h = 0.0, w = 0.0, e = REACH, s = 1.0;
+  int first = 2, last = 3;
+  for (int round = -1; round < last; round++) {
+    if (round == 0 && first > 0) round = first;
+    int side = round == 0 ? -1 : round == 1 ? 1 : 0, which = side == 0 ? 0 : c.which;
+    vec2 slope = vec2(0.0);
+    for (int k = 0; k < (round < 0 ? 1 : 4); k++) {
+      vec2 off = round < 0 ? vec2(0.0) : k == 0 ? vec2(e, 0) : k == 1 ? vec2(-e, 0) : k == 2 ? vec2(0, e) : vec2(0, -e);
+      Crest seen;
+      float up = sand(p + off, which, side, fine.x, fine.y, seen);
+      if (round < 0) { h = up; c = seen; lay = gLay; }
+      else if (k < 2) slope.x += k == 0 ? up : -up;
+      else slope.y += k == 2 ? up : -up;
+    }
+    if (round >= 0) { part[round] = slope / (2.0 * e); continue; }
+    // Close to a crest keep the slopes of both sides, as their middle and half their difference.
+    float reach = min(3.0 * uPoint, c.which == 3 ? 10.0 : c.which == 4 ? 18.0 : c.which == 2 ? 40.0 : 130.0);
+    // (Halfway between two crests neither of them counts, or an edge would show where there is none.)
+    w = (1.0 - smoothstep(0.66 * reach, reach, abs(c.near))) * smoothstep(0.3, 1.8, (abs(c.next) - abs(c.near)) / uPoint);
+    s = c.near > 0.0 ? 1.0 : -1.0;
+    if (w > 0.0) { first = 0; if (abs(c.near) <= 1.3 * REACH) last = 2; }
+  }
   if (w > 0.0) {
-    vec2 up = slopes(p, c.which, -1, fine), lee = slopes(p, c.which, 1, fine);
-    vec2 jump = (lee - up) * 0.5 * w;
-    float s = c.near > 0.0 ? 1.0 : -1.0;
-    vec2 own = abs(c.near) > 1.3 * REACH ? slopes(p, 0, 0, fine) : s > 0.0 ? lee : up;
+    vec2 jump = (part[1] - part[0]) * 0.5 * w;
+    vec2 own = last == 3 ? part[2] : s > 0.0 ? part[1] : part[0];
     oSlopes = vec4(own - s * jump, jump);
   } else {
-    oSlopes = vec4(slopes(p, 0, 0, fine), 0.0, 0.0);
+    oSlopes = vec4(part[2], 0.0, 0.0);
   }
   // Sand that the wind has blown up against rock lies on top of it, clean and pale.
-  float heap = heaped(p), e = max(1.0, uPoint * 0.5);
-  oSlopes.xy += vec2(heaped(p + vec2(e, 0)) - heaped(p - vec2(e, 0)), heaped(p + vec2(0, e)) - heaped(p - vec2(0, e))) / (2.0 * e);
+  e = max(1.0, uPoint * 0.5);
+  float heap = 0.0;
+  for (int k = 0; k < 5; k++) {
+    vec2 off = k == 0 ? vec2(0.0) : k == 1 ? vec2(e, 0) : k == 2 ? vec2(-e, 0) : k == 3 ? vec2(0, e) : vec2(0, -e);
+    float up = heaped(p + off) / (2.0 * e);
+    if (k == 0) heap = up * 2.0 * e;
+    else if (k < 3) oSlopes.x += k == 1 ? up : -up;
+    else oSlopes.y += k == 3 ? up : -up;
+  }
   h += heap; lay = mix(lay, vec2(0.0, 0.62), smoothstep(0.0, 4.0, heap));
   // (The last value holds two small numbers, see "gLay". Only the net of points reads it, unfiltered.)
   // Whole metres and the rest apart: together they are exact to half a millimetre, and both can be

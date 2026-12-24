@@ -27,14 +27,17 @@ void main() {
   oOut = vec4((read(p) * 2.0 + read(p + d) + read(p - d) + read(p + vec2(d.x, -d.y)) + read(p + vec2(-d.x, d.y))) / 6.0, 1.0);
 }
 `;
+/** The glow, and round it the wide one out of the smaller picture. (Radii and weights are fitted to a chain of four sizes.) */
 const UP = /* glsl */`
-uniform sampler2D uFrom, uWith; uniform vec2 uTexel;
+uniform sampler2D uFrom, uWith; uniform vec2 uTexel, uWide;
 out vec4 oOut;
+vec3 at(vec2 p) { return textureLod(uFrom, p, 0.0).rgb; }
 void main() {
-  vec2 p = gl_FragCoord.xy * uTexel, d = uTexel;
-  vec3 s = textureLod(uFrom, p + vec2(d.x, 0), 0.0).rgb + textureLod(uFrom, p - vec2(d.x, 0), 0.0).rgb
-    + textureLod(uFrom, p + vec2(0, d.y), 0.0).rgb + textureLod(uFrom, p - vec2(0, d.y), 0.0).rgb;
-  oOut = vec4(s * 0.25 * 0.72 + textureLod(uWith, p, 0.0).rgb, 1.0);
+  vec2 p = gl_FragCoord.xy * uTexel, b = uWide * 0.42, c = uWide * 3.65;
+  vec3 mid = at(p + vec2(b.x, 0)) + at(p - vec2(b.x, 0)) + at(p + vec2(0, b.y)) + at(p - vec2(0, b.y)) + at(p + b * 0.7) + at(p - b * 0.7) + at(p + vec2(b.x, -b.y) * 0.7) + at(p + vec2(-b.x, b.y) * 0.7);
+  vec3 far = at(p + c * vec2(0.92, 0.38)) + at(p + c * vec2(0.38, 0.92)) + at(p + c * vec2(-0.38, 0.92)) + at(p + c * vec2(-0.92, 0.38))
+    + at(p - c * vec2(0.92, 0.38)) + at(p - c * vec2(0.38, 0.92)) + at(p - c * vec2(-0.38, 0.92)) + at(p - c * vec2(-0.92, 0.38));
+  oOut = vec4(at(p) * 0.748 + mid * 0.0965 + far * 0.012 + textureLod(uWith, p, 0.0).rgb, 1.0);
 }
 `;
 /** The film curve, for those who draw over the finished picture. */
@@ -257,7 +260,7 @@ void main() {
 }
 `;
 
-const SMALLER = 4;
+const SMALLER = 2;
 
 export interface Post {
   /** The scene is drawn into this. */
@@ -269,7 +272,7 @@ export interface Post {
   /** Draws the rays once, wherever the sun is, so that they are ready when it comes into view. */
   early(camera: PerspectiveCamera): void;
   /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
-  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood, parts?: { glow: number; rays: boolean }): void;
+  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood, parts?: { glow: boolean; rays: boolean }): void;
   dispose(): void;
 }
 
@@ -279,12 +282,12 @@ export function createPost(renderer: WebGLRenderer): Post {
   const withDepth = (w: number, h: number, samples: number): WebGLRenderTarget => new WebGLRenderTarget(w, h, { ...light, samples, depthTexture: new DepthTexture(w, h, UnsignedIntType) });
   let target = withDepth(4, 4, 4);
   const small = Array.from({ length: SMALLER }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
-  const wide = Array.from({ length: SMALLER - 1 }, () => new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false }));
+  const wide = new WebGLRenderTarget(4, 4, { ...options, depthBuffer: false });
   const from = { value: small[0].texture }, texel = { value: [1, 1] }, withIt = { value: small[0].texture };
-  const veiled = { value: 0 }, veil = { value: wide[0].texture as Texture }, veilDepth = { value: small[0].texture as Texture };
-  const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel });
+  const veiled = { value: 0 }, veil = { value: wide.texture as Texture }, veilDepth = { value: small[0].texture as Texture };
+  const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel, uWide: { value: [1, 1] } });
   const lens = createLens(), ahead = new Vector3();
-  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
+  const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide.texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
     uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
 
   const post: Post = {
@@ -298,10 +301,8 @@ export function createPost(renderer: WebGLRenderer): Post {
       // The glow is drawn small whatever the picture's size: that is cheap, and it stays the same width.
       let sw = Math.max(8, Math.round(cw / ch * 270)), sh = 270;
       if (sw > 480) { sh = Math.round(sh * 480 / sw); sw = 480; }
-      for (let i = 0; i < SMALLER; i++) {
-        small[i].setSize(Math.max(4, sw >> i), Math.max(4, sh >> i));
-        if (i < SMALLER - 1) wide[i].setSize(Math.max(4, sw >> i), Math.max(4, sh >> i));
-      }
+      wide.setSize(sw, sh);
+      small.forEach((s, i) => s.setSize(Math.max(4, sw >> i * 2), Math.max(4, sh >> i * 2)));
       show.uniforms.uTexel.value = [1 / cw, 1 / ch];
       lens.resize(cw / ch);
     },
@@ -313,7 +314,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       show.uniforms.uPicture.value = target.texture; show.uniforms.uDepth.value = target.depthTexture;
     },
     early(camera) { lens.render(renderer, target.texture, target.depthTexture!, null, camera, camera.getWorldDirection(ahead)); },
-    show(frame, camera, hung, light, mood, parts = { glow: SMALLER, rays: true }) {
+    show(frame, camera, hung, light, mood, parts = { glow: true, rays: true }) {
       veiled.value = hung?.active ? 1 : 0;
       if (hung?.active) { veil.value = hung.texture; veilDepth.value = hung.depth; }
       const u = show.uniforms;
@@ -323,25 +324,24 @@ export function createPost(renderer: WebGLRenderer): Post {
       u.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;
+      // (Two sizes and one pass to join them. It was four sizes and seven passes: hardly any work, but a phone that has
+      // slowed down lost 2 to 10 ms a picture going from one target to the next.)
       if (parts.glow) {
-        small.slice(0, parts.glow).forEach((s, i) => {
+        small.forEach((s, i) => {
           from.value = last.texture; texel.value = [1 / s.width, 1 / s.height];
           down.uniforms.uFirst.value = i === 0 ? 1 : 0;
           drawInto(renderer, s, down);
           last = s;
         });
-        for (let i = parts.glow - 2; i >= 0; i--) {
-          from.value = last.texture; withIt.value = small[i].texture;
-          texel.value = [1 / wide[i].width, 1 / wide[i].height];
-          drawInto(renderer, wide[i], up);
-          last = wide[i];
-        }
+        from.value = small[1].texture; withIt.value = small[0].texture;
+        texel.value = [1 / wide.width, 1 / wide.height]; up.uniforms.uWide.value = [1 / small[1].width, 1 / small[1].height];
+        drawInto(renderer, wide, up);
       }
       show.uniforms.uSeed.value = (frame % 16) * 5.588;
       drawInto(renderer, null, show);
     },
     dispose() {
-      target.depthTexture?.dispose(); target.dispose(); lens.dispose(); small.forEach((s) => s.dispose()); wide.forEach((s) => s.dispose());
+      target.depthTexture?.dispose(); target.dispose(); lens.dispose(); small.forEach((s) => s.dispose()); wide.dispose();
       down.dispose(); up.dispose(); show.dispose();
     },
   };

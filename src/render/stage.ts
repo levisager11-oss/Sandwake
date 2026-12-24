@@ -55,7 +55,7 @@ export interface StageOptions {
 }
 
 /** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
-export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; /** How many sizes of glow (4: all). */ glow: number; rays: boolean; /** Pictures from strip to strip of the clouds; 0: never. */ dome: number | undefined }
+export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; glow: boolean; rays: boolean; /** Pictures from strip to strip of the clouds; 0: never. */ dome: number | undefined }
 
 /** Numbers for looking inside. Read only. */
 export interface StageNumbers {
@@ -74,7 +74,7 @@ export interface StageNumbers {
   /** What it took on each level that was tried then (0: not tried), looking at the storm. */
   tried: [number, number, number, number];
   /** Each shader and how long it took to build (only on computers), two small pictures (ms), and the graphics card's name. */
-  built: Built[]; guess: number[]; card: string;
+  built: Built[]; guess: number[]; card: string; /** How often the graphics card has forgotten everything. */ lost: number;
   /** The scene's light is held in half the memory (see slim.ts). */
   slim: boolean;
   /** How much had to be given up because this device drew nothing: 0 nothing, 1 what saves memory, 2 smooth edges too. */
@@ -162,7 +162,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
-  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: 4, rays: true, dome: undefined };
+  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: undefined };
   // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
   // nothing is judged before that.
   let touched = false;
@@ -171,8 +171,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   setLevel();
 
   const origin = { x: 0, z: 0 };
-  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
+  let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
@@ -193,10 +193,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     numbers.scale = now / full; numbers.width = w; numbers.height = h; numbers.quality = level;
   }
 
-  const onLost = (e: Event): void => { e.preventDefault(); lost = true; options.onLost?.(true); };
+  const onLost = (e: Event): void => { e.preventDefault(); lost = true; numbers.lost++; options.onLost?.(true); };
   const onBack = (): void => {
     lost = false;
     ground.lost(); detail.paint(); heaven.paint(); lighting.lost();
+    // (Lost while loading: nobody knows how fast it is, so it goes on with little, and the pacer sees to the rest.)
+    if (!judged) { judged = true; cap = SMALL * 8; fit(); }
     pacer.restart(4);
     options.onLost?.(false);
   };
@@ -376,6 +378,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     post.early(camera);
     await breathe();
     if (options.quality !== undefined || options.pace === false) return;
+    // (Whoever draws nothing takes no time at all: that would pass for the fastest of all computers.)
+    if (lost) return;
 
     // How long does a picture really take? Always looked at with the storm filling much of it, or the level
     // would hang on which way a flight happens to begin.
@@ -410,8 +414,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       cap = SMALL * 4; fit();
       const b = timed(), m = count();
       cap = Infinity;
-      cap = affordable({ n, ms: a }, { n: m, ms: b }, area * ratio() ** 2, most, area / 4);
+      cap = lost ? SMALL : affordable({ n, ms: a }, { n: m, ms: b }, area * ratio() ** 2, most, area / 4);
       fit();
+      if (lost) return;
+      judged = true;
       numbers.guess = [a, b].map((ms) => Math.round(ms * 10) / 10);
       await breathe();
     }
@@ -421,7 +427,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     let took = first;
     const next = (to: Quality): number => { stage.setQuality(to); return measure(); };
     if (first > most) while (took > most && level > 0) { took = next((level - 1) as Quality); await breathe(); }
-    else while (level < 3 && took < room && cap === Infinity) {
+    else while (level < 3 && took < room && cap === Infinity && !lost) {
       const up = (level + 1) as Quality, now = next(up);
       await breathe();
       if (now > (touch ? LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }

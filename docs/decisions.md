@@ -96,3 +96,9 @@ changed with a word.
 - **The Swift carries light things only.** A haven that lacks something heavy gets letters, seeds or cloth instead. For
   the Lammer heavy cargo costs nothing and pays about half more.
 - **Havens** have pack animals, birds that fly up when one lands, drying cloth, smoke from kitchens, more to do.
+- **Phones lose time between targets, not in them.** An iPhone 17 that has slowed down needed 28 to 30 ms a picture with
+  one thin strip of cloud painted in each, and 18 to 20 with one in every eighth. The glow has three passes, not seven.
+- **Browsers on Windows copy a shader's function wherever it is called.** `sand` stood in the dune shader seventeen times:
+  165 seconds to build on a laptop, then the graphics card gave up. It is called in one place now, in a loop: 1.5 seconds
+  with Microsoft's compiler instead of 94 on the same machine. Large functions are called once.
+- **Computers begin small:** shaders two at a time, two small pictures, and from those the size and the level.
