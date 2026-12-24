@@ -1,5 +1,6 @@
 // Asks a device what each part of the picture costs it. Only in builds for testing: the numbers of a real
 // phone decide what is worth making cheaper, and what it could show on top.
+import { micro } from "./micro";
 import type { LandscapeStage, Probe, Quality } from "./stage";
 
 const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -39,14 +40,16 @@ export async function measure({ stage, setLevel, fly }: Subject, say: (text: str
   try {
     set({});
     // First what counts: does it keep up in flight?
-    for (const l of [0, 1, 2, 3] as const) {
+    for (const l of [1, 3] as const) {
       setLevel(l);
-      const f = await fly(3.2);
+      const f = await fly(2.6);
       add("L" + l + " " + stage.numbers.width + "×" + stage.numbers.height + ": " + f.fps.toFixed(0) + " fps, " + Math.round(f.late * 100) + "% late, work " + f.work.toFixed(1) + " to " + f.worst.toFixed(1) + " ms");
     }
     // Then where the time goes, standing still.
-    setLevel(1); await takes({}, 1200);
-    for (const l of [1, 3] as const) {
+    setLevel(3); const large = [stage.numbers.width, stage.numbers.height] as const; setLevel(1);
+    add(await micro([[stage.numbers.width, stage.numbers.height], large], (text) => say(lines.join("\n") + "\n" + text)));
+    await takes({}, 1200);
+    for (const l of [1] as const) {
       setLevel(l);
       const out = ["L" + l + " all " + await takes()];
       out.push("nothing " + await takes({ scene: false, shadow: false, ground: false, after: false }));
