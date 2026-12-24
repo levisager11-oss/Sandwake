@@ -1,19 +1,23 @@
 // Two pieces and much silence. One belongs to the open desert, one to the storm at one's back.
+import type { Foot } from "./foot";
 import { bytes } from "./samples";
 
 /** What the music goes by. */
-export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean }
+export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean; /** Out on foot it is quiet. */ foot?: Foot | null; /** Except after the storm. */ golden?: boolean }
 export type Piece = "calm" | "danger" | null;
 
 /** Decides what should be heard. No sound in here, so that it can be tried out. */
 export function createConductor() {
-  let piece: Piece = null, close = 0, away = 0, quiet = 30, played = 0, landed = false, welcome = 0;
+  let piece: Piece = null, close = 0, away = 0, quiet = 30, played = 0, landed = false, welcome = 0, golden = false;
   return {
     get piece() { return piece; },
     /** `over`: the piece that was playing has come to its end. */
     step(s: Scene, dt: number, over: boolean): Piece {
       // (With the storm still there it comes back, after half a minute of silence.)
       if (over) { if (piece === "danger") close = -30; piece = null; quiet = 75; }
+      if (s.golden && !golden) { quiet = 6; piece = null; }
+      golden = !!s.golden;
+      if (s.foot && !golden) { close = 0; if (piece !== null) { piece = null; quiet = 25; } return piece; }
       close = s.flying && !s.landed && (s.ahead < 520 || s.hunted) ? close + dt : 0;
       away = !s.flying || s.landed || s.ahead > 900 && !s.hunted ? away + dt : 0;
       played = piece ? played + dt : 0;

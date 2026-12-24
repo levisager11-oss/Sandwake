@@ -18,6 +18,7 @@ import { createScatter } from "./scatter";
 import { slimUniforms } from "./slim";
 import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
+import { torchUniforms } from "./torch";
 import { height } from "../world/dunes";
 import type { Rock } from "../world/rocks";
 
@@ -155,7 +156,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     for (const part of [sand, smoke, scatter, heaven]) (part as { setLevel?(l: number): void }).setLevel?.(level);
   };
   const lighting = createLighting(renderer, scene);
-  Object.assign(lighting.uniforms, stormUniforms, slimUniforms); // before anything takes them over
+  Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   const sand = createSand(ground, detail, lighting.uniforms);
@@ -214,7 +215,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     over: over.scene, probe, parts: { sand: sand.mesh, sky: heaven.mesh, smoke: smoke.mesh, stones: scatter.group },
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
-    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0, cabin: 0 },
+    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0, cabin: 0, eyes: 1, near: 0 },
     lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
@@ -263,7 +264,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun * clear);
       scene.environmentIntensity = stage.dim.sky;
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
-      sand.update(ground, camera, origin, height(x, z), t);
+      sand.update(ground, camera, origin, height(x, z), t, stage.mood.near);
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
       renderer.shadowMap.autoUpdate = probe.shadow;

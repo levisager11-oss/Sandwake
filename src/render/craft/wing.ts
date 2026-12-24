@@ -4,10 +4,10 @@
 import type { Cells, CellName } from "./cells";
 import { aim, frame, place } from "./frame";
 import { ARM, EDGE, EDGE_JOINTS, FORE, HAND, RAM, RIB, RIB_JOINTS, WIRE } from "./joints";
-import type { Ram } from "./model";
+import type { Ram } from "./kit";
 import { bar, bolts, pin, teardrop, tubeThrough } from "./parts";
 import { ribTaper, type WingPlan } from "./rig";
-import type { Solid, Stop } from "./solid";
+import { FULL, type Solid, type Stop } from "./solid";
 
 export interface Bones {
   plan: WingPlan; rams: readonly Ram[];
@@ -105,9 +105,10 @@ export function buildWing(s: Solid, side: number, j: number, cells: Cells, own: 
 
   // Tendons: thin wires of length one, stretched to fit.
   s.cell = cells.rod;
+  const strand = s.detail === FULL ? 6 : 4;
   for (let w = 0; w < 4; w++) {
     s.bone = j + WIRE + w;
-    s.place(place(g, 0, 0, 0)).turned([{ x: 0, r: 0.013 * Math.sqrt(k) }, { x: 1, r: 0.013 * Math.sqrt(k) }], 4, false);
+    s.place(place(g, 0, 0, 0)).turned([{ x: 0, r: 0.013 * Math.sqrt(k) }, { x: 1, r: 0.013 * Math.sqrt(k) }], strand, false);
   }
   s.mirror = false;
 }

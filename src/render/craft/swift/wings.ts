@@ -1,6 +1,6 @@
 // The Swift's wings: ash and brass, and two rams a side that beat them four times a second.
 import type { Cells } from "../cells";
-import type { Ram } from "../model";
+import type { Ram } from "../kit";
 import type { Solid } from "../solid";
 import { buildWing, type Bones } from "../wing";
 import { lacing } from "./hull";

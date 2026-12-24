@@ -235,7 +235,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     const line = f.seized ? T.seized : lesson >= 4 || advice ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
     if (hint.dataset.line !== line) { hint.dataset.line = line; hint.classList.toggle("on", !!line); if (line) hint.textContent = line; }
 
-    const a = input.touch.steer, w = input.touch.wing;
+    const a = input.stick, w = input.walking ? null : input.touch.wing;
     stick.classList.toggle("on", !!a);
     if (a) {
       stick.style.transform = `translate(${a.x0}px, ${a.y0}px)`;
@@ -244,7 +244,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     }
     pull.classList.toggle("on", !!w);
     if (w) { pull.style.transform = `translate(${w.x0}px, ${w.y0 + Math.min(PULL * 1.4, Math.max(0, w.y - w.y0))}px)`; pull.classList.toggle("folded", c.fold > 0); }
-    const mouse = input.source === "mouse" && input.pointer.on && !open;
+    const mouse = input.source === "mouse" && input.pointer.on && !open && !input.walking;
     aim.classList.toggle("on", mouse);
     if (mouse) { const h = Math.min(root.clientWidth, root.clientHeight) * 0.42; aim.style.transform = `translate(${root.clientWidth / 2 + input.pointer.x * h}px, ${root.clientHeight / 2 - input.pointer.y * h}px)`; }
   }

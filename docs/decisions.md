@@ -133,3 +133,30 @@ changed with a word.
 - **The Shrike's ring stands where the nose points**, as the lock does. Gliding down, what flies level with one is above it.
 - **What rings and bowls hang in follows what one feels, not the horizon:** in a clean turn they lean with the ship, as real ones do.
 - **The smear of speed comes in softly with the distance.** It began at 45 m all at once, and in a banked turn seen from the cabin a line ran over the sand there.
+- **On foot (step 5), what the design left open or what changed while building:**
+  - *Climbing out:* the button at the lower edge, E, or down on a gamepad's cross (A already beats the wings). Climbing in is only
+    the button or E, never the ring: what one does with the ring should always be done to something one looks at.
+  - *Setting down anywhere:* pulling back, slow and low, the aircraft flares by itself and stands. Before, only half of all tries
+    on open sand stood, and the Lammer never did; nobody would have climbed out.
+  - *Spares:* one bundle to mend with is on board from every haven, more lies with the couriers. Without one a place cannot be
+    mended. (Planned was "tie up one place roughly without any"; one bundle that is always there says the same more plainly.)
+  - *Things:* one at a time, before one's eyes. A crate takes 40% of the pace and forbids running. Whoever needs both hands (a rope, a
+    seam) sets it down by itself. Climbing in stows what one holds. A crate brings 260 to 700 points at the next haven; a rare
+    part is built in at once and says what it does.
+  - *Ropes:* four. The storm rages 52 s over one who is tied down and thins out in 9 more. With four ropes and quick hands about 5%
+    of the hull is lost, with three a third, with two nearly all, with none the aircraft. Three or four tear each time, never two within
+    five seconds. A rock on the storm's side takes a quarter off the wind. Sitting in the aircraft counts as well, but then nobody
+    fastens what tears.
+  - *Afterwards* it is calm for 95 s, golden, with music. Then the next storm rises 2.7 km behind, 6% faster than the last.
+  - *Caught in the open* one has 20 s; within 9 m of a tied aircraft one is out of the worst.
+  - *Raiders:* whoever sets down while one hunts is searched for about 20 s. A folded aircraft on the sand is a rock among rocks: keeping
+    still one is never found, running about one is. One that had not seen the courier yet never comes.
+  - *Sound:* ten recordings (steps, needle, hammer, winch) from ElevenLabs, 64 credits. The music falls silent on foot and comes back
+    with the calm after the storm.
+  - *Two sands:* the shader that knows single grains, crisp ripples and one's own shadow is a second build of the same one and only used
+    while somebody stands on the sand. In flight the sand is to the pixel what it was, and costs the same.
+  - *The glow of the storm asks what stands before it.* A sunlit cloud glowed through a wing one stood beside; in flight it did so as
+    well, only nobody could see it.
+  - *Deep in the storm the sky behind the dust is dark.* It cannot be seen there, but every outline before it glittered.
+  - *Couriers* lie in a net of 2450 m, never within 400 m of rock or 1500 m of a haven; three legs in four pass one or two. After a storm
+    that has rolled over one, another one lies bare within 240 m.

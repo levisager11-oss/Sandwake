@@ -42,6 +42,29 @@ export function stone(rows = 3, cols = 8): Shape {
   return s.smooth();
 }
 
+/** A stone for somebody who stands before it, one metre wide like the other: broken along flat faces, whose edges have worn round. */
+export function boulder(rows = 15, cols = 34): Shape {
+  const s = new Shape(), faces = Array.from({ length: 17 }, (_, i) => {
+    // Spread evenly over a ball and then shaken; no two are equally far from the middle.
+    const up = 1 - 1.45 * (i + 0.3 + 0.4 * rand2(i, 1, 96)) / 17, a = i * 2.399963 + rand2(i, 2, 96) * 0.9, r = Math.sqrt(1 - up * up);
+    return [Math.cos(a) * r, up, Math.sin(a) * r, 0.80 + 0.30 * rand2(i, 3, 96)] as const;
+  });
+  const point = (tilt: number, turn: number): void => {
+    const x = Math.sin(tilt) * Math.cos(turn), y = Math.cos(tilt), z = Math.sin(tilt) * Math.sin(turn);
+    let sum = 0;
+    for (const [a, b, c, d] of faces) { const dot = a * x + b * y + c * z; if (dot > 0.08) sum += Math.exp(-17 * d / dot); }
+    const r = -Math.log(sum) / 17 * (1 + 0.05 * noise(x * 2.6 + 7, z * 2.6 + y * 3, 94) + 0.022 * noise(x * 8, z * 8 + y * 9, 95));
+    s.point(x * r * 0.60, y * r * 0.47, z * r * 0.52, x, y, z);
+  };
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) point(2.0 * (1 - j / rows), (i + (j & 1) * 0.5) / cols * Math.PI * 2);
+  point(0, 0);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+    const a = j * cols + i, b = j * cols + (i + 1) % cols, c = a + cols, d = b + cols;
+    if (j === rows - 1) s.index.push(a, rows * cols, b); else if (j & 1) s.index.push(a, c, b, b, c, d); else s.index.push(a, c, d, a, d, b);
+  }
+  return s.smooth();
+}
+
 /** A tree that died standing, one metre high: a twisted stem and a few bare limbs. */
 export function tree(): Shape {
   const s = new Shape();

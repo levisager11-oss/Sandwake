@@ -12,6 +12,7 @@ import { HEM, LONG, SHORT, softSide, type Life, type Soft } from "./life";
 import { NODES, createRig, ribTaper, solve, type WingPlan, type WingRig } from "./rig";
 import { CLOTH_SIZE, LONGER, WIDER, wingU, wingV, type Sheet } from "./sheet";
 import type { TailPlan } from "./tail";
+import { createTear, tearPoints, type Cloth, type Host, type Tear, type TearPlan } from "./tear";
 
 /** A strip of cloth made fast at one end only. */
 export interface Ribbon {
@@ -57,6 +58,8 @@ export interface SkinPlan {
   ribbons: readonly Ribbon[];
   /** Height of the body below ribbons (m). */
   floor(z: number): number;
+  /** Where the cloth can tear. */
+  tears?: readonly TearPlan[];
 }
 
 const NR = NODES - 1;
@@ -89,7 +92,13 @@ export interface Skin {
   /** Shapes one wing. `neck` carries the spot where the leading edge starts. */
   wing(side: number, rig: WingRig, soft: Soft, life: Life, neck: Frame, fold: number): void;
   tail(vanes: readonly Frame[], flex: number, shiver: number, t: number): void;
-  ribbons(rigs: readonly WingRig[], neck: Frame, hub: Frame, life: Life, speed: number, t: number, dt: number): void;
+  /** `sand`: height of the sand under the body at z 0, and how much it rises to the rear. */
+  ribbons(rigs: readonly WingRig[], neck: Frame, hub: Frame, life: Life, speed: number, t: number, dt: number, sand?: readonly [number, number]): void;
+  /** What is torn or mended, after everything else has its shape. `trunk` says where down is. */
+  torn(trunk: Frame, life: Life, t: number, dt: number): void;
+  readonly tears: readonly Tear[]; readonly cloth: Cloth;
+  /** Tears it (1), mends it bit by bit (down to 0); whether it `ever` was torn decides if a patch is left. */
+  tear(n: number, much: number, ever: boolean): void;
   /** To be called when all of it is shaped. */
   done(): void;
   /** The ribbons at the nape are shown. */
@@ -103,10 +112,12 @@ export interface Skin {
 export function createSkin(own: SkinPlan): Skin {
   const { wing: bones, tail: fan, sheet } = own, RIBS = bones.ribs.length, PANELS = own.panels, FEATHERS = RIBS - PANELS, VANES = fan.vanes, NU = own.across, NV = own.along;
   const PANEL = (NU + 1) * (NV + 1), WING = PANELS * PANEL + FRONT + FEATHERS * QUILL;
-  const strips = own.ribbons.map((r) => (r.parts + 1) * 2), POINTS = 2 * WING + VANES * VANE + strips.reduce((a, b) => a + b, 0);
+  const strips = own.ribbons.map((r) => (r.parts + 1) * 2), WHOLE = 2 * WING + VANES * VANE + strips.reduce((a, b) => a + b, 0);
+  const plans = own.tears ?? [], POINTS = WHOLE + plans.reduce((sum, p) => sum + tearPoints(p), 0);
   const position = new Float32Array(POINTS * 3), normal = new Float32Array(POINTS * 3);
   const uv = new Float32Array(POINTS * 2), slack = new Float32Array(POINTS);
-  const index: number[] = [], plain: number[] = [];
+  const index: number[] = [], plain: number[] = [], firsts = new Map<number, number>();
+  for (let k = WHOLE; k < POINTS; k++) normal[k * 3 + 1] = 1;
 
   // Rows of points: 0 is the lacing on the body, then the ribs. Position and up direction.
   const lines = new Float64Array((PANELS + 1) * NODES * 6);
@@ -358,7 +369,7 @@ export function createSkin(own: SkinPlan): Skin {
   // Where the end each ribbon is made fast at was a picture ago, and how fast it rises: the ribbon stays behind.
   const held = new Float64Array(own.ribbons.length * 2);
   let known = false;
-  function ribbons(rigs: readonly WingRig[], neck: Frame, hub: Frame, life: Life, speed: number, t: number, dt: number): void {
+  function ribbons(rigs: readonly WingRig[], neck: Frame, hub: Frame, life: Life, speed: number, t: number, dt: number, sand?: readonly [number, number]): void {
     let base = 2 * WING + VANES * VANE;
     const { wind } = life, blown = Math.sqrt(wind);
     for (let n = 0; n < own.ribbons.length; n++) {
@@ -373,7 +384,7 @@ export function createSkin(own: SkinPlan): Skin {
       if (dt > 0) { const rise = known ? clamp((y - held[n * 2]) / dt, -25, 25) : 0; held[n * 2 + 1] += (rise - held[n * 2 + 1]) * (1 - Math.exp(-18 * dt)); held[n * 2] = y; }
       // It points where the air goes; without any it hangs.
       const step = r.length / r.parts, rise = held[n * 2 + 1] / Math.max(14, speed), free = typeof on === "number", w = r.wide / 2;
-      const heavy = r.heavy ?? 0, run = t * (9 + 13 * wind) * (1 - 0.45 * heavy) + n * 2.4, high = (0.05 + 0.34 * wind * (free ? 1 : 0.62)) * (1 - 0.6 * heavy), short = (free ? 2.6 : 1.5) + 2.4 / r.length;
+      const heavy = r.heavy ?? 0, run = (9 * t + 13 * life.blown) * (1 - 0.45 * heavy) + n * 2.4, high = (0.05 + 0.34 * wind * (free ? 1 : 0.62)) * (1 - 0.6 * heavy), short = (free ? 2.6 : 1.5) + 2.4 / r.length;
       for (let i = 0; i <= r.parts; i++) {
         const s = i / r.parts, k = (base + i * 2) * 3;
         // The slope of a wave that runs along it and grows towards the free end.
@@ -382,6 +393,7 @@ export function createSkin(own: SkinPlan): Skin {
         const l = step / Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (i > 0) { x += dx * l; y += dy * l; z += dz * l; }
         if (!free) { const low = own.floor(z) + 0.03; if (y < low) y = low; }
+        if (sand) { const low = sand[0] + sand[1] * z + 0.02; if (y < low) y = low; }
         // It turns about its length a little, so that now its face shows and now its edge.
         const roll = 1.9 * swing * sine(s * r.length * 1.7 - run * 0.4 + n * 0.8), c = w * (1 - 0.5 * roll * roll), d = w * roll, e = (s > 0.999 ? 0.35 : 1) * (r.links && i % 2 ? 0.34 : 1) * (r.ragged ? (1 - 0.62 * s) * (0.62 + 0.38 * sine(i * 2.31 + n * 1.7)) + 0.04 : 1);
         position[k] = x - c * e; position[k + 1] = y - d * e; position[k + 2] = z;
@@ -429,6 +441,7 @@ export function createSkin(own: SkinPlan): Skin {
   const every = (n: number, parts: number): number[] => Array.from({ length: parts + 1 }, (_, i) => Math.round(i * n / parts));
   /** All of a patch for the eye, and `cu` by `cv` pieces of it for the shadow. */
   const grid = (base: number, nu: number, nv: number, flip: boolean, cu: number, cv: number, gone?: (i: number, j: number) => boolean): void => {
+    firsts.set(base, index.length);
     net(index, base, nu, every(nu, nu), every(nv, nv), flip, gone);
     if (cu) net(plain, base, nu, every(nu, cu), every(nv, cv), flip, gone);
   };
@@ -483,21 +496,44 @@ export function createSkin(own: SkinPlan): Skin {
     b.setUsage(DynamicDrawUsage);
     return b;
   };
+  const cloth = { position, normal, uv, slack };
   const pos = moving(position, 3), nor = moving(normal, 3), sl = moving(slack, 1);
   geometry.setAttribute("position", pos);
   geometry.setAttribute("normal", nor);
   geometry.setAttribute("uv", coat);
   geometry.setAttribute("slack", sl);
-  geometry.setIndex(new BufferAttribute(Uint16Array.from([...index, ...plain]), 1));
-  geometry.setDrawRange(0, index.length);
+  // What is torn stands behind everything else: its points, and its triangles before those for the shadow.
+  const hostOf = ({ on }: TearPlan): Host => {
+    if ("vane" in on) return { base: 2 * WING + on.vane * VANE, nu: VU, nv: VV, flip: true, first: 0 };
+    if ("panel" in on) return { base: on.side * WING + on.panel * PANEL, nu: NU, nv: NV, flip: on.side === 1, first: 0 };
+    return { base: on.side * WING + PANELS * PANEL + FRONT + (on.feather - PANELS) * QUILL, nu: QU, nv: QV, flip: on.side === 0, first: 0 };
+  };
+  let next = WHOLE;
+  const tears = plans.map((p, n) => { const h = hostOf(p), tear = createTear(p, { ...h, first: firsts.get(h.base)! }, next, 7 + 13 * n); next += tearPoints(p); return tear; });
+  const room = tears.reduce((sum, r) => sum + r.room, 0), list = Uint16Array.from([...index, ...new Array<number>(room).fill(0), ...plain]), triangles = new BufferAttribute(list, 1);
+  geometry.setIndex(triangles);
+  let shown = index.length, harmed = false;
+  geometry.setDrawRange(0, shown);
+  /** While nothing is torn only the points that are used go to the graphics card. */
+  const parts = ([[pos, 3], [nor, 3], [coat, 2], [sl, 1]] as const).map(([a, size]) => ({ a, range: { start: 0, count: WHOLE * size } }));
 
   return {
     get plumes() { return plumes; }, set plumes(on) { plumes = on; },
-    geometry, plan, edges, wing, tail, ribbons,
-    cast(on) { geometry.setDrawRange(on ? index.length : 0, on ? plain.length : index.length); },
+    geometry, plan, edges, wing, tail, ribbons, tears, cloth,
+    tear(n, much, ever) {
+      if (!tears[n].set(much, ever)) return;
+      shown = index.length; harmed = false;
+      for (const r of tears) { r.hide(list, index); shown = r.add(list, shown); harmed ||= r.state > 0; }
+      triangles.needsUpdate = true; geometry.setDrawRange(0, shown);
+    },
+    torn(trunk, life, t, dt) {
+      if (harmed) { for (const r of tears) if (r.state) r.update(cloth, trunk, life, t, dt); laid = true; }
+    },
+    cast(on) { geometry.setDrawRange(on ? index.length + room : 0, on ? plain.length : shown); },
     done() {
       pos.needsUpdate = nor.needsUpdate = sl.needsUpdate = true;
       if (laid) { coat.needsUpdate = true; laid = false; }
+      if (!harmed && plans.length) for (const { a, range } of parts) if (!a.updateRanges.length) a.updateRanges.push(range);
     },
   };
 }

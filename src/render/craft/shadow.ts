@@ -5,9 +5,9 @@ import { MeshDepthMaterial, type Material, type Mesh, type WebGLProgramParameter
 
 /** Seen from the cabin an aircraft shows its wings only, and the cabin itself lies before all else. Both are asked for by numbers, so
  * that no other shader is needed. `bare`: joints of a side while only the wings are shown, 0 otherwise. `apart`: how far each wing
- * then stands farther out (m), for they would beat through the cabin. `cabin`: 1 for a cabin. */
-export interface Within { bare: { value: number }; apart: { value: number }; cabin: { value: number } }
-export const within = (cabin = 0): Within => ({ bare: { value: 0 }, apart: { value: 0 }, cabin: { value: cabin } });
+ * then stands farther out (m), for they would beat through the cabin. `cabin`: 1 for a cabin. `close`: 1 while somebody walks round it. */
+export interface Within { bare: { value: number }; apart: { value: number }; cabin: { value: number }; close: { value: number } }
+export const within = (cabin = 0): Within => ({ bare: { value: 0 }, apart: { value: 0 }, cabin: { value: cabin }, close: { value: 0 } });
 
 /** The same for cloth, which hangs on no joints: the wings, not the tail. */
 export const APART = /* glsl */`transformed.x += uApart * sign( transformed.x ) * step( 0.2, abs( transformed.x ) ) * step( transformed.z, 2.9 );`;

@@ -17,7 +17,7 @@ export interface LegUi {
   /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera, `name`: what it is called. */
   frame(run: Run | null, x: number, y: number, front: boolean, name?: string): void;
   /** `reached`: havens on the way, at the end of a journey. `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
-  result(run: Run, total: number, record: number, haven?: { place: string; words: string; what: Lack; brought: number }, reached?: number): void;
+  result(run: Run, total: number, record: number, haven?: { place: string; words: string; what: Lack; brought: number; found: number }, reached?: number): void;
   hide(): void;
 }
 
@@ -86,7 +86,8 @@ export function createLegUi(root: HTMLElement): LegUi {
         + (reached ? row(T.reached, String(reached)) : "") + row(T.way, far(run.whole - run.least)) + row(T.bestTimes, "×" + s.best.toFixed(1))
         + (run.end === "landed" ? row(T.soft, "+" + run.soft) + row(T.early, "+" + run.early) : "")
         + (haven?.brought ? row(T[haven.what] + " " + T.delivered, "+" + n(haven.brought)) : "")
-        + row(T.points, n(s.points + (haven?.brought ?? 0)), "sum") + (run.leg > 1 ? row(T.total, n(total)) : "") + row(T.record, n(record))
+        + (haven?.found ? row(T.foundCrates, "+" + n(haven.found)) : "")
+        + row(T.points, n(s.points + (haven?.brought ?? 0) + (haven?.found ?? 0)), "sum") + (run.leg > 1 ? row(T.total, n(total)) : "") + row(T.record, n(record))
         + `<p class="go-on">${run.end === "landed" ? T.onward : T.again}</p>`;
       plate.hidden = false; root.classList.add("plated");
       requestAnimationFrame(() => plate.classList.add("on"));

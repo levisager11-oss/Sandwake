@@ -4,7 +4,7 @@
 // light that falls on the far side comes through warm, ribs and seams stay dark in it, folds show
 // more where the cloth is slack, and from close by one sees the threads.
 import { DoubleSide, MeshStandardMaterial, ShaderChunk, Vector2, type DataTexture } from "three";
-import { FORM, relief } from "./metal";
+import { CLOSE, FORM, relief } from "./metal";
 import { APART, within, type Within } from "./shadow";
 import { CLOTH_SIZE, type Sheet } from "./sheet";
 
@@ -31,33 +31,44 @@ export interface Cloth {
 
 export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sheet: Sheet, level: number, seen: Within = within()): Cloth {
   // Threads across the whole sheet, both ways; none at all where they would only cost.
-  const weave = { value: new Vector2() }, setLevel = (l: number): void => {
-    weave.value.set(sheet.x1 - sheet.x0, (sheet.z1 - sheet.z0) * CLOTH_SIZE / sheet.rows).multiplyScalar(l > 1 ? Math.PI / THREAD : 0);
-  };
+  const weave = { value: new Vector2(sheet.x1 - sheet.x0, (sheet.z1 - sheet.z0) * CLOTH_SIZE / sheet.rows).multiplyScalar(Math.PI / THREAD) }, fine = { value: 0 }, setLevel = (l: number): void => { fine.value = l > 1 ? 1 : 0; };
   setLevel(level);
   const m = new MeshStandardMaterial({
     map: paint.map, normalMap: paint.form, metalness: 0, side: DoubleSide, normalScale: new Vector2(1.15, 1.15),
   });
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uWeave = weave; shader.uniforms.uApart = seen.apart;
+    shader.uniforms.uWeave = weave; shader.uniforms.uFine = fine; shader.uniforms.uClose = seen.close; shader.uniforms.uApart = seen.apart;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;\nuniform float uApart;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSlack = slack;\n" + APART)
       .replace("#include <shadowmap_vertex>", shadowSide);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vSlack;\nuniform vec2 uWeave;")
+      .replace("#include <common>", "#include <common>\nvarying float vSlack;\nuniform vec2 uWeave; uniform float uFine, uClose;")
       .replace("#include <map_fragment>", /* glsl */`
         #include <map_fragment>
         ${FORM}
         vec2 threads = vec2( 0.0 );
-        if ( uWeave.x > 0.0 ) {
-          // Plain weave, over and under, as long as a thread is wider than a pixel.
-          vec2 cloth = vMapUv * uWeave;
-          float near = 1.0 - smoothstep( 0.5, 1.5, length( fwidth( cloth ) ) );
+        float close = uClose > 0.0 ? ${CLOSE} : 0.0;
+        // Plain weave, over and under, as long as a thread is wider than a pixel.
+        vec2 cloth = vMapUv * uWeave;
+        float near = uFine + close > 0.0 ? 1.0 - smoothstep( 0.5, 1.5, length( fwidth( cloth ) ) ) : 0.0;
+        // No thread is quite like the next.
+        vec2 thread = floor( cloth / PI ), odd = close > 0.0 ? fract( sin( thread * vec2( 12.9898, 78.233 ) ) * 43758.5453 ) - 0.5 : vec2( 0.0 );
+        if ( close > 0.0 ) {
+          // On foot: dye and stitches end at a thread, not in a blur, and are set off against what lies round them.
+          vec2 dx = dFdx( vMapUv ), dy = dFdy( vMapUv ), at = vMapUv + odd.yx * 0.0007 * near;
+          vec4 sharp = textureGrad( normalMap, at, dx, dy );
+          vec3 dye = textureGrad( map, at, dx, dy ).rgb, lift = dye - textureLod( map, vMapUv, 2.5 ).rgb;
+          diffuseColor.rgb = mix( diffuseColor.rgb, clamp( dye + lift * 0.7, dye * 0.62, dye * 1.3 ), close );
+          form = mix( form, vec4( clamp( sharp.xy + ( sharp.xy - textureLod( normalMap, vMapUv, 2.5 ).xy ) * 0.4, 0.02, 0.98 ), sharp.zw ), close );
+        }
+        if ( near > 0.0 ) {
           vec2 up = sin( cloth ), over = up * up;
           // Leather is smoother than cloth and has no threads.
           float woven = smoothstep( 0.45, 0.65, form.b ), cross = up.x * up.y * near * woven;
           diffuseColor.rgb *= 1.0 - 0.2 * near * ( 1.0 - max( over.x, over.y ) ) + 0.05 * cross;
+          float lies = mod( thread.x + thread.y, 2.0 ) < 0.5 ? odd.x + 0.35 * sin( cloth.y * 0.11 + 40.0 * odd.x ) : odd.y + 0.35 * sin( cloth.x * 0.09 + 40.0 * odd.y );
+          diffuseColor.rgb *= 1.0 + 0.24 * lies * near * close * woven;
           threads = vec2( cos( cloth.x ) * up.y, cos( cloth.y ) * up.x ) * 0.16 * near * woven;
         }
         diffuseColor.a = 1.0;

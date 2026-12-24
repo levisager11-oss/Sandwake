@@ -1,7 +1,7 @@
 // The cloth of the Heron: waxed linen in sewn strips, bleached by the sun where a heron is pale and
 // dyed slate where a heron's flight feathers are. Laced over the ribs, hemmed, patched.
 import { dice, type Painted, settle, type Sheets } from "../paint";
-import { amid, blot, bound, clothSheets, dim, dyed, field, finishCloth, folds, gusset, hem, hollow, onPiece, onWing, patch, seam, sleeve, stitch, type Look, type P } from "../sew";
+import { amid, blot, bound, clothSheets, dim, dyed, field, finishCloth, folds, gusset, hem, hollow, onPiece, onWing, patch, seam, sleeve, stitch, swatch, type Look, type P } from "../sew";
 import { rowOf, type Sheet } from "../sheet";
 import type { Plan } from "../skin";
 import { FAN } from "./plan";
@@ -25,6 +25,7 @@ export function* paintCloth(plan: Plan, share: number, smooth: number): Generato
     yield* onWing(s, SHEET, share, side, () => paintWing(s, plan, dice(side ? 9127 : 4211)));
     yield settle(s);
   }
+  swatch(s, share, "#8d5f49", "rgba(226,206,172,0.9)", "#39291d", dice(5));
   yield* paintTail(s, share, dice(77));
   yield settle(s);
   return yield* finishCloth(s, share, smooth, LOOK);

@@ -32,8 +32,12 @@ export class Solid {
    * plainer form may lie beside the true one, where that is not simply a share of it; also for the full form then.
    */
   constructor(readonly detail = FULL, private readonly seen = 0, private readonly spare = 0) {}
+  /** Also what is this much thinner than usual throws a shadow: feet that stand on the sand. */
+  thin = 1;
   /** Parts of which only one set is shown at a time: triangles by name. */
   readonly variants = new Map<string, number[]>();
+  /** Parts that only show at times, any number of them together: they cost nothing while they do not. */
+  readonly extras = new Map<string, number[]>();
 
   /** Everything added from now on hangs on this joint. */
   bone = 0;
@@ -46,8 +50,10 @@ export class Solid {
   cell: Cell = { u: 0, v: 0, w: 1, h: 1, metres: 1 };
   /** Where parts are placed, in the joint's space. */
   readonly at: Frame = frame();
-  /** For parts that bend: which joint a place (x, z) hangs on, and the next joint's share of it. */
-  bend: ((x: number, z: number) => { bone: number; next: number }) | null = null;
+  /** For parts that bend: which joint a place (x, z, and how high) hangs on, and the next joint's share of it. */
+  bend: ((x: number, z: number, y: number) => { bone: number; next: number }) | null = null;
+  /** Its cockpit can be opened: what lies under the glass hangs on a joint of its own. */
+  opens = false;
   /** The way between two joints of what bends (in its own measure): there it needs a ring at the least. */
   every = 0;
   private slip = 0;
@@ -63,11 +69,14 @@ export class Solid {
   }
 
   /** What `build` adds only shows when this name is chosen. */
-  variant(name: string, build: () => void): void {
+  variant(name: string, build: () => void): void { this.apart(this.variants, name, build); }
+  /** What `build` adds only shows while this name is among those that are. */
+  extra(name: string, build: () => void): void { this.apart(this.extras, name, build); }
+  private apart(into: Map<string, number[]>, name: string, build: () => void): void {
     const kept = this.index;
     this.index = [];
     build();
-    this.variants.set(name, this.index);
+    into.set(name, this.index);
     this.index = kept;
   }
 
@@ -88,7 +97,7 @@ export class Solid {
     const glow = typeof this.glow === "number" ? this.glow : this.glow(px * side, m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]);
     this.tone.push(t, Math.round(255 * Math.min(1, Math.max(0, worn))), Math.round(255 * Math.min(1, Math.max(0, glow))));
     if (this.bend) {
-      const b = this.bend(px, m[2] * x + m[5] * y + m[8] * z + m[11]);
+      const b = this.bend(px, m[2] * x + m[5] * y + m[8] * z + m[11], m[1] * x + m[4] * y + m[7] * z + m[10]);
       this.bones.push(b.bone, b.bone + 1, 0, 0);
       this.weights.push(1 - b.next, b.next, 0, 0);
     } else {
@@ -127,7 +136,7 @@ export class Solid {
     const flat = sides <= 4, { detail, seen } = this;
     if (detail !== FULL) {
       // What is thinner than can be seen only stays if it is long, like a wire. A shadow only takes what is thick.
-      if (detail === CAST ? 2 * widest < 2.1 * seen : 2 * widest < seen && Math.abs(span) < 3 * seen) return this;
+      if (detail === CAST ? 2 * widest < 2.1 * seen * this.thin : 2 * widest < seen && Math.abs(span) < 3 * seen) return this;
       stops = this.plainer(stops);
       if (!flat) sides = this.corners(widest, sides);
       caps = caps && detail === AFAR && widest > seen;
@@ -385,8 +394,8 @@ export class Solid {
   /** Lets another one throw the shadow for this. */
   castBy(shadow: Solid): this { this.shadow = shadow; return this; }
 
-  /** With `show`, which chooses one of the variants, and `cast`, which turns to the triangles for the shadow and back. */
-  geometry(): BufferGeometry & { show(name: string): void; cast(on: boolean): void } {
+  /** With `show`, which chooses one of the variants, `wear`, which names the extras, and `cast`, which turns to the triangles for the shadow and back. */
+  geometry(): BufferGeometry & { show(name: string): void; wear(names: readonly string[]): void; cast(on: boolean): void } {
     const other = this.shadow, own = this.pos.length / 3, all = (what: (s: Solid) => number[]): number[] => other ? what(this).concat(what(other)) : what(this);
     const g = new BufferGeometry(), pos = all((s) => s.pos), count = pos.length / 3;
     g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
@@ -395,11 +404,12 @@ export class Solid {
     g.setAttribute("color", new BufferAttribute(new Uint8Array(all((s) => s.tone)), 3, true));
     g.setAttribute("skinIndex", new BufferAttribute(new Uint8Array(all((s) => s.bones)), 4));
     g.setAttribute("skinWeight", new BufferAttribute(new Float32Array(all((s) => s.weights)), 4));
-    // First what is always there, then room for the largest of the variants; and the same again for the shadow.
+    // First what is always there, then room for the largest of the variants and for all extras; and the same again for the shadow, which has no extras.
     const parts = [this, ...(other ? [other] : [])].map((s, i) => {
       const add = (list: readonly number[]): number[] => i ? list.map((v) => v + own) : list as number[];
       let room = 0;
       for (const v of s.variants.values()) room = Math.max(room, v.length);
+      if (!i) for (const v of s.extras.values()) room += v.length;
       return { fixed: add(s.index), room, variants: new Map([...s.variants].map(([k, v]) => [k, add(v)])), from: 0, count: s.index.length };
     });
     let length = 0;
@@ -409,12 +419,18 @@ export class Solid {
     g.setIndex(buffer);
     const turn = (p: typeof parts[number]): void => g.setDrawRange(p.from, p.count);
     turn(parts[0]);
+    let chosen = "", worn: readonly string[] = [];
+    const lay = (): void => {
+      parts.forEach((p, i) => {
+        p.count = p.fixed.length;
+        for (const v of [p.variants.get(chosen), ...(i ? [] : worn.map((name) => this.extras.get(name)))]) if (v) { index.set(v, p.from + p.count); p.count += v.length; }
+      });
+      buffer.needsUpdate = true;
+      turn(parts[0]);
+    };
     return Object.assign(g, {
-      show(name: string): void {
-        for (const p of parts) { const v = p.variants.get(name) ?? []; index.set(v, p.from + p.fixed.length); p.count = p.fixed.length + v.length; }
-        buffer.needsUpdate = true;
-        turn(parts[0]);
-      },
+      show(name: string): void { chosen = name; lay(); },
+      wear(names: readonly string[]): void { worn = names; lay(); },
       cast(on: boolean): void { turn(parts[on ? parts.length - 1 : 0]); },
     });
   }

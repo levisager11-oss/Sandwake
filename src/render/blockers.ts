@@ -8,6 +8,7 @@
 import { TURN_GLSL } from "./sure.glsl";
 import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
 import { CELL, formOf, islandIn, moundOf, rampsKnown, rampsOf, ROUND as ROUNDS, spinOf, widest, type Island, type Rock, type Wreck } from "../world/rocks";
+import { placesNear, type Heap, type Place } from "../world/places";
 import { reachIn, shapeOf, type RockKind } from "../world/rockforms";
 
 /** The shares of a rock's height at which its width is known: closer towards the top, which is round. */
@@ -20,6 +21,8 @@ const WIDE = 64, MOST = 420;
 const FAR = 14500, NEAR = 6500;
 /** How far beside a rock its shadow's edge is still told (radians): more than the light moves from one look to the next. */
 const SIDE = 0.07;
+/** From here on the sand that lies against a crashed courier is there (m): long before one can make it out. */
+const BLOWN = 3600;
 
 export const BLOCKERS_GLSL = /* glsl */`
 uniform sampler2D uRocksA, uRocksB, uRocksNow; // one for each direction of the light, and the newest of them
@@ -250,7 +253,7 @@ export function createBlockers(): Blockers {
     return t;
   };
   const tables = [make(), make()] as const, heaps = make(), count = { value: 0 };
-  let lie = new Set<Rock | Wreck>();
+  let lie = new Set<Rock | Wreck | Heap>(), sites: Place[] = [], beat = 0;
   const moved: [number, number, number][] = [];
   const near = new Map<string, Island>(), none = new Set<string>(), wanted: [number, number, number][] = [];
   let groups: Group[] = [], goals: readonly Rock[] = [], atI = NaN, atJ = NaN, dirty = false, px = 0, pz = 0;
@@ -280,15 +283,15 @@ export function createBlockers(): Blockers {
   }
   /** Writes the table of blown sand, and notes where some has come or gone. */
   function heap(): void {
-    const out = heaps.image.data as Float32Array, now = new Set<Rock | Wreck>();
+    const out = heaps.image.data as Float32Array, now = new Set<Rock | Wreck | Heap>();
     let row = 2, g = 0;
-    const put = (list: readonly (Rock | Wreck)[]): void => {
+    const put = (list: readonly (Rock | Wreck | Heap)[]): void => {
       if (!list.length || g >= WIDE) return;
       const at = list.map((k) => "bones" in k ? moundOf(k) : k), x = at.reduce((a, k) => a + k.x, 0) / at.length, z = at.reduce((a, k) => a + k.z, 0) / at.length, first = row;
       let r = 0;
       list.forEach((k, n) => {
         if (row >= MOST + 2) return;
-        const { at: ramp, swept } = rampsOf(k), o = row++ * WIDE * 4;
+        const { at: ramp, swept } = "swept" in k ? k : rampsOf(k), o = row++ * WIDE * 4;
         for (let i = 0; i < ROUNDS; i++) { out[o + i * 4] = ramp[i * 3]; out[o + i * 4 + 1] = ramp[i * 3 + 1]; out[o + i * 4 + 2] = ramp[i * 3 + 2]; }
         out[o + 3] = at[n].x; out[o + 7] = at[n].z; out[o + 11] = swept;
         r = Math.max(r, Math.hypot(at[n].x - x, at[n].z - z) + swept);
@@ -298,8 +301,9 @@ export function createBlockers(): Blockers {
       out.set([x, z, r, 0], g * 4); out.set([first, row, 0], (WIDE + g++) * 4);
     };
     put(goals);
+    for (const p of sites) put(p.heaps);
     for (const is of near.values()) if (is.wreck) { if (far(is.x, is.z) < NEAR) put([is.wreck]); } else put(far(is.x, is.z) < NEAR ? is.rocks : is.rocks.filter((k) => k.kind === "cliff"));
-    for (const k of lie) if (!now.has(k)) { const m = "bones" in k ? moundOf(k) : k; moved.push([m.x, m.z, rampsOf(k).swept]); }
+    for (const k of lie) if (!now.has(k)) { const m = "bones" in k ? moundOf(k) : k; moved.push([m.x, m.z, "swept" in k ? k.swept : rampsOf(k).swept]); }
     lie = now;
     out[WIDE * 4 + 2] = g;
     heaps.needsUpdate = true;
@@ -314,6 +318,8 @@ export function createBlockers(): Blockers {
     follow(x, z, now, all) {
       px = x; pz = z;
       if (now.length !== goals.length || now.some((k, i) => k !== goals[i])) { goals = [...now]; dirty = true; }
+      // Places are worked out by whoever shows them; what is known of them is asked for a few times a second.
+      if (all || beat++ % 12 === 0) { const known = placesNear(x, z, BLOWN, true); if (known.length !== sites.length || known.some((p) => !sites.includes(p))) { sites = known; dirty = true; } }
       const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
       if (i !== atI || j !== atJ) {
         atI = i; atJ = j; dirty = true;

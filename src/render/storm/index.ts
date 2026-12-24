@@ -19,7 +19,7 @@ export { STORM_AIR_GLSL } from "./air.glsl";
  * for all, so that the stage can take them before the storm is made.
  */
 export const stormUniforms = {
-  uStorm: { value: new Vector4(0, -1, 1e6, 0) }, uStormSlope: { value: new Vector4(0, 0, -1, 0) }, uStormGlow: { value: new Vector4() },
+  uStorm: { value: new Vector4(0, -1, 1e6, 0) }, uStormSlope: { value: new Vector4(0, 0, -1, 0) }, uStormGlow: { value: new Vector4() }, uStormThin: { value: 1 }, uStormSky: { value: 1 },
   ...cloudUniforms,
 };
 
@@ -40,7 +40,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 
 export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }: { level?: 0 | 1 | 2 | 3 } = {}): Storming {
   const front = createFront(), volume = createVolume(), flashAt = new Vector4();
-  const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt } };
+  const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt }, uStormThin: stormUniforms.uStormThin };
   const veil = createVeil(uniforms, own, volume, level), race = createRace(uniforms, level), group = new Group();
   veil.after = race.draw;
   const heading = { x: 0, z: -1 }, flash: Flash = { strong: 0, aside: 0, high: 0 };
@@ -50,16 +50,19 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
   return {
     group, veil,
     get gloom() { return gloom; }, get sun() { return sun; }, get flash() { return stormUniforms.uStorm.value.w > 0 ? flash.strong : 0; },
-    update(storm: Storm | null, _ahead, _inside, x, y, z, origin, t, dt) {
+    update(storm: Storm | null, _ahead, _inside, x, y, z, origin, t, dt, thin = 1) {
       const air = stormUniforms.uStorm.value;
       veil.active = false;
-      if (!storm) { air.w = 0; stormUniforms.uStormGlow.value.w = 0; gloom = 0; sun = 1; return; }
+      if (!storm) { air.w = 0; stormUniforms.uStormGlow.value.w = 0; stormUniforms.uStormSky.value = 1; gloom = 0; sun = 1; return; }
+      stormUniforms.uStormThin.value = thin;
       heading.x = Math.sin(storm.heading); heading.z = -Math.cos(storm.heading);
       // All that follows is about the eye, which hangs a little behind the aircraft.
       const near = before(storm, x, y, z, t), e = 110;
       front.update(storm, x, z, t);
       const high = top(front.across, t);
       air.set(heading.x, heading.z, near, high);
+      // Nobody sees the sky from deep within. It goes dark behind the dust, or every outline before it would glitter with it.
+      stormUniforms.uStormSky.value = 1 - 0.96 * smooth(-70, -150, near) * smooth(0.55, 0.95, thin);
       // (In the dusk, when neither sun nor moon shines, there is no shadow either.)
       const direct = (uniforms.uDirect?.value as number | undefined) ?? 1;
       // Over a good way to both sides: a small bulge right here says little about the next hundred metres.
@@ -82,12 +85,12 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
       now.x = origin.x; now.z = origin.z; now.ex = x; now.ez = z; now.t = t; now.most = front.most;
       veil.place(now);
       veil.active = near < FAR;
-      race.update(heading, x, y, z, t, dt, smooth(-10, -80, near));
+      race.update(heading, x, y, z, t, dt, smooth(-10, -80, near) * thin);
 
       const lamp = uniforms.uLamp.value as Vector3;
       const facing = -(lamp.x * heading.x + lamp.z * heading.z);
       own.uShaded.value = 0.92 * direct * (1 - sunLeft(Math.max(near * 0.4, 0), y, high, facing, lamp.y));
-      gloom = 1 - skyLeft(near); sun = Math.max(stormUniforms.uStormSlope.value.w, sunLeft(near, y, high, facing, lamp.y));
+      gloom = (1 - skyLeft(near)) * thin; sun = Math.max(stormUniforms.uStormSlope.value.w, 1 - thin, sunLeft(near, y, high, facing, lamp.y));
     },
     setLevel(l) { veil.setLevel(l); race.setLevel(l); },
     dispose() { veil.dispose(); race.dispose(); volume.dispose(); front.texture.dispose(); },

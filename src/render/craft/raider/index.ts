@@ -1,6 +1,6 @@
 // The raider's aircraft. Nobody the player knows would fly it: a cage with crooked wings, a hook and a lamp.
 // It is always some way off, so one form is enough, and two of them share it and their paint.
-import type { Kit } from "../model";
+import type { Kit } from "../kit";
 import type { Ribbon } from "../skin";
 import { LAMP, buildHull, lacing, onHull, section } from "./hull";
 import { CHAIN, RUST, SHEET, SOOT, gone, paintCloth, torn } from "./paint-cloth";

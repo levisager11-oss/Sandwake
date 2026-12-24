@@ -198,3 +198,85 @@ describe("between two legs", () => {
     }
   }, 60000);
 });
+
+describe("on foot in the desert", () => {
+  /** Begun, and set down somewhere on the sand. */
+  function parked(hull = 1) {
+    const s = setting(15.4), { course, world } = s;
+    course.begin();
+    const f = world.f; f.y = height(f.x, f.z) + f.spec.stand; f.vx = f.vy = f.vz = 0; f.onSand = true; f.rest = 2; f.pitch = 0; course.run.hull = hull;
+    course.leave();
+    return s;
+  }
+  const beside = (f: Flight) => ({ x: f.x - 4, y: height(f.x - 4, f.z), z: f.z });
+  it("the storm waits a little, and comes all the same", () => {
+    const { course, world } = parked(), at = beside(world.f), before = course.run.ahead, clock = world.f.t;
+    for (let i = 0; i < 1200; i++) course.stand(at, 0, false, 1 / 120);
+    expect(world.f.t).toBeCloseTo(clock + 10, 3); // clouds, cloth and birds go by its clock
+    const way = before - course.run.ahead; expect(way).toBeGreaterThan(40); expect(way).toBeLessThan(170);
+  });
+  it("four ropes: it rolls over, thins out, is calm, and another one rises behind, a little faster", () => {
+    const { course, world } = parked(), f = world.f, at = beside(f), { run } = course, haste = run.rules.haste;
+    for (let k = 0; k < 4; k++) course.tie(k);
+    expect(course.moored).toBe(true);
+    let caught = 0, t = 0, deep = 0, calm = 0, slow = 0;
+    while (t < 400 && !run.end && !(calm > 0 && run.calm <= 0)) {
+      caught = course.stand(at, caught, false, 1 / 120); t += 1 / 120; deep = Math.max(deep, run.inside); if (run.calm > 0) calm += 1 / 120;
+      const k = course.moor!.ropes.indexOf("loose"); if (k >= 0 && (slow += 1 / 120) > 6) { course.tie(k); slow = 0; }
+    }
+    expect(run.end).toBeNull(); expect(deep).toBeGreaterThan(0.95); expect(calm).toBeGreaterThan(80); expect(run.hull).toBeGreaterThan(0.5); expect(caught).toBeLessThan(1);
+    expect(run.ahead).toBeGreaterThan(2000); expect(run.rules.haste).toBeGreaterThan(haste * 1.04); expect(run.inside).toBe(0); expect(run.thin).toBe(1);
+    course.castOff(); expect(course.moor).toBeNull();
+  });
+  it("without ropes it takes the aircraft, and out in the open it takes the pilot", () => {
+    const a = parked(); let t = 0;
+    while (!a.course.run.end && t < 400) { a.course.stand(beside(a.world.f), 0, true, 1 / 120); t += 1 / 120; }
+    expect(a.course.run.end).toBe("torn"); expect(a.course.run.hull).toBe(0);
+    const b = parked(); for (let k = 0; k < 4; k++) b.course.tie(k);
+    const far = { x: b.world.f.x - 60, y: height(b.world.f.x - 60, b.world.f.z), z: b.world.f.z }; let caught = 0; t = 0;
+    while (!b.course.run.end && t < 400) { caught = b.course.stand(far, caught, false, 1 / 120); t += 1 / 120; const k = b.course.moor!.ropes.indexOf("loose"); if (k >= 0) b.course.tie(k); }
+    expect(b.course.run.end).toBe("torn"); expect(b.course.run.hull).toBeGreaterThan(0.3); expect(caught).toBeGreaterThan(19);
+  });
+  it("mending takes a bundle of spares and gives back what the place had taken", () => {
+    const { course } = parked(0.55); course.stand({ x: 0, y: 0, z: 0 }, 0, true, 0);
+    const worst = course.wounds.at.indexOf(Math.max(...course.wounds.at)); expect(course.spares).toBe(1);
+    course.mend(worst); expect(course.spares).toBe(0); expect(course.run.hull).toBeCloseTo(0.75, 2); expect(course.wounds.at[worst]).toBe(0);
+  });
+});
+
+describe("hiding from a raider on foot", () => {
+  /** Flies until one is after it, sets down at once and climbs out; then moves at `pace` for a while. */
+  function hidden(seed: number, pace: number) {
+    vi.spyOn(Math, "random").mockReturnValue(seed);
+    const { course, world } = setting(15.4, HERON, true), f = world.f, hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+    course.begin();
+    let t = 0; const hunted = (): boolean => !!course.raid?.raiders.some((r) => r.mood === "hunts");
+    while (t < 200 && !hunted() && !course.run.end) { const g = course.run.goal; Object.assign(hands, autopilot(f, course.world, hands, nearest, Math.atan2(g.x - f.x, -(g.z - f.z)))); if (f.above < 90) hands.y = Math.max(hands.y, 0.35); hands.beat = f.strain < 0.8 && !f.seized ? 1 : 0; course.step(hands, 1 / 120); t += 1 / 120; course.raid!.events.length = 0; f.events.length = 0; }
+    if (!hunted()) return null;
+    const { storm } = course.run; storm.x -= Math.sin(storm.heading) * 6000; storm.z += Math.cos(storm.heading) * 6000; // (one danger at a time)
+    f.y = height(f.x, f.z) + f.spec.stand; f.vx = f.vy = f.vz = 0; f.onSand = true; f.rest = 2; f.pitch = f.roll = 0; const hull = course.run.hull;
+    course.leave();
+    let found = false, gone = -1;
+    for (t = 0; t < 70 && !course.run.end; t += 1 / 120) { course.stand({ x: f.x - 4, y: height(f.x - 4, f.z), z: f.z, pace }, 0, true, 1 / 120); const all = course.raid!.raiders; if (all.some((r) => r.mood === "hunts" || r.mood === "aims" || r.mood === "comes")) found = true; if (gone < 0 && all.every((r) => r.mood === "leaves" || r.done)) gone = t; }
+    return { found, gone, lost: hull - course.run.hull };
+  }
+  it("whoever keeps still is searched for and not found; whoever runs about is", () => {
+    const seeds = [0.11, 0.23, 0.37, 0.52, 0.68, 0.83], still = seeds.map((s) => hidden(s, 0)).filter((q) => q !== null), wild = seeds.map((s) => hidden(s, 4)).filter((q) => q !== null);
+    expect(still.length).toBeGreaterThan(1);
+    for (const q of still) { expect(q.found).toBe(false); expect(q.lost).toBeCloseTo(0, 6); expect(q.gone).toBeGreaterThan(8); expect(q.gone).toBeLessThan(40); }
+    expect(wild.filter((q) => q.found).length).toBeGreaterThan(wild.length / 2);
+  }, 60000);
+});
+
+describe("things found out there", () => {
+  it("parts mend, a rare part is built in at once, and crates wait for the haven", () => {
+    const { course, world } = setting(15.4); course.begin();
+    const { spares } = course; expect(course.stow("part")).toBeNull(); expect(course.spares).toBe(spares + 1);
+    const box = course.stow("cargo"); expect(box && "worth" in box && box.worth).toBeGreaterThan(100); expect(course.crates).toBe(1);
+    const before = { spec: { ...world.f.spec }, rules: { ...course.run.rules } }, rare = course.stow("rare");
+    expect(rare && "gain" in rare).toBe(true);
+    expect(JSON.stringify([world.f.spec, course.run.rules])).not.toBe(JSON.stringify([before.spec, before.rules]));
+    // (A new journey begins without any of it.)
+    course.begin(); expect(course.crates).toBe(0); expect(course.run.rules.tough).toBe(1); expect(course.spares).toBe(1);
+  });
+});

@@ -4,7 +4,7 @@ import { aim, back, copy, frame, lift, pitch, place, walk, type Frame } from "./
 import { SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE } from "./joints";
 import { DEG } from "./rig";
 import type { Cells } from "./cells";
-import type { Solid, Stop } from "./solid";
+import { FULL, type Solid, type Stop } from "./solid";
 
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -82,7 +82,7 @@ export function buildTail(s: Solid, plan: TailPlan, cells: Cells): void {
   s.cell = cells.rod;
   for (let i = 0; i < plan.wires.length; i++) {
     s.bone = TAIL_WIRE + i;
-    s.place(place(g, 0, 0, 0)).turned([{ x: 0, r: 0.012 }, { x: 1, r: 0.012 }], 4, false);
+    s.place(place(g, 0, 0, 0)).turned([{ x: 0, r: 0.012 }, { x: 1, r: 0.012 }], s.detail === FULL ? 6 : 4, false);
   }
   for (let k = 0; k < plan.vanes; k++) {
     s.bone = VANE + k;
@@ -143,7 +143,7 @@ export function solveLeg(plan: LegPlan, rig: LegRig, out: number, swing: { thigh
 /** `j` is the first joint of this side. */
 export function buildLeg(s: Solid, plan: LegPlan, j: number, left: boolean, cells: Cells): void {
   const g = frame(), k = plan.stout, T = plan.thigh, S = plan.shank;
-  s.mirror = left; s.shade = 0.9;
+  s.mirror = left; s.shade = 0.9; s.thin = 0.55;
   s.bone = j + THIGH;
   // A drumstick in lapped metal over a leather boot.
   s.cell = cells.bronze;
@@ -176,5 +176,5 @@ export function buildLeg(s: Solid, plan: LegPlan, j: number, left: boolean, cell
   toe(-0.42, L * 0.84); toe(0, L); toe(0.42, L * 0.84);
   s.bone = j + SPUR;
   toe(0, L * 0.53);
-  s.mirror = false; s.shade = 1;
+  s.mirror = false; s.shade = 1; s.thin = 1;
 }

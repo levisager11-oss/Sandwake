@@ -1,6 +1,6 @@
 // The raider's wings: charred poles in iron bands, driven by whatever rams could be taken from wrecks.
 import type { Cells } from "../cells";
-import type { Ram } from "../model";
+import type { Ram } from "../kit";
 import type { Solid } from "../solid";
 import { buildWing, type Bones } from "../wing";
 import { lacing } from "./hull";

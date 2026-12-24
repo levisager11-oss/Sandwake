@@ -70,3 +70,20 @@ export function aim(
   f[9] = ax; f[10] = ay; f[11] = az;
   return d;
 }
+
+/** What stands at `f` in the space of `a` stands at `out` in the space `a` itself is in. (`out` may be `f`.) */
+export function outOf(a: Frame, f: Frame, out: Frame): Frame {
+  for (let r = 0; r < 12; r += 3) {
+    const x = f[r], y = f[r + 1], z = f[r + 2], m = r === 9 ? 1 : 0;
+    out[r] = a[0] * x + a[3] * y + a[6] * z + m * a[9]; out[r + 1] = a[1] * x + a[4] * y + a[7] * z + m * a[10]; out[r + 2] = a[2] * x + a[5] * y + a[8] * z + m * a[11];
+  }
+  return out;
+}
+/** The way back: what `f` is, seen from `a`, which is not stretched. */
+export function into(a: Frame, f: Frame, out: Frame): Frame {
+  for (let r = 0; r < 12; r += 3) {
+    const m = r === 9 ? 1 : 0, x = f[r] - m * a[9], y = f[r + 1] - m * a[10], z = f[r + 2] - m * a[11];
+    out[r] = a[0] * x + a[1] * y + a[2] * z; out[r + 1] = a[3] * x + a[4] * y + a[5] * z; out[r + 2] = a[6] * x + a[7] * y + a[8] * z;
+  }
+  return out;
+}

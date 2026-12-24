@@ -8,6 +8,8 @@ improvement and the next way on a map, carry what the next haven lacks. Four air
 anew: the Heron (balanced), the Swift (light, quick, fragile), the Lammer (huge, slow, lives on rising air) and the
 Shrike (nervous, strong, armed). On some legs raiders hunt the courier.
 One flies them from behind, or from a cabin with working instruments, each aircraft its own.
+Set down on the sand one can climb out: mend what is broken, search crashed couriers, tie the aircraft down and let the storm
+roll over it.
 What the finished game will be is in the [design](docs/superpowers/specs/2026-12-23-sandwake-design.md);
 what was decided along the way is in [decisions](docs/decisions.md).
 
@@ -22,6 +24,10 @@ what was decided along the way is in [decisions](docs/decisions.md).
 
 Into the cabin and out again: the button at the upper right, V, or Y on a gamepad. The Shrike lets go of a dart with the
 button on the right, F, Enter, the middle button of the mouse, or X on a gamepad.
+
+**On foot.** Pull back slowly close to the sand and the aircraft sets down. Then the button at the lower edge, E, or down on a
+gamepad's cross leads out, and back in. The left thumb walks (pushed far out it runs), the right one looks round; or WASD, Shift and the mouse. Where a
+ring shows in the middle, hold: the right thumb, the mouse button or E. That mends, takes, stows and ties ropes.
 
 Beating lifts and tires the wings. A dive turns height into speed, opening the wings turns speed
 back into height. Thin dust and circling birds show where warm air rises. Daring counts: low over the
@@ -44,8 +50,9 @@ open in test builds. `?hour=20.8` begins at that hour, at its own place.
 | Folder | What is in it |
 |---|---|
 | `src/flight` | how it flies, without any graphics: a state, the pilot's hands, a step of 1/120 s |
-| `src/run` | a leg with the storm behind, its score, and the journey: cargo, improvements, ways |
-| `src/world` | dunes, rocks, havens, storm, air and the hours, as plain functions of the place |
+| `src/run` | a leg with the storm behind, its score, the journey (cargo, improvements, ways), and what one does on foot |
+| `src/walk` | somebody on foot: legs, eyes, footprints, without any graphics |
+| `src/world` | dunes, rocks, havens, crashed couriers, storm, air and the hours, as plain functions of the place |
 | `src/render` | the picture: ground, sky, light, storm, rocks, havens, the aircraft and their cabins, dust, camera |
 | `src/input` | thumbs, mouse, keys and gamepad |
 | `src/audio` | sound made live, with recordings from `public/audio` laid over it, and the music |

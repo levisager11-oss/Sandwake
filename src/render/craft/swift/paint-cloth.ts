@@ -1,7 +1,7 @@
 // The Swift's silk: soaked in oil until it is dark as soot and thin as a leaf. Against the light it
 // glows like amber. One saffron cord runs along every hem.
 import { dice, type Painted, settle, type Sheets, trace } from "../paint";
-import { amid, blot, bound, clothSheets, dim, dyed, field, finishCloth, folds, gusset, hollow, on, onPiece, onWing, patch, sleeve, stitch, type Look, type P } from "../sew";
+import { amid, blot, bound, clothSheets, dim, dyed, field, finishCloth, folds, gusset, hollow, on, onPiece, onWing, patch, sleeve, stitch, swatch, type Look, type P } from "../sew";
 import { rowOf, type Sheet } from "../sheet";
 import type { Plan } from "../skin";
 import { FORK } from "./plan";
@@ -23,6 +23,7 @@ export function* paintCloth(plan: Plan, share: number, smooth: number): Generato
     yield* onWing(s, SHEET, share, side, () => paintWing(s, plan, dice(side ? 331 : 1207)));
     yield settle(s);
   }
+  swatch(s, share, "#a57c3e", "rgba(66,42,22,0.9)", "#d9c49a", dice(5));
   yield* paintTail(s, share, dice(19));
   yield settle(s);
   return yield* finishCloth(s, share, smooth, LOOK);

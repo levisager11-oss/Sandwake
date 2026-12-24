@@ -6,7 +6,7 @@ import { RAIDER, sizeOf } from "../flight/spec";
 import { height } from "../world/dunes";
 import { rand2 } from "../world/noise";
 import { islandsNear, type Island } from "../world/rocks";
-import { hunt, leave, tell, type Hunter } from "./hunt";
+import { become, hunt, leave, tell, type Hunter } from "./hunt";
 import type { Run } from "./run";
 import { dartsStep, fire } from "./shots";
 import { createEyes } from "./sight";
@@ -77,6 +77,8 @@ export interface Raid {
   darts: Dart[];
   /** The Shrike's own: what it has in view, how far it is locked on (1: release now), and how many darts are left. */
   lock: { on: Raider | null; share: number }; left: number;
+  /** The courier has come down and climbed out: how much one stirs out there, 0 (keeps still) to 1. Null in flight. */
+  stirs: number | null;
   /** What has happened since they were last taken out. */
   events: RaidEvent[];
   /** Raiders shaken off so far: given up or gone down after they had hunted the courier, each counted once. */
@@ -97,7 +99,7 @@ export function raidersOn(seed: number, leg: number, always = false): number {
 
 /** Sets them up along the way of a leg. `darts`: how many the courier carries. Without raiders there are still the darts. */
 export function newRaid(run: Run, f: Flight, seed: number, many: number, darts: number): Raid {
-  const raid: Raid = { raiders: [], darts: [], lock: { on: null, share: 0 }, left: darts, events: [], shaken: 0 };
+  const raid: Raid = { raiders: [], darts: [], lock: { on: null, share: 0 }, left: darts, events: [], shaken: 0, stirs: null };
   if (!many) return raid;
   // Over a rock beside the way, where one will see them from two or three kilometres off: neither at the start nor at the goal.
   const { goal } = run, l = run.whole, ux = (goal.x - f.x) / l, uz = (goal.z - f.z) / l, luck = (n: number): number => rand2(seed, run.leg * 16 + n, 203);
@@ -162,6 +164,15 @@ function clear(h: Hunter, f: Flight, dt: number): boolean {
 }
 
 /** The leg is over for the courier: they let go and fly off. */
+/** The courier sets down and climbs out. Whoever was after it searches for a while; whoever had not seen it yet never will. */
+export function hide(raid: Raid, f: Flight): void {
+  raid.stirs = 0; raid.lock.on = null; raid.lock.share = 0;
+  for (const r of raid.raiders) {
+    const h = r as Hunter;
+    if (h.mood === "circles") h.done = true;
+    else if (h.mood === "comes" || h.mood === "hunts" || h.mood === "aims" || h.mood === "searches") { h.x = f.x; h.y = f.y; h.z = f.z; h.vx = h.vy = h.vz = 0; h.sure = 0.3; become(h, "searches"); h.been = -13; }
+  }
+}
 export function letGo(raid: Raid): void {
   for (const r of raid.raiders) { const h = r as Hunter; if (h.mood === "circles") h.done = true; else if (!h.done) leave(raid, h, true); }
   raid.lock.on = null; raid.lock.share = 0;

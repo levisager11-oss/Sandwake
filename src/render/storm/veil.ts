@@ -27,6 +27,7 @@ uniform vec3 uFrom, uLampAt, uSunLight, uSky0, uSkyY; // the eye there; the ligh
 uniform vec4 uWay; // heading (x, z), and the direction along the wall
 uniform float uShaded, uShift, uPixel, uNight, uDirect, uMost;
 uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uStride; uniform float uFine, uNearly, uRacing;
+uniform float uStormThin;
 uniform vec4 uFlash; // where lightning glows in the cloud, and how much
 layout(location = 0) out vec4 oLight;
 layout(location = 1) out vec4 oPlace;
@@ -76,6 +77,8 @@ vec3 shine(vec3 q, Wall w, vec3 d, float s, float full, float deep, float c0, fl
   all *= mix(0.75, 1.0, low) * mix(low, 1.0, 0.35) * mix(0.55, 1.30, fold);
   // A little light gets everywhere, most of it from the way out, which is where the storm is heading.
   all += (open + uSunLight * 0.35) * vec3(0.58, 0.395, 0.27) * (0.128 + 0.058 * d.z) * (0.45 + 0.55 * exp(-in_ / 300.0)) * (1.0 + 1.5 * uNight) * mix(mix(0.45, 1.35 - 0.75 * lit, uClose) * body * tall, 0.85, uRacing);
+  // As it moves on the sun comes back into the dust that still hangs there: everything turns to gold.
+  all += (uSunLight + open * 0.6) * vec3(0.80, 0.56, 0.33) * 0.34 * (1.0 - uStormThin);
   // Here and there it finds a way through the wall: a rusty glow that wanders slowly.
   all += (open * 0.5 + uSunLight) * vec3(0.50, 0.26, 0.115) * 0.11 * near * smoothstep(0.44, 0.74, glow) * smoothstep(0.0, 0.25, high + 0.4 * d.y) * exp(-in_ / 90.0);
   if (uFlash.w > 0.0) {
@@ -152,7 +155,7 @@ void main() {
     stand = smoothstep(-0.17, 0.13, stand);
     float thick = max(max(full, fine), hug * 0.5), much = min(bite, end - t);
     if (thick > 0.004) {
-      float gone = exp(-thick * (1.0 + 0.5 * smoothstep(10.0, 90.0, deep)) * ${THICK.toFixed(5)} * much), w = T * (1.0 - gone);
+      float gone = exp(-thick * uStormThin * uStormThin * (1.0 + 0.5 * smoothstep(10.0, 90.0, deep)) * ${THICK.toFixed(5)} * much), w = T * (1.0 - gone);
       if (first < 0.0) first = t;
       // Its light is looked up again only where enough dust has come together since.
       owed += w;

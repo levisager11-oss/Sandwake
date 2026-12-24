@@ -12,6 +12,9 @@ export interface Sheet {
   pieces: readonly Piece[];
 }
 
+/** In the corner beyond the tip of the right wing: the cloth from which patches are cut, and beside it the thread. */
+export const SWATCH: Piece = { x: 912, y: 6, w: 88, h: 104 }, THREAD: Piece = { x: 1002, y: 6, w: 16, h: 104 };
+
 /** Metres of the wing to texture coordinates. */
 export const wingU = (s: Sheet, x: number): number => (x - s.x0) / (s.x1 - s.x0);
 export const wingV = (s: Sheet, z: number, side: number): number => ((z - s.z0) / (s.z1 - s.z0) + side) * (s.rows / CLOTH_SIZE);

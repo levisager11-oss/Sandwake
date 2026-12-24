@@ -65,6 +65,10 @@ void main() {
 export const FRAGMENT = LIT_GLSL + /* glsl */`${TURN_GLSL}
 in vec3 vPos; in vec3 vNormal; in vec2 vLit; in vec4 vMore;
 uniform vec2 uOrigin;
+uniform float uNear;
+#ifdef STONE
+uniform sampler2D uCrust, uGrit;
+#endif
 out vec4 oColour;
 float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 // The normal of a surface that is h metres higher than it looks.
@@ -106,7 +110,7 @@ ${RUIN_SUN_GLSL}
 #endif
 void main() {
   vec3 toEye = uEye - vPos;
-  float dist = length(toEye), alpha = 1.0, dice = dither(gl_FragCoord.xy), sun = vLit.x;
+  float dist = length(toEye), alpha = 1.0, dice = dither(gl_FragCoord.xy), sun = vLit.x, thrown = 0.0;
   vec3 v = toEye / dist, n = normalize(vNormal), own;
   if (!gl_FrontFacing) n = -n;
 #ifdef RUIN
@@ -144,13 +148,34 @@ void main() {
   // Dust lies on top of it.
   own = mix(own, vec3(0.56, 0.465, 0.355), 0.55 * smoothstep(0.75, 1.0, n.y) + 0.45 * vMore.z * vMore.z);
   n = normalize(n + (b.zyw - 0.5) * 0.55);
+  if (uNear > 0.0) {
+    // For somebody who stands before it: rough faces, split and pitted, with sand in every hollow, and the light that the sand throws up at it.
+    float near = uNear * (1.0 - smoothstep(12.0, 28.0, dist));
+    // (Read from three sides and blended, or there would be a seam wherever one side takes over from the next.)
+    vec3 face = normalize(vNormal), at = vPos + vec3(mod(uOrigin.x, 512.0), 0.0, mod(uOrigin.y, 512.0)), much = pow(abs(face), vec3(5.0)), bump = vec3(0.0), tone = vec3(0.0);
+    much /= much.x + much.y + much.z;
+    for (int i = 0; i < 3; i++) {
+      vec2 u = i == 0 ? at.zy : i == 1 ? at.xz : at.xy;
+      vec4 c = texture(uGrit, u * 0.45), d = texture(uVeil, u * 0.62 + vMore.y), k = texture(uCrust, u * 0.115 + vMore.y * 3.0);
+      vec2 lean = (k.xy - 0.5) * 0.9 - (c.xy - 0.5) * 0.55 + (d.yz - 0.5) * 1.0;
+      bump += much[i] * (i == 0 ? vec3(0.0, lean.y, lean.x) : i == 1 ? vec3(lean.x, 0.0, lean.y) : vec3(lean, 0.0));
+      tone += much[i] * vec3(c.z, d.z, k.z);
+    }
+    n = normalize(mix(n, normalize(face - bump), near));
+    vec3 rock = mix(vec3(0.44, 0.35, 0.27), vec3(0.27, 0.21, 0.165), fract(vMore.y * 5.3)) * (0.55 + 0.9 * tone.x) * (0.45 + 1.1 * tone.y) * (1.0 - 0.28 * tone.z);
+    rock = mix(rock, vec3(0.60, 0.50, 0.385), 0.7 * smoothstep(0.66, 1.06, vMore.z + (tone.y - 0.5) * 0.7 + 0.30 * max(face.y, 0.0)));
+    own = mix(own, rock * mix(vec3(1.22, 1.02, 0.84), vec3(1.0), sun), near);
+    thrown = near;
+  }
   #else
   // Bark long gone, the wood dark and split, paler where the wind has polished it.
   own = mix(vec3(0.165, 0.130, 0.105), vec3(0.330, 0.278, 0.225), clamp(a.y + (b.x - 0.5) * 0.8 + 0.25 * n.y, 0.0, 1.0)) * (0.75 + 0.5 * b.z);
   own = mix(own, vec3(0.52, 0.43, 0.33), 0.5 * pow(max(vMore.z, 0.0), 6.0));
   #endif
 #endif
-  oColour = vec4(through(lit(own, n, v, vPos, sun, vLit.y, vMore.z), vPos, v, dist), alpha);
+  vec3 light = lit(own, n, v, vPos, sun, vLit.y, vMore.z);
+  if (thrown > 0.0) light += own * vec3(0.60, 0.46, 0.32) * thrown * (0.62 - 0.5 * n.y) * (around(vec3(0.0, 1.0, 0.0)) * vLit.y + uSunLight * sun * max(uLamp.y, 0.0) * 0.8);
+  oColour = vec4(through(light, vPos, v, dist), alpha);
 }
 #endif
 `;

@@ -15,7 +15,13 @@ export const LOAD = LOOK + 1, LOADS = 3, ROPE = LOAD + LOADS, ROPES = 8;
 export const DART = LOAD + 1, LAMP = LOAD + 2;
 /** Vanes of the tail fan, at most `MOST_VANES`. */
 export const VANE = ROPE + ROPES, MOST_VANES = 12;
-export const SIDES = VANE + MOST_VANES;
+/** The cage of the canopy, which opens. */
+export const LID = VANE + MOST_VANES;
+/** The hull under the glass: it sinks when that opens, and is the floor of the cockpit then. */
+export const FLOOR = LID + 1;
+/** Cables that have come loose: two at the most, each bends at so many joints. */
+export const CABLE = FLOOR + 1, CABLES = 2, LINKS = 7;
+export const SIDES = CABLE + CABLES * LINKS;
 
 /** Joints of one side, counted from `sideOf`. */
 export const ARM = 0, FORE = 1, HAND = 2, EDGE = 3;

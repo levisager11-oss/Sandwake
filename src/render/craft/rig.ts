@@ -70,16 +70,16 @@ const clamp = (x: number, a: number, b: number): number => x < a ? a : x > b ? b
 /**
  * Puts every joint of the wing where the pose wants it. `soft` brings the bending of the ribs and
  * the hand with their own weight; without it both follow the pose at once. `snap` (radians) is how
- * far a broken hand hangs down from the wrist.
+ * far a broken hand hangs down from the wrist, `roof` how much steeper than in a dive the folded wing lies.
  */
-export function solve(plan: WingPlan, rig: WingRig, p: WingSide, shiver: number, t: number, phase: number, soft: { ribs: ArrayLike<number>; hand: number } | null = null, snap = 0): void {
+export function solve(plan: WingPlan, rig: WingRig, p: WingSide, shiver: number, t: number, phase: number, soft: { ribs: ArrayLike<number>; hand: number } | null = null, snap = 0, roof = 0): void {
   const f = clamp(p.fold, 0, 1), e = 1 - f;
   const { arm, fore, hand, inner, middle, outer, ribs } = rig, tips = soft ? soft.hand : p.hand, { turn, arch } = plan;
 
   // Folded, the wing lies on the flank like a roof, and what turns the open wing hardly moves it:
   // otherwise a folded wing would swing through the body.
   place(inner, plan.shoulder.x, plan.shoulder.y, plan.shoulder.z);
-  lift(inner, p.flap * (1 - 0.6 * f) - 0.2 * f * f);
+  lift(inner, p.flap * (1 - 0.6 * f) - 0.2 * f * f - roof);
   back(inner, p.sweep * (1 - 0.85 * f));
   pitch(inner, p.twist * (1 - 0.8 * f) - 0.05 * f);
   // The arm climbs, the hand hangs: the arched wing of a bird.

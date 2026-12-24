@@ -1,7 +1,7 @@
 // How cloth is cut, sewn, patched and worn. Every aircraft's wings are painted with these hands.
 //
 // Everything is drawn in metres of the stretched-out wing, so a seam lies where it would be sewn.
-import { CLOTH_SIZE, type Piece, type Sheet } from "./sheet";
+import { CLOTH_SIZE, SWATCH, THREAD, type Piece, type Sheet } from "./sheet";
 import { TILE, deep, noiseTile, pen, stretch, textures, trace, type Painted, type Pen, type Sheets } from "./paint";
 
 export type P = readonly [number, number];
@@ -133,6 +133,19 @@ export function patch(s: Sheets, c: P, w: number, h: number, turn: number, tone:
   colour.lineWidth = 0.014; colour.strokeStyle = "rgba(50,38,26,0.55)"; colour.stroke();
   const inner = quad.map((q) => between(q, c, 0.12));
   stitch(s, [...inner, inner[0]], "rgba(40,28,20,0.8)");
+}
+
+/** What patches are cut from when something has torn: ticking with its edge turned in, and the thread it will be sewn on with. */
+export function swatch(s: Sheets, share: number, tone: string, stripe: string, thread: string, roll: () => number): void {
+  const { colour, form } = s;
+  for (const [{ x, y, w, h }, dye, relief] of [[SWATCH, tone, "rgb(128,214,150)"], [THREAD, thread, "rgb(128,140,120)"]] as const) for (const [g, fill] of [[colour, dye], [form, relief]] as const) { g.fillStyle = fill; g.fillRect(x * share, y * share, w * share, h * share); }
+  const { x, y, w, h } = SWATCH, at = (a: number, b: number): [number, number] => [(x + a) * share, (y + b) * share];
+  colour.strokeStyle = stripe;
+  for (let a = 7; a < w; a += 11) for (const [off, wide] of [[0, 2.2], [3.4, 0.9]]) { colour.lineWidth = wide * share; colour.globalAlpha = 0.45 + 0.4 * roll(); trace(colour, [at(a + off, 0), at(a + off + roll() - 0.5, h)]); colour.stroke(); }
+  colour.globalAlpha = 1;
+  // Turned in all round: thicker there, and dark in the fold.
+  form.lineWidth = 7 * share; form.strokeStyle = "rgb(176,210,90)"; form.strokeRect((x + 2.5) * share, (y + 2.5) * share, (w - 5) * share, (h - 5) * share);
+  colour.lineWidth = 1.6 * share; colour.strokeStyle = "rgba(34,24,16,0.5)"; colour.strokeRect((x + 7) * share, (y + 7) * share, (w - 14) * share, (h - 14) * share);
 }
 
 /** The free edge: folded over, with a cord in it. */

@@ -1,6 +1,6 @@
 // The helping hand near a landing place: the aircraft steadies itself, slows down and settles, as
 // long as the pilot means to land. It never takes the stick away.
-import type { Controls } from "../core/types";
+import type { Controls, World } from "../core/types";
 import type { Flight } from "./flight";
 import { sizeOf } from "./spec";
 
@@ -59,5 +59,35 @@ export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   hands.y = clamp(hands.y * (1 - 0.5 * k) + 0.18 * k, -1, 1);
   // The slower and lower, the more it lands like a bird.
   f.settling = k * smooth(25, 14, v) * smooth(17 * size, 7 * size, up) * (f.seized ? 0.4 : 1);
+  return k;
+}
+
+/**
+ * The same anywhere on open sand: whoever holds the nose up, slow and low and without beating, means to set down. It slows, follows
+ * the slope below and settles; on its feet it holds on. A pull at the end of a dive, a hop over a crest or a beat is none of that.
+ */
+export function alight(f: Flight, hands: Controls, world: Pick<World, "ground">, dt: number): number {
+  const size = sizeOf(f.spec), { approach: long, braking } = f.spec, v = Math.hypot(f.vx, f.vz), means = smooth(0.3, 0.55, hands.y) * (1 - smooth(0.1, 0.4, hands.beat)) * (1 - f.fold);
+  if (f.onSand) {
+    f.alights = means;
+    // Feet dug in, wings against the air. (On a steep face they hold it where it would slide.)
+    if (means > 0 && v > 0) { const q = Math.max(0, 1 - 7.5 * braking * means * dt / v); f.vx *= q; f.vz *= q; }
+    return 0;
+  }
+  const fits = means * smooth(34 * size, 15 * size, f.above) * smooth(54 * long, 43 * long, v) * smooth(-14, -8, f.vy);
+  // It has to be meant for a moment; once begun it is not lost by a trembling hand.
+  f.alights += (Math.min(fits, f.alights > 0.5 ? 1 : fits) - f.alights) * (1 - Math.exp(-(fits > f.alights ? 2.6 : 3.5) * dt));
+  const k = smooth(0.25, 0.8, f.alights);
+  if (k <= 0) return 0;
+  f.held = Math.max(f.held, k);
+  // How the sand rises along its way, a moment ahead.
+  const ahead = Math.max(3, v * 0.7), ux = v > 0.1 ? f.vx / v : Math.sin(f.heading), uz = v > 0.1 ? f.vz / v : -Math.cos(f.heading), here = world.ground(f.x, f.z);
+  const rise = clamp(Math.max((world.ground(f.x + ux * ahead, f.z + uz * ahead) - here) / ahead, (world.ground(f.x + ux * ahead * 2, f.z + uz * ahead * 2) - here) / (ahead * 2)), -0.5, 0.75);
+  const want = 7.5 + 0.55 * f.above / size;
+  if (v > want) { const q = Math.exp(-1.15 * k * clamp((v - want) / 9, 0, 1) * braking * (1 + Math.max(0, rise)) * dt); f.vx *= q; f.vz *= q; }
+  const sink = clamp(-0.55 * f.above, -5 * long, -1.3) + rise * v;
+  f.vy += clamp(sink - f.vy, -9, 16) * (1 - Math.exp(-3 * k * dt));
+  hands.x *= 1 - 0.55 * k; hands.y = clamp(hands.y * (1 - 0.7 * k) + 0.12 * k + 0.4 * k * Math.max(0, rise), -1, 1);
+  f.settling = Math.max(f.settling, k * smooth(27 * long, 15 * long, v) * smooth(17 * size, 7 * size, f.above) * (f.seized ? 0.4 : 1));
   return k;
 }

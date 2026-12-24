@@ -8,13 +8,14 @@ import { drawInto, fill, HEAD } from "./passes";
 import { BELOW_GLSL, SLIM, slimUniforms, trySlim } from "./slim";
 
 const DOWN = /* glsl */`
-uniform sampler2D uFrom, uVeil; uniform vec2 uTexel; uniform float uFirst, uVeiled;
+uniform sampler2D uFrom, uVeil, uDepth; uniform vec2 uTexel, uNearFar; uniform float uFirst, uVeiled;
 out vec4 oOut;
+float hung; // whether the storm can stand before what is here
 ${BROKEN_GLSL}vec3 read(vec2 p) {
   vec3 c = textureLod(uFrom, p, 0.0).rgb;
   c = broken(c) ? vec3(0.0) : min(c, 40.0);
   if (uFirst > 0.0) {
-    if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = c * min(1.0, 1.6 / (max(1.0 - v.a, 0.01) * max(max(c.r, max(c.g, c.b)), 1e-4))) * v.a + v.rgb; }
+    if (hung > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = c * min(1.0, 1.6 / (max(1.0 - v.a, 0.01) * max(max(c.r, max(c.g, c.b)), 1e-4))) * v.a + v.rgb; }
     // Only what is far brighter than sunlit sand glows.
     float b = max(c.r, max(c.g, c.b));
     c *= smoothstep(1.3, 3.2, b) / (1.0 + b * 0.06);
@@ -24,6 +25,8 @@ ${BROKEN_GLSL}vec3 read(vec2 p) {
 void main() {
   vec2 p = gl_FragCoord.xy * uTexel;
   vec2 d = uTexel * 0.5;
+  // (The veil looks past everything nearer than some forty metres: a sunlit cloud must not glow through a wing before it.)
+  hung = uFirst > 0.0 && uVeiled > 0.0 && uNearFar.x * uNearFar.y > 42.0 * (uNearFar.y - textureLod(uDepth, p, 0.0).r * (uNearFar.y - uNearFar.x)) ? 1.0 : 0.0;
   oOut = vec4((read(p) * 2.0 + read(p + d) + read(p - d) + read(p + vec2(d.x, -d.y)) + read(p + vec2(-d.x, d.y))) / 6.0, 1.0);
 }
 `;
@@ -84,7 +87,8 @@ uniform vec3 uRaise;   // what the rounding in the picture has taken away (see s
 uniform vec4 uSunAt;   // where the sun is in the picture, how much of it, and the picture's width by its height
 uniform vec3 uSunTint, uUp; // colour of its light; the sky's up as the camera sees it
 uniform vec4 uMood;    // rushing, heat, dust, seconds
-uniform float uClose;  // one sits in a cabin
+uniform float uClose;  // one sits in a cabin, or is on foot
+uniform float uEyes;   // how much brighter one sees in the dark
 uniform float uTall;   // half the height of the view, one metre away
 flat in float vFree;
 out vec4 oOut;
@@ -157,7 +161,7 @@ vec4 veil(vec2 p, float z) {
   return vec4(v.rgb * much, 1.0 - o * much);
 }
 // Nothing is ever nearer than a metre: such a depth is a stray point of some net, and no veil would lie on it.
-// (Except in a cabin, whose own parts lie there, before every veil.)
+// (Except in a cabin, whose own parts lie there, before every veil, and on foot, beside a wing or with a crate in one's arms.)
 float real(float z) { return z < 1.0 ? uClose > 0.0 ? 1.0 : 40000.0 : z; }
 float away(vec2 p) { return real(metres(textureLod(uDepth, p, 0.0).r)); }
 // A colour of the scene with a veil before it. The sun's own disc is so bright that a white dot of it
@@ -276,7 +280,7 @@ void main() {
   vec2 toSun = (gl_FragCoord.xy * uTexel - uSunAt.xy) * wide;
   float top = max(c.r, max(c.g, c.b)), round = top > 2.4 && uSunAt.z > 0.0 ? smoothstep(0.0, 0.25, uSunAt.z) * exp(-2.6 * dot(toSun, toSun)) : 0.0;
   if (round > 0.0) c *= mix(vec3(1.0), (2.4 + pow(top - 2.4, 0.78)) / top * mix(vec3(1.0), vec3(1.04, 0.985, 0.90), smoothstep(2.4, 9.0, top)), round);
-  c = filmed(c);
+  c = filmed(c * uEyes);
   float a = grain(gl_FragCoord.xy + uSeed), b = grain(gl_FragCoord.xy + uSeed + 71.7);
   oOut = vec4(c + (a + b - 1.0) / 255.0, 1.0);
 }
@@ -310,8 +314,9 @@ export function createPost(renderer: WebGLRenderer): Post {
   const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel, uWide: { value: [1, 1] } });
   const lens = createLens(), ahead = new Vector3();
   const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide.texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uFiner: { value: 0 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
-    uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uClose: { value: 0 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
+    uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uEyes: { value: 1 }, uTall: { value: 1 }, uClose: { value: 0 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
 
+  down.uniforms.uDepth = show.uniforms.uDepth; down.uniforms.uNearFar = show.uniforms.uNearFar;
   const post: Post = {
     get target() { return target; },
     resize(w, h, cw, ch, samples) {
@@ -344,7 +349,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       if (parts.rays) lens.render(renderer, target.texture, target.depthTexture!, hung?.active ? hung.texture : null, camera, light.dir);
       u.uSunAt.value.set(lens.at[0], lens.at[1], lens.strength * light.direct, camera.aspect); u.uSunTint.value = light.sun;
       u.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
-      u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uClose.value = mood.cabin; u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
+      u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uClose.value = mood.cabin; u.uEyes.value = mood.eyes; u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;
       // (Two sizes and one pass to join them. It was four sizes and seven passes: hardly any work, but a phone that has
       // slowed down lost 2 to 10 ms a picture going from one target to the next.)

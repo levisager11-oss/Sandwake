@@ -1,6 +1,6 @@
 // The Lammer's wings: timber in iron bands, and rams as thick as a leg.
 import type { Cells } from "../cells";
-import type { Ram } from "../model";
+import type { Ram } from "../kit";
 import { bar } from "../parts";
 import type { Solid } from "../solid";
 import { buildWing, type Bones } from "../wing";

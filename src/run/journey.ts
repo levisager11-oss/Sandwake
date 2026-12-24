@@ -36,8 +36,10 @@ export interface Journey {
   /** Legs flown, points in all, what is on board, and what has been improved. */
   legs: number; points: number; cargo: Cargo | null; gains: GainId[];
   hull: number;
+  /** Lost crates found out there, by what they will bring. */
+  crates: number[];
 }
-export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1 });
+export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1, crates: [] });
 
 /** The aircraft as it is on this journey. Heavy cargo pulls at the wings, unless they are made for it. */
 export function fitted(base: Spec, j: Journey): Spec {
@@ -145,6 +147,10 @@ export function firstWay(x: number, z: number, heading: number): Way | null {
   return best && wayTo(best, x, z);
 }
 
+/** What a lost crate brings: about half of what an ordinary leg does, and more the farther out one is. */
+export const crateWorth = (j: Journey): number => Math.round((260 + 45 * Math.min(8, j.legs)) * (0.85 + 0.3 * rand2(j.legs, j.crates.length + 1, j.seed + 7)) / 10) * 10;
+/** What a rare part from out there improves: one of the things a haven could have offered. None when there is nothing left. */
+export function rarePart(j: Journey): GainId | null { const c = choices({ ...j, hull: 1, legs: j.legs + 100 }).find((q) => q.type === "gain"); return c?.type === "gain" ? c.id : null; }
 /** How close the storm stands at the start of a leg (m): a little closer every time. */
 export const gap = (legs: number, won: number): number => Math.max(380, Math.min(1500, 780 - 45 * legs + 0.35 * Math.max(0, won - 600)));
 /** The storm keeps one pace all through a leg; from the third leg on it is a little faster each time. */

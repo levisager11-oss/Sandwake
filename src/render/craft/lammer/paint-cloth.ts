@@ -1,7 +1,7 @@
 // The Lammer's sails: canvas of thirty years, cut from whatever was to be had: old sails, tents, the
 // awning of some haven. Cream, ochre, rust and washed-out blue, sewn over and over again.
 import { dice, type Painted, settle, type Sheets, trace } from "../paint";
-import { amid, blot, bound, clothSheets, dim, field, finishCloth, folds, gusset, hem, hollow, on, onPiece, onWing, patch, seam, sleeve, dyed, type Look, type P } from "../sew";
+import { amid, blot, bound, clothSheets, dim, field, finishCloth, folds, gusset, hem, hollow, on, onPiece, onWing, patch, seam, sleeve, dyed, swatch, type Look, type P } from "../sew";
 import { rowOf, type Sheet } from "../sheet";
 import type { Plan } from "../skin";
 import { FEATHER, PANELS, WEDGE, WING } from "./plan";
@@ -22,6 +22,7 @@ export function* paintCloth(plan: Plan, share: number, smooth: number): Generato
     yield* onWing(s, SHEET, share, side, () => paintWing(s, plan, side, dice(side ? 5501 : 881)));
     yield settle(s);
   }
+  swatch(s, share, "#5b6f7e", "rgba(222,212,190,0.9)", "#3d2c1e", dice(5));
   yield* paintVanes(s, share, dice(412));
   yield settle(s);
   return yield* finishCloth(s, share, smooth, LOOK);

@@ -74,7 +74,9 @@ describe.each(([...CRAFTS, "raider"] as Model[]).map((c) => [c, KITS[c]] as cons
   };
 
   it("costs no more than agreed, with any load", () => {
-    const cloth = createSkin(kit.skin).geometry, soft = cloth.drawRange.count / 3, veil = cloth.index!.count / 3 - soft;
+    const skin = createSkin(kit.skin), cloth = skin.geometry, soft = cloth.drawRange.count / 3;
+    skin.cast(true);
+    const veil = cloth.drawRange.count / 3;
     const most = (s: Solid): number => s.triangles + Math.max(...KINDS.map((k) => s.variants.get(k)!.length / 3));
     const glass = (kit.glass?.().index!.count ?? 0) / 3;
     expect(most(built(FULL)) + soft + glass).toBeLessThan(BUDGET[name][0]);

@@ -1,7 +1,7 @@
 // The Shrike's sails: grey canvas drawn as tight as a drum over its ribs, rust-red where they cover the
 // arm, nearly black behind, and a pale bar across the hand by which one knows it.
 import { dice, settle, trace, type Painted, type Sheets } from "../paint";
-import { amid, blot, bound, clothSheets, dim, dyed, field, finishCloth, folds, gusset, hem, hollow, on, onPiece, onWing, patch, seam, sleeve, stitch, type Look, type P } from "../sew";
+import { amid, blot, bound, clothSheets, dim, dyed, field, finishCloth, folds, gusset, hem, hollow, on, onPiece, onWing, patch, seam, sleeve, stitch, swatch, type Look, type P } from "../sew";
 import { rowOf, type Sheet } from "../sheet";
 import type { Plan } from "../skin";
 import { RUDDER } from "./plan";
@@ -23,6 +23,7 @@ export function* paintCloth(plan: Plan, share: number, smooth: number): Generato
     yield* onWing(s, SHEET, share, side, () => paintWing(s, plan, dice(side ? 7411 : 2963)));
     yield settle(s);
   }
+  swatch(s, share, "#b7a88c", "rgba(92,42,30,0.9)", "#7d3524", dice(5));
   yield* paintTail(s, share, dice(53));
   yield settle(s);
   return yield* finishCloth(s, share, smooth, LOOK);

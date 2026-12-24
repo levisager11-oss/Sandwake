@@ -99,6 +99,8 @@ function lookOut(raid: Raid, h: Hunter, run: Run, f: Flight): void {
   eyes.follow(e.x, e.z);
   const range = noticed(f, run.rock), hidden = run.inside > 0.12 && h.far > 90;
   h.sees = !run.end && !hidden && h.far < range && eyes.free(e.x, e.y, e.z, f.x, f.y + 1, f.z);
+  // A folded aircraft on the sand is a rock among rocks, and somebody who keeps still beside it is nothing at all.
+  if (raid.stirs !== null && (raid.stirs < 0.5 || h.far > 420)) h.sees = false;
   if (h.sees) { h.x = f.x; h.y = f.y; h.z = f.z; h.vx = f.vx; h.vy = f.vy; h.vz = f.vz; h.ago = 0; }
   defend(raid, h, f);
   const known = h.mood !== "circles" && h.mood !== "searches";
@@ -216,7 +218,7 @@ export function hunt(raid: Raid, h: Hunter, run: Run, f: Flight, dt: number): bo
     }
     case "searches": {
       // Round the place where it lost sight, a little wider all the time.
-      const a = Math.atan2(e.x - px, -(e.z - pz)) + h.home.way * 0.7, r = 130 + h.been * 9;
+      const a = Math.atan2(e.x - px, -(e.z - pz)) + h.home.way * 0.7, r = 130 + Math.max(0, h.been) * 9;
       flyTo(h, px + Math.sin(a) * r, py + 85, pz - Math.cos(a) * r, 46);
       break;
     }

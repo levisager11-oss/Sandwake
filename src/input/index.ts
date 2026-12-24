@@ -1,6 +1,8 @@
 // Everything the pilot can hold: a phone, a mouse, a keyboard, a gamepad. Whatever was used last steers.
 import type { Controls } from "../core/types";
-import { createTouch, curve, type Touch } from "./stick";
+import type { Legs } from "../walk/walker";
+import { createTouch, curve, type Finger, type Touch } from "./stick";
+import { createStroll } from "./stroll";
 
 export type Source = "touch" | "mouse" | "keys" | "pad";
 export interface Input {
@@ -17,6 +19,15 @@ export interface Input {
   onRelease: (() => void) | null;
   /** Out of the cabin, or into it (V, or Y on a gamepad). */
   onView: (() => void) | null;
+  /** Climb out where one stands, or into it again (E, or down on a gamepad's cross; phones have a button on the screen). */
+  onFoot: (() => void) | null;
+  /** On foot: what legs and eyes do in this picture, and whether one holds on to something. */
+  readonly legs: Legs; readonly holds: boolean;
+  readonly walking: boolean;
+  /** From flying to walking and back. */
+  walk(on: boolean): void;
+  /** The left thumb's stick, whichever of the two one does. */
+  readonly stick: Finger | null;
   update(dt: number): void;
   /** Takes where the mouse is now as the middle; the true middle comes back as it moves. */
   center(): void;
@@ -26,12 +37,19 @@ export interface Input {
 }
 
 const LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], UP = ["ArrowUp", "KeyW"], DOWN = ["ArrowDown", "KeyS"];
-const BEAT = ["Space"], FOLD = ["ShiftLeft", "ShiftRight", "KeyC"], RELEASE = ["KeyF", "Enter"], VIEW = ["KeyV"];
-const OURS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, ...BEAT, ...FOLD, ...RELEASE, ...VIEW]);
+const BEAT = ["Space"], FOLD = ["ShiftLeft", "ShiftRight", "KeyC"], RELEASE = ["KeyF", "Enter"], VIEW = ["KeyV"], FOOT = ["KeyE"], HOLD = ["KeyE", "Space"], RUN = ["ShiftLeft", "ShiftRight"];
+const OURS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, ...BEAT, ...FOLD, ...RELEASE, ...VIEW, ...FOOT]);
 
 export function createInput(el: HTMLElement): Input {
   const controls: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
-  const touch = createTouch();
+  const touch = createTouch(), stroll = createStroll(), legs: Legs = { x: 0, y: 0, run: false, turn: 0, tilt: 0 };
+  let walking = false, holds = false, gazed = 0, dx = 0, dy = 0; // on foot; how far up a mouse without a lock looks; and how far one with it has moved
+  /** Some systems report a leap across the whole screen now and then, always at the moment they catch the mouse. */
+  let caught = 0;
+  const leap = (v: number): number => Math.abs(v) > 260 ? 0 : v;
+  /** The mouse belongs to the eyes: it has no place on the screen any more. Not every page is allowed to do that. */
+  const locked = (): boolean => document.pointerLockElement === el;
+  const lock = (): void => { if (source === "mouse" && !locked()) try { void Promise.resolve(el.requestPointerLock?.()).catch(() => {}); } catch { /* then it turns one by where it stands */ } };
   const held = new Set<string>();
   const pointer = { x: 0, y: 0, on: false };
   let source: Source = matchMedia("(pointer: coarse)").matches ? "touch" : "mouse";
@@ -44,25 +62,27 @@ export function createInput(el: HTMLElement): Input {
   const use = (s: Source): void => { source = s; untouched = false; input.onUse?.(s); };
   const any = (list: string[]): number => list.some((k) => held.has(k)) ? 1 : 0;
 
+  document.addEventListener("pointerlockchange", () => { caught = performance.now(); dx = dy = 0; }, opts);
   el.addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); use("mouse"); if (e.button === 1) input.onRelease?.(); }
+    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); use("mouse"); if (e.button === 1) input.onRelease?.(); if (walking) lock(); }
     else {
       const r = el.getBoundingClientRect();
-      touch.down(e.pointerId, e.clientX - r.left, e.clientY - r.top, r.width);
+      (walking ? stroll : touch).down(e.pointerId, e.clientX - r.left, e.clientY - r.top, r.width);
       use("touch");
     }
     try { el.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
   }, opts);
   el.addEventListener("pointermove", (e) => {
-    if (e.pointerType === "mouse") { buttons = e.buttons; point(e); if ((source !== "mouse" || untouched) && Math.hypot(e.movementX, e.movementY) > 2) use("mouse"); }
+    if (e.pointerType === "mouse") { buttons = e.buttons; if (locked()) { if (performance.now() - caught > 160) { dx += leap(e.movementX); dy += leap(e.movementY); } return; } point(e); if ((source !== "mouse" || untouched) && Math.hypot(e.movementX, e.movementY) > 2) use("mouse"); }
     else {
       const r = el.getBoundingClientRect();
-      for (const m of e.getCoalescedEvents?.() ?? []) touch.move(e.pointerId, m.clientX - r.left, m.clientY - r.top);
-      touch.move(e.pointerId, e.clientX - r.left, e.clientY - r.top);
+      const t = walking ? stroll : touch;
+      for (const m of e.getCoalescedEvents?.() ?? []) t.move(e.pointerId, m.clientX - r.left, m.clientY - r.top);
+      t.move(e.pointerId, e.clientX - r.left, e.clientY - r.top);
     }
   }, opts);
-  const lift = (e: PointerEvent): void => { if (e.pointerType === "mouse") buttons = e.type === "pointerup" ? e.buttons : 0; else touch.up(e.pointerId); };
+  const lift = (e: PointerEvent): void => { if (e.pointerType === "mouse") buttons = e.type === "pointerup" ? e.buttons : 0; else { touch.up(e.pointerId); stroll.up(e.pointerId); } };
   el.addEventListener("pointerup", lift, opts);
   el.addEventListener("pointercancel", lift, opts);
   el.addEventListener("lostpointercapture", lift, opts);
@@ -100,18 +120,22 @@ export function createInput(el: HTMLElement): Input {
     // (It does not take the stick from a mouse.)
     if (RELEASE.includes(e.code)) { input.onRelease?.(); return; }
     if (VIEW.includes(e.code)) { input.onView?.(); return; }
+    // (On foot the same key also holds on to things.)
+    if (FOOT.includes(e.code)) { const out = !walking; input.onFoot?.(); if (out) return; }
     held.add(e.code); use("keys");
   }, opts);
   addEventListener("keyup", (e) => { held.delete(e.code); }, opts);
   const clear = (): void => {
-    held.clear(); buttons = 0; touch.clear(); kx = ky = 0;
+    held.clear(); buttons = 0; touch.clear(); stroll.clear(); kx = ky = 0; holds = false; dx = dy = 0;
+    legs.x = legs.y = legs.turn = legs.tilt = 0; legs.run = false;
     controls.x = controls.y = controls.beat = controls.fold = 0;
   };
   // A call, another tab, another window: nobody holds anything any more.
   addEventListener("blur", clear, opts);
   document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, opts);
 
-  let padsAllowed = true, pressed = false, viewed = false;
+  let passed = 0; // seconds in this picture
+  let padsAllowed = true, pressed = false, viewed = false, stepped = false;
   function pad(): boolean {
     let used = false;
     if (!padsAllowed) return false;
@@ -128,16 +152,51 @@ export function createInput(el: HTMLElement): Input {
       const view = !!p.buttons[3]?.pressed;
       if (view && !viewed) input.onView?.();
       viewed = view;
+      const down = !!p.buttons[13]?.pressed;
+      if (down && !stepped) input.onFoot?.();
+      stepped = down;
+      if (walking) {
+        const lx = curve(p.axes[2] ?? 0), ly = curve(-(p.axes[3] ?? 0)), on = !!p.buttons[0]?.pressed;
+        if (x || y || lx || ly || on) { if (source !== "pad") use("pad"); }
+        if (source !== "pad") continue;
+        legs.x = x; legs.y = y; legs.run = Math.hypot(p.axes[0] ?? 0, p.axes[1] ?? 0) > 0.93 || fold > 0.3; legs.turn = lx * 2.7 * passed; legs.tilt = ly * 1.8 * passed; holds = on;
+        return true;
+      }
       if (x || y || beat > 0.1 || fold > 0.1) { if (source !== "pad") use("pad"); used = true; }
       if (source === "pad") { controls.x = x; controls.y = y; controls.beat = fold > 0.35 ? 0 : beat > 0.1 ? beat : 0; controls.fold = fold > 0.35 ? 1 : 0; return true; }
     }
     return used;
   }
 
+  /** What fingers, mouse and keys ask of the legs. */
+  function onLegs(dt: number): void {
+    if (source === "touch") {
+      stroll.tick(dt);
+      legs.x = stroll.x; legs.y = stroll.y; legs.run = stroll.run; legs.turn = stroll.turn; legs.tilt = stroll.tilt; holds = stroll.holds;
+      stroll.turn = stroll.tilt = 0;
+      return;
+    }
+    legs.x = any(["KeyD"]) - any(["KeyA"]); legs.y = any(UP) - any(DOWN); legs.run = any(RUN) > 0;
+    legs.turn = (any(["ArrowRight"]) - any(["ArrowLeft"])) * 1.9 * dt; legs.tilt = 0;
+    if (locked()) { legs.turn += dx * 0.0023; legs.tilt -= dy * 0.0021; }
+    else if (pointer.on && source === "mouse") {
+      // Where it stands says how fast one turns, as in flight; how high it stands is how far up one looks.
+      const x = Math.abs(pointer.x) < 0.16 ? 0 : pointer.x - Math.sign(pointer.x) * 0.16;
+      legs.turn += x * Math.abs(x) * 3.4 * dt + x * 0.7 * dt;
+      const to = pointer.y * 0.95, by = (to - gazed) * (1 - Math.exp(-9 * dt)); gazed += by; legs.tilt += by;
+    }
+    dx = dy = 0;
+    holds = any(HOLD) > 0 || !!(buttons & 1);
+  }
+
   const input: Input = {
-    controls, touch, pointer, invert: false, onUse: null, onRelease: null, onView: null,
+    controls, touch, pointer, invert: false, onUse: null, onRelease: null, onView: null, onFoot: null,
+    legs, get holds() { return holds; }, get walking() { return walking; }, get stick() { return walking ? stroll.steer : touch.steer; },
+    walk(on) { if (on === walking) return; clear(); walking = on; gazed = 0; if (on) lock(); else if (locked()) document.exitPointerLock(); },
     get source() { return source; },
     update(dt) {
+      passed = dt;
+      if (walking) { controls.x = controls.y = controls.beat = controls.fold = 0; if (!pad()) onLegs(dt); return; }
       if (pad()) { /* done */ }
       else if (source === "touch") Object.assign(controls, touch.controls);
       else {

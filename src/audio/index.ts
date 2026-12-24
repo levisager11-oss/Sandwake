@@ -1,7 +1,9 @@
 // All sound is made here while you fly, from noise and a few tones, so that every gust and every
 // wingbeat is exactly the one you see.
+import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
+import { createFootsteps, type Foot } from "./foot";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
 
@@ -16,6 +18,10 @@ export interface Around {
   flying: boolean; landed: boolean;
   /** One sits in the cabin: the air is outside, and every joint creaks close by. */
   cabin: boolean;
+  /** The pilot is out on foot. */
+  foot: Foot | null;
+  /** The storm has rolled over one and moved on: it is still, and golden. */
+  golden: boolean;
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
@@ -33,6 +39,12 @@ export interface Sound {
   happen(e: Happening): void;
   /** `far`: metres to it, `side`: -1 left to 1 right. */
   raid(e: RaidEvent, far: number, side: number): void;
+  /** Something is picked up (what), or set down (null). */
+  take(what: FindKind | null): void;
+  /** A rope tears. */
+  crack(): void;
+  /** The lamp is lit, or put out. */
+  lamp(on: boolean): void;
   update(f: Flight, dt: number, around: Around): void;
   /** Quiet while the game is paused or hidden. */
   pause(quiet: boolean): void;
@@ -50,6 +62,8 @@ interface Rig {
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
   fuse: GainNode; fuseTone: BiquadFilterNode;
   samples: Samples; music: Music;
+  /** All of it again as it comes back from the walls of a large dark room; only joined on while one is in one. */
+  hall: { send: GainNode; joined: boolean };
 }
 
 /** What the shell lets through (Hz): all there is, or what comes through wood, leather and glass. */
@@ -96,12 +110,20 @@ function build(): Rig {
   const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
   // A raider's lamp before it shoots: a fuse that burns.
   const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
-  return { ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
+  const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
+  for (let side = 0; side < 2; side++) {
+    const d = echo.getChannelData(side); let soft = 0;
+    // (Stone and iron give back the low tones longest: the noise gets duller as it dies.)
+    for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
+  }
+  room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
 }
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5;
+  const footsteps = createFootsteps();
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
@@ -194,6 +216,9 @@ export function createSound(): Sound {
       else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
       else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },
+    take(what) { const r = rig; if (!r || !s.on || quiet) return; const heavy = what !== "part"; puff(r, heavy ? 0.34 : 0.2, 420, what ? 900 : 240, 200, 0.16, 0.9); thump(r, what ? 0.12 : heavy ? 0.4 : 0.2, what ? 190 : 120, 60, 0.12); },
+    lamp(on) { const r = rig; if (!r || !s.on || quiet) return; knock(r, 0.05, on ? 1250 : 980, 0.05); if (on) puff(r, 0.13, 1800, 900, 380, 0.34, 0.8, 0.09); else puff(r, 0.07, 700, 1500, 500, 0.2, 0.9, 0.04); },
+    crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
     update(f, dt, around) {
       const { ahead, inside } = around;
       const r = rig;
@@ -202,8 +227,14 @@ export function createSound(): Sound {
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
       // The wind sings higher round small wings and rumbles in great ones.
       const tone = s.size ** -0.4, body = s.size ** 0.35;
-      const v = f.crashed ? 0 : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
-      to(r.shell.frequency, around.cabin ? SHUT + 900 * k : OPEN, 0.09);
+      footsteps.step(quiet || !s.on ? null : around.foot, r.samples, (...p) => puff(r, ...p), to, dt);
+      // On foot one hears the desert itself: wind that comes and goes at the ear.
+      gust += (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) - gust) * Math.min(1, dt);
+      const v = f.crashed ? 0 : around.foot ? 13 + 12 * gust + 3 * around.foot.pace : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
+      const deep = around.foot?.indoors ?? 0;
+      to(r.shell.frequency, around.cabin ? SHUT + 900 * k : OPEN * (1 - deep) ** 2 + 420 * deep, 0.09);
+      if (deep > 0.02 !== r.hall.joined) { r.hall.joined = !r.hall.joined; if (r.hall.joined) r.out.connect(r.hall.send); else r.out.disconnect(r.hall.send); }
+      if (r.hall.joined) to(r.hall.send.gain, 0.42 * deep, 0.2);
       to(r.air.gain, (0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull) * body);
       to(r.airTone.frequency, (260 + 420 * k + 300 * pull) * tone);
       to(r.rush.gain, (0.055 * k + 0.17 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull) / Math.sqrt(body));

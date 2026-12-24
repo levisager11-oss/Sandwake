@@ -1,6 +1,6 @@
 // The Swift's body: a slim drop of lacquered plates in front, behind it dark silk over ash stringers.
 import { createBody, type Lines } from "../body";
-import { buildCage, buildDeck, buildPilot, panes, type Hoops } from "../canopy";
+import { buildCage, buildDeck, buildPilot, hingeOf, panes, sinking, type Hoops } from "../canopy";
 import type { Cells } from "../cells";
 import { BLADE, BODY, HEAD } from "../joints";
 import { plates, stringers, underWings } from "../plating";
@@ -35,11 +35,11 @@ export function neckAt(_: number, z: number): { bone: number; next: number } {
 }
 
 const HOOPS: Hoops = [[-1.74, 0.11, 0.03, 0.05], [-1.42, 0.21, 0.08, 0.24], [-1.02, 0.255, 0.13, 0.35], [-0.6, 0.21, 0.19, 0.25]];
-export const glass = () => panes(HOOPS);
+export const glass = () => panes(HOOPS), LID = hingeOf(HOOPS);
 
 export function buildHull(s: Solid, cells: Cells, side: (left: number) => number): void {
   const shade = underWings(-0.4, 1.4);
-  s.home(); s.bone = BODY; s.bend = neckAt; s.shade = 1;
+  s.home(); s.bone = BODY; s.bend = sinking(s, FORM, -1.68, -0.72, 0.69, neckAt); s.shade = 1;
   plates(s, FORM, LAPS, 32, (r) => r < 1 ? 0.006 : 0.018, shade, 0.14);
   stringers(s, FORM, BOOM.from, BOOM.to, BOOM.stringers, 10, shade, 0.022);
   // A low keel under the shoulders takes the pull of the rams.

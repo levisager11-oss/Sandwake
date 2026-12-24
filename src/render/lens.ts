@@ -14,8 +14,12 @@ export interface Mood {
   dust: number;
   /** Seconds, for what moves. */
   time: number;
-  /** 1 while one sits in a cabin. */
-  cabin: number }
+  /** 1 while things can be as near as an arm's length: in a cabin, and on foot. */
+  cabin: number;
+  /** How far one's eyes have opened in the dark: 1 in daylight. */
+  eyes: number;
+  /** 1 while one stands on the sand or walks over it: then it is worked out down to its grains. */
+  near: number }
 
 // Where the open sky is bright near the sun, and nothing where something stands before it.
 const MASK = /* glsl */`

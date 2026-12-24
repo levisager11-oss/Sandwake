@@ -1,7 +1,7 @@
 // The Heron's wings in metal and horn, the rams that drive them, and the vents beside them.
 import type { Cells } from "../cells";
 import { GILL, GILLS } from "../joints";
-import type { Ram } from "../model";
+import type { Ram } from "../kit";
 import { bar } from "../parts";
 import type { Solid } from "../solid";
 import { buildWing, type Bones } from "../wing";

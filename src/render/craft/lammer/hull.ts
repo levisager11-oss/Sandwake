@@ -1,6 +1,6 @@
 // The Lammer's body: a barge of old planks with a vulture's head, canvas over ribs behind, a keel to hang loads on.
 import { createBody, type Lines } from "../body";
-import { buildCage, buildDeck, buildPilot, panes, type Hoops } from "../canopy";
+import { buildCage, buildDeck, buildPilot, hingeOf, panes, sinking, type Hoops } from "../canopy";
 import type { Cells } from "../cells";
 import { aim, frame, place } from "../frame";
 import { BLADE, BODY, HEAD } from "../joints";
@@ -41,12 +41,12 @@ export function neckAt(_: number, z: number): { bone: number; next: number } {
 }
 
 const HOOPS: Hoops = [[-3.72, 0.17, 0.04, 0.05], [-3.28, 0.32, 0.12, 0.42], [-2.78, 0.41, 0.2, 0.62], [-2.24, 0.41, 0.28, 0.6], [-1.78, 0.36, 0.34, 0.44]];
-export const glass = () => panes(HOOPS);
+export const glass = () => panes(HOOPS), LID = hingeOf(HOOPS);
 const g = frame();
 
 export function buildHull(s: Solid, cells: Cells, side: (left: number) => number): void {
   const shade = underWings(-0.8, 4);
-  s.home(); s.bone = BODY; s.bend = neckAt; s.shade = 1;
+  s.home(); s.bone = BODY; s.bend = sinking(s, FORM, -3.2, -2.05, 0.49, neckAt); s.shade = 1;
   plates(s, FORM, LAPS, 32, (r) => r < 1 ? 0.015 : 0.05, shade, 0.34);
   stringers(s, FORM, BOOM.from, BOOM.to, BOOM.stringers, 10, shade, 0.05);
   // The keel: three baulks scarfed into each other, shod with iron, that carry whatever hangs below.

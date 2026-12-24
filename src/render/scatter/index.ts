@@ -4,7 +4,7 @@
 // The land is filled square by square ahead of the flight, one square a picture. Things grow out of the
 // sand at the edge of sight, where they are smaller than one can see.
 import { BufferAttribute, DoubleSide, DynamicDrawUsage, Frustum, GLSL3, Group, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBufferAttribute, BufferGeometry, Matrix4, Mesh, ShaderMaterial, Sphere, Vector2, type IUniform, type PerspectiveCamera, type WebGLRenderer } from "three";
-import { stone, tree, type Shape } from "./forms";
+import { boulder, stone, tree, type Shape } from "./forms";
 import { markMaterial, markShape } from "./marks";
 import { fillPatch, KINDS, newPatch, PATCH, RUINS, ruinIn, STRIDE, type Kind, type Patch, type Ruin } from "./place";
 import { INDEX_MOST, newHeap, POINTS_MOST, raise, settle, type Heap } from "./ruins";
@@ -20,6 +20,8 @@ const TREES = [200, 250, 480, 620] as const;
 const ACROSS = 12;
 /** The most of each kind in one picture. */
 const DRAWN: Record<Kind, number> = { stones: 420, shrubs: 520, trees: 40 }, MARKS = 760;
+/** Stones as near as this (m) are drawn finely for somebody on foot, so many at the most. */
+const CLOSE = 36, FINE = 18;
 /** Things keep away from the landing tables (m). */
 const CLEAR = 80;
 
@@ -83,6 +85,12 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
     forms[k].instanceCount = 0;
     add(meshes[k] = new Mesh(forms[k], make(names[k])), 0.4);
   }
+  // (The same shader, and a form that bears being looked at.)
+  const fine = new InstancedInterleavedBuffer(new Float32Array(FINE * STRIDE), STRIDE), fineShape = solid(boulder()), fineMesh = new Mesh(fineShape, meshes.stones.material);
+  fine.setUsage(DynamicDrawUsage);
+  fineShape.setAttribute("aPlace", new InterleavedBufferAttribute(fine, 4, 0)); fineShape.setAttribute("aMore", new InterleavedBufferAttribute(fine, 4, 4));
+  fineShape.instanceCount = 0;
+  add(fineMesh, 0.4);
   const markShapes = markShape(), marks = new InstancedInterleavedBuffer(new Float32Array(MARKS * STRIDE), STRIDE), markMesh = new Mesh(markShapes, markMaterial({ ...uniforms, uFade: fade, uTreeFade: trees }));
   marks.setUsage(DynamicDrawUsage);
   markShapes.setAttribute("aPlace", new InterleavedBufferAttribute(marks, 4, 0)); markShapes.setAttribute("aMore", new InterleavedBufferAttribute(marks, 4, 4));
@@ -177,7 +185,8 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
       const far = FAR[level], share = SHARE[level];
       scatter.calls = ruinMesh.visible ? 1 : 0;
       const count = { stones: 0, shrubs: 0, trees: 0 }, paint = marks.array as Float32Array;
-      let painted = 0;
+      const low = (sand.uNear?.value ?? 0) > 0;
+      let painted = 0, close = 0;
       for (const p of patches) {
         if (!p.ready) continue;
         const px = (p.i + 0.5) * PATCH, pz = (p.j + 0.5) * PATCH;
@@ -192,8 +201,8 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
             const o = n * STRIDE, ix = from[o], iz = from[o + 2], size = from[o + 3], dx = ix - x, dz = iz - z, reach = Math.min(k === "trees" ? TREES[level] : far, 160 + size * 700);
             if (dx * dx + dz * dz > reach * reach || from[o + 5] > share * 1.0001 && k !== "trees" || count[k] >= DRAWN[k]) continue;
             if (near && tables.some((t) => Math.hypot(t.x - ix, t.z - iz) < CLEAR)) continue;
-            const at = count[k]++ * STRIDE;
-            for (let e = 0; e < STRIDE; e++) to[at + e] = from[o + e];
+            const finely = low && k === "stones" && close < FINE && dx * dx + dz * dz < CLOSE * CLOSE, into = finely ? fine.array as Float32Array : to, at = (finely ? close++ : count[k]++) * STRIDE;
+            for (let e = 0; e < STRIDE; e++) into[at + e] = from[o + e];
             if (painted >= MARKS || dx * dx + dz * dz > reach * reach * 0.62) continue;
             const on = painted++ * STRIDE;
             for (let e = 0; e < STRIDE; e++) paint[on + e] = from[o + e];
@@ -208,12 +217,14 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
         b.clearUpdateRanges(); b.addUpdateRange(0, count[k] * STRIDE); b.needsUpdate = true;
         scatter.triangles += count[k] * g.index!.count / 3; scatter.calls++;
       }
+      fineShape.instanceCount = close; fineMesh.visible = close > 0;
+      if (close) { fine.clearUpdateRanges(); fine.addUpdateRange(0, close * STRIDE); fine.needsUpdate = true; scatter.triangles += close * fineShape.index!.count / 3; scatter.calls++; }
       markShapes.instanceCount = painted; markMesh.visible = painted > 0;
       if (painted) { marks.clearUpdateRanges(); marks.addUpdateRange(0, painted * STRIDE); marks.needsUpdate = true; scatter.triangles += painted * markShapes.index!.count / 3; scatter.calls++; }
     },
     dispose() {
       for (const k of KINDS) { forms[k].dispose(); (meshes[k].material as ShaderMaterial).dispose(); }
-      markShapes.dispose(); (markMesh.material as ShaderMaterial).dispose();
+      fineShape.dispose(); markShapes.dispose(); (markMesh.material as ShaderMaterial).dispose();
       ruinShape.dispose(); (ruinMesh.material as ShaderMaterial).dispose(); sunlit.dispose(); twigs.dispose();
     },
   };

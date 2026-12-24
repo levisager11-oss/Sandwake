@@ -51,6 +51,8 @@ export interface Life {
   load: { side: number; back: number; up: number };
   /** Moving air along the aircraft, 0 to 1, and how far ribbons are blown aside by turning. */
   wind: number; aside: number;
+  /** All the wind there has been so far: what beats faster in more of it counts by this, or it would jump whenever the wind changes. */
+  blown: number;
   update(pose: Pose, speed: number, dt: number): void;
 }
 
@@ -94,7 +96,7 @@ export function createLife(own: Softness): Life {
   const life: Life = {
     sides: [softSide(RIBS), softSide(RIBS)], neck: { yaw: 0, pitch: 0, roll: 0, rise: 0 }, beak: { yaw: 0, pitch: 0 },
     tail: { tip: 0, roll: 0, spread: 0, lag: new Float64Array(VANES) }, waves: new Float64Array(3), ripple: 0, flutter: 0,
-    pilot: { lean: 0, bow: 0, yaw: 0, nod: 0 }, load: { side: 0, back: 0, up: 0 }, wind: 0, aside: 0,
+    pilot: { lean: 0, bow: 0, yaw: 0, nod: 0 }, load: { side: 0, back: 0, up: 0 }, wind: 0, aside: 0, blown: 0,
 
     update(pose, speed, dt) {
       if (dt <= 0 && !first) return;
@@ -168,7 +170,7 @@ export function createLife(own: Softness): Life {
       const { pilot, load } = life;
       pilot.lean = x[LEAN]; pilot.bow = x[BOW]; pilot.yaw = x[LOOK]; pilot.nod = x[NOD];
       load.side = clamp(x[SIDEWAYS], -0.5, 0.5); load.back = clamp(x[BACKWARDS], -0.5, 0.6); load.up = x[UP];
-      life.wind = wind; life.aside = x[ASIDE];
+      life.wind = wind; life.aside = x[ASIDE]; life.blown += wind * dt;
 
       // Waves travel with the air, slower than it: faster ones would only flicker between two pictures.
       const run = 2.5 + 15 * speed / (speed + 75);

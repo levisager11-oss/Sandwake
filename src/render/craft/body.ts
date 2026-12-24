@@ -17,6 +17,11 @@ export interface Body {
   hoop(s: Solid, z: number, wide: number, high: number, around: number): void;
 }
 
+/** A line along a body in `n` places, from one (z, angle) to another. It sags a little on the way. */
+export function along(body: Body, from: readonly [number, number], to: readonly [number, number], off: number, n: number): (readonly [number, number, number])[] {
+  return Array.from({ length: n }, (_, i) => { const t = i / (n - 1), [x, y, z] = body.onHull(from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t + 0.12 * Math.sin(Math.PI * t), off, [0, 0, 0]); return [x, y, z] as const; });
+}
+
 /** `from` and `to` (m) are the ends of the painted sheet. */
 export function createBody(LINES: Lines, from: number, to: number): Body {
   const hullU = (z: number): number => (z - from) / (to - from);

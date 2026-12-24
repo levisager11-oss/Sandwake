@@ -1,7 +1,7 @@
 // The Shrike's body: a fighter's, all chest and shoulders. A big head sits straight on them with a hooked
 // beak and a brow over the glass; behind the wings there is little more than what holds the tail.
 import { createBody, type Lines } from "../body";
-import { buildCage, buildDeck, buildPilot, panes, type Hoops } from "../canopy";
+import { buildCage, buildDeck, buildPilot, hingeOf, panes, sinking, type Hoops } from "../canopy";
 import type { Cells } from "../cells";
 import { BLADE, BODY, HEAD } from "../joints";
 import { plates, stringers, underWings } from "../plating";
@@ -41,11 +41,11 @@ export function neckAt(_: number, z: number): { bone: number; next: number } {
 }
 
 const HOOPS: Hoops = [[-2.5, 0.2, -0.02, 0.05], [-2.16, 0.33, 0.06, 0.3], [-1.74, 0.385, 0.11, 0.46], [-1.3, 0.37, 0.17, 0.47], [-0.94, 0.34, 0.24, 0.36]];
-export const glass = () => panes(HOOPS);
+export const glass = () => panes(HOOPS), LID = hingeOf(HOOPS);
 
 export function buildHull(s: Solid, cells: Cells, side: (left: number) => number): void {
   const shade = underWings(-0.5, 1.9);
-  s.home(); s.bone = BODY; s.bend = neckAt; s.shade = 1;
+  s.home(); s.bone = BODY; s.bend = sinking(s, FORM, -2.16, -1.08, 0.69, neckAt); s.shade = 1;
   plates(s, FORM, LAPS, 32, (r) => r < 1 ? 0.008 : 0.032, shade, 0.17);
   stringers(s, FORM, BOOM.from, BOOM.to, BOOM.stringers, 8, shade, 0.026);
   // A breastbone as deep as that of a pigeon: here pull the rams of an aircraft twice its size.

@@ -2,12 +2,16 @@
 // and their shadow. Both are laid over the ground like thin paint, so its grain and its cracks show
 // through. The shadow is darkest where the thing touches the ground and frays out towards its tip.
 import { BufferAttribute, CustomBlending, DoubleSide, GLSL3, InstancedBufferGeometry, OneFactor, ShaderMaterial, SrcAlphaFactor, ZeroFactor, type IUniform } from "three";
+import { GRIT } from "../close";
 import { LIT_GLSL, PLACE_GLSL } from "./lit.glsl";
 
 const VERTEX = PLACE_GLSL + /* glsl */`
 in vec4 aPlace, aMore; // world place and size; turn, kind and dice, slope of the ground
 uniform vec2 uWind;
-uniform float uTreeFade;
+uniform float uTreeFade, uNear;
+uniform sampler2D uVeil;
+uniform vec2 uTile[14];
+flat out vec3 vTint;     // for somebody on foot: the sand of this region (see sand.ts)
 out vec3 vPos;
 out vec2 vAt;            // mound: along and across the wind, in its own radius; shadow: across and along (m)
 flat out vec4 vForm;     // shadow: half width and height of the thing, length of the shadow (m); 0 for the mound, 1 for the shadow
@@ -30,19 +34,27 @@ void main() {
   } else {
     vec2 flat_ = uLamp.xz / max(length(uLamp.xz), 1e-3), slope = aMore.zw;
     float rise = max(uLamp.y / max(length(uLamp.xz), 1e-3) + dot(slope, -flat_), 0.13), len = high / rise;
-    vAt = vec2(position.x * half_ * 1.35, mix(-half_ * 0.8, len * 1.04, position.y));
+    vAt = vec2(position.x * half_ * 1.35, mix(-half_ * 0.8, len * 1.04 + (kind < 0.5 ? 0.9 * half_ * uNear : 0.0), position.y));
     p = at.xz - flat_ * vAt.y + vec2(-flat_.y, flat_.x) * vAt.x;
     vForm = vec4(half_, high, len, 1.0);
     if (vLit.x < 0.02) left = 0.0;
   }
   vKind = vec3(lies ? 3.0 : kind, dice, 0.0);
+  vTint = vec3(1.0);
+  if (uNear > 0.0) {
+    vec2 land = vec2(at.z * uWind.x - at.x * uWind.y, dot(at.xz, uWind)) / 9700.0 + uTile[11];
+    float region = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
+    vTint = mix(vTint, 0.93 * mix(mix(vec3(1.0), vec3(1.10, 0.90, 0.71), 0.75 * smoothstep(0.51, 0.62, region)), vec3(1.05, 1.07, 1.10), 0.7 * smoothstep(0.48, 0.38, region)), uNear);
+  }
   vPos = vec3(p.x, sandAt(p), p.y);
   gl_Position = left <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(vPos);
 }
 `;
 const FRAGMENT = LIT_GLSL + /* glsl */`
-uniform sampler2D uTwigs;
-uniform vec2 uWind;
+uniform sampler2D uTwigs, uGrit;
+uniform vec2 uWind, uTile[14];
+uniform float uNear;
+flat in vec3 vTint;
 in vec3 vPos; in vec2 vAt;
 flat in vec4 vForm; flat in vec3 vLit; flat in vec3 vKind;
 out vec4 oColour; // light added, and in alpha the share of the ground that stays
@@ -65,9 +77,19 @@ void main() {
     float cover = smoothstep(0.02, 0.45, h) * 0.88 * vLit.z;
     if (cover < 0.004) discard;
     vec4 grain = texture(uVeil, vPos.xz / 2.7);
+    vec3 sand = FRESH * vTint * (0.90 + 0.20 * grain.z);
+    if (uNear > 0.0) {
+      // The same grains as on the sand all round, and a rim that frays out into it.
+      vec2 w = vec2(vPos.z * uWind.x - vPos.x * uWind.y, dot(vPos.xz, uWind));
+      vec4 grit = texture(uGrit, w / ${GRIT.toFixed(1)} + uTile[12]);
+      vec2 lean = (grit.xy - 0.5) * 0.9 + (grain.zw - 0.5) * 0.3;
+      n = normalize(n + uNear * vec3(-uWind.y * lean.x + uWind.x * lean.y, 0.0, uWind.x * lean.x + uWind.y * lean.y));
+      sand *= 1.0 + (grit.z - 0.5) * 0.9 * uNear;
+      cover = mix(cover, 0.92 * vLit.z * smoothstep(0.10, 0.34, h + (grain.z - 0.5) * 0.35 + (grit.z - 0.5) * 0.2) * (0.45 + 0.55 * vLit.x), uNear);
+    }
     // Right under the thing hardly any light arrives.
     float deep = 1.0 - (vKind.x < 1.5 ? 0.50 : 0.42) * exp(-dot(vAt, vAt) * (vKind.x < 1.5 ? 3.0 : 9.0));
-    vec3 colour = through(lit(warmed(FRESH, vLit.x) * (0.90 + 0.20 * grain.z) * deep, n, v, vPos, vLit.x, vLit.y * deep, 0.0), vPos, v, dist);
+    vec3 colour = through(lit(warmed(sand, vLit.x) * deep, n, v, vPos, vLit.x, vLit.y * deep, 0.0), vPos, v, dist);
     oColour = vec4(colour * cover, 1.0 - cover);
     return;
   }
@@ -91,7 +113,7 @@ void main() {
   vec3 stays = mix(vec3(1.0), sky / max(sky + sun, 1e-5), dark);
   float share = dot(stays, vec3(0.3, 0.6, 0.1));
   // (A little of the colour is taken out: light from the sand all round warms every small shadow.)
-  stays = mix(stays, vec3(share), 0.30);
+  stays = mix(stays, vec3(share), 0.30 + 0.45 * uNear);
   oColour = vec4(GROUND * (sky + sun) * (stays - share) * T * stormShade(vPos, uEye) + stormAir(airLight(-v), vPos, uEye, uLamp, uSky0) * (1.0 - T) * (1.0 - share), share);
 }
 `;

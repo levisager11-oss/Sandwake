@@ -1,5 +1,6 @@
 // The body: a deep-chested hull of lapped plates that narrows to a waist and a slim boom.
 import { createBody, type Lines } from "../body";
+import { sinking, type Hoops } from "../canopy";
 import type { Cells } from "../cells";
 import { BLADE, BODY, HEAD } from "../joints";
 import { plates, stringers, underWings } from "../plating";
@@ -54,12 +55,20 @@ export function neckAt(_: number, z: number): { bone: number; next: number } {
   return { bone: BODY, next: t * t * (3 - 2 * t) };
 }
 
+/** Hoops of the canopy: z, half width at the sill, height of the sill, height of the glass. */
+export const HOOPS: Hoops = [
+  [-2.86, 0.15, -0.12, 0.05],
+  [-2.42, 0.285, -0.01, 0.36],
+  [-1.93, 0.35, 0.03, 0.58],
+  [-1.43, 0.36, 0.08, 0.60],
+  [-0.98, 0.345, 0.13, 0.48],
+];
 const shadeAt = underWings(-0.4, 2.6);
 
 export function buildHull(s: Solid, cells: Cells, side: (left: number) => number): void {
   s.home();
   s.bone = BODY;
-  s.bend = neckAt;
+  s.bend = sinking(s, BODY_FORM, -2.16, -1.1, 0.69, neckAt);
   s.shade = 1;
 
   // Plates lap from nose to tail like feathers.

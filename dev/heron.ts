@@ -1,6 +1,7 @@
 // A stand for the aircraft: neutral evening light, any pose, any camera, several pictures on a sheet.
 //
-// ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?cargo=heavy loads it.
+// ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?cargo=heavy loads it,
+// ?torn=1 breaks it at all five places (0.3: half mended, 0: mended), ?empty=1 opens the glass and takes the pilot out.
 // From the address: ?pose={"fold":0.4}&cam={"az":20,"el":12,"dist":16}&mode=full&w=1280&h=720
 // or from a script: await window.shoot([{ pose, cam, mode, t, speed }], columns, width, height)
 import {
@@ -210,6 +211,8 @@ function live(r: Ride, seconds: number): void {
 const q = asked;
 const read = <T>(k: string): T | undefined => (q.has(k) ? JSON.parse(q.get(k) as string) as T : undefined);
 craft(kind, asked.get("cargo") as CargoKind | null);
+if (asked.has("torn")) heron!.sores.forEach((_, i) => { heron.harm(i, 1); heron.harm(i, Number(asked.get("torn"))); });
+if (asked.has("empty")) heron!.vacant(true);
 Object.assign(window, { live, shoot, staged, measure, craft, times: timeCraft, bring: (k: Kind) => bringCraft(k, renderer).ready });
 Object.defineProperty(window, "heron", { get: () => heron });
 shoot([{ pose: read("pose"), cam: read("cam"), mode: (q.get("mode") as Shot["mode"]) ?? "full", t: read("t"), ground: read("ground") }], 1, Number(q.get("w") ?? 960), Number(q.get("h") ?? 540));

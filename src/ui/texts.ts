@@ -43,6 +43,8 @@ const en = {
   swiftDeed: "Yours at the third haven of one journey", lammerDeed: "Yours after ten loads delivered", shrikeDeed: "Yours after three raiders shaken off", soFar: "so far",
   release: "Let go of a dart", raider: "A raider! Lose it between rocks, low in the dunes or in the storm", raiderLost: "It has lost you", raiderDown: "It goes down", raidersTest: "A raider on every flight",
   releaseTouch: "Keep it before you, then tap the darts", releaseKeys: "Keep it before you, then F", 
+  climbOut: "Climb out", climbIn: "Climb in", sew: "Sew", splint: "Splint", tighten: "Tighten", takeIt: "Take", stow: "Stow", tie: "Tie down", noSpares: "Nothing to mend it with", keepStill: "It is looking for you: keep still", foundCrates: "Lost cargo brought in", stowedPart: "Spare parts for one more repair", stowedCargo: "On board: the next haven pays for it", stowedRare: "Built in", tieIt: "The storm is coming: tie it down with four ropes", tornLoose: "A rope has torn: make it fast again",
+  footTouch: "Left thumb walks, right thumb looks round and holds on", footMouse: "WASD walk, Shift runs, hold the left button to do something",
   view: "Sit inside or fly behind", flyThe: "Fly the *", isYours: "The * is yours", waits: "It waits on the title", hangar: "Other aircraft", former: "Previous aircraft", next: "Next aircraft",
 };
 export type Texts = Record<keyof typeof en, string>;
@@ -90,6 +92,8 @@ const de: Texts = {
   swiftDeed: "Gehört dir beim dritten Hafen einer Reise", lammerDeed: "Gehört dir nach zehn gelieferten Ladungen", shrikeDeed: "Gehört dir nach drei abgeschüttelten Räubern", soFar: "bisher",
   release: "Einen Pfeil loslassen", raider: "Ein Räuber! Häng ihn ab: zwischen Felsen, tief in den Dünen oder im Sturm", raiderLost: "Er hat dich verloren", raiderDown: "Er stürzt ab", raidersTest: "Ein Räuber auf jedem Flug",
   releaseTouch: "Halte ihn vor dir, dann tippe auf die Pfeile", releaseKeys: "Halte ihn vor dir, dann F", 
+  climbOut: "Aussteigen", climbIn: "Einsteigen", sew: "Nähen", splint: "Schienen", tighten: "Spannen", takeIt: "Nehmen", stow: "Verstauen", tie: "Festbinden", noSpares: "Nichts da zum Flicken", keepStill: "Er sucht dich: beweg dich nicht", foundCrates: "Verlorene Fracht gebracht", stowedPart: "Ersatzteile für eine weitere Reparatur", stowedCargo: "An Bord: der nächste Hafen bezahlt dafür", stowedRare: "Eingebaut", tieIt: "Der Sturm kommt: binde den Flieger mit vier Seilen fest", tornLoose: "Ein Seil ist gerissen: mach es wieder fest",
+  footTouch: "Linker Daumen geht, rechter schaut und hält fest", footMouse: "WASD geht, Umschalt rennt, linke Taste halten zum Anpacken",
   view: "Hineinsitzen oder von hinten", flyThe: "* fliegen", isYours: "Der * gehört dir", waits: "Er wartet auf dem Titelbild", hangar: "Anderer Flieger", former: "Voriger Flieger", next: "Nächster Flieger",
 };
 export const all = { en, de };

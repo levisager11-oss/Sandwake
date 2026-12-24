@@ -3,7 +3,7 @@
 import type { Cells } from "../cells";
 import { aim, frame, place } from "../frame";
 import { DART } from "../joints";
-import type { Ram } from "../model";
+import type { Ram } from "../kit";
 import { bar } from "../parts";
 import type { Solid } from "../solid";
 import { buildWing, type Bones } from "../wing";

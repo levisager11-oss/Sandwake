@@ -18,7 +18,7 @@ void main() {
 `;
 const FRAGMENT = HAZE_GLSL + STREWN_GLSL + /* glsl */`
 uniform vec3 uSunLight, uRed;
-uniform float uNight, uDrift;
+uniform float uNight, uDrift, uStormSky;
 uniform mat3 uTurn;
 uniform sampler2D uFaces, uVeil;
 ` + DOMED_GLSL + /* glsl */`
@@ -105,7 +105,7 @@ void main() {
   colour += uSunLight * low * (disc * (0.45 + 0.55 * rim) * 26.0 + 0.55 * exp(-off * 26.0) + 1.7 * exp(-off * 110.0));
   vec4 clouds = domed(d);
   colour = colour * clouds.a + clouds.rgb;
-  oColour = vec4(strewn(colour), 1.0);
+  oColour = vec4(strewn(colour * uStormSky), 1.0);
 }
 `;
 

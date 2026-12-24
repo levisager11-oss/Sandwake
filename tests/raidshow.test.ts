@@ -8,7 +8,7 @@ import { Color, Vector3 } from "three";
 
 const light = { dir: new Vector3(0.5, 0.6, 0.6), sun: new Color(3, 2.6, 2), sky: new Color(0.6, 0.7, 0.9), bounce: new Color(0.3, 0.2, 0.1) };
 const raider = (mood: Raider["mood"], ready = 0): Raider => { const f = createFlight(RAIDER, { x: 9e5, y: 90, z: -7e5, heading: 1, speed: 60 }); return { f, last: { ...f }, hands: { x: 0, y: 0, beat: 0, fold: 0 }, mood, sure: 1, far: 100, ready, done: false }; };
-const raid = (...raiders: Raider[]): Raid => ({ raiders, darts: [], lock: { on: null, share: 0 }, left: 0, events: [], shaken: 0 });
+const raid = (...raiders: Raider[]): Raid => ({ raiders, darts: [], lock: { on: null, share: 0 }, left: 0, events: [], shaken: 0, stirs: null });
 const origin = { x: 9e5, z: -7e5 }, dim = { sun: 1, sky: 1 };
 
 describe("darts, lamps and soot", () => {
