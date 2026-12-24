@@ -1,6 +1,7 @@
 // What a player has set, kept in the browser. A broken or missing store never stops the game.
 import { CRAFTS, NEUTRAL, type Craft, type Tuning } from "../flight/spec";
 import type { Deeds } from "../run/deeds";
+import type { Tries } from "../run/day";
 import { STARTS } from "../world/day";
 
 export interface Settings { tuning: Tuning; distance: number; hour: number; invert: boolean; calm: boolean; sound: boolean; learned: boolean; landed: boolean; record: number;
@@ -16,6 +17,8 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   walked: boolean;
   /** The lessons of the flying school that are done, and whether one has been asked if one wants to learn. */
   lessons: string[]; asked: boolean;
+  /** What one has done in the daily run of the day one flew it last. */
+  day: Tries | null;
   /** For testing: a raider on every leg. */
   raiders: boolean }
 const KEY = "sandwake.settings.2";
@@ -23,7 +26,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, raiders: false,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, raiders: false,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -37,6 +40,7 @@ export function load(text: string | null = read()): Settings {
     if (CRAFTS.includes(o.craft as Craft)) s.craft = o.craft!;
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0));
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
+    if (typeof o.day?.id === "string" && o.day.id.length === 10) s.day = { id: o.day.id, used: Math.floor(num(o.day.used, 0, 99, 0)), best: num(o.day.best, 0, 1e7, 0) };
     for (const k of ["asked", "invert", "calm", "sound", "learned", "landed", "inside", "walked", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;

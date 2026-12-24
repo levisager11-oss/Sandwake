@@ -8,7 +8,8 @@ import { T } from "./texts";
 const MOVES = 10, FAR = 44, FAST = 0.35;
 
 /** What stands on the plate: a name, a line, the word on the button, and which of how many it is. */
-export interface Plate { name: string; line: string; go: string; many: number; at: number; /** It has to be earned first. */ locked?: boolean }
+export interface Plate { name: string; line: string; go: string; many: number; at: number; /** It has to be earned first. */ locked?: boolean;
+  /** Instead of `at`: so many of the marks are full (tries that are left), and there is nothing beside it to go to. */ full?: number }
 /** An aircraft. `open`: it can be flown; `other`: the one that flies instead. */
 export function plateOf(craft: Craft, open: boolean, other: Craft, deeds: Deeds): Plate {
   const [now, all] = progress(craft, deeds);
@@ -57,8 +58,8 @@ export function createChooser(title: HTMLElement, go: HTMLButtonElement): Choose
       plate.classList.toggle("locked", !!p.locked);
       while (dots.childElementCount < p.many) dots.append(el("i", ""));
       while (dots.childElementCount > p.many) dots.lastElementChild!.remove();
-      [...dots.children].forEach((s, k) => s.classList.toggle("here", k === p.at)); dots.classList.toggle("one", p.many < 2);
-      before.disabled = p.at <= 0; after.disabled = p.at >= p.many - 1;
+      [...dots.children].forEach((s, k) => s.classList.toggle("here", p.full === undefined ? k === p.at : k < p.full)); dots.classList.toggle("one", p.many < 2);
+      before.disabled = p.full !== undefined || p.at <= 0; after.disabled = p.full !== undefined || p.at >= p.many - 1;
     },
     frame,
   };

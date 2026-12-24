@@ -4,7 +4,7 @@ import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
 import type { Foot } from "./audio/foot";
 import { createFlight, step, type Flight } from "./flight/flight";
-import { CRAFTS, SPECS, sizeOf, type Craft } from "./flight/spec";
+import { CRAFTS, NEUTRAL, SPECS, sizeOf, type Craft } from "./flight/spec";
 import { newPose, poseWings } from "./flight/wings";
 import { createCockpit } from "./cockpit";
 import { createHangar, type CraftModel } from "./craft";
@@ -37,7 +37,10 @@ import { canLeave, choose, hold as holdOn, leave as stepOut, sores, type Afoot, 
 import { CALM, DRIVES, fast, REGAINS, ROPES, SHELTER } from "./run/moor";
 import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { havensNear } from "./world/havens";
-import { layBare, moundAt, nearestStone, placeIn, reachOf, type Find } from "./world/places";
+import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
+import { askName, nameNow, score } from "./toki";
+import { COUNTS, dayOf, idOf, today, TRIES, triesLeft } from "./run/day";
+import { fallenHere, layBare, moundAt, nearestStone, placeIn, reachOf, type Find } from "./world/places";
 import { HOME, LESSONS, pupil, schoolRun, STARTS as LESSON_STARTS } from "./run/school";
 import { plateOf } from "./ui/chooser";
 import type { Mode } from "./ui/ways";
@@ -95,7 +98,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   stage.over.add(dust.over, trails.mesh, darts.mesh);
   const hangar = createHangar(stage.scene, stage.renderer, stage.numbers.quality), hunters = createHunters(stage.scene, stage.renderer, stage.numbers.quality), cockpit = createCockpit(stage.renderer);
   /** In builds for testing all can be flown; with ?deeds they have to be earned there too. */
-  const given = TESTING && !new URLSearchParams(location.search).has("deeds"), mine = (c: Craft): boolean => given || earned(c, settings.deeds);
+  let mode: Mode = "journey", lessonAt = 0;
+  const given = TESTING && !new URLSearchParams(location.search).has("deeds"), mine = (c: Craft): boolean => given || mode === "today" || earned(c, settings.deeds);
   /** What one looks at, what one flies: the same, unless one looks at one that has not been earned. */
   let kind: Craft = mine(settings.craft) ? settings.craft : "heron", flies: Craft = kind, body = hangar.build(kind);
   body.group.visible = true; stage.caster = body.group;
@@ -115,7 +119,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let f = begin(first.x, first.z, sunward() + ACROSS + ASIDE, 38), last: Flight = { ...f };
   const seen: Flight = { ...f }, pose = newPose(), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 
-  let mode: Mode = "journey", lessonAt = 0;
   let flying = false, taken = false, since = 0;      // the title is gone; the player holds the stick; for how long
   let owed = 0, awake = 1, fell = -1, fps = 60;      // steps to make up; time runs again after a pause; seconds since a crash
   let titleTime = 0, shown = 0, titleView = sunward() + ACROSS;
@@ -139,8 +142,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (Whoever is in such a hurry that the chosen one is not built yet waits a moment for it.)
     const to = formation.awaited && mine(formation.awaited) ? formation.awaited : flies;
     if (formation.awaited || kind !== to) { hangar.build(to); formation.choose(to); }
-    settings.craft = kind; settings.asked = true; save(settings);
+    if (mode !== "today") settings.craft = kind;
+    settings.asked = true; save(settings);
     if (mode === "school") { void teach(); return; }
+    if (mode === "today") { void flyToday(); return; }
     flying = true; since = 0; input.center(); ui.start();
     course.begin();
   };
@@ -172,16 +177,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const dress = (): void => {
     ui.ways.set(mode);
     if (mode === "school") { const id = LESSONS[lessonAt]; ui.chooser.show({ name: nameOf(id), line: textOf(id), go: T.learn, many: LESSONS.length, at: lessonAt }); return; }
+    if (mode === "today") {
+      const t = today(settings.day, day.id), left = triesLeft(t), date = new Date(day.id + "T12:00:00Z").toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "long", timeZone: "UTC" });
+      ui.chooser.show({ name: SPECS[day.craft].name, go: T.start, many: TRIES, at: 0, full: left, line: date + ". " + (left === TRIES ? T.dayNone : left > 1 ? T.dayLeft.replace("*", String(left)) : left ? T.dayLast : T.dayDone.replace("*", String(t.best))) });
+      return;
+    }
     const c = formation.awaited ?? kind; ui.chooser.show(plateOf(c, mine(c), flies, settings.deeds));
   };
   dress();
   ui.chooser.onStep = (by) => {
+    if (mode === "today") return;
     if (mode === "school") { lessonAt = clamp(lessonAt + by, 0, LESSONS.length - 1); dress(); return; }
     const next = CRAFTS[CRAFTS.indexOf(formation.awaited ?? kind) + by];
     // (Not while the camera is still on its way back to the title.)
     if (!flying && beside === 1 && next) { formation.choose(next); dress(); }
   };
-  ui.chooser.onDrag = (dx) => { if (mode !== "school") formation.pull(dx); };
+  ui.chooser.onDrag = (dx) => { if (mode === "journey" || mode === "free") formation.pull(dx); };
   /** Back to the title when a journey is over: to try another aircraft. */
   ui.onTitle = () => {
     if (!flying || fell >= 0 || !course.run.free && (!course.run.end || course.run.end === "landed")) return;
@@ -189,7 +200,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   function toTitle(): void {
     if (course.run.free) course.reborn();
-    haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null);
+    haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null);
     flying = taken = false; since = 0; titleView = chase.heading;
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
   }
@@ -230,7 +241,37 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (flying || next === mode) return;
     const was = mode; mode = next; dress();
     if (next === "school") { teaching.prepare(); const at = LESSON_STARTS.beat; void travel(() => begin(HOME.x + 1500, HOME.z + 1500, sunwardAt(at.hour) + ACROSS + ASIDE, 50), at.hour); }
-    else if (was === "school") void travel(() => begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38), journeyHour);
+    else if (next === "today") {
+      day = dayOf(idOf(new Date())); dress(); askName();
+      void fetchFallen(day.id).then((list) => { sites = list; });
+      void travel(() => { change(day.craft); return begin(day.x, day.z, day.heading, 45); }, day.hour);
+    } else if (was !== "journey") void travel(() => { change(settings.craft); return begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38); }, journeyHour);
+  }
+  /** Another aircraft at once: only where nobody can see it. */
+  function change(to: Craft): void { if (kind !== to) { hangar.build(to); formation.choose(to); formation.reset(); } }
+
+  // --- The daily run -------------------------------------------------------------------------------
+  let day = dayOf(idOf(new Date())), sites: Fallen[] = [], counting = false, tried = false; // whether this try will count, and whether it does already
+  async function flyToday(): Promise<void> {
+    ui.start(); input.center(); legUi.hide(); tried = false;
+    if (!await travel(() => { change(day.craft); const at = begin(day.x, day.z, day.heading, 45); at.tuning = NEUTRAL; return at; }, day.hour)) return;
+    counting = triesLeft(today(settings.day, day.id)) > 0;
+    course.begin(day); strew();
+    flying = taken = true; since = 0; beside = 0;
+  }
+  /** Those who came down near this leg today, a dozen at most, spread along it. */
+  function strew(): void {
+    const { goal } = course.run, x0 = f.x, z0 = f.z, l = Math.hypot(goal.x - x0, goal.z - z0) || 1, ux = (goal.x - x0) / l, uz = (goal.z - z0) / l;
+    const all = sites.length || !TESTING ? sites : madeUp(day.id, [0.2, 0.42, 0.6, 0.8].map((u, k) => ({ x: x0 + ux * l * u - uz * (k % 2 ? 260 : -240), z: z0 + uz * l * u + ux * (k % 2 ? 260 : -240) })));
+    const along = (q: Fallen): number => (q.x - x0) * ux + (q.z - z0) * uz, off = (q: Fallen): number => Math.abs((q.z - z0) * ux - (q.x - x0) * uz), kept: Fallen[] = [];
+    for (const q of all.filter((o) => along(o) > 500 && along(o) < l - 500 && off(o) < 1100).sort((a, b) => off(a) - off(b))) if (kept.length < 12 && kept.every((o) => Math.hypot(o.x - q.x, o.z - q.z) > 300)) kept.push(q);
+    fallenHere(kept);
+  }
+  /** Every picture of a daily run: after half a minute, or a haven, the try is used up. */
+  function dayOn(): void {
+    if (!counting || mode !== "today" || course.run.time < COUNTS && !course.legs) return;
+    counting = false; tried = true;
+    const t = today(settings.day, day.id); settings.day = { ...t, used: t.used + 1 }; save(settings);
   }
   ui.ways.onPick = pickWay;
   ui.onSchool = () => { ui.onTitle(); if (!flying) { mode = "school"; lessonAt = 0; teaching.prepare(); dress(); void teach(); } };
@@ -272,7 +313,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const course = createCourse({
     flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi: createHavenUi(root),
     onEarned(c) { if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
-    onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); },
+    onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); if (mode === "today") strew(); },
+    onRetry() { const now = idOf(new Date()); if (now !== day.id) { day = dayOf(now); void fetchFallen(now).then((list) => { sites = list; }); } void flyToday(); },
+    onOver(total, legs) {
+      if (mode !== "today") { score(total); score(legs, "havens"); return { best: settings.record, name: T.record }; }
+      dayOn();
+      const t = today(settings.day, day.id), best = tried ? Math.max(t.best, total) : t.best;
+      if (tried) { settings.day = { ...t, best }; score(total, "today"); if (course.run.end !== "landed") reportFallen(day.id, { x: f.x, z: f.z, turn: f.heading, craft: day.craft, leg: course.run.leg, name: nameNow() }); }
+      return { best, name: T.dayBest };
+    },
   });
 
   // --- From within -----------------------------------------------------------------------------
@@ -686,6 +735,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);
+    if (flying) dayOn();
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
     ui.over(flying && (run.free || fell < 0 && !!run.end && run.end !== "landed"), run.free ? T.toTitle : T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
     if (draw) stage.draw(seen.t, dt);

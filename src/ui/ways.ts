@@ -3,7 +3,7 @@ import { T } from "./texts";
 
 export type Mode = "journey" | "today" | "school" | "free";
 /** Those that can be flown. */
-export const MODES: readonly Mode[] = ["journey", "school"];
+export const MODES: readonly Mode[] = ["journey", "today", "school"];
 
 export interface Ways {
   onPick: (mode: Mode) => void;

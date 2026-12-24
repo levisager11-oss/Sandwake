@@ -26,7 +26,7 @@ function setting(hour: number, craft: Spec = HERON, raiders = false) {
     steer() {}, hide() { world.open = false; },
   };
   const legUi: LegUi = { frame() {}, result() { world.plates++; }, hide() {} };
-  const course = createCourse({ flight: () => world.f, craft: () => craft, onEarned: (c) => { earned.push(c); }, settings, legUi, havenUi, onLanded() {}, onAgain() {}, onOut() { world.out++; } });
+  const course = createCourse({ flight: () => world.f, craft: () => craft, onEarned: (c) => { earned.push(c); }, settings, legUi, havenUi, onLanded() {}, onAgain() {}, onOut() { world.out++; }, onRetry() {}, onOver: () => ({ best: settings.record, name: "" }) });
   return { world, course, settings, earned };
 }
 const c: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
