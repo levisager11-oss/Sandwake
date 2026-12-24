@@ -1,5 +1,5 @@
 // The game's clockwork: hands to flight, flight to picture and sound, sixty times a second.
-import { Matrix4, Quaternion, Vector3, type Mesh, type Object3D, type ShaderMaterial } from "three";
+import { Euler, Matrix4, Quaternion, Vector3, type Mesh, type Object3D, type ShaderMaterial } from "three";
 import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
 import type { Foot } from "./audio/foot";
@@ -53,6 +53,8 @@ import type { Mode } from "./ui/ways";
 import { createFootUi } from "./ui/foot";
 import { createHavenUi } from "./ui/haven";
 import { createLegUi } from "./ui/leg";
+import { createMap } from "./ui/map";
+import { createPhoto } from "./ui/photo";
 import { createRaidUi, type Spot } from "./ui/raid";
 import { earned } from "./run/deeds";
 import type { CargoKind } from "./run/journey";
@@ -569,6 +571,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     advised = Math.max(0, advised - dt);
   }
 
+  // --- The map and the photo mode ---------------------------------------------------------------
+  const map = createMap(root), photo = createPhoto({ root, stage, ground: (x, z) => course.world.ground(x, z), stone: (x, y, z, out) => nearestStone(x, y, z, out, course.tables), clock: () => seen.t });
+  map.onWish = () => { input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !settings.free.storm ? null : course.run.storm, t: seen.t, goal: chosen }); };
+  map.onGoal = (g) => { chosen = g && { x: g.x, z: g.z, y: height(g.x, g.z), name: g.name }; };
+  photo.onWish = () => {
+    const cam = stage.camera, within0 = cockpit.inside;
+    input.clear(); lean0.setFromQuaternion(cam.quaternion, "YXZ");
+    photo.open(within0 ? { x: chase.x, y: chase.y, z: chase.z, heading: chase.heading, pitch: chase.look, roll: chase.roll, fov: chase.fov }
+      : { x: cam.position.x + stage.origin.x, y: cam.position.y, z: cam.position.z + stage.origin.z, heading: -lean0.y, pitch: lean0.x, roll: -lean0.z, fov: cam.fov }, { x: seen.x, y: seen.y, z: seen.z, keep: footprint(kind).long * 0.8 });
+  };
+  let shot = false;
+  photo.onShot = () => { shot = true; sound.shutter(); };
+  // (Nothing is told as long as one looks through the lens.)
+  map.onClose = photo.onClose = () => { awake = 0; input.clear(); if (shot) { shot = false; feats.did("photo"); } };
+  const lean0 = new Euler();
+
   // --- One step --------------------------------------------------------------------------------
   const auto: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
   /** On its table no storm can carry it off while one reads and chooses. */
@@ -624,7 +642,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const across = sunward() + ACROSS, haven = flying && course.run.end === "landed" ? course.way?.to : null;
     return haven ? havens.facing(haven) + 0.05 : across;
   }
-  function placeCamera(dt: number, aspect: number): void {
+  const mayLook = (): boolean => flying && taken && mode === "free" && !afoot && fell < 0 && !course.run.end && !ui.sheetOpen;
+  function placeCamera(dt: number, aspect: number, real: number): void {
+    if (photo.isOpen) { cockpit.look(false, body, 0.13); photo.frame(real); return; }
     const { run, world, tables } = course;
     chase.update(seen, world, aspect, dt);
     // Never inside a rock.
@@ -697,10 +717,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (w !== width || h !== tall) stage.resize(width = w, tall = h);
     if (real > 0) fps += (1 / Math.max(real, 0.001) - fps) * 0.05;
 
-    const still = ui.sheetOpen;
+    // (The chart covers everything: nothing behind it has to be drawn or moved.)
+    map.offer(mayLook()); photo.offer(mayLook());
+    map.frame(real);
+    if (map.covers) { sound.pause(true, true); return; }
+    const still = ui.sheetOpen || map.isOpen || photo.isOpen;
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
-    input.update(Math.min(real, LONGEST));
+    if (!photo.isOpen && !map.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && fell < 0 && since > 1 && !still) course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0);
     if (fell < 0 && course.run.end !== "landed" && !(flying && taken)) toward = course.idle(dt);
@@ -723,7 +747,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     between(seen, last, f);
     if (dt > 0) poseWings(seen, hands, pose, dt);
 
-    placeCamera(dt, w / h);
+    placeCamera(dt, w / h, real);
     const { run, world, tables, calm } = course;
     put(body, seen, pose, stage.origin, dt);
     formation.show(between, stage.origin, dt); teaching.show(between, stage.origin, stage.dim, dt);
@@ -767,7 +791,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
     if (trodden && !afoot && Math.hypot(f.x - trodden.x, f.z - trodden.z) > 420) { tracks.wipe(); trodden = null; }
-    sound.pause(still || !flying);
+    sound.pause(still || !flying, !ui.sheetOpen);
     const storms = flying && !calm, cs = Math.cos(seen.heading), ss = Math.sin(seen.heading), tx = run.goal.x - seen.x, tz = run.goal.z - seen.z, from = run.storm.heading;
     around.ahead = storms ? run.ahead : 1e9; around.inside = storms && !run.end ? run.inside : 0;
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
@@ -875,7 +899,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     go, halt, frame, input, stage, ui, settings, sound,
     get flight() { return f; },
     get run() { return course.run; },
-    course,
+    course, map, photo, get chosen() { return chosen; },
     rocks,
     get craft() { return kind; }, hangar,
     /** For checks: looks at another aircraft, as a swipe does. */

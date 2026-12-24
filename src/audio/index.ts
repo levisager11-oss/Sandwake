@@ -48,8 +48,10 @@ export interface Sound {
   /** The lamp is lit, or put out. */
   lamp(on: boolean): void;
   update(f: Flight, dt: number, around: Around): void;
-  /** Quiet while the game is paused or hidden. */
-  pause(quiet: boolean): void;
+  /** The shutter of the photo mode: heard although the desert is quiet then. */
+  shutter(): void;
+  /** Quiet while the game is paused or hidden, or on the title. `tune`: but the music goes on. */
+  pause(quiet: boolean, tune?: boolean): void;
 }
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -64,6 +66,8 @@ interface Rig {
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
   fuse: GainNode; fuseTone: BiquadFilterNode;
   samples: Samples; music: Music;
+  /** The music's own way out: it is also heard where the desert is quiet. */
+  tune: GainNode;
   /** All of it again as it comes back from the walls of a large dark room; only joined on while one is in one. */
   hall: { send: GainNode; joined: boolean };
 }
@@ -81,6 +85,7 @@ function build(): Rig {
   const brim = ctx.createDynamicsCompressor();
   brim.threshold.value = -7; brim.knee.value = 0; brim.ratio.value = 20; brim.attack.value = 0.001; brim.release.value = 0.09;
   const end = ctx.createGain(); end.gain.value = 0.72;
+  const tune = ctx.createGain(); tune.gain.value = 0; tune.connect(low);
   out.connect(low).connect(press).connect(brim).connect(end).connect(ctx.destination);
 
   // Six seconds of soft noise (more low than high), joined so that the loop cannot be heard.
@@ -119,7 +124,7 @@ function build(): Rig {
     for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
   }
   room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
-  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
 }
 
 export function createSound(): Sound {
@@ -298,7 +303,12 @@ export function createSound(): Sound {
         if (Math.random() < 0.35) knock(r, 0.018 * stress, crack * 0.7, 0.06);
       }
     },
-    pause(q) { quiet = q; rig?.music.hush(q || !s.on); if (rig) rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); },
+    shutter() { const r = rig; if (!r || !s.on) return; const loud = { ...r, out: r.tune }; knock(loud, 0.16, 1500, 0.03); puff(loud, 0.25, 3200, 2400, 1500, 0.05, 1.2); knock(loud, 0.12, 1050, 0.05, 0.085); puff(loud, 0.18, 2200, 1500, 900, 0.07, 1.2, 0.085); },
+    pause(q, tune = !q) {
+      quiet = q; rig?.music.hush(!tune || !s.on);
+      if (!rig) return;
+      rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); rig.tune.gain.setTargetAtTime(tune && s.on ? 0.85 : 0, rig.ctx.currentTime, 0.06);
+    },
   };
   return s;
 }

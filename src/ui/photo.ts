@@ -173,7 +173,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
       requestAnimationFrame(() => box.classList.add("on"));
     },
     close() {
-      if (state !== "open") return;
+      if (state !== "open" && state !== "waits") return;
       thumbs.clear(); held.clear(); stick.classList.remove("on");
       // Time stood still, so it is as late as it was. If the hour was turned, sand blows over it until the light is back.
       const other = Math.abs(hour - wanted) > 0.01;

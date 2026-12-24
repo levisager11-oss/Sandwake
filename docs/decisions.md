@@ -193,3 +193,8 @@ changed with a word.
     as the first two were: no pulse in them, equally loud. Unpacked each takes some 20 MB, so only two are kept: the storm's, and the one wanted last.
   - *Toki:* `toki.json` holds the words, 23 feats and three lists, `npm run build` makes the released game (what Toki runs). The cover and the five pictures are the game
     itself at its highest level, only the name is set on the cover. The workflow puts the game on Toki with every push to `main`, so nothing of it is on `main` before the owner's yes.
+  - *The map* of the free flight is drawn from the world itself: crests on the real brinks of the dunes, the real outlines of rocks. Havens show within 20 km, everything else
+    within 16 (what `places.ts` keeps in mind). While it is open nothing behind it is drawn or moved.
+  - *Photo mode:* the camera stays within 150 m of the aircraft and out of sand and rock. The picture is drawn once at up to 3.3 million pixels on phones and 8.3 on computers, under
+    the flash. It goes to the share sheet, or is saved, or is shown large where a frame forbids both. Gamepads can use neither.
+  - *Music has its own way out:* it is heard on the title, on the map and in photo mode, where the desert is quiet.
