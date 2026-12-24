@@ -8,11 +8,14 @@ import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
 import { save, type Settings } from "./ui/settings";
+import { T } from "./ui/texts";
 import { windAt } from "./world/air";
 import type { Rock } from "./world/rocks";
-import { lookAhead } from "./world/havens";
+import { lookAhead, type Haven } from "./world/havens";
 import { lead } from "./world/storm";
 
+/** One of a few short lines for each kind of haven; a haven keeps its own. */
+const wordsOf = (h: Haven): string => T[`${h.temper}${(((h.i * 3 + h.j * 5) % 4 + 4) % 4) as 0 | 1 | 2 | 3}`];
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 export interface Course {
@@ -67,7 +70,7 @@ export function createCourse(o: {
     total += r.score.points + brought;
     settings.record = Math.max(settings.record, Math.round(total)); save(settings);
     const what = way;
-    setTimeout(() => { if (run === r) legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, what: what.cargo.what, brought } : undefined); }, r.end === "landed" ? 700 : 1500);
+    setTimeout(() => { if (run === r) legUi.result(r, total, settings.record, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought } : undefined); }, r.end === "landed" ? 700 : 1500);
   }
   function go(w: Way): void {
     const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));

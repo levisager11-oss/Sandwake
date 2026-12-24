@@ -16,8 +16,8 @@ const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.k
 export interface LegUi {
   /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera. */
   frame(run: Run | null, x: number, y: number, front: boolean): void;
-  /** `haven`: where one has arrived, what was on board, and what it brought. */
-  result(run: Run, total: number, record: number, haven?: { place: string; what: Lack; brought: number }): void;
+  /** `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
+  result(run: Run, total: number, record: number, haven?: { place: string; words: string; what: Lack; brought: number }): void;
   hide(): void;
 }
 
@@ -71,7 +71,7 @@ export function createLegUi(root: HTMLElement): LegUi {
     result(run, total, record, haven) {
       const row = (name: string, value: string, cls = ""): string => `<p class="${cls}"><span>${name}</span><b>${value}</b></p>`;
       const s = run.score, n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
-      plate.innerHTML = `<h2>${haven ? T.arrived + " " + haven.place : run.end === "landed" ? T.landed : run.end === "torn" ? T.torn : T.crashed}</h2>`
+      plate.innerHTML = `<h2>${haven ? T.arrived + " " + haven.place : run.end === "landed" ? T.landed : run.end === "torn" ? T.torn : T.crashed}</h2>${haven ? `<p class="words">${haven.words}</p>` : ""}`
         + row(T.way, far(run.whole - run.least)) + row(T.bestTimes, "×" + s.best.toFixed(1))
         + (run.end === "landed" ? row(T.soft, "+" + run.soft) + row(T.early, "+" + run.early) : "")
         + (haven?.brought ? row(T[haven.what] + " " + T.delivered, "+" + n(haven.brought)) : "")

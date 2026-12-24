@@ -34,6 +34,9 @@ const en = {
   letters: "Letters", seeds: "Seeds", water: "Water", ore: "Ore", glass: "Glass", medicine: "Medicine", cloth: "Cloth", oil: "Oil",
   light: "light", heavy: "heavy", fragile: "fragile", urgent: "urgent", openSand: "open sand", someRock: "some rock", muchRock: "much rock",
   delivered: "delivered", takeOff: "Beat your wings to take off",
+  warm0: "They kept a lamp lit for you.", warm1: "Bread, tea, and far too many questions.", warm2: "Someone waved before you had stopped.", warm3: "The children want to touch the wings.",
+  cold0: "They weigh everything twice.", cold1: "Nobody asks about the storm.", cold2: "The gate was open before you knocked.", cold3: "The lamps here never go out.",
+  left0: "One lamp still burns.", left1: "The lower rooms belong to the sand.", left2: "The others will come back, says the old one.", left3: "Somewhere a bell rings by itself.",
 };
 export type Texts = Record<keyof typeof en, string>;
 const de: Texts = {
@@ -71,6 +74,9 @@ const de: Texts = {
   letters: "Briefe", seeds: "Saatgut", water: "Wasser", ore: "Erz", glass: "Glas", medicine: "Medizin", cloth: "Stoff", oil: "Öl",
   light: "leicht", heavy: "schwer", fragile: "zerbrechlich", urgent: "eilig", openSand: "offener Sand", someRock: "etwas Fels", muchRock: "viel Fels",
   delivered: "abgeliefert", takeOff: "Schlag mit den Flügeln: abheben",
+  warm0: "Sie haben dir ein Licht angelassen.", warm1: "Brot, Tee und viel zu viele Fragen.", warm2: "Jemand winkte, bevor du standest.", warm3: "Die Kinder wollen die Flügel anfassen.",
+  cold0: "Hier wird alles zweimal gewogen.", cold1: "Niemand fragt nach dem Sturm.", cold2: "Das Tor stand offen, bevor du geklopft hast.", cold3: "Die Lampen gehen hier nie aus.",
+  left0: "Eine Lampe brennt noch.", left1: "Die unteren Räume gehören dem Sand.", left2: "Die anderen kommen zurück, sagt der Alte.", left3: "Irgendwo läutet eine Glocke von selbst.",
 };
 export const all = { en, de };
 export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";
