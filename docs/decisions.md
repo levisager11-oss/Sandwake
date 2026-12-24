@@ -15,3 +15,9 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **Havens and journey** (behind `?journey` until the havens can be seen): 58 names, three tempers,
   eight kinds of cargo, eight small improvements. The first haven is simply the next one on the way.
   A quarter of the damage is repaired at every haven, the rest only if one chooses the repair.
+- **The sun** no longer burns a white hole into the sky: the brightest light rolls off softly and a
+  little golden, like on film. One line in `post.ts`, easy to turn.
+- **Landing**: on the last metres the Heron raises its wings, spreads its tail, puts its legs forward
+  and brakes with a few beats. Only to see and hear: the way it lands is exactly the same.
+- **Wing trails**: fine arcs from the wingtips in hard turns.
+- **Sound of the havens**: three more recordings, about 140 credits (about 2,080 in all tonight).
