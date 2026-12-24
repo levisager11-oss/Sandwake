@@ -21,7 +21,7 @@
 .how { max-width: 34em; font-size: clamp(14px, 2.6vh, 18px); text-wrap: balance; text-shadow: 0 1px 6px var(--edge); }
 .turn { display: none; font-size: 14px; opacity: .8; }
 
-.marks { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 12px; opacity: 0; transition: opacity .8s ease .4s; filter: drop-shadow(0 1px 2px var(--edge)); }
+.marks { position: absolute; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: flex-end; gap: 12px; opacity: 0; transition: opacity .8s ease .4s; text-shadow: 0 1px 3px var(--edge); will-change: opacity; }
 .marks.on { opacity: .94; }
 .num { width: 78px; font-family: B612, sans-serif; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .num b { font-weight: 400; font-size: 19px; letter-spacing: -.01em; } .num i { font: 400 13px Federo, serif; margin-left: 4px; opacity: .85; }
@@ -37,6 +37,7 @@
 .hint { position: absolute; left: 50%; bottom: calc(58px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center; font-size: clamp(17px, 3.2vh, 22px); opacity: 0; transition: opacity .45s; text-shadow: 0 1px 7px var(--edge); }
 .hint.on { opacity: 1; }
 
+.stick, .pull, .aim, .knob { will-change: transform; }
 .stick, .pull, .aim { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity .25s; }
 .stick.on, .pull.on { opacity: .75; } .aim.on { opacity: .7; }
 .stick::before { content: ""; position: absolute; left: -64px; top: -64px; width: 126px; height: 126px; border: 1px solid var(--mark); border-radius: 50%; opacity: .55; }
@@ -62,7 +63,7 @@
 .row input::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(42, 28, 18, .3); }
 .row input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 24px; margin-top: -10.5px; border: 0; border-radius: 2px; background: var(--ink); }
 .row input::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 2px; background: var(--ink); }
-.sheet.bare { width: min(660px, calc(100% - 20px)); } .sheet.bare .row { display: none; } .sheet.bare .info { font-size: 11px; } #ui.sheeted .goal { visibility: hidden; }
+.sheet.bare { width: min(660px, calc(100% - 20px)); } .sheet.bare .row { display: none; } .sheet.bare .info { font-size: 11px; } #ui.sheeted .goal { visibility: hidden; } #ui.still > :not(.sheet) { display: none; }
 .info { white-space: pre-line; font: 12px/1.4 B612, sans-serif; padding: 6px 0 10px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .foot { display: flex; flex-wrap: wrap; gap: 8px; }
 #ui .foot .tag { border-color: var(--ink); background: none; } #ui .foot .strong { background: var(--ink); color: var(--bone); margin-left: auto; }
@@ -79,19 +80,20 @@
 @media (prefers-reduced-motion: reduce) { .broken .bed { stroke: var(--ember); opacity: .9; stroke-width: 1.6; }
 .seized .bed { animation: none; opacity: .9; } }
 
-/* The leg: storm, you, goal on one line. */
-.leash { position: absolute; left: 50%; top: calc(22px + env(safe-area-inset-top)); width: min(44vw, 420px); height: 2px; transform: translateX(-50%); opacity: 0; transition: opacity .8s; filter: drop-shadow(0 1px 2px var(--edge)); }
+/* The leg: storm, you, goal on one line. (No `filter` on anything that moves or changes in flight, and what moves has a
+   layer of its own: see leg.ts.) */
+.leash { position: absolute; left: 50%; top: calc(22px + env(safe-area-inset-top)); width: min(44vw, 420px); height: 2px; transform: translateX(-50%); opacity: 0; transition: opacity .8s; }
 .leash.on { opacity: .92; }
-.leash .way { position: absolute; right: 0; top: 0; height: 1px; background: var(--mark); opacity: .55; }
-.leash .wall { position: absolute; left: 0; top: -3px; height: 7px; min-width: 4px; border-radius: 1px 4px 4px 1px; background: linear-gradient(90deg, rgba(70, 42, 26, .2), #6d4126 75%, #54301b); }
+.leash .way { position: absolute; left: 0; width: 100%; top: 0; height: 1px; background: var(--mark); opacity: .55; transform-origin: 0 0; will-change: transform; }
+.leash .wall { position: absolute; left: 0; width: 100%; top: -3px; height: 7px; transform-origin: 0 0; will-change: transform; background: linear-gradient(90deg, rgba(70, 42, 26, .2), #6d4126 75%, #54301b); }
 .leash.near .wall { background: linear-gradient(90deg, rgba(120, 40, 18, .4), var(--ember)); }
 .leash svg { position: absolute; fill: none; stroke: var(--mark); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.leash .me { width: 24px; height: 12px; margin-left: -12px; top: -7px; }
+.leash svg .under { stroke: var(--edge); stroke-width: 4; opacity: .45; }
+.leash .me { width: 24px; height: 12px; margin-left: -12px; left: 0; top: -7px; will-change: transform; }
 .leash .end { width: 16px; height: 14px; right: -9px; top: -8px; }
-.goal { position: absolute; transform: translate(-50%, -100%); text-align: center; font: 13px/1.1 B612, sans-serif; opacity: 0; transition: opacity .6s; filter: drop-shadow(0 1px 2px var(--edge)); white-space: nowrap; }
+.goal { position: absolute; left: 0; top: 0; will-change: transform; text-align: center; font: 13px/1.1 B612, sans-serif; opacity: 0; transition: opacity .6s; text-shadow: 0 1px 3px var(--edge); white-space: nowrap; }
 .goal.on { opacity: .9; }
 .goal svg { display: block; width: 20px; height: 8px; margin: 3px auto 0; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.goal.aside { transform: translate(-100%, -50%); } .goal.aside.left { transform: translate(0, -50%); }
 .goal.aside svg { transform: rotate(-90deg); margin: 6px 0 0 auto; } .goal.aside.left svg { transform: rotate(90deg); margin: 6px auto 0 0; }
 .times { position: absolute; left: 50%; top: calc(34px + env(safe-area-inset-top)); transform: translateX(-50%) scale(calc(1 + .35 * var(--k, 0))); transform-origin: 50% 0; font: 21px/1.2 Federo, serif; opacity: 0; transition: opacity .5s, color .4s; text-shadow: 0 1px 6px var(--edge); }
 .times.on { opacity: .72; } .times.on.up { opacity: 1; }

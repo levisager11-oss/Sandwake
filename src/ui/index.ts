@@ -161,7 +161,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   });
 
   // --- Each picture ----------------------------------------------------------------------------
-  let lesson = s.learned ? 4 : 0, held = 0, shownSource = "", shownSpeed = -1, shownHigh = -1, tick = 0, burning = false;
+  let lesson = s.learned ? 4 : 0, held = 0, shownSource = "", shownSpeed = -1, shownHigh = -1, shownLeft = -1, counted = 0, tick = 0, burning = false;
   function frame(f: Flight, input: Input, dt: number, text: string, advice = ""): void {
     if (input.source !== shownSource) {
       shownSource = input.source;
@@ -171,11 +171,14 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     if (open) { last = text; tick += dt; if (tick > 0.4) { tick = 0; info.textContent = measured || text; } }
     if (!started) return;
 
-    const kmh = Math.round(f.speed * 3.6), m = Math.round(f.above);
-    if (kmh !== shownSpeed) speed.textContent = String(shownSpeed = kmh);
-    if (m !== shownHigh) high.textContent = String(shownHigh = m);
-    const left = Math.max(0, 1 - f.strain) * 100;
-    for (const p of freshLines) p.style.strokeDasharray = left.toFixed(1) + " 200";
+    // (Eight times a second: faster nobody reads, and each change is painted anew.)
+    if ((counted -= dt) <= 0) {
+      counted = 0.125;
+      const kmh = Math.round(f.speed * 3.6), m = Math.round(f.above), left = Math.round(Math.max(0, 1 - f.strain) * 100);
+      if (kmh !== shownSpeed) speed.textContent = String(shownSpeed = kmh);
+      if (m !== shownHigh) high.textContent = String(shownHigh = m);
+      if (left !== shownLeft) { shownLeft = left; for (const p of freshLines) p.style.strokeDasharray = left + " 200"; }
+    }
     const hot = f.seized || f.strain > 0.72;
     if (hot !== burning) { burning = hot; marks.classList.toggle("hot", hot); }
     marks.classList.toggle("seized", f.seized);

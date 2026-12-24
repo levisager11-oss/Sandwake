@@ -299,8 +299,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const wasRunning = running !== 0, held = taken;
     halt(); sound.pause(true);
     try {
+      const never = (o: object, name: string) => (): (() => void) => { const all = o as Record<string, unknown>, own = all[name]; all[name] = () => {}; return () => { all[name] = own; }; };
+      const page = (): (() => void) => { const back = [never(ui, "frame")(), never(legUi, "frame")()]; root.classList.add("still"); return () => { root.classList.remove("still"); back.forEach((f) => f()); }; };
+      const quiet = (): (() => void) => { sound.pause(true); const back = [never(sound, "update")(), never(sound, "pause")()]; return () => { back.forEach((f) => f()); sound.pause(false); }; };
       return await measure({
-        stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group, aircraft: heron.group }, setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
+        stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group, aircraft: heron.group },
+        jobs: { page, sound: quiet, picture: never(stage, "draw"), "rock work": never(rocks, "update"), "haven work": never(havens, "update"), dust: never(dust, "update") },
+        setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
         async fly(seconds) {
           proving = true; taken = false;
           const all: number[] = [], works: number[] = [], from = await nextFrame();
@@ -308,13 +313,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           while (last - from < seconds * 1000) {
             const now = await nextFrame(), began = performance.now();
             frame(Math.min((now - last) / 1000, 1));
-            // (The first second belongs to the change.)
-            if (now - from > 1200) { all.push(now - last); works.push(performance.now() - began); }
+            // (The first moment belongs to the change.)
+            if (now - from > 500) { all.push(now - last); works.push(performance.now() - began); }
             last = now;
           }
           proving = false; taken = held;
-          works.sort((a, b) => a - b);
-          return { fps: 1000 * all.length / all.reduce((a, b) => a + b, 0), late: all.filter((ms) => ms > 21).length / all.length, work: works[works.length >> 1], worst: works[works.length - 1] };
+          const mean = (list: number[]): number => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
+          return { ms: mean(all), late: all.filter((ms) => ms > 21).length / Math.max(1, all.length), work: mean(works) };
         },
       }, say) + "\n" + facts();
     } finally { proving = false; taken = held; if (wasRunning) go(); }

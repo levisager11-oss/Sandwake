@@ -24,7 +24,7 @@ export interface LegUi {
 export function createLegUi(root: HTMLElement): LegUi {
   // The line: from the storm on the left to the goal on the right.
   const line = el("div", "leash");
-  line.innerHTML = `<i class="way"></i><i class="wall"></i><svg class="me" viewBox="-12 -6 24 12"><path d="M-11 2 C-7 -4 -3 -3 0 1 C3 -3 7 -4 11 2"/></svg><svg class="end" viewBox="-8 -9 16 14"><path d="M-7 -4 H7 M-4 -4 L-2.5 4 M4 -4 L2.5 4"/></svg>`;
+  line.innerHTML = `<i class="way"></i><i class="wall"></i><svg class="me" viewBox="-12 -6 24 12"><path class="under" d="M-11 2 C-7 -4 -3 -3 0 1 C3 -3 7 -4 11 2"/><path d="M-11 2 C-7 -4 -3 -3 0 1 C3 -3 7 -4 11 2"/></svg><svg class="end" viewBox="-8 -9 16 14"><path d="M-7 -4 H7 M-4 -4 L-2.5 4 M4 -4 L2.5 4"/></svg>`;
   const wall = line.querySelector<HTMLElement>(".wall")!, me = line.querySelector<SVGElement>(".me")!, way = line.querySelector<HTMLElement>(".way")!;
   const goal = el("div", "goal"), goalText = el("span", "");
   goal.innerHTML = `<svg viewBox="-10 -6 20 8"><path d="M-6 -5 L0 1 L6 -5"/></svg>`;
@@ -35,6 +35,13 @@ export function createLegUi(root: HTMLElement): LegUi {
   const beds = [...root.querySelectorAll<SVGPathElement>(".bed")];
   for (const b of beds) b.setAttribute("pathLength", "100");
   let shownTimes = "", shownFar = "", shownHull = 1;
+  // A browser lays the page out anew when `left` or `width` changes, and paints what has a shadow once more, in every
+  // picture: on a warm phone that took longer than the desert. So everything here has a layer of its own and is only
+  // moved, by whole quarters of a pixel, and what has not moved is not touched.
+  const placed = new Map<HTMLElement | SVGElement, string>();
+  const put = (e: HTMLElement | SVGElement, transform: string): void => { if (placed.get(e) !== transform) { placed.set(e, transform); e.style.transform = transform; } };
+  const quarter = (px: number): string => (Math.round(px * 4) / 4) + "px";
+  let wide = 0, W = 0, H = 0, shownK = -1, sized = 0;
 
   return {
     frame(run, x, y, front, name) {
@@ -50,24 +57,27 @@ export function createLegUi(root: HTMLElement): LegUi {
       if (!run || !on) return;
       // Always the same scale: the whole leg and what lies behind it.
       const all = run.whole + 1500, at = clamp((run.whole - run.left + 1500) / all, 0, 1), storm = clamp(at - run.ahead / all, 0, 1);
-      wall.style.width = (storm * 100).toFixed(2) + "%";
-      me.style.left = (at * 100).toFixed(2) + "%";
-      way.style.left = (at * 100).toFixed(2) + "%";
+      // (Asking for a size makes the browser work it out: now and then is enough.)
+      if (--sized <= 0) { sized = 30; wide = line.offsetWidth; W = root.clientWidth; H = root.clientHeight; }
+      put(wall, `scaleX(${Math.max(0.012, storm).toFixed(3)})`);
+      put(me, `translate3d(${quarter(at * wide)}, 0, 0)`);
+      put(way, `translate3d(${quarter(at * wide)}, 0, 0) scaleX(${(1 - at).toFixed(3)})`);
       line.classList.toggle("near", run.ahead < 260);
 
       const inPicture = front && x > 0.06 && x < 0.94;
       goal.classList.toggle("aside", !inPicture);
       const px = inPicture ? x : (front ? x > 0.5 : x < 0.5) ? 0.965 : 0.035;
       goal.classList.toggle("left", !inPicture && px < 0.5);
-      goal.style.left = (px * 100).toFixed(2) + "%";
-      goal.style.top = (clamp(inPicture ? y : 0.42, 0.14, 0.7) * 100).toFixed(2) + "%";
+      const side = inPicture ? "translate(-50%, -100%)" : px < 0.5 ? "translate(0, -50%)" : "translate(-100%, -50%)";
+      put(goal, `translate3d(${quarter(px * W)}, ${quarter(clamp(inPicture ? y : 0.42, 0.14, 0.7) * H)}, 0) ${side}`);
       // Its name for the first moments, and again when one sees it.
       const f = (name && (run.time < 9 || run.left < 1500) ? name + ", " : "") + far(run.left);
       if (f !== shownFar) goalText.textContent = shownFar = f;
       const t = "×" + run.score.times.toFixed(1);
       if (t !== shownTimes) times.textContent = shownTimes = t;
       times.classList.toggle("up", run.score.calm === 0);
-      times.style.setProperty("--k", String(clamp((run.score.times - 1) / 4, 0, 1)));
+      const k = Math.round(clamp((run.score.times - 1) / 4, 0, 1) * 20) / 20;
+      if (k !== shownK) times.style.setProperty("--k", String(shownK = k));
     },
     result(run, total, record, haven, reached) {
       const row = (name: string, value: string, cls = ""): string => `<p class="${cls}"><span>${name}</span><b>${value}</b></p>`;
