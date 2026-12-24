@@ -110,7 +110,7 @@ vec4 veil(vec2 p, float z) {
   float o = 1.0 - v.a;
   if (o < 0.003) return v;
   // Dust begins thinly, so it closes slowly at first. At the end of the view all of it has been passed.
-  vec2 x = 0.9 * max(vec2(z, k.z) * o - k.x, 0.0) / k.y, shut = 1.0 - exp(-x * sqrt(x));
+  vec2 x = 0.9 * max(vec2(z, k.z) * o - k.x, 0.0) / max(k.y, 1e-4), shut = 1.0 - exp(-x * sqrt(x));
   float much = min(shut.x / max(shut.y, 1e-3), 1.0);
   return vec4(v.rgb * much, 1.0 - o * much);
 }

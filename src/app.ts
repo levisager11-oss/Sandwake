@@ -1,5 +1,5 @@
 // The game's clockwork: hands to flight, flight to picture and sound, sixty times a second.
-import { Matrix4, Quaternion, Vector3 } from "three";
+import { Euler, Matrix4, Quaternion, Vector3, type Object3D } from "three";
 import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
 import { createFlight, step, type Flight } from "./flight/flight";
@@ -13,6 +13,7 @@ import { paleAt, sunAt } from "./render/light";
 import { createHavens } from "./render/havens";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
+import { measure } from "./render/measure";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
 import { autopilot } from "./flight/autopilot";
@@ -285,8 +286,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   function facts(): string {
     const n = stage.numbers;
-    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "");
+    return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "") + "\n" + n.story.join(" | ");
   }
+
+  /** Measures this device part by part (see render/measure.ts). Nothing moves meanwhile. */
+  ui.onMeasure = async (say) => {
+    const wasRunning = running !== 0, cam = stage.camera, straight = cam.quaternion.clone(), parts: Record<string, Object3D> = { ...stage.parts, rocks: rocks.group, havens: havens.group, aircraft: heron.group };
+    halt(); sound.pause(true);
+    // Near the storm, or it would cost nothing.
+    const x = cam.position.x + stage.origin.x, z = cam.position.z + stage.origin.z, h = course.run.storm.heading, own = course.run.storm;
+    const place = (far: number): void => storm.update({ x: x - Math.sin(h) * far, z: z + Math.cos(h) * far, heading: h }, far, 0, x, cam.position.y, z, stage.origin, seen.t, 0);
+    place(400);
+    try {
+      return await measure({ stage, parts, setLevel(l) { stage.setQuality(l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); },
+        look(back) { place(400); cam.quaternion.copy(straight); if (back) cam.quaternion.setFromEuler(new Euler(0.05, -(h + Math.PI), 0, "YXZ")); } }, say) + "\n" + facts();
+    } finally { cam.quaternion.copy(straight); storm.update(flying && !course.calm ? own : null, course.run.ahead, course.run.inside, x, cam.position.y, z, stage.origin, seen.t, 0); level = stage.numbers.quality; if (wasRunning) go(); }
+  };
 
   // --- The clock -------------------------------------------------------------------------------
   let before = 0, running = 0, begun = false;

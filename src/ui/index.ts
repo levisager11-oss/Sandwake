@@ -24,6 +24,8 @@ export interface Ui {
   onChange: () => void;
   /** The tuning sheet is about to show what is set. */
   onOpen: () => void;
+  /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
+  onMeasure: (say: (text: string) => void) => Promise<string>;
   readonly sheetOpen: boolean;
   start(): void;
   /** `advice`: a short line for this moment, shown once the first hints are done. */
@@ -82,7 +84,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   let started = false, open = false, inked = false;
   const ui: Ui = {
-    onStart: () => {}, onChange: () => {}, onOpen: () => {},
+    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "",
     get sheetOpen() { return open; },
     start() { started = true; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); },
     veil(v) { veil.style.opacity = String(v); },
@@ -120,18 +122,25 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   };
   check(T.invert, "invert"); check(T.calm, "calm");
   const info = el("p", "info"), foot = el("div", "foot");
-  const reset = el("button", "tag", T.reset), copy = el("button", "tag", T.copy), close = el("button", "tag strong", T.close);
-  for (const b of [reset, copy, close]) b.type = "button";
-  foot.append(reset, copy, close); sheet.append(info, foot);
+  const reset = el("button", "tag", T.reset), copy = el("button", "tag", T.copy), close = el("button", "tag strong", T.close), gauge = el("button", "tag", T.measure);
+  for (const b of [reset, copy, gauge, close]) b.type = "button";
+  foot.append(reset, copy, gauge, close); sheet.append(info, foot);
+  // What was measured stays until the sheet is closed.
+  let measured = "";
+  gauge.addEventListener("click", () => {
+    gauge.disabled = close.disabled = true; sheet.classList.add("bare");
+    const say = (text: string): void => { info.textContent = measured = text; };
+    void ui.onMeasure(say).then(say, (e: unknown) => say(String(e))).finally(() => { gauge.disabled = close.disabled = false; });
+  });
   sheet.addEventListener("submit", (e) => e.preventDefault());
-  const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } };
+  const show = (v: boolean): void => { open = v; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } else { measured = ""; sheet.classList.remove("bare"); } };
   tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });
   close.addEventListener("click", () => show(false));
   addEventListener("keydown", (e) => { if (TESTING && e.code === "Escape") show(!open && started); });
   reset.addEventListener("click", () => { const n = fresh(); Object.assign(s.tuning, n.tuning); s.distance = n.distance; s.hour = n.hour; for (const p of setters) p(); ui.onChange(); });
   let last = "";
   copy.addEventListener("click", () => {
-    const text = "Sandwake: " + JSON.stringify({ ...s.tuning, distance: s.distance, hour: s.hour, invert: s.invert, calm: s.calm, sees: last, screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio });
+    const text = "Sandwake: " + JSON.stringify({ ...s.tuning, distance: s.distance, hour: s.hour, invert: s.invert, calm: s.calm, sees: last, measured, screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio });
     const done = (): void => { copy.textContent = T.copied; setTimeout(() => { copy.textContent = T.copy; }, 1400); };
     // Inside a frame the clipboard may be closed: then the text is shown, ready to be copied by hand.
     navigator.clipboard?.writeText(text).then(done, () => { info.textContent = text; }) ?? (info.textContent = text);
@@ -145,7 +154,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
       root.dataset.source = shownSource;
       how.textContent = shownSource === "touch" ? T.steerTouch + ". " + T.wingTouch : shownSource === "keys" ? T.wingKeys : T.wingMouse;
     }
-    if (open) { last = text; tick += dt; if (tick > 0.4) { tick = 0; info.textContent = text; } }
+    if (open) { last = text; tick += dt; if (tick > 0.4) { tick = 0; info.textContent = measured || text; } }
     if (!started) return;
 
     const kmh = Math.round(f.speed * 3.6), m = Math.round(f.above);

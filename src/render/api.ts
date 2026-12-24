@@ -61,7 +61,7 @@ export type { Flight, Pose };
  */
 export interface Veil {
   /** False while there is nothing of it in the picture: then nothing is drawn or read. */
-  readonly active: boolean;
+  active: boolean;
   /** Its light (already multiplied) and, in alpha, the share of the scene's light that comes through. */
   readonly texture: Texture;
   /**

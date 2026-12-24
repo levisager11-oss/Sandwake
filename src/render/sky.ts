@@ -135,7 +135,7 @@ vec3 airColour(vec3 d) {
   float el = asin(clamp(d.y, -1.0, 1.0)) / 1.5707963267948966;
   vec2 a = d.xz, b = uSun.xz;
   float away = acos(clamp(dot(a, b) / max(1e-5, length(a) * length(b)), -1.0, 1.0)) / 3.141592653589793;
-  vec2 uv = vec2(sqrt(away), 0.5 + 0.5 * sign(el) * sqrt(abs(el)));
+  vec2 uv = vec2(sqrt(max(away, 0.0)), 0.5 + 0.5 * sign(el) * sqrt(abs(el)));
   return textureLod(uAir, (uv * vec2(${TABLE_W - 1}.0, ${TABLE_H - 1}.0) + 0.5) / vec2(${TABLE_W}.0, ${TABLE_H}.0), 0.0).rgb;
 }
 `;

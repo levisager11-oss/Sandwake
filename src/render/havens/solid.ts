@@ -117,7 +117,7 @@ vec3 room(vec3 V, vec3 n, float dist) {
   d.z = min(d.z, -0.05);
   vec3 half_ = vec3(vOn.z, vOn.w, 2.2 + 2.6 * dice(1.0)); // half its width, its height, its depth
   vec3 from = vec3(clamp(vOn.x, -half_.x + 0.01, half_.x - 0.01), clamp(vOn.y, 0.01, half_.y - 0.01), 0.0);
-  float tx = ((d.x > 0.0 ? half_.x : -half_.x) - from.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x), ty = ((d.y > 0.0 ? half_.y : 0.0) - from.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y), tz = -half_.z / d.z;
+  float tx = ((d.x > 0.0 ? half_.x : -half_.x) - from.x) / (abs(d.x) < 1e-4 ? (d.x > 0.0 ? 1e-4 : -1e-4) : d.x), ty = ((d.y > 0.0 ? half_.y : 0.0) - from.y) / (abs(d.y) < 1e-4 ? (d.y > 0.0 ? 1e-4 : -1e-4) : d.y), tz = -half_.z / d.z;
   float t = min(min(tx, ty), tz);
   vec3 h = from + d * t, face = t == tz ? vec3(0.0, 0.0, 1.0) : t == ty ? vec3(0.0, -sign(d.y), 0.0) : vec3(-sign(d.x), 0.0, 0.0);
   vec3 wall = mix(vec3(0.46, 0.36, 0.26), DYES[int(dice(2.0) * 8.0)], 0.30 * step(0.4, dice(3.0)));

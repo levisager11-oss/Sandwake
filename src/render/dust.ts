@@ -192,7 +192,7 @@ export function createDust(light: Light): Dust {
       void main() {
         float y = 70.0 + 190.0 * aSeed.x + 12.0 * sin(uT * 0.11 + aSeed.y * 40.0);
         float r = aFoot.w * (0.3 + 0.4 * aSeed.z);
-        float a = aSeed.y * 6.283 + uT * (11.0 / r);
+        float a = aSeed.y * 6.283 + uT * (11.0 / max(r, 1.0));
         // Mostly they sail; now and then a few beats.
         float beat = smoothstep(0.75, 0.95, sin(uT * 0.45 + aSeed.x * 50.0)) * sin(uT * 11.0 + aSeed.z * 9.0);
         vec3 p = position * 1.25;

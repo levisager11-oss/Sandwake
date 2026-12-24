@@ -167,7 +167,7 @@ void main() {
   if (vPart < 0.5) {
     float h = vOn.y, wide = 0.7 + 0.036 * h, x = vOn.x;
     // Wisps that climb with the smoke, finer near the fire.
-    vec2 q = vec2(x * 0.055 + h * 0.0004, sqrt(h) * 0.10 - uTime * 0.028);
+    vec2 q = vec2(x * 0.055 + h * 0.0004, sqrt(max(h, 0.0)) * 0.10 - uTime * 0.028);
     float n = cloud(q.yx * vec2(1.0, 1.9)) * 0.6 + cloud(q * vec2(3.1, 2.3) + 0.4) * 0.4;
     float body = 1.0 - x * x;
     a = body * smoothstep(0.20, 0.75, n + body * 0.35 - 0.10) * (0.86 * exp(-h / 520.0)) * (1.0 - smoothstep(${(HIGH * 0.72).toFixed(1)}, ${HIGH}.0, h)) * smoothstep(0.0, 4.0, h);

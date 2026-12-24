@@ -33,8 +33,6 @@ const LEVELS = [
  * nothing else takes as long. Of the 16.7 that 60 a second allow this leaves room for most of what a
  * phone loses when it gets warm, and in all other views for much more. */
 const ROOM = 13;
-/** The picture never gets coarser than this (real pixels per CSS pixel). */
-const LEAST = 0.8;
 
 export interface StageOptions {
   /** Start with this level and keep to it. Without it the stage chooses, and steps down if it must. */
@@ -67,6 +65,8 @@ export interface StageNumbers {
   slim: boolean;
   /** How much had to be given up because this device drew nothing: 0 nothing, 1 what saves memory, 2 smooth edges too. */
   plain: 0 | 1 | 2;
+  /** Every change of level and resolution so far: when, to what, how long a picture took and how many came late. */
+  story: string[];
 }
 
 export type LandscapeStage = Stage & {
@@ -87,6 +87,10 @@ export type LandscapeStage = Stage & {
   /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
   lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
+  /** The parts of the landscape by name, for measuring. */
+  readonly parts: Record<string, Object3D>;
+  /** For measuring: a share of the level's resolution and a number of samples, until the next change of level. */
+  force(scale: number, samples: number): void;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   warm(report?: (share: number) => void): Promise<void>;
@@ -106,6 +110,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   let level: Quality = options.quality ?? (touch ? 1 : 2);
+  /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
+   * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
+  const LEAST = touch ? 1.2 : 0.8;
   const setLevel = (): void => {
     sand.setSide(LEVELS[level].side);
     for (const part of [sand, smoke, scatter]) (part as { setLevel?(l: number): void }).setLevel?.(level);
@@ -119,11 +126,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
+  const parts = { sand: sand.mesh, sky: heaven.mesh, smoke: smoke.mesh, stones: scatter.group };
   setLevel();
 
   const origin = { x: 0, z: 0 };
   let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0 };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [] };
+  const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
+  const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
 
   /** Real pixels per CSS pixel at the full resolution of the level. */
@@ -153,7 +163,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   canvas.addEventListener("webglcontextrestored", onBack);
 
   const stage: LandscapeStage = {
-    over: over.scene,
+    over: over.scene, parts,
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
     caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
@@ -170,13 +180,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
       if (options.pace !== false && !warming && real < 0.5) {
-        if (pacer.tick(real)) fit();
+        const how = state();
+        if (pacer.tick(real)) { fit(); told(how); }
         if (options.quality === undefined && level > 0 && tooMuch(pacer)) {
           const now = ratio() * pacer.scale;
           level = (level - 1) as Quality;
           setLevel();
           pacer.restart(3, stepFor(now, ratio()));
-          fit();
+          fit(); told(how);
         }
       }
       renderer.info.reset();
@@ -227,6 +238,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
+    force(scale, samples) { post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples); },
     async warm(report = () => {}) {
       warming = true;
       try { await prepare(report); } finally { warming = false; }
@@ -300,6 +312,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // would hang on which way a flight happens to begin.
     const storm = lighting.uniforms.uStorm.value as Vector4, ahead = camera.quaternion.clone();
     if (storm.w > 0) camera.quaternion.setFromEuler(new Euler(-0.06, Math.atan2(storm.x, storm.y) + 0.4, 0, "YXZ"));
+    // (It went out of the picture in the views before, and only comes back when it is moved.)
+    if (storm.w > 0 && stage.veil) stage.veil.active = true;
     // Reading one pixel back waits for the graphics card.
     const gl = renderer.getContext(), pixel = new Uint8Array(4);
     const wait = (): void => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
@@ -315,6 +329,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       wait();
       return (performance.now() - from) / 4;
     };
+    // (A graphics card that has rested runs slowly at first, to save power: it is woken up before anything is judged.)
+    for (const from = performance.now(); performance.now() - from < 600;) { for (let i = 0; i < 3; i++) stage.draw(0, 0); wait(); await breathe(); }
     const first = measure();
     report(0.8);
     // A sharper level only where the one before leaves clear room for it.
@@ -332,7 +348,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     let step = 0;
     while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > ROOM && ratio() * SCALES[step] > LEAST) step++;
     pacer.restart(1.5, step);
-    fit();
+    fit(); told("start");
     camera.quaternion.copy(ahead);
     stage.draw(0, 0); wait();
   }

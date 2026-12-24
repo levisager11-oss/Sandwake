@@ -147,7 +147,7 @@ void main() {
   #else
   // Bark long gone, the wood dark and split, paler where the wind has polished it.
   own = mix(vec3(0.165, 0.130, 0.105), vec3(0.330, 0.278, 0.225), clamp(a.y + (b.x - 0.5) * 0.8 + 0.25 * n.y, 0.0, 1.0)) * (0.75 + 0.5 * b.z);
-  own = mix(own, vec3(0.52, 0.43, 0.33), 0.5 * pow(vMore.z, 6.0));
+  own = mix(own, vec3(0.52, 0.43, 0.33), 0.5 * pow(max(vMore.z, 0.0), 6.0));
   #endif
 #endif
   oColour = vec4(through(lit(own, n, v, vPos, sun, vLit.y, vMore.z), vPos, v, dist), alpha);
