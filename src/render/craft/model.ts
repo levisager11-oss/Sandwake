@@ -10,14 +10,14 @@ import { clothMaterial } from "./cloth";
 import { aim, back, copy, frame, lift, pitch, place, walk, type Frame } from "./frame";
 import { glassMaterial } from "./glass";
 import {
-  ARM, BEAK, BLADE, BODY, DART, EDGE, EDGE_JOINTS, FORE, GILL, GILLS, HAND, HEAD, LAMP, LOAD, LOADS, LOOK, PILOT, RAM, RIB, RIB_JOINTS, ROPE, SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE, WIRE, jointsFor, sideOf,
+  ARM, BEAK, BLADE, BODY, DART, EDGE, EDGE_JOINTS, FORE, GILL, GILLS, HAND, HEAD, LAMP, LOAD, LOADS, LOOK, PILOT, RAM, RIB, RIB_JOINTS, ROPE, SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE, WIRE, jointsFor, sideJoints, sideOf,
 } from "./joints";
 import { createLife, type Softness } from "./life";
 import { metalMaterial } from "./metal";
 import type { Painted } from "./paint";
 import { NODES, createRig, solve } from "./rig";
 import { createSkin, type Plan, type Skin, type SkinPlan } from "./skin";
-import { castMaterial, castPlainly } from "./shadow";
+import { castMaterial, castPlainly, within } from "./shadow";
 import { AFAR, CAST, FULL, Solid } from "./solid";
 import { buildLeg, buildTail, createLeg, createTail, solveLeg, solveTail, type LegPlan } from "./tail";
 
@@ -73,6 +73,8 @@ export interface Craft extends AircraftModel {
   cargo(kind: CargoKind | null): void;
   /** Finer cloth from level 2 on, and the full form from any distance on level 3. Costs nothing to change. */
   setLevel(level: number): void;
+  /** Seen from its own cabin only the wings, the tail and what drives them are there, in full, each wing `apart` metres farther out. */
+  inside(on: boolean, apart?: number): void;
   /** For getting the graphics card ready a piece at a time. */
   readonly textures: readonly DataTexture[];
   /** How many darts are left under the wings. */
@@ -91,7 +93,7 @@ export interface CraftOptions {
 }
 
 /** Joints written straight into the texture the graphics card reads, without a tree of objects. */
-class Joints extends Skeleton {
+export class Joints extends Skeleton {
   constructor(count: number) {
     super(new Array(count).fill(null), []);
     this.computeBoneTexture();
@@ -155,10 +157,10 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   const { wing: bones, tail: fanPlan } = kit.skin, RIBS = bones.ribs.length, side = (left: number): number => sideOf(left, RIBS);
   const { body, small, metal, linen } = stock, skin = stock.first ?? createSkin(kit.skin), group = new Group();
   stock.first = null; stock.users++;
-  const hard = metalMaterial(metal), { material: cloth, setLevel: weave } = clothMaterial(linen, kit.skin.sheet, level), glass = glassMaterial();
+  const seen = within(), hard = metalMaterial(metal, seen), { material: cloth, setLevel: weave } = clothMaterial(linen, kit.skin.sheet, level, seen), glass = glassMaterial();
 
   const joints = new Joints(jointsFor(RIBS));
-  const machine = new SkinnedMesh(body, hard), distant = small && new SkinnedMesh(small, hard), bodies = distant ? [machine, distant] : [machine], shade = castMaterial(), veil = castMaterial();
+  const machine = new SkinnedMesh(body, hard), distant = small && new SkinnedMesh(small, hard), bodies = distant ? [machine, distant] : [machine], shade = castMaterial(seen), veil = castMaterial(seen);
   for (const m of bodies) { m.bindMode = "detached"; m.skeleton = joints; }
   // Known beforehand: working it out would mean moving every point on the processor.
   const { reach } = kit, room = new Box3(new Vector3(-reach.x, reach.low, reach.front), new Vector3(reach.x, reach.high, reach.rear));
@@ -171,7 +173,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   for (const m of [machine, sails, canopy, distant]) if (m) { m.frustumCulled = false; m.castShadow = m !== canopy; m.receiveShadow = true; group.add(m); }
   // The full form is only for close by, and for the highest level. What the other one leaves out is smaller than a
   // pixel and a half at the moment of the change, which waits for a clear step either way.
-  let full = level > 2, off = false;
+  let full = level > 2, off = false, within0 = false;
   if (kit.common) {
     // Kilometres away it would be a few grey specks. So it seems a little nearer than it is, the farther the more: it still
     // only ever grows as it comes. And whoever is not in the picture, or in the sun's picture of the player, is not drawn.
@@ -187,7 +189,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   if (distant) distant.visible = false;
   if (distant) for (const m of bodies) m.onBeforeRender = (_r, _s, camera) => {
     const p = camera.matrixWorld.elements, o = m.matrixWorld.elements, far = Math.hypot(p[12] - o[12], p[13] - o[13], p[14] - o[14]) / camera.projectionMatrix.elements[5];
-    off = !full && far > kit.away * (off ? 0.95 : 1.05);
+    off = !full && !within0 && far > kit.away * (off ? 0.95 : 1.05);
   };
   if (canopy) { canopy.renderOrder = 2; canopy.matrixAutoUpdate = false; canopy.userData.shadow = false; }
 
@@ -376,6 +378,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
 
   return {
     group, tips, update, cargo,
+    inside(on, apart = 0) { within0 = on; skin.plumes = !on; seen.bare.value = on ? sideJoints(RIBS) : 0; seen.apart.value = on ? apart : 0; if (canopy) canopy.visible = !on; },
     setLevel(l) { weave(l); full = l > 2; if (full) off = false; },
     textures: [metal.map, metal.form, linen.map, linen.form],
     ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken,

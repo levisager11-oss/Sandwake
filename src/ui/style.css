@@ -186,3 +186,14 @@
 #ui .darts.on { opacity: .8; pointer-events: auto; } .darts svg { width: 27px; height: 27px; fill: currentColor; color: var(--mark); } .darts[data-left="1"] svg:last-child { opacity: .18; }
 #ui .darts.full { opacity: 1; border: 2.5px solid var(--ember); } .darts.full svg { color: var(--ember); }
 #ui.plated .darts, #ui.sheeted .darts { visibility: hidden; }
+
+/* The view: from behind, or from the pilot's place. Inside, the instruments say what the marks say outside. */
+.lid { position: absolute; inset: 0; background: #120b07; opacity: 0; pointer-events: none; }
+#ui .view { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); width: 48px; height: 44px; display: flex; align-items: center; justify-content: center; opacity: .5; }
+#ui .view[hidden] { display: none; } #ui .view:hover, #ui .view:focus-visible, #ui .view[aria-pressed="true"]:active { opacity: 1; }
+.view svg { width: 32px; height: 32px; fill: none; stroke: var(--mark); stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; } .view[aria-pressed="true"] svg { stroke-width: 2.4; }
+#ui.sheeted .view, #ui.plated .view { visibility: hidden; }
+#ui.within .marks, #ui.within .leash { opacity: 0; transition: opacity .12s; }
+#ui.within .hint { bottom: 44%; }
+#ui.within .view, #ui.within .corner { --mark: var(--bone); --line: rgba(244, 233, 214, .5); --press: rgba(28, 18, 11, .34); color: var(--bone); } #ui.within .view { opacity: .8; filter: drop-shadow(0 0 3px rgba(20, 12, 7, .8)); }
+#ui.within:not(.sheeted) .corner { opacity: .5; }

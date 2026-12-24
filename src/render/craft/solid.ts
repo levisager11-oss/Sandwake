@@ -372,6 +372,16 @@ export class Solid {
     return (i, j) => uv(j / nv, i / nu);
   }
 
+  /** Darkens every point by what stands round it: `open` says how much of the light reaches a place (0 to 1). `rest` is where a joint is when nothing moves. */
+  soften(open: (x: number, y: number, z: number, nx: number, ny: number, nz: number) => number, rest: (bone: number) => Frame): void {
+    const { pos, nor } = this;
+    for (let i = 0, n = pos.length / 3; i < n; i++) {
+      const f = rest(this.bones[i * 4]), k = i * 3, x = pos[k], y = pos[k + 1], z = pos[k + 2], a = nor[k], b = nor[k + 1], c = nor[k + 2];
+      this.tone[k] = Math.round(this.tone[k] * open(f[0] * x + f[3] * y + f[6] * z + f[9], f[1] * x + f[4] * y + f[7] * z + f[10], f[2] * x + f[5] * y + f[8] * z + f[11],
+        f[0] * a + f[3] * b + f[6] * c, f[1] * a + f[4] * b + f[7] * c, f[2] * a + f[5] * b + f[8] * c));
+    }
+  }
+
   /** Lets another one throw the shadow for this. */
   castBy(shadow: Solid): this { this.shadow = shadow; return this; }
 

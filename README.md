@@ -7,6 +7,7 @@ made for [Toki](https://playtoki.app).
 improvement and the next way on a map, carry what the next haven lacks. Four aircraft, each to be learned
 anew: the Heron (balanced), the Swift (light, quick, fragile), the Lammer (huge, slow, lives on rising air) and the
 Shrike (nervous, strong, armed). On some legs raiders hunt the courier.
+One flies them from behind, or from a cabin with working instruments, each aircraft its own.
 What the finished game will be is in the [design](docs/superpowers/specs/2026-12-23-sandwake-design.md);
 what was decided along the way is in [decisions](docs/decisions.md).
 
@@ -18,6 +19,9 @@ what was decided along the way is in [decisions](docs/decisions.md).
 | Mouse | move | hold left | hold right | let go |
 | Keyboard | arrows or WASD | Space | Shift | let go |
 | Gamepad | left stick | right trigger or A | left trigger or B | let go |
+
+Into the cabin and out again: the button at the upper right, V, or Y on a gamepad. The Shrike lets go of a dart with the
+button on the right, F, Enter, the middle button of the mouse, or X on a gamepad.
 
 Beating lifts and tires the wings. A dive turns height into speed, opening the wings turns speed
 back into height. Thin dust and circling birds show where warm air rises. Daring counts: low over the
@@ -42,12 +46,12 @@ open in test builds. `?hour=20.8` begins at that hour, at its own place.
 | `src/flight` | how it flies, without any graphics: a state, the pilot's hands, a step of 1/120 s |
 | `src/run` | a leg with the storm behind, its score, and the journey: cargo, improvements, ways |
 | `src/world` | dunes, rocks, havens, storm, air and the hours, as plain functions of the place |
-| `src/render` | the picture: ground, sky, light, storm, rocks, havens, the Heron, dust, camera |
+| `src/render` | the picture: ground, sky, light, storm, rocks, havens, the aircraft and their cabins, dust, camera |
 | `src/input` | thumbs, mouse, keys and gamepad |
 | `src/audio` | sound made live, with recordings from `public/audio` laid over it, and the music |
 | `src/ui` | title, marks, plates, map, tuning sheet, English and German texts |
 
-`src/course.ts` leads from leg to leg; `src/app.ts` puts everything together. The pages in `dev/` show one
+`src/course.ts` leads from leg to leg; `src/cockpit.ts` is the pilot's head; `src/app.ts` puts everything together. The pages in `dev/` show one
 part at a time (storm, rocks, havens, landscape, the Heron, plates and tags).
 
 The flight model and the ground you see read the same `height()`, so what looks like sand is sand.

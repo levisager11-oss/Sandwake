@@ -21,16 +21,20 @@ export interface Coat {
 }
 
 /** `share` 1 paints the sheet at its full size, 0.5 at half. */
-export function* paintPlates(coat: Coat, body: Body, share: number, smooth: number): Generator<void, Painted> {
+export const paintPlates = (coat: Coat, body: Body, share: number, smooth: number): Generator<void, Painted> =>
+  paintSheet(coat.ground, coat.form, (s) => coat.hull(createBrush(s, body, dice(coat.seed))) ?? [], coat.tones, share, smooth);
+
+/** The upper half as `draw` has it, below it the plain materials. */
+export function* paintSheet(ground: string, relief: string, draw: (s: Sheets) => Iterable<void>, tones: Tones, share: number, smooth: number): Generator<void, Painted> {
   const n = N * share;
   // Wear here: red is where the paint has gone, green is sand and dust, blue is soot and oil.
-  const s: Sheets = { colour: pen(n, n, coat.ground), form: pen(n, n, coat.form), wear: pen(n, n, "#000") }, pens = [s.colour, s.form, s.wear];
+  const s: Sheets = { colour: pen(n, n, ground), form: pen(n, n, relief), wear: pen(n, n, "#000") }, pens = [s.colour, s.form, s.wear];
   for (const g of pens) { g.scale(share, share); g.lineCap = "round"; g.lineJoin = "round"; }
   for (const g of pens) { g.save(); g.beginPath(); g.rect(0, 0, N, HULL_ROWS); g.clip(); }
-  yield* coat.hull(createBrush(s, body, dice(coat.seed))) ?? [];
+  yield* draw(s);
   for (const g of pens) g.restore();
   yield settle(s);
-  paintSquares(s, dice(63), coat.tones);
+  paintSquares(s, dice(63), tones);
   yield settle(s);
   return yield* finish(s, share, smooth);
 }

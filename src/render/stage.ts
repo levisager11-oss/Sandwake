@@ -214,7 +214,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     over: over.scene, probe, parts: { sand: sand.mesh, sky: heaven.mesh, smoke: smoke.mesh, stones: scatter.group },
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
-    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
+    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0, cabin: 0 },
     lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.

@@ -43,7 +43,7 @@ const en = {
   swiftDeed: "Yours at the third haven of one journey", lammerDeed: "Yours after ten loads delivered", shrikeDeed: "Yours after three raiders shaken off", soFar: "so far",
   release: "Let go of a dart", raider: "A raider! Lose it between rocks, low in the dunes or in the storm", raiderLost: "It has lost you", raiderDown: "It goes down", raidersTest: "A raider on every flight",
   releaseTouch: "Keep it before you, then tap the darts", releaseKeys: "Keep it before you, then F", 
-  flyThe: "Fly the *", isYours: "The * is yours", waits: "It waits on the title", hangar: "Other aircraft", former: "Previous aircraft", next: "Next aircraft",
+  view: "Sit inside or fly behind", flyThe: "Fly the *", isYours: "The * is yours", waits: "It waits on the title", hangar: "Other aircraft", former: "Previous aircraft", next: "Next aircraft",
 };
 export type Texts = Record<keyof typeof en, string>;
 const de: Texts = {
@@ -90,7 +90,7 @@ const de: Texts = {
   swiftDeed: "Gehört dir beim dritten Hafen einer Reise", lammerDeed: "Gehört dir nach zehn gelieferten Ladungen", shrikeDeed: "Gehört dir nach drei abgeschüttelten Räubern", soFar: "bisher",
   release: "Einen Pfeil loslassen", raider: "Ein Räuber! Häng ihn ab: zwischen Felsen, tief in den Dünen oder im Sturm", raiderLost: "Er hat dich verloren", raiderDown: "Er stürzt ab", raidersTest: "Ein Räuber auf jedem Flug",
   releaseTouch: "Halte ihn vor dir, dann tippe auf die Pfeile", releaseKeys: "Halte ihn vor dir, dann F", 
-  flyThe: "* fliegen", isYours: "Der * gehört dir", waits: "Er wartet auf dem Titelbild", hangar: "Anderer Flieger", former: "Voriger Flieger", next: "Nächster Flieger",
+  view: "Hineinsitzen oder von hinten", flyThe: "* fliegen", isYours: "Der * gehört dir", waits: "Er wartet auf dem Titelbild", hangar: "Anderer Flieger", former: "Voriger Flieger", next: "Nächster Flieger",
 };
 export const all = { en, de };
 export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";

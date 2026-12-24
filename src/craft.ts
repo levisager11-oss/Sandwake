@@ -25,6 +25,8 @@ export interface Hangar {
   build(kind: Craft): CraftModel;
   /** Fetches those that are missing while the game goes on, a few milliseconds a picture; `first` before all others. */
   fill(first?: Craft): void;
+  /** One is being made ready just now. */
+  readonly busy: boolean;
   /** Lets go of all but these. */
   keep(...models: CraftModel[]): void;
   setLevel(level: number): void;
@@ -44,7 +46,7 @@ export function createHangar(scene: Scene, renderer: WebGLRenderer, level: numbe
   };
   const stop = (): void => { coming?.work.cancel(); coming = null; };
   const hangar: Hangar = {
-    get: (kind) => here.get(kind) ?? null,
+    get: (kind) => here.get(kind) ?? null, get busy() { return coming !== null; },
     build(kind) { if (coming?.kind === kind) stop(); const from = performance.now(), m = here.get(kind) ?? place(kind, createCraft(kind, { level })); hangar.took[kind] = Math.round(performance.now() - from); return m; },
     took: { swift: 0, heron: 0, lammer: 0, shrike: 0 },
     fill(first) {

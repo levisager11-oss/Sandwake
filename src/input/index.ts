@@ -15,6 +15,8 @@ export interface Input {
   onUse: ((s: Source) => void) | null;
   /** A dart is let go of (a key, the middle button of the mouse, a button of the gamepad; a phone has a button on the screen). */
   onRelease: (() => void) | null;
+  /** Out of the cabin, or into it (V, or Y on a gamepad). */
+  onView: (() => void) | null;
   update(dt: number): void;
   /** Takes where the mouse is now as the middle; the true middle comes back as it moves. */
   center(): void;
@@ -24,8 +26,8 @@ export interface Input {
 }
 
 const LEFT = ["ArrowLeft", "KeyA"], RIGHT = ["ArrowRight", "KeyD"], UP = ["ArrowUp", "KeyW"], DOWN = ["ArrowDown", "KeyS"];
-const BEAT = ["Space"], FOLD = ["ShiftLeft", "ShiftRight", "KeyC"], RELEASE = ["KeyF", "Enter"];
-const OURS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, ...BEAT, ...FOLD, ...RELEASE]);
+const BEAT = ["Space"], FOLD = ["ShiftLeft", "ShiftRight", "KeyC"], RELEASE = ["KeyF", "Enter"], VIEW = ["KeyV"];
+const OURS = new Set([...LEFT, ...RIGHT, ...UP, ...DOWN, ...BEAT, ...FOLD, ...RELEASE, ...VIEW]);
 
 export function createInput(el: HTMLElement): Input {
   const controls: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
@@ -97,6 +99,7 @@ export function createInput(el: HTMLElement): Input {
     if (e.repeat) return;
     // (It does not take the stick from a mouse.)
     if (RELEASE.includes(e.code)) { input.onRelease?.(); return; }
+    if (VIEW.includes(e.code)) { input.onView?.(); return; }
     held.add(e.code); use("keys");
   }, opts);
   addEventListener("keyup", (e) => { held.delete(e.code); }, opts);
@@ -108,7 +111,7 @@ export function createInput(el: HTMLElement): Input {
   addEventListener("blur", clear, opts);
   document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, opts);
 
-  let padsAllowed = true, pressed = false;
+  let padsAllowed = true, pressed = false, viewed = false;
   function pad(): boolean {
     let used = false;
     if (!padsAllowed) return false;
@@ -122,6 +125,9 @@ export function createInput(el: HTMLElement): Input {
       const let0 = !!p.buttons[2]?.pressed || !!p.buttons[5]?.pressed;
       if (let0 && !pressed) input.onRelease?.();
       pressed = let0;
+      const view = !!p.buttons[3]?.pressed;
+      if (view && !viewed) input.onView?.();
+      viewed = view;
       if (x || y || beat > 0.1 || fold > 0.1) { if (source !== "pad") use("pad"); used = true; }
       if (source === "pad") { controls.x = x; controls.y = y; controls.beat = fold > 0.35 ? 0 : beat > 0.1 ? beat : 0; controls.fold = fold > 0.35 ? 1 : 0; return true; }
     }
@@ -129,7 +135,7 @@ export function createInput(el: HTMLElement): Input {
   }
 
   const input: Input = {
-    controls, touch, pointer, invert: false, onUse: null, onRelease: null,
+    controls, touch, pointer, invert: false, onUse: null, onRelease: null, onView: null,
     get source() { return source; },
     update(dt) {
       if (pad()) { /* done */ }

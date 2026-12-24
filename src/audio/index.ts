@@ -14,6 +14,8 @@ export interface Around {
   /** What kind of haven lies there, if any: each sounds different. */
   haven: "warm" | "cold" | "left" | null;
   flying: boolean; landed: boolean;
+  /** One sits in the cabin: the air is outside, and every joint creaks close by. */
+  cabin: boolean;
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
@@ -41,12 +43,17 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 
 interface Rig {
   ctx: AudioContext; out: GainNode; hiss: AudioBuffer;
+  /** All air and sand goes through this: the shell of a cabin. */
+  shell: BiquadFilterNode;
   air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
   fuse: GainNode; fuseTone: BiquadFilterNode;
   samples: Samples; music: Music;
 }
+
+/** What the shell lets through (Hz): all there is, or what comes through wood, leather and glass. */
+const OPEN = 19000, SHUT = 950;
 
 function build(): Rig {
   const ctx = new AudioContext({ latencyHint: "interactive" });
@@ -71,11 +78,12 @@ function build(): Rig {
   }
   for (let i = 0; i < len; i++) { const k = i < join ? i / join : 1; d[i] = k < 1 ? raw[i] * Math.sqrt(k) + raw[len + i] * Math.sqrt(1 - k) : raw[i]; }
 
+  const shell = ctx.createBiquadFilter(); shell.type = "lowpass"; shell.frequency.value = OPEN; shell.Q.value = 0.4; shell.connect(out);
   const layer = (type: BiquadFilterType, freq: number, q: number, rate = 1): [GainNode, BiquadFilterNode] => {
     const s = ctx.createBufferSource(); s.buffer = hiss; s.loop = true; s.playbackRate.value = rate;
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
     const g = ctx.createGain(); g.gain.value = 0;
-    s.connect(f).connect(g).connect(out); s.start(0, Math.random() * 5);
+    s.connect(f).connect(g).connect(shell); s.start(0, Math.random() * 5);
     return [g, f];
   };
   const [air, airTone] = layer("lowpass", 240, 0.4);
@@ -88,7 +96,7 @@ function build(): Rig {
   const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
   // A raider's lamp before it shoots: a fuse that burns.
   const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
-  return { ctx, out, hiss, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
+  return { ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
 }
 
 export function createSound(): Sound {
@@ -195,6 +203,7 @@ export function createSound(): Sound {
       // The wind sings higher round small wings and rumbles in great ones.
       const tone = s.size ** -0.4, body = s.size ** 0.35;
       const v = f.crashed ? 0 : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
+      to(r.shell.frequency, around.cabin ? SHUT + 900 * k : OPEN, 0.09);
       to(r.air.gain, (0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull) * body);
       to(r.airTone.frequency, (260 + 420 * k + 300 * pull) * tone);
       to(r.rush.gain, (0.055 * k + 0.17 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull) / Math.sqrt(body));
@@ -248,7 +257,7 @@ export function createSound(): Sound {
       // Wood, leather and cable under load: small dry cracks, denser the harder the pull.
       const stress = clamp(0.75 * pull + 0.85 * smooth(0.6, 1, f.strain) + (f.seized ? 0.4 : 0) + 0.3 * smooth(95, 125, v), 0, 1.4);
       if (groan) to(groan.gain.gain, 0.5 * stress * stress, 0.12);
-      creak -= dt * stress * (groan ? 8 : 17);
+      creak -= dt * stress * (groan ? 8 : 17) * (around.cabin ? 2 : 1);
       if (creak < 0 && stress > 0.05 && s.on && !quiet) {
         creak = 0.35 + Math.random() * 1.4;
         const crack = (170 + Math.random() * 420) * tone;

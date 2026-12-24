@@ -14,7 +14,8 @@ export interface Mood {
   dust: number;
   /** Seconds, for what moves. */
   time: number;
-}
+  /** 1 while one sits in a cabin. */
+  cabin: number }
 
 // Where the open sky is bright near the sun, and nothing where something stands before it.
 const MASK = /* glsl */`

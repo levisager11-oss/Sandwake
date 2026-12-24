@@ -119,3 +119,11 @@ changed with a word.
   the raiders is made while one flies, and those two have live versions too, should a recording be missing.
 - **Pictures for checks must not jump in place or time:** leftovers of the jump (a sliver of wing trail, shade that is
   half renewed) look like faults of the desert. What one sees in real flight was compared with the settled picture: the same.
+- **The raiders stay as they are:** "not a crazy threat", said the owner, and wants to leave it that way.
+- **In the cabin one sits between the wings**, not where one sees the pilot from outside. There one would never see a wing beat.
+  Each wing stands about half a metre farther out while one looks from within, or it would beat through the cabin.
+- **A cabin is one more draw with the shader the aircraft have.** Going in builds nothing, and a picture from within takes as long as
+  one from behind. Its panes are only dusty rims: a full pane over the whole picture would be dear on a phone.
+- **Inside there are no numbers on the picture**, only the mark over the haven and what concerns a raider. To change over: a
+  button at the upper right, V, or Y on a gamepad. It is remembered.
+- **No hands on the levers.** Hands that are not perfect are the first thing one notices; levers that move by themselves nobody minds.

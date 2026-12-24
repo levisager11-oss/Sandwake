@@ -20,12 +20,19 @@ const AXES = ["x", "y", "z"] as const;
 export interface Flown { kind: Craft; body: CraftModel; f: Flight; last: Flight; pose: Pose; hands: Controls }
 interface Leaving extends Flown { seen: Flight; toward: number; age: number }
 
+/** How a body rides on its own wingbeats: metres up from where the flight is, and its nose (radians). */
+export function stance(s: Flight): { rise: number; pitch: number } {
+  const heave = Math.sin(s.phase * 2 * Math.PI) * Math.max(s.power, 0.7 * s.settle);
+  how.rise = -0.14 * sizeOf(s.spec) * heave; how.pitch = s.pitch + 0.02 * heave + 0.26 * s.settle;
+  return how;
+}
+const how = { rise: 0, pitch: 0 };
+
 /** Puts a model where its flight is. */
 export function put(m: CraftModel, s: Flight, pose: Pose, origin: { x: number; z: number }, dt: number): void {
-  // The body rides on its own wingbeats.
-  const heave = Math.sin(s.phase * 2 * Math.PI) * Math.max(s.power, 0.7 * s.settle);
-  m.group.position.set(s.x - origin.x, s.y - 0.14 * sizeOf(s.spec) * heave, s.z - origin.z);
-  m.group.rotation.set(s.pitch + 0.02 * heave + 0.26 * s.settle, -s.heading, -s.roll);
+  const { rise, pitch } = stance(s);
+  m.group.position.set(s.x - origin.x, s.y + rise, s.z - origin.z);
+  m.group.rotation.set(pitch, -s.heading, -s.roll);
   m.update(pose, s.speed, s.t, dt);
 }
 

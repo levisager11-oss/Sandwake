@@ -1,10 +1,29 @@
 // What an aircraft costs where nobody looks closely. Its shadow is thrown by a much plainer form of it,
 // and its points are moved by two joints at most, not by four.
+import { RIB, SIDES, THIGH } from "./joints";
 import { MeshDepthMaterial, type Material, type Mesh, type WebGLProgramParametersWithUniforms } from "three";
 
+/** Seen from the cabin an aircraft shows its wings only, and the cabin itself lies before all else. Both are asked for by numbers, so
+ * that no other shader is needed. `bare`: joints of a side while only the wings are shown, 0 otherwise. `apart`: how far each wing
+ * then stands farther out (m), for they would beat through the cabin. `cabin`: 1 for a cabin. */
+export interface Within { bare: { value: number }; apart: { value: number }; cabin: { value: number } }
+export const within = (cabin = 0): Within => ({ bare: { value: 0 }, apart: { value: 0 }, cabin: { value: cabin } });
+
+/** The same for cloth, which hangs on no joints: the wings, not the tail. */
+export const APART = /* glsl */`transformed.x += uApart * sign( transformed.x ) * step( 0.2, abs( transformed.x ) ) * step( transformed.z, 2.9 );`;
+
 /** Three.js looks up four joints for every point, sixteen reads of a texture; ours never hang on more than two. */
-export function twoJoints(shader: WebGLProgramParametersWithUniforms): void {
+export function twoJoints(shader: WebGLProgramParametersWithUniforms, seen: Within): void {
+  shader.uniforms.uBare = seen.bare; shader.uniforms.uApart = seen.apart; shader.uniforms.uCabin = seen.cabin;
   shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nuniform float uBare, uApart, uCabin;")
+    .replace("#include <project_vertex>", /* glsl */`#include <project_vertex>
+      #ifdef USE_SKINNING
+        // The body, and of each side the legs, the vents and the plate over the shoulder.
+        if ( uBare > 0.0 ) { float j = skinIndex.x - ${SIDES}.0, k = mod( j, uBare ); if ( j < 0.0 || ( k > ${THIGH}.0 - 0.5 && k < ${RIB}.0 - 0.5 ) ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); }
+      #endif
+      // From four centimetres to four metres, all of it nearer than anything else in the picture can be (0.4 to 0.75 m).
+      if ( uCabin > 0.0 ) gl_Position.z = -0.0607 * gl_Position.w - 0.0372;`)
     .replace("#include <skinbase_vertex>", /* glsl */`
       #ifdef USE_SKINNING
         // (Most points hang on a single one.)
@@ -18,14 +37,19 @@ export function twoJoints(shader: WebGLProgramParametersWithUniforms): void {
     .replace("#include <skinning_vertex>", /* glsl */`
       #ifdef USE_SKINNING
         transformed = ( joint * vec4( transformed, 1.0 ) ).xyz;
+        if ( uBare > 0.0 && skinIndex.x > ${SIDES}.0 - 0.5 ) transformed.x += skinIndex.x < ${SIDES}.0 - 0.5 + uBare ? uApart : - uApart;
+      #else
+        ${APART}
       #endif`);
 }
 
+/** (The sun sees everything where it is.) */
+const NEVER = { value: 0 };
 /** For the depth seen from the sun: no texture is read. */
-export function castMaterial(): Material {
+export function castMaterial(seen: Within = within()): Material {
   const m = new MeshDepthMaterial();
   m.onBeforeCompile = (shader) => {
-    twoJoints(shader);
+    twoJoints(shader, { ...seen, cabin: NEVER });
     shader.fragmentShader = shader.fragmentShader.replace("#include <map_fragment>", "");
   };
   m.customProgramCacheKey = () => "craft-cast";

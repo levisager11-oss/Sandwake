@@ -5,6 +5,7 @@
 // more where the cloth is slack, and from close by one sees the threads.
 import { DoubleSide, MeshStandardMaterial, ShaderChunk, Vector2, type DataTexture } from "three";
 import { FORM, relief } from "./metal";
+import { APART, within, type Within } from "./shadow";
 import { CLOTH_SIZE, type Sheet } from "./sheet";
 
 /** The far side of a thin sheet must not shade itself: step towards the light, whichever side it is on. */
@@ -28,7 +29,7 @@ export interface Cloth {
   setLevel(level: number): void;
 }
 
-export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sheet: Sheet, level: number): Cloth {
+export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sheet: Sheet, level: number, seen: Within = within()): Cloth {
   // Threads across the whole sheet, both ways; none at all where they would only cost.
   const weave = { value: new Vector2() }, setLevel = (l: number): void => {
     weave.value.set(sheet.x1 - sheet.x0, (sheet.z1 - sheet.z0) * CLOTH_SIZE / sheet.rows).multiplyScalar(l > 1 ? Math.PI / THREAD : 0);
@@ -38,10 +39,10 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sh
     map: paint.map, normalMap: paint.form, metalness: 0, side: DoubleSide, normalScale: new Vector2(1.15, 1.15),
   });
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uWeave = weave;
+    shader.uniforms.uWeave = weave; shader.uniforms.uApart = seen.apart;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSlack = slack;")
+      .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;\nuniform float uApart;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSlack = slack;\n" + APART)
       .replace("#include <shadowmap_vertex>", shadowSide);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying float vSlack;\nuniform vec2 uWeave;")

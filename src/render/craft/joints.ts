@@ -15,7 +15,7 @@ export const LOAD = LOOK + 1, LOADS = 3, ROPE = LOAD + LOADS, ROPES = 8;
 export const DART = LOAD + 1, LAMP = LOAD + 2;
 /** Vanes of the tail fan, at most `MOST_VANES`. */
 export const VANE = ROPE + ROPES, MOST_VANES = 12;
-const SIDES = VANE + MOST_VANES;
+export const SIDES = VANE + MOST_VANES;
 
 /** Joints of one side, counted from `sideOf`. */
 export const ARM = 0, FORE = 1, HAND = 2, EDGE = 3;
@@ -29,6 +29,8 @@ export const GILL = SPUR + 1, GILLS = 5;
 export const BLADE = GILL + GILLS;
 export const RIB = BLADE + 1;
 
+/** Joints of one side. */
+export const sideJoints = (ribs: number): number => RIB + ribs * RIB_JOINTS;
 /** First joint of a side: 0 is right, 1 is left. */
 export const sideOf = (side: number, ribs: number): number => SIDES + side * (RIB + ribs * RIB_JOINTS);
 export const jointsFor = (ribs: number): number => SIDES + 2 * (RIB + ribs * RIB_JOINTS);

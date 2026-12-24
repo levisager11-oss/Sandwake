@@ -313,3 +313,30 @@ points for that. It carries everything, for half the pay.
 **Its deed**: three raiders shaken off, in all. In builds for testing it is open, and the tuning sheet has a switch that
 brings a raider on every leg, the first one too.
 
+## The cockpits in detail
+
+The owner asked for a cockpit of its own for every aircraft, in which speed, height, wing strain and the distance
+to the storm are read from working instruments. The rest are calls.
+
+**One sits between the wings.** The eye is where the shoulders are, not under the glass one sees from outside: from
+there the wings, the arms and the rams beat past the side windows. That is what a flapping aircraft is from within.
+
+**Nothing but the instruments.** Inside, the numbers, the wing mark and the line with the storm go away. The mark over
+the haven stays, and what concerns a raider. Every cabin shows the same six things in its own way: speed, height,
+strain, how close the storm is, where the haven lies, and how hard one is pressed into the seat.
+
+| Cabin | Feels like | Read from |
+|---|---|---|
+| Heron | a courier's place of work: bronze hoops, oxblood leather, letters under a strap | three round dials, a storm glass |
+| Swift | worn, not entered: hardly any frame, dark silk, thin pale ribs | thin arcs and strings that tremble |
+| Lammer | the bridge of an old ship: many panes, horn and rope, wide | a tall column, great slow pointers, a plumb bob |
+| Shrike | behind a mask: black plates, a narrow view, a ring to aim with | small red-lined dials; the ring closes as the lock does |
+
+**The head is alive:** it sinks when pulled up hard, leans, looks into the turn and after a raider that sweeps past.
+The calm camera takes most of that away.
+
+**Changing over:** a button at the upper right, V, or Y on a gamepad, at any time in flight. It is remembered. The
+title, landings and results are always seen from outside.
+
+**Cost:** one more draw with the shader the aircraft already have, and it covers sand that then need not be drawn.
+The cabin of what one flies is made ready a little in each picture, so changing over never waits.

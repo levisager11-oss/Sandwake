@@ -5,6 +5,7 @@ import { createSound, type Around } from "./audio";
 import { createFlight, step, type Flight } from "./flight/flight";
 import { CRAFTS, SPECS, sizeOf, type Craft } from "./flight/spec";
 import { newPose, poseWings } from "./flight/wings";
+import { createCockpit } from "./cockpit";
 import { createHangar, type CraftModel } from "./craft";
 import { createFormation, put, VIEW } from "./formation";
 import { createHunters } from "./hunters";
@@ -71,7 +72,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   stage.scene.add(dust.group, rocks.group, havens.group, storm.group);
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
   stage.over.add(dust.over, trails.mesh, darts.mesh);
-  const hangar = createHangar(stage.scene, stage.renderer, stage.numbers.quality), hunters = createHunters(stage.scene, stage.renderer, stage.numbers.quality);
+  const hangar = createHangar(stage.scene, stage.renderer, stage.numbers.quality), hunters = createHunters(stage.scene, stage.renderer, stage.numbers.quality), cockpit = createCockpit(stage.renderer);
   /** In builds for testing all can be flown; with ?deeds they have to be earned there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds"), mine = (c: Craft): boolean => given || earned(c, settings.deeds);
   /** What one looks at, what one flies: the same, unless one looks at one that has not been earned. */
@@ -174,6 +175,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     onEarned(c) { if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); },
   });
+
+  // --- From within -----------------------------------------------------------------------------
+  const otherView = (): void => { if (flying && !ui.sheetOpen && cockpit.has(kind)) { settings.inside = !settings.inside; save(settings); } };
+  ui.onView = otherView; input.onView = otherView;
 
   // --- Raiders ---------------------------------------------------------------------------------
   const letGo = (): void => { if (flying && taken && !course.run.end) course.release(); };
@@ -315,6 +320,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       eye.y = Math.max(eye.y, world.ground(eye.x, eye.z) + 1.4);
       fov = mix(fov, aspect < 1 ? 62 : 50, share);
     }
+    // The pilot's own view: only in flight, once the camera has come round from the title.
+    ui.views(flying && !run.end && cockpit.has(kind));
+    // (On the title only once nothing else is being built, and nobody is swiping on.)
+    if (flying || !hangar.busy && beside === 1 && formation.settled && formation.alone && !formation.awaited && mine(kind)) cockpit.want(kind);
+    cockpit.look(settings.inside && flying && share === 0 && run.end !== "landed", body, dt || 1 / 60);
+    if (cockpit.inside) fov = cockpit.place(seen, chase, aspect, settings.calm, dt, eye, turn);
+    ui.within(cockpit.inside, cockpit.lid);
     stage.begin(eye.x, eye.z);
     cam.position.set(eye.x - stage.origin.x, eye.y, eye.z - stage.origin.z);
     cam.quaternion.copy(turn);
@@ -326,7 +338,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let width = 0, tall = 0, share = 0;
   /** The moment between two steps that this picture shows. */
   const between = (s: Flight, a: Flight, b: Flight): void => { Object.assign(s, b); if (!b.crashed) for (const key of SMOOTH) s[key] = mix(a[key], b[key], share); };
-  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, haven: null, flying: false, landed: false, flash: 0, rock: 999, rockSide: 0, hunted: false, hunter: 9e9, hunterSide: 0, hunterPower: 0, hunterPhase: 0, hunterReady: 0 };
+  const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, haven: null, flying: false, landed: false, cabin: false, flash: 0, rock: 999, rockSide: 0, hunted: false, hunter: 9e9, hunterSide: 0, hunterPower: 0, hunterPhase: 0, hunterReady: 0 };
   let level = stage.numbers.quality, loaded: CargoKind | null = null, laden: CraftModel | null = null; // what hangs under which aircraft
   ui.level(level);
   function frame(real: number, draw = true): void {
@@ -378,11 +390,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // The feeling of the moment: rushing in a dive, hot ground at noon, dust near the storm.
     const mood = stage.mood, speed = Math.hypot(seen.vx, seen.vy, seen.vz), high = smooth(0.25, 0.6, Math.sin((stage.time - 6) / 12 * Math.PI));
     mood.rush += ((settings.calm || !flying || seen.crashed ? 0 : smooth(58, 112, speed)) - mood.rush) * (1 - Math.exp(-3 * dt));
-    mood.heat = 0.35 * high + 0.65 * high * high; mood.time = seen.t;
+    mood.heat = 0.35 * high + 0.65 * high * high; mood.time = seen.t; mood.cabin = cockpit.inside ? 1 : 0;
     mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside) : 0;
     stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
+    if (cockpit.inside) {
+      const { raid } = course, dx = run.goal.x - seen.x, dz = run.goal.z - seen.z;
+      cockpit.show(seen, hands, { ahead: calm ? Infinity : Math.max(0, run.ahead), inside: calm ? 0 : run.inside, goal: turnTo(seen.heading, Math.atan2(dx, -dz)), way: Math.hypot(dx, dz), lock: raid?.lock.share ?? 0, darts: raid?.left ?? 2, dark: Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom) }, dt);
+    }
     body.group.updateMatrixWorld();
     if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);
     dust.update(seen, body.tips, world, stage, seen.t, dt);
@@ -393,7 +409,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
     around.haven = calm ? null : course.way?.to.temper ?? null;
-    around.flying = flying; around.landed = run.end === "landed"; around.flash = storms ? storm.flash : 0;
+    around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.flash = storms ? storm.flash : 0;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
@@ -484,6 +500,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     get craft() { return kind; }, hangar,
     /** For checks: looks at another aircraft, as a swipe does. */
     choose: formation.choose,
+    cockpit,
     /** For checks: the hands of the pilot who flies the title, on the way to the goal. */
     steer(): void { const g = course.run.goal; autopilot(f, course.world, input.controls, nearest, Math.atan2(g.x - f.x, -(g.z - f.z))); },
     /** For checks: moves on by some seconds without drawing every picture. */

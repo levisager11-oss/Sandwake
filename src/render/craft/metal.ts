@@ -5,7 +5,7 @@
 // points of the mesh: how shaded a corner is, and where an edge stands proud and is rubbed bright.
 // (The third number says how much of a lamp's light it shows; most aircraft have none.)
 import { MeshStandardMaterial, Vector2, type DataTexture } from "three";
-import { twoJoints } from "./shadow";
+import { twoJoints, within, type Within } from "./shadow";
 
 /** Reads the packed sheet once: normal in red and green, roughness in blue, the fourth is up to the material. */
 export const FORM = /* glsl */`vec4 form = texture2D( normalMap, vNormalMapUv );`;
@@ -15,17 +15,25 @@ export const relief = (strength: string): string => /* glsl */`
   normal = normalize( tbn * vec3( lean, sqrt( max( 0.05, 1.0 - dot( lean, lean ) ) ) ) );
 `;
 
-export function metalMaterial(paint: { map: DataTexture; form: DataTexture }): MeshStandardMaterial {
+export function metalMaterial(paint: { map: DataTexture; form: DataTexture }, seen: Within = within()): MeshStandardMaterial {
   const m = new MeshStandardMaterial({ map: paint.map, normalMap: paint.form, normalScale: new Vector2(1.25, 1.25), vertexColors: true });
   m.onBeforeCompile = (shader) => {
-    twoJoints(shader);
+    twoJoints(shader, seen);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying float vUpper;")
       .replace("#include <defaultnormal_vertex>", "vUpper = objectNormal.y;\n#include <defaultnormal_vertex>");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vUpper;")
+      .replace("#include <common>", "#include <common>\nvarying float vUpper; uniform float uCabin;")
       .replace("#include <color_fragment>", /* glsl */`
         ${FORM}
+        // A cabin is seen from an arm's length. The squares of plain materials lie over themselves once more there, four times as fine.
+        if ( uCabin > 0.0 && vMapUv.y > 0.5 ) {
+          vec2 cell = floor( vMapUv * 4.0 ), fine = fract( vMapUv * 16.0 + 0.37 ) * 0.97 + 0.015, dx = dFdx( vMapUv ) * 4.0, dy = dFdy( vMapUv ) * 4.0;
+          vec4 more = textureGrad( normalMap, ( cell + fine ) * 0.25, dx, dy );
+          float tone = dot( textureGrad( map, ( cell + fine ) * 0.25, dx, dy ).rgb, vec3( 0.333 ) ), own = dot( diffuseColor.rgb, vec3( 0.333 ) );
+          form.xy = clamp( form.xy + ( more.xy - 0.5 ) * 0.8, 0.02, 0.98 ); form.z = clamp( form.z + ( more.z - form.z ) * 0.4, 0.0, 1.0 );
+          diffuseColor.rgb *= clamp( ( tone + 0.02 ) / ( own + 0.02 ), 0.55, 1.6 );
+        }
         float grain = diffuseColor.a, rough = form.b, metal = form.a, shaded = vColor.r;
         diffuseColor.a = 1.0;
         // Leather and horn carry no metal at all, even the palest paint carries a trace of it.

@@ -46,5 +46,5 @@ export function tubeThrough(s: Solid, pts: readonly (readonly number[])[], radiu
     aim(g, 0, 0, 0, b[0] - a[0], b[1] - a[1], b[2] - a[2], 0, 1, 0);
     const t = (i / sides) * Math.PI * 2, r = radius(k / n), c = Math.cos(t) * r, d = Math.sin(t) * r;
     for (let q = 0; q < 3; q++) out[q] = p[q] + g[3 + q] * c + g[6 + q] * d;
-  }, uv, true);
+  }, uv);
 }

@@ -49,6 +49,11 @@ export interface Ui {
   veil(v: number): void;
   /** Dark marks on the bright desert by day, bone-white ones at night. */
   ink(day: boolean): void;
+  /** One sits in the cabin: what can be read there is not written over the picture as well. `lid`: how far the eyes are shut in between. */
+  within(on: boolean, lid: number): void;
+  /** The button that leads into the cabin and out again is there. */
+  views(on: boolean): void;
+  onView: () => void;
   /** The browser took the picture away, or gave it back. */
   lost(on: boolean): void;
 }
@@ -96,10 +101,14 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   corner.append(soundBtn, qualityBtn, hangar); hangar.hidden = true;
   const news = el("div", "news"), newsHead = el("b", ""), newsLine = el("span", ""); news.append(newsHead, newsLine); news.setAttribute("role", "status");
   const sheet = el("form", "sheet"); sheet.hidden = true;
+  const view = el("button", "view"), lid = el("div", "lid");
+  view.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 22 C5 12 10 7 16 7 C22 7 27 12 28 22 Z M16 7 V22 M9.4 10.4 L11 22 M22.6 10.4 L21 22"/></svg>`;
+  view.setAttribute("aria-label", T.view); view.setAttribute("aria-pressed", "false"); view.hidden = true;
+  view.addEventListener("click", () => { view.blur(); ui.onView(); });
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
-  root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note, news);
+  root.append(lid, aim, stick, pull, marks, hint, title, corner, view, sheet, veil, note, news);
 
-  let started = false, open = false, inked = false, telling: ReturnType<typeof setTimeout> | undefined;
+  let started = false, open = false, inked = false, within = false, shut = 0, telling: ReturnType<typeof setTimeout> | undefined;
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { drawn = now; showQuality(); },
@@ -111,6 +120,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     tell(head, line) { newsHead.textContent = head; newsLine.textContent = line; news.classList.add("on"); clearTimeout(telling); telling = setTimeout(() => news.classList.remove("on"), 9000); },
     veil(v) { veil.style.opacity = String(v); },
     ink(day) { if (day !== inked) { inked = day; root.classList.toggle("day", day); } },
+    onView: () => {},
+    views(on) { if (view.hidden === on) view.hidden = !on; },
+    within(on, much) { if (on !== within) { within = on; root.classList.toggle("within", on); view.setAttribute("aria-pressed", String(on)); } if (much !== shut) lid.style.opacity = String(shut = much); },
     lost(on) { note.textContent = T.lost; note.hidden = !on; veil.style.opacity = on ? "1" : "0"; },
     frame,
   };

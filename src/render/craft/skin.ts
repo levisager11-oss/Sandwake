@@ -92,6 +92,8 @@ export interface Skin {
   ribbons(rigs: readonly WingRig[], neck: Frame, hub: Frame, life: Life, speed: number, t: number, dt: number): void;
   /** To be called when all of it is shaped. */
   done(): void;
+  /** The ribbons at the nape are shown. */
+  plumes: boolean;
   /** Turns to the few triangles that throw the shadow, and back. */
   cast(on: boolean): void;
   /** EDGE_JOINTS frames along the leading edge of each side, x along it, stretched to the next. */
@@ -231,6 +233,8 @@ export function createSkin(own: SkinPlan): Skin {
     normals(base, QU, QV, -m);
   }
 
+  /** The ribbons at the nape are shown, and the wing reaches to the neck: not so from within. */
+  let plumes = true;
   /** The strip between the leading edge and the arm. */
   function front(base: number, side: number, rig: WingRig, air: number, high: number, run: number, neck: Frame, m: number): void {
     const { arm, fore, hand, inner } = rig, long = bones.forearm, [fx0, fz0] = own.front, { nose } = own;
@@ -239,8 +243,10 @@ export function createSkin(own: SkinPlan): Skin {
     const wx = fore[9] + fore[0] * long, wy = fore[10] + fore[1] * long, wz = fore[11] + fore[2] * long;
     const list = edges[side];
     // The neck turns, and with it the place where the edge is made fast. The left side sees it mirrored.
-    const hx = nose[0] * m, nx = m * (neck[9] + neck[0] * hx + neck[3] * nose[1] + neck[6] * nose[2]);
-    const ny = neck[10] + neck[1] * hx + neck[4] * nose[1] + neck[7] * nose[2], nz = neck[11] + neck[2] * hx + neck[5] * nose[1] + neck[8] * nose[2];
+    const hx = nose[0] * m;
+    let nx = m * (neck[9] + neck[0] * hx + neck[3] * nose[1] + neck[6] * nose[2]), ny = neck[10] + neck[1] * hx + neck[4] * nose[1] + neck[7] * nose[2], nz = neck[11] + neck[2] * hx + neck[5] * nose[1] + neck[8] * nose[2];
+    // (From within there is no neck: it begins at the shoulder.)
+    if (!plumes) { const at = bones.shoulder; nx = at.x + 0.12 * long / 2; ny = at.y + 0.02; nz = at.z - 0.2 * long / 2; }
     for (let i = 0; i <= FU; i++) {
       const u = i / FU;
       // The rear side follows the arm to the elbow and the forearm to the wrist.
@@ -357,6 +363,7 @@ export function createSkin(own: SkinPlan): Skin {
     const { wind } = life, blown = Math.sqrt(wind);
     for (let n = 0; n < own.ribbons.length; n++) {
       const r = own.ribbons[n], m = r.side ? -1 : 1, on = r.on;
+      if (on === "neck" && !plumes) { position.fill(0, base * 3, (base + strips[n]) * 3); base += strips[n]; continue; }
       let x = r.at[0], y = r.at[1], z = r.at[2];
       if (typeof on === "number") { const f = rigs[r.side].ribs[on][NR], out = x; x = m * (f[9] + f[0] * out); y += f[10] + f[1] * out; z += f[11] + f[2] * out; }
       else if (on !== "body") {
@@ -485,6 +492,7 @@ export function createSkin(own: SkinPlan): Skin {
   geometry.setDrawRange(0, index.length);
 
   return {
+    get plumes() { return plumes; }, set plumes(on) { plumes = on; },
     geometry, plan, edges, wing, tail, ribbons,
     cast(on) { geometry.setDrawRange(on ? index.length : 0, on ? plain.length : index.length); },
     done() {

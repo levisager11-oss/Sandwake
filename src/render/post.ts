@@ -84,6 +84,7 @@ uniform vec3 uRaise;   // what the rounding in the picture has taken away (see s
 uniform vec4 uSunAt;   // where the sun is in the picture, how much of it, and the picture's width by its height
 uniform vec3 uSunTint, uUp; // colour of its light; the sky's up as the camera sees it
 uniform vec4 uMood;    // rushing, heat, dust, seconds
+uniform float uClose;  // one sits in a cabin
 uniform float uTall;   // half the height of the view, one metre away
 flat in float vFree;
 out vec4 oOut;
@@ -156,7 +157,8 @@ vec4 veil(vec2 p, float z) {
   return vec4(v.rgb * much, 1.0 - o * much);
 }
 // Nothing is ever nearer than a metre: such a depth is a stray point of some net, and no veil would lie on it.
-float real(float z) { return z < 1.0 ? 40000.0 : z; }
+// (Except in a cabin, whose own parts lie there, before every veil.)
+float real(float z) { return z < 1.0 ? uClose > 0.0 ? 1.0 : 40000.0 : z; }
 float away(vec2 p) { return real(metres(textureLod(uDepth, p, 0.0).r)); }
 // A colour of the scene with a veil before it. The sun's own disc is so bright that a white dot of it
 // would be left in the thickest dust, where only its glow gets through.
@@ -306,7 +308,7 @@ export function createPost(renderer: WebGLRenderer): Post {
   const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel, uWide: { value: [1, 1] } });
   const lens = createLens(), ahead = new Vector3();
   const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide.texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uFiner: { value: 0 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
-    uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
+    uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uClose: { value: 0 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
 
   const post: Post = {
     get target() { return target; },
@@ -340,7 +342,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       if (parts.rays) lens.render(renderer, target.texture, target.depthTexture!, hung?.active ? hung.texture : null, camera, light.dir);
       u.uSunAt.value.set(lens.at[0], lens.at[1], lens.strength * light.direct, camera.aspect); u.uSunTint.value = light.sun;
       u.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
-      u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
+      u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uClose.value = mood.cabin; u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;
       // (Two sizes and one pass to join them. It was four sizes and seven passes: hardly any work, but a phone that has
       // slowed down lost 2 to 10 ms a picture going from one target to the next.)
