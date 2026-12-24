@@ -150,12 +150,16 @@ void main() {
     vec2 off = (p - uSunAt.xy) * wide;
     float free = textureLod(uLens, clamp(uSunAt.xy, 0.01, 0.99), 0.0).a, r2 = dot(off, off);
     c += textureLod(uLens, p, 0.0).rgb * uSunAt.z * (0.045 + 0.5 * uMood.z);
-    c += uSunTint * free * uSunAt.z * (0.008 / (0.026 + r2) + 0.010 / (1.0 + 7.0 * r2));
+    c += uSunTint * free * uSunAt.z * (0.0030 / (0.008 + r2) + 0.008 / (1.0 + 7.0 * r2));
   }
   if (uGlowing > 0.0) c += textureLod(uGlow, p, 0.0).rgb * uGlowing;
   // A lens gives its corners a little less light.
   vec2 corner = (gl_FragCoord.xy * uTexel - 0.5) * vec2(0.92, 1.0);
   c *= 1.0 - 0.34 * smoothstep(0.30, 0.95, dot(corner, corner) * 1.9);
+  // The dusty air round the sun is so bright that it would be one white hole. Film lets it roll off
+  // softly, and a little golden.
+  float top = max(c.r, max(c.g, c.b));
+  if (top > 2.4) c *= (2.4 + pow(top - 2.4, 0.78)) / top * mix(vec3(1.0), vec3(1.04, 0.985, 0.90), smoothstep(2.4, 9.0, top));
   c = film(c);
   float a = grain(gl_FragCoord.xy + uSeed), b = grain(gl_FragCoord.xy + uSeed + 71.7);
   oOut = vec4(c + (a + b - 1.0) / 255.0, 1.0);
