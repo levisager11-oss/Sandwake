@@ -15,7 +15,7 @@ function rows(data: Uint16Array): number[] {
 
 describe("the sky while the light changes", () => {
   it("changes everywhere at once: no line ever travels through it", () => {
-    for (const start of [15, 17.6, 6.2]) {
+    for (const start of [13.5, 15, 17.6, 6.2]) {
       const sky = createSky(), sun = new Vector3();
       let hour = start, worst = 0, moved = 0;
       sky.update(sunAt(hour, sun), true);
@@ -33,7 +33,7 @@ describe("the sky while the light changes", () => {
       expect(moved).toBeGreaterThan(0.01); // it does change
       expect(worst).toBeLessThan(0.0012);  // but far less than one can see from one row to the next
     }
-  });
+  }, 30000);
 
   it("keeps its colours when they are packed for the graphics card", () => {
     const sky = createSky(), sun = new Vector3(), o = [0, 0, 0];

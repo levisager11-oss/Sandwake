@@ -25,10 +25,11 @@ const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 
 /** Open sand close to a wall: near enough for bridges and ropes, far enough for a landing that runs
  * too long, and with free air on the other side. */
-function besideWall(is: Island): { x: number; z: number; wall: number } | null {
+function* besideWall(is: Island): Generator<undefined, { x: number; z: number; wall: number } | null> {
   let best: { x: number; z: number; wall: number; bad: number } | null = null;
   for (let k = 0; k < 24; k++) {
     const a = k / 24 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+    yield;
     // From outside towards the rock until the wall is close.
     for (let d = is.size * 1.7 + 220; d > 60; d -= 14) {
       const x = Math.round(is.x + c * d), z = Math.round(is.z + s * d), sand = height(x, z), y = drifted(x, z, sand) + 26;
@@ -48,15 +49,16 @@ function besideWall(is: Island): { x: number; z: number; wall: number } | null {
   return best && best.bad < 160 ? best : null;
 }
 
-function build(i: number, j: number): Haven | null {
+/** In small steps, so that it can be done in flight without a hitch. */
+function* build(i: number, j: number): Generator<undefined, Haven | null> {
   if (rand2(i, j, 101) > 0.9) return null;
   const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
   // The rocks of the middle of the square, in an order of their own.
   const rocks: Island[] = [], n = Math.floor(NET * 0.36 / ROCKS);
-  for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { const is = islandIn(Math.floor(mx / ROCKS) + a, Math.floor(mz / ROCKS) + b); if (is?.kind === "cliff") rocks.push(is); }
+  for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { yield; const is = islandIn(Math.floor(mx / ROCKS) + a, Math.floor(mz / ROCKS) + b); if (is?.kind === "cliff") rocks.push(is); }
   rocks.sort((a, b) => rand2(Math.round(a.x), Math.round(a.z), 102) - rand2(Math.round(b.x), Math.round(b.z), 102));
   let spot: { x: number; z: number; wall: number } | null = null, rock: Island | null = null;
-  for (const is of rocks) { spot = besideWall(is); if (spot) { rock = is; break; } }
+  for (const is of rocks) { spot = yield* besideWall(is); if (spot) { rock = is; break; } }
   if (!spot) return null;
   const t = rand2(i, j, 104);
   // The same name must not stand next to itself: neighbours take steps that never meet.
@@ -71,8 +73,35 @@ const kept = new Map<string, Haven | null>();
 export function havenIn(i: number, j: number): Haven | null {
   const key = i + "," + j;
   let h = kept.get(key);
-  if (h === undefined) { if (kept.size > 200) kept.delete(kept.keys().next().value!); kept.set(key, h = build(i, j)); }
+  if (h === undefined) {
+    const work = begun?.key === key ? begun.work : build(i, j);
+    if (begun?.key === key) begun = null;
+    let r = work.next();
+    while (!r.done) r = work.next();
+    keep(key, h = r.value);
+  }
   return h;
+}
+function keep(key: string, h: Haven | null): void { if (kept.size > 400) kept.delete(kept.keys().next().value!); kept.set(key, h); }
+
+let begun: { key: string; work: Generator<undefined, Haven | null> } | null = null;
+/** Works for at most about `ms` on the havens within `far` of a place that are not known yet. True when all are. */
+export function lookAhead(x: number, z: number, far: number, ms: number): boolean {
+  const until = performance.now() + ms;
+  do {
+    if (!begun) {
+      let best = Infinity, at: [number, number] | null = null;
+      for (let i = Math.floor((x - far) / NET); i <= Math.floor((x + far) / NET); i++) for (let j = Math.floor((z - far) / NET); j <= Math.floor((z + far) / NET); j++) {
+        const d = Math.hypot((i + 0.5) * NET - x, (j + 0.5) * NET - z);
+        if (d < best && !kept.has(i + "," + j)) { best = d; at = [i, j]; }
+      }
+      if (!at) return true;
+      begun = { key: at[0] + "," + at[1], work: build(at[0], at[1]) };
+    }
+    const r = begun.work.next();
+    if (r.done) { keep(begun.key, r.value); begun = null; }
+  } while (performance.now() < until);
+  return false;
 }
 /** All havens within `far` metres, the nearest first. */
 export function havensNear(x: number, z: number, far: number): Haven[] {

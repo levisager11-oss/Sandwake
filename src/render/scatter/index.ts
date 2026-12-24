@@ -13,7 +13,7 @@ import { shrubTexture } from "./shrub";
 /** How far away things are seen (m), and the share of them that is drawn, for each level of quality. */
 const FAR = [360, 460, 600, 620] as const, SHARE = [0.35, 0.5, 0.85, 1] as const;
 /** Trees are the finest things here: on the lower levels only the near ones are drawn. */
-const TREES = [240, 320, 520, 620] as const;
+const TREES = [200, 250, 480, 620] as const;
 /** Ruins are seen from farther away. */
 const RUIN_FAR = 1500;
 /** Squares along each side of the field that is kept. */
@@ -263,9 +263,10 @@ export function createScatter(sand: Record<string, IUniform>): Scatter {
       const d = Math.hypot(r.x - x, r.z - z);
       if (d < d1) { second = first; d2 = d1; first = r; d1 = d; } else if (d < d2) { second = r; d2 = d; }
     }
+    if (level < 2) second = null;
     for (const want of [first, second]) {
       if (!want || halves.some((h) => h.ruin === want)) continue;
-      const k = halves.findIndex((h) => h.ruin !== first && h.ruin !== second), half = halves[k];
+      const k = halves.findIndex((h) => !h.ruin || (h.ruin !== first && h.ruin !== second)), half = halves[k];
       // Built in one picture and handed to the graphics card in the next.
       if (built !== want) { raise(want, heap); built = want; if (!filling) break; }
       const p = k * POINTS_MOST, q = k * INDEX_MOST;

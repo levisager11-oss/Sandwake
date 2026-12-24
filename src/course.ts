@@ -10,6 +10,7 @@ import type { LegUi } from "./ui/leg";
 import { save, type Settings } from "./ui/settings";
 import { windAt } from "./world/air";
 import type { Rock } from "./world/rocks";
+import { lookAhead } from "./world/havens";
 import { lead } from "./world/storm";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -28,6 +29,8 @@ export interface Course {
   step(hands: Controls, dt: number): void;
   /** After a leg, every picture: waits for the next beat or the next choice. */
   wait(hands: Controls, dt: number): void;
+  /** Works for about `ms` on the havens one will be able to choose from, long before they are needed. */
+  prepare(ms: number): void;
   /** A new aircraft is in the air after a crash. */
   reborn(): void;
 }
@@ -47,6 +50,7 @@ export function createCourse(o: {
   way = first(o.flight());
   let run: Run = newRun(o.flight(), o.flight().heading, 1, undefined, null, 1, way?.to.table ?? null), tables = [run.goal], world = run.world, calm = false, total = 0;
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
+  let known: Run | null = null; // the leg whose havens beyond are worked out
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0;
 
   function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; legUi.hide(); havenUi.hide(); }
@@ -113,6 +117,11 @@ export function createCourse(o: {
           havenUi.ways(f.x, f.z, run.storm.heading, ways(journey, f.x, f.z, run.storm.heading), (w) => { stage = "ready"; go(w); });
         });
       } else if (havenUi.open) havenUi.steer(0);
+    },
+    prepare(ms) {
+      if (!o.havens || known === run) return;
+      const x = run.goal.x, z = run.goal.z;
+      if (lookAhead(x, z, 30000, ms)) known = run;
     },
     reborn() { calm = true; world = { ground: run.world.ground, wind: windAt }; },
   };

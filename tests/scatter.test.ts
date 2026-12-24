@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { PerspectiveCamera } from "three";
+import { createScatter } from "../src/render/scatter";
 import { block, drift, drum, face, finger, stone, tree } from "../src/render/scatter/forms";
 import { fillPatch, free, KINDS, MOST, newPatch, PATCH, ruinIn, RUINS, STRIDE, type RuinKind } from "../src/render/scatter/place";
 import { CAST, HIGHEST, newHeap, raise, SAND } from "../src/render/scatter/ruins";
@@ -84,4 +86,27 @@ describe("what lies on the sand", () => {
     for (let n = 0; n < 200; n++) fillPatch(p, 100 + n, 40);
     expect((performance.now() - t) / 200).toBeLessThan(2);
   });
+});
+
+describe("the scatter in flight", () => {
+  it("follows a long flight on every level, with one, two or no ruins in sight, and never draws too much", () => {
+    for (const level of [0, 1, 2, 3] as const) {
+      const scatter = createScatter({}), camera = new PerspectiveCamera(64, 2.16, 0.4, 40000), origin = { x: 0, z: 0 };
+      scatter.setLevel(level);
+      let most = 0, calls = 0, seen = 0;
+      for (let n = 0; n < 700; n++) {
+        const x = 1026 + n * 14, z = -1348 + Math.sin(n * 0.01) * 2400;
+        if (Math.hypot(x - origin.x, z - origin.z) > 1536) { origin.x = Math.round(x / 1024) * 1024; origin.z = Math.round(z / 1024) * 1024; }
+        camera.position.set(x - origin.x, height(x, z) + 40, z - origin.z);
+        camera.rotation.set(-0.08, -n * 0.013, 0, "YXZ");
+        camera.updateMatrixWorld();
+        scatter.update(camera, origin, [{ x: x + 200, z }], n === 0);
+        most = Math.max(most, scatter.triangles); calls = Math.max(calls, scatter.calls); if (scatter.triangles > 0) seen++;
+      }
+      expect(seen).toBeGreaterThan(100);
+      expect(calls).toBeLessThanOrEqual(4);
+      expect(most, "level " + level).toBeLessThan(level < 2 ? 30000 : 60000);
+      scatter.dispose();
+    }
+  }, 60000);
 });

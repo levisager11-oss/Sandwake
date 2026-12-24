@@ -209,6 +209,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && fell < 0 && since > 1) course.wait(input.controls, dt);
+    course.prepare(1);
     if (fell >= 0) {
       const before = fell;
       fell += dt;

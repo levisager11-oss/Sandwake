@@ -70,7 +70,7 @@ export function fillPatch(p: Patch, i: number, j: number): void {
       group(x, z, 8 + Math.floor(roll() * 16), 9 + 16 * roll(), (a, b, out) => { if (groundAt(a, b, lie).floor > 0.35) put("stones", a, b, (0.22 + big * roll() ** 3) * (1.15 - 0.5 * out), 2); });
     }
     if (floor > 0.9 && pan > 0.7 && n < 2 && noise(x / 330, z / 330, 83) > 0.12) {
-      group(x, z, 3 + Math.floor(roll() * 5), 26 + 22 * roll(), (a, b) => { if (groundAt(a, b, lie).floor > 0.75) put("trees", a, b, 2.6 + 3.0 * roll(), 8); });
+      group(x, z, 3 + Math.floor(roll() * 5), 26 + 22 * roll(), (a, b) => { if (groundAt(a, b, lie).floor > 0.75) put("trees", a, b, 3.0 + 2.8 * roll(), 8); });
     }
     // In the lee of a rise, or where the floor begins.
     const lee = height(x - WIND.x * 26, z - WIND.z * 26) - y;
