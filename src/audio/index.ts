@@ -1,6 +1,7 @@
 // All sound is made here while you fly, from noise and a few tones, so that every gust and every
 // wingbeat is exactly the one you see.
 import type { Flight, Happening } from "../flight/flight";
+import type { RaidEvent } from "../run/raiders";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
 
@@ -17,6 +18,8 @@ export interface Around {
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
   flash: number;
+  /** The nearest raider that is after one: how far (m), on which side, how hard its wings beat and where in a beat, how near a shot is. */
+  hunted: boolean; hunter: number; hunterSide: number; hunterPower: number; hunterPhase: number; hunterReady: number;
 }
 
 export interface Sound {
@@ -26,6 +29,8 @@ export interface Sound {
   /** Browsers only allow sound after a touch: call this from one. */
   wake(): void;
   happen(e: Happening): void;
+  /** `far`: metres to it, `side`: -1 left to 1 right. */
+  raid(e: RaidEvent, far: number, side: number): void;
   update(f: Flight, dt: number, around: Around): void;
   /** Quiet while the game is paused or hidden. */
   pause(quiet: boolean): void;
@@ -39,6 +44,7 @@ interface Rig {
   air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
+  fuse: GainNode; fuseTone: BiquadFilterNode;
   samples: Samples; music: Music;
 }
 
@@ -80,12 +86,14 @@ function build(): Rig {
   // The storm: a deep roar one feels before one sees it, and hissing grit once inside.
   const [wall, wallTone] = layer("lowpass", 90, 0.9, 0.42);
   const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
-  return { ctx, out, hiss, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
+  // A raider's lamp before it shoots: a fuse that burns.
+  const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
+  return { ctx, out, hiss, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, out) };
 }
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
@@ -115,8 +123,40 @@ export function createSound(): Sound {
     }
   };
 
+  /** A horn over the sand: a rough fifth that swells, sinks a little and comes back from the rocks. */
+  const horn = (r: Rig, vol: number, side: number, near: number): void => {
+    // The recorded one if it is there, slower than it was blown: deeper, and from something larger.
+    if (r.samples.has("horn")) { r.samples.play("horn", vol * 4.4, 0.56 + 0.08 * near, clamp(side, -1, 1) * 0.7); return; }
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(); pan.pan.value = clamp(side, -1, 1) * 0.7;
+    // (Far away only its deep voice arrives.)
+    tone.type = "lowpass"; tone.frequency.value = 260 + 900 * near; tone.Q.value = 0.8; tone.connect(pan).connect(r.out);
+    for (const [delay, much] of [[0, 1], [0.62, 0.34], [1.35, 0.16]] as const) for (const [base, v] of [[73.4, 1], [73.9, 0.8], [110.4, 0.5], [146.2, 0.24]] as const) {
+      const t = r.ctx.currentTime + delay, o = r.ctx.createOscillator(), g = r.ctx.createGain();
+      o.type = "sawtooth"; o.frequency.setValueAtTime(base * 0.94, t); o.frequency.exponentialRampToValueAtTime(base, t + 0.45); o.frequency.setValueAtTime(base, t + 1.7); o.frequency.exponentialRampToValueAtTime(base * 0.89, t + 2.7);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * much * v, t + 0.55); g.gain.setValueAtTime(vol * much * v, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+      o.connect(g).connect(tone); o.start(t); o.stop(t + 2.9);
+    }
+  };
+
   const s: Sound = {
     on: true, size: 1,
+    raid(e, far, side) {
+      const r = rig;
+      if (!r || !s.on || quiet || r.ctx.state !== "running") return;
+      const near = 1 / (1 + (far / 260) ** 1.3), late = Math.min(3, far / 340);
+      if (e.type === "horn") horn(r, 0.05 + 0.10 * near, side, near);
+      else if (e.type === "seen") { horn(r, 0.11 + 0.10 * near, side, 0.35 + 0.65 * near); }
+      else if (e.type === "fires") { puff(r, 1.5 * near + 0.1, 500, 3400, 900, 0.7, 0.7, late, side); thump(r, 0.7 * near, 150, 48, 0.25, late); }
+      else if (e.type === "passes") { r.samples.play("dart", 1.1, 1.05, side); puff(r, r.samples.has("dart") ? 0.6 : 1.5, 700, 3300, 380, 0.42, 1.8, 0, side); }
+      else if (e.type === "hits") { r.samples.play("crash", 0.62, 1.22); thump(r, 1, 170, 34, 0.5); puff(r, 1.1, 2600, 900, 160, 0.7, 0.5); for (let i = 0; i < 5; i++) knock(r, 0.15 - i * 0.02, 110 + Math.random() * 320, 0.3, 0.02 + i * 0.06); }
+      else if (e.type === "releases") { knock(r, 0.16, 420, 0.12); r.samples.play("dart", 0.9, 0.86); puff(r, r.samples.has("dart") ? 0.6 : 1.3, 700, 4200, 1000, 0.6, 0.7); thump(r, 0.6, 170, 60, 0.18); }
+      else if (e.type === "strikes") { thump(r, 0.95 * near + 0.12, 140, 30, 0.7, late); puff(r, 1.2 * near + 0.1, 1700, 600, 110, 1.1, 0.4, late, side); }
+      else if (e.type === "down") { r.samples.play("crash", 0.75 * near + 0.05, 0.84, side, late); thump(r, 0.9 * near, 90, 24, 1.1, late); }
+      else if (e.type === "ends") puff(r, 0.7 * near, 900, 500, 200, 0.3, 0.8, late, side);
+      // It sweeps past overhead: a great worn wing, chains, and the air it pushes before it.
+      else if (e.type === "sweeps") { r.samples.play("wing-3", 1.5 * e.hard, 0.6, side * 0.5); puff(r, 1.9 * e.hard, 110, 900, 130, 0.9, 0.6, 0, side); puff(r, 0.8 * e.hard, 1200, 2600, 700, 0.5, 0.8, 0.08, side); for (let i = 0; i < 5; i++) knock(r, 0.05 * e.hard, 700 + Math.random() * 900, 0.08, 0.05 + i * 0.07); }
+      else if (e.type === "leaves") horn(r, 0.04 + 0.05 * near, side, near * 0.6);
+    },
     wake() {
       try { rig ??= build(); if (rig.ctx.state !== "running") void rig.ctx.resume(); } catch { /* no sound on this device */ }
     },
@@ -184,6 +224,15 @@ export function createSound(): Sound {
       }
       lastRock = around.rock;
       onTable = around.table < 45;
+      // Whoever hunts one is heard before it is seen: great worn wings behind one's back.
+      const { hunted, hunter, hunterSide, hunterPower, hunterPhase, hunterReady } = around, close2 = hunted ? smooth(230, 25, hunter) : 0;
+      if (hunted && close2 > 0.02 && hunterPower > 0.25 && hunterPhase < lastPhase - 0.4) {
+        r.samples.play("wing-3", 1.1 * close2 * hunterPower, 0.72, hunterSide * 0.8);
+        puff(r, 0.8 * close2 * hunterPower, 90, 300, 80, 0.5, 0.9, 0, hunterSide * 0.8); knock(r, 0.05 * close2, 96, 0.14);
+      }
+      lastPhase = hunterPhase;
+      to(r.fuse.gain, hunted ? hunterReady * (0.10 + 0.75 / (1 + hunter / 130)) : 0, 0.05);
+      to(r.fuseTone.frequency, 1500 + 3300 * hunterReady, 0.05);
       // Thunder follows the flash as late as it is far away.
       thunder -= dt;
       if (around.flash > 0.45 && thunder < 0 && ahead < 3000) {

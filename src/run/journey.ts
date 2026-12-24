@@ -66,11 +66,13 @@ export function choices(j: Journey): Choice[] {
 export function take(j: Journey, c: Choice): void { if (c.type === "repair") j.hull = 1; else j.gains.push(c.id); }
 
 export type Takes = Spec["takes"];
+/** The Shrike is no courier: it is paid half. */
+const share = (takes: Takes): number => takes === "half" ? 0.5 : 1;
 const LIGHT = (Object.keys(KIND) as Lack[]).filter((l) => KIND[l] === "light");
 /** What one brings there: what the haven lacks, or, for wings that bear little, always the same light thing it also needs. */
 const cargoFor = (to: Haven, far: number, rock: number, takes: Takes): Cargo => {
   const what = takes === "light" && KIND[to.lacks] !== "light" ? LIGHT[Math.floor(rand2(to.i, to.j, 107) * LIGHT.length)] : to.lacks;
-  const kind = KIND[what], base = far / 1000 * (55 + 70 * rock);
+  const kind = KIND[what], base = far / 1000 * (55 + 70 * rock) * share(takes);
   return { what, kind, worth: Math.round(base * (kind === "light" ? 0.8 : kind === "urgent" ? 1 : kind === "heavy" && takes === "heavy" ? 2 : 1.35) / 10) * 10, state: 1 };
 };
 
@@ -126,7 +128,7 @@ export function wayTo(to: Haven, x: number, z: number, takes: Takes = "all"): Wa
   return { to, far, rock, cargo: cargoFor(to, far, rock, takes) };
 }
 /** The first cargo of a journey is always a bag of letters: nobody has to learn flying with a heavy load. */
-export const withLetters = (w: Way): Way => ({ ...w, cargo: { what: "letters", kind: "light", worth: Math.round(w.far / 1000 * (55 + 70 * w.rock) * 0.08) * 10, state: 1 } });
+export const withLetters = (w: Way, takes: Takes = "all"): Way => ({ ...w, cargo: { what: "letters", kind: "light", worth: Math.round(w.far / 1000 * (55 + 70 * w.rock) * 0.08 * share(takes)) * 10, state: 1 } });
 /** Whether a first leg to there can begin here: neither next door nor for ever, and at most `wide` (radians) off the nose. */
 export function suits(to: { x: number; z: number }, x: number, z: number, heading: number, wide = 0.7): boolean {
   const far = Math.hypot(to.x - x, to.z - z);

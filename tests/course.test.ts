@@ -4,7 +4,7 @@ import type { Controls } from "../src/core/types";
 import { createCourse, type Course } from "../src/course";
 import { autopilot } from "../src/flight/autopilot";
 import { createFlight, step, type Flight } from "../src/flight/flight";
-import { HERON } from "../src/flight/spec";
+import { HERON, SHRIKE, type Craft, type Spec } from "../src/flight/spec";
 import { paleAt, sunAt } from "../src/render/light";
 import type { HavenUi } from "../src/ui/haven";
 import type { LegUi } from "../src/ui/leg";
@@ -14,10 +14,11 @@ import { height } from "../src/world/dunes";
 import { nearest } from "../src/world/rocks";
 
 /** The whole flow without a screen: what is shown is only counted. */
-function setting(hour: number) {
+function setting(hour: number, craft: Spec = HERON, raiders = false) {
   const sun = new Vector3(), { x, z } = placeAt(hour);
   (hour > 5.9 && hour < 18.1 ? sunAt : paleAt)(hour, sun);
-  const world = { f: createFlight(HERON, { x, z, y: height(x, z) + 40, heading: Math.atan2(sun.x, -sun.z) + 1.65, speed: 40 }) as Flight, open: false, plates: 0, picks: [] as (() => void)[], out: 0 };
+  const settings = fresh(), earned: Craft[] = []; settings.raiders = raiders;
+  const world = { f: createFlight(craft, { x, z, y: height(x, z) + 40, heading: Math.atan2(sun.x, -sun.z) + 1.65, speed: 40 }) as Flight, open: false, plates: 0, picks: [] as (() => void)[], out: 0 };
   const havenUi: HavenUi = {
     get open() { return world.open; },
     gains(_p, list, pick) { world.open = true; world.picks = list.map((c) => () => { world.open = false; pick(c); }); },
@@ -25,8 +26,8 @@ function setting(hour: number) {
     steer() {}, hide() { world.open = false; },
   };
   const legUi: LegUi = { frame() {}, result() { world.plates++; }, hide() {} };
-  const course = createCourse({ flight: () => world.f, craft: () => HERON, onEarned() {}, settings: fresh(), legUi, havenUi, onLanded() {}, onAgain() {}, onOut() { world.out++; } });
-  return { world, course };
+  const course = createCourse({ flight: () => world.f, craft: () => craft, onEarned: (c) => { earned.push(c); }, settings, legUi, havenUi, onLanded() {}, onAgain() {}, onOut() { world.out++; } });
+  return { world, course, settings, earned };
 }
 const c: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 /** Flies by itself for some seconds, as on the title. */
@@ -150,5 +151,50 @@ describe("between two legs", () => {
     expect(course.run.end).toBe(null); expect(course.run.leg).toBe(1);
     expect(off(world.f, course)).toBeLessThan(1);
     expect(course.run.whole).toBeGreaterThan(5000);
+  }, 60000);
+
+  /** From a haven on to the next one. */
+  const on = (world: ReturnType<typeof setting>["world"], course: Course): void => { wait(course, 1.5); wait(course, 0.1, { beat: 1 }); world.picks[0](); world.picks[0](); };
+
+  it("has nobody hunting on the first legs, unless one tests, and never on the title", () => {
+    const { world, course } = setting(16.6);
+    expect(course.raid).toBe(null); expect(course.expects).toBe(0);
+    course.begin(); expect(course.raid).toBe(null); expect(course.expects).toBe(0); expect(course.release()).toBe(false);
+    land(world, course); on(world, course); expect(course.run.leg).toBe(2); expect(course.raid).toBe(null);
+    const test = setting(16.6, HERON, true);
+    expect(test.course.raid).toBe(null); expect(test.course.expects).toBe(0);
+    test.course.begin(); expect(test.course.raid!.raiders.length).toBe(1); expect(test.course.expects).toBe(1);
+  }, 60000);
+
+  it("gives the Shrike two new darts at every haven", () => {
+    const { world, course } = setting(16.6, SHRIKE);
+    course.begin(); expect(course.raid!.left).toBe(2); expect(course.raid!.raiders.length).toBe(0); expect(course.expects).toBe(0);
+    const first = course.raid!; first.left = 0;
+    land(world, course); on(world, course);
+    expect(course.raid).not.toBe(first); expect(course.raid!.left).toBe(2); expect(course.release()).toBe(false);
+  }, 60000);
+
+  it("lets the raiders fly off once a leg is over, and has none left for one who is new in the air", () => {
+    const { world, course } = setting(15.2, HERON, true);
+    course.begin();
+    const raid = course.raid!, r = raid.raiders[0], f = world.f;
+    Object.assign(r, { mood: "hunts", sure: 1, hunted: true }); Object.assign(r.f, { x: f.x, y: f.y + 60, z: f.z + 200 });
+    f.crashed = true; f.events.push({ type: "crash", hard: 30 });
+    course.step({ x: 0, y: 0, beat: 0, fold: 0 }, 1 / 120);
+    expect(course.run.end).toBe("crashed"); expect(r.mood).toBe("leaves"); expect(course.raid).toBe(raid);
+    const x = r.f.x, z = r.f.z;
+    for (let i = 0; i < 240; i++) course.after(1 / 120);
+    expect(Math.hypot(r.f.x - x, r.f.z - z)).toBeGreaterThan(40);
+    course.reborn(); expect(course.raid).toBe(null);
+  }, 60000);
+
+  it("counts whoever is shaken off, once, and gives the Shrike for the third", () => {
+    const { course, settings, earned } = setting(16.6, HERON, true);
+    for (const n of [1, 2, 3]) {
+      course.begin();
+      course.raid!.shaken++; // (the hunt counts it: see raiders.test.ts)
+      for (let i = 0; i < 3; i++) course.step({ x: 0, y: 0, beat: 0.5, fold: 0 }, 1 / 120);
+      expect(settings.deeds.shaken).toBe(n); expect(earned).toEqual(n < 3 ? [] : ["shrike"]);
+    }
   }, 60000);
 });

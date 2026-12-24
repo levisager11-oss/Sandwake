@@ -46,7 +46,7 @@ export function createHangar(scene: Scene, renderer: WebGLRenderer, level: numbe
   const hangar: Hangar = {
     get: (kind) => here.get(kind) ?? null,
     build(kind) { if (coming?.kind === kind) stop(); const from = performance.now(), m = here.get(kind) ?? place(kind, createCraft(kind, { level })); hangar.took[kind] = Math.round(performance.now() - from); return m; },
-    took: { swift: 0, heron: 0, lammer: 0 },
+    took: { swift: 0, heron: 0, lammer: 0, shrike: 0 },
     fill(first) {
       const kind = first && !here.has(first) ? first : CRAFTS.find((c) => !here.has(c));
       if (!kind || coming?.kind === kind || coming && !first) return;

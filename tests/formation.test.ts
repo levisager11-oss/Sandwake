@@ -14,7 +14,7 @@ const world: World = { ground: height, wind: windAt };
 function setting(built: Craft[]) {
   const model = (): CraftModel => ({ group: new Group(), tips: { left: new Vector3(), right: new Vector3() }, update() {}, dispose() {}, shade() {}, cargo() {}, setLevel() {}, textures: [] });
   const models = new Map(built.map((c) => [c, model()])), asked: (Craft | undefined)[] = [];
-  const hangar: Hangar = { get: (c) => models.get(c) ?? null, build: (c) => models.get(c) ?? models.set(c, model()).get(c)!, fill: (c) => { asked.push(c); }, keep() {}, setLevel() {}, took: { swift: 0, heron: 0, lammer: 0 } };
+  const hangar: Hangar = { get: (c) => models.get(c) ?? null, build: (c) => models.get(c) ?? models.set(c, model()).get(c)!, fill: (c) => { asked.push(c); }, keep() {}, setLevel() {}, took: { swift: 0, heron: 0, lammer: 0, shrike: 0 } };
   const f = createFlight(SPECS.heron, { x: 2579, z: -30152, y: height(2579, -30152) + 45, heading: 0.4, speed: 40 });
   let now: Flown = { kind: "heron", body: hangar.build("heron"), f, last: { ...f }, pose: newPose(), hands: { x: 0, y: 0, beat: 0, fold: 0 } };
   now.body.group.visible = true;

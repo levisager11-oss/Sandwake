@@ -23,6 +23,8 @@ export interface Bones {
   sides: number; rings(r: number): readonly number[];
   /** Height of the elbow's pulley. */
   pulley: number;
+  /** Ribs may end in a thorn that stands out beyond the hem (m). */
+  thorn?(r: number): number;
 }
 
 const g = frame();
@@ -217,5 +219,7 @@ function buildRib(s: Solid, j: number, r: number, cells: Cells, own: Bones): voi
   // A shoe at the end holds the hem.
   const e = at(L);
   s.place(g).turned([{ x: L - 0.1 * c, r: e * 1.1 }, { x: L - 0.08 * c, r: e * 1.7 }, { x: L + 0.02 * c, r: e * 1.5 }, { x: L + 0.05 * c, r: e * 0.6 }], sides);
+  const thorn = own.thorn?.(r) ?? 0;
+  if (thorn > 0) { s.cell = cells.steel; s.place(g).turned([{ x: L, r: e * 1.35 }, { x: L + thorn * 0.45, r: e * 0.95, y: -0.04 * thorn }, { x: L + thorn, r: 0.004, y: -0.2 * thorn }], sides); }
   s.bend = null;
 }

@@ -27,8 +27,11 @@ export class Solid {
   private index: number[] = [];
   private shadow: Solid | null = null;
 
-  /** `seen` (m) is what one can just make out from where one flies: a pixel and a half. */
-  constructor(readonly detail = FULL, private readonly seen = 0) {}
+  /**
+   * `seen` (m) is what one can just make out from where one flies: a pixel and a half. `spare` (m) says how far a
+   * plainer form may lie beside the true one, where that is not simply a share of it; also for the full form then.
+   */
+  constructor(readonly detail = FULL, private readonly seen = 0, private readonly spare = 0) {}
   /** Parts of which only one set is shown at a time: triangles by name. */
   readonly variants = new Map<string, number[]>();
 
@@ -38,6 +41,8 @@ export class Solid {
   mirror = false;
   /** Shade from neighbouring parts, 0 to 1. */
   shade = 1;
+  /** How much of the lamp's light it shows (0 to 1): the lamp itself 1, what stands in its light less. By place in its joint's space. */
+  glow: number | ((x: number, y: number, z: number) => number) = 0;
   cell: Cell = { u: 0, v: 0, w: 1, h: 1, metres: 1 };
   /** Where parts are placed, in the joint's space. */
   readonly at: Frame = frame();
@@ -50,10 +55,10 @@ export class Solid {
   get triangles(): number { return this.index.length / 3; }
 
   /** How far a plainer form may lie beside the true one (m). */
-  private get slack(): number { return this.seen * (this.detail === CAST ? 1 : 0.3); }
+  private get slack(): number { return this.spare || this.seen * (this.detail === CAST ? 1 : 0.3); }
   /** Corners for a round part of this radius. */
   private corners(r: number, most: number): number {
-    if (this.detail === FULL || most <= 4) return most;
+    if ((this.detail === FULL && !this.spare) || most <= 4) return most;
     return Math.min(most, Math.max(this.detail === CAST ? 3 : 4, Math.ceil(Math.PI / Math.acos(Math.max(0, 1 - this.slack / Math.max(r, this.slack))))));
   }
 
@@ -80,7 +85,8 @@ export class Solid {
     this.nor.push((m[0] * nx + m[3] * ny + m[6] * nz) * side, m[1] * nx + m[4] * ny + m[7] * nz, m[2] * nx + m[5] * ny + m[8] * nz);
     this.uvs.push(u, v);
     const t = Math.round(255 * Math.min(1, Math.max(0, this.shade * shade)));
-    this.tone.push(t, Math.round(255 * Math.min(1, Math.max(0, worn))), 0);
+    const glow = typeof this.glow === "number" ? this.glow : this.glow(px * side, m[1] * x + m[4] * y + m[7] * z + m[10], m[2] * x + m[5] * y + m[8] * z + m[11]);
+    this.tone.push(t, Math.round(255 * Math.min(1, Math.max(0, worn))), Math.round(255 * Math.min(1, Math.max(0, glow))));
     if (this.bend) {
       const b = this.bend(px, m[2] * x + m[5] * y + m[8] * z + m[11]);
       this.bones.push(b.bone, b.bone + 1, 0, 0);
@@ -125,7 +131,7 @@ export class Solid {
       stops = this.plainer(stops);
       if (!flat) sides = this.corners(widest, sides);
       caps = caps && detail === AFAR && widest > seen;
-    }
+    } else if (this.spare && !flat) sides = this.corners(widest, sides);
     const n = stops.length, first = stops[0], last = stops[n - 1];
     // Slope of the outline on each stretch, as a normal in the (along, outwards) plane.
     const slope: [number, number][] = [];
@@ -168,7 +174,7 @@ export class Solid {
       // On long stretches the wear ends a finger's breadth from the edge.
       const A = stops[i], B = stops[i + 1], reach = 0.035 / Math.hypot(B.x - A.x, B.r - A.r), wa = proud[i], wb = proud[i + 1];
       const cuts = [0];
-      if (!flat && detail === FULL && reach < 0.35) { if (wa) cuts.push(reach); if (wb) cuts.push(1 - reach); }
+      if (!flat && detail === FULL && reach < 0.35 && !(this.spare && widest < 0.05)) { if (wa) cuts.push(reach); if (wb) cuts.push(1 - reach); }
       cuts.push(1);
       let p = -1;
       for (const t of cuts) {
@@ -339,7 +345,7 @@ export class Solid {
   /** Of `n` + 1 columns of a grid those without which it would look different. */
   private telling(n: number, m: number, at: (i: number, j: number, k: number) => number, tone: (i: number, j: number) => number, bends: boolean): number[] {
     const out = [0], { slack } = this;
-    if (this.detail === FULL) { for (let i = 1; i <= n; i++) out.push(i); return out; }
+    if (this.detail === FULL && !this.spare) { for (let i = 1; i <= n; i++) out.push(i); return out; }
     /** Whether column i lies close enough to the straight way from a to b. */
     const near = (a: number, b: number, i: number): boolean => {
       for (let j = 0; j <= m; j++) {

@@ -53,8 +53,10 @@ export interface Spec {
   approach: number; braking: number;
   /** Top and bottom of a full wingbeat at the shoulder, and how the arm is held in a glide (radians). */
   beatTop: number; beatLow: number; held: number;
-  /** Which cargo it is made for. */
-  takes: "all" | "light" | "heavy";
+  /** Which cargo it is made for. "half": everything, for half the pay. */
+  takes: "all" | "light" | "heavy" | "half";
+  /** Darts it carries, new ones at every haven. */
+  darts: number;
 }
 
 export const GRAVITY = 11;
@@ -82,7 +84,7 @@ export const HERON: Spec = {
   calmFrom: 36, calmTo: 43, calmNose: -0.058,
   nimble: 1, plunge: 1, pivot: 0.95, soar: 1, snap: 0, restless: 0, sturdy: 1, approach: 1, braking: 1,
   beatTop: 0.74, beatLow: -0.42, held: 0.1,
-  takes: "all",
+  takes: "all", darts: 0,
 };
 
 /** Light and nervous: turns on a wingtip and pays for it with speed, tires fast and recovers fast, breaks easily. */
@@ -108,7 +110,7 @@ export const SWIFT: Spec = {
   calmFrom: 38, calmTo: 41, calmNose: -0.07,
   nimble: 1.45, plunge: 1.3, pivot: 1.25, soar: 0.9, snap: 0.95, restless: 1.4, sturdy: 0.72, approach: 0.9, braking: 1.1,
   beatTop: 0.84, beatLow: -0.42, held: 0.02,
-  takes: "light",
+  takes: "light", darts: 0,
 };
 
 /** A huge slow glider: hardly loses height and lives on rising air, but only has a few strong strokes and needs room. */
@@ -134,13 +136,67 @@ export const LAMMER: Spec = {
   calmFrom: 35, calmTo: 41, calmNose: -0.028,
   nimble: 0.55, plunge: 0.72, pivot: 0.55, soar: 1.5, snap: 0, restless: 0, sturdy: 1.45, approach: 1.5, braking: 0.8,
   beatTop: 0.66, beatLow: -0.38, held: 0.13,
-  takes: "heavy",
+  takes: "heavy", darts: 0,
 };
 
-export type Craft = "heron" | "swift" | "lammer";
+/** Nervous and strong: accelerates like no other and keeps its speed in a turn, but it does not float. Flown with its
+ * wings, not with the air; it trembles, comes in fast, and drops like a stone when they are tired. */
+export const SHRIKE: Spec = {
+  name: "Shrike",
+  stand: 2.6,
+  span: 13,
+  stall: 19.5,
+  maxLoad: 6.8,
+  drag: 2.1e-4, dragFast: 3.1e-6,
+  dragLift: 1.9,
+  foldLift: 0.3, foldDrag: 0.45,
+  power: 310, push: 13.5, hover: 1.95,
+  rate: 2.5, rateFull: 3.4,
+  maxBank: 1.28, maxUp: 0.95, maxDown: 1.05,
+  rollQuick: 4.2, pitchQuick: 3.4,
+  follow: 0.34,
+  turn: 1.04,
+  strainBeat: 0.098, coolGlide: 0.105, coolFold: 0.17,
+  tire: 1,
+  strainLoad: 4,
+  crash: 10,
+  calmFrom: 43, calmTo: 49, calmNose: -0.085,
+  nimble: 1.25, plunge: 1.14, pivot: 1.05, soar: 0.8, snap: 0.45, restless: 2.3, sturdy: 0.95, approach: 1.05, braking: 1.1,
+  beatTop: 0.8, beatLow: -0.45, held: 0.06,
+  takes: "half", darts: 2,
+};
+
+/** What the raiders fly: heavier and faster than all others, quick to gain speed and to lose it again with spread wings,
+ * and hardly ever tired. As fast as it is it needs a lot of room to turn. */
+export const RAIDER: Spec = {
+  name: "Raider",
+  stand: 3.2,
+  span: 18,
+  stall: 19,
+  maxLoad: 4.8,
+  drag: 2.4e-4, dragFast: 3.6e-6,
+  dragLift: 2.3,
+  foldLift: 0.32, foldDrag: 0.45,
+  power: 650, push: 10, hover: 1.5,
+  rate: 1.5, rateFull: 2,
+  maxBank: 1.2, maxUp: 1.15, maxDown: 1,
+  rollQuick: 2.8, pitchQuick: 2.3,
+  follow: 0.48,
+  turn: 1.3,
+  strainBeat: 0.032, coolGlide: 0.12, coolFold: 0.2,
+  tire: 0.8,
+  strainLoad: 3.4,
+  crash: 11,
+  calmFrom: 42, calmTo: 50, calmNose: -0.06,
+  nimble: 0.9, plunge: 1.1, pivot: 0.7, soar: 1, snap: 0, restless: 0, sturdy: 1, approach: 1, braking: 1,
+  beatTop: 0.74, beatLow: -0.44, held: 0.12,
+  takes: "all", darts: 0,
+};
+
+export type Craft = "heron" | "swift" | "lammer" | "shrike";
 /** In the order in which they stand beside each other. */
-export const CRAFTS: readonly Craft[] = ["swift", "heron", "lammer"];
-export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER };
+export const CRAFTS: readonly Craft[] = ["swift", "heron", "lammer", "shrike"];
+export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE };
 /** How large it is: 1 is the Heron. */
 export const sizeOf = (s: Spec): number => s.span / 15;
 /** How much farther its wingtips reach than the Heron's (m). */

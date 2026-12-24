@@ -4,8 +4,9 @@ Fly flapping-wing aircraft over an endless desert. A game for the browser, on ph
 made for [Toki](https://playtoki.app).
 
 **Now:** fly from haven to haven, always ahead of a storm that never stops. Land by hand, pick one
-improvement and the next way on a map, carry what the next haven lacks. Three aircraft, each to be learned
-anew: the Heron (balanced), the Swift (light, quick, fragile) and the Lammer (huge, slow, lives on rising air).
+improvement and the next way on a map, carry what the next haven lacks. Four aircraft, each to be learned
+anew: the Heron (balanced), the Swift (light, quick, fragile), the Lammer (huge, slow, lives on rising air) and the
+Shrike (nervous, strong, armed). On some legs raiders hunt the courier.
 What the finished game will be is in the [design](docs/superpowers/specs/2026-12-23-sandwake-design.md);
 what was decided along the way is in [decisions](docs/decisions.md).
 

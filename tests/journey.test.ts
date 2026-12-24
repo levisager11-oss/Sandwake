@@ -94,6 +94,12 @@ describe("a journey", () => {
     expect(pays({ ...m }, 2000)).toBeGreaterThan(pays({ ...m }, 300) * 1.8);
   });
 
+  it("pays whoever carries everything with darts on board half as much", () => {
+    const at = havensNear(0, 0, 20000)[0], j = newJourney(4, at), all = ways(j, at.x, at.z, 0.4, "all"), half = ways(j, at.x, at.z, 0.4, "half");
+    expect(half.map((w) => w.cargo.what)).toEqual(all.map((w) => w.cargo.what));
+    half.forEach((w, i) => expect(Math.abs(w.cargo.worth - all[i].cargo.worth / 2)).toBeLessThan(6));
+  });
+
   it("brings the storm closer at every start, but never on top of one", () => {
     for (let i = 1; i < 20; i++) expect(gap(i, 900)).toBeLessThanOrEqual(gap(i - 1, 900));
     expect(gap(30, 0)).toBeGreaterThan(300);

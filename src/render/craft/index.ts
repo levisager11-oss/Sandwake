@@ -5,14 +5,18 @@ import type { Craft as Kind } from "../../flight/spec";
 import { HERON_KIT } from "./heron";
 import { LAMMER_KIT } from "./lammer";
 import { makeCraft, type Craft, type CraftOptions, type Kit } from "./model";
+import { RAIDER_KIT } from "./raider";
+import { SHRIKE_KIT } from "./shrike";
 import { SWIFT_KIT } from "./swift";
 
 export type { Craft, CraftOptions } from "./model";
 
-const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT };
+/** All there are models of: what one can fly, and what the raiders fly. */
+export type Model = Kind | "raider";
+const KITS: Record<Model, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, raider: RAIDER_KIT };
 
 /** Builds one at once: for the loading screen. */
-export function createCraft(kind: Kind, options?: CraftOptions): Craft {
+export function createCraft(kind: Model, options?: CraftOptions): Craft {
   const work = makeCraft(KITS[kind], options);
   for (;;) { const step = work.next(); if (step.done) return step.value; }
 }
@@ -30,7 +34,7 @@ export interface Coming {
  * textures at a time goes to the graphics card. Put it into the scene in the same picture in which the old
  * one is taken out, and dispose of the old one only then: so its shaders, which are the same, are kept.
  */
-export function bringCraft(kind: Kind, renderer: WebGLRenderer, options?: CraftOptions, budget = 4): Coming {
+export function bringCraft(kind: Model, renderer: WebGLRenderer, options?: CraftOptions, budget = 4): Coming {
   let off = false;
   const next = (): Promise<void> => new Promise((go) => { if (document.hidden) setTimeout(go, 30); else requestAnimationFrame(() => go()); });
   const work = async (): Promise<Craft | null> => {
@@ -55,7 +59,7 @@ export function bringCraft(kind: Kind, renderer: WebGLRenderer, options?: CraftO
 }
 
 /** How long each piece of the work takes (ms), for checks. */
-export function timeCraft(kind: Kind, options?: CraftOptions): number[] {
+export function timeCraft(kind: Model, options?: CraftOptions): number[] {
   const parts = makeCraft(KITS[kind], options), took: number[] = [];
   for (;;) { const from = performance.now(), step = parts.next(); took.push(performance.now() - from); if (step.done) { step.value.dispose(); return took; } }
 }

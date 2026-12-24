@@ -47,6 +47,8 @@ export interface Run {
   rules: Rules;
   /** Harm taken in the last step, for what is on board. */
   harm: number;
+  /** What broke it in the end was a raider's dart, not the storm. */
+  shot: boolean;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -82,7 +84,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0,
+    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false,
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables);

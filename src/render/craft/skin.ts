@@ -25,6 +25,12 @@ export interface Ribbon {
   piece: number;
   /** Stretches along it. */
   parts: number;
+  /** 0 a light ribbon, 1 as heavy as a chain: it hangs more and flutters less. */
+  heavy?: number;
+  /** Narrow and wide by turns, like the links of a chain. */
+  links?: boolean;
+  /** A torn strip: it gets narrower, unevenly. */
+  ragged?: boolean;
 }
 
 export interface SkinPlan {
@@ -41,6 +47,11 @@ export interface SkinPlan {
   across: number; along: number;
   /** The point of the leading rib at which the last panel begins on it. */
   leads: number;
+  /** What a sail has lost, side by side (0 right): how much is torn off at its free edge at a place across it (shares), and which of its pieces are gone. */
+  torn?(side: number, panel: number, u: number): number;
+  gone?(side: number, panel: number, u: number, v: number): boolean;
+  /** Pieces of a panel, across and along, that throw its shadow. */
+  plain?: readonly [number, number];
   /** Width of a single feather before and behind its rib. */
   feather?: { ahead(r: number, v: number): number; behind(r: number, v: number): number };
   ribbons: readonly Ribbon[];
@@ -101,19 +112,20 @@ export function createSkin(own: SkinPlan): Skin {
   const spare = [0, 0, 0];
 
   // Which two points of a rib a place on the panel lies between. The free edge is scalloped.
-  const row = new Uint8Array(PANELS * PANEL), part = new Float32Array(PANELS * PANEL);
-  const across = new Float32Array(NU + 1), wave = new Float32Array(NU + 1), along = new Float32Array(PANELS * PANEL);
+  // (Both wings may be torn in other places.)
+  const SAIL = PANELS * PANEL, row = new Uint8Array(2 * SAIL), part = new Float32Array(2 * SAIL);
+  const across = new Float32Array(NU + 1), wave = new Float32Array(NU + 1), along = new Float32Array(2 * SAIL);
   // How far waves and the hem's flutter lift each point, and how far behind the leading edge it lies.
-  const loft = new Float32Array(PANELS * PANEL), whip = new Float32Array(PANELS * PANEL), behind = new Float32Array(PANELS * PANEL);
+  const loft = new Float32Array(2 * SAIL), whip = new Float32Array(2 * SAIL), behind = new Float32Array(2 * SAIL);
   for (let i = 0; i <= NU; i++) {
     const u = i / NU;
     // Drawn flat where it leaves the ribs, round in the middle.
     across[i] = (4 * u * (1 - u)) ** 1.35;
     wave[i] = Math.sin(2 * Math.PI * u);
   }
-  for (let p = 0; p < PANELS; p++) for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
-    const u = i / NU, v = j / NV, k = p * PANEL + j * (NU + 1) + i;
-    const w = v * (1 - own.scallop[p] * (4 * u * (1 - u)) ** 0.8 * v), at = Math.min(NR - 1e-4, w * NR);
+  for (let side = 0; side < 2; side++) for (let p = 0; p < PANELS; p++) for (let j = 0; j <= NV; j++) for (let i = 0; i <= NU; i++) {
+    const u = i / NU, v = j / NV, k = side * SAIL + p * PANEL + j * (NU + 1) + i;
+    const w = v * (1 - own.scallop[p] * (4 * u * (1 - u)) ** 0.8 * v) * (1 - (own.torn?.(side, p, u) ?? 0) * v * v), at = Math.min(NR - 1e-4, w * NR);
     row[k] = Math.floor(at); part[k] = at - row[k];
     // Tied down where it meets the bones, fullest past the middle, a little tighter at the hem.
     const start = clamp(w / 0.32, 0, 1);
@@ -175,7 +187,7 @@ export function createSkin(own: SkinPlan): Skin {
       const high = life.ripple * (0.1 + 0.9 * limp) * room, flap = life.flutter * room;
       const a = p * NODES * 6, b = a + NODES * 6, base = start + p * PANEL;
       for (let j = 0, k = 0; j <= NV; j++) for (let i = 0; i <= NU; i++, k++) {
-        const q = p * PANEL + k, r = row[q], f = part[q], g = 1 - f, u = i / NU, o = 1 - u;
+        const q = side * SAIL + p * PANEL + k, r = row[q], f = part[q], g = 1 - f, u = i / NU, o = 1 - u;
         const a0 = a + r * 6, a1 = a0 + 6, b0 = b + r * 6, b1 = b0 + 6;
         const ag = o * g, af = o * f, bg = u * g, bf = u * f;
         const l = loose[r] * g + loose[r + 1] * f;
@@ -354,17 +366,17 @@ export function createSkin(own: SkinPlan): Skin {
       if (dt > 0) { const rise = known ? clamp((y - held[n * 2]) / dt, -25, 25) : 0; held[n * 2 + 1] += (rise - held[n * 2 + 1]) * (1 - Math.exp(-18 * dt)); held[n * 2] = y; }
       // It points where the air goes; without any it hangs.
       const step = r.length / r.parts, rise = held[n * 2 + 1] / Math.max(14, speed), free = typeof on === "number", w = r.wide / 2;
-      const run = t * (9 + 13 * wind) + n * 2.4, high = 0.05 + 0.34 * wind * (free ? 1 : 0.62), short = (free ? 2.6 : 1.5) + 2.4 / r.length;
+      const heavy = r.heavy ?? 0, run = t * (9 + 13 * wind) * (1 - 0.45 * heavy) + n * 2.4, high = (0.05 + 0.34 * wind * (free ? 1 : 0.62)) * (1 - 0.6 * heavy), short = (free ? 2.6 : 1.5) + 2.4 / r.length;
       for (let i = 0; i <= r.parts; i++) {
         const s = i / r.parts, k = (base + i * 2) * 3;
         // The slope of a wave that runs along it and grows towards the free end.
         const swing = high * (0.25 + 0.75 * s), lean = swing * (sine(s * r.length * short - run) + 0.4 * sine(s * r.length * short * 1.7 - run * 1.6 + n));
-        const down = 1 - blown * (0.93 - 0.1 * s), dy = -down * 1.1 - rise * (1 - 0.6 * s) + lean, dx = -life.aside * 0.3 * s * wind + 0.5 * swing * sine(s * r.length * short * 0.6 - run * 0.55 + n * 1.3), dz = 0.12 + blown;
+        const down = 1 - blown * (0.93 - 0.1 * s) * (1 - 0.32 * heavy), dy = -down * 1.1 - rise * (1 - 0.6 * s) + lean, dx = -life.aside * 0.3 * s * wind + 0.5 * swing * sine(s * r.length * short * 0.6 - run * 0.55 + n * 1.3), dz = 0.12 + blown;
         const l = step / Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (i > 0) { x += dx * l; y += dy * l; z += dz * l; }
         if (!free) { const low = own.floor(z) + 0.03; if (y < low) y = low; }
         // It turns about its length a little, so that now its face shows and now its edge.
-        const roll = 1.9 * swing * sine(s * r.length * 1.7 - run * 0.4 + n * 0.8), c = w * (1 - 0.5 * roll * roll), d = w * roll, e = s > 0.999 ? 0.35 : 1;
+        const roll = 1.9 * swing * sine(s * r.length * 1.7 - run * 0.4 + n * 0.8), c = w * (1 - 0.5 * roll * roll), d = w * roll, e = (s > 0.999 ? 0.35 : 1) * (r.links && i % 2 ? 0.34 : 1) * (r.ragged ? (1 - 0.62 * s) * (0.62 + 0.38 * sine(i * 2.31 + n * 1.7)) + 0.04 : 1);
         position[k] = x - c * e; position[k + 1] = y - d * e; position[k + 2] = z;
         position[k + 3] = x + c * e; position[k + 4] = y + d * e; position[k + 5] = z;
         const q = dy / dz, len = 1 / Math.sqrt(1 + q * q + roll * roll);
@@ -386,10 +398,12 @@ export function createSkin(own: SkinPlan): Skin {
   for (let p = 0; p < PANELS; p++) for (let j = 0; j < NODES; j++) rest[p * NODES + j] = width(p, j);
 
   const flat = (k: number): [number, number] => [position[k * 3], position[k * 3 + 2]];
-  wing(0, rig, calm, quiet, straight, 0);
-  for (let k = 0; k < PANELS * PANEL; k++) behind[k] = position[k * 3 + 2] + 0.3 * position[k * 3];
+  for (let side = 1; side >= 0; side--) {
+    wing(side, rig, calm, quiet, straight, 0);
+    for (let k = 0; k < SAIL; k++) { const at = (side * WING + k) * 3; behind[side * SAIL + k] = position[at + 2] + 0.3 * Math.abs(position[at]); }
+  }
   for (let k = 0; k < FRONT; k++) restX[k] = position[(PANELS * PANEL + k) * 3];
-  shut[0] = -1;
+  shut[0] = shut[1] = -1;
   const plan: Plan = {
     ribs: Array.from({ length: PANELS + 1 }, (_, r) => Array.from({ length: NODES }, (_, j): [number, number] => [lines[(r * NODES + j) * 6], lines[(r * NODES + j) * 6 + 2]])),
     hems: Array.from({ length: PANELS }, (_, p) => Array.from({ length: NU + 1 }, (_, i) => flat(p * PANEL + NV * (NU + 1) + i))),
@@ -398,18 +412,20 @@ export function createSkin(own: SkinPlan): Skin {
   };
 
   /** Triangles between the points at `us` and `vs` of a patch that is `nu` wide. */
-  const net = (out: number[], base: number, nu: number, us: readonly number[], vs: readonly number[], flip: boolean): void => {
+  const net = (out: number[], base: number, nu: number, us: readonly number[], vs: readonly number[], flip: boolean, gone?: (i: number, j: number) => boolean): void => {
     for (let j = 0; j < vs.length - 1; j++) for (let i = 0; i < us.length - 1; i++) {
+      if (gone?.((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)) continue;
       const a = base + vs[j] * (nu + 1) + us[i], b = base + vs[j] * (nu + 1) + us[i + 1], c = base + vs[j + 1] * (nu + 1) + us[i], d = base + vs[j + 1] * (nu + 1) + us[i + 1];
       if (flip) out.push(a, b, c, b, d, c); else out.push(a, c, b, b, c, d);
     }
   };
   const every = (n: number, parts: number): number[] => Array.from({ length: parts + 1 }, (_, i) => Math.round(i * n / parts));
   /** All of a patch for the eye, and `cu` by `cv` pieces of it for the shadow. */
-  const grid = (base: number, nu: number, nv: number, flip: boolean, cu: number, cv: number): void => {
-    net(index, base, nu, every(nu, nu), every(nv, nv), flip);
-    if (cu) net(plain, base, nu, every(nu, cu), every(nv, cv), flip);
+  const grid = (base: number, nu: number, nv: number, flip: boolean, cu: number, cv: number, gone?: (i: number, j: number) => boolean): void => {
+    net(index, base, nu, every(nu, nu), every(nv, nv), flip, gone);
+    if (cu) net(plain, base, nu, every(nu, cu), every(nv, cv), flip, gone);
   };
+  const [plainU, plainV] = own.plain ?? [Math.ceil(NU / 2), 5];
   const S = CLOTH_SIZE;
   for (let side = 0; side < 2; side++) {
     wing(side, rig, calm, quiet, straight, 0);
@@ -417,7 +433,7 @@ export function createSkin(own: SkinPlan): Skin {
       uv[k * 2] = wingU(sheet, Math.abs(position[k * 3]));
       uv[k * 2 + 1] = wingV(sheet, position[k * 3 + 2], side);
     }
-    for (let p = 0; p < PANELS; p++) grid(side * WING + p * PANEL, NU, NV, side === 1, Math.ceil(NU / 2), 5);
+    for (let p = 0; p < PANELS; p++) grid(side * WING + p * PANEL, NU, NV, side === 1, plainU, plainV, own.gone && ((i, j) => own.gone!(side, p, i / NU, j / NV)));
     grid(side * WING + PANELS * PANEL, FU, FV, side === 1, 5, 2);
     for (let q = 0; q < FEATHERS; q++) {
       const base = side * WING + PANELS * PANEL + FRONT + q * QUILL, r = PANELS + q, piece = sheet.pieces[VANES + q], { ahead, behind } = own.feather!;

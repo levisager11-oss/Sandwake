@@ -280,3 +280,36 @@ desert. One that is not earned yet shows as a dark shape with its deed.
 
 **Raiders** (owner: rare and frightening): one or two, not on every leg. Seen from far away, they hunt you, and
 one loses them between rocks, low in the dunes or in the storm.
+
+### Raiders and the Shrike in detail
+
+All calls, made on 24 December within what the owner has said: rare and frightening, one or two, not on every leg, seen
+from far away, they hunt you, one loses them between rocks, low in the dunes or in the storm; darts that can be seen and
+dodged; the Shrike locks on and releases.
+
+**When.** Never on the first two legs of a journey. From the third on about every third leg has one, far out every
+second, and from the sixth leg on there can be two. Never two legs in a row before the sixth.
+
+**How it goes.**
+1. *A sign.* Two to three kilometres ahead and to one side a dark thing circles over a rock, like a vulture. A horn, far
+   off. Whoever keeps low and out of sight is never noticed at all.
+2. *It has seen you.* It turns, folds its wings and comes. The horn again, nearer.
+3. *The hunt.* It climbs behind you and stoops. A little faster than the Heron in straight flight, so one cannot simply
+   fly away, but it turns more widely.
+4. *The dart.* Before each one its lamp flares for a good second: that is the moment to break away. The dart is slow and
+   trails sparks and smoke. It follows only a little. A hit takes about a fifth of the aircraft and throws it about; it
+   never ends a whole aircraft at once. Then it has to reload for some seconds.
+5. *Losing it.* Rock between you, a dune between you, or the storm: after some seconds it does not know any more where you
+   are, searches where it saw you last, and gives up. It does not follow into the storm, and turns away near a haven.
+   Chasing somebody through rocks it can fly into them. That is allowed to happen.
+
+**The raider's aircraft** is nobody's to fly: long crooked wings bent like an M, ragged sails in rust and soot, a hooked
+ram, chains and strips of cloth that trail behind, one lamp. Its outline alone must tell what it is.
+
+**The Shrike**: nervous and strong. Two darts, new ones at every haven. A raider that stays in view before the nose for a
+good second is locked on to; then one releases. A hit breaks a wing, and it goes down turning over into the sand. No
+points for that. It carries everything, for half the pay.
+
+**Its deed**: three raiders shaken off, in all. In builds for testing it is open, and the tuning sheet has a switch that
+brings a raider on every leg, the first one too.
+

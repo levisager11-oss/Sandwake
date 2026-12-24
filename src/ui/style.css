@@ -173,3 +173,16 @@
 @media (max-width: 480px) and (max-height: 340px) { .leash { top: 58px; } .times { top: 64px; } .news { bottom: 38px; } }
 /* Once the journey is over they come forward again: one of them leads to the other aircraft. */
 #ui.aloft.ended:not(.sheeted) .corner { opacity: 1; }
+
+/* Raiders: where they are, what is locked on to, and the darts. */
+.threat, .lock { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; transition: opacity .25s; }
+.threat svg { position: absolute; left: -30px; top: -16px; width: 60px; height: 32px; fill: none; stroke: var(--mark); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.threat.on { opacity: .85; } .threat.blind { opacity: .4; } .threat.blind .tip { opacity: 0; }
+.threat.aims { opacity: 1; } .threat.aims svg { stroke: var(--ember); stroke-width: 3.4; }
+.lock.on { opacity: .8; } .lock i { position: absolute; width: 11px; height: 11px; border: 1.6px solid var(--mark); border-width: 1.6px 0 0 1.6px; }
+.lock i:nth-child(1) { left: -24px; top: -24px; } .lock i:nth-child(2) { left: 12px; top: -24px; transform: rotate(90deg); } .lock i:nth-child(3) { left: 12px; top: 12px; transform: rotate(180deg); } .lock i:nth-child(4) { left: -24px; top: 12px; transform: rotate(270deg); }
+.lock.full { opacity: 1; } .lock.full i { border-color: var(--ember); border-width: 3px 0 0 3px; }
+#ui .darts { position: absolute; right: calc(18px + env(safe-area-inset-right)); top: 27%; width: 68px; height: 68px; display: flex; align-items: center; justify-content: center; gap: 1px; border: 1.5px solid var(--line); border-radius: 50%; background: var(--press); opacity: 0; pointer-events: none; touch-action: none; transition: opacity .3s; }
+#ui .darts.on { opacity: .8; pointer-events: auto; } .darts svg { width: 27px; height: 27px; fill: currentColor; color: var(--mark); } .darts[data-left="1"] svg:last-child { opacity: .18; }
+#ui .darts.full { opacity: 1; border: 2.5px solid var(--ember); } .darts.full svg { color: var(--ember); }
+#ui.plated .darts, #ui.sheeted .darts { visibility: hidden; }

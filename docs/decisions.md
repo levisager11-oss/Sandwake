@@ -108,3 +108,14 @@ changed with a word.
   sharper filter; on computers it never has less than one pixel to a point.
 - **The aircraft's shadow on itself is drawn in every picture.** Every second one shimmered. The soft one on the sand may
   skip one.
+- **Raiders** come from the third leg of a journey on, never on every one. Before each shot the lamp flares for a second:
+  that is when to break away. Downing one gives no points. In test builds the tuning sheet brings one on every flight.
+- **The raider looks larger from afar than it is** (1.3 times at 300 m, 2.9 times at 1500 m), or one would see a grey
+  speck where something should make one afraid. It still only ever grows as it comes nearer, and where it is and what
+  hits it stays true.
+- **To let go of a dart:** a button on the right for a thumb, F or Enter, the middle button of the mouse, X or RB on a
+  gamepad. It counts when the finger comes down, not when it is lifted.
+- **The horn and the dart that rushes past** are recorded (ElevenLabs, 8 takes, about 70 credits); everything else about
+  the raiders is made while one flies, and those two have live versions too, should a recording be missing.
+- **Pictures for checks must not jump in place or time:** leftovers of the jump (a sliver of wing trail, shade that is
+  half renewed) look like faults of the desert. What one sees in real flight was compared with the settled picture: the same.

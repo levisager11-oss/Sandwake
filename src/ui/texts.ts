@@ -24,7 +24,7 @@ const en = {
   noGraphics: "This browser cannot draw Sandwake. It needs WebGL 2.",
   lost: "The picture was lost. Tap to load it again.",
   kmh: "km/h", m: "m", km: "km",
-  landed: "You made it", torn: "The storm took you", crashed: "Crashed",
+  landed: "You made it", torn: "The storm took you", shot: "A raider brought you down", crashed: "Crashed",
   way: "Flown", bestTimes: "Boldest", soft: "Soft landing", early: "Ahead of the storm", points: "Points", total: "In all", record: "Your best",
   onward: "Beat your wings to fly on", again: "Beat your wings to try again",
   arrived: "Arrived in", reached: "Havens reached", chooseGain: "One thing for the", chooseWay: "Where next?",
@@ -39,8 +39,10 @@ const en = {
   warm0: "They kept a lamp lit for you.", warm1: "Bread, tea, and far too many questions.", warm2: "Someone waved before you had stopped.", warm3: "The children want to touch the wings.",
   cold0: "They weigh everything twice.", cold1: "Nobody asks about the storm.", cold2: "The gate was open before you knocked.", cold3: "The lamps here never go out.",
   left0: "One lamp still burns.", left1: "The lower rooms belong to the sand.", left2: "The others will come back, says the old one.", left3: "Somewhere a bell rings by itself.",
-  heronLine: "Balanced and strong, carries everything", swiftLine: "Fast and nervous, breaks easily", lammerLine: "Huge and slow, lives on rising air",
-  swiftDeed: "Yours at the third haven of one journey", lammerDeed: "Yours after ten loads delivered", soFar: "so far",
+  heronLine: "Balanced and strong, carries everything", swiftLine: "Fast and nervous, breaks easily", lammerLine: "Huge and slow, lives on rising air", shrikeLine: "Nervous and strong, armed with two darts",
+  swiftDeed: "Yours at the third haven of one journey", lammerDeed: "Yours after ten loads delivered", shrikeDeed: "Yours after three raiders shaken off", soFar: "so far",
+  release: "Let go of a dart", raider: "A raider! Lose it between rocks, low in the dunes or in the storm", raiderLost: "It has lost you", raiderDown: "It goes down", raidersTest: "A raider on every flight",
+  releaseTouch: "Keep it before you, then tap the darts", releaseKeys: "Keep it before you, then F", 
   flyThe: "Fly the *", isYours: "The * is yours", waits: "It waits on the title", hangar: "Other aircraft", former: "Previous aircraft", next: "Next aircraft",
 };
 export type Texts = Record<keyof typeof en, string>;
@@ -69,7 +71,7 @@ const de: Texts = {
   noGraphics: "Dieser Browser kann Sandwake nicht zeichnen. Es braucht WebGL 2.",
   lost: "Das Bild ging verloren. Tippe, um es neu zu laden.",
   kmh: "km/h", m: "m", km: "km",
-  landed: "Geschafft", torn: "Der Sturm hat dich geholt", crashed: "Abgestürzt",
+  landed: "Geschafft", torn: "Der Sturm hat dich geholt", shot: "Ein Räuber hat dich erwischt", crashed: "Abgestürzt",
   way: "Geflogen", bestTimes: "Am kühnsten", soft: "Sanfte Landung", early: "Vor dem Sturm", points: "Punkte", total: "Insgesamt", record: "Dein Bestes",
   onward: "Schlag mit den Flügeln: weiter", again: "Schlag mit den Flügeln: noch einmal",
   arrived: "Angekommen in", reached: "Erreichte Häfen", chooseGain: "Eins für den", chooseWay: "Wohin jetzt?",
@@ -84,8 +86,10 @@ const de: Texts = {
   warm0: "Sie haben dir ein Licht angelassen.", warm1: "Brot, Tee und viel zu viele Fragen.", warm2: "Jemand winkte, bevor du standest.", warm3: "Die Kinder wollen die Flügel anfassen.",
   cold0: "Hier wird alles zweimal gewogen.", cold1: "Niemand fragt nach dem Sturm.", cold2: "Das Tor stand offen, bevor du geklopft hast.", cold3: "Die Lampen gehen hier nie aus.",
   left0: "Eine Lampe brennt noch.", left1: "Die unteren Räume gehören dem Sand.", left2: "Die anderen kommen zurück, sagt der Alte.", left3: "Irgendwo läutet eine Glocke von selbst.",
-  heronLine: "Ausgewogen und stark, trägt alles", swiftLine: "Schnell und nervös, bricht leicht", lammerLine: "Riesig und langsam, lebt vom Aufwind",
-  swiftDeed: "Gehört dir beim dritten Hafen einer Reise", lammerDeed: "Gehört dir nach zehn gelieferten Ladungen", soFar: "bisher",
+  heronLine: "Ausgewogen und stark, trägt alles", swiftLine: "Schnell und nervös, bricht leicht", lammerLine: "Riesig und langsam, lebt vom Aufwind", shrikeLine: "Nervös und stark, mit zwei Pfeilen bewaffnet",
+  swiftDeed: "Gehört dir beim dritten Hafen einer Reise", lammerDeed: "Gehört dir nach zehn gelieferten Ladungen", shrikeDeed: "Gehört dir nach drei abgeschüttelten Räubern", soFar: "bisher",
+  release: "Einen Pfeil loslassen", raider: "Ein Räuber! Häng ihn ab: zwischen Felsen, tief in den Dünen oder im Sturm", raiderLost: "Er hat dich verloren", raiderDown: "Er stürzt ab", raidersTest: "Ein Räuber auf jedem Flug",
+  releaseTouch: "Halte ihn vor dir, dann tippe auf die Pfeile", releaseKeys: "Halte ihn vor dir, dann F", 
   flyThe: "* fliegen", isYours: "Der * gehört dir", waits: "Er wartet auf dem Titelbild", hangar: "Anderer Flieger", former: "Voriger Flieger", next: "Nächster Flieger",
 };
 export const all = { en, de };

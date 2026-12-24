@@ -11,6 +11,8 @@ export const BODY = 0, HEAD = 1, BEAK = 2, TAIL = 3, TAIL_WIRE = 4;
 export const PILOT = TAIL_WIRE + 4, LOOK = PILOT + 1;
 /** What hangs or is lashed below, and the ropes it hangs on. */
 export const LOAD = LOOK + 1, LOADS = 3, ROPE = LOAD + LOADS, ROPES = 8;
+/** Those with a single load have room for two darts, or for a lamp. */
+export const DART = LOAD + 1, LAMP = LOAD + 2;
 /** Vanes of the tail fan, at most `MOST_VANES`. */
 export const VANE = ROPE + ROPES, MOST_VANES = 12;
 const SIDES = VANE + MOST_VANES;

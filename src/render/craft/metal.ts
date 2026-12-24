@@ -3,6 +3,7 @@
 //
 // The paint knows scratches, seams and rivets. The shape itself knows two more things, kept in the
 // points of the mesh: how shaded a corner is, and where an edge stands proud and is rubbed bright.
+// (The third number says how much of a lamp's light it shows; most aircraft have none.)
 import { MeshStandardMaterial, Vector2, type DataTexture } from "three";
 import { twoJoints } from "./shadow";
 
@@ -48,6 +49,8 @@ export function metalMaterial(paint: { map: DataTexture; form: DataTexture }): M
         diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.42, 0.3, 0.185 ), lee * 0.5 );
         rough = mix( rough, 0.95, lee * 0.8 ); metal *= 1.0 - lee * 0.8;
         diffuseColor.rgb *= shaded;
+        // A lamp shines by itself, and what stands in its light in its own colours.
+        totalEmissiveRadiance *= vColor.b * mix( diffuseColor.rgb * 2.0, vec3( 1.0 ), smoothstep( 0.8, 1.0, vColor.b ) );
       `)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = max( rough, 0.13 );")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metal;")

@@ -4,7 +4,7 @@ import { autopilot } from "../src/flight/autopilot";
 import { createFlight, step, type Flight } from "../src/flight/flight";
 import { help } from "../src/flight/landing";
 import { touchRock, type Nearest, type Touch } from "../src/flight/solids";
-import { CRAFTS, HERON, LAMMER, SPECS, SWIFT, type Spec } from "../src/flight/spec";
+import { CRAFTS, HERON, LAMMER, RAIDER, SHRIKE, SPECS, SWIFT, type Spec } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
 import { choices, fitted, firstWay, gap, haste, KIND, launch, newJourney, rough, take, toughness, ways, withLetters } from "../src/run/journey";
 import { newRun, runStep, type Run } from "../src/run/run";
@@ -69,6 +69,29 @@ describe("three aircraft that are very different", () => {
   });
 });
 
+describe("the Shrike and those it is made for", () => {
+  const lean = (s: Spec): number => fly(up(s, 45), 6, { x: 1 }, (f) => f.roll > 0.7);
+  /** Metres a second it keeps up while it beats as long as it can and rests. */
+  const pace = (s: Spec): number => { const f = up(s, 45); let rests = false; const x = f.z; fly(f, 60, (f) => { if (f.strain > 0.75) rests = true; else if (f.strain < 0.3) rests = false; return { beat: rests ? 0 : 1, y: -0.1 }; }); return (x - f.z) / 60; };
+  it("is quick and strong, and restless: neither a Heron nor a Swift", () => {
+    expect(lean(SHRIKE)).toBeLessThan(0.75 * lean(HERON)); expect(lean(SHRIKE)).toBeGreaterThan(lean(SWIFT));
+    const h = turn(HERON), s = turn(SHRIKE), w = turn(SWIFT);
+    // Round sooner than the Heron and still with more speed, though not on a wingtip like the Swift.
+    expect(s.time).toBeLessThan(0.87 * h.time); expect(s.wide).toBeLessThan(0.92 * h.wide); expect(s.wide).toBeGreaterThan(1.3 * w.wide);
+    expect(s.lost).toBeLessThan(h.lost); expect(s.lost).toBeLessThan(w.lost);
+    // It lives by its beat: whoever lets the wings rest goes down.
+    expect(sink(SHRIKE)).toBeGreaterThan(1.5 * sink(HERON));
+    expect(pace(SHRIKE)).toBeGreaterThan(pace(HERON) + 3);
+    expect(SHRIKE.darts).toBe(2); expect(SHRIKE.takes).toBe("half"); for (const c of [HERON, SWIFT, LAMMER]) expect(c.darts).toBe(0);
+  });
+  it("turns inside a raider, which is faster than the Heron and needs more room", () => {
+    // Each at the pace it flies at, and beating.
+    const wide = (s: Spec): number => { const f = up(s, pace(s)); fly(f, 30, { x: 1, y: 0.2, beat: 1 }, (f) => f.heading > Math.PI); return Math.abs(f.x); };
+    expect(wide(RAIDER)).toBeGreaterThan(1.5 * wide(HERON)); expect(wide(SHRIKE)).toBeLessThan(0.7 * wide(RAIDER));
+    expect(pace(RAIDER)).toBeGreaterThan(pace(HERON) + 5);
+  });
+});
+
 describe("the Swift's stall", () => {
   const fall = (c: (f: Flight) => Partial<Controls>): { roll: number; time: number; lost: number } => {
     const f = up(SWIFT, 38, 600); fly(f, 9, { y: 1 }, (f) => f.stalled > 0.45);
@@ -90,7 +113,7 @@ describe("the Swift's stall", () => {
 describe("each of them", () => {
   it("never breaks, whatever the hands do", () => {
     const world: World = { ground: (x, z) => 20 * Math.sin(x / 60) * Math.cos(z / 45), wind: (x, _y, _z, t, o) => { o.x = 8 * Math.sin(t); o.y = 9 * Math.cos(x / 50); o.z = -6; return o; } };
-    for (const s of [SWIFT, LAMMER]) {
+    for (const s of [SWIFT, LAMMER, SHRIKE]) {
       const f = up(s, 38, 200), pose = newPose();
       let c = hands(), seed = 7;
       const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -106,13 +129,13 @@ describe("each of them", () => {
   });
   it("flies the same at 60 and at 120 steps a second", () => {
     const plan = (t: number): Partial<Controls> => t < 2 ? { beat: 1 } : t < 4 ? { x: 0.7 } : t < 6 ? { fold: 1 } : { y: 0.5, x: -0.4 };
-    for (const s of [SWIFT, LAMMER]) {
+    for (const s of [SWIFT, LAMMER, SHRIKE]) {
       const [a, b] = [1, 2].map((n) => { const f = up(s); for (let i = 0; i < 9 * 120 / n; i++) step(f, hands(plan(i * n * DT)), calm, n * DT); return f; });
       expect(Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) / Math.hypot(a.x, a.z), s.name).toBeLessThan(0.05);
     }
   });
   it("lifts off from the sand and is flying before its wings give up", () => {
-    for (const s of [SWIFT, LAMMER]) {
+    for (const s of [SWIFT, LAMMER, SHRIKE]) {
       const f = createFlight(s, { x: 0, y: s.stand, z: 0, heading: 0, speed: 0 });
       fly(f, 1); expect(f.onSand).toBe(true);
       const t = fly(f, 12, { beat: 1, y: 0.1 }, (f) => f.speed > 30);
@@ -138,7 +161,7 @@ describe("each of them", () => {
   });
   it("flies by itself behind the title, low and round rocks", () => {
     let met = 0;
-    for (const s of [SWIFT, LAMMER]) for (const hour of STARTS) {
+    for (const s of [SWIFT, LAMMER, SHRIKE]) for (const hour of STARTS) {
       const { x, z } = placeAt(hour), f = createFlight(s, { x, z, y: height(x, z) + s.stand + 38, heading: hour, speed: 40 }), c = hands();
       let high = 0;
       for (let i = 0; i < 90 * 120 && !f.crashed; i++) { step(f, autopilot(f, real, c, nearest), real, DT); f.events.length = 0; high = Math.max(high, f.above); const at: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }; if (i % 20 === 0 && nearest(f.x, f.y, f.z, at).d < 2) { met++; break; } }
@@ -186,7 +209,7 @@ describe("a first leg", () => {
     }
   }, 240000);
   it("ends on the table also for one who comes in too fast or a little beside it", () => {
-    for (const s of [SWIFT, LAMMER]) for (const [aside, high, speed] of [[0, 40, 55], [60, 30, 40], [-60, 55, 45], [0, 15, 38]]) {
+    for (const s of [SWIFT, LAMMER, SHRIKE]) for (const [aside, high, speed] of [[0, 40, 55], [60, 30, 40], [-60, 55, 45], [0, 15, 38]]) {
       const place = { x: 0, z: 0, top: 44, r: 34 }, world: World = { ground: (x, z) => Math.hypot(x, z) < 34 ? 44 : 18, wind: calm.wind }, f = createFlight(s, { x: aside, y: 44 + high, z: 420, heading: 0, speed });
       let t = 0;
       for (; t < 40 && f.rest < 0.4 && !f.crashed; t += DT) {
@@ -201,7 +224,7 @@ describe("a first leg", () => {
 
 describe("a whole journey", () => {
   it("goes on over several havens, always before the storm", () => {
-    for (const s of [SWIFT, LAMMER]) {
+    for (const s of [SWIFT, LAMMER, SHRIKE]) {
       const reached: number[] = [];
       for (let k = 0; k < 3; k++) {
         const { x, z } = placeAt(STARTS[k * 2]), j = newJourney(k + 5); let way = withLetters(firstWay(x, z, k * 1.6)!), a = Math.atan2(way.to.x - x, -(way.to.z - z));

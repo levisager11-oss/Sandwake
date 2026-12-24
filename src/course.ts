@@ -3,8 +3,9 @@
 import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import type { Craft, Spec } from "./flight/spec";
-import { note } from "./run/deeds";
+import { note, noteShaken } from "./run/deeds";
 import { choices, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type Journey, type Way } from "./run/journey";
+import { letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { newRun, runStep, type Run } from "./run/run";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -16,6 +17,7 @@ import { countRock, havensNear, lookAhead, type Haven } from "./world/havens";
 import { rand2 } from "./world/noise";
 import { before, lead, move } from "./world/storm";
 
+const about = (raid: Raid): boolean => { for (const r of raid.raiders) if (!r.done) return true; return false; };
 /** One of a few short lines for each kind of haven; a haven keeps its own. */
 const wordsOf = (h: Haven): string => T[`${h.temper}${Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3}`];
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -31,6 +33,12 @@ export interface Course {
   readonly way: Way | null;
   /** What is on board. */
   readonly load: CargoKind | null;
+  /** Raiders and darts of this leg. Null where there can be none: on the title and after a crash. */
+  readonly raid: Raid | null;
+  /** How many raiders will be needed soon: those of this leg while one is still about, in a haven those of the next. */
+  readonly expects: number;
+  /** Lets go of a dart. False if there is none, or nothing is locked on to. */
+  release(): boolean;
   /** The haven it has just set out from. */
   readonly from: Haven | null;
   /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
@@ -40,6 +48,8 @@ export interface Course {
   /** The player has begun. */
   begin(): void;
   step(hands: Controls, dt: number): void;
+  /** Every step after the end of a leg: raiders that are still about fly off. */
+  after(dt: number): void;
   /**
    * After a leg, every picture: waits for the next beat or the next choice. `blind`: how far keys or a
    * stick must be pushed to move the mark; 0 for a finger or a mouse, which can point at a tag.
@@ -72,11 +82,12 @@ export function createCourse(o: {
   let won = 0; // the lead with which it landed
   let known: Run | null = null, looking: Run | null = null, toLook: Haven[] | null = null, counting: Generator<undefined, number> | null = null; // the leg whose havens beyond are worked out
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
+  let raid: Raid | null = null, shaken = 0; // and how many of those shaken off have been noted
 
   /** The goal in sight while it still suits, or another one. */
   function keep(f: Flight, wide: number): Rock | null {
     way = way && suits(way.to, f.x, f.z, f.heading, wide) ? wayTo(way.to, f.x, f.z) : first(f);
-    if (way) way = withLetters(way);
+    if (way) way = withLetters(way, o.craft().takes);
     return way?.to.table ?? null;
   }
   /** The table one was flying to before: it stays standing while it can be seen. */
@@ -90,9 +101,15 @@ export function createCourse(o: {
     begun = true;
   }
 
-  function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); }
+  /** Two new darts at every haven, for the one that carries any. */
+  function prey(): void {
+    const { darts } = o.craft(), many = raidersOn(journey.seed, run.leg, settings.raiders);
+    raid = many || darts ? newRaid(run, o.flight(), journey.seed, many, darts) : null; shaken = 0;
+  }
+  function setOut(next: Run): void { run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); prey(); }
   function over(r: Run): void {
     let brought = 0;
+    if (raid) letGo(raid);
     if (r.end === "landed") {
       won = lead(r.storm, o.flight().x, o.flight().z);
       if (way) {
@@ -119,6 +136,12 @@ export function createCourse(o: {
 
   return {
     get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get load() { return journey.cargo?.kind ?? null; }, get from() { return left; },
+    get raid() { return begun && !calm ? raid : null; },
+    get expects() {
+      const here = raid && !calm && about(raid) ? raid.raiders.length : 0, next = run.end === "landed" ? raidersOn(journey.seed, run.leg + 1, settings.raiders) : 0;
+      return Math.max(here, next, begun && settings.raiders ? 1 : 0);
+    },
+    release() { return !!raid && !run.end && release(raid, o.flight()); },
     aim(x, z, heading) {
       left = way?.to ?? left; // the one it was flying to does not vanish
       way = first({ x, z, heading });
@@ -146,9 +169,14 @@ export function createCourse(o: {
         else { f.heading += Math.sign(off) * Math.min(Math.abs(off), Math.min(2.6, 0.5 + 3 * Math.abs(off)) * dt); hands.x = hands.y = hands.beat = hands.fold = 0; }
       }
       runStep(run, o.flight(), hands, dt);
+      if (raid && !run.end) {
+        raidStep(raid, run, o.flight(), run.world, dt);
+        if (raid.shaken > shaken) { for (const c of noteShaken(settings.deeds, raid.shaken - shaken)) o.onEarned(c); shaken = raid.shaken; save(settings); }
+      }
       if (journey.cargo && run.harm > 0) shake(journey.cargo, run.harm);
       if (run.end) over(run);
     },
+    after(dt) { if (raid && run.end) raidStep(raid, run, o.flight(), run.world, dt); },
     wait(hands, dt, blind) {
       if (run.end === "landed" && journey.at) {
         // It does not stop while one reads and chooses: it comes on until it stands where the next leg begins.

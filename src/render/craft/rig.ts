@@ -69,9 +69,10 @@ const clamp = (x: number, a: number, b: number): number => x < a ? a : x > b ? b
 
 /**
  * Puts every joint of the wing where the pose wants it. `soft` brings the bending of the ribs and
- * the hand with their own weight; without it both follow the pose at once.
+ * the hand with their own weight; without it both follow the pose at once. `snap` (radians) is how
+ * far a broken hand hangs down from the wrist.
  */
-export function solve(plan: WingPlan, rig: WingRig, p: WingSide, shiver: number, t: number, phase: number, soft: { ribs: ArrayLike<number>; hand: number } | null = null): void {
+export function solve(plan: WingPlan, rig: WingRig, p: WingSide, shiver: number, t: number, phase: number, soft: { ribs: ArrayLike<number>; hand: number } | null = null, snap = 0): void {
   const f = clamp(p.fold, 0, 1), e = 1 - f;
   const { arm, fore, hand, inner, middle, outer, ribs } = rig, tips = soft ? soft.hand : p.hand, { turn, arch } = plan;
 
@@ -95,7 +96,8 @@ export function solve(plan: WingPlan, rig: WingRig, p: WingSide, shiver: number,
 
   copy(outer, middle);
   outer[9] = fore[9] + fore[0] * plan.forearm; outer[10] = fore[10] + fore[1] * plan.forearm; outer[11] = fore[11] + fore[2] * plan.forearm;
-  lift(outer, (arch[2] + tips * plan.tips[1]) * e);
+  lift(outer, (arch[2] + tips * plan.tips[1]) * e - snap);
+  if (snap) { back(outer, 0.3 * snap); pitch(outer, 0.25 * snap); }
   copy(hand, outer);
   back(hand, mix(turn.hand[0], turn.hand[1], f));
 

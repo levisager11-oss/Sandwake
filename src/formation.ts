@@ -13,7 +13,7 @@ import { nearest, type Near } from "./world/rocks";
 /** How far beside each other two of them fly (m), and how long the last one can still be seen (s). */
 const APART = 48, LEAVES = 3.4;
 /** How far away the camera follows each, how quickly, and from how far one looks at it on the title. The Heron is 1. */
-export const VIEW: Record<Craft, { far: number; quick: number; title: number }> = { swift: { far: 0.74, quick: 1.25, title: 0.84 }, heron: { far: 1, quick: 1, title: 1 }, lammer: { far: 1.42, quick: 0.74, title: 1.32 } };
+export const VIEW: Record<Craft, { far: number; quick: number; title: number }> = { swift: { far: 0.74, quick: 1.25, title: 0.84 }, heron: { far: 1, quick: 1, title: 1 }, lammer: { far: 1.42, quick: 0.74, title: 1.32 }, shrike: { far: 0.88, quick: 1.12, title: 0.92 } };
 const AXES = ["x", "y", "z"] as const;
 
 /** One of them in the air, with all that moves on it. */

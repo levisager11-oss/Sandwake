@@ -2,7 +2,7 @@
 import { bytes } from "./samples";
 
 /** What the music goes by. */
-export interface Scene { flying: boolean; landed: boolean; ahead: number }
+export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean }
 export type Piece = "calm" | "danger" | null;
 
 /** Decides what should be heard. No sound in here, so that it can be tried out. */
@@ -14,8 +14,8 @@ export function createConductor() {
     step(s: Scene, dt: number, over: boolean): Piece {
       // (With the storm still there it comes back, after half a minute of silence.)
       if (over) { if (piece === "danger") close = -30; piece = null; quiet = 75; }
-      close = s.flying && !s.landed && s.ahead < 520 ? close + dt : 0;
-      away = !s.flying || s.landed || s.ahead > 900 ? away + dt : 0;
+      close = s.flying && !s.landed && (s.ahead < 520 || s.hunted) ? close + dt : 0;
+      away = !s.flying || s.landed || s.ahead > 900 && !s.hunted ? away + dt : 0;
       played = piece ? played + dt : 0;
       if (piece !== "danger" && close > 2) piece = "danger";
       else if (piece === "danger" && (played > 14 && away > 5 || s.landed)) { piece = null; quiet = 40; }

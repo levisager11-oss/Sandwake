@@ -145,13 +145,13 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   tuning(T.strain, "strain", 0, 2); tuning(T.assist, "assist", 0, 1);
   slider(T.distance, 0.7, 1.6, 0.05, () => s.distance, (v) => { s.distance = v; }, percent);
   slider(T.hour, 0, 23.9, 0.1, () => s.hour, (v) => { s.hour = v; }, (v) => Math.floor(v) + ":" + String(Math.round((v % 1) * 60) % 60).padStart(2, "0"));
-  const check = (label: string, k: "invert" | "calm"): void => {
+  const check = (label: string, k: "invert" | "calm" | "raiders"): void => {
     const row = el("label", "row tick"), c = el("input", ""); c.type = "checkbox";
     const put = (): void => { c.checked = s[k]; };
     c.addEventListener("change", () => { s[k] = c.checked; ui.onChange(); });
     row.append(c, el("span", "", label)); sheet.append(row); setters.push(put); put();
   };
-  check(T.invert, "invert"); check(T.calm, "calm");
+  check(T.invert, "invert"); check(T.calm, "calm"); if (TESTING) check(T.raidersTest, "raiders");
   const info = el("p", "info"), foot = el("div", "foot");
   const reset = el("button", "tag", T.reset), copy = el("button", "tag", T.copy), close = el("button", "tag strong", T.close);
   for (const b of [reset, copy, close]) b.type = "button";

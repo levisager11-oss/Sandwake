@@ -10,13 +10,13 @@ import { clothMaterial } from "./cloth";
 import { aim, back, copy, frame, lift, pitch, place, walk, type Frame } from "./frame";
 import { glassMaterial } from "./glass";
 import {
-  ARM, BEAK, BLADE, BODY, EDGE, EDGE_JOINTS, FORE, GILL, GILLS, HAND, HEAD, LOAD, LOADS, LOOK, PILOT, RAM, RIB, RIB_JOINTS, ROPE, SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE, WIRE, jointsFor, sideOf,
+  ARM, BEAK, BLADE, BODY, DART, EDGE, EDGE_JOINTS, FORE, GILL, GILLS, HAND, HEAD, LAMP, LOAD, LOADS, LOOK, PILOT, RAM, RIB, RIB_JOINTS, ROPE, SHANK, SPUR, TAIL, TAIL_WIRE, THIGH, TOES, VANE, WIRE, jointsFor, sideOf,
 } from "./joints";
 import { createLife, type Softness } from "./life";
 import { metalMaterial } from "./metal";
 import type { Painted } from "./paint";
 import { NODES, createRig, solve } from "./rig";
-import { createSkin, type Plan, type SkinPlan } from "./skin";
+import { createSkin, type Plan, type Skin, type SkinPlan } from "./skin";
 import { castMaterial, castPlainly } from "./shadow";
 import { AFAR, CAST, FULL, Solid } from "./solid";
 import { buildLeg, buildTail, createLeg, createTail, solveLeg, solveTail, type LegPlan } from "./tail";
@@ -50,13 +50,20 @@ export interface Kit {
   build(s: Solid, cells: Cells, joint: (left: number) => number): Generator<void>;
   /** The load for each kind of cargo, and what is there without any. */
   cargo(s: Solid, cells: Cells, kind: CargoKind | "none"): void;
-  glass(): BufferGeometry;
+  /** Darts under the wings, right and left (their joints are DART and the next), and the lamp (LAMP), if it has them. */
+  darts?: readonly [Point, Point]; lamp?: Point;
+  /** The canopy; without one there is a draw call less. */
+  glass?(): BufferGeometry;
   paintHard(share: number, smooth: number): Generator<void, Painted>;
   paintSoft(plan: Plan, share: number, smooth: number): Generator<void, Painted>;
   /** Its size with spread wings (m). The shadow it throws is drawn as finely as this is small. */
   reach: { x: number; low: number; high: number; front: number; rear: number };
   /** The smallest thing one can see from where one flies it (m), and how far away that begins: metres times half the height of the view. */
   seen: number; away: number;
+  /** How plain the full form, the one from afar and the shadow may be (m), where the usual shares of `seen` cost too much. */
+  spare?: readonly [number, number, number];
+  /** It is only ever seen from some way off, and there may be several at once: one form is enough, and all of them share it and its paint. */
+  common?: boolean;
   /** Gives the pose the aircraft's own way of moving. Written into `out`. */
   manner?(pose: Pose, speed: number, t: number, out: Pose): Pose;
 }
@@ -68,6 +75,12 @@ export interface Craft extends AircraftModel {
   setLevel(level: number): void;
   /** For getting the graphics card ready a piece at a time. */
   readonly textures: readonly DataTexture[];
+  /** How many darts are left under the wings. */
+  setDarts?(left: 0 | 1 | 2): void;
+  /** Its lamp: 0 a dull ember, 1 a glaring flare that lights up what stands before it. */
+  setLamp?(much: number): void;
+  /** A wing snaps at the wrist and hangs (1 the right one, -1 the left one); 0 makes it whole again. */
+  broken?(side: -1 | 0 | 1): void;
 }
 
 export interface CraftOptions {
@@ -91,13 +104,34 @@ class Joints extends Skeleton {
 const SMOOTH = 8;
 const KINDS = ["none", "light", "heavy", "fragile", "urgent"] as const;
 
+type Form = ReturnType<Solid["geometry"]>;
+/** What does not move by itself: the forms and the paint. `first` is the skin that was needed for the paint. */
+interface Stock { body: Form; small: Form | null; metal: Painted; linen: Painted; first: Skin | null; users: number }
+/** Of those that share it, while one of them is there. */
+const alive = new Map<Kit, Stock>();
+
 /** Builds it in small pieces: whoever calls it may let a picture pass between two of them. */
-export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = {}): Generator<void, Craft> {
-  const { wing: bones, tail: fanPlan } = kit.skin, RIBS = bones.ribs.length, side = (left: number): number => sideOf(left, RIBS);
-  const group = new Group(), forms: Solid[] = [];
+export function* makeCraft(kit: Kit, options: CraftOptions = {}): Generator<void, Craft> {
+  let stock = alive.get(kit);
+  if (!stock) {
+    stock = yield* makeStock(kit, !kit.common && (options.fine ?? true));
+    // (Somebody else may have been quicker.)
+    const other = alive.get(kit);
+    if (other) { discard(stock); stock = other; } else if (kit.common) alive.set(kit, stock);
+  }
+  return assemble(kit, stock, options.level ?? 2);
+}
+
+function discard({ body, small, metal, linen }: Stock): void {
+  body.dispose(); small?.dispose();
+  for (const set of [metal, linen]) { set.map.dispose(); set.form.dispose(); }
+}
+
+function* makeStock(kit: Kit, fine: boolean): Generator<void, Stock> {
+  const { wing: bones, tail: fanPlan } = kit.skin, side = (left: number): number => sideOf(left, bones.ribs.length), forms: Solid[] = [];
   // In full, as it looks from where one flies, and for the shadow.
-  for (const detail of [FULL, AFAR, CAST]) {
-    const solid = new Solid(detail, kit.seen);
+  for (const detail of kit.common ? [AFAR, CAST] : [FULL, AFAR, CAST]) {
+    const solid = new Solid(detail, kit.seen, kit.spare?.[detail]);
     forms.push(solid);
     yield* kit.build(solid, CELLS, side);
     buildTail(solid, fanPlan, CELLS);
@@ -106,17 +140,25 @@ export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = 
     for (const kind of KINDS) solid.variant(kind, () => kit.cargo(solid, CELLS, kind));
     yield;
   }
-  const body = forms[0].castBy(forms[2]).geometry();
+  const cast = forms.pop()!, body = forms[0].castBy(cast).geometry();
   yield;
-  const small = forms[1].castBy(forms[2]).geometry();
+  const small = forms[1]?.castBy(cast).geometry() ?? null;
   yield;
-  const skin = createSkin(kit.skin);
+  const first = createSkin(kit.skin);
   yield;
-  const share = fine ? 1 : 0.5, metal = yield* kit.paintHard(share, SMOOTH), linen = yield* kit.paintSoft(skin.plan, share, SMOOTH);
+  const share = fine ? 1 : 0.5, metal = yield* kit.paintHard(share, SMOOTH), linen = yield* kit.paintSoft(first.plan, share, SMOOTH);
+  return { body, small, metal, linen, first, users: 0 };
+}
+
+/** One aircraft of its own: what moves, and what shines. */
+function assemble(kit: Kit, stock: Stock, level: number): Craft {
+  const { wing: bones, tail: fanPlan } = kit.skin, RIBS = bones.ribs.length, side = (left: number): number => sideOf(left, RIBS);
+  const { body, small, metal, linen } = stock, skin = stock.first ?? createSkin(kit.skin), group = new Group();
+  stock.first = null; stock.users++;
   const hard = metalMaterial(metal), { material: cloth, setLevel: weave } = clothMaterial(linen, kit.skin.sheet, level), glass = glassMaterial();
 
   const joints = new Joints(jointsFor(RIBS));
-  const machine = new SkinnedMesh(body, hard), distant = new SkinnedMesh(small, hard), bodies = [machine, distant], shade = castMaterial(), veil = castMaterial();
+  const machine = new SkinnedMesh(body, hard), distant = small && new SkinnedMesh(small, hard), bodies = distant ? [machine, distant] : [machine], shade = castMaterial(), veil = castMaterial();
   for (const m of bodies) { m.bindMode = "detached"; m.skeleton = joints; }
   // Known beforehand: working it out would mean moving every point on the processor.
   const { reach } = kit, room = new Box3(new Vector3(-reach.x, reach.low, reach.front), new Vector3(reach.x, reach.high, reach.rear));
@@ -124,20 +166,30 @@ export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = 
   for (const m of bodies) { m.boundingBox = room; m.boundingSphere = ball; }
   skin.geometry.boundingBox = room;
   skin.geometry.boundingSphere = ball;
-  const sails = new Mesh(skin.geometry, cloth), canopy = new Mesh(kit.glass(), glass);
-  castPlainly(machine, shade, body); castPlainly(distant, shade, small); castPlainly(sails, veil, skin);
-  for (const m of [machine, sails, canopy, distant]) { m.frustumCulled = false; m.castShadow = m !== canopy; m.receiveShadow = true; group.add(m); }
+  const sails = new Mesh(skin.geometry, cloth), canopy = kit.glass ? new Mesh(kit.glass(), glass) : null;
+  castPlainly(machine, shade, body); if (distant) castPlainly(distant, shade, small!); castPlainly(sails, veil, skin);
+  for (const m of [machine, sails, canopy, distant]) if (m) { m.frustumCulled = false; m.castShadow = m !== canopy; m.receiveShadow = true; group.add(m); }
   // The full form is only for close by, and for the highest level. What the other one leaves out is smaller than a
   // pixel and a half at the moment of the change, which waits for a clear step either way.
   let full = level > 2, off = false;
-  distant.visible = false;
-  for (const m of bodies) m.onBeforeRender = (_r, _s, camera) => {
+  if (kit.common) {
+    // Kilometres away it would be a few grey specks. So it seems a little nearer than it is, the farther the more: it still
+    // only ever grows as it comes. And whoever is not in the picture, or in the sun's picture of the player, is not drawn.
+    for (const m of [machine, sails]) {
+      m.frustumCulled = true;
+      m.onBeforeRender = (_r, _s, camera) => {
+        const p = camera.matrixWorld.elements, o = group.matrixWorld.elements, far = Math.hypot(p[12] - o[12], p[13] - o[13], p[14] - o[14]) / camera.projectionMatrix.elements[5];
+        const size = Math.sqrt(Math.max(1, far / 100)), w = m.matrixWorld.elements;
+        for (let i = 0; i < 12; i++) w[i] = o[i] * size;
+      };
+    }
+  }
+  if (distant) distant.visible = false;
+  if (distant) for (const m of bodies) m.onBeforeRender = (_r, _s, camera) => {
     const p = camera.matrixWorld.elements, o = m.matrixWorld.elements, far = Math.hypot(p[12] - o[12], p[13] - o[13], p[14] - o[14]) / camera.projectionMatrix.elements[5];
     off = !full && far > kit.away * (off ? 0.95 : 1.05);
   };
-  canopy.renderOrder = 2;
-  canopy.matrixAutoUpdate = false;
-  canopy.userData.shadow = false;
+  if (canopy) { canopy.renderOrder = 2; canopy.matrixAutoUpdate = false; canopy.userData.shadow = false; }
 
   const wings = [createRig(bones), createRig(bones)], fan = createTail(fanPlan), legs = [createLeg(), createLeg()];
   const tips = { left: new Vector3(), right: new Vector3() };
@@ -153,7 +205,24 @@ export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = 
     m[a + 12] = (f[9] - f[0] * along) * s; m[a + 13] = f[10] - f[1] * along; m[a + 14] = f[11] - f[2] * along;
     m[a + 15] = 1;
   }
+  /** Nothing of a joint is seen: all its points fall together. */
+  function hide(joint: number): void { const m = joints.boneMatrices as Float32Array, a = joint * 16; m.fill(0, a, a + 15); m[a + 15] = 1; }
   put(BODY, frame(), false);
+  const { darts, lamp } = kit;
+  function setDarts(left: 0 | 1 | 2): void {
+    // The right one goes first.
+    darts!.forEach((at, i) => { if (left > 1 || (left === 1 && i === 1)) put(DART + i, place(spare, at[0], at[1], at[2]), false); else hide(DART + i); });
+    sparks = left > 0;
+  }
+  let sparks = false, snapped: -1 | 0 | 1 = 0, hangs = 0, falls = 0;
+  if (darts) { hard.emissive.setRGB(1, 0.55, 0.22); setDarts(2); }
+  function setLamp(much: number): void {
+    const v = Math.min(1, Math.max(0, much));
+    hard.emissive.setRGB(1, 0.2 + 0.2 * v, 0.03 + 0.07 * v);
+    hard.emissiveIntensity = 0.75 + 26 * v * v;
+  }
+  if (lamp) { put(LAMP, place(spare, lamp[0], lamp[1], lamp[2]), false); setLamp(0); }
+  function broken(which: -1 | 0 | 1): void { snapped = which; hangs = falls = 0; }
 
   function wire(joint: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, mirror: boolean, fat = 1): void {
     const d = aim(spare, ax, ay, az, bx, by, bz, 0.1, 1, 0.2);
@@ -189,9 +258,23 @@ export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = 
 
   const own: Pose | null = kit.manner ? { left: { flap: 0, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0 }, right: { flap: 0, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0 }, tailSpread: 0, tailPitch: 0, tailRoll: 0, legs: 0, phase: 0, power: 0, shiver: 0, strain: 0, headYaw: 0, headPitch: 0, headRoll: 0, stand: 0 } : null;
   const { tendons, rams } = kit;
+  /** What is left of a wing with a broken wrist: the arm no longer carries, it is thrown about. */
+  const limp: Pose["left"] = { flap: 0, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0 };
+  function droop(p: Pose["left"], t: number): void {
+    const k = Math.min(1, hangs);
+    limp.flap = p.flap * (1 - 0.6 * k) + k * (0.16 + 0.1 * Math.sin(t * 7.1)); limp.sweep = p.sweep + 0.22 * k; limp.twist = p.twist * (1 - k) + 0.12 * k * Math.sin(t * 11.7);
+    limp.fold = p.fold * (1 - 0.7 * k) + 0.12 * k; limp.hand = p.hand * (1 - k); limp.billow = p.billow * (1 - k) + 0.35 * k * Math.sin(t * 13.3);
+  }
 
   function update(asked: Pose, speed: number, t: number, dt: number): void {
-    machine.visible = !off; distant.visible = off;
+    if (distant) { machine.visible = !off; distant.visible = off; }
+    // The heads of the darts spark, never twice alike.
+    if (sparks) hard.emissiveIntensity = 1.6 + 5 * Math.max(0, Math.sin(t * 37) * Math.sin(t * 23.7 + 1) * Math.sin(t * 5.1)) ** 2;
+    if (snapped && dt > 0) {
+      // A broken hand falls, swings, and is torn about by the air.
+      const h = Math.min(dt, 0.05);
+      falls += (34 * (1.05 + 0.2 * Math.sin(t * 9.3) * Math.sin(t * 2.9) - hangs) - 3.4 * falls) * h; hangs = Math.max(0, hangs + falls * h);
+    }
     const pose = own ? kit.manner!(asked, speed, t, own) : asked;
     const shiver = Math.min(1, Math.max(0, pose.shiver));
     life.update(pose, speed, dt);
@@ -207,14 +290,17 @@ export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = 
     copy(look, pilot);
     nod(look, kit.nape, life.pilot.yaw, life.pilot.nod, 0.3 * life.pilot.lean);
     put(PILOT, pilot, false); put(LOOK, look, false);
-    canopy.matrix.set(head[0], head[3], head[6], head[9], head[1], head[4], head[7], head[10], head[2], head[5], head[8], head[11], 0, 0, 0, 1);
-    canopy.matrixWorldNeedsUpdate = true;
+    if (canopy) {
+      canopy.matrix.set(head[0], head[3], head[6], head[9], head[1], head[4], head[7], head[10], head[2], head[5], head[8], head[11], 0, 0, 0, 1);
+      canopy.matrixWorldNeedsUpdate = true;
+    }
 
     // The gills breathe with every beat and stand open when the wings are strained.
     const open = Math.min(1, 0.06 + 0.62 * pose.strain + 0.5 * pose.power * (0.5 + 0.5 * Math.cos(pose.phase * 2 * Math.PI)));
     for (let left = 0; left < 2; left++) {
-      const p = left ? pose.left : pose.right, rig = wings[left], j = side(left), mirror = left === 1, soft = life.sides[left];
-      solve(bones, rig, p, shiver, t, left * 1.3, soft);
+      const gone = snapped === (left ? -1 : 1), p = gone ? limp : left ? pose.left : pose.right, rig = wings[left], j = side(left), mirror = left === 1, soft = life.sides[left];
+      if (gone) droop(left ? pose.left : pose.right, t);
+      solve(bones, rig, p, gone ? 0.6 : shiver, t, left * 1.3, soft, gone ? hangs : 0);
       skin.wing(left, rig, soft, life, head, p.fold);
       put(j + ARM, rig.arm, mirror);
       put(j + FORE, rig.fore, mirror);
@@ -285,16 +371,17 @@ export function* makeCraft(kit: Kit, { fine = true, level = 2 }: CraftOptions = 
     skin.done();
   }
 
-  function cargo(kind: CargoKind | null): void { body.show(kind ?? "none"); small.show(kind ?? "none"); }
+  function cargo(kind: CargoKind | null): void { body.show(kind ?? "none"); small?.show(kind ?? "none"); }
   cargo(null);
 
   return {
     group, tips, update, cargo,
     setLevel(l) { weave(l); full = l > 2; if (full) off = false; },
     textures: [metal.map, metal.form, linen.map, linen.form],
+    ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken,
     dispose() {
-      for (const m of [machine, distant, sails, canopy]) m.geometry.dispose();
-      for (const set of [metal, linen]) { set.map.dispose(); set.form.dispose(); }
+      sails.geometry.dispose(); canopy?.geometry.dispose();
+      if (--stock.users <= 0) { if (alive.get(kit) === stock) alive.delete(kit); discard(stock); }
       hard.dispose(); cloth.dispose(); glass.dispose(); shade.dispose(); veil.dispose(); joints.dispose();
     },
   };

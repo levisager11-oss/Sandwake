@@ -1,7 +1,7 @@
 // Choosing the aircraft on the title: a plate with its name and one line about it, and every way to go on
 // to the next one. A swipe never starts the flight, a tap always does.
 import { CRAFTS, SPECS, type Craft } from "../flight/spec";
-import { LOADS, THIRD, type Deeds } from "../run/deeds";
+import { progress, type Deeds } from "../run/deeds";
 import { T } from "./texts";
 
 /** From how far on a finger is moving and no longer tapping, and how far or how fast (px, px/ms) it has to go for the next one. */
@@ -45,7 +45,8 @@ export function createChooser(title: HTMLElement, go: HTMLButtonElement): Choose
     show(craft, open, other, deeds) {
       const i = CRAFTS.indexOf(craft);
       name.textContent = SPECS[craft].name;
-      line.textContent = open ? T[`${craft}Line`] : craft === "swift" ? T.swiftDeed + (deeds.farthest ? `, ${Math.min(deeds.farthest, THIRD - 1)} ${T.soFar}` : "") : craft === "lammer" ? T.lammerDeed + (deeds.loads ? `, ${Math.min(deeds.loads, LOADS - 1)} ${T.soFar}` : "") : "";
+      const [now, all] = progress(craft, deeds);
+      line.textContent = open || craft === "heron" ? T[`${craft}Line`] : T[`${craft}Deed`] + (now ? `, ${Math.min(now, all - 1)} ${T.soFar}` : "");
       go.textContent = open ? T.start : T.flyThe.replace("*", SPECS[other].name);
       plate.classList.toggle("locked", !open);
       spots.forEach((s, k) => s.classList.toggle("here", k === i));
