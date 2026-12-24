@@ -53,7 +53,7 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
   const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...shared, uStrong, uFrom }, side: 2, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 1.5; mesh.visible = false;
-  let now: Wreck | null = null, points: Point[] = [], at = 0, whole = false, strong = 0, top = -1e4;
+  let now: Wreck | null = null, points: Point[] = [], at = 0, whole = false, strong = 0, last = 0, top = -1e4;
   const from = new Vector3();
   /** Where each point falls, from the middle of the wreck. */
   const falls = new Float32Array(MOST * 4);
@@ -83,6 +83,8 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
   return {
     mesh,
     update(w, far, origin, L, shade, dt) {
+      // Another one is nearer now: the shadow of the last one fades before that of the new one appears.
+      if (w !== now && now && w && strong > 0 && far < CASTS) { strong = Math.max(0, strong - dt * 2); uStrong.value = strong * last; uFrom.value = [now.x - origin.x, now.y, now.z - origin.z]; if (strong > 0) return; }
       if (w !== now) { now = w; if (w) take(w); }
       // The light has leapt to another place in the sky: what lies there is no longer true.
       if (L.dot(from) < 0.99) { at = 0; whole = false; strong = 0; }
@@ -90,7 +92,7 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
       if (!w) { mesh.visible = false; return; }
       uFrom.value = [w.x - origin.x, w.y, w.z - origin.z];
       strong = Math.min(1, strong + (whole ? dt * 1.2 : 0));
-      uStrong.value = strong * Math.min(1, Math.max(0, (CASTS - far) / 400));
+      last = Math.min(1, Math.max(0, (CASTS - far) / 400)); uStrong.value = strong * last;
       mesh.visible = uStrong.value > 0 && L.y > 0.03;
       if (L.y < 0.03) return;
       const m = moundOf(w), ground = (x: number, z: number): number => height(x, z) + heapAt(w, x - m.x, z - m.z);

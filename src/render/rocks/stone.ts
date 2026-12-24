@@ -2,12 +2,16 @@
 // one for what is far away.
 import { TURN_GLSL } from "../sure.glsl";
 import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, type IUniform, type Texture } from "three";
-import { KINDS, PATCH, ROWS, SPAN, type Sheet } from "./forms";
+import { KINDS, LEVELS, PATCH, ROWS, SPAN, type Sheet } from "./forms";
 import { LIT_GLSL } from "./lit.glsl";
 import type { Patches } from "./patches";
 import { CROWN, CROWN_M, FACE, FACE_M, GRAIN, TILE, WALL, WALL_M } from "./skins";
 import { RANGES } from "./walls";
 import { OTHERS_GLSL, STANDS_GLSL, type Stands } from "./stands";
+
+/** Between which distances the points of a patch glide into the next coarser net, in shares of the distance at
+ * which that takes over. A patch is drawn from one half on. The longer the way, the less one sees of it. */
+export const GLIDE = [0.52, 0.98] as const;
 
 const VERTEX = STANDS_GLSL + /* glsl */`
 uniform highp sampler2DArray uForms;
@@ -30,19 +34,22 @@ void main() {
   float size = exp2(aPatch.y);
   vec4 s0 = stand(slot, 0), m = stand(slot, 1), s2 = stand(slot, 2), s3 = stand(slot, 3);
   vec2 g = position.xy * size + aPatch.zw;
-  // Where this point lies, and how far away: from that, how much of the way it has gone to the
-  // coarser net that follows farther out.
-  vec2 f = textureLod(uForms, vec3((g + 0.5) / vec2(uColumns, ${ROWS + 1}.0), s2.z), 0.0).xy;
-  float a = g.x / uColumns * 6.283185307, sink = (1.0 - s3.y) * s0.w * 1.05;
-  vec2 b = vec2(cos(a), sin(a)) * f.x;
-  vec3 p = vec3(s0.x + m.x * b.x + m.y * b.y + s2.x * f.y * f.y, s0.z + f.y * s0.w - sink, s0.y + m.z * b.x + m.w * b.y + s2.y * f.y * f.y);
-  float k = clamp((distance(p, uEye) / (s2.w * uNear * size) - 0.70) / 0.28, 0.0, 1.0);
-  if (k > 0.0) {
-    g -= mod(position.xy, 2.0) * size * k;
-    f = textureLod(uForms, vec3((g + 0.5) / vec2(uColumns, ${ROWS + 1}.0), s2.z), 0.0).xy;
-    a = g.x / uColumns * 6.283185307;
-    b = vec2(cos(a), sin(a)) * f.x;
-    p = vec3(s0.x + m.x * b.x + m.y * b.y + s2.x * f.y * f.y, s0.z + f.y * s0.w - sink, s0.y + m.z * b.x + m.w * b.y + s2.y * f.y * f.y);
+  // Where this point lies, and how far away: from that, how much of the way it has gone to the coarser net
+  // that follows farther out. A patch reaches over a long way, so its far end may already be on the way to the
+  // net after that one, just as the larger patch is that will take its place: without this step the rock
+  // would jump when they are exchanged.
+  float sink = (1.0 - s3.y) * s0.w * 1.05, sized = s2.w * uNear * size, y = 0.0, k = 0.0;
+  vec3 p; bool last = aPatch.y > ${LEVELS - 1.5};
+  for (int n = 0; n < 3; n++) {
+    vec2 f = textureLod(uForms, vec3((g + 0.5) / vec2(uColumns, ${ROWS + 1}.0), s2.z), 0.0).xy;
+    float a = g.x / uColumns * 6.283185307; y = f.y;
+    vec2 b = vec2(cos(a), sin(a)) * f.x;
+    p = vec3(s0.x + m.x * b.x + m.y * b.y + s2.x * y * y, s0.z + y * s0.w - sink, s0.y + m.z * b.x + m.w * b.y + s2.y * y * y);
+    if (n == 2 || (n == 1 && (last || k < 1.0))) break;
+    k = clamp((distance(p, uEye) / (sized * float(n + 1)) - ${GLIDE[0]}) / ${(GLIDE[1] - GLIDE[0]).toFixed(3)}, 0.0, 1.0);
+    if (k <= 0.0) break;
+    float wide = size * float(n + 1);
+    g -= mod(floor(g / wide + 0.5), 2.0) * wide * k;
   }
   vPos = p;
   vRel.xy = p.xz - s0.xy;
@@ -50,7 +57,7 @@ void main() {
   float round = turnOf(vRel.xy) / 6.283185307, off = length(vRel.xy);
   vec4 foot = footAt(slot, round, 0), by = footAt(slot, round, 1);
   off -= length(foot.xy);
-  vAt = vec4(g / vec2(uColumns, ${ROWS}.0), f.y, p.y - by.x - ramp(foot, min(off, 0.0)));
+  vAt = vec4(g / vec2(uColumns, ${ROWS}.0), y, p.y - by.x - ramp(foot, min(off, 0.0)));
   float over = max(by.y - p.y, 0.0) / max(by.z - off, 8.0);
   vRel.z = 1.0 - 0.62 * by.w * over * over / (0.5 + over * over);
   vTurn = m; vLean = vec4(s2.xy, s0.w, s2.z);
@@ -60,9 +67,10 @@ void main() {
   vec2 ray = vec2(m.w * uLamp.x - m.y * uLamp.z, m.x * uLamp.z - m.z * uLamp.x) / det;
   float flatly = max(length(ray), 1e-6), rise = uLamp.y / s0.w / flatly;
   vRay = vec4(turnOf(ray), clamp((rise - kind.y) / (kind.z - kind.y), 0.0, 1.35), s2.w, float(slot));
-  vOwn = stand(slot, 4);
+  // (How steep the light is, it knows by itself: only from which side it comes is as old as the table.)
+  vOwn = vec4(stand(slot, 4).xyz, uLamp.y / max(length(uLamp.xz), 1e-3));
   float dice = s3.z;
-  vBand = 0.5 + 0.5 * vec3(sin(f.y * (19.0 + 9.0 * dice) + dice * 40.0 + 1.3 * sin((vRel.x - vRel.y) * 0.013)), sin(f.y * (7.0 + 5.0 * dice) + dice * 91.0), sin(p.y * 0.017 + 2.1 * sin((vRel.x + vRel.y) * 0.011 + dice * 50.0) + dice * 30.0));
+  vBand = 0.5 + 0.5 * vec3(sin(y * (19.0 + 9.0 * dice) + dice * 40.0 + 1.3 * sin((vRel.x - vRel.y) * 0.013)), sin(y * (7.0 + 5.0 * dice) + dice * 91.0), sin(p.y * 0.017 + 2.1 * sin((vRel.x + vRel.y) * 0.011 + dice * 50.0) + dice * 30.0));
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -147,7 +155,7 @@ void main() {
     // (Seen from very near its points are as large as a hand: there the face takes over.)
     float strong = mix(0.62, 1.12, vBand.z) * mix(0.62, 1.0, smoothstep(25.0, 110.0, dist));
     big.push *= strong; big.tone = 0.535 + (big.tone - 0.535) * strong;
-    float split = (1.0 - smoothstep(0.0, 0.9 + coarse, min(w.x > 0.3 ? zy.z : 99.0, w.z > 0.3 ? xy.z : 99.0))) * min(1.0, 1.4 / (1.0 + coarse));
+    float split = clamp((w.x * (1.0 - smoothstep(0.0, 0.9 + coarse, zy.z)) + w.z * (1.0 - smoothstep(0.0, 0.9 + coarse, xy.z))) * min(1.0, 1.4 / (1.0 + coarse)), 0.0, 1.0);
     big.tone -= 0.22 * split;
     // The face from close by, and the grain: only as far as one can see them.
     Skin face = Skin(vec3(0.0), 0.0, 0.485), fine = Skin(vec3(0.0), 0.74, 0.492);
@@ -191,7 +199,7 @@ void main() {
     // The landing table: worn stone, a wide ring of lime laid into it, a dark heart to aim for, and
     // twelve short strokes at the rim. Sand has blown over it from one side.
     float r = length(vRel.xy), turn = turnOf(vRel.xy) / 6.283185307 * 12.0;
-    vec4 T = textureGrad(uSkins, vec3(vRel.xy / 38.0, ${CROWN}.0), qx.xz / 38.0, qy.xz / 38.0), t = uLevel > 1 && dist < 160.0 ? textureGrad(uSkins, vec3(vRel.xy / 4.7 + 0.3, ${GRAIN}.0), qx.xz / 4.7, qy.xz / 4.7) : vec4(0.498, 0.498, 0.74, 0.492), F = textureGrad(uSkins, vec3(vRel.yx / 21.0, ${FACE}.0), qx.zx / 21.0, qy.zx / 21.0);
+    vec4 T = textureGrad(uSkins, vec3(vRel.xy / 38.0, ${CROWN}.0), qx.xz / 38.0, qy.xz / 38.0), mean = vec4(0.498, 0.498, 0.74, 0.492), t = uLevel > 1 && dist < 160.0 ? mix(textureGrad(uSkins, vec3(vRel.xy / 4.7 + 0.3, ${GRAIN}.0), qx.xz / 4.7, qy.xz / 4.7), mean, smoothstep(90.0, 155.0, dist)) : mean, F = textureGrad(uSkins, vec3(vRel.yx / 21.0, ${FACE}.0), qx.zx / 21.0, qy.zx / 21.0);
     float low = T.z * 2.0 - 1.2, wear = (T.a - 0.58) * 1.8 + (t.a - 0.5) * 1.1 + (F.a - 0.485) * 1.2, soft = 0.03 + dist * 0.0012;
     // The rim is laid of great blocks, and so is the ring: people have levelled this place.
     float blocks = r > 28.6 ? 36.0 : 60.0, laid = max(smoothstep(-soft, soft, r - 28.6), smoothstep(-soft, soft, 2.6 - abs(r - 21.0)));
@@ -245,7 +253,10 @@ function square(step: 1 | 2): BufferGeometry {
   for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) at.push(x * step, y * step, 0);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
     const a = y * (n + 1) + x, b = a + n + 1;
-    if ((x + y) % 2) index.push(a, b, a + 1, a + 1, b, b + 1); else index.push(a, b, b + 1, a, b + 1, a + 1);
+    // (All cut along the same diagonal. Turned about from quad to quad it looks more even, but then a net that
+    // has glided into the coarser one is not the coarser one: every other quad is folded the other way, and
+    // the rock jumps by several pixels when they are exchanged.)
+    index.push(a, b, b + 1, a, b + 1, a + 1);
   }
   g.setAttribute("position", new Float32BufferAttribute(at, 3));
   g.setIndex(index);

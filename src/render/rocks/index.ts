@@ -22,6 +22,8 @@ import { createHulks, hulk, WRECKS, type Hulk } from "./wreck";
 
 /** How far each kind is seen (m), and over what way it rises out of the sand there. */
 const SEEN = { cliff: FAR, needle: 8200, table: 12000 } as const, WRECK = 5200, RISE = { cliff: 0.14, needle: 0.12, table: 0.1 } as const;
+/** What was not ready in time comes out of the sand over so many seconds. */
+const LATE = 3;
 /** Time for building in one picture (ms). */
 const BUDGET = 2;
 /** What the levels of quality mean: quads are at least this far away, in their own widths; triangles in
@@ -51,7 +53,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   const all = (kind: keyof typeof KINDS) => Array.from({ length: FORMS[kind] }, (_, form) => ({ kind: KINDS[kind], form }));
   const broad = createSheet(512, all("cliff")), slim = createSheet(256, [...all("needle"), ...all("table")]);
   const skins = createSkins(), stands = createStands();
-  const own: Record<string, IUniform> = { uNear: { value: 90 }, uLevel: { value: level }, uEye: { value: new Vector3() } }, eye = own.uEye.value as Vector3;
+  const own: Record<string, IUniform> = { uNear: { value: 90 }, uLevel: { value: level }, uEye: { value: new Vector3() }, uClock: { value: 0 } }, eye = own.uEye.value as Vector3;
   const shared = { ...uniforms, ...own };
   const chosenBroad = createPatches(1100), chosenSlim = createPatches(1100);
   const cliffs = createStone(broad, stands, chosenBroad, skins.texture, shared, own), needles = createStone(slim, stands, chosenSlim, skins.texture, shared, own);
@@ -67,11 +69,14 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
 
   const sites = new Map<string, Site>(), goals: Stand[] = [], empty = new Set<string>();
   const origin = { x: 0, z: 0 }, wanted: { i: number; j: number; d: number }[] = [];
-  let atI = NaN, atJ = NaN, px = 0, pz = 0, turn = 0, clock = 0, near = FINE[level] as number;
+  let atI = NaN, atJ = NaN, px = 0, pz = 0, clock = 0, lived = 0, near = FINE[level] as number, looked = 0;
   const numbers = { triangles: 0, calls: 0, waiting: 0, build: 0, worst: 0, choose: 0, bytes: broad.bytes + slim.bytes + SKIN * SKIN * 4 * LAYERS * 4 / 3, sent: 0 };
   const layerOf = (k: Rock): number => k.kind === "table" ? FORMS.needle + formOf(k) : formOf(k);
   const sheetOf = (k: Rock) => k.kind === "cliff" ? broad : slim;
-  const add = (k: Rock, others: readonly Rock[] = []): Stand | null => stands.add(k, layerOf(k), sheetOf(k).columns, others);
+  /** All rocks that are taken up, whatever they belong to. */
+  const known: Stand[] = [];
+  const add = (k: Rock, others: readonly Rock[] = []): Stand | null => { const s = stands.add(k, layerOf(k), sheetOf(k).columns, others); if (s) known.push(s); return s; };
+  const drop = (s: Stand): void => { stands.remove(s); known.splice(known.indexOf(s), 1); };
   const far = (k: { x: number; z: number }): number => Math.hypot(k.x - px, k.z - pz);
 
   /** The squares in sight that have not been looked at yet, the nearest last. */
@@ -93,7 +98,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   function sort(): void {
     for (const s of sites.values()) {
       const d = far(s.island), out = reachOf(s.island) * 1.06 + s.island.size;
-      if (d > out && s.stands.length) { for (const one of s.stands) stands.remove(one); s.stands.length = 0; }
+      if (d > out && s.stands.length) { s.stands.forEach(drop); s.stands.length = 0; }
       if (s.hulk && d > WRECK * 1.3) s.hulk = null;
       if (d > FAR * 1.4 + CELL) sites.delete(s.key);
     }
@@ -106,7 +111,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   const reachOf = (i: Island): number => i.kind === "cliff" ? SEEN.cliff : i.kind === "needles" ? SEEN.needle : 0;
 
   function seat(tables: readonly Rock[]): void {
-    for (let i = goals.length - 1; i >= 0; i--) if (!tables.includes(goals[i].rock)) { stands.remove(goals[i]); goals.splice(i, 1); }
+    for (let i = goals.length - 1; i >= 0; i--) if (!tables.includes(goals[i].rock)) { drop(goals[i]); goals.splice(i, 1); }
     for (const k of tables) if (!goals.some((g) => g.rock === k)) { const one = add(k); if (one) goals.push(one); }
   }
 
@@ -115,19 +120,19 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   function next(): Stand | null {
     let best: Stand | null = null, least = Infinity;
     waiting = 0;
-    const look = (s: Stand): void => { if (s.ready) return; waiting++; const d = s.rock.kind === "table" ? 0 : far(s.rock); if (d < least) { least = d; best = s; } };
-    goals.forEach(look);
-    for (const s of sites.values()) s.stands.forEach(look);
+    for (const s of known) { if (s.ready) continue; waiting++; const d = s.rock.kind === "table" ? 0 : far(s.rock); if (d < least) { least = d; best = s; } }
     return best;
   }
 
   /** Builds one wreck that has come into sight, or strews some blocks round a cliff. */
   function stranded(): boolean {
-    for (const s of sites.values()) if (s.island.kind === "cliff" && far(s.island) < BLOCKS * 1.5 + s.island.size) for (const one of s.stands) if (one.rock.kind === "cliff" && one.ready && one.strewn < EACH) { strew(one, broad); return true; }
+    for (const s of sites.values()) if (s.island.kind === "cliff" && far(s.island) < BLOCKS * 1.5 + s.island.size) for (const one of s.stands) if (one.rock.kind === "cliff" && one.ready && one.strewn < EACH) { strew(one, broad, warming ? -1e4 : lived); return true; }
     for (const s of sites.values()) if (s.island.wreck && !s.hulk && far(s.island) < WRECK * 1.15) { s.hulk = hulk(s.island.wreck); return true; }
     return false;
   }
 
+  // Behind the loading screen; and whether a rock has just become ready.
+  let warming = false, fresh = false;
   /** Works on what is missing until a time (ms). True when there is nothing left to do. */
   function build(until: number): boolean {
     let stand = next();
@@ -137,7 +142,10 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
         const sheet = sheetOf(stand.rock);
         if (!sheet.paint(stand.layer, until)) return false;
         if (!stands.measure(stand, until)) return false;
-        stand = next();
+        light(stand); stand.shown = stand.shade; stand.since = warming ? -1 : lived;
+        stand = next(); fresh = true;
+        // (In flight one in a picture: the rows of two may lie far apart in the tables, and all between them is sent too.)
+        if (!warming) return false;
       } else if (stranded()) {
         // (A wreck takes one to two milliseconds, some blocks a third of one.)
       } else if (wanted.length) {
@@ -161,27 +169,31 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   const drawn = (s: Stand, sheet: typeof broad, patches: typeof chosenBroad, seen = 1e9): void => {
     const k = s.rock, d = Math.hypot(k.x - origin.x - eye.x, k.z - origin.z - eye.z), reach = Math.min(seen, SEEN[k.kind]);
     if (!s.ready || d > reach) return;
-    const risen = Math.min(1, (reach - d) / (reach * RISE[k.kind]));
-    stands.tell(s, s.shade, risen * risen * (3 - 2 * risen));
+    // It rises as one comes closer; and slowly, should it have been late.
+    const risen = Math.min(1, (reach - d) / (reach * RISE[k.kind]), s.since < 0 ? 1 : (lived - s.since) / LATE), least = Math.max(0.05, (d - s.wide) * 0.0004);
+    s.shown = Math.abs(s.shade - s.shown) > 400 ? s.shade : s.shown + (s.shade - s.shown) * Math.min(1, passed * 4);
+    stands.tell(s, s.shown, risen * risen * (3 - 2 * risen), least);
     patches.add(s, sheet, k.x - origin.x, k.foot - (1 - risen) * s.tall, k.z - origin.z);
-    if (s.blocks && d < BLOCKS + s.wide) blocks.add(s);
   };
 
-  /** Tells a few rocks a picture how other rock stands before their light, the near ones more often. */
-  let veiled = 0;
-  function veilOne(s: Stand): void { const L = uniforms.uLamp.value as Vector3; stands.veil(s, Math.atan2(L.z, L.x), Math.max(0.01, L.y / Math.max(1e-3, Math.hypot(L.x, L.z)))); }
-  function veil(most: number): void {
-    const list = shownStands;
-    for (let n = 0, tries = 0; n < most && tries < list.length; tries++) {
-      const s = list[veiled = (veiled + 1) % list.length];
-      if (!s.others.length || (far(s.rock) > 2600 && (veiled + clockTurn) % 5)) continue;
-      veilOne(s); n++;
-    }
-    clockTurn++;
+  /** Looks at the light of a rock anew: how high the dunes shade it, and how other rock stands before it. */
+  function light(s: Stand): void {
+    const L = uniforms.uLamp.value as Vector3;
+    s.shade = shade(s.rock); s.lit = lived;
+    if (s.others.length) stands.veil(s, Math.atan2(L.z, L.x), Math.max(0.01, L.y / Math.max(1e-3, Math.hypot(L.x, L.z))));
   }
-  let clockTurn = 0, again = 0, beat = 0;
+  /** Does so for those that have waited longest, a near one after a few pictures, one far away after some
+   * seconds: every time its shadows move on by a small step, and nobody should see that. */
+  function relight(most: number): void {
+    for (let n = 0; n < most; n++) {
+      let best: Stand | null = null, worst = 1;
+      for (const s of known) { if (!s.ready) continue; const over = (lived - s.lit) / Math.min(5, Math.max(0.12, (far(s.rock) - s.wide) / 1300)); if (over > worst) { worst = over; best = s; } }
+      if (!best) return;
+      light(best);
+    }
+  }
+  let again = 0, beat = 0, warmed = false, passed = 0;
   const lamp = new Vector3();
-  const shownStands: Stand[] = [];
 
   const m = new Matrix4();
   /** Chooses the patches for this picture. */
@@ -189,10 +201,10 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     const began = performance.now();
     m.copy(camera.matrixWorld); eye.setFromMatrixPosition(m);
     own.uNear.value = chosenBroad.near = chosenSlim.near = near;
-    chosenBroad.begin(camera); chosenSlim.begin(camera); blocks.begin();
+    chosenBroad.begin(camera); chosenSlim.begin(camera);
     for (const g of goals) drawn(g, slim, chosenSlim);
     for (const s of sites.values()) for (const one of s.stands) one.rock.kind === "cliff" ? drawn(one, broad, chosenBroad, reachOf(s.island)) : drawn(one, slim, chosenSlim, reachOf(s.island));
-    cliffs.update(); needles.update(); blocks.end();
+    cliffs.update(); needles.update();
     numbers.sent = stands.send(renderer);
     let n = 0;
     for (const s of sites.values()) {
@@ -203,18 +215,20 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
       one.hulk = s.hulk; one.sunk = Math.max(0, d - WRECK * 0.86) / (WRECK * 0.14) * 80; one.whole = d < WHOLE[level];
     }
     for (let i = n; i < WRECKS; i++) afloat[i].hulk = null;
-    hulks.show(afloat, origin, clock);
+    hulks.show(afloat, origin, clock, WHOLE[level]);
     let shown = 0;
     for (const g of goals) {
       const k = g.rock, d = Math.hypot(k.x - origin.x - eye.x, k.z - origin.z - eye.z);
       if (!g.ready || d > SEEN.table || shown === 4 || !chosenBroad.sees(k.x - origin.x, k.top + 340, k.z - origin.z, 560)) continue;
       const temper = temperOf(k);
-      marks.places.set([k.x - origin.x, k.top, k.z - origin.z, Math.min(1, (SEEN.table - d) / 900) + (temper === "cold" ? 10 : temper === "left" ? 20 : 0)], shown++ * 4);
+      marks.places.set([k.x - origin.x, k.top, k.z - origin.z, Math.min(0.999, (SEEN.table - d) / 900, g.since < 0 ? 1 : (lived - g.since) / LATE) + (temper === "cold" ? 10 : temper === "left" ? 20 : 0)], shown++ * 4);
     }
     marks.show(shown, clock);
     n = (chosenBroad.count + chosenSlim.count) * 128 + (chosenBroad.distant + chosenSlim.distant) * 32 + hulks.triangles + marks.triangles + blocks.triangles;
-    // Too many triangles: a little coarser from the next picture on, and back again when there is room.
-    if (n > MOST[level]) near = Math.max(30, near * 0.96); else if (n < MOST[level] * 0.85) near = Math.min(FINE[level], near * 1.01);
+    // Too many triangles: slowly a little coarser, and back again when there is room. Slowly, because every
+    // rock in sight changes its shape a little with it.
+    const lost = Math.min(0.1, (began - looked) / 1000); looked = began;
+    near = n > MOST[level] ? Math.max(30, near * (1 - 0.12 * lost)) : n < MOST[level] * 0.85 && near < FINE[level] ? Math.min(FINE[level], near * (1 + 0.05 * lost)) : near > FINE[level] ? Math.max(FINE[level], near * (1 - 0.12 * lost)) : near;
     numbers.triangles = n;
     numbers.calls = group.children.filter((c) => c.visible).length;
     numbers.choose = performance.now() - began;
@@ -224,32 +238,20 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     group, numbers, skins: skins.texture,
     update(x, z, at, tables, t, dt) {
       const began = performance.now();
-      px = x; pz = z; clock = t; origin.x = at.x; origin.z = at.z;
+      px = x; pz = z; clock = t; lived = own.uClock.value = lived + dt; origin.x = at.x; origin.z = at.z;
       stands.shift(at);
       // (Whatever has come into sight can wait for a tenth of a second.)
       if (beat % 6 === 0 || waiting || wanted.length) { seek(); sort(); }
       seat(tables);
       build(began + BUDGET);
-      // All that hangs on the light changes slowly: the sun needs a second for a third of a degree. So a few
-      // rocks are looked at again now and then, and in most pictures none. (When the hour has jumped they
-      // all want to know again, and soon.)
+      // (When the hour has jumped they all want to know again at once.)
       const L = uniforms.uLamp.value as Vector3;
-      if (L.dot(lamp) < 0.99) again = 24;
-      lamp.copy(L);
-      const all = again === 24;
-      if (all || ++beat % 4 === 0) {
-        const count = goals.length + sites.size;
-        turn = (turn + 1) % Math.max(1, count);
-        let n = 0;
-        for (const g of goals) if (n++ === turn || all) g.shade = shade(g.rock);
-        for (const s of sites.values()) if (n++ === turn || all) for (const one of s.stands) one.shade = shade(one.rock);
-      }
-      if (again > 0 || beat % 3 === 0) {
-        shownStands.length = 0;
-        for (const s of sites.values()) for (const one of s.stands) if (one.ready && far(one.rock) < 9000) shownStands.push(one);
-        veil(again > 0 ? 12 : 1);
-      }
-      if (again > 0) again--;
+      if (L.dot(lamp) < 0.99) { again = Math.ceil(known.length / 12); for (const s of known) s.lit = -1e9; }
+      lamp.copy(L); passed = dt; beat++;
+      if (again > 0) { again--; relight(12); } else if (beat % 2 === 0 && !fresh) relight(1);
+      fresh = false;
+      // The blocks round the cliffs near by: looked at every quarter of a second.
+      if (beat % 12 === 0 || warmed) { blocks.choose(known, x, z); warmed = false; }
       // The nearest wreck throws its shadow.
       let cast: Hulk | null = null, least = CASTS;
       for (const s of sites.values()) if (s.hulk && far(s.island) < least) { cast = s.hulk; least = far(s.island); }
@@ -258,20 +260,17 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
       numbers.build = performance.now() - began;
       numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
-    setLevel(next) { level = next; own.uLevel.value = next; near = FINE[next]; },
+    // (How fine the net is follows slowly, see `look`.)
+    setLevel(next) { level = next; own.uLevel.value = next; },
     async warm(x, z, tables) {
-      px = x; pz = z;
+      px = x; pz = z; warming = true; near = FINE[level]; // (nobody sees it change now)
       for (;;) {
         seek(); sort(); seat(tables);
         if (build(performance.now() + 12)) break;
         await new Promise((r) => setTimeout(r, 0));
       }
-      for (const s of sites.values()) for (const one of s.stands) one.shade = shade(one.rock);
-      for (const g of goals) g.shade = shade(g.rock);
-      shownStands.length = 0;
-      for (const s of sites.values()) for (const one of s.stands) shownStands.push(one);
-      clockTurn = 0; veiled = 0;
-      for (const s of shownStands) veilOne(s);
+      for (const s of known) if (s.ready) { light(s); s.shown = s.shade; s.since = -1; }
+      warming = false; warmed = true;
     },
     dispose() {
       cliffs.dispose(); needles.dispose(); skins.dispose(); blocks.dispose(); hulks.dispose(); casts.dispose(); marks.dispose(); stands.dispose(); broad.dispose(); slim.dispose();

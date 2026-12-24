@@ -119,7 +119,7 @@ void main() {
 `;
 const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`
 precision highp sampler2DArray;
-uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uNight, uCold; uniform int uLevel;
+uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uNight, uCold, uSoft; uniform int uLevel; // uSoft: how much of light and shade on the ground is there
 in vec3 vPos, vNormal; in vec4 vOn; flat in float vKind; in float vRim;
 out vec4 oColour;
 #ifdef OVER
@@ -141,7 +141,7 @@ void main() {
     vec3 stuff = vKind < 0.5 ? SAND : vKind < 1.5 ? vec3(0.27, 0.215, 0.18) : vec3(0.40, 0.34, 0.28);
     stuff *= 0.75 + 0.5 * texture(uSkins, vec3((vKind < 1.5 && vKind > 0.5 ? vPos.xy : vPos.xz) / 23.0, ${STONE}.0)).a;
     vec3 light = stuff * uLit.rgb * uLit.w * vOn.w * vRim * 1.5;
-    oColour = vec4((airLight(-V) * (1.0 - left(vPos, dist)) * dark + light * t) * uAt.w, dark * uAt.w);
+    oColour = vec4((airLight(-V) * (1.0 - left(vPos, dist)) * dark + light * t) * uAt.w * uSoft, dark * uAt.w * uSoft);
     return;
   }
   if (vKind < 3.5) {

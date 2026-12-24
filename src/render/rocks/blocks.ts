@@ -18,13 +18,16 @@ const SIZE = 12, MOST = 288;
 export const EACH = 96;
 /** From this one on they are great ones at the foot of the wall, and what has broken off them. */
 const GREAT = 80;
-/** Seen from here on (m). */
+/** Seen from here on (m): great ones; a small one is gone long before, it would only be a crumb of a few pixels. */
 export const BLOCKS = 1200;
+const endOf = (size: number): number => Math.min(60 + size * 190, BLOCKS);
+/** So much farther off they are taken up (m): what one flies until they are chosen again, and more. */
+const AHEAD = 90;
 
 const drift: Drift = { from: 0, high: 0, wide: 0 };
 /** Strews some more blocks round a mountain, a quarter of a millisecond's work. True when all lie there.
  * Each: place from its axis and height, size; slot, turn, place on the sheet; slope of the sand. */
-export function strew(s: Stand, sheet: Sheet): boolean {
+export function strew(s: Stand, sheet: Sheet, clock: number): boolean {
   const k = s.rock, out = s.blocks ??= new Float32Array(EACH * SIZE), id = Math.floor(k.seed * 1000), spin = (k.seed % 1) * Math.PI * 2;
   const slope = { x: 0, z: 0 }, shape = sheet.forms[s.layer]!.shape;
   for (const end = Math.min(EACH, s.strewn + 20); s.strewn < end; s.strewn++) {
@@ -39,6 +42,7 @@ export function strew(s: Stand, sheet: Sheet): boolean {
     const c = Math.cos(a - k.turn) / k.long, q = Math.sin(a - k.turn), round = (Math.atan2(q, c) - spin) / (Math.PI * 2);
     out.set([x, great ? y - size * 0.12 : y - Math.max(size * 0.30, size * 0.8 - 2), z, size, s.slot, d(6) * 6.28, round - Math.floor(round), rowAt(shape, Math.max(0.02, (y - k.foot) / s.tall)) / ROWS, slope.x + fall * Math.cos(a), slope.z + fall * Math.sin(a), 0, 0], i * SIZE);
   }
+  if (s.strewn === EACH) s.scattered = clock;
   return s.strewn === EACH;
 }
 
@@ -46,7 +50,7 @@ const VERTEX = STANDS_GLSL + OTHERS_GLSL + /* glsl */`
 precision highp sampler2DArray; precision highp sampler2D;
 uniform sampler2DArray uWindow;
 uniform vec3 uEye, uLamp;
-uniform vec2 uKind;
+uniform vec2 uKind; uniform float uClock;
 in vec4 aAt, aHow, aLie;
 out vec3 vPos, vNormal, vOwn;
 flat out vec3 vSun; // how much of the light arrives, dice, size (m)
@@ -54,8 +58,8 @@ void main() {
   int slot = int(aHow.x);
   vec4 s0 = stand(slot, 0), m = stand(slot, 1), s3 = stand(slot, 3);
   float c = cos(aHow.y), s = sin(aHow.y), flat_ = 0.62 + 0.3 * fract(aHow.y * 7.3), far = distance(vec3(s0.x + aAt.x, aAt.y, s0.y + aAt.z), uEye);
-  // A small one is gone long before a great one: it would only be a crumb of a few pixels.
-  float end = min(60.0 + aAt.w * 190.0, ${BLOCKS.toFixed(1)}), size = aAt.w * (1.0 - smoothstep(end * 0.65, end, far));
+  // (The same distance as endOf above. Those that were strewn late grow out of the sand.)
+  float end = min(60.0 + aAt.w * 190.0, ${BLOCKS.toFixed(1)}), size = aAt.w * (1.0 - smoothstep(end * 0.55, end, far)) * clamp((uClock - aLie.z) * 0.4, 0.0, 1.0);
   vec3 p = position * vec3(1.0 + 0.4 * fract(aHow.y * 3.1), flat_, 1.0), n = normalize(normal / vec3(1.0, flat_, 1.0));
   p = vec3(c * p.x - s * p.z, p.y + 0.2 * p.x, s * p.x + c * p.z); n = vec3(c * n.x - s * n.z, n.y, s * n.x + c * n.z);
   vOwn = p * aAt.w + aHow.y * 9.0; vNormal = n;
@@ -120,10 +124,9 @@ function worn(): { at: Float32BufferAttribute; normal: Float32BufferAttribute; c
 
 export interface Blocks {
   mesh: Mesh; triangles: number;
-  begin(): void;
-  /** Shows those of one cliff, if they are all there. */
-  add(s: Stand): void;
-  end(): void;
+  /** Takes up those near a place in the world, and lets go of others: each long before one can see it, when it
+   * has no size yet (see `endOf`). */
+  choose(rocks: readonly Stand[], x: number, z: number): void;
   dispose(): void;
 }
 
@@ -135,18 +138,35 @@ export function createBlocks(sheet: Sheet, stands: Stands, skins: Texture, share
   const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...shared, uSkins: { value: skins }, uOthers: { value: stands.veils }, uWindow: { value: sheet.window }, uStands: { value: stands.table }, uFeet: { value: stands.feet }, uKind: { value: [KINDS.cliff.low, KINDS.cliff.high] } } });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = -1; mesh.visible = false;
-  const now: (Stand | null)[] = [null, null, null], wanted: (Stand | null)[] = [null, null, null];
-  let n = 0;
+  const picked = new Int32Array(MOST), shown = new Int32Array(MOST);
+  let count = 0;
   const self: Blocks = {
     mesh, triangles: 0,
-    begin() { n = 0; wanted.fill(null); },
-    add(s) { if (s.strewn === EACH && n < wanted.length) wanted[n++] = s; },
-    end() {
-      if (wanted.every((w, i) => w === now[i])) return;
-      let count = 0;
-      wanted.forEach((w, i) => { now[i] = w; if (w) { data.set(w.blocks!, count * SIZE); count += EACH; } });
-      buffer.clearUpdateRanges(); buffer.addUpdateRange(0, count * SIZE); buffer.needsUpdate = true;
-      geometry.instanceCount = count; mesh.visible = count > 0; self.triangles = count * shape.count;
+    choose(rocks, x, z) {
+      let n = 0, same = true;
+      // If there are too many, the small ones have to wait until one is closer.
+      for (let least = 0, tries = 0; tries < 4; tries++, least += 0.8) {
+        n = 0;
+        for (const s of rocks) {
+          const far = Math.hypot(s.rock.x - x, s.rock.z - z);
+          if (s.strewn < EACH || !s.ready || far > BLOCKS + s.wide * 1.6 + AHEAD) continue;
+          for (let i = 0; i < EACH; i++) {
+            const o = i * SIZE, b = s.blocks!, size = b[o + 3];
+            if (size < least || Math.hypot(s.rock.x + b[o] - x, s.rock.z + b[o + 2] - z) > endOf(size) + AHEAD) continue;
+            if (n < MOST) picked[n] = s.slot * EACH + i;
+            n++;
+          }
+        }
+        if (n <= MOST) break;
+      }
+      n = Math.min(n, MOST);
+      if (n === count) for (let i = 0; i < n && same; i++) same = picked[i] === shown[i]; else same = false;
+      if (same) return;
+      const by = new Map(rocks.map((s) => [s.slot, s]));
+      for (let i = 0; i < n; i++) { const s = by.get(Math.floor(picked[i] / EACH))!, o = picked[i] % EACH * SIZE; for (let k = 0; k < SIZE; k++) data[i * SIZE + k] = s.blocks![o + k]; data[i * SIZE + 10] = s.scattered; }
+      shown.set(picked); count = n;
+      if (n) { buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * SIZE); buffer.needsUpdate = true; }
+      geometry.instanceCount = n; mesh.visible = n > 0; self.triangles = n * shape.count;
     },
     dispose() { geometry.dispose(); material.dispose(); },
   };

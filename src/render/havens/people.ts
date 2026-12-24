@@ -140,7 +140,8 @@ void figure(out vec3 p, out vec3 n, out vec3 at, float still) {
 `;
 /** Everything that moves, whichever kind it is. */
 const ALL = MOVE + BEAST_GLSL + BIRD_GLSL + /* glsl */`
-void living(out vec3 p, out vec3 n, out vec3 at, float still) { if (aPart.x < 19.5) figure(p, n, at, still); else if (aPart.x < 39.5) beast(p, n, at, still); else bird(p, n, at); }
+uniform float uCrowd; // how large they are: from afar they grow out of nothing
+void living(out vec3 p, out vec3 n, out vec3 at, float still) { if (aPart.x < 19.5) figure(p, n, at, still); else if (aPart.x < 39.5) beast(p, n, at, still); else bird(p, n, at); p = at + (p - at) * uCrowd; }
 bool goes() { return aHow.w == ${WALKS}.0 || aHow.w == ${RUNS}.0; }
 bool shadow() { return (aPart.x > ${SHADE - 0.5} && aPart.x < ${SHADE}.5) || (aPart.x > ${GROUND - 0.5} && aPart.x < ${GROUND}.5); }
 `;
@@ -153,7 +154,7 @@ void main() {
     // The shadow of those who walk: a soft streak away from the light. The others are in the great shadow.
     vec3 lamp = back(uLamp); vec2 way = -normalize(lamp.xz + 1e-5); bool great = aPart.x > 19.5; float tall = great ? 2.3 : 1.7, far = goes() ? min(tall * length(lamp.xz) / max(lamp.y, 0.05), tall * 3.0) : 0.0;
     living(p, n, at, 0.0);
-    p = at + vec3(0.0, 0.05, 0.0); p.xz += (way * aAt.z * far + vec2(-way.y, way.x) * aAt.x * (great ? 0.75 : 0.26)) * step(0.01, far); n = vec3(0.0, 1.0, 0.0);
+    p = at + vec3(0.0, 0.05, 0.0); p.xz += uCrowd * (way * aAt.z * far + vec2(-way.y, way.x) * aAt.x * (great ? 0.75 : 0.26)) * step(0.01, far); n = vec3(0.0, 1.0, 0.0);
     if (far <= 0.0) p = vec3(0.0, -1e4, 0.0);
   } else living(p, n, at, 0.0);
   vOwn = aAt; vPart = vec3(aPart.x, aAt.z, aPart.y); vBears = aWay.w; vWho = vec4(aHow.yz, aWay.z, aAt.x);

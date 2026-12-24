@@ -103,7 +103,7 @@ describe("the tables of the rocks", () => {
     expect(stands.send(renderer)).toBe(0);
     // Three rocks learn how others stand before their light, one is told that it lies in the shade.
     for (const s of all.slice(0, 3)) stands.veil(s, 1.2, 0.3);
-    stands.tell(all[4], 80, 0.5);
+    stands.tell(all[4], 80, 0.5, 0.05);
     const bytes = stands.send(renderer);
     expect(bytes).toBeGreaterThan(0); expect(bytes).toBeLessThan(5000); same();
     // The scene's zero point has moved: every rock, but no more than that.

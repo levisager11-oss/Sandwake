@@ -95,7 +95,7 @@ export function hulk(w: Wreck): Hulk {
 
 const VERTEX = /* glsl */`
 uniform vec4 uWreck[${WRECKS}]; // place in the scene, and how far it is still sunk
-uniform vec3 uEye; uniform float uTime;
+uniform vec3 uEye; uniform float uTime, uWhole;
 in vec4 aA, aB, aSide, aBow, aEnds;
 out vec3 vPos, vNormal, vWay;
 out vec2 vOn;            // metres along and round
@@ -109,15 +109,19 @@ void main() {
   float l = length(d), t = position.x, kind = aSide.w;
   vec3 p = aA.xyz + d * t + aBow.xyz * 4.0 * t * (1.0 - t), way = normalize(d + aBow.xyz * 4.0 * (1.0 - 2.0 * t));
   vec3 side = normalize(aSide.xyz - way * dot(aSide.xyz, way)), out_ = cross(way, side);
+  int which = int(aEnds.w + 0.5); bool small = which >= 100;
   float half_ = aA.w, thick = aB.w;
-  vec4 at = uWreck[int(aEnds.w + 0.5)];
+  vec4 at = uWreck[small ? which - 100 : which];
   if (kind < 1.5) {
     // Worn: it has lost more in some places than in others, and most where it broke.
     float w = 1.0 - (kind < 0.5 ? 0.11 : 0.03) * (0.5 + 0.5 * lump(vec3(t * l * 0.55, position.y * 2.0 + aBow.w * 9.0, position.z * 2.0))) - 0.30 * aEnds.z * t * t;
     half_ *= w; thick *= w;
   }
+  // Small parts have wasted away before they are left out altogether.
+  float there = small ? 1.0 - smoothstep(0.6 * uWhole, 0.97 * uWhole, distance(at.xyz, uEye)) : 1.0;
+  half_ *= there; thick *= there;
   // A cable is never thinner than a hair in the picture.
-  if (kind > 2.5 && kind < 3.5) { float far = distance(at.xyz + p, uEye); half_ = thick = far > 900.0 ? 0.0 : max(half_, far * 0.00055); }
+  if (kind > 2.5 && kind < 3.5) { float far = distance(at.xyz + p, uEye); half_ = thick = max(half_, far * 0.00055 * there * (1.0 - smoothstep(600.0, 900.0, far))); }
   if (kind > 1.5 && kind < 2.5) p += out_ * (0.35 * sin(t * 5.0 + aBow.w * 40.0) * position.y + 0.25 * sin(position.y * 2.5 + aBow.w * 17.0));
   vec3 n = way * normal.x + side * normal.y + out_ * normal.z;
   if (kind > 3.5) {
@@ -210,8 +214,9 @@ function beamShape(LONG: number): BufferGeometry {
 
 export interface Hulks {
   mesh: Mesh; triangles: number;
-  /** Shows these wrecks: `sunk` is how far each still lies under the sand (m), `whole` whether small things are drawn. */
-  show(list: readonly { hulk: Hulk | null; sunk: number; whole: boolean }[], origin: { x: number; z: number }, t: number): void;
+  /** Shows these wrecks: `sunk` is how far each still lies under the sand (m), `whole` whether small things are
+   * drawn; they end at `end` metres. */
+  show(list: readonly { hulk: Hulk | null; sunk: number; whole: boolean }[], origin: { x: number; z: number }, t: number, end: number): void;
   dispose(): void;
 }
 
@@ -221,15 +226,16 @@ export function createHulks(skins: Texture, shared: Record<string, IUniform>): H
   geometry.index = base.index; geometry.setAttribute("position", base.getAttribute("position")); geometry.setAttribute("normal", base.getAttribute("normal"));
   ["aA", "aB", "aSide", "aBow", "aEnds"].forEach((name, i) => geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, 4, i * 4)));
   geometry.instanceCount = 0;
-  const places = Array.from({ length: WRECKS }, () => new Vector4()), uTime = { value: 0 };
-  const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...shared, uSkins: { value: skins }, uWreck: { value: places }, uTime }, side: 2 });
+  const places = Array.from({ length: WRECKS }, () => new Vector4()), uTime = { value: 0 }, uWhole = { value: 1000 };
+  const material = new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...shared, uSkins: { value: skins }, uWreck: { value: places }, uTime, uWhole }, side: 2 });
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = -1; mesh.visible = false;
   // What is in the buffer now, so that it is filled again only when something else is shown.
   const now: (Hulk | null)[] = Array.from({ length: WRECKS }, () => null), counts = new Int32Array(WRECKS);
   const self: Hulks = {
     mesh, triangles: 0,
-    show(list, origin, t) {
+    show(list, origin, t, end) {
+      uWhole.value = end;
       let same = true, n = 0;
       uTime.value = t % 3600;
       for (let i = 0; i < WRECKS; i++) {
@@ -243,7 +249,7 @@ export function createHulks(skins: Texture, shared: Record<string, IUniform>): H
         if (!h) continue;
         const count = Math.min(counts[i], MOST - n);
         data.set(count === h.count ? h.data : h.data.subarray(0, count * SIZE), n * SIZE);
-        for (let k = 0; k < count; k++) data[(n + k) * SIZE + 19] = i;
+        for (let k = 0; k < count; k++) data[(n + k) * SIZE + 19] = k < h.main ? i : 100 + i;
         n += count;
       }
       buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * SIZE); buffer.needsUpdate = true;

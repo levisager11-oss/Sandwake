@@ -18,6 +18,8 @@ export interface Cast {
   draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, living: readonly Mesh[], corners: number, s: Site, light: Vector3, at: { x: number; z: number }): void;
   /** Follows the scene's zero point. */
   follow(s: Site | null, at: { x: number; z: number }): void;
+  /** How much of the shadows is seen, 0 to 1. */
+  strength(share: number): void;
   setSize(size: number): void;
   readonly of: Site | null;
   dispose(): void;
@@ -108,13 +110,14 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       renderer.autoClear = clear; renderer.shadowMap.autoUpdate = shadows;
       renderer.setRenderTarget(before);
       (eye.value as Vector3).copy(keptEye);
-      uniforms.uCast.value = target.texture; uniforms.uCastSize.value = [size, 1];
+      uniforms.uCast.value = target.texture; (uniforms.uCastSize.value as number[])[0] = size;
     },
     follow(s, at) {
       if (!s) { of = null; (uniforms.uCastSize.value as number[])[1] = 0; return; }
       const x = s.x - at.x, z = s.z - at.z;
       shift(uniforms.uCastX.value as number[], X, x, z); shift(uniforms.uCastY.value as number[], Y, x, z); shift(uniforms.uCastZ.value as number[], Z, x, z);
     },
+    strength(share) { (uniforms.uCastSize.value as number[])[1] = of ? share : 0; },
     setSize(next) { if (next !== size) { size = next; target?.dispose(); target = null; of = null; uniforms.uCastSize.value = [size, 0]; } },
     dispose() { target?.dispose(); rockCaster.dispose(); empty.dispose(); },
   };

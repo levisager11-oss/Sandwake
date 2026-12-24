@@ -24,10 +24,12 @@ export interface Stand {
   wide: number;
   /** Other rock that stands close enough to take light from it. */
   others: Rock[];
-  /** Fallen blocks round it, once it has come near (see blocks.ts). */
-  blocks: Float32Array | null; strewn: number;
-  /** Height up to which dunes shade it from the light now. */
-  shade: number;
+  /** Fallen blocks round it, once it has come near (see blocks.ts), and when the last of them was there (s). */
+  blocks: Float32Array | null; strewn: number; scattered: number;
+  /** Height up to which dunes shade it from the light now, and as it is drawn: that follows softly. */
+  shade: number; shown: number;
+  /** When its light was looked at last (s), and when it was first there to be drawn; less than 0: from the beginning. */
+  lit: number; since: number;
   /** The sand round it is known up to this place; all of it is. */
   measured: number;
   ready: boolean;
@@ -69,8 +71,9 @@ export interface Stands {
   measure(s: Stand, until: number): boolean;
   /** Moves everything along when the scene's zero point has moved. */
   shift(origin: { x: number; z: number }): void;
-  /** Height up to which dunes shade the rock, and how far it has risen out of the sand (0 to 1). */
-  tell(s: Stand, shade: number, risen: number): void;
+  /** Height up to which dunes shade the rock, and how far it has risen out of the sand (0 to 1). Less than
+   * `least` metres of either are not worth sending. */
+  tell(s: Stand, shade: number, risen: number, least: number): void;
   /** Works out how other rock stands before the light of this one. */
   veil(s: Stand, angle: number, slope: number): void;
   /**
@@ -120,7 +123,7 @@ export function createStands(): Stands {
       if (slot < 0) return null;
       const r = k.r, l = k.long, far = widest(k), lean = Math.hypot(k.leanX, k.leanZ), m: Stand["m"] = [0, 0, 0, 0];
       into(k, m);
-      const s: Stand = { rock: k, slot, layer, tall: k.top - k.foot, m, fine: Math.PI * 2 * r * (1 + l) * 0.5 / columns, wide: far + lean, others: others.filter((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < (k.r + o.r) * 2 + 900), blocks: null, strewn: 0, shade: -1e4, measured: 0, ready: false };
+      const s: Stand = { rock: k, slot, layer, tall: k.top - k.foot, m, fine: Math.PI * 2 * r * (1 + l) * 0.5 / columns, wide: far + lean, others: others.filter((o) => o !== k && Math.hypot(o.x - k.x, o.z - k.z) < (k.r + o.r) * 2 + 900), blocks: null, strewn: 0, scattered: 0, shade: -1e4, shown: -1e4, lit: -1e9, since: -1, measured: 0, ready: false };
       used[slot] = s;
       data.fill(0, slot * T, slot * T + T);
       put(s);
@@ -154,9 +157,9 @@ export function createStands(): Stands {
       at.x = origin.x; at.z = origin.z;
       for (const s of used) if (s) { put(s); mark(ROW, s.slot); }
     },
-    tell(s, shade, risen) {
+    tell(s, shade, risen, least) {
       const o = s.slot * T + 12;
-      if (Math.abs(data[o] - shade) < 0.05 && Math.abs(data[o + 1] - risen) < 0.0005) return;
+      if (Math.abs(data[o] - shade) < least && Math.abs(data[o + 1] - risen) * s.tall < least && (risen < 1 || data[o + 1] === 1)) return;
       data[o] = shade; data[o + 1] = risen;
       mark(ROW, s.slot);
     },

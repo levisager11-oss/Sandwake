@@ -19,7 +19,7 @@ vec3 nearer(vec3 p, vec3 eye, float more) { float d = distance(p, eye); return p
 `;
 /** Whether the sun or the moon reaches a place past the haven itself, its rock and the dunes. */
 export const CAST_GLSL = /* glsl */`
-uniform highp sampler2D uCast; uniform vec4 uCastX, uCastY, uCastZ; uniform vec2 uCastSize; // texels along a side, on or off
+uniform highp sampler2D uCast; uniform vec4 uCastX, uCastY, uCastZ; uniform vec2 uCastSize; // texels along a side, how much of the shadows is seen
 uniform float uDune;
 vec2 castAt(vec2 at, float d, float thin) {
   ivec2 i = ivec2(floor(at)); vec2 f = at - vec2(i);
@@ -29,7 +29,7 @@ vec2 castAt(vec2 at, float d, float thin) {
 }
 // x: past the haven's own things; y: past the great rock.
 vec2 sunPast(vec3 p, vec3 n, float soft) {
-  if (uCastSize.y < 0.5) return vec2(1.0);
+  if (uCastSize.y <= 0.0) return vec2(1.0);
   vec4 q = vec4(p + n * 0.16, 1.0);
   vec2 at = vec2(dot(q, uCastX), dot(q, uCastY));
   if (max(abs(at.x), abs(at.y)) > 0.985) return vec2(1.0);
@@ -38,7 +38,7 @@ vec2 sunPast(vec3 p, vec3 n, float soft) {
   float own = castAt(at, d, 0.10).x;
   if (soft > 0.0) own = (own + castAt(at + vec2(1.3, 0.6) * soft, d, 0.12).x + castAt(at + vec2(-0.6, 1.3) * soft, d, 0.12).x + castAt(at + vec2(-1.3, -0.6) * soft, d, 0.12).x + castAt(at + vec2(0.6, -1.3) * soft, d, 0.12).x) * 0.2;
   float rock = texture(uCast, (at + 0.5) / uCastSize.x).g;
-  return vec2(own, 1.0 - smoothstep(13.0, 24.0, rock - d));
+  return mix(vec2(1.0), vec2(own, 1.0 - smoothstep(13.0, 24.0, rock - d)), uCastSize.y);
 }
 `;
 
@@ -80,14 +80,15 @@ const VERTEX = PLACE_GLSL + MOVE + /* glsl */`
 out vec3 vPos, vNormal, vOwn;
 out vec4 vOn;
 out vec2 vBake; // how open it lies to the sky, lamplight
-flat out ivec2 vStuff; flat out float vDice;
+flat out ivec2 vStuff; flat out float vDice, vThere;
+uniform float uSmall; // how much of the small things is there
 void main() {
   vec3 p, n, eye = back(uEye - uAt.xyz);
   shape(p, n, eye);
   int stuff = int(aHow.x * 255.0 + 0.5), dye = int(aHow.w * 255.0 + 0.5);
   bool lift = stuff == ${K.LIFT};
   vStuff = stuff == ${K.POLE} || lift ? ivec2(dye, 0) : ivec2(stuff, dye);
-  vDice = aHow.y; vOn = stuff == ${K.POLE} ? vec4(aOn.y, aOn.w * 6.2832 * aOn.x, p.y, 0.0) : lift ? vec4(aAt.x + aAt.z, aAt.y, 9.0, 0.5) : aOn; vBake = vec2(aNormal.w, aHow.z * aHow.z * 2.0);
+  vDice = aHow.y; vOn = stuff == ${K.POLE} ? vec4(aOn.y, aOn.w * 6.2832 * aOn.x, p.y, 0.0) : lift ? vec4(aAt.x + aAt.z, aAt.y, 9.0, 0.5) : aOn; bool small = aNormal.w < 0.0; vBake = vec2(small ? -aNormal.w - 0.008 : aNormal.w, aHow.z * aHow.z * 2.0); vThere = uAt.w * (small ? uSmall : 1.0);
   vOwn = p; vNormal = turned(n);
   vPos = uAt.xyz + turned(p);
   bool deep = stuff == ${K.DEEP};
@@ -105,7 +106,7 @@ uniform float uNight, uCold;
 in vec3 vPos, vNormal, vOwn;
 in vec4 vOn;
 in vec2 vBake;
-flat in ivec2 vStuff; flat in float vDice;
+flat in ivec2 vStuff; flat in float vDice, vThere;
 out vec4 oColour;
 
 const vec3 DYES[9] = vec3[9](vec3(0.56, 0.485, 0.375), vec3(0.105, 0.145, 0.235), vec3(0.47, 0.29, 0.10), vec3(0.33, 0.095, 0.062), vec3(0.055, 0.056, 0.070), vec3(0.43, 0.26, 0.20), vec3(0.23, 0.25, 0.185), vec3(0.17, 0.115, 0.08), vec3(0.72, 0.655, 0.55));
@@ -158,7 +159,7 @@ vec3 room(vec3 V, vec3 n, float dist) {
 
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
-  if (uAt.w < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > uAt.w) discard;
+  if (vThere < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vThere) discard;
   int stuff = vStuff.x;
   if (stuff == ${K.ROOM}) { oColour = vec4(through(room(V, G, dist), vPos, V, dist), 1.0); return; }
   if (stuff == ${K.LAMP}) {

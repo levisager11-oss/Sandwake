@@ -37,7 +37,7 @@ export const POINTS = 62000, CORNERS = 285000;
 
 export class Kit {
   /** Of each point: its place; four numbers that mean something else for each stuff; the way it faces and
-   * how open it lies to the sky; and stuff, dice, lamplight, dye. */
+   * how open it lies to the sky (less than 0: the same, but of something small that fades early); and stuff, dice, lamplight, dye. */
   readonly places = new Float32Array(POINTS * 3);
   readonly on = new Float32Array(POINTS * 4);
   readonly faces = new Int8Array(POINTS * 4);
@@ -99,7 +99,7 @@ export class Kit {
     if (n >= POINTS) return n - 1;
     const o = n * 3, q = n * 4, l = 127 / (Math.hypot(nx, ny, nz) || 1);
     this.places[o] = x; this.places[o + 1] = y; this.places[o + 2] = z;
-    this.faces[q] = nx * l; this.faces[q + 1] = ny * l; this.faces[q + 2] = nz * l; this.faces[q + 3] = clamp(open, 0, 1) * 127;
+    this.faces[q] = nx * l; this.faces[q + 1] = ny * l; this.faces[q + 2] = nz * l; this.faces[q + 3] = this.tiny && z < this.table ? -1 - Math.round(clamp(open, 0, 1) * 127) : clamp(open, 0, 1) * 127;
     this.on[q] = a; this.on[q + 1] = b; this.on[q + 2] = c; this.on[q + 3] = this.stuff === CLOTH ? d + 4 * this.torn : d;
     this.how[q] = this.stuff; this.how[q + 1] = this.dice * 255; this.how[q + 2] = 0; this.how[q + 3] = this.dye;
     const up = this.hoist;
