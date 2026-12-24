@@ -31,6 +31,11 @@ describe("the music", () => {
   });
   it("greets a landing", () => {
     const h = play(60, (t) => ({ landed: t > 20 }));
-    expect(h[0]).toMatchObject({ t: 20, piece: "calm" });
+    expect(h[0]).toMatchObject({ t: 22, piece: "calm" }); // a breath after it
+  });
+  it("lets go of the storm at once when one lands, and greets the pilot then too", () => {
+    const h = play(80, (t) => ({ ahead: 300, landed: t > 20 }));
+    expect(h.map((x) => x.piece)).toEqual(["danger", null, "calm"]);
+    expect(h[1].t).toBe(20); expect(h[2].t).toBe(22);
   });
 });

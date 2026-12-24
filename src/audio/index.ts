@@ -116,7 +116,7 @@ export function createSound(): Sound {
   const s: Sound = {
     on: true,
     wake() {
-      try { rig ??= build(); if (rig.ctx.state !== "running") void rig.ctx.resume(); rig.music.prime(); } catch { /* no sound on this device */ }
+      try { rig ??= build(); if (rig.ctx.state !== "running") void rig.ctx.resume(); } catch { /* no sound on this device */ }
     },
     happen(e) {
       const r = rig;
