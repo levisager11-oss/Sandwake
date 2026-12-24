@@ -5,7 +5,7 @@ import { before, lead, type Storm } from "../../world/storm";
 import type { StormModel } from "../api";
 import type { LandscapeStage } from "../stage";
 import { skyLeft, sunLeft } from "./air.glsl";
-import { createFront, FAR, top } from "./front";
+import { createFront, FAR, outward, top } from "./front";
 import { lightning, type Flash } from "./lightning";
 import { createRace } from "./race";
 import { createVeil, type Clouding, type CloudVeil } from "./veil";
@@ -38,11 +38,11 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 
 export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }: { level?: 0 | 1 | 2 | 3 } = {}): Storming {
   const front = createFront(), volume = createVolume(), flashAt = new Vector4();
-  const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uWithin: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt } };
+  const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt } };
   const veil = createVeil(uniforms, own, volume, level), race = createRace(uniforms, level), group = new Group();
   veil.after = race.draw;
   const heading = { x: 0, z: -1 }, flash: Flash = { strong: 0, aside: 0, high: 0 };
-  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading, gone: 0, x: 0, z: 0, t: 0 };
+  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0 };
   let gloom = 0, sun = 1;
 
   return {
@@ -68,14 +68,14 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
       // Lightning: a little behind the front, somewhere in the part of it one can see.
       lightning(t, flash);
       const night = uniforms.uNight.value as number, off = flash.aside * Math.min(2600, 260 + Math.abs(near) * 0.8), cx = -heading.z, cz = heading.x;
-      const fx = x + cx * off, fz = z + cz * off, fy = 90 + 900 * flash.high, from = before(storm, fx, fy, fz, t), into = near > 40 ? from + 70 : -120 + 240 * flash.high;
+      const fx = x + cx * off, fz = z + cz * off, fy = 90 + 900 * flash.high, from = before(storm, fx, fy, fz, t), into = near > 40 ? from - outward(front.across + off, fy, 80, t) + 25 : -120 + 240 * flash.high;
       const own_ = lead(storm, x, z);
-      flashAt.set(off, fy, own_ - into, flash.strong * (0.6 + 0.6 * night));
+      flashAt.set(off, fy, own_ - into, flash.strong * (0.95 + 0.75 * night));
       stormUniforms.uStormGlow.value.set(fx - heading.x * into - origin.x, fy, fz - heading.z * into - origin.z, flash.strong * (0.12 + 0.46 * night));
 
-      own.uFrontAt.value = front.at; own.uClose.value = smooth(1300, 60, near); own.uNearly.value = 0.16 * smooth(190, 0, near); own.uWithin.value = smooth(420, -60, near); own.uRacing.value = smooth(10, -70, near);
+      own.uFrontAt.value = front.at; own.uClose.value = smooth(1300, 60, near); own.uNearly.value = 0.16 * smooth(190, 0, near); own.uRacing.value = smooth(10, -70, near);
       now.across = front.across; now.y = y; now.lead = own_; now.ahead = near; now.gone = storm.x * heading.x + storm.z * heading.z;
-      now.x = origin.x; now.z = origin.z; now.t = t;
+      now.x = origin.x; now.z = origin.z; now.ex = x; now.ez = z; now.t = t;
       veil.place(now);
       veil.active = near < FAR;
       race.update(heading, x, y, z, t, dt, smooth(-10, -80, near));

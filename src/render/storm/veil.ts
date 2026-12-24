@@ -17,7 +17,7 @@ const NEAR = 42;
 /** Size of the block of noise as it is laid into the cloud for the great shapes, and for the frayed edges (m). */
 export const BIG = 1650, SMALL = 270;
 /** The small noise is carried for so long (s) before it starts anew. */
-const ROLL = 11;
+const ROLL = 8;
 
 const MARCH = HAZE_GLSL + CLOUD_GLSL + /* glsl */`
 uniform sampler2D uDepth;
@@ -25,7 +25,7 @@ uniform vec2 uSize, uNearFar; uniform vec3 uRayX, uRayY, uRayZ; // the view's di
 uniform vec3 uFrom, uLampAt, uSunLight, uSky0, uSkyY; // the eye there; the light
 uniform vec4 uWay; // heading (x, z), and the direction along the wall
 uniform float uShaded, uShift, uPixel, uNight;
-uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uFine, uNearly, uRacing, uWithin;
+uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uFine, uNearly, uRacing;
 uniform vec4 uFlash; // where lightning glows in the cloud, and how much
 layout(location = 0) out vec4 oLight;
 layout(location = 1) out vec4 oPlace;
@@ -35,42 +35,48 @@ float lobe(float c, float g) { float a = 1.0 + g * g - 2.0 * g * c; return (1.0 
 
 // Light that leaves the dust at q towards the eye. s: metres before the smooth front, d: the way one looks.
 // stand: how far this billow stands out among the others, 0 (a cleft) to 1.
-vec3 shine(vec3 q, vec4 c, vec3 d, float s, float full, float deep, float c0, float wide, float stand) {
+vec3 shine(vec3 q, Wall w, vec3 d, float s, float full, float deep, float c0, float wide, float stand, float glow) {
   // Dust on the way to the sun: three looks, each for a longer piece of the way.
-  float e, f, lod = max(0.0, log2(wide / ${(BIG / SIDE).toFixed(3)})) + 0.5, high = (q.y - c.b) / c.g, into = -uLampAt.z;
+  float e, f, lod = max(0.0, log2(wide / ${(BIG / SIDE).toFixed(3)})) + 0.5, high = (q.y - w.c.b) / w.e.w, into = -uLampAt.z;
   vec4 n; vec3 l;
   // Deep inside it is all the same: nothing of the sun, and the sky through a thick cover.
   float a = 14.5, up = 3.3;
   bool buried = deep > 130.0;
   if (!buried) {
     l = q + uLampAt * 24.0;
-    float on = freedom(l.y, c), m = mass(l, c, before(l, c), lod, e, f, n);
+    float on = freedom(l.y, w), m = mass(l, w, before(l, w), lod, e, f, n);
     if (uFine > 0.0 && wide < 24.0 && abs(e) < f) m = finer(small(l, wide, n.r), on, e, f);
     a = full * 12.0 + 40.0 * m;
-    l = q + uLampAt * 90.0; vec4 k = frontAt(l); a += 100.0 * mass(l, k, before(l, k), lod + 0.5, e, f, n);
-    l = q + uLampAt * 250.0; k = frontAt(l); a += 280.0 * mass(l, k, before(l, k), lod + 1.5, e, f, n);
+    l = q + uLampAt * 90.0; Wall k = wallAt(l); a += 100.0 * mass(l, k, before(l, k), lod + 0.5, e, f, n);
+    l = q + uLampAt * 250.0; k = wallAt(l); a += 280.0 * mass(l, k, before(l, k), lod + 1.5, e, f, n);
     a *= ${THICK.toFixed(5)};
     l = q + vec3(0.0, 62.0, 28.0);
-    up = (full * 20.0 + 80.0 * mass(l, c, before(l, c), lod + 0.5, e, f, n)) * ${THICK.toFixed(5)};
+    up = (full * 20.0 + 80.0 * mass(l, w, before(l, w), lod + 0.5, e, f, n)) * ${THICK.toFixed(5)};
   }
   // Before the wall lies its shadow, if the sun stands behind it.
-  if (into > 0.0) a += 8.0 * (1.0 - smoothstep(0.45, 1.25, (q.y + max(s, 0.0) * uLampAt.y / into) / c.g)) * smoothstep(-20.0, 70.0, s);
+  if (into > 0.0) a += 8.0 * (1.0 - smoothstep(0.45, 1.25, (q.y + max(s, 0.0) * uLampAt.y / into) / w.e.w)) * smoothstep(-20.0, 70.0, s);
   // Once scattered it keeps its direction and its paleness; the more often, the redder it gets.
   vec3 sun = vec3(0.88, 0.62, 0.37) * (lobe(c0, 0.45) * 0.38 + lobe(c0, 0.74) * 0.36) * exp(-a)
     + vec3(0.72, 0.40, 0.205) * lobe(c0, 0.25) * 0.36 * exp(-a * 0.36)
     + vec3(0.49, 0.22, 0.10) * 0.26 * exp(-a * 0.13);
   // The open sky from above and from before the wall. Into the clefts little of any light gets.
-  float low = mix(0.30, 1.0, smoothstep(0.0, 0.62, high)), in_ = max(deep, 0.0), cleft = mix(0.34, 1.12, stand);
+  float low = mix(0.36, 1.0, smoothstep(0.0, 0.55, high)), in_ = max(deep, 0.0), cleft = mix(0.34, 1.12, stand);
+  // The great folds: whole bodies of the wall turn to the light or away from it.
+  float fold = smoothstep(-0.25, 0.95, dot(facing(q, w), normalize(uLampAt + vec3(0.0, 0.45, 0.30))));
   vec3 open = uSky0 + uSkyY * 0.5;
   vec3 sky = open * (vec3(0.76, 0.54, 0.36) * 0.46 * exp(-up * 0.8) + vec3(0.53, 0.31, 0.18) * 0.40 * exp(-up * 0.18) * exp(-in_ / 160.0));
-  vec3 all = (uSunLight * sun * mix(0.72, 1.0, low) * mix(1.0, cleft, 0.8) + sky * cleft) * mix(0.75, 1.0, low) * mix(low, 1.0, 0.35);
-  // Heavy and dark the closer it is, most of all at its foot.
-  all *= mix(1.0, mix(0.60, 0.88, smoothstep(0.05, 0.7, high)), uClose);
+  // Heavier the closer it is, most of all at its foot and where the sun shines on it. Close by one sees
+  // only the lowest of it, and what tells its height is that it grows lighter the higher one looks.
+  float near = uClose * (1.0 - uRacing), lit = exp(-a * 0.36), body = mix(0.72, 1.28, fold) * mix(0.55 + 0.10 * near, 1.25 + 0.25 * near, stand), tall = 1.0 + near * 1.3 * smoothstep(-0.15, 0.60, d.y);
+  vec3 all = uSunLight * sun * mix(0.72, 1.0, low) * mix(1.0, cleft, 0.8) * mix(1.0, mix(0.50, 0.80, smoothstep(-0.10, 0.60, d.y)), near) + sky * cleft * mix(1.0, mix(0.80, 0.95, smoothstep(0.05, 0.7, high)), uClose) * tall * mix(vec3(1.0), vec3(0.96, 0.82, 0.66), near);
+  all *= mix(0.75, 1.0, low) * mix(low, 1.0, 0.35) * mix(0.55, 1.30, fold);
   // A little light gets everywhere, most of it from the way out, which is where the storm is heading.
-  all += (open + uSunLight * 0.35) * vec3(0.58, 0.395, 0.27) * (0.128 + 0.058 * d.z) * (0.45 + 0.55 * exp(-in_ / 300.0)) * (1.0 + 1.5 * uNight) * mix(0.45, 0.85, uWithin);
+  all += (open + uSunLight * 0.35) * vec3(0.58, 0.395, 0.27) * (0.128 + 0.058 * d.z) * (0.45 + 0.55 * exp(-in_ / 300.0)) * (1.0 + 1.5 * uNight) * mix(mix(0.45, 1.35 - 0.75 * lit, uClose) * body * tall, 0.85, uRacing);
+  // Here and there it finds a way through the wall: a rusty glow that wanders slowly.
+  all += (open * 0.5 + uSunLight) * vec3(0.50, 0.26, 0.115) * 0.11 * near * smoothstep(0.44, 0.74, glow) * smoothstep(0.0, 0.25, high + 0.4 * d.y) * exp(-in_ / 90.0);
   if (uFlash.w > 0.0) {
     vec3 g = q - uFlash.xyz; float r = dot(g, g);
-    all += vec3(1.0, 0.80, 0.62) * uFlash.w * (1.0 / (1.0 + r / 9000.0) + 0.35 * exp(-sqrt(r) / 330.0));
+    all += vec3(1.0, 0.80, 0.62) * uFlash.w * (1.0 / (1.0 + r / 14000.0) + 0.35 * exp(-sqrt(r) / 330.0));
   }
   return all;
 }
@@ -86,13 +92,13 @@ void main() {
   if (d.y < 0.0) end = min(end, uFrom.y / -d.y); // no sand lies lower than zero
   float shift = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))) + uShift);
 
-  float t = 0.0, T = 1.0, first = -1.0, sum = 0.0, fastest = length(d.yz) + abs(d.x) * 0.5, c0 = dot(d, uLampAt);
+  float t = 0.0, T = 1.0, first = -1.0, sum = 0.0, fastest = length(d.yz) * 1.15 + abs(d.x) * 0.6, c0 = dot(d, uLampAt);
   bool within = false;
   vec3 L = vec3(0.0), light = L; float owed = 1.0;
   for (int i = 0; i < uSteps; i++) {
     if (t >= end || T < 0.02) break;
     vec3 q = uFrom + d * t;
-    vec4 c = frontAt(q);
+    Wall c = wallAt(q);
     // Near by in small steps, and in longer ones the fewer are left: along the wall it is far to the end.
     float u = float(i) / float(uSteps), hurry = 0.17 * u * u * u, s = before(q, c), r = reach(q.y, c), pace = max(5.0, t * (0.045 + hurry));
     if (s > r) {
@@ -101,13 +107,13 @@ void main() {
       if (d.y >= 0.0 && q.y > 2600.0) break;
       continue;
     }
-    if (!within) { within = true; t += pace * shift; q = uFrom + d * t; c = frontAt(q); s = before(q, c); }
+    if (!within) { within = true; t += pace * shift; q = uFrom + d * t; c = wallAt(q); s = before(q, c); }
     // In the dust itself never so long that its small billows are lost, however far away.
     float bite = max(5.0, min(pace, 30.0 + t * (0.004 + hurry))) * (1.9 - 0.9 * T), wide = max(t * uPixel, bite * 0.22), lod = max(0.0, log2(wide / ${(BIG / SIDE).toFixed(3)})), k = freedom(q.y, c);
     float deep, soft; vec4 n;
     float full = mass(q, c, s, lod, deep, soft, n);
     // Low dust runs ahead of the wall and hides where it meets the sand.
-    float over = max(q.y - c.b, 0.0), hug = exp(-over / 24.0) * smoothstep(135.0, 0.0, s - (n.b - 0.5) * 130.0 - (n.g - 0.5) * 60.0) * (0.3 + 0.7 * c.a);
+    float over = max(q.y - c.c.b, 0.0), hug = exp(-over / 24.0) * smoothstep(135.0, 0.0, s - (n.b - 0.5) * 130.0 - (n.g - 0.5) * 60.0) * (0.3 + 0.7 * c.c.a);
     // When the wall is about to wash over the eye, fine dust already hangs before it.
     float fine = uNearly * smoothstep(-170.0, 10.0, deep) * (0.55 + 0.9 * n.a);
     if (deep < -soft * 0.5 - 40.0 && hug < 0.004 && fine < 0.004) {
@@ -134,7 +140,7 @@ void main() {
       whirl = mix(whirl, (z.a - 0.5) * 1.5 + (z.g - ${MEAN[1].toFixed(3)}) * 1.1 + (z.b - ${MEAN[2].toFixed(3)}) * 1.0, racing);
     }
     if (t < 900.0) {
-      curl = exp2(-(1.5 + 1.0 * uRacing) * whirl * smoothstep(900.0, 250.0, t));
+      curl = exp2(-(1.05 + 1.45 * uRacing) * whirl * smoothstep(900.0, 250.0, t));
       full = clamp(full * (1.0 + (0.9 - 0.4 * uRacing) * whirl), 0.0, 1.0);
     }
     full = full * full * (3.0 - 2.0 * full);
@@ -145,7 +151,7 @@ void main() {
       if (first < 0.0) first = t;
       // Its light is looked up again only where enough dust has come together since.
       owed += w;
-      if (owed > 0.045) { light = shine(q, c, d, s, thick, deep, c0, wide, stand); owed = 0.0; }
+      if (owed > 0.045) { light = shine(q, c, d, s, thick, deep, c0, wide, stand, n.a); owed = 0.0; }
       L += light * curl * w;
       sum += w * t; T *= gone;
     }
@@ -154,9 +160,9 @@ void main() {
   float o = 1.0 - T;
   if (T < 0.02) { L /= o; sum /= o; T = 0.0; o = 1.0; }
   if (o < 0.002) { oLight = vec4(0.0, 0.0, 0.0, 1.0); oPlace = vec4(0.0, 0.0, limit, 0.0); return; }
-  // The air between the eye and the cloud.
+  // The air between the eye and the cloud, a little clearer than on the land: such a mass stays dark for long.
   float dist = sum / o; vec3 w = vec3(uWay.x * d.z + uWay.z * d.x, d.y, uWay.y * d.z + uWay.w * d.x);
-  vec3 air = clear(uFrom.y, uFrom.y + d.y * dist, dist) * (1.0 - smoothstep(${(FAR * 0.55).toFixed(1)}, ${FAR.toFixed(1)}, dist));
+  vec3 air = clear(uFrom.y, uFrom.y + d.y * dist, dist * 0.8) * (1.0 - smoothstep(${(FAR * 0.55).toFixed(1)}, ${FAR.toFixed(1)}, dist));
   // Where the wall keeps the sun away, the air before it is dim too, and no glow of the sun is in it.
   L = L * air + mix(airLight(w), max(uSky0, 0.0) * vec3(${SHADED.join(", ")}), uShaded * smoothstep(6500.0, 1500.0, dist)) * (1.0 - air) * o;
   oLight = vec4(L, T);
@@ -189,14 +195,18 @@ void main() {
   float keep = uKeep;
   if (h.w <= 0.0 || any(lessThan(was, vec2(0.0))) || any(greaterThan(was, vec2(1.0)))) keep = 0.0;
   vec4 old = textureLod(uOld, was, 0.0), oldPlace = textureLod(uOldPlace, was, 0.0);
-  // What stood before the cloud then has left nothing to go on with.
-  float nearer = min(oldPlace.z, k.z);
+  // What stood before the cloud then has left nothing to go on with, not even in a part of the pixel.
+  float nearer = min(oldPlace.z, k.z), then = 1.0 - old.a;
   if (nearer < z * 1.1 && abs(oldPlace.z - k.z) > 0.2 * nearer) keep = 0.0;
+  if (oldPlace.w > 0.05 && abs(oldPlace.z - k.z) > 0.03 * min(oldPlace.z, k.z)) keep = 0.0;
   old = clamp(old, mean - square * 1.5 - 0.004, mean + square * 1.5 + 0.004);
   // With a short past, or none, the neighbours help.
   oLight = mix(mix(c, mean, clamp((0.9 - keep) * 6.0, 0.0, 1.0)), old, keep);
+  // Where the cloud begins is held as a share of how thick it is, and has to fit the thickness of now:
+  // or it would seem to begin right before the eye where a crest stood a moment ago.
+  vec2 now = place.xy / max(o, 0.01), was_ = then > 0.02 ? oldPlace.xy / then : now;
   // Last: whether the view ends at unlike places here (the edge of a crest).
-  oPlace = vec4(mix(place.xy, oldPlace.xy, keep), k.z, 1.0 - least / most);
+  oPlace = vec4(mix(now, was_, keep) * (1.0 - oLight.a), k.z, 1.0 - least / most);
 }
 `;
 
@@ -217,6 +227,8 @@ export interface Clouding {
   gone: number;
   /** Where the scene's zero point is in the world. */
   x: number; z: number;
+  /** The eye in the world: a leap of it, or of the storm, ends what the veil remembers. */
+  ex: number; ez: number;
   t: number;
 }
 
@@ -244,8 +256,8 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
   const all = { ...uniforms, ...own, uVolume: { value: volume.texture }, uDepth: depth, uSize: size, uNearFar: nearFar, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uFrom: from, uLampAt: lampAt, uWay: way, uShift: shift, uPixel: pixel, uBig: { value: big }, uSmall: { value: small }, uBigAt: bigAt, uSmallAt: smallAt, uTinyAt: tinyAt, uRaceAt: raceAt, uRoll: roll, uSmallPoints: { value: SIDE / SMALL }, uSteps: steps, uFine: fine };
   const march = fill(MARCH, all);
   const gather = fill(GATHER, { uNew: { value: fresh.textures[0] }, uNewPlace: { value: fresh.textures[1] }, uOld: old, uOldPlace: oldPlace, uSize: size, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uThen: then, uKeep: keep });
-  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading: { x: 0, z: -1 }, gone: 0, x: 0, z: 0, t: 0 };
-  const before = { gone: 0, x: 0, z: 0, view: new Matrix4(), hx: 0, hz: 0 };
+  const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading: { x: 0, z: -1 }, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0 };
+  const before = { gone: 0, x: 0, z: 0, ex: 0, ez: 0, view: new Matrix4(), hx: 0, hz: 0 };
   const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), corner = new Vector3(), view = new Matrix4(), frameOf = new Matrix4();
   const into = (v: Vector3, o: Vector3): Vector3 => { const h = now.heading; return o.set(-v.x * h.z + v.z * h.x, v.y, v.x * h.x + v.z * h.z); };
 
@@ -266,7 +278,7 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
       for (let i = 0; i < 4; i++) { corner.copy(rayZ.value).addScaledVector(rayX.value, i & 1 ? 1 : -1).addScaledVector(rayY.value, i & 2 ? 1 : -1).normalize(); back = Math.max(back, -corner.z); }
       if (now.ahead > 400 && back < -0.45) { veil.active = false; return; }
       const w = Math.max(8, Math.round(scene.width / veil.coarse)), h = Math.max(8, Math.round(scene.height / veil.coarse));
-      let follows = frame === lastFrame + 1 && before.hx === now.heading.x && before.hz === now.heading.z && Math.abs(now.gone - before.gone) < 30;
+      let follows = frame === lastFrame + 1 && before.hx === now.heading.x && before.hz === now.heading.z && Math.abs(now.gone - before.gone) < 30 && Math.hypot(now.ex - before.ex, now.ez - before.ez) < 60;
       if (w !== fresh.width || h !== fresh.height) { fresh.setSize(w, h); kept[0].setSize(w, h); kept[1].setSize(w, h); follows = false; }
       veil.numbers.width = w; veil.numbers.height = h;
       lastFrame = frame;
@@ -283,7 +295,7 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
       const t = now.t, u = t / ROLL % 1, one = 1 - Math.abs(2 * u - 1);
       roll.value.set((u - 0.5) * ROLL, ((u + 0.5) % 1 - 0.5) * ROLL, one, 1 / Math.sqrt(one * one + (1 - one) * (1 - one)));
       const e = big.elements, f = small.elements, a = now.across;
-      const by = -11 * t, bl = 8.5 * t, sy = -14 * t, sl = 10 * t, ty = -20 * t, tl = 6 * t, g = 4.3;
+      const by = -17 * t, bl = 13 * t, sy = -21 * t, sl = 15 * t, ty = -28 * t, tl = 9 * t, g = 4.3;
       bigAt.value.set(cut(e[0] * a + e[3] * by + e[6] * bl), cut(e[1] * a + e[4] * by + e[7] * bl), cut(e[2] * a + e[5] * by + e[8] * bl));
       smallAt.value.set(cut(f[0] * a + f[3] * sy + f[6] * sl), cut(f[1] * a + f[4] * sy + f[7] * sl), cut(f[2] * a + f[5] * sy + f[8] * sl));
       tinyAt.value.set(cut(g * (f[0] * a + f[3] * ty + f[6] * tl)), cut(g * (f[1] * a + f[4] * ty + f[7] * tl)), cut(g * (f[2] * a + f[5] * ty + f[8] * tl)));
@@ -307,7 +319,7 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
       const past = kept[newest]; newest = 1 - newest;
       old.value = past.textures[0]; oldPlace.value = past.textures[1];
       drawInto(renderer, kept[newest], gather);
-      before.view.copy(view); before.gone = now.gone; before.x = now.x; before.z = now.z; before.hx = now.heading.x; before.hz = now.heading.z;
+      before.view.copy(view); before.gone = now.gone; before.x = now.x; before.z = now.z; before.ex = now.ex; before.ez = now.ez; before.hx = now.heading.x; before.hz = now.heading.z;
     },
     dispose() { fresh.dispose(); kept[0].dispose(); kept[1].dispose(); march.dispose(); gather.dispose(); },
   };

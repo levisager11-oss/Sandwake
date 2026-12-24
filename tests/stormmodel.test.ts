@@ -2,7 +2,7 @@ import { DataUtils, Vector3, type IUniform } from "three";
 import { describe, expect, it } from "vitest";
 import { createStorm, stormUniforms } from "../src/render/storm";
 import { MEAN, STAND } from "../src/render/storm/cloud.glsl";
-import { APART, back, createFront, FAR, PLACES, top, WIDE } from "../src/render/storm/front";
+import { APART, back, createFront, FAR, PLACES, shape, top, WIDE } from "../src/render/storm/front";
 import { LATEST, lightning, PIECE } from "../src/render/storm/lightning";
 import { height } from "../src/world/dunes";
 import { before, move, type Storm } from "../src/world/storm";
@@ -28,9 +28,23 @@ describe("the drawn storm", () => {
     expect(usual + 4).toBeLessThan(25);
     expect(Math.max(...MEAN) - Math.min(...MEAN)).toBeLessThan(0.1);
   });
-  it("leans back as the storm does, and is 550 to 1500 m high", () => {
+  it("leans back as the storm does, and is 600 to 2000 m high", () => {
     for (const y of [0, 200, 700, 1400]) expect(back(y)).toBeCloseTo(before(storm, 0, y, 0, 5) - before(storm, 0, 0, 0, 5), 3);
-    for (let a = -20000; a < 20000; a += 170) { expect(top(a, 90)).toBeGreaterThan(550); expect(top(a, 90)).toBeLessThan(1500); }
+    for (let a = -20000; a < 20000; a += 170) { expect(top(a, 90)).toBeGreaterThan(600); expect(top(a, 90)).toBeLessThan(2000); }
+  });
+  it("has heads that rise and topple, never with a jump", () => {
+    const s = { top: 0, lean: 0, belly: 0, at: 0 };
+    let least = 9999, most = 0, last = { ...shape(400, 0, s) }, moved = 0;
+    for (let t = 1 / 60; t < 240; t += 1 / 60) {
+      shape(400, t, s);
+      expect(Math.abs(s.top - last.top)).toBeLessThan(2.5); expect(Math.abs(s.lean - last.lean)).toBeLessThan(2.5);
+      expect(Math.abs(s.belly - last.belly)).toBeLessThan(2); if (s.belly > 8 && last.belly > 8) expect(Math.abs(s.at - last.at)).toBeLessThan(12);
+      moved += Math.abs(s.top - last.top); least = Math.min(least, s.top); most = Math.max(most, s.top);
+      last = { ...s };
+    }
+    expect(most - least).toBeGreaterThan(350); expect(moved / 240).toBeGreaterThan(8); // metres a second
+    // Along the wall too it is one smooth line.
+    for (let a = -9000; a < 9000; a += APART) expect(Math.abs(top(a + APART, 33) - top(a, 33))).toBeLessThan(90);
   });
   it("fades out before its strip comes back", () => {
     expect(FAR).toBeLessThan(WIDE / 2); expect(APART * PLACES).toBe(WIDE);

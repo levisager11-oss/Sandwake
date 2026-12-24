@@ -11,7 +11,7 @@ out vec4 oOut;
 vec3 read(vec2 p) {
   vec3 c = min(textureLod(uFrom, p, 0.0).rgb, 40.0);
   if (uFirst > 0.0) {
-    if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = c * v.a + v.rgb; }
+    if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = min(c, vec3(1.6 / max(1.0 - v.a, 0.01))) * v.a + v.rgb; }
     // Only what is far brighter than sunlit sand glows.
     float b = max(c.r, max(c.g, c.b));
     c *= smoothstep(1.3, 3.2, b) / (1.0 + b * 0.06);
@@ -87,21 +87,30 @@ vec4 veil(vec2 p, float z) {
   float much = min(shut.x / max(shut.y, 1e-3), 1.0);
   return vec4(v.rgb * much, 1.0 - o * much);
 }
-float away(vec2 p) { return metres(textureLod(uDepth, p, 0.0).r); }
+// Nothing is ever nearer than a metre: such a depth is a stray point of some net, and no veil would lie on it.
+float away(vec2 p) { float z = metres(textureLod(uDepth, p, 0.0).r); return z < 1.0 ? 40000.0 : z; }
+// A colour of the scene with a veil before it. The sun's own disc is so bright that a white dot of it
+// would be left in the thickest dust, where only its glow gets through.
+vec3 under(vec3 c, vec4 v) { return min(c, vec3(1.6 / max(1.0 - v.a, 0.01))) * v.a + v.rgb; }
 // The veil before the scene's colour c. A pixel on the edge of a wing holds some of the wing and some
 // of what is behind it: the two are told apart, or the bright sky would shine round it before the cloud.
 vec3 behind(vec3 c, vec2 p, float z) {
   vec4 v = veil(p, z);
+  if (v.a > 0.997 && textureLod(uVeil, p, 0.0).a > 0.997) return c;
   vec2 e = 1.0 / vec2(textureSize(uPicture, 0)), dn = vec2(0.0), df = vec2(0.0);
-  float zn = z, zf = z;
+  float zn = 1e6, zf = 0.0;
   for (int i = 0; i < 4; i++) {
     vec2 d = i < 2 ? vec2(float(i * 2 - 1) * e.x, 0.0) : vec2(0.0, float(i * 2 - 5) * e.y);
     float n = away(p + d);
     if (n < zn) { zn = n; dn = d; }
     if (n > zf) { zf = n; df = d; }
   }
-  if (zf > 1.25 * zn) {
-    // The nearest and the farthest beside it, one pixel farther out where that is still the same thing: the next one is often mixed itself.
+  if (max(zf, z) > 1.25 * min(zn, z)) {
+    // Beside it, what is near and what is far. A thread as thin as the pixel has none of its own kind there.
+    bool thin = zn > 1.25 * z, hole = zf * 1.25 < z;
+    if (thin) { zn = z; dn = vec2(0.0); }
+    if (hole) { zf = z; df = vec2(0.0); }
+    // One pixel farther out where that is still the same thing: the next one is often mixed itself.
     vec2 pn = p + dn, pf = p + df;
     float on = away(pn + dn), of = away(pf + df);
     if (max(on / zn, zn / on) < 1.25) pn += dn;
@@ -109,12 +118,14 @@ vec3 behind(vec3 c, vec2 p, float z) {
     vec4 near = veil(pn, zn), far = veil(pf, zf);
     if (abs(near.a - far.a) > 0.04) {
       vec3 a = textureLod(uPicture, pn, 0.0).rgb, b = textureLod(uPicture, pf, 0.0).rgb, d = a - b;
+      // The thread itself is what is left when half of what lies behind it is taken away.
+      if (thin) return under(max(c - 0.5 * b, 0.0), vec4(near.rgb * 0.5, near.a)) + 0.5 * under(b, far);
       // Where both look alike nobody can tell: then it is half of each.
       float same = 0.01 * dot(a + b, a + b) + 1e-6, share = clamp((dot(c - b, d) + 0.5 * same) / (dot(d, d) + same), 0.0, 1.0);
-      return mix(b * far.a + far.rgb, a * near.a + near.rgb, share);
+      return mix(under(b, far), under(a, near), share);
     }
   }
-  return c * v.a + v.rgb;
+  return under(c, v);
 }
 float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
@@ -139,7 +150,7 @@ void main() {
         vec2 q = p - off * much * 0.085 * (float(i) + shift) / 6.0;
         float z = away(q), w = step(45.0, z);
         vec3 s = textureLod(uPicture, q, 0.0).rgb;
-        if (uVeiled > 0.0) { vec4 v = veil(q, z); s = s * v.a + v.rgb; }
+        if (uVeiled > 0.0) s = under(s, veil(q, z));
         sum += s * w; all += w;
       }
       c = sum / all;

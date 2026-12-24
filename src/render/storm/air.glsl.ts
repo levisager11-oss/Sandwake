@@ -2,7 +2,7 @@
 // itself hangs before all of them (see veil.ts), so none of them has to draw any of it.
 
 /** Colour of air that only the open sky lights. */
-export const SHADED = [0.70, 0.63, 0.55] as const;
+export const SHADED = [0.74, 0.62, 0.50] as const;
 
 export const STORM_AIR_GLSL = /* glsl */`
 uniform vec4 uStorm;      // unit direction in which it moves (x, z); metres the eye is before it; how high it stands, 0 if there is none
