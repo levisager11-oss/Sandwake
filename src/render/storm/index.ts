@@ -1,5 +1,6 @@
 // The storm as one sees it: a cloud of sand from horizon to horizon, real from ten kilometres away
 // until it has swallowed the eye, and what it does to the light on the land.
+import { cloudUniforms } from "../clouds";
 import { Group, Vector3, Vector4, type IUniform } from "three";
 import { before, lead, type Storm } from "../../world/storm";
 import type { StormModel } from "../api";
@@ -19,6 +20,7 @@ export { STORM_AIR_GLSL } from "./air.glsl";
  */
 export const stormUniforms = {
   uStorm: { value: new Vector4(0, -1, 1e6, 0) }, uStormSlope: { value: new Vector4(0, 0, -1, 0) }, uStormGlow: { value: new Vector4() },
+  ...cloudUniforms,
 };
 
 export type Storming = StormModel & {

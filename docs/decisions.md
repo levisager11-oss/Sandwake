@@ -13,8 +13,11 @@ changed with a word.
 
 - Whether music and sounds are heard on an iPhone, and how the mix feels. Only loudness and spectrum
   were measured.
-- Frames a second, heat and loading time. Open "Tuning" in flight: the line of figures shows pictures a
-  second, size, the level chosen and, in brackets, how long each level took while loading.
+- Heat over a long time, and loading time.
+- *Measured on 24 December on the owner's iPhone 17:* 60 pictures a second, none late, at the highest level and
+  full sharpness (2250x972), 8.8 ms of the 16.7 there are. "Measure this phone" on the tuning sheet shows it.
+  Before that it took 27 ms: telling the browser to forget old pictures, meant to save work, made it wipe
+  memory each time. Never use `invalidateFramebuffer`.
 - The test page runs in a closed frame that keeps nothing: records and hours are forgotten when it is
   loaded again, and every visit begins at any of the eight hours.
 

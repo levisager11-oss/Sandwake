@@ -164,24 +164,60 @@ void main() {
 }
 `;
 
-export interface Detail { ripples: Texture; veil: Texture; crust: Texture; dispose(): void; paint(): void }
+// Sand that has come down a steep face: tongues that begin narrow under the crest, run in a shallow groove with a
+// low wall on each side, and spread at the end into a rounded snout. The later ones lie on the earlier.
+// (x across the face, y downhill. In x the height, in y how pale it is.)
+const SLIDE_SHAPE = COMMON + /* glsl */`
+void main() {
+  vec2 p = gl_FragCoord.xy / ${FINE_SIZE}.0;
+  float h = 0.0, tone = 0.5;
+  for (int i = 0; i < 64; i++) {
+    float n = float(i) * 7.0 + 2000.0, late = float(i) / 64.0, big = rnd(n + 3.0);
+    float v = fract(p.y - rnd(n)) / mix(0.20, 0.66, rnd(n + 1.0));
+    if (v >= 1.0) continue;
+    float bend = 0.010 * sin(v * 5.0 + rnd(n + 4.0) * 6.28) + 0.004 * sin(v * 17.0 + rnd(n + 5.0) * 6.28);
+    float aside = abs(fract(p.x - rnd(n + 2.0) - bend + 0.5) - 0.5);
+    float ragged = 1.0 + 0.16 * sin(v * 41.0 + n) + 0.10 * sin(v * 97.0 + n * 1.7);
+    float wide = mix(0.010, 0.046, big * big) * mix(0.40, 1.15, smoothstep(0.05, 0.80, v)) * sqrt(clamp((1.0 - v) / 0.13, 0.0, 1.0)) * ragged, q = aside / max(wide, 1e-4);
+    if (q >= 1.0) continue;
+    float lobe = smoothstep(0.42, 0.82, v), wall = exp(-(q - 0.82) * (q - 0.82) * 60.0);
+    float own = mix(-0.55 * (1.0 - q * q) + 0.55 * wall, 0.35 + 0.85 * (1.0 - q * q), lobe) * smoothstep(0.0, 0.10, v) * mix(0.5, 1.0, big);
+    float over = smoothstep(1.0, 0.86, q) * smoothstep(0.0, 0.06, v);
+    h = mix(h, own + h * 0.35, over); tone = mix(tone, 0.32 + 0.45 * rnd(n + 6.0) + 0.14 * lobe, over * 0.8);
+  }
+  oOut = vec4(h, tone + 0.05 * cloud(p, 60.0, 2700.0), 0.0, 1.0);
+}
+`;
+// ... and as it is read: slope in xy, the tone in z, the height in w.
+const SLIDES = COMMON + /* glsl */`
+uniform sampler2D uShape;
+float height(ivec2 p) { return texelFetch(uShape, p & ${FINE_SIZE - 1}, 0).x; }
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec2 g = vec2(height(p + ivec2(1, 0)) - height(p - ivec2(1, 0)), height(p + ivec2(0, 1)) - height(p - ivec2(0, 1)));
+  vec4 s = texelFetch(uShape, p, 0);
+  oOut = vec4(clamp(g * vec2(0.9, 1.8) + 0.5, 0.0, 1.0), clamp(s.y, 0.0, 1.0), clamp(s.x * 0.4 + 0.4, 0.0, 1.0));
+}
+`;
+
+export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; dispose(): void; paint(): void }
 
 export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
   const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, {
     depthBuffer: false, format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
     minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: sharp,
   });
-  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE);
+  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE), e = make(FINE_SIZE);
   const detail: Detail = {
-    ripples: a.texture, veil: b.texture, crust: c.texture,
+    ripples: a.texture, veil: b.texture, crust: c.texture, slides: e.texture,
     paint() {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
       const wave = { value: waves.texture };
-      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [b, fill(VEIL, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })]] as const;
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [b, fill(VEIL, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })]] as const;
       for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
       waves.dispose();
     },
-    dispose() { a.dispose(); b.dispose(); c.dispose(); },
+    dispose() { a.dispose(); b.dispose(); c.dispose(); e.dispose(); },
   };
   detail.paint();
   return detail;

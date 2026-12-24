@@ -93,12 +93,12 @@ const int RINGS = ${RINGS};
 const float POINTS = ${POINTS}.0;
 const int SKIMS = ${SKIMS}, LAST = ${LAST}; // the smallest copy of a texture, a single point
 uniform sampler2DArray uSlopes, uLight;
-uniform sampler2D uRipples, uVeil, uCrust, uShade;
+uniform sampler2D uRipples, uVeil, uCrust, uSlides, uShade;
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
 uniform float uNight, uDirect;
 uniform vec2 uUp[RINGS];      // where a ring's texture sits in that of the next one
 uniform float uPoint[RINGS], uBlend, uSunSlope, uSunSoft, uTime, uFar;
-uniform vec2 uWind, uTile[9];
+uniform vec2 uWind, uTile[12];
 uniform int uLevel;           // 0 the lightest
 uniform vec4 uSkim[SKIMS];    // where something flew low over a slip face: place (xz), age (s), strength
 uniform float uSkimming;
@@ -226,10 +226,21 @@ void main() {
   vec4 veil = textureGrad(uVeil, w * su + shift, wx * su, wy * su);
   float streak = (veil.x - 0.5) * abs(slip * 2.0 - 1.0);
   if (slides) g.x += streak * mix(0.02, 0.15, smoothstep(0.40, 0.72, broad.z + (veil.y - 0.5) * 0.6));
-  // Sand set loose by a low pass runs down the slip face in tongues, and settles again.
+  // Steep faces are made of what has come down them: tongue lies on tongue, small ones and whole sheets.
+  vec4 tongue = vec4(0.5, 0.5, 0.5, 0.4), sheet = tongue;
+  if (slip > 0.02) {
+    vec2 a = vec2(44.0, 62.0), b = vec2(139.0, 205.0);
+    tongue = textureGrad(uSlides, w / a + uTile[9], wx / a, wy / a);
+    if (uLevel > 0) sheet = textureGrad(uSlides, w / b + uTile[10], wx / b, wy / b);
+    g += ((tongue.xy - 0.5) * 0.44 + (sheet.xy - 0.5) * 0.42) * slip;
+  }
+  // Sand set loose by a low pass runs down the slip face in tongues, and settles again. A little of it runs by
+  // itself, here and there under the crest where the wind drops new sand over the edge.
   float loose = 0.0;
-  if (slides && uSkimming > 0.0) {
-    for (int i = 0; i < SKIMS; i++) {
+  float fresh = slides && uLevel > 0 && dist < 420.0 ? smoothstep(34.0, 6.0, abs(s.near)) * step(0.0, s.near) * smoothstep(0.53, 0.60, textureLod(uVeil, vec2(w.x / 210.0 + uTile[4].x, uTime * 0.0047), 0.0).y) * smoothstep(420.0, 160.0, dist) : 0.0;
+  if (fresh > 0.0 || slides && uSkimming > 0.0) {
+    loose = 0.38 * fresh;
+    if (uSkimming > 0.0) for (int i = 0; i < SKIMS; i++) {
       vec2 d = vPos.xz - uSkim[i].xy, fall = -s.slope / max(steep, 0.1);
       float along = dot(d, fall), aside = dot(d, vec2(-fall.y, fall.x)), run = uSkim[i].z * 7.0;
       loose += uSkim[i].w * smoothstep(9.0, 2.0, abs(aside)) * smoothstep(-5.0, 1.0, along) * smoothstep(run + 7.0, run - 3.0, along);
@@ -258,8 +269,13 @@ void main() {
   tone = 0.36 + (tone - 0.36) * (1.0 + 1.0 * behind) + 0.17 * behind;
   vec3 sand = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(tone, 0.0, 1.0));
   sand = mix(sand, vec3(0.65, 0.555, 0.435), slip * 0.55);
+  // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
+  float region = textureLod(uVeil, w / 9700.0 + uTile[11], 3.0).y * 0.7 + textureLod(uVeil, w / 9700.0 + uTile[11] + 0.37, 3.0).x * 0.3 + (broad.y - 0.5) * 0.05;
+  sand *= mix(mix(vec3(1.0), vec3(1.10, 0.90, 0.71), 0.75 * smoothstep(0.51, 0.62, region)), vec3(1.05, 1.07, 1.10), 0.7 * smoothstep(0.48, 0.38, region));
+  // Heavy dark grains stay behind where the wind has carried the light ones off: in the troughs of the ripples.
+  sand *= 1.0 - calm * (0.17 * smoothstep(0.30, 0.06, r2.z) * fade.y + 0.15 * smoothstep(0.30, 0.06, r1.z) * fade.x) * (0.35 + 0.65 * patchy);
   // Slides leave paler and darker tongues, and close by one sees the single grains.
-  sand *= 1.0 + (slides ? streak * 0.17 + (broad.z - 0.5) * 0.40 * (slip * 2.0 - 1.0) : 0.0) + (veil.z - 0.5) * 0.14 + (grains.w - 0.5) * 0.42 * close + (grains.z - 0.5) * 0.12 * close;
+  sand *= 1.0 + (slides ? streak * 0.17 + (broad.z - 0.5) * 0.30 * (slip * 2.0 - 1.0) : 0.0) + slip * ((tongue.z - 0.5) * 0.26 + (sheet.z - 0.5) * 0.26 + (tongue.w - 0.42) * 0.36 + (sheet.w - 0.42) * 0.36) + (veil.z - 0.5) * 0.14 + (grains.w - 0.5) * 0.42 * close + (grains.z - 0.5) * 0.12 * close;
   sand *= 1.0 + loose * 0.45;
   // Less light gets down between the ripples.
   sand *= (1.0 - calm * fade.x * (0.20 - 0.42 * r1.z)) * (1.0 - calm * fade.y * (0.16 - 0.36 * r2.z));
@@ -364,11 +380,11 @@ const TILES = [7.9, 83, 790, 1370];
 
 export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>): Sand {
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
-  const tiles = new Float32Array(18);
+  const tiles = new Float32Array(24);
   const uniforms: Record<string, IUniform> = {
     ...shared, ...sunUniforms(),
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
-    uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust },
+    uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
     uPoint: { value: Array.from({ length: RINGS }, (_, i) => cellOf(i) / FINE) },
     uEye: { value: new Vector3() }, uSide: { value: 0 }, uMorph0: { value: 0 }, uMorph1: { value: 1 }, uFloor: { value: 0 }, uInner: { value: 0 },
@@ -472,6 +488,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       const part = (a: number): number => a - Math.floor(a);
       tiles[8] = part(c0 / 47); tiles[9] = part(s0 / 260); tiles[10] = part(c0 / 2.1); tiles[11] = part(s0 / 2.1);
       tiles[12] = part(c0 / 11); tiles[13] = part(s0 / 11); tiles[14] = part(s0 / 118); tiles[15] = part(c0 / 118); tiles[16] = part(c0 / CLAY); tiles[17] = part(s0 / CLAY);
+      tiles[18] = part(c0 / 44); tiles[19] = part(s0 / 62); tiles[20] = part(c0 / 139); tiles[21] = part(s0 / 205); tiles[22] = part(c0 / 9700); tiles[23] = part(s0 / 9700);
 
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       let n = 0;

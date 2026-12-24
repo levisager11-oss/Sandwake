@@ -1,5 +1,6 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
+import { clearAt, moveClouds } from "./clouds";
 import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4 } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
@@ -115,7 +116,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const LEAST = touch ? 1.2 : 0.8;
   const setLevel = (): void => {
     sand.setSide(LEVELS[level].side);
-    for (const part of [sand, smoke, scatter]) (part as { setLevel?(l: number): void }).setLevel?.(level);
+    for (const part of [sand, smoke, scatter, heaven]) (part as { setLevel?(l: number): void }).setLevel?.(level);
   };
   const lighting = createLighting(renderer, scene);
   Object.assign(lighting.uniforms, stormUniforms, slimUniforms); // before anything takes them over
@@ -205,6 +206,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
       lighting.update(stage.time, hurry > 0);
+      moveClouds(stage.time, origin);
       lastX = x; lastZ = z; lastHour = stage.time;
       if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
       if (jumped) ground.restart();
@@ -213,7 +215,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
       }
       numbers.complete = ground.map.rings.every((r) => !r.empty);
-      lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun);
+      const flying = stage.caster?.position, clear = flying ? clearAt(flying.x + origin.x, flying.y, flying.z + origin.z, lighting.light.dir) : 1;
+      lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun * clear);
       scene.environmentIntensity = stage.dim.sky;
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       sand.update(ground, camera, origin, height(x, z), t);

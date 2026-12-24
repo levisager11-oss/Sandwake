@@ -1,0 +1,140 @@
+// Fair weather clouds, and the shadows they throw on the desert. Both are read from one and the same map, so a
+// cloud before the sun and the shade one flies in belong together. The map is painted by the processor, because
+// the aircraft has to know too whether it is in the sun.
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, Vector4 } from "three";
+
+const SIZE = 256;
+/** Width of the map on the ground (m), height of the clouds' flat undersides and how thick they grow (m). */
+const WIDE = 26000, HIGH = 2600, THICK = 380;
+
+/** A number from 0 to 1 for a corner of a net that repeats after `n` corners. */
+function corner(x: number, y: number, n: number, m: number, s: number): number {
+  let h = Math.imul(((x % n) + n) % n + 1, 0x27d4eb2d) ^ Math.imul(((y % m) + m) % m + 1, 0x165667b1) ^ Math.imul(s, 0x9e3779b1);
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h ^= h >>> 13;
+  return (h >>> 0) / 4294967296;
+}
+/** Smooth hills, n by m of them on the map. */
+function hills(u: number, v: number, n: number, m: number, s: number): number {
+  const x = u * n, y = v * m, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g);
+  const p = corner(i, j, n, m, s), q = corner(i + 1, j, n, m, s), r = corner(i, j + 1, n, m, s), t = corner(i + 1, j + 1, n, m, s);
+  return p + (q - p) * a + (r - p) * b + (p - q - r + t) * a * b;
+}
+/** Round heads: 1 in the middle of a cell, falling to all sides. */
+function heads(u: number, v: number, n: number, m: number, s: number): number {
+  const x = u * n, y = v * m, i = Math.floor(x), j = Math.floor(y);
+  let d = 9;
+  for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+    const dx = i + a + corner(i + a, j + b, n, m, s) - x, dy = j + b + corner(i + a, j + b, n, m, s + 9) - y;
+    d = Math.min(d, dx * dx + dy * dy);
+  }
+  return Math.max(0, 1 - Math.sqrt(d));
+}
+
+/** The map: how readily a cloud stands there (r), the same in fine heads (g), and softly blurred for shade (b). */
+export function paintClouds(): Uint8Array {
+  const n = SIZE, base = new Float32Array(n * n), soft = new Float32Array(n * n), fine = new Float32Array(n * n), help = new Float32Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = i / n, v = j / n;
+    // Groups that belong together, streets in them, heads on the streets.
+    // (Bent, or the streets would be straight and the groups square.)
+    const bu = u + 0.07 * (hills(u, v, 4, 4, 21) - 0.5) + 0.018 * (hills(u, v, 17, 17, 23) - 0.5), bv = v + 0.07 * (hills(u, v, 4, 4, 22) - 0.5) + 0.018 * (hills(u, v, 17, 17, 24) - 0.5);
+    const group = hills(bu, bv, 3, 4, 11) * 0.62 + hills(bu, bv, 7, 9, 12) * 0.38, street = hills(bu, bv, 6, 31, 13) * 0.6 + hills(bu, bv, 13, 58, 18) * 0.4, head = heads(bu, bv, 19, 43, 14) * 0.6 + heads(bu, bv, 41, 79, 15) * 0.4;
+    const k = j * n + i;
+    base[k] = group * 0.66 + street * 0.20 + head * 0.14;
+    fine[k] = heads(u, v, 47, 61, 16) * 0.6 + hills(u, v, 90, 110, 17) * 0.4;
+  }
+  soft.set(base);
+  for (let pass = 0; pass < 3; pass++) for (const [dx, dy] of [[1, 0], [0, 1]] as const) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let sum = 0; for (let q = -2; q <= 2; q++) sum += soft[((j + dy * q + n) % n) * n + (i + dx * q + n) % n]; help[j * n + i] = sum / 5; }
+    soft.set(help);
+  }
+  const out = new Uint8Array(n * n * 4), byte = (x: number): number => Math.max(0, Math.min(255, Math.round(x * 255)));
+  // (Spread over the whole range, so that "how much of the sky is covered" is an honest number.)
+  const order = Float32Array.from(base).sort(), low = order[Math.floor(n * n * 0.01)], high = order[Math.floor(n * n * 0.995)], put = (x: number): number => (x - low) / (high - low);
+  for (let k = 0; k < n * n; k++) { out[k * 4] = byte(put(base[k])); out[k * 4 + 1] = byte(fine[k]); out[k * 4 + 2] = byte(put(soft[k])); out[k * 4 + 3] = 255; }
+  return out;
+}
+
+const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** From which value of the map on there is a cloud at an hour: the weather changes slowly through the day. */
+export const sparse = (hour: number): number => 0.53 + 0.05 * Math.sin(hour * 1.7 + 0.4) + 0.05 * Math.sin(hour * 0.7854 + 2.0);
+/** How much of the direct light a cloud's shade takes. */
+const SHADE = 0.72;
+
+const map = paintClouds();
+const texture = new DataTexture(map, SIZE, SIZE, RGBAFormat, UnsignedByteType);
+texture.wrapS = texture.wrapT = RepeatWrapping; texture.magFilter = LinearFilter; texture.minFilter = LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.needsUpdate = true;
+/** uCloud: where the scene's zero point lies on the map, from which value on there is a cloud, how much light its shade takes. */
+export const cloudUniforms = { uClouds: { value: texture }, uCloud: { value: new Vector4(0, 0, 0.6, 0) } };
+
+/** Reads the map between its points, as the graphics card does. */
+function read(u: number, v: number, c: number): number {
+  const x = u * SIZE - 0.5, y = v * SIZE - 0.5, i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, at = (a: number, b: number): number => map[((((b % SIZE) + SIZE) % SIZE) * SIZE + (((a % SIZE) + SIZE) % SIZE)) * 4 + c] / 255;
+  return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
+}
+let shiftX = 0, shiftZ = 0;
+/** Moves the clouds on: they drift with the hours, once across the map in a day. */
+export function moveClouds(hour: number, origin: { x: number; z: number }): void {
+  shiftX = -hour / 24; shiftZ = -hour / 24;
+  const u = cloudUniforms.uCloud.value, wrap = (x: number): number => x - Math.floor(x);
+  u.set(wrap(origin.x / WIDE + shiftX), wrap(origin.z / WIDE + shiftZ), sparse(hour), SHADE);
+}
+/** Share of the direct light that the clouds leave at a place in the world. */
+export function clearAt(x: number, y: number, z: number, lamp: { x: number; y: number; z: number }): number {
+  const u = cloudUniforms.uCloud.value, far = (HIGH - y) / Math.max(lamp.y, 0.16);
+  return 1 - u.w * smooth(u.z - 0.03, u.z + 0.17, read((x + lamp.x * far) / WIDE + shiftX, (z + lamp.z * far) / WIDE + shiftZ, 2));
+}
+
+export const CLOUD_SHADE_GLSL = /* glsl */`
+#ifndef CLOUD_SHADE
+#define CLOUD_SHADE
+uniform sampler2D uClouds; uniform vec4 uCloud;
+// Share of the direct light that the clouds leave at a place. Their shade is soft: they are high and the sun is wide.
+float cloudSun(vec3 p, vec3 lamp) {
+  vec2 q = (p.xz + lamp.xz * ((${HIGH}.0 - p.y) / max(lamp.y, 0.16))) / ${WIDE}.0 + uCloud.xy;
+  return 1.0 - uCloud.w * smoothstep(uCloud.z - 0.03, uCloud.z + 0.17, textureLod(uClouds, q, 0.0).b);
+}
+#endif
+`;
+
+/** For the sky: needs uSunLight, uSky0, uBounce, uLamp, uVeil (soft clouds in y and z) and uSteps. */
+export const CLOUD_SKY_GLSL = CLOUD_SHADE_GLSL + /* glsl */`
+float cloudBody(vec2 q, float h, float lod) {
+  vec4 m = textureLod(uClouds, q, lod);
+  // (Its curls differ from one height to the next, or it would look like cloth hanging down in folds.)
+  vec2 up = vec2(0.61, -0.43) * h;
+  float torn = (m.g - 0.45) * 0.10 + (textureLod(uVeil, q * vec2(7.0, 11.0) + up * 1.2, lod).y - 0.5) * 0.16 + (textureLod(uVeil, q * vec2(19.0, 31.0) + up * 4.1, lod).z - 0.5) * 0.17;
+  // (Only near by, and only where there is an edge at all: single wisps and curls.)
+  if (lod < 1.5) torn += (textureLod(uVeil, q * vec2(83.0, 97.0) + up * 11.0, lod).z - 0.5) * 0.08 * (1.0 - lod / 1.5);
+  // Flat below, and the higher the narrower. Thin at its edges, where the sky shows through.
+  float body = clamp((m.r + torn * (0.6 + 0.8 * h) - uCloud.z - 0.20 * h * h) / 0.30, 0.0, 1.0);
+  return body * body * (3.0 - 2.0 * body);
+}
+// Light of the clouds in direction d (rgb) and how much of what lies behind them they leave (a). eye: in the scene.
+vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
+  if (d.y < 0.012) return vec4(0.0, 0.0, 0.0, 1.0);
+  // (The world is round: towards the horizon the clouds do not go on for ever.)
+  float slope = 1.0 / (d.y + 0.018), far = (${HIGH}.0 - eye.y) * slope;
+  float lod = clamp(log2(far * slope * 0.000022), 0.0, 5.0), left = 1.0, c = dot(d, uLamp);
+  vec3 sum = vec3(0.0);
+  vec2 lean = uLamp.xz / max(uLamp.y, 0.22) * ${(THICK / WIDE).toFixed(6)};
+  // Towards the sun its edges shine, away from it one sees its white side.
+  float shine = 0.42 + 0.38 * c * c + 2.2 * pow(max(c, 0.0), 14.0);
+  vec3 open = max(uSky0, 0.0), below = uBounce * 0.30;
+  for (int i = 0; i < uSteps; i++) {
+    float h = (float(i) + strewn) / float(uSteps);
+    vec2 q = (eye.xz + d.xz * (far + h * ${THICK}.0 * slope)) / ${WIDE}.0 + uCloud.xy;
+    float body = cloudBody(q, h, lod);
+    if (body <= 0.004) continue;
+    // What stands between here and the sun.
+    float before = cloudBody(q + lean * 0.30, min(h + 0.18, 1.0), lod) + 0.8 * cloudBody(q + lean * 0.85, min(h + 0.42, 1.0), lod + 0.7);
+    float a = 1.0 - exp(-body * 5.2 / float(uSteps));
+    vec3 light = uSunLight * shine * (0.86 * exp(-1.9 * before) + 0.14 * exp(-0.45 * before)) + open * mix(0.36, 0.72, h) + below * (1.0 - 0.7 * h);
+    sum += left * a * light; left *= 1.0 - a;
+    if (left < 0.03) break;
+  }
+  // Far away they sink into the haze.
+  float seen = exp(-far / 30000.0), here = smoothstep(0.02, 0.17, d.y);
+  return vec4(mix(air * (1.0 - left), sum, seen) * here, 1.0 - (1.0 - left) * here);
+}
+`;
