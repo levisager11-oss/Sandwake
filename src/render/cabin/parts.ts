@@ -168,3 +168,9 @@ export function bearings(s: Solid, c: Cells, at: Point, k: number, b: number, fr
   });
 }
 const g2 = frame();
+/** Hangs a frame at a place, its y axis pointing away from where the pull goes. */
+export function hang(f: Frame, x: number, y: number, z: number, d: { x: number; y: number; z: number }): Frame {
+  aim(f, x, y, z, x - d.x, y - d.y, z - d.z, 0, 0, 1);
+  for (let i = 0; i < 3; i++) { const up = f[i]; f[i] = -f[3 + i]; f[3 + i] = up; }
+  return f;
+}

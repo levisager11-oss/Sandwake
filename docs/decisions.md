@@ -127,3 +127,9 @@ changed with a word.
 - **Inside there are no numbers on the picture**, only the mark over the haven and what concerns a raider. To change over: a
   button at the upper right, V, or Y on a gamepad. It is remembered.
 - **No hands on the levers.** Hands that are not perfect are the first thing one notices; levers that move by themselves nobody minds.
+- **Four cabins, four ways to read the same things:** the Heron has round dials and a storm glass, the Swift a swift of black metal
+  whose wings are the scales and whose tail is a harp for the strain, the Lammer a ship's bridge with a column of red liquid and a
+  storm glass in rings, the Shrike red-lined dials behind a mask and a ring whose claws close round what is locked on to.
+- **The Shrike's ring stands where the nose points**, as the lock does. Gliding down, what flies level with one is above it.
+- **What rings and bowls hang in follows what one feels, not the horizon:** in a clean turn they lean with the ship, as real ones do.
+- **The smear of speed comes in softly with the distance.** It began at 45 m all at once, and in a banked turn seen from the cabin a line ran over the sand there.

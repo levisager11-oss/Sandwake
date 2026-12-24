@@ -6,7 +6,7 @@ import { dice, type Sheets } from "../craft/paint";
 import { CAST, type Solid } from "../craft/solid";
 import { age, band, blank, degrees, marks, sign, word, type Dress, type Scale } from "./faces";
 import { hanging, scale, swing, type CabinPlan, type Put, type Readings } from "./kit";
-import { bearings, clock, cut, dial, deepOf, facing, hand, label, on, round, screw, skin, smooth, strut, tube, whip, type Point, type Rect } from "./parts";
+import { bearings, clock, cut, dial, deepOf, facing, hand, hang, label, on, round, screw, skin, smooth, strut, tube, whip, type Point, type Rect } from "./parts";
 
 // --- What can be read ------------------------------------------------------------------------------
 const FACE: Record<"speed" | "high" | "strain" | "way" | "storm" | "letter" | "plate", Rect> = {
@@ -83,6 +83,8 @@ const HAND: Record<number, Name> = { [SPEED]: "speed", [HIGH]: "high", [STRAIN]:
 const HOOPS = [[-1.78, 0.115, -0.5, -0.4], [-1.24, 0.25, -0.42, -0.215], [-0.63, 0.41, -0.25, 0.31], [0.04, 0.46, -0.2, 0.42]] as const;
 const BEND = [[1, 0], [0.97, 0.5], [0.52, 0.96], [-0.52, 0.96], [-0.97, 0.5], [-1, 0]] as const;
 const corner = (h: number, k: number): Point => { const [z, w, sill, top] = HOOPS[h], [a, b] = BEND[k]; return [a * w, sill + b * (top - sill), z]; };
+/** On the front hoop, where the charm hangs. */
+const NAIL: Point = [0, 1, 2].map((q) => corner(2, 1)[q] * [0.62, 0.1, 1][q] + corner(2, 2)[q] * [0.38, 0.9, 0][q] - [0, 0.012, 0][q]) as unknown as Point;
 /** The upper edge of the board, from the right to the left. */
 const ARCH: readonly (readonly [number, number])[] = Array.from({ length: 33 }, (_, i) => {
   const t = i / 16 - 1, u = -0.392 * t;
@@ -136,10 +138,10 @@ function* build(s: Solid, c: Cells): Generator<void> {
   // Deck and beak ahead.
   s.shade = 1; s.cell = c.leather;
   const deck = [[-0.66, 0.4, -0.3], [-1.0, 0.31, -0.37], [-1.3, 0.24, -0.415], [-1.8, 0.125, -0.475]] as const;
-  skin(s, deck.map(([z, w, y]) => Array.from({ length: 9 }, (_, i): Point => { const a = (i / 8 - 0.5) * Math.PI; return [Math.sin(a) * w, y - 0.16 + 0.16 * Math.cos(a) - (Math.abs(i - 4) === 4 ? 0.25 : 0), z]; })), 1.2, 0.8, true);
-  s.cell = c.enamel;
-  const beak = [[-1.76, 0.12, -0.468, 0.12], [-2.1, 0.078, -0.488, 0.1], [-2.5, 0.042, -0.522, 0.075], [-2.85, 0.018, -0.572, 0.045], [-3.05, 0.003, -0.625, 0.01]] as const;
-  skin(s, beak.map(([z, w, y, d]) => Array.from({ length: 11 }, (_, i): Point => { const a = (i / 10 - 0.5) * Math.PI * 1.3; return [Math.sin(a) * w, y - d + d * Math.cos(a), z]; })), 1.3, 0.3, true);
+  skin(s, deck.map(([z, w, y]) => Array.from({ length: 9 }, (_, i): Point => { const a = (i / 8 - 0.5) * Math.PI; return [Math.sin(a) * w, y - 0.16 + 0.16 * Math.cos(a) - (Math.abs(i - 4) === 4 ? 0.25 : 0), z]; })), 1.2, 0.8);
+  s.cell = c.bronze;
+  const beak = [[-1.7, 0.16, -0.36, 0.2], [-2.05, 0.115, -0.318, 0.17], [-2.4, 0.077, -0.322, 0.13], [-2.75, 0.043, -0.362, 0.085], [-3.0, 0.018, -0.43, 0.045], [-3.12, 0.002, -0.51, 0.008]] as const;
+  skin(s, beak.map(([z, w, y, d]) => Array.from({ length: 11 }, (_, i): Point => { const a = (i / 10 - 0.5) * Math.PI * 1.3; return [Math.sin(a) * w, y - d + d * Math.cos(a), z]; })), 1.3, 0.3);
   yield;
 
   // The board, and the roll of leather over it that keeps the sun off the dials.
@@ -221,21 +223,10 @@ function mechanism(): (r: Readings, put: Put, dt: number) => void {
     f.set(FOOT); for (let i = 3; i < 6; i++) f[i] *= tall; put(SAND, f);
     const beat = Math.sin(r.phase * 2 * Math.PI) * r.power * 0.17;
     for (let k = 0; k < 2; k++) { place(f, k ? -0.37 : 0.37, -0.52, -0.44); const a = levers[k].to(-0.12 + beat + (k ? -0.22 : 0.22) * r.x + 0.14 * r.y + 0.5 * r.fold, dt), c = Math.cos(a), s = Math.sin(a); f[4] = c; f[5] = s; f[7] = -s; f[8] = c; put(LEVER + k, f); }
-    const p = corner(2, 1), at: Point = [p[0] * 0.62 + corner(2, 2)[0] * 0.38, p[1] * 0.1 + corner(2, 2)[1] * 0.9 - 0.012, p[2]];
-    const d = charm.step(r.pull, dt); hang(f, at, d); put(CHARM, f);
-    hang(f, [at[0] + d.x * 0.118, at[1] + d.y * 0.118, at[2] + d.z * 0.118], feather.step(d, dt)); clock(g, f, 0); put(FEATHER, f);
+    const [x, y, z] = NAIL, d = charm.step(r.pull, dt);
+    put(CHARM, hang(f, x, y, z, d)); put(FEATHER, hang(f, x + d.x * 0.118, y + d.y * 0.118, z + d.z * 0.118, feather.step(d, dt)));
   };
 }
-/** A frame at a point whose y axis points away from where something hangs. */
-export function hang(f: Frame, at: Point, d: { x: number; y: number; z: number }): Frame {
-  const y = [-d.x, -d.y, -d.z], z = [0, -y[2], y[1]], l = Math.hypot(z[1], z[2]) || 1;
-  z[1] /= l; z[2] /= l;
-  // x = y cross z.
-  const x = [y[1] * z[2] - y[2] * z[1], y[2] * z[0] - y[0] * z[2], y[0] * z[1] - y[1] * z[0]];
-  for (let i = 0; i < 3; i++) { f[i] = x[i]; f[3 + i] = y[i]; f[6 + i] = z[i]; f[9 + i] = at[i]; }
-  return f;
-}
-
 const pane = (h: number, k: number): readonly [Point, Point, Point, Point] => [corner(h - 1, k), corner(h - 1, k + 1), corner(h, k + 1), corner(h, k)];
 export const HERON_CABIN: CabinPlan = {
   at: AT, look: -0.075, apart: APART, joints: JOINTS,

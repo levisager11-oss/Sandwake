@@ -242,15 +242,17 @@ void main() {
   }
   vec3 c = sharp(p);
   if (uVeiled > 0.0) c = behind(c, p, real(here));
-  if (uMood.x > 0.0 && far > 45.0) {
-    // Rushing along, the edges of the picture smear away from where one is heading. The aircraft stays sharp.
+  // Rushing along, the edges of the picture smear away from where one is heading. The aircraft stays sharp: one's own wings seen from
+  // within, or all of it from behind. From there on it comes in softly, or a line would run over the sand where it begins.
+  vec2 from = uClose > 0.0 ? vec2(9.0, 34.0) : vec2(42.0, 120.0);
+  if (uMood.x > 0.0 && far > from.x) {
     vec2 off = p - vec2(0.5, 0.54);
-    float much = uMood.x * smoothstep(0.24, 0.80, length(off * wide) / max(1.0, uSunAt.w * 0.62));
+    float much = uMood.x * smoothstep(from.x, from.y, far) * smoothstep(0.24, 0.80, length(off * wide) / max(1.0, uSunAt.w * 0.62));
     if (much > 0.01) {
       vec3 sum = c; float all = 1.0, shift = grain(gl_FragCoord.xy + uSeed);
       for (int i = 0; i < 6; i++) {
         vec2 q = p - off * much * 0.085 * (float(i) + shift) / 6.0;
-        float z = away(q), w = step(45.0, z);
+        float z = away(q), w = step(from.x, z);
         vec3 s = scene(q);
         if (uVeiled > 0.0) s = under(s, veil(q, z));
         sum += s * w; all += w;
