@@ -10,6 +10,7 @@ import { createChase } from "./render/camera";
 import { createDust } from "./render/dust";
 import { createHeron } from "./render/heron";
 import { paleAt, sunAt } from "./render/light";
+import { createHavens } from "./render/havens";
 import { createRocks } from "./render/rocks";
 import { createStage, type Quality } from "./render/stage";
 import { createStorm } from "./render/storm";
@@ -55,9 +56,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(on) { lost = on; ui.lost(on); sound.pause(true); if (on) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
+  const havens = createHavens(stage.uniforms, { level: stage.numbers.quality, renderer: stage.renderer, skins: rocks.skins });
   const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
   stage.veil = storm.veil;
-  stage.scene.add(heron.group, dust.group, rocks.group, storm.group);
+  stage.scene.add(heron.group, dust.group, rocks.group, havens.group, storm.group);
   stage.over.add(dust.over, trails.mesh);
   stage.caster = heron.group;
   heron.group.rotation.order = "YXZ";
@@ -110,7 +112,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
-    flight: () => f, settings, legUi, havenUi: createHavenUi(root), havens: TESTING && new URLSearchParams(location.search).has("journey"),
+    flight: () => f, settings, legUi, havenUi: createHavenUi(root),
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); },
   });
 
@@ -156,7 +158,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Where the slow camera looks: across the light, or in a haven at its houses. */
   function lookAcross(): number {
     const across = sunward() + ACROSS, haven = flying && course.run.end === "landed" ? course.way?.to : null;
-    return haven ? haven.wall + 0.35 * Math.sign(turnTo(haven.wall, across)) : across;
+    return haven ? havens.facing(haven) + 0.05 : across;
   }
   function placeCamera(dt: number, aspect: number): void {
     const { run, world, tables } = course;
@@ -178,14 +180,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       titleTime += dt;
       // Always across the light: it draws the dunes, and the sun never stands behind the name.
       titleView += turnTo(titleView, lookAcross()) * (1 - Math.exp(-0.25 * dt));
-      const view = titleView + 0.2 * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
+      const view = titleView + (flying && shown > 0 ? 0.1 : 0.2) * Math.sin(titleTime * 0.09), sv = Math.sin(view), cv = Math.cos(view), far = aspect < 1 ? 27 : 19;
       titleEye.set(seen.x - sv * far, seen.y + 5.2 + 1.2 * Math.sin(titleTime * 0.13), seen.z + cv * far);
       titleEye.y = Math.max(titleEye.y, world.ground(titleEye.x, titleEye.z) + 2.5);
       at.set(seen.x, seen.y + (aspect < 1 ? 2.2 : tall < 430 ? 1.5 : 3.1), seen.z); // looks above it, to leave the name some sky
       if (flying && shown > 0) {
         // Beside the plate with the result, or above it on a tall screen.
         const aside = aspect > 1.25 ? 4.6 : 0;
-        at.set(seen.x + cv * aside, seen.y - (aspect > 1.25 ? 0 : 5.5), seen.z + sv * aside);
+        at.set(seen.x + cv * aside, seen.y + (aspect > 1.25 ? 3 : -5.5), seen.z + sv * aside);
       }
       titleTurn.setFromRotationMatrix(m.lookAt(titleEye, at, up));
       eye.lerp(titleEye, share); turn.slerp(titleTurn, share);
@@ -244,6 +246,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     heron.update(pose, seen.speed, seen.t, dt);
     if (stage.numbers.quality !== level) {
       rocks.setLevel(level = stage.numbers.quality);
+      havens.setLevel(level);
       storm.setLevel(level);
     }
     stage.tables = tables;
@@ -256,6 +259,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside) : 0;
     stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
+    havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
     heron.group.updateMatrixWorld();
     if (dt > 0) trails.update(seen, heron.tips, heron.group, stage.origin, stage.dim, seen.t);
     dust.update(seen, heron.tips, world, stage, seen.t, dt);
@@ -303,6 +307,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       frame(0, false);
       report(0.05);
       await rocks.warm(f.x, f.z, course.tables);
+      await havens.warm(course.way?.to ?? null, null, stage.origin);
       report(0.4);
       // The storm once, close enough to need all of it: its first sight must not stutter, and the
       // device is measured with it.

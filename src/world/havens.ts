@@ -65,13 +65,17 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   const t = rand2(i, j, 104);
   // The same name must not stand next to itself: neighbours take steps that never meet.
   const name = NAMES[((i * 7 + j * 19) % NAMES.length + NAMES.length) % NAMES.length];
-  return {
+  const haven: Haven = {
     i, j, x: spot.x, z: spot.z, name, temper: i === FIRST[0] && j === FIRST[1] || t < 0.42 ? "warm" : t < 0.74 ? "cold" : "left",
     lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: table(spot.x, spot.z), rock, wall: spot.wall,
   };
+  tempers.set(haven.table, haven.temper);
+  return haven;
 }
 
-const kept = new Map<string, Haven | null>();
+const kept = new Map<string, Haven | null>(), tempers = new WeakMap<Rock, Temper>();
+/** What kind of haven a landing table belongs to. */
+export const temperOf = (table: Rock): Temper | undefined => tempers.get(table);
 export function havenIn(i: number, j: number): Haven | null {
   const key = i + "," + j;
   let h = kept.get(key);

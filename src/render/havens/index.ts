@@ -1,0 +1,239 @@
+// The havens as one sees them: what people have cut into the wall behind a landing table. Two at most
+// are there at once, the one ahead and the one just left. A haven is built out of sight, a little in
+// every picture, long before one can see it.
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh, Vector2, Vector3, Vector4, type IUniform, type ShaderMaterial, type Texture, type WebGLRenderer } from "three";
+import type { Haven } from "../../world/havens";
+import { WIND } from "../../world/dunes";
+import { createSkins, type Skins } from "../rocks/skins";
+import { createCast, duneShade } from "./cast";
+import { Kit, mix, POINTS, smooth } from "./kit";
+import { createPeople } from "./people";
+import { plan } from "./plan";
+import { BUILT, LID, portalMaterial } from "./portal";
+import { survey, type Site } from "./site";
+import { Soft, softMaterial } from "./soft";
+import { casterMaterial, solidMaterial } from "./solid";
+
+export type Level = 0 | 1 | 2 | 3;
+export interface HavenOptions {
+  level?: Level;
+  /** Draws the shadows. Without it there are none. */
+  renderer?: WebGLRenderer;
+  /** The skins of the rocks, if somebody has them already; otherwise they are painted once more. */
+  skins?: Texture;
+}
+export interface HavensModel {
+  group: Group;
+  /** Once a picture, before it is drawn. x, z: the aircraft in the world, y its height; dt in seconds. */
+  update(goal: Haven | null, from: Haven | null, x: number, z: number, origin: { x: number; z: number }, t: number, dt: number, y?: number): void;
+  /** At once for light, shadows and what is left out; how finely things are built counts from the next haven on. */
+  setLevel(level: Level): void;
+  /** Builds what is asked for behind the loading screen. */
+  warm(goal: Haven | null, from: Haven | null, origin: { x: number; z: number }): Promise<void>;
+  /** The compass direction from the table to the houses, once they have been measured. */
+  facing(h: Haven): number;
+  /** How far the houses are from the middle of the table (m). */
+  across(h: Haven): number;
+  readonly numbers: { triangles: number; calls: number; build: number; worst: number; waiting: boolean };
+  dispose(): void;
+}
+
+/** Seen from here on (m), and over what way it appears. Small things are left out farther away. */
+const SEEN = 6800, APPEARS = 900, SMALL = [190, 800, 1400, 1900] as const;
+/** People are there from here on (m). */
+const CROWDED = 900;
+/** Time for building in one picture (ms). */
+const BUDGET = 1.2;
+/** Points sent to the graphics card in one picture. */
+const SENT = 9000;
+
+interface Slot {
+  haven: Haven | null; site: Site | null; kit: Kit; soft: Soft;
+  work: Generator<void> | null; built: boolean; sent: number;
+  solid: Mesh<BufferGeometry, ShaderMaterial>; holes: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Stars in the caves, and everything soft outside. They share their points. */
+  inner: Mesh<BufferGeometry, ShaderMaterial>; outer: Mesh<BufferGeometry, ShaderMaterial>; innerShape: BufferGeometry;
+  rocks: BufferGeometry | null; own: Record<string, IUniform>;
+  shown: number; far: number; cast: number;
+  /** Built behind the loading screen: there at once. */
+  now: boolean;
+}
+
+export function createHavens(uniforms: Record<string, IUniform>, options: HavenOptions = {}): HavensModel {
+  let level = options.level ?? 1;
+  const group = new Group();
+  group.matrixAutoUpdate = false;
+  const skins: Skins | null = options.skins ? null : createSkins();
+  const eye = { value: new Vector3() }, uTime = { value: 0 }, uLevel = { value: level as number }, uLit = { value: new Vector4(1, 0.55, 0.22, 1) };
+  const caster = casterMaterial({ uAt: { value: new Vector4() }, uTurn: { value: new Vector4() }, uTime, uEye: eye });
+  const guest = { value: new Vector4() }, greet = { value: new Vector2(0, -1) }, here: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uLit: { value: new Vector4() }, uCold: { value: 0 }, uGuest: guest, uGreet: greet };
+  // (The shadow's own numbers are known only after it is made, and it needs to know who throws it.)
+  const crowdCast: Record<string, IUniform> = { uCastX: { value: null }, uCastY: { value: null }, uCastZ: { value: null } };
+  const people = createPeople({ ...uniforms, uEye: eye, uTime, uSkins: { value: options.skins ?? skins!.texture }, uCast: { value: null }, uCastSize: { value: [1, 0] }, uDune: { value: -1e4 }, ...crowdCast }, here);
+  const cast = createCast(caster, people.caster, eye);
+  for (const m of [people.mesh.material, people.caster]) Object.assign(m.uniforms, cast.uniforms);
+  caster.uniforms.uCastX = cast.uniforms.uCastX; caster.uniforms.uCastY = cast.uniforms.uCastY; caster.uniforms.uCastZ = cast.uniforms.uCastZ;
+  const shared: Record<string, IUniform> = { ...uniforms, ...cast.uniforms, uEye: eye, uTime, uLevel, uLit, uSkins: { value: options.skins ?? skins!.texture } };
+  const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
+
+  const slot = (): Slot => {
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() } };
+    const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
+    add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
+    add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
+    g.setDrawRange(0, 0); h.setDrawRange(0, 0);
+    const solid = new Mesh(g, solidMaterial(shared, own)), holes = new Mesh(h, portalMaterial(shared, own));
+    const soft = new Soft(), innerShape = new BufferGeometry();
+    for (const name of ["aAt", "aMore", "aKind"]) innerShape.setAttribute(name, soft.geometry.getAttribute(name));
+    innerShape.setIndex(soft.geometry.index); innerShape.setDrawRange(0, 0);
+    const inner = new Mesh(innerShape, softMaterial(shared, own, true)), outer = new Mesh(soft.geometry, softMaterial(shared, own, false));
+    solid.renderOrder = BUILT; inner.renderOrder = (BUILT + LID) / 2; holes.renderOrder = LID; outer.renderOrder = 1.6;
+    for (const m of [holes, solid, inner, outer]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; group.add(m); }
+    return { haven: null, site: null, kit, soft, work: null, built: false, sent: 0, solid, holes, inner, outer, innerShape, rocks: null, own, shown: 0, far: 1e9, cast: 0, now: false };
+  };
+  const slots = [slot(), slot()];
+  people.mesh.renderOrder = BUILT + 0.1; group.add(people.mesh);
+  let host: Slot | null = null, since = -1, landed = -1;
+  const faces = new Map<Haven, { face: number; far: number }>();
+
+  /** Everything that has to be done for a haven, in small steps. */
+  function* raise(s: Slot, h: Haven): Generator<void> {
+    s.site = null;
+    const site = yield* survey(h);
+    faces.set(h, { face: site.face, far: site.far });
+    s.site = site;
+    s.kit.clear((h.i * 7919 + h.j * 104729) | 0, level > 1 ? 2 : level);
+    s.kit.use(0, 0, 0.5);
+    yield* plan(s.kit, site);
+    yield* s.kit.light();
+    s.kit.close();
+    yield* s.soft.raise(s.kit, site);
+    s.rocks = yield* cast.mountains(site);
+    const c = Math.cos(site.face), q = Math.sin(site.face);
+    (s.own.uTurn.value as Vector4).set(c, q, c * WIND.x + q * WIND.z, c * WIND.z - q * WIND.x);
+    s.own.uCold.value = h.temper === "cold" ? 1 : 0;
+  }
+
+  let known: Haven | null = null, left: Haven | null = null;
+  /** Gives each haven that is asked for a place of its own. */
+  function choose(goal: Haven | null, from: Haven | null): void {
+    if (goal === known && from === left) return;
+    known = goal; left = from;
+    for (const h of [goal, from]) {
+      if (!h || slots.some((s) => s.haven === h)) continue;
+      const s = slots.find((o) => !o.haven || (o.haven !== goal && o.haven !== from));
+      if (!s) continue;
+      if (cast.of && cast.of === s.site) cast.follow(null, s.site!);
+      if (host === s) host = null;
+      s.haven = h; s.built = false; s.sent = 0; s.shown = 0; s.cast = 0; s.now = false; s.site = null; s.rocks?.dispose(); s.rocks = null; s.work = raise(s, h);
+      s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = false;
+    }
+  }
+  /** Goes on building until a time (ms). True when nothing is left to do. */
+  function build(until: number): boolean {
+    if (skins && !skins.paint(until)) return false;
+    for (const s of slots) while (s.work) {
+      if (s.work.next().done) { s.work = null; s.built = true; }
+      if (performance.now() >= until) return false;
+    }
+    return true;
+  }
+  /** Sends the next points to the graphics card. */
+  function send(s: Slot, most: number): void {
+    const n = Math.min(most, s.kit.points - s.sent), g = s.solid.geometry;
+    for (const name of ["aAt", "aOn", "aNormal", "aHow"]) { const a = g.getAttribute(name) as BufferAttribute; a.addUpdateRange(s.sent * a.itemSize, n * a.itemSize); a.needsUpdate = true; }
+    s.sent += n;
+    if (s.sent < s.kit.points) return;
+    const i = g.index!, h = s.holes.geometry, at = h.getAttribute("aAt") as BufferAttribute;
+    i.addUpdateRange(0, s.kit.big + s.kit.small); i.needsUpdate = true;
+    at.addUpdateRange(0, s.kit.holePoints * 3); at.needsUpdate = true; h.index!.addUpdateRange(0, s.kit.holeCorners); h.index!.needsUpdate = true;
+  }
+
+  const light = new Vector3();
+  let clock = 0;
+  const model: HavensModel = {
+    group, numbers,
+    update(goal, from, x, z, origin, t, dt, y) {
+      const began = performance.now();
+      uTime.value = t % 3600; clock += dt;
+      choose(goal, from);
+      numbers.waiting = !build(began + BUDGET);
+      const L = uniforms.uLamp?.value as Vector3 | undefined, night = (uniforms.uNight?.value as number) ?? 0;
+      // The nearer one, and the other one if it is in sight at all.
+      let nearest: Slot | null = null;
+      for (const s of slots) {
+        s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = false;
+        s.far = s.site && s.built ? Math.hypot(s.site.x - x, s.site.z - z) : 1e9;
+        if (s.far < SEEN && (!nearest || s.far < nearest.far)) nearest = s;
+      }
+      numbers.triangles = numbers.calls = 0;
+      for (const s of slots) {
+        const { site, kit, soft } = s;
+        if (!site || s.far > SEEN || (s !== nearest && nearest!.far < CROWDED)) continue;
+        s.solid.visible = true;
+        if (s.sent < kit.points) { s.solid.geometry.setDrawRange(0, 0); send(s, s.now ? POINTS : SENT); s.shown = s.now ? 1 : 0; if (s.sent < kit.points) continue; }
+        // It comes out of the air slowly, however late it was ready.
+        s.shown = Math.min(1, s.shown + dt / 2.5);
+        (s.own.uAt.value as Vector4).set(site.x - origin.x, site.y, site.z - origin.z, s.shown * smooth(SEEN, SEEN - APPEARS, s.far));
+        const cold = s.haven!.temper === "cold", warm = s.haven!.temper === "warm";
+        (s.own.uLit.value as Vector4).set(cold ? mix(1.0, 0.76, night) : 1.0, cold ? 0.92 : 0.47, cold ? mix(0.80, 1.0, night) : 0.165, mix(warm ? 0.8 : 0.5, 2.7, night));
+        // From afar neither small things nor shadows, and of the farther one not even its caves.
+        const corners = kit.big + (s.far < SMALL[level] ? kit.small : 0), from = s.far < SMALL[level] * 1.6 ? soft.inner : soft.loose, whole = s === nearest;
+        s.solid.geometry.setDrawRange(0, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from);
+        s.holes.visible = whole && kit.holeCorners > 0; s.inner.visible = whole && soft.inner > 0; s.outer.visible = soft.corners > from;
+        numbers.triangles += (corners + (s.holes.visible ? kit.holeCorners : 0) + (s.inner.visible ? soft.inner : 0) + soft.corners - from) / 3;
+        numbers.calls += 1 + (s.holes.visible ? 1 : 0) + (s.inner.visible ? 1 : 0) + (s.outer.visible ? 1 : 0);
+      }
+      // Its people, once one can make them out.
+      people.mesh.visible = false;
+      if (nearest && nearest.far < CROWDED && nearest.kit.people.length) {
+        const s = nearest, site = s.site!, c = Math.cos(site.face), q = Math.sin(site.face), dx = x - site.x, dz = z - site.z, close = s.far < 330;
+        if (host !== s) { host = s; people.invite(s.kit); since = landed = -1; }
+        since = close ? Math.max(0, since) + dt : -1;
+        // It stands on the table when it is over it and low.
+        const on = Math.hypot(x - s.haven!.table.x, z - s.haven!.table.z) < 33 && (y === undefined || y < site.y + site.deck + 4.5);
+        landed = on ? Math.max(0, landed) + dt : -1;
+        here.uAt.value = s.own.uAt.value; here.uTurn.value = s.own.uTurn.value; here.uLit.value = s.own.uLit.value; here.uCold.value = s.own.uCold.value;
+        guest.value.set(c * dx + q * dz, (y ?? site.y + site.deck + 6) - site.y + 1.5, c * dz - q * dx, close ? 1 : 0);
+        greet.value.set(since, landed);
+        people.mesh.visible = true; numbers.triangles += people.triangles; numbers.calls++;
+      }
+      // The shadows of the nearer one, now and then: the sun moves slowly.
+      if (nearest && options.renderer && L && L.y > 0.02 && nearest.far < 2600) {
+        const s = nearest, site = s.site!;
+        if (cast.of !== site || clock - s.cast > (s.far < 500 ? 0.5 : 2) || light.distanceToSquared(L) > 1e-3) {
+          s.cast = clock; light.copy(L);
+          caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
+          cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.mesh.visible ? people.mesh : null, s.solid.geometry.drawRange.count, site, L, origin);
+          cast.uniforms.uDune.value = duneShade(site.x, site.z, L);
+        } else cast.follow(site, origin);
+      } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
+      numbers.build = performance.now() - began;
+      numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
+    },
+    setLevel(next) { level = next; uLevel.value = next; cast.setSize(next < 1 ? 512 : next < 2 ? 1024 : 1536); },
+    async warm(goal, from, origin) {
+      choose(goal, from);
+      while (!build(performance.now() + 12)) await new Promise((r) => setTimeout(r, 0));
+      for (const s of slots) if (s.built && s.sent === 0) {
+        s.now = true;
+        // The shadows once, so that their shaders are ready before they are needed.
+        if (options.renderer) { caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value; cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.mesh, 3, s.site!, light.set(0.5, 0.6, 0.62), origin); cast.follow(null, origin); light.set(0, 0, 0); }
+      }
+      // Everything is drawn once behind the loading screen, as good as nothing of it, so that the graphics
+      // card has made room for both havens. The next update decides what is really seen.
+      for (const s of slots) for (const m of [s.solid, s.holes, s.inner, s.outer]) { m.visible = true; m.geometry.setDrawRange(0, 0); }
+      people.mesh.visible = true;
+    },
+    facing: (h) => faces.get(h)?.face ?? h.wall, across: (h) => faces.get(h)?.far ?? 110,
+    dispose() {
+      for (const s of slots) { s.solid.geometry.dispose(); s.solid.material.dispose(); s.holes.geometry.dispose(); s.holes.material.dispose(); s.soft.geometry.dispose(); s.innerShape.dispose(); s.inner.material.dispose(); s.outer.material.dispose(); s.rocks?.dispose(); }
+      cast.dispose(); caster.dispose(); people.dispose(); skins?.dispose(); group.removeFromParent();
+    },
+  };
+  /** Looks at the camera just before the picture is drawn. */
+  people.mesh.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); };
+  for (const s of slots) s.holes.onBeforeRender = s.inner.onBeforeRender = s.outer.onBeforeRender = s.solid.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); };
+  model.setLevel(level);
+  return model;
+}

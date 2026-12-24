@@ -28,6 +28,8 @@ export interface Course {
   readonly calm: boolean;
   /** The haven this leg leads to, if there are havens. */
   readonly way: Way | null;
+  /** The haven it has just set out from. */
+  readonly from: Haven | null;
   /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
   aim(x: number, z: number, heading: number): number;
   /** While it flies by itself: where to, so that there is always a goal before the nose when the player begins. */
@@ -48,16 +50,14 @@ export interface Course {
 
 export function createCourse(o: {
   flight(): Flight; settings: Settings; legUi: LegUi; havenUi: HavenUi;
-  /** With havens, choices and cargo, or simply from table to table. */
-  havens: boolean;
   onLanded(): void;
   /** The player has taken over again after a crash, or sets out from a haven. */
   onAgain(): void; onOut(): void;
 }): Course {
   const { settings, legUi, havenUi } = o;
-  let journey: Journey = newJourney(Math.floor(Math.random() * 1e6)), way: Way | null = null;
+  let journey: Journey = newJourney(Math.floor(Math.random() * 1e6)), way: Way | null = null, left: Haven | null = null;
   /** The first haven, seen from the open desert. */
-  const first = (f: { x: number; z: number; heading: number }): Way | null => o.havens ? firstWay(f.x, f.z, f.heading) : null;
+  const first = (f: { x: number; z: number; heading: number }): Way | null => firstWay(f.x, f.z, f.heading);
   way = first(o.flight());
   let run: Run = newRun(o.flight(), o.flight().heading, 1, undefined, null, 1, way?.to.table ?? null), tables = [run.goal], world = run.world, calm = false, total = 0;
   // Hands empty (seconds), or -1 once a new beat has come; and what the player is doing on the ground.
@@ -67,14 +67,13 @@ export function createCourse(o: {
 
   /** The goal in sight while it still suits, or another one. */
   function keep(f: Flight): Rock | null {
-    if (!o.havens) return suits(run.goal, f.x, f.z, f.heading) && !run.end ? run.goal : null;
     way = way && suits(way.to, f.x, f.z, f.heading) ? wayTo(way.to, f.x, f.z) : first(f);
     return way?.to.table ?? null;
   }
   /** A whole new journey from where the aircraft is. */
   function anew(): void {
     const f = o.flight(), goal = keep(f);
-    total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null;
+    left = null; total = 0; journey = newJourney(Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null;
     f.spec = fitted(HERON, journey);
     setOut(newRun(f, f.heading, 1, undefined, null, 1, goal));
     begun = true;
@@ -84,7 +83,7 @@ export function createCourse(o: {
   function over(r: Run): void {
     let brought = 0;
     if (r.end === "landed") {
-      if (o.havens && way) {
+      if (way) {
         journey.at = way.to; journey.legs++; journey.hull = Math.min(1, r.hull + 0.25);
         if (journey.cargo) brought = pays(journey.cargo, Math.max(0, lead(r.storm, o.flight().x, o.flight().z)));
         journey.cargo = null;
@@ -98,7 +97,7 @@ export function createCourse(o: {
   }
   function go(w: Way): void {
     const f = o.flight(), won = lead(run.storm, f.x, f.z), from = run.goal, hull = journey.hull, a = Math.atan2(w.to.x - f.x, -(w.to.z - f.z));
-    way = w; journey.cargo = w.cargo;
+    left = way?.to ?? null; way = w; journey.cargo = w.cargo;
     f.spec = fitted(HERON, journey);
     facing = launch(f.x, f.y, f.z, a);
     o.onOut();
@@ -106,7 +105,7 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get from() { return left; },
     aim(x, z, heading) {
       way = first({ x, z, heading });
       return way ? Math.atan2(way.to.x - x, -(way.to.z - z)) : heading;
@@ -151,7 +150,8 @@ export function createCourse(o: {
       if (run.end !== "landed") {
         o.onAgain();
         anew();
-      } else if (!o.havens || !journey.at) {
+      } else if (!journey.at) {
+        // (No haven anywhere near: from table to table, until there is one again.)
         const turn = Math.sin(run.leg * 2.4) * 0.5;
         setOut(newRun(f, run.storm.heading + turn, run.leg + 1, clamp(lead(run.storm, f.x, f.z), 600, 2600), run.goal, Math.min(1, run.hull + 0.4)));
       } else if (stage === "result") {
@@ -163,7 +163,7 @@ export function createCourse(o: {
       } else if (havenUi.open) havenUi.steer(0);
     },
     prepare(ms) {
-      if (!o.havens || known === run) return;
+      if (known === run) return;
       const x = run.goal.x, z = run.goal.z;
       if (lookAhead(x, z, 30000, ms)) known = run;
     },

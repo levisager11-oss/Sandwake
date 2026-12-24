@@ -3,11 +3,12 @@
 // Rocks are a handful of painted forms, turned and stretched. So a new island needs no new mesh:
 // only the sand round its rocks has to be measured. All such work waits in a line and is done for
 // at most two milliseconds a picture, the nearest first.
-import { LOD, Matrix4, Vector3, type IUniform, type PerspectiveCamera } from "three";
+import { LOD, Matrix4, Vector3, type IUniform, type PerspectiveCamera, type Texture } from "three";
 import type { RocksModel } from "../api";
 import type { LandscapeStage } from "../stage";
 import { height } from "../../world/dunes";
 import { CELL, FORMS, formOf, islandIn, type Island, type Rock } from "../../world/rocks";
+import { temperOf } from "../../world/havens";
 import { BLOCKS, createBlocks, EACH, strew } from "./blocks";
 import { CASTS, createCasts } from "./casts";
 import { createSheet, KINDS } from "./forms";
@@ -30,6 +31,8 @@ const FINE = [50, 66, 84, 104] as const, MOST = [62e3, 86e3, 112e3, 136e3] as co
 interface Site { island: Island; key: string; stands: Stand[]; hulk: Hulk | null }
 
 export interface Rocks extends RocksModel {
+  /** The stone's close-up skins, for others who build with the same stone. */
+  readonly skins: Texture;
   /** Numbers for looking inside. Read only. */
   readonly numbers: { triangles: number; calls: number; waiting: number; build: number; worst: number; choose: number; bytes: number };
   setLevel(level: 0 | 1 | 2 | 3): void;
@@ -199,7 +202,8 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     for (const g of goals) {
       const k = g.rock, d = Math.hypot(k.x - origin.x - eye.x, k.z - origin.z - eye.z);
       if (!g.ready || d > SEEN.table || shown === 4 || !chosenBroad.sees(k.x - origin.x, k.top + 340, k.z - origin.z, 560)) continue;
-      marks.places.set([k.x - origin.x, k.top, k.z - origin.z, Math.min(1, (SEEN.table - d) / 900)], shown++ * 4);
+      const temper = temperOf(k);
+      marks.places.set([k.x - origin.x, k.top, k.z - origin.z, Math.min(1, (SEEN.table - d) / 900) + (temper === "cold" ? 10 : temper === "left" ? 20 : 0)], shown++ * 4);
     }
     marks.show(shown, clock);
     n = (chosenBroad.count + chosenSlim.count) * 128 + hulks.triangles + marks.triangles + blocks.triangles;
@@ -211,7 +215,7 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   }
 
   const rocks: Rocks = {
-    group, numbers,
+    group, numbers, skins: skins.texture,
     update(x, z, at, tables, t, dt) {
       const began = performance.now();
       px = x; pz = z; clock = t; origin.x = at.x; origin.z = at.z;

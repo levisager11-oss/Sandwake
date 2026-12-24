@@ -59,13 +59,13 @@ float cloud(vec2 p) { return clamp((texture(uSkins, vec3(p, ${ROCK}.0)).a - 0.5)
 
 const FIT_VERTEX = /* glsl */`
 uniform float uTime; uniform vec2 uWindTo;
-in vec4 aMore, aTable; // kind, along, length or round, dice; place of the table and how strongly it is shown
+in vec4 aMore, aTable; // kind, along, length or round, dice; place of the table and how strongly it is shown (and ten times its temper)
 out vec3 vPos, vNormal;
-flat out float vKind;
+flat out float vKind, vTemper;
 out vec2 vOn;
 void main() {
   vec3 p = position, n = normal;
-  vKind = aMore.x; vOn = aMore.yz;
+  vKind = aMore.x; vTemper = floor(aTable.w * 0.1); vOn = aMore.yz;
   if (aMore.x > 0.5 && aMore.x < 1.5) {
     // Cloth in the wind: waves that run out along it and grow, and it sinks a little in a lull.
     float s = aMore.y, low = step(50.0, aMore.w), seed = aMore.w - low * 100.0, w = s * aMore.z;
@@ -85,7 +85,7 @@ const FIT_FRAGMENT = LIT_GLSL + /* glsl */`
 ${CLOUD}
 uniform vec3 uFire; uniform float uGlow;
 in vec3 vPos, vNormal;
-flat in float vKind;
+flat in float vKind, vTemper;
 in vec2 vOn;
 out vec4 oColour;
 void main() {
@@ -95,6 +95,11 @@ void main() {
   vec4 g = vec4(cloud(vOn * vec2(0.21, 0.37)));
   vec3 colour = vKind < 0.5 ? vec3(0.30, 0.26, 0.22) * (0.7 + g.a * 0.6) : cloth ? mix(vec3(0.190, 0.082, 0.064), vec3(0.36, 0.28, 0.22), smoothstep(0.30, 0.8, g.a) * 0.6)
     : vKind < 2.5 ? vec3(0.16, 0.12, 0.085) * (0.6 + g.a * 0.8) : vec3(0.36, 0.32, 0.275) * (0.6 + g.a * 0.8);
+  if (cloth && vTemper > 0.5) {
+    // Cold havens fly plain grey linen. In the half abandoned ones the sun has bleached it and the wind has torn it.
+    colour = vTemper < 1.5 ? mix(vec3(0.185, 0.200, 0.220), vec3(0.27, 0.28, 0.29), g.a) : mix(vec3(0.33, 0.265, 0.20), vec3(0.42, 0.355, 0.285), g.a);
+    if (vTemper > 1.5 && cloud(vOn * vec2(0.31, 0.83) + 0.37) < 0.16 + 0.036 * vOn.x) discard;
+  }
   // Thin cloth lets the sun through.
   float sunny = reaches(vPos), back = cloth ? max(-dot(N, uLamp), 0.0) * 0.4 : 0.0;
   vec3 lit = uSunLight * sunny * (rough(N, V) + back) + around(N, 0.9);
@@ -115,7 +120,7 @@ flat out float vPart;
 flat out float vStrong;
 vec3 line(float h) { float a = h / ${HIGH}.0; return vec3(uWindTo.x, 0.0, uWindTo.y) * (230.0 * a * a + 36.0 * a) + vec3(uWindTo.y, 0.0, -uWindTo.x) * (sin(h * 0.021 - uTime * 0.09) * 7.0 * a + sin(h * 0.057 - uTime * 0.21) * 1.6 * min(1.0, h / 30.0)) + vec3(0.0, h, 0.0); }
 void main() {
-  vPart = position.z; vStrong = aTable.w;
+  vPart = position.z; vStrong = mod(aTable.w, 10.0);
   vec3 from = aTable.xyz + uFire;
   float dist = distance(from, uEye);
   if (vPart < 0.5) {
@@ -179,7 +184,7 @@ void main() {
 
 export interface Marks {
   solid: Mesh; air: Mesh; triangles: number;
-  /** The tables in the scene: middle of the top, and how strongly each is shown (0 to 1). */
+  /** The tables in the scene: middle of the top, and how strongly each is shown (0 to 1), plus 10 for a cold haven, 20 for one half abandoned. */
   show(count: number, t: number): void;
   readonly places: Float32Array;
   dispose(): void;
