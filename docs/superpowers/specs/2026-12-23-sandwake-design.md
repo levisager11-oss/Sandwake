@@ -250,3 +250,33 @@ a better glide, softer landings, longer hands on the storm's edge. Never raw pow
 
 **Harder far out**: the storm keeps its pace, but it stands closer at every start; gusts grow; the
 short ways lead through more rock.
+
+## Step 4 in detail
+
+Asked and answered on 24 December. "Owner" marks the answers, the rest are calls.
+
+**Order** (owner): the aircraft first (Swift and Lammer), then raiders with the armed Shrike, then the
+cockpits. Beside it the graphics go on in all four fields (owner): the Heron, sand and dunes, rocks and
+havens, sky, light and storm.
+
+**The Swift** (owner: like a swift): narrow sickle wings, a deeply forked tail, a slim body, dark oiled silk
+over fine ribs. Elegant and sharp. Light and fast, turns on a wingtip, tires quickly, breaks easily. Takes
+light cargo only.
+
+**The Lammer** (owner: like a bearded vulture): enormous broad wings with spread fingers at the tips, a wedge
+tail, patched sailcloth, the cargo hanging under its belly in nets and crates. Slow and heavy, hardly loses
+height, lives on rising air. Heavy cargo does not trouble it and is worth more.
+
+**Very different to fly** (owner): each has to be learned anew. The Swift is nervous and wants good hands,
+the Lammer has to plan ahead. Both must be able to finish a journey: simulated pilots prove it. The storm
+keeps the same pace for all.
+
+**Earned by deeds** (owner), each shown beforehand: the Swift for reaching the third haven of one journey, the
+Lammer for ten loads delivered in all. In builds for testing all are open, because the owner's test page
+keeps nothing between two visits.
+
+**Chosen on the title** (owner): one swipes from one aircraft to the next, and each really flies over the
+desert. One that is not earned yet shows as a dark shape with its deed.
+
+**Raiders** (owner: rare and frightening): one or two, not on every leg. Seen from far away, they hunt you, and
+one loses them between rocks, low in the dunes or in the storm.
