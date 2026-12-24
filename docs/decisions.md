@@ -55,3 +55,6 @@ What was decided while the owner slept, newest last. Everything here can be chan
   at all, the game notices and draws in a plainer way.
 - **To see how a phone copes:** open "Tuning" in flight. The line of figures shows pictures a second, size,
   the level it chose and, in brackets, how long each level took while loading. A screenshot of it helps.
+- **The first flight ever begins at 15:12** and no longer at 16:36: three minutes later one lands at Varrak
+  just as the sun has gone and the lamps are lit, instead of in the middle of the night. Varrak is warm for
+  that reason. Keth, the first haven until now, is half abandoned with a single light in it.

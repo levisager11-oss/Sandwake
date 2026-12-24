@@ -2,8 +2,9 @@
 
 /** Seconds from sunrise (6:00) to sunset (18:00), and from there to the next sunrise. */
 export const DAY = 13 * 60, NIGHT = 7 * 60;
-/** Hours at which a flight may begin: each has its own light. The first one is the first flight ever. */
-export const STARTS = [16.6, 7.1, 15.2, 20.8, 9.4, 17.3, 6.4, 13.6] as const;
+/** Hours at which a flight may begin: each has its own light. The first one is the first flight ever:
+ * three minutes later, when it reaches its haven, the sun is just about to go down. */
+export const STARTS = [15.2, 7.1, 16.6, 20.8, 9.4, 17.3, 6.4, 13.6] as const;
 /** Where the flight begins at each of these hours: chosen by hand, with rock in
  * sight and a haven about 8 km ahead, flying across the light: that way it models every dune. */
 const PLACES: Record<typeof STARTS[number], readonly [number, number]> = {
