@@ -48,6 +48,7 @@ export function cloth(g: CanvasRenderingContext2D, x0: number, z0: number, w: nu
   const wide = 13000 * look.k;
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   for (let j = Math.floor(-oz / wide); j * wide + oz < h; j++) for (let i = Math.floor(-ox / wide); i * wide + ox < w; i++) g.drawImage(stain, i * wide + ox, j * wide + oz, wide + 1, wide + 1);
+  g.imageSmoothingQuality = "low";
 }
 
 /** The cloth has been folded a hundred times: there the ink is rubbed away. */
@@ -102,6 +103,8 @@ function crest(c: Crest, look: Look, x0: number, z0: number, line: Strokes, stro
   }
 }
 
+/** The same ring without its smallest notches. */
+function eased(o: Float32Array): Float32Array { const n = o.length, out = new Float32Array(n); for (let i = 0; i < n; i++) out[i] = o[i] * 0.3 + (o[(i + 2) % n] + o[(i - 2 + n) % n]) * 0.22 + (o[(i + 4) % n] + o[(i - 4 + n) % n]) * 0.13; return out; }
 /** One rock: a wash inside of its real outline, and strokes down its walls, dense where they lie in the shade. */
 function rock(g: CanvasRenderingContext2D, r: Rock, look: Look, x0: number, z0: number): void {
   const { k, d } = look, size = r.r * k, x = (r.x - x0) * k, y = (r.z - z0) * k;
@@ -113,7 +116,7 @@ function rock(g: CanvasRenderingContext2D, r: Rock, look: Look, x0: number, z0: 
     g.beginPath(); g.moveTo(x - w * 0.2, y - h * 0.65); g.lineTo(x + w, y + h * 0.35); g.lineTo(x + w * 0.1, y + h * 0.35); g.closePath(); g.fillStyle = INK; g.fill();
     return;
   }
-  const n = Math.max(36, Math.min(130, Math.round(size * r.long * 6.3 / (2.7 * d)))), foot = outline(r, 0.13, n), low = outline(r, 0.42, n), top = outline(r, 0.80, n), px = (o: Float32Array, i: number): number => (o[i * 2] - x0) * k, py = (o: Float32Array, i: number): number => (o[i * 2 + 1] - z0) * k;
+  const n = Math.max(36, Math.min(130, Math.round(size * r.long * 6.3 / (2.7 * d)))), foot = outline(r, 0.13, n), low = outline(r, 0.42, n), top = eased(outline(r, 0.80, n)), px = (o: Float32Array, i: number): number => (o[i * 2] - x0) * k, py = (o: Float32Array, i: number): number => (o[i * 2 + 1] - z0) * k;
   const ring = (o: Float32Array): void => { g.beginPath(); for (let i = 0; i < n; i++) if (i) g.lineTo(px(o, i), py(o, i)); else g.moveTo(px(o, 0), py(o, 0)); g.closePath(); };
   ring(foot); g.fillStyle = WASH; g.fill(); g.lineWidth = 1.15 * d; g.strokeStyle = INK; g.stroke();
   ring(top); g.fillStyle = PALE; g.fill();
@@ -122,7 +125,7 @@ function rock(g: CanvasRenderingContext2D, r: Rock, look: Look, x0: number, z0: 
   for (let i = 0; i < n; i += every) {
     const ax = px(foot, i), ay = py(foot, i), bx = px(top, i), by = py(top, i), cx = px(low, i), cy = py(low, i), l = Math.hypot(ax - bx, ay - by) || 1, ux = (ax - bx) / l, uy = (ay - by) / l, shade = (ux + uy) / 1.414, dice = rand2(i, Math.round(r.x), 951);
     if (shade < -0.2 && dice < 0.4) continue;
-    const long = shade > 0.05 ? 0.90 + 0.1 * dice : 0.28 + 0.4 * dice, half = (0.42 + 0.62 * Math.max(0, shade)) * d, ex = bx + (ax - bx) * long, ey = by + (ay - by) * long, mx = cx * 0.6 + (bx + ex) * 0.2, my = cy * 0.6 + (by + ey) * 0.2;
+    const long = shade > 0.05 ? 0.90 + 0.1 * dice : 0.28 + 0.4 * dice, half = (0.38 + 0.5 * Math.max(0, shade)) * d, ex = bx + (ax - bx) * long, ey = by + (ay - by) * long, mx = cx * 0.6 + (bx + ex) * 0.2, my = cy * 0.6 + (by + ey) * 0.2;
     strokes.moveTo(bx - uy * half, by + ux * half); strokes.quadraticCurveTo(mx - uy * half * 0.7, my + ux * half * 0.7, ex, ey); strokes.quadraticCurveTo(mx + uy * half * 0.7, my - ux * half * 0.7, bx + uy * half, by - ux * half); strokes.closePath();
   }
   g.fillStyle = INK; g.fill(strokes);
@@ -161,7 +164,7 @@ export function* paint(g: CanvasRenderingContext2D, x0: number, z0: number, look
     for (const a of s.arms) crest(a, look, x0, z0, line, strokes, true);
     yield;
     // (Seen from far up the long slopes stay bare.)
-    if (k / d > 0.03) for (const l of s.slopes) for (let i = 0; i + 3 < l.length; i += 2) if (rand2(Math.round(l[i]), Math.round(l[i + 1]), 971) < 0.62 && left(l[i], l[i + 1], look) > 0.4) { thin.moveTo((l[i] - x0) * k, (l[i + 1] - z0) * k); thin.lineTo((l[i + 2] - x0) * k, (l[i + 3] - z0) * k); }
+    if (k / d > 0.03) for (const l of s.slopes) for (let i = 0; i + 3 < l.length; i += 2) if (noise(l[i] / 260, l[i + 1] / 260, 971) > -0.12 && left(l[i], l[i + 1], look) > 0.4) { thin.moveTo((l[i] - x0) * k, (l[i + 1] - z0) * k); thin.lineTo((l[i + 2] - x0) * k, (l[i + 3] - z0) * k); }
   }
   yield;
   g.strokeStyle = "rgba(122,90,62,.30)"; g.lineWidth = 0.55 * d; g.stroke(thin);

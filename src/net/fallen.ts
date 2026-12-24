@@ -3,8 +3,8 @@
 import { CRAFTS, type Craft } from "../flight/spec";
 import { rand2 } from "../world/noise";
 
-/** Where the server answers. Empty: there is none, and nothing is ever asked or told. */
-const SERVER = "";
+/** Where the server answers. Empty, as in every build for testing: there is none, and nothing is ever asked or told. */
+const SERVER = import.meta.env.MODE === "release" ? "https://sandwake-fallen.levisager.workers.dev" : "";
 /** One waits no longer than this for it (ms). */
 const PATIENCE = 4000;
 /** The same limits as the server's. */

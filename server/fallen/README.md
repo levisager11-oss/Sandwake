@@ -17,13 +17,14 @@ It cannot check a name or whether a crash happened. It lets through letters, dig
 
 ## Putting it up
 
-Not done yet; it waits for the owner's yes.
+It is up since 2026-12-24, with the owner's yes, at `https://sandwake-fallen.levisager.workers.dev`. After a change:
 
 ```bash
 CF_ACCOUNT=<account id> CF_TOKEN=<API token with Workers rights> ./deploy.sh
 ```
 
-Then its address goes into `SERVER` in `src/net/fallen.ts`. As long as that is empty the game asks nobody.
+Its address stands in `SERVER` in `src/net/fallen.ts`, for the released build only: builds for testing ask and tell nobody,
+and invent their wrecks. It takes crashes only from games at `*.playtoki.app` (and from this computer).
 
 ## Cost
 

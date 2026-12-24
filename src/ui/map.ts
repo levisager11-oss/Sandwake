@@ -7,6 +7,7 @@ import { F } from "./free-texts";
 import { cloth, DRAWN, paint, spin, TILE, type Look } from "./map-ink";
 import { bird, chosen, front, mark, measure, name, print, thread, unprint, type MarkKind, type View } from "./map-marks";
 import { T } from "./texts";
+import { wishButton } from "./wish";
 
 export type GoalKind = "haven" | "cave" | "giant" | "courier" | "fallen";
 export interface Goal { x: number; z: number; /** What it is called, for the mark over it in flight. */ name: string; kind: GoalKind }
@@ -17,6 +18,10 @@ export interface Opened {
   goal: { x: number; z: number } | null;
 }
 export interface MapUi {
+  /** Whether it can be opened now: then its button is there, and M does the same. */
+  offer(on: boolean): void;
+  /** Somebody wants to see it: time to call `open`. */
+  onWish: () => void;
   open(o: Opened): void;
   close(): void;
   readonly isOpen: boolean;
@@ -43,6 +48,7 @@ interface Mark { goal: Goal; sign: MarkKind; shown: number }
 export function createMap(root: HTMLElement): MapUi {
   const box = document.createElement("div"); box.className = "map"; box.hidden = true;
   box.innerHTML = `<canvas role="img"></canvas><button type="button" class="tag map-back"></button><div class="map-goal" role="status"><b></b><i></i><button type="button"><svg viewBox="-8 -8 16 16" aria-hidden="true"><path d="M-5 -5L5 5M5 -5L-5 5"/></svg></button></div>`;
+  const wish = wishButton(root, "to-map", F.map, "M5 8L12 5.5L20 8L27 5.5V24L20 26.5L12 24L5 26.5ZM12 5.5V24M20 8V26.5", "KeyM", () => { if (!isOpen) ui.onWish(); });
   root.append(box);
   const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d", { alpha: false })!, back = box.querySelector<HTMLButtonElement>(".map-back")!, plate = box.querySelector<HTMLElement>(".map-goal")!, [title, way, drop] = [plate.querySelector("b")!, plate.querySelector("i")!, plate.querySelector("button")!];
   canvas.setAttribute("aria-label", F.map); back.textContent = T.close; drop.setAttribute("aria-label", F.noGoal);
@@ -234,7 +240,7 @@ export function createMap(root: HTMLElement): MapUi {
 
   const ui: MapUi = {
     get isOpen() { return isOpen; }, get covers() { return isOpen && since > 0.4; },
-    onGoal: () => {}, onClose: () => {},
+    offer: wish, onWish: () => {}, onGoal: () => {}, onClose: () => {},
     open(o) {
       if (isOpen) return;
       if (Math.hypot(o.x - at.x, o.z - at.z) > 1) { marks.length = found = sought = 0; }

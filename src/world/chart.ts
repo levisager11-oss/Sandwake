@@ -53,6 +53,13 @@ function solve(k: number): void {
   lees[k] = Math.min(0.6, Math.hypot(highs[k] * Math.sqrt(Math.max(0, q + ax * ax + az * az + (px * ax + pz * az) * 2 * n / Math.sqrt(n * n + 0.12))) / 0.61, 0.02));
 }
 
+/** A chain with its corners cut, its ends where they were. */
+function rounded(c: number[]): number[] {
+  const n = c.length, out = [c[0], c[1]];
+  for (let k = 0; k + 3 < n; k += 2) out.push(c[k] * 0.75 + c[k + 2] * 0.25, c[k + 1] * 0.75 + c[k + 3] * 0.25, c[k] * 0.25 + c[k + 2] * 0.75, c[k + 1] * 0.25 + c[k + 3] * 0.75);
+  out.push(c[n - 2], c[n - 1]);
+  return out;
+}
 /** The lines on which a value of the net is a whole number, each as a chain of points (x, z in turn, in steps of the net). */
 function* lines(value: (k: number) => number): Generator<undefined, number[][]> {
   // From edge to edge of the net's squares; an edge is named by its lower end and its direction.
@@ -71,7 +78,7 @@ function* lines(value: (k: number) => number): Generator<undefined, number[][]> 
   const out: number[][] = [], done = new Set<number>(), walk = (from: number): void => {
     const chain: number[] = [];
     for (let k: number | undefined = from; k !== undefined; k = next.get(k)!.find((q) => !done.has(q))) { done.add(k); chain.push(...at.get(k)!); }
-    if (chain.length > 2) out.push(chain);
+    if (chain.length > 2) out.push(rounded(chain));
   };
   for (const [k, l] of next) if (l.length === 1 && !done.has(k)) walk(k);
   for (const k of next.keys()) if (!done.has(k)) walk(k);

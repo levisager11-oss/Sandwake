@@ -11,7 +11,8 @@ export interface View { ox: number; oz: number; k: number; d: number; w: number;
 
 export const RUST = "#9a3413";
 const RING = "M7.6 0A7.6 7.6 0 1 1-7.6 0A7.6 7.6 0 1 1 7.6 0Z";
-const COURIER = "M-9 5.2C-5.4 4-2.6 5.4.4 5S6 4.2 9 5.2M-1.2 4.4L3.2-6.4M.8-7.6C1.6-6.6 2.4-6.2 3.2-6.4S5-6.6 5.8-5.8M.9-.8C-2.4-4.6-5.8-4.8-9.4-2.4M-4.8-4.3L-4.4-1.9M.9-.8C3-2.2 5.2-1.8 6.4-.2L6.8 3.2";
+const HULL = "M-15.5 5C-14.5-.6-9-3.8-2.8-3.8L-4-1.4L-1.8.4L-3 2.4L-1.4 5ZM1.8 5L3 2.6L1.4.6L3.4-1.2L2.6-3.4C8.6-3.2 13.6.4 15.6 5Z", ARM = "M-7-3.7C-9.8-10-7-15.6 2-16.6C6-17 9.6-16 12.4-13.2M-6.4-13L-3.2-7.2M-2.6-15.6L.8-8.4M1.8-16.6L5.2-9.4M6.2-16.6L9-11.2";
+const BROKEN = "M-3.7-7.6C-2.3-6.4-1.5-5.1-.9-3.7C2.6-7.5 7.5-8.4 11.6-6.2C7.8-5.9 4-4 1.1-.8L2.1 3.1L5.3 5.6L1.6 5.8L-.9 8.5L-1.4 4.6L-3.4 1.3L-5 1.9L-6.2-.6L-3.7-2.9C-4.2-4.4-4.3-6-3.7-7.6ZM-7.6.6L-6.7 3.1C-8.2 4.5-9.3 6.5-9.8 9.2C-11.2 5.8-10.4 2.4-7.6.6Z";
 interface Sign { /** Filled with cloth, drawn, and filled with ink. */ ground?: string; line: string; solid?: string; wide: number }
 const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   // Havens carry a ring: with a flame, with a closed eye of a gate, or broken and full of sand.
@@ -19,11 +20,11 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   cold: { ground: RING, line: RING + "M-5 0L0-4.4L5 0L0 4.4Z", solid: "M0-1.5L1.7 0L0 1.5L-1.7 0Z", wide: 1.7 },
   left: { ground: RING, line: "M7.6-1A7.6 7.6 0 1 0 2.4 7.2M6 4.8A7.6 7.6 0 0 0 7.4 1.8M-5.2 1.4C-3.4-.4-1.6-.4 0 1.2S3.6 2.8 5 1M-3.6 4.2C-2.2 3-.8 3 .6 4.2M-3.6-1.8C-2-3.2-.4-3 1-1.8S3.2-.6 4.4-2", wide: 1.6 },
   cave: { ground: "M-9.5 5.5C-9-2-6-7.6-1-7.8C5-8 8.6-2.6 9.6 5.5Z", line: "M-9.5 5.5C-9-2-6-7.6-1-7.8C5-8 8.6-2.6 9.6 5.5M-11.6 5.6H11.6M5.6-1.6L6.8 2M-6.4-2L-7.4 1.2M3-5L4.2-3", solid: "M-4 5.5C-4.2.8-2.2-2.4.4-2.4C3-2.4 4.4 1 4.2 5.5Z", wide: 1.35 },
-  // Its hull broken in two, and the arm of a wing that still stands up against the sky with what is left of its skin.
-  giant: { ground: "M-15.5 5C-14.5-.6-9-3.8-2.6-3.8L-1 5ZM1.6 5L3-3.2C9-3 13.6.4 15.6 5ZM-6.4-3.6C-7.4-7.4-8-10-8.6-13.4L4.8-16.6C3.4-14.4 4.6-12.4 7.6-10.8C4.4-9.8 3.4-7.6 5-4.6C1.6-5.8-1.6-5.4-3-3.6Z", line: "M-15.5 5C-14.5-.6-9-3.8-2.8-3.8L-4-1.4L-1.8.4L-3 2.4L-1.4 5ZM1.8 5L3 2.6L1.4.6L3.4-1.2L2.6-3.4C8.6-3.2 13.6.4 15.6 5ZM-6.4-3.6C-7.4-7.4-8-10-8.6-13.4L4.8-16.6C3.4-14.4 4.6-12.4 7.6-10.8C4.4-9.8 3.4-7.6 5-4.6C1.6-5.8-1.6-5.4-3-3.6M-8.6-13.4L7.6-10.8M-8.6-13.4L5-4.6M-11 5V0M-7.4 5V-2M7 5V-1.4M10.8 5V1M-18 5.4H18", wide: 1.25 },
-  // Nose down in the sand, the tail in the air, one wing broken.
-  courier: { line: COURIER, wide: 1.45 },
-  fallen: { line: COURIER + "M-3 8H4.4V11.4H-3Z", wide: 1.45 },
+  // Its hull broken in two, and the bare arm of one wing that still stands up against the sky.
+  giant: { ground: HULL, line: HULL + ARM + "M-11 5V0M-7.4 5V-2M7 5V-1.4M10.8 5V1M-18 5.4H18", wide: 1.3 },
+  // A bird like one's own, one wing torn off.
+  courier: { line: "", solid: BROKEN, wide: 0.6 },
+  fallen: { line: "M-4 9.4H4V13H-4Z", solid: BROKEN, wide: 1.1 },
 };
 const BIRD = "M0-10C1.3-7.8 1.7-5.6 1.8-3.8C6.4-6.8 12-6.2 16.5-1C12-2.6 6.6-1 1.8 1.6L1.3 5.2L4.4 9.8L0 8.2L-4.4 9.8L-1.3 5.2L-1.8 1.6C-6.6-1-12-2.6-16.5-1C-12-6.2-6.4-6.8-1.8-3.8C-1.7-5.6-1.3-7.8 0-10Z";
 const SIDE = 44;
@@ -41,7 +42,7 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
     const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" ? 0.86 : kind === "cave" || kind === "giant" ? 1.06 : 1.28;
     g.scale(size, size);
     // (Round it a little bare cloth, or it would be lost among the dunes.)
-    g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); g.globalAlpha = 1;
+    g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;
     if (s.ground) { g.fillStyle = "#e6dabf"; g.fill(new Path2D(s.ground)); }
     g.strokeStyle = g.fillStyle = INK; g.lineWidth = s.wide; g.stroke(line);
     if (s.solid) g.fill(new Path2D(s.solid), "evenodd");
@@ -54,10 +55,12 @@ export function* print(d: number): Generator<undefined, void> { for (const kind 
 /** A new screen, or the chart is put away. */
 export const unprint = (): void => { for (const c of printed.values()) c.width = c.height = 0; printed.clear(); };
 
+/** Seen from far up the signs are a little smaller, or they would stand on one another; and crashed couriers, of which there are most, step back. */
+const sizeAt = (v: View, kind: MarkKind): number => { const near = Math.max(0, Math.min(1, (v.k / v.d - 0.016) / 0.016)); return kind === "courier" ? 0.68 + 0.32 * near : 0.8 + 0.2 * near; };
 export function mark(g: CanvasRenderingContext2D, v: View, kind: MarkKind, x: number, z: number, shown: number): void {
-  const s = sign(kind, v.d), half = s.width / 2, px = Math.round(v.ox + x * v.k - half), py = Math.round(v.oz + z * v.k - half);
-  if (px < -s.width || py < -s.width || px > v.w || py > v.h) return;
-  g.globalAlpha = shown; g.drawImage(s, px, py); g.globalAlpha = 1;
+  const s = sign(kind, v.d), size = sizeAt(v, kind), side = s.width * size, px = v.ox + x * v.k - side / 2, py = v.oz + z * v.k - side / 2;
+  if (px < -side || py < -side || px > v.w || py > v.h) return;
+  g.globalAlpha = shown; if (size === 1) g.drawImage(s, Math.round(px), Math.round(py)); else g.drawImage(s, px, py, side, side); g.globalAlpha = 1;
 }
 export function bird(g: CanvasRenderingContext2D, v: View, x: number, y: number, heading: number, size = 1): void {
   const s = sign("bird", v.d);

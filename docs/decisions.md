@@ -180,3 +180,8 @@ changed with a word.
     After a crash one is behind it again, nobody says a word about it. Every lesson was flown to its end by a pupil in the tests: 15 to 80 seconds.
   - *In the lesson about warm air* it rises from farther round than elsewhere: a beginner's circles are wider than any column.
   - *The first start* asks one question. After a crash before the first landing the school is offered once more, as a button beside "Other aircraft".
+  - *The daily run* begins at midnight UTC for everybody. The four aircraft take turns, also those one has not earned yet. A try counts after 30
+    seconds or at the first haven; after three one flies on without it counting. The record of one's journeys is left alone, raiders come by the day's seed.
+  - *Crash sites:* the server (`server/fallen`) is up since 2026-12-24, with the owner's yes. Only the released build talks to it; builds for testing invent
+    their wrecks, or every automatic test would leave one. At most a dozen lie along a leg, none closer than 300 m to another.
+  - *Free flight* stays one when the player first touches the stick (that begins a journey elsewhere), and its storm sets out from there.
