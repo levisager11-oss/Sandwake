@@ -50,3 +50,8 @@ What was decided while the owner slept, newest last. Everything here can be chan
 - **The storm sets out when you take the stick**, not when you press Fly.
 - **Your test page keeps nothing** (it runs in a closed frame), so records and hours are forgotten when it
   is loaded again. Instead of always beginning at 16:36 it now picks any of the eight hours.
+- **Lighter on the phone, same picture:** about a sixth less work for the graphics card and more than a
+  third less memory traffic. Mean difference of the pictures under 0.4 of 255. If a device shows nothing
+  at all, the game notices and draws in a plainer way.
+- **To see how a phone copes:** open "Tuning" in flight. The line of figures shows pictures a second, size,
+  the level it chose and, in brackets, how long each level took while loading. A screenshot of it helps.
