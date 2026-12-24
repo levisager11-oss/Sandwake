@@ -20,7 +20,7 @@ import { load, save } from "./ui/settings";
 import { createCourse } from "./course";
 import { createHavenUi } from "./ui/haven";
 import { createLegUi } from "./ui/leg";
-import { later, nextStart } from "./world/day";
+import { later, nextStart, placeAt } from "./world/day";
 import { nearest, type Near } from "./world/rocks";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
@@ -29,8 +29,6 @@ import { height } from "./world/dunes";
 const STEP = 1 / 120;
 /** A picture that took longer than this is not caught up with: better a slow moment than a leap. */
 const LONGEST = 0.1;
-/** Where the first flight begins. */
-const START = { x: 1026, z: -1348 };
 /** On the title: how far the view is turned away from the sun, and the aircraft from the view (radians). */
 const ACROSS = 1.2, ASIDE = -0.75;
 
@@ -49,6 +47,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Every flight begins at another hour. */
   const another = (): number => { const h = nextStart(settings.begun, Math.random()); settings.begun = [...settings.begun, h].slice(-4); save(settings); return h; };
   settings.hour = another();
+  const wanted = TESTING ? new URLSearchParams(location.search).get("hour") : null;
+  if (wanted) settings.hour = Number(wanted);
   const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(lost) { ui.lost(lost); sound.pause(true); if (lost) halt(); else { awake = 0; go(); } } });
@@ -71,7 +71,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const sun = new Vector3();
   /** Where the light comes from: the sun, or at night the great moon. */
   const sunward = (): number => { (stage.time > 5.9 && stage.time < 18.1 ? sunAt : paleAt)(stage.time, sun); return Math.atan2(sun.x, -sun.z); };
-  let f = begin(START.x, START.z, sunward() + ACROSS + ASIDE, 38), last: Flight = { ...f };
+  const first = placeAt(settings.hour);
+  let f = begin(first.x, first.z, sunward() + ACROSS + ASIDE, 38), last: Flight = { ...f };
   const seen: Flight = { ...f }, pose = newPose(), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 
   let flying = false, taken = false, since = 0;      // the title is gone; the player holds the stick; for how long

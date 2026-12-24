@@ -4,6 +4,14 @@
 export const DAY = 13 * 60, NIGHT = 7 * 60;
 /** Hours at which a flight may begin: each has its own light. The first one is the first flight ever. */
 export const STARTS = [16.6, 7.1, 15.2, 20.8, 9.4, 17.3, 6.4, 13.6] as const;
+/** Where the flight begins at each of these hours: chosen by hand, with rock in sight and a haven about 8 km ahead. */
+const PLACES: Record<typeof STARTS[number], readonly [number, number]> = {
+  16.6: [-6116, 37166], 7.1: [-14170, 33285], 15.2: [10757, -31390], 20.8: [-26347, 17079], 9.4: [-24685, 484], 17.3: [-7915, -35309], 6.4: [-34659, 15089], 13.6: [-25827, 25650],
+};
+export function placeAt(hour: number): { x: number; z: number } {
+  const at = STARTS.reduce((a, b) => Math.abs(b - hour) < Math.abs(a - hour) ? b : a), [x, z] = PLACES[at];
+  return { x, z };
+}
 /** The hour for the next flight, never one of the last three. `chance` from 0 to 1. */
 export function nextStart(past: readonly number[], chance: number): number {
   if (!past.length) return STARTS[0];
