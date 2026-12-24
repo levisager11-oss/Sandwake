@@ -152,16 +152,31 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   };
   check(T.invert, "invert"); check(T.calm, "calm");
   const info = el("p", "info"), foot = el("div", "foot");
-  const reset = el("button", "tag", T.reset), copy = el("button", "tag", T.copy), close = el("button", "tag strong", T.close), gauge = el("button", "tag", T.measure);
-  for (const b of [reset, copy, gauge, close]) b.type = "button";
-  foot.append(reset, copy, gauge, close); sheet.append(info, foot);
-  // What was measured stays until the sheet is closed.
+  const reset = el("button", "tag", T.reset), copy = el("button", "tag", T.copy), close = el("button", "tag strong", T.close);
+  for (const b of [reset, copy, close]) b.type = "button";
+  foot.append(reset, copy, close); sheet.append(info, foot);
+  // Only in builds for testing: the device measures itself, a few minutes long, and the numbers go into the page's own
+  // store, where whoever builds the game can read them. Nothing else is written there.
   let measured = "";
-  gauge.addEventListener("click", () => {
-    gauge.disabled = close.disabled = true; sheet.classList.add("bare");
-    const say = (text: string): void => { info.textContent = measured = text; };
-    void ui.onMeasure(say).then(say, (e: unknown) => say(String(e))).finally(() => { gauge.disabled = close.disabled = false; });
-  });
+  if (TESTING) {
+    const gauge = el("button", "tag gauger", T.measure), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
+    again.hidden = true; board.append(line, more, again); corner.append(gauge);
+    gauge.addEventListener("click", () => {
+      root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
+      // A phone that is not touched goes dark: it may be asked not to.
+      const awake = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock?.request("screen").catch(() => null);
+      const host = (window as Window & { claude?: { use?(name: string): Promise<unknown> } }).claude;
+      const store = Promise.resolve(host?.use?.("db") ?? null).catch(() => null) as Promise<{ doc(path: string): { set(data: object): Promise<unknown> } } | null>;
+      void ui.onMeasure((text) => { line.textContent = T.gauging + " " + text; }).then(async (text) => {
+        measured = text;
+        line.textContent = T.gaugeSending; more.textContent = "";
+        const db = await Promise.race([store, new Promise<null>((r) => setTimeout(() => r(null), 20000))]);
+        await db?.doc("measures/" + Date.now()).set({ at: new Date().toISOString(), screen: innerWidth + "x" + innerHeight + "@" + devicePixelRatio, build: String(import.meta.env.VITE_BUILD ?? ""), measured: text });
+        line.textContent = db ? T.gaugeDone : T.gaugeCopy; again.hidden = !!db;
+      }).catch((e: unknown) => { line.textContent = T.gaugeCopy + " (" + String(e).slice(0, 80) + ")"; again.hidden = false; }).finally(() => { void awake?.then((lock) => lock?.release()); });
+    });
+    again.addEventListener("click", () => { void navigator.clipboard?.writeText(measured).then(() => { again.textContent = T.copied; }, () => { more.textContent = measured; }); });
+  }
   sheet.addEventListener("submit", (e) => e.preventDefault());
   const show = (v: boolean): void => { open = v; chooser.on = !v && !started; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } else { measured = ""; sheet.classList.remove("bare"); } };
   tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });

@@ -11,7 +11,7 @@ import { WIND } from "../world/dunes";
 /** The ring whose crests smoke, how many sheets lie over each other, and the steps along one. */
 const RING = 4, SHEETS = 2, STEPS = 4;
 /** How many of the ring's cells along each side are searched, for each level of quality. */
-const GRIDS = [32, 48, 60, 72] as const;
+const GRIDS = [24, 32, 40, 56] as const;
 
 const VERTEX = HAZE_GLSL + /* glsl */`
 precision highp sampler2DArray;

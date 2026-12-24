@@ -271,7 +271,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (w !== width || h !== tall) stage.resize(width = w, tall = h);
     if (real > 0) fps += (1 / Math.max(real, 0.001) - fps) * 0.05;
 
-    const still = ui.sheetOpen && !proving;
+    const still = ui.sheetOpen;
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     input.update(Math.min(real, LONGEST));
@@ -348,35 +348,34 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
 
   /** Measures this device (see render/measure.ts): first in flight, by itself, then part by part. */
-  let proving = false;
   ui.onMeasure = async (say) => {
-    const wasRunning = running !== 0, held = taken;
+    const wasRunning = running !== 0;
     halt(); sound.pause(true);
     try {
       const never = (o: object, name: string) => (): (() => void) => { const all = o as Record<string, unknown>, own = all[name]; all[name] = () => {}; return () => { all[name] = own; }; };
-      const page = (): (() => void) => { const back = [never(ui, "frame")(), never(legUi, "frame")()]; root.classList.add("still"); return () => { root.classList.remove("still"); back.forEach((f) => f()); }; };
-      const quiet = (): (() => void) => { sound.pause(true); const back = [never(sound, "update")(), never(sound, "pause")()]; return () => { back.forEach((f) => f()); sound.pause(false); }; };
       return await measure({
         stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group },
-        jobs: { page, sound: quiet, picture: never(stage, "draw"), "rock work": never(rocks, "update"), "haven work": never(havens, "update"), dust: never(dust, "update") },
+        jobs: { "rock work": never(rocks, "update"), "haven work": never(havens, "update"), dust: never(dust, "update"), picture: never(stage, "draw") },
         setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); storm.setLevel(l); hangar.setLevel(l); },
-        async fly(seconds) {
-          proving = true; taken = false;
-          const all: number[] = [], works: number[] = [], from = await nextFrame();
-          let last = from;
+        async fly(seconds, enough) {
+          const all: number[] = [], works: number[] = [], each: number[] = [], from = await nextFrame();
+          let last = from, second = from, n = 0;
           while (last - from < seconds * 1000) {
             const now = await nextFrame(), began = performance.now();
-            frame(Math.min((now - last) / 1000, 1));
+            // (Put away and taken out again: that time says nothing.)
+            const real = Math.min(now - last, 400);
+            frame(real / 1000);
+            n++;
             // (The first moment belongs to the change.)
-            if (now - from > 500) { all.push(now - last); works.push(performance.now() - began); }
+            if (now - from > 500) { all.push(real); works.push(performance.now() - began); }
+            if (now - second >= 1000) { each.push((now - second) / n); second = now; n = 0; if (enough?.(each[each.length - 1])) break; }
             last = now;
           }
-          proving = false; taken = held;
           const mean = (list: number[]): number => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
-          return { ms: mean(all), late: all.filter((ms) => ms > 21).length / Math.max(1, all.length), work: mean(works) };
+          return { ms: mean(all), late: all.filter((ms) => ms > 21).length / Math.max(1, all.length), work: mean(works), seconds: each };
         },
       }, say) + "\n" + facts();
-    } finally { proving = false; taken = held; if (wasRunning) go(); }
+    } finally { if (wasRunning) go(); }
   };
 
   const recorder = createRecorder();

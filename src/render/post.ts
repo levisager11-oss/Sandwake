@@ -268,7 +268,7 @@ export interface Post {
   /** Draws the rays once, wherever the sun is, so that they are ready when it comes into view. */
   early(camera: PerspectiveCamera): void;
   /** `veil` hangs before the scene, or null. The camera is the one the scene was drawn with. */
-  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood): void;
+  show(frame: number, camera: PerspectiveCamera, veil: Veil | null, light: Light, mood: Mood, parts?: { glow: boolean; rays: boolean }): void;
   dispose(): void;
 }
 
@@ -312,27 +312,29 @@ export function createPost(renderer: WebGLRenderer): Post {
       show.uniforms.uPicture.value = target.texture; show.uniforms.uDepth.value = target.depthTexture;
     },
     early(camera) { lens.render(renderer, target.texture, target.depthTexture!, null, camera, camera.getWorldDirection(ahead)); },
-    show(frame, camera, hung, light, mood) {
+    show(frame, camera, hung, light, mood, parts = { glow: true, rays: true }) {
       veiled.value = hung?.active ? 1 : 0;
       if (hung?.active) { veil.value = hung.texture; veilDepth.value = hung.depth; }
       const u = show.uniforms;
       u.uNearFar.value[0] = camera.near; u.uNearFar.value[1] = camera.far;
-      lens.render(renderer, target.texture, target.depthTexture!, hung?.active ? hung.texture : null, camera, light.dir);
+      if (parts.rays) lens.render(renderer, target.texture, target.depthTexture!, hung?.active ? hung.texture : null, camera, light.dir);
       u.uSunAt.value.set(lens.at[0], lens.at[1], lens.strength * light.direct, camera.aspect); u.uSunTint.value = light.sun;
       u.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;
-      small.forEach((s, i) => {
-        from.value = last.texture; texel.value = [1 / s.width, 1 / s.height];
-        down.uniforms.uFirst.value = i === 0 ? 1 : 0;
-        drawInto(renderer, s, down);
-        last = s;
-      });
-      for (let i = SMALLER - 2; i >= 0; i--) {
-        from.value = last.texture; withIt.value = small[i].texture;
-        texel.value = [1 / wide[i].width, 1 / wide[i].height];
-        drawInto(renderer, wide[i], up);
-        last = wide[i];
+      if (parts.glow) {
+        small.forEach((s, i) => {
+          from.value = last.texture; texel.value = [1 / s.width, 1 / s.height];
+          down.uniforms.uFirst.value = i === 0 ? 1 : 0;
+          drawInto(renderer, s, down);
+          last = s;
+        });
+        for (let i = SMALLER - 2; i >= 0; i--) {
+          from.value = last.texture; withIt.value = small[i].texture;
+          texel.value = [1 / wide[i].width, 1 / wide[i].height];
+          drawInto(renderer, wide[i], up);
+          last = wide[i];
+        }
       }
       show.uniforms.uSeed.value = (frame % 16) * 5.588;
       drawInto(renderer, null, show);

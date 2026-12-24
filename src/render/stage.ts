@@ -28,10 +28,10 @@ export type Quality = 0 | 1 | 2 | 3;
  * pixel nothing is as dear as triangles of a few pixels, and shape and shadow come from textures anyway. And more
  * than two and a half pixels to a CSS pixel nobody sees in a moving picture on a phone.) */
 const LEVELS = [
-  { side: 104, samples: 2, ratio: 1.5, pixels: 1.1e6 },
-  { side: 120, samples: 4, ratio: 2, pixels: 1.7e6 },
-  { side: 136, samples: 4, ratio: 2.25, pixels: 2.9e6 },
-  { side: 160, samples: 4, ratio: 2.6, pixels: 5e6 },
+  { side: 80, samples: 2, ratio: 1.5, pixels: 1.1e6 },
+  { side: 88, samples: 4, ratio: 2, pixels: 1.7e6 },
+  { side: 104, samples: 4, ratio: 2.25, pixels: 2.9e6 },
+  { side: 128, samples: 4, ratio: 2.6, pixels: 5e6 },
 ] as const;
 /** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm: nothing
  * else takes as long. Of the 16.7 that 60 a second allow this leaves a computer most of what it needs. */
@@ -52,7 +52,7 @@ export interface StageOptions {
 }
 
 /** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
-export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean }
+export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; glow: boolean; rays: boolean; dome: boolean }
 
 /** Numbers for looking inside. Read only. */
 export interface StageNumbers {
@@ -101,6 +101,8 @@ export type LandscapeStage = Stage & {
   /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
   hold(level: Quality | null): void;
   readonly probe: Probe;
+  /** For measuring: another net of sand, other samples, another share of the resolution, until the next change of level. */
+  force(side: number, samples: number, scale: number): void;
   /** The parts of the landscape by name, for measuring. */
   readonly parts: Record<string, Object3D>;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
@@ -138,7 +140,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
-  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true };
+  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: true };
   // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
   // nothing is judged before that.
   let touched = false;
@@ -180,7 +182,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   canvas.addEventListener("webglcontextrestored", onBack);
 
   const stage: LandscapeStage = {
-    over: over.scene, probe, parts: { sand: sand.mesh, sky: heaven.mesh, stones: scatter.group },
+    over: over.scene, probe, parts: { sand: sand.mesh, sky: heaven.mesh, smoke: smoke.mesh, stones: scatter.group },
     renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
     time: options.time ?? 6.5,
     caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0 },
@@ -219,7 +221,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);
-      heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1); // (by then the new light is there)
+      if (probe.dome) heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1); // (by then the new light is there)
       lastX = x; lastZ = z; lastHour = stage.time;
       if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
       if (jumped) ground.restart();
@@ -246,7 +248,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (!probe.after) return;
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
-      post.show(frame++, camera, hung, lighting.light, stage.mood);
+      post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
       numbers.triangles = sand.triangles;
@@ -264,6 +266,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       setLevel();
       pacer.restart(3);
       fit();
+    },
+    force(side, samples, scale) {
+      sand.setSide(side);
+      post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
     },
     hold(own) {
       held = own !== null;
