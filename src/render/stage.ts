@@ -23,17 +23,22 @@ import type { Rock } from "../world/rocks";
 export type Quality = 0 | 1 | 2 | 3;
 
 /** What the levels of quality mean: cells of ground along a side, samples for smooth edges, real
- * pixels per CSS pixel and in all. */
+ * pixels per CSS pixel and in all.
+ * (The net of the ground is as coarse as it can be without showing at the skyline of a dune: with four samples to a
+ * pixel nothing is as dear as triangles of a few pixels, and shape and shadow come from textures anyway. And more
+ * than two and a half pixels to a CSS pixel nobody sees in a moving picture on a phone.) */
 const LEVELS = [
-  { side: 128, samples: 2, ratio: 1.5, pixels: 1.1e6 },
-  { side: 176, samples: 4, ratio: 2, pixels: 1.9e6 },
-  { side: 240, samples: 4, ratio: 2.5, pixels: 3.8e6 },
-  { side: 240, samples: 4, ratio: 3, pixels: 6e6 },
+  { side: 104, samples: 2, ratio: 1.5, pixels: 1.1e6 },
+  { side: 120, samples: 4, ratio: 2, pixels: 1.7e6 },
+  { side: 136, samples: 4, ratio: 2.25, pixels: 2.9e6 },
+  { side: 160, samples: 4, ratio: 2.6, pixels: 5e6 },
 ] as const;
-/** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm:
- * nothing else takes as long. Of the 16.7 that 60 a second allow this leaves room for most of what a
- * phone loses when it gets warm, and in all other views for much more. */
+/** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm: nothing
+ * else takes as long. Of the 16.7 that 60 a second allow this leaves a computer most of what it needs. */
 const ROOM = 13;
+/** The same for a phone. It holds its full speed for some ten seconds only, then it would become too hot and goes at half
+ * of it (measured on an iPhone 17). What it can keep up is what counts. */
+const LASTING = 7;
 
 export interface StageOptions {
   /** Start with this level and keep to it. Without it the stage chooses, and steps down if it must. */
@@ -93,7 +98,7 @@ export type LandscapeStage = Stage & {
   /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
   lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
-  /** The player's own level: nothing is made coarser then, whatever happens. Null: the stage chooses again. */
+  /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
   hold(level: Quality | null): void;
   readonly probe: Probe;
   /** The parts of the landscape by name, for measuring. */
@@ -191,10 +196,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
-      if (options.pace !== false && probe.pace && touched && !held && !warming && real < 0.5) {
+      if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
         const how = state();
         if (pacer.tick(real)) { fit(); told(how); }
-        if (level > 0 && tooMuch(pacer)) {
+        // (A level the player has chosen stays, with all that it shows. Only its sharpness gives way, or it would stutter.)
+        if (!held && level > 0 && tooMuch(pacer)) {
           const now = ratio() * pacer.scale;
           level = (level - 1) as Quality;
           setLevel();
@@ -356,17 +362,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // (A graphics card that has rested runs slowly at first, to save power: it is woken up before anything is judged.)
     for (const from = performance.now(); performance.now() - from < 600;) { for (let i = 0; i < 3; i++) stage.draw(0, 0); wait(); await breathe(); }
     // A phone that was at rest shows too much time even so. A little too sharp to begin with is put right in
-    // flight within seconds; too coarse is what one sees all the time.
-    const most = touch ? 28 : ROOM, first = measure();
+    // flight within seconds; too coarse is what one sees all the time. So it goes down late, and up only with room.
+    const most = touch ? 22 : ROOM, room = touch ? LASTING : ROOM * 0.7, first = measure();
     report(0.8);
     // A sharper level only where the one before leaves clear room for it.
     let took = first;
     const next = (to: Quality): number => { stage.setQuality(to); return measure(); };
     if (first > most) while (took > most && level > 0) { took = next((level - 1) as Quality); await breathe(); }
-    else while (level < 3 && took < ROOM * 0.7) {
+    else while (level < 3 && took < room) {
       const up = (level + 1) as Quality, now = next(up);
       await breathe();
-      if (now > ROOM) { stage.setQuality((up - 1) as Quality); break; }
+      if (now > (touch ? LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }
       took = now;
     }
     numbers.took = took;

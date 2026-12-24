@@ -1,7 +1,7 @@
 // From the light in the scene to the picture on the screen: a faint glow round what is really
 // bright, one film curve, and a little noise so that the wide smooth sky shows no bands.
 import { BROKEN_GLSL } from "./sure.glsl";
-import { Color, DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
+import { Color, DataTexture, DataUtils, DepthTexture, HalfFloatType, LinearFilter, RGBAFormat, UnsignedIntType, Vector3, Vector4, WebGLRenderTarget, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { Light, Veil } from "./api";
 import { createLens, type Mood } from "./lens";
 import { drawInto, fill, HEAD } from "./passes";
@@ -41,18 +41,30 @@ void main() {
 export const FILM_GLSL = /* glsl */`
 // A film curve after AgX (Troy Sobotka; the short fit is Benjamin Wrensch's): bright colours turn
 // pale instead of garish, the way they do on film.
+const mat3 FILM_IN = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+const mat3 FILM_OUT = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
 vec3 film(vec3 c) {
-  const mat3 inside = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
-  const mat3 back = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
-  c = clamp((log2(max(inside * c, 1e-6)) + 12.47393) / 16.5, 0.0, 1.0);
+  c = clamp((log2(max(FILM_IN * c, 1e-6)) + 12.47393) / 16.5, 0.0, 1.0);
   vec3 q = c * c, r = q * q;
   c = 15.5 * r * q - 40.14 * r * c + 31.96 * r - 6.868 * q * c + 0.4298 * q + 0.1191 * c - 0.00232;
   // A little more bite and colour than the plain curve.
   c = pow(max(c, 0.0), vec3(2.34));
   c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.38);
-  return clamp(back * c, 0.0, 1.0);
+  return clamp(FILM_OUT * c, 0.0, 1.0);
 }
 `;
+/** The curve of film() alone, for one colour after FILM_IN. The table runs over x / (x + 0.22). */
+export function filmCurve(x: number): number {
+  const c = Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-6)) + 12.47393) / 16.5)), q = c * c, r = q * q;
+  return Math.max(0, 15.5 * r * q - 40.14 * r * c + 31.96 * r - 6.868 * q * c + 0.4298 * q + 0.1191 * c - 0.00232) ** 2.34;
+}
+function filmTable(): DataTexture {
+  const n = 1024, d = new Uint16Array(n * 4);
+  for (let i = 0; i < n; i++) { const u = i / (n - 1); d.fill(DataUtils.toHalfFloat(filmCurve(u < 1 ? 0.22 * u / (1 - u) : 1e9)), i * 4, i * 4 + 4); }
+  const t = new DataTexture(d, n, 1, RGBAFormat, HalfFloatType);
+  t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true;
+  return t;
+}
 // How much of the sun is free is the same for the whole picture: looked up once.
 const SHOW_ONCE = HEAD + /* glsl */`
 in vec3 position;
@@ -72,7 +84,15 @@ uniform vec4 uMood;    // rushing, heat, dust, seconds
 uniform float uTall;   // half the height of the view, one metre away
 flat in float vFree;
 out vec4 oOut;
-${FILM_GLSL}${BELOW_GLSL}${BROKEN_GLSL}bool hole(vec3 c) { return broken(c) || max(c.r, max(c.g, c.b)) <= 0.0; }
+${FILM_GLSL}${BELOW_GLSL}${BROKEN_GLSL}uniform sampler2D uFilm;
+// The same as film(), its curve read from a table: logarithms and powers for every pixel are what a phone is slow at.
+vec3 filmed(vec3 c) {
+  c = max(FILM_IN * c, 0.0); c = c / (c + ${0.22}) * ${(1023 / 1024).toFixed(8)} + ${(0.5 / 1024).toFixed(8)};
+  c = vec3(textureLod(uFilm, vec2(c.r, 0.5), 0.0).r, textureLod(uFilm, vec2(c.g, 0.5), 0.0).r, textureLod(uFilm, vec2(c.b, 0.5), 0.0).r);
+  c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.38);
+  return clamp(FILM_OUT * c, 0.0, 1.0);
+}
+bool hole(vec3 c) { return broken(c) || max(c.r, max(c.g, c.b)) <= 0.0; }
 vec3 scene(vec2 p) {
   vec3 c = textureLod(uPicture, p, 0.0).rgb;
   // Should a shader ever fail at a point, it takes the colour of the next sound one: black is what nobody forgives.
@@ -172,8 +192,11 @@ vec3 behind(vec3 c, vec2 p, float z) {
         float m = dot(s - b, s - b);
         if (m > differs) { differs = m; a = s; d = a - b; }
       }
-      // Where both look alike nobody can tell: then it is half of each, but hardly anything is as bright as such a sky.
-      float same = 0.01 * dot(a + b, a + b) + 1e-6, share = clamp((dot(c - b, d) + (0.5 - 0.5 * smoothstep(1.0, 2.5, bright)) * same) / (dot(d, d) + same), 0.0, 1.0);
+      // Where both look alike (pale sand before a pale evening sky) nobody can tell. Then it goes by the one depth that
+      // is known of this pixel, or crests would carry a thin light line before the dark cloud. But hardly anything is
+      // as bright as the sky round the sun.
+      float guess = z * 1.25 < zf ? 0.62 : 0.06;
+      float same = 0.01 * dot(a + b, a + b) + 1e-6, share = clamp((dot(c - b, d) + guess * (1.0 - smoothstep(1.0, 2.5, bright)) * same) / (dot(d, d) + same), 0.0, 1.0);
       return mix(under(b, far), under(a, near), share);
     }
   }
@@ -185,11 +208,13 @@ void main() {
   float far = metres(textureLod(uDepth, p, 0.0).r), here = far;
   if (uMood.y > 0.0 && far > 400.0) {
     // Hot air over the sand: only right at the horizon does one look through enough of it.
-    float el = dot(normalize(vec3((p * 2.0 - 1.0) * wide * uTall, -1.0)), uUp), t = uMood.w;
-    float band = uMood.y * exp(-el * el * 900.0) * smoothstep(400.0, 2200.0, far);
+    float el = dot(vec3((p * 2.0 - 1.0) * wide * uTall, -1.0), uUp), t = uMood.w; // (as good as its sine there)
+    float band = abs(el) > 0.075 ? 0.0 : uMood.y * exp(-el * el * 900.0) * smoothstep(400.0, 2200.0, far);
+    if (band > 0.02) {
     vec2 q = p + band * vec2(sin(p.y * 760.0 - t * 11.0 + 2.2 * sin(p.x * 47.0 + t * 1.7)), 1.6 * sin(p.x * 210.0 + t * 5.3 + 2.0 * sin(p.y * 330.0 - t * 7.0))) * 0.00085;
     float there = metres(textureLod(uDepth, q, 0.0).r);
     if (there > 300.0) { p = q; here = there; }
+    }
   }
   vec3 c = scene(p);
   if (uVeiled > 0.0) c = behind(c, p, real(here));
@@ -223,9 +248,9 @@ void main() {
   // The dusty air round the sun is so bright that it would be one white hole. Film lets it roll off
   // softly, and a little golden.
   vec2 toSun = (gl_FragCoord.xy * uTexel - uSunAt.xy) * wide;
-  float top = max(c.r, max(c.g, c.b)), round = uSunAt.z > 0.0 ? smoothstep(0.0, 0.25, uSunAt.z) * exp(-2.6 * dot(toSun, toSun)) : 0.0;
-  if (top > 2.4) c *= mix(vec3(1.0), (2.4 + pow(top - 2.4, 0.78)) / top * mix(vec3(1.0), vec3(1.04, 0.985, 0.90), smoothstep(2.4, 9.0, top)), round);
-  c = film(c);
+  float top = max(c.r, max(c.g, c.b)), round = top > 2.4 && uSunAt.z > 0.0 ? smoothstep(0.0, 0.25, uSunAt.z) * exp(-2.6 * dot(toSun, toSun)) : 0.0;
+  if (round > 0.0) c *= mix(vec3(1.0), (2.4 + pow(top - 2.4, 0.78)) / top * mix(vec3(1.0), vec3(1.04, 0.985, 0.90), smoothstep(2.4, 9.0, top)), round);
+  c = filmed(c);
   float a = grain(gl_FragCoord.xy + uSeed), b = grain(gl_FragCoord.xy + uSeed + 71.7);
   oOut = vec4(c + (a + b - 1.0) / 255.0, 1.0);
 }
@@ -259,7 +284,7 @@ export function createPost(renderer: WebGLRenderer): Post {
   const down = fill(DOWN, { uFrom: from, uTexel: texel, uFirst: { value: 0 }, uVeil: veil, uVeiled: veiled }), up = fill(UP, { uFrom: from, uWith: withIt, uTexel: texel });
   const lens = createLens(), ahead = new Vector3();
   const show = fill(SHOW, { uPicture: { value: target.texture }, uGlow: { value: wide[0].texture }, uTexel: { value: [1, 1] }, uGlowing: { value: 0.075 }, uSeed: { value: 0 }, uDepth: { value: target.depthTexture as Texture }, uNearFar: { value: [0.4, 40000] }, uVeil: veil, uVeilDepth: veilDepth, uVeiled: veiled,
-    uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
+    uFilm: { value: filmTable() }, uLens: { value: lens.texture }, uSunAt: { value: new Vector4() }, uSunTint: { value: new Color() }, uUp: { value: new Vector3() }, uMood: { value: new Vector4() }, uTall: { value: 1 }, uRaise: { value: raise ?? new Vector3() } }, {}, SHOW_ONCE);
 
   const post: Post = {
     get target() { return target; },

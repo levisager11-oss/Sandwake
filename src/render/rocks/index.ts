@@ -26,7 +26,7 @@ const SEEN = { cliff: FAR, needle: 8200, table: 12000 } as const, WRECK = 5200, 
 const BUDGET = 2;
 /** What the levels of quality mean: quads are at least this far away, in their own widths; triangles in
  * all; and how far off the small parts of a wreck are drawn (m). */
-const FINE = [50, 66, 84, 104] as const, MOST = [62e3, 86e3, 112e3, 136e3] as const, WHOLE = [650, 1000, 1500, 1900] as const;
+const FINE = [46, 56, 66, 84] as const, MOST = [62e3, 86e3, 112e3, 136e3] as const, WHOLE = [650, 1000, 1500, 1900] as const;
 
 interface Site { island: Island; key: string; stands: Stand[]; hulk: Hulk | null }
 
