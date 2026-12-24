@@ -3,6 +3,7 @@
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from "three";
 import { height } from "../../world/dunes";
 import { drifted } from "../../world/rocks";
+import { BEFORE_GLSL, OVER_GLSL, overUniforms, REGAINED_GLSL } from "../over";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { RUST, STONE } from "../rocks/skins";
 import { TAU, type Kit } from "./kit";
@@ -85,6 +86,10 @@ const VERTEX = PLACE_GLSL + /* glsl */`
 uniform vec3 uEye; uniform float uNight;
 in vec3 aAt; in vec4 aMore; in vec2 aKind;
 out vec3 vPos, vNormal; out vec4 vOn; flat out float vKind; out float vRim;
+#ifdef OVER
+${BEFORE_GLSL}
+out vec2 vSeen; // how far away, and how much of it the storm leaves
+#endif
 void main() {
   vKind = aKind.x; vOn = aMore; vRim = aKind.y; vNormal = vec3(0.0, 1.0, 0.0);
   vec3 p = uAt.xyz + turned(aAt);
@@ -106,6 +111,9 @@ void main() {
     p += side * aMore.x * max(0.35 + h * 0.055, d * 0.0015); vPos = p; vOn.y = h;
   } else vPos = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+#ifdef OVER
+  vSeen = vec2(gl_Position.w, unveiled(p));
+#endif
 }
 `;
 const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`
@@ -113,6 +121,13 @@ precision highp sampler2DArray;
 uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uNight, uCold; uniform int uLevel;
 in vec3 vPos, vNormal; in vec4 vOn; flat in float vKind; in float vRim;
 out vec4 oColour;
+#ifdef OVER
+${OVER_GLSL}${REGAINED_GLSL}
+in vec2 vSeen;
+#define DONE(c) regained(c, vSeen.x, 1.0, vSeen.y)
+#else
+#define DONE(c) c
+#endif
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist; float murk = exp(-0.6 * stormMurk(-V, dist)); vec3 t = left(vPos, dist) * murk;
   if (vKind < 2.5) {
@@ -133,7 +148,7 @@ void main() {
     // Near by a faint haze round the lamp, from afar a star.
     float f = pow(max(0.0, 1.0 - r), 3.0) * 0.20 + smoothstep(0.32, 0.0, r) * mix(0.10, 1.2, smoothstep(150.0, 900.0, vRim));
     oColour = vec4(uLit.rgb * f * vOn.z * slow * mix(0.05, 1.15, uNight) * mix(t, vec3(1.0), 0.3 * murk) * uAt.w, 0.0);
-    return;
+    oColour = DONE(oColour); return;
   }
   vec3 light; float a;
   if (vKind < 4.5) {
@@ -150,10 +165,12 @@ void main() {
   }
   a *= murk * uAt.w;
   oColour = vec4((light * t / max(murk, 0.01) * stormShade(vPos, uEye) + stormAir(airLight(-V), vPos, uEye, uLamp, uSky0) * (1.0 - t / max(murk, 0.01))) * a, a);
+  oColour = DONE(oColour);
 }
 `;
 
-/** `early`: for what lies in the caves. It is drawn right after the houses, before the lids and the rock. */
-export function softMaterial(shared: Record<string, IUniform>, own: Record<string, IUniform>, early: boolean): ShaderMaterial {
-  return new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...shared, ...own }, side: 2, transparent: !early, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+/** `early`: for what lies in the caves. It is drawn right after the houses, before the lids and the rock.
+ * `over`: smoke, sand and stars once more, for what the storm's veil would hide of them (see over.ts). */
+export function softMaterial(shared: Record<string, IUniform>, own: Record<string, IUniform>, early: boolean, over = false): ShaderMaterial {
+  return new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: over ? { ...shared, ...own, ...overUniforms } : { ...shared, ...own }, defines: over ? { OVER: 1 } : {}, side: 2, transparent: !early, depthWrite: false, depthTest: !over, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
 }

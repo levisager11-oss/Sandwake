@@ -23,7 +23,7 @@ changed with a word.
 - **Eight hours, eight places**, chosen by hand, never one of the last three. One is by moonlight. The
   flights begin across the light: into the sun every dune showed only its flat dark side.
 - **The first flight ever** begins at 15:12 and lands three minutes later at Varrak, a warm haven, when
-  the lamps are lit. It carries letters, a light load: nobody should learn flying with a heavy one.
+  the lamps are being lit. It carries letters, a light load: nobody should learn flying with a heavy one.
 - **The storm sets out when you take the stick**, not when you press Fly. It keeps an even pace during a
   leg; from the third leg on it is about 3 % faster each time (34 m/s at first, at most 44).
 - **Simulated pilots** land in 39 of 40 first legs and reach 2 to 12 havens in a whole journey.
@@ -35,7 +35,7 @@ changed with a word.
   rock counts once. A normal landing feels as before. The stall was examined and left alone.
 - **On the last metres** it raises its wings, spreads its tail and brakes with a few beats. This is only
   to see and hear.
-- **Wing trails:** fine arcs from the wingtips in hard turns.
+- **Wing trails:** fine arcs from the wingtips, only in hard turns and when pulling out of a dive.
 
 ## The journey (step 3)
 
@@ -70,6 +70,11 @@ changed with a word.
 
 ## Checked by a second pair of eyes
 
+- Thirteen defects of the picture were found and fixed. The most visible: after a crash the new flight began
+  in the light of the old hour; everything leapt when the sun hands over to the moon; the low moon turned
+  the sand green; smoke and flames ended where the storm stood behind them.
+- Left as they are: an arch throws a filled shadow, the blown sand beside some tables has a crease, and
+  crest smoke is lost before the storm.
 - Twenty defects in the flow of the game were found and fixed. The worst: after waiting on the title the
   storm could stand before you, the first goal could jump 16 km away, and music probably never played on
   an iPhone.

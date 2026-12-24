@@ -95,7 +95,7 @@ const int SKIMS = ${SKIMS}, LAST = ${LAST}; // the smallest copy of a texture, a
 uniform sampler2DArray uSlopes, uLight;
 uniform sampler2D uRipples, uVeil, uCrust, uShade;
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
-uniform float uNight;
+uniform float uNight, uDirect;
 uniform vec2 uUp[RINGS];      // where a ring's texture sits in that of the next one
 uniform float uPoint[RINGS], uBlend, uSunSlope, uSunSoft, uTime, uFar;
 uniform vec2 uWind, uTile[9];
@@ -254,7 +254,7 @@ void main() {
   tone += ((0.25 - r2.z) * 0.24 + (0.25 - r1.z) * 0.10 + (0.25 - r3.z) * 0.55 * fade.z + streak * 0.10) * calm;
   // With the sun behind one's back the dunes hide their shadows. There one tells them apart by their
   // sand alone, so there it differs more, as it does to the eye.
-  float back = max(dot(uLamp, V), 0.0), behind = back * back * smoothstep(0.05, 0.25, uLamp.y);
+  float back = max(dot(uLamp, V), 0.0), behind = back * back * smoothstep(0.05, 0.25, uLamp.y) * uDirect;
   tone = 0.36 + (tone - 0.36) * (1.0 + 1.0 * behind) + 0.17 * behind;
   vec3 sand = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(tone, 0.0, 1.0));
   sand = mix(sand, vec3(0.65, 0.555, 0.435), slip * 0.55);
@@ -299,7 +299,7 @@ void main() {
 
   vec3 open = uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ;
   // Shade is not grey: the sunlit sand all round throws its colour into it.
-  vec3 colour = sand * mix(vec3(1.10, 0.995, 0.885), vec3(1.0), max(sunny, uNight)) * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + mix(0.55, 0.16, uNight) * (1.0 - N.y) + 0.03 - 0.02 * uNight));
+  vec3 colour = sand * mix(vec3(1.10, 0.995, 0.885), vec3(1.0), max(sunny * uDirect, uNight)) * (uSunLight * sunny * rough + max(open, 0.0) * mix(vec3(0.474, 0.494, 0.526), vec3(0.500, 0.496, 0.500), bare) * s.sky + uBounce * (hollow * 0.20 + mix(0.55, 0.16, uNight) * (1.0 - N.y) + 0.03 - 0.02 * uNight));
   colour += uSunLight * sunny * sheen * vec3(1.0, 0.96, 0.90) * 0.5;
 
   // Glitter: here and there a grain that happens to stand right. The nearer, the more of them.

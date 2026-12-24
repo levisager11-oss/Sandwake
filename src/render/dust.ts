@@ -6,7 +6,7 @@ import {
 } from "three";
 import type { World } from "../core/types";
 import type { Flight } from "../flight/flight";
-import { columnsNear } from "../world/air";
+import { columnsNear, type Column } from "../world/air";
 import { height, WIND, WIND_SPEED } from "../world/dunes";
 import type { Light, Stage } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
@@ -18,10 +18,11 @@ const BOX = 70;
 const LIT = /* glsl */ `
 uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim;
 // Dust glows when the sun is behind it and stays the colour of the sand otherwise.
-vec3 dustLight(vec3 toEye) {
+// sunny: how much of the direct light arrives where it hangs.
+vec3 dustLight(vec3 toEye, float sunny) {
   float c = dot(-toEye, uSunDir);
   float ahead = 0.2 / pow(max(1.36 - 1.2 * c, 0.05), 1.5) + 0.62;
-  return vec3(0.9, 0.79, 0.66) * (uSun * ahead * 0.32 * uDim.x + (uSky * 0.45 + uBounce * 0.45) * uDim.y);
+  return vec3(0.9, 0.79, 0.66) * (uSun * ahead * 0.32 * uDim.x * sunny + (uSky * 0.45 + uBounce * 0.45) * uDim.y);
 }`;
 const OUT = /* glsl */ `
 #include <tonemapping_fragment>
@@ -29,7 +30,7 @@ const OUT = /* glsl */ `
 
 const premultiplied = { transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
-interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number }
+interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number }
 
 export interface Dust {
   /** What is solid (the birds), and what floats before everything (see over.ts). */
@@ -38,7 +39,7 @@ export interface Dust {
   amount: number;
   /** A cloud where something hit the sand; `hard` is the speed into it (m/s). */
   burst(x: number, y: number, z: number, hard: number): void;
-  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number } }, t: number, dt: number): void;
+  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number }; lit(x: number, y: number, z: number): number }, t: number, dt: number): void;
   dispose(): void;
 }
 
@@ -61,8 +62,8 @@ export function createDust(light: Light): Dust {
   const puffMat = new ShaderMaterial({
     ...premultiplied, uniforms: lit,
     vertexShader: /* glsl */ `
-      attribute vec4 aPlace, aLook; // place and size; density, turn, height above the sand, seed
-      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar; varying vec3 vEye, vSun;
+      attribute vec4 aPlace, aLook; // place and size; density, turn, height above the sand, seed (and in whole numbers, 0 to 15, how sunny)
+      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny; varying vec3 vEye, vSun;
       uniform vec3 uSunDir;
       ${BEFORE_GLSL}
       void main() {
@@ -74,11 +75,11 @@ export function createDust(light: Light): Dust {
         // Fade into the sand instead of being cut off by it.
         vUp = aLook.z + dot(vec3(viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2]), vec3(mat2(c, s, -s, c) * position.xy * aPlace.w, 0.0));
         vRound = mat2(c, s, -s, c) * position.xy; vSun = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
-        vAt = position.xy; vFar = -mv.z; vDense = aLook.x * smoothstep(2.0, 11.0, vFar) * unveiled(p); vSeed = aLook.w;
+        vAt = position.xy; vFar = -mv.z; vDense = aLook.x * smoothstep(2.0, 11.0, vFar) * unveiled(p); vSeed = fract(aLook.w); vSunny = floor(aLook.w) / 15.0;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar; varying vec3 vEye, vSun;
+      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny; varying vec3 vEye, vSun;
       ${LIT} ${OVER_GLSL}
       float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vSeed * 57.0) * 4371.5); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -92,7 +93,7 @@ export function createDust(light: Light): Dust {
         // Shaded like a small cloud: bright towards the sun, darker away from it.
         vec3 n3 = vec3(vRound, sqrt(max(0.0, 1.0 - min(1.0, dot(vRound, vRound)))));
         float side = 0.72 + 0.42 * dot(normalize(n3 + 0.001), vSun) + 0.5 * (cloud - 0.5);
-        gl_FragColor = vec4(film(dustLight(vEye) * max(0.35, side + 0.2)) * a, a);
+        gl_FragColor = vec4(film(dustLight(vEye, vSunny) * max(0.35, side + 0.2)) * a, a);
       }`,
   });
   const puffMesh = new Mesh(puffGeo, puffMat);
@@ -101,7 +102,7 @@ export function createDust(light: Light): Dust {
 
   const add = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, dense: number, ground: number): void => {
     if (puffs.length >= Math.round(PUFFS * dust.amount)) return;
-    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() });
+    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() * 0.999, sunny });
   };
 
   // --- Grains rushing past -------------------------------------------------------------------
@@ -113,7 +114,7 @@ export function createDust(light: Light): Dust {
   }
   grainGeo.setAttribute("position", new BufferAttribute(base, 3));
   grainGeo.setAttribute("aEnd", new BufferAttribute(end, 2));
-  const grain = { ...lit, uEye: { value: new Vector3() }, uWay: { value: new Vector3() }, uDense: { value: 0 } };
+  const grain = { ...lit, uEye: { value: new Vector3() }, uWay: { value: new Vector3() }, uDense: { value: 0 }, uSunny: { value: 1 } };
   const grainMat = new ShaderMaterial({
     ...premultiplied, uniforms: grain,
     vertexShader: /* glsl */ `
@@ -127,9 +128,9 @@ export function createDust(light: Light): Dust {
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); vFar = gl_Position.w;
       }`,
     fragmentShader: /* glsl */ `
-      uniform float uDense; varying float vA, vFar; varying vec3 vEye;
+      uniform float uDense, uSunny; varying float vA, vFar; varying vec3 vEye;
       ${LIT} ${OVER_GLSL}
-      void main() { float a = vA * uDense * free(vFar, 0.4); gl_FragColor = vec4(film(dustLight(vEye) * 1.25) * a, a); }`,
+      void main() { float a = vA * uDense * free(vFar, 0.4); gl_FragColor = vec4(film(dustLight(vEye, uSunny) * 1.25) * a, a); }`,
   });
   const grains = new LineSegments(grainGeo, grainMat);
   grains.frustumCulled = false; grains.renderOrder = 7;
@@ -141,12 +142,12 @@ export function createDust(light: Light): Dust {
   const aSeed = new Float32Array(PER_COLUMN * COLUMNS * 4), aFoot = new InstancedBufferAttribute(new Float32Array(PER_COLUMN * COLUMNS * 4), 4);
   for (let i = 0; i < PER_COLUMN * COLUMNS; i++) aSeed.set([rnd(), rnd(), rnd(), Math.floor(i / PER_COLUMN)], i * 4);
   colGeo.setAttribute("aSeed", new InstancedBufferAttribute(aSeed, 4)); colGeo.setAttribute("aFoot", aFoot);
-  const col = { ...lit, uT: { value: 0 }, uLean: { value: new Vector3(WIND.x * 0.16, 1, WIND.z * 0.16) } };
+  const col = { ...lit, uT: { value: 0 }, uThere: { value: new Float32Array(COLUMNS) }, uLean: { value: new Vector3(WIND.x * 0.16, 1, WIND.z * 0.16) } };
   const colMat = new ShaderMaterial({
     ...premultiplied, uniforms: col,
     vertexShader: /* glsl */ `
       attribute vec4 aSeed, aFoot; // foot of the column and its radius
-      uniform float uT; uniform vec3 uLean; varying vec2 vAt; varying float vA, vFar; varying vec3 vEye;
+      uniform float uT, uThere[${COLUMNS}]; uniform vec3 uLean; varying vec2 vAt; varying float vA, vFar; varying vec3 vEye;
       ${BEFORE_GLSL}
       void main() {
         float up = fract(aSeed.x + uT * (0.018 + 0.012 * aSeed.y));
@@ -160,13 +161,13 @@ export function createDust(light: Light): Dust {
         vAt = position.xy; vEye = normalize(cameraPosition - p);
         float far = length(mv.xyz);
         // Thick enough to see from far away, gone when you are inside it.
-        vA = 0.075 * smoothstep(0.0, 0.12, up) * smoothstep(1.0, 0.35, up) * exp(-far / 2600.0) * smoothstep(30.0, 220.0, far) * step(0.5, aFoot.w) * unveiled(p); vFar = -mv.z;
+        vA = 0.075 * smoothstep(0.0, 0.12, up) * smoothstep(1.0, 0.35, up) * exp(-far / 2600.0) * smoothstep(30.0, 220.0, far) * uThere[int(aSeed.w + 0.5)] * unveiled(p); vFar = -mv.z;
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt; varying float vA, vFar; varying vec3 vEye;
       ${LIT} ${OVER_GLSL}
-      void main() { float a = vA * pow(max(0.0, 1.0 - dot(vAt, vAt)), 1.6) * free(vFar, 26.0); if (a < 0.003) discard; gl_FragColor = vec4(film(dustLight(vEye)) * a, a); }`,
+      void main() { float a = vA * pow(max(0.0, 1.0 - dot(vAt, vAt)), 1.6) * free(vFar, 26.0); if (a < 0.003) discard; gl_FragColor = vec4(film(dustLight(vEye, 1.0)) * a, a); }`,
   });
   const colMesh = new Mesh(colGeo, colMat);
   colMesh.frustumCulled = false; colMesh.renderOrder = 5;
@@ -187,7 +188,7 @@ export function createDust(light: Light): Dust {
   const birdMat = new ShaderMaterial({
     side: DoubleSide, uniforms: col,
     vertexShader: /* glsl */ `
-      attribute vec4 aSeed, aFoot; uniform float uT; uniform vec3 uLean; varying float vFar, vShade;
+      attribute vec4 aSeed, aFoot; uniform float uT, uThere[${COLUMNS}]; uniform vec3 uLean; varying float vFar, vShade;
       void main() {
         float y = 70.0 + 190.0 * aSeed.x + 12.0 * sin(uT * 0.11 + aSeed.y * 40.0);
         float r = aFoot.w * (0.3 + 0.4 * aSeed.z);
@@ -201,7 +202,7 @@ export function createDust(light: Light): Dust {
         p.xy = mat2(cos(b), sin(b), -sin(b), cos(b)) * p.xy;
         vec2 out2 = vec2(cos(a), sin(a)), fwd = vec2(-sin(a), cos(a));
         vec3 q = vec3(-out2.x * p.x - fwd.x * p.z, p.y, -out2.y * p.x - fwd.y * p.z);
-        vec3 at = aFoot.xyz + uLean * y + vec3(out2.x * r, 0.0, out2.y * r) + q * step(0.5, aFoot.w);
+        vec3 at = aFoot.xyz + uLean * y + vec3(out2.x * r, 0.0, out2.y * r) + q * uThere[int(aSeed.w + 0.5)];
         vec4 mv = viewMatrix * vec4(at, 1.0);
         vFar = length(mv.xyz); vShade = 0.6 + 0.4 * w;
         gl_Position = projectionMatrix * mv;
@@ -216,9 +217,15 @@ export function createDust(light: Light): Dust {
   const birds = new Mesh(birdGeo, birdMat);
   birds.frustumCulled = false;
   group.add(birds); throwaway.push(birdGeo, birdMat);
-  let looked = -1, shown: { x: number; y: number; z: number; r: number }[] = [];
+  // Each column keeps its place among the three while it is shown: one that is let go of thins out, and
+  // only then the next one takes its place and thickens. Otherwise they would jump.
+  let looked = -1, lastX = Infinity, lastZ = 0, wanted: Column[] = [];
+  const shown: { of: Column | null; y: number; stays: boolean }[] = Array.from({ length: COLUMNS }, () => ({ of: null, y: 0, stays: false })), there = col.uThere.value;
+  const has = (list: readonly Column[], c: Column): boolean => list.some((o) => o.x === c.x && o.z === c.z);
 
   let owed = 0;
+  // How sunny it is where dust is thrown up: in the shade of a dune or a cliff a bright cloud would look like paint.
+  let sunny = 1, turn = 0;
   const tip = new Vector3();
 
   const dust: Dust = {
@@ -226,15 +233,25 @@ export function createDust(light: Light): Dust {
 
     burst(x, y, z, hard) {
       const n = Math.round(Math.min(60, 8 + hard * 3.2) * dust.amount);
+      // High up on a wall of rock there is less of it, and it is darker than sand: or a white ball would hang there.
+      const wall = y - height(x, z) > 6, was = sunny, thick = wall ? 0.6 : 1;
+      if (wall) sunny *= 0.6;
       for (let i = 0; i < n; i++) {
         const a = rnd() * 6.283, v = (0.35 + rnd()) * Math.min(11, 2 + hard * 0.6);
-        add(x + Math.cos(a) * 1.5, y - 2.4 + rnd(), z + Math.sin(a) * 1.5, Math.cos(a) * v, (0.4 + rnd()) * Math.min(8, 1 + hard * 0.4), Math.sin(a) * v, 1.1 + rnd() * 1.6, 2.6 + rnd() * 2.6, 1.1 + rnd() * 1.8, 0.3 + 0.25 * rnd(), y - 2.9);
+        add(x + Math.cos(a) * 1.5, y - 2.4 + rnd(), z + Math.sin(a) * 1.5, Math.cos(a) * v, (0.4 + rnd()) * Math.min(8, 1 + hard * 0.4), Math.sin(a) * v, 1.1 + rnd() * 1.6, 2.6 + rnd() * 2.6, 1.1 + rnd() * 1.8, (0.3 + 0.25 * rnd()) * thick, y - 2.9);
       }
+      sunny = was;
     },
 
     update(f, tips, world, stage, t, dt) {
       const { origin, camera } = stage;
       lit.uDim.value.set(stage.dim.sun, stage.dim.sky);
+      if (turn++ % 2 === 0) {
+        // Low down it is the sand below that counts, higher up the aircraft itself.
+        const now = stage.lit(f.x, f.above < 17 ? f.y - f.above + 1 : f.y, f.z);
+        sunny = Math.hypot(f.x - lastX, f.z - lastZ) > 60 ? now : sunny + (now - sunny) * (1 - Math.exp(-dt / 0.06));
+        grain.uSunny.value = sunny;
+      }
       // The wings press the air down: close to the sand it comes up in clouds behind them.
       const nigh = Math.max(0, 1 - f.above / 17), close = nigh * nigh * (3 - 2 * nigh), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {
@@ -261,6 +278,8 @@ export function createDust(light: Light): Dust {
         }
       } else owed = 0;
 
+      // What hangs where the last flight ended does not belong to the next one.
+      if (Math.hypot(f.x - lastX, f.z - lastZ) > 60) puffs.length = 0;
       let n = 0;
       for (let i = 0; i < puffs.length; i++) {
         const p = puffs[i];
@@ -277,7 +296,7 @@ export function createDust(light: Light): Dust {
       for (let i = 0; i < n; i++) {
         const p = puffs[i], k = p.age / p.life;
         aPlace.setXYZW(i, p.x - origin.x, p.y, p.z - origin.z, p.size);
-        aLook.setXYZW(i, p.dense * Math.min(1, k * 14) * (1 - k) * (1 - k * 0.4), (p.seed - 0.5) * (6 + k * 1.5), p.y - p.ground, p.seed);
+        aLook.setXYZW(i, p.dense * Math.min(1, k * 14) * (1 - k) * (1 - k * 0.4), (p.seed - 0.5) * (6 + k * 1.5), p.y - p.ground, p.seed + Math.round(p.sunny * 15));
       }
       puffGeo.instanceCount = n; puffMesh.visible = n > 0;
       aPlace.needsUpdate = aLook.needsUpdate = true;
@@ -292,14 +311,29 @@ export function createDust(light: Light): Dust {
 
       // The nearest columns; looked up twice a second.
       col.uT.value = t % 3600;
-      if (t - looked > 0.5 || t < looked) {
+      // (After a leap to another place there is nothing to thin out.)
+      const leapt = Math.hypot(f.x - lastX, f.z - lastZ) > 300;
+      lastX = f.x; lastZ = f.z;
+      if (leapt) for (const o of shown) { o.of = null; o.stays = false; }
+      if (leapt || t - looked > 0.5 || t < looked) {
         looked = t;
-        shown = columnsNear(f.x, f.z, 3200).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, COLUMNS).map((c) => ({ x: c.x, y: world.ground(c.x, c.z), z: c.z, r: c.r }));
+        wanted = columnsNear(f.x, f.z, 3200).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)).slice(0, COLUMNS);
+        for (const o of shown) o.stays = o.of !== null && has(wanted, o.of);
       }
       for (let k = 0; k < COLUMNS; k++) {
-        const c = shown[k];
-        for (let i = 0; i < PER_COLUMN; i++) if (c) aFoot.setXYZW(k * PER_COLUMN + i, c.x - origin.x, c.y, c.z - origin.z, c.r); else aFoot.setXYZW(k * PER_COLUMN + i, 0, -9999, 0, 0);
-        for (let i = 0; i < BIRDS; i++) if (c) bFoot.setXYZW(k * BIRDS + i, c.x - origin.x, c.y, c.z - origin.z, c.r); else bFoot.setXYZW(k * BIRDS + i, 0, -9999, 0, 0);
+        const o = shown[k];
+        there[k] = leapt ? 0 : Math.min(1, Math.max(0, there[k] + (o.stays ? dt : -dt) / 2.5));
+        if (o.stays || there[k] > 0 || !o.of && !wanted.length) continue;
+        o.of = null;
+        const next = wanted.find((c) => !shown.some((q) => q.of && q.of.x === c.x && q.of.z === c.z)) ?? null;
+        if (!next) { wanted = []; continue; } // (nothing more until the next look)
+        o.of = next; o.y = world.ground(next.x, next.z); o.stays = true;
+        if (leapt) there[k] = 1;
+      }
+      for (let k = 0; k < COLUMNS; k++) {
+        const c = shown[k].of, y = shown[k].y;
+        for (let i = 0; i < PER_COLUMN; i++) if (c) aFoot.setXYZW(k * PER_COLUMN + i, c.x - origin.x, y, c.z - origin.z, c.r); else aFoot.setXYZW(k * PER_COLUMN + i, 0, -9999, 0, 0);
+        for (let i = 0; i < BIRDS; i++) if (c) bFoot.setXYZW(k * BIRDS + i, c.x - origin.x, y, c.z - origin.z, c.r); else bFoot.setXYZW(k * BIRDS + i, 0, -9999, 0, 0);
       }
       aFoot.needsUpdate = bFoot.needsUpdate = true;
     },

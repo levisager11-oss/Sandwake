@@ -58,12 +58,14 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
       front.update(storm, x, z, t);
       const high = top(front.across, t);
       air.set(heading.x, heading.z, near, high);
+      // (In the dusk, when neither sun nor moon shines, there is no shadow either.)
+      const direct = (uniforms.uDirect?.value as number | undefined) ?? 1;
       // Over a good way to both sides: a small bulge right here says little about the next hundred metres.
       stormUniforms.uStormSlope.value.set(
         (before(storm, x + e, y, z, t) - before(storm, x - e, y, z, t)) / (2 * e), (before(storm, x, y + e, z, t) - near) / e * 0.6,
         (before(storm, x, y, z + e, t) - before(storm, x, y, z - e, t)) / (2 * e),
         // By moonlight one has to see where one flies, even in the shadow of the wall.
-        0.02 + 0.33 * (uniforms.uNight.value as number));
+        1 + (0.02 + 0.33 * (uniforms.uNight.value as number) - 1) * direct);
 
       // Lightning: a little behind the front, somewhere in the part of it one can see.
       lightning(t, flash);
@@ -82,7 +84,7 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
 
       const lamp = uniforms.uLamp.value as Vector3;
       const facing = -(lamp.x * heading.x + lamp.z * heading.z);
-      own.uShaded.value = 0.92 * (1 - sunLeft(Math.max(near * 0.4, 0), y, high, facing, lamp.y));
+      own.uShaded.value = 0.92 * direct * (1 - sunLeft(Math.max(near * 0.4, 0), y, high, facing, lamp.y));
       gloom = 1 - skyLeft(near); sun = Math.max(stormUniforms.uStormSlope.value.w, sunLeft(near, y, high, facing, lamp.y));
     },
     setLevel(l) { veil.setLevel(l); race.setLevel(l); },

@@ -10,6 +10,7 @@ import { Kit, mix, POINTS, smooth } from "./kit";
 import { createPeople } from "./people";
 import { plan } from "./plan";
 import { BUILT, LID, portalMaterial } from "./portal";
+import { regain } from "../over";
 import { survey, type Site } from "./site";
 import { Soft, softMaterial } from "./soft";
 import { casterMaterial, solidMaterial } from "./solid";
@@ -53,6 +54,8 @@ interface Slot {
   solid: Mesh<BufferGeometry, ShaderMaterial>; holes: Mesh<BufferGeometry, ShaderMaterial>;
   /** Stars in the caves, and everything soft outside. They share their points. */
   inner: Mesh<BufferGeometry, ShaderMaterial>; outer: Mesh<BufferGeometry, ShaderMaterial>; innerShape: BufferGeometry;
+  /** Smoke and stars once more, where the storm stands behind them (see over.ts). */
+  again: Mesh<BufferGeometry, ShaderMaterial>;
   rocks: BufferGeometry | null; own: Record<string, IUniform>;
   shown: number; far: number; cast: number;
   /** Built behind the loading screen: there at once. */
@@ -83,13 +86,18 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
     g.setDrawRange(0, 0); h.setDrawRange(0, 0);
     const solid = new Mesh(g, solidMaterial(shared, own)), holes = new Mesh(h, portalMaterial(shared, own));
-    const soft = new Soft(), innerShape = new BufferGeometry();
-    for (const name of ["aAt", "aMore", "aKind"]) innerShape.setAttribute(name, soft.geometry.getAttribute(name));
-    innerShape.setIndex(soft.geometry.index); innerShape.setDrawRange(0, 0);
+    // (Three ways to draw parts of the same points.)
+    const soft = new Soft(), innerShape = new BufferGeometry(), looseShape = new BufferGeometry();
+    for (const shape of [innerShape, looseShape]) {
+      for (const name of ["aAt", "aMore", "aKind"]) shape.setAttribute(name, soft.geometry.getAttribute(name));
+      shape.setIndex(soft.geometry.index); shape.setDrawRange(0, 0);
+    }
+    const again = new Mesh(looseShape, softMaterial(shared, own, false, true));
+    again.frustumCulled = false; again.matrixAutoUpdate = false; again.visible = false; again.renderOrder = 1.6; regain(again);
     const inner = new Mesh(innerShape, softMaterial(shared, own, true)), outer = new Mesh(soft.geometry, softMaterial(shared, own, false));
     solid.renderOrder = BUILT; inner.renderOrder = (BUILT + LID) / 2; holes.renderOrder = LID; outer.renderOrder = 1.6;
     for (const m of [holes, solid, inner, outer]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; group.add(m); }
-    return { haven: null, site: null, kit, soft, work: null, built: false, sent: 0, solid, holes, inner, outer, innerShape, rocks: null, own, shown: 0, far: 1e9, cast: 0, now: false };
+    return { haven: null, site: null, kit, soft, work: null, built: false, sent: 0, solid, holes, inner, outer, innerShape, again, rocks: null, own, shown: 0, far: 1e9, cast: 0, now: false };
   };
   const slots = [slot(), slot()];
   people.mesh.renderOrder = BUILT + 0.1; group.add(people.mesh);
@@ -126,7 +134,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       if (cast.of && cast.of === s.site) cast.follow(null, s.site!);
       if (host === s) host = null;
       s.haven = h; s.built = false; s.sent = 0; s.shown = 0; s.cast = 0; s.now = false; s.site = null; s.rocks?.dispose(); s.rocks = null; s.work = raise(s, h);
-      s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = false;
+      s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
     }
   }
   /** Goes on building until a time (ms). True when nothing is left to do. */
@@ -164,7 +172,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       // The nearer one, and the other one if it is in sight at all.
       let nearest: Slot | null = null;
       for (const s of slots) {
-        s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = false;
+        s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
         s.far = s.site && s.built ? Math.hypot(s.site.x - x, s.site.z - z) : 1e9;
         if (s.far < SEEN && (!nearest || s.far < nearest.far)) nearest = s;
       }
@@ -181,8 +189,8 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         (s.own.uLit.value as Vector4).set(cold ? mix(1.0, 0.76, night) : 1.0, cold ? 0.92 : 0.47, cold ? mix(0.80, 1.0, night) : 0.165, mix(warm ? 0.8 : 0.5, 2.7, night));
         // From afar neither small things nor shadows, and of the farther one not even its caves.
         const corners = kit.big + (s.far < SMALL[level] ? kit.small : 0), from = s.far < SMALL[level] * 1.6 ? soft.inner : soft.loose, whole = s === nearest;
-        s.solid.geometry.setDrawRange(0, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from);
-        s.holes.visible = whole && kit.holeCorners > 0; s.inner.visible = whole && soft.inner > 0; s.outer.visible = soft.corners > from;
+        s.solid.geometry.setDrawRange(0, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from); s.again.geometry.setDrawRange(soft.loose, soft.corners - soft.loose);
+        s.holes.visible = whole && kit.holeCorners > 0; s.inner.visible = whole && soft.inner > 0; s.outer.visible = soft.corners > from; s.again.visible = soft.corners > soft.loose;
         numbers.triangles += (corners + (s.holes.visible ? kit.holeCorners : 0) + (s.inner.visible ? soft.inner : 0) + soft.corners - from) / 3;
         numbers.calls += 1 + (s.holes.visible ? 1 : 0) + (s.inner.visible ? 1 : 0) + (s.outer.visible ? 1 : 0);
       }
@@ -210,6 +218,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
           cast.uniforms.uDune.value = duneShade(site.x, site.z, L);
         } else cast.follow(site, origin);
       } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
+      else cast.follow(nearest.site, origin); // too far for new ones, but the scene's zero point moves on
       numbers.build = performance.now() - began;
       numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
@@ -229,13 +238,13 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     },
     facing: (h) => faces.get(h)?.face ?? h.wall, across: (h) => faces.get(h)?.far ?? 110,
     dispose() {
-      for (const s of slots) { s.solid.geometry.dispose(); s.solid.material.dispose(); s.holes.geometry.dispose(); s.holes.material.dispose(); s.soft.geometry.dispose(); s.innerShape.dispose(); s.inner.material.dispose(); s.outer.material.dispose(); s.rocks?.dispose(); }
+      for (const s of slots) { s.solid.geometry.dispose(); s.solid.material.dispose(); s.holes.geometry.dispose(); s.holes.material.dispose(); s.soft.geometry.dispose(); s.innerShape.dispose(); s.again.geometry.dispose(); s.again.material.dispose(); s.again.removeFromParent(); s.inner.material.dispose(); s.outer.material.dispose(); s.rocks?.dispose(); }
       cast.dispose(); caster.dispose(); people.dispose(); skins?.dispose(); group.removeFromParent();
     },
   };
   /** Looks at the camera just before the picture is drawn. */
   people.mesh.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); };
-  for (const s of slots) s.holes.onBeforeRender = s.inner.onBeforeRender = s.outer.onBeforeRender = s.solid.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); };
+  for (const s of slots) s.holes.onBeforeRender = s.inner.onBeforeRender = s.outer.onBeforeRender = s.again.onBeforeRender = s.solid.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); };
   model.setLevel(level);
   return model;
 }

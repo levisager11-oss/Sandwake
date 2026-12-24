@@ -175,7 +175,8 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     }
     clockTurn++;
   }
-  let clockTurn = 0;
+  let clockTurn = 0, again = 0;
+  const lamp = new Vector3();
   const shownStands: Stand[] = [];
 
   const m = new Matrix4();
@@ -224,13 +225,19 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
       build(began + BUDGET);
       // The dunes' shadows move slowly: a few rocks a picture are enough.
       let n = 0;
+      // (When the hour has jumped they all want to know again, and soon.)
+      const L = uniforms.uLamp.value as Vector3;
+      if (L.dot(lamp) < 0.99) again = 24;
+      lamp.copy(L);
+      const all = again === 24;
       const count = goals.length + sites.size;
       turn = (turn + 1) % Math.max(1, count);
-      for (const g of goals) if (n++ === turn) g.shade = shade(g.rock);
-      for (const s of sites.values()) if (n++ === turn) for (const one of s.stands) one.shade = shade(one.rock);
+      for (const g of goals) if (n++ === turn || all) g.shade = shade(g.rock);
+      for (const s of sites.values()) if (n++ === turn || all) for (const one of s.stands) one.shade = shade(one.rock);
       shownStands.length = 0;
       for (const s of sites.values()) for (const one of s.stands) if (one.ready && far(one.rock) < 9000) shownStands.push(one);
-      veil(3);
+      veil(again > 0 ? 12 : 3);
+      if (again > 0) again--;
       // The nearest wreck throws its shadow.
       let cast: Hulk | null = null, least = CASTS;
       for (const s of sites.values()) if (s.hulk && far(s.island) < least) { cast = s.hulk; least = far(s.island); }

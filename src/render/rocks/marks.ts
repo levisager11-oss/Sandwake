@@ -3,6 +3,7 @@
 import { AddEquation, BufferGeometry, CustomBlending, Float32BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform, type Texture } from "three";
 import { WIND } from "../../world/dunes";
 import { rand2 } from "../../world/noise";
+import { BEFORE_GLSL, OVER_GLSL, overUniforms, regain, REGAINED_GLSL } from "../over";
 import { LIT_GLSL } from "./lit.glsl";
 import { STONE as ROCK } from "./skins";
 
@@ -118,6 +119,10 @@ out vec3 vPos;
 out vec2 vOn;
 flat out float vPart;
 flat out float vStrong;
+#ifdef OVER
+${BEFORE_GLSL}
+out vec2 vSeen; // how far away, and how much of it the storm leaves
+#endif
 vec3 line(float h) { float a = h / ${HIGH}.0; return vec3(uWindTo.x, 0.0, uWindTo.y) * (230.0 * a * a + 36.0 * a) + vec3(uWindTo.y, 0.0, -uWindTo.x) * (sin(h * 0.021 - uTime * 0.09) * 7.0 * a + sin(h * 0.057 - uTime * 0.21) * 1.6 * min(1.0, h / 30.0)) + vec3(0.0, h, 0.0); }
 void main() {
   vPart = position.z; vStrong = mod(aTable.w, 10.0);
@@ -136,9 +141,19 @@ void main() {
     vOn = position.xy;
   }
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+#ifdef OVER
+  vSeen = vec2(gl_Position.w, unveiled(vPos));
+#endif
 }
 `;
 const AIR_FRAGMENT = LIT_GLSL + /* glsl */`
+#ifdef OVER
+${OVER_GLSL}${REGAINED_GLSL}
+in vec2 vSeen;
+#define DONE(c) regained(c, vSeen.x, 1.0, vSeen.y)
+#else
+#define DONE(c) c
+#endif
 ${CLOUD}
 uniform float uTime, uGlow, uNight;
 in vec3 vPos;
@@ -170,15 +185,17 @@ void main() {
     float y = vOn.y * 0.5 + 0.5, n = cloud(vec2(vOn.x * 0.10 + 0.3, y * 0.13 - uTime * 0.42)), r = abs(vOn.x + (n - 0.5) * 1.3 * y);
     float f = smoothstep(0.62 * (1.0 - y) + 0.05, 0.0, r) * smoothstep(0.0, 0.15, y) * smoothstep(1.0, 0.45, y + (n - 0.5) * 0.7);
     light = mix(vec3(1.0, 0.28, 0.05), vec3(1.0, 0.72, 0.32), f) * f * uGlow * 5.0; a = 0.0;
-    oColour = vec4(light * t * vStrong, 0.0); return;
+    oColour = DONE(vec4(light * t * vStrong, 0.0)); return;
   } else {
     // Its light in the dusty air, swelling and sinking slowly: a star one can fly towards.
     float r = length(vOn), slow = 0.72 + 0.28 * sin(uTime * 0.8);
     float f = pow(max(0.0, 1.0 - r), 3.0) * 0.22 + smoothstep(0.13, 0.0, r) * 1.1;
-    oColour = vec4(vec3(1.0, 0.52, 0.22) * f * uGlow * slow * mix(0.12, 1.0, uNight) * mix(t, vec3(1.0), 0.3) * vStrong, 0.0); return;
+    oColour = vec4(vec3(1.0, 0.52, 0.22) * f * uGlow * slow * mix(0.12, 1.0, uNight) * mix(t, vec3(1.0), 0.3) * vStrong, 0.0);
+    oColour = DONE(oColour); return;
   }
   a *= murk;
   oColour = vec4((light * t / max(murk, 0.01) * stormShade(vPos, uEye) + stormAir(airLight(-V), vPos, uEye, uLamp, uSky0) * (1.0 - t / max(murk, 0.01))) * a, a);
+  oColour = DONE(oColour);
 }
 `;
 
@@ -203,20 +220,23 @@ export function createMarks(skins: Texture, shared: Record<string, IUniform>): M
   const airShape = new InstancedBufferGeometry();
   airShape.setAttribute("position", new Float32BufferAttribute(at, 3)); airShape.setIndex(index); airShape.setAttribute("aTable", list);
   const solid = new Mesh(solidShape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: FIT_VERTEX, fragmentShader: FIT_FRAGMENT, uniforms, side: 2 }));
-  const air = new Mesh(airShape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: AIR_VERTEX, fragmentShader: AIR_FRAGMENT, uniforms, side: 2, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
-  for (const m of [solid, air]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
-  solid.renderOrder = -1; air.renderOrder = 3;
+  const floating = (over: boolean): Mesh<InstancedBufferGeometry, ShaderMaterial> => new Mesh(airShape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: AIR_VERTEX, fragmentShader: AIR_FRAGMENT, uniforms: over ? { ...uniforms, ...overUniforms } : uniforms, defines: over ? { OVER: 1 } : {}, side: 2, transparent: true, depthWrite: false, depthTest: !over, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
+  // Once in the scene, and once more over the picture for what the storm's veil would hide of it.
+  const air = floating(false), again = floating(true);
+  regain(again);
+  for (const m of [solid, air, again]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
+  solid.renderOrder = -1; air.renderOrder = again.renderOrder = 3;
   const self: Marks = {
     solid, air, places, triangles: 0,
     show(count, t) {
       const n = Math.min(MOST, count);
       solidShape.instanceCount = airShape.instanceCount = n;
-      solid.visible = air.visible = n > 0;
+      solid.visible = air.visible = again.visible = n > 0;
       uTime.value = t % 3600;
       list.needsUpdate = n > 0;
       self.triangles = n * (fit.index!.count + index.length) / 3;
     },
-    dispose() { fit.dispose(); solidShape.dispose(); airShape.dispose(); solid.material.dispose(); air.material.dispose(); },
+    dispose() { fit.dispose(); solidShape.dispose(); airShape.dispose(); solid.material.dispose(); air.material.dispose(); again.material.dispose(); again.removeFromParent(); },
   };
   return self;
 }

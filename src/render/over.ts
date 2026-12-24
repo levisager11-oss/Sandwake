@@ -1,12 +1,12 @@
 // What floats thinly in the air (dust, grains, torn air behind the wings) is drawn over the finished
 // picture: it writes no depth, so the storm's veil would otherwise lie on it as if it were far away.
 // It looks up itself what stands before it, and so it also never cuts the sand with a hard line.
-import { Scene, Vector2, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
+import { Group, Scene, Vector2, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import { FILM_GLSL } from "./post";
 import { STORM_AIR_GLSL, stormUniforms } from "./storm";
 
 /** One set for all that is drawn this way. */
-export const overUniforms = { ...stormUniforms, uDepth: { value: null as Texture | null }, uOver: { value: new Vector2(1, 1) }, uNearFar: { value: new Vector2(0.4, 40000) } };
+export const overUniforms = { ...stormUniforms, uDepth: { value: null as Texture | null }, uOver: { value: new Vector2(1, 1) }, uNearFar: { value: new Vector2(0.4, 40000) }, uStormVeil: { value: null as Texture | null } };
 
 /** For the vertex shader: how much of a place is still seen through the storm, 0 to 1. */
 export const BEFORE_GLSL = STORM_AIR_GLSL + /* glsl */`
@@ -26,13 +26,35 @@ float free(float z, float soft) {
 }
 `;
 
-export interface Over { scene: Scene; draw(renderer: WebGLRenderer, camera: PerspectiveCamera, depth: Texture): void }
+/**
+ * For smoke, flames and lamps, which are drawn in the scene itself because there they shine: where the storm
+ * stands behind them, its veil hides them too. `regained` is what it has taken of them, to be laid over the
+ * finished picture once more. c: the colour as it was drawn in the scene, already multiplied with its alpha
+ * (0 for what only adds light); z, soft: as in `free`; seen: `unveiled` of the place. Needs OVER_GLSL.
+ */
+export const REGAINED_GLSL = /* glsl */`
+uniform sampler2D uStormVeil;
+vec4 regained(vec4 c, float z, float soft, float seen) {
+  float hid = (1.0 - texture2D(uStormVeil, gl_FragCoord.xy * uOver).a) * free(z, soft) * seen;
+  if (hid < 0.004) discard;
+  if (c.a > 0.0) return vec4(film(c.rgb / c.a) * c.a, c.a) * hid;
+  vec3 light = film(c.rgb);
+  return vec4(light, max(light.r, max(light.g, light.b))) * hid;
+}
+`;
+const beforeStorm = new Group();
+/** Takes up a mesh that draws what is `regained`. It is drawn only while the storm is in the picture. */
+export function regain(mesh: Object3D): void { beforeStorm.add(mesh); }
+
+export interface Over { scene: Scene; /** `veil`: the storm's, while it is in the picture. */ draw(renderer: WebGLRenderer, camera: PerspectiveCamera, depth: Texture, veil: Texture | null): void }
 
 export function createOver(): Over {
   const scene = new Scene(), size = new Vector2();
+  scene.add(beforeStorm);
   return {
     scene,
-    draw(renderer, camera, depth) {
+    draw(renderer, camera, depth, veil) {
+      beforeStorm.visible = veil !== null; overUniforms.uStormVeil.value = veil;
       if (!scene.children.some((c) => c.visible)) return;
       renderer.getDrawingBufferSize(size);
       overUniforms.uDepth.value = depth; overUniforms.uOver.value.set(1 / size.x, 1 / size.y); overUniforms.uNearFar.value.set(camera.near, camera.far);

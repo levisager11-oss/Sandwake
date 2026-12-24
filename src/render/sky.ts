@@ -159,8 +159,9 @@ vec3 airLight(vec3 d) { return airColour(d) * (uExposure / ${SCALE}.0) * uBalanc
 
 export interface Sky {
   table: DataTexture;
-  /** Moves the sun and works on the next sky (all of it at once with `all`). True if the one shown changed. */
-  update(sun: Vector3, all?: boolean): boolean;
+  /** Moves the sun and works on the next sky (all of it at once with `all`, in a few pictures
+   * after a leap if `hurried`). True if the one shown changed. */
+  update(sun: Vector3, all?: boolean, hurried?: boolean): boolean;
   /** Sunlight at the ground (red, green, blue; 1 is what arrives above the air). */
   sun: number[];
   /** The sun has jumped, and its new sky is not ready yet: go on with the old one. */
@@ -232,7 +233,7 @@ export function createSky(): Sky {
   const sky: Sky = {
     through: (y, o) => sunlight(0.03, y, o),
     table, sun: [1, 1, 1], round: new Float32Array(12),
-    update(sun, all = false) {
+    update(sun, all = false, hurried = false) {
       if (all) { used.copy(sun); left = TABLE_H; jump = false; done = false; }
       else {
         const far = used.angleTo(sun);
@@ -249,7 +250,7 @@ export function createSky(): Sky {
       let changed = false;
       if (left > 0) {
         if (left === TABLE_H) scatterMany(used.y);
-        for (let k = all ? TABLE_H : jump ? HURRY : ROWS; k > 0 && left > 0; k--) line(TABLE_H - left--);
+        for (let k = all ? TABLE_H : jump ? (hurried ? HURRY * 4 : HURRY) : ROWS; k > 0 && left > 0; k--) line(TABLE_H - left--);
         done = left <= 0;
       }
       if (faded < 1) { faded = Math.min(1, faded + ROWS / TABLE_H); changed = true; }

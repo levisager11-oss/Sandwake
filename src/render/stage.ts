@@ -122,7 +122,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   setLevel();
 
   const origin = { x: 0, z: 0 };
-  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0;
+  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
   const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], slim: slimUniforms.uStep.value.x > 0, plain: 0 };
   let plain: 0 | 1 | 2 = 0;
 
@@ -183,12 +183,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       const p = camera.position, x = p.x + origin.x, z = p.z + origin.z;
-      lighting.update(stage.time);
-      const jumped = Math.hypot(x - lastX, z - lastZ) > 1500;
-      lastX = x; lastZ = z;
+      // After a crash the next flight begins at another hour, while the picture is covered: light and
+      // shadows must have changed over before it can be seen again. (New light read with the shadows of the
+      // old one shows saw teeth along the crests.)
+      const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
+      if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
+      lighting.update(stage.time, hurry > 0);
+      lastX = x; lastZ = z; lastHour = stage.time;
       if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
       if (jumped) ground.restart();
-      const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb);
+      const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb, hurry > 0);
       numbers.strips = ground.follow(x, z, aiming ? 2 : 3);
       numbers.complete = ground.map.rings.every((r) => !r.empty);
       lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun);
@@ -205,7 +209,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
       post.show(frame++, camera, hung, lighting.light, stage.mood);
-      over.draw(renderer, camera, post.target.depthTexture!);
+      over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
       numbers.triangles = sand.triangles;
       numbers.work = performance.now() - began;

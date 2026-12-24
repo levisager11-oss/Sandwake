@@ -168,8 +168,9 @@ export interface Ground {
   finest: number;
   follow(eyeX: number, eyeZ: number, most: number): number;
   /** The light comes from this direction now: its angle in the ground's plane, how steeply one looks
-   * up to it, and how that changes with the angle. True while still at work. */
-  aim(angle: number, rise: number, climb: number): boolean;
+   * up to it, and how that changes with the angle. `hurried`: the picture is covered, so all of it at
+   * once. True while still at work. */
+  aim(angle: number, rise: number, climb: number, hurried?: boolean): boolean;
   /** What throws shadows besides the dunes. */
   blockers: Blockers;
   /** The blockers have changed: their shadows fade in and out with the next look at the light. */
@@ -301,7 +302,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
       // Sand blown up against rock is part of the ground.
       for (const [x, z, r] of blockers.heaped()) round(x, z, r, (s) => { prepare(s, relief); drawInto(renderer, relief, reliefPass, s.ring); });
     },
-    aim(angle, rise, climb) {
+    aim(angle, rise, climb, hurried = false) {
       const past = (a: number, b: number): number => { const d = (a - b) % (2 * Math.PI); return d > Math.PI ? d - 2 * Math.PI : d < -Math.PI ? d + 2 * Math.PI : d; };
       const off = past(angle, angles[newer]);
       if (!aimed) {
@@ -313,6 +314,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
         aimed = true; job = -1; ground.blend = newer;
         return false;
       }
+      if (hurried && job >= 0 && Math.abs(off) > 4 * SUN_STEP) { angles[newer] = angle; rises[newer] = rise; blockers.turn(newer, angle); job = 0; }
       const settled = Math.abs(ground.blend - newer) < 1e-3;
       if (job < 0 && (settled || Math.abs(off) > 4 * SUN_STEP) && (stale || Math.abs(off) > 0.02 * SUN_STEP)) {
         // The light has reached the newer horizon. The older one is not seen now: aim it ahead. If
@@ -327,14 +329,16 @@ export function createGround(renderer: WebGLRenderer): Ground {
         newer = older; job = 0;
       }
       if (job >= 0 && job < RINGS * SLICES) {
-        const i = Math.floor(job / SLICES), h = POINTS / SLICES;
-        if (!map.rings[i].empty) horizon(newer, { ring: i, x: 0, z: (job % SLICES) * h, w: POINTS, h });
-        if (++job < RINGS * SLICES) return true;
+        for (let n = hurried ? RINGS : 1; n > 0 && job < RINGS * SLICES; n--, job++) {
+          const i = Math.floor(job / SLICES), h = POINTS / SLICES;
+          if (!map.rings[i].empty) horizon(newer, { ring: i, x: 0, z: (job % SLICES) * h, w: POINTS, h });
+        }
+        if (job < RINGS * SLICES) return true;
         job = -1;
       }
       const older = 1 - newer, span = past(angles[newer], angles[older]);
       const want = Math.abs(span) < 1e-6 ? 1 : Math.min(1, Math.max(0, past(angle, angles[older]) / span));
-      const share = newer === 1 ? want : 1 - want, most = Math.abs(span) > 2 * SUN_STEP ? 0.05 : 0.02;
+      const share = newer === 1 ? want : 1 - want, most = hurried ? 1 : Math.abs(span) > 2 * SUN_STEP ? 0.05 : 0.02;
       ground.blend += Math.max(-most, Math.min(most, share - ground.blend));
       return false;
     },

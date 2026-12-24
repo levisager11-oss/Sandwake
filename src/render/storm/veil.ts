@@ -24,7 +24,7 @@ uniform sampler2D uDepth;
 uniform vec2 uSize, uNearFar; uniform vec3 uRayX, uRayY, uRayZ; // the view's directions in the storm's space
 uniform vec3 uFrom, uLampAt, uSunLight, uSky0, uSkyY; // the eye there; the light
 uniform vec4 uWay; // heading (x, z), and the direction along the wall
-uniform float uShaded, uShift, uPixel, uNight, uMost;
+uniform float uShaded, uShift, uPixel, uNight, uDirect, uMost;
 uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uFine, uNearly, uRacing;
 uniform vec4 uFlash; // where lightning glows in the cloud, and how much
 layout(location = 0) out vec4 oLight;
@@ -53,6 +53,9 @@ vec3 shine(vec3 q, Wall w, vec3 d, float s, float full, float deep, float c0, fl
     l = q + vec3(0.0, 62.0, 28.0);
     up = (full * 20.0 + 80.0 * mass(l, w, before(l, w), lod + 0.5, e, f, n)) * ${THICK.toFixed(5)};
   }
+  // (Not from one place to the next: from inside that would be a dark curtain with a straight edge.)
+  float sunk = smoothstep(75.0, 130.0, deep);
+  a = mix(a, 14.5, sunk); up = mix(up, 3.3, sunk);
   // Before the wall lies its shadow, if the sun stands behind it.
   if (into > 0.0) a += 8.0 * (1.0 - smoothstep(0.45, 1.25, (q.y + max(s, 0.0) * uLampAt.y / into) / w.e.w)) * smoothstep(-20.0, 70.0, s);
   // Once scattered it keeps its direction and its paleness; the more often, the redder it gets.
@@ -62,12 +65,12 @@ vec3 shine(vec3 q, Wall w, vec3 d, float s, float full, float deep, float c0, fl
   // The open sky from above and from before the wall. Into the clefts little of any light gets.
   float low = mix(0.36, 1.0, smoothstep(0.0, 0.55, high)), in_ = max(deep, 0.0), cleft = mix(0.34, 1.12, stand);
   // The great folds: whole bodies of the wall turn to the light or away from it.
-  float fold = smoothstep(-0.25, 0.95, dot(facing(q, w), normalize(uLampAt + vec3(0.0, 0.45, 0.30))));
+  float fold = smoothstep(-0.25, 0.95, dot(facing(q, w), normalize(uLampAt * uDirect + vec3(0.0, 0.45, 0.30))));
   vec3 open = uSky0 + uSkyY * 0.5;
   vec3 sky = open * (vec3(0.76, 0.54, 0.36) * 0.46 * exp(-up * 0.8) + vec3(0.53, 0.31, 0.18) * 0.40 * exp(-up * 0.18) * exp(-in_ / 160.0));
   // Heavier the closer it is, most of all at its foot and where the sun shines on it. Close by one sees
   // only the lowest of it, and what tells its height is that it grows lighter the higher one looks.
-  float near = uClose * (1.0 - uRacing), lit = exp(-a * 0.36), body = mix(0.72, 1.28, fold) * mix(0.55 + 0.10 * near, 1.25 + 0.25 * near, stand), tall = 1.0 + near * 1.3 * smoothstep(-0.15, 0.60, d.y);
+  float near = uClose * (1.0 - uRacing), lit = exp(-a * 0.36) * uDirect, body = mix(0.72, 1.28, fold) * mix(0.55 + 0.10 * near, 1.25 + 0.25 * near, stand), tall = 1.0 + near * 1.3 * smoothstep(-0.15, 0.60, d.y);
   vec3 all = uSunLight * sun * mix(0.72, 1.0, low) * mix(1.0, cleft, 0.8) * mix(1.0, mix(0.50, 0.80, smoothstep(-0.10, 0.60, d.y)), near) + sky * cleft * mix(1.0, mix(0.80, 0.95, smoothstep(0.05, 0.7, high)), uClose) * tall * mix(vec3(1.0), vec3(0.96, 0.82, 0.66), near);
   all *= mix(0.75, 1.0, low) * mix(low, 1.0, 0.35) * mix(0.55, 1.30, fold);
   // A little light gets everywhere, most of it from the way out, which is where the storm is heading.

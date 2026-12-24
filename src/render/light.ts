@@ -116,7 +116,8 @@ export interface Lighting {
   rise: number;
   /** How the slope changes with the angle. */
   climb: number;
-  update(hour: number): void;
+  /** `hurried`: the picture is covered for a moment and another hour is wanted, soon. */
+  update(hour: number, hurried?: boolean): void;
   /** Turns the lamp and its shadow to the caster. `origin` belongs to the scene. */
   follow(caster: Object3D | null, origin: { x: number; z: number }, blockers: Blockers, dt: number, dim?: number): void;
   /** Share of the lamp's light (0 to 1) that reaches a place in the world past dunes and rocks. */
@@ -129,11 +130,11 @@ export interface Lighting {
 
 export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting {
   const sky = createSky();
-  const light: Light = { dir: new Vector3(0, 1, 0), sun: new Color(), sky: new Color(), bounce: new Color() };
+  const light: Light = { dir: new Vector3(0, 1, 0), sun: new Color(), sky: new Color(), bounce: new Color(), direct: 1 };
   const v = (): Vector3 => new Vector3();
   const sunDir = new Vector3(0, 1, 0), pale = v(), red = v(), ahead = v(), byMoon = [0, 0, 0];
   const uniforms: Record<string, IUniform> = {
-    uAir: { value: sky.table }, uSun: { value: sunDir }, uLamp: { value: light.dir }, uMoon: { value: pale }, uRed: { value: red }, uMoonAir: { value: v() }, uNight: { value: 0 }, uDrift: { value: 0 }, uTurn: { value: new Matrix3() }, uSunLight: { value: light.sun }, uBounce: { value: light.bounce },
+    uAir: { value: sky.table }, uSun: { value: sunDir }, uLamp: { value: light.dir }, uMoon: { value: pale }, uRed: { value: red }, uMoonAir: { value: v() }, uNight: { value: 0 }, uDirect: { value: 1 }, uDrift: { value: 0 }, uTurn: { value: new Matrix3() }, uSunLight: { value: light.sun }, uBounce: { value: light.bounce },
     uSky0: { value: v() }, uSkyX: { value: v() }, uSkyY: { value: v() }, uSkyZ: { value: v() },
     uSunSlope: { value: 0 }, uSunSoft: { value: 0.005 }, uExposure: { value: 1 }, uBalance: { value: new Vector3(1, 1, 1) },
     uShade: { value: null }, uShadeX: { value: [0, 0, 0, 0] }, uShadeY: { value: [0, 0, 0, 0] }, uShadeOn: { value: 0 },
@@ -178,9 +179,9 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
 
   const lighting: Lighting = {
     light, sky, uniforms, lamp, angle: 0, rise: 0, climb: 0,
-    update(hour) {
+    update(hour, hurried = false) {
       const waited = sky.waiting;
-      sky.update(sunAt(hour, sunDir), stale);
+      sky.update(sunAt(hour, sunDir), stale, hurried);
       // After a jump all light waits for the new sky, and then changes in one go. The sky is that of
       // the hour first asked for, even if the hour has moved on since.
       if (sky.waiting) { if (!waited) asked = hour; hour = shown; } else { if (waited) hour = asked; shown = hour; }
@@ -220,7 +221,12 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       // by night because eyes that have grown used to the dark make out what lies in it.
       const noon = ease(0.12, 0.5, sunDir.y), open = 1 + 0.40 * noon + 0.50 * dark, cold = 0.08 * dark;
       light.sun.setRGB(direct[0] * k(0) * (1 + 0.035 * noon), direct[1] * k(1), direct[2] * k(2) * (1 - 0.06 * noon));
+      // Blue moonlight that has come through a lot of air would turn green. The low moon is pale instead.
+      if (night) light.sun.g = Math.min(light.sun.g, Math.sqrt(light.sun.r * light.sun.b));
       light.sky.setRGB(up[0] * k(0) * open * (1 - cold), up[1] * k(1) * open, up[2] * k(2) * open * (1 + cold));
+      // Between day and night the light leaps from the sun to the moon. Neither shines then, but shade, haze
+      // and cloud also ask where it stands: that must have ebbed away before, or they would leap with it.
+      light.direct = uniforms.uDirect.value = ease(0, 0.12, (light.sun.r + light.sun.g + light.sun.b) / Math.max(1e-6, light.sky.r + light.sky.g + light.sky.b));
       const lit = (c: number): number => SAND[c] * (direct[c] * Math.max(0, light.dir.y) + up[c]) * k(c);
       light.bounce.setRGB(lit(0), lit(1), lit(2));
       const glow = strong * 0.045;

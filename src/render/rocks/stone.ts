@@ -65,7 +65,7 @@ const FRAGMENT = LIT_GLSL + OTHERS_GLSL + /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uSkin, uWindow, uSkins;
 uniform int uLevel;
-uniform float uNight;
+uniform float uNight, uDirect;
 in vec3 vPos;
 in vec4 vAt;
 in vec3 vRel;
@@ -166,6 +166,8 @@ void main() {
   float crack = mix(1.0, pits, 0.85 * (1.0 - sandy));
   open *= crack * vRel.z * (0.62 + 0.38 * smoothstep(-1.0, 9.0, vAt.w));
 
+  // Sand on it is warmed in the shade by the sand all round, as the ground itself is, or it would lie there grey.
+  colour *= mix(vec3(1.0), vec3(1.09, 1.02, 0.95), max(sandy, dusty) * (1.0 - max(sunny * uDirect, uNight)) * (head ? 0.0 : 1.0));
   colour *= uSunLight * sunny * rough(N, V) * mix(1.0, crack, 0.6) + around(N, open) * (1.0 + 0.9 * uNight); // at night eyes get used to the dark: rock keeps its form
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }

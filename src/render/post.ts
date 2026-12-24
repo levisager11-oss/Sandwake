@@ -12,7 +12,7 @@ out vec4 oOut;
 vec3 read(vec2 p) {
   vec3 c = min(textureLod(uFrom, p, 0.0).rgb, 40.0);
   if (uFirst > 0.0) {
-    if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = min(c, vec3(1.6 / max(1.0 - v.a, 0.01))) * v.a + v.rgb; }
+    if (uVeiled > 0.0) { vec4 v = textureLod(uVeil, p, 0.0); c = c * min(1.0, 1.6 / (max(1.0 - v.a, 0.01) * max(max(c.r, max(c.g, c.b)), 1e-4))) * v.a + v.rgb; }
     // Only what is far brighter than sunlit sand glows.
     float b = max(c.r, max(c.g, c.b));
     c *= smoothstep(1.3, 3.2, b) / (1.0 + b * 0.06);
@@ -106,16 +106,23 @@ float real(float z) { return z < 1.0 ? 40000.0 : z; }
 float away(vec2 p) { return real(metres(textureLod(uDepth, p, 0.0).r)); }
 // A colour of the scene with a veil before it. The sun's own disc is so bright that a white dot of it
 // would be left in the thickest dust, where only its glow gets through.
-vec3 under(vec3 c, vec4 v) { return min(c, vec3(1.6 / max(1.0 - v.a, 0.01))) * v.a + v.rgb; }
+// (All three colours are held back alike, or a red evening sky would turn grey and green behind it.)
+vec3 under(vec3 c, vec4 v) { return c * min(1.0, 1.6 / (max(1.0 - v.a, 0.01) * max(max(c.r, max(c.g, c.b)), 1e-4))) * v.a + v.rgb; }
 // The veil before the scene's colour c. A pixel on the edge of a wing holds some of the wing and some
 // of what is behind it: the two are told apart, or the bright sky would shine round it before the cloud.
 vec3 behind(vec3 c, vec2 p, float z) {
   vec4 v = veil(p, z);
-  if (v.a > 0.997 && textureLod(uVeil, p, 0.0).a > 0.997) return c;
+  // (Along the outline of things the veil itself, so much coarser, may not know of the bright sky in this pixel.)
+  bool rim = textureLod(uVeilDepth, p, 0.0).w > 0.05;
+  if (!rim && v.a > 0.997 && textureLod(uVeil, p, 0.0).a > 0.997) return c;
   vec2 e = 1.0 / vec2(textureSize(uPicture, 0)), dn = vec2(0.0), df = vec2(0.0);
   float zn = 1e6, zf = 0.0;
-  for (int i = 0; i < 4; i++) {
-    vec2 d = i < 2 ? vec2(float(i * 2 - 1) * e.x, 0.0) : vec2(0.0, float(i * 2 - 5) * e.y);
+  for (int i = 0; i < 8; i++) {
+    // Where an outline is nearly level or upright, the pixel beside this one may count as the same thing and yet
+    // both hold some sky: left alone it would shine as a white dot. So there it looks one farther.
+    if (i == 4 && (!rim || max(zf, z) > 1.25 * min(zn, z))) break;
+    int k = i & 3;
+    vec2 d = (k < 2 ? vec2(float(k * 2 - 1) * e.x, 0.0) : vec2(0.0, float(k * 2 - 5) * e.y)) * (i < 4 ? 1.0 : 2.0);
     float n = away(p + d);
     if (n < zn) { zn = n; dn = d; }
     if (n > zf) { zf = n; df = d; }
@@ -133,10 +140,27 @@ vec3 behind(vec3 c, vec2 p, float z) {
     vec4 near = veil(pn, zn), far = veil(pf, zf);
     if (abs(near.a - far.a) > 0.04) {
       vec3 a = scene(pn), b = scene(pf), d = a - b;
-      // The thread itself is what is left when half of what lies behind it is taken away.
-      if (thin) return under(max(c - 0.5 * b, 0.0), vec4(near.rgb * 0.5, near.a)) + 0.5 * under(b, far);
-      // Where both look alike nobody can tell: then it is half of each.
-      float same = 0.01 * dot(a + b, a + b) + 1e-6, share = clamp((dot(c - b, d) + 0.5 * same) / (dot(d, d) + same), 0.0, 1.0);
+      // The thread itself is what is left when half of what lies behind it is taken away, or more: a tip of
+      // rock may fill only a corner of the pixel, and the sky before the sun is so bright that the rest
+      // of it would stay as a white dot.
+      if (thin) {
+        vec3 q = c / max(b, 1e-4);
+        float sky = mix(0.5, clamp(min(q.r, min(q.g, q.b)), 0.5, 1.0), smoothstep(0.6, 1.6, max(b.r, max(b.g, b.b))));
+        return under(max(c - sky * b, 0.0), vec4(near.rgb * (1.0 - sky), near.a)) + sky * under(b, far);
+      }
+      // Along a level outline the pixels beside this one are mixed with the sky just as it is. What the near
+      // thing really looks like is then seen two pixels away, on the side where it differs most from the sky.
+      // (Near the sun that is twenty times as bright as white: a tenth of it in a pixel is a white dot.)
+      float differs = dot(d, d), bright = max(b.r, max(b.g, b.b));
+      if (bright > 3.0 || differs < 0.35 * dot(b, b)) for (int k = 0; k < 4; k++) {
+        vec2 q = p + 2.0 * (k < 2 ? vec2(float(k * 2 - 1) * e.x, 0.0) : vec2(0.0, float(k * 2 - 5) * e.y));
+        if (away(q) * 1.25 > zf) continue;
+        vec3 s = scene(q);
+        float m = dot(s - b, s - b);
+        if (m > differs) { differs = m; a = s; d = a - b; }
+      }
+      // Where both look alike nobody can tell: then it is half of each, but hardly anything is as bright as such a sky.
+      float same = 0.01 * dot(a + b, a + b) + 1e-6, share = clamp((dot(c - b, d) + (0.5 - 0.5 * smoothstep(1.0, 2.5, bright)) * same) / (dot(d, d) + same), 0.0, 1.0);
       return mix(under(b, far), under(a, near), share);
     }
   }
@@ -262,7 +286,7 @@ export function createPost(renderer: WebGLRenderer): Post {
       const u = show.uniforms;
       u.uNearFar.value[0] = camera.near; u.uNearFar.value[1] = camera.far;
       lens.render(renderer, target.texture, target.depthTexture!, hung?.active ? hung.texture : null, camera, light.dir);
-      u.uSunAt.value.set(lens.at[0], lens.at[1], lens.strength, camera.aspect); u.uSunTint.value = light.sun;
+      u.uSunAt.value.set(lens.at[0], lens.at[1], lens.strength * light.direct, camera.aspect); u.uSunTint.value = light.sun;
       u.uUp.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
       u.uMood.value.set(mood.rush, mood.heat, mood.dust, mood.time % 1000); u.uTall.value = Math.tan(camera.fov * Math.PI / 360);
       let last = target;

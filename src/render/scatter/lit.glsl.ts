@@ -42,15 +42,15 @@ vec4 onGround(vec3 p) {
 export const LIT_GLSL = HAZE_GLSL + STORM_AIR_GLSL + /* glsl */`
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
 uniform sampler2D uVeil;
-uniform float uFar;
+uniform float uFar, uDirect;
 vec3 around(vec3 n) { return max(uSky0 + n.x * uSkyX + n.y * uSkyY + n.z * uSkyZ, 0.0) * vec3(0.484, 0.495, 0.515); }
 // sun, sky: what reaches the place; low: how close to the ground, where less sky and more sand is seen.
 // In the shade sand is warmed by the sand all round; a heap of it must not stand out cold.
-vec3 warmed(vec3 sand, float sun) { return sand * mix(vec3(1.28, 1.06, 0.88), vec3(1.0), sun); }
+vec3 warmed(vec3 sand, float sun) { return sand * mix(vec3(1.28, 1.06, 0.88), vec3(1.0), sun * uDirect); }
 vec3 lit(vec3 colour, vec3 n, vec3 v, vec3 p, float sun, float sky, float low) {
   float nl = dot(n, uLamp), nv = clamp(dot(n, v), 0.02, 1.0), s = dot(uLamp, v) - nl * nv;
   float rough = max(nl, 0.0) * (0.76 + 0.36 * s / (s > 0.0 ? max(max(nl, nv), 0.05) : 1.0));
-  return colour * (uSunLight * sun * stormSun(p, uEye, uLamp) * rough + around(n) * sky * (1.0 - 0.55 * low) + uBounce * sun * (0.20 - 0.17 * n.y) * (0.4 + 0.6 * low));
+  return colour * (uSunLight * sun * stormSun(p, uEye, uLamp) * rough + around(n) * sky * (1.0 - 0.55 * low) + uBounce * sun * uDirect * (0.20 - 0.17 * n.y) * (0.4 + 0.6 * low));
 }
 vec3 through(vec3 colour, vec3 p, vec3 v, float dist) {
   vec3 t = clear(uEye.y, p.y, dist);

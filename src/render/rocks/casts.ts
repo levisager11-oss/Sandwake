@@ -1,7 +1,7 @@
 // The shadow of a wreck on the sand: thin lines that the ground's own shadows cannot know. Every beam
 // is followed along the light down to the sand, a few points a picture, and what comes out is laid
 // there as a soft dark band. Only the nearest wreck has one; it fades in as one comes closer.
-import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, InterleavedBuffer, InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform, type Vector3 } from "three";
+import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, InterleavedBuffer, InterleavedBufferAttribute, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector3, type IUniform } from "three";
 import { height } from "../../world/dunes";
 import { heapAt, moundOf, type Bone, type Wreck } from "../../world/rocks";
 import { LIT_GLSL } from "./lit.glsl";
@@ -54,6 +54,7 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
   const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 1.5; mesh.visible = false;
   let now: Wreck | null = null, points: Point[] = [], at = 0, whole = false, strong = 0, top = -1e4;
+  const from = new Vector3();
   /** Where each point falls, from the middle of the wreck. */
   const falls = new Float32Array(MOST * 4);
 
@@ -83,6 +84,9 @@ export function createCasts(shared: Record<string, IUniform>): Casts {
     mesh,
     update(w, far, origin, L, shade, dt) {
       if (w !== now) { now = w; if (w) take(w); }
+      // The light has leapt to another place in the sky: what lies there is no longer true.
+      if (L.dot(from) < 0.99) { at = 0; whole = false; strong = 0; }
+      from.copy(L);
       if (!w) { mesh.visible = false; return; }
       uFrom.value = [w.x - origin.x, w.y, w.z - origin.z];
       strong = Math.min(1, strong + (whole ? dt * 1.2 : 0));

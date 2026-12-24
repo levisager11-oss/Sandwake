@@ -19,6 +19,9 @@ export interface Light {
   sky: Color;
   /** Light coming back up from the sand, linear. */
   bounce: Color;
+  /** Whether sun or moon count at all beside the sky: 1 by day and by moonlight, 0 at the moment in the
+   * dusk when one takes over from the other. What hangs on where the light comes from fades with it. */
+  direct: number;
 }
 
 export interface Stage {
