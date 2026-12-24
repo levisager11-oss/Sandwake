@@ -54,7 +54,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   const asked = TESTING ? new URLSearchParams(location.search).get("quality") : null;
   let lost = false; // the browser has taken the picture away
-  const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : undefined, onLost(on) { lost = on; ui.lost(on); sound.pause(true); if (on) halt(); else { awake = 0; go(); } } });
+  const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : settings.quality >= 0 ? settings.quality as Quality : undefined, onLost(on) { lost = on; ui.lost(on); sound.pause(true); if (on) halt(); else { awake = 0; go(); } } });
   const heron = createHeron(), dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
   const havens = createHavens(stage.uniforms, { level: stage.numbers.quality, renderer: stage.renderer, skins: rocks.skins });
@@ -93,6 +93,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   apply();
   ui.onChange = apply;
+  ui.onQuality = (own) => { save(settings); stage.hold(own < 0 ? null : own as Quality); };
   ui.onOpen = () => { settings.hour = shownHour = Math.round(stage.time * 10) / 10; };
   const start = (): void => {
     sound.wake();
@@ -208,6 +209,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let width = 0, tall = 0;
   const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, haven: null, flying: false, landed: false, flash: 0, rock: 999, rockSide: 0 };
   let level = stage.numbers.quality;
+  ui.level(level);
   function frame(real: number, draw = true): void {
     const w = root.clientWidth, h = root.clientHeight;
     if (!w || !h) return;
@@ -248,6 +250,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     heron.group.rotation.set(seen.pitch + 0.02 * heave + 0.26 * seen.settle, -seen.heading, -seen.roll);
     heron.update(pose, seen.speed, seen.t, dt);
     if (stage.numbers.quality !== level) {
+      ui.level(stage.numbers.quality);
       rocks.setLevel(level = stage.numbers.quality);
       havens.setLevel(level);
       storm.setLevel(level);

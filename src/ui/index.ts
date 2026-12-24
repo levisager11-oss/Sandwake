@@ -26,6 +26,10 @@ export interface Ui {
   onOpen: () => void;
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
   onMeasure: (say: (text: string) => void) => Promise<string>;
+  /** The player has chosen a level of quality (-1: the game may choose). */
+  onQuality: (level: number) => void;
+  /** Shows which level the picture is drawn at now. */
+  level(now: number): void;
   readonly sheetOpen: boolean;
   start(): void;
   /** `advice`: a short line for this moment, shown once the first hints are done. */
@@ -75,16 +79,17 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   // --- Corner and sheet ------------------------------------------------------------------------
   const corner = el("div", "corner");
-  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag");
+  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag"), qualityBtn = el("button", "tag");
   if (TESTING) corner.append(tuneBtn);
-  corner.append(soundBtn);
+  corner.append(soundBtn, qualityBtn);
   const sheet = el("form", "sheet"); sheet.hidden = true;
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
   root.append(aim, stick, pull, marks, hint, title, corner, sheet, veil, note);
 
   let started = false, open = false, inked = false;
   const ui: Ui = {
-    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "",
+    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
+    level(now) { drawn = now; showQuality(); },
     get sheetOpen() { return open; },
     start() { started = true; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); },
     veil(v) { veil.style.opacity = String(v); },
@@ -99,6 +104,15 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const showSound = (): void => { soundBtn.textContent = s.sound ? T.soundOn : T.soundOff; };
   showSound();
   soundBtn.addEventListener("click", () => { s.sound = !s.sound; showSound(); soundBtn.blur(); ui.onChange(); });
+
+  // The level of quality: left to the game, or one of the player's own, best first.
+  let drawn = 1;
+  const word = el("span", "word", T.quality + " "), chosen = el("span", "");
+  qualityBtn.append(word, chosen);
+  const nameOf = (l: number): string => [T.level0, T.level1, T.level2, T.level3][l];
+  function showQuality(): void { chosen.textContent = s.quality < 0 ? T.auto + " · " + nameOf(drawn) : nameOf(s.quality); }
+  showQuality();
+  qualityBtn.addEventListener("click", () => { s.quality = s.quality < 0 ? 3 : s.quality - 1; showQuality(); qualityBtn.blur(); ui.onQuality(s.quality); });
 
   const setters: (() => void)[] = [];
   const slider = (label: string, lo: number, hi: number, step: number, get: () => number, set: (v: number) => void, show: (v: number) => string): void => {

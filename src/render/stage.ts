@@ -91,6 +91,8 @@ export type LandscapeStage = Stage & {
   /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
   lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
+  /** The player's own level: nothing is made coarser then, whatever happens. Null: the stage chooses again. */
+  hold(level: Quality | null): void;
   readonly probe: Probe;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
@@ -110,7 +112,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   scene.add(camera);
 
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
-  let level: Quality = options.quality ?? (touch ? 1 : 2);
+  let level: Quality = options.quality ?? (touch ? 1 : 2), held = options.quality !== undefined, best: Quality = level;
   /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
    * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
   const LEAST = touch ? 1.2 : 0.8;
@@ -185,10 +187,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
-      if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
+      if (options.pace !== false && probe.pace && touched && !held && !warming && real < 0.5) {
         const how = state();
         if (pacer.tick(real)) { fit(); told(how); }
-        if (options.quality === undefined && level > 0 && tooMuch(pacer)) {
+        if (level > 0 && tooMuch(pacer)) {
           const now = ratio() * pacer.scale;
           level = (level - 1) as Quality;
           setLevel();
@@ -251,6 +253,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       setLevel();
       pacer.restart(3);
       fit();
+    },
+    hold(own) {
+      held = own !== null;
+      stage.setQuality(own ?? best);
     },
     async warm(report = () => {}) {
       warming = true;
@@ -362,6 +368,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // Still too slow on the lowest level: begin with fewer pixels instead of finding out in flight.
     let step = 0;
     while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > most && ratio() * SCALES[step] > LEAST) step++;
+    best = level;
     pacer.restart(1.5, step);
     fit(); told("start");
     camera.quaternion.copy(ahead);

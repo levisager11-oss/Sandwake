@@ -10,8 +10,9 @@ import { CLOUD_GLSL, MEAN, THICK } from "./cloud.glsl";
 import { FAR } from "./front";
 import { SIDE, type Volume } from "./volume";
 
-/** What the levels mean: pixels of the picture for one of the veil (along a side), and looks along a ray. */
-export const LEVELS = [{ coarse: 5, steps: 30 }, { coarse: 4, steps: 38 }, { coarse: 4, steps: 46 }, { coarse: 3.5, steps: 52 }] as const;
+/** What the levels mean: pixels of the picture for one of the veil (along a side), looks along a ray, and how far
+ * apart they are (1: as far as can be without missing a billow). */
+export const LEVELS = [{ coarse: 5, steps: 30, stride: 1 }, { coarse: 4, steps: 38, stride: 1 }, { coarse: 3, steps: 60, stride: 0.8 }, { coarse: 2, steps: 84, stride: 0.62 }] as const;
 /** Things nearer than this (m) are left out: the cloud behind the aircraft stays known while it moves. */
 const NEAR = 42;
 /** Size of the block of noise as it is laid into the cloud for the great shapes, and for the frayed edges (m). */
@@ -25,7 +26,7 @@ uniform vec2 uSize, uNearFar; uniform vec3 uRayX, uRayY, uRayZ; // the view's di
 uniform vec3 uFrom, uLampAt, uSunLight, uSky0, uSkyY; // the eye there; the light
 uniform vec4 uWay; // heading (x, z), and the direction along the wall
 uniform float uShaded, uShift, uPixel, uNight, uDirect, uMost;
-uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uFine, uNearly, uRacing;
+uniform vec3 uTinyAt, uRaceAt; uniform int uSteps; uniform float uStride; uniform float uFine, uNearly, uRacing;
 uniform vec4 uFlash; // where lightning glows in the cloud, and how much
 layout(location = 0) out vec4 oLight;
 layout(location = 1) out vec4 oPlace;
@@ -104,7 +105,7 @@ void main() {
     vec3 q = uFrom + d * t;
     Wall c = wallAt(q);
     // Near by in small steps, and in longer ones the fewer are left: along the wall it is far to the end.
-    float u = float(i) / float(uSteps), hurry = 0.17 * u * u * u, s = before(q, c), r = reach(q.y, c), pace = max(5.0, t * (0.045 + hurry));
+    float u = float(i) / float(uSteps), hurry = 0.17 * u * u * u, s = before(q, c), r = reach(q.y, c), pace = max(5.0, t * (0.045 + hurry)) * uStride;
     if (s > r) {
       // Nothing here yet: on to where the first dust could be.
       t += max((s - r) / fastest, pace); within = false;
@@ -113,7 +114,7 @@ void main() {
     }
     if (!within) { within = true; t += pace * shift; q = uFrom + d * t; c = wallAt(q); s = before(q, c); }
     // In the dust itself never so long that its small billows are lost, however far away.
-    float bite = max(5.0, min(pace, 30.0 + t * (0.004 + hurry))) * (1.9 - 0.9 * T), wide = max(t * uPixel, bite * 0.22), lod = max(0.0, log2(wide / ${(BIG / SIDE).toFixed(3)})), k = freedom(q.y, c);
+    float bite = max(5.0 * uStride, min(pace, (30.0 + t * (0.004 + hurry)) * uStride)) * (1.9 - 0.9 * T), wide = max(t * uPixel, bite * 0.22), lod = max(0.0, log2(wide / ${(BIG / SIDE).toFixed(3)})), k = freedom(q.y, c);
     float deep, soft; vec4 n;
     float full = mass(q, c, s, lod, deep, soft, n);
     // Low dust runs ahead of the wall and hides where it meets the sand.
@@ -258,9 +259,9 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
   const nearFar = { value: [0.4, 40000] }, way = { value: new Vector4() }, shift = { value: 0 }, pixel = { value: 0.01 }, depth = { value: null as Texture | null };
   const most = { value: 0 }, then = { value: new Matrix4() }, keep = { value: 0 }, old = { value: null as Texture | null }, oldPlace = { value: null as Texture | null };
   const big = turned(0.52, 0.83, 0.37, BIG), small = turned(-0.71, 0.44, 1.13, SMALL);
-  const steps = { value: 0 }, fine = { value: 0 };
+  const steps = { value: 0 }, stride = { value: 1 }, fine = { value: 0 };
   let newest = 0, lastFrame = -9;
-  const all = { ...uniforms, ...own, uVolume: { value: volume.texture }, uDepth: depth, uSize: size, uNearFar: nearFar, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uFrom: from, uLampAt: lampAt, uWay: way, uShift: shift, uPixel: pixel, uBig: { value: big }, uSmall: { value: small }, uBigAt: bigAt, uSmallAt: smallAt, uTinyAt: tinyAt, uRaceAt: raceAt, uRoll: roll, uSmallPoints: { value: SIDE / SMALL }, uSteps: steps, uFine: fine, uMost: most };
+  const all = { ...uniforms, ...own, uVolume: { value: volume.texture }, uDepth: depth, uSize: size, uNearFar: nearFar, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uFrom: from, uLampAt: lampAt, uWay: way, uShift: shift, uPixel: pixel, uBig: { value: big }, uSmall: { value: small }, uBigAt: bigAt, uSmallAt: smallAt, uTinyAt: tinyAt, uRaceAt: raceAt, uRoll: roll, uSmallPoints: { value: SIDE / SMALL }, uStride: stride, uSteps: steps, uFine: fine, uMost: most };
   const march = fill(MARCH, all);
   const gather = fill(GATHER, { uNew: { value: fresh.textures[0] }, uNewPlace: { value: fresh.textures[1] }, uOld: old, uOldPlace: oldPlace, uSize: size, uRayX: rayX, uRayY: rayY, uRayZ: rayZ, uThen: then, uKeep: keep });
   const now: Clouding = { across: 0, y: 0, lead: 0, ahead: 0, heading: { x: 0, z: -1 }, gone: 0, x: 0, z: 0, ex: 0, ez: 0, t: 0, most: 0, within: () => true };
@@ -274,7 +275,7 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
     get texture() { return kept[newest].textures[0]; },
     get depth() { return kept[newest].textures[1]; },
     place(n) { Object.assign(now, n); },
-    setLevel(l) { veil.coarse = LEVELS[l].coarse; steps.value = LEVELS[l].steps; fine.value = l > 0 ? 1 : 0; },
+    setLevel(l) { veil.coarse = LEVELS[l].coarse; steps.value = LEVELS[l].steps; stride.value = LEVELS[l].stride; fine.value = l > 0 ? 1 : 0; },
     render(renderer: WebGLRenderer, scene, camera: PerspectiveCamera, frame) {
       volume.prepare(renderer);
       const tall = Math.tan(camera.fov * Math.PI / 360) / camera.zoom;
