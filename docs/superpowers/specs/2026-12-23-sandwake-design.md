@@ -340,3 +340,63 @@ title, landings and results are always seen from outside.
 
 **Cost:** one more draw with the shader the aircraft already have, and it covers sand that then need not be drawn.
 The cabin of what one flies is made ready a little in each picture, so changing over never waits.
+
+## Step 5 in detail: on foot
+
+Asked and answered on 24 December. "Owner" marks the answers, the rest are calls. (Walking inside havens stays out of 1.0.)
+
+**What it is for:** a breath between two flights. **Quiet and lonely** out there (owner), wild inside the storm, golden after it.
+What would spoil it: hurry all the time, marks and arrows on the picture, a place that is the third of its kind in a row.
+
+**Getting out.** Whoever stands still on the sand can climb out: a button, E, or A on a gamepad. The wings fold. One stands beside
+the aircraft at eye height, 1.7 m, in the same world: nothing is loaded, nothing cut. The same button leads back in.
+
+**Walking.** Phone: the left thumb walks, the right one looks round. Computer: WASD or arrows and the mouse. Sand is heavy: slow up a
+slope, sliding down a steep one, faster with Shift or the stick pushed right out. Where something can be done a thin ring shows in the middle
+of the picture; one holds the right thumb, the mouse button or E until it is done. Footprints stay until the storm takes them.
+
+**What one sees of oneself** (owner): only what one carries, and one's shadow. No hands.
+
+**The storm waits a little:** while one is out it comes on at a quarter of its pace. One sees and hears it all the time. Whoever is caught
+by the wall away from shelter has about twenty seconds to reach the aircraft, a wreck or a cave; then the journey ends.
+
+**Places** (owner: crashed couriers, a stranded giant, caves; few and perfect rather than many). One or two lie near the way of a leg. From the air
+one finds them by a torn sail that beats in the wind, a glint in low sun, birds that circle: never by a mark on the picture.
+
+- *Crashed couriers:* half buried, a wing standing up as a sail. Each lies another way, of another aircraft.
+- *The stranded giant:* an old carrier as long as a street, broken in two. One walks in with a lamp; light falls through holes in the hull.
+- *Caves:* cool and dark, sand blown in, old drawings, forgotten stores. Shelter from the storm.
+
+**What one finds** (owner: parts, lost cargo, rarely something that improves the aircraft for this journey; no story objects):
+
+- *Parts* mend one damaged place each. *Cargo* is one crate, carried before one's eyes, which slows one down; the next haven pays for
+  it. *A rare part* is one of the improvements the havens offer. All of it lies there as a thing one can see, never as a list.
+
+**Repairing** (owner: go to each damaged place). Harm to the aircraft shows: torn cloth, a bent rib, a loose cable, up to five places. One goes round, holds
+at each for a few seconds and sees it stitched or hammered straight. Without parts one can still tie up one place roughly.
+
+**Letting the storm roll over one** (owner: hold on by hand). Four ropes from nose, tail and both wings to pegs one drives into the sand; the lee of a rock
+helps. Then the wall comes: about a minute, hardly six metres of sight, wind that pushes. Ropes tear loose with a crack, one
+feels one's way along the others and makes them fast again. Every loose rope costs harm. Fewer pegs than four: more tear.
+
+**Afterwards** (owner): it is calm, the air clear and golden for a minute or two, all tracks are gone, and close by the wind has laid something bare. Then
+the next wall rises behind, a little faster than the last.
+
+**Raiders** (owner): only one that was hunting already. It circles over the place and leaves if one keeps still or in the shade.
+
+**Sound:** steps, breath, cloth, wind at the ear, the storm far off. The music falls silent.
+
+### Approaches
+
+1. **The same world, another body (chosen).** The walker is a second way to move through the desert that is there: same sand, light, storm, rocks. Nothing
+   loads, one sees one's own aircraft standing in the dunes and the storm behind it. The sand needs finer detail close by, and places need solid walls.
+2. *A small stage of its own for each place:* easier to make fine, but it cuts one out of the desert, and that is the point of getting out.
+3. *Seen from behind:* needs a person that moves perfectly from all sides. The owner wants first person.
+
+### Order, each with a link
+
+1. Get out, walk, the sand from close by, footprints, the aircraft from the ground, its damage and mending it.
+2. Crashed couriers and what one finds.
+3. Ropes, the storm rolling over one, the calm, the next storm.
+4. The stranded giant and caves with a lamp; hiding from a raider.
+
