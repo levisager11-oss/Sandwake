@@ -14,8 +14,9 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.km : Math.round(m / 10) * 10 + " " + T.m;
 
 export interface LegUi {
-  /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera, `name`: what it is called. */
-  frame(run: Run | null, x: number, y: number, front: boolean, name?: string): void;
+  /** `x`, `y`: where the goal is on the screen (0 to 1), `front`: it lies before the camera, `name`: what it is called. `alone`: only
+   * the mark over a goal so many metres away, chosen on the map of a free flight. */
+  frame(run: Run | null, x: number, y: number, front: boolean, name?: string, alone?: number): void;
   /** `reached`: havens on the way, at the end of a journey. `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
   result(run: Run, total: number, best: { best: number; name: string }, haven?: { place: string; words: string; what: Lack; brought: number; found: number }, reached?: number): void;
   hide(): void;
@@ -42,11 +43,21 @@ export function createLegUi(root: HTMLElement): LegUi {
   const put = (e: HTMLElement | SVGElement, transform: string): void => { if (placed.get(e) !== transform) { placed.set(e, transform); e.style.transform = transform; } };
   const quarter = (px: number): string => (Math.round(px * 4) / 4) + "px";
   let wide = 0, W = 0, H = 0, shownK = -1, sized = 0;
+  /** The mark over the goal, or at the edge of the picture on the side where it lies. */
+  function place(x: number, y: number, front: boolean): void {
+    const inPicture = front && x > 0.06 && x < 0.94;
+    goal.classList.toggle("aside", !inPicture);
+    const px = inPicture ? x : (front ? x > 0.5 : x < 0.5) ? 0.965 : 0.035;
+    goal.classList.toggle("left", !inPicture && px < 0.5);
+    const side = inPicture ? "translate(-50%, -100%)" : px < 0.5 ? "translate(0, -50%)" : "translate(-100%, -50%)";
+    put(goal, `translate3d(${quarter(px * W)}, ${quarter(clamp(inPicture ? y : 0.42, 0.14, 0.7) * H)}, 0) ${side}`);
+  }
+  const told = (text: string): void => { if (text !== shownFar) goalText.textContent = shownFar = text; };
 
   return {
-    frame(run, x, y, front, name) {
+    frame(run, x, y, front, name, alone) {
       const on = !!run && !run.end;
-      line.classList.toggle("on", on); goal.classList.toggle("on", on && run.left > 700);
+      line.classList.toggle("on", on); goal.classList.toggle("on", alone !== undefined || on && run.left > 700);
       times.classList.toggle("on", on && run.score.times > 1.04);
       const hull = run && !run.end ? Math.round(run.hull * 25) / 25 : 1;
       if (hull !== shownHull) {
@@ -54,25 +65,19 @@ export function createLegUi(root: HTMLElement): LegUi {
         for (const b of beds) b.style.strokeDasharray = hull > 0.97 ? "" : (1.5 + 13 * hull).toFixed(1) + " " + (1 + 7 * (1 - hull)).toFixed(1);
         root.classList.toggle("broken", hull < 0.4);
       }
+      if (--sized <= 0) { sized = 30; wide = line.offsetWidth; W = root.clientWidth; H = root.clientHeight; } // (Asking for a size makes the browser work it out: now and then is enough.)
+      if (alone !== undefined) { place(x, y, front); told((name ? name + ", " : "") + far(alone)); return; }
       if (!run || !on) return;
       // Always the same scale: the whole leg and what lies behind it.
       const all = run.whole + 1500, at = clamp((run.whole - run.left + 1500) / all, 0, 1), storm = clamp(at - run.ahead / all, 0, 1);
-      // (Asking for a size makes the browser work it out: now and then is enough.)
-      if (--sized <= 0) { sized = 30; wide = line.offsetWidth; W = root.clientWidth; H = root.clientHeight; }
       put(wall, `scaleX(${Math.max(0.012, storm).toFixed(3)})`);
       put(me, `translate3d(${quarter(at * wide)}, 0, 0)`);
       put(way, `translate3d(${quarter(at * wide)}, 0, 0) scaleX(${(1 - at).toFixed(3)})`);
       line.classList.toggle("near", run.ahead < 260);
 
-      const inPicture = front && x > 0.06 && x < 0.94;
-      goal.classList.toggle("aside", !inPicture);
-      const px = inPicture ? x : (front ? x > 0.5 : x < 0.5) ? 0.965 : 0.035;
-      goal.classList.toggle("left", !inPicture && px < 0.5);
-      const side = inPicture ? "translate(-50%, -100%)" : px < 0.5 ? "translate(0, -50%)" : "translate(-100%, -50%)";
-      put(goal, `translate3d(${quarter(px * W)}, ${quarter(clamp(inPicture ? y : 0.42, 0.14, 0.7) * H)}, 0) ${side}`);
+      place(x, y, front);
       // Its name for the first moments, and again when one sees it.
-      const f = (name && (run.time < 9 || run.left < 1500) ? name + ", " : "") + far(run.left);
-      if (f !== shownFar) goalText.textContent = shownFar = f;
+      told((name && (run.time < 9 || run.left < 1500) ? name + ", " : "") + far(run.left));
       const t = "×" + run.score.times.toFixed(1);
       if (t !== shownTimes) times.textContent = shownTimes = t;
       times.classList.toggle("up", run.score.calm === 0);

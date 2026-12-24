@@ -1,0 +1,126 @@
+// What is drawn over the chart itself and keeps its size however near one looks: small signs, names, the storm, one's own
+// bird and the thread to the goal.
+import { frontOf } from "../world/chart";
+import { rand2 } from "../world/noise";
+import type { Storm } from "../world/storm";
+import { CLOTH, INK } from "./map-ink";
+
+export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "courier" | "fallen";
+/** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
+export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
+
+export const RUST = "#9a3413";
+const RING = "M7.6 0A7.6 7.6 0 1 1-7.6 0A7.6 7.6 0 1 1 7.6 0Z";
+const COURIER = "M-9 5.2C-5.4 4-2.6 5.4.4 5S6 4.2 9 5.2M-1.2 4.4L3.2-6.4M.8-7.6C1.6-6.6 2.4-6.2 3.2-6.4S5-6.6 5.8-5.8M.9-.8C-2.4-4.6-5.8-4.8-9.4-2.4M-4.8-4.3L-4.4-1.9M.9-.8C3-2.2 5.2-1.8 6.4-.2L6.8 3.2";
+interface Sign { /** Filled with cloth, drawn, and filled with ink. */ ground?: string; line: string; solid?: string; wide: number }
+const SIGNS: Readonly<Record<MarkKind, Sign>> = {
+  // Havens carry a ring: with a flame, with a closed eye of a gate, or broken and full of sand.
+  warm: { ground: RING, line: RING, solid: "M0-5.2C2.9-1.6 3.7 0 3.7 1.7A3.7 3.7 0 0 1-3.7 1.7C-3.7 0-2.9-1.6 0-5.2ZM0 .4C-1.2 1.6-1.5 2.4-1.5 3A1.5 1.5 0 0 0 1.5 3C1.5 2.4 1.2 1.6 0 .4Z", wide: 1.7 },
+  cold: { ground: RING, line: RING + "M-5 0L0-4.4L5 0L0 4.4Z", solid: "M0-1.5L1.7 0L0 1.5L-1.7 0Z", wide: 1.7 },
+  left: { ground: RING, line: "M7.6-1A7.6 7.6 0 1 0 2.4 7.2M6 4.8A7.6 7.6 0 0 0 7.4 1.8M-5.2 1.4C-3.4-.4-1.6-.4 0 1.2S3.6 2.8 5 1M-3.6 4.2C-2.2 3-.8 3 .6 4.2M-3.6-1.8C-2-3.2-.4-3 1-1.8S3.2-.6 4.4-2", wide: 1.6 },
+  cave: { ground: "M-9.5 5.5C-9-2-6-7.6-1-7.8C5-8 8.6-2.6 9.6 5.5Z", line: "M-9.5 5.5C-9-2-6-7.6-1-7.8C5-8 8.6-2.6 9.6 5.5M-11.6 5.6H11.6M5.6-1.6L6.8 2M-6.4-2L-7.4 1.2M3-5L4.2-3", solid: "M-4 5.5C-4.2.8-2.2-2.4.4-2.4C3-2.4 4.4 1 4.2 5.5Z", wide: 1.35 },
+  // Its hull broken in two, and the arm of a wing that still stands up against the sky with what is left of its skin.
+  giant: { ground: "M-15.5 5C-14.5-.6-9-3.8-2.6-3.8L-1 5ZM1.6 5L3-3.2C9-3 13.6.4 15.6 5ZM-6.4-3.6C-7.4-7.4-8-10-8.6-13.4L4.8-16.6C3.4-14.4 4.6-12.4 7.6-10.8C4.4-9.8 3.4-7.6 5-4.6C1.6-5.8-1.6-5.4-3-3.6Z", line: "M-15.5 5C-14.5-.6-9-3.8-2.8-3.8L-4-1.4L-1.8.4L-3 2.4L-1.4 5ZM1.8 5L3 2.6L1.4.6L3.4-1.2L2.6-3.4C8.6-3.2 13.6.4 15.6 5ZM-6.4-3.6C-7.4-7.4-8-10-8.6-13.4L4.8-16.6C3.4-14.4 4.6-12.4 7.6-10.8C4.4-9.8 3.4-7.6 5-4.6C1.6-5.8-1.6-5.4-3-3.6M-8.6-13.4L7.6-10.8M-8.6-13.4L5-4.6M-11 5V0M-7.4 5V-2M7 5V-1.4M10.8 5V1M-18 5.4H18", wide: 1.25 },
+  // Nose down in the sand, the tail in the air, one wing broken.
+  courier: { line: COURIER, wide: 1.45 },
+  fallen: { line: COURIER + "M-3 8H4.4V11.4H-3Z", wide: 1.45 },
+};
+const BIRD = "M0-10C1.3-7.8 1.7-5.6 1.8-3.8C6.4-6.8 12-6.2 16.5-1C12-2.6 6.6-1 1.8 1.6L1.3 5.2L4.4 9.8L0 8.2L-4.4 9.8L-1.3 5.2L-1.8 1.6C-6.6-1-12-2.6-16.5-1C-12-6.2-6.4-6.8-1.8-3.8C-1.7-5.6-1.3-7.8 0-10Z";
+const SIDE = 44;
+const printed = new Map<string, HTMLCanvasElement>();
+/** A sign, printed once for this screen and then only laid down. */
+function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
+  const key = kind + d;
+  let c = printed.get(key);
+  if (c) return c;
+  c = document.createElement("canvas"); c.width = c.height = Math.ceil(SIDE * d);
+  const g = c.getContext("2d")!; g.translate(c.width / 2, c.height / 2); g.scale(d, d); g.lineCap = g.lineJoin = "round";
+  if (kind === "bird") {
+    const p = new Path2D(BIRD); g.strokeStyle = CLOTH; g.lineWidth = 4.5; g.globalAlpha = 0.9; g.stroke(p); g.globalAlpha = 1; g.fillStyle = RUST; g.fill(p); g.lineWidth = 0.8; g.strokeStyle = "#4d1a0b"; g.stroke(p);
+  } else {
+    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" ? 0.86 : kind === "cave" || kind === "giant" ? 1.06 : 1.28;
+    g.scale(size, size);
+    // (Round it a little bare cloth, or it would be lost among the dunes.)
+    g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); g.globalAlpha = 1;
+    if (s.ground) { g.fillStyle = "#e6dabf"; g.fill(new Path2D(s.ground)); }
+    g.strokeStyle = g.fillStyle = INK; g.lineWidth = s.wide; g.stroke(line);
+    if (s.solid) g.fill(new Path2D(s.solid), "evenodd");
+  }
+  printed.set(key, c);
+  return c;
+}
+/** All of them, one after the other, long before the first is needed. */
+export function* print(d: number): Generator<undefined, void> { for (const kind of [...Object.keys(SIGNS), "bird"] as (MarkKind | "bird")[]) { sign(kind, d); yield; } }
+/** A new screen, or the chart is put away. */
+export const unprint = (): void => { for (const c of printed.values()) c.width = c.height = 0; printed.clear(); };
+
+export function mark(g: CanvasRenderingContext2D, v: View, kind: MarkKind, x: number, z: number, shown: number): void {
+  const s = sign(kind, v.d), half = s.width / 2, px = Math.round(v.ox + x * v.k - half), py = Math.round(v.oz + z * v.k - half);
+  if (px < -s.width || py < -s.width || px > v.w || py > v.h) return;
+  g.globalAlpha = shown; g.drawImage(s, px, py); g.globalAlpha = 1;
+}
+export function bird(g: CanvasRenderingContext2D, v: View, x: number, y: number, heading: number, size = 1): void {
+  const s = sign("bird", v.d);
+  g.save(); g.translate(x, y); g.rotate(heading); g.scale(size, size); g.drawImage(s, -s.width / 2, -s.width / 2); g.restore();
+}
+/** A name beside its sign, on the side where there is room. */
+export function name(g: CanvasRenderingContext2D, v: View, text: string, x: number, z: number, shown: number, strong: boolean): void {
+  const px = v.ox + x * v.k, py = v.oz + z * v.k, off = 15 * v.d;
+  if (px < -6 * v.d || py < -6 * v.d || px > v.w + 6 * v.d || py > v.h + 6 * v.d) return;
+  const size = (strong ? 18 : 16.5) * v.d; g.font = `400 ${size}px Federo, serif`; g.textBaseline = "middle"; g.lineJoin = "round";
+  const wide = g.measureText(text).width, aside = px + off + wide > v.w - 8 * v.d ? -off - wide : off;
+  g.globalAlpha = shown * 0.9; g.strokeStyle = CLOTH; g.lineWidth = 4.5 * v.d; g.strokeText(text, px + aside, py); g.globalAlpha = shown;
+  g.fillStyle = INK; g.fillText(text, px + aside, py); g.globalAlpha = 1;
+}
+
+/** The thread from the bird to the goal, sewn through the cloth; `sewn`: how much of it is there. */
+export function thread(g: CanvasRenderingContext2D, v: View, ax: number, az: number, bx: number, bz: number, sewn: number): void {
+  const { d } = v, x0 = v.ox + ax * v.k, y0 = v.oz + az * v.k, x1 = v.ox + bx * v.k, y1 = v.oz + bz * v.k, l = Math.hypot(x1 - x0, y1 - y0), from = 17 * d, to = l - 15 * d;
+  if (to - from < 8 * d) return;
+  const ux = (x1 - x0) / l, uy = (y1 - y0) / l, bow = Math.min(18 * d, l * 0.05), at = (s: number): [number, number] => { const b = 4 * bow * (s / l) * (1 - s / l); return [x0 + ux * s - uy * b, y0 + uy * s + ux * b]; };
+  // Only as much of it as is on the sheet: seen from close by it may be very long.
+  const edge = (p: number, u: number, size: number): [number, number] => Math.abs(u) < 1e-6 ? [-Infinity, Infinity] : u > 0 ? [(-60 * d - p) / u, (size + 60 * d - p) / u] : [(size + 60 * d - p) / u, (-60 * d - p) / u];
+  const [a0, a1] = edge(x0, ux, v.w), [b0, b1] = edge(y0, uy, v.h), step = 11 * d, stitch = new Path2D(), low = new Path2D();
+  for (let s = Math.max(from, from + Math.ceil((Math.max(a0, b0) - from) / step) * step); s < Math.min(from + (to - from) * sewn, a1, b1); s += step) {
+    const [px, py] = at(s), [qx, qy] = at(Math.min(to, s + step * 0.62));
+    stitch.moveTo(px, py); stitch.lineTo(qx, qy); low.moveTo(px + d, py + 1.3 * d); low.lineTo(qx + d, qy + 1.3 * d);
+  }
+  g.lineCap = "round"; g.lineWidth = 2.5 * d; g.strokeStyle = "rgba(70,44,26,.34)"; g.stroke(low); g.lineWidth = 2.1 * d; g.strokeStyle = RUST; g.stroke(stitch);
+}
+/** Round what is the goal. */
+export function chosen(g: CanvasRenderingContext2D, v: View, x: number, z: number, shown: number): void {
+  const { d } = v; g.beginPath(); g.arc(v.ox + x * v.k, v.oz + z * v.k, 15 * d, 0, 6.2832); g.lineWidth = 2 * d; g.lineCap = "round"; g.strokeStyle = RUST; g.globalAlpha = shown; g.setLineDash([5.6 * d, 4.87 * d]); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+}
+
+/** The storm: the line it has reached, and behind it strokes that thin out, as one draws what one would rather not go near. */
+export function front(g: CanvasRenderingContext2D, v: View, s: Storm, t: number): void {
+  const { k, d, w, h } = v, far = Math.hypot(w, h) * 0.55 / k, cx = (w / 2 - v.ox) / k, cz = (h / 2 - v.oz) / k, line = frontOf(s, t, cx, cz, far, Math.max(45, 5 * d / k)), n = line.length / 2;
+  // Backwards, away from where it is going.
+  const bx = -Math.sin(s.heading), by = Math.cos(s.heading), deep = Math.min(120 * d, Math.max(46 * d, 3400 * k)), px = (i: number): number => v.ox + line[i * 2] * k, py = (i: number): number => v.oz + line[i * 2 + 1] * k;
+  const mx = v.ox + (s.x + ((cx - s.x) * Math.cos(s.heading) + (cz - s.z) * Math.sin(s.heading)) * Math.cos(s.heading)) * k, my = v.oz + (s.z + ((cx - s.x) * Math.cos(s.heading) + (cz - s.z) * Math.sin(s.heading)) * Math.sin(s.heading)) * k;
+  const shade = g.createLinearGradient(mx, my, mx + bx * deep * 1.6, my + by * deep * 1.6); shade.addColorStop(0, "rgba(104,66,40,.36)"); shade.addColorStop(0.5, "rgba(120,82,54,.22)"); shade.addColorStop(1, "rgba(130,96,66,.17)");
+  g.beginPath(); for (let i = 0; i < n; i++) g.lineTo(px(i), py(i)); const all = 3 * (w + h); g.lineTo(px(n - 1) + bx * all, py(n - 1) + by * all); g.lineTo(px(0) + bx * all, py(0) + by * all); g.closePath(); g.fillStyle = shade; g.fill();
+  const strokes = new Path2D(), light = new Path2D(), sx = bx * 0.86 - by * 0.5, sy = by * 0.86 + bx * 0.5, gap = 6.2 * d;
+  let since = 0, count = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const ax = px(i), ay = py(i), l = Math.hypot(px(i + 1) - ax, py(i + 1) - ay);
+    for (since += l; since >= gap; since -= gap) {
+      const u = 1 - (since - gap) / Math.max(l, 1e-6), x = ax + (px(i + 1) - ax) * u, y = ay + (py(i + 1) - ay) * u, a = rand2(++count, 1, 981), b = rand2(count, 2, 981), one = deep * (0.34 + 0.36 * a);
+      strokes.moveTo(x, y); strokes.lineTo(x + sx * one, y + sy * one);
+      light.moveTo(x + sx * (one + 7 * d), y + sy * (one + 7 * d)); light.lineTo(x + sx * (one + deep * (0.24 + 0.4 * b)), y + sy * (one + deep * (0.24 + 0.4 * b)));
+    }
+  }
+  g.lineCap = "round"; g.lineWidth = 1.15 * d; g.strokeStyle = "rgba(78,36,18,.78)"; g.stroke(strokes); g.lineWidth = 0.8 * d; g.strokeStyle = "rgba(78,36,18,.42)"; g.stroke(light);
+  // Its brow, billow by billow.
+  g.beginPath(); g.moveTo(px(0), py(0));
+  for (let i = 0, k0 = 0; i + 1 < n; k0++) { const to = Math.min(n - 1, i + 2 + Math.floor(3 * rand2(k0, 3, 981))), high = Math.hypot(px(to) - px(i), py(to) - py(i)) * 0.62; g.quadraticCurveTo((px(i) + px(to)) / 2 - bx * high, (py(i) + py(to)) / 2 - by * high, px(to), py(to)); i = to; }
+  g.lineWidth = 1.7 * d; g.strokeStyle = "#5e2712"; g.stroke();
+}
+
+/** How long a round number of kilometres is, in the lower left corner. */
+export function measure(g: CanvasRenderingContext2D, v: View, unit: string): void {
+  const { d, k } = v, km = [1, 2, 5, 10].find((n) => n * 1000 * k > 44 * d) ?? 10, l = km * 1000 * k, x = 16 * d, y = v.h - 17 * d, p = new Path2D();
+  p.moveTo(x, y - 4 * d); p.lineTo(x, y); p.lineTo(x + l, y); p.lineTo(x + l, y - 4 * d); p.moveTo(x + l / 2, y - 2.5 * d); p.lineTo(x + l / 2, y);
+  g.lineCap = "round"; g.lineWidth = 4.5 * d; g.strokeStyle = CLOTH; g.globalAlpha = 0.8; g.stroke(p); g.globalAlpha = 1; g.lineWidth = 1.3 * d; g.strokeStyle = INK; g.stroke(p);
+  g.font = `400 ${12 * d}px B612, sans-serif`; g.textBaseline = "alphabetic"; g.lineWidth = 4 * d; g.strokeStyle = CLOTH; g.globalAlpha = 0.85; const text = km + " " + unit; g.strokeText(text, x + 4 * d, y - 7 * d); g.globalAlpha = 1; g.fillStyle = INK; g.fillText(text, x + 4 * d, y - 7 * d);
+}

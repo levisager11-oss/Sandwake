@@ -10,6 +10,7 @@ import type { Input } from "../input";
 import { PULL, REACH } from "../input/stick";
 import { createChooser, type Chooser } from "./chooser";
 import { fresh, type Settings } from "./settings";
+import { createChoices, type Choices } from "./choices";
 import { createWays, type Ways } from "./ways";
 import { T } from "./texts";
 
@@ -37,6 +38,7 @@ export interface Ui {
   /** The aircraft or the lesson on the title, and the ways into the desert. */
   readonly chooser: Chooser;
   readonly ways: Ways;
+  readonly choices: Choices;
   /** How much of what a lesson asks for is done, 0 to 1; null: no lesson. */
   got(share: number | null): void;
   start(): void;
@@ -84,7 +86,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const how = el("p", "how");
   const turn = el("p", "turn", T.turn);
   const chooser = createChooser(title, go), ways = createWays(title);
-  title.append(chooser.plate, how, turn);
+  title.append(chooser.plate);
+  const choices = createChoices(title);
+  title.append(how, turn);
 
   // --- Marks -----------------------------------------------------------------------------------
   const marks = el("div", "marks");
@@ -120,7 +124,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { drawn = now; showQuality(); },
     get sheetOpen() { return open; },
-    chooser, ways, onTitle: () => {}, onSchool: () => {},
+    chooser, ways, choices, onTitle: () => {}, onSchool: () => {},
     got(share) { const v = share === null ? -1 : Math.round(share * 60) / 60; if (v === shownGot) return; got.classList.toggle("on", v >= 0); if (v >= 0) got.style.transform = `translateX(-50%) scaleX(${v})`; shownGot = v; },
     start() { started = true; chooser.on = false; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); ui.over(false); },
     title() { started = false; chooser.on = true; title.classList.remove("gone"); marks.classList.remove("on"); hint.classList.remove("on"); hint.dataset.line = ""; root.classList.remove("aloft"); ui.over(false); },

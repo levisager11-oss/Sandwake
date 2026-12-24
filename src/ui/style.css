@@ -38,9 +38,14 @@
 #ui .ways button:hover, #ui .ways .here { opacity: 1; }
 .ways button::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 1px; height: 7px; border-top: 1.6px solid var(--mark); border-radius: 50% 50% 0 0 / 100% 100% 0 0; transform: scaleX(0); transition: transform .35s cubic-bezier(.3, .7, .3, 1); }
 .ways .here::after { transform: scaleX(1); }
+/* Small choices under the plate: words, or rounds of cloth. */
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px clamp(6px, 1.6vw, 18px); margin-top: -4px; } .choices[hidden] { display: none; }
+#ui .choices button { min-height: 40px; padding: 0 10px 2px; font-size: clamp(15px, 2.9vh, 19px); text-shadow: 0 0 3px var(--halo), 0 0 10px var(--halo); }
+#ui .choices .cloth { min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
+.choices .cloth i { width: 24px; height: 24px; border-radius: 50%; border: 1.6px solid var(--mark); box-sizing: border-box; transition: transform .25s, box-shadow .25s; } .choices .cloth.here i { transform: scale(1.18); box-shadow: 0 0 0 3px var(--press), 0 0 0 4.4px var(--mark); } .choices .cloth.locked i { background: none !important; border-style: dashed; opacity: .75; }
 .first { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: clamp(0px, 4vh, 40px); } .first[hidden] { display: none; }
 #ui .first .go { font-size: clamp(20px, 5vh, 30px); min-width: min(11.5em, 84vw); }
-.title.asks .ways, .title.asks .pick, .title.asks .beside, .title.asks .how { display: none; }
+.title.asks .ways, .title.asks .choices, .title.asks .pick, .title.asks .beside, .title.asks .how { display: none; }
 .dots.one { visibility: hidden; }
 /* Under the one line of a lesson: how much of it is done. */
 .got { position: absolute; left: 50%; bottom: calc(52px + env(safe-area-inset-bottom)); width: min(220px, 40vw); height: 2px; background: var(--mark); transform-origin: 50% 0; transform: translateX(-50%) scaleX(0); opacity: 0; transition: opacity .4s, transform .25s linear; will-change: transform; } .got.on { opacity: .85; }
@@ -225,3 +230,18 @@
 #ui.afoot:not(.sheeted) .corner { opacity: .25; } #ui.afoot .hint { bottom: 25%; }
 #ui.afoot .hint, #ui.afoot .way-out, #ui.afoot .corner, #ui.afoot .stick { --mark: var(--bone); --line: rgba(244, 233, 214, .5); --press: rgba(28, 18, 11, .38); color: var(--bone); text-shadow: 0 0 3px rgba(20, 12, 7, .85), 0 0 9px rgba(20, 12, 7, .55); }
 @media (max-height: 340px) { #ui .way-out { bottom: 56px; min-height: 40px; } #ui.afoot .way-out { bottom: 12px; } }
+
+/* --- The map and the photo mode (map.ts, photo.ts) ----------------------------------------------- */
+/* The map: worn cloth from edge to edge, the same by day and by night. */
+.map { position: absolute; inset: 0; z-index: 4; pointer-events: auto; background: #e4dac5; --mark: #33211a; --line: rgba(51, 33, 26, .5); --press: rgba(237, 228, 208, .95); color: var(--mark); opacity: 0; transform: translateY(14px); transition: opacity .3s ease, transform .32s cubic-bezier(.2, .7, .3, 1); }
+.map[hidden] { display: none; } .map.on { opacity: 1; transform: none; }
+.map canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } .map canvas.held { cursor: grabbing; }
+/* Towards its edges it has seen more hands. */
+.map::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 clamp(26px, 9vmin, 90px) rgba(96, 66, 38, .36), inset 0 0 5px rgba(70, 44, 24, .4); }
+#ui .map .map-back { position: absolute; z-index: 1; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); min-height: 40px; padding: 0 15px 1px; font-size: 16px; }
+.map-goal { position: absolute; z-index: 1; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 11px; max-width: calc(100% - 190px); box-sizing: border-box; padding: 0 2px 0 15px; border: 1px solid var(--line); border-radius: 3px; background: var(--press); white-space: nowrap; transform: translate(-50%, 10px); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility 0s .25s; }
+.map-goal.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .25s, transform .25s; }
+.map-goal b { font: 400 18px/1.2 Federo, serif; overflow: hidden; text-overflow: ellipsis; } .map-goal i { font: 13px/1 B612, sans-serif; opacity: .85; }
+#ui .map-goal button { width: 40px; height: 40px; display: grid; place-items: center; opacity: .75; } #ui .map-goal button:hover { opacity: 1; } .map-goal svg { width: 15px; height: 15px; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; }
+@media (max-width: 480px) { .map-goal { left: auto; right: calc(10px + env(safe-area-inset-right)); transform: translate(0, 10px); max-width: calc(100% - 110px); } .map-goal.on { transform: none; } }
+@media (max-height: 340px) { .map-goal { bottom: calc(9px + env(safe-area-inset-bottom)); } .map-goal b { font-size: 16px; } #ui .map .map-back { min-height: 36px; font-size: 15px; } }

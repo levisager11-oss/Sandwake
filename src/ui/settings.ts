@@ -19,6 +19,8 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   lessons: string[]; asked: boolean;
   /** What one has done in the daily run of the day one flew it last. */
   day: Tries | null;
+  /** The last free flight: at which of the starting hours, and whether with a storm. */
+  free: { hour: number; storm: boolean };
   /** For testing: a raider on every leg. */
   raiders: boolean }
 const KEY = "sandwake.settings.2";
@@ -26,7 +28,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, raiders: false,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false }, raiders: false,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -41,6 +43,7 @@ export function load(text: string | null = read()): Settings {
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0));
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
     if (typeof o.day?.id === "string" && o.day.id.length === 10) s.day = { id: o.day.id, used: Math.floor(num(o.day.used, 0, 99, 0)), best: num(o.day.best, 0, 1e7, 0) };
+    if (STARTS.includes(o.free?.hour as 16.6)) s.free = { hour: o.free!.hour, storm: o.free!.storm === true };
     for (const k of ["asked", "invert", "calm", "sound", "learned", "landed", "inside", "walked", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;

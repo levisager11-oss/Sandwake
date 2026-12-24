@@ -39,6 +39,7 @@ import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { havensNear } from "./world/havens";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
 import { askName, nameNow, score } from "./toki";
+import { freeRun } from "./run/run";
 import { COUNTS, dayOf, idOf, today, TRIES, triesLeft } from "./run/day";
 import { fallenHere, layBare, moundAt, nearestStone, placeIn, reachOf, type Find } from "./world/places";
 import { HOME, LESSONS, pupil, schoolRun, STARTS as LESSON_STARTS } from "./run/school";
@@ -51,7 +52,7 @@ import { createRaidUi, type Spot } from "./ui/raid";
 import { earned } from "./run/deeds";
 import type { CargoKind } from "./run/journey";
 import type { Raider, RaidEvent } from "./run/raiders";
-import { anyStart, later, nextStart, placeAt } from "./world/day";
+import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
 import { look, sightFor } from "./walk/eyes";
 import { EYES, walk, type Solid } from "./walk/walker";
@@ -146,6 +147,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     settings.asked = true; save(settings);
     if (mode === "school") { void teach(); return; }
     if (mode === "today") { void flyToday(); return; }
+    if (mode === "free") { flyFree(); return; }
     flying = true; since = 0; input.center(); ui.start();
     course.begin();
   };
@@ -157,7 +159,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // A key or a gamepad starts the flight and holds the stick at once.
     if (!flying && (source === "keys" || source === "pad")) start();
     // The storm only sets out when somebody holds the stick.
-    if (flying && !course.run.end && !taken) { taken = true; if (since > 2.5) course.begin(); }
+    if (flying && !course.run.end && !taken) {
+      taken = true;
+      // (A free flight stays one; its storm sets out from where one is now.)
+      if (mode === "free") course.outing(freeRun(f, settings.free.storm), null); else if (since > 2.5) course.begin();
+    }
   };
 
   chase.reset(f);
@@ -176,6 +182,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** The plate on the title says which one it is. */
   const dress = (): void => {
     ui.ways.set(mode);
+    ui.choices.show(mode !== "free" ? [] : [
+      { text: T[`light${settings.free.hour}`.replace(".", "_") as "light6_4"], pick() { const all = [...STARTS].sort((a, b) => a - b); settings.free.hour = all[(all.indexOf(settings.free.hour as 6.4) + 1) % all.length]; save(settings); dress(); toFree(); } },
+      { text: settings.free.storm ? T.stormOn : T.stormOff, pick() { settings.free.storm = !settings.free.storm; save(settings); dress(); } },
+    ]);
     if (mode === "school") { const id = LESSONS[lessonAt]; ui.chooser.show({ name: nameOf(id), line: textOf(id), go: T.learn, many: LESSONS.length, at: lessonAt }); return; }
     if (mode === "today") {
       const t = today(settings.day, day.id), left = triesLeft(t), date = new Date(day.id + "T12:00:00Z").toLocaleDateString(document.documentElement.lang, { day: "numeric", month: "long", timeZone: "UTC" });
@@ -200,7 +210,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   function toTitle(): void {
     if (course.run.free) course.reborn();
-    haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null);
+    haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null); chosen = null;
     flying = taken = false; since = 0; titleView = chase.heading;
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
   }
@@ -245,10 +255,21 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       day = dayOf(idOf(new Date())); dress(); askName();
       void fetchFallen(day.id).then((list) => { sites = list; });
       void travel(() => { change(day.craft); return begin(day.x, day.z, day.heading, 45); }, day.hour);
-    } else if (was !== "journey") void travel(() => { change(settings.craft); return begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38); }, journeyHour);
+    } else if (next === "free") toFree();
+    else if (was !== "journey") void travel(() => { change(settings.craft); return begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38); }, journeyHour);
   }
   /** Another aircraft at once: only where nobody can see it. */
   function change(to: Craft): void { if (kind !== to) { hangar.build(to); formation.choose(to); formation.reset(); } }
+
+  // --- Free flight -----------------------------------------------------------------------------------
+  let chosen: { x: number; y: number; z: number; name: string } | null = null; // a goal chosen on the map
+  /** To the place that belongs to the chosen light. */
+  function toFree(): void { const { hour } = settings.free, at = placeAt(hour); void travel(() => { if (kind !== settings.craft) change(settings.craft); return begin(at.x, at.z, sunwardAt(hour) + ACROSS + ASIDE, 38); }, hour); }
+  function flyFree(): void {
+    ui.start(); input.center();
+    course.outing(freeRun(f, settings.free.storm), null);
+    flying = true; since = 0;
+  }
 
   // --- The daily run -------------------------------------------------------------------------------
   let day = dayOf(idOf(new Date())), sites: Fallen[] = [], counting = false, tried = false; // whether this try will count, and whether it does already
@@ -728,10 +749,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
-      goal.set(run.goal.x - stage.origin.x, run.goal.top + 14, run.goal.z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
+      const mark = run.free ? chosen : null;
+      goal.set((mark ?? run.goal).x - stage.origin.x, mark ? mark.y + 14 : run.goal.top + 14, (mark ?? run.goal).z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
       const front = goal.z < 0;
       goal.applyMatrix4(stage.camera.projectionMatrix);
-      legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, course.way?.to.name);
+      legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - seen.x, mark.z - seen.z) : undefined);
     }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);

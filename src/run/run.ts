@@ -114,6 +114,14 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   return run;
 }
 
+/** A flight without an end: nothing is counted, and a storm only plays along. */
+export function freeRun(f: Flight, storm: boolean): Run {
+  const run = newRun(f, f.heading, 1, 1300);
+  run.free = true; run.storms = storm;
+  Object.assign(run.storm, { heading: f.heading, x: f.x - Math.sin(f.heading) * 1300, z: f.z + Math.cos(f.heading) * 1300 });
+  return run;
+}
+
 /** Tops one can stand on: the tables, and the flat heads of the great cliffs. */
 function nearRockTop(x: number, z: number, tables: readonly Rock[]): number {
   let top = -Infinity;
