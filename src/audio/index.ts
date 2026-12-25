@@ -275,8 +275,8 @@ export function createSound(): Sound {
       to(r.steam.gain, vent ? 1.5 * vent.blows * by : 0, 0.12); to(r.steamTone.frequency, 300 + 900 * (vent ? vent.blows * by : 0), 0.2);
       to(r.rumble.gain, vent ? (2.4 * vent.swells + 1.1 * vent.blows) * by : 0, 0.16);
       // A waterfall: from far down the gorge only its thunder, near by the rush, and at the pool the hiss over all of it. Behind the water it is louder, from all sides, and duller.
-      { const w = around.falls, by = w ? 1 / (1 + (w.far / 95) ** 1.7) : 0, near = w ? 1 / (1 + (w.far / 34) ** 2) : 0, in_ = w?.behind ?? 0, waves = 0.90 + 0.10 * Math.sin(t * 1.9) * Math.sin(t * 0.7);
-        to(r.thunder.gain, by * (1.3 + 1.5 * in_) * waves, 0.2); to(r.pour.gain, by * (0.62 + 0.75 * in_) * (2 - waves), 0.2); to(r.pourTone.frequency, 420 + 620 * near * (1 - 0.6 * in_), 0.3); to(r.spray.gain, near * 0.30 * (1 - in_), 0.2); to(r.pourSide.pan, w ? clamp(w.side, -1, 1) * 0.65 * (1 - in_) : 0, 0.2);
+      { const w = around.falls, by = w ? (1 - 0.6 * w.behind * smooth(12, 34, w.far)) / (1 + (w.far / 95) ** 1.7) : 0, near = w ? 1 / (1 + (w.far / 34) ** 2) : 0, in_ = w?.behind ?? 0, waves = 0.90 + 0.10 * Math.sin(t * 1.9) * Math.sin(t * 0.7);
+        to(r.thunder.gain, by * (0.72 + 1.5 * in_) * waves, 0.2); to(r.pour.gain, by * (0.95 + 1.1 * in_) * (2 - waves), 0.2); to(r.pourTone.frequency, 420 + 900 * near * (1 - 0.6 * in_), 0.3); to(r.spray.gain, near * 0.62 * (1 - in_), 0.2); to(r.pourSide.pan, w ? clamp(w.side, -1, 1) * 0.65 * (1 - in_) : 0, 0.2);
         // Drops into the pool, close by.
         if (near > 0.35 && around.foot && (drip -= dt) < 0) { drip = 0.12 + 0.5 * Math.random(); puff(r, 0.05 + 0.06 * Math.random(), 1300 + 1500 * Math.random(), 3600, 1500, 0.05, 6, 0, Math.random() * 1.6 - 0.8); } }
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");

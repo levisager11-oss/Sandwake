@@ -35,6 +35,8 @@ void main() {
 
   vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G;
   float steep = length(s.slope), wall = steepened(G, vPos, smoothstep(0.55, 1.25, steep)), crack = 0.0;
+  // (The banks of its pool are earth, however steep.)
+  if (byWall > 0.0 && q.z < -17.0) wall *= smoothstep(2.0, 6.0, q.y);
   // (On a wall as steep as that over a waterfall every small bend would turn a whole stripe of it away from the light.)
   if (byWall > 0.0) G = normalize(mix(G, vec3(uFallWay.y, 0.12, -uFallWay.x), 0.55 * byWall * wall));
   vec3 rock = cliff(vPos, at, G, foot, dist, DEEP, MID, PALE, DARK, N, crack);
