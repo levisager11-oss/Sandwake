@@ -56,7 +56,7 @@ void main() {
   float bed_ = up;
   if (known && s.told.y < 200.0 && s.told.x < 900.0) {
     vec2 h = textureLod(uShape, vec3(vRingUv, float(vRing)), 0.0).xy; bed_ = h.x + h.y;
-    sea = smoothstep(${SHORE.toFixed(1)} - 1.2, ${SHORE.toFixed(1)} + 1.2, s.told.y) * (steep < 0.9 ? 1.0 - smoothstep(0.03, 0.35, bed_) : 0.0); bay = smoothstep(${SHORE.toFixed(1)} + 9.0, ${SHORE.toFixed(1)} + 3.0, s.told.y) * smoothstep(11.0, 7.0, up) * smoothstep(0.02, 0.0, wall);
+    sea = smoothstep(${SHORE.toFixed(1)} - 1.2, ${SHORE.toFixed(1)} + 1.2, s.told.y) * (steep < 0.9 ? 1.0 - smoothstep(0.03, 0.35, bed_) : 0.0) * smoothstep(6.0, 3.0, up); bay = smoothstep(${SHORE.toFixed(1)} + 9.0, ${SHORE.toFixed(1)} + 3.0, s.told.y) * smoothstep(11.0, 7.0, up) * smoothstep(0.02, 0.0, wall);
   }
   if (sea < 0.996 && bay < 0.996) {
     vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(vGround, 7.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 37.0, 2.8, flat_, r, 5.0);

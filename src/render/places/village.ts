@@ -22,7 +22,7 @@ import { VillageSlip, type Detail } from "./village-slip";
 import { basin, paving, quay, stone, vault, well } from "./village-square";
 
 /** From far out at sea it is a little larger than it is, above all higher: before a wall as high as that one would not find it. (It only ever grows as one comes nearer.) */
-export function looms(far: number): readonly [number, number] { const k = smooth(700, 3600, far); return [1 + 0.8 * k, 1 + 1.5 * k]; }
+export function looms(far: number): readonly [number, number] { const k = smooth(500, 3200, far); return [1 + 1.0 * k, 1 + 1.9 * k]; }
 /** Close to its walls the ground sees less of the sky (see `Caster`). */
 export function closeTo(p: VillagePlace): Caster["close"] {
   const one = (x: number, z: number, way: number, long: number, wide: number): Caster["close"][number] => { const a = out(p, x, z); return { x: a.x - p.x, z: a.z - p.z, way: heading(p, way), long, wide }; };

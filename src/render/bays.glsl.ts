@@ -16,7 +16,7 @@ float joined(float a, float b, float k) { float off = max(0.0, k - abs(a - b)); 
 float hollowed(vec2 w, float outward, float b, float c) {
   vec3 bay = bayBy(w); vec2 off = abs(w - bay.xy); if (max(off.x, off.y) > ${f(AWAY)}) return outward;
   float d = aroundBay(w, bay);
-  return joined(outward, ${f(ROUND)} - d + 0.25 * b + c - 5.0 * max(0.0, d - 350.0), 50.0);
+  return joined(outward, ${f(ROUND)} - d + 0.25 * b + c - 5.0 * max(0.0, d - 350.0), 130.0);
 }
 float bayFar(vec2 w, vec3 bay) { return aroundBay(w, bay) + 24.0 * noise(w / 231.0, 508u) + 11.0 * noise(w / 97.0, 501u) + 3.0 * noise(w / 31.0, 502u); }
 float ashore(float far, float outward) { return joined(${f(SURF)} - far, min(68.0 - outward, 40.0) - 0.7 * max(0.0, far - 330.0), 120.0); }

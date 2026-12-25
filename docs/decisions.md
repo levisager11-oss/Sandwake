@@ -257,3 +257,14 @@ changed with a word.
   picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
 - **Pools in the salt** are rose or turquoise here and there.
 - **Music:** three more pieces from ElevenLabs, 862 credits each. The one for the black land lay almost wholly below what a phone's speaker can give; its low strings are taken back.
+
+## The sunken village (25 December 2026)
+
+- **Four bays, at fixed places** (`BAYS` in `src/world/bays.ts`), so that havens, stacks and the ways in to them can be tested once and for all: no haven has moved. One lies 1.6 km from where one comes to the coast on the straight way.
+- **The tide is a function of the hour**: low twice a day (17.1 to 21.2, and twelve hours earlier), high shortly after noon and midnight. Seven of the eight hours at which a flight can begin find it low, falling, or just about to turn.
+  From wet ankles to the chest it takes rather more than a minute by day, and the gulls go up well before that.
+- **Only the bays have a tide.** The bar keeps the open sea out, which stays as it is and still ends a flight.
+- **Close by the water is a sheet of its own, from some hundred metres on the ground itself lies as high as the water.** So a bay has the same shape from any distance, and there is one draw more, only near a bay.
+- **Where the shore is, is told for each place and not read off the net**, for the same reason as the walls.
+- **Water at one's chest** brings one back to the aircraft without what one held; nobody drowns. An aircraft that is left standing floats up and loses a little of its hull until somebody flies it away. Coming down in deep water is the end.
+- **Everything one hears of it is made while it plays** (surf, running water, gulls, the bell): no new files.

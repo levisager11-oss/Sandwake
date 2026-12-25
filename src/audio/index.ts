@@ -203,7 +203,16 @@ export function createSound(): Sound {
     }
     if (near > 0.2) puff(r, vol * 0.9 * near, 1800, 3200, 900, 0.05, 1.2, 0.02, side);
   };
-  let tolls = 0; // seconds until it is struck again
+  /** A gull far up: a call that rises, breaks and falls, two to five times, each a little lower. */
+  const cry = (r: Rig, vol: number, side: number): void => {
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(), many = 2 + Math.floor(Math.random() * 4), base = 1150 + 420 * Math.random(); pan.pan.value = clamp(side, -1, 1); tone.type = "bandpass"; tone.frequency.value = 2100; tone.Q.value = 0.7; tone.connect(pan).connect(r.out);
+    for (let k = 0; k < many; k++) for (const [m, v] of [[1, 1], [2.01, 0.45], [3.02, 0.18]] as const) {
+      const t = r.ctx.currentTime + 0.02 + k * (0.30 + 0.05 * Math.random()), o = r.ctx.createOscillator(), g = r.ctx.createGain(), f = base * m * (1 - 0.05 * k), l = 0.26;
+      o.type = "sawtooth"; o.frequency.setValueAtTime(f * 0.82, t); o.frequency.exponentialRampToValueAtTime(f * 1.22, t + 0.07); o.frequency.exponentialRampToValueAtTime(f * 0.72, t + l); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v * (1 - 0.13 * k), t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + l);
+      o.connect(g).connect(tone); o.start(t); o.stop(t + l + 0.02);
+    }
+  };
+  let tolls = 0, cries = 6; // seconds until it is struck again, and until the next gull calls
 
   let clicked = -1e9; // when the shutter was last heard (ms)
   const s: Sound = {
@@ -294,6 +303,8 @@ export function createSound(): Sound {
       to(r.runs.gain, running * (0.7 + 0.3 * Math.sin(t * 1.9 + Math.sin(t * 0.7))), 0.25); to(r.runsTone.frequency, 1300 + 700 * Math.sin(t * 0.9) * Math.sin(t * 0.37), 0.3);
       tolls -= dt;
       if (tide && tide.comes > 0.05 && tide.full < 0.62 && tolls < 0 && s.on && !quiet) { tolls = 7.5 - 3.5 * tide.full + Math.random() * 0.8; const near = 1 / (1 + (tide.tower / 26) ** 1.5), loud = 1 / (1 + (tide.tower / 130) ** 1.4); if (loud > 0.04) toll(r, 0.20 * loud, tide.side, near); }
+      cries -= dt;
+      if (tide && cries < 0 && tide.far < 420 && s.on && !quiet) { cries = tide.comes > 0.05 || tide.full > 0.5 ? 1.2 + 3 * Math.random() : 7 + 14 * Math.random(); if (!around.night) cry(r, 0.030 * (around.foot ? 1 : 0.5) * smooth(420, 60, tide.far) * (0.4 + 0.6 * Math.random()), Math.random() * 1.6 - 0.8); }
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }

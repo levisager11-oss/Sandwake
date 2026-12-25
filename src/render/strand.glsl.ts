@@ -18,10 +18,11 @@ export const SHORE = FALL - 4.4;
 /** What still water shows: the sky with its clouds and the sun, and the cliffs that stand round it. Needs GROUND_GLSL (or its light and air), uShape, uWrap and uAt. */
 export const STILL_GLSL = DOMED_GLSL + /* glsl */`
 uniform vec4 uTide;
+uniform int uReady; // (whoever flies fast is ahead of the finest rings: they hold nothing then)
 // Height of the ground, from the ring that reaches there.
 float bedOf(vec2 p, int least) {
   vec2 d = abs(p - uEye.xz);
-  int ring = clamp(int(ceil(log2(max(max(d.x, d.y), 1.0) / ${(CELLS / 2 - 8).toFixed(1)}))), least, RINGS - 1);
+  int ring = clamp(int(ceil(log2(max(max(d.x, d.y), 1.0) / ${(CELLS / 2 - 8).toFixed(1)}))), max(least, uReady), RINGS - 1);
   vec2 h = textureLod(uShape, vec3((p + uWrap[ring]) / (uAt[ring].z * ${CELLS.toFixed(1)}), float(ring)), 0.0).xy;
   return h.x + h.y;
 }

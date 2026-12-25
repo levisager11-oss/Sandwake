@@ -37,7 +37,8 @@ function around(q: Bay, x: number, z: number): number { const c = Math.cos(q.ope
 export function hollowed(x: number, z: number, out: number, b: number, c: number): number {
   const q = bayBy(x); if (Math.abs(x - q.x) > AWAY || Math.abs(z - q.z) > AWAY) return out;
   const d = around(q, x, z);
-  return join(out, ROUND - d + 0.25 * b + c - 5 * Math.max(0, d - 350), 50);
+  // (Rounded off where the two meet: a sharper corner has another shape in every net that is coarser.)
+  return join(out, ROUND - d + 0.25 * b + c - 5 * Math.max(0, d - 350), 130);
 }
 
 /** The village's own ground: a low rise, its middle and half as long and as wide as it is level (m); and how much higher it is. */

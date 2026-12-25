@@ -63,7 +63,7 @@ void main() {
   float deep = uTide.x - bedOf(ground, 0);
   if (there <= 0.0 || deep < 0.0) discard;
   // What the ground knows of the place: whether it lies within the bar, and how high the sun has to stand there.
-  vec2 off = abs(ground - uEye.xz); int ring = clamp(int(ceil(log2(max(max(off.x, off.y), 1.0) / 110.0))), 0, RINGS - 1);
+  vec2 off = abs(ground - uEye.xz); int ring = clamp(int(ceil(log2(max(max(off.x, off.y), 1.0) / 110.0))), uReady, RINGS - 1);
   vec3 uv = vec3((ground + uWrap[ring]) / (uAt[ring].z * 256.0), float(ring));
   if (textureLod(uSlopes, uv, 0.0).w > ${CRESTS.toFixed(1)}) discard;
   vec2 r = patches(at);
