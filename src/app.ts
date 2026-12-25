@@ -227,8 +227,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   dress();
   ui.chooser.onStep = (by) => {
     if (ui.ways.asking) { ui.ways.turn(); return; }
-    if (mode === "today" || underway) return;
+    if (mode === "today") return;
     if (mode === "school") { lessonAt = clamp(lessonAt + by, 0, LESSONS.length - 1); dress(); return; }
+    if (underway) return; // (they stand somewhere else until one is there)
     const next = CRAFTS[CRAFTS.indexOf(formation.awaited ?? kind) + by];
     // (Not while the camera is still on its way back to the title.)
     if (!flying && beside === 1 && next) { formation.choose(next); if (own(next)) { settings.craft = next; save(settings); } dress(); }
