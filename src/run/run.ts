@@ -53,6 +53,8 @@ export interface Run {
   /** The hardest touch while landing (m/s). */
   touch: number;
   world: World;
+  /** Who flies in it: another one after a crash in a free flight. */
+  who: Flight;
   rules: Rules;
   /** How much of the storm is left: 1 as it comes, less while it thins out over somebody who has let it roll over; and seconds of calm still to come once it is gone. */
   thin: number; calm: number;
@@ -101,13 +103,13 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
+    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
-        const near = nearRockTop(x, z, tables, f.y);
+        const near = nearRockTop(x, z, tables, run.who.y);
         if (near > y) y = near;
-        return bears(f, x, z, y);
+        return bears(run.who, x, z, y);
       },
       wind(x, y, z, t, o) {
         windAt(x, y, z, t, o);
@@ -168,6 +170,7 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 /** One step of flight, storm, rock and score. `hands` is left as it is. */
 export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void {
   if (run.end) return;
+  run.who = f;
   const { storm, goal } = run, tough = run.rules.tough * f.spec.sturdy, tables = run.from ? [goal, run.from] : [goal];
   Object.assign(mine, hands);
   run.time += dt; run.harm = 0;
@@ -235,7 +238,7 @@ const idle: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 /** One step while the aircraft stands in the sand and one is at `at`, beside it or in it: the storm comes on, slower by `waits`. Nothing is counted. Gives back how deep the aircraft stands in the storm. */
 export function standStep(run: Run, f: Flight, at: { x: number; y: number; z: number }, waits: number, dt: number): number {
   if (run.end) return 0;
-  run.time += dt; run.harm = 0;
+  run.who = f; run.time += dt; run.harm = 0;
   still.ground = run.world.ground;
   step(f, idle, still, dt); { const lost = flood(run, f, dt); if (lost !== "sunk") gnaw(run, f, lost); }
   // What one sees and hears of it goes by where one is oneself.

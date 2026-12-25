@@ -80,8 +80,8 @@ const cargoFor = (to: Haven, far: number, rock: number, takes: Takes): Cargo => 
 };
 
 const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-/** A haven leans on its rock: coming from behind that, one would have to fly round it first. (Over one on stilts one simply flies.) */
-const open = (to: Haven, a: number): boolean => !to.rock || between(a, to.wall) < 1.85;
+/** A haven leans on its rock, or hangs in the wall of a gorge: coming from behind that, one would have to fly round it first, or turn down there. (Over one on stilts one simply flies.) */
+const open = (to: Haven, a: number): boolean => !(to.rock || to.land === "canyon") || between(a, to.wall) < 1.85;
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 /** Where to take off to from a table: as nearly towards the goal as there is free air. */

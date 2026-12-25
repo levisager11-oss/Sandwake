@@ -294,3 +294,7 @@ changed with a word.
 - **White horses break one by one**, each somewhere in its square of the sea, for some seconds, and leave a net of bubbles behind. Out of a pattern they always stood in rows. The surf before cliffs and bars is a narrow crest with such a net behind it.
 - **Bridges of rock, windows and pillars** stand in the gorges, one about every three kilometres, never two of a kind in a row, each worked out for its own spot from the same sums that stop the aircraft (`src/world/bridge*.ts`). Every aircraft
   gets through every one of them. Models: Rainbow Bridge, Sipapu, Owachomo, Spider Rock, the Totem Pole. One cannot land on them.
+- **On foot in the lands** one stops at the edge of a cliff (`src/walk/edges.ts`), wades out into the open sea for some twelve metres before it carries one back, and whoever slides down a volcano is by the aircraft again after 45 metres:
+  nobody climbs back up there, and a flight must not end like that.
+- **After a crash in the canyon** the next aircraft begins over the rim, not down in the gorge, and one that flies by itself keeps out of the gorges (`src/run/again.ts`). The hour only changes when somebody has flown.
+- **Hanging havens** count as leaning on their wall: ways that come from behind it are offered only when there is nothing better.
