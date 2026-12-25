@@ -40,10 +40,10 @@ export function sheet(s: Solid, grid: readonly (readonly Point[])[], long: numbe
 }
 const LAY = OWN.rope.metres;
 /** Laid rope: its strands are painted, and begin anew every `LAY` metres. */
-export function rope(s: Solid, pts: readonly Point[], r: number, sides = 8): void {
+export function rope(s: Solid, pts: readonly Point[], r: number, sides = 8, c = OWN.rope): void {
   if (s.detail === CAST) return;
-  s.home(); s.cell = OWN.rope;
-  const c = OWN.rope, n = pts.length - 1, circle = (p: readonly number[], k: number, u: number): number => {
+  s.home(); s.cell = c;
+  const n = pts.length - 1, circle = (p: readonly number[], k: number, u: number): number => {
     const a = pts[Math.max(0, k - 1)], b = pts[Math.min(n, k + 1)];
     aim(g, 0, 0, 0, b[0] - a[0], b[1] - a[1], b[2] - a[2], 0.12, 0.2, 1);
     let first = 0;

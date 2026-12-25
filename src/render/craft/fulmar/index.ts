@@ -11,9 +11,9 @@ import { paintMetal } from "./paint-metal";
 import { LEG, SOFT, TAIL, WING, manner } from "./plan";
 import { RAMS, buildWings } from "./wings";
 
-/** Threads of wool along the hem, by which one sees how the air runs, and one long pennant from the mast. */
+/** Threads of wool along the hem, by which one sees how the air runs, and a pennant at the stern. */
 const RIBBONS: readonly Ribbon[] = [
-  { on: "body", side: 0, at: [0.02, 0.7, 0.14], length: 2.3, wide: 0.06, piece: PENNANT, parts: 12 },
+  { on: "tail", side: 0, at: [0, 0.2, 0.04], length: 2.3, wide: 0.06, piece: PENNANT, parts: 12 },
   ...[0, 1].flatMap((side) => [1, 4, 6, 9].map((r): Ribbon => ({ on: r, side, at: [0.02, 0, 0], length: 0.42 + 0.05 * ((r + side * 3) % 4), wide: 0.026, piece: TELL, parts: 4 }))),
 ];
 
@@ -22,10 +22,10 @@ export const FULMAR_KIT: Kit = {
     wing: WING, tail: TAIL, sheet: SHEET, lacing,
     nose: onHull(-0.7, 70 * Math.PI / 180, 0.02, [0, 0, 0]), front: [0.2, -0.13],
     panels: 12, scallop: [0.02, 0.02, 0.02, 0.02, 0.02, 0.022, 0.025, 0.03, 0.035, 0.04, 0.04, 0.03], belly: [0.05, 0.05, 0.055, 0.055, 0.055, 0.055, 0.055, 0.05, 0.05, 0.045, 0.04, 0.03],
-    across: 5, along: 9, plain: [2, 2], leads: 8, ribbons: RIBBONS, floor: (z) => section(Math.min(3.3, z)).top + 0.05,
+    across: 4, along: 8, plain: [2, 2], leads: 8, ribbons: RIBBONS, floor: (z) => section(Math.min(3.3, z)).top + 0.05,
     tears: [
-      { on: { panel: 3, side: 0 }, cells: [0, 5, 2, 8], at: [2.5, 5.2], wide: 0.42, long: 0.46, corner: -1, stitch: 0.052 },
-      { on: { panel: 1, side: 1 }, cells: [0, 5, 3, 8], at: [2.5, 5.6], wide: 0.34, long: 0.4, corner: -1, stitch: 0.05 },
+      { on: { panel: 3, side: 0 }, cells: [0, 4, 2, 7], at: [2, 4.6], wide: 0.42, long: 0.46, corner: -1, stitch: 0.052 },
+      { on: { panel: 1, side: 1 }, cells: [0, 4, 2, 7], at: [2, 4.9], wide: 0.34, long: 0.4, corner: -1, stitch: 0.05 },
     ],
   },
   soft: SOFT, legs: LEG, rams: RAMS,

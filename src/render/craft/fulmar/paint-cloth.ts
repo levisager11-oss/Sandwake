@@ -14,12 +14,12 @@ export const SHEET: Sheet = {
 };
 export const PENNANT = TAIL.vanes, TELL = PENNANT + 1;
 
-const LOOK: Look = { dye: [0.42, 0.47, 0.53], tint: [12, 14, 17], takes: 0.3, bleach: 0.5, thread: 1, thin: 0.95, lined: true, even: 0.4 };
+const LOOK: Look = { dye: [0.49, 0.54, 0.57], tint: [12, 15, 17], takes: 0.3, bleach: 0.5, thread: 1, thin: 0.95, lined: true, even: 0.4 };
 const SAIL = "#e4e1d6", TARRED = "#464a50", ASH = "#8d8473";
 /** What a vane's piece of the sheet shows: so long, and so wide (m). */
 const VANE = [1.816, 0.396] as const;
 /** How deep each panel was dipped (0 to 255), from the body to the tip, and where along the ribs its dark hem begins. */
-const GREY = [136, 133, 130, 130, 128, 124, 104, 74, 112, 150, 186, 214], DARK = [0.86, 0.85, 0.84, 0.83, 0.82, 0.81, 0.8, 0.78, 0.74, 0.66, 0.5, 0.3, 0.1];
+const GREY = [156, 153, 150, 149, 146, 140, 112, 76, 118, 160, 196, 222], DARK = [0.86, 0.85, 0.84, 0.83, 0.82, 0.81, 0.8, 0.78, 0.74, 0.66, 0.5, 0.3, 0.1];
 
 export function* paintCloth(plan: Plan, share: number, smooth: number): Generator<void, Painted> {
   const s = yield* layOut(share, SAIL, "rgb(128,200,250)");
