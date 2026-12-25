@@ -37,6 +37,8 @@ export function* raiseShip(m: Mould, p: ShipPlace, zero: number, flock: (m: Moul
   const ends: [number, number][] = [];
   let birds: [number, number] = [0, 0], cast = 0;
   for (const detail of [0, 1, 2] as Detail[]) {
+    // (Its floors have to be known long before anybody walks on them. From kilometres away it is already there meanwhile.)
+    if (detail === 1) yield* p.ship.ready();
     const start = m.corners, from = m.points, y = new ShipSlip(m, p.ship, detail, zero);
     yield* terraces(y); yield* planks(y, false); yield* timbers(y); yield* stern(y, false); yield* figure(y); yield* deck(y, false); yield* deck(y, true); yield* spars(y);
     if (detail) { yield* planks(y, true); yield* ribs(y); yield* beams(y); yield* walls(y); yield* stairs(y); yield* fittings(y); yield* floor(y); }

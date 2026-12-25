@@ -10,7 +10,7 @@ import { WIND } from "./dunes";
 import { rand2 } from "./noise";
 import type { Find, FindKind, Place } from "./places";
 
-export interface ShipPlace extends Place { ship: Ship & { ground(): readonly Floor[]; /** The same in small steps, long before anybody comes near. */ ready(): Generator<void> } }
+export interface ShipPlace extends Place { ship: Ship & { ground(): readonly Floor[]; /** The same in small steps, long before anybody comes near. */ ready(): Generator<void | undefined, void> } }
 export const isShip = (p: Place): p is ShipPlace => p.kind === "ship";
 /** Nothing of it lies farther from its middle (m). */
 export const REACH = 48;
@@ -28,7 +28,7 @@ export function* raiseShip(i: number, j: number, x: number, z: number, layout: n
   // It leans away from it, and its bow stands a little high.
   const holes = holesOf(form), h: Half = { stern: false, s0: 32, o: [0, level + SUNK, 0], ...ways(0, 0.014 + 0.012 * d(2), 0.062 + 0.026 * d(3)), holes };
   yield;
-  const crust = crustOf(h, form.seed, level), ship: Ship = { form, h, holes, crust, level };
+  const crust = yield* crustOf(h, form.seed, level), ship: Ship = { form, h, holes, crust, level };
   yield;
   const c = cos(turn), n = sin(turn), side = mirror ? -1 : 1, own = (wx: number, wz: number): [number, number] => [(c * (wx - x) + n * (wz - z)) * side, c * (wz - z) - n * (wx - x)];
   let known: readonly Floor[] | null = null, work: ReturnType<typeof explore> | null = null;

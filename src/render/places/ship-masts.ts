@@ -102,7 +102,7 @@ export function* rigging(y: ShipSlip): Generator<void> {
       gone.push(dice(k + n * 9, side + 4) < (side > 0 ? 0.30 : 0.12) && k > 0);
       if (!detail && k % 2) continue;
       // One that has parted hangs straight down, and is carried out by the wind.
-      if (gone[k]) { if (detail) { const l = 9 + 9 * dice(k, 12); y.rope([top[0] + side * 0.2, top[1] - 0.1 * k, top[2]], [top[0] + g[0] * l + 0.8, top[1] + g[1] * l, top[2] + g[2] * l + 0.4], 0, thick, 0.25, 4); } }
+      if (gone[k]) { if (detail) { const l = n ? 5 + 6 * dice(k, 12) : 9 + 9 * dice(k, 12); y.rope([top[0] + side * 0.2, top[1] - 0.1 * k, top[2]], [top[0] + g[0] * l + 0.8, top[1] + g[1] * l, top[2] + g[2] * l + 0.4], 0, thick, 0.25, 4); } }
       else y.rope([top[0] + side * 0.2, top[1] - 0.1 * k, top[2]], foot, 0.12, thick * 1.25, 0.05, fine ? 3 : detail ? 2 : 1);
       if (fine && !gone[k]) { m.age = 0.6; const p = along(foot, top, 0.035), r = along(foot, top, 0.055); y.round(WOOD, [p, along(p, r, 0.5), r], (i) => i === 1 ? 0.075 : 0.045, 5); m.age = 0.35; }
     }

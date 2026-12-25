@@ -3,6 +3,7 @@
 import { BREACH, BREACH_AT, BAY, clamp, CLIMB, deckAt, half, smooth, stemAt, sternAt, SUNK } from "./ship-form";
 import { hull, lies, type Half } from "./giant-ground";
 import { noise } from "./noise";
+import { late, rest } from "./steps";
 
 const { abs, hypot, max, min, PI, sin } = Math;
 /** One terrace over the other (m), how many at most, and metres along the hull from one place to the next. */
@@ -24,7 +25,8 @@ export interface Crust {
   up(X: number, Z: number): number;
 }
 
-export function crustOf(h: Half, seed: number, level: number): Crust {
+/** In small steps. */
+export function* crustOf(h: Half, seed: number, level: number): Generator<undefined, Crust> {
   // The line the hull draws on the salt: from the stem back along its right side, round the stern and forward again.
   const line: [number, number, number][] = [], low = (s: number, x: number): number => hull(h, ...plan(s, x))[2];
   function plan(s: number, x: number): [number, number, number] { const [X, , Z] = lies(h, s, x, -SUNK); return [X, level, Z]; }
@@ -32,6 +34,7 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
   const first = 5.1, last = sternAt(-SUNK) + 0.1;
   for (let s = first; s < last; s += 0.35) line.push(edge(s, 1));
   for (let s = last; s > first; s -= 0.35) line.push(edge(s, -1));
+  yield;
   let long = 0; const far = [0];
   for (let k = 1; k <= line.length; k++) { const a = line[k - 1], b = line[k % line.length]; far.push(long += hypot(b[0] - a[0], b[1] - a[1])); }
   const many = Math.round(long / APART), at = new Float32Array(many * 4), high = new Float32Array(many), rims = new Float32Array(many * MOST).fill(-1), own = new Float32Array(many);
@@ -42,6 +45,7 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
     let nx = 0, nz = 0; for (const e of [0.6, 1.4, 2.4]) { const a = spot(i / many - e / long), b = spot(i / many + e / long), l = hypot(b[0] - a[0], b[1] - a[1]) || 1; nx += -(b[1] - a[1]) / l; nz += (b[0] - a[0]) / l; }
     const l = hypot(nx, nz) || 1, side = nx * x + nz * (z - (32 - h.s0)) * 0.1 < 0 ? -1 : 1;
     at.set([x, z, nx / l * side, nz / l * side], i * 4);
+    if (late()) yield* rest();
   }
   const hullAt = (i: number, up: number): number => {
     const s = abs(own[i]), foot = -SUNK, y = foot + up, nx = abs(at[i * 4 + 2]), nz = at[i * 4 + 3];
@@ -76,6 +80,7 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
       rims[k] = n ? min(rims[k] + max(0, hullAt(i, STEP * (n + 1))), rims[k - 1] - 0.10) : rims[k] + max(0, hullAt(i, STEP));
       if (rims[k] < hullAt(i, STEP * (n + 1)) + 0.06) { rims.fill(-1, k, (i + 1) * MOST); break; }
     }
+    if (late()) yield* rest();
   }
   const rim = (i: number, n: number): number => rims[i * MOST + n];
   return {

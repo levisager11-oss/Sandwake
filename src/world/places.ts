@@ -243,7 +243,8 @@ export function* layBare(x: number, z: number, luck: number): Generator<undefine
   let best: { x: number; z: number; bad: number } | null = null;
   for (let k = 0; k < 40; k++) {
     const a = rand2(n, k, 211) * TAU, r = 110 + 130 * rand2(k, n, 212), px = Math.round(x + Math.cos(a) * r), pz = Math.round(z + Math.sin(a) * r);
-    if (islandsAbout(px, pz) || havensNear(px, pz, HAVEN * 0.4).length || bared.some((p) => Math.hypot(p.x - px, p.z - pz) < 90) || placesNear(px, pz, 90, true).length) continue;
+    // (Couriers lie in the dunes alone: on salt or water there is nothing to blow away.)
+    if (!atHome(px, pz, 20) || islandsAbout(px, pz) || havensNear(px, pz, HAVEN * 0.4).length || bared.some((p) => Math.hypot(p.x - px, p.z - pz) < 90) || placesNear(px, pz, 90, true).length) continue;
     yield;
     level(px, pz, 9, flat);
     const bad = flat.slope * 4 + flat.off + r / 400;
