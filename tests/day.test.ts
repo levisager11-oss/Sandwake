@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CRAFTS } from "../src/flight/spec";
+import { FIRST } from "../src/flight/spec";
 import { dayOf, idOf, today, TRIES, triesLeft, untilNext } from "../src/run/day";
 import { firstWay } from "../src/run/journey";
 import { height } from "../src/world/dunes";
@@ -18,7 +18,9 @@ describe("the daily run", () => {
   });
   it("lets the four aircraft take turns, never one on two days in a row", () => {
     const all = days.map((d) => dayOf(d).craft); all.forEach((c, i) => { if (i) expect(c, days[i]).not.toBe(all[i - 1]); });
-    for (const c of CRAFTS) expect(all.filter((o) => o === c).length).toBe(12);
+    for (const c of FIRST) expect(all.filter((o) => o === c).length).toBe(12);
+    // As version 1.0 dealt them out, from Christmas 2026 on: whatever is built later, nobody's day may change.
+    expect(all.slice(0, 24).map((c) => c[0]).join("")).toBe("slhslsshslshlhsslshshlss");
   });
   it("begins in free air, some eight kilometres before a haven that lies ahead", () => {
     for (const id of days) {

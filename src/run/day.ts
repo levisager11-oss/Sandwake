@@ -1,6 +1,6 @@
 // The daily run: from midnight UTC on everybody has the same start, the same hour, storm, offers and raiders, and the same
 // aircraft. Three tries, the best one counts. No picture in here.
-import { CRAFTS, type Craft } from "../flight/spec";
+import { FIRST, type FirstCraft } from "../flight/spec";
 import { height } from "../world/dunes";
 import { havensNear } from "../world/havens";
 import { rand2 } from "../world/noise";
@@ -14,7 +14,7 @@ export const COUNTS = 30;
 export interface Day {
   /** The day itself, such as "2026-12-25". */
   id: string;
-  seed: number; craft: Craft; hour: number;
+  seed: number; craft: FirstCraft; hour: number;
   x: number; z: number; heading: number;
 }
 /** What one has done on a day. */
@@ -24,7 +24,8 @@ export interface Tries { id: string; used: number; best: number }
 const HOURS = [7, 8.2, 9.6, 13.2, 15.4, 16.4, 17.2, 17.8, 20.6] as const;
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 
-const turns = (round: number): Craft[] => [...CRAFTS].sort((a, b) => rand2(round, CRAFTS.indexOf(a), 302) - rand2(round, CRAFTS.indexOf(b), 302));
+/** (The four there were from the start, for good: whoever flies a day that is long past finds it as it was.) */
+const turns = (round: number): FirstCraft[] => [...FIRST].sort((a, b) => rand2(round, FIRST.indexOf(a), 302) - rand2(round, FIRST.indexOf(b), 302));
 
 export const idOf = (now: Date): string => now.toISOString().slice(0, 10);
 /** Everything about a day follows from its date. */

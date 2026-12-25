@@ -1,7 +1,7 @@
 // An aircraft that came down today: whole but for what broke when it hit, its paint still bright, one wing up against the
 // sky, and a plate with its pilot's name. (Where it is solid and what can be taken stands in world/fallen.ts; furrow and smoke
 // in scraped.ts.)
-import type { Craft } from "../../flight/spec";
+import type { FirstCraft } from "../../flight/spec";
 import { height } from "../../world/dunes";
 import type { FallenPlace, Way } from "../../world/fallen";
 import { drifted } from "../../world/rocks";
@@ -31,7 +31,7 @@ interface Build {
 const OFF = 0.055;
 /** Which side of the hull (1 the right one), along it, and round it (0 its back). */
 type Spot = readonly [number, number, number];
-const BUILD: Record<Craft, Build> = {
+const BUILD: Record<FirstCraft, Build> = {
   heron: { laps: HERON, breaks: 2.7, tail: [-0.6, 2.4, 0.16], long: 0.50, high: 0.125, names: { slid: [[1, 2.75, 1.47], [-1, -1.5, 1.0]], rolled: [[1, 1.8, 2.15], [-1, 1.8, 0.3]] }, up: [0.74, 0.66], dug: [0.20, 0.17] },
   swift: { laps: SWIFT, breaks: 2.1, tail: [-0.5, 1.9, 0.12], long: 0.42, high: 0.105, names: { slid: [[1, 0.25, 1.6], [-1, -1.0, 0.87]], rolled: [[1, 1.2, 2.15], [-1, 1.2, 0.3]] }, up: [0.62, 0.55], dug: [0.25, 0.22] },
   lammer: { laps: LAMMER, breaks: 3.5, tail: [-0.8, 3.2, 0.22], long: 0.56, high: 0.14, names: { slid: [[1, 4.3, 1.47], [-1, -2.7, 1.05]], rolled: [[1, 2.4, 2.1], [-1, 2.4, 0.35]] }, up: [0.98, 0.90], dug: [0.13, 0.11] },
@@ -39,7 +39,7 @@ const BUILD: Record<Craft, Build> = {
 };
 
 /** Its pieces. A plate of the hull that carries a name is never gone. */
-function piecesOf(craft: Craft, way: Way, seed: number): Piece[] {
+function piecesOf(craft: FirstCraft, way: Way, seed: number): Piece[] {
   const b = BUILD[craft], own = plates(seed, b.laps, 0.07), cloth = tatters(seed, 0.26), vanes = tatters(seed + 0.3, 0.3, 1.2);
   const hull = (z: number, a: number): number => b.names[way.name].some(([side, nz, na]) => Math.abs(z - nz) < b.long + 0.15 && Math.abs(Math.atan2(Math.sin(a - side * na), Math.cos(a - side * na))) < 0.65) ? WHOLE : own(z, a);
   if (way.name === "slid") return [{
@@ -57,7 +57,7 @@ function piecesOf(craft: Craft, way: Way, seed: number): Piece[] {
 }
 
 /** A flat plate riveted onto the hull: its middle, and half of it to the right, upwards and outwards as one reads it. (Flat, and as far off as the hull under it asks for: none of that may come through.) */
-function plateAt(craft: Craft, [side, z, a]: Spot): { mid: number[]; right: number[]; up: number[]; out: number[] } {
+function plateAt(craft: FirstCraft, [side, z, a]: Spot): { mid: number[]; right: number[]; up: number[]; out: number[] } {
   const { long, high } = BUILD[craft], hull = (dz: number, da: number, off: number): number[] => BODIES[craft].onHull(z + dz, side * (a + da), off, [0, 0, 0]), less = (p: number[], q: number[]): number[] => p.map((v, k) => v - q[k]), dot = (p: number[], q: number[]): number => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
   const mid = hull(0, 0, 0), out = less(hull(0, 0, 1), mid), one = 1 / Math.hypot(...out); for (let k = 0; k < 3; k++) out[k] *= one;
   // (Read from outside it runs towards the nose on the right side and away from it on the left.)
@@ -67,7 +67,7 @@ function plateAt(craft: Craft, [side, z, a]: Spot): { mid: number[]; right: numb
   let most = 0; for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) most = Math.max(most, dot(less(hull(i / 2 * long, j * round, 0), mid), out));
   return { mid: mid.map((v, k) => v + out[k] * (most + OFF)), right, up, out };
 }
-function plaque(m: Mould, craft: Craft, spot: Spot, mirror: boolean, seat: Frame): void {
+function plaque(m: Mould, craft: FirstCraft, spot: Spot, mirror: boolean, seat: Frame): void {
   const { mid, right, up, out } = plateAt(craft, spot), sheet = m.sheet, first = m.points, N = 4, on = (k: number, s: number, t: number): number => mid[k] + right[k] * s + up[k] * t;
   m.sheet = m.tile;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {

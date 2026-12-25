@@ -15,8 +15,8 @@ export const DEG = Math.PI / 180;
 export const NODES = 11;
 
 export interface Rib {
-  /** What carries it: the elbow, the forearm at `x` metres, the hand at (x, z), or the leading rib at its point number `x`. */
-  on: "elbow" | "fore" | "hand" | "spar"; x: number; z: number;
+  /** What carries it: the arm or the forearm at `x` metres, the elbow, the hand at (x, z), or the leading rib at its point number `x`. */
+  on: "arm" | "elbow" | "fore" | "hand" | "spar"; x: number; z: number;
   length: number;
   /** Direction in the plane of the wing, stretched and folded: 0 points out, 90 degrees back. On the spar it is counted from the spar. */
   open: number; shut: number;
@@ -106,6 +106,10 @@ export function solve(plan: WingPlan, rig: WingRig, p: WingSide, shiver: number,
   for (let r = plan.ribs.length - 1; r >= 0; r--) {
     const rib = plan.ribs[r], row = ribs[r], first = row[0], flex = soft ? soft.ribs[r] : load * rib.give;
     if (rib.on === "elbow") copy(first, middle);
+    else if (rib.on === "arm") {
+      copy(first, inner);
+      first[9] = arm[9] + arm[0] * rib.x; first[10] = arm[10] + arm[1] * rib.x; first[11] = arm[11] + arm[2] * rib.x;
+    }
     else if (rib.on === "fore") {
       copy(first, middle);
       first[9] = fore[9] + fore[0] * rib.x; first[10] = fore[10] + fore[1] * rib.x; first[11] = fore[11] + fore[2] * rib.x;

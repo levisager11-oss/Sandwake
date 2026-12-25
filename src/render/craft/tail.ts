@@ -107,6 +107,8 @@ export interface LegPlan {
   aside: readonly [number, number];
   /** Thickness against the Heron's, and length of the toes. */
   stout: number; toes: number;
+  /** Skin between the toes. They close like a fan when the legs are tucked away. */
+  web?: boolean;
 }
 
 /** How far under the shoulders the feet stand when the legs are out (m, negative). */
@@ -138,6 +140,7 @@ export function solveLeg(plan: LegPlan, rig: LegRig, out: number, swing: { thigh
   const droop = hang * a, trail = (swing.thigh + swing.shank) * a;
   lift(toes, -mix(-12, 180, a) * DEG + 0.95 * droop + trail);
   lift(spur, -mix(-26, 8, a) * DEG - 0.7 * droop + trail);
+  if (plan.web && a < 1) for (let i = 6; i < 9; i++) toes[i] *= mix(0.28, 1, a);
 }
 
 /** `j` is the first joint of this side. */
@@ -174,6 +177,16 @@ export function buildLeg(s: Solid, plan: LegPlan, j: number, left: boolean, cell
   const L = plan.toes;
   s.bone = j + TOES;
   toe(-0.42, L * 0.84); toe(0, L); toe(0.42, L * 0.84);
+  if (plan.web) {
+    // Drawn in between two toes, like the hem of a sail.
+    const side = L * 0.84 * 0.9, sn = Math.sin(0.42), cs = Math.cos(0.42), rim: [number, number][] = [];
+    for (const way of [-1, 1]) {
+      const edge = Array.from({ length: 6 }, (_, i): [number, number] => { const t = i / 5, slack = 1 - 0.2 * 4 * t * (1 - t); return [(cs * side * (1 - t) + 0.93 * L * t) * slack, way * sn * side * (1 - t) * slack]; });
+      rim.push(...(way < 0 ? edge : edge.reverse().slice(1)));
+    }
+    s.cell = cells.leather;
+    s.place(place(g, 0, 0, 0)).plate([[0.06 * L, 0], ...rim], 0.012 * k, 0.004 * k, -0.014 * k);
+  }
   s.bone = j + SPUR;
   toe(0, L * 0.53);
   s.mirror = false; s.shade = 1; s.thin = 1;

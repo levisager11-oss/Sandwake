@@ -135,6 +135,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
     if (f.stalled < 0.12) f.dropped = 0; else if (!f.dropped && f.stalled > 0.3) f.dropped = f.roll < 0 || f.roll === 0 && x < 0 ? -1 : 1;
     bank += f.dropped * snap * f.stalled;
   }
+  if (s.skims) { const room = Math.asin(clamp(2 * (f.above + 0.7 * Math.min(0, f.vy) + s.stand) / s.span, 0, 1)); bank = clamp(bank, -room, room); }
   const rq = s.rollQuick * heavy * (0.55 + 0.45 * grip);
   f.rollRate += (rq * rq * (bank - f.roll) - 1.8 * rq * f.rollRate) * dt;
   f.roll += f.rollRate * dt;

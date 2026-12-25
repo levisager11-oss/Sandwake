@@ -2,7 +2,7 @@
 // never meant to have, a few parts at a time. Nothing of an aircraft is changed or copied for it.
 import { DataTexture, type BufferGeometry, type Mesh, type SkinnedMesh } from "three";
 import type { Pose, WingSide } from "../../core/types";
-import type { Craft as Kind } from "../../flight/spec";
+import type { FirstCraft as Kind } from "../../flight/spec";
 import { CELLS } from "../craft/cells";
 import { frame, type Frame } from "../craft/frame";
 import { HERON_KIT } from "../craft/heron";

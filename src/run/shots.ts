@@ -1,6 +1,6 @@
 // Darts in the air: slow enough to be seen, and they follow only a little.
 import type { Flight } from "../flight/flight";
-import { sizeOf } from "../flight/spec";
+import { bodyOf, sizeOf } from "../flight/spec";
 import { height } from "../world/dunes";
 import type { Near } from "../world/rocks";
 import { fall, tell, type Hunter } from "./hunt";
@@ -72,7 +72,7 @@ const inRock = (raid: Raid, d: Dart): boolean => { const h = raid.raiders[0] as 
 
 /** It has caught the courier: a fifth of the hull, a blow to the cargo, and everything turns over for a moment. */
 function hit(raid: Raid, run: Run, f: Flight, d: Dart): void {
-  const tough = run.rules.tough * f.spec.sturdy, thrown = 1 / sizeOf(f.spec), side = Math.sin(Math.atan2(d.vx, -d.vz) - f.heading) >= 0 ? 1 : -1, whole = run.hull > 0.3;
+  const tough = run.rules.tough * f.spec.sturdy, thrown = 1 / bodyOf(f.spec), side = Math.sin(Math.atan2(d.vx, -d.vz) - f.heading) >= 0 ? 1 : -1, whole = run.hull > 0.3;
   run.hull = Math.max(whole ? 0.06 : 0, run.hull - HIT / tough); run.harm += HIT; run.shot = run.hull <= 0;
   spoil(run.score);
   f.rollRate += side * 3.4 * thrown; f.headingRate += side * 0.5 * thrown; f.pitchRate += 0.8 * thrown;

@@ -5,6 +5,10 @@ export interface Spec {
   /** Height of the shoulders above the sand when it stands (m). */
   stand: number;
   span: number;
+  /** How large its body is, 1 is the Heron's, where the wings are longer than it lets one expect. */
+  body?: number;
+  /** Close above the sand it leans no farther than its wingtips have room: long wings on short legs. */
+  skims?: boolean;
   /** The slowest it can fly level with spread wings (m/s). */
   stall: number;
   /** The most the wings can pull, in times its own weight. */
@@ -193,12 +197,44 @@ export const RAIDER: Spec = {
   takes: "all", darts: 0,
 };
 
-export type Craft = "heron" | "swift" | "lammer" | "shrike";
+/** A sea bird: the longest and narrowest wings of all. It gives up hardly any height and keeps its speed, and is glad of every breath of
+ * rising air; but its beat is slow and weak, it leans unwillingly, and in a gorge it has no room to turn. */
+export const FULMAR: Spec = {
+  name: "Fulmar",
+  stand: 2.78,
+  span: 24, body: 0.95, skims: true,
+  stall: 17,
+  maxLoad: 3.6,
+  drag: 0.15e-4, dragFast: 2.0e-6,
+  dragLift: 1,
+  foldLift: 0.3, foldDrag: 0.85,
+  power: 100, push: 7.5, hover: 1.35,
+  rate: 0.95, rateFull: 1.2,
+  maxBank: 0.76, maxUp: 0.65, maxDown: 0.8,
+  rollQuick: 1.6, pitchQuick: 2,
+  follow: 0.55,
+  turn: 1.38,
+  strainBeat: 0.13, coolGlide: 0.055, coolFold: 0.085,
+  tire: 1,
+  strainLoad: 2.2,
+  crash: 8.5,
+  calmFrom: 42, calmTo: 50, calmNose: -0.026,
+  nimble: 0.65, plunge: 0.85, pivot: 0.6, soar: 1.7, snap: 0, restless: 0, sturdy: 0.75, approach: 1.5, braking: 1.1,
+  beatTop: 0.52, beatLow: -0.25, held: 0.03,
+  takes: "light", darts: 0,
+};
+
+export type Craft = "heron" | "swift" | "lammer" | "shrike" | "fulmar";
+/** The four there were when the desert was filled: whoever lies crashed in it, and the daily run, know no others. */
+export const FIRST = ["swift", "heron", "lammer", "shrike"] as const;
+export type FirstCraft = (typeof FIRST)[number];
 /** In the order in which they stand beside each other. */
-export const CRAFTS: readonly Craft[] = ["swift", "heron", "lammer", "shrike"];
-export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE };
+export const CRAFTS: readonly Craft[] = [...FIRST, "fulmar"];
+export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE, fulmar: FULMAR };
 /** How large it is: 1 is the Heron. */
 export const sizeOf = (s: Spec): number => s.span / 15;
+/** The same for its body alone: what bumps against rock, how easily it is thrown about, and its feet. */
+export const bodyOf = (s: Spec): number => s.body ?? sizeOf(s);
 /** How much farther its wingtips reach than the Heron's (m). */
 export const wider = (s: Spec): number => (s.span - 15) / 2;
 

@@ -4,7 +4,7 @@ import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
 import type { Foot } from "./audio/foot";
 import { createFlight, step, type Flight } from "./flight/flight";
-import { CRAFTS, NEUTRAL, SPECS, sizeOf, type Craft, type Tuning } from "./flight/spec";
+import { bodyOf, CRAFTS, NEUTRAL, SPECS, sizeOf, type Craft, type Tuning } from "./flight/spec";
 import { newPose, poseWings } from "./flight/wings";
 import { createCockpit } from "./cockpit";
 import { createHangar, type CraftModel } from "./craft";
@@ -147,7 +147,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   let shownHour = settings.hour;
   /** Camera and sound suit the size of what is flown. */
-  const fit = (): void => { chase.distance = settings.distance * VIEW[kind].far; chase.quick = VIEW[kind].quick; sound.size = sizeOf(SPECS[kind]); };
+  const fit = (): void => { chase.distance = settings.distance * VIEW[kind].far; chase.quick = VIEW[kind].quick; sound.size = Math.sqrt(sizeOf(SPECS[kind]) * bodyOf(SPECS[kind])); }; // (long wings on a slim body: neither as deep as the one nor as light as the other)
   const apply = (): void => {
     fit(); chase.calm = settings.calm; input.invert = settings.invert; input.trails = settings.trails;
     sound.on = settings.sound; sound.music = settings.music;
@@ -457,7 +457,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const stands = flying && f.onSand && f.rest > 0.6 && !f.crashed && sound.floor === "sand";
     if (stands !== pressed) {
       pressed = stands;
-      const big = sizeOf(SPECS[kind]);
+      const big = bodyOf(SPECS[kind]);
       tracks.rest(stands ? ([0, 1] as const).map((left) => { body.foot(left, hitch); return { x: hitch.x + stage.origin.x + Math.sin(f.heading) * 0.3 * big, z: hitch.z + stage.origin.z - Math.cos(f.heading) * 0.3 * big, yaw: f.heading, long: 0.62 * big, wide: 0.40 * big }; }) : [], sands.ground);
     }
     if (body !== footed) { footed = body; body.underfoot((x, z) => course.world.ground(x + stage.origin.x, z + stage.origin.z)); }

@@ -71,6 +71,8 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sh
           diffuseColor.rgb *= 1.0 + 0.24 * lies * near * close * woven;
           threads = vec2( cos( cloth.x ) * up.y, cos( cloth.y ) * up.x ) * 0.16 * near * woven;
         }
+        // Cloth that was only dipped on its upper side is below as it was woven. (The fourth number says how much light the dye has left there; 1 for all others.)
+        if ( diffuseColor.a < 0.99 && ! gl_FrontFacing ) diffuseColor.rgb = min( diffuseColor.rgb / max( diffuseColor.a, 0.06 ), vec3( 0.74 ) );
         diffuseColor.a = 1.0;
       `)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = form.b;")
