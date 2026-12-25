@@ -70,7 +70,7 @@ function* paintWing(s: Sheets, plan: Plan, side: number, roll: () => number): Ge
   yield settle(s);
   for (let r = 1; r <= n; r++) { sleeve(s, ribs[r], r === n ? 0.19 : 0.1, r === n ? 0.08 : 0.06, r === n ? TARRED : ASH, roll); if (r % 4 === 3) yield settle(s); }
   // Tarred canvas round the leading edge, and wherever the wing bends.
-  bound(s, plan.edge, 0.26, 0.24, TARRED);
+  bound(s, plan.edge, 0.17, 0.19, TARRED);
   gusset(s, [plan.wrist[0] + 0.06, plan.wrist[1] + 0.1], 0.26, 1.05, TARRED, roll);
   gusset(s, [plan.elbow[0], plan.elbow[1] + 0.05], 0.2, 1.25, TARRED, roll);
   gusset(s, on(ribs[0], 1), 0.15, 1.3, TARRED, roll);

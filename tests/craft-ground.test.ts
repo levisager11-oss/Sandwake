@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Mesh, SkinnedMesh } from "three";
 import type { Pose } from "../src/core/types";
-import { createFlight } from "../src/flight/flight";
+import { createFlight, step } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft as Kind } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
 import { createCraft, footprint, type Craft } from "../src/render/craft";
@@ -11,8 +11,9 @@ import { HERON_KIT } from "../src/render/craft/heron";
 import { TOES, sideOf } from "../src/render/craft/joints";
 import type { Kit } from "../src/render/craft/kit";
 import { LAMMER_KIT } from "../src/render/craft/lammer";
+import { createLife } from "../src/render/craft/life";
 import { createRest } from "../src/render/craft/rest";
-import { createRig, solve } from "../src/render/craft/rig";
+import { NODES, createRig, solve } from "../src/render/craft/rig";
 import { SHRIKE_KIT } from "../src/render/craft/shrike";
 import { SWIFT_KIT } from "../src/render/craft/swift";
 import { oval } from "../src/walk/walker";
@@ -149,6 +150,22 @@ describe.each(CRAFTS.map((c) => [c] as const))("the %s on the sand", (kind) => {
     const o = { x: 0, y: 0, z: 0 }; m.hitch(1, o);
     expect([o.x - 100, o.y - 7, o.z + 40]).toEqual([ring[1].x, ring[1].y, ring[1].z].map((v) => expect.closeTo(v, 4)));
     m.group.position.set(0, 0, 0);
+  });
+
+  it("takes off without digging a wing into the sand", () => {
+    const calm = { ground: () => 0, wind: (_x: number, _y: number, _z: number, _t: number, o: { x: number; y: number; z: number }) => { o.x = o.y = o.z = 0; return o; } };
+    const f = createFlight(SPECS[kind], { x: 0, y: stand, z: 0, heading: 0, speed: 0 }), up = newPose(), own = newPose(), life = createLife(kit.soft), rig = createRig(kit.skin.wing);
+    let low = Infinity;
+    for (let i = 0; i < 9 * 120; i++) {
+      const hands = { x: 0, y: 0.1, beat: i > 360 ? 1 : 0, fold: 0 };
+      step(f, hands, calm, 1 / 120); f.events.length = 0;
+      if (i % 2) continue;
+      poseWings(f, hands, up, 1 / 60);
+      const p = kit.manner?.(up, f.speed, f.t, own) ?? up;
+      life.update(p, f.speed, 1 / 60); solve(kit.skin.wing, rig, p.right, 0, 0, 0, life.sides[0]);
+      if (i > 360) for (const r of rig.ribs) low = Math.min(low, f.y + r[NODES - 1][10]);
+    }
+    expect(low).toBeGreaterThan(0.4);
   });
 
   it("stands up again for the flight, exactly as it was built", () => {

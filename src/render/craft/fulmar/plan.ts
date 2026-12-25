@@ -54,14 +54,17 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 /** Stiff and quiet: it holds its wings out as if they were locked, tilts as a whole, and lets the air do the rest. Fast, the long hands
  * draw back; a beat is shallow, and only the hands follow it late. */
 export function manner(p: Pose, speed: number, t: number, out: Pose): Pose {
-  const fast = smooth(48, 96, speed) * (1 - p.stand), { left, right } = out, aloft = (1 - p.stand) * (1 - p.power);
+  const fast = smooth(48, 96, speed) * (1 - p.stand), { left, right } = out, aloft = (1 - p.stand) * (1 - p.power), low = Math.max(p.stand, p.legs);
   Object.assign(out, p); out.left = left; out.right = right;
   const one = (from: WingSide, to: WingSide, way: number): void => {
     const open = 1 - from.fold;
     // (It feels its way along the air: a breath of a tilt, slowly to and fro.)
     to.flap = from.flap * 0.92 - 0.045 * open + 0.014 * way * Math.sin(t * 0.7) * aloft * open; to.sweep = from.sweep * 0.55; to.twist = from.twist * 0.6;
-    // In a stoop the arms stay out and the hands trail: an M that falls out of the sky. Only on the ground they close.
-    to.fold = clamp(from.fold * (1 + 0.16 * p.stand) + 0.13 * fast * open, 0, 1) * (1 - 0.36 * smooth(0.45, 1, from.fold) * (1 - p.stand));
+    // (With its feet near the sand it beats above itself only: so long a wing would dig.)
+    if (to.flap < 0) to.flap *= 1 - 0.6 * low * open;
+    // On the way up from a beat they hardly bend. In a stoop the arms stay out and the hands trail: an M that falls out of the sky.
+    // Only on the ground they close.
+    to.fold = clamp(from.fold * (1 + 0.16 * p.stand - 0.5 * p.power * (1 - smooth(0.35, 0.8, from.fold))) + 0.13 * fast * open, 0, 1) * (1 - 0.36 * smooth(0.45, 1, from.fold) * (1 - p.stand));
     to.hand = from.hand * 0.85 - 0.08 * open; to.billow = from.billow + 0.1 * open;
   };
   one(p.left, left, -1); one(p.right, right, 1);
