@@ -9,6 +9,8 @@ const f = (v: number): string => Number.isInteger(v) ? v.toFixed(1) : String(v);
 const STILL = 0.30;
 /** The beach before a cliff: how wide it is (m), as in `coast` in lands.ts. */
 const BEACH = 85;
+/** How far out from the foot of the cliff the sea stands still where the sand lies `heap` metres high there: the way back out of a smoothstep. (The shader works out the same.) */
+export const stillAt = (heap: number): number => BEACH * (0.5 + Math.sin(Math.asin(1 - 2 * Math.min(1, STILL / Math.max(heap, 0.01))) / 3));
 /** Where the water meets the rock of a stack, told as in COAST_GLSL. */
 const FOOT = FALL - 2;
 const FIRST = WAVES[0], TURN = 2 * Math.PI;

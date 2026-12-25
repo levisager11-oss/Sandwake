@@ -79,14 +79,16 @@ export function crustAt(x: number, z: number): Crust {
   crust.thin = (1 - crust.water) * Math.max(smooth(WATER - 0.17, WATER - 0.10, s), smooth(0.40, 0.48, noise(x / 410, z / 410, 414)));
   return crust;
 }
+/** Round a stack the swell washes over all that lies lower than this (m): what looks like water there is water (see `surfAt` in render/sea.glsl.ts). */
+const WASHED = 4.6;
 /** What one stands on at a place whose ground is `y` high: for feet, dust and sounds. */
 export type Floor = "sand" | "salt" | "water" | "sea";
 export function floorAt(x: number, z: number, y: number): Floor {
-  const { land } = landAt(x, z);
+  const { land, depth } = landAt(x, z);
   if (land === "salt" && y < SALT + 0.05) return crustAt(x, z).water > 0.5 ? "water" : "salt";
   if (land === "canyon" && (y < FLOOR + 0.2 ? riverAt(x, z) : y > FLOOR + 90 && brookOver(x, z))) return "water";
   // (In a bay it is the tide that tells, not how low the ground lies.)
-  if (land === "coast" && y < 12) { const level = waterAt(x, z); if (level > -Infinity) return level > y + 0.03 ? "water" : "sand"; if (y < SEA + 0.1) return "sea"; }
+  if (land === "coast" && y < 12) { const level = waterAt(x, z); if (level > -Infinity) return level > y + 0.03 ? "water" : "sand"; if (y < SEA + 0.1 || y < WASHED && seaward(x, z, depth) > 1500) return "sea"; }
   return "sand";
 }
 /** From this value on there is water: on some two thirds of the salt. */
