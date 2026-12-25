@@ -1,0 +1,62 @@
+// The gorge round a bridge or a pillar, measured once: where its walls stand at every height, and how high its floor lies. All in the space
+// of what stands there: u along the gorge, v across it (towards the wall it stands on, if that is one alone), y up from the sea.
+import { backAt, BED, cutAt, FLOOR, footAt, GORGES, ledges, rimAt, SHELF } from "./lands";
+import type { Spot } from "./bridge-spots";
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** Between two places where the walls are measured (m). */
+const STEP = 6;
+
+export interface Lie {
+  /** Metres to the rock of the gorge from a place, less than 0 inside it. Its floor does not count. */
+  wall(u: number, y: number, v: number): number;
+  /** How high the ground is, walls and all. */
+  ground(u: number, v: number): number;
+  /** Where the wall on a side (1 or -1) stands at a height (v), as seen from the middle. */
+  face(side: 1 | -1, u: number, y: number): number;
+  /** The foot of the walls, on the whole, and their rim: heights. */
+  foot: number; top: number;
+}
+
+/** In small steps. It is known so far to all sides (m): along, and across. */
+export function* measureGorge(s: Spot, along: number, across: number): Generator<undefined, Lie> {
+  const nu = Math.ceil(along / STEP), nv = Math.ceil(across / STEP), U = nu * 2 + 1, V = nv * 2 + 1, tx = -s.az, tz = s.ax, top = rimAt(s.x, s.z);
+  // For both kinds of gorge: metres past the foot of the wall, how thick the wall is, how high its foot lies.
+  const past = [new Float32Array(U * V), new Float32Array(U * V)], thick = [new Float32Array(U * V), new Float32Array(U * V)], feet = [new Float32Array(U * V), new Float32Array(U * V)], wide = new Float32Array(U * V);
+  for (let b = 0; b < V; b++) {
+    for (let a = 0; a < U; a++) {
+      const u = (a - nu) * STEP, v = (b - nv) * STEP, x = s.x + tx * u + s.ax * v, z = s.z + tz * u + s.az * v, o = b * U + a;
+      for (const k of [0, 1] as const) { const c = cutAt(x, z, k), real = Math.min(c.real, 6); past[k][o] = Math.min(400, (c.off - c.wide) * real); thick[k][o] = GORGES[k].wall * real; feet[k][o] = footAt(x, z, k); if (!k) wide[o] = c.wide * real; }
+    }
+    if (b % 2) yield;
+  }
+  let o = 0, fu = 0, fv = 0;
+  const seek = (u: number, v: number): void => { const a = clamp(u / STEP + nu, 0, U - 1.001), b = clamp(v / STEP + nv, 0, V - 1.001), i = Math.floor(a), j = Math.floor(b); o = j * U + i; fu = a - i; fv = b - j; };
+  const read = (n: Float32Array): number => { const p = n[o] + (n[o + 1] - n[o]) * fu, q = n[o + U] + (n[o + U + 1] - n[o + U]) * fu; return p + (q - p) * fv; };
+  const wall = (u: number, y: number, v: number): number => {
+    seek(u, v);
+    let best = -Infinity;
+    for (let k = 0; k < 2; k++) {
+      if (k === 1 && y < FLOOR + GORGES[1].up - 2) continue; // (its mouth lies higher than this)
+      const p = read(past[k]); if (p > 300) continue;
+      const foot = read(feet[k]), d = (backAt((y - foot) / (top - foot), SHELF) * read(thick[k]) - p) * 0.965; if (d > best) best = d;
+    }
+    // (Over the rim there is only the plateau.)
+    return Math.max(best, y - top);
+  };
+  return {
+    top, foot: footAt(s.x + s.ax * s.wide, s.z + s.az * s.wide, s.k), wall,
+    ground(u, v) {
+      seek(u, v);
+      let low = top;
+      for (let k = 0; k < 2; k++) {
+        const p = read(past[k]); if (p > 300) continue;
+        const foot = read(feet[k]), w = k ? s.wide : read(wide), t = 1 + p / w, floor = k ? FLOOR + 14 + (foot - FLOOR - 14) * clamp(t, 0, 1) ** 4 : FLOOR + 1.5 * smooth(BED, 1, t) + (foot - FLOOR - 1.5) * smooth(BED, 1, t) ** 5;
+        low = Math.min(low, floor + (top - floor) * ledges(p / read(thick[k]), SHELF));
+      }
+      return low;
+    },
+    face(side, u, y) { let lo = 0, hi = across; for (let n = 0; n < 12; n++) { const m = (lo + hi) / 2; if (wall(u, y, m * side) > 0) lo = m; else hi = m; } return hi * side; },
+  };
+}

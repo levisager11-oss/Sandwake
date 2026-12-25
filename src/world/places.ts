@@ -3,6 +3,7 @@
 import type { FirstCraft } from "../flight/spec";
 import type { Fallen } from "../net/fallen";
 import { raiseBoat, REACH as BOAT } from "./boat";
+import { nearBridge } from "./bridges";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
@@ -296,6 +297,7 @@ export function nearestStone(x: number, y: number, z: number, out: Near, extra: 
   nearStilts(x, y, z, nearest(x, y, z, out, extra));
   // (The walls of the canyon and the cliffs of the coast are rock as well.)
   if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d) Object.assign(out, wall);
+  nearBridge(x, y, z, out);
   const p = squareOf(x, z);
   if (!p?.stone || Math.hypot(x - p.x, z - p.z) > far + 60) return out;
   const d = p.stone(x, y, z);

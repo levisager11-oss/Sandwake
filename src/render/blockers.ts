@@ -10,6 +10,7 @@ import { DataTexture, FloatType, NearestFilter, RGBAFormat } from "three";
 import { CELL, formOf, islandIn, moundOf, rampsKnown, rampsOf, ROUND as ROUNDS, spinOf, widest, type Island, type Rock, type Wreck } from "../world/rocks";
 import { placesNear, type Heap, type Place } from "../world/places";
 import { reachIn, shapeOf, type RockKind } from "../world/rockforms";
+import { hung, type Hung } from "./bridges/shade";
 
 /** The shares of a rock's height at which its width is known: closer towards the top, which is round. */
 export const LEVELS = [0, 0.06, 0.15, 0.27, 0.40, 0.52, 0.62, 0.70, 0.77, 0.83, 0.88, 0.92, 0.95, 0.975, 0.99, 1];
@@ -17,6 +18,8 @@ export const LEVELS = [0, 0.06, 0.15, 0.27, 0.40, 0.52, 0.62, 0.70, 0.77, 0.83, 
 const ROUND = 96, TURNS = 64;
 /** Rows of the table: how many islands and how many rocks there can be. Both have room to spare. */
 const WIDE = 64, MOST = 420;
+/** Bridges of rock and pillars in the gorges of the canyon that throw shadows at once: light goes under them. Each has one row more, of balls that fill its rock (bridges/beads.ts), and the first of these rows says where each is. */
+const HUNG = 12, HANGS = 5200, ROWS = MOST + 3 + HUNG;
 /** How far off a cliff still counts, and a needle (m): farther away their shadows cannot be made out. */
 const FAR = 14500, NEAR = 6500;
 /** How far beside a rock its shadow's edge is still told (radians): more than the light moves from one look to the next. */
@@ -66,12 +69,43 @@ float rocks(sampler2D table, vec2 p, float h, vec2 d, float slope, float best) {
       }
     }
   }
+  // What hangs over the ground, as balls. The light goes over them, beside them and under them: so here it is always told how far it is to the edge of their shadow.
+  int many = int(texelFetch(table, ivec2(0, 1), 0).w);
+  for (int g = 0; g < many; g++) {
+    vec4 all = texelFetch(table, ivec2(g, ${MOST + 2}), 0);
+    vec2 to = all.xy - p; float along = dot(to, d);
+    if (along < -all.z || abs(dot(to, e)) > all.z + ${SIDE} * (along + all.z) || h + (slope + ${SIDE}) * max(along + all.z, 0.0) < all.w - 230.0 || h + (slope - ${SIDE}) * max(along - all.z, 0.0) > all.w) continue;
+    float in_ = -1e3, flat_ = 1.0 / sqrt(1.0 + slope * slope);
+    for (int k = 0; k < ${WIDE}; k++) {
+      vec4 ball = texelFetch(table, ivec2(k, ${MOST + 3} + g), 0);
+      if (ball.w <= 0.0) break;
+      to = ball.xz - p; along = dot(to, d);
+      if (along <= 0.0) continue;
+      vec2 off = vec2(dot(to, e), (h + slope * along - ball.y) * flat_);
+      in_ = max(in_, (ball.w - length(off)) / max(along, 1.0));
+    }
+    best = max(best, slope + gain * in_);
+  }
   return min(best, 60.0);
 }
 
 // How much of the sky the rocks leave to a place.
 float under(sampler2D table, vec2 p, float h) {
   float left = 1.0;
+  int many = int(texelFetch(table, ivec2(0, 1), 0).w);
+  for (int g = 0; g < many; g++) {
+    vec4 all = texelFetch(table, ivec2(g, ${MOST + 2}), 0);
+    if (distance(all.xy, p) > all.z + 130.0) continue;
+    // (Every third ball: they lie half in one another.)
+    float shut = 0.0;
+    for (int k = 0; k < ${WIDE}; k += 3) {
+      vec4 ball = texelFetch(table, ivec2(k, ${MOST + 3} + g), 0);
+      if (ball.w <= 0.0) break;
+      vec3 to = ball.xyz - vec3(p.x, h, p.y); float far = max(length(to), ball.w);
+      shut += ball.w * ball.w / (far * far) * max(to.y / far, 0.0);
+    }
+    left *= 1.0 - min(shut * 1.3, 0.75);
+  }
   int groups = groupsIn(table);
   for (int g = 0; g < groups; g++) {
     vec4 group = texelFetch(table, ivec2(g, 0), 0);
@@ -248,7 +282,7 @@ export interface Blockers {
 
 export function createBlockers(): Blockers {
   const make = (): DataTexture => {
-    const t = new DataTexture(new Float32Array(WIDE * (MOST + 2) * 4), WIDE, MOST + 2, RGBAFormat, FloatType);
+    const t = new DataTexture(new Float32Array(WIDE * ROWS * 4), WIDE, ROWS, RGBAFormat, FloatType);
     t.minFilter = t.magFilter = NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
     return t;
   };
@@ -256,6 +290,7 @@ export function createBlockers(): Blockers {
   let lie = new Set<Rock | Wreck | Heap>(), sites: Place[] = [], beat = 0;
   const moved: [number, number, number][] = [];
   const near = new Map<string, Island>(), none = new Set<string>(), wanted: [number, number, number][] = [];
+  let spans: Hung[] = [], counted = 0;
   let groups: Group[] = [], goals: readonly Rock[] = [], atI = NaN, atJ = NaN, dirty = false, px = 0, pz = 0;
 
   const far = (x: number, z: number): number => Math.hypot(x - px, z - pz);
@@ -324,6 +359,13 @@ export function createBlockers(): Blockers {
       if (now.length !== goals.length || now.some((k, i) => k !== goals[i])) { goals = [...now]; dirty = true; }
       // Places are worked out by whoever shows them; what is known of them is asked for a few times a second.
       if (all || beat++ % 12 === 0) { const known = placesNear(x, z, BLOWN, true).filter((p) => p.kind !== "fallen" || Math.hypot(p.x - x, p.z - z) < SCRAPED); if (known.length !== sites.length || known.some((p) => !sites.includes(p))) { sites = known; dirty = true; } }
+      if (counted !== hung.version || (spans.length && beat % 60 === 0)) {
+        counted = hung.version;
+        const now = [...hung.list].filter((o) => far(o.x, o.z) < HANGS).sort((a, b) => far(a.x, a.z) - far(b.x, b.z)).slice(0, HUNG);
+        const changed = [...now.filter((o) => !spans.includes(o)), ...spans.filter((o) => !now.includes(o))];
+        for (const o of changed) places.push([o.x, o.z, o.r + 130]);
+        if (changed.length) { spans = now; dirty = true; }
+      }
       const i = Math.floor(x / CELL), j = Math.floor(z / CELL);
       if (i !== atI || j !== atJ) {
         atI = i; atJ = j; dirty = true;
@@ -352,7 +394,8 @@ export function createBlockers(): Blockers {
       const t = tables[slot], out = t.image.data as Float32Array, dx = Math.cos(angle), dz = Math.sin(angle), side = angle + Math.PI / 2;
       let row = 2;
       newest.value = t;
-      out[WIDE * 4 + 2] = groups.length;
+      out[WIDE * 4 + 2] = groups.length; out[WIDE * 4 + 3] = spans.length;
+      spans.forEach((o, i) => { out.set([o.x, o.z, o.r, o.top], ((MOST + 2) * WIDE + i) * 4); const at = (MOST + 3 + i) * WIDE * 4; out.fill(0, at, at + WIDE * 4); out.set(o.balls, at); });
       groups.forEach((g, i) => {
         out.set([g.x, g.z, g.r, g.top], i * 4);
         out.set([row, Math.min(row + g.rocks.length, MOST + 2), groups.length], (WIDE + i) * 4);
@@ -399,6 +442,14 @@ export function createBlockers(): Blockers {
             lastTop = top; lastSide = edge;
           }
           least = Math.min(least, Math.max(0, Math.min(1, 0.5 + (slope - best) / (2 * blur))));
+        }
+      }
+      for (const o of spans) {
+        const gx = o.x - x, gz = o.z - z, way = gx * dx + gz * dz; if (way < -o.r || Math.abs(gz * dx - gx * dz) > o.r + SIDE * (way + o.r)) continue;
+        for (let i = 0; i < o.balls.length; i += 4) {
+          const rx = o.balls[i] - x, rz = o.balls[i + 2] - z, along = rx * dx + rz * dz; if (along <= 0) continue;
+          const off = Math.hypot(rx * dz - rz * dx, (y + slope * along - o.balls[i + 1]) / Math.sqrt(1 + slope * slope));
+          least = Math.min(least, Math.max(0, Math.min(1, 0.5 + (off - o.balls[i + 3]) / (2 * (soft * along + 2)))));
         }
       }
       return least;
