@@ -35,28 +35,8 @@ export class Soft {
     return sum;
   }
 
-  /** Works everything out, a little at a time. */
-  *raise(k: Kit, s: Site): Generator<void> {
-    this.points = this.inner = this.corners = this.loose = 0;
-    const star = (l: Kit["lamps"][number]): void => { const f = this.points; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(l.x, l.y, l.z, x, y, l.star, l.dice, GLOW, 0); this.quad(f, f + 1, f + 2, f + 3); };
-    const sunk = k.lamps.filter((l) => l.star > 0 && l.z < s.wall(l.x, l.y) + 0.8), free = k.lamps.filter((l) => l.star > 0 && !sunk.includes(l));
-    sunk.forEach(star); this.inner = this.corners;
-    yield;
-    // --- The sand before the wall, out to the table and a little round it.
-    const GX = k.fine > 1 ? 3 : k.fine > 0 ? 4 : 6, x0 = -54, z0 = -6, z1 = s.far + 34, nx = Math.ceil(108 / GX), nz = Math.ceil((z1 - z0) / GX), first = this.points;
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-      const x = x0 + i * GX, z = z0 + j * GX, [wx, wz] = s.world(x, z), y = drifted(wx, wz, height(wx, wz)) - s.y, sx = (s.sand(x + 2, z) - s.sand(x - 2, z)) / 4, sz = (s.sand(x, z + 2) - s.sand(x, z - 2)) / 4, l = 1 / Math.hypot(sx, 1, sz);
-      const rim = Math.min(1, (54 - Math.abs(x)) / 8, (z1 - z) / 8);
-      this.point(x, y, z, -sx * l, l, -sz * l, this.lit(k, x, y, z, -sx * l, l, -sz * l), GROUND, rim);
-      if ((i & 7) === 7) yield;
-    }
-    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
-      // Not inside the rock, nor under what has been built.
-      if (z < s.wall(x, s.sand(x, z) + 2) - 3 || k.built.some((b) => b(x, s.sand(x, z), z))) continue;
-      this.quad(a, a + nx + 1, a + nx + 2, a + 1);
-    }
-    yield;
+  /** The light and the shadows on the rock, and on the top of the table. */
+  private *stone(k: Kit, s: Site): Generator<void> {
     // --- The wall round about.
     const base = this.points, fine = k.fine > 1, cols = fine ? 38 : 30, G = 110 / cols, rows = fine ? 19 : 15, H = 57 / rows, low = -34, covered = new Uint8Array((cols + 1) * (rows + 1));
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
@@ -71,6 +51,33 @@ export class Soft {
     const top = this.points, R = 12, A = 36;
     for (let r = 0; r <= R; r++) for (let a = 0; a <= A; a++) { const q = 4 + (r / R) * 28.6, g = a / A * TAU, x = Math.cos(g) * q, z = s.far + Math.sin(g) * q; this.point(x, s.deck + 0.02, z, 0, 1, 0, this.lit(k, x, s.deck, z, 0, 1, 0), TABLE, r === R ? 0 : 1); if (a % 12 === 11) yield; }
     for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const o = top + r * (A + 1) + a; this.quad(o, o + 1, o + A + 2, o + A + 1); }
+  }
+
+  /** Works everything out, a little at a time. */
+  *raise(k: Kit, s: Site): Generator<void> {
+    this.points = this.inner = this.corners = this.loose = 0;
+    const star = (l: Kit["lamps"][number]): void => { const f = this.points; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(l.x, l.y, l.z, x, y, l.star, l.dice, GLOW, 0); this.quad(f, f + 1, f + 2, f + 3); };
+    const sunk = k.lamps.filter((l) => l.star > 0 && l.z < s.wall(l.x, l.y) + 0.8), free = k.lamps.filter((l) => l.star > 0 && !sunk.includes(l));
+    sunk.forEach(star); this.inner = this.corners;
+    yield;
+    // --- The sand before the wall, out to the table and a little round it.
+    // (On the level salt shadows lie far out when the sun is low: there it is wider, and runs out more softly.)
+    const salt = !!s.stilts, X = salt ? 84 : 54, soft = salt ? 22 : 8, GX = salt ? 5 : k.fine > 1 ? 3 : k.fine > 0 ? 4 : 6, x0 = -X, z0 = salt ? s.back - 18 : s.back + 8, z1 = s.far + (salt ? 64 : 34), nx = Math.ceil(X * 2 / GX), nz = Math.ceil((z1 - z0) / GX), first = this.points;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
+      const x = x0 + i * GX, z = z0 + j * GX, [wx, wz] = s.world(x, z), y = drifted(wx, wz, height(wx, wz)) - s.y, sx = (s.sand(x + 2, z) - s.sand(x - 2, z)) / 4, sz = (s.sand(x, z + 2) - s.sand(x, z - 2)) / 4, l = 1 / Math.hypot(sx, 1, sz);
+      const rim = Math.min(1, (X - Math.abs(x)) / soft, (z1 - z) / soft, salt ? (z - z0) / soft : 1);
+      this.point(x, y, z, -sx * l, l, -sz * l, this.lit(k, x, y, z, -sx * l, l, -sz * l), GROUND, rim);
+      if ((i & 7) === 7) yield;
+    }
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
+      // Not inside the rock, nor under what has been built.
+      if (z < s.wall(x, s.sand(x, z) + 2) - 3 || k.built.some((b) => b(x, s.sand(x, z), z))) continue;
+      this.quad(a, a + nx + 1, a + nx + 2, a + 1);
+    }
+    yield;
+    // (On stilts there is no wall, and the table is part of what has been built.)
+    if (!s.stilts) yield* this.stone(k, s);
     this.loose = this.corners;
     // --- Smoke, trickling sand, and the stars of all lamps outside.
     for (const q of k.smokes) { const f = this.points, n = 14, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, q.steam ? 1 : 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
@@ -119,7 +126,7 @@ void main() {
 `;
 const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`
 precision highp sampler2DArray;
-uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uNight, uCold, uSoft; uniform int uLevel; // uSoft: how much of light and shade on the ground is there
+uniform sampler2DArray uSkins; uniform vec4 uLit; uniform vec3 uSalt; uniform float uNight, uCold, uSoft; uniform int uLevel; // uSoft: how much of light and shade on the ground is there
 in vec3 vPos, vNormal; in vec4 vOn; flat in float vKind; in float vRim;
 out vec4 oColour;
 #ifdef OVER
@@ -138,9 +145,11 @@ void main() {
     // The share of the light here that comes straight from the sun or the moon.
     vec3 sun = uSunLight * max(dot(N, uLamp), 0.0) * 0.85 * sunny, sky = around(N, 0.8);
     float share = dot(sun, vec3(1.0)) / max(dot(sun + sky, vec3(1.0)), 1e-6), dark = shut * share * vRim * smoothstep(0.02, 0.09, uLamp.y) * murk;
-    vec3 stuff = vKind < 0.5 ? SAND : vKind < 1.5 ? vec3(0.27, 0.215, 0.18) : vec3(0.40, 0.34, 0.28);
+    // (Water a finger deep: from above one sees the shadows on the salt below it, from the side only the sky.)
+    float seen = mix(1.0, smoothstep(0.08, 0.62, V.y), uSalt.z); dark *= seen;
+    vec3 stuff = vKind < 0.5 ? mix(SAND, vec3(0.80, 0.785, 0.76), uSalt.z) : vKind < 1.5 ? vec3(0.27, 0.215, 0.18) : vec3(0.40, 0.34, 0.28);
     stuff *= 0.75 + 0.5 * texture(uSkins, vec3((vKind < 1.5 && vKind > 0.5 ? vPos.xy : vPos.xz) / 23.0, ${STONE}.0)).a;
-    vec3 light = stuff * uLit.rgb * uLit.w * vOn.w * vRim * 1.5;
+    vec3 light = stuff * uLit.rgb * uLit.w * vOn.w * vRim * 1.5 * seen;
     oColour = vec4((airLight(-V) * (1.0 - left(vPos, dist)) * dark + light * t) * uAt.w * uSoft, dark * uAt.w * uSoft);
     return;
   }

@@ -1,5 +1,6 @@
 // A page for looking at the havens, in the real landscape. From the address:
-//   quality   0 to 3        haven   which one ("1,0"), or a temper ("warm"): the nearest of that kind
+//   quality   0 to 3        haven   which one ("1,0"), or a temper ("warm"): the nearest of that kind; "salt" or
+//                                   "salt-left": the first one on stilts, or a plan of theirs ("rookery")
 //   hour      0 to 24       view    "land" (as after a landing), "come" (on the approach), or metres away
 //   side      degrees round the haven, and up: metres over the table
 // Drag turns, the wheel goes nearer. From outside through `window.havens`:
@@ -15,7 +16,7 @@ import { createHavens } from "../src/render/havens";
 import { createHeron } from "../src/render/heron";
 import { createRocks } from "../src/render/rocks";
 import { createStage, type Quality } from "../src/render/stage";
-import { havensNear, type Haven } from "../src/world/havens";
+import { havensNear, villageOf, type Haven } from "../src/world/havens";
 import { drifted } from "../src/world/rocks";
 import { height } from "../src/world/dunes";
 
@@ -29,8 +30,8 @@ stage.caster = heron.group; heron.group.rotation.order = "YXZ";
 const resize = (): void => stage.resize(innerWidth, innerHeight);
 addEventListener("resize", resize); resize();
 
-const all = havensNear(0, 0, 40000), DEG = Math.PI / 180;
-const find = (name: string): Haven => all.find((h) => `${h.i},${h.j}` === name) ?? all.find((h) => h.temper === name || h.name === name) ?? all[0];
+const all = [...havensNear(0, 0, 40000), ...havensNear(-76000, 0, 34000).filter((h) => h.land).sort((a, b) => b.x - a.x)], DEG = Math.PI / 180;
+const find = (name: string): Haven => all.find((h) => `${h.i},${h.j}` === name) ?? all.find((h) => h.land && (name === h.land || name === `${h.land}-${h.temper}` || villageOf(h)!.plan === name || `${villageOf(h)!.plan}-${h.temper}` === name)) ?? all.find((h) => h.temper === name || h.name === name) ?? all[0];
 interface View { haven?: string; hour?: number; see?: "land" | "come"; sway?: number; lift?: number; back?: number; from?: [number, number, number]; look?: [number, number, number]; far?: number; side?: number; up?: number; fov?: number; t?: number; n?: number; craft?: boolean; wait?: number }
 let haven = find(q.get("haven") ?? "warm"), clock = 10;
 const pose = newPose(), at = new Vector3();
@@ -77,7 +78,7 @@ async function shot(v: View): Promise<unknown> {
   if (v.hour !== undefined) stage.time = v.hour;
   if (v.t !== undefined) clock = v.t;
   await havens.warm(haven, null, stage.origin);
-  await rocks.warm(haven.x, haven.z, [haven.table]);
+  await rocks.warm(haven.x, haven.z, [haven.table]); await stage.near(haven.x, haven.z);
   stage.resize(64, 36);
   for (let i = 0; i < (v.n ?? (jump ? 90 : 14)); i++) draw(v, clock + i / 60);
   resize();
@@ -90,7 +91,7 @@ async function shot(v: View): Promise<unknown> {
 }
 Object.assign(window, { havens: {
   shot, stage, model: havens,
-  list: () => all.map((h) => ({ key: `${h.i},${h.j}`, name: h.name, temper: h.temper, x: h.x, z: h.z })),
+  list: () => all.map((h) => ({ key: `${h.i},${h.j}`, name: h.name, temper: h.temper, x: h.x, z: h.z, plan: villageOf(h)?.plan })),
   /** The picture as it is now, read back before anything can clear it. */
   png: () => { stage.draw(clock + 0.52, 0); return canvas.toDataURL("image/jpeg", 0.93); },
 } });

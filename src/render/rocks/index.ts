@@ -67,7 +67,8 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
   let renderer: WebGLRenderer | null = null;
   for (const o of [...cliffs.meshes, ...needles.meshes]) o.onBeforeRender = (r) => { renderer = r; };
 
-  const sites = new Map<string, Site>(), goals: Stand[] = [], empty = new Set<string>();
+  // (`decks`: tables of timber; their village builds them, but masts and fire are the same.)
+  const sites = new Map<string, Site>(), goals: Stand[] = [], decks: { rock: Rock; since: number }[] = [], empty = new Set<string>();
   const origin = { x: 0, z: 0 }, wanted: { i: number; j: number; d: number }[] = [];
   let atI = NaN, atJ = NaN, px = 0, pz = 0, clock = 0, lived = 0, near = FINE[level] as number, looked = 0;
   const numbers = { triangles: 0, calls: 0, waiting: 0, build: 0, worst: 0, choose: 0, bytes: broad.bytes + slim.bytes + SKIN * SKIN * 4 * LAYERS * 4 / 3, sent: 0 };
@@ -112,7 +113,8 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
 
   function seat(tables: readonly Rock[]): void {
     for (let i = goals.length - 1; i >= 0; i--) if (!tables.includes(goals[i].rock)) { drop(goals[i]); goals.splice(i, 1); }
-    for (const k of tables) if (!goals.some((g) => g.rock === k)) { const one = add(k); if (one) goals.push(one); }
+    for (let i = decks.length - 1; i >= 0; i--) if (!tables.includes(decks[i].rock)) decks.splice(i, 1);
+    for (const k of tables) if (k.timber) { if (!decks.some((g) => g.rock === k)) decks.push({ rock: k, since: warming ? -1 : lived }); } else if (!goals.some((g) => g.rock === k)) { const one = add(k); if (one) goals.push(one); }
   }
 
   /** The nearest rock that is not ready yet. */
@@ -217,9 +219,9 @@ export function createRocks(uniforms: LandscapeStage["uniforms"], options: { lev
     for (let i = n; i < WRECKS; i++) afloat[i].hulk = null;
     hulks.show(afloat, origin, clock, WHOLE[level]);
     let shown = 0;
-    for (const g of goals) {
+    for (const g of [...goals.filter((s) => s.ready), ...decks]) {
       const k = g.rock, d = Math.hypot(k.x - origin.x - eye.x, k.z - origin.z - eye.z);
-      if (!g.ready || d > SEEN.table || shown === 4 || !chosenBroad.sees(k.x - origin.x, k.top + 340, k.z - origin.z, 560)) continue;
+      if (d > SEEN.table || shown === 4 || !chosenBroad.sees(k.x - origin.x, k.top + 340, k.z - origin.z, 560)) continue;
       const temper = temperOf(k);
       marks.places.set([k.x - origin.x, k.top, k.z - origin.z, Math.min(0.999, (SEEN.table - d) / 900, g.since < 0 ? 1 : (lived - g.since) / LATE) + (temper === "cold" ? 10 : temper === "left" ? 20 : 0)], shown++ * 4);
     }

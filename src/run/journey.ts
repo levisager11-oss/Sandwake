@@ -3,7 +3,8 @@
 import type { Spec } from "../flight/spec";
 import { havensNear, rockOn, type Haven, type Lack } from "../world/havens";
 import { rand2 } from "../world/noise";
-import { nearest, type Near } from "../world/rocks";
+import { nearestStone } from "../world/places";
+import type { Near } from "../world/rocks";
 
 export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
 export interface Cargo { what: Lack; kind: CargoKind; worth: number; /** How well it still is, 0 to 1. */ state: number }
@@ -79,8 +80,8 @@ const cargoFor = (to: Haven, far: number, rock: number, takes: Takes): Cargo => 
 };
 
 const between = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-/** A haven leans on its rock: coming from behind that, one would have to fly round it first. */
-const open = (to: Haven, a: number): boolean => between(a, to.wall) < 1.85;
+/** A haven leans on its rock: coming from behind that, one would have to fly round it first. (Over one on stilts one simply flies.) */
+const open = (to: Haven, a: number): boolean => !to.rock || between(a, to.wall) < 1.85;
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 /** Where to take off to from a table: as nearly towards the goal as there is free air. */
@@ -89,7 +90,7 @@ export function launch(x: number, y: number, z: number, want: number): number {
   for (let i = 0; i < 25; i++) {
     const a = want + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.22;
     let tight = 0;
-    for (const far of [45, 80, 120, 170, 230, 300, 400]) tight += Math.max(0, 34 + far * 0.05 - nearest(x + Math.sin(a) * far, y + 6 + far * 0.05, z - Math.cos(a) * far, near).d);
+    for (const far of [45, 80, 120, 170, 230, 300, 400]) tight += Math.max(0, 34 + far * 0.05 - nearestStone(x + Math.sin(a) * far, y + 6 + far * 0.05, z - Math.cos(a) * far, near).d);
     const bad = tight * 0.06 + between(a, want);
     if (bad < least) { least = bad; best = a; }
   }

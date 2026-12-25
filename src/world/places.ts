@@ -12,7 +12,7 @@ import { atHome, landAt } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
 import { raiseGiant, REACH } from "./giant";
 import { firmIn, turnOf } from "./firm";
-import { havensNear, lookAhead as havensAhead } from "./havens";
+import { havensNear, lookAhead as havensAhead, nearStilts } from "./havens";
 import { rand2 } from "./noise";
 import { raiseShip, REACH as SHIP } from "./ship";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
@@ -277,7 +277,7 @@ export function placesNear(x: number, z: number, far: number, known = false): Pl
 /** The nearest rock, as `nearest` in rocks.ts tells it, or the nearest place that is as solid as one: for whoever flies. */
 const wall: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 export function nearestStone(x: number, y: number, z: number, out: Near, extra: readonly Rock[] = []): Near {
-  nearest(x, y, z, out, extra);
+  nearStilts(x, y, z, nearest(x, y, z, out, extra));
   // (The walls of the canyon and the cliffs of the coast are rock as well.)
   if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d) Object.assign(out, wall);
   const p = squareOf(x, z);
