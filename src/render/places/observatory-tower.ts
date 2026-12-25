@@ -48,7 +48,7 @@ export function* wall(y: WorkSlip, inner: boolean): Generator<void> {
     const many = min(6, nu - i);
     y.patch(CLAY, many, nv, (p, j) => {
       const h = rows[j], a = angle(i + p, h), r = inner ? INNER : outer(h), d = out(a), near = abs(aside(a, CRACK.a)) * MID;
-      if (inner) return { p: [d[0] * r, h, d[2] * r], n: [-d[0], 0, -d[2]], u: a * INNER, v: h, worn: 0.64 - 0.42 * smooth(1.7, 0.1, near) - 0.34 * smooth(1.0, FOOT, h) - 0.18 * smooth(6.5, 8.4, h) + 0.22 * noise(a * 2.2, h * 0.4, 811) };
+      if (inner) return { p: [d[0] * r, h, d[2] * r], n: [-d[0], 0, -d[2]], u: a * INNER, v: h, worn: 0.72 - 0.46 * smooth(1.7, 0.1, near) - 0.34 * smooth(1.0, FOOT, h) - 0.18 * smooth(6.5, 8.4, h) + 0.22 * noise(a * 2.2, h * 0.4, 811) };
       const lean = unit([d[0], 0.06 + 0.3 * smooth(0.9, 0.2, h), d[2]]);
       return { p: [d[0] * r, h, d[2] * r], n: lean, u: a * 6.4, v: h, shade: y.day(d[0] * r, h, d[2] * r, lean) };
     }, (p, j) => gone(i + p, j));
@@ -168,13 +168,15 @@ export function* platform(y: WorkSlip): Generator<void> {
   const { m, detail } = y, fine = detail === 2;
   if (!detail) return;
   const wide = fine ? 0.30 : 1.2, many = Math.ceil(DRUM / wide), low = CEILING + 0.06;
+  /** Where exactly it ends between two spots, one with a floor and one without. */
+  const ends = (x: number, on: number, off: number): number => { for (let k = 0; k < 7; k++) { const z = (on + off) / 2; if (hypot(x, z) < DRUM && !hollow(x, z, 0.03)) on = z; else off = z; } return on; };
   const runs = (x: number, r: number, holds: (x: number, z: number) => boolean): [number, number][] => { const l: [number, number][] = [], end = sqrt(max(0, r * r - x * x)); let begin = NaN; for (let z = -end; z <= end + 1e-6; z += 0.1) { const is = holds(x, z); if (is && begin !== begin) begin = z; if ((!is || z + 0.1 > end) && begin === begin) { if (z - begin > 0.3) l.push([begin, z]); begin = NaN; } } return l; };
   for (let q = -many; q <= many; q++) {
     const x = q * wide, dice = (c: number): number => rand2(q + 40, c, 815);
     for (const [a, b] of runs(abs(x) > DRUM ? 99 : x, DRUM - 0.02, (px, pz) => !hollow(px, pz, 0.04))) for (const under of fine ? [false, true] : [false]) {
       const n = max(1, Math.round((b - a) / (fine ? 1.15 : 4))), u = dice(2) * 9, v = grain(dice(3)), gap = 0.006, tip = 0.006 * (dice(4) - 0.5);
       m.sheet = WITHIN; m.age = under ? 0.15 + 0.2 * dice(1) : 0.30 + 0.35 * dice(1);
-      y.patch(WOOD, 1, n, (i, j) => { const z = a + (b - a) * j / n, px = max(-DRUM, min(DRUM, x + (i - 0.5) * (wide - 2 * gap))), r = hypot(px, z), k = r > DRUM ? DRUM / r : 1; return { p: [px * k, under ? low : HIGH + tip * (i - 0.5) * 2, z * k], n: under ? [0, -1, 0] : UP, u: z + u, v: v + 0.208 * i }; });
+      y.patch(WOOD, 1, n, (i, j) => { const px = max(-DRUM + 0.01, min(DRUM - 0.01, x + (i - 0.5) * (wide - 2 * gap))), z = j === 0 ? ends(px, a + 0.45, a - 0.35) : j === n ? ends(px, b - 0.45, b + 0.35) : a + (b - a) * j / n; return { p: [px, under ? low : HIGH + tip * (i - 0.5) * 2, z], n: under ? [0, -1, 0] : UP, u: z + u, v: v + 0.208 * i }; });
     }
     if (q % 4 === 0) yield;
   }

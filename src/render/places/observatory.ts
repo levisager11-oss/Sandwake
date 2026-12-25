@@ -8,6 +8,8 @@ import { isObservatory, type ObservatoryPlace } from "../../world/observatory";
 import type { Find } from "../../world/places";
 import type { Mould, Parts } from "./mould";
 import { plates, ribs, ring, slit } from "./observatory-dome";
+import { charts, clock, corner, desk, shelves, spheres, table } from "./observatory-inside";
+import { orrery } from "./observatory-orrery";
 import { WorkSlip, type Detail } from "./observatory-slip";
 import { beside, telescope } from "./observatory-telescope";
 import { crown, flags, gallery, leaf, platform, reveals, stair, wall } from "./observatory-tower";
@@ -26,7 +28,7 @@ export function looms(far: number): readonly [number, number] { const wide = 1 +
 export const SEEN = 9800;
 /** For the shafts of light: where one ends. */
 export const observatoryLit: Lit<ObservatoryPlace> = {
-  is: isObservatory, hull: (p) => p.home.tower, outside: () => 0,
+  is: isObservatory, hull: (p) => p.home.tower, outside: () => 0, thin: 0.5,
   about: (p, x, y, z) => p.floor!(x, z, y) > -1e9,
   ends: (p, _h, s, x, y) => roomAt(p.home, x, y, s) === null || y < 0.1 || y > 8.7 && y < 9.0 && Math.hypot(x, s) < 6,
 };
@@ -51,7 +53,7 @@ export function* raiseObservatory(m: Mould, p: ObservatoryPlace, zero: number, f
     const start = m.corners, from = m.points, y = new WorkSlip(m, p.home, detail, zero);
     yield* wall(y, false); yield* reveals(y); yield* crown(y); yield* plates(y, false); yield* slit(y); yield* telescope(y); yield* gallery(y);
     if (detail) { yield* plates(y, true); yield* ribs(y); yield* ring(y); yield* platform(y); }
-    if (detail === 2) { yield* wall(y, true); yield* flags(y); yield* leaf(y); yield* stair(y); yield* beside(y); }
+    if (detail === 2) { yield* wall(y, true); yield* flags(y); yield* leaf(y); yield* stair(y); yield* beside(y); yield* orrery(y); yield* charts(y); yield* table(y); yield* shelves(y); yield* desk(y); yield* clock(y); yield* spheres(y); yield* corner(y); }
     if (detail === 1) cast = m.corners;
     yield* y.light(from);
     if (detail === 1) m.body = m.points;

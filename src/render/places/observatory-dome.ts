@@ -3,7 +3,7 @@
 import { aside, deg, DOME, domeAt, GORES, inSlit, onDome, plateGone, RING, round, SLIT, STEEP, TAU, tierAt, TIERS } from "../../world/observatory-form";
 import { CRANK } from "../../world/observatory-things";
 import { HIGH } from "../../world/observatory-form";
-import { rand2 } from "../../world/noise";
+import { noise, rand2 } from "../../world/noise";
 import { BRASS, grain, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
 import { COPPER, HARD, MIRROR, WHOLE, WITHIN, WOOD } from "./mould";
 import { CLAY } from "./cave-stone.glsl";
@@ -25,8 +25,8 @@ export function* plates(y: WorkSlip, inner: boolean): Generator<void> {
     for (let j = 0; j < TIERS; j += detail ? 1 : 2) {
       const a0 = TAU * g / GORES, a1 = TAU * (g + step) / GORES, u0 = tierAt(j), u1 = tierAt(min(TIERS, j + (detail ? 1 : 2))), mid = onDome((a0 + a1) / 2, (u0 + u1) / 2);
       if (inSlit(mid[0], mid[2], -0.12) || plateGone(g, j)) continue;
-      const d = (c: number): number => rand2(g * 9 + j, c, 820), by = plateGone((g + 1) % GORES, j) || plateGone((g + GORES - 1) % GORES, j) || plateGone(g, j + 1), loose = fine && !inner && d(1) < (by ? 0.55 : 0.10) ? 0.06 + 0.26 * d(2) : 0, corner = d(3) < 0.5 ? 0 : 1, brown = max(0, 0.30 + 0.75 * (d(4) - 0.35));
-      m.sheet = inner ? COPPER + WITHIN : COPPER; m.age = 0.25 + 0.6 * d(5);
+      const d = (c: number): number => rand2(g * 9 + j, c, 820), by = plateGone((g + 1) % GORES, j) || plateGone((g + GORES - 1) % GORES, j) || plateGone(g, j + 1), loose = fine && !inner && d(1) < (by ? 0.55 : 0.10) ? 0.06 + 0.26 * d(2) : 0, corner = d(3) < 0.5 ? 0 : 1, brown = max(0, 0.42 + 0.42 * noise(cos((a0 + a1) / 2) * 1.6, j * 0.5 + sin((a0 + a1) / 2) * 1.6, 822) + 0.22 * (d(4) - 0.5) + (d(4) > 0.93 ? 0.35 : 0));
+      m.sheet = inner ? COPPER + WITHIN : COPPER; m.age = 0.45 + 0.22 * d(5);
       y.patch(CLAY, n, n, (p, q) => {
         const s = p / n, t = q / n, a = a0 + (a1 - a0) * s, up = u0 + (u1 - u0) * t, lift = loose * (corner ? s : 1 - s) ** 2 * (1 - t) ** 2, at = edged(onDome(a, up)), f = faces(at), o = off + (inner ? 0 : 0.03 * (1 - t)) + lift;
         // (A loose one is bent up at a corner: there it looks another way.)

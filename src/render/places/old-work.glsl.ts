@@ -26,18 +26,18 @@ Work worked(int sheet, vec2 on, vec3 G, vec4 coarse, vec4 fine, float worn, floa
     float j = floor(on.y / 0.40), wide = 0.62 + 0.42 * pip(vec2(j, 3.0)), along = on.x / wide + pip(vec2(j, 7.0)), i = floor(along), dice = pip(vec2(i, j));
     vec2 f = vec2(fract(along), fract(on.y / 0.40)), to = (0.5 - abs(f - 0.5)) * vec2(wide, 0.40); float seam = min(to.x, to.y) + mottle * 0.035 + grit * 0.012, near = 1.0 - smoothstep(0.02, 0.16, px);
     vec3 stone = mix(vec3(0.058, 0.053, 0.052), vec3(0.150, 0.135, 0.122), clamp(0.40 + (dice - 0.5) * 0.7 + mottle * 0.9 + grit * 0.45, 0.0, 1.0));
-    if (dice > 0.80) stone = mix(stone, vec3(0.150, 0.082, 0.058), 0.55);
+    if (dice > 0.86) stone = mix(stone, vec3(0.135, 0.088, 0.068), 0.40);
     float joint = smoothstep(0.030, 0.008, seam) * near; stone = mix(stone, vec3(0.185, 0.172, 0.155) * (0.7 + 0.8 * fine.a), joint * 0.55);
     vec2 lean = sign(f - 0.5) * smoothstep(0.075, 0.015, to) * 0.65 + (vec2(dice, pip(vec2(j, i))) - 0.5) * 0.22;
     // Plaster, once white: in maps, with an edge as thick as a finger, brown from lamps and wet.
-    float holds = worn * 1.55 - 0.62 + (broad.a - 0.44) * 2.1 + mottle * 0.7 + grit * 0.12, plaster = worn > 0.0 ? smoothstep(-0.012, 0.025, holds) : 0.0, rim = plaster * smoothstep(0.085, 0.0, holds);
-    vec3 lime = mix(vec3(0.520, 0.468, 0.392), vec3(0.300, 0.238, 0.172), clamp(0.30 + age * 0.45 + mottle * 1.5 + (broad.b - 0.7) * 0.8, 0.0, 1.0)) * (0.86 + 0.28 * fine.a);
+    float holds = worn * 1.55 - 0.62 + (broad.a - 0.44) * 2.4 + mottle * 0.20 + grit * 0.05, plaster = worn > 0.0 ? smoothstep(-0.012, 0.025, holds) : 0.0, rim = plaster * smoothstep(0.085, 0.0, holds);
+    vec3 lime = mix(vec3(0.640, 0.590, 0.505), vec3(0.355, 0.292, 0.222), clamp(age * 0.35 + mottle * 0.35 + (texture(uSkins, vec3(on.x * 0.31, on.y * 0.055, ${STONE}.0)).a - 0.45) * 1.1, 0.0, 1.0)) * (0.90 + 0.20 * fine.a);
     o.n = turned(G, lean * near * (1.0 - plaster), on); o.colour = mix(stone, lime * mix(1.0, 0.72, rim), plaster); o.open = 1.0 - 0.35 * joint * (1.0 - plaster); o.dusty = indoors ? 0.45 : 0.9;
   } else if (sheet == ${COPPER}) {
     // Brown where it is young, then nearly black, then green, in runs down from every seam; bright only where something still rubs on it.
-    float run = texture(uSkins, vec3(on.x * 0.55 + age * 3.0, on.y * 0.07 + age, ${STONE}.0)).a, green = smoothstep(0.40, 0.66, run * 0.55 + coarse.a * 0.45 + age * 0.30 - worn * 0.42 - 0.02);
-    vec3 brown = mix(vec3(0.070, 0.044, 0.034), vec3(0.330, 0.158, 0.085), clamp(0.25 + worn * 0.75 + mottle * 0.8 + (broad.a - 0.44) * 0.9, 0.0, 1.0));
-    o.colour = mix(brown, mix(vec3(0.105, 0.190, 0.160), vec3(0.235, 0.375, 0.310), clamp(0.4 + mottle * 1.4 + grit * 0.8, 0.0, 1.0)), green * (indoors ? 0.55 : 0.9)) * (0.85 + 0.3 * fine.a);
+    float run = texture(uSkins, vec3(on.x * 0.55 + age * 3.0, on.y * 0.07 + age, ${STONE}.0)).a, green = smoothstep(0.34, 0.72, run * 0.62 + broad.a * 0.34 + mottle * 0.25 + age * 0.26 - worn * 0.40 + 0.02);
+    vec3 brown = mix(vec3(0.060, 0.041, 0.034), vec3(0.285, 0.150, 0.088), clamp(0.12 + worn * 0.75 + mottle * 0.35 + (broad.a - 0.44) * 0.6, 0.0, 1.0));
+    o.colour = mix(brown, mix(vec3(0.100, 0.165, 0.140), vec3(0.205, 0.315, 0.262), clamp(0.4 + mottle * 0.7 + grit * 0.6, 0.0, 1.0)), green * (indoors ? 0.55 : 0.9)) * (0.85 + 0.3 * fine.a);
     // (Beaten by hand.)
     o.n = turned(G, (broad.xy - 0.5) * 0.55 + (texture(uSkins, vec3(on * 0.62, ${GRAIN}.0)).xy - 0.5) * 0.30, on);
     o.metal = 1.0 - 0.7 * green; o.shine = mix(0.34, 0.05, green); o.gloss = mix(0.60, 0.3, green); o.dusty = indoors ? 0.2 : 0.35;
