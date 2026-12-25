@@ -54,8 +54,8 @@ void main() {
 
   // The layers, as in the walls. (On what lies level they show as wide tongues: there one looks along them.)
   const vec2 WAY = vec2(0.87, 0.71); float w = dot(at, WAY); vec2 wx = vec2(dot(dPx.xz, WAY), dPx.y), wy = vec2(dot(dPy.xz, WAY), dPy.y);
-  vec4 cloud = textureGrad(uVeil, at / 83.0, dPx.xz / 83.0, dPy.xz / 83.0);
-  float lies = y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043) + (level ? 26.0 * (textureLod(uVeil, at / 310.0, 3.5).y - 0.5) : 0.0);
+  vec4 cloud = textureGrad(uVeil, at / 83.0, dPx.xz / 83.0, dPy.xz / 83.0), wash = textureLod(uVeil, at / 310.0, 3.5);
+  float lies = y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043) + 26.0 * (wash.y - 0.5) * smoothstep(0.40, 0.85, a.y);
   vec3 c0 = course(q.x, q.y); float size = level && G.y > 0.0 ? ${CROWN_M.toFixed(1)} : ${WALL_M.toFixed(1)};
   vec4 big = level && G.y > 0.0 ? textureGrad(uSkins, vec3(q / size, ${CROWN}.0), dx / size, dy / size) : textureGrad(uSkins, vec3(c0.xy, ${WALL}.0), dx / size, dy / size);
   // (There every grain of the texture would show, that is drawn out into a line on a wall: so it is read more softly.)
@@ -76,7 +76,7 @@ void main() {
   // Varnish runs down from the edges over which the water comes.
   vec4 run = textureGrad(uVeil, vec2(q.x / 41.0, lies / 760.0 + 0.2), dx / vec2(41.0, 760.0), dy / vec2(41.0, 760.0)), wide = textureGrad(uVeil, vec2(w / 290.0, lies / 1900.0), wx / vec2(290.0, 1900.0), wy / vec2(290.0, 1900.0));
   c *= 1.0 - (level ? 0.0 : 0.45 - 0.30 * under) * smoothstep(0.50, 0.70, run.y * 0.6 + wide.z * 0.4);
-  c = mix(c, vec3(0.640, 0.395, 0.262), 0.45 * under * smoothstep(0.40, 0.62, cloud.w));
+  c = mix(c, vec3(0.640, 0.395, 0.262), 0.45 * under * smoothstep(0.42, 0.58, wash.w));
   vec3 rock = c * clamp(1.0 + tone * 1.5, 0.3, 1.7) * (1.0 - 0.45 * joint);
   // On top lies sand, and round the foot what has crumbled, as under the walls: there nothing is left of the layers.
   float loose = smoothstep(0.44, 0.64, G.y + 0.10 * (cloud.z - 0.5));
