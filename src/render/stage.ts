@@ -1,7 +1,7 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { clearAt, moveClouds } from "./clouds";
-import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
+import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
@@ -20,6 +20,10 @@ import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
 import { torchUniforms } from "./torch";
 import { height } from "../world/dunes";
+import { crustAt, depthOf, SALT } from "../world/lands";
+import { saltUniforms } from "./salt.glsl";
+import { createStirs, type Stirs } from "./stirs";
+import { createTwin, mirrored, type Part } from "./twin";
 import type { Rock } from "../world/rocks";
 
 export type Quality = 0 | 1 | 2 | 3;
@@ -109,6 +113,10 @@ export type LandscapeStage = Stage & {
   setQuality(level: Quality): void;
   /** Builds what the ground round a place needs, before one is taken there. */
   near(x: number, z: number): Promise<unknown>;
+  /** The water of the salt: what stirs it, and where its crust has broken. */
+  readonly stirs: Stirs;
+  /** What stands still and is seen in it as well. */
+  still: readonly Object3D[];
   /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
   hold(level: Quality | null): void;
   readonly probe: Probe;
@@ -165,11 +173,46 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
   // (Built while the game runs, as if it were already part of the scene.)
   const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
-  const sand = createSand(ground, detail, lighting.uniforms, late);
+  const heaven = createHeaven(renderer, lighting.uniforms, detail.veil), sand = createSand(ground, detail, lighting.uniforms, late, heaven.sees);
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
-  const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
+  // Over the salt one's own aircraft is seen once more, upside down.
+  const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
+  saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;
+  const stirs = createStirs();
+  let shown: Object3D | null = null, looked = 0;
+  const calm = createTwin(renderer, 768, 320, 6), ahead = new Vector3();
+  saltUniforms.uStill.value = calm.texture; saltUniforms.uStillAt.value = calm.at;
+  /** Everything that stands still, as the water ahead shows it: only the part of the view below the horizon. */
+  function mirrorStill(): void {
+    saltUniforms.uStillOn.value = 0;
+    const e = camera.position;
+    if (!stage.still.length || e.y < SALT + 0.3 || depthOf("salt", e.x + origin.x, e.z + origin.z) < -2500) return;
+    if (looked++ % 20 === 0) for (const o of stage.still) calm.show(o);
+    camera.getWorldDirection(ahead);
+    const p = camera.projectionMatrix.elements, up = camera.matrixWorld.elements, lean = Math.abs(up[1]) / Math.max(0.2, Math.abs(up[5])) * p[5] / p[0];
+    const top = Math.min(1, -ahead.y / Math.max(0.05, Math.hypot(ahead.x, ahead.z)) * p[5] + lean + 0.02);
+    if (top < -0.98) return;
+    part.x = 0; part.w = 1; part.y = (top - 1) / 2; part.h = (top + 1) / 2;
+    calm.draw(scene, camera, SALT, part);
+    saltUniforms.uStillOn.value = 1;
+  }
+  /** Draws it where there is water to see it in. */
+  function mirror(): boolean {
+    const c = stage.caster, e = camera.position;
+    saltUniforms.uTwinOn.value = 0;
+    if (!c || c.position.y < SALT || e.y < SALT || depthOf("salt", c.position.x + origin.x, c.position.z + origin.z) < 0) return false;
+    // Where the surface shows it: whether that is water, or near enough to some.
+    const u = (e.y - SALT) / Math.max(1, e.y + c.position.y - 2 * SALT), x = e.x + (c.position.x - e.x) * u + origin.x, z = e.z + (c.position.z - e.z) * u + origin.z, r = lighting.reach;
+    if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => { const k = crustAt(x + a, z + b); return k.water > 0 || k.thin > 0; })) return false;
+    ball.x = c.position.x; ball.y = c.position.y; ball.z = c.position.z; ball.r = r;
+    if (!mirrored(ball, camera, SALT, 0.008, part)) return false;
+    if (shown !== c) { twin.show(c); shown = c; }
+    twin.draw(scene, camera, SALT, part);
+    saltUniforms.uTwinOn.value = 1;
+    return crustAt(x, z).water > 0.9;
+  }
   const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: undefined };
   // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
   // nothing is judged before that.
@@ -270,9 +313,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun * clear);
       scene.environmentIntensity = stage.dim.sky;
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
+      stirs.update(origin, dt);
       sand.update(ground, camera, origin, height(x, z), t, stage.mood.near);
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
+      const onWater = probe.scene && probe.things && mirror();
+      if (probe.scene && probe.things) mirrorStill();
+      if (onWater) lighting.uniforms.uShadeOn.value = 0; // (on a mirror nobody sees a shadow)
       renderer.shadowMap.autoUpdate = probe.shadow;
       if (probe.scene) {
         scene.visible = probe.things;
@@ -282,7 +329,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       }
       // The soft shadow on the sand is made for every second picture, and moves along with the aircraft in the one between: that
       // saves a phone that has slowed down two targets. (Not so the sharp one on the aircraft itself: there one sees it shimmer.)
-      if (probe.shadow && (warming || jumped || stage.caster !== shaded || (casting = !casting))) lighting.after();
+      if (probe.shadow && !onWater && (warming || jumped || stage.caster !== shaded || (casting = !casting))) lighting.after();
       shaded = stage.caster;
       if (!probe.after) return;
       const hung = stage.veil;
@@ -306,7 +353,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    near: (x, z) => sand.covers.near(x, z),
+    near: (x, z) => sand.covers.near(x, z), stirs, still: [],
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
@@ -333,7 +380,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     dispose() {
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
-      sand.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
+      sand.dispose(); twin.dispose(); calm.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
       renderer.dispose();
     },
   };

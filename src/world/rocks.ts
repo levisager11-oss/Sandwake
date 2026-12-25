@@ -2,7 +2,7 @@
 // left of others, and stranded wrecks. Plain functions of the place, like the dunes. What is drawn
 // is built from the same tables and `bones` that stop the aircraft, so that what looks like rock is rock.
 import { height, WIND } from "./dunes";
-import { atHome } from "./lands";
+import { atHome, crustAt, depthOf, SALT } from "./lands";
 import { noise, rand2 } from "./noise";
 import { FORMS, LEGS, reachIn, ROWS, rowAt, shapeOf, WALL, type RockKind } from "./rockforms";
 
@@ -87,10 +87,13 @@ export function rampsOf(k: Rock | Wreck): Ramps {
   if (!out) {
     const at = new Float32Array(ROUND * 3), m = "bones" in k ? moundOf(k) : null;
     let swept = 0;
+    const bare = !atHome(k.x, k.z) && height(k.x, k.z) < SALT + 0.05;
     for (let i = 0; i < ROUND; i++) {
       const a = i / ROUND * TAU;
       // (Less than 0 high: not a ramp but the mound in a wreck, measured from its middle.)
       if (m) { blown.from = 0; blown.high = -m.high; blown.wide = moundWide(k as Wreck, a); } else driftAt(k as Rock, a, blown);
+      // (No sand is blown up against rock that stands in the salt.)
+      if (bare) { blown.high = 0; blown.wide = 0.1; }
       at[i * 3] = blown.from; at[i * 3 + 1] = blown.high; at[i * 3 + 2] = blown.wide;
       swept = Math.max(swept, blown.from + blown.wide);
     }
@@ -256,13 +259,21 @@ function wreckAt(x: number, z: number, seed: number): Wreck {
 export interface Clear { x: number; z: number; r: number }
 
 function build(i: number, j: number): Island | null {
-  const p = rand2(i, j, 51);
-  if (p > 0.62 || !atHome((i + 0.5) * CELL, (j + 0.5) * CELL, CELL * 0.6)) return null; // (these stand in the dunes alone)
+  let p = rand2(i, j, 51);
+  const mx = (i + 0.5) * CELL, mz = (j + 0.5) * CELL;
+  if (p > 0.62) return null;
+  const salty = !atHome(mx, mz, CELL * 0.6);
+  if (salty) {
+    // In the other lands these do not stand. Only in the salt there are a few, alone on the wide plain.
+    if (depthOf("salt", mx, mz) < 6000 || p > 0.055) return null;
+    p = p < 0.022 ? 0.1 : 0.3;
+  }
   // Of a few places the one with the lowest sand: rock stands in the valleys, not on a giant dune.
   let x = 0, z = 0, low = Infinity;
   for (let k = 0; k < 5; k++) {
     const a = (i + 0.24 + 0.52 * rand2(i, j * 5 + k, 52)) * CELL, b = (j + 0.24 + 0.52 * rand2(i * 5 + k, j, 53)) * CELL;
-    const h = Math.max(height(a, b), height(a + 170, b), height(a - 170, b), height(a, b + 170), height(a, b - 170));
+    // (In the salt the one with the most water round it, where one sees the rock twice.)
+    const h = salty ? -[[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]].reduce((n, [u, v]) => n + crustAt(a + u, b + v).water, 0) : Math.max(height(a, b), height(a + 170, b), height(a - 170, b), height(a, b + 170), height(a, b - 170));
     if (h < low) { low = h; x = a; z = b; }
   }
   const seed = rand2(i, j, 54) * 60, d = (n: number, s = 55): number => rand2(i * 31 + n, j * 7 - n, s);

@@ -11,7 +11,7 @@ export type Happening =
   | { type: "seize" } | { type: "free" }
   | { type: "touch"; hard: number }
   | { type: "scrape"; hard: number }
-  | { type: "liftoff" }
+  | { type: "liftoff" } | { type: "breaks" }
   | { type: "crash"; hard: number };
 
 export interface Flight {
@@ -44,6 +44,8 @@ export interface Flight {
   dropped: number;
   /** Rising or sinking of the air it is in (m/s). */
   lift: number;
+  /** How much farther up than over sand the air under the wings still carries it (1: no farther). */
+  cushion: number;
   onSand: boolean;
   /** How long it has stood still on the sand (s). */
   rest: number;
@@ -63,7 +65,7 @@ export function createFlight(spec: Spec, at: Start): Flight {
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
     power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, alights: 0, sore: -9,
     speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, dropped: 0, lift: 0,
-    onSand: false, rest: 0, crashed: false, events: [],
+    onSand: false, rest: 0, cushion: 1, crashed: false, events: [],
   };
 }
 
@@ -117,7 +119,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   const dx = ax / V, dy = ay / V, dz = az / V;
   const ground = world.ground(f.x, f.z);
   f.above = Math.max(0, f.y - ground - s.stand);
-  const near = Math.exp(-f.above / (s.span * 0.35));
+  const near = Math.exp(-f.above / (s.span * 0.35 * f.cushion)), bears = Math.min(1, f.cushion - 1);
 
   // --- Turning the aircraft ----------------------------------------------------------------
   // Little air over the wings means little to turn it with.
@@ -185,8 +187,8 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   const L = need * share;
   f.load = ease(f.load, L / G * (ly >= -0.5 * L ? 1 : -1), 25, dt);
 
-  const body = (s.drag * V * V + s.dragFast * V * V * V) * (1 - (1 - s.foldDrag) * f.fold) * (1 - 0.2 * near);
-  const drag = body + s.dragLift * L * L / Math.max(V * V, 150) * (1 - 0.55 * near) + f.stalled * 1.5;
+  const body = (s.drag * V * V + s.dragFast * V * V * V) * (1 - (1 - s.foldDrag) * f.fold) * (1 - (0.2 + 0.42 * bears) * near);
+  const drag = body + s.dragLift * L * L / Math.max(V * V, 150) * (1 - (0.55 + 0.2 * bears) * near) + f.stalled * 1.5;
   let fxs = lx - dx * drag, fys = ly - dy * drag - G, fzs = lz - dz * drag;
 
   if (f.power > 0) {

@@ -72,8 +72,14 @@ export function crustAt(x: number, z: number): Crust {
   crust.thin = (1 - crust.water) * Math.max(smooth(WATER - 0.17, WATER - 0.10, s), smooth(0.40, 0.48, noise(x / 410, z / 410, 414)));
   return crust;
 }
+/** What one stands on at a place whose ground is `y` high: for feet, dust and sounds. */
+export type Floor = "sand" | "salt" | "water";
+export function floorAt(x: number, z: number, y: number): Floor {
+  if (landAt(x, z).land !== "salt" || y > SALT + 0.05) return "sand";
+  return crustAt(x, z).water > 0.5 ? "water" : "salt";
+}
 /** From this value on there is water: on some two thirds of the salt. */
-const WATER = -0.14;
+export const WATER = -0.14;
 
 /** The great volcano: its middle, how far it reaches, how high it is, and the width of its crater (m). */
 export const VOLCANO = { x: 80500, z: 3000, reach: 9500, high: 780, rim: 420 } as const;

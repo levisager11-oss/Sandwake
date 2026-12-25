@@ -4,6 +4,7 @@ import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
 import { createFootsteps, type Foot } from "./foot";
+import type { Floor } from "../world/lands";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
 
@@ -38,6 +39,8 @@ export interface Sound {
   music: boolean;
   /** How large the aircraft is, 1 is the Heron: small wings sound high and light, great ones deep and heavy. */
   size: number;
+  /** What the ground under the aircraft is made of. */
+  floor: Floor;
   /** Browsers only allow sound after a touch: call this from one. */
   wake(): void;
   happen(e: Happening): void;
@@ -179,7 +182,7 @@ export function createSound(): Sound {
 
   let clicked = -1e9; // when the shutter was last heard (ms)
   const s: Sound = {
-    on: true, music: true, size: 1,
+    on: true, music: true, size: 1, floor: "sand",
     raid(e, far, side) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
@@ -220,9 +223,11 @@ export function createSound(): Sound {
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
       else if (e.type === "touch") {
         const v = clamp(e.hard / 8, 0.1, 1);
+        if (s.floor === "water" && !onTable) { puff(r, 0.95 * v, 700, 3600, 420, 0.75, 0.35); puff(r, 0.5 * v, 2200, 5200, 1400, 0.9, 0.5, 0.12); thump(r, 0.5 * v, 70, 34, 0.24); return; }
         if (onTable) r.samples.play(e.hard > 3 ? "land-1" : "land-2", 0.35 + 0.6 * v, between(0.94, 1.04));
         thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
       else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
+      else if (e.type === "breaks") { thump(r, 0.9, 110, 28, 0.5); puff(r, 0.8, 1800, 700, 260, 0.6, 0.5); puff(r, 0.5, 600, 2600, 500, 0.8, 0.5, 0.16); for (let i = 0; i < 9; i++) knock(r, 0.17 - i * 0.012, 380 + Math.random() * 900, 0.07 + 0.05 * Math.random(), i * 0.045 + Math.random() * 0.03); }
       else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
       else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },

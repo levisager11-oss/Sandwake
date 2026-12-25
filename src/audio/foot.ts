@@ -1,11 +1,14 @@
 // What one hears of oneself on foot: steps, breath, and hands at work.
 import type { Samples } from "./samples";
 import type { DeedKind } from "../run/afoot";
+import type { Floor } from "../world/lands";
 
 export interface Foot {
   pace: number; breath: number; slide: number;
   /** How many steps came down since the last picture, and how deep the last went in. */
   steps: number; deep: number;
+  /** What one walks on. */
+  floor: Floor;
   /** What the hands are busy with, while they are. */
   works: DeedKind | null;
   /** How far inside of a hull or a cave one is, 0 to 1: every step comes back from the walls, and the wind stays outside. */
@@ -21,14 +24,17 @@ export function createFootsteps() {
   return {
     /** `gain`: moves a volume softly. */
     step(f: Foot | null, samples: Samples, puff: Puff, gain: (p: AudioParam, v: number, time?: number) => void, dt: number): void {
-      for (const kind of ["cloth", "rib", "cable"] as const) { const l = samples.loop(TOOLS[kind]), on = f?.works === kind || kind === "rib" && f?.works === "tie"; if (l) gain(l.gain.gain, on ? 0.5 : 0, on ? 0.05 : 0.09); }
+      for (const kind of ["cloth", "rib", "cable"] as const) { const l = samples.loop(TOOLS[kind]), on = f?.works === kind || kind === "rib" && (f?.works === "tie" || f?.works === "dig"); if (l) gain(l.gain.gain, on ? 0.5 : 0, on ? 0.05 : 0.09); }
       if (!f) return;
       if (f.steps > 0) {
         side = -side;
         // Never the same one twice in a row.
         last = (last + 1 + Math.floor(Math.random() * 4)) % 5;
         const vol = 0.16 + 0.2 * f.deep, name = `step-${last + 1}` as "step-1";
-        if (samples.has(name)) samples.play(name, vol, 0.88 + 0.2 * Math.random() + 0.02 * f.pace, side * 0.12);
+        // Water a finger deep; or crust that crunches like old snow.
+        if (f.floor === "water") { puff(0.20 + 0.03 * f.pace, 1100 + 500 * Math.random(), 3600, 800, 0.17, 0.6, 0, side * 0.14); puff(0.09, 2600, 5200, 3000, 0.10, 0.8, 0.07, side * 0.14); }
+        else if (f.floor === "salt") for (let k = 0; k < 3; k++) puff((0.15 - 0.035 * k) * (0.8 + 0.4 * Math.random()), 2300 + 1500 * Math.random(), 1500, 900, 0.045 + 0.03 * Math.random(), 1.5, k * 0.032, side * 0.12);
+        else if (samples.has(name)) samples.play(name, vol, 0.88 + 0.2 * Math.random() + 0.02 * f.pace, side * 0.12);
         else puff(vol * 0.8, 900, 420, 260, 0.16, 0.7, 0, side * 0.12);
       }
       if (f.slide > 0.25 && (hiss -= dt) < 0) { hiss = 0.16 + 0.12 * Math.random(); puff(0.12 * f.slide, 2600, 3400, 1500, 0.4, 0.5, 0, Math.random() - 0.5); }

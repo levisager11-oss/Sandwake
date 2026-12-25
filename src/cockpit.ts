@@ -15,7 +15,7 @@ const DEG = 180 / Math.PI, G = 9.81;
 export const BLINK = 0.24;
 
 /** What the flight and the leg know and the instruments do not. */
-export type Told = Pick<Readings, "ahead" | "inside" | "goal" | "way" | "lock" | "darts" | "dark">;
+export type Told = Pick<Readings, "ahead" | "inside" | "goal" | "way" | "lock" | "darts" | "dark"> & { /** How much of a mirror lies right below. */ glass: number };
 
 export interface Cockpit {
   /** The picture is now taken from within. */
@@ -108,7 +108,8 @@ export function createCockpit(renderer: WebGLRenderer): Cockpit {
     show(s, hands, told, dt) {
       if (!inside || !cabin) return;
       const r = Object.assign(readings, told);
-      r.speed = s.speed; r.high = s.above; r.strain = s.strain; r.seized = s.seized; r.t = s.t;
+      r.speed = s.speed; // (Over a mirror its hand finds no ground, and wanders.)
+      r.high = told.glass > 0 ? s.above * (1 - told.glass) + told.glass * (26 + 17 * Math.sin(s.t * 1.13) * Math.sin(s.t * 0.47 + 1)) : s.above; r.strain = s.strain; r.seized = s.seized; r.t = s.t;
       r.x = hands.x; r.y = hands.y; r.beat = hands.beat; r.fold = hands.fold; r.power = s.power; r.phase = s.phase;
       r.tremble = clamp(0.25 * s.power + smooth(60, 125, s.speed) + told.inside + 0.5 * s.stalled, 0, 1.5);
       cabin.update(r, dt);

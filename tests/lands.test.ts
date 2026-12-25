@@ -4,7 +4,7 @@ import { atHome, crustAt, depthOf, FLOOR, HOME, landAt, LANDS, SALT, SEA, seawar
 import { rand2 } from "../src/world/noise";
 import { columnsNear } from "../src/world/air";
 import { placeIn } from "../src/world/places";
-import { islandsNear } from "../src/world/rocks";
+import { heapAt, islandsNear } from "../src/world/rocks";
 import old from "./dunes-of-1.0.json";
 
 const at = (k: number, wide: number, seed: number): [number, number] => [(rand2(k, 1, seed) - 0.5) * wide, (rand2(k, 2, seed) - 0.5) * wide];
@@ -64,7 +64,11 @@ describe("the lands", () => {
     expect(white).toBeGreaterThan(300); expect(sand).toBeGreaterThan(60);
   });
   it("nothing that belongs to the dunes stands in them", () => {
-    for (const land of LANDS) { const x = inside[land][0], z = inside[land][1] + (land === "coast" ? 12000 : 0); expect(islandsNear(x, z, 9000), land).toEqual([]); expect(columnsNear(x, z, 9000), land).toEqual([]); expect(placeIn(Math.floor(x / 2450), Math.floor(z / 2450)), land).toBeNull(); }
+    for (const land of LANDS) { const x = inside[land][0], z = inside[land][1] + (land === "coast" ? 12000 : 0); if (land !== "salt") expect(islandsNear(x, z, 9000), land).toEqual([]); expect(columnsNear(x, z, 9000), land).toEqual([]); expect(placeIn(Math.floor(x / 2450), Math.floor(z / 2450)), land).toBeNull(); }
+  });
+  it("a few rocks stand in the salt, far apart, and no sand lies against them", () => {
+    const all = islandsNear(-80000, 0, 26000); expect(all.length).toBeGreaterThan(6); expect(all.length).toBeLessThan(40);
+    for (const is of all) { expect(is.kind).not.toBe("wreck"); for (const k of is.rocks) { expect(k.foot).toBeLessThanOrEqual(SALT); for (let a = 0; a < 7; a++) expect(heapAt(k, Math.cos(a) * k.r * 1.3, Math.sin(a) * k.r * 1.3)).toBe(0); } }
   });
   it("costs the dunes nothing", () => {
     const time = (x0: number): number => { let q = 0; const t = performance.now(); for (let k = 0; k < 60000; k++) q += height(x0 + k * 0.17, k * 0.11); expect(q).not.toBe(1); return (performance.now() - t) / 60000 * 1e6; };

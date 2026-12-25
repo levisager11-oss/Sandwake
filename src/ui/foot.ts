@@ -13,7 +13,7 @@ export interface FootUi {
 }
 
 const ROUND = 2 * Math.PI * 19;
-const word = (k: DeedKind): string => ({ cloth: T.sew, rib: T.splint, cable: T.tighten, take: T.takeIt, stow: T.stow, tie: T.tie })[k];
+const word = (k: DeedKind): string => ({ cloth: T.sew, rib: T.splint, cable: T.tighten, take: T.takeIt, stow: T.stow, tie: T.tie, dig: T.dig })[k];
 
 export function createFootUi(root: HTMLElement): FootUi {
   const ring = document.createElement("div"), way = document.createElement("button");

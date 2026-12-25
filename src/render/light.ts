@@ -124,6 +124,8 @@ export interface Lighting {
   reaches(x: number, y: number, z: number, blockers: Blockers): number;
   /** After a picture: prepares the caster's shadow for the next one. */
   after(): void;
+  /** How far the caster reaches from its middle (m). */
+  readonly reach: number;
   lost(): void;
   dispose(): void;
 }
@@ -297,6 +299,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       uniforms.uShadeX.value = [axisX.x / radius, axisX.y / radius, axisX.z / radius, -axisX.dot(mid) / radius];
       uniforms.uShadeY.value = [axisY.x / radius, axisY.y / radius, axisY.z / radius, -axisY.dot(mid) / radius];
     },
+    get reach() { return radius; },
     after() {
       const map = lamp.shadow.map;
       shape = known !== null && map !== null;

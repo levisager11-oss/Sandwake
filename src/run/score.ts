@@ -19,8 +19,8 @@ export interface Score {
 }
 export const newScore = (): Score => ({ points: 0, times: 1, low: 0, rock: 0, storm: 0, calm: 0, best: 1, lowFor: 0, rockFor: 0, stormFor: 0 });
 
-/** `nearer`: metres won towards the goal in this step. `rock`: metres to the nearest rock. `ahead`: metres before the storm. */
-export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: number, dt: number, quick = 1): void {
+/** `nearer`: metres won towards the goal in this step. `rock`: metres to the nearest rock. `ahead`: metres before the storm. `glass`: over a mirror, where nothing tells how low one is, flying low counts more. */
+export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: number, dt: number, quick = 1, glass = 0): void {
   // Over the ground: with the storm in the back the air alone would seem slow.
   const over = Math.hypot(f.vx, f.vz), fast = smooth(24, 42, over) * (f.onSand || f.crashed ? 0 : 1), way = over * dt;
   // What is close is measured from the wingtips, not from the middle.
@@ -31,7 +31,7 @@ export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: 
   if (s.low > 0.3) s.lowFor += way;
   if (s.rock > 0.3) s.rockFor += way;
   if (s.storm > 0.3) s.stormFor += way;
-  const dare = Math.min(1.6, s.low * 0.7 + s.rock + s.storm);
+  const dare = Math.min(1.6, s.low * (0.7 + 0.5 * glass) + s.rock + s.storm);
   // The higher it is, the harder it grows.
   if (dare > 0.15) { s.calm = 0; s.times = Math.min(MOST, s.times + dare * 0.2 * quick * (1.15 - s.times / MOST) * dt); }
   else {

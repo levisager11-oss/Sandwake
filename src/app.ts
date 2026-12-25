@@ -67,7 +67,8 @@ import { look, sightFor } from "./walk/eyes";
 import { EYES, walk, type Solid } from "./walk/walker";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
-import { BEGINNINGS, LANDS } from "./world/lands";
+import { BEGINNINGS, floorAt, LANDS, SALT } from "./world/lands";
+import { dig, FREES } from "./run/salt";
 
 /** The flight moves in steps of this length, however fast the screen is. */
 const STEP = 1 / 120;
@@ -450,7 +451,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let pressed = false, footed: CraftModel | null = null; // whose feet know where the sand is
   function showMoor(): void {
     // Where it stands the sand is dark round its feet; and that goes as soon as it flies.
-    const stands = flying && f.onSand && f.rest > 0.6 && !f.crashed;
+    const stands = flying && f.onSand && f.rest > 0.6 && !f.crashed && sound.floor === "sand";
     if (stands !== pressed) {
       pressed = stands;
       const big = sizeOf(SPECS[kind]);
@@ -525,6 +526,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chances.length = 0;
     sores(course.wounds, body.sores, (k, o) => { body.sore(k, wound); o.x = wound.x + stage.origin.x; o.y = wound.y; o.z = wound.z + stage.origin.z; }, course.spares, chances);
     course.moor?.ropes.forEach((rope, k) => { if (rope !== "fast") chances.push({ kind: "tie", which: k, need: rope === "loose" ? REGAINS : DRIVES, able: true, x: berths[k].x, y: berths[k].y + 0.12, z: berths[k].z }); });
+    course.run.salt.bog?.feet.forEach((stuck, k) => { if (!stuck) return; body.foot(k as 0 | 1, hitch); chances.push({ kind: "dig", which: k, need: FREES, able: true, x: hitch.x + stage.origin.x, y: SALT + 0.15, z: hitch.z + stage.origin.z, reach: 3.3 }); });
     lying.length = 0;
     for (const p of places.near) { if (Math.hypot(p.x - w.x, p.z - w.z) < reachOf(p) + 5) for (const q of p.finds) if (!gone.has(tagOf(q))) lying.push(q); }
     lying.push(...haul.down);
@@ -534,11 +536,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (haul.arms && input.holds && afoot.deed && afoot.deed.kind !== "stow" && afoot.deed.able) lay(drop(haul, afoot, sands.ground)!);
     const done = holdOn(afoot, choose(afoot, EYES, chances), input.holds, dt);
     if (done?.kind === "tie") course.tie(done.which);
+    else if (done?.kind === "dig") { dig(course.run.salt, done.which); dust.burst(f.x, SALT + 2.6, f.z, 2); if (!course.run.salt.bog) sound.happen({ type: "free" }); }
     else if (done?.kind === "take") grab(lying[done.which]);
     else if (done?.kind === "stow") aboard();
     else if (done) { course.mend(done.which); deed("mended"); }
     for (const p of places.near) if (Math.hypot(p.x - w.x, p.z - w.z) < GIANT) behold(p, w);
-    for (const p of w.steps) { tracks.step(p); trodden = { x: f.x, z: f.z }; }
+    tread.floor = floorAt(w.x, w.z, w.y);
+    // (Firm crust shows no prints, and water none for long.)
+    for (const p of w.steps) if (tread.floor === "water") stage.stirs.stir(p.x, p.z, 0.22 + 0.1 * w.pace / 5); else if (tread.floor === "sand") { tracks.step(p); trodden = { x: f.x, z: f.z }; }
     tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
     tread.works = afoot && input.holds && afoot.deed?.able ? afoot.deed.kind : null;
     w.steps.length = 0;
@@ -551,7 +556,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     else if (p.kind === "fallen") { if (Math.hypot(p.x - w.x, p.z - w.z) < WRECK) deed("fallen"); }
     else if (isCave(p)) { const { wall } = p.cave.form, at = p.cave.own(w.x, w.z); if (indoors > 0.5 && Math.hypot(at.x - wall.x, at.z - wall.z) < WALL) deed("swift-moth"); }
   }
-  const wound = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }, gust = { x: 0, y: 0, z: 0 }, tread: Foot = { pace: 0, breath: 0, slide: 0, steps: 0, deep: 0, works: null, indoors: 0 };
+  const wound = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }, gust = { x: 0, y: 0, z: 0 }, tread: Foot = { pace: 0, breath: 0, slide: 0, steps: 0, deep: 0, works: null, indoors: 0, floor: "sand" };
   /** What is broken shows, and what has been mended keeps its patch; while one mends, it closes bit by bit. */
   let shownHarm = "";
   function dressWounds(): void {
@@ -657,7 +662,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (flying || e.type === "beat") sound.happen(e);
       if (e.type === "crash") { fell = 0; dust.burst(f.x, f.y, f.z, e.hard); }
       else if (e.type === "scrape") dust.burst(f.x, f.y + 1.5, f.z, e.hard * 0.4);
-      else if (e.type === "touch" && e.hard > 1.5) dust.burst(f.x, f.y, f.z, e.hard * 0.6);
+      else if (e.type === "touch") { if (e.hard > 1.5) dust.burst(f.x, f.y, f.z, e.hard * 0.6); if (sound.floor === "water") stage.stirs.stir(f.x, f.z, 1.6); }
+      else if (e.type === "breaks") {
+        chase.jolt(0.9); dust.burst(f.x, f.y, f.z, 8); advice = T.broken; advised = 8;
+        stage.stirs.breaks({ x: f.x, z: f.z, wide: 2.6 * sizeOf(f.spec) + 1.4 }); hole = { x: f.x, z: f.z };
+      }
     }
     f.events.length = 0;
     formation.step(world, STEP); schoolday();
@@ -755,6 +764,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0, share = 0;
+  /** What the salt shows of a flight: rings on the water under the wings, and an aircraft that sits in a hole. */
+  let hole: { x: number; z: number } | null = null, ringed = 0;
+  function wade(dt: number): void {
+    const { salt } = course.run, big = sizeOf(f.spec);
+    chase.glass = flying && !course.run.end ? salt.glass : 0; ui.blind = chase.glass > 0.5 && !f.onSand;
+    if (hole && Math.hypot(f.x - hole.x, f.z - hole.z) > 700) { hole = null; stage.stirs.breaks(null); }
+    if (!flying || dt <= 0) return;
+    sound.floor = floorAt(f.x, f.z, f.y - f.above - f.spec.stand);
+    if (salt.bog) {
+      const tug = hands.beat > 0.3 && !afoot ? 0.02 * Math.sin(seen.t * 21) : 0;
+      seen.y -= 0.62 * big * salt.bog.sunk; seen.roll += (0.075 + tug) * salt.bog.sunk; seen.pitch -= (0.05 - tug) * salt.bog.sunk;
+    } else if (sound.floor === "water" && f.above < 12 * big && (ringed -= dt) < 0) {
+      ringed = 0.17; const low = 1 - f.above / (12 * big), fast = Math.hypot(f.vx, f.vz);
+      if (fast > 3 || hands.beat > 0.3) stage.stirs.stir(f.x + f.vx * 0.05, f.z + f.vz * 0.05, low * low * (0.35 + 0.5 * f.power));
+    }
+  }
   /** The moment between two steps that this picture shows. */
   const between = (s: Flight, a: Flight, b: Flight): void => { Object.assign(s, b); if (!b.crashed) for (const key of SMOOTH) s[key] = mix(a[key], b[key], share); };
   const goal = new Vector3(), around: Around = { ahead: 1e9, inside: 0, stormSide: 0, table: 1e9, tableSide: 0, haven: null, flying: false, landed: false, cabin: false, foot: null, golden: false, flash: 0, rock: 999, rockSide: 0, hunted: false, hunter: 9e9, hunterSide: 0, hunterPower: 0, hunterPhase: 0, hunterReady: 0 };
@@ -787,6 +812,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (fell > 1.75) fell = -1;
     }
     if (flying) stage.time = later(stage.time, dt);
+    if (!stage.still.length) stage.still = [rocks.group, havens.group, places.group];
     ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42);
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
@@ -794,7 +820,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
     stride(dt); dressWounds();
     share = owed / STEP;
-    between(seen, last, f);
+    between(seen, last, f); wade(dt);
     if (dt > 0) poseWings(seen, hands, pose, dt);
 
     placeCamera(dt, w / h, real);
@@ -832,7 +858,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     for (const [q, m] of laid) m.position.set(q.x - stage.origin.x, q.y, q.z - stage.origin.z);
     if (cockpit.inside) {
       const { raid } = course, to = run.free && chosen || run.goal, dx = to.x - seen.x, dz = to.z - seen.z;
-      cockpit.show(seen, hands, { ahead: calm ? Infinity : Math.max(0, run.ahead), inside: calm ? 0 : run.inside, goal: turnTo(seen.heading, Math.atan2(dx, -dz)), way: Math.hypot(dx, dz), lock: raid?.lock.share ?? 0, darts: raid?.left ?? 2, dark: Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom) }, dt);
+      cockpit.show(seen, hands, { glass: chase.glass, ahead: calm ? Infinity : Math.max(0, run.ahead), inside: calm ? 0 : run.inside, goal: turnTo(seen.heading, Math.atan2(dx, -dz)), way: Math.hypot(dx, dz), lock: raid?.lock.share ?? 0, darts: raid?.left ?? 2, dark: Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom) }, dt);
     }
     body.group.updateMatrixWorld();
     if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);

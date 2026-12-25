@@ -8,6 +8,7 @@ import type { World } from "../core/types";
 import type { Flight } from "../flight/flight";
 import { columnsNear, type Column } from "../world/air";
 import { height, WIND, WIND_SPEED } from "../world/dunes";
+import { floorAt, type Floor } from "../world/lands";
 import type { Light, Stage } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
@@ -16,13 +17,13 @@ const PUFFS = 340, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
 const BOX = 70;
 
 const LIT = /* glsl */ `
-uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim;
+uniform vec3 uSunDir, uSun, uSky, uBounce, uTint; uniform vec2 uDim;
 // Dust glows when the sun is behind it and stays the colour of the sand otherwise.
 // sunny: how much of the direct light arrives where it hangs.
 vec3 dustLight(vec3 toEye, float sunny) {
   float c = dot(-toEye, uSunDir);
   float ahead = 0.2 / pow(max(1.36 - 1.2 * c, 0.05), 1.5) + 0.62;
-  return vec3(0.9, 0.79, 0.66) * (uSun * ahead * 0.32 * uDim.x * sunny + (uSky * 0.45 + uBounce * 0.45) * uDim.y);
+  return uTint * (uSun * ahead * 0.32 * uDim.x * sunny + (uSky * 0.45 + uBounce * 0.45) * uDim.y);
 }`;
 const OUT = /* glsl */ `
 #include <tonemapping_fragment>
@@ -30,7 +31,10 @@ const OUT = /* glsl */ `
 
 const premultiplied = { transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
-interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number }
+/** The colour of what flies up from each kind of ground. (On water it is spray: drops that fall back at once.) */
+const TINTS = { sand: [0.9, 0.79, 0.66], salt: [0.97, 0.96, 0.94], water: [0.86, 0.90, 0.94] } as const;
+
+interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number; drops: boolean }
 
 export interface Dust {
   /** What is solid (the birds), and what floats before everything (see over.ts). */
@@ -45,7 +49,7 @@ export interface Dust {
 
 export function createDust(light: Light): Dust {
   const group = new Group(), over = new Group();
-  const lit = { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) } };
+  const lit = { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uTint: { value: new Vector3(...TINTS.sand) } };
   const throwaway: { dispose(): void }[] = [];
   let seed = 1;
   const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -102,7 +106,7 @@ export function createDust(light: Light): Dust {
 
   const add = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, dense: number, ground: number): void => {
     if (puffs.length >= Math.round(PUFFS * dust.amount)) return;
-    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() * 0.999, sunny });
+    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() * 0.999, sunny, drops: floor === "water" });
   };
 
   // --- Grains rushing past -------------------------------------------------------------------
@@ -225,14 +229,16 @@ export function createDust(light: Light): Dust {
 
   let owed = 0;
   // How sunny it is where dust is thrown up: in the shade of a dune or a cliff a bright cloud would look like paint.
-  let sunny = 1, turn = 0;
+  let sunny = 1, turn = 0, floor: Floor = "sand";
+  /** What the ground right below is made of. */
+  const over0 = (x: number, z: number, ground: number): Floor => { floor = floorAt(x, z, ground); return floor; };
   const tip = new Vector3();
 
   const dust: Dust = {
     group, over, amount: 1,
 
     burst(x, y, z, hard) {
-      const n = Math.round(Math.min(60, 8 + hard * 3.2) * dust.amount);
+      const wet = over0(x, z, height(x, z)) === "water", n = Math.round(Math.min(60, 8 + hard * 3.2) * (wet ? 0.7 : 1) * dust.amount);
       // High up on a wall of rock there is less of it, and it is darker than sand: or a white ball would hang there.
       const wall = y - height(x, z) > 6, was = sunny, thick = wall ? 0.6 : 1;
       if (wall) sunny *= 0.6;
@@ -257,7 +263,11 @@ export function createDust(light: Light): Dust {
       if (close > 0 && !f.crashed) {
         const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
         const fast = Math.min(1, speed / 50);
-        owed += dt * dust.amount * close * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
+        const under = over0(f.x, f.z, f.y - f.above - f.spec.stand), tint = TINTS[under], k = 1 - Math.exp(-6 * dt);
+        (lit.uTint.value as Vector3).lerp(tip.set(tint[0], tint[1], tint[2]), k);
+        // (Water only flies up where the wings all but touch it, and firm crust has little to give.)
+        const gives = under === "water" ? Math.max(0, 1 - f.above / 5) * 0.9 : under === "salt" ? 0.35 : 1;
+        owed += dt * dust.amount * close * gives * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;
           const which = rnd(), back = rnd() * speed * dt;
@@ -285,7 +295,8 @@ export function createDust(light: Light): Dust {
         const p = puffs[i];
         p.age += dt;
         if (p.age >= p.life) continue;
-        const slow = Math.exp(-1.7 * dt), w = WIND_SPEED * 0.45;
+        const slow = Math.exp(-1.7 * dt), w = WIND_SPEED * 0.45 * (p.drops ? 0.3 : 1);
+        if (p.drops) { p.vy -= 9 * dt; p.grow *= Math.exp(-3 * dt); if (p.y < p.ground - 0.2) continue; }
         p.vx = (p.vx - WIND.x * w) * slow + WIND.x * w; p.vz = (p.vz - WIND.z * w) * slow + WIND.z * w;
         p.vy = (p.vy + 0.35) * slow - 0.35;
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -306,7 +317,7 @@ export function createDust(light: Light): Dust {
       grain.uEye.value.set(m(camera.position.x + origin.x - t * WIND.x * 5), m(camera.position.y), m(camera.position.z + origin.z - t * WIND.z * 5));
       grain.uWay.value.set(f.vx - WIND.x * 5, f.vy, f.vz - WIND.z * 5).multiplyScalar(1 / 55);
       const low = Math.exp(-f.above / 28);
-      grain.uDense.value = Math.min(0.75, (0.1 + 0.5 * low) * Math.min(1, speed / 30) + 0.22 * Math.min(1, Math.max(0, speed - 55) / 50));
+      grain.uDense.value = Math.min(0.75, (0.1 + 0.5 * low) * Math.min(1, speed / 30) + 0.22 * Math.min(1, Math.max(0, speed - 55) / 50)) * (floor === "sand" ? 1 : 0.35);
       grainGeo.setDrawRange(0, Math.round(GRAINS * dust.amount) * 2);
 
       // The nearest columns; looked up twice a second.
