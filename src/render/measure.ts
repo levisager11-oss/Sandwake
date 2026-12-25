@@ -1,8 +1,9 @@
 // Finds out, all by itself and in real flight, what the other lands cost a device: whether building their shaders holds up
 // the picture, and how long a picture takes on their borders and inside. Only in builds for testing.
+import { havensNear, type Haven } from "../world/havens";
 import { BEGINNINGS, LANDS, type Land } from "../world/lands";
 import type { Object3D } from "three";
-import type { LandscapeStage } from "./stage";
+import type { LandscapeStage, Quality } from "./stage";
 
 export const nextFrame = (): Promise<number> => new Promise((r) => requestAnimationFrame(r));
 
@@ -35,18 +36,26 @@ const WAITS: Record<Land, number> = { salt: 0, black: 3, canyon: 0, coast: 8 };
 /** Over the dunes between 24 and 40 km away from every other land. */
 const HOME = { x: 3000, z: -8000 };
 
+/** The nearest haven of a land (null: of the dunes) people live in. */
+function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
+  const far = (h: Haven): number => Math.hypot(h.x - x, h.z - z);
+  for (const r of [14000, 26000]) { const all = havensNear(x, z, r).filter((h) => h.land === land && h.temper === "warm").sort((a, b) => far(a) - far(b)); if (all.length) return all[0]; }
+  return null;
+}
+
 export async function measure({ stage, put, fly }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace;
   let at = 0;
-  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (2 + LANDS.length * 3) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (3 + LANDS.length * 4) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false;
     // (At full sharpness: what a small picture takes says nothing about how sharp a land can be.)
-    const from = stage.numbers.scale; stage.setQuality(stage.numbers.quality);
+    // (And not on the lowest level, on which a phone may just have ended: what it could do is the question.)
+    const from = stage.numbers.scale, was0 = stage.numbers.quality; stage.setQuality(Math.max(1, was0) as Quality);
     put(HOME.x, HOME.z, 0.6, 150);
     step("dunes"); await fly(4);
-    lines.push("L" + stage.numbers.quality + " " + stage.numbers.width + "×" + stage.numbers.height + " (it was ×" + from.toFixed(2) + "), dunes " + told(await fly(8)));
+    lines.push("L" + stage.numbers.quality + " " + stage.numbers.width + "×" + stage.numbers.height + " (it was L" + was0 + "×" + from.toFixed(2) + "), dunes " + told(await fly(8)));
     for (const land of LANDS) {
       const b = BEGINNINGS[land], was = state(land), out: string[] = [];
       put(HOME.x, HOME.z, 0.6 + LANDS.indexOf(land), 150); await fly(2.5);
@@ -73,6 +82,21 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
         try { await fly(0.7); out.push("without " + name + " " + told(await fly(2))); } finally { for (const o of hidden) o.visible = true; }
       }
       lines.push(land + ": " + out.join(", "));
+    }
+    // Past a haven of each kind, the nearest one people live in.
+    for (const land of [null, ...LANDS]) {
+      const c = land ? BEGINNINGS[land] : HOME, h = nearestWarm(land, c.x, c.z); if (!h) continue;
+      // (Along the gorge where it hangs over one, and else straight on to the houses.)
+      const heading = h.wall + (land === "canyon" ? Math.PI / 2 : 0), come = (): void => put(h.x - Math.sin(heading) * 700, h.z + Math.cos(heading) * 700, heading, land === "canyon" ? 110 : 90);
+      step("haven, " + (land ?? "dunes")); come(); await fly(4); come(); await fly(1);
+      const whole = await fly(5), out = [(land ?? "dunes") + " haven " + told(whole)];
+      if (mean(whole.ms) > SMOOTH) {
+        const hidden = stage.still.filter((o) => o.visible); for (const o of hidden) o.visible = false;
+        try { come(); await fly(0.7); out.push("without things " + told(await fly(3))); } finally { for (const o of hidden) o.visible = true; }
+        const level = stage.numbers.quality; stage.force(level > 2 ? 120 : level > 1 ? 104 : 88, 4, 0.5);
+        try { come(); await fly(0.7); out.push("a quarter of the pixels " + told(await fly(3))); } finally { stage.setQuality(level); }
+      }
+      lines.push(out.join(", "));
     }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
   } finally { stage.probe.pace = paced; }

@@ -48,6 +48,9 @@ const SMALL = 60000;
 /** The same for a phone. It holds its full speed for some ten seconds only, then it would become too hot and goes at half
  * of it (measured on an iPhone 17). What it can keep up is what counts. */
 const LASTING = 7;
+/** For the sharper levels it needs more room still: once such a phone was warm it needed three times what it had at the start, and gave up all of the
+ * sharpness and more, step by step, instead of keeping what it could have kept from the beginning (the same phone, on 1.1). */
+const SHARP = 4.6;
 
 export interface StageOptions {
   /** Start with this level and keep to it. Without it the stage chooses, and steps down if it must. */
@@ -509,7 +512,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     else while (level < 3 && took < room && cap === Infinity && !lost) {
       const up = (level + 1) as Quality, now = next(up);
       await breathe();
-      if (now > (touch ? LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }
+      if (now > (touch ? up > 1 ? SHARP : LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }
       took = now;
     }
     numbers.took = took;
