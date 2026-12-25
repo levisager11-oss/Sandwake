@@ -30,7 +30,7 @@ function carved(m: Mould, f: Frame, big: number, dice: number): void {
   m.sheet = WITHIN; m.age = 0.25 + 0.5 * dice;
   m.net(9, 10, WOOD, (u, v, p) => {
     // (From its bill over the head and the breast to the tail.)
-    const a = u * TAU, t = v, body = 0.36 * Math.sqrt(max(0, 1 - ((t - 0.52) / 0.34) ** 2)), head = 0.20 * Math.sqrt(max(0, 1 - ((t - 0.20) / 0.115) ** 2)), bill = 0.05 * max(0, 1 - abs(t - 0.06) / 0.07), tail = t > 0.72 ? 0.10 * (1 - (t - 0.72) * 1.6) : 0, r = max(body, head, bill, tail) * big, high = (0.30 * Math.exp(-(((t - 0.18) / 0.15) ** 2)) + 0.12 * max(0, t - 0.75)) * big;
+    const a = -u * TAU, t = v, body = 0.36 * Math.sqrt(max(0, 1 - ((t - 0.52) / 0.34) ** 2)), head = 0.20 * Math.sqrt(max(0, 1 - ((t - 0.20) / 0.115) ** 2)), bill = 0.05 * max(0, 1 - abs(t - 0.06) / 0.07), tail = t > 0.72 ? 0.10 * (1 - (t - 0.72) * 1.6) : 0, r = max(body, head, bill, tail) * big, high = (0.30 * Math.exp(-(((t - 0.18) / 0.15) ** 2)) + 0.12 * max(0, t - 0.75)) * big;
     p.x = cos(a) * r * (t > 0.72 ? 1.5 : 1); p.y = sin(a) * r * (t > 0.72 ? 0.45 : 0.95) + high + 0.27 * big; p.z = (t - 0.5) * 1.5 * big; p.u = p.z + dice * 5; p.v = u * 0.2 + dice; p.worn = 0; carry(p, f);
   });
 }
@@ -75,7 +75,7 @@ export function* things(m: Mould, p: FallsPlace): Generator<void> {
   yield;
   m.net(22, 13, ROCK, (u, v, q) => {
     // (Broken from a bed of stone as it lay: its rim is rough, its top smooth.)
-    const a = u * TAU, k = Math.round(v * 13), rim = [0, 0.45, 0.8, 0.93, 0.985, 1, 1.0, 0.99, 0.955, 0.9, 0.7, 0.4, 0.2, 0][k], h = [0, 0, -0.002, -0.006, -0.016, -0.034, -0.055, -0.078, -0.095, -0.102, -0.106, -0.108, -0.108, -0.108][k], r = 1 + 0.06 * sin(a * 3 + 1) + 0.05 * sin(a * 5 + 4) + 0.02 * sin(a * 13), e = Math.abs(cos(a)) ** 0.5 * Math.sign(cos(a)), w = Math.abs(sin(a)) ** 0.6 * Math.sign(sin(a));
+    const a = -u * TAU, k = Math.round(v * 13), rim = [0, 0.45, 0.8, 0.93, 0.985, 1, 1.0, 0.99, 0.955, 0.9, 0.7, 0.4, 0.2, 0][k], h = [0, 0, -0.002, -0.006, -0.016, -0.034, -0.055, -0.078, -0.095, -0.102, -0.106, -0.108, -0.108, -0.108][k], r = 1 + 0.06 * sin(a * 3 + 1) + 0.05 * sin(a * 5 + 4) + 0.02 * sin(a * 13), e = Math.abs(cos(a)) ** 0.5 * Math.sign(cos(a)), w = Math.abs(sin(a)) ** 0.6 * Math.sign(sin(a));
     q.x = e * rim * r * 0.95; q.z = w * rim * (1 + 0.6 * (r - 1)) * 0.30; q.y = TABLE + h + 0.006 * sin(q.x * 5); q.u = 7 + h * 2; q.v = 1; q.shade = k > 8 ? 0.45 : 1; q.worn = 0.5; carry(q, table);
   });
   yield;

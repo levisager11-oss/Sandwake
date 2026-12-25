@@ -72,10 +72,19 @@ let lastA = NaN, lastB = NaN, last: Fall | null = null;
 /** The waterfall of a square, or none. */
 export function fallIn(a: number, b: number): Fall | null {
   if (a === lastA && b === lastB) return last;
-  const key = a * 8192 + b; let f = kept.get(key);
-  if (f === undefined) { if (kept.size > 600) kept.delete(kept.keys().next().value!); kept.set(key, f = find(a, b)); }
+  let f = kept.get(a * 8192 + b);
+  if (f === undefined) { const work = fallAhead(a, b); let r = work.next(); while (!r.done) r = work.next(); f = r.value; }
   lastA = a; lastB = b;
   return last = f;
+}
+/** The same in small steps, long before anybody asks for the ground there. */
+export function* fallAhead(a: number, b: number): Generator<undefined, Fall | null> {
+  const key = a * 8192 + b, known = kept.get(key);
+  if (known !== undefined) return known;
+  const f = yield* find(a, b);
+  if (kept.size > 600) kept.delete(kept.keys().next().value!);
+  kept.set(key, f);
+  return f;
 }
 /** The ground of the canyon with its waterfalls. */
 export function withFalls(h: number, wx: number, wz: number): number {
@@ -99,10 +108,11 @@ export const worldOf = (f: Fall, x: number, z: number): [number, number] => [f.x
 /** Tries in a square; how much of its border stays free, that none reaches over it (m). */
 const TRIES = 70, EDGE = FAR + 12;
 /** The best place in a square: at the foot of a wall that one sees from far down the gorge, where the river runs, with room before it and unbroken rock behind it. */
-function find(a: number, b: number): Fall | null {
+function* find(a: number, b: number): Generator<undefined, Fall | null> {
   if (depthOf("canyon", (a + 0.5) * FALLS, (b + 0.5) * FALLS) < -FALLS) return null;
   let best: Fall | null = null, most = 0.3;
   for (let k = 0; k < TRIES; k++) {
+    if (k % 6 === 5) yield;
     let x = (a + rand2(a * 71 + k, b, 495)) * FALLS, z = (b + rand2(a, b * 71 + k, 496)) * FALLS, cut = cutAt(x, z, 0);
     if (cut.off > 900) continue;
     // Towards the foot of the wall that is nearest.

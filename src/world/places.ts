@@ -106,7 +106,7 @@ function* build(i: number, j: number): Generator<undefined, Place | null> {
     const { land } = landAt(mx, mz);
     if (land === "salt") return yield* inSalt(i, j, mx, mz);
     yield;
-    const fall = land === "canyon" && fallOf(i, j, NET);
+    const fall = land === "canyon" && (yield* fallOf(i, j, NET));
     return fall ? yield* raiseFalls(i, j, fall) : null;
   }
   const near: { x: number; z: number; r: number }[] = [];

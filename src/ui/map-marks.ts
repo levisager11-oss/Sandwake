@@ -26,7 +26,7 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   // High astern and long in the waist, two masts with their slanting yards, the third one over the bow; and the salt it stands in.
   ship: { ground: KEEL, line: KEEL + SPARS + "M-19 5.4H18.6", wide: 1.2 },
   // The edge of the plateau, three threads of water that sway a little on their way down, and what they stir up.
-  falls: { ground: "M-13-9.4H13V-6.6C10.6-6.2 9.4-4.6 9.2-2.4L8.6 5.6H-8.6L-9.2-2.4C-9.4-4.6-10.6-6.2-13-6.6Z", line: "M-15.4-9.2C-11.6-9.8-8-9.4-4.4-9.2M4.4-9.2C8-9.6 11.6-9.4 15.4-9M-4.4-9.2C-3.6-8.8-3.4-7.6-3.4-6.2C-3.2-2-4.2 1.4-3.2 5.2M4.4-9.2C3.6-8.8 3.4-7.6 3.4-6C3.6-2.2 2.4 1.6 3.4 5M0-8.8C.5-4.6-.9-.8.1 4M-9.2-4.2L-8.8.6M9.2-4L8.8 1.4M-11.6 9C-9.8 7.4-8 7.4-6.2 9S-2.4 10.6-.4 9S3.8 7.4 5.8 9S9.8 10.6 11.6 9M-7.4 5.6C-6 4.6-4.6 5-3.4 6.4M7.4 5.4C6 4.4 4.6 5 3.4 6.4", wide: 1.25 },
+  falls: { ground: "M-15-9.6H15C13.6-6 14.6-1.6 12.8 5H-12.8C-14.6-1.6-13.6-6-15-9.6Z", line: "M-16-9.4C-13-10-9.4-9.6-6.4-9.4C-5.2-9.2-5.6-7-6-5C-6.6-2-5.4.6-6.8 5M6.4-9.4C9.4-9.8 13-9.6 16-9.2M6.4-9.4C5.2-9.2 5.6-7 6-5C6.6-2 5.4.6 6.8 5M-2.9-8.6C-2.2-5.4-3.8-2.2-2.7 1M.2-9C.8-4.6-.8-1 .3 4M3-8.4C2.4-5 3.8-2.4 2.8.2M-12.6-5.4L-9.6-5.2M-12-.6L-9.8-.8M12.6-4.6L9.8-4.8M12 .8L10 .6M-11.8 8.8C-9.9 7.2-8 7.2-6.1 8.8S-2.3 10.4-.4 8.8S3.4 7.2 5.3 8.8S9.1 10.4 11 8.8", wide: 1.15 },
   // A small boat on its side, and an oar upright beside it.
   boat: { ground: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6Z", line: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6ZM-1.2.2L.6-7.4M9.8 4.6V-5.4M9.8-5.4L11-9H8.6ZM-10 4.8H12.4", wide: 1.1 },
   // A bird like one's own, one wing torn off.

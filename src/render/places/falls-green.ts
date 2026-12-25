@@ -75,7 +75,7 @@ export function* green(m: Mould, p: FallsPlace, lift: number): Generator<void> {
   // Reeds stand in the shallows, and grass farther up.
   const { fall } = p, ground = (x: number, z: number): number => bankAt(fall, ...worldOf(fall, x, z)) - FLOOR - LEDGE;
   let tufts = 0;
-  for (let k = 0; k < 1500 && tufts < 72; k++) {
+  for (let k = 0; k < 1500 && tufts < 56; k++) {
     const reed = k % 5 < 2, x = (d(k, 80) - 0.5) * (reed ? 44 : 84), z = -58 + 40 * d(k, 81);
     const far = min(poolFar(x, z), abs(x - outletAt(z)) - 2.4), y = ground(x, z);
     if (late()) yield* rest();

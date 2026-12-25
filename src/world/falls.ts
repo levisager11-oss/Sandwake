@@ -3,7 +3,7 @@
 import type { Cave, CavePlace, Store, StoreKind } from "./caves";
 import { between } from "./cave-ground";
 import { heading, out } from "./couriers";
-import { bankAt, FACE, FALLS, fallIn, LEDGE, ownOf, type Fall } from "./falls-site";
+import { bankAt, FACE, fallAhead, FALLS, LEDGE, ownOf, type Fall } from "./falls-site";
 import { fallsForm, HALL, ROOM, SANDY } from "./falls-form";
 import { explore, type FallsGround } from "./falls-ground";
 import { FLOOR } from "./lands";
@@ -27,10 +27,10 @@ const BULK: Readonly<Record<StoreKind, readonly (readonly [number, number, numbe
 
 const KEPT = 2, worked: (() => void)[] = [];
 
-/** The waterfall whose cave lies in a square of the net of places, if there is one. */
-export function fallOf(i: number, j: number, net: number): Fall | null {
+/** The waterfall whose cave lies in a square of the net of places, if there is one. In small steps. */
+export function* fallOf(i: number, j: number, net: number): Generator<undefined, Fall | null> {
   const x0 = (i + (j & 1) * 0.5) * net, z0 = j * net, room = REACH + 12;
-  for (let a = Math.floor(x0 / FALLS); a <= Math.floor((x0 + net) / FALLS); a++) for (let b = Math.floor(z0 / FALLS); b <= Math.floor((z0 + net) / FALLS); b++) { const f = fallIn(a, b); if (f && f.x > x0 + room && f.x < x0 + net - room && f.z > z0 + room && f.z < z0 + net - room) return f; }
+  for (let a = Math.floor(x0 / FALLS); a <= Math.floor((x0 + net) / FALLS); a++) for (let b = Math.floor(z0 / FALLS); b <= Math.floor((z0 + net) / FALLS); b++) { const f = yield* fallAhead(a, b); if (f && f.x > x0 + room && f.x < x0 + net - room && f.z > z0 + room && f.z < z0 + net - room) return f; }
   return null;
 }
 
