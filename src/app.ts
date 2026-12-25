@@ -254,6 +254,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null); chosen = null;
     flying = taken = false; since = 0; titleView = chase.heading;
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
+    legUi.frame(null, 0, 0, false); // (it is only told while somebody flies: the mark over the goal, the line and the points would stay)
   }
 
   // --- The ways into the desert ------------------------------------------------------------------
