@@ -45,6 +45,8 @@ export interface HavensModel {
 const SEEN = 6800, APPEARS = 900, SMALL = [70, 100, 180, 240] as const, SOFT = [300, 900, 1600, 2400] as const;
 /** A lighthouse is seen from much farther away, and from here on (m) no more of it than one can make out. */
 const TALL = 12500, COARSE = 4200;
+/** Over this way the ground becomes too coarse for a stack in the sea, and the haven brings its own rock (see `stack` in masonry.ts). */
+const ROCKY = [1650, 2150] as const;
 /** From afar it is drawn larger than it is, by so much at most: a tower of ninety metres is only a few pixels high at eight kilometres. It still only
  * ever grows as one comes nearer. */
 const LARGER = 0.6, larger = (s: Site, far: number): number => s.light ? 1 + LARGER * smooth(2400, 9000, far) : 1;
@@ -223,9 +225,9 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         const cold = s.haven!.temper === "cold", warm = s.haven!.temper === "warm";
         (s.own.uLit.value as Vector4).set(cold ? mix(1.0, 0.76, night) : 1.0, cold ? 0.92 : 0.47, cold ? mix(0.80, 1.0, night) : 0.165, mix(warm ? 0.8 : 0.5, 2.7, night));
         // From afar neither small things nor light and shade on the ground: both have faded before they are left out.
-        s.own.uSmall.value = 1 - smooth(0.55 * SMALL[level], 0.97 * SMALL[level], s.far); s.own.uSoft.value = 1 - smooth(0.7 * SOFT[level], 0.99 * SOFT[level], s.far);
-        const corners = kit.core && s.far > COARSE ? kit.core : kit.big + (s.far < SMALL[level] ? kit.small : 0), from = s.far < SOFT[level] ? soft.inner : soft.loose;
-        s.solid.geometry.setDrawRange(0, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from); s.again.geometry.setDrawRange(soft.loose, soft.corners - soft.loose);
+        s.own.uSmall.value = s.far > ROCKY[0] ? smooth(ROCKY[0], ROCKY[1], s.far) : 1 - smooth(0.55 * SMALL[level], 0.97 * SMALL[level], s.far); s.own.uSoft.value = 1 - smooth(0.7 * SOFT[level], 0.99 * SOFT[level], s.far);
+        const coarse = kit.core > 0 && s.far > COARSE, first = s.far > ROCKY[0] ? 0 : kit.under, corners = coarse ? kit.core : kit.big + (s.far < SMALL[level] ? kit.small : 0) - first, from = s.far < SOFT[level] ? soft.inner : soft.loose;
+        s.solid.geometry.setDrawRange(first, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from); s.again.geometry.setDrawRange(soft.loose, soft.corners - soft.loose);
         s.holes.visible = kit.holeCorners > 0; s.inner.visible = soft.inner > 0; s.outer.visible = soft.corners > from; s.again.visible = soft.corners > soft.loose;
         numbers.triangles += (corners + (s.holes.visible ? kit.holeCorners : 0) + (s.inner.visible ? soft.inner : 0) + soft.corners - from) / 3;
         numbers.calls += 1 + (s.holes.visible ? 1 : 0) + (s.inner.visible ? 1 : 0) + (s.outer.visible ? 1 : 0);
@@ -258,7 +260,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         if (cast.of !== site || clock - s.cast > (s.far < 400 ? 1 : 4) || light.distanceToSquared(L) > 1e-3) {
           s.cast = clock; light.copy(L);
           caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
-          cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange.count, site, L, origin);
+          cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange, site, L, origin);
           cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L); // (there are no dunes by the sea, and its own rock is in the picture of the shadows)
         } else cast.follow(site, origin);
       } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
@@ -276,7 +278,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       for (const s of slots) if (s.built && s.sent === 0) {
         s.now = true;
         // The shadows once, so that their shaders are ready before they are needed.
-        if (options.renderer) { caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value; cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.bodies, 3, s.site!, light.set(0.5, 0.6, 0.62), origin); cast.follow(null, origin); light.set(0, 0, 0); }
+        if (options.renderer) { caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value; cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.bodies, { start: 0, count: 3 }, s.site!, light.set(0.5, 0.6, 0.62), origin); cast.follow(null, origin); light.set(0, 0, 0); }
       }
       // Everything is drawn once behind the loading screen, as good as nothing of it, so that the graphics
       // card has made room for both havens. The next update decides what is really seen.

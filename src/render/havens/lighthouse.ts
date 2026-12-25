@@ -8,7 +8,7 @@ import { cottage, type Door } from "./cottage";
 import { cradle, down, loose, rack, winch } from "./harbour";
 import { BEARS_LAMP, BEARS_LANCE, clamp, INDIGO, IRON, KEEPS, type Kit, LINEN, MADDER, mix, OCHRE, type Person, ROSE, SAGE, SITS, STANDS, STARES, WALKS, WAVES, WOOD } from "./kit";
 import { beast, crossers, person, washing, welcome } from "./life";
-import { stair, terrace } from "./masonry";
+import { stack, stair, terrace } from "./masonry";
 import { barrel, boat, bundle } from "./pans";
 import { flags, heap, lantern, mast, perch, settle, type P3 } from "./pieces";
 import { bridge, quay } from "./quay";
@@ -20,6 +20,7 @@ export function* lighthouse(k: Kit, s: Site, v: Lighthouse): Generator<void> {
   const warm = !v.strict && !v.left;
   const dyes = v.strict ? [LINEN] : k.pick(v.left ? [[INDIGO, SAGE], [MADDER, INDIGO], [SAGE, OCHRE]] : [[INDIGO, INDIGO, SAGE], [INDIGO, MADDER, OCHRE], [SAGE, INDIGO, ROSE], [MADDER, INDIGO, SAGE]]), lit = warm ? k.between(0.62, 0.8) : 0;
   // What one sees from ten kilometres comes first: the tower, the quay, the terraces, the houses (see `core` in kit.ts).
+  if (s.haven.sea) { yield* stack(k, v); k.under = k.big; }
   yield* tower(k, v, lit, k.between(-0.2, 0.2));
   yield* quay(k, v); yield* bridge(k, v);
   for (const t of v.terraces) yield* terrace(k, v, t);

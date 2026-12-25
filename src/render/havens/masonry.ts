@@ -3,7 +3,7 @@
 import { beyond, rimOf, TAU, type Lighthouse, type Stair, type Terrace } from "../../world/lighthouse";
 import { HIGH, PARAPET } from "../../world/lighthouse-solid";
 import { outX, outZ } from "../../world/stilts";
-import { BOARD, clamp, DRESSED, GRANITE, type Kit, mix, PALE, PAVED, smooth } from "./kit";
+import { BOARD, clamp, DRESSED, GRANITE, type Kit, mix, PALE, PAVED, SAND, smooth } from "./kit";
 import type { P3 } from "./pieces";
 
 /** What a wall is like: how much lime there is on it, how dirty its foot is, and what runs down from its top (0 to 1). */
@@ -53,6 +53,24 @@ export function ring(k: Kit, x: number, z: number, y: number, rows: readonly (re
     const half = Math.tan(Math.PI / sides);
     for (let n = 0; n < sides; n++) { const a = turn + n / sides * TAU, s = Math.sin(a), c = Math.cos(a), at = (r: number, h: number, e: number): P3 => [x + s * r + c * e * r * half, y + h, z + c * r - s * e * r * half]; face(k, at(r0, h0, -1), at(r0, h0, 1), at(r1, h1, 1), at(r1, h1, -1), { ...l, foot: 0, top: 0 }, 1, 1, down ? 0.35 : 0.9); }
   }
+}
+
+/** A stack in the sea as one sees it from kilometres away, where the ground itself has become too coarse to carry a haven. */
+export function* stack(k: Kit, v: Lighthouse): Generator<void> {
+  const N = 32, edge: number[] = [], foot: number[] = [], at = (i: number, r: number): [number, number] => [Math.sin(i / N * TAU) * r, Math.cos(i / N * TAU) * r];
+  for (let i = 0; i < N; i++) {
+    let r = 40; while (r < 260 && v.lie.out(...at(i, r)) < 0) r += 3; edge.push(r - 2);
+    // (Its foot is where it does not get lower any more.)
+    let low = v.lie.ground(...at(i, r)); for (let more = 0; more < 40 && r < 420; r += 4) { const y = v.lie.ground(...at(i, r)); if (y < low - 0.3) { low = y; more = 0; } else more += 4; } foot.push(r - 36);
+    if (i % 4 === 3) yield;
+  }
+  const first = k.points; k.use(SAND, 0); k.sheet(N, 3, (u, w, p) => { const i = Math.round(u * N) % N, [x, z] = at(N - i, edge[(N - i) % N] * (1 - w)); p.x = x; p.z = z; p.y = v.lie.ground(x, z); p.a = 9; p.b = 9; p.open = 1; }, true);
+  yield;
+  // (In beds, some paler, some darker, as they are in the ground's own picture.)
+  k.use(PALE, 0); k.sheet(N, 12, (u, w, p) => { const i = Math.round(u * N) % N, [x, z] = at(i, mix(foot[i], edge[i], w ** 0.85)), y = v.lie.ground(x, z), bed = k.uneven(y / 13, 3.1, 1, 83) + 0.4 * k.uneven(i * 0.7, y / 30, 1, 84); p.x = x; p.z = z; p.y = y; p.a = u * 700; p.b = y; p.c = clamp(0.14 + 0.22 * bed, 0, 0.4); p.d = 0.34 - 0.30 * bed; p.open = 0.78 + 0.22 * w; }, true);
+  // It fades with the distance as small things do, only the other way round (see index.ts).
+  for (let n = first; n < k.points; n++) k.faces[n * 4 + 3] = -1 - k.faces[n * 4 + 3];
+  yield;
 }
 
 // --- Terraces --------------------------------------------------------------------------------------------------------

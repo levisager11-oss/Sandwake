@@ -151,7 +151,7 @@ describe("what stops one there", () => {
     for (const { v, k, name } of built) {
       if (v.left) continue; // (where roofs have come down only the walls still stop one)
       const solid = lightSolid(v); let off = 0, all = 0;
-      for (let i = 0; i < k.core; i += 3) {
+      for (let i = k.under; i < k.core; i += 3) {
         const o = k.index[i], stuff = k.how[o * 4]; if (stuff !== BOARD && stuff !== PALE && stuff !== ROOM && stuff !== IRON) continue;
         const at = (n: number): number => (k.places[o * 3 + n] + k.places[k.index[i + 1] * 3 + n] + k.places[k.index[i + 2] * 3 + n]) / 3, d = solid(at(0), at(1), at(2), 50)?.d ?? 50;
         all++; if (Math.abs(d) > 1.5) off++;

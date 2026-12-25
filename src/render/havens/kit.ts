@@ -55,6 +55,8 @@ export class Kit {
   big = 0; small = 0;
   /** So many of the big ones are enough from very far away (0: all of them). */
   core = 0;
+  /** So many of them, the first ones, are only there from very far away: rock that others draw better close by. */
+  under = 0;
   /** Small things are left out from afar; but not those that stand on the table (from here on, out of the wall):
    * they are close to whoever has landed. */
   tiny = false; table = 1e9;
@@ -83,7 +85,7 @@ export class Kit {
   constructor(readonly seed: number) {}
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.core = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = null;
+    this.points = this.big = this.small = this.core = this.under = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = null;
     this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */

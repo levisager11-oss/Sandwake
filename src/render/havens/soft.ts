@@ -75,6 +75,7 @@ export class Soft {
       if ((i & 7) === 7) yield;
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      if (i === 0 && j % 12 === 11) yield;
       const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
       // (Nor where the rock falls away: it would lie before it like a veil.)
       if (s.light && [a + 1, a + nx + 1, a + nx + 2].some((o) => Math.abs(this.at[o * 3 + 1] - this.at[a * 3 + 1]) > 1.7)) continue;

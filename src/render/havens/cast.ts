@@ -15,7 +15,7 @@ export interface Cast {
   /** The mountains round a haven, for the light only. */
   mountains(s: Site): Generator<void, BufferGeometry>;
   /** Draws the haven and whoever lives there as the light sees them now. */
-  draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, living: readonly Mesh[], corners: number, s: Site, light: Vector3, at: { x: number; z: number }): void;
+  draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, living: readonly Mesh[], corners: { start: number; count: number }, s: Site, light: Vector3, at: { x: number; z: number }): void;
   /** Follows the scene's zero point. */
   follow(s: Site | null, at: { x: number; z: number }): void;
   /** How much of the shadows is seen, 0 to 1. */
@@ -109,7 +109,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       of = s;
       cast.follow(s, at);
       uFrom.value = [s.x - at.x, 0, s.z - at.z];
-      solid.setDrawRange(0, corners);
+      solid.setDrawRange(corners.start, corners.count);
       things.geometry = solid; bodies.geometry = rocks; crowds.forEach((c, i) => { c.visible = i < living.length; if (c.visible) c.geometry = living[i].geometry; });
       // Ropes turn towards whoever looks, and here that is the light.
       keptEye.copy(eye.value as Vector3);
