@@ -61,10 +61,11 @@ export class Soft {
     sunk.forEach(star); this.inner = this.corners;
     yield;
     // --- The sand before the wall, out to the table and a little round it.
-    const GX = k.fine > 1 ? 3 : k.fine > 0 ? 4 : 6, x0 = -54, z0 = s.back + 8, z1 = s.far + 34, nx = Math.ceil(108 / GX), nz = Math.ceil((z1 - z0) / GX), first = this.points;
+    // (On the level salt shadows lie far out when the sun is low: there it is wider, and runs out more softly.)
+    const salt = !!s.stilts, X = salt ? 84 : 54, soft = salt ? 22 : 8, GX = salt ? 5 : k.fine > 1 ? 3 : k.fine > 0 ? 4 : 6, x0 = -X, z0 = salt ? s.back - 18 : s.back + 8, z1 = s.far + (salt ? 64 : 34), nx = Math.ceil(X * 2 / GX), nz = Math.ceil((z1 - z0) / GX), first = this.points;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = x0 + i * GX, z = z0 + j * GX, [wx, wz] = s.world(x, z), y = drifted(wx, wz, height(wx, wz)) - s.y, sx = (s.sand(x + 2, z) - s.sand(x - 2, z)) / 4, sz = (s.sand(x, z + 2) - s.sand(x, z - 2)) / 4, l = 1 / Math.hypot(sx, 1, sz);
-      const rim = Math.min(1, (54 - Math.abs(x)) / 8, (z1 - z) / 8);
+      const rim = Math.min(1, (X - Math.abs(x)) / soft, (z1 - z) / soft, salt ? (z - z0) / soft : 1);
       this.point(x, y, z, -sx * l, l, -sz * l, this.lit(k, x, y, z, -sx * l, l, -sz * l), GROUND, rim);
       if ((i & 7) === 7) yield;
     }
