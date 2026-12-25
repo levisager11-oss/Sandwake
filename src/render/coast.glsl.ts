@@ -1,6 +1,6 @@
 // The coast: dry grass and pale stone that break off at the sea, and the sea itself, with a swell, white horses farther out, and surf
 // that runs up and draws back along the foot of the cliffs and round every stack.
-import { CLIFF_GLSL } from "./cliff.glsl";
+import { CLIFF_GLSL, NET_GLSL } from "./cliff.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
 import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
@@ -15,7 +15,7 @@ in float vDeep;
 #endif
 uniform vec2 uOrigin, uWrap[RINGS];
 uniform vec3 uAt[RINGS];
-${GROWN_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}
+${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}
 const vec3 DEEP = vec3(0.475, 0.415, 0.335), MID = vec3(0.625, 0.575, 0.485), PALE = vec3(0.790, 0.760, 0.690), DARK = vec3(0.300, 0.262, 0.222);
 // The scene's zero point moves on in steps of 1024 m: patterns that come back a whole number of times in that way do not notice.
 const mat2 SLANT = mat2(3.0, -4.0, 4.0, 3.0);

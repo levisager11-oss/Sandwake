@@ -8,45 +8,14 @@ import { RANGES } from "./rocks/walls";
 export const stoneUniforms: Record<string, IUniform> = { uSkins: { value: null } };
 
 const range = (r: { low: number; high: number; steep: number }): string => `vec3(${r.low.toFixed(2)}, ${(r.high - r.low).toFixed(2)}, ${r.steep.toFixed(3)})`;
-/** Needs GROUND_GLSL. */
+/** The rock alone. Needs GROUND_GLSL and `wideNet`: whoever is not part of the ground's net takes FREE_CLIFF_GLSL. (So nothing in here may ask for anything that only the ground's own shaders are given.) */
 export const CLIFF_GLSL = /* glsl */`
 uniform sampler2DArray uSkins;
-centroid in vec2 vLean;
 // Every hundred metres or so a joint runs down the wall, and behind it another piece of the skin goes on, a little higher or lower: so nobody sees it repeat.
 vec3 course(float s, float y) {
   float c = (s + 5.0 * sin(y * 0.031 + s * 0.0007) + 1.7 * sin(y * 0.11)) / ${(0.82 * WALL_M).toFixed(1)}, id = floor(c), f = c - id;
   vec2 other = fract(sin(vec2(id * 12.9898, id * 39.425)) * 4375.85);
   return vec3(s / ${WALL_M.toFixed(1)} + other.x, y / ${WALL_M.toFixed(1)} + (other.y - 0.5) * 0.10, min(f, 1.0 - f) * ${(0.82 * WALL_M).toFixed(1)});
-}
-// Whether the net is so wide there that single triangles of it say little: from cells of 32 m on, and before that as far as it has turned into such a one.
-float wideNet() { return vRing > 3 ? 1.0 : vRing == 3 ? vMorph : 0.0; }
-// What is a wall is said by the net itself, whose edges lie where those of the walls are. The slopes that are kept with the ground know them only to some metres: beyond an edge they would still paint rock
-// onto the level, in teeth. So where the two do not agree the place faces the way the net does.
-float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
-  vec3 F = cross(dPx, dPy); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
-  // (Far out a triangle is as large as a whole bay of the cliff, and one that happens to turn towards the sun would flash. So there the net only tells how steep it is, and which way the wall runs is told by the ground
-  // round its points.)
-  float far = wideNet() * smoothstep(0.15, 0.45, length(vLean));
-  if (far > 0.0) { vec2 way = normalize(-vLean) * length(F.xz); F = normalize(mix(F, vec3(way.x, F.y, way.y), far)); }
-  float w = smoothstep(0.80, 0.62, F.y), said = smoothstep(0.80, 0.62, G.y);
-  G = normalize(mix(G, F, max(clamp(abs(w - said) * 1.5, 0.0, 1.0), far * w)));
-  steep = length(G.xz) / max(G.y, 0.05);
-  return w;
-}
-// Very far out a triangle that reaches from the rim to the foot may lie so flat that it would count as open land: but what is lower than the rim and higher than the foot, and leans, is wall. much: how sure that is.
-void sheer(float much, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
-  if (much <= wall || length(vLean) < 0.05) return;
-  vec3 F = cross(dPx, dPy); much *= smoothstep(0.22, 0.40, length(F.xz) / max(abs(F.y), 1e-6));
-  if (much <= wall) return;
-  G = normalize(mix(G, normalize(vec3(-vLean / length(vLean), 0.35).xzy), (much - wall) / max(1.0 - wall, 1e-3))); wall = much; steep = max(steep, 2.8 * much);
-}
-// The shelf of rubble halfway up every wall. Far out the net is too wide to have it, or has it in pieces: but how high it lies is known, all along the wall, and so it is there as far as one can see it.
-// low: where it begins, tall: how much it rises (m), slope: how steeply. much: how much of it is to be painted, see \`wideNet\`.
-void shelved(float much, float y, float low, float tall, float slope, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
-  float soft = 1.0 / (1.0 + abs(dPx.y) + abs(dPy.y)), on = much * wall * clamp((y - low) * soft + 0.5, 0.0, 1.0) * clamp((low + tall - y) * soft + 0.5, 0.0, 1.0);
-  if (on < 0.004) return;
-  vec3 F = normalize(vec3(G.xz / max(length(G.xz), 1e-3) * slope, 1.0).xzy);
-  G = normalize(mix(G, F, on)); steep = mix(steep, slope, on); wall = mix(wall, smoothstep(0.80, 0.62, F.y), on);
 }
 // (How far along it a place lies on a wall that bends right round, as in a bay, for whoever knows that: laid out along x or z its cracks would lie aslant for a long way, between two seams.)
 float gAlong = -1e9;
@@ -81,5 +50,41 @@ vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, 
   vec4 run = textureGrad(uVeil, vec2(s / 41.0, lies / 760.0 + 0.2), dx / vec2(41.0, 760.0), dy / vec2(41.0, 760.0)), wide = textureGrad(uVeil, vec2(w / 290.0, lies / 1900.0), wx / vec2(290.0, 1900.0), wy / vec2(290.0, 1900.0));
   c *= 1.0 - 0.45 * smoothstep(0.50, 0.70, run.y * 0.6 + wide.z * 0.4);
   return c * clamp(1.0 + tone * 1.5, 0.3, 1.7) * (1.0 - 0.45 * joint);
+}
+`;
+/** For rock that stands free, as the bridges in the canyon do. */
+export const FREE_CLIFF_GLSL = "float wideNet() { return 0.0; }\n" + CLIFF_GLSL;
+/** What the net of the ground says about its walls. Goes before CLIFF_GLSL. */
+export const NET_GLSL = /* glsl */`
+centroid in vec2 vLean;
+// Whether the net is so wide there that single triangles of it say little: from cells of 32 m on, and before that as far as it has turned into such a one.
+float wideNet() { return vRing > 3 ? 1.0 : vRing == 3 ? vMorph : 0.0; }
+// What is a wall is said by the net itself, whose edges lie where those of the walls are. The slopes that are kept with the ground know them only to some metres: beyond an edge they would still paint rock
+// onto the level, in teeth. So where the two do not agree the place faces the way the net does.
+float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
+  vec3 F = cross(dPx, dPy); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
+  // (Far out a triangle is as large as a whole bay of the cliff, and one that happens to turn towards the sun would flash. So there the net only tells how steep it is, and which way the wall runs is told by the ground
+  // round its points.)
+  float far = wideNet() * smoothstep(0.15, 0.45, length(vLean));
+  if (far > 0.0) { vec2 way = normalize(-vLean) * length(F.xz); F = normalize(mix(F, vec3(way.x, F.y, way.y), far)); }
+  float w = smoothstep(0.80, 0.62, F.y), said = smoothstep(0.80, 0.62, G.y);
+  G = normalize(mix(G, F, max(clamp(abs(w - said) * 1.5, 0.0, 1.0), far * w)));
+  steep = length(G.xz) / max(G.y, 0.05);
+  return w;
+}
+// Very far out a triangle that reaches from the rim to the foot may lie so flat that it would count as open land: but what is lower than the rim and higher than the foot, and leans, is wall. much: how sure that is.
+void sheer(float much, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
+  if (much <= wall || length(vLean) < 0.05) return;
+  vec3 F = cross(dPx, dPy); much *= smoothstep(0.22, 0.40, length(F.xz) / max(abs(F.y), 1e-6));
+  if (much <= wall) return;
+  G = normalize(mix(G, normalize(vec3(-vLean / length(vLean), 0.35).xzy), (much - wall) / max(1.0 - wall, 1e-3))); wall = much; steep = max(steep, 2.8 * much);
+}
+// The shelf of rubble halfway up every wall. Far out the net is too wide to have it, or has it in pieces: but how high it lies is known, all along the wall, and so it is there as far as one can see it.
+// low: where it begins, tall: how much it rises (m), slope: how steeply. much: how much of it is to be painted, see \`wideNet\`.
+void shelved(float much, float y, float low, float tall, float slope, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
+  float soft = 1.0 / (1.0 + abs(dPx.y) + abs(dPy.y)), on = much * wall * clamp((y - low) * soft + 0.5, 0.0, 1.0) * clamp((low + tall - y) * soft + 0.5, 0.0, 1.0);
+  if (on < 0.004) return;
+  vec3 F = normalize(vec3(G.xz / max(length(G.xz), 1e-3) * slope, 1.0).xzy);
+  G = normalize(mix(G, F, on)); steep = mix(steep, slope, on); wall = mix(wall, smoothstep(0.80, 0.62, F.y), on);
 }
 `;

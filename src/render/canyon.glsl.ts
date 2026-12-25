@@ -1,6 +1,6 @@
 // The canyon: a plateau of bare red rock and drifted sand, walls in layers of many colours, and at the bottom of the wide gorges
 // here and there a green river in which the walls stand once more.
-import { CLIFF_GLSL } from "./cliff.glsl";
+import { CLIFF_GLSL, NET_GLSL } from "./cliff.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BROOK_GLSL, FALL_WALL_GLSL } from "./falls.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
@@ -13,7 +13,7 @@ export const CANYON_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uSha
 in float vDeep;
 #endif
 uniform vec2 uOrigin;
-${GROWN_GLSL}${CLIFF_GLSL}${FALL_WALL_GLSL}${MOSS_GLSL}
+${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${FALL_WALL_GLSL}${MOSS_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 
 void main() {

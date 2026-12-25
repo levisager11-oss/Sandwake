@@ -1,6 +1,6 @@
 // The look of the rock of bridges, windows and pillars: that of the walls beside them (cliff.glsl.ts, canyon.glsl.ts; change them together), the same layers at the
 // same heights and in the same colours, but seen from all sides, from above and from below as well.
-import { CLIFF_GLSL } from "../cliff.glsl";
+import { FREE_CLIFF_GLSL } from "../cliff.glsl";
 import { CROWN, CROWN_M, FACE, FACE_M, GRAIN, TILE, WALL, WALL_M } from "../rocks/skins";
 import { RANGES } from "../rocks/walls";
 import { HAZE_GLSL } from "../sky";
@@ -38,7 +38,7 @@ uniform float uFar; uniform vec2 uOrigin;
 uniform vec4 uShadeX, uShadeY; uniform float uShadeOn;
 in vec3 vPos, vNormal, vLight;
 out vec4 oColour;
-${CLIFF_GLSL}
+${FREE_CLIFF_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 const vec3 WALLED = ${range(RANGES.wall)}, CROWNED = ${range(RANGES.crown)}, FACED = ${range(RANGES.face)};
 
