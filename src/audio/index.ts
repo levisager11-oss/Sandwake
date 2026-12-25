@@ -29,6 +29,8 @@ export interface Around {
   golden: boolean;
   /** The nearest vent of the black land: how far (m), on which side, how much it swells and how hard it blows (0 to 1). */
   vent?: { far: number; side: number; swells: number; blows: number } | null;
+  /** A waterfall: how far (m), on which side, and how far one is in behind the water, 0 to 1. */
+  falls?: { far: number; side: number; behind: number } | null;
   /** A bay with a village in it that the tide covers: how far its middle and its bell are (m), on which side; how the water moves (1 it comes, -1 it goes), how full the bay is (0 to 1), and how deep one stands in it (m). */
   tide?: { far: number; tower: number; side: number; comes: number; full: number; deep: number } | null;
   /** Metres to the nearest rock, and its side. */
@@ -80,6 +82,8 @@ interface Rig {
   fuse: GainNode; fuseTone: BiquadFilterNode;
   /** The breath of a vent, and what is heard of it in the ground before. */
   steam: GainNode; steamTone: BiquadFilterNode; rumble: GainNode;
+  /** Falling water: its thunder, its rush, the fine hiss of the spray, and the drops from the rock. */
+  thunder: GainNode; pour: GainNode; pourTone: BiquadFilterNode; spray: GainNode; pourSide: StereoPannerNode;
   /** The surf outside of a bay, and the water that runs in its lanes. */
   surf: GainNode; surfTone: BiquadFilterNode; runs: GainNode; runsTone: BiquadFilterNode;
   samples: Samples; music: Music;
@@ -135,6 +139,8 @@ function build(): Rig {
   // A raider's lamp before it shoots: a fuse that burns.
   const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
   const [steam, steamTone] = layer("bandpass", 520, 0.5, 0.8), [rumble] = layer("lowpass", 62, 2.2, 0.35);
+  const [thunder] = layer("lowpass", 130, 0.7, 0.55), [pour, pourTone] = layer("bandpass", 640, 0.35, 0.93), [spray] = layer("highpass", 2700, 0.4, 1.27), pourSide = ctx.createStereoPanner();
+  for (const g of [thunder, pour, spray]) { g.disconnect(); g.connect(pourSide); } pourSide.connect(shell);
   const [surf, surfTone] = layer("lowpass", 420, 0.5, 0.7), [runs, runsTone] = layer("bandpass", 1700, 0.9, 1.17);
   const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
   for (let side = 0; side < 2; side++) {
@@ -143,12 +149,12 @@ function build(): Rig {
     for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
   }
   room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
-  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, steam, steamTone, rumble, surf, surfTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, steam, steamTone, rumble, thunder, pour, pourTone, spray, pourSide, surf, surfTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
 }
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5, drip = 0;
   const footsteps = createFootsteps();
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -296,6 +302,11 @@ export function createSound(): Sound {
       const vent = around.vent, by = vent ? 1 / (1 + (vent.far / 260) ** 1.6) : 0;
       to(r.steam.gain, vent ? 1.5 * vent.blows * by : 0, 0.12); to(r.steamTone.frequency, 300 + 900 * (vent ? vent.blows * by : 0), 0.2);
       to(r.rumble.gain, vent ? (2.4 * vent.swells + 1.1 * vent.blows) * by : 0, 0.16);
+      // A waterfall: from far down the gorge only its thunder, near by the rush, and at the pool the hiss over all of it. Behind the water it is louder, from all sides, and duller.
+      { const w = around.falls, by = w ? (1 - 0.6 * w.behind * smooth(12, 34, w.far)) / (1 + (w.far / 95) ** 1.7) : 0, near = w ? 1 / (1 + (w.far / 34) ** 2) : 0, in_ = w?.behind ?? 0, waves = 0.90 + 0.10 * Math.sin(t * 1.9) * Math.sin(t * 0.7);
+        to(r.thunder.gain, by * (0.72 + 1.5 * in_) * waves, 0.2); to(r.pour.gain, by * (0.95 + 1.1 * in_) * (2 - waves), 0.2); to(r.pourTone.frequency, 420 + 900 * near * (1 - 0.6 * in_), 0.3); to(r.spray.gain, near * 0.62 * (1 - in_), 0.2); to(r.pourSide.pan, w ? clamp(w.side, -1, 1) * 0.65 * (1 - in_) : 0, 0.2);
+        // Drops into the pool, close by.
+        if (near > 0.35 && around.foot && (drip -= dt) < 0) { drip = 0.12 + 0.5 * Math.random(); puff(r, 0.05 + 0.06 * Math.random(), 1300 + 1500 * Math.random(), 3600, 1500, 0.05, 6, 0, Math.random() * 1.6 - 0.8); } }
       // By a bay one hears the surf behind its bar; and when the water turns, how it runs into the lanes, and the bell, which the sea itself strikes.
       const { tide } = around, bay = tide ? 1 / (1 + (tide.far / 240) ** 2) : 0, swell = 0.62 + 0.38 * Math.sin(t * 0.52 + 0.9 * Math.sin(t * 0.17)), foot = around.foot ? 1 : 0.35;
       to(r.surf.gain, 0.30 * bay * swell * foot, 0.4); to(r.surfTone.frequency, 300 + 260 * swell, 0.4);

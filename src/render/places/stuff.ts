@@ -164,7 +164,7 @@ void main() {
     if (left_ + fray < 0.0) discard;
     left_ += fray;
   }
-  float crust = 0.0, clear_ = 0.0; bool salted = (sheet & ${M.SALTY}) > 0 && (stuff == ${M.WOOD} || stuff == ${M.SAND});
+  float crust = 0.0, clear_ = 0.0; bool salted = (sheet & ${M.SALTY}) > 0 && (stuff == ${M.WOOD} || stuff == ${M.SAND}), leafy = stuff == ${M.SAND} && sheet == ${M.LEAF};
   vec3 N = G, colour = vec3(0.0); float open = shade, shine = 0.0, gloss = 0.0, back = 0.0, dusty = 1.0, metal = 0.0;
   vec3 rust = mix(vec3(0.050, 0.042, 0.040), vec3(0.215, 0.125, 0.075), smoothstep(0.22, 0.80, coarse.a + grit * 0.4)) * mix(0.6, 1.0, fine.b * 1.3);
   if (stuff == ${M.HULL} || stuff == ${M.HARD} || cloth) {
@@ -224,6 +224,13 @@ void main() {
     colour *= 1.0 - 0.35 * smoothstep(0.06, 0.0, left_); if (indoors) dusty = 0.6; if (salted) dusty *= 0.42;
   } else if (salted) {
     crust = 1.0; dusty = 0.0;
+  } else if (leafy) {
+    // A leaf (vOn: along it, across it, both in shares; worn: a frond with small leaves on both sides, or a blade). The light shines through.
+    float t = vOn.x, side = abs(vOn.y), way = t * 15.0 - side * 1.3, gap = abs(fract(way) - 0.5) * 2.0, far_ = smoothstep(5.0, 16.0, dist);
+    if (worn < 0.25 && side > 0.07 && gap > mix(0.84, 0.10, side * side) + far_) discard;
+    float dry = smoothstep(0.62, 1.0, age + (coarse.a - 0.44) * 0.6 + 0.25 * smoothstep(0.7, 1.0, t));
+    colour = mix(mix(vec3(0.046, 0.058, 0.022), vec3(0.134, 0.146, 0.056), clamp(0.25 + 0.55 * t + (fine.a - 0.5) * 0.8 + 0.35 * age, 0.0, 1.0)), vec3(0.215, 0.150, 0.070), dry * 0.85);
+    colour *= worn < 0.25 ? mix(0.72, 1.0, smoothstep(0.0, 0.35, side)) : 1.0; bump = vec2(0.0); back = 0.62; shine = 0.10; gloss = 0.55; dusty = 0.0;
   } else if (stuff == ${M.SAND}) {
     float r = sin(dot(vPos.xz, vec2(${WIND.x.toFixed(3)}, ${WIND.z.toFixed(3)})) * 41.0 + mottle * 9.0 + 2.0 * sin(dot(vPos.xz, vec2(${(-WIND.z).toFixed(3)}, ${WIND.x.toFixed(3)})) * 5.0)) * (1.0 - smoothstep(6.0, 22.0, dist));
     colour = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(0.40 + mottle * 0.9 + grit * 0.6 - 0.12 * r, 0.0, 1.0));
@@ -311,13 +318,16 @@ void main() {
   float deep = 1.0;
   if (stuff == ${ROCK}) {
     N = G; shine = 0.0; deep = vOn.y;
-    rock(vOwn, V, dist, vOn.x, deep, above, N, colour, open);
+    rock(vOwn, V, dist, vOn.x, deep, above, sheet == ${M.RED}, N, colour, open);
+    if (sheet == ${M.RED}) overgrown(vPos, G, N, colour, shine, gloss);
     // Daylight has come one way in there (worn and age tell which): that brings out the grain of the stone.
     vec3 way = vec3(vHow.y * 2.0 - 1.0, 0.0, vHow.z * 2.0 - 1.0); way.y = sqrt(max(0.0, 1.0 - dot(way, way)));
     day *= mix((0.22 + max(dot(N, way), 0.0)) / (0.22 + max(dot(G, way), 0.0)), 1.0, smoothstep(0.5, 0.9, day));
   }
 
+  vec3 atFall = indoors && uFallHere.w > 0.0 ? byFall(vPos) : vec3(1e3); bool byWater = atFall.y < 18.0; // (not the slab high over it)
   float sunny = reaches(vPos);
+  if (byWater) sunny *= mix(1.0, watered(atFall, intoFall(uLamp), 0.0), smoothstep(-19.0, -16.0, atFall.z)) * smoothstep(0.015, 0.09, day) * fallSun(atFall);
   if (sunny > 0.0) {
     // (In a cave the edges of the light are looked at from close by. The grain of the stone frays them.)
     if (stuff == ${ROCK} || above > 50.0 || (salted && indoors && stuff == ${M.SAND}) || (indoors && uLava.w > 0.0 && stuff != ${M.PANE} && !cloth)) sunny *= sunIn(vPos + (N - G) * 0.12, G, stuff == ${ROCK} ? 0.06 : 0.0);
@@ -326,19 +336,24 @@ void main() {
     // (Where nobody has worked out how the sun gets in: what sees no sky has none.)
     if (indoors || uDay < 1.0) { vec2 at = abs(vec2(dot(vec4(vPos, 1.0), uPastX), dot(vec4(vPos, 1.0), uPastY)) - 0.5); if (uPastHow.x < 1.0 || max(at.x, at.y) > 0.49) sunny *= smoothstep(0.20, 0.55, day); }
   }
-  if (stuff == ${M.SAND} && !salted) colour *= mix(vec3(1.0), vec3(1.10, 0.995, 0.885), (1.0 - sunny) * day); // (as the desert does)
+  if (stuff == ${M.SAND} && !salted && !leafy) colour *= mix(vec3(1.0), vec3(1.10, 0.995, 0.885), (1.0 - sunny) * day); // (as the desert does)
   vec3 sun = uSunLight * sunny;
   // (At the end all light loses what the storm takes from the sky. The lamp burns on.)
   float gale = stormShade(vPos, uEye);
   vec3 lamp = (torch(vPos, N) + torch(vPos, -N) * 0.55 * clear_) / gale * (stuff == ${ROCK} || above > 50.0 ? open : 1.0), lit = sun * rough(N, V) * (stuff == ${ROCK} ? mix(1.0, open, 0.6) : 1.0) + around(N, open) * day + mix(lamp, vec3(dot(lamp, vec3(0.42))), 0.36 * crust); // (white stays white, also by a flame)
   // (And what the sun has lit in there lights the rest of the room.)
-  if (indoors) lit += uSunLight * (salted ? vec3(1.0, 0.92, 0.81) : vec3(1.0, 0.80, 0.58)) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
+  if (byWater) {
+    // Behind a waterfall it comes through the bright water, in threads that run down over the walls, and up from the pool in a net.
+    float bright = fallSun(vec3(0.0, 8.0, -20.0)) * reaches(vPos), far_ = smoothstep(-15.0, -7.0, atFall.z), much = mix(1.0, watered(atFall, normalize(vec3(0.0, 7.0, -38.0) - atFall), 1.0), 0.25 + 0.75 * far_);
+    lit += around(N, open) * day * (much - 1.0) + (uSunLight * bright * 2.5 + max(uSky0, 0.0) * 1.9) * vec3(0.96, 1.0, 0.92) * day * open * much * smoothstep(-15.5, -8.0, atFall.z);
+    lit += uSunLight * bright * vec3(0.92, 1.0, 0.94) * netted(vPos) * smoothstep(0.55, -0.45, N.y) * smoothstep(-3.0, -11.0, atFall.z) * smoothstep(13.0, 3.0, abs(atFall.y - 1.0)) * smoothstep(17.0, 9.0, abs(atFall.x)) * 0.36;
+  } else if (indoors) lit += uSunLight * (salted ? vec3(1.0, 0.92, 0.81) : vec3(1.0, 0.80, 0.58)) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
   if (indoors || uDay < 1.0) lit += glow(vPos, N) * open * deep;
   if ((indoors || above > 50.0) && dot(uWallZ.xyz, uWallZ.xyz) > 0.5) lit += room(vPos) / gale * open * deep; // (only with a cave near by has that wall a direction)
   if (back > 0.0) {
     // What falls on its far side comes through warm; brightest where one looks through it towards the sun.
     float turned_ = dot(G, uLamp), ahead = max(-dot(V, uLamp), 0.0); ahead *= ahead; ahead *= ahead;
-    lit += (sun * (clamp(0.1 - 0.9 * turned_, 0.0, 1.0) * (0.75 + 1.9 * ahead) + 1.2 * ahead * clamp(1.0 - 1.4 * abs(turned_), 0.0, 1.0)) + around(-N, open) * 0.45) * back * vec3(1.0, 0.80, 0.56);
+    lit += (sun * (clamp(0.1 - 0.9 * turned_, 0.0, 1.0) * (0.75 + 1.9 * ahead) + 1.2 * ahead * clamp(1.0 - 1.4 * abs(turned_), 0.0, 1.0)) + around(-N, open) * 0.45) * back * (leafy ? vec3(0.92, 1.0, 0.42) : vec3(1.0, 0.80, 0.56));
   }
   lit -= uBounce * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) * day * (1.0 - uDust.w); // (black ground throws hardly any light back)
   vec3 fire = vec3(0.0), below = vec3(0.0, -1.0, 0.0);

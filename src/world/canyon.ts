@@ -1,5 +1,6 @@
 // The canyon as something one flies through: its walls as rock that stops an aircraft, and the wind that is pressed through its gorges
 // like water. Both follow from the same numbers from which the ground is made (lands.ts).
+import { blockAt, FALLS, fallIn } from "./falls-site";
 import { backAt, cutAt, FLOOR, footAt, GORGES, landAt, rimAt, SHELF } from "./lands";
 import { noise } from "./noise";
 import type { Near } from "./rocks";
@@ -16,13 +17,16 @@ export function wallNear(x: number, y: number, z: number, out: Near): boolean {
   if (l.land !== "canyon" || l.share < 0.98) return false;
   const top = rimAt(x, z);
   if (y > top - 1) return false;
+  const fall = fallIn(Math.floor(x / FALLS), Math.floor(z / FALLS)), block = fall && blockAt(fall, x, y, z, top), gone = block ? block.gone : 0;
   let best = -Infinity, nx = 0, nz = 0;
   for (const k of [0, 1] as const) {
     if (k === 1 && y < FLOOR + GORGES[k].up - 2) continue; // (its mouth lies higher than this)
-    const foot = footAt(x, z, k), c = cutAt(x, z, k), d = (c.wide + backAt((y - foot) / (top - foot), SHELF) * GORGES[k].wall - c.off) * c.real * ASIDE;
+    const foot = footAt(x, z, k), c = cutAt(x, z, k), back = gone > 0.95 ? 1 : backAt((y - foot) / (top - foot) / (1 - gone), SHELF), d = (c.wide + back * GORGES[k].wall - c.off) * c.real * ASIDE;
     // Where two gorges meet there is room as soon as one of them has it.
     if (d > best) { best = d; nx = -c.ax; nz = -c.az; }
   }
+  // (By a waterfall another rock stands out from the wall, and before that some of the wall is gone.)
+  if (block && block.d < best) { best = block.d; nx = block.nx; nz = block.nz; }
   out.d = best; out.nx = nx * ASIDE; out.nz = nz * ASIDE; out.ny = UP; out.rock = null;
   return true;
 }

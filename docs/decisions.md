@@ -250,6 +250,8 @@ changed with a word.
 - **A wall is a cliff, a shelf of rubble and a cliff again**, not a ramp. In the canyon and at the coast it is the same function with other numbers (`SHELF`, `UNDERCLIFF`).
 - **No pattern comes back.** A painted pattern is some tens of metres wide, and laid out like tiles it makes a grid from high up (owner, on the sea, then on the levels). `grown.glsl.ts` lays it out in patches, each from
   another part of it. Nothing in water is finer than a pixel.
+- **A waterfall** leaves the edge as one smooth tongue and then breaks into plumes that shoot ahead with a point and are torn out behind, as real ones of that height do; mist hangs round it, and a cloud stands over the pool
+  (owner: they should look better; before, it was painted streaks on three bands).
 - **Bushes** are painted one by one from 90 m on (each square of a turned net has one at most, with its shadow), and real ones stand closer by.
 - **Lava has two ages**: black flows with ragged fronts lie over old brown ones with lichen, ash and tufts, and run round the cones. In the cracks it floats under plates of crust, open in some places, closed over in others.
 - **The sea ends a flight** for whoever touches it. The wind from the sea rises at the cliffs and carries every aircraft along them without a beat.
@@ -257,6 +259,21 @@ changed with a word.
   picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
 - **Pools in the salt** are rose or turquoise here and there.
 - **Music:** three more pieces from ElevenLabs, 862 credits each. The one for the black land lay almost wholly below what a phone's speaker can give; its low strings are taken back.
+- **A land costs what the dunes cost.** Where nothing but one land is, its shader knows nothing of borders and leaves nothing out, so that a phone need not begin with what is hidden. Which pieces of ground that are is
+  told by their corners (`leastDepth`): a rule too careful had drawn the whole edge of the salt twice. The mouth of a waterfall's cave is cut out by a shader that only the pieces there are drawn with.
+- **A device measures itself** ("Measure", in test builds): where a land is not smooth it flies there again without steam, without ground and without things, and says of every picture that stood still what was new in it.
+- **The volcano smokes** all the time, and the wind bends its plume over: one steers by it from anywhere in the black land. A puff takes its shape from one look at a painted pattern.
+- **The card of a leg says into which land it leads**, and the little chart shows that land's sign.
+- **A computer stands still for two seconds when it first draws a new land** (measured on the owner's laptop: its graphics card finishes a shader only then). So the shaders are built beside the title, which holds nothing up, and
+  drawn for the first time while the picture stands still anyway: at a haven while one reads and chooses, or with the menu open, one at a time. Only whoever flies straight into a land in one go still meets it, 9 km before the border.
+- **White birds live along the cliffs and round the stacks**, about a hundred to a colony. They sail in the same wind that carries an aircraft, so from far away one sees where it rises; at night most of them sit; and they make
+  room for whoever comes too close.
+- **Dust has the colour of its land**: pale over sand, white over salt, red in the canyon, dark over lava. Where ash hangs in the air it comes down in flakes.
+- **Havens of the canyon hang on its walls** where a wide gorge runs straight: a table on a fan of long timbers, houses on beams and in hollows, lifts, water channels, and a rope bridge across the gorge that one flies over to land. Models:
+  Mesa Verde, Phugtal, Cuenca. The cold ones are dead-level galleries, the left ones have had a piece of the cliff come down through them. They took the place of the cave havens that stood on the plateau.
+- **Havens of the black land are iron works** dug into old flows: furnaces, chimneys one sees from afar, and casting beds that glow at night.
+- **The river of the canyon** is green with clouds of silt, brown over its bars, and mirrors the walls: gold where the sun reaches them. Where it runs over stones it breaks into white. The edge of a wall's shade is soft down there, as it is
+  so far below.
 
 ## The sunken village (25 December 2026)
 

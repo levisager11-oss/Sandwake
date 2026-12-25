@@ -19,42 +19,42 @@ export const sheetFor = (p: CavePlace): Sheet | undefined => sheets.get(p);
 const blank = (): Point => ({ x: 0, y: 0, z: 0, nx: 0, ny: 1, nz: 0, u: 0, v: 0, left: WHOLE, sway: 0, shade: 1, worn: 0 });
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
+/** Lays down the points of what has been cut, with the light on them; gives back the first. `sheet`: which stone. */
+export function* skinned(m: Mould, p: Pick<CavePlace, "cave" | "turn" | "mirror">, up: (x: number, z: number) => number, skin: Cut, sheet = 0): Generator<void, number> {
+  const { cave } = p, { form } = cave, g = cave.ground(), side = p.mirror ? -1 : 1, c = Math.cos(p.turn), s = Math.sin(p.turn), from = new Float64Array(3), q = blank(), first = m.points;
+  m.sheet = WITHIN + sheet;
+  for (let k = 0; k < skin.points; k++) {
+    const x = skin.at[k * 3], y = skin.at[k * 3 + 1], z = skin.at[k * 3 + 2], nx = skin.normal[k * 3], ny = skin.normal[k * 3 + 1], nz = skin.normal[k * 3 + 2];
+    // (Light finds its way less well into every fold.)
+    const fold = Math.min(1, Math.max(0, form.rock(x + nx * 0.4, y + ny * 0.4, z + nz * 0.4) / 0.4)), light = g.light.at(x, Math.max(y, between(g.on, x, z) + 0.3), z, nx, ny, nz, from) * (0.5 + 0.5 * fold); // (what lies under the sand has the light of what lies just over it, or the dark would creep up)
+    // Which way it comes goes along with each point, turned as the place lies.
+    const wx = c * from[0] * side - s * from[2], wz = s * from[0] * side + c * from[2], deep = form.hollow(x, y, z) < 0.6 ? smooth(1.0, 5.0, between(g.depth, x, z)) * (1 - smooth(0.12, 0.40, light)) : 0;
+    q.x = x; q.y = y + up(x, z); q.z = z; q.nx = nx; q.ny = ny; q.nz = nz; q.shade = kept(light); q.worn = wx * 0.5 + 0.5; m.age = wz * 0.5 + 0.5;
+    m.put(q, ROCK, [form.beds(x, y, z), deep, WHOLE, y - between(g.on, x, z)]);
+    if (late()) yield* rest();
+  }
+  return first;
+}
+export function* faces(m: Mould, first: number, of: Uint16Array): Generator<void> { for (let k = 0; k < of.length; k += 3) { m.tri(first + of[k], first + of[k + 1], first + of[k + 2]); if ((k & 255) === 255 && late()) yield* rest(); } }
+
 /** In small steps. `zero`: height in the world of the mesh's own zero. `flock`: the birds. */
 export function* raiseCave(m: Mould, p: CavePlace, zero: number, flock: (m: Mould, seed: number) => void): Generator<void, Parts & { middle: [number, number] }> {
-  const { cave } = p, { form } = cave;
+  const { cave } = p;
   yield* cave.ready();
-  const g = cave.ground(), side = p.mirror ? -1 : 1, c = Math.cos(p.turn), s = Math.sin(p.turn), up = (x: number, z: number): number => cave.base(x, z) - zero;
+  const g = cave.ground(), up = (x: number, z: number): number => cave.base(x, z) - zero;
   m.ground = (x, z) => between(g.on, x, z) + up(x, z);
-  const from = new Float64Array(3), q = blank();
-  /** Lays down the points of what has been cut, with the light on them. */
-  function* lay(skin: Cut): Generator<void, number> {
-    const first = m.points;
-    m.sheet = WITHIN;
-    for (let k = 0; k < skin.points; k++) {
-      const x = skin.at[k * 3], y = skin.at[k * 3 + 1], z = skin.at[k * 3 + 2], nx = skin.normal[k * 3], ny = skin.normal[k * 3 + 1], nz = skin.normal[k * 3 + 2];
-      // (Light finds its way less well into every fold.)
-      const fold = Math.min(1, Math.max(0, form.rock(x + nx * 0.4, y + ny * 0.4, z + nz * 0.4) / 0.4)), light = g.light.at(x, Math.max(y, between(g.on, x, z) + 0.3), z, nx, ny, nz, from) * (0.5 + 0.5 * fold); // (what lies under the sand has the light of what lies just over it, or the dark would creep up)
-      // Which way it comes goes along with each point, turned as the place lies.
-      const wx = c * from[0] * side - s * from[2], wz = s * from[0] * side + c * from[2], deep = form.hollow(x, y, z) < 0.6 ? smooth(1.0, 5.0, between(g.depth, x, z)) * (1 - smooth(0.12, 0.40, light)) : 0;
-      q.x = x; q.y = y + up(x, z); q.z = z; q.nx = nx; q.ny = ny; q.nz = nz; q.shade = kept(light); q.worn = wx * 0.5 + 0.5; m.age = wz * 0.5 + 0.5;
-      m.put(q, ROCK, [form.beds(x, y, z), deep, WHOLE, y - between(g.on, x, z)]);
-      if (late()) yield* rest();
-    }
-    return first;
-  }
-  function* faces(first: number, of: Uint16Array): Generator<void> { for (let k = 0; k < of.length; k += 3) { m.tri(first + of[k], first + of[k + 1], first + of[k + 2]); if ((k & 255) === 255 && late()) yield* rest(); } }
 
   const rough = yield* cut(cave, true);
-  yield* faces(yield* lay(rough), rough.outer);
+  yield* faces(m, yield* skinned(m, p, up, rough), rough.outer);
   const birds = m.corners;
   m.sheet = 0; flock(m, p.seed);
   m.first = { points: m.points, corners: m.corners }; // (from afar that will do until all of it is there)
   yield* need(p.layout);
-  const near = m.corners, skin = yield* cut(cave), first = yield* lay(skin);
-  yield* faces(first, skin.outer);
+  const near = m.corners, skin = yield* cut(cave), first = yield* skinned(m, p, up, skin);
+  yield* faces(m, first, skin.outer);
   yield* cairn(m, p, up);
   const middle = m.corners;
-  yield* faces(first, skin.inner);
+  yield* faces(m, first, skin.inner);
   const things = m.points;
   yield* floor(m, cave, up);
   yield* stores(m, p);
@@ -65,7 +65,7 @@ export function* raiseCave(m: Mould, p: CavePlace, zero: number, flock: (m: Moul
 }
 
 /** The sand on the floor: a point to every three quarters of a metre, on what one walks on. */
-function* floor(m: Mould, cave: Cave, up: (x: number, z: number) => number): Generator<void> {
+export function* floor(m: Mould, cave: Cave, up: (x: number, z: number) => number): Generator<void> {
   const g = cave.ground(), step = 3, ids = new Int32Array(SIDE * SIDE).fill(-1), p = blank();
   // (Also in every low place at the foot of the walls, where nobody can stand but everybody sees.)
   const at = (i: number): number => i * CELL - HALF, there = (o: number): boolean => g.floor[o] === g.floor[o] && g.depth[o] > INSIDE - 0.8 && (g.out[o] < 0.4 || g.out[o] < 4 && cave.form.rock(at(o % SIDE), g.on[o] + 0.1, at(Math.floor(o / SIDE))) > -0.65);
@@ -93,7 +93,7 @@ function* floor(m: Mould, cave: Cave, up: (x: number, z: number) => number): Gen
 export function daylight(p: CavePlace, f: Find): number { const { cave } = p, o = cave.own(f.x, f.z); return cave.ground().light.seen(o.x, f.y - cave.base(o.x, o.z) + 0.2, o.z); }
 
 /** What light there is falls on what lies there as well: into the shade of each point from `from` on goes that of the cave. */
-function* lit(m: Mould, p: CavePlace, g: ReturnType<Cave["ground"]>, from: number, up: (x: number, z: number) => number): Generator<void> {
+export function* lit(m: Mould, p: Pick<CavePlace, "turn" | "mirror">, g: ReturnType<Cave["ground"]>, from: number, up: (x: number, z: number) => number): Generator<void> {
   const c = Math.cos(p.turn), s = Math.sin(p.turn), side = p.mirror ? -1 : 1;
   for (let k = from; k < m.points; k++) {
     const [x, y, z] = m.own(k), a = m.normal[k * 4] / 127, b = m.normal[k * 4 + 1] / 127, d = m.normal[k * 4 + 2] / 127;
@@ -118,8 +118,8 @@ function* cairn(m: Mould, p: CavePlace, up: (x: number, z: number) => number): G
   }
 }
 /** A loose stone, worn round: half its size, how it is turned. `within`: the light in the cave is still to come. */
-export function stone(m: Mould, x: number, y: number, z: number, a: number, b: number, c: number, turn: number, dice: number, within = false): void {
-  const U = a > 0.1 ? 8 : 6, V = a > 0.1 ? 5 : 3, p = blank(), ids: number[] = [], ct = Math.cos(turn), st = Math.sin(turn);
+export function stone(m: Mould, x: number, y: number, z: number, a: number, b: number, c: number, turn: number, dice: number, within = false, round = a > 0.1 ? 8 : 6): void {
+  const U = round, V = round > 7 ? 5 : 3, p = blank(), ids: number[] = [], ct = Math.cos(turn), st = Math.sin(turn);
   const planes = Array.from({ length: 7 }, (_, k) => { const h = 1 - 2 * (k + 0.5) / 7, w = k * 2.4 + 2 * rand2(k, dice, 311), r = Math.sqrt(1 - h * h); return [Math.cos(w) * r, h, Math.sin(w) * r, 0.70 + 0.28 * rand2(k, dice, 312)]; });
   const reach = (u: number, v: number, w: number): number => { let sum = 0; for (const q of planes) { const d = u * q[0] + v * q[1] + w * q[2]; if (d > 0.05) sum += (d / q[3]) ** 9; } return Math.min(1.2, sum ** (-1 / 9)); };
   const spot = (i: number, j: number): [number, number, number] => { const h = Math.cos(j / V * Math.PI), r = Math.sin(j / V * Math.PI), w = i / U * Math.PI * 2, u = Math.cos(w) * r, v = Math.sin(w) * r, l = reach(u, h, v); return [u * l * a, h * l * b, v * l * c]; };

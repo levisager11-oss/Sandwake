@@ -9,6 +9,7 @@ import { AddEquation, Color, CustomBlending, DataArrayTexture, HalfFloatType, On
 import { BLOCKERS_GLSL, createBlockers, HEAPS_GLSL, type Blockers } from "./blockers";
 import { CELLS, cellOf, createClipmap, FINE, POINTS, RINGS, wrap, type Clipmap, type Strip } from "./clipmap";
 import { DUNES, STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { fallsUniforms, foresee, tellFalls } from "./falls.glsl";
 import { BORDERS_GLSL, landGlsl } from "./lands.glsl";
 import { drawInto, fill } from "./passes";
 import { depthOf, HOME, LANDS, SALT, STEEPEST, SUNK, WIDE, type Land } from "../world/lands";
@@ -299,7 +300,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
   const fades = { value: 0 }, alone = { value: 1 }, nothing = new Color(0, 0, 0), was = new Color();
   const reliefPass = fill(RELIEF, { uFirst: first, uPoint: point, uHeaps: { value: blockers.heaps }, uFades: fades });
   // The other lands, each with a shader of its own. (What does not lie far from it is all that is ever drawn with it.)
-  const others = new Map<Land, RawShaderMaterial>(LANDS.map((land) => { const m = fill(other(land), { uFirst: first, uPoint: point, uWhole: alone }); m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = OneFactor; return [land, m]; }));
+  const others = new Map<Land, RawShaderMaterial>(LANDS.map((land) => { const m = fill(other(land), { uFirst: first, uPoint: point, uWhole: alone, ...(land === "canyon" ? fallsUniforms : {}) }); m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = OneFactor; return [land, m]; }));
   const lightUniforms = { uFirst: first, uPoint: point, uShape: shape, uSlopes: { value: relief.textures[0] }, uRing: ring, uHeld: held, uSunA: sunA, uSunB: sunB, uRiseA: riseA, uRiseB: riseB, uRocksA: rocksA, uRocksB: { value: blockers.tables[1] }, uRocksNow: blockers.newest };
   const wholePass = fill(LIGHT, lightUniforms, { WHOLE: 1 }), horizonPass = fill(LIGHT, lightUniforms), skyPass = fill(LIGHT, lightUniforms, { SKY: 1 });
 
@@ -319,15 +320,16 @@ export function createGround(renderer: WebGLRenderer): Ground {
 
   /** The relief of a strip. Over the dunes that is one draw, as ever; where another land begins, the dunes run out and that land is added on top. */
   function raise(s: Strip): void {
-    const r = map.rings[s.ring], p = pointOf(s.ring), from = (v: number, start: number): number => (start * FINE + wrap(v - start * FINE, POINTS)) * p;
-    // (A strip never wraps, so it lies in one piece in the world as well.)
-    const x0 = from(s.x, r.x), z0 = from(s.z, r.z), x1 = x0 + s.w * p, z1 = z0 + s.h * p, x = (x0 + x1) / 2, z = (z0 + z1) / 2, reach = Math.hypot(x1 - x0, z1 - z0) / 2 * STEEPEST;
+    const r = map.rings[s.ring], p = pointOf(s.ring), from = (v: number, start: number, long: number): number => (start * FINE + (long === POINTS ? 0 : wrap(v - start * FINE, POINTS))) * p;
+    // (A strip never wraps, so it lies in one piece in the world as well; and one that goes all the way across begins where its ring does.)
+    const x0 = from(s.x, r.x, s.w), z0 = from(s.z, r.z, s.h), x1 = x0 + s.w * p, z1 = z0 + s.h * p, x = (x0 + x1) / 2, z = (z0 + z1) / 2, reach = Math.hypot(x1 - x0, z1 - z0) / 2 * STEEPEST;
     prepare(s, relief);
     const here = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)) < HOME ? [] : LANDS.filter((l) => depthOf(l, x, z) + reach > 0);
     const whole = here.length === 1 && depthOf(here[0], x, z) - reach > WIDE;
     fades.value = here.length && !whole ? 1 : 0; alone.value = whole ? 1 : 0;
     if (!whole) drawInto(renderer, relief, reliefPass, s.ring);
     else { renderer.getClearColor(was); const a = renderer.getClearAlpha(); renderer.setClearColor(nothing, 0); renderer.setRenderTarget(relief, s.ring); renderer.clear(true, false, false); renderer.setClearColor(was, a); }
+    if (here.includes("canyon")) tellFalls(x0, z0, x1, z1, p);
     for (const l of here) drawInto(renderer, relief, others.get(l)!, s.ring);
   }
 
@@ -385,6 +387,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
     map, blockers, slopes: relief.textures[0], shape: relief.textures[1], light: lit.texture, blend: 1, finest: RINGS - 1,
     follow(eyeX, eyeZ, most) {
       const strips = map.follow(eyeX, eyeZ, most);
+      if (depthOf("canyon", eyeX, eyeZ) > -30000) foresee(eyeX, eyeZ, 0.3);
       if (strips.length) {
         // The relief of all strips first: the light looks across several rings.
         for (const s of strips) raise(s);

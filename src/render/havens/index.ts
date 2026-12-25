@@ -89,7 +89,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const guest = { value: new Vector4() }, greet = { value: new Vector3(0, -1, -1) }, flown = { value: -1 }, here: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uLit: { value: new Vector4() }, uCold: { value: 0 }, uAsh: { value: 0 }, uGuest: guest, uGreet: greet, uFlock: flown, uCrowd: { value: 1 } };
   // (The shadow's own numbers are known only after it is made, and it needs to know who throws it.)
   const crowdCast: Record<string, IUniform> = { uCastX: { value: null }, uCastY: { value: null }, uCastZ: { value: null } };
-  const people = createPeople({ ...uniforms, uEye: eye, uTime, uSkins: { value: options.skins ?? skins!.texture }, uCast: { value: null }, uCastSize: { value: [1, 0] }, uDune: { value: -1e4 }, ...crowdCast }, here);
+  const people = createPeople({ ...uniforms, uEye: eye, uTime, uSkins: { value: options.skins ?? skins!.texture }, uCast: { value: null }, uCastSize: { value: [1, 0] }, uDune: { value: -1e4 }, uBeyond: { value: -1e4 }, ...crowdCast }, here);
   const cast = createCast(caster, people.caster, eye);
   for (const m of [people.meshes[0].material, people.caster]) Object.assign(m.uniforms, cast.uniforms);
   caster.uniforms.uCastX = cast.uniforms.uCastX; caster.uniforms.uCastY = cast.uniforms.uCastY; caster.uniforms.uCastZ = cast.uniforms.uCastZ;
@@ -97,7 +97,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
 
   const slot = (): Slot => {
-    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uHearth: { value: new Vector4() } };
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uGorge: { value: 0 }, uHearth: { value: new Vector4() } };
     const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
     add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
@@ -137,7 +137,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     const c = Math.cos(site.face), q = Math.sin(site.face);
     (s.own.uTurn.value as Vector4).set(c, q, c * WIND.x + q * WIND.z, c * WIND.z - q * WIND.x);
     s.own.uCold.value = h.temper === "cold" ? 1 : 0;
-    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0); s.own.uAsh.value = site.forge ? 1 : 0; { const f = s.kit.hearths[0]; (s.own.uHearth.value as Vector4).set(f?.x ?? 0, f?.y ?? 0, f?.z ?? 0, f?.power ?? 0); }
+    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0); s.own.uAsh.value = site.forge ? 1 : 0; s.own.uGorge.value = site.hanging ? 1 : 0; { const f = s.kit.hearths[0]; (s.own.uHearth.value as Vector4).set(f?.x ?? 0, f?.y ?? 0, f?.z ?? 0, f?.power ?? 0); }
   }
 
   let known: Haven | null = null, left: Haven | null = null;
@@ -184,7 +184,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     for (const s of slots) {
       if (!s.solid.visible || !s.site || !s.there) continue;
       // From the wall to past the table, with the smoke that stands over it.
-      const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 560 : 95); // (the smoke of a great chimney drifts far)
+      const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 560 : s.site.hanging ? 215 : 95); // (the smoke of a great chimney drifts far, and a village in a gorge goes on across it)
       if (frustum.intersectsSphere(ball)) continue;
       // (The beams of a lighthouse sweep far over whoever has it behind them.)
       const beams = s.site.light?.light.lit && ((uniforms.uNight?.value as number) ?? 0) > 0.02;
@@ -194,7 +194,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   }
 
   const light = new Vector3();
-  let clock = 0;
+  let clock = 0, dawn = -9;
   // After the picture was lost and came back its shadows are empty: draw them anew at once.
   options.renderer?.domElement.addEventListener("webglcontextrestored", () => cast.follow(null, { x: 0, z: 0 }));
   const model: HavensModel = {
@@ -261,9 +261,15 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
           s.cast = clock; light.copy(L);
           caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
           cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange, site, L, origin);
-          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L); // (there are no dunes by the sea, and its own rock is in the picture of the shadows)
+          // (There are no dunes by the sea, and its own rock is in the picture of the shadows. In a gorge the walls are as well, but not what lies behind the next bend, and the other side of the gorge is not.)
+          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L, site.hanging && s.far < 0.75 * SHADED ? 430 : 70);
+          { const h = site.hanging, [ox, oz] = h ? site.world(h.span.b[0], h.span.b[2]) : [0, 0]; cast.uniforms.uBeyond.value = h ? duneShade(ox, oz, L) : -1e4; }
         } else cast.follow(site, origin);
-      } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
+      } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) {
+        cast.follow(null, origin);
+        // (From far away one still sees whether the sun has reached the bottom of a gorge.)
+        if (nearest && L && L.y > 0.02 && clock - dawn > 4) { dawn = clock; cast.uniforms.uDune.value = nearest.site!.hanging ? duneShade(nearest.site!.x, nearest.site!.z, L) : -1e4; }
+      }
       else cast.follow(nearest.site, origin); // too far for new ones, but the scene's zero point moves on
       cast.strength(nearest ? 1 - smooth(0.75 * SHADED, 0.98 * SHADED, nearest.far) : 0);
       cull = true;

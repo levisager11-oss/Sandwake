@@ -3,13 +3,14 @@
 // beams of a lighthouse, which go round the whole night.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from "three";
 import { height } from "../../world/dunes";
+import { archAt } from "../../world/hanging";
 import { drifted } from "../../world/rocks";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms, REGAINED_GLSL } from "../over";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { RUST, STONE } from "../rocks/skins";
 import { TAU, type Kit } from "./kit";
 import type { Site } from "./site";
-import { CAST_GLSL, PLACE_GLSL } from "./solid";
+import { AHEAD_GLSL, CAST_GLSL, PLACE_GLSL } from "./solid";
 import { TURNS } from "./tower";
 
 const POINTS = 9000, CORNERS = 48000;
@@ -35,7 +36,7 @@ export class Soft {
   /** How much lamplight arrives at a place that faces a way. */
   private lit(k: Kit, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
     let sum = 0;
-    for (const l of k.lamps) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.reach * 1.5; if (d2 > R * R * 4) continue; const d = Math.sqrt(d2) + 1e-3, f = 1 - d / (R * 2); sum += l.power * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9); }
+    for (const l of k.lamps) { if (l.power <= 0) continue; const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.reach * 1.5; if (d2 > R * R * 4) continue; const d = Math.sqrt(d2) + 1e-3, f = 1 - d / (R * 2); sum += l.power * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9); }
     return sum;
   }
 
@@ -57,6 +58,28 @@ export class Soft {
     for (let r = 0; r < R; r++) for (let a = 0; a < A; a++) { const o = top + r * (A + 1) + a; this.quad(o, o + 1, o + A + 2, o + A + 1); }
   }
 
+  /** The light and the shadows on the wall of a gorge, on its shelf and on the wall below: one net from the river up to the rim. */
+  private *gorge(k: Kit, s: Site): Generator<void> {
+    const v = s.hanging!, { lie } = v, o = v.hollow, base = this.points, cols = 34, X = 74, rows = 46, e = 1.2, at = (x: number, w: number): [number, number] => {
+      // From below the feet of the timbers to the edge, over the shelf, and up the cliff: so many rows for each.
+      const [bz, by] = lie.brink(1, x), [hz, hy] = lie.heel(1, x); if (w < 14) { const y = -66 + (by + 66) * w / 14; return [y, lie.face(1, x, y)]; } if (w < 27) { const z = bz + (hz - bz) * (w - 14) / 13; return [lie.ground(x, z), z]; } const y = hy + (94 - hy) * (w - 27) / (rows - 27); return [y, lie.face(1, x, y)];
+    };
+    for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+      const x = -X + i / cols * 2 * X, [y, z] = at(x, j), [y1, z1] = at(x, Math.min(rows, j + 0.5)), [y0, z0] = at(x, Math.max(0, j - 0.5)), a = at(x + e, j), b = at(x - e, j), tx = 2 * e, ty = a[0] - b[0], tz = a[1] - b[1], uy = y1 - y0, uz = z1 - z0;
+      // Across the two ways in which it runs on.
+      const nx = ty * uz - tz * uy, ny = -tx * uz, nz = tx * uy, l = Math.hypot(nx, ny, nz) || 1;
+      this.point(x, y, z, nx / l, ny / l, nz / l, this.lit(k, x + nx / l * 0.15, y + ny / l * 0.15, z + nz / l * 0.15, nx / l, ny / l, nz / l), WALL, Math.min(1, (X - Math.abs(x)) / 9, (rows - j) / 5, j / 3));
+      if ((i & 7) === 7) yield;
+    }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const a = base + j * (cols + 1) + i, x = this.at[a * 3] + X / cols, y = (this.at[a * 3 + 1] + this.at[(a + cols + 1) * 3 + 1]) / 2;
+      // (Not where the rock has been taken away.)
+      if (o && x > o.x0 - 1 && x < o.x1 + 1 && y > o.y - 3 && y < o.y + archAt(o, x) + 2) continue;
+      this.quad(a, a + 1, a + cols + 2, a + cols + 1);
+    }
+    yield;
+  }
+
   /** Works everything out, a little at a time. */
   *raise(k: Kit, s: Site): Generator<void> {
     this.points = this.inner = this.corners = this.loose = 0;
@@ -64,6 +87,7 @@ export class Soft {
     const sunk = k.lamps.filter((l) => l.star > 0 && l.z < s.wall(l.x, l.y) + 0.8), free = k.lamps.filter((l) => l.star > 0 && !sunk.includes(l));
     sunk.forEach(star); this.inner = this.corners;
     yield;
+    if (s.hanging) yield* this.gorge(k, s); else {
     // --- The sand before the wall, out to the table and a little round it.
     // (On the level salt shadows lie far out when the sun is low: there it is wider, and runs out more softly.)
     // (On a terrace of the coast they lie as far, but the edge of the rock ends them.)
@@ -86,6 +110,7 @@ export class Soft {
     yield;
     // (On stilts there is no wall, and the table is part of what has been built.)
     if (!s.bare) yield* this.stone(k, s);
+    }
     this.loose = this.corners;
     // --- Smoke, trickling sand, and the stars of all lamps outside.
     for (const q of k.smokes) {
@@ -95,7 +120,7 @@ export class Soft {
     }
     for (const q of k.flames) { const f = this.points, d = k.roll(); for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.high, d, FLAME, 0); this.quad(f, f + 1, f + 2, f + 3); }
     for (const q of k.sparks) for (let i = 0; i < q.many; i++) { const f = this.points, d = (i + k.roll()) / q.many; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.far, d, SPARK, i); this.quad(f, f + 1, f + 2, f + 3); }
-    for (const q of k.falls) { const f = this.points, n = 5, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x + e * q.wide / 2, q.y - q.deep * i / n, q.z + 0.5 * Math.sqrt(i / n), e, i / n, q.wide, d, FALL, q.deep); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
+    for (const q of k.falls) { const f = this.points, n = q.wet ? 9 : 5, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x + e * q.wide / 2, q.y - q.deep * i / n, q.z + 0.5 * Math.sqrt(i / n), e, i / n, q.wide, d, FALL, q.wet ? -q.deep : q.deep); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
     free.forEach(star);
     if (s.light?.light.lit) {
       const l = s.light.light; for (const e of [0, 1]) { const f = this.points, n = 20; for (let i = 0; i <= n; i++) for (const w of [-1, 1]) { this.point(l.x, l.y, l.z, w, i / n, e * Math.PI, l.r, BEAM, 0); if (i < n && w < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
@@ -107,7 +132,7 @@ export class Soft {
 }
 
 
-const VERTEX = PLACE_GLSL + /* glsl */`
+const VERTEX = PLACE_GLSL + AHEAD_GLSL + /* glsl */`
 uniform vec3 uEye; uniform float uNight;
 in vec3 aAt; in vec4 aMore; in vec2 aKind;
 out vec3 vPos, vNormal; out vec4 vOn; flat out float vKind; out float vRim;
@@ -165,6 +190,7 @@ void main() {
       p += to * min(4.5, d * 0.3) + (x * aMore.x + y * aMore.y) * size; vPos = p; vRim = d; vOn = vec4(aMore.xy, flare, 0.0);
     }
   } else vPos = p;
+  if (vKind > 2.5) p += (uEye - p) / d * ahead(p, uEye);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef OVER
   vSeen = vec2(gl_Position.w, unveiled(p));
@@ -219,8 +245,9 @@ void main() {
     }
     oColour = DONE(oColour); return;
   }
-  vec3 light; float a;
-  if (vKind > 7.5) {
+  vec3 light = vec3(0.0); float a = 0.0;
+  // (Behind a question about the whole haven: on Windows all cases that hang on a point's kind are worked out for every one.)
+  if (uAsh > 0.5) { if (vKind > 7.5) {
     // Flames over an open furnace, and what flies out of it. They only shine.
     vec3 shine = vec3(3.0, 1.05, 0.20) * max(0.0, vRim) * 1.6;
     if (vKind < 8.5) {
@@ -239,19 +266,23 @@ void main() {
     light = mix(vec3(0.060, 0.055, 0.052), vec3(0.215, 0.200, 0.190), smoothstep(0.0, 0.30, go)) * (uSunLight * reaches(vPos) * (0.10 + 0.62 * max(dot(N, uLamp) * 0.6 + 0.4, 0.0) + 0.5 * ahead * ahead * ahead * ahead * (1.0 - body)) + around(N * 0.6, 0.85));
     // From below the furnaces light it.
     light += uLit.rgb * (0.05 + 0.50 * uNight) * exp(-vNormal.y / 13.0) * (0.35 + 0.65 * max(-N.y, 0.0) + 0.5 * n) * vOn.z;
-  } else if (vKind < 4.5) {
+  } }
+  bool great = vKind < 4.5 && vRim > 1.5;
+  if (vKind < 4.5 && !great) {
     bool steam = vRim > 0.5;
     float h = vOn.y, n = texture(uSkins, steam ? vec3(vOn.x * 0.03 + vOn.w, h * 0.085 - uTime * 0.11, ${STONE}.0) : vec3(vOn.x * 0.05 + vOn.w, h * 0.011 - uTime * 0.014, ${STONE}.0)).a, body = max(1.0 - vOn.x * vOn.x, 0.0);
     a = steam ? body * smoothstep(0.38, 0.72, n + body * 0.22) * 0.65 * smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(1.6, 4.4, h)) * vOn.z
       : body * smoothstep(0.30, 0.75, n + body * 0.25) * 0.55 * exp(-h / 26.0) * smoothstep(0.0, 2.0, h) * (1.0 - smoothstep(44.0, 62.0, h)) * vOn.z;
     a = clamp(a * mix(1.0, 1.8, smoothstep(600.0, 2500.0, dist)), 0.0, 0.8);
     light = (steam ? vec3(0.55, 0.53, 0.50) : vec3(0.34, 0.325, 0.31)) * (uSunLight * reaches(vPos) * 0.30 + around(vec3(0.0, 0.3, 0.0), 0.85));
-  } else {
-    // Sand that runs over an edge in threads.
-    vec4 g = texture(uSkins, vec3(vOn.x * vOn.z * 0.16 + vOn.w * 7.0, vOn.y * vRim * 0.020 - uTime * 0.19, ${RUST}.0));
+  } else if (!great) {
+    // Sand that runs over an edge in threads; or water, faster, and torn into drops the farther it falls.
+    bool wet = vRim < 0.0;
+    vec4 g = texture(uSkins, vec3(vOn.x * vOn.z * 0.16 + vOn.w * 7.0, (wet ? sqrt(vOn.y) * -vRim * 0.034 - uTime * 0.46 : vOn.y * vRim * 0.020 - uTime * 0.19), ${RUST}.0));
     float thread = texture(uSkins, vec3(vOn.x * vOn.z * 0.33 + vOn.w * 3.0, 0.3 + uTime * 0.004, ${RUST}.0)).a;
     a = smoothstep(0.42, 0.70, thread + 0.35 * (g.a - 0.5)) * (1.0 - vOn.x * vOn.x) * (0.75 - 0.45 * vOn.y) * smoothstep(0.0, 0.05, vOn.y);
     light = SAND * (uSunLight * reaches(vPos) * 0.35 + around(vec3(0.0, 0.5, 0.0), 0.8));
+    if (wet) { a = clamp((1.0 - vOn.x * vOn.x) * (0.35 + 1.5 * smoothstep(0.36, 0.72, g.a + 0.25 * (thread - 0.5))) * mix(0.95, 0.42, vOn.y), 0.0, 0.9) * smoothstep(1.0, 0.93, vOn.y); light = vec3(0.70, 0.74, 0.75) * (uSunLight * reaches(vPos) * 0.30 + around(vec3(0.0, 0.4, 0.0), 0.85)); }
   }
   a *= murk * uAt.w;
   oColour = vec4((light * t / max(murk, 0.01) * stormShade(vPos, uEye) + stormAir(airLight(-V), vPos, uEye, uLamp, uSky0) * (1.0 - t / max(murk, 0.01))) * a, a);

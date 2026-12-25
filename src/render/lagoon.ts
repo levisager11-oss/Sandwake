@@ -2,7 +2,7 @@
 // sand, the steps and the weed below; farther out it takes the colour of the sea. From some hundred metres on the ground itself lies as high as the water and
 // looks like it (strand.glsl.ts, and see sand.ts), and this one has faded out before.
 import { BufferAttribute, BufferGeometry, CustomBlending, GLSL3, Mesh, OneFactor, OneMinusSrcAlphaFactor, AddEquation, ShaderMaterial, type IUniform, type Object3D } from "three";
-import { RINGS } from "./clipmap";
+import { CELLS, POINTS, RINGS } from "./clipmap";
 import { GROWN_GLSL } from "./grown.glsl";
 import { HAZE_GLSL } from "./sky";
 import { STREWN_GLSL } from "./slim";
@@ -64,7 +64,7 @@ void main() {
   if (there <= 0.0 || deep < 0.0) discard;
   // What the ground knows of the place: whether it lies within the bar, and how high the sun has to stand there.
   vec2 off = abs(ground - uEye.xz); int ring = clamp(int(ceil(log2(max(max(off.x, off.y), 1.0) / 110.0))), uReady, RINGS - 1);
-  vec3 uv = vec3((ground + uWrap[ring]) / (uAt[ring].z * 256.0), float(ring));
+  vec3 uv = vec3((ground + uWrap[ring]) / (uAt[ring].z * ${CELLS.toFixed(1)}) + ${(0.5 / POINTS).toFixed(8)}, float(ring));
   if (textureLod(uSlopes, uv, 0.0).w > ${CRESTS.toFixed(1)}) discard;
   vec2 r = patches(at);
   // Small waves that the bar has let through, and what the wind makes of them; none in a finger's depth of it.
@@ -90,7 +90,7 @@ void main() {
   vec3 body = murk(sunny, 1.0) * (1.0 - T);
   // A thin seam of bubbles where it ends.
   float seam = 0.0;
-  if (deep < 0.10 && foot < 0.2) { vec4 net = anew(uVeil, ground * (83.0 / 1024.0) + w2 * 0.05 + uTime * vec2(0.003, 0.002), dFdx(ground) * (83.0 / 1024.0), dFdy(ground) * (83.0 / 1024.0), r, 13.0); seam = 0.34 * smoothstep(0.09, 0.02, deep) * smoothstep(0.0, 0.02, deep) * smoothstep(0.52, 0.70, net.z * 0.55 + net.y * 0.45); }
+  if (deep < 0.10 && foot < 0.2) { vec4 net = anew(ground + 0.62 * w2 + uTime * vec2(0.037, 0.025), 83.0, 0.0, foot * 0.7, r, 13.0); seam = 0.34 * smoothstep(0.09, 0.02, deep) * smoothstep(0.0, 0.02, deep) * smoothstep(0.52, 0.70, net.z * 0.55 + net.y * 0.45); }
   vec3 foam = vec3(0.70, 0.71, 0.68) * (uSunLight * sunny * (0.25 + 0.55 * max(uLamp.y, 0.0)) + max(uSky0 + uSkyY, 0.0) * 0.45);
   // (One layer over what lies below: light of its own, and one share of what comes through for all colours.)
   float through_ = dot(T, vec3(0.30, 0.42, 0.28)) * (1.0 - F) * (1.0 - seam), tint = max(dot(T, vec3(0.30, 0.42, 0.28)), 1e-3);
@@ -105,24 +105,30 @@ void main() {
 }
 `;
 
+/** What a picture is good for (see covers.ts): something else is drawn for the first time with it, so this has to wait ("busy"); nothing special; one looks, but shaders may be built beside it ("idle"); or nobody
+ * would mind if it took a second ("rest"). */
+export type Moment = "busy" | "plain" | "idle" | "rest";
 export interface Lagoon {
-  /** Every picture, with the eye in the scene. `build`: gets a shader ready in the background, as if it were part of the scene. */
-  update(eye: { x: number; z: number }, origin: { x: number; z: number }): void;
-  /** Builds it if somebody is as near as this to a bay (m). */
+  /** Every picture, with the eye in the scene. */
+  update(eye: { x: number; z: number }, origin: { x: number; z: number }, moment?: Moment): void;
+  /** What the last picture has drawn for the first time, or nothing (as with the lands, see covers.ts). */
+  readonly firsts: string;
+  /** Builds it if somebody is as near as this to a bay (m). It is drawn for the first time in the next quiet moment, or when a bay is close. */
   near(x: number, z: number, far?: number): Promise<unknown>;
   dispose(): void;
 }
-/** From so far it is built, and shown (m). */
-const EARLY = 16000, SEEN = 1100;
+/** From so far it is built, from so far it is drawn for the first time whatever that does to the picture, and so far it is seen (m). */
+const EARLY = 24000, SOON = 9000, SEEN = 1100;
 
 export function createLagoon(scene: Object3D, uniforms: Record<string, IUniform>, build: (things: Object3D) => Promise<unknown>): Lagoon {
   // A round sheet, a little wider than the crest of the bar.
   const N = 48, wide = BAR * LONG + 45, at = new Float32Array((N + 1) * 3), index: number[] = [], g = new BufferGeometry();
   for (let k = 0; k < N; k++) { at[k * 3 + 3] = Math.cos(k / N * 2 * Math.PI) * wide; at[k * 3 + 5] = Math.sin(k / N * 2 * Math.PI) * wide; index.push(0, (k + 1) % N + 1, k + 1); }
   g.setAttribute("position", new BufferAttribute(at, 3)); g.setIndex(index);
-  const material = new ShaderMaterial({ name: "lagoon", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...uniforms, ...lagoonUniforms }, transparent: true, depthWrite: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+  // (A hair nearer than it is: where it ends is told by the ground as it is kept, smooth, and not by the net, whose triangles cut a bank that runs aslant into steps.)
+  const material = new ShaderMaterial({ name: "lagoon", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...uniforms, ...lagoonUniforms }, transparent: true, depthWrite: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 0.2;
-  let built: Promise<unknown> | null = null, there = false, looked = 0, wasX = NaN;
+  let built: Promise<unknown> | null = null, state: "none" | "new" | "ready" = "none", soon = false, firsts = "", looked = 0, wasX = NaN;
   const mass = lagoonUniforms.uMass.value as Float32Array, how = lagoonUniforms.uMassHow.value as Float32Array;
   /** What of the village stands in the mirror: the tower, the nave and its gable, and the houses nearest to the eye. */
   function stands(x: number, z: number, origin: { x: number; z: number }): void {
@@ -137,11 +143,14 @@ export function createLagoon(scene: Object3D, uniforms: Record<string, IUniform>
   }
   const far = (x: number, z: number): number => { const q = bayBy(x); return Math.hypot(x - q.x, z - q.z); };
   const lagoon: Lagoon = {
-    near: (x, z, most = EARLY) => far(x, z) < most ? built ??= build(mesh).catch(() => { /* it is built with the first picture then */ }).then(() => { scene.add(mesh); there = true; }) : Promise.resolve(),
-    update(eye, origin) {
-      const x = eye.x + origin.x, z = eye.z + origin.z, q = bayBy(x);
-      void lagoon.near(x, z);
-      mesh.visible = there && far(x, z) < SEEN;
+    get firsts() { return firsts; },
+    near(x, z, most = EARLY) { if (most === Infinity) soon = true; return far(x, z) < most ? built ??= build(mesh).catch(() => { /* it is built with the first picture then */ }).then(() => { scene.add(mesh); state = "new"; }) : Promise.resolve(); },
+    update(eye, origin, moment = "plain") {
+      const x = eye.x + origin.x, z = eye.z + origin.z, q = bayBy(x), away = far(x, z);
+      void lagoon.near(x, z, moment === "idle" || moment === "rest" ? 1e9 : EARLY); soon ||= away < SOON;
+      // (A computer finishes a shader when something is drawn with it for the first time: so one triangle is, long before anything of it is to be seen.)
+      const first = state === "new" && moment !== "busy" && (soon || moment === "rest"); firsts = first ? "lagoon" : ""; if (first) state = "ready";
+      mesh.visible = first || state === "ready" && away < SEEN; g.setDrawRange(0, first && away >= SEEN ? 3 : Infinity);
       if (mesh.visible && (looked++ % 15 === 0 || wasX !== origin.x + origin.z)) { stands(x, z, origin); wasX = origin.x + origin.z; }
       mesh.position.set(q.x - origin.x, 0, q.z - origin.z);
     },

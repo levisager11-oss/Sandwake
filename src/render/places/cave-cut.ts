@@ -18,8 +18,8 @@ export interface Cut {
   outer: Uint16Array; inner: Uint16Array;
 }
 
-/** In small steps. `coarse`: only for those far away. */
-export function* cut(cave: Cave, coarse = false): Generator<void, Cut> {
+/** In small steps. `coarse`: only for those far away. `near`: how close to the hollow, and up to which height, the cubes are the smallest (m). */
+export function* cut(cave: Cave, coarse = false, near: readonly [number, number] = [1.25, 2.9]): Generator<void, Cut> {
   const { form } = cave, { light, on, depth } = cave.ground(), size = new Uint8Array(BX * BX * BY).fill(coarse ? 4 : 2);
   // What has been worked out: 0 is not yet. (Nets, not lists that grow: those would now and then have to be sorted in anew, all of them at once.)
   const values = new Float32Array((N + 1) * (N + 1) * (H + 1)), cells = new Uint16Array(values.length);
@@ -37,7 +37,7 @@ export function* cut(cave: Cave, coarse = false): Generator<void, Cut> {
       if (late()) yield* rest();
       if (Math.abs(light.near[o]) > 2.6 || y + BLOCK < between(on, x, z) - 0.3) continue;
       busy.push(i, j, k);
-      if (!coarse && y < 2.9 && form.hollow(x, y, z) < 1.25) size[o] = 1;
+      if (!coarse && y < near[1] && form.hollow(x, y, z) < near[0]) size[o] = 1;
     }
   }
   const sizeAt = (i: number, j: number, k: number): number => size[blockOf(i >> 2, j >> 2, k >> 2)];

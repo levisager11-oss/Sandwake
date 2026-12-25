@@ -12,7 +12,7 @@ import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 /** Vents at once, puffs for each, and from how far they are seen (m). */
 const MANY = 6, PUFFS = 88, SEEN = 7500;
 /** Puffs of the volcano's plume, how long each lives (s), and from how far it is seen (m). */
-const PLUME = 110, LASTS = 150, FAR = 16000;
+const PLUME = 130, LASTS = 300, FAR = 16000;
 
 export interface Vents {
   mesh: Mesh;
@@ -45,15 +45,16 @@ export function createVents(light: Light): Vents {
         vec4 at = uVentAt[i], b = uBreath[i];
         if (i == ${MANY}) {
           // The volcano: it rises slowly out of the whole crater, bends away with the wind and spreads for kilometres.
-          float age = fract(b.x + aSeed.y) * ${LASTS.toFixed(1)}, k = age / ${LASTS.toFixed(1)}, a = 6.2832 * fract(aSeed.x * 91.7) + 0.02 * age, wide = at.w * (0.55 * aSeed.z + 0.9 * k);
-          float y = 1150.0 * (1.0 - exp(-age / 62.0)) * (0.80 + 0.35 * aSeed.x);
-          vec3 p = at.xyz + vec3(cos(a) * wide, y, sin(a) * wide); p.xz += uDrift * (11.0 * age * smoothstep(0.0, 40.0, age));
-          float size = mix(70.0, 560.0, pow(k, 0.7)) * (0.7 + 0.6 * aSeed.z), turn = aSeed.y * 6.2832 + age * (aSeed.z - 0.5) * 0.03, c = cos(turn), s = sin(turn);
+          // (Most of its clouds are young: there it is a thick, billowing column, and far out only shreds are left of it.)
+          float k = fract(b.x + aSeed.y); k = k * (0.45 + 0.55 * k); float age = k * ${LASTS.toFixed(1)}, a = 6.2832 * fract(aSeed.x * 91.7), wide = at.w * (0.30 * aSeed.z + 0.5 * k);
+          float y = 760.0 * (1.0 - exp(-age / 48.0)) + 0.9 * age, sway = sin(age * 0.045 + aSeed.x * 2.0);
+          vec3 p = at.xyz + vec3(cos(a) * wide, y * (0.86 + 0.28 * aSeed.x), sin(a) * wide); p.xz += uDrift * (15.0 * age * smoothstep(0.0, 55.0, age)) + vec2(-uDrift.y, uDrift.x) * sway * 0.22 * y;
+          float size = mix(48.0, 470.0, pow(k, 0.62)) * (0.55 + 0.9 * aSeed.z), turn = aSeed.y * 6.2832 + age * (aSeed.z - 0.5) * 0.05, c = cos(turn), s = sin(turn);
           vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(c, s, -s, c) * position.xy * size;
           vAt = position.xy; vSeed = aSeed.x; vFar = -mv.z; vEye = normalize(cameraPosition - p); vUp = 14.0 + 0.10 * y; vHot = 0.8 * exp(-y / 130.0);
           vSun = vec3(mat2(c, -s, s, c) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z);
           // (Thin where one is in it, and far off it fades into the air like the mountain under it.)
-          vA = 0.40 * smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.35, 1.0, k)) * b.w * unveiled(p) * smoothstep(250.0, 1500.0, vFar) * exp(-vFar / 14000.0);
+          vA = mix(0.62, 0.20, smoothstep(0.0, 0.5, k)) * smoothstep(0.0, 0.02, k) * (1.0 - smoothstep(0.30, 0.98, k)) * b.w * unveiled(p) * smoothstep(250.0, 1500.0, vFar) * exp(-vFar / 14000.0);
           gl_Position = vA < 0.008 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
           return;
         }
@@ -86,9 +87,9 @@ export function createVents(light: Light): Vents {
         // (Many of them lie over each other, each as large as the picture may be: so one look at a ready pattern each, and none where there is nothing of them.)
         float r = length(vAt);
         if (r > 0.99) discard;
-        vec4 torn = texture2D(uTorn, vAt * 0.17 + vSeed * vec2(9.1, 5.3));
-        float cloud = clamp(0.5 + 1.5 * (torn.y * 0.6 + torn.z * 0.4 - 0.5), 0.0, 1.0);
-        float a = smoothstep(1.0, 0.25, r + (cloud - 0.5) * 0.95) * smoothstep(1.0, 0.75, r) * vA;
+        vec4 torn = texture2D(uTorn, vAt * 0.21 + vSeed * vec2(9.1, 5.3));
+        float cloud = clamp(0.5 + 2.4 * (torn.y * 0.55 + torn.z * 0.45 - 0.5), 0.0, 1.0);
+        float a = smoothstep(1.0, 0.25, r + (cloud - 0.5) * 1.25) * smoothstep(1.0, 0.75, r) * vA;
         if (a < 0.004) discard;
         a *= free(vFar, 9.0);
         // White where the sun meets it, grey on the other side, dark with ash at the foot; and lit from below by what glows there.

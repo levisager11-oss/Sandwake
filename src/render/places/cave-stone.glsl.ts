@@ -1,8 +1,9 @@
 // The sandstone of the caves, from outside and from within: the skins of the great rocks laid on finer, since one stands
 // before it with a lamp. Where rain and sun have never been it keeps the colours it was laid down in.
 import { WIND } from "../../world/dunes";
-import { FACE, FACE_M, GRAIN, RUST, WALL } from "../rocks/skins";
+import { FACE, FACE_M, GRAIN, RUST, STONE, TIMBER, WALL } from "../rocks/skins";
 import { RANGES } from "../rocks/walls";
+import { FALL_WALL_GLSL, fallHere } from "../falls.glsl";
 import { TABLE } from "./past.glsl";
 import { Vector4, type IUniform } from "three";
 
@@ -15,6 +16,7 @@ export const FLOOR = 99;
 export const kept = (light: number): number => Math.min(1, Math.max(0, light)) ** 0.26;
 
 export const caveUniforms: Record<string, IUniform> = {
+  ...fallHere,
   // Where a shaft of sun meets the floor, and what it throws back into the room (the same for all colours: the light has its own).
   uGlow: { value: new Vector4(0, 0, 0, 0) },
   // The painted wall: across it, up it (both 0 to 1), and out of it (m).
@@ -61,7 +63,42 @@ vec3 caveSand(highp sampler2DArray skins, vec2 at, float ripples, float dist, in
   return mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(0.40 + (wide.a - 0.44) * 0.7 + (grit.a - 0.5) * 0.8 * near - 0.12 * sin(wave) * r, 0.0, 1.0));
 }
 `;
-export const CAVE_GLSL = CAVE_GLOW_GLSL + /* glsl */`
+/** The red rock at a waterfall, and the light that has come through the water. */
+const FALLS_GLSL = FALL_WALL_GLSL + /* glsl */`
+vec3 intoFall(vec3 d) { return vec3(dot(d.xz, uFallWay.xy) * uFallWay.z, d.y, uFallWay.x * d.z - uFallWay.y * d.x); }
+// How much of the light that comes along w to a place q (both in the space of the fall) gets through the falling water: threads and gaps, that run down over whatever they fall on. soft: how blurred.
+float watered(vec3 q, vec3 w, float soft) {
+  float a = q.z + 19.0;
+  if (a <= 0.0 || w.z > -0.08) return 1.0;
+  vec2 at = q.xy - w.xy * (a / w.z); float t = uTime * 0.62;
+  float one = textureLod(uSkins, vec3(at.y * 0.030 + t, at.x * 0.110, ${TIMBER}.0), 1.0 + soft).a, two = textureLod(uSkins, vec3(at.x * 0.045, at.y * 0.024 + t * 0.8, ${RUST}.0), 0.5 + soft).a;
+  return mix(1.0, clamp(0.95 + (one - 0.5) * 1.5 + (two - 0.44) * 2.2, 0.38, 1.7), smoothstep(8.5, 4.5, abs(at.x)));
+}
+// The net of light that a pool throws up on the rock over it.
+float netted(vec3 p) {
+  vec2 q = (p.xz + p.y * vec2(0.37, 0.61)) * 0.16; float a = textureLod(uSkins, vec3(q + uTime * vec2(0.021, 0.013), ${RUST}.0), 4.2).a - 0.44, b = textureLod(uSkins, vec3(q.yx * 1.31 - uTime * vec2(0.017, 0.024), ${RUST}.0), 4.2).a - 0.44;
+  float line = 1.0 - smoothstep(0.0, 0.075, abs(a - b)); return line * line;
+}
+// The rock itself: what the caves are made of, in the colours of the canyon; paler where no weather comes. And outside wet and dark, with moss on what looks up.
+vec3 reddened(vec3 stone, float bed, float deep) {
+  float layer = 0.5 + 0.5 * sin(bed * 0.72 + 1.4 * sin(bed * 0.23 + 1.0));
+  return dot(stone, vec3(0.34, 0.42, 0.24)) * mix(mix(vec3(2.00, 0.98, 0.64), vec3(2.10, 1.42, 1.02), smoothstep(0.45, 0.85, layer)), vec3(1.48, 1.18, 0.95), deep * 0.80);
+}
+void overgrown(vec3 p, vec3 G, inout vec3 N, inout vec3 colour, inout float shine, inout float gloss) {
+  vec3 q = byFall(p);
+  // (Never as fine as it is painted: or every edge of the moss would fall into dots.)
+  vec4 tuft = texture(uSkins, vec3((q.xz + q.y * vec2(0.4, 0.7)) * 0.21, ${RUST}.0), 2.5), leaf = texture(uSkins, vec3((q.xy + q.zz) * 0.83, ${GRAIN}.0));
+  float wet = smoothstep(1.0, -7.0, q.z + (tuft.a - 0.44) * 5.0) * smoothstep(34.0, 12.0, length(q + vec3(0.0, 0.0, 16.0))), run = smoothstep(0.52, 0.62, texture(uSkins, vec3(q.x * 0.21, q.y * 0.034, ${STONE}.0)).a);
+  colour *= mix(1.0, 0.50 - 0.12 * run, wet);
+  // (It needs light: far in there is none, and none under the brow but a film.)
+  float moss = smoothstep(0.02, 0.42, wet * (0.30 + 0.60 * smoothstep(-0.25, 0.75, G.y)) * (1.0 - smoothstep(-11.0, -6.0, q.z)) + (tuft.a - 0.44) * 1.3 + (leaf.a - 0.5) * 0.10 - 0.30);
+  // (Where one walks it is worn off.)
+  moss *= 1.0 - 0.85 * smoothstep(1.35, 0.55, abs(q.z + 12.7 + 0.0165 * q.x * q.x + (tuft.x - 0.5) * 1.6)) * smoothstep(0.6, 0.9, G.y) * smoothstep(2.0, 0.6, q.y);
+  colour = mix(colour, mix(vec3(0.036, 0.042, 0.017), vec3(0.128, 0.130, 0.056), clamp(leaf.a * 1.7 - 0.35 + (tuft.a - 0.44) * 0.8, 0.0, 1.0)), moss * 0.90); N = normalize(N + vec3(leaf.x - 0.5, 0.0, leaf.y - 0.5) * moss * 1.2);
+  shine = 0.11 * wet * (1.0 - 0.8 * moss) * (0.6 + 0.6 * run); gloss = 0.56;
+}
+`;
+export const CAVE_GLSL = CAVE_GLOW_GLSL + FALLS_GLSL + /* glsl */`
 uniform vec4 uWallX, uWallY, uWallZ;
 uniform sampler2D uDrawn;
 // One skin from one side: 0 along x, 1 from above, 2 along z.
@@ -89,7 +126,7 @@ vec3 wool(vec2 on, float weave, float mottle) {
 }
 
 /** at: in the place's own directions. bed: metres up through its beds. deep: 0 outside, 1 where no weather comes. */
-void rock(vec3 at, vec3 V, float dist, float bed, float deep, float above, inout vec3 N, inout vec3 colour, inout float open) {
+void rock(vec3 at, vec3 V, float dist, float bed, float deep, float above, bool red, inout vec3 N, inout vec3 colour, inout float open) {
   vec3 G = N, dx = dFdx(at), dy = dFdy(at), flat_ = cross(dy, dx); flat_ *= sign(dot(flat_, V)) / max(length(flat_), 1e-9);
   // (Half as its points tell, half as it really lies: on a ledge the two differ, and the skins would be drawn out long.)
   float agree = dot(flat_, G); vec3 a = abs(G + flat_ * (agree < 0.0 ? 0.0 : 1.4 * max(1.0 - deep, smoothstep(0.84, 0.62, agree)))), w = a * a / dot(a, a); w *= w; w -= min(w.x, min(w.y, w.z)); w /= w.x + w.y + w.z;
@@ -128,18 +165,19 @@ void rock(vec3 at, vec3 V, float dist, float bed, float deep, float above, inout
   float crack = clamp(grain.z * 1.35, 0.0, 1.0) * clamp(0.25 + fine.z * 1.02, 0.0, 1.0) * clamp(1.0 + min(high + 0.05, 0.0) * mix(2.0, 3.0, deep), 0.42, 1.0);
   stone *= mix(0.62, 1.0, crack);
 
+  if (red) stone = reddened(stone, bed, deep);
   // What somebody has drawn there: it holds on what stands out and has gone from what has crumbled.
   float off = dot(vec4(at, 1.0), uWallZ);
   if (deep > 0.3 && abs(off) < 1.3 && dot(G, uWallZ.xyz) > 0.25) {
     vec2 u = vec2(dot(vec4(at, 1.0), uWallX), dot(vec4(at, 1.0), uWallY));
     if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
       vec3 drawn = texture(uDrawn, u).rgb; float worn = (grain.a - 0.492) * 0.9 + (fine.a - 0.492) * 0.8 + (face.a - 0.485) * 1.3 + (crack - 0.85) * 0.5;
-      vec3 there = smoothstep(vec3(0.24), vec3(0.50), drawn + worn * 0.42) * (0.62 + 0.3 * clamp(worn * 1.4 + 0.5, 0.0, 1.0));
+      vec3 there = smoothstep(vec3(0.24), vec3(0.50), drawn * (red ? 1.35 : 1.0) + worn * 0.42) * (0.62 + 0.3 * clamp(worn * 1.4 + 0.5, 0.0, 1.0));
       stone = mix(stone, vec3(0.315, 0.090, 0.040), there.r); stone = mix(stone, vec3(0.030, 0.025, 0.022), there.g); stone = mix(stone, vec3(0.66, 0.60, 0.50), there.b);
     }
   }
   // (Warmer than it is by itself: it is mostly in the shade that one sees it here, and shade takes on the colour of the sand all round.)
-  vec3 sand = SAND * vec3(1.02, 0.95, 0.84) * (0.95 + (grain.a - 0.5) * 0.3 + (fine.a - 0.5) * 0.35);
+  vec3 sand = SAND * (red ? mix(vec3(1.00, 0.76, 0.60), vec3(1.02, 0.95, 0.84), deep) : vec3(1.02, 0.95, 0.84)) * (0.95 + (grain.a - 0.5) * 0.3 + (fine.a - 0.5) * 0.35);
   float ledge = G.y - rough_.y * bite, dusty = max((1.0 - smoothstep(0.0, 5.0, above + loose * 5.0)) * mix(0.10, 0.45, smoothstep(-0.05, 0.45, ledge + loose * 0.5)) * (1.0 - 0.6 * deep), smoothstep(0.42, 0.86, ledge + loose * 0.6) * 0.6);
   colour = mix(mix(stone, sand * 0.86, dusty), sand, lies);
   open = mix(1.0, crack, 0.85 * (1.0 - lies));

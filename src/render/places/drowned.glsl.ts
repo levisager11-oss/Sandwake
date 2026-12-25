@@ -26,10 +26,10 @@ export const moves = (bird: number, wool: number): string => /* glsl */`
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n)); float a = uSeaHow.y; vec2 q = vec2(aOn.x * cos(a) + aOn.y * sin(a), aOn.y * cos(a) - aOn.x * sin(a));
     p += side * q.x + vec3(0.0, q.y, 0.0);
   } else if (vStuff.x == ${bird} && vStuff.y == ${GULL}) {
-    // It sits on a wall (told in place of its normal, whole metres and the rest), or it is on its way up, or it circles over the bay.
-    vec3 sits = floor(aNormal.xyz * 127.0 + 0.5) + aHow.yzw; float dice = aOn.x * 6.2832, up = smoothstep(aOn.x * 0.62, aOn.x * 0.62 + 0.38, uSeaHow.x), wing = smoothstep(0.0, 0.10, up), own = uTime * (0.17 + 0.05 * fract(aOn.x * 7.3)) + dice, r = aOn.y * (1.0 + 0.2 * sin(own * 0.37 + dice));
-    float work = max(smoothstep(0.45, 0.9, sin(uTime * 0.31 + dice * 3.0)), smoothstep(0.0, 0.1, up) * smoothstep(1.0, 0.7, up)), beat = 0.16 + 0.10 * sin(uTime * 1.3 + dice) + work * 0.55 * sin(uTime * 8.0 + dice - abs(p.x) * 1.5), far = distance((modelMatrix * vec4(sits, 1.0)).xyz, uEye);
-    p *= aOn.w * max(1.0, far * 0.0013); p.x *= mix(0.12, 1.0, wing); p.y += abs(p.x) * beat * wing; p.xy = spin(p.xy, 0.38 * wing);
+    // It sits on a wall (told in place of its normal, whole metres and the rest), or it is on its way up, or it circles over the bay: as fast, with as few beats and, from some way off, as large as those that live along the cliffs (colony.ts).
+    vec3 sits = floor(aNormal.xyz * 127.0 + 0.5) + aHow.yzw; float dice = aOn.x * 6.2832, up = smoothstep(aOn.x * 0.62, aOn.x * 0.62 + 0.38, uSeaHow.x), wing = smoothstep(0.0, 0.10, up), own = uTime * (8.5 + 4.0 * fract(aOn.x * 7.3)) / aOn.y + dice, r = aOn.y * (1.0 + 0.2 * sin(own * 0.37 + dice)), w = abs(p.x);
+    float beat = max(smoothstep(0.80, 0.97, sin(uTime * 0.5 + dice * 8.0)), smoothstep(0.0, 0.1, up) * smoothstep(1.0, 0.7, up)) * sin(uTime * (10.0 + 3.0 * fract(aOn.x * 7.3)) + dice * 1.5), far = distance((modelMatrix * vec4(sits, 1.0)).xyz, uEye);
+    p.x *= mix(0.12, 1.0, wing); p.y += w * w * (0.12 + 0.50 * beat) * wing; p *= aOn.w * mix(max(1.0, far * 0.0013), 2.3 + min(far, 1500.0) / 143.0, wing * smoothstep(15.0, 110.0, far)); p.xy = spin(p.xy, 0.35 * wing);
     float nods = (1.0 - wing) * 0.10 * smoothstep(0.7, 1.0, sin(uTime * 0.9 + dice * 5.0)); p.yz = spin(p.yz, (1.0 - wing) * 0.20 + nods); p.xz = spin(p.xz, mix(dice * 2.0, own + 3.1416, wing));
     p += mix(sits, vec3(cos(own) * r, aOn.z + 4.0 * sin(own * 0.6 + dice), sin(own) * r), up); n = normalize(vec3(p.x - sits.x, 0.8, p.z - sits.z) * vec3(1.0 - up, 1.0, 1.0 - up)); vHow = vec3(1.0, 0.0, 0.0);
   } else if (vStuff.x == ${wool} && vStuff.y == ${WEED}) {
@@ -78,7 +78,7 @@ vec3 creature(int sheet, vec4 on, vec3 own, vec3 how, float age, vec4 fine, bool
   if (wool && sheet == ${STAR}) return mix(age < 0.6 ? vec3(0.400, 0.165, 0.065) : age < 0.85 ? vec3(0.330, 0.110, 0.130) : vec3(0.500, 0.330, 0.150), vec3(0.560, 0.360, 0.220), 0.5 * smoothstep(0.55, 0.70, fine.a)) * (0.75 + 0.35 * on.x);
   if (sheet == ${CRAB}) return mix(vec3(0.200, 0.074, 0.036), vec3(0.120, 0.095, 0.050), step(0.5, fract(on.w * 13.0)));
   if (sheet == ${HAND}) return vec3(0.520, 0.385, 0.170) * (0.7 + 0.5 * fine.a);
-  // A gull: white, grey over its wings, black at their tips.
-  float x = abs(own.x); return mix(mix(vec3(0.74, 0.735, 0.72), vec3(0.330, 0.345, 0.360), smoothstep(0.10, 0.22, x)), vec3(0.035), smoothstep(0.92, 1.02, x));
+  // A gull: white, a little grey over its wings, black at their tips (as in colony.ts).
+  float x = abs(own.x); return mix(vec3(0.80, 0.80, 0.79), vec3(0.05), smoothstep(0.91, 1.02, x)) * mix(1.0, 0.72, smoothstep(0.12, 0.41, x));
 }
 `;

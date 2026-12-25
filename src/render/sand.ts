@@ -9,6 +9,7 @@ import { createCovers, createPieces, type Covers } from "./covers";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL } from "./lands.glsl";
 import { stoneUniforms } from "./cliff.glsl";
+import { fallHere } from "./falls.glsl";
 import { saltUniforms } from "./salt.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
 import { CRESTS, tideUniforms } from "./strand.glsl";
@@ -203,7 +204,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
   const tiles = new Float32Array(28);
   const uniforms: Record<string, IUniform> = {
-    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...tideUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
+    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...fallHere, ...tideUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides }, uWaves: { value: detail.waves }, uGrit: { value: detail.grit }, uPebbles: { value: detail.pebbles }, uNear: { value: 0 },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
@@ -320,8 +321,10 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       const deep = depthOf("salt", ex, ez);
       saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - deep) / 2500));
       saltUniforms.uDeep.value = [deep, (depthOf("salt", ex + 1500, ez) - depthOf("salt", ex - 1500, ez)) / 3000, (depthOf("salt", ex, ez + 1500) - depthOf("salt", ex, ez - 1500)) / 3000];
-      void covers.near(ex, ez);
+      covers.follow(ex, ez);
       const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
+      const fall = fallHere.uFallHere.value, mouth = fall.w > 0 && fallHere.uFallWay.value.w > 0.5;
+      covers.hole = mouth ? { x: fall.x + origin.x, z: fall.z + origin.z, r: 26 } : null;
       own.begin(); covers.begin();
       for (let i = inner; i <= last; i++) {
         const c = cellOf(i);

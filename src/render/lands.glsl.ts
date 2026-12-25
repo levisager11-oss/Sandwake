@@ -2,6 +2,7 @@
 // change both files together (dev/lands.html compares them).
 import { BAR, SPIT, SURF } from "../world/bays";
 import { BAYS_GLSL } from "./bays.glsl";
+import { FALLS_GLSL } from "./falls.glsl";
 import { BED, FALL, FLOOR, GORGES, LANDS, LEVELLED, RIFT, SALT, SEA, SHELF, STACKS, UNDERCLIFF, VENTS, VOLCANO, WIDE, type Land, type Shelf } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
@@ -122,7 +123,7 @@ float other(vec2 w) {
   if (hot > 0.0 && far < ${(RIFT * 4).toFixed(1)}) h += hot * (0.7 * (1.0 - smoothstep(${(RIFT * 1.3).toFixed(3)}, ${(RIFT * 4).toFixed(3)}, far)) - 3.4 * (1.0 - smoothstep(${(RIFT * 0.6).toFixed(3)}, ${(RIFT * 1.15).toFixed(3)}, far)));
   return h;
 }`,
-  canyon: walls(SHELF) + /* glsl */`
+  canyon: walls(SHELF) + FALLS_GLSL + /* glsl */`
 float gorge(vec2 w, float size, uint seed, float halfway, float more, uint bays, float rough, float wall) {
   vec3 n = sloped(w / size, seed);
   float off = abs(n.x) * size / (length(n.yz) + 0.25), wide = halfway + more * noise(w / (size * 0.31), seed + 1u) + rough * (noise(w / 210.0, bays) + 0.35 * noise(w / 118.0, bays + 2u));
@@ -139,12 +140,16 @@ float other(vec2 w) {
   float one = gorge(w, 6800.0, 432u, 92.0, 38.0, 447u, ${GORGES[0].rough.toFixed(1)}, ${GORGES[0].wall.toFixed(1)}), two = gorge(w + vec2(900.0, -400.0), 2900.0, 436u, 36.0, 12.0, 448u, ${GORGES[1].rough.toFixed(1)}, ${GORGES[1].wall.toFixed(1)});
   float p = smoothstep(${BED.toFixed(2)}, 1.0, one), q = min(1.0, two), p2 = p * p, a = ${FLOOR.toFixed(1)} + 1.5 * p + (2.5 + ${GORGES[0].rubble.toFixed(1)} * heap) * p2 * p2 * p, b = ${(FLOOR + 14).toFixed(1)} + (4.0 + ${GORGES[1].rubble.toFixed(1)} * heap) * q * q * q * q;
   float h = a + (top - a) * ledges(one - 1.0), i = b + (top - b) * ledges(two - 1.0), away = min(one, two);
-  // (On the plateau both are as high: then the nearer one counts. Away from both, the front of the next bench.)
+  fallAt(w);
+  // (On the plateau both are as high: then the nearer one counts. Away from both, the front of the next bench. And by a waterfall the wall over which it comes.)
+  if (gPick < 0) gPick = fallNearest(one, two);
   if (gPick < 0) gPick = away > 2.6 ? 2 : h < i - 0.01 || h < i + 0.01 && one < two ? 0 : 1;
-  float t = 0.0, up = away > 2.0 || gPick == 2 ? benches(w, t) * smoothstep(2.0, 5.0, away) : 0.0;
+  float t = 0.0, up = away > 2.0 || gPick == 2 ? benches(w, t) * smoothstep(2.0, 5.0, away) * fallRough() : 0.0;
   gThrough = gPick == 0 ? one - 1.0 : gPick == 1 ? two - 1.0 : fract(t - 0.42); gLines = gPick == 2 ? vec4(0.48, 0.52, 0.48, 0.52) : ${edges(SHELF)};
+  // (Those of the fall are looked for a little beyond where they are: so a point surely comes to lie on the level. And what stands on top of it well behind the rim stays there: others are nearer.)
+  if (gPick > 2) { gThrough = gPick == 3 ? gEdges.x : gEdges.y; gLines = vec4(gPick == 3 ? -0.7 : gEdges.y < min(gPoint, 40.0) ? 0.7 : 1e9, vec3(1e9)); } else if (gPick < 2) fallLeaves(gLines);
   gTold = vec2(noise(w / 5200.0, 439u), away);
-  return min(h, i) + up;
+  return falls(min(h, i) + up, top + up, w);
 }`,
   coast: COAST_GLSL + walls(UNDERCLIFF) + /* glsl */`
 float other(vec2 w) {

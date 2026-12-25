@@ -3,7 +3,7 @@
 import type { IUniform } from "three";
 import { DOMED_GLSL } from "./clouds";
 import { BAR, SURF } from "../world/bays";
-import { CELLS } from "./clipmap";
+import { CELLS, POINTS } from "./clipmap";
 import { HIGH, LOW } from "../world/tide";
 import { FALL } from "../world/lands";
 
@@ -23,7 +23,7 @@ uniform int uReady; // (whoever flies fast is ahead of the finest rings: they ho
 float bedOf(vec2 p, int least) {
   vec2 d = abs(p - uEye.xz);
   int ring = clamp(int(ceil(log2(max(max(d.x, d.y), 1.0) / ${(CELLS / 2 - 8).toFixed(1)}))), max(least, uReady), RINGS - 1);
-  vec2 h = textureLod(uShape, vec3((p + uWrap[ring]) / (uAt[ring].z * ${CELLS.toFixed(1)}), float(ring)), 0.0).xy;
+  vec2 h = textureLod(uShape, vec3((p + uWrap[ring]) / (uAt[ring].z * ${CELLS.toFixed(1)}) + ${(0.5 / POINTS).toFixed(8)}, float(ring)), 0.0).xy; // (a point lies in the middle of its texel)
   return h.x + h.y;
 }
 // rough: how far the waves spread it. sunny: how much sun there is.
@@ -51,6 +51,8 @@ vec3 murk(float sunny, float up) { return vec3(0.036, 0.074, 0.066) * (uSunLight
 
 /** Needs GROUND_GLSL, GROWN_GLSL and STILL_GLSL. */
 export const STRAND_GLSL = /* glsl */`
+// Which size of a pattern to look up, so many times in 1024 m: one between a pixel's length and its width (see the sea in coast.glsl.ts; mean_: the logarithm of that).
+float sizeFor(float mean_, float times, int wide) { return max(mean_ + log2(times / 1024.0 * float(wide)), 0.0); }
 struct Strand { vec3 colour; vec2 lean; float film, rough; };
 // y: how high the floor is; level, soak: how high the water stands there, and up to where all is wet; r: see patches.
 Strand strand(vec2 px, vec2 py, float foot, float y, float steep, float level, float soak, vec2 r) {
@@ -60,18 +62,19 @@ Strand strand(vec2 px, vec2 py, float foot, float y, float steep, float level, f
   float over = y - level, soaked = smoothstep(0.35, -0.25, y - soak - 0.5 * (small.y - 0.5) - 0.4 * (broad.z - 0.5)), damp = smoothstep(${(HIGH + 0.75).toFixed(2)}, ${(HIGH - 0.35).toFixed(2)}, y + 0.9 * (small.y - 0.5));
   // Shingle on the bar, sand in the bay, and where they meet the one lies in tongues on the other.
   float stony = smoothstep(1.7, 3.4, y + 2.2 * (broad.y - 0.5) + 1.3 * (small.z - 0.5)), near = 1.0 - smoothstep(0.012, 0.075, foot), hand = 1.0 - smoothstep(0.006, 0.026, foot);
+  float mean_ = 0.5 * log2(max(length(px) * length(py), 1e-9)) - 0.4;
   // The ripples it has left: a hand from one to the next, higher here and lower there, and none where it ran fast.
   vec2 g = vec2(0.0); float trough = 0.5, shells = 0.0, lie = smoothstep(0.36, 0.58, broad.x * 0.5 + small.y * 0.5) * (1.0 - stony);
   if (near > 0.0) {
-    vec2 q = ASKEW * vGround + (broad.zw - 0.5) * 5.0; vec4 marks = textureGrad(uRipples, q * (25.0 / 1024.0), ASKEW * px * (25.0 / 1024.0), ASKEW * py * (25.0 / 1024.0));
+    vec2 q = ASKEW * vGround + (broad.zw - 0.5) * 5.0; vec4 marks = textureLod(uRipples, q * (25.0 / 1024.0), sizeFor(mean_, 125.0, textureSize(uRipples, 0).x));
     vec2 a = (marks.xy - 0.5) * near * lie * 0.95; g = vec2(3.0 * a.x - 4.0 * a.y, 4.0 * a.x + 3.0 * a.y) / 5.0; trough = mix(0.5, marks.z, near * lie);
     shells = smoothstep(0.30, 0.75, marks.w) * hand * smoothstep(0.50, 0.70, small.z * 0.6 + broad.y * 0.4) * (1.0 - stony);
   }
-  vec4 grains = hand > 0.0 ? textureGrad(uVeil, vGround * (607.0 / 1024.0), px * (607.0 / 1024.0), py * (607.0 / 1024.0)) : vec4(0.5), cobbles = vec4(0.5, 0.5, 0.0, 0.0);
+  vec4 grains = hand > 0.0 ? textureLod(uVeil, vGround * (607.0 / 1024.0), sizeFor(mean_, 607.0, textureSize(uVeil, 0).x)) : vec4(0.5), cobbles = vec4(0.5, 0.5, 0.0, 0.0);
   vec3 sand = mix(vec3(0.655, 0.575, 0.440), vec3(0.520, 0.440, 0.325), clamp(0.5 + (broad.y - 0.5) * 1.1 + (small.y - 0.5) * 0.6, 0.0, 1.0)) * (1.0 + (grains.w - 0.5) * 0.30 * hand);
   sand = mix(sand, vec3(0.800, 0.770, 0.700), shells * 0.8);
   if (stony > 0.0 && foot < 0.30) {
-    vec4 big = textureGrad(uRipples, vGround * (112.0 / 1024.0), px * (112.0 / 1024.0), py * (112.0 / 1024.0)), less = textureGrad(uRipples, vGround.yx * (293.0 / 1024.0) + 0.31, px.yx * (293.0 / 1024.0), py.yx * (293.0 / 1024.0));
+    vec4 big = textureLod(uRipples, vGround * (112.0 / 1024.0), sizeFor(mean_, 112.0, textureSize(uRipples, 0).x)), less = textureLod(uRipples, vGround.yx * (293.0 / 1024.0) + 0.31, sizeFor(mean_, 293.0, textureSize(uRipples, 0).x));
     cobbles = vec4(big.w, less.w, small.x, small.y); g += (grains.xy - 0.5) * 0.5 * stony * hand;
   }
   // (Round stones of many greys, few of them pale, and dark between.)

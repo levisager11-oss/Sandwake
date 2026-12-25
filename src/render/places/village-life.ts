@@ -70,15 +70,15 @@ export function* crabs(y: VillageSlip): Generator<void> {
   m.sheet = 0; yield;
 }
 
-/** Gulls. Each has a place where it sits, told in what a bird does not need of its points otherwise; when the water comes they go up one after the other and circle. */
+/** Gulls, a few: a hundred others live on the cliff over each of the bays (see colonies.ts), but these tell that the water is coming. Each has a place where it sits, told in what a bird does not need of its points otherwise; when the water comes they go up one after the other and circle. */
 export function* gulls(y: VillageSlip): Generator<void> {
-  const { m, of: { village } } = y, d = diceOf(y, 595), perches: Spot[] = [];
+  const { m, of: { village } } = y, d = diceOf(y, 595), perches: Spot[] = [[STONE.x, STONE.top + 0.70, STONE.z]];
   const over = (w: typeof village.walls[number], t: number): void => { const { ux, uz } = wayOf(w); perches.push([w.ax + ux * t, topAt(w, t), w.az + uz * t]); };
   for (const [k, h] of village.houses.entries()) { const w = h.walls[k % 2 ? 1 : 3]; over(w, longOf(w) / 2 + 0.1); if (k % 3 === 0) over(h.walls[0], longOf(h.walls[0]) * 0.3); }
   for (const w of village.walls) if (w.of === "church" && w.half > 0.44 && longOf(w) > 20) for (const t of [0.12, 0.22, 0.30, 0.33]) over(w, longOf(w) * t);
-  perches.push([STONE.x, STONE.top + 0.70, STONE.z], [ARCHES[0], 10.0, NAVE.z - 0.4], [ARCHES[3], 10.0, NAVE.z + 0.6]); { const [x, z] = inHouse(village.houses[4], -4, -3.3); perches.push([x, 3.6, z]); }
+  perches.push([ARCHES[0], 10.0, NAVE.z - 0.4], [ARCHES[3], 10.0, NAVE.z + 0.6]); { const [x, z] = inHouse(village.houses[4], -4, -3.3); perches.push([x, 3.6, z]); }
   const body = [[0, 0.44], [0.085, 0.16], [0.075, -0.20], [0.10, -0.52], [0, -0.48]], wing = [[0.06, 0.16, -0.12], [0.46, 0.27, -0.03], [0.86, 0.14, -0.05], [1.26, -0.20, -0.26]];
-  for (const [n, p] of perches.slice(0, 26).entries()) {
+  for (const [n, p] of perches.filter((_, k) => k % 2 === 0).slice(0, 14).entries()) {
     if (late()) yield* rest();
     // (Where it lies in the world's directions, as every other point does.)
     const at = m.points; y.put(BIRD, ...p, [0, 1, 0], 0, 0); m.points = at; const w = [m.at[at * 3], m.at[at * 3 + 1] + 0.05, m.at[at * 3 + 2]], dice = d(n, 1);
