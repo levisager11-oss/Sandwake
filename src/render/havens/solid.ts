@@ -416,8 +416,13 @@ void main() {
     float tone = clamp(0.5 + (T.a - 0.5) * 1.1 + (W.a - 0.5) * 0.8 + (t.a - 0.5) * 0.5, 0.0, 1.0);
     if (kind == ${K.YOUNG}) {
       // Its skin was pushed together while it still ran below: ropes across the way it went, bent like a bow.
-      vec4 B = texture(uSkins, vec3(q / 61.0 + vDice, ${STONE}.0)); float bow = (q.y + 0.35 * q.x * (B.x - 0.5)) * (3.6 + 2.4 * B.a) + 13.0 * (B.a - 0.5) + 6.0 * (T.a - 0.5) + 1.8 * sin(q.x * 0.55 + vDice * 6.0 + 5.0 * B.y), some = smoothstep(0.34, 0.52, 0.45 * T.a + 0.35 * B.y + 0.2 * W.a) * (0.55 + T.x) * (1.0 - smoothstep(0.7, 2.2, fwidth(bow)));
-      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.78 * some - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.22 * close); tone = clamp(tone + 0.30 * sin(bow) * some, 0.0, 1.0); W.b = 0.7; t.b = 0.74 + (t.b - 0.74) * 0.25; open *= 1.0 - 0.35 * some * (0.5 - 0.5 * sin(bow));
+      // (Bent only by what is large in the skins: their fine grain would make worms of them.)
+      // It came in tongues side by side, each a little faster in its middle: there the ropes hang through. (They are bent only by what is
+      // large in the skins: the fine grain would make worms of them.)
+      vec4 B = textureLod(uSkins, vec3(q / 57.0 + vDice, ${STONE}.0), 5.0), C = textureLod(uSkins, vec3(q / 21.0 - vDice, ${STONE}.0), 5.0);
+      float l = q.x / 6.4 + 5.0 * (B.a - 0.5) + 2.2 * (C.a - 0.5) + 0.30 * sin(q.y * 0.23 + vDice * 9.0), id = floor(l), side = l - id - 0.5, each = fract(sin(id * 12.99 + vDice * 40.0) * 437.5);
+      float bow = (q.y - 7.0 * side * side) * (3.6 + 2.2 * each) + 26.0 * (B.y - 0.5) + 12.0 * (C.y - 0.5) + 40.0 * each, some = mix(0.22, 1.0, smoothstep(0.15, 0.55, fract(each * 7.3) + 1.6 * (C.x - 0.5))) * (1.0 - smoothstep(0.7, 2.2, fwidth(bow))), seam = smoothstep(0.36, 0.5, abs(side));
+      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.78 * some - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.22 * close); tone = clamp(tone + 0.30 * sin(bow) * some, 0.0, 1.0); W.b = 0.7; t.b = 0.74 + (t.b - 0.74) * 0.25; tone *= 1.0 - 0.6 * seam; N = normalize(N + tx * sign(side) * seam * 0.7); open *= (1.0 - 0.35 * some * (0.5 - 0.5 * sin(bow))) * (1.0 - 0.5 * seam);
     }
     colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.005, 0.005, 0.0062), vec3(0.0185, 0.0182, 0.0205), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
     if (kind == ${K.OLD}) colour = mix(colour, vec3(0.064, 0.044, 0.033), 0.55 * smoothstep(0.60, 0.84, W.a + 0.3 * (T.a - 0.5)));
