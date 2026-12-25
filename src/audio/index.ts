@@ -27,6 +27,8 @@ export interface Around {
   foot: Foot | null;
   /** The storm has rolled over one and moved on: it is still, and golden. */
   golden: boolean;
+  /** The nearest vent of the black land: how far (m), on which side, how much it swells and how hard it blows (0 to 1). */
+  vent?: { far: number; side: number; swells: number; blows: number } | null;
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
@@ -72,6 +74,8 @@ interface Rig {
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
   fuse: GainNode; fuseTone: BiquadFilterNode;
+  /** The breath of a vent, and what is heard of it in the ground before. */
+  steam: GainNode; steamTone: BiquadFilterNode; rumble: GainNode;
   samples: Samples; music: Music;
   /** The music's own way out: it is also heard where the desert is quiet. */
   tune: GainNode;
@@ -124,6 +128,7 @@ function build(): Rig {
   const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
   // A raider's lamp before it shoots: a fuse that burns.
   const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
+  const [steam, steamTone] = layer("bandpass", 520, 0.5, 0.8), [rumble] = layer("lowpass", 62, 2.2, 0.35);
   const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
   for (let side = 0; side < 2; side++) {
     const d = echo.getChannelData(side); let soft = 0;
@@ -131,7 +136,7 @@ function build(): Rig {
     for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
   }
   room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
-  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, steam, steamTone, rumble, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
 }
 
 export function createSound(): Sound {
@@ -259,6 +264,9 @@ export function createSound(): Sound {
       to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
       to(r.howlTone.frequency, (260 + 5.2 * v) * tone);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
+      const vent = around.vent, by = vent ? 1 / (1 + (vent.far / 260) ** 1.6) : 0;
+      to(r.steam.gain, vent ? 1.5 * vent.blows * by : 0, 0.12); to(r.steamTone.frequency, 300 + 900 * (vent ? vent.blows * by : 0), 0.2);
+      to(r.rumble.gain, vent ? (2.4 * vent.swells + 1.1 * vent.blows) * by : 0, 0.16);
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }

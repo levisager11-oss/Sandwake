@@ -1,10 +1,11 @@
 // The black land: lava that came to rest in ropes and in rubble, cinder on its cones, ash in its hollows, and cracks in which it
 // still glows, to be seen for kilometres at night. Where the cracks run is worked out as in `crackAt` (world/lands.ts): change both together.
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { BORDERS_GLSL, VENT_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { RIFT, VOLCANO, WIDE } from "../world/lands";
 
-export const BLACK_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
+export const BLACK_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + VENT_GLSL + /* glsl */`
 in float vDeep;
 uniform vec2 uOrigin;
 // The scene's zero point moves on in steps of 1024 m: patterns that come back a whole number of times in that way do not notice.
@@ -81,6 +82,16 @@ void main() {
     glow += vec3(0.62, 0.115, 0.014) * round_ * (0.14 + 0.42 * uNight + 0.25 * max(0.0, 1.0 - uSunLight.g)) * (0.6 + 0.8 * small.z);
     ground = mix(ground, vec3(0.34, 0.27, 0.10), 0.55 * hot * smoothstep(15.0, 6.0, far) * smoothstep(0.52, 0.66, small.y));
     ground *= 1.0 - 0.75 * exp(-pow(far / 5.0, 2.0)) * hot;
+  }
+
+  // A vent: baked white and yellow round a hole that glows when it breathes.
+  if (dist < 5000.0) {
+    float hole = ventFar(at);
+    if (hole < 60.0) {
+      ground = mix(ground, mix(vec3(0.42, 0.40, 0.36), vec3(0.42, 0.33, 0.10), smoothstep(0.42, 0.6, small.y)), 0.75 * (1.0 - smoothstep(9.0, 40.0, hole + (small.z - 0.5) * 34.0)));
+      ground *= 0.25 + 0.75 * smoothstep(5.0, 11.0, hole);
+      glow += vec3(2.4, 0.62, 0.07) * (1.0 - smoothstep(3.0, 8.5, hole)) * (0.5 + 0.5 * sin(uTime * 1.7)) * 0.6;
+    }
   }
 
   vec2 bump = vec2(-uWind.y * g.x + uWind.x * g.y, uWind.x * g.x + uWind.y * g.y);

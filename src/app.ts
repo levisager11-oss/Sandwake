@@ -29,6 +29,7 @@ import { measure, nextFrame } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
+import { createVents } from "./render/vents";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
 import { keeps, load, save } from "./ui/settings";
@@ -67,6 +68,7 @@ import { look, sightFor } from "./walk/eyes";
 import { EYES, walk, type Solid } from "./walk/walker";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
+import { blows, breathOf, swells } from "./world/embers";
 import { BEGINNINGS, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
 
@@ -110,7 +112,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
-  stage.over.add(dust.over, trails.mesh, darts.mesh);
+  const vents = createVents(stage.light);
+  stage.over.add(dust.over, trails.mesh, darts.mesh, vents.mesh);
   /** The sail an aircraft wears, if it has been earned (test builds have them all). */
   const feats = createFeats(settings.feats, (id) => { achieve(id); save(settings); if (id in SPECS) return; const c = sailFor(id); ui.tell(featName(id), c ? T.newSail.replace("*", SPECS[c].name) : featLine(id)); });
   const owns = (id: SailId): boolean => given || feats.has(id), worn = (c: Craft): SailId | null => { const id = settings.sails[c]; return id && owns(id) ? id : null; };
@@ -815,7 +818,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Ash in the air: it thickens and thins slowly, as one flies into it.
     { const want = flying && !f.crashed ? course.run.embers.ash : 0; stage.soot += (want - stage.soot) * (1 - Math.exp(-0.7 * dt)); if (stage.soot < 0.002) stage.soot = 0; }
     if (!stage.still.length) stage.still = [rocks.group, havens.group, places.group];
-    ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42);
+    // (Dark letters on pale sand; but pale ones at night, before the storm, and over black lava.)
+    ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42 && !(around.land === "black" && seen.above < 900));
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
     while (owed >= STEP) { oneStep(); owed -= STEP; }
@@ -865,6 +869,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     body.group.updateMatrixWorld();
     if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);
     dust.update(seen, body.tips, world, stage, seen.t, dt);
+    vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
     showMoor(); showRaid(dt);
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
@@ -876,6 +881,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
     around.haven = calm ? null : course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
+    { const v = vents.nearest, u = v ? breathOf(v.vent, seen.t) : 0, dx = v ? v.vent.x - seen.x : 0, dz = v ? v.vent.z - seen.z : 0; around.vent = v && v.far < 2600 ? { far: v.far, side: (dx * cs + dz * ss) / Math.max(40, v.far), swells: swells(u), blows: blows(u) } : null; }
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {

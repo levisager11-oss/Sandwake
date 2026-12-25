@@ -3,7 +3,7 @@
 //
 // Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
 // of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
-import { du, dv, hash2, noise, sloped } from "./noise";
+import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
 export const LANDS: readonly Land[] = ["salt", "black", "canyon", "coast"];
@@ -97,6 +97,17 @@ export function crackAt(x: number, z: number): Crack {
   crack.hot = smooth(0.02, 0.20, noise(x / 2700, z / 2700, 452) + 0.30 * smooth(7500, 2800, near));
   return crack;
 }
+/** A hole in the lava that breathes. `up`: how fast its breath rises in the middle (m/s), `top`: how high it carries, `period` and `phase` in seconds. */
+export interface Vent { x: number; z: number; r: number; up: number; top: number; period: number; phase: number }
+/** Side of the squares with one of them at most (m). */
+export const VENTS = 1900;
+export function ventIn(i: number, j: number): Vent | null {
+  if (rand2(i, j, 471) > 0.72) return null;
+  const x = (i + 0.2 + 0.6 * rand2(i, j, 472)) * VENTS, z = (j + 0.2 + 0.6 * rand2(i, j, 473)) * VENTS;
+  // (Well inside the land, and not in the crater.)
+  if (depthOf("black", x, z) < 3200 || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.rim * 2.2) return null;
+  return { x, z, r: 84 + 34 * rand2(i, j, 474), up: 42 + 11 * rand2(i, j, 475), top: 430 + 260 * rand2(i, j, 476), period: 14 + 8 * rand2(i, j, 477), phase: 40 * rand2(i, j, 478) };
+}
 /** Side of the squares with one cinder cone at most (m). */
 const CONES = 3000;
 function black(x: number, z: number): number {
@@ -117,6 +128,9 @@ function black(x: number, z: number): number {
     const edge = VOLCANO.rim * (1 + 0.16 * noise(vx / 300, vz / 300, 428));
     h += rise * gully - 210 * (1 - smooth(edge * 0.35, edge, r));
   }
+  // A vent has thrown up a low ring round its hole.
+  const v = ventIn(Math.floor(x / VENTS), Math.floor(z / VENTS));
+  if (v) { const d = Math.hypot(x - v.x, z - v.z); if (d < 44) h += 7.5 * smooth(44, 10, d) - 15 * smooth(10, 4, d); }
   // Where it still glows the crust has parted, its rims a little raised.
   const c = crackAt(x, z);
   if (c.hot > 0 && c.far < RIFT * 4) h += c.hot * (0.7 * smooth(RIFT * 4, RIFT * 1.3, c.far) - 3.4 * smooth(RIFT * 1.15, RIFT * 0.6, c.far));

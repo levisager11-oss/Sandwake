@@ -1,8 +1,10 @@
 // What is alive in the black land: cracks in which it still glows, vents that breathe in a rhythm of their own, and the ash that
 // the great volcano sends out with the wind. Plain functions of the place and the time.
 import { WIND } from "./dunes";
-import { crackAt, depthOf, VOLCANO } from "./lands";
-import { noise, rand2 } from "./noise";
+import { crackAt, depthOf, VENTS as CELL, ventIn, VOLCANO, type Vent } from "./lands";
+import { noise } from "./noise";
+
+export type { Vent } from "./lands";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -14,16 +16,6 @@ export function heatAt(x: number, z: number, above: number): number {
   return c.hot * smooth(38, 5, c.far) * smooth(32, 6, above);
 }
 
-/** A hole in the lava that breathes. `up`: how fast its breath rises in the middle (m/s), `top`: how high it carries, `period` and `phase` in seconds. */
-export interface Vent { x: number; z: number; r: number; up: number; top: number; period: number; phase: number }
-const CELL = 1900;
-function ventIn(i: number, j: number): Vent | null {
-  if (rand2(i, j, 471) > 0.72) return null;
-  const x = (i + 0.2 + 0.6 * rand2(i, j, 472)) * CELL, z = (j + 0.2 + 0.6 * rand2(i, j, 473)) * CELL;
-  // (Well inside the land, and not in the crater.)
-  if (depthOf("black", x, z) < 3200 || Math.hypot(x - VOLCANO.x, z - VOLCANO.z) < VOLCANO.rim * 2.2) return null;
-  return { x, z, r: 84 + 34 * rand2(i, j, 474), up: 42 + 11 * rand2(i, j, 475), top: 430 + 260 * rand2(i, j, 476), period: 14 + 8 * rand2(i, j, 477), phase: 40 * rand2(i, j, 478) };
-}
 export function ventsNear(x: number, z: number, reach: number): Vent[] {
   const out: Vent[] = [];
   for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++) for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {

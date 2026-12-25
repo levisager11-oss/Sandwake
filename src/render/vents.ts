@@ -1,0 +1,111 @@
+// The breath of the vents in the black land, as one sees it from kilometres away: thin steam all the time, a swelling at the foot
+// before it bursts, and then a white and grey tower that goes up, leans with the wind and falls apart. One draw for the nearest few.
+// (Each puff knows by itself where it is: only where a vent is in its breath comes from outside, from the very rule one flies by.)
+import { AddEquation, BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector2, Vector4 } from "three";
+import { height, WIND } from "../world/dunes";
+import { breathOf, ventsNear, type Vent } from "../world/embers";
+import type { Light } from "./api";
+import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
+
+/** Vents at once, puffs for each, and from how far they are seen (m). */
+const MANY = 6, PUFFS = 88, SEEN = 7500;
+
+export interface Vents {
+  mesh: Mesh;
+  /** The nearest one and how far it is, or null. */
+  nearest: { vent: Vent; far: number } | null;
+  update(x: number, z: number, origin: { x: number; z: number }, t: number, dim: { sun: number; sky: number }): void;
+  dispose(): void;
+}
+
+export function createVents(light: Light): Vents {
+  const geometry = new InstancedBufferGeometry(), seeds = new Float32Array(MANY * PUFFS * 4);
+  let dice = 7;
+  const roll = (): number => (dice = (dice * 48271) % 2147483647) / 2147483647;
+  for (let i = 0; i < MANY * PUFFS; i++) seeds.set([roll(), roll(), roll(), Math.floor(i / PUFFS)], i * 4);
+  geometry.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
+  geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 4));
+  const at = Array.from({ length: MANY }, () => new Vector4(0, 0, 0, 1)), breath = Array.from({ length: MANY }, () => new Vector4());
+  const material = new ShaderMaterial({
+    transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
+    uniforms: { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uVentAt: { value: at }, uBreath: { value: breath }, uDrift: { value: new Vector2(WIND.x, WIND.z) } },
+    vertexShader: /* glsl */`
+      attribute vec4 aSeed;
+      uniform vec4 uVentAt[${MANY}]; // its hole in the scene, and how wide its breath is
+      uniform vec4 uBreath[${MANY}]; // where it is in its breath (0 to 1), how long one takes (s), how fast it rises (m/s), how much of it is shown
+      uniform vec2 uDrift; uniform vec3 uSunDir;
+      varying vec2 vAt; varying float vA, vFar, vSeed, vUp, vHot; varying vec3 vEye, vSun;
+      ${BEFORE_GLSL}
+      void main() {
+        int i = int(aSeed.w + 0.5);
+        vec4 at = uVentAt[i], b = uBreath[i];
+        // A few come all the time and only drift away; the others go up with the burst, one after the other.
+        bool idle = aSeed.x < 0.16;
+        float launch = idle ? aSeed.y : 0.155 + 0.40 * pow(aSeed.y, 1.3), age = b.x - launch;
+        if (age < 0.0) age += 1.0;
+        age *= b.y;
+        float life = idle ? 6.0 : 6.5 + 5.0 * aSeed.z, k = age / life, rise = b.z * (idle ? 0.13 : 0.72 + 0.6 * aSeed.x);
+        float y = rise * (1.0 - exp(-0.17 * age)) / 0.17 + 2.0;
+        float round_ = 6.2832 * fract(aSeed.x * 91.7) + 0.35 * age, wide = at.w * (idle ? 0.10 : 0.08 + 0.26 * aSeed.z) * (0.22 + y / 170.0);
+        vec3 p = at.xyz + vec3(cos(round_) * wide, y, sin(round_) * wide);
+        p.xz += uDrift * (5.0 * age * smoothstep(0.0, 4.0, age) + 0.05 * y);
+        float size = mix(idle ? 4.0 : 9.0, idle ? 20.0 : 82.0, sqrt(min(1.0, k * 1.15))) * (0.7 + 0.6 * aSeed.z);
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        float turn = aSeed.y * 6.2832 + age * (aSeed.z - 0.5) * 0.35, c = cos(turn), s = sin(turn);
+        mv.xy += mat2(c, s, -s, c) * position.xy * size;
+        vAt = position.xy; vSeed = aSeed.x; vFar = -mv.z; vEye = normalize(cameraPosition - p);
+        vSun = vec3(mat2(c, -s, s, c) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z);
+        vUp = y; vHot = idle ? 0.3 : exp(-y / 34.0);
+        vA = k >= 1.0 ? 0.0 : (idle ? 0.15 : 0.46) * smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.30, 1.0, k)) * b.w * unveiled(p) * smoothstep(3.0, 40.0, vFar);
+        gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim;
+      varying vec2 vAt; varying float vA, vFar, vSeed, vUp, vHot; varying vec3 vEye, vSun;
+      ${OVER_GLSL}
+      float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vSeed * 57.0) * 4371.5); }
+      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main() {
+        float r = length(vAt), cloud = n(vAt * 2.3 + vSeed * 9.0) * 0.6 + n(vAt * 5.1 - vSeed * 5.0) * 0.4;
+        float a = smoothstep(1.0, 0.25, r + (cloud - 0.5) * 0.95) * smoothstep(1.0, 0.75, r) * vA * free(vFar, 9.0);
+        if (a < 0.004) discard;
+        // White where the sun meets it, grey on the other side, dark with ash at the foot; and lit from below by what glows there.
+        vec3 round_ = vec3(vAt, sqrt(max(0.0, 1.0 - min(1.0, r * r))));
+        float side = clamp(0.5 + 0.55 * dot(normalize(round_ + 0.001), vSun) + 0.5 * (cloud - 0.5), 0.05, 1.3), ahead = max(dot(-vEye, uSunDir), 0.0);
+        vec3 tint = mix(vec3(0.42, 0.39, 0.37), vec3(0.93, 0.93, 0.92), smoothstep(6.0, 90.0, vUp + 60.0 * (cloud - 0.5)));
+        vec3 light = tint * (uSun * uDim.x * (0.10 + 0.34 * side + 0.45 * pow(ahead, 6.0)) + uSky * uDim.y * (0.36 + 0.14 * vAt.y)) + vec3(1.7, 0.42, 0.05) * vHot * (0.35 + 0.65 * cloud);
+        gl_FragColor = vec4(film(light) * a, a);
+      }`,
+  });
+  const mesh = new Mesh(geometry, material), slots: { of: Vent | null; y: number; on: number }[] = Array.from({ length: MANY }, () => ({ of: null, y: 0, on: 0 }));
+  mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; geometry.instanceCount = MANY * PUFFS;
+  let looked = Infinity, last = 0, wanted: Vent[] = [];
+  const vents: Vents = {
+    mesh, nearest: null,
+    update(x, z, origin, t, dim) {
+      const dt = Math.min(0.1, Math.max(0, t - last)); last = t;
+      if (Math.abs(t - looked) > 0.5) {
+        looked = t;
+        wanted = ventsNear(x, z, SEEN).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, MANY);
+        // Each keeps its place while it is shown.
+        for (const s of slots) if (s.of && !wanted.includes(s.of) && !wanted.some((w) => w.x === s.of!.x && w.z === s.of!.z)) { if (s.on <= 0.02) s.of = null; }
+        for (const w of wanted) if (!slots.some((s) => s.of && s.of.x === w.x && s.of.z === w.z)) { const s = slots.find((q) => !q.of); if (s) { s.of = w; s.y = height(w.x, w.z) + 14; s.on = 0; } }
+      }
+      const first = wanted[0];
+      vents.nearest = first ? { vent: first, far: Math.hypot(first.x - x, first.z - z) } : null;
+      let any = false;
+      slots.forEach((s, i) => {
+        if (!s.of) { breath[i].w = 0; return; }
+        const there = wanted.some((w) => w.x === s.of!.x && w.z === s.of!.z), far = Math.hypot(s.of.x - x, s.of.z - z);
+        s.on = Math.min(1, Math.max(0, s.on + (there ? dt : -dt) / 1.5));
+        at[i].set(s.of.x - origin.x, s.y, s.of.z - origin.z, s.of.r);
+        breath[i].set(breathOf(s.of, t), s.of.period, s.of.up, s.on * Math.min(1, Math.max(0, (SEEN - far) / 1500)));
+        any ||= breath[i].w > 0.004;
+      });
+      mesh.visible = any;
+      (material.uniforms.uDim.value as Vector2).set(dim.sun, dim.sky);
+    },
+    dispose() { geometry.dispose(); material.dispose(); },
+  };
+  return vents;
+}

@@ -1,6 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
-import { FLOOR, LANDS, RIFT, SALT, SEA, VOLCANO, WIDE, type Land } from "../world/lands";
+import { FLOOR, LANDS, RIFT, SALT, SEA, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
 export const BORDERS_GLSL = /* glsl */`
@@ -12,9 +12,21 @@ vec4 depths(vec2 w) {
 }
 `;
 
+/** How far the nearest vent of the black land is (m), as in `ventIn`; 1000 if there is none in this square. Needs `hash2` and `depths`. */
+export const VENT_GLSL = /* glsl */`
+float rand(ivec2 c, uint seed) { return float(hash2(c.x, c.y, seed)) / 4294967296.0; }
+float ventFar(vec2 w) {
+  ivec2 c = ivec2(floor(w / ${VENTS.toFixed(1)}));
+  if (rand(c, 471u) > 0.72) return 1000.0;
+  vec2 v = (vec2(c) + 0.2 + 0.6 * vec2(rand(c, 472u), rand(c, 473u))) * ${VENTS.toFixed(1)};
+  float far = length(w - v);
+  return far > 60.0 || depths(v).y < 3200.0 || length(v - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)})) < ${(VOLCANO.rim * 2.2).toFixed(1)} ? 1000.0 : far;
+}
+`;
+
 const HEIGHTS: Record<Land, string> = {
   salt: /* glsl */`float other(vec2 w) { return ${SALT.toFixed(1)}; }`,
-  black: /* glsl */`
+  black: VENT_GLSL + /* glsl */`
 float cone(float h, float r, float reach, float top, float hole) {
   float side = r > hole ? top * (1.0 - r / reach) : top * (1.0 - hole / reach) - (hole - r) * 0.55;
   return h + (side < 10.0 ? side * side / 20.0 : side - 5.0);
@@ -38,6 +50,8 @@ float other(vec2 w) {
     float edge = ${VOLCANO.rim.toFixed(1)} * (1.0 + 0.16 * noise(v / 300.0, 428u));
     h += rise * gully - 210.0 * (1.0 - smoothstep(edge * 0.35, edge, r));
   }
+  float d = ventFar(w);
+  if (d < 44.0) h += 7.5 * (1.0 - smoothstep(10.0, 44.0, d)) - 15.0 * (1.0 - smoothstep(4.0, 10.0, d));
   vec2 a = w + 13.0 * vec2(noise(w / 71.0, 453u), noise(w / 71.0, 454u));
   vec3 c = sloped(a / 820.0, 451u);
   float far = abs(c.x) * 820.0 / (length(c.yz) + 0.25), hot = smoothstep(0.02, 0.20, noise(w / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, r)));
