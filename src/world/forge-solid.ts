@@ -76,7 +76,7 @@ export function legsOf(v: Way, w: Works): [P3, P3][][] {
   const dx = v.b[0] - v.a[0], dz = v.b[2] - v.a[2], run = Math.hypot(dx, dz), n = Math.max(1, Math.round(run / 7.5)), out: [P3, P3][][] = [];
   for (let i = 0; i <= n; i++) {
     const t = Math.min(0.97, Math.max(0.03, i / n)), x = v.a[0] + dx * t, z = v.a[2] + dz * t, y = v.a[1] + (v.b[1] - v.a[1]) * t - 0.3, pair: [P3, P3][] = [];
-    for (const e of [-1, 1]) { const sx = -dz / run * e, sz = dx / run * e, half = v.wide / 2 - 0.15, low = ground(w, x + sx * half, z + sz * half, y); if (y - low < 0.6) continue; const spread = half + (y - low) * 0.05; pair.push([[x + sx * spread, low - 0.4, z + sz * spread], [x + sx * half, y, z + sz * half]]); }
+    for (const e of [-1, 1]) { const sx = -dz / run * e, sz = dx / run * e, half = v.wide / 2 - 0.15, px = x + sx * half, pz = z + sz * half, low = Math.min(ground(w, px, pz, y), ground(w, px + 1.6, pz, y), ground(w, px - 1.6, pz, y), ground(w, px, pz + 1.6, y), ground(w, px, pz - 1.6, y)); if (y - low < 0.6) continue; const spread = half + (y - low) * 0.05; pair.push([[x + sx * spread, low - 0.4, z + sz * spread], [x + sx * half, y, z + sz * half]]); }
     if (pair.length === 2) out.push(pair);
   }
   return out;

@@ -4,6 +4,12 @@ import { noise, rand2 } from "../../world/noise";
 
 /** What things are made of. The shader knows them by these numbers. */
 export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15, BOARD = 16, CRUST = 17;
+/** For the iron works: the paved top of a table, what glows by itself, what goes round a level axle, what goes up and down with a beat, and lava. */
+export const PAVED = 18, HOT = 19, WHEEL = 20, BEAT = 21, LAVA = 22;
+/** What lies there as lava does (instead of a dye): an old flow, a young one, slag, ore, coal. */
+export const OLD = 0, YOUNG = 1, SLAG = 2, ORE = 3, COAL = 4;
+/** What burns (instead of a dye): the fire in a hearth, iron that runs or slag, and light behind a slit. */
+export const FIRE = 0, RUNNING = 1, STEADY = 2;
 /** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
  * boards, reed, sheets of iron, and boards black with tar. */
 export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13;
@@ -59,7 +65,9 @@ export class Kit {
   /** Places where birds like to sit, and where they circle when they have been startled. */
   readonly perches: Perch[] = []; readonly circle = { x: 0, y: 24, z: 40, r: 30 };
   /** Threads of smoke: where each rises, how strong. */
-  readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean }[] = [];
+  readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean; /** From a great chimney: so wide where it begins (m). */ great?: number }[] = [];
+  /** Flames over a furnace: how high. And sparks: how far they fly. */
+  readonly flames: { x: number; y: number; z: number; high: number }[] = []; readonly sparks: { x: number; y: number; z: number; far: number; many: number }[] = [];
   /** Sand that trickles over edges: from, how wide, how deep it falls. */
   readonly falls: { x: number; y: number; z: number; wide: number; deep: number }[] = [];
   /** Where the rock has been cut away (across, up), and where something stands on the sand (across, up, out). */
@@ -77,8 +85,8 @@ export class Kit {
   constructor(readonly seed: number) {}
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = null;
-    this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
+    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
+    this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.flames.length = this.sparks.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */
   roll(): number { return this.beside ? rand2(this.other++, this.seed, 887) : rand2(this.at++, this.seed, 881); }
@@ -90,6 +98,10 @@ export class Kit {
   hoist: { low: number; high: number; way: number; phase: number } | null = null;
   /** What is built now goes round an upright axle at x, z, so many radians a second. (It throws no shadow: that would jump.) */
   spin: { x: number; z: number; speed: number; phase: number } | null = null;
+  /** What is built now goes round a level axle through this place that points to (sin turn, cos turn), so many radians a second. */
+  wheel: { x: number; y: number; z: number; turn: number; speed: number } | null = null;
+  /** What is built now goes up by `way` metres and down again, `speed` times a second; `share`: how much of that each place does. */
+  beat: { share: (x: number, y: number, z: number) => number; way: number; speed: number; phase: number } | null = null;
   /** Dice for what does not matter: how often it is asked hangs on how finely things are made. */
   shake(): number { return rand2(this.shaken++, this.seed, 883); }
   between(a: number, b: number): number { return a + (b - a) * this.roll(); }
@@ -111,6 +123,10 @@ export class Kit {
     if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
     const round = this.spin;
     if (round) { this.on[q] = round.x; this.on[q + 1] = round.z; this.on[q + 2] = round.speed; this.on[q + 3] = round.phase; this.how[q] = TURN; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff + 32 * Math.min(7, this.dye); }
+    const wheel = this.wheel, beat = wheel ? null : this.beat;
+    if (wheel) { this.on[q] = Math.cos(wheel.turn) * wheel.x - Math.sin(wheel.turn) * wheel.z; this.on[q + 1] = wheel.y; this.on[q + 2] = wheel.speed; this.on[q + 3] = wheel.turn; }
+    if (beat) { this.on[q] = beat.share(x, y, z); this.on[q + 1] = beat.way; this.on[q + 2] = beat.speed; this.on[q + 3] = beat.phase; }
+    if (wheel || beat) { this.how[q] = wheel ? WHEEL : BEAT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff + 32 * Math.min(7, this.dye); }
     this.points = n + 1;
     return n;
   }
@@ -234,7 +250,7 @@ export class Kit {
     for (let n = 0; n < this.points; n++) {
       if ((n & 255) === 255) yield;
       const q = n * 4, o = n * 3, stuff = how[q];
-      if (stuff === ROOM || stuff === LAMP || stuff === DEEP) continue;
+      if (stuff === ROOM || stuff === LAMP || stuff === DEEP || stuff === HOT) continue;
       const x = places[o], y = places[o + 1], z = places[o + 2], soft = stuff === ROPE || stuff === CLOTH ? 1 : 0;
       let sum = 0;
       for (const l of this.lamps) {

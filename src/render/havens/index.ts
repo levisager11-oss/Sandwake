@@ -78,7 +78,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const skins: Skins | null = options.skins ? null : createSkins();
   const eye = { value: new Vector3() }, uTime = { value: 0 }, uLevel = { value: level as number }, uLit = { value: new Vector4(1, 0.55, 0.22, 1) };
   const caster = casterMaterial({ uAt: { value: new Vector4() }, uTurn: { value: new Vector4() }, uTime, uEye: eye });
-  const guest = { value: new Vector4() }, greet = { value: new Vector3(0, -1, -1) }, flown = { value: -1 }, here: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uLit: { value: new Vector4() }, uCold: { value: 0 }, uGuest: guest, uGreet: greet, uFlock: flown, uCrowd: { value: 1 } };
+  const guest = { value: new Vector4() }, greet = { value: new Vector3(0, -1, -1) }, flown = { value: -1 }, here: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uLit: { value: new Vector4() }, uCold: { value: 0 }, uAsh: { value: 0 }, uGuest: guest, uGreet: greet, uFlock: flown, uCrowd: { value: 1 } };
   // (The shadow's own numbers are known only after it is made, and it needs to know who throws it.)
   const crowdCast: Record<string, IUniform> = { uCastX: { value: null }, uCastY: { value: null }, uCastZ: { value: null } };
   const people = createPeople({ ...uniforms, uEye: eye, uTime, uSkins: { value: options.skins ?? skins!.texture }, uCast: { value: null }, uCastSize: { value: [1, 0] }, uDune: { value: -1e4 }, ...crowdCast }, here);
@@ -89,7 +89,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
 
   const slot = (): Slot => {
-    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() } };
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 } };
     const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
     add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
@@ -129,7 +129,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     const c = Math.cos(site.face), q = Math.sin(site.face);
     (s.own.uTurn.value as Vector4).set(c, q, c * WIND.x + q * WIND.z, c * WIND.z - q * WIND.x);
     s.own.uCold.value = h.temper === "cold" ? 1 : 0;
-    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0);
+    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0); s.own.uAsh.value = site.forge ? 1 : 0;
   }
 
   let known: Haven | null = null, left: Haven | null = null;
@@ -176,7 +176,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     for (const s of slots) {
       if (!s.solid.visible || !s.site || !s.there) continue;
       // From the wall to past the table, with the smoke that stands over it.
-      const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + 95;
+      const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 330 : 95); // (the smoke of a great chimney drifts far)
       if (frustum.intersectsSphere(ball)) continue;
       s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
       if (s === host) people.show(false);
@@ -235,7 +235,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         landed = on ? Math.max(0, landed) + dt : -1;
         // Whoever has run to the table stays there until it is far away again.
         met = !close ? -1 : on || met >= 0 ? Math.max(0, met) + dt : -1;
-        here.uAt.value = s.own.uAt.value; here.uTurn.value = s.own.uTurn.value; here.uLit.value = s.own.uLit.value; here.uCold.value = s.own.uCold.value;
+        here.uAt.value = s.own.uAt.value; here.uTurn.value = s.own.uTurn.value; here.uLit.value = s.own.uLit.value; here.uCold.value = s.own.uCold.value; here.uAsh.value = s.own.uAsh.value;
         guest.value.set(c * dx + q * dz, (y ?? site.y + site.deck + 6) - site.y + 1.5, c * dz - q * dx, close ? 1 : 0);
         greet.value.set(since, landed, met);
         here.uCrowd.value = 1 - smooth(0.68 * CROWDED, 0.98 * CROWDED, s.far);
