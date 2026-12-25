@@ -54,7 +54,7 @@ export function createVents(light: Light): Vents {
           vSun = vec3(mat2(c, -s, s, c) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z);
           // (Thin where one is in it, and far off it fades into the air like the mountain under it.)
           vA = 0.40 * smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.35, 1.0, k)) * b.w * unveiled(p) * smoothstep(250.0, 1500.0, vFar) * exp(-vFar / 14000.0);
-          gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+          gl_Position = vA < 0.008 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
           return;
         }
         // A few come all the time and only drift away; the others go up with the burst, one after the other.
@@ -75,18 +75,22 @@ export function createVents(light: Light): Vents {
         vSun = vec3(mat2(c, -s, s, c) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z);
         vUp = y; vHot = idle ? 0.3 : exp(-y / 34.0);
         vA = k >= 1.0 ? 0.0 : (idle ? 0.15 : 0.46) * smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.30, 1.0, k)) * b.w * unveiled(p) * smoothstep(3.0, 40.0, vFar);
-        gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+        gl_Position = vA < 0.008 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim;
       varying vec2 vAt; varying float vA, vFar, vSeed, vUp, vHot; varying vec3 vEye, vSun;
       ${OVER_GLSL}
-      float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vSeed * 57.0) * 4371.5); }
-      float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      uniform sampler2D uTorn;
       void main() {
-        float r = length(vAt), cloud = n(vAt * 2.3 + vSeed * 9.0) * 0.6 + n(vAt * 5.1 - vSeed * 5.0) * 0.4;
-        float a = smoothstep(1.0, 0.25, r + (cloud - 0.5) * 0.95) * smoothstep(1.0, 0.75, r) * vA * free(vFar, 9.0);
+        // (Many of them lie over each other, each as large as the picture may be: so one look at a ready pattern each, and none where there is nothing of them.)
+        float r = length(vAt);
+        if (r > 0.99) discard;
+        vec4 torn = texture2D(uTorn, vAt * 0.17 + vSeed * vec2(9.1, 5.3));
+        float cloud = clamp(0.5 + 1.5 * (torn.y * 0.6 + torn.z * 0.4 - 0.5), 0.0, 1.0);
+        float a = smoothstep(1.0, 0.25, r + (cloud - 0.5) * 0.95) * smoothstep(1.0, 0.75, r) * vA;
         if (a < 0.004) discard;
+        a *= free(vFar, 9.0);
         // White where the sun meets it, grey on the other side, dark with ash at the foot; and lit from below by what glows there.
         vec3 round_ = vec3(vAt, sqrt(max(0.0, 1.0 - min(1.0, r * r))));
         float side = clamp(0.5 + 0.55 * dot(normalize(round_ + 0.001), vSun) + 0.5 * (cloud - 0.5), 0.05, 1.3), ahead = max(dot(-vEye, uSunDir), 0.0);

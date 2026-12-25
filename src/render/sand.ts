@@ -304,7 +304,9 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       uniforms.uOrigin.value = [origin.x, origin.z];
       // Dunes are only looked for in the mirror where there are any near by.
-      saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - depthOf("salt", ex, ez)) / 2500));
+      const deep = depthOf("salt", ex, ez);
+      saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - deep) / 2500));
+      saltUniforms.uDeep.value = [deep, (depthOf("salt", ex + 1500, ez) - depthOf("salt", ex - 1500, ez)) / 3000, (depthOf("salt", ex, ez + 1500) - depthOf("salt", ex, ez - 1500)) / 3000];
       void covers.near(ex, ez);
       const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
       own.begin(); covers.begin();

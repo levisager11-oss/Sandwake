@@ -2,7 +2,7 @@
 // while one is still far away from where they are needed.
 import { AddEquation, CustomBlending, DynamicDrawUsage, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SrcAlphaFactor, type BufferGeometry, type IUniform, type Object3D } from "three";
 import { landFragment } from "./land.glsl";
-import { depthOf, HOME, LANDS, STEEPEST, WIDE, type Land } from "../world/lands";
+import { depthOf, HOME, LANDS, leastDepth, STEEPEST, WIDE, type Land } from "../world/lands";
 
 /** Pieces of the net that are drawn with one material. */
 export interface Pieces { mesh: Mesh; count: number; add(bx: number, bz: number, ring: number): void; begin(): void; end(): void; shape(block: BufferGeometry): void; dispose(): void }
@@ -84,8 +84,8 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
       for (const c of covers) {
         const depth = depthOf(c.land, mx, mz);
         if (depth + reach <= 0 || c.state !== "ready") continue;
-        // (A little farther in than its border: what is kept with the ground is read between its points.)
-        if (depth - reach > WIDE + 0.25 * wide) { c.whole.add(bx, bz, ring); dunes = false; } else c.edge.add(bx, bz, ring);
+        // As many as can be are drawn without the border: they cost half. (A little farther in than that: what is kept with the ground is read between its points.)
+        if (depth > WIDE && leastDepth(c.land, x, z, wide) > WIDE + 0.15 * wide) { c.whole.add(bx, bz, ring); dunes = false; } else c.edge.add(bx, bz, ring);
       }
       return dunes;
     },

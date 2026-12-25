@@ -11,7 +11,7 @@ import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
 import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
-import { createOver } from "./over";
+import { createOver, overUniforms } from "./over";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createScatter } from "./scatter";
@@ -179,6 +179,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
+  overUniforms.uTorn.value = detail.veil;
   // Over the salt one's own aircraft is seen once more, upside down.
   const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
   saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;

@@ -31,6 +31,10 @@ const swayed = (land: Land): number => land === "salt" ? between(-X, Z) : land =
 
 /** How far inside a land a place lies (m), less than 0 outside. (Roughly: along a border that wanders.) */
 export function depthOf(land: Land, x: number, z: number): number { sway(x, z); return swayed(land); }
+/** How far inside a land a whole square lies at least (its corner with the least x and z, and its side). Never too much, and hardly ever more
+ * than a few per cent of its side too little. (A land bulges outwards everywhere, so its corners tell, but for the wandering of its border.) */
+export const leastDepth = (land: Land, x: number, z: number, wide: number): number =>
+  Math.min(depthOf(land, x, z), depthOf(land, x + wide, z), depthOf(land, x, z + wide), depthOf(land, x + wide, z + wide)) - Math.min(2.5e-5 * wide * wide, 0.6 * wide);
 
 /** What there is besides dunes at a place: one land, how much of it (0 to 1), and how far inside its border (m). */
 export interface Here { land: Land | null; share: number; depth: number }
