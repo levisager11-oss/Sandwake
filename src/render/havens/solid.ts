@@ -90,7 +90,7 @@ void shape(out vec3 p, out vec3 n, vec3 eye) {
 /** Far away the net of the ground knows nothing of the shelf in a gorge any more, and its wall runs right through a village there. So all of the
  * village is drawn this much nearer to the eye, its lamps and its smoke as well (soft.ts), more and more between these distances (m). Once the shelf holds
  * from afar this can be 0. */
-const AHEAD = { by: 34, from: 750, to: 1150 } as const;
+const AHEAD = { by: 34, from: 2300, to: 2900 } as const;
 export const AHEAD_GLSL = /* glsl */`
 uniform float uGorge; // 1: it hangs between the red walls of a gorge
 float ahead(vec3 p, vec3 eye) { return uGorge > 0.5 ? ${AHEAD.by.toFixed(1)} * smoothstep(${AHEAD.from.toFixed(1)}, ${AHEAD.to.toFixed(1)}, distance(p, eye)) : 0.0; }
