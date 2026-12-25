@@ -1,8 +1,13 @@
 // The havens: where they are, what they are called, and what they are like. Always the same, like the
 // rocks they lean on. Those in the dunes are cut into a cliff, those in the salt stand on stilts in the water, those of the
-// coast round a lighthouse.
+// coast round a lighthouse, and those of the canyon hang on the walls of its gorges.
 import { FAR, onCoast, outsideOf } from "./coast-spots";
 import { height } from "./dunes";
+import type { Hanging } from "./hanging";
+import { measure } from "./hanging-lie";
+import { hangOut } from "./hanging-plans";
+import { hangingSolid } from "./hanging-solid";
+import { FAR as HUNG, INSIDE as DEEP, inGorge } from "./hanging-spots";
 import { crustAt, depthOf, HOME, landAt, SALT, SEA, type Land } from "./lands";
 import type { Lighthouse } from "./lighthouse";
 import { layLight, meanUnder } from "./lighthouse-plans";
@@ -66,7 +71,7 @@ function* besideWall(is: Island): Generator<undefined, { x: number; z: number; w
 }
 
 /** So far inside the salt a haven stands at least (m), and where that border has only just been crossed there is always one. */
-const INSIDE = 2500, FIRSTS = 9000, NEWCOMERS = 5500;
+const INSIDE = 2500, FIRSTS = 9000, NEWCOMERS = 5500, GATEWAY = 7000;
 /** Water all round, far from any shore, and nothing in the air: a place for stilts. */
 function* inSalt(i: number, j: number): Generator<undefined, { x: number; z: number; wall: number } | null> {
   for (let k = 0; k < 70; k++) {
@@ -86,8 +91,13 @@ function* inSalt(i: number, j: number): Generator<undefined, { x: number; z: num
 /** In small steps, so that it can be done in flight without a hitch. */
 function* build(i: number, j: number): Generator<undefined, Haven | null> {
   const salty = i < -3 && landAt((i + 0.14) * NET, (j + 0.5) * NET).land === "salt";
-  if (rand2(i, j, 101) > 0.9 && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
+  if (rand2(i, j, 101) > 0.9 && !(j < -3 && depthOf("canyon", (i + 0.5) * NET, (j + 0.5) * NET) > 0) && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
   const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
+  // In the canyon every haven hangs in a gorge. (The first ones one comes to are always lived in.)
+  if (j < -3 && depthOf("canyon", mx, (j + 0.16) * NET) > DEEP) {
+    const s = yield* inGorge(i, j, NET);
+    if (s) return yield* grown(named(i, j, s, "canyon", { ...deck(s.x, s.z, s.wall), foot: s.top - 1, top: s.top }, rand2(i, j, 116) * (depthOf("canyon", s.x, s.z) < GATEWAY ? 0.42 : 1)));
+  }
   // The rocks of the middle of the square, in an order of their own.
   const rocks: Island[] = [], n = Math.floor(NET * 0.36 / ROCKS);
   for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) { yield; const is = islandIn(Math.floor(mx / ROCKS) + a, Math.floor(mz / ROCKS) + b); if (is?.kind === "cliff") rocks.push(is); }
@@ -123,17 +133,18 @@ function quay(i: number, j: number, s: { x: number; z: number; wall: number }): 
   return { ...deck(s.x, s.z, s.wall), foot: own - 1, top: Math.round(top * 10) / 10 };
 }
 /** The ground in the space of a haven whose table stands at a place (heights over the sea). */
-const rockAt = (x0: number, z0: number, wall: number): Lighthouse["lie"] => {
-  const s = Math.sin(wall), c = Math.cos(wall), X = (x: number, z: number): number => x0 + s * (FAR - z) + c * x, Z = (x: number, z: number): number => z0 - c * (FAR - z) + s * x;
+const rockAt = (x0: number, z0: number, wall: number, far = FAR): Lighthouse["lie"] => {
+  const s = Math.sin(wall), c = Math.cos(wall), X = (x: number, z: number): number => x0 + s * (far - z) + c * x, Z = (x: number, z: number): number => z0 - c * (far - z) + s * x;
   return { ground: (x, z) => height(X(x, z), Z(x, z)), out: () => 0 };
 };
 
 /** What has been built in a haven that is not cut into rock: its plan, and what of it one can run into. One line for each land; what
  * takes long (it has to ask for the ground a thousand times) goes in small steps, and is done when the haven is found (`grown`). */
-interface Own { salt?: Village; coast?: Lighthouse; far: number; solid: Solid }
+interface Own { salt?: Village; coast?: Lighthouse; canyon?: Hanging; far: number; solid: Solid }
 const OWN: Partial<Record<Land, (h: Haven) => Generator<undefined, Own>>> = {
   *salt(h) { const salt = layOut(h.i, h.j, h.temper); return { salt, far: salt.far, solid: solidOf(salt) }; },
   *coast(h) { const coast = yield* layLight(h.i, h.j, h.temper, lieOf(h), FAR, h.table.top - SEA, !!h.sea); return { coast, far: coast.far, solid: lightSolid(coast) }; },
+  *canyon(h) { const { ground } = rockAt(h.x, h.z, h.wall, HUNG), lie = yield* measure((x, z) => ground(x, z) - h.table.top, HUNG), canyon = yield* hangOut(h.i, h.j, h.temper, lie, HUNG); return { canyon, far: canyon.far, solid: hangingSolid(canyon) }; },
 };
 const built = new WeakMap<Haven, Own>();
 function* grown(h: Haven): Generator<undefined, Haven> { built.set(h, yield* OWN[h.land!]!(h)); return h; }
@@ -147,9 +158,10 @@ function lieOf(h: Haven): Lighthouse["lie"] {
   const s = Math.sin(h.wall), c = Math.cos(h.wall), rock = rockAt(h.x, h.z, h.wall), out = outsideOf(h.x, h.z, !!h.sea);
   return { ground: (x, z) => rock.ground(x, z) - h.table.top, out: (x, z) => out(h.x + s * (FAR - z) + c * x, h.z - c * (FAR - z) + s * x) };
 }
-/** The village of a haven in the salt, and that of one in the coast; null for others. */
+/** The village of a haven in the salt, that of one in the coast, and that of one in the canyon; null for others. */
 export const villageOf = (h: Haven): Village | null => ownOf(h)?.salt ?? null;
 export const lighthouseOf = (h: Haven): Lighthouse | null => ownOf(h)?.coast ?? null;
+export const hangingOf = (h: Haven): Hanging | null => ownOf(h)?.canyon ?? null;
 /** What a haven of its own kind puts in one's way, if that is nearer than what `out` tells already. Costs next to nothing
  * elsewhere, and knows only of havens that have been worked out: those are all one can get to. */
 export function nearStilts(x: number, y: number, z: number, out: Near): Near {
@@ -166,12 +178,13 @@ export function nearStilts(x: number, y: number, z: number, out: Near): Near {
 }
 /** Nothing of a haven lies farther from its table (m). */
 const ASKED = 420;
-/** How still the air is round a quay on the cliffs, 0 to 1: the wind from the sea goes through under its arches, and does not throw up whoever wants to land.
+/** How still the air is round a quay on the cliffs, 0 to 1: the wind from the sea goes through under its arches, and does not throw up whoever wants to land. In a gorge as
+ * well: where one hangs the wind has gone down to the river.
  * As cheap as `nearStilts`, and it knows of the same havens. */
 export function stillAt(x: number, y: number, z: number): number {
   let most = 0;
   for (let a = Math.floor((x - STILL) / NET); a <= Math.floor((x + STILL) / NET); a++) for (let b = Math.floor((z - STILL) / NET); b <= Math.floor((z + STILL) / NET); b++) {
-    const h = kept.get(a + "," + b); if (h?.land !== "coast") continue;
+    const h = kept.get(a + "," + b); if (h?.land !== "coast" && h?.land !== "canyon") continue;
     const far = (STILL - Math.hypot(x - h.x, z - h.z)) / 170, high = (h.table.top + 190 - y) / 90; if (far > 0 && high > 0) most = Math.max(most, Math.min(1, far) * Math.min(1, high));
   }
   return most * most * (3 - 2 * most);

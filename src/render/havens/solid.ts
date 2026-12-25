@@ -23,7 +23,7 @@ vec3 nearer(vec3 p, vec3 eye, float more) { float d = distance(p, eye); return p
 /** Whether the sun or the moon reaches a place past the haven itself, its rock and the dunes. */
 export const CAST_GLSL = /* glsl */`
 uniform highp sampler2D uCast; uniform vec4 uCastX, uCastY, uCastZ; uniform vec2 uCastSize; // texels along a side, how much of the shadows is seen
-uniform float uDune;
+uniform float uDune, uBeyond; // up to these heights the dunes shade the haven, and the ground whatever of it lies beyond the picture of the shadows
 vec2 castAt(vec2 at, float d, float thin) {
   ivec2 i = ivec2(floor(at)); vec2 f = at - vec2(i);
   vec4 r = vec4(texelFetch(uCast, i, 0).r, texelFetch(uCast, i + ivec2(1, 0), 0).r, texelFetch(uCast, i + ivec2(0, 1), 0).r, texelFetch(uCast, i + ivec2(1, 1), 0).r);
@@ -35,7 +35,7 @@ vec2 sunPast(vec3 p, vec3 n, float soft) {
   if (uCastSize.y <= 0.0) return vec2(1.0);
   vec4 q = vec4(p + n * 0.16, 1.0);
   vec2 at = vec2(dot(q, uCastX), dot(q, uCastY));
-  if (max(abs(at.x), abs(at.y)) > 0.985) return vec2(1.0);
+  if (max(abs(at.x), abs(at.y)) > 0.985) return vec2(1.0, smoothstep(-9.0, 9.0, p.y - uBeyond));
   float d = dot(q, uCastZ);
   at = (at * 0.5 + 0.5) * uCastSize.x - 0.5;
   float own = castAt(at, d, 0.10).x;
@@ -70,8 +70,10 @@ void shape(out vec3 p, out vec3 n, vec3 eye) {
     p += n * max(0.0, distance(p, eye) * 0.00040 - aOn.x);
     p.xz += uTurn.zw * aOn.z * (0.5 + 0.5 * sin(uTime * 0.8 + aHow.y * 40.0));
   } else if (stuff == ${K.LIFT}) {
-    // Up, a rest, down, a rest; the rope above it gets shorter and longer.
-    float c = fract(uTime * 0.021 + aOn.z); p.y += aOn.x * aOn.y * (smoothstep(0.06, 0.42, c) - smoothstep(0.56, 0.94, c));
+    // Up, a rest, down, a rest; the rope above it gets shorter and longer. (On a wall that leans it goes back with that.)
+    float c = fract(uTime * 0.021 + aOn.z); p.yz += aOn.x * aOn.yw * (smoothstep(0.06, 0.42, c) - smoothstep(0.56, 0.94, c));
+  } else if (stuff == ${K.LEAF}) {
+    p.xz += uTurn.zw * aOn.w * (0.6 * sin(uTime * 1.3 + aHow.y * 40.0 + p.x) + 0.4 * sin(uTime * 2.9 + aHow.y * 70.0));
   } else if (stuff == ${K.TURN}) {
     float a = uTime * aOn.z + aOn.w * 6.2832, c = cos(a), s = sin(a);
     vec2 q = p.xz - aOn.xy; p.xz = aOn.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z);
@@ -260,6 +262,7 @@ void main() {
       vec2 to_ = normalize(uTurn.zw), w = flat_ ? vOwn.xz : q; float bend = (T.a - 0.5) * 5.0;
       float fine = sin(dot(w, to_) * 11.0 + bend * 3.0) * (1.0 - smoothstep(16.0, 75.0, dist)), wide = sin(dot(w, to_) * 2.6 + bend + 1.3 * sin(dot(w, vec2(-to_.y, to_.x)) * 0.35 + T.x * 4.0)) * (1.0 - smoothstep(170.0, 420.0, dist)) * smoothstep(0.55, 0.85, own.y);
       colour = mix(vec3(0.60, 0.51, 0.40), vec3(0.42, 0.33, 0.238), clamp(0.35 + (T.a - 0.5) * 1.6 + (t.a - 0.5) * 0.5 - 0.16 * wide, 0.0, 1.0)); pits = 1.0; open *= 0.86;
+      if (vStuff.y == ${K.RED}) { colour = mix(vec3(0.470, 0.305, 0.200), vec3(0.235, 0.150, 0.102), clamp(0.5 + (T.a - 0.5) * 1.5 + (t.a - 0.5) * 1.2, 0.0, 1.0)); fine = wide = 0.0; } // (earth that somebody has carried up here)
       N = normalize(G + (tx * to_.x + ty * to_.y) * (fine * 0.12 + wide * 0.17) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.35);
     } else {
       float bite = stuff == ${K.DRESSED} ? 0.55 : stuff == ${K.WASH} ? 0.8 : 1.0;
@@ -267,13 +270,18 @@ void main() {
       float tone = 0.60 + (T.a - 0.5) * 0.95 + (t.a - 0.5) * 0.5 + (vDice - 0.5) * 0.07;
       float bed = 0.5 + 0.5 * sin(vOwn.y * 0.55 + (T.a - 0.5) * 3.0);
       // Rock nobody has cut has its beds and ledges like the cliff, and the varnish that hangs down from them.
-      if (stuff == ${K.ROCK} && vStuff.y == ${K.RAW}) {
+      if (stuff == ${K.ROCK} && vStuff.y > 0) {
         vec4 W = texture(uSkins, vec3(q / 82.0 + 0.21, ${WALL}.0)); float side = 1.0 - smoothstep(0.35, 0.75, own.y);
         tone += (W.a - 0.60) * 1.15 * side - 0.05; pits *= clamp(1.0 + min(W.b - 0.52, 0.0) * 1.8, 0.4, 1.0);
         N = normalize(N - (tx * (W.x - 0.498) + ty * (W.y - 0.498)) * ${(0.8 / RANGES.wall.steep).toFixed(2)} * side);
       }
       vec3 mid = mix(vec3(0.316, 0.250, 0.210), vec3(0.332, 0.264, 0.202), bed);
       colour = tone < 0.55 ? mix(vec3(0.078, 0.066, 0.058), mid, smoothstep(0.08, 0.57, tone)) : mix(mid, vec3(0.470, 0.405, 0.335), smoothstep(0.54, 1.0, tone));
+      if (stuff == ${K.ROCK} && vStuff.y == ${K.RED}) {
+        // The canyon's own colours, and its layers (render/canyon.glsl.ts and cliff.glsl.ts).
+        float k = 0.62 * texture(uSkins, vec3(q.x * 0.0017 + 0.3, (vOwn.y + 1.6 * (T.a - 0.5)) / 71.0, ${STONE}.0)).a + 0.38 * texture(uSkins, vec3(q.x * 0.006, vOwn.y / 23.0, ${STONE}.0)).a;
+        colour = mix(vec3(0.255, 0.135, 0.100), vec3(0.405, 0.205, 0.138), smoothstep(0.30, 0.42, k)); colour = mix(colour, vec3(0.585, 0.355, 0.235), smoothstep(0.44, 0.53, k)); colour = mix(colour, vec3(0.755, 0.625, 0.485), smoothstep(0.58, 0.68, k)) * clamp(0.40 + tone, 0.3, 1.5);
+      }
       if (stuff == ${K.DRESSED}) {
         // Great blocks, set without mortar by somebody who measured everything.
         vec2 b = q / vec2(3.4, 1.7); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0); vec2 id = vec2(floor(b.x), row);
@@ -352,13 +360,14 @@ void main() {
     float loose = (T.a - 0.5) * 1.3 + (t.a - 0.5) * 0.7, y = (vOn.y + 0.05 * (T.x - 0.5)) / 0.47, row = floor(y), x = vOn.x / 1.12 + fract(sin(row * 12.99) * 437.5), id = floor(x), each = fract(sin(dot(vec2(id, row), vec2(12.98, 78.23))) * 437.5);
     float joint = max(line((abs(fract(x) - 0.5) - 0.5) * 1.12, 0.016), line((abs(y - row - 0.5) - 0.5) * 0.47, 0.016)) * (1.0 - smoothstep(70.0, 260.0, dist)) * smoothstep(0.22, 0.62, T.a + 0.5 * (t.a - 0.5));
     float lime = smoothstep(-0.30, 0.16, vOn.w - 0.52 + loose * 0.95), run = smoothstep(0.46, 0.74, texture(uSkins, vec3(vOn.x / 6.5, vOn.y / 62.0, ${RUST}.0)).a + 0.10 * (T.a - 0.5));
-    colour = mix(vec3(0.335, 0.302, 0.252), vec3(0.690, 0.648, 0.565), clamp(0.52 + loose * 0.75 + (each - 0.5) * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)), 0.0, 1.0)) * (1.0 - 0.55 * joint);
-    vec3 coat = vec3(0.745, 0.722, 0.675) * (0.95 + 0.26 * loose); if (vStuff.y > 0) coat = mix(coat, DYES[vStuff.y] * 1.7, 0.30);
+    bool red = vStuff.y > 15; int tint = vStuff.y & 15;
+    colour = mix(red ? vec3(0.262, 0.140, 0.098) : vec3(0.335, 0.302, 0.252), red ? vec3(0.660, 0.455, 0.325) : vec3(0.690, 0.648, 0.565), clamp(0.52 + loose * 0.75 + (each - 0.5) * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)), 0.0, 1.0)) * (1.0 - 0.55 * joint);
+    vec3 coat = vec3(0.745, 0.722, 0.675) * (0.95 + 0.26 * loose); if (tint > 0) coat = mix(coat, DYES[tint] * 1.7, red ? 0.42 : 0.30); if (red) coat *= vec3(1.05, 0.985, 0.90);
     // (Under so many coats one hardly sees the single stones any more, only that the wall was never even.)
     float lumps = close * (texture(uSkins, vec3(q / 4.7 + 0.61, ${STONE}.0)).a - 0.5);
     colour = mix(colour, coat * (1.0 - 0.05 * joint + 0.20 * lumps), lime * 0.94);
     // Rain has drawn grey and rust down from whatever is above, and at the foot it stays damp and green.
-    colour *= mix(vec3(1.0), vec3(0.66, 0.585, 0.485), run * (0.16 + 0.84 * vOn.z)); colour = mix(colour, vec3(0.170, 0.176, 0.118), smoothstep(0.30, 1.0, vOn.z + loose * 0.75) * 0.55);
+    colour *= mix(vec3(1.0), vec3(0.66, 0.585, 0.485), run * (0.16 + 0.84 * vOn.z)); colour = mix(colour, red ? vec3(0.390, 0.215, 0.140) : vec3(0.170, 0.176, 0.118), smoothstep(0.30, 1.0, vOn.z + loose * 0.75) * 0.55);
     N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * mix(1.3, 0.75, lime) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * mix(1.1, 0.6, lime));
     open *= mix(1.0, clamp(T.b * 1.35, 0.0, 1.0) * clamp(t.b * 1.35, 0.0, 1.0), 0.6) * (1.0 - 0.26 * joint * (1.0 - 0.9 * lime));
   } else if (stuff == ${K.IRON} || stuff == ${K.TURN}) {
@@ -377,6 +386,19 @@ void main() {
   } else if (stuff == ${K.SACK}) {
     vec4 g = texture(uSkins, vec3(q / 1.3 + vDice, ${GRAIN}.0));
     colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7);
+  } else if (stuff == ${K.LEAF}) {
+    // Leaves, each a small ellipse that lies its own way, in two layers. From afar a part of the picture's points stands for them.
+    float w = max(fwidth(vOn.x), fwidth(vOn.y)) / 0.17, clump = texture(uSkins, vec3(vOn.xy / 3.1 + vDice * 5.0, ${STONE}.0)).a, dense = clamp(vOn.z * (0.30 + 1.35 * clump), 0.0, 1.0), there = 0.0; vec3 h = vec3(0.5);
+    for (int i = 0; i < 2; i++) {
+      vec2 c = vOn.xy / 0.17 + float(i) * vec2(0.47, 0.53), id = floor(c), f = c - id - 0.5; vec3 d = fract(sin(vec3(dot(id, vec2(12.99, 78.23)), dot(id, vec2(39.35, 11.14)), dot(id, vec2(73.16, 52.24))) + vDice * 60.0 + float(i) * 7.0) * vec3(4375.5, 2758.3, 6174.1));
+      f += (d.yz - 0.5) * 0.35; float a = d.x * 6.2832; f = mat2(cos(a), sin(a), -sin(a), cos(a)) * f; float on_ = smoothstep(0.5 + w, 0.5 - w, length(f * vec2(0.95, 1.7))) * step(d.z, dense); if (on_ > there) { there = on_; h = d; }
+    }
+    there = mix(there, 1.0 - (1.0 - 0.5 * dense) * (1.0 - 0.5 * dense), smoothstep(0.35, 1.1, w));
+    if (there < 0.12 + 0.76 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+    float tone = clamp(0.55 * h.y + 0.75 * clump - 0.12, 0.0, 1.0); int kind = vStuff.y;
+    colour = kind == 0 ? mix(vec3(0.080, 0.090, 0.058), vec3(0.265, 0.272, 0.190), tone) : kind == 2 ? mix(vec3(0.150, 0.110, 0.050), vec3(0.420, 0.325, 0.155), tone) : mix(vec3(0.046, 0.070, 0.022), vec3(0.205, 0.245, 0.080), tone);
+    if (kind == 3) colour = mix(colour, mix(vec3(0.330, 0.045, 0.120), vec3(0.640, 0.150, 0.270), h.y), step(0.42, fract(h.x * 7.0 + h.z)) * smoothstep(0.38, 0.62, clump + 0.15 * vOn.z) * (1.0 - 0.45 * smoothstep(0.5, 1.5, w)));
+    N = normalize(G + (h - 0.5) * 1.2 * (1.0 - smoothstep(0.3, 1.0, w))); open *= 0.62 + 0.38 * tone; back_ = 0.55; dusty = 0.0;
   } else colour = vec3(0.21, 0.175, 0.135); // rope
   // The salt climbs from the water up everything that stands in it.
   // (Boards down there are boats and stages: somebody knocks it off those, or used to.)

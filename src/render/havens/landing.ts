@@ -6,7 +6,8 @@ import { post, beam } from "./timber";
 
 const PART = TAU / CORNERS, HALF = Math.tan(PART / 2), DEEP = WIDE * Math.cos(PART / 2);
 
-export function* landing(k: Kit, far: number, grown: number, left: boolean): Generator<void> {
+/** Its floor, and the beams that lie right under that. */
+export function* deck(k: Kit, far: number): Generator<void> {
   const at = (r: number, a: number, y: number): P3 => [Math.cos(a) * r, y, far + Math.sin(a) * r];
   for (let n = 0; n < CORNERS; n++) {
     // In each field the boards lie across the way out from the middle.
@@ -23,6 +24,9 @@ export function* landing(k: Kit, far: number, grown: number, left: boolean): Gen
     if (n % 4 === 3) yield;
   }
   for (const [r, n, off] of [[21.4, 16, 0.5], [11, 8, 0]] as const) for (let i = 0; i < n; i++) { k.use(WOOD, 0); beam(k, at(r, (i + off) / n * TAU, -0.68), at(r, (i + 1 + off) / n * TAU, -0.68), 0.13, 0.16); }
+}
+export function* landing(k: Kit, far: number, grown: number, left: boolean): Generator<void> {
+  yield* deck(k, far);
   for (const [n, q] of TABLE_POSTS.entries()) { post(k, { ...q, z: q.z + far, hz: q.hz + far }, grown, 6); if (n % 11 === 10) yield; }
   yield;
   // Crossed braces all round, in three storeys.

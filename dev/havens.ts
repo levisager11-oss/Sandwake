@@ -1,6 +1,6 @@
 // A page for looking at the havens, in the real landscape. From the address:
 //   quality   0 to 3        haven   which one ("1,0"), or a temper ("warm"): the nearest of that kind; "salt" or
-//                                   "salt-left": the first one on stilts, or a plan of theirs ("rookery"); "coast", "gables-left"
+//                                   "salt-left": the first one on stilts, or a plan of theirs ("rookery"); "coast", "gables-left"; "canyon", "palace-warm"
 //   hour      0 to 24       view    "land" (as after a landing), "come" (on the approach), or metres away
 //   side      degrees round the haven, and up: metres over the table
 // Drag turns, the wheel goes nearer. From outside through `window.havens`:
@@ -17,7 +17,7 @@ import { createHavens } from "../src/render/havens";
 import { createHeron } from "../src/render/heron";
 import { createRocks } from "../src/render/rocks";
 import { createStage, type Quality } from "../src/render/stage";
-import { havensNear, lighthouseOf, villageOf, type Haven } from "../src/world/havens";
+import { hangingOf, havensNear, lighthouseOf, villageOf, type Haven } from "../src/world/havens";
 import { drifted } from "../src/world/rocks";
 import { height } from "../src/world/dunes";
 
@@ -31,8 +31,8 @@ stage.caster = heron.group; heron.group.rotation.order = "YXZ";
 const resize = (): void => stage.resize(innerWidth, innerHeight);
 addEventListener("resize", resize); resize();
 
-const all = [...havensNear(0, 0, 40000), ...havensNear(-76000, 0, 34000).filter((h) => h.land).sort((a, b) => b.x - a.x), ...havensNear(0, 70000, 45000).filter((h) => h.land === "coast")], DEG = Math.PI / 180;
-const planOf = (h: Haven): string | undefined => (villageOf(h) ?? lighthouseOf(h))?.plan;
+const all = [...havensNear(0, 0, 40000), ...havensNear(-76000, 0, 34000).filter((h) => h.land).sort((a, b) => b.x - a.x), ...havensNear(0, 70000, 45000).filter((h) => h.land === "coast"), ...havensNear(0, -76000, 34000).filter((h) => h.land === "canyon").sort((a, b) => b.z - a.z)], DEG = Math.PI / 180;
+const planOf = (h: Haven): string | undefined => (villageOf(h) ?? lighthouseOf(h) ?? hangingOf(h))?.plan;
 const find = (name: string): Haven => all.find((h) => `${h.i},${h.j}` === name) ?? all.find((h) => h.land && (name === h.land || name === `${h.land}-${h.temper}` || planOf(h) === name || `${planOf(h)}-${h.temper}` === name || `${planOf(h)}-${h.sea ? "sea" : "cliff"}` === name)) ?? all.find((h) => h.temper === name || h.name === name) ?? all[0];
 interface View { haven?: string; hour?: number; see?: "land" | "come"; sway?: number; lift?: number; back?: number; from?: [number, number, number]; look?: [number, number, number]; far?: number; side?: number; up?: number; fov?: number; t?: number; n?: number; craft?: boolean; wait?: number }
 let haven = find(q.get("haven") ?? "warm"), clock = 10;

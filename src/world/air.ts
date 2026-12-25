@@ -84,7 +84,7 @@ export function windAt(x: number, y: number, z: number, t: number, out: Vec3): V
 
   const { land } = landAt(x, z);
   if (land === "black") up += ventLift(x, above, z, t);
-  else if (land === "canyon") { const d = draughtAt(x, y, z); if (d.much > 0) { out.x += (d.x - out.x) * d.much; out.z += (d.z - out.z) * d.much; up *= 1 - 0.8 * d.much; } }
+  else if (land === "canyon") { const d = draughtAt(x, y, z); if (d.much > 0) { d.much *= 1 - 0.85 * stillAt(x, y, z); out.x += (d.x - out.x) * d.much; out.z += (d.z - out.z) * d.much; up *= 1 - 0.8 * d.much; } }
   else if (land === "coast") { const b = breezeAt(x, y, z); if (b.much > 0) { out.x += (b.x - out.x) * b.much; out.z += (b.z - out.z) * b.much; up += (b.y - up) * b.much; if (b.y) up *= 1 - 0.92 * stillAt(x, y, z); } }
 
   // Small gusts, rougher near the sand.

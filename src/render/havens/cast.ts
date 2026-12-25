@@ -45,11 +45,32 @@ function* rockUnder(s: Site): Generator<void, BufferGeometry> {
   const g = new BufferGeometry(); g.setAttribute("aAt", new BufferAttribute(at, 3)); g.setIndex(new BufferAttribute(new Uint16Array(index), 1)); return g;
 }
 
+/** The gorge in which a haven hangs, as folds from edge to edge: both walls, their shelves, and the plateau behind them. Where a great hollow is, its wall lies as deep as that. */
+function* gorgeAbout(s: Site): Generator<void, BufferGeometry> {
+  const v = s.hanging!, { lie } = v, o = v.hollow, rows = 18, XS = [-440, -330, -250, -190, -140, -104]; for (let x = -76; x <= 76; x += 8) XS.push(x); XS.push(104, 140, 190, 250, 330, 440);
+  const at = new Float32Array(XS.length * rows * 3), index: number[] = []; let n = 0;
+  const put = (x: number, y: number, z: number): void => { const [wx, wz] = s.world(x, z); at[n++] = wx - s.x; at[n++] = s.y + y; at[n++] = wz - s.z; };
+  /** Outwards from the middle of the gorge at a place along it: where the ground reaches a height. (The measured part ends at 76 m.) */
+  const seek = (x: number, side: number, y: number, from: number): number => { let d = from; while (d < 300 && lie.ground(x, 90 - side * d) < y) d += 6; return 90 - side * d; };
+  for (const [i, x] of XS.entries()) {
+    for (const side of [1, -1] as const) {
+      const near = Math.abs(x) <= 76, list: [number, number][] = [];
+      for (const y of [-88, -50, -14, 6, 24, 44, 70, 104]) list.push([near ? lie.face(side, x, y) : seek(x, side, y, 10), y]);
+      if (near && side > 0 && o && x > o.x0 && x < o.x1) for (const p of list) if (p[1] > o.y - 1 && p[1] < o.y + o.high + 6) p[0] -= o.deep;
+      const last = list[list.length - 1]; if (side < 0) put(x, last[1] + 6, last[0] + 160); for (const [z, y] of side > 0 ? list : [...list].reverse()) put(x, y, z); if (side > 0) put(x, last[1] + 6, last[0] - 160);
+    }
+    // (On both sides from the river up, and there is nothing between: the first of a side is not joined to the last of the other.)
+    if (i) for (let j = 0; j + 1 < rows; j++) { if (j === 8) continue; const a = (i - 1) * rows + j; index.push(a, a + rows, a + rows + 1, a, a + rows + 1, a + 1); }
+    yield;
+  }
+  const g = new BufferGeometry(); g.setAttribute("aAt", new BufferAttribute(at, 3)); g.setIndex(new BufferAttribute(new Uint16Array(index), 1)); return g;
+}
+
 export function createCast(solidCaster: ShaderMaterial, crowdCaster: ShaderMaterial, eye: IUniform): Cast {
   const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
   let size = 1024, target: WebGLRenderTarget | null = null;
   const X = [0, 0, 0, 0], Y = [0, 0, 0, 0], Z = [0, 0, 0, 0];
-  const uniforms: Record<string, IUniform> = { uCast: { value: null }, uCastX: { value: [0, 0, 0, 0] }, uCastY: { value: [0, 0, 0, 0] }, uCastZ: { value: [0, 0, 0, 0] }, uCastSize: { value: [size, 0] }, uDune: { value: -1e4 } };
+  const uniforms: Record<string, IUniform> = { uCast: { value: null }, uCastX: { value: [0, 0, 0, 0] }, uCastY: { value: [0, 0, 0, 0] }, uCastZ: { value: [0, 0, 0, 0] }, uCastSize: { value: [size, 0] }, uDune: { value: -1e4 }, uBeyond: { value: -1e4 } };
   const uFrom = { value: [0, 0, 0] };
   const rockCaster = new ShaderMaterial({
     glslVersion: GLSL3, side: 2, depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor,
@@ -76,6 +97,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
     uniforms, get of() { return of; },
     *mountains(s) {
       if (s.light) return yield* rockUnder(s);
+      if (s.hanging) return yield* gorgeAbout(s);
       const rocks = (s.haven.rock?.rocks ?? []).filter((k) => Math.hypot(k.x - s.x, k.z - s.z) < 900).sort((a, b) => b.r - a.r).slice(0, BODIES);
       const at = new Float32Array(rocks.length * (ROUND + 1) * (UP + 2) * 3), index: number[] = [];
       let n = 0;
@@ -98,7 +120,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       // As narrow as it can be round the haven, its table and the way between them.
       const c = Math.cos(s.face), q = Math.sin(s.face), low = [1e9, 1e9], high = [-1e9, -1e9];
       for (let k = 0; k < 8; k++) {
-        const x = k & 1 ? 56 : -56, y = k & 2 ? s.high : Math.min(-34, s.deck - 30), z = k & 4 ? s.far + 40 : s.back;
+        const x = k & 1 ? 56 : -56, y = k & 2 ? s.high : Math.min(s.low, s.deck - 30), z = k & 4 ? s.far + 40 : s.back;
         v.set(x * c - z * q, s.y + y, x * q + z * c);
         const a = v.dot(ax), b = v.dot(ay);
         low[0] = Math.min(low[0], a); high[0] = Math.max(high[0], a); low[1] = Math.min(low[1], b); high[1] = Math.max(high[1], b);

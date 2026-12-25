@@ -4,6 +4,8 @@ import { noise, rand2 } from "../../world/noise";
 
 /** What things are made of. The shader knows them by these numbers. */
 export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15, BOARD = 16, CRUST = 17, PALE = 18;
+/** Leaves (see greens.ts). */
+export const LEAF = 22;
 /** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
  * boards, reed, sheets of iron, and boards black with tar; and for those in the coast slates, slabs of stone, and the marks of a table on such. */
 export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13, SLATE = 14, PAVED = 15, TABLE_STONE = 16;
@@ -11,6 +13,10 @@ export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13
 export const BRASS = 2, COPPER = 6, LENS = 1;
 /** Rock that nobody has cut (instead of a dye): dark with varnish like the cliff. */
 export const RAW = 1;
+/** The rock of the canyon, in layers of red and cream (instead of a dye). */
+export const RED = 2;
+/** Walls of that rock: added to the dye of their plaster (see PALE in solid.ts). Dust as red as it comes splashing up on them. */
+export const REDDISH = 16;
 /** Great blocks of a paler, greyer stone (instead of a dye): what they are cut from by the sea. */
 export const GRANITE = 1;
 /** Dyes of cloth and paint. */
@@ -69,7 +75,7 @@ export class Kit {
   /** Threads of smoke: where each rises, how strong. */
   readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean }[] = [];
   /** Sand that trickles over edges: from, how wide, how deep it falls. */
-  readonly falls: { x: number; y: number; z: number; wide: number; deep: number }[] = [];
+  readonly falls: { x: number; y: number; z: number; wide: number; deep: number; /** It is water. */ wet?: boolean }[] = [];
   /** Where the rock has been cut away (across, up), and where something stands on the sand (across, up, out). */
   readonly cut: ((x: number, y: number) => boolean)[] = []; readonly built: ((x: number, y: number, z: number) => boolean)[] = [];
   /** How finely things are made: 0 to 2. */
@@ -95,7 +101,7 @@ export class Kit {
   aside<T>(f: () => T): T { const before = this.beside; this.beside = true; try { return f(); } finally { this.beside = before; } }
   /** What is built now hangs on a rope that goes up and down: from `low` upwards it is the rope itself, up to
    * where that is fast (`high`); it is pulled up by `way` metres. */
-  hoist: { low: number; high: number; way: number; phase: number } | null = null;
+  hoist: { low: number; high: number; way: number; phase: number; /** So far out of the wall it goes on the way (m). */ out?: number } | null = null;
   /** What is built now goes round an upright axle at x, z, so many radians a second. (It throws no shadow: that would jump.) */
   spin: { x: number; z: number; speed: number; phase: number } | null = null;
   /** Dice for what does not matter: how often it is asked hangs on how finely things are made. */
@@ -116,7 +122,7 @@ export class Kit {
     this.on[q] = a; this.on[q + 1] = b; this.on[q + 2] = c; this.on[q + 3] = this.stuff === CLOTH ? d + 4 * this.torn : d;
     this.how[q] = this.stuff; this.how[q + 1] = this.dice * 255; this.how[q + 2] = 0; this.how[q + 3] = this.dye;
     const up = this.hoist;
-    if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
+    if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = up.out ?? 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
     const round = this.spin;
     if (round) { this.on[q] = round.x; this.on[q + 1] = round.z; this.on[q + 2] = round.speed; this.on[q + 3] = round.phase; this.how[q] = TURN; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff + 32 * Math.min(7, this.dye); }
     this.points = n + 1;
