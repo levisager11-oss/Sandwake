@@ -1,0 +1,87 @@
+// The canyon: a plateau of bare red rock and drifted sand, walls in layers of many colours, and at the bottom of the wide gorges
+// here and there a green river in which the walls stand once more.
+import { CLIFF_GLSL } from "./cliff.glsl";
+import { STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { GROUND_GLSL } from "./sand.glsl";
+import { FLOOR, RIVER, WIDE } from "../world/lands";
+
+export const CANYON_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
+in float vDeep;
+uniform vec2 uOrigin;
+${CLIFF_GLSL}
+const vec3 DEEP = vec3(0.400, 0.165, 0.098), MID = vec3(0.590, 0.300, 0.172), PALE = vec3(0.740, 0.575, 0.415), DARK = vec3(0.250, 0.110, 0.078);
+
+void main() {
+  vec3 toEye = uEye - vPos;
+  float dist = length(toEye);
+  vec3 V = toEye / dist;
+  vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;
+  // (On a wall a pixel is as high as it is, however little ground it covers.)
+  float foot = length(fwidth(vPos)) * 0.7, flat_ = max(length(px), length(py));
+  Spot s = spot(vRing, vRingUv, px, py, V);
+  if (vMorph > 0.004 && vRing < RINGS - 1) {
+    Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
+    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
+  }
+  vec4 broad = textureGrad(uVeil, vGround / 1024.0, px / 1024.0, py / 1024.0), small = textureGrad(uVeil, vGround.yx * (11.0 / 1024.0), px.yx * (11.0 / 1024.0), py.yx * (11.0 / 1024.0));
+  float share = 1.0;
+  if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (broad.z - 0.5) * 0.7 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, length(s.slope))); if (share < 0.004) discard; }
+
+  vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G;
+  float steep = length(s.slope), wall = smoothstep(0.55, 1.25, steep), crack = 0.0;
+  vec3 rock = cliff(vPos, at, G, foot, DEEP, MID, PALE, DARK, N, crack);
+  // On the level lies sand that has blown in, thin over swells of bare rock, and rubble under the walls.
+  float near = 1.0 - smoothstep(0.05, 0.40, flat_);
+  vec4 rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)), stones = textureGrad(uCrust, vGround * (97.0 / 1024.0), px * (97.0 / 1024.0), py * (97.0 / 1024.0));
+  float bare = smoothstep(0.44, 0.58, broad.y * 0.55 + small.z * 0.45 + 0.35 * smoothstep(0.05, 0.30, steep));
+  vec3 sand = mix(vec3(0.66, 0.42, 0.265), vec3(0.54, 0.32, 0.195), clamp(broad.z + (small.y - 0.5) * 0.6, 0.0, 1.0));
+  vec3 slab = mix(MID, DEEP, smoothstep(0.35, 0.65, small.w)) * (0.85 + 0.35 * small.z) * (1.0 - 0.45 * stones.z * near);
+  vec3 level = mix(sand, slab, bare);
+  vec2 g = ((rip.xy - 0.5) * 0.7 * (1.0 - bare) + (stones.xy - 0.5) * 1.6 * bare) * near + (small.xw - 0.5) * 0.25 * bare;
+  vec3 ground = mix(level, rock, wall);
+  N = normalize(mix(normalize(G + vec3(-g.x, 0.0, -g.y)), N, wall));
+
+  // The river, where there is one.
+  float low = vPos.y - ${FLOOR.toFixed(1)}, river = 0.0;
+  if (low < 1.4 && steep < 0.4) {
+    float runs = smoothstep(${(RIVER - 0.05).toFixed(2)}, ${(RIVER + 0.05).toFixed(2)}, noise(at / 5200.0, 439u));
+    river = runs * (1.0 - smoothstep(0.02, 0.10 + 0.12 * small.y, low));
+    // Its banks are dark and wet, and something grows there.
+    float bank = runs * (1.0 - smoothstep(0.1, 1.2, low));
+    ground = mix(ground, mix(vec3(0.20, 0.135, 0.085), vec3(0.115, 0.150, 0.050), smoothstep(0.45, 0.62, small.y)), bank * 0.85);
+  }
+
+  float penumbra = max(uSunSoft, min(0.75 * fwidth(s.horizon), 0.25));
+  float sunny = smoothstep(-penumbra, penumbra, uSunSlope - s.horizon) * smoothstep(-0.02, 0.05, dot(G, uLamp));
+  if (uShadeOn > 0.0) {
+    vec2 q = vec2(dot(vec4(vPos, 1.0), uShadeX), dot(vec4(vPos, 1.0), uShadeY));
+    if (max(abs(q.x), abs(q.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, q * 0.5 + 0.5).r;
+  }
+  if (uFigure > 0.0) sunny *= figureSun(vPos);
+  sunny *= stormSun(vPos, uEye, uLamp);
+  vec3 open = max(uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ, 0.0);
+  // Between red walls the shade is red: what little sky there is counts less than the light the other wall throws back.
+  float inside = clamp(1.0 - s.sky, 0.0, 1.0);
+  vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, vPos.y));
+  vec3 colour = ground * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky + thrown + uBounce * 0.06) * (1.0 - 0.35 * crack * wall);
+
+  if (river > 0.004) {
+    float t = uTime * 0.6; vec2 q = vGround / 1024.0;
+    vec2 wave = (textureLod(uVeil, q * 61.0 + t * 0.02, max(log2(flat_ * 61.0 / 2.0), 2.5)).zw - 0.5) * 0.05 + (textureLod(uVeil, q.yx * 173.0 - t * 0.03, max(log2(flat_ * 173.0 / 2.0), 2.5)).zw - 0.5) * 0.05 * near;
+    vec3 M = normalize(vec3(-wave.x, 1.0, -wave.y)), R = reflect(-V, M); R.y = max(abs(R.y), 0.002);
+    // What stands over there: a wall up to its rim, and over it the sky.
+    float over = R.y / max(length(R.xz), 1e-3) * 150.0;
+    vec3 sky = airLight(R), stone = mix(DEEP, PALE, 0.35 + 0.3 * sin(over * 0.13)) * (thrown + max(uSky0, 0.0) * 0.4 + uSunLight * 0.35 * smoothstep(90.0, 170.0, over));
+    vec3 seen = mix(stone, sky, smoothstep(170.0, 215.0, over + (small.y - 0.5) * 40.0));
+    vec3 H = normalize(uLamp + V); seen += uSunLight * sunny * pow(max(dot(M, H), 0.0), 900.0) * 9.0;
+    float f = 0.06 + 0.94 * pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 4.0);
+    vec3 below = vec3(0.050, 0.130, 0.085) * (uSunLight * sunny * uLamp.y + open * 0.5 * s.sky + thrown);
+    colour = mix(colour, mix(below, seen, f), river);
+  }
+  colour *= stormShade(vPos, uEye);
+
+  vec3 T = clear(uEye.y, vPos.y, dist) * (1.0 - smoothstep(uFar * 0.80, uFar * 0.97, dist));
+  oColour = vec4(colour * T + stormAir(airLight(-V), vPos, uEye, uLamp, uSky0) * (1.0 - T), share);
+  oColour.rgb = strewn(oColour.rgb);
+}
+`;

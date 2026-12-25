@@ -75,8 +75,10 @@ export function crustAt(x: number, z: number): Crust {
 /** What one stands on at a place whose ground is `y` high: for feet, dust and sounds. */
 export type Floor = "sand" | "salt" | "water";
 export function floorAt(x: number, z: number, y: number): Floor {
-  if (landAt(x, z).land !== "salt" || y > SALT + 0.05) return "sand";
-  return crustAt(x, z).water > 0.5 ? "water" : "salt";
+  const { land } = landAt(x, z);
+  if (land === "salt" && y < SALT + 0.05) return crustAt(x, z).water > 0.5 ? "water" : "salt";
+  if (land === "canyon" && y < FLOOR + 0.2 && riverAt(x, z)) return "water";
+  return "sand";
 }
 /** From this value on there is water: on some two thirds of the salt. */
 export const WATER = -0.14;
@@ -164,12 +166,16 @@ export function cutAt(x0: number, z0: number, k: 0 | 1): Cut {
 }
 /** How high a wall is at a share of its thickness: steep, with ledges where harder rock lies. */
 export const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * Math.sin(u * 6 * Math.PI) * (1 - u * u);
+/** Up to this share of the floor's half width the river's bed reaches; and from this value of its noise on there is water in it. */
+export const BED = 0.40, RIVER = -0.10;
+/** Whether the river runs at a place of the canyon. */
+export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return off < wide * (BED + 0.06) && noise(x / 5200, z / 5200, 439) > RIVER; };
 /** How high the plateau lies. */
 export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
 function canyon(x: number, z: number): number {
   const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
-  // The floor rises a little towards the walls, and side gorges end a few metres higher.
-  const a = FLOOR + 5 * Math.min(1, main) ** 4, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
+  // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
+  const a = FLOOR + 5 * smooth(BED, 1.15, main) ** 1.5, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
   return Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1));
 }
 

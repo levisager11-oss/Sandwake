@@ -2,18 +2,12 @@
 // Where a land begins it is drawn once more over the last dunes and lets them through: `share` is how much of it covers a place.
 import { GROUND_GLSL } from "./sand.glsl";
 import { BLACK_FRAGMENT } from "./black.glsl";
+import { CANYON_FRAGMENT } from "./canyon.glsl";
 import { SALT_FRAGMENT } from "./salt.glsl";
 import { WIDE, type Land } from "../world/lands";
 
 /** What a place is made of. Each land fills this in for itself; `w` are metres across and along the wind, `p` the place in the scene. */
-const LOOKS: Record<Exclude<Land, "salt" | "black">, string> = {
-  canyon: /* glsl */`
-void look(Spot s, vec2 w, vec2 wx, vec2 wy, float dist, inout vec3 ground, inout vec2 bump, inout float share) {
-  vec4 broad = textureGrad(uVeil, w / 1370.0 + uTile[3], wx / 1370.0, wy / 1370.0);
-  float layer = vPos.y / 13.0 + (broad.y - 0.5) * 2.2, thin = fwidth(layer), band = mix(0.5 + 0.5 * sin(layer * 6.2832) * cos(layer * 2.7), 0.5, smoothstep(0.3, 1.2, thin));
-  ground = mix(vec3(0.50, 0.245, 0.150), vec3(0.62, 0.40, 0.27), band) * (0.86 + 0.28 * broad.z);
-  share = smoothstep(0.42, 0.52, vDeep / ${WIDE.toFixed(1)} + (broad.z - 0.5) * 0.9);
-}`,
+const LOOKS: Record<Exclude<Land, "salt" | "black" | "canyon">, string> = {
   coast: /* glsl */`
 void look(Spot s, vec2 w, vec2 wx, vec2 wy, float dist, inout vec3 ground, inout vec2 bump, inout float share) {
   vec4 broad = textureGrad(uVeil, w / 1370.0 + uTile[3], wx / 1370.0, wy / 1370.0);
@@ -23,7 +17,7 @@ void look(Spot s, vec2 w, vec2 wx, vec2 wy, float dist, inout vec3 ground, inout
 }`,
 };
 
-export const landFragment = (land: Land): string => land === "salt" ? SALT_FRAGMENT : land === "black" ? BLACK_FRAGMENT : GROUND_GLSL + /* glsl */`
+export const landFragment = (land: Land): string => land === "salt" ? SALT_FRAGMENT : land === "black" ? BLACK_FRAGMENT : land === "canyon" ? CANYON_FRAGMENT : GROUND_GLSL + /* glsl */`
 in float vDeep; // how far inside its border a place lies (m)
 ${LOOKS[land]}
 void main() {
