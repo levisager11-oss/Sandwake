@@ -2,6 +2,7 @@
 // thin dark wet crust. What lies where is worked out as in `crustAt` (world/lands.ts): change both together.
 import { HEAVEN_GLSL } from "./heaven.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { GROWN_GLSL } from "./grown.glsl";
 import { CELLS } from "./clipmap";
 import { GROUND_GLSL } from "./sand.glsl";
 import { SHADED } from "./storm/air.glsl";
@@ -80,6 +81,7 @@ vec4 wall(vec3 from, vec3 d) {
   return vec4(light, cover);
 }
 
+${GROWN_GLSL}
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);
@@ -93,11 +95,12 @@ void main() {
     s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
   }
   vec2 q0 = SLANT * vGround, qx = SLANT * px, qy = SLANT * py;
-  vec4 broad = pattern(uVeil, vGround, px, py, 1.0), small = 0.55 * pattern(uVeil, q0, qx, qy, 5.0) + 0.45 * pattern(uVeil, vGround.yx, px.yx, py.yx, 11.0);
+  vec2 at = vGround + uOrigin, r = patches(at);
+  vec4 broad = textureLod(uVeil, at / 1870.0, 1.0), small = anew(uVeil, vGround.yx * (19.0 / 1024.0), px.yx * (19.0 / 1024.0), py.yx * (19.0 / 1024.0), r, 5.0);
+  small = mix(small, vec4(0.5), 0.85 * smoothstep(0.35, 2.2, foot)); // (from high up its likeness with itself would show)
   float up = vPos.y - LEVEL, share = 1.0 - smoothstep(0.25 + 1.1 * small.y, 0.7 + 2.6 * small.y, up);
   if (share < 0.004) discard;
 
-  vec2 at = vGround + uOrigin;
   float lies = noise(at / 3700.0, 411u) + 0.42 * noise(at / 1150.0, 412u) + 0.12 * noise(at / 230.0, 413u) + (small.y - 0.5) * 0.035 + (broad.y - 0.5) * 0.02;
   float edge = clamp(foot / 3000.0, 0.012, 0.05), water = smoothstep(${WATER.toFixed(2)} - edge, ${WATER.toFixed(2)} + edge, lies);
   float thin = (1.0 - water) * max(smoothstep(${(WATER - 0.17).toFixed(2)}, ${(WATER - 0.1).toFixed(2)}, lies), smoothstep(0.40, 0.48, noise(at / 410.0, 414u) + (small.z - 0.5) * 0.10));
@@ -108,21 +111,21 @@ void main() {
   // Where something has broken in, dark water has come up between the pieces.
   float hole = 0.0, shards = 0.0;
   if (uBroken.w > 0.0) {
-    float r = length(vGround - uBroken.xy) / uBroken.z;
-    if (r < 1.6) { vec4 cells = pattern(uCrust, vGround, px, py, 113.0); float torn = r + (cells.w - 0.5) * 0.7 + (small.y - 0.5) * 0.3; hole = smoothstep(0.86, 0.80, torn); shards = smoothstep(1.45, 1.0, torn) * (1.0 - hole) * (0.4 + 0.6 * cells.z); water = max(water, hole); thin = max(thin * (1.0 - hole), 0.8 * shards); }
+    float gone = length(vGround - uBroken.xy) / uBroken.z;
+    if (gone < 1.6) { vec4 cells = pattern(uCrust, vGround, px, py, 113.0); float torn = gone + (cells.w - 0.5) * 0.7 + (small.y - 0.5) * 0.3; hole = smoothstep(0.86, 0.80, torn); shards = smoothstep(1.45, 1.0, torn) * (1.0 - hole) * (0.4 + 0.6 * cells.z); water = max(water, hole); thin = max(thin * (1.0 - hole), 0.8 * shards); }
   }
 
   // --- The crust: plates with raised rims, lesser ones inside of them, and grains.
   vec3 ground = vec3(0.60, 0.59, 0.57); vec2 g = vec2(0.0); float rim = 0.0, sparkle = 0.0;
   if (water < 0.996) {
     float a = 1.0 - smoothstep(0.12, 0.70, foot), b = 1.0 - smoothstep(0.02, 0.11, foot), far = 1.0 - smoothstep(0.9, 5.0, foot);
-    vec4 plates = pattern(uCrust, vGround, px, py, 23.0), wide = pattern(uCrust, q0, qx, qy, 1.0), great = pattern(uCrust, vGround.yx, px.yx, py.yx, 1.0);
+    vec4 plates = anew(uCrust, vGround * (23.0 / 1024.0), px * (23.0 / 1024.0), py * (23.0 / 1024.0), r, 7.0), wide = anew(uCrust, q0 / 1024.0, qx / 1024.0, qy / 1024.0, r, 9.0), great = textureGrad(uCrust, at.yx / 1370.0, px.yx / 1370.0, py.yx / 1370.0);
     rim = plates.z * a;
     // From high up one sees the pressure ridges between whole fields of them, for kilometres.
     float ridge = max(wide.z * far * (0.45 + 0.55 * small.y), great.z * (1.0 - smoothstep(4.0, 26.0, foot)));
     g = -(plates.xy - 0.5) * 1.15 * a - (wide.xy - 0.5) * 0.30 * far;
     if (b > 0.0) {
-      vec4 fine = pattern(uCrust, q0, qx, qy, 23.0), grit = pattern(uVeil, vGround, px, py, 487.0);
+      vec4 fine = anew(uCrust, q0 * (23.0 / 1024.0), qx * (23.0 / 1024.0), qy * (23.0 / 1024.0), r, 11.0), grit = pattern(uVeil, vGround, px, py, 487.0);
       g += (-(fine.xy - 0.5) * 0.60 + (grit.zw - 0.5) * 0.35) * b; rim = max(rim, fine.z * 0.6 * b); sparkle = smoothstep(0.80, 0.92, grit.w) * b;
     }
     // Pale as snow where it is dry, a little warmer in the hollows of the plates; the rims stand out white.
@@ -180,7 +183,11 @@ void main() {
     if (uBodyAt.w > 0.0 && dist < 9.0) { float who = bodySeen(vPos, R); seen = mix(seen, vec3(0.10, 0.075, 0.055) * (uSunLight * 0.25 * max(uLamp.y, 0.1) + open), who); }
     // Looking straight down one sees through it to the pale ground, the flatter the more it is all sky.
     float flat_ = 1.0 - clamp(dot(V, M), 0.0, 1.0), mirror = mix(0.36, 0.985, pow(flat_, 1.35)) * (0.35 + 0.65 * water);
-    vec3 below = mix(mix(vec3(0.46, 0.47, 0.46), ground, 0.35 * (1.0 - water)), vec3(0.11, 0.095, 0.08), hole) * (uSunLight * sunny * max(uLamp.y, 0.0) * 0.72 + open * 0.42);
+    // In some of the pools something lives that likes salt: rose where it is thick, turquoise where the water is clear and a little deeper. From above one sees it for kilometres.
+    float lives = noise(at / 2300.0, 415u) + 0.30 * noise(at / 520.0, 416u) + 0.05 * (small.w - 0.5), rose = smoothstep(0.17, 0.33, lives), blue = smoothstep(0.17, 0.33, -lives) * smoothstep(0.02, 0.20, lies - ${WATER.toFixed(2)});
+    vec3 bed = mix(mix(vec3(0.46, 0.47, 0.46), mix(vec3(0.600, 0.270, 0.215), vec3(0.640, 0.430, 0.360), clamp(0.5 + 2.2 * noise(at / vec2(190.0, 330.0), 417u) + 0.8 * (small.y - 0.5), 0.0, 1.0)), rose * 0.90), mix(vec3(0.170, 0.440, 0.430), vec3(0.330, 0.540, 0.510), clamp(0.5 + 2.2 * noise(at / vec2(270.0, 170.0), 418u) + 0.8 * (small.z - 0.5), 0.0, 1.0)), blue * 0.88);
+    mirror *= 1.0 - 0.16 * max(rose, blue) * (1.0 - flat_);
+    vec3 below = mix(mix(bed, ground, 0.35 * (1.0 - water)), vec3(0.11, 0.095, 0.08), hole) * (uSunLight * sunny * max(uLamp.y, 0.0) * 0.72 + open * 0.42);
     colour = mix(colour, mix(below, seen, mirror), wet);
   }
   colour *= mix(stormShade(vPos, uEye), 1.0, 0.7 * wet);
