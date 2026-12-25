@@ -1,6 +1,6 @@
 import { Object3D } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { measure, type Subject } from "../src/render/measure";
+import { heldBy, measure, type Subject } from "../src/render/measure";
 
 /** A device that needs `ms` for a picture, and `less` of that without the steam. */
 function device(ms: number, less = 0) {
@@ -22,5 +22,10 @@ describe("a device that measures itself", () => {
     for (const land of ["salt", "black", "canyon", "coast"]) expect(said.split("\n").find((l) => l.startsWith(land))).toMatch(/inside 25\.0.*without steam 16\.0.*without ground 25\.0.*without things 25\.0/);
     expect(new Set(d.seen)).toEqual(new Set(["111", "011", "101", "110"]));
     expect(d.parts.every((o) => o.visible)).toBe(true); expect(d.away.visible).toBe(false);
+  });
+  it("says what was new in a picture that stood still, and nothing about the rest", () => {
+    const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };
+    expect(heldBy(3.25, 128.4, was, { ...was, programs: 62, textures: 39, work: 71.6 })).toBe("3.3s 128ms (work 72, programs +2, textures -1)");
+    expect(heldBy(0.5, 60, was, { ...was, strips: 3 })).toBe("0.5s 60ms (work 2, strips 3)");
   });
 });

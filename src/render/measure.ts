@@ -6,8 +6,15 @@ import type { LandscapeStage } from "./stage";
 
 export const nextFrame = (): Promise<number> => new Promise((r) => requestAnimationFrame(r));
 
-/** Some seconds of flight: every picture, how long it took from the one before (ms) and how long the processor worked. */
-export interface Flown { ms: number[]; work: number[] }
+/** Some seconds of flight: every picture, how long it took from the one before (ms) and how long the processor worked. `held`: what was going on where one was held up. */
+export interface Flown { ms: number[]; work: number[]; held?: string[] }
+/** What a graphics card has been given so far, and a picture's work: what changes while the picture stands still is the likely cause. */
+export interface Given { programs: number; geometries: number; textures: number; strips: number; work: number }
+/** Longer than this (ms) one sees the picture stand still. */
+export const STILL = 45;
+/** One long picture: when in the flight, how long, the processor's part, and what was new in it. */
+export const heldBy = (at: number, ms: number, was: Given, is: Given): string => at.toFixed(1) + "s " + ms.toFixed(0) + "ms (work " + is.work.toFixed(0)
+  + (["programs", "geometries", "textures"] as const).map((k) => is[k] !== was[k] ? ", " + k + " " + (is[k] > was[k] ? "+" : "") + (is[k] - was[k]) : "").join("") + (is.strips ? ", strips " + is.strips : "") + ")";
 
 export interface Subject {
   stage: LandscapeStage;
@@ -20,7 +27,7 @@ export interface Subject {
 const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0;
 /** The mean, what 99 of 100 stay under, the longest, how many came late; and the processor's part. */
-const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1);
+const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
 /** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
 const SMOOTH = 17.6;
 /** Over the dunes between 24 and 40 km away from every other land. */

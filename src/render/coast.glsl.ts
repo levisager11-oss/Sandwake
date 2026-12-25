@@ -114,9 +114,11 @@ void main() {
     float near_ = out_ - ${FALL.toFixed(1)}; vec2 rock_ = vec2(1000.0, 0.0);
     if (known && s.told.y < 900.0) { rock_.x = s.told.y; near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
     // White horses where the wind blows free: short crests that lie across it, frayed, here and there a few together.
-    vec4 gusts = textureGrad(uVeil, vGround / 1024.0 + uTime * 0.0011, px / 1024.0, py / 1024.0);
+    // (Looked up once each, at a size between a pixel's length and its width. Left to the graphics card these stretched patterns took a quarter of the whole picture's time: seen flat it looks many times.)
+    float mean_ = 0.5 * log2(max(length(px) * length(py), 1e-6));
+    vec4 gusts = textureLod(uVeil, vGround / 1024.0 + uTime * 0.0011, max(mean_ - 1.0, 0.0));
     const mat2 ACROSS = mat2(18.0, 13.0, -6.0, 39.0) / 1024.0; // (their long side, and the way they run)
-    float crest = anew(uVeil, ACROSS * vGround + 0.16 * w2 + vec2(0.55, 1.1) * w1 + vec2(0.009, -0.045) * uTime, ACROSS * px, ACROSS * py, r, 29.0).y;
+    float crest = anew(1024.0 * (ACROSS * vGround + 0.16 * w2 + vec2(0.55, 1.1) * w1 + vec2(0.009, -0.045) * uTime), 1.0, 0.0, 30.0 * exp2(mean_), r, 29.0).y;
     float foam = 0.0, high = 0.52 * crest + 0.34 * long_.y + 0.36 * (gusts.z - 0.5);
     // (Most of the sea has no foam: what it is made of is only looked at where there can be some.)
     if (near_ < 190.0 || high > 0.50) {

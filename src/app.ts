@@ -25,7 +25,7 @@ import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
 import { createStage, type Quality } from "./render/stage";
-import { measure, nextFrame } from "./render/measure";
+import { heldBy, measure, nextFrame, STILL, type Given } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
@@ -938,15 +938,20 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
         stage,
         put(x, z, heading, up) { put(begin(x, z, heading, up, f.t)); course.aim(x, z, heading); },
         async fly(seconds, until) {
-          const ms: number[] = [], work: number[] = [], from = await nextFrame();
-          let last = from;
+          const ms: number[] = [], work: number[] = [], held: string[] = [], from = await nextFrame(), info = stage.renderer.info;
+          const given = (): Given => ({ programs: info.programs?.length ?? 0, geometries: info.memory.geometries, textures: info.memory.textures, strips: stage.numbers.strips, work: work.at(-1) ?? 0 });
+          let last = from, was = given(), is = was;
           while (last - from < seconds * 1000 && !until?.()) {
             const now = await nextFrame(), began = performance.now();
             // (Put away and taken out again: that time says nothing.)
-            if (now - last < 3000) { frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); }
+            if (now - last < 3000) {
+              // (How long this one had to wait was the doing of the one before.)
+              if (now - last > STILL && ms.length) held.push(heldBy((now - from) / 1000, now - last, was, is));
+              frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); was = is; is = given();
+            }
             last = now;
           }
-          return { ms, work };
+          return { ms, work, held };
         },
       }, say) + "\n" + facts();
     } finally { put(was); if (wasRunning) go(); }
