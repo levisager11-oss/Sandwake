@@ -35,6 +35,8 @@ void main() {
 
   vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G;
   float steep = length(s.slope), wall = steepened(G, vPos, smoothstep(0.55, 1.25, steep)), crack = 0.0;
+  // (On a wall as steep as that over a waterfall every small bend would turn a whole stripe of it away from the light.)
+  if (byWall > 0.0) G = normalize(mix(G, vec3(uFallWay.y, 0.12, -uFallWay.x), 0.55 * byWall * wall));
   vec3 rock = cliff(vPos, at, G, foot, dist, DEEP, MID, PALE, DARK, N, crack);
   // On the level lies sand that has blown in, thin over swells of bare rock, and rubble under the walls.
   float near = 1.0 - smoothstep(0.05, 0.40, flat_);
@@ -50,14 +52,15 @@ void main() {
   float wet = 0.0;
   if (byWall > 0.0) {
     // By a waterfall it is green on every ledge, and dark where the spray gets to.
-    vec4 tongue = textureGrad(uVeil, vec2(q.x / 37.0, q.y / 260.0), dFdx(q.xy) / vec2(37.0, 260.0), dFdy(q.xy) / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, vec2(q.x, q.y + q.z) / 21.0, dFdx(vec2(q.x, q.y + q.z)) / 21.0, dFdy(vec2(q.x, q.y + q.z)) / 21.0);
-    vec4 hair = textureGrad(uVeil, vec2(q.x / 9.0, q.y / 74.0) + 0.3, dFdx(q.xy) / vec2(9.0, 74.0), dFdy(q.xy) / vec2(9.0, 74.0));
-    float lush = grows(q, tuft.y * 0.45 + tuft.w * 0.30 + small.y * 0.25, mix(tongue.z, hair.y, 0.45)) * mix(1.0, 0.72, 1.0 - wall), soil = smoothstep(48.0, 20.0, length(q + vec3(0.0, 0.0, 16.0))) * (1.0 - wall) * step(-6.0, q.y);
+    // (A little sharper than it should be, or from afar each patch would be one flat colour.)
+    vec2 ex = dFdx(q.xy) * 0.4, ey = dFdy(q.xy) * 0.4, on = vec2(q.x, q.y + q.z), ox = dFdx(on) * 0.4, oy = dFdy(on) * 0.4;
+    vec4 tongue = textureGrad(uVeil, vec2(q.x / 37.0, q.y / 260.0), ex / vec2(37.0, 260.0), ey / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, on / 21.0, ox / 21.0, oy / 21.0), hair = wall > 0.5 ? textureGrad(uVeil, vec2(q.x / 9.0, q.y / 74.0) + 0.3, ex / vec2(9.0, 74.0), ey / vec2(9.0, 74.0)) : textureGrad(uVeil, on / 8.0 + 0.3, ox * 2.5 / 8.0, oy * 2.5 / 8.0);
+    float lush = grows(q, tuft.y * 0.35 + tuft.w * 0.25 + hair.w * 0.40, mix(tongue.z, hair.y, 0.45)) * mix(1.0, 0.72, 1.0 - wall), soil = smoothstep(48.0, 20.0, length(q + vec3(0.0, 0.0, 16.0))) * (1.0 - wall) * step(-6.0, q.y);
     ground = mix(ground, vec3(0.215, 0.142, 0.092) * (0.8 + 0.4 * small.z), soil * byWall * 0.8);
     wet = byWall * (max(smoothstep(15.0, 5.0, abs(q.x + (tongue.y - 0.5) * 9.0)) * wall, smoothstep(36.0, 14.0, length(q + vec3(0.0, 0.0, 16.0)))) * 0.85);
     ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.7 + 0.5 * tuft.z));
     // (Dry at its rim, then green.)
-    ground = mix(ground, mix(mix(vec3(0.300, 0.215, 0.110), vec3(0.150, 0.146, 0.066), smoothstep(0.25, 0.65, lush)), vec3(0.050, 0.056, 0.024), smoothstep(0.35, 0.95, lush) * clamp(1.15 - tuft.w * 0.9 + (small.z - 0.5) * 0.7, 0.0, 1.0)), smoothstep(0.0, 0.35, lush) * byWall);
+    ground = mix(ground, mix(mix(vec3(0.225, 0.172, 0.092), vec3(0.142, 0.138, 0.064), smoothstep(0.15, 0.55, lush)), vec3(0.050, 0.056, 0.024), smoothstep(0.35, 0.95, lush) * clamp(1.15 - tuft.w * 0.9 + (small.z - 0.5) * 0.7, 0.0, 1.0)), smoothstep(0.0, 0.35, lush) * byWall);
     N = normalize(mix(N, normalize(G + vec3(tuft.x - 0.5, 0.6, tuft.z - 0.5) * 1.3), lush * 0.6 * byWall));
   }
 

@@ -98,11 +98,11 @@ void main() {
     float dense = body + (thread - 0.50) * (1.5 + 1.1 * close) + (plume - 0.44) * (1.2 + (3.2 - 1.3 * close) * share) + (fine - 0.5) * 1.3 * close;
     a = mix(clamp(dense, 0.0, 1.0), smoothstep(0.02, 1.0, dense), smoothstep(90.0, 25.0, dist)) * smoothstep(0.0, 0.55 + 0.25 * layer, edge) * (0.92 - 0.27 * layer) * smoothstep(1.02, 0.93, share);
     a *= smoothstep(0.5, 2.5, dist);
-    light = misty(vPos, V, 0.8) * mix(vec3(0.80, 0.93, 0.95), vec3(1.0), smoothstep(0.15, 0.9, dense)) * (0.74 + 0.42 * clamp(dense, 0.0, 1.0));
+    light = misty(vPos, V, 0.8) * mix(vec3(0.80, 0.93, 0.95), vec3(1.0), smoothstep(0.15, 0.9, dense)) * (0.74 + 0.42 * clamp(dense, 0.0, 1.0)) * mix(1.0, 1.5, smoothstep(50.0, 260.0, dist));
   } else if (vKind == ${SPRAY}) {
     float r = dot(vOn.xy, vOn.xy); vec2 u = vOn.xy * 0.21 + vec2(vHow.y * 5.0, vHow.z * 3.0 - uTime * 0.01);
     float murk = texture(uSkins, vec3(u, ${RUST}.0)).a * 0.65 + texture(uSkins, vec3(u * 2.1 + 0.3, ${GRAIN}.0)).a * 0.35;
-    a = clamp(vHow.x * smoothstep(1.0, 0.05, r + (0.50 - murk) * 1.5) * 0.46, 0.0, 1.0) * smoothstep(0.0, 1.8, vPos.y - uFallHere.y - mix(uFallForm.y, 0.0, smoothstep(-18.0, -15.5, uFallWay.x * (vPos.z - uFallHere.z) - uFallWay.y * (vPos.x - uFallHere.x))));
+    a = clamp(vHow.x * smoothstep(1.0, 0.05, r + (0.50 - murk) * 1.5) * 0.36, 0.0, 1.0) * smoothstep(0.0, 1.8, vPos.y - uFallHere.y - mix(uFallForm.y, 0.0, smoothstep(-18.0, -15.5, uFallWay.x * (vPos.z - uFallHere.z) - uFallWay.y * (vPos.x - uFallHere.x))));
     light = misty(vPos, V, 0.0) * (0.92 + 0.16 * dot(vNormal, uLamp));
   } else if (vKind == ${BROOKS} || vKind == ${POOLS}) {
     // vOn: across (or how far out, 0 to 1), metres along it (or round it), how calm it is; the brook runs, the pool goes in rings.
@@ -167,7 +167,7 @@ function shadeAt(f: FallsPlace["fall"], x: number, L: Vector3): number {
   return top;
 }
 
-export function createWater(shared: Record<string, IUniform>, _past: Record<string, IUniform>, eye: Vector3, skins: Texture): Inside {
+export function createWater(shared: Record<string, IUniform>, _past: Record<string, IUniform>, eye: Vector3, skins: Texture, stone: ShaderMaterial): Inside {
   const time = { value: 0 }, form = new Vector4(200, -LEDGE, 0, 0), first = new BufferGeometry();
   // (Built with the scene, long before the first is seen: a single point will do for that.)
   for (const [name, n] of [["aAt", 3], ["aOn", 4], ["aHow", 4]] as const) first.setAttribute(name, new BufferAttribute(new Float32Array(3 * n), n));
@@ -194,6 +194,8 @@ export function createWater(shared: Record<string, IUniform>, _past: Record<stri
       // Where the edge of the light runs over the wall: straight, from what it is at both sides.
       if ((wait -= dt) < 0) { wait = 0.4; const a = shadeAt(fall, -42, light), b = shadeAt(fall, 0, light), c = shadeAt(fall, 42, light); shade[0] = (a + b * 2 + c) / 4; shade[1] = Math.max(-3, Math.min(3, (c - a) / 84)); }
       const go = fresh ? 1 : 1 - Math.exp(-1.2 * dt); sun.x += (shade[0] - sun.x) * go; sun.y += (shade[1] - sun.y) * go; sun.z = 2.5 + 0.02 * Math.min(900, far) * 0.2;
+      // (The puffs come last: a phone draws half of them, and nobody those of a fall that is far away.)
+      const all = mesh.geometry.index!.count; mesh.geometry.setDrawRange(0, all - PUFFS * 6 + (far > 1600 ? 0 : (stone.uniforms.uLevel.value as number) > 1 ? PUFFS : PUFFS >> 1) * 6);
       mesh.visible = true;
       if (!drawn || !caster) return;
       paint(p);

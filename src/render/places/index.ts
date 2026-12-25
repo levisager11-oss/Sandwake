@@ -186,13 +186,14 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     if (s.sent >= points) { g.index!.addUpdateRange(0, corners); g.index!.needsUpdate = true; }
   }
 
-  const frustum = new Frustum(), lens = new Matrix4();
+  const frustum = new Frustum(), lens = new Matrix4(), tells = Object.values(KINDS).filter((it) => it.whole);
   let cull = false;
   function look(camera: PerspectiveCamera): void {
     eye.setFromMatrixPosition(camera.matrixWorld);
     if (!cull) return;
     frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     numbers.triangles = numbers.calls = 0;
+    for (const it of tells) it.whole!(false);
     for (const s of slots) {
       const there = s.place && whole(s), ready = s.built && s.sent >= s.mould.points && s.far < seenFrom(s.place!);
       if (!ready && there && s.sent >= there.points && s.far < seenFrom(s.place!)) {
@@ -204,7 +205,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
         // (The birds circle high over it: from near by they are seen when it is not.)
         const r = s.ball.radius, whole = eye.distanceTo(s.ball.center) < FULLY[level] + Math.max(0, r - 10), itself = frustum.intersectsSphere(s.ball), parts = s.parts!, [from, to] = !itself ? parts.birds : whole ? parts.near : eye.distanceTo(s.ball.center) < MIDDLE && parts.middle || parts.far;
         s.ball.radius = KINDS[s.place!.kind]!.tall ?? 75; s.mesh.visible = frustum.intersectsSphere(s.ball); s.ball.radius = r;
-        KINDS[s.place!.kind]!.whole?.(itself && whole);
+        if (itself && whole) KINDS[s.place!.kind]!.whole?.(true);
         s.geometry.setDrawRange(from, to - from);
         if (s.mesh.visible) { numbers.calls++; numbers.triangles += s.geometry.drawRange.count / 3; }
       } else s.mesh.visible = false;

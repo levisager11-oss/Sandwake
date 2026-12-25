@@ -76,13 +76,13 @@ float watered(vec3 q, vec3 w, float soft) {
 }
 // The net of light that a pool throws up on the rock over it.
 float netted(vec3 p) {
-  vec2 q = (p.xz + p.y * vec2(0.37, 0.61)) * 0.16; float a = textureLod(uSkins, vec3(q + uTime * vec2(0.021, 0.013), ${RUST}.0), 1.0).a - 0.44, b = textureLod(uSkins, vec3(q.yx * 1.31 - uTime * vec2(0.017, 0.024), ${RUST}.0), 1.0).a - 0.44;
+  vec2 q = (p.xz + p.y * vec2(0.37, 0.61)) * 0.16; float a = textureLod(uSkins, vec3(q + uTime * vec2(0.021, 0.013), ${RUST}.0), 4.2).a - 0.44, b = textureLod(uSkins, vec3(q.yx * 1.31 - uTime * vec2(0.017, 0.024), ${RUST}.0), 4.2).a - 0.44;
   float line = 1.0 - smoothstep(0.0, 0.075, abs(a - b)); return line * line;
 }
 // The rock itself: what the caves are made of, in the colours of the canyon; paler where no weather comes. And outside wet and dark, with moss on what looks up.
 vec3 reddened(vec3 stone, float bed, float deep) {
   float layer = 0.5 + 0.5 * sin(bed * 0.72 + 1.4 * sin(bed * 0.23 + 1.0));
-  return dot(stone, vec3(0.34, 0.42, 0.24)) * mix(mix(vec3(2.00, 0.98, 0.64), vec3(2.10, 1.42, 1.02), smoothstep(0.45, 0.85, layer)), vec3(1.55, 1.12, 0.86), deep * 0.75);
+  return dot(stone, vec3(0.34, 0.42, 0.24)) * mix(mix(vec3(2.00, 0.98, 0.64), vec3(2.10, 1.42, 1.02), smoothstep(0.45, 0.85, layer)), vec3(1.48, 1.18, 0.95), deep * 0.80);
 }
 void overgrown(vec3 p, vec3 G, inout vec3 N, inout vec3 colour, inout float shine, inout float gloss) {
   vec3 q = byFall(p);
@@ -90,7 +90,7 @@ void overgrown(vec3 p, vec3 G, inout vec3 N, inout vec3 colour, inout float shin
   float wet = smoothstep(1.0, -7.0, q.z + (tuft.a - 0.44) * 5.0) * smoothstep(34.0, 12.0, length(q + vec3(0.0, 0.0, 16.0))), run = smoothstep(0.52, 0.62, texture(uSkins, vec3(q.x * 0.21, q.y * 0.034, ${STONE}.0)).a);
   colour *= mix(1.0, 0.50 - 0.12 * run, wet);
   // (It needs light: far in there is none, and none under the brow but a film.)
-  float moss = smoothstep(0.02, 0.42, wet * (0.30 + 0.60 * smoothstep(-0.25, 0.75, G.y)) * (1.0 - smoothstep(-11.0, -6.0, q.z)) + (tuft.a - 0.44) * 1.3 + (leaf.a - 0.5) * 0.35 - 0.30);
+  float moss = smoothstep(0.02, 0.42, wet * (0.30 + 0.60 * smoothstep(-0.25, 0.75, G.y)) * (1.0 - smoothstep(-11.0, -6.0, q.z)) + (tuft.a - 0.44) * 1.3 + (leaf.a - 0.5) * 0.10 - 0.30);
   // (Where one walks it is worn off.)
   moss *= 1.0 - 0.85 * smoothstep(1.35, 0.55, abs(q.z + 12.7 + 0.0165 * q.x * q.x + (tuft.x - 0.5) * 1.6)) * smoothstep(0.6, 0.9, G.y) * smoothstep(2.0, 0.6, q.y);
   colour = mix(colour, mix(vec3(0.036, 0.042, 0.017), vec3(0.128, 0.130, 0.056), clamp(leaf.a * 1.7 - 0.35 + (tuft.a - 0.44) * 0.8, 0.0, 1.0)), moss * 0.90); N = normalize(N + vec3(leaf.x - 0.5, 0.0, leaf.y - 0.5) * moss * 1.2);

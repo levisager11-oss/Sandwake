@@ -50,7 +50,8 @@ export function fallsForm(seed: number): Form {
   };
   const hollow = (x: number, y: number, z: number): number => {
     let d = 1e3;
-    if (z < -5) d = along(GALLERY, x, y, z, 1.2);
+    // (Before the ledge there is no rock left under the brow, or it would hang down there in thin rags.)
+    if (z < -5) d = along(GALLERY, x, y, max(z, -12.4 - 0.0142 * x * x), 1.2);
     if (z < 6) d = join(d, along(IN, x, y, z, 0.8), 1.0);
     if (z > -9) d = join(d, vault(hypot((x - HALL[0]) * 0.96, z - HALL[1]), y, HALL[2], HALL[3]), 1.2);
     if (z > 2) { d = join(d, along(ON, x, y, z, 0.8), 0.7); d = join(d, vault(hypot(x - ROOM[0], (z - ROOM[1]) * 1.05), y, ROOM[2], ROOM[3]), 0.7); }

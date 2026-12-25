@@ -291,9 +291,9 @@ export function createGround(renderer: WebGLRenderer): Ground {
 
   /** The relief of a strip. Over the dunes that is one draw, as ever; where another land begins, the dunes run out and that land is added on top. */
   function raise(s: Strip): void {
-    const r = map.rings[s.ring], p = pointOf(s.ring), from = (v: number, start: number): number => (start * FINE + wrap(v - start * FINE, POINTS)) * p;
-    // (A strip never wraps, so it lies in one piece in the world as well.)
-    const x0 = from(s.x, r.x), z0 = from(s.z, r.z), x1 = x0 + s.w * p, z1 = z0 + s.h * p, x = (x0 + x1) / 2, z = (z0 + z1) / 2, reach = Math.hypot(x1 - x0, z1 - z0) / 2 * STEEPEST;
+    const r = map.rings[s.ring], p = pointOf(s.ring), from = (v: number, start: number, long: number): number => (start * FINE + (long === POINTS ? 0 : wrap(v - start * FINE, POINTS))) * p;
+    // (A strip never wraps, so it lies in one piece in the world as well; and one that goes all the way across begins where its ring does.)
+    const x0 = from(s.x, r.x, s.w), z0 = from(s.z, r.z, s.h), x1 = x0 + s.w * p, z1 = z0 + s.h * p, x = (x0 + x1) / 2, z = (z0 + z1) / 2, reach = Math.hypot(x1 - x0, z1 - z0) / 2 * STEEPEST;
     prepare(s, relief);
     const here = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)) < HOME ? [] : LANDS.filter((l) => depthOf(l, x, z) + reach > 0);
     const whole = here.length === 1 && depthOf(here[0], x, z) - reach > WIDE;
