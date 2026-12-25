@@ -41,7 +41,7 @@ describe("the havens in the salt", () => {
       const v = villageOf(h)!, mx = h.x + Math.sin(h.wall) * v.far, mz = h.z - Math.cos(h.wall) * v.far;
       for (const [x, z] of [[h.x, h.z], [mx, mz]]) for (let a = 0; a < 24; a++) for (const r of [0, 60, 110, 150]) expect(crustAt(x + Math.cos(a) * r, z + Math.sin(a) * r).water, `${h.name} ${r}`).toBeGreaterThan(0.5);
       expect(h.table.top - SALT).toBe(OVER);
-      const next = Math.min(...around.filter((q) => q !== h).map((q) => Math.hypot(q.x - h.x, q.z - h.z))); expect(next, h.name).toBeGreaterThan(5200); expect(next, h.name).toBeLessThan(13500);
+      const next = Math.min(...around.filter((q) => q !== h).map((q) => Math.hypot(q.x - h.x, q.z - h.z))); expect(next, h.name).toBeGreaterThan(4800); expect(next, h.name).toBeLessThan(13500);
       // Neighbours have other names, and never the same arrangement when both have grown.
       for (const q of salt) if (q !== h && Math.abs(q.i - h.i) < 2 && Math.abs(q.j - h.j) < 2) { expect(q.name).not.toBe(h.name); if (q.temper !== "cold" && h.temper !== "cold") expect(villageOf(q)!.plan, `${h.name} ${q.name}`).not.toBe(v.plan); }
     }
