@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { FIRST } from "../src/flight/spec";
+import { createFlight } from "../src/flight/flight";
+import { FIRST, SPECS } from "../src/flight/spec";
 import { AWAY, dayOf, idOf, LANDS_FROM, today, TRIES, triesLeft, untilNext } from "../src/run/day";
 import { firstWay } from "../src/run/journey";
+import { newRun, runStep } from "../src/run/run";
 import { height } from "../src/world/dunes";
 import { heatAt } from "../src/world/embers";
 import { landAt, LANDS } from "../src/world/lands";
+import { nearestStone } from "../src/world/places";
 import { nearest, type Near } from "../src/world/rocks";
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, days = Array.from({ length: 48 }, (_, i) => idOf(new Date(Date.UTC(2026, 11, 25 + i, 13))));
@@ -48,5 +51,16 @@ describe("the daily run", () => {
       expect(here.land, name).toBe(l); expect(here.share, name).toBe(1); expect(nearest(x, y, z, near).d, name).toBeGreaterThan(90); expect(nearest(x + Math.sin(heading) * 160, y, z - Math.cos(heading) * 160, near).d, name).toBeGreaterThan(60);
       expect(w.to.land, name).toBe(l); expect(w.far, name).toBeGreaterThan(7000); expect(w.far, name).toBeLessThan(9500); if (l === "black") expect(heatAt(x, z, 45), name).toBe(0);
     }
+  }, 60000);
+  it("lets everybody fly for a while there before anything stands in the way: walls and cliffs count as well", () => {
+    const told: string[] = [];
+    for (const [l, x, z, heading] of AWAY) {
+      const y = height(x, z) + 45, way = firstWay(x, z, heading)!; let room = Infinity;
+      for (let d = 0; d <= 200; d += 10) { const px = x + Math.sin(heading) * d, pz = z - Math.cos(heading) * d; room = Math.min(room, y - height(px, pz), nearestStone(px, y, pz, near).d); }
+      // (Hands almost off, as somebody does who still has to look where they are.)
+      const hurt = FIRST.filter((c) => { const s = SPECS[c], f = createFlight(s, { x, z, y: y + s.stand, heading, speed: 40 }), run = newRun(f, heading, 1, undefined, null, 1, way.to.table); for (let i = 0; i < 5 * 120 && !run.end; i++) { runStep(run, f, { x: 0, y: 0.1, beat: 1, fold: 0 }, 1 / 120); f.events.length = 0; } return run.end !== null || run.hull < 1; });
+      if (room < 8 || hurt.length) told.push(`${l} ${x} ${z}: ${room.toFixed(0)} m to rock or ground on the first 200 m, hurt within five seconds: ${hurt.join(" ") || "none"}`);
+    }
+    expect(told).toEqual([]);
   }, 60000);
 });
