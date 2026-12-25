@@ -74,7 +74,7 @@ export const inZ = (o: { x: number; z: number; turn: number }, x: number, z: num
 /** Height of a floor at a place on it. */
 export const floorAt = (p: Pad, x: number, z: number): number => p.y + p.sx * inX(p, x, z) + p.sz * inZ(p, x, z);
 
-const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+export const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 /** Puts a village together: dice of its own, and everything that follows from where a floor or a house is. */
 export class Builder {
@@ -182,7 +182,6 @@ export class Builder {
     v.pads[pad].gates.push({ x: a[0], z: a[2], wide: 2.6 });
   }
 }
-export { clamp };
 
 // --- The table ------------------------------------------------------------------------------------------------------
 /** How far the table reaches from its middle in a direction (in its own space): it has corners, not a round rim. */

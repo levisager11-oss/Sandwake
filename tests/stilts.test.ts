@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
 import { createFlight, type Flight } from "../src/flight/flight";
-import { CRAFTS, SPECS, HERON, type Spec } from "../src/flight/spec";
+import { CRAFTS, HERON, SPECS } from "../src/flight/spec";
 import { BOARD, CLOTH, CORNERS, CRUST, Kit, LAMP, POINTS, POLE, ROOM, ROPE, STARES, TURN } from "../src/render/havens/kit";
 import { CROWD } from "../src/render/havens/people";
 import { plan } from "../src/render/havens/plan";
@@ -10,7 +10,7 @@ import { Soft } from "../src/render/havens/soft";
 import { launch, ways, newJourney } from "../src/run/journey";
 import { newRun, runStep, type Run } from "../src/run/run";
 import { height } from "../src/world/dunes";
-import { havenIn, havensNear, nearStilts, NET, villageOf, type Haven } from "../src/world/havens";
+import { havenIn, havensNear, nearStilts, villageOf, type Haven } from "../src/world/havens";
 import { crustAt, depthOf, landAt, SALT } from "../src/world/lands";
 import { nearestStone } from "../src/world/places";
 import type { Near } from "../src/world/rocks";
@@ -156,7 +156,7 @@ describe("what stops one there", () => {
       for (const q of v.huts) {
         const [x, z] = world(q.x, q.z), y = h.table.top + q.y + q.wall * 0.4; Object.assign(o, none()); nearStilts(x, y, z, o); expect(o.d, h.name).toBeLessThan(-0.5);
         // Out along the way it points, and one is outside.
-        const d = -o.d + 0.3; Object.assign(o, none(), {}); const p = { ...nearStilts(x, y, z, none()) }; nearStilts(x + p.nx * d, y + p.ny * d, z + p.nz * d, o); expect(o.d).toBeGreaterThan(p.d); expect(Math.hypot(p.nx, p.ny, p.nz)).toBeCloseTo(1, 3);
+        const d = -o.d + 0.3; Object.assign(o, none()); const p = { ...nearStilts(x, y, z, none()) }; nearStilts(x + p.nx * d, y + p.ny * d, z + p.nz * d, o); expect(o.d).toBeGreaterThan(p.d); expect(Math.hypot(p.nx, p.ny, p.nz)).toBeCloseTo(1, 3);
       }
     }
     // Nothing of it is felt anywhere else.
@@ -179,21 +179,21 @@ describe("what stops one there", () => {
 });
 
 /** Flies to the table over the open salt, and down to it on a slope. */
-function pilot(s: Spec): (f: Flight, r: Run) => Controls {
+function pilot(): (f: Flight, r: Run) => Controls {
   const at = none(), c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; let resting = false;
   return (f, r) => {
     const dx = r.goal.x - f.x, dz = r.goal.z - f.z, far = Math.hypot(dx, dz), off = Math.atan2(dx, -dz) - f.heading;
     if (f.strain > 0.75) resting = true; else if (f.strain < 0.3) resting = false;
     const ahead = nearestStone(f.x + Math.sin(f.heading) * 60, f.y, f.z - Math.cos(f.heading) * 60, at).d < 14 && far > 60, over = f.y - r.goal.top, want = far > 700 ? 45 : Math.max(0, far - 45) * 0.1 + (ahead ? 22 : 0), low = over < want;
     c.x = Math.max(-1, Math.min(1, 1.5 * Math.atan2(Math.sin(off), Math.cos(off)))); c.y = low ? 0.28 : f.onSand ? 0 : -0.12 - 0.4 * Math.min(1, Math.max(0, (over - want - 12) / 90)); c.beat = !resting && low ? 1 : 0;
-    void s; return c;
+    return c;
   };
 }
 describe("the table of boards", () => {
   it("holds every aircraft like one of rock, whichever side it comes from", () => {
     const told: string[] = []; let won = 0, all = 0;
     for (const c of CRAFTS) for (let k = 0; k < 6; k++) {
-      const h = salt[(k * 7 + CRAFTS.indexOf(c)) % salt.length], s = SPECS[c], a = k / 6 * Math.PI * 2 + 0.3, x = h.x + Math.cos(a) * 1500, z = h.z + Math.sin(a) * 1500, heading = Math.atan2(h.x - x, -(h.z - z)), f = createFlight(s, { x, z, y: SALT + 70, heading, speed: 40 }), r = newRun(f, heading, 1, 9000, null, 1, h.table), fly = pilot(s);
+      const h = salt[(k * 7 + CRAFTS.indexOf(c)) % salt.length], s = SPECS[c], a = k / 6 * Math.PI * 2 + 0.3, x = h.x + Math.cos(a) * 1500, z = h.z + Math.sin(a) * 1500, heading = Math.atan2(h.x - x, -(h.z - z)), f = createFlight(s, { x, z, y: SALT + 70, heading, speed: 40 }), r = newRun(f, heading, 1, 9000, null, 1, h.table), fly = pilot();
       for (let i = 0; i < 200 * 120 && !r.end; i++) { runStep(r, f, fly(f, r), 1 / 120); f.events.length = 0; }
       all++; if (r.end === "landed") { won++; expect(f.y - s.stand).toBeCloseTo(h.table.top, 0); } else told.push(`${s.name} at ${h.name} from ${a.toFixed(1)}: ${r.end}, left ${r.left.toFixed(0)}, hull ${r.hull.toFixed(2)}`);
       // And off again, with free air ahead.
@@ -207,6 +207,6 @@ describe("the table of boards", () => {
     expect(r.world.ground(h.x, h.z)).toBe(SALT); f.y = h.table.top + 3; expect(r.world.ground(h.x, h.z)).toBe(h.table.top); expect(r.world.ground(h.x + 40, h.z)).toBe(height(h.x + 40, h.z));
     // Its boards and posts are solid from all sides.
     const o = none(); expect(nearestStone(h.x, h.table.top + 2, h.z, o).d).toBeCloseTo(2, 1); expect(o.ny).toBeGreaterThan(0.99);
-    Object.assign(o, none()); expect(nearestStone(h.x + 6, h.table.top - 3.4, h.z, o).d).toBeLessThan(2.1); expect(NET).toBeGreaterThan(8000);
+    Object.assign(o, none()); expect(nearestStone(h.x + 6, h.table.top - 3.4, h.z, o).d).toBeLessThan(2.1);
   });
 });

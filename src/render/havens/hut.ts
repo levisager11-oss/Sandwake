@@ -1,7 +1,7 @@
 // A house of boards on a floor of boards: walls a little out of plumb, windows somebody has sawn where they were needed,
 // and a roof of reed, of old sheets of iron, or of a sail that has seen better days. Black ones stand straight.
 import type { Hut } from "../../world/stilts";
-import { BOARD, CLOTH, IRON, type Kit, LINEN, mix, RAW_BOARD, REED, ROOM, SHEET, TARRED, WOOD } from "./kit";
+import { BOARD, IRON, type Kit, LINEN, mix, RAW_BOARD, REED, ROOM, SHEET, TARRED, WOOD } from "./kit";
 import { cloth, lantern, perch, type P3 } from "./pieces";
 import { beam, boards, Frame } from "./timber";
 
@@ -180,10 +180,9 @@ export function black(k: Kit, h: Hut, slit: boolean): void {
   const f = new Frame(h.x, h.y, h.z, h.turn), dice = 0.4, steep = Math.abs(h.hx - h.hz) < 0.5, top = h.wall + h.peak;
   // Its front is the gable that looks to the table: for a hall the end of its own x, for a tower its z.
   for (let n = 0; n < 4; n++) {
-    const s = sideOf(f, h.hx, h.hz, n), front = steep ? n === 0 : n === 3, W = s.half, cut = front && slit ? (steep ? 0.34 : 0.55) : 0, high = !steep && s.gable ? 0 : h.wall, nv = Math.max(1, Math.round(h.wall / 3));
+    const s = sideOf(f, h.hx, h.hz, n), front = steep ? n === 0 : n === 3, W = s.half, cut = front && slit ? (steep ? 0.34 : 0.55) : 0, nv = Math.max(1, Math.round(h.wall / 3));
     const wall = (u0: number, u1: number, y0: number, y1: number): void => { k.use(BOARD, TARRED, dice); boards(k, s.at(u0, y0), s.at(u1, y0), s.at(u1, y1), s.at(u0, y1), [y0, u0], Math.max(1, Math.round((u1 - u0) / 3)), nv, 0.9); };
     if (cut) { wall(-W, -cut, -0.1, h.wall); wall(cut, W, -0.1, h.wall); } else wall(-W, W, -0.1, h.wall);
-    void high;
     const up = steep ? h.wall - 0.9 : top - 2.6;
     if (!steep && s.gable) {
       // The boards of the gable: in uprights, each as high as the roof lets it be.
@@ -208,6 +207,5 @@ export function black(k: Kit, h: Hut, slit: boolean): void {
     const X = h.hx + 0.55, slope = h.peak / h.hz, tiers = 14;
     for (const e of [-1, 1]) { k.use(BOARD, TARRED, dice); k.sheet(6, tiers, (u, v, p) => { const j = Math.round(v * tiers), q = 1 - (j >> 1) / (tiers / 2), step = j % 2 ? 0.0 : 0.34, z = (h.hz + out) * q + (j < tiers ? step : 0), g = f.at((e > 0 ? u - 0.5 : 0.5 - u) * 2 * X, h.wall + h.peak - (h.hz + out) * q * slope + 0.12 + (j % 2 ? 0.16 : 0), e * z); p.x = g[0]; p.y = g[1]; p.z = g[2]; p.a = v * 9; p.b = u * X * 2; p.open = j % 2 ? 0.6 : 1; }); }
     k.use(WOOD, 0, 0.05); beam(k, f.at(-X - 0.7, top + 0.25, 0), f.at(X + 0.7, top + 0.25, 0), 0.16, 0.2);
-    void CLOTH;
   }
 }

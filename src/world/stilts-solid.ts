@@ -1,6 +1,6 @@
 // What of a village on stilts one can run into: its houses and roofs, floors, ways, posts, the salt that has been heaped
 // up, boats, and the tall thing. Simple shapes, from the same numbers from which it is drawn. Cloth, ropes and nets give way.
-import { floorAt, inX, inZ, rimAt, TABLE_POSTS, UNDER, type Village } from "./stilts";
+import { rimAt, TABLE_POSTS, UNDER, type Village } from "./stilts";
 
 export interface Hit { d: number; nx: number; ny: number; nz: number }
 /** The nearest surface to a place in the village's own space, if it is nearer than `most`; `d` is less than 0 inside. The answer is overwritten by the next question. */
@@ -127,5 +127,3 @@ export function craneAt(m: { x: number; z: number; y: number; top: number; r: nu
   const mast = m.y + (m.top - m.y) * 0.62, rise = (m.top - mast) / m.r, s = Math.sin(m.turn), c = Math.cos(m.turn), back = 7;
   return { mast, butt: [m.x - s * back, mast - rise * back, m.z - c * back], tip: [m.x + s * m.r, m.top, m.z + c * m.r], hub: [m.x + s * 1.2 + c * 2.2, m.y + WHEEL + 0.25, m.z + c * 1.2 - s * 2.2] };
 }
-/** (For tests: whether a place lies over the boards of a floor.) */
-export const overPad = (v: Village, x: number, z: number, y: number): boolean => v.pads.some((p) => Math.abs(inX(p, x, z)) < p.hx && Math.abs(inZ(p, x, z)) < p.hz && Math.abs(floorAt(p, x, z) - y) < 0.4);

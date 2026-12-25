@@ -4,12 +4,12 @@ import { UNDER, type Mark, type P3 } from "../../world/stilts";
 import { craneAt, LAMP_HOUSE, millAt, MILL_FOOT, NECK, WHEEL } from "../../world/stilts-solid";
 import { BOARD, CLOTH, INDIGO, IRON, type Kit, LINEN, MADDER, mix, OCHRE, RAW_BOARD, REED, ROOM, SACK, TAU, WOOD } from "./kit";
 import { banner, lantern, perch } from "./pieces";
-import { beam, boards, floor, Frame, rungs } from "./timber";
+import { boards, floor, Frame, rungs } from "./timber";
 
-export interface MarkLook { dyes: readonly number[]; left: boolean; cold: boolean }
+export interface MarkLook { left: boolean }
 
 export function* landmark(k: Kit, m: Mark, o: MarkLook): Generator<void> {
-  if (m.kind === "mill") yield* mill(k, m, o); else if (m.kind === "lookout") yield* lookout(k, m, o); else if (m.kind === "crane") yield* crane(k, m, o); else mast(k, m, o);
+  if (m.kind === "mill") yield* mill(k, m, o); else if (m.kind === "lookout") yield* lookout(k, m, o); else if (m.kind === "crane") yield* crane(k, m, o); else mast(k, m);
 }
 
 /** Eight sails like those of a junk, hung in a turning cage: whichever way the wind blows, some of them pull. It lifts the brine. */
@@ -101,10 +101,9 @@ function* crane(k: Kit, m: Mark, o: MarkLook): Generator<void> {
 }
 
 /** A thin mast of iron with white lights, held by wires. */
-function mast(k: Kit, m: Mark, o: MarkLook): void {
+function mast(k: Kit, m: Mark): void {
   k.use(IRON, 0); k.pole([[m.x, m.y - 0.4, m.z], [m.x, mix(m.y, m.top, 0.5), m.z], [m.x, m.top, m.z]], [m.r, m.r * 0.75, m.r * 0.35], 6);
   const tall = m.top - m.y, n = tall > 30 ? 5 : 1;
   for (let i = 0; i < n; i++) lantern(k, m.x, m.top - 0.4 - i * tall * 0.12, m.z, i ? 1 : 1.5, 7, i ? 1.3 : 2.2);
   if (tall > 30) for (let i = 0; i < 3; i++) { const a = (i + 0.25) / 3 * TAU; k.use(IRON, 0); k.rope([[m.x, m.top - 2, m.z], [m.x + Math.cos(a) * 15, UNDER, m.z + Math.sin(a) * 15]], 0.03); }
-  void o;
 }

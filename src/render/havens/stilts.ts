@@ -41,7 +41,7 @@ export function* stilts(k: Kit, s: Site, v: Village): Generator<void> {
     if (v.strict) black(k, h, v.plan === "hall" ? n === 0 : n < 5); else doors.push(yield* hut(k, h, { lit, dyes, paint: v.left ? 0.4 : 0.55, awnings: warm ? 0.42 : 0 }));
     yield;
   }
-  for (const m of v.marks) yield* landmark(k, m, { dyes, left: v.left, cold: v.strict });
+  for (const m of v.marks) yield* landmark(k, m, { left: v.left });
   // --- Below.
   for (const [n, c] of v.cones.entries()) { cone(k, c, v.strict); if (n % 8 === 7) yield; }
   for (const o of v.boats) boat(k, o, warm && k.chance(0.45) ? dyes : null);

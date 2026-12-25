@@ -339,9 +339,10 @@ void main() {
     colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7);
   } else colour = vec3(0.21, 0.175, 0.135); // rope
   // The salt climbs from the water up everything that stands in it.
-  float over = vOwn.y - uSalt.x;
-  if (uSalt.z > 0.5 && stuff != ${K.CRUST} && over < uSalt.y * 1.7) {
-    float grown = 1.0 - smoothstep(0.35, 0.75, over / uSalt.y * 0.62 + (texture(uSkins, vec3(q / 2.3 + vDice, ${GRAIN}.0)).a - 0.5) * 1.5);
+  // (Boards down there are boats and stages: somebody knocks it off those, or used to.)
+  float over = vOwn.y - uSalt.x, climbs = uSalt.y * (stuff == ${K.BOARD} ? 0.16 : 1.0);
+  if (uSalt.z > 0.5 && stuff != ${K.CRUST} && over < climbs * 1.7) {
+    float grown = 1.0 - smoothstep(0.35, 0.75, over / climbs * 0.62 + (texture(uSkins, vec3(q / 2.3 + vDice, ${GRAIN}.0)).a - 0.5) * 1.5);
     colour = mix(colour, SALTY * 0.94, grown * 0.9); shine *= 1.0 - grown;
   }
 
@@ -352,7 +353,7 @@ void main() {
     if (uLevel > 0) sunny *= shaded(vPos);
   }
   // (The salt throws back more light than sand does, and whiter; and what shines into a heap of it comes out again elsewhere.)
-  vec3 white = uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.10 * sunny + 0.02 * reaches(vPos)) : vec3(0.0)));
+  vec3 white = uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.04 * sunny + 0.085 * reaches(vPos)) : vec3(0.0)));
   vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * 1.22; // (thrown back and forth between so many walls)
   colour *= lit + uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
   if (shine > 0.0) colour += uSunLight * sunny * shine * pow(max(dot(N, normalize(uLamp + V)), 0.0), 24.0);
