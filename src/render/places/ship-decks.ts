@@ -138,7 +138,7 @@ export function* walls(y: ShipSlip): Generator<void> {
   yield* wall(y, PART, mid(PART), over(PART), DOORWAY, INDOORS, INDOORS, (h) => half(PART, h) - 0.02, 635, 0.05);
   yield* wall(y, BULK, () => -2.5, (x) => deckAt(BULK, x) - 0.1, { x: GAP.x, half: GAP.half, high: GAP.high + 1.0 }, INDOORS, INDOORS, (h) => half(BULK, h) - 0.02, 636, 0.55);
   // The end of the hold: there nobody ever got through.
-  m.sheet = INDOORS; for (let k = 0; k < 9; k++) { const h0 = -2.2 + k * 0.62, h1 = min(h0 + 0.61, deckAt(43.5) - 0.1), w = half(43.6, h0) - 0.05; m.age = 0.3 + 0.4 * rand2(k, 1, 637); y.quad(WOOD, [-w, h0, 43.6], [w, h0, 43.6], [w, h1, 43.6], [-w, h1, 43.6], [0, 0, -1], 2 * w, 0.208, k * 3.7, grain(rand2(k, 2, 637))); }
+  m.sheet = INDOORS; for (let k = 0; k < 9; k++) { const h0 = -2.2 + k * 0.62, h1 = min(h0 + 0.63, deckAt(43.5) - 0.1), w = half(43.6, h0) - 0.05; m.age = 0.3 + 0.4 * rand2(k, 1, 637); y.quad(WOOD, [-w, h0, 43.6], [w, h0, 43.6], [w, h1, 43.6], [-w, h1, 43.6], [0, 0, -1], 2 * w, 0.208, k * 3.7, grain(rand2(k, 2, 637))); }
   yield;
   // The door of the cabin stands open, and hangs a little.
   const dx = DOOR.x - DOOR.half + 0.03, foot = deckAt(FRONT, DOOR.x) + 0.05; m.sheet = OLD; m.age = 0.7;
@@ -170,8 +170,8 @@ export function* fittings(y: ShipSlip): Generator<void> {
   if (fine) { m.age = 0.2; const from = m.points; y.beam(HARD, Array.from({ length: 13 }, (_, k) => on(k / 12 * 2 * PI, 0.115, -0.135)), (k) => [cos(k / 12 * 2 * PI), sin(k / 12 * 2 * PI), 0], 0.02, 0.05); metal(y, from, BRONZE); }
   yield;
   // The lamp at her stern: a cage of iron as large as a child, on a bent post; its glass is gone.
-  const p = poopAt(LANTERN.s), top = p + 1.12, from = m.points; m.age = 0.65; m.sheet = 0;
-  y.round(HARD, [[0, p, LANTERN.s], [0, p + 0.6, LANTERN.s - 0.02], [0, p + 0.95, LANTERN.s + 0.22], [0, top, LANTERN.s + 0.62]], (k) => 0.07 - 0.008 * k, fine ? 8 : 5);
+  const p = poopAt(LANTERN.s), top = p + 0.94, from = m.points; m.age = 0.65; m.sheet = 0;
+  y.round(HARD, [[0, p, LANTERN.s], [0, p + 0.5, LANTERN.s - 0.02], [0, p + 0.78, LANTERN.s + 0.22], [0, top, LANTERN.s + 0.62]], (k) => 0.07 - 0.008 * k, fine ? 8 : 5);
   const at = (a: number, q: number, h: number): Spot => [cos(a) * q, top + h, LANTERN.s + 0.62 + sin(a) * q], K = 6;
   for (const [h, q] of fine ? [[0, 0.17], [0.08, 0.24], [0.72, 0.31], [0.80, 0.25]] : [[0.05, 0.24], [0.76, 0.30]]) y.beam(HARD, Array.from({ length: K + 1 }, (_, k) => at(k / K * 2 * PI, q, h)), (k) => [cos(k / K * 2 * PI), 0, sin(k / K * 2 * PI)], 0.05, 0.04);
   for (let k = 0; k < K; k++) { const a = k / K * 2 * PI; y.beam(HARD, [at(a, 0.24, 0.08), at(a, 0.31, 0.72)], () => [cos(a), 0, sin(a)], 0.03, 0.03); if (fine) y.beam(HARD, [at(a, 0.28, 0.80), at(a, 0.16, 1.02), at(a, 0.03, 1.12)], () => [cos(a) * 0.6, 0.8, sin(a) * 0.6], (q) => 0.27 * (1 - 0.45 * q), 0.015, [true, false, true]); }

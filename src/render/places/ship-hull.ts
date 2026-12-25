@@ -169,18 +169,18 @@ export function* stern(y: ShipSlip, inner: boolean): Generator<void> {
 
 /** What once looked ahead under the bow: long worn to a shape one can only guess, something with folded wings, or arms. */
 export function* figure(y: ShipSlip): Generator<void> {
-  const { m, detail } = y, N = detail === 2 ? 18 : 7, R = detail === 2 ? 14 : 7;
+  const { m, detail } = y, N = detail === 2 ? 20 : 8, R = detail === 2 ? 14 : 7;
   m.sheet = OLD; m.age = 0.95;
   // Hips, waist, shoulders, throat, head: how far along, how wide, how deep.
-  const form = [[0, 0.30, 0.34], [0.12, 0.40, 0.42], [0.28, 0.38, 0.36], [0.42, 0.29, 0.29], [0.56, 0.40, 0.37], [0.66, 0.43, 0.36], [0.74, 0.27, 0.25], [0.79, 0.17, 0.20], [0.86, 0.24, 0.29], [0.93, 0.23, 0.28], [1, 0.05, 0.08]] as const;
+  const form = [[0, 0.14, 0.33], [0.10, 0.27, 0.40], [0.20, 0.37, 0.40], [0.30, 0.37, 0.35], [0.42, 0.29, 0.29], [0.56, 0.40, 0.37], [0.66, 0.43, 0.36], [0.74, 0.27, 0.25], [0.79, 0.17, 0.20], [0.86, 0.24, 0.29], [0.93, 0.23, 0.28], [1, 0.05, 0.08]] as const;
   const at = (t: number, c: 1 | 2): number => { let k = 0; while (k < form.length - 2 && form[k + 1][0] < t) k++; const q = (t - form[k][0]) / (form[k + 1][0] - form[k][0]), e = q * q * (3 - 2 * q); return form[k][c] + (form[k + 1][c] - form[k][c]) * e; };
-  const foot: Spot = [0, 4.6, stemAt(4.6) - 0.45], ids: number[][] = [];
+  const foot: Spot = [0, 4.1, stemAt(4.1) - 0.22], ids: number[][] = [];
   for (let k = 0; k <= N; k++) {
     // It leans out over what was water, and holds its head up.
-    const t = k / N, h = foot[1] + 3.9 * t, s = foot[2] - 1.55 * sin(t * 1.9) + 0.28 * smooth(0.72, 1, t), row: number[] = [], wide = at(t, 1) * 1.15, deep = at(t, 2) * 1.15;
+    const t = k / N, h = foot[1] + 4.4 * t, s = foot[2] - 1.85 * sin(t * 1.85) + 0.30 * smooth(0.72, 1, t), row: number[] = [], wide = at(t, 1) * 1.15, deep = at(t, 2) * 1.15;
     for (let j = 0; j <= R; j++) {
       const a = j / R * 2 * PI, c = cos(a), d = sin(a), fold = 0.10 * smooth(0.12, 0.3, t) * smooth(0.72, 0.5, t) * max(0, cos((abs(c) - 0.75) * 7)) * max(0, d + 0.4), wear = 0.05 * noise(t * 5, a * 1.3, 627) * sin(PI * t);
-      const r = 1 + fold * 2.2 + wear * 2; row.push(y.put(WOOD, c * wide * r, h + 0.10 * d, s + d * deep * r, [c / wide, 0.25 * cos(t * 9), d / deep], t * 3.9, j / R * 1.8, WHOLE, 0.7 + 0.3 * smooth(-1, 0.4, -d), 0.35 + 0.25 * smooth(0.3, 0, t)));
+      const r = 1 + fold * 2.2 + wear * 2; row.push(y.put(WOOD, c * wide * r, h + 0.10 * d, s + d * deep * r, [c / wide, 0.25 * cos(t * 9), d / deep], t * 3.9, j / R * 1.8, WHOLE, 0.7 + 0.3 * smooth(-1, 0.4, -d), 0.20 + 0.12 * d));
     }
     if (k) for (let j = 0; j < R; j++) { m.face(ids[k - 1][j], ids[k - 1][j + 1], row[j]); m.face(row[j], ids[k - 1][j + 1], row[j + 1]); }
     ids.push(row);

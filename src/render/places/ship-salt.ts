@@ -1,6 +1,6 @@
 // The salt: terraces round the hull, the floor of it in the hold, teeth that hang from the beams, what lies along the rail
 // like snow, and the crystals behind the wall before the bow, where nobody has disturbed them.
-import { along, BULK, CLIMB, deckAt, FRONT, half, HATCH, HOLD, inBreach, poopAt, POOP, smooth, sternAt, SUNK } from "../../world/ship-form";
+import { BREACH_AT, BULK, CLIMB, deckAt, FRONT, half, HATCH, HOLD, inBreach, poopAt, POOP, smooth, sternAt, SUNK } from "../../world/ship-form";
 import { MOST, STEP } from "../../world/ship-crust";
 import { hull, lies } from "../../world/giant-ground";
 import { noise, rand2 } from "../../world/noise";
@@ -84,14 +84,25 @@ export function* floor(y: ShipSlip): Generator<void> {
     const s = HOLD[0] - 0.3 + (HOLD[1] + 0.5 - HOLD[0]) * k / N, row: number[] = [];
     for (let q = 0; q <= M; q++) {
       const t = q / M * 2 - 1, side = t > 0 ? 1 : -1, ground = hull(h, 0, level, lies(h, s, 0, -SUNK)[2])[2], w = half(s, ground - side * 0.4) - 0.04, x = t * w, door = side > 0 && inBreach(s, 0, 1) ? 1 : 0, [X, , Z] = lies(h, s, x, ground), e = 0.25;
-      const at = X + door * smooth(0.55, 1, t) * 1.5, up = door ? high(X, Z) * smooth(1.02, 0.8, t) - 0.03 : high(X, Z);
+      const up = high(X, Z);
       m.age = 0.22 + 0.25 * noise(s * 0.4, x * 0.4, 656) + 0.25 * smooth(0.8, 1, abs(t));
-      row.push(lay(y, at, up, Z, [-(high(X + e, Z) - high(X - e, Z)) / (2 * e), 1, -(high(X, Z + e) - high(X, Z - e)) / (2 * e)], 1));
+      row.push(lay(y, X + (door && q === M ? 0.12 : 0), up, Z, [-(high(X + e, Z) - high(X - e, Z)) / (2 * e), 1, -(high(X, Z + e) - high(X, Z - e)) / (2 * e)], 1));
     }
     rows.push(row);
     if (k) for (let q = 0; q < M; q++) { m.face(rows[k - 1][q], rows[k - 1][q + 1], rows[k][q]); m.face(rows[k][q], rows[k - 1][q + 1], rows[k][q + 1]); }
     if (k % 5 === 4) yield;
   }
+}
+
+/** Out through the breach the salt of the hold runs onto that outside in a thin tongue. */
+export function* tongue(y: ShipSlip): Generator<void> {
+  const { m, ship: { h } } = y, N = 9, M = 5, rows: number[][] = []; m.sheet = OUT;
+  for (let k = 0; k <= N; k++) {
+    const t = k / N * 2 - 1, s = BREACH_AT + 2.35 * t, w = half(s, -1.4) - 0.1; rows.push([]);
+    for (let q = 0; q <= M; q++) { const x = w + (2.3 - 1.3 * t * t + 0.5 * noise(s * 0.9, 4, 664)) * q / M, [X, , Z] = lies(h, s, x, -SUNK), thick = 0.115 * (1 - (q / M) ** 1.5) * (1 - 0.4 * t ** 4); m.age = 0.3; rows[k].push(lay(y, X, thick - 0.005, Z, [0.06 * q / M, 1, 0], q ? 1 : 0.7, 0.05 + thick * 7 - 0.35 * noise(s * 2.3, x * 2.1, 665) * q / M)); }
+    if (k) for (let q = 0; q < M; q++) { m.face(rows[k - 1][q], rows[k - 1][q + 1], rows[k][q]); m.face(rows[k][q], rows[k - 1][q + 1], rows[k][q + 1]); }
+  }
+  yield;
 }
 
 /** A tooth of salt, from its root down (or up, if `long` is less than 0). */

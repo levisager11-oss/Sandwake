@@ -12,12 +12,14 @@ import { createSkins, type Skins } from "../rocks/skins";
 import type { CavePlace } from "../../world/caves";
 import { daylight, raiseCave } from "./cave";
 import { createInside } from "./cave-inside";
+import { raiseBoat } from "./boat";
 import { raiseDown } from "./fallen";
 import { createFinds } from "./finds";
 import { kept, Mould, POINTS, WITHIN, type Parts } from "./mould";
 import { createPast, type Caster } from "./past";
 import { closeTo, dayAt, raiseGiant } from "./giant";
 import { giantLit } from "./giant-light";
+import type { BoatPlace } from "../../world/boat";
 import type { ShipPlace } from "../../world/ship";
 import * as ship from "./ship";
 import { createShafts } from "./shafts";
@@ -76,6 +78,7 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   giant: { raise: (m, p, zero) => raiseGiant(m, p as GiantPlace, zero, flock), close: (p) => closeTo(p as GiantPlace), day: (p, f) => dayAt(p as GiantPlace, f), inside: createShafts(giantLit) },
   ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), looms: ship.looms, inside: createShafts(ship.shipLit) },
   cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
+  boat: { raise: (m, p, zero) => raiseBoat(m, p as BoatPlace, zero, flock), close: (p) => ovals(p, [[0, 0, 0, 3.5, 1.1]]) },
   courier: { raise, close: (p) => ovals(p, LAYOUTS[p.layout].solids) },
   fallen: { raise: (m, p, zero) => raiseDown(m, p as FallenPlace, zero), close: (p) => ovals(p, (p as FallenPlace).way.solids), inside: createScraped },
 };

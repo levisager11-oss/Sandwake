@@ -8,6 +8,8 @@ import { looms, raiseShip } from "../src/render/places/ship";
 import { EYES, newWalker, walk, type Underfoot, type Walker } from "../src/walk/walker";
 import { out } from "../src/world/couriers";
 import { height } from "../src/world/dunes";
+import { isBoat, REACH as BOAT } from "../src/world/boat";
+import { raiseBoat } from "../src/render/places/boat";
 import { firm } from "../src/world/firm";
 import { hull, lies } from "../src/world/giant-ground";
 import { havensNear } from "../src/world/havens";
@@ -197,4 +199,26 @@ describe("the ship in the salt", () => {
     expect(steps).toBeGreaterThan(150);
     expect(roomAt(20, 0, 0)).toBe("hold"); expect(roomAt(20, 0, deckAt(20) + 1)).toBeNull(); expect(roomAt(56, 0, deckAt(56) + 1)).toBe("cabin"); expect(roomAt(FRONT + 2, 0, poopAt(FRONT + 2) + 1)).toBeNull();
   }, 60000);
+});
+
+describe("the boat in the salt", () => {
+  const boats = all.filter(isBoat);
+  it("lies here and there where no ship stands, on ground that bears", () => {
+    expect(boats.length).toBeGreaterThan(12); expect(boats.length).toBeLessThan(ships.length * 1.6);
+    for (const p of boats) { expect(firm(p.x, p.z)).toBe(true); for (const h of havensNear(p.x, p.z, 3000)) expect(Math.hypot(h.x - p.x, h.z - p.z)).toBeGreaterThan(1499); }
+  });
+  it("can be walked round, not through, and what lies there can be reached", () => {
+    for (const p of boats) {
+      const name = `${p.i},${p.j}`, in_ = { x: p.x + 0.1, z: p.z }; p.solid(in_, SALT); expect(Math.hypot(in_.x - p.x, in_.z - p.z), name).toBeGreaterThan(1);
+      expect(p.finds.length, name).toBeGreaterThan(0);
+      for (const f of p.finds) { const to = { x: f.x, z: f.z }; p.solid(to, SALT); expect(Math.hypot(to.x - f.x, to.z - f.z, EYES + SALT - f.y), `${name}: ${f.kind}`).toBeLessThan(2.4); expect(f.y - SALT, name).toBeGreaterThan(0.05); expect(f.y - SALT, name).toBeLessThan(1.1); }
+    }
+  });
+  it("is built small and sound", () => {
+    for (const p of boats.slice(0, 8)) {
+      const m = new Mould(); m.clear(p.turn, p.mirror); m.lie(() => 0, () => 0); const work = raiseBoat(m, p, SALT, flock); let r = work.next(); while (!r.done) r = work.next();
+      expect((r.value.near[1] - r.value.near[0]) / 3).toBeLessThan(6000); expect((r.value.far[1] - r.value.far[0]) / 3).toBeLessThan(1500);
+      for (let k = 0; k < m.points; k++) { expect(Number.isFinite(m.at[k * 3] + m.at[k * 3 + 1] + m.at[k * 3 + 2] + m.on[k * 4] + m.on[k * 4 + 2])).toBe(true); if ((m.how[k * 4] & 15) !== BIRD) expect(Math.hypot(m.at[k * 3], m.at[k * 3 + 2])).toBeLessThan(BOAT); }
+    }
+  });
 });

@@ -543,7 +543,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     else if (done) { course.mend(done.which); deed("mended"); }
     for (const p of places.near) if (Math.hypot(p.x - w.x, p.z - w.z) < GIANT) behold(p, w);
     for (const p of w.steps) { if (sands.firm(p.x, p.z) < 0.5) tracks.step(p); trodden = { x: f.x, z: f.z }; }
-    tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
+    tread.indoors = indoors; tread.hard = sands.firm(w.x, w.z); tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
     tread.works = afoot && input.holds && afoot.deed?.able ? afoot.deed.kind : null;
     w.steps.length = 0;
   }

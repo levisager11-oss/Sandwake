@@ -8,6 +8,8 @@ export interface Foot {
   steps: number; deep: number;
   /** What the hands are busy with, while they are. */
   works: DeedKind | null;
+  /** 1 where one walks on wood or hard salt, 0 on sand. */
+  hard?: number;
   /** How far inside of a hull or a cave one is, 0 to 1: every step comes back from the walls, and the wind stays outside. */
   indoors: number;
 }
@@ -27,9 +29,11 @@ export function createFootsteps() {
         side = -side;
         // Never the same one twice in a row.
         last = (last + 1 + Math.floor(Math.random() * 4)) % 5;
-        const vol = 0.16 + 0.2 * f.deep, name = `step-${last + 1}` as "step-1";
-        if (samples.has(name)) samples.play(name, vol, 0.88 + 0.2 * Math.random() + 0.02 * f.pace, side * 0.12);
+        const hard = f.hard ?? 0, vol = (0.16 + 0.2 * f.deep) * (1 - 0.55 * hard), name = `step-${last + 1}` as "step-1";
+        if (samples.has(name)) samples.play(name, vol, 0.88 + 0.2 * Math.random() + 0.02 * f.pace + 0.22 * hard, side * 0.12);
         else puff(vol * 0.8, 900, 420, 260, 0.16, 0.7, 0, side * 0.12);
+        // Under it a dull knock, never quite the same.
+        if (hard > 0.5) puff(0.20 + 0.05 * f.pace, 240 + 60 * Math.random(), 170, 95, 0.11, 1.3, 0, side * 0.10);
       }
       if (f.slide > 0.25 && (hiss -= dt) < 0) { hiss = 0.16 + 0.12 * Math.random(); puff(0.12 * f.slide, 2600, 3400, 1500, 0.4, 0.5, 0, Math.random() - 0.5); }
       // One only hears oneself breathe after running or climbing.

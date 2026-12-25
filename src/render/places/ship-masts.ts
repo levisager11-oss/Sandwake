@@ -21,7 +21,7 @@ function mast(y: ShipSlip, q: Mast, foot: number, through: number, broken: boole
   if (!fine) return;
   // Iron bands hold it together, for it is made of several trees.
   const from = m.points; m.sheet = 0; m.age = 0.8;
-  for (let h = through + 0.9, k = 0; h < q.top - 1; h += 2.3 + 0.3 * k, k++) { const at = mastAt(q, h), r = q.r * (broken ? 0.95 : 1 - 0.58 * max(0, (h - foot) / (q.top - foot)) ** 1.3) + 0.018; y.round(HARD, [[at[0], h - 0.06, at[2]], [at[0], h + 0.06, at[2]]], () => r, 8); }
+  for (let h = through + 0.9, k = 0; h < q.top - 1; h += 2.3 + 0.3 * k, k++) { const at = mastAt(q, h), r = q.r * (broken ? 0.95 : 1 - 0.58 * max(0, (h - foot) / (q.top - foot)) ** 1.3) + 0.018; y.round(HARD, [[at[0], h - 0.06, at[2]], [at[0], h + 0.06, at[2]]], () => r, 11); }
   metal(y, from, IRON);
   // Wedges and a collar where it goes through the deck.
   m.sheet = OLD; m.age = 0.7; for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI, r = q.r + 0.07, c = mastAt(q, through); y.board([cos(a) * r, c[1] - 0.05, c[2] + sin(a) * r], [cos(a) * r, c[1] + 0.13 + 0.05 * rand2(k, 1, 640), c[2] + sin(a) * r], [cos(a), 0, sin(a)], 0.24, 0.12, rand2(k, 2, 640), 0.7); }

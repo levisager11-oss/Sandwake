@@ -2,6 +2,7 @@
 // the same net and has one line in KINDS.
 import type { Craft } from "../flight/spec";
 import type { Fallen } from "../net/fallen";
+import { raiseBoat, REACH as BOAT } from "./boat";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
@@ -14,7 +15,7 @@ import { rand2 } from "./noise";
 import { raiseShip, REACH as SHIP } from "./ship";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship";
+export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -76,7 +77,7 @@ const KINDS: readonly Kind[] = [
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -114,14 +115,17 @@ function* build(i: number, j: number): Generator<undefined, Place | null> {
   }
   return null;
 }
+/** Where no ship stands, but one could, there lies a boat this often. */
+const BOATS = 0.5;
 /** What stands in the salt: there it is level everywhere, but only dry, firm crust bears it. */
 function* inSalt(i: number, j: number, mx: number, mz: number): Generator<undefined, Place | null> {
   const at = yield* firmIn(i, j, mx, mz);
   if (!at) return null;
   while (!havensAhead(mx, mz, NET + HAVEN, 0)) yield;
   const free = at.filter((o) => havensNear(o.x, o.z, HAVEN).length === 0)[0];
-  if (!free || !(yield* turnOf(i, j, NET))) return null;
-  return yield* raiseShip(i, j, free.x, free.z, 0, sand);
+  if (!free) return null;
+  if (yield* turnOf(i, j, NET)) return yield* raiseShip(i, j, free.x, free.z, 0, sand);
+  return rand2(i, j, 294) < BOATS ? raiseBoat(i, j, free.x, free.z, 0, sand) : null;
 }
 /** Looks for the best ground a kind of place can have in a square. */
 function* room(i: number, j: number, mx: number, mz: number, { level: { r: wide, slope, off }, land: from }: Kind, near: readonly { x: number; z: number; r: number }[]): Generator<undefined, { x: number; z: number } | null> {
