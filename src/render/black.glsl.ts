@@ -65,7 +65,7 @@ void main() {
   float narrow = min(length(px), length(py)), grain = pow(foot, 0.6) * pow(max(narrow, foot * 0.05), 0.4);
   // Four sizes of the same: whole flows that lie over one another, each with a tone of its own; toes as long as a hall, and as a room; and for whoever stands there those one steps over, with their ropes.
   // (The largest are far too large for patches: they are bent instead, everywhere another way.)
-  vec4 flow = textureLod(uLava, (vGround + 270.0 * (broad.yz - 0.5)) / 1024.0, max(log2(grain * pow(foot / max(narrow, foot * 0.05), 0.18)), 1.0)) - 0.5, hall = vec4(0.0), toes = vec4(0.0), skin_ = vec4(0.0), grit = vec4(0.5);
+  vec4 flow = cinder > 0.99 ? vec4(0.0) : textureLod(uLava, (vGround + 270.0 * (broad.yz - 0.5)) / 1024.0, max(log2(grain * pow(foot / max(narrow, foot * 0.05), 0.18)), 1.0)) - 0.5, hall = vec4(0.0), toes = vec4(0.0), skin_ = vec4(0.0), grit = vec4(0.5);
   float middle = 1.0 - smoothstep(2.5, 9.0, grain), near = 1.0 - smoothstep(0.15, 0.80, grain), close_ = 1.0 - smoothstep(0.03, 0.16, grain), stony = 1.0 - smoothstep(0.45, 1.8, grain);
   if (middle > 0.0 && cinder < 0.99) hall = lava(SLANT / 1024.0, r, 9.0, grain, 0.0) * middle;
   // Two kinds of flow: smooth ones that froze in ropes, and rough ones, a field of broken pieces.
@@ -80,9 +80,10 @@ void main() {
   // Broken pieces, from a fist to a cart: a rough flow and every front is a heap of them, before a front lie those that have rolled on, and a few are strewn everywhere. Two sizes of one heap, and what stands higher
   // counts. (Which of them there are is asked of the tone, for each has one of its own.)
   vec4 piece = vec4(0.0); float bits = 0.0, dark = 0.0;
-  if (stony > 0.0) {
+  float many = max(rubble * max(front, 0.40 + 0.60 * young), max(0.30 * smoothstep(0.40, 0.72, small.z + 0.6 * (mid_.y - 0.5)) * (1.0 - 0.55 * cinder) * (1.0 - 0.6 * young), 0.70 * smoothstep(-24.0, 4.0, rest.x) * smoothstep(60.0, 20.0, rest.x) * (1.0 - rest.y)));
+  if (stony > 0.0 && many > 0.01) {
     const mat2 LARGE = mat2(36.0, 17.0, -17.0, 36.0) / 1024.0, LESS = mat2(-31.0, 66.0, -66.0, -31.0) / 1024.0;
-    float many = max(rubble * max(front, 0.40 + 0.60 * young), max(0.30 * smoothstep(0.40, 0.72, small.z + 0.6 * (mid_.y - 0.5)) * (1.0 - 0.55 * cinder) * (1.0 - 0.6 * young), 0.70 * smoothstep(-24.0, 4.0, rest.x) * smoothstep(60.0, 20.0, rest.x) * (1.0 - rest.y))), lod = max(0.0, log2(grain * 19.9)), soft = 0.04 + 0.20 * grain;
+    float lod = max(0.0, log2(grain * 19.9)), soft = 0.04 + 0.20 * grain;
     vec2 q = LARGE * (vGround + 4.0 * mid_.zy), away = LARGE * (uLamp.xz / max(length(uLamp.xz), 0.05)); vec3 there = vec3(many * (1.08 - 0.50 * rubble * (1.0 - front)) + 0.05, 0.012 + 0.22 * grain, 2.34); // (out on a flow only some of the large ones: it is mostly small stuff)
     vec4 a = textureLod(uRubble, q, lod), b = textureLod(uRubble, LESS * vGround, lod + 0.9), c = textureLod(uRubble, q + 0.7 * away, lod);
     a.z *= there.z * smoothstep(-there.y, there.y, there.x - a.w); c.z *= there.z * smoothstep(-there.y, there.y, there.x - c.w); b.z = (b.z * 1.28 + 0.15 * rubble) * smoothstep(-there.y, there.y, many * 1.1 + 0.05 - b.w);
