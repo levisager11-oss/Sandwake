@@ -10,22 +10,17 @@ export type Solid = (x: number, y: number, z: number, most: number) => Hit | nul
 interface Block { x: number; y: number; z: number; hx: number; hy: number; hz: number; c: number; s: number; sx: number; sz: number; ridge: number; far: number }
 /** A round beam from one place to another, thinner towards its end, if at all. */
 interface Beam { ax: number; ay: number; az: number; ux: number; uy: number; uz: number; l: number; r0: number; r1: number; x: number; y: number; z: number; far: number }
-interface Heap { x: number; z: number; r: number; high: number; /** Its foot; none: the salt. */ y?: number }
+interface Heap { x: number; z: number; r: number; high: number }
 /** Something that stands upright and is round. */
 interface Drum { x: number; z: number; low: number; top: number; r: number }
 
 const hit: Hit = { d: 0, nx: 0, ny: 1, nz: 0 };
 
-/** Shapes to be put together: a box, a beam, and lists for heaps and drums. */
-export function shapes() {
+export function solidOf(v: Village): Solid {
   const blocks: Block[] = [], beams: Beam[] = [], heaps: Heap[] = [], drums: Drum[] = [];
   const block = (x: number, y: number, z: number, hx: number, hy: number, hz: number, turn: number, sx = 0, sz = 0, ridge = 0): void => { blocks.push({ x, y, z, hx, hy, hz, c: Math.cos(turn), s: Math.sin(turn), sx, sz, ridge, far: Math.hypot(hx, hy + ridge + Math.abs(sx) * hx + Math.abs(sz) * hz, hz) }); };
   const beam = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, r0: number, r1 = r0): void => { const l = Math.hypot(bx - ax, by - ay, bz - az) || 1e-3; beams.push({ ax, ay, az, ux: (bx - ax) / l, uy: (by - ay) / l, uz: (bz - az) / l, l, r0, r1, x: (ax + bx) / 2, y: (ay + by) / 2, z: (az + bz) / 2, far: l / 2 + Math.max(r0, r1) }); };
-  return { blocks, beams, heaps, drums, block, beam };
-}
 
-export function solidOf(v: Village): Solid {
-  const all = shapes(), { heaps, drums, block, beam } = all;
   // (Under a low stage nobody can pass: that is one block down to the salt.)
   for (const p of v.pads) { const deep = p.y < UNDER + 3 ? (p.y - UNDER) / 2 : 0.3; block(p.x, p.y - deep, p.z, p.hx, deep, p.hz, p.turn, p.sx, p.sz); }
   for (const h of v.huts) {
@@ -64,20 +59,18 @@ export function solidOf(v: Village): Solid {
     } else beam(m.x, m.y, m.z, m.x, m.top, m.z, m.r, m.r * 0.5);
   }
 
-  return ask(all, v.far, 0.7, [64, 56, 50]);
-}
-/** What answers for such shapes and the round table before them, whose top is twice `thick` thick. `room`: nothing of it lies farther to both sides, farther back or higher. */
-export function ask({ blocks, beams, heaps, drums }: ReturnType<typeof shapes>, far: number, thick: number, room: readonly [number, number, number]): Solid {
+  const far = v.far;
   return (x, y, z, most) => {
-    if (Math.max(Math.abs(x) - room[0], z - far - 38, -room[1] - z, y - room[2]) >= most) return null;
+    // Nothing of it lies outside of this.
+    if (Math.max(Math.abs(x) - 64, z - far - 38, -56 - z, y - 50) >= most) return null;
     hit.d = most;
     let found = false;
     const set = (d: number, nx: number, ny: number, nz: number): void => { const l = Math.hypot(nx, ny, nz) || 1; hit.d = d; hit.nx = nx / l; hit.ny = ny / l; hit.nz = nz / l; found = true; };
     // The table: a round floor.
     const tz = z - far, off = Math.hypot(x, tz);
     if (off - WIDEST < hit.d) {
-      const out = off - rimAt(Math.atan2(tz, x)), over = Math.abs(y + thick) - thick, d = Math.max(out, over) < 0 ? Math.max(out, over) : Math.hypot(Math.max(out, 0), Math.max(over, 0));
-      if (d < hit.d) { const up = y > -thick ? 1 : -1, h = off || 1; if (d < 0) out > over ? set(d, x / h, 0, tz / h) : set(d, 0, up, 0); else set(d, x / h * Math.max(out, 0), up * Math.max(over, 0) + (d === 0 ? up : 0), tz / h * Math.max(out, 0)); }
+      const out = off - rimAt(Math.atan2(tz, x)), over = Math.abs(y + 0.7) - 0.7, d = Math.max(out, over) < 0 ? Math.max(out, over) : Math.hypot(Math.max(out, 0), Math.max(over, 0));
+      if (d < hit.d) { const up = y > -0.7 ? 1 : -1, h = off || 1; if (d < 0) out > over ? set(d, x / h, 0, tz / h) : set(d, 0, up, 0); else set(d, x / h * Math.max(out, 0), up * Math.max(over, 0) + (d === 0 ? up : 0), tz / h * Math.max(out, 0)); }
     }
     for (const o of blocks) {
       const dx = x - o.x, dz = z - o.z, dy = y - o.y, near = o.far + hit.d;
@@ -111,7 +104,7 @@ export function ask({ blocks, beams, heaps, drums }: ReturnType<typeof shapes>, 
       if (d <= 0) out > over ? set(d, dx / h, 0, dz / h) : set(d, 0, up, 0); else set(d, dx / h * Math.max(out, 0), up * Math.max(over, 0), dz / h * Math.max(out, 0));
     }
     for (const o of heaps) {
-      const dx = x - o.x, dz = z - o.z, h = Math.hypot(dx, dz), l = Math.hypot(o.r, o.high), d = (h * o.high + (y - (o.y ?? UNDER)) * o.r - o.r * o.high) / l;
+      const dx = x - o.x, dz = z - o.z, h = Math.hypot(dx, dz), l = Math.hypot(o.r, o.high), d = (h * o.high + (y - UNDER) * o.r - o.r * o.high) / l;
       if (d < hit.d && h - o.r < hit.d) h > 1e-6 ? set(Math.max(d, h - o.r), dx / h * o.high, o.r, dz / h * o.high) : set(d, 0, 1, 0);
     }
     return found ? hit : null;

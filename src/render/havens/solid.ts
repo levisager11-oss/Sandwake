@@ -386,7 +386,7 @@ void main() {
     if (kind == ${K.OLD}) colour = mix(colour, vec3(0.064, 0.044, 0.033), 0.55 * smoothstep(0.60, 0.84, W.a + 0.3 * (T.a - 0.5)));
     float cracks = clamp(W.b * 1.3, 0.0, 1.0) * clamp(T.b * 1.35, 0.0, 1.0); colour *= mix(0.45, 1.0, cracks) * mix(0.6, 1.0, clamp(t.b * 1.35, 0.0, 1.0)); open *= mix(0.6, 1.0, cracks);
     shine = kind == ${K.YOUNG} ? 0.035 : kind == ${K.OLD} ? 0.05 : kind == ${K.ORE} ? 0.01 : 0.05;
-    dusty = kind == ${K.OLD} ? smoothstep(0.80, 0.98, own.y) * smoothstep(0.42, 0.66, T.a + 0.25 * (t.a - 0.5)) * 0.7 : kind == ${K.SLAG} ? smoothstep(0.7, 0.95, own.y) * 0.25 : 0.0; colour = mix(colour, ASHEN * (0.8 + 0.4 * t.a), dusty); shine *= 1.0 - dusty;
+    dusty = kind == ${K.OLD} ? smoothstep(0.80, 0.98, own.y) * (0.16 + 0.44 * smoothstep(0.34, 0.86, 0.6 * T.a + 0.4 * W.a + 0.15 * (t.a - 0.5))) : kind == ${K.SLAG} ? smoothstep(0.7, 0.95, own.y) * 0.25 : 0.0; colour = mix(colour, ASHEN * (0.8 + 0.4 * t.a), dusty); shine *= 1.0 - dusty;
   } else if (stuff == ${K.IRON} || stuff == ${K.TURN}) {
     vec4 g = texture(uSkins, vec3(q / 3.7 + vDice, ${RUST}.0));
     colour = mix(vec3(0.042, 0.042, 0.046), vec3(0.150, 0.110, 0.085), smoothstep(0.30, 0.90, g.a));

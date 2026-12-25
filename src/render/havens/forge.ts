@@ -8,7 +8,7 @@ import { anvil, bellows, bridge, pipe, store, table, way } from "./ironwork";
 import { BEARS_LAMP, BEARS_LANCE, BEARS_STAFF, INDIGO, IRON, KEEPS, type Kit, LINEN, MADDER, mix, OCHRE, ROSE, SAGE, SITS, STANDS, STARES, WALKS, WAVES, WOOD } from "./kit";
 import { flow, heap, tongue } from "./lava";
 import { crossers, person, washing, welcome } from "./life";
-import { bank, casting, chimney, furnace, house, type Door } from "./masonry";
+import { bank, casting, chimney, furnace, house, type Door } from "./basalt";
 import { flags, heap as things, jar, lantern, mast, perch, settle, type P3 } from "./pieces";
 import type { Site } from "./site";
 import { mastTops, onFire } from "./warm";
