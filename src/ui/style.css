@@ -192,6 +192,7 @@
 .chart path { fill: none; stroke: var(--ink); stroke-linecap: round; } .chart .dune { stroke-width: .5; opacity: .28; }
 .chart .front path { stroke: #7a2c12; stroke-width: 1; opacity: .75; } .chart .route { stroke-width: 1; stroke-dasharray: 4 4; opacity: .55; } .chart .route.lit { stroke-width: 2; stroke-dasharray: none; opacity: 1; }
 .chart .tooth { stroke-width: .9; opacity: .7; } .chart .here { stroke-width: 1.8; } .chart circle { fill: #cdbea4; stroke: var(--ink); stroke-width: 1.4; } .chart .lit circle { fill: var(--ink); }
+.chart .land path { stroke-width: 2.6; stroke-linejoin: round; opacity: .8; } .chart .lit .land path { opacity: 1; stroke-width: 3; }
 .chart text { font: 12px Federo, serif; fill: var(--ink); opacity: .8; } .chart .lit text { opacity: 1; font-size: 13.5px; }
 .map .tags { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); } #ui .map .offer { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 9px; } .map .sign { width: 26px; height: 26px; } .map .offer b { font-size: 16px; } .map .offer i { font-size: 12px; }
 #ui.choosing .marks, #ui.choosing .hint { opacity: 0; }

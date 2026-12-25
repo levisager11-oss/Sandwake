@@ -11,6 +11,8 @@ describe("the ground of the other lands", () => {
     // Near the salt its own is built, once, and until that is done the dunes are drawn there.
     const ready = c.near(-40000, 2000); void c.near(-40100, 2000); expect(built).toBe(1); expect(c.told).toMatchObject({ salt: "building", black: "none" });
     c.begin(); expect(c.sort(-78000, 3000, 200, 0, 0, 2)).toBe(true); c.end(); expect(c.drawn).toBe(0); expect(c.group.children).toHaveLength(0);
+    // (Two of them, one after the other: for where it is alone, and for its border.)
+    done(); await new Promise((r) => setTimeout(r)); expect(built).toBe(2); expect(c.told.salt).toBe("building");
     done(); await ready; expect(c.told.salt).toBe("new"); expect(c.group.children).toHaveLength(2);
     // One picture with a single triangle of it, so that the graphics card is through with it.
     c.begin(); c.end(); expect(c.told.salt).toBe("ready");
