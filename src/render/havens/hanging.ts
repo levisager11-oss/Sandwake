@@ -18,6 +18,8 @@ import { mastTops, onFire } from "./warm";
 import { bridge, pennon } from "./works";
 
 const TAU = Math.PI * 2;
+/** So many houses are built in every detail. */
+const FINE = 34;
 export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   const warm = !v.strict && !v.left, dyes = v.strict ? [LINEN] : [...k.pick(v.left ? CLIFF_DYES.left : CLIFF_DYES.warm)], lit = v.strict ? 1 : warm ? k.between(0.62, 0.8) : 0;
   yield* deck(k, v.far);
@@ -37,7 +39,9 @@ export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   yield* longBridge(k, v, dyes);
   // --- Houses.
   const doors: Door[] = [];
-  for (const h of v.homes) doors.push(yield* cliffhouse(k, h, { lit, dyes, left: v.left, lie: v.lie, lived: warm, smoke: warm }));
+  // (The nearest to the table are built with everything that belongs to a house.)
+  const near = new Set([...v.homes].filter((h) => h.side > 0).sort((p, q) => Math.hypot(p.x, p.z - v.far, p.y * 0.6) - Math.hypot(q.x, q.z - v.far, q.y * 0.6)).slice(0, FINE));
+  for (const h of v.homes) doors.push(yield* cliffhouse(k, h, { lit, dyes, left: v.left, lie: v.lie, far: v.far, lived: warm, smoke: warm, plain: !near.has(h) }));
   for (const t of v.towers) { keep(k, t, lit); yield; }
   for (const c of v.channels) channel(k, c, v.left); for (const [n, d] of v.drops.entries()) if (!v.left) drop(k, d, n < v.drops.length - 1 || d.deep < 40);
   yield;

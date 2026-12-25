@@ -60,7 +60,7 @@ export class Soft {
 
   /** The light and the shadows on the wall of a gorge, on its shelf and on the wall below: one net from the river up to the rim. */
   private *gorge(k: Kit, s: Site): Generator<void> {
-    const v = s.hanging!, { lie } = v, o = v.hollow, base = this.points, cols = 30, X = 62, rows = 46, e = 1.2, at = (x: number, w: number): [number, number] => {
+    const v = s.hanging!, { lie } = v, o = v.hollow, base = this.points, cols = 34, X = 74, rows = 46, e = 1.2, at = (x: number, w: number): [number, number] => {
       // From below the feet of the timbers to the edge, over the shelf, and up the cliff: so many rows for each.
       const [bz, by] = lie.brink(1, x), [hz, hy] = lie.heel(1, x); if (w < 14) { const y = -66 + (by + 66) * w / 14; return [y, lie.face(1, x, y)]; } if (w < 27) { const z = bz + (hz - bz) * (w - 14) / 13; return [lie.ground(x, z), z]; } const y = hy + (94 - hy) * (w - 27) / (rows - 27); return [y, lie.face(1, x, y)];
     };

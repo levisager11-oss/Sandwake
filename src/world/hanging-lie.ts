@@ -18,7 +18,7 @@ export function holdOf(l: Lie, side: Side, x: number, y: number, half = 4): Hold
 
 interface Net { step: number; x0: number; n: number; from: number; way: number; dz: number; rows: number; at: Float32Array; edges: Float32Array }
 /** So far to both sides it is measured (m). */
-export const REACH = 76;
+export const REACH = 84;
 
 /** Measures both walls, a little at a time. `far`: from the zero of the haven's space to the middle of its table. */
 export function* measure(ground: (x: number, z: number) => number, far: number): Generator<undefined, Lie> {

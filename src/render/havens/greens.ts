@@ -7,8 +7,8 @@ import type { P3 } from "./pieces";
 export const GREY = 0, GREEN = 1, DRY = 2, BLOOM = 3;
 
 /** A piece with leaves on it: a, b below, c, d above, against the clock. How dense it is at its foot and at its top, and how far the wind moves its top (m). */
-function piece(k: Kit, a: P3, b: P3, c: P3, d: P3, low: number, high: number, sway: number, open = 0.9): void {
-  const wide = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tall = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]), nu = 2, nv = 2, first = k.points;
+function piece(k: Kit, a: P3, b: P3, c: P3, d: P3, low: number, high: number, sway: number, open = 0.9, nv = 2): void {
+  const wide = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), tall = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]), nu = 2, first = k.points;
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, l = Math.hypot(nx, ny, nz) || 1;
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const u = i / nu, v = j / nv, q = (n: 0 | 1 | 2): number => mix(mix(a[n], b[n], u), mix(d[n], c[n], u), v);
@@ -28,7 +28,7 @@ export function hang(k: Kit, a: P3, b: P3, out: P3, long: number, dye: number): 
   for (let i = 0; i < n; i++) {
     const p = (t: number, d: number, y: number): P3 => [mix(a[0], b[0], t) + out[0] * d, mix(a[1], b[1], t) + y, mix(a[2], b[2], t) + out[2] * d], l = long * (0.55 + 0.45 * k.shake()), t0 = (i - 0.12) / n, t1 = (i + 1.12) / n; k.use(LEAF, dye);
     // (Its top bulges out over the edge, the rest falls.)
-    piece(k, p(t0, 0.10, -l), p(t1, 0.10, -l), p(t1, 0.24, 0.16), p(t0, 0.24, 0.16), 0.30, 1.0, 0); piece(k, p(t0, 0.30, 0.05), p(t1, 0.30, 0.05), p(t1, -0.18, 0.30), p(t0, -0.18, 0.30), 0.9, 0.8, 0.02);
+    piece(k, p(t0, 0.10, -l), p(t1, 0.10, -l), p(t1, 0.24, 0.16), p(t0, 0.24, 0.16), 0.30, 1.0, 0); piece(k, p(t0, 0.30, 0.05), p(t1, 0.30, 0.05), p(t1, -0.18, 0.30), p(t0, -0.18, 0.30), 0.9, 0.8, 0.02, 0.9, 1);
   }
 }
 /** A box or a pot on a sill, with something in it. */
@@ -46,7 +46,7 @@ export function tree(k: Kit, x: number, y: number, z: number, high: number, dye:
 /** A bed of rows, between four corners given by its middle, half its size and its turn. */
 export function bed(k: Kit, at: (a: number, b: number) => P3, hx: number, hz: number, kind: number): void {
   const rows = Math.max(1, Math.round(hz * 2 / (kind === 1 ? 1.0 : 0.75))), high = [0.42, 1.05, 0.7][kind % 3], dye = k.pick([GREEN, GREEN, GREY, DRY]);
-  for (let r = 0; r < rows; r++) { const b = ((r + 0.5) / rows - 0.5) * 2 * hz; if (k.shake() < 0.1) continue; const p = at(-hx, b), q = at(hx, b), n = Math.max(1, Math.round(hx * 2 / 3.2)); for (let i = 0; i < n; i++) { const m = (t: number, u: number): P3 => [mix(p[0], q[0], t), mix(p[1], q[1], t) + u, mix(p[2], q[2], t)], h = high * (0.75 + 0.5 * k.shake()); k.use(LEAF, dye); piece(k, m(i / n, -0.04), m((i + 1) / n, -0.04), m((i + 1) / n, h), m(i / n, h), 1, 0.6, 0.04 * h); } }
+  for (let r = 0; r < rows; r++) { const b = ((r + 0.5) / rows - 0.5) * 2 * hz; if (k.shake() < 0.1) continue; const p = at(-hx, b), q = at(hx, b), n = Math.max(1, Math.round(hx * 2 / 3.2)); for (let i = 0; i < n; i++) { const m = (t: number, u: number): P3 => [mix(p[0], q[0], t), mix(p[1], q[1], t) + u, mix(p[2], q[2], t)], h = high * (0.75 + 0.5 * k.shake()); k.use(LEAF, dye); piece(k, m(i / n, -0.04), m((i + 1) / n, -0.04), m((i + 1) / n, h), m(i / n, h), 1, 0.6, 0.04 * h, 0.9, 1); } }
   if (kind === 1) for (let r = 0; r < rows; r += 2) { const b = ((r + 0.5) / rows - 0.5) * 2 * hz; for (const e of [-0.9, 0, 0.9]) { const p = at(e * hx, b); k.use(WOOD, 0); k.pole([[p[0], p[1], p[2]], [p[0], p[1] + 1.5, p[2]]], 0.03, 3); } }
 }
 /** Bales and sacks of what has been cut. */
