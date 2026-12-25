@@ -21,10 +21,12 @@ export class ShipSlip extends Slip {
   }
   /** What comes through its holes, or outside what the salt and the ship itself leave of the sky. */
   day(x: number, y: number, s: number, n: Spot): number {
-    const room = roomAt(s, x, y);
-    if (room) return daylight(this.ship.holes, room, s, x, y, [n[2], n[0], n[1]]);
-    return 0.45 + 0.55 * smooth(-0.2, 2.0, this.above(x, y, s) + 1.4 * max(0, this.way(...n)[1]));
+    // (What lies right on the edge of a room belongs to it.)
+    const room = roomAt(s, x, y) ?? roomAt(s, x * 0.96, y - 0.3) ?? roomAt(s, x * 0.96, y + 0.2);
+    return room ? daylight(this.ship.holes, room, s, x, y, [n[2], n[0], n[1]]) : this.open(x, y, s, n);
   }
+  /** The same out in the open. */
+  open(x: number, y: number, s: number, n: Spot): number { return 0.45 + 0.55 * smooth(-0.2, 2.0, this.above(x, y, s) + 1.4 * max(0, this.way(...n)[1])); }
   /** How much salt covers it at a spot of its side, seen from outside: up to the old water line, and higher where the wind comes from. */
   salt(s: number, y: number, side: number): number {
     const top = side < 0 ? 2.3 + 1.2 * smooth(48, 60, s) : 0.35 + 0.5 * sin(s * 0.31);

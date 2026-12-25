@@ -2,7 +2,7 @@
 // what ropes are left. Shrouds, stays, rags of sail, and a nest of twigs where somebody once kept a look-out.
 import { along, deckAt, FALLEN, FORE, half, MAIN, mastAt, MIZZEN, railAt, smooth, stemAt, sternAt, topAt, YARDS, type Mast } from "../../world/ship-form";
 import { noise, rand2 } from "../../world/noise";
-import { OLD, type ShipSlip, type Spot } from "./ship-slip";
+import { INDOORS, OLD, type ShipSlip, type Spot } from "./ship-slip";
 import { CLOTH, HARD, WHOLE, WOOD } from "./mould";
 import { IRON } from "./goods";
 import { metal } from "./ship-decks";
@@ -12,9 +12,11 @@ const { abs, cos, max, min, PI, sin } = Math;
 const stout = (y: ShipSlip): number => y.detail === 0 ? 0.34 : y.detail === 1 ? 0.06 : 0;
 
 function mast(y: ShipSlip, q: Mast, foot: number, broken: boolean): void {
-  const { m, detail } = y, fine = detail === 2, n = fine ? 9 : 4, more = stout(y);
-  m.sheet = OLD; m.age = 0.52;
-  y.round(WOOD, Array.from({ length: n + 1 }, (_, k) => mastAt(q, foot + (q.top - foot) * k / n)), (k) => q.r * (broken ? 1 - 0.1 * k / n : 1 - 0.58 * (k / n) ** 1.3) + more, fine ? 11 : detail ? 6 : 4, broken ? (k) => k === n ? -0.25 : WHOLE : undefined, q.s, (k) => 0.5 * smooth(0.35, 0, k / n));
+  const { m, detail } = y, fine = detail === 2, n = fine ? 8 : 4, more = stout(y);
+  // (Below the deck it stands in the dark, and the salt has climbed up it there.)
+  m.sheet = INDOORS; m.age = 0.45; if (foot < 0) y.round(WOOD, [foot, 0.2, deckAt(q.s) - 0.05].map((h) => mastAt(q, h)), () => q.r * 1.02, fine ? 11 : 6, undefined, q.s, (k) => [1, 0.45, 0.08][k]);
+  foot = max(foot, deckAt(q.s) - 0.1); m.sheet = OLD; m.age = 0.52;
+  y.round(WOOD, Array.from({ length: n + 1 }, (_, k) => mastAt(q, foot + (q.top - foot) * k / n)), (k) => q.r * (broken ? 1 - 0.1 * k / n : 1 - 0.58 * (k / n) ** 1.3) + more, fine ? 11 : detail ? 6 : 4, broken ? (k) => k === n ? -0.25 : WHOLE : undefined, q.s, (k) => 0.34 * smooth(0.2, 0, k / n));
   if (!fine) return;
   // Iron bands hold it together, for it is made of several trees.
   const from = m.points; m.sheet = 0; m.age = 0.8;
@@ -100,8 +102,8 @@ export function* rigging(y: ShipSlip): Generator<void> {
       if (!detail && k % 2) continue;
       // One that has parted hangs straight down, and is carried out by the wind.
       if (gone[k]) { if (detail) { const l = 9 + 9 * dice(k, 12); y.rope([top[0] + side * 0.2, top[1] - 0.1 * k, top[2]], [top[0] + g[0] * l + 0.8, top[1] + g[1] * l, top[2] + g[2] * l + 0.4], 0, thick, 0.25, 4); } }
-      else y.rope([top[0] + side * 0.2, top[1] - 0.1 * k, top[2]], foot, 0.12, thick * 1.25, 0.05);
-      if (fine && !gone[k]) { m.age = 0.6; const p = along(foot, top, 0.035), r = along(foot, top, 0.055); y.round(WOOD, [p, along(p, r, 0.5), r], (i) => i === 1 ? 0.10 : 0.05, 5); m.age = 0.35; }
+      else y.rope([top[0] + side * 0.2, top[1] - 0.1 * k, top[2]], foot, 0.12, thick * 1.25, 0.05, fine ? 3 : detail ? 2 : 1);
+      if (fine && !gone[k]) { m.age = 0.6; const p = along(foot, top, 0.035), r = along(foot, top, 0.055); y.round(WOOD, [p, along(p, r, 0.5), r], (i) => i === 1 ? 0.075 : 0.045, 5); m.age = 0.35; }
     }
     yield;
     // Rungs between them, as far up as anybody would climb; many have rotted out.
@@ -123,7 +125,7 @@ export function* rigging(y: ShipSlip): Generator<void> {
   yield;
   if (!detail) return;
   // Ends that hang from the yards and swing.
-  for (let k = 0; k < (fine ? 13 : 5); k++) { const q = YARDS[k % 3 === 2 ? 1 : 0], p = along(q.low, q.high, 0.08 + 0.88 * dice(k, 30)), l = 2.5 + 8 * dice(k, 31) ** 1.6; y.rope(p, [p[0] + g[0] * l + 0.07 * l, p[1] + g[1] * l, p[2] + g[2] * l + 0.3], 0, thick * 0.9, 0.35, 4); }
+  for (let k = 0; k < (fine ? 13 : 5); k++) { const q = YARDS[k % 3 === 2 ? 1 : 0], p = along(q.low, q.high, 0.08 + 0.88 * dice(k, 30)), l = min(2.5 + 8 * dice(k, 31) ** 1.6, p[1] - (p[2] > 43 ? 10.5 : 7.5)); y.rope(p, [p[0] + g[0] * l + 0.07 * l, p[1] + g[1] * l, p[2] + g[2] * l + 0.3], 0, thick * 0.9, 0.35, 4); }
   yield;
   if (!fine) return;
   // Coils on the bitts and one along the deck, stiff with salt.

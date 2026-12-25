@@ -1,12 +1,12 @@
 // The salt that has grown round the ship in terraces, like the rims of a hot spring: how far each of them stands out from the
 // hull all the way round it, and how high one stands on them.
-import { BREACH, BREACH_AT, BAY, clamp, CLIMB, deckAt, half, smooth, sternAt, SUNK } from "./ship-form";
+import { BREACH, BREACH_AT, BAY, clamp, CLIMB, deckAt, half, smooth, stemAt, sternAt, SUNK } from "./ship-form";
 import { hull, lies, type Half } from "./giant-ground";
 import { noise } from "./noise";
 
 const { abs, hypot, max, min, PI, sin } = Math;
 /** One terrace over the other (m), how many at most, and metres along the hull from one place to the next. */
-export const STEP = 0.31, MOST = 20, APART = 0.6;
+export const STEP = 0.31, MOST = 20, APART = 0.7;
 /** Nothing of it lies farther from the hull (m). */
 export const WIDEST = 15;
 
@@ -16,6 +16,8 @@ export interface Crust {
   readonly at: Float32Array;
   /** How high it stands against the hull at each place (m). */
   readonly high: Float32Array;
+  /** How far the hull itself stands out there at a height over the salt (m): it leans out over it, most at the bow. */
+  hullAt(i: number, high: number): number;
   /** How far out the rim of each terrace lies, the lowest first; less than 0 where it is not there. MOST for each place. */
   readonly rims: Float32Array;
   /** How high one stands on it there, over the salt; 0 past it. `X`, `Z` in the space of the place, outside of the hull. */
@@ -41,6 +43,10 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
     const l = hypot(nx, nz) || 1, side = nx * x + nz * (z - (32 - h.s0)) * 0.1 < 0 ? -1 : 1;
     at.set([x, z, nx / l * side, nz / l * side], i * 4);
   }
+  const hullAt = (i: number, up: number): number => {
+    const s = abs(own[i]), foot = -SUNK, y = foot + up, nx = abs(at[i * 4 + 2]), nz = at[i * 4 + 3];
+    return (half(s, y) - half(s, foot)) * nx + (nz < 0 ? stemAt(foot) - stemAt(y) : sternAt(y) - sternAt(foot)) * nz * nz;
+  };
   const wave = (a: number, b: number): number => noise(a + seed * 41, b, 641);
   for (let i = 0; i < many; i++) {
     const s = abs(own[i]), left = own[i] < 0, q = i * APART, ends = smooth(12, 5, s) + smooth(54, 60, s);
@@ -59,15 +65,21 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
       const share = STEP * (n + 0.55) / max(0.05, up);
       if (share >= 1) break;
       // Each rim is a row of bows, blown out where the water stood longest.
-      const bows = abs(sin(PI * (q / (2.7 + 0.9 * wave(n * 3.1, 4)) + 0.37 * n + 0.6 * wave(q / 5, n + 7)))), calm = left ? 1 - 0.65 * smooth(3.5, 1.5, abs(s - CLIMB)) : 1;
-      const d = wide * (1 - share ** (1 / 1.35)) + (0.46 * bows - 0.27 + 0.30 * wave(q / 2.6, n * 1.3 + 20)) * min(1, wide / 4) * calm;
+      const bows = 1 - abs(sin(PI * (q / (4.2 + 1.2 * wave(n * 3.1, 4)) + 0.37 * n + 0.8 * wave(q / 6, n + 7)))) ** 1.4, calm = left ? 1 - 0.65 * smooth(3.5, 1.5, abs(s - CLIMB)) : 1;
+      const d = wide * (1 - share ** (1 / 1.35)) + (0.30 - 0.62 * bows + 0.42 * wave(q / 3.4, n * 1.3 + 20)) * min(1, wide / 4) * calm;
       past = rims[i * MOST + n] = clamp(d, 0.02, past - 0.16);
       if (past < 0.05) break;
+    }
+    // (All that is measured from the hull as it stands at that height, and none of it may reach out over the one below.)
+    for (let n = 0; n < MOST; n++) {
+      const k = i * MOST + n; if (rims[k] < 0) break;
+      rims[k] = n ? min(rims[k] + max(0, hullAt(i, STEP * (n + 1))), rims[k - 1] - 0.14) : rims[k] + max(0, hullAt(i, STEP));
+      if (rims[k] < hullAt(i, STEP * (n + 1)) + 0.06) { rims.fill(-1, k, (i + 1) * MOST); break; }
     }
   }
   const rim = (i: number, n: number): number => rims[i * MOST + n];
   return {
-    many, at, high, rims,
+    many, at, high, rims, hullAt,
     up(X, Z) {
       let best = 1e9, i = 0, t = 0, about = 0;
       for (let k = 0; k < many; k += 4) { const d = (X - at[k * 4]) ** 2 + (Z - at[k * 4 + 1]) ** 2; if (d < best) { best = d; about = k; } }

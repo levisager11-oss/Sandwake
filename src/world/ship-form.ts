@@ -82,7 +82,7 @@ export const CLIMB = 27.0;
 /** Planks of the decks are so wide (m). */
 export const PLANK = 0.36;
 /** Where the deck has rotted away: middles and half axes. */
-const ROTTEN: readonly (readonly [number, number, number, number])[] = [[30.6, 3.5, 2.6, 1.35], [14.4, -2.9, 1.7, 1.25], [34.4, 1.9, 1.3, 0.75], [25.0, -3.9, 1.0, 0.75]];
+const ROTTEN: readonly (readonly [number, number, number, number])[] = [[30.6, 3.5, 2.6, 1.35], [14.4, -2.9, 1.7, 1.25], [34.4, 1.9, 1.3, 0.75], [25.0, -3.9, 1.0, 0.75], [8.9, -1.08, 0.80, 0.42]];
 
 // --- Its masts ----------------------------------------------------------------------------------------------------------
 
@@ -196,9 +196,8 @@ export function holesOf(form: Form): Hole[] {
   const down = (s: number, x: number, a: number, b: number, size: number, y = deckAt(s, x) - 0.05): void => { holes.push({ room: "hold", at: [s, x, y], into: [0, 0, -1], size, a, b }); };
   for (const s of [HATCH.s0 + 1.15, HATCH.s1 - 1.15]) for (const x of [-0.95, 0.95]) down(s, x, 1.1, 0.85, 3.6);
   down((WELL.s0 + WELL.s1) / 2, (WELL.x0 + WELL.x1) / 2, 1.7, 0.6, 4.2);
-  for (const [s, x, a, b] of ROTTEN) { down(s, x, a * 0.8, b * 0.75, a * b * 2.4); }
-  const deck = deckAt(BULK);
-  holes.push({ room: "bow", at: [BULK, GAP.x, -0.4], into: [-1, 0, 0], size: 3.2, a: 0.7, b: 1.1, dim: 0.10 }, { room: "bow", at: [9.2, -1.2, deck], into: [0, 0, -1], size: 0.05, a: 0.4, b: 0.05 });
+  for (const [s, x, a, b] of ROTTEN) if (s > BULK) down(s, x, a * 0.8, b * 0.75, a * b * 2.4); else holes.push({ room: "bow", at: [s, x, deckAt(s, x) - 0.05], into: [0, 0, -1], size: a * b * 2.4, a: a * 0.7, b: b * 0.8 });
+  holes.push({ room: "bow", at: [BULK, GAP.x, -0.4], into: [-1, 0, 0], size: 3.2, a: 0.7, b: 1.1, dim: 0.10 });
   const mid = deckAt(FRONT), across = deckAt(61);
   holes.push({ room: "lobby", at: [FRONT, DOOR.x, mid + 1.05], into: [1, 0, 0], size: 2.6, a: 0.6, b: 1.0 }, { room: "lobby", at: [PART, DOORWAY.x, mid + 1.2], into: [-1, 0, 0], size: 2.5, a: 0.6, b: 1.0, dim: 0.25 });
   holes.push({ room: "cabin", at: [PART, DOORWAY.x, mid + 1.2], into: [1, 0, 0], size: 2.5, a: 0.6, b: 1.0, dim: 0.10 });

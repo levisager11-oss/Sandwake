@@ -45,7 +45,7 @@ export interface Place {
   shelter?(x: number, z: number, y?: number): number;
   floor?(x: number, z: number, y?: number): number;
   /** How firm the ground is there: on 1 (wood, salt) nobody slides or leaves a print, however steep it is. */
-  firm?(x: number, z: number): number;
+  firm?(x: number, z: number, y?: number): number;
   /** Where it is large enough to fly against: metres to what is solid, less than 0 in it. Asked for only as near as its reach and some 60 m. */
   stone?(x: number, y: number, z: number): number;
 }

@@ -75,7 +75,7 @@ export function solidAt(form: Form, s: number, x: number, y: number): boolean {
     if (hypot(x - a[0] - (b[0] - a[0]) * t, y - a[1] - (b[1] - a[1]) * t, s - a[2] - (b[2] - a[2]) * t) < 0.42) return true;
   }
   if (off > 0.10 || s < 2 || s > sternAt(y) + 0.15) return false;
-  if (off > -DEEP - 0.05) return y < topAt(s) && !(inBreach(s, y, side) && s > ribAt(BREACH.k) + 0.15 && s < ribAt(BREACH.k + BREACH.many) - 0.15) && !(side < 0 && abs(s - CLIMB) < 1.75 && y > deckAt(s) - 0.3);
+  if (off > -DEEP - (s < BULK && y < deck - 0.2 ? 0.55 : 0.05)) return y < topAt(s) && !(inBreach(s, y, side) && s > ribAt(BREACH.k) + 0.15 && s < ribAt(BREACH.k + BREACH.many) - 0.15) && !(side < 0 && abs(s - CLIMB) < 1.75 && y > deckAt(s) - 0.3);
   if (s > sternAt(y) - 0.35 && y < topAt(s)) return true;
   if (nearMast(MAIN, s, x, y) || nearMast(MIZZEN, s, x, y) || nearMast(FORE, s, x, y)) return true;
   // The stairs from below, and the decks.

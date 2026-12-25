@@ -28,8 +28,10 @@ function wound(y: ShipSlip, x: number, h: number, s: number, turn: number, long:
 }
 /** Height of the salt in the hold, up from the old water line. */
 function salt(y: ShipSlip, s: number, x: number): number { const { h, form, level } = y.ship, [X, , Z] = lies(h, s, x, -1.6); return hull(h, X, level + form.drift(s, x), Z)[2]; }
+/** Where a point of the mesh lies, in the space of the place as the hull has it. */
+const world = (y: ShipSlip, k: number): [number, number, number] => { const [X, Y, Z] = y.m.own(k), { h } = y.ship; return [X, Y + h.o[1] - h.a[1] * h.s0 - y.f[10], Z]; };
 /** Salt climbs up what stands in it from a point on: `foot` is where it stands. */
-function grown(y: ShipSlip, from: number, foot: number, high: number, least = 0.16): void { const { m } = y; for (let k = from; k < m.points; k++) if ((m.how[k * 4] & 15) === WOOD) { const [X, Y, Z] = m.own(k), h = hull(y.ship.h, X, Y + y.ship.h.o[1] - y.ship.h.a[1] * y.ship.h.s0 - y.f[10], Z)[2] - foot; m.how[k * 4 + 2] = 255 * min(1, least + 0.85 * max(0, 1 - h / high)); } }
+function grown(y: ShipSlip, from: number, foot: number, high: number, least = 0.16): void { const { m } = y; for (let k = from; k < m.points; k++) if ((m.how[k * 4] & 15) === WOOD) { const h = hull(y.ship.h, ...world(y, k))[2] - foot; m.how[k * 4 + 2] = 255 * min(1, least + 0.85 * max(0, 1 - h / high)); } }
 
 export function* cargo(y: ShipSlip): Generator<void> {
   const { m, ship: { form } } = y;
@@ -38,7 +40,9 @@ export function* cargo(y: ShipSlip): Generator<void> {
     m.sheet = INDOORS;
     if (c.kind === "jar") {
       // Two of them are broken, and full of it.
-      m.sheet = WITHIN; jar(m, within(y.f, at(c.x, foot - 0.42 + (c.h - 1.25), c.s, dice * 6, 0.12 * (dice - 0.5), 0.16 * (rand2(n, 2, 670) - 0.5))), GREAT, dice, n % 4 === 2 ? 0.30 : 0); m.sheet = INDOORS;
+      m.sheet = WITHIN; const first = m.points; jar(m, within(y.f, at(c.x, foot - 0.42 + (c.h - 1.25), c.s, dice * 6, 0.12 * (dice - 0.5), 0.16 * (rand2(n, 2, 670) - 0.5))), GREAT, dice, n % 4 === 2 ? 0.30 : 0); m.sheet = INDOORS;
+      // (The foot of each has grown in, and what faces up is white.)
+      for (let k = first; k < m.points; k++) m.how[k * 4 + 2] = 255 * min(1, 0.22 + 0.55 * max(0, 1 - (hull(y.ship.h, ...world(y, k))[2] - foot) / 0.7) + 0.5 * max(0, m.normal[k * 4 + 1] / 127));
       if (n % 4 === 2) cluster(y, [c.x, foot + 0.35, c.s], [0.1, 1, 0], 0.24, 7, 0.20, 671 + n, 0.6);
     } else {
       m.age = 0.42 + 0.4 * dice;
@@ -48,6 +52,12 @@ export function* cargo(y: ShipSlip): Generator<void> {
     yield;
   }
   yield* lamp(y);
+  // Planks that came down from the deck lie where they fell, and staves of a barrel.
+  m.sheet = INDOORS;
+  for (const [n, [s, x, turn, long, tip]] of ([[30.2, 2.6, 0.5, 1.9, 0.10], [31.3, 2.1, 1.1, 1.4, 0.03], [29.6, 3.6, -0.3, 1.2, 0.28], [16.0, -2.9, 0.9, 1.7, 0.16], [14.9, -1.9, 0.2, 1.1, 0.05], [25.4, -3.2, -0.6, 1.5, 0.12], [20.8, 1.3, 1.3, 1.3, 0.09], [19.0, -0.9, 0.4, 1.0, 0.20], [26.4, 1.0, 2.0, 0.8, 0.04], [27.0, 1.5, 1.6, 0.8, 0.07], [35.3, 1.5, 0.7, 1.6, 0.06]] as const).entries()) {
+    m.age = 0.5 + 0.4 * rand2(n, 5, 670); const c = cos(turn) * long / 2, d = sin(turn) * long / 2; y.board([x - d, salt(y, s - c, x - d) + 0.01, s - c], [x + d, salt(y, s + c, x + d) + 0.03 + tip, s + c], [0.12 * sin(n * 3), 1, 0.12 * cos(n * 5)], n > 7 && n < 10 ? 0.10 : 0.33, 0.045, rand2(n, 6, 670), 0.38);
+  }
+  yield;
 }
 
 /** Bright brass among the grey wood: somebody sat here for a night, long after her. */
@@ -65,6 +75,18 @@ function* lamp(y: ShipSlip): Generator<void> {
 }
 
 const on = (s: number, x: number, h: number): Spot => [x, deckAt(s, x) + h, s];
+/** The lobby before it, where the others slept: two hammocks are still slung there. */
+export function* lobby(y: ShipSlip): Generator<void> {
+  const { m } = y, g = y.down;
+  for (const [n, [x0, s0, x1, s1]] of ([[-4.3, 45.0, -3.6, 50.6], [3.0, 44.8, 4.2, 50.4]] as const).entries()) {
+    const a: Spot = [x0, poopAt(s0, x0) - 0.55, s0], b: Spot = [x1, poopAt(s1, x1) - 0.55, s1], N = 9, M = 4, ids: number[] = [], at = (t: number): Spot => { const f = 0.95 * 4 * t * (1 - t); return [a[0] + (b[0] - a[0]) * t + g[0] * f, a[1] + (b[1] - a[1]) * t + g[1] * f, a[2] + (b[2] - a[2]) * t + g[2] * f]; };
+    m.sheet = WITHIN; m.age = 0.55;
+    for (let k = 0; k <= N; k++) for (let j = 0; j <= M; j++) { const t = 0.18 + 0.64 * k / N, u = j / M * 2 - 1, p = at(t), wide = 0.42 * sin(PI * (0.12 + 0.76 * k / N)) * (n ? 1 : 0.75), up = 0.34 * u * u * sin(PI * k / N) + (n ? 0 : 0.10 * u); ids.push(y.put(CLOTH, p[0] + u * wide, p[1] + up, p[2], [-u * 0.9, 1, 0], 0.255 + 0.08 * k / N, 0.14 + 0.05 * j, 0.10 + 0.3 * min(k, N - k) - (n && k > 5 && j > 2 ? 0.35 : 0), 0.9)); }
+    for (let k = 0; k < N; k++) for (let j = 0; j < M; j++) { const o = k * (M + 1) + j; m.face(ids[o], ids[o + 1], ids[o + M + 1]); m.face(ids[o + 1], ids[o + M + 2], ids[o + M + 1]); }
+    m.sheet = INDOORS; m.age = 0.4; for (const [from, t] of [[a, 0.19], [b, 0.81]] as const) for (const u of [-1, 0, 1]) { const p = at(t); y.rope(from, [p[0] + u * 0.14, p[1] + 0.03, p[2]], 0, 0.009, 0, 1); }
+    yield;
+  }
+}
 /** The great cabin. */
 export function* cabin(y: ShipSlip): Generator<void> {
   const { m, ship: { form } } = y, dice = (k: number, n: number): number => rand2(k, n, 672); m.sheet = INDOORS;
@@ -121,11 +143,11 @@ function* chart(y: ShipSlip, seed: number): Generator<void> {
   const { m } = y, x0 = -4.15, wide = 4.1, y0 = 0.72, high = 1.72, foot = deckAt(PART + 0.06), z = PART + 0.052; let n = 0;
   m.sheet = WITHIN; m.age = 1;
   /** A scratch along some places of the chart (0 to 1 both ways). */
-  const scratch = (path: readonly (readonly [number, number])[], thick = 0.007): void => {
+  const scratch = (path: readonly (readonly [number, number])[], thick = 0.009): void => {
     let last: number[] = []; const at_ = (p: readonly [number, number]): [number, number] => [x0 + p[0] * wide, foot + y0 + p[1] * high];
     for (let k = 0; k < path.length; k++) {
-      const [a, b] = at_(path[k]), [c, d] = at_(path[max(0, k - 1)]), [e, f] = at_(path[min(path.length - 1, k + 1)]), l = Math.hypot(e - c, f - d) || 1, w = thick * (0.55 + 0.6 * rand2(n, k, 681)) * (k && k < path.length - 1 ? 1 : 0.4), u = -(f - d) / l * w, v = (e - c) / l * w;
-      const row = [-1, 1].map((q) => y.put(WOOD, a + u * q, b + v * q, z, [0, 0, 1], a * 2, b, WHOLE, 1, 1)); if (k) { m.face(last[0], last[1], row[0]); m.face(row[0], last[1], row[1]); } last = row;
+      const [a, b] = at_(path[k]), [c, d] = at_(path[max(0, k - 1)]), [e, f] = at_(path[min(path.length - 1, k + 1)]), l = Math.hypot(e - c, f - d) || 1, w = thick * (0.55 + 0.6 * rand2(n, k, 681)) * 1.25 * (k && k < path.length - 1 ? 1 : 0.4), u = -(f - d) / l * w, v = (e - c) / l * w;
+      const row = [-1, 1].map((q) => y.put(WOOD, a + u * q, b + v * q, z, [0, 0, 1], a * 2, b * 0.3, WHOLE, 1, 1)); if (k) { m.face(last[0], last[1], row[0]); m.face(row[0], last[1], row[1]); } last = row;
     }
     n++;
   };

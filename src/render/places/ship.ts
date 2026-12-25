@@ -9,7 +9,7 @@ import type { Mould, Parts } from "./mould";
 import type { Caster } from "./past";
 import { beams, deck, fittings, stairs, walls } from "./ship-decks";
 import { figure, planks, ribs, stern, timbers } from "./ship-hull";
-import { cabin, cargo } from "./ship-inside";
+import { cabin, cargo, lobby } from "./ship-inside";
 import type { Lit } from "./shafts";
 import { isShip } from "../../world/ship";
 import { rigging, spars } from "./ship-masts";
@@ -37,7 +37,7 @@ export function* raiseShip(m: Mould, p: ShipPlace, zero: number, flock: (m: Moul
     const start = m.corners, from = m.points, y = new ShipSlip(m, p.ship, detail, zero);
     yield* terraces(y); yield* planks(y, false); yield* timbers(y); yield* stern(y, false); yield* figure(y); yield* deck(y, false); yield* deck(y, true); yield* spars(y);
     if (detail) { yield* planks(y, true); yield* ribs(y); yield* beams(y); yield* walls(y); yield* stairs(y); yield* fittings(y); yield* floor(y); }
-    if (detail === 2) { yield* stern(y, true); yield* cargo(y); yield* cabin(y); yield* teeth(y); yield* grotto(y); yield* sills(y); }
+    if (detail === 2) { yield* stern(y, true); yield* cargo(y); yield* lobby(y); yield* cabin(y); yield* teeth(y); yield* grotto(y); yield* sills(y); }
     // (Ropes are too thin for the table of shadows.)
     if (detail === 1) cast = m.corners;
     yield* rigging(y);

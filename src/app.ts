@@ -422,9 +422,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
   /** The sand alone: no tops of rocks, no tables. */
-  const sands = { ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) y = Math.max(y, p.floor(x, z)); return y; } };
+  const sands = {
+    // (Where floors lie one over the other, that one counts on which the walker is.)
+    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) y = Math.max(y, p.floor(x, z, afoot?.walker.y)); return y; },
+    firm: (x: number, z: number): number => { for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
+  };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */
-  const within = (what: "dark" | "shelter", x: number, z: number): number => { let most = 0; for (const p of places.near) if (p[what] && Math.hypot(p.x - x, p.z - z) < reachOf(p)) most = Math.max(most, p[what](x, z)); return most; };
+  const within = (what: "dark" | "shelter", { x, y, z }: { x: number; y: number; z: number }): number => { let most = 0; for (const p of places.near) if (p[what] && Math.hypot(p.x - x, p.z - z) < reachOf(p)) most = Math.max(most, p[what](x, z, y)); return most; };
   const rock: Solid = (at, y) => { nearest(at.x, y + 1, at.z, found, course.tables); const l = Math.hypot(found.nx, found.nz); if (found.d < 0.7 && l > 0.05) { at.x += found.nx / l * (0.7 - found.d); at.z += found.nz / l * (0.7 - found.d); } };
   /** Crashed couriers are as solid as they look; one walks round them. */
   const wrecks: Solid = (at, y) => { for (const p of places.near) if (Math.hypot(p.x - at.x, p.z - at.z) < reachOf(p) + 3) p.solid(at, y); };
@@ -538,7 +542,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     else if (done?.kind === "stow") aboard();
     else if (done) { course.mend(done.which); deed("mended"); }
     for (const p of places.near) if (Math.hypot(p.x - w.x, p.z - w.z) < GIANT) behold(p, w);
-    for (const p of w.steps) { tracks.step(p); trodden = { x: f.x, z: f.z }; }
+    for (const p of w.steps) { if (sands.firm(p.x, p.z) < 0.5) tracks.step(p); trodden = { x: f.x, z: f.z }; }
     tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
     tread.works = afoot && input.holds && afoot.deed?.able ? afoot.deed.kind : null;
     w.steps.length = 0;
@@ -811,7 +815,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (load !== loaded || body !== laden) (laden = body).cargo(loaded = load);
     stage.tables = tables;
     const cam = stage.camera.position;
-    const gloom = afoot ? within("dark", afoot.walker.x, afoot.walker.z) : 0; // (deep in a cave the air stands still)
+    const gloom = afoot ? within("dark", afoot.walker) : 0; // (deep in a cave the air stands still)
     storm.update(flying && !calm && run.storms && run.calm <= 0 ? run.storm : null, run.ahead, run.inside, cam.x + stage.origin.x, cam.y, cam.z + stage.origin.z, stage.origin, seen.t, dt, run.thin, gloom);
     // The feeling of the moment: rushing in a dive, hot ground at noon, dust near the storm.
     const mood = stage.mood, speed = Math.hypot(seen.vx, seen.vy, seen.vz), high = smooth(0.25, 0.6, Math.sin((stage.time - 6) / 12 * Math.PI));
@@ -823,7 +827,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
     places.update(cam.x + stage.origin.x, cam.z + stage.origin.z, cam.y, stage.origin, seen.t, dt);
-    indoors = afoot ? within("shelter", afoot.walker.x, afoot.walker.z) : 0;
+    indoors = afoot ? within("shelter", afoot.walker) : 0;
     torch.update(afoot && away > 0.5 ? afoot.walker : null, gloom, stage.origin, dt);
     mood.near = clamp(mood.near + (flying && f.onSand && !f.crashed && speed < 4 ? dt : -dt) / 0.8, 0, 1);
     mood.eyes = 1 + (torch.eyes - 1) * away;

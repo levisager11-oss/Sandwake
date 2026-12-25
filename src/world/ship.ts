@@ -64,10 +64,11 @@ export function* raiseShip(i: number, j: number, x: number, z: number, layout: n
     floor(wx, wz, y) { const at = read(wx, wz, y, "high"); return at === at ? at : -Infinity; },
     dark(wx, wz, y) { const day = read(wx, wz, y, "day"); return day === day ? smooth(0.80, 0.16, day) : 0; },
     shelter(wx, wz, y) { const deep = read(wx, wz, y, "deep"); return deep === deep ? smooth(1.2, 6, deep) : 0; },
-    firm: (wx, wz) => hypot(wx - x, wz - z) < REACH ? 1 : 0,
+    // (Out on the level salt it is as everywhere else there.)
+    firm(wx, wz, y) { return read(wx, wz, y, "high") > level + 0.05 ? 1 : 0; },
   };
   // Three to five things: the rare one, if it is there, behind the wall before the bow, where it is dark and the salt has grown for longest.
-  const spots: [FindKind, "hold" | "deck" | "poop", number, number, number, number, number, number][] = [["cargo", "hold", 30.3, 4.35, 0.20, 0.5, 0.05, 0.9], ["part", "deck", 9.6, -1.1, 0.13, 1.2, 0, 0.85], ["rare", "hold", 8.2, 0.35, 0.075, 0.4, 0, 0.6], ["cargo", "deck", 59.3, -2.7, 0.20, 0.35, 0.03, 0.75], ["part", "poop", 60.6, 1.9, 0.13, 0.7, 0, 0.6]];
+  const spots: [FindKind, "hold" | "deck" | "poop", number, number, number, number, number, number][] = [["cargo", "hold", 30.3, 4.35, 0.20, 0.5, 0.05, 0.9], ["part", "deck", 9.9, 1.3, 0.13, 1.2, 0, 0.85], ["rare", "hold", 8.2, 0.35, 0.075, 0.4, 0, 0.6], ["cargo", "deck", 59.3, -2.7, 0.20, 0.35, 0.03, 0.75], ["part", "poop", 60.6, 1.9, 0.13, 0.7, 0, 0.6]];
   spots.forEach(([kind, where, s, across, lift, face, tilt, often], k) => {
     if (d(30 + k) >= often && !(k === 4 && place.finds.length < 3)) return;
     const f = where === "deck" ? deckAt : where === "poop" ? poopAt : (): number => -SUNK, [X, Y, Z] = lies(h, s, across, f(s, across)), w = out(seat, X, Z), y = where === "hold" ? level + form.drift(...(hull(h, X, level + 0.4, Z).slice(0, 2) as [number, number])) : over(ship, X, Z, f)[0];

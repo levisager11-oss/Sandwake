@@ -30,7 +30,7 @@ export function* deck(y: ShipSlip, high: boolean): Generator<void> {
         for (let k = 0; k <= n; k++) {
           const s = a + (end - a) * k / n, dark = under || (!high && s > FRONT - 0.01), row: number[] = [];
           // (At the wall before the cabin it goes on in the dark.)
-          const lay = (indoors: boolean): number[] => { m.sheet = indoors ? INDOORS : OLD; return [-1, 1].map((e) => { const z = max(-half(s, at(s)) + 0.06, min(half(s, at(s)) - 0.06, x + e * (wide / 2 - (fine ? 0.007 : 0)))); return y.put(WOOD, z, at(s, z) - sink, s, under ? [0, -1, 0] : UP, s + u, v + 0.104 * (e + 1), torn(s), 1, under ? 0.06 : dark ? 0.14 : 0.10 + 0.22 * dice(5) ** 2); }); };
+          const lay = (indoors: boolean): number[] => { m.sheet = indoors ? INDOORS : OLD; return [-1, 1].map((e) => { const z = max(-half(s, at(s)) + 0.06, min(half(s, at(s)) - 0.06, x + e * (wide / 2 - (fine && dice(6) < (dark || high ? 0.28 : 0.5) ? 0.007 : 0)))); return y.put(WOOD, z, at(s, z) - sink, s, under ? [0, -1, 0] : UP, s + u, v + 0.104 * (e + 1), torn(s), 1, under ? 0.06 : dark ? 0.14 : 0.10 + 0.22 * dice(5) ** 2); }); };
           row.push(...lay(dark && !(k && !high && !under && a + (end - a) * (k - 1) / n < FRONT)));
           if (last.length) { m.face(last[0], last[1], row[0]); m.face(last[1], row[1], row[0]); }
           last = dark && !under && k && a + (end - a) * (k - 1) / n < FRONT ? lay(true) : row;
@@ -39,13 +39,17 @@ export function* deck(y: ShipSlip, high: boolean): Generator<void> {
     }
     if (q % 3 === 0) yield;
   }
+  if (high || !fine) return;
+  // Under the cabin it is dark.
+  let last: number[] = []; m.sheet = INDOORS;
+  for (let s = FRONT; s < 62.5; s += 3) { const row = [-1, 1].map((e) => { const k = y.put(WOOD, e * (half(s, deckAt(s)) + 0.02), deckAt(s, 4) - 0.10, s, UP, 0, 0); m.how[k * 4 + 1] = 0; return k; }); if (last.length) { m.face(last[0], last[1], row[0]); m.face(last[1], row[1], row[0]); } last = row; }
 }
 
 /** The beams that carry them, the posts under those, and the frames of the openings. */
 export function* beams(y: ShipSlip): Generator<void> {
   const { m, detail } = y, fine = detail === 2;
   if (!detail) return;
-  const cross = (at: (s: number, x: number) => number, s: number, x0: number, x1: number, wide: number, deep: number): void => { const n = fine ? 4 : 1; if (x1 - x0 > 0.2) y.beam(WOOD, Array.from({ length: n + 1 }, (_, k): Spot => { const x = x0 + (x1 - x0) * k / n; return [x, at(s, x) - 0.08 - deep / 2, s]; }), () => UP, wide, deep, [true, true, false], undefined, s * 1.3); };
+  const cross = (at: (s: number, x: number) => number, s: number, x0: number, x1: number, wide: number, deep: number): void => { const n = fine ? 3 : 1; if (x1 - x0 > 0.2) y.beam(WOOD, Array.from({ length: n + 1 }, (_, k): Spot => { const x = x0 + (x1 - x0) * k / n; return [x, at(s, x) - 0.08 - deep / 2, s]; }), () => UP, wide, deep, [true, true, false], undefined, s * 1.3); };
   m.sheet = INDOORS;
   for (let k = 1; k < 40; k++) {
     const s = ribAt(k), w = half(s, deckAt(s)) - 0.1;
@@ -115,11 +119,11 @@ function* wall(y: ShipSlip, s: number, foot: (x: number) => number, head: (x: nu
   const { m, detail } = y, w = detail === 2 ? 0.34 : 1.3, most = wide(foot(0) + 1.4), xs = [...Array(Math.ceil(2 * most / w) + 1).keys()].map((k) => -most + k * w).filter((x) => x < most - 0.1 && [way.x - way.half, way.x + way.half].every((c) => abs(c - x) > 0.12)).concat(way.x - way.half, way.x + way.half, most).sort((a, b) => a - b);
   for (let k = 0; k + 1 < xs.length; k++) {
     const a = xs[k] + 0.004, b = xs[k + 1] - 0.004, mid = (a + b) / 2, through = abs(mid - way.x) < way.half, lo = through ? foot(mid) + way.high : foot(mid), dice = rand2(k, 1, seed), v = grain(dice), short = rand2(k, 2, seed) < 0.12 && !through ? 0.25 + 0.5 * rand2(k, 3, seed) : 0;
-    m.age = 0.40 + 0.45 * dice;
+    m.age = (white < 0.1 ? 0.10 : 0.40) + 0.45 * dice * (white < 0.1 ? 0.5 : 1);
     for (const [e, sheet] of [[-1, front], [1, back]] as const) {
       if (detail < 2 && e > 0) continue;
       m.sheet = sheet;
-      const h0 = lo + short, h1 = max(head(a), head(b)), n = detail === 2 ? 3 : 1; let last: number[] = [];
+      const h0 = lo + short, h1 = max(head(a), head(b)), n = detail === 2 ? 2 : 1; let last: number[] = [];
       for (let q = 0; q <= n; q++) { const h = h0 + (h1 - h0) * q / n, row = [a, b].map((x, i) => y.put(WOOD, max(-wide(h), min(wide(h), x)), h, s + e * 0.045, [0, 0, e], h + dice * 9, v + 0.208 * i, short && !q ? -0.03 : WHOLE, 1, white)); if (q) { m.face(last[0], last[1], row[0]); m.face(last[1], row[1], row[0]); } last = row; }
     }
     if (k % 8 === 7) yield;
@@ -133,7 +137,7 @@ export function* walls(y: ShipSlip): Generator<void> {
   const { m, detail } = y, mid = (s: number) => (x: number): number => deckAt(s, x), over = (s: number) => (x: number): number => poopAt(s, x) - 0.07;
   if (detail) yield* wall(y, FRONT, mid(FRONT), over(FRONT), DOOR, OLD, INDOORS, (h) => half(FRONT, h) - 0.02, 634, 0.3);
   if (detail < 2) return;
-  yield* wall(y, PART, mid(PART), over(PART), DOORWAY, INDOORS, INDOORS, (h) => half(PART, h) - 0.02, 635, 0.2);
+  yield* wall(y, PART, mid(PART), over(PART), DOORWAY, INDOORS, INDOORS, (h) => half(PART, h) - 0.02, 635, 0.05);
   yield* wall(y, BULK, () => -2.5, (x) => deckAt(BULK, x) - 0.1, { x: GAP.x, half: GAP.half, high: GAP.high + 1.0 }, INDOORS, INDOORS, (h) => half(BULK, h) - 0.02, 636, 0.55);
   // The end of the hold: there nobody ever got through.
   m.sheet = INDOORS; for (let k = 0; k < 9; k++) { const h0 = -2.2 + k * 0.62, h1 = min(h0 + 0.61, deckAt(43.5) - 0.1), w = half(43.6, h0) - 0.05; m.age = 0.3 + 0.4 * rand2(k, 1, 637); y.quad(WOOD, [-w, h0, 43.6], [w, h0, 43.6], [w, h1, 43.6], [-w, h1, 43.6], [0, 0, -1], 2 * w, 0.208, k * 3.7, grain(rand2(k, 2, 637))); }

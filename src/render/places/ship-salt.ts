@@ -1,7 +1,7 @@
 // The salt: terraces round the hull, the floor of it in the hold, teeth that hang from the beams, what lies along the rail
 // like snow, and the crystals behind the wall before the bow, where nobody has disturbed them.
 import { along, BULK, CLIMB, deckAt, FRONT, half, HATCH, HOLD, inBreach, poopAt, POOP, smooth, sternAt, SUNK } from "../../world/ship-form";
-import { APART, MOST, STEP } from "../../world/ship-crust";
+import { MOST, STEP } from "../../world/ship-crust";
 import { hull, lies } from "../../world/giant-ground";
 import { noise, rand2 } from "../../world/noise";
 import { cross, unit } from "./slip";
@@ -18,31 +18,35 @@ function lay(y: ShipSlip, X: number, high: number, Z: number, n: Spot, shade: nu
 
 /** The terraces: each with its rim, its riser below that, and its shallow basin behind. */
 export function* terraces(y: ShipSlip): Generator<void> {
-  const { m, detail, ship: { crust: { many, at, high, rims }, form } } = y; m.sheet = OUT;
+  const { m, detail, ship: { crust: { many, at, high, rims, hullAt }, form } } = y; m.sheet = OUT;
   if (!detail) {
     // From afar it is one slope.
     const N = 36, rows: number[][] = [];
-    for (let k = 0; k <= N; k++) { const i = Math.round(k / N * many) % many, [x, z, nx, nz] = at.subarray(i * 4, i * 4 + 4), d = max(0.2, rims[i * MOST]); m.age = 0.35; rows.push([[d, -0.1], [d * 0.4, high[i] * 0.45], [-0.3, high[i]]].map(([o, h]) => lay(y, x + nx * o, h, z + nz * o, [nx, 1.1, nz], 1))); if (k) for (let q = 0; q < 2; q++) { m.face(rows[k - 1][q], rows[k - 1][q + 1], rows[k][q]); m.face(rows[k][q], rows[k - 1][q + 1], rows[k][q + 1]); } }
+    for (let k = 0; k <= N; k++) { const i = Math.round(k / N * many) % many, [x, z, nx, nz] = at.subarray(i * 4, i * 4 + 4), d = max(0.2, rims[i * MOST]); m.age = 0.35; rows.push([[d, -0.1], [d * 0.4 + hullAt(i, high[i] * 0.45) * 0.6, high[i] * 0.45], [hullAt(i, high[i]), high[i]]].map(([o, h]) => lay(y, x + nx * o, h, z + nz * o, [nx, 1.1, nz], 1))); if (k) for (let q = 0; q < 2; q++) { m.face(rows[k - 1][q], rows[k - 1][q + 1], rows[k][q]); m.face(rows[k][q], rows[k - 1][q + 1], rows[k][q + 1]); } }
     return;
   }
   const step = detail === 2 ? 1 : 4, tall = detail === 2 ? 1 : 2, N = Math.floor(many / step), rim = (i: number, n: number): number => n < MOST ? rims[i * MOST + n] : -1;
   for (let n = 0; n < MOST; n += tall) {
+    // Where its edge runs, all the way round; what is not there lies in the hull.
+    const is = (k: number): boolean => rim((k + N) % N * step, n) > 0, edge: [number, number][] = [], tops: number[] = [];
+    for (let k = 0; k < N; k++) { const i = k * step, [x, z, nx, nz] = at.subarray(i * 4, i * 4 + 4), on = STEP * (n + tall) + 0.055 * noise(i * 0.10, n * 3.7 + form.seed * 9, 651), d = is(k) ? rim(i, n) : hullAt(i, on); edge.push([x + nx * d, z + nz * d]); tops.push(on); }
     let last: number[] | null = null, first: number[] | null = null, some = false;
     for (let k = 0; k <= N; k++) {
-      const i = k % N * step, here = rim(i, n) > 0, beside = rim((i + step) % many, n) > 0 || rim((i - step + many) % many, n) > 0;
+      const q = k % N, i = q * step;
       let row: number[] | null = null;
-      if (here || beside) {
+      if (is(q) || is(q + 1) || is(q - 1)) {
         if (k === N && first) row = first; else {
           some = true;
-          const [x, z, nx, nz] = at.subarray(i * 4, i * 4 + 4), d = here ? rim(i, n) : -0.25, next = rim(i, n + tall), on = STEP * (n + tall), dice = noise(i * 0.09, n * 2.3 + form.seed * 9, 651), p = (o: number, h: number, a: number, b: number, shade: number): number => lay(y, x + nx * o, h, z + nz * o, [nx * a, b, nz * a], shade);
-          m.age = 0.22 + 0.28 * dice + 0.12 * (n % 3);
-          // (The way the rim itself runs tells how it is lit: its bows stand out.)
-          const e = (rim((i + step) % many, n) - rim((i - step + many) % many, n)) / (2 * step * APART), turn = here && beside && abs(e) < 3 ? max(-0.9, min(0.9, e)) : 0, tx = -nz, tz = nx, lip = (o: number, h: number, a: number, b: number, shade: number): number => lay(y, x + nx * o, h, z + nz * o, [nx * a + tx * turn * a, b, nz * a + tz * turn * a], shade);
-          row = [lip(d + 0.05, n ? STEP * n - 0.05 : -0.08, 1, 0.10, 0.62), lip(d + 0.01, on - 0.05, 1, 0.35, 0.95), lip(d - 0.07, on + 0.005, 0.2, 1, 1)];
-          row.push(p(next > 0 ? next + 0.05 : -0.7, on - 0.045, 0, 1, next > 0 ? 0.70 : 0.8));
+          const [x, z, nx, nz] = at.subarray(i * 4, i * 4 + 4), on = tops[q], wall = hullAt(i, on), d = is(q) ? rim(i, n) : wall, next = rim(i, n + tall), under = n ? STEP * n - 0.06 : -0.08, a = edge[(q + N - 1) % N], b = edge[(q + 1) % N], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          // (The way out of it follows its bows.)
+          let ox = (b[1] - a[1]) / l, oz = -(b[0] - a[0]) / l; if (ox * nx + oz * nz < 0) { ox = -ox; oz = -oz; }
+          const p = (o: number, h: number, out: number, up: number, shade: number): number => lay(y, x + nx * o, h, z + nz * o, [ox * out, up, oz * out], shade);
+          m.age = 0.30 + 0.35 * noise(i * 0.09, n * 2.3, 652) + 0.10 * (n % 3);
+          // A riser like a lip: drawn in at its foot, round above, and behind it a shallow basin.
+          row = [p(d - 0.02, under, 1, -0.15, 0.55), p(d + 0.055, on - 0.13, 1, 0.12, 0.90), p(d - 0.01, on + 0.005, 0.55, 0.85, 1), p(next > 0 ? next - 0.02 : min(d - 0.06, wall + 0.01), on - 0.045, 0, 1, next > 0 ? 0.62 : 0.8)];
         }
       }
-      if (row && last) for (let q = 0; q + 1 < row.length; q++) { m.face(last[q], last[q + 1], row[q]); m.face(row[q], last[q + 1], row[q + 1]); }
+      if (row && last) for (let o = 0; o + 1 < row.length; o++) { m.face(last[o], last[o + 1], row[o]); m.face(row[o], last[o + 1], row[o + 1]); }
       if (!k) first = row;
       last = row;
       if (k % 40 === 39) yield;
@@ -100,11 +104,11 @@ function tooth(y: ShipSlip, x: number, h: number, s: number, r: number, long: nu
 /** Teeth under the beams of the hold, longest where the water once ran in; here and there one has grown down to the floor. */
 export function* teeth(y: ShipSlip): Generator<void> {
   const { m, ship: { form } } = y; m.sheet = IN; let n = 0;
-  for (let k = 0; k < 150 && n < 60; k++) {
-    const d = (c: number): number => rand2(k, c, 657 + Math.floor(form.seed * 61)), rib = Math.floor(3 + 24 * d(1) ** 1.25), s = 3 + rib * 1.5 + 0.10 * (d(2) - 0.5), w = half(s, 3) - 0.35, x = -w + 2 * w * d(3) ** 1.25, near = min(abs(s - HATCH.s0), abs(s - HATCH.s1), 6);
-    if (s > 43 || form.open(s, x) || form.open(s, x + 0.3) || form.open(s, x - 0.3)) continue;
-    const many = 1 + Math.floor(3 * d(4)), long = (0.18 + 0.75 * d(5) ** 2.2) * (1.35 - near * 0.10) + (s < 14 ? 0.35 * d(6) : 0);
-    for (let q = 0; q < many; q++) { const l = long * (q ? 0.35 + 0.4 * rand2(k, 10 + q, 658) : 1), at = x + (q ? (q % 2 ? 0.13 : -0.12) * q : 0); tooth(y, at, deckAt(s, at) - 0.33, s + 0.05 * (q - 1), 0.035 + 0.075 * l, l, rand2(k, 20 + q, 658)); n++; }
+  for (let k = 0; k < 90 && n < 56; k++) {
+    const d = (c: number): number => rand2(k, c, 657 + Math.floor(form.seed * 61)), s = 3 + Math.floor(7 + 20 * d(1)) * 1.5 + 0.08 * (d(2) - 0.5), w = half(s, 3) - 0.45, x = -w + 2 * w * d(3) ** 1.5, near = min(abs(s - HATCH.s0), abs(s - HATCH.s1), 6);
+    if (s > 43 || [0, 0.4, -0.4].some((e) => form.open(s, x + e))) continue;
+    const many = 1 + Math.floor(3.4 * d(4)), long = (0.34 + 1.15 * d(5) ** 2.0) * (1.25 - near * 0.09);
+    for (let q = 0; q < many; q++) { const l = long * (q ? 0.30 + 0.5 * rand2(k, 10 + q, 658) : 1), at = x + (q % 2 ? 0.17 : -0.15) * Math.ceil(q / 2) * (0.8 + 0.5 * rand2(k, 30 + q, 658)); tooth(y, at, deckAt(s, at) - 0.32, s + 0.07 * (rand2(k, 40 + q, 658) - 0.5), 0.045 + 0.075 * l, l, rand2(k, 20 + q, 658)); n++; }
     if (k % 6 === 5) yield;
   }
   // Pillars against the side the wind comes from.
@@ -120,7 +124,7 @@ function cube(y: ShipSlip, c: Spot, n: Spot, size: number, dice: number, clear: 
   const { m } = y, t = unit([n[0] + 0.8 * (dice - 0.5), n[1] + 0.8 * ((dice * 7.3) % 1 - 0.5), n[2] + 0.8 * ((dice * 3.7) % 1 - 0.5)]), a = unit(cross(t, [cos(dice * 20), 0.3, sin(dice * 20)])), b = cross(t, a), h = size * (0.7 + 0.5 * ((dice * 11.1) % 1));
   m.age = 0.05 + 0.2 * dice;
   for (const [u, v, w, su, sv, sw] of [[a, b, t, size, size, h], [a, t, b, size, h, size], [b, t, a, size, h, size]] as const) for (const e of w === t ? [1] : [1, -1]) {
-    const ids = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => y.put(SAND, c[0] + (w[0] * e * sw + u[0] * i * su + v[0] * j * sv) / 2, c[1] + (w[1] * e * sw + u[1] * i * su + v[1] * j * sv) / 2, c[2] + (w[2] * e * sw + u[2] * i * su + v[2] * j * sv) / 2, [w[0] * e, w[1] * e, w[2] * e], 0, 0, WHOLE, 1, clear));
+    const ids = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => y.put(SAND, c[0] + (w[0] * e * sw + u[0] * i * su + v[0] * j * sv) / 2, c[1] + (w[1] * e * sw + u[1] * i * su + v[1] * j * sv) / 2, c[2] + (w[2] * e * sw + u[2] * i * su + v[2] * j * sv) / 2, [w[0] * e, w[1] * e, w[2] * e], i, j, WHOLE, 1, clear));
     m.face(ids[0], ids[1], ids[2]); m.face(ids[0], ids[2], ids[3]);
   }
 }
@@ -128,32 +132,34 @@ function cube(y: ShipSlip, c: Spot, n: Spot, size: number, dice: number, clear: 
 export function cluster(y: ShipSlip, c: Spot, n: Spot, r: number, many: number, large: number, seed: number, clear = 0.8): void {
   for (let k = 0; k < many; k++) { const d = (q: number): number => rand2(k, q, seed), a = d(1) * 2 * PI, q = r * d(2) ** 0.7, u = unit(cross(n, abs(n[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])), v = cross(n, u), size = large * (0.25 + 0.75 * d(3) ** 2) * (1.15 - 0.6 * q / r); cube(y, [c[0] + (u[0] * cos(a) + v[0] * sin(a)) * q, c[1] + (u[1] * cos(a) + v[1] * sin(a)) * q, c[2] + (u[2] * cos(a) + v[2] * sin(a)) * q], n, size, d(4), clear * (0.6 + 0.4 * d(5))); }
 }
-/** Behind the wall before the bow it has closed over everything: a small cave of its own, set with crystals. */
+/** Behind the wall before the bow it has closed over everything: a small cave of its own, set with crystals as large as a man's trunk. */
 export function* grotto(y: ShipSlip): Generator<void> {
-  const { m, ship: { form } } = y, S = 11, R = 22, first = 5.6, last = BULK - 0.12, seed = 659 + Math.floor(form.seed * 41); m.sheet = IN;
-  /** Round the room from the floor on the left over the top to the floor on the right. */
-  const at = (a: number, t: number): [Spot, Spot] => {
-    const s = first + (last - first) * a, deck = deckAt(s) - 0.30, q = t * 2 - 1, up = min(1, (1 - abs(q)) * 1.65), h = -2.1 + (deck + 2.1) * smooth(0, 1, up) ** 0.8, wide = half(s, min(h, 2.8)) - 0.16, x = Math.sign(q) * wide * (up < 0.98 ? 1 : 1) * min(1, abs(q) / 0.30), n: Spot = unit([-x / wide * (1 - smooth(0.55, 1, up)) - 0.001, -smooth(0.5, 1, up), 0.25 * smooth(0.4, 0, a) - 0.1]);
-    const lump = 0.14 + 0.22 * abs(noise(s * 0.9 + 3, q * 3.1, 660)) + 0.12 * abs(noise(s * 2.3, q * 7.7, 661)) + 0.7 * smooth(0.22, 0, a) * (1 - abs(q) * 0.3);
-    return [[x + n[0] * lump, h + n[1] * lump, s], n];
+  const { m, ship: { form } } = y, S = 13, R = 22, first = 5.2, last = BULK - 0.12, seed = 659 + Math.floor(form.seed * 41); m.sheet = IN;
+  /** Round the room from the floor on the left over the top to the floor on the right: a place, and the way into the room. */
+  const at = (a: number, t: number, lumps = 1): [Spot, Spot] => {
+    const s = first + (last - first) * a, w = (t * 2 - 1) * PI * 0.74, deck = deckAt(s) - 0.36, c = cos(w), e = sin(w), h = 1.0 + (deck - 1.0) * Math.sign(c) * abs(c) ** 0.7 * (c > 0 ? 1 : 3.6 / (deck - 1)), wide = (half(s, min(max(h, -1.6), 3)) - 0.18), x = wide * Math.sign(e) * abs(e) ** 0.62, n: Spot = unit([-e * 1.1, -c * 0.9, 0.35 - 0.7 * a]);
+    const lump = lumps * (0.10 + 0.55 * abs(noise(s * 0.62 + 3, w * 1.5, 660)) + 0.22 * abs(noise(s * 1.7, w * 4.1, 661)) + 0.9 * smooth(0.20, 0, a));
+    return [[x + n[0] * lump, h + n[1] * lump * 0.8, s + n[2] * lump * 0.3], n];
   };
   const ids: number[][] = [], spots: Spot[][] = [];
   for (let k = 0; k <= S; k++) spots.push(Array.from({ length: R + 1 }, (_, j) => at(k / S, j / R)[0]));
   for (let k = 0; k <= S; k++) {
     ids.push(spots[k].map((p, j) => {
       const a = spots[max(0, k - 1)][j], b = spots[min(S, k + 1)][j], c = spots[k][max(0, j - 1)], d = spots[k][min(R, j + 1)], n = unit(cross([d[0] - c[0], d[1] - c[1], d[2] - c[2]], [b[0] - a[0], b[1] - a[1], b[2] - a[2]])), inward = at(k / S, j / R)[1], e = n[0] * inward[0] + n[1] * inward[1] + n[2] * inward[2] < 0 ? -1 : 1;
-      m.age = 0.15 + 0.4 * abs(noise(k * 0.4, j * 0.5, 662)); return y.put(SAND, ...p, [n[0] * e, n[1] * e, n[2] * e], 0, 0, WHOLE, 1, 0.10);
+      m.age = 0.10 + 0.5 * abs(noise(k * 0.4, j * 0.5, 662)); return y.put(SAND, ...p, [n[0] * e, n[1] * e, n[2] * e], 0, 0, WHOLE, 1, 0.10);
     }));
-    if (k) for (let j = 0; j < R; j++) { m.face(ids[k - 1][j], ids[k - 1][j + 1], ids[k][j]); m.face(ids[k][j], ids[k - 1][j + 1], ids[k][j + 1]); }
+    // (Over a hole in the deck it has never closed.)
+    if (k) for (let j = 0; j < R; j++) { const p = spots[k][j]; if (p[1] > 3 && form.rotten(-3, p[2]) > -0.45 && abs(p[0] + 1.08) < 0.7) continue; m.face(ids[k - 1][j], ids[k - 1][j + 1], ids[k][j]); m.face(ids[k][j], ids[k - 1][j + 1], ids[k][j + 1]); }
     yield;
   }
-  // (Its narrow end is closed.)
   for (let j = 1; j < R; j++) m.face(ids[0][0], ids[0][j], ids[0][j + 1]);
-  for (let k = 0; k < 11; k++) { const a = 0.10 + 0.85 * rand2(k, 1, seed), t = 0.06 + 0.88 * rand2(k, 2, seed), [p, n] = at(a, t); cluster(y, along(p, [p[0] - n[0], p[1] - n[1], p[2] - n[2]], 0.02), n, 0.30 + 0.25 * rand2(k, 3, seed), 6, 0.20 + 0.24 * rand2(k, 4, seed) ** 2, seed + k + 1, 0.85); if (k % 3 === 2) yield; }
-  for (let k = 0; k < 14; k++) { const a = 0.15 + 0.8 * rand2(k, 5, seed), t = 0.36 + 0.28 * rand2(k, 6, seed), [p] = at(a, t); tooth(y, p[0], p[1] + 0.05, p[2], 0.05 + 0.05 * rand2(k, 7, seed), 0.35 + 0.8 * rand2(k, 8, seed) ** 2, rand2(k, 9, seed)); }
+  // Crystals in clusters, the largest at the far end and low on the sides; and teeth between them.
+  for (const [k, [x, h, s, n, r, many, large]] of ([[0.1, -0.7, 6.3, [0, 0.5, 0.85], 0.85, 12, 1.10], [-1.65, -0.95, 7.5, [0.7, 0.7, 0.2], 0.80, 11, 0.85], [1.75, -1.05, 7.7, [-0.7, 0.7, 0.2], 0.80, 11, 0.95], [-2.75, -0.7, 9.4, [0.8, 0.6, 0], 0.70, 8, 0.62], [2.85, -0.9, 9.9, [-0.8, 0.6, 0], 0.70, 9, 0.66],
+    [-1.75, 0.9, 7.6, [1, 0.1, 0.2], 0.70, 9, 0.58], [2.45, 1.1, 8.7, [-1, 0, 0.1], 0.70, 9, 0.55], [0.7, 3.05, 7.2, [0, -1, 0.2], 0.60, 8, 0.42], [-2.9, 1.5, 9.6, [1, -0.1, 0], 0.55, 7, 0.44], [0.2, 1.6, 6.5, [0, 0, 1], 0.70, 8, 0.50]] as [number, number, number, Spot, number, number, number][]).entries()) { cluster(y, [x, h, s], unit(n), r, many, large, seed + k + 1, 0.85); if (k % 3 === 2) yield; }
+  for (let k = 0; k < 13; k++) { const a = 0.15 + 0.8 * rand2(k, 5, seed), t = 0.36 + 0.28 * rand2(k, 6, seed), [p] = at(a, t), l = 0.35 + 1.0 * rand2(k, 8, seed) ** 1.5; if (form.rotten(-3, p[2]) > -0.8 && abs(p[0] + 1.08) < 0.8) continue; tooth(y, p[0], p[1] + 0.08, p[2], 0.05 + 0.07 * l, l, rand2(k, 9, seed)); }
   yield;
-  // Out in the hold they grow where it was wettest: round the feet of things, and at the edge of the hatch.
-  for (const [k, [x, h, s, r]] of ([[3.6, -1.5, 13.6, 0.5], [-4.9, -1.25, 18.6, 0.6], [4.6, -1.45, 33.8, 0.35], [-1.1, -1.35, 12.4, 0.4], [-5.2, -1.0, 26.8, 0.5]] as const).entries()) { cluster(y, [x, h + x * 0.03, s], [0, 1, 0], r, 8, 0.22, seed + 40 + k, 0.7); }
+  // Out in the hold they grow where it was wettest: round the feet of things, and along the side the wind comes from.
+  for (const [k, [x, h, s, r]] of ([[3.4, -1.5, 13.2, 0.5], [-5.0, -1.15, 19.0, 0.7], [4.7, -1.45, 34.6, 0.4], [-1.1, -1.35, 12.5, 0.45], [-5.3, -0.9, 28.0, 0.6]] as const).entries()) cluster(y, [x, h + x * 0.03, s], [x < -4 ? 0.5 : 0, 1, 0], r, 7, 0.42, seed + 40 + k, 0.7);
   yield;
 }
 /** Salt that has come in through the windows of the cabin. */

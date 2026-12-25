@@ -1,6 +1,6 @@
 // The hull of the ship: its planks, each row lying a finger over the next, from outside and from within; the ribs that show
 // where they have gone, stem and stern with the rudder, rails, and what is left of the figure under the bow.
-import { BAY, BREACH, deckAt, facing, FRONT, half, inBreach, LOW, PANE, PANES, poopAt, ribAt, RIBS, rowAt, ROWS, smooth, stemAt, sternAt, topAt } from "../../world/ship-form";
+import { BAY, BREACH, BULK, deckAt, facing, FRONT, half, inBreach, LOW, PANE, PANES, poopAt, ribAt, RIBS, rowAt, ROWS, smooth, stemAt, sternAt, topAt } from "../../world/ship-form";
 import { noise, rand2 } from "../../world/noise";
 import { INDOORS, OLD, grain, type ShipSlip, type Spot } from "./ship-slip";
 import { PAINTED, PANE as GLASS, WHOLE, WOOD } from "./mould";
@@ -16,6 +16,8 @@ export function* planks(y: ShipSlip, inner: boolean): Generator<void> {
   const { m, ship: { form }, detail } = y, fine = detail === 2, step = fine ? 1 : detail ? 2 : 4, rows = detail === 2 ? 1 : 2, dice = (k: number, j: number, c: number): number => rand2(k, j, 620 + c + Math.floor(form.seed * 97));
   for (const side of [1, -1]) for (let j = 0; j < ROWS; j += rows) {
     const j1 = min(ROWS, j + rows), [a, b] = ends(j), first = Math.floor((a - ribAt(0)) / BAY), last = Math.ceil((b - ribAt(0)) / BAY);
+    // (From below one sees the edge of each plank; of those down by the salt one does not.)
+    const lap = fine && !inner && rowAt(32, j) > -0.4;
     let row: number[] = [], before = false, was = -99;
     for (let k = first; k <= last; k += step) {
       const s = max(a, min(b, ribAt(k)));
@@ -29,15 +31,16 @@ export function* planks(y: ShipSlip, inner: boolean): Generator<void> {
         const v = grain(dice(tone, j * 2 + side, 7)), u = s + dice(tone, j, 8) * 7, f = facing(s, (y0 + y1) / 2), out: number[] = [];
         if (inner) {
           // Below the deck and in the cabin it is dark; over the deck one sees it from the deck.
-          const deck = deckAt(s), mid = (y0 + y1) / 2, room = mid < deck - 0.1 || (s > FRONT - 0.3 && mid < poopAt(s)), lo = room || mid < deck ? y0 : max(y0, deck), hi = mid < deck - 0.1 ? min(y1, deck - 0.14) : s > FRONT - 0.3 && mid < poopAt(s) ? min(y1, poopAt(s) - 0.06) : y1;
+          const deck = deckAt(s), aft = s > FRONT - 0.3, below = aft ? y1 < deck + 0.02 : (y0 + y1) / 2 < deck - 0.1, room = below || (aft && y0 < poopAt(s) - 0.1), lo = below ? y0 : max(y0, deck - 0.06), hi = below ? min(y1, deck - 0.1) : room ? min(y1, poopAt(s) - 0.04) : y1;
           m.sheet = room ? INDOORS : OLD;
-          for (const [q, h] of [[0, lo], [1, hi]]) out.push(y.put(WOOD, side * (half(s, h) - 0.03 + sprung), h, s, [-f[1] * side, -f[2], -f[0]], u, v + 0.208 * q, torn, room ? 1 : 0.55 + 0.45 * smooth(deck, deck + 0.8, h), s > FRONT ? 0.22 : room ? 0.10 + (side < 0 ? 0.70 : 0.35) * smooth(1.6, -1.0, h) + 0.6 * smooth(13, 9, s) : 0.34));
+          for (const [q, h] of [[0, lo], [1, hi]]) out.push(y.put(WOOD, side * (half(s, h) - 0.03 + sprung), h, s, [-f[1] * side, -f[2], -f[0]], u, v + 0.208 * q, torn, room ? 1 : 0.55 + 0.45 * smooth(deck, deck + 0.8, h), s > FRONT ? 0.10 : room ? 0.10 + (side < 0 ? 0.70 : 0.35) * smooth(1.6, -1.0, h) + 0.6 * smooth(13, 9, s) : 0.34));
           return out;
         }
         m.sheet = OLD + (j >= LOW - 3 && j < LOW - 1 || j >= ROWS - 2 ? PAINTED : 0);
-        const tilt = LAP / max(0.2, y1 - y0), n: Spot = [f[1] * side, f[2] + tilt, f[0]], x0 = half(s, y0) + LAP + sprung, x1 = half(s, y1) + 0.008 + sprung, light = (h: number): number => y.day(side * (half(s, h) + 0.3), h, s, n);
-        out.push(y.put(WOOD, side * x0, y0, s, n, u, v, torn, light(y0), y.salt(s, y0, side)), y.put(WOOD, side * x1, y1 + 0.01, s, n, u, v + 0.208, torn, light(y1), y.salt(s, y1, side)));
-        if (detail === 2) for (const x of [x0, x0 - LAP]) out.push(y.put(WOOD, side * x, y0, s, [0.2 * side, -1, 0], u, v + (x === x0 ? 0 : 0.03), torn, 0.35 * light(y0), 0.6 * y.salt(s, y0, side)));
+        const tilt = LAP / max(0.2, y1 - y0), n: Spot = [f[1] * side, f[2] + tilt, f[0]], end = k === first || k === last ? 0.3 : 1,  light = (h: number): number => y.open(side * half(s, h), h, s, n), at = (h: number): number => k === first ? stemAt(h) - 0.02 : k === last ? sternAt(h) + 0.02 : s, wide = (h: number): number => k === first || k === last ? max(0.17, half(at(h) + (k === first ? 0.03 : -0.03), h)) : half(s, h);
+        const x0 = wide(y0) + LAP * end + sprung, x1 = wide(y1) + 0.008 + sprung;
+        out.push(y.put(WOOD, side * x0, y0, at(y0), n, u, v, torn, light(y0), y.salt(s, y0, side)), y.put(WOOD, side * x1, y1 + 0.01, at(y1), n, u, v + 0.208, torn, light(y1), y.salt(s, y1, side)));
+        if (lap) for (const x of [x0, x0 - LAP]) out.push(y.put(WOOD, side * x, y0, at(y0), [0.2 * side, -1, 0], u, v + (x === x0 ? 0 : 0.03), torn, 0.35 * light(y0), 0.6 * y.salt(s, y0, side)));
         return out;
       };
       // Where one plank ends and the next one begins each has its own colour.
@@ -59,8 +62,9 @@ export function* ribs(y: ShipSlip): Generator<void> {
     if (s > 60 || (detail === 1 && !bare)) continue;
     m.age = 0.35 + 0.35 * rand2(k, side + 1, 621);
     for (const [lo, hi] of s > FRONT ? [[deck, poopAt(s) - 0.1]] : [[max(from, -2.4), deck - 0.15], [deck, to]]) {
-      if (hi - lo < 0.3) continue;
-      const out = lo >= deck, N = max(1, Math.round((hi - lo) / (detail === 2 ? 1.45 : 2.6))), path = Array.from({ length: N + 1 }, (_, q): Spot => { const h = lo + (hi - lo) * q / N; return [side * (half(s, h) - (out && s < FRONT ? 0.12 : 0.19)), h, s]; }), thick = out && s < FRONT ? 0.17 : 0.30, broken = from > -5 && !out;
+      // (Before the wall at the bow the salt has closed over them.)
+      if (hi - lo < 0.3 || (s < BULK && lo < 0)) continue;
+      const out = lo >= deck, N = max(1, Math.round((hi - lo) / (detail === 2 ? 1.35 : 2.6))), path = Array.from({ length: N + 1 }, (_, q): Spot => { const h = lo + (hi - lo) * q / N; return [side * (half(s, h) - (out && s < FRONT ? 0.12 : 0.255)), h, s]; }), thick = out && s < FRONT ? 0.17 : 0.30, broken = from > -5 && !out;
       // (Those on both sides of the breach stand in the daylight.)
       const gate = side > 0 && (k === BREACH.k || k === BREACH.k + BREACH.many) && !out, first = m.points;
       m.sheet = out && s < FRONT || gate ? OLD : INDOORS;
@@ -75,7 +79,7 @@ export function* ribs(y: ShipSlip): Generator<void> {
 export function* timbers(y: ShipSlip): Generator<void> {
   const { m, detail } = y, fine = detail === 2;
   m.sheet = OLD; m.age = 0.55;
-  const stem = Array.from({ length: fine ? 11 : 5 }, (_, k, n = fine ? 10 : 4): Spot => { const h = -2.6 + 11.3 * k / n; return [0, h, stemAt(h) - 0.12 - 0.5 * smooth(5, 8.6, h)]; }), worn = m.points;
+  const stem = Array.from({ length: fine ? 11 : 5 }, (_, k, n = fine ? 10 : 4): Spot => { const h = -2.6 + 9.3 * k / n; return [0, h, stemAt(h) - 0.12 - 0.75 * smooth(4.2, 6.7, h)]; }), worn = m.points;
   y.beam(WOOD, stem, () => [0, 0.25, -1], (k) => 0.44 - 0.16 * k / stem.length, (k) => 0.72 + 0.2 * sin(k * 0.7));
   for (let k = worn; k < m.points; k++) m.how[k * 4 + 2] = 255 * 0.8 * smooth(4.5, 0.5, m.at[k * 3 + 1]);
   yield;
@@ -101,6 +105,8 @@ export function* timbers(y: ShipSlip): Generator<void> {
       for (let k = from; k < m.points; k++) { const [, h, z] = m.own(k); m.how[k * 4 + 2] = 255 * y.salt(z + 32, h - 1.7, side); }
       yield;
     }
+    // Where deck and side meet a heavy timber runs along, one half of it below and one above.
+    if (detail) for (const [h0, h1, sheet, to] of [[-0.46, -0.08, INDOORS, FRONT - 0.7], [-0.08, 0.13, OLD, FRONT], [-0.08, 0.13, INDOORS, 61.4]] as const) { const from = to > 60 ? FRONT : 4.6, N = to > 60 ? 6 : fine ? 14 : 6; m.sheet = sheet; m.age = 0.5; y.beam(WOOD, Array.from({ length: N + 1 }, (_, k): Spot => { const s = from + (to - from) * k / N, h = deckAt(s); return [side * (half(s, h) - 0.17), h + (h0 + h1) / 2 - 0.10, s]; }), () => [0, 1, 0], 0.30, h1 - h0, [sheet === INDOORS && h0 < -0.2, true, h0 > -0.2]); }
     m.age = 0.72;
     const N = fine ? 40 : detail ? 16 : 7; let path: Spot[] = [];
     const flush = (): void => { if (path.length > 1) { const p = path; y.beam(WOOD, p, () => [0, 1, 0], 0.30, 0.10, [fine, true, true], fine ? (k) => (k === 0 && p[0][2] > 3 || k === p.length - 1 && p[k][2] < 60 ? -0.08 : WHOLE) : undefined); } path = []; };
@@ -124,9 +130,9 @@ export function* stern(y: ShipSlip, inner: boolean): Generator<void> {
     const v = grain(rand2(j, 2, 624)), dice = rand2(j, 3, 624) * 9;
     for (const [a, b] of cuts) {
       if (b - a < 0.05) continue;
-      const N = windows ? 1 : fine ? 8 : 3, e = inner ? -1 : 1; let last: number[] = [];
+      const N = windows ? 1 : fine ? 6 : 3, e = inner ? -1 : 1; let last: number[] = [];
       for (let k = 0; k <= N; k++) {
-        const x = a + (b - a) * k / N, up = min(h1, top(x)), n: Spot = [0.12 * x * 0.35 * e, -0.22 * e, e], row = [h0, max(h0, up)].map((h, q) => y.put(WOOD, ...at(max(-wide(h), min(wide(h), x)), h, inner ? -0.08 : LAP * (1 - q) * 0.8), n, x + dice, v + 0.208 * q, WHOLE, inner ? 1 : y.day(x, h, sternAt(h) + 0.5, n), inner ? 0.2 : 0.25 + 0.75 * smooth(2.6, 0.8, h)));
+        const x = a + (b - a) * k / N, up = min(h1, top(x)), n: Spot = [0.12 * x * 0.35 * e, -0.22 * e, e], row = [h0, max(h0, up)].map((h, q) => y.put(WOOD, ...at(max(-wide(h), min(wide(h), x)), h, inner ? -0.08 : LAP * (1 - q) * 0.8), n, x + dice, v + 0.208 * q, WHOLE, inner ? 1 : y.open(x, h, sternAt(h), n), inner ? 0.2 : 0.25 + 0.75 * smooth(2.6, 0.8, h)));
         if (k) { m.face(last[0], last[1], row[0]); m.face(row[0], last[1], row[1]); }
         last = row;
       }
