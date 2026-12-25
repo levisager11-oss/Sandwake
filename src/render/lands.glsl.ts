@@ -154,7 +154,9 @@ float other(vec2 w) {
   // (Those of the fall are looked for a little beyond where they are: so a point surely comes to lie on the level. And what stands on top of it well behind the rim stays there: others are nearer.)
   if (gPick > 2) { gThrough = gPick == 3 ? gEdges.x : gEdges.y; gLines = vec4(gPick == 3 ? -0.7 : gEdges.y < min(gPoint, 40.0) ? 0.7 : 1e9, vec3(1e9)); } else if (gPick < 2) fallLeaves(gLines);
   // (And how high the shelf of the nearest wall lies: see \`shelved\` in cliff.glsl.ts.)
-  gTold = vec2(noise(w / 5200.0, 439u), one < two ? mix(${(FLOOR + 4).toFixed(1)} + ${GORGES[0].rubble.toFixed(1)} * heap, top, ${SHELF[2]}) : mix(${(FLOOR + 18).toFixed(1)} + ${GORGES[1].rubble.toFixed(1)} * heap, top, ${SHELF[2]}));
+  // (The first tells whether the river runs there; and from the foot of the walls on, where that matters to nobody, 2 and how far behind the nearest rim a place lies, in hundreds of metres, less on the wall itself: see BEHIND_RIM there.)
+  float behind = min((one - 2.0) * ${GORGES[0].wall.toFixed(1)}, (two - 2.0) * ${GORGES[1].wall.toFixed(1)}); if (gFall.x < 9e3) behind = min(behind, gEdges.y);
+  gTold = vec2(away > 1.0 ? 2.0 + clamp(behind * 0.01, -0.9, 9.0) : noise(w / 5200.0, 439u), one < two ? mix(${(FLOOR + 4).toFixed(1)} + ${GORGES[0].rubble.toFixed(1)} * heap, top, ${SHELF[2]}) : mix(${(FLOOR + 18).toFixed(1)} + ${GORGES[1].rubble.toFixed(1)} * heap, top, ${SHELF[2]}));
   return falls(min(h, i) + up, top + up, w);
 }`,
   coast: COAST_GLSL + walls(UNDERCLIFF) + /* glsl */`

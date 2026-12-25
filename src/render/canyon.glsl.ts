@@ -8,7 +8,7 @@ import { MOSS_GLSL } from "./moss.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, SHELF, WIDE } from "../world/lands";
 
-export const CANYON_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
+export const CANYON_FRAGMENT = "#define SHEER\n#define BEHIND_RIM(told) ((told.x - 2.0) * 100.0)\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
 #ifndef ALONE
 in float vDeep;
 #endif
@@ -32,6 +32,7 @@ void main() {
   vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;
   // (On a wall a pixel is as high as it is, however little ground it covers.)
   float foot = length(fwidth(vPos)) * 0.7, flat_ = max(length(px), length(py));
+  { vec3 F = cross(dPx, dPy); gLevel = abs(F.y) > 0.75 * length(F); }
   Spot s = spot(vRing, vRingUv, px, py, V);
   if (vMorph > 0.004 && vRing < RINGS - 1) {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
@@ -50,6 +51,7 @@ void main() {
 #endif
 
   vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G, rock = vec3(0.0), W;
+  if (known) gBrink = smoothstep(1.0, 1.1, s.told.x) * smoothstep(2.4, 1.6, BEHIND_RIM(s.told) / (uPoint[vRing] * (1.0 + vMorph)));
   float wall = steepened(G, dPx, dPy, steep), crack = 0.0, near = 1.0 - smoothstep(0.05, 0.40, flat_);
   if (abs(fall.x) < 140.0 && fall.z > -60.0 && fall.z < 75.0) {
     // (The banks of its pool are earth, however steep.)

@@ -59,6 +59,8 @@ export const NET_GLSL = /* glsl */`
 centroid in vec2 vLean;
 // Whether the net is so wide there that single triangles of it say little: from cells of 32 m on, and before that as far as it has turned into such a one.
 float wideNet() { return vRing > 3 ? 1.0 : vRing == 3 ? vMorph : 0.0; }
+// Whether the edge of a wall is so close to a place that the slopes kept with the ground still have some of that wall in them (they do for two data points): to be set before \`steepened\` is asked.
+float gBrink = 0.0;
 // What is a wall is said by the net itself, whose edges lie where those of the walls are. The slopes that are kept with the ground know them only to some metres: beyond an edge they would still paint rock
 // onto the level, in teeth. So where the two do not agree the place faces the way the net does.
 float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
@@ -68,7 +70,9 @@ float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
   float far = wideNet() * smoothstep(0.15, 0.45, length(vLean));
   if (far > 0.0) { vec2 way = normalize(-vLean) * length(F.xz); F = normalize(mix(F, vec3(way.x, F.y, way.y), far)); }
   float w = smoothstep(0.80, 0.62, F.y), said = smoothstep(0.80, 0.62, G.y);
-  G = normalize(mix(G, F, max(clamp(abs(w - said) * 1.5, 0.0, 1.0), far * w)));
+  // (And on the level beside an edge the wall's slope is still in what is kept, less and less of it: no wall any more, but a dark line all along behind the rim, and seen from high up a string of beads. Far out its triangles are wide, and only what is much too steep for them is doubted.)
+  float leaks = gBrink > 0.0 ? gBrink * smoothstep(0.16 + 0.01 * uPoint[vRing], 0.40 + 0.01 * uPoint[vRing], length(G.xz / max(G.y, 0.2) - F.xz / max(F.y, 0.2))) * (1.0 - w) : 0.0;
+  G = normalize(mix(G, F, max(max(clamp(abs(w - said) * 1.5, 0.0, 1.0), leaks), far * w)));
   steep = length(G.xz) / max(G.y, 0.05);
   return w;
 }
