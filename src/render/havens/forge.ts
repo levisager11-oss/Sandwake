@@ -7,7 +7,7 @@ import { landmark } from "./forge-marks";
 import { anvil, bellows, bridge, pipe, store, table, way } from "./ironwork";
 import { BEARS_LAMP, BEARS_LANCE, BEARS_STAFF, INDIGO, IRON, KEEPS, type Kit, LINEN, MADDER, mix, OCHRE, ROSE, SAGE, SITS, STANDS, STARES, WALKS, WAVES, WOOD } from "./kit";
 import { flow, heap, tongue } from "./lava";
-import { beast, crossers, person, washing, welcome } from "./life";
+import { crossers, person, washing, welcome } from "./life";
 import { bank, casting, chimney, furnace, house, type Door } from "./masonry";
 import { flags, heap as things, jar, lantern, mast, perch, settle, type P3 } from "./pieces";
 import type { Site } from "./site";
@@ -104,12 +104,11 @@ function* lived(k: Kit, s: Site, w: Works, dyes: readonly number[], doors: reado
     folk++;
   }
   for (let n = 0; n < 2; n++) { const x = a[0] + (n ? 1 : -1) * k.between(3, 5), z = front.z + front.hz - 1.1; if (clear(w, x, z, 0.3, front.top)) person(k, x, front.top + 0.02, z, WAVES, k.between(-0.3, 0.3)); }
-  { const q = spot(1.8, true); if (q) beast(k, q[0], q[1], q[2], STANDS, k.between(-1.5, 1.5)); }
   welcome(k, s, b[0], dyes, near);
   { const n = k.people.length; crossers(k, { a, b, props: [0, 0] }, 3); for (const p of k.people.slice(n)) p.run = [p.run[0], 0, 0, 0]; } // (a bridge of iron does not sag)
   yield;
   Object.assign(k.circle, { x: 0, y: 14, z: w.far * 0.5, r: 30 });
-  mastTops(k, s); settle(k, 22);
+  mastTops(k, s); settle(k, 18);
 }
 
 /** Where a ruler has been at work: white lamps in pairs, one gate, and two with lances who only turn their heads. */

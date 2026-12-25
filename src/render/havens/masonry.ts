@@ -43,7 +43,8 @@ export function wall(k: Kit, x0: number, x1: number, y0: number, y1: number, hol
   // (What is only a hand wide would be a crack: it goes to the piece with the opening.)
   const A = a - x0 < 0.5 ? x0 : a, B = x1 - b < 0.5 ? x1 : b, T = y1 - top < 0.5 ? y1 : top, L = low - y0 < 0.5 ? y0 : low;
   plain(x0, A, y0, y1); plain(B, x1, y0, y1); plain(A, B, T, y1); plain(A, B, y0, L);
-  cell(k, flat, A, B, L, T, o, l);
+  // (A little window needs no more corners than a coarse one.)
+  const fine = k.fine; if (o.w < 1.5) k.fine = Math.min(fine, fine > 1 ? 1 : 0); cell(k, flat, A, B, L, T, o, l); k.fine = fine;
 }
 
 /** What burns at the back of an arch: `half` its width, `high`, `heat`. Its front lies at z. */
@@ -149,7 +150,7 @@ const LEAN = 0.055, THICK = 0.85;
 
 /** A low house with walls as thick as an arm is long. Gives the place before its door. */
 export function* house(k: Kit, h: House, o: HouseLook): Generator<void, Door | null> {
-  const duct = h.hz < 2, hall = h.cover === "hall" || h.bays > 0, dice = 0.2 + 0.6 * h.dice, washed = !hall && !duct && k.chance(0.3), sunk = 2.2, slab = h.cover === "slab", old = h.ruin > 0.3, open = h.ruin > 0.5;
+  const duct = h.hz < 2, hall = h.cover === "hall" || h.bays > 0, dice = 0.2 + 0.6 * h.dice, washed = !hall && !duct && k.chance(0.3), sunk = 1.4, slab = h.cover === "slab", old = h.ruin > 0.3, open = h.ruin > 0.5;
   const brow = slab ? 0.55 : 0; let door: Door | null = null;
   /** How high the end wall reaches at a place on it. */
   const arch = (u: number): number => h.cover === "vault" ? h.peak * Math.sqrt(Math.max(0, 1 - (u / (h.hz + 0.05)) ** 2)) : slab ? 0 : h.peak * Math.max(0, 1 - Math.abs(u) / (h.hz + 0.05));

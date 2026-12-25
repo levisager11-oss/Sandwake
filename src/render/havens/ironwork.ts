@@ -143,7 +143,7 @@ export function* store(k: Kit, s: Store, strict: boolean): Generator<void> {
     const nx = Math.floor(s.hx / 0.72), nz = Math.max(1, Math.floor(s.hz / 0.95));
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       if (!strict && k.shake() < 0.16) continue;
-      const [x, z] = at((i + 0.5) / nx * 2 * s.hx - s.hx, (j + 0.5) / nz * 2 * s.hz - s.hz), rows = strict ? 5 : 2 + Math.floor(k.shake() * 4), turn = s.turn + (strict ? 0 : (k.shake() - 0.5) * 0.14);
+      const [x, z] = at((i + 0.5) / nx * 2 * s.hx - s.hx, (j + 0.5) / nz * 2 * s.hz - s.hz), rows = strict ? 4 : 2 + Math.floor(k.shake() * 4), turn = s.turn + (strict ? 0 : (k.shake() - 0.5) * 0.14);
       for (let r = 0; r < rows; r++) for (let q = -1; q <= 1; q++) { const cross = r % 2 ? Math.PI / 2 : 0, o = { x, z, turn: turn + cross }; k.use(IRON, 0, 0.25 + 0.5 * k.shake()); k.tiny = q === 0; k.box(outX(o, q * 0.31, 0), s.y + 0.11 + r * 0.205, outZ(o, q * 0.31, 0), 0.115, 0.095, 0.52, turn + cross + (strict ? 0 : (k.shake() - 0.5) * 0.10)); k.tiny = false; }
     }
     yield;

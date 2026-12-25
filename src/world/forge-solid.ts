@@ -9,8 +9,8 @@ const hit: Hit = { d: 0, nx: 0, ny: 1, nz: 0 };
 
 export function solidOf(w: Works): Solid {
   const all = shapes(), { heaps, block, beam } = all, line = (a: P3, b: P3, r0: number, r1 = r0): void => beam(a[0], a[1], a[2], b[0], b[1], b[2], r0, r1);
-  /** Something square that gets narrower towards its top, in a few steps. */
-  const tapered = (x: number, z: number, turn: number, y0: number, y1: number, a: readonly [number, number], b: readonly [number, number], n: number): void => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, h = (y1 - y0) / n / 2; block(x, y0 + (y1 - y0) * t, z, a[0] + (b[0] - a[0]) * t, h, a[1] + (b[1] - a[1]) * t, turn); } };
+  /** Something square that gets narrower towards its top, in a few steps, each of them from the ground up: whoever is in it is led out at its side. */
+  const tapered = (x: number, z: number, turn: number, y0: number, y1: number, a: readonly [number, number], b: readonly [number, number], n: number): void => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, h = (y1 - y0) * (i + 1) / n / 2; block(x, y0 + h, z, a[0] + (b[0] - a[0]) * t, h, a[1] + (b[1] - a[1]) * t, turn); } };
 
   // --- Under the table: piers, and what is left of the wall over a round arch.
   for (const p of piersOf(w)) tapered(p.x, p.z, p.turn, p.foot, -SLAB, [PIERS.across + PIERS.more, PIERS.deep + PIERS.more], [PIERS.across, PIERS.deep], 2);
@@ -26,9 +26,10 @@ export function solidOf(w: Works): Solid {
     tapered(b.x, b.z, b.turn, b.foot, b.top, [b.hx + more(b.foot), b.hz + more(b.foot)], [b.hx, b.hz], n);
     for (const [p, q] of parapetsOf(b, w)) block((p[0] + q[0]) / 2, p[1] + 0.5, (p[2] + q[2]) / 2, 0.1, 0.5, Math.hypot(q[0] - p[0], q[2] - p[2]) / 2, Math.atan2(q[0] - p[0], q[2] - p[2]));
   }
+  // (Houses reach far down into the flow, or one would be pushed out of them through the floor.)
   for (const h of w.houses) {
-    const wall = h.ruin > 0.5 ? h.wall * 0.75 : h.wall; block(h.x, h.y + wall / 2 - 0.5, h.z, h.hx, wall / 2 + 0.5, h.hz, h.turn);
-    if (h.peak > 0 && h.ruin < 0.5) block(h.x, h.y + h.wall, h.z, h.hx + 0.2, 0.15, h.hz + 0.3, h.turn, 0, 0, h.peak);
+    const wall = h.ruin > 0.5 ? h.wall * 0.75 : h.wall; block(h.x, h.y + wall / 2 - 2.5, h.z, h.hx, wall / 2 + 2.5, h.hz, h.turn);
+    if (h.peak > 0 && h.ruin < 0.5) block(h.x, h.y + h.wall / 2, h.z, h.hx + 0.2, h.wall / 2 + 0.15, h.hz + 0.25, h.turn, 0, 0, h.peak);
   }
   for (const s of w.stacks) beam(s.x, s.y - 0.5, s.z, s.x, s.top - s.r1 * 0.8, s.z, s.r0, s.r1);
   for (const f of w.furnaces) beam(f.x, f.y - 0.5, f.z, f.x, f.top - f.r1 * 0.8, f.z, f.r0, f.r1);

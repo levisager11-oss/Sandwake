@@ -82,7 +82,7 @@ export class Soft {
     // --- Smoke, trickling sand, and the stars of all lamps outside.
     for (const q of k.smokes) {
       const d = k.roll();
-      if (q.great) { for (let i = 0; i < (q.great > 1.5 ? 24 : q.great > 0.85 ? 12 : 8); i++) { const f = this.points; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.strong, i + d * 0.99, SMOKE, 1 + q.great); this.quad(f, f + 1, f + 2, f + 3); } continue; }
+      if (q.great) { for (let i = 0; i < (q.great > 1.5 ? 26 : q.great > 0.85 ? 12 : 8); i++) { const f = this.points; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.strong, i + d * 0.99, SMOKE, 1 + q.great); this.quad(f, f + 1, f + 2, f + 3); } continue; }
       const f = this.points, n = 14; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, q.steam ? 1 : 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } }
     }
     for (const q of k.flames) { const f = this.points, d = k.roll(); for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.high, d, FLAME, 0); this.quad(f, f + 1, f + 2, f + 3); }
@@ -128,7 +128,7 @@ void main() {
     vPos = p;
   } else if (vKind < 4.5 && aKind.y > 1.5) {
     // The smoke of a great chimney, in clouds that swell as they go: the wind bends it over, and it climbs ever more slowly.
-    float wide = aKind.y - 1.0, reach = wide > 1.5 ? 430.0 : wide > 0.85 ? 170.0 : 64.0, many = wide > 1.5 ? 24.0 : wide > 0.85 ? 12.0 : 8.0, own = floor(aMore.w), a = fract(own / many + fract(aMore.w) + uTime * (wide > 1.5 ? 0.0115 : wide > 0.85 ? 0.026 : 0.058)), go = reach * pow(a, 1.9), up = 1.9 * pow(go + 0.001, 0.667);
+    float wide = aKind.y - 1.0, reach = wide > 1.5 ? 700.0 : wide > 0.85 ? 170.0 : 64.0, many = wide > 1.5 ? 26.0 : wide > 0.85 ? 12.0 : 8.0, own = floor(aMore.w), a = fract(own / many + fract(aMore.w) + uTime * (wide > 1.5 ? 0.0095 : wide > 0.85 ? 0.026 : 0.058)), go = reach * pow(a, 1.9), up = 1.9 * pow(go + 0.001, 0.667);
     vec3 wind = turned(vec3(uTurn.z, 0.0, uTurn.w)), off = cross(wind, vec3(0.0, 1.0, 0.0)), z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
     p += wind * go + vec3(0.0, up * (1.0 + 0.10 * sin(own * 2.4)), 0.0) + off * (sin(own * 1.7) * 0.10 * up + sin(go * 0.021 - uTime * 0.12) * 0.05 * go);
     float size = max(wide * 1.15 + (wide > 0.85 ? 0.46 : 0.30) * up, d * 0.0018); p += (x * aMore.x + cross(z, x) * aMore.y) * size;

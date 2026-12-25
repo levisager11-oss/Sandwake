@@ -176,7 +176,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     for (const s of slots) {
       if (!s.solid.visible || !s.site || !s.there) continue;
       // From the wall to past the table, with the smoke that stands over it.
-      const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 330 : 95); // (the smoke of a great chimney drifts far)
+      const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 560 : 95); // (the smoke of a great chimney drifts far)
       if (frustum.intersectsSphere(ball)) continue;
       s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
       if (s === host) people.show(false);
