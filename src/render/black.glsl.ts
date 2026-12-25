@@ -69,7 +69,8 @@ void main() {
   float middle = 1.0 - smoothstep(2.5, 9.0, grain), near = 1.0 - smoothstep(0.15, 0.80, grain), close_ = 1.0 - smoothstep(0.03, 0.16, grain), stony = 1.0 - smoothstep(0.45, 1.8, grain);
   if (middle > 0.0 && cinder < 0.99) hall = lava(SLANT / 1024.0, r, 9.0, grain, 0.0) * middle;
   // Two kinds of flow: smooth ones that froze in ropes, and rough ones, a field of broken pieces.
-  float rubble = max(front, smoothstep(0.0, 0.12, flow.w * 0.80 + (mid_.y - 0.5) * 0.55 + hall.w * 0.10)) * (1.0 - cinder), smooth_ = (1.0 - rubble) * (1.0 - cinder);
+  // (Seen from afar one goes over into the other: hard edges between them would make a camouflage of it.)
+  float gone = 0.10 * (1.0 - near), rubble = max(front, smoothstep(-gone, 0.12 + 1.4 * gone, flow.w * 0.80 + (mid_.y - 0.5) * 0.55 + hall.w * 0.10)) * (1.0 - cinder), smooth_ = (1.0 - rubble) * (1.0 - cinder);
   if (near > 0.0 && cinder < 0.99) toes = lava(mat2(0.0, 19.0, 19.0, 0.0) / 1024.0, r, 11.0, grain, 0.0) * near;
   if (close_ > 0.0) {
     grit = textureLod(uVeil, vGround * (331.0 / 1024.0), max(0.0, log2(grain * 331.0 / 2.0)));
@@ -107,9 +108,9 @@ void main() {
   }
 #endif
   // Smooth ones are grey like lead, for their skin is glass; rough ones swallow the light. Old ones have weathered, and lichen, grey and pale green, has got hold of what stands up.
-  vec3 ground = mix(mix(vec3(0.092, 0.088, 0.082), vec3(0.118, 0.108, 0.095), clamp(mid_.z * 2.0 - 0.5, 0.0, 1.0)), mix(vec3(0.091, 0.093, 0.098), vec3(0.037, 0.035, 0.035), rubble), young);
+  vec3 ground = mix(mix(vec3(0.078, 0.076, 0.074), vec3(0.094, 0.089, 0.083), clamp(mid_.z * 2.0 - 0.5, 0.0, 1.0)), mix(vec3(0.082, 0.084, 0.089), vec3(0.041, 0.040, 0.040), rubble), young);
   float lichen = smoothstep(0.53, 0.67, small.w * 0.5 + mid_.x * 0.5 + 0.10 * (high - 0.5) + 0.10 * (grit.z - 0.5)) * (0.75 - 0.60 * young) * (1.0 - cinder);
-  ground = mix(ground, vec3(0.215, 0.218, 0.178), lichen);
+  ground = mix(ground, vec3(0.150, 0.152, 0.130), lichen);
   if (cinder > 0.0) {
     // Cinder: loose, dull and dark. Rills run straight down it, slides have left paler tongues; round the rim it has burned to a dark, greyish red that has come down in streaks.
     vec2 from = hill > mount ? cone.xy : at - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)}); float off = max(length(from), 20.0), times = hill > mount ? 1.0 : 4.0;
@@ -120,22 +121,24 @@ void main() {
     vec3 loose = mix(mix(vec3(0.034, 0.033, 0.034), vec3(0.066, 0.063, 0.061), clamp(0.5 + 2.4 * slide.y + 1.6 * rill.y, 0.0, 1.0)), mix(vec3(0.060, 0.046, 0.043), vec3(0.098, 0.071, 0.063), clamp(0.5 + 2.0 * rill.z + slide.x, 0.0, 1.0)), red);
     // (Ash has settled round the rim and lies in the rills.)
     float dusty = smoothstep(0.16, 0.10, abs(share_ - 0.21) + 0.10 * rill.z + 0.08 * (small.y - 0.5)) * 0.55 + 0.35 * smoothstep(0.04, 0.16, -rill.z) * smoothstep(0.95, 0.5, share_);
-    ground = mix(ground, mix(loose, vec3(0.165, 0.152, 0.140), dusty), cinder); tone = mix(tone, 0.9 * rill.z + (grit.w - 0.5) * 0.5 * close_ + (small.z - 0.5) * 0.3, cinder);
+    ground = mix(ground, mix(loose, vec3(0.096, 0.090, 0.087), dusty), cinder); tone = mix(tone, 0.9 * rill.z + (grit.w - 0.5) * 0.5 * close_ + (small.z - 0.5) * 0.3, cinder);
     vec2 aside = vec2(-ray.y, ray.x) * smoothstep(0.1, 0.35, steep) * cinder; g += aside * (textureLod(uVeil, (ray + vec2(-ray.y, ray.x) * 0.006) * times + along, lod).z - 0.5 - rill.z) * 3.4 * (1.0 - smoothstep(2.0, 12.0, grain));
     // (Close by, finer ones in them, and what has rolled down them.)
     float finer = 1.0 - smoothstep(0.35, 2.0, grain);
-    if (finer > 0.0) { vec4 thin = textureLod(uVeil, ray * times * 3.7 + along * 1.7 + 0.6 * small.yz, max(0.0, lod + 1.9)) - 0.5; g += aside * thin.z * 1.7 * finer; tone += (thin.z * 0.55 + thin.y * 0.5) * finer * cinder; }
+    if (finer > 0.0) { vec4 thin = textureLod(uVeil, ray * times * 3.7 + along * 1.7 + 0.10 * small.yz, max(0.0, lod + 1.9)) - 0.5; g += aside * thin.z * 1.7 * finer; tone += (thin.z * 0.55 + thin.y * 0.5) * finer * cinder; }
   }
   // Ash and blown sand fill what lies low, soft and pale: first the gaps between the toes, then whole hollows. Mostly on the old.
-  float fill_ = (mid_.y - 0.5) * 1.5 + (small.y - 0.5) * 0.7 + (broad.z - 0.5) * 1.3 + (0.92 - s.sky) * 1.6 + 0.17 - 0.34 * young - 0.08 * rubble, ash = smoothstep(-0.08, 0.10, fill_ - (high - 0.32)) * (1.0 - smoothstep(0.10, 0.30, steep)) * (1.0 - cinder);
+  float fill_ = (mid_.y - 0.5) * 1.5 + (small.y - 0.5) * 0.7 + (broad.z - 0.5) * 1.3 + (0.92 - s.sky) * 1.6 + 0.17 - 0.34 * young - 0.08 * rubble, ash = smoothstep(-0.20, 0.30, fill_ - (high - 0.32)) * (1.0 - smoothstep(0.10, 0.30, steep)) * (1.0 - cinder);
   ground *= clamp(1.0 + tone, 0.35, 2.2) * (1.0 - (0.35 + 0.37 * young) * deep * (1.0 - cinder));
-  ground = mix(ground, mix(vec3(0.157, 0.153, 0.146), vec3(0.137, 0.137, 0.137), young) * (1.0 + 0.3 * (grit.w - 0.5) * close_ + 0.5 * (small.z - 0.5)), ash * 0.92); g *= 1.0 - 0.85 * ash * (1.0 - bits);
+  ground = mix(ground, mix(vec3(0.097, 0.095, 0.094), vec3(0.094, 0.095, 0.098), young) * (1.0 + 0.3 * (grit.w - 0.5) * close_ + 0.5 * (small.z - 0.5)), ash * 0.92); g *= 1.0 - 0.85 * ash * (1.0 - bits);
   ground = mix(ground, mix(vec3(0.039, 0.038, 0.039), vec3(0.069, 0.067, 0.065), piece.w * (1.0 - 0.6 * young)) * (0.7 + 0.6 * grit.w), 0.9 * bits);
   // Blocks that have fallen from the fronts, and on the old flows tufts and low bushes. (Close by stand real ones, see scatter/.)
   float under = 0.0, painted = smoothstep(60.0, 150.0, dist), on_ = step(0.002, painted);
   { vec3 block = painted * grown(at, 7.5, on_ * (0.10 + 0.75 * smoothstep(-0.10, 0.0, told.x) * (1.0 - young)) * (1.0 - cinder), 1.5, foot, 473u), bush = painted * grown(at + 3.0, 5.5, on_ * (1.0 - young) * (1.0 - cinder) * clamp(2.2 * mid_.y - 0.92, 0.0, 0.6), 0.95, foot, 471u);
     ground = mix(ground, vec3(0.045, 0.040, 0.039) * (0.7 + 0.9 * block.z), block.x); ground = mix(ground, mix(vec3(0.135, 0.128, 0.075), vec3(0.190, 0.165, 0.105), bush.z), bush.x);
     under = max(block.y * 0.8 * (1.0 - block.x), bush.y * 0.7 * (1.0 - bush.x)); }
+  // (The sun and the dust in the air are warm: rock that is grey by itself would look brown under them.)
+  ground *= vec3(0.74, 0.80, 0.91);
 
   // --- Where it glows.
   float far = abs(told.y), hot = far < 60.0 && still > 0.0 ? still * smoothstep(0.02, 0.20, noise(at / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, up))) : 0.0;
