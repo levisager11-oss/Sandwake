@@ -64,6 +64,8 @@ export class Kit {
   readonly lamps: Lamp[] = []; readonly people: Person[] = []; readonly beasts: Person[] = [];
   /** Places where birds like to sit, and where they circle when they have been startled. */
   readonly perches: Perch[] = []; readonly circle = { x: 0, y: 24, z: 40, r: 30 };
+  /** The fire of a works whose lamps are white: it has a light of its own colour (see solid.ts). */
+  readonly hearths: { x: number; y: number; z: number; power: number }[] = [];
   /** Threads of smoke: where each rises, how strong. */
   readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean; /** From a great chimney: so wide where it begins (m). */ great?: number }[] = [];
   /** Flames over a furnace: how high. And sparks: how far they fly. */
@@ -86,7 +88,7 @@ export class Kit {
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
     this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
-    this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.flames.length = this.sparks.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
+    this.hearths.length = this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.flames.length = this.sparks.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */
   roll(): number { return this.beside ? rand2(this.other++, this.seed, 887) : rand2(this.at++, this.seed, 881); }

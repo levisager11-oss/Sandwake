@@ -131,7 +131,7 @@ void main() {
     float wide = aKind.y - 1.0, reach = wide > 1.5 ? 700.0 : wide > 0.85 ? 170.0 : 64.0, many = wide > 1.5 ? 26.0 : wide > 0.85 ? 12.0 : 8.0, own = floor(aMore.w), a = fract(own / many + fract(aMore.w) + uTime * (wide > 1.5 ? 0.0095 : wide > 0.85 ? 0.026 : 0.058)), go = reach * pow(a, 1.9), up = 1.9 * pow(go + 0.001, 0.667);
     vec3 wind = turned(vec3(uTurn.z, 0.0, uTurn.w)), off = cross(wind, vec3(0.0, 1.0, 0.0)), z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
     p += wind * go + vec3(0.0, up * (1.0 + 0.10 * sin(own * 2.4)), 0.0) + off * (sin(own * 1.7) * 0.10 * up + sin(go * 0.021 - uTime * 0.12) * 0.05 * go);
-    float size = max(wide * 1.15 + (wide > 0.85 ? 0.46 : 0.30) * up, d * 0.0018); p += (x * aMore.x + cross(z, x) * aMore.y) * size;
+    float size = max(wide * 1.4 + (wide > 0.85 ? 0.50 : 0.34) * up, d * 0.0018); p += (x * aMore.x + cross(z, x) * aMore.y) * size;
     vPos = p; vRim = 1.0 + wide; vOn.w = fract(own * 0.618) + 1.7; vNormal = vec3(go / reach, up, fract(own * 0.377));
   } else if (vKind < 4.5) {
     // (Steam from a kettle is gone after a few metres.)
@@ -198,7 +198,7 @@ void main() {
     float r2 = dot(vOn.xy, vOn.xy), go = vNormal.x, turn = vNormal.z * 6.283 + uTime * 0.02 * (vNormal.z - 0.5), c = cos(turn), s = sin(turn); vec2 q = vec2(c * vOn.x - s * vOn.y, s * vOn.x + c * vOn.y);
     if (r2 >= 1.0) discard;
     float n = texture(uSkins, vec3(q * 0.075 + vOn.w, ${STONE}.0)).a * 0.55 + texture(uSkins, vec3(q * 0.21 - vOn.w * 3.0 - uTime * 0.004, ${STONE}.0)).a * 0.45, body = 1.0 - r2;
-    a = smoothstep(0.34, 0.86, n + body * 0.62 - 0.14) * smoothstep(0.0, 0.5, body) * mix(0.80, 0.16, smoothstep(0.0, 0.45, go)) * (1.0 - smoothstep(0.45, 1.0, go)) * smoothstep(0.0, 0.004, go) * vOn.z;
+    a = smoothstep(0.30, 0.95, n + body * 0.62 - 0.14) * smoothstep(0.0, 0.7, body) * mix(0.66, 0.15, smoothstep(0.0, 0.40, go)) * (1.0 - smoothstep(0.45, 1.0, go)) * smoothstep(0.0, 0.004, go) * vOn.z;
     vec3 X = normalize(cross(vec3(0.0, 1.0, 0.0), V)), N = normalize(X * vOn.x + cross(V, X) * vOn.y + V * sqrt(body) + vec3(0.0, 1.0, 0.0) * (n - 0.5) * 1.5); float ahead = max(dot(-V, uLamp), 0.0);
     light = mix(vec3(0.060, 0.055, 0.052), vec3(0.215, 0.200, 0.190), smoothstep(0.0, 0.30, go)) * (uSunLight * reaches(vPos) * (0.10 + 0.62 * max(dot(N, uLamp) * 0.6 + 0.4, 0.0) + 0.5 * ahead * ahead * ahead * ahead * (1.0 - body)) + around(N * 0.6, 0.85));
     // From below the furnaces light it.

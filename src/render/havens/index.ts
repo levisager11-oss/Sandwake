@@ -89,7 +89,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
 
   const slot = (): Slot => {
-    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 } };
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uHearth: { value: new Vector4() } };
     const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
     add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
@@ -129,7 +129,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     const c = Math.cos(site.face), q = Math.sin(site.face);
     (s.own.uTurn.value as Vector4).set(c, q, c * WIND.x + q * WIND.z, c * WIND.z - q * WIND.x);
     s.own.uCold.value = h.temper === "cold" ? 1 : 0;
-    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0); s.own.uAsh.value = site.forge ? 1 : 0;
+    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0); s.own.uAsh.value = site.forge ? 1 : 0; { const f = s.kit.hearths[0]; (s.own.uHearth.value as Vector4).set(f?.x ?? 0, f?.y ?? 0, f?.z ?? 0, f?.power ?? 0); }
   }
 
   let known: Haven | null = null, left: Haven | null = null;

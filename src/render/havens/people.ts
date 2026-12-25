@@ -234,7 +234,7 @@ void main() {
   // Folds, and shade where the cloak hangs over the robe.
   N = normalize(N + vec3(N.z, 0.0, -N.x) * 0.45 * sin(turnOf(vOwn.xz) * 9.0 + vOwn.y * 2.0 + vWho.x * 30.0) * (head ? 0.4 : 1.0));
   if (vPart.x > ${TAIL - 0.5} && !gl_FrontFacing) open *= 0.4;
-  colour *= uSunLight * sunny * (rough(N, V) + 0.10) + around(N, open) + uLit.rgb * uLit.w * (vWho.z * mix(0.7, 1.6, uNight) + (vBears == ${BEARS_LAMP}.0 ? 0.55 * smoothstep(-0.12, 0.2, vPart.y) * smoothstep(0.2, 1.1, vOwn.y) : 0.0));
+  colour *= uSunLight * sunny * (rough(N, V) + 0.10) + around(N, open) + uLit.rgb * uLit.w * (vWho.z * mix(0.7, 1.6, uNight) * (1.0 - 0.6 * uAsh) + (vBears == ${BEARS_LAMP}.0 ? 0.55 * smoothstep(-0.12, 0.2, vPart.y) * smoothstep(0.2, 1.1, vOwn.y) : 0.0));
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
 `;

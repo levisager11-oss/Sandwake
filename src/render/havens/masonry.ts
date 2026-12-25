@@ -10,7 +10,7 @@ import { cell, cloth, lantern, perch, type Look, type Opening, type P3 } from ".
 export interface Lie { x: number; y: number; z: number; turn: number }
 /** Builds something in a space of its own, then turns it (as boxes are, see kit.ts) and puts it in its place. `bend`: moves each of its points before that. */
 export function within(k: Kit, o: Lie, build: () => void, bend?: (p: Float32Array, i: number) => void): void {
-  const n0 = k.points, lists = [k.lamps, k.people, k.beasts, k.perches, k.smokes, k.flames, k.sparks] as readonly { x: number; y: number; z: number }[][], from = lists.map((l) => l.length), c = Math.cos(o.turn), s = Math.sin(o.turn);
+  const n0 = k.points, lists = [k.lamps, k.hearths, k.people, k.beasts, k.perches, k.smokes, k.flames, k.sparks] as readonly { x: number; y: number; z: number }[][], from = lists.map((l) => l.length), c = Math.cos(o.turn), s = Math.sin(o.turn);
   build();
   const P = k.places, F = k.faces;
   for (let n = n0; n < k.points; n++) {
@@ -119,7 +119,8 @@ function hearth(k: Kit, a: Arch, y: number, o: BankLook): void {
   k.use(DRESSED, 0, 0.2); { const f = k.points; for (const [u, z] of [[-1, 0.2], [1, 0.2], [1, 1], [-1, 1]]) k.point(a.u + u * half, y + 0.02, back * z, 0, 1, 0, 9, 1, 0.6, 0, 0.5 - 0.3 * z); k.quad(f, f + 1, f + 2, f + 3); }
   if (a.heat <= 0) { k.use(DRESSED, 0, 0.1); embersOut(k, a.u, y, back - 0.75, mouth, high); return; }
   embers(k, a.u, y, back - 0.55, mouth, high, 0.62 + 0.5 * a.heat);
-  k.lamp(a.u, y + high * 0.6, back + 1.5, 2.6 * a.heat * (big ? 1.5 : 1), big ? 9 : 6.5, big ? 2.0 : 1.2); k.lamp(a.u, y + a.h * 0.34, 1.4, 1.7 * a.heat * (big ? 1.7 : 1), big ? 13 : 8, 0);
+  if (o.shut) k.hearths.push({ x: a.u, y: y + high * 0.6, z: back + 1.4, power: 4 });
+  else { k.lamp(a.u, y + high * 0.6, back + 1.5, 2.6 * a.heat * (big ? 1.5 : 1), big ? 9 : 6.5, big ? 2.0 : 1.2); k.lamp(a.u, y + a.h * 0.34, 1.4, 1.7 * a.heat * (big ? 1.7 : 1), big ? 13 : 8, 0); }
   if (!o.shut || big) k.sparks.push({ x: a.u, y: y + high * 0.5, z: back + 0.8, far: big ? 2.6 : 1.7, many: big ? 12 : 7 });
   // An iron lintel over the mouth, and pipes that bring the wind.
   k.use(IRON, 0); k.box(a.u, y + high + 0.22, back + 0.12, mouth + 0.35, 0.16, 0.14, 0, 0, 0, true);
@@ -140,7 +141,7 @@ export function casting(k: Kit, x: number, y: number, z: number, long: number, s
   strip(x, z, x, z + long, 0.20, heat, heat * 0.85);
   const n = Math.floor((long - 2.4) / 0.95);
   for (let i = 0; i < n; i++) for (const e of [-1, 1]) { if (e !== side && side !== 0) continue; const at = z + 2.6 + i * 0.95, cool = heat * (0.75 - 0.42 * k.shake()) * (i < 2 ? 0.55 : 1); strip(x + e * 0.35, at, x + e * 2.9, at, 0.17, cool, cool * 0.8); }
-  k.lamp(x, y + 0.9, z + long * 0.5, 1.5 * heat, 6.5, 0);
+  if (!k.hearths.length) k.lamp(x, y + 0.9, z + long * 0.5, 1.5 * heat, 6.5, 0);
 }
 
 // --- Houses ---------------------------------------------------------------------------------------------------------

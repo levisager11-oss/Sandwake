@@ -8,10 +8,12 @@ import type { P3 } from "./pieces";
 /** An uneven round with a flat back; its sides bulge in toes, each a little lower than the one before. */
 export function* flow(k: Kit, f: Flow, w: Works): Generator<void> {
   const nu = f.rx > 30 ? 72 : 48, tops = [0.02, 0.4, 0.72, 0.9, 0.985], sides = f.young ? [0.05, 0.16, 0.30, 0.46, 0.63, 0.8, 0.93, 1.06] : [0.03, 0.10, 0.135, 0.27, 0.45, 0.64, 0.84, 1.06], n = tops.length + sides.length, W = nu + 1, at = new Float32Array(W * n * 3);
+  // (It ends at the back of the great walls, or it would lie in their hearths.)
+  const dug = w.banks.filter((b) => b.arches.length > 0), short = (x: number, z: number): number => { for (const b of dug) if (Math.abs(x - b.x) < b.hx - 0.3 && z > b.z - b.hz + 0.4) z = Math.max(f.z, b.z - b.hz + 0.4); return z; };
   for (let i = 0; i <= nu; i++) {
     const a = -(i % nu) / nu * TAU, c = Math.cos(a), s = Math.sin(a), { r, out } = browOf(f, a);
     for (let j = 0; j < n; j++) {
-      const t = j < tops.length ? 0 : sides[j - tops.length], toe = t ? out * (f.young ? 0.42 : 0.13) * k.uneven(c * 6 + f.seed, s * 6 + t * 5, 1, 41) * Math.sin(Math.PI * Math.min(1, t)) : 0, d = t ? r + out * t + toe : r * tops[j], x = f.x + c * d, z = f.z + s * d, low = w.lie(x, z);
+      const t = j < tops.length ? 0 : sides[j - tops.length], toe = t ? out * (f.young ? 0.42 : 0.13) * k.uneven(c * 6 + f.seed, s * 6 + t * 5, 1, 41) * Math.sin(Math.PI * Math.min(1, t)) : 0, d = t ? r + out * t + toe : r * tops[j], x = f.x + c * d, z = short(x, f.z + s * d), low = w.lie(x, z);
       const y = t ? mix(low, f.top, slopeOf(t, f.young)) + (t < 1 ? (f.young ? 2.2 : 0.7) * k.uneven(c * 9 + f.seed, s * 9 + t * 7, 1, 42) : -0.8) : f.top - (f.young ? 0.9 : 0.16) * (0.5 + 0.5 * k.uneven(x, z, f.young ? 3.4 : 4.2, 43)) - (f.young && j > 2 ? 0.5 * (j - 2) : 0);
       at.set([x, y, z], (j * W + i) * 3);
     }

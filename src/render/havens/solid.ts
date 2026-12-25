@@ -114,6 +114,7 @@ uniform sampler2DArray uSkins;
 uniform int uLevel;
 uniform vec4 uLit; // colour of the lamps' light, and how strong it is at this hour
 uniform float uNight, uCold, uAsh; // uAsh: 1 in the black land
+uniform vec4 uHearth; // where the lamps are white: the one fire that still burns orange, its place and how strong it is
 uniform vec3 uSalt; // in the salt: the height at which it lies, how high it climbs from there, and 1
 in vec3 vPos, vNormal, vOwn;
 in vec4 vOn;
@@ -280,7 +281,7 @@ void main() {
         N = normalize(N - (tx * (W.x - 0.498) + ty * (W.y - 0.498)) * ${(0.8 / RANGES.wall.steep).toFixed(2)} * side);
       }
       vec3 mid = mix(vec3(0.316, 0.250, 0.210), vec3(0.332, 0.264, 0.202), bed);
-      if (uAsh > 0.5) colour = mix(mix(vec3(0.031, 0.030, 0.032), vec3(0.128, 0.122, 0.118), smoothstep(0.12, 1.0, tone)), vec3(0.150, 0.108, 0.080) * (0.4 + tone), 0.55 * smoothstep(0.52, 0.80, T.a + 0.35 * (vDice - 0.5)));
+      if (uAsh > 0.5) colour = mix(mix(vec3(0.025, 0.0245, 0.0265), vec3(0.098, 0.095, 0.094), smoothstep(0.12, 1.0, tone)), vec3(0.094, 0.072, 0.057) * (0.4 + tone), 0.5 * smoothstep(0.52, 0.80, T.a + 0.35 * (vDice - 0.5)));
       else colour = tone < 0.55 ? mix(vec3(0.078, 0.066, 0.058), mid, smoothstep(0.08, 0.57, tone)) : mix(mid, vec3(0.470, 0.405, 0.335), smoothstep(0.54, 1.0, tone));
       if (stuff == ${K.DRESSED}) {
         // Great blocks, set without mortar by somebody who measured everything.
@@ -346,6 +347,7 @@ void main() {
     colour = mix(vec3(0.085, 0.066, 0.052), vec3(0.355, 0.300, 0.240), smoothstep(0.10, 0.92, g.a + 0.30 * (vDice - 0.5))) * mix(0.4, 1.0, clamp(g.b * 1.35, 0.0, 1.0));
     N = normalize(G - (tx * (g.y - 0.5) + ty * (g.x - 0.5)) * 0.9);
     if (uCold > 0.5) colour *= mix(1.0, 0.36, uSalt.z); // (there every post is tarred)
+    colour *= 1.0 - 0.5 * uAsh;
     dusty = smoothstep(0.80, 0.98, G.y + (g.a - 0.5) * 0.5) * 0.45; colour = mix(colour, powder, dusty); open *= 0.9;
   } else if (stuff == ${K.BOARD}) {
     vec4 T = texture(uSkins, vec3(q / 9.0 + 0.37, ${STONE}.0));
@@ -377,10 +379,10 @@ void main() {
     float tone = clamp(0.5 + (T.a - 0.5) * 1.1 + (W.a - 0.5) * 0.8 + (t.a - 0.5) * 0.5, 0.0, 1.0);
     if (kind == ${K.YOUNG}) {
       // Its skin was pushed together while it still ran below: ropes across the way it went, bent like a bow.
-      vec4 B = texture(uSkins, vec3(q / 61.0 + vDice, ${STONE}.0)); float bow = (q.y + 0.35 * q.x * (B.x - 0.5)) * (3.6 + 2.4 * B.a) + 13.0 * (B.a - 0.5) + 6.0 * (T.a - 0.5) + 1.8 * sin(q.x * 0.55 + vDice * 6.0 + 5.0 * B.y), some = smoothstep(0.40, 0.56, 0.45 * T.a + 0.35 * B.y + 0.2 * W.a) * (0.5 + T.x);
-      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.62 * some * close - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.8 * close); tone = clamp(tone + 0.22 * sin(bow) * some * close, 0.0, 1.0); W.b = 0.7;
+      vec4 B = texture(uSkins, vec3(q / 61.0 + vDice, ${STONE}.0)); float bow = (q.y + 0.35 * q.x * (B.x - 0.5)) * (3.6 + 2.4 * B.a) + 13.0 * (B.a - 0.5) + 6.0 * (T.a - 0.5) + 1.8 * sin(q.x * 0.55 + vDice * 6.0 + 5.0 * B.y), some = smoothstep(0.40, 0.56, 0.45 * T.a + 0.35 * B.y + 0.2 * W.a) * (0.5 + T.x) * (1.0 - smoothstep(0.7, 2.2, fwidth(bow)));
+      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.62 * some - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.35 * close); tone = clamp(tone + 0.22 * sin(bow) * some, 0.0, 1.0); W.b = 0.7;
     }
-    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.009, 0.009, 0.0105), vec3(0.034, 0.033, 0.036), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
+    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.007, 0.007, 0.0085), vec3(0.024, 0.0235, 0.026), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
     if (kind == ${K.OLD}) colour = mix(colour, vec3(0.064, 0.044, 0.033), 0.55 * smoothstep(0.60, 0.84, W.a + 0.3 * (T.a - 0.5)));
     float cracks = clamp(W.b * 1.3, 0.0, 1.0) * clamp(T.b * 1.35, 0.0, 1.0); colour *= mix(0.45, 1.0, cracks) * mix(0.6, 1.0, clamp(t.b * 1.35, 0.0, 1.0)); open *= mix(0.6, 1.0, cracks);
     shine = kind == ${K.YOUNG} ? 0.035 : kind == ${K.OLD} ? 0.05 : kind == ${K.ORE} ? 0.01 : 0.05;
@@ -420,7 +422,8 @@ void main() {
   // (And lava hardly any.)
   vec3 white = -uAsh * uBounce * (0.22 - 0.19 * N.y) * (0.35 + 0.65 * open) + uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.04 * sunny + 0.085 * reaches(vPos)) : vec3(0.0)));
   vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * 1.22; // (thrown back and forth between so many walls)
-  colour *= lit + (1.0 + 0.9 * uAsh) * uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
+  float fire_ = 0.0; if (uHearth.w > 0.0) { vec3 way = uHearth.xyz - vOwn; float d = length(way); fire_ = uHearth.w * max(dot(back(N), way) / d * 0.85 + 0.15, 0.0) * (0.92 + 0.08 * sin(uTime * 6.0)) / (0.35 + d * d * 0.045) * smoothstep(34.0, 12.0, d); }
+  colour *= lit + vec3(1.0, 0.44, 0.14) * fire_ + (1.0 + 0.9 * uAsh) * uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
   if (shine > 0.0) colour += uSunLight * sunny * shine * pow(max(dot(N, normalize(uLamp + V)), 0.0), 24.0);
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
