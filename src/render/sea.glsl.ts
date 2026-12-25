@@ -127,7 +127,7 @@ vec3 seaSeen(vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf surf, float
   float mirror = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sd)) / (1.0 + 17.0 * rest / sqrt(sd));
   R = normalize(R);
   // (Clouds as wide soft patches: what each wave shows of them would be grain, or lines round it.)
-  vec3 calm = reflect(-V, normalize(vec3(-0.15 * broad, 1.0).xzy)); calm.y += 0.30 * (1.0 - V.y); vec4 clouds = domed(normalize(calm)); clouds = mix(vec4(0.0, 0.0, 0.0, 1.0), clouds, 0.7);
+  vec3 calm = reflect(-V, normalize(vec3(-0.45 * broad, 1.0).xzy)); calm.y += 0.30 * (1.0 - V.y); vec4 clouds = domed(normalize(calm)); clouds = mix(vec4(0.0, 0.0, 0.0, 1.0), clouds, 0.5);
   vec3 seen = airLight(R) * clouds.a + clouds.rgb, light = uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55;
   // The sun in it: how many of the facets too small to be seen lean just so that they send it here.
   vec2 need = M.xz / M.y - H.xz / max(H.y, 0.05);

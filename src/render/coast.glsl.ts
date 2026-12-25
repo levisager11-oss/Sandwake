@@ -110,6 +110,9 @@ void main() {
     N = normalize(mix(normalize(G + vec3(-g.x, 0.0, -g.y)), W, wall));
     vec3 open = max(uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ, 0.0);
     colour = ground * (uSunLight * sunny * (1.0 - under) * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky * (1.0 - 0.45 * under) + uBounce * (0.05 + 0.12 * (1.0 - s.sky))) * (1.0 - 0.35 * shut * wall);
+    // (Sand that a wave has just left shines with the sky.)
+    float film = shore_ ? wet * (1.0 - wall) * smoothstep(surf.wetted + 0.10, 0.45, bed_) : 0.0;
+    if (film > 0.01) { vec3 R = reflect(-V, G); R.y = abs(R.y) + 0.02; colour = mix(colour, airLight(normalize(R)), film * (0.03 + 0.75 * pow(1.0 - clamp(dot(V, G), 0.0, 1.0), 4.0))); }
   }
 
   if (bay > 0.004) {
