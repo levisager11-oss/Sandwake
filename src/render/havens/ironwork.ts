@@ -4,7 +4,8 @@ import { CROWN, PIERS, SLAB, SPAN, type Bellows, type P3, type Pipe, type Store,
 import { legsOf, piersOf, propsOf } from "../../world/forge-solid";
 import { CORNERS, outX, outZ, WIDE } from "../../world/stilts";
 import { BARE, BOARD, DRESSED, IRON, type Kit, mix, FLAGS, SACK, SHEET, smooth, TAU, WOOD } from "./kit";
-import { round, within } from "./basalt";
+import { within } from "./basalt";
+import { round } from "./furnace";
 import { lantern } from "./pieces";
 import { beam } from "./timber";
 

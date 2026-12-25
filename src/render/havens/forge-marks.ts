@@ -1,9 +1,10 @@
 // The one tall thing by which one knows an iron works from afar: the wheel in the wind that works the bellows, the great crane,
-// the tower with the bell. (The great chimney is built like all the others, see basalt.ts.)
+// the tower with the bell. (The great chimney is built like all the others, see furnace.ts.)
 import { craneAt, TOWER, wheelAt, type Mark, type P3, type Works } from "../../world/forge";
 import { BOARD, DRESSED, IRON, type Kit, LINEN, MADDER, INDIGO, OCHRE, mix, SHEET, TAU, WOOD } from "./kit";
 import { chain } from "./ironwork";
-import { hoop, leaf, round, wall, within } from "./basalt";
+import { leaf, wall, within } from "./basalt";
+import { hoop, round } from "./furnace";
 import { banner, lantern, type Opening, perch } from "./pieces";
 import { beam } from "./timber";
 
