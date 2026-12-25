@@ -29,7 +29,7 @@ export function* lighthouse(k: Kit, s: Site, v: Lighthouse): Generator<void> {
   for (const h of v.houses) doors.push(yield* cottage(k, h, { lit: v.strict ? 1 : lit, dyes, strict: v.strict, left: v.left, smoke: warm }));
   k.core = k.big;
   for (const t of v.stairs) { stair(k, v, t); yield; }
-  for (const w of v.winches) { winch(k, w, v.left); yield; }
+  for (const w of v.winches) { winch(k, w, v.boats.find((b) => b.hung !== null && Math.hypot(b.x - w.x, b.z - w.z) < w.long + 1), v.left); yield; }
   for (const b of v.boats) { if (b.hung === null && b.y > -v.over - 8) cradle(k, b); boat(k, b, warm && k.chance(0.35) ? dyes : null); yield; }
   for (const r of v.racks) { rack(k, r, v.lie, v.left); yield; }
   for (const [n, w] of v.walls.entries()) { loose(k, w, v.lie); if (n % 4 === 3) yield; }

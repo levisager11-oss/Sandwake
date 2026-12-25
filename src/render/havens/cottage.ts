@@ -35,7 +35,7 @@ export function* cottage(k: Kit, h: House, o: HouseLook): Generator<void, Door> 
     }
     walls(k, h, s, holes, base, l, shift + n * 7);
     for (const list of holes) for (const q of list) opening(k, s, q, paint, o, old);
-    if (s.gable && h.cover === "slate") gable(k, h, s, l, shift, floors, n === front && !old, o);
+    if (s.gable && h.cover === "slate" && h.ruin < 0.55) gable(k, h, s, l, shift, floors, n === front && !old, o);
     if (n === 1) yield;
   }
   if (h.cover === "flat") flat(k, h, f, l); else if (h.ruin > 0.35) rafters(k, h, f); else slates(k, h, f, l, o, k.chance(0.2));
@@ -95,7 +95,6 @@ function opening(k: Kit, s: S, q: Hole, dye: number, o: HouseLook, old: boolean)
 /** The wall under the ridge, raised a little over the slates, with a small window for whoever sleeps there; and often a chimney. */
 function gable(k: Kit, h: House, s: S, l: Look, shift: number, floors: number, window: boolean, o: HouseLook): void {
   const W = s.half, up = 0.24, slope = (u: number): number => h.wall + h.peak * (1 - Math.abs(u) / W), top = (u: number): number => h.wall + up + h.peak * (1 - Math.abs(u) / W);
-  if (h.ruin > 0.7) return;
   for (const [a, b] of [[-W, 0], [0, W]]) { piece(k, s.at, a, b, h.wall, h.wall, h, { ...l, foot: 0, top: 0 }, shift, top);
     // Its top, limewashed like the wall, and the side of it that looks to the roof.
     const p = (u: number, out: number, y = top(u)): P3 => s.at(u, y, out), c: Look = { lime: Math.min(1, l.lime + 0.1), foot: 0, top: 0, dye: l.dye }; face(k, p(a, 0.04), p(b, 0.04), p(b, -0.36), p(a, -0.36), c); face(k, p(b, -0.36, slope(b) - 0.05), p(a, -0.36, slope(a) - 0.05), p(a, -0.36), p(b, -0.36), c, 1, 1, 0.8); }

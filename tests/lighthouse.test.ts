@@ -81,6 +81,11 @@ function sound(v: ReturnType<typeof lighthouseOf> & object, name: string): void 
     expect(n, `${name}: a house on nothing`).toBeGreaterThanOrEqual(0); expect(t.y, name).toBeCloseTo(h.y, 3);
     for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = outX(h, a * h.hx, b * h.hz), z = outZ(h, a * h.hx, b * h.hz); expect(v.terraces.some((o) => Math.abs(o.y - h.y) < 0.1 && beyond(o, x, z) < 0.35), `${name}: a corner in the air`).toBe(true); expect(Math.hypot(x, z - v.far), name).toBeGreaterThan(WIDE + 4); }
   }
+  for (const s of v.stairs) {
+    // They begin on something, and no house stands in their way.
+    expect(v.terraces.some((t) => Math.abs(t.y - s.a[1]) < 0.3 && beyond(t, s.a[0], s.a[2]) < 0.6) || Math.abs(v.lie.ground(s.a[0], s.a[2]) - s.a[1]) < 1, `${name}: stairs from nowhere`).toBe(true);
+    for (let i = 0; i <= 10; i++) { const q = i / 10, a = s.round ? s.round.from + (s.round.to - s.round.from) * q : 0, x = s.round ? s.round.x + Math.sin(a) * s.round.r : s.a[0] + (s.b[0] - s.a[0]) * q, z = s.round ? s.round.z + Math.cos(a) * s.round.r : s.a[2] + (s.b[2] - s.a[2]) * q, y = s.a[1] + (s.b[1] - s.a[1]) * q; for (const h of v.houses) expect(Math.abs(inX(h, x, z)) < h.hx + 0.5 && Math.abs(inZ(h, x, z)) < h.hz + 0.5 && y < h.y + h.wall + h.peak && y > h.y - 1, `${name}: stairs through a house`).toBe(false); }
+  }
   for (const s of v.stairs) expect(v.terraces.some((t) => Math.abs(t.y - s.b[1]) < 0.3 && beyond(t, s.b[0], s.b[2]) < 2.4), `${name}: stairs to nowhere`).toBe(true);
   for (const p of [...v.piers, ...v.inner]) expect(p.foot, `${name}: a pier that does not reach the rock`).toBeLessThan(v.lie.ground(p.x, p.z));
   expect(v.light.top, name).toBeGreaterThan(66); expect(v.light.y, name).toBeGreaterThan(50);

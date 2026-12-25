@@ -44,8 +44,8 @@ function mount(b: Mason): void {
 /** Terraces like broad steps with a row of houses on each, and beside them a tower in three pieces: square, eight-sided and round. */
 function steps(b: Mason): void {
   const { v } = b, e = b.chance(0.5) ? 1 : -1, skew = b.between(-0.05, 0.05), X = (a: number): number => a * e;
-  const y0 = Math.max(-v.over + b.between(6, 7.4), b.over(X(-7), 29.5, 26, 9) + 1.4), y1 = b.between(-1.3, -0.7), y2 = y1 + b.between(5.6, 6.4), y3 = y2 + b.between(5.2, 6);
-  const t0 = b.block(X(-7), 29.5, y0, 25, 7.5, skew), t1 = b.block(X(-9), 13, y1, 27, 9.5, skew), t2 = b.block(X(-13), -5.5, y2, 23, 9.4, skew), t3 = b.block(X(-16), -23, y3, 18, 8.6, skew);
+  const y0 = Math.max(-v.over + b.between(6, 7.4), b.over(X(-7), 29.5, 28, 9) + 1.4), y1 = b.between(-1.3, -0.7), y2 = y1 + b.between(5.6, 6.4), y3 = y2 + b.between(5.2, 6);
+  const t0 = b.block(X(-7), 29.5, y0, 27.8, 7.5, skew), t1 = b.block(X(-9), 13, y1, 27, 9.5, skew), t2 = b.block(X(-13), -5.5, y2, 23, 9.4, skew), t3 = b.block(X(-16), -23, y3, 18, 8.6, skew);
   const q = v.terraces, gx = X(b.between(-4, 0));
   b.span(t1, gx, outZ(q[t1], 0, q[t1].hz - 0.4), gx * 0.5);
   // Steps at the ends, so that one has to walk the whole street.
@@ -54,7 +54,8 @@ function steps(b: Mason): void {
   b.steps([outX(q[t2], X(9), 9.6 + 9.4), y1, outZ(q[t2], X(9), 9.6 + 9.4)], at(t2, X(9), 9.2), 2.0, y1 - 0.4);
   b.steps([outX(q[t3], X(-13), 8.8 + 8.6), y2, outZ(q[t3], X(-13), 8.8 + 8.6)], at(t3, X(-13), 8.4), 1.9, y2 - 0.4);
   const row = (t: number, from: number, to: number, floors: number, gables: number): void => b.row(t, { from: e > 0 ? from : -to, to: e > 0 ? to : -from, floors, gables });
-  row(t0, -19, 24, 1, 0.2); row(t1, -20.5, 11.6, 1.5, 0.35); row(t1, 14.5, 26, 1.2, 0.35); row(t2, -22, 11, 1.4, 0.5); row(t3, -17, 6, 1.3, 0.4);
+  // (With room for the steps between them.)
+  row(t0, -22, 26, 1, 0.2); row(t1, -20.5, 3.3, 1.5, 0.35); row(t1, 6.8, 11.9, 1.4, 0.5); row(t1, 14.5, 26, 1.2, 0.35); row(t2, -14.2, 11, 1.4, 0.5); row(t3, -17, 6, 1.3, 0.4);
   const x = X(19.5), z = -13;
   b.block(x, z, y2 + 5.2, 10.6, 10.6, skew, { lime: 0.75 });
   b.stage(x, z, y2 + 5.2, y2 + 6.6, 8.2, 7.6, 8, skew); b.stage(x, z, y2 + 6.6, 36, 7.2, 6.2, 8, skew); b.stage(x, z, 36, 56, 4.5, 3.8);
@@ -127,7 +128,7 @@ function* shore(b: Mason, sea: number): Generator<undefined, void> {
     const s = Math.sin(p.a), c = Math.cos(p.a), x = p.x - s * 5.5, z = p.z - c * 5.5; if (!b.free(x, z, 2.4, 0)) continue;
     const long = b.between(12, 14), y = Math.min(G(x, z), b.under(x, z, 1.8, 1.8) + 0.4), tip = y + b.between(7.5, 9);
     v.winches.push({ x, z, y, turn: p.a, long, tip });
-    b.v.boats.push({ x: x + s * long, z: z + c * long, y: tip - b.between(6, 9), turn: p.a + b.between(0.9, 1.5), roll: 0, long: b.between(6, 7), hung: tip - 0.2, over: false, dye: b.pick([1, 3, 6, 8]) });
+    b.v.boats.push({ x: x + s * long, z: z + c * long, y: tip - b.between(6.5, 9), turn: p.a + b.between(0.9, 1.5), roll: 0, long: b.between(6, 7), hung: tip - 2.3, over: false, dye: b.pick([1, 3, 6, 8]) });
   }
   // The way down to the water, only from a stack: the cliffs are twice as high.
   if (sea) for (const p of edges) { if (v.winches.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < 24)) continue; descend(b, p.a, p.x, p.z, -sea); yield; if (v.descent) break; }

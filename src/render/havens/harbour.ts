@@ -9,7 +9,7 @@ import { perch, type P3 } from "./pieces";
 import { beam, boards, floor } from "./timber";
 
 /** A mast of timber in a foot of stone, an arm that reaches out over the edge, and a drum on which two people wind the rope. */
-export function winch(k: Kit, w: Winch, left: boolean): void {
+export function winch(k: Kit, w: Winch, boat: Boat | undefined, left: boolean): void {
   const s = Math.sin(w.turn), c = Math.cos(w.turn), at = (a: number, up: number, o = 0): P3 => [w.x + s * a + c * o, w.y + up, w.z + c * a - s * o], high = w.tip - w.y;
   block(k, w.x, w.z, w.y - 1.2, w.y + 0.8, 1.7, 1.7, w.turn, { lime: 0.35, foot: 1, top: 0 });
   k.use(WOOD, 0); k.pole([at(0, 0.5), at(0, high + 1.2)], [0.36, 0.24], 7, 0, true);
@@ -23,6 +23,8 @@ export function winch(k: Kit, w: Winch, left: boolean): void {
   k.use(WOOD, 0); k.pole([at(-1.3, 1.55, -0.75), at(-1.3, 1.55, 0.75)], 0.26, 8, 0, true); for (let i = 0; i < 4; i++) { const g = i / 4 * TAU + 0.3; for (const o of [-0.85, 0.85]) { k.use(WOOD, 0); k.pole([at(-1.3, 1.55, o), at(-1.3 + Math.cos(g) * 0.8, 1.55 + Math.sin(g) * 0.8, o)], 0.035, 3); } }
   k.use(BOARD, RAW_BOARD); { const [x, y, z] = at(-2.6, 1.35); k.box(x, y, z, 0.7, 0.6, 0.6, w.turn, 0, 0, true); }
   if (!left) k.rope([at(-1.3, 1.8), at(0.2, high - 0.5), at(w.long, high - 0.05)], 0.025, 0.03);
+  // The boat hangs from a yoke as long as itself, and that from the end of the arm.
+  if (boat) { const y = boat.hung!, l = boat.long * 0.36, q = (e: number): P3 => [outX(boat, 0, e * l), y, outZ(boat, 0, e * l)], tip = at(w.long, high - 0.1); k.use(WOOD, 0); k.pole([q(-1), q(1)], 0.09, 5, 0, true); for (const e of [-0.85, 0.85]) { k.use(IRON, 0); k.rope([tip, q(e)], 0.035); } k.use(IRON, 0); k.pole([[tip[0], tip[1] + 0.1, tip[2]], [tip[0], tip[1] - 0.45, tip[2]]], 0.12, 5); }
   const p = at(w.long * 0.92, mix(2.1, high, 0.93) + 0.25); perch(k, ...p); perch(k, ...at(0, high + 1.23));
 }
 /** Two bearers and four props under a boat that has been drawn up. */
