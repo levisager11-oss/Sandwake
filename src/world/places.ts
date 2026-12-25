@@ -8,7 +8,7 @@ import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
 import { wallNear } from "./canyon";
 import { shoreNear } from "./coast";
-import { atHome, landAt, LOOKOUT } from "./lands";
+import { atHome, floorAt, landAt, LOOKOUT } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
 import { fallOf, raiseFalls, REACH as FALLS } from "./falls";
 import { raiseGiant, REACH } from "./giant";
@@ -244,7 +244,7 @@ function* lay(site: Fallen): Generator<undefined, Place | null> {
     const a = k * 2.4, r = ASIDE * Math.sqrt(k / 39), x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r;
     yield;
     level(x, z, 7, flat);
-    if (flat.slope > 0.24 || flat.off > 0.8) continue;
+    if (flat.slope > 0.24 || flat.off > 0.8 || floorAt(x, z, sand(x, z)) === "sea") continue; // (the sea keeps what falls into it)
     const bad = flat.slope * 3 + flat.off + r * 0.012;
     if (best && bad > best.bad) continue;
     yield;
