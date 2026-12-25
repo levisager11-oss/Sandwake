@@ -50,6 +50,8 @@ import { SAILS, type SailId } from "./render/craft/sails";
 import { isCave } from "./world/caves";
 import { freeRun } from "./run/run";
 import { COUNTS, dayOf, idOf, today, TRIES, triesLeft } from "./run/day";
+import { isFalls } from "./world/falls";
+import { POOL, worldOf } from "./world/falls-site";
 import { fallenHere, layBare, moundAt, nearestStone, placeIn, reachOf, type Find, type Place } from "./world/places";
 import { HOME, LESSONS, pupil, schoolRun, STARTS as LESSON_STARTS } from "./run/school";
 import { plateOf } from "./ui/chooser";
@@ -71,7 +73,7 @@ import { T } from "./ui/texts";
 import { height } from "./world/dunes";
 import { deepAt } from "./world/canyon";
 import { blows, breathOf, swells } from "./world/embers";
-import { BEGINNINGS, floorAt, landAt, LANDS, SALT } from "./world/lands";
+import { BEGINNINGS, FLOOR, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
 
 /** The flight moves in steps of this length, however fast the screen is. */
@@ -432,7 +434,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** The sand alone: no tops of rocks, no tables. */
   const sands = {
     // (Where floors lie one over the other, that one counts on which the walker is.)
-    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) y = Math.max(y, p.floor(x, z, afoot?.walker.y)); return y; },
+    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
     firm: (x: number, z: number): number => { for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
   };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */
@@ -893,6 +895,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.haven = calm ? null : course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
     { const v = vents.nearest, u = v ? breathOf(v.vent, seen.t) : 0, dx = v ? v.vent.x - seen.x : 0, dz = v ? v.vent.z - seen.z : 0; around.vent = v && v.far < 2600 ? { far: v.far, side: (dx * cs + dz * ss) / Math.max(40, v.far), swells: swells(u), blows: blows(u) } : null; }
+    around.falls = null;
+    // (It is heard from where the water strikes the pool.)
+    for (const p of places.near) if (isFalls(p)) { const w = afoot?.walker ?? seen, [x, z] = worldOf(p.fall, 0, POOL.z), dx = x - w.x, dz = z - w.z, far = Math.hypot(dx, dz, w.y - FLOOR), yaw = afoot?.walker.yaw ?? seen.heading; if (far < 1600) around.falls = { far: Math.max(0, far - 8), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; break; }
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {

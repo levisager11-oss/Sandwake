@@ -3,6 +3,7 @@
 //
 // Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
 // of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
+import { brookOver, fallNear, withFalls } from "./falls-site";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
@@ -81,7 +82,7 @@ export type Floor = "sand" | "salt" | "water" | "sea";
 export function floorAt(x: number, z: number, y: number): Floor {
   const { land } = landAt(x, z);
   if (land === "salt" && y < SALT + 0.05) return crustAt(x, z).water > 0.5 ? "water" : "salt";
-  if (land === "canyon" && y < FLOOR + 0.2 && riverAt(x, z)) return "water";
+  if (land === "canyon" && (y < FLOOR + 0.2 ? riverAt(x, z) : y > FLOOR + 90 && brookOver(x, z))) return "water";
   if (land === "coast" && y < SEA + 0.1) return "sea";
   return "sand";
 }
@@ -199,8 +200,8 @@ export function backAt(h: number, [a, b, low, high]: Shelf): number {
 export const footAt = (x: number, z: number, k: 0 | 1): number => (k ? FLOOR + 18 : FLOOR + 4) + GORGES[k].rubble * (0.6 + noise(x / 140, z / 140, 440));
 /** Up to this share of the floor's half width the river's bed reaches; and from this value of its noise on there is water in it. */
 export const BED = 0.40, RIVER = -0.10;
-/** Whether the river runs at a place of the canyon. */
-export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return off < wide * (BED + 0.06) && riverRuns(x, z); };
+/** Whether the river runs at a place of the canyon, or the water that comes to it from a fall: what lies lower than the river's banks there is wet. */
+export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return riverRuns(x, z) && (off < wide * (BED + 0.06) || !!fallNear(x, z, 120)); };
 /** Whether the wide gorge at a place has a river in it at all. */
 export const riverRuns = (x: number, z: number): boolean => noise(x / 5200, z / 5200, 439) > RIVER;
 /** How high the plateau lies. */
@@ -211,11 +212,15 @@ function benches(x: number, z: number): number {
   const t = 3.6 * noise(x / 1900, z / 1900, 455) + 1.3 * noise(x / 780, z / 780, 456) + 0.05 * noise(x / 190, z / 190, 462), f = Math.floor(t);
   return 11 * (f + smooth(0.90, 0.94, t - f)) + 5 * noise(x / 700, z / 700, 457) + 0.9 * noise(x / 60, z / 60, 458);
 }
-function canyon(x: number, z: number): number {
+/** How much of the height that `canyon` has just told belongs to the benches of the plateau (m). */
+export let lift = 0;
+/** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts. `rough`: how much of its benches the plateau has there.) */
+export function canyon(x: number, z: number, rough = 1): number {
   const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
   // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
   const p = smooth(BED, 1, main), q = Math.min(1, side), a = FLOOR + 1.5 * p + (footAt(x, z, 0) - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (footAt(x, z, 1) - FLOOR - 14) * q ** 4;
-  return Math.min(a + (top - a) * ledges(main - 1, SHELF), b + (top - b) * ledges(side - 1, SHELF)) + benches(x, z) * smooth(2, 5, Math.min(main, side));
+  lift = rough > 0 ? benches(x, z) * smooth(2, 5, Math.min(main, side)) * rough : 0;
+  return Math.min(a + (top - a) * ledges(main - 1, SHELF), b + (top - b) * ledges(side - 1, SHELF)) + lift;
 }
 
 /** The sea. */
@@ -260,7 +265,7 @@ function coast(x: number, z: number): number {
 export const meet = (land: Land, share: number, own: number, x: number, z: number): number =>
   land === "salt" ? Math.max(SALT, own + (SALT - SUNK - own) * share) : own + (height(land, x, z) - own) * share;
 /** The ground of a land, whatever its share. */
-export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? canyon(x, z) : coast(x, z);
+export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? withFalls(x, z) : coast(x, z);
 
 /** Where a free flight in a land begins, and which way it looks. */
 export const BEGINNINGS: Readonly<Record<Land, { x: number; z: number; heading: number; up: number }>> = {
