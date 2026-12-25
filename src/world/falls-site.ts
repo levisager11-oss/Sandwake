@@ -40,7 +40,7 @@ const benches = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * sin
 export const brookAt = (z: number): number => 9 * sin((z + 6) / 41) * smooth(-6, 60, z) + 3.2 * sin((z + 6) / 13.7) * smooth(0, 40, z);
 export const outletAt = (z: number): number => -5.5 * sin((z - POOL.z) / 17) * smooth(-24, -50, z);
 /** How thick the wall is from its foot to its edge. */
-const thick = (ax: number): number => 5 + 9 * smooth(16, 42, ax);
+const thick = (ax: number): number => 9 + 9 * smooth(16, 42, ax);
 /** Where the foot of the steep wall stands: at its ends it comes forward, like arms. */
 export const faceAt = (x: number): number => FACE - 10 * smooth(8, 40, abs(x));
 

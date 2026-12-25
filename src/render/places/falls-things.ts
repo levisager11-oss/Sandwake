@@ -70,7 +70,7 @@ export function* things(m: Mould, p: FallsPlace): Generator<void> {
 
   // The slab on its two stones.
   const y = on(t.x + sin(t.turn) * -0.4, t.z + cos(t.turn) * 0.4), table = at(t.x, y, t.z, t.turn), T = (x: number, h: number, z: number, turn = 0, up = 0, roll = 0): Frame => within(table, at(x, TABLE + h, z, turn, up, roll)), foot = (x: number): readonly number[] => { const q: Point = { x, y: 0, z: 0, nx: 0, ny: 1, nz: 0, u: 0, v: 0, left: 0, sway: 0, shade: 1, worn: 0 }; carry(q, table); return [q.x, q.y, q.z]; };
-  m.sheet = WITHIN + RED; m.age = 0.5;
+  m.sheet = WITHIN; m.age = 0.5;
   for (const x of [-0.62, 0.58]) { const f = foot(x); stone(m, f[0], y + 0.24, f[2], 0.24, 0.31, 0.21, t.turn + x, 91 + x * 10, true); }
   yield;
   m.net(22, 13, ROCK, (u, v, q) => {

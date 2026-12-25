@@ -105,7 +105,7 @@ export function* raiseFalls(i: number, j: number, fall: Fall): Generator<undefin
   return place;
 }
 /** Half the width of the slab over which the water comes, how thick it is, and how far it stands out from the edge of the plateau (m, in the space of the fall). */
-export const LIP = { half: 9, thick: 4.2, from: -17.2, to: -4 } as const;
+export const LIP = { half: 9, thick: 4.2, from: -17.2, to: -1 } as const;
 /** Metres to what is solid of it for whoever flies: the rock at its foot, and the slab high over it. (The walls of the canyon tell the rest, see canyon.ts.) */
 function stoneAt({ fall, cave }: FallsPlace, wx: number, wy: number, wz: number): number {
   const [x, z] = ownOf(fall, wx, wz), up = wy - FLOOR - LEDGE, top = fall.top - 0.6;

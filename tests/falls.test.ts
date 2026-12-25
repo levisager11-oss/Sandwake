@@ -55,7 +55,7 @@ describe("the waterfalls of the canyon", () => {
       for (const x of [-46, -36, -28, 28, 36, 46]) for (const z of [-60, -52, -44]) { const mid = on(x, z); let off = 0; for (let q = 0; q < 12; q++) off = Math.max(off, Math.abs(on(x + Math.cos(q * 0.5236) * 12, z + Math.sin(q * 0.5236) * 12) - mid)); if (off < 1.6 && mid > FLOOR + 0.3) room++; }
       expect(room, name).toBeGreaterThan(1);
       // The wall stands upright behind the water, up to the plateau, and over its edge runs the bed of the brook.
-      expect(on(0, FACE - 1), name).toBeLessThan(LEVEL + 1); expect(on(3, FACE + 6), name).toBeGreaterThan(f.top - 12);
+      expect(on(0, FACE - 1), name).toBeLessThan(LEVEL + 1); expect(on(3, FACE + 10), name).toBeGreaterThan(f.top - 12);
       expect(on(0, 0) - Math.max(on(9, 0), on(-9, 0)), name).toBeLessThan(-1.4); expect(rimAt(...worldOf(f, 0, 0)) - on(0, 0), name).toBeLessThan(3.5);
     }
   }, 60000);

@@ -313,7 +313,7 @@ void main() {
 
   bool byWater = indoors && uFallHere.w > 0.0; vec3 atFall = byWater ? byFall(vPos) : vec3(0.0);
   float sunny = reaches(vPos);
-  if (byWater) sunny *= mix(1.0, watered(atFall, intoFall(uLamp), 0.0), smoothstep(-19.0, -16.0, atFall.z)) * smoothstep(0.015, 0.09, day);
+  if (byWater) sunny *= mix(1.0, watered(atFall, intoFall(uLamp), 0.0), smoothstep(-19.0, -16.0, atFall.z)) * smoothstep(0.015, 0.09, day) * fallSun(atFall);
   if (sunny > 0.0) {
     // (In a cave the edges of the light are looked at from close by. The grain of the stone frays them.)
     if (stuff == ${ROCK} || above > 50.0 || (salted && indoors && stuff == ${M.SAND})) sunny *= sunIn(vPos + (N - G) * 0.12, G, stuff == ${ROCK} ? 0.06 : 0.0);

@@ -41,9 +41,10 @@ export function fallsForm(seed: number): Form {
   const beds = (x: number, y: number, z: number): number => y + 0.03 * x + 0.55 * noise3(x / 13 + o, 2.2, z / 13);
   /** The outside: the face of the wall, a brow over the ledge, and the ledge. It dives behind the common wall towards its ends. */
   const shell = (x: number, y: number, z: number): number => {
-    const ax = abs(x), h = beds(x, y, z), crown = 14.2 - 2.6 * noise3(x / 8.5, o, 1.7) - 0.035 * ax * ax * 0.5, brow = smooth(19.5, 9, ax) * smooth(-1, 3.5, y) * smooth(crown, 5.2, y), out = 0.9 + 2.9 * brow - 4.0 * smooth(17, 25, ax + 2 * noise3(y / 5, o, 6.1)) - 4.4 * smooth(crown - 2.5, crown + 2, y);
+    const ax = abs(x), h = beds(x, y, z), crown = 14.2 - 2.6 * noise3(x / 8.5, o, 1.7) - 0.008 * ax * ax, arm = smooth(16.5, 18.5, ax) * smooth(23.5, 21, ax), brow = smooth(19.5, 9, ax) * smooth(-1, 3.5, y) * smooth(crown, 5.2, y), out = 0.9 + 2.9 * brow + 1.1 * arm - 4.4 * smooth(21.2, 25, ax + 0.5 * noise3(y / 5, o, 6.1)) - 4.4 * smooth(crown - 2.5, crown + 2, y);
     let d = faceAt(x) - out - z;
-    if (d < 4) d += 0.75 * noise3(x / 5.4 + o, y / 4.4, z / 5.4) + 0.28 * noise3(x / 2.1, y / 2.1 + o, z / 2.1) - bed(h) * (0.14 + 0.24 * smooth(-0.3, 0.5, noise3(x / 7 + o, y / 4, z / 7))) + (0.35 - 1.3 * abs(noise3(x / 3.4, y / 13, z / 3.4 + o))) * 0.4;
+    // (Where it meets the common wall it stands a little before it, everywhere.)
+    if (d < 4) d += (1 - 0.65 * arm) * (0.75 * noise3(x / 5.4 + o, y / 4.4, z / 5.4) + 0.28 * noise3(x / 2.1, y / 2.1 + o, z / 2.1) - bed(h) * (0.14 + 0.24 * smooth(-0.3, 0.5, noise3(x / 7 + o, y / 4, z / 7))) + (0.35 - 1.3 * abs(noise3(x / 3.4, y / 13, z / 3.4 + o))) * 0.4);
     const side = offPath(x, z);
     if (side < 5) { const edge = side + 0.55 * noise3(x / 2.3 + o, y / 1.6, z / 2.3) + 0.16 * bed(h * 1.7), top = y + 0.06 + 0.10 * noise3(x / 1.4, o, z / 1.4) + 0.35 * smooth(-0.9, 0.3, edge); d = join(d, -join(-max(edge, -9), -top, 0.35), 0.5); }
     return d;

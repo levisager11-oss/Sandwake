@@ -34,13 +34,13 @@ float falls(float h, float top, vec2 w) {
   }
   if (p.y > 9e3) return h;
   // (Where the points lie far apart the steep wall stands a little farther out, or its edge would be cut off between two of them.)
-  float ax = abs(p.x), x = p.x, z = p.y, out_ = 1.6 * max(0.0, uPoint - 1.0);
+  float ax = abs(p.x), x = p.x, z = p.y, out_ = max(0.0, uPoint - 1.0);
   if (ax < ${f(ENDS)} && z < ${f(BEHIND)} && z > -116.0) {
     float s = z - ${f(FACE)} + 10.0 * smoothstep(8.0, 40.0, ax) + smoothstep(17.0, 34.0, ax) * (4.2 * noise(w / 27.0, 491u) + 1.5 * noise(w / 9.3, 492u));
     float low = ${f(FLOOR + LEDGE)} + 0.4 * noise(w / 17.0, 493u) + 4.5 * smoothstep(-15.0, 1.0, s) * smoothstep(17.0, 33.0, ax) - 0.7 * (1.0 - smoothstep(15.0, 20.0, ax)) * smoothstep(-19.0, -16.0, z);
     low = min(min(low, h), ${f(FLOOR)} + 0.40 * max(0.0, poolFar(p)));
     if (z < ${f(POOL.z)} && z > -114.0) low = min(low, ${f(FLOOR)} + 0.42 * max(0.0, abs(x + 5.5 * sin((z - ${f(POOL.z)}) / 17.0) * (1.0 - smoothstep(-50.0, -24.0, z))) - 2.4 - 0.7 * sin(z / 5.3)));
-    h += (low + (max(top, h) - low) * benches((s + out_) / (5.0 + 9.0 * smoothstep(16.0, 42.0, ax))) - h) * (1.0 - smoothstep(${f(STEEP)}, ${f(ENDS)}, ax)) * smoothstep(-116.0, -98.0, z);
+    h += (low + (max(top, h) - low) * benches((s + out_) / (9.0 + 9.0 * smoothstep(16.0, 42.0, ax))) - h) * (1.0 - smoothstep(${f(STEEP)}, ${f(ENDS)}, ax)) * smoothstep(-116.0, -98.0, z);
   }
   if (z > ${f(FACE)} && z < ${f(BROOK + 20)}) {
     float brook = 9.0 * sin((z + 6.0) / 41.0) * smoothstep(-6.0, 60.0, z) + 3.2 * sin((z + 6.0) / 13.7) * smoothstep(0.0, 40.0, z);

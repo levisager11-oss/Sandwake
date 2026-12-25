@@ -18,7 +18,7 @@ void main() {
   if (uFallHere.w > 0.0) {
     q = byFall(vPos); byWall = smoothstep(100.0, 82.0, abs(q.x)) * step(-60.0, q.z) * step(q.z, 14.0);
     // Before the mouth of its cave stands other rock (places/falls.ts).
-    if (uFallWay.w > 0.5 && abs(q.x) < 18.0 && q.y < 7.0 && q.z > -15.8 && q.z < 6.0) discard;
+    if (uFallWay.w > 0.5 && abs(q.x) < 18.9 && q.y < 7.0 && q.z > -16.8 && q.z < 6.0 && (abs(q.x) < 15.0 && q.z > -15.8 || abs(normalize(cross(dFdx(vPos), dFdy(vPos))).y) < 0.85)) discard;
   }
   vec3 V = toEye / dist;
   vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;
@@ -53,9 +53,9 @@ void main() {
   if (byWall > 0.0) {
     // By a waterfall it is green on every ledge, and dark where the spray gets to.
     // (A little sharper than it should be, or from afar each patch would be one flat colour.)
-    vec2 ex = dFdx(q.xy) * 0.4, ey = dFdy(q.xy) * 0.4, on = vec2(q.x, q.y + q.z), ox = dFdx(on) * 0.4, oy = dFdy(on) * 0.4;
-    vec4 tongue = textureGrad(uVeil, vec2(q.x / 37.0, q.y / 260.0), ex / vec2(37.0, 260.0), ey / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, on / 21.0, ox / 21.0, oy / 21.0), hair = wall > 0.5 ? textureGrad(uVeil, vec2(q.x / 9.0, q.y / 74.0) + 0.3, ex / vec2(9.0, 74.0), ey / vec2(9.0, 74.0)) : textureGrad(uVeil, on / 8.0 + 0.3, ox * 2.5 / 8.0, oy * 2.5 / 8.0);
-    float lush = grows(q, tuft.y * 0.35 + tuft.w * 0.25 + hair.w * 0.40, mix(tongue.z, hair.y, 0.45)) * mix(1.0, 0.72, 1.0 - wall), soil = smoothstep(48.0, 20.0, length(q + vec3(0.0, 0.0, 16.0))) * (1.0 - wall) * step(-6.0, q.y);
+    vec2 ex = dFdx(q.xy) * 0.6, ey = dFdy(q.xy) * 0.6, on = vec2(q.x, q.y + q.z), ox = dFdx(on) * 0.6, oy = dFdy(on) * 0.6;
+    vec4 tongue = textureGrad(uVeil, vec2(q.x / 37.0, q.y / 260.0), ex / vec2(37.0, 260.0), ey / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, on / 21.0, ox / 21.0, oy / 21.0), hair = wall > 0.5 ? textureGrad(uVeil, vec2(q.x / 9.0, q.y / 74.0) + 0.3, ex / vec2(9.0, 74.0), ey / vec2(9.0, 74.0)) : textureGrad(uVeil, on / 8.0 + 0.3, ox * 1.7 / 8.0, oy * 1.7 / 8.0);
+    float lush = grows(q, tuft.y * 0.42 + tuft.w * 0.28 + hair.w * 0.30, mix(tongue.z, hair.y, 0.45)) * mix(1.0, 0.72, 1.0 - wall), soil = smoothstep(48.0, 20.0, length(q + vec3(0.0, 0.0, 16.0))) * (1.0 - wall) * step(-6.0, q.y);
     ground = mix(ground, vec3(0.215, 0.142, 0.092) * (0.8 + 0.4 * small.z), soil * byWall * 0.8);
     wet = byWall * (max(smoothstep(15.0, 5.0, abs(q.x + (tongue.y - 0.5) * 9.0)) * wall, smoothstep(36.0, 14.0, length(q + vec3(0.0, 0.0, 16.0)))) * 0.85);
     ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.7 + 0.5 * tuft.z));
