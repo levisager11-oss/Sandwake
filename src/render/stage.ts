@@ -11,16 +11,19 @@ import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
 import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
+import { createLagoon } from "./lagoon";
 import { createOver, overUniforms } from "./over";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createScatter } from "./scatter";
 import { slimUniforms } from "./slim";
+import { tideUniforms } from "./strand.glsl";
 import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
 import { torchUniforms } from "./torch";
 import { height } from "../world/dunes";
 import { crustAt, depthOf, SALT } from "../world/lands";
+import { levelAt, wetAt } from "../world/tide";
 import { saltUniforms } from "./salt.glsl";
 import { createStirs, type Stirs } from "./stirs";
 import { createTwin, mirrored, type Part } from "./twin";
@@ -176,6 +179,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // (Built while the game runs, as if it were already part of the scene.)
   const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil), sand = createSand(ground, detail, lighting.uniforms, late, heaven.sees);
+  const lagoon = createLagoon(scene, sand.uniforms, late);
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
@@ -301,6 +305,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       // old one shows saw teeth along the crests.)
       const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
+      { const tide = tideUniforms.uTide.value as number[]; tide[0] = levelAt(stage.time); tide[1] = Math.max(-0.1, wetAt(stage.time)); } // (what lies low never quite dries)
       lighting.soot = stage.soot;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);
@@ -319,6 +324,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       stirs.update(origin, dt);
       sand.update(ground, camera, origin, height(x, z), t, stage.mood.near);
+      lagoon.update(p, origin);
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
       const onWater = probe.scene && probe.things && mirror();
@@ -357,7 +363,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    near: (x, z) => sand.covers.near(x, z), stirs, soot: 0, still: [],
+    near: (x, z) => Promise.all([sand.covers.near(x, z), lagoon.near(x, z)]), stirs, soot: 0, still: [],
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
@@ -384,7 +390,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     dispose() {
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
-      sand.dispose(); twin.dispose(); calm.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
+      sand.dispose(); lagoon.dispose(); twin.dispose(); calm.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
       renderer.dispose();
     },
   };
@@ -426,6 +432,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     await buildAll();
     // (A phone finishes a shader only with the first picture that needs it, and holds that one up for a quarter of a second: so there all lands are built now.)
     await sand.covers.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
+    await lagoon.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }

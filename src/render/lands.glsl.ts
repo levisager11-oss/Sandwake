@@ -1,5 +1,7 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
+import { BAR, SPIT, SURF } from "../world/bays";
+import { BAYS_GLSL } from "./bays.glsl";
 import { BED, FALL, FLOOR, GORGES, LANDS, LEVELLED, RIFT, SALT, SEA, SHELF, STACKS, UNDERCLIFF, VENTS, VOLCANO, WIDE, type Land, type Shelf } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
@@ -25,9 +27,9 @@ float ventFar(vec2 w) {
 `;
 
 /** The edge of the land and the stacks before it, as in `seaward`, `stackIn` and `stackFar`. Needs `noise`, `hash2` and `depths`. */
-export const COAST_GLSL = /* glsl */`
+export const COAST_GLSL = BAYS_GLSL + /* glsl */`
 float dice(ivec2 c, uint seed) { return float(hash2(c.x, c.y, seed)) / 4294967296.0; }
-float seawardAt(vec2 w) { return depths(w).w - 4800.0 + 700.0 * noise(w / 2600.0, 441u) + 210.0 * noise(w / 640.0, 442u) + 34.0 * noise(w / 130.0, 443u); }
+float seawardAt(vec2 w) { float b = 210.0 * noise(w / 640.0, 442u), c = 34.0 * noise(w / 130.0, 443u); return hollowed(w, depths(w).w - 4800.0 + 700.0 * noise(w / 2600.0, 441u) + b + c, b, c); }
 // How far outside of the top of the nearest stack a place lies (x, 1000 if there is none in this square), and how high that is (y).
 vec2 stackAt(vec2 w) {
   ivec2 c = ivec2(floor(w / ${STACKS.toFixed(1)}));
@@ -148,9 +150,16 @@ float other(vec2 w) {
 float other(vec2 w) {
   float seaward = seawardAt(w), top = 170.0 + 26.0 * noise(w / 3300.0, 444u) + 5.0 * noise(w / 420.0, 445u);
   gThrough = seaward / ${FALL.toFixed(1)}; gLines = ${edges(UNDERCLIFF)}; gTold = vec2(clamp(seaward, -900.0, 2500.0), 1000.0);
+  // (Near a bay: how far outside of the surf round its bar a place lies, as with a stack. Far less than that is its floor.)
+  vec3 bay = bayBy(w); float away = length(w - bay.xy); bool near = away < 1300.0;
+  if (near) { away = bayFar(w, bay); gTold.y = min(away > ${BAR.toFixed(1)} ? ${FALL.toFixed(1)} - ashore(away, seaward) : away + ${(FALL - SURF).toFixed(1)}, 1000.0); }
   if (seaward <= 0.0) return top + 5.0 * smoothstep(0.0, 45.0, -seaward) + (seaward < -40.0 ? (30.0 * noise(w / 900.0, 459u) + 13.0 * noise(w / 270.0, 460u) + 1.5 * noise(w / 52.0, 461u)) * smoothstep(40.0, 420.0, -seaward) : 0.0);
   float heap = 11.0 * (0.35 + noise(w / 260.0, 446u)) * (1.0 - smoothstep(${FALL.toFixed(1)}, ${(FALL + 85).toFixed(1)}, seaward));
   float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / ${FALL.toFixed(1)}))), heap);
+  if (near && away < ${SPIT.toFixed(1)}) {
+    float low = bed(w, bay, away, seaward, small_()); heap -= 7.0 * smoothstep(${FALL.toFixed(1)}, ${(FALL + 85).toFixed(1)}, seaward) * (1.0 - smoothstep(${BAR.toFixed(1)}, ${(BAR + 60).toFixed(1)}, away));
+    h = max(max(away > ${BAR.toFixed(1)} ? ${SEA.toFixed(1)} : -99.0, low), max(seaward < ${FALL.toFixed(1)} ? h : (${FALL.toFixed(1)} - seaward) * 3.0, heap)); heap = max(heap, low);
+  }
   gLines.w = 1.0 - max(heap, 0.0) / top * ${((1 - UNDERCLIFF[1]) / (1 - UNDERCLIFF[3])).toFixed(4)};
   if (seaward > 1500.0) {
     vec2 s = stackAt(w); gTold.y = min(s.x, 1000.0);

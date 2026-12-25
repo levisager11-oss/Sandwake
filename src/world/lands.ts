@@ -3,6 +3,7 @@
 //
 // Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
 // of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
+import { BAR, bayBy, bedAt, hollowed, SPIT, wayOut } from "./bays";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
@@ -224,7 +225,7 @@ export const SEA = 0;
 const CLIFF = 4800;
 export const FALL = 56;
 /** How far out from the edge of the cliff a place lies (m), less than 0 on the land. `depth` as in `landAt`. */
-export const seaward = (x: number, z: number, depth: number): number => depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + 210 * noise(x / 640, z / 640, 442) + 34 * noise(x / 130, z / 130, 443);
+export function seaward(x: number, z: number, depth: number): number { const b = 210 * noise(x / 640, z / 640, 442), c = 34 * noise(x / 130, z / 130, 443); return hollowed(x, z, depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + b + c, b, c); }
 /** How high the land ends (m). */
 export const browAt = (x: number, z: number): number => 170 + 26 * noise(x / 3300, z / 3300, 444) + 5 * noise(x / 420, z / 420, 445);
 /** A stack of rock that the sea has left standing, some kilometres off the cliffs: its middle, how wide its top is, and how high. */
@@ -249,6 +250,11 @@ function coast(x: number, z: number): number {
   // Below lies what has fallen down, here and there a beach.
   const heap = 11 * (0.35 + noise(x / 260, z / 260, 446)) * (1 - smooth(FALL, FALL + 85, out));
   let h = Math.max(SEA, top * (1 - ledges(out / FALL, UNDERCLIFF)), heap);
+  if (out < 640) {
+    // (In a bay wall and rubble go on down into its floor, which is lower here and there than the sea.)
+    const q = bayBy(x), far = wayOut(q, x, z);
+    if (far < SPIT) h = Math.max(far > BAR ? SEA : -99, bedAt(q, x, z, far, out), out < FALL ? h : (FALL - out) * 3, heap - 7 * smooth(FALL, FALL + 85, out) * (1 - smooth(BAR, BAR + 60, far)));
+  }
   if (out > 1500) {
     const s = stackIn(Math.floor(x / STACKS), Math.floor(z / STACKS));
     if (s) { const far = stackFar(s, x, z); if (far < FALL + 30) h = Math.max(h, far <= 0 ? s.top + 3 * noise(x / 70, z / 70, 488) * smooth(0, -30, far) : s.top * (1 - ledges(far / FALL, UNDERCLIFF)), 5 * (1 - smooth(FALL - 4, FALL + 30, far)) - 1); }
