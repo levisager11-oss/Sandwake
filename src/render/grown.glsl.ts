@@ -38,7 +38,7 @@ vec3 grown(vec2 at, float wide, float many, float size, float foot, uint seed) {
   // (So that nothing of it is cut off by the edge of its square.)
   vec2 low = r * 1.15 + max(vec2(0.0), -lies), high = vec2(wide - r * 1.15) - max(vec2(0.0), lies);
   vec2 v = q - mix(low, max(low, high), d.zw);
-  float soft = max(foot * 0.75, r * 0.12), ragged = r * 0.16 * sin(atan(v.y, v.x) * 5.0 + d.y * 40.0), there = step(d.x, many);
+  float soft = max(foot * 0.75, r * 0.12), ragged = r * 0.16 * sin(dot(v / max(length(v), 1e-3), vec2(4.7, -3.9)) + d.y * 40.0), there = step(d.x, many);
   float on = 1.0 - smoothstep(r - soft, r + soft, length(v) + ragged);
   float along = clamp(dot(v, lies) / max(dot(lies, lies), 1e-3), 0.0, 1.0), dark = 1.0 - smoothstep(r * 0.9 - soft, r * 0.9 + soft, length(v - lies * along));
   return vec3(mix(there * on, all, far), mix(there * dark, all * (1.0 + 0.5 * length(lies) / size), far), fract(d.x * 17.0 + d.y * 5.0));

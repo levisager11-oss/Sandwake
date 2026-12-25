@@ -52,23 +52,42 @@ float ledges(float u) {
 /** The edges of such a wall that ends at `end`. */
 const edges = ([a, b]: Shelf, end = "1.0"): string => `vec4(0.0, ${a.toFixed(3)}, ${b.toFixed(3)}, ${end})`;
 
+/** The cinder cones and the lava flows of the black land, as in `black` in lands.ts. `coneAt`: how far from its middle a place lies (x, m) and how wide it is (y, 0 where there is none).
+ * `flows`: how far inside the two kinds of flow it lies, more than 0 on one of them; round a cone they have run, not over it. Needs `noise` and `hash2`. */
+export const FLOWS_GLSL = /* glsl */`
+vec2 coneAt(vec2 w) {
+  vec2 cell = floor(w / 3000.0);
+  uint n = hash2(int(cell.x), int(cell.y), 426u);
+  if ((n & 15u) >= 9u) return vec2(1e4, 0.0);
+  float reach = 260.0 + float(n >> 4 & 255u) * 1.1, free = 1440.0 - reach;
+  return vec2(length(w - (cell + 0.5) * 3000.0 - (vec2(n >> 12 & 1023u, n >> 22 & 1023u) / 511.5 - 1.0) * free), reach);
+}
+vec2 flows(vec2 w) {
+  vec2 c = coneAt(w);
+  float dry = max(c.y > 0.0 ? 1.0 - smoothstep(c.y * 0.94, c.y * 1.06, c.x) : 0.0, 1.0 - smoothstep(1500.0, 2600.0, length(w - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)})))), frayed = noise(w / 62.0, 465u);
+  return vec2(noise(w / vec2(900.0, 720.0), 423u) + 0.035 * frayed, noise(w / vec2(330.0, 400.0), 424u) + 0.055 * frayed) - dry;
+}
+`;
+
 const HEIGHTS: Record<Land, string> = {
   salt: /* glsl */`float other(vec2 w) { return ${SALT.toFixed(1)}; }`,
-  black: VENT_GLSL + /* glsl */`
+  black: VENT_GLSL + FLOWS_GLSL + /* glsl */`
 float cone(float h, float r, float reach, float top, float hole) {
   float side = r > hole ? top * (1.0 - r / reach) : top * (1.0 - hole / reach) - (hole - r) * 0.55;
   return h + (side < 10.0 ? side * side / 20.0 : side - 5.0);
 }
 float other(vec2 w) {
   float h = 60.0 + 22.0 * noise(w / 3100.0, 421u);
-  h += 13.0 * smoothstep(-0.10, 0.06, noise(w / vec2(900.0, 720.0), 423u)) + 7.0 * smoothstep(-0.05, 0.06, noise(w / vec2(330.0, 400.0), 424u)) + 2.2 * noise(w / 46.0, 425u);
-  vec2 cell = floor(w / 3000.0);
-  uint n = hash2(int(cell.x), int(cell.y), 426u);
-  if ((n & 15u) < 9u) {
-    float reach = 260.0 + float(n >> 4 & 255u) * 1.1, free = 1440.0 - reach;
-    float r = length(w - (cell + 0.5) * 3000.0 - (vec2(n >> 12 & 1023u, n >> 22 & 1023u) / 511.5 - 1.0) * free);
-    if (r < reach) h = cone(h, r, reach, 0.56 * reach, 0.21 * reach);
-  }
+  vec2 f = flows(w);
+  float big = smoothstep(0.0, 0.024, f.x), low = smoothstep(0.0, 0.032, f.y), ridge = 1.0 - min(1.0, 3.2 * abs(noise(w / vec2(105.0, 88.0), 466u))), bumps = noise(w / 46.0, 425u), summit = 1.0 - smoothstep(1500.0, 2600.0, length(w - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)})));
+  float flat_ = 13.0 * big + 7.0 * low + (1.2 + 1.4 * max(big, low)) * bumps + 3.4 * max(big, low) * ridge * ridge;
+  if (summit > 0.0) flat_ = mix(flat_, 13.0 * smoothstep(-0.10, 0.06, noise(w / vec2(900.0, 720.0), 423u)) + 7.0 * smoothstep(-0.05, 0.06, noise(w / vec2(330.0, 400.0), 424u)) + 2.2 * bumps, summit);
+  h += flat_;
+  // (Their fronts are edges for the net. Which of the two is nearer is only roughly known.)
+  vec2 inside = f / vec2(0.024, 0.032), off = abs(inside - 0.5) * vec2(11.0, 7.0);
+  gThrough = off.x < off.y ? inside.x : inside.y; gLines = vec4(0.0, 1.0, 0.0, 1.0);
+  vec2 c0 = coneAt(w);
+  if (c0.x < c0.y) h = cone(h, c0.x, c0.y, 0.56 * c0.y, 0.21 * c0.y);
   vec2 v = w - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)});
   float r = length(v);
   if (r < ${VOLCANO.reach.toFixed(1)}) {

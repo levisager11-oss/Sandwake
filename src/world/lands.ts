@@ -119,15 +119,21 @@ export function ventIn(i: number, j: number): Vent | null {
 const CONES = 3000;
 function black(x: number, z: number): number {
   let h = 60 + 22 * noise(x / 3100, z / 3100, 421);
-  // Flows that came to rest upon each other, each with a front as high as a house.
-  h += 13 * smooth(-0.10, 0.06, noise(x / 900, z / 720, 423)) + 7 * smooth(-0.05, 0.06, noise(x / 330, z / 400, 424)) + 2.2 * noise(x / 46, z / 46, 425);
-  const i = Math.floor(x / CONES), j = Math.floor(z / CONES), n = hash2(i, j, 426);
-  if ((n & 15) < 9) {
-    const reach = 260 + (n >>> 4 & 255) * 1.1, free = CONES / 2 - reach - 60;
-    const r = Math.hypot(x - (i + 0.5) * CONES - ((n >>> 12 & 1023) / 511.5 - 1) * free, z - (j + 0.5) * CONES - ((n >>> 22 & 1023) / 511.5 - 1) * free);
-    if (r < reach) h = cone(h, r, reach, 0.56 * reach, 0.21 * reach);
+  // Flows that came to rest upon each other, each with a ragged front as high as a house; where they lie the ground is thrown up into hummocks and ridges.
+  // Round a cone they have run, not over it.
+  const i = Math.floor(x / CONES), j = Math.floor(z / CONES), n = hash2(i, j, 426), reach = (n & 15) < 9 ? 260 + (n >>> 4 & 255) * 1.1 : 0, free = CONES / 2 - reach - 60;
+  const off = reach ? Math.hypot(x - (i + 0.5) * CONES - ((n >>> 12 & 1023) / 511.5 - 1) * free, z - (j + 0.5) * CONES - ((n >>> 22 & 1023) / 511.5 - 1) * free) : 1e4;
+  const vx = x - VOLCANO.x, vz = z - VOLCANO.z, r = Math.hypot(vx, vz), dry = Math.max(reach ? smooth(reach * 1.06, reach * 0.94, off) : 0, smooth(2600, 1500, r));
+  const one = noise(x / 900, z / 720, 423), two = noise(x / 330, z / 400, 424), bumps = noise(x / 46, z / 46, 425), summit = smooth(2600, 1500, r);
+  let flat = 0;
+  if (summit < 1) {
+    const frayed = noise(x / 62, z / 62, 465), big = smooth(0, 0.024, one + 0.035 * frayed - dry), low = smooth(0, 0.032, two + 0.055 * frayed - dry), ridge = 1 - Math.min(1, 3.2 * Math.abs(noise(x / 105, z / 88, 466)));
+    flat = 13 * big + 7 * low + (1.2 + 1.4 * Math.max(big, low)) * bumps + 3.4 * Math.max(big, low) * ridge * ridge;
   }
-  const vx = x - VOLCANO.x, vz = z - VOLCANO.z, r = Math.hypot(vx, vz);
+  // (Up on the great volcano they are old and worn round.)
+  if (summit > 0) { const worn = 13 * smooth(-0.10, 0.06, one) + 7 * smooth(-0.05, 0.06, two) + 2.2 * bumps; flat = summit < 1 ? flat + (worn - flat) * summit : worn; }
+  h += flat;
+  if (off < reach) h = cone(h, off, reach, 0.56 * reach, 0.21 * reach);
   if (r < VOLCANO.reach) {
     const out = 1 - r / VOLCANO.reach, rise = VOLCANO.high * out * out * (0.35 + 0.65 * out);
     // Gullies run down its sides, and the crater is broken open on one of them.
