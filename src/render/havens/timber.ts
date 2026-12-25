@@ -103,7 +103,7 @@ export function post(k: Kit, q: Post, grown: number, sides = q.r > 0.24 ? 5 : 4)
 export function crust(k: Kit, x: number, z: number, r: number, grown: number): void {
   const wide = 0.16 + 0.045 * grown + 0.16 * k.shake(), turn = k.shake() * 6, old = grown > 5, rows = old ? 3 : 2;
   k.use(CRUST, 0); const first = k.points;
-  k.sheet(old ? 8 : 5, rows, (u, v, p) => {
+  k.sheet(old || r > 0.3 ? 8 : 5, rows, (u, v, p) => {
     // (A low, lumpy skirt: farther up the crust is no more than a coat, and the shader puts that on.)
     const i = Math.round(v * rows), a = -u * TAU + turn, lump = 0.9 + 0.75 * k.uneven(Math.cos(a) * 2 + x * 3, Math.sin(a) * 2 + z * 3 + i, 0.9, 71);
     const [w, h] = (old ? [[2.6, 0], [1.5, 0.30], [0.75, 0.85], [0, 1.7]] : [[2.7, 0], [1.35, 0.55], [0, 1.4]])[i], out = r * 0.9 + wide * w * lump, y = UNDER + (i ? h * wide * lump + 0.05 : h);
