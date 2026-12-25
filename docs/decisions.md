@@ -274,3 +274,4 @@ changed with a word.
 - **Havens of the black land are iron works** dug into old flows: furnaces, chimneys one sees from afar, and casting beds that glow at night.
 - **The river of the canyon** is green with clouds of silt, brown over its bars, and mirrors the walls: gold where the sun reaches them. Where it runs over stones it breaks into white. The edge of a wall's shade is soft down there, as it is
   so far below.
+- **One day in three of the daily run begins in another land**, from `LANDS_FROM` on (src/run/day.ts). Days before it stay as they were. When 1.1 goes live that date has to lie at least a day ahead, and after that the places may not change any more.
