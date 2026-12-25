@@ -20,17 +20,16 @@ const WINDSEA = Array.from({ length: MANY }, (_, i) => {
   return wave(Math.round(k * Math.cos(a)), Math.round(k * Math.sin(a)), 0.060);
 });
 export const WAVES: readonly Wave[] = [...SWELL, ...WINDSEA];
-/** So many of them are swell. */
-export const SWELLS = SWELL.length;
 /** Where a crest has broken it leaves foam behind: it is asked how things stood so long ago (s). */
 export const AGO = [1.1, 2.8] as const;
 /** How uneven they make the sea, all in all: the mean of the square of its slope. */
 export const UNEVEN = WAVES.reduce((sum, w) => sum + w.steep * w.steep / 2, 0);
 
-/** The small waves as they are painted; and of each large one xy: how fast its phase grows along x and z (1/m), z: its phase now, w: how steep it is. uAgo: cosine and sine of how far it has turned since then. */
-export const swellUniforms: Record<string, IUniform> = { uWave: { value: new Float32Array(WAVES.length * 4) }, uChop: { value: null }, uAgo: { value: new Float32Array(WAVES.flatMap((w) => AGO.flatMap((t) => [Math.cos(w.quick * t), Math.sin(w.quick * t)]))) } };
+/** The small waves as they are painted; and of each large one xy: how fast its phase grows along x and z (1/m), z: its phase now, w: how steep it is. uAgo: cosine and sine of how far it has turned since then. uTurns: so many crests of the first have come by. */
+export const swellUniforms: Record<string, IUniform> = { uWave: { value: new Float32Array(WAVES.length * 4) }, uChop: { value: null }, uTurns: { value: 0 }, uAgo: { value: new Float32Array(WAVES.flatMap((w) => AGO.flatMap((t) => [Math.cos(w.quick * t), Math.sin(w.quick * t)]))) } };
 /** Where they are at a time (s). */
 export function roll(t: number): void {
+  swellUniforms.uTurns.value = WAVES[0].quick * t / (2 * Math.PI) % ROUND;
   const to = swellUniforms.uWave.value as Float32Array, turn = 2 * Math.PI;
   for (let i = 0; i < WAVES.length; i++) { const w = WAVES[i]; to[i * 4] = w.x * turn / ROUND; to[i * 4 + 1] = w.z * turn / ROUND; to[i * 4 + 2] = w.quick * t % turn; to[i * 4 + 3] = w.steep; }
 }
