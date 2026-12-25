@@ -38,7 +38,7 @@ import { CALM, DRIVES, fast, REGAINS, ROPES, SHELTER } from "./run/moor";
 import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { havensNear } from "./world/havens";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
-import { achieve, askName, nameNow, score } from "./toki";
+import { achieve, score } from "./toki";
 import { rand2 } from "./world/noise";
 import { createFeats, type FeatId, GIANT, isNight, sailFor, WALL, WRECK } from "./run/feats";
 import { featLine, featName } from "./ui/feat-texts";
@@ -143,8 +143,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Camera and sound suit the size of what is flown. */
   const fit = (): void => { chase.distance = settings.distance * VIEW[kind].far; chase.quick = VIEW[kind].quick; sound.size = sizeOf(SPECS[kind]); };
   const apply = (): void => {
-    fit(); chase.calm = settings.calm; input.invert = settings.invert;
-    sound.on = settings.sound;
+    fit(); chase.calm = settings.calm; input.invert = settings.invert; input.trails = settings.trails;
+    sound.on = settings.sound; sound.music = settings.music;
     if (settings.hour !== shownHour) stage.time = shownHour = settings.hour; // only when it was moved
     save(settings);
   };
@@ -240,8 +240,17 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (!flying || underway || map.isOpen || photo.isOpen || fell >= 0 || !course.run.free && (!course.run.end || course.run.end === "landed")) return;
     toTitle();
   };
+  /** Out of the menu: from anywhere back to where this way begins. */
+  ui.menu.onTitle = () => {
+    if (!flying || underway || fell >= 0) return;
+    course.giveUp(); toTitle();
+    if (mode === "free") toFree(); else if (mode === "today") visit(() => { change(day.craft); return dawn(); }, day.hour); else if (mode === "school") yard(); else home();
+  };
+  ui.menu.onOpen = () => { input.clear(); ui.chooser.on = false; if (document.pointerLockElement) document.exitPointerLock(); };
+  ui.menu.onClose = () => { ui.chooser.on = !flying; awake = flying ? 0 : awake; input.clear(); };
   function toTitle(): void {
-    if (course.run.free) course.reborn();
+    if (course.run.free || course.run.end === "left" || course.run.end === "landed") course.reborn();
+    course.putAway();
     haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null); chosen = null;
     flying = taken = false; since = 0; titleView = chase.heading;
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
@@ -272,6 +281,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   /** To another place on the title. */
   function visit(put0: () => Flight, hour: number): void { wish = false; void travel(put0, hour).then((there) => { if (there && wish) { wish = false; start(); } }); }
+  /** Where the school is. */
+  const yard = (): void => { const at = LESSON_STARTS.beat; visit(() => { change("heron"); return begin(HOME.x + 1500, HOME.z + 1500, sunwardAt(at.hour) + ACROSS + ASIDE, 50); }, at.hour); };
   /** Where the journey waits. */
   const home = (): void => visit(() => { change(settings.craft); return begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38); }, journeyHour);
   let covers = 0;
@@ -288,9 +299,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const was = mode; mode = next; if (next !== "school") teaching.release();
     if (!own(flies)) flies = settings.craft;
     dress();
-    if (next === "school") { teaching.prepare(); const at = LESSON_STARTS.beat; visit(() => { change("heron"); return begin(HOME.x + 1500, HOME.z + 1500, sunwardAt(at.hour) + ACROSS + ASIDE, 50); }, at.hour); }
+    if (next === "school") { teaching.prepare(); yard(); }
     else if (next === "today") {
-      freshDay(); dress(); askName();
+      freshDay(); dress();
       visit(() => { change(day.craft); return dawn(); }, day.hour);
     } else if (next === "free") toFree();
     else if (was !== "journey") home();
@@ -360,7 +371,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (!there) return;
     course.outing(schoolRun(id, f), havensNear(HOME.x, HOME.z, 60)[0]);
     teaching.begin(id, course.world.ground, f.t);
-    flying = taken = true; since = 0; beside = 0; warnedOf = 2; ui.over(true, T.toTitle); // (of storm and ropes the teacher speaks)
+    flying = taken = true; since = 0; beside = 0; warnedOf = 2; // (of storm and ropes the teacher speaks)
   }
   /** Every step of a lesson; and after it the next one with a beat, as in a haven. */
   function schoolday(): void {
@@ -391,7 +402,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       dayOn();
       const t = today(settings.day, day.id), best = tried ? Math.max(t.best, total) : t.best;
       // (After midnight it is another day's list.)
-      if (tried) { settings.day = { ...t, best }; if (day.id === idOf(new Date())) score(total, "today"); if (course.run.end !== "landed") reportFallen(day.id, { x: f.x, z: f.z, turn: f.heading, craft: day.craft, leg: course.run.leg, name: nameNow() }); }
+      if (tried) { settings.day = { ...t, best }; if (day.id === idOf(new Date())) score(total, "today"); if (f.crashed) reportFallen(day.id, { x: f.x, z: f.z, turn: f.heading, craft: day.craft, leg: course.run.leg }); }
       return { best, name: T.dayBest };
     },
   });
@@ -496,7 +507,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** One picture on foot: legs, eyes, and what the hands do. */
   function stride(dt: number): void {
     footUi.button(mayLeave() ? "out" : mayBoard() ? "in" : null, input.source === "keys" || input.source === "mouse");
-    footUi.ring(!!afoot && away > 0.9, afoot?.deed ?? null, afoot?.done ?? 0, course.spares);
+    footUi.ring(!!afoot && away > 0.9, afoot?.deed ?? null, afoot?.done ?? 0, course.spares, course.moor ? fast(course.moor) : 0);
     if (!afoot || dt <= 0) return;
     const w = afoot.walker, air = course.world.wind(w.x, w.y + 1.5, w.z, f.t, gust);
     const legs = input.legs, { arms: held } = haul;
@@ -752,11 +763,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (The chart covers everything: nothing behind it has to be drawn or moved.)
     { const may = mayLook() && !map.isOpen && !photo.isOpen; map.offer(may); photo.offer(may); }
     map.frame(real);
+    { const { run } = course; ui.menu.offer(!map.isOpen && !photo.isOpen && !underway && !ui.ways.asking && !ui.sheetOpen && fell < 0); ui.menu.where(!flying ? "title" : run.free || run.end ? "flight" : "journey"); ui.menu.frame(input.source); }
     if (map.covers) { sound.pause(true, true); return; }
-    const still = ui.sheetOpen || map.isOpen || photo.isOpen;
+    const still = ui.sheetOpen || map.isOpen || photo.isOpen || flying && ui.menu.isOpen;
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
-    if (!photo.isOpen && !map.isOpen) input.update(Math.min(real, LONGEST));
+    if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && fell < 0 && since > 1 && !still) course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0);
     if (fell < 0 && course.run.end !== "landed" && !(flying && taken)) toward = course.idle(dt);
@@ -843,7 +855,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     ui.got(flying ? teaching.got : null);
     if (flying) dayOn();
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
-    ui.over(flying && (run.free || fell < 0 && !!run.end && run.end !== "landed"), run.free ? T.toTitle : T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
+    ui.over(flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
     if (draw) stage.draw(seen.t, dt);
   }
   /** After a lesson: hands off for a moment, then a beat leads to the next one. After the last one it goes back by itself. */
@@ -935,7 +947,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     /** For checks: looks at another aircraft, as a swipe does. */
     choose: formation.choose,
     cockpit,
-    get teaching() { return teaching.now; }, get mode() { return mode; }, travel, pickWay, teach, get afoot() { return afoot; }, get body() { return body; }, climbOut, climbIn, places, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
+    get teaching() { return teaching.now; }, get mode() { return mode; }, travel, pickWay, teach, get afoot() { return afoot; }, berths, get body() { return body; }, climbOut, climbIn, places, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
     /** For checks: the hands of the pilot who flies the title, on the way to the goal. */
     steer(): void { const g = course.run.goal; autopilot(f, course.world, input.controls, nearest, Math.atan2(g.x - f.x, -(g.z - f.z))); },
     /** For checks: moves on by some seconds without drawing every picture. */

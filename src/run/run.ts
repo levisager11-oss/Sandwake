@@ -22,7 +22,8 @@ export const HOLDS = 32;
 export interface Rules { tough: number; dare: number; surf: number; rough: number; haste: number }
 export const PLAIN: Rules = { tough: 1, dare: 1, surf: 1, rough: 1, haste: 1 };
 
-export type End = "landed" | "crashed" | "torn";
+/** "left": the player has had enough and went back to the title. */
+export type End = "landed" | "crashed" | "torn" | "left";
 export interface Run {
   leg: number;
   goal: Rock;

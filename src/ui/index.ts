@@ -11,6 +11,7 @@ import { PULL, REACH } from "../input/stick";
 import { createChooser, type Chooser } from "./chooser";
 import { fresh, type Settings } from "./settings";
 import { createChoices, type Choices } from "./choices";
+import { createMenu, type Menu } from "./menu";
 import { createWays, type Ways } from "./ways";
 import { T } from "./texts";
 
@@ -38,6 +39,7 @@ export interface Ui {
   /** The aircraft or the lesson on the title, and the ways into the desert. */
   readonly chooser: Chooser;
   readonly ways: Ways;
+  readonly menu: Menu;
   readonly choices: Choices;
   /** How much of what a lesson asks for is done, 0 to 1; null: no lesson. */
   got(share: number | null): void;
@@ -107,9 +109,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
   // --- Corner and sheet ------------------------------------------------------------------------
   const corner = el("div", "corner");
-  const tuneBtn = el("button", "tag", T.tune), soundBtn = el("button", "tag"), qualityBtn = el("button", "tag"), hangar = el("button", "tag hangar", T.hangar), schooling = el("button", "tag hangar", T.toSchool);
+  const tuneBtn = el("button", "tag", T.tune), hangar = el("button", "tag hangar", T.hangar), schooling = el("button", "tag hangar", T.toSchool);
   if (TESTING) corner.append(tuneBtn);
-  corner.append(soundBtn, qualityBtn, hangar, schooling); hangar.hidden = schooling.hidden = true;
+  corner.append(hangar, schooling); hangar.hidden = schooling.hidden = true;
   const news = el("div", "news"), newsHead = el("b", ""), newsLine = el("span", ""); news.append(newsHead, newsLine); news.setAttribute("role", "status");
   const sheet = el("form", "sheet"); sheet.hidden = true;
   const view = el("button", "view"), lid = el("div", "lid");
@@ -119,6 +121,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const veil = el("div", "veil"), note = el("p", "note"); note.hidden = true;
   root.append(lid, aim, stick, pull, marks, hint, got, title, corner, view, sheet, veil, note, news);
 
+  const menu = createMenu(root, s, { change: () => ui.onChange(), quality: (l) => ui.onQuality(l) });
   let started = false, open = false, inked = false, within = false, shut = 0, shownGot = -1, covered = 0, telling: ReturnType<typeof setTimeout> | undefined;
   const news0: [string, string][] = [];
   function nextNews(): void {
@@ -129,9 +132,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   }
   const ui: Ui = {
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
-    level(now) { drawn = now; showQuality(); },
+    level(now) { menu.level(now); },
     get sheetOpen() { return open; },
-    chooser, ways, choices, onTitle: () => {}, onSchool: () => {},
+    chooser, ways, choices, menu, onTitle: () => {}, onSchool: () => {},
     got(share) { const v = share === null ? -1 : Math.round(share * 60) / 60; if (v === shownGot) return; got.classList.toggle("on", v >= 0); if (v >= 0) got.style.transform = `translateX(-50%) scaleX(${v})`; shownGot = v; },
     start() { started = true; chooser.on = false; title.classList.add("gone"); marks.classList.add("on"); root.classList.add("aloft"); go.blur(); ui.over(false); },
     title() { started = false; chooser.on = true; title.classList.remove("gone"); marks.classList.remove("on"); hint.classList.remove("on"); hint.dataset.line = ""; root.classList.remove("aloft"); ui.over(false); },
@@ -150,19 +153,6 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   chooser.onTap = () => ui.onStart();
   hangar.addEventListener("click", () => { hangar.blur(); ui.onTitle(); });
   schooling.addEventListener("click", () => { schooling.blur(); ui.onSchool(); });
-
-  const showSound = (): void => { soundBtn.textContent = s.sound ? T.soundOn : T.soundOff; };
-  showSound();
-  soundBtn.addEventListener("click", () => { s.sound = !s.sound; showSound(); soundBtn.blur(); ui.onChange(); });
-
-  // The level of quality: left to the game, or one of the player's own, best first.
-  let drawn = 1;
-  const word = el("span", "word", T.quality + " "), chosen = el("span", "");
-  qualityBtn.append(word, chosen);
-  const nameOf = (l: number): string => [T.level0, T.level1, T.level2, T.level3][l];
-  function showQuality(): void { chosen.textContent = s.quality < 0 ? T.auto + " · " + nameOf(drawn) : nameOf(s.quality); }
-  showQuality();
-  qualityBtn.addEventListener("click", () => { s.quality = s.quality < 0 ? 3 : s.quality - 1; showQuality(); qualityBtn.blur(); ui.onQuality(s.quality); });
 
   const setters: (() => void)[] = [];
   const slider = (label: string, lo: number, hi: number, step: number, get: () => number, set: (v: number) => void, show: (v: number) => string): void => {
@@ -214,7 +204,6 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   const show = (v: boolean): void => { open = v; chooser.on = !v && !started; sheet.hidden = !v; root.classList.toggle("sheeted", v); if (v) { ui.onOpen(); for (const p of setters) p(); } else { measured = ""; sheet.classList.remove("bare"); } };
   tuneBtn.addEventListener("click", () => { show(!open); tuneBtn.blur(); });
   close.addEventListener("click", () => show(false));
-  addEventListener("keydown", (e) => { if (TESTING && e.code === "Escape") show(!open && started); });
   reset.addEventListener("click", () => { const n = fresh(); Object.assign(s.tuning, n.tuning); s.distance = n.distance; s.hour = n.hour; for (const p of setters) p(); ui.onChange(); });
   let last = "";
   copy.addEventListener("click", () => {

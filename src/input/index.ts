@@ -13,6 +13,8 @@ export interface Input {
   readonly pointer: { x: number; y: number; on: boolean };
   /** Nose down when pulling up, for those who learned it that way. */
   invert: boolean;
+  /** On glass the middle of the stick comes along with a thumb that wanders too far; otherwise it stays where it was first touched. */
+  trails: boolean;
   /** Something was used for the first time or again after a pause. */
   onUse: ((s: Source) => void) | null;
   /** A dart is let go of (a key, the middle button of the mouse, a button of the gamepad; a phone has a button on the screen). */
@@ -192,7 +194,8 @@ export function createInput(el: HTMLElement): Input {
   }
 
   const input: Input = {
-    controls, touch, pointer, invert: false, onUse: null, onRelease: null, onView: null, onFoot: null,
+    controls, touch, pointer, invert: false,
+    get trails() { return touch.trails; }, set trails(on) { touch.trails = stroll.trails = on; }, onUse: null, onRelease: null, onView: null, onFoot: null,
     legs, get holds() { return holds; }, get walking() { return walking; }, get stick() { return walking ? stroll.steer : touch.steer; },
     walk(on) { if (on === walking) return; clear(); walking = on; gazed = 0; if (on) lock(); else if (locked()) document.exitPointerLock(); },
     get source() { return source; },

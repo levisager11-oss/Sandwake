@@ -65,6 +65,10 @@ export interface Course {
   /** Another kind of flight, that nothing ends and nothing counts of: a lesson, or free flight. `to`: the haven it is about, if there is one. */
   /** `roams`: there is no goal, and the havens nearest by are there, whichever these are (see `roam`). */
   outing(next: Run, to: Haven | null, roams?: boolean): void;
+  /** The player goes back to the title in the middle of a leg: what there is counts, and nothing is broken. */
+  giveUp(): void;
+  /** Nothing of a haven or of a result stays on the screen. */
+  putAway(): void;
   /** Every picture of a free flight: looks which havens are near. */
   roam(dt: number): void;
   step(hands: Controls, dt: number): void;
@@ -184,6 +188,7 @@ export function createCourse(o: {
     total += r.score.points + brought;
     if (!daily) settings.record = Math.max(settings.record, Math.round(total));
     const what = way, legs = journey.legs, beside = o.onOver(Math.round(total), legs, load); save(settings);
+    if (r.end === "left") return;
     setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, beside, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought: brought - found, found } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
   }
   function go(w: Way): void {
@@ -230,6 +235,8 @@ export function createCourse(o: {
       wounds = newWounds(1); spares = 3;
       setOut(next); raid = null; begun = true;
     },
+    giveUp() { if (run.end || run.free) return; run.end = "left"; over(run); },
+    putAway() { legUi.hide(); havenUi.hide(); },
     roam(dt) {
       if (!roams || (roamed -= dt) > 0) return;
       const { x, z } = o.flight();

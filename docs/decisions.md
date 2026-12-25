@@ -201,3 +201,13 @@ changed with a word.
   - *Before 1.0* somebody with fresh eyes went through all of step 6 and found 19 mistakes, and the owner one more (a storm on the horizon of a flight without one). Worth keeping in mind:
     whoever asks to fly while another place is still loading is started once it is there (`underway`, `wish` in app.ts); a free flight always has the two nearest havens in it (`course.roam`),
     which change only far beyond where one sees them; what one has taken on the day lies there again for the next try; feats are never earned in the school; the released game knows no tuning.
+
+## 1.0.1 (2026-12-25)
+
+- **A menu** in the upper left corner, everywhere the same (Esc, Start on a gamepad): time stands still, sound, music, quality, camera, steering, the controls for whatever one
+  has in hand, back to the title. The owner missed one. The buttons for sound and quality are in it now; test builds keep their tuning and measuring buttons beside it.
+  Leaving a journey or a daily run is asked twice, and what one has counts. Leaving is no crash: no wreck is left behind.
+- **No names on the wrecks** (owner): Toki gives names only to games with rooms. Neither the game nor the server knows any now; the plates stay blank.
+- **The stick stays** where the thumb first touched (a player's wish); in the menu it can follow the thumb as before, which answers faster when one turns back from far out.
+- **Red pennants** stand wherever a rope is still to be made fast, and the ring counts (2/4). A player found only three of the four: sand-coloured coils on sand, one always behind the aircraft.
+

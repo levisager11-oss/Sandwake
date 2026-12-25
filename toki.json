@@ -1,16 +1,18 @@
 {
   "title": "Sandwake",
   "slug": "sandwake",
-  "description": "Fly a flapping-wing aircraft across a desert without end, with a sandstorm at your back. Beat, glide and dive low over the dunes, ride the edge of the storm, and bring your load to the next haven before it swallows you. Land in the open sand, climb out, mend torn sails, search the wrecks of lost couriers and the caves in the rock, or tie down and let the storm roll over you. Four aircraft, twelve painted sails to earn, a flying school, a daily run with three tries for everybody, and free flight with a map and a photo mode. When you crash in the daily run, the place, your aircraft and your Toki name are shown to other players until shortly after the day ends, then deleted.",
-  "description_de": "Flieg mit schlagenden Flügeln durch eine Wüste ohne Ende, einen Sandsturm im Rücken. Schlag, gleite und stürz dich tief über die Dünen, reite auf der Kante des Sturms und bring deine Ladung zum nächsten Hafen, bevor er dich verschluckt. Lande mitten im Sand, steig aus, flicke zerrissene Segel, durchsuche die Wracks verschollener Kuriere und die Höhlen im Fels, oder mach dich fest und lass den Sturm über dich ziehen. Vier Fluggeräte, zwölf bemalte Segel zum Verdienen, eine Flugschule, ein Tageslauf mit drei Versuchen für alle und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort, dein Fluggerät und deinen Toki-Namen bis kurz nach dem Ende des Tages, danach wird alles gelöscht.",
+  "description": "Fly a flapping-wing aircraft across a desert without end, with a sandstorm at your back. Beat, glide and dive low over the dunes, ride the edge of the storm, and bring your load to the next haven before it swallows you. Land in the open sand, climb out, mend torn sails, search the wrecks of lost couriers and the caves in the rock, or tie down and let the storm roll over you. Four aircraft, twelve painted sails to earn, a flying school, a daily run with three tries for everybody, and free flight with a map and a photo mode. When you crash in the daily run, the place and your aircraft are shown to other players until shortly after the day ends, then deleted.",
+  "description_de": "Flieg mit schlagenden Flügeln durch eine Wüste ohne Ende, einen Sandsturm im Rücken. Schlag, gleite und stürz dich tief über die Dünen, reite auf der Kante des Sturms und bring deine Ladung zum nächsten Hafen, bevor er dich verschluckt. Lande mitten im Sand, steig aus, flicke zerrissene Segel, durchsuche die Wracks verschollener Kuriere und die Höhlen im Fels, oder mach dich fest und lass den Sturm über dich ziehen. Vier Fluggeräte, zwölf bemalte Segel zum Verdienen, eine Flugschule, ein Tageslauf mit drei Versuchen für alle und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort und dein Fluggerät bis kurz nach dem Ende des Tages, danach wird beides gelöscht.",
   "controls": "Phone: left thumb steers; right thumb: hold to beat, pull down to fold and dive, let go to glide. Mouse: move to steer, hold left to beat, right to fold. Keyboard: arrow keys or WASD, Space beats, Shift folds, V changes the view, E climbs out and works with your hands. Gamepads work too.",
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "1.0",
-  "update_title": "The desert is open",
+  "version": "1.0.1",
+  "update_title": "A menu at last",
   "notes": [
-    "Sandwake is here: four aircraft, a desert without end, and a storm behind you"
+    "New menu in the corner (or Esc): pause, sound, music, quality, camera, steering, all the controls, and the way back to the title at any time",
+    "On phones the joystick now stays where your thumb first touches (you can switch that in the menu)",
+    "Red pennants show where a rope is still missing when you tie down, and it counts along"
   ],
   "score_order": "high",
   "score_format": "points",

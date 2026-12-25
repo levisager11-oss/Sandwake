@@ -1,14 +1,15 @@
 // What one sees on foot: a thin ring in the middle where something can be done, one word under it, and a button that leads out
 // of the aircraft and in again. Nothing else.
 import type { Deed, DeedKind } from "../run/afoot";
+import { ROPES } from "../run/moor";
 import { T } from "./texts";
 
 export interface FootUi {
   onButton: () => void;
   /** `can`: the button is there, and leads out or in. `keyed`: there is a keyboard, so it says which key does the same. */
   button(can: "out" | "in" | null, keyed: boolean): void;
-  /** `deed`: what lies in the ring, `done` how much of it. `spares`: bundles left to mend with. */
-  ring(on: boolean, deed: Deed | null, done: number, spares: number): void;
+  /** `deed`: what lies in the ring, `done` how much of it. `spares`: bundles left to mend with. `fast`: ropes that hold already. */
+  ring(on: boolean, deed: Deed | null, done: number, spares: number, fast?: number): void;
 }
 
 const ROUND = 2 * Math.PI * 19;
@@ -29,11 +30,11 @@ export function createFootUi(root: HTMLElement): FootUi {
       now = says; way.hidden = !can;
       if (can) way.textContent = says;
     },
-    ring(visible, deed, done, spares) {
+    ring(visible, deed, done, spares, fast = 0) {
       if (visible !== on) ring.classList.toggle("on", on = visible);
       if (!visible) return;
       const mends = deed && (deed.kind === "cloth" || deed.kind === "rib" || deed.kind === "cable");
-      const text = !deed ? "" : !deed.able ? T.noSpares : word(deed.kind) + (mends && spares > 1 ? " · " + spares : "");
+      const text = !deed ? "" : !deed.able ? T.noSpares : word(deed.kind) + (mends && spares > 1 ? " · " + spares : deed.kind === "tie" ? ` ${Math.min(ROPES, fast + 1)}/${ROPES}` : "");
       if (text !== shown) { line.textContent = shown = text; ring.classList.toggle("near", !!deed); ring.classList.toggle("lacks", !!deed && !deed.able); }
       const p = Math.round(done * 100) / 100;
       if (p !== share) { share = p; full.style.strokeDasharray = `${p * ROUND} ${ROUND}`; }

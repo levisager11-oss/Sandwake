@@ -38,10 +38,15 @@ describe("two thumbs", () => {
     expect(t.controls).toMatchObject({ beat: 1, fold: 0 });
   });
 
-  it("answers at once when the thumb turns back from far out", () => {
-    const t = createTouch();
+  it("answers at once when the thumb turns back from far out, if the stick follows it", () => {
+    const t = createTouch(); t.trails = true;
     t.down(1, 100, 300, W); t.move(1, 380, 300); t.move(1, 380 - REACH * 1.6, 300);
     expect(t.controls.x).toBeLessThan(-0.2);
+  });
+  it("stays where it was first touched otherwise, however far the thumb goes", () => {
+    const t = createTouch(); t.down(1, 100, 200, 800); t.move(1, 320, 90);
+    expect(t.steer).toMatchObject({ x0: 100, y0: 200 }); expect(Math.hypot(t.controls.x, t.controls.y)).toBeGreaterThan(0.8);
+    t.move(1, 100, 200); expect(t.controls).toMatchObject({ x: 0 }); expect(t.controls.y).toBeCloseTo(0);
   });
 
   it("lets go of everything", () => {

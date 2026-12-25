@@ -11,6 +11,8 @@ const DEAD = 0.07;
 
 export interface Finger { id: number; x0: number; y0: number; x: number; y: number }
 export interface Touch {
+  /** The stick follows a thumb that wanders too far, instead of staying where it was first touched. */
+  trails: boolean;
   readonly controls: Controls;
   /** The fingers in use, for drawing the stick. */
   readonly steer: Finger | null;
@@ -29,22 +31,26 @@ export function curve(v: number): number {
   return Math.sign(v) * (0.62 * t + 0.38 * t * t * t);
 }
 
+/** Lets the middle of the stick come along, so that turning back answers at once. */
+export function follow(f: Finger): void {
+  const dx = f.x - f.x0, dy = f.y - f.y0, d = Math.hypot(dx, dy), max = REACH * 1.15;
+  if (d > max) { f.x0 = f.x - dx / d * max; f.y0 = f.y - dy / d * max; }
+}
+
 export function createTouch(): Touch {
   const controls: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
   let steer: Finger | null = null, wing: Finger | null = null;
 
   const steerTo = (f: Finger): void => {
-    // The stick follows a thumb that wanders too far, so turning back always answers at once.
-    const dx = f.x - f.x0, dy = f.y - f.y0, d = Math.hypot(dx, dy), max = REACH * 1.15;
-    if (d > max) { f.x0 = f.x - dx / d * max; f.y0 = f.y - dy / d * max; }
+    if (touch.trails) follow(f);
     let x = (f.x - f.x0) / REACH, y = -(f.y - f.y0) / REACH;
     const r = Math.hypot(x, y);
     if (r > 1) { x /= r; y /= r; }
     controls.x = curve(x); controls.y = curve(y);
   };
 
-  return {
-    controls,
+  const touch: Touch = {
+    controls, trails: false,
     get steer() { return steer; },
     get wing() { return wing; },
     down(id, x, y, width) {
@@ -68,4 +74,5 @@ export function createTouch(): Touch {
     },
     clear() { steer = wing = null; controls.x = controls.y = controls.beat = controls.fold = 0; },
   };
+  return touch;
 }

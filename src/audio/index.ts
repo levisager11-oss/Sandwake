@@ -34,6 +34,8 @@ export interface Around {
 
 export interface Sound {
   on: boolean;
+  /** Whether there is music in it. */
+  music: boolean;
   /** How large the aircraft is, 1 is the Heron: small wings sound high and light, great ones deep and heavy. */
   size: number;
   /** Browsers only allow sound after a touch: call this from one. */
@@ -175,8 +177,9 @@ export function createSound(): Sound {
     }
   };
 
+  let clicked = -1e9; // when the shutter was last heard (ms)
   const s: Sound = {
-    on: true, size: 1,
+    on: true, music: true, size: 1,
     raid(e, far, side) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
@@ -303,11 +306,12 @@ export function createSound(): Sound {
         if (Math.random() < 0.35) knock(r, 0.018 * stress, crack * 0.7, 0.06);
       }
     },
-    shutter() { const r = rig; if (!r || !s.on) return; const loud = { ...r, out: r.tune }; knock(loud, 0.16, 1500, 0.03); puff(loud, 0.25, 3200, 2400, 1500, 0.05, 1.2); knock(loud, 0.12, 1050, 0.05, 0.085); puff(loud, 0.18, 2200, 1500, 900, 0.07, 1.2, 0.085); },
+    shutter() { const r = rig; if (!r || !s.on) return; clicked = performance.now(); r.tune.gain.setTargetAtTime(0.85, r.ctx.currentTime, 0.004); const loud = { ...r, out: r.tune }; knock(loud, 0.16, 1500, 0.03); puff(loud, 0.25, 3200, 2400, 1500, 0.05, 1.2); knock(loud, 0.12, 1050, 0.05, 0.085); puff(loud, 0.18, 2200, 1500, 900, 0.07, 1.2, 0.085); },
     pause(q, tune = !q) {
-      quiet = q; rig?.music.hush(!tune || !s.on);
+      quiet = q; const plays = tune && s.on && s.music;
+      rig?.music.hush(!plays);
       if (!rig) return;
-      rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); rig.tune.gain.setTargetAtTime(tune && s.on ? 0.85 : 0, rig.ctx.currentTime, 0.06);
+      rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); rig.tune.gain.setTargetAtTime(plays || tune && s.on && performance.now() - clicked < 400 ? 0.85 : 0, rig.ctx.currentTime, 0.06);
     },
   };
   return s;
