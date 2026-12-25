@@ -259,7 +259,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
           s.cast = clock; light.copy(L);
           caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
           cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange.count, site, L, origin);
-          cast.uniforms.uDune.value = duneShade(site.x, site.z, L);
+          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L); // (there are no dunes by the sea, and its own rock is in the picture of the shadows)
         } else cast.follow(site, origin);
       } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
       else cast.follow(nearest.site, origin); // too far for new ones, but the scene's zero point moves on

@@ -350,17 +350,17 @@ void main() {
     vec4 T = texture(uSkins, vec3(q / 9.0 + 0.37, ${STONE}.0)), t = vec4(0.5, 0.5, 0.74, 0.5); float close = 1.0 - smoothstep(110.0, 340.0, dist);
     if (close > 0.0 && uLevel > 0) t = mix(t, texture(uSkins, vec3(q / 1.9, ${GRAIN}.0)), close);
     float loose = (T.a - 0.5) * 1.3 + (t.a - 0.5) * 0.7, y = (vOn.y + 0.05 * (T.x - 0.5)) / 0.47, row = floor(y), x = vOn.x / 1.12 + fract(sin(row * 12.99) * 437.5), id = floor(x), each = fract(sin(dot(vec2(id, row), vec2(12.98, 78.23))) * 437.5);
-    float joint = max(line((abs(fract(x) - 0.5) - 0.5) * 1.12, 0.016), line((abs(y - row - 0.5) - 0.5) * 0.47, 0.016)) * (1.0 - smoothstep(70.0, 260.0, dist));
+    float joint = max(line((abs(fract(x) - 0.5) - 0.5) * 1.12, 0.016), line((abs(y - row - 0.5) - 0.5) * 0.47, 0.016)) * (1.0 - smoothstep(70.0, 260.0, dist)) * smoothstep(0.22, 0.62, T.a + 0.5 * (t.a - 0.5));
     float lime = smoothstep(-0.30, 0.16, vOn.w - 0.52 + loose * 0.95), run = smoothstep(0.46, 0.74, texture(uSkins, vec3(vOn.x / 6.5, vOn.y / 62.0, ${RUST}.0)).a + 0.10 * (T.a - 0.5));
     colour = mix(vec3(0.335, 0.302, 0.252), vec3(0.690, 0.648, 0.565), clamp(0.52 + loose * 0.75 + (each - 0.5) * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)), 0.0, 1.0)) * (1.0 - 0.55 * joint);
-    vec3 coat = vec3(0.835, 0.812, 0.765) * (0.95 + 0.22 * loose); if (vStuff.y > 0) coat = mix(coat, DYES[vStuff.y] * 1.7, 0.30);
+    vec3 coat = vec3(0.745, 0.722, 0.675) * (0.95 + 0.26 * loose); if (vStuff.y > 0) coat = mix(coat, DYES[vStuff.y] * 1.7, 0.30);
     // (Under so many coats one hardly sees the single stones any more, only that the wall was never even.)
     float lumps = close * (texture(uSkins, vec3(q / 4.7 + 0.61, ${STONE}.0)).a - 0.5);
-    colour = mix(colour, coat * (1.0 - 0.045 * joint + 0.16 * lumps), lime * 0.94);
+    colour = mix(colour, coat * (1.0 - 0.05 * joint + 0.20 * lumps), lime * 0.94);
     // Rain has drawn grey and rust down from whatever is above, and at the foot it stays damp and green.
     colour *= mix(vec3(1.0), vec3(0.66, 0.585, 0.485), run * (0.16 + 0.84 * vOn.z)); colour = mix(colour, vec3(0.170, 0.176, 0.118), smoothstep(0.30, 1.0, vOn.z + loose * 0.75) * 0.55);
     N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * mix(1.3, 0.75, lime) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * mix(1.1, 0.6, lime));
-    open *= mix(1.0, clamp(T.b * 1.35, 0.0, 1.0) * clamp(t.b * 1.35, 0.0, 1.0), 0.6) * (1.0 - 0.3 * joint);
+    open *= mix(1.0, clamp(T.b * 1.35, 0.0, 1.0) * clamp(t.b * 1.35, 0.0, 1.0), 0.6) * (1.0 - 0.26 * joint * (1.0 - 0.9 * lime));
   } else if (stuff == ${K.IRON} || stuff == ${K.TURN}) {
     vec4 g = texture(uSkins, vec3(q / 3.7 + vDice, ${RUST}.0));
     colour = mix(vec3(0.042, 0.042, 0.046), vec3(0.150, 0.110, 0.085), smoothstep(0.30, 0.90, g.a));
