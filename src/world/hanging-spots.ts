@@ -73,7 +73,7 @@ function* tried(x0: number, z0: number, nx: number, nz: number): Generator<undef
     let least = Infinity;
     for (let q = -4; q <= 4; q++) {
       const turn = q * 0.11, c = Math.cos(turn) * way, s = Math.sin(turn); let tight = 0;
-      for (const far of [70, 130, 200, 280, 370, 470]) { if (!wallNear(x - nz * c * far - nx * s * far, top + 9 + far * 0.03, z + nx * c * far - nz * s * far, near)) { tight += 40; continue; } tight += Math.max(0, (far > 300 ? 34 : 46) - near.d) * (far > 300 ? 0.5 : 1); }
+      for (const far of [70, 130, 200, 280, 370, 470]) { if (!wallNear(x - nz * c * far - nx * s * far, top + 9 + far * 0.03, z + nx * c * far - nz * s * far, near, true)) { tight += 40; continue; } tight += Math.max(0, (far > 300 ? 34 : 46) - near.d) * (far > 300 ? 0.5 : 1); }
       least = Math.min(least, tight + Math.abs(turn) * 14);
     }
     bent += least; yield;

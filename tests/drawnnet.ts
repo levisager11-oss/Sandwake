@@ -1,7 +1,7 @@
 // The walls of the canyon and of the coast as the net draws them, worked out on the processor: the ground pass (`other` in src/render/ground.ts) and the vertex stage (src/render/sand.ts) once more, with the triangles between.
 // (Whoever changes one of the two changes it here as well. Which squares a ring draws is not copied: it is taken from the shader's own text, see `movedOf`. Left out are the falls, the bays, the stacks and the benches on the plateau.)
 import { BEHIND, BEHIND_FAR, BEYOND, FAR_APART, REACH, ROOM, SPAN, STRIP } from "../src/render/onto";
-import { BED, browAt, cutAt, depthOf, FALL, FLOOR, footAt, GORGES, ledges, rimAt, SEA, seaward, SHELF, UNDERCLIFF } from "../src/world/lands";
+import { BED, browAt, cutAt, depthOf, FALL, FLOOR, footAt, GORGES, ledges, ofWide, rimAt, SEA, seaward, SHELF, throughBoth, UNDERCLIFF } from "../src/world/lands";
 import { noise } from "../src/world/noise";
 
 const { abs, floor, hypot, max, min } = Math, RINGS = 9, NOT = 1e9;
@@ -21,12 +21,12 @@ const IN_CANYON = [0, SHELF[0], SHELF[1], 1], NONE = [NOT, NOT, NOT, NOT];
 const inGorge = (x: number, z: number, k: 0 | 1): number => { const c = cutAt(x, z, k); return c.off < c.wide ? c.off / c.wide : 1 + (c.off - c.wide) / GORGES[k].wall; };
 function canyon(x: number, z: number): number {
   const top = rimAt(x, z), one = inGorge(x, z, 0), two = inGorge(x, z, 1), away = min(one, two), foot = footAt(x, z, 0), foot2 = footAt(x, z, 1);
-  let u = one - 1, v = two - 1, p = smooth(BED, 1, one), q = min(1, two);
-  if (gAt < 1e8) { if (gPick === 0) { u = gAt; if (u > 0) p = 1; } else if (gPick === 1) { v = gAt; if (v > 0) q = 1; } }
-  const a = FLOOR + 1.5 * p + (foot - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (foot2 - FLOOR - 14) * q ** 4, h = a + (top - a) * ledges(u, SHELF), i = b + (top - b) * ledges(v, SHELF);
-  if (gPick < 0) gPick = away > (gPoint > FAR_APART ? BEHIND_FAR : BEHIND) ? 2 : h < i - 0.01 || h < i + 0.01 && one < two ? 0 : 1;
-  gThrough = gPick === 0 ? one - 1 : gPick === 1 ? two - 1 : 0; gLines = gPick === 2 ? NONE : IN_CANYON; gThick = gPick === 2 ? 0 : GORGES[gPick].wall;
-  return min(h, i);
+  const through = throughBoth(one - 1, two - 1), wide = ofWide(one - 1, two - 1); let at = through, p = smooth(BED, 1, one), q = min(1, two);
+  if (gAt < 1e8 && gPick === 0) { at = gAt; if (at > 0) p = q = 1; }
+  const a = FLOOR + 1.5 * p + (foot - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (foot2 - FLOOR - 14) * q ** 4, low = b + (a - b) * wide;
+  if (gPick < 0) gPick = away > (gPoint > FAR_APART ? BEHIND_FAR : BEHIND) ? 2 : 0;
+  gThrough = gPick === 0 ? through : 0; gLines = gPick === 2 ? NONE : IN_CANYON; gThick = gPick === 2 ? 0 : GORGES[1].wall + (GORGES[0].wall - GORGES[1].wall) * wide;
+  return low + (top - low) * ledges(at, SHELF);
 }
 function coast(x: number, z: number): number {
   const out = seaward(x, z, depthOf("coast", x, z)), top = browAt(x, z), heap = 11 * (0.35 + noise(x / 260, z / 260, 446)) * (1 - smooth(FALL, FALL + 85, out)); gPick = 0; gThick = FALL; gThrough = out / FALL;
