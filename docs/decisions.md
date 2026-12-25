@@ -285,3 +285,6 @@ changed with a word.
 - **Where the shore is, is told for each place and not read off the net**, for the same reason as the walls.
 - **Water at one's chest** brings one back to the aircraft without what one held; nobody drowns. An aircraft that is left standing floats up and loses a little of its hull until somebody flies it away. Coming down in deep water is the end.
 - **Everything one hears of it is made while it plays** (surf, running water, gulls, the bell): no new files.
+- **The water of a bay is finished like a land**: built 24 km away or beside the title, drawn for the first time in a quiet moment, or 9 km before it is needed, and never in the same picture as a land.
+- **The village has fourteen gulls of its own**, though a colony lives near every bay: they sit in the lanes at low water, and when they go up the sea is on its way.
+- **The cracks in a bay's wall run along its bend.** The layers run on round every corner as they are, but the painted stone is laid out along x or z, and on a wall that bends for so long that left a strip of slanted cracks between two seams.
