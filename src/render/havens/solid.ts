@@ -416,10 +416,10 @@ void main() {
     float tone = clamp(0.5 + (T.a - 0.5) * 1.1 + (W.a - 0.5) * 0.8 + (t.a - 0.5) * 0.5, 0.0, 1.0);
     if (kind == ${K.YOUNG}) {
       // Its skin was pushed together while it still ran below: ropes across the way it went, bent like a bow.
-      vec4 B = texture(uSkins, vec3(q / 61.0 + vDice, ${STONE}.0)); float bow = (q.y + 0.35 * q.x * (B.x - 0.5)) * (3.6 + 2.4 * B.a) + 13.0 * (B.a - 0.5) + 6.0 * (T.a - 0.5) + 1.8 * sin(q.x * 0.55 + vDice * 6.0 + 5.0 * B.y), some = smoothstep(0.40, 0.56, 0.45 * T.a + 0.35 * B.y + 0.2 * W.a) * (0.5 + T.x) * (1.0 - smoothstep(0.7, 2.2, fwidth(bow)));
-      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.62 * some - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.35 * close); tone = clamp(tone + 0.22 * sin(bow) * some, 0.0, 1.0); W.b = 0.7;
+      vec4 B = texture(uSkins, vec3(q / 61.0 + vDice, ${STONE}.0)); float bow = (q.y + 0.35 * q.x * (B.x - 0.5)) * (3.6 + 2.4 * B.a) + 13.0 * (B.a - 0.5) + 6.0 * (T.a - 0.5) + 1.8 * sin(q.x * 0.55 + vDice * 6.0 + 5.0 * B.y), some = smoothstep(0.34, 0.52, 0.45 * T.a + 0.35 * B.y + 0.2 * W.a) * (0.55 + T.x) * (1.0 - smoothstep(0.7, 2.2, fwidth(bow)));
+      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.78 * some - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.22 * close); tone = clamp(tone + 0.30 * sin(bow) * some, 0.0, 1.0); W.b = 0.7; t.b = 0.74 + (t.b - 0.74) * 0.25; open *= 1.0 - 0.35 * some * (0.5 - 0.5 * sin(bow));
     }
-    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.007, 0.007, 0.0085), vec3(0.024, 0.0235, 0.026), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
+    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.005, 0.005, 0.0062), vec3(0.0185, 0.0182, 0.0205), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
     if (kind == ${K.OLD}) colour = mix(colour, vec3(0.064, 0.044, 0.033), 0.55 * smoothstep(0.60, 0.84, W.a + 0.3 * (T.a - 0.5)));
     float cracks = clamp(W.b * 1.3, 0.0, 1.0) * clamp(T.b * 1.35, 0.0, 1.0); colour *= mix(0.45, 1.0, cracks) * mix(0.6, 1.0, clamp(t.b * 1.35, 0.0, 1.0)); open *= mix(0.6, 1.0, cracks);
     shine = kind == ${K.YOUNG} ? 0.035 : kind == ${K.OLD} ? 0.05 : kind == ${K.ORE} ? 0.01 : 0.05;
