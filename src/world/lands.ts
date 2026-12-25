@@ -143,19 +143,31 @@ function cone(h: number, r: number, reach: number, top: number, hole: number): n
 }
 
 /** Floor of the canyon, and how thick its walls are from the floor up to the rim (m). */
-export const FLOOR = 22;
-const WALL = 58;
+export const FLOOR = 22, WALL = 58;
+/** The two kinds of gorge, wide ones and narrow ones: how far apart they lie, the noise they follow, half the width of their floor and how much that changes (m), and how much higher than the first the floor of the second lies. */
+export const GORGES = [{ size: 6800, seed: 432, x: 0, z: 0, half: 92, more: 38, up: 0 }, { size: 2900, seed: 436, x: 900, z: -400, half: 36, more: 12, up: 14 }] as const;
 /** How far a place lies from the middle of the nearest gorge of one kind, in half widths and walls: 0 to 1 on the floor, 1 to 2 up the wall, more on the plateau. */
-function gorge(x: number, z: number, size: number, seed: number, half: number, more: number): number {
-  const n = sloped(x / size, z / size, seed), off = Math.abs(n) * size / (Math.sqrt(du * du + dv * dv) + 0.25);
-  const wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1);
+function gorge(x: number, z: number, k: 0 | 1): number {
+  const { off, wide } = cutAt(x, z, k);
   return off < wide ? off / wide : 1 + (off - wide) / WALL;
 }
+/** A gorge as it is cut: how far off its middle a place lies and half the width of its floor there (m); how many real metres one of these is; the way across it, away from the middle; and on which side of that one is, 1 or -1. */
+export interface Cut { off: number; wide: number; real: number; ax: number; az: number; side: number }
+const cut: Cut = { off: 0, wide: 0, real: 1, ax: 0, az: 0, side: 1 };
+/** The answer is overwritten by the next question. */
+export function cutAt(x0: number, z0: number, k: 0 | 1): Cut {
+  const { size, seed, half, more } = GORGES[k], x = x0 + GORGES[k].x, z = z0 + GORGES[k].z;
+  const n = sloped(x / size, z / size, seed), g = Math.sqrt(du * du + dv * dv), s = n < 0 ? -1 : 1;
+  cut.off = Math.abs(n) * size / (g + 0.25); cut.real = (g + 0.25) / Math.max(g, 0.05); cut.ax = s * du / Math.max(g, 1e-6); cut.az = s * dv / Math.max(g, 1e-6); cut.side = s;
+  cut.wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1);
+  return cut;
+}
 /** How high a wall is at a share of its thickness: steep, with ledges where harder rock lies. */
-const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * Math.sin(u * 6 * Math.PI) * (1 - u * u);
+export const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * Math.sin(u * 6 * Math.PI) * (1 - u * u);
+/** How high the plateau lies. */
+export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
 function canyon(x: number, z: number): number {
-  const top = 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
-  const main = gorge(x, z, 6800, 432, 92, 38), side = gorge(x + 900, z - 400, 2900, 436, 36, 12);
+  const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
   // The floor rises a little towards the walls, and side gorges end a few metres higher.
   const a = FLOOR + 5 * Math.min(1, main) ** 4, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
   return Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1));
