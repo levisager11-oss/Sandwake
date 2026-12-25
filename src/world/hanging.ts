@@ -101,6 +101,9 @@ export class Hanger {
     return this.full.every((o) => b.x0 > o.x1 + room || b.x1 < o.x0 - room || b.y0 > o.y1 || b.y1 < o.y0 || b.z0 > o.z1 + room || b.z1 < o.z0 - room);
   }
 
+  /** Whether there is rock behind something on a wall. (Across the gorge another one may open, and what was measured ends there.) */
+  private backed(h: { x: number; z: number; turn: number }, hx: number, y: number): boolean { return [-0.9, 0, 0.9].every((a) => this.lie.ground(outX(h, a * hx, -1.2), outZ(h, a * hx, -1.2)) > y - 0.6); }
+
   // --- On beams ----------------------------------------------------------------------------------------------------
   /** Beams out of the rock under something of half the width `hx`, whose front stands so far out of the wall at its height, and a strut under each. */
   private hold(side: Side, x: number, z: number, turn: number, y: number, hx: number, front: number, r = 0.15, least = 1.6): void {
@@ -114,7 +117,7 @@ export class Hanger {
   /** A deck on the wall at a height, so deep in front of the rock. -1: there is no room for it. `up`: what is to stand on it needs so much. */
   ledge(side: Side, x: number, y: number, hx: number, deep: number, o: { up?: number; rail?: boolean; must?: boolean; dip?: number } = {}): number {
     const h = holdOf(this.lie, side, x, y, Math.max(3, hx * 0.8)), back = 1.3, hz = (deep + back) / 2, p = { x: h.x, z: h.z, turn: h.turn }, cx = outX(p, 0, (deep - back) / 2), cz = outZ(p, 0, (deep - back) / 2);
-    const box = this.boxOf({ x: cx, z: cz, turn: h.turn }, hx, hz, y - 1.6, y + (o.up ?? 2.6)); if (!o.must && !this.free(box)) return -1;
+    const box = this.boxOf({ x: cx, z: cz, turn: h.turn }, hx, hz, y - 1.6, y + (o.up ?? 2.6)); if (!o.must && !(this.free(box) && this.backed(h, hx, y))) return -1;
     this.full.push(box);
     const n = this.v.decks.push({ side, kind: "beams", low: y - 0.5, x: cx, z: cz, y, hx, hz, turn: h.turn, sx: 0, sz: 0, cross: hx > hz, gone: 0, rail: o.rail ?? true, gates: [], first: 0, last: 0 }) - 1;
     this.hold(side, h.x, h.z, h.turn, y, hx, deep);
@@ -133,7 +136,7 @@ export class Hanger {
   /** A house with beams of its own under it, right on the wall. Null: no room. */
   perch(side: Side, x: number, y: number, hx: number, deep: number, o: Partial<Home> & { floors: number }): Home | null {
     const h = holdOf(this.lie, side, x, y, hx), back = 1.6 + (o.back ? 2 : 0), hz = (deep + back) / 2, cx = outX(h, 0, (deep - back) / 2), cz = outZ(h, 0, (deep - back) / 2), high = o.high ?? this.between(2.45, 2.8), box = this.boxOf({ x: cx, z: cz, turn: h.turn }, hx + 0.2, hz + 0.6, y - 1.4, y + o.floors * high + 2.4);
-    if (!this.free(box)) return null;
+    if (!this.free(box) || !this.backed(h, hx, y)) return null;
     this.full.push(box); this.hold(side, h.x, h.z, h.turn, y, hx, deep, 0.17, 3.6);
     return this.put({ side, x: cx, z: cz, y, hx, hz, turn: h.turn, high, deck: -1, ...o });
   }

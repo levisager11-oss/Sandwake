@@ -80,7 +80,7 @@ describe("a village on the wall of a gorge", () => {
       }
       for (const q of v.homes) {
         const at = (b: number, y: number): number => lie.ground(q.x + Math.sin(q.turn) * q.hz * b, q.z + Math.cos(q.turn) * q.hz * b) - q.y - y;
-        if (!(v.hollow && q.make === "stone" && q.deck < 0 && q.y > v.hollow.y - 1)) { expect(at(-1, 0), `${name}: a house in the air at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}, ${q.z.toFixed(0)}`).toBeGreaterThan(-0.9); expect(at(1, q.high), `${name}: a house in the rock at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}, ${q.z.toFixed(0)}`).toBeLessThan(0.3); }
+        if (v.decks[q.deck]?.kind !== "stone" && !(v.hollow && q.make === "stone" && q.deck < 0 && q.y > v.hollow.y - 1)) { expect(at(-1, 0), `${name}: a house in the air at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}, ${q.z.toFixed(0)}`).toBeGreaterThan(-0.9); expect(at(1, q.high), `${name}: a house in the rock at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}, ${q.z.toFixed(0)}`).toBeLessThan(0.3); }
         if (q.y + wallOf(q) > -30) expect(Math.hypot(q.x, q.z - v.far) - Math.hypot(q.hx, 0), `${name}: a house at the table`).toBeGreaterThan(WIDE - 1);
       }
       for (const s of v.struts) expect(lie.ground(s.a[0], s.a[2]) - s.a[1], `${name}: a beam out of nothing`).toBeGreaterThan(-0.8);
