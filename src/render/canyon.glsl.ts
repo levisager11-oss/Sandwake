@@ -151,7 +151,7 @@ void main() {
     vec3 falls_ = uSunLight * sunny * uLamp.y + open * 0.5 * s.sky + thrown;
     vec3 below = mix(mix(vec3(0.046, 0.138, 0.104), vec3(0.098, 0.200, 0.122), clamp(silt.y * 1.7 - 0.35, 0.0, 1.0)), mix(vec3(0.185, 0.130, 0.078), vec3(0.265, 0.185, 0.115), small.y), 0.62 * shoal) * falls_;
     // (White only on the crests of what is rough, in shreds.)
-    float white = race * smoothstep(0.585, 0.74, 0.42 * w1.z + 0.58 * mix(0.5, w2.y, 0.35 + 0.65 * fine)) * (0.45 + 0.55 * smoothstep(0.42, 0.58, w2.x));
+    float white = race * smoothstep(0.560, 0.80, 0.42 * w1.z + 0.58 * mix(0.5, w2.y, 0.35 + 0.65 * fine) + 0.35 * (small.x - 0.5)) * (0.45 + 0.55 * smoothstep(0.42, 0.58, w2.x)) * 0.75;
     f *= 1.0 - 0.8 * white; below = mix(below, vec3(0.70, 0.72, 0.70) * falls_, 0.85 * white);
     colour = mix(colour, mix(below, seen, f), river);
   }
