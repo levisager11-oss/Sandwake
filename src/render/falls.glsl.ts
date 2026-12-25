@@ -32,13 +32,14 @@ float falls(float h, float top, vec2 w) {
     if (dot(d, d) < ${f(FAR * FAR)}) p = vec2(dot(d, at.zw) * uFallSide[k], at.z * d.y - at.w * d.x);
   }
   if (p.y > 9e3) return h;
-  float ax = abs(p.x), x = p.x, z = p.y;
-  if (ax < ${f(ENDS)} && z < 90.0) {
+  // (Where the points lie far apart the steep wall stands a little farther out, or its edge would be cut off between two of them.)
+  float ax = abs(p.x), x = p.x, z = p.y, out_ = 1.6 * max(0.0, uPoint - 1.0);
+  if (ax < ${f(ENDS)} && z < 90.0 && z > -116.0) {
     float s = z - ${f(FACE)} + 10.0 * smoothstep(8.0, 40.0, ax) + smoothstep(17.0, 34.0, ax) * (4.2 * noise(w / 27.0, 491u) + 1.5 * noise(w / 9.3, 492u));
     float low = ${f(FLOOR + LEDGE)} + 0.4 * noise(w / 17.0, 493u) + 4.5 * smoothstep(-15.0, 1.0, s) * smoothstep(17.0, 33.0, ax) - 0.7 * (1.0 - smoothstep(15.0, 20.0, ax)) * smoothstep(-19.0, -16.0, z);
     low = min(min(low, h), ${f(FLOOR)} + 0.40 * max(0.0, poolFar(p)));
     if (z < ${f(POOL.z)} && z > -114.0) low = min(low, ${f(FLOOR)} + 0.42 * max(0.0, abs(x + 5.5 * sin((z - ${f(POOL.z)}) / 17.0) * (1.0 - smoothstep(-50.0, -24.0, z))) - 2.4 - 0.7 * sin(z / 5.3)));
-    h += (low + (top - low) * ledges(s / (5.0 + 9.0 * smoothstep(16.0, 42.0, ax))) - h) * (1.0 - smoothstep(${f(STEEP)}, ${f(ENDS)}, ax));
+    h += (low + (top - low) * ledges((s + out_) / (5.0 + 9.0 * smoothstep(16.0, 42.0, ax))) - h) * (1.0 - smoothstep(${f(STEEP)}, ${f(ENDS)}, ax)) * smoothstep(-116.0, -98.0, z);
   }
   if (z > ${f(FACE)} && z < ${f(BROOK + 20)}) {
     float brook = 9.0 * sin((z + 6.0) / 41.0) * smoothstep(-6.0, 60.0, z) + 3.2 * sin((z + 6.0) / 13.7) * smoothstep(0.0, 40.0, z);
@@ -64,6 +65,6 @@ float grows(vec3 q, float tuft, float tongue) {
   float side = abs(q.x), near = smoothstep(88.0, 26.0, side), foot = smoothstep(34.0, 4.0, q.y + 0.35 * side) * smoothstep(58.0, 22.0, length(vec2(q.x, q.z + 16.0)));
   vec3 off = vec3(50.0, 116.0, 178.0) - q.y + (tongue - 0.5) * 17.0; vec3 hang = smoothstep(vec3(-2.0), vec3(1.5), off) * smoothstep(vec3(15.0 + 16.0 * tongue), vec3(2.0), off);
   float rim = smoothstep(-26.0, -6.0, q.y - 214.0 + (tongue - 0.5) * 34.0) * near;
-  return clamp((max(foot * mix(1.02, 0.62 + 0.55 * (tongue - 0.4), smoothstep(2.0, 6.0, q.y)), max(max(hang.x, hang.y), max(hang.z, rim)) * near * 1.05) - 0.62 + (tuft - 0.5) * 2.3 + (tongue - 0.5) * 0.7) * 3.2, 0.0, 1.0);
+  return clamp((max(foot * mix(1.02, 0.62 + 0.55 * (tongue - 0.4), smoothstep(2.0, 6.0, q.y)), max(max(hang.x, hang.y), max(hang.z, rim)) * near * 1.05) - 0.62 + (tuft - 0.5) * 2.3 + (tongue - 0.5) * 0.7) * 1.9, 0.0, 1.0);
 }
 `;

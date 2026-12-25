@@ -171,7 +171,7 @@ void rock(vec3 at, vec3 V, float dist, float bed, float deep, float above, bool 
     vec2 u = vec2(dot(vec4(at, 1.0), uWallX), dot(vec4(at, 1.0), uWallY));
     if (u.x > 0.0 && u.x < 1.0 && u.y > 0.0 && u.y < 1.0) {
       vec3 drawn = texture(uDrawn, u).rgb; float worn = (grain.a - 0.492) * 0.9 + (fine.a - 0.492) * 0.8 + (face.a - 0.485) * 1.3 + (crack - 0.85) * 0.5;
-      vec3 there = smoothstep(vec3(0.24), vec3(0.50), drawn + worn * 0.42) * (0.62 + 0.3 * clamp(worn * 1.4 + 0.5, 0.0, 1.0));
+      vec3 there = smoothstep(vec3(0.24), vec3(0.50), drawn * (red ? 1.35 : 1.0) + worn * 0.42) * (0.62 + 0.3 * clamp(worn * 1.4 + 0.5, 0.0, 1.0));
       stone = mix(stone, vec3(0.315, 0.090, 0.040), there.r); stone = mix(stone, vec3(0.030, 0.025, 0.022), there.g); stone = mix(stone, vec3(0.66, 0.60, 0.50), there.b);
     }
   }

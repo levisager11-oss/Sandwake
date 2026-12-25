@@ -893,6 +893,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.haven = calm ? null : course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
     { const v = vents.nearest, u = v ? breathOf(v.vent, seen.t) : 0, dx = v ? v.vent.x - seen.x : 0, dz = v ? v.vent.z - seen.z : 0; around.vent = v && v.far < 2600 ? { far: v.far, side: (dx * cs + dz * ss) / Math.max(40, v.far), swells: swells(u), blows: blows(u) } : null; }
+    around.falls = null;
+    for (const p of places.near) if (p.kind === "falls") { const w = afoot?.walker ?? seen, dx = p.x - w.x, dz = p.z - w.z, far = Math.hypot(dx, dz, Math.max(0, w.y - p.under!(p.x, p.z) - 120)); if (far < 1500) { const yaw = afoot?.walker.yaw ?? seen.heading; around.falls = { far: Math.max(0, far - 20), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; } break; }
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {

@@ -18,7 +18,7 @@ void main() {
   if (uFallHere.w > 0.0) {
     q = byFall(vPos); byWall = smoothstep(100.0, 82.0, abs(q.x)) * step(-60.0, q.z) * step(q.z, 14.0);
     // Before the mouth of its cave stands other rock (places/falls.ts).
-    if (uFallWay.w > 0.5 && abs(q.x) < 14.5 && q.y < 7.0 && q.z > -15.2 && q.z < 6.0) discard;
+    if (uFallWay.w > 0.5 && abs(q.x) < 18.0 && q.y < 7.0 && q.z > -15.8 && q.z < 6.0) discard;
   }
   vec3 V = toEye / dist;
   vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;

@@ -220,10 +220,9 @@ void main() {
   } else if (salted) {
     crust = 1.0; dusty = 0.0;
   } else if (leafy) {
-    // A leaf (vOn: along it, across it, both in shares; worn: a frond with small leaves on both sides, a blade, or a lobed one). The light shines through.
+    // A leaf (vOn: along it, across it, both in shares; worn: a frond with small leaves on both sides, or a blade). The light shines through.
     float t = vOn.x, side = abs(vOn.y), way = t * 15.0 - side * 1.3, gap = abs(fract(way) - 0.5) * 2.0, far_ = smoothstep(5.0, 16.0, dist);
     if (worn < 0.25 && side > 0.07 && gap > mix(0.84, 0.10, side * side) + far_) discard;
-    if (worn > 0.75 && side > 0.62 + 0.38 * abs(sin(t * 17.0 + vOn.y * 1.4)) + far_ * 0.4) discard;
     float dry = smoothstep(0.62, 1.0, age + (coarse.a - 0.44) * 0.6 + 0.25 * smoothstep(0.7, 1.0, t));
     colour = mix(mix(vec3(0.046, 0.058, 0.022), vec3(0.134, 0.146, 0.056), clamp(0.25 + 0.55 * t + (fine.a - 0.5) * 0.8 + 0.35 * age, 0.0, 1.0)), vec3(0.215, 0.150, 0.070), dry * 0.85);
     colour *= worn < 0.25 ? mix(0.72, 1.0, smoothstep(0.0, 0.35, side)) : 1.0; bump = vec2(0.0); back = 0.62; shine = 0.10; gloss = 0.55; dusty = 0.0;

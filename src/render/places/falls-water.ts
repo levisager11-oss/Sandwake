@@ -38,7 +38,8 @@ vec3 place(vec3 p) { p.x *= uFallWay.z; return uFallHere.xyz + vec3(uFallWay.x *
 vec3 blown(vec3 p, float s, float T) {
   float share = s / uFallForm.x, t = uTime - T, gust = 0.55 + 0.45 * sin(t * 0.33) * sin(t * 0.13 + 1.0), loose = share * share;
   p.x += uFallForm.z * loose * (0.35 + gust) + (0.9 * sin(t * 0.81) + 0.5 * sin(t * 1.7 + 2.0)) * share;
-  p.z += uFallForm.w * loose * (0.35 + gust) - 2.9 * (1.0 - exp(-0.55 * T));
+  // (Never as far back as the ledge.)
+  p.z += min(uFallForm.w * loose * (0.35 + gust), 0.4) - 2.9 * (1.0 - exp(-0.55 * T));
   return p;
 }
 void main() {
@@ -47,9 +48,9 @@ void main() {
   if (vKind == ${CURTAIN}) {
     // A band that always turns its broad side to whoever looks. (aAt: where it leaves the rock; aOn: across, metres fallen, seconds, layer; aHow: half its width up there, and how much wider it is at the foot.)
     vec3 mid = place(blown(vec3(aAt.x, uFallForm.x - aOn.y, aAt.z), aOn.y, aOn.z)); vec2 to = uEye.xz - mid.xz; float far = length(vec3(to, uEye.y - mid.y)); to /= max(length(to), 1e-3);
-    float share = aOn.y / uFallForm.x, broad = abs(dot(to, vec2(-uFallWay.y, uFallWay.x))), half_ = (aHow.x + aHow.y * share) * mix(0.62, 1.0, broad);
+    float share = aOn.y / uFallForm.x, broad = abs(dot(to, vec2(-uFallWay.y, uFallWay.x))), half_ = aHow.x + aHow.y * share; half_ = length(vec2(half_ * broad, min(0.6 + 0.28 * half_, 2.6) * sqrt(max(0.0, 1.0 - broad * broad))));
     vPos = mid + vec3(-to.y, 0.0, to.x) * aOn.x * max(half_, far * 0.0011) + vec3(to.x, 0.0, to.y) * (aOn.w - 1.0) * 0.7;
-    vHow.x = half_; vHow.y = share; pull = 0.3 + 0.022 * far;
+    vHow.x = half_; vHow.y = share; pull = 0.3 + 0.036 * far;
   } else if (vKind == ${BROOKS}) { vPos = place(aAt); pull = 0.4 + 0.010 * distance(vPos, uEye); }
   else if (vKind == ${POOLS}) { vPos = place(aAt); pull = 0.10 + 0.006 * distance(vPos, uEye); }
   else if (vKind == ${THREAD}) {
@@ -92,16 +93,16 @@ void main() {
   if (vKind == ${CURTAIN}) {
     // Threads that run down, and the plumes into which it breaks: both go as fast as the water does (vOn.z: seconds since the edge).
     float u = vOn.x, q = vOn.z - uTime, layer = vOn.w, share = vHow.y, w = u * vHow.x;
-    float thread = texture(uSkins, vec3(q * 0.42 + layer * 0.31, w * 0.115 + layer * 0.37, ${TIMBER}.0)).a, plume = texture(uSkins, vec3(w * 0.050 + layer * 0.43, q * 0.36 + 0.10 * abs(u), ${RUST}.0)).a, fine = texture(uSkins, vec3(w * 0.23 + 0.3 * layer, q * 1.35, ${GRAIN}.0)).a;
+    float thread = texture(uSkins, vec3(q * 0.42 + layer * 0.31, w * 0.115 + layer * 0.37, ${TIMBER}.0)).a, plume = texture(uSkins, vec3(w * 0.050 + layer * 0.43, q * 0.36 + 0.10 * abs(u), ${RUST}.0)).a, fine = texture(uSkins, vec3(q * 0.9 + 0.2 * layer, w * 0.41 + 0.3 * layer, ${TIMBER}.0)).a;
     float close = smoothstep(260.0, 60.0, dist), body = mix(0.98, 0.34, smoothstep(0.02, 0.75, share)) - 0.16 * layer - 0.16 * close * share, edge = 1.0 - u * u;
-    float dense = body + (thread - 0.50) * (1.5 + 1.1 * close) + (plume - 0.44) * (1.2 + 3.2 * share) + (fine - 0.5) * 0.9 * close;
-    a = mix(clamp(dense, 0.0, 1.0), smoothstep(0.16, 0.92, dense), smoothstep(90.0, 25.0, dist)) * smoothstep(0.0, 0.55 + 0.25 * layer, edge) * (0.92 - 0.27 * layer) * smoothstep(1.02, 0.93, share);
+    float dense = body + (thread - 0.50) * (1.5 + 1.1 * close) + (plume - 0.44) * (1.2 + (3.2 - 1.3 * close) * share) + (fine - 0.5) * 1.3 * close;
+    a = mix(clamp(dense, 0.0, 1.0), smoothstep(0.02, 1.0, dense), smoothstep(90.0, 25.0, dist)) * smoothstep(0.0, 0.55 + 0.25 * layer, edge) * (0.92 - 0.27 * layer) * smoothstep(1.02, 0.93, share);
     a *= smoothstep(0.5, 2.5, dist);
     light = misty(vPos, V, 0.8) * mix(vec3(0.80, 0.93, 0.95), vec3(1.0), smoothstep(0.15, 0.9, dense)) * (0.74 + 0.42 * clamp(dense, 0.0, 1.0));
   } else if (vKind == ${SPRAY}) {
     float r = dot(vOn.xy, vOn.xy); vec2 u = vOn.xy * 0.21 + vec2(vHow.y * 5.0, vHow.z * 3.0 - uTime * 0.01);
     float murk = texture(uSkins, vec3(u, ${RUST}.0)).a * 0.65 + texture(uSkins, vec3(u * 2.1 + 0.3, ${GRAIN}.0)).a * 0.35;
-    a = clamp(vHow.x * smoothstep(1.0, 0.05, r + (0.50 - murk) * 1.5) * 0.46, 0.0, 1.0) * smoothstep(0.0, 1.6, vPos.y - uFallHere.y - uFallForm.y);
+    a = clamp(vHow.x * smoothstep(1.0, 0.05, r + (0.50 - murk) * 1.5) * 0.46, 0.0, 1.0) * smoothstep(0.0, 1.8, vPos.y - uFallHere.y - mix(uFallForm.y, 0.0, smoothstep(-18.0, -15.5, uFallWay.x * (vPos.z - uFallHere.z) - uFallWay.y * (vPos.x - uFallHere.x))));
     light = misty(vPos, V, 0.0) * (0.92 + 0.16 * dot(vNormal, uLamp));
   } else if (vKind == ${BROOKS} || vKind == ${POOLS}) {
     // vOn: across (or how far out, 0 to 1), metres along it (or round it), how calm it is; the brook runs, the pool goes in rings.

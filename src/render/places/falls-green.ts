@@ -12,8 +12,8 @@ import { LEAF, SAND, WHOLE, WITHIN, type Mould, type Point } from "./mould";
 
 const { abs, cos, hypot, max, min, PI, sin } = Math, TAU = PI * 2;
 type Three = readonly [number, number, number];
-/** The kinds of leaves the shader knows, as `worn` tells them: a frond with its small leaves on both sides, a blade, and a lobed one. */
-const FROND = 0, BLADE = 0.5, LOBED = 1;
+/** The kinds of leaves the shader knows, as `worn` tells them: a frond with its small leaves on both sides, and a blade. */
+const FROND = 0, BLADE = 0.5;
 
 /** A leaf that leaves its root along `way` (sideways) as steeply as `rise` tells and bends over: `long`, half as wide as `wide`, `parts` pieces. `vee`: how far its two halves are folded up. */
 function leaf(m: Mould, root: Three, way: number, rise: number, bend: number, long: number, wide: number, parts: number, kind: number, age: number, vee = 0.25, sway = 0.05): void {
@@ -38,8 +38,8 @@ export function* creepers(m: Mould, p: FallsPlace, zero: number): Generator<void
   m.sheet = LEAF;
   for (const [n, [from, many]] of ([[50, 15], [116, 14], [178, 15], [203, 12]] as const).entries()) for (let k = 0; k < many; k++) {
     const o = n * 40 + k, x = (d(o, 1) - 0.5) * 92, y = from - 1 + (d(o, 2) - 0.6) * 9; if (abs(x) < 4.5) continue;
-    const z = steepAt(fall, x, FLOOR + LEDGE + y), long = 4 + 9 * d(o, 3) ** 2;
-    for (let q = 0; q < 4; q++) leaf(m, [x + (d(o, 10 + q) - 0.5) * 4.2, y + (d(o, 20 + q) - 0.3) * 1.6 + LEDGE + FLOOR - zero, z - 0.1], -PI / 2 + (d(o, 30 + q) - 0.5) * 0.8, 0.5, 1.9, long * (0.5 + 0.5 * d(o, 24 + q)), 0.45 + 0.4 * d(o, 28 + q), 5, LOBED, 0.1 + 0.6 * d(o, 34 + q), 0.2, 0.03);
+    const z = steepAt(fall, x, FLOOR + LEDGE + y), long = 3 + 10 * d(o, 3) ** 2;
+    for (let q = 0; q < 7; q++) leaf(m, [x + (d(o, 10 + q) - 0.5) * 6.5, y + (d(o, 20 + q) - 0.3) * 2.6 + LEDGE + FLOOR - zero, z - 0.1], -PI / 2 + (d(o, 30 + q) - 0.5) * 1.3, 0.5 + 0.3 * d(o, 44 + q), 1.9 + 0.3 * d(o, 48 + q), long * (0.3 + 0.7 * d(o, 24 + q)), 0.10 + 0.16 * d(o, 28 + q), 4, BLADE, 0.1 + 0.6 * d(o, 34 + q), 0.2, 0.03);
     if (late()) yield* rest();
   }
 }
@@ -53,12 +53,12 @@ export function* green(m: Mould, p: FallsPlace, lift: number): Generator<void> {
     const many = 6 + Math.floor(d(k, 1) * 4);
     for (let q = 0; q < many; q++) {
       const way = open === null ? (q + 0.6 * d(k, 10 + q)) / many * TAU : open + (d(k, 10 + q) - 0.5) * 2.7, inner = d(k, 20 + q);
-      leaf(m, [x + cos(way) * 0.04, y + lift, z + sin(way) * 0.04], way, hangs ? 0.3 - 0.8 * inner : 0.75 + 0.55 * inner, hangs ? 1.1 : 1.35 + 0.5 * d(k, 30 + q), big * (0.7 + 0.45 * d(k, 40 + q)), big * 0.13, 6, FROND, d(k, 50 + q) ** 1.5, 0.22, 0.045 * big);
+      leaf(m, [x + cos(way) * 0.04, y + lift, z + sin(way) * 0.04], way, hangs ? 0.3 - 0.8 * inner : 0.75 + 0.55 * inner, hangs ? 1.1 : 1.35 + 0.5 * d(k, 30 + q), big * (0.7 + 0.45 * d(k, 40 + q)), big * 0.13, 5, FROND, d(k, 50 + q) ** 1.5, 0.22, 0.045 * big);
     }
   };
   // On the ledge, wherever nobody treads: along the wall, on its edge, on and beside the boulders, and round the mouth.
   let ferns = 0;
-  for (let k = 0; k < 900 && ferns < 42; k++) {
+  for (let k = 0; k < 900 && ferns < 38; k++) {
     const x = (d(k, 60) - 0.5) * 46, z = -25 + 18.5 * d(k, 61), y = p.tread(x, z), free = between(g.out, x, z);
     if (late()) yield* rest();
     if (free < -0.35 || free > 0.9 || y < -1.9 || y > 2.6 || rock(x, y + 0.25, z) < 0.03 || rock(x, y - 0.12, z) > 0.10 && offPath(x, z) < 0.4) continue;
@@ -75,7 +75,7 @@ export function* green(m: Mould, p: FallsPlace, lift: number): Generator<void> {
   // Reeds stand in the shallows, and grass farther up.
   const { fall } = p, ground = (x: number, z: number): number => bankAt(fall, ...worldOf(fall, x, z)) - FLOOR - LEDGE;
   let tufts = 0;
-  for (let k = 0; k < 1500 && tufts < 118; k++) {
+  for (let k = 0; k < 1500 && tufts < 100; k++) {
     const reed = k % 5 < 2, x = (d(k, 80) - 0.5) * (reed ? 44 : 84), z = -58 + 40 * d(k, 81);
     const far = min(poolFar(x, z), abs(x - outletAt(z)) - 2.4), y = ground(x, z);
     if (late()) yield* rest();

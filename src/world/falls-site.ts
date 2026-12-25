@@ -55,7 +55,7 @@ const behind = (wx: number, wz: number, x: number, z: number): number => z - fac
 /** The ground at a place in the world (own: x, z) where without it the canyon would be `h` high and its plateau `top`. The same on the graphics card, see render/falls.glsl.ts. */
 export function carved(h: number, top: number, wx: number, wz: number, x: number, z: number): number {
   const ax = abs(x);
-  if (ax < ENDS && z < 90) { const s = behind(wx, wz, x, z), low = before(h, wx, wz, x, z, s); h += (low + (top - low) * ledges(s / thick(ax)) - h) * smooth(ENDS, STEEP, ax); }
+  if (ax < ENDS && z < 90 && z > OUT - 2) { const s = behind(wx, wz, x, z), low = before(h, wx, wz, x, z, s); h += (low + (top - low) * ledges(s / thick(ax)) - h) * smooth(ENDS, STEEP, ax) * smooth(OUT - 2, OUT + 16, z); }
   if (z > FACE && z < BROOK + 20) h -= 2.5 * smooth(BROOK + 12, BROOK - 70, z) * smooth(5.4 + 1.2 * noise(wx / 11, wz / 11, 494), 1.7, abs(x - brookAt(z)));
   return h;
 }
