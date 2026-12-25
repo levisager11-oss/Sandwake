@@ -34,7 +34,7 @@ export function* raiseFalls(m: Mould, p: FallsPlace, zero: number, flock: (m: Mo
   yield* creepers(m, p, zero);
   m.sheet = 0; flock(m, p.seed);
   m.first = { points: m.points, corners: m.corners };
-  const near = m.corners, skin = yield* cut(cave, false, [0.95, 2.4]), first = yield* skinned(m, p, up, skin, RED);
+  const near = m.corners, skin = yield* cut(cave, false, [0.85, 2.3]), first = yield* skinned(m, p, up, skin, RED);
   yield* faces(m, first, skin.outer);
   const middle = m.corners;
   yield* need(p.layout);

@@ -4,7 +4,7 @@
 //
 // All in the space of the fall: z inwards, into the rock, x to the left of whoever looks that way; its zero lies in the middle of the cave
 // behind the water (falls-form.ts), 9 m behind the face of the wall.
-import { cutAt, depthOf, FLOOR, floorOf, ledges, RIVER, rimAt, WALL } from "./lands";
+import { canyon, cutAt, depthOf, FLOOR, RIVER, rimAt } from "./lands";
 import { noise, rand2 } from "./noise";
 
 const { abs, atan2, cos, floor, hypot, max, min, sin } = Math;
@@ -29,8 +29,12 @@ export const LEDGE = 2.4;
 export const BROOK = 235;
 /** Nothing of the ground it changes lies farther from its zero (m). */
 export const FAR = 262;
-/** The foot of the common wall lies here, and here the water from the pool has reached the river (m). */
+/** The foot of the common wall lies here in the middle, wherever that is in the world (see `find`), and here the water from the pool has reached the river (m). */
 const FOOT = -30, OUT = -114;
+/** From here on inwards the plateau is what it is without a fall (m): the common wall has reached its edge long before, however thick it is. */
+export const BEHIND = 132;
+/** How high the steep wall is at a share of its thickness: three ledges, on which something grows (places/falls-green.ts). It has nothing to do with those of the common wall. */
+const benches = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * sin(u * 6 * Math.PI) * (1 - u * u);
 
 /** Where the middle of the brook runs on the plateau, and that of the water that runs from the pool to the river. */
 export const brookAt = (z: number): number => 9 * sin((z + 6) / 41) * smooth(-6, 60, z) + 3.2 * sin((z + 6) / 13.7) * smooth(0, 40, z);
@@ -55,15 +59,13 @@ const behind = (wx: number, wz: number, x: number, z: number): number => z - fac
 /** The ground at a place in the world (own: x, z) where without it the canyon would be `h` high and its plateau `top`. The same on the graphics card, see render/falls.glsl.ts. */
 export function carved(h: number, top: number, wx: number, wz: number, x: number, z: number): number {
   const ax = abs(x);
-  if (ax < ENDS && z < 90 && z > OUT - 2) { const s = behind(wx, wz, x, z), low = before(h, wx, wz, x, z, s); h += (low + (top - low) * ledges(s / thick(ax)) - h) * smooth(ENDS, STEEP, ax) * smooth(OUT - 2, OUT + 16, z); }
+  // (Where the plateau is already there it stays as high as it is.)
+  if (ax < ENDS && z < BEHIND && z > OUT - 2) { const s = behind(wx, wz, x, z), low = before(h, wx, wz, x, z, s); h += (low + (max(top, h) - low) * benches(s / thick(ax)) - h) * smooth(ENDS, STEEP, ax) * smooth(OUT - 2, OUT + 16, z); }
   if (z > FACE && z < BROOK + 20) h -= 2.5 * smooth(BROOK + 12, BROOK - 70, z) * smooth(5.4 + 1.2 * noise(wx / 11, wz / 11, 494), 1.7, abs(x - brookAt(z)));
   return h;
 }
 /** The ground at the foot of a fall as if there were no wall: what one stands on there, also under the rock. */
-export function bankAt(f: Fall, wx: number, wz: number): number {
-  const [x, z] = ownOf(f, wx, wz), { off, wide } = cutAt(wx, wz, 0);
-  return before(floorOf(off < wide ? off / wide : 1 + (off - wide) / WALL), wx, wz, x, z, behind(wx, wz, x, z));
-}
+export function bankAt(f: Fall, wx: number, wz: number): number { const [x, z] = ownOf(f, wx, wz); return before(canyon(wx, wz), wx, wz, x, z, behind(wx, wz, x, z)); }
 
 const kept = new Map<number, Fall | null>();
 let lastA = NaN, lastB = NaN, last: Fall | null = null;
@@ -99,29 +101,30 @@ const TRIES = 70, EDGE = FAR + 12;
 /** The best place in a square: at the foot of a wall that one sees from far down the gorge, where the river runs, with room before it and unbroken rock behind it. */
 function find(a: number, b: number): Fall | null {
   if (depthOf("canyon", (a + 0.5) * FALLS, (b + 0.5) * FALLS) < -FALLS) return null;
-  let best: Fall | null = null, most = 0.5;
+  let best: Fall | null = null, most = 0.3;
   for (let k = 0; k < TRIES; k++) {
     let x = (a + rand2(a * 71 + k, b, 495)) * FALLS, z = (b + rand2(a, b * 71 + k, 496)) * FALLS, cut = cutAt(x, z, 0);
     if (cut.off > 900) continue;
-    // To the foot of the wall that is nearest.
+    // Towards the foot of the wall that is nearest.
     for (let run = 0; run < 5; run++) { const go = (cut.wide - cut.off) * min(cut.real, 3); x += cut.ax * go; z += cut.az * go; cut = cutAt(x, z, 0); }
     const { ax, az, wide } = cut;
     if (abs(cut.off - wide) > 2 || wide < 86 || cut.real > 2.4) continue;
-    const s = -ax, c = az, fx = x + ax * -FOOT, fz = z + az * -FOOT;
+    if (x < a * FALLS + EDGE - 60 || x > (a + 1) * FALLS - EDGE + 60 || z < b * FALLS + EDGE - 60 || z > (b + 1) * FALLS - EDGE + 60 || depthOf("canyon", x, z) < 3500 || noise(x / 5200, z / 5200, 439) < RIVER + 0.10) continue;
+    /** Where the wall rises from the ground, so far to the side: how far in from where one would look for it. */
+    const foot = (u: number): number => { let lo = -45, hi = 60; for (let k = 0; k < 7; k++) { const v = (lo + hi) / 2; if (canyon(x + az * u + ax * v, z - ax * u + az * v) < FLOOR + 12) lo = v; else hi = v; } return (lo + hi) / 2; };
+    const s = -ax, c = az, in_ = foot(0), fx = x + ax * (in_ - FOOT), fz = z + az * (in_ - FOOT);
     if (fx < a * FALLS + EDGE || fx > (a + 1) * FALLS - EDGE || fz < b * FALLS + EDGE || fz > (b + 1) * FALLS - EDGE) continue;
-    if (depthOf("canyon", fx, fz) < 3400 || noise(x / 5200, z / 5200, 439) < RIVER + 0.10) continue;
-    const at = (u: number, v: number): [number, number] => [fx + c * u - s * v, fz + s * u + c * v];
-    // No other gorge near by, and none across the way of the brook.
-    if (![[0, -60], [70, -20], [-70, -20], [110, 40], [-110, 40], [0, 70], [0, 130], [0, 190], [0, 250]].every(([u, v]) => { const q = cutAt(...at(u, v), 1); return q.off - q.wide > WALL * 1.25; })) continue;
-    if (![[0, 120], [0, 180], [0, 250], [90, 110], [-90, 110]].every(([u, v]) => { const q = cutAt(...at(u, v), 0); return q.off - q.wide > WALL * 1.1; })) continue;
-    // The wall runs on straight to both sides.
-    let bent = 0; for (const u of [-70, 70]) { const q = cutAt(...at(u, FOOT), 0); bent = max(bent, abs(q.off - q.wide) * q.real); }
-    if (bent > 17) continue;
+    const at = (u: number, v: number): [number, number] => [fx + c * u - s * v, fz + s * u + c * v], up = (u: number, v: number): number => canyon(...at(u, v)) - FLOOR;
+    // Before it lies level ground, to both sides the wall goes on, and behind it the plateau is whole: no other gorge there, nor across the way of the brook.
+    if (up(0, -56) > 6 || up(44, -54) > 9 || up(-44, -54) > 9 || up(76, 12) < 40 || up(-76, 12) < 40) continue;
+    if (![[0, BEHIND], [0, 165], [0, 205], [0, 250], [50, BEHIND], [-50, BEHIND], [ENDS, BEHIND], [-ENDS, BEHIND], [110, 105], [-110, 105]].every(([u, v]) => up(u, v) > rimAt(...at(u, v)) - FLOOR - 24)) continue;
+    // It does not turn away too much on either side.
+    const bent = max(abs(foot(60) - in_), abs(foot(-60) - in_)); if (bent > 27) continue;
     // From how far one sees it, and whether the sun ever does (at noon that stands in the north).
     let seen = 0;
-    for (let q = -5; q <= 5; q++) { const w = q / 5 * 1.36; let far = 60; for (; far < 3000; far += 70) { const g = cutAt(...at(sin(w) * far, FOOT + 6 - cos(w) * far), 0); if (g.off > g.wide + WALL * 0.6) break; } seen = max(seen, far * (0.45 + 0.55 * cos(w))); }
-    const worth = min(1, seen / 1500) + 0.35 * smooth(-0.3, 0.8, s * 0.139 + c * 0.990) + 0.25 * smooth(86, 112, wide) + 0.1 * rand2(k, a + b * 31, 497);
-    if (worth > most) { most = worth; best = { x: fx, z: fz, turn: atan2(s, c), c, s, side: rand2(a, b, 498) < 0.5 ? 1 : -1, top: rimAt(...at(0, 0)), seen }; }
+    for (let q = -5; q <= 5; q++) { const w = q / 5 * 1.36; let far = 60; for (; far < 3000; far += 70) { const g = cutAt(...at(sin(w) * far, FOOT + 6 - cos(w) * far), 0); if (g.off > g.wide + 36) break; } seen = max(seen, far * (0.45 + 0.55 * cos(w))); }
+    const worth = min(1, seen / 1500) + 0.35 * smooth(-0.3, 0.8, s * 0.139 + c * 0.990) + 0.25 * smooth(86, 112, wide) - bent / 90 + 0.1 * rand2(k, a + b * 31, 497);
+    if (worth > most) { most = worth; best = { x: fx, z: fz, turn: atan2(s, c), c, s, side: rand2(a, b, 498) < 0.5 ? 1 : -1, top: max(rimAt(...at(0, -4)), canyon(...at(0, -4))), seen }; }
   }
   return best;
 }

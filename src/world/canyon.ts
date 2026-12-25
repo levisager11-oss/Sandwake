@@ -1,6 +1,6 @@
 // The canyon as something one flies through: its walls as rock that stops an aircraft, and the wind that is pressed through its gorges
 // like water. Both follow from the same numbers from which the ground is made (lands.ts).
-import { ENDS, FALLS, fallIn, ownOf, worldOf, type Fall } from "./falls-site";
+import { BEHIND, ENDS, FALLS, fallIn, ownOf, worldOf, type Fall } from "./falls-site";
 import { cutAt, FLOOR, GORGES, height, landAt, ledges, rimAt, WALL } from "./lands";
 import { noise } from "./noise";
 import type { Near } from "./rocks";
@@ -18,8 +18,8 @@ const ASIDE = 0.965, UP = Math.sqrt(1 - ASIDE * ASIDE);
 
 /** Where the wall over which a waterfall comes stands at a height: there it is not cut like the rest (z in the space of the fall). */
 export function steepAt(f: Fall, x: number, y: number): number {
-  let lo = -75, hi = 62;
-  for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2, w = worldOf(f, x, mid); if (height("canyon", w[0], w[1]) < y) lo = mid; else hi = mid; }
+  let lo = -75, hi = BEHIND;
+  for (let k = 0; k < 9; k++) { const mid = (lo + hi) / 2, w = worldOf(f, x, mid); if (height("canyon", w[0], w[1]) < y) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
 }
 /** The nearest wall of the gorge one is in: metres to it (less than 0 inside the rock) and the way out of it. False where there is none: on the plateau, over the rim, in another land. */
@@ -29,13 +29,14 @@ export function wallNear(x: number, y: number, z: number, out: Near): boolean {
   const top = rimAt(x, z);
   if (y > top - 1) return false;
   let best = -Infinity, nx = 0, nz = 0;
-  const fall = fallIn(Math.floor(x / FALLS), Math.floor(z / FALLS)), [fx, fz] = fall ? ownOf(fall, x, z) : [1e9, 0], steep = fall && Math.abs(fx) < ENDS + 6 && fz > -90 && fz < 70;
+  const fall = fallIn(Math.floor(x / FALLS), Math.floor(z / FALLS)), [fx, fz] = fall ? ownOf(fall, x, z) : [1e9, 0], steep = fall && Math.abs(fx) < ENDS + 6 && fz > -90 && fz < BEHIND;
   if (steep) {
-    const at = steepAt(fall, fx, y), lean = (steepAt(fall, fx + 3, y) - steepAt(fall, fx - 3, y)) / 6, l = Math.hypot(1, lean), ox = lean / l, oz = -1 / l;
+    const at = steepAt(fall, fx, y), lean = clamp((steepAt(fall, fx + 8, y) - steepAt(fall, fx - 8, y)) / 16, -0.7, 0.7), l = Math.hypot(1, lean), ox = lean / l, oz = -1 / l;
     best = (at - fz) / l; nx = fall.c * ox * fall.side - fall.s * oz; nz = fall.s * ox * fall.side + fall.c * oz;
   }
   for (const k of [0, 1] as const) {
-    if (steep && k === 0) continue;
+    // (It has filled whatever else is cut there.)
+    if (steep && (k === 0 || Math.abs(fx) < 60)) continue;
     const floor = FLOOR + GORGES[k].up;
     if (k === 1 && y < floor - 2) continue; // (its mouth lies higher than this)
     const c = cutAt(x, z, k), d = (c.wide + backAt((y - floor) / (top - floor)) * WALL - c.off) * c.real * ASIDE;

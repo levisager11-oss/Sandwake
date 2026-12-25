@@ -150,9 +150,9 @@ describe("the waterfalls of the canyon", () => {
     for (const p of near.slice(0, 6)) {
       const name = `${p.i},${p.j}`, m = new Mould(), zero = p.under!(p.x, p.z);
       m.clear(p.turn, p.mirror); m.lie(() => 0, () => 0);
-      const work = build(m, p, zero, flock); let steps = 0, early = Infinity, r = work.next(); for (; !r.done; r = work.next()) { steps++; if (m.first && early === Infinity) early = steps; }
+      const work = build(m, p, zero, flock); let steps = 0, r = work.next(); for (; !r.done; r = work.next()) steps++;
       const { near: full, middle, far, birds, cast } = r.value, many = (a: readonly [number, number]): number => (a[1] - a[0]) / 3;
-      expect(m.lost, name).toBe(0); expect(m.points, name).toBeLessThan(POINTS - 3000); expect(many(full), name).toBeLessThan(60000); expect(many(middle), name).toBeLessThan(18000); expect(many(far), name).toBeLessThan(7000); expect(early / steps, name).toBeLessThan(0.35);
+      expect(m.lost, name).toBe(0); expect(m.points, name).toBeLessThan(POINTS - 3000); expect(many(full), name).toBeLessThan(60000); expect(many(middle), name).toBeLessThan(18000); expect(many(far), name).toBeLessThan(7000); expect(m.first!.points, name).toBeLessThan(7000); expect(steps, name).toBeGreaterThan(200);
       const flying = (a: readonly [number, number]): number => { let n = 0; for (let i = a[0]; i < a[1]; i++) if ((m.how[m.index[i] * 4] & 15) === BIRD) n++; return n; };
       expect(flying(birds), name).toBeGreaterThan(0); for (const form of [full, middle, far]) expect(flying(form), name).toBe(flying(birds)); expect(flying(cast), name).toBe(0);
       for (let k = 0; k < m.points; k++) {

@@ -176,13 +176,12 @@ export const riverAt = (x: number, z: number): boolean => { const { off, wide } 
 export const riverRuns = (x: number, z: number): boolean => noise(x / 5200, z / 5200, 439) > RIVER;
 /** How high the plateau lies. */
 export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
-/** The floor of a wide gorge, so far from its middle as `gorge` tells it. */
-export const floorOf = (main: number): number => FLOOR + 5 * smooth(BED, 1.15, main) ** 1.5;
-function canyon(x: number, z: number): number {
+/** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts.) */
+export function canyon(x: number, z: number): number {
   const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
   // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
-  const a = floorOf(main), b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
-  return withFalls(Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1)), x, z);
+  const a = FLOOR + 5 * smooth(BED, 1.15, main) ** 1.5, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
+  return Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1));
 }
 
 /** The sea. */
@@ -226,7 +225,7 @@ function coast(x: number, z: number): number {
 export const meet = (land: Land, share: number, own: number, x: number, z: number): number =>
   land === "salt" ? Math.max(SALT, own + (SALT - SUNK - own) * share) : own + (height(land, x, z) - own) * share;
 /** The ground of a land, whatever its share. */
-export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? canyon(x, z) : coast(x, z);
+export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? withFalls(canyon(x, z), x, z) : coast(x, z);
 
 /** Where a free flight in a land begins, and which way it looks. */
 export const BEGINNINGS: Readonly<Record<Land, { x: number; z: number; heading: number; up: number }>> = {

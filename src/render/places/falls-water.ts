@@ -5,7 +5,7 @@ import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, GLSL3, Me
 import { height, WIND } from "../../world/dunes";
 import { isFalls, LIP, type FallsPlace } from "../../world/falls";
 import { BROOK, brookAt, FACE, LEDGE, POOL, worldOf } from "../../world/falls-site";
-import { FLOOR, rimAt } from "../../world/lands";
+import { FLOOR } from "../../world/lands";
 import { rand2 } from "../../world/noise";
 import { fallHere } from "../falls.glsl";
 import { LIT_GLSL } from "../rocks/lit.glsl";
@@ -141,8 +141,8 @@ function build(p: FallsPlace): BufferGeometry {
   { const { basin } = p; grid(14, 2, (u, v) => { const w = u * Math.PI * 2, r = v * 0.43; return put([basin.x + Math.cos(w) * r, 0.70, basin.z + Math.sin(w) * r], [v * 0.85, r * 7, 0.75 + 0.25 * v, 0], [0, 0, 0, POOLS]); }); }
   // The brook, from where it comes out of the ground.
   grid(2, ALONG, (u, v) => {
-    const z = BROOK - 4 + (LIP.from - BROOK + 4) * v, wide = 0.6 + 2.0 * Math.min(1, (BROOK - z) / 90), x = brookAt(Math.max(z, -6)) * Math.min(1, Math.max(0, (z + 6) / 20)) + (u * 2 - 1) * wide, w = worldOf(fall, x, z), bed = worldOf(fall, brookAt(z), z);
-    const y = z > -4 ? Math.min(height(...bed) + 0.75, rimAt(...bed) - 0.35) - level : high + 0.35; void w;
+    const z = BROOK - 4 + (LIP.from - BROOK + 4) * v, wide = 0.6 + 2.0 * Math.min(1, (BROOK - z) / 90), x = brookAt(Math.max(z, -6)) * Math.min(1, Math.max(0, (z + 6) / 20)) + (u * 2 - 1) * wide, bed = worldOf(fall, brookAt(z), z);
+    const y = z > -4 ? height(...bed) + 0.72 * Math.min(1, (BROOK - z) / 70) - level : high + 0.35;
     return put([x, y, z], [u * 2 - 1, z, 0, 0], [0, 0, 0, BROOKS]);
   });
   for (const [x, wide, more, from] of [[0, 1.9, 2.4, 0], [0.2, 2.5, 5.2, 1], [-0.2, 3.0, 9.5, 2]] as const) grid(ACROSS, DOWN, (u, v) => { const s = (v * v * 0.35 + v * 0.65) * (high + LEDGE); return put([x, 0, LIP.from + 0.3], [u * 2 - 1, s, fallen(s), from], [wide, more, 0, CURTAIN]); });
@@ -190,7 +190,7 @@ export function createWater(shared: Record<string, IUniform>, _past: Record<stri
       if (!p || far > SEEN) { mesh.visible = false; here.w = 0; if (!p && of) { of = null; } return; }
       const fresh = p !== of, { fall } = p;
       if (fresh) { of = p; if (mesh.geometry !== first) mesh.geometry.dispose(); mesh.geometry = build(p); wait = 0; form.set(fall.top - FLOOR - LEDGE - 1.4, -LEDGE, (WIND.x * fall.c + WIND.z * fall.s) * fall.side * 9, (WIND.z * fall.c - WIND.x * fall.s) * 4); }
-      here.set(p.x - origin.x, FLOOR + LEDGE, p.z - origin.z, 1); way.x = fall.c; way.y = fall.s; way.z = fall.side; time.value = t % 3600;
+      sun.w = (fall.top - FLOOR - LEDGE) / 207; here.set(p.x - origin.x, FLOOR + LEDGE, p.z - origin.z, 1); way.x = fall.c; way.y = fall.s; way.z = fall.side; time.value = t % 3600;
       // Where the edge of the light runs over the wall: straight, from what it is at both sides.
       if ((wait -= dt) < 0) { wait = 0.4; const a = shadeAt(fall, -42, light), b = shadeAt(fall, 0, light), c = shadeAt(fall, 42, light); shade[0] = (a + b * 2 + c) / 4; shade[1] = Math.max(-3, Math.min(3, (c - a) / 84)); }
       const go = fresh ? 1 : 1 - Math.exp(-1.2 * dt); sun.x += (shade[0] - sun.x) * go; sun.y += (shade[1] - sun.y) * go; sun.z = 2.5 + 0.02 * Math.min(900, far) * 0.2;
