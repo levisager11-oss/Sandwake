@@ -99,10 +99,11 @@ export function* cabin(y: ShipSlip): Generator<void> {
   bench(s - 0.2, x + 1.12, 1.55, 0.05, 0.15); bench(s + 0.5, x - 1.25, 1.35, -0.12, 0.55);
   yield;
   // Laid for six: plates and cups, a jug, a light in the middle. One of them had already begun, one cup lies on its side.
-  const set = (outline: Outline, u: number, v: number, h: number, d: number, tilt = 0): void => { m.sheet = WITHIN; jar(m, within(y.f, at(x + v, deckAt(s + u, x + v) + high + h, s + u, d * 6, tilt)), outline, d); m.sheet = INDOORS; };
+  const white = (from: number): void => { for (let k = from; k < m.points; k++) m.how[k * 4 + 2] = 255 * (0.22 + 0.16 * max(0, m.normal[k * 4 + 1] / 127)); };
+  const set = (outline: Outline, u: number, v: number, h: number, d: number, tilt = 0): void => { const from = m.points; m.sheet = WITHIN; jar(m, within(y.f, at(x + v, deckAt(s + u, x + v) + high + h, s + u, d * 6, tilt)), outline, d); m.sheet = INDOORS; white(from); };
   for (let k = 0; k < 6; k++) {
     const u = (Math.floor(k / 2) - 1) * 1.15 + 0.12 * (dice(k, 1) - 0.5), e = k % 2 ? 1 : -1, v = e * (0.38 + 0.04 * dice(k, 2)); set(PLATE, u, v, 0.001, 0.25 + 0.6 * dice(k, 3));
-    if (k === 3) { m.sheet = WITHIN; jar(m, within(y.f, at(x + e * 0.16, deckAt(s, x) + high + 0.042, s + u + 0.20, 0.7, 1.52)), CUP, 0.5); m.sheet = INDOORS; } else set(CUP, u + 0.20, e * 0.24, 0.001, 0.2 + 0.7 * dice(k, 4));
+    if (k === 3) set(CUP, u + 0.20, e * 0.16, 0.042, 0.12, 1.52); else set(CUP, u + 0.20, e * 0.24, 0.001, 0.2 + 0.7 * dice(k, 4));
     m.age = 0.45; { const p = on(s + u - 0.20, x + v - 0.09, high + 0.006), q = on(s + u - 0.20 + 0.03 * (dice(k, 5) - 0.5), x + v + 0.11, high + 0.006), from = m.points; m.sheet = WITHIN; y.beam(HARD, [p, q], () => UP, 0.014, 0.005); metal(y, from, [0.375, 0.625]); m.sheet = INDOORS; }
     if (k === 1 || k === 4) cluster(y, on(s + u, x + v, high + 0.02), UP, 0.07, 6, 0.045, 673 + k, 0.8);
   }

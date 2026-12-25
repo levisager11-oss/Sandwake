@@ -214,7 +214,7 @@ void main() {
     if (worn > 0.0 && sheet == 0) colour = mix(colour, vec3(0.56, 0.52, 0.42) * (0.70 + 0.45 * g.a), worn * smoothstep(0.62, 0.48, coarse.a + (g.a - 0.5) * 0.35 + grit * 0.4));
     if (sheet >= ${M.PAINTED}) colour = mix(colour, vec3(0.120, 0.170, 0.168) * (0.55 + 0.80 * g.a), 0.72 * smoothstep(0.62, 0.36, coarse.a * 0.45 + g.a * 0.45 + grit * 0.25 + 0.06));
     // (Salt sits in the cracks first, then it closes over them.)
-    if (salted) crust = smoothstep(0.0, 0.34, worn * 1.6 - 0.36 + mottle * 0.95 + grit * 0.75 - (g.a - 0.5) * 0.9 + (0.74 - g.b) * 0.6);
+    if (salted) crust = smoothstep(0.0, 0.46, worn * 1.6 - 0.34 + mottle * 0.75 + grit * 0.95 - (g.a - 0.5) * 1.1 + (0.74 - g.b) * 0.8);
     bump = (g.yx - 0.5) * 1.2 + (fine.xy - 0.5) * 0.25;
     colour *= 1.0 - 0.35 * smoothstep(0.06, 0.0, left_); if (indoors) dusty = 0.6; if (salted) dusty *= 0.42;
   } else if (salted) {

@@ -20,7 +20,7 @@ export function* deck(y: ShipSlip, high: boolean): Generator<void> {
     // Where there is something of it, in pieces.
     const runs: [number, number][] = []; let begin = NaN;
     for (let s = from; s <= to + 0.001; s += 0.2) { const is = rim(s) && (high || !form.open(s, x)); if (is && begin !== begin) begin = s; if ((!is || s + 0.2 > to) && begin === begin) { if (s - begin > 0.25) runs.push([begin, s]); begin = NaN; } }
-    for (const [a, b] of runs) {
+    for (const [a, b] of runs.flatMap(([a, b]): [number, number][] => !high && a < FRONT && b > FRONT ? [[a, FRONT], [FRONT, b]] : [[a, b]])) {
       const torn = (s: number): number => !fine || high ? WHOLE : min(WHOLE, abs(s - a) < 0.01 && a > 8 && form.rotten(q, a - 0.3) > -0.05 ? -0.05 : 9, abs(s - b) < 0.01 && form.rotten(q, b + 0.1) > -0.05 ? -0.05 : 9);
       for (const under of fine && (high || a < FRONT) ? [false, true] : [false]) {
         const end = under && !high ? min(b, FRONT - 0.5) : b, n = max(1, Math.round((end - a) / stride)); let last: number[] = [];
@@ -28,12 +28,10 @@ export function* deck(y: ShipSlip, high: boolean): Generator<void> {
         m.age = under ? 0.25 + 0.3 * dice(1) : 0.62 + 0.36 * dice(1);
         const u = dice(2) * 9, v = grain(dice(3)), sink = 0.012 * dice(4) + (under ? 0.07 : 0);
         for (let k = 0; k <= n; k++) {
-          const s = a + (end - a) * k / n, dark = under || (!high && s > FRONT - 0.01), row: number[] = [];
-          // (At the wall before the cabin it goes on in the dark.)
-          const lay = (indoors: boolean): number[] => { m.sheet = indoors ? INDOORS : OLD; return [-1, 1].map((e) => { const z = max(-half(s, at(s)) + 0.06, min(half(s, at(s)) - 0.06, x + e * (wide / 2 - (fine && dice(6) < (dark || high ? 0.28 : 0.5) ? 0.007 : 0)))); return y.put(WOOD, z, at(s, z) - sink, s, under ? [0, -1, 0] : UP, s + u, v + 0.104 * (e + 1), torn(s), 1, under ? 0.06 : dark ? 0.14 : 0.10 + 0.22 * dice(5) ** 2); }); };
-          row.push(...lay(dark && !(k && !high && !under && a + (end - a) * (k - 1) / n < FRONT)));
+          const s = a + (end - a) * k / n, dark = under || (!high && a > FRONT - 0.01); m.sheet = dark ? INDOORS : OLD;
+          const row = [-1, 1].map((e) => { const z = max(-half(s, at(s)) + 0.06, min(half(s, at(s)) - 0.06, x + e * (wide / 2 - (fine && dice(6) < (dark || high ? 0.28 : 0.5) ? 0.007 : 0)))); return y.put(WOOD, z, at(s, z) - sink, s, under ? [0, -1, 0] : UP, s + u, v + 0.104 * (e + 1), torn(s), 1, under ? 0.06 : dark ? 0.14 : 0.10 + 0.22 * dice(5) ** 2); });
           if (last.length) { m.face(last[0], last[1], row[0]); m.face(last[1], row[1], row[0]); }
-          last = dark && !under && k && a + (end - a) * (k - 1) / n < FRONT ? lay(true) : row;
+          last = row;
         }
       }
     }

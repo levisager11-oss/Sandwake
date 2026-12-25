@@ -199,7 +199,7 @@ export function holesOf(form: Form): Hole[] {
   for (const [s, x, a, b] of ROTTEN) if (s > BULK) down(s, x, a * 0.8, b * 0.75, a * b * 2.4); else holes.push({ room: "bow", at: [s, x, deckAt(s, x) - 0.05], into: [0, 0, -1], size: a * b * 2.4, a: a * 0.7, b: b * 0.8 });
   holes.push({ room: "bow", at: [BULK, GAP.x, -0.4], into: [-1, 0, 0], size: 3.2, a: 0.7, b: 1.1, dim: 0.10 });
   const mid = deckAt(FRONT), across = deckAt(61);
-  holes.push({ room: "lobby", at: [FRONT, DOOR.x, mid + 1.05], into: [1, 0, 0], size: 2.6, a: 0.6, b: 1.0 }, { room: "lobby", at: [PART, DOORWAY.x, mid + 1.2], into: [-1, 0, 0], size: 2.5, a: 0.6, b: 1.0, dim: 0.25 });
+  holes.push({ room: "lobby", at: [FRONT, DOOR.x, mid + 1.05], into: [1, 0, 0], size: 4, a: 0.6, b: 1.0 }, { room: "lobby", at: [PART, DOORWAY.x, mid + 1.2], into: [-1, 0, 0], size: 2.5, a: 0.6, b: 1.0, dim: 0.5 });
   holes.push({ room: "cabin", at: [PART, DOORWAY.x, mid + 1.2], into: [1, 0, 0], size: 2.5, a: 0.6, b: 1.0, dim: 0.10 });
   for (const x of PANES) { const y = across + (PANE.low + PANE.high) / 2; holes.push({ room: "cabin", at: [sternAt(y), x, y], into: [-1, 0, 0], size: 1.25, a: PANE.half, b: (PANE.high - PANE.low) / 2 }); }
   return holes;

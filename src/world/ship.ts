@@ -33,12 +33,13 @@ export function* raiseShip(i: number, j: number, x: number, z: number, layout: n
   const c = cos(turn), n = sin(turn), side = mirror ? -1 : 1, own = (wx: number, wz: number): [number, number] => [(c * (wx - x) + n * (wz - z)) * side, c * (wz - z) - n * (wx - x)];
   let known: readonly Floor[] | null = null, work: ReturnType<typeof explore> | null = null;
   const ground = (): readonly Floor[] => { while (!known) { const r = (work ??= explore(ship)).next(); if (r.done) known = r.value; } return known; };
-  /** The floor somebody stands on whose feet are at a height: the highest one that is no more than a step above them. Without a height: the one that leads in from the salt. */
+  /** The floor somebody stands on whose feet are at a height: the one nearest to them that is no more than a step above. Without a height: the one that leads in from the salt. */
   const on = (u: number, v: number, y: number | undefined): Floor | null => {
     const all = ground();
     if (y === undefined) return all[0];
-    let best: Floor | null = null, high = -Infinity;
-    for (const f of all) { const at = f.high.read(u, v); if (at <= y + UP && at > high) { high = at; best = f; } }
+    let best: Floor | null = null, least = Infinity;
+    // (One on which nobody can stand there counts only if there is no other.)
+    for (const f of all) { const at = f.high.read(u, v), off = Math.abs(at - y) + (f.out.read(u, v) < 0.2 ? 0 : 3); if (at <= y + UP && off < least) { least = off; best = f; } }
     return best;
   };
   const read = (wx: number, wz: number, y: number | undefined, what: "high" | "day" | "deep"): number => { if (hypot(wx - x, wz - z) > REACH) return NaN; const [a, b] = own(wx, wz); return on(b, a, y)?.[what].read(b, a) ?? NaN; };
@@ -70,7 +71,7 @@ export function* raiseShip(i: number, j: number, x: number, z: number, layout: n
   // Three to five things: the rare one, if it is there, behind the wall before the bow, where it is dark and the salt has grown for longest.
   const spots: [FindKind, "hold" | "deck" | "poop", number, number, number, number, number, number][] = [["cargo", "hold", 30.3, 4.35, 0.20, 0.5, 0.05, 0.9], ["part", "deck", 9.9, 1.3, 0.13, 1.2, 0, 0.85], ["rare", "hold", 8.2, 0.35, 0.075, 0.4, 0, 0.6], ["cargo", "deck", 59.3, -2.7, 0.20, 0.35, 0.03, 0.75], ["part", "poop", 60.6, 1.9, 0.13, 0.7, 0, 0.6]];
   spots.forEach(([kind, where, s, across, lift, face, tilt, often], k) => {
-    if (d(30 + k) >= often && !(k === 4 && place.finds.length < 3)) return;
+    if (d(30 + k) >= often && !(k > 2 && place.finds.length + spots.length - k <= 3)) return;
     const f = where === "deck" ? deckAt : where === "poop" ? poopAt : (): number => -SUNK, [X, Y, Z] = lies(h, s, across, f(s, across)), w = out(seat, X, Z), y = where === "hold" ? level + form.drift(...(hull(h, X, level + 0.4, Z).slice(0, 2) as [number, number])) : over(ship, X, Z, f)[0];
     void Y;
     place.finds.push({ ...w, y: y + lift, kind, turn: heading(seat, face), tilt: mirror ? -tilt : tilt } satisfies Find);
@@ -91,7 +92,7 @@ function stoneOf(h: Half): (a: number, b: number, y: number) => number {
     for (const [ax, ay, az, bx, by, bz, r] of rods) { const ex = bx - ax, ey = by - ay, ez = bz - az, px = a - ax, py = y - ay, pz = b - az, t = max(0, min(1, (px * ex + py * ey + pz * ez) / (ex * ex + ey * ey + ez * ez))); least = min(least, hypot(px - ex * t, py - ey * t, pz - ez * t) - r); }
     const [s, x, q] = hull(h, a, y, b), up = max(-3, min(q, topAt(max(1, min(63, s))))), from = stemAt(up), to = sternAt(up), t = max(from + 0.3, min(to - 0.1, s)), ends = max(from - s, s - to), off = Math.abs(x) - half(t, up), over_ = q - topAt(t);
     // (Its sides are steep but not upright, and run together at the bow: what is asked for there is a little less than it is.)
-    const flat = s > from && s < to ? off * (off > 0 ? 0.92 : 1) : hypot(max(0, off), ends), hullOff = over_ > 0 ? hypot(max(0, flat), over_) : max(flat, over_, s > from && s < to ? ends : -1e9);
+    const side = off * (off > 0 ? 0.92 : 1), flat = s > from && s < to ? side : hypot(max(0, side), ends), hullOff = over_ > 0 ? hypot(max(0, flat), over_) : max(flat, over_, s > from && s < to ? ends : -1e9);
     return min(least, hullOff);
   };
 }

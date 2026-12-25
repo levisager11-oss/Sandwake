@@ -1,6 +1,6 @@
 // The masts of the ship: two still stand with their long slanting yards, the third has broken off and hangs over the bow in
 // what ropes are left. Shrouds, stays, rags of sail, and a nest of twigs where somebody once kept a look-out.
-import { along, deckAt, FALLEN, FORE, half, MAIN, mastAt, MIZZEN, railAt, smooth, stemAt, sternAt, topAt, YARDS, type Mast } from "../../world/ship-form";
+import { along, deckAt, FALLEN, FORE, half, MAIN, mastAt, MIZZEN, poopAt, railAt, smooth, stemAt, sternAt, topAt, YARDS, type Mast } from "../../world/ship-form";
 import { noise, rand2 } from "../../world/noise";
 import { INDOORS, OLD, type ShipSlip, type Spot } from "./ship-slip";
 import { CLOTH, HARD, WHOLE, WOOD } from "./mould";
@@ -11,19 +11,20 @@ const { abs, cos, max, min, PI, sin } = Math;
 /** From kilometres away a mast is thinner than a point of the picture: so far away it is built stouter. */
 const stout = (y: ShipSlip): number => y.detail === 0 ? 0.34 : y.detail === 1 ? 0.06 : 0;
 
-function mast(y: ShipSlip, q: Mast, foot: number, broken: boolean): void {
+/** `through`: the height at which it comes out into the open. */
+function mast(y: ShipSlip, q: Mast, foot: number, through: number, broken: boolean): void {
   const { m, detail } = y, fine = detail === 2, n = fine ? 8 : 4, more = stout(y);
   // (Below the deck it stands in the dark, and the salt has climbed up it there.)
-  m.sheet = INDOORS; m.age = 0.45; if (foot < 0) y.round(WOOD, [foot, 0.2, deckAt(q.s) - 0.05].map((h) => mastAt(q, h)), () => q.r * 1.02, fine ? 11 : 6, undefined, q.s, (k) => [1, 0.45, 0.08][k]);
-  foot = max(foot, deckAt(q.s) - 0.1); m.sheet = OLD; m.age = 0.52;
+  m.sheet = INDOORS; m.age = 0.45; if (detail) y.round(WOOD, [foot, foot + 2, through - 0.05].map((h) => mastAt(q, h)), () => q.r * 1.02, fine ? 11 : 6, undefined, q.s, (k) => foot < 0 ? [1, 0.45, 0.08][k] : 0.1);
+  foot = through - 0.1; m.sheet = OLD; m.age = 0.52;
   y.round(WOOD, Array.from({ length: n + 1 }, (_, k) => mastAt(q, foot + (q.top - foot) * k / n)), (k) => q.r * (broken ? 1 - 0.1 * k / n : 1 - 0.58 * (k / n) ** 1.3) + more, fine ? 11 : detail ? 6 : 4, broken ? (k) => k === n ? -0.25 : WHOLE : undefined, q.s, (k) => 0.34 * smooth(0.2, 0, k / n));
   if (!fine) return;
   // Iron bands hold it together, for it is made of several trees.
   const from = m.points; m.sheet = 0; m.age = 0.8;
-  for (let h = deckAt(q.s) + 0.9, k = 0; h < q.top - 1; h += 2.3 + 0.3 * k, k++) { const at = mastAt(q, h), r = q.r * (broken ? 0.95 : 1 - 0.58 * max(0, (h - foot) / (q.top - foot)) ** 1.3) + 0.018; y.round(HARD, [[at[0], h - 0.06, at[2]], [at[0], h + 0.06, at[2]]], () => r, 8); }
+  for (let h = through + 0.9, k = 0; h < q.top - 1; h += 2.3 + 0.3 * k, k++) { const at = mastAt(q, h), r = q.r * (broken ? 0.95 : 1 - 0.58 * max(0, (h - foot) / (q.top - foot)) ** 1.3) + 0.018; y.round(HARD, [[at[0], h - 0.06, at[2]], [at[0], h + 0.06, at[2]]], () => r, 8); }
   metal(y, from, IRON);
   // Wedges and a collar where it goes through the deck.
-  m.sheet = OLD; m.age = 0.7; for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI, r = q.r + 0.07, c = mastAt(q, deckAt(q.s)); y.board([cos(a) * r, c[1] - 0.05, c[2] + sin(a) * r], [cos(a) * r, c[1] + 0.13 + 0.05 * rand2(k, 1, 640), c[2] + sin(a) * r], [cos(a), 0, sin(a)], 0.24, 0.12, rand2(k, 2, 640), 0.7); }
+  m.sheet = OLD; m.age = 0.7; for (let k = 0; k < 10; k++) { const a = k / 10 * 2 * PI, r = q.r + 0.07, c = mastAt(q, through); y.board([cos(a) * r, c[1] - 0.05, c[2] + sin(a) * r], [cos(a) * r, c[1] + 0.13 + 0.05 * rand2(k, 1, 640), c[2] + sin(a) * r], [cos(a), 0, sin(a)], 0.24, 0.12, rand2(k, 2, 640), 0.7); }
 }
 
 /** A yard: two trees lashed together where they overlap. */
@@ -60,7 +61,7 @@ function sail(y: ShipSlip, a: Spot, b: Spot, from: number, to: number, long: (t:
 /** Everything that is wood or cloth up there. */
 export function* spars(y: ShipSlip): Generator<void> {
   const { m, detail } = y, fine = detail === 2;
-  mast(y, MAIN, detail ? -2 : 3, false); mast(y, MIZZEN, 3, false); mast(y, FORE, detail ? -2 : 3, true); yield;
+  mast(y, MAIN, -2, deckAt(MAIN.s), false); mast(y, MIZZEN, deckAt(MIZZEN.s) - 0.1, poopAt(MIZZEN.s), false); mast(y, FORE, -2, deckAt(FORE.s), true); yield;
   for (const q of YARDS) yard(y, q.low, q.high, q.r);
   yield;
   // What came down: the mast, its splinters where it broke, its yard across it, and the sail that lies on the salt under it.

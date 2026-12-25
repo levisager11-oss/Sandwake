@@ -2,7 +2,7 @@
 // it, and for the last everything there is inside.
 import { heading, out } from "../../world/couriers";
 import { hull } from "../../world/giant-ground";
-import { daylight, deckAt, poopAt, roomAt } from "../../world/ship-form";
+import { daylight, deckAt, poopAt, roomAt, smooth } from "../../world/ship-form";
 import type { ShipPlace } from "../../world/ship";
 import type { Find } from "../../world/places";
 import type { Mould, Parts } from "./mould";
@@ -23,9 +23,12 @@ export function dayAt(p: ShipPlace, f: Find): number {
   const c = Math.cos(p.turn), s = Math.sin(p.turn), dx = f.x - p.x, dz = f.z - p.z, [a, b, e] = hull(p.ship.h, (c * dx + s * dz) * (p.mirror ? -1 : 1), f.y + 0.25, c * dz - s * dx), room = roomAt(a, b, e);
   return room ? Math.min(1, daylight(p.ship.holes, room, a, b, e, null) * 2.4) : 1;
 }
+/** From kilometres away it stands on the horizon larger than it is, and higher still, as things do over hot salt; it rises out of the shimmer there, and is itself by the time one can make out its planks. (It only ever grows as one comes nearer.) */
+export function looms(far: number): readonly [number, number] { const wide = 1 + 0.80 * smooth(600, 4100, far); return [wide, wide * (1 + 0.22 * smooth(1200, 4300, far)) * Math.max(0.01, smooth(4600, 3900, far))]; }
 /** For the shafts of light: where one ends. */
 export const shipLit: Lit<ShipPlace> = {
   is: isShip, hull: (p) => p.ship.h, outside: (_h, s) => Math.max(0, 4 - s, s - 63),
+  about: (p, x, y, z) => Math.abs(p.floor!(x, z, y) - y) < 0.4 && p.firm!(x, z, y) > 0,
   ends(p, _h, s, x, y) { return roomAt(s, x, y) === null && y < (s > 44 ? poopAt(s) - 0.3 : deckAt(s) - 0.4) || y < -1.55 + p.ship.form.drift(s, x) - 0.13; },
 };
 

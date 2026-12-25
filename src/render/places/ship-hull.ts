@@ -33,7 +33,7 @@ export function* planks(y: ShipSlip, inner: boolean): Generator<void> {
           // Below the deck and in the cabin it is dark; over the deck one sees it from the deck.
           const deck = deckAt(s), aft = s > FRONT - 0.3, below = aft ? y1 < deck + 0.02 : (y0 + y1) / 2 < deck - 0.1, room = below || (aft && y0 < poopAt(s) - 0.1), lo = below ? y0 : max(y0, deck - 0.06), hi = below ? min(y1, deck - 0.1) : room ? min(y1, poopAt(s) - 0.04) : y1;
           m.sheet = room ? INDOORS : OLD;
-          for (const [q, h] of [[0, lo], [1, hi]]) out.push(y.put(WOOD, side * (half(s, h) - 0.03 + sprung), h, s, [-f[1] * side, -f[2], -f[0]], u, v + 0.208 * q, torn, room ? 1 : 0.55 + 0.45 * smooth(deck, deck + 0.8, h), s > FRONT ? 0.10 : room ? 0.10 + (side < 0 ? 0.70 : 0.35) * smooth(1.6, -1.0, h) + 0.6 * smooth(13, 9, s) : 0.34));
+          for (const [q, h] of [[0, lo], [1, hi]]) out.push(y.put(WOOD, side * (half(min(s, sternAt(h) - 0.1), h) - 0.03 + sprung), h, min(s, sternAt(h) - 0.1), [-f[1] * side, -f[2], -f[0]], u, v + 0.208 * q, torn, room ? 1 : 0.55 + 0.45 * smooth(deck, deck + 0.8, h), s > FRONT ? 0.10 : room ? 0.10 + (side < 0 ? 0.70 : 0.35) * smooth(1.6, -1.0, h) + 0.6 * smooth(13, 9, s) : 0.22));
           return out;
         }
         m.sheet = OLD + (j >= LOW - 3 && j < LOW - 1 || j >= ROWS - 2 ? PAINTED : 0);

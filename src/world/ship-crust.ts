@@ -53,7 +53,7 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
     // Low where the wind never came, a man's height and more on the other side, and once up to the rail.
     let up = left ? 2.6 + 0.9 * wave(q / 9, 1) - 0.9 * ends : 1.15 + 0.45 * wave(q / 7, 2) + 0.5 * ends, wide = up * (left ? 1.75 : 1.5) * (1 + 0.35 * wave(q / 6, 3));
     if (left) {
-      const top = lies(h, CLIMB, -half(CLIMB, deckAt(CLIMB)) + 0.2, deckAt(CLIMB, 5.9))[1] - level + 0.03, on = smooth(6.8, 1.7, abs(s - CLIMB));
+      const top = lies(h, CLIMB, -half(CLIMB, deckAt(CLIMB)) + 0.2, deckAt(CLIMB, 5.9))[1] - level + 0.06, on = smooth(6.8, 1.7, abs(s - CLIMB));
       up += (top - up) * on; wide += (12.6 - wide) * smooth(7.5, 2.4, abs(s - CLIMB));
     } else {
       // Nothing of it where one walks in; beside that it ends like a broken wall.

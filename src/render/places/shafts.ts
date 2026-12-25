@@ -17,6 +17,8 @@ export interface Lit<P extends Place> {
   /** The hull that counts where one is (in the place's own space), and how far one is from the torn end of it, if it has one. */
   hull(p: P, z: number): Half;
   outside(h: Half, s: number): number;
+  /** Whether somebody stands where the edges of a shadow are seen from near by, though it is not indoors. */
+  about?(p: P, x: number, y: number, z: number): boolean;
   /** Whether light ends at a spot of a hull. */
   ends(p: P, h: Half, s: number, x: number, y: number): boolean;
 }
@@ -56,7 +58,7 @@ export const createShafts = <P extends Place>(of_: Lit<P>) => (_shared: Record<s
       if (Math.hypot(of_.outside(half, es), ea, eu) > SEEN) return;
       // Whoever is inside sees the edges of the light on the floor from near by: there the shadows are finer. (In steps, so that not every step on foot asks for new ones.)
       if (caster) {
-        const deep = p.shelter!(eye.x + origin.x, eye.z + origin.z, eye.y - EYES), x = Math.round((eye.x + origin.x - p.x) / 6) * 6, z = Math.round((eye.z + origin.z - p.z) / 6) * 6, was = caster.look;
+        const deep = of_.about?.(p, eye.x + origin.x, eye.y - EYES, eye.z + origin.z) ? 1 : p.shelter!(eye.x + origin.x, eye.z + origin.z, eye.y - EYES), x = Math.round((eye.x + origin.x - p.x) / 6) * 6, z = Math.round((eye.z + origin.z - p.z) / 6) * 6, was = caster.look;
         if (deep <= 0) caster.look = null; else if (deep > 0.15 && (!was || Math.hypot(eye.x + origin.x - p.x - was.x, eye.z + origin.z - p.z - was.z) > 6)) caster.look = { x, y: eye.y - zero, z, r: 19 };
       }
       const [lx, lz] = own(p, lamp.x, lamp.z); sun[0] = lx; sun[1] = lamp.y; sun[2] = lz;

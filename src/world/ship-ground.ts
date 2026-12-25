@@ -45,15 +45,14 @@ function floorAt(p: Ship, n: number, X: number, Z: number): number {
     if (s > HOLD[0] && s < HOLD[1] && abs(x) < half(s, y) - 0.15) return level + form.drift(s, x);
     if (abs(x) < half(s, y) && s > 5 && s < sternAt(y)) return inBreach(s, y, x > 0 ? 1 : -1) ? level + 0.10 : NaN;
     const up = p.crust.up(X, Z);
-    // (Over the rail on the side of the wind, and a step onto the deck.)
-    { const [Y, a, b] = over(p, X, Z, deckAt); if (abs(a - CLIMB) < 1.7 && b < 0 && abs(b) < half(a, deckAt(a)) + 0.3 && abs(b) > half(a, deckAt(a)) - 1.5) return max(Y, up ? level + up : -1e9); }
     return up > 0 ? level + up : level;
   }
   if (n === 1) {
     { const [Y, s, x] = over(p, X, Z, (q) => stairAt(OUTER, q)); if (onStairs(OUTER, s, x)) return Y; if (s >= OUTER.s1 && onStairs({ ...OUTER, s1: OUTER.s1 + 0.9 }, s, x)) return over(p, X, Z, poopAt)[0]; }
     { const [Y, s, x] = over(p, X, Z, (q) => stairAt(INNER, q)); if (onStairs(INNER, s, x) && s > INNER.s1 - 2.2) return Y; }
     const [Y, s, x] = over(p, X, Z, deckAt), wide = half(s, deckAt(s));
-    if (x < 0 && abs(s - CLIMB) < 1.7 && abs(x) > wide - 0.4 && abs(x) < wide + 0.9) { const up = p.crust.up(X, Z); return max(Y, up ? level + up : -1e9); }
+    // (Over the side on which the salt has grown so high one steps out onto it: some way out it belongs to this floor as well.)
+    if (x < 0 && abs(s - CLIMB) < 1.7 && abs(x) > wide - 0.05) { const up = p.crust.up(X, Z); return abs(x) < wide + 1.8 && up ? level + up : NaN; }
     if (s < 5.5 || s > sternAt(deckAt(s)) - 0.2 || abs(x) > wide - 0.12) return NaN;
     // (Nobody steps over a missing plank, not in the dark: the one beside it counts as well.)
     return form.open(s, x) || form.open(s, x - PLANK * 0.6) || form.open(s, x + PLANK * 0.6) ? NaN : Y;
@@ -109,7 +108,7 @@ export function* explore(p: Ship): Generator<void | undefined, readonly Floor[]>
       if (late()) yield* rest();
       if (y !== y) { stone[o] = 1; continue; }
       const [s, x] = hull(h, X, y + 1.2, Z);
-      if (s < -6 || s > 68 || abs(x) > half(s, 0) + (s < 14 ? 13 : 1.6)) continue;
+      if (s < -6 || s > 68 || abs(x) > max(half(s, 0), half(s, 5)) + (s < 14 ? 13 : 1)) continue;
       for (const b of BODY) if (solidAt(form, ...hull(h, X, y + b, Z))) { stone[o] = 1; break; }
     }
     // Beside a drop nobody stands: the lower side of it is a wall, the upper one an edge.

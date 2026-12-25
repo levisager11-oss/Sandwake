@@ -66,20 +66,22 @@ interface Drawn {
   close?(p: Place): Caster["close"];
   /** How much daylight gets to where a find lies, 0 to 1, if it can lie indoors. Asked once everything else is there. */
   day?(p: Place, find: Find): number;
+  /** Whether it stands higher over the horizon than it is, `far` metres off, as things do in the shimmer over the salt: so much wider, so much higher. */
+  looms?(far: number): readonly [number, number];
   /** `light`: the places' own shader, laid over the picture as light. */
   inside?(shared: Record<string, IUniform>, past: Record<string, IUniform>, eye: Vector3, skins: Texture, light: ShaderMaterial): Inside;
 }
 const ovals = (p: Place, solids: readonly (readonly [number, number, number, number, number])[]): Caster["close"] => solids.map(([sx, sz, way, long, wide]) => { const a = out(p, sx, sz); return { x: a.x - p.x, z: a.z - p.z, way: headingOf(p, way), long, wide }; });
 const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   giant: { raise: (m, p, zero) => raiseGiant(m, p as GiantPlace, zero, flock), close: (p) => closeTo(p as GiantPlace), day: (p, f) => dayAt(p as GiantPlace, f), inside: createShafts(giantLit) },
-  ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), inside: createShafts(ship.shipLit) },
+  ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), looms: ship.looms, inside: createShafts(ship.shipLit) },
   cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
   courier: { raise, close: (p) => ovals(p, LAYOUTS[p.layout].solids) },
   fallen: { raise: (m, p, zero) => raiseDown(m, p as FallenPlace, zero), close: (p) => ovals(p, (p as FallenPlace).way.solids), inside: createScraped },
 };
 
 /** A place is worked out from here on (m); in full from there on, and what can be taken. What is large is shown from farther away, and built a while before that. */
-const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => Math.min(4600, 2600 + 40 * (reachOf(p) - 16)), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
+const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.looms ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16)), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.4, SENT = 7000;
 
@@ -183,11 +185,11 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     for (const s of slots) {
       const there = s.place && whole(s), ready = s.built && s.sent >= s.mould.points && s.far < seenFrom(s.place!);
       if (!ready && there && s.sent >= there.points && s.far < seenFrom(s.place!)) {
-        s.ball.center.copy(s.mesh.position); s.ball.radius = reachOf(s.place!); s.mesh.visible = frustum.intersectsSphere(s.ball);
+        s.ball.center.copy(s.mesh.position); s.ball.radius = reachOf(s.place!) * s.mesh.scale.x; s.mesh.visible = frustum.intersectsSphere(s.ball);
         const { corners } = s.mould.first!; s.geometry.setDrawRange(0, corners);
         if (s.mesh.visible) { numbers.calls++; numbers.triangles += corners / 3; }
       } else if (ready) {
-        s.ball.center.set(s.mesh.position.x, s.mesh.position.y + s.caster!.y, s.mesh.position.z); s.ball.radius = s.caster!.r;
+        s.ball.center.set(s.mesh.position.x, s.mesh.position.y + s.caster!.y, s.mesh.position.z); s.ball.radius = s.caster!.r * s.mesh.scale.x;
         // (The birds circle high over it: from near by they are seen when it is not.)
         const r = s.ball.radius, whole = eye.distanceTo(s.ball.center) < FULLY[level] + Math.max(0, r - 10), itself = frustum.intersectsSphere(s.ball), parts = s.parts!, [from, to] = !itself ? parts.birds : whole ? parts.near : eye.distanceTo(s.ball.center) < MIDDLE && parts.middle || parts.far;
         s.ball.radius = 75; s.mesh.visible = frustum.intersectsSphere(s.ball); s.ball.radius = r;
@@ -215,6 +217,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
         s.far = s.place ? Math.hypot(s.place.x - x, s.place.z - z, y - s.y) : 1e9;
         if (!s.place || !whole(s)) continue;
         s.mesh.position.set(s.place.x - origin.x, s.y, s.place.z - origin.z);
+        const looms = KINDS[s.place.kind]?.looms?.(s.far); if (looms) s.mesh.scale.set(looms[0], looms[1], looms[0]); else s.mesh.scale.setScalar(1);
         // (How high they lie is only known with the rest of it: whoever asked before would have to wait for all of that.)
         if (s.built) for (const f of s.finds) f.mesh.position.set(f.find.x - origin.x, f.find.y, f.find.z - origin.z);
         if (s.sent < whole(s)!.points) send(s, warming ? POINTS : SENT);
