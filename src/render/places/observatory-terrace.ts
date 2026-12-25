@@ -5,11 +5,11 @@ import { BLOCKS, wallAt } from "../../world/observatory-things";
 import { LOOKOUT } from "../../world/lands";
 import { noise, rand2 } from "../../world/noise";
 import { BRASS, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
-import { BLOCKWORK, HARD, WOOD } from "./mould";
+import { BLOCKWORK, HARD } from "./mould";
 import { CLAY } from "./cave-stone.glsl";
 import { cross, unit } from "./slip";
 
-const { cos, floor, hypot, max, min, PI, sin } = Math, UP: Spot = [0, 1, 0];
+const { cos, hypot, max, min, PI, sin } = Math, UP: Spot = [0, 1, 0];
 /** Stone in one piece, without joints: see old-work.glsl.ts. */
 const WHOLE_STONE = 1;
 
@@ -63,9 +63,11 @@ export function* steps(y: WorkSlip): Generator<void> {
 export function* flagstones(y: WorkSlip): Generator<void> {
   const { m, detail } = y, fine = detail === 2; if (!detail) return;
   const wide = fine ? 1.30 : 3.4, knot = (i: number, j: number): [number, number] => [i * wide + (j & 1) * wide * 0.5 + (rand2(i, j, 854) - 0.5) * wide * 0.42, j * wide * 0.86 + (rand2(i, j, 855) - 0.5) * wide * 0.36];
+  /** (None of them reaches through the wall.) */
+  const kept = (p: [number, number]): [number, number] => { const dx = p[0] - TERRACE.x, dz = p[1] - TERRACE.z, r = hypot(dx, dz), most = TERRACE.r - 0.20; return r < most || p[1] < -15 && Math.abs(p[0] - STEPS.x) < STEPS.half + 0.5 ? p : [TERRACE.x + dx * most / r, TERRACE.z + dz * most / r]; };
   m.sheet = BLOCKWORK; m.age = WHOLE_STONE; let work = 0;
   for (let j = Math.floor(-21 / wide); j <= 2; j++) for (let i = Math.floor(-10 / wide); i <= Math.ceil(19 / wide); i++) {
-    const c = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)], mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, mz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4, d = (n: number): number => rand2(i * 3 + n, j, 856);
+    const c = [knot(i, j), knot(i + 1, j), knot(i + 1, j + 1), knot(i, j + 1)].map(kept), mx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, mz = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4, d = (n: number): number => rand2(i * 3 + n, j, 856);
     if (!paved(mx, mz) || hypot(mx - DIAL.x, mz - DIAL.z) < 1.0 || c.some(([x, z]) => hypot(x, z) < 6.95) || fine && d(1) < 0.07) continue;
     const h = PAVED + 0.02 * (d(2) - 0.5), tx = 0.03 * (d(3) - 0.5), tz = 0.03 * (d(4) - 0.5), in_ = (p: readonly [number, number], s: number, y_: number): Spot => { const x = mx + (p[0] - mx) * s, z = mz + (p[1] - mz) * s; return [x, y_ + (x - mx) * tx + (z - mz) * tz, z]; };
     if (fine) flag(y, c.map((p) => in_(p, 0.98, h - 0.12)), c.map((p) => in_(p, 0.955, h)), 0.62 + 0.38 * d(5), i * 1.7 + j); else { const ids = c.map((p) => { const q = in_(p, 0.98, h); return y.put(CLAY, ...q, UP, q[0], q[2], 9, 0.7 + 0.3 * d(5)); }); m.face(ids[0], ids[1], ids[2]); m.face(ids[0], ids[2], ids[3]); }
@@ -75,6 +77,7 @@ export function* flagstones(y: WorkSlip): Generator<void> {
   for (const [n, [a0, a1]] of [TERRACE.right, TERRACE.left].entries()) {
     const many = Math.round((a1 - a0) * TERRACE.r / (fine ? 1.05 : 3)), w = TERRACE.thick / 2;
     m.age = 0.75; for (const e of [-1, 1]) y.patch(CLAY, many, 1, (i, j) => { const a = a0 + (a1 - a0) * i / many, h = j ? TERRACE.high - 0.13 : -0.35; return { p: wallAt(a, e * w, h), n: [sin(a) * e, 0.04, -cos(a) * e], u: a * TERRACE.r, v: h, shade: j ? 0.95 : 0.6 }; });
+    y.patch(CLAY, many, 1, (i, j) => { const a = a0 + (a1 - a0) * i / many; return { p: wallAt(a, (j * 2 - 1) * w, TERRACE.high - 0.13), n: UP, u: a * TERRACE.r, v: j * 0.36 + 0.02 }; });
     // Its coping: long stones; a few lie beside it, and some are nowhere.
     m.age = WHOLE_STONE; for (let i = 0; i < many; i++) { const d = (k: number): number => rand2(i + n * 40, k, 857), a = a0 + (a1 - a0) * (i + 0.012) / many, b = a0 + (a1 - a0) * (i + 0.988) / many, gone = fine && d(1) < 0.13, off = gone ? 0.85 + 0.5 * d(2) : 0, top = gone ? 0.10 : TERRACE.high, lift = 0.018 * d(3); if (gone && d(4) < 0.4) continue; block(y, [wallAt(a, -w - 0.05 - off, top - 0.14), wallAt(a, w + 0.05 - off, top - 0.14), wallAt(b, w + 0.05 - off * 0.8, top - 0.14), wallAt(b, -w - 0.05 - off * 0.8, top - 0.14)], [wallAt(a, -w - 0.05 - off, top + lift), wallAt(a, w + 0.05 - off, top + lift), wallAt(b, w + 0.05 - off * 0.8, top + lift * 0.4), wallAt(b, -w - 0.05 - off * 0.8, top + lift * 0.4)], 0.7 + 0.3 * d(5), i); if (i % 5 === 4) yield; }
     for (const a of [a0, a1]) y.patch(CLAY, 1, 1, (i, j) => ({ p: wallAt(a, (i * 2 - 1) * w, j ? TERRACE.high - 0.13 : -0.3), n: [cos(a) * (a === a0 ? -1 : 1), 0, sin(a) * (a === a0 ? -1 : 1)], u: i * 0.4, v: j * 0.7, shade: 0.85 }));
@@ -110,7 +113,8 @@ export function* dial(y: WorkSlip): Generator<void> {
 export function* plot(y: WorkSlip): Generator<void> {
   const { m, detail } = y, fine = detail === 2; if (!detail) return;
   const { x0, x1, z0, z1 } = PLOT, nx = fine ? 6 : 2, nz = fine ? 6 : 2; m.sheet = BLOCKWORK; m.age = WHOLE_STONE;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const d = (n: number): number => rand2(i, j * 5 + n, 858), a = x0 + (x1 - x0) * i / nx + 0.01, b = x0 + (x1 - x0) * (i + 1) / nx - 0.01, c = z0 + (z1 - z0) * j / nz + 0.01, e = z0 + (z1 - z0) * (j + 1) / nz - 0.01, h = 0.12 + 0.014 * (d(1) - 0.5); if (fine && j === nz - 1 && d(2) < 0.5) continue; const at = (h_: number): Spot[] => [[a, h_, c], [b, h_, c], [b, h_, e], [a, h_, e]]; block(y, at(h - (j === nz - 1 || !i || i === nx - 1 ? 1.5 : 0.3)), at(h), 0.62 + 0.38 * d(3), i + j * 7); }
+  // (Up to where the house begins now.)
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const d = (n: number): number => rand2(i, j * 5 + n, 858), a = x0 + (x1 - x0) * i / nx + 0.01, b = x0 + (x1 - x0) * (i + 1) / nx - 0.01, c = z0 + (z1 - z0) * j / nz + 0.01, e = min(z0 + (z1 - z0) * (j + 1) / nz, 8.55 - ((a + b) / 2 - 12.2) * 0.105) - 0.01, h = 0.12 + 0.014 * (d(1) - 0.5); if (e - c < 0.1) continue; const at = (h_: number): Spot[] => [[a, h_, c], [b, h_, c], [b, h_, e], [a, h_, e]]; block(y, at(h - (j === nz - 1 || !i || i === nx - 1 ? 1.5 : 0.3)), at(h), 0.62 + 0.38 * d(3), i + j * 7); }
   yield;
   for (const side of [0, 1, 2] as const) {
     const long = side ? z1 - z0 : x1 - x0, many = fine ? Math.round(long / 0.36) : 6, at = (u: number, off: number, h: number): Spot => side === 0 ? [x0 + u, h, z0 + off] : side === 1 ? [x1 - off, h, z0 + u] : [x0 + off, h, z0 + u];
@@ -123,7 +127,7 @@ export function* plot(y: WorkSlip): Generator<void> {
   m.age = WHOLE_STONE; block(y, ring(a + 0.08, b + 0.08, 1.15), ring(a + 0.08, b + 0.08, 1.36), 0.95, 2); block(y, ring(a - 0.05, b - 0.35, 0.10), ring(a - 0.05, b - 0.35, 0.24), 0.3, 3); yield;
   m.age = 0.75; const top = high, w0 = 0.62, w1 = 0.44, n = fine ? 5 : 1, lean = (h: number): number => 0.10 * (h / high) ** 2; let below = ring(w0, w0 * 1.15, 1.36); for (let k = 1; k <= n; k++) { const h = 1.36 + (top - 1.36) * k / n, w = w0 + (w1 - w0) * min(1, k / n * 1.8), now = ring(w, w * 1.15, h).map(([p, q, s]): Spot => [p - lean(q), q, s + lean(q)]); block(y, below, now, 0.95, 5, k === n); below = now; } m.age = WHOLE_STONE; block(y, ring(w1 + 0.09, w1 * 1.15 + 0.09, top).map(([p, q, s]): Spot => [p - 0.1, q, s + 0.1]), ring(w1 + 0.09, w1 * 1.15 + 0.09, top + 0.13).map(([p, q, s]): Spot => [p - 0.1, q, s + 0.1]), 1, 6); yield;
   // Where it slid, two of its beams stayed behind.
-  if (fine) { m.sheet = 0; m.age = 0.75; y.board([x0 + 1.2, 0.17, z1 - 2.4], [x0 + 2.1, 0.13, z1 + 1.1], UP, 0.22, 0.18, 0.3); y.board([x1 - 2.6, 0.17, z1 - 1.5], [x1 - 1.2, 0.05, z1 + 0.9], UP, 0.2, 0.16, 0.7); } void WOOD; yield;
+  if (fine) { m.sheet = 0; m.age = 0.75; y.board([x0 + 1.2, 0.17, z1 - 2.4], [x0 + 2.1, 0.13, z1 + 1.1], UP, 0.22, 0.18, 0.3); y.board([x1 - 2.6, 0.17, z1 - 1.5], [x1 - 1.2, 0.05, z1 + 0.9], UP, 0.2, 0.16, 0.7); } yield;
 }
 
 export function* blocks(y: WorkSlip): Generator<void> {
@@ -132,5 +136,5 @@ export function* blocks(y: WorkSlip): Generator<void> {
   if (detail < 2) return;
   // Smaller ones, where they broke off: under the crack, along the foot of the wall, down the slope behind the house.
   for (let k = 0; k < 30; k++) { const d = (n: number): number => rand2(k, n, 860), a = k < 14 ? deg(186) + (d(1) - 0.5) * 0.9 : d(1) * TAU, r = k < 14 ? 7.1 + 2.6 * d(2) ** 2 : 7.0 + 0.5 * d(2), [x, , z] = k < 22 ? round(a, r) : [9.5 + 6 * d(1), 0, 17.2 + 3.5 * d(2)]; if (k >= 14 && k < 22 && z < 1) continue; lump(y, x, z, 0.12 + 0.24 * d(3) ** 2 + (k >= 22 ? 0.2 : 0), 20 + k); if (k % 3 === 2) yield; }
-  void floor; yield;
+  yield;
 }

@@ -9,7 +9,7 @@ import { cross, Slip, unit, type Detail, type Spot } from "./slip";
 export type { Detail, Spot } from "./slip";
 const { cos, max, PI, sin, sqrt } = Math;
 /** What even the darkest corner of a room has of the light that has come in, the sky's and the fire's. */
-const LEAST: Record<Room, readonly [number, number]> = { hall: [0.030, 0.035], dome: [0.07, 0.05], house: [0.06, 0.03] };
+const LEAST: Record<Room, readonly [number, number]> = { hall: [0.030, 0.014], dome: [0.07, 0.05], house: [0.06, 0.03] };
 
 /** One point of a patch: where, which way it looks, metres along and up, how worn, how far from where it is torn, and how light. */
 export interface At { p: Spot; n: Spot; u: number; v: number; worn?: number; left?: number; shade?: number }

@@ -3,14 +3,14 @@
 import { deg, FOOT, INNER, round, TAU } from "../../world/observatory-form";
 import { CASE, CHAIR, CLOCK, DESK, GLOBE, SHELF, SPHERE, TABLE } from "../../world/observatory-things";
 import { noise, rand2 } from "../../world/noise";
-import { BRASS, CANVAS, DARK, ENAMEL, LEATHER, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
+import { BRASS, CANVAS, DARK, ENAMEL, LEATHER, type Spot, type WorkSlip } from "./observatory-slip";
 import { barrel, crate } from "./goods";
 import { book } from "./observatory-telescope";
-import { CHART, CLOTH, GLASS, HARD, WHOLE, WITHIN, WOOD } from "./mould";
+import { CHART, CLOTH, GLASS, HARD, WITHIN, WOOD } from "./mould";
 import { CLAY } from "./cave-stone.glsl";
 import { unit } from "./slip";
 
-const { abs, cos, max, min, PI, sin } = Math, UP: Spot = [0, 1, 0];
+const { abs, cos, max, PI, sin } = Math, UP: Spot = [0, 1, 0];
 type On = (u: number, h: number, v: number) => Spot;
 /** The space of something that stands on the floor: `u` to its right, up from the floor, `v` out of its front, which looks to the middle of the room. */
 const stands = (q: { x: number; z: number; turn: number }): { p: On; e: Spot; n: Spot } => { const c = cos(q.turn), s = sin(q.turn), e: Spot = [c, 0, s], n: Spot = [-s, 0, c]; return { e, n, p: (u, h, v) => [q.x + e[0] * u + n[0] * v, FOOT + h, q.z + e[2] * u + n[2] * v] }; };
@@ -62,7 +62,7 @@ export function* shelves(y: WorkSlip): Generator<void> {
   for (const h of [...tiers, high]) { m.age = 0.3; y.board(p(-a, h, 0), p(a, h - (h === tiers[2] ? 0.035 : 0), 0), UP, 2 * b, 0.032, h * 0.3); } y.board(p(-a, high * 0.5, -b), p(a, high * 0.5, -b), n, high, 0.02, 0.55); yield;
   for (const [k, h] of tiers.entries()) for (const bay of [0, 1]) {
     const u0 = bay ? 0.05 : -a + 0.05, u1 = bay ? a - 0.05 : -0.05, seed = k * 2 + bay, top = h + 0.017;
-    if (seed === 0 || seed === 5) { for (let q = 0; q < 9; q++) { const d = (c: number): number => rand2(q, seed * 9 + c, 841), r = 0.03 + 0.02 * d(1), low = q % 3, u = u0 + 0.10 + (q % 3) * 0.13 + 0.03 * d(2) + (q > 5 ? 0.45 : 0); scroll(y, p(u, top + r + Math.floor(q / 3) % 2 * 0.075, -b + 0.03), p(u + 0.02 * (d(3) - 0.5), top + r + Math.floor(q / 3) % 2 * 0.075, 0.12 + 0.10 * d(4)), r, 0.6 + 0.3 * d(5)); void low; } }
+    if (seed === 0 || seed === 5) { for (let q = 0; q < 9; q++) { const d = (c: number): number => rand2(q, seed * 9 + c, 841), r = 0.03 + 0.02 * d(1), u = u0 + 0.10 + (q % 3) * 0.13 + 0.03 * d(2) + (q > 5 ? 0.45 : 0); scroll(y, p(u, top + r + Math.floor(q / 3) % 2 * 0.075, -b + 0.03), p(u + 0.02 * (d(3) - 0.5), top + r + Math.floor(q / 3) % 2 * 0.075, 0.12 + 0.10 * d(4)), r, 0.6 + 0.3 * d(5)); } }
     else if (seed === 3) { const from = m.points; m.age = 0.1; for (const [u, r, t] of [[0.22, 0.055, 0.16], [0.44, 0.04, 0.22], [0.70, 0.07, 0.10], [0.95, 0.035, 0.18]] as const) { const c = p(u, top, 0.02); y.turned(HARD, c, [c[0], c[1] + 1, c[2]], [[0, r], [0.01, r], [0.015, r * 0.35], [t * 0.7, r * 0.25], [t * 0.75, r * 0.9], [t, r * 0.9], [t + 0.01, 0.004]], 10, 0.8); } y.metal(from, BRASS); }
     else books(y, p, e, n, u0, u1, top, seed, [0, 0.95, 0.85, 0, 0.6, 0, 0.92, 0.7, 0.5, 0.88][seed]);
     yield;
@@ -83,7 +83,6 @@ export function* desk(y: WorkSlip): Generator<void> {
   // The chair has been pushed back.
   const q = stands(CHAIR), r = 0.34, c2 = (u: number, h: number, v: number): Spot => { const c = cos(r), s = sin(r); return q.p(c * u - s * v, h, s * u + c * v); }, w = CHAIR.a; m.age = 0.3;
   for (let k = 0; k < 3; k++) y.board(c2(-w, CHAIR.high, (k - 1) * 0.145), c2(w, CHAIR.high, (k - 1) * 0.145), UP, 0.14, 0.03, 0.3 + k * 0.2); for (const u of [-1, 1]) { y.board(c2(u * (w - 0.03), 0, 0.19), c2(u * (w - 0.03), 1.0, 0.24), q.n, 0.045, 0.045, 0.6); y.board(c2(u * (w - 0.03), 0, -0.19), c2(u * (w - 0.03), CHAIR.high, -0.19), q.n, 0.045, 0.045, 0.2); } for (const h of [0.66, 0.90]) y.board(c2(-w + 0.02, h, 0.215 + 0.04 * h), c2(w - 0.02, h, 0.215 + 0.04 * h), q.n, 0.10, 0.02, h); y.board(c2(-w + 0.03, 0.2, 0), c2(w - 0.03, 0.2, 0), UP, 0.03, 0.03, 0.4); yield;
-  from = 0;
 }
 
 /** A tall clock. It shows two times at once, and neither of them is right. */
@@ -106,7 +105,7 @@ export function* spheres(y: WorkSlip): Generator<void> {
     m.sheet = CHART + WITHIN; m.age = 0.30;
     for (const s of [1, -1]) y.patch(CLAY, 22, 6, (i, j) => { const w = i / 22 * TAU, t = max(0.002, j / 6), c = cos(t * PI / 2) * s, q = sin(t * PI / 2), n: Spot = [axis[0] * c + (e[0] * cos(w) + g[0] * sin(w)) * q, axis[1] * c + (e[1] * cos(w) + g[1] * sin(w)) * q, axis[2] * c + (e[2] * cos(w) + g[2] * sin(w)) * q]; return { p: [x + n[0] * r, h + n[1] * r, z + n[2] * r], n, u: sin(w) * t * 0.99, v: cos(w) * t * 0.99, worn: s > 0 ? 0.2 : 0.7 }; }); yield;
     let from = m.points; m.sheet = WITHIN; m.age = 0.14; y.hoop(HARD, [x, h, z], axis, e, r + 0.045, 0.012, 0.035, 36); for (const s of [1, -1]) y.round(HARD, [[x + axis[0] * r * s, h + axis[1] * r * s, z], [x + axis[0] * (r + 0.09) * s, h + axis[1] * (r + 0.09) * s, z]], () => 0.014, 6); y.metal(from, BRASS); yield;
-    m.age = 0.2; y.hoop(WOOD, [x, h, z], [1, 0, 0], g, r + 0.12, 0.10, 0.035, 32); for (let k = 0; k < 4; k++) { const w = k * PI / 2 + 0.6, c = cos(w), s = sin(w); y.round(WOOD, [[x + c * (r + 0.11), h - 0.02, z + s * (r + 0.11)], [x + c * (r + 0.07), h - 0.35, z + s * (r + 0.07)], [x + c * (r - 0.02), h - 0.55, z + s * (r - 0.02)], [x + c * (r + 0.04), FOOT, z + s * (r + 0.04)]], (q) => [0.028, 0.02, 0.034, 0.022][q], 7); } for (const w of [0.6, 0.6 + PI / 2]) y.beam(WOOD, [[x + cos(w) * r, FOOT + 0.24, z + sin(w) * r], [x - cos(w) * r, FOOT + 0.24, z - sin(w) * r]], () => UP, 0.04, 0.035); from = 0; yield; }
+    m.age = 0.2; y.hoop(WOOD, [x, h, z], [1, 0, 0], g, r + 0.12, 0.10, 0.035, 32); for (let k = 0; k < 4; k++) { const w = k * PI / 2 + 0.6, c = cos(w), s = sin(w); y.round(WOOD, [[x + c * (r + 0.11), h - 0.02, z + s * (r + 0.11)], [x + c * (r + 0.07), h - 0.35, z + s * (r + 0.07)], [x + c * (r - 0.02), h - 0.55, z + s * (r - 0.02)], [x + c * (r + 0.04), FOOT, z + s * (r + 0.04)]], (q) => [0.028, 0.02, 0.034, 0.022][q], 7); } for (const w of [0.6, 0.6 + PI / 2]) y.beam(WOOD, [[x + cos(w) * r, FOOT + 0.24, z + sin(w) * r], [x - cos(w) * r, FOOT + 0.24, z - sin(w) * r]], () => UP, 0.04, 0.035); yield; }
   const { x, z, r, high } = SPHERE, c: Spot = [x, FOOT + high - r + 0.06, z], from = m.points, two: readonly [boolean, boolean, boolean] = [true, true, true], tip = 0.5, ax: Spot = [0, cos(tip), sin(tip)], q: Spot = [0, -sin(tip), cos(tip)]; m.age = 0.11;
   y.hoop(HARD, c, [1, 0, 0], [0, 0, 1], r + 0.03, 0.045, 0.012, 32, 0, TAU, two); y.hoop(HARD, c, UP, [0, 0, 1], r, 0.012, 0.034, 32, 0, TAU, two); yield;
   y.hoop(HARD, c, [1, 0, 0], ax, r - 0.03, 0.010, 0.02, 28); y.hoop(HARD, c, [1, 0, 0], q, r - 0.03, 0.010, 0.030, 28); for (const s of [1, -1]) y.hoop(HARD, [c[0] + ax[0] * s * 0.21, c[1] + ax[1] * s * 0.21, c[2] + ax[2] * s * 0.21], [1, 0, 0], q, 0.47, 0.010, 0.016, 24); yield;
@@ -132,7 +131,7 @@ export function* table(y: WorkSlip): Generator<void> {
   { const c: Spot = [0.12, top, 0.90]; from = m.points; m.age = 0.2; y.turned(HARD, c, [c[0], c[1] + 1, c[2]], [[0, 0.075], [0.008, 0.078], [0.012, 0.03], [0.02, 0.018], [0.06, 0.016], [0.065, 0.024], [0.085, 0.024], [0.085, 0.012]], 12, 0.6); y.metal(from, BRASS); m.age = 0.1; y.turned(WOOD, [c[0], c[1] + 0.08, c[2]], [c[0], c[1] + 1, c[2]], [[0, 0.013], [0.035, 0.012], [0.045, 0.010], [0.043, 0.002]], 8, 1); }
   for (let k = 0; k < 3; k++) tome(y, [0.86, top + 0.002 + k * 0.05, -0.36], 0.5 + k * 0.35, 0.26, 0.19 - k * 0.02, 0.048, k === 1 ? ENAMEL : LEATHER, 0.45 + 0.2 * k);
   { const c: Spot = [0.86, top + 0.156, -0.36]; from = m.points; m.age = 0.1; y.hoop(HARD, [c[0], c[1] + 0.012, c[2]], [1, 0, 0], [0, 0, 1], 0.055, 0.010, 0.022, 14); y.metal(from, BRASS); m.age = 0.1; const g = y.put(GLASS, c[0], c[1] + 0.022, c[2], UP, 0, 0), ring = Array.from({ length: 10 }, (_, k) => y.put(GLASS, c[0] + cos(k / 10 * TAU) * 0.05, c[1] + 0.014, c[2] + sin(k / 10 * TAU) * 0.05, [cos(k / 10 * TAU) * 0.4, 1, sin(k / 10 * TAU) * 0.4], 0, 0)); for (let k = 0; k < 10; k++) m.face(g, ring[k], ring[(k + 1) % 10]); }
-  void WHOLE; void STEEL; void min; yield;
+  yield;
 }
 
 /** Under the stair: a crate, a barrel, a ladder against the wall, planks. */

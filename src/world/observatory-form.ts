@@ -8,7 +8,7 @@ import { ways } from "./giant";
 import { hull, lies, type Half } from "./giant-ground";
 import { noise, rand2 } from "./noise";
 
-const { abs, atan2, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math;
+const { abs, atan2, cos, exp, floor, hypot, max, PI, sin, sqrt } = Math;
 export const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -195,4 +195,3 @@ export function lightAt(holes: readonly Hole[], room: Room, s: number, x: number
   told.sky = 1 - exp(-1.25 * sky); told.fire = 1 - exp(-5.0 * fire);
   return told;
 }
-void min;

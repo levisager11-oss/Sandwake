@@ -10,6 +10,8 @@ export const TABLE = { r: 1.18, high: 0.84 } as const;
 /** Along the wall of the room: shelves, a desk, the clock; a globe of the sky, a sphere of rings on its foot, and under the stair what nobody needed. (Their fronts look to the middle.) */
 export const SHELF = { ...at(282, 5.10), a: 1.25, b: 0.27, high: 2.45 } as const, DESK = { ...at(243, 4.80), a: 0.95, b: 0.42, high: 0.80 } as const, CLOCK = { ...at(304, 5.16), a: 0.36, b: 0.24, high: 2.35 } as const;
 export const GLOBE = { ...at(203, 3.55), r: 0.52, high: 1.45 } as const, SPHERE = { ...at(112, 2.95), r: 0.56, high: 1.62 } as const, CASE = { ...at(131, 4.72), a: 0.52, b: 0.36, high: 0.62 } as const, CHAIR = { ...at(236, 3.85), a: 0.24, b: 0.24, high: 0.46 } as const;
+/** Outside, left of the door: the half of the dome's shutter that has come down and leans at the wall. */
+export const SHUTTER = { ...at(-41, 8.35), a: 0.52, b: 0.95, high: 1.3 } as const;
 /** Up there: the steps for whoever looks through the telescope, a small table with what belongs to it, the wheel that turns the dome. */
 export const LADDER = { x: 1.05, z: TUBE.z + 2.75, a: 0.34, b: 0.62, turn: deg(8), high: 0.72 } as const, STAND = { ...at(108, 4.75), a: 0.55, b: 0.36, high: 0.78 } as const, CRANK = { ...at(52, 5.35), a: 0.24, b: 0.30, high: 1.25 } as const;
 /** In the house: a bed, a stove, a table that has slid down to the open end, a cupboard, a stool. */
@@ -17,7 +19,7 @@ export const BED = { x: -2.45, z: -2.55, a: 0.52, b: 1.02, high: 0.46 } as const
 
 export const PLACED: readonly Piece[] = [
   { on: "ground", x: 0, z: 0, a: TABLE.r, b: TABLE.r, turn: 0, h: FOOT + TABLE.high, round: true },
-  ...[SHELF, DESK, CLOCK, CASE, CHAIR].map((q): Piece => ({ on: "ground", x: q.x, z: q.z, a: q.a, b: q.b, turn: q.turn, h: FOOT + q.high })),
+  ...[SHELF, DESK, CLOCK, CASE, CHAIR, SHUTTER].map((q): Piece => ({ on: "ground", x: q.x, z: q.z, a: q.a, b: q.b, turn: q.turn, h: FOOT + q.high })),
   ...[GLOBE, SPHERE].map((q): Piece => ({ on: "ground", x: q.x, z: q.z, a: q.r * 0.8, b: q.r * 0.8, turn: 0, h: FOOT + q.high, round: true })),
   { on: "high", x: LADDER.x, z: LADDER.z, a: LADDER.a, b: LADDER.b, turn: LADDER.turn, h: HIGH + LADDER.high },
   ...[STAND, CRANK].map((q): Piece => ({ on: "high", x: q.x, z: q.z, a: q.a, b: q.b, turn: q.turn, h: HIGH + q.high })),

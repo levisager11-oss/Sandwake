@@ -1,6 +1,6 @@
 // The house that has slid towards the crater: its walls with their gable, half a roof, a floor that slopes, and what whoever lived there left
 // behind. The wall over the crater has gone down; what hangs in there tells what is upright. All of it is given in the house's own space.
-import { deg, GAPS, HOUSE, mix, roofed, wallTop, type Gap } from "../../world/observatory-form";
+import { GAPS, HOUSE, mix, roofed, wallTop, type Gap } from "../../world/observatory-form";
 import { BED, BOARD, CUPBOARD, STOVE } from "../../world/observatory-things";
 import { noise, rand2 } from "../../world/noise";
 import { barrel } from "./goods";
@@ -57,8 +57,8 @@ export function* roof(y: WorkSlip): Generator<void> {
     // Rows of split boards, each over the one below; grey outside, brown within.
     for (let j = 0; j < rows; j++) for (const under of fine ? [false, true] : [false]) {
       const v0 = j / rows, v1 = (j + 1) / rows + (fine ? 0.015 : 0), wave = (i: number): number => fine ? 0.022 * (rand2(i + j * 31, side + 2, 863) - 0.3) : 0;
-      m.sheet = under ? WITHIN : 0; m.age = under ? 0.35 : 0.88;
-      y.patch(WOOD, cols, 1, (i, k) => { const s = s0 + (s1 - s0) * i / cols, p = at(side, s, k ? v1 : v0, (under ? 0.05 : 0.09) + (k ? 0 : 0.035) + wave(i)); return { p, n: under ? [-n[0], -n[1], -n[2]] : n, u: (k ? v1 : v0) * 4 + rand2(i, j, 864), v: s * 1.0 + grain(rand2(j, 1, 864)) }; }, (i) => { const s = s0 + (s1 - s0) * (i + 0.5) / cols; return !roofed(side, s, (v0 + v1) / 2) || fine && rand2(i + j * 31, 7 + side, 863) < 0.06; });
+      m.sheet = under ? WITHIN : 0; m.age = under ? 0.30 : 0.62;
+      y.patch(WOOD, cols, 1, (i, k) => { const s = s0 + (s1 - s0) * i / cols, p = at(side, s, k ? v1 : v0, (under ? 0.05 : 0.09) + (k ? 0 : 0.035) + wave(i)); return { p, n: under ? [-n[0], -n[1], -n[2]] : n, u: (k ? v1 : v0) * 4 + rand2(i, j, 864), v: s * 1.0 + grain(rand2(j, 1, 864)) }; }, (i) => { const s = s0 + (s1 - s0) * (i + 0.5) / cols; return !roofed(side, s, (v0 + v1) / 2) || fine && s < -0.6 && rand2(i + j * 31, 7 + side, 863) < 0.035; });
     }
     yield;
     if (!detail) continue;
@@ -96,8 +96,8 @@ export function* rooms(y: WorkSlip): Generator<void> {
     for (const [k, [u, h]] of ([[0.45, 0.64], [0.28, 0.64], [-0.12, 1.07], [0.5, 1.07], [-0.2, 1.435], [-0.38, 1.435]] as const).entries()) { m.sheet = WITHIN; jar(m, within(y.f, frameOf(...p(0.02, h, u), k)), k % 2 ? SMALL : BOWL, k * 0.17); } m.sheet = WITHIN; yield; }
   // What hangs there hangs upright: a lamp from the beam, a coat on its hook.
   { const g = y.down, top: Spot = [0.35, H - 0.14, 0.6], c = (l: number): Spot => [top[0] + g[0] * l, top[1] + g[1] * l, top[2] + g[2] * l], from = m.points; m.age = 0.2; y.round(HARD, [c(0), c(0.55)], () => 0.005, 4); y.turned(HARD, c(0.5), c(1.0), [[0.02, 0.01], [0.05, 0.10], [0.08, 0.17], [0.09, 0.17], [0.10, 0.05], [0.22, 0.055], [0.23, 0.08], [0.30, 0.075], [0.33, 0.02]], 12, 0.5); y.metal(from, BRASS);
-    const h: Spot = [X - 0.10, 1.85, -1.35], side: Spot = [0, 0, 1]; m.age = 0.65; y.patch(CLOTH, 7, 8, (i, j) => { const t = j / 8, u = i / 7 - 0.5, w = 0.16 + 0.30 * min(1, t * 2.6), fall = 1.15 * t, fold = 0.045 * sin(u * 17) * (0.3 + t); return { p: [h[0] + g[0] * fall - 0.05 - fold - 0.10 * sin(min(1, t * 2) * PI / 2) * (1 - 4 * u * u), h[1] + g[1] * fall - 0.09 * abs(u) * (1 - t), h[2] + g[2] * fall + side[2] * u * w * 1.9], n: unit([-1, 0.1, u * 1.2 + 0.5 * cos(u * 17)]), u: 0.62 + 0.07 * u, v: 0.2 + 0.2 * t, shade: 0.8, left: j === 8 ? 0.05 : 9 }; }); yield; }
+    const h: Spot = [X - 0.10, 1.85, -1.35], side: Spot = [0, 0, 1]; m.age = 0.65; y.patch(CLOTH, 7, 8, (i, j) => { const t = j / 8, u = i / 7 - 0.5, w = 0.07 + 0.27 * min(1, t * 3.2) ** 0.6 + 0.05 * t, fall = 1.22 * t, fold = 0.045 * sin(u * 17) * (0.3 + t); return { p: [h[0] + g[0] * fall - 0.05 - fold - 0.10 * sin(min(1, t * 2) * PI / 2) * (1 - 4 * u * u), h[1] + g[1] * fall - 0.09 * abs(u) * (1 - t), h[2] + g[2] * fall + side[2] * u * w * 1.9], n: unit([-1, 0.1, u * 1.2 + 0.5 * cos(u * 17)]), u: 0.62 + 0.07 * u, v: 0.2 + 0.2 * t, shade: 0.8, left: j === 8 ? 0.05 : 9 }; }); yield; }
   // A shelf over the bed, and the barrel by the door.
   m.age = 0.35; y.board([-X + 0.13, 1.62, -3.3], [-X + 0.13, 1.58, -1.75], UP, 0.24, 0.03, 0.5); { const from = m.points; for (let k = 0; k < 7; k++) { const d = (n: number): number => rand2(k, n, 868), s = -2.95 + 0.85 * (k / 7) + (k > 4 ? 0.3 : 0), h = 0.2 + 0.08 * d(1), lean = k > 4 ? 0.10 : 0.02; m.age = 0.4 + 0.4 * d(2); y.board([-X + 0.13, 1.63, s], [-X + 0.13, 1.63 + h, s + lean], [0, 0, 1], 0.17, 0.045, d(3)); } y.metal(from, CANVAS); }
-  { const x = -0.75, z = -3.45, w = 0.3; m.age = 0.5; barrel(y, { at: (p, h, q) => [x + cos(w) * p - sin(w) * q, h, z + sin(w) * p + cos(w) * q], way: (p, h, q) => [cos(w) * p - sin(w) * q, h, sin(w) * p + cos(w) * q], a: 0.31, b: 0.31, h: 0.40, n: 2 }); } void deg; yield;
+  { const x = -0.75, z = -3.45, w = 0.3; m.age = 0.5; barrel(y, { at: (p, h, q) => [x + cos(w) * p - sin(w) * q, h, z + sin(w) * p + cos(w) * q], way: (p, h, q) => [cos(w) * p - sin(w) * q, h, sin(w) * p + cos(w) * q], a: 0.31, b: 0.31, h: 0.40, n: 2 }); } yield;
 }

@@ -2,6 +2,7 @@
 // plates of copper gone brown and green, charts of the sky that somebody painted on the walls. And the light of the lava below.
 import { Vector4, type IUniform } from "three";
 import { GRAIN, RUST, STONE } from "../rocks/skins";
+import { TURN_GLSL } from "../sure.glsl";
 import { BLOCKWORK, COPPER } from "./mould";
 
 export const workUniforms: Record<string, IUniform> = {
@@ -12,7 +13,7 @@ export const workUniforms: Record<string, IUniform> = {
 };
 
 /** Needs uSkins, `turned`, and the two skins every material has read already (`coarse`, `fine`). */
-export const WORK_GLSL = /* glsl */`
+export const WORK_GLSL = /* glsl */`${TURN_GLSL}
 uniform vec4 uLava, uDust;
 float pip(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
 struct Work { vec3 colour; vec3 n; float shine, gloss, metal, dusty, open; };
@@ -25,7 +26,7 @@ Work worked(int sheet, vec2 on, vec3 G, vec4 coarse, vec4 fine, float worn, floa
     // Rows of blocks, none as long as the next one; ash and lime have washed out between them.
     float j = floor(on.y / 0.40), wide = 0.62 + 0.42 * pip(vec2(j, 3.0)), along = on.x / wide + pip(vec2(j, 7.0)), i = floor(along), dice = pip(vec2(i, j));
     vec2 f = vec2(fract(along), fract(on.y / 0.40)), to = (0.5 - abs(f - 0.5)) * vec2(wide, 0.40); float seam = min(to.x, to.y) + mottle * 0.035 + grit * 0.012, near = 1.0 - smoothstep(0.02, 0.16, px);
-    vec3 stone = mix(vec3(0.046, 0.043, 0.043), vec3(0.118, 0.107, 0.098), clamp(0.40 + (dice - 0.5) * 0.7 + mottle * 0.9 + grit * 0.45, 0.0, 1.0));
+    vec3 stone = mix(vec3(0.046, 0.043, 0.043), vec3(0.118, 0.107, 0.098), clamp(0.40 + (dice - 0.5) * 0.5 + mottle * 0.8 + grit * 0.45, 0.0, 1.0));
     if (dice > 0.86) stone = mix(stone, vec3(0.110, 0.074, 0.060), 0.40);
     float joint = smoothstep(0.030, 0.008, seam) * near; stone = mix(stone, vec3(0.150, 0.140, 0.128) * (0.7 + 0.8 * fine.a), joint * 0.55);
     // (A stone in one piece has none of that: an age of 1 tells.)
@@ -45,7 +46,7 @@ Work worked(int sheet, vec2 on, vec3 G, vec4 coarse, vec4 fine, float worn, floa
     o.metal = 1.0 - 0.7 * green; o.shine = mix(0.34, 0.05, green); o.gloss = mix(0.60, 0.3, green); o.dusty = indoors ? 0.2 : 0.35;
   } else {
     // Dark blue, the lines laid in with gold: the rim with its degrees, the hours, the paths of the two moons, and stars.
-    float r = length(on), a = atan(on.x, on.y), e = max(px * 0.75, 0.0011), gold = 0.0;
+    float r = length(on), a = turnOf(on.yx), e = max(px * 0.75, 0.0011), gold = 0.0;
     #define LINE(d, w) smoothstep((w) + e, (w) - e, abs(d)) * min(1.0, ((w) + 0.0004) / e)
     gold = max(gold, max(LINE(r - 0.985, 0.0055), max(LINE(r - 0.925, 0.0022), LINE(r - 0.885, 0.0032))));
     float tick = abs(fract(a * 11.459156 + 0.5) - 0.5) / 11.459156 * r; if (r > 0.925 && r < 0.985) gold = max(gold, LINE(tick, 0.0018)); // (72 of them)

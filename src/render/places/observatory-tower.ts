@@ -2,7 +2,7 @@
 // its room, the stair that winds up along the wall, the planks of the platform, and the gallery that hangs out over the crater.
 import { aside, CEILING, CORNICE, CRACK, crackAt, deg, DOOR, DRUM, FOOT, GALLERY, HIGH, hollow, INNER, OPEN, outer, RING, round, smooth, STAIR, stairAt, TAU, WINDOWS, type Opening } from "../../world/observatory-form";
 import { noise, rand2 } from "../../world/noise";
-import { BRASS, DARK, grain, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
+import { BRASS, grain, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
 import { BLOCKWORK, HARD, WHOLE, WITHIN, WOOD } from "./mould";
 import { CLAY } from "./cave-stone.glsl";
 import { unit } from "./slip";
@@ -80,7 +80,7 @@ export function* reveals(y: WorkSlip): Generator<void> {
     }
     // Dressed stones round it, a little proud of the wall.
     m.sheet = BLOCKWORK; m.age = 0.6; const wide = n ? 0.20 : 0.34, proud = n ? 0.05 : 0.09;
-    for (const [k0, k1] of n ? [[0, line.length - 1]] : [[0, line.length - 1]]) y.patch(CLAY, k1 - k0, 3, (i, j) => { const [x, h, nx, ny] = line[k0 + i], w = j < 2 ? 0 : wide, over = j === 0 || j === 3 ? -0.05 : proud, p: [number, number] = [x - nx * w, h - ny * w], nn: Spot = j === 0 || j === 3 ? [e[0] * nx * (j ? -1 : 1), ny * (j ? -1 : 1), e[2] * nx * (j ? -1 : 1)] : out(o.a); return { p: at(p[0], p[1], outer(p[1]) + over), n: nn, u: n * 7 + 0.07 + (k0 + i) * 0.31, v: 0.12 + w, shade: 0.85 }; });
+    y.patch(CLAY, line.length - 1, 3, (i, j) => { const [x, h, nx, ny] = line[i], w = j < 2 ? 0 : wide, over = j === 0 || j === 3 ? -0.05 : proud, p: [number, number] = [x - nx * w, h - ny * w], nn: Spot = j === 0 || j === 3 ? [e[0] * nx * (j ? -1 : 1), ny * (j ? -1 : 1), e[2] * nx * (j ? -1 : 1)] : out(o.a); return { p: at(p[0], p[1], outer(p[1]) + over), n: nn, u: n * 7 + 0.07 + i * 0.31, v: 0.12 + w, shade: 0.85 }; });
     m.sheet = 0; m.age = 0.35; if (n) y.board([at(-o.half - 0.26, 0, outer(o.low) + 0.05)[0], o.low - 0.09, at(-o.half - 0.26, 0, outer(o.low) + 0.05)[2]], [at(o.half + 0.26, 0, outer(o.low) + 0.05)[0], o.low - 0.09, at(o.half + 0.26, 0, outer(o.low) + 0.05)[2]], UP, 0.24, 0.13, 0.3, 0);
     yield;
   }
@@ -211,5 +211,5 @@ export function* gallery(y: WorkSlip): Generator<void> {
   m.sheet = 0; m.age = 0.55;
   for (let k = 0; k <= n; k++) { const a = from + 0.03 + (end - from) * k / n, p = round(a, r, top), q = line(top + 1.0)[k]; y.round(HARD, fine ? [[p[0], top - 0.02, p[2]], [p[0], top + 0.5, p[2]], q] : [[p[0], top, p[2]], q], () => k % 3 ? 0.013 : 0.026, fine ? 5 : 3); }
   for (const h of [0.45, 1.0]) y.beam(HARD, line(top + h), () => UP, h > 0.9 ? 0.055 : 0.02, h > 0.9 ? 0.022 : 0.03);
-  y.metal(first, STEEL); void DARK; yield;
+  y.metal(first, STEEL); yield;
 }

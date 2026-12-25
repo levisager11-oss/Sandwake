@@ -30,7 +30,7 @@ export function looms(far: number): readonly [number, number] { const wide = 1 +
 export const SEEN = 9800;
 /** For the shafts of light: where one ends. */
 export const observatoryLit: Lit<ObservatoryPlace> = {
-  is: isObservatory, hull: (p) => p.home.tower, outside: () => 0, thin: 0.5,
+  is: isObservatory, hull: (p) => p.home.tower, outside: () => 0, thin: 0.5, round: 14.5,
   about: (p, x, y, z) => p.floor!(x, z, y) > -1e9,
   ends: (p, _h, s, x, y) => roomAt(p.home, x, y, s) === null || y < 0.1 || y > 8.7 && y < 9.0 && Math.hypot(x, s) < 6,
 };

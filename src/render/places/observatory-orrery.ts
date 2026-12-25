@@ -2,13 +2,11 @@
 // with two moons, wheels in wheels that turned all of it, and round it a ring with the names of the months rubbed off. It hangs askew:
 // one of its rods has broken, and the outermost world lies on the floor.
 import { CEILING, FOOT, STAIR, TAU } from "../../world/observatory-form";
-import { TABLE } from "../../world/observatory-things";
-import { rand2 } from "../../world/noise";
 import { BRASS, ENAMEL, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
 import { HARD, WHOLE, WITHIN } from "./mould";
 import { cross, unit } from "./slip";
 
-const { cos, PI, sin } = Math, UP: Spot = [0, 1, 0];
+const { cos, PI, sin } = Math;
 /** Where the sun hangs, and how large the ring is. */
 const SUN = 4.15, RIM = STAIR.in - 0.85;
 /** The plane of the ring: it has sunk on the side where its rod is gone. */
@@ -47,7 +45,7 @@ export function* orrery(y: WorkSlip): Generator<void> {
     m.age = 0.12; arm(y, w.up, w.at, w.long, w.back); y.round(HARD, [on(w.at, w.long, w.up - 0.02), on(w.at, w.long, w.up + 0.10)], () => 0.010, 5); seal(BRASS);
     const c = on(w.at, w.long, w.up + 0.10 + w.r); m.age = n === 0 ? 0.6 : 0.35; y.ball(HARD, c, w.r, 12, 0.4); seal(w.of);
     m.age = 0.12;
-    if (n === 2) for (const [q, lean, turn, big] of [[0.30, 0.44, 0.6, 0.038], [0.42, -0.72, 2.6, 0.022]] as const) { const e: Spot = unit([1, lean, 0]), f = cross([0, 0, 1], e), g: Spot = [0, 0, 1]; void f; y.hoop(HARD, c, e, g, q, 0.007, 0.009, 24); y.ball(HARD, [c[0] + (e[0] * cos(turn)) * q, c[1] + e[1] * cos(turn) * q, c[2] + sin(turn) * q], big, 8, 1); }
+    if (n === 2) for (const [q, lean, turn, big] of [[0.30, 0.44, 0.6, 0.038], [0.42, -0.72, 2.6, 0.022]] as const) { const e: Spot = unit([1, lean, 0]), g: Spot = [0, 0, 1]; y.hoop(HARD, c, e, g, q, 0.007, 0.009, 24); y.ball(HARD, [c[0] + (e[0] * cos(turn)) * q, c[1] + e[1] * cos(turn) * q, c[2] + sin(turn) * q], big, 8, 1); }
     if (n === 3) y.hoop(HARD, c, unit([1, 0.3, 0.1]), unit([-0.1, 0.05, 1]), w.r * 1.75, 0.06, 0.006, 26);
     seal(BRASS); yield;
   }
@@ -59,5 +57,4 @@ export function* orrery(y: WorkSlip): Generator<void> {
   for (let k = 0; k < 4; k++) { const a = k * PI / 2 + 0.5; y.beam(HARD, [on(a, 0.60, 0.84), on(a, RIM * 0.72, 0.42), on(a, RIM - 0.04, 0.03)], () => N, 0.022, 0.014); } seal(BRASS); yield;
   // What came down: the farthest world, dented, with a piece of its arm.
   const x = 1.95, z = 1.45; m.age = 0.25; y.ball(HARD, [x, FOOT + 0.178, z], 0.185, 14, 0.5); y.round(HARD, [[x + 0.1, FOOT + 0.30, z + 0.06], [x + 0.62, FOOT + 0.14, z + 0.42], [x + 1.18, FOOT + 0.016, z + 0.66]], () => 0.014, 6); y.hoop(HARD, [x - 0.7, FOOT + 0.012, z + 0.75], [1, 0, 0], [0, 0, 1], 0.27, 0.012, 0.012, 22, 0.3, 5.9); seal(BRASS); yield;
-  void TABLE; void rand2; void UP;
 }

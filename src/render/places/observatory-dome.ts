@@ -1,10 +1,9 @@
 // The dome of the observatory: ribs of wood, plates of copper over them of which half are gone on the side of the crater, the slit with
 // what is left of its shutters, the toothed ring on which all of it turned, and the wheel that did that.
-import { aside, deg, DOME, domeAt, GORES, inSlit, onDome, plateGone, RING, round, SLIT, STEEP, TAU, tierAt, TIERS } from "../../world/observatory-form";
-import { CRANK } from "../../world/observatory-things";
-import { HIGH } from "../../world/observatory-form";
+import { aside, deg, DOME, domeAt, GORES, HIGH, inSlit, onDome, plateGone, RING, round, SLIT, STEEP, TAU, tierAt, TIERS } from "../../world/observatory-form";
+import { CRANK, SHUTTER } from "../../world/observatory-things";
 import { noise, rand2 } from "../../world/noise";
-import { BRASS, grain, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
+import { BRASS, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
 import { COPPER, HARD, MIRROR, WHOLE, WITHIN, WOOD } from "./mould";
 import { CLAY } from "./cave-stone.glsl";
 import { unit } from "./slip";
@@ -86,8 +85,11 @@ export function* slit(y: WorkSlip): Generator<void> {
   { m.sheet = 0; const p = along((x0 + x1) / 2, 0.42, 0.45), rim = [[-0.11, -0.13], [0.09, -0.14], [0.13, 0.03], [0.05, 0.15], [-0.10, 0.12]].map(([a, b]) => { const k = y.put(MIRROR, ...p, UP, a, b); m.on[k * 4 + 3] = 2; return k; }); for (let k = 1; k < rim.length - 1; k++) m.tri(rim[0], rim[k], rim[k + 1]); }
   yield;
   if (!fine) return;
-  // The other one has come down: it leans at the foot of the tower, bent where it struck.
-  for (const under of [false, true]) { m.sheet = COPPER; m.age = 0.6; y.patch(CLAY, 3, 9, (i, j) => { const t = j / 9, s = (i / 3 - 0.5) * 1.12, bow = 0.55 * sin(t * PI) * (t < 0.3 ? 0.6 : 1), a = deg(-61), r = 9.35 - 2.75 * t ** 1.15, q = round(a, r - bow * 0.35, 0.03 + 4.9 * t ** 0.92 + bow * 0.4), e: Spot = [cos(a), 0, sin(a)], tw = 0.25 * t, n = unit([sin(a) * 0.86, 0.5, -cos(a) * 0.86]), f = under ? -1 : 1; return { p: [q[0] + e[0] * s, q[1] + s * tw + (under ? -0.03 : 0), q[2] + e[2] * s], n: [n[0] * f, n[1] * f, n[2] * f], u: s, v: t * 6, worn: 0.45, shade: under ? 0.4 : 1 }; }); }
+  // The other one has come down: it leans at the foot of the tower, still bent as the dome is, one corner folded where it struck.
+  const lean = (u: number, t: number, off: number): Spot => { const a = SHUTTER.turn, bow = 0.62 * sin(t * PI) - 0.10 * (2 * u) ** 2 + off, fold = max(0, u + 0.75 - t * 4) * 0.45, q = round(a, 9.35 - 2.75 * t + bow * 0.80 + fold, 0.02 + 4.75 * t + bow * 0.50 + fold * 0.6), s = u * 1.12 + 0.16 * t; return [q[0] + cos(a) * s, q[1] + u * 0.20 * t, q[2] + sin(a) * s]; };
+  const outward = (u: number, t: number): Spot => { const a = SHUTTER.turn, w = 0.5 + 0.55 * (t - 0.5), side = -0.35 * u * 2; return unit([sin(a) * cos(w) + cos(a) * side * -1, sin(w), -cos(a) * cos(w) + sin(a) * side * -1]); };
+  for (const under of [false, true]) { m.sheet = COPPER; m.age = 0.5; y.patch(CLAY, 4, 10, (i, j) => { const u = i / 4 - 0.5, t = j / 10, n = outward(u, t), f = under ? -1 : 1; return { p: lean(u, t, under ? -0.03 : 0), n: [n[0] * f, n[1] * f, n[2] * f], u: u * 1.12, v: t * 6, worn: 0.5, shade: under ? 0.4 : 1 }; }); }
+  for (const u of [-0.5, 0, 0.5]) { const p = Array.from({ length: 11 }, (_, k) => lean(u, k / 10, 0.03)); y.beam(CLAY, p, (k) => outward(u, k / 10), 0.045, 0.07, [false, true, true], undefined, u); }
   yield;
 }
 
@@ -107,5 +109,5 @@ export function* ring(y: WorkSlip): Generator<void> {
   m.age = 0.35; y.board([c[0] - e[0] * 0.17, HIGH, c[2] - e[2] * 0.17], [c[0] - e[0] * 0.04, HIGH + 1.15, c[2] - e[2] * 0.04], n, 0.11, 0.10, 0.3); y.board([c[0] + e[0] * 0.17, HIGH, c[2] + e[2] * 0.17], [c[0] + e[0] * 0.04, HIGH + 1.15, c[2] + e[2] * 0.04], n, 0.11, 0.10, 0.6); yield;
   from = m.points; m.age = 0.2; y.hoop(HARD, hub, e, UP, 0.36, 0.03, 0.035, 24); for (let k = 0; k < 5; k++) { const a = k / 5 * TAU + 0.3; y.round(HARD, [hub, [hub[0] + (e[0] * cos(a)) * 0.35, hub[1] + sin(a) * 0.35, hub[2] + e[2] * cos(a) * 0.35]], (q) => q ? 0.010 : 0.017, 5); }
   { const a = 0.9, g: Spot = [hub[0] + e[0] * cos(a) * 0.35, hub[1] + sin(a) * 0.35, hub[2] + e[2] * cos(a) * 0.35]; y.round(HARD, [g, [g[0] + n[0] * 0.13, g[1], g[2] + n[2] * 0.13]], () => 0.017, 7); } y.metal(from, BRASS); yield;
-  from = m.points; m.age = 0.6; const o = round(Math.atan2(c[0], -c[2]), DOME - 0.42, 0); y.round(HARD, [[c[0], HIGH + 0.98, c[2]], [o[0], HIGH + 1.0, o[2]], [o[0], RING + 0.16, o[2]]], () => 0.022, 6); y.turned(HARD, [o[0], RING - 0.02, o[2]], [o[0], RING + 0.2, o[2]], [[0, 0.02], [0, 0.10], [0.2, 0.10], [0.2, 0.02]], 10); y.metal(from, STEEL); void grain; yield;
+  from = m.points; m.age = 0.6; const o = round(Math.atan2(c[0], -c[2]), DOME - 0.42, 0); y.round(HARD, [[c[0], HIGH + 0.98, c[2]], [o[0], HIGH + 1.0, o[2]], [o[0], RING + 0.16, o[2]]], () => 0.022, 6); y.turned(HARD, [o[0], RING - 0.02, o[2]], [o[0], RING + 0.2, o[2]], [[0, 0.02], [0, 0.10], [0.2, 0.10], [0.2, 0.02]], 10); y.metal(from, STEEL); yield;
 }

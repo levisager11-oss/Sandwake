@@ -311,7 +311,7 @@ void main() {
   float sunny = reaches(vPos);
   if (sunny > 0.0) {
     // (In a cave the edges of the light are looked at from close by. The grain of the stone frays them.)
-    if (stuff == ${ROCK} || above > 50.0 || (salted && indoors && stuff == ${M.SAND})) sunny *= sunIn(vPos + (N - G) * 0.12, G, stuff == ${ROCK} ? 0.06 : 0.0);
+    if (stuff == ${ROCK} || above > 50.0 || (salted && indoors && stuff == ${M.SAND}) || (indoors && uLava.w > 0.0 && stuff != ${M.PANE} && !cloth)) sunny *= sunIn(vPos + (N - G) * 0.12, G, stuff == ${ROCK} ? 0.06 : 0.0);
     else sunny *= sunPast(vPos - (indoors && stuff == ${M.PANE} ? G * 0.5 : vec3(0.0)), G, cloth ? 0.05 : salted && stuff == ${M.SAND} && !indoors ? 0.40 : 0.0);
     sunny *= shaded(vPos);
     // (Where nobody has worked out how the sun gets in: what sees no sky has none.)
@@ -345,7 +345,7 @@ void main() {
     vec3 H = normalize(uLamp + V), R = reflect(-V, N); float hit = max(dot(N, H), 0.0), wide = mix(12.0, 1600.0, gloss * gloss * gloss * gloss);
     vec3 tint = mix(vec3(1.0), vec3(1.0, 0.86, 0.66), metal * 0.7);
     colour += tint * shine * (sun * pow(hit, wide) * min(0.5 + 0.03 * wide, 16.0) + max(uSky0 + R.x * uSkyX + R.y * uSkyY + R.z * uSkyZ, 0.0) * 0.55 * open * day * (0.35 + 0.65 * pow(1.0 - max(dot(N, V), 0.0), 3.0) + metal * 0.5));
-    if (uLava.w > 0.0) colour += tint * shine * fire * pow(max(dot(N, normalize(below + V)), 0.0), min(wide, 60.0)) * 5.0;
+    if (uLava.w > 0.0) colour += tint * shine * fire * pow(max(dot(N, normalize(below + V + 1e-4)), 0.0), min(wide, 60.0)) * 5.0;
     // The flame of the lamp in brass and glass.
     if (uTorch.w > 0.0) { vec3 l = uTorch.xyz - vPos; float q = dot(l, l); colour += tint * shine * vec3(1.0, 0.60, 0.27) * uTorch.w * pow(max(dot(N, normalize(l * inversesqrt(q) + V)), 0.0), min(wide, 260.0)) * min(0.5 + 0.03 * wide, 6.0) / (0.35 + q); }
   }

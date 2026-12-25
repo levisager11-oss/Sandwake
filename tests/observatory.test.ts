@@ -11,7 +11,7 @@ import { height } from "../src/world/dunes";
 import { lies } from "../src/world/giant-ground";
 import { crackAt, height as landHeight, LEVELLED, LOOKOUT, VOLCANO } from "../src/world/lands";
 import { rand2 } from "../src/world/noise";
-import { isObservatory, REACH, type ObservatoryPlace } from "../src/world/observatory";
+import { isObservatory, REACH } from "../src/world/observatory";
 import { angleOf, CRACK, crackAt as partedAt, deg, DOOR, FOOT, GALLERY, HIGH, houseAt, HOUSE, INNER, OPEN, outer, roomAt, STAIR, stairAt, STEPS, stepsAt, tubeAt } from "../src/world/observatory-form";
 import { solidAt } from "../src/world/observatory-ground";
 import { landmark, nearestStone, NET, placeIn, placesNear } from "../src/world/places";
