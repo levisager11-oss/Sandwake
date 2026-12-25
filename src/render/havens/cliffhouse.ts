@@ -15,10 +15,13 @@ interface Hole { u: number; w: number; y: number; h: number; lit: number; door: 
 type S = { at: Side; half: number; way: P3 };
 
 export function* cliffhouse(k: Kit, h: Home, o: HomeLook): Generator<void, Door> {
+  if (h.make === "black") { cell(k, h); return { x: h.x, y: h.y, z: h.z + h.hz, ox: 0, oz: 1 }; }
+  if (h.make === "blocks") { yield* bastion(k, h); return { x: h.x, y: h.y, z: h.z + h.hz, ox: 0, oz: 1 }; }
   // (Those near the table have walls that are really as thick as they look; on the others windows are only laid on.)
   const old = h.ruin > 0.3, near = !o.plain, cut = near && Math.hypot(h.x, h.z + h.hz - o.far) < 50 || h.ruin > 0.5, stone = h.make === "stone", tilt = new Frame(h.x, h.y, h.z, h.turn, h.lx, h.lz);
   const lime = stone ? k.between(0.10, 0.62) : k.between(0.86, 1) - (o.left ? 0.4 : 0), tint = stone ? k.pick([0, 0, OCHRE, ROSE]) : k.pick([0, 0, 0, OCHRE, OCHRE, ROSE, INDIGO]), paint = k.pick(o.dyes), shift = k.shake() * 9, dice = k.shake();
-  let door: Door = { x: h.x, y: h.y, z: h.z, ox: 0, oz: 1 };
+  // (In a plain one the first lit window gives the light of all of them.)
+  let door: Door = { x: h.x, y: h.y, z: h.z, ox: 0, oz: 1 }, shines = 0;
   // On which floor its back meets the ground, if it has one: there is another door.
   const behind = ((): number => { if (!h.back) return -1; const [bx, , bz] = tilt.at(0, 0, -h.hz - 0.8), g = o.lie.ground(bx, bz) - h.y; return clamp(Math.round(g / h.high), 0, h.floors - 1); })();
   /** The box of one floor. */
@@ -37,8 +40,8 @@ export function* cliffhouse(k: Kit, h: Home, o: HomeLook): Generator<void, Door>
       } else if (n === 0) { const m = Math.max(1, Math.round((wide - 0.6) / k.between(1.8, 2.7))); for (let i = 0; i < m; i++) if (!stone || k.chance(0.7)) win(((i + 0.5) / m - 0.5) * (wide - 0.5), k.between(0.55, 0.9)); }
       else if (n !== 2 && near && k.chance(0.34)) win(s.half * (n === 1 ? -1 : 1) * k.between(0.2, 0.62), k.between(0.5, 0.75), 0.9);
       panel(k, h, s, cut ? holes : [], q, { boarded, lime, tint, paint, shift: shift + n * 7, dice, stone });
-      for (const g of holes) if (cut) opening(k, s, g, paint, o, old, stone, near); else pane(k, s, g, h, paint, o, stone);
-      if (near && !stone && !boarded && n !== 2 && h.make !== "black" && h.cover !== "flat") timbers(k, h, s, holes, near);
+      for (const g of holes) if (cut) opening(k, s, g, paint, o, old, stone, near); else { pane(k, s, g, h, paint, stone, near ? 1 : shines ? 0 : 1.7); if (g.lit > 0.25) shines++; }
+      if (near && !stone && !boarded && n !== 2 && h.cover !== "flat") timbers(k, h, s, holes, near);
       if (n === 0 && front) balcony(k, h, s, q, holes, o, paint, near);
     }
     // Where a floor stands out over the one below, the ends of its beams show.
@@ -118,15 +121,14 @@ function opening(k: Kit, s: S, q: Hole, dye: number, o: HomeLook, old: boolean, 
 }
 
 /** The same as one sees it from a stone's throw on: a dark surround, the room in it, and leaves of boards. */
-function pane(k: Kit, s: S, q: Hole, h: Home, dye: number, o: HomeLook, stone: boolean): void {
+function pane(k: Kit, s: S, q: Hole, h: Home, dye: number, stone: boolean, power: number): void {
   const u0 = q.u - q.w / 2, u1 = q.u + q.w / 2, top = Math.min(q.y + q.h, h.high - 0.1), [nx, , nz] = s.way, e = stone ? 0.10 : 0.14, w = stone ? 0.05 : 0;
   // (Narrower above than below, as those who build with clay like it.)
   k.use(WOOD, 0); { const f = k.points; for (const [u, y] of [[u0 - e - w, q.y - (q.door ? 0 : e)], [u1 + e + w, q.y - (q.door ? 0 : e)], [u1 + e, top + e], [u0 - e, top + e]] as const) { const [x, py, z] = s.at(u, y, 0.03); k.point(x, py, z, nx, 0, nz, u, y, 0, 0, 0.75); } k.quad(f, f + 1, f + 2, f + 3); }
   const half = q.w / 2 + 0.6 + k.shake(), floor = q.door ? q.y : q.y - 0.85, f = k.points; k.use(ROOM, 0); for (const [u, y] of [[u0, q.y], [u1, q.y], [u1, top], [u0, top]] as const) { const [x, py, z] = s.at(u, y, 0.05); k.point(x, py, z, nx, 0, nz, u - q.u, y - floor, half, 2.45, q.lit); } k.quad(f, f + 1, f + 2, f + 3);
-  if (q.lit > 0.25) { const [x, y, z] = s.at(q.u, q.y + q.h * 0.55, 0.6); k.lamp(x, y, z, 0.85 * q.lit * Math.sqrt(q.w * q.h), 3.6, 0.55 * Math.min(1.3, q.w * q.h * 0.75)); }
-  if (stone || q.door || !k.chance(0.7)) return;
+  if (q.lit > 0.25) { const [x, y, z] = s.at(q.u, q.y + q.h * 0.55, 0.6); k.lamp(x, y, z, 0.85 * power * q.lit * Math.sqrt(q.w * q.h), 3.6 * Math.max(1, power * 0.8), 0.55 * Math.min(1.3, q.w * q.h * 0.75)); }
+  if (stone || q.door || h.dice > 0.96 || !k.chance(0.5)) return;
   for (const g of [-1, 1]) { const a = g < 0 ? u0 - q.w * 0.5 - 0.04 : u1 + 0.04, b = a + q.w * 0.5; k.use(BOARD, dye); boards(k, s.at(a, q.y, 0.07), s.at(b, q.y, 0.07), s.at(b, top, 0.07), s.at(a, top, 0.07), [0, a], 1, 1, 0.95); }
-  void o;
 }
 
 /** A balcony over nothing: a floor on brackets, a parapet of boards, posts up to the eaves, and what hangs over it. */
@@ -144,6 +146,38 @@ function balcony(k: Kit, h: Home, s: S, q: number, holes: readonly Hole[], o: Ho
   const what = k.roll();
   if (what < 0.42) { const w = Math.min(half * 0.8, k.between(0.6, 1.2)), u = k.between(u0 + w, u1 - w), dyed = k.pick([...o.dyes, LINEN]), long = k.between(0.8, 1.5); cloth(k, s.at(u - w, rail + 0.1, d + 0.05), s.at(u + w, rail + 0.1, d + 0.05), s.at(u + w, rail + 0.1 - long, d + 0.07), s.at(u - w, rail + 0.1 - long, d + 0.07), dyed, 0.02, [0.01, 0.10], 3, 3); }
   else if (what < 0.75) { const w = half * k.between(0.4, 0.9), u = k.between(u0 + w, Math.max(u0 + w, u1 - w)), a = s.at(u - w, rail + 0.06, d + 0.04), b = s.at(u + w, rail + 0.06, d + 0.04); hang(k, a, b, s.way, k.between(0.7, near ? 2.2 : 1.6), k.pick([0, 1, 1, 3])); }
+}
+
+/** One of a long row of cells: boards black with tar, a steep lid of the same, and one slit from the floor to the eaves. */
+function cell(k: Kit, h: Home): void {
+  const f = new Frame(h.x, h.y, h.z, h.turn), H = h.high, cut = 0.3, out = 0.9, tar = (a: P3, b: P3, c: P3, d: P3, open: number): void => { k.use(BOARD, TARRED, 0.4); boards(k, a, b, c, d, [0, 0], 1, 1, open); };
+  for (const n of [0, 1, 3]) {
+    const s = sideOf(f, h.hx, h.hz, n), W = s.half; if (n) { tar(s.at(-W, 0), s.at(W, 0), s.at(W, H), s.at(-W, H), 0.8); continue; }
+    tar(s.at(-W, 0), s.at(-cut, 0), s.at(-cut, H), s.at(-W, H), 0.9); tar(s.at(cut, 0), s.at(W, 0), s.at(W, H), s.at(cut, H), 0.9);
+    const [nx, , nz] = s.way, top = H - 0.25; tar(s.at(-cut, top), s.at(cut, top), s.at(cut, H), s.at(-cut, H), 0.8); k.use(ROOM, 0); const q = k.points; for (const [u, y] of [[-cut, 0], [cut, 0], [cut, top], [-cut, top]]) { const p = s.at(u, y, -0.25); k.point(p[0], p[1], p[2], nx, 0, nz, u, y, 1.6, H, 0.75); } k.quad(q, q + 1, q + 2, q + 3);
+    const p = s.at(0, 1.5, 0.7); k.lamp(p[0], p[1], p[2], 1.0, 5, 0.8);
+  }
+  const X = h.hx + 0.06, low = H - 0.35, z = h.hz + out; tar(f.at(-X, low, z), f.at(X, low, z), f.at(X, H + h.peak, -h.hz), f.at(-X, H + h.peak, -h.hz), 1); tar(f.at(-X, low - 0.18, z), f.at(X, low - 0.18, z), f.at(X, low, z), f.at(-X, low, z), 0.8);
+}
+/** A block of grey stone, seven or eleven floors high, by somebody who has measured everything: slits in ranks, and in the middle one (its dice tell) a line of light from its foot to its top. */
+function* bastion(k: Kit, h: Home): Generator<void> {
+  const f = new Frame(h.x, h.y, h.z, h.turn), wall = wallOf(h), slit = h.dice > 0.9, cut = slit ? 0.62 : 0, stone = (a: P3, b: P3, c: P3, d: P3, nu: number, nv: number, open: number): void => { k.use(DRESSED, GRANITE, 0.5); k.sheet(nu, nv, (u, v, p) => { p.x = mix(mix(a[0], b[0], u), mix(d[0], c[0], u), v); p.y = mix(mix(a[1], b[1], u), mix(d[1], c[1], u), v); p.z = mix(mix(a[2], b[2], u), mix(d[2], c[2], u), v); p.a = 9; p.b = 3; p.c = 0; p.d = 0; p.open = open * mix(0.75, 1, v); }); };
+  for (const n of h.back ? [0, 1, 2, 3] : [0, 1, 3]) {
+    const s = sideOf(f, h.hx, h.hz, n), W = s.half, [nx, , nz] = s.way, nv = Math.max(2, Math.round(wall / 6)), mid = n === 0 && slit;
+    // (Its walls lean in a little, as those of dams do.)
+    const lean = 0.022, at = (u: number, y: number, out = 0): P3 => s.at(u * (1 - lean * y / W), y, out - lean * y * 1.2);
+    if (mid) { stone(at(-W, 0), at(-cut, 0), at(-cut, wall), at(-W, wall), 2, nv, 0.95); stone(at(cut, 0), at(W, 0), at(W, wall), at(cut, wall), 2, nv, 0.95); } else stone(at(-W, 0), at(W, 0), at(W, wall), at(-W, wall), Math.max(1, Math.round(W / 5)), nv, 0.95);
+    if (mid) {
+      const deep = 0.9, up = wall - 1.8; stone(at(-cut, up), at(cut, up), at(cut, wall), at(-cut, wall), 1, 1, 0.95); for (const e of [-1, 1]) { const a = at(e * cut, 0), b = at(e * cut, 0, -deep), c = at(e * cut, up, -deep), d = at(e * cut, up); if (e > 0) stone(a, b, c, d, 1, 3, 0.4); else stone(b, a, d, c, 1, 3, 0.4); }
+      k.use(ROOM, 0); const q = k.points; for (const [u, y] of [[-cut, 0], [cut, 0], [cut, up], [-cut, up]]) { const p = at(u, y, -deep); k.point(p[0], p[1], p[2], nx, 0, nz, u, y, cut + 0.5, up + 0.5, 1); } k.quad(q, q + 1, q + 2, q + 3);
+      for (let y = 1.6, i = 0; y < up; y += 4.2, i++) { const p = at(0, y, 0.9); k.lamp(p[0], p[1], p[2], 1.5, 8, 0); if (i % 3 === 1) { const l = at(0, y, -0.2); k.lamps.push({ x: l[0], y: l[1], z: l[2], power: 0, reach: 1, star: 2.2, dice: 0.5 }); } }
+    }
+    const m = Math.max(1, Math.round(W * 2 / 3.1)), bright = h.side > 0 ? 0.5 : 0.35; if (n === 0 || n === 2) for (let i = 0; i < m; i++) { const u = ((i + 0.5) / m - 0.5) * 2 * (W - 0.8); if (mid && Math.abs(u) < 1.6) continue; for (let q = 0; q < h.floors; q++) { if (n === 2 && q < 2) continue; const y0 = q * h.high + 1.3, on = (i * 5 + q * 3) % 7 < 2; k.use(ROOM, 0); const g = k.points; for (const [a, b] of [[-0.15, 0], [0.15, 0], [0.15, 1.75], [-0.15, 1.75]]) { const p = at(u + a, y0 + b, 0.04); k.point(p[0], p[1], p[2], nx, 0, nz, a, b + 0.5, 0.9, 2.8, on ? bright : 0.02); } k.quad(g, g + 1, g + 2, g + 3); if (on) { const p = at(u, y0 + 0.9, 0.4); k.lamp(p[0], p[1], p[2], 0.5, 3, 0.5); } } }
+    // One course that stands out, high up, and the edge of the roof.
+    for (const [y, w, d] of [[wall - 1.2, 0.35, 0.28], [wall + 0.35, 0.36, 0.12]]) { stone(at(-W - d, y - w, d), at(W + d, y - w, d), at(W + d, y + w, d), at(-W - d, y + w, d), 1, 1, 1); stone(at(-W - d, y + w, d), at(W + d, y + w, d), at(W + d, y + w, -0.6), at(-W - d, y + w, -0.6), 1, 1, 1); stone(at(-W - d, y - w, 0), at(W + d, y - w, 0), at(W + d, y - w, d), at(-W - d, y - w, d), 1, 1, 0.4); }
+    yield;
+  }
+  const c = (a: number, b: number, y: number): P3 => f.at(a * h.hx * 0.97, y, b * h.hz * 0.97); stone(c(-1, 1, wall - 0.1), c(1, 1, wall - 0.1), c(1, -1, wall - 0.1), c(-1, -1, wall - 0.1), 1, 1, 0.9); stone(c(-1, -1, 0), c(1, -1, 0), c(1, 1, 0), c(-1, 1, 0), 1, 1, 0.3);
 }
 
 // --- Roofs ----------------------------------------------------------------------------------------------------------
@@ -183,7 +217,7 @@ function gable(k: Kit, h: Home, f: Frame, hz: number, o: HomeLook, near: boolean
 }
 /** Beams, sticks and trodden clay, with a low wall round it: where one sits in the evening, and dries whatever has to be dried. The beams stick out in front. */
 function flat(k: Kit, h: Home, f: Frame, hz: number, lime: number, tint: number, near: boolean): void {
-  const X = h.hx, up = h.make === "black" ? 0.9 : 0.42, w = 0.22, look = h.make === "black" ? DRESSED : PALE, dye = look === DRESSED ? GRANITE : tint + REDDISH;
+  const X = h.hx, up = h.make === "black" ? 0.9 : 0.42, w = 0.22, look = h.make === "black" ? DRESSED : PALE, dye = look === DRESSED ? GRANITE : (h.dice > 0.96 ? MADDER : tint) + REDDISH;
   const face = (a: P3, b: P3, c: P3, d: P3, open: number): void => { k.use(look, dye); const q = k.points, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; for (const [p, u, v] of [[a, 0, 0], [b, 1, 0], [c, 1, 1], [d, 0, 1]] as const) k.point(p[0], p[1], p[2], uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx, look === DRESSED ? 9 : u * Math.hypot(ux, uy, uz), look === DRESSED ? 3 : v * Math.hypot(vx, vy, vz) + h.high, look === DRESSED ? 0 : 0.2, look === DRESSED ? 0 : lime, open); k.quad(q, q + 1, q + 2, q + 3); };
   const c = (a: number, b: number, y: number, i = 0): P3 => f.at(a * (X - i), y, b * (hz - i)), q: [number, number][] = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
   for (let n = 0; n < 4; n++) { const [a, b] = q[n], [a1, b1] = q[(n + 1) % 4]; if (n === 2 && h.side > 0 && !h.back) continue; face(c(a, b, 0), c(a1, b1, 0), c(a1, b1, up), c(a, b, up), 0.95); face(c(a, b, up), c(a1, b1, up), c(a1, b1, up, w), c(a, b, up, w), 1); if (n === 2) face(c(a1, b1, 0.05, w), c(a, b, 0.05, w), c(a, b, up, w), c(a1, b1, up, w), 0.75); }

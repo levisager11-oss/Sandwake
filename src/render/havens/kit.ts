@@ -17,6 +17,8 @@ export const RAW = 1;
 export const RED = 2;
 /** Walls of that rock: added to the dye of their plaster (see PALE in solid.ts). Dust as red as it comes splashing up on them. */
 export const REDDISH = 16;
+/** Slabs of it (a kind of BOARD, like PAVED). */
+export const PAVED_RED = 17;
 /** Great blocks of a paler, greyer stone (instead of a dye): what they are cut from by the sea. */
 export const GRANITE = 1;
 /** Dyes of cloth and paint. */
@@ -244,14 +246,15 @@ export class Kit {
 
   /** Lets the lamps shine on everything that has been built, a little at a time. */
   *light(): Generator<void> {
-    const { places, faces, how } = this;
+    // (Many are only seen, and give no light.)
+    const { places, faces, how } = this, lamps = this.lamps.filter((l) => l.power > 0);
     for (let n = 0; n < this.points; n++) {
       if ((n & 255) === 255) yield;
       const q = n * 4, o = n * 3, stuff = how[q];
       if (stuff === ROOM || stuff === LAMP || stuff === DEEP) continue;
       const x = places[o], y = places[o + 1], z = places[o + 2], soft = stuff === ROPE || stuff === CLOTH ? 1 : 0;
       let sum = 0;
-      for (const l of this.lamps) {
+      for (const l of lamps) {
         const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > l.reach * l.reach * 4) continue;
         const d = Math.sqrt(d2) + 1e-3, c = (dx * faces[q] + dy * faces[q + 1] + dz * faces[q + 2]) / 127 / d, facing = soft ? 0.35 + 0.5 * Math.abs(c) : Math.max(0, c * 0.85 + 0.15);

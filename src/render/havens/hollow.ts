@@ -1,7 +1,7 @@
 // The great hollow in the cliff in which a town stands: how it is cut into rock that somebody else draws (see portal.ts), its ceiling
 // black with the smoke of centuries, its two floors, round towers, and the round rooms under the yard, into which one climbs by a ladder.
 import { archAt, ceilingAt, rearAt, type Hanging, type Tower } from "../../world/hanging";
-import { type Kit, mix, PALE, PAVED, BOARD, RED, REDDISH, ROCK, ROOM, smooth, TAU, WOOD } from "./kit";
+import { type Kit, mix, PALE, PAVED_RED, BOARD, RED, REDDISH, ROCK, ROOM, smooth, TAU, WOOD } from "./kit";
 import { ring, shell, wall } from "./masonry";
 import { ladder } from "./pieces";
 
@@ -23,9 +23,9 @@ export function* hollow(k: Kit, v: Hanging, sooty: number): Generator<void> {
   yield;
   // Its lower floor, the wall that holds the upper one, and that.
   const step = (x: number): number => Math.max(rearAt(o, lie, x) + 0.2, lip(x, o.y) - o.back), n = 26;
-  k.use(BOARD, PAVED); k.sheet(n, 3, (u, w, p) => { const x = across(u); p.x = x; p.z = mix(lip(x, o.y) + 0.9, step(x), w); p.y = o.y + 0.02; p.a = x; p.b = p.z; p.c = 60; p.open = mix(0.9, 0.5, w); });
+  k.use(BOARD, PAVED_RED); k.sheet(n, 3, (u, w, p) => { const x = across(u); p.x = x; p.z = mix(lip(x, o.y) + 0.9, step(x), w); p.y = o.y + 0.02; p.a = x; p.b = p.z; p.c = 60; p.open = mix(0.9, 0.5, w); });
   k.use(PALE, REDDISH); k.sheet(n, 1, (u, w, p) => { const x = across(u); p.x = x; p.z = step(x); p.y = o.y + o.step * w; p.a = x; p.b = p.y; p.c = 0.35 * (1 - w); p.d = 0.05; p.open = 0.5; });
-  k.use(BOARD, PAVED); k.sheet(n, 2, (u, w, p) => { const x = across(u); p.x = x; p.z = mix(step(x), rearAt(o, lie, x) - 0.5, w); p.y = o.y + o.step; p.a = x; p.b = p.z; p.c = 60; p.open = mix(0.5, 0.25, w); });
+  k.use(BOARD, PAVED_RED); k.sheet(n, 2, (u, w, p) => { const x = across(u); p.x = x; p.z = mix(step(x), rearAt(o, lie, x) - 0.5, w); p.y = o.y + o.step; p.a = x; p.b = p.z; p.c = 60; p.open = mix(0.5, 0.25, w); });
   yield;
   // In front the floor has been walled up from the slope, so that it ends in a line.
   for (let i = 0; i < 16; i++) { const a = across(0.03 + 0.94 * i / 16), b = across(0.03 + 0.94 * (i + 1) / 16), za = lip(a, o.y) + 0.95, zb = lip(b, o.y) + 0.95; wall(k, a, za, b, zb, Math.min(lie.ground(a, za), lie.ground(b, zb)) - 1, o.y + 0.32, { lime: 0.05, foot: 0.5, top: 0.3, dye: REDDISH }, a); if (i % 5 === 4) yield; }

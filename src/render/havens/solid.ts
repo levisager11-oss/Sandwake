@@ -109,7 +109,7 @@ precision highp sampler2DArray;
 uniform sampler2DArray uSkins;
 uniform int uLevel;
 uniform vec4 uLit; // colour of the lamps' light, and how strong it is at this hour
-uniform float uNight, uCold;
+uniform float uNight, uCold, uGorge; // 1 between the red walls of a gorge
 uniform vec3 uSalt; // in the salt: the height at which it lies, how high it climbs from there, and 1
 in vec3 vPos, vNormal, vOwn;
 in vec4 vOn;
@@ -127,7 +127,7 @@ const vec3 SALTY = vec3(0.80, 0.785, 0.76);
 // What lies in rows: boards, bare, painted, tarred or with the marks of a landing table on them; reed; sheets of iron; slates; slabs of stone.
 // vOn is where on them a place lies (m): along them, across them; on a table also how far from its middle.
 vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float loose) {
-  int kind = vStuff.y; vec2 c = vOn.xy, cx = dFdx(c), cy = dFdy(c); vec3 px = dFdx(vPos), py = dFdy(vPos);
+  int kind = vStuff.y; bool red = kind == ${K.PAVED_RED}; if (red) kind = ${K.PAVED}; vec2 c = vOn.xy, cx = dFdx(c), cy = dFdy(c); vec3 px = dFdx(vPos), py = dFdy(vPos);
   float det = cx.x * cy.y - cy.x * cx.y; det = abs(det) < 1e-12 ? 1e-12 : det;
   vec3 along = px * cy.y - py * cx.y, across = py * cx.x - px * cy.x; along *= sign(det) / max(length(along), 1e-9); across *= sign(det) / max(length(across), 1e-9);
   bool reed = kind == ${K.REED}, iron = kind == ${K.SHEET};
@@ -161,7 +161,7 @@ vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float l
       float lap = smoothstep(0.62, 1.0, w.x - row) * close, moss = smoothstep(0.58, 0.80, loose * 0.75 + 0.35 * g.a + 0.10 * (vDice - 0.5));
       wood = mix(mix(vec3(0.066, 0.074, 0.086), vec3(0.205, 0.216, 0.228), clamp(tone, 0.0, 1.0)), vec3(0.300, 0.285, 0.190), moss * 0.55);
       N = normalize(N - along * (0.10 - 0.30 * lap) * close); open *= 1.0 - 0.38 * lap; shine = 0.09 * (1.0 - moss);
-    } else { wood = mix(vec3(0.300, 0.274, 0.234), vec3(0.560, 0.522, 0.455), clamp(tone, 0.0, 1.0)); }
+    } else { wood = red ? mix(vec3(0.300, 0.178, 0.125), vec3(0.600, 0.420, 0.300), clamp(tone, 0.0, 1.0)) : mix(vec3(0.300, 0.274, 0.234), vec3(0.560, 0.522, 0.455), clamp(tone, 0.0, 1.0)); }
   } else {
   seam = max(line(min(f, 1.0 - f) * wide, 0.008), line((fract(c.x / 3.6 + own * 7.0) - 0.5) * 3.6, 0.007)); tone = 0.55 + (g.a - 0.5) * 0.85 + 0.44 * (own - 0.5) * near + 0.18 * (vDice - 0.5);
   // The sun and the salt have bleached them to silver; what is dark is still damp, or old.
@@ -247,7 +247,7 @@ void main() {
   bool flat_ = a.y > 0.72, aside = a.x > a.z;
   vec2 q = flat_ ? vOwn.xz : aside ? vOwn.zy : vOwn.xy;
   vec3 tx = turned(!flat_ && aside ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)), ty = flat_ ? turned(vec3(0.0, 0.0, 1.0)) : vec3(0.0, 1.0, 0.0);
-  vec3 N = G, colour, powder = mix(SAND, SALTY, uSalt.z); float open = vBake.x, back_ = 0.0, shine = 0.0, dusty = 1.0;
+  vec3 N = G, colour, powder = mix(mix(SAND, SALTY, uSalt.z), vec3(0.600, 0.395, 0.268), uGorge); float open = vBake.x, back_ = 0.0, shine = 0.0, dusty = 1.0;
   bool stone = stuff == ${K.ROCK} || stuff == ${K.DEEP} || stuff == ${K.WASH} || stuff == ${K.DRESSED} || stuff == ${K.SAND};
   if (stone) {
     // Rock that has been cut shows its thin layers and hollows; what has been smoothed or blown together does not.
@@ -393,8 +393,9 @@ void main() {
       vec2 c = vOn.xy / 0.17 + float(i) * vec2(0.47, 0.53), id = floor(c), f = c - id - 0.5; vec3 d = fract(sin(vec3(dot(id, vec2(12.99, 78.23)), dot(id, vec2(39.35, 11.14)), dot(id, vec2(73.16, 52.24))) + vDice * 60.0 + float(i) * 7.0) * vec3(4375.5, 2758.3, 6174.1));
       f += (d.yz - 0.5) * 0.35; float a = d.x * 6.2832; f = mat2(cos(a), sin(a), -sin(a), cos(a)) * f; float on_ = smoothstep(0.5 + w, 0.5 - w, length(f * vec2(0.95, 1.7))) * step(d.z, dense); if (on_ > there) { there = on_; h = d; }
     }
-    there = mix(there, 1.0 - (1.0 - 0.5 * dense) * (1.0 - 0.5 * dense), smoothstep(0.35, 1.1, w));
-    if (there < 0.12 + 0.76 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))))) discard;
+    // (Far away they are only the ragged outline of all of them together.)
+    float ragged = smoothstep(0.40, 0.46, vOn.z * 0.62 + (clump - 0.5) * 0.75 + (h.y - 0.5) * 0.30 * (1.0 - smoothstep(0.8, 2.5, w)));
+    if (mix(there, ragged, smoothstep(0.30, 0.75, w)) < 0.5) discard;
     float tone = clamp(0.55 * h.y + 0.75 * clump - 0.12, 0.0, 1.0); int kind = vStuff.y;
     colour = kind == 0 ? mix(vec3(0.080, 0.090, 0.058), vec3(0.265, 0.272, 0.190), tone) : kind == 2 ? mix(vec3(0.150, 0.110, 0.050), vec3(0.420, 0.325, 0.155), tone) : mix(vec3(0.046, 0.070, 0.022), vec3(0.205, 0.245, 0.080), tone);
     if (kind == 3) colour = mix(colour, mix(vec3(0.330, 0.045, 0.120), vec3(0.640, 0.150, 0.270), h.y), step(0.42, fract(h.x * 7.0 + h.z)) * smoothstep(0.38, 0.62, clump + 0.15 * vOn.z) * (1.0 - 0.45 * smoothstep(0.5, 1.5, w)));
@@ -416,7 +417,9 @@ void main() {
   }
   // (The salt throws back more light than sand does, and whiter; and what shines into a heap of it comes out again elsewhere.)
   vec3 white = uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.04 * sunny + 0.085 * reaches(vPos)) : vec3(0.0)));
-  vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * 1.22; // (thrown back and forth between so many walls)
+  // (Between red walls there is less sky, and the light that they throw back is red: as on the walls themselves, see canyon.glsl.ts.)
+  white += uGorge * vec3(0.585, 0.355, 0.235) * (uSunLight * (0.10 + 0.30 * max(uLamp.y, 0.0)) * reaches(vPos) + max(uSky0, 0.0) * 0.55) * (0.22 + 0.50 * open);
+  vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * (1.22 - 0.42 * uGorge); // (thrown back and forth between so many walls)
   colour *= lit + uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
   if (shine > 0.0) colour += uSunLight * sunny * shine * pow(max(dot(N, normalize(uLamp + V)), 0.0), 24.0);
   oColour = vec4(through(colour, vPos, V, dist), 1.0);

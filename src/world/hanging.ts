@@ -16,7 +16,7 @@ export const WIDE = 34;
 
 /** A floor: boards on beams, a terrace of stone, or one with earth on it in which something grows. */
 export interface Deck extends Pad { side: Side; kind: "beams" | "stone" | "soil"; /** How deep its walls reach, if it has any. */ low: number }
-export type Make = "plaster" | "boards" | "mixed" | "stone" | "black";
+export type Make = "plaster" | "boards" | "mixed" | "stone" | "black" | "blocks";
 export type Cover = "shed" | "gable" | "flat" | "none";
 export interface Home {
   side: Side;
@@ -49,10 +49,15 @@ export interface Drop { x: number; y: number; z: number; deep: number }
 /** A platform on ropes, between a low place and the drum over a high one; its counterweight hangs so far beside it. */
 export interface Lift { x: number; z: number; foot: number; beam: number; turn: number; aside: number }
 
+/** A pier of grey blocks, from the rock up to what it carries. */
+export interface Pier { x: number; z: number; low: number; high: number; hx: number; hz: number }
+/** A block that has come down from the cliff: its middle, half its size, and how it lies. */
+export interface Boulder { x: number; y: number; z: number; hx: number; hy: number; hz: number; turn: number; tip: number }
+
 export interface Hanging {
   far: number; plan: string; strict: boolean; left: boolean; lie: Lie;
   decks: Deck[]; homes: Home[]; towers: Tower[]; struts: Strut[]; ways: Way[]; hollow: Hollow | null; span: Span;
-  channels: Channel[]; drops: Drop[]; lifts: Lift[];
+  channels: Channel[]; drops: Drop[]; lifts: Lift[]; piers: Pier[]; boulders: Boulder[];
   /** The deck on which one arrives, and the gangway from there to the table. */
   gate: number; gangway: { a: P3; b: P3 };
 }
@@ -79,7 +84,7 @@ export class Hanger {
   /** What is taken already. */
   readonly full: Box[] = [];
   constructor(readonly seed: number, readonly lie: Lie, far: number, plan: string) {
-    this.v = { far, plan, strict: false, left: false, lie, decks: [], homes: [], towers: [], struts: [], ways: [], hollow: null, span: { a: [0, 0, 0], b: [0, 0, 0], sag: 0, wide: 1.1, lost: null }, channels: [], drops: [], lifts: [], gate: 0, gangway: { a: [0, 0, 0], b: [0, 0, 0] } };
+    this.v = { far, plan, strict: false, left: false, lie, decks: [], homes: [], towers: [], struts: [], ways: [], hollow: null, span: { a: [0, 0, 0], b: [0, 0, 0], sag: 0, wide: 1.1, lost: null }, channels: [], drops: [], lifts: [], piers: [], boulders: [], gate: 0, gangway: { a: [0, 0, 0], b: [0, 0, 0] } };
   }
   roll(): number { return rand2(this.at++, this.seed, 941); }
   between(a: number, b: number): number { return a + (b - a) * this.roll(); }
@@ -98,12 +103,12 @@ export class Hanger {
 
   // --- On beams ----------------------------------------------------------------------------------------------------
   /** Beams out of the rock under something of half the width `hx`, whose front stands so far out of the wall at its height, and a strut under each. */
-  private hold(side: Side, x: number, z: number, turn: number, y: number, hx: number, front: number, r = 0.15): void {
-    const o = { x, z, turn }, n = Math.max(1, Math.round(hx * 2 / 3));
+  private hold(side: Side, x: number, z: number, turn: number, y: number, hx: number, front: number, r = 0.15, least = 1.6): void {
+    const o = { x, z, turn }, n = Math.max(1, Math.round(hx * 2 / 3.7));
     for (let i = 0; i <= n; i++) {
-      const a = (i / n - 0.5) * 2 * (hx - 0.35), hxp = outX(o, a, front - 0.45), hzp = outZ(o, a, front - 0.45), out = Math.abs(hzp - this.lie.face(side, hxp, y - 0.5)), down = Math.max(1.6, out * this.between(0.95, 1.35)), foot = y - 0.5 - down, fz = this.lie.face(side, hxp, foot);
+      const a = (i / n - 0.5) * 2 * (hx - 0.35), hxp = outX(o, a, front - 0.45), hzp = outZ(o, a, front - 0.45), out = Math.abs(hzp - this.lie.face(side, hxp, y - 0.5)), down = Math.max(least, out * this.between(0.95, 1.35)), foot = y - 0.5 - down, fx = hxp + (this.roll() - 0.5) * 0.5, fz = this.lie.face(side, fx, foot);
       if (Math.abs(hzp - fz) < 0.5) continue;
-      this.v.struts.push({ a: [hxp + (this.roll() - 0.5) * 0.5, foot, fz - side * 0.35], b: [hxp, y - 0.42, hzp], r: r * (this.v.strict ? 1 : this.between(0.8, 1.25)) });
+      this.v.struts.push({ a: [fx, foot, fz - side * 0.35], b: [hxp, y - 0.42, hzp], r: r * (this.v.strict ? 1 : this.between(0.8, 1.25)) });
     }
   }
   /** A deck on the wall at a height, so deep in front of the rock. -1: there is no room for it. `up`: what is to stand on it needs so much. */
@@ -129,7 +134,7 @@ export class Hanger {
   perch(side: Side, x: number, y: number, hx: number, deep: number, o: Partial<Home> & { floors: number }): Home | null {
     const h = holdOf(this.lie, side, x, y, hx), back = 1.6 + (o.back ? 2 : 0), hz = (deep + back) / 2, cx = outX(h, 0, (deep - back) / 2), cz = outZ(h, 0, (deep - back) / 2), high = o.high ?? this.between(2.45, 2.8), box = this.boxOf({ x: cx, z: cz, turn: h.turn }, hx + 0.2, hz + 0.6, y - 1.4, y + o.floors * high + 2.4);
     if (!this.free(box)) return null;
-    this.full.push(box); this.hold(side, h.x, h.z, h.turn, y, hx, deep, 0.17);
+    this.full.push(box); this.hold(side, h.x, h.z, h.turn, y, hx, deep, 0.17, 3.6);
     return this.put({ side, x: cx, z: cz, y, hx, hz, turn: h.turn, high, deck: -1, ...o });
   }
 

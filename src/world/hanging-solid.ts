@@ -20,6 +20,8 @@ export function hangingSolid(v: Hanging): Solid {
     // (A ridge that points out over the gorge is one that is turned by a quarter.)
     if (h.cover === "gable") block(x + h.lx * wall, y, z + h.lz * wall, hz, 0.1, h.hx + 0.4, h.turn + Math.PI / 2, 0, 0, h.peak); else block(x + h.lx * wall, y + h.peak * 0.5, z + h.lz * wall, h.hx + 0.3, 0.15, hz, h.turn, 0, -h.peak / (hz * 2));
   }
+  for (const p of v.piers) block(p.x, (p.low + p.high) / 2, p.z, p.hx, (p.high - p.low) / 2, p.hz, 0);
+  for (const r of v.boulders) block(r.x, r.y, r.z, r.hx, r.hy, r.hz, r.turn);
   for (const t of v.towers) all.drum(t.x, t.z, t.y, t.y + t.high, t.r);
   for (const s of v.struts) beam(...s.a, ...s.b, s.r, s.r);
   const way = (a: readonly number[], b: readonly number[], wide: number, sag = 0): void => {
@@ -31,7 +33,7 @@ export function hangingSolid(v: Hanging): Solid {
     if (w.kind === "ladder" || run < 0.4) beam(...w.a, ...w.b, 0.3); else way(w.a, w.b, w.wide, w.kind === "hung" ? 0.018 * run + run * run * 0.00055 : 0);
   }
   way(v.gangway.a, v.gangway.b, 3);
-  const s = v.span; for (let k = 0; k < PIECES; k++) { const t0 = k / PIECES, t1 = (k + 1) / PIECES; if (s.lost && t1 > s.lost[0] && t0 < s.lost[1]) continue; const a = spanAt(s, t0), b = spanAt(s, t1), dx = b[0] - a[0], dz = b[2] - a[2], run = Math.hypot(dx, dz); block((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.45, (a[2] + b[2]) / 2, s.wide, 0.6, run / 2, Math.atan2(dx, dz), 0, (b[1] - a[1]) / run); }
+  const s = v.span; for (let k = 0; k < PIECES; k++) { const t0 = k / PIECES, t1 = (k + 1) / PIECES; if (s.lost && t1 > s.lost[0] && t0 < s.lost[1]) continue; const a = spanAt(s, t0), b = spanAt(s, t1), dx = b[0] - a[0], dz = b[2] - a[2], run = Math.hypot(dx, dz); block((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.45, (a[2] + b[2]) / 2, s.wide, 0.6, run / 2 + 0.2, Math.atan2(dx, dz), 0, (b[1] - a[1]) / run); }
   for (const c of v.channels) for (let k = 1; k < c.path.length; k++) beam(...c.path[k - 1], ...c.path[k], 0.3);
   return all.solid();
 }

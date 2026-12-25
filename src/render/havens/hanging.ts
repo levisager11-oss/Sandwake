@@ -8,7 +8,7 @@ import { bed, BLOOM, bush, DRY, GREEN, GREY, hang, tree } from "./greens";
 import { hollow, keep, pit } from "./hollow";
 import { BEARS_BUNDLE, BEARS_LAMP, BEARS_LANCE, BEARS_WATER, clamp, IRON, KEEPS, type Kit, LINEN, mix, type Person, SITS, STANDS, STARES, WALKS, WAVES, WOOD } from "./kit";
 import { deck } from "./landing";
-import { channel, climbing, drop, gangboard, ledge, longBridge, strut, terrace, ties } from "./ledges";
+import { boulder, channel, climbing, drop, gangboard, ledge, longBridge, pier, strut, terrace, ties } from "./ledges";
 import { beast, crossers, person, washing, welcome } from "./life";
 import { barrel, bundle, net } from "./pans";
 import { flags, heap, jar, lantern, mast, perch, settle, type P3 } from "./pieces";
@@ -18,8 +18,9 @@ import { mastTops, onFire } from "./warm";
 import { bridge, pennon } from "./works";
 
 const TAU = Math.PI * 2;
-/** So many houses are built in every detail. */
-const FINE = 34;
+/** So many houses are built in every detail, the nearest to the table first: as many as there is room for in the kit (`POINTS`). What the rest of a village
+ * takes is reckoned from what there is of it; the numbers have been measured on all of them (tests/hanging.test.ts watches over that). */
+const fine = (v: Hanging): number => clamp(Math.floor((56500 - 7850 - 325 * v.decks.length - 94 * v.homes.reduce((n, h) => n + h.floors, 0) - 64 * v.struts.length + (v.left ? 500 : 0)) / 365), 0, 44);
 export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   const warm = !v.strict && !v.left, dyes = v.strict ? [LINEN] : [...k.pick(v.left ? CLIFF_DYES.left : CLIFF_DYES.warm)], lit = v.strict ? 1 : warm ? k.between(0.62, 0.8) : 0;
   yield* deck(k, v.far);
@@ -40,9 +41,10 @@ export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   // --- Houses.
   const doors: Door[] = [];
   // (The nearest to the table are built with everything that belongs to a house.)
-  const near = new Set([...v.homes].filter((h) => h.side > 0).sort((p, q) => Math.hypot(p.x, p.z - v.far, p.y * 0.6) - Math.hypot(q.x, q.z - v.far, q.y * 0.6)).slice(0, FINE));
+  const near = new Set([...v.homes].filter((h) => h.side > 0).sort((p, q) => Math.hypot(p.x, p.z - v.far, p.y * 0.6) - Math.hypot(q.x, q.z - v.far, q.y * 0.6)).slice(0, fine(v)));
   for (const h of v.homes) doors.push(yield* cliffhouse(k, h, { lit, dyes, left: v.left, lie: v.lie, far: v.far, lived: warm, smoke: warm, plain: !near.has(h) }));
   for (const t of v.towers) { keep(k, t, lit); yield; }
+  for (const p of v.piers) pier(k, p); for (const r of v.boulders) boulder(k, r); yield;
   for (const c of v.channels) channel(k, c, v.left); for (const [n, d] of v.drops.entries()) if (!v.left) drop(k, d, n < v.drops.length - 1 || d.deep < 40);
   yield;
   if (v.strict) ranks(k, s, v); else yield* grown(k, v);

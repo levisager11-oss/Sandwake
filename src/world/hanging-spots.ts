@@ -47,7 +47,8 @@ function* tried(x0: number, z0: number, nx: number, nz: number): Generator<undef
   const x = Math.round(x0 + nx * (mean - OUT)), z = Math.round(z0 + nz * (mean - OUT)), wall = Math.atan2(nx, -nz);
   // Its top clears the rubble of the shelf on the side of the wall.
   let high = -Infinity; for (let r = 11; r < 36; r += 8) for (let k = 0; k < 24; k++) high = Math.max(high, height(x + Math.cos(k * Math.PI / 12) * Math.min(r, ROOM), z + Math.sin(k * Math.PI / 12) * Math.min(r, ROOM)));
-  const top = Math.round((high + 1.7) * 10) / 10, own = height(x + nx * OUT, z + nz * OUT); if (top - own > 17) return null;
+  // (And it lies so high over the edge that the long bridge, which begins there, is well below whoever comes to land.)
+  const own = Math.max(...[-52, 0, 52].map((s) => height(x + nx * OUT - nz * s, z + nz * OUT + nx * s))), top = Math.round(Math.max(high + 1.7, own + 7.5) * 10) / 10; if (top - own > 17) return null;
   yield;
   // Free air along the gorge, both ways, for hundreds of metres.
   let bent = 0;
@@ -61,7 +62,9 @@ function* tried(x0: number, z0: number, nx: number, nz: number): Generator<undef
     bent += least; yield;
   }
   if (bent > 46) return null;
-  return { x, z, wall, top, wide: over[1] + mean, bad: rough * 1.1 + bent * 0.5 + (top - own) * 1.2 + Math.max(0, over[1] + mean - 196) * 0.22 + (riverRuns(x, z) ? 0 : 9) };
+  return { x, z, wall, top, wide: over[1] + mean, bad: rough * 1.1 + bent * 0.5 + (top - own) * 1.2 + Math.max(0, over[1] + mean - 196) * 0.22 + (riverRuns(x, z) ? 0 : 9)
+    // (A wall that runs just between two of the ways in which its rock is painted shows both of them.)
+    + 60 * Math.max(0, 0.22 - Math.abs(Math.abs(nx) - Math.abs(nz))) };
 }
 
 /** Where the haven of a square of the net hangs, or null. `size`: the side of these squares (m). In small steps. */

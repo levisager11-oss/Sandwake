@@ -32,8 +32,10 @@ function carry(b: Hanger): void {
 interface Climb { lo: number; hi: number; low: number; top: number; n: number; way?: 1 | -1; from?: number; tall?: number; makes?: readonly Make[]; deep?: number; roomy?: number }
 function* climb(b: Hanger, side: Side, x0: number, y0: number, o: Climb): Generator<undefined, number[]> {
   const { v } = b, way = o.way ?? 1, list: number[] = [], heights = new Map<number, number>();
-  const raise = (x: number, y: number, base: number): boolean => {
+  const raise = (x0_: number, y: number, base: number, beside = 0): boolean => {
     const floors = b.chance(0.30 * (o.tall ?? 1)) ? 3 : b.chance(0.62 * (o.tall ?? 1)) ? 2 : 1, hx = b.between(4.2, 8.2) * (o.roomy ?? 1), deep = b.between(5.6, 7.2) * (o.deep ?? 1), up = floors * 2.8 + 2.3;
+    // (Beside another one: so far that there is a gap between them, with a plank over it, a few steps or a bridge.)
+    const x = beside ? v.decks[base].x + beside * (v.decks[base].hx + hx + b.between(0.7, b.chance(0.3) ? 9 : 3)) : x0_;
     if (x - hx < o.lo || x + hx > o.hi || y < o.low || y + up > o.top) return false;
     const mark = [v.decks.length, v.homes.length, v.struts.length, v.ways.length, b.full.length], n = b.ledge(side, x, y, hx, deep, { up }); if (n < 0) return false;
     // Houses side by side on it, a walk before them.
@@ -57,8 +59,8 @@ function* climb(b: Hanger, side: Side, x0: number, y0: number, o: Climb): Genera
   for (let t = 0; t < 260 && list.length && list.length < o.n; t++) {
     if (t % 6 === 5) yield;
     const base = b.chance(0.55) ? list[list.length - 1] : b.pick(list), p = v.decks[base];
-    if (b.chance(0.62)) { const x = p.x + b.between(-1, 1) * (p.hx + 1.5); if (way > 0) raise(x, p.y + heights.get(base)! + b.between(1.6, 3.2), base); else raise(x, p.y - b.between(8, 13), base); }
-    else { const e = b.chance(0.5) ? 1 : -1; raise(p.x + e * (p.hx + b.between(4.6, 12)), p.y + b.between(-2.8, 2.8), base); }
+    if (b.chance(0.52)) { const x = p.x + b.between(-1, 1) * (p.hx + 1.5); if (way > 0) raise(x, p.y + heights.get(base)! + b.between(1.6, 3.2), base); else raise(x, p.y - b.between(8, 13), base); }
+    else { const e = b.chance(0.5) ? 1 : -1; raise(0, p.y + b.between(-2.6, 2.6), base, e); }
   }
   return list;
 }
@@ -76,11 +78,12 @@ function along(b: Hanger, side: Side, from: number, to: number, o: { above: read
 }
 
 /** Terraces on the shelf, one behind the other up its slope: gardens, yards, a few houses, and steps between them. `rows`: how many; the first is the one on which one arrives. */
-interface Slope { rows: number; from: number; wide: number; soil: number; homes: number; makes?: readonly Make[] }
+interface Slope { rows: number; from: number; until?: number; wide: number; soil: number; homes: number; makes?: readonly Make[] }
 function* slope(b: Hanger, side: Side, x0: number, o: Slope): Generator<undefined, number[][]> {
   const { v, lie } = b, rows: number[][] = []; let front = o.from;
   for (let r = 0; r < o.rows; r++) {
     const deep = r ? b.between(6.4, 8.2) : 9.4, half = r ? o.wide * b.between(0.78, 1) : Math.min(o.wide, 13), mid = r ? x0 + b.between(-4, 4) : x0, cuts = [-half]; while (r && cuts[cuts.length - 1] < half - 16) cuts.push(cuts[cuts.length - 1] + b.between(10, 19)); cuts.push(half); if (cuts.length > 2 && half - cuts[cuts.length - 2] < 6) cuts.splice(-2, 1);
+    if (r && (front - side * deep) * side < (o.until ?? -1e9) * side) break;
     const row: number[] = []; let back = front;
     for (let k = 0; k + 1 < cuts.length; k++) {
       const hx = (cuts[k + 1] - cuts[k]) / 2 - (r ? 0.5 : 0), x = mid + (cuts[k] + cuts[k + 1]) / 2, dz = r ? b.between(-0.9, 0.9) : 0, zf = front + dz * side; let y = -1e9;
@@ -143,8 +146,11 @@ function across(b: Hanger, x0: number, x1: number): [number, number] {
 }
 /** A path over the rubble, beaten or laid with boards: from a stand on the edge to the nearest terrace. */
 function link(b: Hanger, deck: number, to: readonly number[]): void {
-  const { v } = b, p = v.decks[deck], best = [...to].sort((m, n) => gapOf(v.decks[m], p) - gapOf(v.decks[n], p))[0]; if (best === undefined) return;
-  b.join(deck, best, { wide: 1.5, ...(gapOf(v.decks[best], p) > 6.5 ? { kind: "steps" as const } : {}) });
+  const { v, lie } = b, p = v.decks[deck], best = [...to].sort((m, n) => gapOf(v.decks[m], p) - gapOf(v.decks[n], p))[0]; if (best === undefined) return;
+  const q = v.decks[best], a = b.edge(best, p.x, q.z, 0.3), c = b.edge(deck, q.x, p.z - p.side * p.hz, 0.3), n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[2] - a[2]) / 7)); let last: P3 = a;
+  // (As the slope runs, not straight through the air.)
+  for (let k = 1; k <= n; k++) { const t = k / n, x = a[0] + (c[0] - a[0]) * t, z = a[2] + (c[2] - a[2]) * t, next: P3 = k === n ? c : [x, lie.ground(x, z) + 0.28, z]; v.ways.push({ from: best, to: k === n ? deck : best, a: last, b: next, wide: 1.4, kind: "steps", lost: false }); b.full.push({ x0: Math.min(last[0], next[0]) - 0.8, x1: Math.max(last[0], next[0]) + 0.8, y0: Math.min(last[1], next[1]) - 1, y1: Math.max(last[1], next[1]) + 2.2, z0: Math.min(last[2], next[2]) - 0.8, z1: Math.max(last[2], next[2]) + 0.8 }); last = next; }
+  p.gates.push({ x: c[0], z: c[2], wide: 2.4 }); q.gates.push({ x: a[0], z: a[2], wide: 2.4 });
 }
 const gapOf = (p: { x: number; z: number; hx: number }, q: { x: number; z: number; hx: number }): number => Math.hypot(Math.max(0, Math.abs(p.x - q.x) - p.hx - q.hx), p.z - q.z);
 
@@ -181,7 +187,9 @@ function* palace(b: Hanger): Generator<undefined, void> {
   const rows = yield* slope(b, 1, -mid * 0.5, { rows: 1, from: 36.5, wide: 33, soil: 0, homes: 0 }), gate = rows[0][0], p = v.decks[gate]; arrive(b, gate);
   const lanes = [p.x + e * 6, p.x - e * 9]; for (const l of lanes) stairs(b, l, gate, lie.heel(1, l)[0] + 0.5);
   water(b, -e * 58, y + b.between(33, 38), [[-e * 47, 14], [-e * 56, 30]]);
-  yield* aside(b, [[-e, 34, 63, 3], [e, 50, 66, 1]]);
+  yield* aside(b, [[-e, 46, 68, 3]]);
+  yield* cascade(b, 1, { from: 43, to: 30, wide: () => e > 0 ? [22, 68] : [-68, -22], more: [1, 0.6], makes: ["plaster", "plaster", "stone"], pitched: 0.12 });
+  yield* cascade(b, 1, { from: 43, to: 30, wide: () => e > 0 ? [-45, -22] : [22, 45], more: [1, 0.6], makes: ["plaster", "plaster", "stone"], pitched: 0.12 });
   yield* cascade(b, 1, { from: 23.5, to: 3, wide: (z) => { const w = 33 + (24 - z) * 0.7; return [mid * 0.6 - w, mid * 0.6 + w]; }, more: [1.2, -0.4], lanes, makes: ["plaster", "plaster", "plaster", "stone"], pitched: 0.08 });
   // On the wall beside the hollow, and over it, as high as people dared.
   yield* climb(b, 1, e * 55, y + 4, { lo: e > 0 ? o.x1 + 0.5 : -70, hi: e > 0 ? 70 : o.x0 - 0.5, low: y - 2, top: 100, n: 4 });
@@ -218,10 +226,10 @@ function* opposite(b: Hanger, over: number): Generator<undefined, void> {
 
 /** Houses on beams, one over the other nearly up to the rim, with bridges from flock to flock; under them a street at the foot of the cliff, and gardens down to the edge. */
 function* perches(b: Hanger): Generator<undefined, void> {
-  const { v, lie } = b, e = b.chance(0.5) ? 1 : -1, rows = yield* slope(b, 1, 0, { rows: 4, from: 36.5, wide: 44, soil: 0.8, homes: 0.5 }), gate = rows[0][0], heel = lie.heel(1, 0)[1]; arrive(b, gate);
+  const { v, lie } = b, e = b.chance(0.5) ? 1 : -1, foot = lie.heel(1, 0)[0] + 8.5; yield* cascade(b, 1, { from: foot + 6.5, to: foot, wide: () => [-60, 60], more: [0, 1.5], lanes: [0], makes: ["plaster", "mixed", "mixed"], pitched: 0.85, gap: 0.5 });
+  const rows = yield* slope(b, 1, 0, { rows: 4, from: 36.5, until: foot + 7.6, wide: 44, soil: 0.8, homes: 0.4 }), gate = rows[0][0], heel = lie.heel(1, 0)[1]; arrive(b, gate);
   water(b, e * 5, b.between(72, 77), [[-e * 6, 18], [e * 4, 16], [-e * 5, 16]]); yield* aside(b, [[-1, 45, 66, 2], [1, 45, 66, 2]]);
-  yield* cascade(b, 1, { from: 3.5, to: 3.5, wide: () => [-56, 56], more: [1.4, 1.4], lanes: [0], makes: ["plaster", "mixed", "mixed"], pitched: 0.8, gap: 0.45 });
-  const left = yield* climb(b, 1, -30, heel + 6, { lo: -68, hi: -8, low: heel + 3, top: 102, n: 8, tall: 1.25 }), right = yield* climb(b, 1, 32, heel + 6, { lo: 8, hi: 68, low: heel + 3, top: 100, n: 8, tall: 1.25 });
+  const left = yield* climb(b, 1, -30, heel + 10, { lo: -69, hi: -7, low: heel + 7, top: 102, n: 8, tall: 1.25 }), right = yield* climb(b, 1, 32, heel + 10, { lo: 7, hi: 69, low: heel + 7, top: 100, n: 8, tall: 1.25 });
   bridges(b, left, right, 3); yield;
   yield* edgeOf(b, e, rows.flat(), 2, [2, 3], [1, 2]);
 }
@@ -237,8 +245,8 @@ function bridges(b: Hanger, left: readonly number[], right: readonly number[], m
 function* eaves(b: Hanger): Generator<undefined, void> {
   const { v, lie } = b, e = b.chance(0.5) ? 1 : -1, rows = yield* slope(b, 1, 0, { rows: 1, from: 36.5, wide: 32, soil: 0, homes: 0 }), gate = rows[0][0], p = v.decks[gate], lanes = [p.x - e * 3]; arrive(b, gate);
   stairs(b, lanes[0], gate, lie.heel(1, 0)[0] + 2); water(b, e * 56, b.between(50, 55), [[e * 40, 14], [e * 54, 15]]);
-  yield* citadel(b, -e * b.between(4, 9), b.between(41, 45)); yield* aside(b, [[e, 26, 50, 1], [-e, 44, 66, 1]]);
-  yield* cascade(b, 1, { from: 23.5, to: 10, wide: () => [-58, 58], more: [1.2, 0.6], lanes, makes: ["plaster", "plaster", "mixed"], pitched: 0.75, gap: 0.5 });
+  yield* citadel(b, -e * b.between(4, 9), b.between(41, 45)); yield* aside(b, [[e, 24, 48, 1], [-e, 46, 68, 1]]);
+  yield* cascade(b, 1, { from: 30, to: 10, wide: () => [-60, 60], more: [1.2, 0.8], lanes, makes: ["plaster", "plaster", "mixed"], pitched: 0.75, gap: 0.5 });
   yield* climb(b, 1, -e * 40, lie.heel(1, 0)[1] + 5, { lo: -70, hi: 70, low: lie.heel(1, 0)[1] + 2, top: 66, n: 5 });
   yield* edgeOf(b, e, [gate], 5, [3, 5], [1, 3]);
 }
@@ -255,42 +263,55 @@ function* ranks(b: Hanger): Generator<undefined, void> {
   let last = -1; for (let n = 0; n < 3; n++) {
     const y = heel + 5 + n * 17, list: number[] = [];
     for (let k = -4; k <= 4; k++) { const d = b.ledge(1, k * 11.4, y, 5.7, 7.2, { must: true, up: 7 }); list.push(d); for (const a of [-2.85, 2.85]) b.home(d, a, 2.45, 5.2, { floors: 1, high: 3.4, make: "black", cover: "shed", peak: 2.4, jut: 0, lx: 0, lz: 0, dice: 0.4 }); if (k > -4) b.join(list[k + 3], d, { kind: "walk", wide: 2 }); yield; }
-    if (last >= 0) { const i = n % 2 ? 7 : 1, p = v.decks[last + i], q = v.decks[list[i]], e = n % 2 ? -1 : 1, x = p.x; b.way(last + i, list[i], [x + e * 0, p.y, outZ(p, 0, p.hz - 0.7)], [x + e * 17, q.y, outZ(v.decks[list[i + (e > 0 ? 1 : -1)]], 0, q.hz + 0.1)], 1.6, "steps"); }
+    // One straight flight from each to the next, at the left end and then at the right.
+    if (last >= 0) { const e = n % 2 ? -1 : 1, i = n % 2 ? 7 : 1, p = v.decks[last + i], x1 = p.x + e * 17, to = list[clamp(Math.round(x1 / 11.4) + 4, 0, 8)], q = v.decks[to], z1 = outZ(q, 0, q.hz - 0.2); b.way(last + i, to, [p.x, p.y, outZ(p, 0, p.hz - 0.7)], [x1, q.y, z1], 1.6, "steps"); }
     last = list[0];
   }
 }
-/** One pale wall without anything on it, as high as the cliff allows, on a row of piers; every window is a slit, and one door leads in. */
+/** One pale wall without anything on it, as high as the cliff allows, on a row of piers; every window is a slit, and one line of light goes up through all of it. */
 function* face(b: Hanger): Generator<undefined, void> {
-  const { lie } = b, heel = Math.max(...[-30, -15, 0, 15, 30].map((x) => lie.heel(1, x)[1])); yield* stern(b);
+  const { v, lie } = b, heel = Math.max(...[-30, -15, 0, 15, 30].map((x) => lie.heel(1, x)[1])); yield* stern(b);
   const y = heel + 9, z = Math.max(...[-30, -15, 0, 15, 30].map((x) => lie.face(1, x, y)));
-  for (const [x, hx, floors, out] of [[0, 19, 9, 9.5], [-27, 8, 7, 7.5], [27, 8, 7, 7.5]]) { const hz = (out + 14) / 2; b.put({ side: 1, x, z: z + out - hz, y, hx, hz, turn: 0, floors, high: 4, deck: -1, back: false, make: "black", cover: "none", peak: 0, jut: 0, lx: 0, lz: 0, dice: 0.3 }); b.full.push({ x0: x - hx, x1: x + hx, y0: heel - 2, y1: y + floors * 4 + 2, z0: z - 20, z1: z + out }); }
+  for (const [x, hx, floors, out, dy] of [[0, 15, 11, 9.5, 0], [-24.5, 9.3, 7, 7, 4], [24.5, 9.3, 7, 7, 4], [-42.6, 8.6, 4, 5, 8], [42.6, 8.6, 4, 5, 8]]) {
+    const hz = (out + 16) / 2; b.put({ side: 1, x, z: z + out - hz, y: y + dy, hx, hz, turn: 0, floors, high: 4, deck: -1, back: false, make: "blocks", cover: "none", peak: 0, jut: 0, lx: 0, lz: 0, dice: x ? 0.3 : 0.99 }); b.full.push({ x0: x - hx, x1: x + hx, y0: heel - 2, y1: y + dy + floors * 4 + 2, z0: z - 20, z1: z + out });
+    const n = Math.round(hx / 2.6); for (let k = 0; k <= n; k++) { const px = x + (k / n - 0.5) * 2 * (hx - 1.1), pz = z + out - 2; v.piers.push({ x: px, z: pz, low: lie.ground(px, pz + 1.4) - 1, high: y + dy, hx: 0.8, hz: 1.7 }); }
+  }
   yield;
 }
 /** What both have: one straight flight of steps up the shelf, a level bridge, and a block of the same kind on the other side. */
 function* stern(b: Hanger): Generator<undefined, void> {
-  const { v, lie } = b; let last = -1, front = 36.5; const top = Math.max(...[-6, 0, 6].map((x) => lie.heel(1, x)[1])) + 0.6;
-  for (let r = 0; r < 4; r++) { const deep = r ? 5 : 9.4, z = front - deep / 2; let y = -1e9; for (const a of [-1, 0, 1]) for (const d of [-1, 0, 1]) y = Math.max(y, lie.ground(a * 11, z + d * deep / 2) + 0.25); y = Math.min(y, top); const n = b.terrace(1, 0, z, y, 11, deep / 2, 0, { must: true, rail: true }); if (last < 0) arrive(b, n); else b.way(last, n, [0, v.decks[last].y, v.decks[last].z - v.decks[last].hz + 0.4], [0, y, z + deep / 2 - 0.1], 3.4, "steps"); last = n; const next = (r < 3 ? 6.6 : 0); front = z - deep / 2 - next; yield; }
+  const { v, lie } = b; let last = -1, front = 36.5;
+  for (let r = 0; r < 4; r++) { const deep = r ? 5 : 9.4, z = front - deep / 2; if (r && z - deep / 2 < lie.heel(1, 0)[0] + 2.5) break; let y = -1e9; for (const a of [-1, 0, 1]) for (const d of [-1, 0, 1]) y = Math.max(y, lie.ground(a * 11, z + d * deep / 2) + 0.25); const n = b.terrace(1, 0, z, y, 11, deep / 2, 0, { must: true, rail: true }); if (last < 0) arrive(b, n); else b.way(last, n, [0, v.decks[last].y, v.decks[last].z - v.decks[last].hz + 0.4], [0, y, z + deep / 2 - 0.1], 3.4, "steps"); last = n; const next = (r < 3 ? 6.6 : 0); front = z - deep / 2 - next; yield; }
   const [, over] = across(b, 49, 44); link(b, v.decks.length - 2, [v.gate]);
-  for (const x of [20, 30]) { const [bz, by] = lie.brink(-1, x), hz = 5; b.put({ side: -1, x, z: bz - 4 + hz, y: by - 5, hx: 4.4, hz, turn: Math.PI, floors: 5, high: 3.6, deck: -1, back: true, make: "black", cover: "none", peak: 0, jut: 0, lx: 0, lz: 0, dice: 0.3 }); }
+  for (const x of [20, 30]) { const [bz, by] = lie.brink(-1, x), hz = 5; b.put({ side: -1, x, z: bz - 4 + hz, y: by - 5, hx: 4.4, hz, turn: Math.PI, floors: 5, high: 4, deck: -1, back: true, make: "blocks", cover: "none", peak: 0, jut: 0, lx: 0, lz: 0, dice: 0.3 }); }
   void over;
 }
 
 type Lay = readonly [string, (b: Hanger) => Generator<undefined, void>];
 const GROWN: readonly Lay[] = [["palace", palace], ["perches", perches], ["eaves", eaves]], COLD: readonly Lay[] = [["ranks", ranks], ["face", face]];
 
-/** What years without anybody do to one: the long bridge has parted, ladders have dropped, decks hang from one beam, houses have come down. */
+/** What years without anybody do to one, and the night on which everybody left: a piece of the cliff came down through the middle of it. Beams stick out of
+ * the rock with nothing on them, the long bridge has parted, decks hang from one side, roofs have fallen in. */
 function forsake(b: Hanger): void {
-  const { v } = b, sick = new Set<number>();
+  const { v, lie } = b, sick = new Set<number>(), gone = new Set<number>(), way = b.chance(0.5) ? 1 : -1, mid = way * b.between(14, 24), half = b.between(9.5, 12.5);
+  /** Where it came down: a little wider the farther down. */
+  const struck = (x: number, z: number, room: number): boolean => Math.abs(x - mid - (z + 10) * 0.12 * way) < half + Math.max(0, z) * 0.10 + room;
   v.span.lost = [b.between(0.30, 0.38), b.between(0.66, 0.8)];
-  v.decks.forEach((p, n) => { if (p.kind !== "beams") return; p.gone = b.between(0.10, 0.36); if (p.hx > 3 && b.chance(0.3)) { sick.add(n); p.sx = b.between(0.05, 0.16) * (b.chance(0.5) ? 1 : -1); p.sz = -b.between(0.02, 0.12); p.gone += 0.15; } });
+  v.decks.forEach((p, n) => { if (p.kind !== "beams") return; if (p.side > 0 && p.y > 0 && struck(p.x, p.z, p.hx * 0.35)) { gone.add(n); p.gone = 1; p.rail = false; return; } p.gone = b.between(0.10, 0.36); if (p.hx > 3 && b.chance(0.3)) { sick.add(n); p.sx = b.between(0.05, 0.16) * (b.chance(0.5) ? 1 : -1); p.sz = -b.between(0.02, 0.12); p.gone += 0.15; } });
+  v.homes = v.homes.filter((h) => !(h.side > 0 && h.y > -4 && (gone.has(h.deck) || struck(h.x, h.z, h.hx * 0.2))));
   for (const h of v.homes) {
-    h.ruin = b.chance(0.26) ? b.between(0.1, 0.3) : b.between(0.35, 1); if (h.make === "stone") h.ruin *= 0.75;
+    h.ruin = b.chance(0.2) ? b.between(0.1, 0.3) : b.between(0.52, 1); if (h.side > 0 && h.y > -4 && struck(h.x, h.z, h.hx + 4)) h.ruin = Math.max(h.ruin, 0.9);
     const p = v.decks[h.deck]; if (p && sick.has(h.deck)) { h.lx -= p.sx; h.lz -= p.sz; h.y += p.sx * inX(p, h.x, h.z) + p.sz * inZ(p, h.x, h.z); h.ruin = Math.max(h.ruin, 0.5); }
-    else if (h.deck < 0 && h.side && !h.back && h.make !== "stone" && b.chance(0.4)) { h.lx += b.between(-0.12, 0.12); h.lz += b.between(0, 0.10); }
-    h.balconies = h.balconies.filter(() => b.chance(0.5));
+    else if (h.deck < 0 && !h.back && h.make !== "stone" && b.chance(0.4)) { h.lx += b.between(-0.12, 0.12); h.lz += b.between(0, 0.10); }
+    h.balconies = h.balconies.filter(() => b.chance(0.4));
   }
-  let fell = 0; for (const w of v.ways) if (w.kind !== "steps" && b.chance(w.kind === "hung" ? 0.7 : 0.45) || (!fell && w.kind === "ladder")) { w.lost = true; fell++; }
+  let fell = 0; for (const w of v.ways) if (gone.has(w.from) || gone.has(w.to) || (w.kind !== "steps" && b.chance(w.kind === "hung" ? 0.7 : 0.45)) || (w.kind === "steps" && struck(w.a[0], w.a[2], -1)) || (!fell && w.kind === "ladder")) { w.lost = true; fell++; }
   v.struts = v.struts.filter((s) => s.r > 0.23 || b.chance(0.82)); v.drops = v.drops.slice(0, 1);
+  // What has come down lies on the shelf, the largest pieces farthest out.
+  for (let k = 0; k < 34; k++) {
+    const t = b.roll(), [bz] = lie.brink(1, mid), [hz] = lie.heel(1, mid), z = hz + 3 + (bz - hz - 5) * t ** 0.8, x = mid + (z + 10) * 0.12 * way + b.between(-1, 1) * (half + z * 0.12) * 0.95, r = (k < 7 ? b.between(2.4, 4.4) : b.between(0.7, 2.2)); if (Math.hypot(x, z - v.far) < WIDE + r + 2) continue;
+    v.boulders.push({ x, z, y: lie.ground(x, z) + r * 0.35, hx: r * b.between(0.8, 1.3), hy: r * b.between(0.55, 0.9), hz: r * b.between(0.7, 1.1), turn: b.roll() * TAU, tip: b.between(-0.5, 0.5) });
+  }
 }
 export const HANGING_PLANS = { grown: GROWN.map((p) => p[0]), cold: COLD.map((p) => p[0]) };
 export { archAt, WIDE };

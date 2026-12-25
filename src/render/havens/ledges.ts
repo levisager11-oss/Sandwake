@@ -1,8 +1,8 @@
 // What holds a village on the wall of a gorge: beams let into the rock, decks of boards on them, terraces of loose stone on the shelf,
 // the stands from which the long bridge hangs and that bridge itself, channels in which water runs along the cliff, and lifts.
-import { spanAt, type Channel, type Deck, type Drop, type Hanging, type Lift, type Strut } from "../../world/hanging";
+import { spanAt, type Boulder, type Channel, type Deck, type Drop, type Hanging, type Lift, type Pier, type Strut } from "../../world/hanging";
 import { outX, outZ } from "../../world/stilts";
-import { BOARD, DRESSED, GRANITE, IRON, type Kit, LINEN, mix, PALE, PAVED, RAW_BOARD, RED, REDDISH, SACK, SAND, TARRED, WOOD } from "./kit";
+import { BOARD, GRANITE, IRON, type Kit, LINEN, mix, PALE, PAVED, PAVED_RED, RAW_BOARD, RED, REDDISH, ROCK, SACK, SAND, TARRED, WOOD } from "./kit";
 import { block } from "./masonry";
 import { flags, heap, type P3 } from "./pieces";
 import { beam, boards, floor, Frame, railing } from "./timber";
@@ -10,8 +10,8 @@ import { beam, boards, floor, Frame, railing } from "./timber";
 /** A timber that holds something up: thick ones are bound together out of several, with bands of iron. */
 export function strut(k: Kit, s: Strut, strict: boolean): void {
   const long = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]), thick = s.r > 0.27, at = (t: number): P3 => [mix(s.a[0], s.b[0], t), mix(s.a[1], s.b[1], t), mix(s.a[2], s.b[2], t)], bend = strict ? 0 : (k.shake() - 0.5) * s.r * 1.6, m = at(0.5);
-  k.use(WOOD, 0); k.pole(thick ? [at(0), [m[0] + bend, m[1], m[2] + bend * 0.5], at(1)] : [s.a, s.b], thick ? [s.r, s.r, s.r * 0.85] : [s.r * 1.05, s.r * 0.9], thick ? 6 : 4);
-  if (thick) for (let d = 5; d < long - 3; d += 7.5) { k.use(IRON, 0); k.pole([at((d - 0.16) / long), at((d + 0.16) / long)], s.r * 1.13, 6); }
+  k.use(WOOD, 0); k.pole(thick ? [at(0), [m[0] + bend, m[1], m[2] + bend * 0.5], at(1)] : [s.a, s.b], thick ? [s.r, s.r, s.r * 0.85] : [s.r * 1.05, s.r * 0.9], thick ? 5 : 4);
+  if (thick) for (let d = 6; d < long - 5; d += 14) { k.use(IRON, 0); k.pole([at((d - 0.2) / long), at((d + 0.2) / long)], s.r * 1.14, 5); }
 }
 /** The ties between the long timbers under the table, storey by storey. */
 export function* ties(k: Kit, v: Hanging): Generator<void> {
@@ -27,18 +27,22 @@ export function* ties(k: Kit, v: Hanging): Generator<void> {
 /** A deck on the wall. What a house stands on nobody sees: there only its walk is laid with boards. */
 export function ledge(k: Kit, v: Hanging, p: Deck, n: number, ropes: boolean): void {
   const homes = v.homes.filter((h) => h.deck === n), f = new Frame(p.x, p.y, p.z, p.turn), whole = v.left || !homes.length, back = whole ? 0 : 1.75, strict = v.strict;
+  // (Where the rock came down only stumps are left.)
+  if (p.gone >= 1) { const m = Math.max(1, Math.round(p.hx * 2 / 2.7)); for (let i = 0; i <= m; i++) { const a = (i / m - 0.5) * 2 * (p.hx - 0.25), l = 0.5 + 2.2 * k.shake(); k.use(WOOD, 0); k.pole([f.at(a, -0.30, -p.hz * 0.6), f.at(a + 0.2 * (k.shake() - 0.5), -0.30 - 0.3 * l * k.shake(), -p.hz + 1.3 + l)], [0.15, 0.09], 4, 0, true); } return; }
   if (whole) floor(k, p, { beams: false });
   else {
     // The walk before the houses, and what is left free between them.
-    const q: Deck = { ...p, hz: back / 2 + 0.1, x: outX(p, 0, p.hz - back / 2), z: outZ(p, 0, p.hz - back / 2), cross: true }; floor(k, q, { beams: false });
+    for (const [b0, b1, up] of [[p.hz - back, p.hz - back / 2, 0], [p.hz - back / 2 + 0.02, p.hz + 0.06, 0.015]]) { const e0 = 0.05 + 0.3 * k.shake(), e1 = 0.05 + 0.3 * k.shake(); k.use(BOARD, strict ? TARRED : RAW_BOARD); boards(k, f.at(-p.hx - e0, up, b0), f.at(-p.hx - e0, up, b1), f.at(p.hx + e1, up, b1), f.at(p.hx + e1, up, b0), [0, b0], 1, 1, 1); }
+    k.use(BOARD, strict ? TARRED : RAW_BOARD); boards(k, f.at(-p.hx, -0.1, p.hz + 0.06), f.at(p.hx, -0.1, p.hz + 0.06), f.at(p.hx, 0.015, p.hz + 0.06), f.at(-p.hx, 0.015, p.hz + 0.06), [0, 0], 1, 1, 0.85);
     k.use(BOARD, strict ? TARRED : RAW_BOARD); boards(k, f.at(-p.hx, -0.02, p.hz - back), f.at(p.hx, -0.02, p.hz - back), f.at(p.hx, -0.02, -p.hz), f.at(-p.hx, -0.02, -p.hz), [0, 0], 1, 1, 0.8);
-    k.use(BOARD, strict ? TARRED : RAW_BOARD); boards(k, f.at(-p.hx, -0.14, -p.hz), f.at(p.hx, -0.14, -p.hz), f.at(p.hx, -0.14, p.hz - back), f.at(-p.hx, -0.14, p.hz - back), [0, 0], 1, 1, 0.35);
+    k.use(BOARD, strict ? TARRED : RAW_BOARD); boards(k, f.at(-p.hx, -0.14, -p.hz), f.at(p.hx, -0.14, -p.hz), f.at(p.hx, -0.14, p.hz), f.at(-p.hx, -0.14, p.hz), [0, 0], 1, 1, 0.35);
   }
   // Beams out of the rock, their ends sticking out in front.
   const m = Math.max(1, Math.round(p.hx * 2 / 2.7)), at = (a: number, u: number, b: number): P3 => f.at(a, u + p.sx * a + p.sz * b, b);
   for (let i = 0; i <= m; i++) { const a = (i / m - 0.5) * 2 * (p.hx - 0.25), e = strict ? 0.35 : 0.2 + 0.4 * k.shake(); k.use(WOOD, 0); k.pole([at(a, -0.30, -p.hz * 0.6), at(a, -0.30, p.hz + e)], 0.15, 4, 0, true); }
   k.use(WOOD, 0); k.pole([at(-p.hx - 0.2, -0.54, p.hz - 0.55), at(p.hx + 0.2, -0.54, p.hz - 0.55)], 0.13, 4);
-  if (p.rail) railing(k, p, { ropes });
+  // (Not along the rock.)
+  const side = whole ? -p.hz + 1.6 : p.hz - back; if (p.rail) railing(k, p, { ropes, edges: [[-p.hx, side, -p.hx, p.hz], [-p.hx, p.hz, p.hx, p.hz], [p.hx, p.hz, p.hx, side]] });
 }
 
 /** A terrace on the shelf: walls of loose stone, slabs on top, or earth. */
@@ -49,7 +53,7 @@ export function terrace(k: Kit, v: Hanging, p: Deck): void {
     k.use(SAND, RED); k.sheet(nu, nv, (u, w, q) => { const a = (u - 0.5) * 2, b = (0.5 - w) * 2, [x, y, z] = f.at(a * (p.hx - 0.3), 0.10 + 0.07 * k.uneven(a * p.hx, b * p.hz + p.x, 1.7, 91), b * (p.hz - 0.3)); q.x = x; q.y = y; q.z = z; q.a = 9; q.b = 2; q.open = 0.95; });
     // A low rim of stones keeps it in.
     for (const [a0, b0, a1, b1] of [[-1, 1, 1, 1], [1, 1, 1, -1], [-1, -1, -1, 1]]) { const c = f.at(a0 * (p.hx - 0.16), 0, b0 * (p.hz - 0.16)), d = f.at(a1 * (p.hx - 0.16), 0, b1 * (p.hz - 0.16)), dx = d[0] - c[0], dz = d[2] - c[2]; k.use(PALE, REDDISH); k.box((c[0] + d[0]) / 2, p.y + 0.12, (c[2] + d[2]) / 2, 0.17, 0.17, Math.hypot(dx, dz) / 2, Math.atan2(dx, dz)); }
-  } else { k.use(BOARD, PAVED); k.sheet(nu, nv, (u, w, q) => { const a = (u - 0.5) * 2 * p.hx, b = (0.5 - w) * 2 * p.hz, [x, y, z] = f.at(a, 0, b); q.x = x; q.y = y; q.z = z; q.a = a; q.b = b; q.c = 60; q.open = 0.92; }); if (p.rail) railing(k, p, { ropes: false, high: 0.95 }); }
+  } else { k.use(BOARD, v.strict ? PAVED : PAVED_RED); k.sheet(nu, nv, (u, w, q) => { const a = (u - 0.5) * 2 * p.hx, b = (0.5 - w) * 2 * p.hz, [x, y, z] = f.at(a, 0, b); q.x = x; q.y = y; q.z = z; q.a = a; q.b = b; q.c = 60; q.open = 0.92; }); if (p.rail) railing(k, p, { ropes: false, high: 0.95 }); }
 }
 
 /** The gangway to the table: a floor of heavy boards on two trunks, and something to hold on to. */
@@ -140,5 +144,6 @@ export function lift(k: Kit, l: Lift, face: (y: number) => number): void {
   k.use(SACK, LINEN); k.turned(l.x + l.aside, top, tz, [[0.15, 0], [0.62, 0.3], [0.68, 0.85], [0.35, 1.5], [0.05, 1.85]], 7, 0.85); k.use(WOOD, 0); k.pole([[l.x + l.aside, top + 1.8, tz], [l.x + l.aside, h + 0.2, t[2] + 0.1]], 0.03, 3);
   k.hoist = null;
 }
-/** Piers and arches of grey blocks under what strict people have built. */
-export function pier(k: Kit, x: number, z: number, low: number, high: number, hx: number, hz: number): void { k.use(DRESSED, GRANITE); block(k, x, z, low, high, hx, hz, 0, { lime: 0, strict: true }, true); }
+/** A pier under what strict people have built, and a block that has come down from the cliff. */
+export function pier(k: Kit, p: Pier): void { block(k, p.x, p.z, p.low, p.high, p.hx, p.hz, 0, { lime: 0, strict: true }, false); }
+export function boulder(k: Kit, r: Boulder): void { k.use(ROCK, RED); k.box(r.x, r.y, r.z, r.hx, r.hy, r.hz, r.turn, r.tip, r.tip * 0.6); k.use(ROCK, RED); k.box(r.x + r.hx * 0.35, r.y - r.hy * 0.25, r.z + r.hz * 0.3, r.hx * 0.75, r.hy * 0.8, r.hz * 0.8, r.turn + 0.7, -r.tip * 0.7, r.tip); }

@@ -36,7 +36,7 @@ export class Soft {
   /** How much lamplight arrives at a place that faces a way. */
   private lit(k: Kit, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
     let sum = 0;
-    for (const l of k.lamps) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.reach * 1.5; if (d2 > R * R * 4) continue; const d = Math.sqrt(d2) + 1e-3, f = 1 - d / (R * 2); sum += l.power * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9); }
+    for (const l of k.lamps) { if (l.power <= 0) continue; const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.reach * 1.5; if (d2 > R * R * 4) continue; const d = Math.sqrt(d2) + 1e-3, f = 1 - d / (R * 2); sum += l.power * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9); }
     return sum;
   }
 
