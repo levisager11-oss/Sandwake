@@ -66,7 +66,7 @@ function* hung(k: Kit, v: Village, dyes: readonly number[], warm: boolean): Gene
 /** Everything that makes one of them lived in. */
 function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: readonly Door[]): Generator<void> {
   const near = onFire(s), gate = v.pads[v.gate], tx = v.bridge.b[0];
-  const open = (p: Pad, x: number, z: number, room: number): boolean => Math.abs(inX(p, x, z)) < p.hx - 0.5 && Math.abs(inZ(p, x, z)) < p.hz - 0.5 && v.huts.every((h) => Math.abs(h.y - p.y) > 2.5 || Math.abs(inX(h, x, z)) > h.hx + room || Math.abs(inZ(h, x, z)) > h.hz + room) && v.marks.every((m) => Math.hypot(m.x - x, m.z - z) > 3.4);
+  const open = (p: Pad, x: number, z: number, room: number): boolean => Math.abs(inX(p, x, z)) < p.hx - 0.5 && Math.abs(inZ(p, x, z)) < p.hz - 0.5 && v.huts.every((h) => Math.abs(h.y - p.y) > 2.5 || Math.abs(inX(h, x, z)) > h.hx + room || Math.abs(inZ(h, x, z)) > h.hz + room) && v.marks.every((m) => Math.hypot(m.x - x, m.z - z) > 4.4);
   /** Some free place on a floor, or none. */
   const spot = (p: Pad, room: number): [number, number, number] | null => { for (let t = 0; t < 12; t++) { const x = outX(p, k.between(-1, 1) * p.hx, k.between(-1, 1) * p.hz), z = outZ(p, 0, k.between(-1, 1) * p.hz); if (open(p, x, z, room) && p.gates.every((g) => Math.hypot(g.x - x, g.z - z) > room + 0.8)) return [x, floorAt(p, x, z) + 0.02, z]; } return null; };
   const wide = v.pads.filter((p) => p.y > UNDER + 6 && p.hx > 3.5);
@@ -88,7 +88,7 @@ function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: rea
   for (const p of v.pads) if (p.y < UNDER + 5 && k.chance(0.8)) { const x = outX(p, p.hx - 0.2, p.hz - 0.2), z = outZ(p, p.hx - 0.2, p.hz - 0.2); k.use(WOOD, 0); k.pole([[x, p.y - 0.3, z], [x + 0.05, p.y + 2, z]], 0.05, 4); lantern(k, x + 0.05, p.y + 2.1, z, 1.1, 8, 1.4); }
   yield;
   // --- Lines with flags and lamps: from the tall thing to the floors round it, and to the table.
-  const m = v.marks[0], top: P3 = m.kind === "mill" ? [m.x, m.y + 7.4, m.z] : m.kind === "crane" ? [m.x, m.y + (m.top - m.y) * 0.62 + 2.3, m.z] : [m.x, m.top - 6.6, m.z];
+  const m = v.marks[0], top: P3 = m.kind === "mill" ? [m.x, m.y + 9, m.z] : m.kind === "crane" ? [m.x, m.y + (m.top - m.y) * 0.62 + 2.3, m.z] : [m.x, m.y + (m.top - m.y) * 0.62, m.z];
   const ends = wide.filter((p) => Math.hypot(p.x - m.x, p.z - m.z) > 13).sort((p, q) => q.z - p.z).slice(0, 7); let strung = 0;
   for (const p of ends) { if (strung > (m.kind === "lookout" ? 4 : 2) || !k.chance(0.7)) continue; const a = (p.x > m.x ? 1 : -1) * (p.hx - 0.3), x = outX(p, a, p.hz - 0.3), z = outZ(p, a, p.hz - 0.3), post = mast(k, x, floorAt(p, x, z), z, k.between(4.5, 6.5), 0.10); flags(k, top, post, k.between(1.6, 4), k.between(1.8, 2.5), dyes, 5); strung++; }
   for (const [e, x] of [[1, k.between(9, 12)], [-1, -k.between(9, 12)]] as const) {

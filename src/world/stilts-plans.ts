@@ -60,8 +60,8 @@ function court(b: Builder): void {
   }
   b.hut(ring[0], -5, -1.6, 1.9, 1.7, { roof: "sail", wall: 2.5 });
   for (let k = 0; k < n; k++) b.join(ring[k], ring[(k + 1) % n]);
-  const m = b.pad(cx + b.between(-3, 3), cz - 3, b.between(-1, 1), 3.4, 3.4, b.roll(), { apart: 3.4, thick: 0.3, lean: 1.4 }), p = b.v.pads[m];
-  b.v.marks.push({ kind: "mill", x: p.x, z: p.z, y: p.y, top: b.between(26, 29), r: b.between(6.4, 7.2), turn: 0 });
+  const m = b.pad(cx + b.between(-3, 3), cz - 3, b.between(-1, 1), 4.6, 4.6, b.roll(), { apart: 4.4, thick: 0.4, lean: 1.4 }), p = b.v.pads[m];
+  b.v.marks.push({ kind: "mill", x: p.x, z: p.z, y: p.y, top: b.between(38, 42), r: b.between(8.8, 9.8), turn: 0 });
   b.join(ring[b.pick([2, 5])], m, { kind: "hung", wide: 1.1 });
   landing(b, ring[1], 0, 6.5); landing(b, ring[5], 0, -6.5, 1);
   stow(b, ring[3]); stow(b, ring[2]);
@@ -86,7 +86,7 @@ function heap(b: Builder): void {
   // Steps from floor to floor, now on one side, now on the other.
   for (let k = 0; k < 4; k++) { const p = b.v.pads[floors[k]], q = b.v.pads[floors[k + 1]], e = (k % 2 ? 1 : -1) * side, at = clamp(q.x + e * (q.hx - 1.4), p.x - p.hx + 1.4, p.x + p.hx - 1.4); b.join(floors[k], floors[k + 1], { aim: [at, (p.z + q.z) / 2], kind: "steps", wide: 1.6 }); }
   const top = b.v.pads[floors[4]];
-  b.v.marks.push({ kind: "lookout", x: top.x, z: top.z, y: top.y, top: b.between(31, 33.5), r: 3.2, turn: top.turn });
+  b.v.marks.push({ kind: "lookout", x: top.x, z: top.z, y: top.y, top: b.between(38, 42), r: 3.4, turn: top.turn });
   // Two who like to be alone.
   for (const e of [-1, 1]) {
     const q = b.pad(e * b.between(33, 37), b.between(2, 14), b.between(-5, 4), b.between(4.2, 5), b.between(3.8, 4.4), b.between(-0.4, 0.4), { apart: 4.6, lean: 1.6 });
@@ -119,7 +119,7 @@ function street(b: Builder): void {
   });
   const last = b.v.pads[spine[n - 1]], c = b.pad(last.x + flip * 1.5, last.z - 7.4, last.y + 1.2, 4.4, 4, last.turn, { apart: 3.6, thick: 0.3 }), p = b.v.pads[c];
   b.join(spine[n - 1], c, { kind: "steps" });
-  b.v.marks.push({ kind: "crane", x: p.x, z: p.z, y: p.y, top: b.between(27, 31), r: b.between(17, 20), turn: flip * b.between(1.9, 2.3) });
+  b.v.marks.push({ kind: "crane", x: p.x, z: p.z, y: p.y, top: b.between(36, 40), r: b.between(23, 26), turn: flip * b.between(1.9, 2.3) });
   const m = b.v.marks[0], hx = m.x + Math.sin(m.turn) * m.r, hz = m.z + Math.cos(m.turn) * m.r;
   b.v.cones.push({ x: hx, z: hz, r: 7.2, high: 5.3 }); b.cones(hx, hz, 0.3, 5, 5, 6, 2.1);
   landing(b, spine[low % 2 ? 2 : 4], 1, 7.5, 2);
@@ -131,7 +131,7 @@ function street(b: Builder): void {
 function rookery(b: Builder): void {
   b.v.far = Math.round(b.between(95, 99));
   const list: number[] = [], spots: [number, number][] = [[b.between(-5, 5), 41]];
-  for (let t = 0; t < 400 && spots.length < 12; t++) { const a = b.roll() * TAU, r = Math.sqrt(b.roll()), x = Math.cos(a) * r * 45, z = 1 + Math.sin(a) * r * 37; if (Math.hypot(x, z - 1) > 9.5 && spots.every(([p, q]) => Math.hypot(p - x, q - z) > 13.6)) spots.push([x, z]); }
+  for (let t = 0; t < 400 && spots.length < 12; t++) { const a = b.roll() * TAU, r = Math.sqrt(b.roll()), x = Math.cos(a) * r * 45, z = 1 + Math.sin(a) * r * 37; if (Math.hypot(x, z - 1) > 11.5 && spots.every(([p, q]) => Math.hypot(p - x, q - z) > 13.6)) spots.push([x, z]); }
   spots.forEach(([x, z], k) => {
     const back = clamp((41 - z) / 76, 0, 1), y = k ? clamp(-6 + 11 * back + b.between(-4.5, 5), -10, 9.5) : -1.4;
     const p = b.pad(x, z, y, b.between(4.3, 5.8), b.between(3.7, 4.6), clamp(x * -0.012, -0.5, 0.5) + b.between(-0.3, 0.3), { apart: 5.4, lean: 2.4, thick: 0.19 });
@@ -141,9 +141,9 @@ function rookery(b: Builder): void {
     if (k % 4 === 2) stow(b, p);
   });
   // The lookout stands among them on legs of its own.
-  const mid = b.pad(b.between(-2, 2), 1, b.between(4, 7), 3.6, 3.6, b.roll(), { apart: 3.6, lean: 3, thick: 0.26 }), m = b.v.pads[mid];
+  const mid = b.pad(b.between(-2, 2), 1, b.between(3, 6), 4.4, 4.4, b.roll(), { apart: 4.2, lean: 3, thick: 0.34 }), m = b.v.pads[mid];
   list.push(mid); spots.push([m.x, m.z]);
-  b.v.marks.push(b.chance(0.5) ? { kind: "mill", x: m.x, z: m.z, y: m.y, top: b.between(29, 32), r: b.between(5.6, 6.4), turn: 0 } : { kind: "lookout", x: m.x, z: m.z, y: m.y, top: b.between(32, 34), r: 2.8, turn: m.turn });
+  b.v.marks.push(b.chance(0.5) ? { kind: "mill", x: m.x, z: m.z, y: m.y, top: b.between(37, 41), r: b.between(8.2, 9.2), turn: 0 } : { kind: "lookout", x: m.x, z: m.z, y: m.y, top: b.between(41, 45), r: 3.8, turn: m.turn });
   // The shortest net that holds them all together, and a few short cuts.
   const far = (p: number, q: number): number => Math.hypot(spots[p][0] - spots[q][0], spots[p][1] - spots[q][1]), clear = (p: number, q: number): boolean => spots.every(([x, z], k) => { if (k === p || k === q) return true; const ux = spots[q][0] - spots[p][0], uz = spots[q][1] - spots[p][1], t = clamp(((x - spots[p][0]) * ux + (z - spots[p][1]) * uz) / (ux * ux + uz * uz), 0, 1); return Math.hypot(x - spots[p][0] - ux * t, z - spots[p][1] - uz * t) > 7.4; });
   const joined = new Set([0]), pairs = new Set<string>(), tie = (p: number, q: number): void => { pairs.add(`${Math.min(p, q)},${Math.max(p, q)}`); b.join(list[p], list[q], { wide: 1.1, kind: "hung" }); };
@@ -170,26 +170,26 @@ function ranks(b: Builder, z0: number): void {
 function hall(b: Builder): void {
   b.v.far = Math.round(b.between(94, 99));
   const deep = b.between(13, 16), z = 24 - deep, wide = b.between(9.5, 11.5), p = b.pad(0, z, 0, wide + 2.4, deep + 2.4, 0, { apart: 4.9, lean: 0, thick: 0.3, cross: false });
-  b.hut(p, 0, 0, deep, wide, { turn: Math.PI / 2, lx: 0, lz: 0, wall: b.between(4, 6), peak: b.between(17, 21), roof: "spire" });
+  b.hut(p, 0, 0, deep, wide, { turn: Math.PI / 2, lx: 0, lz: 0, wall: b.between(4, 6), peak: b.between(25, 30), roof: "spire" });
   const way = b.pad(0, (z + deep + 2.4 + b.v.far - WIDE - 7) / 2 + 0.4, 0, 1.9, (b.v.far - WIDE - 7 - z - deep - 2.4) / 2 - 0.4, 0, { apart: 4.9, lean: 0, thick: 0.22, cross: false });
   b.join(p, way, { kind: "walk", wide: 3.6 });
   ranks(b, 10);
-  for (const e of [-1, 1]) { const q = e < 0 ? b.v.pads.findIndex((o) => o.x < 0) : b.v.pads.findIndex((o) => o.x > 5); b.join(p, q, { kind: "steps", wide: 1.6 }); b.v.marks.push({ kind: "mast", x: e * (wide + 7), z: z - deep, y: UNDER, top: 33, r: 0.3, turn: 0 }); }
+  for (const e of [-1, 1]) { const q = e < 0 ? b.v.pads.findIndex((o) => o.x < 0) : b.v.pads.findIndex((o) => o.x > 5); b.join(p, q, { kind: "steps", wide: 1.6 }); b.v.marks.push({ kind: "mast", x: e * (wide + 7), z: z - deep, y: UNDER, top: 42, r: 0.34, turn: 0 }); }
   b.arrive(way, 0);
 }
 /** Five narrow towers in a row, the highest in the middle, and one level way that joins them. */
 function towers(b: Builder): void {
   b.v.far = Math.round(b.between(84, 90));
-  const tall = b.between(15, 18), z = 4;
+  const tall = b.between(21, 25), z = 4;
   for (let k = -2; k <= 2; k++) {
     const p = b.pad(k * 15.5, z, 0, 4.4, 4.4, 0, { apart: 4.2, lean: 0, thick: 0.3, rail: k !== 0, cross: false });
-    b.hut(p, 0, 0, 3.1, 3.1, { off: 0, lx: 0, lz: 0, wall: tall - Math.abs(k) * 4.2, peak: b.between(4.2, 5), roof: "spire" });
+    b.hut(p, 0, 0, 3.1, 3.1, { off: 0, lx: 0, lz: 0, wall: tall - Math.abs(k) * 5.6, peak: b.between(5.4, 6.4), roof: "spire" });
     if (k > -2) b.join(p - 1, p, { kind: "walk", wide: 2 });
   }
   const long = b.v.far - WIDE - 7 - z - 4.4, way = b.pad(0, z + 4.4 + long / 2 + 0.4, 0, 1.9, long / 2 - 0.4, 0, { apart: 4.9, lean: 0, thick: 0.22, cross: false });
   b.join(2, way, { kind: "walk", wide: 3.6 });
   ranks(b, -16);
-  b.v.marks.push({ kind: "mast", x: 0, z, y: tall + 4, top: 34, r: 0.2, turn: 0 });
+  b.v.marks.push({ kind: "mast", x: 0, z, y: tall + 5, top: tall + 15, r: 0.2, turn: 0 });
   b.arrive(way, 0);
 }
 

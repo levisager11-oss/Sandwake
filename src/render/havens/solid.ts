@@ -3,6 +3,7 @@
 // sheets of iron, and the salt itself, which climbs everything that stands in the water.
 import { CustomBlending, GLSL3, MaxEquation, OneFactor, ShaderMaterial, type IUniform } from "three";
 import { LIT_GLSL } from "../rocks/lit.glsl";
+import { TURN_GLSL } from "../sure.glsl";
 import { FACE, GRAIN, RUST, STONE, TILE, TIMBER, WALL } from "../rocks/skins";
 import { RANGES } from "../rocks/walls";
 import * as K from "./kit";
@@ -100,7 +101,7 @@ void main() {
 }
 `;
 
-const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`
+const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + TURN_GLSL + /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uSkins;
 uniform int uLevel;
@@ -127,7 +128,7 @@ vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float l
   float det = cx.x * cy.y - cy.x * cx.y; det = abs(det) < 1e-12 ? 1e-12 : det;
   vec3 along = px * cy.y - py * cx.y, across = py * cx.x - px * cy.x; along *= sign(det) / max(length(along), 1e-9); across *= sign(det) / max(length(across), 1e-9);
   bool reed = kind == ${K.REED}, iron = kind == ${K.SHEET};
-  float wide = iron ? 0.9 : 0.283, x = c.y / wide, id = floor(x), f = x - id, own = fract(sin(id * 12.99 + vDice * 78.2) * 4375.5), near = 1.0 - smoothstep(0.25, 0.9, (abs(cx.y) + abs(cy.y)) / wide);
+  float wide = iron ? 0.9 : 0.283, x = c.y / wide, id = floor(x), f = x - id, own = fract(sin(id * 12.99 + vDice * 78.2) * 4375.5), near = 1.0 - smoothstep(0.4, 1.7, (abs(cx.y) + abs(cy.y)) / wide);
   // (The skin of timber shows four boards side by side: each of ours takes one of them. Reed is stone drawn out into threads.)
   vec2 size = reed ? vec2(8.0, 0.60) : iron ? vec2(3.1, 2.3) : vec2(3.6, wide * 4.0);
   vec4 g = textureGrad(uSkins, vec3(reed || iron ? c / size + vDice * vec2(5.0, 3.0) : vec2(c.x / size.x + own * 7.0, (floor(fract(own * 9.7) * 4.0) + 0.02 + 0.96 * f) * 0.25), reed ? ${STONE}.0 : iron ? ${RUST}.0 : ${TIMBER}.0), cx / size, cy / size);
@@ -152,7 +153,7 @@ vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float l
   else if (kind < 9) wood = mix(wood, mix(DYES[8], DYES[kind], kind == 8 ? 0.0 : 0.72) * (0.62 + 0.5 * g.a), 0.80 * smoothstep(0.36, 0.60, loose + 0.45 * (g.a - 0.5) + 0.16 * (own - 0.5)));
   else if (kind == ${K.TABLE_BOARD}) {
     float r = length(vOn.zw), soft = 0.03 + dist * 0.0012, wear = (g.a - 0.5) * 1.2 + (loose - 0.5) * 1.6 + 0.5 * (own - 0.5);
-    float turn = atan(vOn.w, vOn.z + 1e-5) * 1.909859, ring = smoothstep(-soft, soft, 1.25 - abs(r - 21.0)), rim = smoothstep(-soft, soft, 0.16 - abs(r - 23.2)) + smoothstep(-soft, soft, 0.16 - abs(r - 18.8)), stroke = smoothstep(-soft, soft, 0.34 - abs(fract(turn + 0.5) - 0.5) * 0.5236 * r) * smoothstep(-soft, soft, 2.1 - abs(r - 26.4));
+    float turn = turnOf(vOn.zw) * 1.909859, ring = smoothstep(-soft, soft, 1.25 - abs(r - 21.0)), rim = smoothstep(-soft, soft, 0.16 - abs(r - 23.2)) + smoothstep(-soft, soft, 0.16 - abs(r - 18.8)), stroke = smoothstep(-soft, soft, 0.34 - abs(fract(turn + 0.5) - 0.5) * 0.5236 * r) * smoothstep(-soft, soft, 2.1 - abs(r - 26.4));
     float heart = smoothstep(-soft, soft, 3.4 - r) + smoothstep(-soft, soft, 0.22 - abs(r - 5.2));
     seam = max(seam, line(c.y * 0.19891 - abs(c.x), 0.012));
     // Where most come down the boards are trodden pale, and towards the rim they are as the weather has left them.

@@ -42,8 +42,8 @@ export interface Site {
   ground(x: number, z: number): number;
   /** From the haven's space into the world. */
   world(x: number, z: number): [number, number];
-  /** Where the haven begins at the back (z). */
-  back: number;
+  /** Where the haven begins at the back (z), and up to where it throws shadows. */
+  back: number; high: number;
   /** It has no wall at all but stands on stilts in the salt: this is all of it. */
   stilts: Village | null;
 }
@@ -103,7 +103,7 @@ export function* survey(h: Haven): Generator<void, Site> {
 function onSalt(h: Haven, v: Village): Site {
   const a = h.wall, dx = Math.sin(a), dz = -Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), far = v.far, X = h.x + dx * far, Z = h.z + dz * far, low = SALT - h.table.top;
   return {
-    haven: h, x: X, y: h.table.top, z: Z, face: a, far, deck: 0, left: -ACROSS, right: ACROSS, back: -52, stilts: v,
+    haven: h, x: X, y: h.table.top, z: Z, face: a, far, deck: 0, left: -ACROSS, right: ACROSS, back: -46, high: 44, stilts: v,
     wall: () => NONE, most: () => NONE, least: () => NONE, lid: () => NONE, sand: () => low, ground: () => low,
     world: (x, z) => [X + rx * x - dx * z, Z + rz * x - dz * z],
   };
@@ -162,7 +162,7 @@ function* measure(h: Haven, front: Front, raised: number): Generator<void, Site>
   const lid = (x: number, y: number, rim: number): number => { const z = wall(x, y) + 0.3; return z + Math.max(0, Math.min(rim * 0.5, Math.max(1, round(x, y, 2.2, 3, 1) + 2.4 - z))); };
   return {
     lid,
-    haven: h, x: X, y: top, z: Z, face: a, far, deck: -raised, left: run(-1), right: run(1), back: -14, stilts: null, wall,
+    haven: h, x: X, y: top, z: Z, face: a, far, deck: -raised, left: run(-1), right: run(1), back: -14, high: 34, stilts: null, wall,
     most: (x, y, ax, ay) => round(x, y, ax, ay, 1), least: (x, y, ax, ay) => round(x, y, ax, ay, -1),
     sand(x, z) {
       const u = clamp((x + ACROSS) / PLOT, 0, PC - 1.001), v = clamp((z - BACK) / PLOT, 0, PR - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * PC + i;

@@ -49,8 +49,8 @@ export function solidOf(v: Village): Solid {
       for (let k = 0; k < 4; k++) { const a = (k + 0.5) * Math.PI / 2; beam(m.x + Math.cos(a) * MILL_FOOT, m.y, m.z + Math.sin(a) * MILL_FOOT, m.x + Math.cos(a) * 0.9, low - 0.6, m.z + Math.sin(a) * 0.9, 0.2); }
     } else if (m.kind === "lookout") {
       const house = m.top - LAMP_HOUSE;
-      for (let k = 0; k < 4; k++) { const a = m.turn + (k + 0.5) * Math.PI / 2; beam(m.x + Math.cos(a) * m.r, m.y, m.z + Math.sin(a) * m.r, m.x + Math.cos(a) * 1.5, house, m.z + Math.sin(a) * 1.5, 0.24, 0.18); }
-      drums.push({ x: m.x, z: m.z, low: house - 0.3, top: house + 3.2, r: 2.2 }); beam(m.x, house, m.z, m.x, m.top, m.z, 0.9, 0.05);
+      for (let k = 0; k < 4; k++) { const a = m.turn + (k + 0.5) * Math.PI / 2; beam(m.x + Math.cos(a) * m.r, m.y, m.z + Math.sin(a) * m.r, m.x + Math.cos(a) * NECK, house, m.z + Math.sin(a) * NECK, 0.28, 0.2); }
+      drums.push({ x: m.x, z: m.z, low: house - 0.3, top: house + 4, r: 2.9 }); beam(m.x, house, m.z, m.x, m.top, m.z, 1.4, 0.05);
     } else if (m.kind === "crane") {
       const c = craneAt(m);
       beam(m.x, m.y, m.z, m.x, c.mast, m.z, 0.5, 0.35); beam(c.butt[0], c.butt[1], c.butt[2], c.tip[0], c.tip[1], c.tip[2], 0.5, 0.25);
@@ -62,7 +62,7 @@ export function solidOf(v: Village): Solid {
   const far = v.far;
   return (x, y, z, most) => {
     // Nothing of it lies outside of this.
-    if (Math.max(Math.abs(x) - 64, z - far - 38, -56 - z, y - 36) >= most) return null;
+    if (Math.max(Math.abs(x) - 64, z - far - 38, -56 - z, y - 50) >= most) return null;
     hit.d = most;
     let found = false;
     const set = (d: number, nx: number, ny: number, nz: number): void => { const l = Math.hypot(nx, ny, nz) || 1; hit.d = d; hit.nx = nx / l; hit.ny = ny / l; hit.nz = nz / l; found = true; };
@@ -115,10 +115,12 @@ const WIDEST = 34;
 
 // --- Measures of the tall things that the picture needs as well -------------------------------------------------------
 /** Where the sails of a mill begin and end, for one whose axle ends at `top`; and how wide the feet of its stand are. */
-export const millAt = (top: number): { low: number; high: number } => ({ low: top - 14.5, high: top - 2.4 });
-export const MILL_FOOT = 3.0;
+export const millAt = (top: number): { low: number; high: number } => ({ low: top - 19.5, high: top - 2.8 });
+export const MILL_FOOT = 4.0;
+/** How far apart the legs of a lookout are up there, from their middle (m). */
+export const NECK = 1.9;
 /** How far below its top the lamp house of a lookout begins (m). */
-export const LAMP_HOUSE = 6.2;
+export const LAMP_HOUSE = 8.2;
 /** The mast of a crane, both ends of its beam, and the middle of the wheel in which two people walk, WHEEL m from its rim. */
 export const WHEEL = 2.1;
 export function craneAt(m: { x: number; z: number; y: number; top: number; r: number; turn: number }): Record<"butt" | "tip" | "hub", [number, number, number]> & { mast: number } {
