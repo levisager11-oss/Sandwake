@@ -37,7 +37,7 @@ export const AWAY: readonly (readonly [Land, number, number, number])[] = [
   ["salt", -77128, 22218, 2.181], ["salt", -85269, 10144, -0.951], ["salt", -63552, 520, -2.180], ["salt", -65080, -22247, 2.391], ["salt", -98520, -12189, 1.065], ["salt", -99427, 18994, 1.231], // to Rhost, Yldan, Hollin, Gorrim, Umbrin, Thaddel
   ["black", 97254, -476, -0.951], ["black", 78772, -11544, -2.180], ["black", 63415, 19112, 1.065], ["black", 73312, 17741, 1.218], ["black", 77517, 695, -2.128], ["black", 83008, 3433, 1.845], // to Hesk, Rusk, Ossen, Brack, Mirrow, Two Lamps
   ["canyon", 20142, -72700, 2.181], ["canyon", 19903, -73280, -2.180], ["canyon", 8152, -95719, 2.391], ["canyon", -12446, -87472, 1.065], ["canyon", 6852, -59032, 1.231], ["canyon", -24604, -70428, 1.685], // to Old Ketter, Sevrin, Brack, Zarrel, Hollin, Vesk
-  ["coast", 19659, 54498, -1.311], ["coast", -11349, 51791, -1.756], ["coast", 27993, 54855, 1.316], ["coast", 3982, 50152, 1.852], ["coast", 13073, 52294, -1.361], ["coast", -29499, 54441, -1.414], // to Torvane, Karrow, Jorrin, Torvane, Korr, Sevrin
+  ["coast", 19659, 54498, -1.311], ["coast", -11289, 51662, -1.771], ["coast", 27993, 54855, 1.316], ["coast", 3982, 50152, 1.852], ["coast", 13073, 52294, -1.361], ["coast", -29554, 54335, -1.426], // to Torvane, Karrow, Jorrin, Torvane, Korr, Sevrin
 ];
 /** Everything about a day follows from its date. */
 export function dayOf(id: string): Day {
