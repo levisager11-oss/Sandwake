@@ -211,6 +211,10 @@ changed with a word.
 - **The stick stays** where the thumb first touched (a player's wish); in the menu it can follow the thumb as before, which answers faster when one turns back from far out.
 - **Red pennants** stand wherever a rope is still to be made fast, and the ring counts (2/4). A player found only three of the four: sand-coloured coils on sand, one always behind the aircraft.
 
+## 1.0.2 (2026-12-25)
+
+- **Back on the title everything of the flight goes**: the mark over the next haven, the line and the points were only told while somebody flies, and stayed as they were last drawn (found by the owner).
+
 ## 1.1, part 1: the four lands as bare shapes (25 December 2026)
 
 - **Where they lie** is worked out from borders that wander, and two lands never touch: on the diagonals the dunes run on between them. So each place has one land at most, and how much of it. Within 40 km of
@@ -236,4 +240,3 @@ changed with a word.
 - **Rocks** stand in it, few and mostly in water. No sand lies against them.
 - **Music:** one piece from ElevenLabs, 862 credits: each phrase is answered by its own mirror image. A land's piece begins some ten seconds after one has come into it; the old one fades first.
 - Patterns in the lands' shaders come back a whole number of times in 1024 m, the step of the scene's zero point. Otherwise they would jump each time it moves.
-
