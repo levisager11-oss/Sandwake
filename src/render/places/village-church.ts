@@ -125,8 +125,8 @@ export function* clock(y: VillageSlip): Generator<void> {
   const { m, detail, of } = y, fine = detail === 2, z = T.z - OUTER - 0.05, c: Spot = [T.x, CLOCK.y, z], R = CLOCK.r; y.whole();
   y.hoop(CLAY, [c[0], c[1], z + 0.02], [1, 0, 0], UP, R + 0.12, 0.26, 0.16, fine ? 28 : 12);
   m.sheet = COPPER; m.age = 0.5; const n: Spot = [0, 0, -1], mid = y.put(CLAY, ...c, n, 0, 0, WHOLE, 1, 0.25), N = fine ? 28 : 12, rim = Array.from({ length: N }, (_, k) => { const a = k / N * 2 * PI; return y.put(CLAY, c[0] + cos(a) * (R + 0.02), c[1] + sin(a) * (R + 0.02), z, n, cos(a) * R, sin(a) * R, WHOLE, 1, 0.1); }); for (let k = 0; k < N; k++) m.face(mid, rim[k], rim[(k + 1) % N]);
-  // (Seen from the sea its own right lies on one's left. An hour's angle is counted from the top, to the right for whoever reads it.)
-  const at = (hour: number, r: number, out = 0.03): Spot => { const a = hour / 6 * PI; return [c[0] - sin(a) * r, c[1] + cos(a) * r, z - out]; };
+  // (Seen from the sea its own right lies on one's left. An hour's angle is counted from the top, to the right for whoever reads it, also where the village lies as in a mirror.)
+  const side = of.mirror ? -1 : 1, at = (hour: number, r: number, out = 0.03): Spot => { const a = hour / 6 * PI; return [c[0] - side * sin(a) * r, c[1] + cos(a) * r, z - out]; };
   if (fine) {
     y.whole(); for (let k = 0; k < 12; k++) { const p = at(k, R - 0.16); y.slab(p[0], p[1], p[2], k % 3 ? 0.045 : 0.075, k % 3 ? 0.045 : 0.075, 0.03); }
     yield;
@@ -134,8 +134,8 @@ export function* clock(y: VillageSlip): Generator<void> {
     m.sheet = 0; m.age = 0.15; const from = m.points; for (const [r, a, b] of [[0.92, 10.9, 15.4], [0.72, 11.6, 14.9], [0.52, 12.3, 14.4]] as const) { const many = Math.round((b - a) * 9 * r); y.beam(HARD, Array.from({ length: many + 1 }, (_, k): Spot => at(a + (b - a) * k / many, r + 0.035 * sin(k * 1.55))), () => n, 0.035, 0.03, [false, true, true]); } y.metal(from, [0.125, 0.625]);
   }
   // The hand, which the picture turns (see stuff.ts): a sickle at its end.
-  const hand = [[-0.045, -0.30], [0.045, -0.30], [0.035, 0.55], [-0.035, 0.55], [0.13, 0.70], [-0.13, 0.70], [0.10, 0.92], [-0.02, 1.16], [0.0, 0.84]], side = of.mirror ? -1 : 1;
-  m.sheet = HAND; const ids = hand.map(([u, v]) => { const k = y.put(BIRD, c[0], c[1], z - 0.09, n, 0, 0); m.on.set([u, v, 0, side], k * 4); return k; });
+  const hand = [[-0.045, -0.30], [0.045, -0.30], [0.035, 0.55], [-0.035, 0.55], [0.13, 0.70], [-0.13, 0.70], [0.10, 0.92], [-0.02, 1.16], [0.0, 0.84]];
+  m.sheet = HAND; const ids = hand.map(([u, v]) => { const k = y.put(BIRD, c[0], c[1], z - 0.09, n, 0, 0); m.on.set([u, v, 0, 1], k * 4); return k; });
   for (const [a, b, e] of [[0, 1, 2], [0, 2, 3], [3, 2, 4], [3, 4, 5], [5, 4, 8], [4, 6, 8], [6, 7, 8]]) m.tri(ids[a], ids[b], ids[e]);
   y.out(); yield;
 }

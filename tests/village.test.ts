@@ -17,7 +17,7 @@ import { rand2 } from "../src/world/noise";
 import { moundAt, nearestStone, NET, placesNear, reachOf } from "../src/world/places";
 import { flow, gullsAt, HIGH, level, levelAt, LOW, turnsAt } from "../src/world/tide";
 import { isVillage, type VillagePlace } from "../src/world/village";
-import { inHouse, LANE, NAVE, POOL, STONE, topAt, TOWER, VAULT, villageOf } from "../src/world/village-form";
+import { CLOCK, inHouse, LANE, NAVE, OUTER, POOL, STONE, topAt, TOWER, VAULT, villageOf } from "../src/world/village-form";
 import { blocksIn, treadAt } from "../src/world/village-ground";
 import type { Near } from "../src/world/rocks";
 
@@ -113,6 +113,13 @@ describe("the village", () => {
   it("stops whoever flies into it, and leaves the air over the lanes free", () => {
     const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
     for (const p of all) { const at = (x: number, y: number, z: number): number => { const w = to(p, x, z); return nearestStone(w.x, y, w.z, near).d; }; expect(at(TOWER.x, 12, TOWER.z)).toBeLessThan(0); expect(at(TOWER.x, 27, TOWER.z)).toBeLessThan(0); expect(at(NAVE.x, 5, NAVE.z)).toBeLessThan(0); for (const h of p.village.houses) expect(at(h.x, 2, h.z)).toBeLessThan(0); expect(at(-3, 6, -20)).toBeGreaterThan(2); expect(at(0, 60, 0)).toBeGreaterThan(20); expect(at(TOWER.x - 14, 12, TOWER.z)).toBeGreaterThan(5); }
+  });
+  it("has a clock whose waves stand at the hours at which the lanes are under water, whichever way round it was built", () => {
+    for (const p of [all[1], all[0]]) {
+      const m = new Mould(); m.clear(p.turn, p.mirror); run(raiseVillage(m, p, height(p.x, p.z))); const dial = to(p, TOWER.x, TOWER.z - OUTER), before = to(p, TOWER.x, TOWER.z - 9), fx = dial.x - before.x, fz = dial.z - before.z, l = Math.hypot(fx, fz); let right = 0, left = 0;
+      for (let k = 0; k < m.points; k++) { const y = m.at[k * 3 + 1] + height(p.x, p.z) - CLOCK.y, dx = m.at[k * 3] + p.x - dial.x, dz = m.at[k * 3 + 2] + p.z - dial.z, across = (dz * fx - dx * fz) / l, off = (dx * fx + dz * fz) / l; if (Math.hypot(across, y) < 1.05 && off > -0.105 && off < -0.075) { if (across > 0) right++; else left++; } }
+      expect(p.mirror).toBe(p === all[0]); expect(right).toBeGreaterThan(100); expect(left).toBeLessThan(right * 0.5);
+    }
   });
   it("finds room for all of its points, in small steps", () => {
     for (const p of all) {

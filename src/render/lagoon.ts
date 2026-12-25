@@ -50,8 +50,8 @@ vec4 masses(vec3 from, vec3 R, float rough, float sunny) {
     if (there <= 0.0) continue;
     vec2 n = near2.x > near2.y ? vec2(w.x < 0.0 ? 1.0 : -1.0, 0.0) : vec2(0.0, w.y < 0.0 ? 1.0 : -1.0), face = vec2(h.x * n.x - h.y * n.y, h.x * n.y + h.y * n.x);
     float lit = max(dot(face, uLamp.xz), 0.0) * sunny, wet = smoothstep(4.9, 3.6, up);
-    vec3 stone = mix(vec3(0.400, 0.360, 0.300), vec3(0.130, 0.120, 0.085), wet);
-    first = t0; best = vec4(stone * (uSunLight * lit * 0.9 + max(uSky0 + face.x * uSkyX + face.y * uSkyZ, 0.0) * 0.44), there);
+    vec3 stone = mix(vec3(0.470, 0.415, 0.335), vec3(0.130, 0.120, 0.085), wet);
+    first = t0; best = vec4(stone * (uSunLight * lit * 0.9 + max(uSky0 + face.x * uSkyX + face.y * uSkyZ, 0.0) * 0.49 + uBounce * 0.25), there); // (as the walls themselves are lit)
   }
   return best;
 }

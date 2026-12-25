@@ -44,7 +44,7 @@ export function hollowed(x: number, z: number, out: number, b: number, c: number
 /** The village's own ground: a low rise, its middle and half as long and as wide as it is level (m); and how much higher it is. */
 export const RISE = { x: 1, z: 1, a: 36, b: 29, soft: 24, up: 1.05 } as const;
 /** The basin in its square, whose steps lead down into the water: middle, half its inside, how deep the ground goes there. */
-export const BASIN = { x: 11, z: -8, a: 2.6, b: 3.5, low: -2.5 } as const;
+export const BASIN = { x: 11, z: -8, a: 2.6, b: 3.5, low: -2.5, /** No sand lies higher than `under` where the flags round it lie, `apron` wide; from there on it may rise by a quarter. */ under: 0.61, apron: 2.5 } as const;
 /** A place in the village's own space: x to its right, z to its back. */
 export function ownOf(q: Bay, x: number, z: number): [number, number] { const c = Math.cos(q.turn), s = Math.sin(q.turn), dx = x - q.x, dz = z - q.z; return [(c * dx + s * dz) * q.side, c * dz - s * dx]; }
 
@@ -67,5 +67,6 @@ export function bedAt(q: Bay, x: number, z: number, far: number, out: number): n
   h += (top - h) * smooth(BAR - 62, BAR, far);
   // The basin has been dug down to where there is water at any tide. (Wider than it is: its slopes lie under the flags round it, or the net of the ground would look into it.)
   const b = Math.hypot(Math.max(0, Math.abs(u - BASIN.x) - BASIN.a), Math.max(0, Math.abs(v - BASIN.z) - BASIN.b));
+  h = Math.min(h, BASIN.under + 0.25 * Math.max(0, b - BASIN.apron));
   return b < 1.5 ? h + (BASIN.low - h) * (1 - smooth(0.9, 1.5, b)) : h;
 }

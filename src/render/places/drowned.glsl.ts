@@ -22,8 +22,8 @@ export const moves = (bird: number, wool: number): string => /* glsl */`
     vec2 way = vec2(cos(dice), sin(dice)), run = way * mix(a, b, q) * 0.55; float trips = step(0.001, q) * step(q, 0.999) * 0.012 * abs(sin(uTime * 26.0 + aOn.z * 90.0)) * step(0.07, abs(aOn.x));
     p += vec3(run.x + way.x * aOn.x - way.y * aOn.z, aOn.y + trips, run.y + way.y * aOn.x + way.x * aOn.z); n = normalize(vec3(way.x * aOn.x, 0.06, way.y * aOn.x));
   } else if (vStuff.x == ${bird} && vStuff.y == ${HAND}) {
-    // The hand of the clock turns about its axis. (aOn: across and up from there, and which way round it is seen.)
-    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n)) * aOn.w; float a = uSeaHow.y; vec2 q = vec2(aOn.x * cos(a) + aOn.y * sin(a), aOn.y * cos(a) - aOn.x * sin(a));
+    // The hand of the clock turns about its axis. (aOn: across and up from there. Its right is found from where the dial looks, so it goes the right way round in a mirrored village too.)
+    vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), n)); float a = uSeaHow.y; vec2 q = vec2(aOn.x * cos(a) + aOn.y * sin(a), aOn.y * cos(a) - aOn.x * sin(a));
     p += side * q.x + vec3(0.0, q.y, 0.0);
   } else if (vStuff.x == ${bird} && vStuff.y == ${GULL}) {
     // It sits on a wall (told in place of its normal, whole metres and the rest), or it is on its way up, or it circles over the bay.
