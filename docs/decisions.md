@@ -303,3 +303,5 @@ changed with a word.
 - **Stones in the lands are real up to some 200 metres** and painted only beyond that: under the walls of the canyon, on its slopes of rubble, all over the old lava, on the downs, each in its land's colours (`OF` in `src/render/scatter/place.ts`).
   Things in a gorge get the red light the other wall throws back, like the ground there.
 - **The meadow at a waterfall** is worked out from numbers, not read from a picture: a pattern that small comes back every two metres and makes a field in rows.
+- **Clouds are made of the same block of billows as the storm** (`sharedVolume` in `src/render/storm/volume.ts`): read off a flat picture their curls were pressed into lines wherever one looks along them. The map still says where they stand, so their
+  shadows fit. The dome of the sky is finer sideways for it (2560 instead of 1536 points on a phone), and as before worked out one narrow strip every eighth picture.
