@@ -8,10 +8,12 @@ import { isObservatory, type ObservatoryPlace } from "../../world/observatory";
 import type { Find } from "../../world/places";
 import type { Mould, Parts } from "./mould";
 import { plates, ribs, ring, slit } from "./observatory-dome";
+import * as house from "./observatory-house";
 import { charts, clock, corner, desk, shelves, spheres, table } from "./observatory-inside";
 import { orrery } from "./observatory-orrery";
 import { WorkSlip, type Detail } from "./observatory-slip";
 import { beside, telescope } from "./observatory-telescope";
+import { blocks, dial, flagstones, plot, steps } from "./observatory-terrace";
 import { crown, flags, gallery, leaf, platform, reveals, stair, wall } from "./observatory-tower";
 import { workUniforms } from "./old-work.glsl";
 import type { Caster } from "./past";
@@ -50,9 +52,9 @@ export function* raiseObservatory(m: Mould, p: ObservatoryPlace, zero: number, f
   for (const detail of [0, 1, 2] as Detail[]) {
     // (Its floors have to be known long before anybody walks on them. From kilometres away it is already there meanwhile.)
     if (detail === 1) yield* p.home.ready();
-    const start = m.corners, from = m.points, y = new WorkSlip(m, p.home, detail, zero);
-    yield* wall(y, false); yield* reveals(y); yield* crown(y); yield* plates(y, false); yield* slit(y); yield* telescope(y); yield* gallery(y);
-    if (detail) { yield* plates(y, true); yield* ribs(y); yield* ring(y); yield* platform(y); }
+    const start = m.corners, from = m.points, y = new WorkSlip(m, p.home, detail, zero), h = new WorkSlip(m, p.home, detail, zero, p.home.house);
+    yield* wall(y, false); yield* reveals(y); yield* crown(y); yield* plates(y, false); yield* slit(y); yield* telescope(y); yield* gallery(y); yield* steps(y); yield* house.walls(h); yield* house.roof(h);
+    if (detail) { yield* plates(y, true); yield* ribs(y); yield* ring(y); yield* platform(y); yield* flagstones(y); yield* dial(y); yield* plot(y); yield* blocks(y); yield* house.rooms(h); }
     if (detail === 2) { yield* wall(y, true); yield* flags(y); yield* leaf(y); yield* stair(y); yield* beside(y); yield* orrery(y); yield* charts(y); yield* table(y); yield* shelves(y); yield* desk(y); yield* clock(y); yield* spheres(y); yield* corner(y); }
     if (detail === 1) cast = m.corners;
     yield* y.light(from);

@@ -19,8 +19,8 @@ const on = (a: number, r: number, up = 0): Spot => [E[0] * cos(a) * r + F[0] * s
 
 /** A toothed wheel lying in that plane, with spokes. */
 function wheel(y: WorkSlip, up: number, r: number, teeth: number, spokes: number): void {
-  y.hoop(HARD, on(0, 0, up), E, F, r, 0.045, 0.022, Math.round(teeth * 0.6)); y.hoop(HARD, on(0, 0, up), E, F, 0.05, 0.05, 0.03, 8);
-  for (let k = 0; k < teeth; k++) { const a = k / teeth * TAU, w = 0.35 * TAU / teeth; y.quad(HARD, on(a - w, r + 0.015, up + 0.011), on(a + w, r + 0.015, up + 0.011), on(a + w * 0.6, r + 0.045, up + 0.011), on(a - w * 0.6, r + 0.045, up + 0.011), N, 0, 0); y.quad(HARD, on(a - w, r + 0.015, up - 0.011), on(a + w, r + 0.015, up - 0.011), on(a + w * 0.6, r + 0.045, up - 0.011), on(a - w * 0.6, r + 0.045, up - 0.011), [-N[0], -N[1], -N[2]], 0, 0); }
+  y.hoop(HARD, on(0, 0, up), E, F, r, 0.045, 0.022, Math.round(teeth * 0.5), 0, TAU, [false, true, true]); y.hoop(HARD, on(0, 0, up), E, F, 0.05, 0.05, 0.03, 8, 0, TAU, [false, true, false]);
+  for (let k = 0; k < teeth; k++) { const a = k / teeth * TAU, w = 0.35 * TAU / teeth; y.quad(HARD, on(a - w, r + 0.015, up), on(a + w, r + 0.015, up), on(a + w * 0.6, r + 0.045, up), on(a - w * 0.6, r + 0.045, up), N, 0, 0); }
   for (let k = 0; k < spokes; k++) { const a = k / spokes * TAU + r * 7; y.beam(HARD, [on(a, 0.06, up), on(a, r - 0.01, up)], () => N, 0.022, 0.014); }
 }
 /** An arm with a world at its end and a weight at the other; `at`: which way it points now. */
@@ -36,7 +36,7 @@ export function* orrery(y: WorkSlip): Generator<void> {
   // The rod it hangs from, in a rose of brass on the ceiling, and the sun: a ball with a crown of rays.
   y.turned(HARD, [0, CEILING - 0.34, 0], [0, SUN, 0], [[-0.02, 0.30], [0.03, 0.29], [0.06, 0.16], [0.16, 0.07], [0.22, 0.045], [1.4, 0.030], [1.44, 0.055], [1.52, 0.055], [1.56, 0.030], [3.15, 0.030], [3.2, 0.05]], 10, 0.4); yield;
   y.ball(HARD, [0, SUN, 0], 0.27, 18, 1); yield;
-  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, long = k % 2 ? 0.40 : 0.50, w = 0.035; const p = y.put(HARD, ...on(a - w * 3, 0.265, 0.006), N, 0, 0, WHOLE, 1, 1), q = y.put(HARD, ...on(a + w * 3, 0.265, 0.006), N, 0, 0, WHOLE, 1, 1), t = y.put(HARD, ...on(a, long, 0), N, 0, 0, WHOLE, 1, 1), D: Spot = [-N[0], -N[1], -N[2]], p1 = y.put(HARD, ...on(a - w * 3, 0.265, -0.006), D, 0, 0, WHOLE, 1, 1), q1 = y.put(HARD, ...on(a + w * 3, 0.265, -0.006), D, 0, 0, WHOLE, 1, 1), t1 = y.put(HARD, ...on(a, long, 0), D, 0, 0, WHOLE, 1, 1); m.face(p, q, t); m.face(p1, q1, t1); }
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, long = k % 2 ? 0.40 : 0.50, w = 0.035; const p = y.put(HARD, ...on(a - w * 3, 0.265, 0.006), N, 0, 0, WHOLE, 1, 1), q = y.put(HARD, ...on(a + w * 3, 0.265, 0.006), N, 0, 0, WHOLE, 1, 1), t = y.put(HARD, ...on(a, long, 0), N, 0, 0, WHOLE, 1, 1); m.face(p, q, t); }
   seal(BRASS); yield;
   // The wheels over it, the largest below, on their common shaft; small ones run in them.
   for (const [k, [up, r, teeth]] of ([[0.46, 0.52, 60], [0.55, 0.42, 48], [0.64, 0.33, 38], [0.73, 0.25, 30]] as const).entries()) { wheel(y, up, r, teeth, 4 + k % 2); const a = 1.1 + k * 1.7, c = r + 0.12; const p = on(a, c, up); y.hoop(HARD, p, E, F, 0.07, 0.05, 0.026, 12); y.round(HARD, [on(a, c, up - 0.05), on(a, c, 0.84)], () => 0.009, 4); seal(BRASS); yield; }
@@ -52,7 +52,7 @@ export function* orrery(y: WorkSlip): Generator<void> {
     seal(BRASS); yield;
   }
   // The ring round all of it, its degrees, and the rods that hold it; where the fourth was hooked in, its end hangs loose.
-  y.hoop(HARD, on(0, 0), E, F, RIM, 0.10, 0.020, 64); y.hoop(HARD, on(0, 0, 0.03), E, F, RIM + 0.05, 0.012, 0.07, 64); yield;
+  y.hoop(HARD, on(0, 0), E, F, RIM, 0.10, 0.020, 64); y.hoop(HARD, on(0, 0, 0.03), E, F, RIM + 0.05, 0.012, 0.07, 64, 0, TAU, [true, false, true]); yield;
   for (let k = 0; k < 72; k++) { const a = k / 72 * TAU, w = 0.0016, l = k % 6 ? 0.03 : 0.065; m.age = 0.5; y.quad(HARD, on(a - w, RIM - 0.045, -0.0125), on(a + w, RIM - 0.045, -0.0125), on(a + w, RIM - 0.045 + l, -0.0125), on(a - w, RIM - 0.045 + l, -0.0125), [-N[0], -N[1], -N[2]], 0, 0); if (k % 24 === 23) yield; }
   seal(STEEL); m.age = 0.2;
   for (const k of [0, 1, 2, 3]) { const a = DOWN + k * PI / 2, foot = on(-a, RIM, 0.04), head: Spot = [foot[0] * 0.55, CEILING - 0.02, foot[2] * 0.55]; if (k) y.round(HARD, [foot, head], () => 0.008, 4); else y.round(HARD, [head, [head[0] * 1.02, head[1] - 1.5, head[2] * 1.02], [head[0] * 1.02 + 0.10, head[1] - 1.72, head[2] * 1.02], [head[0] * 1.02 + 0.03, head[1] - 1.80, head[2] * 1.02 + 0.02]], () => 0.008, 4); }

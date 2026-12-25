@@ -81,7 +81,7 @@ export function* reveals(y: WorkSlip): Generator<void> {
     // Dressed stones round it, a little proud of the wall.
     m.sheet = BLOCKWORK; m.age = 0.6; const wide = n ? 0.20 : 0.34, proud = n ? 0.05 : 0.09;
     for (const [k0, k1] of n ? [[0, line.length - 1]] : [[0, line.length - 1]]) y.patch(CLAY, k1 - k0, 3, (i, j) => { const [x, h, nx, ny] = line[k0 + i], w = j < 2 ? 0 : wide, over = j === 0 || j === 3 ? -0.05 : proud, p: [number, number] = [x - nx * w, h - ny * w], nn: Spot = j === 0 || j === 3 ? [e[0] * nx * (j ? -1 : 1), ny * (j ? -1 : 1), e[2] * nx * (j ? -1 : 1)] : out(o.a); return { p: at(p[0], p[1], outer(p[1]) + over), n: nn, u: n * 7 + 0.07 + (k0 + i) * 0.31, v: 0.12 + w, shade: 0.85 }; });
-    if (n) y.board([at(-o.half - 0.26, 0, outer(o.low) + 0.05)[0], o.low - 0.09, at(-o.half - 0.26, 0, outer(o.low) + 0.05)[2]], [at(o.half + 0.26, 0, outer(o.low) + 0.05)[0], o.low - 0.09, at(o.half + 0.26, 0, outer(o.low) + 0.05)[2]], UP, 0.24, 0.13, 0.3, 0);
+    m.sheet = 0; m.age = 0.35; if (n) y.board([at(-o.half - 0.26, 0, outer(o.low) + 0.05)[0], o.low - 0.09, at(-o.half - 0.26, 0, outer(o.low) + 0.05)[2]], [at(o.half + 0.26, 0, outer(o.low) + 0.05)[0], o.low - 0.09, at(o.half + 0.26, 0, outer(o.low) + 0.05)[2]], UP, 0.24, 0.13, 0.3, 0);
     yield;
   }
   if (!fine) return;

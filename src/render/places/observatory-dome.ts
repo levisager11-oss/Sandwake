@@ -25,7 +25,7 @@ export function* plates(y: WorkSlip, inner: boolean): Generator<void> {
     for (let j = 0; j < TIERS; j += detail ? 1 : 2) {
       const a0 = TAU * g / GORES, a1 = TAU * (g + step) / GORES, u0 = tierAt(j), u1 = tierAt(min(TIERS, j + (detail ? 1 : 2))), mid = onDome((a0 + a1) / 2, (u0 + u1) / 2);
       if (inSlit(mid[0], mid[2], -0.12) || plateGone(g, j)) continue;
-      const d = (c: number): number => rand2(g * 9 + j, c, 820), by = plateGone((g + 1) % GORES, j) || plateGone((g + GORES - 1) % GORES, j) || plateGone(g, j + 1), loose = fine && !inner && d(1) < (by ? 0.55 : 0.10) ? 0.06 + 0.26 * d(2) : 0, corner = d(3) < 0.5 ? 0 : 1, brown = max(0, 0.42 + 0.42 * noise(cos((a0 + a1) / 2) * 1.6, j * 0.5 + sin((a0 + a1) / 2) * 1.6, 822) + 0.22 * (d(4) - 0.5) + (d(4) > 0.93 ? 0.35 : 0));
+      const d = (c: number): number => rand2(g * 9 + j, c, 820), by = plateGone((g + 1) % GORES, j) || plateGone((g + GORES - 1) % GORES, j) || plateGone(g, j + 1), loose = fine && !inner && d(1) < (by ? 0.55 : 0.10) ? 0.06 + 0.26 * d(2) : 0, corner = d(3) < 0.5 ? 0 : 1, brown = max(0, 0.22 + 0.38 * noise(cos((a0 + a1) / 2) * 1.6, j * 0.5 + sin((a0 + a1) / 2) * 1.6, 822) + 0.10 * (d(4) - 0.5) + (d(4) > 0.94 ? 0.30 : 0));
       m.sheet = inner ? COPPER + WITHIN : COPPER; m.age = 0.45 + 0.22 * d(5);
       y.patch(CLAY, n, n, (p, q) => {
         const s = p / n, t = q / n, a = a0 + (a1 - a0) * s, up = u0 + (u1 - u0) * t, lift = loose * (corner ? s : 1 - s) ** 2 * (1 - t) ** 2, at = edged(onDome(a, up)), f = faces(at), o = off + (inner ? 0 : 0.03 * (1 - t)) + lift;
@@ -58,7 +58,7 @@ export function* ribs(y: WorkSlip): Generator<void> {
   const from = m.points; m.sheet = WITHIN; m.age = 0.75;
   for (const j of fine ? [1, 2, 3, 4, 5] : [2, 4]) {
     const up = tierAt(j), many = fine ? 48 : 24; let path: Spot[] = [];
-    const flush = (): void => { const p = path; if (p.length > 1) y.beam(HARD, p, (k) => faces(p[k]), 0.05, 0.022, [true, true, abs(j - 2) < 3]); path = []; };
+    const flush = (): void => { const p = path; if (p.length > 1) y.beam(HARD, p, (k) => faces(p[k]), 0.05, 0.022, [true, false, abs(j - 2) < 3]); path = []; };
     for (let k = 0; k <= many; k++) { const p = onDome(TAU * k / many, up, -0.055); if (inSlit(p[0], p[2], 0.04)) flush(); else path.push(p); } flush();
   }
   y.metal(from, STEEL); yield;
