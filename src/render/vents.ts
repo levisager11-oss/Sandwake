@@ -1,14 +1,18 @@
 // The breath of the vents in the black land, as one sees it from kilometres away: thin steam all the time, a swelling at the foot
-// before it bursts, and then a white and grey tower that goes up, leans with the wind and falls apart. One draw for the nearest few.
+// before it bursts, and then a white and grey tower that goes up, leans with the wind and falls apart. And the great volcano, whose
+// plume never stops: one steers by it from anywhere in that land. One draw for the nearest few and the volcano.
 // (Each puff knows by itself where it is: only where a vent is in its breath comes from outside, from the very rule one flies by.)
 import { AddEquation, BufferAttribute, CustomBlending, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector2, Vector4 } from "three";
 import { height, WIND } from "../world/dunes";
 import { breathOf, ventsNear, type Vent } from "../world/embers";
+import { VOLCANO } from "../world/lands";
 import type { Light } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
 /** Vents at once, puffs for each, and from how far they are seen (m). */
 const MANY = 6, PUFFS = 88, SEEN = 7500;
+/** Puffs of the volcano's plume, how long each lives (s), and from how far it is seen (m). */
+const PLUME = 110, LASTS = 150, FAR = 16000;
 
 export interface Vents {
   mesh: Mesh;
@@ -19,26 +23,40 @@ export interface Vents {
 }
 
 export function createVents(light: Light): Vents {
-  const geometry = new InstancedBufferGeometry(), seeds = new Float32Array(MANY * PUFFS * 4);
+  const geometry = new InstancedBufferGeometry(), seeds = new Float32Array((MANY * PUFFS + PLUME) * 4);
   let dice = 7;
   const roll = (): number => (dice = (dice * 48271) % 2147483647) / 2147483647;
-  for (let i = 0; i < MANY * PUFFS; i++) seeds.set([roll(), roll(), roll(), Math.floor(i / PUFFS)], i * 4);
+  for (let i = 0; i < MANY * PUFFS + PLUME; i++) seeds.set([roll(), roll(), roll(), Math.min(MANY, Math.floor(i / PUFFS))], i * 4);
   geometry.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
   geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 4));
-  const at = Array.from({ length: MANY }, () => new Vector4(0, 0, 0, 1)), breath = Array.from({ length: MANY }, () => new Vector4());
+  const at = Array.from({ length: MANY + 1 }, () => new Vector4(0, 0, 0, 1)), breath = Array.from({ length: MANY + 1 }, () => new Vector4());
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor,
     uniforms: { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uVentAt: { value: at }, uBreath: { value: breath }, uDrift: { value: new Vector2(WIND.x, WIND.z) } },
     vertexShader: /* glsl */`
       attribute vec4 aSeed;
-      uniform vec4 uVentAt[${MANY}]; // its hole in the scene, and how wide its breath is
-      uniform vec4 uBreath[${MANY}]; // where it is in its breath (0 to 1), how long one takes (s), how fast it rises (m/s), how much of it is shown
+      uniform vec4 uVentAt[${MANY + 1}]; // its hole in the scene, and how wide its breath is
+      uniform vec4 uBreath[${MANY + 1}]; // where it is in its breath (0 to 1), how long one takes (s), how fast it rises (m/s), how much of it is shown
       uniform vec2 uDrift; uniform vec3 uSunDir;
       varying vec2 vAt; varying float vA, vFar, vSeed, vUp, vHot; varying vec3 vEye, vSun;
       ${BEFORE_GLSL}
       void main() {
         int i = int(aSeed.w + 0.5);
         vec4 at = uVentAt[i], b = uBreath[i];
+        if (i == ${MANY}) {
+          // The volcano: it rises slowly out of the whole crater, bends away with the wind and spreads for kilometres.
+          float age = fract(b.x + aSeed.y) * ${LASTS.toFixed(1)}, k = age / ${LASTS.toFixed(1)}, a = 6.2832 * fract(aSeed.x * 91.7) + 0.02 * age, wide = at.w * (0.55 * aSeed.z + 0.9 * k);
+          float y = 1150.0 * (1.0 - exp(-age / 62.0)) * (0.80 + 0.35 * aSeed.x);
+          vec3 p = at.xyz + vec3(cos(a) * wide, y, sin(a) * wide); p.xz += uDrift * (11.0 * age * smoothstep(0.0, 40.0, age));
+          float size = mix(70.0, 560.0, pow(k, 0.7)) * (0.7 + 0.6 * aSeed.z), turn = aSeed.y * 6.2832 + age * (aSeed.z - 0.5) * 0.03, c = cos(turn), s = sin(turn);
+          vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(c, s, -s, c) * position.xy * size;
+          vAt = position.xy; vSeed = aSeed.x; vFar = -mv.z; vEye = normalize(cameraPosition - p); vUp = 14.0 + 0.10 * y; vHot = 0.8 * exp(-y / 130.0);
+          vSun = vec3(mat2(c, -s, s, c) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z);
+          // (Thin where one is in it, and far off it fades into the air like the mountain under it.)
+          vA = 0.40 * smoothstep(0.0, 0.05, k) * (1.0 - smoothstep(0.35, 1.0, k)) * b.w * unveiled(p) * smoothstep(250.0, 1500.0, vFar) * exp(-vFar / 14000.0);
+          gl_Position = vA < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+          return;
+        }
         // A few come all the time and only drift away; the others go up with the burst, one after the other.
         bool idle = aSeed.x < 0.16;
         float launch = idle ? aSeed.y : 0.155 + 0.40 * pow(aSeed.y, 1.3), age = b.x - launch;
@@ -78,7 +96,7 @@ export function createVents(light: Light): Vents {
       }`,
   });
   const mesh = new Mesh(geometry, material), slots: { of: Vent | null; y: number; on: number }[] = Array.from({ length: MANY }, () => ({ of: null, y: 0, on: 0 }));
-  mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; geometry.instanceCount = MANY * PUFFS;
+  mesh.frustumCulled = false; mesh.renderOrder = 5; mesh.visible = false; geometry.instanceCount = MANY * PUFFS + PLUME;
   let looked = Infinity, last = 0, wanted: Vent[] = [];
   const vents: Vents = {
     mesh, nearest: null,
@@ -102,7 +120,10 @@ export function createVents(light: Light): Vents {
         breath[i].set(breathOf(s.of, t), s.of.period, s.of.up, s.on * Math.min(1, Math.max(0, (SEEN - far) / 1500)));
         any ||= breath[i].w > 0.004;
       });
-      mesh.visible = any;
+      const away = Math.hypot(VOLCANO.x - x, VOLCANO.z - z);
+      at[MANY].set(VOLCANO.x - origin.x, 610, VOLCANO.z - origin.z, VOLCANO.rim * 0.42);
+      breath[MANY].set(t / LASTS % 1, 0, 0, Math.min(1, Math.max(0, (FAR - away) / 3000)));
+      mesh.visible = any || breath[MANY].w > 0.004;
       (material.uniforms.uDim.value as Vector2).set(dim.sun, dim.sky);
     },
     dispose() { geometry.dispose(); material.dispose(); },
