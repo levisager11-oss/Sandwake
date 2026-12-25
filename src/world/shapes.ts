@@ -30,8 +30,18 @@ export class Shapes {
   heap(x: number, z: number, foot: number, r: number, high: number): void { this.heaps.push({ x, z, foot, r, high }); }
   plate(p: Plate): void { this.plates.push(p); }
 
+  /** How far a place is from a box round everything, at least. */
+  private bounds(): (x: number, y: number, z: number) => number {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], take = (x: number, y0: number, y1: number, z: number, r: number): void => { [x, z].forEach((v, k) => { lo[k * 2] = Math.min(lo[k * 2], v - r); hi[k * 2] = Math.max(hi[k * 2], v + r); }); lo[1] = Math.min(lo[1], y0); hi[1] = Math.max(hi[1], y1); };
+    for (const o of this.blocks) take(o.x, o.y - o.far, o.y + o.far, o.z, Math.hypot(o.hx, o.hz));
+    for (const o of this.beams) take(o.x, o.y - o.far, o.y + o.far, o.z, o.far);
+    for (const o of this.drums) take(o.x, o.low, o.top, o.z, Math.max(o.r, o.r1));
+    for (const o of this.heaps) take(o.x, o.foot, o.foot + o.high, o.z, o.r);
+    for (const o of this.plates) take(o.x, o.top - o.deep, o.top, o.z, o.widest);
+    return (x, y, z) => Math.max(lo[0] - x, x - hi[0], lo[1] - y, y - hi[1], lo[2] - z, z - hi[2]);
+  }
   /** All of it as one. `off`: how far a place is from everything, at least; asked first, because nearly all places are far away. */
-  solid(off: (x: number, y: number, z: number) => number): Solid {
+  solid(off = this.bounds()): Solid {
     const { blocks, beams, heaps, drums, plates, others } = this;
     let found = false;
     const set: Set = (d, nx, ny, nz) => { const l = Math.hypot(nx, ny, nz) || 1; hit.d = d; hit.nx = nx / l; hit.ny = ny / l; hit.nz = nz / l; found = true; };

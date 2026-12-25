@@ -1,5 +1,6 @@
 // What has no solid body: the stars of the lamps, the light and the shadows a haven throws on sand, rock
-// and the landing table (those are drawn by others, so it is laid over them), smoke, trickling sand.
+// and the landing table (those are drawn by others, so it is laid over them), smoke, trickling sand, and the two
+// beams of a lighthouse, which go round the whole night.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from "three";
 import { height } from "../../world/dunes";
 import { drifted } from "../../world/rocks";
@@ -9,9 +10,12 @@ import { RUST, STONE } from "../rocks/skins";
 import { TAU, type Kit } from "./kit";
 import type { Site } from "./site";
 import { CAST_GLSL, PLACE_GLSL } from "./solid";
+import { TURNS } from "./tower";
 
 const POINTS = 9000, CORNERS = 48000;
-const GROUND = 0, WALL = 1, TABLE = 2, GLOW = 3, SMOKE = 4, FALL = 5;
+const GROUND = 0, WALL = 1, TABLE = 2, GLOW = 3, SMOKE = 4, FALL = 5, BEAM = 6, FLASH = 7;
+/** How long a beam is (m). */
+const LONG = 3400;
 
 /** The soft things of one haven. The first `inner` corners belong to its caves and are drawn before the rock. */
 export class Soft {
@@ -62,7 +66,8 @@ export class Soft {
     yield;
     // --- The sand before the wall, out to the table and a little round it.
     // (On the level salt shadows lie far out when the sun is low: there it is wider, and runs out more softly.)
-    const salt = !!s.stilts, X = salt ? 84 : 54, soft = salt ? 22 : 8, GX = salt ? 5 : k.fine > 1 ? 3 : k.fine > 0 ? 4 : 6, x0 = -X, z0 = salt ? s.back - 18 : s.back + 8, z1 = s.far + (salt ? 64 : 34), nx = Math.ceil(X * 2 / GX), nz = Math.ceil((z1 - z0) / GX), first = this.points;
+    // (On a terrace of the coast they lie as far, but the edge of the rock ends them.)
+    const salt = s.bare, X = salt ? 84 : 54, soft = salt ? 22 : 8, GX = salt ? 5 : k.fine > 1 ? 3 : k.fine > 0 ? 4 : 6, x0 = -X, z0 = salt ? s.back - 18 : s.back + 8, z1 = s.far + (salt ? 64 : 34), nx = Math.ceil(X * 2 / GX), nz = Math.ceil((z1 - z0) / GX), first = this.points;
     for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
       const x = x0 + i * GX, z = z0 + j * GX, [wx, wz] = s.world(x, z), y = drifted(wx, wz, height(wx, wz)) - s.y, sx = (s.sand(x + 2, z) - s.sand(x - 2, z)) / 4, sz = (s.sand(x, z + 2) - s.sand(x, z - 2)) / 4, l = 1 / Math.hypot(sx, 1, sz);
       const rim = Math.min(1, (X - Math.abs(x)) / soft, (z1 - z) / soft, salt ? (z - z0) / soft : 1);
@@ -71,18 +76,23 @@ export class Soft {
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
+      if (s.light && [a + 1, a + nx + 1, a + nx + 2].some((o) => Math.abs(this.at[o * 3 + 1] - this.at[a * 3 + 1]) > 3.4)) continue;
       // Not inside the rock, nor under what has been built.
       if (z < s.wall(x, s.sand(x, z) + 2) - 3 || k.built.some((b) => b(x, s.sand(x, z), z))) continue;
       this.quad(a, a + nx + 1, a + nx + 2, a + 1);
     }
     yield;
     // (On stilts there is no wall, and the table is part of what has been built.)
-    if (!s.stilts) yield* this.stone(k, s);
+    if (!s.bare) yield* this.stone(k, s);
     this.loose = this.corners;
     // --- Smoke, trickling sand, and the stars of all lamps outside.
     for (const q of k.smokes) { const f = this.points, n = 14, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, q.steam ? 1 : 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
     for (const q of k.falls) { const f = this.points, n = 5, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x + e * q.wide / 2, q.y - q.deep * i / n, q.z + 0.5 * Math.sqrt(i / n), e, i / n, q.wide, d, FALL, q.deep); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
     free.forEach(star);
+    if (s.light?.light.lit) {
+      const l = s.light.light; for (const e of [0, 1]) { const f = this.points, n = 20; for (let i = 0; i <= n; i++) for (const w of [-1, 1]) { this.point(l.x, l.y, l.z, w, i / n, e * Math.PI, l.r, BEAM, 0); if (i < n && w < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
+      const f = this.points; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(l.x, l.y, l.z, x, y, 1, 0, FLASH, 0); this.quad(f, f + 1, f + 2, f + 3);
+    }
     for (const name of ["aAt", "aMore", "aKind"]) { const a = this.geometry.getAttribute(name) as BufferAttribute; a.addUpdateRange(0, this.points * a.itemSize); a.needsUpdate = true; }
     this.geometry.index!.addUpdateRange(0, this.corners); this.geometry.index!.needsUpdate = true;
   }
@@ -117,6 +127,18 @@ void main() {
     p += wind * (steam ? 1.6 * a * a : h * 0.10 + 26.0 * a * a * a) + vec3(0.0, h, 0.0) + cross(wind, vec3(0.0, 1.0, 0.0)) * (steam ? sin(h * 1.6 - uTime * 1.3 + aMore.w * 9.0) * 0.16 * a : sin(h * 0.10 - uTime * 0.35 + aMore.w * 9.0) * 1.6 * a);
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), uEye - p));
     p += side * aMore.x * max(steam ? 0.14 + 0.45 * a : 0.35 + h * 0.055, d * 0.0015); vPos = p; vOn.y = h;
+  } else if (vKind > 5.5) {
+    // The beams of the great lamp: bands that turn their flat side to the eye. Where one sweeps over whoever looks it is not seen from
+    // within: then the lamp itself flares up, from ten kilometres away as from one.
+    float a = uTime * ${TURNS.toFixed(7)} + (vKind < 6.5 ? aMore.z : 0.0); vec3 along = normalize(turned(vec3(cos(a), -0.010, sin(a)))), to = (uEye - p) / max(d, 1.0); float ahead = dot(along, to);
+    if (vKind < 6.5) {
+      float s = aMore.y * aMore.y * ${LONG}.0, wide = 0.8 + s * 0.021, off = d * sqrt(max(0.0, 1.0 - ahead * ahead));
+      p += along * (aMore.w + s); vec3 side = cross(along, uEye - p); p += side / max(length(side), 1e-3) * aMore.x * max(wide, distance(p, uEye) * 0.0015); vPos = p;
+      vOn = vec4(aMore.x, s, (0.55 + 1.1 * pow(0.5 + 0.5 * ahead, 5.0)) * (ahead > 0.0 ? smoothstep(0.4, 3.2, off / (1.6 + d * 0.021)) : 1.0), 0.0);
+    } else {
+      float flare = exp(-pow(acos(min(abs(ahead), 1.0)) / 0.085, 2.0)), size = max(2.6, d * 0.0034) * (1.0 + 0.9 * flare); vec3 x = normalize(cross(vec3(0.0, 1.0, 0.0), to)), y = cross(to, x);
+      p += to * min(4.5, d * 0.3) + (x * aMore.x + y * aMore.y) * size; vPos = p; vRim = d; vOn = vec4(aMore.xy, flare, 0.0);
+    }
   } else vPos = p;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef OVER
@@ -158,6 +180,18 @@ void main() {
     // Near by a faint haze round the lamp, from afar a star.
     float f = pow(max(0.0, 1.0 - r), 3.0) * 0.20 + smoothstep(0.32, 0.0, r) * mix(0.10, 1.2, smoothstep(150.0, 900.0, vRim));
     oColour = vec4(uLit.rgb * f * vOn.z * slow * mix(0.05, 1.15, uNight) * mix(t, vec3(1.0), 0.3 * murk) * uAt.w, 0.0);
+    oColour = DONE(oColour); return;
+  }
+  if (vKind > 5.5) {
+    vec3 pale = mix(vec3(1.0, 0.83, 0.56), vec3(0.74, 0.86, 1.0), uCold) * uNight * uAt.w;
+    if (vKind < 6.5) {
+      // Haze drifts through it; it thins out as it gets wider.
+      float mist = texture(uSkins, vec3(vOn.y * 0.0016 - uTime * 0.0030, vOn.x * 0.07 + vOn.y * 0.0005 + uTime * 0.0011, ${STONE}.0)).a, body = 1.0 - vOn.x * vOn.x;
+      oColour = vec4(pale * t * body * body * vOn.z * (0.62 + 0.9 * mist) * 0.30 * exp(-vOn.y / 1250.0) / (1.0 + vOn.y * 0.0011) * smoothstep(${LONG}.0, ${(LONG * 0.7).toFixed(1)}, vOn.y) * mix(1.0, 2.6, smoothstep(2500.0, 9000.0, dist)), 0.0);
+    } else {
+      float r = length(vOn.xy), f = pow(max(0.0, 1.0 - r), 3.0) * 0.30 + smoothstep(0.30, 0.0, r) * mix(0.25, 1.0, smoothstep(200.0, 1500.0, vRim));
+      oColour = vec4(pale * f * (0.75 + 1.9 * vOn.z) * mix(t, vec3(1.0), 0.35 * murk), 0.0);
+    }
     oColour = DONE(oColour); return;
   }
   vec3 light; float a;
