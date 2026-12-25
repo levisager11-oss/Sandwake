@@ -250,6 +250,8 @@ changed with a word.
 - **A wall is a cliff, a shelf of rubble and a cliff again**, not a ramp. In the canyon and at the coast it is the same function with other numbers (`SHELF`, `UNDERCLIFF`).
 - **No pattern comes back.** A painted pattern is some tens of metres wide, and laid out like tiles it makes a grid from high up (owner, on the sea, then on the levels). `grown.glsl.ts` lays it out in patches, each from
   another part of it. Nothing in water is finer than a pixel.
+- **A waterfall** leaves the edge as one smooth tongue and then breaks into plumes that shoot ahead with a point and are torn out behind, as real ones of that height do; mist hangs round it, and a cloud stands over the pool
+  (owner: they should look better; before, it was painted streaks on three bands).
 - **Bushes** are painted one by one from 90 m on (each square of a turned net has one at most, with its shadow), and real ones stand closer by.
 - **Lava has two ages**: black flows with ragged fronts lie over old brown ones with lichen, ash and tufts, and run round the cones. In the cracks it floats under plates of crust, open in some places, closed over in others.
 - **The sea ends a flight** for whoever touches it. The wind from the sea rises at the cliffs and carries every aircraft along them without a beat.
