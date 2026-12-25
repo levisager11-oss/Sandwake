@@ -64,7 +64,7 @@ export const RUBBLE_SHAPE = (size: number): string => CLOUDS + /* glsl */`
 void main() {
   vec2 p = gl_FragCoord.xy / ${size}.0; if (max(p.x, p.y) > 1.0) discard; // (what it is painted on may be larger)
   vec2 waver = clouds(p, 60.0, 4000.0);
-  float h = 0.004 + 0.002 * waver.y, tone = 0.3, square = 0.0;
+  float h = 0.004 + 0.002 * waver.y, tone = 0.98, square = 0.0; // (what lies between them counts as the last to be there)
   for (int i = 0; i < uMany; i++) {
     square = square > ${PIECES - 37 - 1}.5 ? square - ${PIECES - 37}.0 : square + 37.0; vec2 c = vec2(0.0, floor(square / 22.0)); c.x = square - 22.0 * c.y; vec2 away = abs(fract(p - (c + 0.5) / vec2(22.0, 15.0) + 0.5) - 0.5);
     if (max(away.x, away.y) < 0.115) {
@@ -73,7 +73,7 @@ void main() {
     d /= r; float q = 0.0;
     for (int k = 0; k < 5; k++) { float a = (float(k) + 0.55 * rnd(n + 20.0 + float(k))) * 1.2566 + n; q = max(q, dot(d, vec2(cos(a), sin(a))) * (0.95 + 0.45 * rnd(n + 30.0 + float(k)))); }
     // Tilted, its edges broken off.
-    float top = r * (0.62 + 0.55 * rnd(n + 3.0) + 0.95 * dot(vec2(rnd(n + 4.0), rnd(n + 5.0)) - 0.5, d) * 1.2 - 0.5 * smoothstep(0.72, 1.0, q)) + 0.010 * rnd(n + 6.0);
+    float top = r * (0.62 + 0.55 * rnd(n + 3.0) + 0.95 * dot(vec2(rnd(n + 4.0), rnd(n + 5.0)) - 0.5, d) * 1.2 - 1.15 * smoothstep(0.66, 1.0, q)) + 0.006 * rnd(n + 6.0);
     if (q < 1.0 && top > h) { h = top; tone = rnd(n + 6.5); }
     } }
   }

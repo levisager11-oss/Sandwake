@@ -124,7 +124,7 @@ float other(vec2 w) {
   if (d < 44.0) h += 7.5 * (1.0 - smoothstep(10.0, 44.0, d)) - 15.0 * (1.0 - smoothstep(4.0, 10.0, d));
   vec2 a = w + 13.0 * vec2(noise(w / 71.0, 453u), noise(w / 71.0, 454u));
   vec3 c = sloped(a / 820.0, 451u);
-  float way = c.x * 820.0 / (length(c.yz) + 0.25), far = abs(way), hot = smoothstep(0.02, 0.20, noise(w / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, r))) * smoothstep(0.90, 1.0, gShare);
+  float way = c.x * 820.0 / (length(c.yz) + 0.25), far = abs(way), hot = smoothstep(0.02, 0.20, noise(w / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, r))) * smoothstep(0.97, 1.0, gShare);
   gTold = vec2(clamp(max(f.x, 0.70 * f.y), -0.4, 0.4), clamp(way, -90.0, 90.0));
   if (hot > 0.0 && far < ${(RIFT * 4).toFixed(1)}) h += hot * (0.7 * (1.0 - smoothstep(${(RIFT * 1.3).toFixed(3)}, ${(RIFT * 4).toFixed(3)}, far)) - 3.4 * (1.0 - smoothstep(${(RIFT * 0.6).toFixed(3)}, ${(RIFT * 1.15).toFixed(3)}, far)));
   return h;

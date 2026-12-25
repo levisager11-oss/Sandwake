@@ -10,6 +10,6 @@ describe("the look of the black land", () => {
   it("knows the same front as the ground, and nothing glows in either where there is still sand", () => {
     expect(BLACK_FRAGMENT).toContain(FRONT_GLSL); expect(landGlsl("black")).toContain(FRONT_GLSL); expect(landGlsl("canyon")).not.toContain("frontAt");
     for (const [size, seed, reach] of LOBES) expect(FRONT_GLSL).toContain(`vec3(${size}.0, ${reach}.0, ${seed}.0)`);
-    for (const s of [BLACK_FRAGMENT, landGlsl("black")]) expect(plain(s)).toMatch(/smoothstep\(0\.90, 1\.0, /);
+    for (const s of [BLACK_FRAGMENT, landGlsl("black")]) expect(plain(s)).toMatch(/smoothstep\(0\.97, 1\.0, /);
   });
 });

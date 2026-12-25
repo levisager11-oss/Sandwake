@@ -48,7 +48,7 @@ void main() {
   // Where it came to rest on the sand: how far inside its front a place lies (m), and how much of the dunes has come over it.
   float share = 1.0, still = 1.0; vec3 rest = vec3(1e3, 0.0, 0.0);
 #ifndef ALONE
-  if (vDeep < ${WIDE.toFixed(1)}) { rest = frontAt(at, vDeep); if (rest.x < -24.0) discard; still = smoothstep(0.90, 1.0, smoothstep(0.0, ${WIDE.toFixed(1)}, vDeep)); }
+  if (vDeep < ${WIDE.toFixed(1)}) { rest = frontAt(at, vDeep); if (rest.x < -24.0) discard; still = smoothstep(0.97, 1.0, smoothstep(0.0, ${WIDE.toFixed(1)}, vDeep)); }
 #endif
 
   float steep = length(s.slope), up = length(at - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)}));
@@ -82,10 +82,10 @@ void main() {
   vec4 piece = vec4(0.0); float bits = 0.0, dark = 0.0;
   if (stony > 0.0) {
     const mat2 LARGE = mat2(36.0, 17.0, -17.0, 36.0) / 1024.0, LESS = mat2(-31.0, 66.0, -66.0, -31.0) / 1024.0;
-    float many = max(rubble, max(0.30 * smoothstep(0.40, 0.72, small.z + 0.6 * (mid_.y - 0.5)) * (1.0 - 0.55 * cinder) * (1.0 - 0.6 * young), 0.70 * smoothstep(-24.0, 4.0, rest.x) * smoothstep(60.0, 20.0, rest.x) * (1.0 - rest.y))), lod = max(0.0, log2(grain * 19.9)), soft = 0.03 + 0.20 * grain;
-    vec2 q = LARGE * (vGround + 4.0 * mid_.zy), away = LARGE * (uLamp.xz / max(length(uLamp.xz), 0.05)); vec3 there = vec3(many * 1.1 + 0.05, 0.05 + soft, 2.34);
+    float many = max(rubble * max(front, 0.40 + 0.60 * young), max(0.30 * smoothstep(0.40, 0.72, small.z + 0.6 * (mid_.y - 0.5)) * (1.0 - 0.55 * cinder) * (1.0 - 0.6 * young), 0.70 * smoothstep(-24.0, 4.0, rest.x) * smoothstep(60.0, 20.0, rest.x) * (1.0 - rest.y))), lod = max(0.0, log2(grain * 19.9)), soft = 0.04 + 0.20 * grain;
+    vec2 q = LARGE * (vGround + 4.0 * mid_.zy), away = LARGE * (uLamp.xz / max(length(uLamp.xz), 0.05)); vec3 there = vec3(many * (1.08 - 0.50 * rubble * (1.0 - front)) + 0.05, 0.012 + 0.22 * grain, 2.34); // (out on a flow only some of the large ones: it is mostly small stuff)
     vec4 a = textureLod(uRubble, q, lod), b = textureLod(uRubble, LESS * vGround, lod + 0.9), c = textureLod(uRubble, q + 0.7 * away, lod);
-    a.z *= there.z * smoothstep(-there.y, there.y, there.x - a.w); c.z *= there.z * smoothstep(-there.y, there.y, there.x - c.w); b.z = (b.z * 1.28 + 0.15 * rubble) * smoothstep(-there.y, there.y, there.x - b.w);
+    a.z *= there.z * smoothstep(-there.y, there.y, there.x - a.w); c.z *= there.z * smoothstep(-there.y, there.y, there.x - c.w); b.z = (b.z * 1.28 + 0.15 * rubble) * smoothstep(-there.y, there.y, many * 1.1 + 0.05 - b.w);
     piece = mix(vec4((b.xy - 0.5) * LESS * 14.0, b.zw), vec4((a.xy - 0.5) * LARGE * 25.7, a.zw), smoothstep(-0.05, 0.05, a.z - b.z)); piece.xy *= 8.0;
     bits = smoothstep(0.10, 0.10 + 2.0 * soft, piece.z) * stony;
     // What stands before the light, a step away.
