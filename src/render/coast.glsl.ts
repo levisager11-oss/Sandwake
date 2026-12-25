@@ -5,6 +5,7 @@ import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
 import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
+import { SEA_GLSL } from "./sea.glsl";
 import { CRESTS, SHORE, STILL_GLSL, STRAND_GLSL } from "./strand.glsl";
 import { ROUND, SURF } from "../world/bays";
 import { FALL, SEA, UNDERCLIFF, WIDE } from "../world/lands";
@@ -15,23 +16,8 @@ in float vDeep;
 #endif
 uniform vec2 uOrigin, uWrap[RINGS];
 uniform vec3 uAt[RINGS];
-${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}
+${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}${SEA_GLSL}
 const vec3 DEEP = vec3(0.475, 0.415, 0.335), MID = vec3(0.625, 0.575, 0.485), PALE = vec3(0.790, 0.760, 0.690), DARK = vec3(0.300, 0.262, 0.222);
-// The scene's zero point moves on in steps of 1024 m: patterns that come back a whole number of times in that way do not notice.
-const mat2 SLANT = mat2(3.0, -4.0, 4.0, 3.0);
-// White horses: in each square of the sea one breaks at most, somewhere in it, lives for some seconds, spreads and thins out; then another one does. cell: the squares (m, along the crests and across), long_: half
-// the length of a crest (m), many: in how many of them (0 to 1). Gives how much of it there is and how old it is (0 to 1). Where they are smaller than a pixel only their share is left.
-vec2 caps(vec2 at, float foot, vec2 cell, float long_, float many, uint seed, vec2 ragged) {
-  vec2 q = mat2(0.955, 0.296, -0.296, 0.955) * at, c = floor(q / cell); q -= c * cell;
-  uint one = hash2(int(c.x), int(c.y), seed); float when = uTime / (5.0 + 4.0 * float(one & 255u) / 255.0) + float(one >> 8 & 255u) / 255.0, n = floor(when), age = when - n;
-  uint two = hash2(int(c.x) + 7919 * int(n), int(c.y), seed + 5u); vec4 d = vec4(two & 255u, two >> 8 & 255u, two >> 16 & 255u, two >> 24) / 255.0;
-  float there = smoothstep(d.x - 0.04, d.x + 0.04, many) * smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.30, 1.0, age)), size = long_ * (0.45 + 0.75 * d.w), wide = size * mix(0.10, 0.42, sqrt(age));
-  q -= vec2(mix(size * 1.1, cell.x - size * 1.1, d.y), mix(size * 0.6, cell.y - size * 0.6, d.z));
-  // (Bent a little, frayed, and sharper on the side it runs to.)
-  q.y += 0.10 * q.x * q.x / size + 1.6 * ragged.x * size * 0.4; q.x += ragged.y * size * 0.8;
-  float r = length(vec2(q.x / size, q.y / wide)), soft = 0.35 + 1.2 * foot / size, on = there * (1.0 - smoothstep(1.0 - soft, 1.0 + 0.5 * soft, r));
-  return vec2(mix(on, 0.030 * many, smoothstep(0.5, 1.6, foot / size)), age);
-}
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);
@@ -147,36 +133,40 @@ void main() {
     colour = mix(colour, floor_, bay);
   }
   if (sea > 0.004) {
-    // Long swell from far away, waves of the wind on it, and ripples on those: each only as fine as a pixel can show.
-    vec4 long_ = anew(vGround + vec2(0.43, -0.94) * uTime, 5.0, 1.5, flat_, r, 0.0); vec2 w1 = long_.zw - 0.5, w2 = anew(SLANT * vGround + vec2(-2.2, 3.6) * uTime, 6.0, 2.2, flat_ * 5.0, r, 7.0).zw - 0.5;
-    float ripples = 1.0 - smoothstep(0.12, 1.1, flat_);
-    vec2 w3 = ripples > 0.0 ? anew(vGround.yx + 5.0 * w2 + vec2(0.45, 0.32) * uTime, 53.0, 2.3, flat_, r, 11.0).zw - 0.5 : vec2(0.0);
-    vec2 wave = w1 * 0.24 + w2 * 0.20 + w3 * 0.27 * ripples;
-    vec3 M = normalize(vec3(-wave.x, 1.0, -wave.y)), R = reflect(-V, M); R.y = max(abs(R.y), 0.012); R = normalize(R);
-    // What cannot be seen singly any more makes the mirror rough: it looks a little higher up into the sky, and the sun's path gets wide.
-    float rough = 0.05 + 0.10 * smoothstep(0.3, 12.0, flat_), NV = clamp(dot(V, M), 0.0, 1.0), f = 0.025 + 0.975 * pow(1.0 - NV, 5.0) * (1.0 - 1.6 * rough);
-    vec3 seen = airLight(normalize(R + vec3(0.0, rough * 1.4, 0.0))), H = normalize(uLamp + V);
-    float nh = max(dot(M, H), 0.0), sharp = 2.0 / (rough * rough) - 2.0;
-    seen += uSunLight * sunny * (sharp + 2.0) * 0.040 * pow(nh, sharp) * 0.9;
+    // (Whatever is finer than the shortest of the waves is painted, close by.)
+    vec4 g1 = textureLod(uVeil, vGround * (7.0 / 1024.0) + vec2(0.0068, 0.0102) * uTime, 4.4), g2 = textureLod(uVeil, vGround.yx * (5.0 / 1024.0) + vec2(0.0091, 0.0062) * uTime + 0.37, 4.4);
+    vec4 gust = clamp(1.0 + 3.6 * (vec4(g1.y, g2.z, g2.y, g1.z) - 0.5), 0.15, 2.1);
+    Sea w = seaAt(vGround, px, py, gust, 16.0 * (vec2(g1.y, g2.y) - 0.5));
+    float lost = sqrt(max(w.rest, 0.0)), mean_ = pow(max(dot(px, px) * dot(py, py), 1e-12), 0.25); mean_ = sqrt(mean_ * flat_);
+    float crested = w.piled;
+    chop(w, vGround - 1.6 * w.lean, mean_, vec2(-7.0, 5.0), 65.0 / 3000.0, 1.0); chop(w, vGround - 0.6 * w.lean, mean_, vec2(-23.0, 2.0), 102.0 / 3000.0, 0.8);
+    vec2 w2 = w.lean, w3 = vec2(0.0);
+    float rest = max(w.rest, 0.0) + 0.006;
+    vec3 M = normalize(vec3(-w.lean, 1.0).xzy), R = reflect(-V, M); 
+    // (Of a wave that leans away from the eye one sees little or nothing, and what one sees far out leans towards it.)
+    float face = dot(V, M), NV = min(0.5 * (face + sqrt(face * face + 0.012)), 1.0), sd = sqrt(rest);
+    R.y = max(abs(R.y), 0.012) + 1.2 * sd * (1.0 - NV); R = normalize(R);
+    float f = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sd)) / (1.0 + 22.7 * rest / sqrt(max(sd, 1e-3)));
+    vec3 seen = airLight(R), H = normalize(uLamp + V);
+    vec2 need = -H.xz / max(H.y, 0.05) + M.xz / M.y; // how much more it would have to lean to send the sun this way
+    float facets = exp(-0.5 * dot(need, need) / rest) / (6.2832 * rest), HV = clamp(dot(H, V), 0.0, 1.0);
+    vec3 glint = uSunLight * sunny * 3.14 * facets * (0.02 + 0.98 * pow(1.0 - HV, 5.0)) / (4.0 * max(NV, 0.12) * pow(max(H.y, 0.05), 4.0));
     vec3 open = max(uSky0 + uSkyY, 0.0);
     // Deep it is dark blue, over the shelf before the cliffs green, and where a wave lifts the light through it brighter.
     // (How far out from the cliffs: their every bend counts near them only. This is asked for each point of the whole sea.)
-    float out_ = known ? s.told.x : seawardAt(at), shelf = 0.0, lift = clamp(0.5 + 2.2 * (w1.x + w2.x), 0.0, 1.0);
+    float out_ = known ? s.told.x : seawardAt(at), shelf = 0.0, lift = clamp(0.5 + 0.5 * w.high, 0.0, 1.0);
     if (out_ < 1900.0) {
       shelf = 1.0 - smoothstep(40.0, 900.0, out_ + 540.0 * (textureLod(uVeil, vGround / 1024.0 + uTime * 0.0004, 3.0).y - 0.5));
     }
     vec3 body = mix(vec3(0.010, 0.040, 0.062), vec3(0.038, 0.105, 0.108), 0.15 + 0.75 * shelf * (0.7 + 0.6 * lift)) * (uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55);
-    colour = mix(colour, mix(body, seen, f), sea);
+    colour = mix(colour, mix(body, seen, f) + glint, sea);
     // Surf: lines that come in one after the other, break, and leave a net of foam. The same round a stack.
     float near_ = out_ - ${FALL.toFixed(1)}; vec2 rock_ = vec2(1000.0, 0.0);
     if (known && s.told.y < 900.0) { rock_.x = s.told.y; near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
-    // White horses where the wind blows free, here more of them and there fewer: great ones and small ones.
-    vec4 gusts = textureLod(uVeil, vGround / 1024.0 + uTime * 0.0011, max(log2(flat_) - 1.0, 0.0));
-    float many = clamp(0.46 + 2.8 * (gusts.z - 0.5), 0.05, 0.90), foam = 0.0;
-    vec2 cap = caps(at, flat_, vec2(47.0, 34.0), 7.5, many, 611u, w2), small_cap = caps(at + 211.0, flat_, vec2(21.0, 17.0), 3.0, many * 0.8, 612u, w2);
-    if (small_cap.x > cap.x) cap = small_cap;
+    // White horses: where the waves pile the water up too steeply it breaks, and what is white then stays behind and thins out.
+    float foam = 0.0, wide_ = 0.30 + 1.5 * lost; vec3 cap = clamp((vec3(crested, w.before) + (w.piled - crested) * vec3(5.0, 3.0, 2.0) - vec3(0.33, 0.29, 0.26) - 0.5 * lost) / wide_, 0.0, 1.0);
     // (Most of the sea has no foam: what it is made of is only looked at where there can be some.)
-    if (near_ < 190.0 || cap.x > 0.01) {
+    if (near_ < 190.0 || max(cap.x, max(cap.y, cap.z)) > 0.01) {
       float soft_ = min(0.05 * flat_, 0.12);
       vec4 net = anew(uVeil, vGround * (19.0 / 1024.0) + w2 * 0.10, px * (19.0 / 1024.0), py * (19.0 / 1024.0), r, 13.0);
       if (near_ < 190.0) {
@@ -189,11 +179,11 @@ void main() {
         // Where it runs up the sand or strikes the rock there is always some.
         foam = max(foam, smoothstep(22.0, 1.0, near_ + 12.0 * net.y) * smoothstep(0.22, 0.62, web + 0.25 * smoothstep(9.0, 0.0, near_)));
       }
-      // It breaks as a white crest; what is left behind is a net of bubbles that opens more and more.
-      if (cap.x > 0.01) {
-        float seen_ = 1.0 - smoothstep(0.25, 1.6, flat_); vec4 lace = seen_ > 0.0 ? anew(vGround.yx + 7.0 * w2 + 1.5 * w3, 131.0, 1.6, flat_, r, 37.0) : vec4(0.5);
-        float web = 1.0 - smoothstep(0.03, 0.20, abs(lace.z - 0.5) + 0.10 * (lace.y - 0.5));
-        foam = max(foam, cap.x * mix(1.0, mix(0.45, web, seen_), smoothstep(-0.12, 0.38, cap.y)));
+      if (max(cap.x, max(cap.y, cap.z)) > 0.01) {
+        // (Torn while it breaks; then a net of bubbles that opens more and more.)
+        vec2 q = vGround + 1.2 * w2; vec4 big = textureLod(uVeil, vec2(37.0 * q.x - 9.0 * q.y, 9.0 * q.x + 37.0 * q.y) / 1024.0, max(log2(mean_ * 19.0), 0.0)), net_ = textureLod(uCrust, vec2(83.0 * q.x + 41.0 * q.y, 83.0 * q.y - 41.0 * q.x) / 1024.0, max(log2(mean_ * 92.6), 1.0));
+        float solid = 0.62 + 1.5 * (big.z - 0.5) + 1.2 * (net_.w - 0.5), web = clamp(2.2 * net_.z + 1.4 * (big.z - 0.5), 0.0, 1.0);
+        foam = max(foam, max(0.95 * smoothstep(-0.10, 0.75, 1.5 * cap.x - solid), max(0.70 * smoothstep(0.0, 0.8, 1.5 * cap.y - mix(solid, 1.0 - web, 0.7)), 0.45 * smoothstep(0.1, 0.9, 1.3 * cap.z - 0.9 + web))));
       }
       foam *= 0.65 + 0.35 * net.w;
     }

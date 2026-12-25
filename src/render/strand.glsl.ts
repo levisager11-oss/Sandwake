@@ -4,11 +4,12 @@ import type { IUniform } from "three";
 import { DOMED_GLSL } from "./clouds";
 import { BAR, SURF } from "../world/bays";
 import { CELLS, POINTS } from "./clipmap";
+import { swellUniforms } from "./swell";
 import { HIGH, LOW } from "../world/tide";
 import { FALL } from "../world/lands";
 
 /** x: how high the water stands in the bays now (m); y: how high everything is still soaked; z: from here on the net of the ground itself lies as high as the water (m from the eye), and w: over so many metres it rises to it. */
-export const tideUniforms: Record<string, IUniform> = { uTide: { value: [LOW, LOW, 260, 240] } };
+export const tideUniforms: Record<string, IUniform> = { uTide: { value: [LOW, LOW, 260, 240] }, ...swellUniforms };
 
 /** `told.y` of a place (see COAST_GLSL) at the crest of the bar, and at the surf outside of it. */
 export const CRESTS = BAR + FALL - SURF;
