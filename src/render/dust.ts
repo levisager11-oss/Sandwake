@@ -32,7 +32,7 @@ const OUT = /* glsl */ `
 const premultiplied = { transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor } as const;
 
 /** The colour of what flies up from each kind of ground. (On water it is spray: drops that fall back at once.) */
-const TINTS = { sand: [0.9, 0.79, 0.66], salt: [0.97, 0.96, 0.94], water: [0.86, 0.90, 0.94] } as const;
+const TINTS = { sand: [0.9, 0.79, 0.66], salt: [0.97, 0.96, 0.94], water: [0.86, 0.90, 0.94], sea: [0.88, 0.93, 0.95] } as const;
 
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number; drops: boolean }
 
@@ -106,7 +106,7 @@ export function createDust(light: Light): Dust {
 
   const add = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, dense: number, ground: number): void => {
     if (puffs.length >= Math.round(PUFFS * dust.amount)) return;
-    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() * 0.999, sunny, drops: floor === "water" });
+    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() * 0.999, sunny, drops: floor === "water" || floor === "sea" });
   };
 
   // --- Grains rushing past -------------------------------------------------------------------
@@ -238,7 +238,7 @@ export function createDust(light: Light): Dust {
     group, over, amount: 1,
 
     burst(x, y, z, hard) {
-      const wet = over0(x, z, height(x, z)) === "water", n = Math.round(Math.min(60, 8 + hard * 3.2) * (wet ? 0.7 : 1) * dust.amount);
+      const wet = over0(x, z, height(x, z)) !== "sand" && floor !== "salt", n = Math.round(Math.min(60, 8 + hard * 3.2) * (wet ? 0.7 : 1) * dust.amount);
       // High up on a wall of rock there is less of it, and it is darker than sand: or a white ball would hang there.
       const wall = y - height(x, z) > 6, was = sunny, thick = wall ? 0.6 : 1;
       if (wall) sunny *= 0.6;
@@ -266,7 +266,7 @@ export function createDust(light: Light): Dust {
         const under = over0(f.x, f.z, f.y - f.above - f.spec.stand), tint = TINTS[under], k = 1 - Math.exp(-6 * dt);
         (lit.uTint.value as Vector3).lerp(tip.set(tint[0], tint[1], tint[2]), k);
         // (Water only flies up where the wings all but touch it, and firm crust has little to give.)
-        const gives = under === "water" ? Math.max(0, 1 - f.above / 5) * 0.9 : under === "salt" ? 0.35 : 1;
+        const gives = under === "water" || under === "sea" ? Math.max(0, 1 - f.above / 5) * 0.9 : under === "salt" ? 0.35 : 1;
         owed += dt * dust.amount * close * gives * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;

@@ -1,6 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
-import { BED, FLOOR, LANDS, RIFT, SALT, SEA, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
+import { BED, FLOOR, LANDS, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
 export const BORDERS_GLSL = /* glsl */`
@@ -21,6 +21,23 @@ float ventFar(vec2 w) {
   vec2 v = (vec2(c) + 0.2 + 0.6 * vec2(rand(c, 472u), rand(c, 473u))) * ${VENTS.toFixed(1)};
   float far = length(w - v);
   return far > 60.0 || depths(v).y < 3200.0 || length(v - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)})) < ${(VOLCANO.rim * 2.2).toFixed(1)} ? 1000.0 : far;
+}
+`;
+
+/** The edge of the land and the stacks before it, as in `seaward`, `stackIn` and `stackFar`. Needs `noise`, `hash2` and `depths`. */
+export const COAST_GLSL = /* glsl */`
+float dice(ivec2 c, uint seed) { return float(hash2(c.x, c.y, seed)) / 4294967296.0; }
+float seawardAt(vec2 w) { return depths(w).w - 4800.0 + 700.0 * noise(w / 2600.0, 441u) + 210.0 * noise(w / 640.0, 442u) + 34.0 * noise(w / 130.0, 443u); }
+// How far outside of the top of the nearest stack a place lies (x, 1000 if there is none in this square), and how high that is (y).
+vec2 stackAt(vec2 w) {
+  ivec2 c = ivec2(floor(w / ${STACKS.toFixed(1)}));
+  if (dice(c, 481u) > 0.62) return vec2(1000.0, 0.0);
+  vec2 v = (vec2(c) + 0.2 + 0.6 * vec2(dice(c, 482u), dice(c, 483u))) * ${STACKS.toFixed(1)}, d = w - v;
+  float r = 78.0 + 74.0 * dice(c, 484u), far = length(d) + 1e-3;
+  if (far > r * 1.4 + 260.0) return vec2(1000.0, 0.0);
+  float out_ = depths(v).w - 4800.0;
+  if (out_ < 2300.0 || out_ > 15000.0) return vec2(1000.0, 0.0);
+  return vec2(far - r * (1.0 + 0.24 * noise(d / far * 1.3 + 40.0 * vec2(dice(c, 489u), dice(c, 490u)), 486u)) - 7.0 * noise(w / 31.0, 487u), 62.0 + 58.0 * dice(c, 485u));
 }
 `;
 
@@ -71,14 +88,18 @@ float other(vec2 w) {
   float p = smoothstep(${BED.toFixed(2)}, 1.15, one), q = min(1.0, two), a = ${FLOOR.toFixed(1)} + 5.0 * p * sqrt(p), b = ${(FLOOR + 14).toFixed(1)} + 4.0 * q * q * q * q;
   return min(a + (top - a) * ledges(one - 1.0), b + (top - b) * ledges(two - 1.0));
 }`,
-  coast: /* glsl */`
+  coast: COAST_GLSL + /* glsl */`
 float ledges(float u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u + 0.075 * sin(u * 18.849555921538759) * (1.0 - u * u); }
 float other(vec2 w) {
-  float seaward = depths(w).w - 4800.0 + 700.0 * noise(w / 2600.0, 441u) + 210.0 * noise(w / 640.0, 442u) + 34.0 * noise(w / 130.0, 443u);
-  float top = 170.0 + 26.0 * noise(w / 3300.0, 444u) + 5.0 * noise(w / 420.0, 445u);
+  float seaward = seawardAt(w), top = 170.0 + 26.0 * noise(w / 3300.0, 444u) + 5.0 * noise(w / 420.0, 445u);
   if (seaward <= 0.0) return top;
   float heap = 11.0 * (0.35 + noise(w / 260.0, 446u)) * (1.0 - smoothstep(24.0, 109.0, seaward));
-  return max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / 24.0))), heap);
+  float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / 24.0))), heap);
+  if (seaward > 1500.0) {
+    vec2 s = stackAt(w);
+    if (s.x < 54.0) h = max(h, max(s.x <= 0.0 ? s.y + 3.0 * noise(w / 70.0, 488u) * smoothstep(0.0, 30.0, -s.x) : s.y * (1.0 - ledges(s.x / 24.0)), 5.0 * (1.0 - smoothstep(20.0, 54.0, s.x)) - 1.0));
+  }
+  return h;
 }`,
 };
 

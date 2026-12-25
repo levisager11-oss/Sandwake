@@ -14,7 +14,8 @@ import { BEHIND, FASTER } from "./moor";
 import { newEmbers, overEmbers, type Embers } from "./embers";
 import { crackle, newSalt, overSalt, type Salt } from "./salt";
 import { deepAt } from "../world/canyon";
-import { landAt } from "../world/lands";
+import { ridingAt } from "../world/coast";
+import { landAt, SEA } from "../world/lands";
 import { count, newScore, spoil, type Feel, type Score } from "./score";
 
 /** Length of the first leg, how much longer each following one is (m), and the lead at the start. */
@@ -158,7 +159,7 @@ function islandsAt(x: number, z: number): typeof here {
 
 /** Where nothing ends a flight the hull is never worse than this: it still shows what has happened to it. */
 const HOLDS_ON = 0.3;
-const feel: Feel = { glass: 0, glow: 0, deep: 0, plain: 0 };
+const feel: Feel = { glass: 0, glow: 0, deep: 0, plain: 0, edge: 0 };
 const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999, side: 0 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
@@ -197,6 +198,9 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   run.left = left; run.least = Math.min(run.least, left);
   const over = landAt(f.x, f.z), gorge = over.land === "canyon" && over.share >= 0.98 ? deepAt(f.x, f.y, f.z) : 0;
   feel.glass = salt.glass; feel.glow = run.embers.heat; feel.deep = gorge; feel.plain = over.land === "canyon" ? over.share * (1 - Math.min(1, gorge * 8)) : 0;
+  feel.edge = over.land === "coast" ? ridingAt(f.x, f.y, f.z) * (1 - 0.65 * Math.min(1, f.power * 2)) : 0;
+  // The sea keeps whatever touches it.
+  if (over.land === "coast" && !f.crashed && f.onSand && f.y - f.spec.stand < SEA + 0.1) { f.crashed = true; f.vx = f.vy = f.vz = 0; f.events.push({ type: "crash", hard: 9 }); }
   // Its own landing place is no daring rock.
   count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt, run.rules.dare, feel);
 

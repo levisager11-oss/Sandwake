@@ -236,6 +236,7 @@ export function createSound(): Sound {
       else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
       else if (e.type === "breaks") { thump(r, 0.9, 110, 28, 0.5); puff(r, 0.8, 1800, 700, 260, 0.6, 0.5); puff(r, 0.5, 600, 2600, 500, 0.8, 0.5, 0.16); for (let i = 0; i < 9; i++) knock(r, 0.17 - i * 0.012, 380 + Math.random() * 900, 0.07 + 0.05 * Math.random(), i * 0.045 + Math.random() * 0.03); }
       else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
+      else if (s.floor === "sea" && !onTable) { thump(r, 1, 80, 22, 0.9); puff(r, 1.3, 600, 3200, 260, 1.5, 0.3); puff(r, 0.9, 2400, 5600, 900, 2.2, 0.4, 0.2); puff(r, 0.6, 300, 160, 90, 2.4, 0.8, 0.5); }
       else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },
     take(what) { const r = rig; if (!r || !s.on || quiet) return; const heavy = what !== "part"; puff(r, heavy ? 0.34 : 0.2, 420, what ? 900 : 240, 200, 0.16, 0.9); thump(r, what ? 0.12 : heavy ? 0.4 : 0.2, what ? 190 : 120, 60, 0.12); },

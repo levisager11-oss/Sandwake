@@ -3,7 +3,7 @@
 // swept, shrubs where a dune shelters them and at the edge of the clay, dead trees on the clay itself.
 // Nothing on slip faces, nothing in rocks.
 import { groundAt, height, WIND, type Lie } from "../../world/dunes";
-import { atHome } from "../../world/lands";
+import { atHome, BED, cutAt, landAt, riverRuns } from "../../world/lands";
 import { noise, rand2 } from "../../world/noise";
 import { CELL as ISLANDS, islandIn } from "../../world/rocks";
 
@@ -54,7 +54,17 @@ export function fillPatch(p: Patch, i: number, j: number): void {
     return true;
   };
   for (const k of KINDS) p.count[k] = 0;
-  if (!atHome((i + 0.5) * PATCH, (j + 0.5) * PATCH, PATCH)) { p.low = p.high = 0; return; }
+  if (!atHome((i + 0.5) * PATCH, (j + 0.5) * PATCH, PATCH)) {
+    // In the other lands nothing of this grows, except along the river at the bottom of the canyon.
+    const mx = (i + 0.5) * PATCH, mz = (j + 0.5) * PATCH, { land, share } = landAt(mx, mz), c = land === "canyon" && share >= 1 ? cutAt(mx, mz, 0) : null;
+    if (c && c.off < c.wide + PATCH) for (let n = 0; n < 60; n++) {
+      const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, d = cutAt(x, z, 0), bank = d.off / d.wide, tall = roll(), kind = roll();
+      if (bank < BED + 0.10 || bank > BED + 0.10 + 0.42 * roll() || !riverRuns(x, z)) continue;
+      if (kind < 0.24) put("trees", x, z, 4.2 + 3.6 * tall, 0); else if (kind < 0.85) put("shrubs", x, z, 0.8 + 1.1 * tall, 0); else put("stones", x, z, 0.5 + 1.2 * tall * tall, 0);
+    }
+    if (p.low > p.high) p.low = p.high = 0;
+    return;
+  }
 
   // Everything comes in groups round a middle, long in the wind's direction, thinning out to the rim.
   const group = (x: number, z: number, many: number, wide: number, one: (x: number, z: number, out: number) => void): void => {

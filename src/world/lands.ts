@@ -73,11 +73,12 @@ export function crustAt(x: number, z: number): Crust {
   return crust;
 }
 /** What one stands on at a place whose ground is `y` high: for feet, dust and sounds. */
-export type Floor = "sand" | "salt" | "water";
+export type Floor = "sand" | "salt" | "water" | "sea";
 export function floorAt(x: number, z: number, y: number): Floor {
   const { land } = landAt(x, z);
   if (land === "salt" && y < SALT + 0.05) return crustAt(x, z).water > 0.5 ? "water" : "salt";
   if (land === "canyon" && y < FLOOR + 0.2 && riverAt(x, z)) return "water";
+  if (land === "coast" && y < SEA + 0.1) return "sea";
   return "sand";
 }
 /** From this value on there is water: on some two thirds of the salt. */
@@ -169,7 +170,9 @@ export const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075
 /** Up to this share of the floor's half width the river's bed reaches; and from this value of its noise on there is water in it. */
 export const BED = 0.40, RIVER = -0.10;
 /** Whether the river runs at a place of the canyon. */
-export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return off < wide * (BED + 0.06) && noise(x / 5200, z / 5200, 439) > RIVER; };
+export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return off < wide * (BED + 0.06) && riverRuns(x, z); };
+/** Whether the wide gorge at a place has a river in it at all. */
+export const riverRuns = (x: number, z: number): boolean => noise(x / 5200, z / 5200, 439) > RIVER;
 /** How high the plateau lies. */
 export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
 function canyon(x: number, z: number): number {
@@ -181,16 +184,39 @@ function canyon(x: number, z: number): number {
 
 /** The sea. */
 export const SEA = 0;
-/** So far inside the land the cliffs stand, on the whole (m). */
-const CLIFF = 4800, FALL = 24;
+/** So far inside the land the cliffs stand, on the whole, and how thick their walls are (m). */
+const CLIFF = 4800;
+export const FALL = 24;
 /** How far out from the edge of the cliff a place lies (m), less than 0 on the land. `depth` as in `landAt`. */
 export const seaward = (x: number, z: number, depth: number): number => depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + 210 * noise(x / 640, z / 640, 442) + 34 * noise(x / 130, z / 130, 443);
+/** How high the land ends (m). */
+export const browAt = (x: number, z: number): number => 170 + 26 * noise(x / 3300, z / 3300, 444) + 5 * noise(x / 420, z / 420, 445);
+/** A stack of rock that the sea has left standing, some kilometres off the cliffs: its middle, how wide its top is, and how high. */
+export interface Stack { x: number; z: number; r: number; top: number; /** Where its outline is read from the noise. */ a: number; b: number }
+/** Side of the squares with one of them at most (m). */
+export const STACKS = 4300;
+export function stackIn(i: number, j: number): Stack | null {
+  if (rand2(i, j, 481) > 0.62) return null;
+  const x = (i + 0.2 + 0.6 * rand2(i, j, 482)) * STACKS, z = (j + 0.2 + 0.6 * rand2(i, j, 483)) * STACKS, out = depthOf("coast", x, z) - CLIFF;
+  if (out < 2300 || out > 15000) return null;
+  return { x, z, r: 78 + 74 * rand2(i, j, 484), top: 62 + 58 * rand2(i, j, 485), a: 40 * rand2(i, j, 489), b: 40 * rand2(i, j, 490) };
+}
+/** How far outside of its top a place lies (m), less than 0 on it. It is not round. */
+export function stackFar(s: Stack, x: number, z: number): number {
+  const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz) + 1e-3;
+  return d - s.r * (1 + 0.24 * noise(dx / d * 1.3 + s.a, dz / d * 1.3 + s.b, 486)) - 7 * noise(x / 31, z / 31, 487);
+}
 function coast(x: number, z: number): number {
-  const out = seaward(x, z, depthOf("coast", x, z)), top = 170 + 26 * noise(x / 3300, z / 3300, 444) + 5 * noise(x / 420, z / 420, 445);
+  const out = seaward(x, z, depthOf("coast", x, z)), top = browAt(x, z);
   if (out <= 0) return top;
   // Below lies what has fallen down, here and there a beach.
   const heap = 11 * (0.35 + noise(x / 260, z / 260, 446)) * (1 - smooth(FALL, FALL + 85, out));
-  return Math.max(SEA, top * (1 - ledges(out / FALL)), heap);
+  let h = Math.max(SEA, top * (1 - ledges(out / FALL)), heap);
+  if (out > 1500) {
+    const s = stackIn(Math.floor(x / STACKS), Math.floor(z / STACKS));
+    if (s) { const far = stackFar(s, x, z); if (far < FALL + 30) h = Math.max(h, far <= 0 ? s.top + 3 * noise(x / 70, z / 70, 488) * smooth(0, -30, far) : s.top * (1 - ledges(far / FALL)), 5 * (1 - smooth(FALL - 4, FALL + 30, far)) - 1); }
+  }
+  return h;
 }
 
 /** The ground where there is `share` of a land and the dunes would be `own` high. Into the salt they sink, and it stands between the last of them like water. */

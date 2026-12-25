@@ -8,6 +8,7 @@ import type { Ground } from "./ground";
 import { createCovers, createPieces, type Covers } from "./covers";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL } from "./lands.glsl";
+import { stoneUniforms } from "./cliff.glsl";
 import { saltUniforms } from "./salt.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
 import { sunUniforms } from "./scatter/sun";
@@ -159,7 +160,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
   const tiles = new Float32Array(28);
   const uniforms: Record<string, IUniform> = {
-    ...shared, ...sees, ...saltUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
+    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides }, uWaves: { value: detail.waves }, uGrit: { value: detail.grit }, uPebbles: { value: detail.pebbles }, uNear: { value: 0 },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },

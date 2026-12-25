@@ -30,6 +30,7 @@ import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
 import { createVents } from "./render/vents";
+import { stoneUniforms } from "./render/cliff.glsl";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
 import { keeps, load, save } from "./ui/settings";
@@ -102,6 +103,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const stage = createStage(canvas, { quality: asked ? Number(asked) as Quality : settings.quality >= 0 ? settings.quality as Quality : undefined, onLost(on) { lost = on; ui.lost(on); sound.pause(true); if (on) halt(); else { awake = 0; go(); } } });
   const dust = createDust(stage.light), trails = createTrails(stage.light), chase = createChase(), sound = createSound(), input = createInput(canvas), ui = createUi(root, settings), legUi = createLegUi(root); // on top of the marks, which it adds to
   const rocks = createRocks(stage.uniforms, { level: stage.numbers.quality });
+  stoneUniforms.uSkins.value = rocks.skins; // (the cliffs of other lands are of the same stone)
   const havens = createHavens(stage.uniforms, { level: stage.numbers.quality, renderer: stage.renderer, skins: rocks.skins });
   const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
   stage.veil = storm.veil;

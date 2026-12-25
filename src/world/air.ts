@@ -3,6 +3,7 @@
 import type { Vec3 } from "../core/types";
 import { height, WIND, WIND_SPEED } from "./dunes";
 import { draughtAt } from "./canyon";
+import { breezeAt } from "./coast";
 import { ventLift } from "./embers";
 import { atHome, landAt } from "./lands";
 import { noise, rand2 } from "./noise";
@@ -83,6 +84,7 @@ export function windAt(x: number, y: number, z: number, t: number, out: Vec3): V
   const { land } = landAt(x, z);
   if (land === "black") up += ventLift(x, above, z, t);
   else if (land === "canyon") { const d = draughtAt(x, y, z); if (d.much > 0) { out.x += (d.x - out.x) * d.much; out.z += (d.z - out.z) * d.much; up *= 1 - 0.8 * d.much; } }
+  else if (land === "coast") { const b = breezeAt(x, y, z); if (b.much > 0) { out.x += (b.x - out.x) * b.much; out.z += (b.z - out.z) * b.much; up += (b.y - up) * b.much; } }
 
   // Small gusts, rougher near the sand.
   const rough = 0.35 + 0.9 * Math.exp(-above / 40);
