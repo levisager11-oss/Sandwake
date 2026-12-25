@@ -10,6 +10,9 @@ export const HULL = 0, HARD = 1, CLOTH = 2, WOOD = 3, SAND = 4, GLASS = 5, MIRRO
 export const PANE = 10, SHAFT = 11, MOTE = 12, PLATE = 13;
 /** (14 is the caves'.) A plate with a name stamped into it. And a SHAFT with one of these sheets is not light but smoke, or a furrow in the sand. */
 export const NAMED = 15, SMOKE = 1, FURROW = 2;
+/** Sheets of what has long stood in the salt. SAND with this one is salt (`worn`: a clear crystal of it); on WOOD it has grown, as much as `worn` tells; and WOOD with the other one has
+ * been painted once (both add up). */
+export const SALTY = 1, PAINTED = 2;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
 /** The dark needs the finer steps. */
