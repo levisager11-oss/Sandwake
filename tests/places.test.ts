@@ -51,9 +51,9 @@ describe("where places lie", () => {
     expect(there.length).toBeGreaterThan(5);
     // (Far off, where nobody has asked before.)
     let steps = 0;
-    while (!lookAhead(-90000, 30000, 4000, 0)) steps++;
+    while (!lookAhead(-130000, 30000, 4000, 0)) steps++;
     expect(steps).toBeGreaterThan(50);
-    const known = placesNear(-90000, 30000, 4000, true);
+    const known = placesNear(-130000, 30000, 4000, true);
     expect(known.length).toBeGreaterThan(3);
     for (const p of known) expect(placeIn(p.i, p.j)).toBe(p);
     for (const p of all) for (const o of all) if (p !== o && p.kind === o.kind && Math.hypot(p.x - o.x, p.z - o.z) < NET * 1.1) expect(p.layout, `${p.i},${p.j} and ${o.i},${o.j}`).not.toBe(o.layout);
