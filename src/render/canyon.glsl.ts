@@ -7,7 +7,9 @@ import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, WIDE } from "../world/lands";
 
 export const CANYON_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
+#ifndef ALONE
 in float vDeep;
+#endif
 uniform vec2 uOrigin;
 ${GROWN_GLSL}${CLIFF_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
@@ -24,11 +26,17 @@ void main() {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
     s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+#ifdef ALONE
+  const bool known = true;
+#else
   bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
+#endif
   vec2 r = patches(at);
   vec4 land = textureLod(uVeil, at / 6100.0, 1.0), mid_ = anew(vGround, 5.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 29.0, 2.8, flat_, r, 5.0);
   float share = 1.0, steep = length(s.slope);
+#ifndef ALONE
   if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (land.z - 0.5) * 0.4 + (mid_.z - 0.5) * 0.4 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, steep)); if (share < 0.004) discard; }
+#endif
 
   vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G, dPx = dFdx(vPos), dPy = dFdy(vPos), rock = vec3(0.0), W;
   float wall = steepened(G, dPx, dPy, steep), crack = 0.0, near = 1.0 - smoothstep(0.05, 0.40, flat_);
@@ -36,8 +44,8 @@ void main() {
   if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, crack);
   // On the level: benches of bare rock in fine bands, sand that has blown into the hollows, rubble on the slopes under the cliffs.
   const mat2 BEDS = mat2(8.0, -39.0, 3.0, 104.0) / 1024.0;
-  vec4 beds = anew(uVeil, BEDS * vGround + vec2(0.9, 3.2) * (mid_.zw - 0.5) + vec2(0.3, 1.1) * (small.yz - 0.5), BEDS * px, BEDS * py, r, 13.0), rip = vec4(0.5), stones = vec4(0.5, 0.5, 0.2, 0.5);
-  if (near > 0.0) { rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)); stones = anew(uCrust, vGround * (71.0 / 1024.0), px * (71.0 / 1024.0), py * (71.0 / 1024.0), r, 11.0); }
+  vec4 beds = wall > 0.98 ? vec4(0.5) : anew(uVeil, BEDS * vGround + vec2(0.9, 3.2) * (mid_.zw - 0.5) + vec2(0.3, 1.1) * (small.yz - 0.5), BEDS * px, BEDS * py, r, 13.0), rip = vec4(0.5), stones = vec4(0.5, 0.5, 0.2, 0.5);
+  if (near > 0.0 && wall < 0.98) { rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)); stones = textureGrad(uCrust, vGround * (71.0 / 1024.0), px * (71.0 / 1024.0), py * (71.0 / 1024.0)); }
   float slope_ = smoothstep(0.05, 0.22, steep), rubble = smoothstep(0.24, 0.46, steep) * (1.0 - wall), bare = smoothstep(0.44, 0.60, land.y * 0.32 + mid_.z * 0.42 + small.z * 0.26 + 0.55 * slope_);
   float layer = textureLod(uVeil, vec2(at.x * 0.0007 + at.y * 0.0004, (vPos.y + 5.0 * (mid_.y - 0.5)) / 37.0), max(0.0, log2(foot / 37.0 * float(textureSize(uVeil, 0).x)))).y;
   float tone = clamp(0.44 + 0.65 * (beds.z - 0.5) + 2.1 * (layer - 0.5) * (0.45 + 0.55 * slope_) + 0.8 * (land.w - 0.5) + 0.9 * (mid_.x - 0.5), 0.0, 1.0);

@@ -64,10 +64,12 @@ vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
 
 const VERTEX = NET + /* glsl */`
 #ifdef LAND
+out highp vec4 vClip;
+#ifndef ALONE
 ${STEEP_NOISE_GLSL}${BORDERS_GLSL}
 uniform vec2 uOrigin;
-out highp vec4 vClip;
 out float vDeep; // how far inside its border the place lies (m)
+#endif
 #endif
 invariant gl_Position; // where a land begins it is drawn over the dunes, in the very same places
 centroid out vec3 vPos;
@@ -127,13 +129,18 @@ void main() {
   // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
   int fine = max(ring - 1, uReady);
   vPos = p; vGround = p.xz; vRing = fine; vMorph = ring > uReady ? k : 0.0;
+#ifndef LAND
   // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
   vec2 land = vec2(p.z * uWind.x - p.x * uWind.y, dot(p.xz, uWind)) / 9700.0 + uTile[11];
   vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
+#endif
   vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef LAND
-  vDeep = depths(p.xz + uOrigin)[LAND]; vClip = gl_Position;
+  vClip = gl_Position;
+#ifndef ALONE
+  vDeep = depths(p.xz + uOrigin)[LAND];
+#endif
 #endif
 }
 `;

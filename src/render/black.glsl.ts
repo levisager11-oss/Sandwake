@@ -7,7 +7,9 @@ import { GROUND_GLSL } from "./sand.glsl";
 import { LOOKOUT, RIFT, VOLCANO, WIDE } from "../world/lands";
 
 export const BLACK_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + VENT_GLSL + FLOWS_GLSL + GROWN_GLSL + /* glsl */`
+#ifndef ALONE
 in float vDeep;
+#endif
 uniform vec2 uOrigin;
 // The scene's zero point moves on in steps of 1024 m: patterns that come back a whole number of times in that way do not notice.
 const mat2 SLANT = mat2(3.0, -4.0, 4.0, 3.0); // turned aside, and five times finer
@@ -24,25 +26,32 @@ void main() {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
     s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+#ifdef ALONE
+  const bool known = true;
+#else
   bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
+#endif
   vec2 at = vGround + uOrigin, r = patches(at);
   vec4 broad = textureLod(uVeil, at / 4900.0, 1.0), mid_ = anew(vGround, 6.0, 2.6, foot, r, 3.0), small = anew(vGround.yx, 31.0, 2.6, foot, r, 5.0);
 
   // Its edge on the sand: tongues, thick and round, as it came to a stop.
   float share = 1.0;
+#ifndef ALONE
   if (vDeep < ${WIDE.toFixed(1)}) {
     float tongue = noise(at / 410.0, 456u) * 0.17 + noise(at / 120.0, 457u) * 0.06 + (small.y - 0.5) * 0.05;
     share = smoothstep(0.0, clamp(foot * 0.0006, 0.004, 0.05), vDeep / ${WIDE.toFixed(1)} - 0.33 + tongue); if (share < 0.004) discard;
   }
+#endif
 
   float steep = length(s.slope), up = length(at - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)}));
   // Two ages. What came last is black, sharp and in places like glass. What lies under it has rusted and weathered, ash and sand have settled in it, and the first things grow.
   vec2 told = s.told;
   if (!known) { vec2 f = flows(at); vec3 c = sloped(at / 820.0 + 13.0 / 820.0 * vec2(noise(at / 71.0, 453u), noise(at / 71.0, 454u)), 451u); told = vec2(clamp(max(f.x, 0.70 * f.y), -0.4, 0.4), clamp(c.x * 820.0 / (length(c.yz) + 0.25), -90.0, 90.0)); }
   float edge = clamp(foot * 0.0022, 0.002, 0.05), young = smoothstep(-edge, edge, told.x);
-  float front = (1.0 - smoothstep(0.0, 0.055, abs(told.x - 0.008))) * smoothstep(0.25, 0.7, steep);
-  // Cinder lies on the cones: steep, but neither a front nor (where the rim has been levelled) the cut rock.
-  float cinder = smoothstep(0.26, 0.42, steep + (mid_.z - 0.5) * 0.10) * (1.0 - front) * smoothstep(45.0, 95.0, length(at - vec2(${(LOOKOUT.x - 24).toFixed(1)}, ${LOOKOUT.z.toFixed(1)})));
+  // Cinder lies on the cones and on the great volcano (except where the rim has been levelled: there one sees the cut rock). What is steep elsewhere is the front of a flow, a wall of rubble.
+  vec2 cone = coneAt(at);
+  float heap = max(cone.y > 0.0 ? 1.0 - smoothstep(cone.y * 0.97, cone.y * 1.02, cone.x) : 0.0, 1.0 - smoothstep(1700.0, 2900.0, up)), front = (1.0 - heap) * smoothstep(0.25, 0.6, steep);
+  float cinder = smoothstep(0.26, 0.42, steep + (mid_.z - 0.5) * 0.10) * heap * smoothstep(45.0, 95.0, length(at - vec2(${(LOOKOUT.x - 24).toFixed(1)}, ${LOOKOUT.z.toFixed(1)})));
   young *= 1.0 - cinder;
   // Two kinds of flow: smooth ones that froze in ropes, and rough ones, a field of broken pieces.
   float rubble = max(front, smoothstep(0.44, 0.56, mid_.y * 0.6 + small.z * 0.4)) * (1.0 - cinder);

@@ -23,7 +23,9 @@ export const saltUniforms = {
 };
 
 export const SALT_FRAGMENT = "#define MIRRORS\n" + GROUND_GLSL + HEAVEN_GLSL + STEEP_NOISE_GLSL + BODY_GLSL + /* glsl */`
+#ifndef ALONE
 in float vDeep;
+#endif
 in highp vec4 vClip;
 uniform highp sampler2DArray uShape;
 uniform sampler2D uTwin, uStill;
@@ -94,13 +96,21 @@ void main() {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
     s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+#ifdef ALONE
+  const bool known = true;
+#else
   bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
+#endif
   vec2 q0 = SLANT * vGround, qx = SLANT * px, qy = SLANT * py;
   vec2 at = vGround + uOrigin, r = patches(at);
   vec4 broad = textureLod(uVeil, at / 1870.0, 1.0), small = anew(vGround.yx, 19.0, 1.6, foot, r, 5.0);
   small = mix(small, vec4(0.5), 0.85 * smoothstep(0.35, 2.2, foot)); // (from high up its likeness with itself would show)
+#ifdef ALONE
+  float up = 0.0, share = 1.0;
+#else
   float up = vPos.y - LEVEL, share = 1.0 - smoothstep(0.25 + 1.1 * small.y, 0.7 + 2.6 * small.y, up);
   if (share < 0.004) discard;
+#endif
 
   if (!known) s.told = vec2(noise(at / 3700.0, 411u) + 0.42 * noise(at / 1150.0, 412u) + 0.12 * noise(at / 230.0, 413u), noise(at / 410.0, 414u));
   float lies = s.told.x + (small.y - 0.5) * 0.035 + (broad.y - 0.5) * 0.02;

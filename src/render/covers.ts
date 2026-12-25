@@ -59,9 +59,9 @@ export interface Covers {
 
 export function createCovers(vertex: string, uniforms: Record<string, IUniform>, most: number, last: number, build: (things: Object3D) => Promise<unknown>): Covers {
   const covers: Cover[] = LANDS.map((land, n) => {
-    // The same shader twice: where nothing but this land is, blending would only keep the graphics card from leaving out what is hidden.
-    const make = (more: Partial<ShaderMaterial>): ShaderMaterial => Object.assign(new ShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: landFragment(land), uniforms, defines: { LAND: n }, blending: NoBlending }), { name: land }, more);
-    const whole = createPieces(make({}), most), edge = createPieces(make({ blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }), most);
+    // Two of them: where nothing but this land is, nothing has to be asked about its border, nothing is blended and nothing left out, so that the graphics card need not even begin with what is hidden.
+    const make = (more: Partial<ShaderMaterial>, alone: Record<string, string> = {}): ShaderMaterial => Object.assign(new ShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: landFragment(land), uniforms, defines: { LAND: n, ...alone }, blending: NoBlending }), { name: land }, more);
+    const whole = createPieces(make({}, { ALONE: "" }), most), edge = createPieces(make({ blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }), most);
     whole.mesh.renderOrder = 0.1; edge.mesh.renderOrder = 0.11; // (right after the dunes)
     whole.mesh.visible = edge.mesh.visible = false;
     return { land, whole, edge, state: "none", built: null };
@@ -69,7 +69,7 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
   const group = new Group();
   const start = (c: Cover): Promise<void> => c.built ??= (async () => {
     c.state = "building";
-    try { await build(c.whole.mesh); } catch { /* it is built with the first picture then */ }
+    try { await build(c.whole.mesh); await build(c.edge.mesh); } catch { /* they are built with the first picture then */ }
     group.add(c.whole.mesh, c.edge.mesh);
     c.state = "new";
   })();
@@ -84,7 +84,8 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
       for (const c of covers) {
         const depth = depthOf(c.land, mx, mz);
         if (depth + reach <= 0 || c.state !== "ready") continue;
-        if (depth - reach > WIDE) { c.whole.add(bx, bz, ring); dunes = false; } else c.edge.add(bx, bz, ring);
+        // (A little farther in than its border: what is kept with the ground is read between its points.)
+        if (depth - reach > WIDE + 0.25 * wide) { c.whole.add(bx, bz, ring); dunes = false; } else c.edge.add(bx, bz, ring);
       }
       return dunes;
     },
