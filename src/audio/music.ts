@@ -6,9 +6,9 @@ import type { Land } from "../world/lands";
 
 /** What the music goes by. */
 export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean; /** Which land one flies over, if not the dunes. */ land?: Land | null; /** Out on foot it is quiet. */ foot?: Foot | null; /** Except after the storm. */ golden?: boolean; /** The sun is down. */ night?: boolean }
-type Name = "calm" | "danger" | "golden" | "night" | "salt";
+type Name = "calm" | "danger" | "golden" | "night" | "salt" | "black" | "canyon" | "coast";
 /** The lands that have a piece of their own. */
-const OWN: Partial<Record<Land, Name>> = { salt: "salt" };
+const OWN: Partial<Record<Land, Name>> = { salt: "salt", black: "black", canyon: "canyon", coast: "coast" };
 export type Piece = Name | null;
 
 /** Decides what should be heard. No sound in here, so that it can be tried out. */
@@ -48,7 +48,7 @@ export function createConductor() {
 }
 
 export interface Music { step(s: Scene, dt: number): void; hush(quiet: boolean): void }
-const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5, salt: 0.55 };
+const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5, salt: 0.55, black: 0.52, canyon: 0.55, coast: 0.55 };
 /** The calm piece comes back a semitone lower and slower, then a little higher, so that it does not wear out. */
 const PITCH = [1, 0.944, 1.03];
 

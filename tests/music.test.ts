@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createConductor, type Piece, type Scene } from "../src/audio/music";
 
-const LENGTH = { calm: 116, danger: 118, golden: 95, night: 120, salt: 115 };
+const LENGTH = { calm: 116, danger: 118, golden: 95, night: 120, salt: 115, black: 115, canyon: 115, coast: 115 };
 /** Plays a flight and notes what was heard when. */
 function play(seconds: number, scene: (t: number) => Partial<Scene>): { t: number; piece: Piece }[] {
   const c = createConductor(), heard: { t: number; piece: Piece }[] = [];

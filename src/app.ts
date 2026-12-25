@@ -69,6 +69,7 @@ import { look, sightFor } from "./walk/eyes";
 import { EYES, walk, type Solid } from "./walk/walker";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
+import { deepAt } from "./world/canyon";
 import { blows, breathOf, swells } from "./world/embers";
 import { BEGINNINGS, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
@@ -263,6 +264,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null); chosen = null;
     flying = taken = false; since = 0; titleView = chase.heading;
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
+    legUi.frame(null, 0, 0, false); // (it is only told while somebody flies: the mark over the goal, the line and the points would stay)
   }
 
   // --- The ways into the desert ------------------------------------------------------------------
@@ -770,6 +772,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0, share = 0;
   /** What the salt shows of a flight: rings on the water under the wings, and an aircraft that sits in a hole. */
+  let onDark = false, swayed = 0; // what the letters stand before, and for how long that has been something else
   let hole: { x: number; z: number } | null = null, ringed = 0;
   function wade(dt: number): void {
     const { salt } = course.run, big = sizeOf(f.spec);
@@ -820,8 +823,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Ash in the air: it thickens and thins slowly, as one flies into it.
     { const want = flying && !f.crashed ? course.run.embers.ash : 0; stage.soot += (want - stage.soot) * (1 - Math.exp(-0.7 * dt)); if (stage.soot < 0.002) stage.soot = 0; }
     if (!stage.still.length) stage.still = [rocks.group, havens.group, places.group];
-    // (Dark letters on pale sand; but pale ones at night, before the storm, and over black lava.)
-    ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42 && !(around.land === "black" && seen.above < 900));
+    // (Dark letters on pale sand; but pale ones at night, before the storm, over black lava and the sea, and between the walls of a gorge.)
+    const dim0 = around.land === "black" ? seen.above < 900 : around.land === "canyon" ? deepAt(seen.x, seen.y, seen.z) > 0.12 : around.land === "coast" && floorAt(seen.x, seen.z, seen.y - seen.above - seen.spec.stand) === "sea";
+    if (dim0 !== onDark) { swayed += dt; if (swayed > 0.8) { onDark = dim0; swayed = 0; } } else swayed = 0;
+    ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42 && !onDark);
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
     while (owed >= STEP) { oneStep(); owed -= STEP; }

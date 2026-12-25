@@ -186,7 +186,7 @@ function canyon(x: number, z: number): number {
 export const SEA = 0;
 /** So far inside the land the cliffs stand, on the whole, and how thick their walls are (m). */
 const CLIFF = 4800;
-export const FALL = 24;
+export const FALL = 44;
 /** How far out from the edge of the cliff a place lies (m), less than 0 on the land. `depth` as in `landAt`. */
 export const seaward = (x: number, z: number, depth: number): number => depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + 210 * noise(x / 640, z / 640, 442) + 34 * noise(x / 130, z / 130, 443);
 /** How high the land ends (m). */

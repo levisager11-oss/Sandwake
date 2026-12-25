@@ -4,7 +4,7 @@ import { CLIFF_GLSL } from "./cliff.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
-import { SEA, WIDE } from "../world/lands";
+import { FALL, SEA, WIDE } from "../world/lands";
 
 export const COAST_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
 in float vDeep;
@@ -41,7 +41,7 @@ void main() {
   if (sea < 0.996) {
     vec4 broad = textureGrad(uVeil, vGround / 1024.0, px / 1024.0, py / 1024.0), small = textureGrad(uVeil, vGround.yx * (13.0 / 1024.0), px.yx * (13.0 / 1024.0), py.yx * (13.0 / 1024.0));
     if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.30, vDeep / ${WIDE.toFixed(1)} - 0.40 + (broad.z - 0.5) * 0.8 + (small.y - 0.5) * 0.4); if (share < 0.004) discard; }
-    float wall = smoothstep(0.28, 0.62, steep), shut = 0.0, near = 1.0 - smoothstep(0.04, 0.35, flat_);
+    float wall = steepened(G, vPos, smoothstep(0.28, 0.62, steep)), shut = 0.0, near = 1.0 - smoothstep(0.04, 0.35, flat_);
     vec3 rock = cliff(vPos, at, G, foot, dist, DEEP, MID, PALE, DARK, N, shut);
     // The land above: tufts of dry grass, bent by the wind from the sea, sand between them, and stone where it has blown away.
     vec4 tufts = textureGrad(uVeil, vGround * (211.0 / 1024.0), px * (211.0 / 1024.0), py * (211.0 / 1024.0)), stones = textureGrad(uCrust, vGround * (61.0 / 1024.0), px * (61.0 / 1024.0), py * (61.0 / 1024.0));
@@ -77,8 +77,8 @@ void main() {
     vec3 body = mix(vec3(0.010, 0.040, 0.062), vec3(0.038, 0.105, 0.108), 0.15 + 0.75 * shelf * (0.7 + 0.6 * lift)) * (uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55);
     colour = mix(colour, mix(body, seen, f), sea);
     // Surf: lines that come in one after the other, break, and leave a net of foam. The same round a stack.
-    float near_ = out_ - 24.0; vec2 rock_ = vec2(1000.0, 0.0);
-    if (out_ > 1500.0) { rock_ = stackAt(at); near_ = min(near_, rock_.x - 24.0); }
+    float near_ = out_ - ${FALL.toFixed(1)}; vec2 rock_ = vec2(1000.0, 0.0);
+    if (out_ > 1500.0) { rock_ = stackAt(at); near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
     vec4 net = textureGrad(uVeil, vGround * (37.0 / 1024.0) + w2 * 0.12, px * (37.0 / 1024.0), py * (37.0 / 1024.0)), fine = textureGrad(uCrust, vGround * (103.0 / 1024.0) + w3 * 0.05, px * (103.0 / 1024.0), py * (103.0 / 1024.0));
     float foam = 0.0;
     if (near_ < 190.0) {
@@ -88,7 +88,8 @@ void main() {
     }
     // White horses where the wind blows free.
     vec4 gusts = textureGrad(uVeil, vGround / 1024.0 + uTime * 0.0011, px / 1024.0, py / 1024.0);
-    foam = max(foam, smoothstep(0.735, 0.80, 0.55 * (w2.y + 0.5) + 0.45 * net.z + 0.22 * (gusts.y - 0.5)) * smoothstep(0.42, 0.60, gusts.z) * 0.75);
+    vec2 crest = SLANT * vGround; vec4 breaks_ = textureGrad(uVeil, vec2(crest.x * 7.0, crest.y * 19.0) / 1024.0 + vec2(0.013, -0.031) * uTime, vec2((SLANT * px).x * 7.0, (SLANT * px).y * 19.0) / 1024.0, vec2((SLANT * py).x * 7.0, (SLANT * py).y * 19.0) / 1024.0);
+    foam = max(foam, smoothstep(0.62, 0.86, 0.62 * breaks_.y + 0.30 * net.z + 0.34 * (gusts.y - 0.5) + 0.12) * smoothstep(0.44, 0.66, gusts.z) * (0.35 + 0.55 * fine.z));
     colour = mix(colour, vec3(0.80, 0.83, 0.84) * (uSunLight * sunny * (0.30 + 0.60 * max(uLamp.y, 0.0)) + open * 0.5), clamp(foam, 0.0, 1.0) * sea * (0.65 + 0.35 * net.w));
   }
   colour *= stormShade(vPos, uEye);

@@ -7,6 +7,7 @@ import {
 import type { World } from "../core/types";
 import type { Flight } from "../flight/flight";
 import { columnsNear, type Column } from "../world/air";
+import { draughtAt } from "../world/canyon";
 import { height, WIND, WIND_SPEED } from "../world/dunes";
 import { floorAt, type Floor } from "../world/lands";
 import type { Light, Stage } from "./api";
@@ -228,6 +229,8 @@ export function createDust(light: Light): Dust {
   const has = (list: readonly Column[], c: Column): boolean => list.some((o) => o.x === c.x && o.z === c.z);
 
   let owed = 0;
+  /** How far the wind has carried the grains, within their box. */
+  const drifted = { x: 0, z: 0 };
   // How sunny it is where dust is thrown up: in the shade of a dune or a cliff a bright cloud would look like paint.
   let sunny = 1, turn = 0, floor: Floor = "sand";
   /** What the ground right below is made of. */
@@ -314,10 +317,13 @@ export function createDust(light: Light): Dust {
 
       // Grains: their streaks are as long as the way travelled while a camera's shutter is open.
       const m = (v: number): number => ((v % BOX) + BOX) % BOX;
-      grain.uEye.value.set(m(camera.position.x + origin.x - t * WIND.x * 5), m(camera.position.y), m(camera.position.z + origin.z - t * WIND.z * 5));
-      grain.uWay.value.set(f.vx - WIND.x * 5, f.vy, f.vz - WIND.z * 5).multiplyScalar(1 / 55);
+      // They go with the wind that blows here: down in a gorge they show which way it pulls.
+      const pulls = draughtAt(f.x, f.y, f.z), wx = WIND.x * 5 + (pulls.x * 1.6 - WIND.x * 5) * pulls.much, wz = WIND.z * 5 + (pulls.z * 1.6 - WIND.z * 5) * pulls.much, much = pulls.much * Math.min(1, Math.hypot(pulls.x, pulls.z) / 9);
+      drifted.x = m(drifted.x - wx * dt); drifted.z = m(drifted.z - wz * dt);
+      grain.uEye.value.set(m(camera.position.x + origin.x + drifted.x), m(camera.position.y), m(camera.position.z + origin.z + drifted.z));
+      grain.uWay.value.set(f.vx - wx, f.vy, f.vz - wz).multiplyScalar((1 + 0.9 * much) / 55);
       const low = Math.exp(-f.above / 28);
-      grain.uDense.value = Math.min(0.75, (0.1 + 0.5 * low) * Math.min(1, speed / 30) + 0.22 * Math.min(1, Math.max(0, speed - 55) / 50)) * (floor === "sand" ? 1 : 0.35);
+      grain.uDense.value = Math.min(0.75, 0.42 * much + (0.1 + 0.5 * low) * Math.min(1, speed / 30) + 0.22 * Math.min(1, Math.max(0, speed - 55) / 50)) * (floor === "sand" ? 1 : 0.35);
       grainGeo.setDrawRange(0, Math.round(GRAINS * dust.amount) * 2);
 
       // The nearest columns; looked up twice a second.

@@ -28,7 +28,7 @@ void main() {
   if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (broad.z - 0.5) * 0.7 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, length(s.slope))); if (share < 0.004) discard; }
 
   vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G;
-  float steep = length(s.slope), wall = smoothstep(0.55, 1.25, steep), crack = 0.0;
+  float steep = length(s.slope), wall = steepened(G, vPos, smoothstep(0.55, 1.25, steep)), crack = 0.0;
   vec3 rock = cliff(vPos, at, G, foot, dist, DEEP, MID, PALE, DARK, N, crack);
   // On the level lies sand that has blown in, thin over swells of bare rock, and rubble under the walls.
   float near = 1.0 - smoothstep(0.05, 0.40, flat_);

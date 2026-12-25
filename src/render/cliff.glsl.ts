@@ -17,6 +17,14 @@ vec3 course(float s, float y) {
   vec2 other = fract(sin(vec2(id * 12.9898, id * 39.425)) * 4375.85);
   return vec3(s / ${WALL_M.toFixed(1)} + other.x, y / ${WALL_M.toFixed(1)} + (other.y - 0.5) * 0.10, min(f, 1.0 - f) * ${(0.82 * WALL_M).toFixed(1)});
 }
+// Far off the net is coarser than the slopes painted on it: a place may hang on a steep triangle and still count as level ground.
+// The rock begins where either of the two is steep, and faces the way the triangle does where only that one is.
+float steepened(inout vec3 G, vec3 p, float wall) {
+  vec3 F = cross(dFdx(p), dFdy(p)); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
+  float w = smoothstep(0.90, 0.72, F.y);
+  if (w > wall) { G = normalize(mix(F, G, wall / w)); return w; }
+  return wall;
+}
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
 vec3 cliff(vec3 p, vec2 at, vec3 G, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
   // (From the side it faces most: its walls are never far from upright.)

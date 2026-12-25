@@ -1,6 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
-import { BED, FLOOR, LANDS, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
+import { BED, FALL, FLOOR, LANDS, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
 export const BORDERS_GLSL = /* glsl */`
@@ -93,11 +93,11 @@ float ledges(float u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u + 0.075 * sin
 float other(vec2 w) {
   float seaward = seawardAt(w), top = 170.0 + 26.0 * noise(w / 3300.0, 444u) + 5.0 * noise(w / 420.0, 445u);
   if (seaward <= 0.0) return top;
-  float heap = 11.0 * (0.35 + noise(w / 260.0, 446u)) * (1.0 - smoothstep(24.0, 109.0, seaward));
-  float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / 24.0))), heap);
+  float heap = 11.0 * (0.35 + noise(w / 260.0, 446u)) * (1.0 - smoothstep(${FALL.toFixed(1)}, ${(FALL + 85).toFixed(1)}, seaward));
+  float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / ${FALL.toFixed(1)}))), heap);
   if (seaward > 1500.0) {
     vec2 s = stackAt(w);
-    if (s.x < 54.0) h = max(h, max(s.x <= 0.0 ? s.y + 3.0 * noise(w / 70.0, 488u) * smoothstep(0.0, 30.0, -s.x) : s.y * (1.0 - ledges(s.x / 24.0)), 5.0 * (1.0 - smoothstep(20.0, 54.0, s.x)) - 1.0));
+    if (s.x < ${(FALL + 30).toFixed(1)}) h = max(h, max(s.x <= 0.0 ? s.y + 3.0 * noise(w / 70.0, 488u) * smoothstep(0.0, 30.0, -s.x) : s.y * (1.0 - ledges(s.x / ${FALL.toFixed(1)})), 5.0 * (1.0 - smoothstep(${(FALL - 4).toFixed(1)}, ${(FALL + 30).toFixed(1)}, s.x)) - 1.0));
   }
   return h;
 }`,
