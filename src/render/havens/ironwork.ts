@@ -3,7 +3,7 @@
 import { CROWN, PIERS, SLAB, SPAN, type Bellows, type P3, type Pipe, type Store, type Way, type Works } from "../../world/forge";
 import { legsOf, piersOf, propsOf } from "../../world/forge-solid";
 import { CORNERS, outX, outZ, WIDE } from "../../world/stilts";
-import { BARE, BOARD, DRESSED, IRON, type Kit, mix, PAVED, SACK, SHEET, smooth, TAU, WOOD } from "./kit";
+import { BARE, BOARD, DRESSED, IRON, type Kit, mix, FLAGS, SACK, SHEET, smooth, TAU, WOOD } from "./kit";
 import { round, within } from "./basalt";
 import { lantern } from "./pieces";
 import { beam } from "./timber";
@@ -14,7 +14,7 @@ export function* table(k: Kit, w: Works): Generator<void> {
   const far = w.far, at = (r: number, a: number, y: number): P3 => [Math.cos(a) * r, y, far + Math.sin(a) * r];
   for (let n = 0; n < CORNERS; n++) {
     const m = (n + 0.5) * PART, c = Math.cos(m), s = Math.sin(m), put = (t: number, r: number): [number, number] => [c * r - s * t, s * r + c * t];
-    k.use(PAVED, 0, 0.5); k.sheet(3, 9, (u, v, p) => { const r = DEEP * (1 - v) + 0.02, t = (0.5 - u) * 2 * HALF * r, [x, z] = put(t, r); p.x = x; p.z = far + z; p.y = 0; p.a = x; p.b = z; p.open = 1; });
+    k.use(FLAGS, 0, 0.5); k.sheet(3, 9, (u, v, p) => { const r = DEEP * (1 - v) + 0.02, t = (0.5 - u) * 2 * HALF * r, [x, z] = put(t, r); p.x = x; p.z = far + z; p.y = 0; p.a = x; p.b = z; p.open = 1; });
     k.use(DRESSED, 0, 0.4); k.sheet(2, 3, (u, v, p) => { const r = mix(PIERS.heart, DEEP, v), t = (0.5 - u) * 2 * HALF * r, [x, z] = put(t, r); p.x = x; p.z = far + z; p.y = -SLAB; p.a = 9; p.b = 3; p.c = 0.2; p.open = 0.28 + 0.22 * v; });
     // The rim: plates of iron, riveted, with a lip on which the flags end.
     const a = n * PART; k.use(IRON, 0, 0.3 + 0.4 * k.shake()); k.sheet(1, 5, (u, v, p) => { const [r, y] = [[WIDE - 0.5, -SLAB - 0.05], [WIDE + 0.06, -SLAB], [WIDE + 0.12, -0.9], [WIDE + 0.12, -0.05], [WIDE + 0.02, 0.045], [WIDE - 0.55, 0.045]][Math.round(v * 5)], q = at(r, a + (1 - u) * PART, y); p.x = q[0]; p.y = q[1]; p.z = q[2]; p.open = v < 0.3 ? 0.45 : 0.95; });

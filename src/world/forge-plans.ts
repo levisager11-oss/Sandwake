@@ -8,7 +8,7 @@ export type Kind = "warm" | "cold" | "left";
 
 /** The works of a haven: `i`, `j` its square in the net, `wall` the direction from the table to it, `ground` how high the ground lies (to the right of the
  * table's middle, and from there away from the works). The same every time, and in small steps. */
-export function* layOut(i: number, j: number, kind: Kind, wall: number, ground: Lie): Generator<undefined, Works> {
+export function* layForge(i: number, j: number, kind: Kind, wall: number, ground: Lie): Generator<undefined, Works> {
   const mod = (n: number, m: number): number => ((n % m) + m) % m, seed = (i * 7919 + j * 104729) | 0;
   // (Neighbours in the net never get the same one, unless both are cold.)
   const [plan, lay] = kind === "cold" ? BATTERY : GROWN[mod(i * 2 + j * 3, GROWN.length)];

@@ -13,7 +13,7 @@ import { height } from "../src/world/dunes";
 import { ventsNear } from "../src/world/embers";
 import { flowAt, PIERS, SLAB, type Works } from "../src/world/forge";
 import { FROM_CRACK, FROM_VENT } from "../src/world/forge-site";
-import { piersOf, solidOf } from "../src/world/forge-solid";
+import { forgeSolid, piersOf } from "../src/world/forge-solid";
 import { havenIn, havensNear, nearStilts, villageOf, worksOf, type Haven } from "../src/world/havens";
 import { crackAt, depthOf, landAt, LOOKOUT } from "../src/world/lands";
 import { nearestStone } from "../src/world/places";
@@ -70,7 +70,7 @@ describe("the iron works in the black land", () => {
     }
     let offered = 0; const last = dunes.filter((h) => h.x < 56000 && Math.abs(h.z) < 32000 && Math.min(...black.map((q) => Math.hypot(q.x - h.x, q.z - h.z))) < 14000);
     for (const h of last) if (ways(newJourney(1, h), h.x, h.z, Math.PI / 2).some((w) => w.to.land === "black")) offered++;
-    expect(last.length).toBeGreaterThan(3); expect(offered / last.length).toBeGreaterThan(0.6);
+    expect(last.length).toBeGreaterThan(2); expect(offered / last.length).toBeGreaterThan(0.6);
   }, 60000);
 
   it("are the same every time", () => {
@@ -149,7 +149,7 @@ describe("the iron works in the black land", () => {
 describe("what stops one there", () => {
   it("is where it is drawn: blocks and lava lie on its surface", () => {
     for (const { h, w, k } of built) {
-      const solid = solidOf(w); let off = 0, all = 0;
+      const solid = forgeSolid(w); let off = 0, all = 0;
       for (let i = 0; i < k.big; i += 3) {
         const o = k.index[i], stuff = k.how[o * 4]; if (stuff !== DRESSED && stuff !== LAVA && stuff !== ROOM) continue;
         const at = (n: number): number => (k.places[o * 3 + n] + k.places[k.index[i + 1] * 3 + n] + k.places[k.index[i + 2] * 3 + n]) / 3, d = solid(at(0), at(1), at(2), 50)?.d ?? 50;

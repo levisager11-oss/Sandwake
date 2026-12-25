@@ -99,8 +99,8 @@ export class Builder {
 
   /** The lowest and the highest ground under something. */
   under(x: number, z: number, hx: number, hz: number, turn = 0): { low: number; high: number } {
-    const o = { x, z, turn }; let low = Infinity, high = -Infinity;
-    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const h = this.w.lie(outX(o, i / 2 * hx, j / 2 * hz), outZ(o, i / 2 * hx, j / 2 * hz)); low = Math.min(low, h); high = Math.max(high, h); }
+    const o = { x, z, turn }, n = Math.max(2, Math.min(10, Math.round(hx / 2))), m = Math.max(2, Math.min(10, Math.round(hz / 2))); let low = Infinity, high = -Infinity;
+    for (let i = -n; i <= n; i++) for (let j = -m; j <= m; j++) { const h = this.w.lie(outX(o, i / n * hx, j / m * hz), outZ(o, i / n * hx, j / m * hz)); low = Math.min(low, h); high = Math.max(high, h); }
     return { low, high };
   }
   /** What one stands on at a place: lava as it lies there, or a flow, or something paved. */

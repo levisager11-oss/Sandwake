@@ -30,7 +30,7 @@ const table = { low: 0, high: 0 }, works = { low: 0, high: 0 };
 export function* inBlack(i: number, j: number, side: number): Generator<undefined, Ground | null> {
   for (let k = 0; k < 110; k++) {
     // From the middle of the square outwards.
-    const a = rand2(i * 71 + k, j, 131) * Math.PI * 2, r = side * 0.38 * Math.sqrt((k + rand2(i, j * 71 + k, 132)) / 110), x = Math.round((i + 0.5) * side + Math.cos(a) * r), z = Math.round((j + 0.5) * side + Math.sin(a) * r);
+    const a = rand2(i * 71 + k, j, 131) * Math.PI * 2, r = side * 0.33 * Math.sqrt((k + rand2(i, j * 71 + k, 132)) / 110), x = Math.round((i + 0.5) * side + Math.cos(a) * r), z = Math.round((j + 0.5) * side + Math.sin(a) * r);
     yield;
     if (landAt(x, z).land !== "black" || depthOf("black", x, z) < INSIDE || Math.hypot(x - LOOKOUT.x, z - LOOKOUT.z) < FROM_LOOKOUT) continue;
     relief(x, z, TABLE, table);

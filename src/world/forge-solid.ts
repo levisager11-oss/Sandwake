@@ -2,16 +2,15 @@
 // under the table, iron ways and what they stand on, heaps, the tall thing. Simple shapes, from the same numbers from which
 // it is drawn. Chains, cloth and ropes give way.
 import { BREAK, browOf, CROWN, craneAt, flowAt, PIERS, SHEER, SLAB, SPAN, TOWER, wheelAt, type Bank, type P3, type Way, type Works } from "./forge";
-import { inX, inZ, outX, outZ } from "./stilts";
-import { ask, shapes, type Hit, type Solid } from "./stilts-solid";
+import { Shapes, type Solid } from "./shapes";
+import { inX, inZ, outX, outZ, rimAt, WIDE } from "./stilts";
 
-const hit: Hit = { d: 0, nx: 0, ny: 1, nz: 0 };
-
-export function solidOf(w: Works): Solid {
-  const all = shapes(), { heaps, block, beam } = all, line = (a: P3, b: P3, r0: number, r1 = r0): void => beam(a[0], a[1], a[2], b[0], b[1], b[2], r0, r1);
+export function forgeSolid(w: Works): Solid {
+  const all = new Shapes(), block: Shapes["block"] = (...p) => all.block(...p), beam: Shapes["beam"] = (...p) => all.beam(...p), line = (a: P3, b: P3, r0: number, r1 = r0): void => beam(a[0], a[1], a[2], b[0], b[1], b[2], r0, r1);
   /** Something square that gets narrower towards its top, in a few steps, each of them from the ground up: whoever is in it is led out at its side. */
   const tapered = (x: number, z: number, turn: number, y0: number, y1: number, a: readonly [number, number], b: readonly [number, number], n: number): void => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, h = (y1 - y0) * (i + 1) / n / 2; block(x, y0 + h, z, a[0] + (b[0] - a[0]) * t, h, a[1] + (b[1] - a[1]) * t, turn); } };
 
+  all.plate({ x: 0, z: w.far, top: 0, deep: SLAB, widest: WIDE, rim: rimAt });
   // --- Under the table: piers, and what is left of the wall over a round arch.
   for (const p of piersOf(w)) tapered(p.x, p.z, p.turn, p.foot, -SLAB, [PIERS.across + PIERS.more, PIERS.deep + PIERS.more], [PIERS.across, PIERS.deep], 2);
   { const low = w.lie(0, w.far) - 1, m = PIERS.r * Math.cos(Math.PI / PIERS.many); beam(0, low, w.far, 0, -SLAB - PIERS.heart, w.far, PIERS.heart + 0.7, PIERS.heart);
@@ -34,7 +33,7 @@ export function solidOf(w: Works): Solid {
   for (const s of w.stacks) beam(s.x, s.y - 0.5, s.z, s.x, s.top - s.r1 * 0.8, s.z, s.r0, s.r1);
   for (const f of w.furnaces) beam(f.x, f.y - 0.5, f.z, f.x, f.top - f.r1 * 0.8, f.z, f.r0, f.r1);
   for (const b of w.bellows) block(b.x, b.y + b.high / 2, b.z, b.r, b.high / 2, b.r * 0.8, b.turn);
-  for (const h of w.heaps) heaps.push({ x: h.x, z: h.z, r: h.r, high: h.high, y: h.y });
+  for (const h of w.heaps) all.heap(h.x, h.z, h.y, h.r, h.high);
   for (const s of w.stores) { const high = s.kind === "ribs" ? 1.5 : 0.6; block(s.x, s.y + high, s.z, s.hx, high, s.hz, s.turn); }
   for (const p of w.pipes) for (let i = 1; i < p.path.length; i++) line(p.path[i - 1], p.path[i], p.r);
   for (const t of w.tongues) for (let i = 2; i < t.path.length; i += 2) line(t.path[i - 2], t.path[i], t.r[i - 2] * 0.9, t.r[i] * 0.9);
@@ -52,21 +51,17 @@ export function solidOf(w: Works): Solid {
     const { head, heel, tip, back } = craneAt(m); beam(m.x, m.y, m.z, head[0], head[1], head[2], 0.8, 0.5); if (!w.left) line(heel, tip, 0.7, 0.35); block(back[0], back[1], back[2], 1.7, 1.5, 1.7, m.turn); line(back, [m.x, m.y + 3.4, m.z], 0.5);
   } else if (m.kind === "bell") { tapered(m.x, m.z, m.turn, m.y - 0.5, m.top - TOWER.roof - TOWER.open, [TOWER.low, TOWER.low], [TOWER.high, TOWER.high], 3); block(m.x, m.top - TOWER.roof - TOWER.open / 2, m.z, TOWER.high, TOWER.open / 2, TOWER.high, m.turn); block(m.x, m.top - TOWER.roof, m.z, TOWER.high + 0.6, 0.15, TOWER.high + 0.6, m.turn, 0, 0, TOWER.roof); }
 
-  const rest = ask(all, w.far, SLAB / 2, [80, 80, Math.max(46, m.top + 3)]);
-  return (x, y, z, most) => {
-    let found = rest(x, y, z, most), d = found ? found.d : most;
-    // Flows: over their backs, and beside their slopes.
-    for (const f of w.flows) {
-      const dx = x - f.x, dz = z - f.z, off = Math.hypot(dx, dz) || 1e-3; if (off - Math.max(f.rx, f.rz) * 1.3 - 34 > d || y - f.top > d) continue;
-      const { r, out } = browOf(f, Math.atan2(dz, dx)), low = Math.min(f.top - 1, w.lie(x, z)), over = y - f.top;
-      // What has fallen, a cone; and over that the rock that still stands, as steep as a wall. (Young ones are only the first.)
-      const top = f.young ? f.top : low + (f.top - low) * BREAK, from = f.young ? r : r + out * SHEER, run = r + out - from, tall = top - low, l = Math.hypot(tall, run), beside = off - r - out * SHEER * 0.6, slope = Math.max(((off - from) * tall - (top - y) * run) / l, y - top), wall = f.young ? 1e9 : Math.max(beside, over), far = Math.min(slope, wall);
-      if (far >= d) continue;
-      const rock = wall < slope, flat = rock ? over > beside : y - top >= slope, k = flat ? 0 : rock ? 1 : tall / l;
-      d = hit.d = far; hit.nx = dx / off * k; hit.nz = dz / off * k; hit.ny = flat ? 1 : rock ? 0 : run / l; found = hit;
-    }
-    return found;
-  };
+  // --- Flows: over their backs, and beside their slopes.
+  for (const f of w.flows) all.others.push((x, y, z, hit, set) => {
+    const dx = x - f.x, dz = z - f.z, off = Math.hypot(dx, dz) || 1e-3; if (off - Math.max(f.rx, f.rz) * 1.3 - 34 > hit.d || y - f.top > hit.d) return;
+    const { r, out } = browOf(f, Math.atan2(dz, dx)), low = Math.min(f.top - 1, w.lie(x, z)), over = y - f.top;
+    // What has fallen, a cone; and over that the rock that still stands, as steep as a wall. (Young ones are only the first.)
+    const top = f.young ? f.top : low + (f.top - low) * BREAK, from = f.young ? r : r + out * SHEER, run = r + out - from, tall = top - low, l = Math.hypot(tall, run), beside = off - r - out * SHEER * 0.6, slope = Math.max(((off - from) * tall - (top - y) * run) / l, y - top), wall = f.young ? 1e9 : Math.max(beside, over), far = Math.min(slope, wall);
+    if (far >= hit.d) return;
+    const rock = wall < slope, flat = rock ? over > beside : y - top >= slope, k = flat ? 0 : rock ? 1 : tall / l;
+    set(far, dx / off * k, flat ? 1 : rock ? 0 : run / l, dz / off * k);
+  });
+  return all.solid((x, y, z) => Math.max(Math.abs(x) - 80, z - w.far - 38, -80 - z, y - Math.max(46, m.top + 3)));
 }
 
 // --- What the picture asks for as well -------------------------------------------------------------------------------

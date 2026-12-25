@@ -262,11 +262,15 @@ function wreckAt(x: number, z: number, seed: number): Wreck {
 /** Squares that have to stay free, for instance around a start or a goal. */
 export interface Clear { x: number; z: number; r: number }
 
+/** Where the ground is looked at round a mesa: all of it has to be plateau. */
+const RIMS = [0, 330, 620].flatMap((r) => Array.from({ length: r ? 12 : 1 }, (_, k) => [Math.cos(k * TAU / 12) * r, Math.sin(k * TAU / 12) * r] as const));
 function build(i: number, j: number): Island | null {
   let p = rand2(i, j, 51);
   const mx = (i + 0.5) * CELL, mz = (j + 0.5) * CELL;
   if (p > 0.62) return null;
-  const salty = !atHome(mx, mz, CELL * 0.6);
+  const away = !atHome(mx, mz, CELL * 0.6), mesa = away && depthOf("canyon", mx, mz) > 3600, salty = away && !mesa;
+  // On the plateau of the canyon some stand like the last of a layer that is gone, wide apart; never near a gorge.
+  if (mesa) { if (p > 0.20) return null; p = p < 0.13 ? 0.1 : 0.3; }
   if (salty) {
     // In the other lands these do not stand. Only in the salt there are a few, alone on the wide plain.
     if (depthOf("salt", mx, mz) < 6000 || p > 0.055) return null;
@@ -277,9 +281,10 @@ function build(i: number, j: number): Island | null {
   for (let k = 0; k < 5; k++) {
     const a = (i + 0.24 + 0.52 * rand2(i, j * 5 + k, 52)) * CELL, b = (j + 0.24 + 0.52 * rand2(i * 5 + k, j, 53)) * CELL;
     // (In the salt the one with the most water round it, where one sees the rock twice.)
-    const h = salty ? -[[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]].reduce((n, [u, v]) => n + crustAt(a + u, b + v).water, 0) : Math.max(height(a, b), height(a + 170, b), height(a - 170, b), height(a, b + 170), height(a, b - 170));
+    const h = mesa ? RIMS.reduce((n, [u, v]) => n + (height(a + u, b + v) < 205 ? 1 : 0), 0) : salty ? -[[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]].reduce((n, [u, v]) => n + crustAt(a + u, b + v).water, 0) : Math.max(height(a, b), height(a + 170, b), height(a - 170, b), height(a, b + 170), height(a, b - 170));
     if (h < low) { low = h; x = a; z = b; }
   }
+  if (mesa && low > 0) return null;
   const seed = rand2(i, j, 54) * 60, d = (n: number, s = 55): number => rand2(i * 31 + n, j * 7 - n, s);
   if (p < 0.2) {
     const rocks = massif(x, z, seed);

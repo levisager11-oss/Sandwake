@@ -11,8 +11,8 @@ export interface Door { x: number; y: number; z: number; ox: number; oz: number 
 interface Hole { u: number; w: number; y: number; h: number; lit: number; door: boolean }
 
 /** The four sides of a house, as seen from outside: a place on it (to the right, up, out of it). */
-type Side = (u: number, y: number, out?: number) => P3;
-const sideOf = (f: Frame, hx: number, hz: number, n: number): { at: Side; half: number; gable: boolean; way: P3 } => [
+export type Side = (u: number, y: number, out?: number) => P3;
+export const sideOf = (f: Frame, hx: number, hz: number, n: number): { at: Side; half: number; gable: boolean; way: P3 } => [
   { at: (u: number, y: number, out = 0) => f.at(u, y, hz + out), half: hx, gable: false, way: f.way(0, 0, 1) }, { at: (u: number, y: number, out = 0) => f.at(hx + out, y, -u), half: hz, gable: true, way: f.way(1, 0, 0) },
   { at: (u: number, y: number, out = 0) => f.at(-u, y, -hz - out), half: hx, gable: false, way: f.way(0, 0, -1) }, { at: (u: number, y: number, out = 0) => f.at(-hx - out, y, u), half: hz, gable: true, way: f.way(-1, 0, 0) },
 ][n];

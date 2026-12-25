@@ -7,8 +7,10 @@ import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FALL, SEA, WIDE } from "../world/lands";
 
-export const COAST_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
+export const COAST_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
+#ifndef ALONE
 in float vDeep;
+#endif
 uniform vec2 uOrigin;
 ${GROWN_GLSL}${CLIFF_GLSL}
 const vec3 DEEP = vec3(0.475, 0.415, 0.335), MID = vec3(0.625, 0.575, 0.485), PALE = vec3(0.790, 0.760, 0.690), DARK = vec3(0.300, 0.262, 0.222);
@@ -23,8 +25,13 @@ void main() {
   Spot s = spot(vRing, vRingUv, px, py, V);
   if (vMorph > 0.004 && vRing < RINGS - 1) {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
-    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
+    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+#ifdef ALONE
+  const bool known = true;
+#else
+  bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
+#endif
   vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G;
   float up = vPos.y - ${SEA.toFixed(1)}, steep = length(s.slope), sea = steep < 0.9 ? 1.0 - smoothstep(0.03, 0.35, up) : 0.0, share = 1.0;
   float penumbra = max(uSunSoft, min(0.75 * fwidth(s.horizon), 0.25)) + 0.10 * sea; // (on open water the net's own steps would show in the shade of a cliff)
@@ -39,30 +46,34 @@ void main() {
 
   vec2 r = patches(at);
   vec3 dPx = dFdx(vPos), dPy = dFdy(vPos);
-  float wall = steepened(G, dPx, dPy, smoothstep(0.62, 1.15, steep));
+  float wall = steepened(G, dPx, dPy, steep); N = G;
   if (sea < 0.996) {
-    vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(uVeil, vGround * (7.0 / 1024.0), px * (7.0 / 1024.0), py * (7.0 / 1024.0), r, 3.0), small = anew(uVeil, vGround.yx * (37.0 / 1024.0), px.yx * (37.0 / 1024.0), py.yx * (37.0 / 1024.0), r, 5.0);
+    vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(vGround, 7.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 37.0, 2.8, flat_, r, 5.0);
+#ifndef ALONE
     if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.30, vDeep / ${WIDE.toFixed(1)} - 0.40 + (land.z - 0.5) * 0.4 + (mid_.z - 0.5) * 0.5 + (small.y - 0.5) * 0.4); if (share < 0.004) discard; }
+#endif
     float shut = 0.0, near = 1.0 - smoothstep(0.04, 0.35, flat_);
     vec3 rock = vec3(0.0), W = G;
     if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, shut);
     // Dry grass that the wind from the sea combs, sand in the hollows, bare pale stone where the turf has torn, above all on slopes and along the edge.
-    vec4 tufts = anew(uVeil, vGround * (173.0 / 1024.0), px * (173.0 / 1024.0), py * (173.0 / 1024.0), r, 9.0), stones = anew(uCrust, vGround * (61.0 / 1024.0), px * (61.0 / 1024.0), py * (61.0 / 1024.0), r, 11.0);
+    // (What is finer than a pixel is not even looked up, and nothing of it on a sheer wall.)
+    vec4 tufts = vec4(0.5), stones = vec4(0.5, 0.5, 0.2, 0.5), blade = vec4(0.5);
+    float close_ = (1.0 - smoothstep(0.02, 0.10, flat_)) * step(wall, 0.98);
+    if (near > 0.0 && wall < 0.98) { tufts = textureGrad(uVeil, vGround * (173.0 / 1024.0), px * (173.0 / 1024.0), py * (173.0 / 1024.0)); stones = textureGrad(uCrust, vGround * (61.0 / 1024.0), px * (61.0 / 1024.0), py * (61.0 / 1024.0)); }
+    if (close_ > 0.0) blade = textureGrad(uVeil, vGround * (607.0 / 1024.0), px * (607.0 / 1024.0), py * (607.0 / 1024.0));
     float bare = smoothstep(0.50, 0.68, land.w * 0.30 + mid_.w * 0.38 + small.w * 0.32 + 0.75 * smoothstep(0.12, 0.42, steep)), grass = smoothstep(0.36, 0.52, land.y * 0.30 + mid_.y * 0.42 + small.z * 0.28) * (1.0 - bare) * smoothstep(9.0, 22.0, up);
     vec3 level = mix(vec3(0.640, 0.560, 0.430), vec3(0.545, 0.490, 0.390), clamp(mid_.z * 1.6 - 0.3, 0.0, 1.0)), stone = mix(MID, PALE, clamp(small.z * 1.5 - 0.25 + 0.4 * (mid_.x - 0.5), 0.0, 1.0)) * (1.0 - 0.35 * stones.z * near);
     // (Two kinds of it: straw where it is dry, a dull green where water stays longer.)
     vec3 blades = mix(vec3(0.520, 0.440, 0.275), vec3(0.275, 0.268, 0.158), smoothstep(0.40, 0.62, land.x * 0.4 + mid_.x * 0.4 + small.x * 0.2 + 0.12 * clamp(-dot(s.slope, vec2(0.0, 1.0)) * 4.0, -1.0, 1.0)));
     // (Single tufts and blades, as far as one can tell them apart.)
-    float close_ = 1.0 - smoothstep(0.02, 0.10, flat_);
-    vec4 blade = textureGrad(uVeil, vGround * (607.0 / 1024.0), px * (607.0 / 1024.0), py * (607.0 / 1024.0));
     blades *= 1.0 + close_ * (blade.z - 0.5) * 1.1; level *= 1.0 + close_ * (blade.y - 0.5) * 0.4;
-    float comb = textureLod(uVeil, vGround * (3.0 / 1024.0) + vec2(0.006, -0.022) * uTime, 2.0).y * 0.6 + textureLod(uVeil, vGround.yx * (13.0 / 1024.0) + vec2(-0.045, 0.02) * uTime, 2.0).z * 0.4;
+    float comb = textureLod(uVeil, vGround * (5.0 / 1024.0) + 0.05 * mid_.xz + vec2(0.010, -0.034) * uTime, 2.0).y;
     blades *= 0.72 + 0.35 * tufts.z * near + 0.21 * (1.0 - near) + 0.40 * smoothstep(0.42, 0.66, comb);
     level = mix(mix(level, stone, bare), blades, grass * (0.80 + 0.20 * near * (2.0 * tufts.y - 1.0)));
     float under = 0.0;
     if (wall < 0.98 && up > 6.0) {
-      float painted = smoothstep(90.0, 210.0, dist); // (close by stand real ones, see scatter/)
-      vec3 tuft = painted * grown(at, 2.4, 0.9 * (0.25 + 0.75 * grass) * (1.0 - 0.8 * bare), 0.58, flat_, 471u), bush = painted * grown(at + 3.0, 9.5, clamp(2.2 * (mid_.y * 0.40 + small.w * 0.40 + land.y * 0.20) - 0.98 + 0.18 * bare, 0.0, 0.55), 1.7, flat_, 472u), block = grown(at + 1.0, 5.2, 0.55 * smoothstep(0.16, 0.40, steep) + 0.05 * bare, 0.95, flat_, 473u);
+      float painted = smoothstep(90.0, 210.0, dist), on_ = step(0.002, painted); // (close by stand real ones, see scatter/)
+      vec3 tuft = painted * grown(at, 2.4, on_ * 0.9 * (0.25 + 0.75 * grass) * (1.0 - 0.8 * bare), 0.58, flat_, 471u), bush = painted * grown(at + 3.0, 9.5, on_ * clamp(2.2 * (mid_.y * 0.66 + land.y * 0.34) - 0.92, 0.0, 0.55), 1.7, flat_, 472u), block = grown(at + 1.0, 5.2, 0.55 * smoothstep(0.16, 0.40, steep) + 0.05 * bare, 0.95, flat_, 473u);
       level = mix(level, mix(vec3(0.420, 0.375, 0.215), vec3(0.265, 0.270, 0.150), tuft.z), tuft.x * 0.85);
       level = mix(level, stone * (0.75 + 0.5 * block.z), block.x);
       level = mix(level, mix(vec3(0.125, 0.140, 0.070), vec3(0.200, 0.190, 0.105), bush.z), bush.x);
@@ -93,16 +104,15 @@ void main() {
     vec3 open = max(uSky0 + uSkyY, 0.0);
     // Deep it is dark blue, over the shelf before the cliffs green, and where a wave lifts the light through it brighter.
     // (How far out from the cliffs: their every bend counts near them only. This is asked for each point of the whole sea.)
-    float out_ = vDeep - 4800.0, shelf = 0.0, lift = clamp(0.5 + 2.2 * (w1.x + w2.x), 0.0, 1.0);
+    float out_ = known ? s.told.x : seawardAt(at), shelf = 0.0, lift = clamp(0.5 + 2.2 * (w1.x + w2.x), 0.0, 1.0);
     if (out_ < 1900.0) {
-      out_ += 700.0 * noise(at / 2600.0, 441u) + 210.0 * noise(at / 640.0, 442u) + 34.0 * noise(at / 130.0, 443u);
       shelf = 1.0 - smoothstep(40.0, 900.0, out_ + 540.0 * (textureLod(uVeil, vGround / 1024.0 + uTime * 0.0004, 3.0).y - 0.5));
     }
     vec3 body = mix(vec3(0.010, 0.040, 0.062), vec3(0.038, 0.105, 0.108), 0.15 + 0.75 * shelf * (0.7 + 0.6 * lift)) * (uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55);
     colour = mix(colour, mix(body, seen, f), sea);
     // Surf: lines that come in one after the other, break, and leave a net of foam. The same round a stack.
     float near_ = out_ - ${FALL.toFixed(1)}; vec2 rock_ = vec2(1000.0, 0.0);
-    if (out_ > 1500.0) { rock_ = stackAt(at); near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
+    if (known && s.told.y < 900.0) { rock_.x = s.told.y; near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
     // White horses where the wind blows free: short crests that lie across it, frayed, here and there a few together.
     vec4 gusts = textureGrad(uVeil, vGround / 1024.0 + uTime * 0.0011, px / 1024.0, py / 1024.0);
     const mat2 ACROSS = mat2(18.0, 13.0, -6.0, 39.0) / 1024.0; // (their long side, and the way they run)

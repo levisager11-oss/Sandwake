@@ -3,18 +3,22 @@
 import { noise, rand2 } from "../../world/noise";
 
 /** What things are made of. The shader knows them by these numbers. */
-export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15, BOARD = 16, CRUST = 17;
-/** For the iron works: the paved top of a table, what glows by itself, what goes round a level axle, what goes up and down with a beat, and lava. */
-export const PAVED = 18, HOT = 19, WHEEL = 20, BEAT = 21, LAVA = 22;
+export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15, BOARD = 16, CRUST = 17, PALE = 18;
+/** For the iron works: the flags on top of a table, what glows by itself, what goes round a level axle, what goes up and down with a beat, and lava. */
+export const FLAGS = 19, HOT = 20, WHEEL = 21, BEAT = 22, LAVA = 23;
 /** What lies there as lava does (instead of a dye): an old flow, a young one, slag, ore, coal. */
 export const OLD = 0, YOUNG = 1, SLAG = 2, ORE = 3, COAL = 4;
 /** What burns (instead of a dye): the fire in a hearth, iron that runs or slag, and light behind a slit. */
 export const FIRE = 0, RUNNING = 1, STEADY = 2;
 /** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
- * boards, reed, sheets of iron, and boards black with tar. */
-export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13;
+ * boards, reed, sheets of iron, and boards black with tar; and for those in the coast slates, slabs of stone, and the marks of a table on such. */
+export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13, SLATE = 14, PAVED = 15, TABLE_STONE = 16;
+/** Iron can be brass that somebody polishes, or copper that has gone green (instead of a dye); a lamp can be the great one of cut glass. */
+export const BRASS = 2, COPPER = 6, LENS = 1;
 /** Rock that nobody has cut (instead of a dye): dark with varnish like the cliff. */
 export const RAW = 1;
+/** Great blocks of a paler, greyer stone (instead of a dye): what they are cut from by the sea. */
+export const GRANITE = 1;
 /** Dyes of cloth and paint. */
 export const LINEN = 0, INDIGO = 1, OCHRE = 2, MADDER = 3, NIGHT = 4, ROSE = 5, SAGE = 6, BROWN = 7, BARE = 8;
 
@@ -55,6 +59,10 @@ export class Kit {
   points = 0;
   /** Corners of what is always drawn, filled from the front, and of small things, filled from the back. */
   big = 0; small = 0;
+  /** So many of the big ones are enough from very far away (0: all of them). */
+  core = 0;
+  /** So many of them, the first ones, are only there from very far away: rock that others draw better close by. */
+  under = 0;
   /** Small things are left out from afar; but not those that stand on the table (from here on, out of the wall):
    * they are close to whoever has landed. */
   tiny = false; table = 1e9;
@@ -87,7 +95,7 @@ export class Kit {
   constructor(readonly seed: number) {}
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
+    this.points = this.big = this.small = this.core = this.under = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
     this.hearths.length = this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.flames.length = this.sparks.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */

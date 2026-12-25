@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { FEATS, type FeatId } from "../src/run/feats";
+import { FEATS } from "../src/run/feats";
 import { FEAT_TEXTS } from "../src/ui/feat-texts";
 import pack from "../package.json";
 import toki from "../toki.json";
 
 describe("what Toki is told", () => {
-  /** Feats the game has already and Toki hears of when what they are for goes live: the Fulmar comes with the coast. */
-  const LATER: readonly FeatId[] = ["fulmar"];
   it("has every feat of the game, in the same words", () => {
-    expect(toki.achievements).toEqual(FEATS.filter((id) => !LATER.includes(id)).map((id) => { const { icon, en, de } = FEAT_TEXTS[id]; return { id, name: en[0], name_de: de[0], description: en[1] + ".", description_de: de[1] + ".", icon }; }));
+    expect(toki.achievements).toEqual(FEATS.map((id) => { const { icon, en, de } = FEAT_TEXTS[id]; return { id, name: en[0], name_de: de[0], description: en[1] + ".", description_de: de[1] + ".", icon }; }));
     for (const a of toki.achievements) for (const k of ["description", "description_de"] as const) expect(a[k].length).toBeLessThanOrEqual(120);
   });
   it("has the three lists the game sends points to, today's for one day", () => {

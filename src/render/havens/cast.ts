@@ -15,7 +15,7 @@ export interface Cast {
   /** The mountains round a haven, for the light only. */
   mountains(s: Site): Generator<void, BufferGeometry>;
   /** Draws the haven and whoever lives there as the light sees them now. */
-  draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, living: readonly Mesh[], corners: number, s: Site, light: Vector3, at: { x: number; z: number }): void;
+  draw(renderer: WebGLRenderer, solid: BufferGeometry, rocks: BufferGeometry, living: readonly Mesh[], corners: { start: number; count: number }, s: Site, light: Vector3, at: { x: number; z: number }): void;
   /** Follows the scene's zero point. */
   follow(s: Site | null, at: { x: number; z: number }): void;
   /** How much of the shadows is seen, 0 to 1. */
@@ -32,6 +32,17 @@ export function duneShade(x: number, z: number, L: Vector3): number {
   let top = -1e4;
   for (let d = 70, n = 0; n < 16; n++, d *= 1.27) top = Math.max(top, height(x + L.x / flat * d, z + L.z / flat * d) - d * Math.max(rise, 0));
   return top;
+}
+
+/** The rock on which a lighthouse stands, built coarsely round the middle of its village: it shades what hangs down its other side. */
+function* rockUnder(s: Site): Generator<void, BufferGeometry> {
+  const N = 36, rows = [0, 40, 70, 90, 100, 110, 120, 132, 146, 164, 190, 230], at = new Float32Array(rows.length * (N + 1) * 3), index: number[] = []; let n = 0;
+  for (const [j, r] of rows.entries()) for (let i = 0; i <= N; i++) {
+    const a = i / N * Math.PI * 2, x = Math.sin(a) * r, z = Math.cos(a) * r, [wx, wz] = s.world(x, z); at[n++] = wx - s.x; at[n++] = s.y + s.sand(x, z); at[n++] = wz - s.z;
+    if (i < N && j) { const o = j * (N + 1) + i; index.push(o - N - 1, o, o + 1, o - N - 1, o + 1, o - N); }
+    if (i % 12 === 11) yield;
+  }
+  const g = new BufferGeometry(); g.setAttribute("aAt", new BufferAttribute(at, 3)); g.setIndex(new BufferAttribute(new Uint16Array(index), 1)); return g;
 }
 
 export function createCast(solidCaster: ShaderMaterial, crowdCaster: ShaderMaterial, eye: IUniform): Cast {
@@ -64,6 +75,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
   const cast: Cast = {
     uniforms, get of() { return of; },
     *mountains(s) {
+      if (s.light) return yield* rockUnder(s);
       const rocks = (s.haven.rock?.rocks ?? []).filter((k) => Math.hypot(k.x - s.x, k.z - s.z) < 900).sort((a, b) => b.r - a.r).slice(0, BODIES);
       const at = new Float32Array(rocks.length * (ROUND + 1) * (UP + 2) * 3), index: number[] = [];
       let n = 0;
@@ -97,7 +109,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       of = s;
       cast.follow(s, at);
       uFrom.value = [s.x - at.x, 0, s.z - at.z];
-      solid.setDrawRange(0, corners);
+      solid.setDrawRange(corners.start, corners.count);
       things.geometry = solid; bodies.geometry = rocks; crowds.forEach((c, i) => { c.visible = i < living.length; if (c.visible) c.geometry = living[i].geometry; });
       // Ropes turn towards whoever looks, and here that is the light.
       keptEye.copy(eye.value as Vector3);
