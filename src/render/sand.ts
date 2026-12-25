@@ -29,13 +29,16 @@ in vec3 aBlock;
 // A point of the net. The two points on both sides of a crest move onto it, so that it is a clean
 // line whichever way it runs, and not a row of teeth. The same at the rim and the foot of a wall: or it would have
 // another shape in each ring, and move while one comes nearer.
-vec3 place(int ring, ivec2 cell, vec2 at, float wide, out vec2 lay) {
-  ivec3 k = ivec3((cell * FINE) & (POINTS - 1), ring);
+// (Which of them it is, is counted in data points, of which each cell has two along each side.)
+vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
+  ivec3 k = ivec3(which & (POINTS - 1), ring);
   vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
+  if (shape.w < -4000.0) { lay = vec2(0.0); return vec3(at.x, shape.x + shape.y, at.y); }
   if (shape.w < 0.0) {
-    float c = -shape.w - 1.0, far = floor(c * 0.5), go = (far / 511.5 - 1.0) * wide;
+    float c = -shape.w - 1.0, far = floor(c * 0.0625), a = (c - 16.0 * far) * 0.19634954084936207;
+    vec2 go = vec2(cos(a), sin(a)) * (far / 63.5 - 1.0) * wide;
     lay = vec2(0.0);
-    return vec3(at.x, shape.x + shape.y + shape.z, at.y) + (c > 2.0 * far ? vec3(0, 0, go) : vec3(go, 0, 0));
+    return vec3(at.x + go.x, shape.x + shape.y + shape.z, at.y + go.y);
   }
   // Two small numbers in one: what lies there, and how far up on its dune.
   lay.y = floor(shape.w / 32.0);
@@ -78,10 +81,7 @@ uniform vec2 uWrap[RINGS];
 uniform int uReady; // the finest ring that holds anything yet
 uniform sampler2D uVeil; uniform vec2 uWind, uTile[14];
 
-void main() {
-  int ring = int(aBlock.z);
-  float wide = uAt[ring].z;
-  ivec2 i = ivec2(position.xz + aBlock.xy);
+ivec2 fitted(ivec2 i, int ring) {
   // The hole in the middle follows the ring inside it, which moves in smaller steps.
   int a = int(uSide) / 4;
   if (ring > uInner) {
@@ -95,17 +95,32 @@ void main() {
     if (i.x == 0 || i.x == end) i.y = off.y < 0 && i.y < 4 ? 0 : off.y > 0 && i.y > end - 4 ? end : i.y;
     if (i.y == 0 || i.y == end) i.x = off.x < 0 && i.x < 4 ? 0 : off.x > 0 && i.x > end - 4 ? end : i.x;
   }
-  ivec2 cell = uStart[ring].xy + i;
+  return i;
+}
+
+void main() {
+  int ring = int(aBlock.z);
+  float wide = uAt[ring].z;
+  ivec2 i = fitted(ivec2(floor(position.xz + aBlock.xy)), ring);
+  ivec2 cell = uStart[ring].xy + i, which = cell * FINE;
   vec2 at = uAt[ring].xy + vec2(i) * wide;
+#ifdef LAND
+  // Where another land is alone each square has a point in its middle as well: cliffs run every way, not only along the diagonal that suits the dunes.
+  bool middle = fract(position.x) > 0.25;
+  if (middle) { ivec2 to = fitted(ivec2(floor(position.xz + aBlock.xy)) + 1, ring); which = uStart[ring].xy * FINE + i + to; at = uAt[ring].xy + vec2(i + to) * 0.5 * wide; }
+#endif
   vec2 off = abs(at - uEye.xz);
   float far = max(max(off.x, off.y), uFloor) / wide;
   float k = clamp((far - uMorph0) / (uMorph1 - uMorph0), 0.0, 1.0);
-  vec3 p = place(ring, cell, at, wide, vLay);
+  vec3 p = place(ring, which, at, wide, vLay);
   if (k > 0.0 && ring < RINGS - 1) {
-    // Towards its edge a ring turns into the coarser one that follows.
-    ivec2 odd = cell & 1;
-    vec2 lay;
-    p = mix(p, place(ring + 1, (cell - odd) / 2, at - vec2(odd) * wide, wide * 2.0, lay), k);
+    // Towards its edge a ring turns into the coarser one that follows: of four squares three shrink to nothing, and the fourth becomes one of those.
+    ivec2 odd = cell & 1, next = cell - odd;
+    vec2 lay, there = uAt[ring].xy + vec2(i - odd) * wide;
+#ifdef LAND
+    if (middle && odd.x + odd.y == 2) { next = cell; there = uAt[ring].xy + vec2(i) * wide; }
+#endif
+    p = mix(p, place(ring + 1, next, there, wide * 2.0, lay), k);
     vLay = mix(vLay, lay, k);
   }
   // It is shaded with what the next finer ring knows, which reaches as far as this one is drawn: what comes into the
@@ -144,12 +159,14 @@ export interface Sand {
 }
 
 /** A square of cells with x and z from 0 to `n`, cut along the diagonal most crests follow. */
-function block(n: number): BufferGeometry {
+function block(n: number, middles = false): BufferGeometry {
   const g = new BufferGeometry(), at: number[] = [], index: number[] = [];
   for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) at.push(x, 0, z);
+  if (middles) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) at.push(x + 0.5, 0, z + 0.5);
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-    const a = z * (n + 1) + x, b = a + n + 1;
-    index.push(a, b, a + 1, a + 1, b, b + 1);
+    const a = z * (n + 1) + x, b = a + n + 1, m = (n + 1) * (n + 1) + z * n + x;
+    if (middles) index.push(a, m, a + 1, a + 1, m, b + 1, b + 1, m, b, b, m, a);
+    else index.push(a, b, a + 1, a + 1, b, b + 1);
   }
   g.setAttribute("position", new Float32BufferAttribute(at, 3));
   g.setIndex(index);
@@ -206,7 +223,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       if (n === side) return;
       side = n;
       const b = block(side / 4);
-      own.shape(b); covers.shape(b);
+      own.shape(b); covers.shape(b, block(side / 4, true));
       uniforms.uSide.value = side;
       uniforms.uMorph1.value = side / 2 - 3;
       uniforms.uMorph0.value = side / 2 * 0.66;

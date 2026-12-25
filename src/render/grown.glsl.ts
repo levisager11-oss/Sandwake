@@ -25,20 +25,23 @@ vec4 anew(sampler2D s, vec2 uv, vec2 dx, vec2 dy, vec2 r, float seed) {
 }
 
 // Bushes, tufts or boulders: in each square of "wide" metres stands one at most, up to "size" metres from its middle to its edge, and in so many of the squares ("many", 0 to 1).
+// ("many" may change from place to place, but only over more than such a square: or a bush would be there in one pixel and gone in the next.)
 // x: how much of the pixel it covers, y: how much its shadow does, z: a die for its colour. Where they get smaller than a pixel only their share is left.
 vec3 grown(vec2 at, float wide, float many, float size, float foot, uint seed) {
+  if (many < 0.004) return vec3(0.0);
+  if (foot > size * 1.3) { float all = many * 1.85 * size * size / (wide * wide); return vec3(all, all * 1.45, 0.5); }
   // (The squares are turned, each kind's another way: rows along the axes would be seen at once.)
   float turn = float(seed) * 2.4; mat2 turned = mat2(cos(turn), -sin(turn), sin(turn), cos(turn));
   at = turned * at;
   vec2 c = floor(at / wide), q = at - c * wide;
   uint n = hash2(int(c.x), int(c.y), seed);
   vec4 d = vec4(n & 255u, n >> 8 & 255u, n >> 16 & 255u, n >> 24) / 255.0;
-  float r = size * (0.5 + 0.5 * d.y), far = smoothstep(0.35, 1.3, foot / size), all = many * 1.85 * size * size / (wide * wide);
+  float r = size * (0.36 + 0.64 * d.y * d.y + 0.12 * d.z), far = smoothstep(0.35, 1.3, foot / size), all = many * 1.85 * size * size / (wide * wide);
   vec2 lies = turned * -uLamp.xz / max(uLamp.y, 0.22) * r * 0.9; lies *= min(1.0, (wide * 0.45) / max(length(lies), 1e-3));
   // (So that nothing of it is cut off by the edge of its square.)
   vec2 low = r * 1.15 + max(vec2(0.0), -lies), high = vec2(wide - r * 1.15) - max(vec2(0.0), lies);
   vec2 v = q - mix(low, max(low, high), d.zw);
-  float soft = max(foot * 0.75, r * 0.12), ragged = r * 0.16 * sin(dot(v / max(length(v), 1e-3), vec2(4.7, -3.9)) + d.y * 40.0), there = step(d.x, many);
+  float soft = max(foot * 0.75, r * 0.12), ragged = r * (0.20 * sin(dot(v / max(length(v), 1e-3), vec2(3.1, -2.3) * (1.0 + d.w)) + d.y * 40.0) + 0.12 * sin(dot(v / max(length(v), 1e-3), vec2(-5.3, 6.1)) + d.x * 30.0)), there = smoothstep(d.x - 0.01, d.x + 0.05, many);
   float on = 1.0 - smoothstep(r - soft, r + soft, length(v) + ragged);
   float along = clamp(dot(v, lies) / max(dot(lies, lies), 1e-3), 0.0, 1.0), dark = 1.0 - smoothstep(r * 0.9 - soft, r * 0.9 + soft, length(v - lies * along));
   return vec3(mix(there * on, all, far), mix(there * dark, all * (1.0 + 0.5 * length(lies) / size), far), fract(d.x * 17.0 + d.y * 5.0));

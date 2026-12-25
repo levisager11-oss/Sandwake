@@ -7,7 +7,7 @@ import { CELLS } from "./clipmap";
 import { GROUND_GLSL } from "./sand.glsl";
 import { SHADED } from "./storm/air.glsl";
 import { BODY_GLSL } from "./figure";
-import { SALT, WATER } from "../world/lands";
+import { SALT, WATER, WIDE } from "../world/lands";
 
 /** Places where something has stirred the water. */
 export const WAKES = 8;
@@ -92,18 +92,20 @@ void main() {
   Spot s = spot(vRing, vRingUv, px, py, V);
   if (vMorph > 0.004 && vRing < RINGS - 1) {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
-    s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
+    s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+  bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
   vec2 q0 = SLANT * vGround, qx = SLANT * px, qy = SLANT * py;
   vec2 at = vGround + uOrigin, r = patches(at);
-  vec4 broad = textureLod(uVeil, at / 1870.0, 1.0), small = anew(uVeil, vGround.yx * (19.0 / 1024.0), px.yx * (19.0 / 1024.0), py.yx * (19.0 / 1024.0), r, 5.0);
+  vec4 broad = textureLod(uVeil, at / 1870.0, 1.0), small = anew(vGround.yx, 19.0, 1.6, foot, r, 5.0);
   small = mix(small, vec4(0.5), 0.85 * smoothstep(0.35, 2.2, foot)); // (from high up its likeness with itself would show)
   float up = vPos.y - LEVEL, share = 1.0 - smoothstep(0.25 + 1.1 * small.y, 0.7 + 2.6 * small.y, up);
   if (share < 0.004) discard;
 
-  float lies = noise(at / 3700.0, 411u) + 0.42 * noise(at / 1150.0, 412u) + 0.12 * noise(at / 230.0, 413u) + (small.y - 0.5) * 0.035 + (broad.y - 0.5) * 0.02;
+  if (!known) s.told = vec2(noise(at / 3700.0, 411u) + 0.42 * noise(at / 1150.0, 412u) + 0.12 * noise(at / 230.0, 413u), noise(at / 410.0, 414u));
+  float lies = s.told.x + (small.y - 0.5) * 0.035 + (broad.y - 0.5) * 0.02;
   float edge = clamp(foot / 3000.0, 0.012, 0.05), water = smoothstep(${WATER.toFixed(2)} - edge, ${WATER.toFixed(2)} + edge, lies);
-  float thin = (1.0 - water) * max(smoothstep(${(WATER - 0.17).toFixed(2)}, ${(WATER - 0.1).toFixed(2)}, lies), smoothstep(0.40, 0.48, noise(at / 410.0, 414u) + (small.z - 0.5) * 0.10));
+  float thin = (1.0 - water) * max(smoothstep(${(WATER - 0.17).toFixed(2)}, ${(WATER - 0.1).toFixed(2)}, lies), smoothstep(0.40, 0.48, s.told.y + (small.z - 0.5) * 0.10));
 
   // Round the last crests of the dunes a rim of wet, salty sand has dried up.
   float rises = smoothstep(0.012, 0.09, up);
@@ -184,8 +186,9 @@ void main() {
     // Looking straight down one sees through it to the pale ground, the flatter the more it is all sky.
     float flat_ = 1.0 - clamp(dot(V, M), 0.0, 1.0), mirror = mix(0.36, 0.985, pow(flat_, 1.35)) * (0.35 + 0.65 * water);
     // In some of the pools something lives that likes salt: rose where it is thick, turquoise where the water is clear and a little deeper. From above one sees it for kilometres.
-    float lives = noise(at / 2300.0, 415u) + 0.30 * noise(at / 520.0, 416u) + 0.05 * (small.w - 0.5), rose = smoothstep(0.17, 0.33, lives), blue = smoothstep(0.17, 0.33, -lives) * smoothstep(0.02, 0.20, lies - ${WATER.toFixed(2)});
-    vec3 bed = mix(mix(vec3(0.46, 0.47, 0.46), mix(vec3(0.600, 0.270, 0.215), vec3(0.640, 0.430, 0.360), clamp(0.5 + 2.2 * noise(at / vec2(190.0, 330.0), 417u) + 0.8 * (small.y - 0.5), 0.0, 1.0)), rose * 0.90), mix(vec3(0.170, 0.440, 0.430), vec3(0.330, 0.540, 0.510), clamp(0.5 + 2.2 * noise(at / vec2(270.0, 170.0), 418u) + 0.8 * (small.z - 0.5), 0.0, 1.0)), blue * 0.88);
+    vec4 pools = textureLod(uVeil, at / 13700.0, 1.0), streaks = textureLod(uVeil, at / vec2(1900.0, 3100.0), 1.0);
+    float lives = (pools.y - 0.5) * 1.5 + 0.35 * (streaks.z - 0.5), rose = smoothstep(0.17, 0.33, lives), blue = smoothstep(0.17, 0.33, -lives) * smoothstep(0.02, 0.20, lies - ${WATER.toFixed(2)});
+    vec3 bed = mix(mix(vec3(0.46, 0.47, 0.46), mix(vec3(0.600, 0.270, 0.215), vec3(0.640, 0.430, 0.360), clamp(streaks.y * 1.8 - 0.4 + 0.8 * (small.y - 0.5), 0.0, 1.0)), rose * 0.90), mix(vec3(0.170, 0.440, 0.430), vec3(0.330, 0.540, 0.510), clamp(streaks.w * 1.8 - 0.4 + 0.8 * (small.z - 0.5), 0.0, 1.0)), blue * 0.88);
     mirror *= 1.0 - 0.16 * max(rose, blue) * (1.0 - flat_);
     vec3 below = mix(mix(bed, ground, 0.35 * (1.0 - water)), vec3(0.11, 0.095, 0.08), hole) * (uSunLight * sunny * max(uLamp.y, 0.0) * 0.72 + open * 0.42);
     colour = mix(colour, mix(below, seen, mirror), wet);

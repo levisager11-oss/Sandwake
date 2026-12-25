@@ -124,10 +124,10 @@ function black(x: number, z: number): number {
   const i = Math.floor(x / CONES), j = Math.floor(z / CONES), n = hash2(i, j, 426), reach = (n & 15) < 9 ? 260 + (n >>> 4 & 255) * 1.1 : 0, free = CONES / 2 - reach - 60;
   const off = reach ? Math.hypot(x - (i + 0.5) * CONES - ((n >>> 12 & 1023) / 511.5 - 1) * free, z - (j + 0.5) * CONES - ((n >>> 22 & 1023) / 511.5 - 1) * free) : 1e4;
   const vx = x - VOLCANO.x, vz = z - VOLCANO.z, r = Math.hypot(vx, vz), dry = Math.max(reach ? smooth(reach * 1.06, reach * 0.94, off) : 0, smooth(2600, 1500, r));
-  const one = noise(x / 900, z / 720, 423), two = noise(x / 330, z / 400, 424), bumps = noise(x / 46, z / 46, 425), summit = smooth(2600, 1500, r);
+  const one = noise(x / 900, z / 720, 423), two = noise(x / 330, z / 400, 424), late = noise(x / 560, z / 660, 467), bumps = noise(x / 46, z / 46, 425), summit = smooth(2600, 1500, r);
   let flat = 0;
   if (summit < 1) {
-    const frayed = noise(x / 62, z / 62, 465), big = smooth(0, 0.024, one + 0.035 * frayed - dry), low = smooth(0, 0.032, two + 0.055 * frayed - dry), ridge = 1 - Math.min(1, 3.2 * Math.abs(noise(x / 105, z / 88, 466)));
+    const frayed = noise(x / 165, z / 150, 465), big = smooth(0, 0.024, one + 0.030 * frayed - dry), low = smooth(0, 0.030, late + 0.040 * frayed - dry), ridge = 1 - Math.min(1, 2.6 * Math.abs(noise(x / 150, z / 126, 466)));
     flat = 13 * big + 7 * low + (1.2 + 1.4 * Math.max(big, low)) * bumps + 3.4 * Math.max(big, low) * ridge * ridge;
   }
   // (Up on the great volcano they are old and worn round.)
@@ -174,7 +174,7 @@ export function cutAt(x0: number, z0: number, k: 0 | 1): Cut {
   const { size, seed, half, more, rough } = GORGES[k], x = x0 + GORGES[k].x, z = z0 + GORGES[k].z;
   const n = sloped(x / size, z / size, seed), g = Math.sqrt(du * du + dv * dv), s = n < 0 ? -1 : 1;
   cut.off = Math.abs(n) * size / (g + 0.25); cut.real = (g + 0.25) / Math.max(g, 0.05); cut.ax = s * du / Math.max(g, 1e-6); cut.az = s * dv / Math.max(g, 1e-6); cut.side = s;
-  cut.wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1) + rough * (noise(x / 210, z / 210, 447 + k) + 0.4 * noise(x / 78, z / 78, 449 + k));
+  cut.wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1) + rough * (noise(x / 210, z / 210, 447 + k) + 0.35 * noise(x / 118, z / 118, 449 + k));
   return cut;
 }
 /** Halfway up every wall softer rock has worn back to a slope of rubble between two sheer cliffs: where it begins and ends on the way through the wall, and how high that is, all as shares.
@@ -203,7 +203,8 @@ export const riverRuns = (x: number, z: number): boolean => noise(x / 5200, z / 
 export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
 /** What the plateau is like away from the gorges: benches of bare rock one upon the other, each some metres high, and long swells under them (m). */
 function benches(x: number, z: number): number {
-  const t = 4.2 * noise(x / 1700, z / 1700, 455) + 1.9 * noise(x / 520, z / 520, 456) + 0.10 * noise(x / 41, z / 41, 462), f = Math.floor(t);
+  // (Their fronts bend no more sharply than a net can follow whose points lie thirty metres apart: or they would move while one comes nearer.)
+  const t = 3.6 * noise(x / 1900, z / 1900, 455) + 1.3 * noise(x / 780, z / 780, 456) + 0.05 * noise(x / 190, z / 190, 462), f = Math.floor(t);
   return 11 * (f + smooth(0.90, 0.94, t - f)) + 5 * noise(x / 700, z / 700, 457) + 0.9 * noise(x / 60, z / 60, 458);
 }
 function canyon(x: number, z: number): number {

@@ -6,7 +6,7 @@ import { GROWN_GLSL } from "./grown.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, WIDE } from "../world/lands";
 
-export const CANYON_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
+export const CANYON_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
 in float vDeep;
 uniform vec2 uOrigin;
 ${GROWN_GLSL}${CLIFF_GLSL}
@@ -22,19 +22,22 @@ void main() {
   Spot s = spot(vRing, vRingUv, px, py, V);
   if (vMorph > 0.004 && vRing < RINGS - 1) {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
-    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
+    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+  bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
   vec2 r = patches(at);
-  vec4 land = textureLod(uVeil, at / 6100.0, 1.0), mid_ = anew(uVeil, vGround * (5.0 / 1024.0), px * (5.0 / 1024.0), py * (5.0 / 1024.0), r, 3.0), small = anew(uVeil, vGround.yx * (29.0 / 1024.0), px.yx * (29.0 / 1024.0), py.yx * (29.0 / 1024.0), r, 5.0);
+  vec4 land = textureLod(uVeil, at / 6100.0, 1.0), mid_ = anew(vGround, 5.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 29.0, 2.8, flat_, r, 5.0);
   float share = 1.0, steep = length(s.slope);
   if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (land.z - 0.5) * 0.4 + (mid_.z - 0.5) * 0.4 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, steep)); if (share < 0.004) discard; }
 
-  vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G, dPx = dFdx(vPos), dPy = dFdy(vPos), rock = vec3(0.0), W = G;
-  float wall = steepened(G, dPx, dPy, smoothstep(0.75, 1.35, steep)), crack = 0.0, near = 1.0 - smoothstep(0.05, 0.40, flat_);
+  vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G, dPx = dFdx(vPos), dPy = dFdy(vPos), rock = vec3(0.0), W;
+  float wall = steepened(G, dPx, dPy, steep), crack = 0.0, near = 1.0 - smoothstep(0.05, 0.40, flat_);
+  W = N = G;
   if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, crack);
   // On the level: benches of bare rock in fine bands, sand that has blown into the hollows, rubble on the slopes under the cliffs.
   const mat2 BEDS = mat2(8.0, -39.0, 3.0, 104.0) / 1024.0;
-  vec4 beds = anew(uVeil, BEDS * vGround + vec2(0.9, 3.2) * (mid_.zw - 0.5) + vec2(0.3, 1.1) * (small.yz - 0.5), BEDS * px, BEDS * py, r, 13.0), rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)), stones = anew(uCrust, vGround * (71.0 / 1024.0), px * (71.0 / 1024.0), py * (71.0 / 1024.0), r, 11.0);
+  vec4 beds = anew(uVeil, BEDS * vGround + vec2(0.9, 3.2) * (mid_.zw - 0.5) + vec2(0.3, 1.1) * (small.yz - 0.5), BEDS * px, BEDS * py, r, 13.0), rip = vec4(0.5), stones = vec4(0.5, 0.5, 0.2, 0.5);
+  if (near > 0.0) { rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)); stones = anew(uCrust, vGround * (71.0 / 1024.0), px * (71.0 / 1024.0), py * (71.0 / 1024.0), r, 11.0); }
   float slope_ = smoothstep(0.05, 0.22, steep), rubble = smoothstep(0.24, 0.46, steep) * (1.0 - wall), bare = smoothstep(0.44, 0.60, land.y * 0.32 + mid_.z * 0.42 + small.z * 0.26 + 0.55 * slope_);
   float layer = textureLod(uVeil, vec2(at.x * 0.0007 + at.y * 0.0004, (vPos.y + 5.0 * (mid_.y - 0.5)) / 37.0), max(0.0, log2(foot / 37.0 * float(textureSize(uVeil, 0).x)))).y;
   float tone = clamp(0.44 + 0.65 * (beds.z - 0.5) + 2.1 * (layer - 0.5) * (0.45 + 0.55 * slope_) + 0.8 * (land.w - 0.5) + 0.9 * (mid_.x - 0.5), 0.0, 1.0);
@@ -45,10 +48,10 @@ void main() {
   float low = vPos.y - ${FLOOR.toFixed(1)}, under = 0.0;
   if (wall < 0.98) {
     // Sage by the thousand, junipers where the rock holds water, boulders under the cliffs.
-    float dry = smoothstep(1.2, 3.0, low), plenty = clamp(2.0 * (mid_.y * 0.50 + small.y * 0.30 + land.x * 0.20) - 0.42, 0.0, 1.0) * (1.0 - 0.60 * bare) * dry;
+    float dry = smoothstep(1.2, 3.0, low), plenty = clamp(1.9 * (mid_.y * 0.72 + land.x * 0.28) - 0.40, 0.0, 1.0) * dry;
     // (Close by stand real ones, see scatter/: painted ones would look like stains there.)
-    float painted = smoothstep(90.0, 210.0, dist);
-    vec3 sage = painted * grown(at, 4.3, 1.0 * plenty * (1.0 - rubble), 0.95, flat_, 471u), more = painted * grown(at, 3.4, 0.8 * plenty * plenty * (1.0 - rubble), 0.66, flat_, 475u), tree = painted * grown(at + 5.0, 12.0, dry * clamp(2.4 * (mid_.w * 0.45 + land.z * 0.35 + small.z * 0.20) - 0.92 + 0.22 * bare, 0.0, 0.75), 2.25, flat_, 472u), block = grown(at + 1.0, 6.5, 0.75 * rubble + 0.045 * bare, 1.35, flat_, 473u);
+    float painted = smoothstep(90.0, 210.0, dist), on_ = step(0.002, painted);
+    vec3 sage = painted * grown(at, 4.3, on_ * 1.0 * plenty * (1.0 - rubble), 0.95, flat_, 471u), more = painted * grown(at, 3.4, on_ * 0.8 * plenty * plenty * (1.0 - rubble), 0.66, flat_, 475u), tree = painted * grown(at + 5.0, 12.0, on_ * dry * clamp(2.2 * (mid_.w * 0.60 + land.z * 0.40) - 0.80, 0.0, 0.70), 2.25, flat_, 472u), block = grown(at + 1.0, 6.5, 0.75 * rubble + 0.045 * bare, 1.35, flat_, 473u);
     level = mix(level, vec3(0.265, 0.250, 0.170), more.x * 0.85);
     level = mix(level, mix(vec3(0.300, 0.275, 0.190), vec3(0.215, 0.225, 0.150), sage.z), sage.x * 0.9);
     level = mix(level, mix(DEEP, PALE, 0.25 + 0.6 * block.z), block.x);
@@ -62,7 +65,7 @@ void main() {
   // The river, where there is one.
   float river = 0.0;
   if (low < 1.4 && steep < 0.4) {
-    float runs = smoothstep(${(RIVER - 0.05).toFixed(2)}, ${(RIVER + 0.05).toFixed(2)}, noise(at / 5200.0, 439u));
+    float runs = smoothstep(${(RIVER - 0.05).toFixed(2)}, ${(RIVER + 0.05).toFixed(2)}, known ? s.told.x : noise(at / 5200.0, 439u));
     river = runs * (1.0 - smoothstep(0.012, 0.03 + 0.05 * small.y, low));
     // Its banks are dark and wet, and something grows there.
     float bank = runs * (1.0 - smoothstep(0.05, 0.25 + 0.55 * small.z, low));

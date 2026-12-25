@@ -22,10 +22,11 @@ void main() {
   Spot s = spot(vRing, vRingUv, px, py, V);
   if (vMorph > 0.004 && vRing < RINGS - 1) {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
-    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
+    s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+  bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
   vec2 at = vGround + uOrigin, r = patches(at);
-  vec4 broad = textureLod(uVeil, at / 4900.0, 1.0), mid_ = anew(uVeil, vGround * (6.0 / 1024.0), px * (6.0 / 1024.0), py * (6.0 / 1024.0), r, 3.0), small = anew(uVeil, vGround.yx * (31.0 / 1024.0), px.yx * (31.0 / 1024.0), py.yx * (31.0 / 1024.0), r, 5.0);
+  vec4 broad = textureLod(uVeil, at / 4900.0, 1.0), mid_ = anew(vGround, 6.0, 2.6, foot, r, 3.0), small = anew(vGround.yx, 31.0, 2.6, foot, r, 5.0);
 
   // Its edge on the sand: tongues, thick and round, as it came to a stop.
   float share = 1.0;
@@ -36,9 +37,10 @@ void main() {
 
   float steep = length(s.slope), up = length(at - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)}));
   // Two ages. What came last is black, sharp and in places like glass. What lies under it has rusted and weathered, ash and sand have settled in it, and the first things grow.
-  vec2 f = flows(at);
-  float edge = clamp(foot * 0.0022, 0.002, 0.05), young = max(smoothstep(-edge, edge, f.x), 0.92 * smoothstep(-edge * 2.0, edge * 2.0, f.y));
-  float front = max(1.0 - smoothstep(0.0, 0.045, abs(f.x - 0.008)), 1.0 - smoothstep(0.0, 0.07, abs(f.y - 0.012))) * smoothstep(0.25, 0.7, steep);
+  vec2 told = s.told;
+  if (!known) { vec2 f = flows(at); vec3 c = sloped(at / 820.0 + 13.0 / 820.0 * vec2(noise(at / 71.0, 453u), noise(at / 71.0, 454u)), 451u); told = vec2(clamp(max(f.x, 0.70 * f.y), -0.4, 0.4), clamp(c.x * 820.0 / (length(c.yz) + 0.25), -90.0, 90.0)); }
+  float edge = clamp(foot * 0.0022, 0.002, 0.05), young = smoothstep(-edge, edge, told.x);
+  float front = (1.0 - smoothstep(0.0, 0.055, abs(told.x - 0.008))) * smoothstep(0.25, 0.7, steep);
   // Cinder lies on the cones: steep, but neither a front nor (where the rim has been levelled) the cut rock.
   float cinder = smoothstep(0.26, 0.42, steep + (mid_.z - 0.5) * 0.10) * (1.0 - front) * smoothstep(45.0, 95.0, length(at - vec2(${(LOOKOUT.x - 24).toFixed(1)}, ${LOOKOUT.z.toFixed(1)})));
   young *= 1.0 - cinder;
@@ -71,15 +73,13 @@ void main() {
   ground = mix(ground, mix(vec3(0.185, 0.170, 0.155), vec3(0.120, 0.117, 0.116), young), ash * 0.85); g *= 1.0 - 0.75 * ash;
   ground *= clamp(1.0 + tone, 0.4, 2.0) * (1.0 - clamp(deep, 0.0, 0.8));
   // Blocks that have fallen from the fronts, and on the old flows tufts and low bushes.
-  float under = 0.0, painted = smoothstep(60.0, 150.0, dist);
-  { vec3 block = grown(at, 7.5, (0.10 + 0.75 * smoothstep(0.10, 0.0, max(-f.x, 0.0) + step(0.0, f.x)) * (1.0 - young)) * (1.0 - cinder), 1.5, foot, 473u), bush = painted * grown(at + 3.0, 5.5, (1.0 - young) * (1.0 - cinder) * clamp(2.2 * (small.y * 0.5 + mid_.y * 0.5) - 0.90, 0.0, 0.6), 0.95, foot, 471u);
+  float under = 0.0, painted = smoothstep(60.0, 150.0, dist), on_ = step(0.002, painted);
+  { vec3 block = grown(at, 7.5, (0.10 + 0.75 * smoothstep(-0.10, 0.0, told.x) * (1.0 - young)) * (1.0 - cinder), 1.5, foot, 473u), bush = painted * grown(at + 3.0, 5.5, on_ * (1.0 - young) * (1.0 - cinder) * clamp(2.2 * mid_.y - 0.92, 0.0, 0.6), 0.95, foot, 471u);
     ground = mix(ground, vec3(0.045, 0.040, 0.039) * (0.7 + 0.9 * block.z), block.x); ground = mix(ground, mix(vec3(0.135, 0.128, 0.075), vec3(0.190, 0.165, 0.105), bush.z), bush.x);
     under = max(block.y * 0.8 * (1.0 - block.x), bush.y * 0.7 * (1.0 - bush.x)); }
 
   // --- Where it glows.
-  vec2 a = at + 13.0 * vec2(noise(at / 71.0, 453u), noise(at / 71.0, 454u));
-  vec3 n = sloped(a / 820.0, 451u);
-  float far = abs(n.x) * 820.0 / (length(n.yz) + 0.25), hot = smoothstep(0.02, 0.20, noise(at / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, up)));
+  float far = abs(told.y), hot = far < 60.0 ? smoothstep(0.02, 0.20, noise(at / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, up))) : 0.0;
   float lake = 1.0 - smoothstep(${(VOLCANO.rim * 0.30).toFixed(1)}, ${(VOLCANO.rim * 0.37).toFixed(1)}, up + (small.z - 0.5) * 60.0);
   // The walls of the crater stand in the light of the lake.
   float pit = 1.0 - smoothstep(${(VOLCANO.rim * 0.36).toFixed(1)}, ${(VOLCANO.rim * 1.02).toFixed(1)}, up); pit *= pit;
@@ -88,8 +88,8 @@ void main() {
     // Seen from far off a crack is thinner than a pixel: then it is wider and dimmer, and never flickers.
     float wide = max(${(RIFT * 0.85).toFixed(2)}, foot * 0.8), thin = ${(RIFT * 0.85).toFixed(2)} / wide, in_ = exp(-pow(far / wide, 2.0) * 1.6) * thin * hot, fine = 1.0 - smoothstep(0.15, 1.6, foot);
     // In some places it runs open, in others a black crust has closed over it. The crust floats along in plates, and shows the glow between them and at the edges, where it tears.
-    vec2 runs = vec2(-n.z, n.y) / max(length(n.yz), 1e-3) * uTime * 0.55;
-    float open_ = smoothstep(-0.22, 0.30, noise(at / 175.0, 467u)), rim = exp(-pow((far - ${(RIFT * 0.62).toFixed(2)}) / 0.75, 2.0));
+    vec2 runs = vec2(0.42, 0.36) * uTime;
+    float open_ = smoothstep(-0.22, 0.30, noise(at / 175.0, 468u)), rim = exp(-pow((far - ${(RIFT * 0.62).toFixed(2)}) / 0.75, 2.0));
     vec4 skin = pattern(uCrust, vGround - runs, px, py, 97.0), plates = pattern(uCrust, q0 + vec2(uTime * 0.9, -uTime * 0.6), qx, qy, 3.0);
     float seams = smoothstep(0.30, 0.85, skin.z), torn = mix(0.20 + 0.42 * open_, open_ * (0.22 + 0.55 * small.z) + 1.15 * seams * (0.45 + 0.55 * open_) + 0.75 * rim * (0.35 + 0.65 * open_), fine);
     // Hairline cracks all round it, thinner and darker the farther they reach.
