@@ -83,6 +83,20 @@ export const WATER = -0.14;
 
 /** The great volcano: its middle, how far it reaches, how high it is, and the width of its crater (m). */
 export const VOLCANO = { x: 80500, z: 3000, reach: 9500, high: 780, rim: 420 } as const;
+/** The nearest crack: how far off its middle is (m), and how much it glows, 0 (cold, or none) to 1. The graphics card asks the same (render/black.glsl.ts). */
+export interface Crack { far: number; hot: number }
+const crack: Crack = { far: 1e3, hot: 0 };
+/** Half the width of a crack at its rim (m). */
+export const RIFT = 3.4;
+/** The answer is overwritten by the next question. */
+export function crackAt(x: number, z: number): Crack {
+  // They run in long bends, and jagged.
+  const a = x + 13 * noise(x / 71, z / 71, 453), b = z + 13 * noise(x / 71, z / 71, 454), n = Math.abs(sloped(a / 820, b / 820, 451));
+  crack.far = n * 820 / (Math.hypot(du, dv) + 0.25);
+  const near = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
+  crack.hot = smooth(0.02, 0.20, noise(x / 2700, z / 2700, 452) + 0.30 * smooth(7500, 2800, near));
+  return crack;
+}
 /** Side of the squares with one cinder cone at most (m). */
 const CONES = 3000;
 function black(x: number, z: number): number {
@@ -103,6 +117,9 @@ function black(x: number, z: number): number {
     const edge = VOLCANO.rim * (1 + 0.16 * noise(vx / 300, vz / 300, 428));
     h += rise * gully - 210 * (1 - smooth(edge * 0.35, edge, r));
   }
+  // Where it still glows the crust has parted, its rims a little raised.
+  const c = crackAt(x, z);
+  if (c.hot > 0 && c.far < RIFT * 4) h += c.hot * (0.7 * smooth(RIFT * 4, RIFT * 1.3, c.far) - 3.4 * smooth(RIFT * 1.15, RIFT * 0.6, c.far));
   return h;
 }
 /** A cone on the ground `h`, with a hollow in its top: `r` from its middle, `reach` wide, `top` high, `hole` the width of the hollow. */

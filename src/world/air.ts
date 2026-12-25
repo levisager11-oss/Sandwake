@@ -2,7 +2,8 @@
 // behind the crests. Over hot ground it rises in columns you can circle in.
 import type { Vec3 } from "../core/types";
 import { height, WIND, WIND_SPEED } from "./dunes";
-import { atHome } from "./lands";
+import { ventLift } from "./embers";
+import { atHome, landAt } from "./lands";
 import { noise, rand2 } from "./noise";
 
 /** A column of rising warm air. `up` is how fast the air climbs in its middle (m/s). */
@@ -77,6 +78,8 @@ export function windAt(x: number, y: number, z: number, t: number, out: Vec3): V
     const sink = d > 0.8 ? -1.1 * Math.sin(Math.PI * Math.min(1, (d - 0.8) / 0.9)) : 0;
     up += (ring + sink) * tall;
   }
+
+  if (landAt(x, z).land === "black") up += ventLift(x, above, z, t);
 
   // Small gusts, rougher near the sand.
   const rough = 0.35 + 0.9 * Math.exp(-above / 40);

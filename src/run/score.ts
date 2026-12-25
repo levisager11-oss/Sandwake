@@ -19,8 +19,8 @@ export interface Score {
 }
 export const newScore = (): Score => ({ points: 0, times: 1, low: 0, rock: 0, storm: 0, calm: 0, best: 1, lowFor: 0, rockFor: 0, stormFor: 0 });
 
-/** `nearer`: metres won towards the goal in this step. `rock`: metres to the nearest rock. `ahead`: metres before the storm. `glass`: over a mirror, where nothing tells how low one is, flying low counts more. */
-export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: number, dt: number, quick = 1, glass = 0): void {
+/** `nearer`: metres won towards the goal in this step. `rock`: metres to the nearest rock. `ahead`: metres before the storm. `glass`: over a mirror, where nothing tells how low one is, flying low counts more. `glow`: low over glowing cracks every metre counts double. */
+export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: number, dt: number, quick = 1, glass = 0, glow = 0): void {
   // Over the ground: with the storm in the back the air alone would seem slow.
   const over = Math.hypot(f.vx, f.vz), fast = smooth(24, 42, over) * (f.onSand || f.crashed ? 0 : 1), way = over * dt;
   // What is close is measured from the wingtips, not from the middle.
@@ -31,7 +31,7 @@ export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: 
   if (s.low > 0.3) s.lowFor += way;
   if (s.rock > 0.3) s.rockFor += way;
   if (s.storm > 0.3) s.stormFor += way;
-  const dare = Math.min(1.6, s.low * (0.7 + 0.5 * glass) + s.rock + s.storm);
+  const dare = Math.min(1.6, s.low * (0.7 + 0.5 * glass) + s.rock + s.storm + 0.6 * glow * fast);
   // The higher it is, the harder it grows.
   if (dare > 0.15) { s.calm = 0; s.times = Math.min(MOST, s.times + dare * 0.2 * quick * (1.15 - s.times / MOST) * dt); }
   else {
@@ -40,7 +40,7 @@ export function count(s: Score, f: Flight, rock: number, ahead: number, nearer: 
     if (s.calm > 5) s.times = Math.max(1, s.times - 0.11 * dt);
   }
   s.best = Math.max(s.best, s.times);
-  if (nearer > 0) s.points += nearer * 0.1 * s.times;
+  if (nearer > 0) s.points += nearer * 0.1 * s.times * (1 + glow);
 }
 /** Touching rock or sand hard takes most of it away. */
 export function spoil(s: Score): void { s.times = 1 + (s.times - 1) * 0.25; }

@@ -224,3 +224,16 @@ changed with a word.
 - **The map draws rims, cliffs, cones and the salt's shore as what they are**: edges with a way down, just like crests, with strokes down their fall, over a thin wash of colour.
 - The measurement in the test build now measures the lands. What it was made for, the phone that slowed down, has been solved since 1.0.
 
+## 1.1, part 2: the salt (25 December 2026)
+
+- **The mirror shows the real sky.** Water and sky ask the same functions (`heaven.glsl.ts`), so clouds, sun, both moons and every star are where they are above. The storm's wall is worked out once more, roughly; the last dunes are
+  looked for along the ray in the ground's own height map; rocks, havens and wrecks are drawn upside down into one small picture (768 × 320), one's own aircraft into another (384 × 384) that takes the place of its soft shadow.
+- **There is no horizon because the air is the same above and below:** far ground fades into the colour the sky has at the same angle, not into the one below the horizon.
+- **How high one is, one sees by the mirror image that comes up to meet one.** The display shows a dash, the needle in the cockpit wanders. For that the camera goes lower and farther back when one skims.
+- **Skimming:** the air under the wings carries from farther up and takes away more of the drag (about a quarter farther in a glide), and flying low counts half as much again.
+- **The crust:** pale and firm, dark and thin along the shores and in dried pools. Whoever sets down on thin crust breaks in with both feet: no beating helps, each foot has to be dug out on foot (3.4 s). After that it holds until one has flown.
+  Water holds everywhere, or two thirds of the land could not be landed on.
+- **Rocks** stand in it, few and mostly in water. No sand lies against them.
+- **Music:** one piece from ElevenLabs, 862 credits: each phrase is answered by its own mirror image. A land's piece begins some ten seconds after one has come into it; the old one fades first.
+- Patterns in the lands' shaders come back a whole number of times in 1024 m, the step of the scene's zero point. Otherwise they would jump each time it moves.
+

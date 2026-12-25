@@ -1,6 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
-import { FLOOR, LANDS, SALT, SEA, VOLCANO, WIDE, type Land } from "../world/lands";
+import { FLOOR, LANDS, RIFT, SALT, SEA, VOLCANO, WIDE, type Land } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
 export const BORDERS_GLSL = /* glsl */`
@@ -38,6 +38,10 @@ float other(vec2 w) {
     float edge = ${VOLCANO.rim.toFixed(1)} * (1.0 + 0.16 * noise(v / 300.0, 428u));
     h += rise * gully - 210.0 * (1.0 - smoothstep(edge * 0.35, edge, r));
   }
+  vec2 a = w + 13.0 * vec2(noise(w / 71.0, 453u), noise(w / 71.0, 454u));
+  vec3 c = sloped(a / 820.0, 451u);
+  float far = abs(c.x) * 820.0 / (length(c.yz) + 0.25), hot = smoothstep(0.02, 0.20, noise(w / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, r)));
+  if (hot > 0.0 && far < ${(RIFT * 4).toFixed(1)}) h += hot * (0.7 * (1.0 - smoothstep(${(RIFT * 1.3).toFixed(3)}, ${(RIFT * 4).toFixed(3)}, far)) - 3.4 * (1.0 - smoothstep(${(RIFT * 0.6).toFixed(3)}, ${(RIFT * 1.15).toFixed(3)}, far)));
   return h;
 }`,
   canyon: /* glsl */`

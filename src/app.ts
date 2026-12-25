@@ -67,7 +67,7 @@ import { look, sightFor } from "./walk/eyes";
 import { EYES, walk, type Solid } from "./walk/walker";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
-import { BEGINNINGS, floorAt, LANDS, SALT } from "./world/lands";
+import { BEGINNINGS, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
 
 /** The flight moves in steps of this length, however fast the screen is. */
@@ -812,6 +812,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (fell > 1.75) fell = -1;
     }
     if (flying) stage.time = later(stage.time, dt);
+    // Ash in the air: it thickens and thins slowly, as one flies into it.
+    { const want = flying && !f.crashed ? course.run.embers.ash : 0; stage.soot += (want - stage.soot) * (1 - Math.exp(-0.7 * dt)); if (stage.soot < 0.002) stage.soot = 0; }
     if (!stage.still.length) stage.still = [rocks.group, havens.group, places.group];
     ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42);
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
@@ -873,7 +875,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
     around.haven = calm ? null : course.way?.to.temper ?? null;
-    around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); around.flash = storms ? storm.flash : 0;
+    around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {

@@ -115,6 +115,8 @@ export type LandscapeStage = Stage & {
   near(x: number, z: number): Promise<unknown>;
   /** The water of the salt: what stirs it, and where its crust has broken. */
   readonly stirs: Stirs;
+  /** Ash in the air, 0 to 1. */
+  soot: number;
   /** What stands still and is seen in it as well. */
   still: readonly Object3D[];
   /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
@@ -298,6 +300,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       // old one shows saw teeth along the crests.)
       const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
+      lighting.soot = stage.soot;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);
       heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1, probe.dome); // (by then the new light is there)
@@ -353,7 +356,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    near: (x, z) => sand.covers.near(x, z), stirs, still: [],
+    near: (x, z) => sand.covers.near(x, z), stirs, soot: 0, still: [],
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);

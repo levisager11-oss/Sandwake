@@ -96,6 +96,6 @@ vec3 heavenly(vec3 d, float px, float disc0) {
   colour += uSunLight * low * (disc0 * disc * (0.45 + 0.55 * rim) * 26.0 + 0.55 * exp(-off * 26.0) + 1.7 * exp(-off * 110.0));
   vec4 clouds = domed(d);
   colour = colour * clouds.a + clouds.rgb;
-  return colour * uStormSky;
+  return (uSoot.w > 0.0 ? mix(colour, airLight(d), 0.74 * uSoot.w) : colour) * uStormSky;
 }
 `;

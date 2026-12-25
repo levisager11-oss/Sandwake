@@ -44,6 +44,8 @@ export interface Flight {
   dropped: number;
   /** Rising or sinking of the air it is in (m/s). */
   lift: number;
+  /** What weighs on the wings besides itself: 1 is nothing. */
+  burden: number;
   /** How much farther up than over sand the air under the wings still carries it (1: no farther). */
   cushion: number;
   onSand: boolean;
@@ -65,7 +67,7 @@ export function createFlight(spec: Spec, at: Start): Flight {
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
     power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, alights: 0, sore: -9,
     speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, dropped: 0, lift: 0,
-    onSand: false, rest: 0, cushion: 1, crashed: false, events: [],
+    onSand: false, rest: 0, cushion: 1, burden: 1, crashed: false, events: [],
   };
 }
 
@@ -124,7 +126,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   // --- Turning the aircraft ----------------------------------------------------------------
   // Little air over the wings means little to turn it with.
   const grip = clamp(V / 30, 0.3, 1.2);
-  const heavy = 1 / tune.weight;
+  const heavy = 1 / (tune.weight * f.burden);
   let bank = f.onSand ? 0 : x * Math.min(1.35, s.maxBank * (0.85 + 0.15 * tune.turning)) * (1 - 0.35 * f.fold);
   // (Not where the helping hand holds it, nor on the cushion of air over the sand.)
   const snap = s.snap * (1 - near) * (1 - f.held); f.held = 0;
@@ -177,19 +179,19 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   // --- Forces ------------------------------------------------------------------------------
   // What the wings must do: bend the path towards the nose and carry the weight.
   const along = fx * dx + fy * dy + fz * dz;
-  const k = V / (s.follow * Math.sqrt(tune.weight));
+  const k = V / (s.follow * Math.sqrt(tune.weight * f.burden));
   const carryUp = G * (1 - f.fold);
   let lx = (fx - along * dx) * k - carryUp * dy * dx, ly = (fy - along * dy) * k + carryUp * (1 - dy * dy), lz = (fz - along * dz) * k - carryUp * dy * dz;
   const need = Math.hypot(lx, ly, lz);
-  const can = Math.min(s.maxLoad * G * (f.seized ? 0.75 : 1) * (1 - 0.55 * f.fold), G * V * V * area / (s.stall * s.stall)) * (1 + 0.15 * near);
+  const can = Math.min(s.maxLoad * G * (f.seized ? 0.75 : 1) * (1 - 0.55 * f.fold), G * V * V * area / (s.stall * s.stall)) * (1 + 0.15 * near) / f.burden;
   const share = need > can ? can / need : 1;
   lx *= share; ly *= share; lz *= share;
   const L = need * share;
   f.load = ease(f.load, L / G * (ly >= -0.5 * L ? 1 : -1), 25, dt);
 
   const body = (s.drag * V * V + s.dragFast * V * V * V) * (1 - (1 - s.foldDrag) * f.fold) * (1 - (0.2 + 0.42 * bears) * near);
-  const drag = body + s.dragLift * L * L / Math.max(V * V, 150) * (1 - (0.55 + 0.2 * bears) * near) + f.stalled * 1.5;
-  let fxs = lx - dx * drag, fys = ly - dy * drag - G, fzs = lz - dz * drag;
+  const drag = body + s.dragLift * f.burden ** 3 * L * L / Math.max(V * V, 150) * (1 - (0.55 + 0.2 * bears) * near) + f.stalled * 1.5;
+  let fxs = lx - dx * drag, fys = ly - dy * drag - G * (1 + 0.5 * (f.burden - 1)), fzs = lz - dz * drag;
 
   if (f.power > 0) {
     const beat = f.power * stroke(f.phase) * Math.sqrt(tune.power);

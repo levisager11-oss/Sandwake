@@ -11,6 +11,7 @@ import { drifted, islandsNear, nearest, reach, table, type Rock } from "../world
 import { before, buffet, depth, lead, move, PACE, stormWind, type Storm } from "../world/storm";
 import { moundAt, nearestStone } from "../world/places";
 import { BEHIND, FASTER } from "./moor";
+import { newEmbers, overEmbers, type Embers } from "./embers";
 import { crackle, newSalt, overSalt, type Salt } from "./salt";
 import { count, newScore, spoil, type Score } from "./score";
 
@@ -57,8 +58,8 @@ export interface Run {
   tables: Rock[];
   /** Harm taken in the last step, for what is on board. */
   harm: number;
-  /** What the salt flat does to it. */
-  salt: Salt;
+  /** What the salt flat does to it, and the black land. */
+  salt: Salt; embers: Embers;
   /** What broke it in the end was a raider's dart, not the storm. */
   shot: boolean;
 }
@@ -96,7 +97,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(),
+    tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(),
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
@@ -184,13 +185,15 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   if ((f.onSand || salt.bog) && crackle(salt, f, run.world.ground(f.x, f.z), tried, dt)) { f.events.push({ type: "breaks" }); run.hull -= 0.03 / tough; run.harm += 0.03; }
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
+  const burns = overEmbers(run.embers, f, dt);
+  if (burns > 0) { run.hull -= burns / tough; run.harm += burns; }
   run.rock = touch.near; run.rockSide = touch.side;
   if (touch.harm > 0) { run.hull -= touch.harm / tough; run.harm += touch.harm; spoil(run.score); }
 
   const left = Math.hypot(goal.x - f.x, goal.z - f.z), nearer = Math.max(0, run.least - left);
   run.left = left; run.least = Math.min(run.least, left);
   // Its own landing place is no daring rock.
-  count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt, run.rules.dare, salt.glass);
+  count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt, run.rules.dare, salt.glass, run.embers.heat);
 
   const home = left < goal.r * 1.05 && Math.abs(f.y - f.spec.stand - goal.top) < 1.2;
   for (let i = first; i < f.events.length; i++) {

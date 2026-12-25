@@ -1,16 +1,19 @@
-// Four pieces and much silence. One belongs to the open desert, one to the storm at one's back, one to the calm after it,
-// and one to the nights and the title.
+// A few pieces and much silence. One belongs to the open desert, one to the storm at one's back, one to the calm after it,
+// one to the nights and the title, and each of the other lands has its own.
 import type { Foot } from "./foot";
 import { bytes } from "./samples";
+import type { Land } from "../world/lands";
 
 /** What the music goes by. */
-export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean; /** Out on foot it is quiet. */ foot?: Foot | null; /** Except after the storm. */ golden?: boolean; /** The sun is down. */ night?: boolean }
-type Name = "calm" | "danger" | "golden" | "night";
+export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean; /** Which land one flies over, if not the dunes. */ land?: Land | null; /** Out on foot it is quiet. */ foot?: Foot | null; /** Except after the storm. */ golden?: boolean; /** The sun is down. */ night?: boolean }
+type Name = "calm" | "danger" | "golden" | "night" | "salt";
+/** The lands that have a piece of their own. */
+const OWN: Partial<Record<Land, Name>> = { salt: "salt" };
 export type Piece = Name | null;
 
 /** Decides what should be heard. No sound in here, so that it can be tried out. */
 export function createConductor() {
-  let piece: Piece = null, close = 0, away = 0, quiet = 30, played = 0, landed = false, welcome = 0, golden = false, idle = 0, aloft = false;
+  let piece: Piece = null, close = 0, away = 0, quiet = 30, played = 0, landed = false, welcome = 0, golden = false, idle = 0, aloft = false, land: Land | null = null, been = 0;
   return {
     get piece() { return piece; },
     /** `over`: the piece that was playing has come to its end. */
@@ -20,7 +23,10 @@ export function createConductor() {
       // On the title the piece of the nights, a few breaths after it has come; it leaves when one sets out.
       if (s.flying !== aloft) { aloft = s.flying; piece = null; quiet = 30; idle = 0; }
       if (!s.flying) { if (piece === null && (idle += dt) > 3) piece = "night"; landed = false; golden = false; return piece; }
-      const open: Piece = s.night ? "night" : "calm";
+      // (Another land is another land once one is well in it, and not for a corner of it that one cuts.)
+      been = (s.land ?? null) === land ? 0 : been + dt;
+      if (been > 4) { land = s.land ?? null; been = 0; if (piece !== "danger" && piece !== "golden") { piece = null; quiet = 7; } }
+      const open: Piece = land && OWN[land] || (s.night ? "night" : "calm");
       if (s.golden && !golden) { quiet = 6; piece = null; }
       golden = !!s.golden;
       if (golden && piece === null && (quiet -= dt) <= 0) piece = "golden";
@@ -42,7 +48,7 @@ export function createConductor() {
 }
 
 export interface Music { step(s: Scene, dt: number): void; hush(quiet: boolean): void }
-const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5 };
+const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5, salt: 0.55 };
 /** The calm piece comes back a semitone lower and slower, then a little higher, so that it does not wear out. */
 const PITCH = [1, 0.944, 1.03];
 
@@ -70,7 +76,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
   function begin(name: Name): void {
     const piece = pieces.get(name), t = ctx.currentTime;
     if (!piece) return;
-    const source = ctx.createBufferSource(), gain = ctx.createGain(), rate = name === "calm" || name === "night" ? PITCH[heard++ % PITCH.length] : 1;
+    const source = ctx.createBufferSource(), gain = ctx.createGain(), rate = name !== "danger" && name !== "golden" ? PITCH[heard++ % PITCH.length] : 1;
     source.buffer = piece; source.playbackRate.value = hushed ? 0 : rate;
     gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(LEVEL[name], t + 3);
     source.connect(gain).connect(out);

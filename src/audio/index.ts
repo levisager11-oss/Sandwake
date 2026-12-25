@@ -4,7 +4,7 @@ import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
 import { createFootsteps, type Foot } from "./foot";
-import type { Floor } from "../world/lands";
+import type { Floor, Land } from "../world/lands";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
 
@@ -12,6 +12,8 @@ import { createSamples, type Loop, type Samples, type SoundName } from "./sample
 export interface Around {
   /** Metres before the storm's wall, how deep inside it (0 to 1), and on which side it stands. */
   ahead: number; inside: number; stormSide: number;
+  /** Which land one is in, if not the dunes. */
+  land?: Land | null;
   /** The sun is down. */
   night?: boolean;
   /** Metres to the landing table, and its side. */

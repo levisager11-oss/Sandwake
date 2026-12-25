@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createConductor, type Piece, type Scene } from "../src/audio/music";
 
-const LENGTH = { calm: 116, danger: 118, golden: 95, night: 120 };
+const LENGTH = { calm: 116, danger: 118, golden: 95, night: 120, salt: 115 };
 /** Plays a flight and notes what was heard when. */
 function play(seconds: number, scene: (t: number) => Partial<Scene>): { t: number; piece: Piece }[] {
   const c = createConductor(), heard: { t: number; piece: Piece }[] = [];
@@ -34,6 +34,14 @@ describe("the music", () => {
     expect(h.length).toBeGreaterThan(1);
     expect(h[1].t - h[0].t).toBeGreaterThan(LENGTH.danger + 20);
     expect(h[1].t - h[0].t).toBeLessThan(LENGTH.danger + 60);
+  });
+  it("a land with a piece of its own: the old one fades, a few breaths of quiet, then it begins; and back over the dunes theirs", () => {
+    const h = play(400, (t) => ({ land: t > 60 && t < 260 ? "salt" : null }));
+    expect(h[0]).toMatchObject({ piece: "calm" }); expect(h[1]).toMatchObject({ piece: null, t: 64 }); expect(h[2].piece).toBe("salt"); expect(h[2].t).toBeGreaterThan(68); expect(h[2].t).toBeLessThan(75);
+    expect(h.filter((x) => x.t > 266 && x.piece).every((x) => x.piece === "calm")).toBe(true);
+    // Whoever only cuts a corner of it hears nothing of that, and the storm comes before everything.
+    expect(play(100, (t) => ({ land: t > 40 && t < 43 ? "salt" : null })).some((x) => x.piece === "salt")).toBe(false);
+    expect(play(100, (t) => ({ land: t > 40 ? "salt" : null, ahead: 200 })).some((x) => x.piece === "salt")).toBe(false);
   });
   it("greets a landing", () => {
     const h = play(60, (t) => ({ landed: t > 20 }));
