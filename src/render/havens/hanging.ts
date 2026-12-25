@@ -117,7 +117,7 @@ function* lived(k: Kit, s: Site, v: Hanging, dyes: readonly number[], doors: rea
   yield;
   // --- People: on the terraces and on the decks, at the rails, on the ladders' feet.
   let folk = 0; for (const n of [...stone, ...wood, ...stone]) {
-    if (folk > 12) break; const q = spot(k, v, n, 0.35); if (!q || !k.chance(0.7)) continue; const what = k.roll(), edge = Math.atan2(-q[0], v.far - q[2]);
+    if (folk > 9) break; const q = spot(k, v, n, 0.35); if (!q || !k.chance(0.7)) continue; const what = k.roll(), edge = Math.atan2(-q[0], v.far - q[2]);
     if (what < 0.36) { const r = spot(k, v, n, 0.35); if (r && Math.hypot(r[0] - q[0], r[2] - q[2]) > 2.5 && [0.2, 0.4, 0.6, 0.8].every((t) => open(v, n, mix(q[0], r[0], t), mix(q[2], r[2], t), 0.25))) { person(k, ...q, WALKS, 0, [r[0], r[2]]); k.people[k.people.length - 1].run = [r[1], 0, 0, 0]; } else person(k, ...q, STANDS, edge); }
     else person(k, ...q, what < 0.5 ? SITS : what < 0.86 ? WAVES : STANDS, edge + k.between(-0.5, 0.5));
     folk++;
@@ -128,7 +128,7 @@ function* lived(k: Kit, s: Site, v: Hanging, dyes: readonly number[], doors: rea
   { const n = k.people.length; crossers(k, { a: [v.gangway.a[0], v.gangway.a[1] + 0.1, v.gangway.a[2]], b: [v.gangway.b[0], v.gangway.b[1] + 0.06, v.gangway.b[2]], props: [0, 0] }, 3); for (const p of k.people.slice(n)) p.run = [0.05, 0, 0, 0]; }
   yield;
   // Goats stand wherever nobody would think they could.
-  k.aside(() => { for (let i = 0, t = 0; i < 3 && t < 40; t++) { const n = k.pick(stone), q = spot(k, v, n, 0.8); if (!q) continue; beast(k, q[0], q[1] - 0.02, q[2], k.chance(0.5) ? SITS : STANDS, k.between(-3, 3)); i++; } });
+  k.aside(() => { for (let i = 0, t = 0; i < 2 && t < 40; t++) { const n = k.pick(stone), q = spot(k, v, n, 0.8); if (!q) continue; beast(k, q[0], q[1] - 0.02, q[2], k.chance(0.5) ? SITS : STANDS, k.between(-3, 3)); i++; } });
   birds(k, s, v);
 }
 /** Large cloths on a rope between two places. */
@@ -142,7 +142,7 @@ function* town(k: Kit, v: Hanging, dyes: readonly number[]): Generator<void> {
   for (let x = o.x0 + 11; x < o.x1 - 9; x += k.between(9, 15)) { const r = k.between(1.7, 2.3); pit(k, x, Y, z(x) - 1.9 - r * 0.4, r, k.chance(0.3)); n++; if (n % 2) lantern(k, x + r + 0.9, Y + 0.35, z(x) - 1.2, 1.3, 8, 1.3); }
   yield;
   for (const [i, h] of v.homes.entries()) if (h.make === "stone" && h.deck < 0 && h.side > 0 && k.chance(0.3) && h.y < o.y + 1) { const x = h.x + k.between(-0.5, 0.5) * h.hx, f = h.z + h.hz; void i; climbing(k, [x, Y, f + 1.5], [x, h.y + h.high * Math.min(2, h.floors) + 0.3, f + 0.12], 0.5, 0); }
-  for (let i = 0; i < 6; i++) { const x = k.between(o.x0 + 9, o.x1 - 9), q = z(x) - k.between(0.2, 1.4); person(k, x, Y, q, k.pick([WAVES, STANDS, SITS, WAVES]), k.between(-0.6, 0.6)); }
+  for (let i = 0; i < 5; i++) { const x = k.between(o.x0 + 9, o.x1 - 9), q = z(x) - k.between(0.2, 1.4); person(k, x, Y, q, k.pick([WAVES, STANDS, SITS, WAVES]), k.between(-0.6, 0.6)); }
   { const x = mix(o.x0, o.x1, 0.5) + k.between(-5, 5); k.smokes.push({ x, y: Y + 0.3, z: z(x) - 0.8, strong: 0.8 }); jar(k, x + 1, Y, z(x) - 0.9, 1); }
   // Cloths under the brow, against the evening sun.
   for (let i = 0; i < 3; i++) { const x = mix(o.x0, o.x1, 0.22 + 0.28 * i) + k.between(-3, 3), top = o.y + archAt(o, x) - 0.6, w = k.between(2.6, 3.8); pennon(k, x, top, w, k.between(6, 9), dyes[i % dyes.length], (a, b) => lie.face(1, a, b) - (b < o.y + archAt(o, a) ? 6 : 0)); }
