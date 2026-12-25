@@ -100,6 +100,8 @@ export function fallNear(x: number, z: number, far: number): Fall | null {
   for (let a = floor((x - far) / FALLS); a <= floor((x + far) / FALLS); a++) for (let b = floor((z - far) / FALLS); b <= floor((z + far) / FALLS); b++) { const f = fallIn(a, b); if (f) { const d = hypot(f.x - x, f.z - z); if (d < least) { least = d; best = f; } } }
   return best;
 }
+/** Whether the brook runs over a place on the plateau. */
+export function brookOver(wx: number, wz: number): boolean { const f = fallIn(floor(wx / FALLS), floor(wz / FALLS)); if (!f) return false; const [x, z] = ownOf(f, wx, wz); return z > FACE && z < BROOK - 12 && abs(x - brookAt(z)) < 2.6; }
 /** A place in the world in the space of a fall, and back. */
 export const ownOf = (f: Fall, x: number, z: number): [number, number] => [(f.c * (x - f.x) + f.s * (z - f.z)) * f.side, f.c * (z - f.z) - f.s * (x - f.x)];
 export const worldOf = (f: Fall, x: number, z: number): [number, number] => [f.x + f.c * x * f.side - f.s * z, f.z + f.s * x * f.side + f.c * z];

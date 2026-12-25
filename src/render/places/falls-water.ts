@@ -134,7 +134,7 @@ void main() {
 function build(p: FallsPlace): BufferGeometry {
   const at: number[] = [], on: number[] = [], how: number[] = [], index: number[] = [], { fall } = p, level = FLOOR + LEDGE, high = fall.top - level - 1.7;
   const put = (a: readonly [number, number, number], b: readonly [number, number, number, number], c: readonly [number, number, number, number]): number => { at.push(...a); on.push(...b); how.push(...c); return at.length / 3 - 1; };
-  const grid = (nu: number, nv: number, f: (u: number, v: number) => number, closed = false): void => { const ids: number[] = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) ids.push(f(i / nu, j / nv)); void closed; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i; index.push(ids[o], ids[o + nu + 1], ids[o + 1], ids[o + 1], ids[o + nu + 1], ids[o + nu + 2]); } };
+  const grid = (nu: number, nv: number, f: (u: number, v: number) => number): void => { const ids: number[] = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) ids.push(f(i / nu, j / nv)); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const o = j * (nu + 1) + i; index.push(ids[o], ids[o + nu + 1], ids[o + 1], ids[o + 1], ids[o + nu + 1], ids[o + nu + 2]); } };
   // The pool first: the rest is laid over it.
   const pool = -LEDGE + 0.06;
   grid(ROUND, RINGS, (u, v) => { const w = u * Math.PI * 2, r = v ** 1.3 * (POOL.r + 1.2), x = Math.cos(w) * r, z = POOL.z + 1.2 + Math.sin(w) * r * 0.9; return put([x, pool, z], [v, r, Math.min(1, Math.max(0, (r - 2.5) / 6)), 0], [0, 0, 0, POOLS]); });

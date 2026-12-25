@@ -17,6 +17,10 @@ export function tellFalls(x0: number, z0: number, x1: number, z1: number, point:
   fallsUniforms.uFallMany.value = n;
 }
 const f = (v: number): string => v.toFixed(3);
+/** Where the middle of the brook runs, as `brookAt`. */
+const brook = (z: string): string => `(9.0 * sin((${z} + 6.0) / 41.0) * smoothstep(-6.0, 60.0, ${z}) + 3.2 * sin((${z} + 6.0) / 13.7) * smoothstep(0.0, 40.0, ${z}))`;
+/** The same for a place `q` in the space of a fall. */
+export const BROOK_GLSL = brook("q.z");
 /** Needs `noise`. */
 export const FALLS_GLSL = /* glsl */`
 uniform vec4 uFallAt[${MANY}]; uniform float uFallSide[${MANY}]; uniform int uFallMany;
@@ -43,8 +47,7 @@ float falls(float h, float top, vec2 w) {
     h += (low + (max(top, h) - low) * benches((s + out_) / (9.0 + 9.0 * smoothstep(16.0, 42.0, ax))) - h) * (1.0 - smoothstep(${f(STEEP)}, ${f(ENDS)}, ax)) * smoothstep(-116.0, -98.0, z);
   }
   if (z > ${f(FACE)} && z < ${f(BROOK + 20)}) {
-    float brook = 9.0 * sin((z + 6.0) / 41.0) * smoothstep(-6.0, 60.0, z) + 3.2 * sin((z + 6.0) / 13.7) * smoothstep(0.0, 40.0, z);
-    h -= 2.5 * (1.0 - smoothstep(${f(BROOK - 70)}, ${f(BROOK + 12)}, z)) * (1.0 - smoothstep(1.7, 5.4 + 1.2 * noise(w / 11.0, 494u), abs(x - brook)));
+    h -= 2.5 * (1.0 - smoothstep(${f(BROOK - 70)}, ${f(BROOK + 12)}, z)) * (1.0 - smoothstep(1.7, 5.4 + 1.2 * noise(w / 11.0, 494u), abs(x - ${brook("z")})));
   }
   return h;
 }

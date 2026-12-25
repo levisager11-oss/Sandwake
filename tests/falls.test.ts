@@ -56,7 +56,7 @@ describe("the waterfalls of the canyon", () => {
       expect(room, name).toBeGreaterThan(1);
       // The wall stands upright behind the water, up to the plateau, and over its edge runs the bed of the brook.
       expect(on(0, FACE - 1), name).toBeLessThan(LEVEL + 1); expect(on(3, FACE + 10), name).toBeGreaterThan(f.top - 12);
-      expect(on(0, 0) - Math.max(on(9, 0), on(-9, 0)), name).toBeLessThan(-1.4); expect(rimAt(...worldOf(f, 0, 0)) - on(0, 0), name).toBeLessThan(3.5);
+      expect(on(0, 0) - Math.max(on(9, 0), on(-9, 0)), name).toBeLessThan(-1.4); expect(rimAt(...worldOf(f, 0, 0)) - on(0, 0), name).toBeLessThan(3.5); expect(floorAt(...worldOf(f, 0, 0), on(0, 0)), name).toBe("water"); expect(floorAt(...worldOf(f, 20, 0), on(20, 0)), name).toBe("sand");
     }
   }, 60000);
 

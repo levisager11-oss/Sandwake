@@ -311,7 +311,7 @@ void main() {
     day *= mix((0.22 + max(dot(N, way), 0.0)) / (0.22 + max(dot(G, way), 0.0)), 1.0, smoothstep(0.5, 0.9, day));
   }
 
-  bool byWater = indoors && uFallHere.w > 0.0; vec3 atFall = byWater ? byFall(vPos) : vec3(0.0);
+  vec3 atFall = indoors && uFallHere.w > 0.0 ? byFall(vPos) : vec3(1e3); bool byWater = atFall.y < 18.0; // (not the slab high over it)
   float sunny = reaches(vPos);
   if (byWater) sunny *= mix(1.0, watered(atFall, intoFall(uLamp), 0.0), smoothstep(-19.0, -16.0, atFall.z)) * smoothstep(0.015, 0.09, day) * fallSun(atFall);
   if (sunny > 0.0) {

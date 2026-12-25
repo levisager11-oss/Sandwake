@@ -176,7 +176,7 @@ void rock(vec3 at, vec3 V, float dist, float bed, float deep, float above, bool 
     }
   }
   // (Warmer than it is by itself: it is mostly in the shade that one sees it here, and shade takes on the colour of the sand all round.)
-  vec3 sand = SAND * vec3(1.02, 0.95, 0.84) * (0.95 + (grain.a - 0.5) * 0.3 + (fine.a - 0.5) * 0.35);
+  vec3 sand = SAND * (red ? mix(vec3(1.00, 0.76, 0.60), vec3(1.02, 0.95, 0.84), deep) : vec3(1.02, 0.95, 0.84)) * (0.95 + (grain.a - 0.5) * 0.3 + (fine.a - 0.5) * 0.35);
   float ledge = G.y - rough_.y * bite, dusty = max((1.0 - smoothstep(0.0, 5.0, above + loose * 5.0)) * mix(0.10, 0.45, smoothstep(-0.05, 0.45, ledge + loose * 0.5)) * (1.0 - 0.6 * deep), smoothstep(0.42, 0.86, ledge + loose * 0.6) * 0.6);
   colour = mix(mix(stone, sand * 0.86, dusty), sand, lies);
   open = mix(1.0, crack, 0.85 * (1.0 - lies));

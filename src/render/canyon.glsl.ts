@@ -1,7 +1,7 @@
 // The canyon: a plateau of bare red rock and drifted sand, walls in layers of many colours, and at the bottom of the wide gorges
 // here and there a green river in which the walls stand once more.
 import { CLIFF_GLSL } from "./cliff.glsl";
-import { FALL_WALL_GLSL } from "./falls.glsl";
+import { BROOK_GLSL, FALL_WALL_GLSL } from "./falls.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, WIDE } from "../world/lands";
@@ -64,6 +64,13 @@ void main() {
     // (Dry at its rim, then green.)
     ground = mix(ground, mix(mix(vec3(0.225, 0.172, 0.092), vec3(0.142, 0.138, 0.064), smoothstep(0.15, 0.55, lush)), vec3(0.050, 0.056, 0.024), smoothstep(0.35, 0.95, lush) * clamp(1.15 - tuft.w * 0.9 + (small.z - 0.5) * 0.7, 0.0, 1.0)), smoothstep(0.0, 0.35, lush) * byWall);
     N = normalize(mix(N, normalize(G + vec3(tuft.x - 0.5, 0.6, tuft.z - 0.5) * 1.3), lush * 0.6 * byWall));
+  }
+
+  if (uFallHere.w > 0.0 && q.y > 120.0 && abs(q.x) < 32.0 && q.z > -9.0 && q.z < 240.0) {
+    // Up there the brook has drawn a green line through the sand.
+    vec4 tuft = textureGrad(uVeil, q.zx / 29.0, dFdx(q.zx) / 29.0, dFdy(q.zx) / 29.0), leaf = textureGrad(uVeil, q.xz / 7.7, dFdx(q.xz) / 7.7, dFdy(q.xz) / 7.7);
+    float away = abs(q.x - ${BROOK_GLSL}), lush = smoothstep(9.5, 2.5, away + (small.y - 0.5) * 13.0 + (tuft.w - 0.5) * 12.0 + (leaf.z - 0.5) * 7.0) * smoothstep(240.0, 190.0, q.z);
+    ground = mix(ground, mix(vec3(0.225, 0.172, 0.092), vec3(0.092, 0.092, 0.040), smoothstep(0.25, 0.85, lush) * (0.6 + 0.7 * leaf.w)), smoothstep(0.0, 0.6, lush) * 0.9);
   }
 
   // The river, where there is one.
