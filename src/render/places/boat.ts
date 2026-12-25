@@ -4,6 +4,7 @@ import { edgeAt, fillAt, halfAt, keelAt, LONG, type BoatPlace } from "../../worl
 import { hull } from "../../world/giant-ground";
 import { noise, rand2 } from "../../world/noise";
 import { PAINTED, SALTY, SAND, WHOLE, WOOD, type Mould, type Parts } from "./mould";
+import { LINEN } from "./ship-masts";
 import { grain } from "./ship-slip";
 import { Slip, type Detail, type Spot } from "./slip";
 import { rag } from "./things";
@@ -64,12 +65,14 @@ function* salt(y: BoatSlip): Generator<void> {
 function* spars(y: BoatSlip): Generator<void> {
   const { m, detail, of: { boat: { oar } }, h } = y, fine = detail === 2, thick = fine ? 1 : 1.8; m.sheet = SALTY; m.age = 0.65;
   y.beam(WOOD, [[0, 0.1, 2.55], [0.02, 1.5, 2.62], [0.05, 2.75, 2.72]], () => [0, 0, 1], (k) => (0.085 - 0.012 * k) * thick, (k) => (0.085 - 0.012 * k) * thick, undefined, (k) => k === 2 ? -0.03 : WHOLE);
-  const top = y.at(0.04, 2.6, 2.70), low = y.at(0.03, 1.55, 2.62), was = m.sheet; m.sheet = 0; m.age = 0.35; rag(m, top, low, [0.88, -0.42, 0.2], 1.5, 0.43, 0.9); m.sheet = was; m.age = 0.8;
+  /** A rag of plain linen (that part of the painted sheet, see ship-masts.ts). */
+  const linen = (a: readonly number[], b: readonly number[], along: readonly number[], long: number): void => { const from = m.points; m.sheet = 0; rag(m, a, b, along, long, 0, 0.9); for (let k = from; k < m.points; k++) { m.on[k * 4] = LINEN[0] + (m.on[k * 4] - 0.2) / 0.09 * (LINEN[1] - LINEN[0]); m.on[k * 4 + 1] = LINEN[2] + m.on[k * 4 + 1] / 0.1 * (LINEN[3] - LINEN[2]); } m.sheet = SALTY; };
+  const top = y.at(0.04, 2.6, 2.70), low = y.at(0.03, 1.55, 2.62); m.age = 0.35; linen(top, low, [0.88, -0.42, 0.2], 1.5); m.age = 0.8;
   yield;
   const { x, z, lean } = oar, X = (t: number): [number, number, number] => [x + lean * t * 0.6, t - 0.35, z - lean * t], f = (t: number): Spot => { const [a, b, c] = X(t), [s, q, e] = hull(h, a, b + y.of.boat.level, c); return [q, e, s]; };
   y.beam(WOOD, [f(0), f(1.4), f(2.35)], () => [0, 0, 1], 0.05 * thick, 0.05 * thick); y.beam(WOOD, [f(2.3), f(2.5), f(3.05)], () => [0, 0, 1], (k) => [0.05, 0.15, 0.17][k], 0.026, undefined, (k) => k === 2 ? 0.02 : WHOLE);
   // A strip of cloth is tied to it.
-  m.sheet = 0; m.age = 0.2; const c = X(2.28); rag(m, [c[0], c[1] + 0.06, c[2]], [c[0], c[1] - 0.12, c[2]], [0.92, -0.35, 0.15], 0.9, 0.43, 1); m.sheet = SALTY;
+  m.age = 0.2; const c = X(2.28); linen([c[0], c[1] + 0.06, c[2]], [c[0], c[1] - 0.12, c[2]], [0.92, -0.35, 0.15], 0.9);
   yield;
 }
 

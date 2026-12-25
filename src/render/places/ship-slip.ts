@@ -1,6 +1,6 @@
 // The slip on which the ship in the salt is built: how light it is at a spot of it, how far the salt has grown up its sides,
 // and the few shapes everything on it is made of besides beams: round spars, ropes, planks.
-import { daylight, deckAt, FRONT, poopAt, roomAt, smooth, topAt } from "../../world/ship-form";
+import { daylight, roomAt, smooth, topAt } from "../../world/ship-form";
 import type { Ship } from "../../world/ship-ground";
 import { SALTY, SAND, WHOLE, WITHIN, WOOD, type Mould } from "./mould";
 import { cross, Slip, unit, type Detail, type Spot } from "./slip";
@@ -68,8 +68,6 @@ export class ShipSlip extends Slip {
     if (!ends || this.detail < 2) return;
     face(c(a, -1, -1), c(a, 1, -1), c(a, 1, 1), c(a, -1, 1), [-t[0], -t[1], -t[2]], dv); face(c(b, -1, -1), c(b, 1, -1), c(b, 1, 1), c(b, -1, 1), t, dv);
   }
-  /** Whether a spot lies indoors: which sheet its wood has. */
-  sheetAt(s: number, y: number): number { return y < deckAt(s) - 0.05 || (s > FRONT && y < poopAt(s)) ? INDOORS : OLD; }
 }
 /** The grain of one whole board, whatever its width: where it begins on the painted wood. */
 export const grain = (dice: number): number => Math.floor(dice * 40) * 0.225 + 0.008;

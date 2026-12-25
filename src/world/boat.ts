@@ -17,7 +17,7 @@ export interface BoatPlace extends Place { boat: { h: Half; /** Height of the sa
 export const isBoat = (p: Place): p is BoatPlace => p.kind === "boat";
 
 /** In its own space: s from its bow (0) to its stern, y up from the keel amidships. How high its keel and the edge of its sides are. */
-export const keelAt = (s: number): number => 0.62 * abs(s / LONG * 2 - 1) ** 3.2;
+export const keelAt = (s: number): number => 0.24 * abs(s / LONG * 2 - 1) ** 4;
 export const edgeAt = (s: number): number => SIDE + 0.46 * abs(s / LONG * 2 - 1) ** 2.4;
 /** Half as wide as it is there, `v` from the keel (0) to the edge (1). */
 export const halfAt = (s: number, v: number): number => max(0.02, WIDE * max(0, 1 - abs(s / LONG * 2 - 1) ** 2.3) ** 0.8 * sqrt(max(0, 1 - (1 - v) ** 2.3)));

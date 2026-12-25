@@ -38,7 +38,7 @@ function yard(y: ShipSlip, a: Spot, b: Spot, r: number, end = WHOLE): void {
 }
 
 /** Where the cloth of the painted sheet is plain linen: from, to, and how far down. */
-const LINEN = [0.250, 0.342, 0.135, 0.300] as const;
+export const LINEN = [0.250, 0.342, 0.135, 0.300] as const;
 /** What is left of a sail along a yard, from one share of it to another: `long` tells how much hangs down at each (m), less than 0 for none. The wind has it. */
 function sail(y: ShipSlip, a: Spot, b: Spot, from: number, to: number, long: (t: number) => number, dice: number, lee = 1): void {
   const { m, detail } = y, fine = detail === 2, whole = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * (to - from), nu = max(2, Math.round(whole / (fine ? 0.85 : detail ? 2.4 : 5))), nv = fine ? 8 : detail ? 4 : 2, ids: number[] = [], g = y.down;

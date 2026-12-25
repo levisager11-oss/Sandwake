@@ -66,14 +66,14 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
       if (share >= 1) break;
       // Each rim is a row of bows, blown out where the water stood longest.
       const bows = 1 - abs(sin(PI * (q / (4.2 + 1.2 * wave(n * 3.1, 4)) + 0.37 * n + 0.8 * wave(q / 6, n + 7)))) ** 1.4, calm = left ? 1 - 0.65 * smooth(3.5, 1.5, abs(s - CLIMB)) : 1;
-      const d = wide * (1 - share ** (1 / 1.35)) + (0.30 - 0.62 * bows + 0.42 * wave(q / 3.4, n * 1.3 + 20)) * min(1, wide / 4) * calm;
-      past = rims[i * MOST + n] = clamp(d, 0.02, past - 0.16);
+      const d = wide * (1 - share ** (1 / 1.35)) + (0.30 - 0.62 * bows + 0.42 * wave(q / 3.4, n * 1.3 + 20) + 1.15 * wave(q / 8.5, n * 0.62 + 40)) * min(1, wide / 4) * calm;
+      past = rims[i * MOST + n] = clamp(d, 0.02, past - 0.11);
       if (past < 0.05) break;
     }
     // (All that is measured from the hull as it stands at that height, and none of it may reach out over the one below.)
     for (let n = 0; n < MOST; n++) {
       const k = i * MOST + n; if (rims[k] < 0) break;
-      rims[k] = n ? min(rims[k] + max(0, hullAt(i, STEP * (n + 1))), rims[k - 1] - 0.14) : rims[k] + max(0, hullAt(i, STEP));
+      rims[k] = n ? min(rims[k] + max(0, hullAt(i, STEP * (n + 1))), rims[k - 1] - 0.10) : rims[k] + max(0, hullAt(i, STEP));
       if (rims[k] < hullAt(i, STEP * (n + 1)) + 0.06) { rims.fill(-1, k, (i + 1) * MOST); break; }
     }
   }

@@ -6,7 +6,7 @@
 // the sea came. The wind that has blown the salt against it comes from its left.
 import { noise, rand2 } from "./noise";
 
-const { abs, exp, floor, hypot, max, min, PI, sin, sqrt } = Math;
+const { abs, exp, floor, hypot, max, PI, sin, sqrt } = Math;
 export const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -44,8 +44,6 @@ const baseAt = (s: number): number => -2.9 + 0.5 * max(0, (30 - s) / 28) ** 2 + 
 export const LOW = 15, ROWS = 21;
 /** Height of the lower edge of a row; `j` may lie between two. */
 export function rowAt(s: number, j: number): number { const rail = railAt(s); return j <= LOW ? mix(baseAt(s), rail, j / LOW) : rail + (topAt(s) - rail) * (j - LOW) / (ROWS - LOW); }
-/** The row at a height. */
-export function rowOf(s: number, y: number): number { const base = baseAt(s), rail = railAt(s), top = topAt(s); return y <= rail ? (y - base) / (rail - base) * LOW : top - rail < 0.02 ? ROWS : LOW + (y - rail) / (top - rail) * (ROWS - LOW); }
 /** The way its side faces there: along s, x (on the right side), y. */
 export function facing(s: number, y: number): [number, number, number] {
   const e = 0.25, a = (half(s - e, y) - half(s + e, y)) / (2 * e), b = (half(s, y - e) - half(s, y + e)) / (2 * e), l = hypot(1, a, b);
