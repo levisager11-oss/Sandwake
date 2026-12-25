@@ -48,7 +48,7 @@ export interface Rack { x: number; z: number; y: number; turn: number; half: num
 export interface Descent { flights: { a: P3; b: P3 }[]; stage: Pad }
 
 export interface Lighthouse {
-  far: number; /** How high the table lies over the rock (m). */ over: number;
+  far: number; /** How high the table lies over the rock on which the village stands, on the whole (m). */ over: number;
   plan: string; strict: boolean; left: boolean;
   terraces: Terrace[]; houses: House[]; stairs: Stair[]; stages: Stage[]; eye: Eye | null; light: Light;
   piers: Pier[]; inner: Pier[]; bridge: Span; gate: number;
@@ -93,6 +93,12 @@ export class Mason {
     let low = this.lie.ground(x, z);
     for (let k = 0; k < 12; k++) { const a = k / 12 * TAU, o = { x, z, turn }; low = Math.min(low, this.lie.ground(outX(o, Math.cos(a) * rx, Math.sin(a) * rz), outZ(o, Math.cos(a) * rx, Math.sin(a) * rz))); }
     return low;
+  }
+  /** The highest rock there. */
+  over(x: number, z: number, rx: number, rz: number, turn = 0): number {
+    let high = this.lie.ground(x, z);
+    for (let k = 0; k < 24; k++) { const a = k / 12 * TAU, f = k < 12 ? 1 : 0.55, o = { x, z, turn }, p = Math.cos(a) * rx * f, q = Math.sin(a) * rz * f; high = Math.max(high, this.lie.ground(outX(o, p, q), outZ(o, p, q))); }
+    return high;
   }
   /** A round terrace. */
   round(x: number, z: number, y: number, r: number, o: Partial<Terrace> = {}): number { return this.v.terraces.push({ x, z, y, r, hx: r, hz: r, turn: 0, low: this.under(x, z, r, r) - 1.2, dice: this.roll(), rail: true, gates: [], lime: 0.35, ...o }) - 1; }

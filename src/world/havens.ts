@@ -5,7 +5,7 @@ import { FAR, onCoast, outsideOf } from "./coast-spots";
 import { height } from "./dunes";
 import { crustAt, depthOf, HOME, landAt, SALT, SEA, type Land } from "./lands";
 import type { Lighthouse } from "./lighthouse";
-import { layLight } from "./lighthouse-plans";
+import { layLight, meanUnder } from "./lighthouse-plans";
 import { lightSolid } from "./lighthouse-solid";
 import { rand2 } from "./noise";
 import { drifted, islandIn, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
@@ -117,15 +117,23 @@ function named(i: number, j: number, spot: { x: number; z: number; wall: number 
 /** A landing table of timber on stilts. */
 const deck = (x: number, z: number, turn: number): Rock => ({ kind: "table", timber: true, x, z, foot: SALT - 1, top: SALT + OVER, r: WIDE, leanX: 0, leanZ: 0, long: 1, turn, seed: 0 });
 
-/** One of stone, on piers and arches, so high over the rock. */
-const quay = (i: number, j: number, s: { x: number; z: number; wall: number }): Rock => { const low = height(s.x, s.z); return { ...deck(s.x, s.z, s.wall), foot: low - 1, top: Math.round((low + 16 + 5 * rand2(i, j, 125)) * 10) / 10 }; };
+/** One of stone, on piers and arches: so high over the rock on which its village stands, and between 13 and 25 m over the rock below itself. */
+function quay(i: number, j: number, s: { x: number; z: number; wall: number }): Rock {
+  const own = height(s.x, s.z), top = Math.min(own + 25, Math.max(own + 13, meanUnder(rockAt(s.x, s.z, s.wall)) + 16 + 5 * rand2(i, j, 125)));
+  return { ...deck(s.x, s.z, s.wall), foot: own - 1, top: Math.round(top * 10) / 10 };
+}
+/** The ground in the space of a haven whose table stands at a place (heights over the sea). */
+const rockAt = (x0: number, z0: number, wall: number): Lighthouse["lie"] => {
+  const s = Math.sin(wall), c = Math.cos(wall), X = (x: number, z: number): number => x0 + s * (FAR - z) + c * x, Z = (x: number, z: number): number => z0 - c * (FAR - z) + s * x;
+  return { ground: (x, z) => height(X(x, z), Z(x, z)), out: () => 0 };
+};
 
 /** What has been built in a haven that is not cut into rock: its plan, and what of it one can run into. One line for each land; what
  * takes long (it has to ask for the ground a thousand times) goes in small steps, and is done when the haven is found (`grown`). */
 interface Own { salt?: Village; coast?: Lighthouse; far: number; solid: Solid }
 const OWN: Partial<Record<Land, (h: Haven) => Generator<undefined, Own>>> = {
   *salt(h) { const salt = layOut(h.i, h.j, h.temper); return { salt, far: salt.far, solid: solidOf(salt) }; },
-  *coast(h) { const coast = yield* layLight(h.i, h.j, h.temper, lieOf(h), FAR, h.table.top - h.table.foot - 1, h.table.top - SEA); return { coast, far: coast.far, solid: lightSolid(coast) }; },
+  *coast(h) { const coast = yield* layLight(h.i, h.j, h.temper, lieOf(h), FAR, h.table.top - SEA, !!h.sea); return { coast, far: coast.far, solid: lightSolid(coast) }; },
 };
 const built = new WeakMap<Haven, Own>();
 function* grown(h: Haven): Generator<undefined, Haven> { built.set(h, yield* OWN[h.land!]!(h)); return h; }
@@ -134,10 +142,10 @@ function ownOf(h: Haven): Own | null {
   if (!built.has(h)) { const work = grown(h); while (!work.next().done) { /* all of it at once */ } }
   return built.get(h)!;
 }
-/** The rock under a haven of the coast, in its own space. */
+/** The rock under a haven of the coast, in its own space: heights from the table's top, and how far outside of its edge a place is. */
 function lieOf(h: Haven): Lighthouse["lie"] {
-  const s = Math.sin(h.wall), c = Math.cos(h.wall), out = outsideOf(h.x, h.z, !!h.sea), X = (x: number, z: number): number => h.x + s * (FAR - z) + c * x, Z = (x: number, z: number): number => h.z - c * (FAR - z) + s * x;
-  return { ground: (x, z) => height(X(x, z), Z(x, z)) - h.table.top, out: (x, z) => out(X(x, z), Z(x, z)) };
+  const s = Math.sin(h.wall), c = Math.cos(h.wall), rock = rockAt(h.x, h.z, h.wall), out = outsideOf(h.x, h.z, !!h.sea);
+  return { ground: (x, z) => rock.ground(x, z) - h.table.top, out: (x, z) => out(h.x + s * (FAR - z) + c * x, h.z - c * (FAR - z) + s * x) };
 }
 /** The village of a haven in the salt, and that of one in the coast; null for others. */
 export const villageOf = (h: Haven): Village | null => ownOf(h)?.salt ?? null;
@@ -157,7 +165,19 @@ export function nearStilts(x: number, y: number, z: number, out: Near): Near {
   return out;
 }
 /** Nothing of a haven lies farther from its table (m). */
-const ASKED = 330;
+const ASKED = 420;
+/** How still the air is round a quay on the cliffs, 0 to 1: the wind from the sea goes through under its arches, and does not throw up whoever wants to land.
+ * As cheap as `nearStilts`, and it knows of the same havens. */
+export function stillAt(x: number, y: number, z: number): number {
+  let most = 0;
+  for (let a = Math.floor((x - STILL) / NET); a <= Math.floor((x + STILL) / NET); a++) for (let b = Math.floor((z - STILL) / NET); b <= Math.floor((z + STILL) / NET); b++) {
+    const h = kept.get(a + "," + b); if (h?.land !== "coast") continue;
+    const far = (STILL - Math.hypot(x - h.x, z - h.z)) / 170, high = (h.table.top + 190 - y) / 90; if (far > 0 && high > 0) most = Math.max(most, Math.min(1, far) * Math.min(1, high));
+  }
+  return most * most * (3 - 2 * most);
+}
+/** From here on one begins to feel it (m from the middle of the table). */
+const STILL = 330;
 
 const kept = new Map<string, Haven | null>(), tempers = new WeakMap<Rock, Temper>();
 /** What kind of haven a landing table belongs to. */

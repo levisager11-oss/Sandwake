@@ -19,11 +19,15 @@ const APART = 6600;
 export interface CoastSpot { x: number; z: number; wall: number; sea: boolean }
 /** How far outside of the edge a place lies (m, less than 0 on firm ground). Of the cliffs, or of one stack. */
 export type Outside = (x: number, z: number) => number;
-const cliffs: Outside = (x, z) => seaward(x, z, depthOf("coast", x, z)) / 0.85;
+const cliffs: Outside = (x, z) => seaward(x, z, depthOf("coast", x, z));
+/** How fast that measure runs for a metre, seen from some way off: here a little slower than metres, there a little faster. */
+function pace(x: number, z: number, h = 900): number { const d = (a: number, b: number): number => depthOf("coast", a, b); return Math.max(0.4, Math.hypot(d(x + h, z) - d(x - h, z), d(x, z + h) - d(x, z - h)) / (2 * h)); }
+/** The same in metres, near a place. */
+const near = (x: number, z: number): Outside => { const p = pace(x, z); return (a, b) => cliffs(a, b) / p; };
 /** The edge of the ground on which a haven stands. */
 export function outsideOf(x: number, z: number, sea: boolean): Outside {
   const s = sea ? stackIn(Math.floor(x / STACKS), Math.floor(z / STACKS)) : null;
-  return s ? (a, b) => stackFar(s, a, b) : cliffs;
+  return s ? (a, b) => stackFar(s, a, b) : near(x, z);
 }
 const middle = (i: number): number => (i + 0.5) * NET;
 /** What has been worked out for a square is remembered, up to so many of them. */
@@ -54,8 +58,8 @@ function* stackOf(i: number, j: number): Generator<undefined, Stack | null> {
     if (!s) continue;
     const off = Math.max(Math.abs(s.x - middle(i)), Math.abs(s.z - middle(j)));
     if (off >= least) continue;
-    // How far off the cliffs it is in real metres: their measure runs a little slower or faster than those.
-    const h = 900, o = seaward(s.x, s.z, depthOf("coast", s.x, s.z)), gx = (depthOf("coast", s.x + h, s.z) - depthOf("coast", s.x - h, s.z)) / (2 * h), gz = (depthOf("coast", s.x, s.z + h) - depthOf("coast", s.x, s.z - h)) / (2 * h), away = o / Math.max(0.5, Math.hypot(gx, gz));
+    // How far off the cliffs it is in real metres.
+    const away = cliffs(s.x, s.z) / pace(s.x, s.z);
     if (away < OUT[0] || away > OUT[1]) continue;
     let narrow = false;
     for (let k = 0; k < 16 && !narrow; k++) narrow = stackFar(s, s.x + Math.cos(k / 16 * TAU) * WIDE, s.z + Math.sin(k / 16 * TAU) * WIDE) > 0;
@@ -107,8 +111,8 @@ function* brinkOf(i: number, j: number): Generator<undefined, CoastSpot | null> 
   for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) for (const [p, q] of [[1, 0], [0, 1]]) {
     const u = at[b * (N + 1) + a], v = at[(b + q) * (N + 1) + a + p];
     if (u < 0 === v < 0) continue;
-    const x = x0 + a * step, z = z0 + b * step, near = Math.min(...seas.map((s) => Math.hypot(s.x - x, s.z - z)), 1e9);
-    if (near > APART) list.push([Math.hypot(x - middle(i), z - middle(j)) + 5000 * rand2(a, b, hash2(i, j, 123)) * 0.3, x, z, p, q]);
+    const x = x0 + a * step, z = z0 + b * step, next = Math.min(...seas.map((s) => Math.hypot(s.x - x, s.z - z)), 1e9);
+    if (next > APART) list.push([Math.hypot(x - middle(i), z - middle(j)) + 5000 * rand2(a, b, hash2(i, j, 123)) * 0.3, x, z, p, q]);
   }
   list.sort((a, b) => a[0] - b[0]);
   let best: CoastSpot | null = null;
@@ -116,15 +120,15 @@ function* brinkOf(i: number, j: number): Generator<undefined, CoastSpot | null> 
     // The edge itself, and the way out to sea there, not of every notch.
     let lo = 0, hi = step; const low = cliffs(x, z) < 0;
     for (let k = 0; k < 9; k++) { const m = (lo + hi) / 2; if (cliffs(x + p * m, z + q * m) < 0 === low) lo = m; else hi = m; }
-    const ex = x + p * lo, ez = z + q * lo, h = 70, gx = cliffs(ex + h, ez) - cliffs(ex - h, ez), gz = cliffs(ex, ez + h) - cliffs(ex, ez - h), l = Math.hypot(gx, gz) || 1, nx = gx / l, nz = gz / l;
+    const ex = x + p * lo, ez = z + q * lo, h = 70, gx = cliffs(ex + h, ez) - cliffs(ex - h, ez), gz = cliffs(ex, ez + h) - cliffs(ex, ez - h), l = Math.hypot(gx, gz) || 1, nx = gx / l, nz = gz / l, out = near(ex, ez);
     yield;
     let worth = -Infinity;
     for (const inward of IN) {
       const tx = Math.round(ex - nx * inward), tz = Math.round(ez - nz * inward);
-      if (cliffs(tx, tz) > -4) continue;
+      if (out(tx, tz) > -4) continue;
       for (const way of [1, -1]) for (const turn of [0.55, 0.75, 0.95, 1.2]) {
         // Along the edge, and from there so far inland.
-        const dx = way * -nz * Math.cos(turn) - nx * Math.sin(turn), dz = way * nx * Math.cos(turn) - nz * Math.sin(turn), wall = Math.atan2(dx, -dz), spare = room(cliffs, tx, tz, wall), v = Math.min(spare, 10) - 14 * turn;
+        const dx = way * -nz * Math.cos(turn) - nx * Math.sin(turn), dz = way * nx * Math.cos(turn) - nz * Math.sin(turn), wall = Math.atan2(dx, -dz), spare = room(out, tx, tz, wall), v = Math.min(spare, 10) - 14 * turn;
         if (spare > 0 && v > worth) { worth = v; best = { x: tx, z: tz, wall, sea: false }; }
       }
       yield;

@@ -47,7 +47,7 @@ export function lightSolid(v: Lighthouse): Solid {
   }
   // --- The tower and its lamp.
   for (const s of v.stages) {
-    if (s.sides === 4) { const n = Math.max(1, Math.round((s.high - s.low) / 18)); for (let k = 0; k < n; k++) { const y0 = s.low + (s.high - s.low) * k / n, y1 = s.low + (s.high - s.low) * (k + 1) / n, r = s.r0 + (s.r1 - s.r0) * (k + 0.5) / n; block(s.x, (y0 + y1) / 2, s.z, r, (y1 - y0) / 2, r, s.turn); } }
+    if (s.sides === 4) { /* (Its pieces reach into each other, or one would find a surface between them.) */ const n = Math.max(1, Math.round((s.high - s.low) / 18)); for (let k = 0; k < n; k++) { const y0 = s.low + (s.high - s.low) * k / n, y1 = s.low + (s.high - s.low) * (k + 1) / n, r = s.r0 + (s.r1 - s.r0) * (k + 0.5) / n, low = k ? y0 - 2.5 : y0; block(s.x, (low + y1) / 2, s.z, r, (y1 - low) / 2, r, s.turn); } }
     else all.drum(s.x, s.z, s.low, s.high, s.r0 * (s.sides ? 1.04 : 1), s.r1 * (s.sides ? 1.04 : 1));
   }
   const { light: l } = v;
@@ -55,7 +55,7 @@ export function lightSolid(v: Lighthouse): Solid {
   else if (l.kind === "crown") all.drum(l.x, l.z, l.y - 3.4, l.y + 4.1, l.r + 0.9);
   else { all.drum(l.x, l.z, l.y - 2.4, l.y + 2.4, l.r); beam(l.x, l.y, l.z, l.x, l.y + 8, l.z, 0.2); }
   if (v.eye) {
-    const e = v.eye, n = 14; for (let k = 0; k < n; k++) { const y0 = e.low + (e.top - e.low) * k / n, y1 = e.low + (e.top - e.low) * (k + 1) / n, m = (y0 + y1) / 2, i = eyeIn(e, m), o = eyeOut(e, m); if (i < 0.4) { block(e.x, m, e.z, o, (y1 - y0) / 2, e.hz, 0); continue; } for (const w of [-1, 1]) block(e.x + w * (i + o) / 2, m, e.z, (o - i) / 2, (y1 - y0) / 2, e.hz, 0); }
+    const e = v.eye, n = 14; for (let k = 0; k < n; k++) { const y0 = e.low + (e.top - e.low) * k / n - (k ? 1.5 : 0), y1 = e.low + (e.top - e.low) * (k + 1) / n, m = (y0 + y1) / 2, i = eyeIn(e, m), o = eyeOut(e, m); if (i < 0.4) { block(e.x, m, e.z, o, (y1 - y0) / 2, e.hz, 0); continue; } for (const w of [-1, 1]) block(e.x + w * (i + o) / 2, m, e.z, (o - i) / 2, (y1 - y0) / 2, e.hz, 0); }
   }
   // --- The bridge: its deck with both parapets, and what it stands on.
   const { a, b, wide, lost } = v.bridge, dx = b[0] - a[0], dz = b[2] - a[2], run = Math.hypot(dx, dz), turn = Math.atan2(dx, dz), rise = (b[1] - a[1]) / run;

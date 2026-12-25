@@ -4,7 +4,7 @@ import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import type { Craft, Spec } from "./flight/spec";
 import { LASTS, WAITS } from "./run/afoot";
-import { note, noteShaken } from "./run/deeds";
+import { note, noteSea, noteShaken } from "./run/deeds";
 import { choices, crateWorth, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rarePart, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
@@ -182,6 +182,7 @@ export function createCourse(o: {
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
         for (const c of note(settings.deeds, journey.legs, brought > 0)) o.onEarned(c);
+        if (way.to.sea) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
       settings.landed = true; o.onLanded();
     }

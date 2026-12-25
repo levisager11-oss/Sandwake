@@ -76,7 +76,8 @@ export class Soft {
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
       const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
-      if (s.light && [a + 1, a + nx + 1, a + nx + 2].some((o) => Math.abs(this.at[o * 3 + 1] - this.at[a * 3 + 1]) > 3.4)) continue;
+      // (Nor where the rock falls away: it would lie before it like a veil.)
+      if (s.light && [a + 1, a + nx + 1, a + nx + 2].some((o) => Math.abs(this.at[o * 3 + 1] - this.at[a * 3 + 1]) > 1.7)) continue;
       // Not inside the rock, nor under what has been built.
       if (z < s.wall(x, s.sand(x, z) + 2) - 3 || k.built.some((b) => b(x, s.sand(x, z), z))) continue;
       this.quad(a, a + nx + 1, a + nx + 2, a + 1);
