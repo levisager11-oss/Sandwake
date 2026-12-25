@@ -272,3 +272,5 @@ changed with a word.
 - **Havens of the canyon hang on its walls** where a wide gorge runs straight: a table on a fan of long timbers, houses on beams and in hollows, lifts, water channels, and a rope bridge across the gorge that one flies over to land. Models:
   Mesa Verde, Phugtal, Cuenca. The cold ones are dead-level galleries, the left ones have had a piece of the cliff come down through them. They took the place of the cave havens that stood on the plateau.
 - **Havens of the black land are iron works** dug into old flows: furnaces, chimneys one sees from afar, and casting beds that glow at night.
+- **The river of the canyon** is green with clouds of silt, brown over its bars, and mirrors the walls: gold where the sun reaches them. Where it runs over stones it breaks into white. The edge of a wall's shade is soft down there, as it is
+  so far below.

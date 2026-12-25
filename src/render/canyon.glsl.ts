@@ -113,7 +113,8 @@ void main() {
     ground = mix(ground, mix(vec3(0.20, 0.135, 0.085), vec3(0.105, 0.118, 0.052), smoothstep(0.50, 0.66, small.y)), bank * 0.8);
   }
 
-  float penumbra = max(uSunSoft, min(0.75 * fwidth(s.horizon), 0.25));
+  // (On the level floor the net's own steps would show in the edge of the shade that a wall throws from two hundred metres up. So far off it is soft anyhow.)
+  float penumbra = max(uSunSoft, min(0.75 * fwidth(s.horizon), 0.25)) + (0.018 + 0.030 * river) * (1.0 - wall) * smoothstep(40.0, 6.0, low);
   float sunny = smoothstep(-penumbra, penumbra, uSunSlope - s.horizon) * smoothstep(-0.02, 0.05, dot(G, uLamp));
   // (On a face as steep as that the edge of the shade would come out in teeth all the same.)
   if (face > 0.0) { sunny = mix(sunny, fallSun(fall) * smoothstep(-0.02, 0.10, dot(G, uLamp)), face); s.sky = mix(s.sky, mix(0.34, 0.62, smoothstep(0.0, 210.0, fall.y)), face); }
@@ -131,16 +132,25 @@ void main() {
 
   if (wet * wall > 0.0) { vec3 H = normalize(uLamp + V); colour += (uSunLight * sunny * pow(max(dot(N, H), 0.0), 60.0) * 0.22 + open * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0)) * wet * wall * (1.0 - river); }
   if (river > 0.004) {
-    float t = uTime * 0.6; vec2 q = vGround / 1024.0;
-    vec2 wave = (textureLod(uVeil, q * 61.0 + t * 0.02, max(log2(flat_ * 61.0 / 2.0), 2.5)).zw - 0.5) * 0.05 + (textureLod(uVeil, q.yx * 173.0 - t * 0.03, max(log2(flat_ * 173.0 / 2.0), 2.5)).zw - 0.5) * 0.05 * near;
+    // Slow green water with clouds of silt in it, brown over its bars and along the banks; where it runs over stones it is rough and breaks into white.
+    vec4 silt = textureLod(uVeil, at / 1430.0 + uTime * vec2(0.0004, -0.0003), 1.0);
+    vec4 w1 = anew(vGround + vec2(0.9, -0.6) * uTime, 41.0, 2.0, flat_, r, 21.0), w2 = anew(vGround.yx + 5.0 * (w1.xy - 0.5) + vec2(-0.7, 1.0) * uTime, 137.0, 1.8, flat_, r, 23.0);
+    float race = smoothstep(0.570, 0.650, silt.z * 0.55 + mid_.y * 0.45), fine = 1.0 - smoothstep(0.20, 1.5, flat_);
+    float shoal = max(smoothstep(0.560, 0.70, mid_.z * 0.50 + silt.y * 0.50 + 0.05 * (w1.y - 0.5)), smoothstep(0.004, 0.020, low));
+    vec2 wave = (w1.yz - 0.5) * (0.055 + 0.24 * race) + (w2.zy - 0.5) * (0.045 + 0.28 * race) * fine;
     vec3 M = normalize(vec3(-wave.x, 1.0, -wave.y)), R = reflect(-V, M); R.y = max(abs(R.y), 0.002);
-    // What stands over there: a wall up to its rim, and over it the sky.
-    float over = R.y / max(length(R.xz), 1e-3) * 150.0;
-    vec3 sky = airLight(R), stone = mix(DEEP, PALE, 0.35 + 0.3 * sin(over * 0.13)) * (thrown + max(uSky0, 0.0) * 0.4 + uSunLight * 0.35 * smoothstep(90.0, 170.0, over));
-    vec3 seen = mix(stone, sky, smoothstep(170.0, 215.0, over + (small.y - 0.5) * 40.0));
-    vec3 H = normalize(uLamp + V); seen += uSunLight * sunny * pow(max(dot(M, H), 0.0), 900.0) * 9.0;
-    float f = 0.10 + 0.90 * pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 2.6);
-    vec3 below = vec3(0.060, 0.125, 0.090) * (uSunLight * sunny * uLamp.y + open * 0.5 * s.sky + thrown);
+    // What stands over there: a wall up to its rim, in the sun as far down as that reaches over the other rim, and over it the sky.
+    vec2 there = R.xz / max(length(R.xz), 1e-3); float over = R.y / max(length(R.xz), 1e-3) * 150.0, flatSun = max(length(uLamp.xz), 0.05);
+    float lit = smoothstep(-0.05, 0.45, -dot(there, uLamp.xz) / flatSun) * smoothstep(-22.0, 22.0, over - 215.0 + 190.0 * uLamp.y / flatSun) * smoothstep(0.0, 0.10, uLamp.y);
+    vec3 sky = airLight(R), stone = mix(DEEP, PALE, 0.42 + 0.30 * sin(over * 0.13 + 2.0 * (w1.z - 0.5))) * (thrown + max(uSky0, 0.0) * 0.42 + uSunLight * 0.62 * lit);
+    vec3 seen = mix(stone, sky, smoothstep(185.0, 225.0, over + (small.y - 0.5) * 40.0));
+    vec3 H = normalize(uLamp + V); float nh = max(dot(M, H), 0.0); seen += uSunLight * sunny * (pow(nh, 700.0) * 7.0 + pow(nh, 60.0) * 0.22 * (0.4 + race));
+    float f = 0.09 + 0.91 * pow(1.0 - clamp(dot(V, M), 0.0, 1.0), 2.4);
+    vec3 falls_ = uSunLight * sunny * uLamp.y + open * 0.5 * s.sky + thrown;
+    vec3 below = mix(mix(vec3(0.046, 0.138, 0.104), vec3(0.098, 0.200, 0.122), clamp(silt.y * 1.7 - 0.35, 0.0, 1.0)), mix(vec3(0.185, 0.130, 0.078), vec3(0.265, 0.185, 0.115), small.y), 0.62 * shoal) * falls_;
+    // (White only on the crests of what is rough, in shreds.)
+    float white = race * smoothstep(0.585, 0.74, 0.42 * w1.z + 0.58 * mix(0.5, w2.y, 0.35 + 0.65 * fine)) * (0.45 + 0.55 * smoothstep(0.42, 0.58, w2.x));
+    f *= 1.0 - 0.8 * white; below = mix(below, vec3(0.70, 0.72, 0.70) * falls_, 0.85 * white);
     colour = mix(colour, mix(below, seen, f), river);
   }
   colour *= stormShade(vPos, uEye);
