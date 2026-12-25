@@ -211,3 +211,7 @@ changed with a word.
 - **The stick stays** where the thumb first touched (a player's wish); in the menu it can follow the thumb as before, which answers faster when one turns back from far out.
 - **Red pennants** stand wherever a rope is still to be made fast, and the ring counts (2/4). A player found only three of the four: sand-coloured coils on sand, one always behind the aircraft.
 
+
+## 1.0.2 (2026-12-25)
+
+- **Back on the title everything of the flight goes**: the mark over the next haven, the line and the points were only told while somebody flies, and stayed as they were last drawn (found by the owner).
