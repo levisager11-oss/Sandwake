@@ -254,6 +254,10 @@ changed with a word.
   (owner: they should look better; before, it was painted streaks on three bands).
 - **Bushes** are painted one by one from 90 m on (each square of a turned net has one at most, with its shadow), and real ones stand closer by.
 - **Lava has two ages**: black flows with ragged fronts lie over old brown ones with lichen, ash and tufts, and run round the cones. In the cracks it floats under plates of crust, open in some places, closed over in others.
+- **Lava is ropes and rubble.** Two patterns are painted once at the start (`lava.glsl.ts`): toes of smooth lava that lie over one another, with their ropes, and a heap of broken pieces. The first is read at four sizes, from a whole flow to what one
+  steps over; ash and sand fill what lies low in it. Smooth flows are lead with a cold sheen, rough ones swallow the light. Cinder is grey and black; its dull red comes down from the rim in streaks.
+- **The black land ends in a front** as high as a house (`front.ts`), in lobes with notches between them. Here and there the dunes have blown up over it: there one walks up, elsewhere one slides back. Nothing glows where there is still sand.
+- **The great volcano is seen from thirty kilometres.** The ground ends in the haze at some eleven; beyond that the mountain is one flat piece in the same draw as its plume, and both fade as the air has it.
 - **The sea ends a flight** for whoever touches it. The wind from the sea rises at the cliffs and carries every aircraft along them without a beat.
 - **Cost:** the sea is asked where the shore is only near the shore, and what foam is made of only where there can be some: half the time it took before. Phones build all lands while loading, or each would hold up one
   picture for a quarter of a second when it is first seen (measured on the owner's iPhone).

@@ -9,6 +9,7 @@ import type { Flight } from "../flight/flight";
 import { columnsNear, type Column } from "../world/air";
 import { draughtAt } from "../world/canyon";
 import { height, WIND, WIND_SPEED } from "../world/dunes";
+import { frontAt } from "../world/front";
 import { floorAt, landAt, type Floor } from "../world/lands";
 import type { Light, Stage } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
@@ -36,7 +37,7 @@ const premultiplied = { transparent: true, depthWrite: false, depthTest: false, 
 const TINTS = { sand: [0.9, 0.79, 0.66], salt: [0.97, 0.96, 0.94], water: [0.86, 0.90, 0.94], sea: [0.88, 0.93, 0.95], ash: [0.30, 0.285, 0.275], red: [0.86, 0.55, 0.38] } as const;
 const FLAKE = new Vector3(0.66, 0.64, 0.62);
 /** What lies on the dry ground of a land. */
-const dustOf = (floor: Floor, x: number, z: number): keyof typeof TINTS => { if (floor !== "sand") return floor; const { land, share } = landAt(x, z); return share < 0.5 ? "sand" : land === "black" ? "ash" : land === "canyon" ? "red" : "sand"; };
+const dustOf = (floor: Floor, x: number, z: number): keyof typeof TINTS => { if (floor !== "sand") return floor; const { land, share, depth } = landAt(x, z); if (land === "black") { const f = frontAt(x, z, depth); return f.far > 100 * f.sand ? "ash" : "sand"; } return share < 0.5 ? "sand" : land === "canyon" ? "red" : "sand"; };
 
 interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number; drops: boolean }
 
