@@ -276,7 +276,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (course.run.free || course.run.end === "left" || course.run.end === "landed") course.reborn();
     course.putAway();
     haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null); chosen = null;
-    flying = taken = false; since = 0; titleView = chase.heading;
+    flying = taken = false; since = 0; titleView = chase.heading; advised = 0; // (what one was told belongs to that flight)
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
     legUi.frame(null, 0, 0, false); // (it is only told while somebody flies: the mark over the goal, the line and the points would stay)
   }
