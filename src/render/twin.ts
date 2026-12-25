@@ -12,8 +12,8 @@ export interface Twin {
   at: number[];
   /** Marks what this one is to show. */
   show(o: Object3D): void;
-  /** Draws it. `level`: the height of the water. */
-  draw(scene: Scene, eye: Eye, level: number, part: Part): void;
+  /** Draws it. `level`: the height of the water. `upTo`: an upright wall, nothing beyond it is drawn: the way towards the eye from there, and how far before it the eye is (m). */
+  draw(scene: Scene, eye: Eye, level: number, part: Part, upTo?: { x: number; z: number; before: number } | null): void;
   dispose(): void;
 }
 
@@ -41,7 +41,7 @@ export function createTwin(renderer: WebGLRenderer, width: number, height: numbe
   const twin: Twin = {
     texture: target.texture, at: [0, 0, 0, 0],
     show(o) { o.traverse((c) => { if (!c.layers.isEnabled(layer)) c.layers.enable(layer); }); },
-    draw(scene, eye, level, { x, y, w, h }) {
+    draw(scene, eye, level, { x, y, w, h }, upTo = null) {
       if (!lights.length) { scene.traverse((o) => { if ((o as Light).isLight) lights.push(o as Light); }); for (const l of lights) l.layers.enable(layer); }
       // Mirrored at the water, and its picture turned upside down once more: so it is an eye like any other, and front stays front.
       over.makeScale(1, -1, 1).setPosition(0, 2 * level, 0);
@@ -49,6 +49,13 @@ export function createTwin(renderer: WebGLRenderer, width: number, height: numbe
       below.matrixWorldInverse.copy(below.matrixWorld).invert();
       crop.set(1 / w, 0, 0, -x / w, 0, 1 / h, 0, y / h, 0, 0, 1, 0, 0, 0, 0, 1);
       below.projectionMatrix.multiplyMatrices(crop, eye.projectionMatrix);
+      if (upTo) {
+        // The far end of the view is laid into the wall: whatever stands behind it falls away like everything that is too far. (How deep something lies is told by its share of the way to the wall: k says from
+        // where on that is told finely enough.)
+        const m = below.matrixWorld.elements, p = below.projectionMatrix.elements, k = 2 / upTo.before, d = upTo.before - upTo.x * eye.position.x - upTo.z * eye.position.z;
+        const c = [0, 4, 8, 12].map((i) => upTo.x * m[i] + upTo.z * m[i + 2] + (i === 12 ? d : 0));
+        for (let i = 0; i < 4; i++) p[i * 4 + 2] = p[i * 4 + 3] - k * c[i];
+      }
       below.projectionMatrixInverse.copy(below.projectionMatrix).invert();
       twin.at[0] = 0.5 / w; twin.at[1] = -0.5 / h; twin.at[2] = 0.5 - 0.5 * x / w; twin.at[3] = 0.5 + 0.5 * y / h;
       const shadows = renderer.shadowMap.autoUpdate, own = scene.matrixWorldAutoUpdate, a = renderer.getClearAlpha(), back = scene.background;
