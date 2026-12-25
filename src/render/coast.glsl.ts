@@ -1,6 +1,7 @@
 // The coast: dry grass and pale stone that break off at the sea, and the sea itself, with a swell, white horses farther out, and surf
 // that runs up and draws back along the foot of the cliffs and round every stack.
 import { CLIFF_GLSL, NET_GLSL } from "./cliff.glsl";
+import { DOWNS_GLSL } from "./downs.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
 import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
@@ -16,7 +17,7 @@ in float vDeep;
 #endif
 uniform vec2 uOrigin, uWrap[RINGS];
 uniform vec3 uAt[RINGS];
-${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}${SEA_GLSL}
+${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}${SEA_GLSL}${DOWNS_GLSL}
 const vec3 DEEP = vec3(0.475, 0.415, 0.335), MID = vec3(0.625, 0.575, 0.485), PALE = vec3(0.790, 0.760, 0.690), DARK = vec3(0.300, 0.262, 0.222);
 void main() {
   vec3 toEye = uEye - vPos;
@@ -70,44 +71,42 @@ void main() {
     if (s.told.y < 200.0 && s.told.x < 900.0) { float edge_ = ${SHORE.toFixed(1)} - 2.5 * (surf.level - 0.3); sea *= smoothstep(edge_ - 1.2, edge_ + 1.2, s.told.y) * smoothstep(6.0, 3.0, up); bay = smoothstep(${SHORE.toFixed(1)} + 9.0, ${SHORE.toFixed(1)} + 3.0, s.told.y) * smoothstep(11.0, 7.0, up) * smoothstep(0.02, 0.0, wall); }
   }
   if ((sea < 0.996 || deep_ < 0.3) && bay < 0.996) {
-    vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(vGround, 7.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 37.0, 2.8, flat_, r, 5.0);
+    // (Read at a size between a pixel's length and its width: at the length alone all of it would be drawn out into streaks towards the horizon.)
+    float size_ = sqrt(sqrt(max(length(px) * length(py), 1e-9)) * flat_);
+    vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(vGround, 5.0, 2.6, size_, r, 3.0);
 #ifndef ALONE
-    if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.30, vDeep / ${WIDE.toFixed(1)} - 0.40 + (land.z - 0.5) * 0.4 + (mid_.z - 0.5) * 0.5 + (small.y - 0.5) * 0.4); if (share < 0.004) discard; }
+    if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.38, vDeep / ${WIDE.toFixed(1)} - 0.40 + (land.z - 0.5) * 0.7 + (mid_.y - 0.5) * 0.35 + (mid_.z - 0.5) * 0.25); if (share < 0.004) discard; }
 #endif
-    float shut = 0.0, near = 1.0 - smoothstep(0.04, 0.35, flat_);
+    float shut = 0.0;
+#ifdef ALONE
+    const float whole = 1.0;
+#else
+    float whole = smoothstep(${(0.55 * WIDE).toFixed(1)}, ${WIDE.toFixed(1)}, vDeep);
+#endif
     vec3 rock = vec3(0.0), W = G;
     if (wall > 0.003 && known && s.told.y < ${(ROUND + 38 + FALL - SURF).toFixed(1)} && s.told.x < 900.0) gAlong = bayAlong(at);
     if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, shut);
-    // Dry grass that the wind from the sea combs, sand in the hollows, bare pale stone where the turf has torn, above all on slopes and along the edge.
-    // (What is finer than a pixel is not even looked up, and nothing of it on a sheer wall.)
-    vec4 tufts = vec4(0.5), stones = vec4(0.5, 0.5, 0.2, 0.5), blade = vec4(0.5);
-    float close_ = (1.0 - smoothstep(0.02, 0.10, flat_)) * step(wall, 0.98);
-    if (near > 0.0 && wall < 0.98) { tufts = textureGrad(uVeil, vGround * (173.0 / 1024.0), px * (173.0 / 1024.0), py * (173.0 / 1024.0)); stones = textureGrad(uCrust, vGround * (61.0 / 1024.0), px * (61.0 / 1024.0), py * (61.0 / 1024.0)); }
-    if (close_ > 0.0) blade = textureGrad(uVeil, vGround * (607.0 / 1024.0), px * (607.0 / 1024.0), py * (607.0 / 1024.0));
-    float bare = smoothstep(0.50, 0.68, land.w * 0.30 + mid_.w * 0.38 + small.w * 0.32 + 0.75 * smoothstep(0.12, 0.42, steep)), grass = smoothstep(0.36, 0.52, land.y * 0.30 + mid_.y * 0.42 + small.z * 0.28) * (1.0 - bare) * smoothstep(9.0, 22.0, up);
-    vec3 level = mix(vec3(0.640, 0.560, 0.430), vec3(0.545, 0.490, 0.390), clamp(mid_.z * 1.6 - 0.3, 0.0, 1.0)), stone = mix(MID, PALE, clamp(small.z * 1.5 - 0.25 + 0.4 * (mid_.x - 0.5), 0.0, 1.0)) * (1.0 - 0.35 * stones.z * near);
-    // (Two kinds of it: straw where it is dry, a dull green where water stays longer.)
-    vec3 blades = mix(vec3(0.520, 0.440, 0.275), vec3(0.275, 0.268, 0.158), smoothstep(0.40, 0.62, land.x * 0.4 + mid_.x * 0.4 + small.x * 0.2 + 0.12 * clamp(-dot(s.slope, vec2(0.0, 1.0)) * 4.0, -1.0, 1.0)));
-    // (Single tufts and blades, as far as one can tell them apart.)
-    blades *= 1.0 + close_ * (blade.z - 0.5) * 1.1; level *= 1.0 + close_ * (blade.y - 0.5) * 0.4;
-    float comb = textureLod(uVeil, vGround * (5.0 / 1024.0) + 0.05 * mid_.xz + vec2(0.010, -0.034) * uTime, 2.0).y;
-    blades *= 0.72 + 0.35 * tufts.z * near + 0.21 * (1.0 - near) + 0.40 * smoothstep(0.42, 0.66, comb);
-    level = mix(mix(level, stone, bare), blades, grass * (0.80 + 0.20 * near * (2.0 * tufts.y - 1.0)));
-    float under = 0.0;
-    if (wall < 0.98 && up > 6.0) {
-      float painted = smoothstep(90.0, 210.0, dist), on_ = step(0.002, painted); // (close by stand real ones, see scatter/)
-      vec3 tuft = painted * grown(at, 2.4, on_ * 0.9 * (0.25 + 0.75 * grass) * (1.0 - 0.8 * bare), 0.58, flat_, 471u), bush = painted * grown(at + 3.0, 9.5, on_ * clamp(2.2 * (mid_.y * 0.66 + land.y * 0.34) - 0.92, 0.0, 0.55), 1.7, flat_, 472u), block = painted * grown(at + 1.0, 5.2, on_ * (0.55 * smoothstep(0.16, 0.40, steep) + 0.05 * bare), 0.95, flat_, 473u);
-      level = mix(level, mix(vec3(0.420, 0.375, 0.215), vec3(0.265, 0.270, 0.150), tuft.z), tuft.x * 0.85);
-      level = mix(level, stone * (0.75 + 0.5 * block.z), block.x);
-      level = mix(level, mix(vec3(0.125, 0.140, 0.070), vec3(0.200, 0.190, 0.105), bush.z), bush.x);
-      under = max(max(tuft.y * 0.55 * (1.0 - tuft.x), block.y * 0.8 * (1.0 - block.x)), bush.y * 0.85 * (1.0 - bush.x)) * (1.0 - wall);
+    Lies lies = Lies(vec3(0.4), vec2(0.0), 0.0); bool shore_ = known && s.told.x > ${(FALL - 8).toFixed(1)} && up < 40.0;
+    if (wall < 0.98) {
+      if (shore_) lies = sands(at, size_, bed_, surf.wetted + 0.35, s.told.x - ${FALL.toFixed(1)}, mid_);
+      else {
+        lies = downs(at, size_, steep, known ? -s.told.x : 900.0, whole, land, mid_);
+        float painted = smoothstep(90.0, 210.0, dist), on_ = step(0.002, painted); // (close by stand real ones, see scatter/)
+        if (on_ > 0.0) {
+          vec3 bush = painted * grown(at + 3.0, 9.5, clamp(2.2 * (mid_.y * 0.66 + land.y * 0.34) - 0.98, 0.0, 0.40), 1.5, flat_, 472u), block = painted * grown(at + 1.0, 5.2, 0.40 * smoothstep(0.16, 0.40, steep), 0.95, flat_, 473u);
+          lies.colour = mix(lies.colour, vec3(0.500, 0.455, 0.375) * (0.75 + 0.5 * block.z), block.x);
+          lies.colour = mix(lies.colour, mix(vec3(0.140, 0.150, 0.080), vec3(0.200, 0.190, 0.105), bush.z), bush.x);
+          lies.under = max(lies.under, max(block.y * 0.8 * (1.0 - block.x), bush.y * 0.7 * (1.0 - bush.x)));
+        }
+      }
+      lies.under *= 1.0 - wall;
     }
-    vec2 g = (blade.xy - 0.5) * (0.4 + 1.1 * grass) * close_ + (tufts.xy - 0.5) * (0.30 + 0.9 * grass) * near + (stones.xy - 0.5) * 0.9 * bare * near + (small.xz - 0.5) * 0.35 * bare;
+    vec3 level = lies.colour; float under = lies.under; vec2 g = lies.lean;
     // What the sea reaches is dark and wet, and at the very foot green.
     // (Rock higher up, where the spray falls; sand no farther than the last waves have come.)
-    float wet = mix(smoothstep(surf.wetted + 0.12, surf.wetted - 0.12, bed_ + 0.5 * (small.y - 0.5)), 1.0 - smoothstep(1.0, 7.0, up + (small.y - 0.5) * 5.0), wall);
+    float wet = mix(smoothstep(surf.wetted + 0.12, surf.wetted - 0.12, bed_ + 0.4 * (mid_.z - 0.5)), 1.0 - smoothstep(1.0, 7.0, up + (mid_.z - 0.5) * 5.0), wall);
     vec3 ground = mix(level, rock, wall);
-    ground = mix(ground, ground * vec3(0.42, 0.44, 0.40), wet * 0.85); ground = mix(ground, vec3(0.085, 0.105, 0.045), wall * (1.0 - smoothstep(0.4, 3.0, up)) * 0.7);
+    ground = mix(ground, ground * mix(vec3(0.60, 0.58, 0.55), vec3(0.42, 0.44, 0.40), wall), wet * 0.85); ground = mix(ground, vec3(0.085, 0.105, 0.045), wall * (1.0 - smoothstep(0.4, 3.0, up)) * 0.7);
     N = normalize(mix(normalize(G + vec3(-g.x, 0.0, -g.y)), W, wall));
     vec3 open = max(uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ, 0.0);
     colour = ground * (uSunLight * sunny * (1.0 - under) * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky * (1.0 - 0.45 * under) + uBounce * (0.05 + 0.12 * (1.0 - s.sky))) * (1.0 - 0.35 * shut * wall);
