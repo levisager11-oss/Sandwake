@@ -3,6 +3,7 @@
 import { BAR, SPIT, SURF } from "../world/bays";
 import { BAYS_GLSL } from "./bays.glsl";
 import { FALLS_GLSL } from "./falls.glsl";
+import { BEHIND, BEHIND_FAR, FAR_APART } from "./onto";
 import { BED, FALL, FLOOR, GORGES, LANDS, LEVELLED, RIFT, SALT, SEA, SHELF, STACKS, UNDERCLIFF, VENTS, VOLCANO, WIDE, type Land, type Shelf } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
@@ -147,7 +148,7 @@ float other(vec2 w) {
   fallAt(w);
   // (On the plateau both are as high: then the nearer one counts. Away from both, the front of the next bench. And by a waterfall the wall over which it comes.)
   if (gPick < 0) gPick = fallNearest(one, two);
-  if (gPick < 0) gPick = away > 2.6 ? 2 : h < i - 0.01 || h < i + 0.01 && one < two ? 0 : 1;
+  if (gPick < 0) gPick = away > (gPoint > ${FAR_APART.toFixed(1)} ? ${BEHIND_FAR.toFixed(3)} : ${BEHIND.toFixed(3)}) ? 2 : h < i - 0.01 || h < i + 0.01 && one < two ? 0 : 1;
   float t = 0.0, up = away > 2.0 || gPick == 2 ? benches(w, t) * smoothstep(2.0, 5.0, away) * fallRough() : 0.0;
   gThrough = gPick == 0 ? one - 1.0 : gPick == 1 ? two - 1.0 : fract(t - 0.42); gLines = gPick == 2 ? vec4(0.48, 0.52, 0.48, 0.52) : ${edges(SHELF)}; gThick = gPick == 0 ? ${GORGES[0].wall.toFixed(1)} : gPick == 1 ? ${GORGES[1].wall.toFixed(1)} : 0.0;
   // (Those of the fall are looked for a little beyond where they are: so a point surely comes to lie on the level. And what stands on top of it well behind the rim stays there: others are nearer.)

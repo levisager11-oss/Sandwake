@@ -1,10 +1,11 @@
 // Draws the dune sea: a net of points over every ring, and the look of the sand on it.
 import { BufferGeometry, Float32BufferAttribute, Frustum, GLSL3, Matrix4, Mesh, ShaderMaterial, type Object3D, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
-import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
+import { CELLS, cellOf, FINE, POINTS, RINGS, STEP } from "./clipmap";
 import { GRIT, PEBBLES } from "./close";
 import { CLAY, type Detail } from "./detail";
 import { figureUniforms } from "./figure";
 import type { Ground } from "./ground";
+import { SPAN } from "./onto";
 import { createCovers, createPieces, type Covers } from "./covers";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL } from "./lands.glsl";
@@ -49,7 +50,7 @@ vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
   if (shape.w < -4000.0) return vec3(at.x, shape.x + shape.y, at.y);
   if (shape.w < 0.0) {
     float c = -shape.w - 1.0, far = floor(c * 0.0625), a = (c - 16.0 * far) * 0.19634954084936207;
-    vec2 go = vec2(cos(a), sin(a)) * (far / 63.5 - 1.0) * wide;
+    vec2 go = vec2(cos(a), sin(a)) * (far / 63.5 - 1.0) * ${SPAN.toFixed(3)} * wide;
     return vec3(at.x + go.x, shape.x + shape.y + shape.z, at.y + go.y);
   }
   // Two small numbers in one: what lies there, and how far up on its dune.
@@ -97,22 +98,11 @@ uniform int uReady; // the finest ring that holds anything yet
 uniform sampler2D uVeil; uniform vec2 uWind, uTile[14];
 uniform vec4 uTide;
 
-ivec2 fitted(ivec2 i, int ring) {
-  // The hole in the middle follows the ring inside it, which moves in smaller steps.
-  int a = int(uSide) / 4;
-  if (ring > uInner) {
-    if (i.x == a || i.x == 3 * a) i.x += uStart[ring].z;
-    if (i.y == a || i.y == 3 * a) i.y += uStart[ring].w;
-  }
-  // Where that hole lies a cell off, its edge passes one corner of the ring inside by. So that ring leaves it out as well, or
-  // the sky would shine through in between.
-  if (ring < RINGS - 1) {
-    int end = int(uSide); ivec2 off = uStart[ring + 1].zw;
-    if (i.x == 0 || i.x == end) i.y = off.y < 0 && i.y < 4 ? 0 : off.y > 0 && i.y > end - 4 ? end : i.y;
-    if (i.y == 0 || i.y == end) i.x = off.x < 0 && i.x < 4 ? 0 : off.x > 0 && i.x > end - 4 ? end : i.x;
-  }
-  return i;
-}
+// The hole in the middle follows the ring inside it, which moves in smaller steps: so now and then a ring has to lie a cell further on, and all of it does. Only its outermost row stays, two cells wide then on
+// one side and nothing on the other: there every point has slid onto one of the next ring anyway. (Were only the edge of the hole moved, the squares along it would be two cells wide. In the middle of such a one
+// lies a data point that knows of no edge, see \`other\` in ground.ts: a rim that passes by there would have a row of teeth, one for each square.)
+int moved(int i, int off, int end) { return i == 0 || i == end ? i : clamp(i + off, 0, end); }
+ivec2 fitted(ivec2 i, int ring) { return ring > uInner ? ivec2(moved(i.x, uStart[ring].z, int(uSide)), moved(i.y, uStart[ring].w, int(uSide))) : i; }
 
 void main() {
   int ring = int(aBlock.z);
@@ -136,12 +126,9 @@ void main() {
     if (gLand) {
       // Where another land is alone each point lies on a line of the coarser net, between two of its points, and may go to either: no gap can open. It goes to the one that is about as high as itself, or
       // the rim of a wall would sink halfway to its foot wherever a point of the one slides to a point of the other.
-      // (What counts is where it belongs, not where "fitted" has moved it for the hole: on such a line two pieces meet that may be crossed and not, and they have to agree.)
-      ivec2 home = ivec2(floor(position.xz + aBlock.xy)), a = ivec2(int(uSide) / 4); bvec2 line = bvec2(home.x == a.x || home.x == 3 * a.x, home.y == a.y || home.y == 3 * a.y);
-      if (fract(position.x) > 0.25) line = bvec2(true);
-      home = uStart[ring].xy + ivec2(line.x ? home.x : i.x, line.y ? home.y : i.y);
-      odd = home & 1; from = home - odd; next = from; or_ = from + 2 * odd;
-      if (odd.x + odd.y == 2) { if (position.y > 0.5) next = or_ = home; else { next = from + ivec2(2, 0); or_ = from + ivec2(0, 2); } }
+      or_ = from + 2 * odd;
+      // The one between four of them: in a crossed net it stays, for there is a point of the coarser one as well. In the other it goes along the diagonal. (Where two pieces meet that may be crossed and not they have to agree: there it stays.)
+      if (odd.x + odd.y == 2) { ivec2 part = ivec2(position.xz) % (int(uSide) / 4); if (position.y > 0.5 || part.x == 0 || part.y == 0) next = or_ = cell; else { next = from + ivec2(2, 0); or_ = from + ivec2(0, 2); } }
     }
 #ifdef LAND
     if (middle) { next = from + 1; or_ = from + 2 * odd; }
@@ -166,7 +153,9 @@ void main() {
   vec2 land = vec2(p.z * uWind.x - p.x * uWind.y, dot(p.xz, uWind)) / 9700.0 + uTile[11];
   vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
 #endif
-  vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
+  // (No farther out than that ring reaches: beyond it the data begins again from the other side. Only the widest net has points there, where they have moved onto an edge.)
+  float held = ${(CELLS / 2 - STEP / 2 - 0.5).toFixed(1)} * uAt[fine].z;
+  vRingUv = (clamp(p.xz, uEye.xz - held, uEye.xz + held) + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef LAND
   vClip = gl_Position; vLean = lean;
@@ -348,7 +337,8 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
         const c = cellOf(i);
         for (let bz = 0; bz < 4; bz++) for (let bx = 0; bx < 4; bx++) {
           if (i > inner && bx > 0 && bx < 3 && bz > 0 && bz < 3) continue;
-          if (!seen(at[i * 3] + (bx * q - 2) * c, at[i * 3 + 1] + (bz * q - 2) * c, (q + 4) * c, tall)) continue;
+          // (Points may lie outside of their piece: the ring is a cell further on now and then, and onto the rim of a wall they come from up to 1.4 cells away.)
+          if (!seen(at[i * 3] + (bx * q - 3) * c, at[i * 3 + 1] + (bz * q - 3) * c, (q + 6) * c, tall)) continue;
           if (covers.sort((start[i * 4] + bx * q - 2) * c, (start[i * 4 + 1] + bz * q - 2) * c, (q + 4) * c, bx * q, bz * q, i)) own.add(bx * q, bz * q, i);
         }
       }
