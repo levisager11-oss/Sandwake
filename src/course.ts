@@ -23,8 +23,8 @@ import { nearestStone, type FindKind } from "./world/places";
 import { before, lead, move } from "./world/storm";
 
 const about = (raid: Raid): boolean => { for (const r of raid.raiders) if (!r.done) return true; return false; };
-/** One of a few short lines for each kind of haven; a haven keeps its own. (By the sea there is no sand in the rooms.) */
-const wordsOf = (h: Haven): string => { const n = Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3; return (h.land === "coast" || h.land === "canyon") && h.temper === "left" && n === 1 ? T.leftBirds : T[`${h.temper}${n}`]; };
+/** One of a few short lines for each kind of haven; a haven keeps its own. (Sand gets into the rooms among the dunes alone.) */
+const wordsOf = (h: Haven): string => { const n = Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3; return h.land && h.temper === "left" && n === 1 ? T.leftBirds : T[`${h.temper}${n}`]; };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
