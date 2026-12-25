@@ -18,21 +18,23 @@ export interface Subject {
 
 const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0;
-/** The mean, what 99 of 100 stay under, the longest; and the processor's part. */
-const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " w" + mean(f.work).toFixed(1);
+/** The mean, what 99 of 100 stay under, the longest, how many came late; and the processor's part. */
+const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1);
 /** Over the dunes between 24 and 40 km away from every other land. */
 const HOME = { x: 3000, z: -8000 };
 
 export async function measure({ stage, put, fly }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace;
   let at = 0;
-  const step = (name: string): void => say(++at + " / " + (1 + LANDS.length * 3) + "  " + name);
+  const step = (name: string): void => say(++at + " / " + (2 + LANDS.length * 3) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false;
+    // (At full sharpness: what a small picture takes says nothing about how sharp a land can be.)
+    const from = stage.numbers.scale; stage.setQuality(stage.numbers.quality);
     put(HOME.x, HOME.z, 0.6, 150);
     step("dunes"); await fly(4);
-    lines.push("L" + stage.numbers.quality + " " + stage.numbers.width + "×" + stage.numbers.height + ", dunes " + told(await fly(8)));
+    lines.push("L" + stage.numbers.quality + " " + stage.numbers.width + "×" + stage.numbers.height + " (it was ×" + from.toFixed(2) + "), dunes " + told(await fly(8)));
     for (const land of LANDS) {
       const b = BEGINNINGS[land], was = state(land), out: string[] = [];
       put(HOME.x, HOME.z, 0.6 + LANDS.indexOf(land), 150); await fly(2.5);
@@ -50,6 +52,7 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       out.push("inside " + told(await fly(5)));
       lines.push(land + ": " + out.join(", "));
     }
+    put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
   } finally { stage.probe.pace = paced; }
   return lines.join("\n");
 }
