@@ -17,19 +17,41 @@ vec3 course(float s, float y) {
   vec2 other = fract(sin(vec2(id * 12.9898, id * 39.425)) * 4375.85);
   return vec3(s / ${WALL_M.toFixed(1)} + other.x, y / ${WALL_M.toFixed(1)} + (other.y - 0.5) * 0.10, min(f, 1.0 - f) * ${(0.82 * WALL_M).toFixed(1)});
 }
+// Whether the net is so wide there that single triangles of it say little: from cells of 32 m on, and before that as far as it has turned into such a one.
+float wideNet() { return vRing > 3 ? 1.0 : vRing == 3 ? vMorph : 0.0; }
 // What is a wall is said by the net itself, whose edges lie where those of the walls are. The slopes that are kept with the ground know them only to some metres: beyond an edge they would still paint rock
 // onto the level, in teeth. So where the two do not agree the place faces the way the net does.
 float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
   vec3 F = cross(dPx, dPy); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
+  // (Far out a triangle is as large as a whole bay of the cliff, and one that happens to turn towards the sun would flash. So there the net only tells how steep it is, and which way the wall runs is told by the ground
+  // round its points.)
+  float far = wideNet() * smoothstep(0.15, 0.45, length(vLay));
+  if (far > 0.0) { vec2 way = normalize(-vLay) * length(F.xz); F = normalize(mix(F, vec3(way.x, F.y, way.y), far)); }
   float w = smoothstep(0.80, 0.62, F.y), said = smoothstep(0.80, 0.62, G.y);
-  G = normalize(mix(G, F, clamp(abs(w - said) * 1.5, 0.0, 1.0)));
+  G = normalize(mix(G, F, max(clamp(abs(w - said) * 1.5, 0.0, 1.0), far * w)));
   steep = length(G.xz) / max(G.y, 0.05);
   return w;
+}
+// Very far out a triangle that reaches from the rim to the foot may lie so flat that it would count as open land: but what is lower than the rim and higher than the foot, and leans, is wall. much: how sure that is.
+void sheer(float much, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
+  if (much <= wall || length(vLay) < 0.05) return;
+  vec3 F = cross(dPx, dPy); much *= smoothstep(0.22, 0.40, length(F.xz) / max(abs(F.y), 1e-6));
+  if (much <= wall) return;
+  G = normalize(mix(G, normalize(vec3(-vLay / length(vLay), 0.35).xzy), (much - wall) / max(1.0 - wall, 1e-3))); wall = much; steep = max(steep, 2.8 * much);
+}
+// The shelf of rubble halfway up every wall. Far out the net is too wide to have it, or has it in pieces: but how high it lies is known, all along the wall, and so it is there as far as one can see it.
+// low: where it begins, tall: how much it rises (m), slope: how steeply. much: how much of it is to be painted, see \`wideNet\`.
+void shelved(float much, float y, float low, float tall, float slope, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
+  float soft = 1.0 / (1.0 + abs(dPx.y) + abs(dPy.y)), on = much * wall * clamp((y - low) * soft + 0.5, 0.0, 1.0) * clamp((low + tall - y) * soft + 0.5, 0.0, 1.0);
+  if (on < 0.004) return;
+  vec3 F = normalize(vec3(G.xz / max(length(G.xz), 1e-3) * slope, 1.0).xzy);
+  G = normalize(mix(G, F, on)); steep = mix(steep, slope, on); wall = mix(wall, smoothstep(0.80, 0.62, F.y), on);
 }
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
 vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
   // (From the side it faces most: its walls are never far from upright. Where that changes another piece of the skins begins, as behind a joint: along one line down the wall.)
-  bool x = abs(G.x) > abs(G.z);
+  // (And far out from the side its triangle faces: the light goes by the lie of the land there, see \`steepened\`, and laid on that way the skins would be drawn out long.)
+  vec3 side = wideNet() > 0.5 ? cross(dPx, dPy) : G; bool x = abs(side.x) > abs(side.z);
   float s = x ? at.y : at.x; vec3 across = x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
   vec2 dx = vec2(x ? dPx.z : dPx.x, dPx.y), dy = vec2(x ? dPy.z : dPy.x, dPy.y);
   // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there. They know nothing of sides, and run on round every corner.

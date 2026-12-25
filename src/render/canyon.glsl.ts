@@ -6,7 +6,7 @@ import { BROOK_GLSL, FALL_WALL_GLSL } from "./falls.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
 import { MOSS_GLSL } from "./moss.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
-import { FLOOR, RIVER, WIDE } from "../world/lands";
+import { FLOOR, RIVER, SHELF, WIDE } from "../world/lands";
 
 export const CANYON_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
 #ifndef ALONE
@@ -21,7 +21,7 @@ void main() {
   float dist = length(toEye);
   vec3 V = toEye / dist, dPx = dFdx(vPos), dPy = dFdy(vPos);
   // By a waterfall: where the place lies in its space, and how much its wall is what one sees there.
-  float byWall = 0.0, face = 0.0; vec3 fall = vec3(1e3);
+  float byWall = 0.0, face = 0.0, shelf = wideNet(); vec3 fall = vec3(1e3);
   if (uFallHere.w > 0.0) {
     fall = byFall(vPos); byWall = smoothstep(100.0, 82.0, abs(fall.x)) * step(-60.0, fall.z) * step(fall.z, 14.0);
 #ifndef ALONE
@@ -54,9 +54,10 @@ void main() {
   if (abs(fall.x) < 140.0 && fall.z > -60.0 && fall.z < 75.0) {
     // (The banks of its pool are earth, however steep.)
     if (byWall > 0.0 && fall.z < -17.0) wall *= smoothstep(2.0, 6.0, fall.y);
-    G = mix(G, fallFaces(fall), 0.6 * wall); G = normalize(G);
+    vec3 n = fallFaces(fall); shelf *= 1.0 - min(1.0, length(n)); G = normalize(mix(G, n, 0.6 * wall));
     face = wall * byWall * smoothstep(86.0, 66.0, abs(fall.x));
   }
+  if (shelf * wall > 0.0 && known) shelved(shelf, vPos.y, s.told.y, ${(203 * (SHELF[3] - SHELF[2])).toFixed(1)}, ${(203 * (SHELF[3] - SHELF[2]) / (88 * (SHELF[1] - SHELF[0]))).toFixed(3)}, dPx, dPy, G, steep, wall);
   W = N = G;
   if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, crack);
   // On the level: benches of bare rock in fine bands, sand that has blown into the hollows, rubble on the slopes under the cliffs.

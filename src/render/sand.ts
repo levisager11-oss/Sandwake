@@ -30,20 +30,29 @@ in vec3 aBlock;
 // A point of the net. The two points on both sides of a crest move onto it, so that it is a clean
 // line whichever way it runs, and not a row of teeth. The same at the rim and the foot of a wall: or it would have
 // another shape in each ring, and move while one comes nearer.
-// (Which of them it is, is counted in data points, of which each cell has two along each side.)
+// (Which of them it is, is counted in data points, of which each cell has two along each side. lay: what lies there; in another land how the ground slopes round the point.)
+bool gLand = false; // whether another land is alone at the point asked for last
 vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
   ivec3 k = ivec3(which & (POINTS - 1), ring);
-  vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
-  if (shape.w < -4000.0) { lay = vec2(0.0); return vec3(at.x, shape.x + shape.y, at.y); }
+  vec4 shape = texelFetch(uShape, k, 0);
+  lay = vec2(0.0); gLand = shape.w < 0.0;
+#ifdef LAND
+  // (As the next coarser ring has it: so it tells of as much ground as the triangles of this one cover.)
+  if (gLand) lay = texelFetch(uSlopes, ring < RINGS - 1 ? ivec3((which >> 1) & (POINTS - 1), ring + 1) : k, 0).xy;
+#endif
+  if (shape.w < -4000.0) return vec3(at.x, shape.x + shape.y, at.y);
   if (shape.w < 0.0) {
     float c = -shape.w - 1.0, far = floor(c * 0.0625), a = (c - 16.0 * far) * 0.19634954084936207;
     vec2 go = vec2(cos(a), sin(a)) * (far / 63.5 - 1.0) * wide;
-    lay = vec2(0.0);
     return vec3(at.x + go.x, shape.x + shape.y + shape.z, at.y + go.y);
   }
+  vec4 s = texelFetch(uSlopes, k, 0);
   // Two small numbers in one: what lies there, and how far up on its dune.
   lay.y = floor(shape.w / 32.0);
   lay = vec2((shape.w - 32.0 * lay.y) / 15.0 - 1.0, lay.y / 31.0);
+#ifdef LAND
+  lay = vec2(0.0);
+#endif
   vec3 p = vec3(at.x, shape.x + shape.y, at.y);
   float jump = length(s.zw);
   if (jump > 0.03) {
@@ -118,13 +127,23 @@ void main() {
   vec3 p = place(ring, which, at, wide, vLay);
   if (k > 0.0 && ring < RINGS - 1) {
     // Towards its edge a ring turns into the coarser one that follows: of four squares three shrink to nothing, and the fourth becomes one of those.
-    ivec2 odd = cell & 1, next = cell - odd;
-    vec2 lay, there = uAt[ring].xy + vec2(i - odd) * wide;
+    ivec2 odd = cell & 1, from = cell - odd, next = from, or_ = from;
+    if (gLand) {
+      // Where another land is alone each point lies on a line of the coarser net, between two of its points, and may go to either: no gap can open. It goes to the one that is about as high as itself, or
+      // the rim of a wall would sink halfway to its foot wherever a point of the one slides to a point of the other.
+      // (What counts is where it belongs, not where "fitted" has moved it for the hole: on such a line two pieces meet that may be crossed and not, and they have to agree.)
+      ivec2 home = ivec2(floor(position.xz + aBlock.xy)), a = ivec2(int(uSide) / 4); bvec2 line = bvec2(home.x == a.x || home.x == 3 * a.x, home.y == a.y || home.y == 3 * a.y);
+      if (fract(position.x) > 0.25) line = bvec2(true);
+      home = uStart[ring].xy + ivec2(line.x ? home.x : i.x, line.y ? home.y : i.y);
+      odd = home & 1; from = home - odd; next = from; or_ = from + 2 * odd;
+      if (odd.x + odd.y == 2) { if (position.y > 0.5) next = or_ = home; else { next = from + ivec2(2, 0); or_ = from + ivec2(0, 2); } }
+    }
 #ifdef LAND
-    if (middle && odd.x + odd.y == 2) { next = cell; there = uAt[ring].xy + vec2(i) * wide; }
+    if (middle) { next = from + 1; or_ = from + 2 * odd; }
 #endif
-    p = mix(p, place(ring + 1, next, there, wide * 2.0, lay), k);
-    vLay = mix(vLay, lay, k);
+    vec2 lay, lay2; vec3 q = place(ring + 1, next, uAt[ring].xy + vec2(next - uStart[ring].xy) * wide, wide * 2.0, lay);
+    if (or_ != next) { vec3 o = place(ring + 1, or_, uAt[ring].xy + vec2(or_ - uStart[ring].xy) * wide, wide * 2.0, lay2); if (abs(o.y - p.y) + 1.5 < abs(q.y - p.y)) { q = o; lay = lay2; } }
+    p = mix(p, q, k); vLay = mix(vLay, lay, k);
   }
   // It is shaded with what the next finer ring knows, which reaches as far as this one is drawn: what comes into the
   // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
@@ -166,11 +185,11 @@ export interface Sand {
   dispose(): void;
 }
 
-/** A square of cells with x and z from 0 to `n`, cut along the diagonal most crests follow. */
+/** A square of cells with x and z from 0 to `n`, cut along the diagonal most crests follow; or crossed, with a point in the middle of each (then y is 1: so the shader knows). */
 function block(n: number, middles = false): BufferGeometry {
   const g = new BufferGeometry(), at: number[] = [], index: number[] = [];
-  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) at.push(x, 0, z);
-  if (middles) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) at.push(x + 0.5, 0, z + 0.5);
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) at.push(x, middles ? 1 : 0, z);
+  if (middles) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) at.push(x + 0.5, 1, z + 0.5);
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
     const a = z * (n + 1) + x, b = a + n + 1, m = (n + 1) * (n + 1) + z * n + x;
     if (middles) index.push(a, m, a + 1, a + 1, m, b + 1, b + 1, m, b, b, m, a);

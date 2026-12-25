@@ -111,7 +111,7 @@ layout(location = 0) out vec4 oSlopes;
 layout(location = 1) out vec4 oShape;
 void main() {
   vec2 p = place();
-  float e = max(0.5, uPoint), h = 0.0, wide = uPoint * ${FINE.toFixed(1)}, line = 0.0, go = 0.0, rate = 0.0, there = 0.0;
+  float e = max(0.5, uPoint), h = 0.0, wide = uPoint * ${FINE.toFixed(1)}, line = 0.0, go = 0.0, rate = 0.0, there = 0.0, thick = 0.0, was = 0.0, from = 0.0;
   vec2 slope = vec2(0.0), through = vec2(0.0), along = vec2(0.0); float turn = 0.0;
   float here = 0.0; vec4 lines = vec4(1e9);
   gPoint = uPoint; vec2 told = vec2(0.0);
@@ -122,24 +122,30 @@ void main() {
   for (int k = 0; k < last; k++) {
     vec2 off = k == 0 ? vec2(0.0) : k == 1 ? vec2(e, 0) : k == 2 ? vec2(-e, 0) : k == 3 ? vec2(0, e) : k == 4 ? vec2(0, -e) : along * go;
     float up = shared(p + off) * uWhole;
-    if (k == 0) { h = up; here = gThrough; lines = gLines; told = gTold; }
+    if (k == 0) { h = up; here = gThrough; lines = gLines; told = gTold; thick = gThick; }
     else if (k < 3) { slope.x += k == 1 ? up : -up; through.x += k == 1 ? gThrough : -gThrough; }
     else if (k < 5) { slope.y += k == 3 ? up : -up; through.y += k == 3 ? gThrough : -gThrough; }
-    // Looked at twice more, as a wall is not straight, and once for how high it is there.
-    else if (k < 7) go += (line - gThrough) / rate;
+    // Looked at twice more, as a wall is not straight: how fast one gets through it is learned on the way. And once for how high it is there: on a wall as high as that edge is, for a few metres beside it are a hundred in height.
+    else if (k < 7) { float r = (gThrough - was) / (abs(go - from) < 1e-3 ? 1e-3 : go - from); if (r * rate < 0.35 * rate * rate) r = rate; was = gThrough; from = go; go = clamp(go + (line - gThrough) / r, -1.3 * wide, 1.3 * wide); if (k == 6 && thick > 0.0) gAt = line; }
     else there = up;
     if (k == 4 && last == 8) {
-      // (Only a very coarse net has no points left for both edges of the shelf.)
-      if (uPoint > 20.0) lines.yz = vec2(0.5 * (lines.y + lines.z));
-      // The nearest edge, straight towards it: in one of sixteen directions, which is near enough.
+      // Straight towards an edge: in one of sixteen directions, which is near enough.
       through /= 2.0 * e; turn = 0.0; rate = 0.0;
       for (int n = 0; n < 16; n++) { float a = float(n) * 0.19634954084936207; vec2 way = vec2(cos(a), sin(a)); float r = dot(through, way); if (abs(r) > abs(rate)) { rate = r; along = way; turn = float(n); } }
       vec4 d = abs(lines - here); float m = min(min(d.x, d.y), min(d.z, d.w));
-      line = m == d.x ? lines.x : m == d.w ? lines.w : m == d.y ? lines.y : lines.z;
+      // The nearest: unless the wall has a foot, a shelf and a rim. Then each of them gets a strip not much narrower than the points lie apart, the same for all, or one would go short of points here and there and have
+      // gaps. And where a wall has no room for four such strips all leave out the shelf (it is painted there, see \`shelved\` in cliff.glsl.ts).
+      if (thick > 0.0) {
+        float half_ = 0.5 * (lines.y + lines.z), strip = min(0.435, 0.75 * wide / thick);
+        line = thick < 1.35 * wide ? (here < 0.5 * (lines.x + lines.w) ? lines.x : lines.w) : here < half_ ? (here < min(0.5 * (lines.x + lines.y), half_ - strip) ? lines.x : lines.y) : here < max(0.5 * (lines.z + lines.w), half_ + strip) ? lines.z : lines.w;
+        m = abs(line - here);
+      } else line = m == d.x ? lines.x : m == d.w ? lines.w : m == d.y ? lines.y : lines.z;
       if (m > abs(rate) * wide * 1.2 || abs(rate) < 1e-6) { rate = 0.0; last = 5; }
-      else go = (line - here) / rate;
+      else { go = (line - here) / rate; was = here; }
     }
   }
+  // Between points that lie farther apart than a wall is thick its slope is a leap, and seems to run along the axes or right between them. Which way a wall really faces is known better: straight through it.
+  if (alone && thick > 0.0 && uPoint > 7.0 && here * thick > -uPoint && (here - 1.0) * thick < uPoint) slope = through * (length(slope) / max(length(through), 1e-9) * (dot(through, slope) < 0.0 ? -1.0 : 1.0));
   // (Where dunes are left the last two belong to their crests.)
   oSlopes = vec4(slope / (2.0 * e), alone ? told : vec2(0.0));
   bool moves = rate != 0.0 && abs(go) < wide * 0.95;

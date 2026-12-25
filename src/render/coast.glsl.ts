@@ -5,7 +5,7 @@ import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
 import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
-import { FALL, SEA, WIDE } from "../world/lands";
+import { FALL, SEA, UNDERCLIFF, WIDE } from "../world/lands";
 
 export const COAST_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
 #ifndef ALONE
@@ -46,7 +46,13 @@ void main() {
 
   vec2 r = patches(at);
   vec3 dPx = dFdx(vPos), dPy = dFdy(vPos);
-  float wall = steepened(G, dPx, dPy, steep); N = G;
+  float wall = steepened(G, dPx, dPy, steep), net_ = wideNet();
+  // (So far inland as a triangle can reach.)
+  if (net_ > 0.0 && known && s.told.x < 900.0) { float top = s.told.y * ${(1 / (1 - UNDERCLIFF[3])).toFixed(4)}, in_ = 100.0 + 4.0 * uPoint[vRing]; sheer(net_ * smoothstep(-in_ - 60.0, -in_, s.told.x) * smoothstep(top - 2.0, top - 9.0, up) * smoothstep(9.0, 16.0, up), dPx, dPy, G, steep, wall); }
+  if (net_ * wall > 0.0 && known && s.told.x < 900.0) shelved(net_, vPos.y, s.told.y, s.told.y * ${((UNDERCLIFF[3] - UNDERCLIFF[2]) / (1 - UNDERCLIFF[3])).toFixed(4)}, ${(170 * (UNDERCLIFF[3] - UNDERCLIFF[2]) / (FALL * (UNDERCLIFF[1] - UNDERCLIFF[0]))).toFixed(3)}, dPx, dPy, G, steep, wall);
+  // (Which way a wall faces is only known now: far out the net does not stand quite where the ground was asked for its light.)
+  if (wall > 0.0) sunny *= mix(1.0, smoothstep(-0.02, 0.05, dot(G, uLamp)), wall);
+  N = G;
   if (sea < 0.996) {
     vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(vGround, 7.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 37.0, 2.8, flat_, r, 5.0);
 #ifndef ALONE
@@ -112,7 +118,7 @@ void main() {
     colour = mix(colour, mix(body, seen, f), sea);
     // Surf: lines that come in one after the other, break, and leave a net of foam. The same round a stack.
     float near_ = out_ - ${FALL.toFixed(1)}; vec2 rock_ = vec2(1000.0, 0.0);
-    if (known && s.told.y < 900.0) { rock_.x = s.told.y; near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
+    if (known && out_ > 1200.0 && s.told.y < 900.0) { rock_.x = s.told.y; near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
     // White horses where the wind blows free: short crests that lie across it, frayed, here and there a few together.
     vec4 gusts = textureGrad(uVeil, vGround / 1024.0 + uTime * 0.0011, px / 1024.0, py / 1024.0);
     const mat2 ACROSS = mat2(18.0, 13.0, -6.0, 39.0) / 1024.0; // (their long side, and the way they run)

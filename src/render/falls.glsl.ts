@@ -75,7 +75,7 @@ int fallNearest(float one, float two) {
   return ax > ${f(STEEP + 14)} && mine > min(min(a.x, a.y), min(a.z, a.w)) ? -1 : mine < low ? 4 : 3;
 }
 // What a gorge has of edges beside it: only the rim, where a flank already stands higher than the shelf; and in a net so wide that a single point in the corner would go down to the shelf while all round it go up to the rims.
-void fallLeaves(inout vec4 lines) { if (gFall.x > 9e3 || gFall.w > 1.0) return; if (gFall.w > 0.45) lines.xyz = vec3(1e9); else if (gPoint > 20.0 && gFall.w > -2.0) lines.yz = vec2(1e9); }
+void fallLeaves(inout vec4 lines) { if (gFall.x > 9e3 || gFall.w > 1.0) return; if (gFall.w > 0.45) lines.xyz = vec3(1e9); else if (gPoint > 20.0 && gFall.w > -2.0) lines.yz = vec2(1e9); else return; gThick = 0.0; }
 float poolFar(vec2 p) {
   p.y = (p.y - ${f(POOL.z)}) * 1.12; float r = length(p) + 1e-3; p /= r; vec2 q = p * p;
   return r - ${f(POOL.r)} - 1.3 * (0.54 * p.x * (3.0 - 4.0 * q.x) + 0.84 * p.y * (4.0 * q.y - 3.0)) - 0.8 * p.x * (5.0 - q.x * (20.0 - 16.0 * q.x));

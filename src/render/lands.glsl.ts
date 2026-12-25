@@ -45,10 +45,12 @@ vec2 stackAt(vec2 w) {
 /** What the pass that works out the ground wants to know of a land besides its height, and tells it. All of it is the same at every distance: whatever is left out farther away would move while one comes nearer.
  * gPoint: how far apart the points are that are asked for (m). Only what is low and too small for them fades out.
  * gThrough: how far through a wall a place lies, and gLines: at which values of that it has an edge, from one side to the other. There the net gets clean lines, see `place` in sand.ts.
+ * gThick: how thick that wall is (m), if it has a foot, a shelf and a rim. 0: all it has is edges, and the nearest counts.
  * gPick: which of several walls is meant (-1: the nearest; which that was is said here).
+ * gAt: asked for one of its edges (less than 1e8; only if it has a thickness): then the wall is as high as on that edge, even where the place does not lie quite on it.
  * gTold: what the look of the land would have to work out again for each pixel, see `told` in sand.glsl.ts. */
 const ASKED_GLSL = /* glsl */`
-float gPoint = 0.5, gThrough = 0.0; vec4 gLines = vec4(1e9); int gPick = -1; vec2 gTold = vec2(0.0);
+float gPoint = 0.5, gThrough = 0.0; vec4 gLines = vec4(1e9); int gPick = -1; vec2 gTold = vec2(0.0); float gThick = 0.0, gAt = 1e9;
 float small_() { return 1.0 - smoothstep(6.0, 16.0, gPoint); }
 `;
 const walls = ([a, b, low, high]: Shelf): string => /* glsl */`
@@ -136,31 +138,36 @@ float benches(vec2 w, out float t) {
 float other(vec2 w) {
   float top = 236.0 + 13.0 * noise(w / 2700.0, 431u) + 4.0 * noise(w / 640.0, 434u), heap = 0.6 + noise(w / 140.0, 440u);
   float one = gorge(w, 6800.0, 432u, 92.0, 38.0, 447u, ${GORGES[0].rough.toFixed(1)}, ${GORGES[0].wall.toFixed(1)}), two = gorge(w + vec2(900.0, -400.0), 2900.0, 436u, 36.0, 12.0, 448u, ${GORGES[1].rough.toFixed(1)}, ${GORGES[1].wall.toFixed(1)});
-  float p = smoothstep(${BED.toFixed(2)}, 1.0, one), q = min(1.0, two), p2 = p * p, a = ${FLOOR.toFixed(1)} + 1.5 * p + (2.5 + ${GORGES[0].rubble.toFixed(1)} * heap) * p2 * p2 * p, b = ${(FLOOR + 14).toFixed(1)} + (4.0 + ${GORGES[1].rubble.toFixed(1)} * heap) * q * q * q * q;
-  float h = a + (top - a) * ledges(one - 1.0), i = b + (top - b) * ledges(two - 1.0), away = min(one, two);
+  float p = smoothstep(${BED.toFixed(2)}, 1.0, one), q = min(1.0, two), u = one - 1.0, v = two - 1.0;
+  if (gAt < 1e8) { if (gPick == 0) { u = gAt; if (u > 0.0) p = 1.0; } else if (gPick == 1) { v = gAt; if (v > 0.0) q = 1.0; } }
+  float p2 = p * p, a = ${FLOOR.toFixed(1)} + 1.5 * p + (2.5 + ${GORGES[0].rubble.toFixed(1)} * heap) * p2 * p2 * p, b = ${(FLOOR + 14).toFixed(1)} + (4.0 + ${GORGES[1].rubble.toFixed(1)} * heap) * q * q * q * q;
+  float h = a + (top - a) * ledges(u), i = b + (top - b) * ledges(v), away = min(one, two);
   fallAt(w);
   // (On the plateau both are as high: then the nearer one counts. Away from both, the front of the next bench. And by a waterfall the wall over which it comes.)
   if (gPick < 0) gPick = fallNearest(one, two);
   if (gPick < 0) gPick = away > 2.6 ? 2 : h < i - 0.01 || h < i + 0.01 && one < two ? 0 : 1;
   float t = 0.0, up = away > 2.0 || gPick == 2 ? benches(w, t) * smoothstep(2.0, 5.0, away) * fallRough() : 0.0;
-  gThrough = gPick == 0 ? one - 1.0 : gPick == 1 ? two - 1.0 : fract(t - 0.42); gLines = gPick == 2 ? vec4(0.48, 0.52, 0.48, 0.52) : ${edges(SHELF)};
+  gThrough = gPick == 0 ? one - 1.0 : gPick == 1 ? two - 1.0 : fract(t - 0.42); gLines = gPick == 2 ? vec4(0.48, 0.52, 0.48, 0.52) : ${edges(SHELF)}; gThick = gPick == 0 ? ${GORGES[0].wall.toFixed(1)} : gPick == 1 ? ${GORGES[1].wall.toFixed(1)} : 0.0;
   // (Those of the fall are looked for a little beyond where they are: so a point surely comes to lie on the level. And what stands on top of it well behind the rim stays there: others are nearer.)
   if (gPick > 2) { gThrough = gPick == 3 ? gEdges.x : gEdges.y; gLines = vec4(gPick == 3 ? -0.7 : gEdges.y < min(gPoint, 40.0) ? 0.7 : 1e9, vec3(1e9)); } else if (gPick < 2) fallLeaves(gLines);
-  gTold = vec2(noise(w / 5200.0, 439u), away);
+  // (And how high the shelf of the nearest wall lies: see \`shelved\` in cliff.glsl.ts.)
+  gTold = vec2(noise(w / 5200.0, 439u), one < two ? mix(${(FLOOR + 4).toFixed(1)} + ${GORGES[0].rubble.toFixed(1)} * heap, top, ${SHELF[2]}) : mix(${(FLOOR + 18).toFixed(1)} + ${GORGES[1].rubble.toFixed(1)} * heap, top, ${SHELF[2]}));
   return falls(min(h, i) + up, top + up, w);
 }`,
   coast: COAST_GLSL + walls(UNDERCLIFF) + /* glsl */`
 float other(vec2 w) {
   float seaward = seawardAt(w), top = 170.0 + 26.0 * noise(w / 3300.0, 444u) + 5.0 * noise(w / 420.0, 445u);
-  gThrough = seaward / ${FALL.toFixed(1)}; gLines = ${edges(UNDERCLIFF)}; gTold = vec2(clamp(seaward, -900.0, 2500.0), 1000.0);
-  if (seaward <= 0.0) return top + 5.0 * smoothstep(0.0, 45.0, -seaward) + (seaward < -40.0 ? (30.0 * noise(w / 900.0, 459u) + 13.0 * noise(w / 270.0, 460u) + 1.5 * noise(w / 52.0, 461u)) * smoothstep(40.0, 420.0, -seaward) : 0.0);
+  if (gPick < 0) gPick = seaward > 1500.0 ? 1 : 0;
+  // (Out there the second is how far the nearest stack is; before the cliffs how high their shelf lies: see \`shelved\` in cliff.glsl.ts.)
+  gThrough = seaward / ${FALL.toFixed(1)}; gLines = ${edges(UNDERCLIFF)}; gThick = ${FALL.toFixed(1)}; gTold = vec2(clamp(seaward, -900.0, 2500.0), seaward < 1000.0 ? top * ${(1 - UNDERCLIFF[3]).toFixed(3)} : 1000.0);
+  if (seaward <= 0.0 && gAt > 1e8) return top + 5.0 * smoothstep(0.0, 45.0, -seaward) + (seaward < -40.0 ? (30.0 * noise(w / 900.0, 459u) + 13.0 * noise(w / 270.0, 460u) + 1.5 * noise(w / 52.0, 461u)) * smoothstep(40.0, 420.0, -seaward) : 0.0);
   float heap = 11.0 * (0.35 + noise(w / 260.0, 446u)) * (1.0 - smoothstep(${FALL.toFixed(1)}, ${(FALL + 85).toFixed(1)}, seaward));
-  float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / ${FALL.toFixed(1)}))), heap);
+  float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(gAt < 1e8 && gPick == 0 ? gAt : seaward / ${FALL.toFixed(1)}))), heap);
   gLines.w = 1.0 - max(heap, 0.0) / top * ${((1 - UNDERCLIFF[1]) / (1 - UNDERCLIFF[3])).toFixed(4)};
-  if (seaward > 1500.0) {
+  if (gPick == 1) {
     vec2 s = stackAt(w); gTold.y = min(s.x, 1000.0);
     gThrough = s.x / ${FALL.toFixed(1)}; gLines = s.x < 500.0 ? ${edges(UNDERCLIFF, "1.0 - 4.3 / max(s.y, 40.0)")} : vec4(1e9);
-    if (s.x < ${(FALL + 30).toFixed(1)}) h = max(h, max(s.x <= 0.0 ? s.y + 3.0 * noise(w / 70.0, 488u) * smoothstep(0.0, 30.0, -s.x) : s.y * (1.0 - ledges(s.x / ${FALL.toFixed(1)})), 5.0 * (1.0 - smoothstep(${(FALL - 4).toFixed(1)}, ${(FALL + 30).toFixed(1)}, s.x)) - 1.0));
+    if (s.x < ${(FALL + 30).toFixed(1)}) h = max(h, max(gAt < 1e8 ? s.y * (1.0 - ledges(gAt)) : s.x <= 0.0 ? s.y + 3.0 * noise(w / 70.0, 488u) * smoothstep(0.0, 30.0, -s.x) : s.y * (1.0 - ledges(s.x / ${FALL.toFixed(1)})), 5.0 * (1.0 - smoothstep(${(FALL - 4).toFixed(1)}, ${(FALL + 30).toFixed(1)}, s.x)) - 1.0));
   }
   return h;
 }`,
