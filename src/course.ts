@@ -4,7 +4,7 @@ import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import type { Craft, Spec } from "./flight/spec";
 import { LASTS, WAITS } from "./run/afoot";
-import { note, noteShaken } from "./run/deeds";
+import { note, noteSea, noteShaken } from "./run/deeds";
 import { choices, crateWorth, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rarePart, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
@@ -23,8 +23,8 @@ import { nearestStone, type FindKind } from "./world/places";
 import { before, lead, move } from "./world/storm";
 
 const about = (raid: Raid): boolean => { for (const r of raid.raiders) if (!r.done) return true; return false; };
-/** One of a few short lines for each kind of haven; a haven keeps its own. */
-const wordsOf = (h: Haven): string => T[`${h.temper}${Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3}`];
+/** One of a few short lines for each kind of haven; a haven keeps its own. (By the sea there is no sand in the rooms.) */
+const wordsOf = (h: Haven): string => { const n = Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3; return h.land === "coast" && h.temper === "left" && n === 1 ? T.leftBirds : T[`${h.temper}${n}`]; };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -182,6 +182,7 @@ export function createCourse(o: {
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
         for (const c of note(settings.deeds, journey.legs, brought > 0)) o.onEarned(c);
+        if (way.to.sea) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
       settings.landed = true; o.onLanded();
     }

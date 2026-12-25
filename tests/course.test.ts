@@ -11,6 +11,7 @@ import type { LegUi } from "../src/ui/leg";
 import { fresh } from "../src/ui/settings";
 import { placeAt, STARTS } from "../src/world/day";
 import { height } from "../src/world/dunes";
+import { havensNear } from "../src/world/havens";
 import { nearest } from "../src/world/rocks";
 
 /** The whole flow without a screen: what is shown is only counted. */
@@ -113,6 +114,16 @@ describe("between two legs", () => {
     world.picks[0]();
     expect(course.run.end).toBe(null); expect(course.run.leg).toBe(2); expect(world.out).toBe(1);
     expect(world.plates).toBe(1);
+  }, 30000);
+
+  it("gives away the Fulmar where one has landed out at sea, and only there", () => {
+    const coast = havensNear(0, 60000, 26000).filter((h) => h.land === "coast"), first = (h: (typeof coast)[number]): ReturnType<typeof setting> => {
+      // Straight ahead, some eight kilometres off, as at the beginning of any journey.
+      const all = setting(16.6), f = all.world.f; let a = 0; do { a += 0.2; Object.assign(f, { x: h.x - Math.sin(a) * 8000, z: h.z + Math.cos(a) * 8000, y: 260, heading: a }); all.course.reborn(); all.course.begin(); } while (all.course.way?.to !== h && a < 7);
+      expect(all.course.way?.to, h.name).toBe(h); land(all.world, all.course); return all;
+    };
+    const out = first(coast.find((h) => h.sea)!); expect(out.earned).toContain("fulmar"); expect(out.settings.deeds.sea).toBe(1);
+    const on = first(coast.find((h) => !h.sea)!); expect(on.earned).not.toContain("fulmar"); expect(on.settings.deeds.sea).toBe(0); expect(on.course.legs).toBe(1);
   }, 30000);
 
   it("turns on its feet before it takes off, and then lets the player fly", () => {
