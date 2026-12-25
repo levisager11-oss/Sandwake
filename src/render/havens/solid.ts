@@ -86,7 +86,7 @@ out vec3 vPos, vNormal, vOwn;
 out vec4 vOn;
 out vec2 vBake; // how open it lies to the sky, lamplight
 flat out ivec2 vStuff; flat out float vDice, vThere;
-uniform float uSmall; // how much of the small things is there
+uniform float uSmall, uGorge; // how much of the small things is there; whether it hangs in a gorge
 void main() {
   vec3 p, n, eye = back(uEye - uAt.xyz);
   shape(p, n, eye);
@@ -99,7 +99,9 @@ void main() {
   vOwn = p; vNormal = turned(n);
   vPos = uAt.xyz + turned(p);
   bool deep = stuff == ${K.DEEP};
-  gl_Position = projectionMatrix * viewMatrix * vec4(nearer(vPos, uEye, deep ? 0.4 : 0.0), 1.0);
+  // (Far away the net of the ground knows nothing of the shelf in a gorge any more, and its wall runs right through a village there.)
+  float hidden = uGorge > 0.0 ? 34.0 * smoothstep(750.0, 1150.0, distance(vPos, uEye)) : 0.0;
+  gl_Position = projectionMatrix * viewMatrix * vec4(nearer(vPos, uEye, deep ? 0.4 : hidden), 1.0);
   if (deep) gl_Position.z = gl_Position.w * 0.99999; // behind everything else that is built
 }
 `;

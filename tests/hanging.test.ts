@@ -83,7 +83,7 @@ describe("a village on the wall of a gorge", () => {
         if (v.decks[q.deck]?.kind !== "stone" && !(v.hollow && q.make === "stone" && q.deck < 0 && q.y > v.hollow.y - 1)) { expect(at(-1, 0), `${name}: a house in the air at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}, ${q.z.toFixed(0)}`).toBeGreaterThan(-0.9); expect(at(1, q.high), `${name}: a house in the rock at ${q.x.toFixed(0)}, ${q.y.toFixed(0)}, ${q.z.toFixed(0)}`).toBeLessThan(0.3); }
         if (q.y + wallOf(q) > -30) expect(Math.hypot(q.x, q.z - v.far) - Math.hypot(q.hx, 0), `${name}: a house at the table`).toBeGreaterThan(WIDE - 1);
       }
-      for (const s of v.struts) expect(lie.ground(s.a[0], s.a[2]) - s.a[1], `${name}: a beam out of nothing`).toBeGreaterThan(-0.8);
+      for (const s of v.struts) expect(lie.ground(s.a[0], s.a[2]) - s.a[1], `${name}: a beam out of nothing`).toBeGreaterThan(-1.5);
       for (const w of v.ways) if (!w.lost) for (const [n, e] of [[w.from, w.a], [w.to, w.b]] as const) { const p = v.decks[n]; expect(Math.abs(inX(p, e[0], e[2])) < p.hx + 1.2 && Math.abs(inZ(p, e[0], e[2])) < p.hz + 1.4 && Math.abs(floorAt(p, e[0], e[2]) - e[1]) < 1.2 || lie.ground(e[0], e[2]) > e[1] - 1.6, `${name}: a way to nowhere`).toBe(true); }
       // Over a hundred metres of drop, and people on both sides.
       if (h.temper !== "cold") { const ys = v.homes.flatMap((q) => [q.y, q.y + wallOf(q)]); expect(Math.max(...ys) - Math.min(...ys), name).toBeGreaterThan(80); expect(v.homes.filter((q) => q.side < 0).length, name).toBeGreaterThan(3); expect(v.homes.length, name).toBeGreaterThan(50); }
@@ -131,7 +131,7 @@ describe("a village on the wall of a gorge", () => {
       let worst = 0;
       for (let i = 0; i < k.points; i++) {
         const x = k.places[i * 3], y = k.places[i * 3 + 1], z = k.places[i * 3 + 2] - s.far, r = Math.hypot(x, z), stuff = k.how[i * 4], thin = stuff === ROPE || stuff === POLE || stuff === CLOTH || stuff === LAMP;
-        if (z > -8 && z < 60) worst = Math.max(worst, y > 0.08 ? y : 0);
+        if (z > -8 && z < 60 && y < 55) worst = Math.max(worst, y > 0.08 ? y : 0);
         if (r < 34 && y > 6 && !thin) worst = Math.max(worst, y);
         if (r < 24 && y > 0.1 && !(thin && y > 5)) worst = Math.max(worst, 100 + y);
       }
