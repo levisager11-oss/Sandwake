@@ -73,6 +73,9 @@ import { deepAt } from "./world/canyon";
 import { blows, breathOf, swells } from "./world/embers";
 import { BEGINNINGS, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
+import { CHEST, depthAt, RUNS, wading } from "./run/tide";
+import { flow, HIGH, level as levelNow, turnsAt, waterAt } from "./world/tide";
+import { isVillage } from "./world/village";
 
 /** The flight moves in steps of this length, however fast the screen is. */
 const STEP = 1 / 120;
@@ -440,7 +443,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const rock: Solid = (at, y) => { nearStilts(at.x, y + 1, at.z, nearest(at.x, y + 1, at.z, found, course.tables)); const l = Math.hypot(found.nx, found.nz); if (found.d < 0.7 && l > 0.05) { at.x += found.nx / l * (0.7 - found.d); at.z += found.nz / l * (0.7 - found.d); } };
   /** Crashed couriers are as solid as they look; one walks round them. */
   const wrecks: Solid = (at, y) => { for (const p of places.near) if (Math.hypot(p.x - at.x, p.z - at.z) < reachOf(p) + 3) p.solid(at, y); };
-  const mayLeave = (): boolean => !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
+  // (Nobody climbs out into water that is deeper than one's hips.)
+  const mayLeave = (): boolean => course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
   /** Near enough to the hull to climb in without having to look for the seat. */
   const mayBoard = (): boolean => !!afoot && !course.run.end && Math.hypot(afoot.walker.x - f.x, afoot.walker.z - f.z) < footprint(kind).long + 1.6;
   // Four ropes: from nose, tail and both shoulders to pegs in the sand.
@@ -526,10 +530,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function stride(dt: number): void {
     footUi.button(mayLeave() ? "out" : mayBoard() ? "in" : null, input.source === "keys" || input.source === "mouse");
     footUi.ring(!!afoot && away > 0.9, afoot?.deed ?? null, afoot?.done ?? 0, course.spares, course.moor ? fast(course.moor) : 0);
-    if (!afoot || dt <= 0) return;
+    if (!afoot || dt <= 0 || carried) return;
     const w = afoot.walker, air = course.world.wind(w.x, w.y + 1.5, w.z, f.t, gust);
     const legs = input.legs, { arms: held } = haul;
     if (held) { legs.burden = BURDEN[held].pace; legs.run &&= BURDEN[held].runs; } else legs.burden = 1;
+    const deep = depthAt(w.x, w.y, w.z); legs.burden *= wading(deep); legs.run &&= deep < RUNS;
+    if (deep > CHEST) { carriedOff(); return; }
+    if (tideTold < 2 && !carried) { const near0 = waterAt(w.x, w.z) > -Infinity, turned = turnsAt(stage.time); if (near0 && turned > 0.3 && deep > (tideTold ? 0.45 : -1)) { tideTold = deep > 0.45 ? 2 : 1; advice = tideTold > 1 ? T.tideHigh : T.tideComes; advised = 4.5; } } else if (tideTold && turnsAt(stage.time) < 0) tideTold = 0;
     walk(w, legs, sands, afoot.solids, dt);
     // Only the storm is strong enough to push somebody who stands on sand.
     const push = 0.09 * course.run.inside * (Math.hypot(w.x - f.x, w.z - f.z) < SHELTER ? 0.18 : 1) * dt;
@@ -558,6 +565,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
     tread.works = afoot && input.holds && afoot.deed?.able ? afoot.deed.kind : null;
     w.steps.length = 0;
+  }
+  let tideTold = 0, carried = 0; // how often one has been told of the water since it last turned; and for how long it has had hold of one
+  /** The water stands at one's chest: it closes over one's head, and then one lies beside the aircraft, wet, and whatever one held is gone. */
+  function carriedOff(): void {
+    if (carried) return;
+    carried = 1; sound.wash(); chase.jolt(0.5);
+    void veiled(1, 700).then(() => { haul.arms = null; if (afoot) climbIn(); stood = null; away = 0; advice = T.carriedOff; advised = 5; return veiled(0, 1100); }).then(() => { carried = 0; });
   }
   /** (The flying school is no journey.) */
   const deed = (id: FeatId): void => { if (mode !== "school") feats.did(id); };
@@ -787,6 +801,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (salt.bog) {
       const tug = hands.beat > 0.3 && !afoot ? 0.02 * Math.sin(seen.t * 21) : 0;
       seen.y -= 0.62 * big * salt.bog.sunk; seen.roll += (0.075 + tug) * salt.bog.sunk; seen.pitch -= (0.05 - tug) * salt.bog.sunk;
+    } else if (course.run.tide.afloat > 0.01) {
+      // It floats: it rocks, lies with its tail deeper, and rings run out from it.
+      const { afloat } = course.run.tide, t = seen.t; seen.y += afloat * (0.10 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 1.7 + 1)) * big; seen.roll += afloat * (0.055 * Math.sin(t * 0.73) + 0.02 * Math.sin(t * 1.9)); seen.pitch += afloat * (0.03 * Math.sin(t * 0.61 + 2) + 0.03);
+      if ((ringed -= dt) < 0) { ringed = 1.1; stage.stirs.stir(f.x + Math.sin(t * 3) * big, f.z + Math.cos(t * 2) * big, 0.5); }
     } else if (sound.floor === "water" && f.above < 12 * big && (ringed -= dt) < 0) {
       ringed = 0.17; const low = 1 - f.above / (12 * big), fast = Math.hypot(f.vx, f.vz);
       if (fast > 3 || hands.beat > 0.3) stage.stirs.stir(f.x + f.vx * 0.05, f.z + f.vz * 0.05, low * low * (0.35 + 0.5 * f.power));
@@ -824,6 +842,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (fell > 1.75) fell = -1;
     }
     if (flying) stage.time = later(stage.time, dt);
+    flow(stage.time); places.hour = stage.time;
     // Ash in the air: it thickens and thins slowly, as one flies into it.
     { const want = flying && !f.crashed ? course.run.embers.ash : 0; stage.soot += (want - stage.soot) * (1 - Math.exp(-0.7 * dt)); if (stage.soot < 0.002) stage.soot = 0; }
     if (!stage.still.length) stage.still = [rocks.group, havens.group, places.group];
@@ -893,6 +912,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.haven = calm ? null : course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
     { const v = vents.nearest, u = v ? breathOf(v.vent, seen.t) : 0, dx = v ? v.vent.x - seen.x : 0, dz = v ? v.vent.z - seen.z : 0; around.vent = v && v.far < 2600 ? { far: v.far, side: (dx * cs + dz * ss) / Math.max(40, v.far), swells: swells(u), blows: blows(u) } : null; }
+    { const p = places.near.find(isVillage), far = p ? Math.hypot(p.x - seen.x, p.z - seen.z) : 1e9, at = afoot?.walker ?? seen; around.tide = p && far < 1400 ? { far: Math.hypot(p.x - at.x, p.z - at.z), tower: p.bell(at.x, at.y, at.z), side: ((p.x - seen.x) * cs + (p.z - seen.z) * ss) / Math.max(40, far), comes: turnsAt(stage.time), full: (levelNow() + 1.6) / (HIGH + 1.6), deep: afoot ? depthAt(afoot.walker.x, afoot.walker.y, afoot.walker.z) : 0 } : null; }
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {

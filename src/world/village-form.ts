@@ -12,7 +12,7 @@ export const clamp = (v: number, a: number, b: number): number => v < a ? a : v 
 export const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 /** The lanes lie about so high (m), and one row of stones is so high. */
-export const LANE = 0.62, COURSE = 0.4;
+export const LANE = 0.62, COURSE = 0.27;
 
 // --- Walls -------------------------------------------------------------------------------------------------------------------
 
@@ -32,13 +32,14 @@ export interface Wall {
   of: "house" | "church" | "tower" | "low";
 }
 export const longOf = (w: Wall): number => hypot(w.bx - w.ax, w.bz - w.az);
-/** How high its top is at a place along it: in whole rows of stones. */
+/** How high it once was at a place along it. */
+export function crestAt(w: Wall, t: number): number { const { crest } = w; let k = 1; while (k < crest.length - 1 && t > crest[k][0]) k++; const [t0, y0] = crest[k - 1], [t1, y1] = crest[k]; return mix(y0, y1, clamp((t - t0) / (t1 - t0 || 1), 0, 1)); }
+/** How high its top is there now: where something is missing, in whole rows of stones. */
 export function topAt(w: Wall, t: number): number {
-  const { crest } = w; let k = 1; while (k < crest.length - 1 && t > crest[k][0]) k++;
-  const [t0, y0] = crest[k - 1], [t1, y1] = crest[k]; let y = mix(y0, y1, clamp((t - t0) / (t1 - t0 || 1), 0, 1));
+  const was = crestAt(w, t); let y = was;
   for (const [at, half, to] of w.bites) { const q = abs(t - at) / half; if (q < 1) y = min(y, to + (y - to) * q ** 1.7); }
   y -= w.worn * max(0, 0.3 + noise(t * 0.62 + w.dice * 71, w.dice * 13, 521) + 0.6 * noise(t * 1.9 + w.dice * 31, w.dice * 17, 522));
-  return w.foot + max(1, floor((y - w.foot) / COURSE + 0.5)) * COURSE;
+  return was - y < 0.16 ? was : w.foot + max(1, floor((y - w.foot) / COURSE + 0.5)) * COURSE;
 }
 /** From where to where an opening goes at a place along the wall; null beside it. */
 export function openAt(g: Gap, t: number): readonly [number, number] | null {
@@ -75,7 +76,7 @@ export const ROSE = { y: 7.9, r: 2.0 } as const;
 /** Arches of stone that stand across it and once bore the roof: where; the third has come down. */
 export const ARCHES = [-3.4, 2.2, 7.8, 13.4] as const;
 /** The tower: its middle, half its inside, half as thick as its walls are; the floor under the bell, the top of its walls and of its spire. */
-export const TOWER = { x: -13.55, z: 15, in: 2.65, wall: 0.45, bell: 14.2, top: 19.8, spire: 28.2 } as const;
+export const TOWER = { x: -13.55, z: 15, in: 2.65, wall: 0.45, bell: 14.2, top: 20.4, spire: 34.5 } as const;
 /** Half its outside. */
 export const OUTER = TOWER.in + 2 * TOWER.wall;
 /** The clock on the side that looks out to sea: how high, how wide. Its hand goes round once in half a day, as the tide does. */
@@ -159,6 +160,15 @@ export const VAULT_TOP = VAULT.spring + VAULT.a;
 const LOW: readonly (readonly [number, number, number, number, number])[] = [
   [-6.4, -27.8, -6.6, -25.0, 1.9], [1.0, -28.2, 1.2, -25.2, 1.6], [-15.6, -30.6, -22.6, -23.8, 1.8], [-17.6, -13.0, -22.4, -15.8, 1.7], [-22.6, -2.4, -18.8, 9.2, 1.9], [10.8, -30.8, 20.0, -24.6, 1.7],
   [23.6, 0.6, 26.4, 8.0, 1.8], [-24.2, 14.4, -13.4, 28.2, 1.7], [-1.6, 31.6, 3.4, 30.6, 1.6], [15.6, 30.0, 26.0, 18.8, 1.8],
+];
+
+/** A boat that sank: its middle, which way its stern lies (as `ways` in giant.ts), how far its nose hangs and how it leans; how long, half as wide and how deep it is, how far its keel lies over the sand,
+ * how much of its planks has gone, how high the stump of its mast is, and whether some of its paint is left. */
+export interface Sunk { x: number; z: number; turn: number; pitch: number; roll: number; long: number; wide: number; deep: number; up: number; gone: number; mast: number; paint: boolean }
+export const BOATS: readonly Sunk[] = [
+  { x: -25.0, z: -54.0, turn: 0.75, pitch: 0.03, roll: -0.34, long: 11.4, wide: 1.85, deep: 1.75, up: -0.38, gone: 0.62, mast: 0, paint: false },
+  { x: 5.2, z: -53.2, turn: -1.05, pitch: -0.02, roll: 0.42, long: 7.0, wide: 1.25, deep: 0.98, up: -0.06, gone: 0.16, mast: 2.6, paint: true },
+  { x: 5.4, z: 16.4, turn: 0.98, pitch: 0.06, roll: -0.30, long: 5.0, wide: 0.92, deep: 0.72, up: -0.02, gone: 0.10, mast: 0, paint: true },
 ];
 
 export interface Village { houses: House[]; walls: Wall[]; /** Which of the four it is. */ n: number }

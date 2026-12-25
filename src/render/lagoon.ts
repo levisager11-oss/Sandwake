@@ -88,7 +88,7 @@ void main() {
   vec3 body = murk(sunny, 1.0) * (1.0 - T);
   // A thin seam of bubbles where it ends.
   float seam = 0.0;
-  if (deep < 0.10 && foot < 0.2) { vec4 net = anew(uVeil, ground * (83.0 / 1024.0) + w2 * 0.05 + uTime * vec2(0.003, 0.002), dFdx(ground) * (83.0 / 1024.0), dFdy(ground) * (83.0 / 1024.0), r, 13.0); seam = 0.5 * smoothstep(0.10, 0.015, deep) * smoothstep(0.0, 0.012, deep) * smoothstep(0.42, 0.66, net.z * 0.6 + net.y * 0.4); }
+  if (deep < 0.10 && foot < 0.2) { vec4 net = anew(uVeil, ground * (83.0 / 1024.0) + w2 * 0.05 + uTime * vec2(0.003, 0.002), dFdx(ground) * (83.0 / 1024.0), dFdy(ground) * (83.0 / 1024.0), r, 13.0); seam = 0.34 * smoothstep(0.09, 0.02, deep) * smoothstep(0.0, 0.02, deep) * smoothstep(0.52, 0.70, net.z * 0.55 + net.y * 0.45); }
   vec3 foam = vec3(0.70, 0.71, 0.68) * (uSunLight * sunny * (0.25 + 0.55 * max(uLamp.y, 0.0)) + max(uSky0 + uSkyY, 0.0) * 0.45);
   // (One layer over what lies below: light of its own, and one share of what comes through for all colours.)
   float through_ = dot(T, vec3(0.30, 0.42, 0.28)) * (1.0 - F) * (1.0 - seam), tint = max(dot(T, vec3(0.30, 0.42, 0.28)), 1e-3);

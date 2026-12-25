@@ -4,6 +4,7 @@
 // Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
 // of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
 import { BAR, bayBy, bedAt, hollowed, SPIT, wayOut } from "./bays";
+import { waterAt } from "./tide";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
@@ -83,7 +84,8 @@ export function floorAt(x: number, z: number, y: number): Floor {
   const { land } = landAt(x, z);
   if (land === "salt" && y < SALT + 0.05) return crustAt(x, z).water > 0.5 ? "water" : "salt";
   if (land === "canyon" && y < FLOOR + 0.2 && riverAt(x, z)) return "water";
-  if (land === "coast" && y < SEA + 0.1) return "sea";
+  // (In a bay it is the tide that tells, not how low the ground lies.)
+  if (land === "coast" && y < 12) { const level = waterAt(x, z); if (level > -Infinity) return level > y + 0.03 ? "water" : "sand"; if (y < SEA + 0.1) return "sea"; }
   return "sand";
 }
 /** From this value on there is water: on some two thirds of the salt. */

@@ -24,6 +24,8 @@ import type { ShipPlace } from "../../world/ship";
 import * as ship from "./ship";
 import type { ObservatoryPlace } from "../../world/observatory";
 import * as observatory from "./observatory";
+import type { VillagePlace } from "../../world/village";
+import * as village from "./village";
 import { createShafts } from "./shafts";
 import { createNames } from "./plaque";
 import { createScraped } from "./scraped";
@@ -41,6 +43,8 @@ export interface PlacesModel {
   readonly mounds: readonly (readonly Heap[])[];
   /** Every picture. Shows what is near, builds what is coming. */
   update(x: number, z: number, y: number, origin: { x: number; z: number }, t: number, dt: number): void;
+  /** What the clock says: the sea covers some of them twice a day. */
+  hour: number;
   /** It is gone from where it lay. */
   take(find: Find): void;
   /** Everything that was taken lies where it lay. */
@@ -84,6 +88,7 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   giant: { raise: (m, p, zero) => raiseGiant(m, p as GiantPlace, zero, flock), close: (p) => closeTo(p as GiantPlace), day: (p, f) => dayAt(p as GiantPlace, f), inside: createShafts(giantLit) },
   ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), looms: ship.looms, inside: createShafts(ship.shipLit) },
   observatory: { raise: (m, p, zero) => observatory.raiseObservatory(m, p as ObservatoryPlace, zero, flock), close: (p) => observatory.closeTo(p as ObservatoryPlace), day: (p, f) => observatory.dayAt(p as ObservatoryPlace, f), fire: (p, f) => observatory.fireAt(p as ObservatoryPlace, f), looms: observatory.looms, seen: observatory.SEEN, inside: createShafts(observatory.observatoryLit) },
+  village: { raise: (m, p, zero) => village.raiseVillage(m, p as VillagePlace, zero), close: (p) => village.closeTo(p as VillagePlace), day: (p, f) => village.dayAt(p as VillagePlace, f), inside: createShafts(village.villageLit) },
   cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
   boat: { raise: (m, p, zero) => raiseBoat(m, p as BoatPlace, zero, flock), close: (p) => ovals(p, [[0, 0, 0, 3.5, 1.1]]) },
   courier: { raise, close: (p) => ovals(p, LAYOUTS[p.layout].solids) },
@@ -215,7 +220,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   }
 
   const model: PlacesModel = {
-    group, numbers, get near() { return near; }, get mounds() { return near.map((p) => p.heaps); },
+    group, numbers, hour: 12, get near() { return near; }, get mounds() { return near.map((p) => p.heaps); },
     update(x, z, y, origin, t, dt) {
       const began = performance.now();
       stuff.time.value = t % 3600;
@@ -237,6 +242,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
         if (s.built && s.place.kind === "fallen" && (!burning || s.far < burning.far)) burning = s;
       }
       { const at = slots.find((s) => s.place?.kind === "observatory" && whole(s)); observatory.burn(at ? at.place as ObservatoryPlace : null, origin, t, uniforms.uNight?.value ?? 0); }
+      { const at = slots.find((s) => s.place?.kind === "village" && whole(s)); village.wash(at ? at.place as VillagePlace : null, model.hour); }
       const light = uniforms.uLamp.value as Vector3;
       past.update(first?.caster ?? null, first?.far ?? 1e9, light, origin, dt);
       for (const { kind, it } of insides) {

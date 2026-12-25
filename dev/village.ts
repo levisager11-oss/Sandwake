@@ -6,6 +6,8 @@
 //   cost()       puts it together once more on its own: points, triangles of each form, the longest steps
 import { Vector3 } from "three";
 import { createPlaces } from "../src/render/places";
+import { Mould } from "../src/render/places/mould";
+import { raiseVillage } from "../src/render/places/village";
 import { createRocks } from "../src/render/rocks";
 import { createStage, type Quality } from "../src/render/stage";
 import { stoneUniforms } from "../src/render/cliff.glsl";
@@ -16,6 +18,7 @@ import { BAYS } from "../src/world/bays";
 import { out } from "../src/world/couriers";
 import { height } from "../src/world/dunes";
 import { placesNear } from "../src/world/places";
+import { isVillage } from "../src/world/village";
 import { before, depth, type Storm } from "../src/world/storm";
 import { flow, level } from "../src/world/tide";
 
@@ -44,7 +47,7 @@ let warm = -1;
 async function shot(v: View): Promise<unknown> {
   const n = v.n ?? 1, bay = BAYS[n], seat = { x: bay.x, z: bay.z, turn: bay.turn, mirror: bay.side < 0 }, p = placesNear(bay.x, bay.z, 100)[0], cam = stage.camera, jump = v.hour !== undefined && Math.abs(v.hour - stage.time) > 0.01, fresh = warm !== n;
   if (v.hour !== undefined) stage.time = v.hour;
-  flow(stage.time);
+  flow(stage.time); places.hour = stage.time;
   const place = (a: Three): Three => { const w = out(seat, a[0], a[2]); return [w.x, a[1], w.z]; }, eye = place(v.at), look = place(v.look), [x, , z] = eye;
   const floor = Math.max(height(x, z), p?.floor?.(x, z, v.foot ?? eye[1]) ?? -Infinity); if (v.foot !== undefined) eye[1] = floor + v.at[1];
   const y = eye[1];
@@ -72,4 +75,8 @@ async function shot(v: View): Promise<unknown> {
   for (let i = 0; i < px.length; i += 8192) o += String.fromCharCode(...px.subarray(i, i + 8192));
   return { w: W, h: H, data: btoa(o), numbers: { ...places.numbers, dark: +dark.toFixed(2), level: +level().toFixed(2), high: +(y - floor).toFixed(2), programs: stage.renderer.info.programs?.length } };
 }
-Object.assign(window, { village: { shot, stage, model: places } });
+function cost(n = 1): unknown {
+  const p = placesNear(BAYS[n].x, BAYS[n].z, 100).find(isVillage)!, m = new Mould(), steps: number[] = []; m.clear(p.turn, p.mirror);
+  for (let work = raiseVillage(m, p, height(p.x, p.z)), t = performance.now(), r = work.next(); ; r = work.next()) { const now = performance.now(); steps.push(now - t); t = performance.now(); if (r.done) { const many = (a: readonly [number, number]): number => (a[1] - a[0]) / 3; return { points: m.points, corners: m.corners, lost: m.lost, first: m.first, near: many(r.value.near), middle: many(r.value.middle!), far: many(r.value.far), steps: steps.length, all: steps.reduce((a, b) => a + b), longest: steps.sort((a, b) => b - a).slice(0, 8).map((s) => +s.toFixed(1)) }; } }
+}
+Object.assign(window, { village: { shot, cost, stage, model: places } });

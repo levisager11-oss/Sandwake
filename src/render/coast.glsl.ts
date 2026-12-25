@@ -101,8 +101,8 @@ void main() {
     float light = max(dot(M, uLamp), 0.0);
     // (Under water the waves draw bright threads over it.)
     if (deep > 0.02 && raised < 1.0 && flat_ < 0.12) {
-      vec2 q = vGround * (103.0 / 1024.0); float a = textureLod(uVeil, q + uTime * vec2(0.021, 0.013), 3.4).y, b = textureLod(uVeil, q.yx * 1.31 - uTime * vec2(0.017, 0.023), 3.4).y;
-      light *= 1.0 + (1.0 - smoothstep(0.03, 0.12, flat_)) * smoothstep(0.02, 0.4, deep) * exp(-0.7 * deep) * (2.4 * smoothstep(0.075, 0.0, abs(a - b)) - 0.5);
+      vec2 q = vGround * (211.0 / 1024.0); float a = textureLod(uVeil, q + uTime * vec2(0.041, 0.027), 2.6).z, b = textureLod(uVeil, q.yx * 1.31 - uTime * vec2(0.035, 0.043), 2.6).z;
+      light *= 1.0 + (1.0 - smoothstep(0.03, 0.12, flat_)) * smoothstep(0.02, 0.4, deep) * exp(-0.7 * deep) * (1.5 * smoothstep(0.10, 0.0, abs(a - b)) - 0.42);
     }
     vec3 floor_ = f.colour * (uSunLight * sunny * light + open * 0.5 * s.sky + uBounce * 0.08);
     if (deep > 0.0) f.film = 0.0;

@@ -25,6 +25,9 @@ export function wetAt(hour: number): number { let most = LOW; for (let k = 0; k 
 /** Whether it comes (up to 1) or goes (down to -1), and how fast: 1 is as fast as it ever does while one can still walk. */
 export const turnsAt = (hour: number): number => Math.max(-1, Math.min(1, (levelAt(hour + 0.05) - levelAt(hour)) / 0.05 / 1.2));
 
+/** How many of the gulls that sit in the villages are in the air, 0 to 1: they go up when the water turns, long before it is dangerous, and come back when it has gone. */
+export function gullsAt(hour: number): number { const y = levelAt(hour), up = turnsAt(hour) > 0.02 || y > HIGH - 0.1; return Math.min(1, Math.max(0, up ? (y - LOW) / 1.1 : (y - 0.4) / 2.4)); }
+
 /** What the clock says to all who ask where the water stands now. (Whoever steers the clock calls this, before anything else moves.) */
 let now = LOW, rising = 0;
 export function flow(hour: number): void { now = levelAt(hour); rising = turnsAt(hour); }

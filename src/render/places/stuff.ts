@@ -9,12 +9,13 @@ import { CAVE_GLSL, caveUniforms, CLAY, ROCK, WOOL } from "./cave-stone.glsl";
 import * as M from "./mould";
 import { WORK_GLSL, workUniforms } from "./old-work.glsl";
 import { TORCH_GLSL } from "../torch";
+import { DROWNED_GLSL, moves, seaUniforms } from "./drowned.glsl";
 import { PAST_GLSL } from "./past.glsl";
 import type { Paint } from "./sheets";
 
 const VERTEX = /* glsl */`
 in vec3 aAt; in vec4 aNormal, aOn, aHow;
-uniform vec3 uEye, uLamp; uniform float uTime;
+uniform vec3 uEye, uLamp; uniform float uTime; uniform vec4 uSea, uSeaHow;
 out vec3 vPos, vNormal, vOwn, vFace; out vec4 vOn; out vec3 vHow; flat out ivec2 vStuff;
 const vec2 WIND = vec2(${WIND.x.toFixed(4)}, ${WIND.z.toFixed(4)});
 vec2 spin(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
@@ -22,7 +23,7 @@ void main() {
   int told = int(aHow.x * 255.0 + 0.5);
   vStuff = ivec2(told & 15, told >> 4); vHow = aHow.yzw; vOn = aOn; vOwn = aAt; vFace = aNormal.xyz;
   vec3 p = aAt, n = aNormal.xyz;
-  if (vStuff.x == ${M.BIRD}) {
+  if (vStuff.x == ${M.BIRD} && vStuff.y == 0) {
     // Wide circles over the place, sailing, with a few strokes now and again. (aOn: dice, how wide, how high, how large.)
     float dice = aOn.x * 6.2832, own = uTime * (0.16 + 0.05 * fract(aOn.x * 7.3)) + dice, r = aOn.y * (1.0 + 0.18 * sin(own * 0.37 + dice)), work = smoothstep(0.55, 0.9, sin(uTime * 0.31 + dice * 3.0));
     float beat = 0.20 + 0.10 * sin(uTime * 1.3 + dice) + work * 0.55 * sin(uTime * 7.0 + dice - abs(p.x) * 1.5);
@@ -59,6 +60,7 @@ void main() {
     to /= max(d, 1e-3); vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to));
     p = mid + (side * aOn.x + cross(to, side) * aOn.y) * wide;
     vHow = vec3(aHow.y * smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.92, s) * (0.6 + 0.4 * sin(uTime * (0.6 + aHow.z) + wave)) * min(1.0, 0.0045 / wide) * smoothstep(0.25, 0.7, d), 0.0, 0.0);
+${moves(M.BIRD, WOOL)}
   } else if (aNormal.w > 0.0 && vStuff.x != ${M.CLOTH}) {
     // A rope: it swings as a whole, slowly, and trembles a little in the gusts.
     float along = dot(p.xz, WIND) * 0.21 + p.y * 0.13, gust = 0.55 + 0.45 * sin(uTime * 0.53 + along) * sin(uTime * 0.21 + 1.0);
@@ -100,7 +102,7 @@ vec3 turned(vec3 N, vec2 lean, vec2 uv) {
   vec3 p = cross(b, N), q = cross(N, a), T = p * s.x + q * t.x, B = p * s.y + q * t.y; float d = max(dot(T, T), dot(B, B));
   return d > 0.0 ? normalize(N + (T * lean.x + B * lean.y) * inversesqrt(d)) : N;
 }
-${WORK_GLSL}
+${WORK_GLSL}${DROWNED_GLSL}
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
   int stuff = vStuff.x, sheet = vStuff.y & 3;
@@ -269,6 +271,8 @@ void main() {
     colour = o.colour; N = o.n; open *= o.open; shine = o.shine; gloss = o.gloss; metal = o.metal; dusty = o.dusty; if (sheet > 1) bump *= 0.35;
   } else if (stuff == ${CLAY}) {
     colour = clay(vOn.xy, mottle, grit, age); if (worn > 0.0) crust = smoothstep(0.0, 0.30, worn * 1.5 - 0.35 + mottle * 1.2 + grit * 0.6); bump = bump * 0.55 + vec2(0.0, sin(vOn.y * 190.0) * 0.05); shine = 0.02; gloss = 0.3; dusty = 0.8;
+  } else if (sheet > 0 && (stuff == ${WOOL} || stuff == ${M.BIRD})) {
+    colour = creature(sheet, vOn, vOwn, vHow, age, fine, stuff == ${WOOL}); bump *= stuff == ${WOOL} ? 0.25 : 0.0; dusty = 0.0; shine = 0.10; gloss = 0.75; if (stuff == ${WOOL} && sheet == ${M.WEED}) { back = 0.35; shine = 0.30; }
   } else if (stuff == ${WOOL}) {
     vec4 weave = texture(uSkins, vec3(vOn.xy * vec2(1.7, 9.0), ${TIMBER}.0));
     colour = wool(vOn.xy, weave.a, mottle); bump = (weave.yx - 0.5) * 0.9; dusty = 0.45;
@@ -290,6 +294,10 @@ void main() {
     }
     colour = mix(colour, salt, crust); bump = mix(bump, ((coarse.xy - 0.5) * 0.45 + (fine.xy - 0.5) * 0.8 + (lump.xy - 0.5) * 0.7) * (1.0 - 0.92 * clear_), crust);
     dusty *= 1.0 - crust; back = crust * (0.10 + 0.7 * clear_); shine = mix(shine, 0.05 + 0.75 * clear_, crust); gloss = mix(gloss, 0.45 + 0.42 * clear_, crust);
+  }
+  if (uSea.w > 0.0 && !bird && !cloth && stuff != ${WOOL}) {
+    float wet = drowned(q, vPos.y, G.y, coarse, fine, dist, stuff == ${M.WOOD} ? 0.25 : stuff == ${CLAY} && sheet == ${M.BLOCKWORK} ? 0.62 : 0.0, colour, bump);
+    shine = max(shine, 0.26 * wet); gloss = max(gloss, 0.72 * wet); metal *= 1.0 - 0.6 * wet; dusty *= 0.35;
   }
   vec3 tx = flat_ ? vec3(1.0, 0.0, 0.0) : aside ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), ty = flat_ ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   if (!cloth) N = normalize(N - (tx * bump.x + ty * bump.y) * 0.62);
@@ -372,7 +380,7 @@ export interface Stuff { material: ShaderMaterial; /** The same, but laid over t
 export function createStuff(shared: Record<string, IUniform>, skins: Texture, paint: Paint, past: Record<string, IUniform>, eye: Vector3, names: Texture): Stuff {
   const time = { value: 0 }, level = { value: 2 };
   // (Not the usual blending, which would make another program of the second one: so they are one and the same.)
-  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, ...workUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form }, uNames: { value: names } } };
+  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, ...workUniforms, ...seaUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form }, uNames: { value: names } } };
   const material = new ShaderMaterial({ ...common, blending: NoBlending }), light = new ShaderMaterial({ ...common, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   return { material, light, time, level };
 }

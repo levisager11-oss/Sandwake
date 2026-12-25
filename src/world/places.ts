@@ -16,9 +16,10 @@ import { havensNear, lookAhead as havensAhead, nearStilts } from "./havens";
 import { rand2 } from "./noise";
 import { raiseObservatory, REACH as OBSERVATORY, standsIn } from "./observatory";
 import { raiseShip, REACH as SHIP } from "./ship";
+import { bayIn, raiseVillage, REACH as VILLAGE } from "./village";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory";
+export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory" | "village";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -80,7 +81,7 @@ const KINDS: readonly Kind[] = [
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : p.kind === "village" ? VILLAGE : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -102,6 +103,8 @@ function* build(i: number, j: number): Generator<undefined, Place | null> {
   const mx = (i + 0.5 + (j & 1) * 0.5) * NET, mz = (j + 0.5) * NET;
   // (There is one on the rim of the volcano, and only there.)
   if (standsIn(mx, mz, NET)) return yield* raiseObservatory(i, j, sand);
+  // (And one in each of the four bays of the coast.)
+  { const bay = bayIn(mx, mz, NET); if (bay >= 0) return yield* raiseVillage(i, j, bay, sand); }
   if (!atHome(mx, mz, NET * 0.5)) return landAt(mx, mz).land === "salt" ? yield* inSalt(i, j, mx, mz) : null;
   const near: { x: number; z: number; r: number }[] = [];
   for (let a = Math.floor((mx - NET) / ROCKS); a <= Math.floor((mx + NET) / ROCKS); a++) for (let b = Math.floor((mz - NET) / ROCKS); b <= Math.floor((mz + NET) / ROCKS); b++) {
