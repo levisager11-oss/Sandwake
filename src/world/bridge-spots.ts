@@ -63,7 +63,8 @@ export function seenFrom(x0: number, z0: number, k: 0 | 1, tx: number, tz: numbe
   return seen;
 }
 
-interface Tried extends Spot { good: number }
+/** `sheer`: a window could stand there. */
+interface Tried extends Spot { good: number; sheer: boolean }
 /** What a place in a gorge would carry, or null. */
 function* tried(i: number, j: number, x0: number, z0: number, k: 0 | 1, side: 1 | -1, dice: number): Generator<undefined, Tried | null> {
   let x = x0, z = z0, c = cutAt(x, z, k);
@@ -71,7 +72,7 @@ function* tried(i: number, j: number, x0: number, z0: number, k: 0 | 1, side: 1 
   if (c.off > 2 || c.real > 1.45 || depthOf("canyon", x, z) < INSIDE || x < i * NET || x > (i + 1) * NET || z < j * NET || z > (j + 1) * NET) return null;
   x = Math.round(x); z = Math.round(z); c = cutAt(x, z, k);
   // (Which way "across" points changes in the middle of a gorge: taken as if one stood on the same side of it always.)
-  let ax = c.ax * c.side * side, az = c.az * c.side * side; const wide = c.wide * c.real, tx = -az, tz = ax, kind = (k ? NARROW : WIDE)[mod(i + 2 * j, 5)], own = GORGES[k].wall;
+  let ax = c.ax * c.side * side, az = c.az * c.side * side; const wide = c.wide * c.real, tx = -az, tz = ax, kind = (k ? NARROW : WIDE)[mod(i + 2 * j, 5)], own = GORGES[k].wall; let sheer = false;
   yield;
   if (k) {
     // Both walls whole and as good as straight, no other gorge near by.
@@ -91,7 +92,7 @@ function* tried(i: number, j: number, x0: number, z0: number, k: 0 | 1, side: 1 
       for (const s of [-54, -27, 0, 27, 54]) { const px = x + tx * s, pz = z + tz * s, d = wallAt(px, pz, ax * way, az * way, 0, SHELF[0]), e = wallAt(px, pz, ax * way, az * way, 0, 1); if (d === Infinity || e === Infinity || e - d > 118) return false; least = Math.min(least, d); most = Math.max(most, d); for (const a of [d - 8, d + 40, e + 10]) { const q = cutAt(px + ax * way * a, pz + az * way * a, 1); if (q.off - q.wide < GORGES[1].wall + 6) return false; } }
       return most - least < 26 && most < 190;
     };
-    if (kind === "window" || kind === "arch") { if (!whole(1)) { if (!whole(-1)) return null; ax = -ax; az = -az; } }
+    if (kind !== "pier") { sheer = whole(1); if (!sheer && whole(-1)) { sheer = true; ax = -ax; az = -az; } if (!sheer && (kind === "window" || kind === "arch")) return null; }
     else if (kind === "pier") { if (wide > 132 || !whole(1) || !whole(-1)) return null; }
     yield;
   }
@@ -111,7 +112,7 @@ function* tried(i: number, j: number, x0: number, z0: number, k: 0 | 1, side: 1 
   if (b < SEEN) return null;
   // Where a side gorge comes in a pillar is seen from three sides.
   const q = cutAt(x, z, 1), mouth = !k && (kind === "pillar" || kind === "pair") && q.off * q.real < 260 ? 0.35 : 0;
-  return { i, j, kind, x, z, k, ax, az, wide, seen: Math.min(a, b), good: Math.min(a, b, 1200) / 1200 + 0.4 * Math.max(a, b) / 1500 + mouth + 0.55 * dice + (k ? 0 : 0.25) };
+  return { i, j, kind, x, z, k, ax, az, wide, sheer, seen: Math.min(a, b), good: Math.min(a, b, 1200) / 1200 + 0.4 * Math.max(a, b) / 1500 + mouth + 0.55 * dice + (k ? 0 : 0.25) };
 }
 
 const firsts = new Map<string, Tried | null>(), begun = new Map<string, Generator<undefined, Tried | null>>();
@@ -173,15 +174,15 @@ function* next(own: Tried, way: 1 | -1): Generator<undefined, Tried | null> {
   }
   return null;
 }
-const kinds = new Map<string, BridgeKind>();
-/** What it is in the end: two squares that touch never have the same kind, but the next one along the gorge may. Then the lesser of the two becomes something else. */
-function* kindOf(own: Tried): Generator<undefined, BridgeKind> {
-  const key = own.i + "," + own.j, known = kinds.get(key); if (known) return known;
-  const taken: BridgeKind[] = [];
+const kinds = new Map<string, BridgeKind | null>();
+/** What it is in the end: two squares that touch never have the same kind, but the next one along the gorge may. Then the lesser of the two becomes something else, or nothing. */
+function* kindOf(own: Tried): Generator<undefined, BridgeKind | null> {
+  const key = own.i + "," + own.j, known = kinds.get(key); if (known !== undefined) return known;
+  const taken: (BridgeKind | null)[] = [];
   for (const way of [1, -1] as const) { const o = yield* next(own, way); if (o && better(o, own)) taken.push(yield* kindOf(o)); }
-  const others: readonly BridgeKind[] = own.k ? ["high", "low", "gate", "slant"] : ["pillar", "pair", "window"], kind = taken.includes(own.kind) ? others.find((k) => !taken.includes(k))! : own.kind;
+  const others: readonly BridgeKind[] = own.k ? ["high", "low", "gate", "slant"] : own.sheer ? ["pillar", "pair", "window"] : ["pillar", "pair"], kind = taken.includes(own.kind) ? others.find((k) => !taken.includes(k)) ?? null : own.kind;
   if (kinds.size > 900) kinds.delete(kinds.keys().next().value!);
   kinds.set(key, kind); return kind;
 }
 /** What stands in a square, or null. */
-export function* spotIn(i: number, j: number): Generator<undefined, Spot | null> { const own = yield* stands(i, j); return own && { ...own, kind: yield* kindOf(own) }; }
+export function* spotIn(i: number, j: number): Generator<undefined, Spot | null> { const own = yield* stands(i, j), kind = own && (yield* kindOf(own)); return kind ? { ...own!, kind } : null; }

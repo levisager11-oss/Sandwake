@@ -95,7 +95,7 @@ void main() {
   // Between red walls the shade is red. And where the sun lies on the ground below, a vault glows with what comes back up from there.
   float inside = clamp(1.0 - vLight.x, 0.0, 1.0);
   vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, y)) * (1.0 + 0.25 * min(N.y, 0.0));
-  thrown += MID * uSunLight * max(uLamp.y, 0.0) * vLight.z * 0.34 * max(0.0, 0.25 - 0.75 * N.y);
+  thrown += MID * uSunLight * max(uLamp.y, 0.0) * vLight.z * 0.34 * max(0.0, 0.25 - 0.75 * mix(G.y, N.y, 0.35));
   vec3 colour = rock * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * vLight.x + thrown + uBounce * 0.06) * (1.0 - 0.35 * shut);
   colour *= stormShade(vPos, uEye);
 

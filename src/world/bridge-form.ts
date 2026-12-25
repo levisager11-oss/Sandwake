@@ -1,7 +1,7 @@
 // The rock of bridges, windows and pillars in the gorges, as plain sums: how far a place is from its surface, less than 0 inside it. The
 // picture is cut from these sums and aircraft are stopped by them, so what looks like rock is rock.
 //
-// Each is put together from a few bare bodies (a span with a vault under it, a fin with a hole, a limb, columns that lean on one another), and then all are
+// Each is put together from a few bare bodies (a span with a vault under it, a fin with a hole, columns that lean on one another), and then all are
 // worn in the same way: hard layers stand out and soft ones lie back, at the same heights in the whole land; joints split them into blocks;
 // shells have come down from their vaults; and where they touch the wall of the gorge they have grown out of it. Space as in bridge-lie.ts.
 import type { Lie } from "./bridge-lie";
@@ -104,7 +104,7 @@ interface Column { u: number; v: number; ru: number; rv: number; turn: number; t
 function columns(list: readonly Column[], lie: Lie, lean: readonly [number, number], seed: number): Body {
   const tall = lie.top - lie.foot, bent = list.map((c) => [cos(c.turn), sin(c.turn)] as const);
   return (u, y, v) => {
-    let d = 1e9, next = 1e9; const h = (y - lie.foot) / tall, wide = 1.32 - 0.50 * profile(h) + 0.45 * exp(-max(0, y - lie.foot + 12) / 15), sway = 0.15 * noise3(u / 60 + seed, y / 36, v / 60);
+    let d = 1e9, next = 1e9; const h = clamp((y - lie.foot) / tall, 0, 1), wide = 1.30 - 0.26 * h - 0.13 * smooth(SHELF[2] - 0.02, SHELF[3] + 0.06, h + 0.05 * noise3(u / 17, seed, v / 17)) + 0.45 * exp(-max(0, y - lie.foot + 12) / 15), sway = 0.15 * noise3(u / 60 + seed, y / 36, v / 60);
     for (let i = 0; i < list.length; i++) {
       const c = list[i], [cs, sn] = bent[i], up = (y - lie.foot) / (c.top - lie.foot), x = u - c.u - lean[0] * up * up, z = v - c.v - lean[1] * up * up, m = cs * x + sn * z, n = -sn * x + cs * z, p = abs(m) - c.ru * (wide + sway), q = abs(n) - c.rv * (wide - sway);
       // (A corner is gone here and there.)
@@ -176,9 +176,9 @@ export function formOf(s: Spot, lie: Lie): Form {
     }
     case "window": case "arch": {
       // A fin with a hole in it; or hardly more than the frame of one, its foot out on the floor of the gorge.
-      const thin = s.kind === "arch", w = R(0, lie.foot + 10), wide = thin ? pick(2, 34, 38) : pick(2, 32, 36), leg = thin ? pick(3, 12, 15) : pick(3, 20, 26), v = w - wide - pick(13, 2, 7), nose = v - wide - leg, tl = thin ? pick(10, 58, 74) : pick(10, 31, 38), y = lie.foot + (thin ? 26 : pick(4, 42, 54)), frame = y + tl + (thin ? pick(9, 11, 15) : pick(9, 20, 34)), hi = min(top - 12, frame + (thin ? pick(5, 12, 34) : pick(5, 45, 80)));
+      const thin = s.kind === "arch", w = R(0, lie.foot + 10), wide = thin ? pick(2, 34, 38) : pick(2, 32, 36), leg = thin ? pick(3, 12, 15) : pick(3, 20, 26), v = w - wide - pick(13, 2, 7), nose = v - wide - leg, tl = thin ? pick(10, 58, 74) : pick(10, 31, 38), y = lie.foot + (thin ? 26 : pick(4, 42, 54)), frame = y + tl + (thin ? pick(9, 14, 19) : pick(9, 20, 34)), hi = min(top - 12, frame + (thin ? pick(5, 12, 34) : pick(5, 45, 80)));
       heaps.push({ u: 0, v: nose + leg * 0.6, ru: thin ? 30 : 38, rv: thin ? 28 : 34, high: thin ? 15 : 18 }, { u: 0, v: w - 4, ru: 40, rv: 26, high: 15 });
-      bodies.push(fin({ u: 0, bow: pick(6, -16, 16), nose, end: R(0, top - 30) + 22, foot: thin ? pick(7, 11, 13) : pick(7, 15, 19), crest: thin ? pick(8, 7, 8.5) : pick(8, 7.5, 10), high: hi, low: frame, v, y, wide, tall: tl, square: pick(11, 2.3, 3.2), lean: pick(12, -0.10, 0.10), worn: thin ? 3 : 5, shoulder: thin ? pick(14, 34, 52) : pick(14, 9, 22), steps: thin ? 2.2 : 3.6 }, lie, seed));
+      bodies.push(fin({ u: 0, bow: pick(6, -16, 16), nose, end: R(0, top - 30) + 22, foot: thin ? pick(7, 11, 13) : pick(7, 15, 19), crest: thin ? pick(8, 7.5, 9) : pick(8, 7.5, 10), high: hi, low: frame, v, y, wide, tall: tl, square: pick(11, 2.3, 3.2), lean: pick(12, -0.10, 0.10), worn: thin ? 2 : 5, shoulder: thin ? pick(14, 34, 52) : pick(14, 9, 22), steps: thin ? 2.2 : 3.6 }, lie, seed));
       ways.push({ u: 0, y: thin ? y + 14 : y + 2, v, wide: wide - 5, high: thin ? 36 : 28 }, { u: 0, y: y + 30, v: (nose - L(0, shelf)) / 2, wide: 50, high: 50 });
       v0 = nose - 34; v1 = R(0, top - 30) + 26; y0 = 14; u0 = -62; u1 = 62; strew(18, 0, v, 44, 40, 100); break;
     }

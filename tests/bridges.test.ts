@@ -96,9 +96,11 @@ describe("the rock of a bridge or a pillar", () => {
       for (let n = 0; n < 4000 && hits < 60; n++) {
         const u = f.u0 + (f.u1 - f.u0) * (n * 0.618 % 1), y = f.y0 + 14 + (f.y1 - f.y0 - 14) * (n * 0.7549 % 1), v = f.v0 + (f.v1 - f.v0) * (n * 0.5698 % 1), d = f.rock(u, y, v); if (d > -0.5 || d < -4 || b.lie.wall(u, y, v) < 4 || y < b.lie.ground(u, v) + 4) continue;
         const [x, z] = worldOf(b, u, v); out.d = 120; nearBridge(x, y, z, out); hits++; expect(out.d).toBeCloseTo(d, 5); expect(Math.hypot(out.nx, out.ny, out.nz)).toBeCloseTo(1, 5);
-        const go = -d * 1.5 + 2, px = x + out.nx * go, py = y + out.ny * go, pz = z + out.nz * go; if (f.rock(...((q: [number, number]): [number, number, number] => [q[0], py, q[1]])(ownOf(b, px, pz))) < 0) bad++;
+        // (An aircraft is pushed out in every step, not once.)
+        let px = x, py = y, pz = z, n2 = 0; for (; n2 < 4; n2++) { out.d = 120; nearBridge(px, py, pz, out); if (out.d > 0) break; const go = -out.d * 1.2 + 1; px += out.nx * go; py += out.ny * go; pz += out.nz * go; }
+        if (n2 === 4) bad++;
       }
-      expect(hits, k).toBeGreaterThan(20); expect(bad / hits, k).toBeLessThan(0.2);
+      expect(hits, k).toBeGreaterThan(20); expect(bad / hits, k).toBeLessThan(0.06);
     }
   });
   it("is drawn where it is, with few triangles near by and a tenth of them from afar", () => {
