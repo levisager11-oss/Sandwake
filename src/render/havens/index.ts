@@ -195,7 +195,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   }
 
   const light = new Vector3();
-  let clock = 0;
+  let clock = 0, dawn = -9;
   // After the picture was lost and came back its shadows are empty: draw them anew at once.
   options.renderer?.domElement.addEventListener("webglcontextrestored", () => cast.follow(null, { x: 0, z: 0 }));
   const model: HavensModel = {
@@ -263,10 +263,14 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
           caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
           cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange, site, L, origin);
           // (There are no dunes by the sea, and its own rock is in the picture of the shadows. In a gorge the walls are as well, but not what lies behind the next bend, and the other side of the gorge is not.)
-          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L, site.hanging ? 430 : 70);
+          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L, site.hanging && s.far < 0.75 * SHADED ? 430 : 70);
           { const h = site.hanging, [ox, oz] = h ? site.world(h.span.b[0], h.span.b[2]) : [0, 0]; cast.uniforms.uBeyond.value = h ? duneShade(ox, oz, L) : -1e4; }
         } else cast.follow(site, origin);
-      } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
+      } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) {
+        cast.follow(null, origin);
+        // (From far away one still sees whether the sun has reached the bottom of a gorge.)
+        if (nearest && L && L.y > 0.02 && clock - dawn > 4) { dawn = clock; cast.uniforms.uDune.value = nearest.site!.hanging ? duneShade(nearest.site!.x, nearest.site!.z, L) : -1e4; }
+      }
       else cast.follow(nearest.site, origin); // too far for new ones, but the scene's zero point moves on
       cast.strength(nearest ? 1 - smooth(0.75 * SHADED, 0.98 * SHADED, nearest.far) : 0);
       cull = true;
