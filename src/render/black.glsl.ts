@@ -80,7 +80,7 @@ void main() {
   // Broken pieces, from a fist to a cart: a rough flow and every front is a heap of them, before a front lie those that have rolled on, and a few are strewn everywhere. Two sizes of one heap, and what stands higher
   // counts. (Which of them there are is asked of the tone, for each has one of its own.)
   vec4 piece = vec4(0.0); float bits = 0.0, dark = 0.0;
-  float many = max(rubble * max(front, 0.40 + 0.60 * young), max(0.30 * smoothstep(0.40, 0.72, small.z + 0.6 * (mid_.y - 0.5)) * (1.0 - 0.55 * cinder) * (1.0 - 0.6 * young), 0.70 * smoothstep(-24.0, 4.0, rest.x) * smoothstep(60.0, 20.0, rest.x) * (1.0 - rest.y)));
+  float many = max(max(rubble * max(front, 0.40 + 0.60 * young), 0.30 * smoothstep(0.40, 0.72, small.z + 0.6 * (mid_.y - 0.5)) * (1.0 - 0.55 * cinder) * (1.0 - 0.6 * young)) * smoothstep(-7.0, 3.0, rest.x), 0.70 * smoothstep(-24.0, 4.0, rest.x) * smoothstep(60.0, 20.0, rest.x) * (1.0 - rest.y));
   if (stony > 0.0 && many > 0.01) {
     const mat2 LARGE = mat2(36.0, 17.0, -17.0, 36.0) / 1024.0, LESS = mat2(-31.0, 66.0, -66.0, -31.0) / 1024.0;
     float lod = max(0.0, log2(grain * 19.9)), soft = 0.04 + 0.20 * grain;
