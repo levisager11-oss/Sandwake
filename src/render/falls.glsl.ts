@@ -61,9 +61,9 @@ vec3 byFall(vec3 p) { vec3 d = p - uFallHere.xyz; return vec3(dot(d.xz, uFallWay
 float fallSun(vec3 q) { return smoothstep(-uFallSun.z, uFallSun.z, q.y + uFallHere.y - uFallSun.x - uFallSun.y * q.x); }
 // How much grows at a height of it: most in the spray at its foot, then on each of its ledges, whence it hangs down in tongues; and never where the water itself runs.
 float grows(vec3 q, float tuft, float tongue) {
-  float side = abs(q.x), near = smoothstep(64.0, 20.0, side), foot = smoothstep(34.0, 4.0, q.y + 0.35 * side) * smoothstep(58.0, 22.0, length(vec2(q.x, q.z + 16.0)));
+  float side = abs(q.x), near = smoothstep(88.0, 26.0, side), foot = smoothstep(34.0, 4.0, q.y + 0.35 * side) * smoothstep(58.0, 22.0, length(vec2(q.x, q.z + 16.0)));
   vec3 off = vec3(50.0, 116.0, 178.0) - q.y + (tongue - 0.5) * 17.0; vec3 hang = smoothstep(vec3(-2.0), vec3(1.5), off) * smoothstep(vec3(15.0 + 16.0 * tongue), vec3(2.0), off);
   float rim = smoothstep(-26.0, -6.0, q.y - 214.0 + (tongue - 0.5) * 34.0) * near;
-  return clamp((max(foot * 1.25, max(max(hang.x, hang.y), max(hang.z, rim)) * near * 1.05) - 0.62 + (tuft - 0.5) * 1.5 + (tongue - 0.5) * 0.7) * 3.2, 0.0, 1.0);
+  return clamp((max(foot * mix(1.02, 0.62 + 0.55 * (tongue - 0.4), smoothstep(2.0, 6.0, q.y)), max(max(hang.x, hang.y), max(hang.z, rim)) * near * 1.05) - 0.62 + (tuft - 0.5) * 2.3 + (tongue - 0.5) * 0.7) * 3.2, 0.0, 1.0);
 }
 `;

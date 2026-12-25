@@ -12,6 +12,8 @@ import { need } from "./cave-art";
 import { cut } from "./cave-cut";
 import { ROCK } from "./cave-stone.glsl";
 import { stores } from "./cave-stores";
+import { creepers, green } from "./falls-green";
+import { things } from "./falls-things";
 import { RED, WITHIN, type Mould, type Parts } from "./mould";
 
 /** How much daylight gets to something that can be taken. */
@@ -29,18 +31,21 @@ export function* raiseFalls(m: Mould, p: FallsPlace, zero: number, flock: (m: Mo
   // (What hangs high over it goes along with the birds: it is seen when its foot is not.)
   const birds = m.corners;
   yield* lip(m, p, zero);
+  yield* creepers(m, p, zero);
   m.sheet = 0; flock(m, p.seed);
   m.first = { points: m.points, corners: m.corners };
   const near = m.corners, skin = yield* cut(cave), first = yield* skinned(m, p, up, skin, RED);
   yield* faces(m, first, skin.outer);
   const middle = m.corners;
-  yield* need(p.layout % 3);
+  yield* need(p.layout);
   yield* faces(m, first, skin.inner);
-  const things = m.points;
+  const loose = m.points;
   m.sheet = WITHIN;
   yield* floor(m, cave, up);
   yield* stores(m, like);
-  yield* lit(m, p, g, things, up);
+  yield* things(m, p);
+  yield* green(m, p, up(0, 0));
+  yield* lit(m, p, g, loose, up);
   return { near: [birds, m.corners], middle: [birds, middle], far: [0, near], birds: [birds, near], cast: [near, m.corners] };
 }
 

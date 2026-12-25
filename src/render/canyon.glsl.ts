@@ -16,7 +16,7 @@ void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye), byWall = 0.0; vec3 q = vec3(1e3);
   if (uFallHere.w > 0.0) {
-    q = byFall(vPos); byWall = smoothstep(82.0, 58.0, abs(q.x)) * step(-60.0, q.z) * step(q.z, 14.0);
+    q = byFall(vPos); byWall = smoothstep(100.0, 82.0, abs(q.x)) * step(-60.0, q.z) * step(q.z, 14.0);
     // Before the mouth of its cave stands other rock (places/falls.ts).
     if (uFallWay.w > 0.5 && abs(q.x) < 14.5 && q.y < 7.0 && q.z > -15.2 && q.z < 6.0) discard;
   }
@@ -51,10 +51,13 @@ void main() {
   if (byWall > 0.0) {
     // By a waterfall it is green on every ledge, and dark where the spray gets to.
     vec4 tongue = textureGrad(uVeil, vec2(q.x / 37.0, q.y / 260.0), dFdx(q.xy) / vec2(37.0, 260.0), dFdy(q.xy) / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, vec2(q.x, q.y + q.z) / 21.0, dFdx(vec2(q.x, q.y + q.z)) / 21.0, dFdy(vec2(q.x, q.y + q.z)) / 21.0);
-    float lush = grows(q, tuft.y * 0.6 + tuft.w * 0.4, tongue.z) * mix(1.0, 0.8, 1.0 - wall);
+    vec4 hair = textureGrad(uVeil, vec2(q.x / 9.0, q.y / 74.0) + 0.3, dFdx(q.xy) / vec2(9.0, 74.0), dFdy(q.xy) / vec2(9.0, 74.0));
+    float lush = grows(q, tuft.y * 0.45 + tuft.w * 0.30 + small.y * 0.25, mix(tongue.z, hair.y, 0.45)) * mix(1.0, 0.72, 1.0 - wall), soil = smoothstep(48.0, 20.0, length(q + vec3(0.0, 0.0, 16.0))) * (1.0 - wall) * step(-6.0, q.y);
+    ground = mix(ground, vec3(0.215, 0.142, 0.092) * (0.8 + 0.4 * small.z), soil * byWall * 0.8);
     wet = byWall * (max(smoothstep(15.0, 5.0, abs(q.x + (tongue.y - 0.5) * 9.0)) * wall, smoothstep(36.0, 14.0, length(q + vec3(0.0, 0.0, 16.0)))) * 0.85);
     ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.7 + 0.5 * tuft.z));
-    ground = mix(ground, mix(vec3(0.052, 0.074, 0.022), vec3(0.150, 0.185, 0.060), clamp(tuft.w * 1.5 - 0.25 + (small.z - 0.5) * 0.6, 0.0, 1.0)), lush * byWall);
+    // (Dry at its rim, then green.)
+    ground = mix(ground, mix(mix(vec3(0.300, 0.215, 0.110), vec3(0.150, 0.146, 0.066), smoothstep(0.25, 0.65, lush)), vec3(0.050, 0.056, 0.024), smoothstep(0.35, 0.95, lush) * clamp(1.15 - tuft.w * 0.9 + (small.z - 0.5) * 0.7, 0.0, 1.0)), smoothstep(0.0, 0.35, lush) * byWall);
     N = normalize(mix(N, normalize(G + vec3(tuft.x - 0.5, 0.6, tuft.z - 0.5) * 1.3), lush * 0.6 * byWall));
   }
 
@@ -84,7 +87,7 @@ void main() {
   vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, vPos.y));
   vec3 colour = ground * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky + thrown + uBounce * 0.06) * (1.0 - 0.35 * crack * wall);
 
-  if (wet > 0.0) { vec3 H = normalize(uLamp + V); colour += (uSunLight * sunny * pow(max(dot(N, H), 0.0), 60.0) * 0.7 + open * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0)) * wet * (1.0 - river); }
+  if (wet > 0.0) { vec3 H = normalize(uLamp + V); colour += (uSunLight * sunny * pow(max(dot(N, H), 0.0), 60.0) * 0.22 + open * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0)) * wet * (1.0 - river); }
   if (river > 0.004) {
     float t = uTime * 0.6; vec2 q = vGround / 1024.0;
     vec2 wave = (textureLod(uVeil, q * 61.0 + t * 0.02, max(log2(flat_ * 61.0 / 2.0), 2.5)).zw - 0.5) * 0.05 + (textureLod(uVeil, q.yx * 173.0 - t * 0.03, max(log2(flat_ * 173.0 / 2.0), 2.5)).zw - 0.5) * 0.05 * near;

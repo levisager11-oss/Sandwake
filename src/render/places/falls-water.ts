@@ -11,7 +11,10 @@ import { fallHere } from "../falls.glsl";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { GRAIN, RUST, TIMBER } from "../rocks/skins";
 import { TORCH_GLSL } from "../torch";
+import { artOf } from "./cave-art";
+import { caveUniforms } from "./cave-stone.glsl";
 import type { Inside } from "./index";
+import { EYES } from "../../walk/walker";
 
 /** What a point belongs to. */
 const CURTAIN = 0, BROOKS = 1, POOLS = 2, SPRAY = 3, DROP = 4, THREAD = 5;
@@ -80,9 +83,9 @@ in vec3 vPos, vNormal; in vec4 vOn, vHow; flat in int vKind; out vec4 oColour;
 float sunlit(vec3 p) { vec2 d = p.xz - uFallHere.xz; float x = dot(d, uFallWay.xy) * uFallWay.z; return smoothstep(-uFallSun.z, uFallSun.z, p.y - uFallSun.x - uFallSun.y * x) * reaches(p); }
 // Fine water in the air: white, brightest with the sun behind it; and where that stands behind whoever looks, a little of a rainbow.
 vec3 misty(vec3 p, vec3 V, float dense) {
-  float ahead = dot(-V, uLamp), glow = 0.40 + 0.22 * ahead * ahead + 0.95 * pow(max(ahead, 0.0), 7.0), s = sunlit(p), bow = clamp((acos(clamp(-ahead, -1.0, 1.0)) - 0.690) / 0.062, -1.0, 2.0);
+  float ahead = dot(-V, uLamp), glow = 0.30 + 0.17 * ahead * ahead + 0.80 * pow(max(ahead, 0.0), 7.0), s = sunlit(p), bow = clamp((acos(clamp(-ahead, -1.0, 1.0)) - 0.690) / 0.062, -1.0, 2.0);
   vec3 arc = vec3(smoothstep(0.55, 0.95, bow) * smoothstep(1.5, 1.05, bow), smoothstep(0.15, 0.5, bow) * smoothstep(0.95, 0.6, bow), smoothstep(-0.35, 0.05, bow) * smoothstep(0.5, 0.15, bow));
-  return uSunLight * s * (glow + arc * 0.34 * (1.0 - dense)) + max(uSky0 + uSkyY * 0.35, 0.0) * 0.62 + uBounce * 0.10 + torch(p, V) * 0.55;
+  return uSunLight * s * (glow + arc * 0.15 * (1.0 - dense)) + max(uSky0 + uSkyY * 0.35, 0.0) * 0.50 + uBounce * 0.10 + torch(p, V) * 0.55;
 }
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / max(dist, 1e-3), light; float a = 0.0;
@@ -90,9 +93,9 @@ void main() {
     // Threads that run down, and the plumes into which it breaks: both go as fast as the water does (vOn.z: seconds since the edge).
     float u = vOn.x, q = vOn.z - uTime, layer = vOn.w, share = vHow.y, w = u * vHow.x;
     float thread = texture(uSkins, vec3(q * 0.42 + layer * 0.31, w * 0.115 + layer * 0.37, ${TIMBER}.0)).a, plume = texture(uSkins, vec3(w * 0.050 + layer * 0.43, q * 0.36 + 0.10 * abs(u), ${RUST}.0)).a, fine = texture(uSkins, vec3(w * 0.23 + 0.3 * layer, q * 1.35, ${GRAIN}.0)).a;
-    float close = smoothstep(260.0, 60.0, dist), body = mix(0.98, 0.40, smoothstep(0.02, 0.75, share)) - 0.18 * layer, edge = 1.0 - u * u;
-    float dense = body + (thread - 0.50) * 1.5 + (plume - 0.44) * (1.2 + 3.2 * share) + (fine - 0.5) * 0.9 * close;
-    a = clamp(dense, 0.0, 1.0) * smoothstep(0.0, 0.55 + 0.25 * layer, edge) * (0.92 - 0.27 * layer) * smoothstep(1.02, 0.93, share);
+    float close = smoothstep(260.0, 60.0, dist), body = mix(0.98, 0.34, smoothstep(0.02, 0.75, share)) - 0.16 * layer - 0.16 * close * share, edge = 1.0 - u * u;
+    float dense = body + (thread - 0.50) * (1.5 + 1.1 * close) + (plume - 0.44) * (1.2 + 3.2 * share) + (fine - 0.5) * 0.9 * close;
+    a = mix(clamp(dense, 0.0, 1.0), smoothstep(0.16, 0.92, dense), smoothstep(90.0, 25.0, dist)) * smoothstep(0.0, 0.55 + 0.25 * layer, edge) * (0.92 - 0.27 * layer) * smoothstep(1.02, 0.93, share);
     a *= smoothstep(0.5, 2.5, dist);
     light = misty(vPos, V, 0.8) * mix(vec3(0.80, 0.93, 0.95), vec3(1.0), smoothstep(0.15, 0.9, dense)) * (0.74 + 0.42 * clamp(dense, 0.0, 1.0));
   } else if (vKind == ${SPRAY}) {
@@ -110,7 +113,7 @@ void main() {
       float r = vOn.y, wave = sin(r * 5.2 - uTime * 7.0) * 0.6 + sin(r * 3.1 - uTime * 4.7 + 1.0), calm = vOn.z; vec2 q = (vPos.xz - uFallHere.xz) * 0.31;
       vec4 one = texture(uSkins, vec3(q + uTime * vec2(0.05, 0.03), ${GRAIN}.0)), two = texture(uSkins, vec3(q.yx * 0.47 - uTime * vec2(0.04, 0.05), ${RUST}.0)); float rough_ = mix(0.42, 0.05, calm);
       N = normalize(vec3((one.x + two.x - 1.0) * rough_, 1.0, (one.y + two.y - 1.0) * rough_) + vec3(vNormal.x, 0.0, vNormal.z) * wave * 0.05 * (1.0 - 0.6 * calm) * near);
-      white = smoothstep(0.60, 0.95, (1.0 - calm) * 1.25 + (one.a - 0.5) * 1.1 + (two.a - 0.44) * 0.9); a = (0.62 + 0.38 * white) * smoothstep(1.0, 0.86, vOn.x);
+      white = smoothstep(0.42, 1.15, (1.0 - calm) * 0.95 + (one.a - 0.5) * 1.7 + (two.a - 0.44) * 1.5); a = (0.62 + 0.38 * white) * smoothstep(1.0, 0.86, vOn.x);
     }
     vec3 R = reflect(-V, N); R.y = abs(R.y); float f = 0.05 + 0.95 * pow(1.0 - max(dot(V, N), 0.0), 4.0), s = sunlit(vPos), walls = smoothstep(0.75, 0.30, R.y);
     // What stands round it: red walls, and over them the sky.
@@ -169,10 +172,19 @@ export function createWater(shared: Record<string, IUniform>, _past: Record<stri
   for (const [name, n] of [["aAt", 3], ["aOn", 4], ["aHow", 4]] as const) first.setAttribute(name, new BufferAttribute(new Float32Array(3 * n), n));
   const material = new ShaderMaterial({ name: "falling water", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, ...fallHere, uEye: { value: eye }, uTime: time, uSkins: { value: skins }, uFallForm: { value: form } } });
   const mesh = new Mesh<BufferGeometry, ShaderMaterial>(first, material); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 0.17; // (after everything that stands there)
+  /** Where the painted wall is, for the stone (see cave-stone.glsl.ts). */
+  function paint(p: FallsPlace): void {
+    const { wall } = p.cave.form, tx = wall.nz, tz = -wall.nx, put = (name: string, ax: number, ay: number, az: number, by: number, zeroAt: number): void => {
+      const { c, s, side } = p.fall, q = ax * side, wx = (c * q - s * az) / by, wz = (s * q + c * az) / by, x0 = c * wall.x * side - s * wall.z, z0 = s * wall.x * side + c * wall.z;
+      (caveUniforms[name].value as Vector4).set(wx, ay / by, wz, zeroAt - wx * x0 - ay / by * wall.y - wz * z0);
+    };
+    put("uWallX", tx, 0, tz, wall.wide, 0.5); put("uWallY", 0, 1, 0, wall.high, 0.5); put("uWallZ", wall.nx, 0, wall.nz, 1, 0);
+    caveUniforms.uDrawn.value = artOf(p.layout);
+  }
   let of: FallsPlace | null = null, wait = 0; const shade = [0, 0], here = fallHere.uFallHere.value, way = fallHere.uFallWay.value, sun = fallHere.uFallSun.value;
   return {
     mesh,
-    show(place, far, _zero, _caster, _again, light, origin, t, dt) {
+    show(place, far, zero, caster, _again, light, origin, t, dt, drawn) {
       const p = place && isFalls(place) ? place : null;
       if (!p || far > SEEN) { mesh.visible = false; here.w = 0; if (!p && of) { of = null; } return; }
       const fresh = p !== of, { fall } = p;
@@ -182,6 +194,11 @@ export function createWater(shared: Record<string, IUniform>, _past: Record<stri
       if ((wait -= dt) < 0) { wait = 0.4; const a = shadeAt(fall, -42, light), b = shadeAt(fall, 0, light), c = shadeAt(fall, 42, light); shade[0] = (a + b * 2 + c) / 4; shade[1] = Math.max(-3, Math.min(3, (c - a) / 84)); }
       const go = fresh ? 1 : 1 - Math.exp(-1.2 * dt); sun.x += (shade[0] - sun.x) * go; sun.y += (shade[1] - sun.y) * go; sun.z = 2.5 + 0.02 * Math.min(900, far) * 0.2;
       mesh.visible = true;
+      if (!drawn || !caster) return;
+      paint(p);
+      // Whoever stands there sees the edges of the light from near by: the shadows are worked out finer round them, in steps of some metres.
+      const x = eye.x + origin.x, z = eye.z + origin.z, dx = x - p.x, dz = z - p.z, was = caster.look, near = p.shelter!(x, z, eye.y - EYES) > (was ? 0 : 0.05);
+      if (!near) caster.look = null; else if (!was || Math.hypot(dx - was.x, dz - was.z) > 5) caster.look = { x: dx, y: eye.y - zero, z: dz, r: 12.5 };
     },
     dispose() { mesh.geometry.dispose(); first.dispose(); material.dispose(); },
   };

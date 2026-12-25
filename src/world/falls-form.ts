@@ -31,7 +31,7 @@ export const sandAt = (x: number, z: number, seed: number): number => 0.03 + 0.1
 export function fallsForm(seed: number): Form {
   const id = Math.floor(seed * 4096), o = rand2(id, 1, 907) * 60;
   // The painted wall is what one sees first, coming in: the light of the water falls on it from the front.
-  const nx = -0.50, nz = -0.866, wall: Wall = { x: HALL[0] - nx * 6.5, y: 1.72, z: HALL[1] - nz * 6.5, nx, nz, wide: 5.6, high: 1.88 };
+  const nx = -0.50, nz = -0.866, wall: Wall = { x: HALL[0] - nx * 6.05, y: 1.95, z: HALL[1] - nz * 6.05, nx, nz, wide: 8.0, high: 2.69 };
   const fallen = [
     // At the edge of the pool and in it, where the water strikes; and what has come down from the brow.
     block(-7.6, -2.3, -22.6, 1.5, 1.35, 1.2, 0.5, 0.2, 0.1, 0.5), block(-10.2, -2.0, -20.6, 1.1, 1.2, 1.4, 1.2, -0.2, 0.15, 0.4), block(8.8, -2.2, -21.6, 1.7, 1.25, 1.3, 0.3, 0.15, -0.2, 0.5), block(4.6, -2.5, -23.6, 1.0, 0.95, 1.25, 0.9, -0.1, 0.1, 0.4), block(-3.4, -2.6, -24.2, 0.9, 0.8, 0.8, 0.2, 0.2, 0, 0.35),
@@ -41,7 +41,7 @@ export function fallsForm(seed: number): Form {
   const beds = (x: number, y: number, z: number): number => y + 0.03 * x + 0.55 * noise3(x / 13 + o, 2.2, z / 13);
   /** The outside: the face of the wall, a brow over the ledge, and the ledge. It dives behind the common wall towards its ends. */
   const shell = (x: number, y: number, z: number): number => {
-    const ax = abs(x), h = beds(x, y, z), brow = smooth(17.5, 11, ax) * smooth(-1, 3.5, y) * smooth(14.5, 9, y), out = 1.0 + 2.5 * brow - 4.2 * smooth(20.5, 25, ax) - 4.0 * smooth(11, 15.5, y);
+    const ax = abs(x), h = beds(x, y, z), crown = 14.2 - 2.6 * noise3(x / 8.5, o, 1.7) - 0.035 * ax * ax * 0.5, brow = smooth(19.5, 9, ax) * smooth(-1, 3.5, y) * smooth(crown, 5.2, y), out = 0.9 + 2.9 * brow - 4.0 * smooth(17, 25, ax + 2 * noise3(y / 5, o, 6.1)) - 4.4 * smooth(crown - 2.5, crown + 2, y);
     let d = faceAt(x) - out - z;
     if (d < 4) d += 0.75 * noise3(x / 5.4 + o, y / 4.4, z / 5.4) + 0.28 * noise3(x / 2.1, y / 2.1 + o, z / 2.1) - bed(h) * (0.14 + 0.24 * smooth(-0.3, 0.5, noise3(x / 7 + o, y / 4, z / 7))) + (0.35 - 1.3 * abs(noise3(x / 3.4, y / 13, z / 3.4 + o))) * 0.4;
     const side = offPath(x, z);
@@ -55,7 +55,7 @@ export function fallsForm(seed: number): Form {
     if (z > -9) d = join(d, vault(hypot((x - HALL[0]) * 0.96, z - HALL[1]), y, HALL[2], HALL[3]), 1.2);
     if (z > 2) { d = join(d, along(ON, x, y, z, 0.8), 0.7); d = join(d, vault(hypot(x - ROOM[0], (z - ROOM[1]) * 1.05), y, ROOM[2], ROOM[3]), 0.7); }
     if (d < 3) {
-      const painted = smooth(1.3, 0.3, abs((x - wall.x) * wall.nx + (z - wall.z) * wall.nz)) * smooth(4.0, 2.9, abs((x - wall.x) * wall.nz - (z - wall.z) * wall.nx)) * smooth(3.7, 2.8, y);
+      const painted = smooth(1.7, 0.9, abs((x - wall.x) * wall.nx + (z - wall.z) * wall.nz)) * smooth(5.3, 4.2, abs((x - wall.x) * wall.nz - (z - wall.z) * wall.nx)) * smooth(4.4, 3.4, y);
       d += (0.15 - 0.60 * abs(noise3(x / 1.7, y / 1.15, z / 1.7 + o))) * (1 - 0.86 * painted) + 0.30 * noise3(x / 4.2 + o, y / 4.2, z / 4.2) + 0.17 * bed(beds(x, y, z) * 1.2) * (1 - 0.7 * painted);
     }
     // The ledge and the way in stand on bare rock, trodden smooth.

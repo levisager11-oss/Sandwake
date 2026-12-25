@@ -9,9 +9,11 @@ import { late, rest } from "./steps";
 /** One step up or down that one can take from one point to the next (m). */
 const RISE = 0.36;
 
+/** `tread`: what one stands on. (`on` is only what lies on the rock or before it, sand and the bank: the stone is cut down to that.) */
+export interface FallsGround extends Ground { readonly tread: Float32Array }
 /** In small steps. `low`: the ground before the wall and as if there were none, over the height of the ledge. `bulk`: what stands about (x, z, how wide). */
-export function* explore(form: Form, low: (x: number, z: number) => number, seed: number, bulk: readonly (readonly [number, number, number])[]): Generator<void, Ground> {
-  const n = SIDE * SIDE, at = (i: number): number => i * CELL - HALF, net = (): Float32Array => new Float32Array(n), dune = net(), on = net(), floor = net().fill(NaN), depth = net(), dark = net(), shut = new Uint8Array(n);
+export function* explore(form: Form, low: (x: number, z: number) => number, seed: number, bulk: readonly (readonly [number, number, number])[]): Generator<void, FallsGround> {
+  const n = SIDE * SIDE, at = (i: number): number => i * CELL - HALF, net = (): Float32Array => new Float32Array(n), dune = net(), on = net(), lies = net(), floor = net().fill(NaN), depth = net(), dark = net(), shut = new Uint8Array(n);
   for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
     const o = j * SIDE + i, x = at(i), z = at(j); let l = dune[o] = low(x, z);
     if (late()) yield* rest();
@@ -19,6 +21,7 @@ export function* explore(form: Form, low: (x: number, z: number) => number, seed
     if (z > SANDY - 1.4) { floor[o] = sand; l = dune[o] = Math.min(l, sand - 0.2); }
     // From the height of a hip down to what bears: rock, sand or the bank.
     let y = Math.max(l, 0) + 1.25, d = form.rock(x, y, z);
+    lies[o] = Math.max(l, sand);
     if (d <= 0) { on[o] = z > SANDY - 1.4 ? sand : Math.max(l, 0); shut[o] = 1; continue; }
     while (d > 0.012 && y > l) { y -= Math.max(0.02, d * 0.75); d = form.rock(x, y, z); }
     on[o] = Math.max(y, l, sand);
@@ -62,5 +65,5 @@ export function* explore(form: Form, low: (x: number, z: number) => number, seed
   }
   yield* fill(dark, inside);
   for (let k = 0; k < 6; k++) yield* soften(dark);
-  return { out, on, floor, depth, dark, light };
+  return { out, on: lies, tread: on, floor, depth, dark, light };
 }

@@ -1,11 +1,11 @@
 // The cave behind the waterfall: what keeps a walker on the ledge and out of the rock, how dark it is in there and what has been left.
 // Where the falls are and how the ground lies there is told in falls-site.ts, the rock behind the water in falls-form.ts.
 import type { Cave, CavePlace, Store, StoreKind } from "./caves";
-import { between, type Ground } from "./cave-ground";
+import { between } from "./cave-ground";
 import { heading, out } from "./couriers";
 import { bankAt, FACE, FALLS, fallIn, LEDGE, ownOf, type Fall } from "./falls-site";
 import { fallsForm, HALL, ROOM, SANDY } from "./falls-form";
-import { explore } from "./falls-ground";
+import { explore, type FallsGround } from "./falls-ground";
 import { FLOOR } from "./lands";
 import { rand2 } from "./noise";
 import type { Find, FindKind, Place } from "./places";
@@ -13,7 +13,7 @@ import { late, rest } from "./steps";
 
 /** Things that stand against a wall or in the middle: where, with its back to which way, how wide (m). */
 export interface Piece { x: number; z: number; turn: number; r: number }
-export interface FallsPlace extends Omit<CavePlace, "kind"> { kind: "falls"; fall: Fall; /** A basin somebody has cut, into which water runs; the table with what people have left; the place of the fire. */ basin: Piece; table: Piece; fire: Piece }
+export interface FallsPlace extends Omit<CavePlace, "kind"> { kind: "falls"; fall: Fall; /** What one stands on, over the ledge, at a place in its own space. */ tread(x: number, z: number): number; /** A basin somebody has cut, into which water runs; the table with what people have left; the place of the fire. */ basin: Piece; table: Piece; fire: Piece }
 export const isFalls = (p: Place): p is FallsPlace => p.kind === "falls";
 /** Nothing of it that one walks on or that stops one lies farther from its zero (m); and above this nobody is in it. */
 export const REACH = 40, OVER = 15;
@@ -64,17 +64,17 @@ export function* raiseFalls(i: number, j: number, fall: Fall): Generator<undefin
   };
   const under = (wx: number, wz: number): number => bankAt(fall, wx, wz);
 
-  let known: Ground | null = null, work: Generator<void, Ground> | null = null;
+  let known: FallsGround | null = null, work: Generator<void, FallsGround> | null = null;
   const drop = (): void => { known = null; work = null; };
-  function* begin(): Generator<void, Ground> { while (stand()) yield; return yield* explore(form, (a, b) => { const w = out(seat, a, b); return under(w.x, w.z) - level; }, d(3), bulk()); }
+  function* begin(): Generator<void, FallsGround> { while (stand()) yield; return yield* explore(form, (a, b) => { const w = out(seat, a, b); return under(w.x, w.z) - level; }, d(3), bulk()); }
   const go = (): void => { const r = (work ??= begin()).next(); if (!r.done) return; known = r.value; if (worked.push(drop) > KEPT) worked.shift()!(); };
-  const ground = (): Ground => { while (!known) go(); return known; };
+  const ground = (): FallsGround => { while (!known) go(); return known; };
   const cave: Cave = { form, get stores() { while (stand()) { /* all that are left */ } return found; }, base, own: (wx, wz) => { come(wx, wz); return { x: ox, z: oz }; }, ground, *ready() { while (!known) { go(); yield; } } };
   /** Whether somebody whose feet are so high is at the foot of the wall or in it, and not up on the plateau. (Whoever does not say: only where there is no rock overhead.) */
   const here = (wx: number, wz: number, y: number | undefined): boolean => { come(wx, wz); return Math.abs(ox) < 24.8 && Math.abs(oz) < 24.8 && (y === undefined ? oz < FACE - 5 : y < level + OVER); };
-  const floor = (wx: number, wz: number, y?: number): number => here(wx, wz, y) ? between(ground().on, ox, oz) + level : -Infinity;
+  const floor = (wx: number, wz: number, y?: number): number => here(wx, wz, y) ? between(ground().tread, ox, oz) + level : -Infinity;
   const place: FallsPlace = {
-    kind: "falls", i, j, x, z, turn, mirror, seed: d(4), layout: 3, craft: "heron", age: 0.9, finds: [], heaps: [], mound: () => 0, fall, basin, table, fire, cave, floor, under,
+    kind: "falls", i, j, x, z, turn, mirror, seed: d(4), layout: 3, craft: "heron", age: 0.9, finds: [], heaps: [], mound: () => 0, fall, basin, table, fire, cave, floor, under, tread: (a, b) => between(ground().tread, a, b),
     solid(at, y) {
       if (!here(at.x, at.z, y)) return;
       const net = ground().out;
@@ -90,7 +90,7 @@ export function* raiseFalls(i: number, j: number, fall: Fall): Generator<undefin
     dark(wx, wz, y) { return here(wx, wz, y) ? between(ground().dark, ox, oz) : 0; },
     shelter(wx, wz, y) { if (!here(wx, wz, y)) return 0; const t = Math.min(1, Math.max(0, (between(ground().depth, ox, oz) - 1) / 6)); return t * t * (3 - 2 * t); },
     // (The ledge and the way in are bare rock; on the bank and in the hall there is sand.)
-    firm(wx, wz, y) { return here(wx, wz, y) && oz < SANDY && between(ground().on, ox, oz) + level > under(wx, wz) + 0.03 ? 1 : 0; },
+    firm(wx, wz, y) { return here(wx, wz, y) && oz < SANDY && between(ground().tread, ox, oz) + level > under(wx, wz) + 0.03 ? 1 : 0; },
     stone(wx, wy, wz) { return stoneAt(place, wx, wy, wz); },
   };
   // Three things at most: one with the stores, one in the open, and the rare one on the table where people have left what was dear to them.
@@ -98,15 +98,12 @@ export function* raiseFalls(i: number, j: number, fall: Fall): Generator<undefin
   for (const [n, [kind, fx, fz, up, way, tilt, often]] of spots.entries()) {
     if (d(30 + n) >= often && !(n === 2 && !place.finds.length)) continue;
     const at = out(seat, fx, fz); let y = NaN;
-    const find: Find = { ...at, kind, turn: heading(seat, way), tilt: mirror ? -tilt : tilt, get y() { return y === y ? y : y = level + (up > 0.4 ? sandLow(ground(), fx, fz) : between(ground().on, fx, fz)) + up; }, set y(v) { y = v; } };
+    const find: Find = { ...at, kind, turn: heading(seat, way), tilt: mirror ? -tilt : tilt, get y() { return y === y ? y : y = level + between(ground().on, fx, fz) + up; }, set y(v) { y = v; } };
     place.finds.push(find);
     if (late()) yield* rest();
   }
   return place;
 }
-/** (Where the table stands the sand is that before it.) */
-const sandLow = (g: Ground, x: number, z: number): number => between(g.on, x, z);
-
 /** Half the width of the slab over which the water comes, how thick it is, and how far it stands out from the edge of the plateau (m, in the space of the fall). */
 export const LIP = { half: 9, thick: 4.2, from: -17.2, to: -4 } as const;
 /** Metres to what is solid of it for whoever flies: the rock at its foot, and the slab high over it. (The walls of the canyon tell the rest, see canyon.ts.) */

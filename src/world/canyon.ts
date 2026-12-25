@@ -17,7 +17,7 @@ const backAt = (h: number): number => { const v = clamp(h, 0, 1) * STEPS, i = Ma
 const ASIDE = 0.965, UP = Math.sqrt(1 - ASIDE * ASIDE);
 
 /** Where the wall over which a waterfall comes stands at a height: there it is not cut like the rest (z in the space of the fall). */
-function steepAt(f: Fall, x: number, y: number): number {
+export function steepAt(f: Fall, x: number, y: number): number {
   let lo = -75, hi = 62;
   for (let k = 0; k < 8; k++) { const mid = (lo + hi) / 2, w = worldOf(f, x, mid); if (height("canyon", w[0], w[1]) < y) lo = mid; else hi = mid; }
   return (lo + hi) / 2;
