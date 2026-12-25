@@ -48,7 +48,7 @@ void main() {
   // Where it came to rest on the sand: how far inside its front a place lies (m), and how much of the dunes has come over it.
   float share = 1.0, still = 1.0; vec3 rest = vec3(1e3, 0.0, 0.0);
 #ifndef ALONE
-  if (vDeep < ${WIDE.toFixed(1)}) { rest = frontAt(at, vDeep); if (rest.x < -24.0) discard; still = smoothstep(0.70, 0.95, smoothstep(0.0, ${WIDE.toFixed(1)}, vDeep)); }
+  if (vDeep < ${WIDE.toFixed(1)}) { rest = frontAt(at, vDeep); if (rest.x < -24.0) discard; still = smoothstep(0.90, 1.0, smoothstep(0.0, ${WIDE.toFixed(1)}, vDeep)); }
 #endif
 
   float steep = length(s.slope), up = length(at - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)}));
@@ -65,7 +65,7 @@ void main() {
   float narrow = min(length(px), length(py)), grain = pow(foot, 0.6) * pow(max(narrow, foot * 0.05), 0.4);
   // Four sizes of the same: whole flows that lie over one another, each with a tone of its own; toes as long as a hall, and as a room; and for whoever stands there those one steps over, with their ropes.
   // (The largest are far too large for patches: they are bent instead, everywhere another way.)
-  vec4 flow = textureLod(uLava, (vGround + 270.0 * (broad.yz - 0.5)) / 1024.0, max(log2(grain), 1.0)) - 0.5, hall = vec4(0.0), toes = vec4(0.0), skin_ = vec4(0.0), grit = vec4(0.5);
+  vec4 flow = textureLod(uLava, (vGround + 270.0 * (broad.yz - 0.5)) / 1024.0, max(log2(grain * pow(foot / max(narrow, foot * 0.05), 0.18)), 1.0)) - 0.5, hall = vec4(0.0), toes = vec4(0.0), skin_ = vec4(0.0), grit = vec4(0.5);
   float middle = 1.0 - smoothstep(2.5, 9.0, grain), near = 1.0 - smoothstep(0.15, 0.80, grain), close_ = 1.0 - smoothstep(0.03, 0.16, grain), stony = 1.0 - smoothstep(0.45, 1.8, grain);
   if (middle > 0.0 && cinder < 0.99) hall = lava(SLANT / 1024.0, r, 9.0, grain, 0.0) * middle;
   // Two kinds of flow: smooth ones that froze in ropes, and rough ones, a field of broken pieces.
@@ -107,7 +107,7 @@ void main() {
 #endif
   // Smooth ones are grey like lead, for their skin is glass; rough ones swallow the light. Old ones have weathered, and lichen, grey and pale green, has got hold of what stands up.
   vec3 ground = mix(mix(vec3(0.092, 0.088, 0.082), vec3(0.118, 0.108, 0.095), clamp(mid_.z * 2.0 - 0.5, 0.0, 1.0)), mix(vec3(0.091, 0.093, 0.098), vec3(0.037, 0.035, 0.035), rubble), young);
-  float lichen = smoothstep(0.50, 0.64, small.w * 0.5 + mid_.x * 0.5 + 0.10 * (high - 0.5) + 0.10 * (grit.z - 0.5)) * (0.75 - 0.60 * young) * (1.0 - cinder);
+  float lichen = smoothstep(0.53, 0.67, small.w * 0.5 + mid_.x * 0.5 + 0.10 * (high - 0.5) + 0.10 * (grit.z - 0.5)) * (0.75 - 0.60 * young) * (1.0 - cinder);
   ground = mix(ground, vec3(0.215, 0.218, 0.178), lichen);
   if (cinder > 0.0) {
     // Cinder: loose, dull and dark. Rills run straight down it, slides have left paler tongues; round the rim it has burned to a dark, greyish red that has come down in streaks.
@@ -189,7 +189,7 @@ void main() {
   // The skin of the smooth flows is glass: it shines like silver against the sun and, seen flat, takes on the sky.
   float glass = young * smooth_ * (1.0 - ash) * (1.0 - lichen) * clamp(0.75 + 0.9 * hall.w + 0.8 * flow.w, 0.2, 1.4);
   colour += uSunLight * sunny * lit * glass * (0.13 * pow(NH, 9.0) + 0.30 * pow(NH, 70.0) * near);
-  colour += mix(open, vec3(dot(open, vec3(0.3, 0.5, 0.2))), 0.55) * s.sky * glass * (0.055 + 0.26 * flat_);
+  colour += mix(open, vec3(dot(open, vec3(0.3, 0.5, 0.2))), 0.55) * s.sky * glass * (0.052 + 0.22 * flat_);
   colour = colour * stormShade(vPos, uEye) + glow;
 
   vec3 T = clear(uEye.y, vPos.y, dist) * (1.0 - smoothstep(uFar * 0.80, uFar * 0.97, dist));

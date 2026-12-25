@@ -110,7 +110,7 @@ export function crackAt(x: number, z: number, share = smooth(0, WIDE, depthOf("b
   const a = x + 13 * noise(x / 71, z / 71, 453), b = z + 13 * noise(x / 71, z / 71, 454), n = Math.abs(sloped(a / 820, b / 820, 451));
   crack.far = n * 820 / (Math.hypot(du, dv) + 0.25);
   const near = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
-  crack.hot = smooth(0.02, 0.20, noise(x / 2700, z / 2700, 452) + 0.30 * smooth(7500, 2800, near)) * smooth(0.70, 0.95, share);
+  crack.hot = smooth(0.02, 0.20, noise(x / 2700, z / 2700, 452) + 0.30 * smooth(7500, 2800, near)) * smooth(0.90, 1, share);
   return crack;
 }
 /** A hole in the lava that breathes. `up`: how fast its breath rises in the middle (m/s), `top`: how high it carries, `period` and `phase` in seconds. */
