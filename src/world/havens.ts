@@ -1,7 +1,12 @@
 // The havens: where they are, what they are called, and what they are like. Always the same, like the
-// rocks they lean on. Those in the dunes are cut into a cliff, those in the salt stand on stilts in the water.
+// rocks they lean on. Those in the dunes are cut into a cliff, those in the salt stand on stilts in the water, those in the
+// black land are iron works on an old flow.
 import { height } from "./dunes";
 import { crustAt, depthOf, landAt, SALT, type Land } from "./lands";
+import type { Works } from "./forge";
+import { layOut as layOutForge } from "./forge-plans";
+import { inBlack, type Ground } from "./forge-site";
+import { solidOf as solidOfForge } from "./forge-solid";
 import { rand2 } from "./noise";
 import { drifted, islandIn, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
 import { OVER, WIDE, type Village } from "./stilts";
@@ -19,7 +24,7 @@ export interface Haven {
   table: Rock;
   /** The land it lies in; null: the dunes. */
   land: Land | null;
-  /** The rock it leans on (none in the salt), and the direction from the table to its wall, or to its houses. */
+  /** The rock it leans on (none in the other lands), and the direction from the table to its wall, or to its houses. */
   rock: Island | null; wall: number;
 }
 
@@ -78,7 +83,8 @@ function* inSalt(i: number, j: number): Generator<undefined, { x: number; z: num
 /** In small steps, so that it can be done in flight without a hitch. */
 function* build(i: number, j: number): Generator<undefined, Haven | null> {
   const salty = i < -3 && landAt((i + 0.14) * NET, (j + 0.5) * NET).land === "salt";
-  if (rand2(i, j, 101) > 0.9 && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
+  const dark = i > 3 && landAt((i + 0.86) * NET, (j + 0.5) * NET).land === "black";
+  if (rand2(i, j, 101) > 0.9 && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS) && !(dark && depthOf("black", (i + 0.86) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
   const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
   // The rocks of the middle of the square, in an order of their own.
   const rocks: Island[] = [], n = Math.floor(NET * 0.36 / ROCKS);
@@ -88,21 +94,23 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   for (const is of rocks) { spot = yield* besideWall(is); if (spot) { rock = is; break; } }
   const wet = !spot && salty;
   if (wet) spot = yield* inSalt(i, j);
+  const lava: Ground | null = !spot && dark ? yield* inBlack(i, j, NET) : null; spot ??= lava;
   if (!spot) return null;
   // (The first ones one comes to in the salt are always lived in.)
-  const t = wet ? rand2(i, j, 114) * (depthOf("salt", spot.x, spot.z) < NEWCOMERS ? 0.42 : 1) : rand2(i, j, 104);
+  const t = wet ? rand2(i, j, 114) * (depthOf("salt", spot.x, spot.z) < NEWCOMERS ? 0.42 : 1) : lava ? rand2(i, j, 134) * (depthOf("black", spot.x, spot.z) < NEWCOMERS * 1.3 ? 0.42 : 1) : rand2(i, j, 104);
   // The same name must not stand next to itself: neighbours take steps that never meet.
   const name = NAMES[((i * 7 + j * 19) % NAMES.length + NAMES.length) % NAMES.length];
   const haven: Haven = {
     i, j, x: spot.x, z: spot.z, name, temper: i === FIRST[0] && j === FIRST[1] || t < 0.42 ? "warm" : t < 0.74 ? "cold" : "left",
-    lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: wet ? deck(spot.x, spot.z, spot.wall) : table(spot.x, spot.z), land: wet ? "salt" : null, rock, wall: spot.wall,
+    lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: wet ? deck(spot.x, spot.z, spot.wall) : lava ? deck(spot.x, spot.z, spot.wall, lava.high) : table(spot.x, spot.z), land: wet ? "salt" : lava ? "black" : null, rock, wall: spot.wall,
   };
   tempers.set(haven.table, haven.temper);
+  if (lava) yield* layForge(haven);
   return haven;
 }
 
-/** A landing table of timber on stilts. */
-const deck = (x: number, z: number, turn: number): Rock => ({ kind: "table", timber: true, x, z, foot: SALT - 1, top: SALT + OVER, r: WIDE, leanX: 0, leanZ: 0, long: 1, turn, seed: 0 });
+/** A landing table of timber on stilts, or of stone on piers: whoever lives there has built it, over ground that lies at `low`. */
+const deck = (x: number, z: number, turn: number, low = SALT): Rock => ({ kind: "table", timber: true, x, z, foot: low - 1, top: low + OVER, r: WIDE, leanX: 0, leanZ: 0, long: 1, turn, seed: 0 });
 
 interface Stilts { village: Village; solid: ReturnType<typeof solidOf> }
 const stilts = new WeakMap<Haven, Stilts>();
@@ -113,18 +121,29 @@ function stiltsOf(h: Haven): Stilts {
 }
 /** The village of a haven in the salt; null for one at a cliff. */
 export const villageOf = (h: Haven): Village | null => h.land === "salt" ? stiltsOf(h).village : null;
-/** What a village on stilts puts in one's way, if that is nearer than what `out` tells already. Costs next to nothing
+interface Forge { works: Works; solid: ReturnType<typeof solidOf> }
+const forges = new WeakMap<Haven, Forge>();
+/** Lays out the works of a haven in the black land, a little at a time. */
+function* layForge(h: Haven): Generator<undefined, void> {
+  const s = Math.sin(h.wall), c = Math.cos(h.wall), works = yield* layOutForge(h.i, h.j, h.temper, h.wall, (x, q) => height(h.x + c * x - s * q, h.z + s * x + c * q) - h.table.top);
+  yield;
+  forges.set(h, { works, solid: solidOfForge(works) });
+}
+/** The iron works of a haven in the black land; null for any other. */
+export const worksOf = (h: Haven): Works | null => forges.get(h)?.works ?? null;
+
+/** What a village on stilts or an iron works puts in one's way, if that is nearer than what `out` tells already. Costs next to nothing
  * elsewhere, and knows only of havens that have been worked out: those are all one can get to. */
 export function nearStilts(x: number, y: number, z: number, out: Near): Near {
-  if (x > -HOME_WEST) return out;
+  if (x > -HOME_WEST && x < HOME_WEST) return out;
   const h = kept.get(Math.floor(x / NET) + "," + Math.floor(z / NET));
-  if (!h || h.land !== "salt" || Math.abs(x - h.x) > ASKED || Math.abs(z - h.z) > ASKED) return out;
-  const { village: v, solid } = stiltsOf(h), s = Math.sin(h.wall), c = Math.cos(h.wall), dx = x - h.x, dz = z - h.z, a = c * dx + s * dz, b = v.far - s * dx + c * dz, up = y - h.table.top;
+  if (!h?.land || Math.abs(x - h.x) > ASKED || Math.abs(z - h.z) > ASKED) return out;
+  const works = forges.get(h), solid = works?.solid ?? stiltsOf(h).solid, far = works?.works.far ?? stiltsOf(h).village.far, s = Math.sin(h.wall), c = Math.cos(h.wall), dx = x - h.x, dz = z - h.z, a = c * dx + s * dz, b = far - s * dx + c * dz, up = y - h.table.top;
   const hit = solid(a, up, b, out.d);
   if (hit) { out.d = hit.d; out.nx = c * hit.nx - s * hit.nz; out.ny = hit.ny; out.nz = s * hit.nx + c * hit.nz; out.rock = null; }
   return out;
 }
-/** Nothing of the salt lies farther east than this, and nothing of a village farther from its table (m). */
+/** Nothing of the salt lies farther east than this, nothing of the black land farther west than the same on the other side, and nothing of a village farther from its table (m). */
 const HOME_WEST = 42000, ASKED = 330;
 
 const kept = new Map<string, Haven | null>(), tempers = new WeakMap<Rock, Temper>();
