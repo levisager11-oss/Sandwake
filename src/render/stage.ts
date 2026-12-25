@@ -85,6 +85,8 @@ export interface StageNumbers {
   story: string[];
   /** The shadows of the dunes are being worked out for the next place of the sun. */
   aiming: boolean;
+  /** How far the shaders of the other lands are. */
+  lands: Record<string, string>;
 }
 
 export type LandscapeStage = Stage & {
@@ -105,6 +107,8 @@ export type LandscapeStage = Stage & {
   /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
   lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
+  /** Builds what the ground round a place needs, before one is taken there. */
+  near(x: number, z: number): Promise<unknown>;
   /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
   hold(level: Quality | null): void;
   readonly probe: Probe;
@@ -116,7 +120,7 @@ export type LandscapeStage = Stage & {
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   warm(report?: (share: number) => void): Promise<void>;
   /** Largest difference between the drawn ground of a ring and `height` (m). Slow, for checking. */
-  check(ring: number): { worst: number; mean: number };
+  check(ring: number): { worst: number; mean: number; x: number; z: number; drawn: number };
 };
 
 function cardOf(renderer: WebGLRenderer): string {
@@ -159,7 +163,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
-  const sand = createSand(ground, detail, lighting.uniforms);
+  // (Built while the game runs, as if it were already part of the scene.)
+  const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
+  const sand = createSand(ground, detail, lighting.uniforms, late);
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
@@ -175,7 +181,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const origin = { x: 0, z: 0 };
   let casting = false, shaded: Object3D | null = null;
   let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], lands: sand.covers.told, aiming: false };
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
@@ -284,7 +290,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
-      numbers.triangles = sand.triangles;
+      numbers.triangles = sand.triangles; numbers.lands = sand.covers.told;
       numbers.work = performance.now() - began;
     },
     resize(width, height) {
@@ -300,6 +306,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
+    near: (x, z) => sand.covers.near(x, z),
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
@@ -314,13 +321,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     },
     check(ring) {
       const held = ground.map.rings[ring], got = ground.heights(ring), c = 2 ** ring / 2, n = Math.sqrt(got.length);
-      let worst = 0, sum = 0, count = 0;
+      let worst = 0, sum = 0, count = 0, x = 0, z = 0, drawn = 0;
       for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
         const wx = (held.x * 2 + (((i - held.x * 2) % n) + n) % n) * c, wz = (held.z * 2 + (((j - held.z * 2) % n) + n) % n) * c;
         const d = Math.abs(got[j * n + i] - height(wx, wz));
-        worst = Math.max(worst, d); sum += d; count++;
+        if (d > worst) { worst = d; x = wx; z = wz; drawn = got[j * n + i]; }
+        sum += d; count++;
       }
-      return { worst, mean: sum / count };
+      return { worst, mean: sum / count, x, z, drawn };
     },
     dispose() {
       canvas.removeEventListener("webglcontextlost", onLost);
@@ -365,6 +373,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     let share = 0;
     onBuilt = () => report(share += (0.35 - share) * 0.05);
     await buildAll();
+    await sand.covers.near(camera.position.x + origin.x, camera.position.z + origin.z);
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }

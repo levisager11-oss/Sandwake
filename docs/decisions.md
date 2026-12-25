@@ -211,3 +211,16 @@ changed with a word.
 - **The stick stays** where the thumb first touched (a player's wish); in the menu it can follow the thumb as before, which answers faster when one turns back from far out.
 - **Red pennants** stand wherever a rope is still to be made fast, and the ring counts (2/4). A player found only three of the four: sand-coloured coils on sand, one always behind the aircraft.
 
+## 1.1, part 1: the four lands as bare shapes (25 December 2026)
+
+- **Where they lie** is worked out from borders that wander, and two lands never touch: on the diagonals the dunes run on between them. So each place has one land at most, and how much of it. Within 40 km of
+  the middle nothing has changed: havens, places, warm air and sixty days of the daily run are the same as in 1.0.1 to the last digit (checked against it).
+- **The salt does not fade in, the dunes sink into it.** It stands between the last of them like water, so their crests lie in the white like islands. The other lands rise while the dunes run out.
+- **Each land has two small shaders of its own**, one for its heights and one for its look, instead of one big one for everything. On a border the land is drawn once more over the dunes; inside, the dunes are
+  not drawn at all. The look is built in the background once one is within 24 km, and not part of the scene before: whatever is in the scene is built while loading, seen or not.
+- **Walls need exact numbers.** Graphics cards may be a little off with every cosine. On a dune that is a centimetre, on a canyon wall it was two metres, so the lands take their directions from a table.
+- **The net had pinholes** where two of its rings meet, also in 1.0: one to five pixels a picture, sand-coloured sky between sand. On black lava one would have seen them. The inner ring now leaves out the corner
+  that the outer one passes by.
+- **The map draws rims, cliffs, cones and the salt's shore as what they are**: edges with a way down, just like crests, with strokes down their fall, over a thin wash of colour.
+- The measurement in the test build now measures the lands. What it was made for, the phone that slowed down, has been solved since 1.0.
+

@@ -1,14 +1,18 @@
 // Draws the dune sea: a net of points over every ring, and the look of the sand on it.
-import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
+import { BufferGeometry, Float32BufferAttribute, Frustum, GLSL3, Matrix4, Mesh, ShaderMaterial, type Object3D, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
 import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
 import { GRIT, PEBBLES } from "./close";
 import { CLAY, type Detail } from "./detail";
 import { figureUniforms } from "./figure";
 import type { Ground } from "./ground";
+import { createCovers, createPieces, type Covers } from "./covers";
+import { STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { BORDERS_GLSL } from "./lands.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
 import { sunUniforms } from "./scatter/sun";
 import { trodUniforms } from "./tracks";
 import { height, slopeAt, WIND } from "../world/dunes";
+import { HOME } from "../world/lands";
 
 const NET = /* glsl */`
 const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
@@ -48,6 +52,12 @@ vec3 place(int ring, ivec2 cell, vec2 at, float wide, out vec2 lay) {
 `;
 
 const VERTEX = NET + /* glsl */`
+#ifdef LAND
+${STEEP_NOISE_GLSL}${BORDERS_GLSL}
+uniform vec2 uOrigin;
+out float vDeep; // how far inside its border the place lies (m)
+#endif
+invariant gl_Position; // where a land begins it is drawn over the dunes, in the very same places
 centroid out vec3 vPos;
 centroid out vec2 vRingUv;
 out vec2 vGround;
@@ -68,6 +78,13 @@ void main() {
   if (ring > uInner) {
     if (i.x == a || i.x == 3 * a) i.x += uStart[ring].z;
     if (i.y == a || i.y == 3 * a) i.y += uStart[ring].w;
+  }
+  // Where that hole lies a cell off, its edge passes one corner of the ring inside by. So that ring leaves it out as well, or
+  // the sky would shine through in between.
+  if (ring < RINGS - 1) {
+    int end = int(uSide); ivec2 off = uStart[ring + 1].zw;
+    if (i.x == 0 || i.x == end) i.y = off.y < 0 && i.y < 4 ? 0 : off.y > 0 && i.y > end - 4 ? end : i.y;
+    if (i.y == 0 || i.y == end) i.x = off.x < 0 && i.x < 4 ? 0 : off.x > 0 && i.x > end - 4 ? end : i.x;
   }
   ivec2 cell = uStart[ring].xy + i;
   vec2 at = uAt[ring].xy + vec2(i) * wide;
@@ -91,11 +108,16 @@ void main() {
   vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
   vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+#ifdef LAND
+  vDeep = depths(p.xz + uOrigin)[LAND];
+#endif
 }
 `;
 
 export interface Sand {
   mesh: Mesh;
+  /** The other lands. */
+  covers: Covers;
   material: ShaderMaterial;
   uniforms: Record<string, IUniform>;
   /** Triangles sent to the graphics card for the last picture. */
@@ -125,13 +147,13 @@ function block(n: number): BufferGeometry {
   return g;
 }
 
-/** No dune is higher than this (m). */
-const TALLEST = 480;
+/** No dune is higher than this, and nothing in the other lands than that (m). */
+const TALLEST = 480, TALLER = 960;
 const MAX_BLOCKS = 16 + 12 * RINGS;
 const TILES = [7.9, 83, 790, 1370];
 
 
-export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>): Sand {
+export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>, build: (things: Object3D) => Promise<unknown> = async () => {}): Sand {
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
   const tiles = new Float32Array(28);
   const uniforms: Record<string, IUniform> = {
@@ -141,19 +163,16 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
     uPoint: { value: Array.from({ length: RINGS }, (_, i) => cellOf(i) / FINE) },
     uEye: { value: new Vector3() }, uSide: { value: 0 }, uMorph0: { value: 0 }, uMorph1: { value: 1 }, uFloor: { value: 0 }, uInner: { value: 0 }, uReady: { value: 0 },
-    uBlend: { value: 0 }, uTime: { value: 0 }, uFar: { value: 1 }, uWind: { value: [WIND.x, WIND.z] }, uTile: { value: tiles },
+    uOrigin: { value: [0, 0] }, uBlend: { value: 0 }, uTime: { value: 0 }, uFar: { value: 1 }, uWind: { value: [WIND.x, WIND.z] }, uTile: { value: tiles },
     uLevel: { value: 2 }, uSkim: { value: Array.from({ length: SKIMS }, () => new Vector4(0, 0, 0, 0)) }, uSkimming: { value: 0 },
   };
   // Two of them: one for flying, and one that also knows what sand is like from a walker's eyes. Behind mere questions all
   // that would still make the first one longer, and some cards work out both sides of a question.
   const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines });
   const material = make({}), fine = make({ CLOSE_BY: "" });
-  const blocks = new InstancedBufferAttribute(new Float32Array(MAX_BLOCKS * 3), 3);
-  blocks.setUsage(DynamicDrawUsage);
-  let geometry = new InstancedBufferGeometry(), side = 0;
-  const mesh = new Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  mesh.matrixAutoUpdate = false;
+  const own = createPieces(material, MAX_BLOCKS), { mesh } = own, covers = createCovers(VERTEX, uniforms, MAX_BLOCKS, RINGS - 1, build);
+  let side = 0;
+  mesh.add(covers.group);
   // (Never seen: it is there so that the second one is built with the scene. Built apart from it, it would lack the lights' part and be built again when one first sets down.)
   const ghost = new Mesh(new BufferGeometry().setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3)), fine);
   ghost.visible = false; mesh.add(ghost);
@@ -173,17 +192,12 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   }
 
   const sand: Sand = {
-    mesh, material, uniforms, triangles: 0,
+    mesh, covers, material, uniforms, triangles: 0,
     setSide(n) {
       if (n === side) return;
       side = n;
-      geometry.dispose();
       const b = block(side / 4);
-      geometry = new InstancedBufferGeometry();
-      geometry.index = b.index;
-      geometry.setAttribute("position", b.getAttribute("position"));
-      geometry.setAttribute("aBlock", blocks);
-      mesh.geometry = geometry;
+      own.shape(b); covers.shape(b);
       uniforms.uSide.value = side;
       uniforms.uMorph1.value = side / 2 - 3;
       uniforms.uMorph0.value = side / 2 * 0.66;
@@ -255,24 +269,22 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       tiles[24] = part(c0 / GRIT); tiles[25] = part(s0 / GRIT); tiles[26] = part(c0 / PEBBLES); tiles[27] = part(s0 / PEBBLES);
 
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      let n = 0;
-      const a = blocks.array as Float32Array;
+      uniforms.uOrigin.value = [origin.x, origin.z];
+      void covers.near(ex, ez);
+      const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
+      own.begin(); covers.begin();
       for (let i = inner; i <= last; i++) {
         const c = cellOf(i);
         for (let bz = 0; bz < 4; bz++) for (let bx = 0; bx < 4; bx++) {
           if (i > inner && bx > 0 && bx < 3 && bz > 0 && bz < 3) continue;
-          if (!seen(at[i * 3] + (bx * q - 2) * c, at[i * 3 + 1] + (bz * q - 2) * c, (q + 4) * c, TALLEST)) continue;
-          a[n * 3] = bx * q; a[n * 3 + 1] = bz * q; a[n * 3 + 2] = i;
-          n++;
+          if (!seen(at[i * 3] + (bx * q - 2) * c, at[i * 3 + 1] + (bz * q - 2) * c, (q + 4) * c, tall)) continue;
+          if (covers.sort((start[i * 4] + bx * q - 2) * c, (start[i * 4 + 1] + bz * q - 2) * c, (q + 4) * c, bx * q, bz * q, i)) own.add(bx * q, bz * q, i);
         }
       }
-      blocks.clearUpdateRanges();
-      blocks.addUpdateRange(0, n * 3);
-      blocks.needsUpdate = true;
-      geometry.instanceCount = n;
-      sand.triangles = n * q * q * 2;
+      own.end(); covers.end();
+      sand.triangles = (own.count + covers.drawn) * q * q * 2;
     },
-    dispose() { geometry.dispose(); material.dispose(); fine.dispose(); },
+    dispose() { own.dispose(); covers.dispose(); material.dispose(); fine.dispose(); },
   };
   return sand;
 }

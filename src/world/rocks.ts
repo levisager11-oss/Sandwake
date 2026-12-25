@@ -2,6 +2,7 @@
 // left of others, and stranded wrecks. Plain functions of the place, like the dunes. What is drawn
 // is built from the same tables and `bones` that stop the aircraft, so that what looks like rock is rock.
 import { height, WIND } from "./dunes";
+import { atHome } from "./lands";
 import { noise, rand2 } from "./noise";
 import { FORMS, LEGS, reachIn, ROWS, rowAt, shapeOf, WALL, type RockKind } from "./rockforms";
 
@@ -256,7 +257,7 @@ export interface Clear { x: number; z: number; r: number }
 
 function build(i: number, j: number): Island | null {
   const p = rand2(i, j, 51);
-  if (p > 0.62) return null;
+  if (p > 0.62 || !atHome((i + 0.5) * CELL, (j + 0.5) * CELL, CELL * 0.6)) return null; // (these stand in the dunes alone)
   // Of a few places the one with the lowest sand: rock stands in the valleys, not on a giant dune.
   let x = 0, z = 0, low = Infinity;
   for (let k = 0; k < 5; k++) {

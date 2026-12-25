@@ -1,0 +1,104 @@
+// The ground of the other lands: which pieces of the net belong to which, and their shaders, built in the background
+// while one is still far away from where they are needed.
+import { AddEquation, CustomBlending, DynamicDrawUsage, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, NoBlending, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, SrcAlphaFactor, type BufferGeometry, type IUniform, type Object3D } from "three";
+import { landFragment } from "./land.glsl";
+import { depthOf, HOME, LANDS, STEEPEST, WIDE, type Land } from "../world/lands";
+
+/** Pieces of the net that are drawn with one material. */
+export interface Pieces { mesh: Mesh; count: number; add(bx: number, bz: number, ring: number): void; begin(): void; end(): void; shape(block: BufferGeometry): void; dispose(): void }
+export function createPieces(material: ShaderMaterial, most: number): Pieces {
+  const at = new InstancedBufferAttribute(new Float32Array(most * 3), 3);
+  at.setUsage(DynamicDrawUsage);
+  let geometry = new InstancedBufferGeometry();
+  const mesh = new Mesh(geometry, material);
+  mesh.frustumCulled = false; mesh.matrixAutoUpdate = false;
+  const pieces: Pieces = {
+    mesh, count: 0,
+    add(bx, bz, ring) { const a = at.array as Float32Array, k = pieces.count++ * 3; a[k] = bx; a[k + 1] = bz; a[k + 2] = ring; },
+    begin() { pieces.count = 0; },
+    end() {
+      geometry.instanceCount = pieces.count;
+      if (!pieces.count) return;
+      at.clearUpdateRanges(); at.addUpdateRange(0, pieces.count * 3); at.needsUpdate = true;
+    },
+    shape(block) {
+      geometry.dispose();
+      geometry = new InstancedBufferGeometry();
+      geometry.index = block.index;
+      geometry.setAttribute("position", block.getAttribute("position"));
+      geometry.setAttribute("aBlock", at);
+      geometry.instanceCount = pieces.count;
+      mesh.geometry = geometry;
+    },
+    dispose() { geometry.dispose(); },
+  };
+  return pieces;
+}
+
+/** From how far away a land's shaders are built (m): a little farther than one sees. */
+const EARLY = 24000;
+
+interface Cover { land: Land; whole: Pieces; edge: Pieces; state: "none" | "building" | "new" | "ready"; built: Promise<void> | null }
+export interface Covers {
+  /** All that is ready to be drawn. (What is in the scene is built while the game loads, even if it cannot be seen: so nothing of a land is in there before its time.) */
+  readonly group: Group;
+  /** Builds what will be needed round here. Resolves when it can be drawn. */
+  near(x: number, z: number, far?: number): Promise<unknown>;
+  begin(): void;
+  /** Puts a piece of the net, `wide` metres each way from (x, z), where it belongs. Whether the dunes have to be drawn there too. */
+  sort(x: number, z: number, wide: number, bx: number, bz: number, ring: number): boolean;
+  end(): void;
+  shape(block: BufferGeometry): void;
+  /** Each land and how far its shaders are. */
+  readonly told: Record<Land, Cover["state"]>;
+  /** Pieces drawn for the last picture. */
+  readonly drawn: number;
+  dispose(): void;
+}
+
+export function createCovers(vertex: string, uniforms: Record<string, IUniform>, most: number, last: number, build: (things: Object3D) => Promise<unknown>): Covers {
+  const covers: Cover[] = LANDS.map((land, n) => {
+    // The same shader twice: where nothing but this land is, blending would only keep the graphics card from leaving out what is hidden.
+    const make = (more: Partial<ShaderMaterial>): ShaderMaterial => Object.assign(new ShaderMaterial({ glslVersion: GLSL3, vertexShader: vertex, fragmentShader: landFragment(land), uniforms, defines: { LAND: n }, blending: NoBlending }), { name: land }, more);
+    const whole = createPieces(make({}), most), edge = createPieces(make({ blending: CustomBlending, blendEquation: AddEquation, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor }), most);
+    whole.mesh.renderOrder = 0.1; edge.mesh.renderOrder = 0.11; // (right after the dunes)
+    whole.mesh.visible = edge.mesh.visible = false;
+    return { land, whole, edge, state: "none", built: null };
+  });
+  const group = new Group();
+  const start = (c: Cover): Promise<void> => c.built ??= (async () => {
+    c.state = "building";
+    try { await build(c.whole.mesh); } catch { /* it is built with the first picture then */ }
+    group.add(c.whole.mesh, c.edge.mesh);
+    c.state = "new";
+  })();
+  return {
+    group,
+    near: (x, z, far = EARLY) => Promise.all(Math.max(Math.abs(x), Math.abs(z)) + far < HOME ? [] : covers.filter((c) => c.state !== "ready" && depthOf(c.land, x, z) + far > 0).map(start)),
+    begin() { for (const c of covers) { c.whole.begin(); c.edge.begin(); } },
+    sort(x, z, wide, bx, bz, ring) {
+      if (Math.max(Math.abs(x), Math.abs(z)) + wide < HOME) return true;
+      const mx = x + wide / 2, mz = z + wide / 2, reach = wide * 0.7072 * STEEPEST;
+      let dunes = true;
+      for (const c of covers) {
+        const depth = depthOf(c.land, mx, mz);
+        if (depth + reach <= 0 || c.state !== "ready") continue;
+        if (depth - reach > WIDE) { c.whole.add(bx, bz, ring); dunes = false; } else c.edge.add(bx, bz, ring);
+      }
+      return dunes;
+    },
+    end() {
+      for (const c of covers) {
+        // A graphics card finishes a shader when something is drawn with it for the first time: so one triangle is, far out in the haze, before anything is needed.
+        const first = c.state === "new";
+        if (first) { c.whole.add(0, 0, last); c.edge.add(0, 0, last); }
+        for (const p of [c.whole, c.edge]) { p.end(); p.mesh.visible = p.count > 0; p.mesh.geometry.setDrawRange(0, first ? 3 : Infinity); }
+        if (first) c.state = "ready";
+      }
+    },
+    shape(block) { for (const c of covers) { c.whole.shape(block); c.edge.shape(block); } },
+    get told() { return Object.fromEntries(covers.map((c) => [c.land, c.state])) as Record<Land, Cover["state"]>; },
+    get drawn() { return covers.reduce((n, c) => n + c.whole.count + c.edge.count, 0); },
+    dispose() { for (const c of covers) for (const p of [c.whole, c.edge]) { p.dispose(); (p.mesh.material as ShaderMaterial).dispose(); } },
+  };
+}

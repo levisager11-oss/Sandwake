@@ -1,3 +1,4 @@
+import { atHome } from "../src/world/lands";
 import { describe, expect, it } from "vitest";
 import { columnsNear, windAt } from "../src/world/air";
 import { height, slopeAt, WIND } from "../src/world/dunes";
@@ -31,7 +32,7 @@ describe("the dunes", () => {
     rises.sort((a, b) => a - b);
     expect(rises[rises.length >> 1]).toBeGreaterThan(60);
     expect(rises[rises.length >> 1]).toBeLessThan(130);
-    for (const [x0, z0] of at(12, 0, 200000)) {
+    for (const [x0, z0] of at(60, 0, 200000).filter(([x, z]) => atHome(x, z, 9000)).slice(0, 12)) {
       let top = 0;
       for (let x = -7000; x <= 7000; x += 70) for (let z = -7000; z <= 7000; z += 70) top = Math.max(top, height(x0 + x, z0 + z));
       expect(top).toBeGreaterThan(230);
@@ -40,7 +41,8 @@ describe("the dunes", () => {
 
   for (const [name, from] of [["near the start", 0], ["100 km out", 100000]] as const) {
     it("have no steps " + name, () => {
-      for (const [x, z] of at(6000, from)) {
+      for (const [x, z0] of at(6000, from)) {
+        const z = -z0; // (far out only the diagonals of the north are dunes)
         expect(Math.abs(height(x + 0.1, z) - height(x, z))).toBeLessThan(0.2);
         expect(Math.abs(height(x, z + 0.1) - height(x, z))).toBeLessThan(0.2);
       }

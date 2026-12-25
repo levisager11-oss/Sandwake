@@ -5,6 +5,7 @@ import type { Fallen } from "../net/fallen";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
+import { atHome } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
 import { raiseGiant, REACH } from "./giant";
 import { havensNear, lookAhead as havensAhead } from "./havens";
@@ -90,6 +91,7 @@ const flat = { slope: 0, off: 0 };
 function* build(i: number, j: number): Generator<undefined, Place | null> {
   // Every other row is moved by half a square: so no way between two havens passes all of them by.
   const mx = (i + 0.5 + (j & 1) * 0.5) * NET, mz = (j + 0.5) * NET;
+  if (!atHome(mx, mz, NET * 0.5)) return null;
   const near: { x: number; z: number; r: number }[] = [];
   for (let a = Math.floor((mx - NET) / ROCKS); a <= Math.floor((mx + NET) / ROCKS); a++) for (let b = Math.floor((mz - NET) / ROCKS); b <= Math.floor((mz + NET) / ROCKS); b++) {
     const is = islandIn(a, b);

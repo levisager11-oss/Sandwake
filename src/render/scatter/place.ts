@@ -3,6 +3,7 @@
 // swept, shrubs where a dune shelters them and at the edge of the clay, dead trees on the clay itself.
 // Nothing on slip faces, nothing in rocks.
 import { groundAt, height, WIND, type Lie } from "../../world/dunes";
+import { atHome } from "../../world/lands";
 import { noise, rand2 } from "../../world/noise";
 import { CELL as ISLANDS, islandIn } from "../../world/rocks";
 
@@ -53,6 +54,7 @@ export function fillPatch(p: Patch, i: number, j: number): void {
     return true;
   };
   for (const k of KINDS) p.count[k] = 0;
+  if (!atHome((i + 0.5) * PATCH, (j + 0.5) * PATCH, PATCH)) { p.low = p.high = 0; return; }
 
   // Everything comes in groups round a middle, long in the wind's direction, thinning out to the rim.
   const group = (x: number, z: number, many: number, wide: number, one: (x: number, z: number, out: number) => void): void => {
@@ -90,7 +92,7 @@ const ORDER: readonly RuinKind[] = ["posts", "columns", "steps", "walls", "posts
 /** The ruin in a square, or none. They stand where the dunes have just let go of them: at the edge of a
  * bare floor, on ground that is nearly level. */
 export function ruinIn(i: number, j: number): Ruin | null {
-  if (rand2(i, j, 84) > 0.62) return null;
+  if (rand2(i, j, 84) > 0.62 || !atHome((i + 0.5) * RUINS, (j + 0.5) * RUINS, RUINS * 0.4)) return null;
   let best = 0.25, x = 0, z = 0;
   for (let n = 0; n < 26; n++) {
     const a = (i + 0.12 + 0.76 * rand2(i * 37 + n, j, 85)) * RUINS, b = (j + 0.12 + 0.76 * rand2(i, j * 37 + n, 86)) * RUINS;

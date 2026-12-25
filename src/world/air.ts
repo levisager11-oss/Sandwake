@@ -2,6 +2,7 @@
 // behind the crests. Over hot ground it rises in columns you can circle in.
 import type { Vec3 } from "../core/types";
 import { height, WIND, WIND_SPEED } from "./dunes";
+import { atHome } from "./lands";
 import { noise, rand2 } from "./noise";
 
 /** A column of rising warm air. `up` is how fast the air climbs in its middle (m/s). */
@@ -12,7 +13,7 @@ const CELL = 1050;
 export const LEAN = 0.16;
 
 function columnIn(i: number, j: number): Column | null {
-  if (rand2(i, j, 71) > 0.62) return null;
+  if (rand2(i, j, 71) > 0.62 || !atHome((i + 0.5) * CELL, (j + 0.5) * CELL)) return null;
   return {
     x: (i + 0.2 + 0.6 * rand2(i, j, 72)) * CELL,
     z: (j + 0.2 + 0.6 * rand2(i, j, 73)) * CELL,

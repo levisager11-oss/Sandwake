@@ -1,0 +1,138 @@
+// The lands beyond the dunes: where each lies, and how high its ground is. The dunes are home, some fifty kilometres to
+// all sides; then comes the salt in the west, the canyon in the north, the black land in the east and the coast in the south.
+//
+// Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
+// of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
+import { du, dv, hash2, noise, sloped } from "./noise";
+
+export type Land = "salt" | "black" | "canyon" | "coast";
+export const LANDS: readonly Land[] = ["salt", "black", "canyon", "coast"];
+
+/** So far from the middle in x or z there are only dunes (m). Whoever asks for a height compares with this first. */
+export const HOME = 40000;
+/** Over this way dunes turn into another land (m). */
+export const WIDE = 2600;
+/** `depthOf` changes by no more than this for a metre one goes. */
+export const STEEPEST = 1.8;
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+/** Where the lands begin and end, and how far their borders wander (m). */
+const NEAR = 50000, FAR = 112000, SHORE = 47000, WANDER = 5000, SWAY = 23000;
+
+let X = 0, Z = 0;
+/** The place as the borders see it: they are straight there. */
+function sway(x: number, z: number): void { X = x + WANDER * noise(x / SWAY, z / SWAY, 401); Z = z + WANDER * noise(x / SWAY + 7.3, z / SWAY, 402); }
+/** One of the three lands between NEAR and FAR: `out` is the way out from the middle, `aside` the other one. */
+const between = (out: number, aside: number): number => Math.min(out - NEAR, FAR - out, (0.74 * out - Math.abs(aside)) * 0.8);
+const swayed = (land: Land): number => land === "salt" ? between(-X, Z) : land === "black" ? between(X, Z) : land === "canyon" ? between(-Z, X)
+  : (Z - SHORE - 0.92 * Math.max(0, Math.abs(X) - 42000)) * 0.735;
+
+/** How far inside a land a place lies (m), less than 0 outside. (Roughly: along a border that wanders.) */
+export function depthOf(land: Land, x: number, z: number): number { sway(x, z); return swayed(land); }
+
+/** What there is besides dunes at a place: one land, how much of it (0 to 1), and how far inside its border (m). */
+export interface Here { land: Land | null; share: number; depth: number }
+const here: Here = { land: null, share: 0, depth: 0 };
+/** The answer is overwritten by the next question. */
+export function landAt(x: number, z: number): Here {
+  here.land = null; here.share = 0; here.depth = 0;
+  if (x < HOME && x > -HOME && z < HOME && z > -HOME) return here;
+  sway(x, z);
+  const a = Math.abs(X), b = Math.abs(Z), first: Land = X < 0 ? "salt" : "black", second: Land = Z < 0 ? "canyon" : "coast";
+  let land = a > b ? first : second, depth = swayed(land);
+  // (Far out in the south the shore runs beyond where salt and black land end.)
+  if (depth <= 0 && land !== "coast" && Z > 0) { land = "coast"; depth = swayed(land); }
+  if (depth <= 0) return here;
+  here.land = land; here.depth = depth; here.share = smooth(0, WIDE, depth);
+  return here;
+}
+/** Whether nothing but dunes lies within `r` metres of a place. For everything that belongs to the dunes. */
+export function atHome(x: number, z: number, r = 0): boolean {
+  if (Math.abs(x) + r < HOME && Math.abs(z) + r < HOME) return true;
+  sway(x, z);
+  return LANDS.every((land) => swayed(land) + r * STEEPEST <= 0);
+}
+
+// --- How high the ground is -----------------------------------------------------------------------
+
+/** The salt lies at this height, all of it (m), and the dunes sink so far below it. */
+export const SALT = 24, SUNK = 60;
+
+/** The great volcano: its middle, how far it reaches, how high it is, and the width of its crater (m). */
+export const VOLCANO = { x: 80500, z: 3000, reach: 9500, high: 780, rim: 420 } as const;
+/** Side of the squares with one cinder cone at most (m). */
+const CONES = 3000;
+function black(x: number, z: number): number {
+  let h = 60 + 22 * noise(x / 3100, z / 3100, 421);
+  // Flows that came to rest upon each other, each with a front as high as a house.
+  h += 13 * smooth(-0.10, 0.06, noise(x / 900, z / 720, 423)) + 7 * smooth(-0.05, 0.06, noise(x / 330, z / 400, 424)) + 2.2 * noise(x / 46, z / 46, 425);
+  const i = Math.floor(x / CONES), j = Math.floor(z / CONES), n = hash2(i, j, 426);
+  if ((n & 15) < 9) {
+    const reach = 260 + (n >>> 4 & 255) * 1.1, free = CONES / 2 - reach - 60;
+    const r = Math.hypot(x - (i + 0.5) * CONES - ((n >>> 12 & 1023) / 511.5 - 1) * free, z - (j + 0.5) * CONES - ((n >>> 22 & 1023) / 511.5 - 1) * free);
+    if (r < reach) h = cone(h, r, reach, 0.56 * reach, 0.21 * reach);
+  }
+  const vx = x - VOLCANO.x, vz = z - VOLCANO.z, r = Math.hypot(vx, vz);
+  if (r < VOLCANO.reach) {
+    const out = 1 - r / VOLCANO.reach, rise = VOLCANO.high * out * out * (0.35 + 0.65 * out);
+    // Gullies run down its sides, and the crater is broken open on one of them.
+    const gully = 1 - 0.09 * smooth(0.2, 0.7, out) * (1 - out) * 4 * (0.5 + 0.5 * noise(vx / (r + 1) * 9, vz / (r + 1) * 9 + r / 2600, 427));
+    const edge = VOLCANO.rim * (1 + 0.16 * noise(vx / 300, vz / 300, 428));
+    h += rise * gully - 210 * (1 - smooth(edge * 0.35, edge, r));
+  }
+  return h;
+}
+/** A cone on the ground `h`, with a hollow in its top: `r` from its middle, `reach` wide, `top` high, `hole` the width of the hollow. */
+function cone(h: number, r: number, reach: number, top: number, hole: number): number {
+  const side = r > hole ? top * (1 - r / reach) : top * (1 - hole / reach) - (hole - r) * 0.55;
+  return h + (side < 10 ? side * side / 20 : side - 5); // (flaring out at its foot)
+}
+
+/** Floor of the canyon, and how thick its walls are from the floor up to the rim (m). */
+export const FLOOR = 22;
+const WALL = 58;
+/** How far a place lies from the middle of the nearest gorge of one kind, in half widths and walls: 0 to 1 on the floor, 1 to 2 up the wall, more on the plateau. */
+function gorge(x: number, z: number, size: number, seed: number, half: number, more: number): number {
+  const n = sloped(x / size, z / size, seed), off = Math.abs(n) * size / (Math.sqrt(du * du + dv * dv) + 0.25);
+  const wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1);
+  return off < wide ? off / wide : 1 + (off - wide) / WALL;
+}
+/** How high a wall is at a share of its thickness: steep, with ledges where harder rock lies. */
+const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * Math.sin(u * 6 * Math.PI) * (1 - u * u);
+function canyon(x: number, z: number): number {
+  const top = 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
+  const main = gorge(x, z, 6800, 432, 92, 38), side = gorge(x + 900, z - 400, 2900, 436, 36, 12);
+  // The floor rises a little towards the walls, and side gorges end a few metres higher.
+  const a = FLOOR + 5 * Math.min(1, main) ** 4, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
+  return Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1));
+}
+
+/** The sea. */
+export const SEA = 0;
+/** So far inside the land the cliffs stand, on the whole (m). */
+const CLIFF = 4800, FALL = 24;
+/** How far out from the edge of the cliff a place lies (m), less than 0 on the land. `depth` as in `landAt`. */
+export const seaward = (x: number, z: number, depth: number): number => depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + 210 * noise(x / 640, z / 640, 442) + 34 * noise(x / 130, z / 130, 443);
+function coast(x: number, z: number): number {
+  const out = seaward(x, z, depthOf("coast", x, z)), top = 170 + 26 * noise(x / 3300, z / 3300, 444) + 5 * noise(x / 420, z / 420, 445);
+  if (out <= 0) return top;
+  // Below lies what has fallen down, here and there a beach.
+  const heap = 11 * (0.35 + noise(x / 260, z / 260, 446)) * (1 - smooth(FALL, FALL + 85, out));
+  return Math.max(SEA, top * (1 - ledges(out / FALL)), heap);
+}
+
+/** The ground where there is `share` of a land and the dunes would be `own` high. Into the salt they sink, and it stands between the last of them like water. */
+export const meet = (land: Land, share: number, own: number, x: number, z: number): number =>
+  land === "salt" ? Math.max(SALT, own + (SALT - SUNK - own) * share) : own + (height(land, x, z) - own) * share;
+/** The ground of a land, whatever its share. */
+export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? canyon(x, z) : coast(x, z);
+
+/** Where a free flight in a land begins, and which way it looks. */
+export const BEGINNINGS: Readonly<Record<Land, { x: number; z: number; heading: number; up: number }>> = {
+  salt: { x: -51500, z: 2000, heading: -1.35, up: 38 },
+  black: { x: 69500, z: 1000, heading: 1.40, up: 45 },
+  canyon: { x: -88, z: -88533, heading: 0.26, up: 60 },
+  coast: { x: -15517, z: 52570, heading: 1.57, up: 210 },
+};

@@ -13,7 +13,8 @@ export const SKIMS = 6;
 /** Width of the tile of hairlines in the clay (m). (A whole share of the stains' tile, so that they need no place of their own.) */
 const HAIR = (118 / 27).toFixed(5);
 
-export const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + STREWN_GLSL + CLOSE_GLSL + FIGURE_GLSL + /* glsl */`
+/** What every kind of ground knows of a place, and the light and the air it lies in (see also land.glsl.ts). */
+export const GROUND_GLSL = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + STREWN_GLSL + CLOSE_GLSL + FIGURE_GLSL + /* glsl */`
 precision highp sampler2DArray;
 const int RINGS = ${RINGS};
 const float POINTS = ${POINTS}.0;
@@ -72,6 +73,9 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
   return o;
 }
 
+`;
+
+export const FRAGMENT = GROUND_GLSL + /* glsl */`
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);

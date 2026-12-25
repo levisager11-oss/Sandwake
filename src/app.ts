@@ -32,6 +32,7 @@ import { createTrails } from "./render/trails";
 import { autopilot } from "./flight/autopilot";
 import { createUi, TESTING } from "./ui";
 import { keeps, load, save } from "./ui/settings";
+import { F } from "./ui/free-texts";
 import { createCourse } from "./course";
 import { canLeave, choose, hold as holdOn, leave as stepOut, sores, type Afoot, type Chance } from "./run/afoot";
 import { CALM, DRIVES, fast, REGAINS, ROPES, SHELTER } from "./run/moor";
@@ -66,6 +67,7 @@ import { look, sightFor } from "./walk/eyes";
 import { EYES, walk, type Solid } from "./walk/walker";
 import { T } from "./ui/texts";
 import { height } from "./world/dunes";
+import { BEGINNINGS, LANDS } from "./world/lands";
 
 /** The flight moves in steps of this length, however fast the screen is. */
 const STEP = 1 / 120;
@@ -213,6 +215,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     } })) : [];
     ui.choices.show(mode !== "free" ? cloths : [...cloths,
       { text: T[`light${settings.free.hour}`.replace(".", "_") as "light6_4"], pick() { const all = [...STARTS].sort((a, b) => a - b); settings.free.hour = all[(all.indexOf(settings.free.hour as 6.4) + 1) % all.length]; save(settings); dress(); toFree(); } },
+      { text: F[settings.free.land ?? "dunes"], pick() { const all = [null, ...LANDS]; settings.free.land = all[(all.indexOf(settings.free.land) + 1) % all.length]; save(settings); dress(); toFree(); } },
       { text: settings.free.storm ? T.stormOn : T.stormOff, pick() { settings.free.storm = !settings.free.storm; save(settings); dress(); } },
     ]);
     if (mode === "school") { const id = LESSONS[lessonAt]; ui.chooser.show({ name: nameOf(id), line: textOf(id), go: T.learn, many: LESSONS.length, at: lessonAt }); return; }
@@ -270,7 +273,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.time = settings.hour = shownHour = hour;
     course.aim(f.x, f.z, f.heading); formation.reset(); chase.reset(f); titleView = sunward() + ACROSS;
     frame(0, false);
-    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z);
+    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await stage.near(f.x, f.z);
     if (mine0 !== travels) return false;
     go();
     // (The sand and its light take a few pictures.)
@@ -312,7 +315,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- Free flight -----------------------------------------------------------------------------------
   let chosen: { x: number; y: number; z: number; name: string } | null = null; // a goal chosen on the map
   /** To the place that belongs to the chosen light. */
-  function toFree(): void { const { hour } = settings.free, at = placeAt(hour); visit(() => { change(settings.craft); return begin(at.x, at.z, sunwardAt(hour) + ACROSS + ASIDE, 38); }, hour); }
+  function toFree(): void {
+    const { hour, land } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
+    visit(() => { change(settings.craft); return there ? begin(there.x, there.z, there.heading, there.up) : begin(at.x, at.z, sunwardAt(hour) + ACROSS + ASIDE, 38); }, hour);
+  }
   /** It begins, or the player has just taken the stick: the storm sets out from here. */
   function roam(): void { const to = course.way?.to ?? null; course.outing(freeRun(f, settings.free.storm, to?.table), to, true); }
   function flyFree(): void {
@@ -872,35 +878,28 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     return Math.round(fps) + " fps, " + n.width + " × " + n.height + ", " + n.work.toFixed(1) + " ms, level " + n.quality + " (" + n.tried.map((ms) => ms ? ms.toFixed(1) : "-").join(" ") + ")" + (n.slim ? ", slim" : "") + (n.plain ? ", plain " + n.plain : "") + "\n" + n.story.join(" | ") + "\n" + recorder.summary();
   }
 
-  /** Measures this device (see render/measure.ts): first in flight, by itself, then part by part. */
+  /** Measures this device in the other lands (see render/measure.ts), by itself. */
   ui.onMeasure = async (say) => {
-    const wasRunning = running !== 0;
+    const wasRunning = running !== 0, was = f;
     halt(); sound.pause(true);
+    const put = (at: Flight): void => { f = at; last = { ...f }; Object.assign(seen, f); chase.reset(f); };
     try {
-      const never = (o: object, name: string) => (): (() => void) => { const all = o as Record<string, unknown>, own = all[name]; all[name] = () => {}; return () => { all[name] = own; }; };
       return await measure({
-        stage, parts: { ...stage.parts, rocks: rocks.group, havens: havens.group, places: places.group },
-        jobs: { "rock work": never(rocks, "update"), "haven work": never(havens, "update"), dust: never(dust, "update"), picture: never(stage, "draw") },
-        setLevel(l) { stage.setQuality(level = l); rocks.setLevel(l); havens.setLevel(l); places.setLevel(l); storm.setLevel(l); hangar.setLevel(l); },
-        async fly(seconds, enough) {
-          const all: number[] = [], works: number[] = [], each: number[] = [], from = await nextFrame();
-          let last = from, second = from, n = 0;
-          while (last - from < seconds * 1000) {
+        stage,
+        put(x, z, heading, up) { put(begin(x, z, heading, up, f.t)); course.aim(x, z, heading); },
+        async fly(seconds, until) {
+          const ms: number[] = [], work: number[] = [], from = await nextFrame();
+          let last = from;
+          while (last - from < seconds * 1000 && !until?.()) {
             const now = await nextFrame(), began = performance.now();
             // (Put away and taken out again: that time says nothing.)
-            const real = Math.min(now - last, 400);
-            frame(real / 1000);
-            n++;
-            // (The first moment belongs to the change.)
-            if (now - from > 500) { all.push(real); works.push(performance.now() - began); }
-            if (now - second >= 1000) { each.push((now - second) / n); second = now; n = 0; if (enough?.(each[each.length - 1])) break; }
+            if (now - last < 3000) { frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); }
             last = now;
           }
-          const mean = (list: number[]): number => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
-          return { ms: mean(all), late: all.filter((ms) => ms > 21).length / Math.max(1, all.length), work: mean(works), seconds: each };
+          return { ms, work };
         },
       }, say) + "\n" + facts();
-    } finally { if (wasRunning) go(); }
+    } finally { put(was); if (wasRunning) go(); }
   };
 
   const recorder = createRecorder();

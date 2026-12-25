@@ -1,6 +1,7 @@
 // What a courier's chart shows of the desert, as plain lines: the crests of the great dunes with their slip faces, the
 // arms of the giants, the outlines of rock, the front of the storm. All of it lies where it really lies. No picture in here.
 import { height, WIND } from "./dunes";
+import { atHome, landAt, SALT, SEA, type Land } from "./lands";
 import { hash2, noise } from "./noise";
 import { CELL, islandIn, reach, type Island, type Rock } from "./rocks";
 import { before, type Storm } from "./storm";
@@ -100,7 +101,7 @@ function* rows(x0: number, z0: number, crests: Crest[], slopes: Float32Array[]):
       // The way downwind is the way in which the count goes up.
       const gx = wrapped(counts[at + 1] - counts[at]) / STEP, gz = wrapped(counts[at + W] - counts[at]) / STEP, g = Math.max(1 / 2600, Math.hypot(gx, gz)), long = Math.min(420, read(lees, u, v) / g), fx = gx / g * long, fz = gz / g * long;
       // What stands there in the end, lesser dunes and giants and all.
-      const falls = read(highs, u, v) < LEAST ? 0 : height(x, z) - height(x + fx, z + fz);
+      const falls = read(highs, u, v) < LEAST || landAt(x, z).share > 0.5 ? 0 : height(x, z) - height(x + fx, z + fz);
       out.set([x, z, Math.max(0, falls), fx, fz], k * EACH);
     }
     crests.push(out);
@@ -111,6 +112,31 @@ function* rows(x0: number, z0: number, crests: Crest[], slopes: Float32Array[]):
     for (let k = 0; k < chain.length; k += 2) if (read(highs, chain[k], chain[k + 1]) > 30) kept.push(x0 + chain[k] * STEP, z0 + chain[k + 1] * STEP); else if (kept.length) { if (kept.length > 4) slopes.push(new Float32Array(kept)); kept.length = 0; }
     if (kept.length > 4) slopes.push(new Float32Array(kept));
   }
+}
+
+/** Where the ground of the other lands falls off: at which heights a line is drawn, how much it falls there, and over what way (m). */
+const EDGES: Record<Land, readonly (readonly [level: number, falls: number, way: number])[]> = {
+  salt: [[SALT + 2, 16, 45]], black: [[125, 26, 90], [190, 44, 110], [320, 60, 170], [480, 80, 190], [640, 100, 150]], canyon: [[150, 150, 60]], coast: [[90, 160, 55], [SEA + 0.6, 0, 1]],
+};
+const heights = new Float32Array(W * W);
+/** The edges of a land in a square, as if they were crests: a line, and from it the way down. */
+function* edges(x0: number, z0: number, land: Land, out: Crest[]): Generator<undefined, void> {
+  for (let j = 0; j < W; j++) { for (let i = 0; i < W; i++) heights[j * W + i] = height(x0 + (i - 1) * STEP, z0 + (j - 1) * STEP); if (j % 6 === 5) yield; }
+  // (`lines` looks for whole numbers and only sees differences of less than a half.)
+  for (const [level, falls, way] of EDGES[land]) for (const chain of yield* lines((k) => Math.max(-0.24, Math.min(0.24, (heights[k] - level) / 200)))) {
+    const n = chain.length / 2, line = new Float32Array(n * EACH);
+    for (let k = 0; k < n; k++) {
+      const x = x0 + chain[k * 2] * STEP, z = z0 + chain[k * 2 + 1] * STEP, gx = height(x + 25, z) - height(x - 25, z), gz = height(x, z + 25) - height(x, z - 25), g = Math.hypot(gx, gz) || 1;
+      line.set([x, z, Math.max(falls, LEAST), -gx / g * way, -gz / g * way], k * EACH);
+    }
+    out.push(line);
+    yield;
+  }
+}
+/** Which land a tint is for, how much of it lies at a place, and whether that is sea. */
+export function tintAt(x: number, z: number): { land: Land | null; share: number; sea: boolean } {
+  const { land, share } = landAt(x, z);
+  return { land, share, sea: land === "coast" && share >= 1 && height(x, z) < SEA + 0.5 };
 }
 
 /** A giant dune whose peak stands in a square: found from its height alone, and its arms followed down from the peak. */
@@ -156,9 +182,11 @@ export function* lay(i: number, j: number): Generator<true | undefined, Square> 
   const key = i + "," + j, known = kept.get(key);
   if (known) return known;
   const it: Square = { crests: [], slopes: [], arms: [], island: null };
-  yield* rows(i * SQUARE, j * SQUARE, it.crests, it.slopes);
+  const x = (i + 0.5) * SQUARE, z = (j + 0.5) * SQUARE, home = atHome(x, z, SQUARE * 0.72), { land, share } = home ? { land: null, share: 0 } : { ...landAt(x, z) };
+  if (home || share < 1) yield* rows(i * SQUARE, j * SQUARE, it.crests, home ? it.slopes : []);
   yield;
-  yield* giant(i * SQUARE, j * SQUARE, it.arms);
+  if (home) yield* giant(i * SQUARE, j * SQUARE, it.arms);
+  else if (land) yield* edges(i * SQUARE, j * SQUARE, land, it.crests);
   yield true;
   it.island = islandIn(i, j);
   if (kept.size > 900) kept.delete(kept.keys().next().value!);
