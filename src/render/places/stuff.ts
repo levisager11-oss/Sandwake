@@ -7,6 +7,7 @@ import { LIT_GLSL } from "../rocks/lit.glsl";
 import { GRAIN, RUST, STONE, TIMBER } from "../rocks/skins";
 import { CAVE_GLSL, caveUniforms, CLAY, ROCK, WOOL } from "./cave-stone.glsl";
 import * as M from "./mould";
+import { WORK_GLSL, workUniforms } from "./old-work.glsl";
 import { TORCH_GLSL } from "../torch";
 import { PAST_GLSL } from "./past.glsl";
 import type { Paint } from "./sheets";
@@ -99,6 +100,7 @@ vec3 turned(vec3 N, vec2 lean, vec2 uv) {
   vec3 p = cross(b, N), q = cross(N, a), T = p * s.x + q * t.x, B = p * s.y + q * t.y; float d = max(dot(T, T), dot(B, B));
   return d > 0.0 ? normalize(N + (T * lean.x + B * lean.y) * inversesqrt(d)) : N;
 }
+${WORK_GLSL}
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
   int stuff = vStuff.x, sheet = vStuff.y & 3;
@@ -262,6 +264,9 @@ void main() {
     // (worn: there is no pane left. One sees the sky through it, or from outside the dark.)
     if (worn > 0.5) { dim = 0.0; colour *= 0.3; shine = 0.0; }
     if (indoors) { colour = mix(vec3(0.62, 0.74, 0.90), vec3(0.36, 0.34, 0.33), dim); back = 0.75 + worn; day = 0.0; }
+  } else if (stuff == ${CLAY} && sheet > 0) {
+    Work o = worked(sheet, vOn.xy, G, coarse, fine, worn, age, dist, indoors);
+    colour = o.colour; N = o.n; open *= o.open; shine = o.shine; gloss = o.gloss; metal = o.metal; dusty = o.dusty; if (sheet > 1) bump *= 0.35;
   } else if (stuff == ${CLAY}) {
     colour = clay(vOn.xy, mottle, grit, age); if (worn > 0.0) crust = smoothstep(0.0, 0.30, worn * 1.5 - 0.35 + mottle * 1.2 + grit * 0.6); bump = bump * 0.55 + vec2(0.0, sin(vOn.y * 190.0) * 0.05); shine = 0.02; gloss = 0.3; dusty = 0.8;
   } else if (stuff == ${WOOL}) {
@@ -291,7 +296,7 @@ void main() {
 
   // Sand lies on what faces up, in every corner, and has been blown against what goes into the ground.
   float lies = max(smoothstep(0.55, 0.92, (stuff == ${M.PLATE} ? G.y : N.y) + mottle * 0.9 + (1.0 - shade) * 0.5) * 0.8, 1.0 - smoothstep(-0.03, 0.17, above + mottle * 0.35 + grit * 0.05)) * dusty * (0.3 + 0.7 * smoothstep(0.12, 0.3, age)); // (what one can take has not lain there as long)
-  colour = mix(colour, (salted ? vec3(0.80, 0.785, 0.755) : vec3(0.60, 0.50, 0.385)) * (0.88 + 0.35 * grit), lies); // (dust is salt there)
+  colour = mix(colour, (salted ? vec3(0.80, 0.785, 0.755) : uDust.rgb) * (0.88 + 0.35 * grit), lies); // (dust is salt there)
   shine *= 1.0 - lies; open *= 0.45 + 0.55 * smoothstep(-0.05, 0.75, above);
   if (above > 50.0) open = min(1.0, age * 2.0);
   float deep = 1.0;
@@ -326,12 +331,21 @@ void main() {
     float turned_ = dot(G, uLamp), ahead = max(-dot(V, uLamp), 0.0); ahead *= ahead; ahead *= ahead;
     lit += (sun * (clamp(0.1 - 0.9 * turned_, 0.0, 1.0) * (0.75 + 1.9 * ahead) + 1.2 * ahead * clamp(1.0 - 1.4 * abs(turned_), 0.0, 1.0)) + around(-N, open) * 0.45) * back * vec3(1.0, 0.80, 0.56);
   }
+  lit -= uBounce * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) * day * (1.0 - uDust.w); // (black ground throws hardly any light back)
+  vec3 fire = vec3(0.0), below = vec3(0.0, -1.0, 0.0);
+  if (uLava.w > 0.0) {
+    // (Indoors every point knows how much of it gets there: that is told in place of its height over the ground.)
+    below = normalize(uLava.xyz - vPos); float on = max(above - 10.0, 0.0) * 0.1;
+    fire = ember(vPos, indoors ? max(on * on * (1.0 + 1.3 * (dot(N, below) - dot(G, below))), 0.0) : max(dot(N, below), 0.0) * 0.22 * open);
+    lit += fire * stormShade(vPos, uEye);
+  }
   colour *= lit;
   if (stuff == ${M.MIRROR}) shine *= 0.35 + 4.65 * smoothstep(40.0, 130.0, dist);
   if (shine > 0.0) {
     vec3 H = normalize(uLamp + V), R = reflect(-V, N); float hit = max(dot(N, H), 0.0), wide = mix(12.0, 1600.0, gloss * gloss * gloss * gloss);
     vec3 tint = mix(vec3(1.0), vec3(1.0, 0.86, 0.66), metal * 0.7);
     colour += tint * shine * (sun * pow(hit, wide) * min(0.5 + 0.03 * wide, 16.0) + max(uSky0 + R.x * uSkyX + R.y * uSkyY + R.z * uSkyZ, 0.0) * 0.55 * open * day * (0.35 + 0.65 * pow(1.0 - max(dot(N, V), 0.0), 3.0) + metal * 0.5));
+    if (uLava.w > 0.0) colour += tint * shine * fire * pow(max(dot(N, normalize(below + V)), 0.0), min(wide, 60.0)) * 5.0;
     // The flame of the lamp in brass and glass.
     if (uTorch.w > 0.0) { vec3 l = uTorch.xyz - vPos; float q = dot(l, l); colour += tint * shine * vec3(1.0, 0.60, 0.27) * uTorch.w * pow(max(dot(N, normalize(l * inversesqrt(q) + V)), 0.0), min(wide, 260.0)) * min(0.5 + 0.03 * wide, 6.0) / (0.35 + q); }
   }
@@ -358,7 +372,7 @@ export interface Stuff { material: ShaderMaterial; /** The same, but laid over t
 export function createStuff(shared: Record<string, IUniform>, skins: Texture, paint: Paint, past: Record<string, IUniform>, eye: Vector3, names: Texture): Stuff {
   const time = { value: 0 }, level = { value: 2 };
   // (Not the usual blending, which would make another program of the second one: so they are one and the same.)
-  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form }, uNames: { value: names } } };
+  const common = { name: "places", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2 as const, uniforms: { ...shared, ...past, ...caveUniforms, ...workUniforms, uDay: day, uEye: { value: eye }, uTime: time, uLevel: level, uSkins: { value: skins }, uMap: { value: paint.map }, uForm: { value: paint.form }, uNames: { value: names } } };
   const material = new ShaderMaterial({ ...common, blending: NoBlending }), light = new ShaderMaterial({ ...common, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   return { material, light, time, level };
 }
