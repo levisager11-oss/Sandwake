@@ -51,7 +51,8 @@ const turned = (s: Skin): Uint16Array => { const out = new Uint16Array(s.corners
 /** In small steps. */
 export function* build(b: Bridge): Generator<undefined, Model> {
   yield* rest();
-  const { form, lie } = b, weight = (u: number, y: number, v: number): number => lie.wall(u, y, v) < -4 ? 0.02 : 1, raw = yield* cut(form);
+  // (Deep in the wall nobody sees it; and where it comes out of the wall its edge should run as finely as it can.)
+  const { form, lie } = b, weight = (u: number, y: number, v: number): number => { const w = lie.wall(u, y, v); return w < -4 ? 0.02 : w < 3 ? 4 : 1; }, raw = yield* cut(form);
   const { skin: fine } = yield* thin(raw, FACES, weight), { skin: few, became } = yield* thin(fine, FEW, weight), beads = yield* beadsOf(form, lie);
   const lit = function* (s: Skin): Generator<undefined, Told> { const n = facing(s); yield* rest(); return { s, n, l: yield* light(s.at, n, s.points, lie, beads, b, form) }; }, near = yield* lit(fine), far = yield* lit(few);
   yield* rest();

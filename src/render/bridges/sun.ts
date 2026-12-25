@@ -18,7 +18,7 @@ export function along(w: Way, dir: Vector3, half: number): number {
   return a / half * 0.5 + 0.5;
 }
 
-/** What the light of each point is told in, eight bytes: sun from, to, from, to; moon from, to; between when the sun lights the ground below; and how open it lies to the sky. (The last two halves of a byte would not do.) */
+/** What the light of each point is told in, eight bytes: sun from, to, from, to; moon from, to; between when the sun lights the ground below; and how open it lies to the sky. */
 export interface Lit { sun: Uint8Array; more: Uint8Array; sky: Uint8Array }
 
 /** Directions from which the sky is looked at: eight all round at three heights, each for as much of it as the others. (What is left of it means the same as on the ground, see `sky` in ground.ts: or the rock would stand out from the wall.) */
@@ -68,6 +68,7 @@ export function* light(at: Float32Array, normal: Float32Array, points: number, l
   const open: number[] = [];
   /** What is left between all of these: the two longest pieces, in turn. */
   const left = (half: number): void => { open.length = 0; let end = -half; for (let i = 0; i < shut.length; i += 2) { if (shut[i] > end + 0.01) open.push(end, shut[i]); end = Math.max(end, shut[i + 1]); } if (end < half - 0.01) open.push(end, half); };
+  // (Nothing: from the end to the beginning.)
   const byte = (a: number, half: number): number => Math.round((a / half * 0.5 + 0.5) * 255), out: Lit = { sun: new Uint8Array(points * 4), more: new Uint8Array(points * 4), sky: new Uint8Array(points) }, ahead = new Float64Array(beads.length / 4 * 5);
   for (let i = 0; i < points; i++) {
     if (late()) yield* rest();
@@ -86,12 +87,11 @@ export function* light(at: Float32Array, normal: Float32Array, points: number, l
       let one = -1, two = -1, long = 0;
       for (let k = 0; k < open.length; k += 2) if (open[k + 1] - open[k] > long) { long = open[k + 1] - open[k]; one = k; }
       long = 0.03; for (let k = 0; k < open.length; k += 2) if (k !== one && open[k + 1] - open[k] > long) { long = open[k + 1] - open[k]; two = k; }
-      const a = one < 0 ? 0 : open[one], b = one < 0 ? 0 : open[one + 1];
-      if (n) { out.more[i * 4] = byte(a, half); out.more[i * 4 + 1] = byte(b, half); }
-      else { const c = two < 0 ? b : open[two], e = two < 0 ? b : open[two + 1], first = c >= a; out.sun[i * 4] = byte(first ? a : c, half); out.sun[i * 4 + 1] = byte(first ? b : e, half); out.sun[i * 4 + 2] = byte(first ? c : a, half); out.sun[i * 4 + 3] = byte(first ? e : b, half); }
+      const to = n ? out.more : out.sun; to[i * 4] = one < 0 ? 255 : byte(open[one], half); to[i * 4 + 1] = one < 0 ? 0 : byte(open[one + 1], half);
+      if (!n) { to[i * 4 + 2] = two < 0 ? 255 : byte(open[two], half); to[i * 4 + 3] = two < 0 ? 0 : byte(open[two + 1], half); }
     }
     shut.length = 0; under(suns, lie.ground(u, v) + 2, HALF.sun); left(HALF.sun);
-    { let long = 0, one = -1; for (let k = 0; k < open.length; k += 2) if (open[k + 1] - open[k] > long) { long = open[k + 1] - open[k]; one = k; } out.more[i * 4 + 2] = byte(one < 0 ? 0 : open[one], HALF.sun); out.more[i * 4 + 3] = byte(one < 0 ? 0 : open[one + 1], HALF.sun); }
+    { let long = 0, one = -1; for (let k = 0; k < open.length; k += 2) if (open[k + 1] - open[k] > long) { long = open[k + 1] - open[k]; one = k; } out.more[i * 4 + 2] = one < 0 ? 255 : byte(open[one], HALF.sun); out.more[i * 4 + 3] = one < 0 ? 0 : byte(open[one + 1], HALF.sun); }
     let sum = 0;
     for (let k = 0; k < SKY.length; k++) {
       const [x, h, z] = SKY[k], off = x * nu_ + h * ny + z * nv_; if (off < -0.12) continue;

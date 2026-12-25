@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFlight } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft } from "../src/flight/spec";
+import { LOD, Mesh, PerspectiveCamera, ShaderMaterial, Vector3, Vector4 } from "three";
 import { createBlockers } from "../src/render/blockers";
+import { createBridges } from "../src/render/bridges";
 import { beadsOf, BEADS } from "../src/render/bridges/beads";
 import { build, FACES, FEW, ROOM } from "../src/render/bridges/model";
 import { hung } from "../src/render/bridges/shade";
@@ -110,6 +112,11 @@ describe("the rock of a bridge or a pillar", () => {
       for (let i = 0, m2 = 0, sum = 0; i < few.points; i++) { const [u, y, v] = few.at.subarray(i * 3, i * 3 + 3); if (lie.wall(u, y, v) > 1 && y > lie.ground(u, v)) { m2++; sum += Math.abs(f.rock(u, y, v)); } if (i === few.points - 1) expect(sum / m2, k).toBeLessThan(2); }
       // And every point of the full skin glides to one of the coarse one that is not far from it.
       let long = 0; for (let i = 0; i < fine.points; i++) { const j = m.became[i] * 3; expect(m.became[i]).toBeLessThan(few.points); long += Math.hypot(fine.at[i * 3] - few.at[j], fine.at[i * 3 + 1] - few.at[j + 1], fine.at[i * 3 + 2] - few.at[j + 2]); } expect(long / fine.points, k).toBeLessThan(14);
+      // When all have arrived, its faces are those of the coarse one and no others: nobody sees the one take the place of the other.
+      const face = (a: number, b: number, c: number): string => a < b && a < c ? `${a},${b},${c}` : b < c ? `${b},${c},${a}` : `${c},${a},${b}`, coarse = new Set<string>(), arrived = new Set<string>();
+      for (let c = 0; c < few.corners; c += 3) coarse.add(face(few.faces[c], few.faces[c + 1], few.faces[c + 2]));
+      for (let c = 0; c < fine.corners; c += 3) { const [p, q, r] = [0, 1, 2].map((e) => m.became[fine.faces[c + e]]); if (p !== q && q !== r && r !== p) arrived.add(face(p, q, r)); }
+      expect(arrived.size, k).toBe(coarse.size); for (const f of arrived) expect(coarse.has(f), k).toBe(true);
       // Nobody can see into it: where it is open it lies in the rock of the wall.
       const edges = new Map<string, number>(); for (let c = 0; c < fine.corners; c += 3) for (let e = 0; e < 3; e++) { const p = fine.faces[c + e], q = fine.faces[c + (e + 1) % 3], key = Math.min(p, q) + "," + Math.max(p, q); edges.set(key, (edges.get(key) ?? 0) + 1); }
       let open = 0; for (const [key, times] of edges) if (times === 1) { const [p, q] = key.split(",").map(Number), u = (fine.at[p * 3] + fine.at[q * 3]) / 2, y = (fine.at[p * 3 + 1] + fine.at[q * 3 + 1]) / 2, v = (fine.at[p * 3 + 2] + fine.at[q * 3 + 2]) / 2; if (lie.wall(u, y, v) > 0.5 && y > lie.ground(u, v) + 0.5) { open++; expect(lie.wall(u, y, v), k).toBeLessThan(4); } }
@@ -124,6 +131,31 @@ describe("the rock of a bridge or a pillar", () => {
       const sum = own() - from; expect(steps, b.kind).toBeGreaterThan(80); expect(sum / steps, b.kind).toBeLessThan(1.6); expect(long, b.kind).toBeLessThan(13); expect(sum, b.kind).toBeLessThan(1500);
     }
   }, 60000);
+});
+
+describe("what is drawn of them", () => {
+  it("is built while one comes nearer, a little in every picture, and never jumps", () => {
+    const v = (x: number, y: number, z: number): Vector3 => new Vector3(x, y, z), shared = { uSun: { value: v(0.5, 0.5, -0.7).normalize() }, uMoon: { value: v(-0.6, 0.2, 0.7).normalize() }, uLamp: { value: v(0.5, 0.5, -0.7).normalize() } };
+    const bridges = createBridges(shared), b = one("window"), mesh = bridges.group.children[0] as Mesh, material = mesh.material as ShaderMaterial, at = material.uniforms.uAt.value as Vector4[], camera = new PerspectiveCamera(64, 1.8, 0.4, 40000), look = bridges.group as LOD, origin = { x: 0, z: 0 };
+    const [x0, z0] = worldOf(b, 4200, 60), [x1, z1] = worldOf(b, 40, -40); let last = new Map<number, number>(), jump = 0, most = 0, seen = 0, swaps = 0, slot = -1; const N = 4200;
+    for (let i = 0; i < N; i++) {
+      const t = i / N, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t; if (Math.abs(x - origin.x) > 1536 || Math.abs(z - origin.z) > 1536) { origin.x = Math.round(x / 1024) * 1024; origin.z = Math.round(z / 1024) * 1024; }
+      bridges.update(x, z, origin, 1 / 60); camera.position.set(x - origin.x, 120, z - origin.z); camera.lookAt(b.x - origin.x, 110, b.z - origin.z); camera.updateMatrixWorld(); camera.updateProjectionMatrix(); look.update(camera);
+      most = Math.max(most, bridges.numbers.triangles);
+      // Which slot the bridge ahead has now, and how far it has glided: from one picture to the next that changes by hardly anything, also when it changes its slot.
+      const n = at.findIndex((a, k) => a.w >= 0 && Math.hypot(a.x + origin.x - b.x, a.z + origin.z - b.z) < 0.5 && drawn(mesh, k)); if (n < 0) continue;
+      const now = new Map([[0, at[n].w]]); if (last.size) { jump = Math.max(jump, Math.abs(last.get(0)! - at[n].w)); if (n !== slot) swaps++; } slot = n; last = now; seen++;
+    }
+    expect(seen).toBeGreaterThan(2000); expect(swaps).toBeGreaterThan(0); expect(jump).toBeLessThan(0.03); expect(last.get(0)).toBe(0); expect(slot).toBeLessThan(4);
+    expect(most).toBeLessThan(FACES * 2 + 16 * FEW); expect(most).toBeGreaterThanOrEqual(FACES - 40);
+    bridges.dispose();
+  }, 120000);
+  /** Whether what lies in a slot is drawn in this picture. */
+  function drawn(mesh: Mesh, slot: number): boolean {
+    const index = mesh.geometry.index!, { count } = mesh.geometry.drawRange, from = slot < 4 ? slot * ROOM.points : 4 * ROOM.points + (slot - 4) * ROOM.few, to = from + (slot < 4 ? ROOM.points : ROOM.few);
+    for (let i = 0; i < count; i += 300) { const v = index.getX(i); if (v >= from && v < to) return true; }
+    return false;
+  }
 });
 
 describe("flying by them", () => {

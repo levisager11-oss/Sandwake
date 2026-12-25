@@ -8,15 +8,23 @@ import { STREWN_GLSL } from "../slim";
 import { STORM_AIR_GLSL } from "../storm/air.glsl";
 import { FLOOR } from "../../world/lands";
 
-export const vertex = (slots: number): string => /* glsl */`
-in vec3 aAt, aFar; in vec4 aWay, aFarWay, aSun, aFarSun, aMore, aFarMore; in float aSlot;
-uniform vec4 uAt[${slots}]; // where each stands in the scene, and how far it has glided into its coarse skin
-out vec3 vPos, vNormal; out vec4 vSun, vMore; out float vSky;
+/** For so many full skins with room for so many points each, and after them the coarse ones. */
+export const vertex = (full: number, points: number, coarse: number, few: number): string => /* glsl */`
+in vec3 aAt, aFar; in vec4 aWay, aFarWay, aSun, aFarSun, aMore, aFarMore;
+uniform vec4 uAt[${full + coarse}]; // where each stands in the scene, and how far it has glided into its coarse skin, 0 to 1
+uniform vec3 uPath; // where sun and moon stand on their ways, and which of them it is that shines (0 the sun, 1 the moon)
+out vec3 vPos, vNormal, vLight; // vLight: how open it lies to the sky; for how long the light still reaches it, or less than 0: how long ago it did; and whether the sun lies on the ground below
+float inside(vec2 span, float t) { return min(t - span.x, span.y - t); }
+// (Between two points that are both lit now nothing is dark, whatever will be: so it is told in this way, and not from when to when.)
+vec3 lights(vec4 way, vec4 sun, vec4 more) {
+  float left = uPath.z < 0.5 ? max(inside(sun.xy, uPath.x), inside(sun.zw, uPath.x)) : inside(more.xy, uPath.y) * 0.6;
+  return vec3(way.w * 0.5 + 0.5, clamp(left, -0.08, 0.08), uPath.z < 0.5 ? smoothstep(-0.04, 0.04, inside(more.zw, uPath.x)) : 0.0);
+}
 void main() {
-  vec4 at = uAt[int(aSlot + 0.5)]; float k = at.w;
-  vPos = at.xyz + mix(aAt, aFar, k);
-  vec4 n = mix(aWay, aFarWay, k); vNormal = n.xyz; vSky = n.w * 0.5 + 0.5;
-  vSun = mix(aSun, aFarSun, k); vMore = mix(aMore, aFarMore, k);
+  int id = gl_VertexID; vec4 at = uAt[id < ${full * points} ? id / ${points} : ${full} + (id - ${full * points}) / ${few}]; float k = min(at.w, 1.0);
+  vNormal = mix(aWay.xyz, aFarWay.xyz, k); vLight = mix(lights(aWay, aSun, aMore), lights(aFarWay, aFarSun, aFarMore), k);
+  // (More than 1: it has only just come into sight, and is still slimmer than it is.)
+  vPos = at.xyz + mix(aAt, aFar, k) - vNormal * 8.0 * max(at.w - 1.0, 0.0);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }
 `;
@@ -28,14 +36,11 @@ uniform sampler2D uVeil, uCrust, uShade;
 uniform vec3 uEye, uLamp, uSunLight, uSky0, uSkyX, uSkyY, uSkyZ, uBounce;
 uniform float uFar; uniform vec2 uOrigin;
 uniform vec4 uShadeX, uShadeY; uniform float uShadeOn;
-uniform vec3 uPath; // where sun and moon stand on their ways, and which of them it is that shines (0 the sun, 1 the moon)
-in vec3 vPos, vNormal; in vec4 vSun, vMore; in float vSky;
+in vec3 vPos, vNormal, vLight;
 out vec4 oColour;
 ${CLIFF_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 const vec3 WALLED = ${range(RANGES.wall)}, CROWNED = ${range(RANGES.crown)}, FACED = ${range(RANGES.face)};
-
-float between_(vec2 lit, float t, float soft) { return smoothstep(lit.x - soft, lit.x + soft, t) * (1.0 - smoothstep(lit.y - soft, lit.y + soft, t)); }
 
 void main() {
   vec3 toEye = uEye - vPos; float dist = length(toEye);
@@ -43,7 +48,7 @@ void main() {
   vec2 at = vPos.xz + uOrigin; float foot = length(fwidth(vPos)) * 0.7, y = vPos.y;
   // Laid on from the side a place faces most: 0 along x, 1 from above or below, 2 along z.
   vec3 a = abs(G); float ragged = 0.07 * sin(y * 0.9 + 1.7 * sin(y * 0.31)) + 0.05 * sin(at.x * 0.7 + at.y * 0.8);
-  int side = a.y > 0.74 + ragged ? 1 : a.x > a.z ? 0 : 2; bool level = side == 1;
+  int side = a.y > 0.70 + ragged ? 1 : a.x > a.z + 1.6 * ragged ? 0 : 2; bool level = side == 1;
   vec3 across = side == 0 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = level ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   vec2 q = vec2(side == 0 ? at.y : at.x, level ? at.y : y), dx = vec2(dot(dPx, across), dot(dPx, up)), dy = vec2(dot(dPy, across), dot(dPy, up));
 
@@ -57,7 +62,7 @@ void main() {
   float k = broad.y * 0.60 + thin.z * 0.34 + (big.w - 0.535) * 0.16 + 0.03;
   vec3 c = mix(DARK, DEEP, smoothstep(0.30, 0.42, k)); c = mix(c, MID, smoothstep(0.43, 0.54, k)); c = mix(c, PALE, smoothstep(0.58, 0.70, k + 0.10 * (thin.y - 0.5)));
   vec3 R = level && G.y > 0.0 ? CROWNED : WALLED, push = (across * (big.x - 0.498) + up * (big.y - 0.498)) / R.z;
-  float tone = (big.w - 0.535) * 1.15, joint = level ? 0.0 : (1.0 - smoothstep(0.0, 0.9 + foot, c0.z)) * min(1.0, 1.4 / (1.0 + foot));
+  float tone = (big.w - 0.535) * 1.15, joint = (1.0 - smoothstep(0.0, 0.9 + foot, c0.z)) * min(1.0, 1.4 / (1.0 + foot)) * smoothstep(0.55, 0.30, a.y); // (a joint stands upright: on what is flat it would be a line drawn over sand and rubble)
   float shut = clamp(-(R.x + R.y * big.z) / (level && G.y > 0.0 ? 1.0 : 5.0), 0.0, 1.0) * 0.6 + 0.5 * joint;
   float close = 1.0 - smoothstep(60.0, 190.0, dist);
   if (close > 0.0) { vec4 face = textureGrad(uSkins, vec3(q / ${FACE_M.toFixed(1)}, ${FACE}.0), dx / ${FACE_M.toFixed(1)}, dy / ${FACE_M.toFixed(1)}); push += close * (across * (face.x - 0.498) + up * (face.y - 0.498)) / FACED.z; tone += close * (face.w - 0.52) * 0.8; }
@@ -78,19 +83,20 @@ void main() {
     vec3 sand = mix(vec3(0.665, 0.470, 0.320), vec3(0.540, 0.345, 0.225), clamp(cloud.x * 0.7 + cloud.y * 0.9 - 0.35, 0.0, 1.0)), slab = mix(mix(DEEP * 1.12, MID, smoothstep(0.10, 0.45, some)), PALE, smoothstep(0.50, 0.95, some)) * (1.0 - 0.30 * stones.z);
     vec3 heap = mix(mix(sand, slab, 0.55), mix(DEEP, MID, cloud.z) * (0.85 + 0.3 * stones.w), 0.60);
     rock = mix(rock, mix(heap, mix(sand, rock, smoothstep(0.36, 0.60, cloud.y + 0.3 * (big.w - 0.535))), lying), loose);
-    N = normalize(N + vec3(0.5 - stones.x, 0.0, 0.5 - stones.y) * (1.1 - 0.7 * lying) * loose * (1.0 - smoothstep(60.0, 260.0, dist)));
+    shut *= 1.0 - loose;
+    N = normalize(mix(N, G, loose * (0.9 - 0.5 * lying)) + vec3(0.5 - stones.x, 0.0, 0.5 - stones.y) * (1.1 - 0.7 * lying) * loose * (1.0 - smoothstep(60.0, 260.0, dist)));
   }
 
-  float soft = 0.012, sunny = uPath.z < 0.5 ? max(between_(vSun.xy, uPath.x, soft), between_(vSun.zw, uPath.x, soft)) : between_(vMore.xy, uPath.y, soft * 1.6);
+  float sunny = smoothstep(-0.010, 0.010, vLight.y);
   sunny *= smoothstep(-0.02, 0.10, dot(G, uLamp));
   if (uShadeOn > 0.0) { vec2 s = vec2(dot(vec4(vPos, 1.0), uShadeX), dot(vec4(vPos, 1.0), uShadeY)); if (max(abs(s.x), abs(s.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, s * 0.5 + 0.5).r; }
   sunny *= stormSun(vPos, uEye, uLamp);
   vec3 open = max(uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ, 0.0);
   // Between red walls the shade is red. And where the sun lies on the ground below, a vault glows with what comes back up from there.
-  float inside = clamp(1.0 - vSky, 0.0, 1.0), below = uPath.z < 0.5 ? between_(vMore.zw, uPath.x, 0.04) : 0.0;
+  float inside = clamp(1.0 - vLight.x, 0.0, 1.0);
   vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, y)) * (1.0 + 0.25 * min(N.y, 0.0));
-  thrown += MID * uSunLight * max(uLamp.y, 0.0) * below * 0.34 * max(0.0, 0.25 - 0.75 * N.y);
-  vec3 colour = rock * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * vSky + thrown + uBounce * 0.06) * (1.0 - 0.35 * shut);
+  thrown += MID * uSunLight * max(uLamp.y, 0.0) * vLight.z * 0.34 * max(0.0, 0.25 - 0.75 * N.y);
+  vec3 colour = rock * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * vLight.x + thrown + uBounce * 0.06) * (1.0 - 0.35 * shut);
   colour *= stormShade(vPos, uEye);
 
   vec3 T = clear(uEye.y, y, dist) * (1.0 - smoothstep(uFar * 0.80, uFar * 0.97, dist));

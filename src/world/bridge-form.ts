@@ -7,7 +7,7 @@
 import type { Lie } from "./bridge-lie";
 import type { Spot } from "./bridge-spots";
 import { join, noise3 } from "./cave-form";
-import { SHELF } from "./lands";
+import { FLOOR, SHELF } from "./lands";
 import { hash2, rand2 } from "./noise";
 
 const { abs, cos, exp, floor, hypot, max, min, PI, sin, sqrt } = Math;
@@ -104,7 +104,7 @@ interface Column { u: number; v: number; ru: number; rv: number; turn: number; t
 function columns(list: readonly Column[], lie: Lie, lean: readonly [number, number], seed: number): Body {
   const tall = lie.top - lie.foot, bent = list.map((c) => [cos(c.turn), sin(c.turn)] as const);
   return (u, y, v) => {
-    let d = 1e9, next = 1e9; const h = (y - lie.foot) / tall, wide = 1.26 - 0.36 * profile(h) + 0.45 * exp(-max(0, y - lie.foot + 12) / 15), sway = 0.10 * noise3(u / 60 + seed, y / 34, v / 60);
+    let d = 1e9, next = 1e9; const h = (y - lie.foot) / tall, wide = 1.32 - 0.50 * profile(h) + 0.45 * exp(-max(0, y - lie.foot + 12) / 15), sway = 0.15 * noise3(u / 60 + seed, y / 36, v / 60);
     for (let i = 0; i < list.length; i++) {
       const c = list[i], [cs, sn] = bent[i], up = (y - lie.foot) / (c.top - lie.foot), x = u - c.u - lean[0] * up * up, z = v - c.v - lean[1] * up * up, m = cs * x + sn * z, n = -sn * x + cs * z, p = abs(m) - c.ru * (wide + sway), q = abs(n) - c.rv * (wide - sway);
       // (A corner is gone here and there.)
@@ -137,13 +137,13 @@ function boulders(list: readonly Boulder[]): Body {
 
 // --- Put together -----------------------------------------------------------------------------------
 /** So wide is the fillet where it has grown together with the wall, and so far behind the face of the wall its skin ends (m). */
-const GROWN = 17, UNDER = 1.6;
+const GROWN = 17, UNDER = 2.1;
 export function formOf(s: Spot, lie: Lie): Form {
   const d = (n: number): number => rand2(s.i * 13 + n, s.j * 17 - n, 821), seed = 3 + 50 * d(0), pick = (n: number, a: number, b: number): number => a + (b - a) * d(n);
   const bodies: Body[] = [], ways: Way[] = [], { top } = lie, tall = top - lie.foot, shelf = lie.foot + SHELF[2] * tall, ledge = lie.foot + SHELF[3] * tall, L = (u: number, y: number): number => -lie.face(-1, u, y), R = (u: number, y: number): number => lie.face(1, u, y);
   let u0 = -52, u1 = 52, y0 = 0, y1 = top + 6, v0 = -(s.k ? L(0, top - 8) : 90) - 42, v1 = (s.k ? R(0, top - 8) : 90) + 42;
   const heaps: Heap[] = [], fallen: Boulder[] = [], strew = (many: number, u: number, v: number, ru: number, rv: number, from: number): void => {
-    for (let k = 0; k < many; k++) { const e = from + k * 7, a = d(e) * 6.283, r = sqrt(d(e + 1)), x = u + cos(a) * r * ru, z = v + sin(a) * r * rv, size = 2.9 + 5.6 * d(e + 2) ** 2.4, y = lie.ground(x, z) + max(0, heapAt(heaps, x, z)); if (y > shelf - 20) continue; fallen.push({ u: x, v: z, y: y + size * 0.3, a: size * (0.8 + 0.6 * d(e + 3)), b: size * (0.65 + 0.4 * d(e + 4)), c: size * (0.6 + 0.4 * d(e + 5)), turn: a * 3, tip: (d(e + 6) - 0.5) * 1.1 }); }
+    for (let k = 0; k < many; k++) { const e = from + k * 7, a = d(e) * 6.283, r = sqrt(d(e + 1)), x = u + cos(a) * r * ru, z = v + sin(a) * r * rv, size = 2.9 + 5.6 * d(e + 2) ** 2.4, y = lie.ground(x, z) + max(0, heapAt(heaps, x, z)); if (y > shelf - 20 || y < FLOOR + 1) continue; fallen.push({ u: x, v: z, y: y + size * 0.12, a: size * (0.8 + 0.6 * d(e + 3)), b: size * (0.65 + 0.4 * d(e + 4)), c: size * (0.6 + 0.4 * d(e + 5)), turn: a * 3, tip: (d(e + 6) - 0.5) * 1.1 }); }
   };
   /** A thin one under the rim. */
   const high = (u: number, n: number): void => {
@@ -202,7 +202,7 @@ export function formOf(s: Spot, lie: Lie): Form {
         const cs = cos(turn), sn = sin(turn), slabs = 3 + floor(d(n) * 2), thin = pick(n + 1, 0.42, 0.62), best = floor(d(n + 2) * slabs * 0.999);
         for (let k = 0; k < slabs; k++) {
           const at = ((k + 0.5) / slabs - 0.5) * 2 * r, off = (d(n + 10 + k) - 0.5) * r * 0.5, far = abs(k - best);
-          list.push({ u: u + cs * at - sn * off, v: w + sn * at + cs * off, ru: r / slabs * pick(n + 20 + k, 1.3, 1.75), rv: r * thin * pick(n + 30 + k, 0.85, 1.15), turn: turn + pick(n + 40 + k, -0.16, 0.16), top: far ? lie.foot + (hi - lie.foot) * max(0.3, 1 - far * (d(n + 50 + k) < 0.65 ? pick(n + 80 + k, 0.03, 0.12) : pick(n + 80 + k, 0.3, 0.5))) : hi, tip: pick(n + 60 + k, -0.35, 0.35) });
+          list.push({ u: u + cs * at - sn * off, v: w + sn * at + cs * off, ru: r / slabs * pick(n + 20 + k, 1.3, 1.75), rv: r * thin * pick(n + 30 + k, 0.85, 1.15), turn: turn + pick(n + 40 + k, -0.16, 0.16), top: far ? lie.foot + (hi - lie.foot) * max(0.3, 1 - far * (d(n + 50 + k) < 0.5 ? pick(n + 80 + k, 0.07, 0.17) : pick(n + 80 + k, 0.28, 0.5))) : hi, tip: pick(n + 60 + k, -0.45, 0.45) });
         }
       };
       const a = turn + pick(6, -0.5, 0.5), by = two ? pick(7, 27, 32) : 0, cu = cos(a) * by, cv = sin(a) * by * 0.6, r = two ? pick(4, 15, 18) : pick(4, 18, 23);
@@ -221,7 +221,7 @@ export function formOf(s: Spot, lie: Lie): Form {
 
   const cs = cos(d(90) * PI), sn = sin(d(90) * PI), across = 11 + 5 * d(91), beside = 9 + 5 * d(92), rough = fallen.length ? bodies.length - 1 : bodies.length, stones = max(-1, ...fallen.map((o) => o.y + hypot(o.a, o.b, o.c) + 5));
   // (Pillars stand by their joints: there the layers matter less, a block is as high as several of them, and lines are straighter. What is slim is worn less than what is massive.)
-  const upright = s.kind === "pillar" || s.kind === "pair", LAYER = upright ? 0.42 : s.kind === "arch" ? 0.50 : 1, BLOCK = upright ? 3.0 : 2.6, BENDS = upright ? 1.7 : 4.2, ROUGH = upright ? 0.7 : 1;
+  const upright = s.kind === "pillar" || s.kind === "pair", LAYER = upright ? 0.55 : s.kind === "arch" ? 0.50 : 1, BLOCK = upright ? 3.0 : 2.6, BENDS = upright ? 2.4 : 4.2, ROUGH = upright ? 0.9 : 1;
   const core: Body = (u0_, y, v0_) => {
     // Nothing is straight: all lines wander a few metres.
     const wander = BENDS * noise3(u0_ / 47 + seed, y / 53, v0_ / 47), aside = BENDS * noise3(u0_ / 51, y / 57 + seed, v0_ / 43 + 9.1), u = u0_ + wander, v = v0_ + aside;

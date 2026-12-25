@@ -12,6 +12,8 @@ const DEEP = 24, RIM = 15.4;
 export interface Skin { at: Float32Array; points: number; faces: Int32Array; corners: number }
 
 let values = new Float32Array(0), cells = new Int32Array(0);
+/** Gives the memory back that all of them were worked out in, when there are no more for the time being. */
+export function forget(): void { if (values.length) { values = new Float32Array(0); cells = new Int32Array(0); } }
 /** In small steps. */
 export function* cut(f: Form): Generator<undefined, Skin> {
   const S = CUBE * PER, A = Math.ceil((f.u1 - f.u0) / S) * PER, B = Math.ceil((f.y1 - f.y0) / S) * PER, C = Math.ceil((f.v1 - f.v0) / S) * PER, W = A + 1, H = B + 1, size = W * H * (C + 1);

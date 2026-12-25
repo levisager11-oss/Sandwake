@@ -4,8 +4,9 @@
 // Nothing on slip faces, nothing in rocks.
 import { groundAt, height, WIND, type Lie } from "../../world/dunes";
 import { brookOver, fallNear } from "../../world/falls-site";
-import { atHome, BED, cutAt, depthOf, FLOOR, landAt, riverRuns, seaward } from "../../world/lands";
+import { atHome, BED, cutAt, depthOf, FLOOR, HOME, landAt, riverRuns, seaward } from "../../world/lands";
 import { noise, rand2 } from "../../world/noise";
+import { nearBridge } from "../../world/bridges";
 import { CELL as ISLANDS, islandIn } from "../../world/rocks";
 
 /** Side of the squares that are filled in one go (m). */
@@ -26,8 +27,11 @@ const TAU = Math.PI * 2, lie: Lie = { y: 0, floor: 0, pan: 0 };
 /** Steeper than this (rise over run) nothing keeps its place. */
 const HOLDS = 0.3;
 
+const foot = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 /** Whether a place is free of rock. */
 export function free(x: number, z: number, room: number): boolean {
+  // (A pillar of the canyon, and what has come down from it.)
+  if (z < -HOME) { foot.d = room; if (nearBridge(x, height(x, z) + 1, z, foot).d < room) return false; }
   const i = Math.floor(x / ISLANDS), j = Math.floor(z / ISLANDS);
   for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) {
     const is = islandIn(a, b);

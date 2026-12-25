@@ -74,11 +74,13 @@ float rocks(sampler2D table, vec2 p, float h, vec2 d, float slope, float best) {
   for (int g = 0; g < many; g++) {
     vec4 all = texelFetch(table, ivec2(g, ${MOST + 2}), 0);
     vec2 to = all.xy - p; float along = dot(to, d);
-    if (along < -all.z || abs(dot(to, e)) > all.z + ${SIDE} * (along + all.z) || h + (slope + ${SIDE}) * max(along + all.z, 0.0) < all.w - 230.0 || h + (slope - ${SIDE}) * max(along - all.z, 0.0) > all.w) continue;
+    if (along < -all.z || abs(dot(to, e)) > all.z + ${SIDE} * (along + all.z) || h + (slope - ${SIDE}) * max(along - all.z, 0.0) > all.w) continue;
+    vec2 more = texelFetch(table, ivec2(${WIDE / 2} + g, ${MOST + 2}), 0).xy; // how low it comes down, and how many balls it has
+    if (h + (slope + ${SIDE}) * max(along + all.z, 0.0) < more.x) continue;
     float in_ = -1e3, flat_ = 1.0 / sqrt(1.0 + slope * slope);
-    for (int k = 0; k < ${WIDE}; k++) {
+    int balls = int(more.y);
+    for (int k = 0; k < balls; k++) {
       vec4 ball = texelFetch(table, ivec2(k, ${MOST + 3} + g), 0);
-      if (ball.w <= 0.0) break;
       to = ball.xz - p; along = dot(to, d);
       if (along <= 0.0) continue;
       vec2 off = vec2(dot(to, e), (h + slope * along - ball.y) * flat_);
@@ -98,9 +100,9 @@ float under(sampler2D table, vec2 p, float h) {
     if (distance(all.xy, p) > all.z + 130.0) continue;
     // (Every third ball: they lie half in one another.)
     float shut = 0.0;
-    for (int k = 0; k < ${WIDE}; k += 3) {
+    int balls = int(texelFetch(table, ivec2(${WIDE / 2} + g, ${MOST + 2}), 0).y);
+    for (int k = 0; k < balls; k += 3) {
       vec4 ball = texelFetch(table, ivec2(k, ${MOST + 3} + g), 0);
-      if (ball.w <= 0.0) break;
       vec3 to = ball.xyz - vec3(p.x, h, p.y); float far = max(length(to), ball.w);
       shut += ball.w * ball.w / (far * far) * max(to.y / far, 0.0);
     }
@@ -395,7 +397,7 @@ export function createBlockers(): Blockers {
       let row = 2;
       newest.value = t;
       out[WIDE * 4 + 2] = groups.length; out[WIDE * 4 + 3] = spans.length;
-      spans.forEach((o, i) => { out.set([o.x, o.z, o.r, o.top], ((MOST + 2) * WIDE + i) * 4); const at = (MOST + 3 + i) * WIDE * 4; out.fill(0, at, at + WIDE * 4); out.set(o.balls, at); });
+      spans.forEach((o, i) => { out.set([o.x, o.z, o.r, o.top], ((MOST + 2) * WIDE + i) * 4); out.set([o.low, o.balls.length / 4], ((MOST + 2) * WIDE + WIDE / 2 + i) * 4); out.set(o.balls, (MOST + 3 + i) * WIDE * 4); });
       groups.forEach((g, i) => {
         out.set([g.x, g.z, g.r, g.top], i * 4);
         out.set([row, Math.min(row + g.rocks.length, MOST + 2), groups.length], (WIDE + i) * 4);
