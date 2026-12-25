@@ -6,14 +6,14 @@ wrecks. It is a Cloudflare Worker (`sandwake-fallen`) with one Durable Object fo
 
 ## What it keeps
 
-For each crash: place, direction, aircraft, leg and Toki name. At most 200 a day; when there are more, those go that lie
+For each crash: place, direction, aircraft and leg; not who it was. At most 200 a day; when there are more, those go that lie
 closest to others. Two hours after the day is over an alarm deletes everything.
 
 So that nobody fills the desert, an address can send six a day. The address itself is never kept: it is counted under a
 salted number from 0 to 65535, which tens of thousands of addresses share, and that goes with the rest of the day. Logs
 are switched off.
 
-It cannot check a name or whether a crash happened. It lets through letters, digits, space, `_`, `-` and `.`, at most 20.
+It cannot check whether a crash happened.
 
 ## Putting it up
 

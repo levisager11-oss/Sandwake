@@ -1,6 +1,6 @@
 // Two thumbs for somebody on foot, without a page: the left one walks with the stick that appears where it lands, the right one
 // looks round, and holds on to things by lying still.
-import { curve, REACH, type Finger } from "./stick";
+import { curve, follow, REACH, type Finger } from "./stick";
 
 /** Radians to a pixel, to the side and up. A thumb's way across its half of a phone is about a right angle. */
 const TURN = 0.0054, TILT = 0.0042;
@@ -21,12 +21,14 @@ export interface Stroll {
   up(id: number): void;
   tick(dt: number): void;
   clear(): void;
+  /** As in stick.ts. */
+  trails: boolean;
 }
 
 export function createStroll(): Stroll {
   let steer: Finger | null = null, hand: Finger | null = null, still = 0, moved = 0;
   const s: Stroll = {
-    x: 0, y: 0, run: false, turn: 0, tilt: 0,
+    x: 0, y: 0, run: false, turn: 0, tilt: 0, trails: false,
     get holds() { return hand !== null && still >= STILL; },
     get steer() { return steer; }, get hand() { return hand; },
     down(id, x, y, width) {
@@ -37,8 +39,8 @@ export function createStroll(): Stroll {
     move(id, x, y) {
       if (steer?.id === id) {
         steer.x = x; steer.y = y;
-        const dx = x - steer.x0, dy = y - steer.y0, d = Math.hypot(dx, dy), max = REACH * 1.15;
-        if (d > max) { steer.x0 = x - dx / d * max; steer.y0 = y - dy / d * max; }
+        if (s.trails) follow(steer);
+        const dx = x - steer.x0, dy = y - steer.y0, d = Math.hypot(dx, dy);
         const r = Math.min(1, d / REACH), k = d > 0 ? curve(r) / d : 0;
         s.x = dx * k; s.y = -dy * k; s.run = r >= RUNS;
       } else if (hand?.id === id) {

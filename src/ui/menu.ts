@@ -1,0 +1,114 @@
+// The menu: one engraved button in the upper left corner, on the title and in every flight. Time stands still while it is open.
+// It holds what one can set, how one flies with whatever one has in hand, and the way back to the title.
+import type { Settings } from "./settings";
+import { T } from "./texts";
+
+export interface Menu {
+  readonly isOpen: boolean;
+  open(): void; close(): void;
+  /** Whether there is a button at all (not in photo mode, not on the map). */
+  offer(on: boolean): void;
+  /** Where one is: a flight can be left, and leaving a journey is asked twice. */
+  where(place: "title" | "flight" | "journey"): void;
+  /** The level of quality that is drawn just now. */
+  level(now: number): void;
+  /** Once a picture, also while time stands still: the gamepad. */
+  frame(source: string): void;
+  onOpen: () => void; onClose: () => void; onTitle: () => void;
+}
+
+const el = (tag: string, cls: string, text = ""): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+
+export function createMenu(root: HTMLElement, s: Settings, on: { change(): void; quality(level: number): void }): Menu {
+  const button = el("button", "menu-button") as HTMLButtonElement, veil = el("div", "menu-veil"), box = el("div", "menu");
+  button.type = "button"; button.setAttribute("aria-label", T.menu); button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 10H26M6 16H26M6 22H26"/></svg>`;
+  veil.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", T.menu);
+  const act = (says: string, cls: string, then: () => void): HTMLButtonElement => { const b = el("button", "act " + cls, says) as HTMLButtonElement; b.type = "button"; b.addEventListener("click", then); return b; };
+  const go = act(T.close, "strong", () => menu.close()), away = act(T.endToTitle, "", () => {
+    // (A journey cannot be taken up again: that is asked once more.)
+    if (place === "journey" && !sure) { sure = true; away.textContent = T.endSure; away.classList.add("sure"); return; }
+    menu.close(); menu.onTitle();
+  });
+  const acts = el("div", "acts"), rows = el("div", "rows"), keys = el("dl", "keys");
+  acts.append(go, away);
+
+  // --- What one can set ---------------------------------------------------------------------------
+  const showing: (() => void)[] = [];
+  /** A row that goes on to the next choice with every touch. */
+  const row = (label: string, now: () => string, next: () => void): HTMLElement => {
+    const b = el("button", "set") as HTMLButtonElement, value = el("b", ""); b.type = "button"; b.append(el("span", "", label), value);
+    const show = (): void => { value.textContent = now(); }; showing.push(show); show();
+    b.addEventListener("click", () => { next(); show(); });
+    rows.append(b); return b;
+  };
+  const flag = (label: string, k: "sound" | "music" | "invert" | "calm" | "trails"): HTMLElement => row(label, () => s[k] ? T.on : T.off, () => { s[k] = !s[k]; on.change(); });
+  const FAR = [0.8, 1, 1.25, 1.5], nameOf = (l: number): string => [T.level0, T.level1, T.level2, T.level3][l];
+  let drawn = 1;
+  flag(T.sound, "sound"); flag(T.music, "music");
+  row(T.picture, () => s.quality < 0 ? T.auto + " · " + nameOf(drawn) : nameOf(s.quality), () => { s.quality = s.quality < 0 ? 3 : s.quality - 1; on.quality(s.quality); });
+  row(T.distance, () => Math.round(s.distance * 100) + " %", () => { s.distance = FAR.find((f) => f > s.distance + 0.01) ?? FAR[0]; on.change(); });
+  flag(T.invert, "invert"); flag(T.calm, "calm");
+  const trails = flag(T.trails, "trails"); // (only for thumbs on glass)
+
+  // --- How one flies -------------------------------------------------------------------------------
+  let told = "";
+  function tell(source: string): void {
+    const which = source === "pad" ? T.keysPad : source === "touch" ? T.keysTouch : T.keysKeys;
+    if (which === told) return;
+    told = which; trails.hidden = source !== "touch"; keys.replaceChildren(...which.split("|").flatMap((line) => { const [what, how] = line.split("="); return [el("dt", "", what), el("dd", "", how)]; }));
+  }
+
+  box.append(acts, rows, keys); veil.append(box); root.append(button, veil);
+  let isOpen = false, sure = false, place: "title" | "flight" | "journey" = "title", held = 0, since = 0;
+  button.addEventListener("click", () => { button.blur(); if (isOpen) menu.close(); else menu.open(); });
+  // A touch beside it closes it. (Not the one that has just opened it.)
+  veil.addEventListener("click", (e) => { if (e.target === veil) menu.close(); });
+  // What happens on it is no steering.
+  for (const type of ["pointerdown", "pointermove", "pointerup", "touchstart", "touchmove", "touchend", "wheel"]) veil.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
+
+  const all = (): HTMLButtonElement[] => [...box.querySelectorAll("button")].filter((b) => !b.hidden);
+  const step = (by: number): void => { const list = all(), at = list.indexOf(document.activeElement as HTMLButtonElement); list[at < 0 ? 0 : (at + by + list.length) % list.length].focus(); };
+  addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.code === "Escape" && !e.repeat && (isOpen || !button.hidden)) { e.preventDefault(); e.stopImmediatePropagation(); if (isOpen) menu.close(); else menu.open(); return; }
+    if (!isOpen) return;
+    e.stopImmediatePropagation(); // (nothing flies on)
+    if (e.code === "ArrowDown" || e.code === "ArrowRight" || e.code === "KeyS") { e.preventDefault(); step(1); } else if (e.code === "ArrowUp" || e.code === "ArrowLeft" || e.code === "KeyW") { e.preventDefault(); step(-1); }
+  }, { capture: true });
+
+  const menu: Menu = {
+    onOpen: () => {}, onClose: () => {}, onTitle: () => {},
+    get isOpen() { return isOpen; },
+    open() {
+      if (isOpen) return;
+      isOpen = true; sure = false; since = performance.now(); away.textContent = T.endToTitle; away.classList.remove("sure");
+      away.hidden = place === "title"; go.textContent = place === "title" ? T.done : T.close;
+      for (const show of showing) show();
+      veil.hidden = false; root.classList.add("menued"); button.setAttribute("aria-expanded", "true"); box.scrollTop = 0;
+      menu.onOpen();
+    },
+    close() {
+      if (!isOpen || performance.now() - since < 120) return;
+      isOpen = false; veil.hidden = true; root.classList.remove("menued"); button.setAttribute("aria-expanded", "false");
+      if (box.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+      menu.onClose();
+    },
+    offer(there) { if (button.hidden === there) button.hidden = !there; },
+    where(now) { place = now; },
+    level(now) { drawn = now; if (isOpen) for (const show of showing) show(); },
+    frame(source) {
+      if (isOpen) tell(source);
+      if (typeof navigator.getGamepads !== "function") return;
+      let now = 0;
+      // (Inside a frame that may not see gamepads the question itself is an error.)
+      try { for (const p of navigator.getGamepads()) if (p?.connected && p.mapping === "standard") now ||= p.buttons[9]?.pressed ? 9 : !isOpen ? 0 : p.buttons[12]?.pressed || p.buttons[14]?.pressed ? 12 : p.buttons[13]?.pressed || p.buttons[15]?.pressed ? 13 : p.buttons[0]?.pressed ? 1 : p.buttons[1]?.pressed ? 2 : 0; } catch { return; }
+      if (now && now !== held) {
+        if (now === 9) { if (isOpen) menu.close(); else if (!button.hidden) menu.open(); }
+        else if (now === 12) step(-1); else if (now === 13) step(1); else if (now === 2) menu.close();
+        else { const at = document.activeElement; if (at instanceof HTMLButtonElement && box.contains(at)) at.click(); else step(1); }
+      }
+      held = now;
+    },
+  };
+  return menu;
+}

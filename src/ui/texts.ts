@@ -50,6 +50,10 @@ const en = {
   dayLeft: "* tries left", dayLast: "Last try", dayDone: "Done for today, your best is *. Fly on for the joy of it", dayBest: "Your best today", dayNone: "The same desert for everybody, three tries",
   light6_4: "First light", light7_1: "Morning", light9_4: "Forenoon", light13_6: "Noon", light15_2: "Afternoon", light16_6: "Late light", light17_3: "Evening", light20_8: "Night", stormOn: "With a storm", stormOff: "Without a storm",
   ownCloth: "Its own cloth", newSail: "A new sail for the *",
+  trails: "Stick follows the thumb", menu: "Menu", sound: "Sound", music: "Music", picture: "Quality", on: "on", off: "off", done: "Done", endToTitle: "Back to the title", endSure: "End this flight? What you have counts",
+  keysTouch: "Steer=Left thumb|Beat=Hold the right thumb|Fold, dive=Pull it down|Glide=Let go|Walk=Left thumb, look with the right|Work with your hands=Hold where the ring appears",
+  keysKeys: "Steer=Mouse, arrow keys or WASD|Beat=Space or left button|Fold, dive=Shift or right button|Glide=Let go|View=V|Climb out, take hold=E|Let go of a dart=F|Map, photo=M, P in free flight|Menu=Esc",
+  keysPad: "Steer=Left stick|Beat=Right trigger or A|Fold, dive=Left trigger or B|Glide=Let go|View=Y|Climb out, take hold=Down on the cross|Let go of a dart=X or right shoulder|Menu=Start",
 };
 export type Texts = Record<keyof typeof en, string>;
 const de: Texts = {
@@ -103,6 +107,10 @@ const de: Texts = {
   dayLeft: "Noch * Versuche", dayLast: "Letzter Versuch", dayDone: "Für heute gezählt, dein Bestes: *. Flieg weiter, nur so", dayBest: "Dein Bestes heute", dayNone: "Für alle dieselbe Wüste, drei Versuche",
   light6_4: "Erstes Licht", light7_1: "Morgen", light9_4: "Vormittag", light13_6: "Mittag", light15_2: "Nachmittag", light16_6: "Spätes Licht", light17_3: "Abend", light20_8: "Nacht", stormOn: "Mit Sturm", stormOff: "Ohne Sturm",
   ownCloth: "Sein eigenes Tuch", newSail: "Ein neues Segel für den *",
+  trails: "Stick folgt dem Daumen", menu: "Menü", sound: "Ton", music: "Musik", picture: "Qualität", on: "an", off: "aus", done: "Fertig", endToTitle: "Zum Titel", endSure: "Flug beenden? Was du hast, zählt",
+  keysTouch: "Lenken=Linker Daumen|Schlagen=Rechten Daumen halten|Falten, stürzen=Runterziehen|Gleiten=Loslassen|Gehen=Linker Daumen, umsehen mit dem rechten|Anpacken=Halten, wo der Ring erscheint",
+  keysKeys: "Lenken=Maus, Pfeiltasten oder WASD|Schlagen=Leertaste oder linke Taste|Falten, stürzen=Umschalt oder rechte Taste|Gleiten=Loslassen|Sicht=V|Aussteigen, anpacken=E|Pfeil loslassen=F|Karte, Foto=M, P im freien Flug|Menü=Esc",
+  keysPad: "Lenken=Linker Stick|Schlagen=Rechter Trigger oder A|Falten, stürzen=Linker Trigger oder B|Gleiten=Loslassen|Sicht=Y|Aussteigen, anpacken=Steuerkreuz runter|Pfeil loslassen=X oder rechte Schulter|Menü=Start",
 };
 export const all = { en, de };
 export const lang: "en" | "de" = (globalThis.navigator?.language ?? "en").toLowerCase().startsWith("de") ? "de" : "en";

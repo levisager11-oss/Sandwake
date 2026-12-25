@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error (plain JavaScript, as it is uploaded)
-import worker, { clean, Day, house, siteOf, spread } from "../server/fallen/fallen.js";
+import worker, { Day, house, siteOf, spread } from "../server/fallen/fallen.js";
 
 const DAY = "2026-12-25", HOME = "https://sandwake.playtoki.app", at = (time: string): void => { vi.setSystemTime(new Date(time)); };
 const crash = { x: 1200.44, z: -5300, turn: 1, craft: "swift", leg: 3, name: "Mira" };
@@ -18,7 +18,7 @@ let kept: Map<string, Storage>;
 const env = { DAYS: { idFromName: (name: string) => name, get: (name: string) => ({ fetch: (url: string, init?: RequestInit) => { if (!kept.has(name)) kept.set(name, new Storage()); return new Day({ storage: kept.get(name) }).fetch(new Request(url, init)); } }) } };
 const ask = (path: string, init: RequestInit = {}, origin = HOME, ip = "203.0.113.7"): Promise<Response> => worker.fetch(new Request("https://fallen.example" + path, { ...init, headers: { origin, "cf-connecting-ip": ip } }), env);
 const send = (what: unknown, day = DAY, ip?: string, origin?: string): Promise<Response> => ask("/day/" + day, { method: "POST", body: typeof what === "string" ? what : JSON.stringify(what) }, origin, ip);
-const list = async (day = DAY): Promise<{ x: number; z: number; name: string }[]> => (await ask("/day/" + day)).json();
+const list = async (day = DAY): Promise<{ x: number; z: number }[]> => (await ask("/day/" + day)).json();
 
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); kept = new Map(); at(DAY + "T12:00:00Z"); });
 afterEach(() => { vi.useRealTimers(); });
@@ -26,7 +26,7 @@ afterEach(() => { vi.useRealTimers(); });
 describe("the server of the crash sites", () => {
   it("takes a crash and tells everybody of it, and nothing more than was asked for", async () => {
     expect((await send({ ...crash, mail: "x@y.z", more: 1 })).status).toBe(204);
-    expect(await list()).toEqual([{ x: 1200.4, z: -5300, turn: 1, craft: "swift", leg: 3, name: "Mira" }]);
+    expect(await list()).toEqual([{ x: 1200.4, z: -5300, turn: 1, craft: "swift", leg: 3 }]); // (who it was is not kept, even if somebody says so)
     const r = await ask("/day/" + DAY); expect(r.headers.get("cache-control")).toBe("public, max-age=60"); expect(r.headers.get("content-type")).toBe("application/json");
     // In all that is stored there is no address, in no form in which one could read it.
     const all = JSON.stringify([...kept.get(DAY)!.all]); expect(all).not.toContain("203.0.113"); expect(all).not.toContain("x@y.z");
@@ -61,7 +61,7 @@ describe("the server of the crash sites", () => {
     const bad = ["", "nonsense", "null", "[]", '{"x":1e999}', { ...crash, x: 2e6 }, { ...crash, z: "5" }, { ...crash, turn: null }, { ...crash, craft: "ufo" }, { ...crash, leg: 41 }, { ...crash, leg: 1.5 }, { ...crash, name: "a".repeat(2000) }];
     for (const [k, b] of bad.entries()) expect((await send(b, DAY, "10.0.0." + k)).status, JSON.stringify(b).slice(0, 60)).toBe(400);
     expect(kept.size).toBe(0);
-    expect(siteOf({ ...crash, turn: 7 }).turn).toBeCloseTo(7 - 2 * Math.PI, 2); expect(siteOf({ ...crash, name: undefined }).name).toBe("");
+    expect(siteOf({ ...crash, turn: 7 }).turn).toBeCloseTo(7 - 2 * Math.PI, 2);
   });
 
   it("answers the game wherever Toki shows it, and nobody else's page", async () => {
@@ -80,9 +80,5 @@ describe("the server of the crash sites", () => {
     const least = (all: { x: number; z: number }[]): number => Math.min(...all.map((a) => Math.min(...all.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z)))));
     expect(least(left)).toBeGreaterThan(least(heap) * 3);
     expect(spread([{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 9, z: 0 }], 2)).toEqual([{ x: 0, z: 0 }, { x: 9, z: 0 }]);
-  });
-
-  it("letters of every script, and nothing one could not read", () => {
-    for (const [from, to] of [["Mira", "Mira"], ["  dune   rider ", "dune rider"], ["a_b-c.d 9", "a_b-c.d 9"], ["Çağrı Ünsal", "Çağrı Ünsal"], ["Мария", "Мария"], ["砂の鳥", "砂の鳥"], ["हिन्दी", "हिन्दी"], ["<b>x</b>", "bxb"], ["Max\u202e🔥", "Max"], ["...", ""], ["\u3164\u3164", ""], ["", ""], ["x".repeat(21), ""], ["x".repeat(20), "x".repeat(20)], ["e\u0301\u0302\u0303\u0304\u0305", "é\u0302\u0303"], [7, ""]] as const) expect(clean(from), String(from)).toBe(to);
   });
 });

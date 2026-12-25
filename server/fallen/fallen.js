@@ -1,10 +1,10 @@
 // Where others came down today: the crash sites of Sandwake's daily run.
 // Runs as a Cloudflare Worker with one Durable Object for each day (UTC), see README.md beside this.
 //
-//   GET  /day/2026-12-25   [{x, z, turn, craft, leg, name}, ...]: at most MOST, spread out over the desert
-//   POST /day/2026-12-25   {x, z, turn, craft, leg, name}: only while it is that day; answers 204
+//   GET  /day/2026-12-25   [{x, z, turn, craft, leg}, ...]: at most MOST, spread out over the desert
+//   POST /day/2026-12-25   {x, z, turn, craft, leg}: only while it is that day; answers 204
 //
-// These six things are kept and nothing else; and how often something has come from an address, not under the address
+// These five things are kept (who it was is neither asked nor kept) and nothing else; and how often something has come from an address, not under the address
 // but under a salted number so short that some 65,000 of them share each. Two hours after the day is over all of it is deleted.
 
 const MOST = 200, PER_ADDRESS = 6;
@@ -23,20 +23,12 @@ function began(day) {
   return at === at && new Date(at).toISOString().slice(0, 10) === day ? at : NaN;
 }
 
-/** Letters of any script, digits, space, _ - and . are left of a name; nothing if that is not 1 to 20 long. (The game does the same with what it gets, see src/net/fallen.ts.) */
-export function clean(name) {
-  if (typeof name !== 'string') return '';
-  // (Some letters cannot be seen; and more than two marks on one letter are no name but a tower.)
-  const s = name.normalize('NFC').replace(/[^\p{L}\p{M}\p{Nd} _.-]|[\u115f\u1160\u3164\uffa0]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').replace(/ +/g, ' ').trim();
-  return [...s].length <= 20 && /[\p{L}\p{Nd}]/u.test(s) ? s : '';
-}
-
 /** A crash site as it is kept, or null if something about it cannot be. */
 export function siteOf(told) {
-  const { x, z, turn, craft, leg, name } = told ?? {};
+  const { x, z, turn, craft, leg } = told ?? {};
   if (![x, z, turn, leg].every(Number.isFinite) || Math.abs(x) > WORLD || Math.abs(z) > WORLD) return null;
   if (!CRAFTS.includes(craft) || !Number.isInteger(leg) || leg < 1 || leg > LEGS) return null;
-  return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, turn: Math.round(Math.atan2(Math.sin(turn), Math.cos(turn)) * 100) / 100, craft, leg, name: clean(name) };
+  return { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, turn: Math.round(Math.atan2(Math.sin(turn), Math.cos(turn)) * 100) / 100, craft, leg };
 }
 
 /** Leaves at most `most`: those go first that lie closest to others. */
