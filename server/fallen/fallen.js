@@ -9,7 +9,7 @@
 
 const MOST = 200, PER_ADDRESS = 6;
 /** The world ends nowhere, but nobody flies farther than this from its middle in a day (m). */
-const WORLD = 1_000_000, LEGS = 40, CRAFTS = ['heron', 'swift', 'lammer', 'shrike'];
+const WORLD = 250_000, LEGS = 40, CRAFTS = ['heron', 'swift', 'lammer', 'shrike'];
 /** No clock is quite right: so long before and after midnight a day is taken as well. And so long after it, it is forgotten (ms). */
 const SLACK = 5 * 60_000, DAY = 24 * 3_600_000, FORGET = 2 * 3_600_000;
 /** Longer than any message of the game (bytes). */
@@ -120,11 +120,11 @@ export class Day {
   async alarm() { await this.storage.deleteAll(); }
 }
 
-/** What one house has: an address of the old kind, or the first half of one of the new kind. */
+/** What one house has: an address of the old kind, or the first three parts of one of the new kind (many houses have all below that to themselves). */
 export function house(address) {
   if (!address.includes(':')) return address;
   const [head, tail] = address.split('::').map((s) => s ? s.split(':') : []);
-  return (tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head).slice(0, 4).join(':');
+  return (tail ? [...head, ...Array(Math.max(0, 8 - head.length - tail.length)).fill('0'), ...tail] : head).slice(0, 3).join(':');
 }
 /** 0 to 65535 for a text. */
 async function number(text) {

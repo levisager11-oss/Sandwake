@@ -48,10 +48,10 @@ describe("the server of the crash sites", () => {
   });
 
   it("six from one house, however it is written, and as many again from the next one", async () => {
-    for (let k = 0; k < 6; k++) expect((await send({ ...crash, x: k * 900 }, DAY, `2001:db8:1:2:${k}::9`)).status).toBe(204);
-    expect((await send(crash, DAY, "2001:db8:1:2::77")).status).toBe(429);
-    expect((await send(crash, DAY, "2001:db8:1:3::9")).status).toBe(204); expect(await list()).toHaveLength(7);
-    expect(house("203.0.113.7")).toBe("203.0.113.7"); expect(house("2001:db8::1")).toBe("2001:db8:0:0"); expect(house("::1")).toBe("0:0:0:0"); expect(house("1:2:3:4:5:6:7:8")).toBe("1:2:3:4");
+    for (let k = 0; k < 6; k++) expect((await send({ ...crash, x: k * 900 }, DAY, `2001:db8:1:${k}::9`)).status).toBe(204);
+    expect((await send(crash, DAY, "2001:db8:1:99::77")).status).toBe(429);
+    expect((await send(crash, DAY, "2001:db8:2:3::9")).status).toBe(204); expect(await list()).toHaveLength(7);
+    expect(house("203.0.113.7")).toBe("203.0.113.7"); expect(house("2001:db8::1")).toBe("2001:db8:0"); expect(house("::1")).toBe("0:0:0"); expect(house("1:2:3:4:5:6:7:8")).toBe("1:2:3");
     // What it refuses for another reason does not count.
     for (let k = 0; k < 9; k++) await send({ ...crash, leg: 0 }, DAY, "198.51.100.1");
     expect((await send(crash, DAY, "198.51.100.1")).status).toBe(204);

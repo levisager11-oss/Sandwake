@@ -115,6 +115,8 @@ export function createInput(el: HTMLElement): Input {
   addEventListener("keydown", (e) => {
     if (!OURS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.target instanceof HTMLInputElement) return;
+    // (Enter and the space bar press a button that has been chosen with the keys.)
+    if ((e.code === "Enter" || e.code === "Space") && e.target instanceof HTMLButtonElement && e.target.offsetParent) return;
     e.preventDefault();
     if (e.repeat) return;
     // (It does not take the stick from a mouse.)

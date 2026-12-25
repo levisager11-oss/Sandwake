@@ -8,7 +8,7 @@ const SERVER = import.meta.env.MODE === "release" ? "https://sandwake-fallen.lev
 /** One waits no longer than this for it (ms). */
 const PATIENCE = 4000;
 /** The same limits as the server's. */
-const MOST = 200, WORLD = 1_000_000, LEGS = 40, LONG = 20;
+const MOST = 200, WORLD = 250_000, LEGS = 40, LONG = 20;
 
 export interface Fallen {
   x: number; z: number;

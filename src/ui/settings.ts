@@ -41,7 +41,7 @@ export function load(text: string | null = read()): Settings {
   const s = fresh();
   try {
     const o = JSON.parse(text ?? "{}") as Partial<Settings>;
-    for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0, 2, s.tuning[k]);
+    for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0.25, 2, s.tuning[k]); // (nothing flies without weight or power)
     s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.quality = Math.round(num(o.quality, -1, 3, -1)); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
     if (CRAFTS.includes(o.craft as Craft)) s.craft = o.craft!;
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0));

@@ -96,7 +96,10 @@ export function createFormation(o: { hangar: Hangar; now(): Flown; view(): numbe
       o.take({ kind: next, body, f, last, pose: again?.pose ?? newPose(), hands: now.hands });
     },
     pull(dx) { pulled = dx; },
-    reset() { pulled = growth = 0; off.set(0, 0, 0); drift.set(0, 0, 0); size = VIEW[o.now().kind].title; },
+    reset() {
+      // (Whoever is just leaving does so somewhere else by now.)
+      for (const l of leaving) if (l.body !== o.now().body) l.body.group.visible = false;
+      leaving = []; pulled = growth = 0; off.set(0, 0, 0); drift.set(0, 0, 0); size = VIEW[o.now().kind].title; },
     glide(dt, view, tall) {
       // Softly less, the farther the finger goes.
       const metre = 2 * 19 * size * Math.tan(25 * Math.PI / 180) / Math.max(1, tall), far = 14 * size, d = far * Math.tanh(-pulled * metre / far);

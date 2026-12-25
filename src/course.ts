@@ -8,7 +8,7 @@ import { note, noteShaken } from "./run/deeds";
 import { choices, crateWorth, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rarePart, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
-import { gnaw, lose, newRun, runStep, standStep, type Run } from "./run/run";
+import { gnaw, lose, newRun, runStep, standStep, type Run, passBy } from "./run/run";
 import { follow, mend, newWounds, type Wounds } from "./run/wounds";
 import type { Day } from "./run/day";
 import type { HavenUi } from "./ui/haven";
@@ -63,7 +63,10 @@ export interface Course {
   /** Havens reached on this journey. */
   readonly legs: number;
   /** Another kind of flight, that nothing ends and nothing counts of: a lesson, or free flight. `to`: the haven it is about, if there is one. */
-  outing(next: Run, to: Haven | null): void;
+  /** `roams`: there is no goal, and the havens nearest by are there, whichever these are (see `roam`). */
+  outing(next: Run, to: Haven | null, roams?: boolean): void;
+  /** Every picture of a free flight: looks which havens are near. */
+  roam(dt: number): void;
   step(hands: Controls, dt: number): void;
   /** A step while the pilot is on foot at `at`. `caught`: how long the storm has had hold of one (s); gives back how long it is now. */
   stand(at: { x: number; y: number; z: number; pace?: number }, caught: number, sheltered: boolean, dt: number): number;
@@ -99,6 +102,9 @@ export interface Course {
   reborn(): void;
 }
 
+/** From how far the havens of a free flight are there (m): long before one can see them (render/havens, SEEN). */
+const ROAMS = 13500;
+
 export function createCourse(o: {
   flight(): Flight; settings: Settings; legUi: LegUi; havenUi: HavenUi;
   /** The aircraft as it is built, before a journey changes it. */
@@ -127,6 +133,7 @@ export function createCourse(o: {
   let facing: number | null = null; // where it turns to on its feet before it takes off
   let won = 0; // the lead with which it landed
   let known: Run | null = null, looking: Run | null = null, toLook: Haven[] | null = null, counting: Generator<undefined, number> | null = null; // the leg whose havens beyond are worked out
+  let roams = false, roamed = 0; // a free flight; seconds until it looks again which havens are near
   let daily: Day | null = null, luck: () => number = Math.random;
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
   let wounds = newWounds(1), spares = 1, moor: Moor | null = null;
@@ -142,7 +149,7 @@ export function createCourse(o: {
   const still = (old: Rock, goal: Rock | null): Rock | null => old !== goal && Math.hypot(old.x - o.flight().x, old.z - o.flight().z) < 9000 ? old : null;
   /** A whole new journey from where the aircraft is. */
   function anew(): void {
-    o.onJourney?.();
+    o.onJourney?.(); roams = false;
     const f = o.flight(), old = run.goal, goal = keep(f, 1);
     total = 0; journey = newJourney(daily?.seed ?? Math.floor(Math.random() * 1e6)); journey.cargo = way ? way.cargo : null; 
     // (On the day everybody's ropes tear at the same moments.)
@@ -184,8 +191,8 @@ export function createCourse(o: {
     left = way?.to ?? null; way = w; journey.cargo = w.cargo;
     f.spec = fitted(o.craft(), journey);
     facing = launch(f.x, f.y, f.z, a); spares = Math.max(1, spares);
-    o.onOut();
     setOut(newRun(f, a, journey.legs + 1, gap(journey.legs, won), from, hull, w.to.table, { tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs), haste: haste(journey.legs) }));
+    o.onOut();
   }
 
   return {
@@ -216,11 +223,25 @@ export function createCourse(o: {
     },
     get legs() { return journey.legs; },
     begin(day = null) { daily = day; anew(); },
-    outing(next, to) {
+    outing(next, to, free = false) {
+      roams = free; roamed = 0;
       const f = o.flight();
-      daily = null; left = null; way = to && wayTo(to, f.x, f.z); journey = newJourney(1); f.spec = fitted(o.craft(), journey);
+      daily = null; left = null; way = to && (free ? wayTo(to, to.x, to.z) : wayTo(to, f.x, f.z)); journey = newJourney(1); // (nobody asks how much rock lies on a way without a goal) f.spec = fitted(o.craft(), journey);
       wounds = newWounds(1); spares = 3;
       setOut(next); raid = null; begun = true;
+    },
+    roam(dt) {
+      if (!roams || (roamed -= dt) > 0) return;
+      const { x, z } = o.flight();
+      // (A little in every picture until all are known; then twice in a second is enough.)
+      if (!lookAhead(x, z, ROAMS, 0.6)) return;
+      roamed = 0.5;
+      const [first0, second] = havensNear(x, z, ROAMS), far = (h: Haven | undefined): number => h ? Math.hypot(h.x - x, h.z - z) : 1e9;
+      // (Right between two they do not take turns.)
+      const near = way && second === way.to && far(second) - far(first0) < 400 ? second : first0, other = near === first0 ? second : first0;
+      if (!near || near === way?.to && (other ?? null) === left) return;
+      if (near !== way?.to) way = wayTo(near, near.x, near.z);
+      left = other ?? null; passBy(run, near.table, left?.table ?? null, o.flight()); tables = left ? [near.table, left.table] : [near.table];
     },
     step(hands, dt) {
       if (facing !== null) {
@@ -309,7 +330,7 @@ export function createCourse(o: {
       } else if (havenUi.open) havenUi.steer(0);
     },
     prepare(ms) {
-      if (known === run) return;
+      if (known === run || roams) return;
       const x = run.goal.x, z = run.goal.z;
       if (looking !== run) { looking = run; toLook = null; counting = null; }
       if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, 19000); return; }

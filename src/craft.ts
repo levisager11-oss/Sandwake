@@ -52,7 +52,10 @@ export function createHangar(scene: Scene, renderer: WebGLRenderer, level: numbe
     if (sail !== worn(kind)) hangar.rig(kind); // (another one was chosen while it was being built)
     return m;
   };
+  /** Those whose sail had to wait because another one's was wanted at once. */
+  const owing = new Set<Craft>();
   const stop = (): void => { coming?.work.cancel(); coming = null; };
+  const next = (): void => { for (const k of owing) { owing.delete(k); hangar.rig(k); return; } };
   const hangar: Hangar = {
     get: (kind) => here.get(kind) ?? null, get busy() { return coming !== null; },
     build(kind) { if (coming?.kind === kind) stop(); const from = performance.now(), sail = worn(kind), m = here.get(kind) ?? place(kind, createCraft(kind, { level, sail }), sail); hangar.took[kind] = Math.round(performance.now() - from); return m; },
@@ -66,15 +69,17 @@ export function createHangar(scene: Scene, renderer: WebGLRenderer, level: numbe
     },
     rig(kind) {
       const m = here.get(kind), sail = worn(kind);
+      owing.delete(kind);
       if (!m) return;
+      if (painting && painting.kind !== kind) owing.add(painting.kind);
       lay();
-      if (wears.get(kind) === sail) return;
+      if (wears.get(kind) === sail) { next(); return; }
       const work = changeSail(m, sail), mine = painting = { kind, work };
-      void work.ready.then((done) => { if (done) wears.set(kind, sail); if (painting === mine) painting = null; });
+      void work.ready.then((done) => { if (done) wears.set(kind, sail); if (painting === mine) { painting = null; next(); } });
     },
     keep(...models) {
       stop();
-      for (const [kind, m] of here) if (!models.includes(m)) { lay(kind); here.delete(kind); scene.remove(m.group); m.dispose(); }
+      for (const [kind, m] of here) if (!models.includes(m)) { lay(kind); owing.delete(kind); here.delete(kind); scene.remove(m.group); m.dispose(); }
     },
     setLevel(l) { level = l; for (const m of here.values()) m.setLevel(l); },
   };

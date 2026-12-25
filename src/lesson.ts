@@ -36,6 +36,8 @@ export interface Teaching {
   readonly got: number | null;
   /** Gets the teacher's aircraft ready, a little in each picture. */
   prepare(): void;
+  /** The school is over: the teacher's aircraft is given back. */
+  release(): void;
   readonly model: Craft | null;
 }
 
@@ -44,11 +46,15 @@ export function createTeaching(o: { scene: Scene; over: Object3D; light: Light; 
   // It draws a thin thread behind it: against rock and dunes one would lose it out of sight.
   const thread = createTrails(o.light, 1.7); o.over.add(thread.mesh); thread.mesh.visible = false;
   let now: School | null = null, model: Craft | null = null, coming = false, seen: Flight | null = null, pose: Pose = newPose();
+  let wanted = false;
   const prepare = (): void => {
+    wanted = true;
     if (model || coming) return;
     coming = true;
     void bringCraft("heron", o.renderer, { level: o.level() as 0 }).ready.then((m) => {
+      coming = false;
       if (!m) return;
+      if (!wanted) { m.dispose(); return; }
       model = m; m.group.rotation.order = "YXZ"; m.group.visible = false; m.setLevel(o.level() as 0); o.scene.add(m.group);
       // Long mended, every place of it.
       m.sores.forEach((_, k) => m.harm(k, 0));
@@ -56,6 +62,7 @@ export function createTeaching(o: { scene: Scene; over: Object3D; light: Light; 
   };
   return {
     get now() { return now; }, get model() { return model; }, prepare,
+    release() { wanted = false; if (!model) return; o.scene.remove(model.group); model.dispose(); model = null; },
     begin(id, ground, t) { prepare(); thread.clear(); now = newSchool(id, ground, t); seen = { ...now.t }; pose = newPose(); },
     end() { now = null; thread.mesh.visible = false; if (model) model.group.visible = false; },
     fetch(f) { if (now) { rejoin(now, f); thread.clear(); } },

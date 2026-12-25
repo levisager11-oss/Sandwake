@@ -198,3 +198,6 @@ changed with a word.
   - *Photo mode:* the camera stays within 150 m of the aircraft and out of sand and rock. The picture is drawn once at up to 3.3 million pixels on phones and 8.3 on computers, under
     the flash. It goes to the share sheet, or is saved, or is shown large where a frame forbids both. Gamepads can use neither.
   - *Music has its own way out:* it is heard on the title, on the map and in photo mode, where the desert is quiet.
+  - *Before 1.0* somebody with fresh eyes went through all of step 6 and found 19 mistakes, and the owner one more (a storm on the horizon of a flight without one). Worth keeping in mind:
+    whoever asks to fly while another place is still loading is started once it is there (`underway`, `wish` in app.ts); a free flight always has the two nearest havens in it (`course.roam`),
+    which change only far beyond where one sees them; what one has taken on the day lies there again for the next try; feats are never earned in the school; the released game knows no tuning.

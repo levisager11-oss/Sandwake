@@ -51,6 +51,8 @@ export interface Run {
   thin: number; calm: number;
   /** Nothing ends it and nothing counts: the flying school and free flight. And whether there is a storm at all. */
   free: boolean; storms: boolean;
+  /** The tables that stand in this world: the goal's, and the one before. */
+  tables: Rock[];
   /** Harm taken in the last step, for what is on board. */
   harm: number;
   /** What broke it in the end was a raider's dart, not the storm. */
@@ -90,7 +92,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false,
+    tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false,
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
@@ -115,11 +117,17 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
 }
 
 /** A flight without an end: nothing is counted, and a storm only plays along. */
-export function freeRun(f: Flight, storm: boolean): Run {
-  const run = newRun(f, f.heading, 1, 1300);
+export function freeRun(f: Flight, storm: boolean, to: Rock | null = null): Run {
+  const run = newRun(f, f.heading, 1, 1300, null, 1, to);
   run.free = true; run.storms = storm;
   Object.assign(run.storm, { heading: f.heading, x: f.x - Math.sin(f.heading) * 1300, z: f.z + Math.cos(f.heading) * 1300 });
   return run;
+}
+
+/** A free flight has no goal: these two are simply the havens nearest by. Their tables stand from now on, and no others. */
+export function passBy(run: Run, to: Rock, from: Rock | null, f: Flight): void {
+  run.goal = to; run.from = from; run.tables.splice(0, run.tables.length, ...(from ? [from, to] : [to]));
+  run.left = run.whole = run.least = Math.hypot(to.x - f.x, to.z - f.z);
 }
 
 /** Tops one can stand on: the tables, and the flat heads of the great cliffs. */

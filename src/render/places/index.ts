@@ -36,6 +36,8 @@ export interface PlacesModel {
   update(x: number, z: number, y: number, origin: { x: number; z: number }, t: number, dt: number): void;
   /** It is gone from where it lay. */
   take(find: Find): void;
+  /** Everything that was taken lies where it lay. */
+  renew(): void;
   /** One of them on its own, as large as life, round its middle: for the hands. (In the dark, tell it: see `lightOf`.) */
   createFind(kind: FindKind): { group: Object3D };
   setLevel(level: number): void;
@@ -230,6 +232,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       taken.add(name);
       for (const s of slots) { const k = s.finds.findIndex((f) => nameOf(f.find) === name); if (k < 0) continue; drop(s.finds[k].mesh, s.place); s.finds.splice(k, 1); s.caster?.more.splice(k, 1); past.again(); }
     },
+    renew() { if (!taken.size) return; taken.clear(); for (const s of slots) if (s.place) clear(s); beat = 0; },
     createFind: (kind) => ({ group: lightOf(models.mesh(kind)) }),
     setLevel(l) { level = Math.max(0, Math.min(3, l)); stuff.level.value = level; },
     async warm(x, z) {

@@ -49,7 +49,8 @@
 .choices .cloth i { width: 24px; height: 24px; border-radius: 50%; border: 1.6px solid var(--mark); box-sizing: border-box; transition: transform .25s, box-shadow .25s; } .choices .cloth.here i { transform: scale(1.18); box-shadow: 0 0 0 3px var(--press), 0 0 0 4.4px var(--mark); } .choices .cloth.locked i { background: none !important; border-style: dashed; opacity: .75; }
 .first { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: clamp(0px, 4vh, 40px); } .first[hidden] { display: none; }
 #ui .first .go { font-size: clamp(20px, 5vh, 30px); min-width: min(11.5em, 84vw); }
-.title.asks .ways, .title.asks .choices, .title.asks .pick, .title.asks .beside, .title.asks .how { display: none; }
+.title.asks .ways, .title.asks .choices, .title.asks .pick, #ui .title.asks .beside, .title.asks .how { display: none; }
+#ui .first .go:focus { outline: 2px solid var(--mark); outline-offset: 3px; }
 .dots.one { visibility: hidden; }
 /* Under the one line of a lesson: how much of it is done. */
 .got { position: absolute; left: 50%; bottom: calc(52px + env(safe-area-inset-bottom)); width: min(220px, 40vw); height: 2px; background: var(--mark); transform-origin: 50% 0; transform: translateX(-50%) scaleX(0); opacity: 0; transition: opacity .4s, transform .25s linear; will-change: transform; } .got.on { opacity: .85; }
