@@ -423,7 +423,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     let share = 0;
     onBuilt = () => report(share += (0.35 - share) * 0.05);
     await buildAll();
-    await sand.covers.near(camera.position.x + origin.x, camera.position.z + origin.z);
+    // (A phone finishes a shader only with the first picture that needs it, and holds that one up for a quarter of a second: so there all lands are built now.)
+    await sand.covers.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }

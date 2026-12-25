@@ -27,10 +27,16 @@ uniform int uInner;
 in vec3 aBlock;
 
 // A point of the net. The two points on both sides of a crest move onto it, so that it is a clean
-// line whichever way it runs, and not a row of teeth.
+// line whichever way it runs, and not a row of teeth. The same at the rim and the foot of a wall: or it would have
+// another shape in each ring, and move while one comes nearer.
 vec3 place(int ring, ivec2 cell, vec2 at, float wide, out vec2 lay) {
   ivec3 k = ivec3((cell * FINE) & (POINTS - 1), ring);
   vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
+  if (shape.w < 0.0) {
+    float c = -shape.w - 1.0, far = floor(c * 0.5), go = (far / 511.5 - 1.0) * wide;
+    lay = vec2(0.0);
+    return vec3(at.x, shape.x + shape.y + shape.z, at.y) + (c > 2.0 * far ? vec3(0, 0, go) : vec3(go, 0, 0));
+  }
   // Two small numbers in one: what lies there, and how far up on its dune.
   lay.y = floor(shape.w / 32.0);
   lay = vec2((shape.w - 32.0 * lay.y) / 15.0 - 1.0, lay.y / 31.0);

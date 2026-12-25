@@ -1,6 +1,6 @@
 // The coast as something one flies along: the wind from the sea that rises at the cliffs, and the cliffs and stacks as rock that stops
 // an aircraft. It follows from the same numbers from which the ground is made (lands.ts).
-import { browAt, depthOf, FALL, landAt, ledges, SEA, seaward, stackFar, stackIn, STACKS } from "./lands";
+import { backAt, browAt, depthOf, FALL, landAt, SEA, seaward, stackFar, stackIn, STACKS, UNDERCLIFF } from "./lands";
 import type { Near } from "./rocks";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -47,9 +47,6 @@ export function ridingAt(x: number, y: number, z: number): number {
   return smooth(105, 28, Math.abs(out - 10)) * smooth(top - 115, top - 45, y) * (1 - smooth(top + 45, top + 90, y));
 }
 
-const STEPS = 128, BACK = new Float32Array(STEPS + 1);
-for (let i = 0, u = 0; i <= STEPS; i++) { while (u < 1 && ledges(u) < i / STEPS) u += 0.002; BACK[i] = Math.min(1, u); }
-const backAt = (h: number): number => { const v = clamp(h, 0, 1) * STEPS, i = Math.min(STEPS - 1, Math.floor(v)); return BACK[i] + (BACK[i + 1] - BACK[i]) * (v - i); };
 /** The nearest wall towards the sea, or of a stack: metres to it and the way out of it. False where there is none at this height. */
 export function shoreNear(x: number, y: number, z: number, out: Near): boolean {
   const l = landAt(x, z);
@@ -57,14 +54,14 @@ export function shoreNear(x: number, y: number, z: number, out: Near): boolean {
   let found = false;
   const top = browAt(x, z);
   if (y < top - 1) {
-    const e = edgeAt(x, z, 4), d = e.out - (1 - backAt(y / top)) * FALL;
+    const e = edgeAt(x, z, 4), d = e.out - backAt(1 - y / top, UNDERCLIFF) * FALL;
     // (`outAt` runs a little faster or slower than metres.)
     if (d < 400) { found = true; out.d = d * 0.97; out.nx = e.nx * 0.985; out.nz = e.nz * 0.985; out.ny = 0.17; out.rock = null; }
   }
   if (edge.out > 1500 || !found) {
     const s = stackIn(Math.floor(x / STACKS), Math.floor(z / STACKS));
     if (s && y < s.top - 1) {
-      const d = stackFar(s, x, z) - (1 - backAt(y / s.top)) * FALL;
+      const d = stackFar(s, x, z) - backAt(1 - y / s.top, UNDERCLIFF) * FALL;
       if (d < 400 && (!found || d < out.d)) { const r = Math.hypot(x - s.x, z - s.z) || 1; found = true; out.d = d; out.nx = (x - s.x) / r * 0.985; out.nz = (z - s.z) / r * 0.985; out.ny = 0.17; out.rock = null; }
     }
   }

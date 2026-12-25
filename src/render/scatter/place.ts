@@ -3,7 +3,7 @@
 // swept, shrubs where a dune shelters them and at the edge of the clay, dead trees on the clay itself.
 // Nothing on slip faces, nothing in rocks.
 import { groundAt, height, WIND, type Lie } from "../../world/dunes";
-import { atHome, BED, cutAt, landAt, riverRuns } from "../../world/lands";
+import { atHome, BED, cutAt, depthOf, landAt, riverRuns, seaward } from "../../world/lands";
 import { noise, rand2 } from "../../world/noise";
 import { CELL as ISLANDS, islandIn } from "../../world/rocks";
 
@@ -11,7 +11,7 @@ import { CELL as ISLANDS, islandIn } from "../../world/rocks";
 export const PATCH = 128;
 /** The most of each kind in one square, and how many numbers describe one thing:
  * place (x, y, z), size, turn (radians), dice (0 to 1), slope of the ground (x, z). */
-export const MOST = { stones: 44, shrubs: 30, trees: 9 } as const, STRIDE = 8;
+export const MOST = { stones: 44, shrubs: 64, trees: 9 } as const, STRIDE = 8;
 export type Kind = keyof typeof MOST;
 export const KINDS: readonly Kind[] = ["stones", "shrubs", "trees"];
 
@@ -54,25 +54,33 @@ export function fillPatch(p: Patch, i: number, j: number): void {
     return true;
   };
   for (const k of KINDS) p.count[k] = 0;
-  if (!atHome((i + 0.5) * PATCH, (j + 0.5) * PATCH, PATCH)) {
-    // In the other lands nothing of this grows, except along the river at the bottom of the canyon.
-    const mx = (i + 0.5) * PATCH, mz = (j + 0.5) * PATCH, { land, share } = landAt(mx, mz), c = land === "canyon" && share >= 1 ? cutAt(mx, mz, 0) : null;
-    if (c && c.off < c.wide + PATCH) for (let n = 0; n < 60; n++) {
-      const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, d = cutAt(x, z, 0), bank = d.off / d.wide, tall = roll(), kind = roll();
-      if (bank < BED + 0.10 || bank > BED + 0.10 + 0.42 * roll() || !riverRuns(x, z)) continue;
-      if (kind < 0.24) put("trees", x, z, 4.2 + 3.6 * tall, 0); else if (kind < 0.85) put("shrubs", x, z, 0.8 + 1.1 * tall, 0); else put("stones", x, z, 0.5 + 1.2 * tall * tall, 0);
-    }
-    if (p.low > p.high) p.low = p.high = 0;
-    return;
-  }
-
-  // Everything comes in groups round a middle, long in the wind's direction, thinning out to the rim.
   const group = (x: number, z: number, many: number, wide: number, one: (x: number, z: number, out: number) => void): void => {
     for (let n = 0; n < many; n++) {
       const out = roll() ** 0.8, a = roll() * TAU, u = Math.cos(a) * out * wide * 1.7, v = Math.sin(a) * out * wide;
       one(x + u * WIND.x - v * WIND.z, z + u * WIND.z + v * WIND.x, out);
     }
   };
+  if (!atHome((i + 0.5) * PATCH, (j + 0.5) * PATCH, PATCH)) {
+    // In the other lands something of this grows along the river at the bottom of the canyon, on its plateau, and on the downs of the coast.
+    const mx = (i + 0.5) * PATCH, mz = (j + 0.5) * PATCH, { land, share } = landAt(mx, mz), c = land === "canyon" && share >= 1 ? cutAt(mx, mz, 0) : null;
+    if (c && c.off < c.wide + PATCH) for (let n = 0; n < 60; n++) {
+      const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, d = cutAt(x, z, 0), bank = d.off / d.wide, tall = roll(), kind = roll();
+      if (bank < BED + 0.10 || bank > BED + 0.10 + 0.42 * roll() || !riverRuns(x, z)) continue;
+      if (kind < 0.24) put("trees", x, z, 4.2 + 3.6 * tall, 0); else if (kind < 0.85) put("shrubs", x, z, 0.8 + 1.1 * tall, 0); else put("stones", x, z, 0.5 + 1.2 * tall * tall, 0);
+    }
+    const downs = land === "coast" && share >= 1 && seaward(mx, mz, depthOf("coast", mx, mz)) < PATCH, plateau = land === "canyon" && share >= 1 && height(mx, mz) > 150;
+    if (downs || plateau) for (let n = 0; n < 11; n++) {
+      // A few together, more where the ground dips: thick here, hardly any there.
+      const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, rich = noise(x / 190, z / 190, 463) + 0.6 * noise(x / 900, z / 900, 464), many = Math.floor((3 + 9 * roll()) * Math.max(0, Math.min(1, 0.62 + rich)));
+      group(x, z, many, 6 + 15 * roll(), (a, b, out) => { if (height(a, b) > 100) put("shrubs", a, b, (0.5 + (plateau ? 1.0 : 0.8) * roll() ** 1.5) * (1.1 - 0.3 * out), 0); });
+      if (roll() < (plateau ? 0.42 : 0.10) && height(x, z) > 100) put("trees", x, z, 3.2 + 2.9 * roll(), 0);
+      if (roll() < 0.5) group(x + 20 * roll(), z + 20 * roll(), 1 + Math.floor(5 * roll()), 5 + 7 * roll(), (a, b) => { if (height(a, b) > 100) put("stones", a, b, 0.25 + 1.3 * roll() ** 3, 0); });
+    }
+    if (p.low > p.high) p.low = p.high = 0;
+    return;
+  }
+
+  // Everything comes in groups round a middle, long in the wind's direction, thinning out to the rim.
   for (let n = 0; n < 5; n++) {
     const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH;
     groundAt(x, z, lie);

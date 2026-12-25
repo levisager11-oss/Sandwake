@@ -1,16 +1,11 @@
 // The canyon as something one flies through: its walls as rock that stops an aircraft, and the wind that is pressed through its gorges
 // like water. Both follow from the same numbers from which the ground is made (lands.ts).
-import { cutAt, FLOOR, GORGES, landAt, ledges, rimAt, WALL } from "./lands";
+import { backAt, cutAt, FLOOR, footAt, GORGES, landAt, rimAt, SHELF } from "./lands";
 import { noise } from "./noise";
 import type { Near } from "./rocks";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-
-/** How far back a wall stands at a share of its height, as a share of its thickness: the edge of the lowest ledge that is as high. */
-const STEPS = 128, BACK = new Float32Array(STEPS + 1);
-for (let i = 0, u = 0; i <= STEPS; i++) { while (u < 1 && ledges(u) < i / STEPS) u += 0.002; BACK[i] = Math.min(1, u); }
-const backAt = (h: number): number => { const v = clamp(h, 0, 1) * STEPS, i = Math.min(STEPS - 1, Math.floor(v)); return BACK[i] + (BACK[i + 1] - BACK[i]) * (v - i); };
 
 /** The slope of a wall, taken as a whole: how much of a sideways metre is a metre away from it, and how much it looks up. */
 const ASIDE = 0.965, UP = Math.sqrt(1 - ASIDE * ASIDE);
@@ -23,9 +18,8 @@ export function wallNear(x: number, y: number, z: number, out: Near): boolean {
   if (y > top - 1) return false;
   let best = -Infinity, nx = 0, nz = 0;
   for (const k of [0, 1] as const) {
-    const floor = FLOOR + GORGES[k].up;
-    if (k === 1 && y < floor - 2) continue; // (its mouth lies higher than this)
-    const c = cutAt(x, z, k), d = (c.wide + backAt((y - floor) / (top - floor)) * WALL - c.off) * c.real * ASIDE;
+    if (k === 1 && y < FLOOR + GORGES[k].up - 2) continue; // (its mouth lies higher than this)
+    const foot = footAt(x, z, k), c = cutAt(x, z, k), d = (c.wide + backAt((y - foot) / (top - foot), SHELF) * GORGES[k].wall - c.off) * c.real * ASIDE;
     // Where two gorges meet there is room as soon as one of them has it.
     if (d > best) { best = d; nx = -c.ax; nz = -c.az; }
   }
@@ -55,7 +49,7 @@ export function draughtAt(x: number, y: number, z: number): Draught {
   if (below <= 0) return draught;
   let all = 0, wx = 0, wz = 0;
   for (const k of [0, 1] as const) {
-    const c = cutAt(x, z, k), inside = 1 - smooth(0.60, 1.05, c.off / (c.wide + WALL * 0.6));
+    const c = cutAt(x, z, k), inside = 1 - smooth(0.60, 1.05, c.off / (c.wide + GORGES[k].wall * 0.5));
     if (inside <= 0) continue;
     // Along the gorge; and which way it goes changes behind bends and where gorges meet.
     const turns = clamp(noise(x / 2300, z / 2300, 438 + k) * 5, -1, 1), v = BLOWS[k] * turns * inside;

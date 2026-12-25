@@ -1,6 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
-import { BED, FALL, FLOOR, LANDS, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
+import { BED, FALL, FLOOR, GORGES, LANDS, RIFT, SALT, SEA, SHELF, STACKS, UNDERCLIFF, VENTS, VOLCANO, WIDE, type Land, type Shelf } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
 export const BORDERS_GLSL = /* glsl */`
@@ -41,6 +41,17 @@ vec2 stackAt(vec2 w) {
 }
 `;
 
+/** What a wall is like, for lands that have some. gLedges: how much of its small bays is made (a net whose points lie farther apart than they are would catch another bit of them in every ring).
+ * gThrough: how far through a wall a place lies, and gLines: at which values of that it has an edge, from one side to the other. There the net gets clean lines, see `place` in sand.ts. */
+const walls = ([a, b, low, high]: Shelf): string => /* glsl */`
+float gLedges = 1.0, gThrough = 0.0; vec4 gLines = vec4(1e9);
+float ledges(float u) {
+  return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u < ${a.toFixed(3)} ? u * ${(low / a).toFixed(9)} : u < ${b.toFixed(3)} ? ${low.toFixed(3)} + (u - ${a.toFixed(3)}) * ${((high - low) / (b - a)).toFixed(9)} : ${high.toFixed(3)} + (u - ${b.toFixed(3)}) * ${((1 - high) / (1 - b)).toFixed(9)};
+}
+`;
+/** The edges of such a wall that ends at `end`. */
+const edges = ([a, b]: Shelf, end = "1.0"): string => `vec4(0.0, ${a.toFixed(3)}, ${b.toFixed(3)}, ${end})`;
+
 const HEIGHTS: Record<Land, string> = {
   salt: /* glsl */`float other(vec2 w) { return ${SALT.toFixed(1)}; }`,
   black: VENT_GLSL + /* glsl */`
@@ -75,28 +86,38 @@ float other(vec2 w) {
   if (hot > 0.0 && far < ${(RIFT * 4).toFixed(1)}) h += hot * (0.7 * (1.0 - smoothstep(${(RIFT * 1.3).toFixed(3)}, ${(RIFT * 4).toFixed(3)}, far)) - 3.4 * (1.0 - smoothstep(${(RIFT * 0.6).toFixed(3)}, ${(RIFT * 1.15).toFixed(3)}, far)));
   return h;
 }`,
-  canyon: /* glsl */`
-float gorge(vec2 w, float size, uint seed, float halfway, float more) {
+  canyon: walls(SHELF) + /* glsl */`
+float gorge(vec2 w, float size, uint seed, float halfway, float more, uint bays, float rough, float wall) {
   vec3 n = sloped(w / size, seed);
-  float off = abs(n.x) * size / (length(n.yz) + 0.25), wide = halfway + more * noise(w / (size * 0.31), seed + 1u);
-  return off < wide ? off / wide : 1.0 + (off - wide) / 58.0;
+  float off = abs(n.x) * size / (length(n.yz) + 0.25), wide = halfway + more * noise(w / (size * 0.31), seed + 1u) + rough * (noise(w / 210.0, bays) + 0.4 * gLedges * noise(w / 78.0, bays + 2u));
+  return off < wide ? off / wide : 1.0 + (off - wide) / wall;
 }
-float ledges(float u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u + 0.075 * sin(u * 18.849555921538759) * (1.0 - u * u); }
+float benches(vec2 w) {
+  float t = 4.2 * noise(w / 1700.0, 455u) + 1.9 * noise(w / 520.0, 456u) + 0.10 * gLedges * noise(w / 41.0, 462u), f = floor(t);
+  // (Their fronts are small cliffs: clean edges for them too.)
+  if (gThrough > 1.6) { gThrough = fract(t - 0.42); gLines = vec4(0.48, 0.52, 0.48, 0.52); }
+  return 11.0 * (f + smoothstep(0.90, 0.94, t - f)) + 5.0 * noise(w / 700.0, 457u) + 0.9 * noise(w / 60.0, 458u);
+}
 float other(vec2 w) {
-  float top = 236.0 + 13.0 * noise(w / 2700.0, 431u) + 4.0 * noise(w / 640.0, 434u);
-  float one = gorge(w, 6800.0, 432u, 92.0, 38.0), two = gorge(w + vec2(900.0, -400.0), 2900.0, 436u, 36.0, 12.0);
-  float p = smoothstep(${BED.toFixed(2)}, 1.15, one), q = min(1.0, two), a = ${FLOOR.toFixed(1)} + 5.0 * p * sqrt(p), b = ${(FLOOR + 14).toFixed(1)} + 4.0 * q * q * q * q;
-  return min(a + (top - a) * ledges(one - 1.0), b + (top - b) * ledges(two - 1.0));
+  float top = 236.0 + 13.0 * noise(w / 2700.0, 431u) + 4.0 * noise(w / 640.0, 434u), heap = 0.6 + noise(w / 140.0, 440u);
+  float one = gorge(w, 6800.0, 432u, 92.0, 38.0, 447u, ${GORGES[0].rough.toFixed(1)}, ${GORGES[0].wall.toFixed(1)}), two = gorge(w + vec2(900.0, -400.0), 2900.0, 436u, 36.0, 12.0, 448u, ${GORGES[1].rough.toFixed(1)}, ${GORGES[1].wall.toFixed(1)});
+  float p = smoothstep(${BED.toFixed(2)}, 1.0, one), q = min(1.0, two), p2 = p * p, a = ${FLOOR.toFixed(1)} + 1.5 * p + (2.5 + ${GORGES[0].rubble.toFixed(1)} * heap) * p2 * p2 * p, b = ${(FLOOR + 14).toFixed(1)} + (4.0 + ${GORGES[1].rubble.toFixed(1)} * heap) * q * q * q * q;
+  float h = a + (top - a) * ledges(one - 1.0), i = b + (top - b) * ledges(two - 1.0), away = min(one, two);
+  // (On the plateau both are as high: then the nearer one counts.)
+  gThrough = h < i - 0.01 || h < i + 0.01 && one < two ? one - 1.0 : two - 1.0; gLines = ${edges(SHELF)};
+  return min(h, i) + (away > 2.0 ? benches(w) * smoothstep(2.0, 5.0, away) : 0.0);
 }`,
-  coast: COAST_GLSL + /* glsl */`
-float ledges(float u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u + 0.075 * sin(u * 18.849555921538759) * (1.0 - u * u); }
+  coast: COAST_GLSL + walls(UNDERCLIFF) + /* glsl */`
 float other(vec2 w) {
   float seaward = seawardAt(w), top = 170.0 + 26.0 * noise(w / 3300.0, 444u) + 5.0 * noise(w / 420.0, 445u);
-  if (seaward <= 0.0) return top;
+  gThrough = seaward / ${FALL.toFixed(1)}; gLines = ${edges(UNDERCLIFF)};
+  if (seaward <= 0.0) return top + 5.0 * smoothstep(0.0, 45.0, -seaward) + (seaward < -40.0 ? (30.0 * noise(w / 900.0, 459u) + 13.0 * noise(w / 270.0, 460u) + 1.5 * noise(w / 52.0, 461u)) * smoothstep(40.0, 420.0, -seaward) : 0.0);
   float heap = 11.0 * (0.35 + noise(w / 260.0, 446u)) * (1.0 - smoothstep(${FALL.toFixed(1)}, ${(FALL + 85).toFixed(1)}, seaward));
   float h = max(max(${SEA.toFixed(1)}, top * (1.0 - ledges(seaward / ${FALL.toFixed(1)}))), heap);
+  gLines.w = 1.0 - max(heap, 0.0) / top * ${((1 - UNDERCLIFF[1]) / (1 - UNDERCLIFF[3])).toFixed(4)};
   if (seaward > 1500.0) {
     vec2 s = stackAt(w);
+    gThrough = s.x / ${FALL.toFixed(1)}; gLines = s.x < 500.0 ? ${edges(UNDERCLIFF, "1.0 - 4.3 / max(s.y, 40.0)")} : vec4(1e9);
     if (s.x < ${(FALL + 30).toFixed(1)}) h = max(h, max(s.x <= 0.0 ? s.y + 3.0 * noise(w / 70.0, 488u) * smoothstep(0.0, 30.0, -s.x) : s.y * (1.0 - ledges(s.x / ${FALL.toFixed(1)})), 5.0 * (1.0 - smoothstep(${(FALL - 4).toFixed(1)}, ${(FALL + 30).toFixed(1)}, s.x)) - 1.0));
   }
   return h;
@@ -104,6 +125,6 @@ float other(vec2 w) {
 };
 
 /** The ground of one land with its share of every place, to be added to what the dunes leave of theirs. */
-export const landGlsl = (land: Land): string => BORDERS_GLSL + HEIGHTS[land] + /* glsl */`
+export const landGlsl = (land: Land): string => BORDERS_GLSL + (land === "canyon" || land === "coast" ? "" : "float gLedges = 1.0, gThrough = 0.0; vec4 gLines = vec4(1e9);\n") + HEIGHTS[land] + /* glsl */`
 float shared(vec2 w) { float s = smoothstep(0.0, ${WIDE.toFixed(1)}, depths(w)[${LANDS.indexOf(land)}]); return s > 0.0 ? s * other(w) : 0.0; }
 `;

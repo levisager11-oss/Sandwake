@@ -2,13 +2,14 @@
 // here and there a green river in which the walls stand once more.
 import { CLIFF_GLSL } from "./cliff.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { GROWN_GLSL } from "./grown.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, WIDE } from "../world/lands";
 
 export const CANYON_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
 in float vDeep;
 uniform vec2 uOrigin;
-${CLIFF_GLSL}
+${GROWN_GLSL}${CLIFF_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 
 void main() {
@@ -23,26 +24,43 @@ void main() {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
     s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph);
   }
-  vec4 broad = textureGrad(uVeil, vGround / 1024.0, px / 1024.0, py / 1024.0), small = textureGrad(uVeil, vGround.yx * (11.0 / 1024.0), px.yx * (11.0 / 1024.0), py.yx * (11.0 / 1024.0));
-  float share = 1.0;
-  if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (broad.z - 0.5) * 0.7 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, length(s.slope))); if (share < 0.004) discard; }
+  vec2 r = patches(at);
+  vec4 land = textureLod(uVeil, at / 6100.0, 1.0), mid_ = anew(uVeil, vGround * (5.0 / 1024.0), px * (5.0 / 1024.0), py * (5.0 / 1024.0), r, 3.0), small = anew(uVeil, vGround.yx * (29.0 / 1024.0), px.yx * (29.0 / 1024.0), py.yx * (29.0 / 1024.0), r, 5.0);
+  float share = 1.0, steep = length(s.slope);
+  if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (land.z - 0.5) * 0.4 + (mid_.z - 0.5) * 0.4 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, steep)); if (share < 0.004) discard; }
 
-  vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G;
-  float steep = length(s.slope), wall = steepened(G, vPos, smoothstep(0.55, 1.25, steep)), crack = 0.0;
-  vec3 rock = cliff(vPos, at, G, foot, dist, DEEP, MID, PALE, DARK, N, crack);
-  // On the level lies sand that has blown in, thin over swells of bare rock, and rubble under the walls.
-  float near = 1.0 - smoothstep(0.05, 0.40, flat_);
-  vec4 rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)), stones = textureGrad(uCrust, vGround * (97.0 / 1024.0), px * (97.0 / 1024.0), py * (97.0 / 1024.0));
-  float bare = smoothstep(0.40, 0.62, broad.y * 0.68 + small.z * 0.32 + 0.30 * smoothstep(0.05, 0.30, steep));
-  vec3 sand = mix(vec3(0.660, 0.480, 0.335), vec3(0.545, 0.370, 0.250), clamp(broad.z + (small.y - 0.5) * 0.6, 0.0, 1.0));
-  vec3 slab = mix(MID, DEEP, smoothstep(0.30, 0.70, small.w)) * (0.88 + 0.30 * small.z) * (1.0 - 0.28 * stones.z * near);
+  vec3 G = normalize(vec3(-s.slope, 1.0).xzy), N = G, dPx = dFdx(vPos), dPy = dFdy(vPos), rock = vec3(0.0), W = G;
+  float wall = steepened(G, dPx, dPy, smoothstep(0.75, 1.35, steep)), crack = 0.0, near = 1.0 - smoothstep(0.05, 0.40, flat_);
+  if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, crack);
+  // On the level: benches of bare rock in fine bands, sand that has blown into the hollows, rubble on the slopes under the cliffs.
+  const mat2 BEDS = mat2(8.0, -39.0, 3.0, 104.0) / 1024.0;
+  vec4 beds = anew(uVeil, BEDS * vGround + vec2(0.9, 3.2) * (mid_.zw - 0.5) + vec2(0.3, 1.1) * (small.yz - 0.5), BEDS * px, BEDS * py, r, 13.0), rip = textureGrad(uRipples, vGround * (131.0 / 1024.0), px * (131.0 / 1024.0), py * (131.0 / 1024.0)), stones = anew(uCrust, vGround * (71.0 / 1024.0), px * (71.0 / 1024.0), py * (71.0 / 1024.0), r, 11.0);
+  float slope_ = smoothstep(0.05, 0.22, steep), rubble = smoothstep(0.24, 0.46, steep) * (1.0 - wall), bare = smoothstep(0.44, 0.60, land.y * 0.32 + mid_.z * 0.42 + small.z * 0.26 + 0.55 * slope_);
+  float layer = textureLod(uVeil, vec2(at.x * 0.0007 + at.y * 0.0004, (vPos.y + 5.0 * (mid_.y - 0.5)) / 37.0), max(0.0, log2(foot / 37.0 * float(textureSize(uVeil, 0).x)))).y;
+  float tone = clamp(0.44 + 0.65 * (beds.z - 0.5) + 2.1 * (layer - 0.5) * (0.45 + 0.55 * slope_) + 0.8 * (land.w - 0.5) + 0.9 * (mid_.x - 0.5), 0.0, 1.0);
+  vec3 sand = mix(vec3(0.665, 0.470, 0.320), vec3(0.540, 0.345, 0.225), clamp(land.x * 0.7 + mid_.y * 0.9 - 0.35, 0.0, 1.0));
+  vec3 slab = mix(mix(DEEP * 1.12, MID, smoothstep(0.10, 0.45, tone)), PALE, smoothstep(0.50, 0.95, tone)) * (1.0 - 0.30 * stones.z * near) * (0.92 + 0.16 * small.x);
   vec3 level = mix(sand, slab, bare);
-  vec2 g = ((rip.xy - 0.5) * 0.7 * (1.0 - bare) + (stones.xy - 0.5) * 0.9 * bare) * near + (small.xw - 0.5) * 0.25 * bare;
+  level = mix(level, mix(DEEP, MID, small.y) * (0.85 + 0.3 * stones.w), rubble * 0.75);
+  float low = vPos.y - ${FLOOR.toFixed(1)}, under = 0.0;
+  if (wall < 0.98) {
+    // Sage by the thousand, junipers where the rock holds water, boulders under the cliffs.
+    float dry = smoothstep(1.2, 3.0, low), plenty = clamp(2.0 * (mid_.y * 0.50 + small.y * 0.30 + land.x * 0.20) - 0.42, 0.0, 1.0) * (1.0 - 0.60 * bare) * dry;
+    // (Close by stand real ones, see scatter/: painted ones would look like stains there.)
+    float painted = smoothstep(90.0, 210.0, dist);
+    vec3 sage = painted * grown(at, 4.3, 1.0 * plenty * (1.0 - rubble), 0.95, flat_, 471u), more = painted * grown(at, 3.4, 0.8 * plenty * plenty * (1.0 - rubble), 0.66, flat_, 475u), tree = painted * grown(at + 5.0, 12.0, dry * clamp(2.4 * (mid_.w * 0.45 + land.z * 0.35 + small.z * 0.20) - 0.92 + 0.22 * bare, 0.0, 0.75), 2.25, flat_, 472u), block = grown(at + 1.0, 6.5, 0.75 * rubble + 0.045 * bare, 1.35, flat_, 473u);
+    level = mix(level, vec3(0.265, 0.250, 0.170), more.x * 0.85);
+    level = mix(level, mix(vec3(0.300, 0.275, 0.190), vec3(0.215, 0.225, 0.150), sage.z), sage.x * 0.9);
+    level = mix(level, mix(DEEP, PALE, 0.25 + 0.6 * block.z), block.x);
+    level = mix(level, mix(vec3(0.085, 0.100, 0.055), vec3(0.135, 0.140, 0.075), tree.z), tree.x);
+    under = max(max(max(sage.y, more.y) * 0.6 * (1.0 - max(sage.x, more.x)), block.y * 0.85 * (1.0 - block.x)), tree.y * 0.88 * (1.0 - tree.x)) * (1.0 - wall);
+  }
+  vec2 g = ((rip.xy - 0.5) * 0.7 * (1.0 - bare) * (1.0 - rubble) + (stones.xy - 0.5) * (0.8 * bare + 1.2 * rubble)) * near + (beds.xw - 0.5) * 0.22 * bare + (small.xz - 0.5) * 0.35 * bare;
   vec3 ground = mix(level, rock, wall);
-  N = normalize(mix(normalize(G + vec3(-g.x, 0.0, -g.y)), N, wall));
+  N = normalize(mix(normalize(G + vec3(-g.x, 0.0, -g.y)), W, wall));
 
   // The river, where there is one.
-  float low = vPos.y - ${FLOOR.toFixed(1)}, river = 0.0;
+  float river = 0.0;
   if (low < 1.4 && steep < 0.4) {
     float runs = smoothstep(${(RIVER - 0.05).toFixed(2)}, ${(RIVER + 0.05).toFixed(2)}, noise(at / 5200.0, 439u));
     river = runs * (1.0 - smoothstep(0.012, 0.03 + 0.05 * small.y, low));
@@ -63,7 +81,7 @@ void main() {
   // Between red walls the shade is red: what little sky there is counts less than the light the other wall throws back.
   float inside = clamp(1.0 - s.sky, 0.0, 1.0);
   vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, vPos.y));
-  vec3 colour = ground * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky + thrown + uBounce * 0.06) * (1.0 - 0.35 * crack * wall);
+  vec3 colour = ground * (uSunLight * sunny * (1.0 - under) * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky * (1.0 - 0.45 * under) + thrown + uBounce * 0.06) * (1.0 - 0.35 * crack * wall);
 
   if (river > 0.004) {
     float t = uTime * 0.6; vec2 q = vGround / 1024.0;

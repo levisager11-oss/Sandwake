@@ -19,20 +19,18 @@ vec3 course(float s, float y) {
 }
 // Far off the net is coarser than the slopes painted on it: a place may hang on a steep triangle and still count as level ground.
 // The rock begins where either of the two is steep, and faces the way the triangle does where only that one is.
-float steepened(inout vec3 G, vec3 p, float wall) {
-  vec3 F = cross(dFdx(p), dFdy(p)); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
-  float w = smoothstep(0.90, 0.72, F.y);
+float steepened(inout vec3 G, vec3 dPx, vec3 dPy, float wall) {
+  vec3 F = cross(dPx, dPy); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
+  float w = smoothstep(0.80, 0.62, F.y);
   if (w > wall) { G = normalize(mix(F, G, wall / w)); return w; }
   return wall;
 }
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
-vec3 cliff(vec3 p, vec2 at, vec3 G, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
+vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
   // (From the side it faces most: its walls are never far from upright.)
   bool x = abs(G.x) > abs(G.z) + 0.10 * sin(p.y * 0.9 + 1.3 * sin(p.y * 0.4));
   float s = x ? at.y : at.x; vec3 across = x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
-  float sx = dFdx(s), sy = dFdy(s), yx = dFdx(p.y), yy = dFdy(p.y);
-  if (abs(sx) + abs(sy) > 40.0 * foot + 1.0) { sx = foot; sy = 0.0; } // (where the side changes)
-  vec2 dx = vec2(sx, yx), dy = vec2(sy, yy);
+  vec2 dx = vec2(x ? dPx.z : dPx.x, dPx.y), dy = vec2(x ? dPy.z : dPy.x, dPy.y);
   // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there.
   float lies = p.y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043);
   vec3 c0 = course(s, p.y);

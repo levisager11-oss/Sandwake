@@ -96,28 +96,51 @@ void main() {
   // (The last value holds two small numbers, see "gLay". Only the net of points reads it, unfiltered.)
   // Whole metres and the rest apart: together they are exact to half a millimetre, and both can be
   // read between two points on every phone.
-  oShape = vec4(floor(h), h - floor(h), clamp(c.near / (4.0 * uPoint), -1.0, 1.0), floor(lay.x * 15.0 + 15.5) + 32.0 * floor(lay.y * 31.0 + 0.5));
+  // Where no dune is left the last two are nothing: they belong to the other land then.
+  oShape = vec4(floor(h), h - floor(h), left > 0.0 ? clamp(c.near / (4.0 * uPoint), -1.0, 1.0) : 0.0, left > 0.0 ? floor(lay.x * 15.0 + 15.5) + 32.0 * floor(lay.y * 31.0 + 0.5) : 0.0);
 }
 `;
 
-/** The ground of one land. Where dunes are left it is added to them: so nothing but sums is written, and nothing in the last value, which belongs to the dunes. */
+/** The ground of one land. Where dunes are left it is added to them: so nothing but sums is written, and nothing in the last value, which belongs to them there.
+ * Where the land is alone the last two values say how a point of the net moves onto the rim, the foot or another edge of a wall, if one passes close by: see `place` in sand.ts. */
 const other = (land: Land): string => SIZES + STEEP_NOISE_GLSL + landGlsl(land) + /* glsl */`
-uniform float uAlone; // no dunes were drawn here before it: then it says that there is no floor between any either
+const int uLand = ${LANDS.indexOf(land)};
 layout(location = 0) out vec4 oSlopes;
 layout(location = 1) out vec4 oShape;
 void main() {
   vec2 p = place();
-  float e = max(0.5, uPoint), h = 0.0;
-  vec2 slope = vec2(0.0);
-  for (int k = 0; k < 5; k++) {
-    vec2 off = k == 0 ? vec2(0.0) : k == 1 ? vec2(e, 0) : k == 2 ? vec2(-e, 0) : k == 3 ? vec2(0, e) : vec2(0, -e);
+  float e = max(0.5, uPoint), h = 0.0, wide = uPoint * ${FINE.toFixed(1)}, line = 0.0, go = 0.0, rate = 0.0, there = 0.0;
+  vec2 slope = vec2(0.0), through = vec2(0.0), along = vec2(0.0);
+  float here = 0.0; vec4 lines = vec4(1e9);
+  gLedges = 1.0 - smoothstep(2.0, 5.0, uPoint);
+  bool alone = depths(p)[uLand] >= ${WIDE.toFixed(1)};
+  // (Only every second point is one of the net's own.)
+  ivec2 which = ivec2(gl_FragCoord.xy) & ${FINE - 1};
+  int last = alone && which.x + which.y == 0 ? 8 : 5;
+  for (int k = 0; k < last; k++) {
+    vec2 off = k == 0 ? vec2(0.0) : k == 1 ? vec2(e, 0) : k == 2 ? vec2(-e, 0) : k == 3 ? vec2(0, e) : k == 4 ? vec2(0, -e) : along * go;
     float up = shared(p + off);
-    if (k == 0) h = up;
-    else if (k < 3) slope.x += k == 1 ? up : -up;
-    else slope.y += k == 3 ? up : -up;
+    if (k == 0) { h = up; here = gThrough; lines = gLines; }
+    else if (k < 3) { slope.x += k == 1 ? up : -up; through.x += k == 1 ? gThrough : -gThrough; }
+    else if (k < 5) { slope.y += k == 3 ? up : -up; through.y += k == 3 ? gThrough : -gThrough; }
+    // Looked at twice more, as a wall is not straight, and once for how high it is there.
+    else if (k < 7) go += (line - gThrough) / rate;
+    else there = up;
+    if (k == 4 && last == 8) {
+      // (A coarse net has no points left for both edges of the shelf.)
+      if (uPoint > 6.0) lines.yz = vec2(0.5 * (lines.y + lines.z));
+      // The nearest edge, along x or along z, whichever leads there sooner.
+      through /= 2.0 * e; along = abs(through.x) > abs(through.y) ? vec2(1, 0) : vec2(0, 1); rate = dot(through, along);
+      vec4 d = abs(lines - here); float m = min(min(d.x, d.y), min(d.z, d.w));
+      line = m == d.x ? lines.x : m == d.w ? lines.w : m == d.y ? lines.y : lines.z;
+      if (m > abs(rate) * wide * 1.2 || abs(rate) < 1e-6) { rate = 0.0; last = 5; }
+      else go = (line - here) / rate;
+    }
   }
   oSlopes = vec4(slope / (2.0 * e), 0.0, 0.0);
-  oShape = vec4(floor(h), h - floor(h), 0.0, uAlone * 15.0);
+  bool moves = rate != 0.0 && abs(go) < wide;
+  // How much higher the edge is, which way it lies (1), and how far, in 1024 steps from one cell back to one ahead (2).
+  oShape = vec4(floor(h), h - floor(h), moves ? there - h : 0.0, !alone ? 0.0 : moves ? -1.0 - along.y - 2.0 * floor((go / wide + 1.0) * 511.5 + 0.5) : 15.0);
 }
 `;
 
@@ -267,10 +290,10 @@ export function createGround(renderer: WebGLRenderer): Ground {
   const sunA = { value: [1, 0] }, sunB = { value: [1, 0] };
   const riseA = { value: 0 }, riseB = { value: 0 }, rocksA = { value: blockers.tables[0] };
   const shape = { value: relief.textures[1] };
-  const fades = { value: 0 }, alone = { value: 0 }, nothing = new Color(0, 0, 0), was = new Color();
+  const fades = { value: 0 }, nothing = new Color(0, 0, 0), was = new Color();
   const reliefPass = fill(RELIEF, { uFirst: first, uPoint: point, uHeaps: { value: blockers.heaps }, uFades: fades });
   // The other lands, each with a shader of its own. (What does not lie far from it is all that is ever drawn with it.)
-  const others = new Map<Land, RawShaderMaterial>(LANDS.map((land) => { const m = fill(other(land), { uFirst: first, uPoint: point, uAlone: alone }); m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = OneFactor; return [land, m]; }));
+  const others = new Map<Land, RawShaderMaterial>(LANDS.map((land) => { const m = fill(other(land), { uFirst: first, uPoint: point }); m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = OneFactor; return [land, m]; }));
   const lightUniforms = { uFirst: first, uPoint: point, uShape: shape, uSlopes: { value: relief.textures[0] }, uRing: ring, uHeld: held, uSunA: sunA, uSunB: sunB, uRiseA: riseA, uRiseB: riseB, uRocksA: rocksA, uRocksB: { value: blockers.tables[1] }, uRocksNow: blockers.newest };
   const wholePass = fill(LIGHT, lightUniforms, { WHOLE: 1 }), horizonPass = fill(LIGHT, lightUniforms), skyPass = fill(LIGHT, lightUniforms, { SKY: 1 });
 
@@ -296,7 +319,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
     prepare(s, relief);
     const here = Math.max(Math.abs(x0), Math.abs(x1), Math.abs(z0), Math.abs(z1)) < HOME ? [] : LANDS.filter((l) => depthOf(l, x, z) + reach > 0);
     const whole = here.length === 1 && depthOf(here[0], x, z) - reach > WIDE;
-    fades.value = here.length && !whole ? 1 : 0; alone.value = whole ? 1 : 0;
+    fades.value = here.length && !whole ? 1 : 0;
     if (!whole) drawInto(renderer, relief, reliefPass, s.ring);
     else { renderer.getClearColor(was); const a = renderer.getClearAlpha(); renderer.setClearColor(nothing, 0); renderer.setRenderTarget(relief, s.ring); renderer.clear(true, false, false); renderer.setClearColor(was, a); }
     for (const l of here) if (whole || l !== "salt") drawInto(renderer, relief, others.get(l)!, s.ring);
