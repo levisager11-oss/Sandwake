@@ -5,7 +5,7 @@ import { rand2 } from "../world/noise";
 import type { Storm } from "../world/storm";
 import { CLOTH, INK } from "./map-ink";
 
-export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "boat" | "courier" | "fallen";
+export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "courier" | "fallen";
 /** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
 export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
 
@@ -25,6 +25,8 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   giant: { ground: HULL, line: HULL + ARM + "M-11 5V0M-7.4 5V-2M7 5V-1.4M10.8 5V1M-18 5.4H18", wide: 1.3 },
   // High astern and long in the waist, two masts with their slanting yards, the third one over the bow; and the salt it stands in.
   ship: { ground: KEEL, line: KEEL + SPARS + "M-19 5.4H18.6", wide: 1.2 },
+  // The edge of the plateau, three threads of water that sway a little on their way down, and what they stir up.
+  falls: { ground: "M-13-9.4H13V-6.6C10.6-6.2 9.4-4.6 9.2-2.4L8.6 5.6H-8.6L-9.2-2.4C-9.4-4.6-10.6-6.2-13-6.6Z", line: "M-15.4-9.2C-11.6-9.8-8-9.4-4.4-9.2M4.4-9.2C8-9.6 11.6-9.4 15.4-9M-4.4-9.2C-3.6-8.8-3.4-7.6-3.4-6.2C-3.2-2-4.2 1.4-3.2 5.2M4.4-9.2C3.6-8.8 3.4-7.6 3.4-6C3.6-2.2 2.4 1.6 3.4 5M0-8.8C.5-4.6-.9-.8.1 4M-9.2-4.2L-8.8.6M9.2-4L8.8 1.4M-11.6 9C-9.8 7.4-8 7.4-6.2 9S-2.4 10.6-.4 9S3.8 7.4 5.8 9S9.8 10.6 11.6 9M-7.4 5.6C-6 4.6-4.6 5-3.4 6.4M7.4 5.4C6 4.4 4.6 5 3.4 6.4", wide: 1.25 },
   // A small boat on its side, and an oar upright beside it.
   boat: { ground: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6Z", line: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6ZM-1.2.2L.6-7.4M9.8 4.6V-5.4M9.8-5.4L11-9H8.6ZM-10 4.8H12.4", wide: 1.1 },
   // A bird like one's own, one wing torn off.
@@ -44,7 +46,7 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
   if (kind === "bird") {
     const p = new Path2D(BIRD); g.strokeStyle = CLOTH; g.lineWidth = 4.5; g.globalAlpha = 0.9; g.stroke(p); g.globalAlpha = 1; g.fillStyle = RUST; g.fill(p); g.lineWidth = 0.8; g.strokeStyle = "#4d1a0b"; g.stroke(p);
   } else {
-    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" ? 1.06 : 1.28;
+    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" ? 1.06 : 1.28;
     g.scale(size, size);
     // (Round it a little bare cloth, or it would be lost among the dunes.)
     g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;

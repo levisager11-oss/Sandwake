@@ -9,6 +9,7 @@ import { AddEquation, Color, CustomBlending, DataArrayTexture, HalfFloatType, On
 import { BLOCKERS_GLSL, createBlockers, HEAPS_GLSL, type Blockers } from "./blockers";
 import { CELLS, cellOf, createClipmap, FINE, POINTS, RINGS, wrap, type Clipmap, type Strip } from "./clipmap";
 import { DUNES, STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { fallsUniforms, tellFalls } from "./falls.glsl";
 import { BORDERS_GLSL, landGlsl } from "./lands.glsl";
 import { drawInto, fill } from "./passes";
 import { depthOf, HOME, LANDS, SALT, STEEPEST, SUNK, WIDE, type Land } from "../world/lands";
@@ -270,7 +271,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
   const fades = { value: 0 }, alone = { value: 0 }, nothing = new Color(0, 0, 0), was = new Color();
   const reliefPass = fill(RELIEF, { uFirst: first, uPoint: point, uHeaps: { value: blockers.heaps }, uFades: fades });
   // The other lands, each with a shader of its own. (What does not lie far from it is all that is ever drawn with it.)
-  const others = new Map<Land, RawShaderMaterial>(LANDS.map((land) => { const m = fill(other(land), { uFirst: first, uPoint: point, uAlone: alone }); m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = OneFactor; return [land, m]; }));
+  const others = new Map<Land, RawShaderMaterial>(LANDS.map((land) => { const m = fill(other(land), { uFirst: first, uPoint: point, uAlone: alone, ...(land === "canyon" ? fallsUniforms : {}) }); m.blending = CustomBlending; m.blendEquation = AddEquation; m.blendSrc = m.blendDst = m.blendSrcAlpha = m.blendDstAlpha = OneFactor; return [land, m]; }));
   const lightUniforms = { uFirst: first, uPoint: point, uShape: shape, uSlopes: { value: relief.textures[0] }, uRing: ring, uHeld: held, uSunA: sunA, uSunB: sunB, uRiseA: riseA, uRiseB: riseB, uRocksA: rocksA, uRocksB: { value: blockers.tables[1] }, uRocksNow: blockers.newest };
   const wholePass = fill(LIGHT, lightUniforms, { WHOLE: 1 }), horizonPass = fill(LIGHT, lightUniforms), skyPass = fill(LIGHT, lightUniforms, { SKY: 1 });
 
@@ -299,6 +300,7 @@ export function createGround(renderer: WebGLRenderer): Ground {
     fades.value = here.length && !whole ? 1 : 0; alone.value = whole ? 1 : 0;
     if (!whole) drawInto(renderer, relief, reliefPass, s.ring);
     else { renderer.getClearColor(was); const a = renderer.getClearAlpha(); renderer.setClearColor(nothing, 0); renderer.setRenderTarget(relief, s.ring); renderer.clear(true, false, false); renderer.setClearColor(was, a); }
+    if (here.includes("canyon")) tellFalls(x0, z0, x1, z1, p);
     for (const l of here) if (whole || l !== "salt") drawInto(renderer, relief, others.get(l)!, s.ring);
   }
 

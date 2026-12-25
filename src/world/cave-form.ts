@@ -26,16 +26,16 @@ export function noise3(x: number, y: number, z: number): number {
 }
 
 /** The least of two, joined by a fillet about k wide. */
-const join = (a: number, b: number, k: number): number => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
+export const join = (a: number, b: number, k: number): number => { const h = max(k - abs(a - b), 0) / k; return min(a, b) - h * h * k * 0.25; };
 /** The stone without the hollow, its rim rounded by k. */
-const carve = (rock: number, hollow: number, k: number): number => -join(-rock, hollow, k);
+export const carve = (rock: number, hollow: number, k: number): number => -join(-rock, hollow, k);
 
 /** Hard and soft beds, one above the other: a hard one stands out (1), a soft one is worn back (-1). */
 const BEDS = 24, beds = Float32Array.from({ length: 40 * BEDS }, (_, i) => {
   const y = i / BEDS;
   return clamp(2.3 * (noise3(3.3, y * 0.62, 8.1) + 0.55 * noise3(9.7, y * 1.55, 2.2) + 0.22 * noise3(1.7, y * 3.9, 5.2)), -1, 1);
 });
-function bed(y: number): number { const t = clamp((y + 8) * BEDS, 0, beds.length - 2), i = floor(t); return beds[i] + (beds[i + 1] - beds[i]) * (t - i); }
+export function bed(y: number): number { const t = clamp((y + 8) * BEDS, 0, beds.length - 2), i = floor(t); return beds[i] + (beds[i + 1] - beds[i]) * (t - i); }
 
 export interface Mouth { x: number; z: number; /** Out into the open. */ nx: number; nz: number; wide: number }
 /** Where the light comes in from above: the middle of the narrowest place, the way out to the sky, half its width and height there. */
@@ -43,7 +43,7 @@ export interface Hole { x: number; y: number; z: number; dx: number; dy: number;
 /** The wall somebody has painted: its middle, the way it faces, how wide and high it is. */
 export interface Wall { x: number; y: number; z: number; nx: number; nz: number; wide: number; high: number }
 export interface Form {
-  name: "dome" | "slabs" | "hollow";
+  name: "dome" | "slabs" | "hollow" | "falls";
   /** Metres to the surface, less than 0 in the stone. */
   rock(x: number, y: number, z: number): number;
   /** The same for the hollow alone, less than 0 in it. */
@@ -62,9 +62,9 @@ export interface Form {
 }
 
 /** A block of stone with worn edges: middle, half its size, and how it lies. */
-interface Block { x: number; y: number; z: number; a: number; b: number; c: number; r: number; m: Float64Array; far: number; dice: number }
+export interface Block { x: number; y: number; z: number; a: number; b: number; c: number; r: number; m: Float64Array; far: number; dice: number }
 /** `turn` to the right, `lean` its right side down, `tip` its far end up. */
-function block(x: number, y: number, z: number, a: number, b: number, c: number, turn: number, lean = 0, tip = 0, r = 0.35): Block {
+export function block(x: number, y: number, z: number, a: number, b: number, c: number, turn: number, lean = 0, tip = 0, r = 0.35): Block {
   const ct = cos(turn), st = sin(turn), cl = cos(lean), sl = sin(lean), cp = cos(tip), sp = sin(tip);
   // Rows: its own three ways in the space of the cave.
   const X = [ct * cl, -sl, st * cl], Y = [ct * sl, cl, st * sl], Z = [-st, 0, ct];
@@ -79,7 +79,7 @@ function blockAt(o: Block, x: number, y: number, z: number, own?: Float64Array):
   return hypot(max(p, 0), max(q, 0), max(s, 0)) + min(max(p, q, s), 0) - o.r;
 }
 /** What has come down from the roof: broken along flat faces, then worn. */
-function rubble(blocks: readonly Block[], x: number, above: number, z: number, d: number): number {
+export function rubble(blocks: readonly Block[], x: number, above: number, z: number, d: number): number {
   for (const o of blocks) {
     // (It goes far down into the sand: nobody can tell here how high that lies.)
     const y = above > o.y ? above : o.y + (above - o.y) * 0.35;
@@ -90,9 +90,9 @@ function rubble(blocks: readonly Block[], x: number, above: number, z: number, d
   return d;
 }
 
-type Way = Form["way"];
+export type Way = Form["way"];
 /** A passage: upright walls, a vaulted roof. */
-function along(way: Way, x: number, y: number, z: number, k: number): number {
+export function along(way: Way, x: number, y: number, z: number, k: number): number {
   let d = 1e3;
   for (let i = 0; i + 1 < way.length; i++) {
     const [ax, az, aw, ah] = way[i], [bx, bz, bw, bh] = way[i + 1], ex = bx - ax, ez = bz - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez), 0, 1), w = aw + (bw - aw) * t, h = ah + (bh - ah) * t;
@@ -101,7 +101,7 @@ function along(way: Way, x: number, y: number, z: number, k: number): number {
   return d;
 }
 /** `off`: from the middle, sideways. */
-function vault(off: number, y: number, wide: number, high: number): number {
+export function vault(off: number, y: number, wide: number, high: number): number {
   const a = off / wide, b = max(y, 0) / high, q = sqrt(sqrt(a * a * a * a + b * b * b * b));
   return max((q - 1) * (q > 1e-6 ? (a * a * a * a * wide + b * b * b * b * high) / (q * q * q * q) : wide), -1.4 - y);
 }

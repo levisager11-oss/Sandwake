@@ -432,7 +432,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** The sand alone: no tops of rocks, no tables. */
   const sands = {
     // (Where floors lie one over the other, that one counts on which the walker is.)
-    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) y = Math.max(y, p.floor(x, z, afoot?.walker.y)); return y; },
+    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
     firm: (x: number, z: number): number => { for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
   };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */

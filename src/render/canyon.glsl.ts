@@ -1,6 +1,7 @@
 // The canyon: a plateau of bare red rock and drifted sand, walls in layers of many colours, and at the bottom of the wide gorges
 // here and there a green river in which the walls stand once more.
 import { CLIFF_GLSL } from "./cliff.glsl";
+import { FALL_WALL_GLSL } from "./falls.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, WIDE } from "../world/lands";
@@ -8,12 +9,17 @@ import { FLOOR, RIVER, WIDE } from "../world/lands";
 export const CANYON_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + /* glsl */`
 in float vDeep;
 uniform vec2 uOrigin;
-${CLIFF_GLSL}
+${CLIFF_GLSL}${FALL_WALL_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 
 void main() {
   vec3 toEye = uEye - vPos;
-  float dist = length(toEye);
+  float dist = length(toEye), byWall = 0.0; vec3 q = vec3(1e3);
+  if (uFallHere.w > 0.0) {
+    q = byFall(vPos); byWall = smoothstep(82.0, 58.0, abs(q.x)) * step(-60.0, q.z) * step(q.z, 14.0);
+    // Before the mouth of its cave stands other rock (places/falls.ts).
+    if (uFallWay.w > 0.5 && abs(q.x) < 14.5 && q.y < 7.0 && q.z > -15.2 && q.z < 6.0) discard;
+  }
   vec3 V = toEye / dist;
   vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;
   // (On a wall a pixel is as high as it is, however little ground it covers.)
@@ -41,6 +47,17 @@ void main() {
   vec3 ground = mix(level, rock, wall);
   N = normalize(mix(normalize(G + vec3(-g.x, 0.0, -g.y)), N, wall));
 
+  float wet = 0.0;
+  if (byWall > 0.0) {
+    // By a waterfall it is green on every ledge, and dark where the spray gets to.
+    vec4 tongue = textureGrad(uVeil, vec2(q.x / 37.0, q.y / 260.0), dFdx(q.xy) / vec2(37.0, 260.0), dFdy(q.xy) / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, vec2(q.x, q.y + q.z) / 21.0, dFdx(vec2(q.x, q.y + q.z)) / 21.0, dFdy(vec2(q.x, q.y + q.z)) / 21.0);
+    float lush = grows(q, tuft.y * 0.6 + tuft.w * 0.4, tongue.z) * mix(1.0, 0.8, 1.0 - wall);
+    wet = byWall * (max(smoothstep(15.0, 5.0, abs(q.x + (tongue.y - 0.5) * 9.0)) * wall, smoothstep(36.0, 14.0, length(q + vec3(0.0, 0.0, 16.0)))) * 0.85);
+    ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.7 + 0.5 * tuft.z));
+    ground = mix(ground, mix(vec3(0.052, 0.074, 0.022), vec3(0.150, 0.185, 0.060), clamp(tuft.w * 1.5 - 0.25 + (small.z - 0.5) * 0.6, 0.0, 1.0)), lush * byWall);
+    N = normalize(mix(N, normalize(G + vec3(tuft.x - 0.5, 0.6, tuft.z - 0.5) * 1.3), lush * 0.6 * byWall));
+  }
+
   // The river, where there is one.
   float low = vPos.y - ${FLOOR.toFixed(1)}, river = 0.0;
   if (low < 1.4 && steep < 0.4) {
@@ -53,6 +70,7 @@ void main() {
 
   float penumbra = max(uSunSoft, min(0.75 * fwidth(s.horizon), 0.25));
   float sunny = smoothstep(-penumbra, penumbra, uSunSlope - s.horizon) * smoothstep(-0.02, 0.05, dot(G, uLamp));
+  if (byWall * wall > 0.0) sunny = mix(sunny, fallSun(q) * smoothstep(-0.02, 0.10, dot(G, uLamp)), byWall * wall);
   if (uShadeOn > 0.0) {
     vec2 q = vec2(dot(vec4(vPos, 1.0), uShadeX), dot(vec4(vPos, 1.0), uShadeY));
     if (max(abs(q.x), abs(q.y)) < 1.0) sunny *= 1.0 - uShadeOn * texture(uShade, q * 0.5 + 0.5).r;
@@ -61,10 +79,12 @@ void main() {
   sunny *= stormSun(vPos, uEye, uLamp);
   vec3 open = max(uSky0 + N.x * uSkyX + N.y * uSkyY + N.z * uSkyZ, 0.0);
   // Between red walls the shade is red: what little sky there is counts less than the light the other wall throws back.
+  s.sky = mix(s.sky, mix(0.34, 0.62, smoothstep(0.0, 210.0, q.y)), byWall * wall);
   float inside = clamp(1.0 - s.sky, 0.0, 1.0);
   vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, vPos.y));
   vec3 colour = ground * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky + thrown + uBounce * 0.06) * (1.0 - 0.35 * crack * wall);
 
+  if (wet > 0.0) { vec3 H = normalize(uLamp + V); colour += (uSunLight * sunny * pow(max(dot(N, H), 0.0), 60.0) * 0.7 + open * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0)) * wet * (1.0 - river); }
   if (river > 0.004) {
     float t = uTime * 0.6; vec2 q = vGround / 1024.0;
     vec2 wave = (textureLod(uVeil, q * 61.0 + t * 0.02, max(log2(flat_ * 61.0 / 2.0), 2.5)).zw - 0.5) * 0.05 + (textureLod(uVeil, q.yx * 173.0 - t * 0.03, max(log2(flat_ * 173.0 / 2.0), 2.5)).zw - 0.5) * 0.05 * near;

@@ -17,6 +17,11 @@ import { raiseDown } from "./fallen";
 import { createFinds } from "./finds";
 import { kept, Mould, POINTS, WITHIN, type Parts } from "./mould";
 import { createPast, type Caster } from "./past";
+import * as falls from "./falls";
+import { createWater } from "./falls-water";
+import { fallHere } from "../falls.glsl";
+import { BROOK } from "../../world/falls-site";
+import type { FallsPlace } from "../../world/falls";
 import { closeTo, dayAt, raiseGiant } from "./giant";
 import { giantLit } from "./giant-light";
 import type { BoatPlace } from "../../world/boat";
@@ -70,6 +75,8 @@ interface Drawn {
   day?(p: Place, find: Find): number;
   /** Whether it stands higher over the horizon than it is, `far` metres off, as things do in the shimmer over the salt: so much wider, so much higher. */
   looms?(far: number): readonly [number, number];
+  /** It reaches much farther than what one walks through (m): with its birds all that is seen whenever some of it can be. And told in every picture whether all of it is shown. */
+  tall?: number; whole?(yes: boolean): void;
   /** `light`: the places' own shader, laid over the picture as light. */
   inside?(shared: Record<string, IUniform>, past: Record<string, IUniform>, eye: Vector3, skins: Texture, light: ShaderMaterial): Inside;
 }
@@ -79,12 +86,13 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), looms: ship.looms, inside: createShafts(ship.shipLit) },
   cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
   boat: { raise: (m, p, zero) => raiseBoat(m, p as BoatPlace, zero, flock), close: (p) => ovals(p, [[0, 0, 0, 3.5, 1.1]]) },
+  falls: { raise: (m, p, zero) => falls.raiseFalls(m, p as FallsPlace, zero, flock), day: (p, f) => falls.daylight(p as FallsPlace, f), tall: BROOK, whole: (yes) => { fallHere.uFallWay.value.w = yes ? 1 : 0; }, inside: createWater },
   courier: { raise, close: (p) => ovals(p, LAYOUTS[p.layout].solids) },
   fallen: { raise: (m, p, zero) => raiseDown(m, p as FallenPlace, zero), close: (p) => ovals(p, (p as FallenPlace).way.solids), inside: createScraped },
 };
 
 /** A place is worked out from here on (m); in full from there on, and what can be taken. What is large is shown from farther away, and built a while before that. */
-const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.looms ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16)), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
+const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.looms || KINDS[p.kind]?.tall ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16)), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.4, SENT = 7000;
 
@@ -120,7 +128,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   let owed = 0;
   function* build(s: Slot, p: Place): Generator<void> {
     yield* paint.need(p.craft); yield* paint.need("heron"); // (small things are cut from the Heron's leather and bronze)
-    const ground = (x: number, z: number): number => { const wx = p.x + x, wz = p.z + z; return drifted(wx, wz, height(wx, wz)) + p.mound(wx, wz); };
+    const ground = (x: number, z: number): number => { const wx = p.x + x, wz = p.z + z; if (p.under) return p.under(wx, wz); return drifted(wx, wz, height(wx, wz)) + p.mound(wx, wz); };
     s.y = ground(0, 0);
     // The sand round about, measured once: a point every two thirds of a metre, farther apart for what is large.
     const M = 48, cell = Math.max(0.66, reachOf(p) * 2 / M), half = M * cell / 2, net = new Float32Array((M + 1) * (M + 1));
@@ -195,7 +203,8 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
         s.ball.center.set(s.mesh.position.x, s.mesh.position.y + s.caster!.y, s.mesh.position.z); s.ball.radius = s.caster!.r * s.mesh.scale.x;
         // (The birds circle high over it: from near by they are seen when it is not.)
         const r = s.ball.radius, whole = eye.distanceTo(s.ball.center) < FULLY[level] + Math.max(0, r - 10), itself = frustum.intersectsSphere(s.ball), parts = s.parts!, [from, to] = !itself ? parts.birds : whole ? parts.near : eye.distanceTo(s.ball.center) < MIDDLE && parts.middle || parts.far;
-        s.ball.radius = 75; s.mesh.visible = frustum.intersectsSphere(s.ball); s.ball.radius = r;
+        s.ball.radius = KINDS[s.place!.kind]!.tall ?? 75; s.mesh.visible = frustum.intersectsSphere(s.ball); s.ball.radius = r;
+        KINDS[s.place!.kind]!.whole?.(itself && whole);
         s.geometry.setDrawRange(from, to - from);
         if (s.mesh.visible) { numbers.calls++; numbers.triangles += s.geometry.drawRange.count / 3; }
       } else s.mesh.visible = false;
@@ -215,9 +224,10 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       const left = BUDGET - owed;
       numbers.waiting = left <= 0 || !work(began + left) || !known;
       owed = Math.min(BUDGET * 8, Math.max(0, owed + performance.now() - began - BUDGET));
-      let first: Slot | null = null, burning: Slot | null = null;
+      let first: Slot | null = null, burning: Slot | null = null, falling: Slot | null = null;
       for (const s of slots) {
         s.far = s.place ? Math.hypot(s.place.x - x, s.place.z - z, y - s.y) : 1e9;
+        if (s.place?.kind === "falls" && (!falling || s.far < falling.far)) falling = s;
         if (!s.place || !whole(s)) continue;
         s.mesh.position.set(s.place.x - origin.x, s.y, s.place.z - origin.z);
         const looms = KINDS[s.place.kind]?.looms?.(s.far); if (looms) s.mesh.scale.set(looms[0], looms[1], looms[0]); else s.mesh.scale.setScalar(1);
@@ -230,8 +240,8 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       const light = uniforms.uLamp.value as Vector3;
       past.update(first?.caster ?? null, first?.far ?? 1e9, light, origin, dt);
       for (const { kind, it } of insides) {
-        // (Smoke is seen from afar, also when something else is nearer.)
-        const s = kind === "fallen" ? burning : first?.place?.kind === kind ? first : null;
+        // (Smoke is seen from afar, also when something else is nearer; and so is falling water, long before all else is there.)
+        const s = kind === "fallen" ? burning : kind === "falls" ? falling : first?.place?.kind === kind ? first : null;
         it.show(s?.place ?? null, s?.far ?? 1e9, s?.y ?? 0, s?.caster ?? null, past.again, light, origin, t, dt, s?.mesh.visible ? s.mesh : null);
       }
       cull = !warming;

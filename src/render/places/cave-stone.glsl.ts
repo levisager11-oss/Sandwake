@@ -1,8 +1,9 @@
 // The sandstone of the caves, from outside and from within: the skins of the great rocks laid on finer, since one stands
 // before it with a lamp. Where rain and sun have never been it keeps the colours it was laid down in.
 import { WIND } from "../../world/dunes";
-import { FACE, FACE_M, GRAIN, RUST, WALL } from "../rocks/skins";
+import { FACE, FACE_M, GRAIN, RUST, STONE, TIMBER, WALL } from "../rocks/skins";
 import { RANGES } from "../rocks/walls";
+import { FALL_WALL_GLSL, fallHere } from "../falls.glsl";
 import { TABLE } from "./past.glsl";
 import { Vector4, type IUniform } from "three";
 
@@ -15,6 +16,7 @@ export const FLOOR = 99;
 export const kept = (light: number): number => Math.min(1, Math.max(0, light)) ** 0.26;
 
 export const caveUniforms: Record<string, IUniform> = {
+  ...fallHere,
   // Where a shaft of sun meets the floor, and what it throws back into the room (the same for all colours: the light has its own).
   uGlow: { value: new Vector4(0, 0, 0, 0) },
   // The painted wall: across it, up it (both 0 to 1), and out of it (m).
@@ -61,7 +63,36 @@ vec3 caveSand(highp sampler2DArray skins, vec2 at, float ripples, float dist, in
   return mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(0.40 + (wide.a - 0.44) * 0.7 + (grit.a - 0.5) * 0.8 * near - 0.12 * sin(wave) * r, 0.0, 1.0));
 }
 `;
-export const CAVE_GLSL = CAVE_GLOW_GLSL + /* glsl */`
+/** The red rock at a waterfall, and the light that has come through the water. */
+const FALLS_GLSL = FALL_WALL_GLSL + /* glsl */`
+vec3 intoFall(vec3 d) { return vec3(dot(d.xz, uFallWay.xy) * uFallWay.z, d.y, uFallWay.x * d.z - uFallWay.y * d.x); }
+// How much of the light that comes along w to a place q (both in the space of the fall) gets through the falling water: threads and gaps, that run down over whatever they fall on. soft: how blurred.
+float watered(vec3 q, vec3 w, float soft) {
+  float a = q.z + 19.0;
+  if (a <= 0.0 || w.z > -0.08) return 1.0;
+  vec2 at = q.xy - w.xy * (a / w.z); float t = uTime * 0.62;
+  float one = textureLod(uSkins, vec3(at.y * 0.030 + t, at.x * 0.110, ${TIMBER}.0), 1.0 + soft).a, two = textureLod(uSkins, vec3(at.x * 0.045, at.y * 0.024 + t * 0.8, ${RUST}.0), 0.5 + soft).a;
+  return mix(1.0, clamp(0.62 + (one - 0.5) * 2.2 + (two - 0.44) * 3.0, 0.10, 1.75), smoothstep(8.5, 4.5, abs(at.x)));
+}
+// The net of light that a pool throws up on the rock over it.
+float netted(vec3 p) {
+  vec2 q = (p.xz + p.y * vec2(0.37, 0.61)) * 0.16; float a = textureLod(uSkins, vec3(q + uTime * vec2(0.021, 0.013), ${RUST}.0), 1.0).a - 0.44, b = textureLod(uSkins, vec3(q.yx * 1.31 - uTime * vec2(0.017, 0.024), ${RUST}.0), 1.0).a - 0.44;
+  float line = 1.0 - smoothstep(0.0, 0.075, abs(a - b)); return line * line;
+}
+// The rock itself: what the caves are made of in the colours of the canyon, wet and dark, with moss on what looks up.
+void redden(vec3 p, vec3 G, float bed, float deep, inout vec3 N, inout vec3 colour, inout float shine, inout float gloss) {
+  vec3 q = byFall(p); float grey = dot(colour, vec3(0.34, 0.42, 0.24)), layer = 0.5 + 0.5 * sin(bed * 0.72 + 1.4 * sin(bed * 0.23 + 1.0));
+  vec3 hue = mix(vec3(1.62, 0.76, 0.50), vec3(1.72, 1.10, 0.78), smoothstep(0.45, 0.85, layer)); colour = grey * hue * mix(1.0, 0.86, deep);
+  vec4 tuft = texture(uSkins, vec3((q.xz + q.y * vec2(0.4, 0.7)) * 0.21, ${RUST}.0)), leaf = texture(uSkins, vec3((q.xy + q.zz) * 0.83, ${GRAIN}.0));
+  float wet = smoothstep(1.0, -7.0, q.z + (tuft.a - 0.44) * 5.0) * smoothstep(34.0, 12.0, length(q + vec3(0.0, 0.0, 16.0))), run = smoothstep(0.52, 0.62, texture(uSkins, vec3(q.x * 0.21, q.y * 0.034, ${STONE}.0)).a);
+  colour *= mix(1.0, 0.50 - 0.12 * run, wet);
+  // (It needs light: far in there is none, and none under the brow but a film.)
+  float moss = smoothstep(0.02, 0.42, wet * (0.30 + 0.60 * smoothstep(-0.25, 0.75, G.y)) * (1.0 - smoothstep(-11.0, -6.0, q.z)) + (tuft.a - 0.44) * 1.3 + (leaf.a - 0.5) * 0.35 - 0.30);
+  colour = mix(colour, mix(vec3(0.040, 0.058, 0.016), vec3(0.120, 0.160, 0.046), clamp(leaf.a * 1.5 - 0.25, 0.0, 1.0)), moss * 0.92); N = normalize(N + vec3(leaf.x - 0.5, 0.0, leaf.y - 0.5) * moss * 1.2);
+  shine = 0.30 * wet * (1.0 - 0.8 * moss) * (0.6 + 0.6 * run); gloss = 0.62;
+}
+`;
+export const CAVE_GLSL = CAVE_GLOW_GLSL + FALLS_GLSL + /* glsl */`
 uniform vec4 uWallX, uWallY, uWallZ;
 uniform sampler2D uDrawn;
 // One skin from one side: 0 along x, 1 from above, 2 along z.

@@ -3,6 +3,7 @@
 //
 // Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
 // of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
+import { fallNear, withFalls } from "./falls-site";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
@@ -169,17 +170,19 @@ export function cutAt(x0: number, z0: number, k: 0 | 1): Cut {
 export const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * Math.sin(u * 6 * Math.PI) * (1 - u * u);
 /** Up to this share of the floor's half width the river's bed reaches; and from this value of its noise on there is water in it. */
 export const BED = 0.40, RIVER = -0.10;
-/** Whether the river runs at a place of the canyon. */
-export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return off < wide * (BED + 0.06) && riverRuns(x, z); };
+/** Whether the river runs at a place of the canyon, or the water that comes to it from a fall: what lies lower than the river's banks there is wet. */
+export const riverAt = (x: number, z: number): boolean => { const { off, wide } = cutAt(x, z, 0); return riverRuns(x, z) && (off < wide * (BED + 0.06) || !!fallNear(x, z, 120)); };
 /** Whether the wide gorge at a place has a river in it at all. */
 export const riverRuns = (x: number, z: number): boolean => noise(x / 5200, z / 5200, 439) > RIVER;
 /** How high the plateau lies. */
 export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
+/** The floor of a wide gorge, so far from its middle as `gorge` tells it. */
+export const floorOf = (main: number): number => FLOOR + 5 * smooth(BED, 1.15, main) ** 1.5;
 function canyon(x: number, z: number): number {
   const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
   // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
-  const a = FLOOR + 5 * smooth(BED, 1.15, main) ** 1.5, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
-  return Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1));
+  const a = floorOf(main), b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
+  return withFalls(Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1)), x, z);
 }
 
 /** The sea. */

@@ -298,12 +298,15 @@ void main() {
   if (stuff == ${ROCK}) {
     N = G; shine = 0.0; deep = vOn.y;
     rock(vOwn, V, dist, vOn.x, deep, above, N, colour, open);
+    if (sheet == ${M.RED}) redden(vPos, G, vOn.x, deep, N, colour, shine, gloss);
     // Daylight has come one way in there (worn and age tell which): that brings out the grain of the stone.
     vec3 way = vec3(vHow.y * 2.0 - 1.0, 0.0, vHow.z * 2.0 - 1.0); way.y = sqrt(max(0.0, 1.0 - dot(way, way)));
     day *= mix((0.22 + max(dot(N, way), 0.0)) / (0.22 + max(dot(G, way), 0.0)), 1.0, smoothstep(0.5, 0.9, day));
   }
 
+  bool byWater = indoors && uFallHere.w > 0.0; vec3 atFall = byWater ? byFall(vPos) : vec3(0.0);
   float sunny = reaches(vPos);
+  if (byWater) sunny *= mix(1.0, watered(atFall, intoFall(uLamp), 0.0), smoothstep(-19.0, -16.0, atFall.z));
   if (sunny > 0.0) {
     // (In a cave the edges of the light are looked at from close by. The grain of the stone frays them.)
     if (stuff == ${ROCK} || above > 50.0 || (salted && indoors && stuff == ${M.SAND})) sunny *= sunIn(vPos + (N - G) * 0.12, G, stuff == ${ROCK} ? 0.06 : 0.0);
@@ -318,7 +321,12 @@ void main() {
   float gale = stormShade(vPos, uEye);
   vec3 lamp = (torch(vPos, N) + torch(vPos, -N) * 0.55 * clear_) / gale * (stuff == ${ROCK} || above > 50.0 ? open : 1.0), lit = sun * rough(N, V) * (stuff == ${ROCK} ? mix(1.0, open, 0.6) : 1.0) + around(N, open) * day + mix(lamp, vec3(dot(lamp, vec3(0.42))), 0.36 * crust); // (white stays white, also by a flame)
   // (And what the sun has lit in there lights the rest of the room.)
-  if (indoors) lit += uSunLight * (salted ? vec3(1.0, 0.92, 0.81) : vec3(1.0, 0.80, 0.58)) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
+  if (byWater) {
+    // Behind a waterfall it comes through the bright water, in threads that run down over the walls, and up from the pool in a net.
+    float bright = fallSun(vec3(0.0, 8.0, -20.0)) * reaches(vPos), far_ = smoothstep(-15.0, -7.0, atFall.z), much = mix(1.0, watered(atFall, normalize(vec3(0.0, 3.2, -17.0) - atFall), 1.3), 0.25 + 0.75 * far_);
+    lit += around(N, open) * day * (much - 1.0) + (uSunLight * bright * 0.80 + max(uSky0, 0.0) * 0.55) * vec3(0.84, 1.0, 0.95) * day * open * much;
+    lit += uSunLight * bright * vec3(0.92, 1.0, 0.94) * netted(vPos) * smoothstep(0.55, -0.45, N.y) * smoothstep(-3.0, -11.0, atFall.z) * smoothstep(13.0, 3.0, abs(atFall.y - 1.0)) * smoothstep(17.0, 9.0, abs(atFall.x)) * 0.55;
+  } else if (indoors) lit += uSunLight * (salted ? vec3(1.0, 0.92, 0.81) : vec3(1.0, 0.80, 0.58)) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
   if (indoors || uDay < 1.0) lit += glow(vPos, N) * open * deep;
   if ((indoors || above > 50.0) && dot(uWallZ.xyz, uWallZ.xyz) > 0.5) lit += room(vPos) / gale * open * deep; // (only with a cave near by has that wall a direction)
   if (back > 0.0) {

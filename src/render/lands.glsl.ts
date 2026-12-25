@@ -1,5 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
+import { FALLS_GLSL } from "./falls.glsl";
 import { BED, FALL, FLOOR, LANDS, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
@@ -82,11 +83,12 @@ float gorge(vec2 w, float size, uint seed, float halfway, float more) {
   return off < wide ? off / wide : 1.0 + (off - wide) / 58.0;
 }
 float ledges(float u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u + 0.075 * sin(u * 18.849555921538759) * (1.0 - u * u); }
+${FALLS_GLSL}
 float other(vec2 w) {
   float top = 236.0 + 13.0 * noise(w / 2700.0, 431u) + 4.0 * noise(w / 640.0, 434u);
   float one = gorge(w, 6800.0, 432u, 92.0, 38.0), two = gorge(w + vec2(900.0, -400.0), 2900.0, 436u, 36.0, 12.0);
   float p = smoothstep(${BED.toFixed(2)}, 1.15, one), q = min(1.0, two), a = ${FLOOR.toFixed(1)} + 5.0 * p * sqrt(p), b = ${(FLOOR + 14).toFixed(1)} + 4.0 * q * q * q * q;
-  return min(a + (top - a) * ledges(one - 1.0), b + (top - b) * ledges(two - 1.0));
+  return falls(min(a + (top - a) * ledges(one - 1.0), b + (top - b) * ledges(two - 1.0)), top, w);
 }`,
   coast: COAST_GLSL + /* glsl */`
 float ledges(float u) { return u <= 0.0 ? 0.0 : u >= 1.0 ? 1.0 : u + 0.075 * sin(u * 18.849555921538759) * (1.0 - u * u); }
