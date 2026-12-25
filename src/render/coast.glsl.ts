@@ -85,7 +85,16 @@ void main() {
 #endif
     vec3 rock = vec3(0.0), W = G;
     if (wall > 0.003 && known && s.told.y < ${(ROUND + 38 + FALL - SURF).toFixed(1)} && s.told.x < 900.0) gAlong = bayAlong(at);
-    if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, shut);
+    if (wall > 0.003) {
+      rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, shut);
+      // What one steers by from kilometres out: thick beds that run on along the coast and dip slowly, chalk here and dark stone there, a foot that never dries, and turf that hangs over the edge in tongues.
+      float along_ = at.x + at.y; vec4 beds = textureLod(uVeil, vec2(along_ / 7300.0, up / 310.0 + 0.16 * (land.y - 0.5)), max(log2(foot * 1.7), 0.7));
+      rock *= mix(vec3(0.74, 0.71, 0.68), vec3(1.34, 1.32, 1.27), smoothstep(0.30, 0.70, 0.55 * land.z + 0.45 * beds.y + 0.9 * (beds.z - 0.5))) * mix(0.62, 1.0, smoothstep(2.0, 24.0, up + 14.0 * (beds.z - 0.5)));
+      if (net_ > 0.0 || s.told.y > 2000.0) {
+        float hangs = ${(1 / (1 - UNDERCLIFF[3])).toFixed(4)} * (s.told.y - 2000.0) - up; vec4 tongues = textureLod(uVeil, vec2(along_ / 410.0, up / 1900.0), max(log2(foot * 1.25), 1.0));
+        float turf = smoothstep(2.0, -2.0, hangs - 3.0 - 62.0 * max(tongues.z - 0.50, 0.0) - 16.0 * max(tongues.y - 0.5, 0.0)); rock = mix(rock, vec3(0.300, 0.275, 0.165), 0.85 * turf); W = normalize(mix(W, G, 0.6 * turf));
+      }
+    }
     Lies lies = Lies(vec3(0.4), vec2(0.0), 0.0); bool shore_ = known && s.told.x > ${(FALL - 8).toFixed(1)} && up < 40.0;
     if (wall < 0.98) {
       if (shore_) lies = sands(at, size_, bed_, surf.wetted + 0.35, s.told.x - ${FALL.toFixed(1)}, mid_);
