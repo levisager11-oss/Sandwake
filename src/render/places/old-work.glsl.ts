@@ -12,7 +12,8 @@ export const workUniforms: Record<string, IUniform> = {
   uDust: { value: new Vector4(0.60, 0.50, 0.385, 1) },
 };
 
-/** Needs uSkins, `turned`, and the two skins every material has read already (`coarse`, `fine`). */
+/** What lies indoors has no height over the ground to tell: in its place stands how much of the fire's light gets there, 10 + 10 times the root of it.
+ * Needs uSkins, `turned`, and the two skins every material has read already (`coarse`, `fine`). */
 export const WORK_GLSL = /* glsl */`${TURN_GLSL}
 uniform vec4 uLava, uDust;
 float pip(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }

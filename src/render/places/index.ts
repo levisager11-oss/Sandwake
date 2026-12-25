@@ -70,6 +70,8 @@ interface Drawn {
   close?(p: Place): Caster["close"];
   /** How much daylight gets to where a find lies, 0 to 1, if it can lie indoors. Asked once everything else is there. */
   day?(p: Place, find: Find): number;
+  /** The same for the light of the fire below, where there is one: as it is kept with a point (see old-work.glsl.ts). */
+  fire?(p: Place, find: Find): number;
   /** Whether it stands higher over the horizon than it is, `far` metres off, as things do in the shimmer over the salt: so much wider, so much higher. */
   looms?(far: number): readonly [number, number];
   /** From how far it is seen (m), if that is farther than its size tells. */
@@ -81,7 +83,7 @@ const ovals = (p: Place, solids: readonly (readonly [number, number, number, num
 const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   giant: { raise: (m, p, zero) => raiseGiant(m, p as GiantPlace, zero, flock), close: (p) => closeTo(p as GiantPlace), day: (p, f) => dayAt(p as GiantPlace, f), inside: createShafts(giantLit) },
   ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), looms: ship.looms, inside: createShafts(ship.shipLit) },
-  observatory: { raise: (m, p, zero) => observatory.raiseObservatory(m, p as ObservatoryPlace, zero, flock), close: (p) => observatory.closeTo(p as ObservatoryPlace), day: (p, f) => observatory.dayAt(p as ObservatoryPlace, f), looms: observatory.looms, seen: observatory.SEEN, inside: createShafts(observatory.observatoryLit) },
+  observatory: { raise: (m, p, zero) => observatory.raiseObservatory(m, p as ObservatoryPlace, zero, flock), close: (p) => observatory.closeTo(p as ObservatoryPlace), day: (p, f) => observatory.dayAt(p as ObservatoryPlace, f), fire: (p, f) => observatory.fireAt(p as ObservatoryPlace, f), looms: observatory.looms, seen: observatory.SEEN, inside: createShafts(observatory.observatoryLit) },
   cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
   boat: { raise: (m, p, zero) => raiseBoat(m, p as BoatPlace, zero, flock), close: (p) => ovals(p, [[0, 0, 0, 3.5, 1.1]]) },
   courier: { raise, close: (p) => ovals(p, LAYOUTS[p.layout].solids) },
@@ -143,6 +145,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     if (drawn.day) for (const f of s.finds) {
       const g = f.mesh.geometry = f.mesh.geometry.clone(), how = g.getAttribute("aHow") as BufferAttribute, light = kept(drawn.day(p, f.find)), a = how.array as Uint8Array;
       for (let k = 0; k < a.length; k += 4) { a[k] += 16 * WITHIN; a[k + 1] *= light; }
+      if (drawn.fire) { const on = g.getAttribute("aOn").array as Float32Array, much = drawn.fire(p, f.find); for (let k = 3; k < on.length; k += 4) on[k] = much; }
       yield;
     }
     // How large it is in all, for the light and for the picture.

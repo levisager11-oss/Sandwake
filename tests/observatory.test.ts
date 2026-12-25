@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createFlight } from "../src/flight/flight";
-import { HERON } from "../src/flight/spec";
+import { CRAFTS, HERON, SPECS, type Craft } from "../src/flight/spec";
 import { BIRD, Mould, POINTS } from "../src/render/places/mould";
 import { looms, raiseObservatory, SEEN } from "../src/render/places/observatory";
 import { flock } from "../src/render/places/raise";
@@ -162,4 +162,23 @@ describe("the observatory on the volcano", () => {
     expect(stairAt(STAIR.from)).toBeCloseTo(FOOT, 6); expect(stairAt(STAIR.to)).toBeCloseTo(HIGH, 6); expect(HIGH - 0.3 - stairAt(OPEN)).toBeGreaterThan(2.0); expect(INNER - STAIR.in).toBeGreaterThan(1.4);
     expect(stepsAt(STEPS.z0)).toBeCloseTo(LEVELLED[0].y - level + 0.04, 1); for (let y = 0; y < 9; y += 0.05) { const c = partedAt(y); expect(c.half).toBeLessThan(0.25); expect(Math.abs(c.a - CRACK.a)).toBeLessThan(0.15); } expect(angleOf(1, 0)).toBeCloseTo(Math.PI / 2, 9);
   });
+});
+
+describe("the ledge below the observatory", () => {
+  const [ledge] = LEVELLED;
+  /** Comes in from `from` degrees, some 40 m above the ledge, holds towards it, and pulls up over it. */
+  function comeIn(c: Craft, from: number): { stands: boolean; far: number; harm: number } {
+    const a = deg(from), x = ledge.x + Math.cos(a) * 330, z = ledge.z + Math.sin(a) * 330, spec = SPECS[c], f = createFlight(spec, { x, z, y: Math.max(height(x, z) + 34, ledge.y + 42), heading: Math.atan2(ledge.x - x, -(ledge.z - z)), speed: 40 }), run = newRun(f, f.heading, 1, 9000);
+    for (let t = 0; t < 60 && !run.end && !(f.onSand && f.rest > 0.9); t += 1 / 120) {
+      const dx = ledge.x - f.x, dz = ledge.z - f.z, d = Math.hypot(dx, dz), way = Math.atan2(dx, -dz) - f.heading, off = Math.atan2(Math.sin(way), Math.cos(way)), sinks = (ledge.y + spec.stand + 8 - f.y) / Math.max(30, d - 60), low = d < 80 || f.onSand;
+      runStep(run, f, { x: d > 45 ? Math.max(-1, Math.min(1, off * 2.5)) : 0, y: low ? 0.8 : Math.max(-0.7, Math.min(0.6, (sinks - f.vy / Math.max(10, Math.hypot(f.vx, f.vz))) * 3)), beat: !low && f.vy / 40 < sinks - 0.05 ? 0.6 : 0, fold: 0 }, 1 / 120);
+    }
+    return { stands: f.onSand && f.rest > 0.9 && !f.crashed, far: Math.hypot(f.x - ledge.x, f.z - ledge.z), harm: 1 - run.hull };
+  }
+  it("has room for every aircraft, from all sides on which there is air", () => {
+    for (const c of CRAFTS) {
+      const all = [100, 130, 160, 180, 200, 230, 260].map((from) => comeIn(c, from)), good = all.filter((q) => q.stands && q.far < 60 && q.harm < 0.3);
+      expect(good.length, `${c}: ${all.map((q) => `${q.stands ? "stands" : "-"} ${q.far.toFixed(0)} m ${q.harm.toFixed(2)}`).join(", ")}`).toBeGreaterThan(3);
+    }
+  }, 30000);
 });

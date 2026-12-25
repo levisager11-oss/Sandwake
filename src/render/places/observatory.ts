@@ -24,6 +24,8 @@ export function closeTo(p: ObservatoryPlace): Caster["close"] { const { o } = p.
 const own = (p: ObservatoryPlace, x: number, z: number): [number, number] => { const c = Math.cos(p.turn), s = Math.sin(p.turn); return [c * (x - p.x) + s * (z - p.z), c * (z - p.z) - s * (x - p.x)]; };
 /** How much daylight there is where a find lies. */
 export function dayAt(p: ObservatoryPlace, f: Find): number { const [x, z] = own(p, f.x, f.z), y = f.y - p.home.level + 0.25, room = roomAt(p.home, x, y, z); return room ? Math.min(1, lightAt(p.home.holes, room, z, x, y, null).sky * 2.4 + 0.04) : 1; }
+/** And how much of the fire's, as it is kept with a point. */
+export function fireAt(p: ObservatoryPlace, f: Find): number { const [x, z] = own(p, f.x, f.z), y = f.y - p.home.level + 0.25, room = roomAt(p.home, x, y, z); return 10 + 10 * Math.sqrt(room ? Math.min(1, lightAt(p.home.holes, room, z, x, y, null).fire + 0.03) : 0); }
 /** Seen from the foot of the mountain it stands on the rim a little larger than it is. (It only ever grows as one comes nearer.) */
 export function looms(far: number): readonly [number, number] { const wide = 1 + 2.0 * smooth(500, 7000, far); return [wide, wide]; }
 /** From so far it is seen (m): one flies towards it for a long time. */
