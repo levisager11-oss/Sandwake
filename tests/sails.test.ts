@@ -1,8 +1,9 @@
 // The sails, checked without a picture: a canvas that paints nothing but counts how much it would have had to.
 import { DataTexture } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { CRAFTS, type Craft } from "../src/flight/spec";
+import { CRAFTS, FIRST, type Craft } from "../src/flight/spec";
 import { newPose } from "../src/flight/wings";
+import { FULMAR_KIT } from "../src/render/craft/fulmar";
 import { HERON_KIT } from "../src/render/craft/heron";
 import { LAMMER_KIT } from "../src/render/craft/lammer";
 import { makeCraft, type Craft as Craft3D, type Kit } from "../src/render/craft/model";
@@ -51,12 +52,13 @@ function fakeCanvas(): object {
 beforeAll(() => { vi.stubGlobal("document", { createElement: fakeCanvas }); });
 afterAll(() => { vi.unstubAllGlobals(); });
 
-const KITS: Record<Craft, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT };
+const KITS: Record<Craft, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
 const all = CRAFTS.flatMap((c) => SAILS[c].map((id) => [id, c] as const));
 
 describe("the sails", () => {
-  it("are three for each aircraft, each with a name of its own", () => {
-    for (const c of CRAFTS) { expect(SAILS[c]).toHaveLength(3); for (const id of SAILS[c]) expect(id.startsWith(c + "-")).toBe(true); }
+  it("are three for each of the first four aircraft, each with a name of its own; the Fulmar has none so far", () => {
+    expect(SAILS.fulmar).toEqual([]);
+    for (const c of FIRST) { expect(SAILS[c]).toHaveLength(3); for (const id of SAILS[c]) expect(id.startsWith(c + "-")).toBe(true); }
     expect(new Set(all.map(([id]) => id)).size).toBe(12);
   });
 

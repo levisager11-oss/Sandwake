@@ -2,7 +2,7 @@
 // together from the same table, so what one walks round and what one can take is where one sees it.
 //
 // All of it in the place's own space, which is that of an aircraft on the ground: x to the right, z to the back.
-import type { Craft } from "../flight/spec";
+import type { FirstCraft } from "../flight/spec";
 import { oval } from "../walk/walker";
 import { WIND } from "./dunes";
 import { noise, rand2 } from "./noise";
@@ -13,7 +13,7 @@ export interface Lie { x: number; z: number; up: number; heading: number; pitch:
 /** x, z, up, turn, tilt. */
 type Spot = readonly [number, number, number, number, number];
 export interface Layout {
-  name: string; craft: Craft;
+  name: string; craft: FirstCraft;
   /** The youngest and the oldest it can be, 0 to 1. */
   age: readonly [number, number];
   /** Where the wind blows to, as a heading in its own space: cloth and sand lie with it. */

@@ -44,3 +44,18 @@ export const underWings = (z0: number, z1: number): Shade => (angle, z) => {
   const a = Math.abs(angle), flank = Math.exp(-(((a - 1.75) / 0.45) ** 2)) * (z > z0 && z < z1 ? 0.35 : 0);
   return 1 - flank - 0.18 * Math.max(0, -Math.cos(a));
 };
+
+/** Strakes of a boat from z0 to z1: long planks whose lower edges stand proud of the next, `high` metres. `edges` go down one flank from the ridge to the keel. */
+export function strakes(s: Solid, body: Body, z0: number, z1: number, edges: readonly number[], rows: number, shade: Shade, high = 0.016): void {
+  const { onHull, hullU, hullV, section } = body, n = edges.length - 1, across = 4;
+  const at = (j: number): number => z0 + (z1 - z0) * j / rows;
+  for (const way of [1, -1]) for (let k = 0; k < n; k++) {
+    const a0 = edges[k], a1 = edges[k + 1], last = k === n - 1;
+    // Across a plank: its upper edge under the one above, its flat, its lower edge, and the way back in.
+    const angle = (i: number, z: number): number => i < across - 1 ? a0 + (a1 - a0) * i / (across - 2) + (i === 0 && k ? -0.012 / Math.max(0.12, section(z).w) : 0) : a1;
+    const off = (i: number): number => i === across ? -0.012 : i === across - 1 ? (last ? 0 : high * 0.45) : last ? high * (1 - i / (across - 2)) * 0.4 : (k ? 0 : high * 0.8) + high * (i / (across - 2)) * (k ? 1 : 0.2);
+    s.sheet(across, rows, (i, j, out) => { const z = at(j); onHull(z, way * angle(i, z), off(i) * Math.min(1, 0.35 + section(z).w * 1.6), out); },
+      (i, j) => { const z = at(j); return [hullU(z), hullV(way * Math.min(a1, Math.max(0, angle(i, z))))]; }, way > 0,
+      (i, j) => { const z = at(j); return (i === 0 && k ? 0.62 : i === across ? 0.45 : 1) * shade(way * angle(i, z), z); }, (i) => i === across - 1 && !last ? 0.9 : i === across - 2 && !last ? 0.55 : 0);
+  }
+}

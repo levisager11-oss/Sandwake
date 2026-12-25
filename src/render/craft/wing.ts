@@ -145,6 +145,18 @@ function buildArm(s: Solid, j: number, cells: Cells, own: Bones): void {
   }
   s.cell = cells.rod;
   bolts(s, L, 0.15 * k, 0, 0.125 * k, 6, 0.014 * k);
+  hinges(s, cells, own, "arm");
+}
+
+/** Hinges of the ribs that sit on the arm or the forearm. */
+function hinges(s: Solid, cells: Cells, own: Bones, on: "arm" | "fore"): void {
+  // (The arm is thicker: there they stand behind it.)
+  const { stout: k } = own, z = on === "arm" ? 0.13 * k : 0;
+  for (const rib of own.plan.ribs) if (rib.on === on) {
+    s.cell = cells.bronze;
+    s.place(place(g, rib.x, 0, 0.03 * k + z)).block(0.15 * k, 0.17 * k, 0.3 * k, 0.02 * k);
+    pin(s, rib.x, 0, 0.09 * k + z, 0.055 * k, 0.22 * k, cells.steel, 10);
+  }
 }
 
 function buildForearm(s: Solid, j: number, cells: Cells, own: Bones): void {
@@ -160,12 +172,7 @@ function buildForearm(s: Solid, j: number, cells: Cells, own: Bones): void {
   // Clamps that tie them together.
   s.cell = cells.steel;
   for (const x of [0.42, 0.78, 1.42, 1.72]) s.place(place(g, x * a, 0, 0.002)).block(0.065 * k, 0.13 * k, (0.31 - 0.05 * (x / 2.05)) * k, 0.018 * k);
-  // Hinges of the ribs that sit on it.
-  for (const rib of own.plan.ribs) if (rib.on === "fore") {
-    s.cell = cells.bronze;
-    s.place(place(g, rib.x, 0, 0.03 * k)).block(0.15 * k, 0.17 * k, 0.3 * k, 0.02 * k);
-    pin(s, rib.x, 0, 0.09 * k, 0.055 * k, 0.22 * k, cells.steel, 10);
-  }
+  hinges(s, cells, own, "fore");
   // Pulley for the tendons on the elbow.
   pin(s, 0, own.pulley, 0, 0.075 * k, 0.05 * k, cells.rod, 12);
   // Wrist cheeks.

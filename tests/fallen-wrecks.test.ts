@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
-import { CRAFTS } from "../src/flight/spec";
+import { FIRST } from "../src/flight/spec";
 import type { Fallen } from "../src/net/fallen";
 import { createPlaces } from "../src/render/places";
 import { createBlockers } from "../src/render/blockers";
@@ -15,7 +15,7 @@ import { rand2 } from "../src/world/noise";
 import { fallenHere, lookAhead, moundAt, placesNear, reachOf } from "../src/world/places";
 import { drifted, islandsNear, nearest, type Near } from "../src/world/rocks";
 
-const sand = (x: number, z: number): number => drifted(x, z, height(x, z)), some = (k: number, x: number, z: number): Fallen => ({ x, z, turn: rand2(k, 1, 901) * 6 - 3, craft: CRAFTS[k % 4], leg: 1 + k % 9, name: k % 5 ? "Mira " + k : "" });
+const sand = (x: number, z: number): number => drifted(x, z, height(x, z)), some = (k: number, x: number, z: number): Fallen => ({ x, z, turn: rand2(k, 1, 901) * 6 - 3, craft: FIRST[k % 4], leg: 1 + k % 9, name: k % 5 ? "Mira " + k : "" });
 const here = (f: Fallen, far = 160): FallenPlace | undefined => placesNear(f.x, f.z, far, true).filter(isFallen).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
 const lay = (list: readonly Fallen[]): FallenPlace[] => { fallenHere(list); return list.flatMap((f) => placesNear(f.x, f.z, 160).filter(isFallen).filter((p) => p.name === f.name && p.craft === f.craft && Math.hypot(p.x - f.x, p.z - f.z) < 151)); };
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };

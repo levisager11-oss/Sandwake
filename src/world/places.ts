@@ -1,6 +1,6 @@
 // What lies out there for whoever lands and climbs out. Always the same, like the rocks. Every kind of place stands in
 // the same net and has one line in KINDS.
-import type { Craft } from "../flight/spec";
+import type { FirstCraft } from "../flight/spec";
 import type { Fallen } from "../net/fallen";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
@@ -28,7 +28,7 @@ export interface Place {
   turn: number; mirror: boolean;
   seed: number;
   /** Which of the arrangements, and of which aircraft. */
-  layout: number; craft: Craft;
+  layout: number; craft: FirstCraft;
   /** How long it has lain there: 0 since last week, 1 longer than anybody remembers. */
   age: number;
   finds: Find[];

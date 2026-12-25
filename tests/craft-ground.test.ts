@@ -6,6 +6,7 @@ import { createFlight } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft as Kind } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
 import { createCraft, footprint, type Craft } from "../src/render/craft";
+import { FULMAR_KIT } from "../src/render/craft/fulmar";
 import { HERON_KIT } from "../src/render/craft/heron";
 import { TOES, sideOf } from "../src/render/craft/joints";
 import type { Kit } from "../src/render/craft/kit";
@@ -16,7 +17,7 @@ import { SHRIKE_KIT } from "../src/render/craft/shrike";
 import { SWIFT_KIT } from "../src/render/craft/swift";
 import { oval } from "../src/walk/walker";
 
-const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT };
+const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
 /** How far a walker's eyes keep from what they cannot walk through (m), and how far a hand reaches from there. */
 const ROOM = 0.35, REACH = 1.6;
 
