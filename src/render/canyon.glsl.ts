@@ -99,7 +99,7 @@ void main() {
   vec3 thrown = MID * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * inside * (0.55 + 0.45 * smoothstep(${FLOOR.toFixed(1)}, 230.0, vPos.y));
   vec3 colour = ground * (uSunLight * sunny * max(dot(N, uLamp), 0.0) + open * 0.5 * s.sky + thrown + uBounce * 0.06) * (1.0 - 0.35 * crack * wall);
 
-  if (wet > 0.0) { vec3 H = normalize(uLamp + V); colour += (uSunLight * sunny * pow(max(dot(N, H), 0.0), 60.0) * 0.22 + open * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0)) * wet * (1.0 - river); }
+  if (wet * wall > 0.0) { vec3 H = normalize(uLamp + V); colour += (uSunLight * sunny * pow(max(dot(N, H), 0.0), 60.0) * 0.22 + open * 0.10 * pow(1.0 - max(dot(N, V), 0.0), 3.0)) * wet * wall * (1.0 - river); }
   if (river > 0.004) {
     float t = uTime * 0.6; vec2 q = vGround / 1024.0;
     vec2 wave = (textureLod(uVeil, q * 61.0 + t * 0.02, max(log2(flat_ * 61.0 / 2.0), 2.5)).zw - 0.5) * 0.05 + (textureLod(uVeil, q.yx * 173.0 - t * 0.03, max(log2(flat_ * 173.0 / 2.0), 2.5)).zw - 0.5) * 0.05 * near;
