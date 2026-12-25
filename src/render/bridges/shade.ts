@@ -1,7 +1,7 @@
 // The bridges and pillars that throw their shadows on the ground now: told by whoever builds them, asked for by blockers.ts.
 import type { Bridge } from "../../world/bridges";
 
-/** One of them as sixty balls: x, y, z and radius of each in the world. */
+/** One of them as some hundred balls: x, y, z and radius of each in the world. */
 export interface Hung { of: Bridge; balls: Float32Array; x: number; z: number; r: number; low: number; top: number }
 const all = new Map<Bridge, Hung>();
 export const hung = {

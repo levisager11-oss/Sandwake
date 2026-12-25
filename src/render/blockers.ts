@@ -18,8 +18,8 @@ export const LEVELS = [0, 0.06, 0.15, 0.27, 0.40, 0.52, 0.62, 0.70, 0.77, 0.83, 
 const ROUND = 96, TURNS = 64;
 /** Rows of the table: how many islands and how many rocks there can be. Both have room to spare. */
 const WIDE = 64, MOST = 420;
-/** Bridges of rock and pillars in the gorges of the canyon that throw shadows at once: light goes under them. Each has one row more, of balls that fill its rock (bridges/beads.ts), and the first of these rows says where each is. */
-const HUNG = 12, HANGS = 5200, ROWS = MOST + 3 + HUNG;
+/** Bridges of rock and pillars in the gorges of the canyon that throw shadows at once: light goes under them. Each has two rows more, of balls that fill its rock (bridges/beads.ts), and a row before all of these says where each is. */
+const HUNG = 10, HANGS = 5200, ROWS = MOST + 3 + HUNG * 2;
 /** How far off a cliff still counts, and a needle (m): farther away their shadows cannot be made out. */
 const FAR = 14500, NEAR = 6500;
 /** How far beside a rock its shadow's edge is still told (radians): more than the light moves from one look to the next. */
@@ -80,7 +80,7 @@ float rocks(sampler2D table, vec2 p, float h, vec2 d, float slope, float best) {
     float in_ = -1e3, flat_ = 1.0 / sqrt(1.0 + slope * slope);
     int balls = int(more.y);
     for (int k = 0; k < balls; k++) {
-      vec4 ball = texelFetch(table, ivec2(k, ${MOST + 3} + g), 0);
+      vec4 ball = texelFetch(table, ivec2(k & ${WIDE - 1}, ${MOST + 3} + g * 2 + (k >> 6)), 0);
       to = ball.xz - p; along = dot(to, d);
       if (along <= 0.0) continue;
       vec2 off = vec2(dot(to, e), (h + slope * along - ball.y) * flat_);
@@ -102,11 +102,11 @@ float under(sampler2D table, vec2 p, float h) {
     float shut = 0.0;
     int balls = int(texelFetch(table, ivec2(${WIDE / 2} + g, ${MOST + 2}), 0).y);
     for (int k = 0; k < balls; k += 3) {
-      vec4 ball = texelFetch(table, ivec2(k, ${MOST + 3} + g), 0);
+      vec4 ball = texelFetch(table, ivec2(k & ${WIDE - 1}, ${MOST + 3} + g * 2 + (k >> 6)), 0);
       vec3 to = ball.xyz - vec3(p.x, h, p.y); float far = max(length(to), ball.w);
       shut += ball.w * ball.w / (far * far) * max(to.y / far, 0.0);
     }
-    left *= 1.0 - min(shut * 1.3, 0.75);
+    left *= 1.0 - min(shut * 1.1, 0.75);
   }
   int groups = groupsIn(table);
   for (int g = 0; g < groups; g++) {
@@ -397,7 +397,7 @@ export function createBlockers(): Blockers {
       let row = 2;
       newest.value = t;
       out[WIDE * 4 + 2] = groups.length; out[WIDE * 4 + 3] = spans.length;
-      spans.forEach((o, i) => { out.set([o.x, o.z, o.r, o.top], ((MOST + 2) * WIDE + i) * 4); out.set([o.low, o.balls.length / 4], ((MOST + 2) * WIDE + WIDE / 2 + i) * 4); out.set(o.balls, (MOST + 3 + i) * WIDE * 4); });
+      spans.forEach((o, i) => { out.set([o.x, o.z, o.r, o.top], ((MOST + 2) * WIDE + i) * 4); out.set([o.low, o.balls.length / 4], ((MOST + 2) * WIDE + WIDE / 2 + i) * 4); out.set(o.balls, (MOST + 3 + i * 2) * WIDE * 4); });
       groups.forEach((g, i) => {
         out.set([g.x, g.z, g.r, g.top], i * 4);
         out.set([row, Math.min(row + g.rocks.length, MOST + 2), groups.length], (WIDE + i) * 4);

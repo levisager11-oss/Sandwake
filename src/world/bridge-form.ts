@@ -94,7 +94,7 @@ function fin(f: Fin, lie: Lie, seed: number): Body {
     // Its top comes down towards the nose in steps.
     const s = run + 0.12 * noise3(v / 23, seed, 1.7), stairs = (floor(s * f.steps) + smooth(0.45, 1, s * f.steps - floor(s * f.steps))) / f.steps, crown = y - mix(f.low, f.high, clamp(stairs, 0, 1));
     const p = v - f.v - f.lean * (y - f.y), q = y - f.y, a = q > 0 ? 0.6 * noise3(u / 13 + seed, p / 17, q / 17) : 0, shells = f.worn * floor(1.5 + 1.5 * noise3(p / 19 + seed, q / 19, u / 24)) / 2;
-    const e = (abs(p) / f.wide) ** f.square + (abs(q) / f.tall) ** (q > 0 ? 2 : f.square), hole = (e ** (1 / (q > 0 ? 2.2 : f.square)) - 1) * min(f.wide, f.tall) * 0.92 - shells - a - 3.5 * ((u - f.u) / half) ** 2;
+    const e = (abs(p) / f.wide) ** f.square + (abs(q) / f.tall) ** (q > 0 ? 2 : f.square), hole = (e ** (1 / (q > 0 ? 2.2 : f.square)) - 1) * min(f.wide, f.tall) * 0.92 - shells - a - 3.5 * min(1.5, ((u - f.u) / half) ** 2);
     below = -crown;
     return max(both(both(both(front, crown, f.shoulder), abs(u - f.u - f.bow * run * run) - half, 7), -hole, 5), v - f.end);
   };
