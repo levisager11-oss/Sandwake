@@ -3,7 +3,7 @@
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL, VENT_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
-import { RIFT, VOLCANO, WIDE } from "../world/lands";
+import { LOOKOUT, RIFT, VOLCANO, WIDE } from "../world/lands";
 
 export const BLACK_FRAGMENT = GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + VENT_GLSL + /* glsl */`
 in float vDeep;
@@ -31,6 +31,8 @@ void main() {
   if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, clamp(foot * 0.0006, 0.004, 0.05), vDeep / ${WIDE.toFixed(1)} - 0.33 + tongue); if (share < 0.004) discard; }
 
   float steep = length(s.slope), cinder = smoothstep(0.30, 0.46, steep + (broad.z - 0.5) * 0.10);
+  // (Where the rim has been levelled one sees into the rock, not onto cinder.)
+  cinder *= smoothstep(45.0, 95.0, length(at - vec2(${(LOOKOUT.x - 24).toFixed(1)}, ${LOOKOUT.z.toFixed(1)})));
   // Two kinds of flow: smooth ones that froze in ropes, and rough ones, a field of broken pieces.
   float rubble = smoothstep(0.46, 0.56, broad.y * 0.55 + small.z * 0.45) * (1.0 - cinder);
   float near = 1.0 - smoothstep(0.05, 0.42, foot), mid = 1.0 - smoothstep(0.6, 5.0, foot);
@@ -67,8 +69,10 @@ void main() {
   vec3 n = sloped(a / 820.0, 451u);
   float far = abs(n.x) * 820.0 / (length(n.yz) + 0.25), hot = smoothstep(0.02, 0.20, noise(at / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, up)));
   float lake = 1.0 - smoothstep(${(VOLCANO.rim * 0.30).toFixed(1)}, ${(VOLCANO.rim * 0.37).toFixed(1)}, up + (small.z - 0.5) * 60.0);
+  // The walls of the crater stand in the light of the lake.
+  float pit = 1.0 - smoothstep(${(VOLCANO.rim * 0.36).toFixed(1)}, ${(VOLCANO.rim * 1.02).toFixed(1)}, up); pit *= pit;
   vec3 glow = vec3(0.0);
-  if (hot > 0.0 || lake > 0.0) {
+  if (hot > 0.0 || pit > 0.0) {
     // Seen from far off a crack is thinner than a pixel: then it is wider and dimmer, and never flickers.
     float wide = max(${(RIFT * 0.85).toFixed(2)}, foot * 0.8), thin = ${(RIFT * 0.85).toFixed(2)} / wide, in_ = exp(-pow(far / wide, 2.0) * 1.6) * thin * hot;
     // A dark skin floats on it, torn open where it moves.
@@ -78,7 +82,7 @@ void main() {
     float fire = (in_ * torn * 1.5 + pool) * breath;
     glow = mix(vec3(1.55, 0.17, 0.012), vec3(3.6, 1.35, 0.22), smoothstep(0.25, 1.1, fire)) * fire;
     // Its light on the rims, and round a crack the crust is baked yellow and white.
-    float round_ = hot * exp(-far / 7.5) * (1.0 - 0.7 * smoothstep(20.0, 160.0, foot)) + lake * 0.5;
+    float round_ = hot * exp(-far / 7.5) * (1.0 - 0.7 * smoothstep(20.0, 160.0, foot)) + lake * 0.5 + pit * (0.25 + 0.75 * smoothstep(0.05, 0.9, steep)) * (0.85 + 0.15 * sin(uTime * 0.6 + broad.x * 9.0));
     glow += vec3(0.62, 0.115, 0.014) * round_ * (0.14 + 0.42 * uNight + 0.25 * max(0.0, 1.0 - uSunLight.g)) * (0.6 + 0.8 * small.z);
     ground = mix(ground, vec3(0.34, 0.27, 0.10), 0.55 * hot * smoothstep(15.0, 6.0, far) * smoothstep(0.52, 0.66, small.y));
     ground *= 1.0 - 0.75 * exp(-pow(far / 5.0, 2.0)) * hot;

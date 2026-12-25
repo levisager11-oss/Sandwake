@@ -8,16 +8,17 @@ import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
 import { wallNear } from "./canyon";
 import { shoreNear } from "./coast";
-import { atHome, landAt } from "./lands";
+import { atHome, landAt, LOOKOUT } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
 import { raiseGiant, REACH } from "./giant";
 import { firmIn, turnOf } from "./firm";
 import { havensNear, lookAhead as havensAhead, nearStilts } from "./havens";
 import { rand2 } from "./noise";
+import { raiseObservatory, REACH as OBSERVATORY, standsIn } from "./observatory";
 import { raiseShip, REACH as SHIP } from "./ship";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat";
+export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -79,7 +80,7 @@ const KINDS: readonly Kind[] = [
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -99,6 +100,8 @@ const flat = { slope: 0, off: 0 };
 function* build(i: number, j: number): Generator<undefined, Place | null> {
   // Every other row is moved by half a square: so no way between two havens passes all of them by.
   const mx = (i + 0.5 + (j & 1) * 0.5) * NET, mz = (j + 0.5) * NET;
+  // (There is one on the rim of the volcano, and only there.)
+  if (standsIn(mx, mz, NET)) return yield* raiseObservatory(i, j, sand);
   if (!atHome(mx, mz, NET * 0.5)) return landAt(mx, mz).land === "salt" ? yield* inSalt(i, j, mx, mz) : null;
   const near: { x: number; z: number; r: number }[] = [];
   for (let a = Math.floor((mx - NET) / ROCKS); a <= Math.floor((mx + NET) / ROCKS); a++) for (let b = Math.floor((mz - NET) / ROCKS); b <= Math.floor((mz + NET) / ROCKS); b++) {
@@ -180,8 +183,12 @@ export function lookAhead(x: number, z: number, far: number, ms: number): boolea
   do if (!lookOn(x, z, far) && !layOn(x, z, far)) return true; while (performance.now() < until);
   return false;
 }
+/** The one place that is seen from much farther away than all others: the square it stands in, and from how far it is worked out (m). */
+const MARK = ((j: number): { i: number; j: number; key: string; far: number } => { const i = Math.floor(LOOKOUT.x / NET - (j & 1) * 0.5); return { i, j, key: i + "," + j, far: 10800 }; })(Math.floor(LOOKOUT.z / NET));
+export const landmark = (x: number, z: number): Place | null => Math.hypot(LOOKOUT.x - x, LOOKOUT.z - z) < MARK.far ? kept.get(MARK.key) ?? null : null;
 /** One small step on those of the net. False if all are known. */
 function lookOn(x: number, z: number, far: number): boolean {
+  if (!begun && !kept.has(MARK.key) && Math.hypot(LOOKOUT.x - x, LOOKOUT.z - z) < MARK.far) begun = { key: MARK.key, work: build(MARK.i, MARK.j) };
   if (!begun) {
     let least = Infinity, key = "", at: [number, number] | null = null;
     squares(x, z, far, (i, j) => { const d = Math.hypot((i + 0.5 + (j & 1) * 0.5) * NET - x, (j + 0.5) * NET - z), k = i + "," + j; if (d < least && !kept.has(k)) { least = d; key = k; at = [i, j]; } });

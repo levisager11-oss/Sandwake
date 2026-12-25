@@ -19,6 +19,10 @@ export interface Lit<P extends Place> {
   outside(h: Half, s: number): number;
   /** Whether somebody stands where the edges of a shadow are seen from near by, though it is not indoors. */
   about?(p: P, x: number, y: number, z: number): boolean;
+  /** How much of the light the dust in there shows, if it is less than in a hull. */
+  thin?: number;
+  /** So far round one's eye the finer shadows go (m), if its rooms are smaller than a hull. */
+  round?: number;
   /** Whether light ends at a spot of a hull. */
   ends(p: P, h: Half, s: number, x: number, y: number): boolean;
 }
@@ -59,7 +63,7 @@ export const createShafts = <P extends Place>(of_: Lit<P>) => (_shared: Record<s
       // Whoever is inside sees the edges of the light on the floor from near by: there the shadows are finer. (In steps, so that not every step on foot asks for new ones.)
       if (caster) {
         const deep = of_.about?.(p, eye.x + origin.x, eye.y - EYES, eye.z + origin.z) ? 1 : p.shelter!(eye.x + origin.x, eye.z + origin.z, eye.y - EYES), x = Math.round((eye.x + origin.x - p.x) / 6) * 6, z = Math.round((eye.z + origin.z - p.z) / 6) * 6, was = caster.look;
-        if (deep <= 0) caster.look = null; else if (deep > 0.15 && (!was || Math.hypot(eye.x + origin.x - p.x - was.x, eye.z + origin.z - p.z - was.z) > 6)) caster.look = { x, y: eye.y - zero, z, r: 19 };
+        if (deep <= 0) caster.look = null; else if (deep > 0.15 && (!was || Math.hypot(eye.x + origin.x - p.x - was.x, eye.z + origin.z - p.z - was.z) > 6)) caster.look = { x, y: eye.y - zero, z, r: of_.round ?? 19 };
       }
       const [lx, lz] = own(p, lamp.x, lamp.z); sun[0] = lx; sun[1] = lamp.y; sun[2] = lz;
       const l = inHull(half, sun);
@@ -77,7 +81,7 @@ export const createShafts = <P extends Place>(of_: Lit<P>) => (_shared: Record<s
         const { hole, half: h } = s;
         if (!hole || !h) return;
         const d = hole.at[0] - h.s0, X = h.o[0] + h.a[0] * d + h.x[0] * hole.at[1] + h.y[0] * hole.at[2], Y = h.o[1] + h.a[1] * d + h.x[1] * hole.at[1] + h.y[1] * hole.at[2] - zero, Z = h.o[2] + h.a[2] * d + h.x[2] * hole.at[1] + h.y[2] * hole.at[2], x = c * X * side - n * Z, z = n * X * side + c * Z;
-        const falls = Math.max(0.2, -(hole.into[0] * l[0] + hole.into[1] * l[1] + hole.into[2] * l[2])), wide = Math.min(hole.a, hole.b) * (0.75 + 0.25 * falls), strong = 255 * s.is * Math.min(1, falls * 1.6) * (hole.size < 0.4 ? 0.6 : 1);
+        const falls = Math.max(0.2, -(hole.into[0] * l[0] + hole.into[1] * l[1] + hole.into[2] * l[2])), wide = Math.min(hole.a, hole.b) * (0.75 + 0.25 * falls), strong = 255 * (of_.thin ?? 1) * s.is * Math.min(1, falls * 1.6) * (hole.size < 0.4 ? 0.6 : 1);
         const set = (o: number): void => { at[o * 3] = x; at[o * 3 + 1] = Y; at[o * 3 + 2] = z; on[o * 4 + 3] = s.long; how[o * 4 + 1] = strong; };
         for (let q = 0; q < each; q++) { const o = k * each + q; set(o); on[o * 4 + 2] = wide; }
         for (let q = k; q < DUST; q += MANY) for (let v = 0; v < 4; v++) { const o = MANY * each + q * 4 + v; set(o); how[o * 4 + 3] = 127 * wide; }

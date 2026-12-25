@@ -86,6 +86,10 @@ export const WATER = -0.14;
 
 /** The great volcano: its middle, how far it reaches, how high it is, and the width of its crater (m). */
 export const VOLCANO = { x: 80500, z: 3000, reach: 9500, high: 780, rim: 420 } as const;
+/** Where the observatory stands on its rim (see observatory.ts), and which way it looks, as an aircraft's heading: out over the land, to where the sun goes down. */
+export const LOOKOUT = { x: 80110, z: 3000, turn: -1.47 } as const;
+/** Whoever built it has levelled the ground there: a ledge to land on, below the rim on its outer side, and the place it stands on itself; and where the house slid the ground has sunk. Middles, how high, how far they are level, and over how many metres they run out (m). */
+export const LEVELLED = [{ x: 80056, z: 2997.2, y: 754.4, r: 22.5, soft: 13 }, { x: 80107.3, z: 2996.7, y: 761.6, r: 16, soft: 11 }, { x: 80124.1, z: 2988.7, y: 760.3, r: 3, soft: 3.6 }] as const;
 /** The nearest crack: how far off its middle is (m), and how much it glows, 0 (cold, or none) to 1. The graphics card asks the same (render/black.glsl.ts). */
 export interface Crack { far: number; hot: number }
 const crack: Crack = { far: 1e3, hot: 0 };
@@ -130,6 +134,7 @@ function black(x: number, z: number): number {
     const gully = 1 - 0.09 * smooth(0.2, 0.7, out) * (1 - out) * 4 * (0.5 + 0.5 * noise(vx / (r + 1) * 9, vz / (r + 1) * 9 + r / 2600, 427));
     const edge = VOLCANO.rim * (1 + 0.16 * noise(vx / 300, vz / 300, 428));
     h += rise * gully - 210 * (1 - smooth(edge * 0.35, edge, r));
+    if (r < VOLCANO.rim * 1.3) for (const l of LEVELLED) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r + l.soft) h += (l.y - h) * (1 - smooth(l.r, l.r + l.soft, d)); }
   }
   // A vent has thrown up a low ring round its hole.
   const v = ventIn(Math.floor(x / VENTS), Math.floor(z / VENTS));
