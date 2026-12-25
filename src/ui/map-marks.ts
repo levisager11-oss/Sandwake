@@ -76,12 +76,19 @@ export function bird(g: CanvasRenderingContext2D, v: View, x: number, y: number,
   const s = sign("bird", v.d);
   g.save(); g.translate(x, y); g.rotate(heading); g.scale(size, size); g.drawImage(s, -s.width / 2, -s.width / 2); g.restore();
 }
-/** A name beside its sign, on the side where there is room. */
-export function name(g: CanvasRenderingContext2D, v: View, text: string, x: number, z: number, shown: number, strong: boolean): void {
+/** Whether a name goes to the left of its sign: where the chart ends on the right, or where it would lie over more of the other signs. (All in pixels of the chart.) */
+export function turned(px: number, py: number, off: number, wide: number, end: number, d: number, signs: readonly (readonly [number, number])[]): boolean {
+  if (px + off + wide > end - 8 * d) return true;
+  if (px - off - wide < 8 * d) return false;
+  const under = (from: number): number => signs.filter(([x, y]) => (x !== px || y !== py) && Math.abs(y - py) < 19 * d && x > from - 15 * d && x < from + wide + 15 * d).length;
+  return under(px + off) > under(px - off - wide);
+}
+/** A name beside its sign, on the side where there is room. `others`: all signs of the chart. */
+export function name(g: CanvasRenderingContext2D, v: View, text: string, x: number, z: number, shown: number, strong: boolean, others: readonly { goal: { x: number; z: number } }[] = []): void {
   const px = v.ox + x * v.k, py = v.oz + z * v.k, off = (strong ? 20 : 15) * v.d;
   if (px < -6 * v.d || py < -6 * v.d || px > v.w + 6 * v.d || py > v.h + 6 * v.d) return;
   const size = (strong ? 18 : 16.5) * v.d; g.font = `400 ${size}px Federo, serif`; g.textBaseline = "middle"; g.lineJoin = "round";
-  const wide = g.measureText(text).width, aside = px + off + wide > v.w - 8 * v.d ? -off - wide : off;
+  const wide = g.measureText(text).width, aside = turned(px, py, off, wide, v.w, v.d, others.map(({ goal }) => [v.ox + goal.x * v.k, v.oz + goal.z * v.k] as const)) ? -off - wide : off;
   g.globalAlpha = shown * 0.9; g.strokeStyle = CLOTH; g.lineWidth = 4.5 * v.d; g.strokeText(text, px + aside, py); g.globalAlpha = shown;
   g.fillStyle = INK; g.fillText(text, px + aside, py); g.globalAlpha = 1;
 }

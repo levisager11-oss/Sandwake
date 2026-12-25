@@ -174,7 +174,7 @@ export function createMap(root: HTMLElement): MapUi {
     if (at.storm) front(g, v, at.storm, at.t ?? 0);
     if (goal) thread(g, v, at.x, at.z, goal.x, goal.z, sewn);
     for (const m of marks) mark(g, v, m.sign, m.goal.x, m.goal.z, m.shown);
-    for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z);
+    for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z, marks);
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
     const [bx, by, away] = birdAt(v);
     if (away) { g.save(); g.translate(bx, by); g.rotate(Math.atan2(by - v.h / 2, bx - v.w / 2)); g.beginPath(); g.moveTo(15 * d, -5 * d); g.lineTo(20 * d, 0); g.lineTo(15 * d, 5 * d); g.lineWidth = 2 * d; g.strokeStyle = "#9a3413"; g.stroke(); g.restore(); }
