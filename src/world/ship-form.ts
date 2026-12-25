@@ -41,7 +41,7 @@ export const topAt = (s: number): number => mix(railAt(s), poopAt(s) + 1.0, smoo
 /** The lowest plank one can see. */
 const baseAt = (s: number): number => -2.9 + 0.5 * max(0, (30 - s) / 28) ** 2 + 0.8 * max(0, (s - 40) / 22) ** 2;
 /** Rows of planks up to the rail, and from there to the top of the stern. */
-export const LOW = 18, ROWS = 26;
+export const LOW = 15, ROWS = 21;
 /** Height of the lower edge of a row; `j` may lie between two. */
 export function rowAt(s: number, j: number): number { const rail = railAt(s); return j <= LOW ? mix(baseAt(s), rail, j / LOW) : rail + (topAt(s) - rail) * (j - LOW) / (ROWS - LOW); }
 /** The row at a height. */
@@ -128,7 +128,7 @@ export function shipForm(seed: number): Form {
   const gone = (k: number, j: number, side: number): boolean => {
     if (j < 0 || j >= ROWS) return false;
     const s = ribAt(k) + BAY / 2, y = rowAt(s, j + 0.5), id = plank(k, j, side) * 64 + j * 2 + (side > 0 ? 1 : 0);
-    if (side > 0 && k >= BREACH.k && k < BREACH.k + BREACH.many && rowAt(s, j) < BREACH.top) return true;
+    if (side > 0 && k >= BREACH.k && k < BREACH.k + BREACH.many && rowAt(s, j) < BREACH.top - 0.1 + 0.42 * ((k * 2 + n) % 3 - 1)) return true;
     if (s < 7 || s > 60) return false;
     // Where one steps over it the rail is gone.
     if (side < 0 && abs(s - CLIMB) < 1.9 && y > deckAt(s) + 0.02 && y < 7) return true;
@@ -140,7 +140,7 @@ export function shipForm(seed: number): Form {
   };
   const rib = (k: number, side: number): { from: number; to: number } => {
     const s = ribAt(k), top = s > FRONT ? topAt(s) - 0.1 : deckAt(s) + 0.95, inside = side > 0 && k > BREACH.k && k < BREACH.k + BREACH.many;
-    return { from: inside ? BREACH.top - 0.35 + 0.7 * dice(k, 7) : -9, to: s > FRONT ? top : top - (dice(k, 8 + side) < 0.25 ? 0.8 * dice(k, 11 + side) : 0) };
+    return { from: inside ? BREACH.top - 0.75 + 0.55 * dice(k, 7) : -9, to: s > FRONT ? top : top - (dice(k, 8 + side) < 0.25 ? 0.8 * dice(k, 11 + side) : 0) };
   };
   const rotten = (q: number, s: number): number => {
     // How far past the end of what is left of it, less than 0 where it is still there.

@@ -58,6 +58,10 @@ void main() {
     to /= max(d, 1e-3); vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to));
     p = mid + (side * aOn.x + cross(to, side) * aOn.y) * wide;
     vHow = vec3(aHow.y * smoothstep(0.0, 0.08, s) * smoothstep(1.0, 0.92, s) * (0.6 + 0.4 * sin(uTime * (0.6 + aHow.z) + wave)) * min(1.0, 0.0045 / wide) * smoothstep(0.25, 0.7, d), 0.0, 0.0);
+  } else if (aNormal.w > 0.0 && vStuff.x != ${M.CLOTH}) {
+    // A rope: it swings as a whole, slowly, and trembles a little in the gusts.
+    float along = dot(p.xz, WIND) * 0.21 + p.y * 0.13, gust = 0.55 + 0.45 * sin(uTime * 0.53 + along) * sin(uTime * 0.21 + 1.0);
+    p += vec3(WIND.x, 0.25, WIND.y) * aNormal.w * (0.55 * gust + 0.30 * sin(uTime * 1.3 + along * 5.0) + 0.06 * gust * sin(uTime * 7.0 + along * 23.0));
   } else if (aNormal.w > 0.0) {
     // Cloth beats, in gusts, most where nothing holds it: the waves run with the wind.
     float along = dot(p.xz, WIND) * 1.7 + p.y * 1.1, gust = 0.55 + 0.45 * sin(uTime * 0.53 + along * 0.13) * sin(uTime * 0.21 + 1.0), a = uTime * 6.1 - along * 1.9, b = uTime * 9.7 - along * 3.7 + aAt.x * 1.3;
@@ -155,6 +159,7 @@ void main() {
     if (left_ + fray < 0.0) discard;
     left_ += fray;
   }
+  float crust = 0.0; bool salted = (sheet & ${M.SALTY}) > 0 && (stuff == ${M.WOOD} || stuff == ${M.SAND});
   vec3 N = G, colour = vec3(0.0); float open = shade, shine = 0.0, gloss = 0.0, back = 0.0, dusty = 1.0, metal = 0.0;
   vec3 rust = mix(vec3(0.050, 0.042, 0.040), vec3(0.215, 0.125, 0.075), smoothstep(0.22, 0.80, coarse.a + grit * 0.4)) * mix(0.6, 1.0, fine.b * 1.3);
   if (stuff == ${M.HULL} || stuff == ${M.HARD} || cloth) {
@@ -206,9 +211,14 @@ void main() {
     vec4 g = texture(uSkins, vec3(vOn.x / 2.1, vOn.y / 0.9, ${TIMBER}.0));
     colour = mix(mix(vec3(0.080, 0.056, 0.038), vec3(0.345, 0.250, 0.165), g.a), mix(vec3(0.14, 0.12, 0.10), vec3(0.50, 0.455, 0.39), g.a), smoothstep(0.1, 0.8, age)) * mix(0.35, 1.0, clamp(g.b * 1.35, 0.0, 1.0));
     // (worn: a coat of white paint, of which some is left.)
-    if (worn > 0.0) colour = mix(colour, vec3(0.56, 0.52, 0.42) * (0.70 + 0.45 * g.a), worn * smoothstep(0.62, 0.48, coarse.a + (g.a - 0.5) * 0.35 + grit * 0.4));
+    if (worn > 0.0 && sheet == 0) colour = mix(colour, vec3(0.56, 0.52, 0.42) * (0.70 + 0.45 * g.a), worn * smoothstep(0.62, 0.48, coarse.a + (g.a - 0.5) * 0.35 + grit * 0.4));
+    if (sheet >= ${M.PAINTED}) colour = mix(colour, vec3(0.120, 0.170, 0.168) * (0.55 + 0.80 * g.a), 0.72 * smoothstep(0.62, 0.36, coarse.a * 0.45 + g.a * 0.45 + grit * 0.25 + 0.06));
+    // (Salt sits in the cracks first, then it closes over them.)
+    if (salted) crust = smoothstep(0.0, 0.34, worn * 1.6 - 0.36 + mottle * 0.95 + grit * 0.75 - (g.a - 0.5) * 0.9 + (0.74 - g.b) * 0.6);
     bump = (g.yx - 0.5) * 1.2 + (fine.xy - 0.5) * 0.25;
-    colour *= 1.0 - 0.35 * smoothstep(0.06, 0.0, left_); if (indoors) dusty = 0.6;
+    colour *= 1.0 - 0.35 * smoothstep(0.06, 0.0, left_); if (indoors) dusty = 0.6; if (salted) dusty *= 0.42;
+  } else if (salted) {
+    crust = 1.0; dusty = 0.0;
   } else if (stuff == ${M.SAND}) {
     float r = sin(dot(vPos.xz, vec2(${WIND.x.toFixed(3)}, ${WIND.z.toFixed(3)})) * 41.0 + mottle * 9.0 + 2.0 * sin(dot(vPos.xz, vec2(${(-WIND.z).toFixed(3)}, ${WIND.x.toFixed(3)})) * 5.0)) * (1.0 - smoothstep(6.0, 22.0, dist));
     colour = mix(vec3(0.70, 0.602, 0.478), vec3(0.455, 0.355, 0.255), clamp(0.40 + mottle * 0.9 + grit * 0.6 - 0.12 * r, 0.0, 1.0));
@@ -264,12 +274,19 @@ void main() {
   } else {
     colour = vec3(0.42, 0.38, 0.32); bump *= 0.10; shine = 1.6; gloss = 0.985; metal = 1.0; dusty = 0.0;
   }
+  if (crust > 0.0) {
+    // Salt: lumps and creases, white where it is young, the colour of old teeth where it is not; a crystal is clear and smooth.
+    vec4 lump = texture(uSkins, vec3(q / 1.9 + 0.31, ${STONE}.0)); float clear_ = stuff == ${M.SAND} ? worn : 0.0, old = clamp(age * 0.9 + mottle * 1.4 + (0.70 - lump.b) * 1.2 - 0.15, 0.0, 1.0);
+    vec3 salt = mix(mix(vec3(0.855, 0.845, 0.820), vec3(0.625, 0.575, 0.500), old * 0.75) * (0.86 + 0.28 * fine.a), vec3(0.62, 0.66, 0.67), clear_ * 0.8);
+    colour = mix(colour, salt, crust); bump = mix(bump, ((coarse.xy - 0.5) * 0.45 + (fine.xy - 0.5) * 0.8 + (lump.xy - 0.5) * 0.7) * (1.0 - 0.92 * clear_), crust);
+    dusty *= 1.0 - crust; back = crust * (0.10 + 0.5 * clear_); shine = mix(shine, 0.05 + 0.75 * clear_, crust); gloss = mix(gloss, 0.45 + 0.42 * clear_, crust);
+  }
   vec3 tx = flat_ ? vec3(1.0, 0.0, 0.0) : aside ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), ty = flat_ ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
   if (!cloth) N = normalize(N - (tx * bump.x + ty * bump.y) * 0.62);
 
   // Sand lies on what faces up, in every corner, and has been blown against what goes into the ground.
   float lies = max(smoothstep(0.55, 0.92, (stuff == ${M.PLATE} ? G.y : N.y) + mottle * 0.9 + (1.0 - shade) * 0.5) * 0.8, 1.0 - smoothstep(-0.03, 0.17, above + mottle * 0.35 + grit * 0.05)) * dusty * (0.3 + 0.7 * smoothstep(0.12, 0.3, age)); // (what one can take has not lain there as long)
-  colour = mix(colour, vec3(0.60, 0.50, 0.385) * (0.88 + 0.35 * grit), lies);
+  colour = mix(colour, (salted ? vec3(0.80, 0.785, 0.755) : vec3(0.60, 0.50, 0.385)) * (0.88 + 0.35 * grit), lies); // (dust is salt there)
   shine *= 1.0 - lies; open *= 0.45 + 0.55 * smoothstep(-0.05, 0.75, above);
   if (above > 50.0) open = min(1.0, age * 2.0);
   float deep = 1.0;
@@ -290,13 +307,13 @@ void main() {
     // (Where nobody has worked out how the sun gets in: what sees no sky has none.)
     if (indoors || uDay < 1.0) { vec2 at = abs(vec2(dot(vec4(vPos, 1.0), uPastX), dot(vec4(vPos, 1.0), uPastY)) - 0.5); if (uPastHow.x < 1.0 || max(at.x, at.y) > 0.49) sunny *= smoothstep(0.20, 0.55, day); }
   }
-  if (stuff == ${M.SAND}) colour *= mix(vec3(1.0), vec3(1.10, 0.995, 0.885), (1.0 - sunny) * day); // (as the desert does)
+  if (stuff == ${M.SAND} && !salted) colour *= mix(vec3(1.0), vec3(1.10, 0.995, 0.885), (1.0 - sunny) * day); // (as the desert does)
   vec3 sun = uSunLight * sunny;
   // (At the end all light loses what the storm takes from the sky. The lamp burns on.)
   float gale = stormShade(vPos, uEye);
   vec3 lamp = torch(vPos, N) / gale * (stuff == ${ROCK} || above > 50.0 ? open : 1.0), lit = sun * rough(N, V) * (stuff == ${ROCK} ? mix(1.0, open, 0.6) : 1.0) + around(N, open) * day + lamp;
   // (And what the sun has lit in there lights the rest of the room.)
-  if (indoors) lit += uSunLight * vec3(1.0, 0.80, 0.58) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
+  if (indoors) lit += uSunLight * (salted ? vec3(1.0, 0.92, 0.81) : vec3(1.0, 0.80, 0.58)) * reaches(vPos) * day * deep * (stuff == ${ROCK} ? 0.24 : 0.26 * smoothstep(0.75, 0.25, day));
   if (indoors || uDay < 1.0) lit += glow(vPos, N) * open * deep;
   if ((indoors || above > 50.0) && dot(uWallZ.xyz, uWallZ.xyz) > 0.5) lit += room(vPos) / gale * open * deep; // (only with a cave near by has that wall a direction)
   if (back > 0.0) {
@@ -312,6 +329,12 @@ void main() {
     colour += tint * shine * (sun * pow(hit, wide) * min(0.5 + 0.03 * wide, 16.0) + max(uSky0 + R.x * uSkyX + R.y * uSkyY + R.z * uSkyZ, 0.0) * 0.55 * open * day * (0.35 + 0.65 * pow(1.0 - max(dot(N, V), 0.0), 3.0) + metal * 0.5));
     // The flame of the lamp in brass and glass.
     if (uTorch.w > 0.0) { vec3 l = uTorch.xyz - vPos; float q = dot(l, l); colour += tint * shine * vec3(1.0, 0.60, 0.27) * uTorch.w * pow(max(dot(N, normalize(l * inversesqrt(q) + V)), 0.0), min(wide, 260.0)) * min(0.5 + 0.03 * wide, 6.0) / (0.35 + q); }
+  }
+  if (crust > 0.3 && dist < 34.0) {
+    // Every grain of it is a small mirror: some of them always look at the sun, or at the lamp. (As large as two or three pixels, however far off.)
+    uvec3 c = uvec3(ivec3(floor(vOwn / exp2(ceil(log2(max(dist, 0.8) * 0.0018)))) + 4096.0)); uint n = c.x * 0x27d4eb2du ^ c.y * 0x165667b1u ^ c.z * 0x9e3779b1u; n = (n ^ (n >> 15)) * 0x85ebca6bu; n ^= n >> 13;
+    float some = step(0.62, float(n >> 24 & 255u) / 255.0); vec3 face = normalize(N + (vec3(uvec3(n, n >> 10, n >> 20) & 1023u) / 1023.0 - 0.5) * 1.7), l = uTorch.xyz - vPos; float q = dot(l, l);
+    colour += some * crust * (sun * pow(max(dot(face, normalize(uLamp + V)), 0.0), 260.0) * 3.5 + vec3(1.0, 0.62, 0.30) * uTorch.w * pow(max(dot(face, normalize(l * inversesqrt(q) + V)), 0.0), 160.0) * 2.2 / (0.35 + q)) * smoothstep(34.0, 9.0, dist);
   }
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }

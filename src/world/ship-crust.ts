@@ -6,7 +6,7 @@ import { noise } from "./noise";
 
 const { abs, hypot, max, min, PI, sin } = Math;
 /** One terrace over the other (m), how many at most, and metres along the hull from one place to the next. */
-export const STEP = 0.31, MOST = 20, APART = 0.7;
+export const STEP = 0.31, MOST = 20, APART = 0.6;
 /** Nothing of it lies farther from the hull (m). */
 export const WIDEST = 15;
 
@@ -59,8 +59,8 @@ export function crustOf(h: Half, seed: number, level: number): Crust {
       const share = STEP * (n + 0.55) / max(0.05, up);
       if (share >= 1) break;
       // Each rim is a row of bows, blown out where the water stood longest.
-      const bows = abs(sin(PI * (q / (1.5 + 0.8 * wave(n * 3.1, 4)) + 0.37 * n + 0.6 * wave(q / 5, n + 7)))), calm = left ? 1 - 0.65 * smooth(3.5, 1.5, abs(s - CLIMB)) : 1;
-      const d = wide * (1 - share ** (1 / 1.35)) + (0.34 * bows - 0.17 + 0.30 * wave(q / 2.6, n * 1.3 + 20)) * min(1, wide / 4) * calm;
+      const bows = abs(sin(PI * (q / (2.7 + 0.9 * wave(n * 3.1, 4)) + 0.37 * n + 0.6 * wave(q / 5, n + 7)))), calm = left ? 1 - 0.65 * smooth(3.5, 1.5, abs(s - CLIMB)) : 1;
+      const d = wide * (1 - share ** (1 / 1.35)) + (0.46 * bows - 0.27 + 0.30 * wave(q / 2.6, n * 1.3 + 20)) * min(1, wide / 4) * calm;
       past = rims[i * MOST + n] = clamp(d, 0.02, past - 0.16);
       if (past < 0.05) break;
     }

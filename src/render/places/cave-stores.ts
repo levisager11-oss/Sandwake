@@ -8,15 +8,15 @@ import { CLAY, FLOOR, WOOL } from "./cave-stone.glsl";
 import { carry, SAND, WHOLE, WITHIN, WOOD, type Mould, type Point } from "./mould";
 import { at, board, coil, crate, line, within } from "./things";
 
-type Outline = readonly (readonly [number, number])[];
+export type Outline = readonly (readonly [number, number])[];
 /** From the foot over the belly to the rim, and a little way down inside: how far out, how high (m). */
 const TALL: Outline = [[0.02, 0], [0.085, 0.004], [0.115, 0.05], [0.165, 0.16], [0.188, 0.28], [0.180, 0.39], [0.135, 0.48], [0.088, 0.525], [0.074, 0.56], [0.080, 0.60], [0.100, 0.625], [0.104, 0.638], [0.090, 0.640], [0.066, 0.60], [0.072, 0.51], [0.02, 0.44]];
 const ROUND: Outline = [[0.02, 0], [0.10, 0.004], [0.150, 0.04], [0.212, 0.13], [0.226, 0.21], [0.205, 0.30], [0.150, 0.355], [0.122, 0.372], [0.126, 0.392], [0.142, 0.405], [0.140, 0.414], [0.114, 0.400], [0.15, 0.32], [0.02, 0.26]];
-const SMALL: Outline = [[0.01, 0], [0.052, 0.003], [0.070, 0.03], [0.098, 0.085], [0.100, 0.13], [0.074, 0.175], [0.042, 0.205], [0.052, 0.25], [0.049, 0.256], [0.034, 0.22], [0.01, 0.17]];
-const BOWL: Outline = [[0.01, 0], [0.045, 0.002], [0.085, 0.025], [0.118, 0.065], [0.124, 0.080], [0.114, 0.080], [0.080, 0.034], [0.01, 0.016]];
+export const SMALL: Outline = [[0.01, 0], [0.052, 0.003], [0.070, 0.03], [0.098, 0.085], [0.100, 0.13], [0.074, 0.175], [0.042, 0.205], [0.052, 0.25], [0.049, 0.256], [0.034, 0.22], [0.01, 0.17]];
+export const BOWL: Outline = [[0.01, 0], [0.045, 0.002], [0.085, 0.025], [0.118, 0.065], [0.124, 0.080], [0.114, 0.080], [0.080, 0.034], [0.01, 0.016]];
 
 /** A jar on its foot at `f`. `gone`: so much of it is broken away, more on one side. */
-function jar(m: Mould, f: Frame, outline: Outline, dice: number, gone = 0): void {
+export function jar(m: Mould, f: Frame, outline: Outline, dice: number, gone = 0): void {
   const high = Math.max(...outline.map((o) => o[1])), rim = outline.findIndex((o) => o[1] === high), big = Math.max(...outline.map((o) => o[0]));
   m.age = 0.55 + 0.4 * dice;
   m.net(big > 0.13 ? 15 : 10, outline.length - 1, CLAY, (u, v, p) => {
