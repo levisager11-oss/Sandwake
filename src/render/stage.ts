@@ -190,7 +190,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
-  overUniforms.uTorn.value = detail.veil;
+  overUniforms.uTorn.value = detail.veil; overUniforms.uFar = sand.uniforms.uFar as { value: number };
   // Over the salt one's own aircraft is seen once more, upside down.
   const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
   saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;
