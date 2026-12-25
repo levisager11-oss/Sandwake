@@ -105,7 +105,7 @@ function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: rea
     else person(k, ...q, what < 0.45 ? SITS : what < 0.85 ? WAVES : STANDS, edge + k.between(-0.5, 0.5));
     folk++;
   }
-  const work = v.cones.filter((c) => c.r < 4); for (let n = 0; n < 2 && work.length; n++) { const c = work[Math.floor(k.roll() * work.length)], a = k.roll() * TAU, x = c.x + Math.cos(a) * (c.r + 0.8), z = c.z + Math.sin(a) * (c.r + 0.8); if (v.cones.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.3)) continue; person(k, x, UNDER - 0.06, z, STANDS, Math.atan2(c.x - x, c.z - z)); const q = k.people[k.people.length - 1]; q.bears = BEARS_STAFF; q.size = 1; q.run = AFLOAT(UNDER - 0.06); }
+  const work = v.cones.filter((c) => c.r < 4); for (let n = 0; n < 2 && work.length; n++) { const c = work[Math.floor(k.roll() * work.length)], a = k.roll() * TAU, x = c.x + Math.cos(a) * (c.r + 0.8), z = c.z + Math.sin(a) * (c.r + 0.8); if (v.cones.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.3)) continue; person(k, x, UNDER, z, STANDS, Math.atan2(c.x - x, c.z - z)); const q = k.people[k.people.length - 1]; q.bears = BEARS_STAFF; q.size = 1; q.run = AFLOAT(UNDER); }
   welcome(k, s, tx, dyes, near);
   crossers(k, { a: v.bridge.a, b: v.bridge.b, props: [0, 0] }, 3);
   yield;
@@ -125,7 +125,7 @@ function* wading(k: Kit, v: Village, n: number): Generator<void> {
     if (t % 8 === 7) yield;
     let clear = true; for (let i = 0; i <= 40 && clear; i++) { const x = mix(x0, x1, i / 40), z = mix(z0, z1, i / 40); clear = Math.hypot(x, z - v.far) > WIDE + 6 && v.cones.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + 1.6) && v.posts.every((q) => q.y > UNDER + 1 || Math.hypot(q.x - x, q.z - z) > 1.7) && v.boats.every((o) => o.hung !== null || Math.hypot(o.x - x, o.z - z) > o.long * 0.5 + 1.2); }
     if (!clear) continue;
-    const phase = 0.05 + 0.9 * k.roll(), Y = UNDER - 0.08, run: Person["run"] = [Y, Y, Y, -phase];
+    const phase = 0.05 + 0.9 * k.roll(), Y = UNDER, run: Person["run"] = [Y, Y, Y, -phase];
     for (let i = 0; i <= n; i++) { const off = (i ? 1.5 : 0) + i * 5.4, at = (q: number): [number, number] => { const l = mix(0, long - n * 5.4, q) + n * 5.4 - off + 1.5; return [x0 + ux * l, z0 + uz * l]; }, p = at(0), q = at(1); if (i) beast(k, p[0], Y, p[1], WALKS, 0, q, run); else { person(k, p[0], Y, p[1], WALKS, 0, q); Object.assign(k.people[k.people.length - 1], { size: 1.03, bears: BEARS_STAFF, run }); } }
     return;
   }

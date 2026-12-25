@@ -352,7 +352,7 @@ void main() {
     if (uLevel > 0) sunny *= shaded(vPos);
   }
   // (The salt throws back more light than sand does, and whiter; and what shines into a heap of it comes out again elsewhere.)
-  vec3 white = uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * reaches(vPos) * 0.10 : vec3(0.0)));
+  vec3 white = uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.10 * sunny + 0.02 * reaches(vPos)) : vec3(0.0)));
   vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * 1.22; // (thrown back and forth between so many walls)
   colour *= lit + uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
   if (shine > 0.0) colour += uSunLight * sunny * shine * pow(max(dot(N, normalize(uLamp + V)), 0.0), 24.0);

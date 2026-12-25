@@ -195,7 +195,7 @@ export function black(k: Kit, h: Hut, slit: boolean): void {
       // One slit from the floor to the ridge, and behind it white light all the way up.
       const [nx, , nz] = s.way, deep = 0.7; k.use(ROOM, 0); const q = k.points; for (const [u, y] of [[-cut, 0], [cut, 0], [cut, up], [-cut, up]]) { const p = s.at(u, y, -deep); k.point(p[0], p[1], p[2], nx, 0, nz, u, y, cut + 0.5, up + 0.5, 1); } k.quad(q, q + 1, q + 2, q + 3);
       for (const e of [-1, 1]) { k.use(BOARD, TARRED, dice); const a = s.at(e * cut, 0), b = s.at(e * cut, up), c = s.at(e * cut, up, -deep), d = s.at(e * cut, 0, -deep); if (e > 0) boards(k, a, d, c, b, [0, 0], 1, 3, 0.5); else boards(k, d, a, b, c, [0, 0], 1, 3, 0.5); }
-      for (let y = 1.6, i = 0; y < up; y += 3.4, i++) { const p = s.at(0, y, 0.9); k.lamp(p[0], p[1], p[2], 1.5, 7, i === 1 ? 2.2 : 0); }
+      for (let y = 1.6, i = 0; y < up; y += 3.4, i++) { const p = s.at(0, y, 0.9); k.lamp(p[0], p[1], p[2], 1.5, 7, 0); if (i === 1) { const q = s.at(0, y, -0.1); k.lamps.push({ x: q[0], y: q[1], z: q[2], power: 0, reach: 1, star: 2.2, dice: 0.5 }); } }
     }
   }
   for (const a of [-1, 1]) for (const b of [-1, 1]) { k.use(BOARD, TARRED, dice); k.use(WOOD, 0, 0.05); beam(k, f.at(a * h.hx, -0.1, b * h.hz), f.at(a * h.hx, h.wall, b * h.hz), 0.13, 0.13); }

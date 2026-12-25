@@ -23,11 +23,12 @@ export function* landing(k: Kit, far: number, grown: number, left: boolean): Gen
     if (n % 4 === 3) yield;
   }
   for (const [r, n, off] of [[21.4, 16, 0.5], [11, 8, 0]] as const) for (let i = 0; i < n; i++) { k.use(WOOD, 0); beam(k, at(r, (i + off) / n * TAU, -0.68), at(r, (i + 1 + off) / n * TAU, -0.68), 0.13, 0.16); }
-  for (const q of TABLE_POSTS) post(k, { ...q, z: q.z + far, hz: q.hz + far }, grown, 6);
+  for (const [n, q] of TABLE_POSTS.entries()) { post(k, { ...q, z: q.z + far, hz: q.hz + far }, grown, 6); if (n % 11 === 10) yield; }
   yield;
   // Crossed braces all round, in three storeys.
   const along = (n: number, y: number): P3 => { const q = TABLE_POSTS[n % CORNERS], t = (y - q.y) / (q.top - q.y); return [mix(q.x, q.hx, t), y, far + mix(q.z, q.hz, t)]; }, tiers = [UNDER + 3.2, UNDER + 10.2, UNDER + 17.4, -2.2];
   for (let n = 0; n < CORNERS; n++) for (let t = 0; t < 4; t++) {
+    if (t === 0 && n % 4 === 3) yield;
     if (left && k.shake() < 0.25) continue;
     k.use(WOOD, 0); k.pole([along(n, tiers[t]), along(n + 1, tiers[t] + 0.2)], 0.11, 4);
     if (t < 3) for (const e of [0, 1]) { if ((n + t + e) % 3 === 0) continue; k.use(WOOD, 0); k.pole([along(n + e, tiers[t] + 0.2), along(n + 1 - e, tiers[t + 1] - 0.2)], 0.085, 3); }

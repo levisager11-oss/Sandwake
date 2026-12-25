@@ -71,7 +71,7 @@ describe("the havens in the salt", () => {
   it("stand on their posts: floors on them, houses on floors, ways from floor to floor, and nothing below the salt", () => {
     for (const h of salt) {
       const v = villageOf(h)!;
-      for (const p of v.pads) { expect(p.last - p.first).toBeGreaterThanOrEqual(4); for (const q of v.posts.slice(p.first, p.last)) { expect(q.y).toBeGreaterThan(UNDER - 0.7); expect(q.top).toBeLessThan(p.y + 1.6); expect(q.top).toBeGreaterThan(q.y + 0.5); } expect(p.y).toBeGreaterThan(UNDER + 1); }
+      for (const p of v.pads) { expect(p.last - p.first).toBeGreaterThanOrEqual(4); for (const q of v.posts.slice(p.first, p.last)) { expect(q.y).toBeGreaterThanOrEqual(UNDER); expect(q.top).toBeLessThan(p.y + 1.6); expect(q.top).toBeGreaterThan(q.y + 0.5); } expect(p.y).toBeGreaterThan(UNDER + 1); }
       for (const q of v.huts) { const p = v.pads[q.pad]; if (q.y < floorAt(p, q.x, q.z) + 1) for (const a of [-1, 1]) for (const b of [-1, 1]) { const x = q.x + Math.cos(q.turn) * q.hx * a + Math.sin(q.turn) * q.hz * b, z = q.z - Math.sin(q.turn) * q.hx * a + Math.cos(q.turn) * q.hz * b; expect(Math.abs(inX(p, x, z)), `${h.name} ${v.plan}`).toBeLessThan(p.hx + 0.35); expect(Math.abs(inZ(p, x, z)), `${h.name} ${v.plan}`).toBeLessThan(p.hz + 0.35); } }
       for (const w of v.ways) for (const e of [w.a, w.b]) expect(v.pads.some((p) => Math.abs(inX(p, e[0], e[2])) < p.hx + 0.2 && Math.abs(inZ(p, e[0], e[2])) < p.hz + 0.2 && Math.abs(floorAt(p, e[0], e[2]) - e[1]) < 1.2), `${h.name} ${v.plan}`).toBe(true);
       // Room before the table, and all of it within its shadow map.
@@ -87,7 +87,7 @@ describe("the havens in the salt", () => {
       expect((k.big + k.small + soft.corners) / 3 + living, name).toBeLessThan(63000);
       for (let i = 0; i < k.points * 3; i++) if (!Number.isFinite(k.places[i])) throw new Error("a place that is no number: " + name);
       for (let i = 0; i < k.points * 4; i++) if (!Number.isFinite(k.on[i])) throw new Error("a point without its numbers: " + name);
-      let low = 0; for (let i = 0; i < k.points; i++) low = Math.min(low, k.places[i * 3 + 1]); expect(low, name).toBeGreaterThan(UNDER - 0.75);
+      let low = 0; for (let i = 0; i < k.points; i++) low = Math.min(low, k.places[i * 3 + 1]); expect(low, name).toBeGreaterThanOrEqual(UNDER); // (it would show in the mirror)
     }
   });
 

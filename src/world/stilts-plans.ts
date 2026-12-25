@@ -213,5 +213,5 @@ function forsake(b: Builder): void {
   const on = (n: number, [x, , z]: P3): P3 => [x, floorAt(v.pads[n], x, z), z]; for (const w of v.ways) { w.a = on(w.from, w.a); w.b = on(w.to, w.b); }
   let fell = 0; for (const w of v.ways) if (b.chance(w.kind === "hung" ? 0.6 : 0.4) || !fell) { w.lost = true; fell++; }
   for (const c of v.cones) { c.r *= b.between(0.8, 1.5); c.high = c.r * b.between(0.3, 0.55); }
-  for (const o of v.boats) if (o.hung !== null && b.chance(0.6)) { o.hung = null; o.y = UNDER + 0.1; o.roll = b.between(0.3, 0.9); }
+  for (const o of v.boats) if (o.hung !== null && b.chance(0.6)) { o.hung = null; o.y = UNDER; o.roll = b.between(0.3, 0.9); }
 }

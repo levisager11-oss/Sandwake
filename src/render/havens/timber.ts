@@ -60,9 +60,9 @@ export function beam(k: Kit, a: P3, b: P3, wide: number, high: number): void {
 
 /** The posts of all floors, the crossed braces between them, and the crust that climbs from the water. */
 export function* legs(k: Kit, v: Village): Generator<void> {
-  for (const [n, p] of v.pads.entries()) {
+  for (const p of v.pads) {
     const list = v.posts.slice(p.first, p.last);
-    for (const q of list) post(k, q, v.grown);
+    for (const [i, q] of list.entries()) { post(k, q, v.grown); if (i % 10 === 9) yield; }
     // (A floor that has nothing but posts still has them.)
     if (list.length < 4) continue;
     const at = (q: Post, y: number): P3 => { const t = clamp((y - q.y) / (q.top - q.y), 0, 1); return [mix(q.x, q.hx, t), y, mix(q.z, q.hz, t)]; };
@@ -70,6 +70,7 @@ export function* legs(k: Kit, v: Village): Generator<void> {
     for (let i = 0; i + 1 < nx; i++) rim.push([list[i], list[i + 1]], [list[(nz - 1) * nx + i], list[(nz - 1) * nx + i + 1]]);
     for (let j = 0; j + 1 < nz; j++) rim.push([list[j * nx], list[(j + 1) * nx]], [list[j * nx + nx - 1], list[(j + 1) * nx + nx - 1]]);
     for (const [i, [a, b]] of rim.entries()) {
+      if (i % 5 === 4) yield;
       const low = Math.max(a.y, b.y, UNDER) + (Math.max(a.y, b.y) < UNDER + 1 ? 3.6 : 1), high = Math.min(a.top, b.top) - 0.5, tiers = Math.max(1, Math.round((high - low) / 7.4)), across = Math.hypot(b.hx - a.hx, b.hz - a.hz);
       if (high - low < 2.5 || across > 9) continue;
       const strict = v.strict;
@@ -80,7 +81,7 @@ export function* legs(k: Kit, v: Village): Generator<void> {
         if (t < tiers && (strict ? i % 2 === 0 : k.shake() < 0.62)) { const up = mix(low, high, (t + 1) / tiers); for (const e of strict || k.shake() < 0.45 ? [0, 1] : [k.shake() < 0.5 ? 0 : 1]) { k.use(WOOD, 0); k.pole(e ? [at(a, y + 0.2), at(b, up - 0.2)] : [at(b, y + 0.2), at(a, up - 0.2)], 0.062, 3); } }
       }
     }
-    if (n % 2) yield;
+    yield;
   }
 }
 /** A little past a place, on the way from another one to it. */
@@ -100,11 +101,12 @@ export function post(k: Kit, q: Post, grown: number, sides = q.r > 0.24 ? 5 : 4)
 }
 /** The collar of salt round something that stands in the water. */
 export function crust(k: Kit, x: number, z: number, r: number, grown: number): void {
-  const wide = 0.16 + 0.045 * grown + 0.16 * k.shake(), turn = k.shake() * 6;
+  const wide = 0.16 + 0.045 * grown + 0.16 * k.shake(), turn = k.shake() * 6, old = grown > 5, rows = old ? 3 : 2;
   k.use(CRUST, 0); const first = k.points;
-  k.sheet(5, 2, (u, v, p) => {
+  k.sheet(old ? 8 : 5, rows, (u, v, p) => {
     // (A low, lumpy skirt: farther up the crust is no more than a coat, and the shader puts that on.)
-    const i = Math.round(v * 2), a = -u * TAU + turn, lump = 0.9 + 0.75 * k.uneven(Math.cos(a) * 2 + x * 3, Math.sin(a) * 2 + z * 3 + i, 0.9, 71), out = r * 0.9 + [wide * 2.7, wide * 1.35, 0][i] * lump, y = UNDER + [-0.07, 0.10 + wide * 0.35 * lump, 0.24 + wide * 0.9 * lump][i];
+    const i = Math.round(v * rows), a = -u * TAU + turn, lump = 0.9 + 0.75 * k.uneven(Math.cos(a) * 2 + x * 3, Math.sin(a) * 2 + z * 3 + i, 0.9, 71);
+    const [w, h] = (old ? [[2.6, 0], [1.5, 0.30], [0.75, 0.85], [0, 1.7]] : [[2.7, 0], [1.35, 0.55], [0, 1.4]])[i], out = r * 0.9 + wide * w * lump, y = UNDER + (i ? h * wide * lump + 0.05 : h);
     p.x = x + Math.cos(a) * out; p.z = z + Math.sin(a) * out; p.y = y; p.a = a * r; p.b = y; p.open = 0.95;
   }, true);
   // (It lies in the light much as the ground does: otherwise one would see its corners.)
@@ -178,11 +180,13 @@ export function fallen(k: Kit, a: P3, b: P3, wide: number): void {
     for (const e of [-1, 1]) { k.use(WOOD, 0); const x = p[0] - uz * e * wide * 0.55, z = p[2] + ux * e * wide * 0.55; k.pole([[x, p[1] - 0.4, z], [x + (k.shake() - 0.5) * 0.5, p[1] + 1.3, z + (k.shake() - 0.5) * 0.5]], [0.10, 0.07], 5); }
   }
 }
-/** How much of the light under the open sky is left below the floors: dim right under one, less so farther down. For all points from `first` on. */
-export function* dim(k: Kit, v: Village, first = 0): Generator<void> {
+/** The last touch, for every point there is: how much of the light under the open sky is left below the floors (dim right under one, less
+ * so farther down); and nothing may reach below the salt, or it would show in the mirror. */
+export function* dim(k: Kit, v: Village): Generator<void> {
   const { places: P, faces: F } = k, table = v.far;
-  for (let n = first; n < k.points; n++) {
+  for (let n = 0; n < k.points; n++) {
     if ((n & 255) === 255) yield;
+    if (P[n * 3 + 1] < UNDER) P[n * 3 + 1] = UNDER;
     const x = P[n * 3], y = P[n * 3 + 1], z = P[n * 3 + 2];
     let left = 1;
     for (const p of v.pads) {

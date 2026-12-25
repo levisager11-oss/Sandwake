@@ -13,7 +13,7 @@ export function cone(k: Kit, c: Cone, strict: boolean): void {
     // (Its foot runs out softly, its tip is round.)
     const a = -u * TAU, lump = strict ? 0 : 0.07 * k.uneven(Math.cos(a) * 3 + c.x, Math.sin(a) * 3 + c.z + v * 3, 1, 78), side = v > 0.1 && v < 0.9 ? bitten * Math.max(0, Math.cos(a - turn)) : 0;
     const out = c.r * (v < 0.01 ? 1.16 : 1 - v * 0.985) * (1 + lump - side);
-    p.x = c.x + Math.cos(a) * out; p.z = c.z + Math.sin(a) * out; p.y = UNDER + (v < 0.01 ? -0.08 : c.high * (v < 0.99 ? v : 0.95)); p.a = a * c.r; p.b = v * c.r; p.open = 0.75 + 0.25 * v;
+    p.x = c.x + Math.cos(a) * out; p.z = c.z + Math.sin(a) * out; p.y = UNDER + (v < 0.01 ? 0 : c.high * (v < 0.99 ? v : 0.95)); p.a = a * c.r; p.b = v * c.r; p.open = 0.75 + 0.25 * v;
   }, true);
   // A rake or a shovel that somebody has left in it.
   if (!strict && k.chance(0.2)) { const a = k.roll() * TAU, x = c.x + Math.cos(a) * c.r * 0.5, z = c.z + Math.sin(a) * c.r * 0.5, y = UNDER + c.high * 0.45; k.use(WOOD, 0); k.pole([[x, y - 0.1, z], [x + Math.cos(a) * 0.7, y + 1.7, z + Math.sin(a) * 0.7]], 0.035, 3); }
@@ -21,7 +21,7 @@ export function cone(k: Kit, c: Cone, strict: boolean): void {
 
 /** A flat boat with a pointed bow, for water that hardly reaches to one's ankles. */
 export function boat(k: Kit, b: Boat, sail: readonly number[] | null): void {
-  const c = Math.cos(b.turn), s = Math.sin(b.turn), L = b.long / 2, W = b.long * 0.135, H = 0.52, flip = b.over ? -1 : 1, base = b.y + (b.over ? H : 0);
+  const c = Math.cos(b.turn), s = Math.sin(b.turn), L = b.long / 2, W = b.long * 0.135, H = 0.52, flip = b.over ? -1 : 1, base = b.y + (b.over ? H + 0.10 : 0) + (b.hung === null ? Math.abs(Math.sin(b.roll)) * W : 0); // (nothing of it may reach below the salt: that would show in the mirror)
   /** Across (-1 to 1), up, along (-1 stern to 1 bow). */
   const at = (a: number, u: number, l: number): [number, number, number] => { const x = a * W, y = u * flip + Math.sin(b.roll) * x + 0.10 * l * l * flip, z = l * L; return [b.x + c * x + s * z, base + y, b.z - s * x + c * z]; };
   const wide = (l: number): number => l > 0.2 ? Math.sqrt(Math.max(0, 1 - ((l - 0.2) / 0.82) ** 2)) : 1 - 0.18 * ((l - 0.2) / 1.2) ** 2;

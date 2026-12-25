@@ -107,7 +107,7 @@ export class Builder {
   }
   /** What a post at a place stands on: a lower floor, or the salt. */
   private under(x: number, z: number, y: number): number {
-    let on = UNDER - 0.6;
+    let on = UNDER;
     for (const p of this.v.pads) if (p.y < y && Math.abs(inX(p, x, z)) < p.hx && Math.abs(inZ(p, x, z)) < p.hz) on = Math.max(on, p.y);
     return on;
   }
@@ -166,7 +166,7 @@ export class Builder {
     for (let t = 0; t < 14; t++) {
       const px = x + (this.roll() - 0.5) * (2 + t), pz = z + (this.roll() - 0.5) * (2 + t);
       if (!o.hung && !this.free(px, pz, long * 0.5)) continue;
-      this.v.boats.push({ x: px, z: pz, y: UNDER - 0.1, turn: this.roll() * 6.283, roll: (this.roll() - 0.5) * 0.24, long, hung: null, over: false, dye: Math.floor(this.roll() * 9), ...o });
+      this.v.boats.push({ x: px, z: pz, y: UNDER, turn: this.roll() * 6.283, roll: (this.roll() - 0.5) * 0.24, long, hung: null, over: false, dye: Math.floor(this.roll() * 9), ...o });
       return;
     }
   }
@@ -192,4 +192,4 @@ export function rimAt(angle: number): number {
 }
 /** What the table stands on: two rings of posts and four in the middle, those outside with their feet set wide. Relative to its middle. */
 export const TABLE_POSTS: readonly Post[] = [[CORNERS, 32.2, 36.4, 0.42, 0], [CORNERS, 21.5, 22.6, 0.36, 0.5], [8, 11, 11.8, 0.36, 0], [4, 3.6, 3.9, 0.4, 0.5]].flatMap(([n, head, foot, r, off]) =>
-  Array.from({ length: n }, (_, k) => { const a = (k + off) / n * Math.PI * 2, wob = (rand2(k, n, 922) - 0.5) * 1.1, c = Math.cos(a), s = Math.sin(a); return { x: c * foot - s * wob, z: s * foot + c * wob, y: UNDER - 0.6, hx: c * head, hz: s * head, top: -0.9, r: r * (0.88 + 0.24 * rand2(k, n, 923)) }; }));
+  Array.from({ length: n }, (_, k) => { const a = (k + off) / n * Math.PI * 2, wob = (rand2(k, n, 922) - 0.5) * 1.1, c = Math.cos(a), s = Math.sin(a); return { x: c * foot - s * wob, z: s * foot + c * wob, y: UNDER, hx: c * head, hz: s * head, top: -0.9, r: r * (0.88 + 0.24 * rand2(k, n, 923)) }; }));
