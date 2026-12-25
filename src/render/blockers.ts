@@ -317,7 +317,9 @@ export function createBlockers(): Blockers {
     tables, heaps, groups: count, newest,
     heaped: () => moved.splice(0),
     changed: () => places.splice(0),
-    follow(x, z, now, all) {
+    follow(x, z, tables_, all) {
+      // (A table on stilts blows no sand together, and its village throws its shadow itself.)
+      const now = tables_.some((k) => k.timber) ? tables_.filter((k) => !k.timber) : tables_;
       px = x; pz = z;
       if (now.length !== goals.length || now.some((k, i) => k !== goals[i])) { goals = [...now]; dirty = true; }
       // Places are worked out by whoever shows them; what is known of them is asked for a few times a second.

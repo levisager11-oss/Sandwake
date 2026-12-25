@@ -1,8 +1,12 @@
-// The havens in the dune sea: where they are, what they are called, and what they are like.
-// Always the same, like the rocks they lean on.
+// The havens: where they are, what they are called, and what they are like. Always the same, like the
+// rocks they lean on. Those in the dunes are cut into a cliff, those in the salt stand on stilts in the water.
 import { height } from "./dunes";
+import { crustAt, depthOf, landAt, SALT, type Land } from "./lands";
 import { rand2 } from "./noise";
 import { drifted, islandIn, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
+import { OVER, WIDE, type Village } from "./stilts";
+import { layOut } from "./stilts-plans";
+import { solidOf } from "./stilts-solid";
 
 export type Temper = "warm" | "cold" | "left";
 export type Lack = "letters" | "seeds" | "water" | "ore" | "glass" | "medicine" | "cloth" | "oil";
@@ -13,7 +17,9 @@ export interface Haven {
   name: string; temper: Temper; lacks: Lack;
   /** Where one lands. */
   table: Rock;
-  /** The rock it leans on, and the direction from the table to its wall. */
+  /** The land it lies in; null: the dunes. */
+  land: Land | null;
+  /** The rock it leans on (none in the salt), and the direction from the table to its wall, or to its houses. */
   rock: Island | null; wall: number;
 }
 
@@ -51,9 +57,28 @@ function* besideWall(is: Island): Generator<undefined, { x: number; z: number; w
   return best && best.bad < 160 ? best : null;
 }
 
+/** So far inside the salt a haven stands at least (m), and where that border has only just been crossed there is always one. */
+const INSIDE = 2500, FIRSTS = 9000, NEWCOMERS = 5500;
+/** Water all round, far from any shore, and nothing in the air: a place for stilts. */
+function* inSalt(i: number, j: number): Generator<undefined, { x: number; z: number; wall: number } | null> {
+  for (let k = 0; k < 70; k++) {
+    // From the middle of the square outwards.
+    const a = rand2(i * 71 + k, j, 111) * Math.PI * 2, r = NET * 0.36 * Math.sqrt((k + rand2(i, j * 71 + k, 112)) / 70), x = Math.round((i + 0.5) * NET + Math.cos(a) * r), z = Math.round((j + 0.5) * NET + Math.sin(a) * r);
+    yield;
+    if (landAt(x, z).land !== "salt" || depthOf("salt", x, z) < INSIDE) continue;
+    // Most come from the dunes: they find the table before the houses.
+    const wall = Math.atan2(x, -z) + (rand2(i, j, 113) - 0.5) * 2.2, mx = x + Math.sin(wall) * 50, mz = z - Math.cos(wall) * 50;
+    let dry = false;
+    for (let ring = 0; ring < 4 && !dry; ring++) { for (let q = 0; q < 16 && !dry; q++) dry = crustAt(mx + Math.cos(q * Math.PI / 8) * (ring * 68), mz + Math.sin(q * Math.PI / 8) * (ring * 68)).water < 1; yield; }
+    if (!dry && nearest(x, SALT + OVER, z, near).d > 118) return { x, z, wall };
+  }
+  return null;
+}
+
 /** In small steps, so that it can be done in flight without a hitch. */
 function* build(i: number, j: number): Generator<undefined, Haven | null> {
-  if (rand2(i, j, 101) > 0.9) return null;
+  const salty = i < -3 && landAt((i + 0.14) * NET, (j + 0.5) * NET).land === "salt";
+  if (rand2(i, j, 101) > 0.9 && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
   const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
   // The rocks of the middle of the square, in an order of their own.
   const rocks: Island[] = [], n = Math.floor(NET * 0.36 / ROCKS);
@@ -61,17 +86,46 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   rocks.sort((a, b) => rand2(Math.round(a.x), Math.round(a.z), 102) - rand2(Math.round(b.x), Math.round(b.z), 102));
   let spot: { x: number; z: number; wall: number } | null = null, rock: Island | null = null;
   for (const is of rocks) { spot = yield* besideWall(is); if (spot) { rock = is; break; } }
+  const wet = !spot && salty;
+  if (wet) spot = yield* inSalt(i, j);
   if (!spot) return null;
-  const t = rand2(i, j, 104);
+  // (The first ones one comes to in the salt are always lived in.)
+  const t = rand2(i, j, 104) * (wet && depthOf("salt", spot.x, spot.z) < NEWCOMERS ? 0.42 : 1);
   // The same name must not stand next to itself: neighbours take steps that never meet.
   const name = NAMES[((i * 7 + j * 19) % NAMES.length + NAMES.length) % NAMES.length];
   const haven: Haven = {
     i, j, x: spot.x, z: spot.z, name, temper: i === FIRST[0] && j === FIRST[1] || t < 0.42 ? "warm" : t < 0.74 ? "cold" : "left",
-    lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: table(spot.x, spot.z), rock, wall: spot.wall,
+    lacks: LACKS[Math.floor(rand2(i, j, 105) * LACKS.length)], table: wet ? deck(spot.x, spot.z, spot.wall) : table(spot.x, spot.z), land: wet ? "salt" : null, rock, wall: spot.wall,
   };
   tempers.set(haven.table, haven.temper);
   return haven;
 }
+
+/** A landing table of timber on stilts. */
+const deck = (x: number, z: number, turn: number): Rock => ({ kind: "table", timber: true, x, z, foot: SALT - 1, top: SALT + OVER, r: WIDE, leanX: 0, leanZ: 0, long: 1, turn, seed: 0 });
+
+interface Stilts { village: Village; solid: ReturnType<typeof solidOf> }
+const stilts = new WeakMap<Haven, Stilts>();
+function stiltsOf(h: Haven): Stilts {
+  let s = stilts.get(h);
+  if (!s) { const village = layOut(h.i, h.j, h.temper); stilts.set(h, s = { village, solid: solidOf(village) }); }
+  return s;
+}
+/** The village of a haven in the salt; null for one at a cliff. */
+export const villageOf = (h: Haven): Village | null => h.land === "salt" ? stiltsOf(h).village : null;
+/** What a village on stilts puts in one's way, if that is nearer than what `out` tells already. Costs next to nothing
+ * elsewhere, and knows only of havens that have been worked out: those are all one can get to. */
+export function nearStilts(x: number, y: number, z: number, out: Near): Near {
+  if (x > -HOME_WEST) return out;
+  const h = kept.get(Math.floor(x / NET) + "," + Math.floor(z / NET));
+  if (!h || h.land !== "salt" || Math.abs(x - h.x) > ASKED || Math.abs(z - h.z) > ASKED) return out;
+  const { village: v, solid } = stiltsOf(h), s = Math.sin(h.wall), c = Math.cos(h.wall), dx = x - h.x, dz = z - h.z, a = c * dx + s * dz, b = v.far - s * dx + c * dz, up = y - h.table.top;
+  const hit = solid(a, up, b, out.d);
+  if (hit) { out.d = hit.d; out.nx = c * hit.nx - s * hit.nz; out.ny = hit.ny; out.nz = s * hit.nx + c * hit.nz; out.rock = null; }
+  return out;
+}
+/** Nothing of the salt lies farther east than this, and nothing of a village farther from its table (m). */
+const HOME_WEST = 42000, ASKED = 330;
 
 const kept = new Map<string, Haven | null>(), tempers = new WeakMap<Rock, Temper>();
 /** What kind of haven a landing table belongs to. */

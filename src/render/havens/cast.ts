@@ -86,7 +86,7 @@ void main() { oOut = vec4(-1e4, vNear, 0.0, 1.0); }
       // As narrow as it can be round the haven, its table and the way between them.
       const c = Math.cos(s.face), q = Math.sin(s.face), low = [1e9, 1e9], high = [-1e9, -1e9];
       for (let k = 0; k < 8; k++) {
-        const x = k & 1 ? 56 : -56, y = k & 2 ? 34 : Math.min(-34, s.deck - 30), z = k & 4 ? s.far + 40 : -14;
+        const x = k & 1 ? 56 : -56, y = k & 2 ? 34 : Math.min(-34, s.deck - 30), z = k & 4 ? s.far + 40 : s.back;
         v.set(x * c - z * q, s.y + y, x * q + z * c);
         const a = v.dot(ax), b = v.dot(ay);
         low[0] = Math.min(low[0], a); high[0] = Math.max(high[0], a); low[1] = Math.min(low[1], b); high[1] = Math.max(high[1], b);

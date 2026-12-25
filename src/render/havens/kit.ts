@@ -3,7 +3,10 @@
 import { noise, rand2 } from "../../world/noise";
 
 /** What things are made of. The shader knows them by these numbers. */
-export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15;
+export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15, BOARD = 16, CRUST = 17;
+/** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
+ * boards, reed, sheets of iron, and boards black with tar. */
+export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13;
 /** Rock that nobody has cut (instead of a dye): dark with varnish like the cliff. */
 export const RAW = 1;
 /** Dyes of cloth and paint. */
@@ -74,7 +77,7 @@ export class Kit {
   constructor(readonly seed: number) {}
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = null;
+    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = null;
     this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */
@@ -85,6 +88,8 @@ export class Kit {
   /** What is built now hangs on a rope that goes up and down: from `low` upwards it is the rope itself, up to
    * where that is fast (`high`); it is pulled up by `way` metres. */
   hoist: { low: number; high: number; way: number; phase: number } | null = null;
+  /** What is built now goes round an upright axle at x, z, so many radians a second. (It throws no shadow: that would jump.) */
+  spin: { x: number; z: number; speed: number; phase: number } | null = null;
   /** Dice for what does not matter: how often it is asked hangs on how finely things are made. */
   shake(): number { return rand2(this.shaken++, this.seed, 883); }
   between(a: number, b: number): number { return a + (b - a) * this.roll(); }
@@ -104,6 +109,8 @@ export class Kit {
     this.how[q] = this.stuff; this.how[q + 1] = this.dice * 255; this.how[q + 2] = 0; this.how[q + 3] = this.dye;
     const up = this.hoist;
     if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
+    const round = this.spin;
+    if (round) { this.on[q] = round.x; this.on[q + 1] = round.z; this.on[q + 2] = round.speed; this.on[q + 3] = round.phase; this.how[q] = TURN; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff + 32 * Math.min(7, this.dye); }
     this.points = n + 1;
     return n;
   }

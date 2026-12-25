@@ -3,10 +3,12 @@ import type { Kit } from "./kit";
 import type { Site } from "./site";
 import { cold } from "./cold";
 import { left } from "./left";
+import { stilts } from "./stilts";
 import { warm } from "./warm";
 
 export function* plan(k: Kit, s: Site): Generator<void> {
-  if (s.haven.temper === "cold") yield* cold(k, s);
+  if (s.stilts) yield* stilts(k, s, s.stilts);
+  else if (s.haven.temper === "cold") yield* cold(k, s);
   else if (s.haven.temper === "left") yield* left(k, s);
   else yield* warm(k, s);
 }

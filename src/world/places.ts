@@ -8,7 +8,7 @@ import { height } from "./dunes";
 import { atHome } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
 import { raiseGiant, REACH } from "./giant";
-import { havensNear, lookAhead as havensAhead } from "./havens";
+import { havensNear, lookAhead as havensAhead, nearStilts } from "./havens";
 import { rand2 } from "./noise";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
@@ -255,7 +255,7 @@ export function placesNear(x: number, z: number, far: number, known = false): Pl
 
 /** The nearest rock, as `nearest` in rocks.ts tells it, or the nearest place that is as solid as one: for whoever flies. */
 export function nearestStone(x: number, y: number, z: number, out: Near, extra: readonly Rock[] = []): Near {
-  nearest(x, y, z, out, extra);
+  nearStilts(x, y, z, nearest(x, y, z, out, extra));
   const p = squareOf(x, z);
   if (!p?.stone || Math.hypot(x - p.x, z - p.z) > far + 60) return out;
   const d = p.stone(x, y, z);

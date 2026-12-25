@@ -97,7 +97,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
-        const near = nearRockTop(x, z, tables);
+        const near = nearRockTop(x, z, tables, f.y);
         if (near > y) y = near;
         return y;
       },
@@ -131,10 +131,11 @@ export function passBy(run: Run, to: Rock, from: Rock | null, f: Flight): void {
   run.left = run.whole = run.least = Math.hypot(to.x - f.x, to.z - f.z);
 }
 
-/** Tops one can stand on: the tables, and the flat heads of the great cliffs. */
-function nearRockTop(x: number, z: number, tables: readonly Rock[]): number {
+/** Tops one can stand on: the tables, and the flat heads of the great cliffs. (Below a table on stilts there is air, and the
+ * ground there is the salt: so it matters how high, `y`, the aircraft is.) */
+function nearRockTop(x: number, z: number, tables: readonly Rock[], y: number): number {
   let top = -Infinity;
-  for (const k of tables) top = Math.max(top, on(k, x, z));
+  for (const k of tables) if (!k.timber || y > k.top - 0.4) top = Math.max(top, on(k, x, z));
   for (const is of islandsAt(x, z)) for (const k of is.rocks) if (k.kind === "cliff") top = Math.max(top, on(k, x, z));
   return top;
 }

@@ -4,6 +4,7 @@
 import { height, WIND } from "./dunes";
 import { atHome } from "./lands";
 import { noise, rand2 } from "./noise";
+import { rimAt } from "./stilts";
 import { FORMS, LEGS, reachIn, ROWS, rowAt, shapeOf, WALL, type RockKind } from "./rockforms";
 
 export { FORMS, type RockKind } from "./rockforms";
@@ -20,6 +21,8 @@ export interface Rock {
   /** Longer than wide, and in which direction. */
   long: number; turn: number;
   seed: number;
+  /** Not rock at all but a round floor of boards on posts, where a haven stands in the salt (see stilts.ts). */
+  timber?: true;
 }
 /** A straight piece of a wreck: a beam from one point to the other. */
 export interface Bone { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number; part: "rib" | "keel" | "spine" | "strake" }
@@ -39,6 +42,7 @@ export const spinOf = (k: Rock): number => (k.seed - Math.floor(k.seed)) * TAU;
 
 /** How far a rock reaches from its axis, at an angle and a share of its height (0 foot, 1 top). */
 export function reach(k: Rock, angle: number, u: number): number {
+  if (k.timber) return rimAt(angle - k.turn);
   const a = angle - k.turn, x = Math.cos(a) / k.long, z = Math.sin(a);
   return k.r / Math.sqrt(x * x + z * z) * reachIn(shapeOf(k.kind, formOf(k)), (Math.atan2(z, x) - spinOf(k)) / TAU, u);
 }
@@ -87,7 +91,7 @@ export function rampsOf(k: Rock | Wreck): Ramps {
   if (!out) {
     const at = new Float32Array(ROUND * 3), m = "bones" in k ? moundOf(k) : null;
     let swept = 0;
-    for (let i = 0; i < ROUND; i++) {
+    for (let i = 0; i < ROUND && !("timber" in k); i++) { // (no sand lies round a table on stilts)
       const a = i / ROUND * TAU;
       // (Less than 0 high: not a ramp but the mound in a wreck, measured from its middle.)
       if (m) { blown.from = 0; blown.high = -m.high; blown.wide = moundWide(k as Wreck, a); } else driftAt(k as Rock, a, blown);
@@ -367,6 +371,7 @@ function onTriangle(px: number, py: number, pz: number, a: number[], b: number[]
 const grid = Array.from({ length: 9 }, () => [0, 0, 0]);
 
 export function nearRock(k: Rock, x: number, y: number, z: number, out: Near): void {
+  if (k.timber) return; // (it belongs to its village: see `nearStilts` in havens.ts)
   const tall = k.top - k.foot, X = x - k.x, Z = z - k.z, Y = y - k.foot, shape = shapeOf(k.kind, formOf(k)), W = shape.cols, { r, u: rows } = shape;
   // Farther than what is known already, whatever its form.
   const wide = Math.hypot(X, Z) - k.r * k.long * shape.most - Math.hypot(k.leanX, k.leanZ), over = Y - tall;
