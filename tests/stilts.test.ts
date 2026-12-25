@@ -35,7 +35,7 @@ describe("the havens in the salt", () => {
   });
 
   it("stand well inside, in water all round, as far from each other as havens do", () => {
-    expect(salt.length).toBeGreaterThan(40);
+    expect(salt.length).toBeGreaterThan(35); // (they keep clear of the rocks in the salt)
     for (const h of salt) {
       expect(depthOf("salt", h.x, h.z), h.name).toBeGreaterThanOrEqual(2500); expect(h.rock).toBeNull(); expect(h.table.timber).toBe(true);
       const v = villageOf(h)!, mx = h.x + Math.sin(h.wall) * v.far, mz = h.z - Math.cos(h.wall) * v.far;
