@@ -37,7 +37,7 @@ export function blocksIn(v: Village): readonly Block[] {
   // The tower from outside: its four corners and what stands between them, with the door and the way into the nave left open.
   all.push(...v.walls.filter((w) => w.of === "tower").flatMap(blocksOf));
   // Round the basin, but not where the steps begin.
-  all.push(box(P.x - P.a - P.wall / 2, P.z, P.wall / 2, P.b, -3, P.rim + 0.3), box(P.x + P.a + P.wall / 2, P.z, P.wall / 2, P.b, -3, P.rim + 0.3), box(P.x, P.z - P.b - P.wall / 2, P.a + P.wall, P.wall / 2, -3, P.rim + 0.3));
+  all.push(box(P.x - P.a - P.wall / 2, P.z, P.wall / 2, P.b, -3, P.rim + 0.8), box(P.x + P.a + P.wall / 2, P.z, P.wall / 2, P.b, -3, P.rim + 0.8), box(P.x, P.z - P.b - P.wall / 2, P.a + P.wall, P.wall / 2, -3, P.rim + 0.8));
   // The edge of the quay: too high to climb and to step down from; but there are the steps.
   { const s = Q.steps, l = s.x - s.half, r = s.x + s.half; for (const [a, b] of [[Q.x0, l], [r, Q.x1]]) all.push(box((a + b) / 2, Q.edge, (b - a) / 2, 0.12, -2, Q.y + 0.6)); for (const e of [l - 0.2, r + 0.2]) all.push(box(e, Q.edge - s.out / 2, 0.2, s.out / 2, -2, Q.y + 0.6)); all.push(box(Q.x1, (Q.edge + Q.back) / 2, 0.12, (Q.back - Q.edge) / 2, -2, Q.y + 0.6), box(Q.x0, (Q.edge + Q.back) / 2, 0.12, (Q.back - Q.edge) / 2, -2, Q.y + 0.6)); }
   for (const e of [-1, 1]) all.push(box(V.x + e * (V.a + V.wall), V.z, V.wall, V.b, V.foot, VAULT_TOP));
@@ -57,8 +57,8 @@ function shove(at: { x: number; z: number }, q: Block): boolean {
   if (far >= BODY) return false;
   let nu = pu, nv = pv;
   if (far > 1e-6) { nu += ou / far * BODY; nv += ov / far * BODY; }
-  // (Right inside: out through the nearer face, never through an end.)
-  else nv = (v < 0 ? -1 : 1) * (q.b + BODY);
+  // (Right inside: out through one of its long faces, never through an end.)
+  else if (q.a < q.b) nu = (u < 0 ? -1 : 1) * (q.a + BODY); else nv = (v < 0 ? -1 : 1) * (q.b + BODY);
   at.x = q.x + nu * q.ux - nv * q.uz; at.z = q.z + nu * q.uz + nv * q.ux;
   return true;
 }
@@ -117,6 +117,7 @@ export function keepOut(v: Village, at: { x: number; z: number }, y: number): vo
 export function floorIn(x: number, z: number, y: number | undefined): number {
   if (inTower(x, z)) { const t = treadAt(x - TOWER.x, z - TOWER.z, y ?? LANE); return t === t ? t : -Infinity; }
   if (abs(x - POOL.x) < POOL.a && abs(z - POOL.z) < POOL.b) return stepInPool(z);
+  if (abs(x - POOL.x) < POOL.a + POOL.apron && abs(z - POOL.z) < POOL.b + POOL.apron) return POOL.flags;
   return -Infinity;
 }
 /** How much higher than the ground lies what an aircraft can stand on there as well. */

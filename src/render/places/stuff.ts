@@ -157,6 +157,7 @@ void main() {
   vec2 bump = (coarse.xy - 0.5) * 0.5 + (fine.xy - 0.5) * 0.7;
   float mottle = coarse.a - 0.44, grit = fine.a - 0.5;
 
+  if (stuff == ${WOOL} && sheet == ${M.WEED} && strand(vOn, vHow).x < 0.5) discard;
   if (left_ < 1.5) {
     // Torn: cloth frays into threads, metal and wood break off in teeth.
     float fray = stuff == ${M.PLATE} ? mottle * 0.20 + grit * 0.04 : cloth ? (texture(uSkins, vec3(vOn.xy * vec2(9.0, 41.0), ${TIMBER}.0)).a - 0.5) * 0.36 + mottle * 0.30 : mottle * 0.10 + grit * 0.03;

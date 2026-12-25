@@ -4,9 +4,10 @@ import { heading, out } from "../../world/couriers";
 import type { Hole } from "../../world/giant-form";
 import type { Find } from "../../world/places";
 import { gullsAt, HIGH, levelAt, wetAt } from "../../world/tide";
-import { COURSE, NAVE, OUTER, ROSE, THICK, TOWER, VAULT, VAULT_TOP } from "../../world/village-form";
+import { COURSE, NAVE, OUTER, POOL, ROSE, smooth, THICK, TOWER, VAULT, VAULT_TOP } from "../../world/village-form";
 import { deckAt, dayIn, roomAt } from "../../world/village-ground";
 import { isVillage, type VillagePlace } from "../../world/village";
+import { late, rest } from "../../world/steps";
 import { ownOf } from "../../world/bays";
 import { LAVA, PALE, seaUniforms } from "./drowned.glsl";
 import { BLOCKWORK, WITHIN, type Mould, type Parts } from "./mould";
@@ -20,11 +21,15 @@ import { crabs, gulls, stars, weed } from "./village-life";
 import { VillageSlip, type Detail } from "./village-slip";
 import { basin, paving, quay, stone, vault, well } from "./village-square";
 
+/** From far out at sea it is a little larger than it is, above all higher: before a wall as high as that one would not find it. (It only ever grows as one comes nearer.) */
+export function looms(far: number): readonly [number, number] { const k = smooth(700, 3600, far); return [1 + 0.8 * k, 1 + 1.5 * k]; }
 /** Close to its walls the ground sees less of the sky (see `Caster`). */
 export function closeTo(p: VillagePlace): Caster["close"] {
   const one = (x: number, z: number, way: number, long: number, wide: number): Caster["close"][number] => { const a = out(p, x, z); return { x: a.x - p.x, z: a.z - p.z, way: heading(p, way), long, wide }; };
   return [one(TOWER.x, TOWER.z, 0, OUTER, OUTER), one(NAVE.x, NAVE.z, Math.PI / 2, NAVE.a, NAVE.b + 0.9), one(VAULT.x, VAULT.z, 0, VAULT.b, VAULT.a + 0.8), ...p.village.houses.map((h) => one(h.x, h.z, h.turn + Math.PI / 2, h.hx + 2 * THICK, h.hz + 2 * THICK))];
 }
+/** The ground on which its shadows lie: as if the basin were not there, whose flags lie level with the square. */
+export const groundOf = (p: VillagePlace) => (x: number, z: number): number => { const [a, b] = ownOf(p.bay, p.x + x, p.z + z), P = POOL, e = P.apron; return Math.abs(a - P.x) < P.a + e && Math.abs(b - P.z) < P.b + e ? P.flags - 0.05 : p.land(a, b); };
 /** How much daylight there is where a find lies. */
 export function dayAt(p: VillagePlace, f: Find): number { const [x, z] = ownOf(p.bay, f.x, f.z), r = roomAt(x, f.y + 0.2, z); return r ? Math.min(1, dayIn(r, x, f.y + 0.2, z, null) * 1.6 + 0.03) : 1; }
 
@@ -59,9 +64,9 @@ export function* raiseVillage(m: Mould, p: VillagePlace, zero: number): Generato
   m.ground = land; m.slope = [0, 0];
   for (const detail of [0, 1, 2] as Detail[]) {
     const start = m.corners, from = m.points, y = new VillageSlip(m, p, detail, zero); y.rows();
-    for (const w of p.village.walls) { m.sheet = BLOCKWORK; if (w.of === "tower" && detail === 2) yield* y.wall(w, 1.5); else yield* y.wall(w); }
+    for (const w of p.village.walls) { m.sheet = BLOCKWORK; if (w.of === "tower" && detail === 2) yield* y.wall(w, 1.5); else yield* y.wall(w); if (late()) yield* rest(); }
     // (From inside its walls the tower is dark: whatever looks into it says so.)
-    if (detail === 2) for (let k = from; k < m.points; k++) { const [a, b, c] = m.own(k), [u, , v] = m.look(k); if (roomAt(a + u * 0.2, b + zero, c + v * 0.2) === "tower") m.how[k * 4] |= 16 * WITHIN; if ((k & 255) === 255) yield; }
+    if (detail === 2) for (let k = from; k < m.points; k++) { const [a, b, c] = m.own(k), [u, , v] = m.look(k); if (roomAt(a + u * 0.2, b + zero, c + v * 0.2) === "tower") m.how[k * 4] |= 16 * WITHIN; if ((k & 63) === 63 && late()) yield* rest(); }
     yield* rose(y); yield* spire(y); yield* houses(y); yield* quay(y); yield* vault(y); yield* clock(y); yield* stone(y); yield* belfry(y);
     if (detail) { yield* boats(y); yield* well(y); yield* basin(y); yield* anchor(y); }
     if (detail === 2) { yield* nave(y); yield* stair(y); yield* paving(y); yield* rubble(y); yield* weed(y); yield* stars(y); yield* crabs(y); }
@@ -70,7 +75,7 @@ export function* raiseVillage(m: Mould, p: VillagePlace, zero: number): Generato
     if (detail === 1) m.body = m.points;
     ends.push([start, m.corners]);
     // (The gulls go along with each of the three, so their corners lie between them.)
-    if (!detail) { const at = m.corners; gulls(y); birds = [at, m.corners]; m.first = { points: m.points, corners: m.corners }; } else if (detail === 1) m.again(...birds);
+    if (!detail) { const at = m.corners; yield* gulls(y); birds = [at, m.corners]; m.first = { points: m.points, corners: m.corners }; } else if (detail === 1) m.again(...birds);
   }
   const [far, middle, near] = ends, many = birds[1] - birds[0];
   return { far: [far[0], birds[1]], middle: [middle[0], middle[1] + many], near: [near[0] - many, near[1]], birds, cast: [middle[0], cast] };

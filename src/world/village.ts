@@ -3,7 +3,7 @@
 import { heading, out } from "./couriers";
 import { BAYS, ownOf, type Bay } from "./bays";
 import { inHouse, LANE, TOWER, VAULT, villageOf, type Village } from "./village-form";
-import { darkAt, deckAt, floorIn, inTower, keepOut, shelterAt, stoneAt } from "./village-ground";
+import { darkAt, deckAt, floorIn, keepOut, shelterAt, stoneAt } from "./village-ground";
 import type { Find, FindKind, Place } from "./places";
 
 export interface VillagePlace extends Place { village: Village; bay: Bay; /** Height of the bare ground in its own space. */ land(x: number, z: number): number; /** Metres to its bell. */ bell(x: number, y: number, z: number): number }
@@ -35,7 +35,7 @@ export function* raiseVillage(i: number, j: number, n: number, ground: (x: numbe
     floor(wx, wz, y) { return hypot(wx - x, wz - z) > REACH ? -Infinity : floorIn(...own(wx, wz), y); },
     dark(wx, wz, y) { const [a, b] = own(wx, wz); return darkAt(a, (y ?? LANE) + 1.6, b); },
     shelter(wx, wz, y) { const [a, b] = own(wx, wz); return shelterAt(a, (y ?? LANE) + 1.6, b); },
-    firm(wx, wz, y) { const [a, b] = own(wx, wz); return floorIn(a, b, y) > -1e9 && (inTower(a, b) || (y ?? 0) > -1.9) || deckAt(a, b, ground(wx, wz)) > 0.02 ? 1 : 0; },
+    firm(wx, wz, y) { const [a, b] = own(wx, wz); return floorIn(a, b, y) > -1e9 || deckAt(a, b, ground(wx, wz)) > 0.02 ? 1 : 0; },
     stone(wx, wy, wz) { const [a, b] = own(wx, wz); return stoneAt(village, a, wy, b); },
   };
   yield;

@@ -140,8 +140,8 @@ function raise(p: Plan, n: number, luck: number): House {
 // --- The square, the quay and the vault ----------------------------------------------------------------------------------------------
 
 /** The basin in the square (see BASIN in bays.ts): steps lead down into it from its back, `many` of them down to `deep`; its rim. */
-export const POOL = { ...BASIN, many: 9, from: BASIN.z + BASIN.b, to: BASIN.z - 0.1, deep: -1.95, rim: LANE + 0.14, wall: 0.42 } as const;
-export const stepInPool = (z: number): number => { const k = clamp(floor((POOL.from - z) / (POOL.from - POOL.to) * POOL.many), 0, POOL.many); return mix(LANE + 0.06, POOL.deep, k / POOL.many); };
+export const POOL = { ...BASIN, many: 9, from: BASIN.z + BASIN.b, to: BASIN.z - 0.1, deep: -1.95, rim: LANE + 0.14, wall: 0.42, /** Broad flags lie round it, so wide and so high. */ apron: 2.5, flags: LANE + 0.07 } as const;
+export const stepInPool = (z: number): number => { const k = clamp(floor((POOL.from - z) / (POOL.from - POOL.to) * POOL.many), 0, POOL.many); return mix(POOL.flags, POOL.deep, k / POOL.many); };
 /** The well, and the stone in the middle of the square on which somebody has marked how high the water came; a bronze ring says how high it comes now. */
 export const WELL = { x: 3.4, z: -13.6, r: 0.92, high: LANE + 0.86 } as const, STONE = { x: 1.4, z: -4.4, r: 0.52, base: 1.7, top: 6.9 } as const;
 /** The quay: from where to where, its edge, how high it is; from its back it falls to the lane. The steps in its edge down to the sand. */

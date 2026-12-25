@@ -5,7 +5,8 @@ import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
 import { BORDERS_GLSL, COAST_GLSL } from "./lands.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
-import { STILL_GLSL, STRAND_GLSL } from "./strand.glsl";
+import { CRESTS, SHORE, STILL_GLSL, STRAND_GLSL } from "./strand.glsl";
+import { ROUND, SURF } from "../world/bays";
 import { FALL, SEA, WIDE } from "../world/lands";
 
 export const COAST_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
@@ -51,7 +52,12 @@ void main() {
   float wall = steepened(G, dPx, dPy, steep); N = G;
   // The floor of a bay and its bar: what the tide covers. (Told as how far one is from the surf round its bar, much less than that inside.)
   float bay = 0.0;
-  if (known && s.told.y < 58.0 && s.told.x < 900.0) { sea *= smoothstep(44.0, 50.0, s.told.y); bay = smoothstep(58.0, 46.0, s.told.y) * smoothstep(11.0, 7.0, up) * smoothstep(0.02, 0.0, wall); }
+  // Where the open sea ends is told as well, and not read off the net: from afar that has other points there, and the shore would move while one comes nearer.
+  float bed_ = up;
+  if (known && s.told.y < 200.0 && s.told.x < 900.0) {
+    vec2 h = textureLod(uShape, vec3(vRingUv, float(vRing)), 0.0).xy; bed_ = h.x + h.y;
+    sea = smoothstep(${SHORE.toFixed(1)} - 1.2, ${SHORE.toFixed(1)} + 1.2, s.told.y) * (steep < 0.9 ? 1.0 - smoothstep(0.03, 0.35, bed_) : 0.0); bay = smoothstep(${SHORE.toFixed(1)} + 9.0, ${SHORE.toFixed(1)} + 3.0, s.told.y) * smoothstep(11.0, 7.0, up) * smoothstep(0.02, 0.0, wall);
+  }
   if (sea < 0.996 && bay < 0.996) {
     vec4 land = textureLod(uVeil, at / 5300.0, 1.0), mid_ = anew(vGround, 7.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 37.0, 2.8, flat_, r, 5.0);
 #ifndef ALONE
@@ -59,6 +65,7 @@ void main() {
 #endif
     float shut = 0.0, near = 1.0 - smoothstep(0.04, 0.35, flat_);
     vec3 rock = vec3(0.0), W = G;
+    if (wall > 0.003 && known && s.told.y < ${(ROUND + 38 + FALL - SURF).toFixed(1)} && s.told.x < 900.0) gAlong = bayAlong(at);
     if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, shut);
     // Dry grass that the wind from the sea combs, sand in the hollows, bare pale stone where the turf has torn, above all on slopes and along the edge.
     // (What is finer than a pixel is not even looked up, and nothing of it on a sheer wall.)
@@ -95,14 +102,15 @@ void main() {
   }
 
   if (bay > 0.004) {
-    vec2 h = textureLod(uShape, vec3(vRingUv, float(vRing)), 0.0).xy; float y = h.x + h.y, deep = uTide.x - y, raised = smoothstep(uTide.z, uTide.z + uTide.w, dist);
-    Strand f = strand(at, px, py, flat_, dist, y, steep, s.told.y, r);
+    bool within_ = s.told.y < ${CRESTS.toFixed(1)}; // (outside of the crest it is the open sea that wets it)
+    float y = bed_, deep = within_ ? uTide.x - y : -1.0, raised = smoothstep(uTide.z, uTide.z + uTide.w, dist);
+    Strand f = strand(px, py, flat_, y, steep, within_ ? uTide.x : 0.0, within_ ? uTide.y : 0.9, r);
     vec3 M = normalize(vec3(-s.slope - f.lean, 1.0).xzy), open = max(uSky0 + M.x * uSkyX + M.y * uSkyY + M.z * uSkyZ, 0.0);
     float light = max(dot(M, uLamp), 0.0);
     // (Under water the waves draw bright threads over it.)
     if (deep > 0.02 && raised < 1.0 && flat_ < 0.12) {
-      vec2 q = vGround * (211.0 / 1024.0); float a = textureLod(uVeil, q + uTime * vec2(0.041, 0.027), 2.6).z, b = textureLod(uVeil, q.yx * 1.31 - uTime * vec2(0.035, 0.043), 2.6).z;
-      light *= 1.0 + (1.0 - smoothstep(0.03, 0.12, flat_)) * smoothstep(0.02, 0.4, deep) * exp(-0.7 * deep) * (1.5 * smoothstep(0.10, 0.0, abs(a - b)) - 0.42);
+      vec2 q = vGround * (613.0 / 1024.0); float a = textureLod(uVeil, q + uTime * vec2(0.11, 0.07), 2.0).y, b = textureLod(uVeil, q.yx * 1.31 - uTime * vec2(0.09, 0.12), 2.0).y;
+      light *= 1.0 + (1.0 - smoothstep(0.03, 0.12, flat_)) * smoothstep(0.02, 0.4, deep) * exp(-0.7 * deep) * (1.3 * smoothstep(0.11, 0.0, abs(a - b)) - 0.40);
     }
     vec3 floor_ = f.colour * (uSunLight * sunny * light + open * 0.5 * s.sky + uBounce * 0.08);
     if (deep > 0.0) f.film = 0.0;

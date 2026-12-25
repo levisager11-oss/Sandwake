@@ -12,6 +12,8 @@ export const tideUniforms: Record<string, IUniform> = { uTide: { value: [LOW, LO
 
 /** `told.y` of a place (see COAST_GLSL) at the crest of the bar, and at the surf outside of it. */
 export const CRESTS = BAR + FALL - SURF;
+/** And where the slope of the bar goes under the open sea. */
+export const SHORE = FALL - 4.4;
 
 /** What still water shows: the sky with its clouds and the sun, and the cliffs that stand round it. Needs GROUND_GLSL (or its light and air), uShape, uWrap and uAt. */
 export const STILL_GLSL = DOMED_GLSL + /* glsl */`
@@ -49,12 +51,12 @@ vec3 murk(float sunny, float up) { return vec3(0.036, 0.074, 0.066) * (uSunLight
 /** Needs GROUND_GLSL, GROWN_GLSL and STILL_GLSL. */
 export const STRAND_GLSL = /* glsl */`
 struct Strand { vec3 colour; vec2 lean; float film, rough; };
-// y: how high the floor is; told: far outside of the crest of the bar more than ${CRESTS.toFixed(1)}; r: see patches.
-Strand strand(vec2 at, vec2 px, vec2 py, float foot, float dist, float y, float steep, float told, vec2 r) {
+// y: how high the floor is; level, soak: how high the water stands there, and up to where all is wet; r: see patches.
+Strand strand(vec2 px, vec2 py, float foot, float y, float steep, float level, float soak, vec2 r) {
   const mat2 ASKEW = mat2(3.0, -4.0, 4.0, 3.0); // (turned aside, and five times finer)
   Strand o;
   vec4 broad = anew(vGround, 9.0, 1.5, foot, r, 41.0), small = anew(vGround.yx, 61.0, 1.8, foot, r, 43.0);
-  float over = y - uTide.x, soaked = smoothstep(0.35, -0.25, y - uTide.y - 0.5 * (small.y - 0.5) - 0.4 * (broad.z - 0.5)), damp = smoothstep(${(HIGH + 0.75).toFixed(2)}, ${(HIGH - 0.35).toFixed(2)}, y + 0.9 * (small.y - 0.5));
+  float over = y - level, soaked = smoothstep(0.35, -0.25, y - soak - 0.5 * (small.y - 0.5) - 0.4 * (broad.z - 0.5)), damp = smoothstep(${(HIGH + 0.75).toFixed(2)}, ${(HIGH - 0.35).toFixed(2)}, y + 0.9 * (small.y - 0.5));
   // Shingle on the bar, sand in the bay, and where they meet the one lies in tongues on the other.
   float stony = smoothstep(1.7, 3.4, y + 2.2 * (broad.y - 0.5) + 1.3 * (small.z - 0.5)), near = 1.0 - smoothstep(0.012, 0.075, foot), hand = 1.0 - smoothstep(0.006, 0.026, foot);
   // The ripples it has left: a hand from one to the next, higher here and lower there, and none where it ran fast.

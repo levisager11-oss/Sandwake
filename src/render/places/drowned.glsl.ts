@@ -53,23 +53,29 @@ float drowned(vec2 q, float at, float faces, vec4 coarse, vec4 fine, float dist,
   colour = mix(colour, colour * mix(vec3(0.82, 0.78, 0.70), vec3(0.66, 0.63, 0.57), trodden), under);
   float black = under * smoothstep(top - 1.45, top - 0.65, h);
   colour = mix(colour, vec3(0.036, 0.036, 0.034) * (0.8 + 0.5 * fine.a), black * (0.38 + 0.40 * smoothstep(0.35, 0.62, runs.a * 0.7 + broad.a * 0.3)));
-  float zone = smoothstep(top - 0.55, top - 1.25, h) * smoothstep(1.15, 1.95, h), many = zone * smoothstep(0.30, 0.52, broad.a * 0.6 + coarse.a * 0.4 + 0.05);
+  float zone = smoothstep(top - 0.55, top - 1.25, h) * smoothstep(1.15, 1.95, h), many = zone * (bears > 0.5 ? 1.0 : 0.45) * smoothstep(0.30, 0.52, broad.a * 0.6 + coarse.a * 0.4 + 0.05);
   if (many > 0.0) {
     // Barnacles: small white craters side by side; from afar only a pale crust.
     vec4 crowd = texture(uSkins, vec3(q / 0.23, ${GRAIN}.0)); float each = mix(0.62, smoothstep(0.42, 0.60, crowd.a) * smoothstep(0.86, 0.70, crowd.a), near);
     colour = mix(colour, vec3(0.500, 0.478, 0.425) * (0.72 + 0.5 * crowd.a), many * each * 0.80 * trodden); bump += (crowd.xy - 0.5) * 2.2 * many * near;
   }
   float weed = under * smoothstep(2.15, 1.05, h + 0.5 * grit), film = weed * smoothstep(0.26, 0.50, runs.a * 0.55 + coarse.a * 0.45 + 0.35 * weed - 0.10);
-  colour = mix(colour, mix(vec3(0.105, 0.128, 0.036), vec3(0.088, 0.060, 0.022), smoothstep(0.42, 0.62, broad.a + mottle * 0.3)) * (0.6 + 0.9 * fine.a), film * 0.88 * trodden);
+  colour = mix(colour, mix(vec3(0.096, 0.104, 0.044), vec3(0.086, 0.062, 0.030), smoothstep(0.42, 0.62, broad.a + mottle * 0.3)) * (0.6 + 0.9 * fine.a), film * 0.88 * trodden);
   // Mussels sit in the lowest cracks.
   float shells = smoothstep(0.75, 0.15, h) * smoothstep(0.52, 0.66, texture(uSkins, vec3(q / 0.55 + 0.2, ${GRAIN}.0)).a * 0.7 + broad.a * 0.35); colour = mix(colour, vec3(0.030, 0.034, 0.050), shells * 0.75 * trodden);
   float wet = smoothstep(uSea.y + 0.35, uSea.y - 0.25, at + mottle * 0.7);
   colour *= mix(1.0 - 0.22 * under, 0.56, wet);
   return max(wet, 0.25 * under);
 }
+// Strands of weed, cut out of a sheet of it: each its own length, wavy, pointed. on: metres along and across; how.y: half as long as the longest one is. x: whether there is one, y: its die, z: which side of it.
+vec3 strand(vec4 on, vec3 how) {
+  vec4 warp = texture(uSkins, vec3(on.yx * vec2(1.3, 0.55) + how.z * 7.0, ${RUST}.0)), knots = texture(uSkins, vec3(on.yx * vec2(3.1, 1.9) + how.z * 3.0, ${RUST}.0));
+  float s = on.y * 27.0 + (warp.x - 0.5) * 9.0 + (warp.a - 0.44) * 5.0 + (knots.x - 0.5) * 2.6, c = floor(s), die = fract(sin(c * 12.9898 + floor(how.z * 255.0) * 7.233) * 43758.5453), t = on.x / (how.y * 2.0 * (0.30 + 0.70 * die)), f = (s - c - 0.5) * 2.0;
+  return vec3(step(abs(f), 0.94 * sqrt(max(1.0 - t, 0.0)) * smoothstep(-0.05, 0.12, t)), die, f);
+}
 vec3 creature(int sheet, vec4 on, vec3 own, vec3 how, float age, vec4 fine, bool wool) {
-  if (wool && sheet == ${WEED}) return mix(mix(vec3(0.150, 0.165, 0.040), vec3(0.120, 0.074, 0.024), smoothstep(0.35, 0.65, how.y)), vec3(0.060, 0.040, 0.020), smoothstep(0.2, 0.0, on.x)) * (0.75 + 0.5 * fine.a) * (1.0 - 0.35 * abs(on.y));
-  if (wool && sheet == ${STAR}) return mix(age < 0.6 ? vec3(0.480, 0.170, 0.050) : age < 0.85 ? vec3(0.330, 0.110, 0.130) : vec3(0.500, 0.330, 0.150), vec3(0.560, 0.360, 0.220), 0.5 * smoothstep(0.55, 0.70, fine.a)) * (0.75 + 0.35 * on.x);
+  if (wool && sheet == ${WEED}) { vec3 s = strand(on, how); return mix(mix(vec3(0.185, 0.190, 0.055), vec3(0.150, 0.092, 0.032), smoothstep(0.30, 0.70, how.z * 0.6 + s.y * 0.4)), vec3(0.075, 0.055, 0.026), smoothstep(0.15, 0.0, on.x)) * (0.40 + 0.9 * s.y * s.y + 0.35 * fine.a) * (1.0 - 0.55 * s.z * s.z); }
+  if (wool && sheet == ${STAR}) return mix(age < 0.6 ? vec3(0.400, 0.165, 0.065) : age < 0.85 ? vec3(0.330, 0.110, 0.130) : vec3(0.500, 0.330, 0.150), vec3(0.560, 0.360, 0.220), 0.5 * smoothstep(0.55, 0.70, fine.a)) * (0.75 + 0.35 * on.x);
   if (sheet == ${CRAB}) return mix(vec3(0.200, 0.074, 0.036), vec3(0.120, 0.095, 0.050), step(0.5, fract(on.w * 13.0)));
   if (sheet == ${HAND}) return vec3(0.520, 0.385, 0.170) * (0.7 + 0.5 * fine.a);
   // A gull: white, grey over its wings, black at their tips.

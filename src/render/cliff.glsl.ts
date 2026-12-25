@@ -26,11 +26,13 @@ float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
   steep = length(G.xz) / max(G.y, 0.05);
   return w;
 }
+// (How far along a wall a place lies, if somebody knows that better than its x or z does: where a wall bends right round one another skin would begin at every corner.)
+float gAlong = -1e9;
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
 vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
   // (From the side it faces most: its walls are never far from upright.)
   bool x = abs(G.x) > abs(G.z) + 0.10 * sin(p.y * 0.9 + 1.3 * sin(p.y * 0.4));
-  float s = x ? at.y : at.x; vec3 across = x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
+  float s = gAlong > -1e8 ? gAlong : x ? at.y : at.x; vec3 across = x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
   vec2 dx = vec2(x ? dPx.z : dPx.x, dPx.y), dy = vec2(x ? dPy.z : dPy.x, dPy.y);
   // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there.
   float lies = p.y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043);

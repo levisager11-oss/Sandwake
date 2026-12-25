@@ -8,7 +8,9 @@ import { HAZE_GLSL } from "./sky";
 import { STREWN_GLSL } from "./slim";
 import { STORM_AIR_GLSL } from "./storm/air.glsl";
 import { CRESTS, STILL_GLSL } from "./strand.glsl";
-import { BAR, bayBy, LONG } from "../world/bays";
+import { BAR, BAYS, bayBy, LONG } from "../world/bays";
+import { out } from "../world/couriers";
+import { NAVE, OUTER, TOWER, villageOf } from "../world/village-form";
 
 /** Pieces of village that stand out of it or stand before one, and are seen upside down in it. */
 export const MASSES = 10;
@@ -120,7 +122,19 @@ export function createLagoon(scene: Object3D, uniforms: Record<string, IUniform>
   g.setAttribute("position", new BufferAttribute(at, 3)); g.setIndex(index);
   const material = new ShaderMaterial({ name: "lagoon", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...uniforms, ...lagoonUniforms }, transparent: true, depthWrite: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 0.2;
-  let built: Promise<unknown> | null = null, there = false;
+  let built: Promise<unknown> | null = null, there = false, looked = 0, wasX = NaN;
+  const mass = lagoonUniforms.uMass.value as Float32Array, how = lagoonUniforms.uMassHow.value as Float32Array;
+  /** What of the village stands in the mirror: the tower, the nave and its gable, and the houses nearest to the eye. */
+  function stands(x: number, z: number, origin: { x: number; z: number }): void {
+    const q = bayBy(x), seat = { x: q.x, z: q.z, turn: q.turn, mirror: q.side < 0 }, o = out(seat, 0, 0); let n = 0;
+    const put = (a: number, b: number, turn: number, hx: number, hz: number, top: number, ridge: number): void => {
+      if (n === MASSES) return; const w = out(seat, a, b), e = out(seat, Math.cos(turn), Math.sin(turn)), k = n++ * 4;
+      mass[k] = w.x - origin.x; mass[k + 1] = w.z - origin.z; mass[k + 2] = hx; mass[k + 3] = hz; how[k] = e.x - o.x; how[k + 1] = e.z - o.z; how[k + 2] = top; how[k + 3] = ridge;
+    };
+    put(TOWER.x, TOWER.z, 0, OUTER, OUTER, TOWER.top, 12); put(NAVE.x, NAVE.z, 0, NAVE.a + 0.9, NAVE.b + 0.9, NAVE.eaves - 0.6, 0); put(NAVE.x + NAVE.a + 0.45, NAVE.z, 0, 0.45, NAVE.b + 0.9, NAVE.eaves, NAVE.ridge - NAVE.eaves);
+    for (const h of [...villageOf(BAYS.indexOf(q)).houses].sort((a, b) => { const p = out(seat, a.x, a.z), r = out(seat, b.x, b.z); return Math.hypot(p.x - x, p.z - z) - Math.hypot(r.x - x, r.z - z); })) put(h.x, h.z, h.turn, h.hx + 0.6, h.hz + 0.6, h.eaves - 0.5, h.ridge - h.eaves);
+    lagoonUniforms.uMasses.value = n;
+  }
   const far = (x: number, z: number): number => { const q = bayBy(x); return Math.hypot(x - q.x, z - q.z); };
   const lagoon: Lagoon = {
     near: (x, z, most = EARLY) => far(x, z) < most ? built ??= build(mesh).catch(() => { /* it is built with the first picture then */ }).then(() => { scene.add(mesh); there = true; }) : Promise.resolve(),
@@ -128,6 +142,7 @@ export function createLagoon(scene: Object3D, uniforms: Record<string, IUniform>
       const x = eye.x + origin.x, z = eye.z + origin.z, q = bayBy(x);
       void lagoon.near(x, z);
       mesh.visible = there && far(x, z) < SEEN;
+      if (mesh.visible && (looked++ % 15 === 0 || wasX !== origin.x + origin.z)) { stands(x, z, origin); wasX = origin.x + origin.z; }
       mesh.position.set(q.x - origin.x, 0, q.z - origin.z);
     },
     dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },

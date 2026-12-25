@@ -4,6 +4,7 @@ import { clamp, crestAt, cutsOf, openAt, stoneIn, topAt, wayOf, type Gap, type W
 import { dayIn, roomAt } from "../../world/village-ground";
 import type { Half } from "../../world/giant-ground";
 import type { VillagePlace } from "../../world/village";
+import { late, rest } from "../../world/steps";
 import { rand2 } from "../../world/noise";
 import { CLAY } from "./cave-stone.glsl";
 import { BLOCKWORK, WHOLE, WITHIN, type Mould } from "./mould";
@@ -23,6 +24,8 @@ export class VillageSlip extends ShopSlip {
     const r = roomAt(x + n[0] * 0.15, y + n[1] * 0.15, z + n[2] * 0.15) ?? roomAt(x + n[0] * 0.5, y + n[1] * 0.5, z + n[2] * 0.5) ?? roomAt(x, y, z);
     return r ? dayIn(r, x, y, z, n) : 0.8;
   }
+  /** (Whoever has built indoors says so when that is done, or all that follows would lie in the dark.) */
+  out(): void { this.m.sheet = 0; this.rows(); }
   /** Stone in one piece from here on, or masonry again: `tone` 0 to 0.98 is how much weather it has seen. */
   whole(): void { this.m.sheet = BLOCKWORK + (this.m.sheet & WITHIN); this.m.age = SOLID; }
   rows(tone = 0.4): void { this.m.sheet = BLOCKWORK + (this.m.sheet & WITHIN); this.m.age = tone; }
@@ -85,7 +88,7 @@ export class VillageSlip extends ShopSlip {
       else { if (level < 0) level = k; if (!shut(k + 1, top) || tops[k + 1] !== top || topOf(k + 1, 0) !== topOf(k + 1, 1)) { const a = cuts[level]; quad(spot(a, top, -1), spot(t1, top, -1), spot(t1, top, 1), spot(a, top, 1), [0, 1, 0], a + 3 * dice(k), 0.3, t1 - a, 2 * w.half); level = -1; } }
       this.rows(tone);
       if (k + 1 < N && abs(topOf(k + 1, 0) - y1) > 0.05) { const next = topOf(k + 1, 0), lo = min(y1, next), hi = max(y1, next), e = y1 > next ? 1 : -1; quad(spot(t1, lo, -1), spot(t1, lo, 1), spot(t1, hi, 1), spot(t1, hi, -1), [ux * e, 0, uz * e], 0.2, lo - w.foot, 2 * w.half, hi - lo); }
-      if (k % 6 === 5) yield;
+      if (late()) yield* rest();
     }
     // Both ends, and the sides of the openings.
     for (const [t, e, top] of [[0, -1, topOf(0, 0)], [long, 1, topOf(N - 1, 1)]] as const) quad(spot(t, w.foot, -1), spot(t, w.foot, 1), spot(t, top, 1), spot(t, top, -1), [ux * e, 0, uz * e], 0.1, 0, 2 * w.half, top - w.foot);
@@ -113,7 +116,7 @@ export class VillageSlip extends ShopSlip {
         for (let k = 0; k <= many; k++) { const a = round ? k / many * 2 * PI : k / many * PI, c = cos(a), s = sin(a); path.push([w.ax + ux * (g.at - r * c), mid + r * s, w.az + uz * (g.at - r * c)]); up.push([-ux * c, s, -uz * c]); }
         this.beam(CLAY, path, (k) => up[k], thick, deep, [false, true, true]);
       } else { const [x, , z] = spot(g.at, 0, 0); this.slab(x, g.low - 0.08, z, g.half + 0.2, 0.08, thick / 2, angle, 0, 0b011111); }
-      yield;
+      if (late()) yield* rest();
     }
   }
   /** What is left of a wall kilometres away: one sheet, with the great openings only. */
