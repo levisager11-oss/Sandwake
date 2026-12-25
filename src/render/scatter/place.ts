@@ -4,6 +4,7 @@
 // Nothing on slip faces, nothing in rocks.
 import { groundAt, height, WIND, type Lie } from "../../world/dunes";
 import { brookOver, fallNear, ownOf } from "../../world/falls-site";
+import { ENDS, frontAt, type Front } from "../../world/front";
 import { atHome, BED, crackAt, cutAt, depthOf, FLOOR, HOME, landAt, LOOKOUT, rimAt, riverRuns, seaward, VENTS, ventIn } from "../../world/lands";
 import { noise, rand2 } from "../../world/noise";
 import { nearBridge } from "../../world/bridges";
@@ -102,10 +103,19 @@ export function fillPatch(p: Patch, i: number, j: number): void {
     } else if (downs) for (let n = 0; n < 7; n++) {
       const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, y = height(x, z), many = 1 + Math.floor(4 * roll()), wide = 3 + 6 * roll();
       if (y > 100 && steep(x, z, y) > 0.14) group(x, z, many, wide, (a, b) => { if (height(a, b) > 100) put("stones", a, b, 0.35 + 1.5 * roll() ** 2.6, 0, 0.5); });
-    } else if (land === "black" && depth > 1000) for (let n = 0; n < 8; n++) {
+    } else if (land === "black" && depth > 500) {
+      // (None on the sand before the front of the lava, but right at its foot, where the largest have rolled down.)
+      const lies = (x: number, z: number): Front => frontAt(x, z, depthOf("black", x, z));
+      if (depth < ENDS) for (let n = 0; n < 40; n++) {
+        const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, many = 1 + Math.floor(4 * roll()), f = lies(x, z);
+        if (f.sand < 0.4 && f.far > -16 && f.far < 2) group(x, z, many, 4, (a, b) => { put("stones", a, b, 0.4 + 2.6 * roll() ** 2.2, 0, 0.6); });
+      }
+      for (let n = 0; n < 8; n++) {
       const x = (i + roll()) * PATCH, z = (j + roll()) * PATCH, many = 1 + Math.floor(7 * roll() ** 1.4), wide = 4 + 9 * roll(), v = ventIn(Math.floor(x / VENTS), Math.floor(z / VENTS));
       if (crackAt(x, z).far < 16 || v && Math.hypot(v.x - x, v.z - z) < v.r + 14 || Math.hypot(LOOKOUT.x - x, LOOKOUT.z - z) < 90) continue;
+      if (depth < ENDS + PATCH) { const f = lies(x, z); if (f.far < 20 + 160 * f.sand) continue; }
       group(x, z, many, wide, (a, b) => { put("stones", a, b, 0.4 + 2.2 * roll() ** 2.6, 0, 0.5); });
+      }
     }
     if (p.low > p.high) p.low = p.high = 0;
     return;
