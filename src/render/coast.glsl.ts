@@ -151,7 +151,7 @@ void main() {
   }
   if (sea > 0.004) {
     // (How far out from the cliffs: their every bend counts near them only. This is asked for each point of the whole sea.)
-    float covers; vec3 water = seaSeen(V, px, py, flat_, known ? s.told.x : seawardAt(at), surf, sunny, deep_, covers);
+    float covers; vec3 water = seaSeen(at, V, px, py, flat_, known ? s.told.x : seawardAt(at), surf, sunny, deep_, covers);
     colour = mix(colour, water, sea * covers);
   }
   colour *= stormShade(vPos, uEye);

@@ -51,8 +51,9 @@ Sea seaAt(vec2 p, vec2 px, vec2 py, vec4 gusts, vec2 bent) {
 void chop(inout Sea o, vec2 p, float foot, vec2 turned, float runs, float much) {
   float size = length(turned); vec2 u = turned / size, v = vec2(-u.y, u.x);
   vec4 t = textureLod(uChop, vec2(dot(turned, p), dot(vec2(-turned.y, turned.x), p)) / 1024.0 - vec2(0.0, uTime * runs), max(log2(foot * size * 0.5), 0.0));
-  vec2 lean = t.xy - 0.5;
-  o.lean += (u * lean.x + v * lean.y) * much; o.high += (t.z - 0.5) * 30.0 * much / size; o.rest += max(t.w * 0.25 - dot(lean, lean), 0.0) * much * much; o.piled += (t.z - 0.5) * 0.12 * much;
+  // (Far out only the longest of them would be left, and one would see that they come back in rows: so all of it ends there, and only makes the sea uneven.)
+  float left = 1.0 - smoothstep(0.009, 0.028, foot * size / 1024.0); t.xyz = (t.xyz - 0.5) * left;
+  o.lean += (u * t.x + v * t.y) * much; o.high += t.z * 30.0 * much / size; o.rest += mix(0.021, max(t.w * 0.25 - dot(t.xy, t.xy), 0.0), left) * much * much; o.piled += t.z * 0.12 * much;
 }
 
 // What the sea does near the shore. far: metres out from where it ends between two waves; level: how high it stands just there and then, and wetted: how high the last waves have come (m); beach: whether it runs up on sand (1) or strikes rock (0);
@@ -113,11 +114,13 @@ float flashes(vec2 p, float size) {
   return sum;
 }
 // The sea as one sees it. pixel: how long one is on the water (m); out_: how far out from the cliffs (m); deep: how much water stands over the sand (m) where it runs up a beach. covers: what is under it shows through where it is thin.
-vec3 seaSeen(vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf surf, float sunny, float deep, out float covers) {
+vec3 seaSeen(vec2 at, vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf surf, float sunny, float deep, out float covers) {
   // Where they are high just now, and where low: that wanders on more slowly than they run.
-  vec4 g1 = textureLod(uVeil, vGround * (7.0 / 1024.0) + vec2(0.0068, 0.0102) * uTime, 4.4), g2 = textureLod(uVeil, vGround.yx * (5.0 / 1024.0) + vec2(0.0091, 0.0062) * uTime + 0.37, 4.4);
+  vec4 g1 = textureLod(uVeil, vec2(3.0 * vGround.x - 2.0 * vGround.y, 2.0 * vGround.x + 3.0 * vGround.y) / 1024.0 + vec2(-0.0002, 0.0104) * uTime, 3.7), g2 = textureLod(uVeil, vec2(4.0 * vGround.x + 3.0 * vGround.y, 4.0 * vGround.y - 3.0 * vGround.x) / 1024.0 + vec2(0.0105, 0.0092) * uTime + 0.37, 4.2);
   float inshore = smoothstep(-10.0, 130.0, surf.far), size = max(dot(px, px) * dot(py, py), 1e-12); size = sqrt(sqrt(sqrt(size)) * pixel); // (between a pixel's length and its width, nearer to the length)
-  Sea w = seaAt(vGround, px, py, clamp(1.0 + 3.6 * (vec4(g1.y, g2.z, g2.y, g1.z) - 0.5), 0.15, 2.1) * mix(0.35, 1.0, inshore), 16.0 * (vec2(g1.y, g2.y) - 0.5));
+  // (And over kilometres the wind blows harder here than there, and turns a little: far out one would see else that they are only a few, and stand in rows.)
+  vec4 far_ = textureLod(uVeil, at / 5200.0 + vec2(0.0002, 0.0004) * uTime, 1.5);
+  Sea w = seaAt(vGround, px, py, clamp(1.0 + 3.2 * (vec4(g1.y, g2.z, g2.y, g1.z) - 0.5) + 2.2 * (far_.yzzy - 0.5), 0.12, 2.2) * mix(0.35, 1.0, inshore), 16.0 * (vec2(g1.y, g2.y) - 0.5) + 110.0 * (far_.yz - 0.5) * vec2(1.0, 0.45));
   float lost = sqrt(max(w.rest, 0.0)), crested = w.piled; vec2 broad = w.lean;
   chop(w, vGround - 1.6 * w.lean, size, vec2(-7.0, 5.0), ${f(65 / 3000)}, 1.0); chop(w, vGround - 0.6 * w.lean, size, vec2(-23.0, 2.0), ${f(102 / 3000)}, 0.8);
   w.lean += surf.lean;
