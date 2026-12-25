@@ -14,7 +14,7 @@ const WIND = -2.18;
 /** The swell: a few waves of nearly the same length and direction, so that its crests come in groups and end somewhere. */
 const SWELL = [wave(2, -7, 0.034), wave(3, -8, 0.030), wave(1, -9, 0.024)];
 /** The sea of the wind: from the longest to the shortest that is worked out one by one (m); what is finer is painted (see CHOP in detail.ts). They fan out, the short ones farther. */
-const LONGEST = 64, SHORTEST = 13, MANY = 8;
+const LONGEST = 64, SHORTEST = 10, MANY = 10;
 const WINDSEA = Array.from({ length: MANY }, (_, i) => {
   const u = i / (MANY - 1), k = ROUND / (LONGEST * (SHORTEST / LONGEST) ** u), a = WIND + (0.45 + 0.35 * u) * (2 * ((i * 0.618034 + 0.31) % 1) - 1);
   return wave(Math.round(k * Math.cos(a)), Math.round(k * Math.sin(a)), 0.060);

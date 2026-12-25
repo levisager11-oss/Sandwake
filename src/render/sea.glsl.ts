@@ -100,13 +100,23 @@ Surf surfAt(vec2 at, vec2 told, vec2 dx, vec2 dy, vec2 px, vec2 py, float foot) 
   }
   return o;
 }
+// The sun on facets too small to be told apart: here one of them flashes and there one, each for a moment, so many the more the finer a pixel looks. (Little squares about as large as a pixel, whatever that is; from one size to the next they fade.) About 1 in the mean.
+float flashes(vec2 p, float size) {
+  float l = log2(max(size, 0.03) * 22.0), sum = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float n = floor(l) + float(k); vec2 c = floor(vec2(0.83 * p.x - 0.56 * p.y, 0.56 * p.x + 0.83 * p.y) * exp2(-n) * 22.0);
+    uint h = hash2(int(c.x), int(c.y), 640u + uint(n + 8.0)); float t = fract(float(h & 4095u) / 4096.0 + uTime * (0.5 + float(h >> 12 & 255u) / 255.0));
+    sum += (k == 0 ? 1.0 - fract(l) : fract(l)) * smoothstep(0.70, 0.80, t) * smoothstep(1.0, 0.90, t) * 5.0;
+  }
+  return sum;
+}
 // The sea as one sees it. pixel: how long one is on the water (m); out_: how far out from the cliffs (m); deep: how much water stands over the sand (m) where it runs up a beach. covers: what is under it shows through where it is thin.
 vec3 seaSeen(vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf surf, float sunny, float deep, out float covers) {
   // Where they are high just now, and where low: that wanders on more slowly than they run.
   vec4 g1 = textureLod(uVeil, vGround * (7.0 / 1024.0) + vec2(0.0068, 0.0102) * uTime, 4.4), g2 = textureLod(uVeil, vGround.yx * (5.0 / 1024.0) + vec2(0.0091, 0.0062) * uTime + 0.37, 4.4);
   float inshore = smoothstep(-10.0, 130.0, surf.far), size = max(dot(px, px) * dot(py, py), 1e-12); size = sqrt(sqrt(sqrt(size)) * pixel); // (between a pixel's length and its width, nearer to the length)
   Sea w = seaAt(vGround, px, py, clamp(1.0 + 3.6 * (vec4(g1.y, g2.z, g2.y, g1.z) - 0.5), 0.15, 2.1) * mix(0.35, 1.0, inshore), 16.0 * (vec2(g1.y, g2.y) - 0.5));
-  float lost = sqrt(max(w.rest, 0.0)), crested = w.piled;
+  float lost = sqrt(max(w.rest, 0.0)), crested = w.piled; vec2 broad = w.lean;
   chop(w, vGround - 1.6 * w.lean, size, vec2(-7.0, 5.0), ${f(65 / 3000)}, 1.0); chop(w, vGround - 0.6 * w.lean, size, vec2(-23.0, 2.0), ${f(102 / 3000)}, 0.8);
   w.lean += surf.lean;
   float rest = max(w.rest, 0.0) + 0.006, sd = sqrt(rest);
@@ -114,12 +124,16 @@ vec3 seaSeen(vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf surf, float
   // (Of a wave that leans away from the eye one sees little or nothing, and what one sees far out leans towards it: so it shows a piece of sky higher up.)
   float face = dot(V, M), NV = min(0.5 * (face + sqrt(face * face + 0.012)), 1.0), HV = clamp(dot(H, V), 0.0, 1.0);
   R.y = max(abs(R.y), 0.012) + 1.2 * sd * (1.0 - NV);
-  float mirror = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sd)) / (1.0 + 22.7 * rest / sqrt(sd));
-  vec3 seen = airLight(normalize(R)), light = uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55;
+  float mirror = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sd)) / (1.0 + 17.0 * rest / sqrt(sd));
+  R = normalize(R);
+  // (Clouds as wide soft patches: what each wave shows of them would be grain, or lines round it.)
+  vec3 calm = reflect(-V, normalize(vec3(-0.15 * broad, 1.0).xzy)); calm.y += 0.30 * (1.0 - V.y); vec4 clouds = domed(normalize(calm)); clouds = mix(vec4(0.0, 0.0, 0.0, 1.0), clouds, 0.7);
+  vec3 seen = airLight(R) * clouds.a + clouds.rgb, light = uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55;
   // The sun in it: how many of the facets too small to be seen lean just so that they send it here.
   vec2 need = M.xz / M.y - H.xz / max(H.y, 0.05);
   float facets = exp(-0.5 * dot(need, need) / rest) / (6.2832 * rest);
   vec3 glint = uSunLight * sunny * 3.14 * facets * (0.02 + 0.98 * pow(1.0 - HV, 5.0)) / (4.0 * max(NV, 0.12) * pow(max(H.y, 0.05), 4.0));
+  float bright = dot(glint, vec3(0.33)); if (bright > 0.10) glint *= mix(1.0, flashes(vGround, size), 0.70 * smoothstep(0.10, 0.80, bright) * smoothstep(5.0, 0.6, size));
   // Deep it is dark blue, over the shelf before the cliffs green, and where a wave lifts the light through it brighter.
   float shelf = out_ < 1900.0 ? 1.0 - smoothstep(40.0, 900.0, out_ + 540.0 * (g2.y - 0.5)) : 0.0;
   vec3 body = mix(vec3(0.010, 0.040, 0.062), vec3(0.038, 0.105, 0.108), 0.15 + 0.75 * shelf * clamp(1.0 + 0.3 * w.high, 0.6, 1.4)) * light;
