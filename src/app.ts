@@ -29,6 +29,7 @@ import { heldBy, measure, nextFrame, STILL, type Given } from "./render/measure"
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
+import { createBirds } from "./render/colony";
 import { createVents } from "./render/vents";
 import { stoneUniforms } from "./render/cliff.glsl";
 import { autopilot } from "./flight/autopilot";
@@ -117,7 +118,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
-  const vents = createVents(stage.light);
+  const vents = createVents(stage.light), birds = createBirds(stage.light);
+  stage.scene.add(birds.mesh);
   stage.over.add(dust.over, trails.mesh, darts.mesh, vents.mesh);
   /** The sail an aircraft wears, if it has been earned (test builds have them all). */
   const feats = createFeats(settings.feats, (id) => { achieve(id); save(settings); if (id in SPECS) return; const c = sailFor(id); ui.tell(featName(id), c ? T.newSail.replace("*", SPECS[c].name) : featLine(id)); });
@@ -130,7 +132,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   if (!own(settings.craft)) settings.craft = "heron";
   let kind: Craft = settings.craft, flies: Craft = kind, body = hangar.build(kind);
   body.group.visible = true; stage.caster = body.group;
-  if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
+  if (matchMedia("(pointer: coarse)").matches) { dust.amount = 0.7; birds.amount = 0.75; }
 
   const begin = (x: number, z: number, heading: number, up: number, t = 0): Flight => {
     const spec = SPECS[kind], f = createFlight(spec, { x, z, y: height(x, z) + spec.stand + up, heading, speed: 40, tuning: tuned() });
@@ -886,6 +888,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);
     dust.update(seen, body.tips, world, stage, seen.t, dt);
     vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
+    birds.update(seen.x, seen.y, seen.z, Math.hypot(seen.vx, seen.vy, seen.vz), stage.origin, seen.t, stage.time, stage.dim);
     showMoor(); showRaid(dt);
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.

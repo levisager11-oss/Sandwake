@@ -86,7 +86,8 @@ vec3 reddened(vec3 stone, float bed, float deep) {
 }
 void overgrown(vec3 p, vec3 G, inout vec3 N, inout vec3 colour, inout float shine, inout float gloss) {
   vec3 q = byFall(p);
-  vec4 tuft = texture(uSkins, vec3((q.xz + q.y * vec2(0.4, 0.7)) * 0.21, ${RUST}.0)), leaf = texture(uSkins, vec3((q.xy + q.zz) * 0.83, ${GRAIN}.0));
+  // (Never as fine as it is painted: or every edge of the moss would fall into dots.)
+  vec4 tuft = texture(uSkins, vec3((q.xz + q.y * vec2(0.4, 0.7)) * 0.21, ${RUST}.0), 2.5), leaf = texture(uSkins, vec3((q.xy + q.zz) * 0.83, ${GRAIN}.0));
   float wet = smoothstep(1.0, -7.0, q.z + (tuft.a - 0.44) * 5.0) * smoothstep(34.0, 12.0, length(q + vec3(0.0, 0.0, 16.0))), run = smoothstep(0.52, 0.62, texture(uSkins, vec3(q.x * 0.21, q.y * 0.034, ${STONE}.0)).a);
   colour *= mix(1.0, 0.50 - 0.12 * run, wet);
   // (It needs light: far in there is none, and none under the brow but a film.)

@@ -264,3 +264,6 @@ changed with a word.
 - **The card of a leg says into which land it leads**, and the little chart shows that land's sign.
 - **A computer stands still for two seconds when it first draws a new land** (measured on the owner's laptop: its graphics card finishes a shader only then). So the shaders are built beside the title, which holds nothing up, and
   drawn for the first time while the picture stands still anyway: at a haven while one reads and chooses, or with the menu open, one at a time. Only whoever flies straight into a land in one go still meets it, 9 km before the border.
+- **White birds live along the cliffs and round the stacks**, about a hundred to a colony. They sail in the same wind that carries an aircraft, so from far away one sees where it rises; at night most of them sit; and they make
+  room for whoever comes too close.
+- **Dust has the colour of its land**: pale over sand, white over salt, red in the canyon, dark over lava. Where ash hangs in the air it comes down in flakes.
