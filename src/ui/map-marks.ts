@@ -5,7 +5,7 @@ import { rand2 } from "../world/noise";
 import type { Storm } from "../world/storm";
 import { CLOTH, INK } from "./map-ink";
 
-export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "courier" | "fallen";
+export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
 /** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
 export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
 
@@ -14,6 +14,7 @@ const RING = "M7.6 0A7.6 7.6 0 1 1-7.6 0A7.6 7.6 0 1 1 7.6 0Z";
 const HULL = "M-15.5 5C-14.5-.6-9-3.8-2.8-3.8L-4-1.4L-1.8.4L-3 2.4L-1.4 5ZM1.8 5L3 2.6L1.4.6L3.4-1.2L2.6-3.4C8.6-3.2 13.6.4 15.6 5Z", ARM = "M-7-3.7C-9.8-10-7-15.6 2-16.6C6-17 9.6-16 12.4-13.2M-6.4-13L-3.2-7.2M-2.6-15.6L.8-8.4M1.8-16.6L5.2-9.4M6.2-16.6L9-11.2";
 const KEEL = "M-12.4 1.4C-11.6 3.4-10.8 4.6-9.6 5.4H9.4C11.4 3.6 12.8.4 13.6-3.6L7.8-2.9L6.6-.2C1.6.7-5.4.3-12.4-2.9C-13.2-3.3-14.2-4.2-15-5.4C-14.6-2.6-13.6-.4-12.4 1.4Z", SPARS = "M.4.4L1.8-17.6M9.4-3.2L10.4-12.6M-7.2-1.2L-6.9-5.4M-6.2-6.2L-13.8 1.2M-6.6-7.6L7.8-18.4M4.6-8.4L13.8-13.6M1.8-17.2L-11.4-3M1.8-17.2L7.2-3M1.7-14.6L10.2-11.8";
 const BROKEN = "M-3.7-7.6C-2.3-6.4-1.5-5.1-.9-3.7C2.6-7.5 7.5-8.4 11.6-6.2C7.8-5.9 4-4 1.1-.8L2.1 3.1L5.3 5.6L1.6 5.8L-.9 8.5L-1.4 4.6L-3.4 1.3L-5 1.9L-6.2-.6L-3.7-2.9C-4.2-4.4-4.3-6-3.7-7.6ZM-7.6.6L-6.7 3.1C-8.2 4.5-9.3 6.5-9.8 9.2C-11.2 5.8-10.4 2.4-7.6.6Z";
+const SPIRE = "M-9.4 3.4V-7L-5.8-17L-2.2-7V3.4Z", GABLE = "M1.8 3.4V-1.8L6.2-7L10.6-1.8V3.4Z";
 const TOWER = "M-7 6L-6.4-2.6A6.4 6.4 0 0 1 6.4-2.6L7 6Z";
 interface Sign { /** Filled with cloth, drawn, and filled with ink. */ ground?: string; line: string; solid?: string; wide: number }
 const SIGNS: Readonly<Record<MarkKind, Sign>> = {
@@ -32,6 +33,8 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   boat: { ground: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6Z", line: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6ZM-1.2.2L.6-7.4M9.8 4.6V-5.4M9.8-5.4L11-9H8.6ZM-10 4.8H12.4", wide: 1.1 },
   // A round tower on the edge of the crater, its dome open, and what still looks out of it.
   observatory: { ground: TOWER, line: TOWER + "M-7.8-2.6H7.8M-2.6-8.7C-2.3-6.4-2.2-4.6-2.2-2.6M1.4-8.9C1.6-6.8 1.7-4.6 1.7-2.6M-16 6H9.8C12.2 6.6 13.6 8.4 15.4 11.4", solid: "M-1.1-4.6L-9.9-14.4L-7.2-16.6L.9-6.2ZM-1.4 6V2.6A1.5 1.5 0 0 1 1.6 2.6V6Z", wide: 1.3 },
+  // A spire and a gable that stand out of the waves.
+  village: { ground: SPIRE + GABLE, line: "M-9.4 3V-7L-5.8-17L-2.2-7V3M-10.6-7H-1M1.8 3V-1.8L6.2-7L10.6-1.8V3M-16 5.2C-13.8 3.2-11.6 3.2-9.4 5.2S-5 7.2-2.8 5.2S1.6 3.2 3.8 5.2S8.2 7.2 10.4 5.2S14.4 3.4 16 4.6M-9.6 9.6C-7.8 8.2-6 8.2-4.2 9.6S-.6 11 1.2 9.6S4.8 8.2 6.6 9.6S9.4 10.8 10.6 10", solid: "M-7.2-1.4V-4A1.4 1.4 0 0 1-4.4-4V-1.4ZM4.9-1.6A1.3 1.3 0 1 0 7.5-1.6A1.3 1.3 0 1 0 4.9-1.6Z", wide: 1.25 },
   // A bird like one's own, one wing torn off.
   courier: { line: "", solid: BROKEN, wide: 0.6 },
   fallen: { line: "M-4 9.4H4V13H-4Z", solid: BROKEN, wide: 1.1 },
@@ -49,7 +52,7 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
   if (kind === "bird") {
     const p = new Path2D(BIRD); g.strokeStyle = CLOTH; g.lineWidth = 4.5; g.globalAlpha = 0.9; g.stroke(p); g.globalAlpha = 1; g.fillStyle = RUST; g.fill(p); g.lineWidth = 0.8; g.strokeStyle = "#4d1a0b"; g.stroke(p);
   } else {
-    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" ? 1.06 : 1.28;
+    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" || kind === "village" ? 1.06 : 1.28;
     g.scale(size, size);
     // (Round it a little bare cloth, or it would be lost among the dunes.)
     g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;

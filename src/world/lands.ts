@@ -3,6 +3,8 @@
 //
 // Two lands never touch: on the diagonals the dunes run on between them. So at any place there is at most one, and how much
 // of it (its share). The graphics card works all this out once more, see src/render/lands.glsl.ts: change both together.
+import { BAR, bayBy, bedAt, hollowed, SPIT, wayOut } from "./bays";
+import { waterAt } from "./tide";
 import { brookOver, fallNear, withFalls } from "./falls-site";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
@@ -83,7 +85,8 @@ export function floorAt(x: number, z: number, y: number): Floor {
   const { land } = landAt(x, z);
   if (land === "salt" && y < SALT + 0.05) return crustAt(x, z).water > 0.5 ? "water" : "salt";
   if (land === "canyon" && (y < FLOOR + 0.2 ? riverAt(x, z) : y > FLOOR + 90 && brookOver(x, z))) return "water";
-  if (land === "coast" && y < SEA + 0.1) return "sea";
+  // (In a bay it is the tide that tells, not how low the ground lies.)
+  if (land === "coast" && y < 12) { const level = waterAt(x, z); if (level > -Infinity) return level > y + 0.03 ? "water" : "sand"; if (y < SEA + 0.1) return "sea"; }
   return "sand";
 }
 /** From this value on there is water: on some two thirds of the salt. */
@@ -229,7 +232,7 @@ export const SEA = 0;
 const CLIFF = 4800;
 export const FALL = 56;
 /** How far out from the edge of the cliff a place lies (m), less than 0 on the land. `depth` as in `landAt`. */
-export const seaward = (x: number, z: number, depth: number): number => depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + 210 * noise(x / 640, z / 640, 442) + 34 * noise(x / 130, z / 130, 443);
+export function seaward(x: number, z: number, depth: number): number { const b = 210 * noise(x / 640, z / 640, 442), c = 34 * noise(x / 130, z / 130, 443); return hollowed(x, z, depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + b + c, b, c); }
 /** How high the land ends (m). */
 export const browAt = (x: number, z: number): number => 170 + 26 * noise(x / 3300, z / 3300, 444) + 5 * noise(x / 420, z / 420, 445);
 /** A stack of rock that the sea has left standing, some kilometres off the cliffs: its middle, how wide its top is, and how high. */
@@ -254,6 +257,11 @@ function coast(x: number, z: number): number {
   // Below lies what has fallen down, here and there a beach.
   const heap = 11 * (0.35 + noise(x / 260, z / 260, 446)) * (1 - smooth(FALL, FALL + 85, out));
   let h = Math.max(SEA, top * (1 - ledges(out / FALL, UNDERCLIFF)), heap);
+  if (out < 640) {
+    // (In a bay wall and rubble go on down into its floor, which is lower here and there than the sea.)
+    const q = bayBy(x), far = wayOut(q, x, z);
+    if (far < SPIT) h = Math.max(far > BAR ? SEA : -99, bedAt(q, x, z, far, out), out < FALL ? h : (FALL - out) * 3, heap - 7 * smooth(FALL, FALL + 85, out) * (1 - smooth(BAR, BAR + 60, far)));
+  }
   if (out > 1500) {
     const s = stackIn(Math.floor(x / STACKS), Math.floor(z / STACKS));
     if (s) { const far = stackFar(s, x, z); if (far < FALL + 30) h = Math.max(h, far <= 0 ? s.top + 3 * noise(x / 70, z / 70, 488) * smooth(0, -30, far) : s.top * (1 - ledges(far / FALL, UNDERCLIFF)), 5 * (1 - smooth(FALL - 4, FALL + 30, far)) - 1); }

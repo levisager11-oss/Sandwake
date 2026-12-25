@@ -35,6 +35,8 @@ function onCliff(i: number, j: number): Colony | null {
     }
     if (way < 0) line.push(middle);
   }
+  // (Below a rock that stands by itself before the cliff there is an edge as well, but none to sit on.)
+  if (line.some((p) => p.sits.y < p.top - 40)) return null;
   return { x: middle.x, z: middle.z, seed: rand2(i, j, 524), round: false, line };
 }
 function onStack(i: number, j: number): Colony | null {

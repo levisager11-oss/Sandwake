@@ -15,7 +15,8 @@ import { newEmbers, overEmbers, type Embers } from "./embers";
 import { crackle, newSalt, overSalt, type Salt } from "./salt";
 import { deepAt } from "../world/canyon";
 import { ridingAt } from "../world/coast";
-import { landAt, SEA } from "../world/lands";
+import { floorAt, landAt } from "../world/lands";
+import { afterTide, bears, newTide, type Tide } from "./tide";
 import { count, newScore, spoil, type Feel, type Score } from "./score";
 
 /** Length of the first leg, how much longer each following one is (m), and the lead at the start. */
@@ -61,8 +62,8 @@ export interface Run {
   tables: Rock[];
   /** Harm taken in the last step, for what is on board. */
   harm: number;
-  /** What the salt flat does to it, and the black land. */
-  salt: Salt; embers: Embers;
+  /** What the salt flat does to it, the black land, and the tide in the bays of the coast. */
+  salt: Salt; embers: Embers; tide: Tide;
   /** What broke it in the end was a raider's dart, not the storm. */
   shot: boolean;
 }
@@ -100,13 +101,13 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(),
+    tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
         const near = nearRockTop(x, z, tables, f.y);
         if (near > y) y = near;
-        return y;
+        return bears(f, x, z, y);
       },
       wind(x, y, z, t, o) {
         windAt(x, y, z, t, o);
@@ -200,8 +201,10 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   const over = landAt(f.x, f.z), gorge = over.land === "canyon" && over.share >= 0.98 ? deepAt(f.x, f.y, f.z) : 0;
   feel.glass = salt.glass; feel.glow = run.embers.heat; feel.deep = gorge; feel.plain = over.land === "canyon" ? over.share * (1 - Math.min(1, gorge * 8)) : 0;
   feel.edge = over.land === "coast" ? ridingAt(f.x, f.y, f.z) * (1 - 0.65 * Math.min(1, f.power * 2)) : 0;
-  // The sea keeps whatever touches it.
-  if (over.land === "coast" && !f.crashed && f.onSand && f.y - f.spec.stand < SEA + 0.1) { f.crashed = true; f.vx = f.vy = f.vz = 0; f.events.push({ type: "crash", hard: 9 }); }
+  // The sea keeps whatever touches it, and so does a bay that is full of it.
+  const lost = over.land === "coast" && !f.crashed ? flood(run, f, dt) : 0;
+  if (lost !== "sunk") { run.hull -= lost / tough; run.harm += lost; }
+  if (lost === "sunk" || over.land === "coast" && !f.crashed && f.onSand && floorAt(f.x, f.z, f.y - f.spec.stand) === "sea") { f.crashed = true; f.vx = f.vy = f.vz = 0; f.events.push({ type: "crash", hard: 9 }); }
   // Its own landing place is no daring rock.
   count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt, run.rules.dare, feel);
 
@@ -234,7 +237,7 @@ export function standStep(run: Run, f: Flight, at: { x: number; y: number; z: nu
   if (run.end) return 0;
   run.time += dt; run.harm = 0;
   still.ground = run.world.ground;
-  step(f, idle, still, dt);
+  step(f, idle, still, dt); { const lost = flood(run, f, dt); if (lost !== "sunk") gnaw(run, f, lost); }
   // What one sees and hears of it goes by where one is oneself.
   return weather(run, f, at, waits, dt);
 }
@@ -251,7 +254,9 @@ function weather(run: Run, f: Flight, at: { x: number; y: number; z: number }, p
   run.ahead = before(storm, at.x, at.y, at.z, f.t); run.inside = depth(run.ahead) * run.thin;
   return at === f ? run.inside : depth(before(storm, f.x, f.y, f.z, f.t)) * run.thin;
 }
-/** The storm takes something from the hull. */
+/** The tide about the aircraft: "sunk" if it has come down into deep water, else what the hull has lost. */
+const flood = (run: Run, f: Flight, dt: number): "sunk" | number => afterTide(run.tide, f, f.onSand ? drifted(f.x, f.z, height(f.x, f.z), run.tables) + moundAt(f.x, f.z) : 0, dt);
+/** The storm takes something from the hull, or the sea. */
 export function gnaw(run: Run, f: Flight, much: number): void {
   if (run.end || much <= 0) return;
   run.hull -= much / (run.rules.tough * f.spec.sturdy); run.harm += much;

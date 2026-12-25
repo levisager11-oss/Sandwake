@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { breezeAt, edgeAt } from "../src/world/coast";
 import { APART, coloniesNear, LINE, OFF, ROUND, type Colony } from "../src/world/colonies";
+import { BAYS } from "../src/world/bays";
 import { height } from "../src/world/dunes";
 import { landAt } from "../src/world/lands";
 
@@ -33,6 +34,12 @@ describe("the birds of the coast", () => {
     let off = 0, all0 = 0;
     for (const c of all.values()) for (const { sits } of c.line) for (let k = 0; k < 6; k++) { all0++; if (Math.abs(height(sits.x + Math.cos(k) * ROUND, sits.z + Math.sin(k) * ROUND) - sits.y) > 0.8) off++; }
     expect(off / all0).toBeLessThan(0.03);
+  });
+  it("sit at the top of the cliffs over each of the bays with a sunken village, and some live near each", () => {
+    for (const q of BAYS) {
+      const near = coloniesNear(q.x, q.z, 1500); expect(near.length).toBeGreaterThan(0);
+      for (const c of near) { let off = 0; for (const { top, sits } of c.line) { expect(sits.y).toBeGreaterThan(top - 15); for (let k = 0; k < 6; k++) if (Math.abs(height(sits.x + Math.cos(k) * ROUND, sits.z + Math.sin(k) * ROUND) - sits.y) > 0.8) off++; } expect(off).toBeLessThan(4); }
+    }
   });
   it("sail where the air rises", () => { for (const c of cliffs) { const p = c.line[4]; expect(breezeAt(p.x, p.top + 15, p.z).y).toBeGreaterThan(4); } });
 });

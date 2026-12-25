@@ -19,6 +19,9 @@ export const RED = 1, LEAF = 2;
 /** Sheets of CLAY that are not a jar's, but what the observatory is built of (see old-work.glsl.ts): walls of lava blocks (`worn`: how much plaster still holds on them), plates of copper (`worn`: how brown
  * they still are), and a chart of the sky painted on a wall. */
 export const BLOCKWORK = 1, COPPER = 2, CHART = 3;
+/** Sheets of WOOL that has grown and was never woven: weed (its `on` tells how far along a strand, across it, and how much higher it floats when there is water over it), small
+ * creatures of the shore. Sheets of BIRD that are none: a crab, the hand of a clock, and gulls that sit about while the water is low. */
+export const WEED = 1, STAR = 2, CRAB = 1, HAND = 2, GULL = 3;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
 /** The dark needs the finer steps. */

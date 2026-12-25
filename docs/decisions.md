@@ -277,3 +277,17 @@ changed with a word.
 - **One day in three of the daily run begins in another land**, from `LANDS_FROM` on (src/run/day.ts). Days before it stay as they were. When 1.1 goes live that date has to lie at least a day ahead, and after that the places may not change any more.
 - **A phone begins with the level it can keep**, not with the sharpest its first seconds allow: a sharper one than the second needs a picture in 4.6 ms at the start (the owner's phone chose the third, and was at the lowest with 60 % two minutes
   later). And where late pictures are back soon after a step down that was meant to be rid of them, the step is taken back: a blurred picture that stutters as before is worse than a sharp one.
+
+## The sunken village (25 December 2026)
+
+- **Four bays, at fixed places** (`BAYS` in `src/world/bays.ts`), so that havens, stacks and the ways in to them can be tested once and for all: no haven has moved. One lies 1.6 km from where one comes to the coast on the straight way.
+- **The tide is a function of the hour**: low twice a day (17.1 to 21.2, and twelve hours earlier), high shortly after noon and midnight. Seven of the eight hours at which a flight can begin find it low, falling, or just about to turn.
+  From wet ankles to the chest it takes rather more than a minute by day, and the gulls go up well before that.
+- **Only the bays have a tide.** The bar keeps the open sea out, which stays as it is and still ends a flight.
+- **Close by the water is a sheet of its own, from some hundred metres on the ground itself lies as high as the water.** So a bay has the same shape from any distance, and there is one draw more, only near a bay.
+- **Where the shore is, is told for each place and not read off the net**, for the same reason as the walls.
+- **Water at one's chest** brings one back to the aircraft without what one held; nobody drowns. An aircraft that is left standing floats up and loses a little of its hull until somebody flies it away. Coming down in deep water is the end.
+- **Everything one hears of it is made while it plays** (surf, running water, gulls, the bell): no new files.
+- **The water of a bay is finished like a land**: built 24 km away or beside the title, drawn for the first time in a quiet moment, or 9 km before it is needed, and never in the same picture as a land.
+- **The village has fourteen gulls of its own**, though a colony lives near every bay: they sit in the lanes at low water, and when they go up the sea is on its way.
+- **The cracks in a bay's wall run along its bend.** The layers run on round every corner as they are, but the painted stone is laid out along x or z, and on a wall that bends for so long that left a strip of slanted cracks between two seams.
