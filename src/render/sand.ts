@@ -12,10 +12,11 @@ import { stoneUniforms } from "./cliff.glsl";
 import { fallHere } from "./falls.glsl";
 import { saltUniforms } from "./salt.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
+import { CRESTS, tideUniforms } from "./strand.glsl";
 import { sunUniforms } from "./scatter/sun";
 import { trodUniforms } from "./tracks";
 import { height, slopeAt, WIND } from "../world/dunes";
-import { depthOf, HOME } from "../world/lands";
+import { depthOf, HOME, LANDS } from "../world/lands";
 
 const NET = /* glsl */`
 const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
@@ -30,15 +31,20 @@ in vec3 aBlock;
 // A point of the net. The two points on both sides of a crest move onto it, so that it is a clean
 // line whichever way it runs, and not a row of teeth. The same at the rim and the foot of a wall: or it would have
 // another shape in each ring, and move while one comes nearer.
-// (Which of them it is, is counted in data points, of which each cell has two along each side. lay: what lies there; in another land how the ground slopes round the point.)
-bool gLand = false; // whether another land is alone at the point asked for last
+// (In another land the last answer is what is told of the place, see gTold in lands.glsl.ts.)
+// (Which of them it is, is counted in data points, of which each cell has two along each side.)
+bool gLand = false; // whether another land is alone at the point asked for last,
+vec2 gLean = vec2(0.0); // and how the ground slopes round it
 vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
   ivec3 k = ivec3(which & (POINTS - 1), ring);
-  vec4 shape = texelFetch(uShape, k, 0);
-  lay = vec2(0.0); gLand = shape.w < 0.0;
+  vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
+  gLand = shape.w < 0.0;
 #ifdef LAND
-  // (As the next coarser ring has it: so it tells of as much ground as the triangles of this one cover.)
-  if (gLand) lay = texelFetch(uSlopes, ring < RINGS - 1 ? ivec3((which >> 1) & (POINTS - 1), ring + 1) : k, 0).xy;
+  lay = s.zw; gLean = vec2(0.0);
+  // (As the next coarser ring has it: so it tells of as much ground as the triangles of this one cover. Needed only far out, see "wideNet" in cliff.glsl.ts.)
+  if (gLand && ring > 3) gLean = texelFetch(uSlopes, ring < RINGS - 1 ? ivec3((which >> 1) & (POINTS - 1), ring + 1) : k, 0).xy;
+#else
+  lay = vec2(0.0);
 #endif
   if (shape.w < -4000.0) return vec3(at.x, shape.x + shape.y, at.y);
   if (shape.w < 0.0) {
@@ -46,13 +52,9 @@ vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
     vec2 go = vec2(cos(a), sin(a)) * (far / 63.5 - 1.0) * wide;
     return vec3(at.x + go.x, shape.x + shape.y + shape.z, at.y + go.y);
   }
-  vec4 s = texelFetch(uSlopes, k, 0);
   // Two small numbers in one: what lies there, and how far up on its dune.
   lay.y = floor(shape.w / 32.0);
   lay = vec2((shape.w - 32.0 * lay.y) / 15.0 - 1.0, lay.y / 31.0);
-#ifdef LAND
-  lay = vec2(0.0);
-#endif
   vec3 p = vec3(at.x, shape.x + shape.y, at.y);
   float jump = length(s.zw);
   if (jump > 0.03) {
@@ -75,6 +77,7 @@ vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
 const VERTEX = NET + /* glsl */`
 #ifdef LAND
 out highp vec4 vClip;
+centroid out vec2 vLean; // how the ground slopes round there, as far as a triangle reaches: only far out
 #ifndef ALONE
 ${STEEP_NOISE_GLSL}${BORDERS_GLSL}
 uniform vec2 uOrigin;
@@ -92,6 +95,7 @@ out float vRegion;
 uniform vec2 uWrap[RINGS];
 uniform int uReady; // the finest ring that holds anything yet
 uniform sampler2D uVeil; uniform vec2 uWind, uTile[14];
+uniform vec4 uTide;
 
 ivec2 fitted(ivec2 i, int ring) {
   // The hole in the middle follows the ring inside it, which moves in smaller steps.
@@ -125,6 +129,7 @@ void main() {
   float far = max(max(off.x, off.y), uFloor) / wide;
   float k = clamp((far - uMorph0) / (uMorph1 - uMorph0), 0.0, 1.0);
   vec3 p = place(ring, which, at, wide, vLay);
+  vec2 lean = gLean;
   if (k > 0.0 && ring < RINGS - 1) {
     // Towards its edge a ring turns into the coarser one that follows: of four squares three shrink to nothing, and the fourth becomes one of those.
     ivec2 odd = cell & 1, from = cell - odd, next = from, or_ = from;
@@ -142,9 +147,16 @@ void main() {
     if (middle) { next = from + 1; or_ = from + 2 * odd; }
 #endif
     vec2 lay, lay2; vec3 q = place(ring + 1, next, uAt[ring].xy + vec2(next - uStart[ring].xy) * wide, wide * 2.0, lay);
-    if (or_ != next) { vec3 o = place(ring + 1, or_, uAt[ring].xy + vec2(or_ - uStart[ring].xy) * wide, wide * 2.0, lay2); if (abs(o.y - p.y) + 1.5 < abs(q.y - p.y)) { q = o; lay = lay2; } }
-    p = mix(p, q, k); vLay = mix(vLay, lay, k);
+    vec2 leans = gLean;
+    if (or_ != next) { vec3 o = place(ring + 1, or_, uAt[ring].xy + vec2(or_ - uStart[ring].xy) * wide, wide * 2.0, lay2); if (abs(o.y - p.y) + 1.5 < abs(q.y - p.y)) { q = o; lay = lay2; leans = gLean; } }
+    p = mix(p, q, k); vLay = mix(vLay, lay, k); lean = mix(lean, leans, k);
   }
+#if defined(LAND) && defined(ALONE)
+#if LAND == ${LANDS.indexOf("coast")}
+  // The water in a bay: from afar the net lies as high as that, a little under it as long as one can see both.
+  if (vLay.y < ${CRESTS.toFixed(1)} && vLay.x < 900.0) p.y += max(uTide.x - 0.12 - p.y, 0.0) * smoothstep(uTide.z, uTide.z + uTide.w, distance(p, uEye));
+#endif
+#endif
   // It is shaded with what the next finer ring knows, which reaches as far as this one is drawn: what comes into the
   // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
   int fine = max(ring - 1, uReady);
@@ -157,7 +169,7 @@ void main() {
   vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef LAND
-  vClip = gl_Position;
+  vClip = gl_Position; vLean = lean;
 #ifndef ALONE
   vDeep = depths(p.xz + uOrigin)[LAND];
 #endif
@@ -210,7 +222,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
   const tiles = new Float32Array(28);
   const uniforms: Record<string, IUniform> = {
-    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...fallHere, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
+    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...fallHere, ...tideUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides }, uWaves: { value: detail.waves }, uGrit: { value: detail.grit }, uPebbles: { value: detail.pebbles }, uNear: { value: 0 },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
@@ -327,7 +339,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       const deep = depthOf("salt", ex, ez);
       saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - deep) / 2500));
       saltUniforms.uDeep.value = [deep, (depthOf("salt", ex + 1500, ez) - depthOf("salt", ex - 1500, ez)) / 3000, (depthOf("salt", ex, ez + 1500) - depthOf("salt", ex, ez - 1500)) / 3000];
-      void covers.near(ex, ez);
+      covers.follow(ex, ez);
       const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
       const fall = fallHere.uFallHere.value, mouth = fall.w > 0 && fallHere.uFallWay.value.w > 0.5;
       covers.hole = mouth ? { x: fall.x + origin.x, z: fall.z + origin.z, r: 26 } : null;

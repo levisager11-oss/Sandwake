@@ -114,8 +114,8 @@ export function crust(k: Kit, x: number, z: number, r: number, grown: number): v
 }
 
 /** The railing round a floor, but not where a way arrives. */
-export function railing(k: Kit, p: Pad, o: { ropes?: boolean; high?: number } = {}): void {
-  const high = o.high ?? 1.02, edges: [number, number, number, number][] = [[-p.hx, p.hz, p.hx, p.hz], [p.hx, p.hz, p.hx, -p.hz], [p.hx, -p.hz, -p.hx, -p.hz], [-p.hx, -p.hz, -p.hx, p.hz]];
+export function railing(k: Kit, p: Pad, o: { ropes?: boolean; high?: number; /** Along these edges only: from where to where, in its own space. */ edges?: readonly (readonly [number, number, number, number])[] } = {}): void {
+  const high = o.high ?? 1.02, edges: readonly (readonly [number, number, number, number])[] = o.edges ?? [[-p.hx, p.hz, p.hx, p.hz], [p.hx, p.hz, p.hx, -p.hz], [p.hx, -p.hz, -p.hx, -p.hz], [-p.hx, -p.hz, -p.hx, p.hz]];
   for (const [a0, b0, a1, b1] of edges) {
     const long = Math.hypot(a1 - a0, b1 - b0), n = Math.max(1, Math.round(long / 2.3)), inset = 0.13;
     let run: P3[] = [];

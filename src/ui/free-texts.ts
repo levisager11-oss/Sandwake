@@ -2,12 +2,12 @@
 import { lang } from "./texts";
 
 const en = {
-  map: "Map", noGoal: "No goal", cave: "Cave", giant: "The stranded giant", ship: "The ship", falls: "The waterfall", boat: "Stranded boat", observatory: "The observatory", courier: "Crashed courier", fallen: "Crashed courier",
+  map: "Map", noGoal: "No goal", cave: "Cave", giant: "The stranded giant", ship: "The ship", falls: "The waterfall", boat: "Stranded boat", observatory: "The observatory", village: "The sunken village", courier: "Crashed courier", fallen: "Crashed courier",
   photo: "Take a photo", tilt: "Tilt", lens: "Lens", shoot: "Take the picture", keepIt: "Keep", holdIt: "Press and hold the picture to keep it",
   dunes: "Dunes", salt: "Salt flat", black: "Black land", canyon: "Canyon", coast: "Coast",
 };
 const de: Record<keyof typeof en, string> = {
-  map: "Karte", noGoal: "Kein Ziel", cave: "Höhle", giant: "Der gestrandete Riese", ship: "Das Schiff", falls: "Der Wasserfall", boat: "Gestrandetes Boot", observatory: "Das Observatorium", courier: "Abgestürzter Kurier", fallen: "Abgestürzter Kurier",
+  map: "Karte", noGoal: "Kein Ziel", cave: "Höhle", giant: "Der gestrandete Riese", ship: "Das Schiff", falls: "Der Wasserfall", boat: "Gestrandetes Boot", observatory: "Das Observatorium", village: "Das versunkene Dorf", courier: "Abgestürzter Kurier", fallen: "Abgestürzter Kurier",
   photo: "Foto machen", tilt: "Neigung", lens: "Objektiv", shoot: "Auslösen", keepIt: "Behalten", holdIt: "Halte das Bild gedrückt, um es zu behalten",
   dunes: "Dünen", salt: "Salzebene", black: "Schwarzes Land", canyon: "Canyon", coast: "Küste",
 };

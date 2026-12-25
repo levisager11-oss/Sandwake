@@ -254,6 +254,9 @@
 #ui.afoot .marks, #ui.afoot .leash, #ui.afoot .goal, #ui.afoot .pull, #ui.afoot .aim { opacity: 0; } #ui.afoot .view { visibility: hidden; }
 #ui.afoot:not(.sheeted) .corner { opacity: .25; } #ui.afoot .hint { bottom: 25%; }
 #ui.afoot .hint, #ui.afoot .way-out, #ui.afoot .corner, #ui.afoot .stick { --mark: var(--bone); --line: rgba(244, 233, 214, .5); --press: rgba(28, 18, 11, .38); color: var(--bone); text-shadow: 0 0 3px rgba(20, 12, 7, .85), 0 0 9px rgba(20, 12, 7, .55); }
+/* (What is said stands over the button, not behind it.) */
+#ui:not(.afoot):has(.way-out:not([hidden])) .hint { bottom: calc(116px + env(safe-area-inset-bottom)); }
+@media (max-height: 340px) { #ui:not(.afoot):has(.way-out:not([hidden])) .hint { bottom: 102px; } }
 @media (max-height: 340px) { #ui .way-out { bottom: 56px; min-height: 40px; } #ui.afoot .way-out { bottom: 12px; } }
 
 /* --- The map and the photo mode (map.ts, photo.ts) ----------------------------------------------- */

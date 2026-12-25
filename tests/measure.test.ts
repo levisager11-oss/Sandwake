@@ -1,12 +1,12 @@
 import { Object3D } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { measure, type Subject } from "../src/render/measure";
+import { heldBy, measure, type Subject } from "../src/render/measure";
 
 /** A device that needs `ms` for a picture, and `less` of that without the steam. */
 function device(ms: number, less = 0) {
   const over = new Object3D(), sand = new Object3D(), rocks = new Object3D(), away = new Object3D(), seen: string[] = [];
   away.visible = false; // (what is hidden anyway stays so)
-  const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], numbers: { quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, near: () => Promise.resolve() };
+  const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], rest: false, numbers: { firsts: [] as string[], quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, force() { seen.push("small"); }, near: () => Promise.resolve() };
   const fly = async (): Promise<{ ms: number[]; work: number[] }> => { seen.push([over, sand, rocks].map((o) => +o.visible).join("")); return { ms: Array(20).fill(over.visible ? ms : ms - less), work: [1] }; };
   return { subject: { stage, put() {}, fly } as unknown as Subject, parts: [over, sand, rocks], away, seen };
 }
@@ -15,12 +15,17 @@ describe("a device that measures itself", () => {
   it("says only what is needed where all is smooth", async () => {
     vi.stubGlobal("requestAnimationFrame", (f: (t: number) => void) => setTimeout(() => f(0)));
     const d = device(16.7), said = await measure(d.subject, () => {});
-    expect(said).not.toContain("without"); expect(said).toContain("salt: ready>ready"); expect(new Set(d.seen)).toEqual(new Set(["111"]));
+    expect(said).not.toContain("without"); expect(said).toContain("salt: ready>ready"); expect(new Set(d.seen)).toEqual(new Set(["111"])); for (const l of ["dunes", "salt", "black", "canyon", "coast"]) expect(said).toContain(l + " haven 16.7");
   });
   it("finds out which part it is where it is not, and puts everything back", async () => {
     const d = device(25, 9), said = await measure(d.subject, () => {});
     for (const land of ["salt", "black", "canyon", "coast"]) expect(said.split("\n").find((l) => l.startsWith(land))).toMatch(/inside 25\.0.*without steam 16\.0.*without ground 25\.0.*without things 25\.0/);
-    expect(new Set(d.seen)).toEqual(new Set(["111", "011", "101", "110"]));
+    expect(new Set(d.seen)).toEqual(new Set(["111", "011", "101", "110", "small"])); expect(said).toMatch(/canyon haven 25\.0.*without things 25\.0.*a quarter of the pixels 25\.0/);
     expect(d.parts.every((o) => o.visible)).toBe(true); expect(d.away.visible).toBe(false);
+  });
+  it("says what was new in a picture that stood still, and nothing about the rest", () => {
+    const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };
+    expect(heldBy(3.25, 128.4, was, { ...was, programs: 62, textures: 39, work: 71.6 })).toBe("3.3s 128ms (work 72, programs +2, textures -1)");
+    expect(heldBy(0.5, 60, was, { ...was, strips: 3 })).toBe("0.5s 60ms (work 2, strips 3)");
   });
 });

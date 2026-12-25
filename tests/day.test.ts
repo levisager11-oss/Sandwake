@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { FIRST } from "../src/flight/spec";
-import { dayOf, idOf, today, TRIES, triesLeft, untilNext } from "../src/run/day";
+import { AWAY, dayOf, idOf, LANDS_FROM, today, TRIES, triesLeft, untilNext } from "../src/run/day";
 import { firstWay } from "../src/run/journey";
 import { height } from "../src/world/dunes";
+import { heatAt } from "../src/world/embers";
+import { landAt, LANDS } from "../src/world/lands";
 import { nearest, type Near } from "../src/world/rocks";
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, days = Array.from({ length: 48 }, (_, i) => idOf(new Date(Date.UTC(2026, 11, 25 + i, 13))));
@@ -33,4 +35,18 @@ describe("the daily run", () => {
     const t = today({ id: "2026-12-24", used: 3, best: 900 }, "2026-12-25"); expect(t).toEqual({ id: "2026-12-25", used: 0, best: 0 }); expect(triesLeft(t)).toBe(TRIES);
     expect(triesLeft({ ...t, used: 5 })).toBe(0);
   });
+  it("begins in one of the other lands now and then, but only after 1.1 is out", () => {
+    const year = Array.from({ length: 365 }, (_, i) => dayOf(idOf(new Date(Date.UTC(2027, 0, 2 + i, 12))))), land = (d: { x: number; z: number }): string => landAt(d.x, d.z).land ?? "home", all = year.map(land);
+    for (let i = 0; i < 8; i++) { const d = dayOf(idOf(new Date(Date.UTC(2026, 11, 25 + i, 12)))); expect(d.id < LANDS_FROM).toBe(true); expect(land(d), d.id).toBe("home"); }
+    for (const l of LANDS) expect(all.filter((o) => o === l).length, l).toBeGreaterThan(15);
+    const away = all.filter((o) => o !== "home").length; expect(away).toBeGreaterThan(95); expect(away).toBeLessThan(150);
+  }, 60000);
+  it("has good places for that in each land: over its own ground, with free air and a haven of that land ahead", () => {
+    for (const l of LANDS) expect(AWAY.filter((a) => a[0] === l).length).toBeGreaterThanOrEqual(5);
+    for (const [l, x, z, heading] of AWAY) {
+      const name = l + " " + x + " " + z, here = { ...landAt(x, z) }, y = height(x, z) + 45, w = firstWay(x, z, heading)!;
+      expect(here.land, name).toBe(l); expect(here.share, name).toBe(1); expect(nearest(x, y, z, near).d, name).toBeGreaterThan(90); expect(nearest(x + Math.sin(heading) * 160, y, z - Math.cos(heading) * 160, near).d, name).toBeGreaterThan(60);
+      expect(w.to.land, name).toBe(l); expect(w.far, name).toBeGreaterThan(7000); expect(w.far, name).toBeLessThan(9500); if (l === "black") expect(heatAt(x, z, 45), name).toBe(0);
+    }
+  }, 60000);
 });

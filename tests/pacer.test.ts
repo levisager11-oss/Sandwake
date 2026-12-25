@@ -191,4 +191,19 @@ describe("a phone that has slowed down", () => {
     expect(now.at).toBe(3); expect(now.changes).toBe(2);
   });
   it("leaves the resolution alone while the phone keeps up", () => { expect(fly(true, 36)).toMatchObject({ at: 0, changes: 0 }); });
+  it("does not give its sharpness away for late frames that have nothing to do with it", () => {
+    // Bursts of them, every quarter of a minute for some seconds, whatever is drawn.
+    const pacer = createPacer(() => true, () => true, true); let t = 0, owed = 0, blurred = 0, changes = 0;
+    while (t < 240) {
+      owed += t > 15 && t % 15 < 5 ? 0.10 : 0; const late = owed >= 1; if (late) owed--;
+      const real = late ? 2 / 60 : 1 / 60; if (pacer.tick(real)) changes++;
+      t += real; if (pacer.at > 0) blurred += real;
+    }
+    expect(pacer.at).toBe(0); expect(blurred).toBeLessThan(40); expect(changes).toBeLessThan(7);
+  });
+  it("still comes down when the drawing is what is slow, also right after that", () => {
+    const pacer = createPacer(() => true, () => true, true); let t = 0;
+    while (t < 60) { const real = t < 15 ? 1 / 60 : [2 / 60, 2 / 60, 1.2 / 60, 1 / 60, 1 / 60][pacer.at]; pacer.tick(real); t += real; }
+    expect(pacer.at).toBeGreaterThanOrEqual(2);
+  });
 });

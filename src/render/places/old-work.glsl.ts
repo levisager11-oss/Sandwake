@@ -10,12 +10,14 @@ export const workUniforms: Record<string, IUniform> = {
   uLava: { value: new Vector4(0, 0, 0, 0) },
   // The colour of what lies on everything that faces up, and how much of their light the ground throws back, compared with sand.
   uDust: { value: new Vector4(0.60, 0.50, 0.385, 1) },
+  // How high a row of blocks is (m), and how unevenly they lie.
+  uRow: { value: [0.40, 0] },
 };
 
 /** What lies indoors has no height over the ground to tell: in its place stands how much of the fire's light gets there, 10 + 10 times the root of it.
  * Needs uSkins, `turned`, and the two skins every material has read already (`coarse`, `fine`). */
 export const WORK_GLSL = /* glsl */`${TURN_GLSL}
-uniform vec4 uLava, uDust;
+uniform vec4 uLava, uDust; uniform vec3 uStoneA, uStoneB; uniform vec2 uRow;
 float pip(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
 struct Work { vec3 colour; vec3 n; float shine, gloss, metal, dusty, open; };
 /** on: metres along and up; on a chart from its middle, 1 at its rim. */
@@ -25,13 +27,14 @@ Work worked(int sheet, vec2 on, vec3 G, vec4 coarse, vec4 fine, float worn, floa
   vec4 broad = texture(uSkins, vec3(on / 5.7 + 0.21, ${RUST}.0));
   if (sheet == ${BLOCKWORK}) {
     // Rows of blocks, none as long as the next one; ash and lime have washed out between them.
-    float j = floor(on.y / 0.40), wide = 0.62 + 0.42 * pip(vec2(j, 3.0)), along = on.x / wide + pip(vec2(j, 7.0)), i = floor(along), dice = pip(vec2(i, j));
-    vec2 f = vec2(fract(along), fract(on.y / 0.40)), to = (0.5 - abs(f - 0.5)) * vec2(wide, 0.40); float seam = min(to.x, to.y) + mottle * 0.035 + grit * 0.012, near = 1.0 - smoothstep(0.02, 0.16, px);
-    vec3 stone = mix(vec3(0.046, 0.043, 0.043), vec3(0.118, 0.107, 0.098), clamp(0.40 + (dice - 0.5) * 0.5 + mottle * 0.8 + grit * 0.45, 0.0, 1.0));
-    if (dice > 0.86) stone = mix(stone, vec3(0.110, 0.074, 0.060), 0.40);
-    float joint = smoothstep(0.030, 0.008, seam) * near; stone = mix(stone, vec3(0.150, 0.140, 0.128) * (0.7 + 0.8 * fine.a), joint * 0.55);
+    on += (broad.xy - 0.5) * uRow.y;
+    float j = floor(on.y / uRow.x), wide = (1.55 + 1.05 * pip(vec2(j, 3.0))) * uRow.x, along = on.x / wide + pip(vec2(j, 7.0)), i = floor(along), dice = pip(vec2(i, j));
+    vec2 f = vec2(fract(along), fract(on.y / uRow.x)), to = (0.5 - abs(f - 0.5)) * vec2(wide, uRow.x); float seam = min(to.x, to.y) + mottle * 0.035 + grit * 0.012, near = 1.0 - smoothstep(0.02, 0.16, px);
+    vec3 stone = mix(uStoneA, uStoneB, clamp(0.40 + (dice - 0.5) * 0.5 + mottle * 0.8 + grit * 0.45, 0.0, 1.0));
+    if (dice > 0.86) stone = mix(stone, uStoneB * vec3(0.93, 0.69, 0.61), 0.40);
+    float joint = smoothstep(0.030, 0.008, seam) * near; stone = mix(stone, (vec3(0.128, 0.120, 0.108) + 0.5 * uStoneA) * (0.7 + 0.8 * fine.a), joint * 0.55);
     // (A stone in one piece has none of that: an age of 1 tells.)
-    if (age > 0.99) { joint = 0.0; dice = 0.45; seam = 1.0; near = 0.0; stone = mix(vec3(0.044, 0.041, 0.041), vec3(0.108, 0.099, 0.092), clamp(0.38 + mottle * 1.0 + grit * 0.5 + (broad.a - 0.44) * 0.8, 0.0, 1.0)); }
+    if (age > 0.99) { joint = 0.0; dice = 0.45; seam = 1.0; near = 0.0; stone = mix(0.95 * uStoneA, 0.92 * uStoneB, clamp(0.38 + mottle * 1.0 + grit * 0.5 + (broad.a - 0.44) * 0.8, 0.0, 1.0)); }
     vec2 lean = sign(f - 0.5) * smoothstep(0.075, 0.015, to) * 0.65 + (vec2(dice, pip(vec2(j, i))) - 0.5) * 0.22;
     // Plaster, once white: in maps, with an edge as thick as a finger, brown from lamps and wet.
     float holds = worn * 1.55 - 0.62 + (broad.a - 0.44) * 2.4 + mottle * 0.20 + grit * 0.05, plaster = worn > 0.0 ? smoothstep(-0.012, 0.025, holds) : 0.0, rim = plaster * smoothstep(0.085, 0.0, holds);

@@ -25,10 +25,11 @@ import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
 import { createStage, type Quality } from "./render/stage";
-import { measure, nextFrame } from "./render/measure";
+import { heldBy, measure, nextFrame, STILL, type Given } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
+import { createBirds } from "./render/colony";
 import { createVents } from "./render/vents";
 import { stoneUniforms } from "./render/cliff.glsl";
 import { autopilot } from "./flight/autopilot";
@@ -75,6 +76,9 @@ import { deepAt } from "./world/canyon";
 import { blows, breathOf, swells } from "./world/embers";
 import { BEGINNINGS, FLOOR, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
+import { CHEST, depthAt, RUNS, wading } from "./run/tide";
+import { flow, HIGH, level as levelNow, turnsAt, waterAt } from "./world/tide";
+import { isVillage } from "./world/village";
 
 /** The flight moves in steps of this length, however fast the screen is. */
 const STEP = 1 / 120;
@@ -117,7 +121,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
-  const vents = createVents(stage.light);
+  const vents = createVents(stage.light), birds = createBirds(stage.light);
+  stage.scene.add(birds.mesh);
   stage.over.add(dust.over, trails.mesh, darts.mesh, vents.mesh);
   /** The sail an aircraft wears, if it has been earned (test builds have them all). */
   const feats = createFeats(settings.feats, (id) => { achieve(id); save(settings); if (id in SPECS) return; const c = sailFor(id); ui.tell(featName(id), c ? T.newSail.replace("*", SPECS[c].name) : featLine(id)); });
@@ -130,7 +135,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   if (!own(settings.craft)) settings.craft = "heron";
   let kind: Craft = settings.craft, flies: Craft = kind, body = hangar.build(kind);
   body.group.visible = true; stage.caster = body.group;
-  if (matchMedia("(pointer: coarse)").matches) dust.amount = 0.7;
+  if (matchMedia("(pointer: coarse)").matches) { dust.amount = 0.7; birds.amount = 0.75; }
 
   const begin = (x: number, z: number, heading: number, up: number, t = 0): Flight => {
     const spec = SPECS[kind], f = createFlight(spec, { x, z, y: height(x, z) + spec.stand + up, heading, speed: 40, tuning: tuned() });
@@ -298,7 +303,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const yard = (): void => { const at = LESSON_STARTS.beat; visit(() => { change("heron"); return begin(HOME.x + 1500, HOME.z + 1500, sunwardAt(at.hour) + ACROSS + ASIDE, 50); }, at.hour); };
   /** Where the journey waits. */
   const home = (): void => visit(() => { change(settings.craft); return begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38); }, journeyHour);
-  let covers = 0;
+  let covers = 0, stirred = 0, measuring = false;
+  /** From when on more can be built beside the title: some seconds after it was there, or a slow computer would have even more to do right then. */
+  let settled = Infinity;
+  for (const what of ["pointermove", "pointerdown", "keydown", "wheel"] as const) addEventListener(what, () => { stirred = performance.now(); }, { passive: true, capture: true });
   function veiled(to: number, ms: number): Promise<void> {
     const mine0 = ++covers, from = ui.covered, began = performance.now();
     return new Promise((done) => {
@@ -442,7 +450,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const rock: Solid = (at, y) => { nearStilts(at.x, y + 1, at.z, nearest(at.x, y + 1, at.z, found, course.tables)); const l = Math.hypot(found.nx, found.nz); if (found.d < 0.7 && l > 0.05) { at.x += found.nx / l * (0.7 - found.d); at.z += found.nz / l * (0.7 - found.d); } };
   /** Crashed couriers are as solid as they look; one walks round them. */
   const wrecks: Solid = (at, y) => { for (const p of places.near) if (Math.hypot(p.x - at.x, p.z - at.z) < reachOf(p) + 3) p.solid(at, y); };
-  const mayLeave = (): boolean => !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
+  // (Nobody climbs out into water that is deeper than one's hips.)
+  const mayLeave = (): boolean => course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
   /** Near enough to the hull to climb in without having to look for the seat. */
   const mayBoard = (): boolean => !!afoot && !course.run.end && Math.hypot(afoot.walker.x - f.x, afoot.walker.z - f.z) < footprint(kind).long + 1.6;
   // Four ropes: from nose, tail and both shoulders to pegs in the sand.
@@ -528,10 +537,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function stride(dt: number): void {
     footUi.button(mayLeave() ? "out" : mayBoard() ? "in" : null, input.source === "keys" || input.source === "mouse");
     footUi.ring(!!afoot && away > 0.9, afoot?.deed ?? null, afoot?.done ?? 0, course.spares, course.moor ? fast(course.moor) : 0);
-    if (!afoot || dt <= 0) return;
+    if (!afoot || dt <= 0 || carried) return;
     const w = afoot.walker, air = course.world.wind(w.x, w.y + 1.5, w.z, f.t, gust);
     const legs = input.legs, { arms: held } = haul;
     if (held) { legs.burden = BURDEN[held].pace; legs.run &&= BURDEN[held].runs; } else legs.burden = 1;
+    const deep = depthAt(w.x, w.y, w.z); legs.burden *= wading(deep); legs.run &&= deep < RUNS;
+    if (deep > CHEST) { carriedOff(); return; }
+    if (tideTold < 2 && !carried) { const near0 = waterAt(w.x, w.z) > -Infinity, turned = turnsAt(stage.time); if (near0 && turned > 0.3 && deep > (tideTold ? 0.45 : -1)) { tideTold = deep > 0.45 ? 2 : 1; advice = tideTold > 1 ? T.tideHigh : T.tideComes; advised = 4.5; } } else if (tideTold && turnsAt(stage.time) < 0) tideTold = 0;
     walk(w, legs, sands, afoot.solids, dt);
     // Only the storm is strong enough to push somebody who stands on sand.
     const push = 0.09 * course.run.inside * (Math.hypot(w.x - f.x, w.z - f.z) < SHELTER ? 0.18 : 1) * dt;
@@ -560,6 +572,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
     tread.works = afoot && input.holds && afoot.deed?.able ? afoot.deed.kind : null;
     w.steps.length = 0;
+  }
+  let tideTold = 0, carried = 0; // how often one has been told of the water since it last turned; and for how long it has had hold of one
+  /** The water stands at one's chest: it closes over one's head, and then one lies beside the aircraft, wet, and whatever one held is gone. */
+  function carriedOff(): void {
+    if (carried) return;
+    carried = 1; sound.wash(); chase.jolt(0.5);
+    void veiled(1, 700).then(() => { haul.arms = null; if (afoot) climbIn(); stood = null; away = 0; advice = T.carriedOff; advised = 5; return veiled(0, 1100); }).then(() => { carried = 0; });
   }
   /** (The flying school is no journey.) */
   const deed = (id: FeatId): void => { if (mode !== "school") feats.did(id); };
@@ -789,6 +808,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (salt.bog) {
       const tug = hands.beat > 0.3 && !afoot ? 0.02 * Math.sin(seen.t * 21) : 0;
       seen.y -= 0.62 * big * salt.bog.sunk; seen.roll += (0.075 + tug) * salt.bog.sunk; seen.pitch -= (0.05 - tug) * salt.bog.sunk;
+    } else if (course.run.tide.afloat > 0.01) {
+      // It floats: it rocks, lies with its tail deeper, and rings run out from it.
+      const { afloat } = course.run.tide, t = seen.t; seen.y += afloat * (0.10 * Math.sin(t * 0.9) + 0.05 * Math.sin(t * 1.7 + 1)) * big; seen.roll += afloat * (0.055 * Math.sin(t * 0.73) + 0.02 * Math.sin(t * 1.9)); seen.pitch += afloat * (0.03 * Math.sin(t * 0.61 + 2) + 0.03);
+      if ((ringed -= dt) < 0) { ringed = 1.1; stage.stirs.stir(f.x + Math.sin(t * 3) * big, f.z + Math.cos(t * 2) * big, 0.5); }
     } else if (sound.floor === "water" && f.above < 12 * big && (ringed -= dt) < 0) {
       ringed = 0.17; const low = 1 - f.above / (12 * big), fast = Math.hypot(f.vx, f.vz);
       if (fast > 3 || hands.beat > 0.3) stage.stirs.stir(f.x + f.vx * 0.05, f.z + f.vz * 0.05, low * low * (0.35 + 0.5 * f.power));
@@ -826,6 +849,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (fell > 1.75) fell = -1;
     }
     if (flying) stage.time = later(stage.time, dt);
+    flow(stage.time); places.hour = stage.time;
     // Ash in the air: it thickens and thins slowly, as one flies into it.
     { const want = flying && !f.crashed ? course.run.embers.ash : 0; stage.soot += (want - stage.soot) * (1 - Math.exp(-0.7 * dt)); if (stage.soot < 0.002) stage.soot = 0; }
     if (!stage.still.length) stage.still = [rocks.group, havens.group, places.group];
@@ -883,6 +907,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (dt > 0) trails.update(seen, body.tips, body.group, stage.origin, stage.dim, seen.t);
     dust.update(seen, body.tips, world, stage, seen.t, dt);
     vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
+    birds.update(seen.x, seen.y, seen.z, Math.hypot(seen.vx, seen.vy, seen.vz), stage.origin, seen.t, stage.time, stage.dim);
     showMoor(); showRaid(dt);
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
@@ -898,6 +923,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.falls = null;
     // (It is heard from where the water strikes the pool.)
     for (const p of places.near) if (isFalls(p)) { const w = afoot?.walker ?? seen, [x, z] = worldOf(p.fall, 0, POOL.z), dx = x - w.x, dz = z - w.z, far = Math.hypot(dx, dz, w.y - FLOOR), yaw = afoot?.walker.yaw ?? seen.heading; if (far < 1600) around.falls = { far: Math.max(0, far - 8), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; break; }
+    { const p = places.near.find(isVillage), far = p ? Math.hypot(p.x - seen.x, p.z - seen.z) : 1e9, at = afoot?.walker ?? seen; around.tide = p && far < 1400 ? { far: Math.hypot(p.x - at.x, p.z - at.z), tower: p.bell(at.x, at.y, at.z), side: ((p.x - seen.x) * cs + (p.z - seen.z) * ss) / Math.max(40, far), comes: turnsAt(stage.time), full: (levelNow() + 1.6) / (HIGH + 1.6), deep: afoot ? depthAt(afoot.walker.x, afoot.walker.y, afoot.walker.z) : 0 } : null; }
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
@@ -912,6 +938,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (flying) dayOn();
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
     ui.over(flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
+    // (A computer stands still for a second when it first draws another land. While one reads the plate of a haven or has the menu open nobody sees that; but not under a moving finger.)
+    if (!measuring) { stage.rest = flying && (ui.menu.isOpen || course.waits) && performance.now() - stirred > 700; stage.idle = !flying && !hangar.busy && performance.now() > settled; }
     if (draw) stage.draw(seen.t, dt);
   }
   /** After a lesson: hands off for a moment, then a beat leads to the next one. After the last one it goes back by itself. */
@@ -931,25 +959,30 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Measures this device in the other lands (see render/measure.ts), by itself. */
   ui.onMeasure = async (say) => {
     const wasRunning = running !== 0, was = f;
-    halt(); sound.pause(true);
+    halt(); sound.pause(true); measuring = true; stage.rest = stage.idle = false;
     const put = (at: Flight): void => { f = at; last = { ...f }; Object.assign(seen, f); chase.reset(f); };
     try {
       return await measure({
         stage,
         put(x, z, heading, up) { put(begin(x, z, heading, up, f.t)); course.aim(x, z, heading); },
         async fly(seconds, until) {
-          const ms: number[] = [], work: number[] = [], from = await nextFrame();
-          let last = from;
+          const ms: number[] = [], work: number[] = [], held: string[] = [], from = await nextFrame(), info = stage.renderer.info;
+          const given = (): Given => ({ programs: info.programs?.length ?? 0, geometries: info.memory.geometries, textures: info.memory.textures, strips: stage.numbers.strips, work: work.at(-1) ?? 0 });
+          let last = from, was = given(), is = was;
           while (last - from < seconds * 1000 && !until?.()) {
             const now = await nextFrame(), began = performance.now();
             // (Put away and taken out again: that time says nothing.)
-            if (now - last < 3000) { frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); }
+            if (now - last < 3000) {
+              // (How long this one had to wait was the doing of the one before.)
+              if (now - last > STILL && ms.length) held.push(heldBy((now - from) / 1000, now - last, was, is));
+              frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); was = is; is = given();
+            }
             last = now;
           }
-          return { ms, work };
+          return { ms, work, held };
         },
       }, say) + "\n" + facts();
-    } finally { put(was); if (wasRunning) go(); }
+    } finally { measuring = false; put(was); if (wasRunning) go(); }
   };
 
   const recorder = createRecorder();
@@ -964,7 +997,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     frame(Math.min(real, 1));
     if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
-  const go = (): void => { if (!begun) hangar.fill(); begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
+  const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
   const halt = (): void => { cancelAnimationFrame(running); running = 0; };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { halt(); sound.pause(true); }

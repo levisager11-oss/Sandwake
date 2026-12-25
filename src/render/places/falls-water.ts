@@ -23,7 +23,7 @@ const FAST = 24;
 /** Seconds until it has fallen so far (m). */
 const fallen = (s: number): number => { const e = Math.exp(9.81 * s / (FAST * FAST)); return FAST / 9.81 * Math.log(e + Math.sqrt(Math.max(0, e * e - 1))); };
 /** Pieces of the curtain across and down, puffs, drops. */
-const ACROSS = 6, DOWN = 46, LAYERS = 3, PUFFS = 26, DROPS = 64, RINGS = 7, ROUND = 26, ALONG = 56;
+const ACROSS = 6, DOWN = 46, LAYERS = 3, CLOUDS = 16, PUFFS = 26, DROPS = 64, RINGS = 7, ROUND = 26, ALONG = 56;
 /** It is seen from so far (m). */
 const SEEN = 5600;
 
@@ -48,7 +48,7 @@ void main() {
   if (vKind == ${CURTAIN}) {
     // A band that always turns its broad side to whoever looks. (aAt: where it leaves the rock; aOn: across, metres fallen, seconds, layer; aHow: half its width up there, and how much wider it is at the foot.)
     vec3 mid = place(blown(vec3(aAt.x, uFallForm.x - aOn.y, aAt.z), aOn.y, aOn.z)); vec2 to = uEye.xz - mid.xz; float far = length(vec3(to, uEye.y - mid.y)); to /= max(length(to), 1e-3);
-    float share = aOn.y / uFallForm.x, broad = abs(dot(to, vec2(-uFallWay.y, uFallWay.x))), half_ = aHow.x + aHow.y * share; half_ = length(vec2(half_ * broad, min(0.6 + 0.28 * half_, 2.6) * sqrt(max(0.0, 1.0 - broad * broad))));
+    float share = aOn.y / uFallForm.x, broad = abs(dot(to, vec2(-uFallWay.y, uFallWay.x))), half_ = aHow.x + aHow.y * share; half_ *= mix(0.72, 1.0, broad);
     vPos = mid + vec3(-to.y, 0.0, to.x) * aOn.x * max(half_, far * 0.0011) + vec3(to.x, 0.0, to.y) * (aOn.w - 1.0) * 0.7;
     vHow.x = half_; vHow.y = share; pull = 0.3 + 0.036 * far;
   } else if (vKind == ${BROOKS}) { vPos = place(aAt); pull = 0.4 + 0.010 * distance(vPos, uEye); }
@@ -57,14 +57,17 @@ void main() {
     vec3 mid = place(aAt); vec2 to = normalize(uEye.xz - mid.xz + 1e-3); mid.x += 0.012 * sin(uTime * 5.0 - aOn.y * 9.0) * aOn.y; vPos = mid + vec3(-to.y, 0.0, to.x) * aOn.x * (0.022 + 0.012 * aOn.y); pull = 0.05;
   } else if (vKind == ${SPRAY}) {
     // What the pool throws up: it rolls out from where the water strikes, rises, and goes with the wind. (aOn: corner, when, how large; aHow: dice.)
-    float s = fract(uTime * (0.050 + 0.030 * aHow.z) + aOn.z), a = aHow.x * 6.2832, out_ = 1.0 - (1.0 - s) * (1.0 - s);
+    // (The great ones among them stand over it like a cloud, for a long time, and are carried off along the wall.)
+    bool cloud = aOn.w > 8.9;
+    float s = fract(uTime * (cloud ? 0.026 + 0.012 * aHow.z : 0.050 + 0.030 * aHow.z) + aOn.z), a = aHow.x * 6.2832, out_ = 1.0 - (1.0 - s) * (1.0 - s);
     vec3 foot = blown(vec3(0.0, 0.0, ${LIP.from.toFixed(1)}), uFallForm.x, 9.0), mid = vec3(foot.x, uFallForm.y, foot.z) + vec3(cos(a), 0.0, sin(a) - 0.25) * (1.5 + (5.0 + 7.0 * aHow.y) * out_);
     mid.y += 0.6 + (3.0 + 15.0 * aHow.z * aHow.z) * out_ + 9.0 * s * s * aHow.y; mid.xz += uFallForm.zw * (0.5 * s + 1.2 * s * s);
+    if (cloud) { mid.y += (4.0 + 20.0 * aHow.y) * out_; mid.xz += uFallForm.zw * vec2(2.2, 1.2) * s * s; mid.x += (aHow.z - 0.5) * 14.0 * s; }
     mid.z = min(mid.z, ${(FACE - 2.5).toFixed(1)} + 0.1 * mid.y);
     float wide = aOn.w * mix(0.35, 1.0, sqrt(s)); mid = place(mid);
     vec3 to = uEye - mid; float d = length(to); to /= max(d, 1e-3); vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), to)), top = cross(to, side); float turn = a + s * (aHow.y - 0.5) * 2.0, c = cos(turn), q = sin(turn);
     vPos = mid + (side * (c * aOn.x - q * aOn.y) + top * (q * aOn.x + c * aOn.y)) * wide; vNormal = side * aOn.x + top * aOn.y;
-    vHow = vec4(smoothstep(0.0, 0.12, s) * (1.0 - s) * smoothstep(1.5, 7.0, d), aHow.x, aHow.y, 0.0); pull = 0.4 + 0.012 * d;
+    vHow = vec4(smoothstep(0.0, 0.12, s) * (1.0 - s) * (cloud ? 0.62 * smoothstep(9.0, 34.0, d) : smoothstep(1.5, 7.0, d)), aHow.x, aHow.y, 0.0); pull = 0.4 + 0.012 * d;
   } else {
     // Drops that let go of the brow, one after the other, and once in a while a string of them. (aOn: corner, when.)
     float period = 1.1 + 2.2 * aHow.x, t = fract(uTime / period + aOn.z) * period - 0.25, fall = 4.9 * max(t, 0.0) * max(t, 0.0);
@@ -83,22 +86,48 @@ uniform vec4 uFallHere, uFallWay, uFallForm, uFallSun; // uFallSun: from which h
 in vec3 vPos, vNormal; in vec4 vOn, vHow; flat in int vKind; out vec4 oColour;
 float sunlit(vec3 p) { vec2 d = p.xz - uFallHere.xz; float x = dot(d, uFallWay.xy) * uFallWay.z; return smoothstep(-uFallSun.z, uFallSun.z, p.y - uFallSun.x - uFallSun.y * x) * reaches(p); }
 // Fine water in the air: white, brightest with the sun behind it; and where that stands behind whoever looks, a little of a rainbow.
+float die(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 4375.85); }
+// Falling water breaks into plumes: each shoots ahead with a point and is torn out long behind it, like a comet. x: metres across, q: a time that stays with the water,
+// wide and long_: how large they are (m, s). Gives how much water there is, and how near to a point.
+vec2 plumes(float x, float q, float wide, float long_, float seed, float torn) {
+  vec2 most = vec2(0.0); float c = floor(x / wide);
+  for (int i = 0; i < 2; i++) {
+    float k = c + (i == 0 ? 0.0 : fract(x / wide) > 0.5 ? 1.0 : -1.0), e = q / long_ + die(vec2(k, seed)) * 7.0, n = floor(e), behind = 1.0 - (e - n), size = 0.55 + 0.75 * die(vec2(k + 3.0, n + seed));
+    float half_ = wide * size * (0.05 + 0.95 * pow(behind, 0.72)) * (1.0 - 0.30 * behind), far = abs(x / wide - (k + 0.5 + 0.5 * (die(vec2(n, k + seed)) - 0.5))), off = far * wide / half_;
+    float there = (1.0 - smoothstep(0.0, 1.15, off + (torn - 0.5) * (1.5 + 2.2 * behind))) * smoothstep(0.0, 0.10, behind + 0.12 * (torn - 0.5)) * pow(1.0 - behind, 1.15) * (0.65 + 0.85 * size) * smoothstep(0.74, 0.42, far); // (gone before the next but one begins)
+    if (there > most.x) most = vec2(there, 1.0 - behind);
+  }
+  return most;
+}
 vec3 misty(vec3 p, vec3 V, float dense) {
   float ahead = dot(-V, uLamp), glow = 0.30 + 0.17 * ahead * ahead + 0.80 * pow(max(ahead, 0.0), 7.0), s = sunlit(p), bow = clamp((acos(clamp(-ahead, -1.0, 1.0)) - 0.690) / 0.062, -1.0, 2.0);
   vec3 arc = vec3(smoothstep(0.55, 0.95, bow) * smoothstep(1.5, 1.05, bow), smoothstep(0.15, 0.5, bow) * smoothstep(0.95, 0.6, bow), smoothstep(-0.35, 0.05, bow) * smoothstep(0.5, 0.15, bow));
-  return uSunLight * s * (glow + arc * 0.15 * (1.0 - dense)) + max(uSky0 + uSkyY * 0.35, 0.0) * 0.50 + uBounce * 0.10 + torch(p, V) * 0.55;
+  return uSunLight * s * (glow + arc * 0.15 * (1.0 - dense)) + max(uSky0 + uSkyY * 0.35, 0.0) * 0.86 + uBounce * 0.22 + torch(p, V) * 0.55;
 }
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / max(dist, 1e-3), light; float a = 0.0;
   if (vKind == ${CURTAIN}) {
-    // Threads that run down, and the plumes into which it breaks: both go as fast as the water does (vOn.z: seconds since the edge).
-    float u = vOn.x, q = vOn.z - uTime, layer = vOn.w, share = vHow.y, w = u * vHow.x;
-    float thread = texture(uSkins, vec3(q * 0.42 + layer * 0.31, w * 0.115 + layer * 0.37, ${TIMBER}.0)).a, plume = texture(uSkins, vec3(w * 0.050 + layer * 0.43, q * 0.36 + 0.10 * abs(u), ${RUST}.0)).a, fine = texture(uSkins, vec3(q * 0.9 + 0.2 * layer, w * 0.41 + 0.3 * layer, ${TIMBER}.0)).a;
-    float close = smoothstep(260.0, 60.0, dist), body = mix(0.98, 0.34, smoothstep(0.02, 0.75, share)) - 0.16 * layer - 0.16 * close * share, edge = 1.0 - u * u;
-    float dense = body + (thread - 0.50) * (1.5 + 1.1 * close) + (plume - 0.44) * (1.2 + (3.2 - 1.3 * close) * share) + (fine - 0.5) * 1.3 * close;
-    a = mix(clamp(dense, 0.0, 1.0), smoothstep(0.02, 1.0, dense), smoothstep(90.0, 25.0, dist)) * smoothstep(0.0, 0.55 + 0.25 * layer, edge) * (0.92 - 0.27 * layer) * smoothstep(1.02, 0.93, share);
-    a *= smoothstep(0.5, 2.5, dist);
-    light = misty(vPos, V, 0.8) * mix(vec3(0.80, 0.93, 0.95), vec3(1.0), smoothstep(0.15, 0.9, dense)) * (0.74 + 0.42 * clamp(dense, 0.0, 1.0)) * mix(1.0, 1.5, smoothstep(50.0, 260.0, dist));
+    // It leaves the edge as one smooth tongue; then it breaks into plumes, great ones and small ones, and what they lose hangs round them as a veil of mist.
+    // (vOn.z: seconds since the edge. Everything goes as fast as the water does. The layer is rounded: the least difference from pixel to pixel, and the dice below would throw anew in each.)
+    float u = vOn.x, q = vOn.z - uTime, layer = floor(vOn.w * 10.0 + 0.5) * 0.1, share = vHow.y, w = u * vHow.x, close = smoothstep(150.0, 25.0, dist), whole = smoothstep(0.16, 0.015, share);
+    float torn = texture(uSkins, vec3(w * 0.062 + layer * 0.43, q * 0.33 + 0.07 * w, ${RUST}.0)).a * 0.55 + texture(uSkins, vec3(q * 0.80 + layer * 0.17, w * 0.17 + 0.3, ${RUST}.0)).a * 0.45;
+    float thread = texture(uSkins, vec3(q * 0.55 + layer * 0.31, w * 0.13 + layer * 0.37, ${TIMBER}.0)).a, edge = 1.0 - abs(u), dense;
+    if (layer > 1.5) {
+      // The veil: hardly there at the edge, and at the foot as wide as the pool.
+      dense = smoothstep(0.30, 0.78, torn + 0.10 * (thread - 0.5)) * mix(0.10, 0.62, smoothstep(0.05, 0.8, share));
+      a = dense * smoothstep(0.0, 0.75, edge) * 0.78;
+    } else {
+      float great = layer > 0.9 ? 1.75 : 1.0; vec2 one = plumes(w, q, 1.45 * great * (1.0 + 0.9 * share), 0.62 * great, 3.0 + layer * 11.0, torn), two = plumes(w + 7.3, q + 0.31, 0.75 * great * (1.0 + 0.6 * share), 0.34 * great, 29.0 + layer * 7.0, torn);
+      float broken = max(one.x, two.x * 0.8) + 0.30 * smoothstep(0.40, 0.72, torn) * (1.0 - 0.4 * share);
+      // (Inside each of them it runs in threads.)
+      broken *= mix(1.0, 0.35 + 1.30 * smoothstep(0.25, 0.75, thread), 0.45 + 0.40 * close);
+      dense = mix(broken, 0.86 + 0.5 * (thread - 0.5), whole);
+      a = clamp(dense, 0.0, 1.0) * smoothstep(0.0, mix(0.62, 0.30, whole), edge + 0.25 * (torn - 0.5)) * (layer > 0.9 ? 0.50 : layer > 0.5 ? 0.70 : 0.94);
+      dense = clamp(dense * 0.8 + 0.3 * one.y, 0.0, 1.0);
+    }
+    a *= smoothstep(1.02, 0.93, share) * smoothstep(0.5, 2.5, dist);
+    // White where there is much of it, bluer where one sees through; and each plume is shaded a little on the side away from the sun.
+    light = misty(vPos, V, 0.8) * mix(vec3(0.74, 0.86, 0.92), vec3(1.0), smoothstep(0.10, 0.70, dense)) * (0.80 + 0.34 * dense) * mix(1.0, 1.25, smoothstep(50.0, 400.0, dist));
   } else if (vKind == ${SPRAY}) {
     float r = dot(vOn.xy, vOn.xy); vec2 u = vOn.xy * 0.21 + vec2(vHow.y * 5.0, vHow.z * 3.0 - uTime * 0.01);
     float murk = texture(uSkins, vec3(u, ${RUST}.0)).a * 0.65 + texture(uSkins, vec3(u * 2.1 + 0.3, ${GRAIN}.0)).a * 0.35;
@@ -146,12 +175,14 @@ function build(p: FallsPlace): BufferGeometry {
     const y = z > -1 ? height(...bed) + 0.72 * Math.min(1, (BROOK - z) / 70) - level : high + 0.35;
     return put([x, y, z], [u * 2 - 1, z, 0, 0], [0, 0, 0, BROOKS]);
   });
-  for (const [x, wide, more, from] of [[0, 1.9, 2.4, 0], [0.2, 2.5, 5.2, 1], [-0.2, 3.0, 9.5, 2]] as const) grid(ACROSS, DOWN, (u, v) => { const s = (v * v * 0.35 + v * 0.65) * (high + LEDGE); return put([x, 0, LIP.from + 0.3], [u * 2 - 1, s, fallen(s), from], [wide, more, 0, CURTAIN]); });
+  for (const [x, wide, more, from] of [[-0.2, 2.6, 14.5, 2], [0.2, 3.0, 6.6, 1], [0, 2.3, 3.6, 0]] as const) grid(ACROSS, DOWN, (u, v) => { const s = (v * v * 0.35 + v * 0.65) * (high + LEDGE); return put([x, 0, LIP.from + 0.3], [u * 2 - 1, s, fallen(s), from], [wide, more, 0, CURTAIN]); });
   // Threads that have found a way of their own.
   for (const [x, wide, more] of [[-4.6, 0.30, 1.5], [5.4, 0.22, 1.3], [7.3, 0.12, 0.8]] as const) grid(2, DOWN >> 1, (u, v) => { const s = (v * v * 0.35 + v * 0.65) * (high + LEDGE); return put([x, 0, LIP.from + 1.5 + Math.abs(x) * 0.25], [u * 2 - 1, s, fallen(s), 0.8], [wide, more, 0, CURTAIN]); });
   const d = (k: number, n: number): number => rand2(k, n, 1021), quad = (f: (x: number, y: number) => number): void => { const a = f(-1, -1), b = f(1, -1), c = f(-1, 1), e = f(1, 1); index.push(a, b, c, b, e, c); };
   for (let k = 0; k < DROPS; k++) { const x = (d(k, 1) - 0.5) * 25, z = -15.7 + 1.1 * d(k, 2) - 0.0045 * x * x; quad((a, b) => put([x, 5.0 - 0.0075 * x * x - 0.5 * d(k, 5), z], [a, b, d(k, 3), 0], [d(k, 4), 0, 0, DROP])); }
   { const { basin } = p, dx = Math.sin(basin.turn), dz = -Math.cos(basin.turn); grid(1, 8, (u, v) => put([basin.x + dx * 0.24, 2.5 - 1.8 * v, basin.z + dz * 0.24], [u * 2 - 1, v * 1.8, 0, 0], [0, 0, 0, THREAD])); }
+  // (The clouds come first of the two: a phone leaves out some of what comes last.)
+  for (let k = 0; k < CLOUDS; k++) quad((a, b) => put([0, 0, 0], [a, b, (k + 0.6 * d(k, 16)) / CLOUDS, 9 + 11 * d(k, 17)], [d(k, 18), d(k, 19), d(k, 20), SPRAY]));
   for (let k = 0; k < PUFFS; k++) quad((a, b) => put([0, 0, 0], [a, b, (k + 0.6 * d(k, 6)) / PUFFS, 3.4 + 5.2 * d(k, 7)], [d(k, 8), d(k, 9), d(k, 10), SPRAY]));
   const g = new BufferGeometry();
   for (const [name, a, n] of [["aAt", at, 3], ["aOn", on, 4], ["aHow", how, 4]] as const) g.setAttribute(name, new BufferAttribute(new Float32Array(a), n));

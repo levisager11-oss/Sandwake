@@ -14,6 +14,11 @@
 // the typical frame is still a good one, and the flight stutters all the time. So the share of frames
 // that came a refresh late is watched as well, over some seconds.
 //
+// Late frames come in bursts, for reasons that have nothing to do with the number of pixels: something is being built, or the phone is
+// busy with something else. A step down then seems to help, until the next burst. So where they are back soon after a step that
+// was meant to be rid of them, it is taken back, and for a while only a real stutter counts: a blurred picture that stutters as
+// before is worse than a sharp one.
+//
 // Where frames take far longer than this card has been seen to need, it is most likely not to blame (a
 // phone that saves power shows 30 pictures a second whatever is drawn): then all of it happens rarely.
 
@@ -23,6 +28,8 @@ export const SCALES = [1, 0.85, 0.72, 0.6, 0.5];
 export const SLOW = 1 / 48, FAST = 1 / 55;
 /** Frames that come late: this share of them is a stutter one sees; with fewer than that all is well. */
 export const LOSING = 0.07, STEADY = 0.025;
+/** So soon (s) late frames are back if a step down did nothing about them; and so many of them count even then. */
+export const RELAPSE = 20, MANY = 0.16;
 
 /** The step at which a level whose full resolution is `full` shows no more than the `now` pixels (per CSS pixel) of
  * the one before: a lower level must never begin by drawing more. */
@@ -72,6 +79,8 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
   let at = 0, avg = 1 / 60, slowFor = 0, fastFor = 0, grace = 4;
   let upWait = 4, downBlock = 0, blockLen = 20;
   let trial: { dir: -1 | 1; before: number; late: number; left: number; origin: number; steps: number } | null = null;
+  /** The last step down for the sake of late frames: where it came from, how many there were, and how long ago it was (s). And how long only many of them count: longer each time that was no help. */
+  let relief: { origin: number; late: number; since: number } | null = null, deaf = 0, wrong = 0;
   const lower = () => at < SCALES.length - 1 && canLower(at);
   /** How long a change is watched, how long frames may be slow before one, and that where the card is hardly to blame (s). */
   const TRIAL = 3, PATIENCE = 1.5, DOUBT = 15;
@@ -116,7 +125,7 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
     get slowFor() { return slowFor; },
     get trying() { return trial !== null; },
     get spent() { return at >= 2 || (downBlock > 0 && likely(avg)) || !lower(); },
-    restart(g, from = 0) { at = from; forget(); trial = null; fastFor = 0; slowFor = 0; downBlock = 0; grace = g; },
+    restart(g, from = 0) { at = from; forget(); trial = null; fastFor = 0; slowFor = 0; downBlock = 0; relief = null; grace = g; },
     pause(g) { grace = Math.max(grace, g); },
     tick(real) {
       const changed = judge(real);
@@ -132,7 +141,9 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
     // (Looked at a few times a second: it changes slowly.)
     if (++ticks % 8 === 0) late = lateOnes();
     if (grace > 0) { grace -= real; return false; }
-    const slow = avg > SLOW || late > losing;
+    if (relief && (relief.since += real) > RELAPSE) relief = null;
+    deaf = Math.max(0, deaf - real);
+    const slow = avg > SLOW || late > (deaf > 0 ? MANY : losing);
     if (slow) slowFor += real; else slowFor = Math.max(0, slowFor - real * 0.5);
     if (downBlock > 0) downBlock -= real;
 
@@ -149,7 +160,11 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
         return true;
       }
       // Better are quicker frames, or far fewer late ones.
-      if (avg <= t.before * 0.93 || (t.late > losing && late < t.late * 0.4)) { slowFor = 0; upWait = Math.max(upWait, rest); return false; }
+      if (avg <= t.before * 0.93 || (t.late > losing && late < t.late * 0.4)) {
+        // (Frames that were slow one and all are the drawing's fault, and nothing has to be watched.)
+        relief = t.before <= SLOW && t.late < MANY ? { origin: t.origin, late: t.late, since: 0 } : null;
+        slowFor = 0; upWait = Math.max(upWait, rest); return false;
+      }
       if (t.steps < 2 && lower()) {
         at++;
         trial = { dir: -1, before: t.before, late: t.late, left: TRIAL, origin: t.origin, steps: 2 };
@@ -161,6 +176,7 @@ export function createPacer(canLower: (at: number) => boolean = () => true, like
 
     if (slow) {
       fastFor = 0;
+      if (relief && avg <= SLOW && slowFor > PATIENCE && late > relief.late * 0.5) { at = relief.origin; relief = null; slowFor = 0; deaf = Math.min(600, rest * 2 ** wrong++); return true; }
       if (slowFor > (likely(avg) ? PATIENCE : DOUBT) && downBlock <= 0 && lower()) {
         if (!likely(avg)) blockLen = Math.max(blockLen, 300);
         trial = { dir: -1, before: avg, late, left: TRIAL, origin: at, steps: 1 };

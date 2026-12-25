@@ -1,14 +1,14 @@
 // A page for looking at the havens, in the real landscape. From the address:
 //   quality   0 to 3        haven   which one ("1,0"), or a temper ("warm"): the nearest of that kind; "salt" or
 //                                   "salt-left": the first one on stilts, or a plan of theirs ("rookery"); "coast", "gables-left";
-//                                   "black", "black-cold", "crane", "bell-left"
+//                                   "black", "black-cold", "crane", "bell-left"; "canyon", "palace-warm"
 //   hour      0 to 24       view    "land" (as after a landing), "come" (on the approach), or metres away
 //   side      degrees round the haven, and up: metres over the table
 // Drag turns, the wheel goes nearer. From outside through `window.havens`:
 //   list()                  all havens near the start, as plain numbers
 //   shot(view)              places the camera, draws until everything is there, then resolves. view: haven, hour,
 //                           and either see ("land" | "come"), or from and look: places in the haven's own space
-//                           (right, up from the table's top, out of the wall), or far, side, up. wait: seconds since one has landed.
+//                           (right, up from the table's top, out of the wall), or far, side, up. wait: seconds since one has landed. real: it is as fine as it is from the eye, not as from the table.
 import { Vector3 } from "three";
 import { newPose, poseWings } from "../src/flight/wings";
 import { createFlight } from "../src/flight/flight";
@@ -18,7 +18,7 @@ import { createHavens } from "../src/render/havens";
 import { createHeron } from "../src/render/heron";
 import { createRocks } from "../src/render/rocks";
 import { createStage, type Quality } from "../src/render/stage";
-import { havensNear, lighthouseOf, villageOf, worksOf, type Haven } from "../src/world/havens";
+import { hangingOf, havensNear, lighthouseOf, villageOf, worksOf, type Haven } from "../src/world/havens";
 import { drifted } from "../src/world/rocks";
 import { height } from "../src/world/dunes";
 
@@ -32,10 +32,10 @@ stage.caster = heron.group; heron.group.rotation.order = "YXZ";
 const resize = (): void => stage.resize(innerWidth, innerHeight);
 addEventListener("resize", resize); resize();
 
-const all = [...havensNear(0, 0, 40000), ...havensNear(-76000, 0, 34000).filter((h) => h.land).sort((a, b) => b.x - a.x), ...havensNear(0, 70000, 45000).filter((h) => h.land === "coast"), ...havensNear(80000, 0, 38000).filter((h) => h.land === "black").sort((a, b) => a.x - b.x)], DEG = Math.PI / 180;
-const planOf = (h: Haven): string | undefined => (villageOf(h) ?? lighthouseOf(h) ?? worksOf(h))?.plan;
+const all = [...havensNear(0, 0, 40000), ...havensNear(-76000, 0, 34000).filter((h) => h.land).sort((a, b) => b.x - a.x), ...havensNear(0, 70000, 45000).filter((h) => h.land === "coast"), ...havensNear(80000, 0, 38000).filter((h) => h.land === "black").sort((a, b) => a.x - b.x), ...havensNear(0, -76000, 34000).filter((h) => h.land === "canyon").sort((a, b) => b.z - a.z)], DEG = Math.PI / 180;
+const planOf = (h: Haven): string | undefined => (villageOf(h) ?? lighthouseOf(h) ?? worksOf(h) ?? hangingOf(h))?.plan;
 const find = (name: string): Haven => all.find((h) => `${h.i},${h.j}` === name) ?? all.find((h) => h.land && (name === h.land || name === `${h.land}-${h.temper}` || planOf(h) === name || `${planOf(h)}-${h.temper}` === name || `${planOf(h)}-${h.sea ? "sea" : "cliff"}` === name)) ?? all.find((h) => h.temper === name || h.name === name) ?? all[0];
-interface View { haven?: string; hour?: number; see?: "land" | "come"; sway?: number; lift?: number; back?: number; from?: [number, number, number]; look?: [number, number, number]; far?: number; side?: number; up?: number; fov?: number; t?: number; n?: number; craft?: boolean; wait?: number }
+interface View { haven?: string; hour?: number; see?: "land" | "come"; sway?: number; lift?: number; back?: number; from?: [number, number, number]; look?: [number, number, number]; far?: number; side?: number; up?: number; fov?: number; t?: number; n?: number; craft?: boolean; wait?: number; real?: boolean }
 let haven = find(q.get("haven") ?? "warm"), clock = 10;
 const pose = newPose(), at = new Vector3();
 
@@ -73,7 +73,7 @@ function draw(v: View, t: number): void {
   stage.tables = [h.table];
   rocks.update(eye[0], eye[2], stage.origin, stage.tables, t, 1 / 60);
   // (From far away it is drawn as it is from there.)
-  if ((v.far ?? 0) > 1500) havens.update(h, null, eye[0], eye[2], stage.origin, t, 1 / 20, eye[1]);
+  if ((v.far ?? 0) > 1500 || v.real) havens.update(h, null, eye[0], eye[2], stage.origin, t, 1 / 20, eye[1]);
   else havens.update(h, null, h.x - Math.sin(face) * d, h.z + Math.cos(face) * d, stage.origin, t, 1 / 60, h.table.top + 2);
   stage.draw(t, 1 / 60);
 }

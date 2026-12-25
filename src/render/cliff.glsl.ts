@@ -11,6 +11,7 @@ const range = (r: { low: number; high: number; steep: number }): string => `vec3
 /** Needs GROUND_GLSL. */
 export const CLIFF_GLSL = /* glsl */`
 uniform sampler2DArray uSkins;
+centroid in vec2 vLean;
 // Every hundred metres or so a joint runs down the wall, and behind it another piece of the skin goes on, a little higher or lower: so nobody sees it repeat.
 vec3 course(float s, float y) {
   float c = (s + 5.0 * sin(y * 0.031 + s * 0.0007) + 1.7 * sin(y * 0.11)) / ${(0.82 * WALL_M).toFixed(1)}, id = floor(c), f = c - id;
@@ -25,8 +26,8 @@ float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
   vec3 F = cross(dPx, dPy); F /= max(length(F), 1e-6); F *= F.y < 0.0 ? -1.0 : 1.0;
   // (Far out a triangle is as large as a whole bay of the cliff, and one that happens to turn towards the sun would flash. So there the net only tells how steep it is, and which way the wall runs is told by the ground
   // round its points.)
-  float far = wideNet() * smoothstep(0.15, 0.45, length(vLay));
-  if (far > 0.0) { vec2 way = normalize(-vLay) * length(F.xz); F = normalize(mix(F, vec3(way.x, F.y, way.y), far)); }
+  float far = wideNet() * smoothstep(0.15, 0.45, length(vLean));
+  if (far > 0.0) { vec2 way = normalize(-vLean) * length(F.xz); F = normalize(mix(F, vec3(way.x, F.y, way.y), far)); }
   float w = smoothstep(0.80, 0.62, F.y), said = smoothstep(0.80, 0.62, G.y);
   G = normalize(mix(G, F, max(clamp(abs(w - said) * 1.5, 0.0, 1.0), far * w)));
   steep = length(G.xz) / max(G.y, 0.05);
@@ -34,10 +35,10 @@ float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
 }
 // Very far out a triangle that reaches from the rim to the foot may lie so flat that it would count as open land: but what is lower than the rim and higher than the foot, and leans, is wall. much: how sure that is.
 void sheer(float much, vec3 dPx, vec3 dPy, inout vec3 G, inout float steep, inout float wall) {
-  if (much <= wall || length(vLay) < 0.05) return;
+  if (much <= wall || length(vLean) < 0.05) return;
   vec3 F = cross(dPx, dPy); much *= smoothstep(0.22, 0.40, length(F.xz) / max(abs(F.y), 1e-6));
   if (much <= wall) return;
-  G = normalize(mix(G, normalize(vec3(-vLay / length(vLay), 0.35).xzy), (much - wall) / max(1.0 - wall, 1e-3))); wall = much; steep = max(steep, 2.8 * much);
+  G = normalize(mix(G, normalize(vec3(-vLean / length(vLean), 0.35).xzy), (much - wall) / max(1.0 - wall, 1e-3))); wall = much; steep = max(steep, 2.8 * much);
 }
 // The shelf of rubble halfway up every wall. Far out the net is too wide to have it, or has it in pieces: but how high it lies is known, all along the wall, and so it is there as far as one can see it.
 // low: where it begins, tall: how much it rises (m), slope: how steeply. much: how much of it is to be painted, see \`wideNet\`.
@@ -47,13 +48,16 @@ void shelved(float much, float y, float low, float tall, float slope, vec3 dPx, 
   vec3 F = normalize(vec3(G.xz / max(length(G.xz), 1e-3) * slope, 1.0).xzy);
   G = normalize(mix(G, F, on)); steep = mix(steep, slope, on); wall = mix(wall, smoothstep(0.80, 0.62, F.y), on);
 }
+// (How far along it a place lies on a wall that bends right round, as in a bay, for whoever knows that: laid out along x or z its cracks would lie aslant for a long way, between two seams.)
+float gAlong = -1e9;
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
 vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
   // (From the side it faces most: its walls are never far from upright. Where that changes another piece of the skins begins, as behind a joint: along one line down the wall.)
   // (And far out from the side its triangle faces: the light goes by the lie of the land there, see \`steepened\`, and laid on that way the skins would be drawn out long.)
   vec3 side = wideNet() > 0.5 ? cross(dPx, dPy) : G; bool x = abs(side.x) > abs(side.z);
-  float s = x ? at.y : at.x; vec3 across = x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
-  vec2 dx = vec2(x ? dPx.z : dPx.x, dPx.y), dy = vec2(x ? dPy.z : dPy.x, dPy.y);
+  bool bent = gAlong > -1e8; vec2 goes = bent ? normalize(vec2(-G.z, G.x) + 1e-5) : x ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
+  float s = bent ? gAlong : dot(at, goes); vec3 across = vec3(goes.x, 0.0, goes.y), up = vec3(0.0, 1.0, 0.0);
+  vec2 dx = vec2(dot(dPx.xz, goes), dPx.y), dy = vec2(dot(dPy.xz, goes), dPy.y);
   // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there. They know nothing of sides, and run on round every corner.
   const vec2 WAY = vec2(0.87, 0.71); float w = dot(at, WAY); vec2 wx = vec2(dot(dPx.xz, WAY), dPx.y), wy = vec2(dot(dPy.xz, WAY), dPy.y);
   float lies = p.y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043);

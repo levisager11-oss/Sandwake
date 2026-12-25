@@ -250,6 +250,8 @@ changed with a word.
 - **A wall is a cliff, a shelf of rubble and a cliff again**, not a ramp. In the canyon and at the coast it is the same function with other numbers (`SHELF`, `UNDERCLIFF`).
 - **No pattern comes back.** A painted pattern is some tens of metres wide, and laid out like tiles it makes a grid from high up (owner, on the sea, then on the levels). `grown.glsl.ts` lays it out in patches, each from
   another part of it. Nothing in water is finer than a pixel.
+- **A waterfall** leaves the edge as one smooth tongue and then breaks into plumes that shoot ahead with a point and are torn out behind, as real ones of that height do; mist hangs round it, and a cloud stands over the pool
+  (owner: they should look better; before, it was painted streaks on three bands).
 - **Bushes** are painted one by one from 90 m on (each square of a turned net has one at most, with its shadow), and real ones stand closer by.
 - **Lava has two ages**: black flows with ragged fronts lie over old brown ones with lichen, ash and tufts, and run round the cones. In the cracks it floats under plates of crust, open in some places, closed over in others.
 - **The sea ends a flight** for whoever touches it. The wind from the sea rises at the cliffs and carries every aircraft along them without a beat.
@@ -257,3 +259,36 @@ changed with a word.
   picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
 - **Pools in the salt** are rose or turquoise here and there.
 - **Music:** three more pieces from ElevenLabs, 862 credits each. The one for the black land lay almost wholly below what a phone's speaker can give; its low strings are taken back.
+- **A land costs what the dunes cost.** Where nothing but one land is, its shader knows nothing of borders and leaves nothing out, so that a phone need not begin with what is hidden. Which pieces of ground that are is
+  told by their corners (`leastDepth`): a rule too careful had drawn the whole edge of the salt twice. The mouth of a waterfall's cave is cut out by a shader that only the pieces there are drawn with.
+- **A device measures itself** ("Measure", in test builds): where a land is not smooth it flies there again without steam, without ground and without things, and says of every picture that stood still what was new in it.
+- **The volcano smokes** all the time, and the wind bends its plume over: one steers by it from anywhere in the black land. A puff takes its shape from one look at a painted pattern.
+- **The card of a leg says into which land it leads**, and the little chart shows that land's sign.
+- **A computer stands still for two seconds when it first draws a new land** (measured on the owner's laptop: its graphics card finishes a shader only then). So the shaders are built beside the title, which holds nothing up, and
+  drawn for the first time while the picture stands still anyway: at a haven while one reads and chooses, or with the menu open, one at a time. Only whoever flies straight into a land in one go still meets it, 9 km before the border.
+- **White birds live along the cliffs and round the stacks**, about a hundred to a colony. They sail in the same wind that carries an aircraft, so from far away one sees where it rises; at night most of them sit; and they make
+  room for whoever comes too close.
+- **Dust has the colour of its land**: pale over sand, white over salt, red in the canyon, dark over lava. Where ash hangs in the air it comes down in flakes.
+- **Havens of the canyon hang on its walls** where a wide gorge runs straight: a table on a fan of long timbers, houses on beams and in hollows, lifts, water channels, and a rope bridge across the gorge that one flies over to land. Models:
+  Mesa Verde, Phugtal, Cuenca. The cold ones are dead-level galleries, the left ones have had a piece of the cliff come down through them. They took the place of the cave havens that stood on the plateau.
+- **Havens of the black land are iron works** dug into old flows: furnaces, chimneys one sees from afar, and casting beds that glow at night.
+- **The river of the canyon** is green with clouds of silt, brown over its bars, and mirrors the walls: gold where the sun reaches them. Where it runs over stones it breaks into white. The edge of a wall's shade is soft down there, as it is
+  so far below.
+- **One day in three of the daily run begins in another land**, from `LANDS_FROM` on (src/run/day.ts). Days before it stay as they were. When 1.1 goes live that date has to lie at least a day ahead, and after that the places may not change any more.
+- **A phone begins with the level it can keep**, not with the sharpest its first seconds allow: a sharper one than the second needs a picture in 4.6 ms at the start (the owner's phone chose the third, and was at the lowest with 60 % two minutes
+  later). And where late pictures are back soon after a step down that was meant to be rid of them, the step is taken back: a blurred picture that stutters as before is worse than a sharp one.
+
+## The sunken village (25 December 2026)
+
+- **Four bays, at fixed places** (`BAYS` in `src/world/bays.ts`), so that havens, stacks and the ways in to them can be tested once and for all: no haven has moved. One lies 1.6 km from where one comes to the coast on the straight way.
+- **The tide is a function of the hour**: low twice a day (17.1 to 21.2, and twelve hours earlier), high shortly after noon and midnight. Seven of the eight hours at which a flight can begin find it low, falling, or just about to turn.
+  From wet ankles to the chest it takes rather more than a minute by day, and the gulls go up well before that.
+- **Only the bays have a tide.** The bar keeps the open sea out, which stays as it is and still ends a flight.
+- **Close by the water is a sheet of its own, from some hundred metres on the ground itself lies as high as the water.** So a bay has the same shape from any distance, and there is one draw more, only near a bay.
+- **Where the shore is, is told for each place and not read off the net**, for the same reason as the walls.
+- **Water at one's chest** brings one back to the aircraft without what one held; nobody drowns. An aircraft that is left standing floats up and loses a little of its hull until somebody flies it away. Coming down in deep water is the end.
+- **Everything one hears of it is made while it plays** (surf, running water, gulls, the bell): no new files.
+- **The water of a bay is finished like a land**: built 24 km away or beside the title, drawn for the first time in a quiet moment, or 9 km before it is needed, and never in the same picture as a land.
+- **The village has fourteen gulls of its own**, though a colony lives near every bay: they sit in the lanes at low water, and when they go up the sea is on its way.
+- **The cracks in a bay's wall run along its bend.** The layers run on round every corner as they are, but the painted stone is laid out along x or z, and on a wall that bends for so long that left a strip of slanted cracks between two seams.
+- **White horses break one by one**, each somewhere in its square of the sea, for some seconds, and leave a net of bubbles behind. Out of a pattern they always stood in rows. The surf before cliffs and bars is a narrow crest with such a net behind it.
