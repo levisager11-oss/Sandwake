@@ -10,7 +10,7 @@ import { LIT_GLSL } from "../rocks/lit.glsl";
 import { RUST, STONE } from "../rocks/skins";
 import { TAU, type Kit } from "./kit";
 import type { Site } from "./site";
-import { CAST_GLSL, PLACE_GLSL } from "./solid";
+import { AHEAD_GLSL, CAST_GLSL, PLACE_GLSL } from "./solid";
 import { TURNS } from "./tower";
 
 const POINTS = 9000, CORNERS = 48000;
@@ -132,7 +132,7 @@ export class Soft {
 }
 
 
-const VERTEX = PLACE_GLSL + /* glsl */`
+const VERTEX = PLACE_GLSL + AHEAD_GLSL + /* glsl */`
 uniform vec3 uEye; uniform float uNight;
 in vec3 aAt; in vec4 aMore; in vec2 aKind;
 out vec3 vPos, vNormal; out vec4 vOn; flat out float vKind; out float vRim;
@@ -190,6 +190,7 @@ void main() {
       p += to * min(4.5, d * 0.3) + (x * aMore.x + y * aMore.y) * size; vPos = p; vRim = d; vOn = vec4(aMore.xy, flare, 0.0);
     }
   } else vPos = p;
+  if (vKind > 2.5) p += (uEye - p) / d * ahead(p, uEye);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef OVER
   vSeen = vec2(gl_Position.w, unveiled(p));

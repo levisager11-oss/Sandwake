@@ -88,15 +88,20 @@ void shape(out vec3 p, out vec3 n, vec3 eye) {
 `;
 
 /** Far away the net of the ground knows nothing of the shelf in a gorge any more, and its wall runs right through a village there. So all of the
- * village is drawn this much nearer to the eye, more and more between these distances (m). Once the shelf holds from afar this can be 0. */
+ * village is drawn this much nearer to the eye, its lamps and its smoke as well (soft.ts), more and more between these distances (m). Once the shelf holds
+ * from afar this can be 0. */
 const AHEAD = { by: 34, from: 750, to: 1150 } as const;
+export const AHEAD_GLSL = /* glsl */`
+uniform float uGorge; // 1: it hangs between the red walls of a gorge
+float ahead(vec3 p, vec3 eye) { return uGorge > 0.5 ? ${AHEAD.by.toFixed(1)} * smoothstep(${AHEAD.from.toFixed(1)}, ${AHEAD.to.toFixed(1)}, distance(p, eye)) : 0.0; }
+`;
 
-const VERTEX = PLACE_GLSL + MOVE + /* glsl */`
+const VERTEX = PLACE_GLSL + MOVE + AHEAD_GLSL + /* glsl */`
 out vec3 vPos, vNormal, vOwn;
 out vec4 vOn;
 out vec2 vBake; // how open it lies to the sky, lamplight
 flat out ivec2 vStuff; flat out float vDice, vThere;
-uniform float uSmall, uGorge; // how much of the small things is there; whether it hangs in a gorge
+uniform float uSmall; // how much of the small things is there
 void main() {
   vec3 p, n, eye = back(uEye - uAt.xyz);
   shape(p, n, eye);
@@ -109,8 +114,7 @@ void main() {
   vOwn = p; vNormal = turned(n);
   vPos = uAt.xyz + turned(p);
   bool deep = stuff == ${K.DEEP};
-  float hidden = uGorge > 0.0 ? ${AHEAD.by.toFixed(1)} * smoothstep(${AHEAD.from.toFixed(1)}, ${AHEAD.to.toFixed(1)}, distance(vPos, uEye)) : 0.0; // (see AHEAD)
-  gl_Position = projectionMatrix * viewMatrix * vec4(nearer(vPos, uEye, deep ? 0.4 : hidden), 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(nearer(vPos, uEye, deep ? 0.4 : ahead(vPos, uEye)), 1.0);
   if (deep) gl_Position.z = gl_Position.w * 0.99999; // behind everything else that is built
 }
 `;
@@ -309,7 +313,8 @@ vec3 made(vec3 V, float dist) {
       float tone = 0.60 + (T.a - 0.5) * 0.95 + (t.a - 0.5) * 0.5 + (vDice - 0.5) * 0.07;
       float bed = 0.5 + 0.5 * sin(vOwn.y * 0.55 + (T.a - 0.5) * 3.0);
       // Rock nobody has cut has its beds and ledges like the cliff, and the varnish that hangs down from them.
-      if (stuff == ${K.ROCK} && vStuff.y > 0) {
+      // (Only these two: a house of bare rock keeps the number of the paint it never got.)
+      if (stuff == ${K.ROCK} && (vStuff.y == ${K.RAW} || vStuff.y == ${K.RED})) {
         vec4 W = texture(uSkins, vec3(q / 82.0 + 0.21, ${WALL}.0)); float side = 1.0 - smoothstep(0.35, 0.75, own.y);
         tone += (W.a - 0.60) * 1.15 * side - 0.05; pits *= clamp(1.0 + min(W.b - 0.52, 0.0) * 1.8, 0.4, 1.0);
         N = normalize(N - (tx * (W.x - 0.498) + ty * (W.y - 0.498)) * ${(0.8 / RANGES.wall.steep).toFixed(2)} * side);
