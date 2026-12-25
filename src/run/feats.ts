@@ -1,0 +1,66 @@
+// What one can do out there that is worth remembering: some two dozen feats. Twelve of them bring a sail each, three an aircraft.
+import type { Craft } from "../flight/spec";
+import { SAILS, type SailId } from "../render/craft/sails";
+import type { CargoKind } from "./journey";
+import type { Run } from "./run";
+
+const ALL = ["school", "haven", "swift", "lammer", "shrike", "mended", "found", "fallen", "daily", "bold", "photo", ...SAILS.heron, ...SAILS.swift, ...SAILS.lammer, ...SAILS.shrike] as const;
+export type FeatId = (typeof ALL)[number];
+export const FEATS: readonly FeatId[] = ALL;
+/** The aircraft a feat brings a sail for, or nothing. */
+export const sailFor = (id: FeatId): Craft | null => (Object.keys(SAILS) as Craft[]).find((c) => SAILS[c].includes(id as SailId)) ?? null;
+
+/** Kept for good. */
+export interface Kept { done: FeatId[]; /** Havens reached in all. */ havens: number }
+/** Without a beat so far, and so deep in one dive (m); a landing softer than this (m/s), so many in a row; havens on one journey, and in all; near these on foot (m). */
+export const GLIDE = 5000, DIVE = 400, SOFT = 2.5, IN_A_ROW = 3, FLOCK = 5, STAMPS = 10, SHAKEN = 3, GIANT = 45, WRECK = 9, WALL = 5;
+
+/** Night, as the sky has it. */
+export const isNight = (hour: number): boolean => hour < 5.6 || hour > 18.7;
+
+/** What there is to see of a flight. */
+export interface Flown { vx: number; vy: number; vz: number; onSand: boolean; crashed: boolean }
+
+export interface Feats {
+  did(id: FeatId): void;
+  has(id: FeatId): boolean;
+  /** Every step while the player flies, or stands beside it. */
+  watch(run: Run, f: Flown, beat: number, dt: number): void;
+  /** A whole new journey; and so many raiders shaken off on it. */
+  begin(): void; shook(many: number): void;
+  /** Landed at the how many-th haven of the journey, how hard (m/s), at which hour, with what brought. */
+  landed(legs: number, hard: number, hour: number, brought: CargoKind | null): void;
+}
+
+export function createFeats(kept: Kept, on: (id: FeatId) => void): Feats {
+  let far = 0, deep = 0, row = 0, shaken = 0, last: Run | null = null, calm = 0;
+  const feats: Feats = {
+    has: (id) => kept.done.includes(id),
+    did(id) { if (!feats.has(id)) { kept.done.push(id); on(id); } },
+    watch(run, f, beat, dt) {
+      if (run !== last) { last = run; calm = run.calm; far = deep = 0; }
+      if (f.crashed) { far = deep = row = 0; return; }
+      far = f.onSand || beat > 0.05 ? 0 : far + Math.hypot(f.vx, f.vz) * dt;
+      if (far >= GLIDE) feats.did("lammer-dunes");
+      if (f.vy < -6) deep -= f.vy * dt;
+      // (It counts once one has pulled out of it.)
+      else if (f.vy > -2) { if (deep >= DIVE && !f.onSand) feats.did("shrike-hawk"); deep = 0; }
+      // The storm has gone over one and it is still.
+      if (run.calm > 0 && calm <= 0) feats.did("heron-storm");
+      calm = run.calm;
+      if (run.score.times >= 4.95) feats.did("bold");
+    },
+    begin() { row = shaken = 0; },
+    shook(many) { if ((shaken += many) >= SHAKEN) feats.did("shrike-thorn"); },
+    landed(legs, hard, hour, brought) {
+      kept.havens++; feats.did("haven");
+      row = hard <= SOFT ? row + 1 : 0;
+      if (row >= IN_A_ROW) feats.did("heron-feather");
+      if (isNight(hour)) feats.did("heron-moons");
+      if (legs >= FLOCK) feats.did("swift-flock");
+      if (kept.havens >= STAMPS) feats.did("lammer-havens");
+      if (brought === "urgent") feats.did("swift-courier");
+    },
+  };
+  return feats;
+}

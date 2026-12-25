@@ -1,0 +1,234 @@
+{
+  "title": "Sandwake",
+  "slug": "sandwake",
+  "description": "Fly a flapping-wing aircraft across a desert without end, with a sandstorm at your back. Beat, glide and dive low over the dunes, ride the edge of the storm, and bring your load to the next haven before it swallows you. Land in the open sand, climb out, mend torn sails, search the wrecks of lost couriers and the caves in the rock, or tie down and let the storm roll over you. Four aircraft, twelve painted sails to earn, a flying school, a daily run with three tries for everybody, and free flight with a map and a photo mode. When you crash in the daily run, the place, your aircraft and your Toki name are shown to other players until shortly after the day ends, then deleted.",
+  "description_de": "Flieg mit schlagenden Flügeln durch eine Wüste ohne Ende, einen Sandsturm im Rücken. Schlag, gleite und stürz dich tief über die Dünen, reite auf der Kante des Sturms und bring deine Ladung zum nächsten Hafen, bevor er dich verschluckt. Lande mitten im Sand, steig aus, flicke zerrissene Segel, durchsuche die Wracks verschollener Kuriere und die Höhlen im Fels, oder mach dich fest und lass den Sturm über dich ziehen. Vier Fluggeräte, zwölf bemalte Segel zum Verdienen, eine Flugschule, ein Tageslauf mit drei Versuchen für alle und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort, dein Fluggerät und deinen Toki-Namen bis kurz nach dem Ende des Tages, danach wird alles gelöscht.",
+  "controls": "Phone: left thumb steers; right thumb: hold to beat, pull down to fold and dive, let go to glide. Mouse: move to steer, hold left to beat, right to fold. Keyboard: arrow keys or WASD, Space beats, Shift folds, V changes the view, E climbs out and works with your hands. Gamepads work too.",
+  "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
+  "category": "adventure",
+  "engine": "Three.js",
+  "version": "1.0",
+  "update_title": "The desert is open",
+  "notes": [
+    "Sandwake is here: four aircraft, a desert without end, and a storm behind you"
+  ],
+  "score_order": "high",
+  "score_format": "points",
+  "folder": "dist",
+  "cover_image": "toki/cover.jpg",
+  "screenshots": [
+    "toki/shot1.jpg",
+    "toki/shot2.jpg",
+    "toki/shot3.jpg",
+    "toki/shot4.jpg",
+    "toki/shot5.jpg"
+  ],
+  "boards": [
+    {
+      "id": "",
+      "name": "Best journey",
+      "name_de": "Beste Reise"
+    },
+    {
+      "id": "today",
+      "name": "Daily run",
+      "name_de": "Tageslauf",
+      "score_order": "high",
+      "score_format": "points",
+      "day_list": true
+    },
+    {
+      "id": "havens",
+      "name": "Farthest: havens on one journey",
+      "name_de": "Am weitesten: Häfen auf einer Reise",
+      "score_order": "high",
+      "score_format": "points"
+    }
+  ],
+  "achievements": [
+    {
+      "id": "school",
+      "name": "Fledged",
+      "name_de": "Flügge",
+      "description": "Finish the flying school.",
+      "description_de": "Schliesse die Flugschule ab.",
+      "icon": "🪶"
+    },
+    {
+      "id": "haven",
+      "name": "Safe and Sound",
+      "name_de": "Heil angekommen",
+      "description": "Land at your first haven.",
+      "description_de": "Lande an deinem ersten Hafen.",
+      "icon": "⛺"
+    },
+    {
+      "id": "swift",
+      "name": "Quick Wings",
+      "name_de": "Schnelle Flügel",
+      "description": "Reach three havens on one journey: the Swift is yours.",
+      "description_de": "Erreiche drei Häfen auf einer Reise: Der Swift gehört dir.",
+      "icon": "🐦"
+    },
+    {
+      "id": "lammer",
+      "name": "Broad Shoulders",
+      "name_de": "Breite Schultern",
+      "description": "Deliver ten loads: the Lammer is yours.",
+      "description_de": "Liefere zehn Ladungen ab: Der Lammer gehört dir.",
+      "icon": "🦅"
+    },
+    {
+      "id": "shrike",
+      "name": "Hunted No More",
+      "name_de": "Nicht mehr gejagt",
+      "description": "Shake off three raiders: the Shrike is yours.",
+      "description_de": "Schüttle drei Räuber ab: Der Shrike gehört dir.",
+      "icon": "🗡️"
+    },
+    {
+      "id": "mended",
+      "name": "Good as New",
+      "name_de": "Wie neu",
+      "description": "Mend your aircraft out in the desert.",
+      "description_de": "Flicke dein Fluggerät draussen in der Wüste.",
+      "icon": "🧵"
+    },
+    {
+      "id": "found",
+      "name": "Lost and Found",
+      "name_de": "Verloren, gefunden",
+      "description": "Carry something from the desert back on board.",
+      "description_de": "Trag etwas aus der Wüste zu dir an Bord.",
+      "icon": "📦"
+    },
+    {
+      "id": "fallen",
+      "name": "In Memory",
+      "name_de": "Im Gedenken",
+      "description": "Stand beside another pilot's wreck in today's run.",
+      "description_de": "Steh im Tageslauf am Wrack eines anderen Piloten.",
+      "icon": "🪦"
+    },
+    {
+      "id": "daily",
+      "name": "Three Times Today",
+      "name_de": "Dreimal heute",
+      "description": "Use all three tries of a daily run.",
+      "description_de": "Nutze alle drei Versuche eines Tageslaufs.",
+      "icon": "📅"
+    },
+    {
+      "id": "bold",
+      "name": "On the Edge",
+      "name_de": "Auf Messers Schneide",
+      "description": "Fly so boldly that everything counts five times.",
+      "description_de": "Flieg so kühn, dass alles fünffach zählt.",
+      "icon": "🔥"
+    },
+    {
+      "id": "photo",
+      "name": "Postcard",
+      "name_de": "Ansichtskarte",
+      "description": "Take a picture of the desert.",
+      "description_de": "Mach ein Bild von der Wüste.",
+      "icon": "📷"
+    },
+    {
+      "id": "heron-storm",
+      "name": "Eye of the Storm",
+      "name_de": "Auge des Sturms",
+      "description": "Tie down and let a storm roll over you.",
+      "description_de": "Mach dich fest und lass einen Sturm über dich ziehen.",
+      "icon": "🌀"
+    },
+    {
+      "id": "heron-moons",
+      "name": "Two Moons",
+      "name_de": "Zwei Monde",
+      "description": "Land at a haven at night.",
+      "description_de": "Lande bei Nacht an einem Hafen.",
+      "icon": "🌙"
+    },
+    {
+      "id": "heron-feather",
+      "name": "Light as a Feather",
+      "name_de": "Federleicht",
+      "description": "Land softly three times in a row.",
+      "description_de": "Lande dreimal hintereinander sanft.",
+      "icon": "🪽"
+    },
+    {
+      "id": "swift-flock",
+      "name": "Evening Flock",
+      "name_de": "Abendschwarm",
+      "description": "Reach five havens on one journey.",
+      "description_de": "Erreiche fünf Häfen auf einer Reise.",
+      "icon": "🌇"
+    },
+    {
+      "id": "swift-moth",
+      "name": "Moth to the Lamp",
+      "name_de": "Motte im Licht",
+      "description": "Find the drawings in a cave.",
+      "description_de": "Finde die Zeichnungen in einer Höhle.",
+      "icon": "🦋"
+    },
+    {
+      "id": "swift-courier",
+      "name": "Courier's Stripes",
+      "name_de": "Botenstreifen",
+      "description": "Deliver an urgent load.",
+      "description_de": "Bring eine eilige Ladung ans Ziel.",
+      "icon": "✉️"
+    },
+    {
+      "id": "lammer-tide",
+      "name": "Dust Tide",
+      "name_de": "Staubflut",
+      "description": "Stand before the stranded giant.",
+      "description_de": "Steh vor dem gestrandeten Riesen.",
+      "icon": "🐋"
+    },
+    {
+      "id": "lammer-havens",
+      "name": "Haven Stamps",
+      "name_de": "Hafenstempel",
+      "description": "Reach ten havens in all.",
+      "description_de": "Erreiche insgesamt zehn Häfen.",
+      "icon": "🧿"
+    },
+    {
+      "id": "lammer-dunes",
+      "name": "Dune Crests",
+      "name_de": "Dünenkämme",
+      "description": "Glide five kilometres without a single beat.",
+      "description_de": "Gleite fünf Kilometer ohne einen Flügelschlag.",
+      "icon": "🏜️"
+    },
+    {
+      "id": "shrike-thorn",
+      "name": "Thorns",
+      "name_de": "Dornen",
+      "description": "Shake off three raiders on one journey.",
+      "description_de": "Schüttle auf einer Reise drei Räuber ab.",
+      "icon": "🌵"
+    },
+    {
+      "id": "shrike-ember",
+      "name": "Ember",
+      "name_de": "Glut",
+      "description": "Bring down a raider with a dart.",
+      "description_de": "Hol einen Räuber mit einem Pfeil vom Himmel.",
+      "icon": "🎯"
+    },
+    {
+      "id": "shrike-hawk",
+      "name": "Sparrowhawk",
+      "name_de": "Sperber",
+      "description": "Dive four hundred metres in one go.",
+      "description_de": "Stürz dich vierhundert Meter in einem Zug hinab.",
+      "icon": "⚡"
+    }
+  ]
+}

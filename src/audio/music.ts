@@ -1,0 +1,105 @@
+// Four pieces and much silence. One belongs to the open desert, one to the storm at one's back, one to the calm after it,
+// and one to the nights and the title.
+import type { Foot } from "./foot";
+import { bytes } from "./samples";
+
+/** What the music goes by. */
+export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean; /** Out on foot it is quiet. */ foot?: Foot | null; /** Except after the storm. */ golden?: boolean; /** The sun is down. */ night?: boolean }
+type Name = "calm" | "danger" | "golden" | "night";
+export type Piece = Name | null;
+
+/** Decides what should be heard. No sound in here, so that it can be tried out. */
+export function createConductor() {
+  let piece: Piece = null, close = 0, away = 0, quiet = 30, played = 0, landed = false, welcome = 0, golden = false, idle = 0, aloft = false;
+  return {
+    get piece() { return piece; },
+    /** `over`: the piece that was playing has come to its end. */
+    step(s: Scene, dt: number, over: boolean): Piece {
+      // (With the storm still there it comes back, after half a minute of silence.)
+      if (over) { if (piece === "danger") close = -30; piece = null; quiet = 75; idle = -45; }
+      // On the title the piece of the nights, a few breaths after it has come; it leaves when one sets out.
+      if (s.flying !== aloft) { aloft = s.flying; piece = null; quiet = 30; idle = 0; }
+      if (!s.flying) { if (piece === null && (idle += dt) > 3) piece = "night"; landed = false; golden = false; return piece; }
+      const open: Piece = s.night ? "night" : "calm";
+      if (s.golden && !golden) { quiet = 6; piece = null; }
+      golden = !!s.golden;
+      if (golden && piece === null && (quiet -= dt) <= 0) piece = "golden";
+      if (golden) { close = 0; landed = s.landed; return piece; }
+      if (s.foot) { close = 0; if (piece !== null) { piece = null; quiet = 25; } return piece; }
+      close = s.flying && !s.landed && (s.ahead < 520 || s.hunted) ? close + dt : 0;
+      away = !s.flying || s.landed || s.ahead > 900 && !s.hunted ? away + dt : 0;
+      played = piece ? played + dt : 0;
+      if (piece !== "danger" && close > 2) piece = "danger";
+      else if (piece === "danger" && (played > 14 && away > 5 || s.landed)) { piece = null; quiet = 40; }
+      // The calm piece: some time into a quiet flight, and as a welcome after every landing, a breath later.
+      if (s.landed && !landed) welcome = 1.6; else if (!s.landed) welcome = 0;
+      if (welcome > 0 && (welcome -= dt) <= 0 && piece === null) piece = open;
+      landed = s.landed;
+      if (piece === null) { if (s.flying) quiet -= dt; if (quiet <= 0) piece = open; }
+      return piece;
+    },
+  };
+}
+
+export interface Music { step(s: Scene, dt: number): void; hush(quiet: boolean): void }
+const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5 };
+/** The calm piece comes back a semitone lower and slower, then a little higher, so that it does not wear out. */
+const PITCH = [1, 0.944, 1.03];
+
+/**
+ * Unpacked at half the usual rate: nothing up there in these pieces, and half the memory. It takes the
+ * same way as all other sounds, because phones silence audio elements for many reasons.
+ */
+async function unpack(ctx: AudioContext, name: string): Promise<AudioBuffer> {
+  const b = await bytes(name);
+  try { return await new OfflineAudioContext(2, 1, 24000).decodeAudioData(b.slice(0)); } catch { return ctx.decodeAudioData(b); }
+}
+
+export function createMusic(ctx: AudioContext, out: AudioNode): Music {
+  const lead = createConductor(), pieces = new Map<Name, AudioBuffer | null>();
+  let now: Piece = null, playing: { source: AudioBufferSourceNode; gain: GainNode; rate: number } | null = null, over = false, hushed = false, heard = 0;
+  /** Unpacks a piece. Each takes some 20 MB, so only two stay: the storm's, which has to be there at once, and the one that was wanted last. */
+  async function fetchPiece(name: Name): Promise<void> {
+    if (pieces.has(name)) return;
+    for (const k of pieces.keys()) if (k !== "danger" && name !== "danger") pieces.delete(k);
+    pieces.set(name, null);
+    try { const b = await unpack(ctx, name); if (pieces.has(name)) pieces.set(name, b); } catch { /* silence is fine too */ }
+    if (now === name && !playing) begin(name);
+  }
+  void fetchPiece("danger");
+  function begin(name: Name): void {
+    const piece = pieces.get(name), t = ctx.currentTime;
+    if (!piece) return;
+    const source = ctx.createBufferSource(), gain = ctx.createGain(), rate = name === "calm" || name === "night" ? PITCH[heard++ % PITCH.length] : 1;
+    source.buffer = piece; source.playbackRate.value = hushed ? 0 : rate;
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(LEVEL[name], t + 3);
+    source.connect(gain).connect(out);
+    source.onended = () => { gain.disconnect(); playing = null; over = true; };
+    source.start();
+    playing = { source, gain, rate };
+  }
+  return {
+    step(s, dt) {
+      if (over) now = null;
+      const next = lead.step(s, dt, over);
+      over = false;
+      if (next === now) return;
+      const t = ctx.currentTime;
+      if (playing) {
+        const { source, gain } = playing;
+        source.onended = () => gain.disconnect();
+        gain.gain.cancelScheduledValues(t); gain.gain.setTargetAtTime(0, t, 1.4); source.stop(t + 7);
+        playing = null;
+      }
+      now = next;
+      if (!now) return;
+      if (pieces.get(now)) begin(now); else void fetchPiece(now);
+    },
+    // Held where it is, not started over.
+    hush(quiet) {
+      if (quiet === hushed) return;
+      hushed = quiet;
+      if (playing) playing.source.playbackRate.value = quiet ? 0 : playing.rate;
+    },
+  };
+}

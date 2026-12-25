@@ -1,0 +1,314 @@
+// All sound is made here while you fly, from noise and a few tones, so that every gust and every
+// wingbeat is exactly the one you see.
+import type { FindKind } from "../world/places";
+import type { Flight, Happening } from "../flight/flight";
+import type { RaidEvent } from "../run/raiders";
+import { createFootsteps, type Foot } from "./foot";
+import { createMusic, type Music } from "./music";
+import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
+
+/** What is around the aircraft, for the ear. Sides go from -1 (left) to 1 (right). */
+export interface Around {
+  /** Metres before the storm's wall, how deep inside it (0 to 1), and on which side it stands. */
+  ahead: number; inside: number; stormSide: number;
+  /** The sun is down. */
+  night?: boolean;
+  /** Metres to the landing table, and its side. */
+  table: number; tableSide: number;
+  /** What kind of haven lies there, if any: each sounds different. */
+  haven: "warm" | "cold" | "left" | null;
+  flying: boolean; landed: boolean;
+  /** One sits in the cabin: the air is outside, and every joint creaks close by. */
+  cabin: boolean;
+  /** The pilot is out on foot. */
+  foot: Foot | null;
+  /** The storm has rolled over one and moved on: it is still, and golden. */
+  golden: boolean;
+  /** Metres to the nearest rock, and its side. */
+  rock: number; rockSide: number;
+  /** A flash in the storm just now, 0 to 1. */
+  flash: number;
+  /** The nearest raider that is after one: how far (m), on which side, how hard its wings beat and where in a beat, how near a shot is. */
+  hunted: boolean; hunter: number; hunterSide: number; hunterPower: number; hunterPhase: number; hunterReady: number;
+}
+
+export interface Sound {
+  on: boolean;
+  /** How large the aircraft is, 1 is the Heron: small wings sound high and light, great ones deep and heavy. */
+  size: number;
+  /** Browsers only allow sound after a touch: call this from one. */
+  wake(): void;
+  happen(e: Happening): void;
+  /** `far`: metres to it, `side`: -1 left to 1 right. */
+  raid(e: RaidEvent, far: number, side: number): void;
+  /** Something is picked up (what), or set down (null). */
+  take(what: FindKind | null): void;
+  /** A rope tears. */
+  crack(): void;
+  /** The lamp is lit, or put out. */
+  lamp(on: boolean): void;
+  update(f: Flight, dt: number, around: Around): void;
+  /** The shutter of the photo mode: heard although the desert is quiet then. */
+  shutter(): void;
+  /** Quiet while the game is paused or hidden, or on the title. `tune`: but the music goes on. */
+  pause(quiet: boolean, tune?: boolean): void;
+}
+
+const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+interface Rig {
+  ctx: AudioContext; out: GainNode; hiss: AudioBuffer;
+  /** All air and sand goes through this: the shell of a cabin. */
+  shell: BiquadFilterNode;
+  air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
+  howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
+  wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
+  fuse: GainNode; fuseTone: BiquadFilterNode;
+  samples: Samples; music: Music;
+  /** The music's own way out: it is also heard where the desert is quiet. */
+  tune: GainNode;
+  /** All of it again as it comes back from the walls of a large dark room; only joined on while one is in one. */
+  hall: { send: GainNode; joined: boolean };
+}
+
+/** What the shell lets through (Hz): all there is, or what comes through wood, leather and glass. */
+const OPEN = 19000, SHUT = 950;
+
+function build(): Rig {
+  const ctx = new AudioContext({ latencyHint: "interactive" });
+  const out = ctx.createGain(); out.gain.value = 0;
+  const press = ctx.createDynamicsCompressor();
+  press.threshold.value = -16; press.ratio.value = 5; press.attack.value = 0.004; press.release.value = 0.22;
+  // Nothing below what a small speaker can move, and never louder than full.
+  const low = ctx.createBiquadFilter(); low.type = "highpass"; low.frequency.value = 42; low.Q.value = 0.6;
+  const brim = ctx.createDynamicsCompressor();
+  brim.threshold.value = -7; brim.knee.value = 0; brim.ratio.value = 20; brim.attack.value = 0.001; brim.release.value = 0.09;
+  const end = ctx.createGain(); end.gain.value = 0.72;
+  const tune = ctx.createGain(); tune.gain.value = 0; tune.connect(low);
+  out.connect(low).connect(press).connect(brim).connect(end).connect(ctx.destination);
+
+  // Six seconds of soft noise (more low than high), joined so that the loop cannot be heard.
+  const len = ctx.sampleRate * 6, join = Math.floor(ctx.sampleRate * 0.4), hiss = ctx.createBuffer(1, len, ctx.sampleRate), d = hiss.getChannelData(0);
+  const raw = new Float32Array(len + join);
+  let a = 0, b = 0, c = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const w = Math.random() * 2 - 1;
+    a = 0.997 * a + 0.029 * w; b = 0.985 * b + 0.032 * w; c = 0.95 * c + 0.048 * w;
+    raw[i] = (a + b + c + w * 0.05) * 1.6;
+  }
+  for (let i = 0; i < len; i++) { const k = i < join ? i / join : 1; d[i] = k < 1 ? raw[i] * Math.sqrt(k) + raw[len + i] * Math.sqrt(1 - k) : raw[i]; }
+
+  const shell = ctx.createBiquadFilter(); shell.type = "lowpass"; shell.frequency.value = OPEN; shell.Q.value = 0.4; shell.connect(out);
+  const layer = (type: BiquadFilterType, freq: number, q: number, rate = 1): [GainNode, BiquadFilterNode] => {
+    const s = ctx.createBufferSource(); s.buffer = hiss; s.loop = true; s.playbackRate.value = rate;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = ctx.createGain(); g.gain.value = 0;
+    s.connect(f).connect(g).connect(shell); s.start(0, Math.random() * 5);
+    return [g, f];
+  };
+  const [air, airTone] = layer("lowpass", 240, 0.4);
+  const [rush, rushTone] = layer("bandpass", 900, 0.55, 1.13);
+  const [howl, howlTone] = layer("bandpass", 420, 7, 0.91);
+  const [sand] = layer("highpass", 3600, 0.3, 1.31);
+  const [frame] = layer("bandpass", 74, 3.2, 0.6);
+  // The storm: a deep roar one feels before one sees it, and hissing grit once inside.
+  const [wall, wallTone] = layer("lowpass", 90, 0.9, 0.42);
+  const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
+  // A raider's lamp before it shoots: a fuse that burns.
+  const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
+  const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
+  for (let side = 0; side < 2; side++) {
+    const d = echo.getChannelData(side); let soft = 0;
+    // (Stone and iron give back the low tones longest: the noise gets duller as it dies.)
+    for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
+  }
+  room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
+}
+
+export function createSound(): Sound {
+  const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5;
+  const footsteps = createFootsteps();
+  const between = (a: number, b: number): number => a + Math.random() * (b - a);
+
+  /** A burst of filtered noise: from, over, to are the tones it passes through. */
+  const puff = (r: Rig, vol: number, from: number, over: number, to: number, len: number, q: number, delay = 0, side = 0): void => {
+    const t = r.ctx.currentTime + delay, s = r.ctx.createBufferSource(), f = r.ctx.createBiquadFilter(), g = r.ctx.createGain();
+    s.buffer = r.hiss; s.playbackRate.value = 0.9 + Math.random() * 0.25;
+    f.type = "bandpass"; f.Q.value = q;
+    f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(over, t + len * 0.38); f.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * 0.3); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    if (side) { const p = r.ctx.createStereoPanner(); p.pan.value = clamp(side, -1, 1); s.connect(f).connect(g).connect(p).connect(r.out); } else s.connect(f).connect(g).connect(r.out);
+    s.start(t, Math.random() * 4, len + 0.05);
+  };
+  const thump = (r: Rig, vol: number, from: number, to: number, len: number, delay = 0): void => {
+    const t = r.ctx.currentTime + delay, o = r.ctx.createOscillator(), g = r.ctx.createGain();
+    o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + len);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(r.out); o.start(t); o.stop(t + len + 0.02);
+  };
+  /** A knock on metal or wood: a few tones that do not belong together and die at once. */
+  const knock = (r: Rig, vol: number, base: number, len: number, delay = 0): void => {
+    const t = r.ctx.currentTime + delay;
+    for (const [m, v] of [[1, 1], [2.76, 0.5], [5.4, 0.22]] as const) {
+      const o = r.ctx.createOscillator(), g = r.ctx.createGain();
+      o.type = "triangle"; o.frequency.value = base * m * (0.98 + Math.random() * 0.04);
+      g.gain.setValueAtTime(vol * v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + len / Math.sqrt(m));
+      o.connect(g).connect(r.out); o.start(t); o.stop(t + len);
+    }
+  };
+
+  /** A horn over the sand: a rough fifth that swells, sinks a little and comes back from the rocks. */
+  const horn = (r: Rig, vol: number, side: number, near: number): void => {
+    // The recorded one if it is there, slower than it was blown: deeper, and from something larger.
+    if (r.samples.has("horn")) { r.samples.play("horn", vol * 4.4, 0.56 + 0.08 * near, clamp(side, -1, 1) * 0.7); return; }
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(); pan.pan.value = clamp(side, -1, 1) * 0.7;
+    // (Far away only its deep voice arrives.)
+    tone.type = "lowpass"; tone.frequency.value = 260 + 900 * near; tone.Q.value = 0.8; tone.connect(pan).connect(r.out);
+    for (const [delay, much] of [[0, 1], [0.62, 0.34], [1.35, 0.16]] as const) for (const [base, v] of [[73.4, 1], [73.9, 0.8], [110.4, 0.5], [146.2, 0.24]] as const) {
+      const t = r.ctx.currentTime + delay, o = r.ctx.createOscillator(), g = r.ctx.createGain();
+      o.type = "sawtooth"; o.frequency.setValueAtTime(base * 0.94, t); o.frequency.exponentialRampToValueAtTime(base, t + 0.45); o.frequency.setValueAtTime(base, t + 1.7); o.frequency.exponentialRampToValueAtTime(base * 0.89, t + 2.7);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * much * v, t + 0.55); g.gain.setValueAtTime(vol * much * v, t + 1.6); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.8);
+      o.connect(g).connect(tone); o.start(t); o.stop(t + 2.9);
+    }
+  };
+
+  const s: Sound = {
+    on: true, size: 1,
+    raid(e, far, side) {
+      const r = rig;
+      if (!r || !s.on || quiet || r.ctx.state !== "running") return;
+      const near = 1 / (1 + (far / 260) ** 1.3), late = Math.min(3, far / 340);
+      if (e.type === "horn") horn(r, 0.05 + 0.10 * near, side, near);
+      else if (e.type === "seen") { horn(r, 0.11 + 0.10 * near, side, 0.35 + 0.65 * near); }
+      else if (e.type === "fires") { puff(r, 1.5 * near + 0.1, 500, 3400, 900, 0.7, 0.7, late, side); thump(r, 0.7 * near, 150, 48, 0.25, late); }
+      else if (e.type === "passes") { r.samples.play("dart", 1.1, 1.05, side); puff(r, r.samples.has("dart") ? 0.6 : 1.5, 700, 3300, 380, 0.42, 1.8, 0, side); }
+      else if (e.type === "hits") { r.samples.play("crash", 0.62, 1.22); thump(r, 1, 170, 34, 0.5); puff(r, 1.1, 2600, 900, 160, 0.7, 0.5); for (let i = 0; i < 5; i++) knock(r, 0.15 - i * 0.02, 110 + Math.random() * 320, 0.3, 0.02 + i * 0.06); }
+      else if (e.type === "releases") { knock(r, 0.16, 420, 0.12); r.samples.play("dart", 0.9, 0.86); puff(r, r.samples.has("dart") ? 0.6 : 1.3, 700, 4200, 1000, 0.6, 0.7); thump(r, 0.6, 170, 60, 0.18); }
+      else if (e.type === "strikes") { thump(r, 0.95 * near + 0.12, 140, 30, 0.7, late); puff(r, 1.2 * near + 0.1, 1700, 600, 110, 1.1, 0.4, late, side); }
+      else if (e.type === "down") { r.samples.play("crash", 0.75 * near + 0.05, 0.84, side, late); thump(r, 0.9 * near, 90, 24, 1.1, late); }
+      else if (e.type === "ends") puff(r, 0.7 * near, 900, 500, 200, 0.3, 0.8, late, side);
+      // It sweeps past overhead: a great worn wing, chains, and the air it pushes before it.
+      else if (e.type === "sweeps") { r.samples.play("wing-3", 1.5 * e.hard, 0.6, side * 0.5); puff(r, 1.9 * e.hard, 110, 900, 130, 0.9, 0.6, 0, side); puff(r, 0.8 * e.hard, 1200, 2600, 700, 0.5, 0.8, 0.08, side); for (let i = 0; i < 5; i++) knock(r, 0.05 * e.hard, 700 + Math.random() * 900, 0.08, 0.05 + i * 0.07); }
+      else if (e.type === "leaves") horn(r, 0.04 + 0.05 * near, side, near * 0.6);
+    },
+    wake() {
+      try { rig ??= build(); if (rig.ctx.state !== "running") void rig.ctx.resume(); } catch { /* no sound on this device */ }
+    },
+    happen(e) {
+      const r = rig;
+      if (!r || !s.on || quiet || r.ctx.state !== "running") return;
+      if (e.type === "beat") {
+        const p = e.power;
+        // The arm loads up, the skin catches the air, and the whole frame takes the blow.
+        lastWing = (lastWing + 1 + Math.floor(Math.random() * 3)) % 4;
+        const real = r.samples.has("wing-1");
+        // Pitch, length and weight by size: a beat of the great one is one long, deep breath.
+        const high = s.size ** -0.55, long = s.size ** 0.8, weight = s.size ** 0.45;
+        r.samples.play(("wing-" + (lastWing + 1)) as SoundName, 1.15 * p * Math.min(1.2, weight), between(0.9, 1.06) * high);
+        knock(r, 0.028 * p * weight, (148 + Math.random() * 10) * high, 0.09 * long);
+        puff(r, (real ? 0.6 : 1.25) * p * Math.min(1.25, weight), 120 * high, 460 * high, 100 * high, 0.36 * long, 0.9);
+        thump(r, (real ? 0.34 : 0.55) * p * weight * weight, 96 * high, 46 * high, 0.24 * long, 0.025);
+        puff(r, 0.3 * p / weight, 700 * high, 1900 * high, 800 * high, 0.09 * long, 1.4, 0.2 * long);
+        puff(r, 0.26 * p, 160 * high, 260 * high, 140 * high, 0.24 * long, 1.1, 0.24 * long);
+      } else if (e.type === "seize") { knock(r, 0.2, 92, 0.5); knock(r, 0.13, 61, 0.7, 0.09); puff(r, 0.5, 420, 180, 70, 0.8, 2.2); }
+      else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
+      else if (e.type === "touch") {
+        const v = clamp(e.hard / 8, 0.1, 1);
+        if (onTable) r.samples.play(e.hard > 3 ? "land-1" : "land-2", 0.35 + 0.6 * v, between(0.94, 1.04));
+        thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
+      else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
+      else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
+      else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
+    },
+    take(what) { const r = rig; if (!r || !s.on || quiet) return; const heavy = what !== "part"; puff(r, heavy ? 0.34 : 0.2, 420, what ? 900 : 240, 200, 0.16, 0.9); thump(r, what ? 0.12 : heavy ? 0.4 : 0.2, what ? 190 : 120, 60, 0.12); },
+    lamp(on) { const r = rig; if (!r || !s.on || quiet) return; knock(r, 0.05, on ? 1250 : 980, 0.05); if (on) puff(r, 0.13, 1800, 900, 380, 0.34, 0.8, 0.09); else puff(r, 0.07, 700, 1500, 500, 0.2, 0.9, 0.04); },
+    crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
+    update(f, dt, around) {
+      const { ahead, inside } = around;
+      const r = rig;
+      if (!r || r.ctx.state !== "running") return;
+      const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
+      to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
+      // The wind sings higher round small wings and rumbles in great ones.
+      const tone = s.size ** -0.4, body = s.size ** 0.35;
+      footsteps.step(quiet || !s.on ? null : around.foot, r.samples, (...p) => puff(r, ...p), to, dt);
+      // On foot one hears the desert itself: wind that comes and goes at the ear.
+      gust += (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) - gust) * Math.min(1, dt);
+      const v = f.crashed ? 0 : around.foot ? 13 + 12 * gust + 3 * around.foot.pace : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
+      const deep = around.foot?.indoors ?? 0;
+      to(r.shell.frequency, around.cabin ? SHUT + 900 * k : OPEN * (1 - deep) ** 2 + 420 * deep, 0.09);
+      if (deep > 0.02 !== r.hall.joined) { r.hall.joined = !r.hall.joined; if (r.hall.joined) r.out.connect(r.hall.send); else r.out.disconnect(r.hall.send); }
+      if (r.hall.joined) to(r.hall.send.gain, 0.42 * deep, 0.2);
+      to(r.air.gain, (0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull) * body);
+      to(r.airTone.frequency, (260 + 420 * k + 300 * pull) * tone);
+      to(r.rush.gain, (0.055 * k + 0.17 * Math.min(3, k * k) * (0.6 + 0.4 * f.fold) + 0.06 * pull) / Math.sqrt(body));
+      to(r.rushTone.frequency, (420 + 760 * k) * tone);
+      to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
+      to(r.howlTone.frequency, (260 + 5.2 * v) * tone);
+      to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
+      const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
+      to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
+      if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }
+      if (gale) to(gale.gain.gain, 3.8 * inside, 0.2);
+      if (place) { to(place.gain.gain, 0.5 * smooth(210, 30, around.table), 0.3); to(place.pan.pan, around.tableSide * 0.7, 0.3); }
+      for (const kind of ["warm", "cold", "left"] as const) {
+        // One hears it on the last part of the approach, and all the more once the wings are still.
+        const much = around.haven === kind ? smooth(330, 60, around.table) * (around.landed ? 1 : 0.45) : 0;
+        if (much > 0.01) homes[kind] ??= r.samples.loop(`haven-${kind}`);
+        const home = homes[kind];
+        if (home) { to(home.gain.gain, 0.42 * much, 0.8); to(home.pan.pan, around.tableSide * 0.4, 0.5); }
+      }
+      // Rock that goes by close: the air between is squeezed, just when it is nearest.
+      passed -= dt;
+      if (around.rock > lastRock + 0.02 && lastRock < 26 && v > 26 && passed < 0 && around.table > 120) {
+        passed = 0.55;
+        const near = smooth(28, 5, lastRock) * smooth(24, 60, v), len = clamp(24 / v, 0.22, 0.6);
+        puff(r, 1.5 * near, 260, 1500, 340, len, 0.7, 0, around.rockSide * 0.9);
+        puff(r, 0.8 * near, 1500, 3600, 900, len * 0.7, 0.8, 0, around.rockSide * 0.9);
+      }
+      lastRock = around.rock;
+      onTable = around.table < 45;
+      // Whoever hunts one is heard before it is seen: great worn wings behind one's back.
+      const { hunted, hunter, hunterSide, hunterPower, hunterPhase, hunterReady } = around, close2 = hunted ? smooth(230, 25, hunter) : 0;
+      if (hunted && close2 > 0.02 && hunterPower > 0.25 && hunterPhase < lastPhase - 0.4) {
+        r.samples.play("wing-3", 1.1 * close2 * hunterPower, 0.72, hunterSide * 0.8);
+        puff(r, 0.8 * close2 * hunterPower, 90, 300, 80, 0.5, 0.9, 0, hunterSide * 0.8); knock(r, 0.05 * close2, 96, 0.14);
+      }
+      lastPhase = hunterPhase;
+      to(r.fuse.gain, hunted ? hunterReady * (0.10 + 0.75 / (1 + hunter / 130)) : 0, 0.05);
+      to(r.fuseTone.frequency, 1500 + 3300 * hunterReady, 0.05);
+      // Thunder follows the flash as late as it is far away.
+      thunder -= dt;
+      if (around.flash > 0.45 && thunder < 0 && ahead < 3000) {
+        thunder = 4;
+        r.samples.play(Math.random() < 0.5 ? "thunder-1" : "thunder-2", (0.16 + 0.4 * close) * (0.6 + 0.4 * around.flash), between(0.86, 1.05), around.stormSide * 0.6, clamp(ahead / 340, 0.1, 5));
+      }
+      r.music.step(around, dt);
+      to(r.wallTone.frequency, 62 + 70 * close + 150 * inside, 0.25);
+      to(r.grit.gain, inside * (0.3 + 0.12 * Math.sin(t * 3.1) + 0.1 * Math.sin(t * 7.7)), 0.1);
+      to(r.gritTone.frequency, 1500 + 900 * Math.sin(t * 0.9) * inside + 500, 0.15);
+      to(r.frame.gain, 0.4 * f.stalled + 0.12 * f.power);
+
+      // Wood, leather and cable under load: small dry cracks, denser the harder the pull.
+      const stress = clamp(0.75 * pull + 0.85 * smooth(0.6, 1, f.strain) + (f.seized ? 0.4 : 0) + 0.3 * smooth(95, 125, v), 0, 1.4);
+      if (groan) to(groan.gain.gain, 0.5 * stress * stress, 0.12);
+      creak -= dt * stress * (groan ? 8 : 17) * (around.cabin ? 2 : 1);
+      if (creak < 0 && stress > 0.05 && s.on && !quiet) {
+        creak = 0.35 + Math.random() * 1.4;
+        const crack = (170 + Math.random() * 420) * tone;
+        puff(r, 0.2 * stress, crack, crack * 1.25, crack * 0.8, 0.05 + Math.random() * 0.06, 14);
+        if (Math.random() < 0.35) knock(r, 0.018 * stress, crack * 0.7, 0.06);
+      }
+    },
+    shutter() { const r = rig; if (!r || !s.on) return; const loud = { ...r, out: r.tune }; knock(loud, 0.16, 1500, 0.03); puff(loud, 0.25, 3200, 2400, 1500, 0.05, 1.2); knock(loud, 0.12, 1050, 0.05, 0.085); puff(loud, 0.18, 2200, 1500, 900, 0.07, 1.2, 0.085); },
+    pause(q, tune = !q) {
+      quiet = q; rig?.music.hush(!tune || !s.on);
+      if (!rig) return;
+      rig.out.gain.setTargetAtTime(q || !s.on ? 0 : 0.85, rig.ctx.currentTime, 0.06); rig.tune.gain.setTargetAtTime(tune && s.on ? 0.85 : 0, rig.ctx.currentTime, 0.06);
+    },
+  };
+  return s;
+}

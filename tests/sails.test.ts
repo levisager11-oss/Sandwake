@@ -1,0 +1,134 @@
+// The sails, checked without a picture: a canvas that paints nothing but counts how much it would have had to.
+import { DataTexture } from "three";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { CRAFTS, type Craft } from "../src/flight/spec";
+import { newPose } from "../src/flight/wings";
+import { HERON_KIT } from "../src/render/craft/heron";
+import { LAMMER_KIT } from "../src/render/craft/lammer";
+import { makeCraft, type Craft as Craft3D, type Kit } from "../src/render/craft/model";
+import { RAIDER_KIT } from "../src/render/craft/raider";
+import { SAILS, hasSail, type SailId } from "../src/render/craft/sails";
+import { SHRIKE_KIT } from "../src/render/craft/shrike";
+import { createSkin } from "../src/render/craft/skin";
+import { SWIFT_KIT } from "../src/render/craft/swift";
+
+/** The most points in one step: a little less than two full sheets. That is some two milliseconds. */
+const STEP = 1.8e6;
+/** Points painted, read or written since somebody last looked, and the canvases that are still held. */
+const work = { points: 0, held: new Set<object>() };
+
+/** As much of a 2D canvas as painting needs. A form is as large as the box round it, as far as that lies in what may be painted. */
+function fakeCanvas(): object {
+  type Box = [number, number, number, number];
+  let m = [1, 0, 0, 1, 0, 0], clip: Box = [0, 0, 1e4, 1e4], xs: number[] = [], ys: number[] = [], long = 0;
+  const kept: [number[], Box][] = [], c = { width: 0, height: 0, getContext: () => g };
+  const at = (x: number, y: number): void => { const X = m[0] * x + m[2] * y + m[4], Y = m[1] * x + m[3] * y + m[5], n = xs.length; if (n) long += Math.hypot(X - xs[n - 1], Y - ys[n - 1]); xs.push(X); ys.push(Y); };
+  const box = (b: Box, wide = 0): number => Math.max(0, Math.min(b[2] + wide, clip[2], c.width) - Math.max(b[0] - wide, clip[0], 0)) * Math.max(0, Math.min(b[3] + wide, clip[3], c.height) - Math.max(b[1] - wide, clip[1], 0));
+  const round = (): Box => [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], begin = (): void => { xs = []; ys = []; long = 0; };
+  const rect = (x: number, y: number, w: number, h: number): void => { at(x, y); at(x + w, y); at(x + w, y + h); at(x, y + h); };
+  const stops = { addColorStop: (_: number, tone: string) => tones(tone) };
+  const tones = (t: unknown): void => { if (typeof t === "string" && !/^(#[0-9a-f]{3,6}|rgba?\([\d.,e-]+\))$/.test(t.replace(/\s/g, ""))) throw new Error("no colour: " + t); };
+  const g = {
+    canvas: c, lineWidth: 1, lineCap: "", lineJoin: "", globalAlpha: 1, globalCompositeOperation: "",
+    set fillStyle(t: unknown) { tones(t); }, set strokeStyle(t: unknown) { tones(t); },
+    save() { kept.push([[...m], [...clip]]); }, restore() { [m, clip] = kept.pop()!; },
+    beginPath: begin, moveTo(x: number, y: number) { const was = long; at(x, y); long = was; }, lineTo: at, quadraticCurveTo(_: number, __: number, x: number, y: number) { at(x, y); }, closePath() { /* */ }, setLineDash() { /* */ },
+    rect, ellipse(x: number, y: number, a: number, b: number) { rect(x - a, y - b, 2 * a, 2 * b); },
+    clip() { const b = round(); clip = [Math.max(clip[0], b[0]), Math.max(clip[1], b[1]), Math.min(clip[2], b[2]), Math.min(clip[3], b[3])]; },
+    fill() { if (![...xs, ...ys].every(Number.isFinite)) throw new Error("a point that is nowhere"); work.points += box(round()); },
+    stroke() { if (![...xs, ...ys].every(Number.isFinite)) throw new Error("a point that is nowhere"); const w = g.lineWidth * Math.hypot(m[0], m[1]); work.points += Math.min(box(round(), w / 2), long * w + w * w); },
+    fillRect(x: number, y: number, w: number, h: number) { begin(); rect(x, y, w, h); g.fill(); }, strokeRect(x: number, y: number, w: number, h: number) { begin(); rect(x, y, w, h); g.stroke(); },
+    setTransform(...a: number[]) { m = a; }, getTransform: () => ({ a: m[0], d: m[3] }),
+    translate(x: number, y: number) { m = [m[0], m[1], m[2], m[3], m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }, scale(x: number, y: number) { m = [m[0] * x, m[1] * x, m[2] * y, m[3] * y, m[4], m[5]]; },
+    createLinearGradient: () => stops, createRadialGradient: () => stops, drawImage() { work.points += box(clip); },
+    getImageData(_: number, __: number, w: number, h: number) { work.points += w * h; return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; }, putImageData(i: { width: number; height: number }) { work.points += i.width * i.height; },
+  };
+  work.held.add(c);
+  let wide = 0;
+  Object.defineProperty(c, "width", { get: () => wide, set(v: number) { wide = v; if (v) work.held.add(c); else work.held.delete(c); } });
+  return c;
+}
+beforeAll(() => { vi.stubGlobal("document", { createElement: fakeCanvas }); });
+afterAll(() => { vi.unstubAllGlobals(); });
+
+const KITS: Record<Craft, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT };
+const all = CRAFTS.flatMap((c) => SAILS[c].map((id) => [id, c] as const));
+
+describe("the sails", () => {
+  it("are three for each aircraft, each with a name of its own", () => {
+    for (const c of CRAFTS) { expect(SAILS[c]).toHaveLength(3); for (const id of SAILS[c]) expect(id.startsWith(c + "-")).toBe(true); }
+    expect(new Set(all.map(([id]) => id)).size).toBe(12);
+  });
+
+  it("are known by their aircraft and by no other", () => {
+    expect(hasSail("heron", "heron-storm")).toBe(true);
+    for (const wrong of ["swift-moth", "", null, undefined, "toString"]) expect(hasSail("heron", wrong)).toBe(false);
+  });
+
+  it.each([...all, ...CRAFTS.map((c) => [null, c] as const)])("%s is painted in small steps, on sheets as large as ever", (id, craft) => {
+    const kit = KITS[craft], { plan, geometry } = createSkin(kit.skin);
+    geometry.dispose();
+    for (const share of [1, 0.5]) {
+      const before = work.held.size, paint = kit.paintSoft(plan, share, 1, id);
+      let most = 0, steps = 0;
+      for (;;) {
+        work.points = 0;
+        const step = paint.next();
+        steps++;
+        most = Math.max(most, work.points);
+        if (!step.done) continue;
+        const { map, form } = step.value, size = 1024 * share;
+        for (const t of [map, form]) { expect([t.image.width, t.image.height]).toEqual([size, size]); expect(t.image.data!.length).toBe(size * size * 4); t.dispose(); }
+        break;
+      }
+      expect(most, "points in one step").toBeLessThan(STEP);
+      expect(work.held.size, "sheets still held").toBe(before);
+    }
+  });
+});
+
+describe("an aircraft that changes its sail", () => {
+  // Its hull is painted elsewhere and is none of a sail's business.
+  const bare = (kit: Kit): Kit => ({ ...kit, *paintHard() { return { map: new DataTexture(), form: new DataTexture() }; } });
+  const finish = <T>(steps: Generator<void, T>): [T, number] => { for (let n = 0; ; n++) { const step = steps.next(); if (step.done) return [step.value, n]; } };
+  const built = (kit: Kit, sail?: SailId): Craft3D => finish(makeCraft(kit, { fine: false, sail }))[0];
+
+  it("keeps its textures and their size, and shows the new sail with the last step", () => {
+    const craft = built(bare(SWIFT_KIT), "swift-moth"), before = [...craft.textures], [, , map, form] = before, old = map.image, [colour, relief] = [map.version, form.version], pose = newPose();
+    const steps = craft.sail("swift-flock");
+    for (let i = 0; i < 50; i++) steps.next();
+    // Half done: nothing can be seen of it.
+    expect(map.image).toBe(old); expect(map.version).toBe(colour);
+    expect(finish(steps)[1]).toBeGreaterThan(50);
+    expect(craft.textures).toEqual(before);
+    expect(map.image).not.toBe(old); expect(map.image.width).toBe(old.width);
+    expect(map.version).toBe(colour + 1);
+    // The relief follows on its own, so that no picture has to carry both.
+    expect(form.version).toBe(relief);
+    for (let i = 0; i < 4; i++) craft.update(pose, 40, i / 60, 1 / 60);
+    expect(form.version).toBe(relief + 1); expect(map.version).toBe(colour + 1);
+    craft.dispose();
+  });
+
+  it("holds on to nothing when somebody changes their mind", () => {
+    const craft = built(bare(SHRIKE_KIT)), before = work.held.size, { version } = craft.textures[2], steps = craft.sail("shrike-ember");
+    for (let i = 0; i < 30; i++) steps.next();
+    expect(work.held.size).toBeGreaterThan(before);
+    steps.return(undefined);
+    expect(work.held.size).toBe(before); expect(craft.textures[2].version).toBe(version);
+    craft.dispose();
+  });
+
+  it("goes back to the cloth it was built with", () => {
+    const craft = built(bare(HERON_KIT), "heron-moons");
+    expect(finish(craft.sail(null))[1]).toBeGreaterThan(20);
+    craft.dispose();
+  });
+
+  it("is never a raider: they share their paint", () => {
+    const kit = bare(RAIDER_KIT), one = built(kit), other = built(kit), { version } = one.textures[2];
+    expect(finish(one.sail("heron-storm"))[1]).toBe(0);
+    expect(one.textures[2]).toBe(other.textures[2]); expect(one.textures[2].version).toBe(version);
+    one.dispose(); other.dispose();
+  });
+});

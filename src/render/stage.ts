@@ -1,0 +1,460 @@
+// The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
+// as the device can do smoothly.
+import { clearAt, moveClouds } from "./clouds";
+import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
+import type { Stage, Veil } from "./api";
+import type { Mood } from "./lens";
+import { createDetail } from "./detail";
+import { all, drawOnce, overAll } from "./early";
+import { buildEach, type Built } from "./builder";
+import { createGround } from "./ground";
+import { createHeaven } from "./heaven";
+import { createLighting, type Lighting } from "./light";
+import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
+import { createOver } from "./over";
+import { createPost } from "./post";
+import { createSand } from "./sand";
+import { createScatter } from "./scatter";
+import { slimUniforms } from "./slim";
+import { createSmoke } from "./smoke";
+import { stormUniforms } from "./storm";
+import { torchUniforms } from "./torch";
+import { height } from "../world/dunes";
+import type { Rock } from "../world/rocks";
+
+export type Quality = 0 | 1 | 2 | 3;
+
+/** What the levels of quality mean: cells of ground along a side, samples for smooth edges, real
+ * pixels per CSS pixel and in all.
+ * (The net of the ground is as coarse as it can be without showing at the skyline of a dune: with four samples to a
+ * pixel nothing is as dear as triangles of a few pixels, and shape and shadow come from textures anyway. And more
+ * than two and a half pixels to a CSS pixel nobody sees in a moving picture on a phone.) */
+// (Not more than 120 cells: the sand is shaded with the data of the next finer ring, which reaches no farther.)
+const LEVELS = [
+  { side: 80, samples: 2, ratio: 1.5, pixels: 1.1e6 },
+  { side: 88, samples: 4, ratio: 2, pixels: 2.1e6 }, // (a window as large as a common screen)
+  { side: 104, samples: 4, ratio: 2.25, pixels: 2.9e6 },
+  { side: 120, samples: 4, ratio: 2.6, pixels: 5e6 },
+] as const;
+/** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm: nothing
+ * else takes as long. Of the 16.7 that 60 a second allow this leaves a computer most of what it needs. */
+const ROOM = 13;
+/** Pixels of the first pictures on a computer, of which nobody knows yet how fast it is. */
+const SMALL = 60000;
+/** The same for a phone. It holds its full speed for some ten seconds only, then it would become too hot and goes at half
+ * of it (measured on an iPhone 17). What it can keep up is what counts. */
+const LASTING = 7;
+
+export interface StageOptions {
+  /** Start with this level and keep to it. Without it the stage chooses, and steps down if it must. */
+  quality?: Quality;
+  /** Lets the resolution follow the device (on by default). */
+  pace?: boolean;
+  /** Hour of the day, 0 to 24. */
+  time?: number;
+  /** The graphics card took everything away (true), or it is back and drawing goes on (false). */
+  onLost?(lost: boolean): void;
+}
+
+/** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
+export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; glow: boolean; rays: boolean; /** Pictures from strip to strip of the clouds; 0: never. */ dome: number | undefined }
+
+/** Numbers for looking inside. Read only. */
+export interface StageNumbers {
+  quality: Quality;
+  /** Share of the full resolution now in use. */
+  scale: number;
+  width: number; height: number;
+  triangles: number;
+  /** Strips of ground worked out for the last picture. */
+  strips: number;
+  /** All rings of ground are ready. */
+  complete: boolean;
+  /** Processor time of the last `draw` (ms), and what a picture took on the graphics card at the start. */
+  work: number;
+  took: number;
+  /** What it took on each level that was tried then (0: not tried), looking at the storm. */
+  tried: [number, number, number, number];
+  /** Each shader and how long it took to build (only on computers), two small pictures (ms), and the graphics card's name. */
+  built: Built[]; guess: number[]; card: string; /** How often the graphics card has forgotten everything. */ lost: number;
+  /** The scene's light is held in half the memory (see slim.ts). */
+  slim: boolean;
+  /** How much had to be given up because this device drew nothing: 0 nothing, 1 what saves memory, 2 smooth edges too. */
+  plain: 0 | 1 | 2;
+  /** Every change of level and resolution so far: when, to what, how long a picture took and how many came late. */
+  story: string[];
+  /** The shadows of the dunes are being worked out for the next place of the sun. */
+  aiming: boolean;
+}
+
+export type LandscapeStage = Stage & {
+  readonly numbers: StageNumbers;
+  /** Sun, moon, sky and haze as shaders read them, for others that stand in the same light. */
+  readonly uniforms: Lighting["uniforms"];
+  /** Share of the sun's and of the sky's light that the storm leaves for the aircraft. The ground knows by itself. */
+  readonly dim: { sun: number; sky: number };
+  /** What floats thinly in the air, drawn over the finished picture (see over.ts). */
+  readonly over: Scene;
+  /** What hangs before the scene and is drawn after it (the storm). */
+  veil: Veil | null;
+  /** What the moment feels like, for the last touches on the picture. */
+  readonly mood: Mood;
+  /** Rocks of the moment (the landing tables of a flight). Set it whenever they change; the islands
+   * of the world the stage finds by itself. */
+  tables: readonly Rock[];
+  /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
+  lit(x: number, y: number, z: number): number;
+  setQuality(level: Quality): void;
+  /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
+  hold(level: Quality | null): void;
+  readonly probe: Probe;
+  /** For measuring: another net of sand, other samples, another share of the resolution, until the next change of level. */
+  force(side: number, samples: number, scale: number): void;
+  /** The parts of the landscape by name, for measuring. */
+  readonly parts: Record<string, Object3D>;
+  /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
+   * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
+  warm(report?: (share: number) => void): Promise<void>;
+  /** Largest difference between the drawn ground of a ring and `height` (m). Slow, for checking. */
+  check(ring: number): { worst: number; mean: number };
+};
+
+function cardOf(renderer: WebGLRenderer): string {
+  const gl = renderer.getContext(), more = gl.getExtension("WEBGL_debug_renderer_info");
+  return String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? "");
+}
+/** Whether the processor has to do the graphics card's work, by the name of what draws. */
+export const noCard = (card: string): boolean => /swiftshader|llvmpipe|softpipe|basic render|software/i.test(card);
+
+/** How many pixels a computer can draw in `most` ms, going by two small pictures; Infinity if it is enough for `all`. */
+export function affordable(a: { n: number; ms: number }, b: { n: number; ms: number }, all: number, most: number, least: number): number {
+  const each = b.n > a.n ? Math.max(0, (b.ms - a.ms) / (b.n - a.n)) : 0, always = b.ms - each * b.n;
+  if (always + each * all <= most) return Infinity;
+  return Math.min(all, Math.max(least, each > 0 ? (most - always) / each : least));
+}
+
+export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {}): LandscapeStage {
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: "high-performance" });
+  renderer.toneMapping = NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  renderer.info.autoReset = false;
+  const scene = new Scene(), camera = new PerspectiveCamera(70, 1, 0.4, 40000);
+  camera.position.set(0, 80, 0);
+  scene.add(camera);
+
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+  // A computer may be anything from a large graphics card to none at all: there it begins with the least, very small.
+  const careful = !touch && options.quality === undefined && options.pace !== false;
+  let cap = careful ? SMALL : Infinity; // the most pixels there may be
+  let level: Quality = options.quality ?? (touch ? 1 : careful ? 0 : 2), held = options.quality !== undefined, best: Quality = level;
+  /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
+   * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
+  const LEAST = touch ? 1.2 : 1;
+  const setLevel = (): void => {
+    sand.setSide(LEVELS[level].side);
+    for (const part of [sand, smoke, scatter, heaven]) (part as { setLevel?(l: number): void }).setLevel?.(level);
+  };
+  const lighting = createLighting(renderer, scene);
+  Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
+  const ground = createGround(renderer);
+  const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
+  const sand = createSand(ground, detail, lighting.uniforms);
+  const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
+  const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
+  const post = createPost(renderer), over = createOver();
+  scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
+  const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: undefined };
+  // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
+  // nothing is judged before that.
+  let touched = false;
+  const wake = (): void => { if (touched) return; touched = true; pacer.restart(2, pacer.at); };
+  for (const e of ["pointerdown", "keydown"]) addEventListener(e, wake, { once: true, capture: true });
+  setLevel();
+
+  const origin = { x: 0, z: 0 };
+  let casting = false, shaded: Object3D | null = null;
+  let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
+  const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
+  const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
+  let plain: 0 | 1 | 2 = 0;
+
+  /** Real pixels per CSS pixel at the full resolution of the level. */
+  const ratio = (): number => {
+    const l = LEVELS[level], r = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, l.ratio);
+    return Math.min(r, Math.sqrt(Math.min(l.pixels, cap) / Math.max(1, cssW * cssH)));
+  };
+  const pacer = createPacer(() => ratio() * pacer.scale > LEAST, (frame) => blamed(frame, numbers.took), touch);
+
+  function fit(): void {
+    const full = ratio(), now = Math.max(Math.min(full, LEAST), full * pacer.scale);
+    // A computer's window gets every pixel it has, whatever the picture is drawn with: else the browser would stretch it, and
+    // it does that worse than the last pass. (A weak one is spared that.)
+    const own = touch || cap < Infinity ? full : Math.max(full, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / Math.max(1, cssW * cssH))));
+    renderer.setPixelRatio(own);
+    renderer.setSize(cssW, cssH, false);
+    const w = Math.max(2, Math.round(cssW * now)), h = Math.max(2, Math.round(cssH * now));
+    post.resize(w, h, canvas.width, canvas.height, plain > 1 ? 0 : LEVELS[level].samples);
+    numbers.scale = now / full; numbers.width = w; numbers.height = h; numbers.quality = level;
+  }
+
+  const onLost = (e: Event): void => { e.preventDefault(); lost = true; numbers.lost++; options.onLost?.(true); };
+  const onBack = (): void => {
+    lost = false;
+    ground.lost(); detail.paint(); heaven.paint(); lighting.lost();
+    // (Lost while loading: nobody knows how fast it is, so it goes on with little, and the pacer sees to the rest.)
+    if (!judged) { judged = true; cap = SMALL * 8; fit(); }
+    pacer.restart(4);
+    options.onLost?.(false);
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+  canvas.addEventListener("webglcontextrestored", onBack);
+
+  const stage: LandscapeStage = {
+    over: over.scene, probe, parts: { sand: sand.mesh, sky: heaven.mesh, smoke: smoke.mesh, stones: scatter.group },
+    renderer, scene, camera, light: lighting.light, origin, numbers, uniforms: lighting.uniforms,
+    time: options.time ?? 6.5,
+    caster: null as Object3D | null, tables: [], dim: { sun: 1, sky: 1 }, veil: null as Veil | null, mood: { rush: 0, heat: 0, dust: 0, time: 0, cabin: 0, eyes: 1, near: 0 },
+    lit: (x, y, z) => lighting.reaches(x, y, z, ground.blockers),
+    begin(eyeX, eyeZ) {
+      // In whole steps that fit every ring, and only now and then.
+      if (Math.abs(eyeX - origin.x) > 1536 || Math.abs(eyeZ - origin.z) > 1536) {
+        origin.x = Math.round(eyeX / 1024) * 1024;
+        origin.z = Math.round(eyeZ / 1024) * 1024;
+      }
+    },
+    draw(t, dt) {
+      if (lost) return;
+      const began = performance.now(), real = (began - before) / 1000;
+      before = began;
+      if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
+        const how = state();
+        if (pacer.tick(real)) { fit(); told(how); }
+        // (A level the player has chosen stays, with all that it shows. Only its sharpness gives way, or it would stutter.)
+        if (!held && level > 0 && tooMuch(pacer)) {
+          const now = ratio() * pacer.scale;
+          level = (level - 1) as Quality;
+          setLevel();
+          pacer.restart(3, stepFor(now, ratio()));
+          fit(); told(how);
+        }
+      }
+      renderer.info.reset();
+      scene.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      const p = camera.position, x = p.x + origin.x, z = p.z + origin.z;
+      // After a crash the next flight begins at another hour, while the picture is covered: light and
+      // shadows must have changed over before it can be seen again. (New light read with the shadows of the
+      // old one shows saw teeth along the crests.)
+      const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
+      if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
+      lighting.update(stage.time, hurry > 0);
+      moveClouds(stage.time, origin);
+      heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1, probe.dome); // (by then the new light is there)
+      lastX = x; lastZ = z; lastHour = stage.time;
+      if (ground.blockers.follow(x, z, stage.tables, warming || jumped)) ground.renew();
+      if (jumped) ground.restart();
+      if (probe.ground) {
+        const aiming = ground.aim(lighting.angle, lighting.rise, lighting.climb, hurry > 0);
+        numbers.strips = ground.follow(x, z, aiming ? 2 : 3); numbers.aiming = aiming;
+      }
+      numbers.complete = ground.map.rings.every((r) => !r.empty);
+      const flying = stage.caster?.position, clear = flying ? clearAt(flying.x + origin.x, flying.y, flying.z + origin.z, lighting.light.dir) : 1;
+      lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun * clear);
+      scene.environmentIntensity = stage.dim.sky;
+      if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
+      sand.update(ground, camera, origin, height(x, z), t, stage.mood.near);
+      smoke.update(camera, origin, ground.finest <= 3);
+      scatter.update(camera, origin, stage.tables, warming || jumped);
+      renderer.shadowMap.autoUpdate = probe.shadow;
+      if (probe.scene) {
+        scene.visible = probe.things;
+        renderer.setRenderTarget(post.target);
+        renderer.render(scene, camera);
+        scene.visible = true;
+      }
+      // The soft shadow on the sand is made for every second picture, and moves along with the aircraft in the one between: that
+      // saves a phone that has slowed down two targets. (Not so the sharp one on the aircraft itself: there one sees it shimmer.)
+      if (probe.shadow && (warming || jumped || stage.caster !== shaded || (casting = !casting))) lighting.after();
+      shaded = stage.caster;
+      if (!probe.after) return;
+      const hung = stage.veil;
+      if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
+      post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
+      over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
+      if (hung?.active) hung.after?.(renderer, camera);
+      numbers.triangles = sand.triangles;
+      numbers.work = performance.now() - began;
+    },
+    resize(width, height) {
+      cssW = Math.max(1, width); cssH = Math.max(1, height);
+      camera.aspect = cssW / cssH;
+      camera.updateProjectionMatrix();
+      pacer.pause(1.5);
+      fit();
+    },
+    setQuality(next) {
+      level = next;
+      setLevel();
+      pacer.restart(3);
+      fit();
+    },
+    force(side, samples, scale) {
+      sand.setSide(side);
+      post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
+    },
+    hold(own) {
+      held = own !== null;
+      stage.setQuality(own ?? best);
+    },
+    async warm(report = () => {}) {
+      warming = true;
+      try { await prepare(report); } finally { warming = false; }
+    },
+    check(ring) {
+      const held = ground.map.rings[ring], got = ground.heights(ring), c = 2 ** ring / 2, n = Math.sqrt(got.length);
+      let worst = 0, sum = 0, count = 0;
+      for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
+        const wx = (held.x * 2 + (((i - held.x * 2) % n) + n) % n) * c, wz = (held.z * 2 + (((j - held.z * 2) % n) + n) % n) * c;
+        const d = Math.abs(got[j * n + i] - height(wx, wz));
+        worst = Math.max(worst, d); sum += d; count++;
+      }
+      return { worst, mean: sum / count };
+    },
+    dispose() {
+      canvas.removeEventListener("webglcontextlost", onLost);
+      canvas.removeEventListener("webglcontextrestored", onBack);
+      sand.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
+      renderer.dispose();
+    },
+  };
+  /** Builds all shaders that are not there yet: on a phone side by side, on a computer a few at a time. */
+  let building: Promise<unknown> = Promise.resolve(), onBuilt = (_left: number): void => {};
+  const buildAll = (): Promise<unknown> => building = building.then(async () => {
+    // What shines mirrors the sky: without it those shaders would be built now, and once more with the first picture.
+    lighting.update(stage.time);
+    const into = (target: WebGLRenderTarget | null) => (): void => { renderer.setRenderTarget(target); };
+    if (touch) {
+      into(post.target)();
+      const each: Promise<unknown>[] = [renderer.compileAsync(scene, camera), renderer.compileAsync(all(), camera)];
+      into(null)();
+      each.push(renderer.compileAsync(over.scene, camera));
+      await Promise.all(each);
+      return;
+    }
+    const atOnce = (navigator.hardwareConcurrency ?? 4) > 4 ? 2 : 1;
+    for (const [things, target] of [[scene, post.target], [all(), post.target], [over.scene, null]] as const) await buildEach(renderer, camera, things, into(target), atOnce, numbers.built, (left) => onBuilt(left));
+    into(null)();
+  }).catch(() => { /* they are built with the first picture then */ });
+
+  /** Whether the finished picture is one single colour, as it is when something in it does not work here. */
+  function blank(): boolean {
+    stage.draw(0, 0);
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, p = new Uint8Array(4);
+    renderer.setRenderTarget(null);
+    let least = 255, most = 0;
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+      gl.readPixels(Math.floor((i + 0.5) / 6 * w), Math.floor((j + 0.5) / 6 * h), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p);
+      for (let c = 0; c < 3; c++) { least = Math.min(least, p[c]); most = Math.max(most, p[c]); }
+    }
+    return most - least < 5;
+  }
+  async function prepare(report: (share: number) => void): Promise<void> {
+    // (Nobody knows how many are still to come: the line goes on a little with each.)
+    let share = 0;
+    onBuilt = () => report(share += (0.35 - share) * 0.05);
+    await buildAll();
+    report(0.35);
+    const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+    for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }
+    // Nobody could try this on every phone. If there is no picture, it is drawn in a plainer way.
+    while (plain < 2 && blank()) {
+      numbers.plain = plain = (plain + 1) as 1 | 2;
+      if (plain === 1) post.plain(); else fit();
+      numbers.slim = false;
+      await breathe();
+    }
+    // Now all that this moment does not show, into one point of the picture.
+    const { target } = post;
+    target.scissorTest = true; target.scissor.set(0, 0, 1, 1);
+    renderer.setRenderTarget(target); drawOnce(renderer, scene, camera);
+    target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height);
+    await breathe();
+    renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); renderer.setRenderTarget(null);
+    drawOnce(renderer, over.scene, camera); drawOnce(renderer, overAll(), camera);
+    renderer.setScissorTest(false);
+    post.early(camera);
+    await breathe();
+    if (options.quality !== undefined || options.pace === false) return;
+    // (Whoever draws nothing takes no time at all: that would pass for the fastest of all computers.)
+    if (lost) return;
+
+    // How long does a picture really take? Always looked at with the storm filling much of it, or the level
+    // would hang on which way a flight happens to begin.
+    const storm = lighting.uniforms.uStorm.value as Vector4, ahead = camera.quaternion.clone();
+    if (storm.w > 0) camera.quaternion.setFromEuler(new Euler(-0.06, Math.atan2(storm.x, storm.y) + 0.4, 0, "YXZ"));
+    // (It went out of the picture in the views before, and only comes back when it is moved.)
+    if (storm.w > 0 && stage.veil) stage.veil.active = true;
+    // Reading one pixel back waits for the graphics card.
+    const gl = renderer.getContext(), pixel = new Uint8Array(4);
+    const wait = (): void => { renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); };
+    const measure = (): number => numbers.tried[level] = timed();
+    const timed = (): number => {
+      stage.draw(0, 0); wait();
+      const start = performance.now();
+      stage.draw(0, 0); wait();
+      const one = performance.now() - start;
+      if (one > 40) return one;
+      const from = performance.now();
+      for (let i = 0; i < 4; i++) stage.draw(0, 0);
+      wait();
+      return (performance.now() - from) / 4;
+    };
+    // (A graphics card that has rested runs slowly at first, to save power: it is woken up before anything is judged.)
+    for (const from = performance.now(); performance.now() - from < 600;) { for (let i = 0; i < 3; i++) stage.draw(0, 0); wait(); await breathe(); }
+    // A phone that was at rest shows too much time even so. A little too sharp to begin with is put right in
+    // flight within seconds; too coarse is what one sees all the time. So it goes down late, and up only with room.
+    const most = touch ? 22 : ROOM, room = touch ? LASTING : ROOM * 0.7;
+    if (careful) {
+      // Two small pictures tell what a large one would take, without ever drawing one that is too much: on a weak
+      // computer a single one can hold up everything else for seconds.
+      const area = cssW * cssH, count = (): number => canvas.width * canvas.height, a = timed(), n = count();
+      cap = SMALL * 4; fit();
+      const b = timed(), m = count();
+      cap = Infinity;
+      cap = lost ? SMALL : affordable({ n, ms: a }, { n: m, ms: b }, area * ratio() ** 2, most, area / 4);
+      fit();
+      if (lost) return;
+      judged = true;
+      numbers.guess = [a, b].map((ms) => Math.round(ms * 10) / 10);
+      await breathe();
+    }
+    const first = measure();
+    report(0.8);
+    // A sharper level only where the one before leaves clear room for it.
+    let took = first;
+    const next = (to: Quality): number => { stage.setQuality(to); return measure(); };
+    if (first > most) while (took > most && level > 0) { took = next((level - 1) as Quality); await breathe(); }
+    else while (level < 3 && took < room && cap === Infinity && !lost) {
+      const up = (level + 1) as Quality, now = next(up);
+      await breathe();
+      if (now > (touch ? LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }
+      took = now;
+    }
+    numbers.took = took;
+    // Still too slow on the lowest level: begin with fewer pixels instead of finding out in flight.
+    let step = 0;
+    while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > most && ratio() * SCALES[step] > LEAST) step++;
+    best = level;
+    pacer.restart(1.5, step);
+    fit(); told("start");
+    camera.quaternion.copy(ahead);
+    stage.draw(0, 0); wait();
+  }
+
+  stage.resize(canvas.clientWidth || 300, canvas.clientHeight || 150);
+  // As soon as everybody has put their things into the scene: it goes on while the processor paints the rocks.
+  void Promise.resolve().then(buildAll);
+  return stage;
+}

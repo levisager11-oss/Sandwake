@@ -1,0 +1,203 @@
+# Decided without the owner
+
+What was decided in the night of 23 to 24 December while the owner slept. Everything here can be
+changed with a word.
+
+## Needs an answer
+
+- **A third piece of music** would cost about 1,500 ElevenLabs credits. One or two were allowed and two are
+  there, so it was not made. The calm piece returns at slightly different pitches instead.
+- **Vercel**: creating the project was refused (403). The private page in Claude stays the test link.
+
+## Only a real phone can tell
+
+- Whether music and sounds are heard on an iPhone, and how the mix feels. Only loudness and spectrum
+  were measured.
+- Heat over a long time, and loading time.
+- *Measured on 24 December on the owner's iPhone 17:* 60 pictures a second, none late, at the highest level and
+  full sharpness (2250x972), 8.8 ms of the 16.7 there are. "Measure this phone" on the tuning sheet shows it.
+  Before that it took 27 ms: telling the browser to forget old pictures, meant to save work, made it wipe
+  memory each time. Never use `invalidateFramebuffer`.
+- The test page runs in a closed frame that keeps nothing: records and hours are forgotten when it is
+  loaded again, and every visit begins at any of the eight hours.
+
+## Flights
+
+- **Eight hours, eight places**, chosen by hand, never one of the last three. One is by moonlight. The
+  flights begin across the light: into the sun every dune showed only its flat dark side.
+- **The first flight ever** begins at 15:12 and lands three minutes later at Varrak, a warm haven, when
+  the lamps are being lit. It carries letters, a light load: nobody should learn flying with a heavy one.
+- **The storm sets out when you take the stick**, not when you press Fly. It keeps an even pace during a
+  leg; from the third leg on it is about 3 % faster each time (34 m/s at first, at most 44).
+- **Simulated pilots** land in 39 of 40 first legs and reach 2 to 12 havens in a whole journey.
+
+## Flying and landing
+
+- **Landing, gently refined:** who comes in too high is let down faster; past the middle the Heron waits
+  over the place; its feet grip before the rim; who hangs beside the table is drawn in; one scrape along
+  rock counts once. A normal landing feels as before. The stall was examined and left alone.
+- **On the last metres** it raises its wings, spreads its tail and brakes with a few beats. This is only
+  to see and hear.
+- **Wing trails:** fine arcs from the wingtips, only in hard turns and when pulling out of a dive.
+
+## The journey (step 3)
+
+- **On for everybody.** 58 names, three tempers, eight kinds of cargo, eight small improvements, a map with
+  two or three ways, 8 to 14 km each. A quarter of the damage is repaired at every haven, the rest only if
+  one chooses the repair.
+- **The havens:** warm (caves with houses, dyed cloths, lamps, people who wave), cold (severe fronts, a
+  causeway, white lamps, one or two people who only turn their heads), half abandoned (ruins, one lamp,
+  one person or nobody). Neighbours never look alike. The streamers on a table tell its temper: red, grey,
+  or bleached and torn.
+- **While you read and choose** no storm can carry you off, but it comes on, and you hear it.
+- **Before take-off** the Heron steps round until it has free air before it.
+
+## Picture
+
+- **Rays and glare** come from the real sun and are covered by dunes, wings and storm. The brightest light
+  rolls off softly instead of burning a white hole into the sky.
+- **The blur at the edges** only begins above about 210 km/h and never touches the Heron. "Calm camera" on
+  the tuning sheet turns it off.
+- **Shade on the dunes** takes a little of the warm colour of the sand around it. It was grey.
+- **Lighter for the phone:** about a sixth less work for the graphics card and more than a third less memory
+  traffic, with a mean difference of the pictures under 0.4 of 255. If a device shows nothing at all, the
+  game notices and draws in a plainer way.
+
+## Sound
+
+- **ElevenLabs:** 16 short recordings and 2 pieces of music, about 2,080 credits. The live sound stays
+  underneath, so that it follows the flying.
+- **Music:** the quiet piece begins half a minute into a calm flight and after every landing, then there is
+  more than a minute of silence. The string piece comes when the storm is closer than about 500 m.
+- **Thunder** follows the flash as late as the storm is far away.
+
+## Checked by a second pair of eyes
+
+- Thirteen defects of the picture were found and fixed. The most visible: after a crash the new flight began
+  in the light of the old hour; everything leapt when the sun hands over to the moon; the low moon turned
+  the sand green; smoke and flames ended where the storm stood behind them.
+- Left as they are: an arch throws a filled shadow, the blown sand beside some tables has a crease, and
+  crest smoke is lost before the storm.
+- Twenty defects in the flow of the game were found and fixed. The worst: after waiting on the title the
+  storm could stand before you, the first goal could jump 16 km away, and music probably never played on
+  an iPhone.
+
+## 24 December, by day
+
+- **Made for what a phone can keep up.** An iPhone 17 goes at about half speed after some ten seconds of full work,
+  so a level is chosen by what lasts. What costs nothing visible was cut: tiny triangles of sand, rock and
+  aircraft, sharpness beyond 2.6 pixels to a point, page elements that were painted anew in every picture.
+- **The quality button:** left to the game, or low to ultra. A level chosen by hand stays, but its sharpness gives way
+  before it stutters.
+- **Clouds** and their shade on the dunes; regions of red and of nearly white sand; slides on the steep faces.
+- **The Swift and the Lammer** fly very differently, and simulated pilots finish journeys in both. The deeds: the
+  third haven of one journey, ten loads delivered. In test builds all are open.
+- **A button "Other aircraft"** after a crash leads back to the title. In mid-journey one cannot change.
+- **The Swift carries light things only.** A haven that lacks something heavy gets letters, seeds or cloth instead. For
+  the Lammer heavy cargo costs nothing and pays about half more.
+- **Havens** have pack animals, birds that fly up when one lands, drying cloth, smoke from kitchens, more to do.
+- **Phones lose time between targets, not in them.** An iPhone 17 that has slowed down needed 28 to 30 ms a picture with
+  one thin strip of cloud painted in each, and 18 to 20 with one in every eighth. The glow has three passes, not seven.
+- **Browsers on Windows copy a shader's function wherever it is called.** `sand` stood in the dune shader seventeen times:
+  165 seconds to build on a laptop, then the graphics card gave up. It is called in one place now, in a loop: 1.5 seconds
+  with Microsoft's compiler instead of 94 on the same machine. Large functions are called once.
+- **Computers begin small:** shaders two at a time, two small pictures, and from those the size and the level.
+- **Nothing grows out of the sand close ahead:** far sand is shaded with the data of the next finer ring, which was there
+  already, and small dunes and crescents end twice as far out. Same cost, no more shimmer.
+- **A computer's window always gets its own pixels.** Where the picture is drawn smaller, our last pass enlarges it with a
+  sharper filter; on computers it never has less than one pixel to a point.
+- **The aircraft's shadow on itself is drawn in every picture.** Every second one shimmered. The soft one on the sand may
+  skip one.
+- **Raiders** come from the third leg of a journey on, never on every one. Before each shot the lamp flares for a second:
+  that is when to break away. Downing one gives no points. In test builds the tuning sheet brings one on every flight.
+- **The raider looks larger from afar than it is** (1.3 times at 300 m, 2.9 times at 1500 m), or one would see a grey
+  speck where something should make one afraid. It still only ever grows as it comes nearer, and where it is and what
+  hits it stays true.
+- **To let go of a dart:** a button on the right for a thumb, F or Enter, the middle button of the mouse, X or RB on a
+  gamepad. It counts when the finger comes down, not when it is lifted.
+- **The horn and the dart that rushes past** are recorded (ElevenLabs, 8 takes, about 70 credits); everything else about
+  the raiders is made while one flies, and those two have live versions too, should a recording be missing.
+- **Pictures for checks must not jump in place or time:** leftovers of the jump (a sliver of wing trail, shade that is
+  half renewed) look like faults of the desert. What one sees in real flight was compared with the settled picture: the same.
+- **The raiders stay as they are:** "not a crazy threat", said the owner, and wants to leave it that way.
+- **In the cabin one sits between the wings**, not where one sees the pilot from outside. There one would never see a wing beat.
+  Each wing stands about half a metre farther out while one looks from within, or it would beat through the cabin.
+- **A cabin is one more draw with the shader the aircraft have.** Going in builds nothing, and a picture from within takes as long as
+  one from behind. Its panes are only dusty rims: a full pane over the whole picture would be dear on a phone.
+- **Inside there are no numbers on the picture**, only the mark over the haven and what concerns a raider. To change over: a
+  button at the upper right, V, or Y on a gamepad. It is remembered.
+- **No hands on the levers.** Hands that are not perfect are the first thing one notices; levers that move by themselves nobody minds.
+- **Four cabins, four ways to read the same things:** the Heron has round dials and a storm glass, the Swift a swift of black metal
+  whose wings are the scales and whose tail is a harp for the strain, the Lammer a ship's bridge with a column of red liquid and a
+  storm glass in rings, the Shrike red-lined dials behind a mask and a ring whose claws close round what is locked on to.
+- **The Shrike's ring stands where the nose points**, as the lock does. Gliding down, what flies level with one is above it.
+- **What rings and bowls hang in follows what one feels, not the horizon:** in a clean turn they lean with the ship, as real ones do.
+- **The smear of speed comes in softly with the distance.** It began at 45 m all at once, and in a banked turn seen from the cabin a line ran over the sand there.
+- **On foot (step 5), what the design left open or what changed while building:**
+  - *Climbing out:* the button at the lower edge, E, or down on a gamepad's cross (A already beats the wings). Climbing in is only
+    the button or E, never the ring: what one does with the ring should always be done to something one looks at.
+  - *Setting down anywhere:* pulling back, slow and low, the aircraft flares by itself and stands. Before, only half of all tries
+    on open sand stood, and the Lammer never did; nobody would have climbed out.
+  - *Spares:* one bundle to mend with is on board from every haven, more lies with the couriers. Without one a place cannot be
+    mended. (Planned was "tie up one place roughly without any"; one bundle that is always there says the same more plainly.)
+  - *Things:* one at a time, before one's eyes. A crate takes 40% of the pace and forbids running. Whoever needs both hands (a rope, a
+    seam) sets it down by itself. Climbing in stows what one holds. A crate brings 260 to 700 points at the next haven; a rare
+    part is built in at once and says what it does.
+  - *Ropes:* four. The storm rages 52 s over one who is tied down and thins out in 9 more. With four ropes and quick hands about 5%
+    of the hull is lost, with three a third, with two nearly all, with none the aircraft. Three or four tear each time, never two within
+    five seconds. A rock on the storm's side takes a quarter off the wind. Sitting in the aircraft counts as well, but then nobody
+    fastens what tears.
+  - *Afterwards* it is calm for 95 s, golden, with music. Then the next storm rises 2.7 km behind, 6% faster than the last.
+  - *Caught in the open* one has 20 s; within 9 m of a tied aircraft one is out of the worst.
+  - *Raiders:* whoever sets down while one hunts is searched for about 20 s. A folded aircraft on the sand is a rock among rocks: keeping
+    still one is never found, running about one is. One that had not seen the courier yet never comes.
+  - *Sound:* ten recordings (steps, needle, hammer, winch) from ElevenLabs, 64 credits. The music falls silent on foot and comes back
+    with the calm after the storm.
+  - *Two sands:* the shader that knows single grains, crisp ripples and one's own shadow is a second build of the same one and only used
+    while somebody stands on the sand. In flight the sand is to the pixel what it was, and costs the same.
+  - *The glow of the storm asks what stands before it.* A sunlit cloud glowed through a wing one stood beside; in flight it did so as
+    well, only nobody could see it.
+  - *Deep in the storm the sky behind the dust is dark.* It cannot be seen there, but every outline before it glittered.
+  - *Couriers* lie in a net of 2450 m, never within 400 m of rock or 1500 m of a haven; three legs in four pass one or two. After a storm
+    that has rolled over one, another one lies bare within 240 m.
+- **Places one can walk into (step 5, last part):**
+  - *Three kinds in one net:* a square of 2450 m holds a crashed courier, a cave (about one in five) or the stranded giant (about one in six,
+    never two within 3.9 km). All of them are always in the same spot, like the rocks.
+  - *Caves* are outcrops of their own, 25 to 40 m across: a dome with a hole in its roof, leaning slabs with a cleft, a long hollow with two
+    mouths. The great rocks stay as they are; cutting a mouth into them would have cost every picture of the flight.
+  - *The giant* is about 125 m long, broken in two, with four ways in. The rare part, when there is one, lies in the darkest room.
+  - *The lamp* lights itself when it gets dark and goes out in the light: nothing to press. One's eyes open to 3.4 times in the dark, slowly, and
+    close quickly outside, so the way out is a white hole for a moment.
+  - *Inside one is out of the storm*, on foot. The aircraft outside is not: it still wants its ropes.
+  - *Caves and the giant stop an aircraft* as rock does; through the gap of the giant one can fly.
+  - *Building them has to stay out of the way:* it goes in steps of about 0.6 ms, by the clock, and time one step overdraws is taken off the next
+    pictures. (The first caves took single steps of 10 to 20 ms. A measurement had missed that: its aircraft had set down after a kilometre.)
+- **Step 6, the way to 1.0:**
+  - *Each way on the title shows its own place:* choosing the school or the day travels there behind a veil of sand; everything is built when it falls.
+    Up and down on the keyboard go from way to way, as left and right go from aircraft to aircraft.
+  - *The school* lies round one haven, Yshel: a wide slalom between fifteen needles, a column of warm air, level sand. The teacher draws a thin
+    thread behind it, or one would lose it against the rock. It flies slower the farther one is behind, circles when one is far off, and comes to whoever is lost.
+    After a crash one is behind it again, nobody says a word about it. Every lesson was flown to its end by a pupil in the tests: 15 to 80 seconds.
+  - *In the lesson about warm air* it rises from farther round than elsewhere: a beginner's circles are wider than any column.
+  - *The first start* asks one question. After a crash before the first landing the school is offered once more, as a button beside "Other aircraft".
+  - *The daily run* begins at midnight UTC for everybody. The four aircraft take turns, also those one has not earned yet. A try counts after 30
+    seconds or at the first haven; after three one flies on without it counting. The record of one's journeys is left alone, raiders come by the day's seed.
+  - *Crash sites:* the server (`server/fallen`) is up since 2026-12-24, with the owner's yes. Only the released build talks to it; builds for testing invent
+    their wrecks, or every automatic test would leave one. At most a dozen lie along a leg, none closer than 300 m to another.
+  - *Free flight* stays one when the player first touches the stick (that begins a journey elsewhere), and its storm sets out from there.
+  - *Feats:* 23 of them, the same in the game and in Toki's list; twelve bring a sail, three an aircraft. Everything counts but the flying school, also
+    what one finds in a free flight. Five kilometres without a beat and a dive of 400 m, because the Heron glides ten kilometres from 1,000 m.
+  - *Sails* stand on the title as rounds of cloth under the plate, for those who have landed once; before that there is the line on how to fly. Those one has
+    not earned are dashed rings, and a touch says what they are for. Test builds have them all.
+  - *Music:* two more pieces from ElevenLabs, 1,612 credits: one in D major for the calm after a storm, one for the nights, which is also heard on the title. Measured
+    as the first two were: no pulse in them, equally loud. Unpacked each takes some 20 MB, so only two are kept: the storm's, and the one wanted last.
+  - *Toki:* `toki.json` holds the words, 23 feats and three lists, `npm run build` makes the released game (what Toki runs). The cover and the five pictures are the game
+    itself at its highest level, only the name is set on the cover. The workflow puts the game on Toki with every push to `main`, so nothing of it is on `main` before the owner's yes.
+  - *The map* of the free flight is drawn from the world itself: crests on the real brinks of the dunes, the real outlines of rocks. Havens show within 20 km, everything else
+    within 16 (what `places.ts` keeps in mind). While it is open nothing behind it is drawn or moved.
+  - *Photo mode:* the camera stays within 150 m of the aircraft and out of sand and rock. The picture is drawn once at up to 3.3 million pixels on phones and 8.3 on computers, under
+    the flash. It goes to the share sheet, or is saved, or is shown large where a frame forbids both. Gamepads can use neither.
+  - *Music has its own way out:* it is heard on the title, on the map and in photo mode, where the desert is quiet.
+  - *Before 1.0* somebody with fresh eyes went through all of step 6 and found 19 mistakes, and the owner one more (a storm on the horizon of a flight without one). Worth keeping in mind:
+    whoever asks to fly while another place is still loading is started once it is there (`underway`, `wish` in app.ts); a free flight always has the two nearest havens in it (`course.roam`),
+    which change only far beyond where one sees them; what one has taken on the day lies there again for the next try; feats are never earned in the school; the released game knows no tuning.

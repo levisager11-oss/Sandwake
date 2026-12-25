@@ -1,0 +1,32 @@
+// What the feats are called and what one does for them, in English and German: in the game, and in toki.json, for Toki.s list (tests/toki.test.ts watches over it).
+import type { FeatId } from "../run/feats";
+
+/** A name of at most 40 letters, a line of at most 120, and a sign for Toki's list. */
+export const FEAT_TEXTS: Record<FeatId, { icon: string; en: readonly [string, string]; de: readonly [string, string] }> = {
+  school: { icon: "🪶", en: ["Fledged", "Finish the flying school"], de: ["Flügge", "Schliesse die Flugschule ab"] },
+  haven: { icon: "⛺", en: ["Safe and Sound", "Land at your first haven"], de: ["Heil angekommen", "Lande an deinem ersten Hafen"] },
+  swift: { icon: "🐦", en: ["Quick Wings", "Reach three havens on one journey: the Swift is yours"], de: ["Schnelle Flügel", "Erreiche drei Häfen auf einer Reise: Der Swift gehört dir"] },
+  lammer: { icon: "🦅", en: ["Broad Shoulders", "Deliver ten loads: the Lammer is yours"], de: ["Breite Schultern", "Liefere zehn Ladungen ab: Der Lammer gehört dir"] },
+  shrike: { icon: "🗡️", en: ["Hunted No More", "Shake off three raiders: the Shrike is yours"], de: ["Nicht mehr gejagt", "Schüttle drei Räuber ab: Der Shrike gehört dir"] },
+  mended: { icon: "🧵", en: ["Good as New", "Mend your aircraft out in the desert"], de: ["Wie neu", "Flicke dein Fluggerät draussen in der Wüste"] },
+  found: { icon: "📦", en: ["Lost and Found", "Carry something from the desert back on board"], de: ["Verloren, gefunden", "Trag etwas aus der Wüste zu dir an Bord"] },
+  fallen: { icon: "🪦", en: ["In Memory", "Stand beside another pilot's wreck in today's run"], de: ["Im Gedenken", "Steh im Tageslauf am Wrack eines anderen Piloten"] },
+  daily: { icon: "📅", en: ["Three Times Today", "Use all three tries of a daily run"], de: ["Dreimal heute", "Nutze alle drei Versuche eines Tageslaufs"] },
+  bold: { icon: "🔥", en: ["On the Edge", "Fly so boldly that everything counts five times"], de: ["Auf Messers Schneide", "Flieg so kühn, dass alles fünffach zählt"] },
+  photo: { icon: "📷", en: ["Postcard", "Take a picture of the desert"], de: ["Ansichtskarte", "Mach ein Bild von der Wüste"] },
+  "heron-storm": { icon: "🌀", en: ["Eye of the Storm", "Tie down and let a storm roll over you"], de: ["Auge des Sturms", "Mach dich fest und lass einen Sturm über dich ziehen"] },
+  "heron-moons": { icon: "🌙", en: ["Two Moons", "Land at a haven at night"], de: ["Zwei Monde", "Lande bei Nacht an einem Hafen"] },
+  "heron-feather": { icon: "🪽", en: ["Light as a Feather", "Land softly three times in a row"], de: ["Federleicht", "Lande dreimal hintereinander sanft"] },
+  "swift-flock": { icon: "🌇", en: ["Evening Flock", "Reach five havens on one journey"], de: ["Abendschwarm", "Erreiche fünf Häfen auf einer Reise"] },
+  "swift-moth": { icon: "🦋", en: ["Moth to the Lamp", "Find the drawings in a cave"], de: ["Motte im Licht", "Finde die Zeichnungen in einer Höhle"] },
+  "swift-courier": { icon: "✉️", en: ["Courier's Stripes", "Deliver an urgent load"], de: ["Botenstreifen", "Bring eine eilige Ladung ans Ziel"] },
+  "lammer-tide": { icon: "🐋", en: ["Dust Tide", "Stand before the stranded giant"], de: ["Staubflut", "Steh vor dem gestrandeten Riesen"] },
+  "lammer-havens": { icon: "🧿", en: ["Haven Stamps", "Reach ten havens in all"], de: ["Hafenstempel", "Erreiche insgesamt zehn Häfen"] },
+  "lammer-dunes": { icon: "🏜️", en: ["Dune Crests", "Glide five kilometres without a single beat"], de: ["Dünenkämme", "Gleite fünf Kilometer ohne einen Flügelschlag"] },
+  "shrike-thorn": { icon: "🌵", en: ["Thorns", "Shake off three raiders on one journey"], de: ["Dornen", "Schüttle auf einer Reise drei Räuber ab"] },
+  "shrike-ember": { icon: "🎯", en: ["Ember", "Bring down a raider with a dart"], de: ["Glut", "Hol einen Räuber mit einem Pfeil vom Himmel"] },
+  "shrike-hawk": { icon: "⚡", en: ["Sparrowhawk", "Dive four hundred metres in one go"], de: ["Sperber", "Stürz dich vierhundert Meter in einem Zug hinab"] },
+};
+const german = (): boolean => document.documentElement.lang.startsWith("de");
+export const featName = (id: FeatId): string => FEAT_TEXTS[id][german() ? "de" : "en"][0];
+export const featLine = (id: FeatId): string => FEAT_TEXTS[id][german() ? "de" : "en"][1];
