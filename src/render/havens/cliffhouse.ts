@@ -7,7 +7,7 @@ import { sideOf, type Side } from "./hut";
 import { BARE, BOARD, clamp, DRESSED, GRANITE, INDIGO, type Kit, LINEN, MADDER, mix, OCHRE, PALE, RAW_BOARD, REDDISH, ROOM, ROSE, SAGE, TARRED, WOOD } from "./kit";
 import { cloth, lantern, perch, type P3 } from "./pieces";
 import { hang, pot } from "./greens";
-import { beam, boards, Frame } from "./timber";
+import { boards, Frame } from "./timber";
 
 export interface HomeLook { lit: number; dyes: readonly number[]; left: boolean; lie: Lie; far: number; /** Somebody lives there: cloths, plants. */ lived: boolean; smoke: boolean; /** One of the many that stand farther back: nobody will miss what is left out on it. */ plain: boolean }
 export interface Door { x: number; y: number; z: number; ox: number; oz: number }

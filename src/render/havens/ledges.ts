@@ -1,11 +1,10 @@
 // What holds a village on the wall of a gorge: beams let into the rock, decks of boards on them, terraces of loose stone on the shelf,
 // the stands from which the long bridge hangs and that bridge itself, channels in which water runs along the cliff, and lifts.
 import { spanAt, type Boulder, type Channel, type Deck, type Drop, type Hanging, type Lift, type Pier, type Strut } from "../../world/hanging";
-import { outX, outZ } from "../../world/stilts";
 import { BOARD, GRANITE, IRON, type Kit, LINEN, mix, PALE, PAVED, PAVED_RED, RAW_BOARD, RED, REDDISH, ROCK, SACK, SAND, TARRED, WOOD } from "./kit";
 import { block } from "./masonry";
 import { flags, heap, type P3 } from "./pieces";
-import { beam, boards, floor, Frame, railing } from "./timber";
+import { boards, floor, Frame, railing } from "./timber";
 
 /** A timber that holds something up: thick ones are bound together out of several, with bands of iron. */
 export function strut(k: Kit, s: Strut, strict: boolean): void {
@@ -129,8 +128,8 @@ export function drop(k: Kit, d: Drop, basin: boolean): void {
 /** A platform that runs on two rails of timber up the leaning cliff, and beside it a net full of stones that goes down while it goes up. `face`: where the wall is at a height. `dead`: nobody has wound it for years; it hangs where it was, and the net has torn. */
 export function lift(k: Kit, l: Lift, face: (y: number) => number, dead: boolean): void {
   const z0 = face(l.foot) + 2.0, z1 = face(l.beam) + 2.0, up = l.beam - l.foot, at = (x: number, y: number, out: number): P3 => [l.x + x, y, mix(z0, z1, (y - l.foot) / up) + out], W = 1.3, phase = k.roll(), way = up - 4.2;
-  for (const x of [-W * 0.8, W * 0.8, l.aside]) { const n = Math.max(2, Math.round(up / 9)); k.use(WOOD, 0); k.pole(Array.from({ length: n + 1 }, (_, i) => at(x, mix(l.foot - 0.6, l.beam, i / n), -0.75)), 0.13, 4); }
-  for (let y = l.foot + 1; y < l.beam; y += 6.4) { const p = at(0, y, -0.9); k.use(WOOD, 0); k.pole([[p[0] - W * 1.2, y, p[2]], [l.x + l.aside + Math.sign(l.aside) * 0.5, y, p[2]]], 0.09, 4); for (const x of [-W * 0.8, W * 0.8]) { k.use(WOOD, 0); k.pole([at(x, y, -0.9), [l.x + x, y - 0.3, face(y) - 0.4]], 0.07, 3); } }
+  for (const x of [-W * 0.8, W * 0.8, l.aside]) { const n = Math.max(2, Math.round(up / 9)); k.use(WOOD, 0); k.pole(Array.from({ length: n + 1 }, (_, i) => at(x, mix(l.foot - 0.6, l.beam, i / n), -0.75)), 0.17, 4); }
+  for (let y = l.foot + 1; y < l.beam; y += 6.4) { const p = at(0, y, -0.9); k.use(WOOD, 0); k.pole([[p[0] - W * 1.2, y, p[2]], [l.x + l.aside + Math.sign(l.aside) * 0.5, y, p[2]]], 0.13, 4); for (const x of [-W * 0.8, W * 0.8]) { k.use(WOOD, 0); k.pole([at(x, y, -0.9), [l.x + x, y - 0.3, face(y) - 0.4]], 0.07, 3); } }
   // The stand over it, with the drum the ropes run over.
   const h = l.beam + 1.4, t = at(0, l.beam, 0); for (const x of [-W * 1.15, W * 1.15]) { k.use(WOOD, 0); k.pole([[l.x + x, h, t[2] - 4.2], [l.x + x, h + 0.1, t[2] + 1.0]], [0.16, 0.13], 5, 0, true); k.use(WOOD, 0); k.pole([[l.x + x, h - 3, face(h - 3) - 0.3], [l.x + x, h, t[2] + 0.3]], 0.10, 4); }
   k.use(WOOD, 0); k.pole([[l.x - W * 1.3, h + 0.35, t[2]], [l.x + Math.max(W * 1.3, l.aside + 0.4), h + 0.35, t[2]]], 0.24, 8, 0, true);

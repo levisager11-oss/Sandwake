@@ -181,6 +181,7 @@ vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float l
     wood = mix(wood, kind == ${K.TABLE_STONE} ? vec3(0.86, 0.845, 0.80) : vec3(0.72, 0.70, 0.66), max(max(ring, rim), stroke) * smoothstep(-0.52, 0.10, wear + 0.12) * 0.88);
     wood = mix(wood, vec3(0.055, 0.050, 0.048), heart * smoothstep(-0.5, 0.1, wear + 0.15) * 0.85);
   }
+  if (red) seam *= 0.5; // (laid close, and the same dust lies in all of it)
   N = normalize(N + across * (f - 0.5) * 0.20 * near); open *= 1.0 - 0.45 * seam;
   return wood * mix(0.55, 1.0, clamp(g.b * 1.35, 0.0, 1.0)) * (1.0 - 0.72 * seam);
 }

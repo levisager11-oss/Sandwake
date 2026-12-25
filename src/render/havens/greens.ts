@@ -1,6 +1,6 @@
 // What grows in a haven where there is water: bushes, vines that hang down from a rail or an edge, rows of vegetables, small
 // trees that bear fruit. A few crossing pieces each; the leaves on them are cut out by the shader (see LEAF in solid.ts).
-import { type Kit, LEAF, mix, SACK, TAU, WOOD } from "./kit";
+import { type Kit, LEAF, mix, TAU, WOOD } from "./kit";
 import type { P3 } from "./pieces";
 
 /** Colours of leaves: grey like an olive's, green, dry, and with flowers in them. */
@@ -46,8 +46,7 @@ export function tree(k: Kit, x: number, y: number, z: number, high: number, dye:
 /** A bed of rows, between four corners given by its middle, half its size and its turn. */
 export function bed(k: Kit, at: (a: number, b: number) => P3, hx: number, hz: number, kind: number): void {
   const rows = Math.max(1, Math.round(hz * 2 / (kind === 1 ? 1.0 : 0.75))), high = [0.42, 1.05, 0.7][kind % 3], dye = k.pick([GREEN, GREEN, GREY, DRY]);
-  for (let r = 0; r < rows; r++) { const b = ((r + 0.5) / rows - 0.5) * 2 * hz; if (k.shake() < 0.1) continue; const p = at(-hx, b), q = at(hx, b), n = Math.max(1, Math.round(hx * 2 / 3.2)); for (let i = 0; i < n; i++) { const m = (t: number, u: number): P3 => [mix(p[0], q[0], t), mix(p[1], q[1], t) + u, mix(p[2], q[2], t)], h = high * (0.75 + 0.5 * k.shake()); k.use(LEAF, dye); piece(k, m(i / n, -0.04), m((i + 1) / n, -0.04), m((i + 1) / n, h), m(i / n, h), 1, 0.6, 0.04 * h, 0.9, 1); } }
+  // (Each row leans to both sides, so that one sees it from above as well.)
+  for (let r = 0; r < rows; r++) { const b = ((r + 0.5) / rows - 0.5) * 2 * hz; if (k.shake() < 0.1) continue; const p = at(-hx, b), q = at(hx, b), n = Math.max(1, Math.round(hx * 2 / 4.5)); for (let i = 0; i < n; i++) { const h = high * (0.75 + 0.5 * k.shake()); for (const e of [-0.32, 0.32]) { const g = at(0, b + e), o = at(0, b), m = (t: number, u: number): P3 => { const s = u > 0 ? 1 : 0; return [mix(p[0], q[0], t) + (g[0] - o[0]) * s, mix(p[1], q[1], t) + u, mix(p[2], q[2], t) + (g[2] - o[2]) * s]; }; k.use(LEAF, dye); piece(k, m(i / n, -0.04), m((i + 1) / n, -0.04), m((i + 1) / n, h), m(i / n, h), 1.1, 0.75, 0.04 * h, 0.9, 1); } } }
   if (kind === 1) for (let r = 0; r < rows; r += 2) { const b = ((r + 0.5) / rows - 0.5) * 2 * hz; for (const e of [-0.9, 0, 0.9]) { const p = at(e * hx, b); k.use(WOOD, 0); k.pole([[p[0], p[1], p[2]], [p[0], p[1] + 1.5, p[2]]], 0.03, 3); } }
 }
-/** Bales and sacks of what has been cut. */
-export function sheaf(k: Kit, x: number, y: number, z: number): void { k.use(SACK, 2); k.turned(x, y, z, [[0.30, 0], [0.22, 0.35], [0.36, 0.8], [0.05, 0.95]], 6, 0.9); }
