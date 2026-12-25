@@ -292,3 +292,5 @@ changed with a word.
 - **The village has fourteen gulls of its own**, though a colony lives near every bay: they sit in the lanes at low water, and when they go up the sea is on its way.
 - **The cracks in a bay's wall run along its bend.** The layers run on round every corner as they are, but the painted stone is laid out along x or z, and on a wall that bends for so long that left a strip of slanted cracks between two seams.
 - **White horses break one by one**, each somewhere in its square of the sea, for some seconds, and leave a net of bubbles behind. Out of a pattern they always stood in rows. The surf before cliffs and bars is a narrow crest with such a net behind it.
+- **Bridges of rock, windows and pillars** stand in the gorges, one about every three kilometres, never two of a kind in a row, each worked out for its own spot from the same sums that stop the aircraft (`src/world/bridge*.ts`). Every aircraft
+  gets through every one of them. Models: Rainbow Bridge, Sipapu, Owachomo, Spider Rock, the Totem Pole. One cannot land on them.
