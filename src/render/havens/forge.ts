@@ -124,7 +124,9 @@ function ranks(k: Kit, s: Site, w: Works): void {
 
 /** One lamp, or did somebody only forget it? And what the birds have left of the rest. */
 function lonely(k: Kit, s: Site, w: Works, doors: readonly Door[]): void {
-  const over = (d: Door): number => Math.max(...w.flows.filter((f) => f.young).map((f) => flowAt(f, d.x, d.z, w.lie))), list = doors.filter((d) => over(d) < d.y && Math.abs(stood(w, d.x, d.z) - d.y - 0.15) < 0.3).sort((p, q) => q.z - p.z), at = list[0] ?? { x: w.bridge.a[0] + 3, y: w.level, z: w.bridge.a[2] - 4, ox: 0, oz: 1 };
+  // (At the edge, beside the bridge that leads nowhere any more, where one sees it from the table; or before a door that is still free.)
+  const front = w.banks.find((q) => q.arches.length > 0)!, top = w.banks.find((q) => Math.abs(q.top - w.bridge.a[1]) < 0.3 && q.rail) ?? front, over = (x: number, z: number): number => Math.max(...w.flows.filter((f) => f.young).map((f) => flowAt(f, x, z, w.lie))), free = (d: Door): boolean => over(d.x, d.z) < d.y && Math.abs(stood(w, d.x, d.z) - d.y) < 0.35;
+  const edge = [3.4, -3.4, 5.5, -5.5, 8].map((e): Door => ({ x: w.bridge.a[0] + e, y: top.top, z: top.z + top.hz - 1.6, ox: 0, oz: 1 })).filter((d) => free(d) && clear(w, d.x, d.z, 0.8, d.y) && w.tongues.every((t) => t.path.every((q, i) => Math.hypot(q[0] - d.x, q[2] - d.z) > t.r[i] + 1.4))), at = [...edge, ...doors.filter(free).sort((p, q) => q.z - p.z)][0] ?? edge[0] ?? { x: w.bridge.a[0], y: w.level, z: w.bridge.a[2] - 2, ox: 0, oz: 1 };
   const sx = at.oz, sz = -at.ox, x = at.x + sx * 1.2, z = at.z + sz * 1.2, y = stood(w, x, z);
   k.use(IRON, 0); k.pole([[x, y - 0.1, z], [x + 0.05, y + 2.7, z], [x + at.ox * 0.5, y + 2.8, z + at.oz * 0.5]], 0.05, 5); lantern(k, x + at.ox * 0.5, y + 2.45, z + at.oz * 0.5, 1.9, 12, 1.7);
   if (k.chance(0.68)) { person(k, at.x - sx * 0.2, y + 0.02, at.z - sz * 0.2, k.chance(0.5) ? SITS : STANDS, Math.atan2(at.ox, at.oz)); Object.assign(k.people[k.people.length - 1], { does: KEEPS, bears: BEARS_LAMP, size: 1 }); } else jar(k, at.x, y + 0.02, at.z, 1);

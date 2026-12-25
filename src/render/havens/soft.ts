@@ -70,6 +70,7 @@ export class Soft {
       if ((i & 7) === 7) yield;
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      if (s.forge && i === 0 && j % 4 === 3) yield;
       const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
       // Not inside the rock, nor under what has been built.
       if (z < s.wall(x, s.sand(x, z) + 2) - 3 || k.built.some((b) => b(x, s.sand(x, z), z))) continue;

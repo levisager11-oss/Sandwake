@@ -73,11 +73,15 @@ export function* bank(k: Kit, b: Bank, w: Works, o: BankLook): Generator<void> {
   for (let n = 0; n < 4; n++) {
     const front = n === 0, half = n % 2 ? b.hz : b.hx, deep = n % 2 ? b.hx : b.hz, a = n * Math.PI / 2, holes: Opening[] = [];
     if (front) for (const q of b.arches) holes.push({ x: q.u, y: q.y - b.top, w: q.w, h: q.h, kind: q.kind === "slit" ? "square" : "arch", deep: q.deep, lit: o.shut && q.kind === "room" ? 0.05 : q.heat, empty: q.kind !== "room", high: q.kind === "room" ? q.h + 0.8 : undefined, soot: q.kind === "hearth" ? 0.85 : undefined });
-    within(k, { x: outX(b, Math.sin(a) * deep, Math.cos(a) * deep), y: b.top, z: outZ(b, Math.sin(a) * deep, Math.cos(a) * deep), turn: b.turn + a }, () => {
-      if (front) buttresses(k, b, half, tall, dice);
-      k.use(DRESSED, 0, dice); wall(k, -half, half, -tall, 0, holes, { floor: front ? -tall + 1.2 : -tall, paint: 0.3, soot, sky: 0.95 });
-      if (front) for (const q of b.arches) { if (q.kind === "hearth") hearth(k, q, q.y - b.top, o); else if (q.kind === "slit") { k.use(DRESSED, 0, dice); const y = q.y - b.top; k.box(q.u, y + q.h / 2, -q.deep - 0.1, q.w / 2 + 0.1, q.h / 2 + 0.2, 0.1); } else if (o.shut) for (const e of [-1, 1]) leaf(k, q.u + e * q.w / 2, e, q.y - b.top, q.y - b.top + q.h * 0.96, q.w / 2, 0.06); }
-    }, (P, i) => { const down = -P[i + 1]; P[i] *= 1 + b.lean * down / half; P[i + 2] += b.lean * down; });
+    const at: Lie = { x: outX(b, Math.sin(a) * deep, Math.cos(a) * deep), y: b.top, z: outZ(b, Math.sin(a) * deep, Math.cos(a) * deep), turn: b.turn + a }, look: Look = { floor: front ? -tall + 1.2 : -tall, paint: 0.3, soot, sky: 0.95 };
+    const lean = (P: Float32Array, i: number): void => { const down = -P[i + 1]; P[i] *= 1 + b.lean * down / half; P[i + 2] += b.lean * down; };
+    // (A front with many holes in it takes a while: it is built in upright strips.)
+    const cuts = [-half]; if (holes.length > 6) for (let u = -half + 7; u < half - 4; u += 0.5) if (u - cuts[cuts.length - 1] > 7 && holes.every((q) => Math.abs(q.x - u) > q.w / 2 + 0.3)) cuts.push(u); cuts.push(half);
+    for (let i = 1; i < cuts.length; i++) { const u0 = cuts[i - 1], u1 = cuts[i]; within(k, at, () => { k.use(DRESSED, 0, dice); wall(k, u0, u1, -tall, 0, holes.filter((q) => q.x > u0 && q.x < u1), look); }, lean); if (cuts.length > 2) yield; }
+    if (front) within(k, at, () => {
+      buttresses(k, b, half, tall, dice);
+      for (const q of b.arches) { if (q.kind === "hearth") hearth(k, q, q.y - b.top, o); else if (q.kind === "slit") { k.use(DRESSED, 0, dice); const y = q.y - b.top; k.box(q.u, y + q.h / 2, -q.deep - 0.1, q.w / 2 + 0.1, q.h / 2 + 0.2, 0.1); } else if (o.shut) for (const e of [-1, 1]) leaf(k, q.u + e * q.w / 2, e, q.y - b.top, q.y - b.top + q.h * 0.96, q.w / 2, 0.06); }
+    }, lean);
     yield;
   }
   // Its top: flags, a string course under the edge, and a rail.
