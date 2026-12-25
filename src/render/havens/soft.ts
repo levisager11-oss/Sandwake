@@ -13,7 +13,7 @@ import { CAST_GLSL, PLACE_GLSL } from "./solid";
 import { TURNS } from "./tower";
 
 const POINTS = 9000, CORNERS = 48000;
-const GROUND = 0, WALL = 1, TABLE = 2, GLOW = 3, SMOKE = 4, FALL = 5, BEAM = 6, FLASH = 7;
+const GROUND = 0, WALL = 1, TABLE = 2, GLOW = 3, SMOKE = 4, FALL = 5, BEAM = 6, FLASH = 7, FLAME = 8, SPARK = 9;
 /** How long a beam is (m). */
 const LONG = 3400;
 
@@ -75,7 +75,7 @@ export class Soft {
       if ((i & 7) === 7) yield;
     }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-      if (i === 0 && j % 12 === 11) yield;
+      if (i === 0 && j % (s.forge ? 4 : 12) === 3) yield;
       const a = first + j * (nx + 1) + i, x = x0 + (i + 0.5) * GX, z = z0 + (j + 0.5) * GX;
       // (Nor where the rock falls away: it would lie before it like a veil.)
       if (s.light && [a + 1, a + nx + 1, a + nx + 2].some((o) => Math.abs(this.at[o * 3 + 1] - this.at[a * 3 + 1]) > 1.7)) continue;
@@ -88,7 +88,13 @@ export class Soft {
     if (!s.bare) yield* this.stone(k, s);
     this.loose = this.corners;
     // --- Smoke, trickling sand, and the stars of all lamps outside.
-    for (const q of k.smokes) { const f = this.points, n = 14, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, q.steam ? 1 : 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
+    for (const q of k.smokes) {
+      const d = k.roll();
+      if (q.great) { for (let i = 0; i < (q.great > 1.5 ? 26 : q.great > 0.85 ? 12 : 8); i++) { const f = this.points; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.strong, i + d * 0.99, SMOKE, 1 + q.great); this.quad(f, f + 1, f + 2, f + 3); } continue; }
+      const f = this.points, n = 14; for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x, q.y, q.z, e, i / n, q.strong, d, SMOKE, q.steam ? 1 : 0); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } }
+    }
+    for (const q of k.flames) { const f = this.points, d = k.roll(); for (const [x, y] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.high, d, FLAME, 0); this.quad(f, f + 1, f + 2, f + 3); }
+    for (const q of k.sparks) for (let i = 0; i < q.many; i++) { const f = this.points, d = (i + k.roll()) / q.many; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.point(q.x, q.y, q.z, x, y, q.far, d, SPARK, i); this.quad(f, f + 1, f + 2, f + 3); }
     for (const q of k.falls) { const f = this.points, n = 5, d = k.roll(); for (let i = 0; i <= n; i++) for (const e of [-1, 1]) { this.point(q.x + e * q.wide / 2, q.y - q.deep * i / n, q.z + 0.5 * Math.sqrt(i / n), e, i / n, q.wide, d, FALL, q.deep); if (i < n && e < 0) { const o = f + i * 2; this.quad(o, o + 1, o + 3, o + 2); } } }
     free.forEach(star);
     if (s.light?.light.lit) {
@@ -122,6 +128,23 @@ void main() {
     float size = max(0.85 * sqrt(aMore.z), d * 0.0021 * min(1.0, 0.55 + 0.45 * aMore.z));
     vec3 z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z)), y = cross(z, x);
     p += z * min(1.0, d * 0.02) + (x * aMore.x + y * aMore.y) * size; vPos = p; vRim = d;
+  } else if (vKind > 7.5) {
+    vec3 z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
+    if (vKind < 8.5) { p += x * aMore.x * aMore.z * 0.42 + vec3(0.0, 1.0, 0.0) * aMore.y * aMore.z + turned(vec3(uTurn.z, 0.0, uTurn.w)) * aMore.y * aMore.y * aMore.z * 0.35; vRim = d; }
+    else {
+      // A spark: up, aside with the wind, and down again, each in its own time.
+      float pace = 0.35 + 0.4 * fract(aMore.w * 7.7), c = uTime * pace + aMore.w * 9.0, a = fract(c), n = floor(c) + aKind.y * 17.0, turn = fract(sin(n * 12.99) * 437.5) * 6.283, up = 0.6 + 0.8 * fract(sin(n * 78.2) * 213.7);
+      p += (vec3(cos(turn), 0.0, sin(turn)) * a * 0.55 + vec3(0.0, up * (2.2 * a - 1.9 * a * a), 0.0) + turned(vec3(uTurn.z, 0.0, uTurn.w)) * a * a * 0.8) * aMore.z;
+      float size = max(0.045, d * 0.0011); p += (x * aMore.x + cross(z, x) * aMore.y) * size; vRim = 1.0 - a;
+    }
+    vPos = p;
+  } else if (vKind < 4.5 && aKind.y > 1.5) {
+    // The smoke of a great chimney, in clouds that swell as they go: the wind bends it over, and it climbs ever more slowly.
+    float wide = aKind.y - 1.0, reach = wide > 1.5 ? 700.0 : wide > 0.85 ? 170.0 : 64.0, many = wide > 1.5 ? 26.0 : wide > 0.85 ? 12.0 : 8.0, own = floor(aMore.w), a = fract(own / many + fract(aMore.w) + uTime * (wide > 1.5 ? 0.0095 : wide > 0.85 ? 0.026 : 0.058)), go = reach * pow(a, 1.9), up = 1.9 * pow(go + 0.001, 0.667);
+    vec3 wind = turned(vec3(uTurn.z, 0.0, uTurn.w)), off = cross(wind, vec3(0.0, 1.0, 0.0)), z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
+    p += wind * go + vec3(0.0, up * (1.0 + 0.10 * sin(own * 2.4)), 0.0) + off * (sin(own * 1.7) * 0.10 * up + sin(go * 0.021 - uTime * 0.12) * 0.05 * go);
+    float size = max(wide * 1.4 + (wide > 0.85 ? 0.50 : 0.34) * up, d * 0.0018); p += (x * aMore.x + cross(z, x) * aMore.y) * size;
+    vPos = p; vRim = 1.0 + wide; vOn.w = fract(own * 0.618) + 1.7; vNormal = vec3(go / reach, up, fract(own * 0.377));
   } else if (vKind < 4.5) {
     // (Steam from a kettle is gone after a few metres.)
     bool steam = aKind.y > 0.5; float a = aMore.y, h = a * a * (steam ? 4.5 : 62.0);
@@ -150,7 +173,7 @@ void main() {
 `;
 const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`
 precision highp sampler2DArray;
-uniform sampler2DArray uSkins; uniform vec4 uLit; uniform vec3 uSalt; uniform float uNight, uCold, uSoft; uniform int uLevel; // uSoft: how much of light and shade on the ground is there
+uniform sampler2DArray uSkins; uniform vec4 uLit; uniform vec3 uSalt; uniform float uNight, uCold, uSoft, uAsh; uniform int uLevel; // uSoft: how much of light and shade on the ground is there
 in vec3 vPos, vNormal; in vec4 vOn; flat in float vKind; in float vRim;
 out vec4 oColour;
 #ifdef OVER
@@ -171,7 +194,7 @@ void main() {
     float share = dot(sun, vec3(1.0)) / max(dot(sun + sky, vec3(1.0)), 1e-6), dark = shut * share * vRim * smoothstep(0.02, 0.09, uLamp.y) * murk;
     // (Water a finger deep: from above one sees the shadows on the salt below it, from the side only the sky.)
     float seen = mix(1.0, smoothstep(0.08, 0.62, V.y), uSalt.z); dark *= seen;
-    vec3 stuff = vKind < 0.5 ? mix(SAND, vec3(0.80, 0.785, 0.76), uSalt.z) : vKind < 1.5 ? vec3(0.27, 0.215, 0.18) : vec3(0.40, 0.34, 0.28);
+    vec3 stuff = vKind < 0.5 ? mix(mix(SAND, vec3(0.80, 0.785, 0.76), uSalt.z), vec3(0.150, 0.135, 0.125), uAsh) : vKind < 1.5 ? vec3(0.27, 0.215, 0.18) : vec3(0.40, 0.34, 0.28);
     stuff *= 0.75 + 0.5 * texture(uSkins, vec3((vKind < 1.5 && vKind > 0.5 ? vPos.xy : vPos.xz) / 23.0, ${STONE}.0)).a;
     vec3 light = stuff * uLit.rgb * uLit.w * vOn.w * vRim * 1.5 * seen;
     oColour = vec4((airLight(-V) * (1.0 - left(vPos, dist)) * dark + light * t) * uAt.w * uSoft, dark * uAt.w * uSoft);
@@ -184,7 +207,7 @@ void main() {
     oColour = vec4(uLit.rgb * f * vOn.z * slow * mix(0.05, 1.15, uNight) * mix(t, vec3(1.0), 0.3 * murk) * uAt.w, 0.0);
     oColour = DONE(oColour); return;
   }
-  if (vKind > 5.5) {
+  if (vKind > 5.5 && vKind < 7.5) {
     vec3 pale = mix(vec3(1.0, 0.83, 0.56), vec3(0.74, 0.86, 1.0), uCold) * uNight * uAt.w;
     if (vKind < 6.5) {
       // Haze drifts through it; it thins out as it gets wider.
@@ -197,7 +220,26 @@ void main() {
     oColour = DONE(oColour); return;
   }
   vec3 light; float a;
-  if (vKind < 4.5) {
+  if (vKind > 7.5) {
+    // Flames over an open furnace, and what flies out of it. They only shine.
+    vec3 shine = vec3(3.0, 1.05, 0.20) * max(0.0, vRim) * 1.6;
+    if (vKind < 8.5) {
+      float y = vOn.y, n = texture(uSkins, vec3(vOn.x * 0.09 + vOn.w, y * 0.10 - uTime * 0.33, ${STONE}.0)).a, m = texture(uSkins, vec3(vOn.x * 0.23 - vOn.w, y * 0.21 - uTime * 0.62, ${STONE}.0)).a, r = abs(vOn.x + (n - 0.5) * 1.7 * y);
+      float f = smoothstep(0.80 * (1.0 - y) + 0.06, 0.0, r) * smoothstep(0.0, 0.10, y) * smoothstep(1.0, 0.30, y + (m - 0.5) * 1.1); shine = mix(vec3(1.3, 0.20, 0.02), vec3(2.6, 1.10, 0.28), f) * f * 1.5;
+    } else shine *= smoothstep(1.0, 0.2, length(vOn.xy));
+    oColour = DONE(vec4(shine * t * uAt.w, 0.0)); return;
+  }
+  if (vKind < 4.5 && vRim > 1.5) {
+    // Coal smoke: nearly black where it leaves the chimney, then brown, then a long grey veil. Each cloud is lit as if it were round.
+    float r2 = dot(vOn.xy, vOn.xy), go = vNormal.x, turn = vNormal.z * 6.283 + uTime * 0.02 * (vNormal.z - 0.5), c = cos(turn), s = sin(turn); vec2 q = vec2(c * vOn.x - s * vOn.y, s * vOn.x + c * vOn.y);
+    if (r2 >= 1.0) discard;
+    float n = texture(uSkins, vec3(q * 0.075 + vOn.w, ${STONE}.0)).a * 0.55 + texture(uSkins, vec3(q * 0.21 - vOn.w * 3.0 - uTime * 0.004, ${STONE}.0)).a * 0.45, body = 1.0 - r2;
+    a = smoothstep(0.30, 0.95, n + body * 0.62 - 0.14) * smoothstep(0.0, 0.7, body) * mix(0.66, 0.15, smoothstep(0.0, 0.40, go)) * (1.0 - smoothstep(0.45, 1.0, go)) * smoothstep(0.0, 0.004, go) * vOn.z;
+    vec3 X = normalize(cross(vec3(0.0, 1.0, 0.0), V)), N = normalize(X * vOn.x + cross(V, X) * vOn.y + V * sqrt(body) + vec3(0.0, 1.0, 0.0) * (n - 0.5) * 1.5); float ahead = max(dot(-V, uLamp), 0.0);
+    light = mix(vec3(0.060, 0.055, 0.052), vec3(0.215, 0.200, 0.190), smoothstep(0.0, 0.30, go)) * (uSunLight * reaches(vPos) * (0.10 + 0.62 * max(dot(N, uLamp) * 0.6 + 0.4, 0.0) + 0.5 * ahead * ahead * ahead * ahead * (1.0 - body)) + around(N * 0.6, 0.85));
+    // From below the furnaces light it.
+    light += uLit.rgb * (0.05 + 0.50 * uNight) * exp(-vNormal.y / 13.0) * (0.35 + 0.65 * max(-N.y, 0.0) + 0.5 * n) * vOn.z;
+  } else if (vKind < 4.5) {
     bool steam = vRim > 0.5;
     float h = vOn.y, n = texture(uSkins, steam ? vec3(vOn.x * 0.03 + vOn.w, h * 0.085 - uTime * 0.11, ${STONE}.0) : vec3(vOn.x * 0.05 + vOn.w, h * 0.011 - uTime * 0.014, ${STONE}.0)).a, body = max(1.0 - vOn.x * vOn.x, 0.0);
     a = steam ? body * smoothstep(0.38, 0.72, n + body * 0.22) * 0.65 * smoothstep(0.0, 0.25, h) * (1.0 - smoothstep(1.6, 4.4, h)) * vOn.z

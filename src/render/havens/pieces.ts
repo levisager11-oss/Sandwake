@@ -15,6 +15,8 @@ export interface Opening {
   empty?: boolean;
   /** The room is this much wider than the opening on both sides, and so high. */
   room?: number; high?: number;
+  /** How black the wall over it is, 0 to 1; otherwise the dice tell. */
+  soot?: number;
 }
 export interface Look { floor: number; paint: number; soot?: number; sky?: number }
 
@@ -65,7 +67,7 @@ export function cell(k: Kit, F: Depth, x0: number, x1: number, y0: number, y1: n
     for (let i = closed ? 0 : 1; i < m - 1; i++) { const d = Math.hypot(rim[i][0] - qx, rim[i][1] - qy); if (d < least) { least = d; best = i; } }
     rim[best] = [qx, qy]; if (closed && best === 0) rim[m - 1] = [qx, qy];
   }
-  const first = k.points, stuff = k.stuff, dye = k.dye, d = k.dice, sooty = (!closed || o.lit > 0.5 ? 1 : 0.4) * (0.08 + 0.42 * k.roll() ** 2);
+  const first = k.points, stuff = k.stuff, dye = k.dye, d = k.dice, sooty = o.soot ?? (!closed || o.lit > 0.5 ? 1 : 0.4) * (0.08 + 0.42 * k.roll() ** 2);
   // Four rows: the edge of the opening, a hand's breadth out, half way, and the rim of the piece.
   const rows = [0, 1, 2, 3];
   for (const r of rows) for (let i = 0; i < m; i++) {

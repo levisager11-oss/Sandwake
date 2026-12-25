@@ -1,7 +1,7 @@
 // The look of everything a haven is built of, in one shader: cut and washed stone, old timber, iron,
 // clay, cloth that moves in the wind, ropes, lamps, and rooms one can look into; for those in the salt boards, reed,
 // sheets of iron, and the salt itself, which climbs everything that stands in the water; for those in the coast pale stone
-// under lime, slates, brass and cut glass.
+// under lime, slates, brass and cut glass; for the works in the black land basalt, ash instead of sand, lava, and what glows in the hearths.
 import { CustomBlending, GLSL3, MaxEquation, OneFactor, ShaderMaterial, type IUniform } from "three";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { TURN_GLSL } from "../sure.glsl";
@@ -75,7 +75,13 @@ void shape(out vec3 p, out vec3 n, vec3 eye) {
   } else if (stuff == ${K.TURN}) {
     float a = uTime * aOn.z + aOn.w * 6.2832, c = cos(a), s = sin(a);
     vec2 q = p.xz - aOn.xy; p.xz = aOn.xy + vec2(c * q.x - s * q.y, s * q.x + c * q.y); n.xz = vec2(c * n.x - s * n.z, s * n.x + c * n.z);
-  }
+  } else if (stuff == ${K.WHEEL}) {
+    // Round a level axle: across it, and along it.
+    vec2 d = vec2(cos(aOn.w), -sin(aOn.w)), l = vec2(-d.y, d.x); float a = uTime * aOn.z, c = cos(a), s = sin(a);
+    vec2 q = vec2(dot(p.xz, d) - aOn.x, p.y - aOn.y), m = vec2(dot(n.xz, d), n.y); float along = dot(p.xz, l), deep = dot(n.xz, l);
+    q = vec2(c * q.x - s * q.y, s * q.x + c * q.y); m = vec2(c * m.x - s * m.y, s * m.x + c * m.y);
+    p = vec3(d.x * (q.x + aOn.x) + l.x * along, q.y + aOn.y, d.y * (q.x + aOn.x) + l.y * along); n = vec3(d.x * m.x + l.x * deep, m.y, d.y * m.x + l.y * deep);
+  } else if (stuff == ${K.BEAT}) p.y += aOn.x * aOn.y * (0.5 - 0.5 * cos(6.2832 * (uTime * aOn.z + aOn.w)));
 }
 `;
 
@@ -91,7 +97,7 @@ void main() {
   int stuff = int(aHow.x * 255.0 + 0.5), dye = int(aHow.w * 255.0 + 0.5);
   bool lift = stuff == ${K.LIFT};
   // (What goes round an axle is made of something as well; bare iron has no number there.)
-  bool round_ = stuff == ${K.TURN} && dye > 0;
+  bool round_ = (stuff == ${K.TURN} && dye > 0) || stuff == ${K.WHEEL} || stuff == ${K.BEAT};
   vStuff = stuff == ${K.POLE} || lift ? ivec2(dye, 0) : round_ ? ivec2(dye & 31, dye >> 5) : ivec2(stuff, dye);
   vDice = aHow.y; vOn = stuff == ${K.POLE} ? vec4(aOn.y, aOn.w * 6.2832 * aOn.x, p.y, 0.0) : lift || round_ ? vec4(aAt.x + aAt.z, aAt.y, 9.0, 0.5) : aOn; bool small = aNormal.w < 0.0; vBake = vec2(small ? -aNormal.w - 0.008 : aNormal.w, aHow.z * aHow.z * 2.0); vThere = uAt.w * (small ? uSmall : 1.0);
   vOwn = p; vNormal = turned(n);
@@ -107,7 +113,8 @@ precision highp sampler2DArray;
 uniform sampler2DArray uSkins;
 uniform int uLevel;
 uniform vec4 uLit; // colour of the lamps' light, and how strong it is at this hour
-uniform float uNight, uCold;
+uniform float uNight, uCold, uAsh; // uAsh: 1 in the black land
+uniform vec4 uHearth; // where the lamps are white: the one fire that still burns orange, its place and how strong it is
 uniform vec3 uSalt; // in the salt: the height at which it lies, how high it climbs from there, and 1
 in vec3 vPos, vNormal, vOwn;
 in vec4 vOn;
@@ -121,7 +128,12 @@ float dice(float n) { return fract(sin(vDice * 91.7 + n * 47.3) * 437.58); }
 /** A line of a given width every so often, soft where the picture is too coarse for it. */
 float line(float x, float wide) { float w = fwidth(x) * 0.75 + 0.002; return (1.0 - smoothstep(wide - w, wide + w, abs(x))) * min(1.0, wide / w); }
 
-const vec3 SALTY = vec3(0.80, 0.785, 0.76);
+const vec3 SALTY = vec3(0.80, 0.785, 0.76), ASHEN = vec3(0.128, 0.120, 0.113);
+// What is painted on a landing table: white rings and strokes (x), and a dark heart to aim for (y). p: from its middle (m).
+vec2 marks(vec2 p, float soft) {
+  float r = length(p), turn = turnOf(p) * 1.909859, ring = smoothstep(-soft, soft, 1.25 - abs(r - 21.0)), rim = smoothstep(-soft, soft, 0.16 - abs(r - 23.2)) + smoothstep(-soft, soft, 0.16 - abs(r - 18.8)), stroke = smoothstep(-soft, soft, 0.34 - abs(fract(turn + 0.5) - 0.5) * 0.5236 * r) * smoothstep(-soft, soft, 2.1 - abs(r - 26.4));
+  return vec2(max(max(ring, rim), stroke), smoothstep(-soft, soft, 3.4 - r) + smoothstep(-soft, soft, 0.22 - abs(r - 5.2)));
+}
 // What lies in rows: boards, bare, painted, tarred or with the marks of a landing table on them; reed; sheets of iron; slates; slabs of stone.
 // vOn is where on them a place lies (m): along them, across them; on a table also how far from its middle.
 vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float loose) {
@@ -145,7 +157,8 @@ vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float l
     float wave = c.y * 48.0, fine = 1.0 - smoothstep(0.6, 2.2, (abs(cx.y) + abs(cy.y)) * 48.0), rust = smoothstep(0.36, 0.72, g.a + 0.55 * (loose - 0.5) + 0.42 * (dice(31.0) - 0.42));
     N = normalize(N + across * cos(wave) * 0.42 * fine); open *= 1.0 - 0.22 * fine * (0.5 - 0.5 * sin(wave)); shine = 0.10 * (1.0 - rust);
     vec3 zinc = dice(32.0) < 0.66 ? vec3(0.265, 0.272, 0.275) : mix(vec3(0.27), DYES[dice(33.0) < 0.5 ? 6 : 1] * 1.5, 0.6);
-    return mix(zinc * (0.85 + 0.3 * loose), mix(vec3(0.150, 0.078, 0.050), vec3(0.265, 0.160, 0.100), g.a), rust);
+    if (uAsh > 0.5) { zinc *= 0.42; rust = smoothstep(0.30, 0.66, g.a + 0.45 * (loose - 0.5) + 0.42 * (dice(31.0) - 0.30)); shine *= 0.5; }
+    return (uAsh > 0.5 ? 0.62 : 1.0) * mix(zinc * (0.85 + 0.3 * loose), mix(vec3(0.150, 0.078, 0.050), vec3(0.265, 0.160, 0.100), g.a), rust);
   }
   float seam, tone; vec3 wood;
   if (kind >= ${K.SLATE}) {
@@ -169,13 +182,12 @@ vec3 laid(inout vec3 N, inout float open, inout float shine, float dist, float l
   }
   if (kind == ${K.TABLE_BOARD} || kind == ${K.TABLE_STONE}) {
     float r = length(vOn.zw), soft = 0.03 + dist * 0.0012, wear = (g.a - 0.5) * 1.2 + (loose - 0.5) * 1.6 + 0.5 * (own - 0.5);
-    float turn = turnOf(vOn.zw) * 1.909859, ring = smoothstep(-soft, soft, 1.25 - abs(r - 21.0)), rim = smoothstep(-soft, soft, 0.16 - abs(r - 23.2)) + smoothstep(-soft, soft, 0.16 - abs(r - 18.8)), stroke = smoothstep(-soft, soft, 0.34 - abs(fract(turn + 0.5) - 0.5) * 0.5236 * r) * smoothstep(-soft, soft, 2.1 - abs(r - 26.4));
-    float heart = smoothstep(-soft, soft, 3.4 - r) + smoothstep(-soft, soft, 0.22 - abs(r - 5.2));
+    vec2 paint = marks(vOn.zw, soft);
     if (kind == ${K.TABLE_BOARD}) seam = max(seam, line(c.y * 0.19891 - abs(c.x), 0.012));
     // Where most come down the boards are trodden pale, and towards the rim they are as the weather has left them.
     wood *= mix(1.30, 0.98, smoothstep(9.0, 30.0, r + (loose - 0.5) * 12.0));
-    wood = mix(wood, kind == ${K.TABLE_STONE} ? vec3(0.86, 0.845, 0.80) : vec3(0.72, 0.70, 0.66), max(max(ring, rim), stroke) * smoothstep(-0.52, 0.10, wear + 0.12) * 0.88);
-    wood = mix(wood, vec3(0.055, 0.050, 0.048), heart * smoothstep(-0.5, 0.1, wear + 0.15) * 0.85);
+    wood = mix(wood, kind == ${K.TABLE_STONE} ? vec3(0.86, 0.845, 0.80) : vec3(0.72, 0.70, 0.66), paint.x * smoothstep(-0.52, 0.10, wear + 0.12) * 0.88);
+    wood = mix(wood, vec3(0.055, 0.050, 0.048), paint.y * smoothstep(-0.5, 0.1, wear + 0.15) * 0.85);
   }
   N = normalize(N + across * (f - 0.5) * 0.20 * near); open *= 1.0 - 0.45 * seam;
   return wood * mix(0.55, 1.0, clamp(g.b * 1.35, 0.0, 1.0)) * (1.0 - 0.72 * seam);
@@ -194,20 +206,23 @@ vec3 room(vec3 V, vec3 n, float dist) {
   vec3 h = from + d * t, face = t == tz ? vec3(0.0, 0.0, 1.0) : t == ty ? vec3(0.0, -sign(d.y), 0.0) : vec3(-sign(d.x), 0.0, 0.0);
   vec3 wall = mix(vec3(0.46, 0.36, 0.26), DYES[int(dice(2.0) * 8.0)], 0.30 * step(0.4, dice(3.0)));
   if (uCold > 0.5) wall = vec3(0.30, 0.31, 0.33);
+  if (uAsh > 0.5) wall *= 0.42;
   if (dist < 420.0) {
     // A darker foot, shelves and jars before the back wall, a mat.
     vec4 g = texture(uSkins, vec3(h.xy * 0.13 + vDice, ${STONE}.0));
     wall *= 0.72 + 0.6 * (g.a - 0.2);
     wall *= mix(1.0, 0.55, step(h.y, 0.75) * (1.0 - abs(face.y)));
-    if (t == tz && uCold < 0.5) {
+    if (t == tz && uCold < 0.5 && uAsh < 0.5) {
       float at = h.x / half_.x * 2.0 + dice(4.0) * 3.0, cell = floor(at), x = fract(at) - 0.5, tall = fract(sin(cell * 17.3 + vDice * 60.0) * 91.0);
       float jar = step(h.y, 0.5 + 0.8 * tall) * step(abs(x), 0.36 * sqrt(max(0.0, 1.0 - pow(abs(h.y / (0.5 + 0.8 * tall) * 2.0 - 0.9), 2.0) * 0.8))) * step(0.45, tall);
       float shelf = step(abs(h.y - 1.55), 0.045) + step(abs(h.y - 1.70), 0.11) * step(0.30, fract(h.x * 2.7 + dice(5.0))) * step(fract(h.x * 0.9), 0.75);
       wall *= 1.0 - 0.72 * max(jar, shelf * step(0.5, dice(6.0)));
     }
-    if (face.y > 0.5) wall = mix(wall, DYES[1 + int(dice(7.0) * 3.0)], 0.5 * step(abs(h.x), half_.x * 0.6) * step(abs(h.z + half_.z * 0.5), half_.z * 0.3));
+    if (face.y > 0.5 && uAsh < 0.5) wall = mix(wall, DYES[1 + int(dice(7.0) * 3.0)], 0.5 * step(abs(h.x), half_.x * 0.6) * step(abs(h.z + half_.z * 0.5), half_.z * 0.3));
   }
   vec3 lamp = vec3(half_.x * (dice(8.0) - 0.5) * 1.2, half_.y * 0.72, -half_.z * (0.35 + 0.35 * dice(9.0))), to;
+  // (In a smithy the light comes from the fire, low at the back.)
+  if (uAsh > 0.5) lamp = vec3(lamp.x, 0.9, -half_.z * 0.8);
   // A shaft many floors high is lit all the way up.
   if (vOn.w > 9.0) lamp = vec3(0.0, mix(h.y, from.y, 0.5), -half_.z * 0.75);
   to = lamp - h;
@@ -239,13 +254,27 @@ void main() {
     float mid = pow(abs(dot(G, V)), 1.6); vec3 glow = mix(uLit.rgb, vec3(1.0, 0.93, 0.80), 0.16 * mid) * (0.30 + 1.2 * mid) * (0.5 + 2.2 * uLit.w);
     oColour = vec4(through(vec3(0.42, 0.35, 0.26) * (uSunLight * reaches(vPos) * 0.25 + around(G, 0.9)) * (1.0 - uNight) + glow * (0.45 + 0.55 * uNight), vPos, V, dist), 1.0); return;
   }
+  if (stuff == ${K.HOT}) {
+    // What burns: vOn is where on it a place lies (m, across and up), how hot it is there, and up to where its flames reach.
+    vec2 c = vOn.xy; float slow = 0.88 + 0.12 * sin(uTime * 2.7 + vDice * 40.0) * sin(uTime * 1.1 + vDice * 17.0), heat = vOn.z * slow, f;
+    if (vStuff.y == ${K.FIRE}) {
+      float a = texture(uSkins, vec3(c.x * 0.085 + vDice * 5.0, c.y * 0.050 - uTime * 0.075, ${STONE}.0)).a, b = texture(uSkins, vec3(c.x * 0.21 - vDice * 3.0, c.y * 0.13 - uTime * 0.19, ${GRAIN}.0)).a, up = clamp(c.y / max(vOn.w, 0.1), 0.0, 1.0);
+      f = heat * (1.15 * smoothstep(0.55, 0.0, up) + 1.1 * smoothstep(0.30, 0.85, a + 0.45 * (b - 0.5) + 0.42 * (0.6 - up)));
+    } else if (vStuff.y == ${K.RUNNING}) {
+      // A dark skin floats on what runs, torn open where it moves.
+      float a = texture(uSkins, vec3(c.x * 0.16 + vDice, c.y * 0.055 - uTime * 0.012 * vOn.w, ${STONE}.0)).a, b = texture(uSkins, vec3(c.x * 0.42, c.y * 0.20 - uTime * 0.03 * vOn.w + vDice, ${GRAIN}.0)).a;
+      f = heat * (0.30 + 1.25 * smoothstep(0.34, 0.74, a + 0.5 * (b - 0.5)));
+    } else f = heat * (0.75 + 0.5 * texture(uSkins, vec3(c * 0.11 + vDice * 3.0, ${STONE}.0)).a);
+    vec3 cold = vec3(0.022, 0.020, 0.020) * (uSunLight * reaches(vPos) * 0.35 + around(G, 0.5));
+    oColour = vec4(through(cold + mix(vec3(1.25, 0.14, 0.010), vec3(3.3, 1.25, 0.24), smoothstep(0.25, 1.15, f)) * f, vPos, V, dist), 1.0); return;
+  }
   if (!gl_FrontFacing) G = -G;
   // The skins are laid on from the side a place faces most, in the haven's own space.
   vec3 own = back(G), a = abs(own);
   bool flat_ = a.y > 0.72, aside = a.x > a.z;
   vec2 q = flat_ ? vOwn.xz : aside ? vOwn.zy : vOwn.xy;
   vec3 tx = turned(!flat_ && aside ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0)), ty = flat_ ? turned(vec3(0.0, 0.0, 1.0)) : vec3(0.0, 1.0, 0.0);
-  vec3 N = G, colour, powder = mix(SAND, SALTY, uSalt.z); float open = vBake.x, back_ = 0.0, shine = 0.0, dusty = 1.0;
+  vec3 N = G, colour, powder = mix(mix(SAND, SALTY, uSalt.z), ASHEN, uAsh); float open = vBake.x, back_ = 0.0, shine = 0.0, dusty = 1.0;
   bool stone = stuff == ${K.ROCK} || stuff == ${K.DEEP} || stuff == ${K.WASH} || stuff == ${K.DRESSED} || stuff == ${K.SAND};
   if (stone) {
     // Rock that has been cut shows its thin layers and hollows; what has been smoothed or blown together does not.
@@ -273,12 +302,17 @@ void main() {
         N = normalize(N - (tx * (W.x - 0.498) + ty * (W.y - 0.498)) * ${(0.8 / RANGES.wall.steep).toFixed(2)} * side);
       }
       vec3 mid = mix(vec3(0.316, 0.250, 0.210), vec3(0.332, 0.264, 0.202), bed);
-      colour = tone < 0.55 ? mix(vec3(0.078, 0.066, 0.058), mid, smoothstep(0.08, 0.57, tone)) : mix(mid, vec3(0.470, 0.405, 0.335), smoothstep(0.54, 1.0, tone));
+      if (uAsh > 0.5) colour = mix(mix(vec3(0.025, 0.0245, 0.0265), vec3(0.098, 0.095, 0.094), smoothstep(0.12, 1.0, tone)), vec3(0.094, 0.072, 0.057) * (0.4 + tone), 0.5 * smoothstep(0.52, 0.80, T.a + 0.35 * (vDice - 0.5)));
+      else colour = tone < 0.55 ? mix(vec3(0.078, 0.066, 0.058), mid, smoothstep(0.08, 0.57, tone)) : mix(mid, vec3(0.470, 0.405, 0.335), smoothstep(0.54, 1.0, tone));
       if (stuff == ${K.DRESSED}) {
         // Great blocks, set without mortar by somebody who measured everything.
-        vec2 b = q / vec2(3.4, 1.7); float row = floor(b.y); b.x += 0.5 * mod(row, 2.0); vec2 id = vec2(floor(b.x), row);
-        float own_ = fract(sin(dot(id, vec2(12.98, 78.23))) * 437.5), joint = max(line((fract(b.x + 0.5) - 0.5) * 3.4, 0.022), line((fract(b.y + 0.5) - 0.5) * 1.7, 0.022)) * (1.0 - smoothstep(150.0, 500.0, dist));
-        colour = vStuff.y == ${K.GRANITE} ? mix(colour * 1.5, vec3(0.640, 0.636, 0.618), 0.80) * (0.84 + 0.26 * own_ + 0.30 * (t.a - 0.5)) : mix(colour, vec3(0.405, 0.372, 0.338), 0.74) * (0.92 + 0.16 * own_);
+        // (Those of basalt are as large as somebody can lift, and no two are alike.)
+        if (vOn.x > 50.0) q.x = vOn.x; // (round a chimney)
+        vec2 size = mix(vec2(3.4, 1.7), vec2(1.02, 0.47), uAsh), b = q / size; if (uAsh > 0.5) b.y += 0.10 * sin(q.x * 0.9 + vDice * 9.0);
+        float row = floor(b.y); if (uAsh > 0.5) b.x += 0.23 * sin(row * 5.3 + vDice * 20.0) + 0.16 * sin(b.x * 2.3 + row * 1.9); b.x += 0.5 * mod(row, 2.0); vec2 id = vec2(floor(b.x), row);
+        float own_ = fract(sin(dot(id, vec2(12.98, 78.23))) * 437.5), joint = max(line((fract(b.x + 0.5) - 0.5) * size.x, 0.022), line((fract(b.y + 0.5) - 0.5) * size.y, 0.022)) * (1.0 - smoothstep(150.0, 500.0, dist));
+        if (uAsh > 0.5) { float apart = 1.0 - smoothstep(0.35, 1.3, fwidth(b.y)); colour *= 1.0 + (0.58 * own_ - 0.27) * apart; N = normalize(N + (tx * (fract(own_ * 7.3) - 0.5) + ty * (fract(own_ * 13.1) - 0.5)) * 0.24 * apart); }
+        else colour = vStuff.y == ${K.GRANITE} ? mix(colour * 1.5, vec3(0.640, 0.636, 0.618), 0.80) * (0.84 + 0.26 * own_ + 0.30 * (t.a - 0.5)) : mix(colour, vec3(0.405, 0.372, 0.338), 0.74) * (0.92 + 0.16 * own_);
         // Rust and dust run down from what is above.
         float run = smoothstep(0.50, 0.85, texture(uSkins, vec3(q.x / 11.0, q.y / 150.0, ${STONE}.0)).a + 0.1 * (T.a - 0.5));
         colour *= 1.0 - 0.42 * run;
@@ -287,19 +321,20 @@ void main() {
       if (stuff == ${K.WASH}) {
         // Limewash, many coats of it, gone again where wind and hands have been.
         float left_ = smoothstep(-0.32, 0.12, vOn.w - 0.62 + (T.a - 0.5) * 1.5 + (t.a - 0.5) * 0.9 + 0.25 * smoothstep(0.0, 1.6, vOn.y) - 0.25);
+        left_ *= 1.0 - 0.55 * uAsh; // (soot has been at work there)
         vec3 wash = mix(DYES[8], DYES[vStuff.y], vStuff.y == 8 ? 0.0 : 0.42) * (0.90 + 0.35 * (T.a - 0.5));
         colour = mix(colour, wash, left_ * 0.86);
         pits = mix(pits, 1.0, 0.45 * left_);
       }
       // A painted band round openings, soot over them, hand-worn dirt at the foot of walls.
-      if (vOn.x < 0.42 && uCold < 0.5) colour = mix(colour, DYES[dice(11.0) < 0.45 ? 8 : dice(11.0) < 0.75 ? 1 : 3] * 0.95, (1.0 - smoothstep(0.24, 0.32, vOn.x + (t.a - 0.5) * 0.12)) * smoothstep(-0.45, 0.0, (t.a - 0.5) * 1.4 + (T.a - 0.5) + vOn.w - 0.55) * 0.8);
+      if (vOn.x < 0.42 && uCold < 0.5 && uAsh < 0.5) colour = mix(colour, DYES[dice(11.0) < 0.45 ? 8 : dice(11.0) < 0.75 ? 1 : 3] * 0.95, (1.0 - smoothstep(0.24, 0.32, vOn.x + (t.a - 0.5) * 0.12)) * smoothstep(-0.45, 0.0, (t.a - 0.5) * 1.4 + (T.a - 0.5) + vOn.w - 0.55) * 0.8);
       colour *= 1.0 - 0.82 * clamp(vOn.z * (0.75 + loose), 0.0, 1.0);
       colour *= mix(0.72, 1.0, smoothstep(0.0, 0.9, vOn.y + loose * 0.5));
       colour *= mix(0.62, 1.0, pits);
       dusty = smoothstep(0.66, 0.93, G.y + loose * 0.42) * 0.85;
       // Drifts of dust where floor and wall meet.
-      dusty = max(dusty, (1.0 - smoothstep(0.0, 0.5, vOn.y + loose * 0.8)) * 0.6 * step(own.y, 0.6));
-      colour = mix(colour, SAND * (0.94 + (t.a - 0.5) * 0.25), dusty);
+      dusty = max(dusty, (1.0 - smoothstep(0.0, 0.5, vOn.y + loose * 0.8)) * 0.6 * step(own.y, 0.6)) * (1.0 - 0.35 * uAsh);
+      colour = mix(colour, mix(SAND, ASHEN, uAsh) * (0.94 + (t.a - 0.5) * 0.25), dusty);
     }
     open *= mix(1.0, pits, 0.8);
   } else if (stuff == ${K.CLOTH}) {
@@ -333,6 +368,7 @@ void main() {
     colour = mix(vec3(0.085, 0.066, 0.052), vec3(0.355, 0.300, 0.240), smoothstep(0.10, 0.92, g.a + 0.30 * (vDice - 0.5))) * mix(0.4, 1.0, clamp(g.b * 1.35, 0.0, 1.0));
     N = normalize(G - (tx * (g.y - 0.5) + ty * (g.x - 0.5)) * 0.9);
     if (uCold > 0.5) colour *= mix(1.0, 0.36, uSalt.z); // (there every post is tarred)
+    colour *= 1.0 - 0.5 * uAsh;
     dusty = smoothstep(0.80, 0.98, G.y + (g.a - 0.5) * 0.5) * 0.45; colour = mix(colour, powder, dusty); open *= 0.9;
   } else if (stuff == ${K.BOARD}) {
     vec4 T = texture(uSkins, vec3(q / 9.0 + 0.37, ${STONE}.0));
@@ -361,10 +397,44 @@ void main() {
     colour *= mix(vec3(1.0), vec3(0.66, 0.585, 0.485), run * (0.16 + 0.84 * vOn.z)); colour = mix(colour, vec3(0.170, 0.176, 0.118), smoothstep(0.30, 1.0, vOn.z + loose * 0.75) * 0.55);
     N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * mix(1.3, 0.75, lime) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * mix(1.1, 0.6, lime));
     open *= mix(1.0, clamp(T.b * 1.35, 0.0, 1.0) * clamp(t.b * 1.35, 0.0, 1.0), 0.6) * (1.0 - 0.26 * joint * (1.0 - 0.9 * lime));
+  } else if (stuff == ${K.FLAGS}) {
+    // The top of a table of stone: flags in rings round its middle, trodden pale where most come down, and the marks painted on them.
+    float r = length(vOn.xy), ring = floor(r / 1.9), many = floor(ring * 2.9 + 4.0), turn = turnOf(vOn.xy) * 0.1591549 * many + 0.37 * ring, own_ = fract(sin(dot(vec2(floor(turn), ring), vec2(12.98, 78.23))) * 437.5);
+    vec4 T = texture(uSkins, vec3(vOn.xy / 9.0, ${STONE}.0)), t = texture(uSkins, vec3(vOn.xy / 2.3 + 0.3, ${GRAIN}.0));
+    float joint = max(line((fract(r / 1.9 + 0.5) - 0.5) * 1.9, 0.024), line((fract(turn + 0.5) - 0.5) * 6.2832 * r / many, 0.024)), near = 1.0 - smoothstep(180.0, 700.0, dist), wear = (T.a - 0.5) * 1.5 + (t.a - 0.5) * 0.6 + 0.3 * (own_ - 0.5);
+    N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 0.7 - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.8 * near + (tx * (fract(own_ * 7.3) - 0.5) + ty * (fract(own_ * 13.1) - 0.5)) * 0.06 * near);
+    colour = mix(vec3(0.052, 0.050, 0.050), vec3(0.135, 0.127, 0.120), clamp(0.42 + 0.55 * wear + 0.5 * (own_ - 0.5) + 0.22 * (1.0 - smoothstep(9.0, 30.0, r)), 0.0, 1.0));
+    vec2 paint = marks(vOn.xy, 0.03 + dist * 0.0012);
+    colour = mix(colour, vec3(0.50, 0.475, 0.44), paint.x * smoothstep(-0.55, 0.10, wear + 0.10) * 0.86); colour = mix(colour, vec3(0.020), paint.y * 0.8);
+    colour *= (1.0 - 0.6 * joint * near) * mix(0.7, 1.0, clamp(t.b * 1.35, 0.0, 1.0)); dusty = smoothstep(0.58, 0.80, T.a) * 0.5; colour = mix(colour, ASHEN, dusty * (1.0 - paint.x)); shine = 0.03;
+  } else if (stuff == ${K.LAVA}) {
+    // As it came to rest: ropes and folds, glass where it is young, ash where it is level; slag, ore and coal lie there in lumps.
+    int kind = vStuff.y; bool lumps = kind > ${K.YOUNG};
+    vec4 T = texture(uSkins, vec3(q / 11.0 + 0.21, ${STONE}.0)), W = texture(uSkins, vec3(q / 34.0 + 0.4, ${FACE}.0)), r_ = texture(uSkins, vec3((q.x + (T.a - 0.5) * 7.0) / (flat_ ? 6.0 : 23.0) + vDice, (q.y + (T.x - 0.5) * 4.0) / (flat_ ? 4.6 : 2.6), ${STONE}.0)), t = texture(uSkins, vec3(q / 1.7 + vDice, ${GRAIN}.0));
+    float close = 1.0 - smoothstep(90.0, 320.0, dist);
+    N = normalize(G - (tx * (W.x - 0.5) + ty * (W.y - 0.5)) * (lumps ? 0.6 : 1.5) - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.3 - (lumps ? vec3(0.0) : (tx * (r_.x - 0.5) * 0.3 + ty * (r_.y - 0.5)) * 1.7 * close) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * (lumps ? 1.6 : 0.7) * close);
+    float tone = clamp(0.5 + (T.a - 0.5) * 1.1 + (W.a - 0.5) * 0.8 + (t.a - 0.5) * 0.5, 0.0, 1.0);
+    if (kind == ${K.YOUNG}) {
+      // Its skin was pushed together while it still ran below: ropes across the way it went, bent like a bow.
+      // (Bent only by what is large in the skins: their fine grain would make worms of them.)
+      // It came in tongues side by side, each a little faster in its middle: there the ropes hang through. (They are bent only by what is
+      // large in the skins: the fine grain would make worms of them.)
+      vec4 B = textureLod(uSkins, vec3(q / 57.0 + vDice, ${STONE}.0), 5.0), C = textureLod(uSkins, vec3(q / 21.0 - vDice, ${STONE}.0), 5.0);
+      float l = q.x / 6.4 + 5.0 * (B.a - 0.5) + 2.2 * (C.a - 0.5) + 0.30 * sin(q.y * 0.23 + vDice * 9.0), id = floor(l), side = l - id - 0.5, each = fract(sin(id * 12.99 + vDice * 40.0) * 437.5);
+      float bow = (q.y - 7.0 * side * side) * (3.6 + 2.2 * each) + 26.0 * (B.y - 0.5) + 12.0 * (C.y - 0.5) + 40.0 * each, some = mix(0.22, 1.0, smoothstep(0.15, 0.55, fract(each * 7.3) + 1.6 * (C.x - 0.5))) * (1.0 - smoothstep(0.7, 2.2, fwidth(bow))), seam = smoothstep(0.36, 0.5, abs(side));
+      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.78 * some - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.22 * close); tone = clamp(tone + 0.30 * sin(bow) * some, 0.0, 1.0); W.b = 0.7; t.b = 0.74 + (t.b - 0.74) * 0.25; tone *= 1.0 - 0.6 * seam; N = normalize(N + tx * sign(side) * seam * 0.7); open *= (1.0 - 0.35 * some * (0.5 - 0.5 * sin(bow))) * (1.0 - 0.5 * seam);
+    }
+    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.005, 0.005, 0.0062), vec3(0.0185, 0.0182, 0.0205), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
+    if (kind == ${K.OLD}) colour = mix(colour, vec3(0.064, 0.044, 0.033), 0.55 * smoothstep(0.60, 0.84, W.a + 0.3 * (T.a - 0.5)));
+    float cracks = clamp(W.b * 1.3, 0.0, 1.0) * clamp(T.b * 1.35, 0.0, 1.0); colour *= mix(0.45, 1.0, cracks) * mix(0.6, 1.0, clamp(t.b * 1.35, 0.0, 1.0)); open *= mix(0.6, 1.0, cracks);
+    shine = kind == ${K.YOUNG} ? 0.035 : kind == ${K.OLD} ? 0.05 : kind == ${K.ORE} ? 0.01 : 0.05;
+    dusty = kind == ${K.OLD} ? smoothstep(0.80, 0.98, own.y) * (0.16 + 0.44 * smoothstep(0.34, 0.86, 0.6 * T.a + 0.4 * W.a + 0.15 * (t.a - 0.5))) : kind == ${K.SLAG} ? smoothstep(0.7, 0.95, own.y) * 0.25 : 0.0; colour = mix(colour, ASHEN * (0.8 + 0.4 * t.a), dusty); shine *= 1.0 - dusty;
   } else if (stuff == ${K.IRON} || stuff == ${K.TURN}) {
     vec4 g = texture(uSkins, vec3(q / 3.7 + vDice, ${RUST}.0));
     colour = mix(vec3(0.042, 0.042, 0.046), vec3(0.150, 0.110, 0.085), smoothstep(0.30, 0.90, g.a));
     if (uCold > 0.5) colour = mix(vec3(0.060, 0.063, 0.070), vec3(0.150, 0.140, 0.130), smoothstep(0.35, 0.95, g.a));
+    // (Where it is forged it is black from the fire, and what stands in the weather rusts.)
+    if (uAsh > 0.5) colour = mix(mix(vec3(0.034, 0.034, 0.037), vec3(0.075, 0.068, 0.064), g.a), mix(vec3(0.085, 0.040, 0.024), vec3(0.205, 0.105, 0.058), g.a), smoothstep(0.46, 0.80, g.a + 0.55 * (vDice - 0.5)) * (uCold > 0.5 ? 0.3 : 0.85));
     N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.8);
     if (vStuff.y == ${K.BRASS}) { colour = mix(vec3(0.420, 0.285, 0.100), vec3(0.160, 0.115, 0.060), smoothstep(0.40, 0.85, g.a)); N = normalize(mix(N, G, 0.7)); }
     if (vStuff.y == ${K.COPPER}) colour = mix(vec3(0.225, 0.305, 0.268), vec3(0.080, 0.094, 0.084), smoothstep(0.45, 0.88, g.a + 0.25 * sin(vOwn.y * 3.1)));
@@ -376,7 +446,7 @@ void main() {
     N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.4); shine = 0.02;
   } else if (stuff == ${K.SACK}) {
     vec4 g = texture(uSkins, vec3(q / 1.3 + vDice, ${GRAIN}.0));
-    colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7);
+    colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a) * mix(vec3(1.0), vec3(0.44, 0.36, 0.30), uAsh); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7);
   } else colour = vec3(0.21, 0.175, 0.135); // rope
   // The salt climbs from the water up everything that stands in it.
   // (Boards down there are boats and stages: somebody knocks it off those, or used to.)
@@ -393,9 +463,11 @@ void main() {
     if (uLevel > 0) sunny *= shaded(vPos);
   }
   // (The salt throws back more light than sand does, and whiter; and what shines into a heap of it comes out again elsewhere.)
-  vec3 white = uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.04 * sunny + 0.085 * reaches(vPos)) : vec3(0.0)));
+  // (And lava hardly any.)
+  vec3 white = -uAsh * uBounce * (0.22 - 0.19 * N.y) * (0.35 + 0.65 * open) + uSalt.z * (uBounce * vec3(0.34, 0.58, 0.99) * (0.25 - 0.21 * N.y) * (0.35 + 0.65 * open) + (stuff == ${K.CRUST} ? uSunLight * (0.04 * sunny + 0.085 * reaches(vPos)) : vec3(0.0)));
   vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * 1.22; // (thrown back and forth between so many walls)
-  colour *= lit + uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
+  float fire_ = 0.0; if (uHearth.w > 0.0) { vec3 way = uHearth.xyz - vOwn; float d = length(way); fire_ = uHearth.w * max(dot(back(N), way) / d * 0.85 + 0.15, 0.0) * (0.92 + 0.08 * sin(uTime * 6.0)) / (0.35 + d * d * 0.045) * smoothstep(34.0, 12.0, d); }
+  colour *= lit + vec3(1.0, 0.44, 0.14) * fire_ + (1.0 + 0.9 * uAsh) * uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
   if (shine > 0.0) colour += uSunLight * sunny * shine * pow(max(dot(N, normalize(uLamp + V)), 0.0), 24.0);
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
@@ -417,7 +489,7 @@ void main() {
   vec4 q = vec4(uAt.xyz + turned(p), 1.0);
   vNear = dot(q, uCastZ);
   // (What is only shade throws none, nor does what goes round or up and down: the picture of the shadows is a second old.)
-  int stuff = int(aHow.x * 255.0 + 0.5); bool none = stuff == ${K.DEEP} || stuff == ${K.LIFT} || (stuff == ${K.TURN} && aHow.w > 0.0);
+  int stuff = int(aHow.x * 255.0 + 0.5); bool none = stuff == ${K.DEEP} || stuff == ${K.LIFT} || (stuff == ${K.TURN} && aHow.w > 0.0) || stuff == ${K.WHEEL} || stuff == ${K.BEAT};
   gl_Position = vec4(dot(q, uCastX), dot(q, uCastY), none ? 9.0 : 0.0, 1.0);
 }
 `,
