@@ -135,7 +135,7 @@ const WALLS = { canyon: [[1, SHELF[1], 1, SHELF[3]], [SHELF[0], 0, SHELF[2], 0]]
 export function edgesBeside(land: Walled, height: (x: number, z: number) => number, [x, z, ox, oz]: OnRim, cell: number, kind: 0 | 1 = 0): number[] {
   const top = land === "canyon" ? rimAt(x, z) : browAt(x, z), deep = land === "canyon" ? GORGES[kind].wall : FALL, base = land === "canyon" ? footAt(x, z, kind) : 11 * (0.35 + noise(x / 260, z / 260, 446));
   const from = -deep * 0.3 - cell, to = deep * 2.2 + cell, STEP = 1.5, drawn: number[] = [], real: number[] = [];
-  for (let d = from; d < to; d += STEP) { const px = x + ox * d, pz = z + oz * d, t = throughOf(land, px, pz, kind); drawn.push(height(px, pz)); real.push(land === "canyon" ? base + (top - base) * ledges(t, SHELF) : max(base, top * (1 - ledges(t, UNDERCLIFF)))); }
+  for (let d = from; d < to; d += STEP) { const px = x + ox * d, pz = z + oz * d; gPick = -1; gAt = NOT; drawn.push(height(px, pz)); gPick = -1; real.push(land === "canyon" ? canyon(px, pz) : max(base, top * (1 - ledges(throughOf(land, px, pz), UNDERCLIFF)))); }
   const down = (h: number[], y: number): number => { for (let k = 1; k < h.length; k++) if (h[k] < y) return from + (k - (y - h[k]) / max(1e-6, h[k - 1] - h[k])) * STEP; return NaN; };
   return WALLS[land].flatMap(([, , high, low]) => [high - (high - low) / 6, low + (high - low) / 6].map((s) => { const y = base + (top - base) * (land === "canyon" ? s : max(0, (s * top - base) / (top - base)) || 0.04); return down(drawn, y) - down(real, y); }));
 }
