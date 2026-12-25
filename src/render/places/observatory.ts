@@ -25,7 +25,7 @@ const own = (p: ObservatoryPlace, x: number, z: number): [number, number] => { c
 /** How much daylight there is where a find lies. */
 export function dayAt(p: ObservatoryPlace, f: Find): number { const [x, z] = own(p, f.x, f.z), y = f.y - p.home.level + 0.25, room = roomAt(p.home, x, y, z); return room ? Math.min(1, lightAt(p.home.holes, room, z, x, y, null).sky * 2.4 + 0.04) : 1; }
 /** Seen from the foot of the mountain it stands on the rim a little larger than it is. (It only ever grows as one comes nearer.) */
-export function looms(far: number): readonly [number, number] { const wide = 1 + 0.9 * smooth(700, 9000, far); return [wide, wide]; }
+export function looms(far: number): readonly [number, number] { const wide = 1 + 2.0 * smooth(500, 7000, far); return [wide, wide]; }
 /** From so far it is seen (m): one flies towards it for a long time. */
 export const SEEN = 9800;
 /** For the shafts of light: where one ends. */
@@ -41,7 +41,7 @@ export function burn(p: ObservatoryPlace | null, origin: { x: number; z: number 
   if (!p) { lava.w = 0; dust.set(0.60, 0.50, 0.385, 1); return; }
   const w = out(p, LAKE.x, LAKE.z);
   // (By day the sun takes most of it away; it swells slowly, and flickers a little as it does so.)
-  lava.set(w.x - origin.x, p.home.level + LAKE.y, w.z - origin.z, (1.5 + 1.1 * night) * (0.86 + 0.20 * noise(t * 0.23, 3, 831) + 0.10 * noise(t * 1.1, 7, 831)));
+  lava.set(w.x - origin.x, p.home.level + LAKE.y, w.z - origin.z, (2.4 + 3.0 * night) * (0.86 + 0.20 * noise(t * 0.23, 3, 831) + 0.10 * noise(t * 1.1, 7, 831)));
   dust.set(0.215, 0.202, 0.190, 0.12);
 }
 

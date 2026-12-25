@@ -13,7 +13,7 @@ const NEAREST = 0.40, ROOM = 0.56, RISE = 0.27;
 const BODY = [0.40, 0.7, 1.0, 1.3, 1.6, 1.88, 2.06] as const;
 const LOWER = [0.40, 0.75] as const; // (what stands in the open stands on the ground)
 /** Ground over the crater that is steeper than this nobody steps on. */
-const SHEER = 0.52;
+const SHEER = 0.40;
 const { abs, atan2, cos, hypot, max, min, sin } = Math;
 
 /** One of its floors: in the space of the place, `u` to the back and `v` to the right. */
@@ -27,7 +27,7 @@ export interface Floor {
   /** How much light there is at the height of one's eyes; metres one has come in from the open, 0 outside. */
   day: Net; deep: Net;
 }
-const SIZES = [[-37, 19.5, -20, 20], [-6, 6, -6, 6], [-6.5, 8.25, -7.25, 7.25]] as const;
+const SIZES = [[-37, 19.5, -20, 20], [-6, 6, -6, 6], [-6.5, 8.75, -7.5, 7.5]] as const;
 
 /** The steps that belong to the ground as well, and those that belong to the platform as well: up to this angle, and from that one on. */
 const LOW = STAIR.from + deg(48), LAST = STAIR.to - deg(28);
@@ -77,7 +77,7 @@ export function fromTube(x: number, y: number, z: number): number {
 /** Whether something of it is there that nobody walks through. */
 export function solidAt(p: Home, x: number, y: number, z: number): boolean {
   const r = hypot(x, z);
-  if (r < 8.2) {
+  if (r < 8.6) {
     const a = angleOf(x, z);
     if (y < HIGH - 0.02) {
       if (r > INNER - 0.04 && r < outer(y) + 0.04) return !(through(DOOR, a, r, 0.03) && y < DOOR.high - 0.1);
@@ -89,7 +89,7 @@ export function solidAt(p: Home, x: number, y: number, z: number): boolean {
     } else {
       // The low wall and the dome over it; past the way out to the gallery there is nothing over one's head.
       const way = z > 0 && abs(aside(a, GALLERY.door)) * r < GALLERY.half - 0.03;
-      if (!way && r < CORNICE + 0.1 && (y < RING + 0.1 ? r > DRUM - 0.03 : hypot(r, (y - RING) / STEEP) > DOME - 0.30 && hypot(r, (y - RING) / STEEP) < DOME + 0.1)) return true;
+      if (!way && r < CORNICE + 0.04 && (y < RING + 0.1 ? r > DRUM - 0.03 : hypot(r, (y - RING) / STEEP) > DOME - 0.30 && hypot(r, (y - RING) / STEEP) < DOME + 0.05)) return true;
       if (r < PIER + 0.05 && y < TUBE.y || fromTube(x, y, z) < TUBE.wide + 0.02) return true;
     }
   }

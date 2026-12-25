@@ -336,7 +336,7 @@ void main() {
   if (uLava.w > 0.0) {
     // (Indoors every point knows how much of it gets there: that is told in place of its height over the ground.)
     below = normalize(uLava.xyz - vPos); float on = max(above - 10.0, 0.0) * 0.1;
-    fire = ember(vPos, indoors ? max(on * on * (1.0 + 1.3 * (dot(N, below) - dot(G, below))), 0.0) : max(dot(N, below), 0.0) * 0.22 * open);
+    fire = ember(vPos, indoors ? max(on * on * (1.0 + 1.3 * (dot(N, below) - dot(G, below))), 0.0) : max(dot(N, below), 0.0) * 0.30 * open);
     lit += fire * stormShade(vPos, uEye);
   }
   colour *= lit;

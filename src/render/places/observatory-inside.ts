@@ -18,7 +18,7 @@ const stands = (q: { x: number; z: number; turn: number }): { p: On; e: Spot; n:
 /** A chart on the wall: where round it, how high its middle, how wide; `sort`: which stars. */
 function chart(y: WorkSlip, a: number, h: number, r: number, sort: number, age: number): void {
   const { m } = y; m.sheet = CHART + WITHIN; m.age = age;
-  y.patch(CLAY, 28, 4, (i, j) => { const w = i / 28 * TAU, q = max(0.001, [0, 0.4, 0.75, 0.96, 1.045][j]), s = sin(w) * q, t = cos(w) * q, b = a + s * r / INNER, d = round(b, INNER - 0.035, h + t * r); return { p: d, n: [-sin(b), 0, cos(b)], u: s, v: t, worn: sort }; });
+  y.patch(CLAY, 28, 4, (i, j) => { const w = i / 28 * TAU, q = max(0.001, [0, 0.4, 0.75, 0.96, 1.045][j]), s = sin(w) * q, t = cos(w) * q, b = a + s * r / INNER, d = round(b, INNER - 0.055, h + t * r); return { p: d, n: [-sin(b), 0, cos(b)], u: s, v: t, worn: sort }; });
 }
 export function* charts(y: WorkSlip): Generator<void> {
   const { m, detail } = y; if (detail < 2) return;
@@ -45,6 +45,13 @@ function books(y: WorkSlip, p: On, e: Spot, n: Spot, u0: number, u1: number, h: 
     y.metal(from, of); u += w + 0.003 + lean * high;
   }
 }
+/** A book that lies shut: leather round a block of pages. `c`: the middle of its lower side. */
+export function tome(y: WorkSlip, c: Spot, turn: number, long: number, wide: number, thick: number, of: readonly [number, number], age: number): void {
+  const { m } = y, was = m.age, cs = cos(turn), sn = sin(turn), p = (u: number, h: number, v: number): Spot => [c[0] + cs * u - sn * v, c[1] + h, c[2] + sn * u + cs * v], from = m.points, a = long / 2, b = wide / 2, e: Spot = [cs, 0, sn], g: Spot = [-sn, 0, cs], t = 0.005;
+  m.age = age; for (const h of [0, thick - t]) { y.quad(HARD, p(-a, h + t, -b), p(a, h + t, -b), p(a, h + t, b), p(-a, h + t, b), UP, 0, 0); y.quad(HARD, p(-a, h, b), p(a, h, b), p(a, h + t, b), p(-a, h + t, b), g, 0, 0); for (const s of [-1, 1]) y.quad(HARD, p(a * s, h, -b), p(a * s, h, b), p(a * s, h + t, b), p(a * s, h + t, -b), [e[0] * s, 0, e[2] * s], 0, 0); }
+  y.quad(HARD, p(-a, 0, -b), p(a, 0, -b), p(a, thick, -b), p(-a, thick, -b), [-g[0], 0, -g[2]], 0, 0); y.metal(from, of);
+  m.age = 0.9; const q = 0.006; y.quad(CLOTH, p(-a + q, t, b - q), p(a - q, t, b - q), p(a - q, thick - t, b - q), p(-a + q, thick - t, b - q), g, 0.01, 0.01, 0.3, 0.3); for (const s of [-1, 1]) y.quad(CLOTH, p((a - q) * s, t, -b), p((a - q) * s, t, b - q), p((a - q) * s, thick - t, b - q), p((a - q) * s, thick - t, -b), [e[0] * s, 0, e[2] * s], 0.01, 0.01, 0.3, 0.3); m.age = was;
+}
 /** A rolled chart. */
 function scroll(y: WorkSlip, a: Spot, b: Spot, r: number, age: number): void { y.m.sheet = WITHIN; y.m.age = age; const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); y.turned(CLOTH, a, b, [[0.012, r * 0.15], [0, r * 0.7], [0, r], [l, r * 0.97], [l, r * 0.7], [l - 0.012, r * 0.15]], 8, 0, 0.25); }
 
@@ -61,7 +68,7 @@ export function* shelves(y: WorkSlip): Generator<void> {
     yield;
   }
   // Two that fell, and were not picked up again.
-  book(y, p(0.35, 0.012, 0.75), SHELF.turn + 0.9, 0.9); m.age = 0.7; { const from = m.points, q = p(-0.7, 0.03, 0.62); y.board([q[0] - 0.11, q[1], q[2] - 0.05], [q[0] + 0.11, q[1], q[2] + 0.05], UP, 0.17, 0.045, 0.6); y.metal(from, LEATHER); } yield;
+  book(y, p(0.35, 0.012, 0.75), SHELF.turn + 0.9, 0.9); tome(y, p(-0.7, 0.002, 0.62), 1.1, 0.24, 0.17, 0.045, LEATHER, 0.6); yield;
 }
 
 export function* desk(y: WorkSlip): Generator<void> {
@@ -123,7 +130,7 @@ export function* table(y: WorkSlip): Generator<void> {
     const j: Spot = [0.24, top + 0.030, -0.32]; for (const w of [2.2, 2.75]) y.round(HARD, [j, [j[0] + cos(w) * 0.13, j[1] - 0.004, j[2] + sin(w) * 0.13], [j[0] + cos(w) * 0.27, top + 0.006, j[2] + sin(w) * 0.27]], (k) => [0.010, 0.007, 0.0015][k], 5); y.turned(HARD, [j[0], j[1] - 0.012, j[2]], [j[0], j[1] + 1, j[2]], [[0, 0.015], [0.026, 0.015], [0.028, 0.002]], 9, 0.8); }
   y.metal(from, BRASS); yield;
   { const c: Spot = [0.12, top, 0.90]; from = m.points; m.age = 0.2; y.turned(HARD, c, [c[0], c[1] + 1, c[2]], [[0, 0.075], [0.008, 0.078], [0.012, 0.03], [0.02, 0.018], [0.06, 0.016], [0.065, 0.024], [0.085, 0.024], [0.085, 0.012]], 12, 0.6); y.metal(from, BRASS); m.age = 0.1; y.turned(WOOD, [c[0], c[1] + 0.08, c[2]], [c[0], c[1] + 1, c[2]], [[0, 0.013], [0.035, 0.012], [0.045, 0.010], [0.043, 0.002]], 8, 1); }
-  from = m.points; for (let k = 0; k < 3; k++) { m.age = 0.45 + 0.2 * k; const w = 0.5 + k * 0.35, c = [0.86, top + 0.028 + k * 0.05, -0.36]; y.board([c[0] - cos(w) * 0.13, c[1], c[2] - sin(w) * 0.13], [c[0] + cos(w) * 0.13, c[1], c[2] + sin(w) * 0.13], UP, 0.19 - k * 0.02, 0.048, 0.2 + k * 0.3); } y.metal(from, LEATHER);
+  for (let k = 0; k < 3; k++) tome(y, [0.86, top + 0.002 + k * 0.05, -0.36], 0.5 + k * 0.35, 0.26, 0.19 - k * 0.02, 0.048, k === 1 ? ENAMEL : LEATHER, 0.45 + 0.2 * k);
   { const c: Spot = [0.86, top + 0.156, -0.36]; from = m.points; m.age = 0.1; y.hoop(HARD, [c[0], c[1] + 0.012, c[2]], [1, 0, 0], [0, 0, 1], 0.055, 0.010, 0.022, 14); y.metal(from, BRASS); m.age = 0.1; const g = y.put(GLASS, c[0], c[1] + 0.022, c[2], UP, 0, 0), ring = Array.from({ length: 10 }, (_, k) => y.put(GLASS, c[0] + cos(k / 10 * TAU) * 0.05, c[1] + 0.014, c[2] + sin(k / 10 * TAU) * 0.05, [cos(k / 10 * TAU) * 0.4, 1, sin(k / 10 * TAU) * 0.4], 0, 0)); for (let k = 0; k < 10; k++) m.face(g, ring[k], ring[(k + 1) % 10]); }
   void WHOLE; void STEEL; void min; yield;
 }

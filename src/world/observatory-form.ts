@@ -73,7 +73,7 @@ export const tierAt = (j: number): number => deg(82) * j / TIERS;
 export const onDome = (a: number, up: number, off = 0): Spot => { const r = (DOME + off) * cos(up); return [sin(a) * r, RING + (DOME + off) * STEEP * sin(up), -cos(a) * r]; };
 export const inSlit = (x: number, z: number, more = 0): boolean => abs(x) < SLIT.half + more && z < SLIT.back + more;
 /** The gallery outside, over the crater: from this angle to that one, its edge, and the way out to it. */
-export const GALLERY = { from: deg(122), to: deg(238), in: CORNICE - 0.1, out: 7.95, door: deg(180), half: 0.62, high: 2.15 } as const;
+export const GALLERY = { from: deg(122), to: deg(238), in: CORNICE - 0.1, out: 8.35, door: deg(180), half: 0.62, high: 2.15 } as const;
 /** Whether a copper plate is gone, `g` round and `j` up: over the crater most of them are. */
 export const plateGone = (g: number, j: number): boolean => {
   const a = deg(360) * (g + 0.5) / GORES, up = tierAt(j + 0.5), d = aside(a, deg(186)), much = 1.25 - (d / 0.98) ** 2 - ((up - 0.42) / 0.72) ** 2 + 0.55 * noise(g * 0.61 + 3, j * 0.77, 802);
@@ -192,7 +192,7 @@ export function lightAt(holes: readonly Hole[], room: Room, s: number, x: number
     // The fire lies in one place: past this hole one sees it, or its glow in the crater, or neither.
     if (h.fire > 0) { const a = aside(atan2(dx, ds), TOWARDS.a), up = atan2(dy, hypot(dx, ds)) - TOWARDS.up; fire += h.fire * much * (on + 0.05) * (exp(-((a / 0.45) ** 2) - (up / 0.17) ** 2) + 0.13 * exp(-((a / 1.1) ** 2) - (up / 0.55) ** 2)); }
   }
-  told.sky = 1 - exp(-1.25 * sky); told.fire = 1 - exp(-3.2 * fire);
+  told.sky = 1 - exp(-1.25 * sky); told.fire = 1 - exp(-5.0 * fire);
   return told;
 }
 void min;

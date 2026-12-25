@@ -202,7 +202,7 @@ export function* gallery(y: WorkSlip): Generator<void> {
   if (!detail) return;
   const brackets = fine ? 9 : 5;
   for (let k = 0; k < brackets; k++) {
-    const a = from + 0.10 + (to - from - 0.22) * k / (brackets - 1), e: Spot = [cos(a), 0, sin(a)], w = 0.17, form = [[outer(7.3) - 0.05, 7.35], [outer(7.6) + 0.22, 7.62], [outer(8) + 0.62, 8.10], [r1 - 0.22, 8.52], [r1 - 0.18, top - 0.23]] as const, c = (s: number, j: number): Spot => { const [r, h] = form[j], p = round(a, r, h); return [p[0] + e[0] * w * s, h, p[2] + e[2] * w * s]; }, inn = (s: number, j: number): Spot => { const p = round(a, outer(form[j][1]) - 0.05, form[j][1]); return [p[0] + e[0] * w * s, form[j][1], p[2] + e[2] * w * s]; };
+    const a = from + 0.10 + (to - from - 0.22) * k / (brackets - 1), e: Spot = [cos(a), 0, sin(a)], w = 0.17, form = [[outer(7.3) - 0.05, 7.20], [outer(7.6) + 0.26, 7.52], [outer(8) + 0.78, 8.06], [r1 - 0.22, 8.52], [r1 - 0.18, top - 0.23]] as const, c = (s: number, j: number): Spot => { const [r, h] = form[j], p = round(a, r, h); return [p[0] + e[0] * w * s, h, p[2] + e[2] * w * s]; }, inn = (s: number, j: number): Spot => { const p = round(a, outer(form[j][1]) - 0.05, form[j][1]); return [p[0] + e[0] * w * s, form[j][1], p[2] + e[2] * w * s]; };
     y.patch(CLAY, 1, 4, (i, j) => { const q = form[min(4, j + 1)], o = form[max(0, j - 1)], n = out(a), dr = q[0] - o[0], dh = q[1] - o[1], l = hypot(dr, dh); return { p: c(i ? 1 : -1, j), n: [n[0] * dh / l, -dr / l, n[2] * dh / l], u: k * 3.1 + i * 0.3, v: 0.1 + form[j][1], shade: 0.75 }; });
     if (fine) for (const s of [-1, 1]) y.patch(CLAY, 1, 4, (i, j) => ({ p: i ? c(s, j) : inn(s, j), n: [e[0] * s, 0, e[2] * s], u: k * 3.1 + i * 0.6, v: form[j][1], shade: 0.8 }));
     if (k % 3 === 2) yield;

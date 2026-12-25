@@ -1,9 +1,10 @@
 // The great telescope: a tube of wood in hoops of brass, as long as a boat, in a fork on an iron pillar; the small one that found the way for
 // it, circles with their degrees, weights and wheels. And what stands round it: the steps for whoever looks, a table.
-import { deg, HIGH, PIER, TUBE, tubeAt } from "../../world/observatory-form";
+import { HIGH, PIER, TUBE, tubeAt } from "../../world/observatory-form";
 import { LADDER, STAND } from "../../world/observatory-things";
 import { rand2 } from "../../world/noise";
-import { BRASS, DARK, LEATHER, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
+import { BRASS, LEATHER, STEEL, type Spot, type WorkSlip } from "./observatory-slip";
+import { tome } from "./observatory-inside";
 import { CLOTH, GLASS, HARD, WITHIN, WOOD } from "./mould";
 
 const { cos, PI, sin } = Math, UP: Spot = [0, 1, 0];
@@ -70,7 +71,7 @@ export function* beside(y: WorkSlip): Generator<void> {
   m.age = 0.4; y.board(p(-0.32, high + 0.035, -0.12), p(0.02, high + 0.035, -0.12), UP, 0.20, 0.07, 0.8); y.board(p(-0.32, high + 0.15, -0.235), p(0.02, high + 0.15, -0.235), [0, 0, 1], 0.19, 0.02, 0.3);
   let from = m.points; m.age = 0.08; for (let k = 0; k < 5; k++) { const c = k < 4 ? p(-0.27 + k * 0.08, high + 0.07, -0.12) : p(0.18, high, 0.10), r = 0.017 + 0.007 * rand2(k, 1, 825); y.turned(HARD, c, [c[0], c[1] + 0.1, c[2]], [[0, r], [0.035, r], [0.036, r + 0.008], [0.05, r + 0.008], [0.052, 0.004]], 9, 0.9); } y.metal(from, BRASS);
   from = m.points; m.age = 0.35; const c = p(0.40, high, -0.12); y.turned(HARD, c, [c[0], c[1] + 1, c[2]], [[0, 0.075], [0.02, 0.078], [0.03, 0.055], [0.15, 0.058], [0.16, 0.08], [0.175, 0.03], [0.22, 0.026], [0.225, 0.034], [0.23, 0.005]], 11, 0.4); y.hoop(HARD, [c[0], c[1] + 0.23, c[2]], SIDE, UP, 0.075, 0.008, 0.008, 9, 0, PI); y.metal(from, BRASS); yield;
-  book(y, p(0.02, high + 0.004, 0.16), turn + 0.25, 0.8); from = m.points; m.age = 0.5; for (const e of [0, 1]) { const q = p(-0.36, high + 0.012 + e * 0.045, 0.14); y.board([q[0] - cos(turn + e * 0.4) * 0.13, q[1] + 0.01, q[2] - sin(turn + e * 0.4) * 0.13], [q[0] + cos(turn + e * 0.4) * 0.13, q[1] + 0.01, q[2] + sin(turn + e * 0.4) * 0.13], UP, 0.19, 0.042, e * 0.4 + 0.2); } y.metal(from, LEATHER); void DARK; yield;
+  book(y, p(0.02, high + 0.004, 0.16), turn + 0.25, 0.8); for (const e of [0, 1]) tome(y, p(-0.36, high + 0.001 + e * 0.045, 0.14), turn + e * 0.4, 0.26, 0.19, 0.042, LEATHER, 0.5 + 0.2 * e); yield;
 }
 /** A book that lies open: two curved leaves of old paper on their cover. */
 export function book(y: WorkSlip, c: Spot, turn: number, size: number, tilt = 0): void {
@@ -78,4 +79,3 @@ export function book(y: WorkSlip, c: Spot, turn: number, size: number, tilt = 0)
   m.age = 0.95; for (const e of [-1, 1]) y.patch(CLOTH, 4, 2, (i, j) => { const t = i / 4, h = 0.012 + 0.045 * sin(t * PI * 0.92 + 0.12) * (1 - 0.35 * t); return { p: p(e * t * 0.23, h, (j / 2 - 0.5) * 0.33), n: [e * (t - 0.3) * 0.5 * cos(turn), 1, e * (t - 0.3) * 0.5 * sin(turn)], u: 0.30 + 0.02 * t, v: 0.30 + 0.02 * j, shade: 0.93 }; });
   m.age = 0.6; y.board(p(-0.25, 0.003, 0), p(0.25, 0.003, 0), UP, 0.36 * size, 0.008, 0.3); m.age = was;
 }
-void deg;

@@ -1,9 +1,9 @@
 // The observatory on the rim of the volcano: where it stands, what keeps a walker out of its walls and on its floors, how dark it is in
 // there and what has been left. There is exactly one, always at the same place.
 import { heading, out } from "./couriers";
-import { angleOf, CEILING, clamp, CORNICE, deg, DOME, FOOT, HIGH, holesOf, HEARTH, HOUSE, houseAt, outer, RING, smooth, STEEP, TUBE, type Home } from "./observatory-form";
-import { explore, fromTube, inHouse, type Floor } from "./observatory-ground";
-import { BED, CASE, TABLE } from "./observatory-things";
+import { angleOf, CEILING, clamp, CORNICE, deg, DOME, FOOT, GALLERY, HIGH, holesOf, HEARTH, HOUSE, houseAt, outer, RING, smooth, STEEP, TUBE, type Home } from "./observatory-form";
+import { explore, fromTube, type Floor } from "./observatory-ground";
+import { TABLE } from "./observatory-things";
 import { hull, type Half } from "./giant-ground";
 import { LOOKOUT } from "./lands";
 import type { Find, FindKind, Place } from "./places";
@@ -70,21 +70,20 @@ export function* raiseObservatory(i: number, j: number, ground: (x: number, z: n
     shelter(wx, wz, y) { const deep = read(wx, wz, y, "deep"); return deep === deep ? smooth(1.0, 5, deep) * ((y ?? 0) > level + HIGH - 1 || hypot(...own(wx, wz)) > 8 ? 0.8 : 1) : 0; },
     firm(wx, wz, y) { return read(wx, wz, y, "high") === read(wx, wz, y, "high") ? 1 : 0; },
   };
-  // On the table under the orrery, under the stair, in the dome beside the telescope, on the bed of the house, and at the end of the gallery.
+  // On the table under the orrery, under the stair, beside the telescope, on the floor of the house, and at the far end of the gallery.
   const put = (kind: FindKind, a: number, b: number, y: number, face: number, tilt = 0): void => { place.finds.push({ ...out(seat, a, b), y: level + y, kind, turn: heading(seat, face), tilt } satisfies Find); };
   put("part", 0.62, 0.55, FOOT + TABLE.high + 0.13, 1.2);
   { const a = deg(149); put("cargo", sin(a) * 4.55, -cos(a) * 4.55, FOOT + 0.20, a + 0.15, 0.03); }
   put("rare", -0.95, 1.55, HIGH + 0.075, 0.4);
-  { const at = inHouse(home, 0, 0); void at; const s = -0.6, u = 1.1, p = [house.o[0] + house.a[0] * s + house.x[0] * u, house.o[1] - level + house.a[1] * s + house.x[1] * u, house.o[2] + house.a[2] * s + house.x[2] * u]; put("cargo", p[0], p[2], p[1] + 0.21, 0.5, 0.05); }
-  { const a = deg(232); put("part", sin(a) * 7.15, -cos(a) * 7.15, HIGH - 0.05 + 0.13, 2.1); }
-  void BED; void CASE;
+  { const s = -0.6, u = 1.1, p = [house.o[0] + house.a[0] * s + house.x[0] * u, house.o[1] - level + house.a[1] * s + house.x[1] * u, house.o[2] + house.a[2] * s + house.x[2] * u]; put("cargo", p[0], p[2], p[1] + 0.21, 0.5, 0.05); }
+  { const a = deg(227); put("part", sin(a) * 7.35, -cos(a) * 7.35, HIGH - 0.05 + 0.13, 2.1); }
   place.stone = (wx, wy, wz) => { const [a, b] = own(wx, wz); return stoneAt(home, a, wy - level, b); };
   return place;
 }
 
 /** Metres to what is solid of it, less than 0 in it, for whoever flies: the tower and the dome as if they were closed, the end of the telescope, the house, its chimney. */
 function stoneAt(h: Home, x: number, y: number, z: number): number {
-  const r = hypot(x, z), low = clamp(y, -6, RING), side = r - (y > HIGH - 1.4 && z > 0 ? mix_(outer(low), 7.95, smooth(HIGH - 1.4, HIGH, y) * smooth(-0.35, -0.6, cos(angleOf(x, z)))) : y > CEILING ? CORNICE : outer(low));
+  const r = hypot(x, z), low = clamp(y, -6, RING), side = r - (y > HIGH - 1.4 && z > 0 ? mix_(outer(low), GALLERY.out, smooth(HIGH - 1.4, HIGH, y) * smooth(-0.35, -0.6, cos(angleOf(x, z)))) : y > CEILING ? CORNICE : outer(low));
   const tower = y > RING ? hypot(r, (y - RING) / STEEP) - DOME - 0.1 : side;
   const [s, u, v] = hull(h.house, x, y + h.level, z), ds = abs(s) - HOUSE.z - HOUSE.wall, du = abs(u) - HOUSE.x - HOUSE.wall, dv = v - HOUSE.high - (HOUSE.ridge - HOUSE.high) * clamp(1 - abs(u) / HOUSE.x, 0, 1);
   const box = hypot(max(0, ds), max(0, du), max(0, dv)) + min(0, max(ds, du, dv)), stack = hypot(max(0, abs(x - HEARTH.x) - 0.5), max(0, abs(z - HEARTH.z) - 0.5), max(0, y - HEARTH.high)) - 0.05;

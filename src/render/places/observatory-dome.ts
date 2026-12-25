@@ -74,7 +74,7 @@ export function* slit(y: WorkSlip): Generator<void> {
   yield;
   // The one that was slid aside: a leaf as long as the slit, bent as the dome is, on two rails.
   const x0 = SLIT.half + 0.12, x1 = x0 + 1.12;
-  for (const under of fine ? [false, true] : [false]) { m.sheet = COPPER; m.age = 0.35; y.patch(CLAY, fine ? 3 : 1, many, (i, j) => { const x = x0 + (x1 - x0) * i / (fine ? 3 : 1), p = along(x, 0.03 + 0.93 * j / many, under ? 0.13 : 0.17), f = faces(p); return { p, n: under ? [-f[0], -f[1], -f[2]] : f, u: x * 1.0, v: j / many * 13, worn: 0.75, shade: under ? 0.3 : 1 }; }); }
+  for (const under of fine ? [false, true] : [false]) { m.sheet = COPPER; m.age = 0.35; y.patch(CLAY, fine ? 3 : 1, many, (i, j) => { const x = x0 + (x1 - x0) * i / (fine ? 3 : 1), p = along(x, 0.03 + 0.93 * j / many, under ? 0.13 : 0.17), f = faces(p); return { p, n: under ? [-f[0], -f[1], -f[2]] : f, u: x * 1.0, v: j / many * 13, worn: 0.48, shade: under ? 0.3 : 1 }; }); }
   if (fine) { m.sheet = COPPER; m.age = 0.5; for (const x of [x0, (x0 + x1) / 2, x1]) { const p = Array.from({ length: many + 1 }, (_, k) => along(x, 0.03 + 0.93 * k / many, 0.19)); y.beam(CLAY, p, (k) => faces(p[k]), 0.035, 0.06, [false, true, true], undefined, x); } for (const t of [0.05, 0.35, 0.65, 0.94]) { const p = Array.from({ length: 5 }, (_, k) => along(x0 + (x1 - x0) * k / 4, t, 0.19)); y.beam(CLAY, p, (k) => faces(p[k]), 0.05, 0.05, [false, true, true], undefined, t); } }
   yield;
   // The rod behind the slit: a ball of brass, a vane, and at its end two small moons.
