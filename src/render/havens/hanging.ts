@@ -6,11 +6,11 @@ import { floorAt, inX, inZ, outX, outZ } from "../../world/stilts";
 import { CLIFF_DYES, cliffhouse, type Door } from "./cliffhouse";
 import { bed, BLOOM, bush, DRY, GREEN, GREY, hang, tree } from "./greens";
 import { hollow, keep, pit } from "./hollow";
-import { BEARS_BUNDLE, BEARS_LAMP, BEARS_LANCE, BEARS_WATER, clamp, IRON, KEEPS, type Kit, LINEN, mix, type Person, SITS, STANDS, STARES, WALKS, WAVES, WOOD } from "./kit";
+import { BEARS_BUNDLE, BEARS_LAMP, BEARS_LANCE, BEARS_WATER, clamp, CLOTH, IRON, KEEPS, type Kit, LINEN, mix, type Person, SITS, STANDS, STARES, WALKS, WAVES, WOOD } from "./kit";
 import { deck } from "./landing";
-import { boulder, channel, climbing, drop, gangboard, ledge, longBridge, pier, strut, terrace, ties } from "./ledges";
+import { boulder, channel, climbing, drop, gangboard, ledge, lift, longBridge, pier, strut, terrace, ties } from "./ledges";
 import { beast, crossers, person, washing, welcome } from "./life";
-import { barrel, bundle, net } from "./pans";
+import { barrel, bundle } from "./pans";
 import { flags, heap, jar, lantern, mast, perch, settle, type P3 } from "./pieces";
 import type { Site } from "./site";
 import { fallen, gangway, steps } from "./timber";
@@ -20,7 +20,7 @@ import { bridge, pennon } from "./works";
 const TAU = Math.PI * 2;
 /** So many houses are built in every detail, the nearest to the table first: as many as there is room for in the kit (`POINTS`). What the rest of a village
  * takes is reckoned from what there is of it; the numbers have been measured on all of them (tests/hanging.test.ts watches over that). */
-const fine = (v: Hanging): number => clamp(Math.floor((56500 - 7850 - 325 * v.decks.length - 94 * v.homes.reduce((n, h) => n + h.floors, 0) - 64 * v.struts.length + (v.left ? 500 : 0)) / 365), 0, 44);
+const fine = (v: Hanging): number => clamp(Math.floor((56500 - 10400 - 325 * v.decks.length - 94 * v.homes.reduce((n, h) => n + h.floors, 0) - 64 * v.struts.length) / 365), 0, 44);
 export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   const warm = !v.strict && !v.left, dyes = v.strict ? [LINEN] : [...k.pick(v.left ? CLIFF_DYES.left : CLIFF_DYES.warm)], lit = v.strict ? 1 : warm ? k.between(0.62, 0.8) : 0;
   yield* deck(k, v.far);
@@ -45,6 +45,7 @@ export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   for (const h of v.homes) doors.push(yield* cliffhouse(k, h, { lit, dyes, left: v.left, lie: v.lie, far: v.far, lived: warm, smoke: warm, plain: !near.has(h) }));
   for (const t of v.towers) { keep(k, t, lit); yield; }
   for (const p of v.piers) pier(k, p); for (const r of v.boulders) boulder(k, r); yield;
+  for (const l of v.lifts) { lift(k, l, (y) => v.lie.face(1, l.x, y), v.left); yield; }
   for (const c of v.channels) channel(k, c, v.left); for (const [n, d] of v.drops.entries()) if (!v.left) drop(k, d, n < v.drops.length - 1 || d.deep < 40);
   yield;
   if (v.strict) ranks(k, s, v); else yield* grown(k, v);
@@ -84,8 +85,8 @@ function* lived(k: Kit, s: Site, v: Hanging, dyes: readonly number[], doors: rea
   for (const [n, d] of doors.entries()) { const h = v.homes[n]; if (h.side < 0 || !k.chance(0.25)) continue; const e = k.chance(0.5) ? 1 : -1; heap(k, d.x + d.oz * e * 1.1 - d.ox * 0.25, d.y + 0.03, d.z - d.ox * e * 1.1 - d.oz * 0.25, 2, 0.35); if (n % 8 === 7) yield; }
   for (const n of stone) for (let i = 0; i < 2; i++) { const q = spot(k, v, n, 0.6); if (!q || !k.chance(0.6)) continue; if (k.chance(0.4)) barrel(k, ...q); else heap(k, ...q, 3, 0.7); }
   yield;
-  // Under the decks: nets with what has to stay cool, bundles on ropes.
-  for (const n of wood) { const p = v.decks[n]; if (k.chance(0.5)) bundle(k, outX(p, k.between(-0.8, 0.8) * p.hx, p.hz - 0.4), p.y - 0.5, outZ(p, 0, p.hz - 0.4), k.between(1.4, 4.5), k.pick(dyes)); if (k.chance(0.22)) { const a = k.between(-0.7, 0.1) * p.hx, w = k.between(2, 3.2), at = (c: number): P3 => [outX(p, c, p.hz + 0.1), p.y - 0.4, outZ(p, c, p.hz + 0.1)]; net(k, at(a), at(a + w), k.between(2.2, 4)); } }
+  // Under the decks: bundles on ropes, with what has to stay cool.
+  for (const n of wood) { const p = v.decks[n]; if (k.chance(0.5)) bundle(k, outX(p, k.between(-0.8, 0.8) * p.hx, p.hz - 0.4), p.y - 0.5, outZ(p, 0, p.hz - 0.4), k.between(1.4, 4.5), k.pick(dyes)); }
   yield;
   // Washing: before the houses, and over the lanes.
   let lines = 0; for (const n of [...stone, ...wood]) { if (lines > 7 || !k.chance(0.55)) continue; const p = v.decks[n], a = spot(k, v, n, 0.25); if (!a) continue; const l = k.between(3, 5.5), b: P3 = [a[0] + Math.cos(p.turn) * l, a[1], a[2] - Math.sin(p.turn) * l]; if (!open(v, n, b[0], b[2], 0.2) || !open(v, n, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, 0.2)) continue; for (const q of [a, b]) { k.use(WOOD, 0); k.pole([[q[0], q[1] - 0.2, q[2]], [q[0], q[1] + 2.5, q[2]]], 0.045, 4); } washing(k, [a[0], a[1] + 2.4, a[2]], [b[0], b[1] + 2.4, b[2]], [LINEN, LINEN, ...dyes]); lines++; }
@@ -93,8 +94,10 @@ function* lived(k: Kit, s: Site, v: Hanging, dyes: readonly number[], doors: rea
   for (const [i, h] of v.homes.entries()) { if (lines > 13 || h.side < 0) continue; const g = v.homes.find((q, j) => j > i && q.side > 0 && Math.abs(q.y - h.y) < 4 && q.x - q.hx - h.x - h.hx > 2.2 && q.x - q.hx - h.x - h.hx < 9 && Math.abs(q.z - h.z) < 4); if (!g || !k.chance(0.7)) continue; const y = Math.max(h.y, g.y) + 2.2, a: P3 = [h.x + h.hx, y, h.z + h.hz * 0.7], b: P3 = [g.x - g.hx, y + 0.1, g.z + g.hz * 0.7]; washing(k, a, b, [LINEN, LINEN, ...dyes]); lines++; }
   yield;
   // Long cloths that hang down the bare rock from beams: they are what one sees of it from down the gorge.
-  let hung = 0; for (let t = 0; t < 30 && hung < 3; t++) { const x = k.between(-46, 46), wide = k.between(3, 4.4), long = k.between(15, 25), top = k.between(o ? 58 : 48, 90); if (v.homes.some((h) => h.side > 0 && Math.abs(h.x - x) < h.hx + wide / 2 + 1.2 && h.y - 2 < top + 2 && h.y + wallOf(h) + 3 > top - long) || v.decks.some((p) => p.side > 0 && Math.abs(p.x - x) < p.hx + wide / 2 + 0.8 && p.y > top - long - 1 && p.y - 4 < top) || v.channels.some((c) => c.path.some((p) => Math.abs(p[0] - x) < 4 && p[1] < top + 2 && p[1] > top - long - 2)) || v.drops.some((d) => Math.abs(d.x - x) < 3.5 && d.y > top - long && d.y - d.deep < top) || (o && x > o.x0 - 2 && x < o.x1 + 2 && top - long < o.y + archAt(o, x) + 3)) continue; pennon(k, x, top, wide, long, dyes[hung % dyes.length], (a, b) => lie.face(1, a, b)); hung++; }
+  let hung = 0; for (let t = 0; t < 60 && hung < 4; t++) { const x = k.between(-60, 60), wide = k.between(4, 6.4) * (t < 40 ? 1 : 0.7), long = k.between(24, 38) * (t < 40 ? 1 : 0.6), top = k.between(o ? 62 : 52, 96); if (v.homes.some((h) => h.side > 0 && Math.abs(h.x - x) < h.hx + wide / 2 + 1.2 && h.y - 2 < top + 2 && h.y + wallOf(h) + 3 > top - long) || v.decks.some((p) => p.side > 0 && Math.abs(p.x - x) < p.hx + wide / 2 + 0.8 && p.y > top - long - 1 && p.y - 4 < top) || v.channels.some((c) => c.path.some((p) => Math.abs(p[0] - x) < 4 && p[1] < top + 2 && p[1] > top - long - 2)) || v.drops.some((d) => Math.abs(d.x - x) < 3.5 && d.y > top - long && d.y - d.deep < top) || (o && x > o.x0 - 2 && x < o.x1 + 2 && top - long < o.y + archAt(o, x) + 3)) continue; pennon(k, x, top, wide, long, dyes[hung % dyes.length], (a, b) => lie.face(1, a, b)); hung++; }
   yield;
+  // From rim to rim, high over everything that flies there, two lines with cloths as large as sheets: whoever comes round the next bend sees them first.
+  for (const e of [-1, 1]) { const x = e * k.between(40, 62), y = k.between(82, 98), a: P3 = [x, y, lie.face(1, x, y) - 0.4], x1 = x - e * k.between(-14, 26), y1 = y + k.between(-7, 7), b: P3 = [x1, y1, lie.face(-1, x1, y1) + 0.4]; bunting(k, a, b, k.between(13, 18), [...dyes, LINEN]); yield; }
   // Lamps along the edges.
   for (const n of [...stone, ...wood]) for (const e of [-1, 1]) { const p = v.decks[n]; if (!k.chance(p.kind === "stone" ? 0.7 : 0.4)) continue; const a = e * (p.hx - 0.2), x = outX(p, a, p.hz - 0.2), z = outZ(p, a, p.hz - 0.2), up = k.between(2.1, 2.6); if (p.gates.some((g) => Math.hypot(g.x - x, g.z - z) < g.wide / 2 + 0.4)) continue; const y = p.y; k.use(WOOD, 0); k.pole([[x, y - 0.3, z], [x, y + up, z]], 0.05, 4); const ox = outX(p, a, p.hz + 0.25), oz = outZ(p, a, p.hz + 0.25); k.use(WOOD, 0); k.pole([[x, y + up - 0.05, z], [ox, y + up + 0.03, oz]], 0.03, 3); lantern(k, ox, y + up - 0.32, oz, 1.1, 7, 1.3); }
   // On the long bridge as well, and at its ends.
@@ -123,6 +126,11 @@ function* lived(k: Kit, s: Site, v: Hanging, dyes: readonly number[], doors: rea
   // Goats stand wherever nobody would think they could.
   k.aside(() => { for (let i = 0, t = 0; i < 3 && t < 40; t++) { const n = k.pick(stone), q = spot(k, v, n, 0.8); if (!q) continue; beast(k, q[0], q[1] - 0.02, q[2], k.chance(0.5) ? SITS : STANDS, k.between(-3, 3)); i++; } });
   birds(k, s, v);
+}
+/** Large cloths on a rope between two places. */
+function bunting(k: Kit, a: P3, b: P3, sag: number, dyes: readonly number[]): void {
+  const long = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.round(long / 6.2), at = (t: number): P3 => [mix(a[0], b[0], t), mix(a[1], b[1], t) - sag * 4 * t * (1 - t), mix(a[2], b[2], t)]; k.use(WOOD, 0); k.rope(k.hang(a, b, sag, 24), 0.045, 0.4);
+  for (let i = 1; i < n; i++) { if (k.chance(0.12)) continue; const w = k.between(0.8, 1.35) / long, t = (i + k.between(-0.2, 0.2)) / n, p = at(t - w), q = at(t + w), h = k.between(1.8, 3.4), dye = k.pick(dyes); k.use(CLOTH, dye); const phase = k.roll(); k.sheet(2, 2, (u, v, s) => { const y = 1 - v; s.x = mix(p[0], q[0], u); s.z = mix(p[2], q[2], u); s.y = mix(p[1], q[1], u) - y * h; s.a = u * 2; s.b = v * h; s.c = 0.7 * y; s.d = phase; s.open = 1; }); }
 }
 /** The yard before the houses in the hollow: round rooms under it, people, ladders that lean on the walls, a fire that never goes out. */
 function* town(k: Kit, v: Hanging, dyes: readonly number[]): Generator<void> {

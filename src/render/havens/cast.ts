@@ -25,12 +25,12 @@ export interface Cast {
   dispose(): void;
 }
 
-/** Up to which height the dunes towards the light shade a place. */
-export function duneShade(x: number, z: number, L: Vector3): number {
+/** Up to which height the dunes towards the light shade a place, or whatever ground there is; only what lies farther away than `from` (m). */
+export function duneShade(x: number, z: number, L: Vector3, from = 70): number {
   const flat = Math.hypot(L.x, L.z), rise = L.y / Math.max(flat, 1e-3);
   if (rise > 0.75) return -1e4;
   let top = -1e4;
-  for (let d = 70, n = 0; n < 16; n++, d *= 1.27) top = Math.max(top, height(x + L.x / flat * d, z + L.z / flat * d) - d * Math.max(rise, 0));
+  for (let d = from, n = 0; n < 16; n++, d *= 1.27) top = Math.max(top, height(x + L.x / flat * d, z + L.z / flat * d) - d * Math.max(rise, 0));
   return top;
 }
 

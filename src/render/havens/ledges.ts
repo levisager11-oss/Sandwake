@@ -126,15 +126,15 @@ export function drop(k: Kit, d: Drop, basin: boolean): void {
 }
 
 // --- Lifts ----------------------------------------------------------------------------------------------------------
-/** A platform that runs on two rails of timber up the leaning cliff, and beside it a net full of stones that goes down while it goes up. `lie`: where the wall is at a height. */
-export function lift(k: Kit, l: Lift, face: (y: number) => number): void {
+/** A platform that runs on two rails of timber up the leaning cliff, and beside it a net full of stones that goes down while it goes up. `face`: where the wall is at a height. `dead`: nobody has wound it for years; it hangs where it was, and the net has torn. */
+export function lift(k: Kit, l: Lift, face: (y: number) => number, dead: boolean): void {
   const z0 = face(l.foot) + 2.0, z1 = face(l.beam) + 2.0, up = l.beam - l.foot, at = (x: number, y: number, out: number): P3 => [l.x + x, y, mix(z0, z1, (y - l.foot) / up) + out], W = 1.3, phase = k.roll(), way = up - 4.2;
   for (const x of [-W * 0.8, W * 0.8, l.aside]) { const n = Math.max(2, Math.round(up / 9)); k.use(WOOD, 0); k.pole(Array.from({ length: n + 1 }, (_, i) => at(x, mix(l.foot - 0.6, l.beam, i / n), -0.75)), 0.13, 4); }
-  for (let y = l.foot + 1; y < l.beam; y += 4.2) { const p = at(0, y, -0.9); k.use(WOOD, 0); k.pole([[p[0] - W * 1.2, y, p[2]], [l.x + l.aside + Math.sign(l.aside) * 0.5, y, p[2]]], 0.09, 4); for (const x of [-W * 0.8, W * 0.8]) { k.use(WOOD, 0); k.pole([at(x, y, -0.9), [l.x + x, y - 0.3, face(y) - 0.4]], 0.07, 3); } }
+  for (let y = l.foot + 1; y < l.beam; y += 6.4) { const p = at(0, y, -0.9); k.use(WOOD, 0); k.pole([[p[0] - W * 1.2, y, p[2]], [l.x + l.aside + Math.sign(l.aside) * 0.5, y, p[2]]], 0.09, 4); for (const x of [-W * 0.8, W * 0.8]) { k.use(WOOD, 0); k.pole([at(x, y, -0.9), [l.x + x, y - 0.3, face(y) - 0.4]], 0.07, 3); } }
   // The stand over it, with the drum the ropes run over.
   const h = l.beam + 1.4, t = at(0, l.beam, 0); for (const x of [-W * 1.15, W * 1.15]) { k.use(WOOD, 0); k.pole([[l.x + x, h, t[2] - 4.2], [l.x + x, h + 0.1, t[2] + 1.0]], [0.16, 0.13], 5, 0, true); k.use(WOOD, 0); k.pole([[l.x + x, h - 3, face(h - 3) - 0.3], [l.x + x, h, t[2] + 0.3]], 0.10, 4); }
   k.use(WOOD, 0); k.pole([[l.x - W * 1.3, h + 0.35, t[2]], [l.x + Math.max(W * 1.3, l.aside + 0.4), h + 0.35, t[2]]], 0.24, 8, 0, true);
-  const lean = (z1 - z0) / up, tiny = k.tiny;
+  const lean = (z1 - z0) / up, tiny = k.tiny; if (dead) return;
   k.hoist = { low: l.foot + 2.0, high: h + 0.2, way, phase, out: way * lean };
   const D = 0.95, fy = l.foot, fz = z0; k.use(WOOD, 0); k.box(l.x, fy + 0.12, fz, W, 0.07, D, 0, 0, 0, true);
   for (const e of [-1, 1]) { k.box(l.x + e * W * 0.96, fy + 0.6, fz, 0.05, 0.05, D); for (const f of [-1, 1]) { k.box(l.x + e * W * 0.95, fy + 0.55, fz + f * D * 0.95, 0.045, 0.45, 0.045); k.pole([[l.x + e * W * 0.95, fy + 0.95, fz + f * D * 0.95], [l.x + e * W * 0.55, fy + 1.95, fz], [l.x + e * W * 0.55, h + 0.2, t[2] + 0.1]], 0.03, 3); } }
@@ -146,4 +146,15 @@ export function lift(k: Kit, l: Lift, face: (y: number) => number): void {
 }
 /** A pier under what strict people have built, and a block that has come down from the cliff. */
 export function pier(k: Kit, p: Pier): void { block(k, p.x, p.z, p.low, p.high, p.hx, p.hz, 0, { lime: 0, strict: true }, false); }
-export function boulder(k: Kit, r: Boulder): void { k.use(ROCK, RED); k.box(r.x, r.y, r.z, r.hx, r.hy, r.hz, r.turn, r.tip, r.tip * 0.6); k.use(ROCK, RED); k.box(r.x + r.hx * 0.35, r.y - r.hy * 0.25, r.z + r.hz * 0.3, r.hx * 0.75, r.hy * 0.8, r.hz * 0.8, r.turn + 0.7, -r.tip * 0.7, r.tip); }
+export function boulder(k: Kit, r: Boulder): void {
+  // A block whose corners have all been knocked off differently, some of its sides split once more, and what has crumbled from it.
+  const lump = (x: number, y: number, z: number, hx: number, hy: number, hz: number, turn: number, tip: number): void => {
+    const f = new Frame(x, y, z, turn, tip * 0.5, tip * 0.3), big = hx > 2, N = big ? 7 : 5, rings: P3[][] = [], fresh = 0.35 + 0.65 * k.shake();
+    for (const [h, w] of big ? [[-1, 0.92], [-0.25, 1.06], [0.45, 0.98], [0.86, 0.70]] : [[-1, 1], [0.2, 1.02], [0.85, 0.72]]) rings.push(Array.from({ length: N }, (_, i) => { const a = -(i + 0.35 * k.shake()) / N * 6.283, c = Math.cos(a), s = Math.sin(a), m = 1 / Math.max(Math.abs(c), Math.abs(s)) ** 0.75, q = w * m * (0.80 + 0.26 * k.shake()); return f.at(c * hx * q, h * hy * (0.9 + 0.2 * k.shake()), s * hz * q); }));
+    // (Every face for itself: rock breaks in planes.)
+    const side = (p: P3, q: P3, t: P3): void => { const ux = q[0] - p[0], uy = q[1] - p[1], uz = q[2] - p[2], vx = t[0] - p[0], vy = t[1] - p[1], vz = t[2] - p[2]; k.use(ROCK, RED, 0.5); const n = k.points; for (const e of [p, q, t]) k.point(e[0], e[1], e[2], uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx, 9, 1 + e[1] - y + hy, 0, fresh, 0.6 + 0.4 * Math.min(1, (e[1] - y + hy) / hy)); k.corner(n, n + 1, n + 2); };
+    for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < N; i++) { const a = rings[j][i], b = rings[j][(i + 1) % N], c = rings[j + 1][(i + 1) % N], d = rings[j + 1][i]; if ((i + j) % 2) { side(a, b, c); side(a, c, d); } else { side(a, b, d); side(b, c, d); } }
+    const top = rings[rings.length - 1], m: P3 = [top.reduce((n, p) => n + p[0], 0) / N, top.reduce((n, p) => n + p[1], 0) / N + hy * 0.06, top.reduce((n, p) => n + p[2], 0) / N]; for (let i = 0; i < N; i++) side(top[i], top[(i + 1) % N], m);
+  };
+  lump(r.x, r.y, r.z, r.hx, r.hy, r.hz, r.turn, r.tip);
+}

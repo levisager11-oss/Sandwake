@@ -281,6 +281,8 @@ void main() {
         // The canyon's own colours, and its layers (render/canyon.glsl.ts and cliff.glsl.ts).
         float k = 0.62 * texture(uSkins, vec3(q.x * 0.0017 + 0.3, (vOwn.y + 1.6 * (T.a - 0.5)) / 71.0, ${STONE}.0)).a + 0.38 * texture(uSkins, vec3(q.x * 0.006, vOwn.y / 23.0, ${STONE}.0)).a;
         colour = mix(vec3(0.255, 0.135, 0.100), vec3(0.405, 0.205, 0.138), smoothstep(0.30, 0.42, k)); colour = mix(colour, vec3(0.585, 0.355, 0.235), smoothstep(0.44, 0.53, k)); colour = mix(colour, vec3(0.755, 0.625, 0.485), smoothstep(0.58, 0.68, k)) * clamp(0.40 + tone, 0.3, 1.5);
+        // (Where it broke off not long ago it is paler, and has no varnish yet.)
+        colour = mix(colour, vec3(0.610, 0.385, 0.262) * (0.55 + 0.75 * tone), 0.75 * vOn.w);
       }
       if (stuff == ${K.DRESSED}) {
         // Great blocks, set without mortar by somebody who measured everything.
@@ -357,11 +359,12 @@ void main() {
     // Pale stone in courses, as sailors lay it: well, and without a line. vOn: along the wall, up, what has run down it or splashed up, how much lime is on it.
     vec4 T = texture(uSkins, vec3(q / 9.0 + 0.37, ${STONE}.0)), t = vec4(0.5, 0.5, 0.74, 0.5); float close = 1.0 - smoothstep(110.0, 340.0, dist);
     if (close > 0.0 && uLevel > 0) t = mix(t, texture(uSkins, vec3(q / 1.9, ${GRAIN}.0)), close);
-    float loose = (T.a - 0.5) * 1.3 + (t.a - 0.5) * 0.7, y = (vOn.y + 0.05 * (T.x - 0.5)) / 0.47, row = floor(y), x = vOn.x / 1.12 + fract(sin(row * 12.99) * 437.5), id = floor(x), each = fract(sin(dot(vec2(id, row), vec2(12.98, 78.23))) * 437.5);
-    float joint = max(line((abs(fract(x) - 0.5) - 0.5) * 1.12, 0.016), line((abs(y - row - 0.5) - 0.5) * 0.47, 0.016)) * (1.0 - smoothstep(70.0, 260.0, dist)) * smoothstep(0.22, 0.62, T.a + 0.5 * (t.a - 0.5));
+    // (Red ones are laid as they were picked up from the slope, smaller and without mortar.)
+    bool red = vStuff.y > 15; int tint = vStuff.y & 15; vec2 laid_ = red ? vec2(0.66, 0.29) : vec2(1.12, 0.47);
+    float loose = (T.a - 0.5) * 1.3 + (t.a - 0.5) * 0.7, y = (vOn.y + 0.05 * (T.x - 0.5)) / laid_.y, row = floor(y), x = vOn.x / laid_.x + fract(sin(row * 12.99) * 437.5), id = floor(x), each = fract(sin(dot(vec2(id, row), vec2(12.98, 78.23))) * 437.5);
+    float joint = max(line((abs(fract(x) - 0.5) - 0.5) * laid_.x, 0.016), line((abs(y - row - 0.5) - 0.5) * laid_.y, 0.016)) * (1.0 - smoothstep(70.0, 260.0, dist)) * smoothstep(0.22, 0.62, T.a + 0.5 * (t.a - 0.5));
     float lime = smoothstep(-0.30, 0.16, vOn.w - 0.52 + loose * 0.95), run = smoothstep(0.46, 0.74, texture(uSkins, vec3(vOn.x / 6.5, vOn.y / 62.0, ${RUST}.0)).a + 0.10 * (T.a - 0.5));
-    bool red = vStuff.y > 15; int tint = vStuff.y & 15;
-    colour = mix(red ? vec3(0.262, 0.140, 0.098) : vec3(0.335, 0.302, 0.252), red ? vec3(0.660, 0.455, 0.325) : vec3(0.690, 0.648, 0.565), clamp(0.52 + loose * 0.75 + (each - 0.5) * 0.42 * (1.0 - smoothstep(120.0, 400.0, dist)), 0.0, 1.0)) * (1.0 - 0.55 * joint);
+    colour = mix(red ? vec3(0.262, 0.140, 0.098) : vec3(0.335, 0.302, 0.252), red ? vec3(0.660, 0.455, 0.325) : vec3(0.690, 0.648, 0.565), clamp(0.52 + loose * 0.75 + (each - 0.5) * (red ? 0.34 : 0.42) * (1.0 - smoothstep(red ? 50.0 : 120.0, red ? 170.0 : 400.0, dist)), 0.0, 1.0)) * (1.0 - 0.55 * joint);
     vec3 coat = vec3(0.745, 0.722, 0.675) * (0.95 + 0.26 * loose); if (tint > 0) coat = mix(coat, DYES[tint] * 1.7, red ? 0.42 : 0.30); if (red) coat *= vec3(1.05, 0.985, 0.90);
     // (Under so many coats one hardly sees the single stones any more, only that the wall was never even.)
     float lumps = close * (texture(uSkins, vec3(q / 4.7 + 0.61, ${STONE}.0)).a - 0.5);

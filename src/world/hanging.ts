@@ -46,8 +46,8 @@ export interface Span { a: P3; b: P3; sag: number; wide: number; lost: readonly 
 export interface Channel { path: P3[] }
 /** Water that falls from the end of a channel. */
 export interface Drop { x: number; y: number; z: number; deep: number }
-/** A platform on ropes, between a low place and the drum over a high one; its counterweight hangs so far beside it. */
-export interface Lift { x: number; z: number; foot: number; beam: number; turn: number; aside: number }
+/** A platform that is wound up a leaning wall on two rails, from a low place to the drum over a high one; its counterweight runs so far beside it. */
+export interface Lift { x: number; foot: number; beam: number; aside: number }
 
 /** A pier of grey blocks, from the rock up to what it carries. */
 export interface Pier { x: number; z: number; low: number; high: number; hx: number; hz: number }

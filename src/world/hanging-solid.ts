@@ -34,6 +34,7 @@ export function hangingSolid(v: Hanging): Solid {
   }
   way(v.gangway.a, v.gangway.b, 3);
   const s = v.span; for (let k = 0; k < PIECES; k++) { const t0 = k / PIECES, t1 = (k + 1) / PIECES; if (s.lost && t1 > s.lost[0] && t0 < s.lost[1]) continue; const a = spanAt(s, t0), b = spanAt(s, t1), dx = b[0] - a[0], dz = b[2] - a[2], run = Math.hypot(dx, dz); block((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.45, (a[2] + b[2]) / 2, s.wide, 0.6, run / 2 + 0.2, Math.atan2(dx, dz), 0, (b[1] - a[1]) / run); }
+  for (const l of v.lifts) beam(l.x, l.foot, v.lie.face(1, l.x, l.foot) + 1.4, l.x, l.beam + 1.4, v.lie.face(1, l.x, l.beam) + 1.4, 0.9);
   for (const c of v.channels) for (let k = 1; k < c.path.length; k++) beam(...c.path[k - 1], ...c.path[k], 0.3);
   return all.solid();
 }

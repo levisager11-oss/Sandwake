@@ -262,8 +262,9 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
           s.cast = clock; light.copy(L);
           caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
           cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange, site, L, origin);
-          cast.uniforms.uDune.value = site.light || site.hanging ? -1e4 : duneShade(site.x, site.z, L); // (there are no dunes by the sea and in a gorge, and its own rock is in the picture of the shadows)
-          { const h = site.hanging, [ox, oz] = h ? site.world(h.span.b[0], h.span.b[2]) : [0, 0]; cast.uniforms.uBeyond.value = h ? duneShade(ox, oz, L) : -1e4; } // (the other side of the gorge is not)
+          // (There are no dunes by the sea, and its own rock is in the picture of the shadows. In a gorge the walls are as well, but not what lies behind the next bend, and the other side of the gorge is not.)
+          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L, site.hanging ? 430 : 70);
+          { const h = site.hanging, [ox, oz] = h ? site.world(h.span.b[0], h.span.b[2]) : [0, 0]; cast.uniforms.uBeyond.value = h ? duneShade(ox, oz, L) : -1e4; }
         } else cast.follow(site, origin);
       } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
       else cast.follow(nearest.site, origin); // too far for new ones, but the scene's zero point moves on

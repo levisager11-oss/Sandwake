@@ -99,14 +99,14 @@ describe("a village on the wall of a gorge", () => {
 
   it("keeps the budget", () => {
     let most = 0;
-    for (const { name, k, soft } of [...built, ...canyon.filter((h) => !some.includes(h)).slice(0, 24).map((h) => ({ name: `${h.name} ${keyOf(h)}`, ...raise(h, 1) }))]) {
+    for (const { name, k, soft } of [...built, ...canyon.filter((h) => !some.includes(h)).map((h) => ({ name: `${h.name} ${keyOf(h)}`, ...raise(h, 1) }))]) {
       const living = k.people.length * 570 + k.beasts.length * 760 + k.perches.length * 60; most = Math.max(most, k.points);
       expect(k.points, name).toBeLessThan(POINTS - 1); expect(k.big + k.small, name).toBeLessThan(CORNERS - 6); expect(soft.points, name).toBeLessThan(9000); expect(soft.corners, name).toBeLessThan(48000); expect(k.people.length, name).toBeLessThanOrEqual(CROWD);
       expect((k.big + k.small + soft.corners) / 3 + living, name).toBeLessThan(72000);
       for (let i = 0; i < k.points * 3; i++) if (!Number.isFinite(k.places[i])) throw new Error("a place that is no number: " + name);
       for (let i = 0; i < k.points * 4; i++) if (!Number.isFinite(k.on[i])) throw new Error("a point without its numbers: " + name);
     }
-    expect(most).toBeGreaterThan(40000);
+    expect(most).toBeGreaterThan(40000); expect(most, "no room left").toBeLessThan(61300);
   }, 90000);
 
   it("is lit where people live, white where a ruler has been at work, and by one lamp where they have left", () => {
