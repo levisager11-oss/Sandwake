@@ -1,6 +1,7 @@
 // Finds out, all by itself and in real flight, what the other lands cost a device: whether building their shaders holds up
 // the picture, and how long a picture takes on their borders and inside. Only in builds for testing.
 import { BEGINNINGS, LANDS, type Land } from "../world/lands";
+import type { Object3D } from "three";
 import type { LandscapeStage } from "./stage";
 
 export const nextFrame = (): Promise<number> => new Promise((r) => requestAnimationFrame(r));
@@ -20,13 +21,15 @@ const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1,
 const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0;
 /** The mean, what 99 of 100 stay under, the longest, how many came late; and the processor's part. */
 const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1);
+/** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
+const SMOOTH = 17.6;
 /** Over the dunes between 24 and 40 km away from every other land. */
 const HOME = { x: 3000, z: -8000 };
 
 export async function measure({ stage, put, fly }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace;
   let at = 0;
-  const step = (name: string): void => say(++at + " / " + (2 + LANDS.length * 3) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (2 + LANDS.length * 3) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false;
@@ -49,7 +52,13 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       out.push("begins " + told(await fly(5)));
       const s = Math.sin(b.heading), c = -Math.cos(b.heading);
       put(b.x + s * 9000, b.z + c * 9000, b.heading, 120); step(land + ", inside"); await fly(2.5);
-      out.push("inside " + told(await fly(5)));
+      const whole = await fly(5); out.push("inside " + told(whole));
+      // Where that is not smooth the device says itself what it is: the same flight again, each time without one part of the picture.
+      if (mean(whole.ms) > SMOOTH) for (const [name, part] of [["steam", [stage.over]], ["ground", [stage.parts.sand]], ["things", stage.still]] as [string, readonly Object3D[]][]) {
+        step(land + ", without " + name, true); put(b.x + s * 9000, b.z + c * 9000, b.heading, 120);
+        const hidden = part.filter((o) => o.visible); for (const o of hidden) o.visible = false;
+        try { await fly(0.7); out.push("without " + name + " " + told(await fly(2))); } finally { for (const o of hidden) o.visible = true; }
+      }
       lines.push(land + ": " + out.join(", "));
     }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));

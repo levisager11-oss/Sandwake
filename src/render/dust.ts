@@ -81,7 +81,7 @@ export function createDust(light: Light): Dust {
         vUp = aLook.z + dot(vec3(viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2]), vec3(mat2(c, s, -s, c) * position.xy * aPlace.w, 0.0));
         vRound = mat2(c, s, -s, c) * position.xy; vSun = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
         vAt = position.xy; vFar = -mv.z; vDense = aLook.x * smoothstep(2.0, 11.0, vFar) * unveiled(p); vSeed = fract(aLook.w); vSunny = floor(aLook.w) / 15.0;
-        gl_Position = projectionMatrix * mv;
+        gl_Position = vDense < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny; varying vec3 vEye, vSun;
@@ -167,7 +167,8 @@ export function createDust(light: Light): Dust {
         float far = length(mv.xyz);
         // Thick enough to see from far away, gone when you are inside it.
         vA = 0.075 * smoothstep(0.0, 0.12, up) * smoothstep(1.0, 0.35, up) * exp(-far / 2600.0) * smoothstep(30.0, 220.0, far) * uThere[int(aSeed.w + 0.5)] * unveiled(p); vFar = -mv.z;
-        gl_Position = projectionMatrix * mv;
+        // (What would be thrown away in every pixel is not begun with.)
+        gl_Position = vA < 0.003 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
       varying vec2 vAt; varying float vA, vFar; varying vec3 vEye;
