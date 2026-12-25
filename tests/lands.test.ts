@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groundAt, height } from "../src/world/dunes";
-import { atHome, depthOf, FLOOR, HOME, landAt, LANDS, SALT, SEA, seaward, STEEPEST, type Land } from "../src/world/lands";
+import { atHome, crustAt, depthOf, FLOOR, HOME, landAt, LANDS, SALT, SEA, seaward, STEEPEST, type Land } from "../src/world/lands";
 import { rand2 } from "../src/world/noise";
 import { columnsNear } from "../src/world/air";
 import { placeIn } from "../src/world/places";
@@ -41,6 +41,11 @@ describe("the lands", () => {
     }
   });
   it("salt is as flat as water", () => { for (let k = 0; k < 500; k++) { const [ox, oz] = at(k, 60000, 1001); if (landAt(inside.salt[0] + ox, oz).share >= 1) expect(height(inside.salt[0] + ox, oz)).toBe(SALT); } });
+  it("two thirds of the salt are water; the crust between holds for the most part, and where it does not lies mostly along the shores", () => {
+    let water = 0, thin = 0, firm = 0; const N = 40000;
+    for (let k = 0; k < N; k++) { const [ox, oz] = at(k, 60000, 1004), c = crustAt(inside.salt[0] + ox, oz); expect(c.water >= 0 && c.water <= 1 && c.thin >= 0 && c.thin <= 1).toBe(true); if (c.water > 0.5) { water++; expect(c.thin).toBeLessThan(0.5); } else if (c.thin > 0.5) thin++; else firm++; }
+    expect(water / N).toBeGreaterThan(0.58); expect(water / N).toBeLessThan(0.72); expect(thin / N).toBeGreaterThan(0.05); expect(firm / N).toBeGreaterThan(0.14);
+  });
   it("the canyon has a floor one can fly along: from wherever one is in it, one gets on for kilometres", () => {
     let deep = 0, high = 0; for (let k = 0; k < 20000; k++) { const [ox, oz] = at(k, 40000, 1002), h = height(inside.canyon[0] + ox, inside.canyon[1] + oz); if (h < FLOOR + 40) deep++; if (h > 200) high++; }
     expect(deep / 20000).toBeGreaterThan(0.04); expect(deep / 20000).toBeLessThan(0.3); expect(high / 20000).toBeGreaterThan(0.5);

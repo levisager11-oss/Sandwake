@@ -60,6 +60,21 @@ export function atHome(x: number, z: number, r = 0): boolean {
 /** The salt lies at this height, all of it (m), and the dunes sink so far below it. */
 export const SALT = 24, SUNK = 60;
 
+/** What lies on the salt at a place. `water`: a finger of it over the crust, 0 (dry) to 1; from a half on it is a mirror. `thin`: how little the
+ * crust there bears, 0 (firm, pale) to 1 (dark and wet); from a half on it breaks under an aircraft. Under water it holds. */
+export interface Crust { water: number; thin: number }
+const crust: Crust = { water: 0, thin: 0 };
+/** The answer is overwritten by the next question. The graphics card asks the same (render/salt.glsl.ts). */
+export function crustAt(x: number, z: number): Crust {
+  const s = noise(x / 3700, z / 3700, 411) + 0.42 * noise(x / 1150, z / 1150, 412) + 0.12 * noise(x / 230, z / 230, 413);
+  crust.water = smooth(WATER - 0.05, WATER + 0.05, s);
+  // Thin along the shores of the water, and in pools that have only just dried up.
+  crust.thin = (1 - crust.water) * Math.max(smooth(WATER - 0.17, WATER - 0.10, s), smooth(0.40, 0.48, noise(x / 410, z / 410, 414)));
+  return crust;
+}
+/** From this value on there is water: on some two thirds of the salt. */
+const WATER = -0.14;
+
 /** The great volcano: its middle, how far it reaches, how high it is, and the width of its crater (m). */
 export const VOLCANO = { x: 80500, z: 3000, reach: 9500, high: 780, rim: 420 } as const;
 /** Side of the squares with one cinder cone at most (m). */
