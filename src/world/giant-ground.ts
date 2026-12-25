@@ -39,7 +39,7 @@ export class Net {
 }
 
 /** Metres from every point to the nearest one where `is` is not 0 (after Felzenszwalb and Huttenlocher). */
-function* distance(is: Uint8Array, nu: number, nv: number): Generator<void, Float32Array> {
+export function* distance(is: Uint8Array, nu: number, nv: number): Generator<void, Float32Array> {
   const d = new Float32Array(nu * nv), most = Math.max(nu, nv), v = new Int32Array(most), z = new Float32Array(most + 1), f = new Float32Array(most);
   for (let k = 0; k < d.length; k++) d[k] = is[k] ? 0 : 1e8;
   for (let run = 0; run < 2; run++) {
