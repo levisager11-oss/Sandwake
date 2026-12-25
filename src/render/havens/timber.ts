@@ -39,7 +39,7 @@ export function floor(k: Kit, p: Pad, o: FloorLook = {}): void {
     const w0 = -hw + i * wide + 0.008, w1 = w0 + wide - 0.016, up = (k.shake() - 0.5) * 0.035; let l0 = -hl - 0.05 - 0.24 * k.shake(), l1 = hl + 0.05 + 0.24 * k.shake();
     if (k.shake() < p.gone) { if (k.shake() < 0.3) continue; if (k.shake() < 0.5) l0 = mix(l0, l1, 0.15 + 0.7 * k.shake()); else l1 = mix(l0, l1, 0.15 + 0.7 * k.shake()); }
     k.use(BOARD, dye);
-    const nv = Math.max(1, Math.round((l1 - l0) / 2.8)), t = 0.075;
+    const nv = Math.max(1, Math.round((l1 - l0) / 3.3)), t = 0.075;
     quad(at(l1, w0, up), at(l1, w1, up), at(l0, w1, up), at(l0, w0, up), [l1, w0], nv, open);
     quad(at(l0, w0, up - t), at(l0, w1, up - t), at(l1, w1, up - t), at(l1, w0, up - t), [l0, w0], 1, 0.45);
     quad(at(l1, w0, up - t), at(l1, w1, up - t), at(l1, w1, up), at(l1, w0, up), [l1, w0], 1, 0.85);
@@ -101,19 +101,21 @@ export function post(k: Kit, q: Post, grown: number, sides = q.r > 0.24 ? 5 : 4)
 /** The collar of salt round something that stands in the water. */
 export function crust(k: Kit, x: number, z: number, r: number, grown: number): void {
   const wide = 0.16 + 0.045 * grown + 0.16 * k.shake(), turn = k.shake() * 6;
-  k.use(CRUST, 0);
+  k.use(CRUST, 0); const first = k.points;
   k.sheet(5, 2, (u, v, p) => {
     // (A low, lumpy skirt: farther up the crust is no more than a coat, and the shader puts that on.)
     const i = Math.round(v * 2), a = -u * TAU + turn, lump = 0.9 + 0.75 * k.uneven(Math.cos(a) * 2 + x * 3, Math.sin(a) * 2 + z * 3 + i, 0.9, 71), out = r * 0.9 + [wide * 2.7, wide * 1.35, 0][i] * lump, y = UNDER + [-0.07, 0.10 + wide * 0.35 * lump, 0.24 + wide * 0.9 * lump][i];
-    p.x = x + Math.cos(a) * out; p.z = z + Math.sin(a) * out; p.y = y; p.a = a * r; p.b = y; p.open = 0.8;
+    p.x = x + Math.cos(a) * out; p.z = z + Math.sin(a) * out; p.y = y; p.a = a * r; p.b = y; p.open = 0.95;
   }, true);
+  // (It lies in the light much as the ground does: otherwise one would see its corners.)
+  for (let i = first; i < k.points; i++) { const o = i * 4, F = k.faces, l = 127 / Math.hypot(F[o], F[o + 1] + 190, F[o + 2]); F[o] *= l; F[o + 1] = (F[o + 1] + 190) * l; F[o + 2] *= l; }
 }
 
 /** The railing round a floor, but not where a way arrives. */
 export function railing(k: Kit, p: Pad, o: { ropes?: boolean; high?: number } = {}): void {
   const high = o.high ?? 1.02, edges: [number, number, number, number][] = [[-p.hx, p.hz, p.hx, p.hz], [p.hx, p.hz, p.hx, -p.hz], [p.hx, -p.hz, -p.hx, -p.hz], [-p.hx, -p.hz, -p.hx, p.hz]];
   for (const [a0, b0, a1, b1] of edges) {
-    const long = Math.hypot(a1 - a0, b1 - b0), n = Math.max(1, Math.round(long / 1.9)), inset = 0.13;
+    const long = Math.hypot(a1 - a0, b1 - b0), n = Math.max(1, Math.round(long / 2.3)), inset = 0.13;
     let run: P3[] = [];
     const flush = (): void => {
       if (run.length > 1) { k.use(WOOD, 0); if (o.ropes) k.rope(run, 0.03, 0.03); else k.pole([run[0], ...run.slice(1, -1).filter((_, i) => i % 2), run[run.length - 1]], 0.048, 3); const tiny = k.tiny; k.tiny = true; k.rope(run.map(([x, y, z]) => [x, y - high * 0.46, z] as const), 0.02, 0.02); k.tiny = tiny; }

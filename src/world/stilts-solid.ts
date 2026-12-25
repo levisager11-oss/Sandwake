@@ -21,7 +21,8 @@ export function solidOf(v: Village): Solid {
   const block = (x: number, y: number, z: number, hx: number, hy: number, hz: number, turn: number, sx = 0, sz = 0, ridge = 0): void => { blocks.push({ x, y, z, hx, hy, hz, c: Math.cos(turn), s: Math.sin(turn), sx, sz, ridge, far: Math.hypot(hx, hy + ridge + Math.abs(sx) * hx + Math.abs(sz) * hz, hz) }); };
   const beam = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, r0: number, r1 = r0): void => { const l = Math.hypot(bx - ax, by - ay, bz - az) || 1e-3; beams.push({ ax, ay, az, ux: (bx - ax) / l, uy: (by - ay) / l, uz: (bz - az) / l, l, r0, r1, x: (ax + bx) / 2, y: (ay + by) / 2, z: (az + bz) / 2, far: l / 2 + Math.max(r0, r1) }); };
 
-  for (const p of v.pads) if (p.gone < 0.9) block(p.x, p.y - 0.3, p.z, p.hx, 0.3, p.hz, p.turn, p.sx, p.sz);
+  // (Under a low stage nobody can pass: that is one block down to the salt.)
+  for (const p of v.pads) { const deep = p.y < UNDER + 3 ? (p.y - UNDER) / 2 : 0.3; block(p.x, p.y - deep, p.z, p.hx, deep, p.hz, p.turn, p.sx, p.sz); }
   for (const h of v.huts) {
     // (A ruin still has its walls, up to where they have come down.)
     const wall = h.ruin > 0.6 ? h.wall * 0.7 : h.wall;
@@ -54,6 +55,7 @@ export function solidOf(v: Village): Solid {
       const c = craneAt(m);
       beam(m.x, m.y, m.z, m.x, c.mast, m.z, 0.5, 0.35); beam(c.butt[0], c.butt[1], c.butt[2], c.tip[0], c.tip[1], c.tip[2], 0.5, 0.25);
       beam(c.butt[0], c.butt[1] - 1.4, c.butt[2], c.butt[0], c.butt[1], c.butt[2], 1.2);
+      block(c.hub[0], c.hub[1], c.hub[2], 0.65, WHEEL * 0.9, WHEEL * 0.9, m.turn);
     } else beam(m.x, m.y, m.z, m.x, m.top, m.z, m.r, m.r * 0.5);
   }
 
@@ -117,10 +119,11 @@ export const millAt = (top: number): { low: number; high: number } => ({ low: to
 export const MILL_FOOT = 3.0;
 /** How far below its top the lamp house of a lookout begins (m). */
 export const LAMP_HOUSE = 6.2;
-/** The mast of a crane, and both ends of its beam. */
-export function craneAt(m: { x: number; z: number; y: number; top: number; r: number; turn: number }): { mast: number; butt: [number, number, number]; tip: [number, number, number] } {
+/** The mast of a crane, both ends of its beam, and the middle of the wheel in which two people walk, WHEEL m from its rim. */
+export const WHEEL = 2.1;
+export function craneAt(m: { x: number; z: number; y: number; top: number; r: number; turn: number }): Record<"butt" | "tip" | "hub", [number, number, number]> & { mast: number } {
   const mast = m.y + (m.top - m.y) * 0.62, rise = (m.top - mast) / m.r, s = Math.sin(m.turn), c = Math.cos(m.turn), back = 7;
-  return { mast, butt: [m.x - s * back, mast - rise * back, m.z - c * back], tip: [m.x + s * m.r, m.top, m.z + c * m.r] };
+  return { mast, butt: [m.x - s * back, mast - rise * back, m.z - c * back], tip: [m.x + s * m.r, m.top, m.z + c * m.r], hub: [m.x + s * 1.2 + c * 2.2, m.y + WHEEL + 0.25, m.z + c * 1.2 - s * 2.2] };
 }
 /** (For tests: whether a place lies over the boards of a floor.) */
 export const overPad = (v: Village, x: number, z: number, y: number): boolean => v.pads.some((p) => Math.abs(inX(p, x, z)) < p.hx && Math.abs(inZ(p, x, z)) < p.hz && Math.abs(floorAt(p, x, z) - y) < 0.4);

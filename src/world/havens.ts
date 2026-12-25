@@ -90,7 +90,7 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   if (wet) spot = yield* inSalt(i, j);
   if (!spot) return null;
   // (The first ones one comes to in the salt are always lived in.)
-  const t = rand2(i, j, 104) * (wet && depthOf("salt", spot.x, spot.z) < NEWCOMERS ? 0.42 : 1);
+  const t = wet ? rand2(i, j, 114) * (depthOf("salt", spot.x, spot.z) < NEWCOMERS ? 0.42 : 1) : rand2(i, j, 104);
   // The same name must not stand next to itself: neighbours take steps that never meet.
   const name = NAMES[((i * 7 + j * 19) % NAMES.length + NAMES.length) % NAMES.length];
   const haven: Haven = {

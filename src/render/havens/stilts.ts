@@ -72,7 +72,7 @@ function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: rea
   const wide = v.pads.filter((p) => p.y > UNDER + 6 && p.hx > 3.5);
   // At the doors: jars, boxes, and somebody who has been waiting.
   for (const d of doors) {
-    const sx = d.oz, sz = -d.ox, e = k.chance(0.5) ? 1 : -1; if (k.chance(0.65)) heap(k, d.x + sx * e * 1.35 - d.ox * 0.3, d.y + 0.03, d.z + sz * e * 1.35 - d.oz * 0.3, 2 + Math.floor(k.roll() * 2), 0.5);
+    const sx = d.oz, sz = -d.ox, e = k.chance(0.5) ? 1 : -1; if (k.chance(0.5)) heap(k, d.x + sx * e * 1.35 - d.ox * 0.3, d.y + 0.03, d.z + sz * e * 1.35 - d.oz * 0.3, 2 + Math.floor(k.roll() * 2), 0.5);
   }
   // On the floors what people leave there: slabs of salt, sacks, barrels, and nets that dry on a rail.
   for (const p of wide) for (let n = 0; n < 3; n++) { if (!k.chance(p.hx * p.hz / 48)) continue; const q = spot(p, 0.55); if (!q) continue; if (k.chance(0.6)) goods(k, q[0], q[1] - 0.02, q[2], p.turn + k.between(-0.5, 0.5), k.pick(dyes)); else barrel(k, ...q); }
@@ -99,17 +99,17 @@ function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: rea
   yield;
   // --- People: on the floors, on the ways, and below in the water at their work.
   let folk = 0; for (const p of [...wide].sort((p, q) => q.z - p.z)) {
-    if (folk > 8) break; const q = spot(p, 0.4); if (!q || !k.chance(0.75)) continue;
+    if (folk > 4) break; const q = spot(p, 0.4); if (!q || !k.chance(0.75)) continue;
     const what = k.roll(), edge = Math.atan2(-q[0], v.far - q[2]);
     if (what < 0.3) { const r = spot(p, 0.4), mid = r && [(r[0] + q[0]) / 2, (r[2] + q[2]) / 2]; if (r && mid && Math.hypot(r[0] - q[0], r[2] - q[2]) > 2.5 && [0.25, 0.5, 0.75].every((t) => open(p, mix(q[0], r[0], t), mix(q[2], r[2], t), 0.35))) { person(k, q[0], q[1], q[2], WALKS, 0, [r[0], r[2]]); k.people[k.people.length - 1].run = [r[1], 0, 0, 0]; } else person(k, ...q, STANDS, edge); }
     else person(k, ...q, what < 0.45 ? SITS : what < 0.85 ? WAVES : STANDS, edge + k.between(-0.5, 0.5));
     folk++;
   }
-  const work = v.cones.filter((c) => c.r < 4); for (let n = 0; n < 3 && work.length; n++) { const c = work[Math.floor(k.roll() * work.length)], a = k.roll() * TAU, x = c.x + Math.cos(a) * (c.r + 0.8), z = c.z + Math.sin(a) * (c.r + 0.8); if (v.cones.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.3)) continue; person(k, x, UNDER - 0.06, z, STANDS, Math.atan2(c.x - x, c.z - z)); const q = k.people[k.people.length - 1]; q.bears = BEARS_STAFF; q.size = 1; q.run = AFLOAT(UNDER - 0.06); }
+  const work = v.cones.filter((c) => c.r < 4); for (let n = 0; n < 2 && work.length; n++) { const c = work[Math.floor(k.roll() * work.length)], a = k.roll() * TAU, x = c.x + Math.cos(a) * (c.r + 0.8), z = c.z + Math.sin(a) * (c.r + 0.8); if (v.cones.some((o) => Math.hypot(o.x - x, o.z - z) < o.r + 0.3)) continue; person(k, x, UNDER - 0.06, z, STANDS, Math.atan2(c.x - x, c.z - z)); const q = k.people[k.people.length - 1]; q.bears = BEARS_STAFF; q.size = 1; q.run = AFLOAT(UNDER - 0.06); }
   welcome(k, s, tx, dyes, near);
   crossers(k, { a: v.bridge.a, b: v.bridge.b, props: [0, 0] }, 3);
   yield;
-  yield* wading(k, v, 3);
+  yield* wading(k, v, 2);
   // Birds: on every ridge, and in the water between the cones.
   for (let n = 0; n < 16; n++) { const x = k.between(-46, 46), z = k.between(-30, 58); if (v.cones.every((c) => Math.hypot(c.x - x, c.z - z) > c.r + 0.5)) { perch(k, x, UNDER + 0.01, z); if (k.chance(0.5)) perch(k, x + 0.8, UNDER + 0.01, z + 0.5); } }
   Object.assign(k.circle, { x: 0, y: 12, z: v.far * 0.5, r: 30 });

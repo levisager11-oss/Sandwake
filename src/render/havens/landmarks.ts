@@ -1,7 +1,7 @@
 // The one tall thing by which one knows a village in the salt from afar: the mill whose sails go round an upright axle,
 // the lookout with its lamp, the crane, and for those with a ruler thin masts with white lights.
 import { UNDER, type Mark, type P3 } from "../../world/stilts";
-import { craneAt, LAMP_HOUSE, millAt, MILL_FOOT } from "../../world/stilts-solid";
+import { craneAt, LAMP_HOUSE, millAt, MILL_FOOT, WHEEL } from "../../world/stilts-solid";
 import { BOARD, CLOTH, INDIGO, IRON, type Kit, LINEN, MADDER, mix, OCHRE, RAW_BOARD, REED, ROOM, SACK, TAU, WOOD } from "./kit";
 import { lantern, perch } from "./pieces";
 import { beam, boards, floor, Frame, rungs } from "./timber";
@@ -75,7 +75,7 @@ function* lookout(k: Kit, m: Mark, o: MarkLook): Generator<void> {
 
 /** A beam as long as a ship on a mast, weighed down with stones at its near end; from the far one a net full of salt goes up and down. */
 function* crane(k: Kit, m: Mark, o: MarkLook): Generator<void> {
-  const { mast: high, butt, tip } = craneAt(m), s = Math.sin(m.turn), c = Math.cos(m.turn), side = (p: P3, e: number): P3 => [p[0] + c * e, p[1], p[2] - s * e], on = (t: number, e = 0, u = 0): P3 => [mix(butt[0], tip[0], t) + c * e, mix(butt[1], tip[1], t) + u, mix(butt[2], tip[2], t) - s * e];
+  const { mast: high, butt, tip, hub } = craneAt(m), s = Math.sin(m.turn), c = Math.cos(m.turn), side = (p: P3, e: number): P3 => [p[0] + c * e, p[1], p[2] - s * e], on = (t: number, e = 0, u = 0): P3 => [mix(butt[0], tip[0], t) + c * e, mix(butt[1], tip[1], t) + u, mix(butt[2], tip[2], t) - s * e];
   k.use(WOOD, 0); k.pole([[m.x, m.y - 0.3, m.z], [m.x, high + 2.6, m.z]], [0.45, 0.24], 8, 0, true);
   for (const e of [-1, 1]) for (const b of [-1, 1]) { k.use(WOOD, 0); k.pole([[m.x + (c * e + s * b) * 2.9, m.y - 0.2, m.z + (-s * e + c * b) * 2.9], [m.x, m.y + (high - m.y) * 0.62, m.z]], 0.16, 5); }
   // The beam: two trunks side by side that meet at its end, and laced together.
@@ -86,7 +86,7 @@ function* crane(k: Kit, m: Mark, o: MarkLook): Generator<void> {
   k.use(WOOD, 0); const cage = on(0.02, 0, -1.5); k.box(cage[0], cage[1], cage[2], 1.0, 0.85, 0.9, m.turn, 0, 0, true);
   const head: P3 = [m.x, high + 2.5, m.z]; for (const t of [0.03, 0.55, 0.98]) for (const e of [-0.25, 0.25]) { k.use(WOOD, 0); k.rope([side(head, e * 0.4), on(t, e, t * (1 - t))], 0.04); }
   yield;
-  { const R = 2.1, hub: P3 = [m.x + s * 1.2 + c * 2.2, m.y + R + 0.25, m.z + c * 1.2 - s * 2.2], M = 12, rim = (i: number, e: number): P3 => { const a = i / M * TAU; return [hub[0] + s * Math.cos(a) * R + c * e, hub[1] + Math.sin(a) * R, hub[2] + c * Math.cos(a) * R - s * e]; };
+  { const R = WHEEL, M = 12, rim = (i: number, e: number): P3 => { const a = i / M * TAU; return [hub[0] + s * Math.cos(a) * R + c * e, hub[1] + Math.sin(a) * R, hub[2] + c * Math.cos(a) * R - s * e]; };
     for (let i = 0; i < M; i++) { for (const e of [-0.6, 0.6]) { k.use(WOOD, 0); k.pole([rim(i, e), rim(i + 1, e)], 0.07, 3); if (i % 2 === 0) { k.use(WOOD, 0); k.pole([side(hub, e), rim(i, e)], 0.05, 3); } } k.use(BOARD, RAW_BOARD); boards(k, rim(i, -0.6), rim(i + 1, -0.6), rim(i + 1, 0.6), rim(i, 0.6), [0, i], 1, 1, 0.8); }
     k.use(WOOD, 0); k.pole([side(hub, -1.1), side(hub, 1.1)], 0.12, 6, 0, true); for (const e of [-1, 1]) { k.use(WOOD, 0); k.pole([side(hub, e), [hub[0] + c * e, m.y - 0.1, hub[2] - s * e]], 0.12, 5); } }
   // What hangs from it.

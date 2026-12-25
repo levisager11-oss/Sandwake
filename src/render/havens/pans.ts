@@ -7,7 +7,7 @@ import { beam } from "./timber";
 
 /** A cone of salt, as steep as it can lie; on one side somebody has already taken some away. */
 export function cone(k: Kit, c: Cone, strict: boolean): void {
-  const big = c.r > 4, nu = big ? 18 : k.fine > 0 ? 10 : 7, nv = big ? 6 : 4, turn = k.shake() * TAU, bitten = strict ? 0 : 0.28 * k.shake();
+  const big = c.r > 4, nu = big ? 16 : k.fine > 0 ? 8 : 6, nv = big ? 6 : 3, turn = k.shake() * TAU, bitten = strict ? 0 : 0.28 * k.shake();
   k.use(CRUST, 0);
   k.sheet(nu, nv, (u, v, p) => {
     // (Its foot runs out softly, its tip is round.)

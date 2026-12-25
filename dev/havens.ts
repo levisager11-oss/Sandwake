@@ -78,7 +78,7 @@ async function shot(v: View): Promise<unknown> {
   if (v.hour !== undefined) stage.time = v.hour;
   if (v.t !== undefined) clock = v.t;
   await havens.warm(haven, null, stage.origin);
-  await rocks.warm(haven.x, haven.z, [haven.table]);
+  await rocks.warm(haven.x, haven.z, [haven.table]); await stage.near(haven.x, haven.z);
   stage.resize(64, 36);
   for (let i = 0; i < (v.n ?? (jump ? 90 : 14)); i++) draw(v, clock + i / 60);
   resize();

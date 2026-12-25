@@ -13,7 +13,7 @@ export function* landing(k: Kit, far: number, grown: number, left: boolean): Gen
     const m = (n + 0.5) * PART, c = Math.cos(m), s = Math.sin(m), put = (t: number, r: number): [number, number] => [c * r - s * t, s * r + c * t];
     k.use(BOARD, TABLE_BOARD);
     // (Seen from above, what runs to the right while the other runs up is the way against the clock, then the way in.)
-    k.sheet(5, 12, (u, v, p) => { const r = DEEP * (1 - v) + 0.02, t = (0.5 - u) * 2 * HALF * r, [x, z] = put(t, r); p.x = x; p.z = far + z; p.y = 0; p.a = t; p.b = r; p.c = x; p.d = z; p.open = 1; });
+    k.sheet(4, 10, (u, v, p) => { const r = DEEP * (1 - v) + 0.02, t = (0.5 - u) * 2 * HALF * r, [x, z] = put(t, r); p.x = x; p.z = far + z; p.y = 0; p.a = t; p.b = r; p.c = x; p.d = z; p.open = 1; });
     k.use(BOARD, RAW_BOARD);
     k.sheet(2, 3, (u, v, p) => { const r = DEEP * v + 0.02, t = (0.5 - u) * 2 * HALF * r, [x, z] = put(t, r); p.x = x; p.z = far + z; p.y = -0.10; p.a = t; p.b = r; p.open = 0.5; });
     // What it lies on: a beam under every seam, and one round its rim.

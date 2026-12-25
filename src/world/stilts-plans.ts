@@ -1,6 +1,6 @@
 // How the villages in the salt are laid out: four ways in which one can have grown, two for those that somebody has
 // drawn first, and what is left of one when everybody has gone. See stilts.ts for the space it all lies in.
-import { Builder, clamp, floorAt, inX, inZ, outX, outZ, UNDER, WIDE, type Hut, type Roof, type Village } from "./stilts";
+import { Builder, clamp, floorAt, inX, inZ, outX, outZ, UNDER, WIDE, type Hut, type P3, type Roof, type Village } from "./stilts";
 
 const TAU = Math.PI * 2;
 export type Kind = "warm" | "cold" | "left";
@@ -107,21 +107,22 @@ function street(b: Builder): void {
   for (let k = 0; k < n; k++) {
     const [x0, z0] = at(k), [x1, z1, y] = at(k + 1), long = Math.hypot(x1 - x0, z1 - z0);
     // (The step on which one arrives lies about as high as the table.)
-    spine.push(b.pad((x0 + x1) / 2, (z0 + z1) / 2, k === 3 ? -1.4 : y, long / 2 - 0.8, k === 3 ? 3 : 2.1, Math.atan2(-(z1 - z0) * flip, (x1 - x0) * flip), { apart: 4.6, cross: false }));
+    spine.push(b.pad((x0 + x1) / 2, (z0 + z1) / 2, k === 3 ? -1.4 : y, long / 2 - 0.8, k === 3 ? 3 : 2.1, Math.atan2(-(z1 - z0) * flip, (x1 - x0) * flip), { apart: 5.6, cross: false }));
   }
   for (let k = 1; k < n; k++) b.join(spine[k - 1], spine[k], { wide: 2.6, kind: "steps" });
+  let low = 0;
   spine.forEach((s, k) => {
     const p = b.v.pads[s];
     if (k < n - 1) { const hz = b.between(4.0, 4.9), q = b.pad(outX(p, b.between(-0.8, 0.8), -3.2 - hz), outZ(p, 0, -3.2 - hz), p.y + b.between(-0.6, 4.4), b.between(5.4, 6.2), hz, p.turn + b.between(-0.06, 0.06)); people(b, q, { lofts: 0.45 }); b.join(s, q, { kind: "steps" }); if (k % 3 === 1) stow(b, q); }
     // Before the street the houses lie lower, so that one looks over their roofs.
-    if (k !== 3 && k < n - 1 && b.chance(0.62)) { const hz = b.between(3.8, 4.4), q = b.pad(outX(p, 0, 3.4 + hz), outZ(p, 0, 3.4 + hz), p.y - b.between(3.2, 5.6), b.between(4.8, 5.8), hz, p.turn + b.between(-0.1, 0.1)); people(b, q, { lofts: 0 }); b.join(s, q, { kind: "steps" }); if (b.chance(0.5)) landing(b, q, 0, 6.6, 2); }
+    if (k !== 3 && k < n - 1 && low < 3 && b.chance(0.6)) { low++; const hz = b.between(3.8, 4.4), q = b.pad(outX(p, 0, 3.4 + hz), outZ(p, 0, 3.4 + hz), p.y - b.between(3.2, 5.6), b.between(4.8, 5.8), hz, p.turn + b.between(-0.1, 0.1)); people(b, q, { lofts: 0 }); b.join(s, q, { kind: "steps" }); if (low === 1) landing(b, q, 0, 6.6, 2); }
   });
   const last = b.v.pads[spine[n - 1]], c = b.pad(last.x + flip * 1.5, last.z - 7.4, last.y + 1.2, 4.4, 4, last.turn, { apart: 3.6, thick: 0.3 }), p = b.v.pads[c];
   b.join(spine[n - 1], c, { kind: "steps" });
   b.v.marks.push({ kind: "crane", x: p.x, z: p.z, y: p.y, top: b.between(27, 31), r: b.between(17, 20), turn: flip * b.between(1.9, 2.3) });
   const m = b.v.marks[0], hx = m.x + Math.sin(m.turn) * m.r, hz = m.z + Math.cos(m.turn) * m.r;
   b.v.cones.push({ x: hx, z: hz, r: 7.2, high: 5.3 }); b.cones(hx, hz, 0.3, 5, 5, 6, 2.1);
-  landing(b, spine[2], 2, 7.5, 2); landing(b, spine[4], -1, 7.5, 1);
+  landing(b, spine[low % 2 ? 2 : 4], 1, 7.5, 2);
   b.cones(-flip * 34, 38, 0.15, 6, 3, 5, 1.8); b.cones(0, -22, -0.1, 8, 2, 5.4, 2);
   b.arrive(spine[3], clamp(b.v.pads[spine[3]].x, -8, 8));
 }
@@ -130,7 +131,7 @@ function street(b: Builder): void {
 function rookery(b: Builder): void {
   b.v.far = Math.round(b.between(95, 99));
   const list: number[] = [], spots: [number, number][] = [[b.between(-5, 5), 41]];
-  for (let t = 0; t < 400 && spots.length < 13; t++) { const a = b.roll() * TAU, r = Math.sqrt(b.roll()), x = Math.cos(a) * r * 45, z = 1 + Math.sin(a) * r * 37; if (Math.hypot(x, z - 1) > 9.5 && spots.every(([p, q]) => Math.hypot(p - x, q - z) > 13.6)) spots.push([x, z]); }
+  for (let t = 0; t < 400 && spots.length < 12; t++) { const a = b.roll() * TAU, r = Math.sqrt(b.roll()), x = Math.cos(a) * r * 45, z = 1 + Math.sin(a) * r * 37; if (Math.hypot(x, z - 1) > 9.5 && spots.every(([p, q]) => Math.hypot(p - x, q - z) > 13.6)) spots.push([x, z]); }
   spots.forEach(([x, z], k) => {
     const back = clamp((41 - z) / 76, 0, 1), y = k ? clamp(-6 + 11 * back + b.between(-4.5, 5), -10, 9.5) : -1.4;
     const p = b.pad(x, z, y, b.between(4.3, 5.8), b.between(3.7, 4.6), clamp(x * -0.012, -0.5, 0.5) + b.between(-0.3, 0.3), { apart: 5.4, lean: 2.4, thick: 0.19 });
@@ -208,6 +209,8 @@ function forsake(b: Builder): void {
     for (let n = p.first; n < p.last; n++) { const q = v.posts[n]; q.top = floorAt(p, q.hx, q.hz) - 0.3; }
   });
   v.huts.forEach((h: Hut) => { h.ruin = b.chance(0.24) ? 0.15 : b.between(0.35, 1); if (h.under) h.ruin = Math.min(h.ruin, 0.4); });
+  // (Ways end where the floors are now.)
+  const on = (n: number, [x, , z]: P3): P3 => [x, floorAt(v.pads[n], x, z), z]; for (const w of v.ways) { w.a = on(w.from, w.a); w.b = on(w.to, w.b); }
   let fell = 0; for (const w of v.ways) if (b.chance(w.kind === "hung" ? 0.6 : 0.4) || !fell) { w.lost = true; fell++; }
   for (const c of v.cones) { c.r *= b.between(0.8, 1.5); c.high = c.r * b.between(0.3, 0.55); }
   for (const o of v.boats) if (o.hung !== null && b.chance(0.6)) { o.hung = null; o.y = UNDER + 0.1; o.roll = b.between(0.3, 0.9); }

@@ -105,7 +105,7 @@ export function rampsOf(k: Rock | Wreck): Ramps {
 /** How high the blown sand of a rock or a wreck stands over the open sand; dx, dz from its axis (or the mound's middle). */
 export function heapAt(k: Rock | Wreck, dx: number, dz: number): number {
   const d = Math.hypot(dx, dz), { at, swept } = rampsOf(k);
-  if (d > swept) return 0;
+  if (d > swept || !swept) return 0;
   const x = (Math.atan2(dz, dx) / TAU + 1) * ROUND, i = Math.floor(x), f = x - i, a = i % ROUND * 3, b = (i + 1) % ROUND * 3;
   blown.from = at[a] + (at[b] - at[a]) * f; blown.high = at[a + 1] + (at[b + 1] - at[a + 1]) * f; blown.wide = at[a + 2] + (at[b + 2] - at[a + 2]) * f;
   return blown.high < 0 ? moundAt(-blown.high, d / blown.wide) : rampAt(blown, d - blown.from);

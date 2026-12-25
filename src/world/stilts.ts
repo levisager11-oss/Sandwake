@@ -43,7 +43,7 @@ export interface Hut {
   dice: number;
 }
 /** A way from one floor to another: boards laid level, steps, a ladder, or a bridge hung from ropes. */
-export interface Way { a: P3; b: P3; wide: number; kind: "walk" | "steps" | "ladder" | "hung"; /** It has fallen: what is left of it hangs from both ends. */ lost: boolean }
+export interface Way { /** The floors it joins. */ from: number; to: number; a: P3; b: P3; wide: number; kind: "walk" | "steps" | "ladder" | "hung"; /** It has fallen: what is left of it hangs from both ends. */ lost: boolean }
 /** A post: its foot, its head, how thick it is below. */
 export interface Post { x: number; z: number; y: number; hx: number; hz: number; top: number; r: number }
 export interface Cone { x: number; z: number; r: number; high: number }
@@ -140,7 +140,7 @@ export class Builder {
     if (Math.hypot(a[0] - b[0], a[2] - b[2]) > 0.5) { const m = this.edge(to, a[0], a[2]); b = m; a = this.edge(from, b[0], b[2]); }
     const run = Math.hypot(b[0] - a[0], b[2] - a[2]), rise = Math.abs(b[1] - a[1]), wide = o.wide ?? 1.5;
     const kind = o.kind ?? (rise > run * 0.95 ? "ladder" : rise > Math.max(0.5, run * 0.2) ? "steps" : run > 8.5 ? "hung" : "walk");
-    const way: Way = { a, b, wide, kind, lost: o.lost ?? false };
+    const way: Way = { from, to, a, b, wide, kind, lost: o.lost ?? false };
     p.gates.push({ x: a[0], z: a[2], wide }); q.gates.push({ x: b[0], z: b[2], wide });
     this.v.ways.push(way);
     return way;
