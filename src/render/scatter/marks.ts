@@ -6,7 +6,7 @@ import { GRIT } from "../close";
 import { LIT_GLSL, PLACE_GLSL } from "./lit.glsl";
 
 const VERTEX = PLACE_GLSL + /* glsl */`
-in vec4 aPlace, aMore; // world place and size; turn, kind and dice, slope of the ground
+in vec4 aPlace, aMore; // world place and size; turn, kind and dice (and four for each land, see OF in place.ts), slope of the ground
 uniform vec2 uWind;
 uniform float uTreeFade, uNear;
 uniform sampler2D uVeil;
@@ -18,7 +18,7 @@ flat out vec4 vForm;     // shadow: half width and height of the thing, length o
 flat out vec3 vLit;      // sun, sky, how much is left at this distance
 flat out vec3 vKind;     // 0 a stone, 1 a shrub, 2 a tree; dice; steepness of the mound
 void main() {
-  float kind = floor(aMore.y), dice = fract(aMore.y), size = aPlace.w;
+  float land_ = floor(aMore.y / 4.0), kind = floor(aMore.y) - 4.0 * land_, dice = fract(aMore.y), size = aPlace.w;
   vec3 at = vec3(aPlace.x - uOrigin.x, aPlace.y, aPlace.z - uOrigin.y);
   float dist = distance(at, uEye), left = 1.0 - smoothstep(0.50, 0.78, dist / min(kind > 1.5 ? uTreeFade : uFade, 160.0 + size * 700.0));
   // A fallen tree lies long and low.
@@ -46,6 +46,8 @@ void main() {
     float region = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
     vTint = mix(vTint, 0.93 * mix(mix(vec3(1.0), vec3(1.10, 0.90, 0.71), 0.75 * smoothstep(0.51, 0.62, region)), vec3(1.05, 1.07, 1.10), 0.7 * smoothstep(0.48, 0.38, region)), uNear);
   }
+  // (What has been blown together is of the land's own colour: red dust, straw and earth, ash.)
+  if (land_ > 0.5) vTint = land_ > 3.5 ? vec3(0.42, 0.44, 0.33) : land_ > 2.5 ? vec3(0.15, 0.17, 0.21) : land_ > 1.5 ? vec3(0.90, 0.93, 0.92) : vec3(0.93, 0.725, 0.60);
   vPos = vec3(p.x, sandAt(p), p.y);
   gl_Position = left <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(vPos);
 }

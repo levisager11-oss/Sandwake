@@ -77,7 +77,7 @@ void main() {
     float dry = smoothstep(1.2, 3.0, low), plenty = clamp(1.9 * (mid_.y * 0.72 + land.x * 0.28) - 0.40, 0.0, 1.0) * dry;
     // (Close by stand real ones, see scatter/: painted ones would look like stains there.)
     float painted = smoothstep(90.0, 210.0, dist), on_ = step(0.002, painted);
-    vec3 sage = painted * grown(at, 4.3, on_ * 1.0 * plenty * (1.0 - rubble), 0.95, flat_, 471u), more = painted * grown(at, 3.4, on_ * 0.8 * plenty * plenty * (1.0 - rubble), 0.66, flat_, 475u), tree = painted * grown(at + 5.0, 12.0, on_ * dry * clamp(2.2 * (mid_.w * 0.60 + land.z * 0.40) - 0.80, 0.0, 0.70), 2.25, flat_, 472u), block = grown(at + 1.0, 6.5, 0.75 * rubble + 0.045 * bare, 1.35, flat_, 473u);
+    vec3 sage = painted * grown(at, 4.3, on_ * 1.0 * plenty * (1.0 - rubble), 0.95, flat_, 471u), more = painted * grown(at, 3.4, on_ * 0.8 * plenty * plenty * (1.0 - rubble), 0.66, flat_, 475u), tree = painted * grown(at + 5.0, 12.0, on_ * dry * clamp(2.2 * (mid_.w * 0.60 + land.z * 0.40) - 0.80, 0.0, 0.70), 2.25, flat_, 472u), block = painted * grown(at + 1.0, 6.5, on_ * (0.75 * rubble + 0.045 * bare), 1.35, flat_, 473u);
     level = mix(level, vec3(0.265, 0.250, 0.170), more.x * 0.85);
     level = mix(level, mix(vec3(0.300, 0.275, 0.190), vec3(0.215, 0.225, 0.150), sage.z), sage.x * 0.9);
     level = mix(level, mix(DEEP, PALE, 0.25 + 0.6 * block.z), block.x);
@@ -96,12 +96,13 @@ void main() {
     ground = mix(ground, vec3(0.215, 0.142, 0.092) * (0.8 + 0.4 * small.z), smoothstep(48.0, 20.0, spray) * (1.0 - wall) * step(-6.0, fall.y) * byWall * 0.8);
     wet = byWall * (max(smoothstep(15.0, 5.0, abs(fall.x + t.x * 9.0)) * wall, smoothstep(36.0, 14.0, spray)) * 0.85);
     ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.95 + 0.6 * t.z));
-    vec2 moss = wall > 0.5 ? mossed(fall, t, foot) : clumps((1.05 * smoothstep(58.0, 18.0, spray) + 1.0 * t.x + 0.5 * (small.y - 0.5)) * step(-6.0, fall.y), t); moss.x *= byWall;
-    ground = mix(ground, greens(moss, t), moss.x); N = normalize(mix(N, normalize(G + vec3(t.w + 0.5 * t.z, 0.35, t.w - 0.5 * t.z) * 1.6), moss.x * (0.88 - 0.26 * wall)));
+    float many = (1.05 * smoothstep(62.0, 14.0, spray) + 1.0 * t.x + 0.5 * (small.y - 0.5)) * step(-6.0, fall.y);
+    vec2 moss = wall > 0.5 ? mossed(fall, t, foot) : meadow(many, t, vec2(fall.x, fall.y + fall.z), foot); moss.x *= byWall;
+    ground = mix(ground, wall > 0.5 ? greens(moss, t) : turf(moss, many, t), moss.x); N = normalize(mix(N, normalize(G + vec3(t.w + 0.5 * t.z, 0.35, t.w - 0.5 * t.z) * 1.6), moss.x * (0.88 - 0.26 * wall)));
   } else if (abs(fall.x) < 32.0 && fall.y > 120.0 && fall.z < 240.0) {
     // Up there the brook has drawn a green line through the sand.
-    vec4 t = tangle(fall.xz, vec2(71.0), byFall(uFallHere.xyz + dPx).xz, byFall(uFallHere.xyz + dPy).xz); vec2 grass = clumps((1.15 - abs(fall.x - ${BROOK_GLSL.replaceAll("q.z", "fall.z")}) / 11.0 + 1.0 * t.x) * smoothstep(240.0, 190.0, fall.z) * smoothstep(-9.0, -6.0, fall.z), t);
-    ground = mix(ground, greens(grass, t), grass.x); N = normalize(mix(N, normalize(G + vec3(t.w, 0.35, t.z)), grass.x * 0.85));
+    vec4 t = tangle(fall.xz, vec2(71.0), byFall(uFallHere.xyz + dPx).xz, byFall(uFallHere.xyz + dPy).xz); float many = (1.15 - abs(fall.x - ${BROOK_GLSL.replaceAll("q.z", "fall.z")}) / 11.0 + 1.0 * t.x) * smoothstep(240.0, 190.0, fall.z) * smoothstep(-9.0, -6.0, fall.z); vec2 grass = meadow(many, t, fall.xz, foot);
+    ground = mix(ground, turf(grass, many, t), grass.x); N = normalize(mix(N, normalize(G + vec3(t.w, 0.35, t.z)), grass.x * 0.85));
   }
 
   // The river, where there is one.

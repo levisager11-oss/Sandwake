@@ -300,3 +300,6 @@ changed with a word.
 - **Hanging havens** count as leaning on their wall: ways that come from behind it are offered only when there is nothing better.
 - **The storm in the mirror of the salt** is the picture of the storm itself: the water works out where the mirrored view meets the wall and reads the last picture there, and beyond the edge of the view it goes on without a seam.
   What stands behind the wall is not in the mirror either (the wall is the far end of the mirror's view, `upTo` in `src/render/twin.ts`). Spray has a light of its own: drops shine before a low sun.
+- **Stones in the lands are real up to some 200 metres** and painted only beyond that: under the walls of the canyon, on its slopes of rubble, all over the old lava, on the downs, each in its land's colours (`OF` in `src/render/scatter/place.ts`).
+  Things in a gorge get the red light the other wall throws back, like the ground there.
+- **The meadow at a waterfall** is worked out from numbers, not read from a picture: a pattern that small comes back every two metres and makes a field in rows.

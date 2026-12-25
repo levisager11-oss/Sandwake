@@ -209,14 +209,14 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
           const k = KINDS[kind], from = p.data[k], to = buffers[k].array as Float32Array;
           for (let n = 0; n < p.count[k]; n++) {
             const o = n * STRIDE, ix = from[o], iz = from[o + 2], size = from[o + 3], dx = ix - x, dz = iz - z, reach = Math.min(k === "trees" ? TREES[level] : far, 160 + size * 700);
-            if (dx * dx + dz * dz > reach * reach || from[o + 5] > share * 1.0001 && k !== "trees" || count[k] >= DRAWN[k]) continue;
+            if (dx * dx + dz * dz > reach * reach || from[o + 5] % 1 > share && k !== "trees" || count[k] >= DRAWN[k]) continue;
             if (near && tables.some((t) => Math.hypot(t.x - ix, t.z - iz) < CLEAR)) continue;
             const finely = low && k === "stones" && close < FINE && dx * dx + dz * dz < CLOSE * CLOSE, into = finely ? fine.array as Float32Array : to, at = (finely ? close++ : count[k]++) * STRIDE;
             for (let e = 0; e < STRIDE; e++) into[at + e] = from[o + e];
             if (painted >= MARKS || dx * dx + dz * dz > reach * reach * 0.62) continue;
             const on = painted++ * STRIDE;
             for (let e = 0; e < STRIDE; e++) paint[on + e] = from[o + e];
-            paint[on + 5] = kind + Math.min(0.999, from[o + 5]);
+            paint[on + 5] = kind + 4 * Math.floor(from[o + 5]) + from[o + 5] % 1;
           }
         }
       }
