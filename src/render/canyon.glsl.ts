@@ -4,6 +4,7 @@ import { CLIFF_GLSL } from "./cliff.glsl";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BROOK_GLSL, FALL_WALL_GLSL } from "./falls.glsl";
 import { GROWN_GLSL } from "./grown.glsl";
+import { MOSS_GLSL } from "./moss.glsl";
 import { GROUND_GLSL } from "./sand.glsl";
 import { FLOOR, RIVER, WIDE } from "../world/lands";
 
@@ -12,7 +13,7 @@ export const CANYON_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uSha
 in float vDeep;
 #endif
 uniform vec2 uOrigin;
-${GROWN_GLSL}${CLIFF_GLSL}${FALL_WALL_GLSL}
+${GROWN_GLSL}${CLIFF_GLSL}${FALL_WALL_GLSL}${MOSS_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 
 void main() {
@@ -89,23 +90,17 @@ void main() {
   float wet = 0.0;
   if (byWall > 0.0) {
     // By a waterfall it is green on every ledge, and dark where the spray gets to.
-    // (A little sharper than it should be, or from afar each patch would be one flat colour.)
-    vec3 fx = byFall(uFallHere.xyz + dPx) * 0.6, fy = byFall(uFallHere.xyz + dPy) * 0.6;
-    vec2 ex = fx.xy, ey = fy.xy, on = vec2(fall.x, fall.y + fall.z), ox = vec2(fx.x, fx.y + fx.z), oy = vec2(fy.x, fy.y + fy.z);
-    vec4 tongue = textureGrad(uVeil, vec2(fall.x / 37.0, fall.y / 260.0), ex / vec2(37.0, 260.0), ey / vec2(37.0, 260.0)), tuft = textureGrad(uVeil, on / 21.0, ox / 21.0, oy / 21.0), hair = wall > 0.5 ? textureGrad(uVeil, vec2(fall.x / 9.0, fall.y / 74.0) + 0.3, ex / vec2(9.0, 74.0), ey / vec2(9.0, 74.0)) : textureGrad(uVeil, on / 8.0 + 0.3, ox * 1.7 / 8.0, oy * 1.7 / 8.0);
-    float spray = length(fall + vec3(0.0, 0.0, 16.0)), lush = grows(fall, tuft.y * 0.42 + tuft.w * 0.28 + hair.w * 0.30, mix(tongue.z, hair.y, 0.45)) * mix(1.0, 0.72, 1.0 - wall);
+    float spray = length(fall + vec3(0.0, 0.0, 16.0)); vec3 fx = byFall(uFallHere.xyz + dPx), fy = byFall(uFallHere.xyz + dPy);
+    vec4 t = tangle(vec2(fall.x, fall.y + fall.z), vec2(71.0, wall > 0.5 ? 190.0 : 71.0), vec2(fx.x, fx.y + fx.z), vec2(fy.x, fy.y + fy.z));
     ground = mix(ground, vec3(0.215, 0.142, 0.092) * (0.8 + 0.4 * small.z), smoothstep(48.0, 20.0, spray) * (1.0 - wall) * step(-6.0, fall.y) * byWall * 0.8);
-    wet = byWall * (max(smoothstep(15.0, 5.0, abs(fall.x + (tongue.y - 0.5) * 9.0)) * wall, smoothstep(36.0, 14.0, spray)) * 0.85);
-    ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.7 + 0.5 * tuft.z));
-    // (Dry at its rim, then green.)
-    ground = mix(ground, mix(mix(vec3(0.225, 0.172, 0.092), vec3(0.142, 0.138, 0.064), smoothstep(0.15, 0.55, lush)), vec3(0.050, 0.056, 0.024), smoothstep(0.35, 0.95, lush) * clamp(1.15 - tuft.w * 0.9 + (small.z - 0.5) * 0.7, 0.0, 1.0)), smoothstep(0.0, 0.35, lush) * byWall);
-    N = normalize(mix(N, normalize(G + vec3(tuft.x - 0.5, 0.6, tuft.z - 0.5) * 1.3), lush * 0.6 * byWall));
+    wet = byWall * (max(smoothstep(15.0, 5.0, abs(fall.x + t.x * 9.0)) * wall, smoothstep(36.0, 14.0, spray)) * 0.85);
+    ground *= mix(vec3(1.0), vec3(0.46, 0.42, 0.42), wet * (0.95 + 0.6 * t.z));
+    vec2 moss = wall > 0.5 ? mossed(fall, t, foot) : clumps((1.05 * smoothstep(58.0, 18.0, spray) + 1.0 * t.x + 0.5 * (small.y - 0.5)) * step(-6.0, fall.y), t); moss.x *= byWall;
+    ground = mix(ground, greens(moss, t), moss.x); N = normalize(mix(N, normalize(G + vec3(t.w + 0.5 * t.z, 0.35, t.w - 0.5 * t.z) * 1.6), moss.x * (0.88 - 0.26 * wall)));
   } else if (abs(fall.x) < 32.0 && fall.y > 120.0 && fall.z < 240.0) {
     // Up there the brook has drawn a green line through the sand.
-    vec2 fx = byFall(uFallHere.xyz + dPx).xz, fy = byFall(uFallHere.xyz + dPy).xz;
-    vec4 tuft = textureGrad(uVeil, fall.zx / 29.0, fx.yx / 29.0, fy.yx / 29.0), leaf = textureGrad(uVeil, fall.xz / 7.7, fx / 7.7, fy / 7.7);
-    float away = abs(fall.x - ${BROOK_GLSL.replaceAll("q.z", "fall.z")}), lush = smoothstep(9.5, 2.5, away + (small.y - 0.5) * 13.0 + (tuft.w - 0.5) * 12.0 + (leaf.z - 0.5) * 7.0) * smoothstep(240.0, 190.0, fall.z) * smoothstep(-9.0, -6.0, fall.z);
-    ground = mix(ground, mix(vec3(0.225, 0.172, 0.092), vec3(0.092, 0.092, 0.040), smoothstep(0.25, 0.85, lush) * (0.6 + 0.7 * leaf.w)), smoothstep(0.0, 0.6, lush) * 0.9);
+    vec4 t = tangle(fall.xz, vec2(71.0), byFall(uFallHere.xyz + dPx).xz, byFall(uFallHere.xyz + dPy).xz); vec2 grass = clumps((1.15 - abs(fall.x - ${BROOK_GLSL.replaceAll("q.z", "fall.z")}) / 11.0 + 1.0 * t.x) * smoothstep(240.0, 190.0, fall.z) * smoothstep(-9.0, -6.0, fall.z), t);
+    ground = mix(ground, greens(grass, t), grass.x); N = normalize(mix(N, normalize(G + vec3(t.w, 0.35, t.z)), grass.x * 0.85));
   }
 
   // The river, where there is one.

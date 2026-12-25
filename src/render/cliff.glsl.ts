@@ -28,15 +28,16 @@ float steepened(inout vec3 G, vec3 dPx, vec3 dPy, inout float steep) {
 }
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
 vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
-  // (From the side it faces most: its walls are never far from upright.)
-  bool x = abs(G.x) > abs(G.z) + 0.10 * sin(p.y * 0.9 + 1.3 * sin(p.y * 0.4));
+  // (From the side it faces most: its walls are never far from upright. Where that changes another piece of the skins begins, as behind a joint: along one line down the wall.)
+  bool x = abs(G.x) > abs(G.z);
   float s = x ? at.y : at.x; vec3 across = x ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), up = vec3(0.0, 1.0, 0.0);
   vec2 dx = vec2(x ? dPx.z : dPx.x, dPx.y), dy = vec2(x ? dPy.z : dPy.x, dPy.y);
-  // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there.
+  // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there. They know nothing of sides, and run on round every corner.
+  const vec2 WAY = vec2(0.87, 0.71); float w = dot(at, WAY); vec2 wx = vec2(dot(dPx.xz, WAY), dPx.y), wy = vec2(dot(dPy.xz, WAY), dPy.y);
   float lies = p.y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043);
   vec3 c0 = course(s, p.y);
   vec4 big = textureGrad(uSkins, vec3(c0.xy, ${WALL}.0), dx / ${WALL_M.toFixed(1)}, dy / ${WALL_M.toFixed(1)});
-  vec4 broad = textureGrad(uVeil, vec2(s * 0.00098, lies / 118.0), dx * vec2(0.00098, 1.0 / 118.0), dy * vec2(0.00098, 1.0 / 118.0)), thin = textureGrad(uVeil, vec2(s * 0.0039 + 0.4, lies / 31.0), dx * vec2(0.0039, 1.0 / 31.0), dy * vec2(0.0039, 1.0 / 31.0));
+  vec4 broad = textureGrad(uVeil, vec2(w * 0.00098, lies / 118.0), wx * vec2(0.00098, 1.0 / 118.0), wy * vec2(0.00098, 1.0 / 118.0)), thin = textureGrad(uVeil, vec2(w * 0.0039 + 0.4, lies / 31.0), wx * vec2(0.0039, 1.0 / 31.0), wy * vec2(0.0039, 1.0 / 31.0));
   float k = broad.y * 0.60 + thin.z * 0.34 + (big.w - 0.535) * 0.16 + 0.03;
   vec3 c = mix(dark, deep, smoothstep(0.30, 0.42, k));
   c = mix(c, mid_, smoothstep(0.43, 0.54, k)); c = mix(c, pale, smoothstep(0.58, 0.70, k + 0.10 * (thin.y - 0.5)));
@@ -51,7 +52,7 @@ vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, 
   // (The skins push along the wall's own two ways, whichever side of the gorge it stands on.)
   N = normalize(G - push * 0.9);
   // Varnish: black and rust curtains that begin at a ledge and run down.
-  vec4 run = textureGrad(uVeil, vec2(s / 41.0, lies / 760.0 + 0.2), dx / vec2(41.0, 760.0), dy / vec2(41.0, 760.0)), wide = textureGrad(uVeil, vec2(s / 290.0, lies / 1900.0), dx / vec2(290.0, 1900.0), dy / vec2(290.0, 1900.0));
+  vec4 run = textureGrad(uVeil, vec2(s / 41.0, lies / 760.0 + 0.2), dx / vec2(41.0, 760.0), dy / vec2(41.0, 760.0)), wide = textureGrad(uVeil, vec2(w / 290.0, lies / 1900.0), wx / vec2(290.0, 1900.0), wy / vec2(290.0, 1900.0));
   c *= 1.0 - 0.45 * smoothstep(0.50, 0.70, run.y * 0.6 + wide.z * 0.4);
   return c * clamp(1.0 + tone * 1.5, 0.3, 1.7) * (1.0 - 0.45 * joint);
 }

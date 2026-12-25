@@ -108,21 +108,15 @@ uniform vec4 uFallHere, uFallWay, uFallSun;
 // Where a place in the scene lies in the space of the fall, and how high over its ledge (y).
 vec3 byFall(vec3 p) { vec3 d = p - uFallHere.xyz; return vec3(dot(d.xz, uFallWay.xy) * uFallWay.z, d.y, uFallWay.x * d.z - uFallWay.y * d.x); }
 // Which way that wall faces there, taken as a whole: on one as steep as this every small bend would turn a whole stripe of it away from the light. Nothing beside it.
-// (And never as much along the one axis of the world as along the other: there the skins on it, which are laid on from one of the two sides, would change with every bend.)
+// It is the face or a flank by which of the two one stands on, as in "through" (world/falls-site.ts): so the corner between them is one clean edge from its foot to its rim.
 vec3 fallFaces(vec3 q) {
-  float ax = abs(q.x), in_ = (${f(FLANK.x)} + ${f(FLANK.slant)} * (min(q.z, ${f(FLANK.until)}) - ${f(FLANK.z)}) - ax) / ${f(FLANK.thick)} - q.y / (207.0 * uFallSun.w);
-  vec2 o = mix(vec2(0.0, -1.0), vec2(q.x < 0.0 ? -${f(1 / Math.hypot(1, FLANK.slant))} : ${f(1 / Math.hypot(1, FLANK.slant))}, -${f(FLANK.slant / Math.hypot(1, FLANK.slant))}), step(${f(STEEP)}, ax)) * (ax < ${f(STEEP)} ? 1.0 : 1.0 - smoothstep(0.35, 0.60, abs(in_)));
+  float ax = abs(q.x), y = q.y / (207.0 * uFallSun.w), a = (q.z - ${f(FACE)} + 10.0 * smoothstep(8.0, 40.0, ax)) / (9.0 + 9.0 * smoothstep(16.0, 42.0, ax)), b = (${f(FLANK.x)} + ${f(FLANK.slant)} * (min(q.z, ${f(FLANK.until)}) - ${f(FLANK.z)}) - ax) / ${f(FLANK.thick)};
+  vec2 o = normalize(mix(vec2(q.x < 0.0 ? -1.0 : 1.0, -${f(FLANK.slant)}) * ${f(1 / Math.hypot(1, FLANK.slant))}, vec2(0.0, -1.0), smoothstep(-0.12, 0.12, b - a))) * (1.0 - smoothstep(0.40, 0.65, abs(min(a, b) - y)));
   vec3 n = vec3(uFallWay.x * o.x * uFallWay.z - uFallWay.y * o.y, 0.12 * length(o), uFallWay.y * o.x * uFallWay.z + uFallWay.x * o.y);
+  // (And never as much along the one axis of the world as along the other: there the skins on it, which are laid on from one of the two sides, would change with every bend.)
   float tie = abs(n.x) - abs(n.z); if (abs(tie) < 0.25) { float more = (tie < 0.0 ? -1.0 : 1.0) * (0.25 - abs(tie)) * 0.5; n.xz += sign(n.xz) * vec2(more, -more) * length(o); }
   return n;
 }
 // The edge of the light on a wall as steep as this: straight, not in teeth (the net knows one height for each place only).
 float fallSun(vec3 q) { return smoothstep(-uFallSun.z, uFallSun.z, q.y + uFallHere.y - uFallSun.x - uFallSun.y * q.x); }
-// How much grows at a height of it: most in the spray at its foot, then on each of its ledges, whence it hangs down in tongues; and never where the water itself runs.
-float grows(vec3 q, float tuft, float tongue) {
-  float side = abs(q.x), near = smoothstep(88.0, 26.0, side), foot = smoothstep(34.0, 4.0, q.y + 0.35 * side) * smoothstep(58.0, 22.0, length(vec2(q.x, q.z + 16.0)));
-  float long_ = 5.0 + 60.0 * max(tongue - 0.36, 0.0); vec3 off = vec3(50.0, 116.0, 178.0) * uFallSun.w - q.y + (tuft - 0.5) * 5.0, hang = smoothstep(vec3(-1.5), vec3(1.0), off) * (1.0 - smoothstep(vec3(0.35 * long_), vec3(long_), off));
-  float rim = smoothstep(-26.0, -6.0, q.y - 212.0 * uFallSun.w + (tongue - 0.5) * 34.0) * near;
-  return clamp((max(foot * mix(1.02, 0.62 + 0.55 * (tongue - 0.4), smoothstep(2.0, 6.0, q.y)), max(max(hang.x, hang.y), max(hang.z, rim)) * near * 1.05) - 0.62 + (tuft - 0.5) * 2.3 + (tongue - 0.5) * 0.7) * 2.3, 0.0, 1.0);
-}
 `;
