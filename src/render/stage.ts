@@ -1,7 +1,7 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { clearAt, moveClouds } from "./clouds";
-import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
+import { Matrix4, Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
@@ -197,6 +197,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const stirs = createStirs();
   let shown: Object3D | null = null, looked = 0;
   const calm = createTwin(renderer, 768, 320, 6), ahead = new Vector3();
+  const moved = new Matrix4();
+  /** Dust hangs this far before the line where the storm begins (m). */
+  const DUSTY = 40;
   saltUniforms.uStill.value = calm.texture; saltUniforms.uStillAt.value = calm.at;
   /** Everything that stands still, as the water ahead shows it: only the part of the view below the horizon. */
   function mirrorStill(): void {
@@ -209,7 +212,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const top = Math.min(1, -ahead.y / Math.max(0.05, Math.hypot(ahead.x, ahead.z)) * p[5] + lean + 0.02);
     if (top < -0.98) return;
     part.x = 0; part.w = 1; part.y = (top - 1) / 2; part.h = (top + 1) / 2;
-    calm.draw(scene, camera, SALT, part);
+    // (What the storm has swallowed stands in no water either.)
+    const storm = lighting.uniforms.uStorm.value as Vector4, before = storm.w > 0 && (lighting.uniforms.uStormThin.value as number) > 0.5 ? storm.z - DUSTY : 1e6;
+    if (before < 5) return;
+    calm.draw(scene, camera, SALT, part, before < 9000 ? { x: storm.x, z: storm.y, before } : null);
     saltUniforms.uStillOn.value = 1;
   }
   /** Draws it where there is water to see it in. */
@@ -218,7 +224,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     saltUniforms.uTwinOn.value = 0;
     if (!c || c.position.y < SALT || e.y < SALT || depthOf("salt", c.position.x + origin.x, c.position.z + origin.z) < 0) return false;
     // Where the surface shows it: whether that is water, or near enough to some.
-    const u = (e.y - SALT) / Math.max(1, e.y + c.position.y - 2 * SALT), x = e.x + (c.position.x - e.x) * u + origin.x, z = e.z + (c.position.z - e.z) * u + origin.z, r = lighting.reach;
+    const p = camera.projectionMatrix.elements, u = (e.y - SALT) / Math.max(1, e.y + c.position.y - 2 * SALT); saltUniforms.uLens.value = [p[0], p[5], 1 - u];
+    const x = e.x + (c.position.x - e.x) * u + origin.x, z = e.z + (c.position.z - e.z) * u + origin.z, r = lighting.reach;
     if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => { const k = crustAt(x + a, z + b); return k.water > 0 || k.thin > 0; })) return false;
     ball.x = c.position.x; ball.y = c.position.y; ball.z = c.position.z; ball.r = r;
     if (!mirrored(ball, camera, SALT, 0.008, part)) return false;
@@ -284,8 +291,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
       if (Math.abs(eyeX - origin.x) > 1536 || Math.abs(eyeZ - origin.z) > 1536) {
+        const x0 = origin.x, z0 = origin.z;
         origin.x = Math.round(eyeX / 1024) * 1024;
         origin.z = Math.round(eyeZ / 1024) * 1024;
+        saltUniforms.uHungAt.value.multiply(moved.makeTranslation(origin.x - x0, 0, origin.z - z0));
       }
     },
     draw(t, dt) {
@@ -356,6 +365,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (!probe.after) return;
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
+      // (The water of the salt shows it in the next picture.)
+      saltUniforms.uHungOn.value = hung?.active ? 1 : 0;
+      if (hung?.active) { saltUniforms.uHung.value = hung.texture; saltUniforms.uHungAt.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); }
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);

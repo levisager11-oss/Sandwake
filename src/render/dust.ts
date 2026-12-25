@@ -18,13 +18,14 @@ const PUFFS = 340, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
 const BOX = 70;
 
 const LIT = /* glsl */ `
-uniform vec3 uSunDir, uSun, uSky, uBounce, uTint; uniform vec2 uDim;
+uniform vec3 uSunDir, uSun, uSky, uBounce, uTint; uniform vec2 uDim; uniform float uDrops;
 // Dust glows when the sun is behind it and stays the colour of the sand otherwise.
 // sunny: how much of the direct light arrives where it hangs.
 vec3 dustLight(vec3 toEye, float sunny) {
   float c = dot(-toEye, uSunDir);
   float ahead = 0.2 / pow(max(1.36 - 1.2 * c, 0.05), 1.5) + 0.62;
-  return uTint * (uSun * ahead * 0.32 * uDim.x * sunny + (uSky * 0.45 + uBounce * 0.45) * uDim.y);
+  // (Drops swallow nothing: what comes in goes out again, and most of it straight on. Before a low sun they shine, and against the sky they are never darker than it.)
+  return uTint * (uSun * ahead * (0.32 + 0.20 * uDrops) * uDim.x * sunny + (uSky * (0.45 + 0.55 * uDrops) + uBounce * 0.45) * uDim.y);
 }`;
 const OUT = /* glsl */ `
 #include <tonemapping_fragment>
@@ -53,7 +54,7 @@ export interface Dust {
 
 export function createDust(light: Light): Dust {
   const group = new Group(), over = new Group();
-  const lit = { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uTint: { value: new Vector3(...TINTS.sand) } };
+  const lit = { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uTint: { value: new Vector3(...TINTS.sand) }, uDrops: { value: 0 } };
   const throwaway: { dispose(): void }[] = [];
   let seed = 1;
   const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -101,7 +102,7 @@ export function createDust(light: Light): Dust {
         // Shaded like a small cloud: bright towards the sun, darker away from it.
         vec3 n3 = vec3(vRound, sqrt(max(0.0, 1.0 - min(1.0, dot(vRound, vRound)))));
         float side = 0.72 + 0.42 * dot(normalize(n3 + 0.001), vSun) + 0.5 * (cloud - 0.5);
-        gl_FragColor = vec4(film(dustLight(vEye, vSunny) * max(0.35, side + 0.2)) * a, a);
+        gl_FragColor = vec4(film(dustLight(vEye, vSunny) * mix(max(0.35, side + 0.2), 1.0, 0.7 * uDrops)) * a, a);
       }`,
   });
   const puffMesh = new Mesh(puffGeo, puffMat);
@@ -122,7 +123,7 @@ export function createDust(light: Light): Dust {
   }
   grainGeo.setAttribute("position", new BufferAttribute(base, 3));
   grainGeo.setAttribute("aEnd", new BufferAttribute(end, 2));
-  const grain = { ...lit, uTint: { value: new Vector3(...TINTS.sand) }, uEye: { value: new Vector3() }, uWay: { value: new Vector3() }, uDense: { value: 0 }, uSunny: { value: 1 } };
+  const grain = { ...lit, uTint: { value: new Vector3(...TINTS.sand) }, uDrops: { value: 0 }, uEye: { value: new Vector3() }, uWay: { value: new Vector3() }, uDense: { value: 0 }, uSunny: { value: 1 } };
   const grainMat = new ShaderMaterial({
     ...premultiplied, uniforms: grain,
     vertexShader: /* glsl */ `
@@ -268,6 +269,7 @@ export function createDust(light: Light): Dust {
       }
       // The wings press the air down: close to the sand it comes up in clouds behind them.
       const under = over0(f.x, f.z, f.y - f.above - f.spec.stand), tint = TINTS[dustOf(under, f.x, f.z)], soot = stage.soot;
+      lit.uDrops.value += ((floor === "water" || floor === "sea" ? 1 : 0) - lit.uDrops.value) * (1 - Math.exp(-6 * dt));
       (lit.uTint.value as Vector3).lerp(tip.set(tint[0], tint[1], tint[2]), 1 - Math.exp(-6 * dt));
       const nigh = Math.max(0, 1 - f.above / 17), close = nigh * nigh * (3 - 2 * nigh), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {

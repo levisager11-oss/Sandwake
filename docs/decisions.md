@@ -298,3 +298,5 @@ changed with a word.
   nobody climbs back up there, and a flight must not end like that.
 - **After a crash in the canyon** the next aircraft begins over the rim, not down in the gorge, and one that flies by itself keeps out of the gorges (`src/run/again.ts`). The hour only changes when somebody has flown.
 - **Hanging havens** count as leaning on their wall: ways that come from behind it are offered only when there is nothing better.
+- **The storm in the mirror of the salt** is the picture of the storm itself: the water works out where the mirrored view meets the wall and reads the last picture there, and beyond the edge of the view it goes on without a seam.
+  What stands behind the wall is not in the mirror either (the wall is the far end of the mirror's view, `upTo` in `src/render/twin.ts`). Spray has a light of its own: drops shine before a low sun.
