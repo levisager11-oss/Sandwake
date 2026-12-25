@@ -23,8 +23,10 @@ void main() {
   float byWall = 0.0, face = 0.0; vec3 fall = vec3(1e3);
   if (uFallHere.w > 0.0) {
     fall = byFall(vPos); byWall = smoothstep(100.0, 82.0, abs(fall.x)) * step(-60.0, fall.z) * step(fall.z, 14.0);
-    // Before the mouth of its cave stands other rock (places/falls.ts).
+#ifndef ALONE
+    // Before the mouth of its cave stands other rock (places/falls.ts). (Pieces of ground at the mouth are drawn with this shader, wherever they lie: covers.ts.)
     if (uFallWay.w > 0.5 && abs(fall.x) < 18.9 && fall.y < 7.0 && fall.z > -16.8 && fall.z < 6.0 && (abs(fall.x) < 15.0 && fall.z > -15.8 || abs(normalize(cross(dPx, dPy)).y) < 0.85)) discard;
+#endif
   }
   vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;
   // (On a wall a pixel is as high as it is, however little ground it covers.)
