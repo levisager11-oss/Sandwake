@@ -1,6 +1,6 @@
 // The havens: where they are, what they are called, and what they are like. Always the same, like the
 // rocks they lean on. Those in the dunes are cut into a cliff, those in the salt stand on stilts in the water, those of the
-// coast round a lighthouse, and those of the canyon hang on the walls of its gorges.
+// coast round a lighthouse, those in the black land are iron works on an old flow, and those of the canyon hang on the walls of its gorges.
 import { FAR, onCoast, outsideOf } from "./coast-spots";
 import { height } from "./dunes";
 import type { Hanging } from "./hanging";
@@ -12,6 +12,10 @@ import { crustAt, depthOf, HOME, landAt, SALT, SEA, type Land } from "./lands";
 import type { Lighthouse } from "./lighthouse";
 import { layLight, meanUnder } from "./lighthouse-plans";
 import { lightSolid } from "./lighthouse-solid";
+import type { Works } from "./forge";
+import { layForge } from "./forge-plans";
+import { inBlack } from "./forge-site";
+import { forgeSolid } from "./forge-solid";
 import { rand2 } from "./noise";
 import { drifted, islandIn, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
 import type { Solid } from "./shapes";
@@ -30,7 +34,7 @@ export interface Haven {
   table: Rock;
   /** The land it lies in; null: the dunes. */
   land: Land | null;
-  /** The rock it leans on (none in the salt and in the coast), and the direction from the table to its wall, or to its houses. */
+  /** The rock it leans on (none in the other lands), and the direction from the table to its wall, or to its houses. */
   rock: Island | null; wall: number;
   /** It lies out at sea, on a stack: there is nothing to land on all the way there. */
   sea?: true;
@@ -91,7 +95,8 @@ function* inSalt(i: number, j: number): Generator<undefined, { x: number; z: num
 /** In small steps, so that it can be done in flight without a hitch. */
 function* build(i: number, j: number): Generator<undefined, Haven | null> {
   const salty = i < -3 && landAt((i + 0.14) * NET, (j + 0.5) * NET).land === "salt";
-  if (rand2(i, j, 101) > 0.9 && !(j < -3 && depthOf("canyon", (i + 0.5) * NET, (j + 0.5) * NET) > 0) && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
+  const dark = i > 3 && landAt((i + 0.86) * NET, (j + 0.5) * NET).land === "black";
+  if (rand2(i, j, 101) > 0.9 && !(j < -3 && depthOf("canyon", (i + 0.5) * NET, (j + 0.5) * NET) > 0) && !(salty && depthOf("salt", (i + 0.14) * NET, (j + 0.5) * NET) < FIRSTS) && !(dark && depthOf("black", (i + 0.86) * NET, (j + 0.5) * NET) < FIRSTS)) return null;
   const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
   // In the canyon every haven hangs in a gorge. (The first ones one comes to are always lived in.)
   if (j < -3 && depthOf("canyon", mx, (j + 0.16) * NET) > DEEP) {
@@ -107,6 +112,7 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   const wet = !spot && salty;
   if (wet) spot = yield* inSalt(i, j);
   if (!spot && j > 3) { const c = yield* onCoast(i, j); if (c) return yield* grown(named(i, j, c, "coast", quay(i, j, c), rand2(i, j, 115), c.sea)); }
+  if (!spot && dark) { const b = yield* inBlack(i, j, NET); if (b) return yield* grown(named(i, j, b, "black", deck(b.x, b.z, b.wall, b.high), rand2(i, j, 134) * (depthOf("black", b.x, b.z) < NEWCOMERS * 1.3 ? 0.42 : 1))); }
   if (!spot) return null;
   // (The first ones one comes to in the salt are always lived in.)
   const t = wet ? rand2(i, j, 114) * (depthOf("salt", spot.x, spot.z) < NEWCOMERS ? 0.42 : 1) : rand2(i, j, 104);
@@ -124,8 +130,8 @@ function named(i: number, j: number, spot: { x: number; z: number; wall: number 
   return haven;
 }
 
-/** A landing table of timber on stilts. */
-const deck = (x: number, z: number, turn: number): Rock => ({ kind: "table", timber: true, x, z, foot: SALT - 1, top: SALT + OVER, r: WIDE, leanX: 0, leanZ: 0, long: 1, turn, seed: 0 });
+/** A landing table of timber on stilts, over ground that lies at `low`. */
+const deck = (x: number, z: number, turn: number, low = SALT): Rock => ({ kind: "table", timber: true, x, z, foot: low - 1, top: low + OVER, r: WIDE, leanX: 0, leanZ: 0, long: 1, turn, seed: 0 });
 
 /** One of stone, on piers and arches: so high over the rock on which its village stands, and between 13 and 25 m over the rock below itself. */
 function quay(i: number, j: number, s: { x: number; z: number; wall: number }): Rock {
@@ -140,9 +146,10 @@ const rockAt = (x0: number, z0: number, wall: number, far = FAR): Lighthouse["li
 
 /** What has been built in a haven that is not cut into rock: its plan, and what of it one can run into. One line for each land; what
  * takes long (it has to ask for the ground a thousand times) goes in small steps, and is done when the haven is found (`grown`). */
-interface Own { salt?: Village; coast?: Lighthouse; canyon?: Hanging; far: number; solid: Solid }
+interface Own { salt?: Village; coast?: Lighthouse; black?: Works; canyon?: Hanging; far: number; solid: Solid }
 const OWN: Partial<Record<Land, (h: Haven) => Generator<undefined, Own>>> = {
   *salt(h) { const salt = layOut(h.i, h.j, h.temper); return { salt, far: salt.far, solid: solidOf(salt) }; },
+  *black(h) { const s = Math.sin(h.wall), c = Math.cos(h.wall), black = yield* layForge(h.i, h.j, h.temper, h.wall, (x, q) => height(h.x + c * x - s * q, h.z + s * x + c * q) - h.table.top); yield; return { black, far: black.far, solid: forgeSolid(black) }; },
   *coast(h) { const coast = yield* layLight(h.i, h.j, h.temper, lieOf(h), FAR, h.table.top - SEA, !!h.sea); return { coast, far: coast.far, solid: lightSolid(coast) }; },
   *canyon(h) { const { ground } = rockAt(h.x, h.z, h.wall, HUNG), lie = yield* measure((x, z) => ground(x, z) - h.table.top, HUNG), canyon = yield* hangOut(h.i, h.j, h.temper, lie, HUNG); return { canyon, far: canyon.far, solid: hangingSolid(canyon) }; },
 };
@@ -158,9 +165,10 @@ function lieOf(h: Haven): Lighthouse["lie"] {
   const s = Math.sin(h.wall), c = Math.cos(h.wall), rock = rockAt(h.x, h.z, h.wall), out = outsideOf(h.x, h.z, !!h.sea);
   return { ground: (x, z) => rock.ground(x, z) - h.table.top, out: (x, z) => out(h.x + s * (FAR - z) + c * x, h.z - c * (FAR - z) + s * x) };
 }
-/** The village of a haven in the salt, that of one in the coast, and that of one in the canyon; null for others. */
+/** The village of a haven in the salt, that of one in the coast, the works of one in the black land, and the village of one in the canyon; null for others. */
 export const villageOf = (h: Haven): Village | null => ownOf(h)?.salt ?? null;
 export const lighthouseOf = (h: Haven): Lighthouse | null => ownOf(h)?.coast ?? null;
+export const worksOf = (h: Haven): Works | null => ownOf(h)?.black ?? null;
 export const hangingOf = (h: Haven): Hanging | null => ownOf(h)?.canyon ?? null;
 /** What a haven of its own kind puts in one's way, if that is nearer than what `out` tells already. Costs next to nothing
  * elsewhere, and knows only of havens that have been worked out: those are all one can get to. */

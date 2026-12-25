@@ -14,6 +14,8 @@ export const WAKES = 8;
 /** What the salt's shader needs besides what all ground knows. */
 export const saltUniforms = {
   uStirred: { value: new Float32Array(WAKES * 4) }, uStirring: { value: 0 }, uShores: { value: 0 },
+  /** How deep in the salt the eye is (m), and how fast that grows eastwards and southwards. */
+  uDeep: { value: [0, 0, 0] },
   /** Where the crust has broken: its middle (xz), how wide, whether at all. */
   uBroken: { value: [0, 0, 1, 0] },
   /** The aircraft upside down: its picture, and how a place in the picture finds it (scale xy, offset zw). */
@@ -23,14 +25,16 @@ export const saltUniforms = {
 };
 
 export const SALT_FRAGMENT = "#define MIRRORS\n" + GROUND_GLSL + HEAVEN_GLSL + STEEP_NOISE_GLSL + BODY_GLSL + /* glsl */`
+#ifndef ALONE
 in float vDeep;
+#endif
 in highp vec4 vClip;
 uniform highp sampler2DArray uShape;
 uniform sampler2D uTwin, uStill;
 uniform vec2 uOrigin, uWrap[RINGS];
 uniform vec3 uAt[RINGS];
 uniform vec4 uStirred[${WAKES}]; // where the water has been stirred (xz), how long ago (s), how much
-uniform float uStirring, uShores;
+uniform float uStirring, uShores; uniform vec3 uDeep;
 uniform vec4 uBroken;
 uniform vec4 uTwinAt, uStillAt; uniform float uTwinOn, uStillOn;
 const float LEVEL = ${SALT.toFixed(1)};
@@ -52,9 +56,12 @@ float standsAt(vec2 p) {
 
 // What stands on the shore and is seen in the water: how much of it there is in a direction (a), and its light.
 vec4 shores(vec3 from, vec3 d) {
+  // (Not where the way goes out into the salt, or where the last dunes are farther off than one looks: that is most of it.)
+  if (uDeep.x + dot(from.xz - uEye.xz, uDeep.yz) + min(dot(d.xz, uDeep.yz), 0.0) * 2900.0 > ${(WIDE + 1400).toFixed(1)}) return vec4(0.0);
   float t = 14.0, most = 0.0, at = 0.0;
   for (int i = 0; i < 13; i++) {
     vec3 p = from + d * t;
+    if (p.y > LEVEL + 370.0) break; // (no dune by the salt is as high)
     float over = (standsAt(p.xz) - p.y) / (t * 0.02 + 0.5);
     if (over > most) { most = over; at = t; }
     if (most >= 1.0) break;
@@ -94,13 +101,21 @@ void main() {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
     s.horizon = mix(s.horizon, b.horizon, vMorph); s.sky = mix(s.sky, b.sky, vMorph); s.told = mix(s.told, b.told, vMorph);
   }
+#ifdef ALONE
+  const bool known = true;
+#else
   bool known = vDeep > ${WIDE.toFixed(1)} + 10.0 * uPoint[vRing];
+#endif
   vec2 q0 = SLANT * vGround, qx = SLANT * px, qy = SLANT * py;
   vec2 at = vGround + uOrigin, r = patches(at);
   vec4 broad = textureLod(uVeil, at / 1870.0, 1.0), small = anew(vGround.yx, 19.0, 1.6, foot, r, 5.0);
   small = mix(small, vec4(0.5), 0.85 * smoothstep(0.35, 2.2, foot)); // (from high up its likeness with itself would show)
+#ifdef ALONE
+  float up = 0.0, share = 1.0;
+#else
   float up = vPos.y - LEVEL, share = 1.0 - smoothstep(0.25 + 1.1 * small.y, 0.7 + 2.6 * small.y, up);
   if (share < 0.004) discard;
+#endif
 
   if (!known) s.told = vec2(noise(at / 3700.0, 411u) + 0.42 * noise(at / 1150.0, 412u) + 0.12 * noise(at / 230.0, 413u), noise(at / 410.0, 414u));
   float lies = s.told.x + (small.y - 0.5) * 0.035 + (broad.y - 0.5) * 0.02;
@@ -121,7 +136,11 @@ void main() {
   vec3 ground = vec3(0.60, 0.59, 0.57); vec2 g = vec2(0.0); float rim = 0.0, sparkle = 0.0;
   if (water < 0.996) {
     float a = 1.0 - smoothstep(0.12, 0.70, foot), b = 1.0 - smoothstep(0.02, 0.11, foot), far = 1.0 - smoothstep(0.9, 5.0, foot);
-    vec4 plates = anew(uCrust, vGround * (23.0 / 1024.0), px * (23.0 / 1024.0), py * (23.0 / 1024.0), r, 7.0), wide = anew(uCrust, q0 / 1024.0, qx / 1024.0, qy / 1024.0, r, 9.0), great = textureGrad(uCrust, at.yx / 1370.0, px.yx / 1370.0, py.yx / 1370.0);
+    // (What is finer than a pixel is not even looked up.)
+    vec4 plates = vec4(0.5, 0.5, 0.0, 0.5), wide = vec4(0.5, 0.5, 0.0, 0.5);
+    if (a > 0.0) plates = anew(uCrust, vGround * (23.0 / 1024.0), px * (23.0 / 1024.0), py * (23.0 / 1024.0), r, 7.0);
+    if (far > 0.0) wide = anew(uCrust, q0 / 1024.0, qx / 1024.0, qy / 1024.0, r, 9.0);
+    vec4 great = textureGrad(uCrust, at.yx / 1370.0, px.yx / 1370.0, py.yx / 1370.0);
     rim = plates.z * a;
     // From high up one sees the pressure ridges between whole fields of them, for kilometres.
     float ridge = max(wide.z * far * (0.45 + 0.55 * small.y), great.z * (1.0 - smoothstep(4.0, 26.0, foot)));
@@ -158,8 +177,11 @@ void main() {
   float wet = max(water, thin * smoothstep(0.44, 0.60, small.y * 0.7 + broad.z * 0.3) * (1.0 - rim));
   if (wet > 0.004) {
     vec2 wave = vec2(0.0);
-    float breath = smoothstep(0.50, 0.72, pattern(uVeil, vGround - uTime * uWind * 2.1, px, py, 1.0).y), calm = 1.0 - smoothstep(0.03, 0.7, foot);
+    float breath = 0.0, calm = 1.0 - smoothstep(0.03, 0.7, foot);
+    if (calm > 0.0) {
+    breath = smoothstep(0.50, 0.72, pattern(uVeil, vGround - uTime * uWind * 2.1, px, py, 1.0).y);
     wave = (waves(vGround - uTime * uWind * 0.8, foot, 141.0, 4.0) * 0.030 + waves(q0 + uTime * uWind.yx * 4.7, foot * 5.0, 11.0, 3.5) * 0.034) * (0.12 + breath) * calm;
+    }
     if (uStirring > 0.0) for (int i = 0; i < ${WAKES}; i++) {
       vec2 d = vGround - uStirred[i].xy; float r = max(length(d), 0.05), age = uStirred[i].z, x = r - 2.6 * age - 0.8;
       wave += d / r * cos(x * 2.4) * exp(-x * x * 0.16) * uStirred[i].w * 0.30 / (1.0 + 0.8 * age) * smoothstep(0.35, 0.05, foot);

@@ -1,7 +1,8 @@
 // Where the havens of the canyon hang: on the wall of a wide gorge, where that runs straight for some hundred metres and no side
 // gorge breaks into it, with the landing table out over the lower cliff and enough air left to fly past, to come from both sides
-// and to climb out over the rim.
+// and to climb out over the rim. And well away from the waterfalls: those lie where they lie, and a haven looks for another wall.
 import { height } from "./dunes";
+import { fallAhead, FALLS } from "./falls-site";
 import { cutAt, depthOf, GORGES, landAt, riverRuns, SHELF } from "./lands";
 import { rand2 } from "./noise";
 import type { Near } from "./rocks";
@@ -11,6 +12,10 @@ import { wallNear } from "./canyon";
 export const FAR = 76, OUT = 27;
 /** So far inside the land they are at least (m). */
 export const INSIDE = 3000;
+/** So far apart are a waterfall and all that belongs to a haven: its table, its village, its long bridge and the way along the gorge on which one comes in to land (m). */
+export const APART = 400;
+/** How far that way reaches to both sides of the table, and how far from there village and bridge do: into the wall, and out to the other one (m). */
+export const WAY = 470, VILLAGE = { in: 120, out: 254 } as const;
 /** The table's own radius with a little room round it (m). */
 const ROOM = 35.5;
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -23,6 +28,17 @@ function through(x: number, z: number, nx: number, nz: number, share: number, fr
   if (d >= 330) return Infinity;
   let lo = d - 8, hi = d; for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (past(m) < 0) lo = m; else hi = m; }
   return hi;
+}
+/** How far a place is from all that belongs to a haven whose table stands at x, z and whose wall lies towards nx, nz (m). */
+export function farFrom(x: number, z: number, nx: number, nz: number, px: number, pz: number): number {
+  const dx = px - x, dz = pz - z, along = Math.abs(dz * nx - dx * nz), into = dx * nx + dz * nz;
+  return Math.min(Math.hypot(Math.max(0, along - WAY), into), Math.hypot(along, into - Math.max(-VILLAGE.out, Math.min(VILLAGE.in, into))));
+}
+/** Whether a waterfall comes down too near to a haven that would stand here. In small steps, because it may have to be found first. */
+function* byFall(x: number, z: number, nx: number, nz: number): Generator<undefined, boolean> {
+  const far = WAY + APART;
+  for (let a = Math.floor((x - far) / FALLS); a <= Math.floor((x + far) / FALLS); a++) for (let b = Math.floor((z - far) / FALLS); b <= Math.floor((z + far) / FALLS); b++) { const f = yield* fallAhead(a, b); if (f && farFrom(x, z, nx, nz, f.x, f.z) < APART) return true; }
+  return false;
 }
 /** How well one side of a gorge would carry a haven, from a place in its middle: the lower the better; Infinity: not at all. */
 function* tried(x0: number, z0: number, nx: number, nz: number): Generator<undefined, (HangingSpot & { bad: number }) | null> {
@@ -45,6 +61,7 @@ function* tried(x0: number, z0: number, nx: number, nz: number): Generator<undef
   for (const s of [-50, 0, 50]) { const c = cutAt(x0 - nz * s - nx * (over[1] + 14), z0 + nx * s - nz * (over[1] + 14), 1); if (c.off - c.wide - GORGES[1].wall * 0.5 < 4) return null; }
   yield;
   const x = Math.round(x0 + nx * (mean - OUT)), z = Math.round(z0 + nz * (mean - OUT)), wall = Math.atan2(nx, -nz);
+  if (yield* byFall(x, z, nx, nz)) return null;
   // Its top clears the rubble of the shelf on the side of the wall.
   let high = -Infinity; for (let r = 11; r < 36; r += 8) for (let k = 0; k < 24; k++) high = Math.max(high, height(x + Math.cos(k * Math.PI / 12) * Math.min(r, ROOM), z + Math.sin(k * Math.PI / 12) * Math.min(r, ROOM)));
   // (And it lies so high over the edge that the long bridge, which begins there, is well below whoever comes to land.)

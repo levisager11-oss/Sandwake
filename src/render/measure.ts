@@ -1,12 +1,20 @@
 // Finds out, all by itself and in real flight, what the other lands cost a device: whether building their shaders holds up
 // the picture, and how long a picture takes on their borders and inside. Only in builds for testing.
 import { BEGINNINGS, LANDS, type Land } from "../world/lands";
+import type { Object3D } from "three";
 import type { LandscapeStage } from "./stage";
 
 export const nextFrame = (): Promise<number> => new Promise((r) => requestAnimationFrame(r));
 
-/** Some seconds of flight: every picture, how long it took from the one before (ms) and how long the processor worked. */
-export interface Flown { ms: number[]; work: number[] }
+/** Some seconds of flight: every picture, how long it took from the one before (ms) and how long the processor worked. `held`: what was going on where one was held up. */
+export interface Flown { ms: number[]; work: number[]; held?: string[] }
+/** What a graphics card has been given so far, and a picture's work: what changes while the picture stands still is the likely cause. */
+export interface Given { programs: number; geometries: number; textures: number; strips: number; work: number }
+/** Longer than this (ms) one sees the picture stand still. */
+export const STILL = 45;
+/** One long picture: when in the flight, how long, the processor's part, and what was new in it. */
+export const heldBy = (at: number, ms: number, was: Given, is: Given): string => at.toFixed(1) + "s " + ms.toFixed(0) + "ms (work " + is.work.toFixed(0)
+  + (["programs", "geometries", "textures"] as const).map((k) => is[k] !== was[k] ? ", " + k + " " + (is[k] > was[k] ? "+" : "") + (is[k] - was[k]) : "").join("") + (is.strips ? ", strips " + is.strips : "") + ")";
 
 export interface Subject {
   stage: LandscapeStage;
@@ -19,14 +27,18 @@ export interface Subject {
 const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0;
 /** The mean, what 99 of 100 stay under, the longest, how many came late; and the processor's part. */
-const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1);
+const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
+/** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
+const SMOOTH = 17.6;
+/** How long a land waits between being built and being drawn for the first time (s), to learn whether that makes a difference. */
+const WAITS: Record<Land, number> = { salt: 0, black: 3, canyon: 0, coast: 8 };
 /** Over the dunes between 24 and 40 km away from every other land. */
 const HOME = { x: 3000, z: -8000 };
 
 export async function measure({ stage, put, fly }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace;
   let at = 0;
-  const step = (name: string): void => say(++at + " / " + (2 + LANDS.length * 3) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (2 + LANDS.length * 3) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false;
@@ -42,17 +54,28 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       const before = await fly(4), from = performance.now();
       let ready = 0;
       void stage.near(b.x, b.z).then(() => { ready = performance.now(); });
-      // (Once it is there one triangle of it is drawn: that belongs to it as well.)
-      const during = await fly(12, () => ready > 0 && performance.now() - ready > 1200);
+      const during = await fly(12, () => ready > 0 && performance.now() - ready > 300);
+      // Then a triangle of it is drawn for the first time, with each of its shaders. Does it help to leave the graphics card some time before that?
+      const wait = was === "ready" ? 0 : WAITS[land], told0 = stage.numbers.firsts.length;
+      if (wait) await fly(wait);
+      stage.rest = true; const drawn = await fly(6, () => state(land) === "ready" && stage.numbers.firsts.length > told0 + 1 || was === "ready"); stage.rest = false;
       out.push(was + ">" + state(land) + " in " + (ready ? (ready - from).toFixed(0) : "more than 12000") + " ms", "before " + told(before), "building " + told(during) + " late: " + (during.ms.map((ms, i) => ms > 24 ? i + ":" + ms.toFixed(0) : "").filter(Boolean).slice(0, 12).join(" ") || "none"));
+      if (was !== "ready") out.push("first drawn after " + wait + " s: " + (stage.numbers.firsts.slice(told0).join(", ") || "not yet") + ", longest picture " + Math.max(0, ...drawn.ms).toFixed(0));
       put(b.x, b.z, b.heading, Math.max(b.up, 120)); step(land + ", border"); await fly(2.5);
       out.push("begins " + told(await fly(5)));
       const s = Math.sin(b.heading), c = -Math.cos(b.heading);
       put(b.x + s * 9000, b.z + c * 9000, b.heading, 120); step(land + ", inside"); await fly(2.5);
-      out.push("inside " + told(await fly(5)));
+      const whole = await fly(5); out.push("inside " + told(whole));
+      // Where that is not smooth the device says itself what it is: the same flight again, each time without one part of the picture.
+      if (mean(whole.ms) > SMOOTH) for (const [name, part] of [["steam", [stage.over]], ["ground", [stage.parts.sand]], ["things", stage.still]] as [string, readonly Object3D[]][]) {
+        step(land + ", without " + name, true); put(b.x + s * 9000, b.z + c * 9000, b.heading, 120);
+        const hidden = part.filter((o) => o.visible); for (const o of hidden) o.visible = false;
+        try { await fly(0.7); out.push("without " + name + " " + told(await fly(2))); } finally { for (const o of hidden) o.visible = true; }
+      }
       lines.push(land + ": " + out.join(", "));
     }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
   } finally { stage.probe.pace = paced; }
+  if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));
   return lines.join("\n");
 }

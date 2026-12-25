@@ -10,6 +10,7 @@ import { wallNear } from "./canyon";
 import { shoreNear } from "./coast";
 import { atHome, landAt, LOOKOUT } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
+import { fallOf, raiseFalls, REACH as FALLS } from "./falls";
 import { raiseGiant, REACH } from "./giant";
 import { firmIn, turnOf } from "./firm";
 import { havensNear, lookAhead as havensAhead, nearStilts } from "./havens";
@@ -18,7 +19,7 @@ import { raiseObservatory, REACH as OBSERVATORY, standsIn } from "./observatory"
 import { raiseShip, REACH as SHIP } from "./ship";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory";
+export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory" | "falls";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -48,6 +49,8 @@ export interface Place {
   dark?(x: number, z: number, y?: number): number;
   shelter?(x: number, z: number, y?: number): number;
   floor?(x: number, z: number, y?: number): number;
+  /** Where rock stands over its floor (the cave behind a waterfall): the ground there as if there were none. Its `floor`, where it has one, then counts instead of the ground over it. */
+  under?(x: number, z: number): number;
   /** How firm the ground is there: on 1 (wood, salt) nobody slides or leaves a print, however steep it is. */
   firm?(x: number, z: number, y?: number): number;
   /** Where it is large enough to fly against: metres to what is solid, less than 0 in it. Asked for only as near as its reach and some 60 m. */
@@ -80,7 +83,7 @@ const KINDS: readonly Kind[] = [
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : p.kind === "falls" ? FALLS : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -102,7 +105,13 @@ function* build(i: number, j: number): Generator<undefined, Place | null> {
   const mx = (i + 0.5 + (j & 1) * 0.5) * NET, mz = (j + 0.5) * NET;
   // (There is one on the rim of the volcano, and only there.)
   if (standsIn(mx, mz, NET)) return yield* raiseObservatory(i, j, sand);
-  if (!atHome(mx, mz, NET * 0.5)) return landAt(mx, mz).land === "salt" ? yield* inSalt(i, j, mx, mz) : null;
+  if (!atHome(mx, mz, NET * 0.5)) {
+    const { land } = landAt(mx, mz);
+    if (land === "salt") return yield* inSalt(i, j, mx, mz);
+    yield;
+    const fall = land === "canyon" && (yield* fallOf(i, j, NET));
+    return fall ? yield* raiseFalls(i, j, fall) : null;
+  }
   const near: { x: number; z: number; r: number }[] = [];
   for (let a = Math.floor((mx - NET) / ROCKS); a <= Math.floor((mx + NET) / ROCKS); a++) for (let b = Math.floor((mz - NET) / ROCKS); b <= Math.floor((mz + NET) / ROCKS); b++) {
     const is = islandIn(a, b);

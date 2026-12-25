@@ -11,7 +11,7 @@ import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
 import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
-import { createOver } from "./over";
+import { createOver, overUniforms } from "./over";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createScatter } from "./scatter";
@@ -87,6 +87,8 @@ export interface StageNumbers {
   plain: 0 | 1 | 2;
   /** Every change of level and resolution so far: when, to what, how long a picture took and how many came late. */
   story: string[];
+  /** The first picture with each of the other lands' shaders, and how long it stood still. */
+  firsts: string[];
   /** The shadows of the dunes are being worked out for the next place of the sun. */
   aiming: boolean;
   /** How far the shaders of the other lands are. */
@@ -113,6 +115,8 @@ export type LandscapeStage = Stage & {
   setQuality(level: Quality): void;
   /** Builds what the ground round a place needs, before one is taken there. */
   near(x: number, z: number): Promise<unknown>;
+  /** Nobody would mind now if a picture took a second (`rest`), or if the processor were busy beside the pictures (`idle`): then the other lands are made ready (see covers.ts). */
+  rest: boolean; idle: boolean;
   /** The water of the salt: what stirs it, and where its crust has broken. */
   readonly stirs: Stirs;
   /** Ash in the air, 0 to 1. */
@@ -179,6 +183,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
+  overUniforms.uTorn.value = detail.veil;
   // Over the salt one's own aircraft is seen once more, upside down.
   const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
   saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;
@@ -226,7 +231,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const origin = { x: 0, z: 0 };
   let casting = false, shaded: Object3D | null = null;
   let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], lands: sand.covers.told, aiming: false };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
+  let first: { what: string; ms: number; left: number } | null = null;
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
@@ -279,6 +285,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
+      // How long the first picture with a new shader stood still. (It shows one, two or three pictures later.)
+      if (first) { first.ms = Math.max(first.ms, real * 1000); if (--first.left < 0) { numbers.firsts.push(first.what + " " + first.ms.toFixed(0) + "ms"); first = null; } }
       if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
         const how = state();
         if (pacer.tick(real)) { fit(); told(how); }
@@ -317,7 +325,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       scene.environmentIntensity = stage.dim.sky;
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
       stirs.update(origin, dt);
+      sand.covers.rest = stage.rest; sand.covers.idle = stage.idle;
       sand.update(ground, camera, origin, height(x, z), t, stage.mood.near);
+      if (sand.covers.firsts) first = { what: sand.covers.firsts, ms: 0, left: 4 };
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
       const onWater = probe.scene && probe.things && mirror();
@@ -356,7 +366,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    near: (x, z) => sand.covers.near(x, z), stirs, soot: 0, still: [],
+    near: (x, z) => sand.covers.near(x, z), rest: false, idle: false, stirs, soot: 0, still: [],
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);

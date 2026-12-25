@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
 import { createFlight, type Flight } from "../src/flight/flight";
 import { CRAFTS, HERON, SPECS } from "../src/flight/spec";
+import * as STUFFS from "../src/render/havens/kit";
 import { BOARD, CLOTH, CORNERS, Kit, LAMP, LEAF, LIFT, PALE, POINTS, POLE, ROOM, ROPE, STARES, TURN } from "../src/render/havens/kit";
 import { CROWD } from "../src/render/havens/people";
 import { plan } from "../src/render/havens/plan";
@@ -12,8 +13,9 @@ import { newRun, runStep, type Run } from "../src/run/run";
 import { wallNear } from "../src/world/canyon";
 import { height } from "../src/world/dunes";
 import { spanAt, wallOf, WIDE } from "../src/world/hanging";
-import { FAR, INSIDE } from "../src/world/hanging-spots";
-import { hangingOf, havenIn, havensNear, lighthouseOf, nearStilts, villageOf, type Haven } from "../src/world/havens";
+import { APART, FAR, farFrom, INSIDE } from "../src/world/hanging-spots";
+import { FACE, FALLS, fallIn, POOL, worldOf, type Fall } from "../src/world/falls-site";
+import { hangingOf, havenIn, havensNear, lighthouseOf, nearStilts, villageOf, worksOf, type Haven } from "../src/world/havens";
 import { depthOf, FLOOR, landAt } from "../src/world/lands";
 import { nearestStone } from "../src/world/places";
 import type { Near } from "../src/world/rocks";
@@ -45,7 +47,8 @@ describe("the havens of the canyon", () => {
       // The rock is clear of the table everywhere, and there is room to fly past it.
       for (let k = 0; k < 48; k++) for (const r of [0, 12, 24, WIDE + 1]) expect(height(h.x + Math.cos(k / 24 * Math.PI) * r, h.z + Math.sin(k / 24 * Math.PI) * r), `${h.name}: rock through the table`).toBeLessThan(h.table.top - 0.9);
       const [mx, mz] = world(h, 0, FAR + WIDE + 40), near = none(); expect(wallNear(mx, h.table.top + 8, mz, near), h.name).toBe(true); expect(near.d, `${h.name}: too narrow`).toBeGreaterThan(24);
-      const next = Math.min(...around.filter((q) => q !== h).map((q) => Math.hypot(q.x - h.x, q.z - h.z))); expect(next, h.name).toBeGreaterThan(4800); expect(next, h.name).toBeLessThan(14000);
+      // (Nobody is sent from one to the next one if that is nearer than 5.2 km, see journey.ts.)
+      const next = Math.min(...around.filter((q) => q !== h).map((q) => Math.hypot(q.x - h.x, q.z - h.z))); expect(next, h.name).toBeGreaterThan(4500); expect(next, h.name).toBeLessThan(14000);
       for (const q of canyon) if (q !== h && Math.abs(q.i - h.i) < 2 && Math.abs(q.j - h.j) < 2) { expect(q.name).not.toBe(h.name); if (q.i !== h.i && q.j === h.j && q.temper !== "cold" && h.temper !== "cold") expect(hangingOf(q)!.plan, `${h.name} ${q.name}`).not.toBe(hangingOf(h)!.plan); }
     }
     for (const t of ["warm", "cold", "left"]) expect(canyon.filter((h) => h.temper === t).length, t).toBeGreaterThan(8);
@@ -63,10 +66,48 @@ describe("the havens of the canyon", () => {
     expect(last.length).toBeGreaterThan(2); expect(offered / last.length).toBeGreaterThan(0.7);
   }, 60000);
 
+  it("keep well away from every waterfall: the table, the village, the long bridge and the way in to land", () => {
+    const falls: Fall[] = []; for (let a = -14; a <= 14; a++) for (let b = -29; b <= -6; b++) { const f = fallIn(a, b); if (f) falls.push(f); }
+    expect(falls.length).toBeGreaterThan(100); let least = Infinity;
+    for (const h of canyon) {
+      const { span, decks, far } = hangingOf(h)!, places: [number, number][] = [[0, far], ...decks.map((p): [number, number] => [p.x, p.z])];
+      for (let t = 0; t <= 1; t += 0.1) { const [x, , z] = spanAt(span, t); places.push([x, z]); }
+      for (let x = -470; x <= 470; x += 47) places.push([x, far]);
+      for (const f of falls) {
+        if (Math.hypot(f.x - h.x, f.z - h.z) > 2000) continue;
+        // (Its water comes down over this place, and into that one.)
+        const water = [worldOf(f, 0, FACE), worldOf(f, 0, POOL.z)]; for (const [x, z] of places) { const [wx, wz] = world(h, x, z); expect(Math.hypot(wx - f.x, wz - f.z), `${h.name}: a waterfall`).toBeGreaterThanOrEqual(APART - 4); for (const w of water) expect(Math.hypot(wx - w[0], wz - w[1]), `${h.name}: its water`).toBeGreaterThan(APART - 40); }
+        least = Math.min(least, farFrom(h.x, h.z, Math.sin(h.wall), -Math.cos(h.wall), f.x, f.z));
+      }
+    }
+    expect(least).toBeGreaterThanOrEqual(400); expect(least).toBeLessThan(600);
+  }, 60000);
+
   it("are the same every time", () => {
     const h = canyon[4]; expect(havenIn(h.i, h.j)).toBe(h); const a = raise(h, 1).k, b = raise(h, 1).k; expect(a.points).toBe(b.points); expect(JSON.stringify(a.people)).toBe(JSON.stringify(b.people));
     for (let i = 0; i < a.points * 3; i += 7) if (a.places[i] !== b.places[i]) throw new Error("another one");
   });
+});
+
+describe("what havens are made of", () => {
+  it("has a number of its own for everything", () => {
+    const K = STUFFS as unknown as Record<string, number>, of = (...names: string[]): number[] => names.map((n) => { expect(typeof K[n], n).toBe("number"); return K[n]; }), alone = (list: number[], what: string): void => expect(new Set(list).size, what).toBe(list.length);
+    const stuffs = of("ROCK", "WASH", "WOOD", "IRON", "CLAY", "CLOTH", "ROPE", "ROOM", "LAMP", "SAND", "TURN", "POLE", "DRESSED", "SACK", "DEEP", "LIFT", "BOARD", "CRUST", "PALE", "FLAGS", "HOT", "WHEEL", "BEAT", "LAVA", "LEAF");
+    alone(stuffs, "stuffs"); expect(Math.max(...stuffs), "what turns has five bits for it").toBeLessThan(32);
+    const dyes = of("LINEN", "INDIGO", "OCHRE", "MADDER", "NIGHT", "ROSE", "SAGE", "BROWN", "BARE"); alone([...dyes, ...of("RAW_BOARD", "TABLE_BOARD", "REED", "SHEET", "TARRED", "SLATE", "PAVED", "TABLE_STONE", "PAVED_RED")], "boards"); expect(K.REDDISH).toBeGreaterThan(Math.max(...dyes));
+    alone(of("OLD", "YOUNG", "SLAG", "ORE", "COAL"), "lava"); alone(of("FIRE", "RUNNING", "STEADY"), "fire"); alone([0, ...of("RAW", "RED")], "rock");
+  });
+
+  it("stands only where the shader asks for it: each of these belongs to some lands, and is not looked for in the others", () => {
+    const one = (list: Haven[], temper: string): Haven => list.find((h) => h.temper === temper)!, salt = havensNear(-76000, 0, 34000).filter((h) => h.land === "salt"), coast = havensNear(0, 70000, 45000).filter((h) => h.land === "coast"), black = havensNear(80000, 0, 38000).filter((h) => h.land === "black");
+    for (const temper of ["warm", "cold", "left"]) for (const [land, list] of [["dunes", dunes], ["salt", salt], ["coast", coast], ["black", black], ["canyon", canyon]] as const) {
+      const h = one(list, temper), { k } = raise(h, 1), there = new Set<number>(), red = new Set<number>(); expect(!!worksOf(h)).toBe(land === "black"); expect(!!hangingOf(h)).toBe(land === "canyon");
+      for (let i = 0; i < k.points; i++) { const q = i * 4, own = k.how[q], dye = k.how[q + 3], through = own === TURN || own === STUFFS.WHEEL || own === STUFFS.BEAT, stuff = own === POLE || own === LIFT ? dye : through ? dye & 31 : own; there.add(stuff); if (stuff === STUFFS.ROCK && (through ? dye >> 5 : own === LIFT ? 0 : dye) === STUFFS.RED) red.add(stuff); }
+      const only = (stuff: number, ...where: string[]): void => { if (!where.includes(land)) expect(there.has(stuff), `${stuff} in the ${land}, ${temper}`).toBe(false); };
+      only(LEAF, "canyon"); only(STUFFS.FLAGS, "black"); only(STUFFS.HOT, "black"); only(STUFFS.LAVA, "black"); only(STUFFS.CRUST, "salt"); only(PALE, "coast", "canyon"); if (land !== "canyon") expect(red.size, land).toBe(0);
+      if (land === "canyon" && temper !== "cold") expect(there.has(LEAF) && there.has(PALE)).toBe(true); if (land === "black") expect(there.has(STUFFS.LAVA)).toBe(true);
+    }
+  }, 90000);
 });
 
 describe("a village on the wall of a gorge", () => {

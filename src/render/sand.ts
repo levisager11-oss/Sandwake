@@ -9,6 +9,7 @@ import { createCovers, createPieces, type Covers } from "./covers";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL } from "./lands.glsl";
 import { stoneUniforms } from "./cliff.glsl";
+import { fallHere } from "./falls.glsl";
 import { saltUniforms } from "./salt.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
 import { sunUniforms } from "./scatter/sun";
@@ -64,10 +65,12 @@ vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
 
 const VERTEX = NET + /* glsl */`
 #ifdef LAND
+out highp vec4 vClip;
+#ifndef ALONE
 ${STEEP_NOISE_GLSL}${BORDERS_GLSL}
 uniform vec2 uOrigin;
-out highp vec4 vClip;
 out float vDeep; // how far inside its border the place lies (m)
+#endif
 #endif
 invariant gl_Position; // where a land begins it is drawn over the dunes, in the very same places
 centroid out vec3 vPos;
@@ -127,13 +130,18 @@ void main() {
   // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
   int fine = max(ring - 1, uReady);
   vPos = p; vGround = p.xz; vRing = fine; vMorph = ring > uReady ? k : 0.0;
+#ifndef LAND
   // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
   vec2 land = vec2(p.z * uWind.x - p.x * uWind.y, dot(p.xz, uWind)) / 9700.0 + uTile[11];
   vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
+#endif
   vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef LAND
-  vDeep = depths(p.xz + uOrigin)[LAND]; vClip = gl_Position;
+  vClip = gl_Position;
+#ifndef ALONE
+  vDeep = depths(p.xz + uOrigin)[LAND];
+#endif
 #endif
 }
 `;
@@ -183,7 +191,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
   const tiles = new Float32Array(28);
   const uniforms: Record<string, IUniform> = {
-    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
+    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...fallHere, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides }, uWaves: { value: detail.waves }, uGrit: { value: detail.grit }, uPebbles: { value: detail.pebbles }, uNear: { value: 0 },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
@@ -297,9 +305,13 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       uniforms.uOrigin.value = [origin.x, origin.z];
       // Dunes are only looked for in the mirror where there are any near by.
-      saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - depthOf("salt", ex, ez)) / 2500));
-      void covers.near(ex, ez);
+      const deep = depthOf("salt", ex, ez);
+      saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - deep) / 2500));
+      saltUniforms.uDeep.value = [deep, (depthOf("salt", ex + 1500, ez) - depthOf("salt", ex - 1500, ez)) / 3000, (depthOf("salt", ex, ez + 1500) - depthOf("salt", ex, ez - 1500)) / 3000];
+      covers.follow(ex, ez);
       const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
+      const fall = fallHere.uFallHere.value, mouth = fall.w > 0 && fallHere.uFallWay.value.w > 0.5;
+      covers.hole = mouth ? { x: fall.x + origin.x, z: fall.z + origin.z, r: 26 } : null;
       own.begin(); covers.begin();
       for (let i = inner; i <= last; i++) {
         const c = cellOf(i);

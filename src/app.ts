@@ -25,7 +25,7 @@ import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
 import { createStage, type Quality } from "./render/stage";
-import { measure, nextFrame } from "./render/measure";
+import { heldBy, measure, nextFrame, STILL, type Given } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
@@ -50,6 +50,8 @@ import { SAILS, type SailId } from "./render/craft/sails";
 import { isCave } from "./world/caves";
 import { freeRun } from "./run/run";
 import { COUNTS, dayOf, idOf, today, TRIES, triesLeft } from "./run/day";
+import { isFalls } from "./world/falls";
+import { POOL, worldOf } from "./world/falls-site";
 import { fallenHere, layBare, moundAt, nearestStone, placeIn, reachOf, type Find, type Place } from "./world/places";
 import { HOME, LESSONS, pupil, schoolRun, STARTS as LESSON_STARTS } from "./run/school";
 import { plateOf } from "./ui/chooser";
@@ -71,7 +73,7 @@ import { T } from "./ui/texts";
 import { height } from "./world/dunes";
 import { deepAt } from "./world/canyon";
 import { blows, breathOf, swells } from "./world/embers";
-import { BEGINNINGS, floorAt, landAt, LANDS, SALT } from "./world/lands";
+import { BEGINNINGS, FLOOR, floorAt, landAt, LANDS, SALT } from "./world/lands";
 import { dig, FREES } from "./run/salt";
 
 /** The flight moves in steps of this length, however fast the screen is. */
@@ -296,7 +298,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const yard = (): void => { const at = LESSON_STARTS.beat; visit(() => { change("heron"); return begin(HOME.x + 1500, HOME.z + 1500, sunwardAt(at.hour) + ACROSS + ASIDE, 50); }, at.hour); };
   /** Where the journey waits. */
   const home = (): void => visit(() => { change(settings.craft); return begin(journeys.x, journeys.z, sunwardAt(journeyHour) + ACROSS + ASIDE, 38); }, journeyHour);
-  let covers = 0;
+  let covers = 0, stirred = 0, measuring = false;
+  /** From when on more can be built beside the title: some seconds after it was there, or a slow computer would have even more to do right then. */
+  let settled = Infinity;
+  for (const what of ["pointermove", "pointerdown", "keydown", "wheel"] as const) addEventListener(what, () => { stirred = performance.now(); }, { passive: true, capture: true });
   function veiled(to: number, ms: number): Promise<void> {
     const mine0 = ++covers, from = ui.covered, began = performance.now();
     return new Promise((done) => {
@@ -432,7 +437,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** The sand alone: no tops of rocks, no tables. */
   const sands = {
     // (Where floors lie one over the other, that one counts on which the walker is.)
-    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) y = Math.max(y, p.floor(x, z, afoot?.walker.y)); return y; },
+    ground: (x: number, z: number): number => { let y = drifted(x, z, height(x, z)) + moundAt(x, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
     firm: (x: number, z: number): number => { for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
   };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */
@@ -893,6 +898,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.haven = calm ? null : course.way?.to.temper ?? null;
     around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
     { const v = vents.nearest, u = v ? breathOf(v.vent, seen.t) : 0, dx = v ? v.vent.x - seen.x : 0, dz = v ? v.vent.z - seen.z : 0; around.vent = v && v.far < 2600 ? { far: v.far, side: (dx * cs + dz * ss) / Math.max(40, v.far), swells: swells(u), blows: blows(u) } : null; }
+    around.falls = null;
+    // (It is heard from where the water strikes the pool.)
+    for (const p of places.near) if (isFalls(p)) { const w = afoot?.walker ?? seen, [x, z] = worldOf(p.fall, 0, POOL.z), dx = x - w.x, dz = z - w.z, far = Math.hypot(dx, dz, w.y - FLOOR), yaw = afoot?.walker.yaw ?? seen.heading; if (far < 1600) around.falls = { far: Math.max(0, far - 8), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; break; }
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
@@ -907,6 +915,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (flying) dayOn();
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
     ui.over(flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
+    // (A computer stands still for a second when it first draws another land. While one reads the plate of a haven or has the menu open nobody sees that; but not under a moving finger.)
+    if (!measuring) { stage.rest = flying && (ui.menu.isOpen || course.waits) && performance.now() - stirred > 700; stage.idle = !flying && !hangar.busy && performance.now() > settled; }
     if (draw) stage.draw(seen.t, dt);
   }
   /** After a lesson: hands off for a moment, then a beat leads to the next one. After the last one it goes back by itself. */
@@ -926,25 +936,30 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Measures this device in the other lands (see render/measure.ts), by itself. */
   ui.onMeasure = async (say) => {
     const wasRunning = running !== 0, was = f;
-    halt(); sound.pause(true);
+    halt(); sound.pause(true); measuring = true; stage.rest = stage.idle = false;
     const put = (at: Flight): void => { f = at; last = { ...f }; Object.assign(seen, f); chase.reset(f); };
     try {
       return await measure({
         stage,
         put(x, z, heading, up) { put(begin(x, z, heading, up, f.t)); course.aim(x, z, heading); },
         async fly(seconds, until) {
-          const ms: number[] = [], work: number[] = [], from = await nextFrame();
-          let last = from;
+          const ms: number[] = [], work: number[] = [], held: string[] = [], from = await nextFrame(), info = stage.renderer.info;
+          const given = (): Given => ({ programs: info.programs?.length ?? 0, geometries: info.memory.geometries, textures: info.memory.textures, strips: stage.numbers.strips, work: work.at(-1) ?? 0 });
+          let last = from, was = given(), is = was;
           while (last - from < seconds * 1000 && !until?.()) {
             const now = await nextFrame(), began = performance.now();
             // (Put away and taken out again: that time says nothing.)
-            if (now - last < 3000) { frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); }
+            if (now - last < 3000) {
+              // (How long this one had to wait was the doing of the one before.)
+              if (now - last > STILL && ms.length) held.push(heldBy((now - from) / 1000, now - last, was, is));
+              frame(Math.min(now - last, 100) / 1000); ms.push(now - last); work.push(performance.now() - began); was = is; is = given();
+            }
             last = now;
           }
-          return { ms, work };
+          return { ms, work, held };
         },
       }, say) + "\n" + facts();
-    } finally { put(was); if (wasRunning) go(); }
+    } finally { measuring = false; put(was); if (wasRunning) go(); }
   };
 
   const recorder = createRecorder();
@@ -959,7 +974,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     frame(Math.min(real, 1));
     if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
-  const go = (): void => { if (!begun) hangar.fill(); begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
+  const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
   const halt = (): void => { cancelAnimationFrame(running); running = 0; };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { halt(); sound.pause(true); }

@@ -1,5 +1,5 @@
 import { Mesh, Vector3 } from "three";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createBlockers } from "../src/render/blockers";
 import { createPlaces } from "../src/render/places";
 import { CORNERS, FRAYED, HULL, Mould, POINTS, type Parts } from "../src/render/places/mould";
@@ -128,6 +128,8 @@ describe("the sand one sees", () => {
   }, 60000);
 });
 
+/** (Of Node, which runs the tests.) */
+declare const process: { threadCpuUsage(): { user: number; system: number } };
 describe("how they are built", () => {
   it("the skins of the aircraft are laid out as the wrecks take them to be", () => {
     for (const kind of SHEETS) {
@@ -185,6 +187,8 @@ describe("how they are built", () => {
   });
 
   it("come into sight in time, a little in every picture, and give up what is taken", () => {
+    // (Its own time, not that of the clock: other work on the same machine must not count as its own.)
+    const own = vi.spyOn(performance, "now").mockImplementation(() => { const { user, system } = process.threadCpuUsage(); return (user + system) / 1000; });
     const uniforms = { uLamp: { value: new Vector3(0.6, 0.45, 0.66).normalize() } }, places = createPlaces(uniforms), goal = all.find((p) => p.finds.length > 1)!, origin = { x: 0, z: 0 };
     const mesh = places.group.children.filter((o) => o instanceof Mesh);
     expect(mesh.length).toBeGreaterThan(2);
@@ -208,6 +212,6 @@ describe("how they are built", () => {
       expect(low.clone().add(high).length() / 2, kind).toBeLessThan(0.08); expect(high.sub(low).length(), kind).toBeGreaterThan(0.3); expect(high.length(), kind).toBeLessThan(1.2);
       expect(g.index!.count / 3, kind).toBeLessThan(9000);
     }
-    places.dispose();
+    places.dispose(); own.mockRestore();
   }, 60000);
 });

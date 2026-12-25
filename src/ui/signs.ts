@@ -1,6 +1,7 @@
 // Small signs, drawn as one would scratch them into metal: 32 by 32, one line width.
 import type { GainId } from "../run/journey";
 import type { Lack } from "../world/havens";
+import type { Land } from "../world/lands";
 
 const SIGNS: Record<Lack | GainId | "repair", string> = {
   letters: "M4 9h24v15H4zM4 9l12 9 12-9", seeds: "M16 28C7 22 8 11 16 4c8 7 9 18 0 24zM16 28V12M16 19l-4-3M16 16l4-3",
@@ -13,3 +14,8 @@ const SIGNS: Record<Lack | GainId | "repair", string> = {
   charm: "M16 3v6M16 9l8 9-8 11-8-11zM16 14a4 4 0 1 0 .1 0zM16 17.5v1", repair: "M6 26l11-11M14 9a6 6 0 0 1 8-5l-4 4 1 4 4 1 4-4a6 6 0 0 1-8 8M6 26a2 2 0 0 0 3 2l10-10",
 };
 export const sign = (name: Lack | GainId | "repair"): string => `<svg class="sign" viewBox="0 0 32 32" aria-hidden="true"><path d="${SIGNS[name]}"/></svg>`;
+/** The other lands: a hill and its mirror image, a volcano, a gorge, a cliff over the waves. Only what is drawn inside, to be put where one likes. */
+export const LAND_SIGNS: Record<Land, string> = {
+  salt: "M9 14l7-9 7 9M2 14h28M9 19l7 8 7-8M5 19h2M25 19h2", black: "M2 27L12 11h8l10 16zM12 11c2 3 6 3 8 0M16 7c-2-2 2-3 0-5",
+  canyon: "M2 6h9v8H8v7h4v6h8v-6h4v-7h-3V6h9", coast: "M2 8h10l3 13M18 21c2-3 4 0 6 0s4-3 6 0M2 27c3-3 5 0 8 0s5-3 8 0 5-3 8 0",
+};

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groundAt, height } from "../src/world/dunes";
-import { atHome, crustAt, depthOf, FLOOR, HOME, landAt, LANDS, SALT, SEA, seaward, STEEPEST, type Land } from "../src/world/lands";
+import { atHome, crustAt, depthOf, FLOOR, HOME, landAt, LANDS, leastDepth, SALT, SEA, seaward, STEEPEST, type Land } from "../src/world/lands";
 import { rand2 } from "../src/world/noise";
 import { columnsNear } from "../src/world/air";
 import { placeIn } from "../src/world/places";
@@ -77,5 +77,14 @@ describe("the lands", () => {
   it("costs the dunes nothing", () => {
     const time = (x0: number): number => { let q = 0; const t = performance.now(); for (let k = 0; k < 60000; k++) q += height(x0 + k * 0.17, k * 0.11); expect(q).not.toBe(1); return (performance.now() - t) / 60000 * 1e6; };
     time(0); const home = Math.min(time(0), time(500), time(900)); expect(home).toBeLessThan(6000); expect(HOME).toBe(40000);
+  });
+  it("knows how far inside a land a whole square lies: never too much, and not much too little", () => {
+    let near = 0, all = 0;
+    for (let k = 0; k < 900; k++) {
+      const land = LANDS[k % 4], wide = [60, 400, 1500, 5000, 12000][k % 5], x = -110000 + rand2(k, 1, 9) * 220000, z = -110000 + rand2(k, 2, 9) * 220000, told = leastDepth(land, x, z, wide);
+      let least = Infinity; for (let a = 0; a <= 12; a++) for (let b = 0; b <= 12; b++) least = Math.min(least, depthOf(land, x + wide * a / 12, z + wide * b / 12));
+      expect(told).toBeLessThanOrEqual(least + 1e-6); all++; if (least - told < 0.13 * wide + 1) near++;
+    }
+    expect(near / all).toBeGreaterThan(0.75);
   });
 });

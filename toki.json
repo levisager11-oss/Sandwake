@@ -1,8 +1,8 @@
 {
   "title": "Sandwake",
   "slug": "sandwake",
-  "description": "Fly a flapping-wing aircraft across a desert without end, with a sandstorm at your back. Beat, glide and dive low over the dunes, ride the edge of the storm, and bring your load to the next haven before it swallows you. Land in the open sand, climb out, mend torn sails, search the wrecks of lost couriers and the caves in the rock, or tie down and let the storm roll over you. Four aircraft, twelve painted sails to earn, a flying school, a daily run with three tries for everybody, and free flight with a map and a photo mode. When you crash in the daily run, the place and your aircraft are shown to other players until shortly after the day ends, then deleted.",
-  "description_de": "Flieg mit schlagenden Flügeln durch eine Wüste ohne Ende, einen Sandsturm im Rücken. Schlag, gleite und stürz dich tief über die Dünen, reite auf der Kante des Sturms und bring deine Ladung zum nächsten Hafen, bevor er dich verschluckt. Lande mitten im Sand, steig aus, flicke zerrissene Segel, durchsuche die Wracks verschollener Kuriere und die Höhlen im Fels, oder mach dich fest und lass den Sturm über dich ziehen. Vier Fluggeräte, zwölf bemalte Segel zum Verdienen, eine Flugschule, ein Tageslauf mit drei Versuchen für alle und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort und dein Fluggerät bis kurz nach dem Ende des Tages, danach wird beides gelöscht.",
+  "description": "Fly a flapping-wing aircraft across an endless desert with a sandstorm at your back, and beyond it into four other lands: a salt lake that mirrors the whole sky, a black land where lava still glows in the cracks, a canyon whose wind pulls you through its gorges, and a coast whose cliffs carry you without a beat. Bring your load from haven to haven before the storm swallows you. Climb out, mend torn sails, and explore: caves, a stranded giant, a ship standing in the salt, an observatory on the rim of a volcano, a cave behind a waterfall. Five aircraft, twelve painted sails to earn, a flying school, a daily run with three tries for everybody, and free flight with a map and a photo mode. When you crash in the daily run, the place and your aircraft are shown to other players until shortly after the day ends, then deleted.",
+  "description_de": "Flieg mit schlagenden Flügeln durch eine Wüste ohne Ende, einen Sandsturm im Rücken, und über sie hinaus in vier andere Länder: einen Salzsee, der den ganzen Himmel spiegelt, ein schwarzes Land, in dessen Rissen noch Lava glüht, einen Canyon, dessen Wind dich durch die Schluchten zieht, und eine Küste, deren Klippen dich ohne einen Flügelschlag tragen. Bring deine Ladung von Hafen zu Hafen, bevor der Sturm dich verschluckt. Steig aus, flicke zerrissene Segel und erkunde: Höhlen, einen gestrandeten Riesen, ein Schiff mitten im Salz, eine Sternwarte am Rand eines Vulkans, eine Höhle hinter einem Wasserfall. Fünf Fluggeräte, zwölf bemalte Segel zum Verdienen, eine Flugschule, ein Tageslauf mit drei Versuchen für alle und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort und dein Fluggerät bis kurz nach dem Ende des Tages, danach wird beides gelöscht.",
   "controls": "Phone: left thumb steers; right thumb: hold to beat, pull down to fold and dive, let go to glide. Mouse: move to steer, hold left to beat, right to fold. Keyboard: arrow keys or WASD, Space beats, Shift folds, V changes the view, E climbs out and works with your hands. Gamepads work too.",
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
@@ -85,6 +85,14 @@
       "description": "Shake off three raiders: the Shrike is yours.",
       "description_de": "Schüttle drei Räuber ab: Der Shrike gehört dir.",
       "icon": "🗡️"
+    },
+    {
+      "id": "fulmar",
+      "name": "Out at Sea",
+      "name_de": "Auf hoher See",
+      "description": "Land at a haven out at sea: the Fulmar is yours.",
+      "description_de": "Lande an einem Hafen draussen im Meer: Der Fulmar gehört dir.",
+      "icon": "🌊"
     },
     {
       "id": "mended",

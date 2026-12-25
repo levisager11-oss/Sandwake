@@ -13,6 +13,9 @@ export const NAMED = 15, SMOKE = 1, FURROW = 2;
 /** Sheets of what has long stood in the salt. SAND with this one is salt (`worn`: a clear crystal of it); on WOOD it has grown, as much as `worn` tells; and WOOD with the other one has
  * been painted once (both add up). */
 export const SALTY = 1, PAINTED = 2;
+/** The caves' stone with this sheet is the red rock of the canyon, wet and grown over where the spray of a waterfall gets to; and SAND with that one is no sand but a leaf (`u`: along it in
+ * lengths, `v`: across it in widths, `worn`: what kind). */
+export const RED = 1, LEAF = 2;
 /** Sheets of CLAY that are not a jar's, but what the observatory is built of (see old-work.glsl.ts): walls of lava blocks (`worn`: how much plaster still holds on them), plates of copper (`worn`: how brown
  * they still are), and a chart of the sky painted on a wall. */
 export const BLOCKWORK = 1, COPPER = 2, CHART = 3;

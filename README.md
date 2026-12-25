@@ -4,9 +4,10 @@ Fly flapping-wing aircraft over an endless desert. A game for the browser, on ph
 made for [Toki](https://playtoki.app).
 
 **Now:** fly from haven to haven, always ahead of a storm that never stops. Land by hand, pick one
-improvement and the next way on a map, carry what the next haven lacks. Four aircraft, each to be learned
-anew: the Heron (balanced), the Swift (light, quick, fragile), the Lammer (huge, slow, lives on rising air) and the
-Shrike (nervous, strong, armed). On some legs raiders hunt the courier.
+improvement and the next way on a map, carry what the next haven lacks. Beyond the dunes lie four other lands, each with
+its own way of flying, its own havens and something large to explore: the salt, the black land, the canyon and the coast. Five aircraft, each to be learned
+anew: the Heron (balanced), the Swift (light, quick, fragile), the Lammer (huge, slow, lives on rising air), the
+Shrike (nervous, strong, armed) and the Fulmar (glides farther than all others, made for the sea). On some legs raiders hunt the courier.
 One flies them from behind, or from a cabin with working instruments, each aircraft its own.
 Set down on the sand one can climb out: mend what is broken, search crashed couriers, tie the aircraft down and let the storm
 roll over it, or walk with a lamp into caves and into a stranded giant.
@@ -52,7 +53,7 @@ there in test builds, and the wrecks of the daily run are invented. `?hour=20.8`
 | `src/flight` | how it flies, without any graphics: a state, the pilot's hands, a step of 1/120 s |
 | `src/run` | a leg with the storm behind, its score, the journey (cargo, improvements, ways), and what one does on foot |
 | `src/walk` | somebody on foot: legs, eyes, footprints, without any graphics |
-| `src/world` | dunes, rocks, havens, crashed couriers, caves and the giant, storm, air and the hours, as plain functions of the place |
+| `src/world` | dunes, the four other lands, rocks, havens, crashed couriers, caves and the giant, storm, air and the hours, as plain functions of the place |
 | `src/render` | the picture: ground, sky, light, storm, rocks, havens, the aircraft and their cabins, dust, camera |
 | `src/input` | thumbs, mouse, keys and gamepad |
 | `src/audio` | sound made live, with recordings from `public/audio` laid over it, and the music |

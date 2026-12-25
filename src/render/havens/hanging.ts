@@ -20,7 +20,7 @@ import { bridge, pennon } from "./works";
 const TAU = Math.PI * 2;
 /** So many houses are built in every detail, the nearest to the table first: as many as there is room for in the kit (`POINTS`). What the rest of a village
  * takes is reckoned from what there is of it; the numbers have been measured on all of them (tests/hanging.test.ts watches over that). */
-const fine = (v: Hanging): number => clamp(Math.floor((56500 - (v.hollow ? 12000 : 11200) - 325 * v.decks.length - 94 * v.homes.reduce((n, h) => n + h.floors, 0) - 64 * v.struts.length) / 365), 0, 44);
+const fine = (v: Hanging): number => clamp(Math.floor((56500 - (v.hollow ? 12000 : 11200) - 325 * v.decks.length - 94 * v.homes.reduce((n, h) => n + h.floors, 0) - 64 * v.struts.length - 700 * Math.max(0, v.towers.length - 2)) / 365), 0, 44);
 export function* hanging(k: Kit, s: Site, v: Hanging): Generator<void> {
   const warm = !v.strict && !v.left, dyes = v.strict ? [LINEN] : [...k.pick(v.left ? CLIFF_DYES.left : CLIFF_DYES.warm)], lit = v.strict ? 1 : warm ? k.between(0.62, 0.8) : 0;
   yield* deck(k, v.far);

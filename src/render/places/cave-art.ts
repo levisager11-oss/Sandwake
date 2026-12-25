@@ -141,6 +141,15 @@ function* compose(layout: number): Generator<void, Hand> {
     h.storm(0.78, 1.32, 0.34, 2.4, -1);
     for (const [x, y, s] of [[4.75, 1.62, 0.30], [5.10, 1.42, 0.26], [5.40, 1.66, 0.24], [4.80, 1.18, 0.22]] as const) { if (late()) yield* rest(); h.bird(SOOT, x, y, s, -1, 0.7, 0.05); }
     for (const [x, y, s, a, blown, left, p] of [[4.72, 0.55, 0.150, 0.1, true, false, OCHRE], [5.10, 0.70, 0.155, -0.2, true, true, OCHRE], [5.42, 0.48, 0.145, 0.25, true, false, SOOT], [1.02, 0.50, 0.150, -0.1, true, true, OCHRE], [0.62, 0.62, 0.140, 0.2, false, false, CHALK], [5.55, 1.05, 0.120, 0.4, false, false, OCHRE]] as const) { if (late()) yield* rest(); h.hand(p, x, y, s, a, blown, left); }
+  } else if (layout === 3) {
+    // The water that comes down from the sky, and all that lives by it: birds that drink the spray, those who dance at its foot, and a hand of everybody who ever stood here.
+    h.stroke(OCHRE, [[2.30, 1.88], [2.95, 1.93], [3.62, 1.88]], 0.030, 0.022);
+    for (let k = 0; k < 11; k++) { if (late()) yield* rest(); const u = (k + 0.5) / 11 - 0.5, x = 2.95 + u * 0.80, w = 2.95 + u * 1.45; h.curve(k % 4 === 1 ? SOOT : CHALK, [x, 1.86], [x + 0.05 * Math.sin(k * 2.1), 1.25], [w, 0.50 + 0.05 * Math.sin(k)], 0.014, 0.021); }
+    for (let k = -2; k <= 2; k++) { if (late()) yield* rest(); const x = 2.95 + k * 0.42, r = 0.15 + 0.03 * ((k + 2) % 2); h.stroke(k % 2 ? OCHRE : CHALK, Array.from({ length: 18 }, (_, i): P => { const a = Math.PI * (1 - i / 17 * 2.5) + (k < 0 ? Math.PI : 0), q = r * (1 - i / 22); return [x + Math.cos(a) * q, 0.40 + Math.sin(a) * q * 0.8]; }), 0.015, 0.009); }
+    for (const [x, y, s, to, up, tilt] of [[1.10, 1.45, 1.00, 1, 0.8, 0.12], [1.98, 1.52, 0.56, 1, 0.55, -0.05], [1.88, 1.02, 0.46, 1, 0.95, 0.2], [0.42, 1.18, 0.50, 1, 0.6, 0.05], [4.66, 1.42, 1.06, -1, 0.85, 0.10], [3.84, 1.55, 0.54, -1, 0.5, 0], [3.94, 1.04, 0.46, -1, 0.9, 0.18], [5.50, 1.12, 0.46, -1, 0.7, 0.05]] as const) { if (late()) yield* rest(); h.bird(x === 1.98 || x === 3.94 ? SOOT : OCHRE, x, y, s, to, up, tilt); }
+    for (let k = 0; k < 6; k++) { if (late()) yield* rest(); const e = k < 3 ? -1 : 1, x = 2.95 + e * (1.10 + 0.33 * (k % 3)); h.person(k === 4 ? SOOT : OCHRE, x, 0.24 + 0.03 * Math.sin(k * 2), 0.52 + 0.07 * h.dice(), 0.75 + 0.25 * h.dice(), -0.3 * e, k === 1); }
+    h.disc(CHALK, 0.36, 1.68, 0.12, 0.95); h.disc(OCHRE, 5.62, 1.66, 0.085);
+    for (const [x, y, s, a, blown, left, p] of [[0.32, 0.70, 0.165, 0.15, true, false, OCHRE], [0.74, 0.48, 0.160, -0.12, true, true, SOOT], [1.12, 0.74, 0.165, 0.22, true, false, OCHRE], [0.40, 0.26, 0.120, 0.1, false, false, OCHRE], [4.90, 0.56, 0.165, -0.15, true, true, OCHRE], [5.34, 0.42, 0.160, 0.2, true, false, SOOT], [5.62, 0.76, 0.150, -0.1, true, true, OCHRE], [4.86, 0.22, 0.110, 0.3, false, false, CHALK]] as const) { if (late()) yield* rest(); h.hand(p, x, y, s * 0.78, a, blown, left); }
   } else {
     // A long line of them on their way, with the storm behind and birds ahead.
     h.dunes(0.12, 4, 0.2, 5.8);
@@ -154,7 +163,7 @@ function* compose(layout: number): Generator<void, Hand> {
   return h;
 }
 
-const made: (DataTexture | null)[] = [null, null, null];
+const made: (DataTexture | null)[] = [null, null, null, null];
 /** Paints the wall of an arrangement, in small steps, if nobody has yet. */
 export function* need(layout: number): Generator<void> {
   if (made[layout]) return;

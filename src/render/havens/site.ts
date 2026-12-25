@@ -7,8 +7,9 @@
 // higher where much sand has been blown against the wall: then the whole haven lies on top of that.
 import { height } from "../../world/dunes";
 import { SALT } from "../../world/lands";
+import type { Works } from "../../world/forge";
 import type { Hanging } from "../../world/hanging";
-import { hangingOf, lighthouseOf, villageOf, type Haven } from "../../world/havens";
+import { hangingOf, lighthouseOf, villageOf, worksOf, type Haven } from "../../world/havens";
 import type { Lighthouse } from "../../world/lighthouse";
 import type { Village } from "../../world/stilts";
 import { drifted, nearest, type Near } from "../../world/rocks";
@@ -46,8 +47,8 @@ export interface Site {
   world(x: number, z: number): [number, number];
   /** Where the haven begins at the back (z), and up to where it throws shadows. */
   back: number; high: number; low: number; /** And so far to both sides (m). */ wide: number;
-  /** It is not cut into a wall, and its table is part of what has been built: on stilts in the salt, at a lighthouse, or on the walls of a gorge. This is all of it. */
-  bare: boolean; stilts: Village | null; light: Lighthouse | null; hanging: Hanging | null;
+  /** It is not cut into a wall, and its table is part of what has been built: on stilts in the salt, at a lighthouse, at an iron works, or on the walls of a gorge. This is all of it. */
+  bare: boolean; stilts: Village | null; light: Lighthouse | null; forge: Works | null; hanging: Hanging | null;
 }
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -95,6 +96,8 @@ export function* survey(h: Haven): Generator<void, Site> {
   if (village) { const low = SALT - h.table.top; return open(h, village.far, () => low, { stilts: village }); }
   const light = lighthouseOf(h);
   if (light) return open(h, light.far, light.lie.ground, { light, back: -50, high: 78 });
+  const forge = worksOf(h);
+  if (forge) return open(h, forge.far, forge.lie, { forge, back: -44, high: Math.max(34, forge.mark.top) });
   const hanging = hangingOf(h);
   if (hanging) { const { face, ground } = hanging.lie; return open(h, hanging.far, ground, { hanging, back: -44, high: 92, low: -60, wide: 71, wall: (x, y) => face(1, x, y) }); }
   const front = yield* seekFront(h), flat = yield* measure(h, front, 0), piled: number[] = [];
@@ -109,7 +112,7 @@ export function* survey(h: Haven): Generator<void, Site> {
 function open(h: Haven, far: number, ground: (x: number, z: number) => number, own: Partial<Site>): Site {
   const a = h.wall, dx = Math.sin(a), dz = -Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), X = h.x + dx * far, Z = h.z + dz * far;
   return {
-    haven: h, x: X, y: h.table.top, z: Z, face: a, far, deck: 0, left: -ACROSS, right: ACROSS, back: -46, high: 44, low: -34, wide: 56, bare: true, stilts: null, light: null, hanging: null,
+    haven: h, x: X, y: h.table.top, z: Z, face: a, far, deck: 0, left: -ACROSS, right: ACROSS, back: -46, high: 44, low: -34, wide: 56, bare: true, stilts: null, light: null, forge: null, hanging: null,
     wall: () => NONE, most: () => NONE, least: () => NONE, lid: () => NONE, sand: ground, ground,
     world: (x, z) => [X + rx * x - dx * z, Z + rz * x - dz * z], ...own,
   };
@@ -168,7 +171,7 @@ function* measure(h: Haven, front: Front, raised: number): Generator<void, Site>
   const lid = (x: number, y: number, rim: number): number => { const z = wall(x, y) + 0.3; return z + Math.max(0, Math.min(rim * 0.5, Math.max(1, round(x, y, 2.2, 3, 1) + 2.4 - z))); };
   return {
     lid,
-    haven: h, x: X, y: top, z: Z, face: a, far, deck: -raised, left: run(-1), right: run(1), back: -14, high: 34, low: -34, wide: 56, bare: false, stilts: null, light: null, hanging: null, wall,
+    haven: h, x: X, y: top, z: Z, face: a, far, deck: -raised, left: run(-1), right: run(1), back: -14, high: 34, low: -34, wide: 56, bare: false, stilts: null, light: null, forge: null, hanging: null, wall,
     most: (x, y, ax, ay) => round(x, y, ax, ay, 1), least: (x, y, ax, ay) => round(x, y, ax, ay, -1),
     sand(x, z) {
       const u = clamp((x + ACROSS) / PLOT, 0, PC - 1.001), v = clamp((z - BACK) / PLOT, 0, PR - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * PC + i;

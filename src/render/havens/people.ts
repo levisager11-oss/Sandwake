@@ -164,7 +164,7 @@ void main() {
 `;
 const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + /* glsl */`${TURN_GLSL}
 precision highp sampler2DArray;
-uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uCold, uNight;
+uniform sampler2DArray uSkins; uniform vec4 uLit; uniform float uCold, uNight, uAsh;
 in vec3 vPos, vNormal, vOwn; flat in vec4 vWho; in vec3 vPart; flat in float vBears;
 out vec4 oColour;
 const vec3 ROBES[8] = vec3[8](vec3(0.40, 0.335, 0.255), vec3(0.085, 0.105, 0.155), vec3(0.34, 0.22, 0.10), vec3(0.23, 0.085, 0.06), vec3(0.055, 0.055, 0.065), vec3(0.38, 0.24, 0.185), vec3(0.24, 0.245, 0.19), vec3(0.16, 0.11, 0.08));
@@ -222,6 +222,11 @@ void main() {
   if (head && vOwn.z > 0.075 && abs(vOwn.x) < 0.062 && vOwn.y > 1.565 && vOwn.y < 1.675) colour = vec3(0.10, 0.062, 0.043);
   if (vPart.x > ${LEFT - 0.5} && vPart.x < ${RIGHT}.5 && vOwn.y < 0.74) colour = vec3(0.17, 0.105, 0.07);
   if (vPart.x < ${ROBE}.5) { colour = mix(colour, uCold > 0.5 ? vec3(0.03) : ROBES[(dye + 4) % 8], step(abs(vOwn.y - 1.03), 0.035)); colour = mix(colour, SAND * 0.8, 0.45 * (1.0 - smoothstep(0.05, 0.6, vOwn.y))); }
+  // Where iron is forged they wear leather aprons, burned black in places, and everything is full of soot.
+  if (uAsh > 0.5) {
+    colour *= 0.62;
+    if (vPart.x < ${ROBE}.5 && vOwn.z > 0.035 && abs(vOwn.x) < 0.165 - 0.05 * smoothstep(1.0, 1.35, vOwn.y) && vOwn.y > 0.30 && vOwn.y < 1.36) colour = mix(vec3(0.175, 0.098, 0.052), vec3(0.060, 0.038, 0.026), clamp(1.5 * (g.a - 0.35) + 0.4 * vWho.x, 0.0, 1.0));
+  }
   colour *= 0.80 + 0.40 * g.a;
   float open = (0.40 + 0.60 * smoothstep(0.0, 1.5, vOwn.y)) * 0.85;
   // Whoever carries a lamp stands in its light.
@@ -229,7 +234,7 @@ void main() {
   // Folds, and shade where the cloak hangs over the robe.
   N = normalize(N + vec3(N.z, 0.0, -N.x) * 0.45 * sin(turnOf(vOwn.xz) * 9.0 + vOwn.y * 2.0 + vWho.x * 30.0) * (head ? 0.4 : 1.0));
   if (vPart.x > ${TAIL - 0.5} && !gl_FrontFacing) open *= 0.4;
-  colour *= uSunLight * sunny * (rough(N, V) + 0.10) + around(N, open) + uLit.rgb * uLit.w * (vWho.z * mix(0.7, 1.6, uNight) + (vBears == ${BEARS_LAMP}.0 ? 0.55 * smoothstep(-0.12, 0.2, vPart.y) * smoothstep(0.2, 1.1, vOwn.y) : 0.0));
+  colour *= uSunLight * sunny * (rough(N, V) + 0.10) + around(N, open) + uLit.rgb * uLit.w * (vWho.z * mix(0.7, 1.6, uNight) * (1.0 - 0.6 * uAsh) + (vBears == ${BEARS_LAMP}.0 ? 0.55 * smoothstep(-0.12, 0.2, vPart.y) * smoothstep(0.2, 1.1, vOwn.y) : 0.0));
   oColour = vec4(through(colour, vPos, V, dist), 1.0);
 }
 `;

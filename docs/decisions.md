@@ -257,3 +257,10 @@ changed with a word.
   picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
 - **Pools in the salt** are rose or turquoise here and there.
 - **Music:** three more pieces from ElevenLabs, 862 credits each. The one for the black land lay almost wholly below what a phone's speaker can give; its low strings are taken back.
+- **A land costs what the dunes cost.** Where nothing but one land is, its shader knows nothing of borders and leaves nothing out, so that a phone need not begin with what is hidden. Which pieces of ground that are is
+  told by their corners (`leastDepth`): a rule too careful had drawn the whole edge of the salt twice. The mouth of a waterfall's cave is cut out by a shader that only the pieces there are drawn with.
+- **A device measures itself** ("Measure", in test builds): where a land is not smooth it flies there again without steam, without ground and without things, and says of every picture that stood still what was new in it.
+- **The volcano smokes** all the time, and the wind bends its plume over: one steers by it from anywhere in the black land. A puff takes its shape from one look at a painted pattern.
+- **The card of a leg says into which land it leads**, and the little chart shows that land's sign.
+- **A computer stands still for two seconds when it first draws a new land** (measured on the owner's laptop: its graphics card finishes a shader only then). So the shaders are built beside the title, which holds nothing up, and
+  drawn for the first time while the picture stands still anyway: at a haven while one reads and chooses, or with the menu open, one at a time. Only whoever flies straight into a land in one go still meets it, 9 km before the border.
