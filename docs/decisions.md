@@ -291,3 +291,4 @@ changed with a word.
 - **The water of a bay is finished like a land**: built 24 km away or beside the title, drawn for the first time in a quiet moment, or 9 km before it is needed, and never in the same picture as a land.
 - **The village has fourteen gulls of its own**, though a colony lives near every bay: they sit in the lanes at low water, and when they go up the sea is on its way.
 - **The cracks in a bay's wall run along its bend.** The layers run on round every corner as they are, but the painted stone is laid out along x or z, and on a wall that bends for so long that left a strip of slanted cracks between two seams.
+- **White horses break one by one**, each somewhere in its square of the sea, for some seconds, and leave a net of bubbles behind. Out of a pattern they always stood in rows. The surf before cliffs and bars is a narrow crest with such a net behind it.

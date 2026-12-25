@@ -19,6 +19,19 @@ ${GROWN_GLSL}${CLIFF_GLSL}${STILL_GLSL}${STRAND_GLSL}
 const vec3 DEEP = vec3(0.475, 0.415, 0.335), MID = vec3(0.625, 0.575, 0.485), PALE = vec3(0.790, 0.760, 0.690), DARK = vec3(0.300, 0.262, 0.222);
 // The scene's zero point moves on in steps of 1024 m: patterns that come back a whole number of times in that way do not notice.
 const mat2 SLANT = mat2(3.0, -4.0, 4.0, 3.0);
+// White horses: in each square of the sea one breaks at most, somewhere in it, lives for some seconds, spreads and thins out; then another one does. cell: the squares (m, along the crests and across), long_: half
+// the length of a crest (m), many: in how many of them (0 to 1). Gives how much of it there is and how old it is (0 to 1). Where they are smaller than a pixel only their share is left.
+vec2 caps(vec2 at, float foot, vec2 cell, float long_, float many, uint seed, vec2 ragged) {
+  vec2 q = mat2(0.955, 0.296, -0.296, 0.955) * at, c = floor(q / cell); q -= c * cell;
+  uint one = hash2(int(c.x), int(c.y), seed); float when = uTime / (5.0 + 4.0 * float(one & 255u) / 255.0) + float(one >> 8 & 255u) / 255.0, n = floor(when), age = when - n;
+  uint two = hash2(int(c.x) + 7919 * int(n), int(c.y), seed + 5u); vec4 d = vec4(two & 255u, two >> 8 & 255u, two >> 16 & 255u, two >> 24) / 255.0;
+  float there = smoothstep(d.x - 0.04, d.x + 0.04, many) * smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.30, 1.0, age)), size = long_ * (0.45 + 0.75 * d.w), wide = size * mix(0.10, 0.42, sqrt(age));
+  q -= vec2(mix(size * 1.1, cell.x - size * 1.1, d.y), mix(size * 0.6, cell.y - size * 0.6, d.z));
+  // (Bent a little, frayed, and sharper on the side it runs to.)
+  q.y += 0.10 * q.x * q.x / size + 1.6 * ragged.x * size * 0.4; q.x += ragged.y * size * 0.8;
+  float r = length(vec2(q.x / size, q.y / wide)), soft = 0.35 + 1.2 * foot / size, on = there * (1.0 - smoothstep(1.0 - soft, 1.0 + 0.5 * soft, r));
+  return vec2(mix(on, 0.030 * many, smoothstep(0.5, 1.6, foot / size)), age);
+}
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);
@@ -150,29 +163,30 @@ void main() {
     // Surf: lines that come in one after the other, break, and leave a net of foam. The same round a stack.
     float near_ = out_ - ${FALL.toFixed(1)}; vec2 rock_ = vec2(1000.0, 0.0);
     if (known && s.told.y < 900.0) { rock_.x = s.told.y; near_ = min(near_, rock_.x - ${FALL.toFixed(1)}); }
-    // White horses where the wind blows free: short crests that lie across it, frayed, here and there a few together.
-    // (Looked up once each, at a size between a pixel's length and its width. Left to the graphics card these stretched patterns took a quarter of the whole picture's time: seen flat it looks many times.)
-    float mean_ = 0.5 * log2(max(length(px) * length(py), 1e-6));
-    vec4 gusts = textureLod(uVeil, vGround / 1024.0 + uTime * 0.0011, max(mean_ - 1.0, 0.0));
-    const mat2 ACROSS = mat2(18.0, 13.0, -6.0, 39.0) / 1024.0; // (their long side, and the way they run)
-    float crest = anew(1024.0 * (ACROSS * vGround + 0.16 * w2 + vec2(0.55, 1.1) * w1 + vec2(0.009, -0.045) * uTime), 1.0, 0.0, 30.0 * exp2(mean_), r, 29.0).y;
-    float foam = 0.0, high = 0.52 * crest + 0.34 * long_.y + 0.36 * (gusts.z - 0.5);
+    // White horses where the wind blows free, here more of them and there fewer: great ones and small ones.
+    vec4 gusts = textureLod(uVeil, vGround / 1024.0 + uTime * 0.0011, max(log2(flat_) - 1.0, 0.0));
+    float many = clamp(0.46 + 2.8 * (gusts.z - 0.5), 0.05, 0.90), foam = 0.0;
+    vec2 cap = caps(at, flat_, vec2(47.0, 34.0), 7.5, many, 611u, w2), small_cap = caps(at + 211.0, flat_, vec2(21.0, 17.0), 3.0, many * 0.8, 612u, w2);
+    if (small_cap.x > cap.x) cap = small_cap;
     // (Most of the sea has no foam: what it is made of is only looked at where there can be some.)
-    if (near_ < 190.0 || high > 0.50) {
-      float blur = smoothstep(0.25, 2.2, flat_), soft_ = min(0.05 * flat_, 0.12);
+    if (near_ < 190.0 || cap.x > 0.01) {
+      float soft_ = min(0.05 * flat_, 0.12);
       vec4 net = anew(uVeil, vGround * (19.0 / 1024.0) + w2 * 0.10, px * (19.0 / 1024.0), py * (19.0 / 1024.0), r, 13.0);
       if (near_ < 190.0) {
         float fine = anew(uCrust, vGround.yx * (43.0 / 1024.0) + w2.yx * 0.10, px.yx * (43.0 / 1024.0), py.yx * (43.0 / 1024.0), r, 19.0).z;
+        // Each wave: a narrow crest that breaks here and there along its length, and behind it a net of foam that thins out until the next one comes.
         float come = near_ / 23.0 + uTime * 0.16 + net.y * 1.1, line = fract(come), breaks = 1.0 - smoothstep(35.0, 175.0, near_ + 60.0 * (net.x - 0.5));
-        foam = breaks * (smoothstep(0.55, 0.95, line) * (0.65 + 0.7 * net.z) + (1.0 - smoothstep(0.0, 0.55, line)) * smoothstep(0.42, 0.62, net.z * 0.6 + fine * 0.55) * 0.8);
-        foam = max(foam, smoothstep(26.0, 2.0, near_ + 12.0 * net.y) * (0.65 + 0.45 * net.z));
+        float web = net.z * 0.55 + fine * 0.60, crest_ = smoothstep(0.80 - soft_, 0.95, line) * smoothstep(1.0, 0.985, line) * smoothstep(0.34, 0.60, net.x + 0.18 * breaks);
+        float left_ = smoothstep(0.30 + 0.75 * line - 1.6 * soft_, 0.52 + 0.75 * line + 1.6 * soft_, web) * (1.0 - smoothstep(0.45, 0.80, line));
+        foam = breaks * max(crest_ * (0.55 + 0.75 * web), left_ * 0.85);
+        // Where it runs up the sand or strikes the rock there is always some.
+        foam = max(foam, smoothstep(22.0, 1.0, near_ + 12.0 * net.y) * smoothstep(0.22, 0.62, web + 0.25 * smoothstep(9.0, 0.0, near_)));
       }
-      // Foam is a net of bubbles that tears open behind the crest, not a sheet.
-      high += 0.26 * net.z;
-      if (high > 0.67) {
-        vec4 lace = anew(vGround.yx + 7.0 * w2 + 1.5 * w3, 131.0, 2.4, flat_, r, 37.0);
-        float torn = mix(1.0 - smoothstep(0.02, 0.17, abs(lace.z - 0.5)), 0.42, blur), body_ = smoothstep(0.79 - 0.5 * soft_, 0.99 + soft_, high + 0.12 * (lace.y - 0.5) * (1.0 - blur));
-        foam = max(foam, min(mix(0.85, 0.36, blur), 2.2 * body_) * (0.20 + 0.80 * torn));
+      // It breaks as a white crest; what is left behind is a net of bubbles that opens more and more.
+      if (cap.x > 0.01) {
+        float seen_ = 1.0 - smoothstep(0.25, 1.6, flat_); vec4 lace = seen_ > 0.0 ? anew(vGround.yx + 7.0 * w2 + 1.5 * w3, 131.0, 1.6, flat_, r, 37.0) : vec4(0.5);
+        float web = 1.0 - smoothstep(0.03, 0.20, abs(lace.z - 0.5) + 0.10 * (lace.y - 0.5));
+        foam = max(foam, cap.x * mix(1.0, mix(0.45, web, seen_), smoothstep(-0.12, 0.38, cap.y)));
       }
       foam *= 0.65 + 0.35 * net.w;
     }
