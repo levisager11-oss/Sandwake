@@ -33,11 +33,11 @@ Lies downs(vec2 at, float size, float steep, float in_, float whole, vec4 broad,
   grass *= 1.0 + 1.4 * gust + 1.15 * tone + 0.30 * (mid.z - 0.5);
   grass = mix(grass, vec3(0.560, 0.500, 0.345), clamp(1.6 * gust, 0.0, 0.35));
   // Bare: chalk and pale sand, where the wind that comes over a rise has torn the turf; on what is steep; and along the edge. Grass stands into it in tufts.
-  float torn = 1.9 * lee + 1.5 * (broad.z - 0.5) + 1.3 * (mid.y - 0.5) + 0.8 * smoothstep(0.24, 0.50, steep) * smoothstep(140.0, 70.0, in_) + 0.55 * smoothstep(26.0, 3.0, in_ + 26.0 * (mid.z - 0.5)) - 0.74 - 1.2 * (1.0 - whole);
+  float rubble = smoothstep(0.24, 0.50, steep) * smoothstep(140.0, 70.0, in_), torn = 1.9 * lee + 1.5 * (broad.z - 0.5) + 1.3 * (mid.y - 0.5) + 0.8 * rubble + 0.55 * smoothstep(26.0, 3.0, in_ + 26.0 * (mid.z - 0.5)) - 0.74 - 1.2 * (1.0 - whole);
   float bare = 0.92 * smoothstep(-0.12, 0.40, torn - 0.9 * tone);
-  vec3 chalk = mix(vec3(0.660, 0.605, 0.500), vec3(0.540, 0.480, 0.375), clamp(0.5 + 1.6 * (mid.z - 0.5) + 0.35 * first, 0.0, 1.0)) * (1.0 + 0.45 * tone);
+  vec3 chalk = mix(vec3(0.660, 0.605, 0.500), vec3(0.540, 0.480, 0.375), clamp(0.5 + 1.6 * (mid.z - 0.5) + 0.35 * first, 0.0, 1.0)) * (1.0 + (0.45 + 1.5 * rubble) * tone);
   o.colour = mix(grass, chalk, bare);
-  float stands = 1.0 - 0.8 * bare;
+  float stands = 1.0 - 0.8 * bare * (1.0 - rubble);
   o.lean = tips * stands + 0.35 * gust * WAY; o.under = clamp(-1.3 * tone, 0.0, 0.5) * stands;
   return o;
 }

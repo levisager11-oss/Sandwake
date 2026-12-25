@@ -95,11 +95,11 @@ void main() {
         float turf = smoothstep(2.0, -2.0, hangs - 3.0 - 62.0 * max(tongues.z - 0.50, 0.0) - 16.0 * max(tongues.y - 0.5, 0.0)); rock = mix(rock, vec3(0.300, 0.275, 0.165), 0.85 * turf); W = normalize(mix(W, G, 0.6 * turf));
       }
     }
-    Lies lies = Lies(vec3(0.4), vec2(0.0), 0.0); bool shore_ = known && s.told.x > ${(FALL - 8).toFixed(1)} && up < 40.0;
+    Lies lies = Lies(vec3(0.4), vec2(0.0), 0.0); bool shore_ = known && s.told.x > ${(FALL - 8).toFixed(1)} && s.told.x < 1500.0 && up < 17.0;
     if (wall < 0.98) {
       if (shore_) lies = sands(at, size_, bed_, surf.wetted + 0.35, s.told.x - ${FALL.toFixed(1)}, mid_);
       else {
-        lies = downs(at, size_, steep, known ? -s.told.x : 900.0, whole, land, mid_);
+        lies = downs(at, size_, steep, known ? -(s.told.x > 1500.0 ? s.told.y : s.told.x) : 900.0, whole, land, mid_);
         float painted = smoothstep(90.0, 210.0, dist), on_ = step(0.002, painted); // (close by stand real ones, see scatter/)
         if (on_ > 0.0) {
           vec3 bush = painted * grown(at + 3.0, 9.5, clamp(2.2 * (mid_.y * 0.66 + land.y * 0.34) - 0.98, 0.0, 0.40), 1.5, flat_, 472u), block = painted * grown(at + 1.0, 5.2, 0.40 * smoothstep(0.16, 0.40, steep), 0.95, flat_, 473u);

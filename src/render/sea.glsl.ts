@@ -152,8 +152,8 @@ vec3 seaSeen(vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf surf, float
   white = max(white, surf.white);
   if (max(white.x, max(white.y, white.z)) > 0.01) {
     // (Torn while it breaks; then a net of bubbles that opens more and more.)
-    vec2 q = vGround + 1.2 * w.lean; vec4 big = textureLod(uVeil, vec2(37.0 * q.x - 9.0 * q.y, 9.0 * q.x + 37.0 * q.y) / 1024.0, max(log2(size * 19.0), 0.0)), net = textureLod(uCrust, vec2(83.0 * q.x + 41.0 * q.y, 83.0 * q.y - 41.0 * q.x) / 1024.0, max(log2(size * 92.6), 1.0));
-    float grain = 0.5 + 1.1 * (big.z - 0.5) + 1.0 * (net.w - 0.5), holes = 1.0 - clamp(2.2 * net.z + 1.4 * (big.z - 0.5), 0.0, 1.0);
+    vec2 q = vGround + 1.2 * w.lean; vec4 big = textureLod(uVeil, vec2(37.0 * q.x - 9.0 * q.y, 9.0 * q.x + 37.0 * q.y) / 1024.0, max(log2(size * 19.0), 0.0)), net; q += 0.8 * (big.zy - 0.5); net = textureLod(uCrust, vec2(83.0 * q.x + 41.0 * q.y, 83.0 * q.y - 41.0 * q.x) / 1024.0, max(log2(size * 92.6), 2.4));
+    float grain = 0.5 + 1.1 * (big.z - 0.5) + 1.0 * (net.w - 0.5), holes = 1.0 - clamp(3.0 * net.z - 0.10 + 1.4 * (big.z - 0.5), 0.0, 1.0);
     float foam = max(smoothstep(0.10 + 0.75 * grain, 0.45 + 0.75 * grain, white.x), max(0.80 * smoothstep(0.0, 0.7, 1.5 * white.y - mix(grain + 0.12, holes, 0.45)), 0.45 * smoothstep(0.1, 0.9, 1.3 * white.z + 0.1 - holes)));
     // (White whatever the colour of the light: it throws so much of it about.)
     vec3 lit = uSunLight * sunny * (0.30 + 0.60 * max(uLamp.y, 0.0)) + open * 0.8; lit = mix(lit, vec3(dot(lit, vec3(0.30, 0.59, 0.11))), 0.55);
