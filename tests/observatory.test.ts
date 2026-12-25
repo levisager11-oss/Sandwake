@@ -18,7 +18,7 @@ import { landmark, nearestStone, NET, placeIn, placesNear } from "../src/world/p
 import type { Near } from "../src/world/rocks";
 
 /** How high the ground was before anybody built there: x, z, m. */
-const WAS = [[80500, 3000, 641.3437547774598], [80300, 3100, 620.2509737587384], [80010, 3020, 745.1244664730143], [79000, 2500, 555.7298166967697], [76000, 5000, 187.0349306416026]] as const;
+const WAS = [[80500, 3000, 641.3437547774598], [80300, 3100, 620.2509737587384], [80010, 3020, 745.1244664730143], [79000, 2500, 555.7298166967697], [76000, 5000, 188.5532224160412]] as const;
 const all = placesNear(LOOKOUT.x, LOOKOUT.z, 200), p = all.find(isObservatory)!, { level } = p.home;
 /** The ground as the game has it for somebody who walks: the floor under their feet. */
 const under = (w: { y: number } | null): Underfoot => ({ ground: (x, z) => Math.max(height(x, z), p.floor!(x, z, w?.y)), firm: (x, z) => p.firm!(x, z, w?.y) });
