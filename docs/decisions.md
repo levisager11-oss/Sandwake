@@ -269,3 +269,6 @@ changed with a word.
 - **White birds live along the cliffs and round the stacks**, about a hundred to a colony. They sail in the same wind that carries an aircraft, so from far away one sees where it rises; at night most of them sit; and they make
   room for whoever comes too close.
 - **Dust has the colour of its land**: pale over sand, white over salt, red in the canyon, dark over lava. Where ash hangs in the air it comes down in flakes.
+- **Havens of the canyon hang on its walls** where a wide gorge runs straight: a table on a fan of long timbers, houses on beams and in hollows, lifts, water channels, and a rope bridge across the gorge that one flies over to land. Models:
+  Mesa Verde, Phugtal, Cuenca. The cold ones are dead-level galleries, the left ones have had a piece of the cliff come down through them. They took the place of the cave havens that stood on the plateau.
+- **Havens of the black land are iron works** dug into old flows: furnaces, chimneys one sees from afar, and casting beds that glow at night.
