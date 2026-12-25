@@ -1,6 +1,6 @@
 // The lands of src/world/lands.ts once more, for the graphics card. Heights must come out the same to the centimetre:
 // change both files together (dev/lands.html compares them).
-import { BED, FALL, FLOOR, LANDS, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
+import { BED, FALL, FLOOR, LANDS, LEVELLED, RIFT, SALT, SEA, STACKS, VENTS, VOLCANO, WIDE, type Land } from "../world/lands";
 
 /** Needs `noise`, `sloped` and `hash2` (dunes.glsl.ts). `shareOf(w)`: which land there is at a place (0 none, else 1 + its number in LANDS), and how much of it. */
 export const BORDERS_GLSL = /* glsl */`
@@ -66,6 +66,9 @@ float other(vec2 w) {
     float gully = 1.0 - 0.09 * smoothstep(0.2, 0.7, up) * (1.0 - up) * 4.0 * (0.5 + 0.5 * noise(vec2(q.x, q.y + r / 2600.0), 427u));
     float edge = ${VOLCANO.rim.toFixed(1)} * (1.0 + 0.16 * noise(v / 300.0, 428u));
     h += rise * gully - 210.0 * (1.0 - smoothstep(edge * 0.35, edge, r));
+    if (r < ${(VOLCANO.rim * 1.3).toFixed(1)}) {${LEVELLED.map((l) => `
+      h = mix(${l.y.toFixed(1)}, h, smoothstep(${l.r.toFixed(1)}, ${(l.r + l.soft).toFixed(1)}, length(w - vec2(${l.x.toFixed(1)}, ${l.z.toFixed(1)}))));`).join("")}
+    }
   }
   float d = ventFar(w);
   if (d < 44.0) h += 7.5 * (1.0 - smoothstep(10.0, 44.0, d)) - 15.0 * (1.0 - smoothstep(4.0, 10.0, d));
