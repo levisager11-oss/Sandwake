@@ -66,7 +66,7 @@ export function bedAt(q: Bay, x: number, z: number, far: number, out: number): n
   h -= 1.35 * (1 - smooth(0.015, 0.115, way)) * (1 - rise);
   h += (top - h) * smooth(BAR - 62, BAR, far);
   // The basin has been dug down to where there is water at any tide. (Wider than it is: its slopes lie under the flags round it, or the net of the ground would look into it.)
-  const b = Math.hypot(Math.max(0, Math.abs(u - BASIN.x) - BASIN.a), Math.max(0, Math.abs(v - BASIN.z) - BASIN.b));
-  h = Math.min(h, BASIN.under + 0.25 * Math.max(0, b - BASIN.apron));
+  const du = Math.max(0, Math.abs(u - BASIN.x) - BASIN.a), dv = Math.max(0, Math.abs(v - BASIN.z) - BASIN.b), b = Math.hypot(du, dv);
+  h = Math.min(h, BASIN.under + 0.25 * Math.max(0, du - BASIN.apron, dv - BASIN.apron));
   return b < 1.5 ? h + (BASIN.low - h) * (1 - smooth(0.9, 1.5, b)) : h;
 }

@@ -36,7 +36,7 @@ float bed(vec2 w, vec3 bay, float far, float outward, float fine) {
   float way = abs(noise((w + 19.0 * vec2(noise(w / 57.0, 507u), noise(w / 57.0 + vec2(5.2, 0.0), 507u))) / 139.0, 506u));
   h -= 1.35 * (1.0 - smoothstep(0.015, 0.115, way)) * (1.0 - rise);
   h = mix(h, top, smoothstep(${f(BAR - 62)}, ${f(BAR)}, far));
-  float pit = length(max(abs(own - vec2(${f(BASIN.x)}, ${f(BASIN.z)})) - vec2(${f(BASIN.a)}, ${f(BASIN.b)}), 0.0));
-  return mix(${f(BASIN.low)}, min(h, ${f(BASIN.under)} + 0.25 * max(0.0, pit - ${f(BASIN.apron)})), smoothstep(0.9, 1.5, pit));
+  vec2 from = max(abs(own - vec2(${f(BASIN.x)}, ${f(BASIN.z)})) - vec2(${f(BASIN.a)}, ${f(BASIN.b)}), 0.0);
+  return mix(${f(BASIN.low)}, min(h, ${f(BASIN.under)} + 0.25 * max(0.0, max(from.x, from.y) - ${f(BASIN.apron)})), smoothstep(0.9, 1.5, length(from)));
 }
 `;
