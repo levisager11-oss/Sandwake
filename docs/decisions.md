@@ -255,8 +255,15 @@ changed with a word.
 - **Bushes** are painted one by one from 90 m on (each square of a turned net has one at most, with its shadow), and real ones stand closer by.
 - **Lava has two ages**: black flows with ragged fronts lie over old brown ones with lichen, ash and tufts, and run round the cones. In the cracks it floats under plates of crust, open in some places, closed over in others.
 - **The sea ends a flight** for whoever touches it. The wind from the sea rises at the cliffs and carries every aircraft along them without a beat.
-- **Cost:** the sea is asked where the shore is only near the shore, and what foam is made of only where there can be some: half the time it took before. Phones build all lands while loading, or each would hold up one
-  picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
+- **Cost:** what foam and surf are made of is asked only where there can be some. Phones build all lands while loading, or each would hold up one picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
+- **The sea is made of waves, not of a pattern** (`swell.ts`, `sea.glsl.ts`): a swell of three and ten waves of the wind across it, each worked out in every pixel and each as fast as its length asks for; only what is shorter than ten
+  metres is painted (two sheets that cross each other, painted once while loading). So it is known exactly how much of a wave a long thin pixel still shows, and what it does not show makes the sea rough instead of blurred. It looks
+  sharper than the drifting pictures before, and costs a fifth to two fifths less. The net stays flat: nobody is low enough to miss the height.
+- **White horses break where the waves pile up**, run with their crest and leave a net of foam; how things stood one and three seconds ago follows from the same sums. In squares they stood still and came and went.
+- **Surf follows from the depth**: waves turn towards a beach, get slower and closer, break the farther out the higher they are, run up the sand and leave it wet. Round a stack the swell strikes the rock instead. The low heap at its foot is
+  drawn as water and is water (`floorAt`): as sand it was a star with a jagged edge.
+- **The downs follow how the land lies**: green where it dips, bleached where it rises, bare in the lee and along the edge, from the same two swells of which the ground is made. Tufts are worked out in six sizes, never looked up: a picture that
+  comes back every few metres stands in rows.
 - **Pools in the salt** are rose or turquoise here and there.
 - **Music:** three more pieces from ElevenLabs, 862 credits each. The one for the black land lay almost wholly below what a phone's speaker can give; its low strings are taken back.
 - **A land costs what the dunes cost.** Where nothing but one land is, its shader knows nothing of borders and leaves nothing out, so that a phone need not begin with what is hidden. Which pieces of ground that are is
@@ -291,7 +298,6 @@ changed with a word.
 - **The water of a bay is finished like a land**: built 24 km away or beside the title, drawn for the first time in a quiet moment, or 9 km before it is needed, and never in the same picture as a land.
 - **The village has fourteen gulls of its own**, though a colony lives near every bay: they sit in the lanes at low water, and when they go up the sea is on its way.
 - **The cracks in a bay's wall run along its bend.** The layers run on round every corner as they are, but the painted stone is laid out along x or z, and on a wall that bends for so long that left a strip of slanted cracks between two seams.
-- **White horses break one by one**, each somewhere in its square of the sea, for some seconds, and leave a net of bubbles behind. Out of a pattern they always stood in rows. The surf before cliffs and bars is a narrow crest with such a net behind it.
 - **Bridges of rock, windows and pillars** stand in the gorges, one about every three kilometres, never two of a kind in a row, each worked out for its own spot from the same sums that stop the aircraft (`src/world/bridge*.ts`). Every aircraft
   gets through every one of them. Models: Rainbow Bridge, Sipapu, Owachomo, Spider Rock, the Totem Pole. One cannot land on them.
 - **On foot in the lands** one stops at the edge of a cliff (`src/walk/edges.ts`), wades out into the open sea for some twelve metres before it carries one back, and whoever slides down a volcano is by the aircraft again after 45 metres:
