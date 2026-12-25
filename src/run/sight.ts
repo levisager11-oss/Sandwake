@@ -3,6 +3,7 @@
 // would be looked up anew in every step. So each has its own.
 import type { World } from "../core/types";
 import type { Nearest } from "../flight/solids";
+import { bridgesUnder, bridgeShuts, nearBridge } from "../world/bridges";
 import { height, WIND, WIND_SPEED } from "../world/dunes";
 import { heapAt, islandsNear, nearBone, nearRock, reach, SIGHT, widest, type Island, type Rock } from "../world/rocks";
 import { before, stormWind, type Storm } from "../world/storm";
@@ -65,10 +66,10 @@ export function createEyes(storm: Storm): Eyes {
         for (const k of is.rocks) nearRock(k, x, y, z, out);
         if (is.wreck) for (const b of is.wreck.bones) nearBone(b, x, y, z, out);
       }
-      return out;
+      return nearBridge(x, y, z, out);
     },
     under(x, y, z) {
-      let top = -Infinity;
+      let top = bridgesUnder(x, y, z);
       for (const is of islands) if (Math.hypot(is.x - x, is.z - z) < is.size * 1.3 + 40) for (const k of is.rocks) if (k.top < y && k.top > top && Math.hypot(k.x - x, k.z - z) < widest(k) + 25) top = k.top;
       return top;
     },
@@ -80,6 +81,7 @@ export function createEyes(storm: Storm): Eyes {
         if (Math.hypot(ax + dx * t - is.x, az + dz * t - is.z) > is.size * 1.6 + 40) continue;
         for (const k of is.rocks) if (shuts(k, ax, ay, az, bx, by, bz)) return false;
       }
+      if (bridgeShuts(ax, ay, az, bx, by, bz)) return false;
       const n = clamp(Math.ceil(far / 30), 3, 60);
       for (let i = 1; i < n; i++) { const s = i / n; if (height(ax + dx * s, az + dz * s) > ay + dy * s) return false; }
       return true;

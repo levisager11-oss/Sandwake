@@ -21,6 +21,7 @@ import { footprint } from "./render/craft";
 import { createHavens } from "./render/havens";
 import { createMoorings, type Berth } from "./render/moorings";
 import { createPlaces } from "./render/places";
+import { createBridges } from "./render/bridges";
 import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
@@ -40,6 +41,7 @@ import { createCourse } from "./course";
 import { canLeave, choose, hold as holdOn, leave as stepOut, sores, type Afoot, type Chance } from "./run/afoot";
 import { CALM, DRIVES, fast, REGAINS, ROPES, SHELTER } from "./run/moor";
 import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
+import { nearBridge } from "./world/bridges";
 import { havensNear, nearStilts } from "./world/havens";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
 import { achieve, score } from "./toki";
@@ -114,9 +116,10 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const havens = createHavens(stage.uniforms, { level: stage.numbers.quality, renderer: stage.renderer, skins: rocks.skins });
   const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
   stage.veil = storm.veil;
+  const bridges = createBridges(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
   const places = createPlaces(stage.uniforms, { level: stage.numbers.quality, skins: rocks.skins }), arms = createArms(places.createFind), torch = createTorch(), tracks = createTracks(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
   let indoors = 0; // how far inside of something the walker is
-  stage.scene.add(dust.group, rocks.group, havens.group, places.group, arms.group, tracks.group, storm.group);
+  stage.scene.add(dust.group, rocks.group, bridges.group, havens.group, places.group, arms.group, tracks.group, storm.group);
   let mode: Mode = "journey", lessonAt = 0;
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
@@ -288,7 +291,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.time = settings.hour = shownHour = hour;
     course.aim(f.x, f.z, f.heading); formation.reset(); chase.reset(f); titleView = sunward() + ACROSS;
     frame(0, false);
-    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await stage.near(f.x, f.z);
+    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await bridges.warm(f.x, f.z); await stage.near(f.x, f.z);
     if (mine0 !== travels) return false;
     go();
     // (The sand and its light take a few pictures.)
@@ -447,7 +450,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */
   const within = (what: "dark" | "shelter", { x, y, z }: { x: number; y: number; z: number }): number => { let most = 0; for (const p of places.near) if (p[what] && Math.hypot(p.x - x, p.z - z) < reachOf(p)) most = Math.max(most, p[what](x, z, y)); return most; };
-  const rock: Solid = (at, y) => { nearStilts(at.x, y + 1, at.z, nearest(at.x, y + 1, at.z, found, course.tables)); const l = Math.hypot(found.nx, found.nz); if (found.d < 0.7 && l > 0.05) { at.x += found.nx / l * (0.7 - found.d); at.z += found.nz / l * (0.7 - found.d); } };
+  const rock: Solid = (at, y) => { nearBridge(at.x, y + 1, at.z, nearStilts(at.x, y + 1, at.z, nearest(at.x, y + 1, at.z, found, course.tables))); const l = Math.hypot(found.nx, found.nz); if (found.d < 0.7 && l > 0.05) { at.x += found.nx / l * (0.7 - found.d); at.z += found.nz / l * (0.7 - found.d); } };
   /** Crashed couriers are as solid as they look; one walks round them. */
   const wrecks: Solid = (at, y) => { for (const p of places.near) if (Math.hypot(p.x - at.x, p.z - at.z) < reachOf(p) + 3) p.solid(at, y); };
   // (Nobody climbs out into water that is deeper than one's hips.)
@@ -890,6 +893,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside, 0.75 * run.calm / CALM) * (1 - 0.85 * gloom) : 0;
     stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
+    bridges.update(seen.x, seen.z, stage.origin, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
     places.update(cam.x + stage.origin.x, cam.z + stage.origin.z, cam.y, stage.origin, seen.t, dt);
     indoors = afoot ? within("shelter", afoot.walker) : 0;
@@ -995,7 +999,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     before = now;
     const began = performance.now();
     frame(Math.min(real, 1));
-    if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
+    if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build + bridges.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
   const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
   const halt = (): void => { cancelAnimationFrame(running); running = 0; };
@@ -1011,7 +1015,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       report(0.05);
       await rocks.warm(f.x, f.z, course.tables);
       await havens.warm(course.way?.to ?? null, null, stage.origin);
-      await places.warm(f.x, f.z);
+      await places.warm(f.x, f.z); await bridges.warm(f.x, f.z);
       // (The other aircraft are built on the title, a little in each picture: it would be a second more to wait for each here.)
       report(0.4);
       // The storm once, close enough to need all of it: its first sight must not stutter, and the

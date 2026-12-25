@@ -3,6 +3,7 @@
 import type { FirstCraft } from "../flight/spec";
 import type { Fallen } from "../net/fallen";
 import { raiseBoat, REACH as BOAT } from "./boat";
+import { lookAhead as bridgesAhead, nearBridge } from "./bridges";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
@@ -239,6 +240,7 @@ const ASIDE = 150, TABLE = 190;
 function* lay(site: Fallen): Generator<undefined, Place | null> {
   // (What else lies there has to be known first: nobody lies in the giant into which they flew.)
   while (lookOn(site.x, site.z, ASIDE + 120)) yield;
+  while (!bridgesAhead(site.x, site.z, ASIDE + 260, 0.3)) yield;
   let best: { x: number; z: number; bad: number } | null = null;
   for (let k = 0; k < 40 && (best?.bad ?? 1) > 0.8; k++) {
     const a = k * 2.4, r = ASIDE * Math.sqrt(k / 39), x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r;
@@ -248,7 +250,7 @@ function* lay(site: Fallen): Generator<undefined, Place | null> {
     const bad = flat.slope * 3 + flat.off + r * 0.012;
     if (best && bad > best.bad) continue;
     yield;
-    if (nearest(x, sand(x, z) + 2, z, stone).d < 14 || havensNear(x, z, TABLE).length || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
+    if (nearBridge(x, sand(x, z) + 2, z, nearest(x, sand(x, z) + 2, z, stone)).d < 14 || havensNear(x, z, TABLE).length || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
     best = { x, z, bad };
   }
   yield;
@@ -299,6 +301,7 @@ export function nearestStone(x: number, y: number, z: number, out: Near, extra: 
   nearStilts(x, y, z, nearest(x, y, z, out, extra));
   // (The walls of the canyon and the cliffs of the coast are rock as well.)
   if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d) Object.assign(out, wall);
+  nearBridge(x, y, z, out);
   const p = squareOf(x, z);
   if (!p?.stone || Math.hypot(x - p.x, z - p.z) > far + 60) return out;
   const d = p.stone(x, y, z);
