@@ -17,7 +17,7 @@ export interface Flow { x: number; z: number; rx: number; rz: number; top: numbe
 /** An opening in the front of a wall: `u` its middle, `y` its sill. `heat`: how the fire in it burns, 0 (out) to 1. */
 export interface Arch { u: number; y: number; w: number; h: number; deep: number; heat: number; kind: "hearth" | "room" | "slit" }
 /** A wall of basalt blocks as thick as a house, or a paved floor: level on top, its sides leaning back a little. The openings are in the side that looks along its own z. */
-export interface Bank { x: number; z: number; hx: number; hz: number; turn: number; top: number; foot: number; lean: number; arches: Arch[]; /** It has a low wall round its top. */ rail: boolean }
+export interface Bank { x: number; z: number; hx: number; hz: number; turn: number; top: number; foot: number; lean: number; arches: Arch[]; /** A rail runs round its top. */ rail: boolean }
 export type Cover = "vault" | "slab" | "iron" | "hall";
 export interface House {
   x: number; z: number; /** Its floor. */ y: number;
@@ -70,15 +70,17 @@ export function browOf(f: Flow, a: number): { r: number; out: number } {
   const c = Math.cos(a), s = Math.sin(a), n = 3.4, r = (Math.abs(c / f.rx) ** n + Math.abs(s / f.rz) ** n) ** (-1 / n), lobes = f.young ? 0.15 : 0.07;
   return { r: r * (1 + lobes * noise(c * 2.3 + f.seed, s * 2.3 - f.seed, 134) + 0.035 * noise(c * 7 + f.seed, s * 7, 135)), out: (f.back + (f.front - f.back) * smooth(-0.15, 0.75, s)) * (1 + 0.28 * noise(c * 3.1 - f.seed, s * 3.1, 136)) };
 }
-/** Up to where the side of a flow reaches at a share of the way out from its brow (0) to its foot (1), 1 at the brow: it bulges, and frays out below. */
-export const slopeOf = (t: number): number => t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * (0.80 + 0.20 * t);
+/** Under its brow an old flow breaks off, down to this share of its height and over this share of the way out; what has fallen lies before that in a slope. */
+export const BREAK = 0.46, SHEER = 0.13;
+/** Up to where the side of a flow reaches at a share of the way out from its brow (0) to its foot (1), 1 at the brow. A young one only bulges, and frays out below. */
+export const slopeOf = (t: number, young: boolean): number => t <= 0 ? 1 : t >= 1 ? 0 : young ? 1 - t * (0.80 + 0.20 * t) : t < SHEER ? 1 - t / SHEER * (1 - BREAK) : BREAK * (1 - (t - SHEER) / (1 - SHEER)) ** 1.15;
 /** How high a flow lies at a place; -Infinity beside it. */
 export function flowAt(f: Flow, x: number, z: number, lie: Lie): number {
   const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz), { r, out } = browOf(f, Math.atan2(dz, dx));
   if (d > r + out) return -Infinity;
   if (d <= r) return f.top;
   const low = lie(x, z);
-  return low + (f.top - low) * slopeOf((d - r) / out);
+  return low + (f.top - low) * slopeOf((d - r) / out, f.young);
 }
 
 /** Puts a works together: dice of its own, and everything that follows from where things stand. */
@@ -172,4 +174,4 @@ export function craneAt(m: Mark): Record<"head" | "heel" | "tip" | "back", [numb
   return { head: [m.x, head, m.z], heel: [m.x + s * 0.9, m.y + 3.4, m.z + c * 0.9], tip: [m.x + s * m.r, m.top, m.z + c * m.r], back: [m.x - s * 6.4, m.y + 3.6, m.z - c * 6.4] };
 }
 /** The bell tower: half its width below and above, and where the open storey with the bells begins. */
-export const TOWER = { low: 3.5, high: 2.7, open: 7.4, roof: 3.4 } as const;
+export const TOWER = { low: 3.5, high: 2.6, open: 8.2, roof: 2.6 } as const;

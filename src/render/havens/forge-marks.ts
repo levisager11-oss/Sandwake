@@ -77,27 +77,34 @@ function* crane(k: Kit, m: Mark, dead: boolean): Generator<void> {
   k.hoist = null; perch(k, on(0.5, 0)[0], on(0.5, 0)[1] + 0.12, on(0.5, 0)[2]); perch(k, on(0.8, 0)[0], on(0.8, 0)[1] + 0.12, on(0.8, 0)[2]);
 }
 
-/** A slim tower of basalt; high up it is open to all four sides, and there the bell hangs that tells the shifts. */
+/** A tower of basalt, and on it a frame of iron under a roof of sheets, in which the bell hangs that tells the shifts. */
 function* bell(k: Kit, m: Mark, dead: boolean): Generator<void> {
-  const tall = m.top - m.y - TOWER.roof, floor = tall - TOWER.open, r = (h: number): number => mix(TOWER.low, TOWER.high, h / tall);
-  tower(k, m, TOWER.low, TOWER.high, tall, (q) => {
-    const open = { x: 0, y: floor + 1.1, w: TOWER.high * 1.18, h: TOWER.open - 2.2, kind: "arch" as const, deep: 0.8, lit: 0, empty: true }, small = (y: number, x = 0) => ({ x, y, w: 0.6, h: 1.5, kind: "arch" as const, deep: 0.8, lit: dead ? 0 : 0.8 });
-    return q === 0 ? [{ x: 0.4, y: 0, w: 1.3, h: 2.3, kind: "arch" as const, deep: 0.9, lit: dead ? 0 : 0.9 }, small(7.5, -0.4), small(14, 0.4), open] : [small(5 + q * 2.6, 0.3), small(15 + q, -0.3), open];
+  const tall = m.top - m.y - TOWER.roof, floor = tall - TOWER.open, r = (h: number): number => mix(TOWER.low, TOWER.high, Math.min(1, h / floor)), hang = floor + TOWER.open - 1.3;
+  tower(k, m, TOWER.low, TOWER.high, floor, (q) => {
+    const small = (y: number, x = 0): Opening => ({ x, y, w: 0.6, h: 1.4, kind: "arch", deep: 0.8, lit: dead ? 0 : 0.8 });
+    return q === 0 ? [{ x: 0.4, y: 0, w: 1.3, h: 2.3, kind: "arch", deep: 0.9, lit: dead ? 0 : 0.9 }, small(7.5, -0.4), small(floor - 4.5, 0.4)] : [small(5 + q * 2.6, 0.3), small(floor - 7 + q, -0.3)];
   });
   yield;
-  for (const [h, more, half] of [[4.2, 0.24, 0.16], [floor + 0.6, 0.28, 0.18], [tall - 0.2, 0.42, 0.28]]) for (let q = 0; q < 4; q++) within(k, { x: m.x, y: m.y + h, z: m.z, turn: m.turn + q * Math.PI / 2 }, () => { k.use(DRESSED, 0, 0.55); k.box(0, 0, r(h) + more / 2, r(h) + more, half, more / 2 + 0.1, 0, 0, 0, true); });
+  for (const h of [4.2, 9.5, floor - 2.4]) for (let q = 0; q < 4; q++) within(k, { x: m.x, y: m.y + h, z: m.z, turn: m.turn + q * Math.PI / 2 }, () => { k.use(IRON, 0); k.box(0, 0, r(h) + 0.03, r(h) + 0.09, 0.12, 0.06, 0, 0, 0, true); });
+  // Four posts that lean in a little, crossed bars, a gallery with a rail, and over it a hipped roof.
+  yield* lattice(k, m.x, m.z, m.turn, m.y + floor, m.y + tall, TOWER.high - 0.25, TOWER.high - 0.75, 0.16, dead ? 0.5 : 0.3);
   within(k, { x: m.x, y: m.y, z: m.z, turn: m.turn }, () => {
-    const R = TOWER.high + 0.45; k.use(DRESSED, 0, 0.4); k.sheet(1, 1, (u, v, p) => { p.x = (u - 0.5) * 5; p.z = (0.5 - v) * 5; p.y = floor + 0.9; p.a = 9; p.b = 2; p.open = 0.5; });
-    // A steep roof of slabs, each course over the one below.
-    for (let q = 0; q < 4; q++) within(k, { x: 0, y: 0, z: 0, turn: q * Math.PI / 2 }, () => { if (dead && q === 1) return; k.use(DRESSED, 0, 0.35 + 0.1 * q); const n = 10; k.sheet(2, n, (u, v, p) => { const j = Math.round(v * n), t = (j >> 1) / (n / 2), w = R * (1 - t) + (j % 2 ? 0 : 0.10) + 0.03; p.x = (u - 0.5) * 2 * w; p.z = w; p.y = tall + 0.1 + TOWER.roof * t * 0.96 + (j % 2 ? 0.16 : 0); p.a = 9; p.b = 2; p.open = j % 2 ? 1 : 0.6; }); });
-    // The bell, on a yoke of wood.
-    if (!dead) { k.use(WOOD, 0, 0.2); beam(k, [-TOWER.high, floor + TOWER.open - 1.9, 0], [TOWER.high, floor + TOWER.open - 1.9, 0], 0.16, 0.2); k.use(IRON, 0, 0.75); k.turned(0, floor + 2.3, 0, [[1.12, 0], [1.02, 0.12], [0.80, 0.7], [0.66, 1.4], [0.55, 1.9], [0.22, 2.15], [0.05, 2.2]], 14, 0.9); k.lamp(0.6, floor + 1.6, 0.9, 2.4, 6, 2.6); }
-    else { k.use(IRON, 0, 0.75); k.pole([[-1, floor + 1.4, 0.3], [0.2, floor + 1.7, 0]], [1.05, 0.6], 12); }
+    const G = TOWER.high + 0.95, R = TOWER.high + 0.55;
+    k.use(IRON, 0); k.box(0, floor + 0.08, 0, G, 0.09, G, 0, 0, 0, true);
+    for (let q = 0; q < 4; q++) within(k, { x: 0, y: 0, z: 0, turn: q * Math.PI / 2 }, () => {
+      for (const u of [1.1, 0.6]) { k.use(IRON, 0); k.pole([[-G, floor + u, G - 0.06], [G, floor + u, G - 0.06]], 0.04, 3); } for (const t of [-1, -0.33, 0.33, 1]) { k.use(IRON, 0); k.pole([[t * G, floor, G - 0.06], [t * G, floor + 1.12, G - 0.06]], 0.045, 3); }
+      for (const t of [-0.8, 0.8]) { k.use(IRON, 0); k.pole([[t * TOWER.high, floor - 1.5, r(floor - 1.5)], [t * G, floor, G - 0.1]], 0.07, 4); }
+      if (dead && q === 1) return;
+      k.use(BOARD, SHEET, 0.2 + 0.2 * q); k.sheet(4, 3, (u, v, p) => { const w = R * (1 - v) + 0.04; p.x = (u - 0.5) * 2 * w; p.z = w; p.y = tall - 0.1 + TOWER.roof * v * (0.85 + 0.15 * v); p.a = v * 3.4; p.b = p.x; p.open = 0.95; });
+    });
+    // The bell, on a yoke of wood, and the rope that comes down from it.
+    if (!dead) { k.use(WOOD, 0, 0.2); beam(k, [-TOWER.high + 0.3, hang, 0], [TOWER.high - 0.3, hang, 0], 0.17, 0.22); k.use(IRON, 0, 0.8); k.turned(0, hang - 3.2, 0, [[0.02, 0.5], [1.05, 0.02], [1.42, 0], [1.28, 0.16], [0.98, 0.9], [0.82, 1.8], [0.68, 2.4], [0.28, 2.72], [0.12, 3.1]], 16, 0.9); k.use(IRON, 0); k.pole([[0, hang - 1, 0], [0.1, hang - 3.5, 0]], [0.05, 0.16], 5); k.use(WOOD, 0); k.rope([[1.7, hang + 0.1, 0.2], [1.75, floor + 1, 0.3]], 0.03, 0.1); k.lamp(1.4, floor + 1.7, 1.4, 2.4, 6.5, 2.6); lantern(k, 1.9, floor + 2.3, 1.9, 0.9, 5, 1.3); }
+    else { k.use(IRON, 0, 0.8); k.pole([[-1.2, floor + 1.4, 0.3], [0.9, floor + 1.7, 0]], [1.3, 0.75], 12); }
     k.use(IRON, 0); k.pole([[0, tall + TOWER.roof - 0.4, 0], [0, tall + TOWER.roof + 1.4, 0]], [0.09, 0.03], 5); perch(k, 0, tall + TOWER.roof + 1.42, 0);
-    if (!dead) for (const e of [-1, 1]) lantern(k, e * 1.15, 2.7, TOWER.low + 0.35, 1.1, 7, 1.3);
-    k.use(IRON, 0); for (const e of [-1, 1]) leaf(k, 0.4 + e * 0.65, e, 0, 2.1, 0.62, dead ? 0.6 : 2.4);
+    if (!dead) for (const e of [-1, 1]) lantern(k, e * 1.15 + 0.4, 2.7, TOWER.low + 0.35, 1.1, 7, 1.3);
+    for (const e of [-1, 1]) leaf(k, 0.4 + e * 0.65, e, 0, 2.1, 0.62, dead ? 0.6 : 2.4);
   });
   yield;
   // A long cloth hangs down on the side of the table.
-  within(k, { x: m.x, y: m.y, z: m.z, turn: m.turn }, () => { k.torn = dead ? 1 : 0; const y = floor + 0.2, z = r(y) + 0.45; k.use(IRON, 0); k.pole([[-1.25, y + 0.05, z], [1.25, y + 0.05, z]], 0.06, 4); banner(k, 0, y, z, 2.0, floor * (dead ? 0.35 : 0.5), dead ? LINEN : k.pick([MADDER, MADDER, OCHRE, INDIGO]), (_x, h) => r(Math.max(0, h)) + 0.05, 0.7); k.torn = 0; });
+  within(k, { x: m.x, y: m.y, z: m.z, turn: m.turn }, () => { k.torn = dead ? 1 : 0; const y = floor - 2.8, z = r(y) + 0.45; k.use(IRON, 0); k.pole([[-1.25, y + 0.05, z], [1.25, y + 0.05, z]], 0.06, 4); banner(k, 0, y, z, 2.0, floor * (dead ? 0.3 : 0.42), dead ? LINEN : k.pick([MADDER, MADDER, OCHRE, INDIGO]), (_x, h) => r(Math.max(0, h)) + 0.05, 0.7); k.torn = 0; });
 }

@@ -371,14 +371,19 @@ void main() {
   } else if (stuff == ${K.LAVA}) {
     // As it came to rest: ropes and folds, glass where it is young, ash where it is level; slag, ore and coal lie there in lumps.
     int kind = vStuff.y; bool lumps = kind > ${K.YOUNG};
-    vec4 T = texture(uSkins, vec3(q / 11.0 + 0.21, ${STONE}.0)), W = texture(uSkins, vec3(q / 34.0 + 0.4, ${FACE}.0)), r_ = texture(uSkins, vec3((q.x + (T.a - 0.5) * 5.0) / 9.0 + vDice, (q.y + (T.x - 0.5) * 3.0) / 3.4, ${TIMBER}.0)), t = texture(uSkins, vec3(q / 1.7 + vDice, ${GRAIN}.0));
+    vec4 T = texture(uSkins, vec3(q / 11.0 + 0.21, ${STONE}.0)), W = texture(uSkins, vec3(q / 34.0 + 0.4, ${FACE}.0)), r_ = texture(uSkins, vec3((q.x + (T.a - 0.5) * 7.0) / (flat_ ? 6.0 : 23.0) + vDice, (q.y + (T.x - 0.5) * 4.0) / (flat_ ? 4.6 : 2.6), ${STONE}.0)), t = texture(uSkins, vec3(q / 1.7 + vDice, ${GRAIN}.0));
     float close = 1.0 - smoothstep(90.0, 320.0, dist);
-    N = normalize(G - (tx * (W.x - 0.5) + ty * (W.y - 0.5)) * (lumps ? 0.6 : 1.5) - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.3 - (lumps ? vec3(0.0) : (tx * (r_.y - 0.5) + ty * (r_.x - 0.5)) * 1.5 * close) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * (lumps ? 1.6 : 0.7) * close);
+    N = normalize(G - (tx * (W.x - 0.5) + ty * (W.y - 0.5)) * (lumps ? 0.6 : 1.5) - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.3 - (lumps ? vec3(0.0) : (tx * (r_.x - 0.5) * 0.3 + ty * (r_.y - 0.5)) * 1.7 * close) - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * (lumps ? 1.6 : 0.7) * close);
     float tone = clamp(0.5 + (T.a - 0.5) * 1.1 + (W.a - 0.5) * 0.8 + (t.a - 0.5) * 0.5, 0.0, 1.0);
-    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.012, 0.012, 0.014), vec3(0.046, 0.045, 0.048), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
+    if (kind == ${K.YOUNG}) {
+      // Its skin was pushed together while it still ran below: ropes across the way it went, bent like a bow.
+      vec4 B = texture(uSkins, vec3(q / 61.0 + vDice, ${STONE}.0)); float bow = (q.y + 0.35 * q.x * (B.x - 0.5)) * (3.6 + 2.4 * B.a) + 13.0 * (B.a - 0.5) + 6.0 * (T.a - 0.5) + 1.8 * sin(q.x * 0.55 + vDice * 6.0 + 5.0 * B.y), some = smoothstep(0.40, 0.56, 0.45 * T.a + 0.35 * B.y + 0.2 * W.a) * (0.5 + T.x);
+      N = normalize(G - (tx * (T.x - 0.5) + ty * (T.y - 0.5)) * 1.1 + ty * cos(bow) * 0.62 * some * close - (tx * (t.x - 0.5) + ty * (t.y - 0.5)) * 0.8 * close); tone = clamp(tone + 0.22 * sin(bow) * some * close, 0.0, 1.0); W.b = 0.7;
+    }
+    colour = kind == ${K.OLD} ? mix(vec3(0.015, 0.015, 0.0165), vec3(0.050, 0.047, 0.046), tone) : kind == ${K.YOUNG} ? mix(vec3(0.009, 0.009, 0.0105), vec3(0.034, 0.033, 0.036), tone) : kind == ${K.SLAG} ? mix(vec3(0.018, 0.019, 0.022), vec3(0.098, 0.088, 0.081), tone * tone) : kind == ${K.ORE} ? mix(vec3(0.060, 0.026, 0.018), vec3(0.205, 0.098, 0.060), tone) : mix(vec3(0.007), vec3(0.030, 0.029, 0.031), tone);
     if (kind == ${K.OLD}) colour = mix(colour, vec3(0.064, 0.044, 0.033), 0.55 * smoothstep(0.60, 0.84, W.a + 0.3 * (T.a - 0.5)));
     float cracks = clamp(W.b * 1.3, 0.0, 1.0) * clamp(T.b * 1.35, 0.0, 1.0); colour *= mix(0.45, 1.0, cracks) * mix(0.6, 1.0, clamp(t.b * 1.35, 0.0, 1.0)); open *= mix(0.6, 1.0, cracks);
-    shine = kind == ${K.YOUNG} ? 0.16 : kind == ${K.OLD} ? 0.05 : kind == ${K.ORE} ? 0.02 : 0.12;
+    shine = kind == ${K.YOUNG} ? 0.035 : kind == ${K.OLD} ? 0.05 : kind == ${K.ORE} ? 0.01 : 0.05;
     dusty = kind == ${K.OLD} ? smoothstep(0.80, 0.98, own.y) * smoothstep(0.42, 0.66, T.a + 0.25 * (t.a - 0.5)) * 0.7 : kind == ${K.SLAG} ? smoothstep(0.7, 0.95, own.y) * 0.25 : 0.0; colour = mix(colour, ASHEN * (0.8 + 0.4 * t.a), dusty); shine *= 1.0 - dusty;
   } else if (stuff == ${K.IRON} || stuff == ${K.TURN}) {
     vec4 g = texture(uSkins, vec3(q / 3.7 + vDice, ${RUST}.0));
@@ -395,7 +400,7 @@ void main() {
     N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.4); shine = 0.02;
   } else if (stuff == ${K.SACK}) {
     vec4 g = texture(uSkins, vec3(q / 1.3 + vDice, ${GRAIN}.0));
-    colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7);
+    colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a) * mix(vec3(1.0), vec3(0.44, 0.36, 0.30), uAsh); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7);
   } else colour = vec3(0.21, 0.175, 0.135); // rope
   // The salt climbs from the water up everything that stands in it.
   // (Boards down there are boats and stages: somebody knocks it off those, or used to.)

@@ -1,7 +1,7 @@
 // What of an iron works one can run into: the flow it stands on, its walls, houses, chimneys and furnaces, the piers and arches
 // under the table, iron ways and what they stand on, heaps, the tall thing. Simple shapes, from the same numbers from which
 // it is drawn. Chains, cloth and ropes give way.
-import { browOf, CROWN, craneAt, flowAt, PIERS, SLAB, SPAN, TOWER, wheelAt, type Bank, type P3, type Way, type Works } from "./forge";
+import { BREAK, browOf, CROWN, craneAt, flowAt, PIERS, SHEER, SLAB, SPAN, TOWER, wheelAt, type Bank, type P3, type Way, type Works } from "./forge";
 import { inX, inZ, outX, outZ } from "./stilts";
 import { ask, shapes, type Hit, type Solid } from "./stilts-solid";
 
@@ -24,7 +24,7 @@ export function solidOf(w: Works): Solid {
   for (const b of w.banks) {
     const more = (y: number): number => b.lean * (b.top - y), n = b.top - b.foot > 6 ? 3 : 1;
     tapered(b.x, b.z, b.turn, b.foot, b.top, [b.hx + more(b.foot), b.hz + more(b.foot)], [b.hx, b.hz], n);
-    for (const [p, q] of parapetsOf(b, w)) block((p[0] + q[0]) / 2, p[1] + 0.5, (p[2] + q[2]) / 2, 0.28, 0.5, Math.hypot(q[0] - p[0], q[2] - p[2]) / 2, Math.atan2(q[0] - p[0], q[2] - p[2]));
+    for (const [p, q] of parapetsOf(b, w)) block((p[0] + q[0]) / 2, p[1] + 0.5, (p[2] + q[2]) / 2, 0.1, 0.5, Math.hypot(q[0] - p[0], q[2] - p[2]) / 2, Math.atan2(q[0] - p[0], q[2] - p[2]));
   }
   for (const h of w.houses) {
     const wall = h.ruin > 0.5 ? h.wall * 0.75 : h.wall; block(h.x, h.y + wall / 2 - 0.5, h.z, h.hx, wall / 2 + 0.5, h.hz, h.turn);
@@ -49,7 +49,7 @@ export function solidOf(w: Works): Solid {
     line(hub, [m.x - Math.sin(m.turn) * 8.5, hub[1], m.z - Math.cos(m.turn) * 8.5], 0.6, 0.3); if (!w.left) block(hub[0], hub[1], hub[2], m.r * 0.92, m.r * 0.92, 0.35, m.turn);
   } else if (m.kind === "crane") {
     const { head, heel, tip, back } = craneAt(m); beam(m.x, m.y, m.z, head[0], head[1], head[2], 0.8, 0.5); if (!w.left) line(heel, tip, 0.7, 0.35); block(back[0], back[1], back[2], 1.7, 1.5, 1.7, m.turn); line(back, [m.x, m.y + 3.4, m.z], 0.5);
-  } else if (m.kind === "bell") { tapered(m.x, m.z, m.turn, m.y - 0.5, m.top - TOWER.roof, [TOWER.low, TOWER.low], [TOWER.high, TOWER.high], 3); beam(m.x, m.top - TOWER.roof - 1, m.z, m.x, m.top, m.z, 2.4, 0.2); }
+  } else if (m.kind === "bell") { tapered(m.x, m.z, m.turn, m.y - 0.5, m.top - TOWER.roof - TOWER.open, [TOWER.low, TOWER.low], [TOWER.high, TOWER.high], 3); block(m.x, m.top - TOWER.roof - TOWER.open / 2, m.z, TOWER.high, TOWER.open / 2, TOWER.high, m.turn); block(m.x, m.top - TOWER.roof, m.z, TOWER.high + 0.6, 0.15, TOWER.high + 0.6, m.turn, 0, 0, TOWER.roof); }
 
   const rest = ask(all, w.far, SLAB / 2, [80, 80, Math.max(46, m.top + 3)]);
   return (x, y, z, most) => {
@@ -57,10 +57,12 @@ export function solidOf(w: Works): Solid {
     // Flows: over their backs, and beside their slopes.
     for (const f of w.flows) {
       const dx = x - f.x, dz = z - f.z, off = Math.hypot(dx, dz) || 1e-3; if (off - Math.max(f.rx, f.rz) * 1.3 - 34 > d || y - f.top > d) continue;
-      const { r, out } = browOf(f, Math.atan2(dz, dx)), low = Math.min(f.top - 1, w.lie(x, z)), tall = f.top - low, l = Math.hypot(tall, out), side = ((off - r) * tall - (f.top - y) * out) / l, over = y - f.top, far = Math.max(side, over);
-      if (off > r + out && y > low) { const e = off - r - out; if (e >= d) continue; }
+      const { r, out } = browOf(f, Math.atan2(dz, dx)), low = Math.min(f.top - 1, w.lie(x, z)), over = y - f.top;
+      // What has fallen, a cone; and over that the rock that still stands, as steep as a wall. (Young ones are only the first.)
+      const top = f.young ? f.top : low + (f.top - low) * BREAK, from = f.young ? r : r + out * SHEER, run = r + out - from, tall = top - low, l = Math.hypot(tall, run), beside = off - r - out * SHEER * 0.6, slope = Math.max(((off - from) * tall - (top - y) * run) / l, y - top), wall = f.young ? 1e9 : Math.max(beside, over), far = Math.min(slope, wall);
       if (far >= d) continue;
-      d = hit.d = far; if (over > side) { hit.nx = hit.nz = 0; hit.ny = 1; } else { hit.nx = dx / off * tall / l; hit.nz = dz / off * tall / l; hit.ny = out / l; } found = hit;
+      const rock = wall < slope, flat = rock ? over > beside : y - top >= slope, k = flat ? 0 : rock ? 1 : tall / l;
+      d = hit.d = far; hit.nx = dx / off * k; hit.nz = dz / off * k; hit.ny = flat ? 1 : rock ? 0 : run / l; found = hit;
     }
     return found;
   };
@@ -98,7 +100,7 @@ function ground(w: Works, x: number, z: number, y: number): number {
   for (const b of w.banks) if (b.top < y + 0.3 && Math.abs(inX(b, x, z)) < b.hx && Math.abs(inZ(b, x, z)) < b.hz) on = Math.max(on, b.top);
   return on;
 }
-/** The low walls round the top of a great wall: along its front and its sides, but not where a way arrives. */
+/** The rails round the top of a great wall: along its front and its sides, but not where a way arrives. */
 export function parapetsOf(b: Bank, w: Works): [P3, P3][] {
   if (!b.rail) return [];
   const out: [P3, P3][] = [], X = b.hx - 0.3, Z = b.hz - 0.3, gates: [number, number, number][] = [[w.bridge.a[0], w.bridge.a[2], 1.9]];

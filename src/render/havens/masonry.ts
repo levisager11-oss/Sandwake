@@ -71,19 +71,37 @@ export function* bank(k: Kit, b: Bank, w: Works, o: BankLook): Generator<void> {
   k.use(DRESSED, 0, 0.35 + 0.3 * k.shake()); const dice = k.dice;
   for (let n = 0; n < 4; n++) {
     const front = n === 0, half = n % 2 ? b.hz : b.hx, deep = n % 2 ? b.hx : b.hz, a = n * Math.PI / 2, holes: Opening[] = [];
-    if (front) for (const q of b.arches) holes.push({ x: q.u, y: q.y - b.top, w: q.w, h: q.h, kind: q.kind === "slit" ? "square" : "arch", deep: q.deep, lit: o.shut && q.kind === "room" ? 0.05 : q.heat, empty: q.kind !== "room", high: q.kind === "room" ? q.h + 0.8 : undefined });
+    if (front) for (const q of b.arches) holes.push({ x: q.u, y: q.y - b.top, w: q.w, h: q.h, kind: q.kind === "slit" ? "square" : "arch", deep: q.deep, lit: o.shut && q.kind === "room" ? 0.05 : q.heat, empty: q.kind !== "room", high: q.kind === "room" ? q.h + 0.8 : undefined, soot: q.kind === "hearth" ? 0.85 : undefined });
     within(k, { x: outX(b, Math.sin(a) * deep, Math.cos(a) * deep), y: b.top, z: outZ(b, Math.sin(a) * deep, Math.cos(a) * deep), turn: b.turn + a }, () => {
+      if (front) buttresses(k, b, half, tall, dice);
       k.use(DRESSED, 0, dice); wall(k, -half, half, -tall, 0, holes, { floor: front ? -tall + 1.2 : -tall, paint: 0.3, soot, sky: 0.95 });
       if (front) for (const q of b.arches) { if (q.kind === "hearth") hearth(k, q, q.y - b.top, o); else if (q.kind === "slit") { k.use(DRESSED, 0, dice); const y = q.y - b.top; k.box(q.u, y + q.h / 2, -q.deep - 0.1, q.w / 2 + 0.1, q.h / 2 + 0.2, 0.1); } else if (o.shut) for (const e of [-1, 1]) leaf(k, q.u + e * q.w / 2, e, q.y - b.top, q.y - b.top + q.h * 0.96, q.w / 2, 0.06); }
     }, (P, i) => { const down = -P[i + 1]; P[i] *= 1 + b.lean * down / half; P[i + 2] += b.lean * down; });
     yield;
   }
-  // Its top: flags, a string course under the edge, and a low wall to lean on.
+  // Its top: flags, a string course under the edge, and a rail.
   within(k, { x: b.x, y: b.top, z: b.z, turn: b.turn }, () => {
     k.use(DRESSED, 0, dice); k.sheet(Math.max(2, Math.round(b.hx / 2)), Math.max(1, Math.round(b.hz / 2)), (u, v, p) => { p.x = (u - 0.5) * 2 * b.hx; p.z = (0.5 - v) * 2 * b.hz; p.y = 0; p.a = 9; p.b = 1.4; p.open = 1; });
     if (tall > 6) for (const [x, z, hx, hz] of [[0, b.hz + 0.12, b.hx + 0.3, 0.2], [b.hx + 0.12, 0, 0.2, b.hz + 0.3], [-b.hx - 0.12, 0, 0.2, b.hz + 0.3]]) { k.use(DRESSED, 0, dice); k.box(x, -0.22, z, hx, 0.2, hz, 0, 0, 0, true); }
   });
-  for (const [p, q] of parapetsOf(b, w)) { k.use(DRESSED, 0, dice); k.box((p[0] + q[0]) / 2, p[1] + 0.46, (p[2] + q[2]) / 2, 0.27, 0.46, Math.hypot(q[0] - p[0], q[2] - p[2]) / 2 + 0.1, Math.atan2(q[0] - p[0], q[2] - p[2])); }
+  for (const [p, q] of parapetsOf(b, w)) rail(k, p, q);
+}
+/** Two bars of iron on posts, to hold on to at an edge. */
+function rail(k: Kit, p: P3, q: P3): void {
+  const long = Math.hypot(q[0] - p[0], q[2] - p[2]), n = Math.max(1, Math.round(long / 2.4)), at = (t: number, u: number): P3 => [mix(p[0], q[0], t), p[1] + u, mix(p[2], q[2], t)];
+  for (const [u, r] of [[1.08, 0.042], [0.56, 0.026]] as const) { k.use(IRON, 0); k.pole([at(0, u), at(1, u)], r, 4); }
+  for (let i = 0; i <= n; i++) { k.use(IRON, 0); k.pole([at(i / n, -0.1), at(i / n, 1.1)], 0.045, 3); }
+}
+/** Between the great hearths the wall is propped up, and iron ties that go right through it end in plates. */
+function buttresses(k: Kit, b: Bank, half: number, tall: number, dice: number): void {
+  const big = b.arches.filter((a) => a.kind === "hearth").sort((p, q) => p.u - q.u), at = [-half + 0.7, ...big.slice(1).flatMap((a, i) => { const p = big[i], gap = a.u - a.w / 2 - p.u - p.w / 2; return gap > 9 ? [p.u + p.w / 2 + 1.3, a.u - a.w / 2 - 1.3] : gap > 2.2 ? [(p.u + p.w / 2 + a.u - a.w / 2) / 2] : []; }), half - 0.7];
+  for (const u of at) {
+    if (b.arches.some((a) => Math.abs(a.u - u) < a.w / 2 + 0.75)) continue;
+    const up = tall * (Math.abs(u) > half - 1 ? 0.86 : 0.62); k.use(DRESSED, 0, dice); k.sheet(1, 5, (s, v, p) => { p.x = u + (s - 0.5) * 1.3; p.y = -tall + v * up; p.z = 0.95 - 0.35 * v; p.a = 9; p.b = p.y + tall; p.open = 0.9; });
+    for (const e of [-1, 1]) { k.use(DRESSED, 0, dice); k.sheet(1, 5, (s, v, p) => { p.x = u + e * 0.65; p.y = -tall + v * up; p.z = (e > 0 ? 1 - s : s) * (0.95 - 0.35 * v); p.a = 9; p.b = p.y + tall; p.open = 0.7; }); }
+    k.use(DRESSED, 0, dice); k.box(u, -tall + up - 0.05, 0.3, 0.78, 0.13, 0.42, 0, 0.35);
+  }
+  for (const a of big) for (const e of [-1, 1]) { const u = a.u + e * (a.w / 2 + 0.5), y = a.y - b.top + a.h * 1.02 + 0.9; if (Math.abs(u) > half - 0.6 || y > -1.2) continue; k.use(IRON, 0, 0.7); k.box(u, y, 0.05, 0.42, 0.07, 0.05, 0, 0, 0.78, true); k.use(IRON, 0, 0.7); k.box(u, y, 0.06, 0.42, 0.07, 0.05, 0, 0, -0.78, true); }
 }
 /** A paved floor on the lava. */
 function floor(k: Kit, b: Bank): void {
@@ -235,6 +253,7 @@ function* iron(k: Kit, h: House, f: Lie, old: boolean): Generator<void> {
       for (let x = -W; x <= W + 0.01; x += W / Math.round(W / 0.8)) { k.use(IRON, 0); k.box(x, (base + up) / 2, e * gap, 0.07, (up - base) / 2 + 0.05, 0.05); }
       for (let x = -W - 0.2; x < W + 0.1;) { const w = Math.min(W + 0.2 - x, wide * 1.2); sheet(x, w + 0.05, 0, 1, e, 0.03 * k.shake(), up - 0.12, up + 0.62, gap + 0.42); x += w; }
     }
+    for (const e of [-1, 1]) { k.use(BOARD, SHEET, 0.6); k.box(e * W, (base + up) / 2 + 0.2, 0, 0.04, (up - base) / 2 + 0.2, gap, 0, 0, 0, true); }
     if (lit) for (let i = -1; i <= 1; i++) k.lamp(i * W * 0.62, up + 0.5, 0, 0.8 * h.lit, 5, 0.9);
     for (const q of [-0.7, 0.1, 0.8]) perch(k, q * X, up + 0.7, 0);
   });
@@ -251,7 +270,7 @@ function awning(k: Kit, h: House, d: Door, dye: number): void {
 export function round(k: Kit, x: number, y: number, z: number, rings: readonly (readonly [number, number, number?])[], sides: number, soot: (h: number) => number, ragged = 0): void {
   const n = rings.length - 1, mean = rings.reduce((s, r) => s + r[0], 0) / rings.length;
   k.sheet(sides, n, (u, v, p) => {
-    const j = Math.round(v * n), [r, h, light] = rings[j], a = -u * TAU - Math.PI / 2, rough = ragged && h > ragged ? k.uneven(Math.cos(a) * 1.7 + x, Math.sin(a) * 1.7 + z, 1, 65) * 1.6 : 0;
+    const j = Math.round(v * n), [r, h, light] = rings[j], a = -u * TAU - Math.PI / 2, rough = ragged && h > ragged ? 2.6 * k.uneven(Math.cos(a) * 0.7 + x, Math.sin(a) * 0.7 + z, 1, 65) - 0.8 + 0.5 * k.uneven(Math.cos(a) * 3 + x, Math.sin(a) * 3 + z, 1, 66) : 0;
     p.x = x + Math.cos(a) * r; p.z = z + Math.sin(a) * r; p.y = y + h + rough; p.a = 100 + u * Math.round(TAU * mean / 1.02) * 1.02; p.b = 2; p.c = soot(h); p.open = light ?? 0.95;
   }, true);
 }
@@ -266,7 +285,7 @@ export function* chimney(k: Kit, s: Stack): Generator<void> {
     for (let q = 0; q < 4; q++) within(k, { x: s.x, y: s.y, z: s.z, turn: q * Math.PI / 2 }, () => { k.sheet(1, n, (u, v, p) => { const r = R(v * tall); p.x = (u - 0.5) * 2 * r; p.y = v * tall; p.z = r; p.a = 9; p.b = 2; p.c = soot(v * tall); p.open = 0.95; }); });
     k.use(DRESSED, 0, 0.3); if (!s.broken) k.box(s.x, s.top - 0.05, s.z, s.r1 + 0.14, 0.13, s.r1 + 0.14, 0, 0, 0, true);
     k.use(DRESSED, 0, 0.1); { const f = k.points; for (const [a, b] of [[-1, 1], [1, 1], [1, -1], [-1, -1]]) k.point(s.x + a * s.r1 * 0.72, s.top + (s.broken ? 0 : 0.09), s.z + b * s.r1 * 0.72, 0, 1, 0, 9, 2, 1, 0, 0.1); k.quad(f, f + 1, f + 2, f + 3); }
-    if (s.smoke > 0) k.smokes.push({ x: s.x, y: s.top + 0.1, z: s.z, strong: s.smoke }); else if (!s.broken) perch(k, s.x, s.top + 0.1, s.z);
+    if (s.smoke > 0) k.smokes.push({ x: s.x, y: s.top + 0.1, z: s.z, strong: s.smoke, great: s.r1 * 0.75 }); else if (!s.broken) perch(k, s.x, s.top + 0.1, s.z);
     return;
   }
   const sides = s.r0 > 3 ? 18 : 14, rows = Math.max(3, Math.round(tall / 3.4)), body: [number, number, number?][] = [];
@@ -281,7 +300,7 @@ export function* chimney(k: Kit, s: Stack): Generator<void> {
   const bands = Math.max(2, Math.round(tall / 5.2)); for (let i = 1; i < bands; i++) { const h = foot + (tall - foot - 3) * i / bands; hoop(k, s.x, s.y + h, s.z, R(h) + 0.02, sides); if (i % 4 === 3) yield; }
   // Iron rungs up one side, for whoever has to sweep it.
   const tiny = k.tiny; k.tiny = !s.great; for (const e of [-0.22, 0.22]) { k.use(IRON, 0); k.pole([0.02, 0.33, 0.66, 0.97].map((t): P3 => [s.x + e, s.y + foot + (tall - foot) * t, s.z + R(foot + (tall - foot) * t) + 0.22]), 0.035, 3); } k.tiny = tiny;
-  if (s.smoke > 0) { if (s.r1 > 0.9) k.smokes.push({ x: s.x, y: s.top - 0.2, z: s.z, strong: s.smoke, great: s.r1 }); else k.smokes.push({ x: s.x, y: s.top, z: s.z, strong: s.smoke }); if (s.great) k.lamps.push({ x: s.x, y: s.top + 0.6, z: s.z, power: 0, reach: 1, star: 2.4 * s.smoke, dice: k.shake() }); }
+  if (s.smoke > 0) { k.smokes.push({ x: s.x, y: s.top - 0.2, z: s.z, strong: s.smoke, great: s.r1 }); if (s.great) k.lamps.push({ x: s.x, y: s.top + 0.6, z: s.z, power: 0, reach: 1, star: 2.4 * s.smoke, dice: k.shake() }); }
   else for (let i = 0; i < 2; i++) perch(k, s.x + (i - 0.5) * s.r1, s.top + 0.05, s.z + s.r1 * 0.8);
 }
 

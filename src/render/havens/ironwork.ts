@@ -132,7 +132,7 @@ export function pipe(k: Kit, p: Pipe, legs: boolean): void {
 }
 /** A chain: every other link seen from its side. */
 export function chain(k: Kit, a: P3, b: P3, sag: number, thick = 0.07): void {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.min(64, Math.round(l / (thick * 5.5)))) * 2, path = k.hang(a, b, sag, n); k.use(IRON, 0); k.pole(path, path.map((_, i) => i % 2 ? thick : thick * 0.36), 4);
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(4, Math.min(26, Math.round(l / (thick * 5.5)))) * 2, path = k.hang(a, b, sag, n); k.use(IRON, 0); k.pole(path, path.map((_, i) => i % 2 ? thick : thick * 0.36), 3);
 }
 
 // --- What waits ------------------------------------------------------------------------------------------------------
