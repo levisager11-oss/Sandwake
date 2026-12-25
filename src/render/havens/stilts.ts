@@ -7,7 +7,7 @@ import { BEARS_LAMP, BEARS_LANCE, BEARS_STAFF, INDIGO, KEEPS, type Kit, LINEN, M
 import { landing } from "./landing";
 import { landmark } from "./landmarks";
 import { beast, crossers, person, washing, welcome } from "./life";
-import { boat, bundle, cone, net } from "./pans";
+import { barrel, boat, bundle, cone, goods, net } from "./pans";
 import { flags, heap, jar, lantern, mast, perch, settle } from "./pieces";
 import type { Site } from "./site";
 import { dim, fallen, floor, gangway, legs, railing, rungs, steps } from "./timber";
@@ -74,6 +74,8 @@ function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: rea
   for (const d of doors) {
     const sx = d.oz, sz = -d.ox, e = k.chance(0.5) ? 1 : -1; if (k.chance(0.65)) heap(k, d.x + sx * e * 1.35 - d.ox * 0.3, d.y + 0.03, d.z + sz * e * 1.35 - d.oz * 0.3, 2 + Math.floor(k.roll() * 2), 0.5);
   }
+  // On the floors what people leave there: slabs of salt, sacks, barrels, and nets that dry on a rail.
+  for (const p of wide) for (let n = 0; n < 3; n++) { if (!k.chance(p.hx * p.hz / 48)) continue; const q = spot(p, 0.55); if (!q) continue; if (k.chance(0.6)) goods(k, q[0], q[1] - 0.02, q[2], p.turn + k.between(-0.5, 0.5), k.pick(dyes)); else barrel(k, ...q); }
   yield;
   // Leaves of sailcloth that catch the wind for the rooms below, as the dunes have them.
   let sails = 0; for (const p of wide) { if (sails > 2 || !k.chance(0.4)) continue; const q = spot(p, 0.5); if (q) { catcher(k, q[0], q[1], q[2], k.between(8.5, 12), k.between(2.6, 3.4), k.between(-0.6, 0.6), k.pick([LINEN, LINEN, dyes[0]])); sails++; } }
@@ -97,7 +99,7 @@ function* lived(k: Kit, s: Site, v: Village, dyes: readonly number[], doors: rea
   yield;
   // --- People: on the floors, on the ways, and below in the water at their work.
   let folk = 0; for (const p of [...wide].sort((p, q) => q.z - p.z)) {
-    if (folk > 10) break; const q = spot(p, 0.4); if (!q || !k.chance(0.75)) continue;
+    if (folk > 8) break; const q = spot(p, 0.4); if (!q || !k.chance(0.75)) continue;
     const what = k.roll(), edge = Math.atan2(-q[0], v.far - q[2]);
     if (what < 0.3) { const r = spot(p, 0.4), mid = r && [(r[0] + q[0]) / 2, (r[2] + q[2]) / 2]; if (r && mid && Math.hypot(r[0] - q[0], r[2] - q[2]) > 2.5 && [0.25, 0.5, 0.75].every((t) => open(p, mix(q[0], r[0], t), mix(q[2], r[2], t), 0.35))) { person(k, q[0], q[1], q[2], WALKS, 0, [r[0], r[2]]); k.people[k.people.length - 1].run = [r[1], 0, 0, 0]; } else person(k, ...q, STANDS, edge); }
     else person(k, ...q, what < 0.45 ? SITS : what < 0.85 ? WAVES : STANDS, edge + k.between(-0.5, 0.5));

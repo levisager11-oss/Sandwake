@@ -39,6 +39,23 @@ export function boat(k: Kit, b: Boat, sail: readonly number[] | null): void {
   if (b.hung !== null) for (const l of [-0.7, 0.7]) { const up = at(0, b.hung - base, l * 0.92); k.use(WOOD, 0); k.rope([at(-wide(l), H, l), [up[0], mix(b.y, b.hung, 0.55), up[2]], up], 0.03); k.rope([at(wide(l), H, l), [up[0], mix(b.y, b.hung, 0.55), up[2]]], 0.03); }
 }
 
+/** What is waiting to be fetched: slabs of salt on a few boards, with a rope round them; or sacks, one on the other. */
+export function goods(k: Kit, x: number, y: number, z: number, turn: number, dye: number): void {
+  const c = Math.cos(turn), s = Math.sin(turn), at = (a: number, b: number): [number, number] => [x + c * a + s * b, z - s * a + c * b];
+  if (k.chance(0.55)) {
+    k.use(BOARD, 9); { const [px, pz] = at(0, 0); k.box(px, y + 0.05, pz, 0.95, 0.05, 0.6, turn); }
+    const rows = 2 + Math.floor(k.roll() * 2);
+    for (let r = 0; r < rows; r++) for (let i = 0; i < (r === rows - 1 ? 1 : 2); i++) { k.use(CRUST, 0); const [px, pz] = at((i - 0.5) * 0.88 * (r === rows - 1 ? 0 : 1) + (k.shake() - 0.5) * 0.08, (k.shake() - 0.5) * 0.06); k.box(px, y + 0.22 + r * 0.25, pz, 0.42, 0.118, 0.5, turn + (k.shake() - 0.5) * 0.09); }
+  } else for (const [a, b, u] of [[-0.45, 0, 0], [0.4, 0.1, 0], [-0.02, 0.05, 0.42]] as const) { const [px, pz] = at(a, b); k.use(SACK, k.chance(0.7) ? LINEN : dye); k.turned(px, y + u - 0.02, pz, [[0.34, 0], [0.43, 0.18], [0.36, 0.42], [0.05, 0.5]], 6, 0.8, 0.72, turn + (k.shake() - 0.5)); }
+}
+/** A barrel for rain, which hardly ever comes. */
+export function barrel(k: Kit, x: number, y: number, z: number): void {
+  const r = k.between(0.3, 0.38); k.use(BOARD, 9); const n = 8, first = k.points;
+  k.turned(x, y - 0.02, z, [[r * 0.86, 0], [r, 0.42], [r * 0.86, 0.86], [r * 0.7, 0.8], [0.02, 0.8]], n, 0.85);
+  // (Its staves stand upright.)
+  for (let i = first; i < k.points; i++) { const o = i * 4, a = k.on[o]; k.on[o] = k.on[o + 1]; k.on[o + 1] = a; k.on[o + 2] = 0; }
+}
+
 /** A net between two places, hanging down: one sees through it. */
 export function net(k: Kit, a: P3, b: P3, long: number, nu = 5, nv = 4): void {
   const wide = Math.hypot(b[0] - a[0], b[2] - a[2]), phase = k.roll();

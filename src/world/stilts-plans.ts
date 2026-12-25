@@ -11,7 +11,7 @@ export function layOut(i: number, j: number, kind: Kind): Village {
   // (Neighbours in the net never get the same one.)
   const [plan, lay] = kind === "cold" ? COLD[mod(i + j, COLD.length)] : GROWN[mod(i * 2 + j * 3, GROWN.length)];
   const b = new Builder(seed, 100, plan);
-  b.v.far = Math.round(b.between(97, 109)); b.v.strict = kind === "cold"; b.v.left = kind === "left";
+  b.v.strict = kind === "cold"; b.v.left = kind === "left";
   lay(b);
   if (kind === "left") forsake(b);
   return b.v;
@@ -24,9 +24,10 @@ function people(b: Builder, pad: number, o: { lofts?: number; deep?: number; gap
   const p = b.v.pads[pad], gap = o.gap ?? 1.1, end = o.to ?? p.hx - 0.5;
   let a = (o.from ?? -p.hx + 0.5) + b.roll() * 0.6;
   while (a < end - 3.6) {
-    const wide = Math.min(end - a, b.between(3.9, 7.4)), hz = Math.min(o.deep ?? 9, b.between(1.9, 2.7), p.hz - 1.1);
+    // Some stand along the floor, some with their gable to its front, and none in line with the next.
+    const gable = b.chance(0.34), wide = Math.min(end - a, gable ? b.between(3.7, 4.9) : b.between(3.9, 7.4)), half = Math.min(gable ? b.between(2.2, 3.3) : b.between(1.9, 2.6), p.hz - 0.95), room = Math.max(0, p.hz * 2 - half * 2 - 1.75);
     if (wide < 3.6) break;
-    const h = b.hut(pad, a + wide / 2, -p.hz + 0.45 + hz + b.roll() * 0.5, wide / 2, hz, { roof: roofs(b) });
+    const at = -p.hz + 0.45 + half + b.roll() * room, h = gable ? b.hut(pad, a + wide / 2, at, half, wide / 2, { gable, roof: roofs(b) }) : b.hut(pad, a + wide / 2, at, wide / 2, half, { roof: roofs(b) });
     if (b.chance(o.lofts ?? 0.3)) b.loft(h, { roof: roofs(b) });
     a += wide + (b.chance(0.35) ? 0.15 : gap * b.between(0.8, 2.2));
   }
@@ -49,6 +50,7 @@ function stow(b: Builder, pad: number): void {
 // --- Those that have grown -------------------------------------------------------------------------------------------
 /** Houses all round a yard of water, higher towards the back; in its middle the mill that lifts the brine. */
 function court(b: Builder): void {
+  b.v.far = Math.round(b.between(86, 92));
   const n = 7, cx = b.between(-3, 3), cz = 5, rx = b.between(26, 29), rz = b.between(21, 23.5), ring: number[] = [], up = b.between(4, 6.5), off = b.between(-0.16, 0.16);
   for (let k = 0; k < n; k++) {
     const f = k / n * TAU + (k ? off : 0), back = (1 - Math.cos(f)) / 2, turn = Math.abs(((f + Math.PI) % TAU) - Math.PI) < 1.75 ? f : f - Math.PI;
@@ -70,6 +72,7 @@ function court(b: Builder): void {
 
 /** One floor over the other like the steps of a hill, everything on one great stand, and a lookout on top of it. */
 function heap(b: Builder): void {
+  b.v.far = Math.round(b.between(87, 93));
   const floors: number[] = [], side = b.chance(0.5) ? 1 : -1;
   let z = 27, y = b.between(-8.5, -7), x = side * b.between(2, 5);
   for (const [hx, hz] of [[19, 5.6], [17, 5.2], [14, 5.0], [10.5, 4.8], [6.5, 4.6]]) {
@@ -98,6 +101,7 @@ function heap(b: Builder): void {
 
 /** A long crooked street with houses on both sides, and at its end the crane that loads the salt. */
 function street(b: Builder): void {
+  b.v.far = Math.round(b.between(90, 95));
   const n = 7, flip = b.chance(0.5) ? 1 : -1, bend = b.between(0, TAU), roll = b.between(0, TAU), spine: number[] = [];
   const at = (k: number): [number, number, number] => { const x = (k / n - 0.5) * 92 * flip; return [x, 13 + 7 * Math.sin(x / 17 + bend), -2.6 + 2.6 * Math.sin(x / 21 + roll)]; };
   for (let k = 0; k < n; k++) {
@@ -124,6 +128,7 @@ function street(b: Builder): void {
 
 /** Every house on legs of its own, some high, some low, with bridges of rope between them. */
 function rookery(b: Builder): void {
+  b.v.far = Math.round(b.between(95, 99));
   const list: number[] = [], spots: [number, number][] = [[b.between(-5, 5), 41]];
   for (let t = 0; t < 400 && spots.length < 13; t++) { const a = b.roll() * TAU, r = Math.sqrt(b.roll()), x = Math.cos(a) * r * 45, z = 1 + Math.sin(a) * r * 37; if (Math.hypot(x, z - 1) > 9.5 && spots.every(([p, q]) => Math.hypot(p - x, q - z) > 13.6)) spots.push([x, z]); }
   spots.forEach(([x, z], k) => {
@@ -162,6 +167,7 @@ function ranks(b: Builder, z0: number): void {
 }
 /** One steep black hall at the end of a straight way. */
 function hall(b: Builder): void {
+  b.v.far = Math.round(b.between(94, 99));
   const deep = b.between(13, 16), z = 24 - deep, wide = b.between(9.5, 11.5), p = b.pad(0, z, 0, wide + 2.4, deep + 2.4, 0, { apart: 4.9, lean: 0, thick: 0.3, cross: false });
   b.hut(p, 0, 0, deep, wide, { turn: Math.PI / 2, lx: 0, lz: 0, wall: b.between(4, 6), peak: b.between(17, 21), roof: "spire" });
   const way = b.pad(0, (z + deep + 2.4 + b.v.far - WIDE - 7) / 2 + 0.4, 0, 1.9, (b.v.far - WIDE - 7 - z - deep - 2.4) / 2 - 0.4, 0, { apart: 4.9, lean: 0, thick: 0.22, cross: false });
@@ -172,6 +178,7 @@ function hall(b: Builder): void {
 }
 /** Five narrow towers in a row, the highest in the middle, and one level way that joins them. */
 function towers(b: Builder): void {
+  b.v.far = Math.round(b.between(84, 90));
   const tall = b.between(15, 18), z = 4;
   for (let k = -2; k <= 2; k++) {
     const p = b.pad(k * 15.5, z, 0, 4.4, 4.4, 0, { apart: 4.2, lean: 0, thick: 0.3, rail: k !== 0, cross: false });

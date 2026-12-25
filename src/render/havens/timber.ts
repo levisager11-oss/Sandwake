@@ -92,18 +92,19 @@ function countOf(p: Pad, list: readonly Post[]): number {
   return Math.max(1, n);
 }
 /** One post: a trunk that nobody has straightened, and the salt round its foot. */
-export function post(k: Kit, q: Post, grown: number, sides = 5): void {
+export function post(k: Kit, q: Post, grown: number, sides = q.r > 0.24 ? 5 : 4): void {
   k.use(WOOD, 0);
   const bend = q.r * 1.1, bx = (k.shake() - 0.5) * bend * 2, bz = (k.shake() - 0.5) * bend * 2, at = (t: number, b: number): P3 => [mix(q.x, q.hx, t) + bx * b, mix(q.y, q.top, t), mix(q.z, q.hz, t) + bz * b];
-  k.pole([at(0, 0), at(0.38, 1), at(0.75, 0.6), at(1, 0)], [q.r * 1.08, q.r, q.r * 0.9, q.r * 0.8], sides);
+  k.pole([at(0, 0), at(0.55, 1), at(1, 0)], [q.r * 1.08, q.r * 0.95, q.r * 0.8], sides);
   if (q.y < UNDER + 1) crust(k, q.x, q.z, q.r, grown);
 }
 /** The collar of salt round something that stands in the water. */
 export function crust(k: Kit, x: number, z: number, r: number, grown: number): void {
-  const big = grown * (0.7 + 0.6 * k.shake()), wide = 0.10 + 0.05 * grown + 0.12 * k.shake(), turn = k.shake() * 6;
+  const wide = 0.16 + 0.045 * grown + 0.16 * k.shake(), turn = k.shake() * 6;
   k.use(CRUST, 0);
-  k.sheet(5, 3, (u, v, p) => {
-    const i = Math.round(v * 3), a = -u * TAU + turn, lump = 0.72 + 0.56 * k.uneven(Math.cos(a) * 2 + x, Math.sin(a) * 2 + z + i, 1.1, 71), out = r * 0.9 + [wide * 2.1, wide * 1.15, wide * 0.55, 0][i] * lump, y = UNDER + [-0.15, 0.22 + 0.05 * grown, big * 0.24, big * 0.5][i];
+  k.sheet(5, 2, (u, v, p) => {
+    // (A low, lumpy skirt: farther up the crust is no more than a coat, and the shader puts that on.)
+    const i = Math.round(v * 2), a = -u * TAU + turn, lump = 0.9 + 0.75 * k.uneven(Math.cos(a) * 2 + x * 3, Math.sin(a) * 2 + z * 3 + i, 0.9, 71), out = r * 0.9 + [wide * 2.7, wide * 1.35, 0][i] * lump, y = UNDER + [-0.07, 0.10 + wide * 0.35 * lump, 0.24 + wide * 0.9 * lump][i];
     p.x = x + Math.cos(a) * out; p.z = z + Math.sin(a) * out; p.y = y; p.a = a * r; p.b = y; p.open = 0.8;
   }, true);
 }

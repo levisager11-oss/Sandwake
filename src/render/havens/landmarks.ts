@@ -2,7 +2,7 @@
 // the lookout with its lamp, the crane, and for those with a ruler thin masts with white lights.
 import { UNDER, type Mark, type P3 } from "../../world/stilts";
 import { craneAt, LAMP_HOUSE, millAt, MILL_FOOT } from "../../world/stilts-solid";
-import { BOARD, CLOTH, IRON, type Kit, LINEN, mix, RAW_BOARD, REED, ROOM, SACK, TAU, WOOD } from "./kit";
+import { BOARD, CLOTH, INDIGO, IRON, type Kit, LINEN, MADDER, mix, OCHRE, RAW_BOARD, REED, ROOM, SACK, TAU, WOOD } from "./kit";
 import { lantern, perch } from "./pieces";
 import { beam, boards, floor, Frame, rungs } from "./timber";
 
@@ -14,7 +14,8 @@ export function* landmark(k: Kit, m: Mark, o: MarkLook): Generator<void> {
 
 /** Eight sails like those of a junk, hung in a turning cage: whichever way the wind blows, some of them pull. It lifts the brine. */
 function* mill(k: Kit, m: Mark, o: MarkLook): Generator<void> {
-  const { low, high } = millAt(m.top), arms = 8, tall = high - low, foot = low - 0.6;
+  // (Dyed with bark, as sails are that have to last: one sees them against the pale sky from far away.)
+  const { low, high } = millAt(m.top), bark = k.pick([MADDER, MADDER, OCHRE, INDIGO]), arms = 8, tall = high - low, foot = low - 0.6;
   const leg = (n: number, y: number): P3 => { const a = (n + 0.5) * TAU / 4, r = mix(MILL_FOOT, 0.9, (y - m.y) / (foot - m.y)); return [m.x + Math.cos(a) * r, y, m.z + Math.sin(a) * r]; };
   const rings = Math.max(1, Math.round((foot - m.y) / 3.2));
   for (let n = 0; n < 4; n++) {
@@ -35,7 +36,7 @@ function* mill(k: Kit, m: Mark, o: MarkLook): Generator<void> {
     k.use(WOOD, 0); k.pole([at(n, R, low), at(n, R, high)], 0.085, 5);
     if (o.left && k.shake() < 0.62) continue;
     // The sail stands across its upright, a third of it before that, and is drawn a little to one side. Battens keep it flat.
-    const a = n / arms * TAU, turn = a + 0.62, c = Math.cos(turn), s = Math.sin(turn), [x, , z] = at(n, R, 0), W = 3.1, y0 = low + 0.9, y1 = high - 0.8, H = Math.min(tall - 1.6, 10), dye = k.chance(0.72) ? LINEN : o.dyes[n % o.dyes.length], across = (u: number): number => (u - 0.32) * W, round = (u: number, v: number): number => 0.34 * Math.sin(Math.PI * u) * (0.7 + 0.3 * Math.sin(v * 15));
+    const a = n / arms * TAU, turn = a + 0.62, c = Math.cos(turn), s = Math.sin(turn), [x, , z] = at(n, R, 0), W = 3.1, y0 = low + 0.9, y1 = high - 0.8, H = Math.min(tall - 1.6, 10), dye = k.chance(0.8) ? bark : LINEN, across = (u: number): number => (u - 0.32) * W, round = (u: number, v: number): number => 0.34 * Math.sin(Math.PI * u) * (0.7 + 0.3 * Math.sin(v * 15));
     k.use(CLOTH, dye); if (o.left) k.torn = 1;
     k.sheet(3, 8, (u, v, p) => { const w = across(u) * (1 - 0.22 * v * u), b = round(u, v); p.x = x + c * w - s * b; p.z = z + s * w + c * b; p.y = mix(y0, Math.min(y1, y0 + H), v) + 0.5 * u * v; p.a = u * W; p.b = v * H; p.c = o.left ? 0.4 : 0.02; p.d = 2.3; p.open = 0.95; });
     k.torn = 0;

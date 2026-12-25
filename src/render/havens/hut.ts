@@ -22,9 +22,10 @@ export function* hut(k: Kit, h: Hut, o: HutLook): Generator<void, Door> {
   // Boards are bare, or somebody had some paint left; that is mostly gone again.
   const dye = k.chance(o.paint) ? k.pick(o.dyes) : RAW_BOARD, floorY = 0.06;
   let door: Door = { x: h.x, y: h.y, z: h.z, ox: 0, oz: 1 };
+  const front = h.gable ? 3 : 0;
   for (let n = 0; n < 4; n++) {
     const s = sideOf(f, h.hx, h.hz, n), holes: Hole[] = [], wide = s.half * 2;
-    if (n === 0) {
+    if (n === front) {
       const w = k.between(0.95, 1.25), u = k.between(-0.45, 0.45) * (wide - w - 1.2);
       holes.push({ u, w, y: floorY, h: k.between(1.95, 2.2), lit: k.chance(o.lit) ? k.between(0.5, 1) : 0.05 * Math.sign(o.lit), door: true });
       const [x, , z] = s.at(u, 0, 0.7); door = { x, y: h.y, z, ox: s.way[0], oz: s.way[2] };
@@ -72,7 +73,7 @@ function opening(k: Kit, s: ReturnType<typeof sideOf>, q: Hole, dye: number, o: 
   k.use(WOOD, 0);
   for (const [a, b] of [[[u0, q.y], [u1, q.y]], [[u1, q.y], [u1, y1]], [[u1, y1], [u0, y1]], [[u0, y1], [u0, q.y]]] as const) boards(k, s.at(b[0], b[1]), s.at(a[0], a[1]), s.at(a[0], a[1], -deep), s.at(b[0], b[1], -deep), [0, 0], 1, 1, 0.5);
   const tiny = k.tiny; k.tiny = true;
-  for (const [a, b] of [[[u0 - 0.14, y1 + 0.05], [u1 + 0.14, y1 + 0.05]], ...(q.door ? [] : [[[u0 - 0.12, q.y - 0.05], [u1 + 0.12, q.y - 0.05]]])] as [number, number][][]) { k.use(WOOD, 0); beam(k, s.at(a[0], a[1], 0.03), s.at(b[0], b[1], 0.03), 0.075, 0.055); }
+  for (const [a, b] of [[[u0 - 0.14, y1 + 0.05], [u1 + 0.14, y1 + 0.05]], ...(q.door ? [] : [[[u0 - 0.12, q.y - 0.05], [u1 + 0.12, q.y - 0.05]]])] as [number, number][][]) { k.use(BOARD, RAW_BOARD); const e = 0.07, w = 0.10; boards(k, s.at(a[0], a[1] - e, w), s.at(b[0], b[1] - e, w), s.at(b[0], b[1] + e, w), s.at(a[0], a[1] + e, w), [0, 0], 1, 1, 0.9); boards(k, s.at(a[0], a[1] + e, w), s.at(b[0], b[1] + e, w), s.at(b[0], b[1] + e, 0), s.at(a[0], a[1] + e, 0), [0, 0], 1, 1, 1); boards(k, s.at(a[0], a[1] - e, 0), s.at(b[0], b[1] - e, 0), s.at(b[0], b[1] - e, w), s.at(a[0], a[1] - e, w), [0, 0], 1, 1, 0.5); }
   k.tiny = tiny;
   if (q.lit > 0.25) { const [x, y, z] = s.at(q.u, q.y + q.h * 0.55, 0.6); k.lamp(x, y, z, 0.85 * q.lit * Math.min(1.6, Math.sqrt(q.w * q.h)), 3.6, 0.5 * Math.min(1.4, q.w * q.h * 0.6)); }
   // A leaf of boards, half open; in an old house it hangs by one hinge.

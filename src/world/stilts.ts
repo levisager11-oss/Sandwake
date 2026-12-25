@@ -29,8 +29,9 @@ export type Roof = "reed" | "sheet" | "sail" | "flat" | "spire";
 export interface Hut {
   pad: number;
   x: number; z: number; y: number;
-  /** Half its size. Its ridge runs along its own x; its front looks along its own z. */
-  hx: number; hz: number; turn: number;
+  /** Half its size. Its ridge runs along its own x. Its door is in the long side that looks along its own z, or, for one that
+   * stands with its gable to the front, in the end that looks back along its own x. */
+  hx: number; hz: number; turn: number; gable: boolean;
   /** How high its walls are, and the ridge over them. */
   wall: number; peak: number; roof: Roof;
   /** Out of plumb: metres to the side for a metre up. */
@@ -91,13 +92,13 @@ export class Builder {
   pad(x: number, z: number, y: number, hx: number, hz: number, turn = 0, o: { rail?: boolean; apart?: number; lean?: number; cross?: boolean; thick?: number; bare?: boolean } = {}): number {
     const { v } = this, p: Pad = { x, z, y, hx, hz, turn, sx: 0, sz: 0, cross: o.cross ?? this.chance(0.4), gone: 0, rail: o.rail ?? true, gates: [], first: v.posts.length, last: 0 };
     if (!o.bare) {
-      const apart = o.apart ?? 5.4, nx = Math.max(1, Math.round(hx * 2 / apart)), nz = Math.max(1, Math.round(hz * 2 / apart)), lean = o.lean ?? 0.9;
+      const apart = o.apart ?? 6.4, nx = Math.max(1, Math.round(hx * 2 / apart)), nz = Math.max(1, Math.round(hz * 2 / apart)), lean = o.lean ?? 0.9;
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const a = (i / nx - 0.5) * 2 * (hx - 0.5), b = (j / nz - 0.5) * 2 * (hz - 0.5), px = outX(p, a, b), pz = outZ(p, a, b);
         // Their feet stand a little wider than the floor, and none quite below its head.
         const out = 1 + 0.05 * lean, fx = outX(p, a * out, b * out) + (this.roll() - 0.5) * lean, fz = outZ(p, a * out, b * out) + (this.roll() - 0.5) * lean;
         const below = this.under(fx, fz, y - 2);
-        v.posts.push({ x: fx, z: fz, y: below, hx: px, hz: pz, top: y - 0.3, r: (o.thick ?? 0.2) * this.between(0.82, 1.25) });
+        v.posts.push({ x: fx, z: fz, y: below, hx: px, hz: pz, top: y - 0.3, r: (o.thick ?? 0.2) * (this.v.strict ? 1 : this.between(0.7, 1.5)) });
       }
     }
     p.last = v.posts.length;
@@ -114,7 +115,7 @@ export class Builder {
   hut(pad: number, a: number, b: number, hx: number, hz: number, o: Partial<Hut> & { off?: number } = {}): number {
     const p = this.v.pads[pad], x = outX(p, a, b), z = outZ(p, a, b), crooked = 0.035;
     this.v.huts.push({
-      pad, x, z, y: o.y ?? floorAt(p, x, z), hx, hz, turn: o.turn ?? p.turn + (o.off ?? (this.roll() - 0.5) * 0.12), wall: o.wall ?? this.between(2.5, 3.1), peak: o.peak ?? hz * this.between(0.62, 0.95),
+      pad, x, z, y: o.y ?? floorAt(p, x, z), hx, hz, turn: o.turn ?? p.turn + (o.gable ? Math.PI / 2 : 0) + (o.off ?? (this.roll() - 0.5) * 0.26), gable: o.gable ?? false, wall: o.wall ?? this.between(2.5, 3.1), peak: o.peak ?? hz * this.between(0.62, 0.95),
       roof: o.roof ?? "reed", lx: o.lx ?? (this.roll() - 0.5) * 2 * crooked, lz: o.lz ?? (this.roll() - 0.5) * 2 * crooked, ruin: o.ruin ?? 0, under: false, dice: this.roll(),
     });
     return this.v.huts.length - 1;
