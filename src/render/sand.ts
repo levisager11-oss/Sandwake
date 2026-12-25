@@ -308,7 +308,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       const deep = depthOf("salt", ex, ez);
       saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - deep) / 2500));
       saltUniforms.uDeep.value = [deep, (depthOf("salt", ex + 1500, ez) - depthOf("salt", ex - 1500, ez)) / 3000, (depthOf("salt", ex, ez + 1500) - depthOf("salt", ex, ez - 1500)) / 3000];
-      void covers.near(ex, ez);
+      covers.follow(ex, ez);
       const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
       const fall = fallHere.uFallHere.value, mouth = fall.w > 0 && fallHere.uFallWay.value.w > 0.5;
       covers.hole = mouth ? { x: fall.x + origin.x, z: fall.z + origin.z, r: 26 } : null;

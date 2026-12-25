@@ -262,3 +262,5 @@ changed with a word.
 - **A device measures itself** ("Measure", in test builds): where a land is not smooth it flies there again without steam, without ground and without things, and says of every picture that stood still what was new in it.
 - **The volcano smokes** all the time, and the wind bends its plume over: one steers by it from anywhere in the black land. A puff takes its shape from one look at a painted pattern.
 - **The card of a leg says into which land it leads**, and the little chart shows that land's sign.
+- **A computer stands still for two seconds when it first draws a new land** (measured on the owner's laptop: its graphics card finishes a shader only then). So the shaders are built beside the title, which holds nothing up, and
+  drawn for the first time while the picture stands still anyway: at a haven while one reads and chooses, or with the menu open, one at a time. Only whoever flies straight into a land in one go still meets it, 9 km before the border.

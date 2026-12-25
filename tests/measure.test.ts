@@ -6,7 +6,7 @@ import { heldBy, measure, type Subject } from "../src/render/measure";
 function device(ms: number, less = 0) {
   const over = new Object3D(), sand = new Object3D(), rocks = new Object3D(), away = new Object3D(), seen: string[] = [];
   away.visible = false; // (what is hidden anyway stays so)
-  const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], numbers: { quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, near: () => Promise.resolve() };
+  const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], rest: false, numbers: { firsts: [] as string[], quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, near: () => Promise.resolve() };
   const fly = async (): Promise<{ ms: number[]; work: number[] }> => { seen.push([over, sand, rocks].map((o) => +o.visible).join("")); return { ms: Array(20).fill(over.visible ? ms : ms - less), work: [1] }; };
   return { subject: { stage, put() {}, fly } as unknown as Subject, parts: [over, sand, rocks], away, seen };
 }

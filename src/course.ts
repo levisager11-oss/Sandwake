@@ -42,6 +42,8 @@ export interface Course {
   readonly tables: Rock[];
   /** The storm has had its way: it is gone until the next start. */
   readonly calm: boolean;
+  /** It is over, and one reads what came of it or chooses what is next. */
+  readonly waits: boolean;
   /** The haven this leg leads to, if there are havens. */
   readonly way: Way | null;
   /** What is on board. */
@@ -202,7 +204,7 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get load() { return journey.cargo?.kind ?? null; }, get from() { return left; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return journey.cargo?.kind ?? null; }, get from() { return left; },
     get raid() { return begun && !calm ? raid : null; },
     get expects() {
       const here = raid && !calm && about(raid) ? raid.raiders.length : 0, next = run.end === "landed" ? raidersOn(journey.seed, run.leg + 1, settings.raiders && !daily) : 0;

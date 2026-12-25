@@ -30,6 +30,8 @@ const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[M
 const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
 /** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
 const SMOOTH = 17.6;
+/** How long a land waits between being built and being drawn for the first time (s), to learn whether that makes a difference. */
+const WAITS: Record<Land, number> = { salt: 0, black: 3, canyon: 0, coast: 8 };
 /** Over the dunes between 24 and 40 km away from every other land. */
 const HOME = { x: 3000, z: -8000 };
 
@@ -52,9 +54,13 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       const before = await fly(4), from = performance.now();
       let ready = 0;
       void stage.near(b.x, b.z).then(() => { ready = performance.now(); });
-      // (Once it is there one triangle of it is drawn: that belongs to it as well.)
-      const during = await fly(12, () => ready > 0 && performance.now() - ready > 1200);
+      const during = await fly(12, () => ready > 0 && performance.now() - ready > 300);
+      // Then a triangle of it is drawn for the first time, with each of its shaders. Does it help to leave the graphics card some time before that?
+      const wait = was === "ready" ? 0 : WAITS[land], told0 = stage.numbers.firsts.length;
+      if (wait) await fly(wait);
+      stage.rest = true; const drawn = await fly(6, () => state(land) === "ready" && stage.numbers.firsts.length > told0 + 1 || was === "ready"); stage.rest = false;
       out.push(was + ">" + state(land) + " in " + (ready ? (ready - from).toFixed(0) : "more than 12000") + " ms", "before " + told(before), "building " + told(during) + " late: " + (during.ms.map((ms, i) => ms > 24 ? i + ":" + ms.toFixed(0) : "").filter(Boolean).slice(0, 12).join(" ") || "none"));
+      if (was !== "ready") out.push("first drawn after " + wait + " s: " + (stage.numbers.firsts.slice(told0).join(", ") || "not yet") + ", longest picture " + Math.max(0, ...drawn.ms).toFixed(0));
       put(b.x, b.z, b.heading, Math.max(b.up, 120)); step(land + ", border"); await fly(2.5);
       out.push("begins " + told(await fly(5)));
       const s = Math.sin(b.heading), c = -Math.cos(b.heading);
@@ -70,5 +76,6 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
     }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
   } finally { stage.probe.pace = paced; }
+  if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));
   return lines.join("\n");
 }
