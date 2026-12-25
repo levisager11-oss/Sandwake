@@ -16,6 +16,9 @@ export const SALTY = 1, PAINTED = 2;
 /** The caves' stone with this sheet is the red rock of the canyon, wet and grown over where the spray of a waterfall gets to; and SAND with that one is no sand but a leaf (`u`: along it in
  * lengths, `v`: across it in widths, `worn`: what kind). */
 export const RED = 1, LEAF = 2;
+/** Sheets of CLAY that are not a jar's, but what the observatory is built of (see old-work.glsl.ts): walls of lava blocks (`worn`: how much plaster still holds on them), plates of copper (`worn`: how brown
+ * they still are), and a chart of the sky painted on a wall. */
+export const BLOCKWORK = 1, COPPER = 2, CHART = 3;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
 /** The dark needs the finer steps. */

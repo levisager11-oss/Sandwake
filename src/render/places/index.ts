@@ -5,7 +5,7 @@ import { height } from "../../world/dunes";
 import { heading as headingOf, LAYOUTS, out } from "../../world/couriers";
 import { isFallen, type FallenPlace } from "../../world/fallen";
 import type { GiantPlace } from "../../world/giant";
-import { lookAhead, placesNear, reachOf, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
+import { landmark, lookAhead, placesNear, reachOf, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
 import { drifted } from "../../world/rocks";
 import { late, rest } from "../../world/steps";
 import { createSkins, type Skins } from "../rocks/skins";
@@ -27,6 +27,8 @@ import { giantLit } from "./giant-light";
 import type { BoatPlace } from "../../world/boat";
 import type { ShipPlace } from "../../world/ship";
 import * as ship from "./ship";
+import type { ObservatoryPlace } from "../../world/observatory";
+import * as observatory from "./observatory";
 import { createShafts } from "./shafts";
 import { createNames } from "./plaque";
 import { createScraped } from "./scraped";
@@ -73,10 +75,14 @@ interface Drawn {
   close?(p: Place): Caster["close"];
   /** How much daylight gets to where a find lies, 0 to 1, if it can lie indoors. Asked once everything else is there. */
   day?(p: Place, find: Find): number;
+  /** The same for the light of the fire below, where there is one: as it is kept with a point (see old-work.glsl.ts). */
+  fire?(p: Place, find: Find): number;
   /** Whether it stands higher over the horizon than it is, `far` metres off, as things do in the shimmer over the salt: so much wider, so much higher. */
   looms?(far: number): readonly [number, number];
   /** It reaches much farther than what one walks through (m): with its birds all that is seen whenever some of it can be. And told in every picture whether all of it is shown. */
   tall?: number; whole?(yes: boolean): void;
+  /** From how far it is seen (m), if that is farther than its size tells. */
+  seen?: number;
   /** `light`: the places' own shader, laid over the picture as light. */
   inside?(shared: Record<string, IUniform>, past: Record<string, IUniform>, eye: Vector3, skins: Texture, light: ShaderMaterial): Inside;
 }
@@ -84,6 +90,7 @@ const ovals = (p: Place, solids: readonly (readonly [number, number, number, num
 const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   giant: { raise: (m, p, zero) => raiseGiant(m, p as GiantPlace, zero, flock), close: (p) => closeTo(p as GiantPlace), day: (p, f) => dayAt(p as GiantPlace, f), inside: createShafts(giantLit) },
   ship: { raise: (m, p, zero) => ship.raiseShip(m, p as ShipPlace, zero, flock), close: (p) => ship.closeTo(p as ShipPlace), day: (p, f) => ship.dayAt(p as ShipPlace, f), looms: ship.looms, inside: createShafts(ship.shipLit) },
+  observatory: { raise: (m, p, zero) => observatory.raiseObservatory(m, p as ObservatoryPlace, zero, flock), close: (p) => observatory.closeTo(p as ObservatoryPlace), day: (p, f) => observatory.dayAt(p as ObservatoryPlace, f), fire: (p, f) => observatory.fireAt(p as ObservatoryPlace, f), looms: observatory.looms, seen: observatory.SEEN, inside: createShafts(observatory.observatoryLit) },
   cave: { raise: (m, p, zero) => raiseCave(m, p as CavePlace, zero, flock), day: (p, f) => daylight(p as CavePlace, f), inside: createInside },
   boat: { raise: (m, p, zero) => raiseBoat(m, p as BoatPlace, zero, flock), close: (p) => ovals(p, [[0, 0, 0, 3.5, 1.1]]) },
   falls: { raise: (m, p, zero) => falls.raiseFalls(m, p as FallsPlace, zero, flock), day: (p, f) => falls.daylight(p as FallsPlace, f), tall: BROOK, whole: (yes) => { fallHere.uFallWay.value.w = yes ? 1 : 0; }, inside: createWater },
@@ -92,7 +99,7 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
 };
 
 /** A place is worked out from here on (m); in full from there on, and what can be taken. What is large is shown from farther away, and built a while before that. */
-const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.looms || KINDS[p.kind]?.tall ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16)), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
+const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.seen ?? (KINDS[p.kind]?.looms || KINDS[p.kind]?.tall ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16))), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.4, SENT = 7000;
 
@@ -146,6 +153,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     if (drawn.day) for (const f of s.finds) {
       const g = f.mesh.geometry = f.mesh.geometry.clone(), how = g.getAttribute("aHow") as BufferAttribute, light = kept(drawn.day(p, f.find)), a = how.array as Uint8Array;
       for (let k = 0; k < a.length; k += 4) { a[k] += 16 * WITHIN; a[k + 1] *= light; }
+      if (drawn.fire) { const on = g.getAttribute("aOn").array as Float32Array, much = drawn.fire(p, f.find); for (let k = 3; k < on.length; k += 4) on[k] = much; }
       yield;
     }
     // How large it is in all, for the light and for the picture.
@@ -160,6 +168,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   /** The two nearest get a slot each, long before one can make them out. */
   function choose(x: number, z: number): void {
     near = placesNear(x, z, KNOWN * 1.1, true);
+    { const it = landmark(x, z); if (it && !near.includes(it)) near.push(it); }
     // (How far beyond the distance at which it has to be there; whoever has a slot keeps it for a while.)
     const beyond = (p: Place): number => Math.hypot(p.x - x, p.z - z) - seenFrom(p) - AHEAD, want = near.filter((p) => beyond(p) < 0).sort((a, b) => beyond(a) - beyond(b)).slice(0, slots.length);
     // (And what is no longer in the world at all goes at once.)
@@ -238,6 +247,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
         if (s.built && (!first || s.far < first.far)) first = s;
         if (s.built && s.place.kind === "fallen" && (!burning || s.far < burning.far)) burning = s;
       }
+      { const at = slots.find((s) => s.place?.kind === "observatory" && whole(s)); observatory.burn(at ? at.place as ObservatoryPlace : null, origin, t, uniforms.uNight?.value ?? 0); }
       const light = uniforms.uLamp.value as Vector3;
       past.update(first?.caster ?? null, first?.far ?? 1e9, light, origin, dt);
       for (const { kind, it } of insides) {

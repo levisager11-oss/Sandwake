@@ -41,13 +41,25 @@ flat in int vRing;
 in float vRegion;
 out vec4 oColour;
 
-struct Spot { vec2 slope; float horizon, sky, near, edge; };
+// (told: in the other lands, what the look would have to work out again for each pixel, see gTold in lands.glsl.ts. Only where no dunes are left.)
+struct Spot { vec2 slope; float horizon, sky, near, edge; vec2 told; };
 
 // What is known of a place in one ring. px, py: how far one pixel reaches along the ground.
 Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
   vec4 s = textureLod(uSlopes, vec3(uv, float(ring)), 0.0), l = textureLod(uLight, vec3(uv, float(ring)), 0.0);
-  float jump = length(s.zw), near = l.w * 4.0;
   Spot o;
+  o.told = s.zw;
+#ifdef LAND
+  // No crests there.
+  o.slope = s.xy; o.horizon = mix(l.x, l.y, uBlend); o.sky = l.z; o.near = 9.0; o.edge = 0.0;
+#ifdef SHEER
+  // On a sheer wall two points that lie side by side are tens of metres apart in height, and the edge of a shade between them would come out in steps. But how far away that is what
+  // throws it is known (its inverse is kept): so the horizon follows from how high this place is, not from how high the ground is said to be here.
+  if (dot(s.xy, s.xy) > 0.16) { vec2 h = textureLod(uShape, vec3(uv, float(ring)), 0.0).xy; o.horizon += (h.x + h.y - vPos.y) * clamp(l.w, 0.0, 0.022); }
+#endif
+  return o;
+#else
+  float jump = length(s.zw), near = l.w * 4.0;
   o.edge = smoothstep(0.02, 0.12, jump);
   if (jump > 0.02) {
     // Next to a crest: how much of the pixel lies behind it. A side that is turned away from the
@@ -71,6 +83,7 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
   } else near = 9.0;
   o.slope = s.xy; o.horizon = mix(l.x, l.y, uBlend); o.sky = l.z; o.near = near * uPoint[ring];
   return o;
+#endif
 }
 
 `;

@@ -1,8 +1,7 @@
 // What grows where the spray of the waterfall gets to: ferns on the ledge and round the mouth of the cave, more of them that hang from the
 // brow, reeds in the shallows, grass on the bank, and long creepers on every ledge up to the edge of the plateau.
 import { between } from "../../world/cave-ground";
-import { steepAt } from "../../world/canyon";
-import { LEDGE, outletAt, poolFar, worldOf, bankAt } from "../../world/falls-site";
+import { LEDGE, outletAt, poolFar, steepAt, worldOf, bankAt } from "../../world/falls-site";
 import type { FallsPlace } from "../../world/falls";
 import { offPath } from "../../world/falls-form";
 import { FLOOR } from "../../world/lands";
@@ -37,7 +36,7 @@ export function* creepers(m: Mould, p: FallsPlace, zero: number): Generator<void
   const seed = Math.floor(p.seed * 9973), d = (k: number, n: number): number => rand2(k, n + 40, seed), { fall } = p;
   m.sheet = LEAF;
   for (const [n, [from, many]] of ([[50, 15], [116, 14], [178, 15], [203, 12]] as const).entries()) for (let k = 0; k < many; k++) {
-    const o = n * 40 + k, x = (d(o, 1) - 0.5) * 92, y = from * (fall.top - FLOOR - LEDGE) / 207 - 1 + (d(o, 2) - 0.6) * 9; if (abs(x) < 4.5) continue;
+    const o = n * 40 + k, x = (d(o, 1) - 0.5) * 76, y = from * (fall.top - FLOOR - LEDGE) / 207 - 1 + (d(o, 2) - 0.6) * 9; if (abs(x) < 4.5) continue;
     const z = steepAt(fall, x, FLOOR + LEDGE + y), long = 3 + 10 * d(o, 3) ** 2;
     for (let q = 0; q < 7; q++) leaf(m, [x + (d(o, 10 + q) - 0.5) * 6.5, y + (d(o, 20 + q) - 0.3) * 2.6 + LEDGE + FLOOR - zero, z - 0.1], -PI / 2 + (d(o, 30 + q) - 0.5) * 1.3, 0.5 + 0.3 * d(o, 44 + q), 1.9 + 0.3 * d(o, 48 + q), long * (0.3 + 0.7 * d(o, 24 + q)), 0.10 + 0.16 * d(o, 28 + q), 4, BLADE, 0.1 + 0.6 * d(o, 34 + q), 0.2, 0.03);
     if (late()) yield* rest();

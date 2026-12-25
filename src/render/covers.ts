@@ -48,7 +48,8 @@ export interface Covers {
   /** Puts a piece of the net, `wide` metres each way from (x, z), where it belongs. Whether the dunes have to be drawn there too. */
   sort(x: number, z: number, wide: number, bx: number, bz: number, ring: number): boolean;
   end(): void;
-  shape(block: BufferGeometry): void;
+  /** `crossed`: with a point in the middle of each square, for where nothing but one land is. Where it is drawn over dunes it needs the very same points as they do. */
+  shape(block: BufferGeometry, crossed: BufferGeometry): void;
   /** Each land and how far its shaders are. */
   readonly told: Record<Land, Cover["state"]>;
   /** Pieces drawn for the last picture. */
@@ -96,7 +97,7 @@ export function createCovers(vertex: string, uniforms: Record<string, IUniform>,
         if (first) c.state = "ready";
       }
     },
-    shape(block) { for (const c of covers) { c.whole.shape(block); c.edge.shape(block); } },
+    shape(block, crossed) { for (const c of covers) { c.whole.shape(crossed); c.edge.shape(block); } },
     get told() { return Object.fromEntries(covers.map((c) => [c.land, c.state])) as Record<Land, Cover["state"]>; },
     get drawn() { return covers.reduce((n, c) => n + c.whole.count + c.edge.count, 0); },
     dispose() { for (const c of covers) for (const p of [c.whole, c.edge]) { p.dispose(); (p.mesh.material as ShaderMaterial).dispose(); } },

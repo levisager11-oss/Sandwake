@@ -211,6 +211,10 @@ changed with a word.
 - **The stick stays** where the thumb first touched (a player's wish); in the menu it can follow the thumb as before, which answers faster when one turns back from far out.
 - **Red pennants** stand wherever a rope is still to be made fast, and the ring counts (2/4). A player found only three of the four: sand-coloured coils on sand, one always behind the aircraft.
 
+## 1.0.2 (2026-12-25)
+
+- **Back on the title everything of the flight goes**: the mark over the next haven, the line and the points were only told while somebody flies, and stayed as they were last drawn (found by the owner).
+
 ## 1.1, part 1: the four lands as bare shapes (25 December 2026)
 
 - **Where they lie** is worked out from borders that wander, and two lands never touch: on the diagonals the dunes run on between them. So each place has one land at most, and how much of it. Within 40 km of
@@ -237,3 +241,19 @@ changed with a word.
 - **Music:** one piece from ElevenLabs, 862 credits: each phrase is answered by its own mirror image. A land's piece begins some ten seconds after one has come into it; the old one fades first.
 - Patterns in the lands' shaders come back a whole number of times in 1024 m, the step of the scene's zero point. Otherwise they would jump each time it moves.
 
+## 1.1, parts 3 to 5: the black land, the canyon, the coast (25 December 2026)
+
+- **They should look like the real world** (owner). Taken as models: Lanzarote and the Craters of the Moon, the Grand Canyon and Zion, the downs and sea cliffs of the Atlantic, Uyuni and the Laguna Colorada.
+- **Walls stand still.** The net is coarser far away, and a wall between two of its points had another shape in every ring: it moved while one came nearer (owner). Now the ground says, for each point of the
+  net, how it moves onto the nearest edge of a wall (foot, both edges of the shelf, rim), as it always did at the crests of dunes. So cliffs can be sheer at any distance, with the same number of points. Bays smaller
+  than a coarse net can show are left out there. What is drawn close by and what one flies into agree within 3 cm.
+- **A wall is a cliff, a shelf of rubble and a cliff again**, not a ramp. In the canyon and at the coast it is the same function with other numbers (`SHELF`, `UNDERCLIFF`).
+- **No pattern comes back.** A painted pattern is some tens of metres wide, and laid out like tiles it makes a grid from high up (owner, on the sea, then on the levels). `grown.glsl.ts` lays it out in patches, each from
+  another part of it. Nothing in water is finer than a pixel.
+- **Bushes** are painted one by one from 90 m on (each square of a turned net has one at most, with its shadow), and real ones stand closer by.
+- **Lava has two ages**: black flows with ragged fronts lie over old brown ones with lichen, ash and tufts, and run round the cones. In the cracks it floats under plates of crust, open in some places, closed over in others.
+- **The sea ends a flight** for whoever touches it. The wind from the sea rises at the cliffs and carries every aircraft along them without a beat.
+- **Cost:** the sea is asked where the shore is only near the shore, and what foam is made of only where there can be some: half the time it took before. Phones build all lands while loading, or each would hold up one
+  picture for a quarter of a second when it is first seen (measured on the owner's iPhone).
+- **Pools in the salt** are rose or turquoise here and there.
+- **Music:** three more pieces from ElevenLabs, 862 credits each. The one for the black land lay almost wholly below what a phone's speaker can give; its low strings are taken back.

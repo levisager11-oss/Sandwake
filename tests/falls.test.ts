@@ -5,17 +5,18 @@ import { freeRun, runStep } from "../src/run/run";
 import { raiseFalls as build } from "../src/render/places/falls";
 import { BIRD, Mould, POINTS } from "../src/render/places/mould";
 import { flock } from "../src/render/places/raise";
+import { fillPatch, KINDS, newPatch, PATCH, STRIDE } from "../src/render/scatter/place";
 import { EYES, newWalker, walk, type Underfoot, type Walker } from "../src/walk/walker";
 import { wallNear } from "../src/world/canyon";
 import { out } from "../src/world/couriers";
 import { height } from "../src/world/dunes";
 import { isFalls, LIP, REACH, type FallsPlace } from "../src/world/falls";
-import { FACE, fallIn, FALLS, FAR, LEDGE, ownOf, POOL, worldOf, type Fall } from "../src/world/falls-site";
+import { brookAt, BROOK, brookOver, FACE, fallIn, FALLS, FAR, LEDGE, ownOf, POOL, worldOf, type Fall } from "../src/world/falls-site";
 import { HALL, ROOM } from "../src/world/falls-form";
 import { depthOf, FLOOR, floorAt, landAt, rimAt } from "../src/world/lands";
 import { rand2 } from "../src/world/noise";
 import { nearestStone, NET, placeIn, placesNear } from "../src/world/places";
-import type { Near } from "../src/world/rocks";
+import { islandsNear, type Near } from "../src/world/rocks";
 
 const near = placesNear(0, -58000, 14000).filter(isFalls), LEVEL = FLOOR + LEDGE;
 /** The ground as the game has it for somebody who walks. */
@@ -77,6 +78,38 @@ describe("the waterfalls of the canyon", () => {
       if (Math.abs(o.d) < 12) { const s = height(wx + o.nx * (8 - o.d) * 1.25, wz + o.nz * (8 - o.d) * 1.25); if (Math.abs(x) < 45) expect(s, `${Math.round(f.x)}, ${Math.round(f.z)}: ${x.toFixed(0)}, ${y.toFixed(0)}, ${z.toFixed(0)}`).toBeLessThan(y + 25); }
     }
     expect(free).toBeGreaterThan(400); expect(rock).toBeGreaterThan(200); expect(wrong / (free + rock)).toBeLessThan(0.03);
+  });
+
+  it("the spur of rock it comes over is as solid as it looks, its flanks too, and so is the wall beside it", () => {
+    const o: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }; let asked = 0;
+    for (const f of all) for (let q = 0; q < 90; q++) {
+      const x = (rand2(q, 6, 1102) - 0.5) * 380, z = -80 + 150 * rand2(q, 7, 1102), y = 45 + 175 * rand2(q, 8, 1102), [wx, wz] = worldOf(f, x, z);
+      if (!wallNear(wx, y, wz, o) || Math.abs(o.d) < 3) continue;
+      asked++; expect(height(wx, wz) < y, `${Math.round(f.x)}, ${Math.round(f.z)}: ${x.toFixed(0)}, ${y.toFixed(0)}, ${z.toFixed(0)}: ${o.d.toFixed(1)}`).toBe(o.d > 0);
+    }
+    expect(asked).toBeGreaterThan(5000);
+  });
+
+  it("its brook runs over level rock: no bench of the plateau crosses it, and no mesa stands there", () => {
+    for (const f of all) {
+      const name = `${Math.round(f.x)}, ${Math.round(f.z)}`, [mx, mz] = worldOf(f, 0, 120), mesas = islandsNear(mx, mz, 1500).flatMap((is) => is.rocks);
+      for (let z = 0; z <= BROOK; z += 5) for (const side of [-12, 12]) {
+        const [x, y] = worldOf(f, brookAt(z) + side, z); expect(Math.abs(height(x, y) - rimAt(x, y)), `${name} at ${z}`).toBeLessThan(0.5);
+        for (const k of mesas) expect(Math.hypot(k.x - x, k.z - y) - k.r * k.long, name).toBeGreaterThan(80);
+      }
+    }
+  });
+
+  it("nothing grows in the brook, nor in the water that runs from the pool", () => {
+    const patch = newPatch(); let many = 0;
+    for (const f of all.slice(0, 40)) for (const [x, z] of [[0, 10], [0, 90], [0, 170], [0, -60]] as const) {
+      const [wx, wz] = worldOf(f, x, z), i = Math.floor(wx / PATCH), j = Math.floor(wz / PATCH); fillPatch(patch, i, j);
+      for (const k of KINDS) for (let n = 0; n < patch.count[k]; n++) {
+        const X = patch.data[k][n * STRIDE], Z = patch.data[k][n * STRIDE + 2], own = ownOf(f, X, Z); many++;
+        expect(brookOver(X, Z) || Math.abs(own[0]) < 60 && own[1] > -80 && own[1] < 0 && height(X, Z) < FLOOR + 0.3, `${k} at ${X.toFixed(0)}, ${Z.toFixed(0)}`).toBe(false);
+      }
+    }
+    expect(many).toBeGreaterThan(300);
   });
 
   it("can be explored from the bank to the small room, from either side", () => {

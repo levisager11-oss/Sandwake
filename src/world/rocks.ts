@@ -4,6 +4,7 @@
 import { height, WIND } from "./dunes";
 import { atHome, crustAt, depthOf, SALT } from "./lands";
 import { noise, rand2 } from "./noise";
+import { rimAt } from "./stilts";
 import { FORMS, LEGS, reachIn, ROWS, rowAt, shapeOf, WALL, type RockKind } from "./rockforms";
 
 export { FORMS, type RockKind } from "./rockforms";
@@ -20,6 +21,8 @@ export interface Rock {
   /** Longer than wide, and in which direction. */
   long: number; turn: number;
   seed: number;
+  /** Not rock at all but a round floor of boards on posts, where a haven stands in the salt (see stilts.ts). */
+  timber?: true;
 }
 /** A straight piece of a wreck: a beam from one point to the other. */
 export interface Bone { ax: number; ay: number; az: number; bx: number; by: number; bz: number; r: number; part: "rib" | "keel" | "spine" | "strake" }
@@ -39,6 +42,7 @@ export const spinOf = (k: Rock): number => (k.seed - Math.floor(k.seed)) * TAU;
 
 /** How far a rock reaches from its axis, at an angle and a share of its height (0 foot, 1 top). */
 export function reach(k: Rock, angle: number, u: number): number {
+  if (k.timber) return rimAt(angle - k.turn);
   const a = angle - k.turn, x = Math.cos(a) / k.long, z = Math.sin(a);
   return k.r / Math.sqrt(x * x + z * z) * reachIn(shapeOf(k.kind, formOf(k)), (Math.atan2(z, x) - spinOf(k)) / TAU, u);
 }
@@ -88,7 +92,7 @@ export function rampsOf(k: Rock | Wreck): Ramps {
     const at = new Float32Array(ROUND * 3), m = "bones" in k ? moundOf(k) : null;
     let swept = 0;
     const bare = !atHome(k.x, k.z) && height(k.x, k.z) < SALT + 0.05;
-    for (let i = 0; i < ROUND; i++) {
+    for (let i = 0; i < ROUND && !("timber" in k); i++) { // (no sand lies round a table on stilts)
       const a = i / ROUND * TAU;
       // (Less than 0 high: not a ramp but the mound in a wreck, measured from its middle.)
       if (m) { blown.from = 0; blown.high = -m.high; blown.wide = moundWide(k as Wreck, a); } else driftAt(k as Rock, a, blown);
@@ -104,7 +108,7 @@ export function rampsOf(k: Rock | Wreck): Ramps {
 /** How high the blown sand of a rock or a wreck stands over the open sand; dx, dz from its axis (or the mound's middle). */
 export function heapAt(k: Rock | Wreck, dx: number, dz: number): number {
   const d = Math.hypot(dx, dz), { at, swept } = rampsOf(k);
-  if (d > swept) return 0;
+  if (d > swept || !swept) return 0;
   const x = (Math.atan2(dz, dx) / TAU + 1) * ROUND, i = Math.floor(x), f = x - i, a = i % ROUND * 3, b = (i + 1) % ROUND * 3;
   blown.from = at[a] + (at[b] - at[a]) * f; blown.high = at[a + 1] + (at[b + 1] - at[a + 1]) * f; blown.wide = at[a + 2] + (at[b + 2] - at[a + 2]) * f;
   return blown.high < 0 ? moundAt(-blown.high, d / blown.wide) : rampAt(blown, d - blown.from);
@@ -258,11 +262,15 @@ function wreckAt(x: number, z: number, seed: number): Wreck {
 /** Squares that have to stay free, for instance around a start or a goal. */
 export interface Clear { x: number; z: number; r: number }
 
+/** Where the ground is looked at round a mesa: all of it has to be plateau. */
+const RIMS = [0, 330, 620].flatMap((r) => Array.from({ length: r ? 12 : 1 }, (_, k) => [Math.cos(k * TAU / 12) * r, Math.sin(k * TAU / 12) * r] as const));
 function build(i: number, j: number): Island | null {
   let p = rand2(i, j, 51);
   const mx = (i + 0.5) * CELL, mz = (j + 0.5) * CELL;
   if (p > 0.62) return null;
-  const salty = !atHome(mx, mz, CELL * 0.6);
+  const away = !atHome(mx, mz, CELL * 0.6), mesa = away && depthOf("canyon", mx, mz) > 3600, salty = away && !mesa;
+  // On the plateau of the canyon some stand like the last of a layer that is gone, wide apart; never near a gorge.
+  if (mesa) { if (p > 0.20) return null; p = p < 0.13 ? 0.1 : 0.3; }
   if (salty) {
     // In the other lands these do not stand. Only in the salt there are a few, alone on the wide plain.
     if (depthOf("salt", mx, mz) < 6000 || p > 0.055) return null;
@@ -273,9 +281,10 @@ function build(i: number, j: number): Island | null {
   for (let k = 0; k < 5; k++) {
     const a = (i + 0.24 + 0.52 * rand2(i, j * 5 + k, 52)) * CELL, b = (j + 0.24 + 0.52 * rand2(i * 5 + k, j, 53)) * CELL;
     // (In the salt the one with the most water round it, where one sees the rock twice.)
-    const h = salty ? -[[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]].reduce((n, [u, v]) => n + crustAt(a + u, b + v).water, 0) : Math.max(height(a, b), height(a + 170, b), height(a - 170, b), height(a, b + 170), height(a, b - 170));
+    const h = mesa ? RIMS.reduce((n, [u, v]) => n + (height(a + u, b + v) < 205 ? 1 : 0), 0) : salty ? -[[0, 0], [260, 0], [-260, 0], [0, 260], [0, -260]].reduce((n, [u, v]) => n + crustAt(a + u, b + v).water, 0) : Math.max(height(a, b), height(a + 170, b), height(a - 170, b), height(a, b + 170), height(a, b - 170));
     if (h < low) { low = h; x = a; z = b; }
   }
+  if (mesa && low > 0) return null;
   const seed = rand2(i, j, 54) * 60, d = (n: number, s = 55): number => rand2(i * 31 + n, j * 7 - n, s);
   if (p < 0.2) {
     const rocks = massif(x, z, seed);
@@ -378,6 +387,7 @@ function onTriangle(px: number, py: number, pz: number, a: number[], b: number[]
 const grid = Array.from({ length: 9 }, () => [0, 0, 0]);
 
 export function nearRock(k: Rock, x: number, y: number, z: number, out: Near): void {
+  if (k.timber) return; // (it belongs to its village: see `nearStilts` in havens.ts)
   const tall = k.top - k.foot, X = x - k.x, Z = z - k.z, Y = y - k.foot, shape = shapeOf(k.kind, formOf(k)), W = shape.cols, { r, u: rows } = shape;
   // Farther than what is known already, whatever its form.
   const wide = Math.hypot(X, Z) - k.r * k.long * shape.most - Math.hypot(k.leanX, k.leanZ), over = Y - tall;

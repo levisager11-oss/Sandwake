@@ -142,7 +142,8 @@ function build(p: FallsPlace): BufferGeometry {
   // The brook, from where it comes out of the ground.
   grid(2, ALONG, (u, v) => {
     const z = BROOK - 4 + (LIP.from - BROOK + 4) * v, wide = 0.6 + 2.0 * Math.min(1, (BROOK - z) / 90), x = brookAt(Math.max(z, -6)) * Math.min(1, Math.max(0, (z + 6) / 20)) + (u * 2 - 1) * wide, bed = worldOf(fall, brookAt(z), z);
-    const y = z > -4 ? height(...bed) + 0.72 * Math.min(1, (BROOK - z) / 70) - level : high + 0.35;
+    // (Farther out than that the ground is the wall already.)
+    const y = z > -1 ? height(...bed) + 0.72 * Math.min(1, (BROOK - z) / 70) - level : high + 0.35;
     return put([x, y, z], [u * 2 - 1, z, 0, 0], [0, 0, 0, BROOKS]);
   });
   for (const [x, wide, more, from] of [[0, 1.9, 2.4, 0], [0.2, 2.5, 5.2, 1], [-0.2, 3.0, 9.5, 2]] as const) grid(ACROSS, DOWN, (u, v) => { const s = (v * v * 0.35 + v * 0.65) * (high + LEDGE); return put([x, 0, LIP.from + 0.3], [u * 2 - 1, s, fallen(s), from], [wide, more, 0, CURTAIN]); });

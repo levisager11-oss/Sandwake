@@ -7,12 +7,10 @@
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "1.0.1",
-  "update_title": "A menu at last",
+  "version": "1.0.2",
+  "update_title": "A clean way back to the title",
   "notes": [
-    "New menu in the corner (or Esc): pause, sound, music, quality, camera, steering, all the controls, and the way back to the title at any time",
-    "On phones the joystick now stays where your thumb first touches (you can switch that in the menu)",
-    "Red pennants show where a rope is still missing when you tie down, and it counts along"
+    "When you end a flight, the marker for the next haven no longer stays on the title screen"
   ],
   "score_order": "high",
   "score_format": "points",

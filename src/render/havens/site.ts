@@ -6,7 +6,10 @@
 // table. Zero is on the wall, straight across from the table's middle, as high as the table's top, or
 // higher where much sand has been blown against the wall: then the whole haven lies on top of that.
 import { height } from "../../world/dunes";
-import type { Haven } from "../../world/havens";
+import { SALT } from "../../world/lands";
+import { lighthouseOf, villageOf, type Haven } from "../../world/havens";
+import type { Lighthouse } from "../../world/lighthouse";
+import type { Village } from "../../world/stilts";
 import { drifted, nearest, type Near } from "../../world/rocks";
 
 /** What is measured of the wall: across, and up from `low`; how far apart (m). */
@@ -40,6 +43,10 @@ export interface Site {
   ground(x: number, z: number): number;
   /** From the haven's space into the world. */
   world(x: number, z: number): [number, number];
+  /** Where the haven begins at the back (z), and up to where it throws shadows. */
+  back: number; high: number;
+  /** It has no wall at all, and its table is part of what has been built: on stilts in the salt, or at a lighthouse. This is all of it. */
+  bare: boolean; stilts: Village | null; light: Lighthouse | null;
 }
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -83,12 +90,26 @@ export function* seekFront(h: Haven): Generator<void, Front> {
 
 /** Measures a site, a little at a time. */
 export function* survey(h: Haven): Generator<void, Site> {
+  const village = villageOf(h);
+  if (village) { const low = SALT - h.table.top; return open(h, village.far, () => low, { stilts: village }); }
+  const light = lighthouseOf(h);
+  if (light) return open(h, light.far, light.lie.ground, { light, back: -50, high: 78 });
   const front = yield* seekFront(h), flat = yield* measure(h, front, 0), piled: number[] = [];
   // How high the sand lies where the ledges will be.
   for (let x = Math.max(flat.left + 4, -26); x <= Math.min(flat.right - 4, 26); x += 3) for (const z of [3, 9]) piled.push(flat.ground(x, flat.wall(x, 0) * 0.5 + z));
   piled.sort((p, q) => p - q);
   const raised = (piled[Math.floor(piled.length * 0.75)] ?? -99) + 10;
   return raised > 1.5 ? yield* measure(h, front, raised) : flat;
+}
+
+/** Nothing has to be measured where there is no wall. `ground`: how high it is there. */
+function open(h: Haven, far: number, ground: (x: number, z: number) => number, own: Partial<Site>): Site {
+  const a = h.wall, dx = Math.sin(a), dz = -Math.cos(a), rx = Math.cos(a), rz = Math.sin(a), X = h.x + dx * far, Z = h.z + dz * far;
+  return {
+    haven: h, x: X, y: h.table.top, z: Z, face: a, far, deck: 0, left: -ACROSS, right: ACROSS, back: -46, high: 44, bare: true, stilts: null, light: null,
+    wall: () => NONE, most: () => NONE, least: () => NONE, lid: () => NONE, sand: ground, ground,
+    world: (x, z) => [X + rx * x - dx * z, Z + rz * x - dz * z], ...own,
+  };
 }
 
 function* measure(h: Haven, front: Front, raised: number): Generator<void, Site> {
@@ -144,7 +165,7 @@ function* measure(h: Haven, front: Front, raised: number): Generator<void, Site>
   const lid = (x: number, y: number, rim: number): number => { const z = wall(x, y) + 0.3; return z + Math.max(0, Math.min(rim * 0.5, Math.max(1, round(x, y, 2.2, 3, 1) + 2.4 - z))); };
   return {
     lid,
-    haven: h, x: X, y: top, z: Z, face: a, far, deck: -raised, left: run(-1), right: run(1), wall,
+    haven: h, x: X, y: top, z: Z, face: a, far, deck: -raised, left: run(-1), right: run(1), back: -14, high: 34, bare: false, stilts: null, light: null, wall,
     most: (x, y, ax, ay) => round(x, y, ax, ay, 1), least: (x, y, ax, ay) => round(x, y, ax, ay, -1),
     sand(x, z) {
       const u = clamp((x + ACROSS) / PLOT, 0, PC - 1.001), v = clamp((z - BACK) / PLOT, 0, PR - 1.001), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, o = j * PC + i;

@@ -4,6 +4,7 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, LOD, Matrix4, Mesh, Sphere, Vector3, Vector4, type IUniform, type Object3D, type PerspectiveCamera, type ShaderMaterial, type Texture, type WebGLRenderer } from "three";
 import type { Haven } from "../../world/havens";
 import { WIND } from "../../world/dunes";
+import { UNDER } from "../../world/stilts";
 import { createSkins, type Skins } from "../rocks/skins";
 import { createCast, duneShade } from "./cast";
 import { Kit, mix, POINTS, smooth } from "./kit";
@@ -42,6 +43,14 @@ export interface HavensModel {
 
 /** Seen from here on (m), and over what way it appears. Small things are left out farther away. */
 const SEEN = 6800, APPEARS = 900, SMALL = [70, 100, 180, 240] as const, SOFT = [300, 900, 1600, 2400] as const;
+/** A lighthouse is seen from much farther away, and from here on (m) no more of it than one can make out. */
+const TALL = 12500, COARSE = 4200;
+/** Over this way the ground becomes too coarse for a stack in the sea, and the haven brings its own rock (see `stack` in masonry.ts). */
+const ROCKY = [1650, 2150] as const;
+/** From afar it is drawn larger than it is, by so much at most: a tower of ninety metres is only a few pixels high at eight kilometres. It still only
+ * ever grows as one comes nearer. */
+const LARGER = 0.6, larger = (s: Site, far: number): number => s.light ? 1 + LARGER * smooth(2400, 9000, far) : 1;
+const seenFrom = (s: Site): number => s.light ? TALL : SEEN;
 /** People are there from here on (m), and the shadows a haven throws on itself. */
 const CROWDED = 900, SHADED = 2600;
 /** Time for building in one picture (ms). */
@@ -88,7 +97,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
 
   const slot = (): Slot => {
-    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 } };
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() } };
     const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
     add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
@@ -109,7 +118,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   };
   const slots = [slot(), slot()];
   for (const m of people.meshes) { m.renderOrder = BUILT + 0.1; group.add(m); }
-  let host: Slot | null = null, since = -1, landed = -1, met = -1;
+  let host: Slot | null = null, since = -1, landed = -1, met = -1, calm = 15;
   const faces = new Map<Haven, { face: number; far: number }>();
 
   /** Everything that has to be done for a haven, in small steps. */
@@ -128,6 +137,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     const c = Math.cos(site.face), q = Math.sin(site.face);
     (s.own.uTurn.value as Vector4).set(c, q, c * WIND.x + q * WIND.z, c * WIND.z - q * WIND.x);
     s.own.uCold.value = h.temper === "cold" ? 1 : 0;
+    (s.own.uSalt.value as Vector3).set(UNDER, site.stilts?.grown ?? 1, site.stilts ? 1 : 0);
   }
 
   let known: Haven | null = null, left: Haven | null = null;
@@ -176,7 +186,9 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       // From the wall to past the table, with the smoke that stands over it.
       const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + 95;
       if (frustum.intersectsSphere(ball)) continue;
-      s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
+      // (The beams of a lighthouse sweep far over whoever has it behind them.)
+      const beams = s.site.light?.light.lit && ((uniforms.uNight?.value as number) ?? 0) > 0.02;
+      s.solid.visible = s.holes.visible = s.inner.visible = false; if (!beams) s.outer.visible = s.again.visible = false;
       if (s === host) people.show(false);
     }
   }
@@ -198,23 +210,24 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       for (const s of slots) {
         s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
         s.far = s.site && s.built ? Math.hypot(s.site.x - x, s.site.z - z) : 1e9;
-        if (s.far < SEEN && (!nearest || s.far < nearest.far)) nearest = s;
+        if (s.site && s.far < seenFrom(s.site) && (!nearest || s.far < nearest.far)) nearest = s;
       }
       numbers.triangles = numbers.calls = 0;
       for (const s of slots) {
         const { site, kit, soft } = s;
-        if (!site || s.far > SEEN) continue;
+        if (!site || s.far > seenFrom(site)) continue;
         s.solid.visible = true;
         if (s.sent < kit.points) { s.solid.geometry.setDrawRange(0, 0); send(s, s.now ? POINTS : SENT); s.shown = s.now ? 1 : 0; if (s.sent < kit.points) continue; }
         // It comes out of the air slowly, however late it was ready.
         s.shown = Math.min(1, s.shown + dt / 2.5);
-        (s.own.uAt.value as Vector4).set(site.x - origin.x, site.y, site.z - origin.z, s.shown * smooth(SEEN, SEEN - APPEARS, s.far));
+        (s.own.uAt.value as Vector4).set(site.x - origin.x, site.y, site.z - origin.z, s.shown * smooth(seenFrom(site), seenFrom(site) - APPEARS, s.far));
+        if (site.light) { const by = larger(site, s.far), turn = s.own.uTurn.value as Vector4; turn.x = Math.cos(site.face) * by; turn.y = Math.sin(site.face) * by; }
         const cold = s.haven!.temper === "cold", warm = s.haven!.temper === "warm";
         (s.own.uLit.value as Vector4).set(cold ? mix(1.0, 0.76, night) : 1.0, cold ? 0.92 : 0.47, cold ? mix(0.80, 1.0, night) : 0.165, mix(warm ? 0.8 : 0.5, 2.7, night));
         // From afar neither small things nor light and shade on the ground: both have faded before they are left out.
-        s.own.uSmall.value = 1 - smooth(0.55 * SMALL[level], 0.97 * SMALL[level], s.far); s.own.uSoft.value = 1 - smooth(0.7 * SOFT[level], 0.99 * SOFT[level], s.far);
-        const corners = kit.big + (s.far < SMALL[level] ? kit.small : 0), from = s.far < SOFT[level] ? soft.inner : soft.loose;
-        s.solid.geometry.setDrawRange(0, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from); s.again.geometry.setDrawRange(soft.loose, soft.corners - soft.loose);
+        s.own.uSmall.value = s.far > ROCKY[0] ? smooth(ROCKY[0], ROCKY[1], s.far) : 1 - smooth(0.55 * SMALL[level], 0.97 * SMALL[level], s.far); s.own.uSoft.value = 1 - smooth(0.7 * SOFT[level], 0.99 * SOFT[level], s.far);
+        const coarse = kit.core > 0 && s.far > COARSE, first = s.far > ROCKY[0] ? 0 : kit.under, corners = coarse ? kit.core : kit.big + (s.far < SMALL[level] ? kit.small : 0) - first, from = s.far < SOFT[level] ? soft.inner : soft.loose;
+        s.solid.geometry.setDrawRange(first, corners); s.holes.geometry.setDrawRange(0, kit.holeCorners); s.innerShape.setDrawRange(0, soft.inner); soft.geometry.setDrawRange(from, soft.corners - from); s.again.geometry.setDrawRange(soft.loose, soft.corners - soft.loose);
         s.holes.visible = kit.holeCorners > 0; s.inner.visible = soft.inner > 0; s.outer.visible = soft.corners > from; s.again.visible = soft.corners > soft.loose;
         numbers.triangles += (corners + (s.holes.visible ? kit.holeCorners : 0) + (s.inner.visible ? soft.inner : 0) + soft.corners - from) / 3;
         numbers.calls += 1 + (s.holes.visible ? 1 : 0) + (s.inner.visible ? 1 : 0) + (s.outer.visible ? 1 : 0);
@@ -228,7 +241,9 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         // It stands on the table when it is over it and low.
         const on = Math.hypot(x - s.haven!.table.x, z - s.haven!.table.z) < 33 && (y === undefined || y < site.y + site.deck + 4.5);
         // The birds go up when it touches down, or comes close by low, and later they come back.
-        if (flown.value >= 0) { flown.value += dt; if (flown.value > ALOFT) flown.value = -1; }
+        // (Gulls go up for nothing at all, every minute or so.)
+        if (flown.value >= 0) { flown.value += dt; if (flown.value > ALOFT) { flown.value = -1; calm = 0; } }
+        else if (site.light && (calm += dt) > 22) flown.value = 0;
         else if ((on && landed < 0) || (s.far < 75 && (y ?? 0) < site.y + 45 && since > 0.5 && landed < 0)) flown.value = 0;
         landed = on ? Math.max(0, landed) + dt : -1;
         // Whoever has run to the table stays there until it is far away again.
@@ -245,8 +260,8 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         if (cast.of !== site || clock - s.cast > (s.far < 400 ? 1 : 4) || light.distanceToSquared(L) > 1e-3) {
           s.cast = clock; light.copy(L);
           caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value;
-          cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange.count, site, L, origin);
-          cast.uniforms.uDune.value = duneShade(site.x, site.z, L);
+          cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.meshes[0].visible ? people.bodies : [], s.solid.geometry.drawRange, site, L, origin);
+          cast.uniforms.uDune.value = site.light ? -1e4 : duneShade(site.x, site.z, L); // (there are no dunes by the sea, and its own rock is in the picture of the shadows)
         } else cast.follow(site, origin);
       } else if (!nearest || nearest.site !== cast.of || (L && L.y <= 0.02)) cast.follow(null, origin);
       else cast.follow(nearest.site, origin); // too far for new ones, but the scene's zero point moves on
@@ -263,7 +278,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       for (const s of slots) if (s.built && s.sent === 0) {
         s.now = true;
         // The shadows once, so that their shaders are ready before they are needed.
-        if (options.renderer) { caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value; cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.bodies, 3, s.site!, light.set(0.5, 0.6, 0.62), origin); cast.follow(null, origin); light.set(0, 0, 0); }
+        if (options.renderer) { caster.uniforms.uAt.value = s.own.uAt.value; caster.uniforms.uTurn.value = s.own.uTurn.value; cast.draw(options.renderer, s.solid.geometry, s.rocks!, people.bodies, { start: 0, count: 3 }, s.site!, light.set(0.5, 0.6, 0.62), origin); cast.follow(null, origin); light.set(0, 0, 0); }
       }
       // Everything is drawn once behind the loading screen, as good as nothing of it, so that the graphics
       // card has made room for both havens. The next update decides what is really seen.

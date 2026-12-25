@@ -64,11 +64,15 @@ describe("the lands", () => {
     expect(white).toBeGreaterThan(300); expect(sand).toBeGreaterThan(60);
   });
   it("nothing that belongs to the dunes stands in them", () => {
-    for (const land of LANDS) { const x = inside[land][0], z = inside[land][1] + (land === "coast" ? 12000 : 0); if (land !== "salt") expect(islandsNear(x, z, 9000), land).toEqual([]); expect(columnsNear(x, z, 9000), land).toEqual([]); expect(placeIn(Math.floor(x / 2450), Math.floor(z / 2450)), land).toBeNull(); }
+    for (const land of LANDS) { const x = inside[land][0], z = inside[land][1] + (land === "coast" ? 12000 : 0); if (land !== "salt" && land !== "canyon") expect(islandsNear(x, z, 9000), land).toEqual([]); expect(columnsNear(x, z, 9000), land).toEqual([]); expect(placeIn(Math.floor(x / 2450), Math.floor(z / 2450)), land).toBeNull(); }
   });
   it("a few rocks stand in the salt, far apart, and no sand lies against them", () => {
     const all = islandsNear(-80000, 0, 26000); expect(all.length).toBeGreaterThan(6); expect(all.length).toBeLessThan(40);
     for (const is of all) { expect(is.kind).not.toBe("wreck"); for (const k of is.rocks) { expect(k.foot).toBeLessThanOrEqual(SALT); for (let a = 0; a < 7; a++) expect(heapAt(k, Math.cos(a) * k.r * 1.3, Math.sin(a) * k.r * 1.3)).toBe(0); } }
+  });
+  it("mesas stand on the plateau of the canyon, far apart, and never near a gorge", () => {
+    const all = islandsNear(0, -80000, 14000); expect(all.length).toBeGreaterThan(4); expect(all.length).toBeLessThan(24);
+    for (const is of all) { expect(is.kind).not.toBe("wreck"); for (const k of is.rocks) for (let a = 0; a < 6; a++) expect(height(k.x + Math.cos(a) * k.r, k.z + Math.sin(a) * k.r), `${is.x} ${is.z}`).toBeGreaterThan(195); for (const o of all) if (o !== is) expect(Math.hypot(o.x - is.x, o.z - is.z)).toBeGreaterThan(1200); }
   });
   it("costs the dunes nothing", () => {
     const time = (x0: number): number => { let q = 0; const t = performance.now(); for (let k = 0; k < 60000; k++) q += height(x0 + k * 0.17, k * 0.11); expect(q).not.toBe(1); return (performance.now() - t) / 60000 * 1e6; };

@@ -87,6 +87,10 @@ export const WATER = -0.14;
 
 /** The great volcano: its middle, how far it reaches, how high it is, and the width of its crater (m). */
 export const VOLCANO = { x: 80500, z: 3000, reach: 9500, high: 780, rim: 420 } as const;
+/** Where the observatory stands on its rim (see observatory.ts), and which way it looks, as an aircraft's heading: out over the land, to where the sun goes down. */
+export const LOOKOUT = { x: 80110, z: 3000, turn: -1.47 } as const;
+/** Whoever built it has levelled the ground there: a ledge to land on, below the rim on its outer side, and the place it stands on itself; and where the house slid the ground has sunk. Middles, how high, how far they are level, and over how many metres they run out (m). */
+export const LEVELLED = [{ x: 80056, z: 2997.2, y: 754.4, r: 22.5, soft: 13 }, { x: 80107.3, z: 2996.7, y: 761.6, r: 16, soft: 11 }, { x: 80124.1, z: 2988.7, y: 760.3, r: 3, soft: 3.6 }] as const;
 /** The nearest crack: how far off its middle is (m), and how much it glows, 0 (cold, or none) to 1. The graphics card asks the same (render/black.glsl.ts). */
 export interface Crack { far: number; hot: number }
 const crack: Crack = { far: 1e3, hot: 0 };
@@ -116,21 +120,28 @@ export function ventIn(i: number, j: number): Vent | null {
 const CONES = 3000;
 function black(x: number, z: number): number {
   let h = 60 + 22 * noise(x / 3100, z / 3100, 421);
-  // Flows that came to rest upon each other, each with a front as high as a house.
-  h += 13 * smooth(-0.10, 0.06, noise(x / 900, z / 720, 423)) + 7 * smooth(-0.05, 0.06, noise(x / 330, z / 400, 424)) + 2.2 * noise(x / 46, z / 46, 425);
-  const i = Math.floor(x / CONES), j = Math.floor(z / CONES), n = hash2(i, j, 426);
-  if ((n & 15) < 9) {
-    const reach = 260 + (n >>> 4 & 255) * 1.1, free = CONES / 2 - reach - 60;
-    const r = Math.hypot(x - (i + 0.5) * CONES - ((n >>> 12 & 1023) / 511.5 - 1) * free, z - (j + 0.5) * CONES - ((n >>> 22 & 1023) / 511.5 - 1) * free);
-    if (r < reach) h = cone(h, r, reach, 0.56 * reach, 0.21 * reach);
+  // Flows that came to rest upon each other, each with a ragged front as high as a house; where they lie the ground is thrown up into hummocks and ridges.
+  // Round a cone they have run, not over it.
+  const i = Math.floor(x / CONES), j = Math.floor(z / CONES), n = hash2(i, j, 426), reach = (n & 15) < 9 ? 260 + (n >>> 4 & 255) * 1.1 : 0, free = CONES / 2 - reach - 60;
+  const off = reach ? Math.hypot(x - (i + 0.5) * CONES - ((n >>> 12 & 1023) / 511.5 - 1) * free, z - (j + 0.5) * CONES - ((n >>> 22 & 1023) / 511.5 - 1) * free) : 1e4;
+  const vx = x - VOLCANO.x, vz = z - VOLCANO.z, r = Math.hypot(vx, vz), dry = Math.max(reach ? smooth(reach * 1.06, reach * 0.94, off) : 0, smooth(2600, 1500, r));
+  const one = noise(x / 900, z / 720, 423), two = noise(x / 330, z / 400, 424), late = noise(x / 560, z / 660, 467), bumps = noise(x / 46, z / 46, 425), summit = smooth(2600, 1500, r);
+  let flat = 0;
+  if (summit < 1) {
+    const frayed = noise(x / 165, z / 150, 465), big = smooth(0, 0.024, one + 0.030 * frayed - dry), low = smooth(0, 0.030, late + 0.040 * frayed - dry), ridge = 1 - Math.min(1, 2.6 * Math.abs(noise(x / 150, z / 126, 466)));
+    flat = 13 * big + 7 * low + (1.2 + 1.4 * Math.max(big, low)) * bumps + 3.4 * Math.max(big, low) * ridge * ridge;
   }
-  const vx = x - VOLCANO.x, vz = z - VOLCANO.z, r = Math.hypot(vx, vz);
+  // (Up on the great volcano they are old and worn round.)
+  if (summit > 0) { const worn = 13 * smooth(-0.10, 0.06, one) + 7 * smooth(-0.05, 0.06, two) + 2.2 * bumps; flat = summit < 1 ? flat + (worn - flat) * summit : worn; }
+  h += flat;
+  if (off < reach) h = cone(h, off, reach, 0.56 * reach, 0.21 * reach);
   if (r < VOLCANO.reach) {
     const out = 1 - r / VOLCANO.reach, rise = VOLCANO.high * out * out * (0.35 + 0.65 * out);
     // Gullies run down its sides, and the crater is broken open on one of them.
     const gully = 1 - 0.09 * smooth(0.2, 0.7, out) * (1 - out) * 4 * (0.5 + 0.5 * noise(vx / (r + 1) * 9, vz / (r + 1) * 9 + r / 2600, 427));
     const edge = VOLCANO.rim * (1 + 0.16 * noise(vx / 300, vz / 300, 428));
     h += rise * gully - 210 * (1 - smooth(edge * 0.35, edge, r));
+    if (r < VOLCANO.rim * 1.3) for (const l of LEVELLED) { const d = Math.hypot(x - l.x, z - l.z); if (d < l.r + l.soft) h += (l.y - h) * (1 - smooth(l.r, l.r + l.soft, d)); }
   }
   // A vent has thrown up a low ring round its hole.
   const v = ventIn(Math.floor(x / VENTS), Math.floor(z / VENTS));
@@ -146,28 +157,43 @@ function cone(h: number, r: number, reach: number, top: number, hole: number): n
   return h + (side < 10 ? side * side / 20 : side - 5); // (flaring out at its foot)
 }
 
-/** Floor of the canyon, and how thick its walls are from the floor up to the rim (m). */
-export const FLOOR = 22, WALL = 58;
-/** The two kinds of gorge, wide ones and narrow ones: how far apart they lie, the noise they follow, half the width of their floor and how much that changes (m), and how much higher than the first the floor of the second lies. */
-export const GORGES = [{ size: 6800, seed: 432, x: 0, z: 0, half: 92, more: 38, up: 0 }, { size: 2900, seed: 436, x: 900, z: -400, half: 36, more: 12, up: 14 }] as const;
+/** Floor of the canyon (m). */
+export const FLOOR = 22;
+/** The two kinds of gorge, wide ones and narrow ones: how far apart they lie, the noise they follow, half the width of their floor and how much that changes (m), how much higher than the first the floor of the second lies, how thick their walls are
+ * from the foot up to the rim, how far bays and buttresses reach into them and out of them, and how high the rubble lies at their foot (m). */
+export const GORGES = [{ size: 6800, seed: 432, x: 0, z: 0, half: 92, more: 38, up: 0, wall: 88, rough: 19, rubble: 11 }, { size: 2900, seed: 436, x: 900, z: -400, half: 36, more: 12, up: 14, wall: 48, rough: 7, rubble: 5 }] as const;
 /** How far a place lies from the middle of the nearest gorge of one kind, in half widths and walls: 0 to 1 on the floor, 1 to 2 up the wall, more on the plateau. */
 function gorge(x: number, z: number, k: 0 | 1): number {
   const { off, wide } = cutAt(x, z, k);
-  return off < wide ? off / wide : 1 + (off - wide) / WALL;
+  return off < wide ? off / wide : 1 + (off - wide) / GORGES[k].wall;
 }
 /** A gorge as it is cut: how far off its middle a place lies and half the width of its floor there (m); how many real metres one of these is; the way across it, away from the middle; and on which side of that one is, 1 or -1. */
 export interface Cut { off: number; wide: number; real: number; ax: number; az: number; side: number }
 const cut: Cut = { off: 0, wide: 0, real: 1, ax: 0, az: 0, side: 1 };
 /** The answer is overwritten by the next question. */
 export function cutAt(x0: number, z0: number, k: 0 | 1): Cut {
-  const { size, seed, half, more } = GORGES[k], x = x0 + GORGES[k].x, z = z0 + GORGES[k].z;
+  const { size, seed, half, more, rough } = GORGES[k], x = x0 + GORGES[k].x, z = z0 + GORGES[k].z;
   const n = sloped(x / size, z / size, seed), g = Math.sqrt(du * du + dv * dv), s = n < 0 ? -1 : 1;
   cut.off = Math.abs(n) * size / (g + 0.25); cut.real = (g + 0.25) / Math.max(g, 0.05); cut.ax = s * du / Math.max(g, 1e-6); cut.az = s * dv / Math.max(g, 1e-6); cut.side = s;
-  cut.wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1);
+  cut.wide = half + more * noise(x / (size * 0.31), z / (size * 0.31), seed + 1) + rough * (noise(x / 210, z / 210, 447 + k) + 0.35 * noise(x / 118, z / 118, 449 + k));
   return cut;
 }
-/** How high a wall is at a share of its thickness: steep, with ledges where harder rock lies. */
-export const ledges = (u: number): number => u <= 0 ? 0 : u >= 1 ? 1 : u + 0.075 * Math.sin(u * 6 * Math.PI) * (1 - u * u);
+/** Halfway up every wall softer rock has worn back to a slope of rubble between two sheer cliffs: where it begins and ends on the way through the wall, and how high that is, all as shares.
+ * In the canyon counted from the foot up, at the coast from the edge down. */
+export type Shelf = readonly [number, number, number, number];
+export const SHELF: Shelf = [0.19, 0.72, 0.41, 0.52], UNDERCLIFF: Shelf = [0.36, 0.70, 0.60, 0.72];
+/** How high a wall is (or how far down) at a share of its thickness. */
+export function ledges(u: number, [a, b, low, high]: Shelf): number {
+  if (u <= 0 || u >= 1) return u <= 0 ? 0 : 1;
+  return u < a ? u / a * low : u < b ? low + (u - a) / (b - a) * (high - low) : high + (u - b) / (1 - b) * (1 - high);
+}
+/** The way back: how far through a wall it has reached a share of its height. */
+export function backAt(h: number, [a, b, low, high]: Shelf): number {
+  if (h <= 0 || h >= 1) return h <= 0 ? 0 : 1;
+  return h < low ? h / low * a : h < high ? a + (h - low) / (high - low) * (b - a) : b + (h - high) / (1 - high) * (1 - b);
+}
+/** How high the foot of a wall lies: rubble leans against it. */
+export const footAt = (x: number, z: number, k: 0 | 1): number => (k ? FLOOR + 18 : FLOOR + 4) + GORGES[k].rubble * (0.6 + noise(x / 140, z / 140, 440));
 /** Up to this share of the floor's half width the river's bed reaches; and from this value of its noise on there is water in it. */
 export const BED = 0.40, RIVER = -0.10;
 /** Whether the river runs at a place of the canyon, or the water that comes to it from a fall: what lies lower than the river's banks there is wet. */
@@ -176,19 +202,28 @@ export const riverAt = (x: number, z: number): boolean => { const { off, wide } 
 export const riverRuns = (x: number, z: number): boolean => noise(x / 5200, z / 5200, 439) > RIVER;
 /** How high the plateau lies. */
 export const rimAt = (x: number, z: number): number => 236 + 13 * noise(x / 2700, z / 2700, 431) + 4 * noise(x / 640, z / 640, 434);
-/** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts.) */
-export function canyon(x: number, z: number): number {
+/** What the plateau is like away from the gorges: benches of bare rock one upon the other, each some metres high, and long swells under them (m). */
+function benches(x: number, z: number): number {
+  // (Their fronts bend no more sharply than a net can follow whose points lie thirty metres apart: or they would move while one comes nearer.)
+  const t = 3.6 * noise(x / 1900, z / 1900, 455) + 1.3 * noise(x / 780, z / 780, 456) + 0.05 * noise(x / 190, z / 190, 462), f = Math.floor(t);
+  return 11 * (f + smooth(0.90, 0.94, t - f)) + 5 * noise(x / 700, z / 700, 457) + 0.9 * noise(x / 60, z / 60, 458);
+}
+/** How much of the height that `canyon` has just told belongs to the benches of the plateau (m). */
+export let lift = 0;
+/** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts. `rough`: how much of its benches the plateau has there.) */
+export function canyon(x: number, z: number, rough = 1): number {
   const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
   // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
-  const a = FLOOR + 5 * smooth(BED, 1.15, main) ** 1.5, b = FLOOR + 14 + 4 * Math.min(1, side) ** 4;
-  return Math.min(a + (top - a) * ledges(main - 1), b + (top - b) * ledges(side - 1));
+  const p = smooth(BED, 1, main), q = Math.min(1, side), a = FLOOR + 1.5 * p + (footAt(x, z, 0) - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (footAt(x, z, 1) - FLOOR - 14) * q ** 4;
+  lift = rough > 0 ? benches(x, z) * smooth(2, 5, Math.min(main, side)) * rough : 0;
+  return Math.min(a + (top - a) * ledges(main - 1, SHELF), b + (top - b) * ledges(side - 1, SHELF)) + lift;
 }
 
 /** The sea. */
 export const SEA = 0;
 /** So far inside the land the cliffs stand, on the whole, and how thick their walls are (m). */
 const CLIFF = 4800;
-export const FALL = 44;
+export const FALL = 56;
 /** How far out from the edge of the cliff a place lies (m), less than 0 on the land. `depth` as in `landAt`. */
 export const seaward = (x: number, z: number, depth: number): number => depth - CLIFF + 700 * noise(x / 2600, z / 2600, 441) + 210 * noise(x / 640, z / 640, 442) + 34 * noise(x / 130, z / 130, 443);
 /** How high the land ends (m). */
@@ -210,13 +245,14 @@ export function stackFar(s: Stack, x: number, z: number): number {
 }
 function coast(x: number, z: number): number {
   const out = seaward(x, z, depthOf("coast", x, z)), top = browAt(x, z);
-  if (out <= 0) return top;
+  // (The turf bends down towards the edge, and behind it the land rolls.)
+  if (out <= 0) return top + 5 * smooth(0, -45, out) + (30 * noise(x / 900, z / 900, 459) + 13 * noise(x / 270, z / 270, 460) + 1.5 * noise(x / 52, z / 52, 461)) * smooth(-40, -420, out);
   // Below lies what has fallen down, here and there a beach.
   const heap = 11 * (0.35 + noise(x / 260, z / 260, 446)) * (1 - smooth(FALL, FALL + 85, out));
-  let h = Math.max(SEA, top * (1 - ledges(out / FALL)), heap);
+  let h = Math.max(SEA, top * (1 - ledges(out / FALL, UNDERCLIFF)), heap);
   if (out > 1500) {
     const s = stackIn(Math.floor(x / STACKS), Math.floor(z / STACKS));
-    if (s) { const far = stackFar(s, x, z); if (far < FALL + 30) h = Math.max(h, far <= 0 ? s.top + 3 * noise(x / 70, z / 70, 488) * smooth(0, -30, far) : s.top * (1 - ledges(far / FALL)), 5 * (1 - smooth(FALL - 4, FALL + 30, far)) - 1); }
+    if (s) { const far = stackFar(s, x, z); if (far < FALL + 30) h = Math.max(h, far <= 0 ? s.top + 3 * noise(x / 70, z / 70, 488) * smooth(0, -30, far) : s.top * (1 - ledges(far / FALL, UNDERCLIFF)), 5 * (1 - smooth(FALL - 4, FALL + 30, far)) - 1); }
   }
   return h;
 }
@@ -225,7 +261,7 @@ function coast(x: number, z: number): number {
 export const meet = (land: Land, share: number, own: number, x: number, z: number): number =>
   land === "salt" ? Math.max(SALT, own + (SALT - SUNK - own) * share) : own + (height(land, x, z) - own) * share;
 /** The ground of a land, whatever its share. */
-export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? withFalls(canyon(x, z), x, z) : coast(x, z);
+export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? withFalls(x, z) : coast(x, z);
 
 /** Where a free flight in a land begins, and which way it looks. */
 export const BEGINNINGS: Readonly<Record<Land, { x: number; z: number; heading: number; up: number }>> = {
