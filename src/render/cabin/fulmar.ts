@@ -2,11 +2,10 @@
 // rolled up under it, and for levers two looms in their rowlocks. What one reads the sea has given: the valves of a scallop
 // tell speed and height, a bow of whalebone is drawn up as the wings tire, a painted drum shows the weather to come, and
 // above it all a carved bird turns its bill to the haven.
-import type { Cells } from "../craft/cells";
+import { SHEET_SIZE, type Cells } from "../craft/cells";
 import { aim, back, copy, frame, lift, place, type Frame } from "../craft/frame";
 import { RAMS } from "../craft/fulmar/wings";
 import { CAST, type Solid } from "../craft/solid";
-import { SHEET_SIZE } from "../craft/cells";
 import { draw, FACE, kmh, metres, OWN, SHELL, SHOWN, weather } from "./fulmar-faces";
 import { hanging, swing, type CabinPlan, type Put, type Readings } from "./kit";
 import { rope, sheet, timber } from "./lammer-tools";

@@ -3,7 +3,7 @@
 import { createBody, type Lines } from "../body";
 import { buildCage, buildDeck, buildPilot, hingeOf, panes, sinking, type Hoops } from "../canopy";
 import type { Cells } from "../cells";
-import { aim, frame, place } from "../frame";
+import { aim, frame } from "../frame";
 import { BEAK, BLADE, BODY, HEAD } from "../joints";
 import { bar, tubeThrough } from "../parts";
 import { plates, strakes, underWings } from "../plating";
@@ -111,5 +111,4 @@ function gear(s: Solid, cells: Cells): void {
   for (const x of [-0.1, 0.1]) { bar(s, [x, y(0.86) + 0.13, 0.8], [x, y(0.86) + 0.13, 0.92], 0.034, 0.01); for (const z of [0.76, 0.96]) bar(s, [x, y(0.86) + 0.13, z > 0.86 ? 0.92 : 0.8], [x, y(0.86) - 0.02, z], 0.034, 0.01, [1, 0, 0]); }
   s.cell = cells.horn;
   for (const way of [1, -1]) { aim(g, way * 0.13, y(1.3) - 0.01, 1.16, way * 0.105, y(1.5) - 0.01, 1.44, 0, 1, 0); s.place(g).turned([{ x: 0, r: 0.03 }, { x: 0.02, r: 0.056 }, { x: 0.24, r: 0.056 }, { x: 0.27, r: 0.03 }], 9); }
-  s.place(place(g, 0, 0, 0));
 }
