@@ -7,7 +7,7 @@
 import { TURN_GLSL } from "./sure.glsl";
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { CLOSE_WAVES, GRIT_BED, GRIT_SIZE, PEBBLE_BED, PEBBLE_SIZE, WAVE_SIZE } from "./close";
-import { LAVA, LAVA_SHAPE, RUBBLE_SHAPE } from "./lava.glsl";
+import { LAVA, LAVA_SHAPE, PIECES, RUBBLE_SHAPE, TOES, WAVES as SWELLS } from "./lava.glsl";
 import { drawInto, fill } from "./passes";
 
 const SIZE = 512, FINE_SIZE = 1024;
@@ -216,7 +216,7 @@ export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
     paint() {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
       const wave = { value: waves.texture };
-      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })], [waves, fill(COMMON + LAVA_SHAPE(FINE_SIZE), {})], [l, fill(COMMON + LAVA(FINE_SIZE, FINE_SIZE, 150, 0.75), { uShape: wave })], [waves, fill(COMMON + RUBBLE_SHAPE(FINE_SIZE), {})], [u, fill(COMMON + LAVA(FINE_SIZE, SIZE, 8, 11), { uShape: wave })]] as const;
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })], [waves, fill(COMMON + LAVA_SHAPE(FINE_SIZE), { uMany: { value: TOES }, uWaves: { value: SWELLS } })], [l, fill(COMMON + LAVA(FINE_SIZE, 150, 0.75), { uShape: wave })], [waves, fill(COMMON + RUBBLE_SHAPE(SIZE), { uMany: { value: PIECES }, uWaves: { value: SWELLS } })], [u, fill(COMMON + LAVA(SIZE, 8, 11), { uShape: wave })]] as const;
       for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
       waves.dispose();
     },

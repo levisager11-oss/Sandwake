@@ -106,7 +106,7 @@ void main() {
   }
 #endif
   // Smooth ones are grey like lead, for their skin is glass; rough ones swallow the light. Old ones have weathered, and lichen, grey and pale green, has got hold of what stands up.
-  vec3 ground = mix(mix(vec3(0.092, 0.088, 0.082), vec3(0.118, 0.108, 0.095), clamp(mid_.z * 2.0 - 0.5, 0.0, 1.0)), mix(vec3(0.091, 0.093, 0.098), vec3(0.040, 0.036, 0.034), rubble), young);
+  vec3 ground = mix(mix(vec3(0.092, 0.088, 0.082), vec3(0.118, 0.108, 0.095), clamp(mid_.z * 2.0 - 0.5, 0.0, 1.0)), mix(vec3(0.091, 0.093, 0.098), vec3(0.037, 0.035, 0.035), rubble), young);
   float lichen = smoothstep(0.50, 0.64, small.w * 0.5 + mid_.x * 0.5 + 0.10 * (high - 0.5) + 0.10 * (grit.z - 0.5)) * (0.75 - 0.60 * young) * (1.0 - cinder);
   ground = mix(ground, vec3(0.215, 0.218, 0.178), lichen);
   if (cinder > 0.0) {
@@ -129,7 +129,7 @@ void main() {
   float fill_ = (mid_.y - 0.5) * 1.5 + (small.y - 0.5) * 0.7 + (broad.z - 0.5) * 1.3 + (0.92 - s.sky) * 1.6 + 0.17 - 0.34 * young - 0.08 * rubble, ash = smoothstep(-0.08, 0.10, fill_ - (high - 0.32)) * (1.0 - smoothstep(0.10, 0.30, steep)) * (1.0 - cinder);
   ground *= clamp(1.0 + tone, 0.35, 2.2) * (1.0 - (0.35 + 0.37 * young) * deep * (1.0 - cinder));
   ground = mix(ground, mix(vec3(0.157, 0.153, 0.146), vec3(0.137, 0.137, 0.137), young) * (1.0 + 0.3 * (grit.w - 0.5) * close_ + 0.5 * (small.z - 0.5)), ash * 0.92); g *= 1.0 - 0.85 * ash * (1.0 - bits);
-  ground = mix(ground, mix(vec3(0.041, 0.039, 0.039), vec3(0.072, 0.068, 0.064), piece.w * (1.0 - 0.6 * young)) * (0.7 + 0.6 * grit.w), 0.9 * bits);
+  ground = mix(ground, mix(vec3(0.039, 0.038, 0.039), vec3(0.069, 0.067, 0.065), piece.w * (1.0 - 0.6 * young)) * (0.7 + 0.6 * grit.w), 0.9 * bits);
   // Blocks that have fallen from the fronts, and on the old flows tufts and low bushes. (Close by stand real ones, see scatter/.)
   float under = 0.0, painted = smoothstep(60.0, 150.0, dist), on_ = step(0.002, painted);
   { vec3 block = painted * grown(at, 7.5, on_ * (0.10 + 0.75 * smoothstep(-0.10, 0.0, told.x) * (1.0 - young)) * (1.0 - cinder), 1.5, foot, 473u), bush = painted * grown(at + 3.0, 5.5, on_ * (1.0 - young) * (1.0 - cinder) * clamp(2.2 * mid_.y - 0.92, 0.0, 0.6), 0.95, foot, 471u);
