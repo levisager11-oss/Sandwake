@@ -181,7 +181,7 @@ export function createPennants(uniforms: Record<string, IUniform>): Pennants {
         if (n >= many) { c.there = false; continue; }
         const f = all[n], far = Math.hypot(f.x - origin.x - eye.value.x, f.y - eye.value.y, f.z - origin.z - eye.value.z);
         // (As a stroke it has to be long enough to be a stroke. It only ever shrinks as it comes nearer.)
-        const large = Math.max(1, (far / 230) ** 0.8), air = Math.hypot(f.vx - wx, f.vy, f.vz - wz);
+        const large = Math.max(1, (far / 150) ** 0.72), air = Math.hypot(f.vx - wx, f.vy, f.vz - wz);
         c.blow += (clamp(0.16 + air / 34, 0, 1.15) - c.blow) * (c.there ? 1 - Math.exp(-4 * step) : 1);
         c.run += step * Math.min(46, 5 + 1.05 * air) / Math.sqrt(large);
         if (c.run > 1e4) c.run -= 200 * Math.PI * 7;
