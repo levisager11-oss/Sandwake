@@ -77,11 +77,11 @@ const arm = (v: Pose, k: number, x: number, y: number, z: number, ex: number, ey
 
 /** Changes the pose of somebody who stands or walks (`v`) into one who does this. */
 export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bones): void {
-  const t = g.t, look = (): void => { v[FACE] = clamp(near(w.yaw), -1.3, 1.3) + 0.4 * (1 - 1) + 0.12 * noise(t * 0.25, 4 + g.dice * 9, 601); v[FACE + 1] = clamp(w.pitch, -1, 1) * 0.85 + 0.04 * noise(t * 0.4, 6, 602); };
+  const t = g.t, look = (): void => { v[FACE] = clamp(near(w.yaw), -1.3, 1.3) + 0.12 * noise(t * 0.25, 4 + g.dice * 9, 601); v[FACE + 1] = clamp(w.pitch, -1, 1) * 0.85 + 0.04 * noise(t * 0.4, 6, 602); };
   if (deed === "mend") {
     // It stoops or reaches up to what it mends, holds it with the left hand and works on it with the right one.
     const x = w.given ? clamp(w.x, -0.5, 0.5) : 0.03, y = w.given ? clamp(w.y, 0.30, 2.05) : 1.18, z = w.given ? -clamp(-w.z, 0.28, 0.62) : -0.40, low = clamp((1.10 - y) / 0.8, 0, 1), high = ease(1.35, 1.95, y);
-    v[HIPS + 1] -= 0.33 * low * low + 0.03 * low; v[HIPS + 2] += 0.13 * low; v[HIPS_TURN + 1] -= 0.42 * low; v[BREAST + 1] -= 0.10 + 0.62 * low - 0.16 * high; v[BREAST] += 0.10 * Math.sin(t * 0.7) * 0.4;
+    v[HIPS + 1] -= 0.33 * low * low + 0.03 * low; v[HIPS + 2] += 0.13 * low; v[HIPS_TURN + 1] -= 0.42 * low; v[BREAST + 1] -= 0.10 + 0.62 * low - 0.16 * high; v[BREAST] += 0.04 * Math.sin(t * 0.7);
     settle(v);
     v[FACE] = Math.atan2(x, -z) * 0.8; v[FACE + 1] = Math.atan2(y - (1.62 - 0.5 * low), 0.5) * 0.75;
     // A stitch: in, round, and the thread drawn out to the side, never quite in the same time.

@@ -120,10 +120,13 @@ vec3 leaned(vec3 N, vec2 lean, vec2 uv) {
 }
 void main() {
   int part = vPart.x; vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist;
-  float sun = vLit.x * reaches(vPos) * shaded(vPos);
-  if (part == ${M.GROUND}) {
+  bool sand = part == ${M.GROUND}, inside = !gl_FrontFacing; vec3 G = normalize(vNormal) * (inside ? -1.0 : 1.0);
+  // The sun, or the moon, past the desert and what flies over it, and past the pilot itself. (Asked in one place for all: Windows writes this out wherever it stands.)
+  float sun = vLit.x * reaches(vPos) * shaded(vPos), facing = sand ? 1.0 : smoothstep(-0.15, 0.12, dot(G, uLamp)), own = 1.0;
+  if (sand || (sun * facing > 0.002 && dist < 90.0)) own = past(sand ? vAt + vec3(0.0, 0.015, 0.0) : vAt + G * 0.018, uLamp, uSunWide, sand ? 1.0 : 0.86, sand ? -0.05 : 0.035);
+  if (sand) {
     vec3 at = vAt + vec3(0.0, 0.015, 0.0);
-    float gone = 1.0 - past(at, uLamp, uSunWide, 1.0, -0.05), edge = smoothstep(1.0, 0.85, abs(vOn.x)) * smoothstep(1.0, 0.80, vOn.y) * smoothstep(0.0, 0.06, vOn.y);
+    float gone = 1.0 - own, edge = smoothstep(1.0, 0.85, abs(vOn.x)) * smoothstep(1.0, 0.80, vOn.y) * smoothstep(0.0, 0.06, vOn.y);
     vec3 light = uSunLight * max(uLamp.y, 0.0) * 0.85 * sun, sky = max(uSky0 + uSkyY, 0.0) * 0.40; float share = dot(light, vec3(1.0)) / max(dot(light + sky, vec3(1.0)), 1e-6);
     // Close round the boots, and under somebody who sits or lies, hardly any sky is seen either.
     float near = 0.0;
@@ -136,7 +139,7 @@ void main() {
     oColour = vec4(airLight(-V) * (1.0 - left(vPos, dist)) * dark, dark); return;
   }
   if (part == ${M.FLAME}) { oColour = vec4(vec3(1.0, 0.36, 0.20) * vLit.z * 26.0, 1.0); return; }
-  bool inside = !gl_FrontFacing; vec3 G = normalize(vNormal) * (inside ? -1.0 : 1.0), N = G;
+  vec3 N = G;
   vec4 dye = DYES[part]; int square = int(dye.w); vec3 colour = dye.rgb;
   // (No dye stays what it was out here: a part of it has gone, and dust has gone into the wool.)
   if (part == ${M.SCARF}) colour = mix(vDye, vec3(dot(vDye, vec3(0.3, 0.59, 0.11))) + 0.02, 0.20) * 0.68;
@@ -169,14 +172,13 @@ void main() {
   }
   // Dust of the desert: in every hollow, on what faces up, and more and more towards the ground.
   if (part != ${M.GLASS}) {
-    float low = smoothstep(0.55, 0.02, vLook.w), lies = clamp(dust * (0.55 + 1.3 * (0.62 - tone)) + 0.22 * low * low + 0.22 * smoothstep(0.3, 0.95, G.y) * (0.4 + tone) + 0.16 * (1.0 - open), 0.0, 1.0);
+    // (A boot shakes it off with every step: it has some all over.)
+    float boot = part == ${M.BOOT} ? 0.25 : 1.0, low = smoothstep(0.55, 0.02, vLook.w), lies = clamp(dust * (0.55 + 1.3 * (0.62 - tone)) + boot * 0.22 * low * low + boot * 0.22 * smoothstep(0.3, 0.95, G.y) * (0.4 + tone) + 0.16 * (1.0 - open), 0.0, 1.0);
     lies *= 1.0 - 0.65 * wear; colour = mix(colour, DUST * (0.72 + 0.5 * tone), 0.80 * lies * lies * (3.0 - 2.0 * lies)); dull = mix(dull, 0.97, lies); shine *= 1.0 - lies; metal *= 1.0 - lies;
   }
 
   // --- Light ---
-  float nl = dot(N, uLamp), own = 1.0;
-  if (sun > 0.002 && dot(G, uLamp) > -0.15 && dist < 90.0) own = past(vAt + G * 0.018, uLamp, uSunWide, 0.86, 0.035);
-  sun *= own * smoothstep(-0.15, 0.12, dot(G, uLamp));
+  float nl = dot(N, uLamp); sun *= own * facing;
   vec3 light = uSunLight * sun, H = normalize(uLamp + V), R = reflect(-V, N); float nv = clamp(dot(N, V), 0.03, 1.0), a = max(dull * dull, 0.03), nh = max(dot(N, H), 0.0), q = nh * nh * (a * a - 1.0) + 1.0;
   float glint = a * a / (3.14159 * q * q) * 0.25 / mix(max(nl, 0.05) * nv, 1.0, 0.35 + 0.5 * a), rim = pow(1.0 - nv, 5.0);
   open *= mix(0.68, 1.0, smoothstep(-0.15, 0.9, vLook.w)); // (a body stands in its own light from below)
@@ -194,11 +196,13 @@ void main() {
     float f = 0.055 + 0.945 * pow(1.0 - nv, 5.0); vec3 mirror = R.y > -0.02 ? airLight(normalize(vec3(R.x, max(R.y, 0.0) + 0.01, R.z))) : uBounce * 1.1 * (0.7 + 0.3 * smoothstep(-0.6, 0.0, R.y));
     all = colour * (light * max(nl, 0.0) + sky) + mirror * f * 1.25 * vLit.y + uSunLight * sun * smoothstep(0.9990, 0.9997, dot(R, uLamp)) * 60.0 * f;
   }
-  // A burning flare: red light, on whoever holds it and on whoever stands near.
-  for (int i = 0; i < 4; i++) if (uFlares[i].w > 0.0) {
-    vec3 l = uFlares[i].xyz - vPos; float d2 = dot(l, l); l *= inversesqrt(d2);
+  // A burning flare: red light, on whoever holds it and on whoever stands near. The nearest one throws shadows.
+  vec4 nearest = vec4(0.0); float most = 0.0;
+  for (int i = 0; i < 4; i++) { vec3 l = uFlares[i].xyz - vPos; float much = uFlares[i].w / (0.12 + dot(l, l)); if (much > most) { most = much; nearest = uFlares[i]; } }
+  if (most > 0.0005) {
+    vec3 l = nearest.xyz - vPos; float d2 = dot(l, l); l *= inversesqrt(max(d2, 1e-4));
     float n = dot(N, l), s = d2 < 9.0 && n > 0.0 ? past(vAt + G * 0.02, l, 0.05, 0.8, 0.04) : 1.0;
-    all += (colour * (max(n, 0.0) * s * 0.9 + 0.10 * open) + (F * 1.6 * pow(max(dot(N, normalize(l + V)), 0.0), 2.0 / (a + 0.02)) * s)) * vec3(1.0, 0.150, 0.070) * uFlares[i].w / (0.12 + d2);
+    all += (colour * (max(n, 0.0) * s * 0.9 + 0.10 * open) + (F * 1.6 * pow(max(dot(N, normalize(l + V)), 0.0), 2.0 / (a + 0.02)) * s)) * vec3(1.0, 0.150, 0.070) * most;
   }
   oColour = vec4(through(all, vPos, V, dist), 1.0);
 }

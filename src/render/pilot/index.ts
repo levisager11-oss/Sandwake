@@ -10,7 +10,7 @@ import { makeBody, type Body } from "./body";
 import { bendBack, bendLimbs, FACE, hold, HIPS, HIPS_TURN, BREAST, LEGS, ARMS, LIMB, FOOT_TURN, KNEE_POINTS, newBones, newPose, NUMBERS, POINTS, type Bones, type Pose } from "./bones";
 import { FORMS, GROUND } from "./cut";
 import { act, WHOLE, type Deed, type Task } from "./deeds";
-import { AT_JOINTS, AT_LIMBS, AT_SKIRT, AT_TAIL, BELLY, CHEST, clamp, COLS, EACH, FINGERS, FLARE, FOOT, FORE, HAND, HEAD, JOINTS, KNEE, LIMBS, NECK, ROWS, SHIN, TAIL_COLS, TAIL_ROWS, THIGH, TOES, UPPER, WIDTH } from "./form";
+import { AT_JOINTS, AT_LIMBS, AT_SKIRT, AT_TAIL, BELLY, CHEST, COLS, EACH, FINGERS, FLARE, FOOT, FORE, HAND, HEAD, JOINTS, KNEE, LIMBS, NECK, ROWS, SHIN, TAIL_COLS, THIGH, TOES, UPPER, WIDTH } from "./form";
 import { go, near, newGait, type Gait, type Ground } from "./gait";
 import { FRAGMENT, VERTEX } from "./pilot.glsl";
 import { paintSheet } from "./sheet";
@@ -139,9 +139,9 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
   const group = new Group(), all = Array.from({ length: MOST }, (_, n) => one(n)), data = new Float32Array(WIDTH * MOST * 4), told = new DataTexture(data, WIDTH, MOST, RGBAFormat, FloatType);
   told.minFilter = told.magFilter = NearestFilter; told.generateMipmaps = false; told.needsUpdate = true;
   const flares = Array.from({ length: 4 }, () => new Vector4()), sheet: IUniform = { value: null }, own: Record<string, IUniform> = { uTold: { value: told }, uSheet: sheet, uTime: { value: 0 }, uSunWide: { value: 0.006 }, uFlares: { value: flares } };
-  const uniforms = { ...sand, ...own }, dressed = new ShaderMaterial({ name: "pilots", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: 2 });
-  // (The same shader once more, laid over the sand.)
-  const laid = new ShaderMaterial({ name: "pilots", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: 2, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+  // (The same shader for the pilots and for their shade on the sand. Both are laid on in the same way, or it would be built twice.)
+  const uniforms = { ...sand, ...own }, look = (depthWrite: boolean): ShaderMaterial => new ShaderMaterial({ name: "pilots", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: 2, depthWrite, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+  const dressed = look(true), laid = look(false);
   const meshes: Mesh<InstancedBufferGeometry, ShaderMaterial>[] = [], rows: InstancedBufferAttribute[] = [], numbers = { triangles: [0, 0, 0] as readonly number[], points: 0, calls: 0, work: 0 };
   const add = (g: InstancedBufferGeometry, m: ShaderMaterial, order: number): void => {
     const a = new InstancedBufferAttribute(new Float32Array(MOST), 1); a.setUsage(DynamicDrawUsage); g.setAttribute("aRow", a); g.instanceCount = 0; rows.push(a);
@@ -152,9 +152,10 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
       const g = new InstancedBufferGeometry(); g.index = body.geometry.index; for (const name of Object.keys(body.geometry.attributes)) g.setAttribute(name, body.geometry.attributes[name]);
       g.setDrawRange(body.forms[f].from, body.forms[f].count); add(g, dressed, 0.2);
     }
-    add(shade(), laid, 0.16);
     numbers.triangles = body.triangles; numbers.points = body.points;
   }
+  // Their shade is there from the start, and with it the shader: so it is built behind the loading screen with all others.
+  add(shade(), laid, 0.16);
   const colour = new Color(), breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
   async function build(): Promise<void> {
     const steps = makeBody(), paint = paintSheet(); let from = performance.now();
@@ -165,7 +166,7 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
   const model: Pilots = {
     ready: build(), group, numbers, only: null,
     show(list, origin, light, camera, ground, t, dt) {
-      if (!meshes.length || !sheet.value) return;
+      if (meshes.length < 4 || !sheet.value) return;
       const began = performance.now(), counts = [0, 0, 0, 0], e = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements[5] / 1.66, flat = 1 - light.dir.y * light.dir.y;
       own.uTime.value = t % 3600; own.uSunWide.value = Math.max(0.004, (sand.uSunSoft?.value ?? 0.006) * flat);
       for (let n = 0; n < MOST; n++) {
@@ -181,7 +182,7 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
         if (ahead < -2.5 || aside > Math.max(0, ahead) * room + 3.2 + (light.dir.y < 0.4 ? 9 : 3) || far > GONE) continue;
         // (The change waits for a clear step either way.)
         o.form = far > SPECK * (o.form === 2 ? 0.94 : 1.06) ? 2 : far > PLAIN * (o.form >= 1 ? 0.94 : 1.06) ? 1 : 0; o.form = model.only ?? o.form;
-        rows[o.form].setX(counts[o.form]++, n); if (far < SPECK * 1.5) rows[3].setX(counts[3]++, n);
+        rows[1 + o.form].setX(counts[1 + o.form]++, n); if (far < SPECK * 1.5) rows[0].setX(counts[0]++, n);
       }
       told.needsUpdate = true; numbers.calls = 0;
       meshes.forEach((m, k) => { m.geometry.instanceCount = counts[k]; m.visible = counts[k] > 0; if (counts[k]) { rows[k].needsUpdate = true; numbers.calls++; } });
@@ -206,4 +207,3 @@ function shade(): InstancedBufferGeometry {
   return g;
 }
 export { one as newOne }; export type { One };
-void clamp; void TAIL_ROWS;

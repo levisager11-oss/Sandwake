@@ -24,7 +24,7 @@ for (let side = 0, at = [0, 0, 0]; side < 2; side++) for (let c = 0; c < COLS; c
 }
 for (let i = 0; i < SKIRTS - ROWS; i++) beside[i] = Math.hypot(cutAt[i * 3] - cutAt[(i + ROWS) * 3], cutAt[i * 3 + 1] - cutAt[(i + ROWS) * 3 + 1], cutAt[i * 3 + 2] - cutAt[(i + ROWS) * 3 + 2]);
 /** Where the scarf comes out from under its own folds: behind the left shoulder. */
-const ROOT = [[-0.105, 1.450, 0.121], [-0.034, 1.457, 0.153]] as const;
+const ROOT = [[-0.105, 1.447, 0.136], [-0.034, 1.454, 0.168]] as const;
 
 export interface Swing { at: Float64Array; was: Float64Array; there: boolean; t: number; last: number }
 export const newSwing = (): Swing => ({ at: new Float64Array(ALL * 3), was: new Float64Array(ALL * 3), there: false, t: 0, last: 1 / 60 });
@@ -62,7 +62,7 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): 
   for (let i = 0; i < SOLIDS; i++) {
     const e = (i & 1) * EACH;
     if (i < 2) limb(i, b, THIGH + e, SHIN + e, 0.118, 0.098, 0, 0, 0); else if (i < 4) limb(i, b, SHIN + e, FOOT + e, 0.094, 0.076, 0, 0, 0); else if (i === 4) limb(i, b, THIGH, THIGH + EACH, 0.128, 0.128, 0, 0, 0.0);
-    else if (i === 5) limb(i, b, PELVIS, CHEST, 0.150, 0.150, 0, 0, 0); else if (i === 6) limb(i, b, CHEST, HEAD, 0.176, 0.148, 0, 0, 0.004); else limb(i, b, UPPER + e, FORE + e, 0.085, 0.075, 0, 0, 0);
+    else if (i === 5) limb(i, b, PELVIS, CHEST, 0.150, 0.150, 0, 0, 0); else if (i === 6) limb(i, b, CHEST, HEAD, 0.190, 0.152, 0, 0, 0.004); else limb(i, b, UPPER + e, FORE + e, 0.085, 0.075, 0, 0, 0);
     const o = i * 8, x = solid[o], z = solid[o + 2], dx = solid[o + 3], dz = solid[o + 5]; solid[o] = X(x, z); solid[o + 1] += w.y; solid[o + 2] = Z(x, z); solid[o + 3] = dx * cy - dz * sy; solid[o + 5] = dx * sy + dz * cy;
   }
   const ratio = fresh ? 0 : h / s.last; s.last = h || s.last;

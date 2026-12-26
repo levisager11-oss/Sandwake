@@ -88,7 +88,7 @@ const knee = new Float64Array(9);
 function fold(sx: number, sy: number, sz: number, wx: number, wy: number, wz: number, a: number, c: number, ex: number, ey: number, ez: number): void {
   let x = wx - sx, y = wy - sy, z = wz - sz; const far = Math.sqrt(x * x + y * y + z * z) || 1e-6, d = clamp(far, Math.abs(a - c) + 0.02, (a + c) * 0.9985); x /= far; y /= far; z /= far;
   const t = ex * x + ey * y + ez * z; ex -= t * x; ey -= t * y; ez -= t * z;
-  let l = Math.sqrt(ex * ex + ey * ey + ez * ez); if (l < 1e-4) { ex = -z * 0 + y; ey = -x; ez = 0; l = Math.hypot(ex, ey) || 1; } ex /= l; ey /= l; ez /= l;
+  let l = Math.sqrt(ex * ex + ey * ey + ez * ez); if (l < 1e-4) { ex = y; ey = -x; ez = 0; l = Math.hypot(ex, ey) || 1; } ex /= l; ey /= l; ez /= l;
   const along = (a * a + d * d - c * c) / (2 * d), off = Math.sqrt(Math.max(0, a * a - along * along));
   const kx = x * along + ex * off, ky = y * along + ey * off, kz = z * along + ez * off;
   knee[0] = kx / a; knee[1] = ky / a; knee[2] = kz / a; knee[3] = (x * d - kx) / c; knee[4] = (y * d - ky) / c; knee[5] = (z * d - kz) / c;

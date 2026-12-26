@@ -2,7 +2,7 @@
 //   hour, quality     as in foot.ts        x, z   where they stand
 //   (nothing else)    one of them walks round; keys: 1 to 8 what it does, W to walk, Shift to run, the mouse (held down) goes round it
 //   bench             draws nothing by itself: `shot({ ... })` from outside takes one picture after the other (see Shot)
-import { AdditiveBlending, CircleGeometry, GLSL3, Mesh, ShaderMaterial, Vector3, Vector4 } from "three";
+import { AdditiveBlending, RingGeometry, GLSL3, Mesh, ShaderMaterial, Vector3, Vector4 } from "three";
 import { bringCraft, createCraft, type Craft } from "../src/render/craft";
 import type { Deed, Pilots, PilotPose, Shown } from "../src/render/pilot";
 import { PLACE_GLSL } from "../src/render/scatter/lit.glsl";
@@ -19,7 +19,7 @@ stage.scene.add(tracks.group);
 export const COLOURS = [0xe8dcc0, 0x23263a, 0xc2472a, 0x3f8f9c] as const;
 
 // Only for this page: red light on the sand round a flare, so that nobody stands in the dark with a light in the hand. (The flares themselves are made elsewhere.)
-const glow = { value: new Vector4() }, pool = new Mesh(new CircleGeometry(24, 40), new ShaderMaterial({
+const glow = { value: new Vector4() }, pool = new Mesh(new RingGeometry(0.01, 24, 40, 24), new ShaderMaterial({
   glslVersion: GLSL3, uniforms: { ...sand, uGlow: glow }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2,
   vertexShader: PLACE_GLSL + "uniform vec4 uGlow; out vec3 vPos; void main() { vec2 q = uGlow.xz + position.xy * dot(position.xy, position.xy) / 576.0; vPos = vec3(q.x, sandAt(q), q.y); gl_Position = onGround(vPos); }",
   fragmentShader: "uniform vec4 uGlow; in vec3 vPos; out vec4 o; void main() { vec3 l = uGlow.xyz - vPos; float d2 = dot(l, l), r = length(l.xz); o = vec4(vec3(0.60, 0.50, 0.39) * vec3(1.0, 0.115, 0.045) * uGlow.w * l.y / sqrt(d2) / (0.3 + d2) * smoothstep(24.0, 14.0, r), 1.0); }",

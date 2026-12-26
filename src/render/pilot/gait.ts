@@ -21,10 +21,12 @@ export interface Gait {
   /** Which way the body faces, and which way it goes (a unit), from one picture to the next. */
   yaw: number; goX: number; goZ: number; lastX: number; lastZ: number;
   going: number; run: number; breath: number; blown: number; rise: number; pace: number;
+  /** Standing, it turns round to where it looks. */
+  turns: boolean;
   feet: [Foot, Foot];
 }
 const foot = (): Foot => ({ x: 0, y: 0, z: 0, yaw: 0, tilt: 0, up: false, step: 2, toX: 0, toZ: 0, toYaw: 0 });
-export const newGait = (dice: number): Gait => ({ t: dice * 97, dice, fresh: true, yaw: 0, goX: 0, goZ: -1, lastX: 0, lastZ: 0, going: 0, run: 0, breath: 0, blown: 0, rise: 0, pace: 0, feet: [foot(), foot()] });
+export const newGait = (dice: number): Gait => ({ t: dice * 97, dice, fresh: true, yaw: 0, goX: 0, goZ: -1, lastX: 0, lastZ: 0, going: 0, run: 0, breath: 0, blown: 0, rise: 0, pace: 0, turns: false, feet: [foot(), foot()] });
 
 export const near = (a: number): number => a - 2 * PI * Math.round(a / (2 * PI));
 /** Its middle lies so far before the ankle (m). */
@@ -59,7 +61,9 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
 
   // Which way it faces. Whoever walks aside or back turns the hips half that way; whoever stands turns the head first.
   const way = near(Math.atan2(g.goX, -g.goZ) - w.yaw), back = Math.abs(way) > 1.75, off = back ? near(way + PI) : way;
-  const want = going > 0.35 ? w.yaw + off * 0.6 * going : Math.abs(near(w.yaw - g.yaw)) > 0.75 ? w.yaw : g.yaw + near(w.yaw - g.yaw) * 0.0;
+  // (Then the feet follow, if it is far.)
+  const aside = Math.abs(near(w.yaw - g.yaw)); g.turns = going < 0.35 && aside > (g.turns ? 0.08 : 0.75);
+  const want = going > 0.35 ? w.yaw + off * 0.6 * going : g.turns ? w.yaw : g.yaw;
   g.yaw += near(want - g.yaw) * (1 - Math.exp(-(going > 0.35 ? 9 : 3.2) * dt));
   const cy = Math.cos(g.yaw), sy = Math.sin(g.yaw), goA = g.goX * sy - g.goZ * cy, goR = g.goX * cy + g.goZ * sy;
 
@@ -81,7 +85,7 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
   v[BREAST] = -(0.13 + 0.10 * run) * c * swing - 0.04 * shift + clamp(near(w.yaw - g.yaw), -0.9, 0.9) * 0.30; v[BREAST + 1] = -lean - 0.02 + 0.012 * breath * deep - 0.10 * g.breath * (1 - going); v[BREAST + 2] = -0.02 * s * swing + 0.070 * shift + side + goR * going * 0.03;
   // Now and then whoever stands about looks round.
   const about = idle * (1 - ease(0.05, 0.5, Math.abs(near(w.yaw - g.yaw)))) * ease(0.12, 0.45, noise(g.t * 0.13, 3.7 + g.dice * 23, 593)) * clamp(3 * noise(g.t * 0.21, 9.1 + g.dice * 13, 594), -1, 1);
-  v[FACE] = clamp(near(w.yaw - g.yaw), -1.15, 1.15) + 0.75 * about - 0.3 * (v[BREAST] - 0) * swing; v[FACE + 1] = clamp(w.pitch, -0.9, 0.9) * 0.85 - 0.02 - 0.05 * Math.abs(about) - 0.5 * Math.abs(windA) * ease(0, 0.3, blow) + 0.018 * s * s * swing; v[FACE + 2] = 0.3 * v[BREAST + 2] + 0.05 * about;
+  v[FACE] = clamp(near(w.yaw - g.yaw), -1.15, 1.15) + 0.75 * about - 0.3 * v[BREAST] * swing; v[FACE + 1] = clamp(w.pitch, -0.9, 0.9) * 0.85 - 0.02 - 0.05 * Math.abs(about) - 0.5 * Math.abs(windA) * ease(0, 0.3, blow) + 0.018 * s * s * swing; v[FACE + 2] = 0.3 * v[BREAST + 2] + 0.05 * about;
 
   // --- Feet ---
   const stay = goA < -0.3 ? 0.44 : mix(0.50, 0.36, run);

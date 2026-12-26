@@ -1,6 +1,6 @@
 // Hands and legs: gauntlets with wide cuffs, breeches, wraps round the calves, and boots that have walked far.
 import { noise } from "../../world/noise";
-import { ALONG, ANKLE, ARM, BALL, bell, clamp, CUFF, ease, FINGER, FINGERS, FOOT, FORE, FOREARM, HAND, HIP, KNEE, mix, PALM, SHIN, SHOULDERS, table, THIGH, THUMB, TIPS, TOES } from "./form";
+import { ALONG, ARM, BALL, bell, clamp, CUFF, ease, FINGER, FINGERS, FOOT, FORE, FOREARM, HAND, HIP, KNEE, mix, PALM, SHIN, SHOULDERS, table, THIGH, THUMB, TIPS, TOES } from "./form";
 import { BOOT, GLOVE, LEATHER, SOLE, WOOL, WRAP, type Cut, type Point } from "./cut";
 
 const PI = Math.PI, TAU = 2 * PI, WRIST = ARM + FOREARM, [dx, dy] = ALONG;
@@ -66,7 +66,7 @@ export function layLegs(cut: Cut): void {
       const a = u * TAU, inside = v === 0 && !cut.form, y = inside ? 0.235 : mix(0.262, 0.085, cut.form ? v : (v * 6 - 1) / 5), t = ease(0.27, 0.09, y), front = Math.max(0, Math.cos(a)), crease = 0.0030 * noise(a * 1.1 + 2, y * 62, 582) * bell((y - 0.135) / 0.07);
       const r = (inside ? 0.050 : mix(0.0585, 0.0440, ease(0.27, 0.15, y))) + crease + (y > 0.245 ? 0.002 : 0);
       p.x = X + Math.sin(a) * r * mix(1, 0.86, t); p.y = y + 0.006 * Math.cos(a) * (1 - t); p.z = mix(0.013, 0.006, t) - Math.cos(a) * (r * mix(1, 1.18, t) + 0.018 * front * t);
-      p.a = SHIN; p.b = FOOT; p.w = ease(0.165, 0.095, y); p.u = a * 0.05; p.v = y; p.shade = inside ? 0.3 : clamp(0.95 + 40 * crease, 0.5, 1); p.wear = v > 0 && v < 0.2 ? 0.9 : 0.25 * front; p.dust = mix(0.26, 0.16, ease(0.05, 0.26, y));
+      p.a = SHIN; p.b = FOOT; p.w = ease(0.165, 0.095, y); p.u = a * 0.05; p.v = y; p.shade = inside ? 0.3 : clamp(0.95 + 40 * crease, 0.5, 1); p.wear = v > 0 && v < 0.2 ? 0.9 : 0.25 * front; p.dust = mix(0.46, 0.22, ease(0.08, 0.26, y));
     }, { closed: true });
     if (cut.form === 0) for (let k = 0; k < 4; k++) cut.net([[3, 1]], LEATHER, (u, v, p) => {
       const a = mix(-0.55, 0.55, u), y = 0.228 - k * 0.030 + (v - 0.5) * 0.008 + 0.006 * (k % 2 ? 1 : -1) * (u - 0.5), r = mix(0.0585, 0.0440, ease(0.27, 0.15, y)), t = ease(0.27, 0.09, y);
@@ -79,7 +79,7 @@ export function layLegs(cut: Cut): void {
       const s = mix(LAST[0][0], LAST[n][0], cut.form ? v : 0.5 - 0.5 * Math.cos(v * PI * 0.94 + 0.1)), [w, high] = foot(s), a = u * TAU, c = Math.cos(a), q = Math.sin(a), cap = 0.0022 * ease(0.128, 0.134, s), crease = 0.0028 * noise(s * 95, 4 + side, 583) * bell((s - 0.105) / 0.035) * Math.max(0, c);
       const flat = SOLE_UP + 0.004, mid = (high + flat) / 2, tall = (high - flat) / 2;
       p.x = X + side0(s) + q * (w + cap) * (c < 0 ? 1 : (1 - 0.18 * c * c)); p.y = Math.max(flat - 0.001, mid + Math.sign(c) * Math.abs(c) ** (c < 0 ? 0.45 : 0.9) * tall + (c > 0 ? cap + crease : 0)); p.z = z(s);
-      p.a = FOOT; p.b = TOES; p.w = ease(BALL - 0.030, BALL + 0.022, s + 0.008); p.u = q * w; p.v = s + 0.3; p.shade = clamp(0.95 + 50 * crease, 0.5, 1) * (c < -0.5 ? 0.6 : 1); p.wear = 0.75 * ease(0.150, 0.198, s) + 0.5 * Math.max(0, crease * 300); p.dust = 0.24 + 0.45 * Math.max(0, -c) ** 1.5;
+      p.a = FOOT; p.b = TOES; p.w = ease(BALL - 0.030, BALL + 0.022, s + 0.008); p.u = q * w; p.v = s + 0.3; p.shade = clamp(0.95 + 50 * crease, 0.5, 1) * (c < -0.7 ? 0.75 : 1); p.wear = 0.75 * ease(0.150, 0.198, s) + 0.5 * Math.max(0, crease * 300); p.dust = 0.46 + 0.20 * Math.max(0, -c) - 0.14 * ease(0.15, 0.19, s);
     }, { closed: true });
     // Its sole stands out a little all round; under the heel it is thicker.
     if (cut.form < 2) cut.net([[16, 3], [6, 2]], SOLE, (u, v, p) => {
@@ -92,4 +92,3 @@ export function layLegs(cut: Cut): void {
 }
 /** The top of the sole over the ground, and how a foot curves inwards. */
 const SOLE_UP = 0.022, side0 = (s: number): number => 0.004 * ease(-0.02, 0.10, s) - 0.012 * ease(0.10, 0.20, s);
-void ANKLE; void THIGH;
