@@ -24,6 +24,8 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   day: Tries | null;
   /** The last free flight: at which of the starting hours, whether with a storm, and in which land (none: the dunes). */
   free: { hour: number; storm: boolean; land: Land | null };
+  /** With friends: a free flight and not a journey. */
+  roams: boolean;
   /** What one has done that is worth remembering, and the sail each aircraft wears (none: the cloth it was built with). */
   feats: Kept; sails: Partial<Record<Craft, SailId>>;
   /** For testing: a raider on every leg. */
@@ -35,7 +37,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, music: true, trails: false, learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -50,6 +52,7 @@ export function load(text: string | null = read()): Settings {
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0)); s.deeds.sea = Math.floor(num(o.deeds?.sea, 0, 1e6, 0));
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
     if (typeof o.day?.id === "string" && o.day.id.length === 10) s.day = { id: o.day.id, used: Math.floor(num(o.day.used, 0, 99, 0)), best: num(o.day.best, 0, 1e7, 0) };
+    s.roams = o.roams === true;
     if (STARTS.includes(o.free?.hour as 16.6)) s.free = { hour: o.free!.hour, storm: o.free!.storm === true, land: LANDS.includes(o.free!.land as Land) ? o.free!.land as Land : null };
     if (Array.isArray(o.feats?.done)) s.feats.done = FEATS.filter((id) => o.feats!.done.includes(id));
     s.feats.havens = Math.floor(num(o.feats?.havens, 0, 1e6, 0));

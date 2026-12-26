@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, again, burning, fresh, meet, setOff, stormOf, type Facts, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
+import { advance, again, burning, fresh, meet, rove, setOff, stormOf, type Facts, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
 import { lead, PACE } from "../src/world/storm";
 
 const TO: Spot = [0, -9500], NEXT: Spot[] = [[-4000, -17000], [1000, -19000], [6000, -18000]], ways = (): Spot[] => NEXT;
@@ -108,4 +108,18 @@ describe("a journey together", () => {
   });
 
   it("nothing is changed in what it was given", () => { const g = game(["a", "b"]), was = g.s, text = JSON.stringify(was); g.say("a", { doing: "lost" }); advance(was, g.facts, g.t + 1, ways); expect(JSON.stringify(was)).toBe(text); expect(JSON.stringify(was).length).toBeLessThan(760); });
+});
+
+describe("roaming", () => {
+  const at = { x: 0, z: 0, heading: 0 }, said = (ahead0: number, more: Partial<Facts> = {}): Facts => ({ ...fresh(), leg: 1, doing: "flies", ahead: ahead0, ...more });
+  it("without a storm there is none; with one another rises behind the hindmost once it has passed all", () => {
+    let s = rove(meet(3, 9), ["a", "b"], at, false, 16.6, 10, 6); expect(s.stage).toBe("roams"); expect(s.hour).toBe(16.6); expect(s.dawn).toBe(16); for (let t = 10; t < 200; t++) s = advance(s, new Map([["a", said(900)], ["b", said(900)]]), t, () => []); expect(s.come).toBe(0);
+    // "a" is where it began, "b" 2 km behind (north is towards less z, and that is where the storm is heading).
+    s = rove(meet(3, 9), ["a", "b"], at, true, 16.6, 0); let t = 0, least = 9999; const front = (): number => stormOf(s, t).z; expect(front()).toBeCloseTo(2000, 0);
+    for (let was = front(); t < 400; was = front()) { t += 0.2; s = advance(s, new Map([["a", said(front())], ["b", said(front() - 2000)]]), t, () => []); if (front() > was + 100) break; least = front(); }
+    expect(t).toBeLessThan(200); expect(least).toBeGreaterThan(-3600); expect(least).toBeLessThan(-3480); expect(Math.abs(front() - 4000)).toBeLessThan(20);
+  });
+  it("whoever is still at the title is not in it, and whoever leaves is gone", () => {
+    let s = rove(meet(3, 9), ["a"], at, false, 9, 0); s = advance(s, new Map([["a", said(0)], ["b", fresh()]]), 1, () => []); expect(s.crew).toEqual(["a"]); s = advance(s, new Map([["a", said(0)], ["b", { ...fresh(), fixed: true }]]), 2, () => []); expect(s.crew).toEqual(["a", "b"]); s = advance(s, new Map([["b", said(0)]]), 3, () => []); expect(s.crew).toEqual(["b"]);
+  });
 });

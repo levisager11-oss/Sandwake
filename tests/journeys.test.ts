@@ -166,4 +166,18 @@ describe("whole journeys together", () => {
     const g = games(2), [a, b] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(7); AFOOT(g, 1); g.run(70, () => b.convoy.doing === "lost"); expect(b.convoy.doing).toBe("lost"); g.run(1); expect(a.crew.shared.lost).toEqual(["p1"]);
     g.run(420, () => a.crew.shared.stage === "haven"); expect(a.crew.shared.log).toEqual([{ what: "lost", who: "p1", leg: 1 }]);
   }, 120000);
+
+  it("roams: everybody where the first one said, the same storm, nobody is lost; one sits with a friend; whoever comes later is there when they want to be; another storm rises once this one has passed", () => {
+    const g = games(2, { delay: 90, jitter: 40, loss: 0.05 }), [a, b] = g.all; g.run(2); expect(b.convoy.rove({ x: 900, z: -4000, heading: 2 }, true, 9.4)).toBe(false); expect(a.convoy.rove({ x: 900, z: -4000, heading: 2 }, true, 9.4)).toBe(true);
+    g.run(12); for (const q of [a, b]) { expect(q.convoy.on).toBe(true); expect(q.convoy.doing).toBe("flies"); expect(q.course.run.free).toBe(true); expect(q.crew.shared.stage).toBe("roams"); expect(Math.hypot(q.f.x - 900, q.f.z + 4000)).toBeLessThan(900); }
+    const front = (q: Game): number => lead(q.course.run.storm, 900, -4000); expect(Math.abs(front(a) - front(b))).toBeLessThan(6); expect(a.crew.shared.come).toBeGreaterThan(100);
+    // A crash ends nothing: in the air again, and nobody is told of anybody lost.
+    b.f.crashed = true; g.run(0.5); b.f = createFlight(b.f.spec, { x: a.f.x + 40, y: a.f.y + 20, z: a.f.z, heading: a.f.heading, speed: 40 }); b.convoy.anew(); g.run(2); expect(b.convoy.doing).toBe("flies"); expect(b.course.run.end).toBe(null); expect(a.crew.shared.lost).toEqual([]);
+    // Somebody comes later: they are at the title until they press.
+    const c = g.add(); g.run(4); expect(c.convoy.on).toBe(false); expect(a.crew.shared.crew).toEqual(["p0", "p1"]); c.convoy.joins = true; g.run(3); expect(c.convoy.on).toBe(true); expect(a.crew.shared.crew).toEqual(["p0", "p1", "p2"]);
+    // On the second seat, though one's own aircraft is whole.
+    for (const i of [0, 1]) g.instead.set(i, () => ({ x: 0, y: 0, beat: 0, fold: 0 })); for (const q of [a, b]) { q.f = createFlight(q.f.spec, { x: 3000 + (q === b ? 6 : 0), z: -2500, y: height(3000 + (q === b ? 6 : 0), -2500) + q.f.spec.stand, heading: 0, speed: 0 }); q.f.onSand = true; q.f.rest = 1; } g.run(1.5);
+    expect(b.convoy.seat({ x: a.f.x + 5, z: a.f.z })).toBe("p0"); expect(b.convoy.seat({ x: a.f.x + 40, z: a.f.z })).toBe(null); b.convoy.ride("p0"); g.run(1); expect(b.convoy.doing).toBe("rides"); expect(a.convoy.passenger).toBe("p1"); expect(c.crew.people.get("p1")!.facts).toMatchObject({ doing: "rides", of: "p0" }); b.convoy.alight(); g.run(0.5); expect(b.convoy.doing).toBe("lands"); g.instead.clear();
+    a.crew.close(); g.run(4); for (const q of [b, c]) { expect(q.crew.keeper).toBe("p1"); expect(q.crew.shared.stage).toBe("roams"); expect(q.convoy.on).toBe(true); expect(q.crew.shared.tally).toEqual({}); }
+  }, 120000);
 });

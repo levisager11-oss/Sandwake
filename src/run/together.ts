@@ -53,8 +53,8 @@ export interface Shared {
   stage: "meets" | "flies" | "haven" | "over" | "roams";
   /** Everybody's seat, 0 to 3: it says which colour is theirs. */
   seats: Record<string, number>;
-  /** The dice of this journey, and the hour of the day at which the group's clock began. */
-  seed: number; hour: number;
+  /** The dice of this journey, and the hour of the day it was at `dawn` by the group's clock (s). */
+  seed: number; hour: number; dawn: number;
   leg: Leg | null;
   /** How far the storm has come on this leg (m), and its share of its pace just now. */
   come: number; pace: number;
@@ -70,6 +70,8 @@ export interface Shared {
   stood: number;
   /** How long it has raged over all who sit it out together (s); and until when it is calm after that (s, 0: it is not). */
   raged: number; calm: number;
+  /** Is there a storm at all? (Only when roaming there may be none.) */
+  storms: boolean;
   /** Points of each since they joined. */
   tally: Record<string, number>;
   log: Entry[];
@@ -81,11 +83,13 @@ export const LEADS = 750, BURNS = 90, CHOOSES = 30, STANDS = 30;
 export const LIFTS = 12;
 /** (With practice pilots seven rescues in ten succeed like this: eight with 700 m between the storm and the wreck, four with 450.) */
 export const SLOW = 0.18;
+/** When roaming: how far behind the storm rises (m), and how far it has to be past the foremost before another one does. */
+const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, storms: true, tally: {}, log: [] });
 /** The same group, another journey. */
-export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats });
+export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats, dawn: s.t });
 
 export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
 
@@ -95,13 +99,18 @@ function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spo
   Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0 } satisfies Partial<Shared>);
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
-export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
+export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, storms: true, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
+/** A free flight: nothing ends it and nothing is counted. It begins at `hour`; the storm, if there is to be one, comes from behind. */
+export function rove(was: Shared, who: string[], at: { x: number; z: number; heading: number }, storms: boolean, hour: number, t: number, waits = 0): Shared {
+  const s = { ...was, leg: null, storms, hour, dawn: t + waits, tally: {}, saved: [], log: [] };
+  leave(s, who, at, null, [Math.round(at.x + Math.sin(at.heading) * 1e4), Math.round(at.z - Math.cos(at.heading) * 1e4)], FAR, t, waits); s.stage = "roams"; return s;
+}
 
 /** The storm at a moment: from where it was when all this was said, on at its pace. */
 export function stormOf(s: Shared, t: number): Storm {
   const { x, z, heading, gap: behind, haste: quick, began } = s.leg!, storm: Storm = { x, z, heading }, far = s.come - behind;
   storm.x += Math.sin(heading) * far; storm.z -= Math.cos(heading) * far;
-  if (s.stage === "flies" && s.calm <= 0) move(storm, Math.max(0, t - Math.max(s.t, began)), quick * s.pace);
+  if ((s.stage === "flies" && s.calm <= 0) || s.stage === "roams" && s.storms) move(storm, Math.max(0, t - Math.max(s.t, began)), quick * s.pace);
   return storm;
 }
 
@@ -137,7 +146,17 @@ function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): Spot {
  */
 export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number) => Spot[]): Shared {
   const dt = Math.min(5, Math.max(0, t - was.t)), s: Shared = { ...was, t: Math.max(was.t, t) }, { leg } = s;
-  if (!leg || s.stage !== "flies" && s.stage !== "haven") return s;
+  if (!leg || s.stage !== "flies" && s.stage !== "haven" && s.stage !== "roams") return s;
+  if (s.stage === "roams") {
+    // Whoever comes along is there. The storm goes on its way; once it has left all of them behind another one rises.
+    // (One of them says so with `fixed`: whoever is still at the title has not set out.)
+    s.crew = [...s.crew.filter((who) => facts.has(who)), ...[...facts].filter(([who, f]) => f.fixed && !s.crew.includes(who)).map(([who]) => who)]; s.many = s.crew.length;
+    if (!s.storms) return s;
+    s.come += PACE * leg.haste * Math.min(dt, Math.max(0, t - leg.began));
+    const ahead = s.crew.map((who) => facts.get(who)!).filter((f) => f.leg === leg.n && f.doing !== "meets").map((f) => f.ahead);
+    if (ahead.length && Math.max(...ahead) < -PASSED) s.come -= FAR - Math.min(...ahead);
+    return s;
+  }
   // (Whoever has not heard of this leg yet is on it all the same.)
   const doing = (who: string): Doing => { const f = facts.get(who); return !f ? "meets" : f.leg === leg.n && f.doing !== "meets" ? f.doing : s.stage === "haven" ? "arrived" : "flies"; };
 

@@ -79,6 +79,12 @@ export function bird(g: CanvasRenderingContext2D, v: View, x: number, y: number,
   const s = sign("bird", v.d);
   g.save(); g.translate(x, y); g.rotate(heading); g.scale(size, size); g.drawImage(s, -s.width / 2, -s.width / 2); g.restore();
 }
+/** A friend: a wing in their colour with a dark rim, flying where they fly; larger once one has touched it. */
+export function friend(g: CanvasRenderingContext2D, v: View, x: number, z: number, heading: number, colour: string, strong: boolean): void {
+  const px = v.ox + x * v.k, py = v.oz + z * v.k, s = (strong ? 1.35 : 1) * v.d, k = Math.min(1, Math.max(0, Math.min(px, v.w - px, py, v.h - py) / (12 * v.d) + 1)); if (k <= 0) return;
+  g.save(); g.translate(px, py); g.rotate(heading); g.scale(s, s); g.beginPath(); g.moveTo(0, -9); g.lineTo(12, 6); g.lineTo(0, 1.5); g.lineTo(-12, 6); g.closePath();
+  g.lineJoin = "round"; g.lineWidth = 4.5; g.strokeStyle = "#f3e6cd"; g.stroke(); g.lineWidth = 2; g.strokeStyle = "#2b1c12"; g.stroke(); g.fillStyle = colour; g.fill(); g.restore();
+}
 /** Whether a name goes to the left of its sign: where the chart ends on the right, or where it would lie over more of the other signs. (All in pixels of the chart.) */
 export function turned(px: number, py: number, off: number, wide: number, end: number, d: number, signs: readonly (readonly [number, number])[]): boolean {
   if (px + off + wide > end - 8 * d) return true;
