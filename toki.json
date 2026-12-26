@@ -7,10 +7,19 @@
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "1.0.2",
-  "update_title": "A clean way back to the title",
+  "version": "1.1.0",
+  "update_title": "Four new lands",
   "notes": [
-    "When you end a flight, the marker for the next haven no longer stays on the title screen"
+    "Beyond the dunes lie four other lands, two or three havens away: keep flying one way and you get there, without loading",
+    "West: a salt lake that mirrors the sky, the storm and you",
+    "North: a canyon with gorges, a river, waterfalls, rock bridges and villages hanging on the walls",
+    "East: a black land with rivers of lava, volcanoes and vents that throw you upwards",
+    "South: a coast with real surf, sea cliffs that carry you, lighthouses and a village that shows only at low tide",
+    "Every land has its own wind, its own danger, its own way to score, its own havens and its own music",
+    "A fifth aircraft, the Fulmar: land at a haven out at sea to earn it",
+    "New things to find on foot, one of them behind a waterfall",
+    "Free flight can start in any land, and some days of the daily run begin there",
+    "New clouds over all lands"
   ],
   "score_order": "high",
   "score_format": "points",
