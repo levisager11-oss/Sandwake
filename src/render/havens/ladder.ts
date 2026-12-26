@@ -1,6 +1,7 @@
 // The way up to a haven for somebody on foot (where it is and how it runs stands in world/ladders.ts): a rope ladder over the rim of a table
 // of rock, two rails of iron with rungs, a steep stair of planks, or a basket at the end of a rope. Each looks as if those who live there
-// had made it from what they have. Beside its foot stands a pole with a rag and a lamp, so that one finds it from afar, also by night.
+// had made it from what they have. Beside its foot stands a pole with a rag and a lamp, and from its head hangs a long strip of cloth, so that one
+// finds it from afar, also by night.
 import { WIND } from "../../world/dunes";
 import { PIERS, SLAB } from "../../world/forge";
 import { footing, type Ladder, type Spot } from "../../world/ladders";
@@ -18,13 +19,27 @@ const HALF = 0.25, RUNGS = [0.36, 0.31] as const;
 
 export function* ladder(k: Kit, s: Site, l: Ladder): Generator<void> {
   const f = new Frame(0, s.deck, s.far, Math.PI / 2 - (l.way - s.face)), at: At = (u, y, r) => f.at(u, y, r), { temper, land } = s.haven, left = temper === "left";
-  k.torn = left ? 1 : 0;
   if (l.kind === "rope") yield* rope(k, s, l, at, left);
   else if (l.kind === "iron") yield* iron(k, s, l, at);
   else if (l.kind === "stair") yield* stair(k, s, l, f, at, left);
   else yield* basket(k, l, f, at);
-  const dye = land === "black" ? OCHRE : land === "canyon" ? LINEN : temper === "cold" ? land ? LINEN : NIGHT : land === "coast" ? INDIGO : MADDER;
+  // (What stands out against sand, salt, grass, black stone and red.)
+  const dye = land === "black" ? OCHRE : land === "canyon" ? LINEN : temper === "cold" && !land ? NIGHT : MADDER, side = -Math.sign(l.sign[0]) || 1, tall = s.haven.table.top - l.y, last = l.rests[l.rests.length - 1];
+  if (last) strip(k, at, last.at[0] + Math.sign(last.at[0]) * last.hu * 0.1, 0.9, last.at[2] + last.hr + 0.10, 10, dye);
+  else if (l.kind === "basket") strip(k, at, 0.85, 1.75, l.line[0][1] - 1.1, 12, dye); else strip(k, at, side * 1.25, 0.05, l.line[0][1] + 0.02, Math.min(13, tall * 0.45), dye);
   sign(k, s, at, l.sign, dye);
+}
+
+/** A long strip of cloth that hangs down from a stick: where its upper edge is, and how long it is. */
+function strip(k: Kit, at: At, u: number, y: number, r: number, long: number, dye: number): void {
+  const W = 0.62, ph = k.roll(); k.use(WOOD, 0); k.pole([at(u - W - 0.09, y + 0.02, r), at(u + W + 0.09, y - 0.01, r)], 0.03, 4);
+  for (const e of [-1, 1]) { k.use(WOOD, 0); k.rope([at(u + e * W, y, r), at(u + e * W * 0.7, y + 0.34, r - 0.5)], 0.012); }
+  k.use(CLOTH, dye);
+  k.sheet(4, 10, (a, v, p) => {
+    // (Narrower towards its end, and cut there like the tail of a swallow.)
+    const w = 1 - v, x = (a - 0.5) * 2 * W * (1 - 0.35 * w), down = w * long * (w > 0.9 ? 1 - 0.10 * Math.abs(a - 0.5) * 2 + 0.05 : 1), q = at(u + x + 0.05 * Math.sin(w * 7 + ph * 9), y - down, r + 0.06 * Math.sin(a * 6 + ph * 20) * (0.3 + w));
+    p.x = q[0]; p.y = q[1]; p.z = q[2]; p.a = a * W * 2; p.b = v * long; p.c = 0.95 * w * (0.35 + 0.65 * w); p.d = ph; p.open = 0.95;
+  });
 }
 
 /** A strip of cloth, tied at one end: it streams out with the wind. Its place, how long and how wide it is. */
@@ -40,15 +55,15 @@ function rag(k: Kit, s: Site, [x, y, z]: P3, long: number, wide: number, dye: nu
 }
 /** A pole that somebody has rammed into the ground, not quite upright: a rag at its top, and a lamp on a hook. */
 function sign(k: Kit, s: Site, at: At, [u, y, r]: Spot, dye: number): void {
-  const lean = (k.roll() - 0.5) * 0.36, tip = at(u + lean, y + 3.9, r + 0.12), arm = Math.sign(u) || 1;
-  k.use(WOOD, 0); k.pole([at(u, y - 0.5, r), at(u + lean * 0.4, y + 1.9, r + 0.05), tip], [0.062, 0.052, 0.036], 5);
+  const lean = (k.roll() - 0.5) * 0.36, tip = at(u + lean, y + 4.5, r + 0.12), arm = Math.sign(u) || 1;
+  k.use(WOOD, 0); k.pole([at(u, y - 0.5, r), at(u + lean * 0.4, y + 2.1, r + 0.05), tip], [0.066, 0.055, 0.036], 5);
   // (Its arm points to the ladder, and is stayed.)
   const from = at(u + lean * 0.62, y + 2.62, r + 0.07), hook = at(u + lean * 0.62 - arm * 0.52, y + 2.74, r + 0.07);
   k.use(IRON, 0); k.pole([from, hook], 0.017, 4); k.pole([at(u + lean * 0.55, y + 2.3, r + 0.06), at(u + lean * 0.62 - arm * 0.3, y + 2.68, r + 0.07)], 0.012, 3); k.pole([hook, [hook[0], hook[1] - 0.16, hook[2]]], 0.008, 3);
   lantern(k, hook[0], hook[1] - 0.36, hook[2], 1.0, 6, 1.25);
   // (On stilts, by the sea and in the black land the ground round the table is lit anyway, see soft.ts.)
   if (!s.bare || s.hanging) k.lamps[k.lamps.length - 1].ground = (x, z) => footing(s.haven, ...s.world(x, z)) - s.y;
-  rag(k, s, [tip[0], tip[1] - 0.16, tip[2]], 1.7, 0.52, dye); rag(k, s, [tip[0], tip[1] - 0.42, tip[2]], 1.05, 0.26, dye);
+  rag(k, s, [tip[0], tip[1] - 0.18, tip[2]], 2.1, 0.60, dye); rag(k, s, [tip[0], tip[1] - 0.48, tip[2]], 1.25, 0.28, dye);
   // Stones that keep it upright.
   for (let i = 0; i < 4; i++) { const a = i * 1.7 + k.roll(), q = 0.13 + 0.10 * k.roll(); stone(k, at(u + Math.cos(a) * (0.16 + q * 0.6), y - 0.03, r + Math.sin(a) * (0.16 + q * 0.6)), q); }
 }
@@ -72,7 +87,7 @@ function* rope(k: Kit, s: Site, l: Ladder, at: At, left: boolean): Generator<voi
     k.use(SACK, LINEN); k.pole([at(e * 0.25 - 0.07, 0.72, back - 0.10), at(e * 0.25 + 0.07, 0.725, back - 0.10)], 0.088, 6);
     k.use(WOOD, 0); const path: P3[] = [at(e * 0.25, 0.80, back - 0.05), at(e * 0.25, 0.23, edge), at(e * HALF, 0.02, r0 - 0.06)];
     for (let y = -0.4; y > low; y -= 1.1) path.push(on(e, y)); path.push(on(e, low + 0.02));
-    k.rope(path, 0.024);
+    k.rope(path, 0.029);
   }
   yield;
   for (let y = -0.32, i = 0; y > low + 0.12; y -= RUNGS[0], i++) {

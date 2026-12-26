@@ -249,15 +249,17 @@ function* lay(site: Downed): Generator<undefined, Place | null> {
   while (lookOn(site.x, site.z, ASIDE + 120)) yield;
   while (!bridgesAhead(site.x, site.z, ASIDE + 260, 0.3)) yield;
   let best: { x: number; z: number; bad: number } | null = null;
+  // (A friend stands beside theirs, and others fly there: it rather lies aslant than somewhere else.)
+  const friend = site.fell !== undefined, steep = friend ? 0.45 : 0.24, rough = friend ? 1.3 : 0.8;
   for (let k = 0; k < 40 && (best?.bad ?? 1) > 0.8; k++) {
     const a = k * 2.4, r = ASIDE * Math.sqrt(k / 39), x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r;
     yield;
     level(x, z, 7, flat);
-    if (flat.slope > 0.24 || flat.off > 0.8 || floorAt(x, z, sand(x, z)) === "sea") continue; // (the sea keeps what falls into it)
-    const bad = flat.slope * 3 + flat.off + r * 0.012;
+    if (flat.slope > steep || flat.off > rough || floorAt(x, z, sand(x, z)) === "sea") continue; // (the sea keeps what falls into it)
+    const bad = friend ? flat.slope + flat.off * 0.5 + r * 0.06 : flat.slope * 3 + flat.off + r * 0.012;
     if (best && bad > best.bad) continue;
     yield;
-    if (nearBridge(x, sand(x, z) + 2, z, nearest(x, sand(x, z) + 2, z, stone)).d < 14 || havensNear(x, z, site.fell === undefined ? TABLE : NEARLY).length || (site.fell !== undefined && nearStilts(x, sand(x, z) + 2, z, clear()).d < 14) || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
+    if (nearBridge(x, sand(x, z) + 2, z, nearest(x, sand(x, z) + 2, z, stone)).d < 14 || havensNear(x, z, friend ? NEARLY : TABLE).length || (friend && nearStilts(x, sand(x, z) + 2, z, clear()).d < 14) || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
     best = { x, z, bad };
   }
   yield;
