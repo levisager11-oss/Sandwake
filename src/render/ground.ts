@@ -11,6 +11,7 @@ import { CELLS, cellOf, createClipmap, FINE, POINTS, RINGS, wrap, type Clipmap, 
 import { DUNES, STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { fallsUniforms, foresee, tellFalls } from "./falls.glsl";
 import { BORDERS_GLSL, landGlsl } from "./lands.glsl";
+import { BEYOND, REACH, ROOM, SHORT, SPAN, STRIP } from "./onto";
 import { drawInto, fill } from "./passes";
 import { depthOf, HOME, LANDS, SALT, STEEPEST, SUNK, WIDE, type Land } from "../world/lands";
 
@@ -111,7 +112,7 @@ layout(location = 0) out vec4 oSlopes;
 layout(location = 1) out vec4 oShape;
 void main() {
   vec2 p = place();
-  float e = max(0.5, uPoint), h = 0.0, wide = uPoint * ${FINE.toFixed(1)}, line = 0.0, go = 0.0, rate = 0.0, there = 0.0, thick = 0.0, was = 0.0, from = 0.0;
+  float e = max(0.5, uPoint), h = 0.0, wide = uPoint * ${FINE.toFixed(1)}, line = 0.0, go = 0.0, rate = 0.0, there = 0.0, thick = 0.0, was = 0.0, from = 0.0, most = ${SHORT.toFixed(3)};
   vec2 slope = vec2(0.0), through = vec2(0.0), along = vec2(0.0); float turn = 0.0;
   float here = 0.0; vec4 lines = vec4(1e9);
   gPoint = uPoint; vec2 told = vec2(0.0);
@@ -126,21 +127,24 @@ void main() {
     else if (k < 3) { slope.x += k == 1 ? up : -up; through.x += k == 1 ? gThrough : -gThrough; }
     else if (k < 5) { slope.y += k == 3 ? up : -up; through.y += k == 3 ? gThrough : -gThrough; }
     // Looked at twice more, as a wall is not straight: how fast one gets through it is learned on the way. And once for how high it is there: on a wall as high as that edge is, for a few metres beside it are a hundred in height.
-    else if (k < 7) { float r = (gThrough - was) / (abs(go - from) < 1e-3 ? 1e-3 : go - from); if (r * rate < 0.35 * rate * rate) r = rate; was = gThrough; from = go; go = clamp(go + (line - gThrough) / r, -1.3 * wide, 1.3 * wide); if (k == 6 && thick > 0.0) gAt = line; }
+    else if (k < 7) { float r = (gThrough - was) / (abs(go - from) < 1e-3 ? 1e-3 : go - from); if (r * rate < 0.35 * rate * rate) r = rate; was = gThrough; from = go; go = clamp(go + (line - gThrough) / r, -(most + 0.35) * wide, (most + 0.35) * wide); if (k == 6 && thick > 0.0) gAt = line; }
     else there = up;
     if (k == 4 && last == 8) {
       // Straight towards an edge: in one of sixteen directions, which is near enough.
       through /= 2.0 * e; turn = 0.0; rate = 0.0;
       for (int n = 0; n < 16; n++) { float a = float(n) * 0.19634954084936207; vec2 way = vec2(cos(a), sin(a)); float r = dot(through, way); if (abs(r) > abs(rate)) { rate = r; along = way; turn = float(n); } }
       vec4 d = abs(lines - here); float m = min(min(d.x, d.y), min(d.z, d.w));
-      // The nearest: unless the wall has a foot, a shelf and a rim. Then each of them gets a strip not much narrower than the points lie apart, the same for all, or one would go short of points here and there and have
-      // gaps. And where a wall has no room for four such strips all leave out the shelf (it is painted there, see \`shelved\` in cliff.glsl.ts).
+      // The nearest: unless the wall has a foot, a shelf and a rim. Then each of them gets a strip wide enough for an unbroken row of points (see onto.ts), or there would be teeth and gaps.
+      // And where a wall has no room for four such strips all leave out the shelf (it is painted there, see \`shelved\` in cliff.glsl.ts).
       if (thick > 0.0) {
-        float half_ = 0.5 * (lines.y + lines.z), strip = min(0.435, 0.75 * wide / thick);
-        line = thick < 1.35 * wide ? (here < 0.5 * (lines.x + lines.w) ? lines.x : lines.w) : here < half_ ? (here < min(0.5 * (lines.x + lines.y), half_ - strip) ? lines.x : lines.y) : here < max(0.5 * (lines.z + lines.w), half_ + strip) ? lines.z : lines.w;
+        float half_ = 0.5 * (lines.y + lines.z), strip = ${STRIP.toFixed(3)} * wide * abs(rate) * max(abs(along.x), abs(along.y));
+        vec2 ends = thick < ${ROOM.toFixed(3)} * wide ? vec2(0.5 * (lines.x + lines.w)) : vec2(min(0.5 * (lines.x + lines.y), max(half_ - strip, lines.x - ${BEYOND.toFixed(3)})), max(0.5 * (lines.z + lines.w), min(half_ + strip, lines.w + ${BEYOND.toFixed(3)})));
+        line = here < ends.x ? lines.x : here >= ends.y ? lines.w : here < half_ ? lines.y : lines.z;
         m = abs(line - here);
+        // (To the foot and the rim they come from as far as such a strip reaches, and no farther than they have to: what lies on the level stays there, or the banks of a river before a wall would come out in teeth.)
+        most = clamp(1.1 * (strip + max(lines.x - ends.x, ends.y - lines.w)) / max(abs(rate) * wide, 1e-6), ${SHORT.toFixed(3)}, ${REACH.toFixed(3)});
       } else line = m == d.x ? lines.x : m == d.w ? lines.w : m == d.y ? lines.y : lines.z;
-      if (m > abs(rate) * wide * 1.2 || abs(rate) < 1e-6) { rate = 0.0; last = 5; }
+      if (m > abs(rate) * wide * (most + 0.25) || abs(rate) < 1e-6) { rate = 0.0; last = 5; }
       else { go = (line - here) / rate; was = here; }
     }
   }
@@ -148,9 +152,9 @@ void main() {
   if (alone && thick > 0.0 && uPoint > 7.0 && here * thick > -uPoint && (here - 1.0) * thick < uPoint) slope = through * (length(slope) / max(length(through), 1e-9) * (dot(through, slope) < 0.0 ? -1.0 : 1.0));
   // (Where dunes are left the last two belong to their crests.)
   oSlopes = vec4(slope / (2.0 * e), alone ? told : vec2(0.0));
-  bool moves = rate != 0.0 && abs(go) < wide * 0.95;
-  // How much higher the edge is, which way it lies (1), and how far, in 128 steps from one cell back to one ahead (16).
-  oShape = vec4(floor(h), h - floor(h), moves ? there - h : 0.0, !alone ? 0.0 : moves ? -1.0 - turn - 16.0 * floor((go / wide + 1.0) * 63.5 + 0.5) : -5000.0);
+  bool moves = rate != 0.0 && abs(go) < wide * most;
+  // How much higher the edge is, which way it lies (1), and how far, in 128 steps from one end to the other of what can be told (16).
+  oShape = vec4(floor(h), h - floor(h), moves ? there - h : 0.0, !alone ? 0.0 : moves ? -1.0 - turn - 16.0 * floor((go / (wide * ${SPAN.toFixed(3)}) + 1.0) * 63.5 + 0.5) : -5000.0);
 }
 `;
 

@@ -11,7 +11,7 @@ import { CRESTS, SHORE, STILL_GLSL, STRAND_GLSL } from "./strand.glsl";
 import { ROUND, SURF } from "../world/bays";
 import { FALL, SEA, UNDERCLIFF, WIDE } from "../world/lands";
 
-export const COAST_FRAGMENT = "#define SHEER\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
+export const COAST_FRAGMENT = "#define SHEER\n#define BEHIND_RIM(told) (told.x > 2900.0 ? -told.y : -told.x)\nuniform highp sampler2DArray uShape;\n" + GROUND_GLSL + STEEP_NOISE_GLSL + BORDERS_GLSL + COAST_GLSL + /* glsl */`
 #ifndef ALONE
 in float vDeep;
 #endif
@@ -25,6 +25,7 @@ void main() {
   vec3 V = toEye / dist;
   vec2 px = dFdx(vGround), py = dFdy(vGround), at = vGround + uOrigin;
   float foot = length(fwidth(vPos)) * 0.7, flat_ = max(length(px), length(py));
+  { vec3 F = cross(dFdx(vPos), dFdy(vPos)); gLevel = abs(F.y) > 0.75 * length(F); }
   Spot s = spot(vRing, vRingUv, px, py, V);
   if (vMorph > 0.004 && vRing < RINGS - 1) {
     Spot b = spot(vRing + 1, vRingUv * 0.5 + uUp[vRing], px, py, V);
@@ -50,11 +51,13 @@ void main() {
 
   vec2 r = patches(at);
   vec3 dPx = dFdx(vPos), dPy = dFdy(vPos);
+  if (known) gBrink = smoothstep(2.4, 1.6, BEHIND_RIM(s.told) / (uPoint[vRing] * (1.0 + vMorph))) * step(-40.0, BEHIND_RIM(s.told));
   float wall = steepened(G, dPx, dPy, steep), net_ = wideNet();
   // (How high the shelf lies is not told near a bay. So far inland as a triangle can reach.)
-  float low_ = s.told.y - 2000.0; if (low_ < 25.0 || low_ > 65.0 || !known || s.told.x > 900.0) net_ = 0.0;
+  // (By a stack it is told in place of how far away the land is.)
+  bool stack_ = s.told.x > 2900.0; float low_ = stack_ ? s.told.x - 3000.0 : s.told.y - 2000.0; if (low_ < (stack_ ? 15.0 : 25.0) || low_ > 65.0 || !known || s.told.x > 900.0 && !stack_) net_ = 0.0;
   if (net_ > 0.0) { float top = low_ * ${(1 / (1 - UNDERCLIFF[3])).toFixed(4)}, in_ = 100.0 + 4.0 * uPoint[vRing]; sheer(net_ * smoothstep(-in_ - 60.0, -in_, s.told.x) * smoothstep(top - 2.0, top - 9.0, up) * smoothstep(9.0, 16.0, up), dPx, dPy, G, steep, wall); }
-  if (net_ * wall > 0.0) shelved(net_, vPos.y, low_, low_ * ${((UNDERCLIFF[3] - UNDERCLIFF[2]) / (1 - UNDERCLIFF[3])).toFixed(4)}, ${(170 * (UNDERCLIFF[3] - UNDERCLIFF[2]) / (FALL * (UNDERCLIFF[1] - UNDERCLIFF[0]))).toFixed(3)}, dPx, dPy, G, steep, wall);
+  if (net_ * wall > 0.0) shelved(net_, vPos.y, low_, low_ * ${((UNDERCLIFF[3] - UNDERCLIFF[2]) / (1 - UNDERCLIFF[3])).toFixed(4)}, low_ * ${((UNDERCLIFF[3] - UNDERCLIFF[2]) / (1 - UNDERCLIFF[3]) / (FALL * (UNDERCLIFF[1] - UNDERCLIFF[0]))).toFixed(5)}, dPx, dPy, G, steep, wall);
   // (Which way a wall faces is only known now: far out the net does not stand quite where the ground was asked for its light.)
   if (wall > 0.0) sunny *= mix(1.0, smoothstep(-0.02, 0.05, dot(G, uLamp)), wall);
   N = G;

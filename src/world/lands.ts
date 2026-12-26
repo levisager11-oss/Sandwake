@@ -218,15 +218,27 @@ function benches(x: number, z: number): number {
   const t = 3.6 * noise(x / 1900, z / 1900, 455) + 1.3 * noise(x / 780, z / 780, 456) + 0.05 * noise(x / 190, z / 190, 462), f = Math.floor(t);
   return 11 * (f + smooth(0.90, 0.94, t - f)) + 5 * noise(x / 700, z / 700, 457) + 0.9 * noise(x / 60, z / 60, 458);
 }
+/** Where a wide gorge and a narrow one meet both have a wall, and the spur between them stands in both. Were the lower of the two to count, they would meet in a ridge as sharp as a knife that runs down from the plateau, and a net would
+ * make a row of spikes of it. So the wall goes round such a corner in a bow: how far through it a place is, 0 at the foot to 1 at the rim, is told by how far it still is from both together. `u`, `v`: the same for each of the two alone.
+ * BOW: as far as this both count, in walls: a little farther in than their rims, so that the rim itself does not run to a point there.
+ * `much`: 0 without any bow, 1 with all of it. (A waterfall has flanks that lean against the wall as it was: round it there is none.) */
+export const BOW = 1.3, throughBoth = (u: number, v: number, much = 1): number => {
+  const least = Math.min(u, v); return u < BOW && v < BOW && much > 0 ? least + (BOW - Math.sqrt((BOW - u) * (BOW - u) + (BOW - v) * (BOW - v)) - least) * much : least;
+};
+/** How much of the wide gorge that wall has there, 0 to 1: its foot lies lower. On the floor of the wide one it is all of it, so the floor of a narrow one comes down to it in a ramp. */
+export const ofWide = (u: number, v: number): number => u < BOW && v < BOW ? (BOW - u) / Math.max(1e-6, BOW - u + (BOW - v) * Math.max(0, u)) : u < v ? 1 : 0;
 /** How much of the height that `canyon` has just told belongs to the benches of the plateau (m). */
 export let lift = 0;
-/** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts. `rough`: how much of its benches the plateau has there.) */
-export function canyon(x: number, z: number, rough = 1): number {
+/** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts. `rough`: how much of its benches the plateau has there, and of the bow in which its walls go round corners. `sharp`: with the ridges that once were where two gorges meet, see `throughBoth`: only for
+ * those who choose where something stands. They went by that ground, and would choose otherwise today.) */
+export function canyon(x: number, z: number, rough = 1, sharp = false): number {
   const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
   // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
   const p = smooth(BED, 1, main), q = Math.min(1, side), a = FLOOR + 1.5 * p + (footAt(x, z, 0) - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (footAt(x, z, 1) - FLOOR - 14) * q ** 4;
   lift = rough > 0 ? benches(x, z) * smooth(2, 5, Math.min(main, side)) * rough : 0;
-  return Math.min(a + (top - a) * ledges(main - 1, SHELF), b + (top - b) * ledges(side - 1, SHELF)) + lift;
+  if (sharp) return Math.min(a + (top - a) * ledges(main - 1, SHELF), b + (top - b) * ledges(side - 1, SHELF)) + lift;
+  const low = b + (a - b) * ofWide(main - 1, side - 1);
+  return low + (top - low) * ledges(throughBoth(main - 1, side - 1, rough), SHELF) + lift;
 }
 
 /** The sea. */

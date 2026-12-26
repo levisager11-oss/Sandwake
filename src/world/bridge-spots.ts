@@ -57,7 +57,7 @@ export function seenFrom(x0: number, z0: number, k: 0 | 1, tx: number, tz: numbe
     let sx = -c.az, sz = c.ax; if (sx * tx + sz * tz < 0) { sx = -sx; sz = -sz; } tx = sx; tz = sz;
     if (far < 260) continue;
     const dx = x - x0, dz = z - z0, d = Math.hypot(dx, dz), n = Math.ceil(d / 48); let free = true;
-    for (let i = 1; i < n && free; i++) free = wallNear(x0 + dx * i / n, y, z0 + dz * i / n, near) && near.d > 5;
+    for (let i = 1; i < n && free; i++) free = wallNear(x0 + dx * i / n, y, z0 + dz * i / n, near, true) && near.d > 5;
     if (free) seen = d; else if (far - seen > 240) break;
   }
   return seen;

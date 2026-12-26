@@ -1,6 +1,6 @@
 // The gorge round a bridge or a pillar, measured once: where its walls stand at every height, and how high its floor lies. All in the space
 // of what stands there: u along the gorge, v across it (towards the wall it stands on, if that is one alone), y up from the sea.
-import { backAt, BED, cutAt, FLOOR, footAt, GORGES, ledges, rimAt, SHELF } from "./lands";
+import { backAt, BED, BOW, cutAt, FLOOR, footAt, GORGES, ledges, ofWide, rimAt, SHELF, throughBoth } from "./lands";
 import type { Spot } from "./bridge-spots";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -34,8 +34,14 @@ export function* measureGorge(s: Spot, along: number, across: number): Generator
   let o = 0, fu = 0, fv = 0;
   const seek = (u: number, v: number): void => { const a = clamp(u / STEP + nu, 0, U - 1.001), b = clamp(v / STEP + nv, 0, V - 1.001), i = Math.floor(a), j = Math.floor(b); o = j * U + i; fu = a - i; fv = b - j; };
   const read = (n: Float32Array): number => { const p = n[o] + (n[o + 1] - n[o]) * fu, q = n[o + U] + (n[o + U + 1] - n[o + U]) * fu; return p + (q - p) * fv; };
+  // Where two gorges meet the wall goes round the spur between them in a bow, see `throughBoth` in lands.ts: how far through each of the two a place is, where it is in both.
+  const into = [9, 9], corner = (): boolean => { for (let k = 0; k < 2; k++) into[k] = read(past[k]) / Math.max(1, read(thick[k])); return into[0] < BOW && into[1] < BOW; };
   const wall = (u: number, y: number, v: number): number => {
     seek(u, v);
+    if (corner()) {
+      const p = BOW - into[0], q = BOW - into[1], r = Math.max(1e-6, Math.hypot(p, q)), low = read(feet[1]) + (read(feet[0]) - read(feet[1])) * ofWide(into[0], into[1]);
+      return Math.max((r - BOW + backAt((y - low) / (top - low), SHELF)) * r / Math.hypot(p / read(thick[0]), q / read(thick[1])) * 0.965, y - top);
+    }
     let best = -Infinity;
     for (let k = 0; k < 2; k++) {
       if (k === 1 && y < FLOOR + GORGES[1].up - 2) continue; // (its mouth lies higher than this)
@@ -49,12 +55,13 @@ export function* measureGorge(s: Spot, along: number, across: number): Generator
     top, foot: footAt(s.x + s.ax * s.wide, s.z + s.az * s.wide, s.k), wall,
     ground(u, v) {
       seek(u, v);
-      let low = top;
+      let low = top; const floors = [0, 0], both = corner();
       for (let k = 0; k < 2; k++) {
         const p = read(past[k]); if (p > 300) continue;
         const foot = read(feet[k]), w = k ? s.wide : read(wide), t = 1 + p / w, floor = k ? FLOOR + 14 + (foot - FLOOR - 14) * clamp(t, 0, 1) ** 4 : FLOOR + 1.5 * smooth(BED, 1, t) + (foot - FLOOR - 1.5) * smooth(BED, 1, t) ** 5;
-        low = Math.min(low, floor + (top - floor) * ledges(p / read(thick[k]), SHELF));
+        floors[k] = floor; low = Math.min(low, floor + (top - floor) * ledges(p / read(thick[k]), SHELF));
       }
+      if (both) { const f = floors[1] + (floors[0] - floors[1]) * ofWide(into[0], into[1]); low = f + (top - f) * ledges(throughBoth(into[0], into[1]), SHELF); }
       return low;
     },
     face(side, u, y) { let lo = 0, hi = across; for (let n = 0; n < 12; n++) { const m = (lo + hi) / 2; if (wall(u, y, m * side) > 0) lo = m; else hi = m; } return hi * side; },

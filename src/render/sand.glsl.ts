@@ -44,9 +44,19 @@ out vec4 oColour;
 // (told: in the other lands, what the look would have to work out again for each pixel, see gTold in lands.glsl.ts. Only where no dunes are left.)
 struct Spot { vec2 slope; float horizon, sky, near, edge; vec2 told; };
 
+#ifdef SHEER
+bool gLevel = true; // whether the net is level there: to be set before \`spot\` is asked
+#endif
 // What is known of a place in one ring. px, py: how far one pixel reaches along the ground.
 Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
-  vec4 s = textureLod(uSlopes, vec3(uv, float(ring)), 0.0), l = textureLod(uLight, vec3(uv, float(ring)), 0.0);
+  vec4 s = textureLod(uSlopes, vec3(uv, float(ring)), 0.0);
+#ifdef SHEER
+  // The light is kept with the ground, and between a point on a wall and one behind its rim it is a mixture: the shade of the wall would come out onto the level in scallops, and the light of the level would hang down the shaded
+  // wall in wedges. So close to a rim each side looks a little farther in on its own side. (BEHIND_RIM: how many metres a place lies behind the rim, less than 0 on the wall. Which side it is on is said by the net. And where the points lie nearly as far apart as a wall is thick, the wall has no farther in.)
+  float aside = 1.4 * uPoint[ring] - abs(BEHIND_RIM(s.zw)), leans = dot(s.xy, s.xy);
+  if (aside > 0.0 && leans > 0.01 && s.w > 0.0) uv += s.xy * ((gLevel ? aside : -min(aside, 12.0) * smoothstep(15.0, 7.0, uPoint[ring])) * inversesqrt(leans) / (uPoint[ring] * POINTS));
+#endif
+  vec4 l = textureLod(uLight, vec3(uv, float(ring)), 0.0);
   Spot o;
   o.told = s.zw;
 #ifdef LAND

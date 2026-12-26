@@ -75,7 +75,7 @@ function through(s: number, x: number, z: number, wx: number, wz: number, bent: 
 /** How much of the common wall is gone at a place, because it would stand before that block. */
 const gone = (s: number, ax: number): number => (1 - smooth(STEEP, ENDS, ax)) * (1 - clamp(s / thick(ax), 0, 1));
 /** How much of its benches the plateau has there: none along the brook. */
-const roughAt = (x: number, z: number): number => smooth(LEVEL.from, LEVEL.to, hypot(x, z - clamp(z, 0, LEVEL.long)));
+export const roughAt = (x: number, z: number): number => smooth(LEVEL.from, LEVEL.to, hypot(x, z - clamp(z, 0, LEVEL.long)));
 /** Nothing of that spur lies farther to the side (m). */
 export const WIDEST = 160;
 /** The ground at a place in the world (own: x, z) where without it the canyon would be `h` high and its plateau is `top`. The same on the graphics card, see render/falls.glsl.ts. */
@@ -169,15 +169,15 @@ function* find(a: number, b: number): Generator<undefined, Fall | null> {
     if (abs(cut.off - wide) > 2 || wide < 86 || cut.real > 2.4) continue;
     if (x < a * FALLS + EDGE - 60 || x > (a + 1) * FALLS - EDGE + 60 || z < b * FALLS + EDGE - 60 || z > (b + 1) * FALLS - EDGE + 60 || depthOf("canyon", x, z) < 3500 || noise(x / 5200, z / 5200, 439) < RIVER + 0.10) continue;
     /** Where the wall rises from the ground, so far to the side: how far in from where one would look for it. */
-    const foot = (u: number): number => { let lo = -45, hi = 60; for (let k = 0; k < 7; k++) { const v = (lo + hi) / 2; if (canyon(x + az * u + ax * v, z - ax * u + az * v) < FLOOR + 12) lo = v; else hi = v; } return (lo + hi) / 2; };
+    const foot = (u: number): number => { let lo = -45, hi = 60; for (let k = 0; k < 7; k++) { const v = (lo + hi) / 2; if (canyon(x + az * u + ax * v, z - ax * u + az * v, 1, true) < FLOOR + 12) lo = v; else hi = v; } return (lo + hi) / 2; };
     const s = -ax, c = az, in_ = foot(0), fx = Math.round((x + ax * (in_ - FOOT)) * 8) / 8, fz = Math.round((z + az * (in_ - FOOT)) * 8) / 8; // (as the graphics card can hold it too)
     if (fx < a * FALLS + EDGE || fx > (a + 1) * FALLS - EDGE || fz < b * FALLS + EDGE || fz > (b + 1) * FALLS - EDGE) continue;
-    const at = (u: number, v: number): [number, number] => [fx + c * u - s * v, fz + s * u + c * v], up = (u: number, v: number): number => canyon(...at(u, v)) - FLOOR;
+    const at = (u: number, v: number): [number, number] => [fx + c * u - s * v, fz + s * u + c * v], up = (u: number, v: number): number => canyon(...at(u, v), 1, true) - FLOOR;
     // Before it lies level ground, to both sides the wall goes on, and behind it the plateau is whole: no other gorge there, nor across the way of the brook.
     if (up(0, -56) > 6 || up(44, -54) > 9 || up(-44, -54) > 9 || up(76, 12) < 40 || up(-76, 12) < 40) continue;
     // (And hardly higher or lower than its edge: the benches farther back must not rise like a hill out of the level along the brook.)
     if (![[0, BEHIND], [0, 165], [0, 205], [0, 250], [50, BEHIND], [-50, BEHIND], [ENDS, BEHIND], [-ENDS, BEHIND], [110, 105], [-110, 105], [0, 330], [150, 210], [-150, 210]].every(([u, v]) => abs(up(u, v) + FLOOR - rimAt(...at(u, v))) < 24)) continue;
-    if (![0, 50, -50].every((u) => canyon(...at(u, BEHIND - FLANK.thick), 0) > rimAt(...at(u, BEHIND - FLANK.thick)) - 1)) continue;
+    if (![0, 50, -50].every((u) => canyon(...at(u, BEHIND - FLANK.thick), 0, true) > rimAt(...at(u, BEHIND - FLANK.thick)) - 1)) continue;
     // It does not turn away too much on either side.
     const bent = max(abs(foot(60) - in_), abs(foot(-60) - in_)); if (bent > 27) continue;
     // From how far one sees it, and whether the sun ever does (at noon that stands in the north).

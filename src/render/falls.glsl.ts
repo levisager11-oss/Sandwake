@@ -72,7 +72,8 @@ int fallNearest(float one, float two) {
   if (gFall.w > 1.0) return 4;
   float low = away < 1.15 ? abs(gEdges.x) : 1e9, mine = min(low, abs(gEdges.y));
   vec4 a = abs(${EDGES} - (one - 1.0)) * ${f(GORGES[0].wall)}, b = abs(${EDGES} - (two - 1.0)) * ${f(GORGES[1].wall)}; a = min(a, b);
-  return ax > ${f(STEEP + 14)} && mine > min(min(a.x, a.y), min(a.z, a.w)) ? -1 : mine < low ? 4 : 3;
+  // (Right before it the common wall is gone, and its edges do not count. But not so far before it that one stands at the wall on the other side of the gorge.)
+  return (ax > ${f(STEEP + 14)} || gFall.y < -98.0) && mine > min(min(a.x, a.y), min(a.z, a.w)) ? -1 : mine < low ? 4 : 3;
 }
 // What a gorge has of edges beside it: only the rim, where a flank already stands higher than the shelf; and in a net so wide that a single point in the corner would go down to the shelf while all round it go up to the rims.
 void fallLeaves(inout vec4 lines) { if (gFall.x > 9e3 || gFall.w > 1.0) return; if (gFall.w > 0.45) lines.xyz = vec3(1e9); else if (gPoint > 20.0 && gFall.w > -2.0) lines.yz = vec2(1e9); else return; gThick = 0.0; }
