@@ -302,3 +302,4 @@
 /* Only in builds for testing: the proof of flying together. */
 .together { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); display: flex; gap: 8px; align-items: center; font-size: 15px; white-space: nowrap; text-shadow: 0 0 9px var(--halo); }
 #ui.aloft .together:not(.on) { display: none; }
+@media (max-width: 600px) { .together { top: calc(env(safe-area-inset-top) + 176px); } }
