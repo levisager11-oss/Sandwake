@@ -86,7 +86,6 @@ Surf surfAt(vec2 at, vec2 told, vec2 dx, vec2 dy, vec2 px, vec2 py, float foot) 
     // Rock in deep water: the swell strikes it, white water shoots up on the side it comes from, runs off, and stays round it as foam.
     float meets = smoothstep(-0.5, 0.7, dot(out_, vec2(${f(-FIRST.x / Math.hypot(FIRST.x, FIRST.z))}, ${f(-FIRST.z / Math.hypot(FIRST.x, FIRST.z))}))), wide = (6.0 + 18.0 * high) * (0.35 + 0.65 * meets);
     o.white = vec3(age.x + 0.55 * age.y, age.y, age.z) * vec3(1.0, 1.0, 0.9) * smoothstep(vec3(1.0, 1.7, 3.2) * wide, vec3(0.3, 0.6, 0.6) * wide, vec3(o.far)); o.white.y = max(o.white.y, 0.75 * smoothstep(7.0, 0.0, o.far));
-    o.level = 4.0 + (0.8 + 3.2 * high * meets) * smoothstep(0.0, 0.10, u) * (1.0 - u) * (1.0 - u); o.wetted = 6.5 + 2.5 * meets;
     return o;
   }
   // A beach: each wave breaks where it is too high for the water under it, the higher ones farther out, and runs in as a white crest that leaves foam behind.
@@ -96,7 +95,7 @@ Surf surfAt(vec2 at, vec2 told, vec2 dx, vec2 dy, vec2 px, vec2 py, float foot) 
   // And where it ends it runs up the sand, and draws back.
   if (o.far < 45.0) {
     float t = along + ${(CLOSER * Math.sqrt(UP)).toFixed(5)}, n = floor(t), v = t - n, now = waveOf(n), up = sqrt(v);
-    o.level = ${f(STILL)} + (0.15 + 1.05 * now) * 4.0 * up * (1.0 - up); o.wetted = ${f(STILL + 1.15)} * 1.0;
+    o.level = ${f(STILL)} + (0.15 + 1.05 * now) * 4.0 * up * (1.0 - up); o.wetted = ${f(STILL + 1.15)};
     // (Where there is hardly any sand it covers that, and washes up the foot of the cliff.)
     float up_ = smoothstep(0.0, 0.10, v) * (1.0 - v) * (1.0 - v); o.level = mix(1.5 + 2.4 * now * up_, o.level, o.beach);
     o.white.xy = max(o.white.xy, (1.0 - o.beach) * vec2(smoothstep(0.35, 0.75, now) * up_, 0.75) * smoothstep(6.0 + 9.0 * now, 1.0, o.far));
