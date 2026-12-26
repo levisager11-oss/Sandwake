@@ -37,7 +37,7 @@ export function createGroup(line: Line, o: { mine(n: number, now: number): Word;
   let n = Math.floor(Date.now() / 50), next = -Infinity, closed = false, strange = false, count = 0, since = clock();
   const drop = (who: string): void => { known.delete(who); friends.delete(who); };
   // (A line that is cut is often there again in a moment: that is only silence. Whoever really goes says goodbye.)
-  line.gone(() => {});
+  line.gone((who, sure) => { if (sure) drop(who); });
   line.hear((from, what) => {
     const w = closed || from === line.me ? null : take(what), now = clock();
     if (!w) { if (!closed && from !== line.me && foreign(what)) strange = true; return; }

@@ -6,8 +6,8 @@ export interface Line {
   readonly me: string;
   say(what: object): void;
   hear(fn: (from: string, what: unknown) => void): void;
-  /** Somebody has left, or their line is cut. */
-  gone(fn: (who: string) => void): void;
+  /** Somebody's line is cut; `sure`: they have left and do not come back under this name. */
+  gone(fn: (who: string, sure?: boolean) => void): void;
   /** The server has closed it for good, and why. */
   ended?(fn: (why: Refused) => void): void;
   close(): void;
@@ -79,13 +79,13 @@ export async function pageLine(name: string): Promise<Line | null> {
   const host = (window as Window & { claude?: Host }).claude, lobby = await host?.use?.("room").catch(() => null) as { join(name: string): Promise<Room> } | null | undefined;
   const room = await lobby?.join(name).catch(() => null);
   if (!room) return null;
-  let hears: (from: string, what: unknown) => void = () => {}, leaves: (who: string) => void = () => {};
+  let hears: (from: string, what: unknown) => void = () => {}, leaves: (who: string, sure?: boolean) => void = () => {};
   // (The room gives the same page the same name again. But whoever opens a group anew is somebody new to it: so each time has a name of its own.)
   const turn = Date.now().toString(36), names = new Map<string, string>();
   const off = room.onPeers(({ joined, updated, left }) => {
     for (const p of left) if (!p.sameTab && names.has(p.peer)) { leaves(names.get(p.peer)!); names.delete(p.peer); }
     for (const list of [joined, updated]) for (const p of list) if (!p.sameTab && p.kind === "viewer" && p.presence.w) {
-      const who = p.peer + "~" + (typeof p.presence.i === "string" ? p.presence.i.slice(0, 12) : ""), was = names.get(p.peer); if (was && was !== who) leaves(was);
+      const who = p.peer + "~" + (typeof p.presence.i === "string" ? p.presence.i.slice(0, 12) : ""), was = names.get(p.peer); if (was && was !== who) leaves(was, true);
       names.set(p.peer, who); hears(who, p.presence.w);
     }
   });

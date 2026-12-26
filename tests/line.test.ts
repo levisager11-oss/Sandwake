@@ -22,7 +22,7 @@ describe("the line over the test page's room", () => {
     b.close(); await Promise.resolve(); expect(gone).toEqual([me]);
   });
   it("whoever opens a group anew on the same page is somebody new, and the old one is gone", async () => {
-    const at = rooms(), a = (await joined(at("a")))!, first = (await joined(at("b")))!, heard: string[] = [], gone: string[] = []; a.hear((from) => heard.push(from)); a.gone((who) => gone.push(who)); first.say({ n: 1 });
+    const at = rooms(), a = (await joined(at("a")))!, first = (await joined(at("b")))!, heard: string[] = [], gone: string[] = []; a.hear((from) => heard.push(from)); a.gone((who, sure) => { if (sure) gone.push(who); }); first.say({ n: 1 });
     await new Promise((r) => setTimeout(r, 5)); const again = (await joined(at("b")))!; expect(again.me).not.toBe(first.me); again.say({ n: 1 }); expect(heard.at(-1)).toBe(again.me); expect(gone).toContain(first.me);
   });
   it("is not there anywhere else", async () => { expect(await joined(undefined)).toBe(null); expect(await joined({ use: async () => null })).toBe(null); expect(await joined({ use: async () => { throw new Error("no"); } })).toBe(null); });
