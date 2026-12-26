@@ -28,11 +28,11 @@ export function layGear(cut: Cut): void {
   // The map case hangs low on the left behind the hip.
   pouch(cut, -2.25, 0.965, 0.195, 0.150, 0.040, 0.016, true);
   // Its strap runs over the right shoulder.
-  for (const front of [true, false]) cut.net([[2, 10], [1, 4]], LEATHER, (u, v, p) => {
+  for (const front of [true, false]) cut.net([[2, 9], [1, 4]], LEATHER, (u, v, p) => {
     const w = (u - 0.5) * 0.034, a = front ? mix(0.95, -1.32, v ** 1.05) : mix(PI - 0.85, 2 * PI - 2.1, v), y = front ? mix(1.462, 1.075, v ** 0.92) : mix(1.470, 1.075, v ** 1.05), slope = front ? 0.72 : 0.80;
-    onTrunk(y + w * slope, a + (front ? 1 : -1) * w * 4.0, (u === 0.5 || cut.form ? 0.0085 : 0.0060) + 0.014 * bell((v - 0.22) / 0.25) * (front ? 1 : 0.4) + 0.012 * ease(0.9, 1, v), p); hang(p); if (p.x < 0 && p.b !== BELLY && p.b !== PELVIS) { p.a = CHEST; p.w = 0; }
+    onTrunk(y + (front ? -1 : 1) * w * slope, a + w * 4.0, (u === 0.5 || cut.form ? 0.0165 : 0.0125) + 0.010 * bell((v - 0.25) / 0.3) * (front ? 1 : 0), p); hang(p); if (p.x < 0 && p.b !== BELLY && p.b !== PELVIS) { p.a = CHEST; p.w = 0; }
     p.u = v * 0.55; p.v = w; p.wear = u === 0.5 ? 0.1 : 0.85; p.shade = 0.95; p.dust = 0.12;
-  }, { flip: !front });
+  }, { flip: front, steps: true });
   // The flare: a paper tube with a grip of wood, and what burns at its head. It is laid round its own zero, where the fist closes round it.
   cut.net([[6, 9], [4, 3]], STICK, (u, v, p) => {
     const k = cut.form ? Math.round(v * 3) * 3 : Math.round(v * 9), a = u * TAU, [y, r, wear] = [[-0.085, 0.001, 0.5], [-0.085, 0.0145, 0.8], [-0.079, 0.0155, 0.3], [0.05, 0.0140, 0], [0.058, 0.0180, 0.9], [0.066, 0.0180, 0.5], [0.068, 0.0165, 0], [0.205, 0.0165, 0], [0.214, 0.0150, 1], [0.214, 0.001, 1]][k];

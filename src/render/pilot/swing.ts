@@ -22,7 +22,7 @@ for (let side = 0, at = [0, 0, 0]; side < 2; side++) for (let c = 0; c < COLS; c
 }
 for (let i = 0; i < SKIRTS - ROWS; i++) beside[i] = Math.hypot(cutAt[i * 3] - cutAt[(i + ROWS) * 3], cutAt[i * 3 + 1] - cutAt[(i + ROWS) * 3 + 1], cutAt[i * 3 + 2] - cutAt[(i + ROWS) * 3 + 2]);
 /** Where the scarf comes out from under its own folds: behind the left shoulder. */
-const ROOT = [[-0.112, 1.512, 0.108], [-0.038, 1.520, 0.142]] as const;
+const ROOT = [[-0.105, 1.450, 0.121], [-0.034, 1.457, 0.153]] as const;
 
 export interface Swing { at: Float64Array; was: Float64Array; there: boolean; t: number; last: number }
 export const newSwing = (): Swing => ({ at: new Float64Array(ALL * 3), was: new Float64Array(ALL * 3), there: false, t: 0, last: 1 / 60 });
@@ -98,12 +98,11 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): 
       for (let r = 1; r <= SEWN; r++) { const i = ((COLS - 1) * ROWS + r) * 3, j = (PANEL + (COLS - 1) * ROWS + r) * 3; for (let q = 0; q < 3; q++) { const mid = (at[i + q] + at[j + q]) / 2; at[i + q] = at[j + q] = mid; } }
       for (let i = 0; i < SKIRTS; i++) {
         const r = i % ROWS; if (!r) continue;
-        const k = i * 3; push(at, k, 0, 5);
-        // On the ground, and on what somebody sits on, it lies.
-        const x = at[k] - w.x, z = at[k + 2] - w.z, floor = x * x + z * z < 0.09 && w.under > w.floor ? w.under : w.floor; if (at[k + 1] < floor + 0.012) at[k + 1] = floor + 0.012;
-        // No thread gets longer.
-        const p = k - 3, dx = at[k] - at[p], dy = at[k + 1] - at[p + 1], dz = at[k + 2] - at[p + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = l > DROP ? DROP / l : l < DROP * 0.8 ? DROP * 0.8 / l : 1;
+        // No thread gets longer; then out of what is solid; and on the ground, and on what somebody sits on, it lies.
+        const k = i * 3, p = k - 3, dx = at[k] - at[p], dy = at[k + 1] - at[p + 1], dz = at[k + 2] - at[p + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = l > DROP ? DROP / l : l < DROP * 0.8 ? DROP * 0.8 / l : 1;
         if (q !== 1) { at[k] = at[p] + dx * q; at[k + 1] = at[p + 1] + dy * q; at[k + 2] = at[p + 2] + dz * q; }
+        push(at, k, 0, 5);
+        const x = at[k] - w.x, z = at[k + 2] - w.z, floor = x * x + z * z < 0.09 && w.under > w.floor ? w.under : w.floor; if (at[k + 1] < floor + 0.012) at[k + 1] = floor + 0.012;
       }
     }
     // --- The scarf: light, so the wind has it; waves run down it ---

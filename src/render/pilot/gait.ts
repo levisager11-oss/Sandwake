@@ -36,7 +36,8 @@ const AHEAD = 0.36;
 const S = [0, 0, 0];
 
 function set(f: Foot, x: number, z: number, yaw: number, ground: Ground): void {
-  f.x = x; f.z = z; f.yaw = yaw; f.y = ground(x, z); f.up = false; f.step = 2;
+  // (It sinks in by the thickness of half a sole.)
+  f.x = x; f.z = z; f.yaw = yaw; f.y = ground(x, z) - 0.012; f.up = false; f.step = 2;
   const s = Math.sin(yaw) * 0.12, c = Math.cos(yaw) * 0.12; f.tilt = clamp(Math.atan2(ground(x + s, z - c) - ground(x - s, z + c), 0.24), -0.7, 0.7);
 }
 
@@ -49,7 +50,8 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
     for (let k = 0; k < 2; k++) home(g, w, k, ground);
   }
   const soon = 1 - Math.exp(-9 * dt), dx = w.x - g.lastX, dz = w.z - g.lastZ, far = Math.hypot(dx, dz);
-  if (far > 1e-4 && w.pace > 0.2) { const k = Math.min(1, soon * 1.6); g.goX += (dx / far - g.goX) * k; g.goZ += (dz / far - g.goZ) * k; const l = Math.hypot(g.goX, g.goZ) || 1; g.goX /= l; g.goZ /= l; }
+  // (Whoever turns right about does so at once: between two opposite ways there is none.)
+  if (far > 1e-4 && w.pace > 0.2) { const k = (dx * g.goX + dz * g.goZ) / far < -0.2 ? 1 : Math.min(1, soon * 1.6); g.goX += (dx / far - g.goX) * k; g.goZ += (dz / far - g.goZ) * k; const l = Math.hypot(g.goX, g.goZ) || 1; g.goX /= l; g.goZ /= l; }
   g.lastX = w.x; g.lastZ = w.z;
   g.pace += (w.pace - g.pace) * soon; g.going += (ease(0.15, 0.7, w.pace) - g.going) * (1 - Math.exp(-7 * dt)); g.run += (ease(2.5, 3.9, w.pace) - g.run) * soon * 0.7;
   g.breath += ((w.breath ?? 0) - g.breath) * soon * 0.2; g.blown += (Math.min(32, Math.hypot(w.wind.x, w.wind.z)) - g.blown) * soon * 0.4;
@@ -82,7 +84,7 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
   v[FACE] = clamp(near(w.yaw - g.yaw), -1.15, 1.15) + 0.75 * about - 0.3 * (v[BREAST] - 0) * swing; v[FACE + 1] = clamp(w.pitch, -0.9, 0.9) * 0.85 - 0.02 - 0.05 * Math.abs(about) - 0.5 * Math.abs(windA) * ease(0, 0.3, blow) + 0.018 * s * s * swing; v[FACE + 2] = 0.3 * v[BREAST + 2] + 0.05 * about;
 
   // --- Feet ---
-  const stay = mix(0.50, 0.36, run);
+  const stay = goA < -0.3 ? 0.44 : mix(0.50, 0.36, run);
   for (let k = 0; k < 2; k++) {
     const f = g.feet[k], o = LEGS + k * LIMB, sgn = k ? -1 : 1, on = w.gait / 2 - (k ? 0 : 0.5), phase = on - Math.floor(on);
     let ax: number, ay: number, az: number, yaw: number, up: number, bend = 0;
@@ -91,17 +93,18 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
       if (phase < stay) {
         // Down. It stays there, and rolls over its ball at the end.
         if (f.up || f.step < 2) { const early = phase * 2 * step; set(f, w.x + g.goX * (AHEAD - early) - g.goZ * wide, w.z + g.goZ * (AHEAD - early) + g.goX * wide, toYaw, ground); }
-        const t = phase / stay, least = ease(0.45, 1.0, t) * mix(0.85, 1.05, run), heel = t > 0.35 ? lifted(f, w, v, k, least, cy, sy) : least, land = (1 - ease(0, 0.13, t)) * mix(0.24, 0.05, run) * Math.max(0, goA);
+        // (Whoever goes back comes down on the toes, and rolls over the heel.)
+        const t = phase / stay, least = goA < -0.3 ? lifted(f, w, v, k, 0.35, cy, sy) * (1 - ease(0, 0.25, t)) : ease(0.45, 1.0, t) * mix(0.85, 1.05, run), heel = t > 0.35 && goA > -0.3 ? lifted(f, w, v, k, least, cy, sy) : least, land = goA < -0.3 ? 0.16 * ease(0.7, 1, t) : (1 - ease(0, 0.13, t)) * mix(0.24, 0.05, run) * Math.max(0, goA);
         [ax, ay, az] = roll(f, -heel + land); up = -heel + land + f.tilt; yaw = f.yaw; bend = heel;
       } else {
         // Through the air to where it will come down.
         f.up = true; f.toX = px; f.toZ = pz; f.toYaw = toYaw;
-        const t = (phase - stay) / (1 - stay), even = mix(0.55, 0.35, run), q = t * t * (3 - 2 * t) * (1 - even) + t * even, high0 = lifted(f, w, v, k, mix(0.85, 1.05, run), cy, sy), from = roll(f, -high0), land = mix(0.24, 0.05, run) * Math.max(0, goA), gy = f.y + (ground(px, pz) - f.y) * q;
+        const t = (phase - stay) / (1 - stay), even = mix(0.55, 0.35, run), q = t * t * (3 - 2 * t) * (1 - even) + t * even, back_ = goA < -0.3, high0 = back_ ? -0.16 : lifted(f, w, v, k, mix(0.85, 1.05, run), cy, sy), from = roll(f, -high0), land = back_ ? -0.60 : mix(0.24, 0.05, run) * Math.max(0, goA), gy = f.y + (ground(px, pz) - f.y) * q;
         const sx = Math.sin(toYaw), cz = Math.cos(toYaw), tx = px - sx * MIDDLE, tz = pz + cz * MIDDLE;
         ax = from[0] + (tx - from[0]) * q; az = from[2] + (tz - from[2]) * q;
         const lift = mix(0.055, 0.30, run) * Math.sin(PI * Math.min(1, t * 1.02) ** mix(0.8, 0.72, run)) + 0.02 * bell(t * 2 - 1) + 0.03 * Math.abs(rise);
         ay = gy + ANKLE + (from[1] - f.y - ANKLE) * (1 - ease(0, 0.85, t)) + lift; yaw = f.yaw + near(toYaw - f.yaw) * q;
-        up = -high0 * (1 - ease(0.05, 0.70, t)) + land * ease(0.55, 1, t) + f.tilt * (1 - t) - 0.35 * run * bell((t - 0.3) / 0.35); bend = high0 * (1 - ease(0, 0.30, t));
+        up = -high0 * (1 - ease(0.05, 0.70, t)) + land * ease(0.55, 1, t) + f.tilt * (1 - t) - 0.35 * run * bell((t - 0.3) / 0.35); bend = Math.max(0, high0) * (1 - ease(0, 0.30, t));
       }
     } else {
       // Standing. If a foot is not where it should be, it takes a step there; one after the other.

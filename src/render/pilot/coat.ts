@@ -8,7 +8,7 @@ const PI = Math.PI, TAU = 2 * PI;
 /** Height; half as wide; how far it reaches before its middle and behind it; where that middle is. */
 const TRUNK = [
   [0.97, 0.168, 0.126, 0.138, 0.004], [1.03, 0.158, 0.118, 0.122, 0.006], [1.075, 0.153, 0.112, 0.114, 0.008], [1.12, 0.170, 0.130, 0.128, 0.010], [1.20, 0.184, 0.142, 0.140, 0.012], [1.30, 0.196, 0.150, 0.152, 0.014],
-  [1.37, 0.192, 0.143, 0.154, 0.018], [1.42, 0.172, 0.122, 0.144, 0.020], [1.455, 0.140, 0.098, 0.124, 0.022], [1.485, 0.104, 0.082, 0.102, 0.022], [1.515, 0.076, 0.068, 0.078, 0.020],
+  [1.37, 0.192, 0.143, 0.154, 0.018], [1.42, 0.177, 0.122, 0.144, 0.020], [1.455, 0.150, 0.100, 0.126, 0.022], [1.485, 0.110, 0.084, 0.104, 0.022], [1.515, 0.076, 0.068, 0.078, 0.020],
 ] as const;
 /** The angle 0 lies in front, a quarter turn on is the right side, a half the back. */
 const row = [0, 0, 0, 0], round = (v: number, n: number): number => Math.sign(v) * Math.abs(v) ** n;
@@ -39,7 +39,7 @@ const sides = (p: Point, left: number): void => { if (p.b === COLLAR && p.x < 0)
 const dusty = (y: number): number => 0.75 * ease(0.95, 0.42, y) + 0.22 * ease(1.36, 1.47, y);
 
 export function layCoat(cut: Cut, EACH: number): void {
-  cut.net([[24, 11], [10, 5], [5, 2]], COAT, (u, v, p) => {
+  cut.net([[24, 10], [10, 5], [5, 2]], COAT, (u, v, p) => {
     const a = u * TAU, y = mix(1.0, 1.51, v); onTrunk(y, a, 0, p); hang(p); sides(p, EACH);
     p.u = a * 0.17; p.v = y; p.dust = dusty(y); p.wear = 0.25 * ease(1.38, 1.44, y);
     p.shade = clamp(0.88 + 14 * crumple(y, a), 0.45, 1) * (1 - 0.55 * bell((Math.abs(Math.sin(a)) - 1) / 0.12) * ease(1.12, 1.24, y)) * (1 - 0.5 * ease(1.44, 1.5, y));
@@ -61,7 +61,7 @@ export function layCoat(cut: Cut, EACH: number): void {
     const low = mix(mix(1.414, 1.432, ease(-1, 0, front)), 1.352, bell((Math.min(u, 1 - u)) / 0.16)), edge = [0, 0, 0], top = [0, 0, 0];
     onTrunk(low, a, 0.017 - 0.009 * under + 0.006 * noise(a * 2.2, 3, 521) * t, edge);
     const r = v < 0.2 ? mix(0.080, 0.094, v / 0.2) : 0.094; top[0] = Math.sin(a) * r * 1.02; top[1] = v < 0.2 ? mix(1.492, high, Math.sin(v / 0.2 * PI / 2)) : high; top[2] = 0.020 - Math.cos(a) * r;
-    const q = t ** 0.9, out = 0.020 * Math.sin(PI * t) + 0.004;
+    const q = t ** 0.9, out = 0.012 * Math.sin(PI * t) + 0.003;
     p.x = mix(top[0], edge[0], q) + Math.sin(a) * out; p.y = mix(top[1], edge[1], t ** 1.25) + 0.004 * Math.sin(PI * t); p.z = mix(top[2], edge[2], q) - Math.cos(a) * out; hang(p); sides(p, EACH);
     if (p.b === NECK) p.w *= 0.5;
     p.u = a * 0.15; p.v = 0.2 + 0.13 * t; p.wear = v > 0.88 || Math.min(u, 1 - u) < 0.02 ? 0.95 : 0.45 * bell((v - 0.2) / 0.15); p.shade = v < 0.2 ? 0.5 : under ? 0.6 : 1; p.dust = 0.3 * bell((t - 0.4) / 0.4);
@@ -79,17 +79,17 @@ export function layCoat(cut: Cut, EACH: number): void {
 }
 
 /** How thick a sleeve is so far from the shoulder. */
-const SLEEVE = [[-0.085, 0.044], [-0.05, 0.053], [0.0, 0.066], [0.05, 0.069], [0.10, 0.067], [0.18, 0.063], [0.26, 0.061], [0.32, 0.060], [0.40, 0.054], [0.47, 0.043]] as const;
+const SLEEVE = [[-0.085, 0.036], [-0.05, 0.046], [0.0, 0.061], [0.05, 0.068], [0.10, 0.067], [0.18, 0.063], [0.26, 0.061], [0.32, 0.060], [0.40, 0.054], [0.47, 0.043]] as const;
 const thick = [0];
 function laySleeves(cut: Cut): void {
   cut.both((side) => cut.net([[12, 13], [6, 5], [3, 2]], COAT, (u, v, p) => {
-    const s = mix(-0.085, 0.465, v), a = u * TAU, ahead = Math.cos(a), over = Math.sin(a); // (ahead: to the front; over: to the outside)
+    const s = mix(-0.085, 0.465, v ** 1.2), a = u * TAU, ahead = Math.cos(a), over = Math.sin(a); // (ahead: to the front; over: to the outside)
     // Cloth is pressed together in the crook of the arm, runs round it in long folds above, and lies in rings where the glove holds it.
     const crook = bell((s - ARM) / 0.11), rings = bell((s - 0.43) / 0.07);
     const fold = crook * (0.0070 * noise(s * 38, ahead * 1.6 + side * 3, 531) * (0.55 + 0.45 * ahead) + 0.005 * Math.max(0, -ahead)) + 0.0050 * noise(s * 13 + a * 0.75, over * 1.2 + side * 5, 532) * ease(0.02, 0.12, s) + rings * 0.0045 * noise(s * 52, a * 0.6, 533);
     // It comes out of the trunk level, and bends down round the shoulder.
     const lie = mix(PI / 2, OUT, ease(-0.055, 0.045, s)), sx = Math.sin(lie), cx = Math.cos(lie), r = table(SLEEVE, s, thick)[0] + fold;
-    const x = s < 0 ? s * 0.97 : ALONG[0] * s, y = s < 0 ? s * -0.10 : ALONG[1] * s;
+    const x = s < 0 ? s * 0.97 : ALONG[0] * s, y = (s < 0 ? s * -0.10 : ALONG[1] * s) - 0.008 * ease(0.06, -0.02, s);
     p.x = SHOULDERS[0] + x + cx * over * r; p.y = SHOULDERS[1] + y + sx * over * r; p.z = SHOULDERS[2] - ahead * r * (1.04 + 0.05 * ahead * ahead);
     if (s < -0.02) { p.a = COLLAR; p.b = SHOULDER; p.w = ease(-0.07, 0.02, s); } else if (s < 0.10) { p.a = SHOULDER; p.b = UPPER; p.w = ease(-0.02, 0.08, s); }
     else if (s < ARM) { p.a = UPPER; p.b = ELBOW; p.w = ease(ARM - 0.09, ARM + 0.01, s); } else if (s < ARM + 0.12) { p.a = ELBOW; p.b = FORE; p.w = ease(ARM - 0.01, ARM + 0.09, s); } else { p.a = FORE; p.b = CUFF; p.w = ease(ARM + 0.14, ARM + FOREARM, s); }

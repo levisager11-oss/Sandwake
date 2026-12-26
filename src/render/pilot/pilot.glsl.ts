@@ -107,7 +107,7 @@ float past(vec3 p, vec3 l, float wide, float slack, float least) {
     vec3 q = a.xyz - p, e = b.xyz - a.xyz;
     float el = dot(e, l), ee = dot(e, e), t = clamp((el * dot(q, l) - dot(q, e)) / max(ee - el * el, 1e-5), 0.0, 1.0);
     q += e * t; float far = dot(q, l); if (far < least) continue;
-    float soft = 0.006 + wide * far, r = mix(a.w, b.w, t) * slack;
+    float soft = 0.006 + wide * max(far, 0.0), r = mix(a.w, b.w, t) * slack;
     s = min(s, smoothstep(-soft, soft, length(q - l * far) - r));
   }
   return s;
@@ -123,14 +123,14 @@ void main() {
   float sun = vLit.x * reaches(vPos) * shaded(vPos);
   if (part == ${M.GROUND}) {
     vec3 at = vAt + vec3(0.0, 0.015, 0.0);
-    float gone = 1.0 - past(at, uLamp, uSunWide, 1.0, -0.3), edge = smoothstep(1.0, 0.85, abs(vOn.x)) * smoothstep(1.0, 0.80, vOn.y) * smoothstep(0.0, 0.06, vOn.y);
+    float gone = 1.0 - past(at, uLamp, uSunWide, 1.0, -0.05), edge = smoothstep(1.0, 0.85, abs(vOn.x)) * smoothstep(1.0, 0.80, vOn.y) * smoothstep(0.0, 0.06, vOn.y);
     vec3 light = uSunLight * max(uLamp.y, 0.0) * 0.85 * sun, sky = max(uSky0 + uSkyY, 0.0) * 0.40; float share = dot(light, vec3(1.0)) / max(dot(light + sky, vec3(1.0)), 1e-6);
     // Close round the boots, and under somebody who sits or lies, hardly any sky is seen either.
     float near = 0.0;
     for (int i = 0; i < ${LIMBS}; i++) {
       vec4 a = told(${AT_LIMBS} + 2 * i, vPart.y), b = told(${AT_LIMBS + 1} + 2 * i, vPart.y); if (a.w <= 0.0) continue;
       vec3 q = at - a.xyz, e = b.xyz - a.xyz; float d = max(length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-5), 0.0, 1.0)) - mix(a.w, b.w, 0.5) * 0.8, 0.0);
-      near = max(near, 0.62 * exp(-d * 17.0));
+      near = max(near, 0.72 * exp(-d * 15.0));
     }
     float dark = max(gone * share * step(0.012, uLamp.y), near) * edge * smoothstep(420.0, 260.0, dist); if (dark < 0.004) discard;
     oColour = vec4(airLight(-V) * (1.0 - left(vPos, dist)) * dark, dark); return;
@@ -151,7 +151,7 @@ void main() {
     vec2 on = vec2(vOn.x * 0.36, vOn.y); t = texture(uSheet, vec3(on / 0.2, 3.0)); tone = t.z; lean = t.xy * 2.0 - 1.0; lean.y += 1.1 * (0.5 - k) * close + 1.2 * smoothstep(0.86, 1.0, k); open *= mix(0.55, 1.0, rim); wear = 0.5 * smoothstep(0.75, 0.9, k) * smoothstep(1.0, 0.95, k);
   }
   if (inside) { colour = part == ${M.COAT} ? vec3(0.115, 0.092, 0.066) : colour * 0.8; open *= 0.45; wear = 0.0; }
-  if (part != ${M.GLASS} && part != ${M.STICK}) N = leaned(G, -lean * (square == 0 ? 0.95 : part == ${M.FLEECE} ? 1.6 : 0.68) * mix(0.45, 1.0, close), vOn);
+  if (part != ${M.GLASS} && part != ${M.STICK}) N = leaned(G, -lean * (square == 0 ? 0.62 : part == ${M.FLEECE} ? 1.6 : 0.68) * mix(0.45, 1.0, close), vOn);
   float grit = tone - 0.48;
   colour *= clamp(1.0 + 2.1 * grit, 0.3, 2.2);
   if (part == ${M.COAT}) {
@@ -179,7 +179,7 @@ void main() {
   sun *= own * smoothstep(-0.15, 0.12, dot(G, uLamp));
   vec3 light = uSunLight * sun, H = normalize(uLamp + V), R = reflect(-V, N); float nv = clamp(dot(N, V), 0.03, 1.0), a = max(dull * dull, 0.03), nh = max(dot(N, H), 0.0), q = nh * nh * (a * a - 1.0) + 1.0;
   float glint = a * a / (3.14159 * q * q) * 0.25 / mix(max(nl, 0.05) * nv, 1.0, 0.35 + 0.5 * a), rim = pow(1.0 - nv, 5.0);
-  open *= mix(0.55, 1.0, smoothstep(-0.15, 0.9, vLook.w)); // (a body stands in its own light from below)
+  open *= mix(0.68, 1.0, smoothstep(-0.15, 0.9, vLook.w)); // (a body stands in its own light from below)
   vec3 sky = around(N, open) * vLit.y, all = colour * (1.0 - metal) * (light * rough(N, V) + sky);
   vec3 seen = R.y > 0.0 ? airLight(normalize(vec3(R.x, max(R.y, 0.02), R.z))) : uBounce * 0.9;
   vec3 F = mix(vec3(shine), colour, metal); F += (1.0 - F) * rim * (1.0 - dull) * 0.7;
@@ -198,7 +198,7 @@ void main() {
   for (int i = 0; i < 4; i++) if (uFlares[i].w > 0.0) {
     vec3 l = uFlares[i].xyz - vPos; float d2 = dot(l, l); l *= inversesqrt(d2);
     float n = dot(N, l), s = d2 < 9.0 && n > 0.0 ? past(vAt + G * 0.02, l, 0.05, 0.8, 0.04) : 1.0;
-    all += (colour * (max(n, 0.0) * s * 0.9 + 0.10 * open) + (F * 1.6 * pow(max(dot(N, normalize(l + V)), 0.0), 2.0 / (a + 0.02)) * s)) * vec3(1.0, 0.115, 0.045) * uFlares[i].w / (0.12 + d2);
+    all += (colour * (max(n, 0.0) * s * 0.9 + 0.10 * open) + (F * 1.6 * pow(max(dot(N, normalize(l + V)), 0.0), 2.0 / (a + 0.02)) * s)) * vec3(1.0, 0.150, 0.070) * uFlares[i].w / (0.12 + d2);
   }
   oColour = vec4(through(all, vPos, V, dist), 1.0);
 }

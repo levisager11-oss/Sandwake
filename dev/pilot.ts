@@ -2,9 +2,10 @@
 //   hour, quality     as in foot.ts        x, z   where they stand
 //   (nothing else)    one of them walks round; keys: 1 to 8 what it does, W to walk, Shift to run, the mouse (held down) goes round it
 //   bench             draws nothing by itself: `shot({ ... })` from outside takes one picture after the other (see Shot)
-import type { Mesh, ShaderMaterial } from "three";
+import { AdditiveBlending, CircleGeometry, GLSL3, Mesh, ShaderMaterial, Vector4 } from "three";
 import { bringCraft, createCraft, type Craft } from "../src/render/craft";
 import type { Deed, Pilots, PilotPose, Shown } from "../src/render/pilot";
+import { PLACE_GLSL } from "../src/render/scatter/lit.glsl";
 import { createStage, type Quality } from "../src/render/stage";
 import { createTracks } from "../src/render/tracks";
 import { newWalker, walk, type Legs, type Walker } from "../src/walk/walker";
@@ -16,6 +17,16 @@ const sand = ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, w
 stage.scene.add(tracks.group);
 /** One light, one dark, one warm, one cold. */
 export const COLOURS = [0xe8dcc0, 0x23263a, 0xc2472a, 0x3f8f9c] as const;
+
+// Only for this page: red light on the sand round a flare, so that nobody stands in the dark with a light in the hand. (The flares themselves are made elsewhere.)
+const glow = { value: new Vector4() }, pool = new Mesh(new CircleGeometry(24, 40), new ShaderMaterial({
+  glslVersion: GLSL3, uniforms: { ...sand, uGlow: glow }, transparent: true, depthWrite: false, blending: AdditiveBlending, side: 2,
+  vertexShader: PLACE_GLSL + "uniform vec4 uGlow; out vec3 vPos; void main() { vec2 q = uGlow.xz + position.xy * dot(position.xy, position.xy) / 576.0; vPos = vec3(q.x, sandAt(q), q.y); gl_Position = onGround(vPos); }",
+  fragmentShader: "uniform vec4 uGlow; in vec3 vPos; out vec4 o; void main() { vec3 l = uGlow.xyz - vPos; float d2 = dot(l, l), r = length(l.xz); o = vec4(vec3(0.60, 0.50, 0.39) * vec3(1.0, 0.115, 0.045) * uGlow.w * l.y / sqrt(d2) / (0.3 + d2) * smoothstep(24.0, 14.0, r), 1.0); }",
+}));
+pool.frustumCulled = false; pool.visible = false; pool.renderOrder = 0.17; stage.scene.add(pool);
+/** How bright a flare is beside the light of the hour. */
+let burning = 1;
 
 let pilots: Pilots, module: typeof import("../src/render/pilot");
 /** Takes the figure as it is written now. (For whoever works on it: the page with all its sand stays.) */
@@ -81,6 +92,7 @@ async function shot(s: Shot): Promise<string> {
     people.forEach(({ p, w }, k) => { if (p.legs && i < (p.s ?? 3) / dt) walk(w, { x: 0, y: 0, run: false, turn: 0, tilt: 0, ...p.legs }, world, [], dt); if (k === 0) { tracks.update(w, stage.light, 0, height, stage.origin, dt); for (const f of w.steps) tracks.step(f); } w.steps.length = 0; });
     t += dt; pilots.show(place(i), stage.origin, stage.light, cam, height, t, dt);
   }
+  { const n = s.who.findIndex((p) => p.deed === "flare"), at = { x: 0, y: 0, z: 0 }; pool.visible = n >= 0; if (n >= 0) { pilots.flareOf(n, at); glow.value.set(at.x - stage.origin.x, at.y, at.z - stage.origin.z, burning * (s.who[n].flare ?? 1)); } }
   // (Its own shadow would be the walker's, who is not seen here.)
   tracks.update(null, stage.light, 0, height, stage.origin, 0);
   stage.draw(t, 1 / 60); stage.resize(W, H); look(); stage.draw(t, 1 / 60);

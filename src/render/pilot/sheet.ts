@@ -49,7 +49,7 @@ export function* paintSheet(): Generator<void, DataArrayTexture> {
       }
       if (y % ROWS === ROWS - 1) yield;
     }
-    const steep = [10, 9, 7.5, 9][layer], base = layer * N * N * 4;
+    const steep = [6.2, 8, 7.5, 9][layer], base = layer * N * N * 4;
     for (let y = 0; y < N; y++) {
       const up = ((y + N - 1) % N) * N, low = ((y + 1) % N) * N, at = y * N;
       for (let x = 0; x < N; x++) {

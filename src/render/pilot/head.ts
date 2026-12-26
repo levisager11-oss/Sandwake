@@ -26,7 +26,7 @@ export function layHead(cut: Cut): void {
     p.u = a * 0.085; p.v = y; p.shade = clamp(0.95 + 34 * seam, 0.55, 1); p.wear = 0.35 * ease(0.45, 0, v); p.dust = 0.32 * ease(0.6, 0, v);
   }, { closed: true });
   // Its lining of sheepskin comes out all along the edge.
-  cut.net([[18, 3], [10, 1]], FLEECE, (u, v, p) => {
+  cut.net([[18, 2], [10, 1]], FLEECE, (u, v, p) => {
     const a = u * TAU, r = v * PI * 1.25 - 0.3, thick = 0.0085 + 0.002 * noise(a * 9, 3, 553), y = brim(a) - 0.004 - Math.cos(r) * -thick * 0.9;
     onHead(y, a, mix(0.0115, 0.003, ease(0.30, 0.62, Math.cos(a))) + Math.sin(r) * thick, p); p.u = a * 0.085; p.v = v * 0.03; p.shade = mix(0.9, 0.5, v); p.dust = 0.35;
   }, { closed: true });
@@ -83,7 +83,7 @@ function layScarf(cut: Cut): void {
     p.u = a * 0.11; p.v = y + 0.03 * Math.abs(a); p.shade = clamp(0.88 + 40 * fold, 0.4, 1) * mix(1, 0.6, ease(1.565, 1.535, y)); p.wear = v < 0.2 ? 0.5 : 0; p.dust = 0.2;
   });
   // Wound two and a half times round the neck, loosely: each turn is a thick roll of cloth and lies on the next.
-  cut.net([[20, 10], [8, 3], [4, 1]], SCARF, (u, v, p) => {
+  cut.net([[20, 9], [8, 3], [4, 1]], SCARF, (u, v, p) => {
     const a = u * TAU, c = Math.cos(a), hi = upper(a), lo = lower(a), t = clamp(v, 0, 1), way = 2.5 * t + a / TAU + 0.10 * noise(a * 1.0 + 3, 1.5, 563), k = way - Math.floor(way), roll = Math.sin(PI * k ** 0.8) ** 0.6;
     const fold = 0.0060 * noise(a * 1.3 + 5, way * 5.5, 564) + 0.003 * noise(a * 4, way * 11, 565), body = Math.sin(PI * clamp(t * 0.90 + 0.06, 0, 1)) ** 0.55;
     const r = 0.066 + (c > 0 ? 0.024 * c : 0.012 * -c) + 0.044 * body + 0.017 * roll * body + fold + 0.026 * t * (0.5 + 0.5 * c);

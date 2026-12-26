@@ -58,11 +58,11 @@ export interface Pilots {
 export const MOST = 4;
 /** From these distances on (m, through an ordinary lens) the plainer forms do, and from the last on nobody is seen. */
 export const PLAIN = 40, SPECK = 260, GONE = 900;
-/** How long it takes from one thing it does to the next (s). */
-const TURNS = 0.42;
+/** How long it takes from one thing it does to the next (s): longer if it is far from there, for each metre the hips have to go. */
+const TURNS = 0.42, EACH_METRE = 0.55;
 
-interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; swing: Swing; out: number; flare: number; task: Task; form: number }
-const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
+interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; lasts: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; swing: Swing; out: number; flare: number; task: Task; form: number }
+const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
 
 /** Numbers of a pose that are places, directions, turns to the right: what has to be moved when the ground under them is another one. */
 const PLACES = [HIPS, ARMS, ARMS + LIMB, LEGS, LEGS + LIMB], WAYS = [ARMS + POINTS, ARMS + LIMB + POINTS, LEGS + KNEE_POINTS, LEGS + LIMB + KNEE_POINTS], TURNED = [HIPS_TURN, BREAST, FACE, LEGS + FOOT_TURN, LEGS + LIMB + FOOT_TURN];
@@ -88,11 +88,11 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
     for (const i of TURNED) w[i] += turn;
     for (let i = 0; i < NUMBERS; i++) o.off[i] = w[i] - v[i];
     for (const i of TURNED) o.off[i] = near(o.off[i]);
-    o.since = 0;
+    o.since = 0; o.lasts = TURNS + EACH_METRE * Math.min(1.5, Math.hypot(o.off[HIPS], o.off[HIPS + 1], o.off[HIPS + 2]));
   }
   if (!o.there) o.since = 9;
   o.deed = p.deed; o.there = true; o.since += dt;
-  if (o.since < TURNS) { const t = o.since / TURNS, k = 1 - t * t * t * (10 - 15 * t + 6 * t * t); for (let i = 0; i < NUMBERS; i++) v[i] += o.off[i] * k; }
+  if (o.since < o.lasts) { const t = o.since / o.lasts, k = 1 - t * t * t * (10 - 15 * t + 6 * t * t); for (let i = 0; i < NUMBERS; i++) v[i] += o.off[i] * k; }
   o.shown.set(v); o.x = p.x; o.y = p.y; o.z = p.z; o.yaw = yaw;
   bendBack(bones, v); bendLimbs(bones, v);
   o.out += ((p.deed === "flare" ? 1 : 0) - o.out) * (1 - Math.exp(-(p.deed === "flare" ? 9 : 16) * dt)); if (o.out < 0.02 && p.deed !== "flare") o.out = 0;
