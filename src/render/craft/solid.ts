@@ -404,13 +404,13 @@ export class Solid {
     g.setAttribute("color", new BufferAttribute(new Uint8Array(all((s) => s.tone)), 3, true));
     g.setAttribute("skinIndex", new BufferAttribute(new Uint8Array(all((s) => s.bones)), 4));
     g.setAttribute("skinWeight", new BufferAttribute(new Float32Array(all((s) => s.weights)), 4));
-    // First what is always there, then room for the largest of the variants and for all extras; and the same again for the shadow, which has no extras.
+    // First what is always there, then room for the largest of the variants and for all extras; and the same again for the shadow, of whose extras few are built.
     const parts = [this, ...(other ? [other] : [])].map((s, i) => {
       const add = (list: readonly number[]): number[] => i ? list.map((v) => v + own) : list as number[];
       let room = 0;
       for (const v of s.variants.values()) room = Math.max(room, v.length);
-      if (!i) for (const v of s.extras.values()) room += v.length;
-      return { fixed: add(s.index), room, variants: new Map([...s.variants].map(([k, v]) => [k, add(v)])), from: 0, count: s.index.length };
+      for (const v of s.extras.values()) room += v.length;
+      return { fixed: add(s.index), room, variants: new Map([...s.variants].map(([k, v]) => [k, add(v)])), extras: new Map([...s.extras].map(([k, v]) => [k, add(v)])), from: 0, count: s.index.length };
     });
     let length = 0;
     for (const p of parts) { p.from = length; length += p.fixed.length + p.room; }
@@ -421,9 +421,9 @@ export class Solid {
     turn(parts[0]);
     let chosen = "", worn: readonly string[] = [];
     const lay = (): void => {
-      parts.forEach((p, i) => {
+      parts.forEach((p) => {
         p.count = p.fixed.length;
-        for (const v of [p.variants.get(chosen), ...(i ? [] : worn.map((name) => this.extras.get(name)))]) if (v) { index.set(v, p.from + p.count); p.count += v.length; }
+        for (const v of [p.variants.get(chosen), ...worn.map((name) => p.extras.get(name))]) if (v) { index.set(v, p.from + p.count); p.count += v.length; }
       });
       buffer.needsUpdate = true;
       turn(parts[0]);

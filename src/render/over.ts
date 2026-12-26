@@ -7,6 +7,8 @@ import { STORM_AIR_GLSL, stormUniforms } from "./storm";
 
 /** One set for all that is drawn this way. */
 export const overUniforms = { ...stormUniforms, uDepth: { value: null as Texture | null }, uOver: { value: new Vector2(1, 1) }, uNearFar: { value: new Vector2(0.4, 40000) }, uStormVeil: { value: null as Texture | null },
+  /** The picture itself, before the film: for whoever throws light on what is there. */
+  uScene: { value: null as Texture | null },
   /** Soft patterns of several sizes, one in each channel: for whoever wants to look torn without reckoning for it. */
   uTorn: { value: null as Texture | null },
   /** How far the ground is drawn (m): towards that it fades into the air. */
@@ -50,18 +52,18 @@ const beforeStorm = new Group();
 /** Takes up a mesh that draws what is `regained`. It is drawn only while the storm is in the picture. */
 export function regain(mesh: Object3D): void { beforeStorm.add(mesh); }
 
-export interface Over { scene: Scene; /** `veil`: the storm's, while it is in the picture. */ draw(renderer: WebGLRenderer, camera: PerspectiveCamera, depth: Texture, veil: Texture | null): void }
+export interface Over { scene: Scene; /** `picture` and `depth` of the scene; `veil`: the storm's, while it is in the picture. */ draw(renderer: WebGLRenderer, camera: PerspectiveCamera, picture: Texture, depth: Texture, veil: Texture | null): void }
 
 export function createOver(): Over {
   const scene = new Scene(), size = new Vector2();
   scene.add(beforeStorm);
   return {
     scene,
-    draw(renderer, camera, depth, veil) {
+    draw(renderer, camera, picture, depth, veil) {
       beforeStorm.visible = veil !== null; overUniforms.uStormVeil.value = veil;
       if (!scene.children.some((c) => c.visible)) return;
       renderer.getDrawingBufferSize(size);
-      overUniforms.uDepth.value = depth; overUniforms.uOver.value.set(1 / size.x, 1 / size.y); overUniforms.uNearFar.value.set(camera.near, camera.far);
+      overUniforms.uScene.value = picture; overUniforms.uDepth.value = depth; overUniforms.uOver.value.set(1 / size.x, 1 / size.y); overUniforms.uNearFar.value.set(camera.near, camera.far);
       const clear = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate;
       renderer.autoClear = false; renderer.shadowMap.autoUpdate = false;
       renderer.setRenderTarget(null);

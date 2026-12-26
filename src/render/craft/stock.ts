@@ -5,6 +5,7 @@ import { buildRings } from "./hitch";
 import { sideOf } from "./joints";
 import type { Kit } from "./kit";
 import type { Painted } from "./paint";
+import { buildPillion } from "./pillion";
 import type { SailId } from "./sails";
 import { createSkin, type Skin } from "./skin";
 import { AFAR, CAST, FULL, Solid } from "./solid";
@@ -39,6 +40,7 @@ export function* makeStock(kit: Kit, fine: boolean, sail: SailId | null): Genera
     for (const kind of KINDS) solid.variant(kind, () => kit.cargo(solid, CELLS, kind));
     if (kit.sores && detail !== CAST) buildSores(solid, kit.sores, bones, CELLS);
     if (kit.hitches && detail !== CAST) buildRings(solid, kit.hitches, CELLS);
+    if (kit.pillion) buildPillion(solid, kit.pillion, CELLS);
     yield;
   }
   const cast = forms.pop()!, body = forms[0].castBy(cast).geometry();

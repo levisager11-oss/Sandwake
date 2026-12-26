@@ -12,7 +12,7 @@ import type { SailId } from "./sails";
 import { SHRIKE_KIT } from "./shrike";
 import { SWIFT_KIT } from "./swift";
 
-export type { Craft, CraftOptions } from "./model";
+export type { Berth, Craft, CraftOptions } from "./model";
 export { SAILS, hasSail, type SailId } from "./sails";
 
 /** All there are models of: what one can fly, and what the raiders fly. */

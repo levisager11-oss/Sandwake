@@ -9,6 +9,7 @@ import { LOADS, ROPES, buildCargo, buildRopes } from "./cargo";
 import { FORM, JAW, LID, NECK, buildHull, glass, lacing, onHull, section } from "./hull";
 import { BEARD, PENNANT, SHEET, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { FEATHER, LEG, PANELS, SOFT, WEDGE, WING, manner } from "./plan";
 import { RAMS, buildWings } from "./wings";
 
@@ -46,6 +47,7 @@ export const LAMMER_KIT: Kit = {
     { kind: "cable", joint: BODY, path: along(FORM, [-1.0, -2.7], [0.3, -2.92], 0.09, LINKS), out: [-0.7, -0.7, 0], long: 1.6, thick: 0.024 },
   ],
   hitches: hitches(FORM, [[-4.12, Math.PI], [4.9, Math.PI], [-1.05, 2.3]], 0.05),
+  pillion: PILLION,
   lid: LID, deep: 0.6, grain: "horn",
   seen: 0.064, away: 14,
   reach: { x: 13.4, low: -3.6, high: 2, front: -5.3, rear: 9.4 },
