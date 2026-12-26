@@ -48,4 +48,17 @@ describe("the people of a haven", () => {
     run(l, g, 60, (t) => { const p = l.people[n]!; if (l.leads < 0) return; if (t % 8 < DT) { g.x = p.x + Math.sin(p.yaw) * 0.85; g.z = p.z - Math.cos(p.yaw) * 0.85; } l.solid(g, 0); least = Math.min(least, Math.hypot(p.x - g.x, p.z - g.z)); moved = Math.max(moved, Math.hypot(p.x - from.x, p.z - from.z)); }); expect(moved).toBeGreaterThan(8); expect(least).toBeGreaterThan(0.38);
   });
   it("speaks now and then, never all at once", () => { const l = newLife(dunesHouse(2), 31, 12), g = guestAt(0, 6); let said = 0, most = 0; run(l, g, 120, () => { said += l.said.length; most = Math.max(most, l.said.length); }); expect(said).toBeGreaterThan(4); expect(said).toBeLessThan(60); expect(most).toBeLessThan(4); });
+  it("nobody stays stuck before a guest who stands in their way, wherever that is, or comes too near", () => {
+    const house = dunesHouse(0), free = newLife(house, 17, 11), way: [number, number][] = []; for (let t = 0; t < 60; t += 1 / 30) { free.step(1 / 30, { x: 0, y: 5.2, z: 11.9, yaw: 0, pace: 0 }); const c = free.people[8]!; if (c.pace > 0.3 && house.part(c.x, c.z) === 0 && Math.hypot(c.x, c.z) < 10) way.push([c.x, c.z]); }
+    for (const k of [0.15, 0.3, 0.45, 0.6, 0.8]) {
+      const [x, z] = way[Math.floor(way.length * k)], life = newLife(house, 17, 11), guest = { x, y: 0, z, yaw: 0, pace: 0 }; let still = 0, longest = 0, nearest = 9, walked = 0, last = life.people[8]!, px = last.x, pz = last.z;
+      for (let t = 0; t < 110; t += 1 / 30) { life.step(1 / 30, guest); last = life.people[8]!; const d = Math.hypot(last.x - px, last.z - pz); walked += d; px = last.x; pz = last.z; const g = Math.hypot(last.x - x, last.z - z); if (t > 2) nearest = Math.min(nearest, g); if (g < 1.6 && last.pace < 0.1) { still += 1 / 30; longest = Math.max(longest, still); } else still = 0; }
+      expect(longest, "stands before the guest").toBeLessThan(9); expect(nearest, "comes near").toBeGreaterThan(0.7); expect(walked).toBeGreaterThan(35);
+    }
+  });
+  it("whoever gets up from a seat stands before it, not in it, and sits down on it again", () => {
+    const house = dunesHouse(0), life = newLife(house, 17, 11), s0 = { ...life.people[11]! }, r = Math.hypot(s0.x, s0.z), guest = { x: s0.x * (r - 3.4) / r, y: 0, z: s0.z * (r - 3.4) / r, yaw: 0, pace: 0 }; let up = 0, t = 0;
+    for (; t < 400; t += 1 / 30) { life.step(1 / 30, guest); const p = life.people[11]!; if (p.does !== "sits" && p.pace < 0.05 && life.leads === 11) { up++; if (up > 45) expect(Math.hypot(p.x - s0.x, p.z - s0.z)).toBeGreaterThan(0.4); } if (up && life.leads < 0) break; }
+    expect(up).toBeGreaterThan(60); for (let k = 0; k < 90; k++) life.step(1 / 30, guest); const p = life.people[11]!; expect(p.does).toBe("sits"); expect(Math.hypot(p.x - s0.x, p.z - s0.z)).toBeLessThan(0.05);
+  });
 });

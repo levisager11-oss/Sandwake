@@ -19,7 +19,7 @@ void main() {
   // It falls faster and faster: what is at one height now was higher up by just that long ago.
   float fell = sqrt(2.0 * vAt.y * vHigh / 9.8), y = (uSeconds - fell) * 5.0; vec2 q = vec2(vAt.x * 2.6 + vDice, y);
   float streaks = n(q * vec2(3.0, 0.9)) * 0.6 + n(q * vec2(9.0, 2.3)) * 0.4, puffs = 0.45 + 0.75 * n(vec2(vDice, y * 0.22));
-  float a = smoothstep(1.0, 0.25, abs(vAt.x)) * smoothstep(0.30, 0.85, streaks * puffs + 0.18) * mix(0.62, 0.26, vAt.y) * smoothstep(0.0, 0.015, vAt.y);
+  float a = smoothstep(1.0, 0.25, abs(vAt.x)) * smoothstep(0.30, 0.85, streaks * puffs + 0.18) * mix(0.80, 0.36, vAt.y) * smoothstep(0.0, 0.015, vAt.y);
   o = vec4(vec3(0.70, 0.50, 0.31) * uLit, a * vMuch);
 }`;
 /** Six of the holes that lie over the open floor. */
@@ -31,5 +31,5 @@ export function showTrickles(hall: Shown): { show(over: number): void } {
   const at: number[] = [], corner: number[] = [], which: number[] = [], index: number[] = []; trickles().forEach((p, k) => { const f = at.length / 3; for (let j = 0; j <= 10; j++) for (const x of [-1, 1]) { at.push(...p); corner.push(x, j / 10); which.push(k); if (j && x > 0) { const a = f + j * 2; index.push(a - 2, a, a - 1, a - 1, a, a + 1); } } });
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3)); g.setAttribute("aCorner", new BufferAttribute(new Float32Array(corner), 2)); g.setAttribute("aWhich", new BufferAttribute(new Float32Array(which), 1)); g.setIndex(index);
   const over: IUniform = { value: 0 }, lit = new Color(), probe = new Float32Array(12), mesh = new Mesh(g, new RawShaderMaterial({ name: "trickle", glslVersion: GLSL3, transparent: true, depthWrite: false, side: 2, uniforms: { uEyeAt: hall.uniforms.uEyeAt, uSeconds: hall.uniforms.uSeconds, uOver: over, uLit: { value: lit } }, vertexShader: VERTEX, fragmentShader: FRAGMENT })); mesh.frustumCulled = false; mesh.visible = false; hall.hang(mesh, 6);
-  return { show(v) { over.value = v; mesh.visible = v > 0.1; if (mesh.visible) { hall.probe(0, 3, 6.4, probe); lit.setRGB(probe[0] + probe[6], probe[1] + probe[7], probe[2] + probe[8]).multiplyScalar(1.5); } } };
+  return { show(v) { over.value = v; mesh.visible = v > 0.1; if (mesh.visible) { hall.probe(0, 3, 6.4, probe); lit.setRGB(probe[0] + probe[6], probe[1] + probe[7], probe[2] + probe[8]).multiplyScalar(1.9); } } };
 }

@@ -26,7 +26,7 @@ export function createFinding(part: Shown, house: House, at: number, piece: numb
     frame(dt, holding, leaves, cam, calm, t) {
       const what = stepFind(find, holding, leaves, dt), k = nearness(find); if (!shown) return what; if (find.state === "gone") { shown.show(null, 1); return what; } if (find.state === "lies") { fresh = true; shown.show(rests, 0); return what; }
       // Before the eyes it hangs a little behind every turn of the head, so that its glaze lives.
-      house.into(at, cam.position.x, cam.position.z, q); turn.copy(into).multiply(cam.quaternion); if (fresh) { lag.copy(turn); fresh = false; } else lag.slerp(turn, 1 - Math.exp(-7 * dt)); const big = cam.aspect < 1 ? 0.62 : 0.44, down = sinks(find), sway = calm ? 0 : 1;
+      house.into(at, cam.position.x, cam.position.z, q); turn.copy(into).multiply(cam.quaternion); if (fresh) { lag.copy(turn); fresh = false; } else lag.slerp(turn, 1 - Math.exp(-7 * dt)); const big = cam.aspect < 1 ? 0.56 : 0.37, down = sinks(find), sway = calm ? 0 : 1;
       tilt.setFromAxisAngle(X, -0.20 + sway * 0.055 * Math.sin(t * 0.9) - 0.5 * down); q1.copy(lag).multiply(tilt).multiply(tilt.setFromAxisAngle(Y, 0.16 + sway * 0.13 * Math.sin(t * 0.63))); way.set(0, -0.012 + sway * 0.003 * Math.sin(t * 1.3) - down * 0.5, -big + down * 0.12).applyQuaternion(lag); p1.set(q.x, cam.position.y, q.z).add(way);
       p1.lerpVectors(p0, p1, k); p1.y += 0.10 * Math.sin(Math.PI * k); turn.slerpQuaternions(q0, q1, k); m.compose(p1, turn, one); shown.show(m, k); return what;
     },

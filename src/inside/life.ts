@@ -34,6 +34,8 @@ interface Place { part: number; x: number; z: number; y?: number; yaw: number; d
 interface One { me: Somebody; home: Place; round: readonly (Place & { stays: number })[]; to: number; left: number; path: { x: number; z: number }[]; looksFor: number; greeted: number; says: number; /** How long they have been going after something else than their work. */ idle: number }
 /** After so many seconds somebody beckons who has not been near the hidden room; so long they wait for one to follow; and so near one has to be. */
 export const PATIENCE = 120, WAITS = 34, NEAR = 4.2;
+/** Nobody comes nearer to the guest than that by themselves (m); and so far before a seat one stands up. */
+const CLOSE = 0.88, BEFORE = 0.58;
 const PACE = 1.05, turn = (from: number, to: number, most: number): number => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + clamp(d, -most, most); }, toward = (dx: number, dz: number): number => Math.atan2(dx, -dz);
 
 /** Round the well, on the way everybody takes: places one can walk between in a straight line. */
@@ -44,6 +46,7 @@ export const WEAVE = [[0, 13.0], [0, 14.9], [1.35, 16.05], [-1.65, 17.55], [1.75
 export function newLife(house: House, seed: number, hour: number): Life {
   let s = (Math.abs(seed) % 2147483646) + 1; const dice = (): number => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) dice();
   const at = (name: string): number => house.parts.findIndex((p) => p.name === name), LO = at("loft"), HE = at("hearth"), RE = at("rest"), HI = at("hidden"), o = { x: 0, z: 0 }, night = hour < 6.2 || hour > 20.5, put = (k: number, x: number, z: number): { x: number; z: number } => { house.back(k, x, z, o); return { x: o.x, z: o.z }; };
+  let by: Guest = { x: 1e9, y: 0, z: 1e9, yaw: 0, pace: 0 };
   const all: (One | null)[] = [], said: Said[] = [], masks: Mask[] = ["veil", "leather", "brass", "veil", "glass", "leather"];
   const place = (p: Place): { x: number; z: number; yaw: number; at: P3 | null } => { const q = put(p.part, p.x, p.z), t = house.parts[p.part].turn; let a: P3 | null = null; if (p.at) { const w = put(p.part, p.at[0], p.at[2]); a = [w.x, p.at[1], w.z]; } return { ...q, yaw: p.yaw - t, at: a }; };
   function add(home: Place, more: { mask?: Mask; round?: One["round"]; there?: boolean } = {}): number {
@@ -80,16 +83,18 @@ export function newLife(house: House, seed: number, hour: number): Life {
   const weaveAt = (z: number): number => { let b = 1; for (let i = 1; i < WEAVE.length; i++) if (WEAVE[i][1] <= z + 0.35) b = i; return b; };
   /** One step along their way; true once they are there. They wait for whoever stands before them, but not for long: then they go round them. */
   function walkOn(p: One, dt: number, guest: Guest, pace = PACE): boolean {
-    const { me } = p, q = p.path[0]; if (!q) { me.pace = 0; return true; } const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz), gx = guest.x - me.x, gz = guest.z - me.z, g = Math.hypot(gx, gz), blocked = g < 1.0 && Math.abs(guest.y - me.y) < 1.5 && (gx * dx + gz * dz) / Math.max(g * d, 1e-6) > 0.35;
+    const { me } = p; { /* (If the guest stands just where they wanted to go by, they go by elsewhere.) */ let n = p.path[0]; while (p.path.length > 1 && Math.hypot(guest.x - n.x, guest.z - n.z) < 1.1 && Math.hypot(me.x - n.x, me.z - n.z) < 2.6) { p.path.shift(); n = p.path[0]; } }
+    const q = p.path[0]; if (!q) { me.pace = 0; return true; } const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz), gx = guest.x - me.x, gz = guest.z - me.z, g = Math.hypot(gx, gz), blocked = g < 1.25 && Math.abs(guest.y - me.y) < 1.5 && (gx * dx + gz * dz) / Math.max(g * d, 1e-6) > 0.35;
     p.idle = blocked ? p.idle + dt : Math.max(0, p.idle - 0.6 * dt);
     if (p.idle > 0.7 && d > 0.3 && g < 1.5) {
       // To the side on which they pass anyway, and forwards; and not into a wall.
-      const side = gx * dz - gz * dx > 0 ? 1 : -1, k = g < 0.95 ? 1.5 : 0.7, ax = dx / d - side * dz / d * k, az = dz / d + side * dx / d * k, l = Math.hypot(ax, az); me.yaw = turn(me.yaw, toward(ax, az), 4 * dt); me.pace += (0.75 - me.pace) * (1 - Math.exp(-5 * dt)); me.x += ax / l * me.pace * dt; me.z += az / l * me.pace * dt; if (g < 0.6) { me.x -= gx / Math.max(g, 1e-6) * (0.6 - g); me.z -= gz / Math.max(g, 1e-6) * (0.6 - g); } house.solid(me, me.y, () => true); return false;
+      const side = gx * dz - gz * dx > 0 ? 1 : -1, k = g < 1.15 ? 1.7 : 0.7, ax = dx / d - side * dz / d * k, az = dz / d + side * dx / d * k, l = Math.hypot(ax, az); me.yaw = turn(me.yaw, toward(ax, az), 4 * dt); me.pace += (0.75 - me.pace) * (1 - Math.exp(-5 * dt)); me.x += ax / l * me.pace * dt; me.z += az / l * me.pace * dt; if (g < CLOSE) { me.x -= gx / Math.max(g, 1e-6) * Math.min(1.4 * dt, CLOSE - g); me.z -= gz / Math.max(g, 1e-6) * Math.min(1.4 * dt, CLOSE - g); } house.solid(me, me.y, () => true); return false;
     }
-    me.yaw = turn(me.yaw, toward(dx, dz), 3.4 * dt); const ahead = Math.max(0, Math.cos(me.yaw - toward(dx, dz))), want = blocked ? 0 : pace * ahead ** 2 * (p.path.length === 1 ? clamp(d / 0.5, 0.25, 1) : 1); me.pace += (want - me.pace) * (1 - Math.exp(-5 * dt)); const step = Math.min(d, me.pace * dt); if (d > 1e-6) { me.x += dx / d * step; me.z += dz / d * step; } { const ex = me.x - guest.x, ez = me.z - guest.z, e = Math.hypot(ex, ez); if (e < 0.55 && Math.abs(guest.y - me.y) < 1.5) { const k = Math.min(1.2 * dt, 0.55 - e) / Math.max(e, 1e-3); me.x += ex * k; me.z += ez * k; } } me.y = Math.max(0, house.floor(me.x, me.z, me.y));
+    me.yaw = turn(me.yaw, toward(dx, dz), 3.4 * dt); const ahead = Math.max(0, Math.cos(me.yaw - toward(dx, dz))), want = blocked ? 0 : pace * ahead ** 2 * (p.path.length === 1 ? clamp(d / 0.5, 0.25, 1) : 1); me.pace += (want - me.pace) * (1 - Math.exp(-5 * dt)); const step = Math.min(d, me.pace * dt); if (d > 1e-6) { me.x += dx / d * step; me.z += dz / d * step; } { const ex = me.x - guest.x, ez = me.z - guest.z, e = Math.hypot(ex, ez); if (e < CLOSE && Math.abs(guest.y - me.y) < 1.5) { const k = Math.min(1.4 * dt, CLOSE - e) / Math.max(e, 1e-3); me.x += ex * k; me.z += ez * k; } } me.y = Math.max(0, house.floor(me.x, me.z, me.y));
     if (d < (p.path.length > 1 ? 0.30 : 0.06)) { p.path.shift(); if (!p.path.length) { me.pace = 0; return true; } } return false;
   }
-  const settle = (p: One, h: Place, dt: number): void => { const g = place(h), { me } = p; me.x += (g.x - me.x) * Math.min(1, 3 * dt); me.z += (g.z - me.z) * Math.min(1, 3 * dt); me.yaw = turn(me.yaw, g.yaw, 2.6 * dt); me.does = h.does; me.at = g.at; me.seat = h.seat ?? 0; me.y = h.y ?? 0; me.pace = 0; };
+  const before = (h: Place): Place => (h.seat ?? 0) > 0.15 ? { ...h, x: h.x + Math.sin(h.yaw) * BEFORE, z: h.z - Math.cos(h.yaw) * BEFORE } : h;
+  const settle = (p: One, h: Place, dt: number): void => { const g = place(h), { me } = p; /* (Where the guest stands they do not go; they do it from where they are.) */ if (p.round.length && Math.hypot(by.x - g.x, by.z - g.z) < CLOSE && Math.hypot(me.x - g.x, me.z - g.z) > 0.05) { g.x = me.x; g.z = me.z; } me.x += (g.x - me.x) * Math.min(1, 3 * dt); me.z += (g.z - me.z) * Math.min(1, 3 * dt); me.yaw = turn(me.yaw, g.yaw, 2.6 * dt); me.does = h.does; me.at = g.at; me.seat = h.seat ?? 0; me.y = h.y ?? 0; me.pace = 0; };
   const speak = (n: number, mood: Mood): void => { said.push({ who: n, mood }); all[n]!.me.speaks = 1; };
 
   // --- The one who shows the way -----------------------------------------------------------------------------------------------------
@@ -97,13 +102,13 @@ export function newLife(house: House, seed: number, hour: number): Life {
   const last: Place = { part: LO, x: 1.35, z: 21.10, yaw: Math.PI - 1.1, does: "points", at: [HIDDEN.x, 1.45, LOFT.z1 - 0.25] };
   function show(dt: number, guest: Guest): void {
     const p = all[leads]!, { me } = p, far = Math.hypot(guest.x - me.x, guest.z - me.z), face = toward(guest.x - me.x, guest.z - me.z); since += dt; me.looks = [guest.x, guest.y + 1.5, guest.z];
-    if (stage === "gets up") { me.does = since > 0.9 ? "beckons" : "stands"; me.at = null; me.seat = 0; me.y = 0; me.pace = 0; me.yaw = turn(me.yaw, face, 2.4 * dt); if (since > 3.6 && far < 7) { stage = "leads"; since = 0; p.path = pathTo(me, last); } else if (since > WAITS) { stage = "goes home"; since = 0; p.path = pathTo(me, p.home); } return; }
+    if (stage === "gets up") { me.does = since > 0.9 ? "beckons" : "stands"; me.at = null; me.seat = 0; me.y = 0; me.pace = 0; { const f = place(before(p.home)), k = 1 - Math.exp(-4 * dt); me.x += (f.x - me.x) * k; me.z += (f.z - me.z) * k; } if (since > 0.6) me.yaw = turn(me.yaw, face, 2.4 * dt); if (since > 3.6 && far < 7) { stage = "leads"; since = 0; p.path = pathTo(me, last); } else if (since > WAITS) { stage = "goes home"; since = 0; p.path = pathTo(me, before(p.home)); } return; }
     if (stage === "leads") {
       // (They go ahead, and wait, and beckon once more, whenever the guest falls behind.)
-      if (far > NEAR) { me.pace += (0 - me.pace) * (1 - Math.exp(-6 * dt)); me.yaw = turn(me.yaw, face, 2.4 * dt); me.does = "beckons"; if (since > WAITS) { stage = "goes home"; since = 0; p.path = pathTo(me, p.home); } return; }
+      if (far > NEAR) { me.pace += (0 - me.pace) * (1 - Math.exp(-6 * dt)); me.yaw = turn(me.yaw, face, 2.4 * dt); me.does = "beckons"; if (since > WAITS) { stage = "goes home"; since = 0; p.path = pathTo(me, before(p.home)); } return; }
       me.does = "stands"; me.looks = null; since = 0; if (walkOn(p, dt, guest)) { stage = "points"; since = 0; speak(leads, "hushes"); } return;
     }
-    if (stage === "points") { settle(p, last, dt); me.looks = since % 5 < 2.5 ? [guest.x, guest.y + 1.5, guest.z] : null; if (found || since > 26) { stage = "goes home"; since = 0; p.path = pathTo(me, p.home); } return; }
+    if (stage === "points") { settle(p, last, dt); me.looks = since % 5 < 2.5 ? [guest.x, guest.y + 1.5, guest.z] : null; if (found || since > 26) { stage = "goes home"; since = 0; p.path = pathTo(me, before(p.home)); } return; }
     me.does = "stands"; me.at = null; me.looks = null; if (walkOn(p, dt, guest)) { settle(p, p.home, dt); if (since > 0.5 && Math.abs(turn(me.yaw, place(p.home).yaw, 9) - me.yaw) < 0.1) { stage = "off"; leads = -1; } }
   }
   const life: Life = {
@@ -111,7 +116,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
     over: 0, plays(how) { playing = how; plays = how !== null; },
     solid(at, y) { for (const p of all) { if (!p) continue; const { me } = p; if (Math.abs(me.y - y) > 1.2 || me.does === "sleeps") continue; const dx = at.x - me.x, dz = at.z - me.z, d = Math.hypot(dx, dz) || 1e-6, r = me.pace > 0.05 ? 0.42 : 0.55; if (d < r) { at.x = me.x + dx / d * r; at.z = me.z + dz / d * r; } } },
     step(dt, guest) {
-      said.length = 0; time += dt; if (life.over > 0.22 && !heard) { heard = true; up = 6.5; const n = all.findIndex((p, i) => !!p && i !== leads && house.part(p.me.x, p.me.z) === house.part(guest.x, guest.z) && p.me.does !== "sleeps" && p.me.mask !== "green"); if (n >= 0) speak(n, "hushes"); } else if (life.over < 0.05) heard = false; up -= dt; const k = house.part(guest.x, guest.z); if (k === HI) { house.into(HI, guest.x, guest.z, o); if (o.z > HIDDEN.z - HIDDEN.r) found = true; }
+      said.length = 0; time += dt; by = guest; if (life.over > 0.22 && !heard) { heard = true; up = 6.5; const n = all.findIndex((p, i) => !!p && i !== leads && house.part(p.me.x, p.me.z) === house.part(guest.x, guest.z) && p.me.does !== "sleeps" && p.me.mask !== "green"); if (n >= 0) speak(n, "hushes"); } else if (life.over < 0.05) heard = false; up -= dt; const k = house.part(guest.x, guest.z); if (k === HI) { house.into(HI, guest.x, guest.z, o); if (o.z > HIDDEN.z - HIDDEN.r) found = true; }
       house.into(LO, guest.x, guest.z, o); const near = k === HI || k === LO && o.z > 20.6;
       // Whoever has been in here for two minutes and has not come near it is shown the way; and once more, by whoever is there, if they are about to leave. Whoever pays no heed is left alone.
       if (!found && !near && leads < 0 && !plays && (asked === 0 && time > PATIENCE || asked === 1 && time > PATIENCE + 100 && k === 0 && Math.hypot(guest.x, guest.z - 11) < 3.5)) {
