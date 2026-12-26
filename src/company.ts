@@ -26,7 +26,7 @@ export const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8
 /** Speed at which all fly on by themselves until the word is given (m/s). */
 const AHEAD = 38;
 /** Where the others fly beside one on the title: to the right, away from the eye, up (m). */
-const BESIDE = [[-21, 42, -2], [31, 55, 1], [3, 84, 5]] as const;
+const BESIDE = [[-19, 13, 1], [23, 20, 2], [-4, 42, 6]] as const;
 
 export interface Company {
   /** There is a group, and one flies with it (or looks on). */
@@ -178,7 +178,7 @@ export function createCompany(o: {
     close() { opening++; if (crew) { crew.close(); o.told(null); } crew = convoy = null; look(null); looks = plated = false; stage = "meets"; asked = note = ""; ui.rows(null); ui.plate(null); ui.mates([], 0); signals.show(false); signed.clear(); friends.show([], { x: 0, z: 0 }, 0); meeting.show(null); beside.clear(); },
     plate() {
       const all = others(), busy = !!crew && crew.shared.stage !== "meets" && crew.shared.stage !== "over";
-      return { line: !crew ? note : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
+      return { line: !crew ? note : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew?.people.has(crew.keeper) && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
     },
     press() { if (!crew || !convoy) return; if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else looks = true; },
     step(now, dt) { convoy?.step(now, dt); },
