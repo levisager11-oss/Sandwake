@@ -88,8 +88,9 @@ describe("a journey together", () => {
   });
 
   it("whoever comes later flies from the next haven on, and has what was earned since", () => {
-    const g = game(["a", "b"]); g.run(5); g.facts.set("late", { ...fresh(), doing: "meets" }); for (const w of ["a", "b"]) g.say(w, { doing: "arrived", points: 1000 }); g.run(0.3); expect(g.s.stage).toBe("haven"); expect(g.s.tally).toEqual({ a: 1000, b: 1000 });
-    for (const w of ["a", "b"]) g.say(w, { fixed: true, vote: 1 }); g.run(4); expect(g.s.crew).toEqual(["a", "b", "late"]); expect(g.s.many).toBe(3);
+    const g = game(["a", "b"]); g.run(5); g.facts.set("late", { ...fresh(), fixed: true }); g.facts.set("title", fresh()); for (const w of ["a", "b"]) g.say(w, { doing: "arrived", points: 1000 }); g.run(0.3); expect(g.s.stage).toBe("haven"); expect(g.s.tally).toEqual({ a: 1000, b: 1000 });
+    for (const w of ["a", "b"]) g.say(w, { fixed: true, vote: 1 }); g.run(4); expect(g.s.crew).toEqual(["a", "b", "late"]); // (and not who only stands on the title)
+    expect(g.s.many).toBe(3);
     for (const w of ["a", "b", "late"]) g.say(w, { doing: "arrived", points: 600 }); g.run(0.2); expect(g.s.tally).toEqual({ a: 1600, b: 1600, late: 600 });
     g.say("late", { doing: "arrived" }); expect(Object.values(g.s.tally).every((v) => v >= 0)).toBe(true);
   });

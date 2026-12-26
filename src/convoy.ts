@@ -34,6 +34,8 @@ export interface Convoy {
   readonly fixed: boolean; readonly voted: number;
   /** One's aircraft is lost and nobody comes. */
   giveIn(): void;
+  /** One has come too late for this leg, looks on, and wants to be on the next. */
+  joins: boolean;
 }
 
 /** Seconds from the word to set out until the storm does. */
@@ -52,7 +54,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     const mine = going = s.seed + "/" + leg.n, there = (): void => {
       if (going !== mine) return;
       if (!whole) course.improve({ type: "repair" });
-      key = mine; going = ""; on = true; lost = fixed = false; voted = -1; whole = true; offers = [];
+      key = mine; going = ""; on = true; lost = fixed = false; voted = -1; whole = true; offers = []; it.joins = false;
       course.join({ n: leg.n, seed: s.seed, to, from, gap: leg.gap, haste: leg.haste }, leg.n === 1 || !from);
       o.onLeg?.(leg.n);
     };
@@ -63,7 +65,8 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     else there();
   }
   function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed && p.facts.doing !== "rides" && p.facts.doing !== "lost" && p.facts.doing !== "down") yield p.friend.f; }
-  return {
+  const it: Convoy = {
+    joins: false,
     get on() { return on; }, get doing() { return doing; }, get offers() { return offers; }, get fixed() { return fixed; }, get voted() { return voted; },
     begin(at) { const way = firstWay(at.x, at.z, at.heading); return !!way && crew.change((s, t, who) => setOff(s, who, at, [way.to.x, way.to.z], t, WAITS)); },
     frame(now) {
@@ -72,7 +75,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       on = !!leg && (s.stage === "flies" || s.stage === "haven") && key === s.seed + "/" + leg.n;
       // (Gusts, vents and the bulging front of the storm go by the clock of the flight: it is the same for all.)
       if (s.stage !== "meets") { const off = t - f.t; f.t += Math.abs(off) > 0.5 ? off : off * 0.05; }
-      if (!on) { doing = "meets"; crew.set({ ...fresh() }); return; }
+      if (!on) { doing = "meets"; crew.set({ ...fresh(), fixed: it.joins }); return; }
       const { run } = course;
       if (run.end && run.end !== "landed") lost = true;
       // (Whom the storm has caught at the end of a leg, as the keeper has it, is lost, whatever they think themselves.)
@@ -90,4 +93,5 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     },
     improve(c) { if (fixed) return; fixed = true; course.improve(c); }, vote(way) { voted = way; }, giveIn() { lost = true; },
   };
+  return it;
 }

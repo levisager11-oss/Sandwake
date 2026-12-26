@@ -44,6 +44,8 @@ export interface Ui {
   /** How much of what a lesson asks for is done, 0 to 1; null: no lesson. */
   got(share: number | null): void;
   start(): void;
+  /** Whether the button of the title does anything just now. */
+  ready(on: boolean): void;
   /** Back to the title. */
   title(): void;
   /** The journey is over: a button leads back to the title. */
@@ -133,6 +135,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     telling = setTimeout(() => { news.classList.remove("on"); telling = setTimeout(nextNews, 1100); }, news0.length ? 4200 : 6500);
   }
   const ui: Ui = {
+    ready(on) { go.classList.toggle("waits", !on); },
     blind: false,
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { menu.level(now); },

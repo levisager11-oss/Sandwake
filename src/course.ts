@@ -20,7 +20,7 @@ import { nearest, type Near, type Rock } from "./world/rocks";
 import { countRock, havensNear, lookAhead, type Haven } from "./world/havens";
 import { rand2 } from "./world/noise";
 import { nearestStone, type FindKind } from "./world/places";
-import { before, lead, move, type Storm } from "./world/storm";
+import { before, depth, lead, move, type Storm } from "./world/storm";
 
 const about = (raid: Raid): boolean => { for (const r of raid.raiders) if (!r.done) return true; return false; };
 /** One of a few short lines for each kind of haven; a haven keeps its own. (Sand gets into the rooms among the dunes alone.) */
@@ -99,9 +99,10 @@ export interface Course {
   after(dt: number): void;
   /**
    * After a leg, every picture: waits for the next beat or the next choice. `blind`: how far keys or a
-   * stick must be pushed to move the mark; 0 for a finger or a mouse, which can point at a tag.
+   * stick must be pushed to move the mark; 0 for a finger or a mouse, which can point at a tag. True: in the haven of a group
+   * the hands have beaten once more, and nothing was there to choose.
    */
-  wait(hands: Controls, dt: number, blind: number): void;
+  wait(hands: Controls, dt: number, blind: number): boolean;
   /** Works for about `ms` on the havens one will be able to choose from, long before they are needed. */
   prepare(ms: number): void;
   /** A new aircraft is in the air after a crash. */
@@ -181,7 +182,8 @@ export function createCourse(o: {
 
   /** Two new darts at every haven, for the one that carries any. */
   function prey(): void {
-    const { darts } = o.craft(), many = raidersOn(journey.seed, run.leg, settings.raiders && !daily);
+    // (Raiders that hunt a whole group are to come.)
+    const { darts } = o.craft(), many = given ? 0 : raidersOn(journey.seed, run.leg, settings.raiders && !daily);
     raid = many || darts ? newRaid(run, o.flight(), journey.seed, many, darts) : null; shaken = 0;
   }
   function setOut(next: Run): void { moor = null; run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); prey(); }
@@ -322,26 +324,26 @@ export function createCourse(o: {
     get table() { const f = o.flight(); let near = Infinity; for (const k of tables) near = Math.min(near, Math.hypot(k.x - f.x, k.z - f.z) - k.r); return near; },
     after(dt) { if (raid && run.end) raidStep(raid, run, o.flight(), run.world, dt); },
     wait(hands, dt, blind) {
-      if (given) return;
-      if (run.end === "landed" && journey.at) {
+      if (run.end === "landed" && journey.at && !given) {
         // It does not stop while one reads and chooses: it comes on until it stands where the next leg begins.
         const f = o.flight(), s = run.storm;
         if (lead(s, f.x, f.z) > gap(journey.legs, won)) { move(s, dt, haste(journey.legs)); run.ahead = before(s, f.x, f.y, f.z, f.t); }
       }
       // Keys and sticks move the mark and take with a beat. A finger or a mouse has to hit the tag:
       // a stray touch beside it must not choose anything.
-      if (!plated || havenUi.open && !blind) { empty = 0; return; }
+      if (!plated && !(given && run.end === "landed") || havenUi.open && !blind) { empty = 0; return false; }
       if (havenUi.open) {
         const up = settings.invert ? -hands.y : hands.y, by = Math.abs(hands.x) > Math.abs(up) ? hands.x : -up;
         moved = Math.max(0, moved - dt);
         if (Math.abs(by) > blind && moved <= 0) { havenUi.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < blind * 0.5) moved = 0;
       }
       empty = hands.beat > 0.3 ? (empty > 0.6 ? -1 : 0) : Math.max(0, empty) + dt;
-      if (empty !== -1) return;
+      if (empty !== -1) return false;
       empty = 0;
+      if (given) { if (!havenUi.open) return true; havenUi.steer(0); return false; }
       const f = o.flight();
       if (run.end !== "landed") {
-        if (daily) { o.onRetry(); return; }
+        if (daily) { o.onRetry(); return false; }
         o.onAgain();
         anew();
       } else if (!journey.at) {
@@ -355,6 +357,7 @@ export function createCourse(o: {
           havenUi.ways(f.x, f.z, run.storm.heading, ways(journey, f.x, f.z, run.storm.heading, o.craft().takes), (w) => { stage = "ready"; go(w); });
         }, o.craft().name);
       } else if (havenUi.open) havenUi.steer(0);
+      return false;
     },
     prepare(ms) {
       if (known === run || roams) return;
@@ -379,7 +382,7 @@ export function createCourse(o: {
       setOut(newRun(f, a, leg.n, leg.gap, leg.from ? leg.from.table : still(old, leg.to.table), anew0 ? 1 : journey.hull, leg.to.table, ruled(leg.haste)));
       o.onOut();
     },
-    blow(storm) { Object.assign(run.storm, storm); },
+    blow(storm) { Object.assign(run.storm, storm); if (run.end) { const f = o.flight(); run.ahead = before(run.storm, f.x, f.y, f.z, f.t); run.inside = depth(run.ahead) * run.thin; } },
     get earned() { return run.score.points + brings; },
     offers: () => choices(journey), improve(c) { take(journey, c); },
     resume() {

@@ -9,7 +9,9 @@ import { newPose, poseWings } from "./flight/wings";
 import { createCockpit } from "./cockpit";
 import { createHangar, type CraftModel } from "./craft";
 import { createTeaching, nameOf, textOf } from "./lesson";
-import { createTogether } from "./together";
+import { createCompany, newCode } from "./company";
+import type { Place as Berthing } from "./convoy";
+import { pageLine } from "./net/line";
 import { createFormation, put, VIEW } from "./formation";
 import { createHunters } from "./hunters";
 import { createInput } from "./input";
@@ -128,6 +130,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let mode: Mode = "journey", lessonAt = 0;
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
+  const havenUi = createHavenUi(root);
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
   const vents = createVents(stage.light, stage.uniforms.uSoot), birds = createBirds(stage.light);
   stage.scene.add(birds.mesh);
@@ -192,6 +195,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const to = formation.awaited && mine(formation.awaited) ? formation.awaited : flies;
     if (formation.awaited || kind !== to) { hangar.build(to); formation.choose(to); }
     settings.craft = kind; save(settings);
+    if (mode === "together") { company.press(); return; }
     if (mode === "free") { flyFree(); return; }
     flying = true; since = 0; input.center(); ui.start();
     course.begin();
@@ -204,7 +208,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // A key or a gamepad starts the flight and holds the stick at once.
     if (!flying && (source === "keys" || source === "pad")) start();
     // The storm only sets out when somebody holds the stick.
-    if (flying && !course.run.end && !taken) {
+    if (flying && !course.run.end && !taken && mode !== "together") {
       taken = true;
       // (A free flight stays one; its storm sets out from where one is now.)
       if (mode === "free") roam(); else if (since > 2.5) course.begin();
@@ -230,7 +234,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     ui.ways.set(mode);
     const on = formation.awaited ?? kind, wears = worn(on);
     // (Whoever has never landed is told how to fly there instead. Those that have not been earned are there as well: a touch says what one has to do for them.)
-    const cloths: Choice[] = (mode === "journey" || mode === "free") && mine(on) && (given || settings.landed || settings.feats.done.length > 0) ? [null, ...SAILS[on]].map((id) => ({ text: id ? featName(id) : T.ownCloth, cloth: CLOTH[id ?? on], here: id === wears, locked: !!id && !owns(id), pick() {
+    const cloths: Choice[] = (mode === "journey" || mode === "together" || mode === "free") && mine(on) && (given || settings.landed || settings.feats.done.length > 0) ? [null, ...SAILS[on]].map((id) => ({ text: id ? featName(id) : T.ownCloth, cloth: CLOTH[id ?? on], here: id === wears, locked: !!id && !owns(id), pick() {
       asks = id;
       if (!id || owns(id)) { if (id) settings.sails[on] = id; else delete settings.sails[on]; save(settings); hangar.rig(on); }
       dress();
@@ -246,7 +250,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       ui.chooser.show({ name: SPECS[day.craft].name, go: T.start, many: TRIES, at: 0, full: left, line: date + ". " + (left === TRIES ? T.dayNone : left > 1 ? T.dayLeft.replace("*", String(left)) : left ? T.dayLast : T.dayDone.replace("*", String(t.best))) });
       return;
     }
-    const plate = plateOf(on, mine(on), flies, settings.deeds); if (asks && sailFor(asks) === on) plate.line = featName(asks) + ": " + featLine(asks);
+    const plate = plateOf(on, mine(on), flies, settings.deeds); if (mode === "together") { const { line, go: word, ready } = company.plate(); plate.go = word; if (line) plate.line = line; ui.ready(ready); } else ui.ready(true); if (asks && sailFor(asks) === on) plate.line = featName(asks) + ": " + featLine(asks);
     ui.chooser.show(plate);
   };
   dress();
@@ -259,7 +263,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (Not while the camera is still on its way back to the title.)
     if (!flying && beside === 1 && next) { formation.choose(next); if (own(next)) { settings.craft = next; save(settings); } dress(); }
   };
-  ui.chooser.onDrag = (dx) => { if ((mode === "journey" || mode === "free") && !underway && !ui.ways.asking) formation.pull(dx); };
+  ui.chooser.onDrag = (dx) => { if ((mode === "journey" || mode === "together" || mode === "free") && !underway && !ui.ways.asking) formation.pull(dx); };
   /** Back to the title when a journey is over: to try another aircraft. */
   ui.onTitle = () => {
     if (!flying || underway || map.isOpen || photo.isOpen || fell >= 0 || !course.run.free && (!course.run.end || course.run.end === "landed")) return;
@@ -269,7 +273,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   ui.menu.onTitle = () => {
     if (!flying || underway || fell >= 0) return;
     course.giveUp(); toTitle();
-    if (mode === "free") toFree(); else if (mode === "today") visit(() => { change(day.craft); return dawn(); }, day.hour); else if (mode === "school") yard(); else home();
+    if (mode === "together") return; if (mode === "free") toFree(); else if (mode === "today") visit(() => { change(day.craft); return dawn(); }, day.hour); else if (mode === "school") yard(); else home();
   };
   ui.menu.onOpen = () => { input.clear(); ui.chooser.on = false; if (document.pointerLockElement) document.exitPointerLock(); };
   ui.menu.onClose = () => { ui.chooser.on = !flying; awake = flying ? 0 : awake; input.clear(); };
@@ -279,6 +283,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     haul.arms = null; if (afoot) climbIn(); emptyHands(); stood = null; away = 0; teaching.end(); ui.got(null); fallenHere(null); chosen = null;
     flying = taken = false; since = 0; titleView = chase.heading; advised = 0; // (what one was told belongs to that flight)
     formation.reset(); input.clear(); legUi.hide(); ui.title(); dress();
+    if (mode === "together") { void company.open(); home(); } // (that group flies on without one)
     legUi.frame(null, 0, 0, false); // (it is only told while somebody flies: the mark over the goal, the line and the points would stay)
   }
 
@@ -325,7 +330,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Another way is chosen on the title: it shows its own place. */
   function pickWay(next: Mode): void {
     if (flying || next === mode) return;
-    const was = mode; mode = next; if (next !== "school") teaching.release();
+    const was = mode; mode = next; if (was === "together") company.close(); if (next !== "school") teaching.release();
     if (!own(flies)) flies = settings.craft;
     dress();
     if (next === "school") { teaching.prepare(); yard(); }
@@ -333,7 +338,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       freshDay(); dress();
       visit(() => { change(day.craft); return dawn(); }, day.hour);
     } else if (next === "free") toFree();
-    else if (was !== "journey") home();
+    else { if (next === "together") void company.open(); if (was !== "journey" && was !== "together") home(); }
   }
   /** Another aircraft at once: only where nobody can see it. */
   function change(to: Craft): void { if (kind !== to) { hangar.build(to); formation.choose(to); formation.reset(); } body.shade(!mine(kind)); }
@@ -352,22 +357,20 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     flying = true; since = 0;
   }
 
-  // --- Together (so far only the proof of it, in test builds) ------------------------------------------
-  /** Beside a friend, a little behind their wingtip; or where the first one begins, the same place for everybody. */
-  async function flyTogether(friend: Flight | null): Promise<void> {
-    const at = placeAt(16.6), beside0 = (): Flight => {
-      if (!friend) return begin(at.x, at.z, sunwardAt(16.6) + ACROSS + ASIDE, 90);
-      const s0 = Math.sin(friend.heading), c0 = Math.cos(friend.heading), x = friend.x + c0 * 26 - s0 * 14, z = friend.z + s0 * 26 + c0 * 14, g = begin(x, z, friend.heading, Math.max(25, friend.y - height(x, z)));
+  // --- Together --------------------------------------------------------------------------------------
+  /** One's aircraft somewhere else, in the air or on the table of a haven. */
+  async function take(at: () => Berthing, hour: number, far: boolean, there: () => void): Promise<void> {
+    const make = (): Flight => {
+      const { x, z, heading, up, stands } = at(), g = begin(x, z, heading, up, f.t);
+      if (stands) { g.y = stands.table.top + g.spec.stand; g.vx = g.vy = g.vz = g.speed = 0; g.onSand = true; g.rest = 1; g.pitch = 0; g.above = 0; }
       return g;
     };
-    ui.start(); input.center(); legUi.hide(); mode = "free"; dress();
-    if (!friend || Math.hypot(friend.x - f.x, friend.z - f.z) > 3000) { if (!await travel(() => { change(settings.craft); return beside0(); }, 16.6)) return; }
-    f = beside0(); last = { ...f }; Object.assign(seen, f); chase.reset(f);
-    const to = course.way?.to ?? null; course.outing(freeRun(f, false, to?.table), to, true);
-    flying = taken = true; since = 0; beside = 0;
+    ui.start(); ui.over(false); input.center(); legUi.hide(); havenUi.hide(); fell = -1; ui.veil(0);
+    if (far && !await travel(() => { change(settings.craft); if (afoot) climbIn(); stood = null; away = 0; emptyHands(); return make(); }, hour)) return;
+    f = make(); last = { ...f }; Object.assign(seen, f); chase.reset(f); haul.arms = null; if (afoot) climbIn(); stood = null; away = 0;
+    flying = true; since = 0; beside = 0; taken = company.free;
+    there();
   }
-  const together = TESTING ? createTogether({ root, scene: stage.scene, renderer: stage.renderer, level: stage.numbers.quality, world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
-    own: () => ({ kind, sail: worn(kind), f, hands }), fly: (friend) => void flyTogether(friend) }) : null;
 
   // --- The daily run -------------------------------------------------------------------------------
   let day = dayOf(idOf(new Date())), sites: Fallen[] = [], counting = false, tried = false; // whether this try will count, and whether it does already
@@ -440,7 +443,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
-    flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi: createHavenUi(root),
+    flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi,
     onShaken: (many) => feats.shook(many), onJourney: () => feats.begin(),
     onEarned(c) { if (c !== "heron") feats.did(c); if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut() { input.center(); if (mode === "today") strew(); },
@@ -454,6 +457,19 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (tried) { settings.day = { ...t, best }; if (day.id === idOf(new Date())) score(total, "today"); if (f.crashed) reportFallen(day.id, { x: f.x, z: f.z, turn: f.heading, craft: day.craft, leg: course.run.leg }); }
       return { best, name: T.dayBest };
     },
+  });
+
+  // Who flies with one.
+  const company = createCompany({
+    root, title: root.querySelector<HTMLElement>(".title")!, scene: stage.scene, renderer: stage.renderer, level: stage.numbers.quality, course, havenUi,
+    world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
+    // (Until there is a server only the test page can bring anybody together: whoever has it open is in the same group.)
+    line: (code) => TESTING ? pageLine("sandwake-" + code.toLowerCase()) : Promise.resolve(null), code: () => TESTING ? "DUNES" : newCode(), name: () => "",
+    own: () => ({ kind, sail: worn(kind), f, hands }), hour: () => stage.time, take: (at, hour, far, there) => void take(at, hour, far, there),
+    watch(on) { if (on) { fell = -1; ui.veil(0); } body.group.visible = !on; chase.reset(f); },
+    project(x, y, z) { spot3.set(x - stage.origin.x, y, z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse); const front = spot3.z < 0; spot3.applyMatrix4(stage.camera.projectionMatrix); return { x: spot3.x * 0.5 + 0.5, y: 0.5 - spot3.y * 0.5, front }; },
+    told() {}, over(points) { settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
+    copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 
   // --- From within -----------------------------------------------------------------------------
@@ -714,7 +730,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
-    else if (taken) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward));
+    else if (taken && !(mode === "together" && ui.menu.isOpen)) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward));
+    if (mode === "together") company.step(performance.now(), STEP);
     if (afoot && !run.end) { afoot.caught = course.stand(afoot.walker, afoot.caught, indoors > 0.5, STEP); tore ||= course.moor!.torn >= 0; }
     // Sitting in it while the ropes hold: the storm rolls over, until the wings beat.
     else if (flying && taken && !run.end && course.moored && hands.beat < 0.3) { course.stand(f, 0, true, STEP); tore ||= course.moor!.torn >= 0; }
@@ -738,6 +755,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** After a crash: back over the way it came, high enough to look around. */
   function again(): void {
     const { x, z, up } = backFrom(f.x, f.z, f.heading), flown = taken;
+    if (mode === "together" && company.aloft) { if (!company.fallen()) { f = begin(x, z, f.heading, up, f.t); last = { ...f }; chase.reset(f); taken = false; } return; }
     if (course.run.free) { f = begin(x, z, f.heading, up, f.t); last = { ...f }; chase.reset(f); haul.arms = null; if (afoot) climbIn(); stood = null; away = 0; teaching.fetch(f); return; }
     f = begin(x, z, toward = course.aim(x, z, f.heading), up, f.t);
     taken = false; // it flies by itself until the next beat, and in peace
@@ -805,7 +823,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     ui.views(flying && !run.end && !afoot && cockpit.has(kind));
     // (On the title only once nothing else is being built, and nobody is swiping on.)
     if (flying || !hangar.busy && beside === 1 && formation.settled && formation.alone && !formation.awaited && mine(kind)) cockpit.want(kind);
-    cockpit.look(settings.inside && flying && share === 0 && !afoot && run.end !== "landed", body, dt || 1 / 60);
+    cockpit.look(settings.inside && flying && !company.watched && share === 0 && !afoot && run.end !== "landed", body, dt || 1 / 60);
     if (cockpit.inside) fov = cockpit.place(seen, chase, aspect, settings.calm, dt, eye, turn);
     ui.within(cockpit.inside, cockpit.lid);
     const who = afoot ?? stood;
@@ -860,12 +878,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     map.frame(real);
     { const { run } = course; ui.menu.offer(!map.isOpen && !photo.isOpen && !underway && !ui.ways.asking && !ui.sheetOpen && fell < 0); ui.menu.where(!flying ? "title" : run.free || run.end ? "flight" : "journey"); ui.menu.frame(input.source); }
     if (map.covers) { sound.pause(true, true); return; }
-    const still = ui.sheetOpen || map.isOpen || photo.isOpen || flying && ui.menu.isOpen;
+    // (Nobody can stop the time for others: together, the practice pilot flies while one is busy.)
+    const still = !(mode === "together" && company.aloft) && (ui.sheetOpen || map.isOpen || photo.isOpen || flying && ui.menu.isOpen);
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
-    if (course.run.end && fell < 0 && since > 1 && !still) course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0);
+    if (course.run.end && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
+    const eyes = mode === "together" ? company.watched : null; if (mode === "together" && company.aloft && !eyes) taken = company.free;
     if (fell < 0 && course.run.end !== "landed" && !(flying && taken)) toward = course.idle(dt);
     course.prepare(1); if (flying && !still) course.roam(dt);
     if (fell >= 0) {
@@ -875,7 +895,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       ui.veil(smooth(0.62, 1.0, fell) * (1 - smooth(1.1, 1.75, fell)));
       if (fell > 1.75) fell = -1;
     }
-    if (flying) stage.time = later(stage.time, dt);
+    if (flying) stage.time = mode === "together" && company.on ? company.hour : later(stage.time, dt);
     flow(stage.time); places.hour = stage.time;
     // Ash in the air: it thickens and thins slowly, as one flies into it.
     { const want = flying && !f.crashed ? course.run.embers.ash : 0; stage.soot += (want - stage.soot) * (1 - Math.exp(-0.7 * dt)); if (stage.soot < 0.002) stage.soot = 0; }
@@ -886,6 +906,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42 && !onDark);
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
+    // Through a friend's eyes: one's own aircraft goes where theirs is.
+    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); company.step(performance.now(), 0); }
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     stride(dt); dressWounds();
@@ -897,12 +919,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const { run, world, tables, calm } = course;
     put(body, seen, pose, stage.origin, dt);
     formation.show(between, stage.origin, dt); teaching.show(between, stage.origin, stage.dim, dt);
-    if (together?.on) together.frame(performance.now(), dt, stage.origin, real, worked);
+    if (mode === "together") { company.frame(performance.now(), dt, { origin: stage.origin, view: titleView, title: !flying }); if (company.aloft) body.group.visible = !company.watched; }
     if (stage.numbers.quality !== level) {
       ui.level(stage.numbers.quality);
       rocks.setLevel(level = stage.numbers.quality);
       havens.setLevel(level); places.setLevel(level);
-      storm.setLevel(level); hangar.setLevel(level); hunters.setLevel(level); together?.setLevel(level);
+      storm.setLevel(level); hangar.setLevel(level); hunters.setLevel(level); company.setLevel(level);
     }
     const load = flying ? course.load : null;
     if (load !== loaded || body !== laden) (laden = body).cargo(loaded = load);
@@ -966,7 +988,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     ui.got(flying ? teaching.got : null);
     if (flying) dayOn();
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
-    ui.over(flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
+    ui.over(mode !== "together" && flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
     // (A computer stands still for a second when it first draws another land. While one reads the plate of a haven or has the menu open nobody sees that; but not under a moving finger.)
     if (!measuring) { stage.rest = flying && (ui.menu.isOpen || course.waits) && performance.now() - stirred > 700; stage.idle = !flying && !hangar.busy && performance.now() > settled; }
     if (draw) stage.draw(seen.t, dt);
@@ -1015,7 +1037,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
 
   const recorder = createRecorder();
-  let worked = 0; // the processor's part of the last picture (ms)
 
   // --- The clock -------------------------------------------------------------------------------
   let before = 0, running = 0, begun = false;
@@ -1024,7 +1045,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const real = before ? (now - before) / 1000 : 0;
     before = now;
     const began = performance.now();
-    frame(Math.min(real, 1)); worked = performance.now() - began;
+    frame(Math.min(real, 1));
     if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build + bridges.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
   const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };
@@ -1059,7 +1080,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     /** For checks: looks at another aircraft, as a swipe does. */
     choose: formation.choose,
     cockpit,
-    together,
+    company,
     get teaching() { return teaching.now; }, get mode() { return mode; }, travel, pickWay, teach, get afoot() { return afoot; }, berths, get body() { return body; }, climbOut, climbIn, places, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
     /** For checks: the hands of the pilot who flies the title, on the way to the goal. */
     steer(): void { const g = course.run.goal; autopilot(f, course.world, input.controls, nearest, Math.atan2(g.x - f.x, -(g.z - f.z))); },

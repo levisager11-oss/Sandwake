@@ -28,7 +28,7 @@ export interface Facts {
   points: number;
   /** When the flare was lit (s, the group's clock), 0: not yet. */
   flare: number;
-  /** Has chosen what to improve; and the way chosen, -1 for none. */
+  /** Has chosen what to improve (or, come too late for this leg, wants to be on the next); and the way chosen, -1 for none. */
   fixed: boolean; vote: number;
 }
 export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1 });
@@ -136,7 +136,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
     const here = [...facts.keys()];
     if (!here.length) { s.stage = "over"; return s; }
     if (here.every((who) => { const f = facts.get(who)!; return f.leg !== leg.n ? !s.crew.includes(who) : f.fixed && f.vote >= 0; })) s.until = Math.min(s.until, t + SOON);
-    if (t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; leave(s, [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w))], { x: at[0], z: at[1] }, at, chosen(was, facts), gap(leg.n, Math.max(0, won)), t); }
+    if (t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; leave(s, [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], { x: at[0], z: at[1] }, at, chosen(was, facts), gap(leg.n, Math.max(0, won)), t); }
     return s;
   }
 

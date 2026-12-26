@@ -299,7 +299,24 @@
 @media (max-height: 340px) { .photo .row-of { bottom: calc(6px + env(safe-area-inset-bottom)); } #ui .photo .shutter { width: 52px; height: 52px; } #ui .print p { font-size: 13px; } }
 @media (max-width: 340px) { .photo .dial { width: 38px; height: 38px; } #ui .photo .out { padding: 0 9px 1px; } }
 @media (prefers-reduced-motion: reduce) { .photo .flash.on { opacity: .4; } }
-/* Only in builds for testing: the proof of flying together. */
-.together { position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translateX(-50%); display: flex; gap: 8px; align-items: center; font-size: 15px; white-space: nowrap; text-shadow: 0 0 9px var(--halo); }
-#ui.aloft .together:not(.on) { display: none; }
-@media (max-width: 600px) { .together { top: calc(env(safe-area-inset-top) + 176px); } }
+/* Flying together. On the title: the code, a field for a friend's, who is there. */
+.meet { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(64px + env(safe-area-inset-top)); width: 206px; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; text-align: left; cursor: default; font-size: 15px; text-shadow: 0 0 9px var(--halo); }
+.meet[hidden] { display: none; } .meet .code { font: 400 25px/1 B612, monospace; letter-spacing: 3px; } .meet > p:first-child, .meet .folk, .meet .note { grid-column: 1 / -1; }
+.meet > p:first-child { font-size: 13px; opacity: .8; margin-bottom: -4px !important; }
+.meet form { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0; } .meet input { flex: 1; min-width: 0; font: 400 15px B612, monospace; color: inherit; text-transform: uppercase; background: var(--press); border: 1px solid var(--line); border-radius: 3px; padding: 0 9px; min-height: 36px; -webkit-user-select: text; user-select: text; pointer-events: auto; }
+.meet input::placeholder { text-transform: none; font: 400 14px Federo, serif; color: inherit; opacity: .6; }
+.meet .folk { display: flex; flex-wrap: wrap; gap: 2px 12px; } .meet .folk i, .crew i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 0 1px rgba(20, 14, 10, .45); }
+#ui .go.waits { opacity: .62; font-size: clamp(15px, 3.2vh, 20px); }
+@media (max-aspect-ratio: 5/4) { .meet { right: 50%; transform: translateX(50%); top: calc(178px + env(safe-area-inset-top)); width: min(300px, 86vw); } }
+@media (max-height: 420px) and (min-aspect-ratio: 5/4) { .meet { top: calc(52px + env(safe-area-inset-top)); width: 168px; } }
+/* In the air: a name under an aircraft, a thin mark at the edge for one that is not in the picture. */
+.mate { position: absolute; left: 0; top: 0; will-change: transform, opacity; font-size: 14px; white-space: nowrap; text-shadow: 0 0 7px var(--halo), 0 0 2px var(--halo); }
+.mate b { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); font-weight: 400; } .mate i { display: none; }
+.mate.aside i { display: block; position: absolute; width: 4px; height: 34px; margin: -17px 0 0 -2px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 14, 10, .35); }
+.mate.aside b { transform: translate(-100%, -50%); left: -9px; } .mate.aside.left b { transform: translate(0, -50%); left: 9px; }
+/* In the haven, or looking on: who is where, and who is for what. */
+.crew { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 15px; line-height: 1.5; text-shadow: 0 0 9px var(--halo); } .crew[hidden] { display: none; }
+.crew p { display: flex; align-items: baseline; gap: 2px; opacity: .72; } .crew p.done { opacity: 1; } .crew b { font-weight: 400; margin-right: 9px; } .crew span { font-size: 13px; opacity: .85; } .crew .foot { margin-top: 4px; opacity: .9; }
+@media (max-aspect-ratio: 5/4) { .crew { bottom: auto; top: calc(74px + env(safe-area-inset-top)); } }
+.plate.group { pointer-events: auto; } #ui .plate .tale { display: block; font-size: 15px; } #ui .plate .foot { gap: 8px; margin-top: 12px; } #ui .plate .tag { border-color: var(--ink); } #ui .plate .strong { background: var(--ink); color: var(--bone); }
+#ui .meet .tag { font-size: 14px; white-space: nowrap; }
