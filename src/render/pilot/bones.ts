@@ -31,7 +31,7 @@ function between(o: Float64Array, i: number, a: number, b: number, k: number): v
   o[i] = x; o[i + 1] = y; o[i + 2] = z; o[i + 3] = u; o[i + 4] = v; o[i + 5] = w; o[i + 6] = y * w - z * v; o[i + 7] = z * u - x * w; o[i + 8] = x * v - y * u;
 }
 /** Turns what stands at `i` about an axis in its own space. */
-function spin(o: Float64Array, i: number, from: number, x: number, y: number, z: number, angle: number): void {
+export function spin(o: Float64Array, i: number, from: number, x: number, y: number, z: number, angle: number): void {
   const c = Math.cos(angle), s = Math.sin(angle), v = 1 - c;
   const a = c + x * x * v, b = x * y * v + z * s, d = x * z * v - y * s, e = x * y * v - z * s, f = c + y * y * v, g = y * z * v + x * s, h = x * z * v + y * s, j = y * z * v - x * s, k = c + z * z * v;
   const p = o[from], q = o[from + 1], r = o[from + 2], t = o[from + 3], u = o[from + 4], w = o[from + 5], l = o[from + 6], m = o[from + 7], n = o[from + 8];

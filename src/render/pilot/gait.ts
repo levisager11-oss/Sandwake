@@ -8,7 +8,7 @@ import { ARMS, BEND, bendBack, BREAST, FACE, FOOT_TURN, GRIP, HIPS, HIPS_TURN, K
 const PI = Math.PI;
 export type Ground = (x: number, z: number) => number;
 /** What of a pilot the legs have to know. (All of it in the world.) */
-export interface Going { x: number; y: number; z: number; yaw: number; pitch: number; pace: number; gait: number; slide: number; wind: { x: number; z: number }; breath?: number }
+export interface Going { x: number; y: number; z: number; yaw: number; pitch: number; pace: number; gait: number; slide: number; wind: { x: number; z: number }; breath?: number; /** How long a step is (m), for whoever does not walk like the walker. */ step?: number }
 
 interface Foot {
   /** Where it stands or last stood: its middle, on the sand, which way it points and how the sand rises along it. */
@@ -57,7 +57,7 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
   g.lastX = w.x; g.lastZ = w.z;
   g.pace += (w.pace - g.pace) * soon; g.going += (ease(0.15, 0.7, w.pace) - g.going) * (1 - Math.exp(-7 * dt)); g.run += (ease(2.5, 3.9, w.pace) - g.run) * soon * 0.7;
   g.breath += ((w.breath ?? 0) - g.breath) * soon * 0.2; g.blown += (Math.min(32, Math.hypot(w.wind.x, w.wind.z)) - g.blown) * soon * 0.4;
-  const { going, run } = g, slide = clamp(w.slide, 0, 1), step = 0.74 + 0.0935 * g.pace;
+  const { going, run } = g, slide = clamp(w.slide, 0, 1), step = w.step ?? 0.74 + 0.0935 * g.pace;
 
   // Which way it faces. Whoever walks aside or back turns the hips half that way; whoever stands turns the head first.
   const way = near(Math.atan2(g.goX, -g.goZ) - w.yaw), back = Math.abs(way) > 1.75, off = back ? near(way + PI) : way;
