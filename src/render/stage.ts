@@ -18,6 +18,7 @@ import { createSand } from "./sand";
 import { createScatter } from "./scatter";
 import { slimUniforms } from "./slim";
 import { tideUniforms } from "./strand.glsl";
+import { roll, swellUniforms } from "./swell";
 import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
 import { torchUniforms } from "./torch";
@@ -183,6 +184,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
+  swellUniforms.uChop.value = detail.chop;
   // (Built while the game runs, as if it were already part of the scene.)
   const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil), sand = createSand(ground, detail, lighting.uniforms, late, { ...heaven.sees, uLava: { value: detail.lava }, uRubble: { value: detail.rubble } });
@@ -325,6 +327,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
       { const tide = tideUniforms.uTide.value as number[]; tide[0] = levelAt(stage.time); tide[1] = Math.max(-0.1, wetAt(stage.time)); } // (what lies low never quite dries)
+      roll(t);
       lighting.soot = stage.soot;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);

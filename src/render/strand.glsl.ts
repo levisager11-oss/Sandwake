@@ -4,11 +4,12 @@ import type { IUniform } from "three";
 import { DOMED_GLSL } from "./clouds";
 import { BAR, SURF } from "../world/bays";
 import { CELLS, POINTS } from "./clipmap";
+import { swellUniforms } from "./swell";
 import { HIGH, LOW } from "../world/tide";
 import { FALL } from "../world/lands";
 
 /** x: how high the water stands in the bays now (m); y: how high everything is still soaked; z: from here on the net of the ground itself lies as high as the water (m from the eye), and w: over so many metres it rises to it. */
-export const tideUniforms: Record<string, IUniform> = { uTide: { value: [LOW, LOW, 260, 240] } };
+export const tideUniforms: Record<string, IUniform> = { uTide: { value: [LOW, LOW, 260, 240] }, ...swellUniforms };
 
 /** `told.y` of a place (see COAST_GLSL) at the crest of the bar, and at the surf outside of it. */
 export const CRESTS = BAR + FALL - SURF;
@@ -85,7 +86,13 @@ Strand strand(vec2 px, vec2 py, float foot, float y, float steep, float level, f
   float line = smoothstep(0.62, 0.0, abs(y - ${(HIGH + 0.15).toFixed(2)} - 1.5 * (broad.y - 0.5) - 0.8 * (small.y - 0.5))) + 0.7 * smoothstep(0.34, 0.0, abs(y - 3.0 - 1.9 * (broad.z - 0.5) - 0.7 * (small.z - 0.5)));
   float wrack = line * smoothstep(0.47, 0.62, torn.z * 0.55 + torn.y * 0.30 + small.x * 0.15 + 0.10 * (line - 0.5));
   // And a green film on what hardly ever dries, in the creeks above all.
-  float green = smoothstep(-0.35, -1.25, y + 0.8 * (small.z - 0.5)) * smoothstep(0.44, 0.62, small.y * 0.6 + broad.z * 0.4) * 0.55;
+  float green = smoothstep(-0.35, -1.25, y + 0.8 * (small.z - 0.5));
+  // (Where it grows is worked out and not read from a picture, turned from one size to the next: from the air one sees the whole floor of the bay, and it would come back like the leaves on a wallpaper.)
+  if (green > 0.0) {
+    vec2 b = vGround + uOrigin; const mat2 A = mat2(0.80, 0.60, -0.60, 0.80), B = mat2(0.28, -0.96, 0.96, 0.28);
+    float seen = 1.0 - smoothstep(1.2, 4.0, foot), beds = 0.55 * noise(b / 46.0, 497u) + 0.38 * noise(A * b / 17.0, 498u) + 0.26 * seen * noise(B * b / 5.3, 499u);
+    green *= smoothstep(0.02, 0.42, beds + 0.5 * (small.y - 0.5) * seen) * 0.50;
+  }
   o.colour = mix(o.colour, vec3(0.150, 0.185, 0.070), green);
   o.colour = mix(o.colour, o.colour * mix(vec3(0.72, 0.70, 0.67), vec3(0.47, 0.445, 0.42), soaked), damp);
   o.colour = mix(o.colour, mix(vec3(0.075, 0.058, 0.032), vec3(0.150, 0.110, 0.050), small.x), clamp(wrack, 0.0, 1.0) * 0.86);
