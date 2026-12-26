@@ -570,7 +570,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- On foot ---------------------------------------------------------------------------------
   /** On whose table one walks about; and being inside. */
   let guest: Haven | null = null;
-  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms) => { root.classList.add("dims"); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove("dims"); }); }, within(on) { root.classList.toggle("within", on); } });
+  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms) => { root.classList.add("dims"); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove("dims"); }); }, within(on) { root.classList.toggle("housed", on); } });
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
@@ -685,6 +685,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** One picture on foot: legs, eyes, and what the hands do. */
   function stride(dt: number): void {
     const may = mode === "together" ? company.can(afoot?.walker ?? null) : null, or = mode === "together" ? company.else() : null; footUi.other(or?.says ?? null);
+    root.classList.toggle("guests", !!guest || !!guestAt());
     footUi.button(through() ?? may ?? (mayLeave() ? "out" : mayBoard() ? "in" : null), input.source === "keys" || input.source === "mouse");
     const on = company.carried ? behind : afoot;
     footUi.ring(!!on && (away > 0.9 || on === behind), on?.deed ?? null, on?.done ?? 0, on === behind ? 1 : course.spares, course.moor ? fast(course.moor) : 0);
@@ -814,10 +815,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- The map and the photo mode ---------------------------------------------------------------
   const map = createMap(root), photo = createPhoto({ root, stage, ground: (x, z) => course.world.ground(x, z), stone: (x, y, z, out) => nearestStone(x, y, z, out, course.tables), clock: () => seen.t });
-  map.onWish = () => { input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
+  // (Inside of a haven there is neither: the map knows no walls, and the lens looks at the desert.)
+  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
   map.onFriend = (who) => { map.close(); company.visit(who); };
   map.onGoal = (g) => { chosen = g && { x: g.x, z: g.z, y: g.kind === "haven" ? havensNear(g.x, g.z, 60)[0]?.table.top ?? height(g.x, g.z) : height(g.x, g.z), name: g.name }; };
   photo.onWish = () => {
+    if (stay.on) return;
     const cam = stage.camera, within0 = cockpit.inside;
     input.clear(); lean0.setFromQuaternion(cam.quaternion, "YXZ");
     photo.open(within0 ? { x: chase.x, y: chase.y, z: chase.z, heading: chase.heading, pitch: chase.look, roll: chase.roll, fov: chase.fov }

@@ -1,5 +1,6 @@
 // How a room looks: stone, plaster, wood and cloth in light that has been worked out beforehand (tools/bake), with the sun's own discs of light drawn live. Everything in the space of the room.
 import { DOME, GALLERY, HALL } from "../../inside/dunes";
+import { TURN_GLSL } from "../sure.glsl";
 
 const f = (v: number): string => v.toFixed(5);
 const RINGS = DOME.rings.length;
@@ -10,10 +11,10 @@ const vec4 RING[${RINGS}] = vec4[${RINGS}](${DOME.rings.map((r) => "vec4(" + r.m
 bool inBays(float a) { return a < 0.0 ? a < ${f(GALLERY.to - Math.PI * 2)} : a > ${f(GALLERY.from)}; }
 /** Along the way to the sun: where it meets a wall that stands round the middle, on the far side (or, from beyond it, on the near one). */
 float meets(vec3 p, float r, float side) { vec2 d = uSunAt.xz; float a = dot(d, d), b = dot(p.xz, d), c = dot(p.xz, p.xz) - r * r, h = b * b - a * c; return h < 0.0 ? -1.0 : (-b + side * sqrt(h)) / a; }
-float arched(vec3 q, float r) { float bay = ${f((GALLERY.to - GALLERY.from) / GALLERY.bays)}, a = atan(q.x, q.z); a = a < ${f(GALLERY.from)} ? a + 6.2831853 : a; float x = abs(fract((a - ${f(GALLERY.from)}) / bay) - 0.5) * bay * r, s = max(0.0, (q.y - 2.07) / 1.68); return step(x, 1.42 * sqrt(max(0.0, 1.0 - s * s))) * step(q.y, 3.75); }
+float arched(vec3 q, float r) { float bay = ${f((GALLERY.to - GALLERY.from) / GALLERY.bays)}, a = turnOf(vec2(q.z, q.x)); a = a < ${f(GALLERY.from)} ? a + 6.2831853 : a; float x = abs(fract((a - ${f(GALLERY.from)}) / bay) - 0.5) * bay * r, s = max(0.0, (q.y - 2.07) / 1.68); return step(x, 1.42 * sqrt(max(0.0, 1.0 - s * s))) * step(q.y, 3.75); }
 /** How near a place in the dome lies to the next hole: distance to its middle, and how large that is. */
 vec2 hole(vec3 q) {
-  float r = length(q.xz), a = atan(q.x, q.z); vec2 best = vec2(length(q - vec3(0.0, ${f(DOME.foot + DOME.high * Math.sqrt(1 - (DOME.eye / DOME.wide) ** 2))}, 0.0)), ${f(DOME.eye)});
+  float r = length(q.xz), a = turnOf(vec2(q.z, q.x)); vec2 best = vec2(length(q - vec3(0.0, ${f(DOME.foot + DOME.high * Math.sqrt(1 - (DOME.eye / DOME.wide) ** 2))}, 0.0)), ${f(DOME.eye)});
   for (int i = 0; i < ${RINGS}; i++) { vec4 g = RING[i]; if (abs(r - g.x) > 1.2) continue; float n = 6.2831853 / g.y, k = (floor(a / n - g.w + 0.5) + g.w) * n; vec3 c = vec3(sin(k) * g.x, ${f(DOME.foot)} + ${f(DOME.high)} * sqrt(1.0 - g.x * g.x / ${f(DOME.wide ** 2)}), cos(k) * g.x); float d = distance(q, c); if (d - g.z < best.x - best.y) best = vec2(d, g.z); }
   return best;
 }
@@ -23,12 +24,12 @@ float sunlit(vec3 p) {
   // What stands in the way: the gallery and its rail, the wall of the well.
   if (p.y < ${f(HALL.rail)}) {
     bool behind = r > ${f(HALL.back - 0.1)};
-    if (behind && inBays(atan(p.x, p.z))) {
+    if (behind && inBays(turnOf(vec2(p.z, p.x)))) {
       float t = meets(p, 9.45, -1.0); if (p.y < ${f(HALL.floor - 0.1)}) { if (dot(p.xz, uSunAt.xz) > 0.0 || t < 0.0) return 0.0; vec3 q = p + uSunAt * t; if (arched(q, 9.45) < 0.5) return 0.0; }
       else if (t > 0.0 && dot(p.xz, uSunAt.xz) < 0.0 && p.y + uSunAt.y * t < ${f(HALL.rail)}) return 0.0;
     }
-    float t = meets(p, ${f(HALL.front)}, 1.0); vec3 q = p + uSunAt * t; if (t > 0.05 && q.y < ${f(HALL.rail)} && r < ${f(HALL.front - 0.03)} && inBays(atan(q.x, q.z))) return 0.0;
-    if (t > 0.05 && behind && p.y < ${f(HALL.rail)} && dot(p.xz, uSunAt.xz) < 0.0) { if (q.y < ${f(HALL.rail)} && inBays(atan(q.x, q.z))) return 0.0; }
+    float t = meets(p, ${f(HALL.front)}, 1.0); vec3 q = p + uSunAt * t; if (t > 0.05 && q.y < ${f(HALL.rail)} && r < ${f(HALL.front - 0.03)} && inBays(turnOf(vec2(q.z, q.x)))) return 0.0;
+    if (t > 0.05 && behind && p.y < ${f(HALL.rail)} && dot(p.xz, uSunAt.xz) < 0.0) { if (q.y < ${f(HALL.rail)} && inBays(turnOf(vec2(q.z, q.x)))) return 0.0; }
     if (r < ${f(HALL.well + 0.3)} && p.y < ${f(HALL.lip - 0.02)}) { vec3 w = p + uSunAt * (${f(HALL.lip)} - p.y) / uSunAt.y; if (length(w.xz) > ${f(HALL.well)}) return 0.0; }
   }
   // Up to the dome: an egg, so the way there is found in one go.
@@ -36,7 +37,7 @@ float sunlit(vec3 p) {
   if (h > 0.0) { float t = (-b + sqrt(h)) / a; vec3 q = p + uSunAt * t; if (q.y > ${f(DOME.foot)}) { vec2 g = hole(q); float soft = 0.012 + 0.0062 * t; return smoothstep(g.y + soft, g.y - soft, g.x) * step(0.05, t); } }
   // Or out through one of the windows: near and far edge of each.
   float t0 = meets(p, ${f(HALL.r)}, 1.0), t1 = meets(p, ${f(HALL.r + 2)}, 1.0); vec3 q0 = p + uSunAt * t0, q1 = p + uSunAt * t1; if (q0.z < 0.0) return 0.0;
-  for (int i = -1; i <= 1; i++) { float m = float(i) * 0.349066; vec2 x = vec2(sin(atan(q0.x, q0.z) - m) * ${f(HALL.r)}, sin(atan(q1.x, q1.z) - m) * ${f(HALL.r + 2)}), y = vec2(q0.y, q1.y) - 6.7, top = 1.93 + 0.57 * sqrt(max(vec2(0.0), 1.0 - x * x / 0.2704)); float e = 0.03 + 0.005 * t1; vec2 in_ = smoothstep(0.52 + e, 0.52 - e, abs(x)) * smoothstep(-e, e, y) * smoothstep(top + e, top - e, y); lit = max(lit, in_.x * in_.y); }
+  for (int i = -1; i <= 1; i++) { float m = float(i) * 0.349066; vec2 x = vec2(sin(turnOf(vec2(q0.z, q0.x)) - m) * ${f(HALL.r)}, sin(turnOf(vec2(q1.z, q1.x)) - m) * ${f(HALL.r + 2)}), y = vec2(q0.y, q1.y) - 6.7, top = 1.93 + 0.57 * sqrt(max(vec2(0.0), 1.0 - x * x / 0.2704)); float e = 0.03 + 0.005 * t1; vec2 in_ = smoothstep(0.52 + e, 0.52 - e, abs(x)) * smoothstep(-e, e, y) * smoothstep(top + e, top - e, y); lit = max(lit, in_.x * in_.y); }
   return lit;
 }
 `;
@@ -55,11 +56,11 @@ export const ROOM_FRAGMENT = ROOM_HEAD + /* glsl */`
 uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
 in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight; flat in vec4 vHow;
 out vec4 oColour;
-${DUNES_SUN}
+${TURN_GLSL}${DUNES_SUN}
 void main() {
   vec3 n = normalize(vNormal_), to = uEyeAt - vPos; float dist = length(to); vec3 v = to / dist;
   // The relief: on floors as seen from above, on walls round the middle. (The seam of the angle lies where nobody's derivative sees it.)
-  float a0 = atan(vPos.x, vPos.z), a1 = atan(-vPos.x, -vPos.z), a = fwidth(a0) < fwidth(a1) + 1e-5 ? a0 : a1 + 3.14159265;
+  float a0 = turnOf(vec2(vPos.z, vPos.x)), a1 = turnOf(vec2(-vPos.z, -vPos.x)), a = fwidth(a0) < fwidth(a1) + 1e-5 ? a0 : a1 + 3.14159265;
   float flat_ = smoothstep(0.62, 0.80, abs(n.y)); vec4 g = vec4(0.0); vec3 tx = vec3(1.0, 0.0, 0.0), ty = vec3(0.0, 0.0, 1.0);
   // (The sides of a pillar look round the middle, not to it: there the way outwards counts.)
   float far_ = length(vPos.xz), side_ = smoothstep(0.75, 0.6, abs(dot(n.xz, vPos.xz)) / max(far_ * length(n.xz), 1e-4)); vec2 qf = vPos.xz / vHow.y, qw = vec2(mix(a * 11.0, far_, step(0.5, side_)), vPos.y) / vHow.y, fx = dFdx(qf), fy = dFdy(qf), wx = dFdx(qw), wy = dFdy(qw);

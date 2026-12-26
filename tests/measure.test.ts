@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { heldBy, measure, type Subject } from "../src/render/measure";
 
 /** A device that needs `ms` for a picture, and `less` of that without the steam. */
-function device(ms: number, less = 0) {
+function device(ms: number, less = 0, shut = false) {
   const over = new Object3D(), sand = new Object3D(), rocks = new Object3D(), away = new Object3D(), seen: string[] = [];
   away.visible = false; // (what is hidden anyway stays so)
   const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], rest: false, numbers: { firsts: [] as string[], quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, force() { seen.push("small"); }, near: () => Promise.resolve() };
   const fly = async (): Promise<{ ms: number[]; work: number[] }> => { seen.push([over, sand, rocks].map((o) => +o.visible).join("")); return { ms: Array(20).fill(over.visible ? ms : ms - less), work: [1] }; };
-  return { subject: { stage, put() {}, fly } as unknown as Subject, parts: [over, sand, rocks], away, seen };
+  const visit = async (h: { name: string }): Promise<unknown> => { const f = await fly(); return shut ? null : { ready: 1234, making: f, walks: f, up: f, name: h.name }; };
+  return { subject: { stage, put() {}, fly, visit } as unknown as Subject, parts: [over, sand, rocks], away, seen };
 }
 
 describe("a device that measures itself", () => {
@@ -22,6 +23,9 @@ describe("a device that measures itself", () => {
     for (const land of ["salt", "black", "canyon", "coast"]) expect(said.split("\n").find((l) => l.startsWith(land))).toMatch(/inside 25\.0.*without steam 16\.0.*without ground 25\.0.*without things 25\.0/);
     expect(new Set(d.seen)).toEqual(new Set(["111", "011", "101", "110", "small"])); expect(said).toMatch(/canyon haven 25\.0.*without things 25\.0.*a quarter of the pixels 25\.0/);
     expect(d.parts.every((o) => o.visible)).toBe(true); expect(d.away.visible).toBe(false);
+  });
+  it("walks through the hall of a haven, and says so if its gate stays shut", async () => {
+    expect(await measure(device(16.7).subject, () => {})).toMatch(/hall: open after 1234 ms, making 16\.7.*walking 16\.7.*looking up 16\.7/); expect(await measure(device(16.7, 0, true).subject, () => {})).toContain("hall: stayed shut");
   });
   it("says what was new in a picture that stood still, and nothing about the rest", () => {
     const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };
