@@ -1,6 +1,6 @@
 // The walls of the canyon and of the coast as the net draws them, worked out on the processor: the ground pass (`other` in src/render/ground.ts) and the vertex stage (src/render/sand.ts) once more, with the triangles between.
 // (Whoever changes one of the two changes it here as well. Which squares a ring draws is not copied: it is taken from the shader's own text, see `movedOf`. Left out are the falls, the bays, the stacks and the benches on the plateau.)
-import { BEHIND, BEHIND_FAR, BEYOND, FAR_APART, MARGIN, REACH, ROOM, SHORT, SPAN, STRIP, THICK } from "../src/render/onto";
+import { ASKS, BEHIND, BEYOND, LEVEL, MARGIN, REACH, ROOM, SHORT, SPAN, STRIP, THICK } from "../src/render/onto";
 import { BED, browAt, cutAt, depthOf, FALL, FLOOR, footAt, GORGES, ledges, ofWide, rimAt, SEA, seaward, throughBoth, UNDERCLIFF, type Shelf } from "../src/world/lands";
 import { noise } from "../src/world/noise";
 import { fanAt, freeOf, profileAt } from "../src/world/shelves";
@@ -31,7 +31,7 @@ function canyon(x: number, z: number): number {
   const through = throughBoth(one.u, two.u), { shape, wide, thick } = shapeOf(x, z, one, two), [a1, b1, low1, , f1 = 0, r1 = 1] = shape; let at = through, p = smooth(BED, 1, one.u + 1), q = min(1, two.u + 1);
   if (gAt < 9 && gPick === 0) { at = [f1, a1, b1, r1][gAt]; if (at > 0) p = q = 1; }
   const a = FLOOR + 1.5 * p + (foot - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (foot2 - FLOOR - 14) * q ** 4, low = b + (a - b) * wide;
-  if (gPick < 0) gPick = away > (gPoint > FAR_APART ? BEHIND_FAR : BEHIND) ? 2 : 0;
+  if (gPick < 0) gPick = away > max(BEHIND, 1 + r1 + ASKS * gPoint / thick) ? 2 : 0;
   gThrough = gPick === 0 ? through : 0; gLines = gPick === 2 ? NONE : [f1, a1, b1, r1]; gThick = gPick === 2 ? 0 : thick * (r1 - f1);
   return low + max((top - low) * ledges(at, shape), at < a1 ? fanAt(at, two.wide + (one.wide - two.wide) * wide, thick, (top - low) * low1) : 0);
 }
@@ -94,7 +94,8 @@ export function netAt(land: Walled, ex: number, ez: number, side: number, moved:
       const ox = cx & 1, oz = cz & 1, fx = cx - ox, fz = cz - oz; let n = [fx, fz], o = [fx + 2 * ox, fz + 2 * oz];
       if (middle) n = [fx + 1, fz + 1]; else if (ox + oz === 2) n = o = [cx, cz];
       let to = pass(land, 2 * P, n[0], n[1]); const or = pass(land, 2 * P, o[0], o[1]); if (abs(or.h - own.h) + 1.5 < abs(to.h - own.h)) to = or;
-      p = [p[0] + (to.x - p[0]) * k, p[1] + (to.h - p[1]) * k, p[2] + (to.z - p[2]) * k];
+      const go = min(1, max(0, 2 * k - smooth(LEVEL[0], LEVEL[1], abs(to.h - own.h)))); // (first those that keep their height)
+      p = [p[0] + (to.x - p[0]) * go, p[1] + (to.h - p[1]) * go, p[2] + (to.z - p[2]) * go];
     }
     points.set(key, p); return p;
   }

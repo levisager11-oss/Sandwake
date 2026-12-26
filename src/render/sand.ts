@@ -5,7 +5,7 @@ import { GRIT, PEBBLES } from "./close";
 import { CLAY, type Detail } from "./detail";
 import { figureUniforms } from "./figure";
 import type { Ground } from "./ground";
-import { SPAN } from "./onto";
+import { LEVEL, SPAN } from "./onto";
 import { createCovers, createPieces, type Covers } from "./covers";
 import { STEEP_NOISE_GLSL } from "./dunes.glsl";
 import { BORDERS_GLSL } from "./lands.glsl";
@@ -144,7 +144,13 @@ void main() {
     vec2 lay, lay2; vec3 q = place(ring + 1, next, uAt[ring].xy + vec2(next - uStart[ring].xy) * wide, wide * 2.0, lay);
     vec2 leans = gLean;
     if (or_ != next) { vec3 o = place(ring + 1, or_, uAt[ring].xy + vec2(or_ - uStart[ring].xy) * wide, wide * 2.0, lay2); if (abs(o.y - p.y) + 1.5 < abs(q.y - p.y)) { q = o; lay = lay2; leans = gLean; } }
-    p = mix(p, q, k); vLay = mix(vLay, lay, k); lean = mix(lean, leans, k);
+    float go = k;
+#if defined(LAND) && (LAND == ${LANDS.indexOf("canyon")} || LAND == ${LANDS.indexOf("coast")})
+    // First those that keep their height, then the others. For where the squares are larger a wall sends other points to each of its edges, and what is on the rim here may be at the foot of the upper wall there: were all of
+    // them to go at once, the rim would lose its points before the new ones have come, and little nicks would hang along it.
+    go = clamp(2.0 * k - smoothstep(${LEVEL[0].toFixed(1)}, ${LEVEL[1].toFixed(1)}, abs(q.y - p.y)), 0.0, 1.0);
+#endif
+    p = mix(p, q, go); vLay = mix(vLay, lay, go); lean = mix(lean, leans, go);
   }
 #if defined(LAND) && defined(ALONE)
 #if LAND == ${LANDS.indexOf("coast")}

@@ -4,7 +4,7 @@ import { BAR, SPIT, SURF } from "../world/bays";
 import { BAYS_GLSL } from "./bays.glsl";
 import { FALLS_GLSL } from "./falls.glsl";
 import { FRONT_GLSL } from "./front.glsl";
-import { BEHIND, BEHIND_FAR, FAR_APART } from "./onto";
+import { ASKS, BEHIND } from "./onto";
 import { SHELVES_GLSL } from "./shelves.glsl";
 import { BED, BOW, FALL, FLOOR, GORGES, LANDS, LEVELLED, RIFT, SALT, SEA, STACKS, UNDERCLIFF, VENTS, VOLCANO, WIDE, type Land, type Shelf } from "../world/lands";
 
@@ -157,7 +157,7 @@ float other(vec2 w) {
   float low = mix(b, a, wide_), h = low + max((top - low) * ledges(at), at < gShape.y ? fan(at, mix(is1.y, is0.y, wide_), thick, (top - low) * gShelf.x) : 0.0);
   // (0: the wall of a gorge. Away from both, the front of the next bench. And by a waterfall the wall over which it comes.)
   if (gPick < 0) gPick = fallNearest(one, two);
-  if (gPick < 0) gPick = away > (gPoint > ${FAR_APART.toFixed(1)} ? ${BEHIND_FAR.toFixed(3)} : ${BEHIND.toFixed(3)}) ? 2 : 0;
+  if (gPick < 0) gPick = away > max(${BEHIND.toFixed(3)}, 1.0 + gShape.w + ${ASKS.toFixed(3)} * gPoint / thick) ? 2 : 0;
   float t = 0.0, up = away > 2.0 || gPick == 2 ? benches(w, t) * smoothstep(2.0, 5.0, away) * fallRough() : 0.0;
   gThrough = gPick == 0 ? through : fract(t - 0.42); gLines = gPick == 2 ? vec4(0.48, 0.52, 0.48, 0.52) : gShape; gThick = gPick == 0 ? thick * (gShape.w - gShape.x) : 0.0;
   // (Those of the fall are looked for a little beyond where they are: so a point surely comes to lie on the level. And what stands on top of it well behind the rim stays there: others are nearer.)

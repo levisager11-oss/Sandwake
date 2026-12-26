@@ -86,6 +86,14 @@ describe("the edges of walls in the net", () => {
     for (const [name, [rim, upper, shelf]] of Object.entries({ wide, narrow, coast })) { expect(rim, `rim, ${name}`).toBeLessThan(0.025); expect(upper, `foot of the upper wall, ${name}`).toBeLessThan(0.03); expect(shelf, `edge of the shelf, ${name}`).toBeLessThan(0.045); }
   });
 
+  it("have a whole rim where the points slide from one ring to the next as well, with every net", () => {
+    // (The points for the rim in one ring may be those for the foot of the upper wall in the next. First those have to come that keep their height, or nicks hang along the rim meanwhile: here, 700 m away.)
+    const way = rimFrom("canyon", -60, -90000, 60);
+    for (const side of SIDES) { const net = netAt("canyon", 592, -90320, side, moved), off = way.map((at) => Math.abs(edgesBeside("canyon", net.height, at, 2 ** net.ring(at[0], at[1]))[0])); expect(off.filter((v) => !(v < 2)).length / off.length, `net ${side}`).toBeLessThan(0.05); }
+    // (And points that lie far apart have to ask for the rim from farther off.)
+    expect(out("canyon", 1, [700, 1900], [64], 0.5, 80)[0], "rim, narrow, cells of 64 m").toBeLessThan(0.07);
+  });
+
   it("leave no gap in the net, nor does a ring where the next one begins", () => {
     for (const [land, mx, mz] of [["canyon", 4000, -80000], ["coast", 2000, 52500]] as const) for (let k = 0; k < 12; k++) {
       const ex = mx + (rand2(k, 5, 7) - 0.5) * 24000, ez = mz + (rand2(k, 6, 7) - 0.5) * (land === "canyon" ? 24000 : 3000), net = netAt(land, ex, ez, SIDES[k & 3], moved);
@@ -96,6 +104,6 @@ describe("the edges of walls in the net", () => {
   it("are looked at here as the graphics card draws them", () => {
     // tests/drawnnet.ts does once more what these pieces of the shaders do. Whoever changes one of them changes it there as well, and then writes the new number here.
     const sum = (name: keyof typeof TEXTS, from: string, to: string): number => { const all = TEXTS[name], a = all.indexOf(from), b = all.indexOf(to, a); expect(a, name).toBeGreaterThan(0); expect(b, name).toBeGreaterThan(a); let n = 7; for (const c of all.slice(a, b).replace(/\/\/.*$/gm, "").replace(/\s+/g, "")) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return n; };
-    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([459925024, 929228899]);
+    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([459925024, 1676998116]);
   });
 });

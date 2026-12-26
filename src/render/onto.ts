@@ -16,5 +16,7 @@ export const MARGIN = 1.25;
 export const SPAN = 1.7;
 /** A wall has a shelf in the net if it is as thick as so many cells, and if there is so much of a cell below the middle of that shelf and above it. With less it has a foot and a rim. */
 export const THICK = 0.7, ROOM = 0.22;
-/** So far from a gorge (in walls, 2 at the rim) its rim still gets points, and not the front of the next bench: where the points lie close together, and where they lie more than `FAR_APART` metres apart. */
-export const BEHIND = 2.6, BEHIND_FAR = 3.2, FAR_APART = 14;
+/** A point that slides to the next ring keeps its height if the two differ by less than the first (m), and changes it if they do by more than the second. */
+export const LEVEL = [3, 9] as const;
+/** So far from a gorge its rim still gets points, and not the front of the next bench: at the least (in walls, 2 at the rim), and beyond the rim, for each metre the points lie apart (m). */
+export const BEHIND = 2.6, ASKS = 2.8;
