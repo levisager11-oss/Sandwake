@@ -6,7 +6,7 @@ import type { Line } from "./net/line";
 import { say, type Word } from "./net/word";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
-const KINDS: readonly Craft[] = ["heron", "lammer", "swift"];
+export const KINDS: readonly Craft[] = ["heron", "shrike", "swift"];
 /** Where they fly, seen from whoever they follow: to the right, ahead, up (m). */
 const PLACES = [[-19, 16, 2], [25, 30, 5], [-44, 46, 8]] as const;
 
