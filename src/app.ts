@@ -495,9 +495,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     change(to); body.shade(false); f = { ...g, spec: SPECS[to], tuning: tuned(), events: [] }; last = { ...f }; Object.assign(seen, f);
     alone(); input.center(); chase.reset(f); flying = taken = true; since = 0;
   }
+  const rises = { on: 1, from: new Vector3(), turn: new Quaternion() }; // the way up to a second seat: how far on, and from where
   /** Onto somebody's second seat, or off it. */
   function mount(on: boolean): void {
     gaze.yaw = gaze.pitch = 0; root.classList.toggle("riding", on); haul.arms = null;
+    if (on) { rises.on = 0; rises.from.copy(eye); rises.turn.copy(turn); }
     if (on) { afoot = null; stood = null; away = 0; root.classList.add("afoot"); input.walk(true); body.group.visible = false; }
     else if (!afoot) { root.classList.remove("afoot"); input.walk(false); }
   }
@@ -898,6 +900,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (rear) {
       eye.set(seatEye.x + stage.origin.x, seatEye.y, seatEye.z + stage.origin.z); const much = settings.calm ? 0.4 : 1;
       lean.setFromEuler(about.set(seen.pitch * much, -seen.heading, -seen.roll * much)); turn.setFromEuler(about.set(gaze.pitch, Math.PI - gaze.yaw, 0)).premultiply(lean); fov = mix(sightFor(aspect), 68, 0.5);
+      // (One climbs up there, turning round.)
+      if (rises.on < 1) { rises.on = Math.min(1, rises.on + dt / 1.5); const u = smooth(0, 1, rises.on); eye.lerpVectors(rises.from, eye, u); turn.copy(rises.turn.slerp(turn, u < 1 ? 1 - Math.exp(-dt * (2 + 9 * u)) : 1)); }
     }
     stage.begin(eye.x, eye.z);
     cam.position.set(eye.x - stage.origin.x, eye.y, eye.z - stage.origin.z);

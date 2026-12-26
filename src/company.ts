@@ -285,7 +285,8 @@ export function createCompany(o: {
     },
     sores(each) {
       const p = convoy?.carrier ? crew!.people.get(convoy.carrier) : undefined, on = p && friends.flying.get(p.id); if (!on) return;
-      on.body.sores.forEach(({ kind }, k) => { if ((p.harm[k] ?? 0) > 0.12 && k !== done0) { on.body.sore(k, sore); each(k, kind, sore, p.spares > 0); } });
+      // (Two places of the Lammer lie under its hull: those can only be mended from the ground.)
+      on.body.sores.forEach(({ kind }, k) => { if ((p.harm[k] ?? 0) > 0.12 && k !== done0 && !(p.friend!.kind === "lammer" && k > 2)) { on.body.sore(k, sore); each(k, kind, sore, p.spares > 0); } });
       if (done0 >= 0 && (p.harm[done0] ?? 0) <= 0.03) done0 = -1;
     },
     mended(place) { crew?.fixed(place); done0 = place; },
