@@ -295,12 +295,15 @@ export function placesNear(x: number, z: number, far: number, known = false): Pl
   return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
 }
 
+/** Nobody gets deeper into a wall than this in one step before it throws them out (m). */
+const INSIDE = -4;
 /** The nearest rock, as `nearest` in rocks.ts tells it, or the nearest place that is as solid as one: for whoever flies. */
 const wall: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 export function nearestStone(x: number, y: number, z: number, out: Near, extra: readonly Rock[] = []): Near {
   nearStilts(x, y, z, nearest(x, y, z, out, extra));
   // (The walls of the canyon and the cliffs of the coast are rock as well.)
-  if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d) Object.assign(out, wall);
+  // They think of the land behind them as rock up to the height of their rim. But in many places it lies some metres lower, and what is over the ground is air: there is no wall there, however "deep inside" one is.
+  if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d && (wall.d > INSIDE || y < height(x, z))) Object.assign(out, wall);
   nearBridge(x, y, z, out);
   const p = squareOf(x, z);
   if (!p?.stone || Math.hypot(x - p.x, z - p.z) > far + 60) return out;
