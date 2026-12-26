@@ -24,7 +24,10 @@ begins to stutter; a rescue that can never be made in time, or one that is alway
 - In the haven everybody votes on where to fly next.
 - Only together: flying in formation, a great load on ropes, shaking off raiders.
 - Journeys and free flight.
-- A small server on the owner's Cloudflare account, on the free plan, put up once it is built and tested.
+- Crashed close to a haven one can run there: a ladder leads up. No points for a landing, but no loss either.
+- Whoever lands on the way without having crashed does not hold up the storm, unless all who are still out stand on the ground: then it comes on at a quarter of its pace, as it does alone.
+- New aircraft, sails and badges are earned by one's own landings only, not as a passenger. The group's points count for all.
+- A small server on the owner's Cloudflare account, on the free plan, put up once it is built and tested. Before the release the owner tests alone, with phone and laptop.
 
 ## How one comes together
 
@@ -33,6 +36,7 @@ begins to stutter; a rescue that can never be made in time, or one that is alway
 - **Whoever is invited** comes straight into the group as soon as the game has loaded. There is no lobby: the title is the meeting place. One's friends already fly beside one there, each with
   the aircraft and the sail they have chosen, and one sees them change it.
 - **The one who opened the group** chooses journey or free flight and sets off. Three seconds, then everybody has the stick.
+- **Somebody who has never played** is not asked whether to learn flying first: they come straight in, and the hints of the first flight appear as they do alone.
 - **Somebody who comes later** looks on through a friend's eyes and flies from the next haven on; in free flight at once.
 - Names come from Toki. Outside Toki, where there are none, a friend is called by the colour of the pennant. Nobody types a name.
 
@@ -41,32 +45,39 @@ begins to stutter; a rescue that can never be made in time, or one that is alway
 **The leg.** The same haven, the same storm, everybody in their own aircraft with their own cargo and their own improvements. It begins side by side.
 
 **In the haven.** The first to land stands on the table (68 m across, so there is room for all) and looks back at the others coming in before the storm. As long as it is not there, a beat of the wings and one is
-out again to help. The leg is over when everybody still out has landed or is lost. Then each chooses an improvement and votes for the next way; thirty seconds, most votes, in a tie the one who
-landed first. Whoever has not chosen by then gets the first improvement offered, and no vote.
+out again to help. One can choose an improvement and vote for the next way at once. The leg is over when everybody has arrived or is lost, at the latest when the storm has stood over the haven for thirty seconds. From then on there are
+thirty seconds left to choose; most votes win, in a tie the one who landed first decides. Whoever has not chosen gets the first improvement offered, and no vote. The ways offered are the same for all, whatever they fly.
 
-**Climbing out on the way** works as it does alone, except that the storm does not wait for it: only a flare holds it back. And **sitting out the storm** works only together: it rolls over and is gone once everybody still out is
-tied down or shelters beside somebody who is. Whoever ties down alone is caught like anybody on foot.
+**The storm** stands at least 750 m behind at the start of every leg (alone it comes as close as 380 m), so that a rescue stays possible far out. It still gets faster.
 
-**No pause.** While one is in the menu, or the phone rings, the practice pilot holds the aircraft level and out of the rocks. After a minute without a sign it turns away and is gone; whoever comes back flies on from the next haven.
+**Climbing out on the way** works as it does alone, except that the storm waits only if all who are still out stand on the ground. **Sitting out the storm** works together: ropes hold as they do today, but the storm begins to pass only when the last one
+still out is tied down or shelters beside somebody who is. While anybody flies on, it does not pass.
+
+**No pause.** In the menu the practice pilot holds one's aircraft level. If a game falls silent (the phone rings, the net is gone), after two seconds the keeper's game (see below) lets the practice pilot fly that aircraft; on a second seat the passenger gets the
+stick instead. Whoever is back within a minute goes on where the aircraft is now. After that it turns away and is gone, which costs the group nothing, and one can fly again from the next haven. Whoever leaves while down counts as lost.
 
 ## The rescue
 
-1. **Down.** A crash is not the end: the picture goes dark for a moment, and one stands beside the wreck. (Where nobody could land, on a wall or a steep slope, one comes to at the nearest place where somebody can, up to 300 m away.)
+1. **Down.** A crash is not the end: the picture goes dark for a moment, and one stands beside the wreck. Where nobody could land, on a wall, a steep slope or in the sea, one comes to at the nearest place where somebody can, up to
+   300 m away and never nearer to the storm than the wreck. (A crash on the haven's table counts as arrived, without points for landing.) Improvements stay with one for the journey, cargo and bundles stay in the wreck.
    Friends hear a crack and see a mark in one's colour.
 2. **The flare.** One lights it by holding, whenever one thinks it is time: red light by night, a red column of smoke by day, seen from three kilometres and more. It burns for **90 seconds**, and as long as it does the storm
    comes on at a quarter of its pace, for everybody. There is one for each person and leg.
-   *Why 90:* on the first leg the storm is 750 m behind. At a quarter of 34 m/s it needs 88 seconds for that. So a rescue is possible from the very first metre, and only just.
-3. **Waiting.** One can walk to better ground, look at the storm, fetch what the wreck still holds. Every rescuer may land where they like; one runs to them.
+   *Why 90:* somebody who crashes right at the start has the storm 750 m behind. At a quarter of 34 m/s that is 88 seconds, 66 where its front bulges most, and about 50 far out, where it is fastest. A rescue takes 45 to 60 by
+   a first estimate. So it is possible everywhere, and close at the start of a leg.
+3. **Waiting.** One can walk to better ground, look at the storm, fetch cargo and bundles from the wreck. Every rescuer may land where they like; one runs to them. Or one runs to the haven, if it is near enough.
 4. **The second seat.** One holds on at the hull and is in. The seat folds out behind the pilot and **looks backwards**: one sees what the pilot cannot, the storm and whatever comes from behind. Every aircraft can carry
    one passenger, flies as if with heavy cargo, and takes off a little later.
 5. **What the passenger does.** Mends torn cloth and cables in flight, by looking at the place and holding on, at half the speed of doing it on the ground. And points: what one looks at while giving the signal
    *danger* is marked for the pilot for a few seconds.
 6. **In the haven** one gets one's own aircraft again, whole.
+7. **If the rescuer crashes** both are on foot, with the rescuer's flare still to light.
 
 **Too late:** the storm has one for twenty seconds, as today, then it is dark. One looks on through a friend's eyes. If one of them lands, one is there as well, and the group has lost **a quarter of its points**. One can
-also choose this at once: *Fly on without me*. The open sea keeps whoever falls into it; from there nobody can be fetched.
+also choose this at once: *Fly on without me*. Farther than 300 m from any shore the sea keeps whoever falls into it; from there nobody can be fetched.
 
-**The end** has come when nobody flies any more. The plate shows the points, the havens, and a line for every rescue. *Again* keeps the group together.
+**The end** has come when nobody has an aircraft any more that can still fly, those standing in the haven included. Whoever is down at that moment is not lost and costs nothing. The plate shows the points, the havens, and a line for every rescue.
+*Again* keeps the group together.
 
 ## Only together
 
@@ -78,7 +89,7 @@ hear the ropes groan, then one tears. With a single rope left it falls and is lo
 The bell rings when one flies badly.
 
 **Raiders.** They hunt whom they see best, and only one at a time. Whoever flies close and high draws them off, whoever keeps low slips by; a friend who crosses their view makes them lose sight sooner. The darts of the Shrike
-work for everybody's hunters and never lock on to a friend. With three or four out there one more raider can come.
+work for everybody's hunters and never lock on to a friend. There are never more than two, but with three or four friends two come sooner.
 
 ## Seeing and hearing each other
 
@@ -90,10 +101,11 @@ work for everybody's hunters and never lock on to a friend. With three or four o
 
 ## Points
 
-- Each one's daring metres count as today, divided by the number of those who fly, so that a group of two and one of four can be compared. Formation, rescues and the great load are added whole.
-- Start values, to be set right by flying: a rescue brings 500 and 100 more for each haven reached; somebody lost costs a quarter of all points.
-- A list of its own on Toki, *Together*. Everybody in the group sends the points made while they were there. The lists for flying alone are not touched.
-- What one does oneself (havens, new aircraft, sails, badges) counts as it does alone. Three new badges: the first rescue, four in one haven, the great load brought home.
+- Everything the group earns (daring metres, cargo, landings, formation, rescues, the great load) is divided by the number of those who fly, so that a group of two and one of four can be compared.
+- Start values, to be set right by flying: a rescue brings 500 and 100 more for each haven reached. It is paid when both are in the haven, and only once for each friend and journey: so crashing on purpose never pays.
+- Each has a tally from the moment they joined; somebody lost takes a quarter from every tally. For those who were there from the start it is the group's score.
+- A list of its own on Toki, *Together*: everybody sends their tally. The lists for flying alone are not touched.
+- What one does oneself (landings, new aircraft, sails, badges) counts as it does alone; arriving as a passenger or on foot does not. Three new badges: the first rescue, four in one haven, the great load brought home.
 
 ## Free flight together
 
@@ -104,8 +116,9 @@ in the air again, as today. One can land, walk about and look into caves togethe
 
 ### Approaches
 
-1. **Every game flies its own aircraft, a small server passes on where it is (chosen).** One's own stick never waits for the net. The world is the same on every device already, since it is worked out from the place, so
-   only aircraft, the storm's clock and what has happened need to be told. Friends are seen a little late, about 0.15 s, and moved on to where they must be by now.
+1. **Every game flies its own aircraft, a small server passes on where it is (chosen).** One's own stick never waits for the net. Ground, rocks and havens are the same on every device already, since they are worked out from the place.
+   What goes by time (the hour, with it the tide, gusts, vents, the bulging front of the storm) is not: for that the group has one hour, one clock and one seed. Then only aircraft and what has happened need to be told. Friends are seen
+   a little late, about 0.15 s, and moved on to where they must be by now.
 2. *Device to device without a server.* Costs nothing to run and is a little quicker. But some mobile networks do not allow it, friends would see each other's internet address, and a service is still needed to bring
    them together.
 3. *A server that flies for everybody.* Nobody can cheat and all see exactly the same. But then every movement of the stick waits for the net, which would ruin what is best in this game, and it costs money.
@@ -113,8 +126,8 @@ in the air again, as today. One can land, walk about and look into caves togethe
 ### The rule for everything
 
 **What happens to you is decided in your own game.** Whether you touch rock, are hit by a dart, sit in the slipstream or feel a rope: what you see is what counts. What belongs to all (the storm's clock, raiders,
-the votes, the points, the great load) is kept by one game of the group, the **keeper**: the one who has been there longest. It tells the others once a second; if it goes, the next takes over
-from what it last heard.
+the votes, the points, the great load, whoever has fallen silent) is kept by one game of the group, the **keeper**: the one who has been there longest. It tells the others once a second; if it goes, or is silent for two seconds, the next takes over
+from what it last heard. (A page nobody looks at stands still completely, so a keeper whose phone rings is silent at once.)
 
 ### The parts
 
@@ -124,7 +137,8 @@ from what it last heard.
 - **`friends.ts`**: friends as one sees them, as `hunters.ts` does for raiders: ten messages a second become a smooth flight, wings beat in time.
 - **Models:** the second seat for all five aircraft, pennant, flare, the pilot's figure, bell, mast and carved figure. All made by hand like everything else.
 - **`server/rooms`**: a relay for the owner's Cloudflare account, built like the one for the crash sites. It knows a code, four seats and the names while somebody is in; it keeps nothing and writes nothing down. It takes connections only
-  from Toki, and refuses what is too large or comes too often. If the day's free share is used up, the game says that flying together rests until tomorrow; all else goes on.
+  from Toki, and refuses what is too large or comes too often. It has a limit of its own for the day, 70 % of the free share, so that coastr and the crash sites never stand still because of it: beyond that no new group opens, and the game says that
+  flying together rests until tomorrow. It can also be told to rest, should something be badly wrong after the release, without a new version of the game.
 - **Two versions cannot fly together.** If a friend still has yesterday's game open, it says so and offers to load the new one.
 
 ### What must not get worse
@@ -133,7 +147,7 @@ from what it last heard.
 - Four aircraft and two raiders on the owner's iPhone: at most 1.5 ms more for a picture, 40 MB more memory, no shader built in flight. Friends' aircraft are fetched in the meeting place, with smaller sheets, and are drawn more simply from 150 m on.
 - One's own aircraft never jerks, whatever the net does. Friends stay smooth with messages up to 300 ms late and one in twenty lost.
 - Loading: not longer than today.
-- At most ten messages a second from each. By Cloudflare's prices today that makes some 14 hours a day for full groups on the free plan, less what coastr and the crash sites use of the same share.
+- At most ten messages a second from each. By Cloudflare's prices today a full group uses 7,200 of 100,000 free requests an hour, so 70 % of them last for some 9 hours a day of full groups.
 
 ### What could go wrong, and what then
 
@@ -141,7 +155,9 @@ from what it last heard.
 - **The great load does not feel right over the net.** It is tried first of the three things that only work together. If it cannot be made good, the owner hears so with a version to try, and decides.
 - **The backwards seat makes people sick or is boring.** Then one can turn it round.
 - **The pilot's figure looks cheap from near.** It is shown to the owner on its own before it goes into the game. If it is not good enough, one sees friends on foot only from some distance.
-- **Rescues are too easy or too hard.** Length of the flare, pace of the storm and where one comes to are three numbers; they are set by flying with friends.
+- **Rescues are too easy or too hard.** Length of the flare, pace of the storm and its lead are three numbers; practice pilots set them first, the owner's flights decide.
+- **The room of the test page is too slow for flying side by side.** What it can do is written nowhere. Then the server comes first, and with it a place for the test version that may talk to it; the owner is asked before.
+- **Something only shows with real friends, on networks nobody has tried.** Then flying together rests until it is mended, and nothing else is touched.
 
 ## Order
 
@@ -152,13 +168,14 @@ Each part ends with a new version on the test link. Nothing goes live before the
 3. **The rescue:** on foot, flare, second seat, what the passenger does, the pilot's figure.
 4. **Only together:** the great load, formation, raiders.
 5. **Free flight together**, on foot together, the map.
-6. **The server** on the owner's account, then flying with real friends on real networks.
-7. **Everything together:** Toki's invitations, list and badges, words in both languages, fresh eyes on all of it, then 1.2.
+6. **The server** on the owner's account. The test page may not talk to it, so it is tried with several browsers of my own, also over a slow and lossy net; the owner flies with phone (on mobile data) and laptop (at home) over the test page.
+7. **Everything together:** Toki's invitations, list and badges, words in both languages, fresh eyes on all of it, then 1.2. Flying with real friends begins with the release; the first days are watched closely.
 
 ## How it is checked
 
 - *By tests:* two to four games play whole journeys against each other inside the computer, with messages late, lost and out of order: all end with the same points, the same haven, the same storm (within 5 m). The keeper leaves in the
-  middle; somebody loses the net at every step of a rescue; everybody goes down at once; two vote differently in the last moment. The server refuses what it should.
+  middle; somebody loses the net at every step of a rescue (on foot, on the second seat, as the pilot with a passenger); everybody goes down at once; one is in the haven and one is down; two vote differently in the last moment. No leg
+  lasts for ever. The server refuses what it should.
 - *By flying:* practice pilots fly rescues from crashes at 200 places in all lands: how many can be reached and flown out before the storm.
 - *By measuring:* the longest picture and memory with four aircraft and two raiders on the owner's phone and laptop, before anything beautiful is built and again at the end.
-- *By the owner:* every part on the test link; from part 6 on with friends.
+- *By the owner:* every part on the test link, with phone and laptop.
