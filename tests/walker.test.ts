@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { newWalker, oval, RUN, walk, WALK, type Legs, type Walker } from "../src/walk/walker";
 import { height } from "../src/world/dunes";
+import { look } from "../src/walk/eyes";
+import { Quaternion, Vector3 } from "three";
 
 const flat = { ground: () => 0 }, slope = (k: number) => ({ ground: (x: number) => k * x }), desert = { ground: height };
 const none: Legs = { x: 0, y: 0, run: false, turn: 0, tilt: 0 };
@@ -13,6 +15,13 @@ describe("walking on sand", () => {
     expect(go(newWalker(0, 0, Math.PI / 2, flat), { y: 1, run: true }, flat, 4).vx).toBeCloseTo(RUN, 2);
     expect(go(newWalker(0, 0, 0, flat), { x: 1 }, flat, 2).x).toBeGreaterThan(3);
     expect(go(newWalker(0, 0, 0, flat), { y: -1, run: true }, flat, 3).pace).toBeCloseTo(WALK, 2);
+  });
+  it("the eyes go up and down with every step, without a jolt when a foot comes down", () => {
+    for (const run of [false, true]) {
+      const w = newWalker(0, 0, 0, flat), eye = new Vector3(), turn = new Quaternion(), up: number[] = []; for (let i = 0; i < 360; i++) { walk(w, { ...none, y: 1, run }, flat, [], 1 / 60); look(w, 0, false, eye, turn); if (i > 120) up.push(eye.y); }
+      const speed = up.slice(1).map((y, i) => (y - up[i]) * 60), jolts = speed.slice(1).map((v, i) => Math.abs(v - speed[i]));
+      expect(Math.max(...up) - Math.min(...up)).toBeGreaterThan(0.028); expect(Math.max(...jolts)).toBeLessThan(run ? 0.2 : 0.08); // (it was 1.53 and 0.58)
+    }
   });
   it("is slow up a slope, quicker down it, and stops when one stops", () => {
     const up = go(newWalker(0, 0, Math.PI / 2, slope(0.35)), { y: 1 }, slope(0.35), 3), down = go(newWalker(0, 0, -Math.PI / 2, slope(0.35)), { y: 1 }, slope(0.35), 3);

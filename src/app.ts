@@ -1151,7 +1151,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     before = now;
     const began = performance.now();
     shownAt = now; frame(Math.min(real, 1)); shownAt = 0;
-    if (gauge && flying && mode === "together" && company.crew) gauge.frame(company.crew, company.inSight, real * 1000, performance.now() - began);
+    if (gauge && flying && mode === "together" && company.crew) gauge.frame(company.crew, afoot ? "on foot" : company.inSight + " in sight", real * 1000, performance.now() - began);
     if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build + bridges.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
   const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };

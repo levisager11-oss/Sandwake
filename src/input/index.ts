@@ -134,7 +134,7 @@ export function createInput(el: HTMLElement): Input {
   addEventListener("keyup", (e) => { held.delete(e.code); }, opts);
   const clear = (): void => {
     held.clear(); buttons = 0; touch.clear(); stroll.clear(); kx = ky = 0; holds = false; dx = dy = 0;
-    legs.x = legs.y = legs.turn = legs.tilt = 0; legs.run = false;
+    legs.x = legs.y = legs.turn = legs.tilt = 0; legs.run = false; owes.turn = owes.tilt = spins = 0;
     controls.x = controls.y = controls.beat = controls.fold = 0;
   };
   // A call, another tab, another window: nobody holds anything any more.
@@ -179,16 +179,20 @@ export function createInput(el: HTMLElement): Input {
     return used;
   }
 
+  /** The head follows a thumb so far behind (s); what it has still to turn; and how fast the keys turn it now (rad/s). */
+  const FOLLOWS = 0.04, owes = { turn: 0, tilt: 0 }; let spins = 0;
   /** What fingers, mouse and keys ask of the legs. */
   function onLegs(dt: number): void {
     if (source === "touch") {
       stroll.tick(dt);
-      legs.x = stroll.x; legs.y = stroll.y; legs.run = stroll.run; legs.turn = stroll.turn; legs.tilt = stroll.tilt; holds = stroll.holds;
-      stroll.turn = stroll.tilt = 0;
+      legs.x = stroll.x; legs.y = stroll.y; legs.run = stroll.run; holds = stroll.holds;
+      // (A finger is heard of now twice and now not at all between two pictures. The head follows it within a few of them, or it would twitch.)
+      owes.turn += stroll.turn; owes.tilt += stroll.tilt; stroll.turn = stroll.tilt = 0;
+      const now = 1 - Math.exp(-dt / FOLLOWS); legs.turn = owes.turn * now; legs.tilt = owes.tilt * now; owes.turn -= legs.turn; owes.tilt -= legs.tilt;
       return;
     }
     legs.x = any(["KeyD"]) - any(["KeyA"]); legs.y = any(UP) - any(DOWN); legs.run = any(RUN) > 0;
-    legs.turn = (any(["ArrowRight"]) - any(["ArrowLeft"])) * 1.9 * dt; legs.tilt = 0;
+    spins += ((any(["ArrowRight"]) - any(["ArrowLeft"])) * 1.9 - spins) * (1 - Math.exp(-14 * dt)); legs.turn = spins * dt; legs.tilt = 0;
     if (locked()) { legs.turn += dx * 0.0023; legs.tilt -= dy * 0.0021; }
     else if (pointer.on && source === "mouse") {
       // Where it stands says how fast one turns, as in flight; how high it stands is how far up one looks.
