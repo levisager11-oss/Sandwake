@@ -29,7 +29,7 @@ const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.k
 export function createCrewUi(root: HTMLElement): CrewUi {
   const box = el("div", "mates"), list = el("div", "crew"), plate = el("div", "plate group"); list.hidden = plate.hidden = true;
   root.append(box, list, plate);
-  interface Tag { down: boolean; warns: boolean; under: number; sign: HTMLElement; signed: number; e: HTMLElement; name: HTMLElement; way: HTMLElement; shown: number; place: string; text: string }
+  interface Tag { seat: number; down: boolean; warns: boolean; under: number; sign: HTMLElement; signed: number; e: HTMLElement; name: HTMLElement; way: HTMLElement; shown: number; place: string; text: string }
   const tags = new Map<string, Tag>(); let W = 0, H = 0, sized = 0, said = "";
   return {
     mates(all, dt) {
@@ -37,7 +37,8 @@ export function createCrewUi(root: HTMLElement): CrewUi {
       for (const [id, t] of tags) if (!all.some((m) => m.id === id)) { t.e.remove(); tags.delete(id); }
       for (const m of all) {
         let t = tags.get(m.id);
-        if (!t) { const e = el("div", "mate"), name = el("b", ""), way = el("i", ""), sign = el("em", ""); e.append(way, sign, name); e.style.setProperty("--c", COLOURS[m.seat] ?? "#fff"); box.append(e); tags.set(m.id, t = { down: false, warns: false, under: 0, e, name, way, sign, signed: 0, shown: 0, place: "", text: "" }); }
+        if (!t) { const e = el("div", "mate"), name = el("b", ""), way = el("i", ""), sign = el("em", ""); e.append(way, sign, name); box.append(e); tags.set(m.id, t = { seat: -9, down: false, warns: false, under: 0, e, name, way, sign, signed: 0, shown: 0, place: "", text: "" }); }
+        if (m.seat !== t.seat) t.e.style.setProperty("--c", COLOURS[t.seat = m.seat] ?? "#fff"); // (one gets a colour a moment after one has come)
         const inside = m.front && m.x > 0.03 && m.x < 0.97 && m.y > 0.04 && m.y < 0.95;
         // Its name when one looks at it, or when it is so far off that one would not know it; it fades by itself. Beside the picture there is only a thin mark.
         if (t.signed > 0 && (t.signed -= dt) <= 0) t.e.classList.remove("signs");

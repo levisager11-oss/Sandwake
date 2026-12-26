@@ -292,7 +292,7 @@ export function createCompany(o: {
     const me = watched?.f ?? o.walker() ?? o.own().f, all: Mate[] = [];
     // Whoever waits for somebody is shown wherever they are.
     if (!everywhere) for (const p of crew!.people.values()) if (!p.me && p.facts.doing === "down" && p.facts.leg === crew!.shared.leg?.n) { const at = p.walks?.there ? p.walks : p.friend?.f; if (at) all.push({ id: p.id, name: p.name, seat: p.seat, ...o.project(at.x, at.y + 2, at.z), far: Math.hypot(at.x - me.x, at.z - me.z), down: true }); }
-    for (const [id, c] of list) { const p = crew?.people.get(id); if (!p || c === watched || c === carried) continue; const { f } = c; all.push({ id, name: p.name, seat: p.seat, ...o.project(f.x, f.y, f.z), far: everywhere ? 401 : Math.hypot(f.x - me.x, f.y - me.y, f.z - me.z) }); }
+    for (const [id, c] of list) { const p = crew?.people.get(id); if (!p || c === watched || c === carried) continue; const { f } = c, on = o.project(f.x, f.y, f.z); if (everywhere && !(on.front && on.x > 0.04 && on.x < 0.96 && on.y > 0.04 && on.y < 0.94)) continue; /* (on the title nobody has to be looked for) */ all.push({ id, name: p.name, seat: p.seat, ...on, far: everywhere ? 401 : Math.hypot(f.x - me.x, f.y - me.y, f.z - me.z) }); }
     // What somebody on a second seat warns of: for as long as it takes to look there.
     for (const [id, { seat, at: [x, y, z] }] of marks) all.push({ id: "mark " + id, name: "", seat, ...o.project(x, y, z), far: Math.hypot(x - me.x, z - me.z), warns: true });
     ui.mates(all, dt);
