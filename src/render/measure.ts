@@ -23,6 +23,8 @@ export interface Subject {
   put(x: number, z: number, heading: number, up: number): void;
   /** Lets it fly by itself, drawn the way the game does it. `until`: ends early once this is so. */
   fly(seconds: number, until?: () => boolean): Promise<Flown>;
+  /** Into a haven and once round its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
+  visit(h: Haven, fly: Subject["fly"]): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown } | null>;
 }
 
 const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
@@ -43,10 +45,10 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly }: Subject, say: (text: string) => void): Promise<string> {
+export async function measure({ stage, put, fly, visit }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace;
   let at = 0;
-  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (3 + LANDS.length * 4) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false;
@@ -98,6 +100,7 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       }
       lines.push(out.join(", "));
     }
+    { const h = nearestWarm(null, HOME.x, HOME.z); if (h) { step("inside a haven"); const v = await visit(h, fly); lines.push(v ? "hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) : "hall: stayed shut"); } }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
   } finally { stage.probe.pace = paced; }
   if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));

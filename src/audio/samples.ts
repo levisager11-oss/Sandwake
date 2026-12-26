@@ -6,14 +6,16 @@ export type SoundName = typeof SOUNDS[number];
 const LOOPS = new Set<SoundName>(["wall", "inside", "creak", "table", "haven-warm", "haven-cold", "haven-left", "sew", "hammer", "winch"]);
 
 /** The bytes of a file in `audio/`, or from the page itself where everything is packed into one. */
-export async function bytes(name: string): Promise<ArrayBuffer> {
-  const packed = (globalThis as { sandwakeAudio?: Record<string, string> }).sandwakeAudio?.[name];
+export const bytes = (name: string): Promise<ArrayBuffer> => fetchBytes("audio", name);
+/** The same for any folder; outside of `audio` the name has its end. */
+export async function fetchBytes(folder: "audio" | "inside", name: string): Promise<ArrayBuffer> {
+  const all = globalThis as { sandwakeAudio?: Record<string, string>; sandwakeInside?: Record<string, string> }, packed = (folder === "audio" ? all.sandwakeAudio : all.sandwakeInside)?.[name];
   if (packed) {
     const text = atob(packed), out = new Uint8Array(text.length);
     for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i);
     return out.buffer;
   }
-  const got = await fetch(new URL("audio/" + name + ".mp3", document.baseURI));
+  const got = await fetch(new URL(folder + "/" + name + (folder === "audio" ? ".mp3" : ""), document.baseURI));
   if (!got.ok) throw new Error(name + ": " + got.status);
   return got.arrayBuffer();
 }

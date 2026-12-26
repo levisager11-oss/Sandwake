@@ -1,0 +1,145 @@
+// Rooms, described once for everybody who has to know them: whoever draws them, whoever walks in them, and the program that works out their
+// light beforehand (tools/bake). A room is made of surfaces; each is a function of two numbers, and has a piece of its own of the one light map.
+// Metres, y up; the gate lies in the direction of +z, and angles (`a`, radians) go from there towards +x.
+
+export type P3 = readonly [number, number, number];
+/** What a surface is made of: which skin of the rocks (render/rocks/skins.ts), how large it lies there (m), its colour, and how much it shines. */
+export interface Stuff { skin: 1 | 2 | 3; size: number; tint: P3; shine: number; /** How strong its relief is. */ rough: number }
+export interface Surface {
+  name: string; stuff: Stuff;
+  /** So many pieces along u and v. */
+  nu: number; nv: number;
+  /** u and v from 0 to 1. Seen from the side one looks at it from, u goes to the right and v up: so its normal points at whoever looks. */
+  at(u: number, v: number): P3;
+}
+/** A flame: where, how large it is (m), and its light (as white as 1 at one metre). */
+export interface Lamp { at: P3; size: number; light: P3 }
+/** Where daylight comes in: a hole in a surface whose name begins with `vault` (it is no hole in the mesh: whoever follows light or draws it knows of it), `n` pointing out; or an upright window with its sill, `turn` towards the outside, `near` and
+ * `far` its two ends in the rock: whatever comes through has to pass both. */
+export type Opening = { kind: "hole"; at: P3; n: P3; r: number }
+  | { kind: "window"; turn: number; near: number; far: number; wide: number; low: number; high: number; /** How far it lies to the right of the line out of the middle, seen from inside (m). */ aside: number };
+export interface Room {
+  name: string;
+  surfaces: Surface[]; lamps: Lamp[]; openings: Opening[];
+  /** The floor under somebody whose feet are at height y; -Infinity where there is none. */
+  floor(x: number, z: number, y: number): number;
+  /** Keeps a walker out of what is solid. */
+  solid(at: { x: number; z: number }, y: number): void;
+  /** Where one stands who has just come in, and where one looks. */
+  gate: { x: number; z: number; yaw: number };
+}
+
+export const TAU = Math.PI * 2;
+export const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
+export const smooth = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** Round the middle: angle, distance, height. */
+export const round = (a: number, r: number, y: number): P3 => [Math.sin(a) * r, y, Math.cos(a) * r];
+
+/** The normal of a surface: across both of its directions. */
+export function normalOf(s: Surface, u: number, v: number): P3 {
+  const e = 0.004, a = s.at(Math.min(1, u + e), v), b = s.at(Math.max(0, u - e), v), c = s.at(u, Math.min(1, v + e)), d = s.at(u, Math.max(0, v - e));
+  const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2], vx = c[0] - d[0], vy = c[1] - d[1], vz = c[2] - d[2];
+  let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z);
+  // (At a tip one of the two directions has no length: a little farther in it has.)
+  if (l < 1e-9) return u > 0.02 && u < 0.98 && v > 0.02 && v < 0.98 ? [0, 1, 0] : normalOf(s, clamp(u, 0.03, 0.97), clamp(v, 0.03, 0.97));
+  x /= l; y /= l; z /= l; return [x, y, z];
+}
+/** How long it is along u and along v (m), where it is longest. */
+export function sizeOf(s: Surface): [number, number] {
+  const n = 12; let wide = 0, high = 0;
+  for (let k = 0; k <= 4; k++) {
+    let a = 0, b = 0, p = s.at(0, k / 4), q = s.at(k / 4, 0);
+    for (let i = 1; i <= n; i++) { const r = s.at(i / n, k / 4), t = s.at(k / 4, i / n); a += Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]); b += Math.hypot(t[0] - q[0], t[1] - q[1], t[2] - q[2]); p = r; q = t; }
+    wide = Math.max(wide, a); high = Math.max(high, b);
+  }
+  return [wide, high];
+}
+
+/** The piece of the light map that belongs to a surface (texels; without its border). */
+export interface Chart { x: number; y: number; w: number; h: number }
+/** Lays all pieces out on a square map, as large as they fit (texels to a metre are the same for all). The border round each is `edge` texels. */
+export function layOut(surfaces: readonly Surface[], side: number, edge = 2): { charts: Chart[]; dense: number } {
+  const sizes = surfaces.map(sizeOf);
+  const fits = (dense: number): Chart[] | null => {
+    const charts: Chart[] = new Array(surfaces.length);
+    const list = sizes.map(([w, h], k) => ({ k, w: Math.max(2, Math.ceil(w * dense)) + 2 * edge, h: Math.max(2, Math.ceil(h * dense)) + 2 * edge })).sort((a, b) => b.h - a.h || b.w - a.w || a.k - b.k);
+    // In shelves; what is left over at the end of a shelf is filled with lower ones.
+    const shelves: { y: number; h: number; x: number }[] = []; let top = 0;
+    for (const { k, w, h } of list) {
+      if (w > side) return null;
+      let on = shelves.filter((s) => s.h >= h && side - s.x >= w).sort((a, b) => a.h - b.h)[0];
+      if (!on) { if (top + h > side) return null; shelves.push(on = { y: top, h, x: 0 }); top += h; }
+      charts[k] = { x: on.x + edge, y: on.y + edge, w: w - 2 * edge, h: h - 2 * edge }; on.x += w;
+    }
+    return charts;
+  };
+  let low = 0.5, high = 60; for (let i = 0; i < 24; i++) { const mid = (low + high) / 2; if (fits(mid)) low = mid; else high = mid; }
+  return { charts: fits(low)!, dense: low };
+}
+/** Where u and v lie on the map (0 to 1): from the middle of a piece's first texel to the middle of its last. */
+export const onMap = (c: Chart, u: number, v: number, side: number): [number, number] => [(c.x + 0.5 + u * (c.w - 1)) / side, (c.y + 0.5 + v * (c.h - 1)) / side];
+
+/** All of a room in one mesh. */
+export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; tint: Float32Array; how: Float32Array; index: Uint32Array; sum: number }
+export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<undefined, Built> {
+  const { charts } = layOut(room.surfaces, side); yield;
+  let n = 0, m = 0; for (const s of room.surfaces) { n += (s.nu + 1) * (s.nv + 1); m += s.nu * s.nv * 6; }
+  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), index: new Uint32Array(m), sum: 0 };
+  let p = 0, q = 0;
+  for (const [k, s] of room.surfaces.entries()) {
+    const from = p, { tint, skin, size, shine, rough } = s.stuff;
+    for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
+      const u = i / s.nu, v = j / s.nv;
+      out.position.set(s.at(u, v), p * 3); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); out.tint.set(tint, p * 3); out.how.set([skin, size, shine, rough], p * 4); p++;
+      if (i < s.nu && j < s.nv) {
+        const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
+      }
+    }
+    yield;
+  }
+  out.sum = sumOf(room.surfaces); return out;
+}
+/** A number that changes with any surface: what has been worked out for one form is of no use for another. */
+export function sumOf(surfaces: readonly Surface[]): number {
+  let h = surfaces.length;
+  for (const s of surfaces) for (const [u, v] of [[0.13, 0.21], [0.5, 0.5], [0.83, 0.71]]) for (const c of s.at(u, v)) h = (Math.imul(h, 31) + Math.round(c * 200)) | 0;
+  return h;
+}
+
+// --- Pieces that rooms are made of ------------------------------------------------------------------------------------------
+
+/** A flat or bent four-sided piece between four corners: low left, low right, high left, high right. */
+export const between = (a: P3, b: P3, c: P3, d: P3) => (u: number, v: number): P3 => [0, 1, 2].map((k) => mix(mix(a[k], b[k], u), mix(c[k], d[k], u), v)) as unknown as P3;
+/** The outline of an opening in a wall, from its foot on the left over its top to its foot on the right: x from -1 to 1 times half its width, y from its foot. `tip` 1 is half a circle, more is pointed, 0 is flat. */
+export function arch(half: number, high: number, tip: number): (t: number) => [number, number] {
+  const spring = tip > 0 ? Math.max(0.05, high - half * Math.max(tip, 0.02)) : high, side = spring, bow = tip > 0 ? half * 3.1416 * (0.5 + 0.5 * tip) : 2 * half, all = 2 * side + bow;
+  return (t) => {
+    const s = clamp(t, 0, 1) * all;
+    if (s <= side) return [-half, s];
+    if (s >= all - side) return [half, all - s];
+    const w = (s - side) / bow;
+    if (tip <= 0) return [mix(-half, half, w), high];
+    const a = Math.PI * (1 - w), x = Math.cos(a), y = Math.sin(a);
+    return [half * x, spring + (high - spring) * Math.pow(y, tip > 1.05 ? 0.82 : 1)];
+  };
+}
+/** A four-sided piece of wall with an opening that stands on its foot. `place` tells where a point of the wall is: x to the right as one looks at it, y up. u runs along the opening from its left
+ * foot over the top to its right one, v from the opening out to the edge of the piece. The corners get points of their own, or they would be cut off: so `nu` has to be the surface's own. */
+export function holed(place: (x: number, y: number) => P3, x0: number, x1: number, high: number, open: (t: number) => [number, number], nu: number): (u: number, v: number) => P3 {
+  const top = open(0.5)[1], mid = Math.min(top * 0.72, high * 0.7);
+  const out = ([x, y]: readonly [number, number]): [number, number] => {
+    const dy = y - mid; if (dy <= 1e-9) return [x < 0 ? x0 : x1, y];
+    const k = Math.min(x < 0 ? x0 / x : x > 0 ? x1 / x : Infinity, (high - mid) / dy); return [x * k, mid + dy * k];
+  };
+  // Where along the opening the two upper corners are met.
+  const meets = (side: -1 | 1): number => { let a = side < 0 ? 0 : 0.5, b = side < 0 ? 0.5 : 1; for (let i = 0; i < 40; i++) { const t = (a + b) / 2, [, y] = out(open(t)), up = y >= high - 1e-7; if (side < 0 ? up : !up) b = t; else a = t; } return (a + b) / 2; };
+  const l = meets(-1), r = meets(1), kl = clamp(Math.round(l * nu), 1, nu / 2 - 1), kr = nu - kl;
+  return (u, v) => {
+    const k = u * nu, t = k <= kl ? l * k / kl : k >= kr ? mix(r, 1, (k - kr) / (nu - kr)) : mix(l, r, (k - kl) / (kr - kl)), p = open(t);
+    const q: [number, number] = Math.abs(k - kl) < 1e-6 ? [x0, high] : Math.abs(k - kr) < 1e-6 ? [x1, high] : out(p);
+    return place(mix(p[0], q[0], v), mix(p[1], q[1], v));
+  };
+}
+/** The inside of an opening, from its far end (v 0) to the near one. */
+export const through = (place: (x: number, y: number, deep: number) => P3, open: (t: number) => [number, number], deep: number) => (u: number, v: number): P3 => { const [x, y] = open(u); return place(x, y, deep * (1 - v)); };

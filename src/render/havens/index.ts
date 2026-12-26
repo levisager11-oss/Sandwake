@@ -9,6 +9,8 @@ import { UNDER } from "../../world/stilts";
 import { createSkins, type Skins } from "../rocks/skins";
 import { createCast, duneShade } from "./cast";
 import { Kit, mix, POINTS, smooth } from "./kit";
+import { gate } from "./gate";
+import { roomOf } from "../../inside/table";
 import { ladder } from "./ladder";
 import { ALOFT } from "./birds";
 import { createPeople } from "./people";
@@ -135,6 +137,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     yield* s.kit.light();
     // (After all else, so that all else stays as it is.)
     { const l = yield* ladderAhead(h), first = s.kit.points; if (l) { yield* s.kit.apart(ladder(s.kit, site, l)); yield* s.kit.light(first); } }
+    if (roomOf(h)) { const first = s.kit.points; yield* s.kit.apart(gate(s.kit, site)); yield* s.kit.light(first); }
     s.kit.close();
     yield* s.soft.raise(s.kit, site);
     s.rocks = yield* cast.mountains(site);

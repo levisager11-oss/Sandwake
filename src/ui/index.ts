@@ -31,6 +31,8 @@ export interface Ui {
   onOpen: () => void;
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
   onMeasure: (say: (text: string) => void) => Promise<string>;
+  /** Only in builds for testing: at once onto the table of a haven one can go into. */
+  onGuest(): void;
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
@@ -140,7 +142,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     looks: false,
     ready(on) { go.classList.toggle("waits", !on); },
     blind: false,
-    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
+    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onGuest: () => {}, onQuality: () => {},
     level(now) { menu.level(now); },
     get sheetOpen() { return open; },
     chooser, ways, choices, menu, onTitle: () => {}, onSchool: () => {},
@@ -194,6 +196,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   if (TESTING) {
     const gauge = el("button", "tag gauger", T.measure), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
     again.hidden = true; board.append(line, more, again); corner.append(gauge);
+    const guest = el("button", "tag guest", T.toHaven); corner.append(guest); guest.addEventListener("click", () => { guest.blur(); show(false); ui.onGuest(); });
     gauge.addEventListener("click", () => {
       root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
       // A phone that is not touched goes dark: it may be asked not to.

@@ -67,6 +67,9 @@ export interface StageOptions {
   onLost?(lost: boolean): void;
 }
 
+/** Inside there is a glow round lamps, but no rays round the sun. */
+const INDOORS = { glow: true, rays: false };
+
 /** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
 export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; glow: boolean; rays: boolean; /** Pictures from strip to strip of the clouds; 0: never. */ dome: number | undefined }
 
@@ -142,6 +145,8 @@ export type LandscapeStage = Stage & {
   /** For what only comes while the game runs: its shaders are built beside the pictures, and each is used once, one with each picture, in a single point. Then nothing stands still when
    * it is seen for the first time. `over`: it is drawn over the finished picture. (All of it has to be in its scene already, seen or not.) */
   early(things: Object3D, over?: boolean): Promise<void>;
+  /** The room somebody is in, instead of the desert; null: outside. */
+  room: Scene | null;
   /** Paints the small patterns, before anything is drawn with them: gently, a strip at a time (a phone has done it already). */
   paint(): Promise<void>;
   warm(report?: (share: number) => void): Promise<void>;
@@ -342,6 +347,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         }
       }
       renderer.info.reset();
+      // Inside of a room nothing of the desert is worked out or drawn, but for the light of the day.
+      if (stage.room) {
+        camera.updateMatrixWorld(); lighting.update(stage.time, false); lastHour = stage.time;
+        renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(post.target); renderer.render(stage.room, camera);
+        post.show(frame++, camera, null, lighting.light, stage.mood, INDOORS); if (soon.length && !warming) useOne();
+        numbers.work = performance.now() - began; return;
+      }
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       const p = camera.position, x = p.x + origin.x, z = p.z + origin.z;
@@ -415,7 +427,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    near: (x, z) => Promise.all([sand.covers.near(x, z), lagoon.near(x, z)]), rest: false, idle: false, stirs, soot: 0, still: [],
+    near: (x, z) => Promise.all([sand.covers.near(x, z), lagoon.near(x, z)]), rest: false, idle: false, stirs, soot: 0, still: [], room: null as Scene | null,
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
