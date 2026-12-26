@@ -39,7 +39,7 @@ const USED = 1.1;
 
 export function createStay(o: StayOptions): Stay {
   const { stage, input } = o, cam = stage.camera as PerspectiveCamera, eye = new Vector3(), turn = new Quaternion(), sun = new Vector3();
-  let raising: Raising | null = null, of: Haven | null = null, on = false, moving = false, w: Walker | null = null, eyes = 1, dazzled = 1, t = 0, near0 = cam.near;
+  let raising: Raising | null = null, of: Haven | null = null, on = false, moving = false, w: Walker | null = null, eyes = 1, dazzled = 1, t = 0, near0 = cam.near, before = 0;
   const goes = (): void => { on = false; w = null; stage.room = null; stage.mood.eyes = 1; stage.mood.near = 0; stage.mood.cabin = 0; cam.near = near0; cam.updateProjectionMatrix(); input.walk(false); input.walk(true); o.within(false); };
   return {
     get on() { return on; }, get walker() { return w; }, get dazzled() { return dazzled; },
@@ -47,7 +47,9 @@ export function createStay(o: StayOptions): Stay {
     near(h) {
       const name = h && roomOf(h); if (!name) { if (raising && !on && !moving) { raising.cancel(); raising = null; of = null; } return; }
       if (of !== h) { raising?.cancel(); of = h; raising = raiseInside(name, o.skins()); }
-      if (!raising!.inside) { if (raising!.step(2.5) && raising!.inside) { const { scene } = raising!.inside!; void stage.early(scene); } }
+      if (!raising!.inside) { // (A tenth of a picture's time, 2.5 ms at least: with slow pictures the gate would stay shut for a minute.)
+      const now = performance.now(), ms = Math.min(25, Math.max(2.5, (now - before) * 0.1)); before = now;
+      if (raising!.step(ms) && raising!.inside) { const { scene } = raising!.inside!; void stage.early(scene); } }
     },
     enter(h) {
       const inside = raising?.inside; if (on || moving || of !== h || !inside) return; moving = true;
