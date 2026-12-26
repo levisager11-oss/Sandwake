@@ -45,7 +45,7 @@ function games(many: number, net: Parameters<typeof createLossy>[0] = {}) {
     g.course = createCourse({ flight: () => g.f, craft: () => spec, settings: g.settings, legUi, havenUi, onEarned: (c) => { g.said.push("earned " + c); }, onLanded() {}, onAgain() {}, onOut() {}, onRetry() {}, onOver: () => { g.said.push("alone"); return { best: 0, name: "" }; } });
     g.crew = createCrew(line, { world: WORLD, clock: () => clock(i), ways: waysFrom, seed: 40 + i, hour: 9.4, name: g.me, flight: () => ({ kind: CRAFTS[i], sail: null, f: g.f, hands: all[i].hands }) }) as Crew;
     g.hands = { x: 0, y: 0, beat: 0, fold: 0 };
-    g.convoy = createConvoy({ crew: g.crew, course: g.course, flight: () => g.f, put({ x, z, up, heading, stands }) { g.f = createFlight(spec, { x, z, y: (stands ? stands.table.top : height(x, z) + up) + spec.stand, heading, speed: stands ? 0 : 40 }); if (stands) { g.f.onSand = true; g.f.rest = 1; } } });
+    g.convoy = createConvoy({ crew: g.crew, course: g.course, flight: () => g.f, put({ x, z, up, heading, stands }, there) { g.f = createFlight(spec, { x, z, y: (stands ? stands.table.top : height(x, z) + up) + spec.stand, heading, speed: stands ? 0 : 40 }); if (stands) { g.f.onSand = true; g.f.rest = 1; } there(); } });
     all.push(g); return g;
   };
   const fly = Array.from({ length: 4 }, pilot), calm = { ground: height, wind: (_x: number, _y: number, _z: number, _t: number, out: { x: number; y: number; z: number }) => { out.x = out.y = out.z = 0; return out; } };

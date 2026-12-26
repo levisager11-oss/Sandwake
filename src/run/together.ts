@@ -37,7 +37,9 @@ export interface Leg {
   /** 1 is the first. */
   n: number; to: Spot; from: Spot | null;
   /** Where it began, the way the storm goes, how far behind it stood, and its pace on this leg (1: the usual one). */
-  x: number; z: number; heading: number; gap: number; haste: number; began: number;
+  x: number; z: number; heading: number; gap: number; haste: number;
+  /** When the storm sets out (s): on the first leg some seconds after it was decided, so that everybody is there. */
+  began: number;
 }
 export interface Entry { what: "rescue" | "lost"; who: string; by?: string; leg: number }
 export interface Shared {
@@ -78,19 +80,19 @@ export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 10000
 
 export const burning = (f: Facts, t: number): boolean => f.doing === "down" && f.flare > 0 && t >= f.flare - 1 && t - f.flare < BURNS;
 
-function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number): void {
+function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0): void {
   const n = (s.leg?.n ?? 0) + 1;
-  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t };
+  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t + waits };
   Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0 } satisfies Partial<Shared>);
 }
-/** The first leg begins, everybody side by side. */
-export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number): Shared { const s = { ...was, leg: null, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t); return s; }
+/** The first leg begins, everybody side by side; the storm in `waits` seconds. */
+export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
 
 /** The storm at a moment: from where it was when all this was said, on at its pace. */
 export function stormOf(s: Shared, t: number): Storm {
-  const { x, z, heading, gap: behind, haste: quick } = s.leg!, storm: Storm = { x, z, heading }, far = s.come - behind;
+  const { x, z, heading, gap: behind, haste: quick, began } = s.leg!, storm: Storm = { x, z, heading }, far = s.come - behind;
   storm.x += Math.sin(heading) * far; storm.z -= Math.cos(heading) * far;
-  if (s.stage === "flies") move(storm, Math.max(0, t - s.t), quick * s.pace);
+  if (s.stage === "flies") move(storm, Math.max(0, t - Math.max(s.t, began)), quick * s.pace);
   return storm;
 }
 
@@ -150,7 +152,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   const out = s.crew.filter((who) => doing(who) !== "arrived" && !s.lost.includes(who));
   const low = (who: string): boolean => { const d = doing(who), f = facts.get(who)!; return d === "lands" || d === "down" || d === "rides" && facts.has(f.of) && doing(f.of) === "lands"; };
   s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : 1;
-  s.come += PACE * leg.haste * was.pace * dt;
+  s.come += PACE * leg.haste * was.pace * Math.min(dt, Math.max(0, t - leg.began));
   const storm = stormOf(s, s.t), over = (leg.to[0] - storm.x) * Math.sin(leg.heading) - (leg.to[1] - storm.z) * Math.cos(leg.heading) < 0;
   if (over) s.stood += dt;
 

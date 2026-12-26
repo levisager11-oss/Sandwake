@@ -26,6 +26,11 @@ describe("a journey together", () => {
     expect(g.s.stage).toBe("flies"); expect(g.s.leg!.n).toBe(2); expect(g.s.leg!.to).toEqual(NEXT[2]); expect(g.s.leg!.from).toEqual(TO); expect(ahead(g.s, g.t, TO)).toBeGreaterThan(740 - 2 * PACE * 1.1); expect(g.s.came).toEqual([]);
   });
 
+  it("waits at the very beginning until everybody is there", () => {
+    let s = setOff(meet(5, 9), ["a"], { x: 0, z: 0, heading: 0 }, TO, 10, 6); const f = new Map([["a", { ...fresh(), leg: 1, doing: "flies" as const }]]); expect(ahead(s, 14, [0, 0])).toBeCloseTo(750, 3); expect(ahead(s, 18, [0, 0])).toBeCloseTo(750 - 2 * PACE, 3);
+    for (let t = 10; t <= 18.001; t += 0.1) s = advance(s, f, t, ways); expect(ahead(s, s.t, [0, 0])).toBeCloseTo(750 - 2 * PACE, 0);
+  });
+
   it("only a burning flare holds the storm back, or everybody on the ground", () => {
     const g = game(["a", "b", "c"]); g.run(1); expect(g.s.pace).toBe(1);
     g.say("a", { doing: "lands" }); g.run(1); expect(g.s.pace).toBe(1);

@@ -36,29 +36,39 @@ export interface Convoy {
   giveIn(): void;
 }
 
-export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; put(at: Place): void; onLeg?(n: number): void }): Convoy {
+/** Seconds from the word to set out until the storm does. */
+export const WAITS = 6;
+
+/** `put`: brings one's aircraft to a place and calls `there` when it stands or flies there (that can take a while). */
+export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; put(at: Place, there: () => void): void; onLeg?(n: number): void }): Convoy {
   const { crew, course } = o;
   let key = "", on = false, lost = false, fixed = false, voted = -1, doing: Doing = "meets", offers: Choice[] = [], whole = true;
 
+  /** On the way to where the leg begins. */
+  let going = "";
   function join(): void {
     const s = crew.shared, leg = s.leg!, to = havenAt(leg.to), from = leg.from && havenAt(leg.from), seat = Math.max(0, crew.people.get(crew.me)?.seat ?? 0), row = s.crew.indexOf(crew.me), f = o.flight();
     if (!to) return;
+    const mine = going = s.seed + "/" + leg.n, there = (): void => {
+      if (going !== mine) return;
+      if (!whole) course.improve({ type: "repair" });
+      key = mine; going = ""; on = true; lost = fixed = false; voted = -1; whole = true; offers = [];
+      course.join({ n: leg.n, seed: s.seed, to, from, gap: leg.gap, haste: leg.haste }, leg.n === 1 || !from);
+      o.onLeg?.(leg.n);
+    };
     const { heading } = leg, side = row - (s.many - 1) / 2;
     // The first time side by side in the air. Later whoever stands there already stays; the others find their aircraft at a berth of their own.
-    if (!from) o.put({ x: leg.x + Math.cos(heading) * side * APART, z: leg.z + Math.sin(heading) * side * APART, up: 60, heading, stands: null });
-    else if (!whole || !f.onSand || f.crashed || Math.hypot(f.x - from.table.x, f.z - from.table.z) > from.table.r) { const a = heading + Math.PI * (0.25 + 0.5 * seat); o.put({ x: from.table.x + Math.sin(a) * BERTH, z: from.table.z - Math.cos(a) * BERTH, up: 0, heading, stands: from }); }
-    if (!whole) course.improve({ type: "repair" });
-    key = s.seed + "/" + leg.n; on = true; lost = fixed = false; voted = -1; whole = true; offers = [];
-    course.join({ n: leg.n, seed: s.seed, to, from, gap: leg.gap, haste: leg.haste }, leg.n === 1 || !from);
-    o.onLeg?.(leg.n);
+    if (!from) o.put({ x: leg.x + Math.cos(heading) * side * APART, z: leg.z + Math.sin(heading) * side * APART, up: 60, heading, stands: null }, there);
+    else if (!whole || !f.onSand || f.crashed || Math.hypot(f.x - from.table.x, f.z - from.table.z) > from.table.r) { const a = heading + Math.PI * (0.25 + 0.5 * seat); o.put({ x: from.table.x + Math.sin(a) * BERTH, z: from.table.z - Math.cos(a) * BERTH, up: 0, heading, stands: from }, there); }
+    else there();
   }
-  function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed) yield p.friend.f; }
+  function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed && p.facts.doing !== "rides" && p.facts.doing !== "lost" && p.facts.doing !== "down") yield p.friend.f; }
   return {
     get on() { return on; }, get doing() { return doing; }, get offers() { return offers; }, get fixed() { return fixed; }, get voted() { return voted; },
-    begin(at) { const way = firstWay(at.x, at.z, at.heading); return !!way && crew.change((s, t, who) => setOff(s, who, at, [way.to.x, way.to.z], t)); },
+    begin(at) { const way = firstWay(at.x, at.z, at.heading); return !!way && crew.change((s, t, who) => setOff(s, who, at, [way.to.x, way.to.z], t, WAITS)); },
     frame(now) {
       const s = crew.shared, t = crew.time(now), f = o.flight(), { leg } = s;
-      if (leg && s.stage === "flies" && s.crew.includes(crew.me) && key !== s.seed + "/" + leg.n) join();
+      if (leg && s.stage === "flies" && s.crew.includes(crew.me) && key !== s.seed + "/" + leg.n && going !== s.seed + "/" + leg.n) join();
       on = !!leg && (s.stage === "flies" || s.stage === "haven") && key === s.seed + "/" + leg.n;
       // (Gusts, vents and the bulging front of the storm go by the clock of the flight: it is the same for all.)
       if (s.stage !== "meets") { const off = t - f.t; f.t += Math.abs(off) > 0.5 ? off : off * 0.05; }
