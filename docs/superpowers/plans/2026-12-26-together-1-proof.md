@@ -37,7 +37,7 @@ wrong into place. Sending is one small interface with several kinds behind it.
 
 **Interfaces:** produces
 `interface Word { n: number; c: number; k: Craft; s: SailId | null; f: number[]; h: [number, number, number, number]; e?: Record<string, [number, number]> }` (n counts up, c the sender's clock in ms, e: for each other the clock last heard and how long ago that was);
-`say(f: Flight, hands: Controls, n: number, c: number, sail: SailId | null): Word`; `take(told: unknown): Word | null`; `lay(w: Word, f: Flight): void` (puts what was heard into a flight).
+`say(kind: Craft, sail: SailId | null, f: Flight, hands: Controls, n: number, c: number): Word`; `take(told: unknown): Word | null`; `lay(w: Word, f: Flight): void` (puts what was heard into a flight).
 
 - [ ] Tests: a word laid into a fresh flight gives back every field that `step` reads, within its rounding (place 1 cm, speed 1 cm/s, angles 0.001); the JSON text is under 420 bytes; `take` gives null for `null`, `"x"`, `{}`, a list with NaN, a place beyond 250 km, an unknown aircraft; numbers outside their range are refused, not cut
 - [ ] Implement, pass, commit
@@ -63,7 +63,7 @@ wrong into place. Sending is one small interface with several kinds behind it.
 How: on a word, a hidden flight takes over the state and is stepped on to now with the hands it came with (at most 0.45 s, 1/60 s each). What one sees is that flight plus a difference; the difference is taken up so that place and speed
 do not jump, and falls to nothing like a critically damped spring (0.22 s). Beyond 60 m it jumps. After 0.6 s without a word the hands go to rest and the practice pilot keeps it level.
 
-- [ ] Tests, with real flights by a restless pilot over real dunes, 60 s, for each aircraft: with 90 ms ± 40 and 5 % lost the friend is within 0.6 m of the truth in 95 of 100 pictures and never farther than 2.5 m; with 300 ms ± 60 within 2.5 m in 95 of 100. From picture to picture
+- [ ] Tests, with real flights by a restless pilot over real dunes, 60 s, for each aircraft: with 90 ms ± 40 and 5 % lost the friend is within 0.4 m of the truth in 95 of 100 pictures and never farther than 1.5 m; with 300 ms ± 60 within 2.5 m in 95 of 100. From picture to picture
   the friend's speed never changes by more than the real one ever does plus 25 m/s². The five points of the review focus, each with its test
 - [ ] Implement, pass, commit
 
