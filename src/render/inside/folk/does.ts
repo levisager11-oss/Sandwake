@@ -170,7 +170,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     const T = 3.9, q = (d.first += dt / T), p = q - Math.floor(q), on = ease(0, 0.12, p) * (1 - ease(0.76, 0.94, p)), beat = on * (0.5 - 0.5 * Math.cos(clamp((p - 0.13) / 0.60, 0, 1) * 3 * TAU)) ** 0.8, h = v[HIPS + 1] - 0.953, look = clamp(face[0], -0.8, 0.8), c = Math.cos(look * 0.8), sn = Math.sin(look * 0.8), X = 0.30 - 0.05 * beat, Z = -0.47 + 0.20 * beat;
     reach(0, X * c - Z * sn, 1.175 + 0.135 * beat + h, X * sn + Z * c, 0.10 + 0.62 * beat, 0.05 + 0.75 * beat, 0.95, 0.22, 0.10, 0.18 + 0.82 * on, 0.55, 0.85, 0.15); v[ARMS + SHRUG] += 0.05 * on; v[BREAST] += 0.12 * look - 0.10 * on; v[BREAST + 1] -= 0.02 + 0.05 * beat; if (walks) v[ARMS + LIMB + GRIP] = 0.25; focus = 0; tilt = -0.05 * on - 0.05 * beat;
   } else if (does === "points" && hasAt) {
-    const wag = 0.015 * noise(t * 0.8, 5, 727), low = pauses(d, 5, 0.05, 0.30); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); touch(d, v, b, 0, ax, ay + wag, az, G * (1 - 0.05 * low), 0.0, 0.95, 1, 0.5285); focus = 0.5;
+    const wag = 0.015 * noise(t * 0.8, 5, 727); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); touch(d, v, b, 0, ax, ay + wag, az, G, 0.0, 0.95, 1, 0.5285); focus = 0.5;
   } else if (does === "plays" && !walks) {
     // A hand goes to the hollow, takes, and lets go at the next; else it rests, and now and then a chin is propped.
     const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(d, v, b, 0, ax, ay + 0.012 + lift, az, G, 0.55, pinch, 0.25); }

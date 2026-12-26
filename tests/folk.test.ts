@@ -17,6 +17,8 @@ const run = (o: One, s: Somebody, seconds: number, each?: (t: number) => void): 
 const joint = (o: One, j: number): number[] => { const { spots } = o.doing.bones, w = o.stand, x = spots[j * 3], z = spots[j * 3 + 2]; return [(w.x + w.cos * x - w.sin * z) * o.k, (w.y + spots[j * 3 + 1]) * o.k, (w.z + w.sin * x + w.cos * z) * o.k]; };
 /** Where the tip of the right first finger is: a little beyond its last joint, the way the arm was cut. */
 const fingertip = (o: One): number[] => { const m = o.doing.bones.m, h = INDEX_TIP * 12, s = Math.sin(24 * Math.PI / 180), c = Math.cos(24 * Math.PI / 180), l = 0.278 + 0.252 + 0.092 + 0.080, p = [0.166 + s * l, 1.402 - c * l, 0.016 - 0.0315], f = (k: number): number => m[h + k] * p[0] + m[h + 3 + k] * p[1] + m[h + 6 + k] * p[2] + m[h + 9 + k], w = o.stand; return [(w.x + w.cos * f(0) - w.sin * f(2)) * o.k, (w.y + f(1)) * o.k, (w.z + w.sin * f(0) + w.cos * f(2)) * o.k]; };
+/** Which way that finger points. */
+const pointing = (o: One): number[] => { const m = o.doing.bones.m, h = INDEX_TIP * 12, s = Math.sin(24 * Math.PI / 180), c = Math.cos(24 * Math.PI / 180), f = (k: number): number => m[h + k] * s - m[h + 3 + k] * c, w = o.stand; return [w.cos * f(0) - w.sin * f(2), f(1), w.sin * f(0) + w.cos * f(2)]; };
 const far = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 let made: Store | null = null, longest = 0;
@@ -66,8 +68,8 @@ describe("what they do", () => {
   });
   it("brings hands to where they are told", () => {
     for (const [does, at, most] of [["plays", [0.05, 0.15, -0.5], 0.05], ["plays", [-0.12, 0.15, -0.58], 0.06], ["plays", [0.24, 0.17, -0.48], 0.05], ["studies", [0.1, 1.45, -0.5], 0.13], ["points", [2, 1.3, -3], 0]] as const) for (const id of [1, 5, 9]) {
-      const s = somebody(does, { at: [...at], id }), o = newOne(s); let best = 9, straight = 0; run(o, s, 14, (t) => { if (t < 2) return; const tip = fingertip(o); best = Math.min(best, far(tip, at)); const w = joint(o, HAND), l = far(tip, w), d = far(at, w); straight = Math.max(straight, tip.reduce((n, v, k) => n + (v - w[k]) / l * (at[k] - w[k]) / d, 0)); });
-      if (most) expect(best, does + id).toBeLessThan(most); else expect(straight).toBeGreaterThan(0.97);
+      const s = somebody(does, { at: [...at], id }), o = newOne(s); let best = 9, straight = 1; run(o, s, 14, (t) => { if (t < 2) return; const tip = fingertip(o); best = Math.min(best, far(tip, at)); const d = far(at, tip); straight = Math.min(straight, pointing(o).reduce((n, v, k) => n + v * (at[k] - tip[k]) / d, 0)); });
+      if (most) expect(best, does + id).toBeLessThan(most); else expect(straight, `points, ${id}`).toBeGreaterThan(0.95);
     }
     for (const id of [2, 6]) { const s = somebody("turns", { id }), o = newOne(s); run(o, s, 3); for (const e of [0, EACH]) expect(far(joint(o, HAND + e), s.at!)).toBeLessThan(0.16); }
   });
