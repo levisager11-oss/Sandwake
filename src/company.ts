@@ -131,6 +131,7 @@ export function createCompany(o: {
   let crew: Crew | null = null, convoy: Convoy | null = null, code = "", note = "", opening = 0, watched: Friend | null = null, watching = "", looks = false, last = 0, asked = "", stage = "meets", plated = false, landed = 0, dressed = "";
   const beside = new Map<string, Friend & { f: Flight }>(), signed = new Map<string, number>(), fixed = new Map<string, number>(), marks = new Map<string, { seat: number; at: readonly [number, number, number]; left: number }>(), signals = createSignalUi(o.root, [C.follow, C.danger, C.help, C.thanks, C.signal]);
   const sore = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }; let done0 = -1; // the place one has just mended, until the pilot's game has said so too
+  let wished = 0, was0 = 0; // for how long yet a press counts that nobody could answer (s); when the last picture was (ms)
   let since = 0; // seconds until one may signal again: a horn needs its breath
   const name = (p: Person | undefined): string => p ? called(p.name, p.seat) : "";
   const keeper = (): boolean => !!crew && crew.keeper === crew.me && !!crew.me;
@@ -272,7 +273,7 @@ export function createCompany(o: {
       const all = others(), busy = !!crew && crew.shared.stage !== "meets" && crew.shared.stage !== "over";
       return { line: !crew ? note : crew.strange && !all.length ? C.old : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew?.people.has(crew.keeper) && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
     },
-    press() { if (!crew || !convoy) return; if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); const free = o.free(); if (free) convoy.rove(free, free.storm, free.hour); else convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else looks = true; },
+    press() { if (!crew || !convoy) return; if (!crew.people.has(crew.keeper)) { wished = 3; return; } if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); const free = o.free(); if (free) convoy.rove(free, free.storm, free.hour); else convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else looks = true; },
     step(now, dt) { convoy?.step(now, dt); },
     fallen() {
       if (!crew || !convoy) return false;
@@ -314,7 +315,10 @@ export function createCompany(o: {
     setLevel: friends.setLevel,
     begin(now) {
       clock = last = now; if (!crew || !convoy) return;
+      const past = Math.min(1, Math.max(0, (now - was0) / 1000)); was0 = now;
       crew.step(now); convoy.frame(now);
+      // (Pressed while nobody knew who leads, as after a break: done as soon as that is settled.)
+      if (wished > 0 && (wished -= past) > 0 && crew.people.has(crew.keeper)) { wished = 0; it.press(); }
       // (Who has fetched whom is written down when all fly on.)
       if (convoy.on) { const { log, came, many, stage: at } = crew.shared; if (log.length && log.some((e) => e.what === "rescue" && e.by === crew!.me)) o.feat("rescue"); if (at === "haven" && came.length === 4 && many === 4) o.feat("four"); }
       const s = crew.shared, lost = convoy.on && convoy.doing === "lost";
