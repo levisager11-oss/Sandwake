@@ -7,19 +7,10 @@
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "1.1.0",
-  "update_title": "Four new lands",
+  "version": "1.1.1",
+  "update_title": "Safe landings on the high plains",
   "notes": [
-    "Beyond the dunes lie four other lands, two or three havens away: keep flying one way and you get there, without loading",
-    "West: a salt lake that mirrors the sky, the storm and you",
-    "North: a canyon with gorges, a river, waterfalls, rock bridges and villages hanging on the walls",
-    "East: a black land with rivers of lava, volcanoes and vents that throw you upwards",
-    "South: a coast with real surf, sea cliffs that carry you, lighthouses and a village that shows only at low tide",
-    "Every land has its own wind, its own danger, its own way to score, its own havens and its own music",
-    "A fifth aircraft, the Fulmar: land at a haven out at sea to earn it",
-    "New things to find on foot, one of them behind a waterfall",
-    "Free flight can start in any land, and some days of the daily run begin there",
-    "New clouds over all lands"
+    "Fixed: on the high plains of the canyon and on top of the coast's cliffs one could crash out of nowhere, or be thrown far aside, when flying very low or landing in the open"
   ],
   "score_order": "high",
   "score_format": "points",
