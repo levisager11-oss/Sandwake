@@ -12,6 +12,7 @@ import type { Hanging } from "../../world/hanging";
 import { hangingOf, lighthouseOf, villageOf, worksOf, type Haven } from "../../world/havens";
 import type { Lighthouse } from "../../world/lighthouse";
 import type { Village } from "../../world/stilts";
+import { reachFrom, seekFront, type Front } from "../../world/facing";
 import { drifted, nearest, type Near } from "../../world/rocks";
 
 /** What is measured of the wall: across, and up from `low`; how far apart (m). */
@@ -52,43 +53,6 @@ export interface Site {
 }
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
-
-/** How far one gets from a place in a direction before rock is in the way. More than `far`: nothing there. */
-function reachFrom(x: number, y: number, z: number, dx: number, dz: number, from: number, far: number): number {
-  let d = from;
-  for (let i = 0; i < 40 && d < far; i++) {
-    nearest(x + dx * d, y, z + dz * d, near);
-    if (near.d < 0.12) return d;
-    d += Math.max(0.12, near.d * 0.92);
-  }
-  return d;
-}
-
-export interface Front { face: number; far: number; bad: number }
-/** Looks round the table for the piece of wall that suits best: near, broad, even, and seen from the front. */
-export function* seekFront(h: Haven): Generator<void, Front> {
-  const y = h.table.top + 2;
-  let best: Front = { face: h.wall, far: 120, bad: Infinity };
-  for (let k = -19; k <= 19; k++) {
-    const a = h.wall + k * 0.06, dx = Math.sin(a), dz = -Math.cos(a), far = reachFrom(h.x, y, h.z, dx, dz, 40, 176);
-    if (far > 170) { yield; continue; }
-    // How the wall runs on to both sides, on three heights.
-    let bad = Math.abs(far - 84) * 0.45 + Math.abs(k * 0.06) * 16;
-    for (const up of [-9, 2, 20]) {
-      const at = (s: number): number => Math.min(far + 45, reachFrom(h.x + Math.cos(a) * s, h.table.top + up, h.z + Math.sin(a) * s, dx, dz, Math.max(36, far - 40), far + 45)) - far;
-      const w = up === 2 ? [-36, -24, -12, 0, 12, 24, 36].map(at) : [-20, 0, 20].map(at);
-      const slope = Math.abs(w[w.length - 1] - w[0]) / (up === 2 ? 72 : 40);
-      let rough = 0;
-      for (let i = 1; i + 1 < w.length; i++) rough += Math.abs(w[i - 1] + w[i + 1] - 2 * w[i]);
-      bad += (slope * 26 + rough * 0.5 + w.reduce((n, v) => n + (v > 40 ? 6 : v < -28 ? 9 : 0), 0)) * (up === 2 ? 1 : 0.6);
-    }
-    const fx = h.x + dx * (far - 4), fz = h.z + dz * (far - 4), foot = drifted(fx, fz, height(fx, fz)) - h.table.top;
-    bad += Math.max(0, foot + 9) * 2.5 + Math.max(0, -44 - foot) * 0.8;
-    if (bad < best.bad) best = { face: a, far, bad };
-    yield;
-  }
-  return best;
-}
 
 /** Measures a site, a little at a time. */
 export function* survey(h: Haven): Generator<void, Site> {
