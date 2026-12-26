@@ -33,7 +33,8 @@ interface Known { friend: Friend; clock: Clock; /** Their clock in their last wo
 /** `mine`: one's own word. `clock`: one's own time (ms), the same that `step` is called with. */
 export function createGroup(line: Line, o: { mine(n: number, now: number): Word; world: World; clock?(): number; /** Every word that counts, and how old it is (ms). */ heard?(from: string, w: Word, ago: number, now: number): void }): Group {
   const known = new Map<string, Known>(), friends = new Map<string, Friend>(), left = new Map<string, number>(), clock = o.clock ?? (() => performance.now()), numbers: Numbers = { delay: 0, loop: 0, sway: 0, lost: 0, heard: 0, off: 0 };
-  let n = 0, next = -Infinity, closed = false, strange = false, count = 0, since = clock();
+  // (Whoever comes back with the same name counts on from where they were at least: what is lower is taken for old.)
+  let n = Math.floor(Date.now() / 50), next = -Infinity, closed = false, strange = false, count = 0, since = clock();
   const drop = (who: string): void => { known.delete(who); friends.delete(who); };
   // (A line that is cut is often there again in a moment: that is only silence. Whoever really goes says goodbye.)
   line.gone(() => {});
@@ -62,7 +63,7 @@ export function createGroup(line: Line, o: { mine(n: number, now: number): Word;
     if (!k.friend.jumped) numbers.off += (Math.min(9, k.friend.off) - numbers.off) * 0.05;
   });
   const it: Group = {
-    bye() { if (!closed && line.me && n) for (let i = 0; i < 2; i++) line.say({ ...o.mine(++n, clock()), b: 1 }); },
+    bye() { if (!closed && line.me && known.size) for (let i = 0; i < 2; i++) line.say({ ...o.mine(++n, clock()), b: 1 }); },
     friends, numbers, get strange() { return strange; },
     step(now) {
       if (closed) return;

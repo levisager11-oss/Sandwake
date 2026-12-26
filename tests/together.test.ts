@@ -130,5 +130,7 @@ describe("roaming", () => {
   });
   it("whoever is still at the title is not in it, and whoever leaves is gone", () => {
     let s = rove(meet(3, 9), ["a"], at, false, 9, 0); s = advance(s, new Map([["a", said(0)], ["b", fresh()]]), 1, () => []); expect(s.crew).toEqual(["a"]); s = advance(s, new Map([["a", said(0)], ["b", { ...fresh(), fixed: true }]]), 2, () => []); expect(s.crew).toEqual(["a", "b"]); s = advance(s, new Map([["b", said(0)]]), 3, () => []); expect(s.crew).toEqual(["b"]);
+    // All are back at the title: they can set out again, on a journey or roaming.
+    s = advance(s, new Map([["c", fresh()]]), 4, () => []); expect(s.stage).toBe("over"); expect(setOff(again(s), ["c"], at, TO, 5).stage).toBe("flies");
   });
 });

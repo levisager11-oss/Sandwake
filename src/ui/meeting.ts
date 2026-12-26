@@ -16,9 +16,11 @@ export function createMeeting(title: HTMLElement): Meeting {
   form.append(field, join); box.append(head, code, copy, form, who, note); title.append(box);
   // (A tap in here is no tap on the title, and typing does not fly.)
   for (const what of ["click", "pointerdown", "pointerup", "touchstart", "touchend", "keydown", "keyup"] as const) box.addEventListener(what, (e) => e.stopPropagation());
+  let shown = "-";
   const m: Meeting = {
     onJoin: () => {}, onCopy: async () => false,
     show(what) {
+      const key = what ? JSON.stringify(what) : ""; if (key === shown) return; shown = key;
       box.hidden = !what; if (!what) return;
       code.textContent = what.code; note.textContent = what.note; note.hidden = !what.note;
       const others = what.people.filter((p) => !p.me);

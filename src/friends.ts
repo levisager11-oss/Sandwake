@@ -10,7 +10,7 @@ import { bringCraft, type Coming, type Craft as Model } from "./render/craft";
 interface One { harm: string; what: string; body: Model | null; coming: Coming | null; pose: Pose }
 export interface Friends {
   /** A picture. `all`: everybody who flies with one. */
-  show(all: Iterable<readonly [who: string, f: Friend, harm?: readonly number[]]>, origin: { x: number; z: number }, dt: number): void;
+  show(all: Iterable<readonly [who: string, f: Friend, harm?: readonly number[]]>, origin: { x: number; z: number }, dt: number, /** Who is still in the group, seen or not. */ stay?: ReadonlyMap<string, unknown>): void;
   /** Whose aircraft are in this picture. */
   readonly flying: ReadonlyMap<string, Flying>;
   /** How many can be seen, and how many are still being built. */
@@ -38,7 +38,7 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
   return {
     flying, get many() { return many; }, get awaited() { let n = 0; for (const o of here.values()) if (!o.body) n++; return n; },
     setLevel(l) { level = l; for (const { body } of here.values()) body?.setLevel(l); },
-    show(all, origin, dt) {
+    show(all, origin, dt, stay) {
       const now = new Set<string>(); many = 0; flying.clear();
       for (const [who, f, harm] of all) {
         if (!f.there) continue;
@@ -53,7 +53,8 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
         if (dt > 0) poseWings(f.f, f.hands, o.pose, dt);
         put(o.body as never, f.f, o.pose, origin, dt); o.body.group.updateMatrixWorld(); flying.set(who, { body: o.body, f: f.f });
       }
-      for (const who of [...here.keys()]) if (!now.has(who)) letGo(who);
+      // (Whoever only is not seen just now, on foot or on somebody's seat, keeps their aircraft: it would have to be built anew in flight.)
+      for (const [who, o] of here) if (!now.has(who)) { if (stay?.has(who)) { if (o.body) o.body.group.visible = false; } else letGo(who); }
     },
   };
 }

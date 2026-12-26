@@ -6,7 +6,7 @@ import type { Controls, World } from "./core/types";
 import type { Course } from "./course";
 import type { Flight } from "./flight/flight";
 import { SPECS, type Craft } from "./flight/spec";
-import { createCrowd } from "./crowd";
+import { createCrowd, type Crowd } from "./crowd";
 import type { Heard } from "./hauling";
 import type { LoadModel } from "./render/load";
 import type { Hook } from "./render/loads/ropes";
@@ -21,6 +21,7 @@ import type { SailId } from "./render/craft/sails";
 import type { LandscapeStage } from "./render/stage";
 import { createTrails } from "./render/trails";
 import { wayTo } from "./run/journey";
+import { canLeave } from "./run/afoot";
 import { again, BURNS } from "./run/together";
 import { called, createCrewUi, type Mate, type Row } from "./ui/crew";
 import { createSignalUi } from "./ui/signals";
@@ -106,6 +107,8 @@ export function createCompany(o: {
   strand(at: { x: number; z: number }, wreck: { x: number; z: number; turn: number }): void;
   /** One's pictures stood still for so long (s): one's aircraft has flown on by itself meanwhile, as all others have seen it. */
   missed(seconds: number): void;
+  /** Everybody is down, and one stands there still: that is the end. */
+  ends(): void;
   /** One sits behind somebody now, or does not any more. */
   mount(on: boolean): void;
   /** Makes an aircraft ready that one may have to fly; true once it is. And: one flies it from now on, from where it is. */
@@ -143,7 +146,7 @@ export function createCompany(o: {
   build(kind: LoadKind): LoadModel; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
 }): Company {
-  const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), crowd = createCrowd(o.stage, o.sand), thread = createTrails(o.stage.light), wrecks = new Map<string, Downed>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
+  const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), thread = createTrails(o.stage.light), wrecks = new Map<string, Downed>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
   let crew: Crew | null = null, convoy: Convoy | null = null, code = "", note = "", opening = 0, watched: Friend | null = null, watching = "", looks = false, last = 0, asked = "", stage = "meets", plated = false, landed = 0, dressed = "";
   const beside = new Map<string, Friend & { f: Flight }>(), signed = new Map<string, number>(), fixed = new Map<string, number>(), marks = new Map<string, { seat: number; at: readonly [number, number, number]; left: number }>(), signals = createSignalUi(o.root, [C.follow, C.danger, C.help, C.thanks, C.signal]);
   const sore = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }; let done0 = -1; // the place one has just mended, until the pilot's game has said so too
@@ -158,6 +161,7 @@ export function createCompany(o: {
   // (Pictures stop while one travels or the page is hidden. As long as somebody looks, the others go on hearing of one.)
   setInterval(() => { const now = performance.now(); if (crew && !document.hidden && now - last > 180) { crew.step(now); convoy?.frame(now); } }, 100);
 
+  let crowd: Crowd | null = null; // (its shaders are nobody's business who flies alone)
   let clock = 0, origin = { x: 0, z: 0 }, list: (readonly [string, Friend])[] = [], carried: Friend | null = null; // the time of this picture (ms); where the scene's middle was when the others were placed; who they are; whose seat one has
   o.stage.over.add(thread.mesh); thread.mesh.visible = false;
   /** The torn air behind the wingtips of whoever flies in front: it shows where one would be carried, and glows once one is. */
@@ -299,7 +303,7 @@ export function createCompany(o: {
     get free() { const { leg } = crew?.shared ?? {}; return !!convoy?.on && !!leg && crew!.time(performance.now()) >= leg.began; },
     get hour() { return crew ? hourOf(crew.time(performance.now())) : 0; },
     async open(wanted) {
-      it.close(); const mine = ++opening; code = wanted || code || o.code(); note = C.joining; o.dress();
+      it.close(); crowd ??= createCrowd(o.stage, o.sand); const mine = ++opening; code = wanted || code || o.code(); note = C.joining; o.dress();
       const got = await o.line(code), line = typeof got === "string" ? null : got; if (mine !== opening) { line?.close(); return; }
       note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
       line?.ended?.((why) => { if (mine === opening) { note = why === "full" ? C.full : C.rests; o.tell(note); } });
@@ -309,7 +313,7 @@ export function createCompany(o: {
       }
       dressed = ""; o.dress();
     },
-    close() { opening++; if (crew) { crew.close(); o.told(null); } crew = convoy = null; look(null); looks = plated = false; stage = "meets"; asked = note = ""; ui.rows(null); ui.plate(null); ui.mates([], 0); signals.show(false); signed.clear(); marks.clear(); crowd.clear(); if (wrecks.size) { wrecks.clear(); o.wrecks(null); } carried = null; list = []; thread.mesh.visible = false; huge?.dispose(); huge = null; friends.show([], { x: 0, z: 0 }, 0); meeting.show(null); beside.clear(); },
+    close() { opening++; if (crew) { crew.close(); o.told(null); } crew = convoy = null; look(null); looks = plated = false; stage = "meets"; asked = note = ""; ui.rows(null); ui.plate(null); ui.mates([], 0); signals.show(false); signed.clear(); marks.clear(); crowd?.clear(); if (wrecks.size) { wrecks.clear(); o.wrecks(null); } carried = null; list = []; thread.mesh.visible = false; huge?.dispose(); huge = null; friends.show([], { x: 0, z: 0 }, 0); meeting.show(null); beside.clear(); },
     plate() {
       const all = others(), busy = !!crew && crew.shared.stage !== "meets" && crew.shared.stage !== "over";
       return { line: !crew ? note : crew.strange && !all.length ? C.old : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew?.people.has(crew.keeper) && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
@@ -334,7 +338,7 @@ export function createCompany(o: {
     mended(place) { crew?.fixed(place); done0 = place; },
     sheltered: (at) => !!convoy?.on && convoy.sheltered(at),
     get downed() { return convoy?.doing === "down"; }, get carried() { return carried; },
-    seat(eye) { const on = convoy?.carrier ? friends.flying.get(convoy.carrier) : undefined; return on ? crowd.seat(on, eye) : null; },
+    seat(eye) { const on = convoy?.carrier ? friends.flying.get(convoy.carrier) : undefined; return on ? crowd!.seat(on, eye) : null; },
     can(at) {
       // (Whose aircraft is nearer? One's own is climbed into as ever.)
       if (convoy && at && roams()) { const who = convoy.seat(at), g = who && crew!.people.get(who)?.friend?.f, { f } = o.own(); return who && g && Math.hypot(g.x - at.x, g.z - at.z) < Math.hypot(f.x - at.x, f.z - at.z) - 2 ? { says: C.mount, act: () => { convoy!.ride(who); o.mount(true); } } : null; }
@@ -346,7 +350,8 @@ export function createCompany(o: {
     else() {
       if (!convoy) return null;
       if (convoy.doing === "down" && convoy.flare < BURNS - 12) return { says: C.skip, act: () => { convoy!.giveIn(); choose(); } };
-      if (convoy.doing === "rides" && carried?.f.onSand) return { says: C.dismount, act: () => { const { x, z, heading } = carried!.f; convoy!.alight(); const cs = Math.cos(heading), sn = Math.sin(heading), by = roams() ? 24 : 0; o.strand({ x: x + 5 * cs, z: z + 5 * sn }, { x: x + by * cs, z: z + by * sn, turn: heading }); } };
+      // (Not on the table of a haven: there is nowhere to stand there.)
+      if (convoy.doing === "rides" && carried?.f.onSand && !(roams() && !canLeave(carried.f, o.course.table))) return { says: C.dismount, act: () => { const { x, z, heading } = carried!.f; convoy!.alight(); const cs = Math.cos(heading), sn = Math.sin(heading), by = roams() ? 24 : 0; o.strand({ x: x + 5 * cs, z: z + 5 * sn }, { x: x + by * cs, z: z + by * sn, turn: heading }); } };
       return null;
     },
     out() { if (convoy?.doing === "arrived" && crew!.shared.stage === "flies" && convoy.fixed && convoy.voted >= 0) o.course.resume(); },
@@ -369,7 +374,7 @@ export function createCompany(o: {
       // (Who has fetched whom is written down when all fly on.)
       if (convoy.on) { const { log, came, many, stage: at } = crew.shared; if (log.length && log.some((e) => e.what === "rescue" && e.by === crew!.me)) o.feat("rescue"); if (at === "haven" && came.length === 4 && many === 4) o.feat("four"); }
       const s = crew.shared, lost = convoy.on && convoy.doing === "lost";
-      if (s.stage !== stage) { stage = s.stage; if (plated && stage !== "over") { plated = false; ui.plate(null); } }
+      if (s.stage !== stage) { stage = s.stage; if (stage === "over") o.ends(); if (plated && stage !== "over") { plated = false; ui.plate(null); } }
       // Whoever has come late, or is lost, looks on.
       if ((looks || watched && lost) && s.leg && (stage === "flies" || stage === "haven")) choose(); else if (lost && !watched && stage !== "over") choose(); else if (watched && !lost) look(null);
       if (convoy.strays && !watched) looks = true;
@@ -390,7 +395,7 @@ export function createCompany(o: {
       if (!crew || !convoy) { if (title) meeting.show(code ? { code, people: [], note } : null); return; }
       const s = crew.shared, me = crew.people.get(crew.me); origin = { x: o.stage.origin.x, z: o.stage.origin.z };
       if (title) {
-        list = gather(view, now); friends.show(list, origin, dt); ui.rows(null);
+        list = gather(view, now); friends.show(list, origin, dt, crew.people); ui.rows(null);
         meeting.show({ code, note: "", people: [...crew.people.values()].map((p) => ({ name: p.name, seat: p.seat, me: p.me })) });
         const p = it.plate(), key0 = p.line + p.go; if (key0 !== dressed) { dressed = key0; o.dress(); }
         return;
@@ -398,7 +403,7 @@ export function createCompany(o: {
       meeting.show(null);
       const away = new Set(["lost", "rides", "meets", "down"]);
       const held = new Set([convoy.steers]); for (const p of crew.people.values()) if (p.facts.doing === "flies" || p.facts.doing === "lands") held.add(p.facts.of); // (one that somebody else flies now is not there twice)
-      list = others().filter((p) => !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt);
+      list = others().filter((p) => !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
       if (stage === "over") { if (!plated && !(o.own().f.crashed) && !o.walker()) finish(); ui.rows(null); return; }
       if (!s.leg || !me) return;
       landed = convoy.doing === "arrived" || stage === "haven" ? landed + dt : 0;
@@ -415,7 +420,7 @@ export function createCompany(o: {
       if (!watched && !carried && !convoy.carrier && convoy.doing !== "down" && convoy.doing !== "lost") flying.set(crew.me, { body: o.body(), f });
       if (!title) for (const p of crew.people.values()) if (p.facts.doing === "rides" && p.facts.leg === n) riders.set(p.id, p.facts.of);
       if (convoy.carrier) riders.set(crew.me, convoy.carrier);
-      crowd.show({
+      crowd!.show({
         people: crew.people.values(), flying, riders, me: mine && { ...mine, id: crew.me }, wind: o.wind(f.x, f.z), ground: o.world.ground, t, dt,
         burns: (p) => title || p.facts.leg !== n ? -1 : p.me ? convoy!.flare < BURNS ? convoy!.flare || -1 : -1 : p.facts.doing === "down" && p.facts.flare > 0 && t - p.facts.flare < BURNS ? BURNS - (t - p.facts.flare) : -1,
       });

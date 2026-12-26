@@ -165,6 +165,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
     // Whoever comes along is there. The storm goes on its way; once it has left all of them behind another one rises.
     // (One of them says so with `fixed`: whoever is still at the title has not set out.)
     s.crew = [...s.crew.filter((who) => facts.has(who)), ...[...facts].filter(([who, f]) => f.fixed && !s.crew.includes(who)).map(([who]) => who)]; s.many = s.crew.length;
+    if (!s.crew.length) { s.stage = "over"; return s; } // (all are back at the title: they can set out again)
     if (!s.storms) return s;
     s.come += PACE * leg.haste * Math.min(dt, Math.max(0, t - leg.began));
     const ahead = s.crew.map((who) => facts.get(who)!).filter((f) => f.leg === leg.n && f.doing !== "meets").map((f) => f.ahead);

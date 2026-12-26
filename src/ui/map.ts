@@ -15,8 +15,8 @@ export type GoalKind = "haven" | "cave" | "giant" | "ship" | "falls" | "boat" | 
 export interface Goal { x: number; z: number; /** What it is called, for the mark over it in flight. */ name: string; kind: GoalKind }
 export interface Mate { id: string; name: string; seat: number; x: number; z: number; heading: number }
 export interface Opened {
-  /** The others, as they fly: asked for again and again. */
-  friends?: () => readonly Mate[];
+  /** The others, as they fly, and oneself: asked for again and again. */
+  friends?: () => readonly Mate[]; me?: () => { x: number; z: number; heading: number };
   /** The aircraft. */
   x: number; z: number; heading: number;
   storm: Storm | null; /** The flight's clock: how the storm's front bulges now. */ t?: number;
@@ -294,7 +294,7 @@ export function createMap(root: HTMLElement): MapUi {
       if (kx || ky) { to = null; const l = 520 * dt / Math.hypot(kx, ky); shift(kx * l, ky * l); }
       if (to) { const k = 1 - Math.exp(-7 * dt); x += (to.x - x) * k; z += (to.z - z) * k; dirty = true; if (Math.hypot(to.x - x, to.z - z) * s < 0.4) { x = to.x; z = to.z; to = null; } }
       else if (!fingers.size && Math.hypot(vx, vz) > 6) { shift(vx * dt, vz * dt); const k = Math.exp(-4.5 * dt); vx *= k; vz *= k; }
-      if (at.friends && (asked -= dt) <= 0) { asked = 0.25; mates = at.friends(); dirty = true; if (met) meet(mates.some((m) => m.id === met) ? met : ""); if (!met && !goal) plate.classList.remove("on"); }
+      if (at.friends && (asked -= dt) <= 0) { asked = 0.25; mates = at.friends(); if (at.me) { const { x: mx, z: mz, heading } = at.me(); at.x = mx; at.z = mz; at.heading = heading; } dirty = true; if (met) meet(mates.some((m) => m.id === met) ? met : ""); if (!met && !goal) plate.classList.remove("on"); }
       if (goal && sewn < 1) { sewn = Math.min(1, sewn + dt / 0.55); dirty = true; }
       for (const l of [under, layer]) for (const t of l?.tiles.values() ?? []) if (t.done && t.shown < 1) { t.shown = Math.min(1, t.shown + dt / 0.3); dirty = true; }
       for (const m of marks) if (m.shown < 1) { m.shown = Math.min(1, m.shown + dt / 0.45); dirty = true; }

@@ -35,7 +35,7 @@ export function createCrowd(stage: LandscapeStage, sand: Record<string, IUniform
   function settle(body: Model): void { body.berth!(berth); berth.eye.applyMatrix4(body.group.matrixWorld); berth.hip.applyMatrix4(body.group.matrixWorld); }
   return {
     seat({ body, f }, eye) { if (!body.berth) return null; settle(body); eye.copy(berth.eye); return { heading: f.heading + Math.PI }; },
-    clear() { flares.clear(); stood.clear(); lying.fill(null); for (const b of out.keys()) b.seat?.(0); out.clear(); },
+    clear() { pennants.show([], stage.origin, stage.camera as PerspectiveCamera, 0, 0); pilots?.show([null, null, null, null], stage.origin, stage.light, stage.camera as PerspectiveCamera, () => 0, 0, 0); flares.clear(); stood.clear(); lying.fill(null); for (const b of out.keys()) b.seat?.(0); out.clear(); },
     show({ people, flying, riders, me, burns, wind, ground, t, dt }) {
       const cam = stage.camera as PerspectiveCamera, { origin } = stage, tow: Towed[] = [], shown: (Shown | null)[] = [null, null, null, null], lit: Burning[] = [], seated = new Set<Model>(), all = [...people].filter((p) => p.seat >= 0 && p.seat < 4);
       if (all.length > 1) fetch();

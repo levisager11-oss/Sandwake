@@ -347,7 +347,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       freshDay(); dress();
       visit(() => { change(day.craft); return dawn(); }, day.hour);
     } else if (next === "free") toFree();
-    else { if (next === "together") { places.friends = true; void company.open(invite ?? undefined); invite = null; } if (was !== "journey" && was !== "together") home(); }
+    else { if (next === "together") { ui.ways.ask(null); places.friends = true; void company.open(invite ?? undefined); invite = null; } if (was !== "journey" && was !== "together") home(); }
   }
   /** Another aircraft at once: only where nobody can see it. */
   function change(to: Craft): void { if (kind !== to) { hangar.build(to); formation.choose(to); formation.reset(); } body.shade(!mine(kind)); }
@@ -368,7 +368,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- Together --------------------------------------------------------------------------------------
   /** Neither on foot nor on anybody's seat any more: in one's own aircraft. */
-  function alone(): void { if (afoot) { haul.arms = null; climbIn(); } stood = null; away = 0; root.classList.remove("afoot", "riding"); input.walk(false); body.group.visible = true; }
+  function alone(): void { if (afoot) { haul.arms = null; climbIn(); } stood = null; away = 0; root.classList.remove("afoot", "riding", "mends", "finds"); input.walk(false); body.vacant(false); body.group.visible = true; }
   /** One's aircraft somewhere else, in the air or on the table of a haven. */
   async function take(at: () => Berthing, hour: number, far: boolean, there: () => void): Promise<void> {
     const make = (): Flight => {
@@ -376,7 +376,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (stands) { g.y = stands.table.top + g.spec.stand; g.vx = g.vy = g.vz = g.speed = 0; g.onSand = true; g.rest = 1; g.pitch = 0; g.above = 0; }
       return g;
     };
-    ui.start(); ui.over(false); input.center(); legUi.hide(); havenUi.hide(); if (fell < 1.05) { fell = -1; ui.veil(0); } alone(); // (after a crash it grows light by itself)
+    ui.ways.ask(null); ui.start(); ui.over(false); input.center(); legUi.hide(); havenUi.hide(); if (fell < 1.05) { fell = -1; ui.veil(0); } alone(); // (after a crash it grows light by itself)
     if (far && !await travel(() => { change(settings.craft); if (afoot) climbIn(); stood = null; away = 0; emptyHands(); return make(); }, hour)) return;
     if (kind !== settings.craft) { change(settings.craft); lonely = false; }
     f = make(); last = { ...f }; Object.assign(seen, f); chase.reset(f); haul.arms = null; if (afoot) climbIn(); stood = null; away = 0;
@@ -418,9 +418,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const t = today(settings.day, day.id); settings.day = { ...t, used: t.used + 1 }; save(settings);
   }
   ui.ways.onPick = pickWay;
-  ui.onSchool = () => { ui.onTitle(); if (!flying) { mode = "school"; lessonAt = 0; teaching.prepare(); dress(); void teach(); } };
+  /** To school: out of any group first. */
+  const toSchool = (): void => { if (mode === "together") company.close(); mode = "school"; };
+  ui.onSchool = () => { ui.onTitle(); if (!flying) { toSchool(); lessonAt = 0; teaching.prepare(); dress(); void teach(); } };
   // Whoever comes for the first time is asked one thing, and either way it goes into the air.
-  if (!settings.asked && !settings.learned && !settings.record) ui.ways.ask((learn) => { settings.asked = true; save(settings); sound.wake(); if (learn) { mode = "school"; teaching.prepare(); dress(); void teach(); } else start(); });
+  // (But not whoever has been invited: their friends are waiting.)
+  if (!invite && !settings.asked && !settings.learned && !settings.record) ui.ways.ask((learn) => { settings.asked = true; save(settings); sound.wake(); if (learn) { toSchool(); teaching.prepare(); dress(); void teach(); } else start(); });
   const sunwardAt = (hour: number): number => { stage.time = hour; return sunward(); };
   /** A lesson begins: everybody at their places. */
   async function teach(): Promise<void> {
@@ -497,6 +500,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     alone(); input.center(); chase.reset(f); flying = taken = true; since = 0;
   }
   const rises = { on: 1, from: new Vector3(), turn: new Quaternion() }; // the way up to a second seat: how far on, and from where
+  /** All are down: nobody can fetch anybody any more. It grows dark, and then one's aircraft flies on by itself behind the plate. */
+  function ends(): void {
+    if (!afoot && body.group.visible) return;
+    void veiled(1, 700).then(() => { if (!company.on) return; course.giveUp(); alone(); const { x, z, up } = backFrom(f.x, f.z, f.heading); f = begin(x, z, f.heading, up, f.t); last = { ...f }; Object.assign(seen, f); chase.reset(f); taken = false; void veiled(0, 1100); });
+  }
   /** While the page was put away one's aircraft has flown on by itself: as far as it would have, but for a minute at the most. */
   function missed(seconds: number): void {
     const c = { ...hands }; for (let left = Math.min(60, seconds); left > 0 && !f.crashed; left -= 2 * STEP) step(f, autopilot(f, course.world, c, nearestStone), course.world, 2 * STEP);
@@ -505,13 +513,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Onto somebody's second seat, or off it. */
   function mount(on: boolean): void {
     gaze.yaw = gaze.pitch = 0; root.classList.toggle("riding", on); haul.arms = null;
+    if (!on) lonely = false; // (another one may have been fetched meanwhile)
+    root.classList.remove("mends");
     if (on) { rises.on = 0; rises.from.copy(eye); rises.turn.copy(turn); }
     if (on) { afoot = null; stood = null; away = 0; root.classList.add("afoot"); input.walk(true); body.group.visible = false; }
     else if (!afoot) { root.classList.remove("afoot"); input.walk(false); }
   }
   const company = createCompany({
     root, title: root.querySelector<HTMLElement>(".title")!, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, havenUi, body: () => body, seen: () => seen,
-    strand, mount, missed, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, dark(then) { void veiled(1, 500).then(() => { then(); void veiled(0, 900); }); }, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
+    strand, mount, missed, ends, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, dark(then) { void veiled(1, 500).then(() => { then(); void veiled(0, 900); }); }, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
     wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
     // (On the test page whoever has it open is in the same group; everywhere else the server brings friends together.)
@@ -563,7 +573,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Crashed couriers are as solid as they look; one walks round them. */
   const wrecks: Solid = (at, y) => { for (const p of places.near) if (Math.hypot(p.x - at.x, p.z - at.z) < reachOf(p) + 3) p.solid(at, y); };
   // (Nobody climbs out into water that is deeper than one's hips.)
-  const mayLeave = (): boolean => course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
+  const mayLeave = (): boolean => !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
   /** Near enough to the hull to climb in without having to look for the seat. */
   const mayBoard = (): boolean => !!afoot && !company.downed && !course.run.end && Math.hypot(afoot.walker.x - f.x, afoot.walker.z - f.z) < footprint(kind).long + 1.6;
   // Four ropes: from nose, tail and both shoulders to pegs in the sand.
@@ -778,7 +788,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- The map and the photo mode ---------------------------------------------------------------
   const map = createMap(root), photo = createPhoto({ root, stage, ground: (x, z) => course.world.ground(x, z), stone: (x, y, z, out) => nearestStone(x, y, z, out, course.tables), clock: () => seen.t });
-  map.onWish = () => { input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, friends: mode === "together" ? () => company.mates : undefined }); };
+  map.onWish = () => { input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
   map.onFriend = (who) => { map.close(); company.visit(who); };
   map.onGoal = (g) => { chosen = g && { x: g.x, z: g.z, y: g.kind === "haven" ? havensNear(g.x, g.z, 60)[0]?.table.top ?? height(g.x, g.z) : height(g.x, g.z), name: g.name }; };
   photo.onWish = () => {
@@ -1075,11 +1085,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       goal.applyMatrix4(stage.camera.projectionMatrix);
       legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
     }
+    ui.looks = !!company.watched;
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now && !(afoot && advised > 0) ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);
     if (flying) dayOn();
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
-    ui.over(mode !== "together" && flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
+    ui.over(mode !== "together" && flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, mode !== "together" && flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
     // (A computer stands still for a second when it first draws another land. While one reads the plate of a haven or has the menu open nobody sees that; but not under a moving finger.)
     if (!measuring) { stage.rest = flying && (ui.menu.isOpen || course.waits) && performance.now() - stirred > 700; stage.idle = !flying && !hangar.busy && performance.now() > settled; }
     if (draw) stage.draw(seen.t, dt);
