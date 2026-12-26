@@ -61,4 +61,16 @@ describe("the people of a haven", () => {
     for (; t < 400; t += 1 / 30) { life.step(1 / 30, guest); const p = life.people[11]!; if (p.does !== "sits" && p.pace < 0.05 && life.leads === 11) { up++; if (up > 45) expect(Math.hypot(p.x - s0.x, p.z - s0.z)).toBeGreaterThan(0.4); } if (up && life.leads < 0) break; }
     expect(up).toBeGreaterThan(60); for (let k = 0; k < 90; k++) life.step(1 / 30, guest); const p = life.people[11]!; expect(p.does).toBe("sits"); expect(Math.hypot(p.x - s0.x, p.z - s0.z)).toBeLessThan(0.05);
   });
+  it("a guest who walks after whoever beckons gets to the hidden room in every house, and nobody walks through anybody", () => {
+    for (const kind of [0, 1, 2]) for (const seed of [17, 48, 203]) {
+      const h = dunesHouse(kind), L = newLife(h, seed, 13.5), q = L.people[11]!, r = Math.hypot(q.x, q.z), w = { x: q.x * (r - 4) / r, y: 0, z: q.z * (r - 4) / r, yaw: 0, pace: 0 }, way: [number, number][] = []; let there = false, close = 9, whom = "", leader = -1;
+      for (let i = 0; i < 30 * 260 && !there; i++) {
+        const m = L.leads >= 0 ? L.people[L.leads]! : null; if (m) leader = L.leads;
+        if (m) { const l = way[way.length - 1]; if (!l || Math.hypot(l[0] - m.x, l[1] - m.z) > 0.15) way.push([m.x, m.z]); if (Math.hypot(m.x - w.x, m.z - w.z) > 2.2) { while (way.length > 1 && Math.hypot(way[0][0] - w.x, way[0][1] - w.z) < 0.7) way.shift(); const [gx, gz] = way[0], d = Math.hypot(gx - w.x, gz - w.z), s = Math.min(d, 1.6 / 30); if (d > 0.01) { w.x += (gx - w.x) / d * s; w.z += (gz - w.z) / d * s; } } h.solid(w, 0, () => true); L.solid(w, 0); there = m.does === "points"; }
+        L.step(1 / 30, w);
+        if (i > 60) for (let a = 0; a < 14; a++) for (let b = a + 1; b < 14; b++) { const p = L.people[a], o = L.people[b]; if (!p || !o || Math.abs(p.y - o.y) > 1 || p.pace < 0.05 && o.pace < 0.05) continue; const d = Math.hypot(p.x - o.x, p.z - o.z); if (d < close) { close = d; whom = a + " and " + b; } }
+      }
+      expect(there, "gets there: house " + kind + ", seed " + seed + ", led by " + leader).toBe(true); expect(close, "house " + kind + ", seed " + seed + ": " + whom).toBeGreaterThan(0.42);
+    }
+  });
 });
