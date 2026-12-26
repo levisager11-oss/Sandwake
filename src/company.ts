@@ -5,8 +5,7 @@ import { createConvoy, havenAt, greatOn, waysFrom, type Convoy, type Place } fro
 import type { Controls, World } from "./core/types";
 import type { Course } from "./course";
 import type { Flight } from "./flight/flight";
-import { FIRST, SPECS, type Craft, type FirstCraft } from "./flight/spec";
-import type { Fallen } from "./net/fallen";
+import { SPECS, type Craft } from "./flight/spec";
 import { createCrowd } from "./crowd";
 import type { Heard } from "./hauling";
 import type { LoadModel } from "./render/load";
@@ -30,6 +29,8 @@ import type { HavenUi } from "./ui/haven";
 import { createMeeting } from "./ui/meeting";
 import { later } from "./world/day";
 import { nearestStone } from "./world/places";
+import type { Downed } from "./world/fallen";
+import { ladderOf } from "./world/ladders";
 import type { Near } from "./world/rocks";
 
 /** Letters and figures nobody mixes up. */
@@ -86,6 +87,8 @@ export interface Company {
   sign(which: number): void;
   /** One says where it goes: one has opened the group. */
   readonly leads: boolean;
+  /** Where the way up to the haven begins for whoever has come down near it, on foot; null: it is too far, or there is none. */
+  ladder(at: { x: number; z: number }): { x: number; y: number; z: number } | null;
   /** Something huge hangs from one's aircraft. */
   readonly tows: boolean;
   /** The group roams; and to somebody, wherever they are. */
@@ -106,7 +109,9 @@ export function createCompany(o: {
   /** Makes an aircraft ready that one may have to fly; true once it is. And: one flies it from now on, from where it is. */
   ready(kind: Craft): boolean; grab(from: Friend): void;
   /** Who lies out there. */
-  wrecks(list: readonly Fallen[] | null): void;
+  wrecks(list: readonly Downed[] | null): void;
+  /** It grows dark, something happens, and light again. */
+  dark(then: () => void): void;
   /** Oneself on foot, the wind at the ground, and something to say for a moment. */
   walker(): { x: number; y: number; z: number; yaw: number } | null; wind(x: number, z: number): { x: number; z: number }; tell(text: string): void;
   /** What is in the middle of one's view: the ground, a rock, or far out in the air. */
@@ -136,7 +141,7 @@ export function createCompany(o: {
   build(kind: LoadKind): LoadModel; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
 }): Company {
-  const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), crowd = createCrowd(o.stage, o.sand), thread = createTrails(o.stage.light), wrecks = new Map<string, Fallen>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
+  const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), crowd = createCrowd(o.stage, o.sand), thread = createTrails(o.stage.light), wrecks = new Map<string, Downed>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
   let crew: Crew | null = null, convoy: Convoy | null = null, code = "", note = "", opening = 0, watched: Friend | null = null, watching = "", looks = false, last = 0, asked = "", stage = "meets", plated = false, landed = 0, dressed = "";
   const beside = new Map<string, Friend & { f: Flight }>(), signed = new Map<string, number>(), fixed = new Map<string, number>(), marks = new Map<string, { seat: number; at: readonly [number, number, number]; left: number }>(), signals = createSignalUi(o.root, [C.follow, C.danger, C.help, C.thanks, C.signal]);
   const sore = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }; let done0 = -1; // the place one has just mended, until the pilot's game has said so too
@@ -187,15 +192,15 @@ export function createCompany(o: {
   }
   const spot = new Vec();
   /** Somebody lies there from now on. */
-  function wreck(id: string, x: number, z: number, turn: number, kind: Craft): void {
+  function wreck(id: string, x: number, z: number, turn: number, kind: Craft, fell: number): void {
     if (wrecks.has(id)) return;
-    wrecks.set(id, { x, z, turn: Math.atan2(Math.sin(turn), Math.cos(turn)), craft: FIRST.includes(kind as FirstCraft) ? kind as FirstCraft : "heron", leg: Math.min(40, crew!.shared.leg?.n ?? 1), name: "" }); o.wrecks([...wrecks.values()]);
+    wrecks.set(id, { x, z, turn: Math.atan2(Math.sin(turn), Math.cos(turn)), craft: kind, fell, leg: Math.min(40, crew!.shared.leg?.n ?? 1), name: "" }); o.wrecks([...wrecks.values()]);
   }
   const key = (id: string): string => id + "/" + crew!.shared.seed + "/" + crew!.shared.leg?.n;
   /** On foot, one's own aircraft lying where it is; or, if there is nowhere to stand, one looks on. */
   function strand(at: { x: number; z: number } | null, mine: boolean): void {
     const { f, kind } = o.own(), here = { x: f.x, z: f.z, turn: f.heading };
-    if (mine) wreck(key(crew!.me), f.x, f.z, f.heading, kind);
+    if (mine) wreck(key(crew!.me), f.x, f.z, f.heading, kind, f.t);
     if (at) { o.strand(at, here); o.tell(C.toldDown); } else { o.tell(C.toldSea); choose(); }
   }
   /** Roaming, one's aircraft is lost or one wants to be with somebody: in the air again behind them, or behind the nearest. */
@@ -330,7 +335,7 @@ export function createCompany(o: {
       if (convoy && at && roams()) { const who = convoy.seat(at), g = who && crew!.people.get(who)?.friend?.f, { f } = o.own(); return who && g && Math.hypot(g.x - at.x, g.z - at.z) < Math.hypot(f.x - at.x, f.z - at.z) - 2 ? { says: C.mount, act: () => { convoy!.ride(who); o.mount(true); } } : null; }
       if (!convoy || !at || convoy.doing !== "down") return null;
       const seat = convoy.seat(at); if (seat) return { says: C.mount, act: () => { convoy!.ride(seat); o.mount(true); o.tell(C.toldSeat); } };
-      if (convoy.below(at)) return { says: C.ladder, act: () => convoy!.climb() };
+      if (convoy.below(at)) return { says: C.ladder, act: () => o.dark(() => convoy?.climb()) };
       return convoy.flare === BURNS ? { says: C.light, act: () => convoy!.light() } : null;
     },
     else() {
@@ -341,6 +346,10 @@ export function createCompany(o: {
     },
     out() { if (convoy?.doing === "arrived" && crew!.shared.stage === "flies" && convoy.fixed && convoy.voted >= 0) o.course.resume(); },
     sign(which) { if (!crew || since > 0 || !it.aloft) return; since = 0.7; crew.sign(which, carried && which === DANGER ? o.looks() : null); o.sound(which, null); },
+    ladder(at) {
+      const to = convoy?.doing === "down" && crew!.shared.leg ? havenAt(crew!.shared.leg.to) : null; if (!to || Math.hypot(to.x - at.x, to.z - at.z) > 900) return null;
+      return ladderOf(to);
+    },
     get tows() { const l = convoy?.haul.load; return !!l && l.fate === "carried" && l.up && convoy!.haul.holds && !carried && !watched; },
     get leads() { return !!crew && keeper() && (crew.shared.stage === "meets" || crew.shared.stage === "over"); }, get roams() { return roams(); }, visit: behind,
     get mates() { return others().filter((p) => p.facts.doing !== "meets").map((p) => { const at = p.facts.doing === "down" && p.walks?.there ? p.walks : p.friend!.f; return { id: p.id, name: called(p.name, p.seat), seat: p.seat, x: at.x, z: at.z, heading: p.friend!.f.heading }; }); },
@@ -364,7 +373,7 @@ export function createCompany(o: {
       // Their phone has rung, or the net is gone: before the ground comes up one takes the stick.
       if (carried && o.ready(carried.kind) && carried.silent > QUIET && !carried.f.crashed) { const from = carried; carried = null; convoy.grasp(); o.grab(from); o.tell(C.toldStick); }
       // Whoever has gone down lies there from now on.
-      for (const p of crew.people.values()) if (!p.me && p.friend?.there && p.facts.doing === "down" && p.facts.leg === s.leg?.n) wreck(key(p.id), p.friend.f.x, p.friend.f.z, p.friend.f.heading, p.friend.kind);
+      for (const p of crew.people.values()) if (!p.me && p.friend?.there && p.facts.doing === "down" && p.facts.leg === s.leg?.n) wreck(key(p.id), p.friend.f.x, p.friend.f.z, p.friend.f.heading, p.friend.kind, p.friend.f.t);
       o.course.carry(!!convoy.passenger);
       // Whoever sits behind one mends what they can reach, with the bundles that are on board.
       const rider = convoy.passenger ? crew.people.get(convoy.passenger) : undefined;

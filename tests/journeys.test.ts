@@ -1,7 +1,7 @@
 // Whole journeys together, without a picture: each has a game of its own, and only the net between them.
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
-import { createConvoy, greatOn, waysFrom, type Convoy } from "../src/convoy";
+import { createConvoy, greatOn, havenAt, waysFrom, type Convoy } from "../src/convoy";
 import { createCourse, type Course } from "../src/course";
 import { autopilot } from "../src/flight/autopilot";
 import { createFlight, step, type Flight } from "../src/flight/flight";
@@ -17,6 +17,7 @@ import { fresh } from "../src/ui/settings";
 import { windAt } from "../src/world/air";
 import { placeAt } from "../src/world/day";
 import { height } from "../src/world/dunes";
+import { ladderOf } from "../src/world/ladders";
 import { nearestStone } from "../src/world/places";
 import type { Near } from "../src/world/rocks";
 import { lead } from "../src/world/storm";
@@ -150,7 +151,7 @@ describe("whole journeys together", () => {
   it("the pilot leaves: whoever sat behind is on foot; and one can run to a haven that is near", () => {
     const g = games(3), [a, b, c] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(8); AFOOT(g, 2); beside(a, c); g.run(1); c.convoy.ride("p0"); g.run(5); expect(c.convoy.doing).toBe("rides"); a.crew.close(); g.run(1.5); expect(c.convoy.doing).toBe("down"); expect(b.crew.shared.lost).toEqual([]); expect(b.crew.keeper).toBe("p1");
     // (Set down beside the rock of the haven.)
-    const { goal } = c.course.run; expect(c.convoy.below(c.f)).toBe(false); c.stand({ x: goal.x + goal.r + 9, z: goal.z }); expect(c.convoy.below(c.f)).toBe(true); c.convoy.climb(); g.run(0.5); expect(c.convoy.doing).toBe("arrived"); expect(c.f.y).toBeGreaterThan(goal.top); expect(b.crew.shared.crew).toContain("p2");
+    const { goal } = c.course.run, { x, z } = ladderOf(havenAt(c.crew.shared.leg!.to)!)!; expect(c.convoy.below(c.f)).toBe(false); c.stand({ x: goal.x + goal.r + 9, z: goal.z }); expect(c.convoy.below(c.f)).toBe(false); c.stand({ x: x + 2, z }); expect(c.convoy.below(c.f)).toBe(true); c.convoy.climb(); g.run(0.5); expect(c.convoy.doing).toBe("arrived"); expect(c.f.y).toBeGreaterThan(goal.top); expect(b.crew.shared.crew).toContain("p2");
     g.run(420, () => b.crew.shared.stage === "haven"); expect(b.crew.shared.log).toEqual([]); expect(c.settings.deeds.farthest).toBe(0);
   }, 120000);
 

@@ -9,6 +9,8 @@
 //   shot(view)              places the camera, draws until everything is there, then resolves. view: haven, hour,
 //                           and either see ("land" | "come"), or from and look: places in the haven's own space
 //                           (right, up from the table's top, out of the wall), or far, side, up. wait: seconds since one has landed. real: it is as fine as it is from the eye, not as from the table.
+//                           Or foot: from the eyes of somebody who walks up to its ladder: metres from its foot, degrees to the side, how high up they look (m over the foot);
+//                           head: the same from the table, metres from its middle, degrees to the side, height of the eye
 import { Vector3 } from "three";
 import { newPose, poseWings } from "../src/flight/wings";
 import { createFlight } from "../src/flight/flight";
@@ -19,6 +21,7 @@ import { createHeron } from "../src/render/heron";
 import { createRocks } from "../src/render/rocks";
 import { createStage, type Quality } from "../src/render/stage";
 import { hangingOf, havensNear, lighthouseOf, villageOf, worksOf, type Haven } from "../src/world/havens";
+import { footing, ladderOf } from "../src/world/ladders";
 import { drifted } from "../src/world/rocks";
 import { height } from "../src/world/dunes";
 
@@ -35,7 +38,7 @@ addEventListener("resize", resize); resize();
 const all = [...havensNear(0, 0, 40000), ...havensNear(-76000, 0, 34000).filter((h) => h.land).sort((a, b) => b.x - a.x), ...havensNear(0, 70000, 45000).filter((h) => h.land === "coast"), ...havensNear(80000, 0, 38000).filter((h) => h.land === "black").sort((a, b) => a.x - b.x), ...havensNear(0, -76000, 34000).filter((h) => h.land === "canyon").sort((a, b) => b.z - a.z)], DEG = Math.PI / 180;
 const planOf = (h: Haven): string | undefined => (villageOf(h) ?? lighthouseOf(h) ?? worksOf(h) ?? hangingOf(h))?.plan;
 const find = (name: string): Haven => all.find((h) => `${h.i},${h.j}` === name) ?? all.find((h) => h.land && (name === h.land || name === `${h.land}-${h.temper}` || planOf(h) === name || `${planOf(h)}-${h.temper}` === name || `${planOf(h)}-${h.sea ? "sea" : "cliff"}` === name)) ?? all.find((h) => h.temper === name || h.name === name) ?? all[0];
-interface View { haven?: string; hour?: number; see?: "land" | "come"; sway?: number; lift?: number; back?: number; from?: [number, number, number]; look?: [number, number, number]; far?: number; side?: number; up?: number; fov?: number; t?: number; n?: number; craft?: boolean; wait?: number; real?: boolean }
+interface View { haven?: string; hour?: number; see?: "land" | "come"; sway?: number; lift?: number; back?: number; from?: [number, number, number]; look?: [number, number, number]; far?: number; side?: number; up?: number; fov?: number; t?: number; n?: number; craft?: boolean; wait?: number; real?: boolean; foot?: [number, number, number]; head?: [number, number, number] }
 let haven = find(q.get("haven") ?? "warm"), clock = 10;
 const pose = newPose(), at = new Vector3();
 
@@ -57,6 +60,9 @@ function place(v: View): { eye: number[]; to: number[] } {
     return { eye: [h.x - a * 19, top + HERON.stand + 5.2, h.z + b * 19], to: [h.x + b * 4.6, top + HERON.stand + (v.lift ?? 0), h.z + a * 4.6] };
   }
   if (v.see === "come") return { eye: [h.x - s * (d + 13), top + 4 + d * 0.12 + 6, h.z + c * (d + 13)], to: [h.x + s * 40, top + 3, h.z - c * 40] };
+  const l = (v.foot || v.head) && ladderOf(h);
+  if (v.head && l) { const [r, side, up] = v.head, a = l.way + side * DEG; return { eye: [h.x + Math.cos(a) * r, top + up, h.z + Math.sin(a) * r], to: [h.x + Math.cos(l.way) * 33, top + 0.4, h.z + Math.sin(l.way) * 33] }; }
+  if (v.foot && l) { const [off, side, up] = v.foot, a = l.way + side * DEG, x = l.x + Math.cos(a) * off, z = l.z + Math.sin(a) * off, near = Math.max(0, 1 - off / 6); return { eye: [x, footing(h, x, z) + 1.68, z], to: [l.x - Math.cos(l.way) * 0.6 * near, l.y + up, l.z - Math.sin(l.way) * 0.6 * near] }; }
   if (v.from) return { eye: put(v.from), to: put(v.look ?? [0, 4, 0]) };
   const a = (v.side ?? 0) * DEG, away = v.far ?? 300;
   return { eye: put([Math.sin(a) * away, v.up ?? 12, Math.cos(a) * away]), to: put(v.look ?? [0, 4, 0]) };
@@ -64,7 +70,7 @@ function place(v: View): { eye: number[]; to: number[] } {
 function draw(v: View, t: number): void {
   const { eye, to } = place(v), cam = stage.camera, h = haven;
   stage.begin(eye[0], eye[2]);
-  const ground = drifted(eye[0], eye[2], height(eye[0], eye[2])) + 1.6;
+  const ground = v.foot || v.head ? 0 : drifted(eye[0], eye[2], height(eye[0], eye[2])) + 1.6;
   cam.fov = v.fov ?? (v.see === "land" ? 50 : 62); cam.updateProjectionMatrix();
   cam.position.set(eye[0] - stage.origin.x, Math.max(eye[1], ground), eye[2] - stage.origin.z);
   cam.lookAt(at.set(to[0] - stage.origin.x, to[1], to[2] - stage.origin.z)); cam.updateMatrixWorld();
@@ -73,7 +79,7 @@ function draw(v: View, t: number): void {
   stage.tables = [h.table];
   rocks.update(eye[0], eye[2], stage.origin, stage.tables, t, 1 / 60);
   // (From far away it is drawn as it is from there.)
-  if ((v.far ?? 0) > 1500 || v.real) havens.update(h, null, eye[0], eye[2], stage.origin, t, 1 / 20, eye[1]);
+  if ((v.far ?? 0) > 1500 || v.real || v.foot || v.head) havens.update(h, null, eye[0], eye[2], stage.origin, t, 1 / 20, eye[1]);
   else havens.update(h, null, h.x - Math.sin(face) * d, h.z + Math.cos(face) * d, stage.origin, t, 1 / 60, h.table.top + 2);
   stage.draw(t, 1 / 60);
 }
@@ -96,7 +102,7 @@ async function shot(v: View): Promise<unknown> {
 }
 Object.assign(window, { havens: {
   shot, stage, model: havens,
-  list: () => all.map((h) => ({ key: `${h.i},${h.j}`, name: h.name, temper: h.temper, x: h.x, z: h.z, sea: h.sea, plan: planOf(h) })),
+  list: () => all.map((h) => ({ key: `${h.i},${h.j}`, name: h.name, temper: h.temper, x: h.x, z: h.z, sea: h.sea, plan: planOf(h), ladder: ladderOf(h)?.kind })),
   /** The picture as it is now, read back before anything can clear it. */
   png: () => { stage.draw(clock + 0.52, 0); return canvas.toDataURL("image/jpeg", 0.93); },
 } });

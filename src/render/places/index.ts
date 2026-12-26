@@ -5,7 +5,7 @@ import { height } from "../../world/dunes";
 import { heading as headingOf, LAYOUTS, out } from "../../world/couriers";
 import { isFallen, type FallenPlace } from "../../world/fallen";
 import type { GiantPlace } from "../../world/giant";
-import { landmark, lookAhead, placesNear, reachOf, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
+import { friendsDown, landmark, lookAhead, placesNear, reachOf, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
 import { drifted } from "../../world/rocks";
 import { late, rest } from "../../world/steps";
 import { createSkins, type Skins } from "../rocks/skins";
@@ -34,10 +34,11 @@ import * as village from "./village";
 import { createShafts } from "./shafts";
 import { createNames } from "./plaque";
 import { createScraped } from "./scraped";
+import { createSignal } from "./signal";
 import { flock, raise } from "./raise";
 import { createLoadModel, type LoadModel } from "../load";
 import type { LoadKind } from "../../run/load";
-import { puppetOf } from "./puppet";
+import { puppetOf, readied } from "./puppet";
 import { createPaint, SHEETS } from "./sheets";
 import { createStuff, lightOf } from "./stuff";
 import { at, within } from "./things";
@@ -52,6 +53,8 @@ export interface PlacesModel {
   update(x: number, z: number, y: number, origin: { x: number; z: number }, t: number, dt: number): void;
   /** What the clock says: the sea covers some of them twice a day. */
   hour: number;
+  /** Friends fly along: from now on wrecks of all five aircraft can lie here. What that needs is made a little in every picture, and by `warm`. */
+  friends: boolean;
   /** It is gone from where it lay. */
   take(find: Find): void;
   /** Everything that was taken lies where it lay. */
@@ -113,6 +116,9 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
 const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?.seen ?? (KINDS[p.kind]?.looms || KINDS[p.kind]?.tall ? 4600 : Math.min(4600, 2600 + 40 * (reachOf(p) - 16))), FULLY = [35, 50, 75, 100] as const, MIDDLE = 700, SMALL = 160;
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.4, SENT = 7000;
+/** A friend's wreck is wanted sooner than all else that lies there, by so much (m); and somebody on foot this near to one waits for it (m): then there is more time for it (ms). */
+const SOONER = 2000, NEAR = 260, HASTE = 2.4;
+const isFriend = (p: Place | null): boolean => !!p && isFallen(p) && p.fell !== undefined;
 
 interface Slot { place: Place | null; mould: Mould; parts: Parts | null; geometry: BufferGeometry; mesh: Mesh; work: Generator<void> | null; built: boolean; sent: number; y: number; caster: Caster | null; far: number; ball: Sphere; finds: { find: Find; mesh: Mesh }[] }
 
@@ -137,13 +143,17 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   };
   // (By place: the finds themselves are made anew when one comes back after a long time.)
   const slots = [slot(), slot()]; slots.forEach((s, k) => { s.mould.tile = k; });
+  const signal = createSignal({ ...uniforms, uEye: { value: eye } }, options.skins ?? skins!.texture); group.add(signal.mesh);
   const taken = new Set<string>(), nameOf = (f: Find): string => f.kind + Math.round(f.x) + "," + Math.round(f.z);
   group.add(past.mesh);
   const insides = (Object.keys(KINDS) as PlaceKind[]).flatMap((kind) => { const it = KINDS[kind]!.inside?.(uniforms, past.uniforms, eye, options.skins ?? skins!.texture, stuff.light); if (it) group.add(it.mesh); return it ? [{ kind, it }] : []; });
 
-  let near: Place[] = [], beat = 0;
+  let near: Place[] = [], beat = 0, told: readonly unknown[] = [];
   /** What long steps have taken over their time (ms): the next pictures do without until that is made up for. */
   let owed = 0;
+  /** What the fifth aircraft's wreck needs, once friends fly along: null as soon as that is there. */
+  let fifth: Generator<void> | null = null, friends = false;
+  function* widen(): Generator<void> { yield* paint.need("fulmar"); yield* readied("fulmar"); }
   function* build(s: Slot, p: Place): Generator<void> {
     yield* paint.need(p.craft); yield* paint.need("heron"); // (small things are cut from the Heron's leather and bronze)
     const ground = (x: number, z: number): number => { const wx = p.x + x, wz = p.z + z; if (p.under) return p.under(wx, wz); return drifted(wx, wz, height(wx, wz)) + p.mound(wx, wz); };
@@ -181,9 +191,11 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     near = placesNear(x, z, KNOWN * 1.1, true);
     { const it = landmark(x, z); if (it && !near.includes(it)) near.push(it); }
     // (How far beyond the distance at which it has to be there; whoever has a slot keeps it for a while.)
-    const beyond = (p: Place): number => Math.hypot(p.x - x, p.z - z) - seenFrom(p) - AHEAD, want = near.filter((p) => beyond(p) < 0).sort((a, b) => beyond(a) - beyond(b)).slice(0, slots.length);
+    const beyond = (p: Place): number => Math.hypot(p.x - x, p.z - z) - seenFrom(p) - AHEAD - (isFriend(p) ? SOONER : 0), want = near.filter((p) => beyond(p) < 0).sort((a, b) => beyond(a) - beyond(b)).slice(0, slots.length);
     // (And what is no longer in the world at all goes at once.)
     for (const s of slots) if (s.place && !near.includes(s.place) && Math.hypot(s.place.x - x, s.place.z - z) < KNOWN) clear(s); else if (s.place && !want.includes(s.place) && beyond(s.place) > (want.length === slots.length ? beyond(want[1]) : 0) + 250) clear(s);
+    // (A friend's wreck does not wait until one of the others is far enough away.)
+    if (want.some((p) => isFriend(p) && !slots.some((s) => s.place === p)) && slots.every((s) => s.place)) { const s = slots.find((o) => !want.includes(o.place!)); if (s) clear(s); }
     for (const p of want) {
       if (slots.some((s) => s.place === p)) continue;
       const s = slots.find((o) => !o.place);
@@ -192,9 +204,12 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       for (const find of p.finds) if (!taken.has(nameOf(find))) { const mesh = models.mesh(find.kind); mesh.renderOrder = 0.14; mesh.visible = false; mesh.rotation.order = "YXZ"; mesh.rotation.set(0, -find.turn, find.tilt); group.add(mesh); s.finds.push({ find, mesh }); }
     }
   }
+  let busy: Slot | null = null;
   function work(until: number): boolean {
     if (skins && !skins.paint(until)) return false;
-    for (const s of slots) while (s.work) { if (s.work.next().done) { s.work = null; s.built = true; } if (performance.now() >= until) return false; }
+    // (What has been begun is finished first: two wrecks of the same aircraft are bent from the same one.)
+    for (const s of busy?.work ? [busy, ...slots] : slots) while (s.work) { busy = s; if (s.work.next().done) { s.work = null; s.built = true; } if (performance.now() >= until) return false; }
+    while (fifth) { if (fifth.next().done) fifth = null; if (performance.now() >= until) return false; }
     return true;
   }
   /** So much of a slot can be shown: the plainest form, or all of it. */
@@ -232,19 +247,21 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       for (const f of s.finds) { f.mesh.visible = ready && s.far < SMALL && frustum.intersectsObject(f.mesh); if (f.mesh.visible) numbers.calls++; }
     }
     if (past.mesh.visible) numbers.calls++;
+    if (signal.mesh.visible) numbers.calls++;
     for (const { it: { mesh } } of insides) if (mesh.visible) numbers.calls++;
   }
 
   const model: PlacesModel = {
-    group, numbers, hour: 12, get near() { return near; }, get mounds() { return near.map((p) => p.heaps); },
+    group, numbers, hour: 12, get friends() { return friends; }, set friends(on) { if (on && !friends) fifth = widen(); friends = on; }, get near() { return near; }, get mounds() { return near.map((p) => p.heaps); },
     update(x, z, y, origin, t, dt) {
       const began = performance.now();
       stuff.time.value = t % 3600;
-      const known = lookAhead(x, z, KNOWN, 0.25);
+      const known = lookAhead(x, z, KNOWN, friendsDown().some((w) => !w.lies && Math.hypot(w.x - x, w.z - z) < NEAR) ? HASTE / 2 : 0.25);
+      if (friendsDown() !== told) { told = friendsDown(); beat = 0; }
       if (beat++ % 12 === 0) choose(x, z);
-      const left = BUDGET - owed;
+      const budget = slots.some((s) => s.work && isFriend(s.place) && Math.hypot(s.place!.x - x, s.place!.z - z) < NEAR) ? HASTE : BUDGET, left = budget - owed;
       numbers.waiting = left <= 0 || !work(began + left) || !known;
-      owed = Math.min(BUDGET * 8, Math.max(0, owed + performance.now() - began - BUDGET));
+      owed = Math.min(BUDGET * 8, Math.max(0, owed + performance.now() - began - budget));
       let first: Slot | null = null, burning: Slot | null = null, falling: Slot | null = null;
       for (const s of slots) {
         s.far = s.place ? Math.hypot(s.place.x - x, s.place.z - z, y - s.y) : 1e9;
@@ -267,6 +284,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
         const s = kind === "fallen" ? burning : kind === "falls" ? falling : first?.place?.kind === kind ? first : null;
         it.show(s?.place ?? null, s?.far ?? 1e9, s?.y ?? 0, s?.caster ?? null, past.again, light, origin, t, dt, s?.mesh.visible ? s.mesh : null);
       }
+      signal.update(x, z, origin, t);
       cull = !warming;
       numbers.build = performance.now() - began; numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
@@ -287,7 +305,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       choose(x, z);
       while (!work(performance.now() + 12)) await breathe();
     },
-    dispose() { for (const s of slots) { clear(s); s.geometry.dispose(); } for (const { it } of insides) it.dispose(); models.dispose(); past.dispose(); stuff.material.dispose(); stuff.light.dispose(); paint.dispose(); names.dispose(); skins?.dispose(); group.removeFromParent(); },
+    dispose() { for (const s of slots) { clear(s); s.geometry.dispose(); } for (const { it } of insides) it.dispose(); signal.dispose(); models.dispose(); past.dispose(); stuff.material.dispose(); stuff.light.dispose(); paint.dispose(); names.dispose(); skins?.dispose(); group.removeFromParent(); },
   };
   let warming = false;
   model.setLevel(level);

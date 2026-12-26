@@ -4,10 +4,12 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Frustum, LOD, Matrix4, Mesh, Sphere, Vector3, Vector4, type IUniform, type Object3D, type PerspectiveCamera, type ShaderMaterial, type Texture, type WebGLRenderer } from "three";
 import type { Haven } from "../../world/havens";
 import { WIND } from "../../world/dunes";
+import { ladderAhead } from "../../world/ladders";
 import { UNDER } from "../../world/stilts";
 import { createSkins, type Skins } from "../rocks/skins";
 import { createCast, duneShade } from "./cast";
 import { Kit, mix, POINTS, smooth } from "./kit";
+import { ladder } from "./ladder";
 import { ALOFT } from "./birds";
 import { createPeople } from "./people";
 import { plan } from "./plan";
@@ -131,6 +133,8 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     s.kit.use(0, 0, 0.5);
     yield* plan(s.kit, site);
     yield* s.kit.light();
+    // (After all else, so that all else stays as it is.)
+    { const l = yield* ladderAhead(h), first = s.kit.points; if (l) { yield* s.kit.apart(ladder(s.kit, site, l)); yield* s.kit.light(first); } }
     s.kit.close();
     yield* s.soft.raise(s.kit, site);
     s.rocks = yield* cast.mountains(site);

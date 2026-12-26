@@ -11,6 +11,7 @@ import { freeRun } from "./run/run";
 import { BURNS, fresh, rove, setOff, stormOf, type Doing, type Great, type Shared, type Spot } from "./run/together";
 import { createHauling, greatOn as greatOf, type Hauling } from "./hauling";
 import { havensNear, type Haven } from "./world/havens";
+import { ladderOf } from "./world/ladders";
 import { wingStep } from "./run/wing";
 import type { Place as Ground } from "./flight/landing";
 import { before } from "./world/storm";
@@ -75,7 +76,7 @@ export interface Convoy {
 }
 
 /** From how near one can climb onto a second seat, and up to a haven from beside its rock (m). */
-const REACH = 9, FOOT = 13;
+const REACH = 9, FOOT = 5, NEAR = 260;
 /** So much level ground there is for certain round whoever has come down (m), see `comesTo`. */
 const ROOM = 16;
 /** Seconds from the word to set out until the storm does. */
@@ -173,7 +174,10 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     },
     ride(who) { if (!wrecked && crew.shared.stage !== "roams") return; carrier = who; boarded ||= crew.time(at0); }, alight() { carrier = ""; swapped = false; },
     grasp() { const p = crew.people.get(carrier); if (!p) return; steers = carrier; carrier = ""; wrecked = whole = false; course.grasp(p.harm); }, get steers() { return steers; },
-    below({ x, z }) { const { goal } = course.run; return wrecked && !carrier && Math.hypot(goal.x - x, goal.z - z) < goal.r + FOOT; },
+    below({ x, z }) {
+      const { goal, end } = course.run, h = wrecked && !carrier && !end && Math.hypot(goal.x - x, goal.z - z) < NEAR ? havenAt(crew.shared.leg!.to) : null, l = h && ladderOf(h);
+      return !!l && Math.hypot(l.x - x, l.z - z) < FOOT;
+    },
     climb() { if (wrecked) arrive(""); },
     sheltered({ x, z }) { for (const p of crew.people.values()) if (!p.me && p.facts.tied && p.facts.doing === "lands" && p.friend && Math.hypot(p.friend.f.x - x, p.friend.f.z - z) < SHELTER) return true; return false; },
     get on() { return on; }, get doing() { return doing; }, get offers() { return offers; }, get fixed() { return fixed; }, get voted() { return voted; },

@@ -347,7 +347,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       freshDay(); dress();
       visit(() => { change(day.craft); return dawn(); }, day.hour);
     } else if (next === "free") toFree();
-    else { if (next === "together") { void company.open(invite ?? undefined); invite = null; } if (was !== "journey" && was !== "together") home(); }
+    else { if (next === "together") { places.friends = true; void company.open(invite ?? undefined); invite = null; } if (was !== "journey" && was !== "together") home(); }
   }
   /** Another aircraft at once: only where nobody can see it. */
   function change(to: Craft): void { if (kind !== to) { hangar.build(to); formation.choose(to); formation.reset(); } body.shade(!mine(kind)); }
@@ -506,7 +506,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   const company = createCompany({
     root, title: root.querySelector<HTMLElement>(".title")!, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, havenUi, body: () => body, seen: () => seen,
-    strand, mount, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
+    strand, mount, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, dark(then) { void veiled(1, 500).then(() => { then(); void veiled(0, 900); }); }, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
     wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
     // (On the test page whoever has it open is in the same group; everywhere else the server brings friends together.)
@@ -546,7 +546,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
   /** The sand alone: no tops of rocks, no tables. */
-  const soil = (x: number, z: number): number => drifted(x, z, height(x, z)) + moundAt(x, z), edge = brink(soil), shore = newShore();
+  const soil = (x: number, z: number): number => drifted(x, z, height(x, z), course.tables) + moundAt(x, z), edge = brink(soil), shore = newShore();
   const sands = {
     // (Where floors lie one over the other, that one counts on which the walker is.)
     ground: (x: number, z: number): number => { let y = soil(x, z); y -= deepIn(shore, x, y, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
@@ -1062,11 +1062,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
-      const mark = run.free ? chosen : null;
-      goal.set((mark ?? run.goal).x - stage.origin.x, mark ? mark.y + 14 : run.goal.top + 14, (mark ?? run.goal).z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
+      // (On foot near the haven one is shown the way up to it.)
+      const up = mode === "together" && afoot ? company.ladder(afoot.walker) : null, mark = up ? { ...up, name: C.toLadder } : run.free ? chosen : null;
+      goal.set((mark ?? run.goal).x - stage.origin.x, mark ? mark.y + (up ? 5 : 14) : run.goal.top + 14, (mark ?? run.goal).z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
       const front = goal.z < 0;
       goal.applyMatrix4(stage.camera.projectionMatrix);
-      legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - seen.x, mark.z - seen.z) : undefined);
+      legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
     }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now && !(afoot && advised > 0) ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);
