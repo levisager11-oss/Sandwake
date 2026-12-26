@@ -1,0 +1,207 @@
+// The pilots as others see them: up to four, on foot beside a wreck, running, holding a flare, climbing in, sitting behind
+// somebody. They are worked out on the processor (what each joint does, how the coat swings), told to the graphics card as a
+// row of numbers each, and drawn together: one draw for those who are near, one for those farther off, one for their shade.
+//
+// A pilot's friend knows of it what src/walk/walker.ts says, and what it is doing. Everything else, where a foot comes
+// down, how the weight shifts, how the scarf blows, is made up here, the same for the same way.
+import { BufferAttribute, Color, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, Float32BufferAttribute, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Int8BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ShaderMaterial, Uint8BufferAttribute, Vector4, type IUniform, type Object3D, type PerspectiveCamera } from "three";
+import type { Light } from "../api";
+import { makeBody, type Body } from "./body";
+import { bendBack, bendLimbs, FACE, hold, HIPS, HIPS_TURN, BREAST, LEGS, ARMS, LIMB, FOOT_TURN, KNEE_POINTS, newBones, newPose, NUMBERS, POINTS, type Bones, type Pose } from "./bones";
+import { FORMS, GROUND } from "./cut";
+import { act, WHOLE, type Deed, type Task } from "./deeds";
+import { AT_JOINTS, AT_LIMBS, AT_SKIRT, AT_TAIL, BELLY, CHEST, clamp, COLS, EACH, FINGERS, FLARE, FOOT, FORE, HAND, HEAD, JOINTS, KNEE, LIMBS, NECK, ROWS, SHIN, TAIL_COLS, TAIL_ROWS, THIGH, TOES, UPPER, WIDTH } from "./form";
+import { go, near, newGait, type Gait, type Ground } from "./gait";
+import { FRAGMENT, VERTEX } from "./pilot.glsl";
+import { paintSheet } from "./sheet";
+import { newSwing, swing, tellNets, type Swing } from "./swing";
+
+export type { Deed } from "./deeds";
+
+/** What is known of somebody on foot. Everything in the world (m, m/s, radians). */
+export interface PilotPose {
+  /** Where it stands on the sand. For "sit": the middle of the seat. */
+  x: number; y: number; z: number;
+  /** Where the eyes look: to the right, like a heading, and up. */
+  yaw: number; pitch: number;
+  /** As the walker counts them (src/walk/walker.ts). */
+  pace: number; gait: number; slide: number; breath?: number;
+  wind: { x: number; z: number };
+  deed: Deed;
+  /** How far on with it, 0 to 1 ("board" takes some 1.5 s, "rise" 2.5). */
+  done: number;
+  /** "mend": the place that is mended. "board": the middle of the seat it climbs onto. */
+  at?: { x: number; y: number; z: number };
+  /** "sit", "board": the heading of the seat; and how high the seat is over what the feet rest on (0: it sits on the sand). */
+  faces?: number; seat?: number;
+}
+export interface Shown {
+  pose: PilotPose;
+  /** Of the scarf. */
+  colour: number;
+  /** How bright the flare burns that it holds up, 0 to 1 (1 if nothing is said). */
+  flare?: number;
+}
+export interface Pilots {
+  ready: Promise<void>;
+  readonly group: Object3D;
+  /** Every picture: all there are, each always at the same place in the list. `ground`: height of the sand or the floor. */
+  show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number): void;
+  /** Where the head of its flare is, in the world. */
+  flareOf(n: number, out: { x: number; y: number; z: number }): void;
+  /** Where its eyes are, in the world. */
+  eyesOf(n: number, out: { x: number; y: number; z: number }): void;
+  readonly numbers: { triangles: readonly number[]; points: number; calls: number; work: number };
+  dispose(): void;
+}
+
+export const MOST = 4;
+/** From these distances on (m, through an ordinary lens) the plainer forms do, and from the last on nobody is seen. */
+export const PLAIN = 40, SPECK = 260, GONE = 900;
+/** How long it takes from one thing it does to the next (s). */
+const TURNS = 0.42;
+
+interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; swing: Swing; out: number; flare: number; task: Task; form: number }
+const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
+
+/** Numbers of a pose that are places, directions, turns to the right: what has to be moved when the ground under them is another one. */
+const PLACES = [HIPS, ARMS, ARMS + LIMB, LEGS, LEGS + LIMB], WAYS = [ARMS + POINTS, ARMS + LIMB + POINTS, LEGS + KNEE_POINTS, LEGS + LIMB + KNEE_POINTS], TURNED = [HIPS_TURN, BREAST, FACE, LEGS + FOOT_TURN, LEGS + LIMB + FOOT_TURN];
+
+/** What throws a pilot's shadow: from joint to joint, how thick; those of the left side follow by themselves. */
+const CASTS: readonly (readonly [number, number, number, number])[] = [[CHEST, NECK, 0.150, 0.120], [BELLY, CHEST, 0.140, 0.150]];
+const PAIRS: readonly (readonly [number, number, number, number])[] = [[UPPER, FORE, 0.074, 0.060], [FORE, HAND, 0.060, 0.045], [HAND, FINGERS, 0.040, 0.034], [SHIN, FOOT, 0.062, 0.050], [FOOT, TOES, 0.048, 0.036], [THIGH, KNEE, 0.090, 0.070]];
+
+/** Moves a pilot on and works out all of it. Nothing of this needs a graphics card. */
+export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: number, cloth: boolean): void {
+  const { gait, bones, pose: v } = o, whole = WHOLE.has(p.deed);
+  go(gait, { ...p, pace: whole ? 0 : p.pace }, v, bones, ground, dt, whole);
+  if (whole) gait.yaw = p.deed === "sit" ? p.faces ?? p.yaw : p.deed === "board" ? gait.yaw : p.yaw;
+  const yaw = gait.yaw, c = Math.cos(yaw), s = Math.sin(yaw), task = o.task, at = p.at;
+  task.given = !!at; if (at) { const dx = at.x - p.x, dz = at.z - p.z; task.x = dx * c + dz * s; task.y = at.y - p.y; task.z = -dx * s + dz * c; }
+  task.faces = near((p.faces ?? yaw) - yaw); task.seat = p.seat ?? 0.42; task.yaw = near(p.yaw - yaw); task.pitch = p.pitch;
+  if (p.deed !== "none") act(p.deed, p.done, gait, task, v, bones);
+  // From one thing to the next: what was seen last, as it lies in the new place, fades into what is wanted now.
+  if (o.there && p.deed !== o.deed) {
+    const turn = near(o.yaw - yaw), k = Math.cos(turn), l = Math.sin(turn), mx = (o.x - p.x) * c + (o.z - p.z) * s, mz = -(o.x - p.x) * s + (o.z - p.z) * c, my = o.y - p.y, w = o.shown;
+    for (const i of PLACES) { const a = w[i], b = w[i + 2]; w[i] = a * k - b * l + mx; w[i + 1] += my; w[i + 2] = a * l + b * k + mz; }
+    for (const i of WAYS) { const a = w[i], b = w[i + 2]; w[i] = a * k - b * l; w[i + 2] = a * l + b * k; }
+    for (const i of TURNED) w[i] += turn;
+    for (let i = 0; i < NUMBERS; i++) o.off[i] = w[i] - v[i];
+    for (const i of TURNED) o.off[i] = near(o.off[i]);
+    o.since = 0;
+  }
+  if (!o.there) o.since = 9;
+  o.deed = p.deed; o.there = true; o.since += dt;
+  if (o.since < TURNS) { const t = o.since / TURNS, k = 1 - t * t * t * (10 - 15 * t + 6 * t * t); for (let i = 0; i < NUMBERS; i++) v[i] += o.off[i] * k; }
+  o.shown.set(v); o.x = p.x; o.y = p.y; o.z = p.z; o.yaw = yaw;
+  bendBack(bones, v); bendLimbs(bones, v);
+  o.out += ((p.deed === "flare" ? 1 : 0) - o.out) * (1 - Math.exp(-(p.deed === "flare" ? 9 : 16) * dt)); if (o.out < 0.02 && p.deed !== "flare") o.out = 0;
+  hold(bones, o.out); o.flare = p.deed === "flare" ? flare * Math.min(1, o.out * 1.2) : 0;
+  const sits = p.deed === "sit", under = sits ? p.y : p.deed === "board" && at && p.done > 0.75 ? at.y : p.y - 0.02;
+  swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, yaw, windX: p.wind.x, windZ: p.wind.z, under, floor: sits ? p.y - task.seat : p.y - 0.02 }, dt, cloth);
+}
+
+/** Writes its row of numbers. `zero`: the place the numbers count from, in the world. */
+export function tell(o: One, out: Float32Array, row: number, ox: number, oz: number, dye: Color, n: number): void {
+  const at = row * WIDTH * 4, { m, spots } = o.bones, c = Math.cos(o.yaw), s = Math.sin(o.yaw);
+  out.set([o.x - ox, o.y, o.z - oz, 1, dye.r, dye.g, dye.b, o.flare, 0, 0, 0, n * 0.27], at);
+  // Joints: turned from the body's space into the world's.
+  for (let j = 0; j < JOINTS; j++) {
+    const i = j * 12, a = at + (AT_JOINTS + j * 3) * 4;
+    for (let k = 0; k < 4; k++) { const x = m[i + k * 3], y = m[i + k * 3 + 1], z = m[i + k * 3 + 2]; out[a + k] = x * c - z * s; out[a + 4 + k] = y; out[a + 8 + k] = x * s + z * c; }
+  }
+  let l = at + AT_LIMBS * 4, midX = 0, midZ = 0;
+  const end = (x: number, y: number, z: number, r: number): void => { out[l] = x * c - z * s; out[l + 1] = y; out[l + 2] = x * s + z * c; out[l + 3] = r; l += 4; };
+  const limb = (a: number, b: number, r0: number, r1: number): void => { end(spots[a * 3], spots[a * 3 + 1], spots[a * 3 + 2], r0); end(spots[b * 3], spots[b * 3 + 1], spots[b * 3 + 2], r1); };
+  // The head stands over its joint; the shoulders are a bar across.
+  { const h = HEAD * 12, f = (y: number, r: number): void => end(m[h + 3] * y + m[h + 9], m[h + 4] * y + m[h + 10], m[h + 5] * y + m[h + 11], r); f(1.625, 0.092); f(1.672, 0.097); }
+  limb(UPPER, UPPER + EACH, 0.085, 0.085);
+  for (const [a, b, r0, r1] of CASTS) limb(a, b, r0, r1);
+  for (const [a, b, r0, r1] of PAIRS) for (const e of [0, EACH]) limb(a + e, b + e, r0, r1);
+  // The skirts, each as a leg-wide sack from the belt to its hem; and the scarf. (These stand in the world already.)
+  const q = o.swing.at, raw = (x: number, y: number, z: number, r: number): void => { out[l] = x - o.x; out[l + 1] = y - o.y; out[l + 2] = z - o.z; out[l + 3] = r; l += 4; };
+  for (let e = 0; e < 2; e++) for (const r of [1, ROWS - 1]) {
+    let x = 0, y = 0, z = 0; for (let k = 0; k < COLS; k++) { const i = (e * COLS * ROWS + k * ROWS + r) * 3; x += q[i]; y += q[i + 1]; z += q[i + 2]; }
+    raw(x / COLS, y / COLS + (r > 1 ? 0.06 : 0), z / COLS, r > 1 ? 0.150 : 0.125);
+  }
+  const first = 2 * COLS * ROWS; for (const [a, b] of [[1, 4], [4, 8]]) for (const r of [a, b]) { const i = (first + r * TAIL_COLS) * 3; raw((q[i] + q[i + 3]) / 2, (q[i + 1] + q[i + 4]) / 2, (q[i + 2] + q[i + 5]) / 2, 0.055); }
+  for (; l < at + (AT_LIMBS + LIMBS * 2) * 4; l++) out[l] = 0;
+  { const h = 0; midX = spots[h] * c - spots[h + 2] * s; midZ = spots[h] * s + spots[h + 2] * c; }
+  // Where the body is over the ground, and how high that is against its own zero.
+  out[at + 8] = midX; out[at + 9] = midZ;
+  tellNets(o.swing, o.x, o.y, o.z, out, at + AT_SKIRT * 4, at + AT_TAIL * 4);
+}
+
+/** `sand`: the uniforms of the sand, whose light and heights the pilots share. */
+export function createPilots(sand: Record<string, IUniform>): Pilots {
+  const group = new Group(), all = Array.from({ length: MOST }, (_, n) => one(n)), data = new Float32Array(WIDTH * MOST * 4), told = new DataTexture(data, WIDTH, MOST, RGBAFormat, FloatType);
+  told.minFilter = told.magFilter = NearestFilter; told.generateMipmaps = false; told.needsUpdate = true;
+  const flares = Array.from({ length: 4 }, () => new Vector4()), sheet: IUniform = { value: null }, own: Record<string, IUniform> = { uTold: { value: told }, uSheet: sheet, uTime: { value: 0 }, uSunWide: { value: 0.006 }, uFlares: { value: flares } };
+  const uniforms = { ...sand, ...own }, dressed = new ShaderMaterial({ name: "pilots", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: 2 });
+  // (The same shader once more, laid over the sand.)
+  const laid = new ShaderMaterial({ name: "pilots", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, side: 2, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
+  const meshes: Mesh<InstancedBufferGeometry, ShaderMaterial>[] = [], rows: InstancedBufferAttribute[] = [], numbers = { triangles: [0, 0, 0] as readonly number[], points: 0, calls: 0, work: 0 };
+  const add = (g: InstancedBufferGeometry, m: ShaderMaterial, order: number): void => {
+    const a = new InstancedBufferAttribute(new Float32Array(MOST), 1); a.setUsage(DynamicDrawUsage); g.setAttribute("aRow", a); g.instanceCount = 0; rows.push(a);
+    const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = order; meshes.push(mesh); group.add(mesh);
+  };
+  function dress(body: Body): void {
+    for (let f = 0; f < FORMS; f++) {
+      const g = new InstancedBufferGeometry(); g.index = body.geometry.index; for (const name of Object.keys(body.geometry.attributes)) g.setAttribute(name, body.geometry.attributes[name]);
+      g.setDrawRange(body.forms[f].from, body.forms[f].count); add(g, dressed, 0.2);
+    }
+    add(shade(), laid, 0.16);
+    numbers.triangles = body.triangles; numbers.points = body.points;
+  }
+  const colour = new Color(), breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+  async function build(): Promise<void> {
+    const steps = makeBody(), paint = paintSheet(); let from = performance.now();
+    const rest = async (): Promise<void> => { if (performance.now() - from > 5) { await breathe(); from = performance.now(); } };
+    for (;;) { const s = steps.next(); if (s.done) { dress(s.value); break; } await rest(); }
+    for (;;) { const s = paint.next(); if (s.done) { sheet.value = s.value; break; } await rest(); }
+  }
+  const model: Pilots = {
+    ready: build(), group, numbers,
+    show(list, origin, light, camera, ground, t, dt) {
+      if (!meshes.length || !sheet.value) return;
+      const began = performance.now(), counts = [0, 0, 0, 0], e = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements[5] / 1.66, flat = 1 - light.dir.y * light.dir.y;
+      own.uTime.value = t % 3600; own.uSunWide.value = Math.max(0.004, (sand.uSunSoft?.value ?? 0.006) * flat);
+      for (let n = 0; n < MOST; n++) {
+        const o = all[n], it = list[n]; flares[n].w = 0;
+        if (!it) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
+        const p = it.pose, dx = p.x - origin.x - e[12], dy = p.y + 1 - e[13], dz = p.z - origin.z - e[14], far = Math.hypot(dx, dy, dz) / lens;
+        if (far > GONE * 1.1) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
+        step(o, p, it.flare ?? 1, ground, dt, far < 160);
+        tell(o, data, n, origin.x, origin.z, colour.set(it.colour), n);
+        if (o.flare > 0) { const i = FLARE * 3, a = o.bones.spots, c = Math.cos(o.yaw), s = Math.sin(o.yaw); flares[n].set(p.x - origin.x + a[i] * c - a[i + 2] * s, p.y + a[i + 1], p.z - origin.z + a[i] * s + a[i + 2] * c, o.flare * (0.9 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17.3))); }
+        // Behind the eye, or beside what it sees, nobody is drawn.
+        const ahead = -(dx * e[8] + dy * e[9] + dz * e[10]), aside = Math.abs(dx * e[0] + dy * e[1] + dz * e[2]), room = camera.aspect / camera.projectionMatrix.elements[5];
+        if (ahead < -2.5 || aside > Math.max(0, ahead) * room + 3.2 + (light.dir.y < 0.4 ? 9 : 3) || far > GONE) continue;
+        // (The change waits for a clear step either way.)
+        o.form = far > SPECK * (o.form === 2 ? 0.94 : 1.06) ? 2 : far > PLAIN * (o.form >= 1 ? 0.94 : 1.06) ? 1 : 0;
+        rows[o.form].setX(counts[o.form]++, n); if (far < SPECK * 1.5) rows[3].setX(counts[3]++, n);
+      }
+      told.needsUpdate = true; numbers.calls = 0;
+      meshes.forEach((m, k) => { m.geometry.instanceCount = counts[k]; m.visible = counts[k] > 0; if (counts[k]) { rows[k].needsUpdate = true; numbers.calls++; } });
+      numbers.work = performance.now() - began;
+    },
+    flareOf(n, out) { spot(all[n], FLARE, 0, out); }, eyesOf(n, out) { spot(all[n], HEAD, 1, out); },
+    dispose() { for (const m of meshes) m.geometry.dispose(); dressed.dispose(); laid.dispose(); told.dispose(); (sheet.value as DataTexture | null)?.dispose(); group.removeFromParent(); },
+  };
+  return model;
+}
+function spot(o: One, joint: number, eyes: number, out: { x: number; y: number; z: number }): void {
+  const { m, spots } = o.bones, h = joint * 12, f = (k: number): number => eyes ? m[h + 3 + k] * 1.658 - m[h + 6 + k] * 0.095 + m[h + 9 + k] : spots[joint * 3 + k], x = f(0), z = f(2), c = Math.cos(o.yaw), s = Math.sin(o.yaw);
+  out.x = o.x + x * c - z * s; out.y = o.y + f(1); out.z = o.z + x * s + z * c;
+}
+/** The cloth on which the shade lies: finer near the feet. */
+function shade(): InstancedBufferGeometry {
+  const g = new InstancedBufferGeometry(), A = 8, L = 18, on: number[] = [], index: number[] = [];
+  for (let j = 0; j <= L; j++) for (let i = 0; i <= A; i++) { on.push(i / A * 2 - 1, j / L); if (i < A && j < L) { const o = j * (A + 1) + i; index.push(o, o + A + 1, o + 1, o + 1, o + A + 1, o + A + 2); } }
+  const n = on.length / 2, how = new Uint8Array(n * 4); for (let k = 0; k < n; k++) how[k * 4 + 3] = GROUND;
+  g.setAttribute("position", new Float32BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute("aOn", new Float32BufferAttribute(on, 2)); g.setAttribute("aHow", new Uint8BufferAttribute(how, 4));
+  g.setAttribute("aNormal", new Int8BufferAttribute(new Int8Array(n * 4), 4, true)); g.setAttribute("aLook", new Uint8BufferAttribute(new Uint8Array(n * 4), 4, true)); g.setIndex(new BufferAttribute(new Uint16Array(index), 1));
+  return g;
+}
+export { one as newOne }; export type { One };
+void clamp; void TAIL_ROWS;

@@ -1,0 +1,139 @@
+// What a pilot does beside walking. With the arms alone, whatever the legs do: mend something, hold a burning flare up, wave.
+// With all of the body: sit, climb into an aircraft, lie on the back after a crash, get up again. The long ones go from one
+// attitude to the next, and the numbers of all of them are in the pilot's own space (x to the right, y up, z behind).
+import { noise } from "../../world/noise";
+import { ANKLE, bell, clamp, ease, mix } from "./form";
+import { ARMS, BEND, bendBack, BREAST, FACE, FOOT_TURN, GRIP, HIPS, HIPS_TURN, KNEE_POINTS, LEGS, LIMB, NUMBERS, POINTS, shoulder, SHRUG, TOE, TWIST, type Bones, type Pose } from "./bones";
+import { near, settle, type Gait } from "./gait";
+
+const PI = Math.PI;
+export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise";
+/** Those in which the feet do not walk. */
+export const WHOLE: ReadonlySet<Deed> = new Set(["board", "sit", "lie", "rise"]);
+
+/** An attitude: hips and how they are turned, breast, face; right and left arm; right and left leg, as in bones.ts. */
+type Three = readonly [number, number, number];
+type Arm = readonly [number, number, number, number, number, number, number, number, number, number];
+interface Key { hips: Three; turn: Three; breast: Three; face: Three; arms: readonly [Arm, Arm]; legs: readonly [Arm, Arm] }
+const put = (o: Pose, k: Key): void => { o.set(k.hips, HIPS); o.set(k.turn, HIPS_TURN); o.set(k.breast, BREAST); o.set(k.face, FACE); for (const i of [0, 1]) { o.set(k.arms[i], ARMS + i * LIMB); o.set(k.legs[i], LEGS + i * LIMB); } };
+
+const LYING: Key = {
+  hips: [0, 0.118, 0.16], turn: [0, 1.50, 0.03], breast: [0.02, 1.44, 0.05], face: [0.22, 1.12, 0.10],
+  arms: [[0.075, 0.315, 0.34, 1, -0.25, 0.25, 0.1, 0.25, 0.35, 0.02], [-0.56, 0.070, 0.42, -0.3, -0.4, 1, -1.2, 0.1, 0.42, 0.05]],
+  legs: [[0.135, ANKLE, -0.31, 0.18, 0, 0, 0.22, 1, -0.1, 0], [-0.15, 0.082, -0.655, -0.45, 1.22, 0, -0.35, 1, 0, 0]],
+};
+const PROPPED: Key = {
+  hips: [0, 0.122, 0.15], turn: [0, 0.80, 0], breast: [0, 0.52, 0], face: [0.05, 0.10, 0],
+  arms: [[0.29, 0.062, 0.60, 0.6, 0.2, 1, 0.9, -1.15, 0.02, 0.22], [-0.31, 0.062, 0.56, -0.6, 0.2, 1, 0.9, -1.15, 0.02, 0.22]],
+  legs: [[0.14, ANKLE, -0.30, 0.16, 0, 0, 0.2, 1, -0.1, 0], [-0.14, ANKLE, -0.40, -0.2, 0.05, 0, -0.2, 1, -0.1, 0]],
+};
+const ASIDE: Key = {
+  hips: [0.05, 0.225, 0.13], turn: [0.30, 0.12, 0.22], breast: [0.22, -0.32, 0.16], face: [0.05, -0.30, 0.05],
+  arms: [[0.40, 0.070, 0.02, 0.7, 0.3, 0.8, 0.5, -1.15, 0.02, 0.16], [-0.15, 0.50, -0.26, -1, -0.2, 0.3, 0.3, 0.45, 0.30, 0.02]],
+  legs: [[0.21, 0.085, 0.36, 0.45, -1.15, 0, 0.9, 0.1, -0.7, 0.8], [-0.13, ANKLE, -0.24, -0.12, 0, 0, -0.15, 1, -0.6, 0]],
+};
+const KNEELING: Key = {
+  hips: [0.02, 0.50, 0.09], turn: [0.06, -0.16, 0.02], breast: [0.02, -0.40, 0], face: [0, -0.22, 0],
+  arms: [[0.25, 0.545, -0.12, 0.8, 0.1, 0.8, 0.2, 0.25, 0.30, 0.02], [-0.15, 0.590, -0.30, -1, 0.1, 0.4, 0.4, 0.50, 0.30, 0.04]],
+  legs: [[0.12, 0.092, 0.44, 0.10, -1.12, 0, 0.15, -0.2, -1, 1.0], [-0.13, ANKLE, -0.25, -0.12, 0, 0, -0.12, 0.6, -1, 0]],
+};
+const RISING: Key = {
+  hips: [-0.03, 0.755, 0.05], turn: [0, -0.34, 0], breast: [0, -0.66, 0], face: [0, -0.30, 0],
+  arms: [[0.30, 0.68, -0.20, 0.8, 0.2, 0.8, 0.2, 0.15, 0.25, 0.02], [-0.16, 0.640, -0.27, -1, 0.3, 0.5, 0.4, 0.45, 0.30, 0.04]],
+  legs: [[0.115, 0.185, 0.20, 0.15, -0.70, 0, 0.12, 0.3, -1, 0.35], [-0.125, ANKLE, -0.10, -0.2, 0, 0, -0.12, 0.3, -1, 0]],
+};
+const sat = (high: number): Key => {
+  // On the sand the knees are drawn up; on a seat the thighs lie level.
+  const low = 1 - ease(0.10, 0.34, high), ahead = mix(0.42, 0.50, low), y = -high + ANKLE;
+  return {
+    hips: [0, 0.112, 0.03], turn: [0, mix(0.10, 0.22, low), 0], breast: [0, mix(-0.02, -0.12, low), 0], face: [0, 0, 0],
+    arms: [[mix(0.155, 0.135, low), mix(0.225, 0.475, low), mix(-0.27, -0.33, low), 1, -0.2, 0.55, mix(0.9, 0.55, low), mix(0.15, 0.45, low), 0.26, 0.02], [mix(-0.155, -0.165, low), mix(0.225, 0.440, low), mix(-0.30, -0.27, low), -1, -0.2, 0.55, mix(0.9, 0.55, low), mix(0.15, 0.55, low), 0.30, 0.02]],
+    legs: [[0.135, y, -ahead, 0.14, 0, 0, 0.12, 1, -0.7, 0], [-0.145, y, -ahead + 0.06, -0.18, 0, 0, -0.14, 1, -0.7, 0]],
+  };
+};
+
+const keys: Pose[] = Array.from({ length: 7 }, () => new Float64Array(NUMBERS)), times = new Float64Array(7), spare = new Float64Array(NUMBERS);
+/** From attitude to attitude without a stop: `n` of them, at their times. */
+function through(n: number, t: number, o: Pose): void {
+  let i = 0; while (i < n - 2 && t > times[i + 1]) i++;
+  const a = keys[i], b = keys[i + 1], p = keys[Math.max(0, i - 1)], q = keys[Math.min(n - 1, i + 2)], h = times[i + 1] - times[i], u = clamp((t - times[i]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
+  const before = i ? times[i + 1] - times[i - 1] : 1e9, after = i < n - 2 ? times[i + 2] - times[i] : 1e9, h0 = 2 * u3 - 3 * u2 + 1, h1 = u3 - 2 * u2 + u, h2 = 3 * u2 - 2 * u3, h3 = u3 - u2;
+  // (It begins and ends at rest.)
+  for (let k = 0; k < NUMBERS; k++) o[k] = a[k] * h0 + (b[k] - p[k]) / before * h * h1 + b[k] * h2 + (q[k] - a[k]) / after * h * h3;
+}
+
+/** Turns an attitude about the upright axis and moves it. */
+function shift(o: Pose, yaw: number, x: number, y: number, z: number): void {
+  const c = Math.cos(yaw), s = Math.sin(yaw), at = (i: number, move: boolean): void => { const a = o[i], b = o[i + 2]; o[i] = a * c - b * s + (move ? x : 0); o[i + 2] = a * s + b * c + (move ? z : 0); if (move) o[i + 1] += y; };
+  at(HIPS, true); o[HIPS_TURN] += yaw; o[BREAST] += yaw; o[FACE] += yaw;
+  for (let k = 0; k < 2; k++) { const a = ARMS + k * LIMB, l = LEGS + k * LIMB; at(a, true); at(a + POINTS, false); at(l, true); o[l + FOOT_TURN] += yaw; at(l + KNEE_POINTS, false); }
+}
+
+/** What a deed has to know: where the hands are at or the seat is, in the pilot's own space; the seat's direction against the body's; how high it is over its footrest; where the eyes look. */
+export interface Task { x: number; y: number; z: number; given: boolean; faces: number; seat: number; yaw: number; pitch: number }
+
+const S = [0, 0, 0];
+const arm = (v: Pose, k: number, x: number, y: number, z: number, ex: number, ey: number, ez: number, twist: number, bend: number, grip: number): void => { const o = ARMS + k * LIMB; v[o] = x; v[o + 1] = y; v[o + 2] = z; v[o + POINTS] = ex; v[o + POINTS + 1] = ey; v[o + POINTS + 2] = ez; v[o + TWIST] = twist; v[o + BEND] = bend; v[o + GRIP] = grip; };
+
+/** Changes the pose of somebody who stands or walks (`v`) into one who does this. */
+export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bones): void {
+  const t = g.t, look = (): void => { v[FACE] = clamp(near(w.yaw), -1.3, 1.3) + 0.4 * (1 - 1) + 0.12 * noise(t * 0.25, 4 + g.dice * 9, 601); v[FACE + 1] = clamp(w.pitch, -1, 1) * 0.85 + 0.04 * noise(t * 0.4, 6, 602); };
+  if (deed === "mend") {
+    // It stoops or reaches up to what it mends, holds it with the left hand and works on it with the right one.
+    const x = w.given ? clamp(w.x, -0.5, 0.5) : 0.03, y = w.given ? clamp(w.y, 0.30, 2.05) : 1.18, z = w.given ? -clamp(-w.z, 0.28, 0.62) : -0.40, low = clamp((1.10 - y) / 0.8, 0, 1), high = ease(1.35, 1.95, y);
+    v[HIPS + 1] -= 0.33 * low * low + 0.03 * low; v[HIPS + 2] += 0.13 * low; v[HIPS_TURN + 1] -= 0.42 * low; v[BREAST + 1] -= 0.10 + 0.62 * low - 0.16 * high; v[BREAST] += 0.10 * Math.sin(t * 0.7) * 0.4;
+    settle(v);
+    v[FACE] = Math.atan2(x, -z) * 0.8; v[FACE + 1] = Math.atan2(y - (1.62 - 0.5 * low), 0.5) * 0.75;
+    // A stitch: in, round, and the thread drawn out to the side, never quite in the same time.
+    const beat = t * 0.72 + 0.13 * Math.sin(t * 0.9), q = beat - Math.floor(beat), draw = ease(0.30, 0.62, q) * (1 - ease(0.70, 0.98, q)), poke = bell((q - 0.14) / 0.14), small = 0.006 * Math.sin(t * 9) * bell((q - 0.2) / 0.2);
+    const far = 0.135;
+    arm(v, 0, x + 0.085 + 0.15 * draw, y - 0.035 + 0.09 * draw + small + 0.02 * high, z + far - 0.035 * poke + 0.07 * draw, 0.9, -0.55 + 0.2 * high, 0.45, 0.75, 0.30, 0.62);
+    arm(v, 1, x - 0.115 + 0.006 * Math.sin(t * 1.3), y - 0.045 + 0.008 * Math.sin(t * 0.8) + 0.02 * high, z + far + 0.01, -0.9, -0.65 + 0.2 * high, 0.4, 0.85, 0.35, 0.50);
+    return;
+  }
+  if (deed === "flare" || deed === "wave") {
+    bendBack(b, v); shoulder(b, 0, 0.3, 0, S);
+    const walks = g.going;
+    if (deed === "flare") {
+      // High over the head and away from the face; now and then it is swung slowly from side to side.
+      const swing = (1 - 0.6 * walks) * (0.10 * Math.sin(t * 1.9) * ease(-0.15, 0.35, noise(t * 0.16, 5 + g.dice * 7, 603)) + 0.05 * noise(t * 0.5, 8, 604)), jog = 0.02 * walks * Math.cos(2 * PI * t);
+      arm(v, 0, S[0] + 0.10 + swing * 1.6, S[1] + 0.455 - Math.abs(swing) * 0.3 + jog, S[2] - 0.15 + 0.04 * Math.sin(t * 1.3), 0.95, -0.15, -0.15, 0.25, -0.10, 1);
+      v[BREAST + 2] -= 0.05; v[FACE + 2] -= 0.04; v[ARMS + SHRUG] = 0.10;
+      if (walks < 0.5) { const o = ARMS + LIMB; v[o] -= 0.03; v[o + 2] -= 0.02; }
+    } else {
+      // Large and slow, so that it is seen from afar; the whole body goes along a little.
+      const a = 0.42 + 0.50 * Math.sin(t * 2 * PI * 0.92), r = 0.485;
+      arm(v, 0, S[0] + Math.sin(a) * r, S[1] + Math.cos(a) * r * 0.96, S[2] - 0.13, 0.9, -0.6, -0.1, -1.1, 0.12 * Math.cos(t * 2 * PI * 0.92), 0.05);
+      v[HIPS] -= 0.012 * Math.sin(t * 2 * PI * 0.92 - 0.6); v[BREAST + 2] += -0.05 + 0.035 * Math.sin(t * 2 * PI * 0.92 - 0.4); v[ARMS + SHRUG] = 0.12;
+    }
+    return;
+  }
+  if (deed === "sit") {
+    put(v, sat(w.seat)); look(); v[BREAST] += 0.22 * v[FACE]; const breath = 0.010 * Math.sin(t * 1.7); v[BREAST + 1] += breath; for (const o of [ARMS, ARMS + LIMB]) v[o + 1] += breath * 0.3;
+    return;
+  }
+  if (deed === "lie") {
+    put(v, LYING); const breath = Math.sin(t * 1.9); v[BREAST + 1] += 0.012 * breath; v[ARMS + 1] += 0.007 * breath; v[FACE] += 0.35 * noise(t * 0.22, 2 + g.dice * 5, 605); v[ARMS + LIMB + GRIP] += 0.18 * noise(t * 0.5, 3, 606);
+    return;
+  }
+  if (deed === "rise") {
+    [LYING, PROPPED, ASIDE, KNEELING, RISING].forEach((k, i) => put(keys[i], k)); keys[5].set(v); times.set([0, 0.20, 0.42, 0.63, 0.82, 1]);
+    through(6, clamp(done, 0, 1), v);
+    return;
+  }
+  if (deed === "board") {
+    // Hands on the rim, one foot on the step, up, one leg over and then the other, and down onto the seat.
+    const sx = w.given ? w.x : 0, sy = w.given ? w.y : 1.22, sz = w.given ? w.z : -0.62, rim = sy + 0.30, zr = sz + 0.29, step = sy * 0.40, d = clamp(done, 0, 1);
+    keys[0].set(v);
+    const key = (i: number, at: number, k: Key): void => { put(keys[i], k); times[i] = at; };
+    const hold = (x: number, y: number, z: number, side: 1 | -1): Arm => [x, y + 0.045, z, side, -0.1, 0.7, 0.95, 0.75, 0.62, 0.05];
+    key(1, 0.17, { hips: [0, 0.93, -0.06], turn: [0, -0.10, 0], breast: [0, -0.16, 0], face: [0, -0.05, 0], arms: [hold(0.19 + sx, rim, zr + 0.05, 1), hold(-0.19 + sx, rim, zr + 0.05, -1)], legs: [[0.115, ANKLE, 0.0, 0.2, 0, 0, 0.1, 0.1, -1, 0], [-0.11 + sx, step + ANKLE, zr + 0.13, -0.1, 0, 0, -0.3, 0.3, -1, 0]] });
+    key(2, 0.37, { hips: [sx, step + 0.83, zr + 0.17], turn: [0, -0.45, 0], breast: [0, -0.62, 0.04], face: [0, -0.35, 0], arms: [hold(0.20 + sx, rim, zr + 0.02, 1), hold(-0.20 + sx, rim, zr + 0.02, -1)], legs: [[0.17 + sx, step + 0.36, zr + 0.34, 0.2, -0.75, 0, 0.5, 0.2, -1, 0.2], [-0.10 + sx, step + ANKLE, zr + 0.13, -0.1, -0.1, 0, -0.2, 0.2, -1, 0]] });
+    key(3, 0.57, { hips: [sx - 0.05, rim + 0.13, zr + 0.06], turn: [0.10, -0.40, -0.14], breast: [0.06, -0.62, -0.10], face: [0, -0.45, 0], arms: [hold(0.24 + sx, rim, zr - 0.06, 1), hold(-0.24 + sx, rim, zr - 0.02, -1)], legs: [[0.27 + sx, rim + 0.10, zr - 0.20, 0.5, 0.05, 0, 0.9, 0.6, -0.8, 0], [-0.10 + sx, step + ANKLE + 0.05, zr + 0.13, -0.1, -0.45, 0, -0.2, 0.2, -1, 0.3]] });
+    // (From here on it turns the way the seat looks.)
+    const turn = near(w.faces), half = turn * 0.45, c = Math.cos(half), s = Math.sin(half), about = (x: number, z: number): [number, number] => [sx + x * c - z * s, sz + x * s + z * c], foot = about(0.13, -0.22), other = about(-0.24, -0.16);
+    key(4, 0.79, { hips: [sx, sy + 0.40, sz + 0.03], turn: [half, -0.20, 0.08], breast: [half, -0.42, 0.05], face: [half, -0.40, 0], arms: [hold(0.27 + sx, rim, zr - 0.10, 1), hold(-0.27 + sx, rim, zr - 0.10, -1)], legs: [[foot[0], sy - w.seat + ANKLE, foot[1], half + 0.1, 0, 0, Math.sin(half) + 0.1, 0.3, -Math.cos(half), 0], [other[0], rim + 0.08, other[1] + 0.12, half - 0.3, -0.15, 0, Math.sin(half) - 0.5, 0.7, -Math.cos(half), 0]] });
+    put(spare, sat(w.seat)); shift(spare, turn, sx, sy, sz); keys[5].set(spare); times[0] = 0; times[5] = 1;
+    through(6, d, v);
+  }
+}
