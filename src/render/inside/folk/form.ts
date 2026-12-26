@@ -15,7 +15,7 @@ export const SKIRT_COLS = 14, SKIRT_ROWS = 7, CLOAK_COLS = 9, CLOAK_ROWS = 7, TA
 export const WAIST = 1.075, AT_HIPS = 0.079;
 
 /** What shades: from joint to joint, how thick. */
-export const LIMBS = 17;
+export const LIMBS = 19;
 /** The row of numbers that belongs to each figure. */
 export const AT_DYES = 2, DYES = 5, AT_WIDE = AT_DYES + DYES, AT_LIGHT = AT_WIDE + 2, AT_JOINTS = AT_LIGHT + 8, AT_LIMBS = AT_JOINTS + JOINTS * 3;
 export const SKIRT_WIDE = SKIRT_COLS + 3, CLOAK_WIDE = CLOAK_COLS + 2, TAIL_WIDE = TAIL_COLS + 2;

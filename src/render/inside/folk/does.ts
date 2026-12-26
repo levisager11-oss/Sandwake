@@ -4,7 +4,7 @@
 // Everything in the figure's own space (x to the right, y up, z behind), in metres of a body as tall as the pilot's.
 import type { Somebody } from "../../../inside/folk";
 import { noise, rand2 } from "../../../world/noise";
-import { ALONG, ANKLE, bell, clamp, EACH, ease, FOOT, FORE, HEAD, mix, REST, THIGH } from "../../pilot/form";
+import { ALONG, ANKLE, bell, clamp, EACH, ease, FINGER, FOOT, FORE, HAND, HEAD, mix, PALM, REST, THIGH } from "../../pilot/form";
 import { ARMS, BEND, bendBack, bendLimbs, BREAST, FACE, FOOT_TURN, GRIP, HIPS, HIPS_TURN, KNEE_POINTS, LEGS, LIMB, newPose, NUMBERS, POINTS, shoulder, SHRUG, TOE, TWIST, type Bones, type Pose } from "../../pilot/bones";
 import { go, hang, near, newGait, settle, type Gait, type Ground } from "../../pilot/gait";
 import type { Habit } from "./wear";
@@ -66,7 +66,7 @@ function aim(v: Pose, b: Bones, k: number, x: number, y: number, z: number, shar
   const c = x * tx + y * ty + z * tz, q = x * (dy * tz - dz * ty) + y * (dz * tx - dx * tz) + z * (dx * ty - dy * tx), a = Math.abs(c) + Math.abs(q) < 1e-6 ? 0 : clamp(Math.atan2(q, c), -1.9, 1.9) * side, o = ARMS + k * LIMB + TWIST; v[o] += (a - v[o]) * share;
 }
 /** Another arm in place of this one, by a share. */
-const rests = new Float64Array(LIMB);
+const rests = new Float64Array(LIMB), kept = new Float64Array(LIMB);
 function blend(v: Pose, k: number, much: number): void { const o = ARMS + k * LIMB; for (let i = 0; i < LIMB; i++) v[o + i] = mix(v[o + i], rests[i], much); }
 
 /** Something that changes now and then, at its own pace: which of `n` it is now, which it was before, and how far it has got from one to the other. */
@@ -112,7 +112,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     v[HIPS_TURN + 1] -= habit.stoop * 0.4; v[BREAST + 1] -= habit.stoop * 1.5; v[HIPS + 2] += habit.stoop * 0.25;
   } else {
     d.x = x; d.y = y; d.z = z; d.yaw = s.yaw; const breath = Math.sin(t * 1.55 * habit.lively), sway = noise(t * 0.11, 4.4 + habit.dice * 21, 712), shift = clamp(2.4 * noise(t * 0.05, 8.1 + habit.dice * 33, 713), -1, 1);
-    if (kind === LIES) { const aback = habit.dice > 0.62; put(v, aback ? ABACK : ASIDE); const slow = Math.sin(t * 1.15); if (aback) { v[BREAST + 1] += 0.016 * slow; v[ARMS + 1] += 0.010 * slow; } else { v[BREAST + 2] += 0.014 * slow; v[ARMS + LIMB + 1] += 0.004 * slow; v[BREAST + 1] += 0.012 * slow; } v[FACE + 1] += 0.05 * sway; v[LEGS + LIMB] += 0.02 * shift; }
+    if (kind === LIES) { const { aback } = habit; put(v, aback ? ABACK : ASIDE); const slow = Math.sin(t * 1.15); if (aback) { v[BREAST + 1] += 0.016 * slow; v[ARMS + 1] += 0.010 * slow; } else { v[BREAST + 2] += 0.014 * slow; v[ARMS + LIMB + 1] += 0.004 * slow; v[BREAST + 1] += 0.012 * slow; } v[FACE + 1] += 0.05 * sway; v[LEGS + LIMB] += 0.02 * shift; }
     else {
       put(v, kind === SEAT ? seated(s.seat / k, habit.dice) : kind === FLOOR ? CROSSED : KNEELS); const lean = habitual(d, 1, 34, 3, 2.2), of = (n: number): number => kind === SEAT ? [-0.05, 0.10, -0.24][n] : [-0.02, 0.05, -0.12][n];
       const how = (kind === KNEE ? 0 : mix(of(lean.was), of(lean.now), lean.k)) - habit.stoop * 1.2; v[BREAST + 1] += how + 0.011 * breath; v[HIPS_TURN + 1] += how * 0.35; v[BREAST + 2] += 0.030 * shift + 0.012 * sway; v[HIPS] += 0.014 * shift; v[HIPS_TURN + 2] += 0.02 * shift; v[BREAST] += 0.05 * sway;
@@ -160,18 +160,18 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
   } else if (does === "studies" && !walks) {
     // Now and then a hand goes to it, follows a line for a while, and comes back.
     const T = 11 / habit.lively, q = d.t / T + habit.dice * 3, n = Math.floor(q), p = q - n, on = hasAt ? ease(0.10, 0.24, p) * (1 - ease(0.62, 0.76, p)) * (rand2(n, 3, 720) < 0.8 ? 1 : 0) : 0, slow = noise(t * 0.35, 3.1, 721), lx = ax + 0.10 * noise(t * 0.22, 1.7, 722), ly = ay + 0.09 * slow, lz = az; bends(0.05 + 0.05 * on - 0.04 * noise(t * 0.08, 6, 723));
-    if (on > 0) { lean(v, b, 0, lx, ly, lz, on * 0.6); touch(v, b, 0, lx, ly, lz + 0.012, on, 0.16); d.points[0] = Math.max(d.points[0], 0.55 * on); }
-    const w = habitual(d, 4, 31, 3, 1.5), sw = 0.002 * Math.sin(t * 1.6), ways = habit.wide ? [1, 0, 1] : [4, 0, 1]; if (on < 1) { const keep = v.slice(ARMS, ARMS + LIMB); standing(v, b, ways[w.was], still * (1 - w.k), sw); standing(v, b, ways[w.now], still * w.k, sw); if (on > 0) { rests.set(keep); blend(v, 0, on); } } else { const o = ARMS + LIMB; for (let i = 0; i < LIMB; i++) rests[i] = v[o + i]; }
+    if (on > 0) { lean(v, b, 0, lx, ly, lz, on * 0.6); touch(d, v, b, 0, lx, ly, lz + 0.012, on, 0.16, 0.22, 0.55); }
+    const w = habitual(d, 4, 31, 3, 1.5), sw = 0.002 * Math.sin(t * 1.6), ways = habit.wide ? [1, 0, 1] : [4, 0, 1]; for (let i = 0; i < LIMB; i++) kept[i] = v[ARMS + i]; standing(v, b, ways[w.was], still * (1 - w.k), sw); standing(v, b, ways[w.now], still * w.k, sw); if (on > 0) { rests.set(kept); blend(v, 0, on); }
     fx = lx + 0.12 * noise(t * 0.17, 8, 724); fy = ly + 0.16 * noise(t * 0.13, 9, 725) + 0.05; fz = lz; tilt = 0.10 * noise(t * 0.10, 11, 726);
   } else if (does === "beckons") {
     // Come with me: an arm held out, palm up, the fingers draw in twice or three times. Then a pause, and the arm sinks a little.
     const T = 4.2, q = (d.first += dt / T), p = q - Math.floor(q), on = 0.35 + 0.65 * ease(0, 0.10, p) * (1 - ease(0.62, 0.80, p)), beat = Math.max(0, Math.sin((p - 0.10) / 0.50 * 3 * TAU - PI / 2) * 0.5 + 0.5) * ease(0.08, 0.14, p) * (1 - ease(0.56, 0.62, p)), h = v[HIPS + 1] - 0.953, look = clamp(face[0], -0.9, 0.9), c = Math.cos(look * 0.7), sn = Math.sin(look * 0.7), X = 0.24, Z = -0.38 + 0.10 * beat;
     reach(0, X * c - Z * sn, mix(1.02, 1.20 + 0.055 * beat, on) + h, X * sn + Z * c, 0.10 + 0.75 * beat, 0.15 + 0.75 * beat, 0.90, 0.28, -0.1, ease(0.1, 0.6, on), 0.6, 0.75, 0.3); v[BREAST] += 0.10 * look; v[BREAST + 1] -= 0.03 + 0.03 * beat; if (walks) v[ARMS + LIMB + GRIP] = 0.25; focus = 0; tilt = -0.06 * beat;
   } else if (does === "points" && hasAt) {
-    const wag = 0.015 * noise(t * 0.8, 5, 727), low = pauses(d, 5, 0.05, 0.30); touch(v, b, 0, ax, ay + wag, az, G * (1 - 0.35 * low), 0.0, 0.52); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); d.points[0] = Math.max(d.points[0], G); v[ARMS + GRIP] = mix(v[ARMS + GRIP], 0.95, G); focus = 0.5;
+    const wag = 0.015 * noise(t * 0.8, 5, 727), low = pauses(d, 5, 0.05, 0.30); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); touch(d, v, b, 0, ax, ay + wag, az, G * (1 - 0.35 * low), 0.0, 0.95, 1, 0.52); focus = 0.5;
   } else if (does === "plays" && !walks) {
     // A hand goes to the hollow, takes, and lets go at the next; else it rests, and now and then a chin is propped.
-    const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(v, b, 0, ax, ay + 0.022 + lift, az, G, 0.55, 0.525); v[ARMS + GRIP] = mix(v[ARMS + GRIP], pinch, G); d.points[0] = Math.max(d.points[0], 0.25 * G); }
+    const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(d, v, b, 0, ax, ay + 0.012 + lift, az, G, 0.55, pinch, 0.25); }
     const muses = pauses(d, 6, 0.07, 0.02) * (1 - G * 0.6); if (muses > 0) { const h = v[HIPS + 1]; reach(1, -0.060 + 0.6 * Math.sin(v[BREAST]), h + 0.445, v[HIPS + 2] - 0.300 + 0.15 * v[BREAST + 1], 0.55, 0.40, 0.55, 0.75, 0.1, muses, 0.5, 0.95, 0.0); } focus = hasAt ? 1 : 0.6; if (!hasAt) { fx = 0; fy = 0.35; fz = -0.55; focus = 0.75; }
   } else if (does === "turns" && hasAt && !walks) {
     // Both hands on the handle: arms and back go round with it.
@@ -215,13 +215,24 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
 const CALM = { x: 0, z: 0 };
 /** Whoever cannot reach a place with their hand bends towards it: the back first, then the hips. */
 function lean(v: Pose, b: Bones, i: number, x: number, y: number, z: number, much: number): void {
-  for (let n = 0; n < 2; n++) { bendBack(b, v); shoulder(b, i, 0.05, 0.1, S); const short = clamp(Math.hypot(x - S[0], y - S[1], z - S[2]) - 0.63, 0, 0.4) * much; if (short < 0.005) return; v[BREAST + 1] -= short * 1.5; v[HIPS_TURN + 1] -= short * 0.9; v[BREAST] += short * 0.5 * (i ? 1 : -1) * -1; }
+  for (let n = 0; n < 2; n++) { bendBack(b, v); shoulder(b, i, 0.05, 0.1, S); const short = clamp(Math.hypot(x - S[0], y - S[1], z - S[2]) - 0.57, 0, 0.45) * much; if (short < 0.005) return; v[BREAST + 1] -= short * 1.5; v[HIPS_TURN + 1] -= short * 0.9; v[BREAST] += short * 0.5 * (i ? 1 : -1) * -1; }
 }
-/** A fingertip goes to a place: the wrist stays a hand's length short of it, on the line from the shoulder. `flat`: how far the hand comes from above. `far`: where the arm is stretched. */
-function touch(v: Pose, b: Bones, i: number, x: number, y: number, z: number, much: number, flat: number, most = 0.525): void {
-  bendBack(b, v); shoulder(b, i, 0.05, 0.1, S); let dx = x - S[0], dy = y - S[1], dz = z - S[2]; const far = Math.hypot(dx, dy, dz) || 1, hand = 0.172; dx /= far; dy /= far; dz /= far; let hx = dx, hy = dy - flat, hz = dz; const l = Math.hypot(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l;
-  let wx = x - hx * hand, wy = y - hy * hand, wz = z - hz * hand; const ox = wx - S[0], oy = wy - S[1], oz = wz - S[2], q = Math.hypot(ox, oy, oz) || 1; if (q > most) { wx = S[0] + ox / q * most; wy = S[1] + oy / q * most; wz = S[2] + oz / q * most; }
-  const o = ARMS + i * LIMB, side = i ? -1 : 1; for (let k = 0; k < LIMB; k++) rests[k] = v[o + k]; arm(v, i, wx, wy, wz, 0.22, 0.05 + 0.7 * flat, 0.75, 0.7, 0.2); bendBack(b, v); bendLimbs(b, v); aim(v, b, i, -side * mix(0.45, 0.9, clamp(flat * 2, 0, 1)), 0.9 - flat, -0.2); for (let k = 0; k < LIMB; k++) { const w = v[o + k]; v[o + k] = rests[k]; rests[k] = w; } blend(v, i, much);
+const tip = [0, 0, 0];
+/** Where the first finger of a hand ends that is closed by `g` (as limbs.ts bends it), once the arm is bent. */
+function tipOf(b: Bones, i: number, g: number): void {
+  const m = b.m, h = (HAND + i * EACH) * 12, r = (HAND + i * EACH) * 3, side = i ? -1 : 1, ax = ALONG[0] * side, ay = ALONG[1], qx = ALONG[1] * side, qy = -ALONG[0], one = 0.16 + 1.35 * g, two = one + 0.22 + 1.55 * g, on = PALM + FINGER * Math.cos(one) + 0.040 * Math.cos(two), in_ = FINGER * Math.sin(one) + 0.040 * Math.sin(two), x = REST[r] + ax * on + qx * in_, y = REST[r + 1] + ay * on + qy * in_, z = REST[r + 2] - 0.0315;
+  for (let k = 0; k < 3; k++) tip[k] = m[h + k] * x + m[h + 3 + k] * y + m[h + 6 + k] * z + m[h + 9 + k];
+}
+/** A fingertip goes to a place: the wrist stays a hand's length short of it, on the line from the shoulder. `flat`: how far the hand comes from above; `grip`, `points`: how it is closed, and its first finger held out; `most`: how far the arm is stretched. */
+function touch(d: Doing, v: Pose, b: Bones, i: number, x: number, y: number, z: number, much: number, flat: number, grip: number, points: number, most = 0.525): void {
+  bendBack(b, v); shoulder(b, i, 0.05, 0.1, S); let dx = x - S[0], dy = y - S[1], dz = z - S[2]; const far = Math.hypot(dx, dy, dz) || 1, hand = 0.165; dx /= far; dy /= far; dz /= far; let hx = dx, hy = dy - flat, hz = dz; const l = Math.hypot(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l;
+  let wx = x - hx * hand, wy = y - hy * hand, wz = z - hz * hand; const o = ARMS + i * LIMB, side = i ? -1 : 1, g = grip * (1 - points) - 0.16 * points; for (let k = 0; k < LIMB; k++) rests[k] = v[o + k];
+  // (A bent finger is shorter than a straight one, and a wrist bends: so it is asked where the tip has come to, and the wrist makes up for it.)
+  for (let n = 0; n < 3; n++) {
+    const ox = wx - S[0], oy = wy - S[1], oz = wz - S[2], q = Math.hypot(ox, oy, oz) || 1; if (q > most) { wx = S[0] + ox / q * most; wy = S[1] + oy / q * most; wz = S[2] + oz / q * most; }
+    arm(v, i, wx, wy, wz, grip, 0.05 + 0.7 * flat, 0.75, 0.7, 0.2); bendBack(b, v); bendLimbs(b, v); aim(v, b, i, -side * mix(0.45, 0.9, clamp(flat * 2, 0, 1)), 0.9 - flat, -0.2); if (n === 2 || most > 0.6) break; bendLimbs(b, v); tipOf(b, i, g); wx += x - tip[0]; wy += y - tip[1]; wz += z - tip[2];
+  }
+  for (let k = 0; k < LIMB; k++) { const w = v[o + k]; v[o + k] = rests[k]; rests[k] = w; } blend(v, i, much); d.points[i] = Math.max(d.points[i], points * much);
 }
 /** Somebody gets up: their feet are where they were. */
 function land(d: Doing, _kind: number, x: number, z: number, yaw: number, ground: Ground): void {

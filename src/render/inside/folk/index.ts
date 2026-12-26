@@ -6,10 +6,10 @@ import { BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DynamicDr
 import type { P3 } from "../../../inside/form";
 import type { Folk, FolkOptions, Somebody } from "../../../inside/folk";
 import { TURN_GLSL } from "../../sure.glsl";
-import { BELLY, CHEST, EACH, FINGERS, FOOT, FORE, HAND, HEAD, KNEE, NECK, PELVIS, SHIN, THIGH, UPPER } from "../../pilot/form";
+import { BELLY, CHEST, EACH, FINGERS, FOOT, FORE, HAND, HEAD, KNEE, NECK, PELVIS, SHIN, THIGH, TOES, UPPER } from "../../pilot/form";
 import { act, LIES, newDoing, SEAT, type Doing } from "./does";
 import { folkFragment, folkVertex, shadeFragment, shadeVertex } from "./folk.glsl";
-import { AT_DYES, AT_JOINTS, AT_LIGHT, AT_LIMBS, AT_WIDE, JOINTS, LIMBS, SKIRT, SKIRT_COLS, WIDTH } from "./form";
+import { AT_DYES, AT_JOINTS, AT_LIGHT, AT_LIMBS, AT_WIDE, JOINTS, LIMBS, SKIRT, SKIRT_COLS, TOOL, WIDTH } from "./form";
 import { middle, newSwing, swing, tellNets, type Stand, type Swing } from "./hang";
 import { bendMore, grip, lap, moreBones, newMore, type More, type Tool } from "./limbs";
 import { FORMS, Table, type Store } from "./sew";
@@ -25,7 +25,7 @@ export const PLAIN = 12;
 export function* tailor(): Generator<void, { store: Store; texture: ReturnType<typeof weave> extends Generator<void, infer R> ? R : never }> {
   const paint = weave(); let sheet; for (;;) { const s = paint.next(); if (s.done) { sheet = s.value; break; } yield; }
   const table = new Table(sheet.folds); for (const name of Object.keys(PIECES)) yield* table.piece(name, PIECES[name]);
-  yield; return { store: table.store(), texture: sheet };
+  yield; return { store: yield* table.store(), texture: sheet };
 }
 
 /** Everything about one figure but how it is drawn. */
@@ -42,7 +42,7 @@ export function move(o: One, s: Somebody, floor: (x: number, z: number, y: numbe
 const under = { k: 1, y: 0, floor: (_x: number, _z: number, y: number): number => y }, ground = (x: number, z: number): number => { const y = under.floor(x * under.k, z * under.k, under.y); return (y > -1e6 ? y : under.y - 0.4) / under.k; };
 
 /** What shades: joints, and how thick it is there with clothes on. */
-const SOLID: readonly (readonly [number, number, number, number])[] = [[UPPER, UPPER + EACH, 0.095, 0.095], [CHEST, NECK, 0.170, 0.105], [BELLY, CHEST, 0.165, 0.175], [UPPER, FORE, 0.085, 0.075], [UPPER + EACH, FORE + EACH, 0.085, 0.075], [FORE, HAND, 0.074, 0.055], [FORE + EACH, HAND + EACH, 0.074, 0.055], [HAND, FINGERS, 0.038, 0.034], [HAND + EACH, FINGERS + EACH, 0.038, 0.034], [THIGH, KNEE, 0.110, 0.095], [THIGH + EACH, KNEE + EACH, 0.110, 0.095], [SHIN, FOOT, 0.080, 0.058], [SHIN + EACH, FOOT + EACH, 0.080, 0.058]];
+const SOLID: readonly (readonly [number, number, number, number])[] = [[UPPER, UPPER + EACH, 0.095, 0.095], [CHEST, NECK, 0.170, 0.105], [BELLY, CHEST, 0.165, 0.175], [UPPER, FORE, 0.085, 0.075], [UPPER + EACH, FORE + EACH, 0.085, 0.075], [FORE, HAND, 0.074, 0.055], [FORE + EACH, HAND + EACH, 0.074, 0.055], [HAND, FINGERS, 0.038, 0.034], [HAND + EACH, FINGERS + EACH, 0.038, 0.034], [THIGH, KNEE, 0.110, 0.095], [THIGH + EACH, KNEE + EACH, 0.110, 0.095], [SHIN, FOOT, 0.080, 0.058], [SHIN + EACH, FOOT + EACH, 0.080, 0.058], [FOOT, TOES, 0.046, 0.040], [FOOT + EACH, TOES + EACH, 0.046, 0.040]];
 const m0 = [0, 0, 0], m1 = [0, 0, 0], low = new Float32Array(12), high = new Float32Array(12);
 /** Writes a figure's row of numbers. */
 export function tell(o: One, s: Somebody, out: Float32Array, row: number, light: (x: number, y: number, z: number, out: Float32Array) => void): void {
@@ -57,7 +57,7 @@ export function tell(o: One, s: Somebody, out: Float32Array, row: number, light:
   for (const [a, b, r0, r1] of SOLID) { end(spots[a * 3], spots[a * 3 + 1], spots[a * 3 + 2], r0); end(spots[b * 3], spots[b * 3 + 1], spots[b * 3 + 2], r1); }
   middle(o.swing, 1, m0); middle(o.swing, 4, m1); raw(m0, 0, 0.165); raw(m1, 0, 0.195); middle(o.swing, 6, m0); raw(m1, 0, 0.195); raw(m0, 0.10, 0.205);
   // The last one is a jar, if there is one.
-  if (d.tool === "jar" && d.much > 0.5) { const n = 44 * 3, u = 44 * 12; for (const [y, r] of [[0.08, 0.10], [0.24, 0.11]]) end(spots[n] + m[u + 3] * y, spots[n + 1] + m[u + 4] * y, spots[n + 2] + m[u + 5] * y, r); } else { end(0, -60, 0, 0.01); end(0, -61, 0, 0.01); }
+  if (d.tool === "jar" && d.much > 0.5) { const n = TOOL * 3, u = TOOL * 12; for (const [y, r] of [[0.08, 0.10], [0.24, 0.11]]) end(spots[n] + m[u + 3] * y, spots[n + 1] + m[u + 4] * y, spots[n + 2] + m[u + 5] * y, r); } else { end(0, -60, 0, 0.01); end(0, -61, 0, 0.01); }
   tellNets(o.swing, w, k, out, row * WIDTH); void s; void LIMBS;
 }
 
@@ -65,7 +65,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
   const group = new Group(), most = o.most, data = new Float32Array(WIDTH * most * 4), told = new DataTexture(data, WIDTH, most, RGBAFormat, FloatType), ones: (One | null)[] = Array.from({ length: most }, () => null), numbers = { triangles: 0, calls: 0, work: 0 };
   told.minFilter = told.magFilter = NearestFilter; told.generateMipmaps = false; told.needsUpdate = true;
   const own: Record<string, IUniform> = { ...(o.uniforms as Record<string, IUniform>), uTold: { value: told }, uWeave: { value: null } }, sunlit = TURN_GLSL + o.sunlit;
-  const dressed = new ShaderMaterial({ name: "folk", glslVersion: GLSL3, uniforms: own, vertexShader: folkVertex(sunlit), fragmentShader: folkFragment(sunlit), side: 2 }), laid = new ShaderMaterial({ name: "folk's shade", glslVersion: GLSL3, uniforms: own, vertexShader: shadeVertex, fragmentShader: shadeFragment(sunlit), side: 2, depthWrite: false, transparent: true, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: OneMinusSrcAlphaFactor });
+  const dressed = new ShaderMaterial({ name: "folk", glslVersion: GLSL3, uniforms: own, vertexShader: folkVertex(sunlit), fragmentShader: folkFragment(sunlit), side: 2 }), laid = new ShaderMaterial({ name: "folk shade", glslVersion: GLSL3, uniforms: own, vertexShader: shadeVertex, fragmentShader: shadeFragment(sunlit), side: 2, depthWrite: false, transparent: true, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: OneMinusSrcAlphaFactor });
   const SLOT = POINTS + HELD, all = SLOT * most, big = new BufferGeometry(), at = new BufferAttribute(new Float32Array(all * 3), 3), on = new BufferAttribute(new Float32Array(all * 2), 2), fold = new BufferAttribute(new Float32Array(all * 2), 2), normal = new BufferAttribute(new Int8Array(all * 4), 4, true), how = new BufferAttribute(new Uint8Array(all * 4), 4), more = new BufferAttribute(new Uint8Array(all * 4), 4), look = new BufferAttribute(new Uint8Array(all * 4), 4, true), parts = [at, on, fold, normal, how, more, look];
   (["position", "aOn", "aFold", "aNormal", "aHow", "aMore", "aLook"] as const).forEach((name, k) => { parts[k].usage = DynamicDrawUsage; big.setAttribute(name, parts[k]); });
   let index = new BufferAttribute(new Uint32Array(3 * 6500 * most), 1); index.usage = DynamicDrawUsage; big.setIndex(index); big.setDrawRange(0, 0);
@@ -105,7 +105,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
   return {
     group, numbers,
     step(ms) {
-      if (store) return true; const until = performance.now() + ms; do { const s = making.next(); if (s.done) { own.uWeave.value = s.value.texture.texture; store = s.value.store; const most_ = most * 3 * 6500; if (index.count < most_) index = new BufferAttribute(new Uint32Array(most_), 1); return true; } } while (performance.now() < until); return false;
+      if (store) return true; const until = performance.now() + ms; let now = performance.now(), took = 0; do { const from = now, s = making.next(); if (s.done) { own.uWeave.value = s.value.texture.texture; store = s.value.store; const most_ = most * 3 * 6500; if (index.count < most_) index = new BufferAttribute(new Uint32Array(most_), 1); return true; } now = performance.now(); took = Math.max(took * 0.7, now - from); /* (Not begun any more if it would not be done in time.) */ } while (now + took < until); return false;
     },
     update(who, light, floor, eye, _t, dt) {
       if (!store) return; const began = performance.now();

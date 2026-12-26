@@ -40,7 +40,7 @@ const JOINS = 0.12, join = (a: number, b: number): number => { const h = Math.ma
 /**
  * One fold: from here to there (m), bent to one side by so much, so wide at both ends, so high, leaning over to one side (-1 to 1), and how far from its ends it has its full height (shares of its length).
  */
-function fold(h: Float32Array, f: Field, x0: number, y0: number, x1: number, y1: number, bend: number, w0: number, w1: number, deep: number, lean = 0, grows = 0.3, ends = 0.3): void {
+function* fold(h: Float32Array, f: Field, x0: number, y0: number, x1: number, y1: number, bend: number, w0: number, w1: number, deep: number, lean = 0, grows = 0.3, ends = 0.3): Generator<void> {
   const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, l = Math.sqrt(l2), px = N / f.wide, py = f.rows / f.high, w = Math.max(w0, w1) + Math.abs(bend), nx = -dy / l, ny = dx / l;
   const i0 = Math.floor((Math.min(x0, x1) - w) * px), i1 = Math.ceil((Math.max(x0, x1) + w) * px), j0 = Math.floor((Math.min(y0, y1) - w) * py), j1 = Math.ceil((Math.max(y0, y1) + w) * py), M = N - 1;
   for (let j = f.round ? j0 : Math.max(0, j0); j <= (f.round ? j1 : Math.min(f.rows - 1, j1)); j++) {
@@ -52,6 +52,7 @@ function fold(h: Float32Array, f: Field, x0: number, y0: number, x1: number, y1:
       q += lean * (1 - q * q) * 0.45; const c = 1 - q * q, up = t < grows ? t / grows : 1, down = 1 - t < ends ? (1 - t) / ends : 1, k = row + (i & M);
       h[k] = join(h[k], deep * c * c * (up * up * (3 - 2 * up)) * (down * down * (3 - 2 * down)));
     }
+    if ((j & 63) === 63) yield;
   }
 }
 
@@ -60,63 +61,60 @@ function* skirts(h: Float32Array): Generator<void> {
   const f = FIELDS.skirt, [W, H] = SKIRT_OF, roll = dice(4101), n = 17;
   for (let k = 0; k < n; k++) {
     const x = (k + 0.5 + 0.62 * (roll() - 0.5)) * W / n, late = k % 3 === 1 ? 0.10 + 0.34 * roll() : -0.12, w = W / n * mix(0.46, 0.82, roll());
-    fold(h, f, x + 0.05 * (roll() - 0.5), late, x + 0.09 * (roll() - 0.5), H * 1.3, 0.05 * (roll() - 0.5), 0.026, w, mix(0.58, 1, roll()), 1.3 * (roll() - 0.5), 0.34, 0.01); if (k % 3 === 2) yield;
+    yield* fold(h, f, x + 0.05 * (roll() - 0.5), late, x + 0.09 * (roll() - 0.5), H * 1.3, 0.05 * (roll() - 0.5), 0.026, w, mix(0.58, 1, roll()), 1.3 * (roll() - 0.5), 0.34, 0.01); yield;
   }
-  for (let k = 0; k < 38; k++) { const x = (k + 0.7 * roll()) * W / 38, l = mix(0.10, 0.36, roll() ** 1.6); fold(h, f, x, -0.03, x + 0.04 * (roll() - 0.5), l, 0.012 * (roll() - 0.5), 0.016, 0.022, mix(0.35, 0.62, roll()), roll() - 0.5, 0.05, 0.6); }
+  for (let k = 0; k < 38; k++) { const x = (k + 0.7 * roll()) * W / 38, l = mix(0.10, 0.36, roll() ** 1.6); yield* fold(h, f, x, -0.03, x + 0.04 * (roll() - 0.5), l, 0.012 * (roll() - 0.5), 0.016, 0.022, mix(0.35, 0.62, roll()), roll() - 0.5, 0.05, 0.6); }
   yield;
   // A few that were pulled aside, and small ones where the hem has been trodden on.
-  for (let k = 0; k < 9; k++) { const x = roll() * W, y = mix(0.15, 0.6, roll()); fold(h, f, x, y, x + 0.22 * (roll() - 0.5), y + mix(0.18, 0.4, roll()), 0.03 * (roll() - 0.5), 0.018, 0.026, 0.42, roll() - 0.5, 0.4, 0.4); }
+  for (let k = 0; k < 9; k++) { const x = roll() * W, y = mix(0.15, 0.6, roll()); yield* fold(h, f, x, y, x + 0.22 * (roll() - 0.5), y + mix(0.18, 0.4, roll()), 0.03 * (roll() - 0.5), 0.018, 0.026, 0.42, roll() - 0.5, 0.4, 0.4); if (k % 3 === 2) yield; }
 }
 function* cloaks(h: Float32Array): Generator<void> {
   // It hangs from two shoulders (at a quarter and at three): folds fan out from there, and between them it sags.
   const f = FIELDS.cloak, [W, H] = CLOAK_OF, roll = dice(4207);
   for (const side of [0.21, 0.79]) for (let k = 0; k < 7; k++) {
-    const a = (k - 3) / 3, x = side * W + 0.025 * a; fold(h, f, x, 0.02 + 0.05 * Math.abs(a) + 0.04 * roll(), side * W + a * 0.27 + 0.04 * (roll() - 0.5), H * 1.25, 0.05 * a * roll(), 0.018, mix(0.050, 0.080, roll()), mix(0.55, 1, roll()), 0.9 * Math.sign(a || 1) * roll(), 0.35, 0.01); if (k % 3 === 2) yield;
+    const a = (k - 3) / 3, x = side * W + 0.025 * a; yield* fold(h, f, x, 0.02 + 0.05 * Math.abs(a) + 0.04 * roll(), side * W + a * 0.27 + 0.04 * (roll() - 0.5), H * 1.25, 0.05 * a * roll(), 0.018, mix(0.050, 0.080, roll()), mix(0.55, 1, roll()), 0.9 * Math.sign(a || 1) * roll(), 0.35, 0.01); yield;
   }
-  for (let k = 0; k < 5; k++) { const x = W * mix(0.36, 0.64, (k + 0.5) / 5) + 0.02 * (roll() - 0.5); fold(h, f, x, 0.10 + 0.22 * roll(), x + 0.06 * (roll() - 0.5), H * 1.25, 0.03 * (roll() - 0.5), 0.022, mix(0.045, 0.07, roll()), mix(0.45, 0.85, roll()), roll() - 0.5, 0.4, 0.01); }
-  yield;
-  for (let k = 0; k < 4; k++) { const y = 0.12 + k * 0.085 + 0.03 * roll(); fold(h, f, W * 0.30, y, W * 0.70, y + 0.02 * (roll() - 0.5), 0.05 + 0.02 * k, 0.012, 0.012, 0.34, 0.6, 0.45, 0.45); }
+  for (let k = 0; k < 5; k++) { const x = W * mix(0.36, 0.64, (k + 0.5) / 5) + 0.02 * (roll() - 0.5); yield* fold(h, f, x, 0.10 + 0.22 * roll(), x + 0.06 * (roll() - 0.5), H * 1.25, 0.03 * (roll() - 0.5), 0.022, mix(0.045, 0.07, roll()), mix(0.45, 0.85, roll()), roll() - 0.5, 0.4, 0.01); yield; }
+  for (let k = 0; k < 4; k++) { const y = 0.12 + k * 0.085 + 0.03 * roll(); yield* fold(h, f, W * 0.30, y, W * 0.70, y + 0.02 * (roll() - 0.5), 0.05 + 0.02 * k, 0.012, 0.012, 0.34, 0.6, 0.45, 0.45); yield; }
 }
 function* trunks(h: Float32Array): Generator<void> {
   // Round about: 0 in front, a quarter at the right side, a half behind. The sash below gathers it; it hangs from the shoulders and pulls at the armpits.
   const f = FIELDS.trunk, [W, H] = TRUNK_OF, roll = dice(4303);
-  for (let k = 0; k < 34; k++) { const x = (k + 0.7 * roll()) * W / 34, l = mix(0.08, 0.34, roll() ** 1.7); fold(h, f, x, H + 0.03, x + 0.05 * (roll() - 0.5), H - l, 0.012 * (roll() - 0.5), 0.015, mix(0.014, 0.026, roll()), mix(0.45, 0.95, roll()), roll() - 0.5, 0.04, 0.55); }
+  for (let k = 0; k < 34; k++) { const x = (k + 0.7 * roll()) * W / 34, l = mix(0.08, 0.34, roll() ** 1.7); yield* fold(h, f, x, H + 0.03, x + 0.05 * (roll() - 0.5), H - l, 0.012 * (roll() - 0.5), 0.015, mix(0.014, 0.026, roll()), mix(0.45, 0.95, roll()), roll() - 0.5, 0.04, 0.55); }
   yield;
   for (const back of [0, 1]) for (const s of [1, -1]) {
     const mid = back * 0.5, x = (u: number): number => (mid + (back ? -s : s) * u) * W;
-    for (let k = 0; k < 5; k++) { const to = 0.015 + 0.038 * k + 0.012 * roll(); fold(h, f, x(0.115 + 0.018 * k), 0.09 + 0.012 * k, x(to + 0.02), H * mix(0.80, 1.05, roll()), (back ? -s : s) * 0.028 * (roll() - 0.2), 0.014, mix(0.026, 0.040, roll()), mix(0.5, 0.95, roll()), s * 0.7 * roll(), 0.3, 0.35); }
+    for (let k = 0; k < 5; k++) { const to = 0.015 + 0.038 * k + 0.012 * roll(); yield* fold(h, f, x(0.115 + 0.018 * k), 0.09 + 0.012 * k, x(to + 0.02), H * mix(0.80, 1.05, roll()), (back ? -s : s) * 0.028 * (roll() - 0.2), 0.014, mix(0.026, 0.040, roll()), mix(0.5, 0.95, roll()), s * 0.7 * roll(), 0.3, 0.35); }
     // From the armpit, forward and down.
-    for (let k = 0; k < 4; k++) fold(h, f, x(0.215 - 0.004 * k), 0.17 + 0.028 * k, x(0.10 + 0.022 * k), 0.22 + 0.075 * k + 0.03 * roll(), -s * 0.02, 0.013, 0.020, mix(0.45, 0.8, roll()), s * 0.5, 0.25, 0.5);
+    for (let k = 0; k < 4; k++) yield* fold(h, f, x(0.215 - 0.004 * k), 0.17 + 0.028 * k, x(0.10 + 0.022 * k), 0.22 + 0.075 * k + 0.03 * roll(), -s * 0.02, 0.013, 0.020, mix(0.45, 0.8, roll()), s * 0.5, 0.25, 0.5);
     yield;
   }
   // Down the breast it falls straight, from the edge of what is round the neck.
-  for (let k = 0; k < 9; k++) { const x0 = mix(-0.15, 0.15, (k + 0.5) / 9) + 0.02 * (roll() - 0.5), back = k % 3 === 2 ? W / 2 : 0; fold(h, f, back + x0, 0.10 + 0.05 * roll(), back + x0 * 0.72 + 0.03 * (roll() - 0.5), H * mix(0.75, 1.05, roll()), 0.02 * (roll() - 0.5), 0.012, mix(0.018, 0.032, roll()), mix(0.35, 0.8, roll()), roll() - 0.5, 0.35, 0.3); }
+  for (let k = 0; k < 9; k++) { const x0 = mix(-0.15, 0.15, (k + 0.5) / 9) + 0.02 * (roll() - 0.5), back = k % 3 === 2 ? W / 2 : 0; yield* fold(h, f, back + x0, 0.10 + 0.05 * roll(), back + x0 * 0.72 + 0.03 * (roll() - 0.5), H * mix(0.75, 1.05, roll()), 0.02 * (roll() - 0.5), 0.012, mix(0.018, 0.032, roll()), mix(0.35, 0.8, roll()), roll() - 0.5, 0.35, 0.3); }
 }
 function* sleeves(h: Float32Array): Generator<void> {
   // Round about: 0 to the front, where an elbow has its crook; a quarter outside. Down: from the shoulder to the open end.
   const f = FIELDS.sleeve, [W, H] = SLEEVE_OF, roll = dice(4409), crook = 0.288;
-  for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1; fold(h, f, (0.25 + s * 0.035 * k * 0.5) * W, 0.01 + 0.015 * k, (0.25 + s * (0.10 + 0.05 * k)) * W, crook + 0.02 * (k - 2), s * 0.025 * roll(), 0.012, 0.022, mix(0.45, 0.85, roll()), s * 0.6, 0.3, 0.4); }
-  yield;
-  for (let k = 0; k < 9; k++) { const s = k % 2 ? 1 : -1, y = crook + (k - 4) * 0.021; fold(h, f, -s * 0.02 * W, y, s * W * mix(0.26, 0.40, roll()), y + (k - 4) * 0.016 + 0.02 * (roll() - 0.5), 0.012 * (roll() - 0.5), 0.013, 0.012, mix(0.55, 1, roll()), 0.5 * Math.sign(k - 4), 0.12, 0.6); }
-  yield;
-  for (let k = 0; k < 9; k++) { const x = (k + 0.6 * roll()) * W / 9; fold(h, f, x, crook + 0.05 + 0.09 * roll(), x + 0.05 * (roll() - 0.5), H * 1.3, 0.02 * (roll() - 0.5), 0.012, mix(0.024, 0.036, roll()), mix(0.5, 0.95, roll()), roll() - 0.5, 0.4, 0.01); }
+  for (let k = 0; k < 6; k++) { const s = k % 2 ? 1 : -1; yield* fold(h, f, (0.25 + s * 0.035 * k * 0.5) * W, 0.01 + 0.015 * k, (0.25 + s * (0.10 + 0.05 * k)) * W, crook + 0.02 * (k - 2), s * 0.025 * roll(), 0.012, 0.022, mix(0.45, 0.85, roll()), s * 0.6, 0.3, 0.4); if (k & 1) yield; }
+  for (let k = 0; k < 9; k++) { const s = k % 2 ? 1 : -1, y = crook + (k - 4) * 0.021; yield* fold(h, f, -s * 0.02 * W, y, s * W * mix(0.26, 0.40, roll()), y + (k - 4) * 0.016 + 0.02 * (roll() - 0.5), 0.012 * (roll() - 0.5), 0.013, 0.012, mix(0.55, 1, roll()), 0.5 * Math.sign(k - 4), 0.12, 0.6); if (k % 3 === 2) yield; }
+  for (let k = 0; k < 9; k++) { const x = (k + 0.6 * roll()) * W / 9; yield* fold(h, f, x, crook + 0.05 + 0.09 * roll(), x + 0.05 * (roll() - 0.5), H * 1.3, 0.02 * (roll() - 0.5), 0.012, mix(0.024, 0.036, roll()), mix(0.5, 0.95, roll()), roll() - 0.5, 0.4, 0.01); if (k % 3 === 2) yield; }
 }
 function* wounds(h: Float32Array): Generator<void> {
   // Long creases, nearly all one way: thin cloth that was twisted a little before it was wound.
   const f = FIELDS.wound, [W, H] = WOUND_OF, roll = dice(4513);
-  for (let k = 0; k < 44; k++) { const x = roll() * W, y = (k + 0.8 * roll()) * H / 44, l = mix(0.22, 0.85, roll()); fold(h, f, x, y, x + l, y + mix(-0.035, 0.05, roll()), 0.012 * (roll() - 0.5), mix(0.005, 0.009, roll()), mix(0.005, 0.012, roll()), mix(0.4, 1, roll() ** 0.7), 1.2 * (roll() - 0.5), 0.35, 0.35); if (k % 6 === 5) yield; }
+  for (let k = 0; k < 44; k++) { const x = roll() * W, y = (k + 0.8 * roll()) * H / 44, l = mix(0.22, 0.85, roll()); yield* fold(h, f, x, y, x + l, y + mix(-0.035, 0.05, roll()), 0.012 * (roll() - 0.5), mix(0.005, 0.009, roll()), mix(0.005, 0.012, roll()), mix(0.4, 1, roll() ** 0.7), 1.2 * (roll() - 0.5), 0.35, 0.35); if (k % 3 === 2) yield; }
 }
 
 /** In small steps: the picture, and the heights of the folds for whoever cuts clothes. */
 export function* weave(): Generator<void, { texture: DataArrayTexture; folds: Folds }> {
-  const data = new Uint8Array(N * N * 4 * SQUARES), high = Array.from({ length: SQUARES }, () => new Float32Array(N * N)); yield;
+  const data = new Uint8Array(N * N * 4 * SQUARES); yield; const high = Array.from({ length: SQUARES }, () => new Float32Array(N * N)); yield;
   for (const lay of [skirts(high[FALLS]), cloaks(high[FALLS]), trunks(high[BODICE]), sleeves(high[BODICE]), wounds(high[WOUND])]) yield* lay;
   const soft = yield* noiseLayers(3, 24, 0.55, 81), fine = yield* noiseLayers(16, 128, 0.7, 82), grit = yield* noiseLayers(64, 128, 0.9, 83), a = new Float32Array(N), b = new Float32Array(N), c = new Float32Array(N), d = new Float32Array(N), tone = new Float32Array(N * N), read = TILE / N;
   // Nothing falls quite evenly.
   for (let layer = 0; layer <= WOUND; layer++) for (let y = 0; y < N; y++) {
     stretch(soft, a, y * read * (layer === WOUND ? 3 : 1), 31 * layer, read * 2); stretch(fine, b, y * read, 77 * layer, read); const h = high[layer], r = y * N;
     for (let x = 0; x < N; x++) h[r + x] = clamp(h[r + x] * (0.80 + 0.32 * a[x]) + 0.10 * (a[x] - 0.4) + 0.035 * (b[x] - 0.5) + 0.04, 0, 1);
-    if (y % 24 === 23) yield;
+    if (y % 8 === 7) yield;
   }
   // Threads over and under one another: some thicker, some of another tone. So one sees that it was woven by hand.
   const PER = 128, across = new Float32Array(PER).map(dice(61)), along = new Float32Array(PER).map(dice(62)), cloth = high[CLOTH], hide = high[HIDE];
@@ -128,14 +126,14 @@ export function* weave(): Generator<void, { texture: DataArrayTexture; folds: Fo
       cloth[k] = clamp(0.62 * Math.max(p, q) + 0.22 * a[x] + 0.12 * d[x], 0, 1);
       tone[k] = clamp(0.5 + 0.26 * ((top ? across[i] : along[j]) - 0.5) + 0.12 * (c[x] - 0.5) + 0.30 * (a[x] - 0.5) + 0.16 * (d[x] - 0.5) - 0.18 * (1 - Math.max(p, q)), 0, 1);
     }
-    if (y % 12 === 11) yield;
+    if (y % 4 === 3) yield;
   }
   yield* write(data, CLOTH, cloth, tone, 1.5);
   const crack = (v: number): number => (1 - Math.abs(2 * v - 1)) ** 10;
   for (let y = 0; y < N; y++) {
     stretch(soft, a, y * read, 88, read); stretch(fine, b, y * read, 12, read); stretch(grit, c, y * read, 5, read * 2); stretch(soft, d, y * read * 3, 200, read * 3);
     for (let x = 0; x < N; x++) { const k = y * N + x, line = Math.max(crack(a[x]), 0.7 * crack(d[x])), pore = Math.max(0, 0.55 - c[x]) * 2; hide[k] = clamp(0.5 + 0.35 * (a[x] - 0.5) - 0.12 * line - 0.09 * pore + 0.10 * (b[x] - 0.5), 0, 1); tone[k] = clamp(0.5 + 0.22 * (a[x] - 0.5) + 0.30 * (b[x] - 0.5) - 0.14 * line + 0.5 * Math.max(0, b[x] - 0.66), 0, 1); }
-    if (y % 16 === 15) yield;
+    if (y % 6 === 5) yield;
   }
   yield* write(data, HIDE, hide, tone, 3.2);
   for (let layer = 0; layer <= WOUND; layer++) yield* write(data, layer, high[layer], null, 0);
@@ -158,7 +156,7 @@ function* write(data: Uint8Array, layer: number, high: Float32Array, tone: Float
       }
       data[i + 2] = 255 * h;
     }
-    if (y % 24 === 23) yield;
+    if (y % 8 === 7) yield;
   }
 }
 export { bell, ease };

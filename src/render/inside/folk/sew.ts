@@ -64,7 +64,7 @@ export class Table {
         if (jj < 0 || jj > nv) continue; const j0 = Math.max(0, jj - 1), j1 = Math.min(nv, jj + 1), ax = get(i1, jj, 0) - get(i0, jj, 0), ay = get(i1, jj, 1) - get(i0, jj, 1), az = get(i1, jj, 2) - get(i0, jj, 2), bx = get(i, j1, 0) - get(i, j0, 0), by = get(i, j1, 1) - get(i, j0, 1), bz = get(i, j1, 2) - get(i, j0, 2);
         x += ay * bz - az * by; y += az * bx - ax * bz; z += ax * by - ay * bx;
       }
-      const l = (flip ? -1 : 1) / (Math.sqrt(x * x + y * y + z * z) || 1), k = (j * row + i) * 3; turn[k] = x * l; turn[k + 1] = y * l; turn[k + 2] = z * l;
+      if (x * x + y * y + z * z < 1e-20) y = 1; const l = (flip ? -1 : 1) / Math.sqrt(x * x + y * y + z * z), k = (j * row + i) * 3; turn[k] = x * l; turn[k + 1] = y * l; turn[k + 2] = z * l;
     }
     const layer = folds ? LAYER[folds] : 0;
     for (let k = 0; k < n; k++) {
@@ -87,8 +87,10 @@ export class Table {
     if (Math.abs(y * w - z * v) + Math.abs(z * u - x * w) + Math.abs(x * v - y * u) < 1e-9) return;
     if (turned) index.push(a, c, b); else index.push(a, b, c);
   }
-  store(): Store {
-    return { at: new Float32Array(this.at), on: new Float32Array(this.on), fold: new Float32Array(this.fold), normal: new Int8Array(this.normal), how: new Uint8Array(this.how), more: new Uint8Array(this.more), look: new Uint8Array(this.look), index: new Uint32Array(this.index), pieces: this.pieces };
+  /** All of it as the graphics card wants it, a list at a time. */
+  *store(): Generator<void, Store> {
+    const { pieces } = this, at = new Float32Array(this.at); yield; const on = new Float32Array(this.on), fold = new Float32Array(this.fold); yield; const normal = new Int8Array(this.normal); yield; const how = new Uint8Array(this.how); yield; const more = new Uint8Array(this.more); yield; const look = new Uint8Array(this.look); yield;
+    const index = new Uint32Array(this.index); yield; return { at, on, fold, normal, how, more, look, index, pieces };
   }
 }
 export { WAIST };
