@@ -126,6 +126,7 @@ export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<un
 /** A number that changes with any surface: what has been worked out for one form is of no use for another. */
 export function sumOf(surfaces: readonly Surface[]): number {
   let h = surfaces.length;
+  for (const s of surfaces) h = (Math.imul(h, 31) + s.nu * 64 + s.nv) | 0;
   for (const s of surfaces) for (const [u, v] of [[0.13, 0.21], [0.5, 0.5], [0.83, 0.71]]) for (const c of s.at(u, v)) h = (Math.imul(h, 31) + Math.round(c * 200)) | 0;
   return h;
 }

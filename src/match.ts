@@ -43,7 +43,7 @@ export function createMatch(o: MatchOptions): Match {
         house.into(o.at, eyes[0], eyes[2], q); play.put(base, 0, [q.x, eyes[1], q.z]); play.step(dt, asks); void before;
         for (const h of play.heard) { const at = back(board.hollowAt(h.place < 7 ? 0 : 1, h.place % 7)); if (h.what === "drop") o.hears(h.wood ? "wood" : "stone", ...at, Math.min(1, 0.25 + h.hard * 0.5)); else if (h.what === "lift" || h.what === "catch") o.hears(h.what, ...at, Math.min(1, 0.3 + h.many * 0.08)); else if (h.what === "push") { o.hears("wood", ...at, 0.5); o.learned(); } }
       }
-      part.probe(base[0], base[1] + 0.15, base[2], probe); board.light(probe); board.show(play, dt, t);
+      part.probe(base[0], base[1] + 0.15, base[2], probe, true); board.light(probe); board.show(play, dt, t);
     },
     seen(aspect, calm) { const s = play!.seen(aspect, calm); return { eye: back(s.eye), look: back(s.look), fov: s.fov }; },
     get other() { if (!on || !play) return null; const { at, does, looks, nods } = play.other; return { at: at && back(at), does, looks: looks && back(looks), nods }; },

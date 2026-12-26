@@ -9,7 +9,7 @@ import { carve, CLOTH_X, CLOTH_Z, DISH_DEEP, paintBoard, paintGrain } from "./ca
 /** What the board shows: a `Play`, or anything else that has this. */
 export interface Shown { readonly pebbles: Pick<Pebbles, "pose" | "place">; readonly raised: Float64Array; readonly bow: number; readonly slid: number }
 export interface BoardOptions {
-  /** Those of the room: uSunAt, uSunTint_, uSkyTint, uLampTint, uEyeAt. They are only read. */
+  /** Those of the room: uSunAt, uSunTint_, uEyeAt, in the space the board is put in (`put`). They are only read. */
   uniforms: Record<string, IUniform>;
   /** A GLSL function `float sunlit(vec3 p)` for discs of sunlight that may fall on the board, as in `FolkOptions`; what it asks for has to be in `uniforms`. */
   sunlit?: string;
@@ -60,7 +60,7 @@ function boat(): { at: number[]; normal: number[]; lay: number[]; index: number[
 export function createBoard(o: BoardOptions): BoardModel {
   const group = new Group(), inner = new Group(), numbers = { triangles: 0, calls: 0, longest: 0, made: 0, work: 0 }, things = Array.from({ length: THINGS * 3 }, () => new Vector4(0, 0, 0, 9)), looks = Array.from({ length: THINGS }, () => new Vector4()), piles = Array.from({ length: 16 }, () => new Vector3()), order: number[] = Array.from({ length: STONES }, (_, i) => i), at = new Vector3(), way = new Vector3(); let yaw = 0;
   group.add(inner); group.matrixAutoUpdate = true; piles[15].set(THINGS - 1, THINGS, 1);
-  const own: Record<string, IUniform> = { ...o.uniforms, uDay: { value: new Vector3(0.1, 0.1, 0.1) }, uDayWay: { value: new Vector3(0, 0.5, 0) }, uLamp: { value: new Vector3() }, uLampWay: { value: new Vector3() }, uLook: { value: null }, uTurn: { value: null }, uGrain: { value: null }, uCloth: { value: new Vector2(0.5 / CLOTH_X, 0.5 / CLOTH_Z) }, uThing: { value: things }, uLooks: { value: looks }, uPile: { value: piles } };
+  const own: Record<string, IUniform> = { ...o.uniforms, uStand: { value: new Matrix4() }, uDay: { value: new Vector3(0.1, 0.1, 0.1) }, uDayWay: { value: new Vector3(0, 0.5, 0) }, uLamp: { value: new Vector3() }, uLampWay: { value: new Vector3() }, uLook: { value: null }, uTurn: { value: null }, uGrain: { value: null }, uCloth: { value: new Vector2(0.5 / CLOTH_X, 0.5 / CLOTH_Z) }, uThing: { value: things }, uLooks: { value: looks }, uPile: { value: piles } };
   const probe = new Float32Array(12); let parts: Mesh<BufferGeometry, ShaderMaterial>[] = [], maps: DataTexture[] = [], done = false, gone = false;
   function* work(): Generator<undefined, void> {
     const g = new BufferGeometry(), wood = yield* carve(); yield; const stone = ball(), hull = boat(); yield;
@@ -85,7 +85,7 @@ export function createBoard(o: BoardOptions): BoardModel {
     step(ms) {
       if (done || gone) return done; const t0 = performance.now(), until = t0 + ms; let t = t0; do { const s = making.next(), now = performance.now(); numbers.longest = Math.max(numbers.longest, now - t); numbers.made += now - t; t = now; if (s.done) { done = true; model.light(probe); break; } } while (t < until); return done;
     },
-    put(p, turn) { at.set(p[0], p[1], p[2]); yaw = turn; group.position.copy(at); group.rotation.set(0, -yaw, 0); model.light(probe); },
+    put(p, turn) { at.set(p[0], p[1], p[2]); yaw = turn; group.position.copy(at); group.rotation.set(0, -yaw, 0); group.updateMatrix(); (own.uStand.value as Matrix4).copy(group.matrix); model.light(probe); },
     light(p) {
       if (p !== probe) probe.set(p); const c = Math.cos(yaw), s = Math.sin(yaw), into = (v: Vector3, k: number): void => { v.set(c * p[k] + s * p[k + 2], p[k + 1], -s * p[k] + c * p[k + 2]); };
       (own.uDay.value as Vector3).set(p[0], p[1], p[2]); into(own.uDayWay.value as Vector3, 3); (own.uLamp.value as Vector3).set(p[6], p[7], p[8]); into(own.uLampWay.value as Vector3, 9);

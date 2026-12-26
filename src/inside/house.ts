@@ -43,8 +43,8 @@ export function dunesHouse(kind: number): House {
     },
     seen(k, x, z) {
       const now = part(x, z); if (k === now) return true;
-      if (now === 0) { if (k === 4) return false; into(k, x, z, q); return q.z > 8.6 && Math.abs(q.x) < 3.4; }
-      into(now, x, z, q); if (k === 0) return now !== 4 && q.z < 16.6 && Math.abs(q.x) < 2.6; if (now === 1 && k === 4) return q.z > 19.6 && q.x > 0.4; if (now === 4 && k === 1) return q.z < HIDDEN.z - 1.4; return false;
+      if (now === 0) { if (k === 4) return false; into(k, x, z, q); /* (A cloth hangs in every door, and only gives way before somebody close to it.) */ return q.z > 11.3 && Math.abs(q.x) < 2.0; }
+      into(now, x, z, q); if (k === 0) return now !== 4 && q.z < 15.0 && Math.abs(q.x) < 1.8; if (now === 1 && k === 4) return q.z > 19.6 && q.x > 0.4; if (now === 4 && k === 1) return q.z < HIDDEN.z - 1.4; return false;
     },
   };
 }

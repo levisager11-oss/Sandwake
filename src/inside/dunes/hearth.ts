@@ -1,6 +1,6 @@
 // The hearth of a haven in the dunes: here they bake and cook for everybody. A vault blackened by the smoke of centuries, a fire under a hood, bread on the table, jars, sacks and wood. Whoever looks closely finds waves under the soot
 // of the wall: a frieze that somebody painted long before the first fire. (The door lies at +z, 14 m from the middle of the hall, as for all rooms beside it.)
-import { between, clamp, mix, picture as _p, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { between, clamp, lining, mix, picture as _p, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
 import { BLOCKS, BRASS, BREAD, CARVED, CHAR, CLAY, GLAZED, IRON, keepIn, LINEN, maker, OCHRE, of, PALE_WOOD, PLASTER, SAGE, SLABS, SOOT, UMBER, VAULTED, WOOD, woven } from "../things";
 import { WORN } from "../form";
 
@@ -11,7 +11,7 @@ export function hearthRoom(): Room {
   /** The nearer to the fire and the higher, the blacker. */
   const soot = (p: P3): number => { const d = Math.hypot(p[0] * 0.7, p[2] - z1 + 0.4), up = clamp((p[1] - 0.8) / 2.2, 0, 1); return mix(1, 0.11, clamp(1.42 - d / 3.9, 0, 1) * (0.22 + 0.78 * up)); };
   const last = (): Surface => surfaces[surfaces.length - 1], sooty = (from: number): void => { for (const s of surfaces.slice(from)) s.soiled = soot; };
-  m.level("floor", SLABS, -w, w, z0, z1, 0, true); m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true);
+  m.level("floor", SLABS, -w, w, z0, z1, 0, true); m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true); lining(m);
   // --- The walls, with the frieze between the plaster below and the vault above -----------------------------------------------
   let from = surfaces.length; const [f0, f1] = frieze, FR = _p(0, 1.2), long = z1 - z0;
   m.wall("door wall", PLASTER, [-w, 0, z0], [w, 0, z0], wall, { half: 0.85, high: 1.86, deep: 0.78 });

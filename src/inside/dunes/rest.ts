@@ -1,9 +1,11 @@
 // Where guests sit, drink something hot and play, and where whoever has watched through the night sleeps: carpets, cushions, a low table with the board on it, an alcove with a bed. A shallow vault with one round hole over it all.
-import { mix, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { lining, mix, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
 import { BLOCKS, BRASS, CARVED, CLAY, GLAZED, INDIGO, keepIn, LINEN, MADDER, maker, OCHRE, of, PALE_WOOD, picture, PLASTER, SAGE, SLABS, UMBER, VAULTED, WOOD, woven } from "../things";
-import { WORN } from "../form";
+import { WORN, type Stuff } from "../form";
 
 export const REST = { w: 2.85, z0: 14, z1: 19.5, wall: 2.45, rise: 1.0, /** The low table with the board: its middle, how high it is; and where the two who play sit. */ table: [-0.55, 16.75], high: 0.31 } as const;
+/** The low table: old wood, dark and grey from many hands. One sees it from very near while one plays, so its grain is fine. */
+const TABLE: Stuff = { skin: 2, size: 0.62, tint: [0.150, 0.118, 0.094], shine: 0.16, rough: 0.7 };
 export function restRoom(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), { w, z0, z1, wall, rise, table: [tx, tz], high } = REST, long = z1 - z0, zm = (z0 + z1) / 2;
   m.level("floor", SLABS, -w, w, z0, z1, 0, true); m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true);
@@ -17,7 +19,7 @@ export function restRoom(): Room {
   m.add("cornice", CARVED, 40, 4, (u, v) => { const t = u * 4 % 4, i = Math.min(3, Math.floor(u * 3.99999)), f = u >= 1 ? 1 : t - i, c: readonly (readonly [number, number])[] = [[-w, z0], [w, z0], [w, z1], [-w, z1], [-w, z0]], p = c[i], q = c[i + 1], out = 0.075 * Math.sin(Math.PI * v), nx = i === 1 ? -1 : i === 3 ? 1 : 0, nz = i === 0 ? 1 : i === 2 ? -1 : 0; return [mix(p[0], q[0], f) + nx * out, wall - 0.05 + 0.11 * v, mix(p[1], q[1], f) + nz * out]; }, (_, u, v) => [u * 22, v * 0.2]);
   // --- Carpets, the low table, cushions round it --------------------------------------------------------------------------------
   m.rug("great carpet", picture(1), tx + 0.15, tz + 0.10, 3.5, 2.6, 0.04); m.rug("small carpet", picture(2), 1.75, 18.45, 1.5, 1.7, -0.12, 0.016); m.rug("mat by the door", woven([0.45, 0.35, 0.21], 0.13), 0.55, 14.75, 1.3, 0.85, 0.06, 0.012);
-  m.box("low table", WOOD, tx, high - 0.055, tz, 0.60, 0.055, 0.36, 0, { below: true, worn: 0.02 }); for (const e of [-1, 1]) for (const f of [-1, 1]) m.box(`low leg ${e} ${f}`, WOOD, tx + e * 0.52, 0.012, tz + f * 0.28, 0.05, high - 0.066, 0.05, 0, { top: null, worn: 0.02 });
+  lining(m); m.box("low table", TABLE, tx, high - 0.055, tz, 0.60, 0.055, 0.36, 0, { below: true, worn: 0.02 }); for (const e of [-1, 1]) for (const f of [-1, 1]) m.box(`low leg ${e} ${f}`, TABLE, tx + e * 0.52, 0.012, tz + f * 0.28, 0.05, high - 0.066, 0.05, 0, { top: null, worn: 0.02 });
   for (const [k, x, z, s, turn, dye, st] of [[0, tx, tz + 0.92, 1, 0.05, MADDER, 0], [1, tx, tz - 0.92, 1, -0.06, INDIGO, 0], [2, tx - 1.18, tz + 0.28, 0.92, 1.4, OCHRE, 0.09], [3, tx + 1.25, tz - 0.30, 0.95, 1.7, SAGE, 0], [4, -2.35, 18.95, 0.9, 0.4, [0.36, 0.12, 0.10], 0.07], [5, -1.70, 19.05, 0.86, -0.2, LINEN, 0.10], [6, -2.42, 18.30, 0.82, 1.2, INDIGO, 0], [7, 1.55, 18.75, 0.9, 0.5, [0.44, 0.27, 0.09], 0]] as const) m.soft("cushion " + k, woven(dye as P3, st), x, 0.02, z, 0.31 * s, 0.17 * s, 0.29 * s, turn);
   for (const [k, x, dye] of [[0, -2.3, OCHRE], [1, -1.55, MADDER]] as const) { const at = surfaces.length; m.soft("back cushion " + k, woven(dye as P3, 0.08), 0, 0, 0, 0.32, 0.18, 0.27); const s = surfaces[at], was = s.at; s.at = (u, v) => { const p = was(u, v), c = Math.cos(1.25), q = Math.sin(1.25); return [x + p[0], 0.42 + p[2] * q + p[1] * c * 0.2, z1 - 0.06 - p[1] * 1.0 + p[2] * c * -0.3]; }; }
   // --- Something hot to drink, shelves in the walls, a chest, a cloth on the wall -----------------------------------------------------
@@ -25,7 +27,7 @@ export function restRoom(): Room {
   for (const [k, z, y] of [[0, 15.6, 1.35], [1, 18.1, 1.35]] as const) { m.box("shelf " + k, WOOD, -w + 0.14, y, z, 0.14, 0.035, 0.46, 0, { below: true }); }
   for (const [k, z, y, s, t] of [[0, 15.28, 1.385, 0.20, 0], [1, 15.88, 1.385, 0.24, 1], [2, 17.78, 1.385, 0.22, 1], [3, 18.40, 1.385, 0.18, 0]] as const) m.turned("vessel " + k, t ? GLAZED : CLAY, -w + 0.14, y, z, [[0.28 * s, 0], [0.46 * s, 0.4 * s], [0.38 * s, 0.85 * s], [0.18 * s, 1.1 * s], [0.24 * s, 1.3 * s]], { round: 12, fine: 1 });
   m.box("chest", WOOD, 2.42, 0, 14.75, 0.34, 0.46, 0.50); m.soft("on the chest", woven([0.36, 0.30, 0.20], 0.06), 2.42, 0.46, 14.75, 0.26, 0.08, 0.34, 0.1, 0.35);
-  m.hung("wall cloth", woven([0.40, 0.095, 0.065], 0.34), [-w + 0.05, 2.12, 17.62], [-w + 0.05, 2.12, 16.10], 1.55, 0.05, 2, null); m.log("wall pole", PALE_WOOD, [-w + 0.06, 2.14, 17.72], [-w + 0.06, 2.14, 16.0], 0.018);
+  m.hung("wall cloth", woven([0.40, 0.095, 0.065], 0.34), [-w + 0.125, 2.12, 17.62], [-w + 0.125, 2.12, 16.10], 1.55, 0.05, 2, null); m.log("wall pole", PALE_WOOD, [-w + 0.125, 2.14, 17.72], [-w + 0.125, 2.14, 16.0], 0.018);
   m.box("lute body", WOOD, 2.55, 0.02, 19.22, 0.15, 0.46, 0.05, -0.5, { worn: 0.045 }); m.log("lute neck", PALE_WOOD, [2.54, 0.46, 19.24], [2.66, 1.05, 19.38], 0.022, 0.016, 6); void UMBER; void TAU;
   m.lamp([-w + 0.14, 1.555, 15.58], 0.55, 0, true); m.lamp([-w + 0.14, 1.555, 18.08], 0.55, 0, true); m.lamp([tx + 0.05, 1.95, tz + 0.02], 0.8, 1.35); m.lamp([1.55, 0.20, 16.35], 0.28, 0, true); void PALE_WOOD;
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[1.05, 15.95, 0.26]], boxes: [[tx, tz, 0.60, 0.36], [2.42, 14.75, 0.34, 0.50], [-2.0, 19.05, 0.8, 0.4], [2.6, 19.3, 0.2, 0.2]] });

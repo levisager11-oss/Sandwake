@@ -20,7 +20,7 @@ export interface Shown {
   /** Once a picture, everything in the space of the room: towards the sun, the light outside, the eye. */
   update(sun: Vector3, light: Light, eye: Vector3, t: number, night: number): void;
   /** Fills in the light of a place in the room (probe.glsl.ts), with the colours of the hour in it. */
-  probe(x: number, y: number, z: number, out: Float32Array): void;
+  probe(x: number, y: number, z: number, out: Float32Array, /** The directions in the space of the room; else in that of the house. */ own?: boolean): void;
   /** What lies behind all walls, should two of them not quite touch. */
   readonly behind: Color;
   /** `many`: so many of the same. */
@@ -109,10 +109,10 @@ export function* raisePart({ name, room, turn }: Part, skins: Texture, over: () 
       const [ds, dl] = told.usual; behind.setRGB(0.6 * (ds[0] * light.sky.r + dl[0] * burn), 0.52 * (ds[1] * light.sky.g + dl[1] * burn), 0.4 * (ds[2] * light.sky.b + dl[2] * burn));
       if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } beams.visible = at.y > 0.02;
     },
-    probe(x, y, z, out) {
+    probe(x, y, z, out, here = false) {
       const p = place(x, y, z), day = [skyTint.r, skyTint.g, skyTint.b], sunny = [sunTint.r, sunTint.g, sunTint.b], lamp = [lampTint.r, lampTint.g, lampTint.b]; for (let q = 0; q < 3; q++) { out[q] = p[q] * day[q] + p[12] * sunny[q] * 0.9; out[6 + q] = p[6 + q] * lamp[q]; }
       // (Directions go back from the room into the house.)
-      for (const o of [3, 9]) { const a = p[o], c = p[o + 2]; out[o] = a * c0 + c * s0; out[o + 1] = p[o + 1]; out[o + 2] = -a * s0 + c * c0; }
+      for (const o of [3, 9]) if (here) { out[o] = p[o]; out[o + 1] = p[o + 1]; out[o + 2] = p[o + 2]; } else { const a = p[o], c = p[o + 2]; out[o] = a * c0 + c * s0; out[o + 1] = p[o + 1]; out[o + 2] = -a * s0 + c * c0; }
     },
     uniforms: own, sunlit: hall ? DUNES_SUN : PLAIN_SUN, hang(m, order) { add(m, order); },
     moving(surfaces, many = 0) {

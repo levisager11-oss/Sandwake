@@ -11,7 +11,7 @@ export const THINGS = 37;
 /** Uniforms of both. `uDay`, `uLamp`: what the probe says, already with the light of the hour; `uDayWay`, `uLampWay`: where it mostly comes from (not longer than 1). */
 const LIGHT = /* glsl */`
 precision highp float; precision highp int;
-uniform vec3 uDay, uDayWay, uLamp, uLampWay, uSkyTint, uLampTint, uSunAt, uSunTint_, uEyeAt;
+uniform vec3 uDay, uDayWay, uLamp, uLampWay, uSunAt, uSunTint_, uEyeAt; uniform mat4 uStand; // (how the board stands in the space that the eye and the sun are told in)
 ${PROBE_GLSL}`;
 
 /** No pebble is an egg: a little boxy, and bulging differently in every direction. How far out it reaches along d (w), and which way it looks there. */
@@ -35,7 +35,7 @@ void main() {
     p = mid + A * p.x + B * p.y + C * p.z;
     if (vWhat == ${THINGS - 1}) vDir = normalize(normalize(A) * normal.x + normalize(B) * normal.y + normalize(C) * normal.z);
   }
-  mat3 turn = mat3(modelMatrix); vAt = p; vEye = transpose(turn) * (uEyeAt - modelMatrix[3].xyz); vSun = transpose(turn) * uSunAt; vHouse = (modelMatrix * vec4(p, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  mat3 turn = mat3(uStand); vAt = p; vEye = transpose(turn) * (uEyeAt - uStand[3].xyz); vSun = transpose(turn) * uSunAt; vHouse = (uStand * vec4(p, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
 }
 `;
 
@@ -101,15 +101,15 @@ void main() {
   // (Whatever stands higher than all stones of its place is shaded by none of them: that is most of the wood.)
   if (vWhat >= 0 || inside || h == 15 || p.y < uPile[h].z && p.y > 0.046) under(p, n, int(uPile[h].x), int(uPile[h].y), dayTo, lampTo);
   if (uPile[14].y > uPile[14].x) { under(p, n, int(uPile[14].x), int(uPile[14].y), dayTo, lampTo); beneath(p, int(uPile[14].x), int(uPile[14].y)); }
-  vec3 day = shone(n, uDay * uSkyTint, uDayWay), lamp = shone(n, uLamp * uLampTint, uLampWay);
-  if (thick > 0.0) { day = mix(day, uDay * uSkyTint * (1.0 + 0.6 * ds), thick * 0.5); lamp = mix(lamp, uLamp * uLampTint * (1.0 + 0.7 * dl), thick * 0.5); }
+  vec3 day = shone(n, uDay, uDayWay), lamp = shone(n, uLamp, uLampWay);
+  if (thick > 0.0) { day = mix(day, uDay * (1.0 + 0.6 * ds), thick * 0.5); lamp = mix(lamp, uLamp * (1.0 + 0.7 * dl), thick * 0.5); }
   // (What comes from one side is kept off by whatever stands there; what comes from all sides, by whatever is near.)
-  vec3 light = day * mix(free, seen.x * (0.35 + 0.65 * free), 0.72 * ds) + lamp * mix(free, seen.y * (0.35 + 0.65 * free), 0.70 * dl); light += (uDay * uSkyTint + uLamp * uLampTint) * vec3(0.115, 0.060, 0.032) * (1.0 - free) * (vWhat < 0 ? 0.8 : 1.4);
+  vec3 light = day * mix(free, seen.x * (0.35 + 0.65 * free), 0.72 * ds) + lamp * mix(free, seen.y * (0.35 + 0.65 * free), 0.70 * dl); light += (uDay + uLamp) * vec3(0.115, 0.060, 0.032) * (1.0 - free) * (vWhat < 0 ? 0.8 : 1.4);
   vec3 c = colour * light * (1.0 - 0.75 * metal), sheen = mix(vec3(1.0), colour * 14.0, metal), R = reflect(-v, n); float edge = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0), rough = mix(0.62, 0.075, smooth_), a = rough * rough + 0.004, wide = clamp(a * 3.0 + 0.16, 0.0, 1.0);
   // What is polished shows the room: the sky where it comes in, wide and soft, and every flame as a point.
-  vec3 day0 = uDay * uSkyTint * seen.x * ds, lamp0 = uLamp * uLampTint * seen.y * dl, s = day0 * glint(n, v, dayTo, wide) * 3.2;
+  vec3 day0 = uDay * seen.x * ds, lamp0 = uLamp * seen.y * dl, s = day0 * glint(n, v, dayTo, wide) * 3.2;
   vec3 aside = vec3(lampTo.z, 0.0, -lampTo.x); s += lamp0 * (glint(n, v, lampTo, a) * 1.6 + glint(n, v, normalize(lampTo + aside * 0.52 + vec3(0.0, 0.16, 0.0)), a) * 0.9 + glint(n, v, normalize(lampTo - aside * 0.75 - vec3(0.0, 0.06, 0.0)), a) * 0.6);
-  float open_ = smoothstep(-0.35, 0.45, R.y) * free; s += edge * smooth_ * open_ * (uDay * uSkyTint * (0.45 + 1.5 * pow(max(dot(R, dayTo), 0.0), 3.0)) + uLamp * uLampTint * (0.35 + 1.3 * pow(max(dot(R, lampTo), 0.0), 3.0)));
+  float open_ = smoothstep(-0.35, 0.45, R.y) * free; s += edge * smooth_ * open_ * (uDay * (0.45 + 1.5 * pow(max(dot(R, dayTo), 0.0), 3.0)) + uLamp * (0.35 + 1.3 * pow(max(dot(R, lampTo), 0.0), 3.0)));
 #ifdef SUN
   if (vSun.y > 0.003) { float lit = max(dot(n, vSun), 0.0) * seen.z; if (lit > 0.0) { float on = sunlit(vHouse); c += (colour * lit * 0.42 + sheen * glint(n, v, vSun, a) * seen.z * 0.42) * uSunTint_ * on; } }
 #endif
@@ -127,7 +127,7 @@ in vec2 vLay; out vec4 oColour;
 float off(vec2 p) { vec2 d = abs(p) - vec2(${f(LONG / 2 - 0.03)}, ${f(WIDE / 2 - 0.03)}); return length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - 0.03; }
 float kept(vec2 p, vec3 l, float soft) { float dark = 0.0; vec2 s = l.xz / max(l.y, 0.14); for (int i = 1; i <= 6; i++) { float h = ${f(TOP / 6)} * float(i), w = 0.003 + soft * h; dark = max(dark, smoothstep(w, -w, off(p + s * h))); } return 1.0 - dark; }
 void main() {
-  float d = max(off(vLay), 0.0), ds = min(length(uDayWay), 1.0), dl = min(length(uLampWay), 1.0), free = 1.0 - 0.62 * exp(-d / 0.010) - 0.30 * exp(-d / 0.045); vec3 up = vec3(0.0, 1.0, 0.0), day = shone(up, uDay * uSkyTint, uDayWay), lamp = shone(up, uLamp * uLampTint, uLampWay);
+  float d = max(off(vLay), 0.0), ds = min(length(uDayWay), 1.0), dl = min(length(uLampWay), 1.0), free = 1.0 - 0.62 * exp(-d / 0.010) - 0.30 * exp(-d / 0.045); vec3 up = vec3(0.0, 1.0, 0.0), day = shone(up, uDay, uDayWay), lamp = shone(up, uLamp, uLampWay);
   float a = mix(free, kept(vLay, normalize(uDayWay + vec3(0.0, 0.05, 0.0)), 0.55) * (0.4 + 0.6 * free), 0.72 * ds), b = mix(free, kept(vLay, normalize(uLampWay + vec3(0.0, 0.05, 0.0)), 0.22) * (0.4 + 0.6 * free), 0.80 * dl), edge = smoothstep(${f(SPREAD)}, ${f(SPREAD * 0.55)}, d);
   oColour = vec4(mix(vec3(1.0), (day * a + lamp * b + 1e-6) / (day + lamp + 1e-6), edge), 1.0);
 }

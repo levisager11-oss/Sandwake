@@ -410,3 +410,14 @@ changed with a word.
 - **Two rooms answer**, the great hall for some three seconds, a room full of cloth hardly at all, and `size` lies between them. What comes from the walls comes from both sides, wherever somebody stands.
 - **Nobody interrupts:** a sentence waits until the other one is over; one laughs, hums and nods along; never do more than two speak. A voice never says the same thing twice in a row.
 - **Listening to it:** `dev/hear.html`. Levels were balanced by numbers only (`window.hear.render`): somebody muttering beside one is as loud as a fire at the same distance, a call 8 dB louder. Nobody has heard it yet.
+
+## 1.3, part 2: the haven in the dunes, complete
+
+- **A house of parts.** Behind the three doors under the gallery lie the hearth, the loft and the room to rest, in one of three orders from haven to haven; behind the loft the hidden room. Each part has its own form, its own light and its own place in one common space; only what one can see from where one stands is drawn.
+- **Light for whatever moves.** Beside the light on the walls there is a grid of places in every part, and for each of them how bright it is there and where that comes from. So a person, a wheel or a stone on the board stands in the same light as the wall behind it.
+- **Eyes get used to lamps.** Where there is nothing but lamplight everything was yellow, and the blue of the great wave green. Now the eye takes some of that back, as real eyes do.
+- **The paintings** (`tools/paint`) are drawn in code, stroke by stroke, and then aged. The great wave tells from left to right: there was a sea; there was a wave; the sea went away, and people walked to a door in the rock. The carpets have waves in their borders and a small boat in the middle; under the soot of the hearth a frieze of waves goes round the wall, and beside the lamp somebody has wiped a place clean.
+- **The bucket wheel** is turned with a ship's wheel. The eleventh bucket brings up a shell that is at home in no desert.
+- **The window** over the gate looks out before the wall, not out of it: the houses of a haven stand in hollows of the rock, and from in there one would look against their ceilings.
+- **Whoever leads the way** steps round a guest who stands before them. They used to wait politely, for ever.
+- **The game with stones**: one sows to the right; one's own bowl takes a stone in passing; if the last one falls into an empty hollow of one's own, it is taken together with what lies across. A beginner who thinks a little wins about one game in two (53 of 100, 10 even; measured over 10,000 games); at random it is 7 in 100. Two and a half minutes. A little boat of bone in the middle turns its bow to whoever's turn it is.
