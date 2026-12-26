@@ -89,8 +89,8 @@ export interface Company {
   readonly leads: boolean;
   /** Where the way up to the haven begins for whoever has come down near it, on foot; null: it is too far, or there is none. */
   ladder(at: { x: number; z: number }): { x: number; y: number; z: number } | null;
-  /** Something huge hangs from one's aircraft. */
-  readonly tows: boolean;
+  /** The great load of this leg; and whether it hangs from one's own aircraft. */
+  readonly load: Load | null; readonly tows: boolean;
   /** The group roams; and to somebody, wherever they are. */
   readonly roams: boolean; visit(who: string): void;
   /** Everybody else, for the map. */
@@ -350,6 +350,7 @@ export function createCompany(o: {
       const to = convoy?.doing === "down" && crew!.shared.leg ? havenAt(crew!.shared.leg.to) : null; if (!to || Math.hypot(to.x - at.x, to.z - at.z) > 900) return null;
       return ladderOf(to);
     },
+    get load() { return convoy?.haul.load ?? null; },
     get tows() { const l = convoy?.haul.load; return !!l && l.fate === "carried" && l.up && convoy!.haul.holds && !carried && !watched; },
     get leads() { return !!crew && keeper() && (crew.shared.stage === "meets" || crew.shared.stage === "over"); }, get roams() { return roams(); }, visit: behind,
     get mates() { return others().filter((p) => p.facts.doing !== "meets").map((p) => { const at = p.facts.doing === "down" && p.walks?.there ? p.walks : p.friend!.f; return { id: p.id, name: called(p.name, p.seat), seat: p.seat, x: at.x, z: at.z, heading: p.friend!.f.heading }; }); },
