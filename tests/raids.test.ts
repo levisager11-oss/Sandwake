@@ -68,9 +68,9 @@ describe("raiders after a group", () => {
     const c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; let locked = 0;
     /** After the raider that hunts the other one, from behind, and lets go as soon as it is held and near enough. */
     const chase: Pilot = (x) => { const r = x.course.raid!.raiders[0], { f } = x; if (!AWAKE.includes(r.mood) || r.far > 1500) return cruise(x, 150); const to = Math.hypot(r.f.x - f.x, r.f.z - f.z), s = to / 130; guide(f, c, f.above - 40, Math.atan2(r.f.x + r.f.vx * s - f.x, -(r.f.z + r.f.vz * s - f.z)), Math.atan2(r.f.y - f.y, Math.max(30, to)), 74); if (x.course.raid!.lock.share >= 1 && r.told && r.far < 260) { locked++; x.course.release(); } return c; };
-    // (Not every dart hits, and not every raider comes near enough: it may take a few legs.)
+    // (Not every dart hits, and not every raider comes near enough: on some two legs in five it works, so there are several.)
     let g!: Games, shaken = [0, 0, 0]; const falls = new Map<string, number>();
-    for (const k of [12, 13, 10, 9, 2]) {
+    for (const k of [6, 7, 15, 3, 4, 10, 2, 12]) {
       g = games(["heron", "shrike", "swift"], 1, k, [(x) => cruise(x, 190), chase, (x) => cruise(x, 40)]);
       g.run(330, () => { if (g.all.some((x) => !x.course.raid) || g.all.every((x) => g.raider(x, 0).done)) return true; if (!falls.size) shaken = g.all.map((x) => x.course.raid!.shaken); for (const x of g.all) if (g.raider(x, 0).mood === "falls" && !falls.has(x.me)) falls.set(x.me, g.t); return falls.size === 3; });
       if (falls.size) break;
