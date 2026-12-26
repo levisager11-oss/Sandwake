@@ -17,6 +17,8 @@ const EVERY = 0.045, DENSE = 1.2;
 const CARDS = 960, SMOKE = 0, STREAK = 1, GLOW = 2, GROUND = 3;
 /** Places where the flame has been are kept so many times a second, for so long. */
 const KEPT = 4, PLACES = 288;
+/** Puffs one flare can have had within that time, and how many numbers belong to each for as long as it lives. */
+const BORN = Math.ceil(STAYS / EVERY) + 2, OWN = 8;
 
 export interface Burning {
   /** Where the flame is, in the world: somebody holds it up, or it stands in the sand. */
@@ -97,7 +99,7 @@ ${OVER_GLSL}
 const vec3 HOT = vec3(1.0, 0.085, 0.030);
 // How thick the smoke is at a place of the card: a ball made of balls, with creases where they meet, and frayed.
 float thick(vec2 p, vec2 seed) {
-  float big = abs(texture2D(uTorn, p * 0.34 + seed).y - 0.5), small = abs(texture2D(uTorn, p * 0.95 + seed.yx).y - 0.5);
+  float big = abs(texture2D(uTorn, p * 0.34 + seed + vec2(0.0, uTime * 0.012)).y - 0.5), small = abs(texture2D(uTorn, p * 0.95 + seed.yx - vec2(uTime * 0.021, 0.0)).y - 0.5);
   // (What is old has run together again: softer, and without holes.)
   return 0.48 + 0.16 * vLook.w - dot(p, p) + big * (2.0 - 0.7 * vLook.w) + small * (0.85 - 0.35 * vLook.w);
 }
@@ -115,8 +117,8 @@ void main() {
     // Lit like a heap of balls: round as a whole, and every bulge again by itself.
     vec3 N = vec3(vAt, sqrt(max(0.05, 1.0 - dot(vAt, vAt))));
     float nl = dot(N, vSun), rise = d - thick(vAt + vSun.xy * 0.16, seed), day = clamp(0.10 + 0.34 * vSide + 0.40 * nl + 0.75 * rise, 0.0, 1.3);
-    // Where the sun stands behind it, its thin rims glow.
-    float behind = max(-vSun.z, 0.0), rim = behind * behind * behind * (1.0 - a) * 1.6;
+    // Where the sun stands behind it, some of its light comes through, more where it is thin. (Never much: each puff would get a rim of its own.)
+    float behind = max(-vSun.z, 0.0), rim = behind * behind * (0.05 + 0.16 * vLook.w + 0.22 * (1.0 - a) * (1.0 - a) + 0.20 * clamp(rise + 0.15, 0.0, 1.0));
     vec3 sky = max(uSky0, 0.0) * uDim.y * (0.42 + 0.10 * N.y) + uBounce * uDim.y * (0.10 - 0.08 * N.y);
     vec3 sun = uSunLight * uDim.x * vFree * (day * (0.25 + 0.75 * day) * 0.62 + rim);
     // Red dye: what light goes through much of it comes out deep and dark, what comes off its face is paler. Old smoke is mostly dust.
@@ -157,7 +159,7 @@ void main() {
   }
 }`;
 
-interface Slot { of: number; start: number; stop: number; x: number; y: number; z: number; burns: number; at: Float64Array; first: number; last: number }
+interface Slot { of: number; start: number; stop: number; x: number; y: number; z: number; burns: number; at: Float64Array; first: number; last: number; own: Float32Array; known: Int32Array }
 
 /** Takes the light of the landscape (the stage's `uniforms`). */
 export function createFlares(uniforms: Record<string, IUniform>): Flares {
@@ -175,7 +177,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
   const mesh = new Mesh(geo, material);
   mesh.frustumCulled = false; mesh.renderOrder = 7; mesh.visible = false;
 
-  const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ of: -1, start: 0, stop: -1e9, x: 0, y: 0, z: 0, burns: -1, at: new Float64Array(PLACES * 3), first: 0, last: -1 }));
+  const slots: Slot[] = Array.from({ length: SLOTS }, () => ({ of: -1, start: 0, stop: -1e9, x: 0, y: 0, z: 0, burns: -1, at: new Float64Array(PLACES * 3), first: 0, last: -1, own: new Float32Array(BORN * OWN), known: new Int32Array(BORN).fill(-1) }));
   let n = 0, blowX = NaN, blowZ = 0;
   function card(kind: number, x: number, y: number, z: number, size: number, dx: number, dy: number, dz: number, strong: number, seed: number, c: number, d: number): void {
     if (n >= CARDS || strong < 0.003) return;
@@ -190,7 +192,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
     let s = slots.find((q) => q.of === k);
     // (Lit anew, or somebody else's now: the old smoke stays by itself.)
     if (s && Math.abs(t - (BURNS - f.burns) - s.start) > 3) { s.of = -1; s = undefined; }
-    if (!s) { s = slots.filter((q) => q.of < 0).sort((a, b) => a.stop - b.stop)[0]; s.of = k; s.start = t - (BURNS - f.burns); s.first = s.last = Math.floor(t * KEPT); put(s, s.first, f); }
+    if (!s) { s = slots.filter((q) => q.of < 0).sort((a, b) => a.stop - b.stop)[0]; s.of = k; s.start = t - (BURNS - f.burns); s.known.fill(-1); s.first = s.last = Math.floor(t * KEPT); put(s, s.first, f); }
     return s;
   }
   const put = (s: Slot, i: number, f: { x: number; y: number; z: number }): void => { const k = (((i % PLACES) + PLACES) % PLACES) * 3; s.at[k] = f.x; s.at[k + 1] = f.y; s.at[k + 2] = f.z; };
@@ -198,6 +200,18 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
   // The puffs of all of them, to be drawn from the farthest to the nearest: eleven numbers each.
   const MOST_PUFFS = CARDS - 160, puffs = new Float64Array(MOST_PUFFS * 11), order = new Uint16Array(MOST_PUFFS), depth = new Float64Array(MOST_PUFFS);
   let many = 0, sunX = 0, sunZ = 0;
+
+  /** What a puff is born with: its size, where in the column it flies, where the eddies throw it, how much smoke it is. Worked out once. */
+  function fate(s: Slot, i: number, k: number): number {
+    const e = ((i % BORN) + BORN) % BORN, o = e * OWN;
+    if (s.known[e] === i) return o;
+    s.known[e] = i;
+    const born = i * EVERY, { own } = s;
+    own[o] = chance(i, k + 1); own[o + 1] = chance(i, k + 11) * 2 - 1; own[o + 2] = chance(i, k + 21) * 2 - 1;
+    own[o + 3] = 0.62 * wander(born / 5.2, k + 31) + 0.38 * wander(born / 1.9, k + 41); own[o + 4] = 0.62 * wander(born / 4.7, k + 51) + 0.38 * wander(born / 1.7, k + 61); own[o + 5] = 0.35 * wander(born / 2.6, k + 71);
+    own[o + 6] = strength(s.start + BURNS - born); own[o + 7] = 1 + 0.5 * Math.exp(-(born - s.start) * 1.2);
+    return o;
+  }
 
   /** All the smoke of one flare. `lit`: how brightly the flame shines on it. `large`: how many times its true size it is drawn. */
   function smoke(s: Slot, k: number, t: number, lit: number, large: number, origin: { x: number; z: number }): void {
@@ -207,18 +221,17 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
       if (age > oldest) break;
       // How many times this one's number can be halved says how old it gets.
       let whole = 1, lives = DENSE; while (lives < STAYS && i % (whole * 2) === 0) { whole *= 2; lives *= 2; }
-      const strong = strength(s.start + BURNS - born);
-      if (age >= 0 && age < lives && strong > 0.02) {
-        const j = clamp(Math.floor(born * KEPT), s.first, s.last), q = (((j % PLACES) + PLACES) % PLACES) * 3, r1 = chance(i, k + 1), r2 = chance(i, k + 11), r3 = chance(i, k + 21);
+      const { own } = s, e = age >= 0 && age < lives ? fate(s, i, k) : -1, strong = e < 0 ? 0 : own[e + 6];
+      if (strong > 0.02) {
+        const j = clamp(Math.floor(born * KEPT), s.first, s.last), q = (((j % PLACES) + PLACES) % PLACES) * 3;
         // It shoots up, is slowed down, and climbs on by its warmth; the wind takes it along, more and more. Where it is thrown about, its neighbours are too.
         const early = 1 - Math.exp(-age / 1.1), up = 4.3 * age + 4.4 * early - 0.011 * age * age, off = (age - 1.5 * (1 - Math.exp(-age / 1.5))) * (0.62 + 0.0030 * up), wild = 0.42 * age ** 0.86;
-        const size = (0.15 + 0.80 * age ** 0.80) * (0.82 + 0.36 * r1) * (1 + 0.5 * Math.exp(-(born - s.start) * 1.2)), loose = 0.34 * size;
-        const mx = wild * (0.62 * wander(born / 5.2, k + 31) + 0.38 * wander(born / 1.9, k + 41)) + loose * (r2 * 2 - 1), mz = wild * (0.62 * wander(born / 4.7, k + 51) + 0.38 * wander(born / 1.7, k + 61)) + loose * (r3 * 2 - 1);
-        const x = s.at[q] - origin.x + (blowX * off + mx) * large, y = s.at[q + 1] + (up + 0.25 * size + 0.35 * wild * wander(born / 2.6, k + 71)) * large, z = s.at[q + 2] - origin.z + (blowZ * off + mz) * large;
+        const size = (0.15 + 0.80 * age ** 0.80) * (0.82 + 0.36 * own[e]) * own[e + 7], loose = 0.34 * size, mx = wild * own[e + 3] + loose * own[e + 1], mz = wild * own[e + 4] + loose * own[e + 2];
+        const x = s.at[q] - origin.x + (blowX * off + mx) * large, y = s.at[q + 1] + (up + 0.25 * size + wild * own[e + 5]) * large, z = s.at[q + 2] - origin.z + (blowZ * off + mz) * large;
         const dx = fx - x, dy = s.y - y, dz = fz - z, d = Math.max(0.05, Math.hypot(dx, dy, dz)), thin = smooth(5, 46, age);
         const fades = lives < STAYS ? 1 - smooth(0.62 * lives, lives, age) : (1 - smooth(0.4 * STAYS, STAYS, age)) ** 1.3, o = many * 11;
         puffs[o] = x; puffs[o + 1] = y; puffs[o + 2] = z; puffs[o + 3] = size * large; puffs[o + 4] = dx / d; puffs[o + 5] = dy / d; puffs[o + 6] = dz / d;
-        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.95 - 0.35 * thin); puffs[o + 8] = lit / (0.35 + 0.07 * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * ((r2 * 2 - 1) * sunX + (r3 * 2 - 1) * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = r1;
+        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.95 - 0.35 * thin); puffs[o + 8] = lit / (0.35 + 0.07 * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e];
         depth[many] = -Math.hypot(x - eye.value.x, y - eye.value.y, z - eye.value.z); order[many] = many; many++;
       }
       // On to the next that is old enough to have a chance to be there still.
@@ -231,7 +244,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
     mesh,
     clear() { for (const s of slots) { s.of = -1; s.stop = -1e9; } mesh.visible = false; },
     show(all, origin, camera, wind, dim, t, dt) {
-      eye.value.copy(camera.position); dimmed.value[0] = dim.sun; dimmed.value[1] = dim.sky; time.value = t % 3600;
+      eye.value.copy(camera.position); dimmed.value[0] = dim.sun; dimmed.value[1] = dim.sky; time.value = t % 3000;
       // (A column swings round slowly when the wind turns. In a storm it lies down, but is not torn off.)
       const speed = Math.hypot(wind.x, wind.z), held = speed > 0.01 ? Math.min(speed, 3 + 5.5 * (1 - Math.exp(-Math.max(0, speed - 3) / 8))) / speed : 0, ease = Number.isNaN(blowX) ? 1 : 1 - Math.exp(-dt / 5);
       if (Number.isNaN(blowX)) blowX = blowZ = 0;

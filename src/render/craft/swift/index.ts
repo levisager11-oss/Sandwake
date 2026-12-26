@@ -42,7 +42,7 @@ export const SWIFT_KIT: Kit = {
   sores: [
     { kind: "rib", side: 0, rib: 7, at: 5, up: 0.42, rear: 0.1 }, { kind: "cloth" }, { kind: "rib", vane: 0, up: -0.5, rear: 0.35 },
     { kind: "cable", wire: TAIL_WIRE, back: true, out: [0.9, -0.3, 0.2], long: 0.95, thick: 0.013 },
-    { kind: "cable", joint: HEAD, path: along(FORM, [-1.7, -1.7], [-0.85, -2.3], 0.03, LINKS), out: [-0.94, -0.33, 0], long: 0.85, thick: 0.013 },
+    { kind: "cable", joint: HEAD, path: along(FORM, [-1.55, -1.3], [-0.72, -1.12], 0.03, LINKS), out: [-0.9, 0.4, 0], long: 0.85, thick: 0.013 },
   ],
   hitches: hitches(FORM, [[-1.86, Math.PI], [1.86, Math.PI], [-0.5, 2.2]], 0.015),
   pillion: PILLION,

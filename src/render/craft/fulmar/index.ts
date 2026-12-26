@@ -44,7 +44,7 @@ export const FULMAR_KIT: Kit = {
   sores: [
     { kind: "cloth" }, { kind: "cloth" }, { kind: "rib", side: 1, rib: 3, at: 5, up: 0.45, rear: 0.1 },
     { kind: "cable", wire: TAIL_WIRE, back: true, out: [0.95, -0.2, 0.2], long: 1.2, thick: 0.016 },
-    { kind: "cable", joint: HEAD, path: along(FORM, [-2.0, -1.72], [-1.1, -2.3], 0.03, LINKS), out: [-0.95, -0.3, 0], long: 1.1, thick: 0.016 },
+    { kind: "cable", joint: HEAD, path: along(FORM, [-1.95, -1.3], [-1.02, -1.15], 0.03, LINKS), out: [-0.9, 0.4, 0], long: 1.1, thick: 0.016 },
   ],
   hitches: hitches(FORM, [[-2.7, Math.PI], [3.05, Math.PI], [-0.68, 2.2]], 0.02),
   pillion: PILLION,
