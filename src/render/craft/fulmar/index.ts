@@ -8,6 +8,7 @@ import type { Ribbon } from "../skin";
 import { FORM, JAW, LID, NECK, buildHull, glass, lacing, onHull, section } from "./hull";
 import { PENNANT, SHEET, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { LEG, SOFT, TAIL, WING, manner } from "./plan";
 import { RAMS, buildWings } from "./wings";
 
@@ -46,6 +47,7 @@ export const FULMAR_KIT: Kit = {
     { kind: "cable", joint: HEAD, path: along(FORM, [-2.0, -1.72], [-1.1, -2.3], 0.03, LINKS), out: [-0.95, -0.3, 0], long: 1.1, thick: 0.016 },
   ],
   hitches: hitches(FORM, [[-2.7, Math.PI], [3.05, Math.PI], [-0.68, 2.2]], 0.02),
+  pillion: PILLION,
   lid: LID, deep: 0.5, grain: "horn",
   seen: 0.055, away: 13,
   reach: { x: 12.6, low: -3, high: 2.4, front: -3.8, rear: 5.4 },

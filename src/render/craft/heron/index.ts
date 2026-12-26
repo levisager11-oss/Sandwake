@@ -9,6 +9,7 @@ import { LID, buildCockpit, glassGeometry } from "./cockpit";
 import { BODY_FORM, JAW, NECK, buildHull, gillAt, lacing, onHull, section } from "./hull";
 import { PLUME, SHEET, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { FAN, LEG, SOFT, WING } from "./plan";
 import { RAMS, buildWings } from "./wing";
 
@@ -54,6 +55,7 @@ export const HERON_KIT: Kit = {
     { kind: "cable", joint: HEAD, path: along(BODY_FORM, [-2.05, 1.72], [-1.12, 2.3], 0.05, LINKS), out: [0.96, -0.28, 0], long: 1.25, thick: 0.017 },
   ],
   hitches: hitches(BODY_FORM, [[-2.78, Math.PI], [3.3, Math.PI], [-0.72, 2.25]], 0.02),
+  pillion: PILLION,
   lid: LID, deep: 0.52,
   seen: 0.042, away: 10,
   reach: { x: 7.6, low: -1.6, high: 1.4, front: -4.2, rear: 6 },

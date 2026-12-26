@@ -15,6 +15,7 @@ import {
 import type { Kit, Point } from "./kit";
 import { createLife } from "./life";
 import { metalMaterial } from "./metal";
+import { AHEAD, EYES, foldPillion, type Berth } from "./pillion";
 import { createRest } from "./rest";
 import { NODES, createRig, solve } from "./rig";
 import type { SailId } from "./sails";
@@ -25,6 +26,7 @@ import { SMOOTH, alive, discard, makeStock, type Stock } from "./stock";
 import { createLeg, createTail, feetOf, solveLeg, solveTail } from "./tail";
 
 export type { Kit, Ram } from "./kit";
+export type { Berth } from "./pillion";
 
 export interface Craft extends AircraftModel {
   /** Shows what it carries. */
@@ -50,6 +52,11 @@ export interface Craft extends AircraftModel {
   hitch(at: 0 | 1 | 2 | 3, out: { x: number; y: number; z: number }): void;
   /** The pilot has climbed out: the seat is empty, the canopy stands open. */
   vacant(on: boolean): void;
+  /** The second seat, which looks to the rear: 0 folded away, 1 out, and where it is on the way (a second and a half is a good time for
+   * it). `taken`: somebody sits there, with the strap across. Costs nothing to call again with the same. */
+  seat?(out: number, taken?: boolean): void;
+  /** Where somebody on it is, while it is out. */
+  berth?(out: Berth): void;
   /** How high the sand lies at a place of the scene the aircraft stands in: with it each foot stands on its own bit of sand, also on a crest. */
   underfoot(sand: ((x: number, z: number) => number) | null): void;
   /** Where a foot stands (0 the right one, 1 the left one), in the scene. */
@@ -183,7 +190,25 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
 
   // --- Harm, and an empty seat ---
   let empty = false, lid = 0, swings = 0, sorry: readonly string[] = [];
-  const dress = (): void => { const names = empty ? [...sorry, "vacant", "open", "rings"] : sorry; body.wear(names); small?.wear(names); };
+  const { pillion } = kit;
+  let folded = 0, sat = false;
+  const dress = (): void => { const names = [...sorry, ...(empty ? ["vacant", "open", "rings"] : []), ...(!pillion ? [] : folded ? ["seat", sat ? "belt" : "loose"] : ["pack"])]; body.wear(names); small?.wear(names); };
+  function seat(out: number, taken = false): void {
+    const to = Math.min(1, Math.max(0, out));
+    if (to === folded && taken === sat) return;
+    const other = !to !== !folded || taken !== sat;
+    if (to !== folded) foldPillion(pillion!, to, (joint, f) => put(joint, f, false));
+    folded = to; sat = taken;
+    if (other) dress();
+  }
+  function berth(out: Berth): void {
+    const { hip, boot, grip } = pillion!, f = rest.trunk;
+    const at = (v: Vector3, x: number, y: number, z: number): void => { v.set(px(f, x, y, z), py(f, x, y, z), pz(f, x, y, z)); };
+    at(out.hip, hip[0], hip[1], hip[2]); at(out.eye, hip[0], hip[1] + EYES, hip[2] + AHEAD);
+    for (let i = 0; i < 2; i++) { const way = i ? 1 : -1; at(out.boots[i], way * boot[0], boot[1], boot[2]); at(out.grips[i], way * grip[0], grip[1], grip[2]); }
+    out.lean = Math.atan2(f[5], f[4]);
+  }
+  if (pillion) { foldPillion(pillion, 0, (joint, f) => put(joint, f, false)); dress(); }
   /** Height of the sand under the body at z 0, and how much it rises to the rear. */
   const sand: [number, number] = [-1e3, 0], under = feetOf(kit.legs);
   let ground: ((x: number, z: number) => number) | null = null;
@@ -396,7 +421,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     inside(on, apart = 0) { within0 = on; skin.plumes = !on; seen.bare.value = on ? sideJoints(RIBS) : 0; seen.apart.value = on ? apart : 0; if (canopy) canopy.visible = !on; },
     setLevel(l) { weave(l); full = l > 2; if (full) off = false; },
     textures: [metal.map, metal.form, linen.map, linen.form],
-    ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken, sail,
+    ...(pillion ? { seat, berth } : {}), ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken, sail,
     dispose() {
       sails.geometry.dispose(); canopy?.geometry.dispose();
       if (--stock.users <= 0) { if (alive.get(kit) === stock) alive.delete(kit); discard(stock); }

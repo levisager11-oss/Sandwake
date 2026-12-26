@@ -7,6 +7,7 @@ import type { SorePlan } from "./harm";
 import type { Hitch } from "./hitch";
 import type { Softness } from "./life";
 import type { Painted } from "./paint";
+import type { PillionPlan } from "./pillion";
 import type { Sits } from "./rest";
 import type { SailId } from "./sails";
 import type { Plan, SkinPlan } from "./skin";
@@ -63,6 +64,8 @@ export interface Kit {
   deep?: number;
   /** Rings to tie it down by: nose, tail, right and left flank. */
   hitches?: readonly Hitch[];
+  /** The second seat. */
+  pillion?: PillionPlan;
   /** The plain material whose fibres or scratches the hull shows from close by. */
   grain?: CellName;
   /** How it settles on the sand. Without it, it stays on its legs. */

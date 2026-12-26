@@ -8,6 +8,7 @@ import { lash } from "../lashed";
 import { FORM, JAW, LID, NECK, buildHull, glass, lacing, onHull, section } from "./hull";
 import { SHEET, STRAP, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { LEG, RUDDER, SOFT, WING, manner } from "./plan";
 import { DARTS, RAMS, buildDarts, buildWings } from "./wings";
 
@@ -46,6 +47,7 @@ export const SHRIKE_KIT: Kit = {
     { kind: "cable", joint: HEAD, path: along(FORM, [-2.2, -1.72], [-1.25, -2.35], 0.05, LINKS), out: [-0.95, -0.3, 0], long: 1.15, thick: 0.017 },
   ],
   hitches: hitches(FORM, [[-2.6, Math.PI], [2.2, Math.PI], [-0.62, 2.25]], 0.03),
+  pillion: PILLION,
   lid: LID, deep: 0.5,
   seen: 0.05, away: 9.1, spare: [0.0095, 0.024, 0.2],
   reach: { x: 6.9, low: -1.5, high: 1.3, front: -3.5, rear: 5.5 },

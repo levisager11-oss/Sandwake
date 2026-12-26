@@ -8,6 +8,7 @@ import { lash } from "../lashed";
 import { FORM, LID, NECK, buildHull, glass, lacing, onHull, section } from "./hull";
 import { SHEET, STREAMER, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { FORK, LEG, SOFT, WING, manner } from "./plan";
 import { RAMS, buildWings } from "./wings";
 
@@ -44,6 +45,7 @@ export const SWIFT_KIT: Kit = {
     { kind: "cable", joint: HEAD, path: along(FORM, [-1.7, -1.7], [-0.85, -2.3], 0.03, LINKS), out: [-0.94, -0.33, 0], long: 0.85, thick: 0.013 },
   ],
   hitches: hitches(FORM, [[-1.86, Math.PI], [1.86, Math.PI], [-0.5, 2.2]], 0.015),
+  pillion: PILLION,
   lid: LID, deep: 0.4,
   seen: 0.035, away: 8.3,
   reach: { x: 5.7, low: -1.2, high: 1, front: -2.4, rear: 4.6 },
