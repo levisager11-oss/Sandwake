@@ -39,9 +39,11 @@ export interface Berth { hip: Vector3; eye: Vector3; boots: readonly [Vector3, V
 /** From what one sits on up to the eyes (m), and how far these are before the hips. */
 export const EYES = 0.76, AHEAD = 0.04;
 
-export function buildPillion(s: Solid, plan: PillionPlan, cells: Cells): void {
+/** In several goes, as everything that is built while somebody flies. */
+export function* buildPillion(s: Solid, plan: PillionPlan, cells: Cells): Generator<void> {
   const fresh = (): void => { s.mirror = false; s.bend = null; s.shade = 1; s.home(); };
   s.extra("seat", () => { fresh(); plan.build(s, cells); });
+  yield;
   if (s.detail !== CAST) {
     for (const taken of [false, true]) s.extra(taken ? "belt" : "loose", () => { fresh(); plan.belt(s, cells, taken); });
     s.extra("pack", () => { fresh(); plan.pack(s, cells); });

@@ -14,7 +14,7 @@ const at = (x: number, y: number, z: number, vx = 0, vy = 0, vz = 0, colour = 0)
 
 describe("a pennant", () => {
   it("streams out behind the aircraft, six metres long, and hangs when that stands still", () => {
-    const p = createPennants({});
+    const p = createPennants({}); camera.position.set(0, 90, -190);
     for (let i = 0; i < 240; i++) p.show([at(5, 90, -20 - i * 0.7, 0, 0, -42)], origin, camera, i / 60, 1 / 60);
     let l = line(p); const from = l[0], end = l[l.length - 1];
     expect(from[2]).toBeCloseTo(-20 - 239 * 0.7, 1);
