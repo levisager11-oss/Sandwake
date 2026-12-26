@@ -35,6 +35,8 @@ import { createShafts } from "./shafts";
 import { createNames } from "./plaque";
 import { createScraped } from "./scraped";
 import { flock, raise } from "./raise";
+import { createLoadModel, type LoadModel } from "../load";
+import type { LoadKind } from "../../run/load";
 import { puppetOf } from "./puppet";
 import { createPaint, SHEETS } from "./sheets";
 import { createStuff, lightOf } from "./stuff";
@@ -56,6 +58,8 @@ export interface PlacesModel {
   renew(): void;
   /** One of them on its own, as large as life, round its middle: for the hands. (In the dark, tell it: see `lightOf`.) */
   createFind(kind: FindKind): { group: Object3D };
+  /** The great load that friends carry between them (see render/load.ts): it wears what the places wear. */
+  createLoad(kind: LoadKind): LoadModel;
   setLevel(level: number): void;
   /** Builds and paints what is near behind the loading screen, and gets everything else ready. */
   warm(x: number, z: number): Promise<void>;
@@ -273,6 +277,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
     },
     renew() { if (!taken.size) return; taken.clear(); for (const s of slots) if (s.place) clear(s); beat = 0; },
     createFind: (kind) => ({ group: lightOf(models.mesh(kind)) }),
+    createLoad: (kind) => createLoadModel(kind, stuff.material, uniforms, past.uniforms, eye),
     setLevel(l) { level = Math.max(0, Math.min(3, l)); stuff.level.value = level; },
     async warm(x, z) {
       const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));

@@ -68,6 +68,9 @@ void main() {
 }
 `;
 
+/** What such a sheet is drawn with. Whoever lays one of their own (render/loads/shade.ts) gets the same program. `how`: as uPastHow. */
+export const shadeMaterial = (shared: Record<string, IUniform>, eye: Vector3, shade: DataTexture, how: IUniform): ShaderMaterial => new ShaderMaterial({ name: "places' shade", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, uEye: { value: eye }, uShadeHere: { value: shade }, uPastHow: how } });
+
 export function createPast(shared: Record<string, IUniform>, eye: Vector3): Past {
   const empty = (): Uint8Array => new Uint8Array(N * N * 2), table = new DataTexture(empty(), N, N, RGFormat);
   table.minFilter = table.magFilter = NearestFilter; table.generateMipmaps = false; table.needsUpdate = true;
@@ -82,7 +85,7 @@ export function createPast(shared: Record<string, IUniform>, eye: Vector3): Past
   const geometry = new BufferGeometry(), place = new BufferAttribute(new Float32Array((ACROSS + 1) * (ALONG + 1) * 3), 3), on = new Float32Array((ACROSS + 1) * (ALONG + 1) * 2), index: number[] = [];
   for (let j = 0; j <= ALONG; j++) for (let i = 0; i <= ACROSS; i++) { const o = j * (ACROSS + 1) + i; on[o * 2] = i / ACROSS; on[o * 2 + 1] = j / ALONG; if (i < ACROSS && j < ALONG) index.push(o, o + ACROSS + 1, o + 1, o + 1, o + ACROSS + 1, o + ACROSS + 2); }
   geometry.setAttribute("aAt", place); geometry.setAttribute("aOn", new BufferAttribute(on, 2)); geometry.setIndex(index);
-  const material = new ShaderMaterial({ name: "places' shade", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, uEye: { value: eye }, uShadeHere: { value: shade }, uPastHow: uniforms.uPastHow } });
+  const material = shadeMaterial(shared, eye, shade, uniforms.uPastHow);
   const mesh = new Mesh(geometry, material);
   mesh.renderOrder = 0.12; mesh.visible = false; mesh.frustumCulled = false; // (after the sand, before what stands on it)
 
