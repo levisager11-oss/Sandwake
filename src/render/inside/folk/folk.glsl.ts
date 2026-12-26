@@ -2,7 +2,7 @@
 // leather, brass and glass look in the light of a room. That light comes as a probe for the place somebody stands at (probe.glsl.ts), low and high up; what an
 // arm or a hood keeps away from what is under it is worked out here, from the limbs. One shader for all of them, and one for their shade on the floor.
 import { PROBE_GLSL } from "../probe.glsl";
-import { AT_CLOAK, AT_DYES, AT_JOINTS, AT_LIGHT, AT_LIMBS, AT_SKIRT, AT_TAIL, AT_WIDE, CLOAK, CLOAK_COLS, CLOAK_ROWS, CLOAK_WIDE, LIMBS, SKIRT, SKIRT_COLS, SKIRT_ROWS, SKIRT_WIDE, TAIL, TAIL_COLS, TAIL_ROWS, TAIL_WIDE } from "./form";
+import { AT_CLOAK, AT_DYES, AT_JOINTS, AT_LIGHT, AT_LIMBS, AT_ROUND, AT_SKIRT, AT_TAIL, AT_WIDE, CLOAK, CLOAK_COLS, CLOAK_ROWS, CLOAK_WIDE, LIMBS, SKIRT, SKIRT_COLS, SKIRT_ROWS, SKIRT_WIDE, TAIL, TAIL_COLS, TAIL_ROWS, TAIL_WIDE } from "./form";
 import * as M from "./sew";
 import { CLOTH, GRAIN, HIDE, STEEP, THREADS } from "./weave";
 
@@ -19,7 +19,7 @@ vec4 hidden(vec3 p, vec3 n, vec3 day, vec3 lamp, int row, float least) {
   vec4 left = vec4(1.0, 1.0, 1.0, 0.0); float kd = length(day), kl = length(lamp); vec3 wd = day / max(kd, 1e-4), wl = lamp / max(kl, 1e-4);
   for (int i = 0; i < ${LIMBS}; i++) {
     vec4 a = told(${AT_LIMBS} + 2 * i, row), b = told(${AT_LIMBS + 1} + 2 * i, row); vec3 q = a.xyz - p, e = b.xyz - a.xyz; float ee = max(dot(e, e), 1e-5), qe = dot(q, e), t = clamp(-qe / ee, 0.0, 1.0);
-    vec3 v = q + e * t; float d2 = max(dot(v, v), 1e-5), d = sqrt(d2), r = mix(a.w, b.w, t); left.x *= 1.0 - 0.85 * clamp(dot(n, v) / d * 1.15 - 0.05, 0.0, 1.0) * min(1.0, r * r / d2); left.w = max(left.w, exp(-max(d - r, 0.0) * 9.0));
+    vec3 v = q + e * t; float d2 = max(dot(v, v), 1e-5), d = sqrt(d2), r = mix(a.w, b.w, t); left.x *= 1.0 - 0.85 * clamp(dot(n, v) / d * 1.15 - 0.05, 0.0, 1.0) * min(1.0, r * r / d2); left.w = max(left.w, exp(-max(d - r, 0.0) * 8.0));
     // Soft, as from a wide window: the narrower the light, the harder.
     float el = dot(e, wd), s = clamp((el * dot(q, wd) - qe) / max(ee - el * el, 1e-5), 0.0, 1.0); v = q + e * s; float far = dot(v, wd), soft = 0.05 + (0.75 - 0.4 * kd) * far; if (far > least) left.y *= 1.0 - 0.9 * (1.0 - smoothstep(-soft, soft, length(v - wd * far) - mix(a.w, b.w, s) * 0.85));
     el = dot(e, wl); s = clamp((el * dot(q, wl) - qe) / max(ee - el * el, 1e-5), 0.0, 1.0); v = q + e * s; far = dot(v, wl); soft = 0.05 + (0.65 - 0.4 * kl) * far; if (far > least) left.z *= 1.0 - 0.9 * (1.0 - smoothstep(-soft, soft, length(v - wl * far) - mix(a.w, b.w, s) * 0.85));
@@ -137,7 +137,8 @@ void main() {
       else { float x = fract(vOn.y / 0.021), y = wo / 0.021; band = 0.8 * smoothstep(0.28 + y, 0.28 - y, abs(x - 0.5)) * smoothstep(0.9, 0.3, y); }
       band *= 0.88 * (0.72 + 0.6 * t.b);
     }
-    colour = mix(colour, vBorder.rgb, clamp(band, 0.0, 1.0)); colour *= clamp(1.0 + 1.7 * grit, 0.35, 1.9);
+    colour = mix(colour, vBorder.rgb, clamp(band, 0.0, 1.0)); colour *= clamp(1.0 + 1.7 * grit, 0.35, 1.9); colour = colour * 0.96 + vec3(0.019, 0.016, 0.013); // (No cloth out here is quite without dust: by lamplight a blue one would be black.)
+   
     // The sun has bleached what stands out, and hands and wind have rubbed it; what lies deep has kept its colour.
     colour = mix(colour, mix(colour, pale * 1.5 + 0.03, 0.45), clamp(0.55 * wear + 0.35 * (ridge - 0.4) + 0.25 * smoothstep(0.5, 1.0, G.y), 0.0, 0.8)); hollow *= mix(0.86, 1.0, t.b);
     if (part == ${M.CORD}) { float q = fract(vOn.x * 90.0 + vOn.y * 60.0); colour *= 0.55 + 0.7 * smoothstep(0.0, 0.3, q) * smoothstep(1.0, 0.7, q); }
@@ -168,7 +169,7 @@ void main() {
 
   // --- Light: day from where it mostly comes, lamps from where they are, both as far as the limbs let them through ---
   float nv = clamp(dot(N, V), 0.03, 1.0), kd = dot(N, vDayWay), kl = dot(N, vLampWay), shade = max(open * hollow, 0.13);
-  vec3 Nl = normalize(mix(G, N, 0.80)), day = shone(Nl, vDay, vDayWay * (kd > 0.0 ? vSeen.x : 1.0)), lamp = shone(Nl, vLamp, vLampWay * (kl > 0.0 ? vSeen.y : 1.0)), light = (day + lamp) * shade;
+  vec3 Nl = normalize(mix(G, N, 0.80)), soft_ = vec3(cloth ? 0.82 : 1.0), day = shone(Nl, vDay, vDayWay * soft_ * (kd > 0.0 ? vSeen.x : 1.0)), lamp = shone(Nl, vLamp, vLampWay * soft_ * (kl > 0.0 ? vSeen.y : 1.0)), light = (day + lamp) * shade;
   // The sun's own discs. Asked closely only where one begins or ends: between points of the cloth that all lie in it, or all beside it, there is nothing to ask.
   float sun = vLook.w, facing = dot(normalize(mix(G, N, 0.62)), uSunAt), beam = 0.0; vec3 out2 = vPos + G * 0.02; if (sun > 0.002 && sun < 0.998) sun = sunlit(out2); if (sun > 0.002) { sun *= past(vAt + G * 0.018, uSunAt, vPart.z, 0.86, 0.05) * mix(0.55, 1.0, hollow); beam = max(facing, 0.0) * smoothstep(-0.1, 0.12, dot(G, uSunAt)); }
   vec3 bright = uSunTint_ * sun * 0.42; light += bright * beam;
@@ -204,9 +205,11 @@ uniform vec3 uSunAt, uSunTint_, uEyeAt; in vec3 vAt, vPos; flat in ivec2 vRow; i
 ${sunlit}
 void main() {
   int row = vRow.x; vec3 p = vAt + vec3(0.0, 0.010, 0.0), n = vec3(0.0, 1.0, 0.0), day = told(${AT_LIGHT}, row).xyz, dw = told(${AT_LIGHT + 1}, row).xyz, lamp = told(${AT_LIGHT + 2}, row).xyz, lw = told(${AT_LIGHT + 3}, row).xyz, one = vec3(0.33);
-  float edge = vRow.y == 1 ? smoothstep(0.42, 0.20, length(vOut)) : smoothstep(vReach, vReach * 0.55, length(vOut)); vec4 left = vec4(1.0, 1.0, 1.0, 0.0); if (edge > 0.0) left = mix(left, hidden(p, n, dw, lw, row, -0.02), edge); left.yz = mix(vec2(1.0), left.yz, 0.72);
-  float base = dot(day + lamp, one) + 1e-5, d = dot(day, one) * max(0.12, 1.0 + 1.7 * dw.y * (left.y - 1.0) / (1.0 + 1.7 * max(dw.y, 0.0))), l = dot(lamp, one) * max(0.12, 1.0 + 1.7 * lw.y * (left.z - 1.0) / (1.0 + 1.7 * max(lw.y, 0.0))), after = (d + l) * left.x * (1.0 - 0.80 * pow(left.w, 1.6));
+  float edge = vRow.y == 1 ? smoothstep(0.42, 0.20, length(vOut)) : smoothstep(vReach, vReach * 0.55, length(vOut)); // (It ends where the floor does.)
+  float ends = 1.0; if (vRow.y == 0) { float a = turnOf(vOut) * 1.2732395 + 8.0, i = floor(a), reach = mix(told(${AT_ROUND} + (int(i) & 7) / 4, row)[int(i) & 3], told(${AT_ROUND} + ((int(i) + 1) & 7) / 4, row)[(int(i) + 1) & 3], a - i); ends = smoothstep(reach, reach * 0.7, length(vOut)); } edge *= ends;
+  vec4 left = vec4(1.0, 1.0, 1.0, 0.0); if (edge > 0.0) left = mix(left, hidden(p, n, dw, lw, row, -0.02), edge); left.yz = mix(vec2(1.0), left.yz, 0.72);
+  float base = dot(day + lamp, one) + 1e-5, d = dot(day, one) * max(0.12, 1.0 + 1.7 * dw.y * (left.y - 1.0) / (1.0 + 1.7 * max(dw.y, 0.0))), l = dot(lamp, one) * max(0.12, 1.0 + 1.7 * lw.y * (left.z - 1.0) / (1.0 + 1.7 * max(lw.y, 0.0))), after = (d + l) * left.x * (1.0 - 0.90 * pow(left.w, 1.25));
   if (uSunAt.y > 0.02) { float s = past(p, uSunAt, row, 1.05, 0.0), sun = dot(uSunTint_, one) * 0.42 * uSunAt.y; if (s < 0.995 || left.x < 0.99) { vec3 out2 = vPos + vec3(0.0, 0.02, 0.0); float lit = sunlit(out2); sun *= lit; base += sun; after += sun * s; } }
-  float dark = clamp(1.0 - after / base, 0.0, 0.94); if (dark < 0.004) discard; oColour = vec4(vec3(0.0), dark);
+  float dark = clamp(1.0 - after / base, 0.0, 0.94) * ends; if (dark < 0.004) discard; oColour = vec4(vec3(0.0), dark);
 }
 `;

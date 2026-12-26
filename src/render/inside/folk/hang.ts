@@ -3,7 +3,7 @@
 // Everything in the space of the room (over the figure's height, `scale`), so that what a body does by moving is there by itself. The graphics card lays a
 // smooth sheet through the points, and folds where there is more cloth than room for it.
 import { noise } from "../../../world/noise";
-import { CHEST, EACH, ease, FOOT, FORE, HEAD, HAND, mix, NECK, PELVIS, SHIN, SHOULDER, THIGH, UPPER } from "../../pilot/form";
+import { CHEST, EACH, ease, FOOT, FORE, HEAD, mix, NECK, PELVIS, SHIN, SHOULDER, THIGH, TIPS, UPPER } from "../../pilot/form";
 import type { Bones } from "../../pilot/bones";
 import { AT_CLOAK, AT_SKIRT, AT_TAIL, CLOAK_COLS as CC, CLOAK_ROWS as CR, CLOAK_WIDE, SKIRT_COLS as SC, SKIRT_ROWS as SR, SKIRT_WIDE, TAIL_COLS as TC, TAIL_ROWS as TR, TAIL_WIDE, WAIST } from "./form";
 import { onRobe, onShoulders } from "./robes";
@@ -91,7 +91,7 @@ const LIES = [0, 34, 30, 24, 15, 7, 2.5] as const;
 export function swing(s: Swing, b: Bones, w: Stand, dt: number, plain: boolean): void {
   const { at, was, cut, of } = s, { m } = b, C = w.cos, S = w.sin, fresh = !s.there || Math.abs(w.x - s.x) + Math.abs(w.z - s.z) + Math.abs(w.y - s.y) > 1.2, h = Math.min(dt, 0.034);
   s.x = w.x; s.y = w.y; s.z = w.z; s.t += dt; s.there = true; if (h <= 0 && !fresh) return;
-  for (const e of [0, 1]) { limb(e, b, w, THIGH + e * EACH, SHIN + e * EACH, 0.122, 0.104); limb(2 + e, b, w, SHIN + e * EACH, FOOT + e * EACH, 0.098, 0.078); limb(7 + e, b, w, UPPER + e * EACH, FORE + e * EACH, 0.100, 0.090); limb(9 + e, b, w, FORE + e * EACH, HAND + e * EACH, 0.088, 0.066); }
+  for (const e of [0, 1]) { limb(e, b, w, THIGH + e * EACH, SHIN + e * EACH, 0.122, 0.104); limb(2 + e, b, w, SHIN + e * EACH, FOOT + e * EACH, 0.098, 0.078); limb(7 + e, b, w, UPPER + e * EACH, FORE + e * EACH, 0.100, 0.090); limb(9 + e, b, w, FORE + e * EACH, TIPS + e * EACH, 0.090, 0.058); }
   limb(4, b, w, THIGH, THIGH + EACH, 0.134, 0.134); limb(5, b, w, PELVIS, CHEST, 0.190, 0.192); limb(6, b, w, CHEST, NECK, 0.186, 0.120); limb(11, b, w, NECK, HEAD, 0.110, 0.105);
   const steps = plain || dt < 0.021 ? 1 : 2, hh = h / steps, ratio = fresh ? 0 : hh / s.last; s.last = hh || s.last;
   // How far each thigh is raised: a skirt goes along with those that are.
@@ -147,7 +147,7 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, plain: boolean):
     if (of.tail !== "none") {
       for (let r = 0; r < TR; r++) for (let c = 0; c < TC; c++) {
         const k = (FIRST_TAIL + r * TC + c) * 3; if (r === 0 || fresh) { carried(m, (of.tail === "back" ? HEAD : CHEST) * 12, cut[k], cut[k + 1], cut[k + 2]); at[k] = was[k] = w.x + C * own[0] - S * own[2]; at[k + 1] = was[k + 1] = w.y + own[1]; at[k + 2] = was[k + 2] = w.z + S * own[0] + C * own[2]; continue; }
-        const vx = (at[k] - was[k]) * keep, vy = (at[k + 1] - was[k + 1]) * keep, vz = (at[k + 2] - was[k + 2]) * keep; was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2]; at[k] += vx; at[k + 1] += vy + g; at[k + 2] += vz;
+        const slow = keep * Math.exp(-4 * hh), vx = (at[k] - was[k]) * slow, vy = (at[k + 1] - was[k + 1]) * slow, vz = (at[k + 2] - was[k + 2]) * slow; was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2]; at[k] += vx; at[k + 1] += vy + g; at[k + 2] += vz;
       }
       for (let pass = 0; pass < 2; pass++) for (let r = 1; r < TR; r++) {
         for (let c = 0; c < TC; c++) { const k = (FIRST_TAIL + r * TC + c) * 3; hold(at, k, k - TC * 3, s.reach); push(at, k, 5, 7, of.shawl ? 0.034 : 0.004); push(at, k, 4, 12); outside(at, k, s, w); rest(at, k, w); }

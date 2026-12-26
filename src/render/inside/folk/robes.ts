@@ -3,7 +3,7 @@
 import { noise } from "../../../world/noise";
 import { ALONG, ARM, BALL, bell, BELLY, CHEST, clamp, COLLAR, CUFF, ease, EACH, ELBOW, FINGER, FINGERS, FOOT, FORE, FOREARM, HAND, KNEE, mix, NECK, OUT, PALM, PELVIS, SHIN, SHOULDER, SHOULDERS, table, THUMB, TIPS, TOES, UPPER } from "../../pilot/form";
 import { CLOAK, CLOAK_COLS, CLOAK_ROWS, INDEX, INDEX_TIP, SKIRT, SKIRT_COLS, SKIRT_ROWS, SLEEVE, TAIL, TAIL_COLS, TAIL_ROWS, WAIST } from "./form";
-import { BANDAGE, BRASS, CLAY, CORD, HEADCLOTH, IRON, LEATHER, OVER, ROBE, SASH, THIN, UNDER, WOOD, WOOL, type Point, type Table } from "./sew";
+import { BANDAGE, BRASS, CLAY, CORD, HEADCLOTH, IRON, LEATHER, OVER, ROBE, SASH, THIN, UNDER, WOOL, type Point, type Table } from "./sew";
 import { CLOAK_OF, SKIRT_OF, WOUND_OF } from "./weave";
 
 export const TAU = 2 * Math.PI, PI = Math.PI;
@@ -138,9 +138,9 @@ export function feet(t: Table, boots: boolean): void {
       p.x = X + inside(s) + q * w * (c < 0 ? 1 : 1 - 0.18 * c * c); p.y = Math.max(flat - 0.001, mid + Math.sign(c) * Math.abs(c) ** (c < 0 ? 0.45 : 0.9) * tall + crease); p.z = 0.004 - s;
       p.a = FOOT; p.b = TOES; p.w = ease(BALL - 0.030, BALL + 0.022, s + 0.008); p.u = q * w; p.v = s + 0.3; p.shade = clamp(0.95 + 50 * crease, 0.5, 1) * (c < -0.7 ? 0.6 : 1); p.wear = 0.7 * ease(0.150, 0.198, s) + 0.15;
     }, { closed: true });
-    t.net([[12, 2], [6, 1]], WOOD, UNDER, (u, v, p) => {
+    t.net([[12, 2], [6, 1]], LEATHER, SASH, (u, v, p) => {
       const a = u * TAU, along = Math.cos(a), q = Math.sin(a), s = 0.0625 + 0.1425 * round(along, 0.62), w = table(LAST, clamp(s, LAST[0][0] + 0.006, LAST[n][0] - 0.004), foot)[0] + 0.004, k = Math.round(v * 2);
-      p.x = X + inside(s) + (k === 2 ? 0 : Math.sign(q) * Math.min(w, Math.abs(q) * 0.25)); p.z = 0.004 - s; p.y = k === 0 ? 0.021 : 0.001 + 0.010 * ease(0.160, 0.204, s) * (k === 2 ? 1 : 0.6); p.a = FOOT; p.b = TOES; p.w = ease(BALL - 0.030, BALL + 0.022, s + 0.008); p.u = s; p.v = q * 0.04; p.shade = k === 2 ? 0.3 : 0.6;
+      p.x = X + inside(s) + (k === 2 ? 0 : Math.sign(q) * Math.min(w, Math.abs(q) * 0.25)); p.z = 0.004 - s; p.y = k === 0 ? 0.021 : 0.001 + 0.010 * ease(0.160, 0.204, s) * (k === 2 ? 1 : 0.6); p.a = FOOT; p.b = TOES; p.w = ease(BALL - 0.030, BALL + 0.022, s + 0.008); p.u = s; p.v = q * 0.04; p.shade = k === 2 ? 0.5 : 1; p.wear = k === 1 ? 0.75 : 0.4;
     }, { closed: true, flip: true });
   });
 }
@@ -235,10 +235,10 @@ export function knife(t: Table): void {
   t.net([[6, 7], [4, 3]], LEATHER, UNDER, (u, v, p) => { const a = u * TAU, s = v * 0.24, bend = 1.1 * s * s, r = mix(0.021, 0.008, v) * (v === 1 ? 0.1 : 1); onRobe(1.05, 0.55, 0.030, at); p.x = at.x - 0.10 + 0.72 * s + Math.cos(a) * r * 0.6; p.y = 1.098 - 0.62 * s - bend * 0.2 + Math.cos(a) * r * 0.8 + bend; p.z = at.z - 0.010 + 0.10 * s + Math.sin(a) * r * 0.55; p.a = PELVIS; p.b = BELLY; p.w = 0.4; p.u = a * 0.015; p.v = s; p.wear = 0.5; }, { closed: true });
   t.net([[6, 5], [4, 2]], BRASS, UNDER, (u, v, p) => { const a = u * TAU, j = t.form ? Math.round(v * 2) * 2 + (v === 1 ? 1 : 0) : Math.round(v * 5), [s, r] = [[0, 0.019], [0.010, 0.019], [0.014, 0.011], [0.070, 0.012], [0.082, 0.019], [0.092, 0]][j]; onRobe(1.05, 0.55, 0.030, at); p.x = at.x - 0.10 - 0.72 * s + Math.cos(a) * r * 0.6; p.y = 1.098 + 0.62 * s + Math.cos(a) * r * 0.8; p.z = at.z - 0.010 - 0.02 * s + Math.sin(a) * r * 0.6; p.a = PELVIS; p.b = BELLY; p.w = 0.4; p.wear = 0.7; p.u = a * 0.01; p.v = s; }, { closed: true });
 }
-/** A strap over the right shoulder and a flat bag behind the left hip. */
-export function satchel(t: Table): void {
-  bag(t, -0.33, 0.20, 0.24, 0.19, 0.055, LEATHER, SASH);
-  t.net([[6, 4]], LEATHER, SASH, (u, v, p) => { const c = u * 2 - 1; p.a = SKIRT; p.x = -0.33 + c * 0.124; p.y = 0.098 + v * (0.125 - 0.03 * Math.abs(c) ** 3); p.z = 0.064 - 0.010 * Math.abs(c) ** 5 + 0.002 * v - (v === 0 ? 0.02 : 0); p.u = u * 0.24; p.v = v * 0.12; p.wear = v === 1 || Math.abs(c) === 1 ? 0.9 : 0.2; }, { thing: true });
+/** A strap over the right shoulder and a flat bag behind the left hip. (Under a cloak only the strap is seen.) */
+export function satchel(t: Table, whole = true): void {
+  if (whole) bag(t, -0.33, 0.20, 0.24, 0.19, 0.055, LEATHER, SASH);
+  if (whole) t.net([[6, 4]], LEATHER, SASH, (u, v, p) => { const c = u * 2 - 1; p.a = SKIRT; p.x = -0.33 + c * 0.124; p.y = 0.098 + v * (0.125 - 0.03 * Math.abs(c) ** 3); p.z = 0.064 - 0.010 * Math.abs(c) ** 5 + 0.002 * v - (v === 0 ? 0.02 : 0); p.u = u * 0.24; p.v = v * 0.12; p.wear = v === 1 || Math.abs(c) === 1 ? 0.9 : 0.2; }, { thing: true });
   for (const front of [true, false]) t.net([[2, 9], [1, 4]], LEATHER, SASH, (u, v, p) => {
     const w = (u - 0.5) * 0.036, a = front ? mix(0.92, -1.30, v ** 1.05) : mix(PI - 0.85, 2 * PI - 2.0, v), y = front ? mix(1.470, 1.07, v ** 0.92) : mix(1.476, 1.07, v ** 1.05); onRobe(y + (front ? -1 : 1) * w * 0.75, a + w * 4.0, u === 0.5 || t.form ? 0.020 : 0.015, p); hang(p); p.u = v * 0.55; p.v = w; p.wear = u === 0.5 ? 0.1 : 0.8; p.shade = 0.95;
   }, { flip: !front });

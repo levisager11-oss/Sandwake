@@ -9,7 +9,7 @@ import { TURN_GLSL } from "../../sure.glsl";
 import { BELLY, CHEST, EACH, FINGERS, FOOT, FORE, HAND, HEAD, KNEE, NECK, PELVIS, SHIN, THIGH, TOES, UPPER } from "../../pilot/form";
 import { act, LIES, newDoing, SEAT, type Doing } from "./does";
 import { folkFragment, folkVertex, shadeFragment, shadeVertex } from "./folk.glsl";
-import { AT_DYES, AT_JOINTS, AT_LIGHT, AT_LIMBS, AT_WIDE, JOINTS, LIMBS, SKIRT, SKIRT_COLS, TOOL, WIDTH } from "./form";
+import { AT_DYES, AT_JOINTS, AT_LIGHT, AT_LIMBS, AT_ROUND, AT_WIDE, JOINTS, LIMBS, SKIRT, SKIRT_COLS, TOOL, WIDTH } from "./form";
 import { middle, newSwing, swing, tellNets, type Stand, type Swing } from "./hang";
 import { bendMore, grip, lap, moreBones, newMore, type More, type Tool } from "./limbs";
 import { FORMS, Table, type Store } from "./sew";
@@ -29,9 +29,9 @@ export function* tailor(): Generator<void, { store: Store; texture: ReturnType<t
 }
 
 /** Everything about one figure but how it is drawn. */
-export interface One { id: number; mask: string; look: Look; doing: Doing; more: More; swing: Swing; stand: Stand; there: boolean; form: number; tool: Tool; held: [number, number][]; pieces: [string, number, number][]; k: number }
+export interface One { id: number; mask: string; look: Look; doing: Doing; more: More; swing: Swing; stand: Stand; there: boolean; form: number; tool: Tool; held: [number, number][]; pieces: [string, number, number][]; k: number; /** How far the floor goes on as it is, in eight directions from the hips (m), and where that was asked last. */ round: Float32Array; asked: number[] }
 export function newOne(s: Somebody): One {
-  const look = lookOf(s.id, s.mask), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall };
+  const look = lookOf(s.id, s.mask), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
 }
 /** Moves a figure on and works out all of it. Nothing of this needs a graphics card. */
 export function move(o: One, s: Somebody, floor: (x: number, z: number, y: number) => number, dt: number, plain: boolean): void {
@@ -41,6 +41,11 @@ export function move(o: One, s: Somebody, floor: (x: number, z: number, y: numbe
 }
 const under = { k: 1, y: 0, floor: (_x: number, _z: number, y: number): number => y }, ground = (x: number, z: number): number => { const y = under.floor(x * under.k, z * under.k, under.y); return (y > -1e6 ? y : under.y - 0.4) / under.k; };
 
+/** Asks how far the floor goes on round somebody, whenever they have moved: their shade must not hang in the air beyond an edge, or lie inside a stair. */
+export function around(o: One, floor: (x: number, z: number, y: number) => number): void {
+  const { stand: w, k, round, asked } = o, { spots } = o.doing.bones, x = (w.x + w.cos * spots[0] - w.sin * spots[2]) * k, z = (w.z + w.sin * spots[0] + w.cos * spots[2]) * k, y = (w.y + w.floor) * k; if (Math.abs(x - asked[0]) + Math.abs(z - asked[1]) + Math.abs(y - asked[2]) < 0.06) return;
+  asked[0] = x; asked[1] = z; asked[2] = y; for (let i = 0; i < 8; i++) { const a = i / 4 * Math.PI, c = Math.cos(a), s = Math.sin(a); let far = 0.18; for (const r of [0.3, 0.55, 0.85]) { if (Math.abs(floor(x + c * r, z + s * r, y + 0.3) - y) > 0.05) break; far = r === 0.85 ? 3 : r; } round[i] = far; }
+}
 /** What shades: joints, and how thick it is there with clothes on. */
 const SOLID: readonly (readonly [number, number, number, number])[] = [[UPPER, UPPER + EACH, 0.095, 0.095], [CHEST, NECK, 0.170, 0.105], [BELLY, CHEST, 0.165, 0.175], [UPPER, FORE, 0.085, 0.075], [UPPER + EACH, FORE + EACH, 0.085, 0.075], [FORE, HAND, 0.074, 0.055], [FORE + EACH, HAND + EACH, 0.074, 0.055], [HAND, FINGERS, 0.038, 0.034], [HAND + EACH, FINGERS + EACH, 0.038, 0.034], [THIGH, KNEE, 0.110, 0.095], [THIGH + EACH, KNEE + EACH, 0.110, 0.095], [SHIN, FOOT, 0.080, 0.058], [SHIN + EACH, FOOT + EACH, 0.080, 0.058], [FOOT, TOES, 0.046, 0.040], [FOOT + EACH, TOES + EACH, 0.046, 0.040]];
 const m0 = [0, 0, 0], m1 = [0, 0, 0], low = new Float32Array(12), high = new Float32Array(12);
@@ -49,7 +54,7 @@ export function tell(o: One, s: Somebody, out: Float32Array, row: number, light:
   const { doing: d, k, stand: w, look } = o, { m, spots } = d.bones, C = w.cos * k, S = w.sin * k, at = row * WIDTH * 4; let i = at; const h = PELVIS * 3, hx = C * spots[h] - S * spots[h + 2], hz = S * spots[h] + C * spots[h + 2];
   out[i++] = d.x * k; out[i++] = d.y * k; out[i++] = d.z * k; out[i++] = k; out[i++] = w.floor * k; out[i++] = w.under * k; out[i++] = look.habit.dice; out[i++] = 0;
   out.set(look.dyes, at + AT_DYES * 4); const of = look.hanging; i = at + AT_WIDE * 4; out[i++] = of.waist / SKIRT_COLS; out[i++] = of.round / SKIRT_COLS; out[i++] = hx; out[i++] = hz; out[i++] = o.swing.cloakWide[1]; out[i++] = o.swing.cloakWide[5];
-  light(d.x * k + hx * 0.6, d.y * k + (d.kind === LIES ? 0.12 : 0.30 + w.floor) * k, d.z * k + hz * 0.6, low); light(d.x * k + hx, d.y * k + (spots[NECK * 3 + 1] - 0.10) * k, d.z * k + hz, high);
+  out.set(o.round, at + AT_ROUND * 4); light(d.x * k + hx * 0.6, d.y * k + (d.kind === LIES ? 0.12 : 0.30 + w.floor) * k, d.z * k + hz * 0.6, low); light(d.x * k + hx, d.y * k + (spots[NECK * 3 + 1] - 0.10) * k, d.z * k + hz, high);
   for (let q = 0; q < 4; q++) for (let c = 0; c < 3; c++) { out[at + (AT_LIGHT + q) * 4 + c] = low[q * 3 + c]; out[at + (AT_LIGHT + 4 + q) * 4 + c] = high[q * 3 + c]; }
   for (let j = 0, a = at + AT_JOINTS * 4; j < JOINTS; j++, a += 12) { const n = j * 12; for (let q = 0; q < 4; q++) { const x = m[n + q * 3], y = m[n + q * 3 + 1], z = m[n + q * 3 + 2]; out[a + q] = C * x - S * z; out[a + 4 + q] = y * k; out[a + 8 + q] = S * x + C * z; } }
   let l = at + AT_LIMBS * 4; const end = (x: number, y: number, z: number, r: number): void => { out[l++] = C * x - S * z; out[l++] = y * k; out[l++] = S * x + C * z; out[l++] = r * k; }, raw = (p: readonly number[], up: number, r: number): void => { out[l++] = (p[0] - w.x) * k; out[l++] = (p[1] - w.y + up) * k; out[l++] = (p[2] - w.z) * k; out[l++] = r * k; };
@@ -108,12 +113,15 @@ export function createFolk(o: FolkOptions): Folk<Group> {
       if (store) return true; const until = performance.now() + ms; let now = performance.now(), took = 0; do { const from = now, s = making.next(); if (s.done) { own.uWeave.value = s.value.texture.texture; store = s.value.store; const most_ = most * 3 * 6500; if (index.count < most_) index = new BufferAttribute(new Uint32Array(most_), 1); return true; } now = performance.now(); took = Math.max(took * 0.7, now - from); /* (Not begun any more if it would not be done in time.) */ } while (now + took < until); return false;
     },
     update(who, light, floor, eye, _t, dt) {
-      if (!store) return; const began = performance.now();
+      if (!store) return; const began = performance.now(); let sewn = 0;
       for (let n = 0; n < most; n++) {
         const s = who[n] ?? null; let one = ones[n]; if (!s) { if (one) { ones[n] = null; listed = false; } continue; }
-        if (!one || one.id !== s.id || one.mask !== s.mask) { one = ones[n] = newOne(s); dress(one, n); }
+        if (!one || one.id !== s.id || one.mask !== s.mask) {
+          // (Should many come in at once, some of them are there a picture later.)
+          if (sewn > 1.4) { if (one) { ones[n] = null; listed = false; } continue; } const from = performance.now(); one = ones[n] = newOne(s); dress(one, n); sewn += performance.now() - from;
+        }
         const far = Math.hypot(s.x - eye[0], s.y + 1 - eye[1], s.z - eye[2]), form = far > PLAIN * (one.form ? 0.94 : 1.06) ? 1 : 0; if (form !== one.form) { one.form = form; listed = false; }
-        if (!one.there) listed = false; move(one, s, floor, dt, form > 0); if (one.doing.tool !== one.tool) hands(one, n, one.doing.tool); tell(one, s, data, n, light);
+        if (!one.there) listed = false; move(one, s, floor, dt, form > 0); if (one.doing.tool !== one.tool) hands(one, n, one.doing.tool); around(one, floor); tell(one, s, data, n, light);
       }
       if (!listed) list(); told.needsUpdate = true; numbers.work += (performance.now() - began - numbers.work) * 0.05;
     },

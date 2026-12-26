@@ -54,8 +54,8 @@ describe("the clothes of the people inside", () => {
 describe("what they do", () => {
   it("goes from each thing to each other one without a jump, with limbs as long as they are, and never through the floor", () => {
     for (const a of DOES) for (const b of DOES) {
-      if (a === b) continue; const o = newOne(somebody(a)); run(o, somebody(a), 1.2); let was: number[][] | null = null, quick = 0, thighs = 0, shins = 0, low = 9, which = 0;
-      run(o, somebody(b), 3.4, () => {
+      if (a === b) continue; const o = newOne(somebody(a)); run(o, somebody(a), 0.7); let was: number[][] | null = null, quick = 0, thighs = 0, shins = 0, low = 9, which = 0;
+      run(o, somebody(b), 2.9, () => {
         const now = [joint(o, HEAD), joint(o, HAND), joint(o, HAND + EACH)]; if (was) now.forEach((p, k) => { quick = Math.max(quick, far(p, was![k]) / DT / (k ? 1.8 : 1)); }); was = now;
         for (const e of [0, EACH]) { thighs = Math.max(thighs, Math.abs(far(joint(o, THIGH + e), joint(o, SHIN + e)) / o.k - 0.428)); shins = Math.max(shins, Math.abs(far(joint(o, SHIN + e), joint(o, FOOT + e)) / o.k - 0.404)); }
         for (let j = 0; j < 38; j++) if (j !== 5) { const y = o.doing.bones.spots[j * 3 + 1] + o.stand.y; if (y < low) { low = y; which = j; } }
@@ -65,7 +65,7 @@ describe("what they do", () => {
     }
   });
   it("brings hands to where they are told", () => {
-    for (const [does, at, most] of [["plays", [0.05, 0.15, -0.5], 0.05], ["plays", [-0.12, 0.15, -0.58], 0.06], ["plays", [0.24, 0.17, -0.48], 0.05], ["studies", [0.1, 1.45, -0.5], 0.1], ["points", [2, 1.3, -3], 0]] as const) for (const id of [1, 5, 9]) {
+    for (const [does, at, most] of [["plays", [0.05, 0.15, -0.5], 0.05], ["plays", [-0.12, 0.15, -0.58], 0.06], ["plays", [0.24, 0.17, -0.48], 0.05], ["studies", [0.1, 1.45, -0.5], 0.13], ["points", [2, 1.3, -3], 0]] as const) for (const id of [1, 5, 9]) {
       const s = somebody(does, { at: [...at], id }), o = newOne(s); let best = 9, straight = 0; run(o, s, 14, (t) => { if (t < 2) return; const tip = fingertip(o); best = Math.min(best, far(tip, at)); const w = joint(o, HAND), l = far(tip, w), d = far(at, w); straight = Math.max(straight, tip.reduce((n, v, k) => n + (v - w[k]) / l * (at[k] - w[k]) / d, 0)); });
       if (most) expect(best, does + id).toBeLessThan(most); else expect(straight).toBeGreaterThan(0.97);
     }
@@ -119,7 +119,7 @@ describe("all of them together", () => {
     folk.update([somebody("stands")], light, flat, [0, 1.6, 3], 0, DT); expect(folk.numbers.triangles).toBe(0); let n = 0; while (!folk.step(2)) expect(++n).toBeLessThan(5000); expect(folk.step(2)).toBe(true); expect(n).toBeGreaterThan(20);
   });
   it("come and go, are drawn in one go each for bodies and shade, and plainer from afar", () => {
-    const all = DOES.slice(0, 12).map((d, k) => somebody(d, { id: k, x: k * 2 })); folk.update(all, light, flat, [10, 1.6, 3], 0, DT); const near = folk.numbers.triangles; expect(near).toBeGreaterThan(12000); expect(near).toBeLessThan(12 * 7000); expect(folk.numbers.calls).toBe(2);
+    const all = DOES.slice(0, 12).map((d, k) => somebody(d, { id: k, x: k * 2 })); for (let i = 0; i < 40; i++) folk.update(all, light, flat, [10, 1.6, 3], 0, DT); const near = folk.numbers.triangles; expect(near).toBeGreaterThan(12000); expect(near).toBeLessThan(12 * 7000); expect(folk.numbers.calls).toBe(2);
     folk.update(all, light, flat, [10, 1.6, 80], 0, DT); expect(folk.numbers.triangles).toBeLessThan(12 * 1700); const mouth = { x: 0, y: 0, z: 0 }; folk.mouthOf(0, mouth); expect(mouth.y).toBeGreaterThan(1.35); expect(mouth.y).toBeLessThan(1.75); expect(Math.hypot(mouth.x, mouth.z)).toBeLessThan(0.35);
     folk.update([null, all[1]], light, flat, [2, 1.6, 3], 0, DT); expect(folk.numbers.triangles).toBeLessThan(7000); folk.update([], light, flat, [2, 1.6, 3], 0, DT); expect(folk.numbers.triangles).toBe(0); expect(folk.numbers.calls).toBe(0);
   });

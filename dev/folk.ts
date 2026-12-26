@@ -22,8 +22,9 @@ let folk: Folk<import("three").Group>, inside: Inside | null = null, scene = new
 
 /** The light for want of a grid: day from above, a lamp somewhere, both a little different from place to place. */
 const probe = { day: [0.085, 0.078, 0.066], from: [0.18, 0.62, 0.22], lamp: [0.050, 0.028, 0.0115], at: [1.6, 2.4, -1.2] };
+let dark = 0;
 function light(x: number, y: number, z: number, out: Float32Array): void {
-  const [lx, ly, lz] = [probe.at[0] - x, probe.at[1] - y, probe.at[2] - z], l = Math.hypot(lx, ly, lz) || 1, much = 2.2 / (1 + 0.45 * l * l), up = 0.85 + 0.15 * Math.min(1, y / 1.6); for (let i = 0; i < 3; i++) { out[i] = probe.day[i] * up; out[3 + i] = probe.from[i]; out[6 + i] = probe.lamp[i] * (0.25 + much); out[9 + i] = [lx, ly, lz][i] / l * 0.62; }
+  const [lx, ly, lz] = [probe.at[0] - x, probe.at[1] - y, probe.at[2] - z], l = Math.hypot(lx, ly, lz) || 1, much = 2.2 / (1 + 0.45 * l * l), up = (0.85 + 0.15 * Math.min(1, y / 1.6)) * (1 - 0.9 * dark), burns = 1 + 0.7 * dark, all = 0.25 + 1.0 * dark; for (let i = 0; i < 3; i++) { out[i] = probe.day[i] * up; out[3 + i] = probe.from[i]; out[6 + i] = probe.lamp[i] * (all + much) * burns; out[9 + i] = [lx, ly, lz][i] / l * 0.62; }
 }
 /** A floor and a wall that are lit by the same numbers. */
 function stage(): void {
@@ -67,7 +68,7 @@ function draw(v: Shot): string {
 }
 let last = -1;
 function look(v: Shot): void { const a = (v.az ?? 20) * DEG, far = v.far ?? 3.2, y = v.look ?? 0.92; cam.aspect = (v.w ?? 480) / (v.h ?? 640); cam.fov = v.fov ?? 38; cam.updateProjectionMatrix(); if (v.at) cam.position.set(...v.at); else cam.position.set(Math.sin(a) * far, v.up ?? 1.5, Math.cos(a) * far); cam.lookAt(new Vector3(...(v.to ?? [0, y, 0]))); cam.updateMatrixWorld(); }
-const eyeOf = (v: Shot): [number, number, number] => { look(v); return v.form === 1 ? [0, 0, 40] : v.form === 0 ? [0, 1, 2] : [cam.position.x, cam.position.y, cam.position.z]; };
+const eyeOf = (v: Shot): [number, number, number] => { look(v); const hour = v.hour ?? 13; dark = Math.max(0, Math.min(1, hour < 12 ? (6.6 - hour) / 0.9 : (hour - 17.4) / 0.9)); return v.form === 1 ? [0, 0, 40] : v.form === 0 ? [0, 1, 2] : [cam.position.x, cam.position.y, cam.position.z]; };
 function begins(v: Shot): (t: number) => (Somebody | null)[] { const now = v.who.map((p, n) => full(p, n)), was = v.who.map((p, n) => p.before ? { ...now[n], ...p.before } : null); if (v.fresh !== false) folk.update([], light, () => 0, [0, 0, 0], clock, 0); return (t) => now.map((s, n) => { const o = t < -(v.who[n].since ?? 0) && was[n] ? was[n]! : s; if (o.pace > 0.05 && v.who[n].x === undefined) return { ...o, x: Math.sin(o.yaw) * o.pace * t, z: -Math.cos(o.yaw) * o.pace * t }; return o; }); }
 function shot(v: Shot): string { const list = begins(v); live(list, -(v.s ?? 2.5), 0, eyeOf(v)); place(list(0)); draw(v); return canvas.toDataURL("image/png"); }
 /** Several pictures in one, `cols` in a row. */
@@ -76,7 +77,7 @@ function sheet(all: Shot[], cols = 4): string { return tile(all.map((v) => () =>
 function film(v: Shot, times: number[], cols = 4): string { const list = begins(v); let t = -(v.s ?? 2.5); return tile(times.map((to) => () => { live(list, t, to, eyeOf(v)); t = to; place(list(to)); draw(v); }), v, cols); }
 function tile(all: (() => void)[], v: Shot, cols: number): string { const w = v.w ?? 480, h = v.h ?? 640, c = document.createElement("canvas"); c.width = w * Math.min(cols, all.length); c.height = h * Math.ceil(all.length / cols); const g = c.getContext("2d")!; all.forEach((f, k) => { f(); g.drawImage(canvas, k % cols * w, Math.floor(k / cols) * h); }); return c.toDataURL("image/png"); }
 /** Milliseconds for one picture with ten of them. */
-function measure(n = 1500): unknown { const does: Does[] = ["stands", "sits", "squats", "sleeps", "stirs", "kneads", "sews", "carries", "studies", "plays"], list = does.map((d, k) => full({ id: k + 3, does: d, x: k - 5, seat: d === "sits" ? 0.45 : 0, pace: k === 7 ? 1 : 0, at: d === "stirs" || d === "kneads" || d === "studies" || d === "plays" ? [k - 5, 0.9, 0.5] : null }, k)); let ms = 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); folk.update(list, light, () => 0, [0, 1.6, 4], i / 60, 1 / 60); if (i >= n) ms += performance.now() - t; } return { ms: ms / n, ...folk.numbers, built }; }
+function measure(n = 1500): unknown { const does: Does[] = ["stands", "sits", "squats", "sleeps", "stirs", "kneads", "sews", "carries", "studies", "plays"], list = does.map((d, k) => full({ id: k + 3, does: d, x: k - 5, seat: d === "sits" ? 0.45 : 0, pace: k === 7 ? 1 : 0, at: d === "stirs" || d === "kneads" || d === "studies" || d === "plays" ? [k - 5, 0.9, 0.5] : null }, k)); let ms = 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); folk.update(list, light, () => 0, [0, 1.6, 4], i / 60, 1 / 60); if (i >= n) ms += performance.now() - t; } const come: number[] = []; for (let i = 0; i < 6; i++) { folk.update([], light, () => 0, [0, 1.6, 4], 0, 0); const t = performance.now(); folk.update(list.map((p) => ({ ...p, id: p.id + i * 17 })), light, () => 0, [0, 1.6, 4], 0, 1 / 60); come.push(+(performance.now() - t).toFixed(1)); } return { ms: ms / n, come, ...folk.numbers, built }; }
 
 await begin(); Object.assign(window, { shot, sheet, film, measure, probe, folk: () => folk, hall: () => inside, dots(on: boolean): void { dots = on; }, renderer, __ready: true, built: () => built });
 if (!q.has("bench")) {

@@ -13,7 +13,7 @@ import * as T from "./tools";
 export const PIECES: Record<string, (t: Table) => void> = {
   robe: R.robe, lap: R.lap, skirt: R.skirt, bell: (t) => R.sleeves(t, "bell"), plain: (t) => R.sleeves(t, "plain"), rolled: (t) => R.sleeves(t, "rolled"), bands: (t) => R.forearms(t, BANDAGE), guards: (t) => R.forearms(t, LEATHER),
   gloves: (t) => R.hands(t, LEATHER, LEATHER), bound: (t) => R.hands(t, BANDAGE, THIN), shoes: (t) => R.feet(t, false), boots: (t) => R.feet(t, true), sash: (t) => R.sash(t, 0.052), broad: (t) => R.sash(t, 0.078), ends: R.ends, belt: R.belt,
-  apron: (t) => R.apron(t, WOOL), hide: (t) => R.apron(t, LEATHER), panels: R.panels, shawl: (t) => R.shawl(t), cloak: R.cloak, tail: (t) => R.tail(t), pouches: R.pouches, gourd: R.gourd, keys: R.keys, knife: R.knife, satchel: R.satchel, beads: R.beads,
+  apron: (t) => R.apron(t, WOOL), hide: (t) => R.apron(t, LEATHER), panels: R.panels, shawl: (t) => R.shawl(t), cloak: R.cloak, tail: (t) => R.tail(t), pouches: R.pouches, gourd: R.gourd, keys: R.keys, knife: R.knife, satchel: (t) => R.satchel(t), strap: (t) => R.satchel(t, false), beads: R.beads,
   under: H.under, high: (t) => H.wound(t, "high"), low: (t) => H.wound(t, "low"), slant: (t) => H.wound(t, "slant"), cowl: (t) => H.cowl(t, HEADCLOTH, 1.560), collar: (t) => H.cowl(t, HEADCLOTH, 1.625), veil: (t) => H.veil(t, HEADCLOTH, 1.330), tucked: (t) => H.veil(t, HEADCLOTH, 1.450), short: (t) => H.veil(t, HEADCLOTH, 1.470, 1.644), gauze: H.gauze,
   hood: (t) => H.hood(t, OVER, false), deep: (t) => H.hood(t, OVER, true), draped: H.draped, goggles: (t) => H.goggles(t, false, true), broadglass: (t) => H.goggles(t, true, true), hoodglass: (t) => H.goggles(t, true, false, 0.74), snout: H.snout, plate: H.plate, visor: (t) => H.visor(t, false), green: (t) => H.visor(t, true),
   jar: T.jar, ladle: T.ladle, poker: T.poker, needle: T.needle, mending: T.mending,
@@ -50,7 +50,7 @@ export function lookOf(id: number, mask: Mask): Look {
   const waist = green ? "belt" : pick(["sash", "broad", "belt", "sash"], r()); worn.push([waist]); if (waist !== "belt" && r() < 0.75 && over !== "panels") worn.push(["ends"]);
   if (works && over !== "panels" && r() < 0.75) worn.push([r() < 0.4 ? "hide" : "apron", OVER]);
   // Small things: one or two.
-  const things = green ? ["satchel"] : pick([["pouches"], ["gourd"], ["keys"], ["satchel"], ["knife", "pouches"], ["beads"], ["beads", "keys"], ["knife", "gourd"], []], r()); for (const t of things) if (!(cloak && t === "beads")) worn.push([t]);
+  const things = green ? ["strap"] : cloak ? pick([["strap"], ["knife"], [], ["knife", "strap"], []], r()) : pick([["pouches"], ["gourd"], ["keys"], ["satchel"], ["knife", "pouches"], ["beads"], ["beads", "keys"], ["knife", "gourd"], []], r()); for (const t of things) worn.push([t]);
   const tail = hooded || falls || top === "draped" || r() < 0.35 ? "none" : r() < 0.5 && over !== "cloak" ? "back" : "breast"; if (tail !== "none") worn.push(["tail"]);
   const hem = green ? 0.10 : works ? 0.20 + 0.14 * r() : 0.075 + 0.09 * r(), hanging: Hanging = { hem, flare: 0.062 + 0.040 * r(), waist: 1.75 + 0.3 * r(), round: 2.35 + 0.4 * r(), cloak: over === "cloak", long: green ? 1.24 : 0.92 + 0.30 * r(), fore: green ? 1 : r() < 0.5 ? 0.15 : 0.9, tail, end: 0.46 + 0.22 * r(), girth: broad * (1 + 0.10 * belly), shawl: worn.some((w) => w[0] === "shawl") };
   // Dyes: none is quite like another's, and each cloth may have a border in one of the other colours.

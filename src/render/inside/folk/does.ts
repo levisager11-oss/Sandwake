@@ -78,7 +78,7 @@ function standing(v: Pose, b: Bones, way: number, much: number, sway: number): v
   if (way === 0 || much <= 0) return; const y = v[HIPS + 1] - 0.953, x = v[HIPS], z = v[HIPS + 2];
   const lay = (k: number, X: number, Y: number, Z: number, grip: number, bend: number, out: number, down: number, back: number, tx: number, ty: number, tz: number): void => { const o = ARMS + k * LIMB; for (let i = 0; i < LIMB; i++) rests[i] = v[o + i]; arm(v, k, X + x, Y + y + sway, Z + z, grip, bend, out, down, back); bendBack(b, v); bendLimbs(b, v); aim(v, b, k, tx, ty, tz); for (let i = 0; i < LIMB; i++) { const w = v[o + i]; v[o + i] = rests[i]; rests[i] = w; } blend(v, k, much); };
   if (way === 1) { lay(0, 0.052, 1.000, -0.262, 0.42, 0.25, 0.8, 0.5, 0.5, -0.2, 0.9, -0.4); lay(1, -0.040, 0.982, -0.238, 0.45, 0.20, 0.8, 0.5, 0.5, 0.2, 0.9, -0.4); }
-  else if (way === 2) { lay(0, -0.050, 1.105, -0.275, 0.34, 0.20, 0.85, 0.75, 0.15, 0.1, 1, -0.1); lay(1, 0.048, 1.070, -0.240, 0.34, 0.20, 0.85, 0.75, 0.15, -0.1, 1, -0.1); }
+  else if (way === 2) { lay(0, -0.012, 1.100, -0.285, 0.56, 0.42, 0.85, 0.75, 0.15, 0.1, 1, -0.1); lay(1, 0.020, 1.068, -0.240, 0.50, 0.30, 0.85, 0.75, 0.15, -0.1, 1, -0.1); }
   else if (way === 3) lay(0, 0.150, 1.062, -0.205, 0.55, 0.35, 0.9, 0.2, 0.75, -0.3, 0.6, -0.7);
   else { lay(0, 0.035, 0.985, 0.225, 0.40, 0.1, 0.9, 0.2, 0.3, 0.2, 0.9, 0.2); lay(1, -0.055, 0.960, 0.235, 0.40, 0.1, 0.9, 0.2, 0.3, -0.2, 0.9, 0.2); }
 }
@@ -89,7 +89,7 @@ function resting(v: Pose, b: Bones, way: number, much: number, floor: boolean): 
   if (way === 0) { lay(0, 0.165 + kn * 1.3, 0.165 + kn * 0.2, -0.245, 0.20, 0.30, 0.95, 0.15, 0.55, -0.9, 0.2, -0.3); lay(1, -0.170 - kn * 1.3, 0.160 + kn * 0.2, -0.265, 0.24, 0.30, 0.95, 0.15, 0.55, 0.9, 0.2, -0.3); }
   else if (way === 1) { lay(0, 0.048, 0.155, -0.250, 0.42, 0.25, 0.9, 0.35, 0.45, -0.3, 0.9, -0.3); lay(1, -0.050, 0.140, -0.228, 0.40, 0.25, 0.9, 0.35, 0.45, 0.3, 0.9, -0.3); }
   else if (way === 2) { lay(0, 0.130 + kn, 0.190, -0.330, 0.34, 0.45, 0.95, 0.15, 0.5, -0.4, 0.8, -0.3); lay(1, -0.170 - kn * 1.3, 0.160, -0.235, 0.22, 0.30, 0.95, 0.15, 0.55, 0.9, 0.2, -0.3); }
-  else { lay(0, -0.050, 0.205, -0.250, 0.34, 0.20, 0.9, 0.6, 0.25, 0.1, 1, -0.1); lay(1, 0.048, 0.172, -0.215, 0.34, 0.20, 0.9, 0.6, 0.25, -0.1, 1, -0.1); }
+  else { lay(0, -0.012, 0.202, -0.262, 0.56, 0.42, 0.9, 0.6, 0.25, 0.1, 1, -0.1); lay(1, 0.020, 0.170, -0.218, 0.50, 0.30, 0.9, 0.6, 0.25, -0.1, 1, -0.1); }
 }
 const pauses = (d: Doing, salt: number, pace: number, least: number): number => ease(least, least + 0.25, noise(d.t * pace, 3.3 + salt + d.habit.dice * 40, 711));
 
@@ -107,6 +107,8 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     if (fresh) gait.fresh = true; else if (d.kind !== STANDS) land(d, kind, x, z, s.yaw, ground);
     const step = clamp(0.36 + 0.36 * s.pace / k, 0.40, 0.80) * habit.stride; if (walks) d.steps += s.pace / k * dt / step; else if (d.steps % 1 > 0.02) d.steps += (Math.ceil(d.steps) - d.steps) * (1 - Math.exp(-6 * dt));
     go(gait, { x, y, z, yaw: s.yaw, pitch: 0, pace: s.pace / k, gait: d.steps, slide: 0, wind: CALM, breath: 0.12 * habit.lively, step }, v, b, ground, dt, false); d.x = x; d.y = y; d.z = z; d.yaw = gait.yaw; still = 1 - gait.going;
+    // (Arms that hang go round with the shoulders.)
+    { const c = Math.cos(face[4]), n = Math.sin(face[4]); v[BREAST] += face[4]; for (const o of [ARMS, ARMS + LIMB]) { const a = v[o] - v[HIPS], q = v[o + 2] - v[HIPS + 2], e = v[o + POINTS], f = v[o + POINTS + 2]; v[o] = v[HIPS] + a * c - q * n; v[o + 2] = v[HIPS + 2] + a * n + q * c; v[o + POINTS] = e * c - f * n; v[o + POINTS + 2] = e * n + f * c; } }
     // People in long robes swing their arms little, and the old ones stoop.
     for (const i of [0, 1]) { const o = ARMS + i * LIMB; for (let q = 0; q < LIMB; q++) rests[q] = v[o + q]; hang(v, b, i, 0.05, 0.16, 0.34, 0.4); for (let q = 0; q < LIMB; q++) { const w = v[o + q]; v[o + q] = rests[q]; rests[q] = w; } rests[GRIP] = 0.24; rests[TWIST] = 0.2; rests[BEND] = 0.1; rests[SHRUG] = v[o + SHRUG]; blend(v, i, mix(0.35, 0.60, 1 - habit.lively * 0.5)); }
     v[HIPS_TURN + 1] -= habit.stoop * 0.4; v[BREAST + 1] -= habit.stoop * 1.5; v[HIPS + 2] += habit.stoop * 0.25;
@@ -115,7 +117,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     if (kind === LIES) { const { aback } = habit; put(v, aback ? ABACK : ASIDE); const slow = Math.sin(t * 1.15); if (aback) { v[BREAST + 1] += 0.016 * slow; v[ARMS + 1] += 0.010 * slow; } else { v[BREAST + 2] += 0.014 * slow; v[ARMS + LIMB + 1] += 0.004 * slow; v[BREAST + 1] += 0.012 * slow; } v[FACE + 1] += 0.05 * sway; v[LEGS + LIMB] += 0.02 * shift; }
     else {
       put(v, kind === SEAT ? seated(s.seat / k, habit.dice) : kind === FLOOR ? CROSSED : KNEELS); const lean = habitual(d, 1, 34, 3, 2.2), of = (n: number): number => kind === SEAT ? [-0.05, 0.10, -0.24][n] : [-0.02, 0.05, -0.12][n];
-      const how = (kind === KNEE ? 0 : mix(of(lean.was), of(lean.now), lean.k)) - habit.stoop * 1.2; v[BREAST + 1] += how + 0.011 * breath; v[HIPS_TURN + 1] += how * 0.35; v[BREAST + 2] += 0.030 * shift + 0.012 * sway; v[HIPS] += 0.014 * shift; v[HIPS_TURN + 2] += 0.02 * shift; v[BREAST] += 0.05 * sway;
+      v[BREAST] += face[4]; const how = (kind === KNEE ? 0 : mix(of(lean.was), of(lean.now), lean.k)) - habit.stoop * 1.2; v[BREAST + 1] += how + 0.011 * breath; v[HIPS_TURN + 1] += how * 0.35; v[BREAST + 2] += 0.030 * shift + 0.012 * sway; v[HIPS] += 0.014 * shift; v[HIPS_TURN + 2] += 0.02 * shift; v[BREAST] += 0.05 * sway;
       if (kind !== KNEE) { const w = habitual(d, 2, 23, 4, 1.6), first = (w.was + habit.rests) % 4, second = (w.now + habit.rests) % 4, q = w.k; resting(v, b, first, 1, kind === FLOOR); resting(v, b, second, q, kind === FLOOR); }
       else { arm(v, 0, 0.17, 0.43, -0.20, 0.25); arm(v, 1, -0.150, 0.560, -0.285, 0.30, 0.4, 0.9, 0.1, 0.5); bendBack(b, v); bendLimbs(b, v); aim(v, b, 0, -0.7, 0.4, -0.3); aim(v, b, 1, 0.9, 0.2, -0.3); }
     }
@@ -164,11 +166,11 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     const w = habitual(d, 4, 31, 3, 1.5), sw = 0.002 * Math.sin(t * 1.6), ways = habit.wide ? [1, 0, 1] : [4, 0, 1]; for (let i = 0; i < LIMB; i++) kept[i] = v[ARMS + i]; standing(v, b, ways[w.was], still * (1 - w.k), sw); standing(v, b, ways[w.now], still * w.k, sw); if (on > 0) { rests.set(kept); blend(v, 0, on); }
     fx = lx + 0.12 * noise(t * 0.17, 8, 724); fy = ly + 0.16 * noise(t * 0.13, 9, 725) + 0.05; fz = lz; tilt = 0.10 * noise(t * 0.10, 11, 726);
   } else if (does === "beckons") {
-    // Come with me: an arm held out, palm up, the fingers draw in twice or three times. Then a pause, and the arm sinks a little.
-    const T = 4.2, q = (d.first += dt / T), p = q - Math.floor(q), on = 0.35 + 0.65 * ease(0, 0.10, p) * (1 - ease(0.62, 0.80, p)), beat = Math.max(0, Math.sin((p - 0.10) / 0.50 * 3 * TAU - PI / 2) * 0.5 + 0.5) * ease(0.08, 0.14, p) * (1 - ease(0.56, 0.62, p)), h = v[HIPS + 1] - 0.953, look = clamp(face[0], -0.9, 0.9), c = Math.cos(look * 0.7), sn = Math.sin(look * 0.7), X = 0.24, Z = -0.38 + 0.10 * beat;
-    reach(0, X * c - Z * sn, mix(1.02, 1.20 + 0.055 * beat, on) + h, X * sn + Z * c, 0.10 + 0.75 * beat, 0.15 + 0.75 * beat, 0.90, 0.28, -0.1, ease(0.1, 0.6, on), 0.6, 0.75, 0.3); v[BREAST] += 0.10 * look; v[BREAST + 1] -= 0.03 + 0.03 * beat; if (walks) v[ARMS + LIMB + GRIP] = 0.25; focus = 0; tilt = -0.06 * beat;
+    // Come with me: an arm held out, palm up, and three times the forearm and the fingers draw in. Then the arm sinks, waits, and begins again. (The body turns a little the other way: this is where we go.)
+    const T = 3.9, q = (d.first += dt / T), p = q - Math.floor(q), on = ease(0, 0.12, p) * (1 - ease(0.76, 0.94, p)), beat = on * (0.5 - 0.5 * Math.cos(clamp((p - 0.13) / 0.60, 0, 1) * 3 * TAU)) ** 0.8, h = v[HIPS + 1] - 0.953, look = clamp(face[0], -0.8, 0.8), c = Math.cos(look * 0.8), sn = Math.sin(look * 0.8), X = 0.30 - 0.05 * beat, Z = -0.47 + 0.20 * beat;
+    reach(0, X * c - Z * sn, 1.175 + 0.135 * beat + h, X * sn + Z * c, 0.10 + 0.62 * beat, 0.05 + 0.75 * beat, 0.95, 0.22, 0.10, 0.18 + 0.82 * on, 0.55, 0.85, 0.15); v[ARMS + SHRUG] += 0.05 * on; v[BREAST] += 0.12 * look - 0.10 * on; v[BREAST + 1] -= 0.02 + 0.05 * beat; if (walks) v[ARMS + LIMB + GRIP] = 0.25; focus = 0; tilt = -0.05 * on - 0.05 * beat;
   } else if (does === "points" && hasAt) {
-    const wag = 0.015 * noise(t * 0.8, 5, 727), low = pauses(d, 5, 0.05, 0.30); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); touch(d, v, b, 0, ax, ay + wag, az, G * (1 - 0.35 * low), 0.0, 0.95, 1, 0.52); focus = 0.5;
+    const wag = 0.015 * noise(t * 0.8, 5, 727), low = pauses(d, 5, 0.05, 0.30); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); touch(d, v, b, 0, ax, ay + wag, az, G * (1 - 0.05 * low), 0.0, 0.95, 1, 0.5285); focus = 0.5;
   } else if (does === "plays" && !walks) {
     // A hand goes to the hollow, takes, and lets go at the next; else it rests, and now and then a chin is propped.
     const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(d, v, b, 0, ax, ay + 0.012 + lift, az, G, 0.55, pinch, 0.25); }
@@ -183,8 +185,8 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
   // --- Whoever speaks moves a little: the head with the words, a hand that lies idle goes along with some of them ---
   d.talk += (clamp(s.speaks, 0, 1) - d.talk) * (1 - Math.exp(-7 * dt)); const talk = d.talk;
   if (talk > 0.02 && kind !== LIES && (does === "stands" || does === "sits" || does === "squats" || does === "plays" && !hasAt || does === "carries")) {
-    const says = talk * ease(-0.10, 0.25, noise(t * 0.45, 7.7 + habit.dice * 9, 730)) * (1 - gait.going * 0.5 * (kind === STANDS ? 1 : 0)), i = does === "carries" || habit.dice > 0.5 ? 1 : 0, side = i ? -1 : 1, base = kind === STANDS ? v[HIPS + 1] + 0.17 : v[HIPS + 1] + 0.27, beat = noise(t * 1.7, 2.2, 731), other = noise(t * 1.3, 5.2, 732);
-    if (says > 0.01) reach(i, side * (0.215 + 0.05 * other), base + 0.06 * beat, v[HIPS + 2] - 0.31 - 0.04 * other, 0.16 + 0.16 * beat, 0.15 + 0.2 * beat, side * 0.75, 0.55, -0.35, says, 0.6, 0.75, 0.35);
+    const says = talk * ease(-0.10, 0.25, noise(t * 0.45, 7.7 + habit.dice * 9, 730)) * (1 - gait.going * 0.5 * (kind === STANDS ? 1 : 0)), i = does === "carries" || habit.dice > 0.5 ? 1 : 0, side = i ? -1 : 1, base = kind === STANDS ? v[HIPS + 1] + 0.17 : v[HIPS + 1] + 0.27, beat = noise(t * 1.9, 2.2, 731), other = noise(t * 1.4, 5.2, 732);
+    if (says > 0.01) reach(i, side * (0.225 + 0.09 * other), base + 0.03 + 0.11 * beat, v[HIPS + 2] - 0.335 - 0.07 * other, 0.14 + 0.22 * Math.max(0, beat), 0.10 + 0.35 * beat, side * (0.65 + 0.4 * other), 0.60, -0.35, says, 0.6, 0.75, 0.35);
   }
   // --- Where they look ---
   if (kind !== LIES) {
@@ -199,7 +201,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     // The head first, the shoulders after it: both like something with weight.
     const steps = Math.max(1, Math.ceil(dt / 0.02)), e = dt / steps, w = sure ? 7.5 : 5.5, bodyTo = clamp(Math.abs(yaw) > 0.35 ? yaw - Math.sign(yaw) * 0.35 : 0, -1.2, 1.2) * (kind === STANDS && still < 0.5 ? 0.25 : 0.42);
     for (let i = 0; i < steps; i++) { face[2] += (w * w * (yaw - face[0]) - 2 * w * face[2]) * e; face[3] += (w * w * (up - face[1]) - 2 * w * face[3]) * e; face[0] += clamp(face[2], -3.2, 3.2) * e; face[1] += clamp(face[3], -2.4, 2.4) * e; face[5] += (12 * (bodyTo - face[4]) - 7 * face[5]) * e; face[4] += face[5] * e; }
-    v[BREAST] += face[4]; const most = 1.12, rel = clamp(face[0] - v[BREAST], -most, most); v[FACE] = v[BREAST] + rel; v[FACE + 1] = clamp(face[1], -1.0, 0.75) - 0.03 * Math.abs(rel); v[FACE + 2] = 0.35 * v[BREAST + 2] + tilt - 0.06 * rel;
+    const most = 1.12, rel = clamp(face[0] - v[BREAST], -most, most); v[FACE] = v[BREAST] + rel; v[FACE + 1] = clamp(face[1], -1.0, 0.75) - 0.03 * Math.abs(rel); v[FACE + 2] = 0.35 * v[BREAST + 2] + tilt - 0.06 * rel;
     if (talk > 0.01) { const q = noise(t * 2.1, 1.1, 735), r = noise(t * 1.5, 3.7, 736); v[FACE + 1] += talk * (0.055 * q + 0.02 * Math.sin(t * 7.1) * Math.max(0, r)); v[FACE] += talk * 0.06 * r; v[FACE + 2] += talk * 0.05 * noise(t * 1.1, 9.1, 737); v[BREAST + 1] += talk * 0.012 * q; }
     // A nod: down, and up again.
     const n = clamp(s.nods, 0, 1); if (n > 0) { const q = Math.sin(PI * n) ** 1.3 * 0.30 + 0.07 * Math.sin(PI * clamp(n / 0.4, 0, 1)); v[FACE + 1] -= q; v[BREAST + 1] -= q * 0.16; }
