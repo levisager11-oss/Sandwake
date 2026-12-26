@@ -11,7 +11,7 @@ export const THINGS = 37;
 /** Uniforms of both. `uDay`, `uLamp`: what the probe says, already with the light of the hour; `uDayWay`, `uLampWay`: where it mostly comes from (not longer than 1). */
 const LIGHT = /* glsl */`
 precision highp float; precision highp int;
-uniform vec3 uDay, uDayWay, uLamp, uLampWay, uSunAt, uSunTint_, uEyeAt; uniform mat4 uStand; // (how the board stands in the space that the eye and the sun are told in)
+uniform vec3 uDay, uDayWay, uLamp, uLampWay, uSunAt, uSunTint_, uEyeAt;
 ${PROBE_GLSL}`;
 
 /** No pebble is an egg: a little boxy, and bulging differently in every direction. How far out it reaches along d (w), and which way it looks there. */
@@ -23,7 +23,7 @@ vec4 pebble(vec3 d, float own) {
 `;
 export const BOARD_VERTEX = /* glsl */`
 precision highp float; precision highp int;
-uniform vec4 uThing[${THINGS * 3}]; uniform vec4 uLooks[${THINGS}]; uniform vec3 uEyeAt, uSunAt;
+uniform vec4 uThing[${THINGS * 3}]; uniform vec4 uLooks[${THINGS}]; uniform mat4 uStand; uniform vec3 uEyeAt, uSunAt;
 in vec2 aLay; in float aWhat;
 ${LUMPS}out vec3 vAt, vDir, vHouse; out vec2 vLay; flat out int vWhat; flat out vec3 vEye, vSun;
 void main() {

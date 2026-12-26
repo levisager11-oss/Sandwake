@@ -285,6 +285,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     course.giveUp(); toTitle();
     if (mode === "together") return; if (mode === "free") toFree(); else if (mode === "today") visit(() => { change(day.craft); return dawn(); }, day.hour); else if (mode === "school") yard(); else home();
   };
+  ui.menu.onAboard = () => stay.leave(() => climbIn());
   ui.menu.onOpen = () => { input.clear(); ui.chooser.on = false; if (document.pointerLockElement) document.exitPointerLock(); };
   ui.menu.onClose = () => { ui.chooser.on = !flying; awake = flying ? 0 : awake; input.clear(); };
   function toTitle(): void {
@@ -1001,7 +1002,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (The chart covers everything: nothing behind it has to be drawn or moved.)
     { const may = mayLook() && !map.isOpen && !photo.isOpen; map.offer(may); photo.offer(may && mode === "free"); }
     map.frame(real);
-    { const { run } = course; ui.menu.offer(!map.isOpen && !photo.isOpen && !underway && !ui.ways.asking && !ui.sheetOpen && fell < 0); ui.menu.where(!flying ? "title" : run.free || run.end ? "flight" : "journey"); ui.menu.frame(input.source); }
+    { const { run } = course; ui.menu.offer(!map.isOpen && !photo.isOpen && !underway && !ui.ways.asking && !ui.sheetOpen && fell < 0); ui.menu.within(stay.on); ui.menu.where(!flying ? "title" : run.free || run.end ? "flight" : "journey"); ui.menu.frame(input.source); }
     if (map.covers && !(mode === "together" && company.aloft)) { sound.pause(true, true); return; }
     if (map.covers) draw = false; // (the others fly on, and so does one's own aircraft)
     // (Nobody can stop the time for others: together, the practice pilot flies while one is busy.)
@@ -1015,7 +1016,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (stay.on && !stay.gazing) {
       stage.time = later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); footUi.other(stay.also ? T[stay.also.says] : null); { const { clasp } = stay; footUi.ring(!!clasp, clasp && T[clasp.says], clasp?.much ?? 0, 0); } stay.frame(dt, stage.time);
       const w = stay.walker; if (w) { tread.floor = "sand"; tread.hard = 1; tread.indoors = 1; tread.pace = w.pace; tread.breath = w.breath; tread.slide = 0; tread.steps = w.steps.length; tread.deep = 0; tread.works = null; w.steps.length = 0; }
-      Object.assign(around, { ahead: 1e9, inside: 0, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null, room: stay.room, rest: stay.resting });
+      Object.assign(around, { ahead: 1e9, inside: stay.gust.over, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null, room: stay.room, rest: stay.resting });
       sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = false; ui.frame(seen, input, dt || real, "", ""); if (draw) stage.draw(seen.t, dt);
       return;
     }
@@ -1181,7 +1182,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           guest = h; stay.enter(h); await fly(2);
           // Once round the well, looking across it, then up into the dome.
           let k = 0; const round = async (seconds: number, r: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const a = k * 0.55, w = stay.walker; if (w) Object.assign(w, { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: Math.PI * 2 - a + 0.5, pitch, vx: 0, vz: 0 }); return false; });
-          const walks = await round(6, 8, 0.05), up = await round(4, 7, 0.75); stay.drop(); guest = null; put(sat); return { ready, making, walks, up };
+          const walks = await round(6, 8, 0.05), up = await round(4, 7, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
+          rooms.push(["rooms being made", await fly(25, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, { x: Math.sin(k * 0.4) * 8, z: Math.cos(k * 0.4) * 8, yaw: Math.PI * 2 - k * 0.4 + 0.5, pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
+          // In each of them somebody stands near its middle and looks round.
+          for (const [i, x, z] of [[1, 0.3, 16.8], [2, 0.6, 16.4], [3, 0.6, 15.6], [4, 2.2, 25.6]] as const) if (stay.ready(i)) rooms.push([parts[i].name, await fly(4, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
+          stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(5, 8, 0.1)]);
+          stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms };
         },
       }, say) + "\n" + facts();
     } finally { measuring = false; put(was); if (wasRunning) go(); }

@@ -57,5 +57,5 @@ export function hearthRoom(): Room {
   for (const [k, x, q] of [[0, 0.78, 0.15], [1, 1.10, 0.12], [2, 1.38, 0.095]] as const) { m.dish("pan " + k, BRASS, x, 2.42 - q * 0.4, 15.34, q, 0.25, 0.035); m.log("pan hook " + k, IRON, [x, 2.42 + q * 0.6, 15.345], [x, 2.71, 15.35], 0.008, 0.006, 5); }
   m.lamp([w - 0.16, 1.55, 17.9], 0.55); m.lamp([-w + 0.16, 1.62, 15.4], 0.5); void last;
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[-w + 0.40, 15.05, 0.28], [-w + 0.40, 15.75, 0.30], [-w + 0.40, 16.45, 0.26], [2.2, 14.6, 0.42], [-2.25, 19.0, 0.28]], boxes: [[1.72, 16.5, 0.46, 1.25], [0, z1 - deep / 2, 1.45, deep / 2], [2.15, z1 - 0.4, 0.55, 0.42], [-1.75, 18.25, 0.17, 0.17]] });
-  return { name: "hearth", surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [4.7, 4.3], burn: [0.36, 0.36], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.5, 13.4], to: [2.6, 2.6, 19.2], step: 0.75, up: 0.9 } };
+  return { name: "hearth", surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [5.2, 4.8], burn: [0.36, 0.36], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.5, 13.4], to: [2.6, 2.6, 19.2], step: 0.75, up: 0.9 } };
 }

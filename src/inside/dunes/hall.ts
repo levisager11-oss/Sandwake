@@ -1,5 +1,6 @@
 // The inside of a haven in the rock of the dunes: a hall round a deep well. An arcade carries a gallery round most of it, a stair leads up along the wall, and
 // over it stands a dome pierced with many small holes, as in old bath houses: discs of sunlight wander over walls and floor all day long.
+import { POT } from "../things";
 import { noise } from "../../world/noise";
 import { alongSide, alongWall, arch, ASHLAR, between, clamp, COURSES, holed, LIMED, mix, onFloor, round, smooth, TAU, through, WORN, WOVEN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 
@@ -158,10 +159,11 @@ const planks = 11, deep = HALL.r + 0.12 - ri; for (let k = 0; k < planks; k++) {
   for (const [k, tint, long] of [[1, [0.245, 0.060, 0.045], 2.7], [4, [0.050, 0.080, 0.175], 3.2], [6, [0.37, 0.215, 0.075], 2.4], [9, [0.225, 0.060, 0.060], 3.0]] as const) {
     const am = GALLERY.from + BAY * k; add("banner " + k, cloth(tint), 14, 10, (u, v) => { const y = mix(rail - long, rail + 0.04, v); /* (It hangs over the ledges, and lies on the upper one.) */ return round(am + mix(0.72, -0.72, u) / front, front - mix(0.20, 0.10, smooth(floor + 0.1, rail, y)) - 0.03 * Math.sin(u * 17 + v * 2) * (1.2 - v), y); });
   }
+  const POTS = [[0.006, -0.225], [0.026, -0.212], [0.020, -0.195], [0.078, -0.172], [0.130, -0.132], [0.154, -0.085], [0.148, -0.040], [0.116, -0.008], [0.104, 0.004], [0.118, 0.020]] as const;
   const lamp = (a: number, r: number, y: number, hangs: number, bright = 1): void => {
     const at = round(a, r, y), k = lamps.length, warm = 0.92 + 0.16 * ((k * 0.618) % 1); lamps.push({ at, size: 0.085, light: [1.0 * bright * warm, 0.63 * bright * warm, 0.32 * bright * warm] });
     // (A pot of brass, open below its rim where the light comes out, and what it hangs on.)
-    add("lamp " + k, { skin: 1, size: 0.4, tint: [0.42, 0.25, 0.10], shine: 0.5, rough: 0.2 }, 10, 3, (u, v) => { const w = TAU * u, q = [0.02, 0.13, 0.155, 0.10][Math.round(v * 3)] ?? 0.1, h = [-0.20, -0.15, -0.06, 0.02][Math.round(v * 3)] ?? 0; return [at[0] + Math.sin(w) * q, at[1] + h - 0.09, at[2] + Math.cos(w) * q]; });
+    add("lamp " + k, POT, 16, POTS.length - 1, (u, v) => { const w = TAU * u, i = Math.min(POTS.length - 2, Math.floor(v * (POTS.length - 1))), f = v * (POTS.length - 1) - i, q = mix(POTS[i][0], POTS[i + 1][0], f), h = mix(POTS[i][1], POTS[i + 1][1], f); return [at[0] + Math.sin(w) * q, at[1] + h - 0.09, at[2] + Math.cos(w) * q]; });
     if (hangs > 0) for (const e of [0, 1]) add("chain " + k + e, { skin: 3, size: 0.5, tint: [0.09, 0.07, 0.055], shine: 0.2, rough: 0.3 }, 1, Math.max(1, Math.round(hangs / 2)), (u, v) => { const w = (u - 0.5) * 0.02; return [at[0] + (e ? 0 : w), at[1] - 0.05 + hangs * v, at[2] + (e ? w : 0)]; });
   };
   // Nine on long chains over the well, one a little higher than the other; one in every second bay; two by the gate; some up on the gallery.

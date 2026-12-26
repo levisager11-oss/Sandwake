@@ -31,5 +31,5 @@ export function restRoom(): Room {
   m.box("lute body", WOOD, 2.55, 0.02, 19.22, 0.15, 0.46, 0.05, -0.5, { worn: 0.045 }); m.log("lute neck", PALE_WOOD, [2.54, 0.46, 19.24], [2.66, 1.05, 19.38], 0.022, 0.016, 6); void UMBER; void TAU;
   m.lamp([-w + 0.14, 1.555, 15.58], 0.55, 0, true); m.lamp([-w + 0.14, 1.555, 18.08], 0.55, 0, true); m.lamp([tx + 0.05, 1.95, tz + 0.02], 0.8, 1.35); m.lamp([1.55, 0.20, 16.35], 0.28, 0, true); void PALE_WOOD;
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[1.05, 15.95, 0.26]], boxes: [[tx, tz, 0.60, 0.36], [2.42, 14.75, 0.34, 0.50], [-2.0, 19.05, 0.8, 0.4], [2.6, 19.3, 0.2, 0.2]] });
-  return { name: "rest", surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [5.4, 4.6], burn: [0.30, 0.36], white: [0.90, 1.0, 1.20], probes: { from: [-2.5, 0.4, 13.4], to: [3.6, 2.4, 19.2], step: 0.75, up: 0.8 } };
+  return { name: "rest", surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [6.7, 5.7], burn: [0.30, 0.36], white: [0.90, 1.0, 1.20], probes: { from: [-2.5, 0.4, 13.4], to: [3.6, 2.4, 19.2], step: 0.75, up: 0.8 } };
 }

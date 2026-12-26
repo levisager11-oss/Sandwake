@@ -22,6 +22,8 @@ export interface Life {
   /** Who is beckoning or leading the way just now (their place in the list), or -1. */
   readonly leads: number;
   step(dt: number, guest: Guest): void;
+  /** A storm passes over the roof, 0 to 1: they look up for a moment, and speak less. */
+  over: number;
   /** Nobody is walked through: keeps the guest out of whoever stands there. */
   solid(at: { x: number; z: number }, y: number): void;
   /** Who plays against the guest sits at the board, and does what the game says (or nothing in particular: null). */
@@ -91,7 +93,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
   const speak = (n: number, mood: Mood): void => { said.push({ who: n, mood }); all[n]!.me.speaks = 1; };
 
   // --- The one who shows the way -----------------------------------------------------------------------------------------------------
-  let time = 0, found = false, leads = -1, stage: "off" | "gets up" | "leads" | "points" | "goes home" = "off", since = 0, asked = 0, playing: Partial<Pick<Somebody, "at" | "does" | "looks" | "nods">> | null = null, plays = false;
+  let time = 0, found = false, leads = -1, stage: "off" | "gets up" | "leads" | "points" | "goes home" = "off", since = 0, asked = 0, playing: Partial<Pick<Somebody, "at" | "does" | "looks" | "nods">> | null = null, plays = false, heard = false, up = 0;
   const last: Place = { part: LO, x: 1.35, z: 21.10, yaw: Math.PI - 1.1, does: "points", at: [HIDDEN.x, 1.45, LOFT.z1 - 0.25] };
   function show(dt: number, guest: Guest): void {
     const p = all[leads]!, { me } = p, far = Math.hypot(guest.x - me.x, guest.z - me.z), face = toward(guest.x - me.x, guest.z - me.z); since += dt; me.looks = [guest.x, guest.y + 1.5, guest.z];
@@ -106,10 +108,10 @@ export function newLife(house: House, seed: number, hour: number): Life {
   }
   const life: Life = {
     get people() { return all.map((p) => p && p.me); }, said, get found() { return found; }, get leads() { return leads; }, player,
-    plays(how) { playing = how; plays = how !== null; },
+    over: 0, plays(how) { playing = how; plays = how !== null; },
     solid(at, y) { for (const p of all) { if (!p) continue; const { me } = p; if (Math.abs(me.y - y) > 1.2 || me.does === "sleeps") continue; const dx = at.x - me.x, dz = at.z - me.z, d = Math.hypot(dx, dz) || 1e-6, r = me.pace > 0.05 ? 0.42 : 0.55; if (d < r) { at.x = me.x + dx / d * r; at.z = me.z + dz / d * r; } } },
     step(dt, guest) {
-      said.length = 0; time += dt; const k = house.part(guest.x, guest.z); if (k === HI) { house.into(HI, guest.x, guest.z, o); if (o.z > HIDDEN.z - HIDDEN.r) found = true; }
+      said.length = 0; time += dt; if (life.over > 0.22 && !heard) { heard = true; up = 6.5; const n = all.findIndex((p, i) => !!p && i !== leads && house.part(p.me.x, p.me.z) === house.part(guest.x, guest.z) && p.me.does !== "sleeps" && p.me.mask !== "green"); if (n >= 0) speak(n, "hushes"); } else if (life.over < 0.05) heard = false; up -= dt; const k = house.part(guest.x, guest.z); if (k === HI) { house.into(HI, guest.x, guest.z, o); if (o.z > HIDDEN.z - HIDDEN.r) found = true; }
       house.into(LO, guest.x, guest.z, o); const near = k === HI || k === LO && o.z > 20.6;
       // Whoever has been in here for two minutes and has not come near it is shown the way; and once more, by whoever is there, if they are about to leave. Whoever pays no heed is left alone.
       if (!found && !near && leads < 0 && !plays && (asked === 0 && time > PATIENCE || asked === 1 && time > PATIENCE + 100 && k === 0 && Math.hypot(guest.x, guest.z - 11) < 3.5)) {
@@ -127,7 +129,9 @@ export function newLife(house: House, seed: number, hour: number): Life {
         const d = Math.hypot(guest.x - me.x, guest.z - me.z), here = Math.abs(guest.y - me.y) < 1.6 && house.part(me.x, me.z) === k; if (me.does === "sleeps") continue;
         if (here && d < 3.4 && p.greeted <= 0) { p.greeted = 45 + 40 * dice(); p.looksFor = 1.8 + 2.2 * dice(); const q = dice(); if (q < 0.45) me.nods = 1; if (q > 0.25 && q < 0.75) speak(n, me.mask === "green" ? "thinks" : q < 0.62 ? "greets" : "mutters"); if (me.mask === "green") { said.pop(); me.speaks = 0; } }
         p.greeted -= dt; p.looksFor -= dt; me.looks = p.looksFor > 0 ? [guest.x, guest.y + 1.55, guest.z] : null;
-        if ((p.says -= dt) < 0) { p.says = 11 + 26 * dice(); if (here && d < 17 && me.mask !== "green") speak(n, (["mutters", "hums", "thinks", "agrees", "laughs"] as const)[Math.floor(dice() * (night ? 3 : 5))]); }
+        // (Up there something goes over them. One after the other they look, and go on.)
+        if (up > 0 && up < 6 - 0.23 * n && up > 1.4 - 0.1 * n) me.looks = [me.x * 0.75, me.y + 9, me.z * 0.75];
+        if ((p.says -= dt * (1 - 0.75 * life.over)) < 0) { p.says = 11 + 26 * dice(); if (here && d < 17 && me.mask !== "green") speak(n, (["mutters", "hums", "thinks", "agrees", "laughs"] as const)[Math.floor(dice() * (night ? 3 : 5))]); }
       }
       // (The two who talk look at each other.)
       const a = all[talkers[0]]?.me, b = all[talkers[1]]?.me; if (a && b) { if (!a.looks) a.looks = [b.x, b.y + 1.55, b.z]; if (!b.looks) b.looks = [a.x, a.y + 1.55, a.z]; }

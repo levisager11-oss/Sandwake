@@ -10,11 +10,13 @@ export interface Menu {
   offer(on: boolean): void;
   /** Where one is: a flight can be left, and leaving a journey is asked twice. */
   where(place: "title" | "flight" | "journey"): void;
+  /** One is inside a haven: from here one gets straight back to the aircraft. */
+  within(on: boolean): void;
   /** The level of quality that is drawn just now. */
   level(now: number): void;
   /** Once a picture, also while time stands still: the gamepad. */
   frame(source: string): void;
-  onOpen: () => void; onClose: () => void; onTitle: () => void;
+  onOpen: () => void; onClose: () => void; onTitle: () => void; onAboard: () => void;
 }
 
 const el = (tag: string, cls: string, text = ""): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
@@ -30,7 +32,8 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
     menu.close(); menu.onTitle();
   });
   const acts = el("div", "acts"), rows = el("div", "rows"), keys = el("dl", "keys");
-  acts.append(go, away);
+  const aboard = act(T.toAircraft, "", () => { menu.close(); menu.onAboard(); }); aboard.hidden = true;
+  acts.append(go, aboard, away); let inside = false;
 
   // --- What one can set ---------------------------------------------------------------------------
   const showing: (() => void)[] = [];
@@ -77,12 +80,12 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
   }, { capture: true });
 
   const menu: Menu = {
-    onOpen: () => {}, onClose: () => {}, onTitle: () => {},
+    onOpen: () => {}, onClose: () => {}, onTitle: () => {}, onAboard: () => {},
     get isOpen() { return isOpen; },
     open() {
       if (isOpen) return;
       isOpen = true; sure = false; since = performance.now(); away.textContent = T.endToTitle; away.classList.remove("sure");
-      away.hidden = place === "title"; go.textContent = place === "title" ? T.done : T.close;
+      away.hidden = place === "title"; aboard.hidden = !inside; go.textContent = place === "title" ? T.done : inside ? T.stay : T.close;
       for (const show of showing) show();
       veil.hidden = false; root.classList.add("menued"); button.setAttribute("aria-expanded", "true"); box.scrollTop = 0;
       menu.onOpen();
@@ -95,6 +98,7 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
     },
     offer(there) { if (button.hidden === there) button.hidden = !there; },
     where(now) { place = now; },
+    within(yes) { inside = yes; },
     level(now) { drawn = now; if (isOpen) for (const show of showing) show(); },
     frame(source) {
       if (isOpen) tell(source);

@@ -7,6 +7,8 @@ export const WOOD: Stuff = { skin: 2, size: 1.7, tint: [0.200, 0.146, 0.104], sh
 export const CLAY = of(WORN, [0.42, 0.295, 0.222], 0.5, 0.10), GLAZED = of(WORN, [0.10, 0.21, 0.25], 0.15, 0.6), IRON: Stuff = { skin: 3, size: 0.6, tint: [0.10, 0.085, 0.075], shine: 0.25, rough: 0.6 }, BRASS: Stuff = { skin: 1, size: 0.4, tint: [0.42, 0.25, 0.10], shine: 0.5, rough: 0.2 }, BREAD = of(WORN, [0.56, 0.36, 0.18], 1.1, 0.03), SOOT = of(LIMED, [0.10, 0.085, 0.075], 1);
 export const woven = (tint: P3, stripes = 0): Stuff => ({ skin: WOVEN, size: stripes, tint, shine: 0, rough: 1 });
 export const picture = (n: number, rough = 1): Stuff => ({ skin: PAINTED, size: n, tint: n > 2 ? [0.93, 1.0, 1.12] : [1, 1, 1], shine: 0.02, rough });
+/** The pot of a lamp: brass gone brown. (Its own flame shines on it from so near that anything lighter would only be a yellow patch.) */
+export const POT: Stuff = { skin: 1, size: 0.4, tint: [0.150, 0.102, 0.058], shine: 0.7, rough: 0.25 };
 export const LINEN: P3 = [0.74, 0.665, 0.54], INDIGO: P3 = [0.055, 0.085, 0.21], MADDER: P3 = [0.27, 0.070, 0.050], OCHRE: P3 = [0.42, 0.25, 0.085], SAGE: P3 = [0.205, 0.235, 0.155], UMBER: P3 = [0.19, 0.115, 0.07];
 
 type At = Surface["at"]; type Lay = Surface["lay"];
@@ -95,7 +97,7 @@ export function maker(surfaces: Surface[], lamps: Lamp[]): Make {
     },
     lamp(at, bright, hangs = 0, stand = false) {
       const k = lamps.length, warm = bright * (0.92 + 0.16 * ((k * 0.618) % 1)); lamps.push({ at, size: 0.05, light: [warm, 0.63 * warm, 0.32 * warm] });
-      make.turned("lamp " + k, BRASS, at[0], at[1] - 0.17, at[2], stand ? [[0.09, 0], [0.03, 0.03], [0.03, 0.06], [0.075, 0.10], [0.085, 0.13], [0.06, 0.15]] : [[0.012, 0], [0.09, 0.03], [0.11, 0.085], [0.075, 0.15]], { round: 10, fine: 1 });
+      make.turned("lamp " + k, POT, at[0], at[1] - 0.17, at[2], stand ? [[0.09, 0], [0.085, 0.008], [0.04, 0.02], [0.026, 0.04], [0.03, 0.06], [0.055, 0.085], [0.078, 0.11], [0.085, 0.13], [0.078, 0.144], [0.062, 0.15]] : [[0.004, 0], [0.018, 0.008], [0.014, 0.02], [0.055, 0.034], [0.092, 0.06], [0.108, 0.09], [0.102, 0.118], [0.080, 0.138], [0.074, 0.146], [0.084, 0.155]], { round: 16, fine: 1 });
       if (hangs > 0) for (const e of [0, 1]) add("chain " + k + e, { skin: 3, size: 0.5, tint: [0.09, 0.07, 0.055], shine: 0.2, rough: 0.3 }, 1, Math.max(1, Math.round(hangs / 2)), (u, v) => { const w = (u - 0.5) * 0.016; return [at[0] + (e ? 0 : w), at[1] - 0.05 + hangs * v, at[2] + (e ? w : 0)]; });
     },
   };

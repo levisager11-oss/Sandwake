@@ -105,7 +105,7 @@ export function* raisePart({ name, room, turn }: Part, skins: Texture, over: () 
     update(at, light, eye, t, night) {
       const u = own; u.uSeconds.value = t % 3600; (u.uEyeAt.value as Vector3).copy(eye); (u.uSunAt.value as Vector3).copy(at); sunTint.copy(light.sun).multiplyScalar(at.y > 0 ? light.direct : 0); skyTint.copy(light.sky);
       // (By day some of the lamps are out where there is daylight, and those that burn look pale beside the sun. A fire is never still.)
-      const flick = fires.length ? 1 + 0.07 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 17.7 + 2) * Math.sin(t * 2.9) : 1, burn = (room.burn[0] + (room.burn[1] - room.burn[0]) * night) * flick; lampTint.setRGB(burn * white[0], burn * white[1], burn * white[2]); u.uFlames.value = 0.75 + 0.25 * night;
+      const flick = fires.length ? 1 + 0.07 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 17.7 + 2) * Math.sin(t * 2.9) : 1, gust = own.uDraught.value as number - 1, burn = (room.burn[0] + (room.burn[1] - room.burn[0]) * night) * flick * (1 - 0.055 * gust * (1 + Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1) + 0.5 * Math.sin(t * 23))); lampTint.setRGB(burn * white[0], burn * white[1], burn * white[2]); u.uFlames.value = 0.75 + 0.25 * night;
       const [ds, dl] = told.usual; behind.setRGB(0.6 * (ds[0] * light.sky.r + dl[0] * burn), 0.52 * (ds[1] * light.sky.g + dl[1] * burn), 0.4 * (ds[2] * light.sky.b + dl[2] * burn));
       if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } beams.visible = at.y > 0.02;
     },
