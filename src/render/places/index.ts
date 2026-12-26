@@ -113,7 +113,7 @@ const KNOWN = 5200, AHEAD = 600, seenFrom = (p: Place): number => KINDS[p.kind]?
 /** Time for all of it in one picture (ms), and points sent to the graphics card in one. */
 const BUDGET = 1.4, SENT = 7000;
 /** A friend's wreck is wanted sooner than all else that lies there, by so much (m); and somebody on foot this near to one waits for it (m): then there is more time for it (ms). */
-const SOONER = 2000, NEAR = 260, HASTE = 3;
+const SOONER = 2000, NEAR = 260, HASTE = 2.4;
 const isFriend = (p: Place | null): boolean => !!p && isFallen(p) && p.fell !== undefined;
 
 interface Slot { place: Place | null; mould: Mould; parts: Parts | null; geometry: BufferGeometry; mesh: Mesh; work: Generator<void> | null; built: boolean; sent: number; y: number; caster: Caster | null; far: number; ball: Sphere; finds: { find: Find; mesh: Mesh }[] }
