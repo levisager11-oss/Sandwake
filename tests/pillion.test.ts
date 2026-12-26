@@ -7,7 +7,18 @@ import { createFlight, step } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft as Kind } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
 import { createCraft, type Berth, type Craft } from "../src/render/craft";
+import { CELLS } from "../src/render/craft/cells";
+import { FULMAR_KIT } from "../src/render/craft/fulmar";
+import { HERON_KIT } from "../src/render/craft/heron";
 import { jointsFor, SIDES } from "../src/render/craft/joints";
+import type { Kit } from "../src/render/craft/kit";
+import { LAMMER_KIT } from "../src/render/craft/lammer";
+import { buildPillion, foldPillion } from "../src/render/craft/pillion";
+import { SHRIKE_KIT } from "../src/render/craft/shrike";
+import { AFAR, CAST, FULL, Solid } from "../src/render/craft/solid";
+import { SWIFT_KIT } from "../src/render/craft/swift";
+
+const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
 
 beforeAll(() => {
   // Nobody looks at the paint here: a pen that draws nothing.
@@ -48,17 +59,42 @@ describe.each(CRAFTS.map((c) => [c] as const))("the second seat of the %s", (kin
   beforeAll(() => { m = createCraft(kind, { fine: false, level: 3 }); run(newPose(), 2, 40); });
 
   it("is a bundle of few triangles while it is folded, and no draw of its own when it is out", () => {
+    const kit = KITS[kind], size = (detail: number, name: string): number => { const s = new Solid(detail, kit.seen, kit.spare?.[detail]); buildPillion(s, kit.pillion!, CELLS); expect(s.triangles).toBe(0); return (s.extras.get(name)?.length ?? 0) / 3; };
+    expect(size(FULL, "pack")).toBeLessThan(500); expect(size(AFAR, "pack")).toBeLessThan(260); expect(size(CAST, "pack")).toBe(0);
+    expect(size(FULL, "seat") + size(FULL, "belt")).toBeLessThan(3200); expect(size(AFAR, "seat") + size(AFAR, "belt")).toBeLessThan(900); expect(size(CAST, "seat")).toBeLessThan(120);
     const parts = m.group.children.length, bundle = drawn();
-    m.seat!(0.001); const open = drawn();
-    m.seat!(1, true); const taken = drawn();
+    m.seat!(0.001); const open = drawn(); m.seat!(1, true);
+    expect(drawn()).not.toBe(bundle); expect(open).not.toBe(bundle);
     m.seat!(0); expect(drawn()).toBe(bundle);
     expect(m.group.children.length).toBe(parts);
-    const { index } = (m.group.children[0] as Mesh).geometry;
-    expect(index!.count).toBeGreaterThan(0);
-    // (What there is without any seat is what both have in common.)
-    const extras = (n: number): number => n - Math.min(bundle, open);
-    expect(extras(open)).toBeLessThan(3600); expect(extras(taken)).toBeLessThan(3600);
+    // Joints are numbered with one byte.
     expect(jointsFor(12)).toBeLessThanOrEqual(256);
+  });
+
+  it("unfolds in one smooth movement, on the hull and never through it", () => {
+    const { pillion, skin } = KITS[kind], was = new Map<number, number[]>();
+    for (let i = 0; i <= 200; i++) foldPillion(pillion!, i / 200, (joint, f) => {
+      const now = [...f], old = was.get(joint); was.set(joint, now);
+      for (const v of now) expect(Number.isFinite(v)).toBe(true);
+      if (old) for (let k = 0; k < 9; k++) expect(Math.abs(now[k] - old[k]), `joint ${joint} at ${i / 200}`).toBeLessThan(0.03);
+      if (i === 200) [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0].forEach((v, k) => expect(now[k]).toBeCloseTo(v, 1));
+      // What one sits on stays above the back.
+      if (joint === SIDES - 3) { const [, y, z] = pillion!.hip; expect(f[10] + f[4] * y + f[7] * z).toBeGreaterThan(skin.floor(f[11] + f[5] * y + f[8] * z) - 0.13); }
+    });
+  });
+
+  it("gives a free view to the rear, and nothing so near that the lens would cut it", () => {
+    const pose = newPose(), f = createFlight(SPECS[kind], { x: 0, z: 0, y: 600, heading: 0, speed: 42 });
+    m.seat!(1, false);
+    for (let i = 0; i < 240; i++) { step(f, { x: 0, y: 0, beat: 0, fold: 0 }, calm, 1 / 60); f.events.length = 0; poseWings(f, { x: 0, y: 0, beat: 0, fold: 0 }, pose, 1 / 60); m.update(pose, f.speed, f.t, 1 / 60); }
+    m.berth!(at);
+    expect(at.eye.y - at.hip.y).toBeCloseTo(0.76, 2);
+    let high = -9, near = 9;
+    corners(m, (x, y, z) => { const dx = x - at.eye.x, dy = y - at.eye.y, dz = z - at.eye.z; near = Math.min(near, Math.hypot(dx, dy, dz)); if (dz > 0.4 && Math.abs(dx) < 1.3 * dz) high = Math.max(high, dy / dz); });
+    // (62 degrees high: the lower third of the picture ends 0.2 below the middle, as long as the aircraft flies level.)
+    expect(high).toBeLessThan(-0.2 + 0.015);
+    expect(near).toBeGreaterThan(0.42);
+    m.seat!(0);
   });
 
   it("leaves whoever sits there alone, whatever the wings do", () => {

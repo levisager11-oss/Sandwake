@@ -5,7 +5,7 @@
 // part of the mesh of everything hard: no draw call, and while it is folded only the bundle is there.
 import type { Vector3 } from "three";
 import type { Cells } from "./cells";
-import { copy, frame, pitch, place, walk, type Frame } from "./frame";
+import { aim, copy, frame, pitch, place, walk, type Frame } from "./frame";
 import { SEAT_LEG, SEAT_PAN, SEAT_REST, SEAT_STEP } from "./joints";
 import { bar, tubeThrough } from "./parts";
 import { CAST, type Solid } from "./solid";
@@ -78,7 +78,7 @@ export function foldPillion(plan: PillionPlan, out: number, put: (joint: number,
 // --- What all of them are made of ---
 
 /** A line through corners, each of them rounded. */
-export function bent(corners: readonly Point[], round: number, steps = 2): Point[] {
+export function bent(corners: readonly Point[], round: number, steps = 3): Point[] {
   const out: Point[] = [corners[0]];
   for (let i = 1; i < corners.length - 1; i++) {
     const p = corners[i], way = (q: Point): Point => { const d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]], l = Math.hypot(d[0], d[1], d[2]), k = Math.min(round, l * 0.49) / l; return [d[0] * k, d[1] * k, d[2] * k]; };
@@ -90,10 +90,38 @@ export function bent(corners: readonly Point[], round: number, steps = 2): Point
 }
 /** A steel tube, bent. */
 export const tube = (s: Solid, corners: readonly Point[], r: number, round = 0.05, sides = 7): void => { s.shade = 1; tubeThrough(s, corners.length > 2 ? bent(corners, round) : corners, () => r, sides); };
-/** A band of leather or cloth through points, its flat side to `up`. */
-export function band(s: Solid, points: readonly Point[], wide: number, thick: number, up: Point = [0, 1, 0]): void { for (let i = 1; i < points.length; i++) bar(s, points[i - 1], points[i], wide, thick, up); }
-
 const g = frame();
+/** A band of leather, cloth or steel through points, bent where they turn: it begins with its flat side to `up` and does not twist. */
+export function band(s: Solid, points: readonly Point[], wide: number, thick: number, up: Point = [0, 1, 0], round = 0.04): void {
+  const line = points.length > 2 ? bent(points, round) : points, n = line.length - 1, side: number[][] = [], face: number[][] = [];
+  let [a, b, c] = [0, 0, 0];
+  line.forEach((_, i) => {
+    const p = line[Math.max(0, i - 1)], q = line[Math.min(n, i + 1)], l = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) || 1, x = (q[0] - p[0]) / l, y = (q[1] - p[1]) / l, z = (q[2] - p[2]) / l;
+    if (!i) { a = up[1] * z - up[2] * y; b = up[2] * x - up[0] * z; c = up[0] * y - up[1] * x; }
+    const o = a * x + b * y + c * z; a -= o * x; b -= o * y; c -= o * z; const w = 1 / (Math.hypot(a, b, c) || 1); a *= w; b *= w; c *= w;
+    side.push([a, b, c]); face.push([y * c - z * b, z * a - x * c, x * b - y * a]);
+  });
+  s.home();
+  for (const way of [1, -1]) s.sheet(1, n, (i, j, out) => { for (let k = 0; k < 3; k++) out[k] = line[j][k] + side[j][k] * (i - 0.5) * wide + face[j][k] * way * thick * 0.5; }, s.spread(1, n, wide * 8, wide), way < 0, undefined, () => 0.4);
+}
+/** Where a leg stands on the hull: a round foot with two bolts. */
+export function foot(s: Solid, cells: Cells, x: number, y: number, z: number, r = 0.034): void {
+  s.cell = cells.bronze;
+  aim(g, x, y - 0.012, z, x, y + 1, z, 0, 0, 1); s.place(g).turned([{ x: 0, r }, { x: 0.018, r }, { x: 0.024, r: r * 0.8 }, { x: 0.03, r: r * 0.5 }], 9);
+}
+/** A clamp or a hinge round a tube that runs across. */
+export function clamp(s: Solid, cells: Cells, x: number, y: number, z: number, r: number, wide = 0.035): void {
+  s.cell = cells.bronze;
+  aim(g, x - wide / 2, y, z, x + wide / 2, y, z, 0, 1, 0); s.place(g).turned([{ x: 0, r: r * 0.85 }, { x: wide * 0.15, r }, { x: wide * 0.85, r }, { x: wide, r: r * 0.85 }], 8);
+}
+/** Leather or canvas laced between two tubes, hollow where a back leans into it: from height `low` to `high`, `half` its width, its middle line given by `z`. */
+export function sling(s: Solid, cells: Cells, half: number, low: number, high: number, z: (x: number, y: number) => number, tubes: number): void {
+  s.home();
+  for (const way of [1, -1]) s.sheet(6, 4, (i, j, out) => { const u = i / 3 - 1, v = j / 4, y = low + (high - low) * v + 0.012 * (1 - u * u) * (v < 0.5 ? 1 : -1); out[0] = u * half; out[1] = y; out[2] = z(u * half, y) + 0.004 * way; }, s.spread(6, 4, high - low, half * 2), way < 0, (i, j) => (i % 6 && j % 4 ? 1 : 0.8), (i, j) => (i % 6 && j % 4 ? 0.12 : 0.7));
+  s.cell = cells.canvas;
+  for (const w of [1, -1]) for (let i = 0; i < 5; i++) { const y = low + (high - low) * (0.1 + 0.2 * i); bar(s, [w * (half - 0.012), y, z(half, y) + 0.006], [w * tubes, y + 0.012, z(tubes, y)], 0.007, 0.007); }
+}
+
 /** Something stuffed, `wide` by `long` and `high` thick, its middle at `at`, its face turned up by `turn` radians less than to the rear. `seams` run across it. */
 export function pad(s: Solid, at: Point, wide: number, long: number, high: number, turn = 0, seams = 0, nu = 8, nv = 8): void {
   const round = (u: number): number => Math.max(0, 1 - Math.abs(u) ** 3.2) ** (1 / 2.4);

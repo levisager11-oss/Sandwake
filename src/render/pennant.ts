@@ -9,7 +9,7 @@ import { LIT_GLSL } from "./rocks/lit.glsl";
 
 /** A light one, a dark one, a warm one and a cold one. They differ in brightness as much as in colour, so that nobody needs to see colours to
  * tell them apart. For whatever else shows whose it is as well: scarves, names, marks at the edge of the screen. */
-export const PENNANT_COLOURS = [0xf7d633, 0x521f86, 0xcc2a12, 0x2a9fe6] as const;
+export const PENNANT_COLOURS = [0xfae048, 0x521f86, 0xbe2610, 0x2a9fe6] as const;
 
 /** As many as there can be at once, metres of cloth, half its width at the staff, links of the chain it is towed as, and rows of points it is drawn with. */
 const MOST = 4, LONG = 6, HALF = 0.17, LINKS = 13, ROWS = 34;
