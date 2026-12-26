@@ -25,10 +25,12 @@ const CLIMBS = 2.4;
 export function createCrowd(stage: LandscapeStage, sand: Record<string, IUniform>): Crowd {
   const pennants = createPennants(stage.uniforms), flares = createFlares(stage.uniforms), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
   stage.scene.add(pennants.mesh); stage.over.add(flares.mesh);
+  // (Whoever opens a group has no picture to lose yet: built at first sight, in full flight, it stood still for a second on a computer.)
+  void stage.early(pennants.mesh); void stage.early(flares.mesh, true);
   const out = new Map<Model, number>(), at = { x: 0, y: 0, z: 0 }, spot = new Vector3(), head = { x: 0, y: 0, z: 0 }, lying: (Burning | null)[] = [null, null, null, null];
   // (The figures are only fetched once somebody may be seen on foot.)
   let pilots: Pilots | null = null, coming = false;
-  function fetch(): void { if (coming) return; coming = true; const p = createPilots(sand); void p.ready.then(() => { stage.scene.add(p.group); pilots = p; }); }
+  function fetch(): void { if (coming) return; coming = true; const p = createPilots(sand); void p.ready.then(() => { stage.scene.add(p.group); return stage.early(p.group); }).then(() => { pilots = p; }); }
   /** Where somebody stood last, and for how long they have been climbing onto a seat from there (s). */
   const stood = new Map<string, { x: number; y: number; z: number; yaw: number; on: number }>();
   /** (The seat tells where it is on the aircraft: from there into the scene.) */

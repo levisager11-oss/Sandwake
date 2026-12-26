@@ -179,12 +179,13 @@ export function createCompany(o: {
   }
   /** The great load: built while all choose their way, a little in every picture, and shown as long as this leg has it. */
   let huge: LoadModel | null = null, fate = "", tore = false, shown: Load | null = null;
+  let prepared: 0 | 1 | 2 = 0; // its shaders: not asked for, being built, used once
   function carry(flying: ReadonlyMap<string, { body: Model }>, f: Flight, t: number, dt: number): void {
     const s = crew!.shared, { haul } = convoy!, { load } = haul, kind = load?.kind ?? (s.stage === "haven" && crew!.people.size > 1 ? s.offers.map((at) => greatOn(s, at)).find((g) => g)?.kind : undefined);
-    if (huge && huge.kind !== kind) { huge.dispose(); huge = null; }
+    if (huge && huge.kind !== kind) { huge.dispose(); huge = null; prepared = 0; }
     if (kind && !huge) { huge = o.build(kind); o.stage.scene.add(huge.group); }
     if (!huge) return;
-    const there = huge.build(1.5); huge.group.visible = there && !!load; if (load !== shown) { shown = load; huge.clear(); if (!load) o.hauls(f, SILENCE, dt); } if (!load) return;
+    const there = huge.build(1.5); if (there && !prepared) { prepared = 1; const mine = huge; void o.stage.early(mine.group).then(() => { if (huge === mine) prepared = 2; }); } huge.group.visible = prepared === 2 && !!load; if (load !== shown) { shown = load; huge.clear(); if (!load) o.hauls(f, SILENCE, dt); } if (!load) return;
     if (there) {
       const hooks: Hook[] = [], { origin: at } = o.stage; let dress: Model["textures"] | null = null;
       for (const { id } of load.ropes) {

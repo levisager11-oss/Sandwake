@@ -1,12 +1,12 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { clearAt, moveClouds } from "./clouds";
-import { Matrix4, Euler, HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D, type Vector4 } from "three";
+import { Matrix4, Euler, HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, WebGLRenderTarget, type Mesh, type Object3D, type Vector4 } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
 import { all, drawOnce, oneByOne, overAll, type Used } from "./early";
-import { buildEach, type Built } from "./builder";
+import { buildEach, kinds, type Built } from "./builder";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
@@ -139,6 +139,9 @@ export type LandscapeStage = Stage & {
   readonly parts: Record<string, Object3D>;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
+  /** For what only comes while the game runs: its shaders are built beside the pictures, and each is used once, one with each picture, in a single point. Then nothing stands still when
+   * it is seen for the first time. `over`: it is drawn over the finished picture. (All of it has to be in its scene already, seen or not.) */
+  early(things: Object3D, over?: boolean): Promise<void>;
   /** Paints the small patterns, before anything is drawn with them: gently, a strip at a time (a phone has done it already). */
   paint(): Promise<void>;
   warm(report?: (share: number) => void): Promise<void>;
@@ -276,6 +279,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     numbers.scale = now / full; numbers.width = w; numbers.height = h; numbers.quality = level;
   }
 
+  /** What is to be used for the first time, one with each picture. */
+  const soon: { mesh: Mesh; above: boolean; done: () => void }[] = [];
+  function useOne(): void {
+    const one = soon.shift(); if (!one) return;
+    const { target } = post;
+    // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
+    if (one.above) { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); drawOnce(renderer, over.scene, camera, one.mesh); renderer.setScissorTest(false); }
+    else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, scene, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
+    one.done();
+  }
   let painted = !gently, loading = true; // the small patterns of the sand and all else; until everything is ready for the first time
   /** Who waits for the graphics card to be there again. */
   let waits: (() => void)[] = [];
@@ -385,6 +398,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.texture, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
+      if (soon.length && !warming) useOne();
       numbers.triangles = sand.triangles; numbers.lands = sand.covers.told;
       numbers.work = performance.now() - began;
     },
@@ -409,6 +423,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     hold(own) {
       held = own !== null;
       stage.setQuality(own ?? best);
+    },
+    async early(things, above = false) {
+      if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
+      else await late(things).catch(() => {});
+      await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, done }); })));
     },
     async paint() {
       for (let go = 0; !painted && go < 3; go++) {
