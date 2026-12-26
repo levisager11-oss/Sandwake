@@ -379,3 +379,15 @@ changed with a word.
   - *Looking round*: a phone tells of a finger now twice and now not at all between two pictures, and the head did just that. It follows within some 0.04 s now, and turning with the keys begins and ends softly.
   - Builds for testing now write down pictures on foot for themselves.
 - **1.2 goes live on 26 December 2026**, with the owner's yes after flying and walking with it on phone and laptop.
+
+## 1.3, part 1: a hall to walk into
+
+- **What the first part has to prove**: that a room with real light runs smoothly on phone and laptop, that going in feels right, and that the stay fits into the journey. Only the hall of the dunes, bare: no people yet, no other rooms, no sounds of its own.
+- **Light is worked out beforehand** (`tools/bake`): how daylight, lamps and sun go from wall to wall is followed ray by ray on the computer that builds the game, and comes along as four small pictures (0.55 MB for the hall). What moves is drawn live: the discs of sunlight, the beams in the dust, the flames. So the light follows the hour, and it costs a phone hardly more than a painted wall.
+- **The sun gets in through a pierced dome**, as in old bath houses. The first idea, a shaft straight up, let in no sun at all: in this desert it never stands higher than 36 degrees.
+- **Grey pictures only**: a packed picture keeps its colours by blocks, and at night one saw these blocks on the wall. Brightness, tint and direction are kept apart, each as grey values.
+- **The room stands for itself**: while one is inside, nothing of the desert is worked out or drawn but the light of the day.
+- **The gate** is a little whitewashed house with a dome on the rim of the table, on the side of the rock, clear of masts and fire. It opens once the room behind it is ready (it is fetched and built, 2.5 ms in every picture, from the moment one stands on the table); if something is missing it simply stays shut.
+- **On the table** one can walk to the rim and no further. The plate of the haven waits meanwhile, and so does the storm. Not in the daily run, not at school, and with friends only from part 6 on.
+- **Eyes get used to it**: inside one sees some ten times brighter than outside by day; coming out one is dazzled for a moment.
+- **Only in builds for testing**: a button that puts one onto such a table at once, and the measuring walks once round the hall.

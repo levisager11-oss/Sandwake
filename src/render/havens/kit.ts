@@ -12,6 +12,8 @@ export const OLD = 0, YOUNG = 1, SLAG = 2, ORE = 3, COAL = 4;
 export const FIRE = 0, RUNNING = 1, STEADY = 2;
 /** Leaves (see greens.ts). */
 export const LEAF = 24;
+/** No room behind a pane but a stair that leads down (instead of a dye of ROOM). Its places are told like those of a door: across, over the sill, half the width, height. */
+export const STAIR = 1;
 /** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
  * boards, reed, sheets of iron, and boards black with tar; and for those in the coast slates, slabs of stone, and the marks of a table on such. */
 export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13, SLATE = 14, PAVED = 15, TABLE_STONE = 16;

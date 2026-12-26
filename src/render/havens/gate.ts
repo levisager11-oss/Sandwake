@@ -1,10 +1,10 @@
 // The gate on the table of a haven, the head of a stair that goes down into the rock: a little whitewashed house with a dome, an arch, a door of old boards that stands open behind a cloth, and a lamp on either side.
 import { GATE, gateOf } from "../../inside/table";
-import { BARE, BOARD, BRASS, CLOTH, DEEP, INDIGO, IRON, type Kit, mix, WASH, WOOD } from "./kit";
+import { BARE, BOARD, BRASS, CLOTH, IRON, type Kit, MADDER, mix, PALE, ROOM, STAIR, WASH, WOOD } from "./kit";
 import { lantern, type P3 } from "./pieces";
 import type { Site } from "./site";
 
-export function* gate(k: Kit, s: Site, dye = INDIGO): Generator<void> {
+export function* gate(k: Kit, s: Site, dye = MADDER): Generator<void> {
   const g = gateOf(s.haven), dx = g.at.x - s.haven.x, dz = g.at.z - s.haven.z, c = Math.cos(s.face), q = Math.sin(s.face);
   // Into the haven's own space: across the wall, and from it towards the table.
   const x0 = c * dx + q * dz, z0 = s.far - (q * dx - c * dz), turn = Math.atan2(-x0, s.far - z0), ct = Math.cos(turn), st = Math.sin(turn);
@@ -25,13 +25,12 @@ export function* gate(k: Kit, s: Site, dye = INDIGO): Generator<void> {
   k.use(WASH, BARE, 0.5);
   const face = (n: number, out: boolean): void => k.sheet(12, 1, (u, v, p) => { const a = Math.PI * (out ? 1 - u : u), r = at(mix(Math.cos(a) * half, Math.cos(a) * half, v), mix(bow + Math.sin(a) * high, tall, v), n); p.x = r[0]; p.y = r[1]; p.z = r[2]; p.a = r[0]; p.b = r[1] - s.deck; p.d = 0.75; });
   face(D, true); k.sheet(12, 1, (u, v, p) => { const a = Math.PI * (1 - u), r = at(Math.cos(a) * half, bow + Math.sin(a) * high, mix(D - 0.28, D, v)); p.x = r[0]; p.y = r[1]; p.z = r[2]; p.a = u * 3; p.b = 1.5 + v; p.d = 0.6; p.open = 0.6; }); yield;
-  // Inside it is dark: a lamp hangs over the head of the stair, and one does not see how far down it goes.
-  k.use(DEEP, 0); const dark = (nu: number, f: (a: number, b: number) => P3): void => k.sheet(nu, 3, (a, b, p) => { const q = f(a * 2 - 1, b); p.x = q[0]; p.y = q[1]; p.z = q[2]; p.open = 0.05 + 0.10 * b * b; });
-  dark(1, (a, b) => at(a * (W - 0.27), 0.05 + b * tall, -D + 0.28)); for (const e of [-1, 1]) dark(1, (a, b) => at(e * (W - 0.28), 0.05 + b * tall, -e * a * (D - 0.29))); dark(1, (a, b) => at(a * (W - 0.27), 0.06, mix(D - 0.45, -D + 0.28, b))); dark(1, (a, b) => at(a * (W - 0.27), tall - 0.02, mix(-D + 0.28, D - 0.29, b)));
-  k.use(WOOD, 0); k.pole([at(0.32, tall, -0.5), at(0.32, 2.35, -0.5)], 0.012, 3); { const p = at(0.32, 2.15, -0.5); lantern(k, p[0], p[1], p[2], 1.1, 5); }
-  // A leaf of old boards stands open; before it hangs a cloth, drawn half aside.
-  k.use(BOARD, 0); { const p = at(-half + 0.05, 1.22, D - 0.62); k.box(p[0], p[1], p[2], 0.035, 1.20, 0.44, turn + 0.12); }
+  // Behind it a stair goes down into the rock.
+  k.use(ROOM, STAIR, 0.3); { const c0 = Math.cos(turn), s0 = Math.sin(turn), f = k.points; for (const [u, y] of [[-half - 0.1, 0.02], [half + 0.1, 0.02], [half + 0.1, bow + high + 0.1], [-half - 0.1, bow + high + 0.1]]) { const p = at(u, y, D - 0.27); k.point(p[0], p[1], p[2], s0, 0, c0, u, y, half + 0.12, bow + high + 0.12, 1); } k.quad(f, f + 1, f + 2, f + 3); }
+  k.use(PALE, 0, 0.5); box(0, 0.02, D + 0.16, half + 0.3, 0.10, 0.34);
+  // A leaf of old boards stands open against the wall; before the arch hangs a cloth, drawn half aside.
+  k.use(BOARD, 0); { const p = at(-half - 0.47, 1.24, D + 0.07); k.box(p[0], p[1], p[2], 0.44, 1.16, 0.035, turn + 0.10); }
   k.use(WOOD, 0); k.pole([at(-half - 0.16, 2.52, D + 0.07), at(half + 0.16, 2.52, D + 0.07)], 0.03, 5);
-  k.use(CLOTH, dye); k.sheet(10, 6, (u, v, p) => { const low = 1 - v, wide = half * (1.02 - 0.42 * Math.sin(Math.PI * Math.min(1, low * 1.35)) * (low < 0.74 ? 1 : 0.9)), r = at(half + 0.06 - (1 - u) * wide, mix(0.10, 2.52, v), D + 0.08 + 0.05 * Math.sin(u * 17) * (0.4 + low)); p.x = r[0]; p.y = r[1]; p.z = r[2]; p.a = u * 1.1; p.b = v * 2.6; p.c = 0.22 * low; p.d = 0.4; p.open = 0.85; }); yield;
-  for (const e of [-1, 1]) { k.use(IRON, 0); k.pole([at(e * (half + 0.48), 2.42, D), at(e * (half + 0.48), 2.50, D + 0.26)], 0.018, 4); const p = at(e * (half + 0.48), 2.28, D + 0.26); lantern(k, p[0], p[1], p[2], 1.2, 7, 0.8); }
+  k.use(CLOTH, dye); k.sheet(10, 6, (u, v, p) => { const low = 1 - v, wide = half * (1.02 - 0.42 * Math.sin(Math.PI * Math.min(1, low * 1.35)) * (low < 0.74 ? 1 : 0.9)), r = at(half + 0.10 - (1 - u) * wide, mix(0.10, 2.52, v), D + 0.08 + 0.05 * Math.sin(u * 17) * (0.4 + low)); p.x = r[0]; p.y = r[1]; p.z = r[2]; p.a = u * 1.1; p.b = v * 2.6; p.c = 0.22 * low; p.d = 0.4; p.open = 0.85; }); yield;
+  for (const e of [-1, 1]) { k.use(IRON, 0); k.pole([at(e * (W - 0.2), 2.82, D - 0.05), at(e * (W - 0.2), 2.86, D + 0.30)], 0.014, 4); const p = at(e * (W - 0.2), 2.62, D + 0.30); lantern(k, p[0], p[1], p[2], 0.5, 7, 1); }
 }
