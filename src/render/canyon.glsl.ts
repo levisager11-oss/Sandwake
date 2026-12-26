@@ -13,6 +13,7 @@ export const CANYON_FRAGMENT = "#define SHEER\n#define BEHIND_RIM(told) ((told.x
 in float vDeep;
 #endif
 uniform vec2 uOrigin;
+centroid in float vTall; // how high the slope of the shelf is there (m)
 ${GROWN_GLSL}${NET_GLSL}${CLIFF_GLSL}${FALL_WALL_GLSL}${MOSS_GLSL}
 const vec3 DEEP = vec3(0.405, 0.205, 0.138), MID = vec3(0.585, 0.355, 0.235), PALE = vec3(0.755, 0.625, 0.485), DARK = vec3(0.255, 0.135, 0.100);
 
@@ -45,7 +46,7 @@ void main() {
 #endif
   vec2 r = patches(at);
   vec4 land = textureLod(uVeil, at / 6100.0, 1.0), mid_ = anew(vGround, 5.0, 2.6, flat_, r, 3.0), small = anew(vGround.yx, 29.0, 2.8, flat_, r, 5.0);
-  float share = 1.0, steep = length(s.slope);
+  float share = 1.0, steep = length(s.slope), steep_ = steep, leans = vPos.y > s.told.y ? 0.25 : 0.19; // (how far its walls stand back for each metre of their height: above the shelf more than below it)
 #ifndef ALONE
   if (vDeep < ${WIDE.toFixed(1)}) { share = smoothstep(0.0, 0.10, vDeep / ${WIDE.toFixed(1)} - 0.46 + (land.z - 0.5) * 0.4 + (mid_.z - 0.5) * 0.4 + (small.y - 0.5) * 0.25 + 0.25 * smoothstep(0.1, 0.3, steep)); if (share < 0.004) discard; }
 #endif
@@ -56,11 +57,12 @@ void main() {
   if (abs(fall.x) < 140.0 && fall.z > -60.0 && fall.z < 75.0) {
     // (The banks of its pool are earth, however steep.)
     if (byWall > 0.0 && fall.z < -17.0) wall *= smoothstep(2.0, 6.0, fall.y);
-    vec3 n = fallFaces(fall); shelf *= 1.0 - min(1.0, length(n)); G = normalize(mix(G, n, 0.6 * wall));
+    vec3 n = fallFaces(fall); shelf *= 1.0 - min(1.0, length(n)); leans *= 1.0 - 0.8 * min(1.0, length(n)); G = normalize(mix(G, n, 0.6 * wall));
     face = wall * byWall * smoothstep(86.0, 66.0, abs(fall.x));
   }
-  if (shelf * wall > 0.0 && known) shelved(shelf, vPos.y, s.told.y, ${(203 * (SHELF[3] - SHELF[2])).toFixed(1)}, ${(203 * (SHELF[3] - SHELF[2]) / (88 * (SHELF[1] - SHELF[0]))).toFixed(3)}, dPx, dPy, G, steep, wall);
+  if (shelf * wall > 0.0 && known) shelved(shelf, vPos.y, s.told.y, vTall, ${(203 * (SHELF[3] - SHELF[2]) / (88 * (SHELF[1] - SHELF[0]))).toFixed(3)}, dPx, dPy, G, steep, wall);
   W = N = G;
+  gDown = -s.slope * (leans / max(steep_, 0.05));
   if (wall > 0.003) rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, crack);
   // On the level: benches of bare rock in fine bands, sand that has blown into the hollows, rubble on the slopes under the cliffs.
   const mat2 BEDS = mat2(8.0, -39.0, 3.0, 104.0) / 1024.0;

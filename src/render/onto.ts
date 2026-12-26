@@ -6,13 +6,15 @@
 
 /** How wide such a strip is, in cells (a little more than needed, as walls are not straight). */
 export const STRIP = 1.05;
-/** How far beyond the wall the strips of its shelf may reach, as a share of its thickness: rim and foot need points as well, and on a narrow floor there are few. */
-export const BEYOND = 0.1;
+/** How far beyond the wall the strips of its shelf may reach, as a share of its thickness, for each metre it is thick: rim and foot need points as well, and on the narrow floor between thin walls there are few. */
+export const BEYOND = 0.0024;
 /** So far a point may move, in cells: onto the edge of a wall that is hardly thicker than a cell, and onto any other. */
-export const REACH = 1.4, SHORT = 0.95;
+export const REACH = 1.6, SHORT = 0.95;
+/** So much farther than such a strip needs, as its edge may lie elsewhere where the point arrives: the wall is not the same all along. */
+export const MARGIN = 1.25;
 /** How far the numbers go in which that is kept, in cells. */
-export const SPAN = 1.5;
-/** A wall thinner than so many cells has a foot and a rim and no shelf. */
-export const ROOM = 1.35;
+export const SPAN = 1.7;
+/** A wall has a shelf in the net if it is as thick as so many cells, and if there is so much of a cell below the middle of that shelf and above it. With less it has a foot and a rim. */
+export const THICK = 0.7, ROOM = 0.22;
 /** So far from a gorge (in walls, 2 at the rim) its rim still gets points, and not the front of the next bench: where the points lie close together, and where they lie more than `FAR_APART` metres apart. */
 export const BEHIND = 2.6, BEHIND_FAR = 3.2, FAR_APART = 14;

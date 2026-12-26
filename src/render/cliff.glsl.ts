@@ -19,14 +19,16 @@ vec3 course(float s, float y) {
 }
 // (How far along it a place lies on a wall that bends right round, as in a bay, for whoever knows that: laid out along x or z its cracks would lie aslant for a long way, between two seams.)
 float gAlong = -1e9;
+// (And how far a wall leads aside with every metre down, for whoever knows which way it faces: laid out along x or z what runs straight down a leaning wall would slant, in every bend another way, like the beams of searchlights.)
+vec2 gDown = vec2(0.0);
 // The rock at a place that faces along G. Gives its colour, bends N, and says how deep in a crack or under a ledge it lies. foot: how wide a pixel is (m).
 vec3 cliff(vec3 p, vec2 at, vec3 G, vec3 dPx, vec3 dPy, float foot, float dist, vec3 deep, vec3 mid_, vec3 pale, vec3 dark, inout vec3 N, out float shut) {
   // (From the side it faces most: its walls are never far from upright. Where that changes another piece of the skins begins, as behind a joint: along one line down the wall.)
   // (And far out from the side its triangle faces: the light goes by the lie of the land there, see \`steepened\`, and laid on that way the skins would be drawn out long.)
   vec3 side = wideNet() > 0.5 ? cross(dPx, dPy) : G; bool x = abs(side.x) > abs(side.z);
   bool bent = gAlong > -1e8; vec2 goes = bent ? normalize(vec2(-G.z, G.x) + 1e-5) : x ? vec2(0.0, 1.0) : vec2(1.0, 0.0);
-  float s = bent ? gAlong : dot(at, goes); vec3 across = vec3(goes.x, 0.0, goes.y), up = vec3(0.0, 1.0, 0.0);
-  vec2 dx = vec2(dot(dPx.xz, goes), dPx.y), dy = vec2(dot(dPy.xz, goes), dPy.y);
+  float down = bent ? 0.0 : dot(gDown, goes), s = bent ? gAlong : dot(at, goes) + down * (p.y - 110.0); vec3 across = vec3(goes.x, 0.0, goes.y), up = vec3(0.0, 1.0, 0.0);
+  vec2 dx = vec2(dot(dPx.xz, goes) + down * dPx.y, dPx.y), dy = vec2(dot(dPy.xz, goes) + down * dPy.y, dPy.y);
   // Layers lie nearly level: they rise and fall over kilometres, and each is thicker here and thinner there. They know nothing of sides, and run on round every corner.
   const vec2 WAY = vec2(0.87, 0.71); float w = dot(at, WAY); vec2 wx = vec2(dot(dPx.xz, WAY), dPx.y), wy = vec2(dot(dPy.xz, WAY), dPy.y);
   float lies = p.y + 9.0 * sin(at.x * 0.00061 + 1.3) * cos(at.y * 0.00047) + 3.2 * sin((at.x + at.y) * 0.0043);

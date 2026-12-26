@@ -1,8 +1,7 @@
 // Where the havens of the canyon hang: on the wall of a wide gorge, where that runs straight for some hundred metres and no side
 // gorge breaks into it, with the landing table out over the lower cliff and enough air left to fly past, to come from both sides
 // and to climb out over the rim. And well away from the waterfalls: those lie where they lie, and a haven looks for another wall.
-import { height } from "./dunes";
-import { fallAhead, FALLS } from "./falls-site";
+import { fallAhead, FALLS, withFalls } from "./falls-site";
 import { cutAt, depthOf, GORGES, landAt, riverRuns, SHELF } from "./lands";
 import { rand2 } from "./noise";
 import type { Near } from "./rocks";
@@ -18,6 +17,8 @@ export const APART = 400;
 export const WAY = 470, VILLAGE = { in: 120, out: 254 } as const;
 /** The table's own radius with a little room round it (m). */
 const ROOM = 35.5;
+/** The ground by which these places have been chosen: with the walls as they were everywhere then, see shelves.ts. (And that asks here where they are.) */
+const height = (x: number, z: number): number => withFalls(x, z, true);
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 
 export interface HangingSpot { x: number; z: number; wall: number; top: number; /** From the edge of one shelf to that of the other (m). */ wide: number }

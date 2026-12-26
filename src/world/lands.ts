@@ -7,6 +7,7 @@ import { BAR, bayBy, bedAt, hollowed, SPIT, wayOut } from "./bays";
 import { waterAt } from "./tide";
 import { brookOver, fallNear, withFalls } from "./falls-site";
 import { frontAt } from "./front";
+import { fanAt, freeOf, profileAt } from "./shelves";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
@@ -172,11 +173,6 @@ export const FLOOR = 22;
 /** The two kinds of gorge, wide ones and narrow ones: how far apart they lie, the noise they follow, half the width of their floor and how much that changes (m), how much higher than the first the floor of the second lies, how thick their walls are
  * from the foot up to the rim, how far bays and buttresses reach into them and out of them, and how high the rubble lies at their foot (m). */
 export const GORGES = [{ size: 6800, seed: 432, x: 0, z: 0, half: 92, more: 38, up: 0, wall: 88, rough: 19, rubble: 11 }, { size: 2900, seed: 436, x: 900, z: -400, half: 36, more: 12, up: 14, wall: 48, rough: 7, rubble: 5 }] as const;
-/** How far a place lies from the middle of the nearest gorge of one kind, in half widths and walls: 0 to 1 on the floor, 1 to 2 up the wall, more on the plateau. */
-function gorge(x: number, z: number, k: 0 | 1): number {
-  const { off, wide } = cutAt(x, z, k);
-  return off < wide ? off / wide : 1 + (off - wide) / GORGES[k].wall;
-}
 /** A gorge as it is cut: how far off its middle a place lies and half the width of its floor there (m); how many real metres one of these is; the way across it, away from the middle; and on which side of that one is, 1 or -1. */
 export interface Cut { off: number; wide: number; real: number; ax: number; az: number; side: number }
 const cut: Cut = { off: 0, wide: 0, real: 1, ax: 0, az: 0, side: 1 };
@@ -189,18 +185,19 @@ export function cutAt(x0: number, z0: number, k: 0 | 1): Cut {
   return cut;
 }
 /** Halfway up every wall softer rock has worn back to a slope of rubble between two sheer cliffs: where it begins and ends on the way through the wall, and how high that is, all as shares.
- * In the canyon counted from the foot up, at the coast from the edge down. */
-export type Shelf = readonly [number, number, number, number];
+ * In the canyon counted from the foot up, at the coast from the edge down. And where the wall begins and where it ends, if that is not all of it. (In the canyon it is another one everywhere: shelves.ts. This is how it is by a waterfall and by a village,
+ * and what those went by who chose where something stands.) */
+export type Shelf = readonly [a: number, b: number, low: number, high: number, foot?: number, rim?: number];
 export const SHELF: Shelf = [0.19, 0.72, 0.41, 0.52], UNDERCLIFF: Shelf = [0.36, 0.70, 0.60, 0.72];
 /** How high a wall is (or how far down) at a share of its thickness. */
-export function ledges(u: number, [a, b, low, high]: Shelf): number {
-  if (u <= 0 || u >= 1) return u <= 0 ? 0 : 1;
-  return u < a ? u / a * low : u < b ? low + (u - a) / (b - a) * (high - low) : high + (u - b) / (1 - b) * (1 - high);
+export function ledges(u: number, [a, b, low, high, foot = 0, rim = 1]: Shelf): number {
+  if (u <= foot || u >= rim) return u <= foot ? 0 : 1;
+  return u < a ? (u - foot) / (a - foot) * low : u < b ? low + (u - a) / (b - a) * (high - low) : high + (u - b) / (rim - b) * (1 - high);
 }
 /** The way back: how far through a wall it has reached a share of its height. */
-export function backAt(h: number, [a, b, low, high]: Shelf): number {
-  if (h <= 0 || h >= 1) return h <= 0 ? 0 : 1;
-  return h < low ? h / low * a : h < high ? a + (h - low) / (high - low) * (b - a) : b + (h - high) / (1 - high) * (1 - b);
+export function backAt(h: number, [a, b, low, high, foot = 0, rim = 1]: Shelf): number {
+  if (h <= 0 || h >= 1) return h <= 0 ? foot : rim;
+  return h < low ? foot + h / low * (a - foot) : h < high ? a + (h - low) / (high - low) * (b - a) : b + (h - high) / (1 - high) * (rim - b);
 }
 /** How high the foot of a wall lies: rubble leans against it. */
 export const footAt = (x: number, z: number, k: 0 | 1): number => (k ? FLOOR + 18 : FLOOR + 4) + GORGES[k].rubble * (0.6 + noise(x / 140, z / 140, 440));
@@ -232,13 +229,19 @@ export let lift = 0;
 /** (As if there were no waterfalls: those have a wall of their own, see falls-site.ts. `rough`: how much of its benches the plateau has there, and of the bow in which its walls go round corners. `sharp`: with the ridges that once were where two gorges meet, see `throughBoth`: only for
  * those who choose where something stands. They went by that ground, and would choose otherwise today.) */
 export function canyon(x: number, z: number, rough = 1, sharp = false): number {
-  const top = rimAt(x, z), main = gorge(x, z, 0), side = gorge(x, z, 1);
+  // (Asked for first: a village that is not known yet is looked for now, and that asks for cuts as well.)
+  const free = sharp || rough <= 0 ? 0 : rough * freeOf(x, z);
+  const top = rimAt(x, z), c0 = cutAt(x, z, 0), wide0 = c0.wide, side0 = c0.side, main = c0.off < wide0 ? c0.off / wide0 : 1 + (c0.off - wide0) / GORGES[0].wall;
+  // (In half widths and walls: 0 to 1 on the floor, 1 to 2 up the wall, more on the plateau.)
+  const c1 = cutAt(x, z, 1), wide1 = c1.wide, side = c1.off < wide1 ? c1.off / wide1 : 1 + (c1.off - wide1) / GORGES[1].wall;
   // The floor is level where the river runs or once ran, and rises a little towards the walls; side gorges end a few metres higher.
   const p = smooth(BED, 1, main), q = Math.min(1, side), a = FLOOR + 1.5 * p + (footAt(x, z, 0) - FLOOR - 1.5) * p ** 5, b = FLOOR + 14 + (footAt(x, z, 1) - FLOOR - 14) * q ** 4;
   lift = rough > 0 ? benches(x, z) * smooth(2, 5, Math.min(main, side)) * rough : 0;
   if (sharp) return Math.min(a + (top - a) * ledges(main - 1, SHELF), b + (top - b) * ledges(side - 1, SHELF)) + lift;
-  const low = b + (a - b) * ofWide(main - 1, side - 1);
-  return low + (top - low) * ledges(throughBoth(main - 1, side - 1, rough), SHELF) + lift;
+  const much = ofWide(main - 1, side - 1), low = b + (a - b) * much, t = throughBoth(main - 1, side - 1, rough);
+  if (t > 1.25) return top + lift;
+  const thick = GORGES[1].wall + (GORGES[0].wall - GORGES[1].wall) * much, wide = wide1 + (wide0 - wide1) * much, shape = profileAt(x, z, side0, c1.side, thick, free);
+  return low + Math.max((top - low) * ledges(t, shape), t < shape[0] ? fanAt(t, wide, thick, (top - low) * shape[2]) : 0) + lift;
 }
 
 /** The sea. */

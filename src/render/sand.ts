@@ -36,6 +36,7 @@ in vec3 aBlock;
 // (Which of them it is, is counted in data points, of which each cell has two along each side.)
 bool gLand = false; // whether another land is alone at the point asked for last,
 vec2 gLean = vec2(0.0); // and how the ground slopes round it
+float gTall = 0.0; // in the canyon, and only far out: how high the slope of the shelf is there (m)
 vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
   ivec3 k = ivec3(which & (POINTS - 1), ring);
   vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
@@ -44,6 +45,10 @@ vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
   lay = s.zw; gLean = vec2(0.0);
   // (As the next coarser ring has it: so it tells of as much ground as the triangles of this one cover. Needed only far out, see "wideNet" in cliff.glsl.ts.)
   if (gLand && ring > 3) gLean = texelFetch(uSlopes, ring < RINGS - 1 ? ivec3((which >> 1) & (POINTS - 1), ring + 1) : k, 0).xy;
+#if LAND == ${LANDS.indexOf("canyon")}
+  // (The point beside each of the net has room for that, for it never moves: see "other" in ground.ts.)
+  if (gLand && ring > 3) gTall = texelFetch(uShape, ivec3((which + ivec2(1, 0)) & (POINTS - 1), ring), 0).z;
+#endif
 #else
   lay = vec2(0.0);
 #endif
@@ -79,6 +84,9 @@ const VERTEX = NET + /* glsl */`
 #ifdef LAND
 out highp vec4 vClip;
 centroid out vec2 vLean; // how the ground slopes round there, as far as a triangle reaches: only far out
+#if LAND == ${LANDS.indexOf("canyon")}
+centroid out float vTall;
+#endif
 #ifndef ALONE
 ${STEEP_NOISE_GLSL}${BORDERS_GLSL}
 uniform vec2 uOrigin;
@@ -119,7 +127,7 @@ void main() {
   float far = max(max(off.x, off.y), uFloor) / wide;
   float k = clamp((far - uMorph0) / (uMorph1 - uMorph0), 0.0, 1.0);
   vec3 p = place(ring, which, at, wide, vLay);
-  vec2 lean = gLean;
+  vec2 lean = gLean; float tall = gTall;
   if (k > 0.0 && ring < RINGS - 1) {
     // Towards its edge a ring turns into the coarser one that follows: of four squares three shrink to nothing, and the fourth becomes one of those.
     ivec2 odd = cell & 1, from = cell - odd, next = from, or_ = from;
@@ -159,6 +167,9 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 #ifdef LAND
   vClip = gl_Position; vLean = lean;
+#if LAND == ${LANDS.indexOf("canyon")}
+  vTall = tall;
+#endif
 #ifndef ALONE
   vDeep = depths(p.xz + uOrigin)[LAND];
 #endif
@@ -337,7 +348,7 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
         const c = cellOf(i);
         for (let bz = 0; bz < 4; bz++) for (let bx = 0; bx < 4; bx++) {
           if (i > inner && bx > 0 && bx < 3 && bz > 0 && bz < 3) continue;
-          // (Points may lie outside of their piece: the ring is a cell further on now and then, and onto the rim of a wall they come from up to 1.4 cells away.)
+          // (Points may lie outside of their piece: the ring is a cell further on now and then, and onto the rim of a wall they come from up to 1.6 cells away.)
           if (!seen(at[i * 3] + (bx * q - 3) * c, at[i * 3 + 1] + (bz * q - 3) * c, (q + 6) * c, tall)) continue;
           if (covers.sort((start[i * 4] + bx * q - 2) * c, (start[i * 4 + 1] + bz * q - 2) * c, (q + 4) * c, bx * q, bz * q, i)) own.add(bx * q, bz * q, i);
         }

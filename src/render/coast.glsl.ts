@@ -88,6 +88,7 @@ void main() {
 #endif
     vec3 rock = vec3(0.0), W = G;
     if (wall > 0.003 && known && s.told.y < ${(ROUND + 38 + FALL - SURF).toFixed(1)} && s.told.x < 900.0) gAlong = bayAlong(at);
+    gDown = -s.slope * (0.25 / max(length(s.slope), 0.05));
     if (wall > 0.003) {
       rock = cliff(vPos, at, G, dPx, dPy, foot, dist, DEEP, MID, PALE, DARK, W, shut);
       // What one steers by from kilometres out: thick beds that run on along the coast and dip slowly, chalk here and dark stone there, a foot that never dries, and turf that hangs over the edge in tongues.

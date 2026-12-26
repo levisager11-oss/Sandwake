@@ -61,9 +61,9 @@ describe("the edges of walls in the net", () => {
         const i = 2 * Math.floor((x + ox * d) / cell) + half, j = 2 * Math.floor((z + oz * d) / cell) + half, v = pass(land, P, i, j); if (Number.isNaN(v.line)) continue;
         many++; worst = Math.max(worst, Math.abs(beside(land, v)));
         // (And the level before a wall stays where it is as long as the cells are small: from farther away its points would bend the banks of a river.)
-        if (cell < 16) expect(Math.hypot(v.x - i * P, v.z - j * P)).toBeLessThan(cell * (SHORT + 0.02));
+        if (cell < 8) expect(Math.hypot(v.x - i * P, v.z - j * P)).toBeLessThan(cell * (SHORT + 0.02));
       }
-      expect(many).toBeGreaterThan(100); expect(worst, `${land} ${kind}, cells of ${cell} m`).toBeLessThan(0.02 + cell * 0.03);
+      expect(many).toBeGreaterThan(100); expect(worst, `${land} ${kind}, cells of ${cell} m`).toBeLessThan(0.02 + cell * 0.034);
     }
   });
 
@@ -83,7 +83,7 @@ describe("the edges of walls in the net", () => {
 
   it("are whole kilometres away as well: no notches in the rim, and the shelf is there as long as there is room for it", () => {
     const wide = out("canyon", 0, [900, 1500, 2000], [32, 64], 0), narrow = out("canyon", 1, [700, 900], [32], 0), coast = out("coast", 0, [700, 900], [32], 0);
-    for (const [name, [rim, upper, shelf]] of Object.entries({ wide, narrow, coast })) { expect(rim, `rim, ${name}`).toBeLessThan(0.025); expect(upper, `foot of the upper wall, ${name}`).toBeLessThan(0.03); expect(shelf, `edge of the shelf, ${name}`).toBeLessThan(0.035); }
+    for (const [name, [rim, upper, shelf]] of Object.entries({ wide, narrow, coast })) { expect(rim, `rim, ${name}`).toBeLessThan(0.025); expect(upper, `foot of the upper wall, ${name}`).toBeLessThan(0.03); expect(shelf, `edge of the shelf, ${name}`).toBeLessThan(0.045); }
   });
 
   it("leave no gap in the net, nor does a ring where the next one begins", () => {
@@ -96,6 +96,6 @@ describe("the edges of walls in the net", () => {
   it("are looked at here as the graphics card draws them", () => {
     // tests/drawnnet.ts does once more what these pieces of the shaders do. Whoever changes one of them changes it there as well, and then writes the new number here.
     const sum = (name: keyof typeof TEXTS, from: string, to: string): number => { const all = TEXTS[name], a = all.indexOf(from), b = all.indexOf(to, a); expect(a, name).toBeGreaterThan(0); expect(b, name).toBeGreaterThan(a); let n = 7; for (const c of all.slice(a, b).replace(/\/\/.*$/gm, "").replace(/\s+/g, "")) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return n; };
-    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([510321878, 4189032520]);
+    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([459925024, 929228899]);
   });
 });

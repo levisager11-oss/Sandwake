@@ -64,7 +64,7 @@ describe("the waterfalls of the canyon", () => {
   it("the ground it changes ends where it says, and nowhere leaps", () => {
     for (const f of all.slice(0, 30)) for (let q = 0; q < 200; q++) {
       const a = rand2(q, 1, 1101) * 6.283, r = FAR - 3 + 6 * rand2(q, 2, 1101), x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r, y = height(x, z);
-      expect(Math.abs(height(x + Math.cos(a) * 0.2, z + Math.sin(a) * 0.2) - y)).toBeLessThan(1.6);
+      expect(Math.abs(height(x + Math.cos(a) * 0.2, z + Math.sin(a) * 0.2) - y)).toBeLessThan(2.2); // (the wall of a narrow gorge rises nine metres in one)
     }
   });
 

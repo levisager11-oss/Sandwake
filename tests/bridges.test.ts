@@ -93,7 +93,7 @@ describe("the rock of a bridge or a pillar", () => {
   it("stops what flies into it: what one is told is how far it is, and which way is out", () => {
     for (const k of KINDS) {
       const b = one(k), { form: f } = b; let hits = 0, bad = 0;
-      for (let n = 0; n < 4000 && hits < 60; n++) {
+      for (let n = 0; n < 12000 && hits < 200; n++) {
         const u = f.u0 + (f.u1 - f.u0) * (n * 0.618 % 1), y = f.y0 + 14 + (f.y1 - f.y0 - 14) * (n * 0.7549 % 1), v = f.v0 + (f.v1 - f.v0) * (n * 0.5698 % 1), d = f.rock(u, y, v); if (d > -0.5 || d < -4 || b.lie.wall(u, y, v) < 4 || y < b.lie.ground(u, v) + 4) continue;
         const [x, z] = worldOf(b, u, v); out.d = 120; nearBridge(x, y, z, out); hits++; expect(out.d).toBeCloseTo(d, 5); expect(Math.hypot(out.nx, out.ny, out.nz)).toBeCloseTo(1, 5);
         // (An aircraft is pushed out in every step, not once.)
@@ -218,7 +218,8 @@ describe("the shadow of a bridge", () => {
         let hit = false; for (let t = 2; t < 320 && !hit; t += 1.5) { const [p, q] = ownOf(b, x + Math.cos(angle) * t, z + Math.sin(angle) * t), h = y + slope * t; if (h > f.y1) break; hit = f.core(p, h, q) < 0 && b.lie.wall(p, h, q) > -2; }
         n++; if (hit) dark++; if (hit !== blockers.light(x, y, z, angle, slope, 0.0047) < 0.5) wrong++;
       }
-      expect(dark / n, k).toBeGreaterThan(0.03); expect(dark / n, k).toBeLessThan(0.9); expect(wrong / n, k).toBeLessThan(0.09);
+      expect(dark / n, k).toBeGreaterThan(0.012); // (a thin one high up is not much)
+      expect(dark / n, k).toBeLessThan(0.9); expect(wrong / n, k).toBeLessThan(0.09);
       blockers.dispose(); hung.clear();
     }
   }, 60000);

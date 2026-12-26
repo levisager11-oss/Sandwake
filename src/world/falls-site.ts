@@ -132,12 +132,12 @@ export function* fallAhead(a: number, b: number): Generator<undefined, Fall | nu
   kept.set(key, f);
   return f;
 }
-/** The ground of the canyon with its waterfalls. */
-export function withFalls(wx: number, wz: number): number {
+/** The ground of the canyon with its waterfalls. (`sharp`: as in `canyon`.) */
+export function withFalls(wx: number, wz: number, sharp = false): number {
   const f = fallIn(floor(wx / FALLS), floor(wz / FALLS)), dx = f ? wx - f.x : FAR, dz = f ? wz - f.z : FAR;
-  if (!f || dx * dx + dz * dz >= FAR * FAR) return canyon(wx, wz);
+  if (!f || dx * dx + dz * dz >= FAR * FAR) return canyon(wx, wz, 1, sharp);
   const x = (f.c * dx + f.s * dz) * f.side, z = f.c * dz - f.s * dx;
-  const h = canyon(wx, wz, roughAt(x, z));
+  const h = canyon(wx, wz, roughAt(x, z), sharp);
   return carved(h, rimAt(wx, wz) + lift, wx, wz, x, z);
 }
 /** The nearest waterfall within `far` metres, or none. (Whoever builds something in the canyon keeps away from it.) */
