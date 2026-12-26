@@ -6,6 +6,7 @@
 import { BAR, bayBy, bedAt, hollowed, SPIT, wayOut } from "./bays";
 import { waterAt } from "./tide";
 import { brookOver, fallNear, withFalls } from "./falls-site";
+import { frontAt } from "./front";
 import { du, dv, hash2, noise, rand2, sloped } from "./noise";
 
 export type Land = "salt" | "black" | "canyon" | "coast";
@@ -103,13 +104,13 @@ export interface Crack { far: number; hot: number }
 const crack: Crack = { far: 1e3, hot: 0 };
 /** Half the width of a crack at its rim (m). */
 export const RIFT = 3.4;
-/** The answer is overwritten by the next question. */
-export function crackAt(x: number, z: number): Crack {
+/** The answer is overwritten by the next question. `share`: how much of the black land there is at the place, if that is known. (Where there is still sand nothing glows.) */
+export function crackAt(x: number, z: number, share = smooth(0, WIDE, depthOf("black", x, z))): Crack {
   // They run in long bends, and jagged.
   const a = x + 13 * noise(x / 71, z / 71, 453), b = z + 13 * noise(x / 71, z / 71, 454), n = Math.abs(sloped(a / 820, b / 820, 451));
   crack.far = n * 820 / (Math.hypot(du, dv) + 0.25);
   const near = Math.hypot(x - VOLCANO.x, z - VOLCANO.z);
-  crack.hot = smooth(0.02, 0.20, noise(x / 2700, z / 2700, 452) + 0.30 * smooth(7500, 2800, near));
+  crack.hot = smooth(0.02, 0.20, noise(x / 2700, z / 2700, 452) + 0.30 * smooth(7500, 2800, near)) * smooth(0.97, 1, share);
   return crack;
 }
 /** A hole in the lava that breathes. `up`: how fast its breath rises in the middle (m/s), `top`: how high it carries, `period` and `phase` in seconds. */
@@ -125,7 +126,7 @@ export function ventIn(i: number, j: number): Vent | null {
 }
 /** Side of the squares with one cinder cone at most (m). */
 const CONES = 3000;
-function black(x: number, z: number): number {
+function black(x: number, z: number, share: number): number {
   let h = 60 + 22 * noise(x / 3100, z / 3100, 421);
   // Flows that came to rest upon each other, each with a ragged front as high as a house; where they lie the ground is thrown up into hummocks and ridges.
   // Round a cone they have run, not over it.
@@ -154,7 +155,7 @@ function black(x: number, z: number): number {
   const v = ventIn(Math.floor(x / VENTS), Math.floor(z / VENTS));
   if (v) { const d = Math.hypot(x - v.x, z - v.z); if (d < 44) h += 7.5 * smooth(44, 10, d) - 15 * smooth(10, 4, d); }
   // Where it still glows the crust has parted, its rims a little raised.
-  const c = crackAt(x, z);
+  const c = crackAt(x, z, share);
   if (c.hot > 0 && c.far < RIFT * 4) h += c.hot * (0.7 * smooth(RIFT * 4, RIFT * 1.3, c.far) - 3.4 * smooth(RIFT * 1.15, RIFT * 0.6, c.far));
   return h;
 }
@@ -281,11 +282,11 @@ function coast(x: number, z: number): number {
   return h;
 }
 
-/** The ground where there is `share` of a land and the dunes would be `own` high. Into the salt they sink, and it stands between the last of them like water. */
+/** The ground where there is `share` of a land and the dunes would be `own` high. Into the salt they sink, and it stands between the last of them like water. Over them lies the front of the lava. */
 export const meet = (land: Land, share: number, own: number, x: number, z: number): number =>
-  land === "salt" ? Math.max(SALT, own + (SALT - SUNK - own) * share) : own + (height(land, x, z) - own) * share;
-/** The ground of a land, whatever its share. */
-export const height = (land: Land, x: number, z: number): number => land === "salt" ? SALT : land === "black" ? black(x, z) : land === "canyon" ? withFalls(x, z) : coast(x, z);
+  land === "salt" ? Math.max(SALT, own + (SALT - SUNK - own) * share) : own + (height(land, x, z, share) - own) * share + (land === "black" ? frontAt(x, z, depthOf(land, x, z)).high : 0);
+/** The ground of a land, whatever its share. (Only the black land asks for that.) */
+export const height = (land: Land, x: number, z: number, share = 1): number => land === "salt" ? SALT : land === "black" ? black(x, z, share) : land === "canyon" ? withFalls(x, z) : coast(x, z);
 
 /** Where a free flight in a land begins, and which way it looks. */
 export const BEGINNINGS: Readonly<Record<Land, { x: number; z: number; heading: number; up: number }>> = {

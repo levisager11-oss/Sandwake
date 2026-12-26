@@ -8,9 +8,15 @@ export const RUIN_FAR = 1500;
 
 const HEAD = PLACE_GLSL + /* glsl */`
 out vec3 vPos; out vec3 vNormal; out vec2 vLit; out vec4 vMore;
+#ifndef RUIN
+flat out float vLand; // see OF in place.ts
+#endif
 `;
 export const THING = HEAD + /* glsl */`
-in vec4 aPlace, aMore; // world place and size; turn, dice, slope of the ground
+in vec4 aPlace, aMore; // world place and size; turn, land and dice (see OF in place.ts), slope of the ground
+#ifdef STONE
+flat out vec3 vStone, vDust; // the colour of its rock, and of the dust that lies on it
+#endif
 #ifdef SHRUB
 in vec2 aRead;
 out vec2 vRead;
@@ -18,12 +24,15 @@ out vec2 vRead;
 void main() {
   vec3 at = vec3(aPlace.x - uOrigin.x, aPlace.y, aPlace.z - uOrigin.y);
   vec2 slope = aMore.zw;
-  float dist = distance(at, uEye), c = cos(aMore.x), s = sin(aMore.x), dice = aMore.y, size = aPlace.w;
+  float dist = distance(at, uEye), c = cos(aMore.x), s = sin(aMore.x), dice = fract(aMore.y), size = aPlace.w;
   size *= 1.0 - smoothstep(0.80, 0.98, dist / min(uFade, 160.0 + aPlace.w * 700.0));
   vec3 p = position, n = normal;
 #ifdef STONE
   vec3 wide = vec3(0.8 + 0.7 * fract(dice * 7.0), 0.7 + 0.7 * fract(dice * 13.0), 0.8 + 0.4 * fract(dice * 29.0));
   p *= wide; n = normalize(n / wide);
+  float land = floor(aMore.y), deep = fract(dice * 5.3);
+  vStone = land > 2.5 ? mix(vec3(0.088, 0.081, 0.080), vec3(0.034, 0.032, 0.033), deep) : land > 1.5 ? mix(vec3(0.62, 0.58, 0.50), vec3(0.33, 0.295, 0.25), deep) : land > 0.5 ? mix(vec3(0.60, 0.395, 0.275), vec3(0.32, 0.170, 0.118), deep) : mix(vec3(0.42, 0.335, 0.26), vec3(0.24, 0.185, 0.15), deep);
+  vDust = land > 2.5 ? vec3(0.092, 0.086, 0.084) : land > 1.5 ? vec3(0.52, 0.475, 0.33) : land > 0.5 ? vec3(0.60, 0.41, 0.28) : vec3(0.56, 0.465, 0.355);
 #endif
 #ifdef TREE
   // No two alike: one form, wound and bent in its own way. Some have fallen.
@@ -38,7 +47,7 @@ void main() {
   p.y += dot(slope, p.xz);
 #endif
   p = at + p * size;
-  vLit = reached(at + vec3(0.0, 1.0, 0.0));
+  vLit = reached(at + vec3(0.0, 1.0, 0.0)); vLand = floor(aMore.y);
   vMore = vec4(0.0, dice, clamp(1.0 - (p.y - at.y) / max(aPlace.w * 0.5, 0.1), 0.0, 1.0), 0.0);
 #ifdef SHRUB
   // A shrub is lit as a loose ball of twigs, not as the sheets it is made of.
@@ -64,10 +73,19 @@ void main() {
 `;
 export const FRAGMENT = LIT_GLSL + /* glsl */`${TURN_GLSL}
 in vec3 vPos; in vec3 vNormal; in vec2 vLit; in vec4 vMore;
+#ifndef RUIN
+flat in float vLand;
+// Between the walls of the canyon it is mostly the other wall that gives light, and it is red: the same as on the ground there (see canyon.glsl.ts).
+vec3 thrownBack(vec3 own) {
+  if (vLand < 0.5 || abs(vLand - 2.5) < 0.6) return vec3(0.0);
+  return own * vec3(0.585, 0.355, 0.235) * (uSunLight * (0.10 + 0.30 * uLamp.y) + max(uSky0, 0.0) * 0.55) * clamp(1.0 - vLit.y, 0.0, 1.0) * (0.55 + 0.45 * smoothstep(22.0, 230.0, vPos.y));
+}
+#endif
 uniform vec2 uOrigin;
 uniform float uNear;
 #ifdef STONE
 uniform sampler2D uCrust, uGrit;
+flat in vec3 vStone, vDust;
 #endif
 out vec4 oColour;
 float dither(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -96,10 +114,12 @@ void main() {
   alpha = clamp(alpha + (dither(gl_FragCoord.xy) - 0.5) * 0.20, 0.0, 1.0);
   if (alpha < 0.14) discard;
   vec3 straw = mix(vec3(0.375, 0.300, 0.220), vec3(0.265, 0.238, 0.170), twig.g * 1.2) * (0.35 + 1.0 * twig.r) * (0.8 + 0.4 * vMore.y);
+  // (In the spray of a waterfall it is green.)
+  if (vLand > 3.5) straw = mix(vec3(0.335, 0.325, 0.165), vec3(0.150, 0.170, 0.075), clamp(twig.g * 1.1 + 0.3 * vMore.y - 0.1, 0.0, 1.0)) * (0.40 + 0.95 * twig.r);
   // Light gets through from the other side as well; deep inside there is little of it.
   n = normalize(n + 0.35 * uLamp);
   float inside = 0.42 + 0.58 * smoothstep(0.0, 0.7, length(at));
-  oColour = vec4(through(lit(straw, n, v, vPos, vLit.x * inside, vLit.y * inside, vMore.z * 0.7), vPos, v, dist), alpha);
+  oColour = vec4(through(lit(straw, n, v, vPos, vLit.x * inside, vLit.y * inside, vMore.z * 0.7) + thrownBack(straw) * inside, vPos, v, dist), alpha);
 }
 #else
 #ifdef RUIN
@@ -144,9 +164,9 @@ void main() {
   vec2 q = abs(n.y) > 0.6 ? vPos.xz + mod(uOrigin, 512.0) : vec2((abs(n.x) > abs(n.z) ? vPos.z + mod(uOrigin.y, 512.0) : vPos.x + mod(uOrigin.x, 512.0)), vPos.y * 1.6);
   vec4 a = texture(uVeil, q * 0.125), b = texture(uVeil, q * 0.75 + 0.3);
   #ifdef STONE
-  own = mix(vec3(0.42, 0.335, 0.26), vec3(0.24, 0.185, 0.15), fract(vMore.y * 5.3)) * (0.70 + 0.5 * b.y + 0.2 * b.w);
+  own = vStone * (0.70 + 0.5 * b.y + 0.2 * b.w);
   // Dust lies on top of it.
-  own = mix(own, vec3(0.56, 0.465, 0.355), 0.55 * smoothstep(0.75, 1.0, n.y) + 0.45 * vMore.z * vMore.z);
+  own = mix(own, vDust, 0.55 * smoothstep(0.75, 1.0, n.y) + 0.45 * vMore.z * vMore.z);
   n = normalize(n + (b.zyw - 0.5) * 0.55);
   if (uNear > 0.0) {
     // For somebody who stands before it: rough faces, split and pitted, with sand in every hollow, and the light that the sand throws up at it.
@@ -162,8 +182,8 @@ void main() {
       tone += much[i] * vec3(c.z, d.z, k.z);
     }
     n = normalize(mix(n, normalize(face - bump), near));
-    vec3 rock = mix(vec3(0.44, 0.35, 0.27), vec3(0.27, 0.21, 0.165), fract(vMore.y * 5.3)) * (0.55 + 0.9 * tone.x) * (0.45 + 1.1 * tone.y) * (1.0 - 0.28 * tone.z);
-    rock = mix(rock, vec3(0.60, 0.50, 0.385), 0.7 * smoothstep(0.66, 1.06, vMore.z + (tone.y - 0.5) * 0.7 + 0.30 * max(face.y, 0.0)));
+    vec3 rock = vStone * vec3(1.08, 1.09, 1.07) * (0.55 + 0.9 * tone.x) * (0.45 + 1.1 * tone.y) * (1.0 - 0.28 * tone.z);
+    rock = mix(rock, vDust * vec3(1.07, 1.075, 1.085), 0.7 * smoothstep(0.66, 1.06, vMore.z + (tone.y - 0.5) * 0.7 + 0.30 * max(face.y, 0.0)));
     own = mix(own, rock * mix(vec3(1.22, 1.02, 0.84), vec3(1.0), sun), near);
     thrown = near;
   }
@@ -174,7 +194,12 @@ void main() {
   #endif
 #endif
   vec3 light = lit(own, n, v, vPos, sun, vLit.y, vMore.z);
-  if (thrown > 0.0) light += own * vec3(0.60, 0.46, 0.32) * thrown * (0.62 - 0.5 * n.y) * (around(vec3(0.0, 1.0, 0.0)) * vLit.y + uSunLight * sun * max(uLamp.y, 0.0) * 0.8);
+#ifndef RUIN
+  light += thrownBack(own) * (0.8 + 0.2 * n.y);
+#endif
+#ifdef STONE
+  if (thrown > 0.0) light += own * vDust * vec3(1.07, 0.99, 0.90) * thrown * (0.62 - 0.5 * n.y) * (around(vec3(0.0, 1.0, 0.0)) * vLit.y + uSunLight * sun * max(uLamp.y, 0.0) * 0.8);
+#endif
   oColour = vec4(through(light, vPos, v, dist), alpha);
 }
 #endif

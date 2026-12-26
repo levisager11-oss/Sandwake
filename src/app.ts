@@ -128,7 +128,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
-  const vents = createVents(stage.light), birds = createBirds(stage.light);
+  const vents = createVents(stage.light, stage.uniforms.uSoot), birds = createBirds(stage.light);
   stage.scene.add(birds.mesh);
   stage.over.add(dust.over, trails.mesh, darts.mesh, vents.mesh);
   /** The sail an aircraft wears, if it has been earned (test builds have them all). */

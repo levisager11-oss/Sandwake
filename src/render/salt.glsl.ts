@@ -8,6 +8,7 @@ import { GROUND_GLSL } from "./sand.glsl";
 import { SHADED } from "./storm/air.glsl";
 import { BODY_GLSL } from "./figure";
 import { SALT, WATER, WIDE } from "../world/lands";
+import { Matrix4 } from "three";
 
 /** Places where something has stirred the water. */
 export const WAKES = 8;
@@ -22,6 +23,10 @@ export const saltUniforms = {
   uTwin: { value: null as unknown }, uTwinAt: { value: [0, 0, 0, 0] }, uTwinOn: { value: 0 },
   /** The same for all that stands still: rocks, havens, wrecks. */
   uStill: { value: null as unknown }, uStillAt: { value: [0, 0, 0, 0] }, uStillOn: { value: 0 },
+  /** How wide and how high the view is (as in the eye's projection), and how much of the way from the eye over the water to the aircraft lies behind the water. */
+  uLens: { value: [1, 1, 0.5] },
+  /** The storm as it hung before the last picture, and how a place in the scene finds it there; 1 while there is one. */
+  uHung: { value: null as unknown }, uHungAt: { value: new Matrix4() }, uHungOn: { value: 0 },
 };
 
 export const SALT_FRAGMENT = "#define MIRRORS\n" + GROUND_GLSL + HEAVEN_GLSL + STEEP_NOISE_GLSL + BODY_GLSL + /* glsl */`
@@ -36,7 +41,7 @@ uniform vec3 uAt[RINGS];
 uniform vec4 uStirred[${WAKES}]; // where the water has been stirred (xz), how long ago (s), how much
 uniform float uStirring, uShores; uniform vec3 uDeep;
 uniform vec4 uBroken;
-uniform vec4 uTwinAt, uStillAt; uniform float uTwinOn, uStillOn;
+uniform vec4 uTwinAt, uStillAt; uniform float uTwinOn, uStillOn, uHungOn; uniform vec3 uLens; uniform highp sampler2D uHung; uniform mat4 uHungAt;
 const float LEVEL = ${SALT.toFixed(1)};
 
 // The scene's zero point moves on in steps of 1024 m. A pattern that comes back a whole number of times in that way does not notice.
@@ -74,18 +79,26 @@ vec4 shores(vec3 from, vec3 d) {
   return vec4(vec3(0.56, 0.455, 0.335) * (uSunLight * faces * (0.25 + 0.75 * uLamp.y) + open * 0.5 + uBounce * 0.2), min(most, 1.0) * smoothstep(9000.0, 5000.0, at));
 }
 
-// The wall of the storm as the water shows it: roughly, its billows only as a torn edge.
+// The wall of the storm as the water shows it, its light and how much of it there is. It is read from the picture of the storm itself, at the place where the way from the water meets the wall. Beyond the edge
+// of that picture it goes on without a seam: nobody can compare. While there is no picture it is made up from its great shapes.
 vec4 wall(vec3 from, vec3 d) {
   if (uStorm.w <= 0.0) return vec4(0.0);
   float s = stormBefore(from, uEye), into = -dot(d.xz, uStorm.xy);
-  if (into < 0.01 || s < 0.0) return vec4(0.0);
-  float t = s / into, y = d.y * t, along = (dot(from.xz + d.xz * t, vec2(-uStorm.y, uStorm.x)));
-  vec2 q = vec2(along, y) / 2300.0 + vec2(uTime * 0.0021, -uTime * 0.0034);
-  float billows = textureLod(uVeil, q, 2.0).y * 0.6 + textureLod(uVeil, q * 3.1, 1.0).z * 0.4, tall = uStorm.w * (0.62 + 0.75 * billows);
-  float cover = (1.0 - smoothstep(tall * 0.86, tall * 1.04, y)) * uStormThin * exp(-t / 11000.0);
-  float behind = max(dot(uLamp.xz, -uStorm.xy), 0.0);
-  vec3 light = vec3(${SHADED.join(", ")}) * max(uSky0, 0.0) * 1.25 + vec3(0.62, 0.40, 0.23) * uSunLight * (0.20 + 0.30 * y / tall) * (0.35 + 0.65 * billows) * (1.0 - 0.85 * behind);
-  return vec4(light, cover);
+  if (into < 0.01) return vec4(0.0);
+  // (Under its front there is nothing else to be seen.)
+  float t = max(s, 0.0) / into; vec3 p = from + d * t;
+  vec2 r = vec2(dot(p.xz, vec2(-uStorm.y, uStorm.x)), p.y) / 2300.0 + vec2(uTime * 0.0021, -uTime * 0.0034);
+  float billows = textureLod(uVeil, r, 2.0).y * 0.6 + textureLod(uVeil, r * 3.1, 1.0).z * 0.4, tall = uStorm.w * (0.62 + 0.75 * billows), top = 1.0 - smoothstep(tall * 0.86, tall * 1.04, p.y);
+  vec4 h = uHungAt * vec4(p.x, max(p.y, ${(SALT + 16).toFixed(1)}), p.z, 1.0); vec2 q = h.xy / max(h.w, 0.01) * 0.5 + 0.5, over = abs(q - 0.5);
+  if (uHungOn > 0.0 && h.w > 0.01 && over.x < 2.5 && over.y < 2.5) {
+    // (Its image beyond the edge is another part of it, or one would see it fold.)
+    vec2 on = 1.0 - abs(mod(q, 2.0) - 1.0); float fold = smoothstep(0.80, 0.97, q.y); vec4 hung = textureLod(uHung, on, 0.0);
+    if (fold > 0.0) { vec4 other = textureLod(uHung, vec2(0.93 - 0.74 * on.x, on.y), 0.0); float full = 1.0 - other.a; hung.rgb = mix(hung.rgb, other.rgb / max(full, 0.1) * (1.0 - hung.a), fold * smoothstep(0.6, 0.95, full)); }
+    return vec4(hung.rgb, 1.0 - hung.a) * mix(1.0, top, smoothstep(0.42, 0.60, over.y));
+  }
+  float cover = top * uStormThin * exp(-t / 11000.0), behind = max(dot(uLamp.xz, -uStorm.xy), 0.0);
+  vec3 light = vec3(${SHADED.join(", ")}) * max(uSky0, 0.0) * 0.95 + vec3(0.62, 0.36, 0.17) * uSunLight * (0.16 + 0.42 * p.y / tall) * smoothstep(0.30, 0.68, billows) * (1.0 - 0.85 * behind);
+  return vec4(light, 1.0) * cover;
 }
 
 ${GROWN_GLSL}
@@ -184,7 +197,8 @@ void main() {
     }
     if (uStirring > 0.0) for (int i = 0; i < ${WAKES}; i++) {
       vec2 d = vGround - uStirred[i].xy; float r = max(length(d), 0.05), age = uStirred[i].z, x = r - 2.6 * age - 0.8;
-      wave += d / r * cos(x * 2.4) * exp(-x * x * 0.16) * uStirred[i].w * 0.30 / (1.0 + 0.8 * age) * smoothstep(0.35, 0.05, foot);
+      // (A slow round swell, and the fine ripples that tear a mirror image into slivers.)
+      wave += d / r * (0.09 * cos(x * 2.4) * exp(-x * x * 0.16) + 0.16 * cos(x * 9.0) * exp(-x * x * 0.09) * smoothstep(0.12, 0.03, foot)) * uStirred[i].w / (1.0 + 0.8 * age) * smoothstep(0.35, 0.05, foot);
     }
     vec3 M = normalize(vec3(-wave.x, 1.0, -wave.y)), R = reflect(-V, M);
     R.y = abs(R.y) + 0.0008; R = normalize(R);
@@ -194,14 +208,15 @@ void main() {
     float off = acos(clamp(dot(R, uSun), -1.0, 1.0)), size = 0.0052 + 0.35 * blur;
     seen += uSunLight * (1.0 - uNight) * step(-0.014, uSun.y) * exp(-off * off / (size * size)) * 26.0 * (0.0052 * 0.0052) / (size * size) * uStormSky;
     vec4 stands = wall(vPos, R);
-    seen = mix(seen, stands.rgb, stands.a);
+    seen = seen * (1.0 - stands.a) + stands.rgb;
     if (uShores > 0.0) { stands = shores(vPos, R); vec3 T = clear(vPos.y, vPos.y + 40.0, 1500.0); seen = mix(seen, mix(airLight(R), stands.rgb, T), stands.a * uShores); }
     if (uStillOn > 0.0) {
       vec2 q = vClip.xy / vClip.w * uStillAt.xy + uStillAt.zw + wave * vec2(0.5, 0.3);
       if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) { vec4 still = textureLod(uStill, q, 0.0); seen = seen * (1.0 - still.a) + still.rgb; }
     }
     if (uTwinOn > 0.0) {
-      vec2 q = vClip.xy / vClip.w * uTwinAt.xy + uTwinAt.zw + wave * vec2(1.0, 0.6) * 1.6;
+      // (A slope of the water turns what one sees by twice as much, and aside the less the flatter one looks.)
+      vec2 fore = -V.xz / max(length(V.xz), 1e-3), turned = 2.0 * vec2(dot(wave, vec2(-fore.y, fore.x)) * V.y, dot(wave, fore)) * uLens.z, q = (vClip.xy / vClip.w + turned * uLens.xy) * uTwinAt.xy + uTwinAt.zw;
       if (max(abs(q.x - 0.5), abs(q.y - 0.5)) < 0.5) { vec4 twin = textureLod(uTwin, q, 0.0); seen = seen * (1.0 - twin.a * uTwinOn) + twin.rgb * uTwinOn; }
     }
     if (uBodyAt.w > 0.0 && dist < 9.0) { float who = bodySeen(vPos, R); seen = mix(seen, vec3(0.10, 0.075, 0.055) * (uSunLight * 0.25 * max(uLamp.y, 0.1) + open), who); }

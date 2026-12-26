@@ -46,6 +46,8 @@ float drowned(vec2 q, float at, float faces, vec4 coarse, vec4 fine, float dist,
   float mottle = coarse.a - 0.44, grit = fine.a - 0.5, h = at + (broad.a - 0.44) * 1.5 + mottle * 0.55, near = 1.0 - smoothstep(5.0, 19.0, dist), top = uSea.z;
   // Bleached above, with rust-red and yellow lichen where rain runs.
   float dry = smoothstep(top + 0.2, top + 0.9, h), lichen = dry * smoothstep(0.60, 0.70, broad.a * 0.55 + runs.a * 0.45 + 0.16 * faces + grit * 0.12);
+  // (Salt that dries on it twice a day makes it pale as bone: so the walls stand out from the bed of the bay, and one sees them from far off.)
+  colour = mix(colour, vec3(0.730, 0.700, 0.625) * (0.74 + 0.42 * runs.a + 0.25 * mottle), dry * (0.62 - 0.25 * faces));
   colour = mix(colour, mix(vec3(0.430, 0.270, 0.075), vec3(0.500, 0.450, 0.270), smoothstep(-0.1, 0.15, mottle)) * (0.8 + 0.4 * fine.a), lichen * bears);
   float under = smoothstep(top + 0.40, top - 0.10, h), trodden = 1.0 - 0.80 * smoothstep(0.55, 0.90, faces); // (what lies flat the sand keeps clean)
   if (under <= 0.0) return 0.0;
@@ -56,8 +58,8 @@ float drowned(vec2 q, float at, float faces, vec4 coarse, vec4 fine, float dist,
   float zone = smoothstep(top - 0.55, top - 1.25, h) * smoothstep(1.15, 1.95, h), many = zone * (bears > 0.5 ? 1.0 : 0.45) * smoothstep(0.30, 0.52, broad.a * 0.6 + coarse.a * 0.4 + 0.05);
   if (many > 0.0) {
     // Barnacles: small white craters side by side; from afar only a pale crust.
-    vec4 crowd = texture(uSkins, vec3(q / 0.23, ${GRAIN}.0)); float each = mix(0.62, smoothstep(0.42, 0.60, crowd.a) * smoothstep(0.86, 0.70, crowd.a), near);
-    colour = mix(colour, vec3(0.500, 0.478, 0.425) * (0.72 + 0.5 * crowd.a), many * each * 0.80 * trodden); bump += (crowd.xy - 0.5) * 2.2 * many * near;
+    vec4 crowd = texture(uSkins, vec3(q / 0.23, ${GRAIN}.0)); float each = mix(0.86, smoothstep(0.42, 0.60, crowd.a) * smoothstep(0.86, 0.70, crowd.a), near);
+    colour = mix(colour, vec3(0.585, 0.565, 0.510) * (0.72 + 0.5 * crowd.a), many * each * 0.80 * trodden); bump += (crowd.xy - 0.5) * 2.2 * many * near;
   }
   float weed = under * smoothstep(2.15, 1.05, h + 0.5 * grit), film = weed * smoothstep(0.26, 0.50, runs.a * 0.55 + coarse.a * 0.45 + 0.35 * weed - 0.10);
   colour = mix(colour, mix(vec3(0.096, 0.104, 0.044), vec3(0.086, 0.062, 0.030), smoothstep(0.42, 0.62, broad.a + mottle * 0.3)) * (0.6 + 0.9 * fine.a), film * 0.88 * trodden);

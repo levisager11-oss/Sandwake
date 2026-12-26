@@ -3,6 +3,7 @@
 import { BAR, SPIT, SURF } from "../world/bays";
 import { BAYS_GLSL } from "./bays.glsl";
 import { FALLS_GLSL } from "./falls.glsl";
+import { FRONT_GLSL } from "./front.glsl";
 import { BEHIND, BEHIND_FAR, FAR_APART } from "./onto";
 import { BED, BOW, FALL, FLOOR, GORGES, LANDS, LEVELLED, RIFT, SALT, SEA, SHELF, STACKS, UNDERCLIFF, VENTS, VOLCANO, WIDE, type Land, type Shelf } from "../world/lands";
 
@@ -65,15 +66,17 @@ float ledges(float u) {
 const edges = ([a, b]: Shelf, end = "1.0"): string => `vec4(0.0, ${a.toFixed(3)}, ${b.toFixed(3)}, ${end})`;
 
 /** The cinder cones and the lava flows of the black land, as in `black` in lands.ts. `coneAt`: how far from its middle a place lies (x, m) and how wide it is (y, 0 where there is none).
+ * `coneBy`: the same, but which way its middle lies (xy, m).
  * `flows`: how far inside the two kinds of flow it lies, more than 0 on one of them; round a cone they have run, not over it. Needs `noise` and `hash2`. */
 export const FLOWS_GLSL = /* glsl */`
-vec2 coneAt(vec2 w) {
+vec3 coneBy(vec2 w) {
   vec2 cell = floor(w / 3000.0);
   uint n = hash2(int(cell.x), int(cell.y), 426u);
-  if ((n & 15u) >= 9u) return vec2(1e4, 0.0);
+  if ((n & 15u) >= 9u) return vec3(1e4, 0.0, 0.0);
   float reach = 260.0 + float(n >> 4 & 255u) * 1.1, free = 1440.0 - reach;
-  return vec2(length(w - (cell + 0.5) * 3000.0 - (vec2(n >> 12 & 1023u, n >> 22 & 1023u) / 511.5 - 1.0) * free), reach);
+  return vec3(w - (cell + 0.5) * 3000.0 - (vec2(n >> 12 & 1023u, n >> 22 & 1023u) / 511.5 - 1.0) * free, reach);
 }
+vec2 coneAt(vec2 w) { vec3 c = coneBy(w); return vec2(length(c.xy), c.z); }
 vec2 flows(vec2 w) {
   vec2 c = coneAt(w);
   float dry = max(c.y > 0.0 ? 1.0 - smoothstep(c.y * 0.94, c.y * 1.06, c.x) : 0.0, 1.0 - smoothstep(1500.0, 2600.0, length(w - vec2(${VOLCANO.x.toFixed(1)}, ${VOLCANO.z.toFixed(1)})))), frayed = noise(w / vec2(165.0, 150.0), 465u);
@@ -87,7 +90,8 @@ float other(vec2 w) {
   gTold = vec2(noise(w / 3700.0, 411u) + 0.42 * noise(w / 1150.0, 412u) + 0.12 * noise(w / 230.0, 413u), noise(w / 410.0, 414u));
   return ${SALT.toFixed(1)};
 }`,
-  black: VENT_GLSL + FLOWS_GLSL + /* glsl */`
+  black: VENT_GLSL + FLOWS_GLSL + FRONT_GLSL + /* glsl */`
+float gShare = 1.0; // how much of the land there is: where there is still sand nothing glows
 float cone(float h, float r, float reach, float top, float hole) {
   float side = r > hole ? top * (1.0 - r / reach) : top * (1.0 - hole / reach) - (hole - r) * 0.55;
   return h + (side < 10.0 ? side * side / 20.0 : side - 5.0);
@@ -121,7 +125,7 @@ float other(vec2 w) {
   if (d < 44.0) h += 7.5 * (1.0 - smoothstep(10.0, 44.0, d)) - 15.0 * (1.0 - smoothstep(4.0, 10.0, d));
   vec2 a = w + 13.0 * vec2(noise(w / 71.0, 453u), noise(w / 71.0, 454u));
   vec3 c = sloped(a / 820.0, 451u);
-  float way = c.x * 820.0 / (length(c.yz) + 0.25), far = abs(way), hot = smoothstep(0.02, 0.20, noise(w / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, r)));
+  float way = c.x * 820.0 / (length(c.yz) + 0.25), far = abs(way), hot = smoothstep(0.02, 0.20, noise(w / 2700.0, 452u) + 0.30 * (1.0 - smoothstep(2800.0, 7500.0, r))) * smoothstep(0.97, 1.0, gShare);
   gTold = vec2(clamp(max(f.x, 0.70 * f.y), -0.4, 0.4), clamp(way, -90.0, 90.0));
   if (hot > 0.0 && far < ${(RIFT * 4).toFixed(1)}) h += hot * (0.7 * (1.0 - smoothstep(${(RIFT * 1.3).toFixed(3)}, ${(RIFT * 4).toFixed(3)}, far)) - 3.4 * (1.0 - smoothstep(${(RIFT * 0.6).toFixed(3)}, ${(RIFT * 1.15).toFixed(3)}, far)));
   return h;
@@ -188,7 +192,9 @@ float other(vec2 w) {
 }`,
 };
 
-/** The ground of one land with its share of every place, to be added to what the dunes leave of theirs. */
-export const landGlsl = (land: Land): string => BORDERS_GLSL + ASKED_GLSL + HEIGHTS[land] + /* glsl */`
+/** The ground of one land with its share of every place, to be added to what the dunes leave of theirs. (On the sand before the black land lies the front of its lava as well.) */
+export const landGlsl = (land: Land): string => BORDERS_GLSL + ASKED_GLSL + HEIGHTS[land] + (land === "black" ? /* glsl */`
+float shared(vec2 w) { float d = depths(w).y; gShare = smoothstep(0.0, ${WIDE.toFixed(1)}, d); return gShare > 0.0 ? gShare * other(w) + frontAt(w, d).z : 0.0; }
+` : /* glsl */`
 float shared(vec2 w) { float s = smoothstep(0.0, ${WIDE.toFixed(1)}, depths(w)[${LANDS.indexOf(land)}]); return s > 0.0 ? s * other(w) : 0.0; }
-`;
+`);

@@ -5,10 +5,14 @@ import { ClampToEdgeWrapping, DataTexture, HalfFloatType, LinearFilter, LinearMi
 import { drawInto, fill } from "./passes";
 import { HAZE_GLSL } from "./sky";
 import { TURN_GLSL } from "./sure.glsl";
+import { MEAN } from "./storm/cloud.glsl";
+import { sharedVolume } from "./storm/volume";
 
 const SIZE = 256;
 /** Width of the map on the ground (m), height of the clouds' flat undersides and how thick they grow (m). */
-const WIDE = 26000, HIGH = 2600, THICK = 380;
+const WIDE = 26000, HIGH = 2600, THICK = 620;
+/** Side of the block of billows (see storm/volume.ts) as it is laid into the clouds for their heads, and for their curls (m). A whole number of them fits the map. */
+const HEADS = WIDE / 8, CURLS = WIDE / 27;
 
 /** A number from 0 to 1 for a corner of a net that repeats after `n` corners. */
 function corner(x: number, y: number, n: number, m: number, s: number): number {
@@ -102,15 +106,19 @@ float cloudSun(vec3 p, vec3 lamp) {
 
 /** Needs uSunLight, uSky0, uBounce, uLamp and uVeil (soft clouds in y and z). */
 const CLOUD_SKY_GLSL = CLOUD_SHADE_GLSL + /* glsl */`
-float cloudBody(vec2 q, float h, float lod) {
-  vec4 m = textureLod(uClouds, q, lod);
-  // (Its curls differ from one height to the next, or it would look like cloth hanging down in folds.)
-  vec2 up = vec2(0.61, -0.43) * h;
-  float torn = (m.g - 0.45) * 0.10 + (textureLod(uVeil, q * vec2(7.0, 11.0) + up * 1.2, lod).y - 0.5) * 0.16 + (textureLod(uVeil, q * vec2(19.0, 31.0) + up * 4.1, lod).z - 0.5) * 0.17;
+uniform highp sampler3D uVolume;
+// How full of cloud a place is, 0 to 1. q: on the map, h: share of the way up through the clouds, lod: of the map, wide: how far apart two looks are there (m).
+// (Its heads and curls come out of a block, not off a picture: laid out flat they would be pressed into lines wherever one looks along them.)
+float cloudBody(vec2 q, float h, float lod, float wide) {
+  float base = textureLod(uClouds, q, lod).r - uCloud.z - 0.26 * h * h;
+  if (base < -0.24) return 0.0; // (nothing that stands out reaches as far)
+  vec3 p = vec3(q.x, h * ${(THICK / WIDE).toFixed(6)}, q.y) * ${WIDE}.0;
+  vec4 n = textureLod(uVolume, p / ${HEADS.toFixed(1)}, max(0.0, log2(wide * ${(128 / HEADS).toFixed(6)})));
+  float out_ = dot(n.rgb - vec3(${MEAN.map((x) => x.toFixed(3)).join(", ")}), vec3(0.40, 0.30, 0.20));
   // (Only near by, and only where there is an edge at all: single wisps and curls.)
-  if (lod < 1.5) torn += (textureLod(uVeil, q * vec2(83.0, 97.0) + up * 11.0, lod).z - 0.5) * 0.08 * (1.0 - lod / 1.5);
+  if (wide < 90.0 && base + out_ < 0.24) { vec4 m = textureLod(uVolume, p.zyx / ${CURLS.toFixed(1)} + 0.31, max(0.0, log2(wide * ${(128 / CURLS).toFixed(6)}))); out_ += (dot(m.gb - ${MEAN[1].toFixed(3)}, vec2(0.16, 0.10)) + (m.a - 0.5) * 0.16) * (1.0 - wide / 90.0); }
   // Flat below, and the higher the narrower. Thin at its edges, where the sky shows through.
-  float body = clamp((m.r + torn * (0.6 + 0.8 * h) - uCloud.z - 0.20 * h * h) / 0.30, 0.0, 1.0);
+  float body = clamp((base + out_ * (0.55 + 0.75 * h)) / 0.20, 0.0, 1.0);
   return body * body * (3.0 - 2.0 * body);
 }
 // Light of the clouds in direction d (rgb) and how much of what lies behind them they leave (a). eye: in the scene.
@@ -119,6 +127,7 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
   // (The world is round: towards the horizon the clouds do not go on for ever.)
   float slope = 1.0 / (d.y + 0.018), far = (${HIGH}.0 - eye.y) * slope;
   float lod = clamp(log2(far * slope * 0.000022), 0.0, 5.0), left = 1.0, c = dot(d, uLamp);
+  float wide = max(far * ${(2 * Math.PI / 2560).toFixed(5)}, ${THICK}.0 / float(STEPS) * slope * 0.33);
   vec3 sum = vec3(0.0);
   vec2 lean = uLamp.xz / max(uLamp.y, 0.22) * ${(THICK / WIDE).toFixed(6)};
   // Towards the sun its edges shine, away from it one sees its white side.
@@ -127,10 +136,10 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
   for (int i = 0; i < STEPS; i++) {
     float h = (float(i) + strewn) / float(STEPS);
     vec2 q = (eye.xz + d.xz * (far + h * ${THICK}.0 * slope)) / ${WIDE}.0 + uCloud.xy;
-    float body = cloudBody(q, h, lod);
+    float body = cloudBody(q, h, lod, wide);
     if (body <= 0.004) continue;
     // What stands between here and the sun.
-    float before = cloudBody(q + lean * 0.30, min(h + 0.18, 1.0), lod) + 0.8 * cloudBody(q + lean * 0.85, min(h + 0.42, 1.0), lod + 0.7);
+    float before = cloudBody(q + lean * 0.22, min(h + 0.13, 1.0), lod, wide * 1.5) + 0.8 * cloudBody(q + lean * 0.70, min(h + 0.38, 1.0), lod + 0.7, wide * 3.0);
     float a = 1.0 - exp(-body * 5.2 / float(STEPS));
     vec3 light = uSunLight * shine * (0.86 * exp(-1.9 * before) + 0.14 * exp(-0.45 * before)) + open * mix(0.36, 0.72, h) + below * (1.0 - 0.7 * h);
     sum += left * a * light; left *= 1.0 - a;
@@ -148,7 +157,9 @@ vec4 cloudSky(vec3 d, vec3 eye, vec3 air, float strewn) {
 // in each picture, and what is drawn is only read from there. The eye flies on meanwhile. For each direction it is
 // worked out which place of the clouds lies there, and where that was seen from the place the dome was made for.
 
-const WIDTHS = [1024, 1536, 2048, 2048], TALL = 512, STRIPS = 48, STEPS = 20;
+const WIDTHS = [1536, 2560, 3072, 3072], TALL = 512, STRIPS = 60, STEPS = 26;
+/** As if they were all this high the clouds are moved on while the eye does (m): in the middle of what one sees of them, so that neither feet nor heads stand double while one dome turns into the next. */
+const MEANT = HIGH + THICK * 0.3;
 /** Pictures from one strip to the next. A strip is hardly any work, but a phone that has slowed down (measured: iPhone 17,
  * 28 ms a picture with one in each, 17 ms without) loses much time by being sent to another target first. */
 const REST = 8;
@@ -175,8 +186,8 @@ uniform sampler2D uDome, uDomeNext;
 uniform vec4 uDomeAt, uDomeNextAt; // how far the eye has come since each was made (xz, m), its height then and now
 uniform float uDomeMix;
 vec4 domeOf(sampler2D dome, vec3 d, vec4 at) {
-  vec2 h = d.xz * ((${HIGH}.0 - at.w) / (d.y + ${BEND})) + at.xy;
-  float t2 = dot(h, h) / ((${HIGH}.0 - at.z) * (${HIGH}.0 - at.z));
+  vec2 h = d.xz * ((${MEANT.toFixed(1)} - at.w) / (d.y + ${BEND})) + at.xy;
+  float t2 = dot(h, h) / ((${MEANT.toFixed(1)} - at.z) * (${MEANT.toFixed(1)} - at.z));
   float y = (sqrt(1.0 + t2 - t2 * ${(BEND * BEND).toFixed(6)}) - t2 * ${BEND}) / (1.0 + t2);
   return textureLod(dome, vec2(turnOf(h) / 6.283185307, sqrt(clamp(y, 0.0, 1.0))), 0.0);
 }
@@ -200,8 +211,9 @@ export function createDome(shared: Record<string, IUniform>, veil: Texture): Dom
   const make = (): WebGLRenderTarget => new WebGLRenderTarget(4, 4, { type: HalfFloatType, format: RGBAFormat, wrapS: RepeatWrapping, wrapT: ClampToEdgeWrapping, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
   /** A dome, and the place on the map (m, never wrapped) and the height it was made for. */
   const domes = [0, 1, 2].map(() => ({ target: make(), x: 0, z: 0, y: 0 }));
+  const volume = sharedVolume();
   const eyeAt = { value: { x: 0, y: 0, z: 0 } }, size = { value: [4, 4] }, seed = { value: 0 };
-  const material = fill(DOME, { ...shared, uVeil: { value: veil }, uEyeAt: eyeAt, uSize: size, uSeed: seed });
+  const material = fill(DOME, { ...shared, uVeil: { value: veil }, uEyeAt: eyeAt, uSize: size, uSeed: seed, uVolume: { value: volume.texture } });
   const uniforms = { uDome: { value: domes[0].target.texture as Texture }, uDomeNext: { value: domes[1].target.texture as Texture }, uDomeAt: { value: new Vector4() }, uDomeNextAt: { value: new Vector4() }, uDomeMix: { value: 0 } };
   let wide = 0, strip = 0, waited = 0, made = 0, old = 0, next = 1, work = 2;
   /** Where the eye is over the map of clouds, which drifts. */
@@ -210,6 +222,7 @@ export function createDome(shared: Record<string, IUniform>, veil: Texture): Dom
   const since = (a: number, b: number): number => { const d = a - b; return d - WIDE * Math.round(d / WIDE); };
   function paint(renderer: WebGLRenderer, eye: Vector3, origin: { x: number; z: number }, from: number, to: number): void {
     const d = domes[work], t = d.target;
+    volume.prepare(renderer);
     if (from === 0) { const o = over(eye, origin); d.x = o.x; d.z = o.z; d.y = eye.y; seed.value = (made % 16) * 5.588; }
     // (All strips of one dome are seen from the place where its first was.)
     const o = over(eye, origin);

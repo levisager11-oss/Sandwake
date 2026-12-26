@@ -8,7 +8,9 @@ import { STORM_AIR_GLSL, stormUniforms } from "./storm";
 /** One set for all that is drawn this way. */
 export const overUniforms = { ...stormUniforms, uDepth: { value: null as Texture | null }, uOver: { value: new Vector2(1, 1) }, uNearFar: { value: new Vector2(0.4, 40000) }, uStormVeil: { value: null as Texture | null },
   /** Soft patterns of several sizes, one in each channel: for whoever wants to look torn without reckoning for it. */
-  uTorn: { value: null as Texture | null } };
+  uTorn: { value: null as Texture | null },
+  /** How far the ground is drawn (m): towards that it fades into the air. */
+  uFar: { value: 1 } };
 
 /** For the vertex shader: how much of a place is still seen through the storm, 0 to 1. */
 export const BEFORE_GLSL = STORM_AIR_GLSL + /* glsl */`

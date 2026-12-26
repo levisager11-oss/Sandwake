@@ -7,6 +7,7 @@
 import { TURN_GLSL } from "./sure.glsl";
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { CLOSE_WAVES, GRIT_BED, GRIT_SIZE, PEBBLE_BED, PEBBLE_SIZE, WAVE_SIZE } from "./close";
+import { LAVA, LAVA_SHAPE, PIECES, RUBBLE_SHAPE, TOES, WAVES as SWELLS } from "./lava.glsl";
 import { drawInto, fill } from "./passes";
 
 const SIZE = 512, FINE_SIZE = 1024;
@@ -202,24 +203,24 @@ void main() {
 `;
 
 /** The last three are for somebody who stands on the sand, see close.ts. */
-export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; waves: Texture; grit: Texture; pebbles: Texture; dispose(): void; paint(): void }
+export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; lava: Texture; rubble: Texture; waves: Texture; grit: Texture; pebbles: Texture; dispose(): void; paint(): void }
 
 export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
   const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, {
     depthBuffer: false, format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
     minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: sharp,
   });
-  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE), e = make(FINE_SIZE), w = make(WAVE_SIZE), g = make(GRIT_SIZE), s = make(PEBBLE_SIZE);
+  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE), e = make(FINE_SIZE), l = make(FINE_SIZE), u = make(SIZE), w = make(WAVE_SIZE), g = make(GRIT_SIZE), s = make(PEBBLE_SIZE);
   const detail: Detail = {
-    ripples: a.texture, veil: b.texture, crust: c.texture, slides: e.texture, waves: w.texture, grit: g.texture, pebbles: s.texture,
+    ripples: a.texture, veil: b.texture, crust: c.texture, slides: e.texture, lava: l.texture, rubble: u.texture, waves: w.texture, grit: g.texture, pebbles: s.texture,
     paint() {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
       const wave = { value: waves.texture };
-      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })]] as const;
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })], [waves, fill(COMMON + LAVA_SHAPE(FINE_SIZE), { uMany: { value: TOES }, uWaves: { value: SWELLS } })], [l, fill(COMMON + LAVA(FINE_SIZE, 150, 0.75), { uShape: wave })], [waves, fill(COMMON + RUBBLE_SHAPE(SIZE), { uMany: { value: PIECES }, uWaves: { value: SWELLS } })], [u, fill(COMMON + LAVA(SIZE, 8, 11), { uShape: wave })]] as const;
       for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
       waves.dispose();
     },
-    dispose() { for (const t of [a, b, c, e, w, g, s]) t.dispose(); },
+    dispose() { for (const t of [a, b, c, e, l, u, w, g, s]) t.dispose(); },
   };
   detail.paint();
   return detail;
