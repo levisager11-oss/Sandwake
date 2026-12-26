@@ -6,6 +6,7 @@ import { CRAFTS, type Craft } from "../flight/spec";
 import { hasSail, type SailId } from "../render/craft/sails";
 import type { Shared } from "../run/together";
 import { takeSaid, takeShared, type Said } from "./told";
+import { takeAfoot, type OnFoot } from "./stroller";
 
 export interface Word {
   /** Counts up, and the clock of whoever says it (ms). */
@@ -20,6 +21,8 @@ export interface Word {
   e?: Record<string, [number, number]>;
   /** What is so with the pilot; and from the keeper what holds for all. */
   p?: Said; g?: Shared;
+  /** Whoever is on foot: how they walk, see `OnFoot`. */
+  w?: OnFoot;
 }
 
 const TURN = 2 * Math.PI;
@@ -43,7 +46,7 @@ const number = (v: unknown, lo: number, hi: number): v is number => typeof v ===
 /** What was heard, if it makes sense. */
 export function take(told: unknown): Word | null {
   if (typeof told !== "object" || !told) return null;
-  const { n, c, k, s, f, h, e, p, g } = told as Record<string, unknown>;
+  const { n, c, k, s, f, h, e, p, g, w } = told as Record<string, unknown>;
   if (!number(n, 0, 1e12) || !number(c, -1e15, 1e15) || !CRAFTS.includes(k as Craft)) return null;
   if (!Array.isArray(f) || f.length !== FIELDS.length + 1 || !FIELDS.every(([, , lo, hi], i) => number(f[i], lo, hi)) || !number(f[FIELDS.length], 0, 31)) return null;
   if (!Array.isArray(h) || h.length !== 4 || !number(h[0], -1, 1) || !number(h[1], -1, 1) || !number(h[2], 0, 1) || !number(h[3], 0, 1)) return null;
@@ -52,6 +55,7 @@ export function take(told: unknown): Word | null {
     const all = Object.entries(e).slice(0, 8).filter((q): q is [string, [number, number]] => q[0].length < 65 && Array.isArray(q[1]) && number(q[1][0], -1e15, 1e15) && number(q[1][1], 0, 1e9));
     if (all.length) word.e = Object.fromEntries(all.map(([who, [at, held]]) => [who, [at, held]]));
   }
+  const afoot = w === undefined ? null : takeAfoot(w); if (afoot) word.w = afoot;
   const said = p === undefined ? null : takeSaid(p), shared = g === undefined ? null : takeShared(g);
   if (said) word.p = said;
   if (shared) word.g = shared;

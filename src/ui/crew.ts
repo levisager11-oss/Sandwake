@@ -4,8 +4,8 @@ import { icon } from "./signals";
 import { T } from "./texts";
 
 /** Whose colour is whose: by the seat. One light, one dark, one warm, one cold. */
-export const COLOURS = ["#e0452c", "#f3ead6", "#2b4fa8", "#2f9e86"] as const;
-const WORDS = [C.red, C.white, C.blue, C.green] as const;
+export const COLOURS = ["#f7d633", "#521f86", "#cc2a12", "#2a9fe6"] as const;
+const WORDS = [C.yellow, C.violet, C.red, C.blue] as const;
 /** What somebody is called: by their name, or by their colour. */
 export const called = (name: string, seat: number): string => name || WORDS[seat] || "?";
 

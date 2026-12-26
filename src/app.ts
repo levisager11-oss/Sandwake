@@ -13,6 +13,7 @@ import { createCompany, newCode } from "./company";
 import { createGauge } from "./gauge";
 import type { Place as Berthing } from "./convoy";
 import { pageLine } from "./net/line";
+import { sayAfoot } from "./net/stroller";
 import { createFormation, put, VIEW } from "./formation";
 import { createHunters } from "./hunters";
 import { createInput } from "./input";
@@ -466,7 +467,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
     // (Until there is a server only the test page can bring anybody together: whoever has it open is in the same group.)
     line: (code) => TESTING ? pageLine("sandwake-" + code.toLowerCase()) : Promise.resolve(null), code: () => TESTING ? "DUNES" : newCode(), name: () => "",
-    own: () => ({ kind, sail: worn(kind), f, hands }), hour: () => stage.time, take: (at, hour, far, there) => void take(at, hour, far, there),
+    own: () => ({ kind, sail: worn(kind), f, hands }), hour: () => stage.time,
+    afoot: () => afoot && sayAfoot(afoot.walker, afoot.deed && afoot.done > 0 ? "mend" : "none", afoot.done), take: (at, hour, far, there) => void take(at, hour, far, there),
     watch(on) { if (on) { fell = -1; ui.veil(0); } body.group.visible = !on; chase.reset(f); },
     project(x, y, z) { spot3.set(x - stage.origin.x, y, z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse); const front = spot3.z < 0; spot3.applyMatrix4(stage.camera.projectionMatrix); return { x: spot3.x * 0.5 + 0.5, y: 0.5 - spot3.y * 0.5, front }; },
     sound(which, at) { if (at) sound.signal(which, Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z), sideOf(at.x, at.z)); else sound.signal(which, 0, 0); },

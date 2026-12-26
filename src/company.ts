@@ -10,6 +10,7 @@ import { createFriends } from "./friends";
 import { createCrew, type Crew, type Person } from "./net/crew";
 import type { Friend } from "./net/friend";
 import type { Line } from "./net/line";
+import type { OnFoot } from "./net/stroller";
 import type { SailId } from "./render/craft/sails";
 import { wayTo } from "./run/journey";
 import { again } from "./run/together";
@@ -61,6 +62,8 @@ export function createCompany(o: {
   root: HTMLElement; title: HTMLElement; scene: Scene; renderer: WebGLRenderer; level: number; world: World; course: Course; havenUi: HavenUi;
   line(code: string): Promise<Line | null>; code(): string; name(): string;
   own(): { kind: Craft; sail: SailId | null; f: Flight; hands: Controls };
+  /** Oneself on foot, and what the hands do. */
+  afoot(): OnFoot | null;
   hour(): number;
   /** Somewhere else, behind a veil if it is far: calls `there` once one's aircraft flies or stands there. */
   take(at: () => Place, hour: number, far: boolean, there: () => void): void;
@@ -170,7 +173,7 @@ export function createCompany(o: {
       const line = await o.line(code); if (mine !== opening) { line?.close(); return; }
       note = line ? "" : C.unreachable;
       if (line) {
-        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own });
+        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own, afoot: o.afoot });
         convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, onLeg: () => { asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
