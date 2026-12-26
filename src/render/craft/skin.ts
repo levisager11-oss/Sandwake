@@ -385,7 +385,7 @@ export function createSkin(own: SkinPlan): Skin {
       }
       if (dt > 0) { const rise = known ? clamp((y - held[n * 2]) / dt, -25, 25) : 0; held[n * 2 + 1] += (rise - held[n * 2 + 1]) * (1 - Math.exp(-18 * dt)); held[n * 2] = y; }
       // It points where the air goes; without any it hangs.
-      const long = on === "neck" ? r.length * (1 - 0.76 * tied) : r.length, step = long / r.parts, rise = held[n * 2 + 1] / Math.max(14, speed), free = typeof on === "number", w = r.wide / 2;
+      const long = on === "neck" && r.at[1] > 0 ? r.length * (1 - 0.76 * tied) : r.length, step = long / r.parts, rise = held[n * 2 + 1] / Math.max(14, speed), free = typeof on === "number", w = r.wide / 2;
       const heavy = r.heavy ?? 0, run = (9 * t + 13 * life.blown) * (1 - 0.45 * heavy) + n * 2.4, high = (0.05 + 0.34 * wind * (free ? 1 : 0.62)) * (1 - 0.6 * heavy), short = (free ? 2.6 : 1.5) + 2.4 / r.length;
       for (let i = 0; i <= r.parts; i++) {
         const s = i / r.parts, k = (base + i * 2) * 3;

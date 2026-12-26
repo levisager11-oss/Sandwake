@@ -54,14 +54,14 @@ export function strength(burns: number): number {
 
 const VERTEX = HAZE_GLSL + /* glsl */`
 attribute vec4 aPlace, aWay, aLook; // place and size; direction (as long as it is) and what it is; strength, seed, light of the flame that arrives, how thin
-uniform vec3 uEye, uLamp, uSky0;
-varying vec2 vAt; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft; varying vec2 vTurn;
+uniform vec3 uEye, uLamp, uSky0, uSunLight; uniform vec2 uDim;
+varying vec2 vAt; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft; varying vec2 vLit;
 flat varying float vKind, vSide;
 ${BEFORE_GLSL}
 void main() {
   vec3 p = aPlace.xyz, eye = uEye - p;
   float far = max(length(eye), 0.1), size = aPlace.w, a = aLook.y * 6.2831853, c = cos(a), s = sin(a);
-  vAt = position.xy; vLook = aLook; vKind = aWay.w; vTurn = vec2(c, s); vSoft = 0.3; vFree = 1.0;
+  vAt = position.xy; vLook = aLook; vKind = aWay.w; vLit = vec2(0.0); vSoft = 0.3; vFree = 1.0;
   vec4 mv = viewMatrix * vec4(p, 1.0);
   vSun = vFlame = vThrough = vAir = vec3(0.0);
   vSide = 0.0;
@@ -72,6 +72,8 @@ void main() {
     vSun = mat3(viewMatrix) * uLamp; vSun.xy = vec2(c * vSun.x + s * vSun.y, c * vSun.y - s * vSun.x);
     vFlame = mat3(viewMatrix) * aWay.xyz; vFlame.xy = vec2(c * vFlame.x + s * vFlame.y, c * vFlame.y - s * vFlame.x);
     vFree = smoothstep(-0.02, 0.01, uLamp.y) * stormSun(p, uEye, uLamp); vSoft = size * 0.55;
+    // Bulges show by the stronger of the two lights.
+    vLit = mix(vSun.xy, vFlame.xy, vLook.z / (vLook.z + 0.12 * uDim.x * vFree * dot(uSunLight, vec3(0.3, 0.59, 0.11)) + 0.02)) * 0.16;
     vThrough = clear(uEye.y, p.y, far * mix(1.0, 0.55, smoothstep(600.0, 3000.0, far))); vAir = stormAir(airLight(-eye / far), p, uEye, uLamp, uSky0) * (1.0 - vThrough);
     // (Whoever stands in it sees through it.)
     vLook.x *= smoothstep(0.35 * size + 0.3, 1.5 * size + 1.0, far);
@@ -93,7 +95,7 @@ void main() {
 
 const FRAGMENT = /* glsl */`
 uniform sampler2D uTorn, uScene; uniform vec3 uSunLight, uSky0, uBounce; uniform vec2 uDim; uniform float uTime;
-varying vec2 vAt; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft; varying vec2 vTurn;
+varying vec2 vAt; varying vec4 vLook; varying vec3 vSun, vFlame, vThrough, vAir; varying float vFar, vFree, vSoft; varying vec2 vLit;
 flat varying float vKind, vSide;
 ${OVER_GLSL}
 const vec3 HOT = vec3(1.0, 0.085, 0.030);
@@ -109,14 +111,13 @@ vec3 stands(ivec2 at, vec2 size) {
 }
 void main() {
   if (vKind < 0.5) {
-    if (dot(vAt, vAt) > 1.0) discard;
     vec2 seed = vec2(fract(vLook.y * 7.31), fract(vLook.y * 3.17));
     float d = thick(vAt, seed), edge = smoothstep(1.0, 0.72, length(vAt)), a = smoothstep(0.0, mix(0.6, 1.2, vLook.w), d) * edge * vLook.x;
     if (a < 0.004) discard;
     a *= free(vFar, vSoft);
     // Lit like a heap of balls: round as a whole, and every bulge again by itself.
     vec3 N = vec3(vAt, sqrt(max(0.05, 1.0 - dot(vAt, vAt))));
-    float nl = dot(N, vSun), rise = d - thick(vAt + vSun.xy * 0.16, seed), day = clamp(0.10 + 0.34 * vSide + 0.40 * nl + 0.75 * rise, 0.0, 1.3);
+    float nl = dot(N, vSun), rise = d - thick(vAt + vLit, seed), day = clamp(0.10 + 0.34 * vSide + 0.40 * nl + 0.75 * rise, 0.0, 1.3);
     // Where the sun stands behind it, some of its light comes through, more where it is thin. (Never much: each puff would get a rim of its own.)
     float behind = max(-vSun.z, 0.0), rim = behind * behind * (0.05 + 0.16 * vLook.w + 0.22 * (1.0 - a) * (1.0 - a) + 0.20 * clamp(rise + 0.15, 0.0, 1.0));
     vec3 sky = max(uSky0, 0.0) * uDim.y * (0.42 + 0.10 * N.y) + uBounce * uDim.y * (0.10 - 0.08 * N.y);
@@ -126,7 +127,7 @@ void main() {
     vec3 own = mix(mix(deep, pale, clamp(day * 0.9 + 0.25 * rise, 0.0, 1.0)), vec3(0.60, 0.17, 0.12), 0.45 * vLook.w);
     vec3 c = own * (sun + sky);
     // The flame lights it from below, and what is right at it is as bright as the flame itself.
-    float near = vLook.z, turned = clamp(0.45 + 0.55 * dot(N, vFlame) + 0.7 * (d - thick(vAt + vFlame.xy * 0.16, seed)), 0.0, 1.3);
+    float near = vLook.z, turned = clamp(0.45 + 0.55 * dot(N, vFlame) + 0.7 * rise, 0.0, 1.3);
     c += HOT * near / (1.0 + 0.45 * near) * (0.06 + 0.94 * turned * turned) + vec3(0.8, 0.30, 0.20) * smoothstep(3.0, 9.0, near) * 1.6;
     gl_FragColor = vec4(film(c * vThrough + vAir) * a, a);
   } else if (vKind < 1.5) {
@@ -154,7 +155,7 @@ void main() {
     float big = length(N); N = big > 1e-9 ? mix(N / big, vSun, smoothstep(60.0, 240.0, -p.z)) : vSun;
     float d = sqrt(q), shine = (max(dot(N, to) / max(d, 0.05), 0.0) * 0.86 + 0.14) / (0.5 + q * 0.035) * smoothstep(reach, reach * 0.3, d) * vLook.x;
     // What is there shows of what colour it is by the light it has already.
-    vec3 there = texelFetch(uScene, at, 0).rgb, own = clamp(there / vLook.y, 0.02, 1.4);
+    vec3 there = min(texelFetch(uScene, at, 0).rgb, vec3(50.0)), own = clamp(there / vLook.y, 0.02, 1.4);
     gl_FragColor = vec4(max(film(there + own * vec3(1.0, 0.075, 0.030) * shine) - film(there), 0.0), 0.0);
   }
 }`;
@@ -213,8 +214,8 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
     return o;
   }
 
-  /** All the smoke of one flare. `lit`: how brightly the flame shines on it. `large`: how many times its true size it is drawn. */
-  function smoke(s: Slot, k: number, t: number, lit: number, large: number, origin: { x: number; z: number }): void {
+  /** All the smoke of one flare. `lit`: how brightly the flame shines on it, `fall`: how soon that ends. `large`: how many times its true size it is drawn. */
+  function smoke(s: Slot, k: number, t: number, lit: number, fall: number, large: number, origin: { x: number; z: number }): void {
     const oldest = Math.min(STAYS, t - s.start), youngest = Math.max(0, t - s.stop), fx = s.x - origin.x, fz = s.z - origin.z;
     for (let i = Math.floor((t - youngest) / EVERY); many < MOST_PUFFS;) {
       const born = i * EVERY, age = t - born;
@@ -231,7 +232,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         const dx = fx - x, dy = s.y - y, dz = fz - z, d = Math.max(0.05, Math.hypot(dx, dy, dz)), thin = smooth(5, 46, age);
         const fades = lives < STAYS ? 1 - smooth(0.62 * lives, lives, age) : (1 - smooth(0.4 * STAYS, STAYS, age)) ** 1.3, o = many * 11;
         puffs[o] = x; puffs[o + 1] = y; puffs[o + 2] = z; puffs[o + 3] = size * large; puffs[o + 4] = dx / d; puffs[o + 5] = dy / d; puffs[o + 6] = dz / d;
-        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.95 - 0.35 * thin); puffs[o + 8] = lit / (0.35 + 0.07 * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e];
+        puffs[o + 7] = Math.min(1, age * 5 + 0.15) * fades * Math.min(1, strong) * (0.95 - 0.35 * thin); puffs[o + 8] = lit / (0.35 + fall * d * d); puffs[o + 9] = Math.floor(8 + 7.9 * (own[e + 1] * sunX + own[e + 2] * sunZ) * 0.7071) + 0.99 * thin; puffs[o + 10] = own[e];
         depth[many] = -Math.hypot(x - eye.value.x, y - eye.value.y, z - eye.value.z); order[many] = many; many++;
       }
       // On to the next that is old enough to have a chance to be there still.
@@ -269,7 +270,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         const flicker = 0.80 + 0.13 * wander(t * 17, q) + 0.12 * wander(t * 41, q + 9), power = hard * flicker, x = s.x - origin.x, z = s.z - origin.z, far = Math.hypot(x - eye.value.x, s.y - eye.value.y, z - eye.value.z);
         if (power > 0.02 && far < 1500) card(GROUND, x, s.y, z, 9 + 46 * dark, 0, 0, 0, power * (0.5 + 4.2 * dark), Math.max(0.004, there * 0.9), 0, 0);
         // (From kilometres away it would be a hair: it seems nearer than it is, the farther the more.)
-        smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), Math.max(1, (far / 800) ** 0.6), origin);
+        smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), 0.07 - 0.058 * dark, Math.max(1, (far / 800) ** 0.6), origin);
       }
       // The farthest first. (They stand nearly in order already.)
       for (let i = 1; i < many; i++) { const o = order[i], d = depth[o]; let j = i - 1; for (; j >= 0 && depth[order[j]] > d; j--) order[j + 1] = order[j]; order[j + 1] = o; }
@@ -281,8 +282,9 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         const flicker = 0.80 + 0.13 * wander(t * 17, q) + 0.12 * wander(t * 41, q + 9), power = hard * flicker, x = s.x - origin.x, z = s.z - origin.z, far = Math.hypot(x - eye.value.x, s.y - eye.value.y, z - eye.value.z);
         // The jet of the flame, the light round it, and by night a wide red haze.
         if (far < 160) for (let i = 0; i < 4; i++) { const w = 0.05 * wander(t * 23 + i * 7, q + 3), v = 0.05 * wander(t * 19 + i * 5, q + 4), long = (0.24 + 0.26 * chance(Math.floor(t * 30) + i, q)) * (0.6 + 0.5 * power); card(STREAK, x + w * 0.4, s.y + long * 0.46, z + v * 0.4, 0.045 + 0.02 * i, w - blowX * 0.012, long, v - blowZ * 0.012, power * 0.9, 1, 1, 0); }
-        card(GLOW, x, s.y + 0.08, z, 0.34 * (0.7 + 0.5 * power), 0, 0, 0, Math.min(1.3, power * 1.15), 0, 1, 0.0032 + 0.0058 * dark);
-        card(GLOW, x, s.y + 0.3, z, 1.3 + 9 * dark, 0, 0, 0, power * (0.22 + 0.36 * dark) * smooth(-2, 16, far), 0, 0, 0.007 + 0.038 * dark);
+        // (To whoever holds it in the hand it is a flame, not a sun.)
+        card(GLOW, x, s.y + 0.08, z, Math.min(0.34 * (0.7 + 0.5 * power), 0.2 * far), 0, 0, 0, Math.min(1.3, power * 1.15), 0, 1, 0.0032 + 0.0088 * dark);
+        card(GLOW, x, s.y + 0.3, z, 1.3 + 9 * dark, 0, 0, 0, power * (0.22 + 0.36 * dark) * smooth(-2, 16, far) * (1 + 0.9 * dark * smooth(50, 300, far)), 0, 0, 0.007 + 0.058 * dark);
         // Sparks: drops of burning metal that are thrown up, fall and go out.
         if (far < 120) for (let i = 0; i < 26; i++) {
           const long = 0.42 + 0.5 * chance(i, 81), beat = t / long + chance(i, 82), r = Math.floor(beat), a = (beat - r) * long, w = chance(r, i + 83) * 6.2832, out = 0.4 + 2.1 * chance(r, i + 84) ** 2, up = 0.6 + 3.0 * chance(r, i + 85);

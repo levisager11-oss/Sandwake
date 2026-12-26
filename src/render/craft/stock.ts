@@ -40,6 +40,7 @@ export function* makeStock(kit: Kit, fine: boolean, sail: SailId | null): Genera
     for (const kind of KINDS) solid.variant(kind, () => kit.cargo(solid, CELLS, kind));
     if (kit.sores && detail !== CAST) buildSores(solid, kit.sores, bones, CELLS);
     if (kit.hitches && detail !== CAST) buildRings(solid, kit.hitches, CELLS);
+    yield;
     if (kit.pillion) buildPillion(solid, kit.pillion, CELLS);
     yield;
   }
