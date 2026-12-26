@@ -329,6 +329,7 @@ changed with a word.
 - **Where a friend waits one is helped down as at a haven.** The place where somebody comes to beside their wreck is always one where an aircraft can land (`src/run/comes.ts`), and the same helping hand leads to it. Without it practice pilots
   landed too far off half the time, and nobody should fail a rescue at the last ten metres on a phone.
 - **One climbs in from nine metres.** The aircraft itself is more than eight metres long.
+- **After a crash one comes to at least 30 m from the wreck**, a little aside of the storm's way: so nobody stands in it, both the storm and the wreck are in view, and there is room for a friend to land.
 - **If a pilot falls silent for two seconds, whoever sits behind has the stick**, and keeps it when the pilot is back: that one sits behind then. Handing it back in the air would be a moment in which nobody flies. The rescue still counts for the
   pilot who landed for it.
 - **From the second seat one sees the storm.** It looks backwards, one can turn one's head by 110 degrees to each side, mends what one can see at half speed, and the signal *danger* marks the place one looks at for the others.
@@ -340,4 +341,4 @@ changed with a word.
   again behind the nearest one. When the storm has left all of them 3.5 km behind, another one rises 2 km behind the hindmost. Whoever climbs out of a friend's seat finds their own aircraft beside it.
 - **The server passes words on and knows nothing about the game** (`server/rooms`). It never reads what is said, so a mistake in the game cannot be a mistake of the server, and a new version of the game needs no new server. Who is there twice, who is silent, who decides: all that is
   settled between the games. Refusals close the line with a number, since a page cannot see why a socket was not opened. A Worker may give out nothing but functions: with numbers among its exports Cloudflare does not start it, and only its own runtime showed that.
-- **Streaks of darts and sparks of a hit were never seen before 1.2**: they were drawn with their backs to the eye.
+- **The shaft of a dart and the sparks behind it were never seen before 1.2**, only its glow and smoke: they were drawn with their backs to the eye.
