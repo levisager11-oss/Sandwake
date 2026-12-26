@@ -25,7 +25,7 @@ export interface Group {
 interface Known { friend: Friend; clock: Clock; /** Their clock in their last word, and when that came. */ said: number; came: number; n: number }
 
 /** `mine`: one's own word. `clock`: one's own time (ms), the same that `step` is called with. */
-export function createGroup(line: Line, o: { mine(n: number, now: number): Word; world: World; clock?(): number }): Group {
+export function createGroup(line: Line, o: { mine(n: number, now: number): Word; world: World; clock?(): number; /** Every word that counts, and how old it is (ms). */ heard?(from: string, w: Word, ago: number, now: number): void }): Group {
   const known = new Map<string, Known>(), friends = new Map<string, Friend>(), clock = o.clock ?? (() => performance.now()), numbers: Numbers = { delay: 0, loop: 0, sway: 0, lost: 0, heard: 0, off: 0 };
   let n = 0, next = -Infinity, closed = false, count = 0, since = clock();
   const drop = (who: string): void => { known.delete(who); friends.delete(who); };
@@ -46,7 +46,7 @@ export function createGroup(line: Line, o: { mine(n: number, now: number): Word;
     // (Whoever was away for a while has not lost what was said meanwhile.)
     const gap = Math.min(20, w.n - k.n - 1); for (let i = 0; i < gap; i++) numbers.lost += (1 - numbers.lost) * 0.01; numbers.lost *= 0.99;
     Object.assign(k, { said: w.c, came: now, n: w.n }); count++;
-    k.friend.hear(w, ago, now);
+    k.friend.hear(w, ago, now); o.heard?.(from, w, ago, now);
     if (!k.friend.jumped) numbers.off += (Math.min(9, k.friend.off) - numbers.off) * 0.05;
   });
   return {

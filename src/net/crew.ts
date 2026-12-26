@@ -1,0 +1,119 @@
+// Who flies together and what holds for all of them. One of them is the keeper, whoever has been there longest: their game works out what follows from what everybody
+// says, and says that. If it leaves or falls silent, the next goes on from what it has heard last.
+import type { Controls, World } from "../core/types";
+import type { Flight } from "../flight/flight";
+import type { Craft } from "../flight/spec";
+import type { SailId } from "../render/craft/sails";
+import { advance, fresh, meet, type Facts, type Shared, type Spot } from "../run/together";
+import type { Friend } from "./friend";
+import { createGroup, type Numbers } from "./group";
+import type { Line } from "./line";
+import { say } from "./word";
+
+/** A keeper who has said nothing for so long is replaced; whoever has just come (or woken) listens first; and those who came within this of each other came together (ms). */
+const PATIENCE = 2000, LISTENS = 1500, ALIKE = 400;
+/** How often the keeper works it out (ms). */
+const WORKS = 50;
+
+export interface Person {
+  readonly id: string; readonly me: boolean;
+  /** Empty: nobody knows. */
+  name: string;
+  /** 0 to 3; -1 as long as nobody has given them one. */
+  seat: number;
+  facts: Facts; sign: [many: number, which: number];
+  /** Their aircraft as one sees it; none for oneself. */
+  friend: Friend | null;
+  /** When they joined, by one's own clock (ms). */
+  joined: number;
+}
+export interface Crew {
+  readonly me: string;
+  /** Whose word holds. Empty until that is known. */
+  readonly keeper: string;
+  readonly shared: Shared;
+  /** Everybody who is there, oneself included. */
+  readonly people: ReadonlyMap<string, Person>;
+  readonly numbers: Numbers;
+  /** The group's clock (s). */
+  time(now: number): number;
+  /** What is so with oneself. */
+  set(facts: Facts): void;
+  sign(which: number): void;
+  call(name: string): void;
+  /** Something the keeper decides (to set out, to begin again). False if that is somebody else. */
+  change(fn: (s: Shared, t: number, who: string[]) => Shared): boolean;
+  step(now: number): void;
+  close(): void;
+}
+
+export function createCrew(line: Line, o: {
+  world: World; clock?(): number; name?: string; seed: number; hour: number;
+  ways(at: Spot, heading: number, legs: number, seed: number): Spot[];
+  flight(): { kind: Craft; sail: SailId | null; f: Flight; hands: Controls };
+}): Crew {
+  const clock = o.clock ?? (() => performance.now()), people = new Map<string, Person>();
+  let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, worked = -Infinity;
+  let offset = -began; // from one's own clock to the group's (ms)
+  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], friend: null, joined: began };
+  const time = (now: number): number => Math.max(0, (now + offset) / 1000);
+  const before = (a: Person, b: Person): boolean => Math.abs(a.joined - b.joined) < ALIKE ? a.id < b.id : a.joined < b.joined;
+  const alive = (p: Person): boolean => p.me || !!p.friend && p.friend.silent * 1000 < PATIENCE;
+
+  const group = createGroup(line, {
+    world: o.world, clock,
+    mine(n, now) {
+      const { kind, sail, f, hands } = o.flight(), w = say(kind, sail, f, hands, n, now);
+      w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign };
+      if (keeper === self.id && known) w.g = { ...shared, come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10 };
+      return w;
+    },
+    heard(from, w, ago, now) {
+      if (!w.p) return;
+      const { name, since, sign, ...facts } = w.p, joined = now - ago - since; let p = people.get(from);
+      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, friend: null, joined });
+      Object.assign(p, { name, facts, sign, joined: Math.min(p.joined, joined), friend: group.friends.get(from) ?? null });
+      if (!w.g) return;
+      // Whose word holds? The keeper's; that of one who took over later; and of two that began at once, the one who was there first.
+      const was = people.get(keeper);
+      if (from !== keeper && known && !(w.g.epoch > shared.epoch || w.g.epoch === shared.epoch && (!was || before(p, was)))) return;
+      if (from === keeper && w.g.epoch < shared.epoch) return;
+      const right = w.g.t * 1000 - (now - ago), off = right - offset;
+      offset = !known || from !== keeper || Math.abs(off) > 250 ? right : offset + 0.1 * off;
+      shared = w.g; keeper = from; known = true;
+    },
+  });
+
+  function seat(): void {
+    const seats: Record<string, number> = {}; let changed = false;
+    for (const id of people.keys()) if (id in shared.seats) seats[id] = shared.seats[id];
+    for (const p of [...people.values()].sort((a, b) => before(a, b) ? -1 : 1)) if (!(p.id in seats)) { const free = [0, 1, 2, 3].find((n) => !Object.values(seats).includes(n)); if (free !== undefined) { seats[p.id] = free; changed = true; } }
+    if (changed || Object.keys(shared.seats).length !== Object.keys(seats).length) shared = { ...shared, seats };
+  }
+  return {
+    get me() { return self.id; }, get keeper() { return keeper; }, get shared() { return shared; }, people, numbers: group.numbers, time,
+    set(facts) { self.facts = facts; }, sign(which) { self.sign = [self.sign[0] + 1, which]; }, call(name) { self.name = name; },
+    change(fn) { if (!known || keeper !== self.id) return false; shared = fn(shared, time(last), [...people.values()].filter((p) => p.seat >= 0 || p.me).sort((a, b) => a.seat - b.seat).map((p) => p.id)); return true; },
+    step(now) {
+      if (!self.id && line.me) { self.id = line.me; people.set(self.id, self); }
+      // Put away for a while: whoever has taken over meanwhile is heard first.
+      if (now - last > PATIENCE) { listens = now + LISTENS; if (keeper === self.id) keeper = ""; }
+      last = now;
+      if (self.id) {
+        for (const [id, p] of people) if (!p.me) { p.friend = group.friends.get(id) ?? null; if (!p.friend) people.delete(id); }
+        const holds = people.get(keeper);
+        if (now > listens && !(holds && alive(holds))) {
+          const next = [...people.values()].filter(alive).reduce((a, b) => before(b, a) ? b : a);
+          if (next.me) { if (known) shared = { ...shared, epoch: shared.epoch + 1 }; keeper = self.id; known = true; }
+        }
+        if (keeper === self.id && known && now - worked >= WORKS) {
+          worked = now; seat();
+          shared = advance(shared, new Map([...people].map(([id, p]) => [id, p.facts])), time(now), o.ways);
+        }
+        for (const [id, p] of people) p.seat = shared.seats[id] ?? -1;
+      }
+      group.step(now);
+    },
+    close() { group.close(); people.clear(); },
+  };
+}

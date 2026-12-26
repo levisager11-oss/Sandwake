@@ -46,6 +46,8 @@ export interface Shared {
   /** The group's clock (s) at which all this was so. */
   t: number;
   stage: "meets" | "flies" | "haven" | "over" | "roams";
+  /** Everybody's seat, 0 to 3: it says which colour is theirs. */
+  seats: Record<string, number>;
   /** The dice of this journey, and the hour of the day at which the group's clock began. */
   seed: number; hour: number;
   leg: Leg | null;
@@ -70,9 +72,9 @@ export interface Shared {
 export const LEADS = 750, BURNS = 90, CHOOSES = 30, STANDS = 30;
 const SLOW = 0.25, COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, tally: {}, log: [] });
 /** The same group, another journey. */
-export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t });
+export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats });
 
 export const burning = (f: Facts, t: number): boolean => f.doing === "down" && f.flare > 0 && t >= f.flare - 1 && t - f.flare < BURNS;
 
@@ -92,6 +94,8 @@ export function stormOf(s: Shared, t: number): Storm {
   return storm;
 }
 
+/** (Only the last ones are kept: all this has to fit into one word.) */
+const note = (s: Shared, e: Entry): void => { s.log = [...s.log, e].slice(-12); };
 /** Everything the leg has brought goes to those who flew it. */
 function settle(s: Shared, facts: ReadonlyMap<string, Facts>, ended: boolean): void {
   const n = s.leg!.n; let sum = 0;
@@ -99,11 +103,11 @@ function settle(s: Shared, facts: ReadonlyMap<string, Facts>, ended: boolean): v
   if (!ended) for (const who of s.came) {
     const f = facts.get(who), by = f?.of;
     if (f?.doing !== "arrived" || !by || !s.came.includes(by) || s.saved.includes(who)) continue;
-    s.saved = [...s.saved, who]; s.log = [...s.log, { what: "rescue", who, by, leg: n }]; sum += RESCUE + EACH * n;
+    s.saved = [...s.saved, who]; note(s, { what: "rescue", who, by, leg: n }); sum += RESCUE + EACH * n;
   }
   const tally = { ...s.tally }, each = sum / Math.max(1, s.many);
   for (const who of s.crew) tally[who] = (tally[who] ?? 0) + each;
-  if (!ended) for (const who of s.lost) { s.log = [...s.log, { what: "lost", who, leg: n }]; for (const k of Object.keys(tally)) tally[k] *= 1 - COSTS; }
+  if (!ended) for (const who of s.lost) { note(s, { what: "lost", who, leg: n }); for (const k of Object.keys(tally)) tally[k] *= 1 - COSTS; }
   for (const k of Object.keys(tally)) tally[k] = Math.round(tally[k]);
   s.tally = tally;
 }
