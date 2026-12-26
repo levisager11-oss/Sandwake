@@ -14,7 +14,7 @@ describe("where one comes to after a crash", () => {
     for (let k = 0; k < 60; k++) {
       const x = mx + 24000 * (rand2(k, 1, 77) - 0.5), z = mz + (land === "coast" ? 9000 : 24000) * (rand2(k, 2, 77) - 0.5), storm = 6.28 * rand2(k, 3, 77), at = comesTo(x, z, storm);
       if (!at) { none++; if (land !== "coast") told.push(Math.round(x) + "," + Math.round(z)); else expect(floorAt(x, z, height(x, z))).toBe("sea"); continue; }
-      const y = height(at.x, at.z), dx = at.x - x, dz = at.z - z; expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(301); expect(dx * Math.sin(storm) - dz * Math.cos(storm)).toBeGreaterThan(-1.5);
+      const y = height(at.x, at.z), dx = at.x - x, dz = at.z - z; expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(301); expect(Math.hypot(dx, dz)).toBeGreaterThan(29); expect(dx * Math.sin(storm) - dz * Math.cos(storm)).toBeGreaterThan(-1.5);
       nearestStone(at.x, y + 1.5, at.z, near); expect(near.d > 6 || Math.hypot(near.nx, near.nz) < 0.7).toBe(true); expect(["sea", "water"]).not.toContain(floorAt(at.x, at.z, y) === "water" && landAt(at.x, at.z).land === "salt" ? "salt" : floorAt(at.x, at.z, y)); { const c = crackAt(at.x, at.z); expect(c.hot < 0.3 || c.far > 8).toBe(true); }
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; expect(Math.abs(height(at.x + 10 * Math.sin(a), at.z - 10 * Math.cos(a)) - y) / 10, land + " " + k).toBeLessThan(0.57); }
     }

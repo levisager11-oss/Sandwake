@@ -4,8 +4,10 @@ import { crackAt, floorAt, landAt, RIFT } from "../world/lands";
 import { nearestStone } from "../world/places";
 import type { Near } from "../world/rocks";
 
-/** At most this far from the wreck (m). */
-export const NEARBY = 300;
+/** At least so far from the wreck (m), so that nobody stands in it and it is in nobody's way who lands there; and at the most. */
+export const CLEAR = 30, NEARBY = 300;
+/** Best a little to the side of the way the storm goes (radians): whoever looks back at it then has the wreck beside it, not before it. */
+const ASIDE = 0.75;
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, EIGHT = Array.from({ length: 8 }, (_, k) => [Math.sin(k * Math.PI / 4), -Math.cos(k * Math.PI / 4)] as const);
 
 /** Something stands beside one, nearer than `room` (m). (By the gorges the ground itself is told as rock: that lies below.) */
@@ -27,9 +29,9 @@ export function comesTo(x: number, z: number, storm: number): { x: number; z: nu
   const s = Math.sin(storm), c = Math.cos(storm);
   for (const steep of [0.3, 0.44, 0.56]) {
     let best: { x: number; z: number } | null = null, least = Infinity;
-    for (let r = 0; r <= NEARBY && r < least; r += r < 60 ? 15 : 24) for (let k = 0, n = r ? Math.max(8, Math.round(r / 6)) : 1; k < n; k++) {
+    for (let r = CLEAR; r <= NEARBY && r < least; r += r < 60 ? 15 : 24) for (let k = 0, n = Math.max(12, Math.round(r / 6)); k < n; k++) {
       const a = k / n * 2 * Math.PI + r, dx = Math.sin(a) * r, dz = -Math.cos(a) * r; if (dx * s - dz * c < -1) continue;
-      const q = r + bad(x + dx, z + dz, steep); if (q < least) { least = q; best = { x: x + dx, z: z + dz }; }
+      const q = r + 16 * Math.abs(Math.acos(Math.min(1, (dx * s - dz * c) / r)) - ASIDE) + bad(x + dx, z + dz, steep); if (q < least) { least = q; best = { x: x + dx, z: z + dz }; }
     }
     if (best) return best;
   }

@@ -133,7 +133,9 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
   function down(): { x: number; z: number } | null {
     const { x, z } = o.flight(), { goal } = course.run;
     if (Math.hypot(x - goal.x, z - goal.z) < goal.r * 0.95 && o.flight().y > goal.top - 3) { carrier = ""; arrive(""); return null; }
-    const at = comesTo(x, z, crew.shared.leg!.heading); carrier = steers = ""; course.stay();
+    const { heading } = crew.shared.leg!, at = comesTo(x, z, heading), by = 1.9 * ((crew.people.get(crew.me)?.seat ?? 0) - 1.5);
+    if (at) { at.x += Math.cos(heading) * by; at.z += Math.sin(heading) * by; } // (pilot and passenger come to beside each other, not in the same place)
+    carrier = steers = ""; course.stay();
     if (at) wrecked = true; else lost = true;
     whole = false; return at;
   }

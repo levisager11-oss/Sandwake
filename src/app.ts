@@ -477,7 +477,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** All of a sudden on foot, one's aircraft a wreck: one comes to looking at what is coming. */
   function strand(at: { x: number; z: number }, wreck: { x: number; z: number; turn: number }): void {
     stranded = at; const spec = SPECS[kind]; f = createFlight(spec, { x: wreck.x, z: wreck.z, y: height(wreck.x, wreck.z) + spec.stand, heading: wreck.turn, speed: 0 }); Object.assign(f, { t: seen.t, onSand: true, rest: 1 }); last = { ...f }; Object.assign(seen, f);
-    afoot = { walker: newWalker(at.x, at.z, course.run.storm.heading + Math.PI + 0.3, sands), deed: null, done: 0, solids: [rock, wrecks, edge], caught: 0 }; stood = null; away = 1; shore.in = false; haul.arms = null;
+    const back = course.run.storm.heading + Math.PI, aside = Math.atan2(wreck.x - at.x, at.z - wreck.z) - back; // (the storm before one's eyes, and the wreck beside it)
+    afoot = { walker: newWalker(at.x, at.z, back + 0.45 * Math.atan2(Math.sin(aside), Math.cos(aside)), sands), deed: null, done: 0, solids: [rock, wrecks, edge], caught: 0 }; stood = null; away = 1; shore.in = false; haul.arms = null;
     input.walk(false); input.walk(true); root.classList.add("afoot"); root.classList.remove("riding"); body.group.visible = false; flying = taken = true;
     if (fell < 1.05) { fell = 1.05; ui.veil(1); }
   }
