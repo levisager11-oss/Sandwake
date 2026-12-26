@@ -90,7 +90,7 @@ Surf surfAt(vec2 at, vec2 told, vec2 dx, vec2 dy, vec2 px, vec2 py, float foot) 
     return o;
   }
   // A beach: each wave breaks where it is too high for the water under it, the higher ones farther out, and runs in as a white crest that leaves foam behind.
-  float breaks_ = mix(5.0, 28.0, o.beach) + 115.0 * high * (0.15 + 0.85 * o.beach), broken = smoothstep(breaks_ + 8.0, breaks_ - 10.0, o.far);
+  float breaks_ = mix(5.0, 28.0, o.beach) + 115.0 * high * (0.15 + 0.85 * o.beach), broken = smoothstep(breaks_ + 14.0, breaks_ - 20.0, o.far);
   o.white = age * broken; o.white.y = max(o.white.y, 0.5 * smoothstep(9.0, 0.0, o.far));
   float c = u < 0.5 ? u : u - 1.0; o.lean = out_ * (-150.0 * c * exp(-75.0 * c * c) * high * rate * (c < 0.0 ? 1.5 : 0.8) * smoothstep(215.0, 110.0, o.far) * (1.0 - mean_));
   // And where it ends it runs up the sand, and draws back.
@@ -132,7 +132,7 @@ vec3 seaSeen(vec2 at, vec3 V, vec2 px, vec2 py, float pixel, float out_, Surf su
   float mirror = 0.02 + 0.98 * pow(1.0 - NV, 5.0 * exp(-2.69 * sd)) / (1.0 + 17.0 * rest / sqrt(sd));
   R = normalize(R);
   // (Clouds as wide soft patches: what each wave shows of them would be grain, or lines round it.)
-  vec3 calm = reflect(-V, normalize(vec3(-0.45 * broad, 1.0).xzy)); calm.y += 0.30 * (1.0 - V.y); vec4 clouds = domed(normalize(calm)); clouds = mix(vec4(0.0, 0.0, 0.0, 1.0), clouds, 0.42);
+  vec3 calm = reflect(-V, normalize(vec3(-0.45 * broad, 1.0).xzy)); calm.y += 0.30 * (1.0 - V.y); vec3 aside = 0.17 * vec3(calm.z, 0.0, -calm.x); vec4 clouds = mix(vec4(0.0, 0.0, 0.0, 1.0), 0.5 * (domed(normalize(calm + aside)) + domed(normalize(calm - aside))), 0.42);
   vec3 seen = airLight(R) * clouds.a + clouds.rgb, light = uSunLight * sunny * (0.25 + 0.75 * max(uLamp.y, 0.0)) + open * 0.55;
   // The sun in it: how many of the facets too small to be seen lean just so that they send it here.
   vec2 need = M.xz / M.y - H.xz / max(H.y, 0.05);
