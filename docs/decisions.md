@@ -391,3 +391,8 @@ changed with a word.
 - **On the table** one can walk to the rim and no further. The plate of the haven waits meanwhile, and so does the storm. Not in the daily run, not at school, and with friends only from part 6 on.
 - **Eyes get used to it**: inside one sees some ten times brighter than outside by day; coming out one is dazzled for a moment.
 - **Only in builds for testing**: a button that puts one onto such a table at once, and the measuring walks once round the hall.
+- **"Can you make the walls detailed and looks real not so flat?"** (the owner, on the first hall). The hall had been smooth plaster with a little grain. Now it is built of stone:
+  - *Forms with shadows of their own*: arches of wedge stones, a block under the spring of each arch and a broader foot, ledges at gallery, rail and dome, a stone collar round every hole, frames round doors and windows, benches along the wall, palm trunks over the arcade, coping and step at the well.
+  - *Four kinds of stone* (`tools/stone`), each a real relief: squared blocks, small courses for dome and arches (as large at the top as at the foot), old plaster, worn slabs. One looks into the joints as one passes by, and right before a wall one sees its grains. 0.9 MB for all rooms together.
+  - *No wall repeats itself*: courses are shifted wherever they begin anew, and what has fallen off the plaster is worked out for each place, more of it low down where it is damp.
+  - *Pale all the same*: stones differ only a little in colour. With the full difference the hall was orange and restless.

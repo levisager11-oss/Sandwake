@@ -3,14 +3,17 @@
 // Metres, y up; the gate lies in the direction of +z, and angles (`a`, radians) go from there towards +x.
 
 export type P3 = readonly [number, number, number];
-/** What a surface is made of: which skin of the rocks (render/rocks/skins.ts), how large it lies there (m), its colour, and how much it shines. */
-export interface Stuff { skin: 1 | 2 | 3; size: number; tint: P3; shine: number; /** How strong its relief is. */ rough: number }
+/** What a surface is made of: which skin of the rocks (render/rocks/skins.ts), how large it lies there (m), its colour, and how much it shines. From 10 on it is the stone of the rooms (tools/stone), as large as it was made: squared blocks, small courses, plaster, worn slabs. */
+export const ASHLAR = 10, COURSES = 11, LIMED = 12, WORN = 13;
+export interface Stuff { skin: 1 | 2 | 3 | 10 | 11 | 12 | 13; size: number; tint: P3; shine: number; /** How strong its relief is. */ rough: number }
 export interface Surface {
   name: string; stuff: Stuff;
   /** So many pieces along u and v. */
   nu: number; nv: number;
   /** u and v from 0 to 1. Seen from the side one looks at it from, u goes to the right and v up: so its normal points at whoever looks. */
   at(u: number, v: number): P3;
+  /** Where its stuff lies on it (m, to the right and up), so that courses run on from one piece to the next. Without it: from its own corner. */
+  lay?(p: P3, u: number, v: number): [number, number];
 }
 /** A flame: where, how large it is (m), and its light (as white as 1 at one metre). */
 export interface Lamp { at: P3; size: number; light: P3 }
@@ -36,6 +39,12 @@ export const smooth = (a: number, b: number, v: number): number => { const t = c
 /** Round the middle: angle, distance, height. */
 export const round = (a: number, r: number, y: number): P3 => [Math.sin(a) * r, y, Math.cos(a) * r];
 
+/** Courses that run round the middle, as wide as they are at the distance `r`; `am`: an angle on the piece. */
+export const alongWall = (r: number, am: number) => (p: P3): [number, number] => { let d = Math.atan2(p[0], p[2]) - am; d -= TAU * Math.round(d / TAU); return [-(am + d) * r, p[1]]; };
+/** On what leads outwards, and on floors. */
+export const alongSide = (p: P3): [number, number] => [Math.hypot(p[0], p[2]), p[1]];
+export const onFloor = (p: P3): [number, number] => [p[0], p[2]];
+
 /** The normal of a surface: across both of its directions. */
 export function normalOf(s: Surface, u: number, v: number): P3 {
   const e = 0.004, a = s.at(Math.min(1, u + e), v), b = s.at(Math.max(0, u - e), v), c = s.at(u, Math.min(1, v + e)), d = s.at(u, Math.max(0, v - e));
@@ -59,8 +68,10 @@ export function sizeOf(s: Surface): [number, number] {
 /** The piece of the light map that belongs to a surface (texels; without its border). */
 export interface Chart { x: number; y: number; w: number; h: number }
 /** Lays all pieces out on a square map, as large as they fit (texels to a metre are the same for all). The border round each is `edge` texels. */
-export function layOut(surfaces: readonly Surface[], side: number, edge = 2): { charts: Chart[]; dense: number } {
-  const sizes = surfaces.map(sizeOf);
+export function layOut(surfaces: readonly Surface[], side: number, edge = 2): { charts: Chart[]; dense: number } { const w = laying(surfaces, side, edge); for (;;) { const s = w.next(); if (s.done) return s.value; } }
+/** The same in small steps: for hundreds of pieces it takes a while. */
+function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generator<undefined, { charts: Chart[]; dense: number }> {
+  const sizes: [number, number][] = []; for (const s of surfaces) { sizes.push(sizeOf(s)); if (sizes.length % 8 === 0) yield; }
   const fits = (dense: number): Chart[] | null => {
     const charts: Chart[] = new Array(surfaces.length);
     const list = sizes.map(([w, h], k) => ({ k, w: Math.max(2, Math.ceil(w * dense)) + 2 * edge, h: Math.max(2, Math.ceil(h * dense)) + 2 * edge })).sort((a, b) => b.h - a.h || b.w - a.w || a.k - b.k);
@@ -74,24 +85,24 @@ export function layOut(surfaces: readonly Surface[], side: number, edge = 2): { 
     }
     return charts;
   };
-  let low = 0.5, high = 60; for (let i = 0; i < 24; i++) { const mid = (low + high) / 2; if (fits(mid)) low = mid; else high = mid; }
+  let low = 0.5, high = 60; for (let i = 0; i < 24; i++) { const mid = (low + high) / 2; if (fits(mid)) low = mid; else high = mid; yield; }
   return { charts: fits(low)!, dense: low };
 }
 /** Where u and v lie on the map (0 to 1): from the middle of a piece's first texel to the middle of its last. */
 export const onMap = (c: Chart, u: number, v: number, side: number): [number, number] => [(c.x + 0.5 + u * (c.w - 1)) / side, (c.y + 0.5 + v * (c.h - 1)) / side];
 
 /** All of a room in one mesh. */
-export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; tint: Float32Array; how: Float32Array; index: Uint32Array; sum: number }
+export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; tint: Float32Array; how: Float32Array; index: Uint32Array; sum: number }
 export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<undefined, Built> {
-  const { charts } = layOut(room.surfaces, side); yield;
+  const { charts } = yield* laying(room.surfaces, side); yield;
   let n = 0, m = 0; for (const s of room.surfaces) { n += (s.nu + 1) * (s.nv + 1); m += s.nu * s.nv * 6; }
-  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), index: new Uint32Array(m), sum: 0 };
+  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), index: new Uint32Array(m), sum: 0 };
   let p = 0, q = 0;
   for (const [k, s] of room.surfaces.entries()) {
-    const from = p, { tint, skin, size, shine, rough } = s.stuff;
+    const from = p, { tint, skin, size, shine, rough } = s.stuff, own = s.lay ? null : sizeOf(s);
     for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
       const u = i / s.nu, v = j / s.nv;
-      out.position.set(s.at(u, v), p * 3); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); out.tint.set(tint, p * 3); out.how.set([skin, size, shine, rough], p * 4); p++;
+      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); out.tint.set(tint, p * 3); out.how.set([skin, size, shine, rough], p * 4); p++;
       if (i < s.nu && j < s.nv) {
         const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
       }

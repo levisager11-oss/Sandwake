@@ -1,0 +1,11 @@
+# The stone of the rooms
+
+`stone.py` makes the four kinds of stone that the rooms inside havens are built of, and writes them to `public/inside/stone-0..3.webp`:
+
+    python3 tools/stone/stone.py
+
+It takes one and a half minutes and needs Python with `numpy`, `scipy` and `Pillow`. `stone.py 2 look.png` makes only one of them, to look at.
+
+Every kind is a relief of its own, worked out as one would build it: courses with stones of different lengths whose joints never meet, chipped edges and broken corners, the strokes of a flat chisel, beds and pits of the sandstone, cracks. A file holds four grey tiles side by side: slope across, slope up, height, tone. All repeat on all sides.
+
+How they lie on a wall is told by each surface (`lay` in `src/inside/form.ts`); what is broken off the plaster, the joints of floor slabs and of carved pieces, and how deep one looks into a joint is up to the shader (`src/render/inside/room.glsl.ts`).

@@ -1,5 +1,6 @@
 // How a room looks: stone, plaster, wood and cloth in light that has been worked out beforehand (tools/bake), with the sun's own discs of light drawn live. Everything in the space of the room.
 import { DOME, GALLERY, HALL } from "../../inside/dunes";
+import { ASHLAR } from "../../inside/form";
 import { TURN_GLSL } from "../sure.glsl";
 
 const f = (v: number): string => v.toFixed(5);
@@ -43,9 +44,9 @@ float sunlit(vec3 p) {
 `;
 
 export const ROOM_VERTEX = /* glsl */`
-in vec2 aLight; in vec3 aTint, aSun; in vec4 aHow;
-out vec3 vPos, vNormal_, vTint, vSun; out vec2 vLight; flat out vec4 vHow;
-void main() { vPos = position; vNormal_ = normal; vTint = aTint; vLight = aLight; vHow = aHow; vSun = aSun; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+in vec2 aLight, aLay; in vec3 aTint, aSun; in vec4 aHow;
+out vec3 vPos, vNormal_, vTint, vSun; out vec2 vLight, vLay; flat out vec4 vHow;
+void main() { vPos = position; vNormal_ = normal; vTint = aTint; vLight = aLight; vLay = aLay; vHow = aHow; vSun = aSun; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
 `;
 /** Uniforms every material of a room knows. */
 export const ROOM_HEAD = /* glsl */`
@@ -53,37 +54,61 @@ precision highp float; precision highp sampler2DArray;
 uniform vec3 uSunAt, uSunTint_, uSkyTint, uLampTint, uEyeAt; uniform float uSeconds, uDust;
 `;
 export const ROOM_FRAGMENT = ROOM_HEAD + /* glsl */`
-uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
-in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight; flat in vec4 vHow;
+uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins, uStone; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
+in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight, vLay; flat in vec4 vHow;
 out vec4 oColour;
 ${TURN_GLSL}${DUNES_SUN}
 void main() {
   vec3 n = normalize(vNormal_), to = uEyeAt - vPos; float dist = length(to); vec3 v = to / dist;
-  // The relief: on floors as seen from above, on walls round the middle. (The seam of the angle lies where nobody's derivative sees it.)
-  float a0 = turnOf(vec2(vPos.z, vPos.x)), a1 = turnOf(vec2(-vPos.z, -vPos.x)), a = fwidth(a0) < fwidth(a1) + 1e-5 ? a0 : a1 + 3.14159265;
-  float flat_ = smoothstep(0.62, 0.80, abs(n.y)); vec4 g = vec4(0.0); vec3 tx = vec3(1.0, 0.0, 0.0), ty = vec3(0.0, 0.0, 1.0);
-  // (The sides of a pillar look round the middle, not to it: there the way outwards counts.)
-  float far_ = length(vPos.xz), side_ = smoothstep(0.75, 0.6, abs(dot(n.xz, vPos.xz)) / max(far_ * length(n.xz), 1e-4)); vec2 qf = vPos.xz / vHow.y, qw = vec2(mix(a * 11.0, far_, step(0.5, side_)), vPos.y) / vHow.y, fx = dFdx(qf), fy = dFdy(qf), wx = dFdx(qw), wy = dFdy(qw);
-  if (flat_ > 0.0) g += flat_ * textureGrad(uSkins, vec3(qf, vHow.x), fx, fy);
-  if (flat_ < 1.0) { g += (1.0 - flat_) * textureGrad(uSkins, vec3(qw, vHow.x), wx, wy); vec3 r = side_ > 0.5 ? vec3(sin(a), 0.0, cos(a)) : vec3(cos(a), 0.0, -sin(a)); tx = normalize(mix(r, tx, flat_)); ty = normalize(mix(vec3(0.0, 1.0, 0.0), ty, flat_)); }
-  vec3 N = normalize(n - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * vHow.w * 1.5);
-  vec3 colour = vTint * (0.80 + 0.40 * g.a) * mix(0.78, 1.0, clamp(g.b * 1.3, 0.0, 1.0));
-  // Floors are laid in rings round the well, slab by slab; no two are quite alike.
-  if (vHow.z > 0.23 && n.y > 0.9) {
-    float r = length(vPos.xz), row = floor(r / 1.15), many = floor(6.2831853 * (row + 0.5) * 1.15 / 1.45), u = (a / 6.2831853 + 0.5) * many + 0.5 * mod(row, 2.0), k = floor(u), own = fract(sin(row * 12.99 + k * 78.23) * 4375.5);
-    vec2 e = vec2((0.5 - abs(fract(u) - 0.5)) * 6.2831853 * r / many, (0.5 - abs(fract(r / 1.15) - 0.5)) * 1.15); float w = fwidth(r) + 0.004, gap = 1.0 - smoothstep(0.008, 0.008 + 1.5 * w, min(e.x, e.y)), fade = clamp(0.03 / w, 0.0, 1.0), edge_ = (1.0 - smoothstep(0.0, 0.09, min(e.x, e.y))) * fade;
-    colour *= (1.0 - 0.42 * gap * fade) * mix(1.0, 0.86 + 0.28 * own, fade); N = normalize(N + (e.x < e.y ? vec3(cos(a), 0.0, -sin(a)) * sign(fract(u) - 0.5) : vec3(sin(a), 0.0, cos(a)) * sign(fract(r / 1.15) - 0.5)) * edge_ * 0.16);
-  }
+  // Which way the stuff lies on the wall: across and up, from how both change over the picture.
+  vec2 lay = vLay, lx = dFdx(vLay), ly = dFdy(vLay); vec3 px = dFdx(vPos), py = dFdy(vPos), cx = cross(py, n), cy = cross(n, px), T = cx * lx.x + cy * ly.x, B = cx * lx.y + cy * ly.y; float size_ = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); T *= size_; B *= size_;
+  int skin = int(vHow.x + 0.5); vec4 g; vec2 slope; vec3 colour = vTint; float shade = 1.0, smooth_ = vHow.z, gone = 0.0;
+  // Floors are laid in rings round the well, slab by slab, each of a stone of its own; no two are quite alike.
+  vec3 tilt = vec3(0.0); bool slabs = vHow.z > 0.23 && vHow.z < 0.3 && n.y > 0.9 && vPos.y < 0.01; float slab = 0.0, joint = 0.0;
+  vec2 e_ = vec2(1.0); float r_ = length(vPos.xz), many = 1.0, u_ = 0.0, w_ = fwidth(r_) + 0.002;
+  if (slabs) { float row = floor(r_ / 1.15); many = floor(6.2831853 * (row + 0.5) * 1.15 / 1.45); u_ = (turnOf(vPos.zx) / 6.2831853 + 0.5) * many + 0.5 * mod(row, 2.0); slab = fract(sin(row * 12.99 + mod(floor(u_), many) * 78.23) * 4375.5); lay += vec2(slab * 7.0, slab * 13.0); e_ = vec2((0.5 - abs(fract(u_) - 0.5)) * 6.2831853 * r_ / many, (0.5 - abs(fract(r_ / 1.15) - 0.5)) * 1.15); }
+  if (skin >= ${ASHLAR}) {
+    float kind = vHow.x - ${ASHLAR}.0; vec2 size = kind < 0.5 ? vec2(4.8, 2.4) : kind < 1.5 ? vec2(3.2, 1.6) : kind < 2.5 ? vec2(4.8, 2.4) : vec2(2.4, 1.2), gx = lx / size, gy = ly / size, q = lay / size;
+    // (Every time the courses begin anew they are shifted: nobody finds the same stone twice.)
+    if (kind < 1.5) q.x += 0.381 * floor(q.y);
+    // One looks into the joints: the farther a place lies back, the more it moves as one passes by.
+    vec3 vt = vec3(dot(v, normalize(T)), dot(v, normalize(B)), max(dot(v, n), 0.30)); float deep = (kind < 2.5 ? 0.036 : 0.010) * smoothstep(11.0, 5.0, dist) * smoothstep(0.12, 0.35, dot(v, n)); vec2 move = vt.xy / vt.z * deep / size, at = q;
+    g = textureGrad(uStone, vec3(at, kind), gx, gy);
+    if (deep > 0.0) for (int i = 0; i < 3; i++) { at = q - move * (1.0 - g.b); g = textureGrad(uStone, vec3(at, kind), gx, gy); }
+    slope = (g.rg - 0.5) * 3.0 * vHow.w;
+    // Right before one's eyes one sees its grains.
+    if (dist < 3.5) { float near = smoothstep(3.5, 1.0, dist); vec4 s = textureGrad(uSkins, vec3(lay * 2.3, 1.0), lx * 2.3, ly * 2.3); slope += (s.rg - 0.5) * 0.9 * near; g.a += (s.a - 0.5) * 0.30 * near; }
+    float tone = g.a + (kind > 2.5 ? (slab - 0.5) * 0.34 : 0.0), slow = textureGrad(uStone, vec3(at * 0.23 + 0.37, 3.0), gx * 0.23, gy * 0.23).a - 0.5;
+    // Darker stone is also redder, and over whole walls the colour drifts a little.
+    tone = 0.56 + (tone - 0.56) * 0.62; colour = pow(vTint, vec3(1.0) + vec3(0.35, 0.80, 1.20) * (0.56 - tone) * 1.3) * (0.50 + 0.90 * tone) * (1.0 + vec3(0.12, 0.08, 0.03) * slow);
+    shade = kind > 1.5 && kind < 2.5 ? 1.0 : kind < 2.5 ? mix(0.42, 1.0, smoothstep(0.02, 0.62, g.b)) : mix(0.75, 1.0, g.b);
+    if (kind > 1.5 && kind < 2.5) {
+      // Here and there the plaster has fallen from the blocks, more of it low down where the wall is damp: what is behind lies deeper, and its edge is broken.
+      float f = textureGrad(uStone, vec3(lay * vec2(0.031, 0.062) + 0.13, 2.0), gx * 0.15, gy * 0.15).a * 1.6 + textureGrad(uStone, vec3(lay * vec2(0.09, 0.18) + 0.61, 3.0), gx * 0.43, gy * 0.43).a * 0.55 + (textureGrad(uStone, vec3(lay * vec2(0.5, 1.0), 1.0), gx * 2.4, gy * 2.4).a - 0.5) * 0.10, least = ${f(1.375)} + 0.05 * smoothstep(0.3, 2.2, vPos.y), fw = fwidth(f) + 0.003, off_ = smoothstep(least - fw, least + fw, f);
+      if (off_ > 0.0) {
+        vec4 s = textureGrad(uStone, vec3(q - move * 0.7 + vec2(0.29, 0.0), 0.0), gx, gy); float st = 0.50 + (s.a - 0.56) * 0.6, edge2 = exp(-max(f - least, 0.0) * 26.0); vec3 bare = pow(vTint * 0.93, vec3(1.0) + vec3(0.35, 0.80, 1.20) * (0.56 - st) * 1.3) * (0.44 + 0.85 * st);
+        colour = mix(colour * (1.0 + 0.10 * exp(-abs(f - least) * 60.0)), bare, off_); slope = mix(slope, (s.rg - 0.5) * 3.0 * vHow.w, off_); shade = mix(1.0, mix(0.42, 1.0, smoothstep(0.02, 0.62, s.b)) * (1.0 - 0.55 * edge2), off_);
+      } else colour *= 1.0 + 0.10 * exp(-abs(f - least) * 40.0);
+    }
+    // What is carved of one piece is still made of pieces, set end to end.
+    if (vHow.y > 0.0) { float x = lay.x / vHow.y, d = abs(fract(x) - 0.5), wj = fwidth(x) , gap = smoothstep(0.5 - 0.005 - 1.2 * wj + 0.006 * (g.b - 0.5), 0.5 - 0.002, d) * clamp(0.02 / max(wj, 1e-4), 0.0, 1.0); colour *= (1.0 - 0.5 * gap) * (0.93 + 0.14 * fract(sin(floor(x + 0.5) * 91.7) * 437.5)); shade *= 1.0 - 0.3 * gap; }
+    // Where people walk and lean the foot of a wall is dark and greasy, and sand lies in the corner.
+    if (abs(n.y) < 0.5 && vPos.y < 1.2 && vPos.y > -0.5) colour *= mix(vec3(0.66, 0.60, 0.53), vec3(1.0), smoothstep(0.0, 0.55 + 1.3 * (g.a - 0.3), vPos.y));
+  } else { vec2 q = lay / vHow.y; g = texture(uSkins, vec3(q, vHow.x)); slope = (g.rg - 0.5) * 1.5 * vHow.w; colour *= (0.80 + 0.40 * g.a) * mix(0.78, 1.0, clamp(g.b * 1.3, 0.0, 1.0)); }
+  if (slabs) { // (Their edges are broken, not drawn.)
+    float ragged = 0.020 * (g.b - 0.55), d = min(e_.x, e_.y) + ragged, gap = 1.0 - smoothstep(0.006, 0.008 + 1.5 * w_, d), fade = clamp(0.03 / w_, 0.0, 1.0), rim = (1.0 - smoothstep(0.0, 0.055, d)) * fade, a = turnOf(vPos.zx);
+    colour *= 1.0 - 0.55 * gap * fade; shade *= 1.0 - 0.35 * gap * fade; smooth_ *= 1.0 - gap; tilt = (e_.x < e_.y ? vec3(cos(a), 0.0, -sin(a)) * sign(fract(u_) - 0.5) : vec3(sin(a), 0.0, cos(a)) * sign(fract(r_ / 1.15) - 0.5)) * rim * 0.30 + vec3(slab - 0.5, 0.0, fract(slab * 7.0) - 0.5) * 0.03; }
+  vec3 N = normalize(n - (T * slope.x + B * slope.y) + tilt);
   // What has been worked out, turned to the relief by the direction it mostly comes from.
   vec2 both = texture(uLight, vLight).rg; vec4 hue = texture(uHue, vLight); hue /= max(1.0 - hue, 0.02); both *= both * uScale.xy;
   vec3 s = vec3(hue.x, 1.0, hue.y) * both.x / (0.6 + 0.3 * hue.x + 0.1 * hue.y), l = vec3(hue.z, 1.0, hue.w) * both.y / (0.6 + 0.3 * hue.z + 0.1 * hue.w), sd = texture(uWays, vLight).rgb * 2.0 - 1.0, ld = texture(uWays2, vLight).rgb * 2.0 - 1.0, m = N - n;
   float ks = clamp(1.0 + 1.5 * dot(m, sd) / (0.22 + max(dot(n, sd), 0.0)), 0.25, 2.2), kl = clamp(1.0 + 1.5 * dot(m, ld) / (0.22 + max(dot(n, ld), 0.0)), 0.25, 2.2);
   vec3 sky = s * uSkyTint * ks, lamps = l * uLampTint * kl, sun = vSun * uSunTint_ * (1.0 + 0.6 * dot(m, sd));
   float lit = max(dot(N, uSunAt), 0.0) * (dot(n, uSunAt) > 0.0 ? sunlit(vPos + n * 0.02) : 0.0);
-  vec3 light = sky + lamps + sun + uSunTint_ * lit * 0.42, c = colour * light;
+  vec3 light = (sky + lamps + sun) * shade + uSunTint_ * lit * 0.42 * mix(0.6, 1.0, shade), c = colour * light;
   // What is smooth throws back some of it.
   vec3 R = reflect(-v, N); float edge = pow(1.0 - max(dot(N, v), 0.0), 5.0);
-  c += vHow.z * (lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 18.0) * 1.6 + sky * pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 9.0) * 1.2) + vHow.z * edge * (sky + lamps) * 0.5;
+  c += smooth_ * (lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 18.0) * 1.6 + sky * pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 9.0) * 1.2) + smooth_ * edge * (sky + lamps) * 0.5;
   // The holes in the dome are panes of old glass before a bright sky.
   if (vPos.y > ${f(DOME.foot + 1)}) { vec3 e = (vPos - vec3(0.0, ${f(DOME.foot)}, 0.0)) * vec3(${f(1 / DOME.wide)}, ${f(1 / DOME.high)}, ${f(1 / DOME.wide)}); if (abs(dot(e, e) - 1.0) < 0.06) { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);
     c = mix(c * mix(1.0, 0.55, smoothstep(h.y + 0.14, h.y, h.x)), (uSkyTint * 0.85 + uSunTint_ * 0.55 * glare) * (0.8 + 0.4 * g.a), in_); } }

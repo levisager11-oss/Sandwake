@@ -1,5 +1,5 @@
 // Draws the room somebody is in. It is fetched while they stand on the table before its gate, raised a little with every picture, and let go of when they fly on.
-import { AddEquation, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CustomBlending, DataTexture, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, RawShaderMaterial, RGBAFormat, RGFormat, Scene, ShaderMaterial, Texture, Vector3, type IUniform, type Object3D } from "three";
+import { AddEquation, BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Color, CustomBlending, DataArrayTexture, DataTexture, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, OneFactor, RawShaderMaterial, RepeatWrapping, RGBAFormat, RGFormat, Scene, ShaderMaterial, Texture, Vector3, type IUniform, type Object3D } from "three";
 import { raise, sumOf, type Room } from "../../inside/form";
 import { between4, SUNS } from "../../inside/light";
 import { ROOMS, type RoomName } from "../../inside/rooms";
@@ -32,6 +32,19 @@ function* tiled(from: Uint8ClampedArray, wide: number, w: number, h: number, til
   const t = new DataTexture(to, w, h, n === 2 ? RGFormat : RGBAFormat); t.wrapS = t.wrapT = ClampToEdgeWrapping; t.magFilter = LinearFilter; t.minFilter = small ? LinearMipmapLinearFilter : LinearFilter; t.generateMipmaps = small; t.anisotropy = small ? 4 : 1; t.needsUpdate = true; return t;
 }
 
+/** The stone all rooms are built of: fetched once, and kept as long as one stays in the haven. `true`: it waits for a file. */
+let stoneOf: { bytes: (Uint8ClampedArray | null)[]; failed: boolean; made: DataArrayTexture | null } | null = null;
+const KINDS = 4, WIDE = 1024, HIGH = 512;
+function* quarry(): Generator<boolean, DataArrayTexture> {
+  if (!stoneOf) { const s = stoneOf = { bytes: Array(KINDS).fill(null) as (Uint8ClampedArray | null)[], failed: false as boolean, made: null as DataArrayTexture | null }; void (async () => { for (let k = 0; k < KINDS; k++) { s.bytes[k] = numbersOf(await picture("stone-" + k + ".webp")); await new Promise((r) => setTimeout(r, 40)); } })().catch((e) => { console.error(e); s.failed = true; }); }
+  const s = stoneOf; if (s.made) return s.made; const to = new Uint8Array(WIDE * HIGH * 4 * KINDS);
+  for (let k = 0; k < KINDS; k++) {
+    while (!s.bytes[k]) { if (s.failed) { stoneOf = null; throw new Error("the stone is missing"); } yield true; }
+    const from = s.bytes[k]!, base = k * WIDE * HIGH * 4; for (let y = 0; y < HIGH; y++) { for (let x = 0, o = base + y * WIDE * 4, i = y * WIDE * 16; x < WIDE; x++, o += 4, i += 4) { to[o] = from[i]; to[o + 1] = from[i + WIDE * 4]; to[o + 2] = from[i + WIDE * 8]; to[o + 3] = from[i + WIDE * 12]; } if ((y & 31) === 31) yield false; } s.bytes[k] = null;
+  }
+  const t = new DataArrayTexture(to, WIDE, HIGH, KINDS); t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; return s.made = t;
+}
+
 export interface Raising { /** A little more of it (ms); true once it stands. */ step(ms: number): boolean; readonly failed: boolean; readonly inside: Inside | null; cancel(): void }
 export function raiseInside(name: RoomName, skins: Texture): Raising {
   let inside: Inside | null = null, failed = false, over = false, waits = false, got: { told: Told; light: Uint8ClampedArray; hue: Uint8ClampedArray; ways: Uint8ClampedArray; sun: Uint8ClampedArray } | null = null;
@@ -42,16 +55,17 @@ export function raiseInside(name: RoomName, skins: Texture): Raising {
   })().catch((e) => { console.error(e); failed = true; });
   function* work(): Generator<undefined, Inside> {
     const room = ROOMS[name](); yield; const making = raise(room, SIDE); let built; for (;;) { const s = making.next(); if (s.done) { built = s.value; break; } yield; }
+    let stone: DataArrayTexture; for (const s = quarry(); ;) { const q = s.next(); if (q.done) { stone = q.value; break; } if (q.value) waits = true; yield; }
     while (!got) { waits = true; yield; } const { told, sun: sums } = got, H = SIDE / 2;
     // (Light that was worked out for another form would lie beside its walls.)
     if (told.sum !== sumOf(room.surfaces)) throw new Error("the light of " + name + " belongs to another form");
     const lights = yield* tiled(got.light, SIDE * 2, SIDE, SIDE, [[0, 0], [1, 0]], true), hues = yield* tiled(got.hue, SIDE, H, H, [[0, 0], [1, 0], [0, 1], [1, 1]], true), ways = yield* tiled(got.ways, H * 3, H, H, [[0, 0], [1, 0], [2, 0]], false), ways2 = yield* tiled(got.ways, H * 3, H, H, [[0, 1], [1, 1], [2, 1]], false), maps = [lights, hues, ways, ways2];
     const own: Record<string, IUniform> = {
       uSunAt: { value: new Vector3(0, -1, 0) }, uSunTint_: { value: new Color() }, uSkyTint: { value: new Color() }, uLampTint: { value: new Color() }, uEyeAt: { value: new Vector3() }, uSeconds: { value: 0 }, uDust: { value: 0.0055 }, uFlames: { value: 1 },
-      uLight: { value: lights }, uHue: { value: hues }, uWays: { value: ways }, uWays2: { value: ways2 }, uSkins: { value: skins }, uScale: { value: new Vector3(told.sky, told.lamps, told.sun) },
+      uLight: { value: lights }, uHue: { value: hues }, uWays: { value: ways }, uWays2: { value: ways2 }, uSkins: { value: skins }, uStone: { value: stone }, uScale: { value: new Vector3(told.sky, told.lamps, told.sun) },
     }, scene = new Scene(); scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
     const g = new BufferGeometry(), points = built.position.length / 3, sun = new BufferAttribute(new Float32Array(points * 3), 3); sun.usage = 35048;
-    g.setAttribute("position", new BufferAttribute(built.position, 3)); g.setAttribute("normal", new BufferAttribute(built.normal, 3)); g.setAttribute("aLight", new BufferAttribute(built.light, 2)); g.setAttribute("aTint", new BufferAttribute(built.tint, 3)); g.setAttribute("aHow", new BufferAttribute(built.how, 4)); g.setAttribute("aSun", sun); g.setIndex(new BufferAttribute(built.index, 1));
+    g.setAttribute("position", new BufferAttribute(built.position, 3)); g.setAttribute("normal", new BufferAttribute(built.normal, 3)); g.setAttribute("aLight", new BufferAttribute(built.light, 2)); g.setAttribute("aLay", new BufferAttribute(built.lay, 2)); g.setAttribute("aTint", new BufferAttribute(built.tint, 3)); g.setAttribute("aHow", new BufferAttribute(built.how, 4)); g.setAttribute("aSun", sun); g.setIndex(new BufferAttribute(built.index, 1));
     const things: Object3D[] = [], add = (m: Mesh, order: number): void => { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; scene.add(m); things.push(m); };
     add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: ROOM_VERTEX, fragmentShader: ROOM_FRAGMENT, side: 2 })), 0); yield;
     const glows = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor } as const, many = room.lamps.length;
@@ -93,7 +107,7 @@ export function raiseInside(name: RoomName, skins: Texture): Raising {
   return {
     get failed() { return failed; }, get inside() { return done ? inside : null; },
     step(ms) { if (done || failed || over) return done; const until = performance.now() + ms; try { do { waits = false; if (making.next().done) { done = true; return true; } } while (!waits && performance.now() < until); } catch (e) { console.error(e); failed = true; } return false; },
-    cancel() { over = true; inside?.dispose(); },
+    cancel() { over = true; inside?.dispose(); stoneOf?.made?.dispose(); /* (Its bytes stay: at the next haven it only has to go to the graphics card again.) */ },
   };
 }
 export { SUNS };
