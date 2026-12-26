@@ -7,7 +7,7 @@ import { createBoard } from "../src/render/inside/board";
 import { PROBE_GLSL } from "../src/render/inside/probe.glsl";
 import { createLighting } from "../src/render/light";
 import { createPost } from "../src/render/post";
-import { DAY, LAMPS } from "../src/stay";
+const DAY = 5.4, LAMPS = 4.6; // (how bright one sees in the room to rest: rest.ts)
 
 const q = new URLSearchParams(location.search), canvas = document.getElementById("c") as HTMLCanvasElement, renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false }); renderer.toneMapping = NoToneMapping; renderer.info.autoReset = false;
 const lighting = createLighting(renderer, new Scene()), post = createPost(renderer), cam = new PerspectiveCamera(50, 1, 0.05, 60), scene = new Scene(), mood = { rush: 0, heat: 0, dust: 0, time: 0, cabin: 0, eyes: 1, near: 1 };

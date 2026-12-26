@@ -570,7 +570,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- On foot ---------------------------------------------------------------------------------
   /** On whose table one walks about; and being inside. */
   let guest: Haven | null = null;
-  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), within(on) { root.classList.toggle("housed", on); } });
+  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, first: () => !settings.stones, learned: () => { if (!settings.stones) { settings.stones = true; save(settings); } }, within(on) { root.classList.toggle("housed", on); } });
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
@@ -650,7 +650,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     aboard(); stood = afoot; afoot = null; guest = null;
     input.walk(false); body.vacant(false); root.classList.remove("afoot");
   }
-  footUi.onOther = () => company.else()?.act();
+  footUi.onOther = () => { const { also } = stay; if (also) also.act(); else company.else()?.act(); };
   /** Before the gate one goes in, and from inside out. */
   const through = (): { says: string; act(): void } | null => {
     if (stay.on) { const { offer } = stay; return offer && { says: T[offer.says], act: offer.act }; } if (!guest || !afoot) return null;
@@ -1013,9 +1013,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
     if (!measuring) stay.near(stay.on ? guest : guestAt(), stage.time); if (!stay.on) stay.blink(dt);
     if (stay.on && !stay.gazing) {
-      stage.time = later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); { const { turns } = stay; footUi.ring(turns !== null, turns === null ? null : T.turnIt, turns ?? 0, 0); } stay.frame(dt, stage.time);
+      stage.time = later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); footUi.other(stay.also ? T[stay.also.says] : null); { const { turns } = stay; footUi.ring(turns !== null, turns === null ? null : T.turnIt, turns ?? 0, 0); } stay.frame(dt, stage.time);
       const w = stay.walker; if (w) { tread.floor = "sand"; tread.hard = 1; tread.indoors = 1; tread.pace = w.pace; tread.breath = w.breath; tread.slide = 0; tread.steps = w.steps.length; tread.deep = 0; tread.works = null; w.steps.length = 0; }
-      Object.assign(around, { ahead: 1e9, inside: 0, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null });
+      Object.assign(around, { ahead: 1e9, inside: 0, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null, room: stay.room, rest: stay.resting });
       sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = false; ui.frame(seen, input, dt || real, "", ""); if (draw) stage.draw(seen.t, dt);
       return;
     }
@@ -1114,6 +1114,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (It is heard from where the water strikes the pool.)
     for (const p of places.near) if (isFalls(p)) { const w = afoot?.walker ?? seen, [x, z] = worldOf(p.fall, 0, POOL.z), dx = x - w.x, dz = z - w.z, far = Math.hypot(dx, dz, w.y - FLOOR), yaw = afoot?.walker.yaw ?? seen.heading; if (far < 1600) around.falls = { far: Math.max(0, far - 8), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; break; }
     { const p = places.near.find(isVillage), far = p ? Math.hypot(p.x - seen.x, p.z - seen.z) : 1e9, at = afoot?.walker ?? seen; around.tide = p && far < 1400 ? { far: Math.hypot(p.x - at.x, p.z - at.z), tower: p.bell(at.x, at.y, at.z), side: ((p.x - seen.x) * cs + (p.z - seen.z) * ss) / Math.max(40, far), comes: turnsAt(stage.time), full: (levelNow() + 1.6) / (HIGH + 1.6), deep: afoot ? depthAt(afoot.walker.x, afoot.walker.y, afoot.walker.z) : 0 } : null; }
+    around.room = stay.room; around.rest = false;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
