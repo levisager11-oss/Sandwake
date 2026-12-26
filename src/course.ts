@@ -300,7 +300,7 @@ export function createCourse(o: {
       const deep = standStep(run, f, at, WAITS, dt);
       if (moor && run.calm <= 0) {
         gnaw(run, f, moorStep(moor, deep, f.t, luck(), dt));
-        run.thin = lingers(moor);
+        if (given) moor.raged = 0; else run.thin = lingers(moor); // (in a group it passes for all at once: see run/together.ts)
         // It has moved on, with all its dust. (The ropes stay as they are.)
         if (run.thin <= 0) { run.calm = CALM; run.ahead = 1e9; run.inside = 0; moor.raged = 0; }
       }

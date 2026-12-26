@@ -2,6 +2,7 @@
 // makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
 import { move, PACE, type Storm } from "../world/storm";
 import { gap, haste } from "./journey";
+import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
 
 /** A haven is known by where it stands. */
 export type Spot = [x: number, z: number];
@@ -30,8 +31,10 @@ export interface Facts {
   flare: number;
   /** Has chosen what to improve (or, come too late for this leg, wants to be on the next); and the way chosen, -1 for none. */
   fixed: boolean; vote: number;
+  /** One's aircraft is tied down, or one shelters beside one that is; and how far one is before the front of the storm (m), less than 0 inside. */
+  tied: boolean; ahead: number;
 }
-export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1 });
+export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1, tied: false, ahead: 9999 });
 
 export interface Leg {
   /** 1 is the first. */
@@ -65,6 +68,8 @@ export interface Shared {
   offers: Spot[]; until: number;
   /** How long the storm has stood over the haven (s). */
   stood: number;
+  /** How long it has raged over all who sit it out together (s); and until when it is calm after that (s, 0: it is not). */
+  raged: number; calm: number;
   /** Points of each since they joined. */
   tally: Record<string, number>;
   log: Entry[];
@@ -74,7 +79,7 @@ export interface Shared {
 export const LEADS = 750, BURNS = 90, CHOOSES = 30, STANDS = 30;
 const SLOW = 0.25, COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, tally: {}, log: [] });
 /** The same group, another journey. */
 export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats });
 
@@ -83,7 +88,7 @@ export const burning = (f: Facts, t: number): boolean => f.doing === "down" && f
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0): void {
   const n = (s.leg?.n ?? 0) + 1;
   s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t + waits };
-  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0 } satisfies Partial<Shared>);
+  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0 } satisfies Partial<Shared>);
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
 export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
@@ -92,7 +97,7 @@ export function setOff(was: Shared, who: string[], at: { x: number; z: number; h
 export function stormOf(s: Shared, t: number): Storm {
   const { x, z, heading, gap: behind, haste: quick, began } = s.leg!, storm: Storm = { x, z, heading }, far = s.come - behind;
   storm.x += Math.sin(heading) * far; storm.z -= Math.cos(heading) * far;
-  if (s.stage === "flies") move(storm, Math.max(0, t - Math.max(s.t, began)), quick * s.pace);
+  if (s.stage === "flies" && s.calm <= 0) move(storm, Math.max(0, t - Math.max(s.t, began)), quick * s.pace);
   return storm;
 }
 
@@ -152,9 +157,13 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   const out = s.crew.filter((who) => doing(who) !== "arrived" && !s.lost.includes(who));
   const low = (who: string): boolean => { const d = doing(who), f = facts.get(who)!; return d === "lands" || d === "down" || d === "rides" && facts.has(f.of) && doing(f.of) === "lands"; };
   s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : 1;
-  s.come += PACE * leg.haste * was.pace * Math.min(dt, Math.max(0, t - leg.began));
+  // Sitting it out: it begins to pass only once the last one who is out there is tied down, and it stands over all of them. Then it is calm, and another one rises, well behind the hindmost.
+  if (s.calm > 0) {
+    if (t >= s.calm) { const last = Math.min(9999, ...out.map((who) => facts.get(who)!.ahead)); s.calm = 0; s.come -= BEHIND - last; s.leg = { ...leg, haste: leg.haste * FASTER }; }
+  } else if (out.length && out.every((who) => { const f = facts.get(who)!; return f.leg === leg.n && f.tied && low(who) && f.ahead < -40; })) { s.raged += dt; if (s.raged >= RAGES + THINS) { s.raged = 0; s.calm = t + CALM; } }
+  if (s.calm <= 0) s.come += PACE * leg.haste * was.pace * Math.min(dt, Math.max(0, t - leg.began));
   const storm = stormOf(s, s.t), over = (leg.to[0] - storm.x) * Math.sin(leg.heading) - (leg.to[1] - storm.z) * Math.cos(leg.heading) < 0;
-  if (over) s.stood += dt;
+  if (over && s.calm <= 0) s.stood += dt;
 
   const there = s.crew.some((who) => doing(who) === "arrived"), up = out.some((who) => doing(who) === "flies" || doing(who) === "lands"), late = s.stood >= STANDS;
   if (!there && (!up || late)) { settle(s, facts, true); s.stage = "over"; return s; }

@@ -95,5 +95,13 @@ describe("a journey together", () => {
     g.say("late", { doing: "arrived" }); expect(Object.values(g.s.tally).every((v) => v >= 0)).toBe(true);
   });
 
-  it("nothing is changed in what it was given", () => { const g = game(["a", "b"]), was = g.s, text = JSON.stringify(was); g.say("a", { doing: "lost" }); advance(was, g.facts, g.t + 1, ways); expect(JSON.stringify(was)).toBe(text); expect(JSON.stringify(was).length).toBeLessThan(700); });
+  it("sitting out the storm works only together: it passes once the last one is tied down, then it is calm, and another one rises behind the hindmost", () => {
+    const g = game(["a", "b", "c"]); g.say("a", { doing: "lands", tied: true, ahead: -300 }); g.say("b", { doing: "lands", tied: true, ahead: -100 }); g.say("c", { doing: "flies", ahead: 900 }); g.run(80); expect(g.s.calm).toBe(0); expect(g.s.raged).toBe(0);
+    g.say("c", { doing: "arrived" }); g.run(50); expect(g.s.raged).toBeGreaterThan(45); expect(g.s.calm).toBe(0); g.run(14); expect(g.s.calm).toBeGreaterThan(g.t); const at = ahead(g.s, g.t), quick = g.s.leg!.haste; g.run(40); expect(ahead(g.s, g.t + 5)).toBeCloseTo(at, 3); expect(g.s.stood).toBeLessThan(31);
+    g.say("a", { doing: "flies", tied: false, ahead: 700 }); g.say("b", { doing: "flies", tied: false, ahead: 1200 }); g.run(60); expect(g.s.calm).toBe(0); expect(g.s.leg!.haste).toBeCloseTo(quick * 1.06, 6);
+    // (Seen from "a": 700 m before the old front, 2,700 before the new one as it rose, and it has come some way since.)
+    expect(ahead(g.s, g.t) - at).toBeGreaterThan(2000 - 7 * PACE * 1.2); expect(ahead(g.s, g.t) - at).toBeLessThan(2001);
+  });
+
+  it("nothing is changed in what it was given", () => { const g = game(["a", "b"]), was = g.s, text = JSON.stringify(was); g.say("a", { doing: "lost" }); advance(was, g.facts, g.t + 1, ways); expect(JSON.stringify(was)).toBe(text); expect(JSON.stringify(was).length).toBeLessThan(760); });
 });

@@ -769,7 +769,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
     else if (taken && !(mode === "together" && ui.menu.isOpen)) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward));
     if (mode === "together") company.step(performance.now(), STEP);
-    if (afoot && !run.end) { afoot.caught = course.stand(afoot.walker, afoot.caught, indoors > 0.5, STEP); tore ||= (course.moor?.torn ?? -1) >= 0; }
+    if (afoot && !run.end) { afoot.caught = course.stand(afoot.walker, afoot.caught, indoors > 0.5 || mode === "together" && company.sheltered(afoot.walker), STEP); tore ||= (course.moor?.torn ?? -1) >= 0; }
     // Sitting in it while the ropes hold: the storm rolls over, until the wings beat.
     else if (flying && taken && !run.end && course.moored && hands.beat < 0.3) { course.stand(f, 0, true, STEP); tore ||= course.moor!.torn >= 0; }
     else if (flying && taken && !run.end) { if (course.moor) course.castOff(); course.step(hands, STEP); }

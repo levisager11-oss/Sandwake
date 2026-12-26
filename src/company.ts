@@ -46,6 +46,8 @@ export interface Company {
   sores(each: (place: number, kind: "cloth" | "rib" | "cable", at: { x: number; y: number; z: number }, able: boolean) => void): void; mended(place: number): void;
   /** On foot beside a wreck. */
   readonly downed: boolean;
+  /** Close to a friend's aircraft that is tied down. */
+  sheltered(at: { x: number; z: number }): boolean;
   /** What the button does for somebody without an aircraft, and what else they can do; `at`: where they stand. */
   can(at: { x: number; z: number } | null): { says: string; act(): void } | null; else(): { says: string; act(): void } | null;
   /** The player may hold the stick already. */
@@ -240,6 +242,7 @@ export function createCompany(o: {
       if (done0 >= 0 && (p.harm[done0] ?? 0) <= 0.03) done0 = -1;
     },
     mended(place) { crew?.fixed(place); done0 = place; },
+    sheltered: (at) => !!convoy?.on && convoy.sheltered(at),
     get downed() { return convoy?.doing === "down"; }, get carried() { return carried; },
     seat(eye) { const on = convoy?.carrier ? friends.flying.get(convoy.carrier) : undefined; return on ? crowd.seat(on, eye) : null; },
     can(at) {

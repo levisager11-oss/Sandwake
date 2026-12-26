@@ -8,6 +8,8 @@ import { comesTo } from "./run/comes";
 import { firstWay, newJourney, ways, type Choice } from "./run/journey";
 import { BURNS, fresh, setOff, stormOf, type Doing, type Spot } from "./run/together";
 import { havensNear, type Haven } from "./world/havens";
+import { before } from "./world/storm";
+import { RAGES, SHELTER, THINS } from "./run/moor";
 
 export const havenAt = (at: Spot): Haven | null => havensNear(at[0], at[1], 60)[0] ?? null;
 /** The ways on from a haven, the same for everybody, whatever they fly. */
@@ -44,6 +46,8 @@ export interface Convoy {
   alight(): void;
   /** Whether one stands at the foot of the haven, and up its ladder. */
   below(at: { x: number; z: number }): boolean; climb(): void;
+  /** Beside a friend's aircraft that is tied down one is as safe as beside one's own. */
+  sheltered(at: { x: number; z: number }): boolean;
   /** Who sits behind oneself. */
   readonly passenger: string;
   /** Nobody comes, or one does not want to wait. */
@@ -113,6 +117,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     ride(who) { if (wrecked) carrier = who; }, alight() { carrier = ""; },
     below({ x, z }) { const { goal } = course.run; return wrecked && !carrier && Math.hypot(goal.x - x, goal.z - z) < goal.r + FOOT; },
     climb() { if (wrecked) arrive(""); },
+    sheltered({ x, z }) { for (const p of crew.people.values()) if (!p.me && p.facts.tied && p.facts.doing === "lands" && p.friend && Math.hypot(p.friend.f.x - x, p.friend.f.z - z) < SHELTER) return true; return false; },
     get on() { return on; }, get doing() { return doing; }, get offers() { return offers; }, get fixed() { return fixed; }, get voted() { return voted; },
     begin(at) { const way = firstWay(at.x, at.z, at.heading); return !!way && crew.change((s, t, who) => setOff(s, who, at, [way.to.x, way.to.z], t, WAITS)); },
     frame(now) {
@@ -136,10 +141,12 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       // (Whom the storm has caught at the end of a leg, as the keeper has it, is lost, whatever they think themselves.)
       if (s.stage === "haven" && s.lost.includes(crew.me)) lost = true;
       doing = lost ? "lost" : run.end === "landed" ? "arrived" : carrier ? "rides" : wrecked ? "down" : run.end ? "flies" : f.onSand && f.rest > 0.9 ? "lands" : "flies";
+      // The storm thins out and is gone for all of them at once.
+      const over = (s.raged - RAGES) / THINS; run.thin = over <= 0 ? 1 : Math.max(0, 1 - over * over * (3 - 2 * over)); run.calm = s.calm > 0 ? Math.max(0.05, s.calm - t) : 0;
       // (For whom it is over, it is over: nothing on this leg counts for them any more.)
       if (lost) { whole = false; course.giveUp(); }
       if (doing === "arrived" || s.stage === "haven") { if (!offers.length) offers = course.offers(); } else if (offers.length && !fixed) offers = [];
-      crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought : "", points: Math.max(0, course.earned), flare: doing === "down" ? lit : 0, fixed, vote: voted });
+      crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought : "", points: Math.max(0, course.earned), flare: doing === "down" ? lit : 0, fixed, vote: voted, tied: course.moored || doing === "down" && it.sheltered(f), ahead: Math.round(Math.max(-9999, Math.min(9999, before(stormOf(s, t), f.x, f.y, f.z, f.t)))) });
     },
     step(now, dt) {
       const s = crew.shared; if (!on || !s.leg) return;

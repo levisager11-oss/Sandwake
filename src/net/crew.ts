@@ -77,7 +77,7 @@ export function createCrew(line: Line, o: {
       const { kind, sail, f, hands } = o.flight(), w = say(kind, sail, f, hands, n, now);
       w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
       const on = o.afoot?.(); if (on) w.w = on;
-      if (keeper === self.id && known) w.g = { ...shared, come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10 };
+      if (keeper === self.id && known) w.g = { ...shared, come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;
     },
     heard(from, w, ago, now) {
