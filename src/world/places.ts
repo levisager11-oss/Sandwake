@@ -1,7 +1,6 @@
 // What lies out there for whoever lands and climbs out. Always the same, like the rocks. Every kind of place stands in
 // the same net and has one line in KINDS.
-import type { FirstCraft } from "../flight/spec";
-import type { Fallen } from "../net/fallen";
+import type { Craft } from "../flight/spec";
 import { raiseBoat, REACH as BOAT } from "./boat";
 import { lookAhead as bridgesAhead, nearBridge } from "./bridges";
 import { CAVES, layCave } from "./caves";
@@ -10,7 +9,7 @@ import { height } from "./dunes";
 import { wallNear } from "./canyon";
 import { shoreNear } from "./coast";
 import { atHome, floorAt, landAt, LOOKOUT } from "./lands";
-import { raiseFallen, REACH as FALLEN } from "./fallen";
+import { raiseFallen, REACH as FALLEN, type Downed } from "./fallen";
 import { fallOf, raiseFalls, REACH as FALLS } from "./falls";
 import { raiseGiant, REACH } from "./giant";
 import { firmIn, turnOf } from "./firm";
@@ -37,7 +36,7 @@ export interface Place {
   turn: number; mirror: boolean;
   seed: number;
   /** Which of the arrangements, and of which aircraft. */
-  layout: number; craft: FirstCraft;
+  layout: number; craft: Craft;
   /** How long it has lain there: 0 since last week, 1 longer than anybody remembers. */
   age: number;
   finds: Find[];
@@ -193,7 +192,8 @@ function squares(x: number, z: number, far: number, each: (i: number, j: number)
 /** Works for at most about `ms` on the places within `far` of here that are not known yet, the nearest first. True when all are. */
 export function lookAhead(x: number, z: number, far: number, ms: number): boolean {
   const until = performance.now() + ms;
-  do if (!lookOn(x, z, far) && !layOn(x, z, far)) return true; while (performance.now() < until);
+  // (Whoever stands beside a friend's wreck does not wait for what lies kilometres away.)
+  do if (!layOn(x, z, far, true) && !lookOn(x, z, far) && !layOn(x, z, far)) return true; while (performance.now() < until);
   return false;
 }
 /** The one place that is seen from much farther away than all others: the square it stands in, and from how far it is worked out (m). */
@@ -214,30 +214,37 @@ function lookOn(x: number, z: number, far: number): boolean {
 }
 
 /** Who came down today: where, and the wreck, once it has been laid down (null: there was no room for it). */
-interface Down { site: Fallen; place?: Place | null }
+interface Down { site: Downed; place?: Place | null }
 let came: Down[] = [], down: Place[] = [], laying: { of: Down; work: Generator<undefined, Place | null> } | null = null;
 /** From now on these lie in the desert beside all else, and no others; null: none. Each is laid down by `lookAhead` when somebody comes near. Those that lie there already stay as they are. */
-export function fallenHere(list: readonly Fallen[] | null): void {
-  const same = (a: Fallen, b: Fallen): boolean => a.x === b.x && a.z === b.z && a.craft === b.craft && a.name === b.name;
+export function fallenHere(list: readonly Downed[] | null): void {
+  const same = (a: Downed, b: Downed): boolean => a.x === b.x && a.z === b.z && a.craft === b.craft && a.name === b.name && (a.fell === undefined) === (b.fell === undefined);
   came = (list ?? []).map((site) => came.find((o) => same(o.site, site)) ?? { site });
   down = came.flatMap((o) => o.place ? [o.place] : []);
   if (laying && !came.includes(laying.of)) laying = null;
+  tell();
 }
-/** One small step on the nearest of them. False if all lie there. */
-function layOn(x: number, z: number, far: number): boolean {
+/** Where friends have come down: since when, where one looks for them, and whether it is settled where the wreck lies. */
+export interface FriendDown { fell: number; x: number; z: number; lies: boolean }
+export const friendsDown = (): readonly FriendDown[] => friendly;
+let friendly: FriendDown[] = [];
+function tell(): void { friendly = came.flatMap(({ site, place }) => site.fell === undefined ? [] : [{ fell: site.fell, x: place?.x ?? site.x, z: place?.z ?? site.z, lies: place !== undefined }]); }
+/** One small step on the nearest of them (`friends`: of those alone). False if all lie there. */
+function layOn(x: number, z: number, far: number, friends = false): boolean {
+  if (friends && (!came.length || laying && laying.of.site.fell === undefined)) return false;
   if (!laying) {
     let least = far, of: Down | null = null;
-    for (const o of came) if (o.place === undefined) { const d = Math.hypot(o.site.x - x, o.site.z - z); if (d <= least) { least = d; of = o; } }
+    for (const o of came) if (o.place === undefined && (!friends || o.site.fell !== undefined)) { const d = Math.hypot(o.site.x - x, o.site.z - z); if (d <= least) { least = d; of = o; } }
     if (!of) return false;
     laying = { of, work: lay(of.site) };
   }
   const r = laying.work.next();
-  if (r.done) { laying.of.place = r.value; if (r.value) down.push(r.value); laying = null; }
+  if (r.done) { laying.of.place = r.value; if (r.value) down.push(r.value); laying = null; tell(); }
   return true;
 }
-/** So far from where somebody came down their wreck may lie, if there is no room for it (m); and so far from a haven's table it does at least. */
-const ASIDE = 150, TABLE = 190;
-function* lay(site: Fallen): Generator<undefined, Place | null> {
+/** So far from where somebody came down their wreck may lie, if there is no room for it (m); and so far from a haven's table it does at least: a friend's, who has nearly made it, a little closer. */
+const ASIDE = 150, TABLE = 190, NEARLY = 110;
+function* lay(site: Downed): Generator<undefined, Place | null> {
   // (What else lies there has to be known first: nobody lies in the giant into which they flew.)
   while (lookOn(site.x, site.z, ASIDE + 120)) yield;
   while (!bridgesAhead(site.x, site.z, ASIDE + 260, 0.3)) yield;
@@ -250,13 +257,13 @@ function* lay(site: Fallen): Generator<undefined, Place | null> {
     const bad = flat.slope * 3 + flat.off + r * 0.012;
     if (best && bad > best.bad) continue;
     yield;
-    if (nearBridge(x, sand(x, z) + 2, z, nearest(x, sand(x, z) + 2, z, stone)).d < 14 || havensNear(x, z, TABLE).length || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
+    if (nearBridge(x, sand(x, z) + 2, z, nearest(x, sand(x, z) + 2, z, stone)).d < 14 || havensNear(x, z, site.fell === undefined ? TABLE : NEARLY).length || (site.fell !== undefined && nearStilts(x, sand(x, z) + 2, z, clear()).d < 14) || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
     best = { x, z, bad };
   }
   yield;
   return best && raiseFallen(site, best.x, best.z, sand);
 }
-const stone: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
+const stone: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, clear = (): Near => { stone.d = 60; return stone; };
 
 /** Something a storm has blown free: it lies there from then on, beside what the net holds. The last few are remembered. */
 const bared: Place[] = [];

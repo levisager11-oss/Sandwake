@@ -1,16 +1,17 @@
 // The names of those who came down, struck into small plates: drawn once with the letters of the interface when a wreck is
 // put together. Without a name the plate shows only the sign by which the havens know the aircraft.
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, UnsignedByteType } from "three";
-import type { FirstCraft } from "../../flight/spec";
+import type { Craft } from "../../flight/spec";
 
 /** Points of one plate, across and up; one below the other there is one for each of the two places that can be seen at once. */
 const W = 512, H = 128, TILES = 2;
-/** As one would scratch them into metal, 32 by 32: a heron that stands, a swift's fork, broad wings, two thorns. */
-const SIGNS: Record<FirstCraft, string> = {
+/** As one would scratch them into metal, 32 by 32: a heron that stands, a swift's fork, broad wings, two thorns, and one long narrow wing on the other side of a wave. */
+const SIGNS: Record<Craft, string> = {
   heron: "M7 9l7-3c5 0 5 5 2 8-3 4-4 6 1 8 5 1 9-1 10-6M17 22v8M21 21v9M13.5 30h11",
   swift: "M3 11c6-2 10 1 13 6 3-5 7-8 13-6M16 17l-6 12M16 17l6 12M16 17v5",
   lammer: "M2 9c5-1 9 2 14 3 5-1 9-4 14-3-2 6-8 10-14 10S4 15 2 9zM11 21l5 9 5-9M8 13l2 3M24 13l-2 3",
   shrike: "M5 29c4-8 5-16 4-25 6 7 8 15 7 25M16 29c2-9 5-15 12-20-1 8-4 14-7 20",
+  fulmar: "M1 12c5-5 9-4 13 1l2 2 2-2c4-5 8-6 13-1M14 13l2 5 2-5M4 24c3-3 5-3 8 0s5 3 8 0 5-3 8 0",
 };
 
 /** In how many lines a name stands and how large (points), so that it is as large as the plate allows. `wide`: how wide a line is at one point's height. */
@@ -24,7 +25,7 @@ export function setName(name: string, wide: (line: string) => number, room: numb
   return two.size > one.size * (least < Infinity ? 1.1 : 1.5) ? two : one;
 }
 
-export interface Names { texture: DataTexture; /** Strikes a plate anew. */ write(tile: number, craft: FirstCraft, name: string): void; dispose(): void }
+export interface Names { texture: DataTexture; /** Strikes a plate anew. */ write(tile: number, craft: Craft, name: string): void; dispose(): void }
 export function createNames(): Names {
   const data = new Uint8Array(W * H * TILES), texture = new DataTexture(data, W, H * TILES, RedFormat, UnsignedByteType);
   texture.magFilter = LinearFilter; texture.minFilter = LinearMipmapLinearFilter; texture.generateMipmaps = true; texture.anisotropy = 8; texture.unpackAlignment = 1; texture.needsUpdate = true;
