@@ -24,12 +24,13 @@ const TOOLS = { cloth: "sew", rib: "hammer", cable: "winch" } as const;
 export function createFootsteps() {
   let last = 0, side = 1, air = 0, inhale = false, hiss = 0;
   return {
-    /** `gain`: moves a volume softly. */
-    step(f: Foot | null, samples: Samples, puff: Puff, gain: (p: AudioParam, v: number, time?: number) => void, dt: number): void {
+    /** `gain`: moves a volume softly. `tread`: somebody else knows how a step sounds here. */
+    step(f: Foot | null, samples: Samples, puff: Puff, gain: (p: AudioParam, v: number, time?: number) => void, dt: number, tread?: ((f: Foot, side: number) => void) | null): void {
       for (const kind of ["cloth", "rib", "cable"] as const) { const l = samples.loop(TOOLS[kind]), on = f?.works === kind || kind === "rib" && (f?.works === "tie" || f?.works === "dig"); if (l) gain(l.gain.gain, on ? 0.5 : 0, on ? 0.05 : 0.09); }
       if (!f) return;
       if (f.steps > 0) {
         side = -side;
+        if (tread) tread(f, side); else {
         // Never the same one twice in a row.
         last = (last + 1 + Math.floor(Math.random() * 4)) % 5;
         const hard = f.hard ?? 0, floor = hard > 0.5 ? "sand" : f.floor, vol = (0.16 + 0.2 * f.deep) * (1 - 0.55 * hard), name = `step-${last + 1}` as "step-1";
@@ -40,6 +41,7 @@ export function createFootsteps() {
         else puff(vol * 0.8, 900, 420, 260, 0.16, 0.7, 0, side * 0.12);
         // Under it a dull knock, never quite the same.
         if (hard > 0.5) puff(0.20 + 0.05 * f.pace, 240 + 60 * Math.random(), 170, 95, 0.11, 1.3, 0, side * 0.10);
+        }
       }
       if (f.slide > 0.25 && (hiss -= dt) < 0) { hiss = 0.16 + 0.12 * Math.random(); puff(0.12 * f.slide, 2600, 3400, 1500, 0.4, 0.5, 0, Math.random() - 0.5); }
       // One only hears oneself breathe after running or climbing.
