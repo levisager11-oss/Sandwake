@@ -55,6 +55,8 @@ there in test builds, and the wrecks of the daily run are invented. `?hour=20.8`
 | `src/walk` | somebody on foot: legs, eyes, footprints, without any graphics |
 | `src/world` | dunes, the four other lands, rocks, havens, crashed couriers, caves and the giant, storm, air and the hours, as plain functions of the place |
 | `src/render` | the picture: ground, sky, light, storm, rocks, havens, the aircraft and their cabins, dust, camera |
+| `src/inside` | the insides of the havens: rooms described once for drawing, walking and light; who lives there and what they do; the game with stones; the tiles. Drawn by `src/render/inside`, joined together in `src/stay.ts` |
+| `tools/bake`, `tools/stone`, `tools/paint` | what is worked out beforehand for them: the light of every room, its stone, the paintings and the six tiles. Each has a README or says at its head how it is run |
 | `src/input` | thumbs, mouse, keys and gamepad |
 | `src/audio` | sound made live, with recordings from `public/audio` laid over it, and the music |
 | `src/ui` | title, marks, plates, map, tuning sheet, English and German texts |
