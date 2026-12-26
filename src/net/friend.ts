@@ -10,8 +10,8 @@ import { lay, type Word } from "./word";
 
 /** At most so much is guessed (s), in steps of this (s). */
 const GUESS = 0.45, STEP = 1 / 60;
-/** How fast a difference melts (1/s), and beyond which one is simply somewhere else (m). */
-const MELTS = 6, ELSEWHERE = 60;
+/** How fast a difference melts (1/s) while words are younger than `FRESH` (s): older ones are wrong by more, and that is taken in more gently. And beyond which one is simply somewhere else (m). */
+const MELTS = 6, FRESH = 0.13, ELSEWHERE = 60;
 /** After so long without a word nobody holds the stick any more (s). */
 const QUIET = 0.6;
 /** Whoever has not looked for longer than this (s) does not have all of it flown on. */
@@ -37,7 +37,7 @@ export interface Friend {
 }
 
 export function createFriend(world: World): Friend {
-  let kind: Craft = "heron", sail: SailId | null = null, last = -1, there = false, jumps = false, jumped = false, heard = 0, silent = 0, off = 0;
+  let kind: Craft = "heron", sail: SailId | null = null, last = -1, there = false, jumps = false, jumped = false, heard = 0, silent = 0, off = 0, age = 0, melts = MELTS;
   /** Where the guess has it, what one sees, and the difference with its speed: place, then how it leans. */
   let real = createFlight(SPECS.heron, { x: 0, y: 0, z: 0, heading: 0, speed: 0 }), f = { ...real };
   const hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 }, d = new Float64Array(6), v = new Float64Array(6);
@@ -52,8 +52,8 @@ export function createFriend(world: World): Friend {
     if (!there || !dt) return;
     on(dt);
     // (Like a door that closes by itself without swinging through: exactly, whatever the step.)
-    const e = Math.exp(-MELTS * dt);
-    for (let k = 0; k < 6; k++) { const q = v[k] + MELTS * d[k]; d[k] = (d[k] + q * dt) * e; v[k] = (v[k] - MELTS * q * dt) * e; }
+    const e = Math.exp(-melts * dt);
+    for (let k = 0; k < 6; k++) { const q = v[k] + melts * d[k]; d[k] = (d[k] + q * dt) * e; v[k] = (v[k] - melts * q * dt) * e; }
   }
   const show = (): void => {
     Object.assign(f, real);
@@ -65,6 +65,7 @@ export function createFriend(world: World): Friend {
     hear(w, ago, now) {
       if (w.n <= last) return;
       last = w.n; heard = now; sail = w.s;
+      age += (ago / 1000 - age) * (there ? 0.15 : 1); melts = MELTS * FRESH / Math.max(FRESH, age);
       if (w.k !== kind || !there) { kind = w.k; real = { ...real, spec: SPECS[kind], events: [] }; f = { ...real, events: [] }; }
       onTo(now); show();
       const was = { ...f };

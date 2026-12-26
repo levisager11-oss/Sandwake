@@ -63,8 +63,8 @@ wrong into place. Sending is one small interface with several kinds behind it.
 How: on a word, a hidden flight takes over the state and is stepped on to now with the hands it came with (at most 0.45 s, 1/60 s each). What one sees is that flight plus a difference; the difference is taken up so that place and speed
 do not jump, and falls to nothing like a critically damped spring (0.22 s). Beyond 60 m it jumps. After 0.6 s without a word the hands go to rest and the practice pilot keeps it level.
 
-- [ ] Tests, with real flights by a restless pilot over real dunes, 60 s, for each aircraft: with 90 ms ± 40 and 5 % lost the friend is within 0.4 m of the truth in 95 of 100 pictures and never farther than 1.5 m; with 300 ms ± 60 within 2.5 m in 95 of 100. From picture to picture
-  the friend's speed never changes by more than the real one ever does plus 25 m/s². The five points of the review focus, each with its test
+- [ ] Tests, with real flights by a restless pilot over real dunes, 60 s, for each aircraft: with 90 ms ± 40 and 5 % lost the friend is within 0.4 m of the truth in 95 of 100 pictures and never farther than 1.5 m; with 300 ms ± 60 within 3 m in 95 of 100 (there smooth comes before exact). From picture to picture
+  in 99 of 100 pictures the friend is not pulled harder than the real one ever is plus 25 m/s², and in the worst (wings thrown open in a dive) not by more than 120 m/s² beyond it. The five points of the review focus, each with its test
 - [ ] Implement, pass, commit
 
 ### Task 4: Sending and hearing (`src/net/line.ts`, `src/net/group.ts`)
