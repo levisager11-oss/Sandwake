@@ -11,10 +11,10 @@ const CLOSES = { full: 4001, rests: 4002, much: 4003, again: 4004 };
 const SEATS = 4, LONG = 4096, RATE = 14, BURST = 60, FLOOD = 300;
 /** Whoever has not been heard for so long gives up their seat if somebody else wants it (ms). */
 const QUIET = 20_000;
-/** What Cloudflare gives for free in a day (requests; twenty words count as one). The crash sites and other things of the same account live on it too:
+/** What Cloudflare gives for free in a day (requests; twenty words count as one). The crash sites and a dozen other games of the same account live on it too:
  *  from OPENS on no new group is opened, from ENDS on all of them rest until the next day (UTC). */
 const FREE = 100_000, WORDS = 20;
-const OPENS = 0.7 * FREE, ENDS = 0.82 * FREE;
+const OPENS = 0.5 * FREE, ENDS = 0.6 * FREE;
 /** A group says how much it has passed on every so many words. */
 const TELLS = 1200;
 

@@ -17,7 +17,8 @@ seats. Of more than some 14 words a second in the long run the rest is dropped; 
 ## Cost, and rest
 
 Made for the free plan: 100,000 requests a day for everything on the account, and twenty words count as one. A full group uses some 7,200 an hour. From
-70,000 on no new group is opened until midnight UTC, from 82,000 on all rest, so that the crash sites and other things on the same account go on.
+50,000 on no new group is opened until midnight UTC, from 60,000 on all rest, so that the crash sites and the servers of a dozen other games on the same
+account go on.
 
     ./deploy.sh rest     nobody can meet any more, and the game says so; without a new version of the game
     ./deploy.sh wake
@@ -26,7 +27,7 @@ Made for the free plan: 100,000 requests a day for everything on the account, an
 
     CF_ACCOUNT=<account id> CF_TOKEN=<API token with Workers rights> ./deploy.sh
 
-It is not up yet. Once it is, its address goes into `ROOMS` in `src/net/line.ts`.
+It is up since 2026-12-26, with the owner's yes, at `sandwake-rooms.levisager.workers.dev`. Its address stands in `HOME` in `src/net/line.ts`, for the released build only.
 
 ## Tests
 

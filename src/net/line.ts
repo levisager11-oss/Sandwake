@@ -15,7 +15,7 @@ export interface Line {
 
 // --- The server ----------------------------------------------------------------------------------------------------------------
 /** Where the server is (wss://...). Null: there is none yet, and friends can only meet on the test page. */
-const HOME: string | null = null;
+const HOME: string | null = import.meta.env.MODE === "release" ? "wss://sandwake-rooms.levisager.workers.dev" : null;
 /** (A build for trying it out can be told another one.) */
 export const ROOMS: string | null = (import.meta.env.VITE_ROOMS as string | undefined) || HOME;
 /** Why one has no seat: all four are taken; or flying together rests until tomorrow. */
