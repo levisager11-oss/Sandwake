@@ -10,7 +10,7 @@ import { takeAfoot, type OnFoot } from "./stroller";
 import { takeWild } from "./wild";
 
 /** Goes up by one whenever anything about a word changes, or a rule that all games have to work out alike: two versions cannot fly together. */
-export const TALK = 3;
+export const TALK = 4;
 
 export interface Word {
   /** See `TALK`. */
@@ -27,6 +27,8 @@ export interface Word {
   e?: Record<string, [number, number]>;
   /** What is so with the pilot; and from the keeper what holds for all. */
   p?: Said; g?: Shared;
+  /** Goodbye: whoever says so is gone, and does not come back. (A line that is cut says nothing, and may be there again in a moment.) */
+  b?: 1;
   /** Whoever is on foot: how they walk, see `OnFoot`. */
   w?: OnFoot;
   /** The raiders this game moves, and the darts, see `Wild`. */
@@ -68,6 +70,7 @@ export function take(told: unknown): Word | null {
   }
   const afoot = w === undefined ? null : takeAfoot(w); if (afoot) word.w = afoot;
   if (r !== undefined && takeWild(r)) word.r = r as string;
+  if ((told as { b?: unknown }).b === 1) word.b = 1;
   const said = p === undefined ? null : takeSaid(p), shared = g === undefined ? null : takeShared(g);
   if (said) word.p = said;
   if (shared) word.g = shared;

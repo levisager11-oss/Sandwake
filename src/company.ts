@@ -104,6 +104,8 @@ export function createCompany(o: {
   body(): Model; seen(): Flight;
   /** All of a sudden one is on foot: there, beside a wreck that lies here. */
   strand(at: { x: number; z: number }, wreck: { x: number; z: number; turn: number }): void;
+  /** One's pictures stood still for so long (s): one's aircraft has flown on by itself meanwhile, as all others have seen it. */
+  missed(seconds: number): void;
   /** One sits behind somebody now, or does not any more. */
   mount(on: boolean): void;
   /** Makes an aircraft ready that one may have to fly; true once it is. And: one flies it from now on, from where it is. */
@@ -151,6 +153,8 @@ export function createCompany(o: {
   const keeper = (): boolean => !!crew && crew.keeper === crew.me && !!crew.me;
   const others = (): Person[] => crew ? [...crew.people.values()].filter((p) => !p.me && p.friend?.there) : [];
 
+  // (Whoever closes the page is gone; whoever only puts it away is not.)
+  addEventListener("pagehide", () => crew?.bye());
   // (Pictures stop while one travels or the page is hidden. As long as somebody looks, the others go on hearing of one.)
   setInterval(() => { const now = performance.now(); if (crew && !document.hidden && now - last > 180) { crew.step(now); convoy?.frame(now); } }, 100);
 
@@ -298,9 +302,10 @@ export function createCompany(o: {
       it.close(); const mine = ++opening; code = wanted || code || o.code(); note = C.joining; o.dress();
       const got = await o.line(code), line = typeof got === "string" ? null : got; if (mine !== opening) { line?.close(); return; }
       note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
+      line?.ended?.((why) => { if (mine === opening) { note = why === "full" ? C.full : C.rests; o.tell(note); } });
       if (line) {
         crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
-        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
+        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, missed: o.missed, stands: () => o.walker(), onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
     },
@@ -367,6 +372,7 @@ export function createCompany(o: {
       if (s.stage !== stage) { stage = s.stage; if (plated && stage !== "over") { plated = false; ui.plate(null); } }
       // Whoever has come late, or is lost, looks on.
       if ((looks || watched && lost) && s.leg && (stage === "flies" || stage === "haven")) choose(); else if (lost && !watched && stage !== "over") choose(); else if (watched && !lost) look(null);
+      if (convoy.strays && !watched) looks = true;
       convoy.joins = looks && !convoy.on;
       const seat = convoy.on && convoy.carrier ? crew.people.get(convoy.carrier)?.friend ?? null : null;
       if (carried && !seat && convoy.doing !== "down") o.mount(false);

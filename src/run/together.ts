@@ -52,8 +52,8 @@ export interface Leg {
 }
 export interface Entry { what: "rescue" | "lost" | "load"; who: string; by?: string; leg: number }
 export interface Shared {
-  /** Counts the keepers: who has the higher one is right. */
-  epoch: number;
+  /** Counts the keepers others have agreed on, and the journeys: who has the higher one is right. And for how long this has been worked out in all (s): of two that say otherwise the same it is the one that went on. */
+  epoch: number; age: number;
   /** The group's clock (s) at which all this was so. */
   t: number;
   stage: "meets" | "flies" | "haven" | "over" | "roams";
@@ -97,10 +97,12 @@ export const SLOW = 0.18;
 const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, age: 0, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [] });
 /** The same group, another journey. */
-export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats, dawn: s.t });
+export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch + 1, age: s.age, t: s.t, seats: s.seats, dawn: s.t });
 
+/** Which of two states goes on from the other, or is right: above 0 if it is the first. */
+export const newer = (a: Shared, b: Shared): number => a.epoch - b.epoch || (a.seed === b.seed ? (a.leg?.n ?? 0) - (b.leg?.n ?? 0) : 0) || (Math.abs(a.age - b.age) > 1.5 ? a.age - b.age : 0);
 export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
 
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null): void {
@@ -109,10 +111,10 @@ function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spo
   Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [] } satisfies Partial<Shared>);
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
-export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, storms: true, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
+export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, epoch: was.epoch + 1, leg: null, storms: true, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
 /** A free flight: nothing ends it and nothing is counted. It begins at `hour`; the storm, if there is to be one, comes from behind. */
 export function rove(was: Shared, who: string[], at: { x: number; z: number; heading: number }, storms: boolean, hour: number, t: number, waits = 0): Shared {
-  const s = { ...was, leg: null, storms, hour, dawn: t + waits, tally: {}, saved: [], log: [] };
+  const s = { ...was, epoch: was.epoch + 1, leg: null, storms, hour, dawn: t + waits, tally: {}, saved: [], log: [] };
   leave(s, who, at, null, [Math.round(at.x + Math.sin(at.heading) * 1e4), Math.round(at.z - Math.cos(at.heading) * 1e4)], FAR, t, waits); s.stage = "roams"; return s;
 }
 
@@ -157,7 +159,7 @@ function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): Spot {
  * state and leaves the old one as it is.
  */
 export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number) => Spot[], greatOn: (s: Shared, to: Spot) => Great | null = () => null): Shared {
-  const dt = Math.min(5, Math.max(0, t - was.t)), s: Shared = { ...was, t: Math.max(was.t, t) }, { leg } = s;
+  const dt = Math.min(5, Math.max(0, t - was.t)), s: Shared = { ...was, age: was.age + dt, t: Math.max(was.t, t) }, { leg } = s;
   if (!leg || s.stage !== "flies" && s.stage !== "haven" && s.stage !== "roams") return s;
   if (s.stage === "roams") {
     // Whoever comes along is there. The storm goes on its way; once it has left all of them behind another one rises.
@@ -184,6 +186,9 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   // Who has left: only if they were down has the group lost somebody.
   const left = s.crew.filter((who) => !facts.has(who));
   if (left.length) { s.crew = s.crew.filter((who) => facts.has(who)); s.lost = [...s.lost, ...left.filter((who) => s.downs.includes(who) && !s.lost.includes(who))]; }
+  // Who was away and is on this leg still belongs to it, as if nothing had been.
+  const back = [...facts].filter(([who, f]) => f.leg === leg.n && f.doing !== "meets" && !s.crew.includes(who)).map(([who]) => who);
+  if (back.length) { s.crew = [...s.crew, ...back]; s.lost = s.lost.filter((who) => !back.includes(who) || facts.get(who)!.doing === "lost"); s.many = Math.max(s.many, s.crew.length); }
   s.got = { ...s.got }; for (const who of s.crew) { const f = facts.get(who)!; if (f.leg === leg.n) s.got[who] = Math.max(0, f.points); }
   s.downs = s.crew.filter((who) => doing(who) === "down");
   const news = s.crew.filter((who) => doing(who) === "arrived" && !s.came.includes(who)); if (news.length) s.came = [...s.came, ...news];

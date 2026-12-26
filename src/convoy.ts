@@ -73,9 +73,13 @@ export interface Convoy {
   readonly haul: Hauling;
   /** One has come too late for this leg, looks on, and wants to be on the next. */
   joins: boolean;
+  /** One was away while the others flew on: one looks on until the next haven. */
+  strays: boolean;
 }
 
 /** From how near one can climb onto a second seat, and up to a haven from beside its rock (m). */
+/** After standing still for so long somebody else may have taken one's stick (s), and so long afterwards one may still find that out (ms). Whoever is heard flying for so long has it (s). */
+const AWAY = 1.8, FINDS = 8000, FLIES = 1.5;
 const REACH = 9, FOOT = 5, NEAR = 260;
 /** So much level ground there is for certain round whoever has come down (m), see `comesTo`. */
 const ROOM = 16;
@@ -84,7 +88,7 @@ export const WAITS = 6;
 
 /** `put`: brings one's aircraft to a place and calls `there` when it stands or flies there (that can take a while). */
 /** `fell`: one is on foot all of a sudden, though one has not crashed: whoever carried one has, or has left. */
-export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; fell?(at: { x: number; z: number } | null): void; /** One was away, and whoever sat behind one flies one's aircraft: one sits there oneself now. */ sits?(): void; put(at: Place, there: () => void): void; onLeg?(n: number): void }): Convoy {
+export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; fell?(at: { x: number; z: number } | null): void; /** One was away, and whoever sat behind one flies one's aircraft: one sits there oneself now. */ sits?(): void; /** One's pictures stood still for so long (s), while one was in the air: fly on by so much. */ missed?(seconds: number): void; /** Where one stands on foot. */ stands?(): { x: number; z: number } | null; put(at: Place, there: () => void): void; onLeg?(n: number): void }): Convoy {
   const { crew, course } = o, hunts = createHunts(o);
   let at0 = 0; // one's own time in the last picture (ms)
   let boarded = 0; // when one first climbed onto somebody's seat on this leg
@@ -105,6 +109,8 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     return best;
   }
 
+  /** When one's own pictures went on after having stood still (ms); and for how long the one whose aircraft one flies has been heard flying it (s). */
+  let woke = -Infinity, heard = 0;
   /** On the way to where the leg begins. */
   let going = "";
   function join(): void {
@@ -152,7 +158,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
   }
   /** Roaming: one flies, stands somewhere, or sits behind a friend. Whatever happens, nobody is lost. */
   function wander(f: Flight, n: number, t: number): void {
-    const s = crew.shared;
+    const s = crew.shared, back = steers ? crew.people.get(steers) : undefined; if (steers && (!back?.friend || back.friend.silent < 0.5)) steers = "";
     if (carrier) {
       const p = crew.people.get(carrier), d = p?.facts.doing; let taken = false;
       for (const q of crew.people.values()) if (!q.me && q.facts.doing === "rides" && q.facts.of === carrier && q.seat < (crew.people.get(crew.me)?.seat ?? 9)) taken = true;
@@ -163,7 +169,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
   }
   const haul = createHauling({ crew, flight: () => o.flight(), mine: () => steers || crew.me });
   const it: Convoy = {
-    joins: false, get carrier() { return carrier; },
+    joins: false, strays: false, get carrier() { return carrier; },
     get flare() { return lit ? Math.max(0, BURNS - (crew.time(at0) - lit)) : BURNS; },
     get passenger() { for (const p of crew.people.values()) if (!p.me && p.facts.doing === "rides" && p.facts.of === crew.me && p.facts.leg === crew.shared.leg?.n) return p.id; return ""; },
     fall: down, light() { if (wrecked && !carrier && !lit) lit = Math.max(0.1, crew.time(at0)); },
@@ -185,20 +191,29 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     rove(at, storms, hour) { return crew.change((s, t, who) => rove(s, who, at, storms, hour, t, WAITS)); },
     begin(at) { const way = firstWay(at.x, at.z, at.heading); return !!way && crew.change((s, t, who) => setOff(s, who, at, [way.to.x, way.to.z], t, WAITS)); },
     frame(now) {
-      at0 = now;
+      const past = at0 ? (now - at0) / 1000 : 0; at0 = now;
+      if (past > AWAY) woke = now;
       const s = crew.shared, t = crew.time(now), f = o.flight(), { leg } = s;
       if (leg && (s.stage === "flies" || s.stage === "roams") && s.crew.includes(crew.me) && key !== s.seed + "/" + leg.n && going !== s.seed + "/" + leg.n) join();
       on = !!leg && (s.stage === "flies" || s.stage === "haven" || s.stage === "roams") && key === s.seed + "/" + leg.n;
       // (Gusts, vents and the bulging front of the storm go by the clock of the flight: it is the same for all.)
       if (s.stage !== "meets") { const off = t - f.t; f.t += Math.abs(off) > 0.5 ? off : off * 0.05; }
       if (!on || s.stage === "roams") hunts.frame(now, false, "");
-      if (!on) { doing = "meets"; crew.set({ ...fresh(), fixed: it.joins }); return; }
+      // (Whoever was away for so long that the others are on another leg is with them again from the next haven on.)
+      it.strays = !on && !going && !!leg && s.stage !== "meets" && s.stage !== "over" && key.startsWith(s.seed + "/");
+      if (!on) { doing = "meets"; crew.set({ ...fresh(), fixed: it.joins || it.strays }); return; }
+      if (past > AWAY && !carrier && !wrecked && !lost && !course.run.end && !f.onSand) o.missed?.(past);
       if (s.stage === "roams") { wander(f, leg!.n, t); return; }
       const { run } = course; run.waits = carrier || wrecked || it.passenger ? null : waiting(f);
       // (Down one is only once the game has shown it, see `fall`; the storm, once it has had one for long enough, takes one for good.)
       if (wrecked && run.end && run.end !== "landed") lost = true;
       // One was away for a moment, and whoever sat behind one has the stick now: one has their place.
-      if (!wrecked && !lost && !run.end) { const by = held(crew.me); if (by) { carrier = by; wrecked = swapped = true; steers = ""; whole = false; course.stay(); o.sits?.(); } }
+      if (!wrecked && !lost && !run.end && now - woke < FINDS) { const by = held(crew.me); if (by) { carrier = by; wrecked = swapped = true; steers = ""; whole = false; course.stay(); o.sits?.(); } }
+      // And the other way round: it was one's own line that was cut, and they have been flying all the time.
+      if (steers) {
+        const p = crew.people.get(steers), there = !!p?.friend && p.friend.silent < 0.5 && p.facts.leg === leg!.n && !p.facts.of && (p.facts.doing === "flies" || p.facts.doing === "lands"); heard = there ? heard + Math.min(past, 0.2) : 0;
+        if (heard > FLIES && !run.end) { heard = 0; carrier = steers; steers = ""; wrecked = true; course.stay(); o.sits?.(); }
+      }
       if (carrier) {
         const p = crew.people.get(carrier), with0 = p?.facts.leg === leg!.n ? p.facts.doing : "flies";
         // Two have climbed onto the same seat: whoever has the lower number stays.
@@ -214,7 +229,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       // (For whom it is over, it is over: nothing on this leg counts for them any more.)
       if (lost) { whole = false; course.giveUp(); }
       if (doing === "arrived" || s.stage === "haven") { if (!offers.length) offers = course.offers(); } else if (offers.length && !fixed) offers = [];
-      crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought || steers : steers, points: Math.max(0, course.earned), flare: doing === "down" ? lit : doing === "rides" ? boarded : 0, fixed, vote: voted, holds: haul.holds, tied: course.moored || doing === "down" && it.sheltered(f), ahead: Math.round(Math.max(-9999, Math.min(9999, before(stormOf(s, t), f.x, f.y, f.z, f.t)))) });
+      crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought || steers : steers, points: Math.max(0, course.earned), flare: doing === "down" ? lit : doing === "rides" ? boarded : 0, fixed, vote: voted, holds: haul.holds, tied: course.moored || doing === "rides" && !!crew.people.get(carrier)?.facts.tied || doing === "down" && it.sheltered(o.stands?.() ?? f), ahead: Math.round(Math.max(-9999, Math.min(9999, before(stormOf(s, t), f.x, f.y, f.z, f.t)))) });
       hunts.frame(now, true, carrier);
     },
     step(now, dt) {

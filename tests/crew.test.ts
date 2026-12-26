@@ -27,7 +27,7 @@ function devices(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   for (let i = 0; i < many; i++) { add(); g.run(0.5); }
   return g;
 }
-const said = (d: { crew: Crew }): string => { const { t: _t, come: _c, ...rest } = d.crew.shared; return JSON.stringify(rest); };
+const said = (d: { crew: Crew }): string => { const { t: _t, come: _c, age: _a, ...rest } = d.crew.shared; return JSON.stringify(rest); };
 
 describe("a crew", () => {
   it("agrees on one keeper, one clock and one state, over an ordinary net", () => {
@@ -58,7 +58,7 @@ describe("a crew", () => {
   for (const how of ["leaves", "falls silent"] as const) it("when the keeper " + how + " the next goes on from there", () => {
     const g = devices(3); g.run(3); const [a, b, c] = g.all; a.crew.change((s, t, who) => setOff(s, who, { x: 0, z: 0, heading: 0 }, [0, -9500], t)); g.run(10); const { come } = b.crew.shared, time = b.crew.time(b.clock());
     if (how === "leaves") a.crew.close(); else a.asleep = true; g.run(4);
-    expect(b.crew.keeper).toBe(b.crew.me); expect(c.crew.keeper).toBe(b.crew.me); expect(c.crew.shared.epoch).toBe(2); expect(b.crew.time(b.clock()) - time).toBeCloseTo(4, 1); expect(c.crew.shared.come - come).toBeGreaterThan(110); expect(c.crew.shared.come - come).toBeLessThan(150); expect(c.crew.shared.leg!.n).toBe(1);
+    expect(b.crew.keeper).toBe(b.crew.me); expect(c.crew.keeper).toBe(b.crew.me); expect(c.crew.shared.epoch).toBe(3); expect(b.crew.time(b.clock()) - time).toBeCloseTo(4, 1); expect(c.crew.shared.come - come).toBeGreaterThan(110); expect(c.crew.shared.come - come).toBeLessThan(150); expect(c.crew.shared.leg!.n).toBe(1);
     // The old one comes back, and does not take it away again.
     if (how === "falls silent") { a.asleep = false; g.run(2); for (const d of g.all) { expect(d.crew.keeper).toBe(b.crew.me); expect(said(d)).toBe(said(b)); } }
   });

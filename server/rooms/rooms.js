@@ -8,7 +8,7 @@
 
 const CLOSES = { full: 4001, rests: 4002, much: 4003, again: 4004 };
 /** Seats in a group; the longest word (characters), and how many a second somebody may say in the long run and all at once. */
-const SEATS = 4, LONG = 4096, RATE = 14, BURST = 60;
+const SEATS = 4, LONG = 4096, RATE = 14, BURST = 60, FLOOD = 300;
 /** Whoever has not been heard for so long gives up their seat if somebody else wants it (ms). */
 const QUIET = 20_000;
 /** What Cloudflare gives for free in a day (requests; twenty words count as one). The crash sites and other things of the same account live on it too:
@@ -32,7 +32,7 @@ export default {
     if (!HOMES.test(req.headers.get('origin') ?? '')) return new Response(null, { status: 403 });
     if (req.headers.get('upgrade')?.toLowerCase() !== 'websocket') return new Response(null, { status: 426 });
     // (Told to rest: then no group is even woken.)
-    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch('https://room/?me=' + me + (env.REST === '1' ? '&rests=1' : ''), { headers: { upgrade: 'websocket' } });
+    return env.ROOMS.get(env.ROOMS.idFromName(code)).fetch('https://room/?me=' + me + (env.REST === '1' ? '&rests=1' : '') + (url.searchParams.has('back') ? '&back=1' : ''), { headers: { upgrade: 'websocket' } });
   },
 };
 
@@ -45,17 +45,17 @@ export class Room {
 
   async fetch(req) {
     const url = new URL(req.url), pair = new WebSocketPair(), [theirs, ours] = [pair[0], pair[1]];
-    await this.join(ours, url.searchParams.get('me'), url.searchParams.has('rests'));
+    await this.join(ours, url.searchParams.get('me'), url.searchParams.has('rests'), url.searchParams.has('back'));
     return new Response(null, { status: 101, webSocket: theirs });
   }
 
   /** Those who are here, but not `but`. */
   others(but) { return this.state.getWebSockets().filter((ws) => ws !== but && ws.readyState === 1 && name(ws)); }
 
-  async join(ws, me, rests = false) {
+  async join(ws, me, rests = false, back = false) {
     const refuse = (why) => { ws.accept(); close(ws, why); }, here = this.others(ws), old = here.find((o) => name(o) === me);
     // Whoever is there already goes on after a break in the line; a new group is opened only while there is enough left of the day.
-    if (rests || this.over === today() || !here.length && await this.spent(0) >= OPENS) { refuse('rests'); return; }
+    if (rests || this.over === today() || !here.length && await this.spent(0) >= (back ? ENDS : OPENS)) { refuse('rests'); return; }
     if (old) { old.serializeAttachment(null); close(old, 'again'); }
     else if (here.length >= SEATS) {
       const now = Date.now(), last = (o) => this.heard.get(name(o))?.at ?? now - QUIET, quiet = here.reduce((a, b) => last(b) < last(a) ? b : a);
@@ -69,7 +69,9 @@ export class Room {
     const me = name(ws); if (!me) return;
     const now = Date.now(), h = this.heard.get(me) ?? { at: now, left: BURST };
     h.left = Math.min(BURST, h.left + (now - h.at) / 1000 * RATE) - 1; h.at = now; this.heard.set(me, h);
-    if (typeof what !== 'string' || what.length > LONG || h.left < 0) { this.leave(ws, 'much'); return; }
+    if (typeof what !== 'string' || what.length > LONG || h.left < -FLOOD) { this.leave(ws, 'much'); return; }
+    // (After a net has stood still all of it comes at once: too much is only dropped, as long as it does not go on.)
+    if (h.left < 0) return;
     for (const o of this.others(ws)) try { o.send(me + ' ' + what); } catch { /* it is gone already */ }
     if (++this.said % TELLS === 0 && await this.spent(TELLS / WORDS) >= ENDS) { this.over = today(); for (const o of this.others(null)) this.leave(o, 'rests'); }
   }

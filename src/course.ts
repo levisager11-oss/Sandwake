@@ -385,14 +385,16 @@ export function createCourse(o: {
     },
     join(leg, anew0) {
       const f = o.flight(), a = Math.atan2(leg.to.x - f.x, -(leg.to.z - f.z)), old = run.goal;
-      if (anew0) { o.onJourney?.(); journey = newJourney(leg.seed); wounds = newWounds(leg.seed + 1); spares = 1; own = 0; luck = Math.random; total = 0; }
+      // (Whoever comes later begins with nothing as well: a journey of one's own does not come along.)
+      const mine = anew0 || journey.seed !== leg.seed;
+      if (mine) { o.onJourney?.(); journey = newJourney(leg.seed); wounds = newWounds(leg.seed + 1); spares = 1; own = 0; luck = Math.random; total = 0; }
       daily = null; roams = false; given = leg; begun = true; brings = 0; noted = bereft = carries = false;
       journey.legs = leg.n - 1; journey.at = leg.from; left = leg.from;
       way = wayTo(leg.to, f.x, f.z, o.craft().takes); if (leg.n === 1) way = withLetters(way, o.craft().takes);
       // (Whoever carries the great load has nothing of their own on board.)
       journey.cargo = leg.great ? null : way.cargo; f.spec = fitted(o.craft(), journey); spares = Math.max(1, spares);
       facing = leg.from && f.onSand ? launch(f.x, f.y, f.z, a) : null;
-      setOut(newRun(f, a, leg.n, leg.gap, leg.from ? leg.from.table : still(old, leg.to.table), anew0 ? 1 : journey.hull, leg.to.table, ruled(leg.haste)));
+      setOut(newRun(f, a, leg.n, leg.gap, leg.from ? leg.from.table : still(old, leg.to.table), mine ? 1 : journey.hull, leg.to.table, ruled(leg.haste)));
       o.onOut();
     },
     blow(storm) { Object.assign(run.storm, storm); if (run.end || bereft) { const f = o.flight(); run.ahead = before(run.storm, f.x, f.y, f.z, f.t); run.inside = depth(run.ahead) * run.thin; } },

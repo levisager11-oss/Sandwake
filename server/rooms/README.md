@@ -11,8 +11,8 @@ deleted two days later.
 
 ## Who gets in
 
-Games at `*.playtoki.app` (and on this computer), with a code of five letters or figures: 60 million there are, and one has to be told the right one. Four
-seats. Whoever says more than some 14 words a second in the long run, or one longer than 4,096 characters, is put out.
+Games at `*.playtoki.app` (and on this computer), with a code of five letters or figures: the game makes 33 million different ones, and one has to be told the right one. Four
+seats. Of more than some 14 words a second in the long run the rest is dropped; whoever goes on like that, or says one longer than 4,096 characters, is put out.
 
 ## Cost, and rest
 

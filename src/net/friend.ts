@@ -70,7 +70,8 @@ export function createFriend(world: World): Friend {
     step(now) {
       if (!there) return;
       silent = Math.max(0, (now - heard) / 1000);
-      if (silent > QUIET) autopilot(real, world, hands);
+      // (On the ground it stays where it is, until its pilot says something else.)
+      if (silent > QUIET) { if (real.onSand) { hands.x = hands.y = hands.beat = hands.fold = 0; real.vx = real.vy = real.vz = 0; } else autopilot(real, world, hands); }
       onTo(now); melt.show(real, f);
       jumped = jumps; jumps = false;
     },

@@ -497,6 +497,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     alone(); input.center(); chase.reset(f); flying = taken = true; since = 0;
   }
   const rises = { on: 1, from: new Vector3(), turn: new Quaternion() }; // the way up to a second seat: how far on, and from where
+  /** While the page was put away one's aircraft has flown on by itself: as far as it would have, but for a minute at the most. */
+  function missed(seconds: number): void {
+    const c = { ...hands }; for (let left = Math.min(60, seconds); left > 0 && !f.crashed; left -= 2 * STEP) step(f, autopilot(f, course.world, c, nearestStone), course.world, 2 * STEP);
+    f.events.length = 0; last = { ...f }; Object.assign(seen, f); chase.reset(f); trails.clear();
+  }
   /** Onto somebody's second seat, or off it. */
   function mount(on: boolean): void {
     gaze.yaw = gaze.pitch = 0; root.classList.toggle("riding", on); haul.arms = null;
@@ -506,7 +511,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   const company = createCompany({
     root, title: root.querySelector<HTMLElement>(".title")!, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, havenUi, body: () => body, seen: () => seen,
-    strand, mount, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, dark(then) { void veiled(1, 500).then(() => { then(); void veiled(0, 900); }); }, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
+    strand, mount, missed, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, dark(then) { void veiled(1, 500).then(() => { then(); void veiled(0, 900); }); }, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
     wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
     // (On the test page whoever has it open is in the same group; everywhere else the server brings friends together.)

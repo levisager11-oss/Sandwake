@@ -6,8 +6,10 @@ export interface Line {
   readonly me: string;
   say(what: object): void;
   hear(fn: (from: string, what: unknown) => void): void;
-  /** Somebody has left, or is said to have left. */
+  /** Somebody has left, or their line is cut. */
   gone(fn: (who: string) => void): void;
+  /** The server has closed it for good, and why. */
+  ended?(fn: (why: Refused) => void): void;
   close(): void;
 }
 
@@ -28,18 +30,18 @@ type Socket = Pick<WebSocket, "send" | "close" | "readyState" | "bufferedAmount"
 export function serverLine(home: string, code: string, open: (url: string) => Socket = (url) => new WebSocket(url)): Promise<Line | Refused | null> {
   const me = Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) => (v % 36).toString(36)).join("");
   return new Promise((done) => {
-    let hears: (from: string, what: unknown) => void = () => {}, leaves: (who: string) => void = () => {}, ws: Socket | null = null, closed = false, there = false, tried = 0, again: ReturnType<typeof setTimeout> | undefined;
+    let hears: (from: string, what: unknown) => void = () => {}, leaves: (who: string) => void = () => {}, ends: (why: Refused) => void = () => {}, ws: Socket | null = null, closed = false, there = false, tried = 0, again: ReturnType<typeof setTimeout> | undefined;
     const line: Line = {
       me,
       say(what) { if (ws?.readyState === 1 && ws.bufferedAmount < CROWDED) ws.send(JSON.stringify(what)); },
-      hear(fn) { hears = fn; }, gone(fn) { leaves = fn; },
+      hear(fn) { hears = fn; }, gone(fn) { leaves = fn; }, ended(fn) { ends = fn; },
       close() { closed = true; clearTimeout(again); wake?.removeEventListener("visibilitychange", back); globalThis.removeEventListener?.("online", back); ws?.close(1000); ws = null; },
     };
     const end = (what: Refused | null): void => { clearTimeout(late); if (!there) { line.close(); done(what); } };
     const late = setTimeout(() => end(null), PATIENT);
     function connect(): void {
       clearTimeout(again); if (closed) return;
-      const mine = ws = open(home + "/room/" + code + "?me=" + me); let asked = false;
+      const mine = ws = open(home + "/room/" + code + "?me=" + me + (there ? "&back=1" : "")); let asked = false;
       // (A seat is only sure once the server has had time to refuse it.)
       mine.onopen = () => { if (mine !== ws) return; asked = true; setTimeout(() => { if (mine !== ws || mine.readyState !== 1) return; tried = 0; if (!there && !closed) { there = true; clearTimeout(late); done(line); } }, there ? 0 : 350); };
       mine.onmessage = ({ data }) => {
@@ -53,7 +55,8 @@ export function serverLine(home: string, code: string, open: (url: string) => So
         if (mine !== ws) return;
         ws = null; if (closed) return;
         if (!there && why === FULL) end("full"); else if (!there && why === RESTS) end("rests");
-        else if (why !== FULL && why !== RESTS && why !== AGAIN) again = setTimeout(connect, TRIES[Math.min(tried++, TRIES.length - 1)] * (asked || there ? 1 : 1.5));
+        else if (why === FULL || why === RESTS) ends(why === FULL ? "full" : "rests");
+        else if (why !== AGAIN) again = setTimeout(connect, TRIES[Math.min(tried++, TRIES.length - 1)] * (asked || there ? 1 : 1.5));
       };
     }
     // A phone cuts the line when the game is put away: back as soon as somebody looks again, or the net is there again.

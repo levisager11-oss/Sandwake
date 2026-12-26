@@ -47,12 +47,12 @@ const entry = (v: unknown): v is Entry => { if (typeof v !== "object" || !v) ret
 export function takeShared(told: unknown): Shared | null {
   if (typeof told !== "object" || !told) return null;
   const s = told as Record<string, unknown>, leg = s.leg === null ? null : takeLeg(s.leg);
-  if (s.leg !== null && !leg || !whole(s.epoch, 1, 1e6) || !number(s.t, 0, 1e8) || !STAGES.includes(s.stage as Shared["stage"]) || !whole(s.seed, 0, 1e9) || !number(s.hour, 0, 24) || !number(s.dawn, 0, 1e8)) return null;
+  if (s.leg !== null && !leg || !whole(s.epoch, 1, 1e6) || !number(s.age, 0, 1e8) || !number(s.t, 0, 1e8) || !STAGES.includes(s.stage as Shared["stage"]) || !whole(s.seed, 0, 1e9) || !number(s.hour, 0, 24) || !number(s.dawn, 0, 1e8)) return null;
   if (!number(s.come, -1e5, 1e7) || !number(s.pace, 0, 1) || !whole(s.many, 0, MOST) || !number(s.until, 0, 1e8) || !number(s.stood, 0, 1e8) || typeof s.storms !== "boolean" || !number(s.raged, 0, 1e8) || !number(s.calm, 0, 1e8)) return null;
   if (!ids(s.crew) || !ids(s.came) || !ids(s.downs) || !ids(s.lost) || !Array.isArray(s.saved) || s.saved.length > 64 || !s.saved.every(id) || !Array.isArray(s.offers) || s.offers.length > 5 || !s.offers.every(spot) || !ids(s.prey) || s.prey.length > 2) return null;
   if (!sums(s.got, 1e7) || !sums(s.tally, 1e8) || !sums(s.seats, 9) || !Array.isArray(s.log) || s.log.length > 12 || !s.log.every(entry)) return null;
   const load = s.load === null ? null : takeLoad(s.load); if (s.load !== null && !load || typeof s.home !== "boolean") return null;
   if (!leg && (s.stage === "flies" || s.stage === "haven")) return null;
-  const { epoch, t, stage, seats, seed, hour, dawn, come, pace, crew, many, came, downs, lost, got, saved, offers, until, stood, raged, calm, home, storms, prey, tally, log } = s as unknown as Shared;
-  return { epoch, t, stage, seats, seed, hour, dawn, leg, come, pace, crew, many, came, downs, lost, got, saved, offers, until, stood, raged, calm, load, home, storms, prey, tally, log };
+  const { epoch, age, t, stage, seats, seed, hour, dawn, come, pace, crew, many, came, downs, lost, got, saved, offers, until, stood, raged, calm, home, storms, prey, tally, log } = s as unknown as Shared;
+  return { epoch, age, t, stage, seats, seed, hour, dawn, leg, come, pace, crew, many, came, downs, lost, got, saved, offers, until, stood, raged, calm, load, home, storms, prey, tally, log };
 }

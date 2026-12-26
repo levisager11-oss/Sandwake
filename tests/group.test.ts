@@ -36,10 +36,10 @@ describe("a group in the air", () => {
       const { delay, loop, lost, off } = a.group.numbers; expect(delay).toBeGreaterThan(60); expect(delay).toBeLessThan(125); expect(loop).toBeGreaterThan(120); expect(loop).toBeLessThan(240); expect(lost).toBeLessThan(0.15); expect(off).toBeLessThan(0.5);
     }
   });
-  it("whoever leaves is gone at once, whoever falls silent after a minute", () => {
-    const { all, run } = room(3); run(2); all[2].group.close();
+  it("whoever says goodbye is gone, whoever falls silent only after a minute; a cut line is silence", () => {
+    const { all, run } = room(3); run(2); all[2].group.close(); run(0.3);
     expect(all[0].group.friends.has("peer2")).toBe(false); expect(all[0].group.friends.has("peer1")).toBe(true);
-    run(50, (i) => i === 1); expect(all[0].group.friends.has("peer1")).toBe(true); expect(all[0].group.friends.get("peer1")!.silent).toBeGreaterThan(45);
+    all[1].gone("peer0"); all[0].gone("peer1"); expect(all[0].group.friends.has("peer1")).toBe(true); run(50, (i) => i === 1); expect(all[0].group.friends.has("peer1")).toBe(true); expect(all[0].group.friends.get("peer1")!.silent).toBeGreaterThan(45);
     run(14, (i) => i === 1); expect(all[0].group.friends.has("peer1")).toBe(false);
     run(2); expect(all[0].group.friends.has("peer1")).toBe(true); // (and back again)
   });

@@ -62,7 +62,7 @@ describe("a journey together", () => {
     // But not while somebody stands in the haven, even one who came on foot: they can fly out again.
     const h = game(["a", "b"]); h.say("a", { doing: "arrived" }); h.run(1); h.say("b", { doing: "down" }); h.run(5); expect(h.s.stage).toBe("flies"); h.say("a", { doing: "flies" }); h.run(1); expect(h.s.stage).toBe("flies"); h.say("a", { doing: "down" }); h.run(0.2); expect(h.s.stage).toBe("over");
     // And together again.
-    const n = again(h.s); expect(n.stage).toBe("meets"); expect(n.tally).toEqual({}); expect(n.epoch).toBe(h.s.epoch); expect(n.seed).not.toBe(h.s.seed);
+    const n = again(h.s); expect(n.stage).toBe("meets"); expect(n.tally).toEqual({}); expect(n.epoch).toBe(h.s.epoch + 1); expect(n.seed).not.toBe(h.s.seed);
   });
 
   it("no leg lasts for ever", () => {

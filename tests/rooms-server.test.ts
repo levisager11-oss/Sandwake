@@ -14,7 +14,7 @@ let days: Map<string, Storage>, asked: string[];
 const env = { REST: "0", COUNT: { idFromName: (n: string) => n, get: (n: string) => ({ fetch: (u: string) => { if (!days.has(n)) days.set(n, new Storage()); return new Count({ storage: days.get(n)! }).fetch(new Request(u)); } }) }, ROOMS: { idFromName: (n: string) => n, get: (n: string) => ({ fetch: async (u: string) => { asked.push(n + " " + u); return new Response("in"); } }) } };
 function room() {
   const seats: Seat[] = [], state = { acceptWebSocket: (ws: Seat) => { seats.push(ws); }, getWebSockets: () => seats.filter((s) => s.readyState === 1) }; let r = new Room(state, env);
-  return { seats, async join(n: number, rests = false): Promise<Seat> { const s = new Seat(); await r.join(s, ID(n), rests); return s; }, say: (s: Seat, what: string): Promise<void> => r.webSocketMessage(s, what), leave: (s: Seat): void => { s.readyState = 3; r.webSocketClose(s); }, /** As after a sleep. */ nap(): void { r = new Room(state, env); }, storage: state };
+  return { seats, async join(n: number, rests = false, back = false): Promise<Seat> { const s = new Seat(); await r.join(s, ID(n), rests, back); return s; }, say: (s: Seat, what: string): Promise<void> => r.webSocketMessage(s, what), leave: (s: Seat): void => { s.readyState = 3; r.webSocketClose(s); }, /** As after a sleep. */ nap(): void { r = new Room(state, env); }, storage: state };
 }
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2027-01-10T12:00:00Z")); days = new Map(); asked = []; env.REST = "0"; });
 afterEach(() => { vi.useRealTimers(); });
@@ -40,11 +40,12 @@ describe("the server where friends meet", () => {
   it("throws out who says too much at once, or too long a word; ten a second are fine for ever", async () => {
     const g = room(), a = await g.join(1), b = await g.join(2), c = await g.join(3);
     for (let i = 0; i < 6000; i++) { if (i % 10 === 0) vi.setSystemTime(Date.now() + 1000); await g.say(a, "x"); } expect(a.readyState).toBe(1);
-    for (let i = 0; i < 200; i++) await g.say(b, "x"); expect(b.why).toBe(CLOSES.much); await g.say(c, "x".repeat(5000)); expect(c.why).toBe(CLOSES.much); expect(a.got.slice(-1)).toEqual(["-" + ID(3)]);
+    const was = a.got.length; for (let i = 0; i < 90; i++) await g.say(b, "x"); expect(b.readyState).toBe(1); expect(a.got.length - was).toBe(60); // (a net that has stood still: what is too much is dropped)
+    for (let i = 0; i < 400; i++) await g.say(b, "x"); expect(b.why).toBe(CLOSES.much); await g.say(c, "x".repeat(5000)); expect(c.why).toBe(CLOSES.much); expect(a.got.slice(-1)).toEqual(["-" + ID(3)]);
   });
   it("opens no new group once enough of the day is used up, lets the others go on for a while, and is awake again the next day", async () => {
     const g = room(), a = await g.join(1); days.get("2027-01-10")?.all.set("spent", OPENS) ?? days.set("2027-01-10", Object.assign(new Storage(), { all: new Map([["spent", OPENS]]) }));
-    expect((await room().join(9)).why).toBe(CLOSES.rests); const b = await g.join(2); expect(b.readyState).toBe(1);
+    expect((await room().join(9)).why).toBe(CLOSES.rests); expect((await room().join(9, false, true)).readyState).toBe(1); /* (whose line was only cut) */ const b = await g.join(2); expect(b.readyState).toBe(1);
     days.get("2027-01-10")!.all.set("spent", ENDS); for (let i = 0; i < TELLS; i++) { if (i % 10 === 0) vi.setSystemTime(Date.now() + 1000); await g.say(a, "x"); } expect(a.why).toBe(CLOSES.rests); expect(b.why).toBe(CLOSES.rests); expect((await g.join(1)).why).toBe(CLOSES.rests);
     vi.setSystemTime(new Date("2027-01-11T00:01:00Z")); expect((await g.join(1)).readyState).toBe(1); expect((await room().join(9)).readyState).toBe(1);
   });
@@ -64,8 +65,8 @@ describe("the line over the server", () => {
     for (const data of ['abc {"n":3}', "abc {bad", " x", "", 7, "-abc"]) w.onmessage?.({ data }); expect(heard).toEqual([["abc", { n: 3 }]]); expect(gone).toEqual(["abc"]);
   });
   it("comes back by itself after a break with the same name, and no more once it is closed", async () => {
-    const { wires, line } = begin(); wires[0].open(); await vi.advanceTimersByTimeAsync(400); const l = await line as Line; wires[0].cut(); await vi.advanceTimersByTimeAsync(300); expect(wires.length).toBe(2); expect(wires[1].url).toBe(wires[0].url); wires[1].cut(); await vi.advanceTimersByTimeAsync(300); expect(wires.length).toBe(2); await vi.advanceTimersByTimeAsync(600); expect(wires.length).toBe(3);
-    wires[2].open(); l.say({ a: 1 }); expect(wires[2].sent.length).toBe(1); l.close(); await vi.advanceTimersByTimeAsync(60_000); expect(wires.length).toBe(3);
+    const { wires, line } = begin(); wires[0].open(); await vi.advanceTimersByTimeAsync(400); const l = await line as Line; wires[0].cut(); await vi.advanceTimersByTimeAsync(300); expect(wires.length).toBe(2); expect(wires[1].url).toBe(wires[0].url + "&back=1"); wires[1].cut(); await vi.advanceTimersByTimeAsync(300); expect(wires.length).toBe(2); await vi.advanceTimersByTimeAsync(600); expect(wires.length).toBe(3);
+    const why: string[] = []; l.ended!((w) => why.push(w)); wires[2].open(); l.say({ a: 1 }); expect(wires[2].sent.length).toBe(1); wires[2].cut(CLOSES.rests); await vi.advanceTimersByTimeAsync(60_000); expect(why).toEqual(["rests"]); expect(wires.length).toBe(3); l.close(); await vi.advanceTimersByTimeAsync(60_000); expect(wires.length).toBe(3);
   });
   it("says why there is no seat", async () => {
     for (const [code, what] of [[CLOSES.full, "full"], [CLOSES.rests, "rests"]] as const) { const { wires: [w], line } = begin(); w.open(); await vi.advanceTimersByTimeAsync(50); w.cut(code); expect(await line).toBe(what); vi.useRealTimers(); }
