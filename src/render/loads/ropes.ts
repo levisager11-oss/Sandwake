@@ -66,6 +66,11 @@ export function createRopes(): Ropes {
   }
   const legs = new Float64Array(LEG * 3), to = new Vector3();
 
+  /** Towards the straight line between its ends, by the share `k`: with the little it sags, and a hum. */
+  function straighten(l: Line, n: number, a: Vector3, b: { x: number; y: number; z: number }, t: number, k: number): void {
+    const { at } = l; if (k >= 1) { at[0] = a.x; at[1] = a.y; at[2] = a.z; const e = (LINKS - 1) * 3; at[e] = b.x; at[e + 1] = b.y; at[e + 2] = b.z; }
+    for (let i = 1; i < LINKS - 1; i++) { const u = i / (LINKS - 1), p = i * 3, sag = 4 * u * (1 - u), hum = 0.02 * k * Math.sin(t * 61 + n * 2) * sag; at[p] += (a.x + (b.x - a.x) * u + hum - at[p]) * k; at[p + 1] += (a.y + (b.y - a.y) * u - 0.16 * sag - at[p + 1]) * k; at[p + 2] += (a.z + (b.z - a.z) * u + hum - at[p + 2]) * k; }
+  }
   /** One rope on by a picture. `a`: the knot below the aircraft, `b`: the ring. */
   function move(l: Line, n: number, rope: Rope, a: Vector3, b: { x: number; y: number; z: number }, wind: { x: number; z: number }, ground: (x: number, z: number) => number, low: boolean, let_go: boolean, t: number, dt: number): void {
     const { at, v, ends } = l, N = LINKS, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), whole = Math.max(LONG * 0.9 + rope.out - DOWN - 0.6, 4), free = rope.holds ? -1 : l.torn;
@@ -76,6 +81,8 @@ export function createRopes(): Ropes {
     }
     const ax = a.x - ends[0], ay = a.y - ends[1], az = a.z - ends[2], bx = b.x - ends[3], by = b.y - ends[4], bz = b.z - ends[5]; ends.set([a.x, a.y, a.z, b.x, b.y, b.z]);
     if (dt <= 0) return;
+    // (Pulled straight there is nothing to work out.)
+    if (rope.holds && l.taut > 0.99 && far > whole * 0.999) { straighten(l, n, a, b, t, 1); v.fill(0); return; }
     const calm = Math.exp(-CALMS * dt), seg = whole / (N - 1);
     for (let i = 0; i < N; i++) {
       const u = i / (N - 1), p = i * 3, w = free < 0 ? u : i <= free ? 0 : 1;
@@ -96,8 +103,8 @@ export function createRopes(): Ropes {
       }
     }
     // Pulled straight it is straight, whatever the points have made of it, and hums a little.
-    l.taut += ((free < 0 && rope.holds ? Math.min(1, Math.max(0, (far / whole - 0.965) / 0.035)) : 0) - l.taut) * (1 - Math.exp(-14 * dt));
-    if (l.taut > 0.001) for (let i = 1; i < N - 1; i++) { const u = i / (N - 1), p = i * 3, sag = 4 * u * (1 - u), hum = 0.02 * l.taut * Math.sin(t * 61 + n * 2) * sag, k = l.taut * 0.985; at[p] += (a.x + (b.x - a.x) * u + hum - at[p]) * k; at[p + 1] += (a.y + (b.y - a.y) * u - 0.16 * sag - at[p + 1]) * k; at[p + 2] += (a.z + (b.z - a.z) * u + hum - at[p + 2]) * k; }
+    l.taut += ((free < 0 && rope.holds ? Math.min(1, Math.max(0, (far / whole - 0.965) / 0.035)) : 0) - l.taut) * (1 - Math.exp(-14 * dt)); if (l.taut > 0.995) l.taut = 1;
+    if (l.taut > 0.001) straighten(l, n, a, b, t, l.taut);
     for (let i = 0; i < N; i++) {
       const p = i * 3; let rests = false;
       if (low) { const g = ground(at[p], at[p + 2]) + THICK; if (at[p + 1] < g) { at[p + 1] = g; rests = true; } }

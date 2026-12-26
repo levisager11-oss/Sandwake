@@ -9,7 +9,7 @@ import { createFriend, type Friend } from "../src/net/friend";
 import { say, take, type Word } from "../src/net/word";
 import { keepBeside } from "../src/practice";
 import { launch } from "../src/run/journey";
-import { hangs, hear, loadStep, newLoad, say as tell, take as heed, type Around, type Carrier, type Felt, type Load, type LoadKind, type Told } from "../src/run/load";
+import { hangs, hear, keepOff, loadStep, newLoad, say as tell, take as heed, type Around, type Carrier, type Felt, type Load, type LoadKind, type Told } from "../src/run/load";
 import { newRun, runStep, type Run } from "../src/run/run";
 import { rand2 } from "../src/world/noise";
 import type { Haven } from "../src/world/havens";
@@ -75,13 +75,14 @@ export function createHauling(o: { kinds: readonly Craft[]; load: LoadKind; from
       return;
     }
     // Down on a slope, each over a place of its own on the table; the load first.
-    const hung = hangs(load, h.id, f), tx = goal.x + (Math.cos(way) * right + Math.sin(way) * ahead) * 0.8, tz = goal.z + (Math.sin(way) * right - Math.cos(way) * ahead) * 0.8, ex = tx - f.x, ez = tz - f.z;
-    const off = Math.atan2(ex, -ez) - f.heading, want = goal.top + spec.stand + hung + clamp((far - 45) * 0.08, 0, 24) + (hung ? 1.5 : 0), v = Math.hypot(f.vx, f.vz);
+    const below = hangs(load, h.id, f, goal), hung = below?.y ?? 0, tx = goal.x + (below?.x ?? Math.cos(way) * right * 0.8), tz = goal.z + (below?.z ?? Math.sin(way) * right * 0.8), ex = tx - f.x, ez = tz - f.z;
+    const off = Math.atan2(ex, -ez) - f.heading, want = goal.top + spec.stand + hung + clamp((far - 45) * 0.08, 0, 24) + (hung ? 1 : 0), v = Math.hypot(f.vx, f.vz);
     guide(f, c, 200, f.heading, clamp((want - f.y) * 0.025 - f.vy * 0.012, -0.22, 0.2), far > 260 ? PACE : Math.min(PACE, 10 + 0.1 * far)); c.fold = 0;
     c.x = clamp(1.5 * Math.atan2(Math.sin(off), Math.cos(off)), -1, 1);
     if (far < 260) c.beat = want - f.y > 1.5 || v < 11 && far > goal.r * 0.75 ? 1 : 0;
     if (f.onSand && far < goal.r) c.x = c.y = c.beat = 0;
-    if (h.resting && f.y - want > 6) c.beat = 0;
+    // (Whoever beats until the wings seize falls: near the end one lets them rest whenever there is height for it.)
+    if (h.resting && f.y - want > 6 || f.strain > 0.9 && f.y - goal.top > 9 || !hung && f.strain > 0.5 && f.y - want > 3 && far < goal.r) c.beat = 0;
   }
   const it: Hauling = {
     all, get now() { return now; },
@@ -114,7 +115,7 @@ export function createHauling(o: { kinds: readonly Craft[]; load: LoadKind; from
           if (!h.instead?.(h, h.hands)) fly(h);
           const list = carriers(h), g = loadStep(h.load, list, h.id, h.around, now / 1000, dt), { f } = h;
           f.vx += g.ax * dt; f.vy += g.ay * dt; f.vz += g.az * dt;
-          h.run.hangs = hangs(h.load, h.id, f);
+          keepOff(f, h.load, dt); h.run.hangs = hangs(h.load, h.id, f, h.run.goal);
           if (!h.run.end) runStep(h.run, f, h.hands, dt);
           f.events.length = 0;
           felt.ax = g.ax; felt.ay = g.ay; felt.az = g.az; felt.groans = Math.max(felt.groans, g.groans); felt.strained = Math.max(felt.strained, g.strained); felt.tore ||= g.tore; felt.rings = Math.max(felt.rings, g.rings); felt.knocks = Math.max(felt.knocks, g.knocks);

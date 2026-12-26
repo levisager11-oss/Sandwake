@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createHauling, type Hauler, type Hauling, type Net } from "../dev/haulers";
-import { CRAFTS, type Craft } from "../src/flight/spec";
-import { FORMS, hangs, hear, LOADS, loadStep, LONG, newLoad, ropeOf, say, take, type Around, type Carrier, type Felt, type Load, type LoadKind } from "../src/run/load";
+import { createFlight } from "../src/flight/flight";
+import { CRAFTS, SPECS, type Craft } from "../src/flight/spec";
+import { FORMS, hangs, hear, keepOff, LOADS, loadStep, LONG, newLoad, ropeOf, say, take, type Around, type Carrier, type Felt, type Load, type LoadKind } from "../src/run/load";
 import { havenIn } from "../src/world/havens";
 
 const FINE: Net = { delay: 90, jitter: 40, loss: 0.05, clock: 10 }, SLOW: Net = { delay: 250, jitter: 60, loss: 0.05, clock: 15 };
@@ -64,10 +65,10 @@ describe("the great load on its ropes", () => {
   it("stands on its table and waits: whoever flies off first has rope enough, and does not pull it away", () => {
     const table = { x: 0, z: 0, top: 24, r: 34 }, l = newLoad("bell", { x: 0, y: 24, z: 0 }, ["a", "b"]), w = plain(0, null); w.ground = plain(0, table).ground; let t = 0, most = 0;
     for (; t < 20; t += 1 / 120) { const a = t * 0.5, f = loadStep(l, [carrier("a", 70 * Math.sin(a), 60, 70 * Math.cos(a), 0), carrier("b", 15, 27, 0)], "a", w, t, 1 / 120); most = Math.max(most, Math.hypot(f.ax, f.ay, f.az)); expect(f.groans).toBe(0); }
-    expect(Math.hypot(l.x, l.z)).toBeLessThan(0.1); expect(l.y).toBeCloseTo(24 + FORMS.bell.foot, 2); expect(most).toBeLessThan(1.2); expect(l.up).toBe(false); expect(hangs(l, "a", { y: 60, spec: { stand: 3 } })).toBe(0);
+    expect(Math.hypot(l.x, l.z)).toBeLessThan(0.1); expect(l.y).toBeCloseTo(24 + FORMS.bell.foot, 2); expect(most).toBeLessThan(1.2); expect(l.up).toBe(false); expect(hangs(l, "a", { x: 0, y: 60, z: 0, spec: { stand: 3 } }, table)).toBe(null);
     // Both up over it: now it comes along.
     for (const from = t; t < from + 24; t += 1 / 120) { const y = 50 + 1.5 * (t - from); loadStep(l, [carrier("a", -16, y, 0), carrier("b", 16, y, 0)], "a", w, t, 1 / 120); }
-    expect(l.up).toBe(true); expect(l.y).toBeGreaterThan(40); expect(hangs(l, "a", { y: 86, spec: { stand: 3 } })).toBeGreaterThan(25);
+    expect(l.up).toBe(true); expect(l.y).toBeGreaterThan(40); expect(hangs(l, "a", { x: -16, y: 86, z: 0, spec: { stand: 3 } }, table)!.y).toBeGreaterThan(25); expect(hangs(l, "a", { x: -16, y: 86, z: 0, spec: { stand: 3 } }, table)!.x).toBeCloseTo(-16, 0);
   });
   it("is there when it has stood on the haven's table for two seconds; beside the table it is not", () => {
     for (const off of [0, 60]) {
@@ -81,6 +82,9 @@ describe("the great load on its ropes", () => {
     const table = { x: 0, z: -200, top: 26, r: 34 }, l = newLoad("bell", { x: 0, y: -28, z: 0, vx: 0, vz: -30 }, ["a", "b"]), w = plain(0, table); let hard = 0, high = -1e9;
     // (They fly 32 m over its foot: the load hangs below the top.)
     pair(l, 6.4, 30, (_t, f) => { hard = Math.max(hard, f.knocks); high = Math.max(high, l.y); }, { ...w, ground: (x, z) => w.ground(x, z) - 32, table: null }, 30); expect(hard).toBeGreaterThan(20); expect(l.z).toBeGreaterThan(-168); expect(high).toBeLessThan(-6);
+  });
+  it("nobody stands in it: whoever does is rolled aside, along the whole length of the mast", () => {
+    const l = newLoad("mast", { x: 0, y: 0, z: 0, turn: Math.PI / 2 }, []); for (const x of [0, 4.5]) { const f = createFlight(SPECS.heron, { x, y: SPECS.heron.stand, z: 0.4, heading: 0, speed: 0 }); f.onSand = true; for (let i = 0; i < 360; i++) keepOff(f, l, 1 / 120); expect(Math.abs(f.z)).toBeGreaterThan(5); expect(Math.abs(f.x - x)).toBeLessThan(0.5); const { z } = f; keepOff(f, l, 1 / 120); expect(f.z).toBe(z); }
   });
   it("the bell is silent in calm flight and rings when one flies badly", () => {
     const strikes = (rough: boolean): number => { const l = newLoad("bell", { x: 0, y: -34, z: 0, vx: 0, vz: -38 }, ["a", "b"]); let n = 0; for (let i = 1; i < 30 * 120; i++) { const t = i / 120, k = rough ? 1 : 0, x = k * 12 * Math.sin(1.4 * t), y = k * 8 * Math.sin(2.1 * t); if (loadStep(l, [carrier("a", x - 16, y, -38 * t, 38), carrier("b", x + 16, -0.4 * y, -38 * t, 38)], "a", plain(-500), t, 1 / 120).rings > 0.08) n++; } return n; };

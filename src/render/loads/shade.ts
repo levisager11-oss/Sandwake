@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, DataTexture, DynamicDrawUsage, LinearF
 import { shadeMaterial } from "../places/past";
 
 /** Texels of the picture, pieces of the sheet across the light and along it. */
-const N = 80, ACROSS = 8, ALONG = 12;
+const N = 72, ACROSS = 6, ALONG = 9;
 /** From how low a light on, and from how high a load, nothing can be made out of it (m). */
 const LOW = 0.035, HIGH = 210;
 

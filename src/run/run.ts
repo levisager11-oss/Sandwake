@@ -70,8 +70,8 @@ export interface Run {
   shot: boolean;
   /** It goes out once more from the table it stands on: until it is in the air that is no landing. */
   leaves?: boolean;
-  /** Something hangs so far below its feet (m): the helping hand leads it that much higher over the table (see run/load.ts). */
-  hangs?: number;
+  /** Something hangs from it on a rope: from where that stands to where its own feet are (m). The helping hand then leads that to the middle of the table, and it itself so much higher and so far beside (see run/load.ts). */
+  hangs?: { x: number; y: number; z: number } | null;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -189,7 +189,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     run.harm = run.inside * dt / HOLDS;
     run.caught += run.inside * dt;
   }
-  run.helped = help(f, { x: goal.x, z: goal.z, top: goal.top + (run.hangs ?? 0), r: goal.r }, mine, dt);
+  const { hangs } = run; run.helped = help(f, { x: goal.x + (hangs?.x ?? 0), z: goal.z + (hangs?.z ?? 0), top: goal.top + (hangs?.y ?? 0), r: goal.r }, mine, dt);
   if (run.helped <= 0 && run.inside <= 0) alight(f, mine, run.world, dt); else f.alights = 0;
   const first = f.events.length, { salt } = run, tried = mine.beat > 0.3;
   overSalt(salt, f, f.y - f.above - f.spec.stand, dt);

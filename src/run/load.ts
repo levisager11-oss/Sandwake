@@ -2,6 +2,7 @@
 // the others; the keeper's word on where it is melts into that, like a friend's flight (net/friend.ts). A rope pulls at one's own aircraft in one's own
 // game, and that game alone decides when it tears. No picture, no sound and no net in here.
 import type { World } from "../core/types";
+import type { Flight } from "../flight/flight";
 import type { Place } from "../flight/landing";
 import { sizeOf, SPECS, type Craft } from "../flight/spec";
 import type { Nearest } from "../flight/solids";
@@ -18,13 +19,13 @@ interface Form {
   drag: number; side: number; lift: number;
   /** How quickly it turns about its rope, how far to either side (radians), and how it swings below its ring (1/s). */
   turns: number; roams: number; swings: number;
-  /** Fallen, it lies on its side: so far is its middle over the sand then (m). */
-  lies: number;
+  /** Fallen, it lies on its side: so far is its middle over the sand then (m). And how far it reaches to the front and to the rear of its middle, more than to the side. */
+  lies: number; long: number;
 }
 export const FORMS: Readonly<Record<LoadKind, Form>> = {
-  bell: { ring: 2.7, foot: 1.35, wide: 1.6, drag: 0.1, side: 0.03, lift: 0, turns: 0.35, roams: 0.5, swings: 2, lies: 1.1 },
-  mast: { ring: 3.4, foot: 0.75, wide: 2.2, drag: 0.15, side: 0.13, lift: 0.04, turns: 0.62, roams: 1.1, swings: 1.8, lies: 0.75 },
-  figure: { ring: 3, foot: 2.1, wide: 1.7, drag: 0.12, side: 0.1, lift: 0.1, turns: 0.5, roams: 0.7, swings: 1.9, lies: 0.9 },
+  bell: { ring: 2.7, foot: 1.35, wide: 1.6, drag: 0.1, side: 0.03, lift: 0, turns: 0.35, roams: 0.5, swings: 2, lies: 1.1, long: 0 },
+  mast: { ring: 3.4, foot: 0.75, wide: 2.2, drag: 0.15, side: 0.13, lift: 0.04, turns: 0.62, roams: 1.1, swings: 1.8, lies: 0.75, long: 5.4 },
+  figure: { ring: 3, foot: 2.1, wide: 1.7, drag: 0.12, side: 0.1, lift: 0.1, turns: 0.5, roams: 0.7, swings: 1.9, lies: 0.9, long: 0.8 },
 };
 
 const G = 11, TURN = 2 * Math.PI;
@@ -130,9 +131,11 @@ export function newLoad(kind: LoadKind, at: { x: number; y: number; z: number; v
   };
 }
 export const ropeOf = (l: Load, id: string): Rope | undefined => l.ropes.find((r) => r.id === id);
-/** How far its foot hangs below the feet of an aircraft (m): the helping hand over a table has to lead that much higher (two metres less, so that it really comes down). 0 if it holds nothing, or what it holds stands. */
-export function hangs(l: Load, id: string, f: { y: number; spec: { stand: number } }): number {
-  return l.fate === "carried" && l.up && ropeOf(l, id)?.holds ? Math.max(0, f.y - f.spec.stand - (l.y - FORMS[l.kind].foot) - 2) : 0;
+/** From the foot of the load to the feet of an aircraft that carries it (m): for the helping hand over a table, see `hangs` in run.ts. Over the middle of the table a little less, so that it really comes down there, and not on the rim. Null if it holds nothing, or what it holds stands. */
+export function hangs(l: Load, id: string, f: { x: number; y: number; z: number; spec: { stand: number } }, table: Place): { x: number; y: number; z: number } | null {
+  if (l.fate !== "carried" || !l.up || l.rests > 0.15 || !ropeOf(l, id)?.holds) return null;
+  const x = f.x - l.x, z = f.z - l.z, k = Math.min(1, LONG / Math.max(1, Math.hypot(x, z))), down = 2.8 * smooth(0.9, 0.6, Math.hypot(l.x - table.x, l.z - table.z) / table.r) - 0.5;
+  return { x: x * k, y: Math.max(0, f.y - f.spec.stand - (l.y - FORMS[l.kind].foot) - down), z: z * k };
 }
 
 /** The ground for the load. (A table on stilts is only ground for somebody who is over it, and `ground` goes by the aircraft.) */
@@ -177,7 +180,7 @@ export function loadStep(l: Load, carriers: readonly Carrier[], own: string, w: 
     rope.vx = c.vx; rope.vy = c.vy; rope.vz = c.vz; rope.seen = true;
     if (rope.holds) { holding++; if (hook > r.y + 7) high++; }
   }
-  const still = r.y - form.foot, home = !!w.table && Math.hypot(r.x - w.table.x, r.z - w.table.z) < w.table.r * 0.95 && Math.abs(still - w.table.top) < 1.5;
+  const still = r.y - form.foot, home = !!w.table && Math.hypot(r.x - w.table.x, r.z - w.table.z) < w.table.r && Math.abs(still - w.table.top) < 1.5;
   // The drums are loose while it stands and waits for the others, and once it stands where it belongs; when two are up each takes hold, little by little.
   const waits = l.rests > 0.25 && (home && l.up || high < 2);
   let ax = 0, ay = 0, az = 0, mx = 0, my = 0, mz = 0, sum = 0;
@@ -304,6 +307,18 @@ function clap(l: Load, ax: number, ay: number, az: number, dt: number): number {
   if (into <= 0) return 0;
   l.cwx -= nx * into * 1.45; l.cwz -= nz * into * 1.45;
   return into < 0.25 ? 0 : clamp((into - 0.15) / 2.6, 0, 1);
+}
+
+/** So near its side the feet of a Heron may stand (m), how fast it is rolled aside, and how hard the air presses whoever comes too near (m/s, m/s²). */
+const BESIDE = 3.4, ROLLS = 3.2, PRESSES = 30;
+/** Nobody stands in it or lands on it: whoever comes too close to a load that rests is rolled aside, or pressed away in the air. Before every step, for one's own aircraft. */
+export function keepOff(f: Flight, l: Load, dt: number): void {
+  if (f.crashed || !l.rests) return;
+  const form = FORMS[l.kind], s = Math.sin(l.turn), c = -Math.cos(l.turn), along = clamp((f.x - l.x) * s + (f.z - l.z) * c, -form.long, form.long);
+  let dx = f.x - l.x - s * along, dz = f.z - l.z - c * along; const far = Math.hypot(dx, dz), up = f.y - f.spec.stand - (l.y + form.ring), room = form.wide + BESIDE * sizeOf(f.spec); if (far >= room || up > 5) return;
+  if (far < 0.05) { dx = Math.cos(f.heading); dz = Math.sin(f.heading); } else { dx /= far; dz /= far; }
+  if (f.onSand) { const by = Math.min(ROLLS * dt, room - far); f.x += dx * by; f.z += dz * by; return; }
+  const push = PRESSES * (1 - far / room) * clamp((5 - up) / 5, 0, 1) * dt; f.vx += dx * push; f.vz += dz * push; f.vy += push * 0.35;
 }
 
 const near = (v: number, fine: number): number => Math.round(v * fine) / fine;

@@ -24,7 +24,7 @@ function groan({ ctx, out }: Way, vol: number, high: number, len: number, side: 
   const t = ctx.currentTime + 0.01, saw = ctx.createOscillator(), rough = ctx.createOscillator(), much = ctx.createGain(), g = ctx.createGain(), pan = ctx.createStereoPanner(), sum = ctx.createGain(); pan.pan.value = side;
   saw.type = "sawtooth"; saw.frequency.setValueAtTime(high * 0.86, t); saw.frequency.exponentialRampToValueAtTime(high * 1.12, t + len * 0.45); saw.frequency.exponentialRampToValueAtTime(high * 0.78, t + len);
   rough.type = "square"; rough.frequency.setValueAtTime(17 + high * 0.09, t); rough.frequency.linearRampToValueAtTime(31, t + len); much.gain.value = 0.42; sum.gain.value = 0.58; rough.connect(much).connect(sum.gain);
-  for (const [f, q, v] of [[high * 4.3, 5, 1], [high * 9.7, 7, 0.55], [high * 1.4, 1.2, 0.7]] as const) { const b = ctx.createBiquadFilter(), w = ctx.createGain(); b.type = "bandpass"; b.frequency.value = f; b.Q.value = q; w.gain.value = v; saw.connect(b).connect(w).connect(sum); }
+  for (const [f, q, v] of [[high * 4.3, 3.2, 1.6], [high * 9.7, 4.5, 1.7], [high * 17, 6, 0.9], [high * 1.4, 1.2, 0.35]] as const) { const b = ctx.createBiquadFilter(), w = ctx.createGain(); b.type = "bandpass"; b.frequency.value = f; b.Q.value = q; w.gain.value = v; saw.connect(b).connect(w).connect(sum); }
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + len * 0.35); g.gain.exponentialRampToValueAtTime(0.0001, t + len); sum.connect(g).connect(pan).connect(out);
   saw.start(t); rough.start(t); saw.stop(t + len + 0.02); rough.stop(t + len + 0.02);
 }
@@ -52,14 +52,14 @@ export function createHaulSound(): HaulSound {
       // The clapper lies against the bronze for a moment: what still hums is taken back before it sounds anew.
       last?.gain.setTargetAtTime(0.28, now + late + 0.01, 0.035); struck = now + late;
       const near = 1 / (1 + (far / 70) ** 1.4), loud = 1 / (1 + (far / 260) ** 1.3); if (loud < 0.03) return;
-      last = toll(w, (0.035 + 0.20 * hard) * loud, side, near, 0.25 + 0.75 * hard, late, 131);
+      last = toll(w, (0.035 + 0.20 * hard) * loud, side, near, 0.25 + 0.75 * hard, late, 152);
       if (near > 0.15) burst(w, 0.5 * hard * near, 1500, 2600, 700, 0.045, 1.2, late + 0.015, side * 0.5);
     },
     ropes(w, own, other, dt) {
       const much = Math.max(own, 0.45 * other); wait -= dt * (0.25 + 2.6 * much); if (much < 0.06) { wait = Math.max(wait, 0.15); return; }
       if (wait > 0) return;
       wait = 0.34 + 0.5 * Math.random(); const mine = own >= 0.45 * other;
-      groan(w, 0.055 + 0.20 * much * much, (mine ? 74 : 58) * (0.85 + 0.35 * Math.random() + 0.25 * much), (0.55 - 0.25 * much) * (0.75 + 0.6 * Math.random()), mine ? (Math.random() - 0.5) * 0.3 : Math.random() < 0.5 ? -0.6 : 0.6);
+      groan(w, 0.16 + 0.62 * much * much, (mine ? 74 : 58) * (0.85 + 0.35 * Math.random() + 0.25 * much), (0.55 - 0.25 * much) * (0.75 + 0.6 * Math.random()), mine ? (Math.random() - 0.5) * 0.3 : Math.random() < 0.5 ? -0.6 : 0.6);
       if (much > 0.75) burst(w, 0.16 * much, 2200, 3400, 1500, 0.03, 2, 0.05 + 0.2 * Math.random(), 0);
     },
     tears(w, far, side) {

@@ -84,7 +84,7 @@ export function createLoadModel(kind: LoadKind, material: ShaderMaterial, shared
         place.clearUpdateRanges(); place.addUpdateRange(parts.moves * 3, still.length); place.needsUpdate = true;
       }
       if (!(Math.hypot(l.x - litX, l.z - litZ) < 6) || lay.distanceToSquared(light) > 1e-5) { litX = l.x; litZ = l.z; lay.copy(light); lit[0] = duneShade(l.x, l.z, light); lit[1] = 0.35 + Math.min(3, Math.abs(lit[0] - duneShade(l.x + 4, l.z, light)) * 0.5); }
-      let turned = false; if (++beat % 3 === 0) for (let k = 0, j = 0; k < 11; k++) { if (k % 4 === 3) continue; if (Math.abs(e[k] - last[j]) > 0.012) turned = true; j++; }
+      let turned = false; if (++beat % 3 === 0) for (let k = 0, j = 0; k < 11; k++) { if (k % 4 === 3) continue; if (Math.abs(e[k] - last[j]) > (l.rests ? 0.01 : 0.03)) turned = true; j++; }
       if (turned || beat < 3) for (let k = 0, j = 0; k < 11; k++) if (k % 4 !== 3) last[j++] = e[k];
       if (far < 900) shade.show(e, l.x, l.y, l.z, REACH[kind], light, origin, ground, lit, turned || beat < 3); else shade.mesh.visible = false;
       if (dress) { ropes.show(l, hooks, ring, dress, from, origin, wind, ground, t, dt); if (ropes.mesh && !ropes.mesh.parent) group.add(ropes.mesh); }
