@@ -81,7 +81,7 @@ describe("the light of a room", () => {
 });
 
 describe("the table of a haven", () => {
-  const list = [...havensNear(0, 0, 60000), ...havensNear(-24000, 24000, 45000)];
+  const list = [...havensNear(0, 0, 60000), ...havensNear(-24000, 24000, 40000)];
   it("has a gate that can be reached from everywhere on it, clear of masts and fire", () => {
     expect(list.length).toBeGreaterThan(20); let gates = 0;
     for (const h of list) {

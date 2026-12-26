@@ -61,7 +61,7 @@ export async function showTile(part: Shown, piece: number): Promise<TileShown> {
   return {
     show(m, lifted) {
       mesh.visible = !!m; under.visible = !!m && lifted < 0.5; if (!m) return; mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; (mesh.material.uniforms.uPose.value as Matrix4).copy(m); under.material.uniforms.uMuch.value = Math.max(0, 1 - lifted * 4); e.setFromMatrixPosition(m);
-      part.probe(e.x, e.y + 0.1, e.z, probe, true); day.setRGB(probe[0], probe[1], probe[2]); dayWay.set(probe[3], probe[4], probe[5]); glow.setRGB(probe[6], probe[7], probe[8]); glowWay.set(probe[9], probe[10], probe[11]);
+      part.probe(e.x, e.y + 0.1, e.z, probe, true); /* (Whoever holds something up to look at it turns it to the light.) */ for (const k of [0, 1, 2, 6, 7, 8]) probe[k] *= 1 + 1.1 * lifted; day.setRGB(probe[0], probe[1], probe[2]); dayWay.set(probe[3], probe[4], probe[5]); glow.setRGB(probe[6], probe[7], probe[8]); glowWay.set(probe[9], probe[10], probe[11]);
     },
     dispose() { map.dispose(); g.dispose(); mesh.material.dispose(); under.geometry.dispose(); under.material.dispose(); },
   };

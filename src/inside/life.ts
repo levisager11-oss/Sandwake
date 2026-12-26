@@ -56,7 +56,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
   add({ part: HE, x: 0.98, z: 16.60, yaw: Math.PI / 2, does: "kneads", at: [1.60, 0.86, 16.55] }, { there: !night }); add({ part: HE, x: -1.75, z: 18.25, yaw: Math.PI - 0.95, does: "tends", seat: 0.42, at: [-0.95, 0.45, HEARTH.z1 - 0.85] });
   const mender = add({ part: LO, x: -2.35, z: 15.15, yaw: Math.PI / 2 - 0.25, does: "sews", seat: 0.34 });
   add({ part: LO, x: 2.35, z: 15.32, yaw: 0, does: "stands", at: [2.35, 0.8, 14.6] }, { there: !night });
-  const [tx, tz] = REST.table, player = add({ part: RE, x: tx, z: tz - 0.95, yaw: Math.PI, does: "squats", y: 0.15 }); add({ part: RE, x: tx - 1.22, z: tz + 0.28, yaw: Math.PI / 2, does: "squats", y: 0.14 }, { there: dice() < 0.7 }); add({ part: RE, x: REST.w + 0.66, z: 17.18, yaw: 0, does: "sleeps", y: 0.60 });
+  const [tx, tz] = REST.table, player = add({ part: RE, x: tx, z: tz - 0.70, yaw: Math.PI, does: "squats", y: 0.15 }); add({ part: RE, x: tx - 1.22, z: tz + 0.28, yaw: Math.PI / 2, does: "squats", y: 0.14 }, { there: dice() < 0.7 }); add({ part: RE, x: REST.w + 0.66, z: 17.18, yaw: 0, does: "sleeps", y: 0.60 });
   // In the hall: somebody carries water from the basin to the hearth and comes back for more; two stand and talk; one sits under the arcade; one leans on the gallery's rail.
   const door = house.parts[HE].turn, basin: Place & { stays: number } = { part: 0, x: 0.95, z: -5.05, yaw: 0, does: "stands", stays: 5 };
   add({ part: 0, x: 0.95, z: -5.05, yaw: 0, does: "carries" }, { round: [basin, { ...polar(door, 11.0), does: "carries", stays: 0.2 }, { part: HE, x: -1.95, z: 15.9, yaw: -Math.PI / 2, does: "carries", stays: 6 }, { ...polar(door, 11.0), does: "carries", stays: 0.2 }] });
