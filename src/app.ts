@@ -376,7 +376,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (stands) { g.y = stands.table.top + g.spec.stand; g.vx = g.vy = g.vz = g.speed = 0; g.onSand = true; g.rest = 1; g.pitch = 0; g.above = 0; }
       return g;
     };
-    ui.start(); ui.over(false); input.center(); legUi.hide(); havenUi.hide(); fell = -1; ui.veil(0); alone();
+    ui.start(); ui.over(false); input.center(); legUi.hide(); havenUi.hide(); if (fell < 1.05) { fell = -1; ui.veil(0); } alone(); // (after a crash it grows light by itself)
     if (far && !await travel(() => { change(settings.craft); if (afoot) climbIn(); stood = null; away = 0; emptyHands(); return make(); }, hour)) return;
     if (kind !== settings.craft) { change(settings.craft); lonely = false; }
     f = make(); last = { ...f }; Object.assign(seen, f); chase.reset(f); haul.arms = null; if (afoot) climbIn(); stood = null; away = 0;
