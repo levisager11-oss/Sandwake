@@ -10,6 +10,7 @@ import { createCockpit } from "./cockpit";
 import { createHangar, type CraftModel } from "./craft";
 import { createTeaching, nameOf, textOf } from "./lesson";
 import { createCompany, newCode } from "./company";
+import { createGauge } from "./gauge";
 import type { Place as Berthing } from "./convoy";
 import { pageLine } from "./net/line";
 import { createFormation, put, VIEW } from "./formation";
@@ -468,6 +469,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     own: () => ({ kind, sail: worn(kind), f, hands }), hour: () => stage.time, take: (at, hour, far, there) => void take(at, hour, far, there),
     watch(on) { if (on) { fell = -1; ui.veil(0); } body.group.visible = !on; chase.reset(f); },
     project(x, y, z) { spot3.set(x - stage.origin.x, y, z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse); const front = spot3.z < 0; spot3.applyMatrix4(stage.camera.projectionMatrix); return { x: spot3.x * 0.5 + 0.5, y: 0.5 - spot3.y * 0.5, front }; },
+    sound(which, at) { if (at) sound.signal(which, Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z), sideOf(at.x, at.z)); else sound.signal(which, 0, 0); },
     told() {}, over(points) { settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
@@ -647,7 +649,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   // --- Raiders ---------------------------------------------------------------------------------
   const letGo = (): void => { if (flying && taken && !course.run.end) course.release(); };
-  raidUi.onRelease = letGo; input.onRelease = letGo;
+  raidUi.onRelease = letGo; input.onRelease = letGo; input.onSign = (which) => company.sign(which);
   /** Where something is heard: -1 on the left, 1 on the right. */
   const sideOf = (x: number, z: number): number => { const dx = x - f.x, dz = z - f.z; return (dx * Math.cos(f.heading) + dz * Math.sin(f.heading)) / Math.max(12, Math.hypot(dx, dz)); };
   let armed: CraftModel | null = null, hung = -1; // whose darts are shown under its wings, and how many
@@ -1036,7 +1038,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     } finally { measuring = false; put(was); if (wasRunning) go(); }
   };
 
-  const recorder = createRecorder();
+  const recorder = createRecorder(), gauge = TESTING ? createGauge() : null;
 
   // --- The clock -------------------------------------------------------------------------------
   let before = 0, running = 0, begun = false;
@@ -1046,6 +1048,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     before = now;
     const began = performance.now();
     frame(Math.min(real, 1));
+    if (gauge && flying && mode === "together" && company.crew) gauge.frame(company.crew, company.inSight, real * 1000, performance.now() - began);
     if (TESTING && real > 0 && flying && !ui.sheetOpen) { const n = stage.numbers; recorder.add(real * 1000, performance.now() - began, (n.aiming ? BUSY.light : 0) | (n.strips > 0 ? BUSY.ground : 0) | (rocks.numbers.build + bridges.numbers.build > 1 ? BUSY.rocks : 0) | (havens.numbers.build > 1 ? BUSY.havens : 0)); }
   };
   const go = (): void => { if (!begun) { hangar.fill(); settled = performance.now() + 6000; } begun = true; if (!running && !lost) { before = 0; running = requestAnimationFrame(tick); } };

@@ -1,5 +1,6 @@
 // What one sees of the others: their names and where they are, who has arrived in a haven and what they are for, and the plate at the end. As little as possible.
 import { C } from "./crew-texts";
+import { icon } from "./signals";
 import { T } from "./texts";
 
 /** Whose colour is whose: by the seat. One light, one dark, one warm, one cold. */
@@ -13,6 +14,8 @@ export interface Mate { id: string; name: string; seat: number; /** Where on the
 export interface Row { name: string; seat: number; state: string; done: boolean }
 export interface CrewUi {
   mates(list: readonly Mate[], dt: number): void;
+  /** Somebody gives a signal: it glows where they are, or at the edge where one would have to look. */
+  sign(id: string, which: number): void;
   /** Who is where, while one waits in a haven or looks on; `foot`: a line below. Null: nothing. */
   rows(list: readonly Row[] | null, foot?: string): void;
   /** The end of a journey. `again`: null if somebody else decides about it. */
@@ -26,7 +29,7 @@ const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.k
 export function createCrewUi(root: HTMLElement): CrewUi {
   const box = el("div", "mates"), list = el("div", "crew"), plate = el("div", "plate group"); list.hidden = plate.hidden = true;
   root.append(box, list, plate);
-  interface Tag { e: HTMLElement; name: HTMLElement; way: HTMLElement; shown: number; place: string; text: string }
+  interface Tag { sign: HTMLElement; signed: number; e: HTMLElement; name: HTMLElement; way: HTMLElement; shown: number; place: string; text: string }
   const tags = new Map<string, Tag>(); let W = 0, H = 0, sized = 0, said = "";
   return {
     mates(all, dt) {
@@ -34,10 +37,11 @@ export function createCrewUi(root: HTMLElement): CrewUi {
       for (const [id, t] of tags) if (!all.some((m) => m.id === id)) { t.e.remove(); tags.delete(id); }
       for (const m of all) {
         let t = tags.get(m.id);
-        if (!t) { const e = el("div", "mate"), name = el("b", ""), way = el("i", ""); e.append(way, name); e.style.setProperty("--c", COLOURS[m.seat] ?? "#fff"); box.append(e); tags.set(m.id, t = { e, name, way, shown: 0, place: "", text: "" }); }
+        if (!t) { const e = el("div", "mate"), name = el("b", ""), way = el("i", ""), sign = el("em", ""); e.append(way, sign, name); e.style.setProperty("--c", COLOURS[m.seat] ?? "#fff"); box.append(e); tags.set(m.id, t = { e, name, way, sign, signed: 0, shown: 0, place: "", text: "" }); }
         const inside = m.front && m.x > 0.03 && m.x < 0.97 && m.y > 0.04 && m.y < 0.95;
         // Its name when one looks at it, or when it is so far off that one would not know it; it fades by itself. Beside the picture there is only a thin mark.
-        const wanted = !inside || m.far > 400 || Math.hypot(m.x - 0.5, (m.y - 0.45) * 0.6) < 0.16 ? 1 : 0;
+        if (t.signed > 0 && (t.signed -= dt) <= 0) t.e.classList.remove("signs");
+        const wanted = t.signed > 0 || !inside || m.far > 400 || Math.hypot(m.x - 0.5, (m.y - 0.45) * 0.6) < 0.16 ? 1 : 0;
         t.shown += (wanted - t.shown) * (1 - Math.exp(-(wanted ? 6 : 1.1) * dt));
         const px = inside ? m.x * W : (m.front ? m.x > 0.5 : m.x < 0.5) ? W - 13 : 13, py = inside ? m.y * H + clamp(700 / m.far, 9, 46) : clamp(m.front ? m.y : 0.5, 0.2, 0.75) * H;
         const place = `translate3d(${Math.round(px * 2) / 2}px, ${Math.round(py * 2) / 2}px, 0)`, text = inside ? [called(m.name, m.seat), far(m.far)].filter(Boolean).join(" · ") : far(m.far);
@@ -47,6 +51,7 @@ export function createCrewUi(root: HTMLElement): CrewUi {
         t.e.style.opacity = t.shown.toFixed(2);
       }
     },
+    sign(id, which) { const t = tags.get(id); if (!t) return; t.sign.innerHTML = icon(which); t.signed = 3.6; t.e.classList.remove("signs"); void t.e.offsetWidth; t.e.classList.add("signs"); },
     rows(all, foot = "") {
       const key = all ? JSON.stringify(all) + foot : ""; if (key === said) return;
       said = key; list.hidden = !all;

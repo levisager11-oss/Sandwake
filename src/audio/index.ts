@@ -54,6 +54,8 @@ export interface Sound {
   happen(e: Happening): void;
   /** `far`: metres to it, `side`: -1 left to 1 right. */
   raid(e: RaidEvent, far: number, side: number): void;
+  /** A friend gives a signal (0 follow me, 1 danger, 2 I need help, 3 thanks), `far` away (m), or one does it oneself (0 m). */
+  signal(which: number, far: number, side: number): void;
   /** Something is picked up (what), or set down (null). */
   take(what: FindKind | null): void;
   /** A rope tears. */
@@ -200,6 +202,20 @@ export function createSound(): Sound {
     }
   };
 
+  /** The little brass horns of the couriers: a few notes, from far away only their fundamental. `notes`: when, how long, how high (1 is an A). */
+  const CALLS = [
+    [[0, 0.26, 1], [0.24, 0.62, 1.5]], [[0, 0.13, 1.5], [0.19, 0.13, 1.5], [0.38, 0.24, 1.5]], [[0, 0.85, 1.335], [0.95, 1.1, 1]], [[0, 0.17, 1.5], [0.17, 0.17, 1.335], [0.34, 0.5, 1]],
+  ] as const;
+  const call = (r: Rig, vol: number, side: number, near: number, late: number, notes: readonly (readonly [number, number, number])[]): void => {
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(); pan.pan.value = side * 0.75; tone.type = "lowpass"; tone.frequency.value = 520 + 1900 * near; tone.Q.value = 0.9; tone.connect(pan).connect(r.out);
+    // (Once more, softly, from the dunes.)
+    for (const [echo, much] of [[0, 1], [0.46, 0.2]] as const) for (const [at, long, high] of notes) for (const [m, v] of [[1, 1], [1.004, 0.55], [2, 0.42], [3, 0.2]] as const) {
+      const t = r.ctx.currentTime + 0.02 + late + echo + at, o = r.ctx.createOscillator(), g = r.ctx.createGain(), base = 220 * high * m;
+      o.type = "sawtooth"; o.frequency.setValueAtTime(base * 0.965, t); o.frequency.exponentialRampToValueAtTime(base, t + 0.06);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v * much, t + 0.045); g.gain.setValueAtTime(vol * v * much * 0.8, t + Math.max(0.06, long * 0.7)); g.gain.exponentialRampToValueAtTime(0.0001, t + long + 0.12);
+      o.connect(g).connect(tone); o.start(t); o.stop(t + long + 0.16);
+    }
+  };
   /** A bell of bronze as high as a man: the tones of one do not belong together, each dies in its own time, and the lowest hums on for long. */
   const toll = (r: Rig, vol: number, side: number, near: number): void => {
     const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(), t = r.ctx.currentTime + 0.02; pan.pan.value = clamp(side, -1, 1) * 0.6 * (1 - near); tone.type = "lowpass"; tone.frequency.value = 900 + 5200 * near; tone.connect(pan).connect(r.out);
@@ -223,6 +239,11 @@ export function createSound(): Sound {
   let clicked = -1e9; // when the shutter was last heard (ms)
   const s: Sound = {
     on: true, music: true, size: 1, floor: "sand",
+    signal(which, far, side) {
+      const r = rig, notes = CALLS[which];
+      if (!r || !s.on || !notes || r.ctx.state !== "running") return;
+      const near = 1 / (1 + (far / 420) ** 1.2), late = Math.min(2.5, far / 340); call(r, 0.045 + 0.085 * near, clamp(side, -1, 1), near, late, notes);
+    },
     raid(e, far, side) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;

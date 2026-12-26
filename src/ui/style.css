@@ -303,7 +303,7 @@
 .meet { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(64px + env(safe-area-inset-top)); width: 206px; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; text-align: left; cursor: default; font-size: 15px; text-shadow: 0 0 9px var(--halo); }
 .meet[hidden] { display: none; } .meet .code { font: 400 25px/1 B612, monospace; letter-spacing: 3px; } .meet > p:first-child, .meet .folk, .meet .note { grid-column: 1 / -1; }
 .meet > p:first-child { font-size: 13px; opacity: .8; margin-bottom: -4px !important; }
-.meet form { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0; } .meet input { flex: 1; min-width: 0; font: 400 15px B612, monospace; color: inherit; text-transform: uppercase; background: var(--press); border: 1px solid var(--line); border-radius: 3px; padding: 0 9px; min-height: 36px; -webkit-user-select: text; user-select: text; pointer-events: auto; }
+.meet form { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0; } .meet input { flex: 1 1 0; width: 0; min-width: 0; font: 400 15px B612, monospace; color: inherit; text-transform: uppercase; background: var(--press); border: 1px solid var(--line); border-radius: 3px; padding: 0 9px; min-height: 36px; -webkit-user-select: text; user-select: text; pointer-events: auto; }
 .meet input::placeholder { text-transform: none; font: 400 14px Federo, serif; color: inherit; opacity: .6; }
 .meet .folk { display: flex; flex-wrap: wrap; gap: 2px 12px; } .meet .folk i, .crew i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 0 1px rgba(20, 14, 10, .45); }
 #ui .go.waits { opacity: .62; font-size: clamp(15px, 3.2vh, 20px); }
@@ -320,3 +320,16 @@
 @media (max-aspect-ratio: 5/4) { .crew { bottom: auto; top: calc(74px + env(safe-area-inset-top)); } }
 .plate.group { pointer-events: auto; } #ui .plate .tale { display: block; font-size: 15px; } #ui .plate .foot { gap: 8px; margin-top: 12px; } #ui .plate .tag { border-color: var(--ink); } #ui .plate .strong { background: var(--ink); color: var(--bone); }
 #ui .meet .tag { font-size: 14px; white-space: nowrap; }
+#ui .meet .copy { display: flex; align-items: center; gap: 5px; min-height: 36px; min-width: 40px; justify-content: flex-end; font-size: 13px; } .meet .copy svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+/* Four signals: a small button at the right edge, and what it opens. */
+.signals { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: 34%; width: 44px; height: 44px; } .signals[hidden] { display: none; }
+#ui .signals button { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--press); touch-action: none; }
+.signals svg, .mate svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#ui .signals .knob0 { opacity: .62; } #ui .signals.open .knob0 { opacity: 1; }
+#ui .signals .one { width: 50px; height: 50px; margin: -3px; opacity: 0; pointer-events: none; transform: scale(.4); transition: transform .16s ease-out, opacity .12s; background: rgba(28, 18, 11, .5); color: var(--bone); border-color: rgba(244, 233, 214, .5); }
+#ui .signals.open .one { opacity: 1; pointer-events: auto; transform: translate(var(--x), var(--y)); } #ui .signals .one.marked { background: var(--bone); color: var(--ink); }
+/* A friend's signal glows where they are. */
+.mate em { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -64px 0 0 -17px; display: none; place-items: center; border-radius: 50%; color: #fff; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 14, 10, .4); } .mate em svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px rgba(20, 14, 10, .7)); }
+.mate em::before { content: ""; position: absolute; inset: -46px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0, transparent 66%); opacity: .55; z-index: -1; animation: signs 1.2s ease-in-out 3; }
+.mate.signs em { display: grid; } .mate.aside em { margin: -17px 0 0 -44px; } .mate.aside.left em { margin-left: 10px; } .mate.aside.signs b { display: none; }
+@keyframes signs { 0%, 100% { transform: scale(.5); opacity: 0; } 35% { transform: scale(1); opacity: .6; } }
