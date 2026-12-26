@@ -318,3 +318,19 @@ changed with a word.
 - **The meadow at a waterfall** is worked out from numbers, not read from a picture: a pattern that small comes back every two metres and makes a field in rows.
 - **Clouds are made of the same block of billows as the storm** (`sharedVolume` in `src/render/storm/volume.ts`): read off a flat picture their curls were pressed into lines wherever one looks along them. The map still says where they stand, so their
   shadows fit. The dome of the sky is finer sideways for it (2560 instead of 1536 points on a phone), and as before worked out one narrow strip every eighth picture.
+
+## Flying together (26 December 2026)
+
+- **What happens to you is decided in your own game.** Everybody says ten times a second all that is so with them, never what has changed; one game of the group, the keeper, says what holds for all. So a lost word costs nothing, and whoever
+  takes over as keeper goes on from what was said last. Words carry a version (`TALK` in `src/net/word.ts`): it goes up with every change to them or to a rule that all games work out alike, and two versions do not fly together.
+- **A friend's aircraft is flown on with the real flight model** between two words, and what was guessed wrong melts away. At 100 ms that leaves it within some 5 to 25 cm.
+- **The storm goes at 18 % of its pace while a flare burns**, not at a quarter as first planned, and for twelve seconds after somebody has climbed in. Measured with practice pilots who turn back, land, take a friend up and run, in all five lands on
+  legs 1, 5 and 10: at a quarter and without those seconds four rescues in ten succeeded, most of the others were caught while taking off. Now it is seven in ten: more than eight with 700 m or more between the storm and the wreck, four with 450.
+- **Where a friend waits one is helped down as at a haven.** The place where somebody comes to beside their wreck is always one where an aircraft can land (`src/run/comes.ts`), and the same helping hand leads to it. Without it practice pilots
+  landed too far off half the time, and nobody should fail a rescue at the last ten metres on a phone.
+- **One climbs in from nine metres.** The aircraft itself is more than eight metres long.
+- **If a pilot falls silent for two seconds, whoever sits behind has the stick**, and keeps it when the pilot is back: that one sits behind then. Handing it back in the air would be a moment in which nobody flies. The rescue still counts for the
+  pilot who landed for it.
+- **From the second seat one sees the storm.** It looks backwards, one can turn one's head by 110 degrees to each side, mends what one can see at half speed, and the signal *danger* marks the place one looks at for the others.
+- **Sitting the storm out works only together**: it passes once the last one who is still out is tied down. Under a friend's wing one is as safe as under one's own.
+- **Invited through Toki** one is in the friend's group as soon as the game has loaded, by the name one has at Toki. The game says nothing about groups to Toki until there is a server for them (`MEETS` in `src/app.ts`).

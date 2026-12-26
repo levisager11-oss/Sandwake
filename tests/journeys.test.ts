@@ -18,6 +18,7 @@ import { height } from "../src/world/dunes";
 import { nearestStone } from "../src/world/places";
 import type { Near } from "../src/world/rocks";
 import { lead } from "../src/world/storm";
+import { SLOW } from "../src/run/together";
 import { createLossy } from "./lossy";
 
 /** Flies to the table and down to it on a slope. */
@@ -129,9 +130,9 @@ describe("whole journeys together", () => {
 
   it("a rescue: down, a flare that holds the storm back, a second seat, the haven, points, an aircraft again", () => {
     const g = games(2, { delay: 100, jitter: 40, loss: 0.05 }), [a, b] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(12); AFOOT(g, 1);
-    const from = { x: b.f.x, z: b.f.z }, points = b.course.earned; g.run(1); expect(a.crew.shared.pace).toBe(1); expect(b.convoy.flare).toBe(90); b.convoy.light(); g.run(1); for (const q of g.all) expect(q.crew.shared.pace).toBe(0.25); expect(b.convoy.flare).toBeLessThan(89.9);
-    expect(b.convoy.seat(b.f)).toBe(null); g.instead.set(0, () => ({ x: 0, y: 0, beat: 0, fold: 0 })); beside(a, b); g.run(1.5, () => b.convoy.seat(b.f) !== null); expect(b.convoy.seat(b.f)).toBe("p0"); b.convoy.ride("p0"); g.run(1); expect(a.convoy.passenger).toBe("p1"); expect(b.convoy.doing).toBe("rides"); expect(a.crew.shared.pace).toBe(0.25); g.instead.delete(0);
-    g.run(6); expect(a.convoy.doing).toBe("flies"); expect(a.crew.shared.pace).toBe(1); expect(Math.hypot(b.f.x - a.f.x, b.f.z - a.f.z)).toBeLessThan(6); expect(Math.hypot(b.f.x - from.x, b.f.z - from.z)).toBeGreaterThan(20);
+    const from = { x: b.f.x, z: b.f.z }, points = b.course.earned; g.run(1); expect(a.crew.shared.pace).toBe(1); expect(b.convoy.flare).toBe(90); b.convoy.light(); g.run(1); for (const q of g.all) expect(q.crew.shared.pace).toBe(SLOW); expect(b.convoy.flare).toBeLessThan(89.9);
+    expect(b.convoy.seat(b.f)).toBe(null); g.instead.set(0, () => ({ x: 0, y: 0, beat: 0, fold: 0 })); beside(a, b); g.run(1.5, () => b.convoy.seat(b.f) !== null); expect(b.convoy.seat(b.f)).toBe("p0"); b.convoy.ride("p0"); g.run(1); expect(a.convoy.passenger).toBe("p1"); expect(b.convoy.doing).toBe("rides"); expect(a.crew.shared.pace).toBe(SLOW); g.instead.delete(0);
+    g.run(6); expect(a.convoy.doing).toBe("flies"); expect(a.crew.shared.pace).toBe(SLOW); g.run(7); expect(a.crew.shared.pace).toBe(1); expect(Math.hypot(b.f.x - a.f.x, b.f.z - a.f.z)).toBeLessThan(6); expect(Math.hypot(b.f.x - from.x, b.f.z - from.z)).toBeGreaterThan(20);
     g.run(420, () => a.crew.shared.stage !== "flies"); expect(a.crew.shared.stage).toBe("haven"); g.run(0.6); same(g); expect(a.crew.shared.log).toEqual([{ what: "rescue", who: "p1", by: "p0", leg: 1 }]); expect(a.crew.shared.tally.p0).toBeGreaterThan((a.course.earned + points + 600) / 2 - 5);
     // The one who was fetched has not earned anything of their own, and stands there whole.
     expect(b.settings.deeds.farthest).toBe(0); expect(a.settings.deeds.farthest).toBe(1); expect(b.course.run.end).toBe("landed"); g.run(40, () => b.course.run.leg === 2); g.run(3); expect(b.course.run.hull).toBe(1); expect(b.course.run.leg).toBe(2); expect(["lands", "flies"]).toContain(b.convoy.doing);

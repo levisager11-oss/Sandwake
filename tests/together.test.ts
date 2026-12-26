@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, again, burning, fresh, meet, setOff, stormOf, type Facts, type Shared, type Spot } from "../src/run/together";
+import { advance, again, burning, fresh, meet, setOff, stormOf, type Facts, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
 import { lead, PACE } from "../src/world/storm";
 
 const TO: Spot = [0, -9500], NEXT: Spot[] = [[-4000, -17000], [1000, -19000], [6000, -18000]], ways = (): Spot[] => NEXT;
@@ -35,11 +35,11 @@ describe("a journey together", () => {
     const g = game(["a", "b", "c"]); g.run(1); expect(g.s.pace).toBe(1);
     g.say("a", { doing: "lands" }); g.run(1); expect(g.s.pace).toBe(1);
     g.say("a", { doing: "down" }); g.run(1); expect(g.s.pace).toBe(1);
-    g.say("a", { flare: g.t }); g.run(1); expect(g.s.pace).toBe(0.25); const at = ahead(g.s, g.t); g.run(10); expect(at - ahead(g.s, g.t)).toBeCloseTo(10 * PACE / 4, 0);
+    g.say("a", { flare: g.t }); g.run(1); expect(g.s.pace).toBe(SLOW); const at = ahead(g.s, g.t); g.run(10); expect(at - ahead(g.s, g.t)).toBeCloseTo(10 * PACE * SLOW, 0);
     expect(burning(g.facts.get("a")!, g.t)).toBe(true); g.run(80); expect(burning(g.facts.get("a")!, g.t)).toBe(false); expect(g.s.pace).toBe(1);
     // Picked up: whoever rides sits where the pilot is.
-    g.say("a", { doing: "rides", of: "b", flare: 0 }); g.say("b", { doing: "lands" }); g.run(1); expect(g.s.pace).toBe(1); g.say("c", { doing: "lands" }); g.run(1); expect(g.s.pace).toBe(0.25);
-    g.say("c", { doing: "arrived" }); g.run(1); expect(g.s.pace).toBe(0.25); g.say("b", { doing: "flies" }); g.run(1); expect(g.s.pace).toBe(1);
+    g.say("a", { doing: "rides", of: "b", flare: 0 }); g.say("b", { doing: "lands" }); g.run(1); expect(g.s.pace).toBe(1); g.say("c", { doing: "lands" }); g.run(1); expect(g.s.pace).toBe(SLOW);
+    g.say("c", { doing: "arrived" }); g.run(1); expect(g.s.pace).toBe(SLOW); g.say("b", { doing: "flies" }); g.run(1); expect(g.s.pace).toBe(1);
   });
 
   it("a rescue pays when both are there, once for each friend, for all alike", () => {
@@ -101,6 +101,10 @@ describe("a journey together", () => {
     g.say("a", { doing: "flies", tied: false, ahead: 700 }); g.say("b", { doing: "flies", tied: false, ahead: 1200 }); g.run(60); expect(g.s.calm).toBe(0); expect(g.s.leg!.haste).toBeCloseTo(quick * 1.06, 6);
     // (Seen from "a": 700 m before the old front, 2,700 before the new one as it rose, and it has come some way since.)
     expect(ahead(g.s, g.t) - at).toBeGreaterThan(2000 - 7 * PACE * 1.2); expect(ahead(g.s, g.t) - at).toBeLessThan(2001);
+  });
+
+  it("whoever has climbed in holds the storm back for as long as it takes to get off the ground, and no longer", () => {
+    const g = game(["a", "b"]); g.say("a", { doing: "down", flare: g.t }); g.run(5); expect(g.s.pace).toBe(SLOW); g.say("a", { doing: "rides", of: "b", flare: g.t }); g.say("b", { doing: "flies" }); g.run(LIFTS - 2); expect(g.s.pace).toBe(SLOW); g.run(4); expect(g.s.pace).toBe(1);
   });
 
   it("nothing is changed in what it was given", () => { const g = game(["a", "b"]), was = g.s, text = JSON.stringify(was); g.say("a", { doing: "lost" }); advance(was, g.facts, g.t + 1, ways); expect(JSON.stringify(was)).toBe(text); expect(JSON.stringify(was).length).toBeLessThan(760); });

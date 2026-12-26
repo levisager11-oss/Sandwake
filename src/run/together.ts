@@ -77,13 +77,17 @@ export interface Shared {
 
 /** Never closer behind (m); how long a flare burns and somebody has to choose (s); how long the storm stands over a haven until whoever is still out is lost (s). */
 export const LEADS = 750, BURNS = 90, CHOOSES = 30, STANDS = 30;
-const SLOW = 0.25, COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
+/** For how long after somebody has climbed in the storm is still held back, so that both get off the ground (s). */
+export const LIFTS = 12;
+/** (With practice pilots seven rescues in ten succeed like this: eight with 700 m between the storm and the wreck, four with 450.) */
+export const SLOW = 0.18;
+const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
 export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, tally: {}, log: [] });
 /** The same group, another journey. */
 export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats });
 
-export const burning = (f: Facts, t: number): boolean => f.doing === "down" && f.flare > 0 && t >= f.flare - 1 && t - f.flare < BURNS;
+export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
 
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0): void {
   const n = (s.leg?.n ?? 0) + 1;

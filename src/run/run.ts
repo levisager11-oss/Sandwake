@@ -2,7 +2,7 @@
 // the way, what has been reached, and how it ends. No picture and no sound.
 import type { Controls, World } from "../core/types";
 import { step, type Flight } from "../flight/flight";
-import { alight, help } from "../flight/landing";
+import { alight, help, type Place } from "../flight/landing";
 import { touchRock, type Touch } from "../flight/solids";
 import { windAt } from "../world/air";
 import { height } from "../world/dunes";
@@ -45,6 +45,8 @@ export interface Run {
   ahead: number; inside: number;
   /** How much the helping hand helps, and metres to the nearest rock. */
   helped: number; rock: number; rockSide: number;
+  /** Where a friend waits to be fetched: there one is helped down as at a haven. */
+  waits: Place | null;
   /** Seconds in the air, and seconds caught in the storm. */
   time: number; caught: number;
   end: End | null;
@@ -105,7 +107,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
+    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, waits: null, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
@@ -188,6 +190,8 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     run.caught += run.inside * dt;
   }
   run.helped = help(f, { x: goal.x, z: goal.z, top: goal.top, r: goal.r }, mine, dt);
+  // (And down to a friend who waits to be fetched.)
+  if (run.waits && !run.helped) help(f, run.waits, mine, dt);
   if (run.helped <= 0 && run.inside <= 0) alight(f, mine, run.world, dt); else f.alights = 0;
   const first = f.events.length, { salt } = run, tried = mine.beat > 0.3;
   overSalt(salt, f, f.y - f.above - f.spec.stand, dt);
