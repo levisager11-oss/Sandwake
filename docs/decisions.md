@@ -361,3 +361,11 @@ changed with a word.
 - **The stick stays with whoever was heard flying.** Only somebody whose own pictures stood still gives it up to their passenger; was it the passenger's line that was cut, they sit down again.
 - **The server is up since 2026-12-26** as `sandwake-rooms`, with the owner's yes. Its share of the free day is 50 % (no new groups) and 60 % (all rest), less than the 70 % first planned: a dozen other games of the owner live on the same account. `deploy.sh rest` was tried: within seconds nobody gets in, and `wake` undoes it.
 - **Toki's pictures for 1.2**: only the first four are shown there, so the group before the storm and the rescue come first, then the salt and the canyon; the coast is the fifth. The cover stays.
+
+## The laptop that lost its picture (26 December 2026)
+
+- **What was seen**: on the owner's laptop (Intel Arc, Chrome) 1.2 lost its graphics once with every start (`lost: 1` in the notes; never before with the same laptop), near the end of loading, and then Chrome gave no WebGL 2 at all: after such incidents it blocks a page for two minutes. The game said "needs WebGL 2", which was wrong.
+- **What was found**: 39 shaders were used for the first time in one go (17.7 s in software here, 12.8 s in the version that still ran there), and the small patterns were painted in one stroke each, since 1.1 with 288 waves for every point of the sea's. A graphics card that is held up for some two seconds is reset by Windows, and Chrome ends a graphics process that does not answer. Which of the two it was on that laptop is not known.
+- **What is done now, on computers only**: patterns are painted in eight strips each, every kind of shader is used once for itself, and after each step the game waits until the graphics card has done with it. While it loads, the picture is small whatever level is chosen. If the graphics are lost, all is built anew in the same gentle way, on the way or in flight.
+- **It says what is so**: "needs WebGL 2" only where the browser does not know it; where it is blocked, the game says that and asks again every five seconds; anything else is "something went wrong". It never loads itself again without being tapped.
+- **Notes** of test builds now say in which step it was lost and how long each shader's first use took.

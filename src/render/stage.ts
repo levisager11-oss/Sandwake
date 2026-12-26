@@ -1,11 +1,11 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { clearAt, moveClouds } from "./clouds";
-import { Matrix4, Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
+import { Matrix4, Euler, HalfFloatType, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, WebGLRenderTarget, type Object3D, type Vector4 } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
-import { all, drawOnce, overAll } from "./early";
+import { all, drawOnce, oneByOne, overAll, type Used } from "./early";
 import { buildEach, type Built } from "./builder";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
@@ -87,7 +87,7 @@ export interface StageNumbers {
   /** What it took on each level that was tried then (0: not tried), looking at the storm. */
   tried: [number, number, number, number];
   /** Each shader and how long it took to build (only on computers), two small pictures (ms), and the graphics card's name. */
-  built: Built[]; guess: number[]; card: string; /** How often the graphics card has forgotten everything. */ lost: number;
+  built: Built[]; guess: number[]; card: string; /** How often the graphics card has forgotten everything, and what was being done each time. */ lost: number; fell: string[]; /** What is being done while it loads, and how long each shader took when it was first used (only on computers). */ phase: string; used: Used[];
   /** The scene's light is held in half the memory (see slim.ts). */
   slim: boolean;
   /** How much had to be given up because this device drew nothing: 0 nothing, 1 what saves memory, 2 smooth edges too. */
@@ -139,6 +139,8 @@ export type LandscapeStage = Stage & {
   readonly parts: Record<string, Object3D>;
   /** Gets everything ready behind the loading screen: shaders, ground, and the level this device
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
+  /** Paints the small patterns, before anything is drawn with them: gently, a strip at a time (a phone has done it already). */
+  paint(): Promise<void>;
   warm(report?: (share: number) => void): Promise<void>;
   /** Largest difference between the drawn ground of a ring and `height` (m). Slow, for checking. */
   check(ring: number): { worst: number; mean: number; x: number; z: number; drawn: number };
@@ -171,7 +173,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const touch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   // A computer may be anything from a large graphics card to none at all: there it begins with the least, very small.
   const careful = !touch && options.quality === undefined && options.pace !== false;
-  let cap = careful ? SMALL : Infinity; // the most pixels there may be
+  // And whatever it is: while all is made ready the picture is small.
+  const gently = !touch && options.pace !== false;
+  let cap = gently ? SMALL : Infinity; // the most pixels there may be
   let level: Quality = options.quality ?? (touch ? 1 : careful ? 0 : 2), held = options.quality !== undefined, best: Quality = level;
   /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
    * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
@@ -183,7 +187,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const lighting = createLighting(renderer, scene);
   Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
   const ground = createGround(renderer);
-  const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
+  const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), gently);
   swellUniforms.uChop.value = detail.chop;
   // (Built while the game runs, as if it were already part of the scene.)
   const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
@@ -246,8 +250,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const origin = { x: 0, z: 0 };
   let casting = false, shaded: Object3D | null = null;
-  let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
+  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, fell: [], phase: "begins", used: [], card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
   let first: { what: string; ms: number; left: number } | null = null;
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
@@ -272,14 +276,21 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     numbers.scale = now / full; numbers.width = w; numbers.height = h; numbers.quality = level;
   }
 
-  const onLost = (e: Event): void => { e.preventDefault(); lost = true; numbers.lost++; options.onLost?.(true); };
+  let painted = !gently, loading = true; // the small patterns of the sand and all else; until everything is ready for the first time
+  /** Who waits for the graphics card to be there again. */
+  let waits: (() => void)[] = [];
+  const onLost = (e: Event): void => {
+    e.preventDefault(); lost = true; numbers.lost++; numbers.fell.push(Math.round(performance.now() / 1000) + "s " + numbers.phase + " " + ((e as WebGLContextEvent).statusMessage || ""));
+    if (!warming && !loading) options.onLost?.(true); // (else it is seen to there)
+  };
   const onBack = (): void => {
     lost = false;
-    ground.lost(); detail.paint(); heaven.paint(); lighting.lost();
-    // (Lost while loading: nobody knows how fast it is, so it goes on with little, and the pacer sees to the rest.)
-    if (!judged) { judged = true; cap = SMALL * 8; fit(); }
-    pacer.restart(4);
-    options.onLost?.(false);
+    ground.lost(); if (gently) painted = false; else detail.paint(); heaven.paint(); lighting.lost();
+    const all = waits; waits = [];
+    if (warming || loading) { for (const f of all) f(); return; }
+    // (Everything has to be built anew. All at once would be too much for it once more.)
+    warming = true;
+    void rouse().catch(() => {}).then(() => { warming = false; numbers.phase = "flies"; pacer.restart(4); if (!lost) options.onLost?.(false); });
   };
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onBack);
@@ -399,9 +410,17 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       held = own !== null;
       stage.setQuality(own ?? best);
     },
+    async paint() {
+      for (let go = 0; !painted && go < 3; go++) {
+        const before = numbers.lost; numbers.phase = "paints"; await settled();
+        for (const _ of detail.strips(8)) { await settled(); if (lost) break; }
+        await new Promise((r) => setTimeout(r, 30));
+        if (!lost && numbers.lost === before) painted = true; else if (!(await home())) return;
+      }
+    },
     async warm(report = () => {}) {
       warming = true;
-      try { await prepare(report); } finally { warming = false; }
+      try { await prepare(report); loading = false; } finally { warming = false; }
     },
     check(ring) {
       const held = ground.map.rings[ring], got = ground.heights(ring), c = 2 ** ring / 2, n = Math.sqrt(got.length);
@@ -452,19 +471,54 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     }
     return most - least < 5;
   }
+  /** The graphics card has done all it was told to do (or has forgotten it). */
+  async function settled(): Promise<void> {
+    const gl = renderer.getContext() as WebGL2RenderingContext, sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush();
+    if (sync) { for (const from = performance.now(); performance.now() - from < 20000 && !gl.isContextLost() && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED;) await new Promise((r) => setTimeout(r, 2)); gl.deleteSync(sync); }
+    else await new Promise((r) => setTimeout(r, 20));
+  }
+  /** Builds all shaders and, on a computer, uses each of them once for itself (see oneByOne). */
+  async function rouse(): Promise<void> {
+    if (!painted) { await stage.paint(); heaven.paint(); lighting.lost(); }
+    numbers.phase = "builds"; await buildAll();
+    if (!gently) return;
+    numbers.phase = "first use";
+    const { target } = post, spare = new WebGLRenderTarget(4, 4, { type: HalfFloatType, depthBuffer: false }), gone = (): boolean => lost, was = target.scissorTest;
+    try {
+      target.scissorTest = true; target.scissor.set(0, 0, 1, 1);
+      await oneByOne(renderer, scene, camera, () => renderer.setRenderTarget(target), settled, gone, numbers.used);
+      target.scissorTest = was; target.scissor.set(0, 0, target.width, target.height);
+      await oneByOne(renderer, all(), camera, () => renderer.setRenderTarget(spare), settled, gone, numbers.used);
+      await oneByOne(renderer, over.scene, camera, () => { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); }, settled, gone, numbers.used);
+    } finally { target.scissorTest = was; target.scissor.set(0, 0, target.width, target.height); renderer.setScissorTest(false); renderer.setRenderTarget(null); spare.dispose(); }
+  }
+  /** Waits until the graphics card is there again, but not for ever. */
+  const home = (): Promise<boolean> => new Promise((r) => { if (!lost) { r(true); return; } const late = setTimeout(() => r(false), 15000); waits.push(() => { clearTimeout(late); r(true); }); });
   async function prepare(report: (share: number) => void): Promise<void> {
+    for (let go = 0; ; go++) {
+      const before = numbers.lost;
+      await makeReady(report, go > 0);
+      await settled(); await new Promise((r) => setTimeout(r, 30)); // (it is told a moment later)
+      if (!lost && numbers.lost === before) { numbers.phase = "flies"; return; }
+      if (go > 1 || !(await home())) throw new Error("the graphics card forgets everything: " + numbers.fell.join(", "));
+    }
+  }
+  /** `again`: it was all lost on the way, so that nothing is tried out any more. */
+  async function makeReady(report: (share: number) => void, again: boolean): Promise<void> {
     // (Nobody knows how many are still to come: the line goes on a little with each.)
     let share = 0;
     onBuilt = () => report(share += (0.35 - share) * 0.05);
-    await buildAll();
+    await rouse();
     // (A phone finishes a shader only with the first picture that needs it, and holds that one up for a quarter of a second: so there all lands are built now.)
     await sand.covers.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
     await lagoon.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
-    for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }
+    numbers.phase = "first pictures";
+    for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await (gently ? settled() : breathe()); }
+    numbers.phase = "looks";
     // Nobody could try this on every phone. If there is no picture, it is drawn in a plainer way.
-    while (plain < 2 && blank()) {
+    while (plain < 2 && !lost && blank() && !renderer.getContext().isContextLost()) {
       numbers.plain = plain = (plain + 1) as 1 | 2;
       if (plain === 1) post.plain(); else fit();
       numbers.slim = false;
@@ -472,6 +526,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     }
     // Now all that this moment does not show, into one point of the picture.
     const { target } = post;
+    numbers.phase = "all at once";
     target.scissorTest = true; target.scissor.set(0, 0, 1, 1);
     renderer.setRenderTarget(target); drawOnce(renderer, scene, camera);
     target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height);
@@ -481,9 +536,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     renderer.setScissorTest(false);
     post.early(camera);
     await breathe();
-    if (options.quality !== undefined || options.pace === false) return;
+    numbers.phase = "full size";
+    const full = async (): Promise<void> => { if (cap === Infinity || lost) return; cap = Infinity; fit(); stage.draw(0, 0); await settled(); };
+    if (options.quality !== undefined || options.pace === false) return full();
     // (Whoever draws nothing takes no time at all: that would pass for the fastest of all computers.)
     if (lost) return;
+    if (careful && again) { cap = SMALL * 8; fit(); best = level; pacer.restart(4); return; }
+    numbers.phase = "tries";
 
     // How long does a picture really take? Always looked at with the storm filling much of it, or the level
     // would hang on which way a flight happens to begin.
@@ -521,7 +580,6 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       cap = lost ? SMALL : affordable({ n, ms: a }, { n: m, ms: b }, area * ratio() ** 2, most, area / 4);
       fit();
       if (lost) return;
-      judged = true;
       numbers.guess = [a, b].map((ms) => Math.round(ms * 10) / 10);
       await breathe();
     }

@@ -1164,6 +1164,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   return {
     /** Places everything, then gets the graphics card ready behind the loading screen. */
     async ready(report: (share: number) => void = () => {}) {
+      await stage.paint();
       frame(0, false);
       report(0.05);
       await rocks.warm(f.x, f.z, course.tables);

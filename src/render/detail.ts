@@ -226,9 +226,12 @@ void main() {
 `;
 
 /** The last three are for somebody who stands on the sand, see close.ts. */
-export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; lava: Texture; rubble: Texture; chop: Texture; waves: Texture; grit: Texture; pebbles: Texture; dispose(): void; paint(): void }
+export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; lava: Texture; rubble: Texture; chop: Texture; waves: Texture; grit: Texture; pebbles: Texture; dispose(): void;
+  /** Paints all of them. In strips, one with each step: whoever draws the waves of the sea in one stroke holds up a weak graphics card for seconds, and Windows then takes it for dead. */
+  strips(each: number): Generator<void>; paint(): void }
 
-export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
+/** `later`: nothing is painted yet, somebody will go through the `strips`. */
+export function createDetail(renderer: WebGLRenderer, sharp: number, later = false): Detail {
   const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, {
     depthBuffer: false, format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
     minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: sharp,
@@ -236,15 +239,28 @@ export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
   const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE), e = make(FINE_SIZE), l = make(FINE_SIZE), u = make(SIZE), w = make(WAVE_SIZE), g = make(GRIT_SIZE), s = make(PEBBLE_SIZE), h = make(SIZE);
   const detail: Detail = {
     ripples: a.texture, veil: b.texture, crust: c.texture, slides: e.texture, lava: l.texture, rubble: u.texture, chop: h.texture, waves: w.texture, grit: g.texture, pebbles: s.texture,
-    paint() {
+    paint() { for (const _ of detail.strips(1)); },
+    *strips(each) {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
       const wave = { value: waves.texture };
       const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [h, fill(CHOP, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })], [waves, fill(COMMON + LAVA_SHAPE(FINE_SIZE), { uMany: { value: TOES }, uWaves: { value: SWELLS } })], [l, fill(COMMON + LAVA(FINE_SIZE, 150, 0.75), { uShape: wave })], [waves, fill(COMMON + RUBBLE_SHAPE(SIZE), { uMany: { value: PIECES }, uWaves: { value: SWELLS } })], [u, fill(COMMON + LAVA(SIZE, 8, 11), { uShape: wave })]] as const;
-      for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
-      waves.dispose();
+      const small = new Map(steps.map(([t]) => [t, t.texture.generateMipmaps]));
+      try {
+        for (const [t, m] of steps) {
+          for (let k = 0; k < each; k++) {
+            // (The smaller copies are made once it is whole.)
+            t.texture.generateMipmaps = small.get(t)! && k === each - 1;
+            const from = Math.floor(t.height * k / each), to = Math.floor(t.height * (k + 1) / each);
+            t.scissorTest = each > 1; t.scissor.set(0, from, t.width, to - from);
+            drawInto(renderer, t, m); renderer.setRenderTarget(null);
+            if (each > 1) yield;
+          }
+          m.dispose();
+        }
+      } finally { for (const [t, m] of steps) { t.texture.generateMipmaps = small.get(t)!; t.scissorTest = false; t.scissor.set(0, 0, t.width, t.height); m.dispose(); } waves.dispose(); }
     },
     dispose() { for (const t of [a, b, c, e, l, u, w, g, s, h]) t.dispose(); },
   };
-  detail.paint();
+  if (!later) detail.paint();
   return detail;
 }
