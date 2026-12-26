@@ -3,6 +3,7 @@
 import type { Course } from "./course";
 import type { Flight } from "./flight/flight";
 import type { Crew } from "./net/crew";
+import { createHunts } from "./pack";
 import { keepApart } from "./run/apart";
 import { comesTo } from "./run/comes";
 import { firstWay, newJourney, ways, type Choice } from "./run/journey";
@@ -75,7 +76,7 @@ export const WAITS = 6;
 /** `put`: brings one's aircraft to a place and calls `there` when it stands or flies there (that can take a while). */
 /** `fell`: one is on foot all of a sudden, though one has not crashed: whoever carried one has, or has left. */
 export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; fell?(at: { x: number; z: number } | null): void; /** One was away, and whoever sat behind one flies one's aircraft: one sits there oneself now. */ sits?(): void; put(at: Place, there: () => void): void; onLeg?(n: number): void }): Convoy {
-  const { crew, course } = o;
+  const { crew, course } = o, hunts = createHunts(o);
   let at0 = 0; // one's own time in the last picture (ms)
   let boarded = 0; // when one first climbed onto somebody's seat on this leg
   let steers = "", swapped = false; // whose aircraft one flies because they had fallen silent; and the other way round: one sits behind somebody who has taken one's own
@@ -109,7 +110,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       }
       if (!whole) course.improve({ type: "repair" });
       key = mine; going = ""; on = true; lost = fixed = wrecked = false; carrier = brought = steers = ""; swapped = false; lit = boarded = 0; voted = -1; whole = true; offers = []; it.joins = false;
-      course.join({ n: leg.n, seed: s.seed, to: to!, from, gap: leg.gap, haste: leg.haste }, leg.n === 1 || !from);
+      course.join({ n: leg.n, seed: s.seed, to: to!, from, gap: leg.gap, haste: leg.haste, x: leg.x, z: leg.z, many: s.many }, leg.n === 1 || !from);
       o.onLeg?.(leg.n);
     };
     const { heading } = leg, side = row - (s.many - 1) / 2;
@@ -174,6 +175,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       on = !!leg && (s.stage === "flies" || s.stage === "haven" || s.stage === "roams") && key === s.seed + "/" + leg.n;
       // (Gusts, vents and the bulging front of the storm go by the clock of the flight: it is the same for all.)
       if (s.stage !== "meets") { const off = t - f.t; f.t += Math.abs(off) > 0.5 ? off : off * 0.05; }
+      if (!on || s.stage === "roams") hunts.frame(now, false, "");
       if (!on) { doing = "meets"; crew.set({ ...fresh(), fixed: it.joins }); return; }
       if (s.stage === "roams") { wander(f, leg!.n, t); return; }
       const { run } = course; run.waits = carrier || wrecked || it.passenger ? null : waiting(f);
@@ -197,6 +199,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       if (lost) { whole = false; course.giveUp(); }
       if (doing === "arrived" || s.stage === "haven") { if (!offers.length) offers = course.offers(); } else if (offers.length && !fixed) offers = [];
       crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought || steers : steers, points: Math.max(0, course.earned), flare: doing === "down" ? lit : doing === "rides" ? boarded : 0, fixed, vote: voted, tied: course.moored || doing === "down" && it.sheltered(f), ahead: Math.round(Math.max(-9999, Math.min(9999, before(stormOf(s, t), f.x, f.y, f.z, f.t)))) });
+      hunts.frame(now, true, carrier);
     },
     step(now, dt) {
       const s = crew.shared; if (!on || !s.leg) return;

@@ -47,6 +47,10 @@ export interface Hunter extends Raider {
   horn: boolean;
   /** Its own share of chance, and the courier's view of it: when it was asked for last (s), and the answer. */
   luck: number; asked: number; open: boolean;
+  /** In a group: it is after nobody. Somebody has flown right through its view: for how long that still confuses it, and until it can again (s). */
+  loose: boolean; dazed: number; wary: number;
+  /** It has set off from where it waited. */
+  woken: boolean;
 }
 
 /** Seconds from the flare to the shot, between two shots at least, and until it has had enough. */
@@ -63,6 +67,10 @@ const CROSS = 45;
 const STEP = 0.25, RUNS = 110, SHOWS = 0.9, FACES = 8, CARES = 12, KEEPS = 2.5;
 /** How often it looks (s), and how long it goes on by guessing where the courier is. */
 const LOOK = 0.2, GUESS = 3.8;
+/** How long somebody who flies through its view confuses it, how much faster it loses the other one then, and how soon that can happen again (s). */
+const DAZED = 1.4, LOST = 2.4, WARY = 6;
+/** From so near a haven it lets go (m); where the keeper sees to that for a whole group (see prey.ts) only if it has not. */
+const HAVEN = 900, LATE = 600;
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -100,12 +108,13 @@ function lookOut(raid: Raid, h: Hunter, run: Run, f: Flight): void {
   const range = noticed(f, run.rock), hidden = run.inside > 0.12 && h.far > 90;
   h.sees = !run.end && !hidden && h.far < range && eyes.free(e.x, e.y, e.z, f.x, f.y + 1, f.z);
   // A folded aircraft on the sand is a rock among rocks, and somebody who keeps still beside it is nothing at all.
-  if (raid.stirs !== null && (raid.stirs < 0.5 || h.far > 420)) h.sees = false;
+  if (raid.stirs !== null && (raid.stirs < 0.5 || h.far > 420 || raid.pack)) h.sees = false;
+  if (raid.pack) confuse(h, f, raid.pack.others);
   if (h.sees) { h.x = f.x; h.y = f.y; h.z = f.z; h.vx = f.vx; h.vy = f.vy; h.vz = f.vz; h.ago = 0; }
   defend(raid, h, f);
   const known = h.mood !== "circles" && h.mood !== "searches";
   // Far off it takes a while until it is sure that something moves there; whoever it knows it finds again at once.
-  h.sure = clamp(h.sure + (h.sees ? LOOK * (known ? 0.9 : h.mood === "searches" ? 0.55 : 0.22 + 0.75 * (1 - h.far / range)) : -LOOK / GUESS), 0, 1);
+  h.sure = clamp(h.sure + (h.sees ? LOOK * (known ? 0.9 : h.mood === "searches" ? 0.55 : 0.22 + 0.75 * (1 - h.far / range)) : -LOOK / GUESS * (h.dazed > 0 ? LOST : 1)), 0, 1);
 
   // The sand it will be over, and rock in the way. (It looks only a second and a half ahead when it is after somebody:
   // through rocks that can be too late.)
@@ -126,6 +135,21 @@ function lookOut(raid: Raid, h: Hunter, run: Run, f: Flight): void {
   }
 }
 
+/** Whoever flies right through between a raider and the one it is after takes that one out of its sight for a moment. */
+function confuse(h: Hunter, f: Flight, others: readonly Flight[]): void {
+  const e = h.f; h.dazed -= LOOK; h.wary -= LOOK;
+  if (h.loose) h.sees = false;
+  if (h.sees && h.wary <= 0 && h.mood !== "circles") for (const o of others) {
+    const x = o.x - e.x, y = o.y - e.y, z = o.z - e.z, d = Math.hypot(x, y, z) || 1; if (o.onSand || d > h.far - 8) continue;
+    // Where it passes the line between the two, and how fast it moves across that.
+    const q = d / Math.max(1, h.far), ax = x - (f.x - e.x) * q, ay = y - (f.y - e.y) * q, az = z - (f.z - e.z) * q, vx = o.vx - e.vx - (f.vx - e.vx) * q, vy = o.vy - e.vy - (f.vy - e.vy) * q, vz = o.vz - e.vz - (f.vz - e.vz) * q;
+    const v = Math.hypot(vx, vy, vz), when = clamp(-(ax * vx + ay * vy + az * vz) / Math.max(1, v * v), 0, LOOK);
+    if (v < 9 || Math.hypot(ax + vx * when, ay + vy * when, az + vz * when) > 0.5 * o.spec.span + 5) continue;
+    h.dazed = DAZED; h.wary = WARY; break;
+  }
+  if (h.dazed > 0) h.sees = false;
+}
+
 /** Holds the stick towards a place, at about the speed that is wanted. */
 function flyTo(h: Hunter, x: number, y: number, z: number, speed: number): void {
   const e = h.f, dx = x - e.x, dz = z - e.z;
@@ -141,7 +165,9 @@ export function hunt(raid: Raid, h: Hunter, run: Run, f: Flight, dt: number): bo
   if (h.done) return false;
   h.far = Math.hypot(f.x - e.x, f.y - e.y, f.z - e.z);
   // Nobody can see it yet: it waits where it is.
-  if (h.mood === "circles" && h.far > 4600) return false;
+  // (Once it has moved it goes on: others may see it already.)
+  if (h.mood === "circles" && h.far > 4600 && !(raid.pack && h.woken)) return false;
+  h.woken = true;
   Object.assign(h.last, e);
   e.events.length = 0;
   h.been += dt;
@@ -216,7 +242,7 @@ export function hunt(raid: Raid, h: Hunter, run: Run, f: Flight, dt: number): bo
       // Away from the courier and from the storm, and up.
       const { storm } = run, a = Math.atan2(e.x - f.x, -(e.z - f.z)), back = Math.cos(a - storm.heading) < -0.1 || run.ahead < 700, to = back ? storm.heading + (Math.sin(a - storm.heading) >= 0 ? 1.1 : -1.1) : a;
       flyTo(h, e.x + Math.sin(to) * 500, e.y + 90, e.z - Math.cos(to) * 500, 66);
-      if (h.far > 2600 || h.been > 150 || h.far > 700 && h.been > 6 && !h.sees && !h.eyes.free(e.x, e.y, e.z, f.x, f.y + 4, f.z)) h.done = true;
+      if (raid.pack ? vanished(h, f, raid.pack.others, dt) : h.far > 2600 || h.been > 150 || h.far > 700 && h.been > 6 && !h.sees && !h.eyes.free(e.x, e.y, e.z, f.x, f.y + 4, f.z)) h.done = true;
     }
   }
 
@@ -240,11 +266,20 @@ export function hunt(raid: Raid, h: Hunter, run: Run, f: Flight, dt: number): bo
   return fires;
 }
 
+/** Far from all of them, or out of everybody's sight. (Looked up now and then.) */
+function vanished(h: Hunter, f: Flight, others: readonly Flight[], dt: number): boolean {
+  if (h.been > 150) return true;
+  if ((h.asked -= dt) > 0) return false;
+  h.asked = 0.3; const e = h.f;
+  for (const o of [f, ...others]) { const d = Math.hypot(o.x - e.x, o.y - e.y, o.z - e.z); if (d < 700 || d < 2600 && (h.been < 6 || h.eyes.free(e.x, e.y, e.z, o.x, o.y + 4, o.z))) return false; }
+  return true;
+}
+
 /** Somebody has it before the nose, or has let go of a dart at it. Not every pilot looks round in time. */
 function defend(raid: Raid, h: Hunter, f: Flight): void {
   if (h.rests > 0 || h.mood === "circles") return;
   let why = 0;
-  for (const d of raid.darts) if (d.mine && !d.spent && d.at === h && Math.hypot(d.x - h.f.x, d.y - h.f.y, d.z - h.f.z) < 170) why = 2;
+  for (const d of raid.darts) if (!d.spent && d.at === h && Math.hypot(d.x - h.f.x, d.y - h.f.y, d.z - h.f.z) < 170) why = 2;
   if (!why && raid.lock.on === h && raid.lock.share > 0.4) why = 1;
   if (!why) return;
   const luck = rand2(h.luck, Math.floor(h.f.t * 5), 206);
@@ -301,7 +336,7 @@ function plan(h: Hunter): void {
 }
 
 /** Whether one of them is about to shoot already. */
-function aimed(raid: Raid): boolean { for (const r of raid.raiders) if (r.mood === "aims") return true; return false; }
+function aimed(raid: Raid): boolean { for (const r of raid.raiders) if (r.mood === "aims" && !r.other) return true; return false; }
 
 /** Seconds until one who flies at a speed can be where the other will be. */
 function meets(dx: number, dz: number, vx: number, vz: number, speed: number): number {
@@ -321,12 +356,12 @@ function decide(raid: Raid, h: Hunter, run: Run, f: Flight): void {
     if (!h.horn && h.far < 2900) { h.horn = true; tell(raid, "horn", e, 0.35); }
     if (h.sure >= 1) { become(h, "comes"); begin(h, "stoop"); h.since = 0; h.hunted = true; tell(raid, "seen", e, 0.7); }
     // Gone by without being noticed.
-    else if (h.horn && h.far > 3300 || run.left < 1400) h.done = h.far > 2600 || !h.sees;
+    else if (!raid.pack && (h.horn && h.far > 3300 || run.left < 1400)) h.done = h.far > 2600 || !h.sees;
     return;
   }
   // Nobody shoots before a haven's walls, and nobody flies into the storm.
   const storm = before(run.storm, e.x, e.y, e.z, e.t);
-  if (run.left < 900 || storm < 130 || h.pass !== "stoop" && (h.since > PATIENCE || h.quiver <= 0 && h.reload < RELOAD - 1)) { leave(raid, h); return; }
+  if (run.left < (raid.pack ? LATE : HAVEN) || storm < 130 || h.pass !== "stoop" && (h.since > PATIENCE || h.quiver <= 0 && h.reload < RELOAD - 1)) { leave(raid, h); return; }
   if (mood === "searches") {
     if (h.sure >= 0.85) { const far = h.far > 700; become(h, far ? "comes" : "hunts"); begin(h, far ? "stoop" : "round"); h.reload = Math.max(h.reload, 1); tell(raid, "seen", e, 1); }
     else if (h.been > 7.5) leave(raid, h);
@@ -344,14 +379,19 @@ function decide(raid: Raid, h: Hunter, run: Run, f: Flight): void {
 
 /** Down, turning over: a broken wing carries nothing. */
 function tumble(raid: Raid, h: Hunter, dt: number): void {
-  const e = h.f, slow = Math.exp(-0.22 * dt);
+  if (whirl(h.f, h.side, h.eyes.world.ground, dt)) down(raid, h);
+}
+/** The same for a raider that another game moves. True once it lies in the sand. */
+export function whirl(e: Flight, side: number, ground: (x: number, z: number) => number, dt: number): boolean {
+  const slow = Math.exp(-0.22 * dt);
   e.t += dt; e.vx *= slow; e.vz *= slow; e.vy = Math.max(-46, e.vy - 11 * dt);
   e.x += e.vx * dt; e.y += e.vy * dt; e.z += e.vz * dt;
-  e.rollRate += (h.side * 5.2 - e.rollRate) * (1 - Math.exp(-2.5 * dt)); e.roll += e.rollRate * dt;
-  e.heading += h.side * 1.6 * dt; e.pitch += (-0.9 - e.pitch) * (1 - Math.exp(-1.2 * dt));
+  e.rollRate += (side * 5.2 - e.rollRate) * (1 - Math.exp(-2.5 * dt)); e.roll += e.rollRate * dt;
+  e.heading += side * 1.6 * dt; e.pitch += (-0.9 - e.pitch) * (1 - Math.exp(-1.2 * dt));
   e.power = 0; e.fold += (0.45 - e.fold) * (1 - Math.exp(-3 * dt)); e.stalled = 1; e.climb = e.vy; e.speed = Math.hypot(e.vx, e.vy, e.vz);
-  const sand = h.eyes.world.ground(e.x, e.z);
+  const sand = ground(e.x, e.z);
   e.above = Math.max(0, e.y - sand - e.spec.stand);
-  if (e.y < sand + 1.2) { e.y = sand + 1.2; down(raid, h); }
+  if (e.y >= sand + 1.2) return false;
+  e.y = sand + 1.2; return true;
 }
-function down(raid: Raid, h: Hunter): void { const e = h.f; e.vx = e.vy = e.vz = 0; e.crashed = true; h.done = true; tell(raid, "down", e); }
+export function down(raid: Raid, h: Hunter): void { const e = h.f; e.vx = e.vy = e.vz = 0; e.crashed = true; h.done = true; tell(raid, "down", e); }

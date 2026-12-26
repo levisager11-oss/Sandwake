@@ -54,7 +54,8 @@ export function createHunters(scene: Scene, renderer: WebGLRenderer, level: numb
       for (const [i, o] of here.entries()) {
         const r = raid?.raiders[i] ?? null, group = o.body.group;
         if (o.who !== r) { o.who = r; o.pose = newPose(); if (o.snapped) { o.snapped = false; o.body.broken?.(0); } }
-        group.visible = !!r;
+        // (In a group one that has flown off for one may still be before the eyes of another.)
+        group.visible = !!r && !(r.told !== undefined && r.done && r.mood !== "falls");
         if (!r) continue;
         const s = moments.get(r)!;
         if (r.mood === "falls" && !o.snapped) { o.snapped = true; o.body.broken?.(s.roll > 0 ? 1 : -1); }

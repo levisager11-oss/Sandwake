@@ -254,7 +254,7 @@ export function createSound(): Sound {
       else if (e.type === "passes") { r.samples.play("dart", 1.1, 1.05, side); puff(r, r.samples.has("dart") ? 0.6 : 1.5, 700, 3300, 380, 0.42, 1.8, 0, side); }
       else if (e.type === "hits") { r.samples.play("crash", 0.62, 1.22); thump(r, 1, 170, 34, 0.5); puff(r, 1.1, 2600, 900, 160, 0.7, 0.5); for (let i = 0; i < 5; i++) knock(r, 0.15 - i * 0.02, 110 + Math.random() * 320, 0.3, 0.02 + i * 0.06); }
       else if (e.type === "releases") { knock(r, 0.16, 420, 0.12); r.samples.play("dart", 0.9, 0.86); puff(r, r.samples.has("dart") ? 0.6 : 1.3, 700, 4200, 1000, 0.6, 0.7); thump(r, 0.6, 170, 60, 0.18); }
-      else if (e.type === "strikes") { thump(r, 0.95 * near + 0.12, 140, 30, 0.7, late); puff(r, 1.2 * near + 0.1, 1700, 600, 110, 1.1, 0.4, late, side); }
+      else if (e.type === "strikes" || e.type === "struck") { thump(r, 0.95 * near + 0.12, 140, 30, 0.7, late); puff(r, 1.2 * near + 0.1, 1700, 600, 110, 1.1, 0.4, late, side); }
       else if (e.type === "down") { r.samples.play("crash", 0.75 * near + 0.05, 0.84, side, late); thump(r, 0.9 * near, 90, 24, 1.1, late); }
       else if (e.type === "ends") puff(r, 0.7 * near, 900, 500, 200, 0.3, 0.8, late, side);
       // It sweeps past overhead: a great worn wing, chains, and the air it pushes before it.

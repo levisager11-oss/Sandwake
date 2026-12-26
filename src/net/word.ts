@@ -7,9 +7,10 @@ import { hasSail, type SailId } from "../render/craft/sails";
 import type { Shared } from "../run/together";
 import { takeSaid, takeShared, type Said } from "./told";
 import { takeAfoot, type OnFoot } from "./stroller";
+import { takeWild } from "./wild";
 
 /** Goes up by one whenever anything about a word changes, or a rule that all games have to work out alike: two versions cannot fly together. */
-export const TALK = 2;
+export const TALK = 3;
 
 export interface Word {
   /** See `TALK`. */
@@ -28,6 +29,8 @@ export interface Word {
   p?: Said; g?: Shared;
   /** Whoever is on foot: how they walk, see `OnFoot`. */
   w?: OnFoot;
+  /** The raiders this game moves, and the darts, see `Wild`. */
+  r?: string;
 }
 
 const TURN = 2 * Math.PI;
@@ -53,7 +56,7 @@ export const foreign = (told: unknown): boolean => typeof told === "object" && !
 /** What was heard, if it makes sense. */
 export function take(told: unknown): Word | null {
   if (typeof told !== "object" || !told) return null;
-  const { v, n, c, k, s, f, h, e, p, g, w } = told as Record<string, unknown>;
+  const { v, n, c, k, s, f, h, e, p, g, w, r } = told as Record<string, unknown>;
   if (v !== TALK) return null;
   if (!number(n, 0, 1e12) || !number(c, -1e15, 1e15) || !CRAFTS.includes(k as Craft)) return null;
   if (!Array.isArray(f) || f.length !== FIELDS.length + 1 || !FIELDS.every(([, , lo, hi], i) => number(f[i], lo, hi)) || !number(f[FIELDS.length], 0, 31)) return null;
@@ -64,6 +67,7 @@ export function take(told: unknown): Word | null {
     if (all.length) word.e = Object.fromEntries(all.map(([who, [at, held]]) => [who, [at, held]]));
   }
   const afoot = w === undefined ? null : takeAfoot(w); if (afoot) word.w = afoot;
+  if (r !== undefined && takeWild(r)) word.r = r as string;
   const said = p === undefined ? null : takeSaid(p), shared = g === undefined ? null : takeShared(g);
   if (said) word.p = said;
   if (shared) word.g = shared;

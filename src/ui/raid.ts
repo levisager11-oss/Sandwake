@@ -5,6 +5,8 @@ import { T } from "./texts";
 
 const DART = `<svg viewBox="-16 -16 32 32" aria-hidden="true"><path d="M-12.5 12.5 L6 -6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M13.5 -13.5 L9.6 -0.6 L6.6 -4.2 L4.2 -6.6 L0.6 -9.6 Z"/><path d="M-13.8 7.2 L-8.4 8.4 L-7.2 13.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
+/** From how near one can help a friend (m). */
+const HELPS = 1100;
 
 /** Where something is on the screen: 0 to 1 across and down, and whether it lies before the eye. */
 export interface Spot { x: number; y: number; front: boolean }
@@ -35,9 +37,10 @@ export function createRaidUi(root: HTMLElement): RaidUi {
     let any = false;
     for (let i = 0; i < threats.length; i++) {
       const e = threats[i], r = raid?.raiders[i], hunts = !!r && !r.done && (r.mood === "comes" || r.mood === "hunts" || r.mood === "aims" || r.mood === "searches");
-      any ||= hunts;
+      // (The button is there too for one that is after a friend; the mark is not.)
+      any ||= hunts && (!r!.other || r!.far < HELPS);
       let on = false;
-      if (hunts && r) {
+      if (hunts && r && !r.other) {
         spot(r, at);
         // Out of the picture: on an oval near the edge, towards it.
         on = !at.front || at.x < 0.04 || at.x > 0.96 || at.y < 0.04 || at.y > 0.96;
