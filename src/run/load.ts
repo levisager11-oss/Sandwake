@@ -177,7 +177,7 @@ export function loadStep(l: Load, carriers: readonly Carrier[], own: string, w: 
     rope.vx = c.vx; rope.vy = c.vy; rope.vz = c.vz; rope.seen = true;
     if (rope.holds) { holding++; if (hook > r.y + 7) high++; }
   }
-  const still = r.y - form.foot, home = !!w.table && Math.hypot(r.x - w.table.x, r.z - w.table.z) < w.table.r && Math.abs(still - w.table.top) < 1.5;
+  const still = r.y - form.foot, home = !!w.table && Math.hypot(r.x - w.table.x, r.z - w.table.z) < w.table.r * 0.95 && Math.abs(still - w.table.top) < 1.5;
   // The drums are loose while it stands and waits for the others, and once it stands where it belongs; when two are up each takes hold, little by little.
   const waits = l.rests > 0.25 && (home && l.up || high < 2);
   let ax = 0, ay = 0, az = 0, mx = 0, my = 0, mz = 0, sum = 0;

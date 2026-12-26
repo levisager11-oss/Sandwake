@@ -6,8 +6,10 @@ import type { Solid } from "../craft/solid";
 import { HARD, WHOLE, WOOD, type Mould } from "../places/mould";
 import { cross, Slip, unit, type Detail, type Spot } from "../places/slip";
 import { hard } from "../places/things";
+import { late, rest } from "../../world/steps";
 
 export { cross, unit, type Detail, type Spot } from "../places/slip";
+export { late, rest } from "../../world/steps";
 const { cos, max, min, PI, sin } = Math;
 /** What a point of a skin is told besides where it lies: metres along and up, what is left there, how much light gets to it, how worn it is. */
 export interface Told { u: number; v: number; left?: number; shade?: number; worn?: number }
@@ -27,9 +29,12 @@ export class Shop extends Slip {
   some(fine: number, plain: number): number { return this.detail === 2 ? fine : plain; }
 
   /** A skin over a form: `at` gives the place for u (round it, 0 to 1) and v. `rows`: where along v. `out`: 1 if the way round it goes and the way along make a normal that points outwards. */
-  skin(what: number, round: number, rows: readonly number[], at: (u: number, v: number) => Spot, tell: (u: number, v: number, p: Spot, n: Spot) => Told, out = 1): void {
+  skin(what: number, round: number, rows: readonly number[], at: (u: number, v: number) => Spot, tell: (u: number, v: number, p: Spot, n: Spot) => Told, out = 1): void { for (const _ of this.skins(what, round, rows, at, tell, out, true)) { /* all in one */ } }
+  /** The same in small steps, for a large one. */
+  *skins(what: number, round: number, rows: readonly number[], at: (u: number, v: number) => Spot, tell: (u: number, v: number, p: Spot, n: Spot) => Told, out = 1, whole = false): Generator<undefined, void> {
     const { m } = this, e = 1e-3; let last: number[] = [], lost: boolean[] = [];
     for (const v of rows) {
+      if (!whole && late()) yield* rest();
       const row: number[] = [], gone: boolean[] = [];
       for (let i = 0; i <= round; i++) {
         const u = i / round, p = at(u, v), a = at(u - e, v), b = at(u + e, v), c = at(u, max(0, v - e)), d = at(u, min(1, v + e)); let n = cross([b[0] - a[0], b[1] - a[1], b[2] - a[2]], [d[0] - c[0], d[1] - c[1], d[2] - c[2]]);

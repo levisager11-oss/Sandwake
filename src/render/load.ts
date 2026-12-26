@@ -15,7 +15,7 @@ export type { Hook } from "./loads/ropes";
 /** From here on the plain form does (m, through an ordinary lens). */
 export const PLAIN = 150;
 /** How far each reaches from its middle (m). */
-const REACH: Readonly<Record<LoadKind, number>> = { bell: 3, mast: 8.2, figure: 3.6 };
+export const REACH: Readonly<Record<LoadKind, number>> = { bell: 3, mast: 8.2, figure: 3.6 };
 
 export interface LoadModel {
   readonly group: Group; readonly kind: LoadKind;
@@ -38,7 +38,8 @@ export interface LoadModel {
   dispose(): void;
 }
 
-function* raise(kind: LoadKind, m: Mould): Generator<void, { near: [number, number]; plain: [number, number]; moves: number }> {
+/** Both forms of one, in small steps. */
+export function* raise(kind: LoadKind, m: Mould): Generator<void, { near: [number, number]; plain: [number, number]; moves: number }> {
   // (Everything lies far over any sand: none has blown against it.)
   m.clear(0, false); m.ground = () => -9;
   let moves = 0; const ends: [number, number][] = [];
