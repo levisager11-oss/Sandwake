@@ -378,3 +378,4 @@ changed with a word.
   - *One's own steps*: the head went up and down with a kink whenever a foot came down, a jolt of 0.58 m/s walking and 1.53 running. Now it is round, and running it goes no higher than walking: 0.05 and 0.17 (`src/walk/eyes.ts`).
   - *Looking round*: a phone tells of a finger now twice and now not at all between two pictures, and the head did just that. It follows within some 0.04 s now, and turning with the keys begins and ends softly.
   - Builds for testing now write down pictures on foot for themselves.
+- **1.2 goes live on 26 December 2026**, with the owner's yes after flying and walking with it on phone and laptop.
