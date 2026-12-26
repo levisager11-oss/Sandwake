@@ -28,7 +28,7 @@ export function wood(h: number, x: number, z: number): number {
 
 /** One stone: half its length, height and width (m), which of the three colours, and a number of its own from 0 to 1. */
 export interface Pebble { a: number; c: number; b: number; kind: 0 | 1 | 2; own: number }
-export const PEBBLES: readonly Pebble[] = Array.from({ length: STONES }, (_, i) => { const r = (k: number): number => rand2(i, k, 977), big = 0.94 + 0.13 * r(1); return { a: 0.0114 * big * (0.95 + 0.15 * r(2)), b: 0.0098 * big * (0.95 + 0.10 * r(3)), c: 0.0067 * big * (0.92 + 0.20 * r(4)), kind: ((i * 7 + (i / 5 | 0)) % 3) as 0 | 1 | 2, own: r(5) }; });
+export const PEBBLES: readonly Pebble[] = Array.from({ length: STONES }, (_, i) => { const r = (k: number): number => rand2(i, k, 977), big = 0.92 + 0.15 * r(1); return { a: 0.0124 * big * (0.95 + 0.15 * r(2)), b: 0.0104 * big * (0.95 + 0.10 * r(3)), c: 0.0071 * big * (0.92 + 0.20 * r(4)), kind: ((i * 7 + (i / 5 | 0)) % 3) as 0 | 1 | 2, own: r(5) }; });
 
 /** In a hand: what stones have for a place there. */
 export const HELD = PLACES;

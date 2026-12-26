@@ -41,8 +41,8 @@ export interface Play {
 }
 export interface PlayOptions { /** The very first time: the other one shows it first. */ first: boolean; /** Who begins; else the guest. */ begins?: Who; /** The other one is a friend, whose moves come by `tell`. */ told?: boolean }
 
-/** How high a hand holds its stones, and how high the other's hand is over them (m). */
-const CARRY = TOP + 0.044, OVER = 0.022;
+/** How high the stones are carried: the guest's, that no hand hides, low over the board; the other's higher, since their hand needs room; and how high that hand is over them (m). */
+const CARRY = [TOP + 0.030, TOP + 0.044] as const, OVER = 0.022;
 /** How far the board is pushed towards the guest at the end of the showing (m). */
 const PUSH = 0.055;
 const smooth = (t: number): number => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number): number => a + (b - a) * t;
@@ -61,9 +61,9 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles): Play {
   const hear = (what: Heard["what"], place = 0, many = 0, hard = 0, wood = false): void => { heard.push({ what, place, many, hard, wood }); };
 
   /** Where a hand is for a beat, and where between two of them. */
-  const LAP: readonly [P3, P3] = [[0, CARRY + 0.02, 0.24], [0.05, TOP + 0.02, -WIDE / 2 - 0.12]], spot = (b: Beat, s: number): P3 => {
+  const LAP: readonly [P3, P3] = [[0, CARRY[0] + 0.02, 0.24], [0.05, TOP + 0.02, -WIDE / 2 - 0.12]], spot = (b: Beat, s: number): P3 => {
     if (b.does === "turn") return [Math.sin(bow) * 0.02, TOP + 0.012, Math.cos(bow) * 0.02]; if (b.does === "point") return [mix(midX(0), midX(5), smooth(s)), TOP + 0.05, ROW - 0.01]; if (b.does === "push") return [0.06, TOP * 0.8, -WIDE / 2 - 0.012];
-    const h = b.place, own = b.hand ? -1 : 1; return [midX(h), b.does === "take" ? CARRY - 0.03 * (1 - smooth(s * 1.15 - 0.15)) : CARRY, midZ(h) + (isBowl(h) ? 0.03 * own * (b.does === "pour" ? 1 - 1.4 * s : 1) : 0)];
+    const h = b.place, own = b.hand ? -1 : 1; return [midX(h), b.does === "take" ? CARRY[b.hand] - 0.024 * (1 - smooth(s * 1.15 - 0.15)) : CARRY[b.hand], midZ(h) + (isBowl(h) ? 0.03 * own * (b.does === "pour" ? 1 - 1.4 * s : 1) : 0)];
   };
   const hold = [LAP[0], LAP[1]] as [P3, P3], busy = [false, false];
   function hands(): void {
@@ -115,11 +115,11 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles): Play {
   /** Which stones come up a little, and how far: the chosen ones stay up; those one may take breathe once, one hollow after the other, when one's turn begins and whenever one has waited for long. */
   function stir(dt: number): void {
     wants.fill(0);
-    if (phase === "mine") { for (const k of choices(game, 0)) { const s = ((idle - 0.25) % 6.5) - k * 0.11; wants[k] = chosen === k ? 0.0105 : chosen === null && s > 0 && s < 0.42 && idle > 0.25 ? 0.0042 * Math.sin(s / 0.42 * Math.PI) : 0; } }
+    if (phase === "mine") { for (const k of choices(game, 0)) { const s = ((idle - 0.25) % 6.5) - k * 0.11; wants[k] = chosen === k ? 0.0165 : chosen === null && s > 0 && s < 0.42 && idle > 0.25 ? 0.0065 * Math.sin(s / 0.42 * Math.PI) : 0; } }
     // The winner's stones do the same, from one end of the bowl to the other.
     for (let h = 0; h < PLACES; h++) rises[h] += (wants[h] - rises[h]) * (1 - Math.exp(-dt * (chosen === h ? 15 : 11)));
     const l = phase === "over" ? lead(game) : 0, at = l > 0 ? 6 : 13;
-    for (let i = 0; i < raised.length; i++) { const h = pebbles.place[i], own = PEBBLES[i].own; let up = h < PLACES ? rises[h] * (0.72 + 0.56 * own) : raised[i] * Math.exp(-dt * 12); if (l && h === at && done < 9) { const s = ((done - 0.5) % 3) - (0.5 - pebbles.pose[i * 7 + 2] * (l > 0 ? 5 : -5)) * 0.5; if (s > 0 && s < 0.4) up += 0.006 * Math.sin(s / 0.4 * Math.PI) * (0.6 + 0.8 * own); } raised[i] = up; }
+    for (let i = 0; i < raised.length; i++) { const h = pebbles.place[i], own = PEBBLES[i].own; let up = h < PLACES ? rises[h] * (0.72 + 0.56 * own + 0.14 * Math.sin(idle * 3.4 + own * 40)) : raised[i] * Math.exp(-dt * 12); if (l && h === at && done < 9) { const s = ((done - 0.5) % 3) - (0.5 - pebbles.pose[i * 7 + 2] * (l > 0 ? 5 : -5)) * 0.5; if (s > 0 && s < 0.4) up += 0.006 * Math.sin(s / 0.4 * Math.PI) * (0.6 + 0.8 * own); } raised[i] = up; }
   }
   /** From the space of the board into that of the house. */
   const out = (p: P3, slides = true): P3 => { const c = Math.cos(to.yaw), s = Math.sin(to.yaw), z = p[2] - (slides ? slid : 0); return [to.x + c * p[0] - s * z, to.y + p[1], to.z + s * p[0] + c * z]; };
