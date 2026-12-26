@@ -18,6 +18,7 @@ import { ridingAt } from "../world/coast";
 import { floorAt, landAt } from "../world/lands";
 import { afterTide, bears, newTide, type Tide } from "./tide";
 import { count, newScore, spoil, type Feel, type Score } from "./score";
+import { newWing, spare, type Wing } from "./wing";
 
 /** Length of the first leg, how much longer each following one is (m), and the lead at the start. */
 export const FIRST = 9500, MORE = 900, LEAD = 750;
@@ -47,6 +48,8 @@ export interface Run {
   helped: number; rock: number; rockSide: number;
   /** Where a friend waits to be fetched: there one is helped down as at a haven. */
   waits: Place | null;
+  /** The air behind a friend's wingtip. */
+  wing: Wing;
   /** Seconds in the air, and seconds caught in the storm. */
   time: number; caught: number;
   end: End | null;
@@ -107,7 +110,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, waits: null, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
+    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, waits: null, wing: newWing(), helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
@@ -167,7 +170,7 @@ function islandsAt(x: number, z: number): typeof here {
 
 /** Where nothing ends a flight the hull is never worse than this: it still shows what has happened to it. */
 const HOLDS_ON = 0.3;
-const feel: Feel = { glass: 0, glow: 0, deep: 0, plain: 0, edge: 0 };
+const feel: Feel = { glass: 0, glow: 0, deep: 0, plain: 0, edge: 0, wing: 0 };
 const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999, side: 0 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
@@ -196,7 +199,10 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   const first = f.events.length, { salt } = run, tried = mine.beat > 0.3;
   overSalt(salt, f, f.y - f.above - f.spec.stand, dt);
   if (salt.bog) mine.x = mine.y = mine.beat = mine.fold = 0;
+  const tired = f.strain;
   step(f, mine, run.world, dt);
+  if (run.wing.carries > 0) spare(run.wing, f, tired);
+  feel.wing = run.wing.carries;
   if ((f.onSand || salt.bog) && crackle(salt, f, run.world.ground(f.x, f.z), tried, dt)) { f.events.push({ type: "breaks" }); run.hull -= 0.03 / tough; run.harm += 0.03; }
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);

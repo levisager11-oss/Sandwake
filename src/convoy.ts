@@ -8,6 +8,7 @@ import { comesTo } from "./run/comes";
 import { firstWay, newJourney, ways, type Choice } from "./run/journey";
 import { BURNS, fresh, setOff, stormOf, type Doing, type Spot } from "./run/together";
 import { havensNear, type Haven } from "./world/havens";
+import { wingStep } from "./run/wing";
 import type { Place as Ground } from "./flight/landing";
 import { before } from "./world/storm";
 import { RAGES, SHELTER, THINS } from "./run/moor";
@@ -177,7 +178,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       const s = crew.shared; if (!on || !s.leg) return;
       course.blow(stormOf(s, crew.time(now)));
       const f = o.flight(), { goal, from } = course.run, near = from && Math.hypot(from.x - f.x, from.z - f.z) < from.r ? from : goal;
-      keepApart(f, others(), dt, near);
+      keepApart(f, others(), dt, near); wingStep(course.run.wing, f, others(), dt);
     },
     improve(c) { if (fixed) return; fixed = true; course.improve(c); }, vote(way) { voted = way; }, giveIn() { lost = true; },
   };
