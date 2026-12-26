@@ -1,0 +1,158 @@
+// A journey of up to four: the rules, without picture, sound or net. Every game says what is so with its own pilot (`Facts`), one of them
+// makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
+import { move, PACE, type Storm } from "../world/storm";
+import { gap, haste } from "./journey";
+
+/** A haven is known by where it stands. */
+export type Spot = [x: number, z: number];
+export type Doing =
+  /** Not part of this leg: on the title, or come too late for it. */
+  | "meets"
+  | "flies"
+  /** Has come down on the way and is whole. */
+  | "lands"
+  /** The aircraft is lost: on foot. */
+  | "down"
+  /** On somebody's second seat. */
+  | "rides"
+  /** In the haven, however one came there: there is an aircraft for everybody. */
+  | "arrived"
+  /** The storm had them, or they did not want to wait: there again at the next haven. */
+  | "lost";
+export interface Facts {
+  /** The leg all this is about. */
+  leg: number; doing: Doing;
+  /** Whose seat it is, or was on arrival. */
+  of: string;
+  /** Earned on this leg. */
+  points: number;
+  /** When the flare was lit (s, the group's clock), 0: not yet. */
+  flare: number;
+  /** Has chosen what to improve; and the way chosen, -1 for none. */
+  fixed: boolean; vote: number;
+}
+export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1 });
+
+export interface Leg {
+  /** 1 is the first. */
+  n: number; to: Spot; from: Spot | null;
+  /** Where it began, the way the storm goes, how far behind it stood, and its pace on this leg (1: the usual one). */
+  x: number; z: number; heading: number; gap: number; haste: number; began: number;
+}
+export interface Entry { what: "rescue" | "lost"; who: string; by?: string; leg: number }
+export interface Shared {
+  /** Counts the keepers: who has the higher one is right. */
+  epoch: number;
+  /** The group's clock (s) at which all this was so. */
+  t: number;
+  stage: "meets" | "flies" | "haven" | "over" | "roams";
+  /** The dice of this journey, and the hour of the day at which the group's clock began. */
+  seed: number; hour: number;
+  leg: Leg | null;
+  /** How far the storm has come on this leg (m), and its share of its pace just now. */
+  come: number; pace: number;
+  /** Who has set out on it, how many that were, who has arrived (in that order), who is down, who was lost. */
+  crew: string[]; many: number; came: string[]; downs: string[]; lost: string[];
+  /** What each has earned on it so far. */
+  got: Record<string, number>;
+  /** Friends whose rescue has been paid already. */
+  saved: string[];
+  /** The ways on from the haven, and when the group sets out (s). */
+  offers: Spot[]; until: number;
+  /** How long the storm has stood over the haven (s). */
+  stood: number;
+  /** Points of each since they joined. */
+  tally: Record<string, number>;
+  log: Entry[];
+}
+
+/** Never closer behind (m); how long a flare burns and somebody has to choose (s); how long the storm stands over a haven until whoever is still out is lost (s). */
+export const LEADS = 750, BURNS = 90, CHOOSES = 30, STANDS = 30;
+const SLOW = 0.25, COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
+
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seed, hour, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, tally: {}, log: [] });
+/** The same group, another journey. */
+export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t });
+
+export const burning = (f: Facts, t: number): boolean => f.doing === "down" && f.flare > 0 && t >= f.flare - 1 && t - f.flare < BURNS;
+
+function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number): void {
+  const n = (s.leg?.n ?? 0) + 1;
+  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t };
+  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0 } satisfies Partial<Shared>);
+}
+/** The first leg begins, everybody side by side. */
+export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number): Shared { const s = { ...was, leg: null, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t); return s; }
+
+/** The storm at a moment: from where it was when all this was said, on at its pace. */
+export function stormOf(s: Shared, t: number): Storm {
+  const { x, z, heading, gap: behind, haste: quick } = s.leg!, storm: Storm = { x, z, heading }, far = s.come - behind;
+  storm.x += Math.sin(heading) * far; storm.z -= Math.cos(heading) * far;
+  if (s.stage === "flies") move(storm, Math.max(0, t - s.t), quick * s.pace);
+  return storm;
+}
+
+/** Everything the leg has brought goes to those who flew it. */
+function settle(s: Shared, facts: ReadonlyMap<string, Facts>, ended: boolean): void {
+  const n = s.leg!.n; let sum = 0;
+  for (const p of Object.values(s.got)) sum += p;
+  if (!ended) for (const who of s.came) {
+    const f = facts.get(who), by = f?.of;
+    if (f?.doing !== "arrived" || !by || !s.came.includes(by) || s.saved.includes(who)) continue;
+    s.saved = [...s.saved, who]; s.log = [...s.log, { what: "rescue", who, by, leg: n }]; sum += RESCUE + EACH * n;
+  }
+  const tally = { ...s.tally }, each = sum / Math.max(1, s.many);
+  for (const who of s.crew) tally[who] = (tally[who] ?? 0) + each;
+  if (!ended) for (const who of s.lost) { s.log = [...s.log, { what: "lost", who, leg: n }]; for (const k of Object.keys(tally)) tally[k] *= 1 - COSTS; }
+  for (const k of Object.keys(tally)) tally[k] = Math.round(tally[k]);
+  s.tally = tally;
+}
+
+/** Which way it is: the most votes; of those with as many, the one that the first to land is for. */
+function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): Spot {
+  const vote = (who: string): number => { const f = facts.get(who); return f && f.leg === s.leg!.n && Number.isInteger(f.vote) && f.vote >= 0 && f.vote < s.offers.length ? f.vote : -1; };
+  const all = [...facts.keys()].map(vote).filter((v) => v >= 0), many = s.offers.map((_, i) => all.filter((v) => v === i).length), most = Math.max(0, ...many);
+  const first = s.came.map(vote).find((v) => v >= 0 && many[v] === most);
+  return s.offers[first ?? Math.max(0, many.indexOf(most))];
+}
+
+/**
+ * On to `t` (s). `facts`: what everybody says who is there; whoever is missing has left. `ways`: the havens one can fly on to. Gives back a new
+ * state and leaves the old one as it is.
+ */
+export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number) => Spot[]): Shared {
+  const dt = Math.min(5, Math.max(0, t - was.t)), s: Shared = { ...was, t: Math.max(was.t, t) }, { leg } = s;
+  if (!leg || s.stage !== "flies" && s.stage !== "haven") return s;
+  // (Whoever has not heard of this leg yet is on it all the same.)
+  const doing = (who: string): Doing => { const f = facts.get(who); return !f ? "meets" : f.leg === leg.n && f.doing !== "meets" ? f.doing : s.stage === "haven" ? "arrived" : "flies"; };
+
+  if (s.stage === "haven") {
+    const here = [...facts.keys()];
+    if (!here.length) { s.stage = "over"; return s; }
+    if (here.every((who) => { const f = facts.get(who)!; return f.leg !== leg.n ? !s.crew.includes(who) : f.fixed && f.vote >= 0; })) s.until = Math.min(s.until, t + SOON);
+    if (t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; leave(s, [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w))], { x: at[0], z: at[1] }, at, chosen(was, facts), gap(leg.n, Math.max(0, won)), t); }
+    return s;
+  }
+
+  // Who has left: only if they were down has the group lost somebody.
+  const left = s.crew.filter((who) => !facts.has(who));
+  if (left.length) { s.crew = s.crew.filter((who) => facts.has(who)); s.lost = [...s.lost, ...left.filter((who) => s.downs.includes(who) && !s.lost.includes(who))]; }
+  s.got = { ...s.got }; for (const who of s.crew) { const f = facts.get(who)!; if (f.leg === leg.n) s.got[who] = Math.max(0, f.points); }
+  s.downs = s.crew.filter((who) => doing(who) === "down");
+  const news = s.crew.filter((who) => doing(who) === "arrived" && !s.came.includes(who)); if (news.length) s.came = [...s.came, ...news];
+  const taken = s.crew.filter((who) => doing(who) === "lost" && !s.lost.includes(who)); if (taken.length) s.lost = [...s.lost, ...taken];
+  if (s.came.length && !s.offers.length) s.offers = ways(leg.to, leg.heading, leg.n, s.seed);
+
+  const out = s.crew.filter((who) => doing(who) !== "arrived" && !s.lost.includes(who));
+  const low = (who: string): boolean => { const d = doing(who), f = facts.get(who)!; return d === "lands" || d === "down" || d === "rides" && facts.has(f.of) && doing(f.of) === "lands"; };
+  s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : 1;
+  s.come += PACE * leg.haste * was.pace * dt;
+  const storm = stormOf(s, s.t), over = (leg.to[0] - storm.x) * Math.sin(leg.heading) - (leg.to[1] - storm.z) * Math.cos(leg.heading) < 0;
+  if (over) s.stood += dt;
+
+  const there = s.crew.some((who) => doing(who) === "arrived"), up = out.some((who) => doing(who) === "flies" || doing(who) === "lands"), late = s.stood >= STANDS;
+  if (!there && (!up || late)) { settle(s, facts, true); s.stage = "over"; return s; }
+  if (late) s.lost = [...s.lost, ...out];
+  if (late || !out.length) { settle(s, facts, false); s.stage = "haven"; s.until = t + CHOOSES; }
+  return s;
+}
