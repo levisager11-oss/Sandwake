@@ -7,7 +7,7 @@ import { PIERS, SLAB } from "../../world/forge";
 import { footing, type Ladder, type Spot } from "../../world/ladders";
 import { reach } from "../../world/rocks";
 import type { Pad } from "../../world/stilts";
-import { BOARD, CLOTH, INDIGO, IRON, type Kit, LINEN, MADDER, mix, NIGHT, OCHRE, RAW, REED, ROCK, SACK, TAU, WOOD } from "./kit";
+import { BOARD, CLOTH, INDIGO, IRON, type Kit, LINEN, MADDER, mix, OCHRE, RAW, REED, ROCK, SACK, TAU, WOOD } from "./kit";
 import { lantern, type P3 } from "./pieces";
 import type { Site } from "./site";
 import { beam, crust, floor, Frame, railing, steps } from "./timber";
@@ -22,9 +22,9 @@ export function* ladder(k: Kit, s: Site, l: Ladder): Generator<void> {
   if (l.kind === "rope") yield* rope(k, s, l, at, left);
   else if (l.kind === "iron") yield* iron(k, s, l, at);
   else if (l.kind === "stair") yield* stair(k, s, l, f, at, left);
-  else yield* basket(k, l, f, at);
-  // (What stands out against sand, salt, grass, black stone and red.)
-  const dye = land === "black" ? OCHRE : land === "canyon" ? LINEN : temper === "cold" && !land ? NIGHT : MADDER, side = -Math.sign(l.sign[0]) || 1, tall = s.haven.table.top - l.y, last = l.rests[l.rests.length - 1];
+  else yield* basket(k, s, l, f, at);
+  // (What stands out against black stone, against red, and against all the rest. Even the cold havens, which fly nothing but grey, have this one red mark.)
+  const dye = land === "black" ? OCHRE : land === "canyon" ? INDIGO : MADDER, side = -Math.sign(l.sign[0]) || 1, tall = s.haven.table.top - l.y, last = l.rests[l.rests.length - 1];
   if (last) strip(k, at, last.at[0] + Math.sign(last.at[0]) * last.hu * 0.1, 0.9, last.at[2] + last.hr + 0.10, 10, dye);
   else if (l.kind === "basket") strip(k, at, 0.85, 1.75, l.line[0][1] - 1.1, 12, dye); else strip(k, at, side * 1.25, 0.05, l.line[0][1] + 0.02, Math.min(13, tall * 0.45), dye);
   sign(k, s, at, l.sign, dye);
@@ -46,10 +46,10 @@ function strip(k: Kit, at: At, u: number, y: number, r: number, long: number, dy
 function rag(k: Kit, s: Site, [x, y, z]: P3, long: number, wide: number, dye: number): void {
   const c = Math.cos(s.face), q = Math.sin(s.face), wx = c * WIND.x + q * WIND.z, wz = c * WIND.z - q * WIND.x, phase = k.roll();
   k.use(CLOTH, dye);
-  k.sheet(5, 2, (u, v, p) => {
-    // (Gathered at the knot, frayed at its end, and it hangs a little.)
-    const w = wide * mix(0.25, 1, Math.min(1, u * 2.2)) * (1 - 0.35 * u * Math.abs(v - 0.5) * 2), out = u * long * (0.86 + 0.14 * (v - 0.5) * 2);
-    p.x = x + wx * out + wz * 0.10 * Math.sin(u * 5 + phase * 9); p.z = z + wz * out - wx * 0.10 * Math.sin(u * 5 + phase * 9); p.y = y + (v - 0.5) * w - 0.42 * long * u * u;
+  k.sheet(7, 4, (u, v, p) => {
+    // (Gathered at the knot, and the wind has eaten its end: a long tatter here, a short one there.)
+    const w = wide * mix(0.35, 1, Math.min(1, u * 3)) * (1 - 0.25 * u), out = u * long * (1 - u * [0.34, 0, 0.26, 0.08, 0.42][(Math.round(v * 4) + Math.floor(phase * 5)) % 5]);
+    p.x = x + wx * out + wz * 0.10 * Math.sin(u * 5 + phase * 9); p.z = z + wz * out - wx * 0.10 * Math.sin(u * 5 + phase * 9); p.y = y + (v - 0.5) * w - 0.34 * long * u * u + 0.05 * Math.sin(u * 8 + phase * 20);
     p.a = u * long; p.b = v * wide; p.c = 0.55 * u; p.d = phase; p.open = 1;
   });
 }
@@ -138,7 +138,7 @@ function* stair(k: Kit, s: Site, l: Ladder, f: Frame, at: At, left: boolean): Ge
   }
 }
 
-function* basket(k: Kit, l: Ladder, f: Frame, at: At): Generator<void> {
+function* basket(k: Kit, s: Site, l: Ladder, f: Frame, at: At): Generator<void> {
   const [, r] = l.line[0], low = l.line[1][0], floorY = low + 0.30, tip: Spot = [0, 2.0, r];
   // On the table: a boom in the fork of two crossed legs, its tail held down by a crate of stones, and the drum on which the rope is wound.
   k.use(WOOD, 0); beam(k, at(0, 0.98, 29.7), at(0, tip[1] + 0.13, r + 0.35), 0.11, 0.13);
@@ -155,6 +155,8 @@ function* basket(k: Kit, l: Ladder, f: Frame, at: At): Generator<void> {
   const hook = floorY + 2.35, line: P3[] = [at(0.05, 0.9, 30.5), at(0, tip[1] + 0.09, r - 0.05), at(0, tip[1] - 0.05, r + 0.2)], n = 14; for (let i = 1; i <= n; i++) line.push(at(0, mix(tip[1] - 0.12, hook, i / n), r + 0.2 * (1 - i / n)));
   k.use(WOOD, 0); k.rope(line, 0.030); k.use(WOOD, 0); k.rope(k.hang(at(-0.5, 0.05, 34.05), at(-1.15, low + 0.35, r + 0.5), 0, 12).map(([x, y, z], i): P3 => { const q = Math.sin(i / 12 * Math.PI) * 0.5; return [x + q * f.s, y, z + q * f.c]; }), 0.014, 0.35);
   k.use(WOOD, 0); k.pole([at(-1.15, low - 0.3, r + 0.5), at(-1.18, low + 0.5, r + 0.55)], 0.045, 5, 0, true);
+  // (Rags in it, so that one sees where it hangs, and that it is not a crack in the wall behind.)
+  for (const up of [6.5, 13, 22, 34, 50]) if (up < -low - 8) rag(k, s, at(0.02, low + up, r), 1.3 + 0.02 * up, 0.42, up < 10 ? MADDER : INDIGO);
   yield;
   // The basket on a few planks: woven of reed round a frame, its rim bound with cloth.
   const [x, , z] = at(0, 0, r), y = f.y + floorY; floor(k, { x, z, y: y - 0.02, hx: 1.05, hz: 0.95, turn: f.turn, sx: 0, sz: 0, cross: true, gone: 0, rail: false, gates: [], first: 0, last: 0 }, { beams: false });

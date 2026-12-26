@@ -174,7 +174,7 @@ function stair(h: Haven, way: number, side: number): Ladder | null {
     for (const [pu, pr] of last ? [[u + dir(k) * 0.62, r1 - 0.12]] : [[u + dir(k) * 0.62, r1 - 0.12], [u + dir(k) * 0.62, r0 + 0.12], [u - dir(k) * 0.55, r1 - 0.12]]) { const y = under(h, way, pu, pr); if (y < low - UNEVEN) return null; posts.push([pu, y, pr]); }
     rests.push({ at: [u, up(k + 1), (r0 + r1) / 2], hu: 0.76, hr: (r1 - r0) / 2, posts });
   }
-  const f = flights[0]; return finish(h, "stair", way, [f.a[0] - first * 0.95, 0, f.a[2] + 0.15], [rests[n - 1].at[0], 0, 30.4], [f.a[0] - first * 0.5, 0, f.a[2] + 1.35], { flights, rests });
+  const f = flights[0]; return finish(h, "stair", way, [f.a[0] - first * 0.95, 0, f.a[2] + 0.15], [rests[n - 1].at[0], 0, 30.4], [f.a[0] - first * 1.9, 0, f.a[2] + 0.95], { flights, rests });
 }
 
 /** How far its boom stands out over the rim, and how deep a basket goes down at least and at most (m). */
