@@ -143,7 +143,7 @@ export function bendLimbs(b: Bones, p: Pose): void {
 export function hold(b: Bones, much: number): void {
   const { m } = b, h = HAND * 12, i = FLARE * 12, [ax, ay] = ALONG, r = HAND * 3;
   // In the hand as it was cut: up the tube is towards the thumb and a little along the fingers.
-  const lean = 0.62, ux = ax * Math.sin(lean), uy = ay * Math.sin(lean), uz = -Math.cos(lean), px = ay, py = -ax;
+  const lean = 1.02, ux = ax * Math.sin(lean), uy = ay * Math.sin(lean), uz = -Math.cos(lean), px = ay, py = -ax;
   const put = (o: number, x: number, y: number, z: number): void => { m[i + o] = (m[h] * x + m[h + 3] * y + m[h + 6] * z) * much; m[i + o + 1] = (m[h + 1] * x + m[h + 4] * y + m[h + 7] * z) * much; m[i + o + 2] = (m[h + 2] * x + m[h + 5] * y + m[h + 8] * z) * much; };
   put(3, ux, uy, uz); put(0, px, py, 0); put(6, py * uz, -px * uz, px * uy - py * ux);
   const x = REST[r] + ax * (0.092) + px * 0.026, y = REST[r + 1] + ay * 0.092 + py * 0.026, z = REST[r + 2];

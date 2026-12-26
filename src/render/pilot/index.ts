@@ -69,7 +69,7 @@ const PLACES = [HIPS, ARMS, ARMS + LIMB, LEGS, LEGS + LIMB], WAYS = [ARMS + POIN
 
 /** What throws a pilot's shadow: from joint to joint, how thick; those of the left side follow by themselves. */
 const CASTS: readonly (readonly [number, number, number, number])[] = [[CHEST, NECK, 0.150, 0.120], [BELLY, CHEST, 0.140, 0.150]];
-const PAIRS: readonly (readonly [number, number, number, number])[] = [[UPPER, FORE, 0.074, 0.060], [FORE, HAND, 0.060, 0.045], [HAND, FINGERS, 0.040, 0.034], [SHIN, FOOT, 0.062, 0.050], [FOOT, TOES, 0.048, 0.036], [THIGH, KNEE, 0.090, 0.070]];
+const PAIRS: readonly (readonly [number, number, number, number])[] = [[UPPER, FORE, 0.074, 0.060], [FORE, HAND, 0.060, 0.045], [HAND, FINGERS, 0.040, 0.034], [SHIN, FOOT, 0.062, 0.050], [THIGH, KNEE, 0.090, 0.070]];
 
 /** Moves a pilot on and works out all of it. Nothing of this needs a graphics card. */
 export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: number, cloth: boolean): void {
@@ -98,7 +98,7 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   o.out += ((p.deed === "flare" ? 1 : 0) - o.out) * (1 - Math.exp(-(p.deed === "flare" ? 9 : 16) * dt)); if (o.out < 0.02 && p.deed !== "flare") o.out = 0;
   hold(bones, o.out); o.flare = p.deed === "flare" ? flare * Math.min(1, o.out * 1.2) : 0;
   const sits = p.deed === "sit", under = sits ? p.y : p.deed === "board" && at && p.done > 0.75 ? at.y : p.y - 0.02;
-  swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, yaw, windX: p.wind.x, windZ: p.wind.z, under, floor: sits ? p.y - task.seat : p.y - 0.02 }, dt, cloth);
+  swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, yaw, windX: p.wind.x, windZ: p.wind.z, under, floor: sits ? p.y - task.seat : p.y - 0.02, laps: whole }, dt, cloth);
 }
 
 /** Writes its row of numbers. `zero`: the place the numbers count from, in the world. */
@@ -110,7 +110,7 @@ export function tell(o: One, out: Float32Array, row: number, ox: number, oz: num
     const i = j * 12, a = at + (AT_JOINTS + j * 3) * 4;
     for (let k = 0; k < 4; k++) { const x = m[i + k * 3], y = m[i + k * 3 + 1], z = m[i + k * 3 + 2]; out[a + k] = x * c - z * s; out[a + 4 + k] = y; out[a + 8 + k] = x * s + z * c; }
   }
-  let l = at + AT_LIMBS * 4, midX = 0, midZ = 0;
+  let l = at + AT_LIMBS * 4;
   const end = (x: number, y: number, z: number, r: number): void => { out[l] = x * c - z * s; out[l + 1] = y; out[l + 2] = x * s + z * c; out[l + 3] = r; l += 4; };
   const limb = (a: number, b: number, r0: number, r1: number): void => { end(spots[a * 3], spots[a * 3 + 1], spots[a * 3 + 2], r0); end(spots[b * 3], spots[b * 3 + 1], spots[b * 3 + 2], r1); };
   // The head stands over its joint; the shoulders are a bar across.
@@ -125,10 +125,10 @@ export function tell(o: One, out: Float32Array, row: number, ox: number, oz: num
     raw(x / COLS, y / COLS + (r > 1 ? 0.06 : 0), z / COLS, r > 1 ? 0.150 : 0.125);
   }
   const first = 2 * COLS * ROWS; for (const [a, b] of [[1, 4], [4, 8]]) for (const r of [a, b]) { const i = (first + r * TAIL_COLS) * 3; raw((q[i] + q[i + 3]) / 2, (q[i + 1] + q[i + 4]) / 2, (q[i + 2] + q[i + 5]) / 2, 0.055); }
-  for (; l < at + (AT_LIMBS + LIMBS * 2) * 4; l++) out[l] = 0;
-  { const h = 0; midX = spots[h] * c - spots[h + 2] * s; midZ = spots[h] * s + spots[h + 2] * c; }
+  // (The feet come last: see `past` in pilot.glsl.ts.)
+  for (const e of [0, EACH]) limb(FOOT + e, TOES + e, 0.048, 0.036);
   // Where the body is over the ground, and how high that is against its own zero.
-  out[at + 8] = midX; out[at + 9] = midZ;
+  out[at + 8] = spots[0] * c - spots[2] * s; out[at + 9] = spots[0] * s + spots[2] * c;
   tellNets(o.swing, o.x, o.y, o.z, out, at + AT_SKIRT * 4, at + AT_TAIL * 4);
 }
 

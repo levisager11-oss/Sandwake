@@ -12,7 +12,7 @@ export const HIP = SIDE + 10, THIGH = SIDE + 11, KNEE = SIDE + 12, SHIN = SIDE +
 export const JOINTS = SIDE + 2 * EACH;
 
 /** So far the arms are held out (radians), and how long their two parts are, and those of the legs. */
-export const OUT = 40 * Math.PI / 180, ARM = 0.278, FOREARM = 0.252, LEG = 0.428, SHANK = 0.404;
+export const OUT = 24 * Math.PI / 180, ARM = 0.278, FOREARM = 0.252, LEG = 0.428, SHANK = 0.404;
 /** From the wrist to the knuckles, and on to the middle joint of the fingers. */
 export const PALM = 0.092, FINGER = 0.042;
 /** How high the ankle is over the ground, and how far the ball of the foot lies before it. */
@@ -28,7 +28,7 @@ const put = (joint: number, x: number, y: number, z: number): void => {
   if (joint >= SIDE) REST.set([-x, y, z], (joint + EACH) * 3);
 };
 const arm = (joint: number, far: number, z = 0): void => put(joint, SHOULDERS[0] + s * far, SHOULDERS[1] - c * far, SHOULDERS[2] + z);
-export const SHOULDERS = [0.172, 1.405, 0.014] as const;
+export const SHOULDERS = [0.166, 1.402, 0.016] as const;
 put(PELVIS, 0, 0.965, 0.004); put(BELLY, 0, 1.07, 0.008); put(CHEST, 0, 1.20, 0.014); put(NECK, 0, 1.468, 0.024); put(HEAD, 0, 1.548, 0.012); put(FLARE, 0, 0, 0);
 put(COLLAR, 0.03, 1.425, 0.01); arm(SHOULDER, 0); arm(UPPER, 0); arm(ELBOW, ARM); arm(FORE, ARM);
 arm(CUFF, ARM + FOREARM); arm(HAND, ARM + FOREARM); arm(FINGERS, ARM + FOREARM + PALM); arm(TIPS, ARM + FOREARM + PALM + FINGER); arm(THUMB, ARM + FOREARM + 0.022, -0.026);
@@ -46,6 +46,8 @@ export const DROP = 0.122, REACH = 0.118;
 
 /** A row of numbers in the texture belongs to each pilot: where it stands, the joints, what throws its shadow, the nets. */
 export const LIMBS = 20;
+/** Of these the shins and the thighs, the right one of each (see index.ts). */
+export const LEG_LIMBS = [10, 12] as const;
 export const AT_JOINTS = 4, AT_LIMBS = AT_JOINTS + JOINTS * 3, AT_SKIRT = AT_LIMBS + LIMBS * 2, SKIRT_WIDE = COLS + 2, AT_TAIL = AT_SKIRT + 2 * SKIRT_WIDE * (ROWS + 2), TAIL_WIDE = TAIL_COLS + 2, WIDTH = AT_TAIL + TAIL_WIDE * (TAIL_ROWS + 2);
 
 export const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;

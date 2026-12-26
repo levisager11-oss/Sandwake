@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, Float32BufferAttribute, Int8BufferAttr
 import { EACH, SIDE, SKIRT, TAIL } from "./form";
 
 /** What something is made of. (The shader knows how each of them looks.) */
-export const COAT = 0, LEATHER = 1, BOOT = 2, GLOVE = 3, SCARF = 4, WOOL = 5, WRAP = 6, BRASS = 7, GLASS = 8, SOLE = 9, STICK = 10, FLAME = 11, HORN = 12, GROUND = 13;
+export const COAT = 0, LEATHER = 1, BOOT = 2, GLOVE = 3, SCARF = 4, WOOL = 5, WRAP = 6, BRASS = 7, GLASS = 8, SOLE = 9, STICK = 10, FLAME = 11, HORN = 12, FLEECE = 13, CAP = 14, GROUND = 15;
 
 /** A point while it is laid: its place; metres on its material; the joint it hangs on, the next one and that one's share. */
 export interface Point {
@@ -15,7 +15,7 @@ export interface Point {
 }
 /** Pieces round and along, for each of the three forms. What has none is left out there. */
 export type Size = readonly (readonly [number, number])[];
-export interface Lay { /** Its last column is its first one. */ closed?: boolean; /** The other side is the outer one. */ flip?: boolean }
+export interface Lay { /** Its last column is its first one. */ closed?: boolean; /** The other side is the outer one. */ flip?: boolean; /** It only knows its own rows and columns, not what lies between them. */ steps?: boolean }
 
 export const FORMS = 3;
 
@@ -34,7 +34,7 @@ export class Cut {
   /** Both sides, one after the other. */
   both(lay: (side: 1 | -1) => void): void { this.mirror = false; lay(1); this.mirror = true; lay(-1); this.mirror = false; }
 
-  net(size: Size, part: number, f: (u: number, v: number, p: Point) => void, { closed = false, flip = false }: Lay = {}): void {
+  net(size: Size, part: number, f: (u: number, v: number, p: Point) => void, { closed = false, flip = false, steps = false }: Lay = {}): void {
     const n = size[this.form];
     if (!n || !n[0]) return;
     const [nu, nv] = n, row = nu + 1, { at, normal, on, how, look, mirror } = this, first = at.length / 3, side = mirror ? -1 : 1;
@@ -51,19 +51,25 @@ export class Cut {
       how.push(joint(w > 254 ? p.b : p.a), joint(p.b), w > 254 ? 0 : w, part);
       look.push(byte(p.shade), byte(p.wear), byte(p.dust), 0);
     }
-    const own = [0, 0, 0];
+    // Which way it faces is asked closely round each point, so that a fold narrower than a piece of the net still shows in the light.
+    const own = [0, 0, 0], q = [0, 1, 2, 3].map((): Point => ({ ...p })), hu = 0.30 / nu, hv = 0.30 / nv;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
-      if (loose) {
-        // On cloth that swings z is how far it stands off the sheet: what is told is how that changes along and down it.
-        const q = (di: number, dj: number, k: number): number => get(Math.min(nu, Math.max(0, i + di)), Math.min(nv, Math.max(0, j + dj)), k), du = (q(1, 0, 0) - q(-1, 0, 0)) || 1e9, dv = (q(0, 1, 1) - q(0, -1, 1)) || 1e9;
-        normal.push(tilt((q(1, 0, 2) - q(-1, 0, 2)) / du * 7), tilt((q(0, 1, 2) - q(0, -1, 2)) / dv * 8), 0, 0);
-        continue;
-      }
+      const u = closed && i === nu ? 0 : i / nu, v = j / nv, round = (w: number): number => closed ? w - Math.floor(w) : Math.min(1, Math.max(0, w));
+      if (loose || !steps) {
+        for (let k = 0; k < 4; k++) {
+          const mid = k > 1 ? v : Math.min(0.985, Math.max(0.015, v)); q[k].shade = 1;
+          f(round(u + (k === 0 ? -hu : k === 1 ? hu : 0)), Math.min(1, Math.max(0, mid + (k === 2 ? -hv : k === 3 ? hv : 0))), q[k]);
+        }
+        const [a, b, c, d] = q;
+        if (loose) {
+          // On cloth that swings z is how far it stands off the sheet: what is told is how that changes along and down it.
+          normal.push(tilt((b.z - a.z) / ((b.x - a.x) || 1e9) * 7), tilt((d.z - c.z) / ((d.y - c.y) || 1e9) * 8), 0, 0);
+          continue;
+        }
+        cross(b.x - a.x, b.y - a.y, b.z - a.z, d.x - c.x, d.y - c.y, d.z - c.z, own);
+      } else this.across(get, i, j, nu, nv, closed, own);
       // (At a pole or a sharp edge a neighbour helps out.)
-      for (let k = 0; k < 3; k++) {
-        this.across(get, i, Math.min(nv, j + k), nu, nv, closed, own); if (Math.hypot(...own) > 1e-9) break;
-        this.across(get, i, Math.max(0, j - k), nu, nv, closed, own); if (Math.hypot(...own) > 1e-9) break;
-      }
+      for (let k = 1; k < 3 && Math.hypot(...own) < 1e-10; k++) { this.across(get, i, Math.min(nv, j + k), nu, nv, closed, own); if (Math.hypot(...own) < 1e-10) this.across(get, i, Math.max(0, j - k), nu, nv, closed, own); }
       const l = (flip ? -127 : 127) / (Math.hypot(...own) || 1);
       normal.push(Math.round(own[0] * l * side), Math.round(own[1] * l), Math.round(own[2] * l), 0);
     }
@@ -80,8 +86,7 @@ export class Cut {
   }
   private across(get: (i: number, j: number, k: number) => number, i: number, j: number, nu: number, nv: number, closed: boolean, out: number[]): void {
     const i0 = closed ? (i - 1 + nu) % nu : Math.max(0, i - 1), i1 = closed ? (i + 1) % nu : Math.min(nu, i + 1), j0 = Math.max(0, j - 1), j1 = Math.min(nv, j + 1);
-    const ax = get(i1, j, 0) - get(i0, j, 0), ay = get(i1, j, 1) - get(i0, j, 1), az = get(i1, j, 2) - get(i0, j, 2), bx = get(i, j1, 0) - get(i, j0, 0), by = get(i, j1, 1) - get(i, j0, 1), bz = get(i, j1, 2) - get(i, j0, 2);
-    out[0] = ay * bz - az * by; out[1] = az * bx - ax * bz; out[2] = ax * by - ay * bx;
+    cross(get(i1, j, 0) - get(i0, j, 0), get(i1, j, 1) - get(i0, j, 1), get(i1, j, 2) - get(i0, j, 2), get(i, j1, 0) - get(i, j0, 0), get(i, j1, 1) - get(i, j0, 1), get(i, j1, 2) - get(i, j0, 2), out);
   }
   /** (Triangles that have shrunk to a line at a pole are left out.) */
   private face(a: number, b: number, c: number, turned: boolean): void {
@@ -101,6 +106,7 @@ export class Cut {
     return g;
   }
 }
+const cross = (ax: number, ay: number, az: number, bx: number, by: number, bz: number, out: number[]): void => { out[0] = ay * bz - az * by; out[1] = az * bx - ax * bz; out[2] = ax * by - ay * bx; };
 const byte = (v: number): number => Math.round(255 * Math.min(1, Math.max(0, v)));
 /** A slope of up to 1.5 in a small number. */
 const tilt = (v: number): number => Math.round(127 * Math.min(1, Math.max(-1, v / 1.5)));

@@ -2,7 +2,7 @@
 // one another; the skirts want to keep the shape they were cut in, and none may get into a leg, the body or the ground.
 // Everything in the world, so that what the pilot does by moving is there by itself.
 import { noise } from "../../world/noise";
-import { ANKLE, CHEST, COLS, DROP, EACH, HEAD, mix, PELVIS, REACH, REST, ROWS, SHIN, FOOT, TAIL_COLS, TAIL_ROWS, THIGH, UPPER, FORE, NECK } from "./form";
+import { CHEST, COLS, DROP, EACH, ease, HEAD, mix, PELVIS, REACH, REST, ROWS, SHIN, FOOT, TAIL_COLS, TAIL_ROWS, THIGH, UPPER, FORE } from "./form";
 import { onTrunk } from "./coat";
 import type { Bones } from "./bones";
 
@@ -22,7 +22,7 @@ for (let side = 0, at = [0, 0, 0]; side < 2; side++) for (let c = 0; c < COLS; c
 }
 for (let i = 0; i < SKIRTS - ROWS; i++) beside[i] = Math.hypot(cutAt[i * 3] - cutAt[(i + ROWS) * 3], cutAt[i * 3 + 1] - cutAt[(i + ROWS) * 3 + 1], cutAt[i * 3 + 2] - cutAt[(i + ROWS) * 3 + 2]);
 /** Where the scarf comes out from under its own folds: behind the left shoulder. */
-const ROOT = [[-0.115, 1.500, 0.092], [-0.040, 1.512, 0.135]] as const;
+const ROOT = [[-0.112, 1.512, 0.108], [-0.038, 1.520, 0.142]] as const;
 
 export interface Swing { at: Float64Array; was: Float64Array; there: boolean; t: number; last: number }
 export const newSwing = (): Swing => ({ at: new Float64Array(ALL * 3), was: new Float64Array(ALL * 3), there: false, t: 0, last: 1 / 60 });
@@ -43,8 +43,11 @@ function push(at: Float64Array, k: number, first: number, last: number): void {
   }
 }
 
-/** Where it stands in the world and which way it faces; the wind (m/s); how high the ground or the seat is under the hips and under the feet. */
-export interface Stand { x: number; y: number; z: number; yaw: number; windX: number; windZ: number; under: number; floor: number }
+/**
+ * Where it stands in the world and which way it faces; the wind (m/s); how high the ground or the seat is under the hips and
+ * under the feet. `laps`: it sits, kneels or climbs, and its coat goes along with its thighs where these are raised.
+ */
+export interface Stand { x: number; y: number; z: number; yaw: number; windX: number; windZ: number; under: number; floor: number; laps: boolean }
 
 /** Moves on by `dt`. Without `live` (far away) everything just hangs as it was cut. */
 export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): void {
@@ -56,16 +59,16 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): 
   if (h <= 0 && !fresh) return;
   for (let i = 0; i < SOLIDS; i++) {
     const e = (i & 1) * EACH;
-    if (i < 2) limb(i, b, THIGH + e, SHIN + e, 0.112, 0.090, 0, 0, 0); else if (i < 4) limb(i, b, SHIN + e, FOOT + e, 0.088, 0.072, 0, 0, 0); else if (i === 4) limb(i, b, THIGH, THIGH + EACH, 0.128, 0.128, 0, 0, 0.0);
-    else if (i === 5) limb(i, b, PELVIS, CHEST, 0.150, 0.150, 0, 0, 0); else if (i === 6) limb(i, b, CHEST, HEAD, 0.170, 0.115, 0, 0, 0.01); else limb(i, b, UPPER + e, FORE + e, 0.085, 0.075, 0, 0, 0);
+    if (i < 2) limb(i, b, THIGH + e, SHIN + e, 0.118, 0.098, 0, 0, 0); else if (i < 4) limb(i, b, SHIN + e, FOOT + e, 0.094, 0.076, 0, 0, 0); else if (i === 4) limb(i, b, THIGH, THIGH + EACH, 0.128, 0.128, 0, 0, 0.0);
+    else if (i === 5) limb(i, b, PELVIS, CHEST, 0.150, 0.150, 0, 0, 0); else if (i === 6) limb(i, b, CHEST, HEAD, 0.176, 0.148, 0, 0, 0.004); else limb(i, b, UPPER + e, FORE + e, 0.085, 0.075, 0, 0, 0);
     const o = i * 8, x = solid[o], z = solid[o + 2], dx = solid[o + 3], dz = solid[o + 5]; solid[o] = X(x, z); solid[o + 1] += w.y; solid[o + 2] = Z(x, z); solid[o + 3] = dx * cy - dz * sy; solid[o + 5] = dx * sy + dz * cy;
   }
   const ratio = fresh ? 0 : h / s.last; s.last = h || s.last;
-  const wind = Math.hypot(w.windX, w.windZ);
+  const wind = Math.hypot(w.windX, w.windZ); let lapX = 0, lapY = 0, lapZ = 0;
   for (let n = 0; n < steps; n++) {
     const keep = Math.exp(-3.4 * h) * (n ? 1 : ratio), g = -9.8 * h * h, gust = 1 + 0.45 * noise(s.t * 1.1, 3.1, 611) + 0.25 * noise(s.t * 3.7, 5.7, 612), drag = 0.75 * h * h * gust;
     for (let side = 0; side < 2; side++) for (let c = 0; c < COLS; c++) {
-      const first = side * PANEL + c * ROWS;
+      const first = side * PANEL + c * ROWS, q = (THIGH + side * EACH) * 12, lap = w.laps ? ease(0.75, 0.10, m[q + 4]) : 0;
       for (let r = 0; r < ROWS; r++) {
         const i = first + r, k = i * 3, a = cutAt[k], d = cutAt[k + 1], e = cutAt[k + 2];
         if (r === 0) {
@@ -76,9 +79,12 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): 
         // Its shape as it was cut, hung from the belt: held stiffly above, loosely at the hem, and not at all by somebody who lies.
         const t = first * 3, lx = a - cutAt[t], ly = d - cutAt[t + 1], lz = e - cutAt[t + 2], v = r / (ROWS - 1);
         if (fresh) { const x = m[0] * a + m[3] * d + m[6] * e + hx, y = m[1] * a + m[4] * d + m[7] * e + hy, z = m[2] * a + m[5] * d + m[8] * e + hz; was[k] = at[k] = X(x, z); was[k + 1] = at[k + 1] = y + w.y; was[k + 2] = at[k + 2] = Z(x, z); }
+        // Round a raised thigh it lies as it lay round the hanging one: over it in front, and under it behind, where one sits on it.
+        if (lap > 0) { const u = a, f = d + REST[1], g = e + REST[2]; lapX = m[q] * u + m[q + 3] * f + m[q + 6] * g + m[q + 9]; lapY = m[q + 1] * u + m[q + 4] * f + m[q + 7] * g + m[q + 10] + w.y; const lz = m[q + 2] * u + m[q + 5] * f + m[q + 8] * g + m[q + 11]; lapZ = Z(lapX, lz); lapX = X(lapX, lz); if (lapY < w.under + 0.014) lapY = w.under + 0.014; if (fresh) { was[k] = at[k] += (lapX - at[k]) * lap; was[k + 1] = at[k + 1] += (lapY - at[k + 1]) * lap; was[k + 2] = at[k + 2] += (lapZ - at[k + 2]) * lap; } }
         const vx = (at[k] - was[k]) * keep, vy = (at[k + 1] - was[k + 1]) * keep, vz = (at[k + 2] - was[k + 2]) * keep; was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2];
-        const flap = 1 + 0.5 * v * noise(s.t * 2.3 + c * 0.31, side * 4 + v, 613), stiff = (1 - Math.exp(-(34 * (1 - v) ** 2 + 5.5) * h)) * up * up;
+        const flap = 1 + 0.5 * v * noise(s.t * 2.3 + c * 0.31, side * 4 + v, 613), stiff = (1 - Math.exp(-(34 * (1 - v) ** 2 + 5.5) * h)) * up * up * (1 - lap);
         let x = at[k] + vx + w.windX * drag * flap, y = at[k + 1] + vy + g, z = at[k + 2] + vz + w.windZ * drag * flap;
+        if (lap > 0) { const much = lap * (1 - Math.exp(-[0, 30, 26, 16, 3, 0][r] * h)); x += (lapX - x) * much; y += (lapY - y) * much; z += (lapZ - z) * much; }
         x += (at[t] + lx * cy - lz * sy - x) * stiff; y += (at[t + 1] + ly - y) * stiff; z += (at[t + 2] + lx * sy + lz * cy - z) * stiff;
         at[k] = x; at[k + 1] = y; at[k + 2] = z;
       }
@@ -152,4 +158,3 @@ function net(at: Float64Array, from: number, cols: number, rows: number, stepC: 
     for (let c = 0; c < wide; c++) { const o = to + c * 4 + q, d = wide * 4; out[o] = 2 * out[o + d] - out[o + 2 * d]; out[o + (rows + 1) * d] = 2 * out[o + rows * d] - out[o + (rows - 1) * d]; }
   }
 }
-void ANKLE; void NECK;

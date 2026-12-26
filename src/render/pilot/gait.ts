@@ -30,7 +30,7 @@ export const near = (a: number): number => a - 2 * PI * Math.round(a / (2 * PI))
 /** Its middle lies so far before the ankle (m). */
 const MIDDLE = 0.077;
 /** How far apart the feet of somebody are who stands, and where: to the side, ahead, turned out; the left one a little back. */
-const HOME = [[0.115, 0.045, 0.24], [-0.125, -0.055, -0.30]] as const;
+const HOME = [[0.125, 0.045, 0.26], [-0.140, -0.055, -0.34]] as const;
 /** The walker's prints lie this far before it (see walker.ts and tracks.ts). */
 const AHEAD = 0.36;
 const S = [0, 0, 0];
@@ -74,15 +74,15 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
   const lean = goA * going * (0.045 + 0.028 * Math.min(g.pace, 2.2)) + goA * 0.13 * run + rise * 0.45 - windA * 0.85 - 0.20 * slide, side = goR * going * 0.07 - windR * 0.8;
   const bob = swing * (1 - run) * -0.019 * Math.cos(2 * PI * w.gait) - swing * run * 0.034 * Math.cos(2 * PI * (w.gait - 0.36));
   const high = 0.953 - 0.022 * going - 0.035 * run - 0.07 * Math.max(0, -rise) - 0.05 * Math.max(0, rise) - 0.13 * slide - 0.02 * blow - 0.008 * Math.abs(shift);
-  v[HIPS] = 0.052 * shift + sway - 0.020 * s * swing * (1 - 0.4 * run) + side * 0.55; v[HIPS + 1] = high + bob; v[HIPS + 2] = -(lean * 0.35) + (0.085 - 0.03 * run) * going * goA + 0.08 * slide + windA * 0.25;
-  v[HIPS_TURN] = (0.10 + 0.07 * run) * c * swing + 0.05 * shift; v[HIPS_TURN + 1] = -lean * 0.55 - 0.03 - 0.03 * run; v[HIPS_TURN + 2] = (0.065 * s * swing) - 0.085 * shift + side * 0.4;
-  v[BREAST] = -(0.13 + 0.10 * run) * c * swing - 0.04 * shift + clamp(near(w.yaw - g.yaw), -0.9, 0.9) * 0.30; v[BREAST + 1] = -lean - 0.02 + 0.012 * breath * deep - 0.10 * g.breath * (1 - going); v[BREAST + 2] = -0.02 * s * swing + 0.055 * shift + side + goR * going * 0.03;
+  v[HIPS] = 0.062 * shift + sway - 0.020 * s * swing * (1 - 0.4 * run) + side * 0.55; v[HIPS + 1] = high + bob; v[HIPS + 2] = -(lean * 0.35) + 0.055 * going * goA + 0.08 * slide + windA * 0.25;
+  v[HIPS_TURN] = (0.10 + 0.07 * run) * c * swing + 0.05 * shift; v[HIPS_TURN + 1] = -lean * 0.55 - 0.03 - 0.03 * run; v[HIPS_TURN + 2] = (0.065 * s * swing) - 0.10 * shift + side * 0.4;
+  v[BREAST] = -(0.13 + 0.10 * run) * c * swing - 0.04 * shift + clamp(near(w.yaw - g.yaw), -0.9, 0.9) * 0.30; v[BREAST + 1] = -lean - 0.02 + 0.012 * breath * deep - 0.10 * g.breath * (1 - going); v[BREAST + 2] = -0.02 * s * swing + 0.070 * shift + side + goR * going * 0.03;
   // Now and then whoever stands about looks round.
   const about = idle * (1 - ease(0.05, 0.5, Math.abs(near(w.yaw - g.yaw)))) * ease(0.12, 0.45, noise(g.t * 0.13, 3.7 + g.dice * 23, 593)) * clamp(3 * noise(g.t * 0.21, 9.1 + g.dice * 13, 594), -1, 1);
   v[FACE] = clamp(near(w.yaw - g.yaw), -1.15, 1.15) + 0.75 * about - 0.3 * (v[BREAST] - 0) * swing; v[FACE + 1] = clamp(w.pitch, -0.9, 0.9) * 0.85 - 0.02 - 0.05 * Math.abs(about) - 0.5 * Math.abs(windA) * ease(0, 0.3, blow) + 0.018 * s * s * swing; v[FACE + 2] = 0.3 * v[BREAST + 2] + 0.05 * about;
 
   // --- Feet ---
-  const stay = mix(0.56, 0.36, run);
+  const stay = mix(0.50, 0.36, run);
   for (let k = 0; k < 2; k++) {
     const f = g.feet[k], o = LEGS + k * LIMB, sgn = k ? -1 : 1, on = w.gait / 2 - (k ? 0 : 0.5), phase = on - Math.floor(on);
     let ax: number, ay: number, az: number, yaw: number, up: number, bend = 0;
@@ -91,12 +91,12 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
       if (phase < stay) {
         // Down. It stays there, and rolls over its ball at the end.
         if (f.up || f.step < 2) { const early = phase * 2 * step; set(f, w.x + g.goX * (AHEAD - early) - g.goZ * wide, w.z + g.goZ * (AHEAD - early) + g.goX * wide, toYaw, ground); }
-        const t = phase / stay, heel = ease(0.50, 1.0, t) * mix(0.85, 1.05, run), land = (1 - ease(0, 0.13, t)) * mix(0.24, 0.05, run) * Math.max(0, goA);
+        const t = phase / stay, least = ease(0.45, 1.0, t) * mix(0.85, 1.05, run), heel = t > 0.35 ? lifted(f, w, v, k, least, cy, sy) : least, land = (1 - ease(0, 0.13, t)) * mix(0.24, 0.05, run) * Math.max(0, goA);
         [ax, ay, az] = roll(f, -heel + land); up = -heel + land + f.tilt; yaw = f.yaw; bend = heel;
       } else {
         // Through the air to where it will come down.
         f.up = true; f.toX = px; f.toZ = pz; f.toYaw = toYaw;
-        const t = (phase - stay) / (1 - stay), q = t * t * (3 - 2 * t) * 0.72 + t * 0.28, high0 = mix(0.85, 1.05, run), from = roll(f, -high0), land = mix(0.24, 0.05, run) * Math.max(0, goA), gy = f.y + (ground(px, pz) - f.y) * q;
+        const t = (phase - stay) / (1 - stay), even = mix(0.55, 0.35, run), q = t * t * (3 - 2 * t) * (1 - even) + t * even, high0 = lifted(f, w, v, k, mix(0.85, 1.05, run), cy, sy), from = roll(f, -high0), land = mix(0.24, 0.05, run) * Math.max(0, goA), gy = f.y + (ground(px, pz) - f.y) * q;
         const sx = Math.sin(toYaw), cz = Math.cos(toYaw), tx = px - sx * MIDDLE, tz = pz + cz * MIDDLE;
         ax = from[0] + (tx - from[0]) * q; az = from[2] + (tz - from[2]) * q;
         const lift = mix(0.055, 0.30, run) * Math.sin(PI * Math.min(1, t * 1.02) ** mix(0.8, 0.72, run)) + 0.02 * bell(t * 2 - 1) + 0.03 * Math.abs(rise);
@@ -159,6 +159,15 @@ function roll(f: Foot, up: number): number[] {
   const behind = bk * c + h * s, high = h * c - bk * s;
   at[0] = f.x + sx * (fore - behind); at[1] = y0 + high; at[2] = f.z - cz * (fore - behind);
   return at;
+}
+/** How far the heel comes off the sand (radians): as far as \`least\`, and as far as it takes for the leg to reach from the hip. */
+function lifted(f: Foot, w: Going, v: Pose, k: number, least: number, cy: number, sy: number): number {
+  const side = (k ? -1 : 1) * REST[THIGH * 3], hx = v[HIPS] + side, hz = v[HIPS + 2], x = w.x + hx * cy - hz * sy, z = w.z + hx * sy + hz * cy, y = w.y + v[HIPS + 1] + REST[THIGH * 3 + 1] - REST[1];
+  const short = (up: number): boolean => { const a = roll(f, -up); return (a[0] - x) ** 2 + (a[1] - y) ** 2 + (a[2] - z) ** 2 > LONGEST * LONGEST; };
+  if (!short(least)) return least;
+  let a = least, b = 1.25; if (short(b)) return b;
+  for (let i = 0; i < 6; i++) { const mid = (a + b) / 2; if (short(mid)) a = mid; else b = mid; }
+  return b;
 }
 function homeOf(g: Gait, w: Going, k: number): [number, number, number] {
   const [r, a, out] = HOME[k], s = Math.sin(g.yaw), c = Math.cos(g.yaw);

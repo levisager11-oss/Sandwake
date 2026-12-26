@@ -3,7 +3,7 @@
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { PLACE_GLSL } from "../scatter/lit.glsl";
 import * as M from "./cut";
-import { AT_JOINTS, AT_LIMBS, AT_SKIRT, AT_TAIL, COLS, LIMBS, ROWS, SKIRT, SKIRT_WIDE, TAIL, TAIL_COLS, TAIL_ROWS, TAIL_WIDE } from "./form";
+import { AT_JOINTS, AT_LIMBS, LEG_LIMBS as SKIRTED, AT_SKIRT, AT_TAIL, COLS, LIMBS, ROWS, SKIRT, SKIRT_WIDE, TAIL, TAIL_COLS, TAIL_ROWS, TAIL_WIDE } from "./form";
 import { SPREAD } from "./sheet";
 
 /** What the shader is told of each pilot: a row of numbers. */
@@ -35,6 +35,14 @@ vec3 sheet(int at, ivec2 size, int wide, vec2 p, int row, out vec3 along, out ve
   }
   return s;
 }
+/** Out of a leg, if a place on the coat has got into it: from its middle outwards, but never through to the other side. */
+vec3 clearOf(vec3 p, vec3 n, int limb, float r0, float r1, int row) {
+  vec3 a = told(${AT_LIMBS} + 2 * limb, row).xyz, e = told(${AT_LIMBS + 1} + 2 * limb, row).xyz - a, q = p - a; float t = dot(q, e) / max(dot(e, e), 1e-5); if (t < -0.08 || t > 1.08) return p;
+  t = clamp(t, 0.0, 1.0); q -= e * t; float r = mix(r0, r1, t), d = length(q); if (d >= r) return p;
+  float out_ = dot(q, n); q -= n * min(out_, 0.0); vec3 way = normalize(q + n * 0.004);
+  // (As far along that way as it takes.)
+  vec3 s = p - a - e * t; float b = dot(s, way), c = dot(s, s) - r * r; return p + way * (sqrt(max(b * b - c, 0.0)) - b);
+}
 void main() {
   int row = int(aRow + 0.5), part = int(aHow.w + 0.5), joint = int(aHow.x + 0.5);
   vec4 here = told(0, row), more = told(1, row), third = told(2, row);
@@ -59,6 +67,7 @@ void main() {
     // (What hangs over the last point goes on the same way.)
     if (tail) p += down * max(position.y - ${TAIL_ROWS - 1}.0, 0.0);
     along = normalize(along + 1e-5); down = normalize(down + 1e-5); n = normalize(cross(along, down)); if (joint == ${SKIRT + 1}) n = -n;
+    if (!tail) for (int i = 0; i < 2; i++) { p = clearOf(p, n, ${SKIRTED[1]} + i, 0.104, 0.092, row); p = clearOf(p, n, ${SKIRTED[0]} + i, 0.092, 0.076, row); }
     p += n * position.z; n = normalize(n - (along * aNormal.x + down * aNormal.y) * 1.5);
   } else {
     int k = ${AT_JOINTS} + joint * 3; vec4 a = told(k, row), b = told(k + 1, row), c = told(k + 2, row);
@@ -74,8 +83,8 @@ void main() {
 const list = (v: readonly number[]): string => v.map((n) => n.toFixed(4)).join(", ");
 /** Colour, and in the last the square of the sheet (its number, and a half more if the scale is doubled). */
 const DYES: Record<number, readonly [number, number, number, number]> = {
-  [M.COAT]: [0.150, 0.121, 0.080, 0], [M.LEATHER]: [0.098, 0.054, 0.029, 1], [M.BOOT]: [0.118, 0.069, 0.038, 1], [M.GLOVE]: [0.205, 0.121, 0.060, 1], [M.SCARF]: [1, 1, 1, 2], [M.WOOL]: [0.205, 0.172, 0.122, 3], [M.WRAP]: [0.250, 0.210, 0.148, 3],
-  [M.BRASS]: [0.520, 0.360, 0.150, 1], [M.GLASS]: [0.020, 0.026, 0.022, 1], [M.SOLE]: [0.060, 0.045, 0.034, 1], [M.STICK]: [0.330, 0.085, 0.055, 1], [M.FLAME]: [1, 0.2, 0.08, 1], [M.HORN]: [0.085, 0.060, 0.042, 1],
+  [M.COAT]: [0.118, 0.099, 0.070, 0], [M.LEATHER]: [0.072, 0.040, 0.023, 1], [M.BOOT]: [0.092, 0.052, 0.029, 1], [M.GLOVE]: [0.160, 0.112, 0.072, 1], [M.SCARF]: [1, 1, 1, 2], [M.WOOL]: [0.205, 0.172, 0.122, 3], [M.WRAP]: [0.250, 0.210, 0.148, 3],
+  [M.BRASS]: [0.520, 0.360, 0.150, 1], [M.GLASS]: [0.020, 0.026, 0.022, 1], [M.SOLE]: [0.060, 0.045, 0.034, 1], [M.STICK]: [0.330, 0.085, 0.055, 1], [M.FLAME]: [1, 0.2, 0.08, 1], [M.HORN]: [0.060, 0.044, 0.032, 1], [M.FLEECE]: [0.330, 0.280, 0.210, 1], [M.CAP]: [0.128, 0.076, 0.044, 1],
 };
 const KINDS = Object.keys(DYES).length;
 
@@ -91,8 +100,9 @@ const vec3 DUST = vec3(0.470, 0.385, 0.280);
 
 /** Share of a light that gets past the pilot's own limbs: from a place on it (or on the sand), towards \`l\`. \`slack\`: so much thinner they are taken, and nearer than \`least\` nothing counts. */
 float past(vec3 p, vec3 l, float wide, float slack, float least) {
-  float s = 1.0;
-  for (int i = 0; i < ${LIMBS}; i++) {
+  // (A boot stands closer round its foot than what stands for that here.)
+  float s = 1.0; int all = vPart.x == ${M.BOOT} || vPart.x == ${M.SOLE} ? ${LIMBS - 2} : ${LIMBS};
+  for (int i = 0; i < all; i++) {
     vec4 a = told(${AT_LIMBS} + 2 * i, vPart.y), b = told(${AT_LIMBS + 1} + 2 * i, vPart.y); if (a.w <= 0.0) continue;
     vec3 q = a.xyz - p, e = b.xyz - a.xyz;
     float el = dot(e, l), ee = dot(e, e), t = clamp((el * dot(q, l) - dot(q, e)) / max(ee - el * el, 1e-5), 0.0, 1.0);
@@ -127,7 +137,9 @@ void main() {
   }
   if (part == ${M.FLAME}) { oColour = vec4(vec3(1.0, 0.36, 0.20) * vLit.z * 26.0, 1.0); return; }
   bool inside = !gl_FrontFacing; vec3 G = normalize(vNormal) * (inside ? -1.0 : 1.0), N = G;
-  vec4 dye = DYES[part]; int square = int(dye.w); vec3 colour = part == ${M.SCARF} ? vDye : dye.rgb;
+  vec4 dye = DYES[part]; int square = int(dye.w); vec3 colour = dye.rgb;
+  // (No dye stays what it was out here: a part of it has gone, and dust has gone into the wool.)
+  if (part == ${M.SCARF}) colour = mix(vDye, vec3(dot(vDye, vec3(0.3, 0.59, 0.11))) + 0.02, 0.20) * 0.68;
   vec4 t = texture(uSheet, vec3(vOn / SPREAD[square], float(square)));
   float open = vLook.x, wear = vLook.y, dust = vLook.z, tone = t.z, dull = t.w, shine = 0.04, metal = 0.0; vec2 lean = t.xy * 2.0 - 1.0;
   // From afar its own folds are all one sees of cloth.
@@ -139,14 +151,14 @@ void main() {
     vec2 on = vec2(vOn.x * 0.36, vOn.y); t = texture(uSheet, vec3(on / 0.2, 3.0)); tone = t.z; lean = t.xy * 2.0 - 1.0; lean.y += 1.1 * (0.5 - k) * close + 1.2 * smoothstep(0.86, 1.0, k); open *= mix(0.55, 1.0, rim); wear = 0.5 * smoothstep(0.75, 0.9, k) * smoothstep(1.0, 0.95, k);
   }
   if (inside) { colour = part == ${M.COAT} ? vec3(0.115, 0.092, 0.066) : colour * 0.8; open *= 0.45; wear = 0.0; }
-  if (part != ${M.GLASS} && part != ${M.STICK}) N = leaned(G, -lean * (part == ${M.SCARF} ? 0.75 : 0.95) * mix(0.45, 1.0, close), vOn);
+  if (part != ${M.GLASS} && part != ${M.STICK}) N = leaned(G, -lean * (square == 0 ? 0.95 : part == ${M.FLEECE} ? 1.6 : 0.68) * mix(0.45, 1.0, close), vOn);
   float grit = tone - 0.48;
   colour *= clamp(1.0 + 2.1 * grit, 0.3, 2.2);
   if (part == ${M.COAT}) {
     // The wax is gone where it is rubbed: paler and duller there, dark and a little greasy where it still holds.
     float bare = smoothstep(0.45, 0.95, wear * 0.75 + tone * 0.62 + 0.10 * (1.0 - open));
     colour = mix(colour, vec3(0.270, 0.225, 0.158) * (0.7 + 0.6 * tone), 0.62 * bare); dull = mix(dull, 0.85, bare); shine = 0.045;
-  } else if (part == ${M.SCARF} || part == ${M.WOOL} || part == ${M.WRAP}) {
+  } else if (part == ${M.SCARF} || part == ${M.WOOL} || part == ${M.WRAP} || part == ${M.FLEECE}) {
     colour = mix(colour, colour * 1.25 + 0.03, 0.6 * wear); shine = 0.012;
   } else if (part == ${M.BRASS}) {
     metal = 1.0; dull = mix(0.52, 0.26, wear) + 0.25 * grit; colour = mix(vec3(0.155, 0.098, 0.050), vec3(0.640, 0.455, 0.210), smoothstep(0.15, 0.8, wear + grit)); dust *= 0.5;
@@ -157,7 +169,7 @@ void main() {
   }
   // Dust of the desert: in every hollow, on what faces up, and more and more towards the ground.
   if (part != ${M.GLASS}) {
-    float low = smoothstep(0.55, 0.02, vLook.w), lies = clamp(dust * (0.55 + 1.3 * (0.62 - tone)) + 0.42 * low * low + 0.22 * smoothstep(0.3, 0.95, G.y) * (0.4 + tone) + 0.16 * (1.0 - open), 0.0, 1.0);
+    float low = smoothstep(0.55, 0.02, vLook.w), lies = clamp(dust * (0.55 + 1.3 * (0.62 - tone)) + 0.22 * low * low + 0.22 * smoothstep(0.3, 0.95, G.y) * (0.4 + tone) + 0.16 * (1.0 - open), 0.0, 1.0);
     lies *= 1.0 - 0.65 * wear; colour = mix(colour, DUST * (0.72 + 0.5 * tone), 0.80 * lies * lies * (3.0 - 2.0 * lies)); dull = mix(dull, 0.97, lies); shine *= 1.0 - lies; metal *= 1.0 - lies;
   }
 
@@ -172,7 +184,7 @@ void main() {
   vec3 seen = R.y > 0.0 ? airLight(normalize(vec3(R.x, max(R.y, 0.02), R.z))) : uBounce * 0.9;
   vec3 F = mix(vec3(shine), colour, metal); F += (1.0 - F) * rim * (1.0 - dull) * 0.7;
   all += F * light * max(nl, 0.0) * glint * 3.14159 + F * mix(around(R, open), seen * open, (1.0 - dull) * (1.0 - dull)) * vLit.y;
-  if (part == ${M.SCARF}) {
+  if (part == ${M.SCARF} || part == ${M.FLEECE}) {
     // Wool catches the light at its edge, and lets some through where it hangs single.
     float fuzz = pow(1.0 - nv, 2.5); all += colour * fuzz * (0.45 * sky + 0.35 * light * (0.4 + 0.6 * max(dot(-V, uLamp), 0.0)));
     all += colour * colour * uSunLight * vLit.x * own * 0.22 * max(-nl, 0.0) * open;

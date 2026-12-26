@@ -47,7 +47,7 @@ const sat = (high: number): Key => {
   const low = 1 - ease(0.10, 0.34, high), ahead = mix(0.42, 0.50, low), y = -high + ANKLE;
   return {
     hips: [0, 0.112, 0.03], turn: [0, mix(0.10, 0.22, low), 0], breast: [0, mix(-0.02, -0.12, low), 0], face: [0, 0, 0],
-    arms: [[mix(0.155, 0.135, low), mix(0.225, 0.475, low), mix(-0.27, -0.33, low), 1, -0.2, 0.55, mix(0.9, 0.55, low), mix(0.15, 0.45, low), 0.26, 0.02], [mix(-0.155, -0.165, low), mix(0.225, 0.440, low), mix(-0.30, -0.27, low), -1, -0.2, 0.55, mix(0.9, 0.55, low), mix(0.15, 0.55, low), 0.30, 0.02]],
+    arms: [[mix(0.155, 0.135, low), mix(0.262, 0.490, low), mix(-0.27, -0.33, low), 1, -0.2, 0.55, mix(0.9, 0.55, low), mix(0.15, 0.45, low), 0.26, 0.02], [mix(-0.155, -0.165, low), mix(0.262, 0.460, low), mix(-0.30, -0.27, low), -1, -0.2, 0.55, mix(0.9, 0.55, low), mix(0.15, 0.55, low), 0.30, 0.02]],
     legs: [[0.135, y, -ahead, 0.14, 0, 0, 0.12, 1, -0.7, 0], [-0.145, y, -ahead + 0.06, -0.18, 0, 0, -0.14, 1, -0.7, 0]],
   };
 };
@@ -97,7 +97,7 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     if (deed === "flare") {
       // High over the head and away from the face; now and then it is swung slowly from side to side.
       const swing = (1 - 0.6 * walks) * (0.10 * Math.sin(t * 1.9) * ease(-0.15, 0.35, noise(t * 0.16, 5 + g.dice * 7, 603)) + 0.05 * noise(t * 0.5, 8, 604)), jog = 0.02 * walks * Math.cos(2 * PI * t);
-      arm(v, 0, S[0] + 0.10 + swing * 1.6, S[1] + 0.455 - Math.abs(swing) * 0.3 + jog, S[2] - 0.15 + 0.04 * Math.sin(t * 1.3), 0.95, -0.15, -0.15, 0.25, -0.10, 1);
+      arm(v, 0, S[0] + 0.13 + swing * 1.6, S[1] + 0.488 - Math.abs(swing) * 0.3 + jog, S[2] - 0.09 + 0.03 * Math.sin(t * 1.3), 0.9, -0.3, -0.75, -0.55, -0.05, 1);
       v[BREAST + 2] -= 0.05; v[FACE + 2] -= 0.04; v[ARMS + SHRUG] = 0.10;
       if (walks < 0.5) { const o = ARMS + LIMB; v[o] -= 0.03; v[o + 2] -= 0.02; }
     } else {
