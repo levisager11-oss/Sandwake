@@ -11,6 +11,58 @@ export interface Line {
   close(): void;
 }
 
+// --- The server ----------------------------------------------------------------------------------------------------------------
+/** Where the server is (wss://...). Null: there is none yet, and friends can only meet on the test page. */
+export const ROOMS: string | null = null;
+/** Why one has no seat: all four are taken; or flying together rests until tomorrow. */
+export type Refused = "full" | "rests";
+/** What the server says when it closes a line, see server/rooms. */
+const FULL = 4001, RESTS = 4002, AGAIN = 4004;
+/** How long one waits for it (ms), and before one tries again after a break: longer each time. */
+const PATIENT = 9000, TRIES = [250, 800, 2000, 4000, 8000];
+/** So much still waits to be sent (bytes): the net is slower than one speaks, and what is said now would only arrive too late. */
+const CROWDED = 6000;
+type Socket = Pick<WebSocket, "send" | "close" | "readyState" | "bufferedAmount" | "onopen" | "onmessage" | "onclose">;
+
+/** A line over the server at `home` to everybody with the same code. Null: it cannot be reached. */
+export function serverLine(home: string, code: string, open: (url: string) => Socket = (url) => new WebSocket(url)): Promise<Line | Refused | null> {
+  const me = Array.from(crypto.getRandomValues(new Uint8Array(12)), (v) => (v % 36).toString(36)).join("");
+  return new Promise((done) => {
+    let hears: (from: string, what: unknown) => void = () => {}, leaves: (who: string) => void = () => {}, ws: Socket | null = null, closed = false, there = false, tried = 0, again: ReturnType<typeof setTimeout> | undefined;
+    const line: Line = {
+      me,
+      say(what) { if (ws?.readyState === 1 && ws.bufferedAmount < CROWDED) ws.send(JSON.stringify(what)); },
+      hear(fn) { hears = fn; }, gone(fn) { leaves = fn; },
+      close() { closed = true; clearTimeout(again); wake?.removeEventListener("visibilitychange", back); globalThis.removeEventListener?.("online", back); ws?.close(1000); ws = null; },
+    };
+    const end = (what: Refused | null): void => { clearTimeout(late); if (!there) { line.close(); done(what); } };
+    const late = setTimeout(() => end(null), PATIENT);
+    function connect(): void {
+      clearTimeout(again); if (closed) return;
+      const mine = ws = open(home + "/room/" + code + "?me=" + me); let asked = false;
+      // (A seat is only sure once the server has had time to refuse it.)
+      mine.onopen = () => { if (mine !== ws) return; asked = true; setTimeout(() => { if (mine !== ws || mine.readyState !== 1) return; tried = 0; if (!there && !closed) { there = true; clearTimeout(late); done(line); } }, there ? 0 : 350); };
+      mine.onmessage = ({ data }) => {
+        if (mine !== ws || typeof data !== "string") return;
+        if (data[0] === "-") { leaves(data.slice(1)); return; }
+        const cut = data.indexOf(" "); if (cut < 1) return;
+        let what: unknown; try { what = JSON.parse(data.slice(cut + 1)); } catch { return; }
+        hears(data.slice(0, cut), what);
+      };
+      mine.onclose = ({ code: why }) => {
+        if (mine !== ws) return;
+        ws = null; if (closed) return;
+        if (!there && why === FULL) end("full"); else if (!there && why === RESTS) end("rests");
+        else if (why !== FULL && why !== RESTS && why !== AGAIN) again = setTimeout(connect, TRIES[Math.min(tried++, TRIES.length - 1)] * (asked || there ? 1 : 1.5));
+      };
+    }
+    // A phone cuts the line when the game is put away: back as soon as somebody looks again, or the net is there again.
+    const wake = globalThis.document, back = (): void => { if (closed || wake?.hidden || ws && ws.readyState < 2) return; tried = 0; connect(); };
+    wake?.addEventListener("visibilitychange", back); globalThis.addEventListener?.("online", back);
+    connect();
+  });
+}
+
 // --- The room of the test page: phone and laptop meet there before there is a server -------------------------------------------
 interface Peer { peer: string; sameTab: boolean; kind: string; presence: Readonly<Record<string, unknown>> }
 interface Change { peers: readonly Peer[]; joined: readonly Peer[]; left: readonly Peer[]; updated: readonly Peer[] }

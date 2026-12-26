@@ -11,7 +11,7 @@ import { createCrowd } from "./crowd";
 import { createFriends } from "./friends";
 import { createCrew, type Crew, type Person } from "./net/crew";
 import type { Friend } from "./net/friend";
-import type { Line } from "./net/line";
+import type { Line, Refused } from "./net/line";
 import type { OnFoot } from "./net/stroller";
 import type { Craft as Model } from "./render/craft";
 import type { SailId } from "./render/craft/sails";
@@ -104,7 +104,7 @@ export function createCompany(o: {
   walker(): { x: number; y: number; z: number; yaw: number } | null; wind(x: number, z: number): { x: number; z: number }; tell(text: string): void;
   /** What is in the middle of one's view: the ground, a rock, or far out in the air. */
   looks(): { x: number; y: number; z: number };
-  line(code: string): Promise<Line | null>; code(): string; name(): string;
+  line(code: string): Promise<Line | Refused | null>; code(): string; name(): string;
   own(): { kind: Craft; sail: SailId | null; f: Flight; hands: Controls };
   /** Oneself on foot, and what the hands do. */
   afoot(): OnFoot | null;
@@ -257,8 +257,8 @@ export function createCompany(o: {
     get hour() { return crew ? hourOf(crew.time(performance.now())) : 0; },
     async open(wanted) {
       it.close(); const mine = ++opening; code = wanted ?? o.code(); note = C.joining; o.dress();
-      const line = await o.line(code); if (mine !== opening) { line?.close(); return; }
-      note = line ? "" : C.unreachable;
+      const got = await o.line(code), line = typeof got === "string" ? null : got; if (mine !== opening) { line?.close(); return; }
+      note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
       if (line) {
         crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own, afoot: o.afoot, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
         convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, onLeg: () => { asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);

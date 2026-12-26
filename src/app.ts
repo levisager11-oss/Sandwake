@@ -12,7 +12,7 @@ import { createTeaching, nameOf, textOf } from "./lesson";
 import { createCompany, newCode } from "./company";
 import { createGauge } from "./gauge";
 import type { Place as Berthing } from "./convoy";
-import { pageLine } from "./net/line";
+import { pageLine, ROOMS, serverLine } from "./net/line";
 import { sayAfoot } from "./net/stroller";
 import { createFormation, put, VIEW } from "./formation";
 import { createHunters } from "./hunters";
@@ -90,8 +90,8 @@ import { CHEST, depthAt, RUNS, wading } from "./run/tide";
 import { flow, HIGH, level as levelNow, turnsAt, waterAt } from "./world/tide";
 import { isVillage } from "./world/village";
 
-/** Can friends meet at all? (Only on the test page as long as there is no server.) */
-const MEETS = TESTING;
+/** Can friends meet at all? */
+const MEETS = TESTING || ROOMS !== null;
 
 /** The flight moves in steps of this length, however fast the screen is. */
 const STEP = 1 / 120;
@@ -506,8 +506,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     strand, mount, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
     wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
-    // (Until there is a server only the test page can bring anybody together: whoever has it open is in the same group.)
-    line: (code) => MEETS ? pageLine("sandwake-" + code.toLowerCase()) : Promise.resolve(null), code: () => TESTING ? "DUNES" : newCode(), name: () => called,
+    // (On the test page whoever has it open is in the same group; everywhere else the server brings friends together.)
+    line: (code) => TESTING ? pageLine("sandwake-" + code.toLowerCase()) : ROOMS ? serverLine(ROOMS, code) : Promise.resolve(null), code: () => TESTING ? "DUNES" : newCode(), name: () => called,
     own: () => ({ kind, sail: worn(kind), f, hands }), hour: () => stage.time,
     free() {
       if (!settings.roams) return null;
