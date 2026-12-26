@@ -38,6 +38,12 @@ describe("a crew", () => {
     g.all[2].crew.set({ ...fresh(), doing: "down", flare: 4 }); g.all[2].crew.sign(2); g.run(1);
     for (const d of g.all) { const p = d.crew.people.get(g.all[2].crew.me)!; expect(p.facts.doing).toBe("down"); expect(p.sign).toEqual([1, 2]); }
   });
+  it("whoever is there but does not lead any more is not waited for", () => {
+    const g = devices(3); g.run(3); const [a, b] = g.all; a.crew.change((s, t, who) => setOff(s, who, { x: 0, z: 0, heading: 0 }, [0, -9500], t)); g.run(1);
+    // The one who led begins anew under the same name, as somebody who knows nothing.
+    const word = { ...say("heron", null, createFlight(SPECS.heron, { x: 0, y: 200, z: 0, heading: 0, speed: 40 }), { x: 0, y: 0, beat: 0, fold: 0 }, 1e11, a.clock()), p: { ...fresh(), name: "x", since: 10, sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0] } };
+    a.asleep = true; let n = 1e11; for (let k = 0; k < 60; k++) { for (const d of g.all.slice(1)) d.hear(a.crew.me, { ...word, n: ++n, c: a.clock() }); g.run(0.1); } expect(b.crew.keeper).toBe(b.crew.me); expect(g.all[2].crew.keeper).toBe(b.crew.me);
+  });
   it("a warning says where to look, any other signal does not", () => {
     const g = devices(2); g.run(3); const [a, b] = g.all, seen = () => a.crew.people.get(b.crew.me)!;
     b.crew.sign(1, { x: 1200.4, y: 33.3, z: -900.2 }); g.run(1); expect(seen().sign).toEqual([1, 1]); expect(seen().mark).toEqual([1200, 33, -900]);

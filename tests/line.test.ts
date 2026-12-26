@@ -17,9 +17,13 @@ describe("the line over the test page's room", () => {
   it("carries words to the others and not back to oneself, and tells who has left", async () => {
     const at = rooms(), a = (await joined(at("a")))!, b = (await joined(at("b")))!, heardA: unknown[] = [], heardB: unknown[] = [], gone: string[] = [];
     a.hear((from, w) => heardA.push([from, w])); b.hear((from, w) => heardB.push([from, w])); a.gone((who) => gone.push(who));
-    expect(a.me).toBe("a"); a.say({ n: 1 }); b.say({ n: 2 });
-    expect(heardB).toContainEqual(["a", { n: 1 }]); expect(heardA).toEqual([["b", { n: 2 }]]);
-    b.close(); await Promise.resolve(); expect(gone).toEqual(["b"]);
+    expect(a.me).toMatch(/^a~[a-z0-9]+$/); a.say({ n: 1 }); b.say({ n: 2 }); const { me } = b;
+    expect(heardB).toContainEqual([a.me, { n: 1 }]); expect(heardA).toEqual([[me, { n: 2 }]]);
+    b.close(); await Promise.resolve(); expect(gone).toEqual([me]);
+  });
+  it("whoever opens a group anew on the same page is somebody new, and the old one is gone", async () => {
+    const at = rooms(), a = (await joined(at("a")))!, first = (await joined(at("b")))!, heard: string[] = [], gone: string[] = []; a.hear((from) => heard.push(from)); a.gone((who) => gone.push(who)); first.say({ n: 1 });
+    await new Promise((r) => setTimeout(r, 5)); const again = (await joined(at("b")))!; expect(again.me).not.toBe(first.me); again.say({ n: 1 }); expect(heard.at(-1)).toBe(again.me); expect(gone).toContain(first.me);
   });
   it("is not there anywhere else", async () => { expect(await joined(undefined)).toBe(null); expect(await joined({ use: async () => null })).toBe(null); expect(await joined({ use: async () => { throw new Error("no"); } })).toBe(null); });
 });

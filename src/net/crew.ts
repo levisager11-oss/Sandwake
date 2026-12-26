@@ -80,6 +80,7 @@ export function createCrew(line: Line, o: {
 }): Crew {
   const clock = o.clock ?? (() => performance.now()), people = new Map<string, Person>();
   let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, shown = began, worked = -Infinity;
+  let ruled = -Infinity; // when the keeper has last said what holds for all (ms)
   let orphan = 0; // for how long there has been no keeper (ms)
   let offset = -began; // from one's own clock to the group's (ms)
   const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, wild: null, joined: began };
@@ -112,7 +113,7 @@ export function createCrew(line: Line, o: {
       if (from === keeper && w.g.epoch < shared.epoch) return;
       const right = w.g.t * 1000 - (now - ago), off = right - offset;
       offset = !known || from !== keeper || Math.abs(off) > 250 ? right : offset + 0.1 * off;
-      shared = w.g; keeper = from; known = true;
+      shared = w.g; keeper = from; known = true; ruled = now;
       if (w.g.load) o.heard?.(w.g.load, ago / 1000);
     },
   });
@@ -134,11 +135,12 @@ export function createCrew(line: Line, o: {
       const past = Math.min(1000, now - last); shown = last; last = now;
       if (self.id) {
         for (const [id, p] of people) if (!p.me) { p.friend = group.friends.get(id) ?? null; if (!p.friend) people.delete(id); }
-        const holds = people.get(keeper);
+        // (Whoever does not say any more what holds for all is not the keeper, even if they are there.)
+        const holds = keeper === self.id || now - ruled < PATIENCE ? people.get(keeper) : undefined;
         if (holds && alive(holds)) orphan = 0;
         else if (now > listens) {
           // The one with the lowest number: all have the same ones. (Before there are any, the one who was there first; and if two should each take the other for that, after a while simply one of them.)
-          const all = [...people.values()].filter(alive), rank = (p: Person): number => shared.seats[p.id] ?? 9, stuck = (orphan += past) > LISTENS + 3000;
+          const all = [...people.values()].filter(alive), rank = (p: Person): number => shared.seats[p.id] ?? 9, stuck = (orphan += past) > LISTENS + 1500;
           const next = all.reduce((a, b) => (stuck ? b.id < a.id : rank(b) !== rank(a) ? rank(b) < rank(a) : before(b, a)) ? b : a);
           // (Whoever hears nobody may be the one who is cut off: that is no new keeper for anybody else.)
           if (next.me) { if (known && all.length > 1) shared = { ...shared, epoch: shared.epoch + 1 }; keeper = self.id; known = true; }

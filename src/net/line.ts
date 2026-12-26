@@ -80,14 +80,19 @@ export async function pageLine(name: string): Promise<Line | null> {
   const room = await lobby?.join(name).catch(() => null);
   if (!room) return null;
   let hears: (from: string, what: unknown) => void = () => {}, leaves: (who: string) => void = () => {};
+  // (The room gives the same page the same name again. But whoever opens a group anew is somebody new to it: so each time has a name of its own.)
+  const turn = Date.now().toString(36), names = new Map<string, string>();
   const off = room.onPeers(({ joined, updated, left }) => {
-    for (const p of left) if (!p.sameTab) leaves(p.peer);
-    for (const list of [joined, updated]) for (const p of list) if (!p.sameTab && p.kind === "viewer" && p.presence.w) hears(p.peer, p.presence.w);
+    for (const p of left) if (!p.sameTab && names.has(p.peer)) { leaves(names.get(p.peer)!); names.delete(p.peer); }
+    for (const list of [joined, updated]) for (const p of list) if (!p.sameTab && p.kind === "viewer" && p.presence.w) {
+      const who = p.peer + "~" + (typeof p.presence.i === "string" ? p.presence.i.slice(0, 12) : ""), was = names.get(p.peer); if (was && was !== who) leaves(was);
+      names.set(p.peer, who); hears(who, p.presence.w);
+    }
   });
   return {
-    get me() { return room.peers().find((p) => p.sameTab)?.peer ?? ""; },
+    get me() { const mine = room.peers().find((p) => p.sameTab)?.peer; return mine ? mine + "~" + turn : ""; },
     // (A word that cannot be sent is a word that was lost.)
-    say(what) { room.presence({ w: what }).catch(() => {}); },
+    say(what) { room.presence({ w: what, i: turn }).catch(() => {}); },
     hear(fn) { hears = fn; }, gone(fn) { leaves = fn; },
     close() { off(); room.leave().catch(() => {}); },
   };
