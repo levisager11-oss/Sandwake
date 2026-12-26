@@ -59,7 +59,7 @@ describe.each(CRAFTS.map((c) => [c] as const))("the second seat of the %s", (kin
   beforeAll(() => { m = createCraft(kind, { fine: false, level: 3 }); run(newPose(), 2, 40); });
 
   it("is a bundle of few triangles while it is folded, and no draw of its own when it is out", () => {
-    const kit = KITS[kind], size = (detail: number, name: string): number => { const s = new Solid(detail, kit.seen, kit.spare?.[detail]); buildPillion(s, kit.pillion!, CELLS); expect(s.triangles).toBe(0); return (s.extras.get(name)?.length ?? 0) / 3; };
+    const kit = KITS[kind], size = (detail: number, name: string): number => { const s = new Solid(detail, kit.seen, kit.spare?.[detail]); for (const _ of buildPillion(s, kit.pillion!, CELLS)) { /* piece by piece */ } expect(s.triangles).toBe(0); return (s.extras.get(name)?.length ?? 0) / 3; };
     expect(size(FULL, "pack")).toBeLessThan(500); expect(size(AFAR, "pack")).toBeLessThan(260); expect(size(CAST, "pack")).toBe(0);
     expect(size(FULL, "seat") + size(FULL, "belt")).toBeLessThan(3200); expect(size(AFAR, "seat") + size(AFAR, "belt")).toBeLessThan(900); expect(size(CAST, "seat")).toBeLessThan(120);
     const parts = m.group.children.length, bundle = drawn();

@@ -41,7 +41,7 @@ export function* makeStock(kit: Kit, fine: boolean, sail: SailId | null): Genera
     if (kit.sores && detail !== CAST) buildSores(solid, kit.sores, bones, CELLS);
     if (kit.hitches && detail !== CAST) buildRings(solid, kit.hitches, CELLS);
     yield;
-    if (kit.pillion) buildPillion(solid, kit.pillion, CELLS);
+    if (kit.pillion) yield* buildPillion(solid, kit.pillion, CELLS);
     yield;
   }
   const cast = forms.pop()!, body = forms[0].castBy(cast).geometry();

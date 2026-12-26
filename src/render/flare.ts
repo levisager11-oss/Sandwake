@@ -270,7 +270,7 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
         const flicker = 0.80 + 0.13 * wander(t * 17, q) + 0.12 * wander(t * 41, q + 9), power = hard * flicker, x = s.x - origin.x, z = s.z - origin.z, far = Math.hypot(x - eye.value.x, s.y - eye.value.y, z - eye.value.z);
         if (power > 0.02 && far < 1500) card(GROUND, x, s.y, z, 9 + 46 * dark, 0, 0, 0, power * (0.5 + 4.2 * dark), Math.max(0.004, there * 0.9), 0, 0);
         // (From kilometres away it would be a hair: it seems nearer than it is, the farther the more.)
-        smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), 0.07 - 0.058 * dark, Math.max(1, (far / 800) ** 0.6), origin);
+        smoke(s, q * 100, t, power * (0.35 + 2.6 * dark), 0.07 - 0.058 * dark, Math.max(1, (far / 600) ** 0.68), origin);
       }
       // The farthest first. (They stand nearly in order already.)
       for (let i = 1; i < many; i++) { const o = order[i], d = depth[o]; let j = i - 1; for (; j >= 0 && depth[order[j]] > d; j--) order[j + 1] = order[j]; order[j + 1] = o; }
