@@ -44,6 +44,10 @@ export interface Ui {
   /** How much of what a lesson asks for is done, 0 to 1; null: no lesson. */
   got(share: number | null): void;
   start(): void;
+  /** One looks on through somebody's eyes: no hints how to fly. */
+  looks: boolean;
+  /** Whether the button of the title does anything just now. */
+  ready(on: boolean): void;
   /** Back to the title. */
   title(): void;
   /** The journey is over: a button leads back to the title. */
@@ -133,6 +137,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     telling = setTimeout(() => { news.classList.remove("on"); telling = setTimeout(nextNews, 1100); }, news0.length ? 4200 : 6500);
   }
   const ui: Ui = {
+    looks: false,
+    ready(on) { go.classList.toggle("waits", !on); },
     blind: false,
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { menu.level(now); },
@@ -246,7 +252,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     const doing = lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
     held = doing ? held + dt : lesson === 1 ? held : 0;
     if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
-    const line = f.seized ? T.seized : lesson >= 4 || advice ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
+    const line = f.seized ? T.seized : lesson >= 4 || advice || input.walking || ui.looks ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];
     if (hint.dataset.line !== line) { hint.dataset.line = line; hint.classList.toggle("on", !!line); if (line) hint.textContent = line; }
 
     const a = input.stick, w = input.walking ? null : input.touch.wing;

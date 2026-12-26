@@ -1,16 +1,28 @@
 {
   "title": "Sandwake",
   "slug": "sandwake",
-  "description": "Fly a flapping-wing aircraft across an endless desert with a sandstorm at your back, and beyond it into four other lands: a salt lake that mirrors the whole sky, a black land where lava still glows in the cracks, a canyon whose wind pulls you through its gorges, and a coast whose cliffs carry you without a beat. Bring your load from haven to haven before the storm swallows you. Climb out, mend torn sails, and explore: caves, a stranded giant, a ship standing in the salt, an observatory on the rim of a volcano, a cave behind a waterfall. Five aircraft, twelve painted sails to earn, a flying school, a daily run with three tries for everybody, and free flight with a map and a photo mode. When you crash in the daily run, the place and your aircraft are shown to other players until shortly after the day ends, then deleted.",
-  "description_de": "Flieg mit schlagenden Flügeln durch eine Wüste ohne Ende, einen Sandsturm im Rücken, und über sie hinaus in vier andere Länder: einen Salzsee, der den ganzen Himmel spiegelt, ein schwarzes Land, in dessen Rissen noch Lava glüht, einen Canyon, dessen Wind dich durch die Schluchten zieht, und eine Küste, deren Klippen dich ohne einen Flügelschlag tragen. Bring deine Ladung von Hafen zu Hafen, bevor der Sturm dich verschluckt. Steig aus, flicke zerrissene Segel und erkunde: Höhlen, einen gestrandeten Riesen, ein Schiff mitten im Salz, eine Sternwarte am Rand eines Vulkans, eine Höhle hinter einem Wasserfall. Fünf Fluggeräte, zwölf bemalte Segel zum Verdienen, eine Flugschule, ein Tageslauf mit drei Versuchen für alle und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort und dein Fluggerät bis kurz nach dem Ende des Tages, danach wird beides gelöscht.",
+  "description": "Fly a flapping-wing aircraft across an endless desert with a sandstorm at your back, alone or with up to three friends. If one of you goes down, they light a flare: land beside them, take them on your second seat and outrun the storm together. Carry a great bell between you on ropes, fly in each other's wake like geese, or just roam. Beyond the dunes lie a salt lake that mirrors the sky, a black land of glowing lava, a canyon with gorges and a coast whose cliffs carry you. Climb out, mend torn sails and explore caves, a stranded giant, a ship in the salt, a cave behind a waterfall. Five aircraft, twelve painted sails to earn, a flying school, a daily run with three tries, and free flight with a map and a photo mode. When you crash in the daily run, the place and your aircraft are shown to other players until shortly after the day ends, then deleted. When you fly with friends, your games tell each other where you are and your name on Toki; none of it is kept.",
+  "description_de": "Flieg mit schlagenden Flügeln durch eine endlose Wüste, einen Sandsturm im Rücken, allein oder mit bis zu drei Freunden. Geht einer zu Boden, zündet er eine Fackel: Lande neben ihm, nimm ihn auf den zweiten Sitz und flieg mit ihm dem Sturm davon. Tragt zusammen eine grosse Glocke an Seilen, fliegt wie Gänse im Sog voneinander oder streift einfach umher. Jenseits der Dünen liegen ein Salzsee, der den Himmel spiegelt, ein schwarzes Land voll Lava, ein Canyon und eine Küste, deren Klippen dich tragen. Steig aus, flicke Segel und erkunde Höhlen, einen gestrandeten Riesen, ein Schiff im Salz. Fünf Fluggeräte, zwölf Segel zum Verdienen, Flugschule, Tageslauf und freier Flug mit Karte und Fotomodus. Stürzt du im Tageslauf ab, sehen andere Spieler den Ort und dein Fluggerät bis kurz nach dem Ende des Tages, danach wird beides gelöscht. Fliegst du mit Freunden, sagen eure Spiele einander, wo ihr seid und wie du auf Toki heisst; nichts davon wird aufbewahrt.",
   "controls": "Phone: left thumb steers; right thumb: hold to beat, pull down to fold and dive, let go to glide. Mouse: move to steer, hold left to beat, right to fold. Keyboard: arrow keys or WASD, Space beats, Shift folds, V changes the view, E climbs out and works with your hands. Gamepads work too.",
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
+  "multiplayer": true,
+  "max_players": 4,
   "engine": "Three.js",
-  "version": "1.1.2",
-  "update_title": "Runs on Windows again",
+  "version": "1.2.0",
+  "update_title": "Fly with friends",
   "notes": [
-    "Fixed: since 1.1 the game did not start in browsers on Windows and said that they could not draw it"
+    "Fly with up to three friends: invite them on Toki, or give them your code",
+    "Rescue each other: light a flare beside your wreck, a friend lands, and you climb onto the second seat, which looks back at the storm",
+    "Carry a great load together: a bell, a ship's mast or a carved bird on long ropes between your aircraft",
+    "Formation: behind a friend's wingtip the air carries you",
+    "Raiders hunt the whole group; flying right between one and your friend shakes it off",
+    "Free flight together in any land, with your friends on the map",
+    "Vote on the way in every haven, one score for all of you, and a list of its own",
+    "Four signals, coloured pennants, and pilots you can see on foot",
+    "Every haven on land has a way up now: ladders, stairs, and in the canyon a basket on a winch",
+    "Three new badges",
+    "Fixed: the darts of raiders now show their shaft and sparks"
   ],
   "score_order": "high",
   "score_format": "points",
@@ -41,6 +53,13 @@
       "id": "havens",
       "name": "Farthest: havens on one journey",
       "name_de": "Am weitesten: Häfen auf einer Reise",
+      "score_order": "high",
+      "score_format": "points"
+    },
+    {
+      "id": "together",
+      "name": "Together",
+      "name_de": "Zusammen",
       "score_order": "high",
       "score_format": "points"
     }
@@ -141,6 +160,30 @@
       "description": "Take a picture of the desert.",
       "description_de": "Mach ein Bild von der Wüste.",
       "icon": "📷"
+    },
+    {
+      "id": "rescue",
+      "name": "Fetched",
+      "name_de": "Heimgeholt",
+      "description": "Fetch a friend who is down, and bring them to a haven.",
+      "description_de": "Hol einen Freund, der am Boden ist, und bring ihn in einen Hafen.",
+      "icon": "🛟"
+    },
+    {
+      "id": "four",
+      "name": "All Four",
+      "name_de": "Zu viert",
+      "description": "Four friends in one haven, and nobody lost.",
+      "description_de": "Vier Freunde in einem Hafen, und niemand ging verloren.",
+      "icon": "🍀"
+    },
+    {
+      "id": "load",
+      "name": "The Great Load",
+      "name_de": "Die grosse Last",
+      "description": "Bring a great load home together.",
+      "description_de": "Bringt zusammen eine grosse Last heim.",
+      "icon": "🔔"
     },
     {
       "id": "heron-storm",

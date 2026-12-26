@@ -4,14 +4,19 @@ import { havensNear, lookAhead as havensAhead } from "../world/havens";
 import { lookAhead, placesNear } from "../world/places";
 import type { Storm } from "../world/storm";
 import { F } from "./free-texts";
+import { COLOURS } from "./crew";
+import { C } from "./crew-texts";
 import { cloth, DRAWN, paint, spin, TILE, type Look } from "./map-ink";
-import { bird, chosen, front, mark, measure, name, print, thread, unprint, type MarkKind, type View } from "./map-marks";
+import { bird, chosen, friend, front, mark, measure, name, print, thread, unprint, type MarkKind, type View } from "./map-marks";
 import { T } from "./texts";
 import { wishButton } from "./wish";
 
-export type GoalKind = "haven" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
+export type GoalKind = "haven" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen" | "friend";
 export interface Goal { x: number; z: number; /** What it is called, for the mark over it in flight. */ name: string; kind: GoalKind }
+export interface Mate { id: string; name: string; seat: number; x: number; z: number; heading: number }
 export interface Opened {
+  /** The others, as they fly, and oneself: asked for again and again. */
+  friends?: () => readonly Mate[]; me?: () => { x: number; z: number; heading: number };
   /** The aircraft. */
   x: number; z: number; heading: number;
   storm: Storm | null; /** The flight's clock: how the storm's front bulges now. */ t?: number;
@@ -30,6 +35,8 @@ export interface MapUi {
   /** Once a picture while it is open: works for some three milliseconds at most. */
   frame(dt: number): void;
   onGoal: (goal: Goal | null) => void;
+  /** One wants to be with this friend. */
+  onFriend: (id: string) => void;
   onClose: () => void;
 }
 
@@ -47,12 +54,18 @@ interface Mark { goal: Goal; sign: MarkKind; shown: number }
 
 export function createMap(root: HTMLElement): MapUi {
   const box = document.createElement("div"); box.className = "atlas"; box.hidden = true;
-  box.innerHTML = `<canvas role="img"></canvas><button type="button" class="tag atlas-back"></button><div class="atlas-goal" role="status"><b></b><i></i><button type="button"><svg viewBox="-8 -8 16 16" aria-hidden="true"><path d="M-5 -5L5 5M5 -5L-5 5"/></svg></button></div>`;
+  box.innerHTML = `<canvas role="img"></canvas><button type="button" class="tag atlas-back"></button><div class="atlas-goal" role="status"><b></b><i></i><button type="button" class="atlas-to" hidden></button><button type="button"><svg viewBox="-8 -8 16 16" aria-hidden="true"><path d="M-5 -5L5 5M5 -5L-5 5"/></svg></button></div>`;
   const wish = wishButton(root, "to-map", F.map, "M5 8L12 5.5L20 8L27 5.5V24L20 26.5L12 24L5 26.5ZM12 5.5V24M20 8V26.5", "KeyM", () => { if (!isOpen) ui.onWish(); });
   root.append(box);
-  const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d", { alpha: false })!, back = box.querySelector<HTMLButtonElement>(".atlas-back")!, plate = box.querySelector<HTMLElement>(".atlas-goal")!, [title, way, drop] = [plate.querySelector("b")!, plate.querySelector("i")!, plate.querySelector("button")!];
-  canvas.setAttribute("aria-label", F.map); back.textContent = T.close; drop.setAttribute("aria-label", F.noGoal);
+  const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d", { alpha: false })!, back = box.querySelector<HTMLButtonElement>(".atlas-back")!, plate = box.querySelector<HTMLElement>(".atlas-goal")!, [title, way, fly, drop] = [plate.querySelector("b")!, plate.querySelector("i")!, plate.querySelector<HTMLButtonElement>(".atlas-to")!, plate.querySelector<HTMLButtonElement>("button:last-child")!];
+  canvas.setAttribute("aria-label", F.map); back.textContent = T.close; drop.setAttribute("aria-label", F.noGoal); fly.textContent = C.flyTo;
 
+  /** The others, and whom of them one has touched. */
+  let mates: readonly Mate[] = [], met = "", asked = 0;
+  function meet(who: string): void {
+    met = who; const m = mates.find((q) => q.id === who); dirty = true; fly.hidden = !m;
+    if (m) { goal = null; plate.classList.add("on"); title.textContent = m.name; way.textContent = distance(m); }
+  }
   let at: Opened = { x: 0, z: 0, heading: 0, storm: null, goal: null }, isOpen = false, since = 0, dirty = true;
   // The middle of the view in the world, CSS pixels to a metre, and where the middle is on its way to.
   let x = 0, z = 0, s = 0.04, to: { x: number; z: number } | null = null, vx = 0, vz = 0;
@@ -143,7 +156,7 @@ export function createMap(root: HTMLElement): MapUi {
   }
   const distance = (q: { x: number; z: number }): string => (Math.hypot(q.x - at.x, q.z - at.z) / 1000).toFixed(1) + " " + T.km;
   function choose(q: Goal | null, tell = true): void {
-    goal = q; dirty = true;
+    met = ""; fly.hidden = true; goal = q; dirty = true;
     if (tell) sewn = 0;
     plate.classList.toggle("on", !!q && !!q.name);
     if (q) { title.textContent = q.name; way.textContent = distance(q); }
@@ -176,6 +189,7 @@ export function createMap(root: HTMLElement): MapUi {
     for (const m of marks) mark(g, v, m.sign, m.goal.x, m.goal.z, m.shown);
     for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z, marks);
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
+    for (const m of mates) friend(g, v, m.x, m.z, m.heading, COLOURS[m.seat] ?? "#fff", m.id === met);
     const [bx, by, away] = birdAt(v);
     if (away) { g.save(); g.translate(bx, by); g.rotate(Math.atan2(by - v.h / 2, bx - v.w / 2)); g.beginPath(); g.moveTo(15 * d, -5 * d); g.lineTo(20 * d, 0); g.lineTo(15 * d, 5 * d); g.lineWidth = 2 * d; g.strokeStyle = "#9a3413"; g.stroke(); g.restore(); }
     bird(g, v, bx, by, at.heading, away ? 0.72 : 1);
@@ -211,7 +225,8 @@ export function createMap(root: HTMLElement): MapUi {
     let best = reach + 4, hit: Mark | null = null;
     for (const m of marks) { const off = Math.hypot((v.ox + m.goal.x * v.k) / d - px, (v.oz + m.goal.z * v.k) / d - py) - (m.goal.kind === "courier" ? 0 : 4); if (off < best) { best = off; hit = m; } }
     if (Math.hypot(bx / d - px, by / d - py) < Math.min(reach, best + 6)) { if (away) { to = { x: at.x, z: at.z }; vx = vz = 0; } else ui.close(); return; }
-    if (hit) choose(hit.goal);
+    let who = ""; for (const m of mates) { const off = Math.hypot((v.ox + m.x * v.k) / d - px, (v.oz + m.z * v.k) / d - py) - 6; if (off < best) { best = off; who = m.id; } }
+    if (who) meet(who); else if (hit) choose(hit.goal);
   }
   const local = (e: PointerEvent | WheelEvent): [number, number] => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   canvas.addEventListener("pointerdown", (e) => { const [px, py] = local(e); if (!fingers.size) { moved = 0; thrown = 0; } else moved = 99; vx = vz = 0; to = null; fingers.set(e.pointerId, { x: px, y: py }); try { canvas.setPointerCapture(e.pointerId); } catch { /* it is gone already */ } canvas.classList.add("held"); });
@@ -236,7 +251,7 @@ export function createMap(root: HTMLElement): MapUi {
   };
   canvas.addEventListener("pointerup", lift); canvas.addEventListener("pointercancel", lift);
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); const [px, py] = local(e); zoom(Math.exp(-clamp(e.deltaY * (e.deltaMode ? 30 : 1), -240, 240) * (e.ctrlKey ? 0.01 : 0.0021)), px, py); }, { passive: false });
-  back.addEventListener("click", () => ui.close()); drop.addEventListener("click", () => { drop.blur(); choose(null); });
+  back.addEventListener("click", () => ui.close()); drop.addEventListener("click", () => { drop.blur(); choose(null); }); fly.addEventListener("click", () => { fly.blur(); if (met) ui.onFriend(met); });
   // Its keys must not reach the aircraft: caught before anybody else hears of them.
   const held = new Set<string>(), KEYS: Record<string, [number, number]> = { ArrowLeft: [1, 0], KeyA: [1, 0], ArrowRight: [-1, 0], KeyD: [-1, 0], ArrowUp: [0, 1], KeyW: [0, 1], ArrowDown: [0, -1], KeyS: [0, -1] };
   addEventListener("keydown", (e) => {
@@ -253,12 +268,12 @@ export function createMap(root: HTMLElement): MapUi {
 
   const ui: MapUi = {
     get isOpen() { return isOpen; }, get covers() { return isOpen && since > 0.4; },
-    offer: wish, onWish: () => {}, onGoal: () => {}, onClose: () => {},
+    offer: wish, onWish: () => {}, onGoal: () => {}, onFriend: () => {}, onClose: () => {},
     open(o) {
       if (isOpen) return;
       if (Math.hypot(o.x - at.x, o.z - at.z) > 1) { marks.length = found = sought = 0; }
       for (const m of marks) m.shown = 1;
-      at = { ...o }; isOpen = true; since = 0; x = o.x; z = o.z; vx = vz = 0; to = null; wide = tall = 0; still = 1; layer.k = 0; fingers.clear(); held.clear();
+      at = { ...o }; mates = o.friends?.() ?? []; met = ""; isOpen = true; since = 0; x = o.x; z = o.z; vx = vz = 0; to = null; wide = tall = 0; still = 1; layer.k = 0; fingers.clear(); held.clear();
       const known = o.goal && marks.find((m) => Math.hypot(m.goal.x - o.goal!.x, m.goal.z - o.goal!.z) < 60)?.goal;
       choose(known ?? (o.goal ? { ...o.goal, name: "", kind: "haven" } : null), false); sewn = 1;
       box.hidden = false; fit(); requestAnimationFrame(() => box.classList.add("on"));
@@ -279,6 +294,7 @@ export function createMap(root: HTMLElement): MapUi {
       if (kx || ky) { to = null; const l = 520 * dt / Math.hypot(kx, ky); shift(kx * l, ky * l); }
       if (to) { const k = 1 - Math.exp(-7 * dt); x += (to.x - x) * k; z += (to.z - z) * k; dirty = true; if (Math.hypot(to.x - x, to.z - z) * s < 0.4) { x = to.x; z = to.z; to = null; } }
       else if (!fingers.size && Math.hypot(vx, vz) > 6) { shift(vx * dt, vz * dt); const k = Math.exp(-4.5 * dt); vx *= k; vz *= k; }
+      if (at.friends && (asked -= dt) <= 0) { asked = 0.25; mates = at.friends(); if (at.me) { const { x: mx, z: mz, heading } = at.me(); at.x = mx; at.z = mz; at.heading = heading; } dirty = true; if (met) meet(mates.some((m) => m.id === met) ? met : ""); if (!met && !goal) plate.classList.remove("on"); }
       if (goal && sewn < 1) { sewn = Math.min(1, sewn + dt / 0.55); dirty = true; }
       for (const l of [under, layer]) for (const t of l?.tiles.values() ?? []) if (t.done && t.shown < 1) { t.shown = Math.min(1, t.shown + dt / 0.3); dirty = true; }
       for (const m of marks) if (m.shown < 1) { m.shown = Math.min(1, m.shown + dt / 0.45); dirty = true; }

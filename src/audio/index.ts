@@ -4,6 +4,7 @@ import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
 import { createFootsteps, type Foot } from "./foot";
+import { createHaulSound, toll, type Way } from "./haul";
 import type { Floor, Land } from "../world/lands";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
@@ -54,10 +55,18 @@ export interface Sound {
   happen(e: Happening): void;
   /** `far`: metres to it, `side`: -1 left to 1 right. */
   raid(e: RaidEvent, far: number, side: number): void;
+  /** A friend gives a signal (0 follow me, 1 danger, 2 I need help, 3 thanks), `far` away (m), or one does it oneself (0 m). */
+  signal(which: number, far: number, side: number): void;
   /** Something is picked up (what), or set down (null). */
   take(what: FindKind | null): void;
   /** A rope tears. */
   crack(): void;
+  /** The clapper of the bell that friends carry has struck: how hard (0 to 1), how far away (m), on which side. */
+  strike(hard: number, far: number, side: number): void;
+  /** Every picture while one carries a great load: how much one's own rope is strained, and the worst of the others (0 to 1). */
+  ropes(own: number, other: number, dt: number): void;
+  /** One of those ropes tears; `far` 0: one's own. */
+  tears(far: number, side: number): void;
   /** The sea closes over one's head. */
   wash(): void;
   /** The lamp is lit, or put out. */
@@ -155,7 +164,7 @@ function build(): Rig {
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
   let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5, drip = 0;
-  const footsteps = createFootsteps();
+  const footsteps = createFootsteps(), haul = createHaulSound(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
@@ -200,15 +209,22 @@ export function createSound(): Sound {
     }
   };
 
-  /** A bell of bronze as high as a man: the tones of one do not belong together, each dies in its own time, and the lowest hums on for long. */
-  const toll = (r: Rig, vol: number, side: number, near: number): void => {
-    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(), t = r.ctx.currentTime + 0.02; pan.pan.value = clamp(side, -1, 1) * 0.6 * (1 - near); tone.type = "lowpass"; tone.frequency.value = 900 + 5200 * near; tone.connect(pan).connect(r.out);
-    if (r.hall.joined) pan.connect(r.hall.send);
-    for (const [m, v, len] of [[0.5, 0.55, 9], [0.502, 0.35, 8], [1, 0.75, 6.5], [1.183, 0.60, 4.8], [1.189, 0.35, 4.2], [1.506, 0.30, 3.4], [2, 0.70, 3.0], [2.011, 0.4, 2.7], [2.514, 0.22, 1.9], [2.662, 0.18, 1.6], [3.011, 0.20, 1.3], [4.166, 0.14, 0.8], [5.433, 0.10, 0.5], [6.796, 0.07, 0.3]] as const) {
-      const o = r.ctx.createOscillator(), g = r.ctx.createGain(); o.frequency.value = 174 * m; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.006 + 0.012 / m); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(tone); o.start(t); o.stop(t + len + 0.05);
+  /** The little brass horns of the couriers: a few notes, from far away only their fundamental. `notes`: when, how long, how high (1 is an A). */
+  const CALLS = [
+    [[0, 0.26, 1], [0.24, 0.62, 1.5]], [[0, 0.13, 1.5], [0.19, 0.13, 1.5], [0.38, 0.24, 1.5]], [[0, 0.85, 1.335], [0.95, 1.1, 1]], [[0, 0.17, 1.5], [0.17, 0.17, 1.335], [0.34, 0.5, 1]],
+  ] as const;
+  const call = (r: Rig, vol: number, side: number, near: number, late: number, notes: readonly (readonly [number, number, number])[]): void => {
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(); pan.pan.value = side * 0.75; tone.type = "lowpass"; tone.frequency.value = 520 + 1900 * near; tone.Q.value = 0.9; tone.connect(pan).connect(r.out);
+    // (Once more, softly, from the dunes.)
+    for (const [echo, much] of [[0, 1], [0.46, 0.2]] as const) for (const [at, long, high] of notes) for (const [m, v] of [[1, 1], [1.004, 0.55], [2, 0.42], [3, 0.2]] as const) {
+      const t = r.ctx.currentTime + 0.02 + late + echo + at, o = r.ctx.createOscillator(), g = r.ctx.createGain(), base = 220 * high * m;
+      o.type = "sawtooth"; o.frequency.setValueAtTime(base * 0.965, t); o.frequency.exponentialRampToValueAtTime(base, t + 0.06);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v * much, t + 0.045); g.gain.setValueAtTime(vol * v * much * 0.8, t + Math.max(0.06, long * 0.7)); g.gain.exponentialRampToValueAtTime(0.0001, t + long + 0.12);
+      o.connect(g).connect(tone); o.start(t); o.stop(t + long + 0.16);
     }
-    if (near > 0.2) puff(r, vol * 0.9 * near, 1800, 3200, 900, 0.05, 1.2, 0.02, side);
   };
+  /** The bell of the sunken village (see haul.ts). */
+  const bell = (r: Rig, vol: number, side: number, near: number): void => { toll(wayOf(r), vol, side, near); if (near > 0.2) puff(r, vol * 0.9 * near, 1800, 3200, 900, 0.05, 1.2, 0.02, side); };
   /** A gull far up: a call that rises, breaks and falls, two to five times, each a little lower. */
   const cry = (r: Rig, vol: number, side: number): void => {
     const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(), many = 2 + Math.floor(Math.random() * 4), base = 1150 + 420 * Math.random(); pan.pan.value = clamp(side, -1, 1); tone.type = "bandpass"; tone.frequency.value = 2100; tone.Q.value = 0.7; tone.connect(pan).connect(r.out);
@@ -223,6 +239,11 @@ export function createSound(): Sound {
   let clicked = -1e9; // when the shutter was last heard (ms)
   const s: Sound = {
     on: true, music: true, size: 1, floor: "sand",
+    signal(which, far, side) {
+      const r = rig, notes = CALLS[which];
+      if (!r || !s.on || !notes || r.ctx.state !== "running") return;
+      const near = 1 / (1 + (far / 420) ** 1.2), late = Math.min(2.5, far / 340); call(r, 0.045 + 0.085 * near, clamp(side, -1, 1), near, late, notes);
+    },
     raid(e, far, side) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
@@ -233,7 +254,7 @@ export function createSound(): Sound {
       else if (e.type === "passes") { r.samples.play("dart", 1.1, 1.05, side); puff(r, r.samples.has("dart") ? 0.6 : 1.5, 700, 3300, 380, 0.42, 1.8, 0, side); }
       else if (e.type === "hits") { r.samples.play("crash", 0.62, 1.22); thump(r, 1, 170, 34, 0.5); puff(r, 1.1, 2600, 900, 160, 0.7, 0.5); for (let i = 0; i < 5; i++) knock(r, 0.15 - i * 0.02, 110 + Math.random() * 320, 0.3, 0.02 + i * 0.06); }
       else if (e.type === "releases") { knock(r, 0.16, 420, 0.12); r.samples.play("dart", 0.9, 0.86); puff(r, r.samples.has("dart") ? 0.6 : 1.3, 700, 4200, 1000, 0.6, 0.7); thump(r, 0.6, 170, 60, 0.18); }
-      else if (e.type === "strikes") { thump(r, 0.95 * near + 0.12, 140, 30, 0.7, late); puff(r, 1.2 * near + 0.1, 1700, 600, 110, 1.1, 0.4, late, side); }
+      else if (e.type === "strikes" || e.type === "struck") { thump(r, 0.95 * near + 0.12, 140, 30, 0.7, late); puff(r, 1.2 * near + 0.1, 1700, 600, 110, 1.1, 0.4, late, side); }
       else if (e.type === "down") { r.samples.play("crash", 0.75 * near + 0.05, 0.84, side, late); thump(r, 0.9 * near, 90, 24, 1.1, late); }
       else if (e.type === "ends") puff(r, 0.7 * near, 900, 500, 200, 0.3, 0.8, late, side);
       // It sweeps past overhead: a great worn wing, chains, and the air it pushes before it.
@@ -276,6 +297,7 @@ export function createSound(): Sound {
     lamp(on) { const r = rig; if (!r || !s.on || quiet) return; knock(r, 0.05, on ? 1250 : 980, 0.05); if (on) puff(r, 0.13, 1800, 900, 380, 0.34, 0.8, 0.09); else puff(r, 0.07, 700, 1500, 500, 0.2, 0.9, 0.04); },
     wash() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 1.1, 300, 2200, 240, 1.3, 0.35); puff(r, 0.8, 1800, 4200, 500, 1.6, 0.5, 0.15); thump(r, 0.7, 70, 26, 0.9); puff(r, 0.5, 240, 150, 90, 2.0, 0.8, 0.5); },
     crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
+    strike(hard, far, side) { const r = heard(); if (r) haul.strike(wayOf(r), hard, far, side); }, ropes(own, other, dt) { const r = heard(); if (r) haul.ropes(wayOf(r), own, other, dt); }, tears(far, side) { const r = heard(); if (r) haul.tears(wayOf(r), far, side); },
     update(f, dt, around) {
       const { ahead, inside } = around;
       const r = rig;
@@ -313,7 +335,7 @@ export function createSound(): Sound {
       const running = tide ? bay * foot * (0.10 * smooth(0, 0.35, tide.comes) * (1 - 0.5 * tide.full) + 0.06 * smooth(0, -0.4, tide.comes) + 0.10 * smooth(0.05, 0.9, tide.deep)) : 0;
       to(r.runs.gain, running * (0.7 + 0.3 * Math.sin(t * 1.9 + Math.sin(t * 0.7))), 0.25); to(r.runsTone.frequency, 1300 + 700 * Math.sin(t * 0.9) * Math.sin(t * 0.37), 0.3);
       tolls -= dt;
-      if (tide && tide.comes > 0.05 && tide.full < 0.62 && tolls < 0 && s.on && !quiet) { tolls = 7.5 - 3.5 * tide.full + Math.random() * 0.8; const near = 1 / (1 + (tide.tower / 26) ** 1.5), loud = 1 / (1 + (tide.tower / 130) ** 1.4); if (loud > 0.04) toll(r, 0.20 * loud, tide.side, near); }
+      if (tide && tide.comes > 0.05 && tide.full < 0.62 && tolls < 0 && s.on && !quiet) { tolls = 7.5 - 3.5 * tide.full + Math.random() * 0.8; const near = 1 / (1 + (tide.tower / 26) ** 1.5), loud = 1 / (1 + (tide.tower / 130) ** 1.4); if (loud > 0.04) bell(r, 0.20 * loud, tide.side, near); }
       cries -= dt;
       if (tide && cries < 0 && tide.far < 420 && s.on && !quiet) { cries = tide.comes > 0.05 || tide.full > 0.5 ? 1.2 + 3 * Math.random() : 7 + 14 * Math.random(); if (!around.night) cry(r, 0.030 * (around.foot ? 1 : 0.5) * smooth(420, 60, tide.far) * (0.4 + 0.6 * Math.random()), Math.random() * 1.6 - 0.8); }
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");

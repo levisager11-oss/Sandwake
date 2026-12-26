@@ -2,7 +2,7 @@
 // the way, what has been reached, and how it ends. No picture and no sound.
 import type { Controls, World } from "../core/types";
 import { step, type Flight } from "../flight/flight";
-import { alight, help } from "../flight/landing";
+import { alight, help, type Place } from "../flight/landing";
 import { touchRock, type Touch } from "../flight/solids";
 import { windAt } from "../world/air";
 import { height } from "../world/dunes";
@@ -18,6 +18,7 @@ import { ridingAt } from "../world/coast";
 import { floorAt, landAt } from "../world/lands";
 import { afterTide, bears, newTide, type Tide } from "./tide";
 import { count, newScore, spoil, type Feel, type Score } from "./score";
+import { newWing, spare, type Wing } from "./wing";
 
 /** Length of the first leg, how much longer each following one is (m), and the lead at the start. */
 export const FIRST = 9500, MORE = 900, LEAD = 750;
@@ -45,6 +46,10 @@ export interface Run {
   ahead: number; inside: number;
   /** How much the helping hand helps, and metres to the nearest rock. */
   helped: number; rock: number; rockSide: number;
+  /** Where a friend waits to be fetched: there one is helped down as at a haven. */
+  waits: Place | null;
+  /** The air behind a friend's wingtip. */
+  wing: Wing;
   /** Seconds in the air, and seconds caught in the storm. */
   time: number; caught: number;
   end: End | null;
@@ -68,6 +73,10 @@ export interface Run {
   salt: Salt; embers: Embers; tide: Tide;
   /** What broke it in the end was a raider's dart, not the storm. */
   shot: boolean;
+  /** It goes out once more from the table it stands on: until it is in the air that is no landing. */
+  leaves?: boolean;
+  /** Something hangs from it on a rope: from where that stands to where its own feet are (m). The helping hand then leads that to the middle of the table, and it itself so much higher and so far beside (see run/load.ts). */
+  hangs?: { x: number; y: number; z: number } | null;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -103,7 +112,7 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
   const storm: Storm = { x: f.x - Math.sin(dir) * gap, z: f.z + Math.cos(dir) * gap, heading: dir }, whole = Math.hypot(goal.x - f.x, goal.z - f.z);
   const tables = from ? [from, goal] : [goal];
   const run: Run = {
-    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
+    who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, waits: null, wing: newWing(), helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
         let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
@@ -163,7 +172,7 @@ function islandsAt(x: number, z: number): typeof here {
 
 /** Where nothing ends a flight the hull is never worse than this: it still shows what has happened to it. */
 const HOLDS_ON = 0.3;
-const feel: Feel = { glass: 0, glow: 0, deep: 0, plain: 0, edge: 0 };
+const feel: Feel = { glass: 0, glow: 0, deep: 0, plain: 0, edge: 0, wing: 0 };
 const felt = { x: 0, y: 0 }, touch: Touch = { harm: 0, near: 999, side: 0 }, mine: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
@@ -185,12 +194,17 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     run.harm = run.inside * dt / HOLDS;
     run.caught += run.inside * dt;
   }
-  run.helped = help(f, { x: goal.x, z: goal.z, top: goal.top, r: goal.r }, mine, dt);
+  const { hangs } = run; run.helped = help(f, { x: goal.x + (hangs?.x ?? 0), z: goal.z + (hangs?.z ?? 0), top: goal.top + (hangs?.y ?? 0), r: goal.r }, mine, dt);
+  // (And down to a friend who waits to be fetched.)
+  if (run.waits && !run.helped) help(f, run.waits, mine, dt);
   if (run.helped <= 0 && run.inside <= 0) alight(f, mine, run.world, dt); else f.alights = 0;
   const first = f.events.length, { salt } = run, tried = mine.beat > 0.3;
   overSalt(salt, f, f.y - f.above - f.spec.stand, dt);
   if (salt.bog) mine.x = mine.y = mine.beat = mine.fold = 0;
+  const tired = f.strain;
   step(f, mine, run.world, dt);
+  if (run.wing.carries > 0) spare(run.wing, f, tired);
+  feel.wing = run.wing.carries;
   if ((f.onSand || salt.bog) && crackle(salt, f, run.world.ground(f.x, f.z), tried, dt)) { f.events.push({ type: "breaks" }); run.hull -= 0.03 / tough; run.harm += 0.03; }
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
@@ -211,7 +225,8 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   // Its own landing place is no daring rock.
   count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt, run.rules.dare, feel);
 
-  const home = left < goal.r * 1.05 && Math.abs(f.y - f.spec.stand - goal.top) < 1.2;
+  if (run.leaves && !f.onSand) run.leaves = false;
+  const home = !run.leaves && left < goal.r * 1.05 && Math.abs(f.y - f.spec.stand - goal.top) < 1.2;
   for (let i = first; i < f.events.length; i++) {
     const e = f.events[i];
     if (e.type !== "touch") continue;

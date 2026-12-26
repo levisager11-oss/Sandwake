@@ -21,7 +21,9 @@ export const LID = VANE + MOST_VANES;
 export const FLOOR = LID + 1;
 /** Cables that have come loose: two at the most, each bends at so many joints. */
 export const CABLE = FLOOR + 1, CABLES = 2, LINKS = 7;
-export const SIDES = CABLE + CABLES * LINKS;
+/** The second seat: its two pairs of legs, the seat they carry, the rest for the back, and the one for the feet. */
+export const SEAT = CABLE + CABLES * LINKS, SEAT_LEG = SEAT, SEAT_PAN = SEAT + 2, SEAT_REST = SEAT + 3, SEAT_STEP = SEAT + 4;
+export const SIDES = SEAT + 5;
 
 /** Joints of one side, counted from `sideOf`. */
 export const ARM = 0, FORE = 1, HAND = 2, EDGE = 3;

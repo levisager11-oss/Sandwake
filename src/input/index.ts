@@ -19,6 +19,8 @@ export interface Input {
   onUse: ((s: Source) => void) | null;
   /** A dart is let go of (a key, the middle button of the mouse, a button of the gamepad; a phone has a button on the screen). */
   onRelease: (() => void) | null;
+  /** A signal for one's friends (1 to 4, or the cross of a gamepad; phones have a button on the screen): 0 to 3. */
+  onSign: ((which: number) => void) | null;
   /** Out of the cabin, or into it (V, or Y on a gamepad). */
   onView: (() => void) | null;
   /** Climb out where one stands, or into it again (E, or down on a gamepad's cross; phones have a button on the screen). */
@@ -124,6 +126,7 @@ export function createInput(el: HTMLElement): Input {
     // (It does not take the stick from a mouse.)
     if (RELEASE.includes(e.code)) { input.onRelease?.(); return; }
     if (VIEW.includes(e.code)) { input.onView?.(); return; }
+    if (!e.repeat && /^(Digit|Numpad)[1-4]$/.test(e.code)) { input.onSign?.(Number(e.code.slice(-1)) - 1); return; }
     // (On foot the same key also holds on to things.)
     if (FOOT.includes(e.code)) { const out = !walking; input.onFoot?.(); if (out) return; }
     held.add(e.code); use("keys");
@@ -139,7 +142,7 @@ export function createInput(el: HTMLElement): Input {
   document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, opts);
 
   let passed = 0; // seconds in this picture
-  let padsAllowed = true, pressed = false, viewed = false, stepped = false;
+  let padsAllowed = true, pressed = false, viewed = false, stepped = false, signed = -1;
   function pad(): boolean {
     let used = false;
     if (!padsAllowed) return false;
@@ -159,6 +162,10 @@ export function createInput(el: HTMLElement): Input {
       const down = !!p.buttons[13]?.pressed;
       if (down && !stepped) input.onFoot?.();
       stepped = down;
+      // (Down on the cross climbs out; so help is called with the left shoulder.)
+      const sign = [12, 14, 4, 15].findIndex((k) => p.buttons[k]?.pressed);
+      if (sign >= 0 && sign !== signed) input.onSign?.(sign);
+      signed = sign;
       if (walking) {
         const lx = curve(p.axes[2] ?? 0), ly = curve(-(p.axes[3] ?? 0)), on = !!p.buttons[0]?.pressed;
         if (x || y || lx || ly || on) { if (source !== "pad") use("pad"); }
@@ -195,7 +202,7 @@ export function createInput(el: HTMLElement): Input {
 
   const input: Input = {
     controls, touch, pointer, invert: false,
-    get trails() { return touch.trails; }, set trails(on) { touch.trails = stroll.trails = on; }, onUse: null, onRelease: null, onView: null, onFoot: null,
+    get trails() { return touch.trails; }, set trails(on) { touch.trails = stroll.trails = on; }, onUse: null, onSign: null, onRelease: null, onView: null, onFoot: null,
     legs, get holds() { return holds; }, get walking() { return walking; }, get stick() { return walking ? stroll.steer : touch.steer; },
     walk(on) { if (on === walking) return; clear(); walking = on; gazed = 0; if (on) lock(); else if (locked()) document.exitPointerLock(); },
     get source() { return source; },

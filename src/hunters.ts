@@ -1,6 +1,6 @@
 // The raiders as one sees them: their models are fetched while one stands in a haven or flies peacefully, a few
 // milliseconds a picture, and are let go of when no raider is left.
-import type { Scene, WebGLRenderer } from "three";
+import type { Object3D, Scene, WebGLRenderer } from "three";
 import type { Pose } from "./core/types";
 import type { Flight } from "./flight/flight";
 import { newPose, poseWings } from "./flight/wings";
@@ -19,6 +19,8 @@ export interface Hunters {
   seen(r: Raider): Flight;
   show(raid: Raid | null, mix: (seen: Flight, last: Flight, f: Flight) => void, origin: { x: number; z: number }, dt: number): void;
   setLevel(level: number): void;
+  /** All of them that are built. */
+  readonly bodies: readonly Object3D[];
 }
 
 export function createHunters(scene: Scene, renderer: WebGLRenderer, level: number): Hunters {
@@ -44,6 +46,7 @@ export function createHunters(scene: Scene, renderer: WebGLRenderer, level: numb
       while (here.length > many) { const o = here.pop()!; scene.remove(o.body.group); o.body.dispose(); }
       fetch();
     },
+    get bodies() { return here.map((o) => o.body.group); },
     seen(r) { return moments.get(r) ?? r.f; },
     show(raid, mix, origin, dt) {
       if (raid) for (const r of raid.raiders) {
@@ -54,7 +57,8 @@ export function createHunters(scene: Scene, renderer: WebGLRenderer, level: numb
       for (const [i, o] of here.entries()) {
         const r = raid?.raiders[i] ?? null, group = o.body.group;
         if (o.who !== r) { o.who = r; o.pose = newPose(); if (o.snapped) { o.snapped = false; o.body.broken?.(0); } }
-        group.visible = !!r;
+        // (In a group one that has flown off for one may still be before the eyes of another.)
+        group.visible = !!r && !(r.told !== undefined && r.done && r.mood !== "falls");
         if (!r) continue;
         const s = moments.get(r)!;
         if (r.mood === "falls" && !o.snapped) { o.snapped = true; o.body.broken?.(s.roll > 0 ? 1 : -1); }

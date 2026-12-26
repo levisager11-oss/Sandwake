@@ -52,7 +52,7 @@ export function createDarts(light: Light): Darts {
         vec4 mv = viewMatrix * vec4(p, 1.0);
         if (aWay.w > 0.5 && aWay.w < 1.5) {
           // A streak lies along its way and shows its broad side. Never thinner than a pixel, or it would come and go.
-          vec3 side = cross(aWay.xyz, eye);
+          vec3 side = cross(eye, aWay.xyz); // (the other way round it would show its back, and nobody would see it)
           p += aWay.xyz * position.x * 0.5 + side / max(length(side), 1e-4) * position.y * max(size, least);
           vLook.x *= min(1.0, size / least);
           mv = viewMatrix * vec4(p, 1.0);
