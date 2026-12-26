@@ -1,5 +1,5 @@
 // Draws the board of the game with stones, everything that lies on it, and its shade. What there is to see comes from src/inside/play.ts; how it looks from board.glsl.ts and carved.ts.
-import { BufferAttribute, BufferGeometry, CustomBlending, DataTexture, GLSL3, Group, Mesh, ShaderMaterial, SrcColorFactor, Vector2, Vector3, Vector4, ZeroFactor, type IUniform } from "three";
+import { BufferAttribute, BufferGeometry, CustomBlending, DataTexture, GLSL3, Group, Matrix4, Mesh, ShaderMaterial, SrcColorFactor, Vector2, Vector3, Vector4, ZeroFactor, type IUniform } from "three";
 import type { P3 } from "../../inside/form";
 import { LONG, midX, midZ, PEBBLES, PITCH, TOP, WIDE, type Pebbles } from "../../inside/pebbles";
 import { bowlOf, STONES, type Who } from "../../inside/stones";

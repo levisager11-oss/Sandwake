@@ -5,13 +5,14 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, GLSL3, SphereGeometry, Mesh, NoToneMapping, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, Color } from "three";
 import type { Does, Folk, Mask, Somebody } from "../src/inside/folk";
 import { createFolk } from "../src/render/inside/folk";
+import { dunesHouse } from "../src/inside/house";
 import { raiseInside, type Inside } from "../src/render/inside";
 import { PROBE_GLSL } from "../src/render/inside/probe.glsl";
 import { DUNES_SUN } from "../src/render/inside/room.glsl";
 import { createLighting } from "../src/render/light";
 import { createPost } from "../src/render/post";
 import { createSkins } from "../src/render/rocks/skins";
-import { DAY, LAMPS } from "../src/stay";
+const DAY = 5.4, LAMPS = 4.6;
 
 const q = new URLSearchParams(location.search), canvas = document.getElementById("c") as HTMLCanvasElement, renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: true }); renderer.toneMapping = NoToneMapping; renderer.info.autoReset = false;
 const lighting = createLighting(renderer, new Scene()), post = createPost(renderer), cam = new PerspectiveCamera(40, 1, 0.1, 400), DEG = Math.PI / 180, mood = { rush: 0, heat: 0, dust: 0, time: 0, cabin: 0, eyes: 1, near: 1 };
@@ -39,7 +40,7 @@ function stage(): void {
 async function begin(): Promise<void> {
   const sun = q.get("room") ? DUNES_SUN : DISC.replace("DISCX", "1.1").replace("DISCZ", "0.4"); folk = createFolk({ sunlit: sun, uniforms, most: MOST }) as typeof folk;
   const late: string[] = []; let took = 0, worst = 0, steps = 0; for (;;) { const t = performance.now(), done = folk.step(2), ms = performance.now() - t; took += ms; worst = Math.max(worst, ms); if (ms > 2.8) late.push(steps + ":" + ms.toFixed(1)); steps++; if (done) break; if (steps % 20 === 0) await new Promise((r) => setTimeout(r, 0)); } built = { late, took: +took.toFixed(0), worst: +worst.toFixed(1), steps };
-  if (q.get("room")) { const skins = createSkins(); while (!skins.paint(performance.now() + 40)) await new Promise((r) => setTimeout(r, 0)); const raising = raiseInside("dunes", skins.texture); for (let i = 0; i < 4000 && !raising.inside && !raising.failed; i++) { raising.step(20); await new Promise((r) => setTimeout(r, 1)); } inside = raising.inside; scene = inside!.scene; } else stage();
+  if (q.get("room")) { const skins = createSkins(); while (!skins.paint(performance.now() + 40)) await new Promise((r) => setTimeout(r, 0)); const raising = raiseInside(dunesHouse(0), skins.texture); for (let i = 0; i < 4000 && !raising.inside && !raising.failed; i++) { raising.step(20); await new Promise((r) => setTimeout(r, 1)); } inside = raising.inside; scene = inside!.scene; } else stage();
   scene.add(folk.group);
 }
 let built: unknown = null;
@@ -59,7 +60,7 @@ interface Shot { who: Who[]; /** Seen from `far` metres, from the side `az` (deg
 const full = (p: Who, n: number): Somebody => ({ id: n, mask: (["leather", "brass", "glass", "veil"] as Mask[])[n % 4], x: 0, y: 0, z: 0, does: "stands", pace: 0, looks: null, at: null, seat: 0, speaks: 0, nods: 0, ...(p as object), yaw: ((p.yaw ?? 180)) * DEG }) as Somebody;
 let clock = 40;
 /** Lets them live for so long. */
-function live(list: (time: number) => (Somebody | null)[], from: number, to: number, eye: readonly [number, number, number]): void { const dt = 1 / 60; for (let t = from; t < to; t += dt) { clock += dt; folk.update(list(t), light, inside ? (x, z, y) => inside!.room.floor(x, z, y) : () => 0, eye, clock, dt); } }
+function live(list: (time: number) => (Somebody | null)[], from: number, to: number, eye: readonly [number, number, number]): void { const dt = 1 / 60; for (let t = from; t < to; t += dt) { clock += dt; folk.update(list(t), light, inside ? (x, z, y) => inside!.house.floor(x, z, y) : () => 0, eye, clock, dt); } }
 function draw(v: Shot): string {
   const w = v.w ?? 480, h = v.h ?? 640, hour = v.hour ?? 13; renderer.setPixelRatio(1); renderer.setSize(w, h, false); post.resize(w, h, w, h, 4); for (let i = 0; i < (hour === last ? 1 : 20); i++) lighting.update(hour, true); last = hour;
   look(v); const { dir, sun, direct } = lighting.light; uniforms.uSunAt.value.set(dir.x, dir.y, dir.z); if (v.sun === false) uniforms.uSunAt.value.set(0, -1, 0); uniforms.uSunTint_.value.copy(sun).multiplyScalar(dir.y > 0 && v.sun !== false ? direct : 0); uniforms.uEyeAt.value.copy(cam.position);

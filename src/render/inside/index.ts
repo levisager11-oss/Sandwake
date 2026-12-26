@@ -13,6 +13,8 @@ export interface Inside {
   update(sun: Vector3, light: Light, eye: Vector3, t: number, night: number): number;
   /** The light at a place in the house (probe.glsl.ts). */
   probe(x: number, y: number, z: number, out: Float32Array): void;
+  /** Two who walk about (in the space of the house): the cloths give way before them too. Far below the floor: nobody. */
+  readonly others: readonly [Vector3, Vector3];
 }
 export interface Raising {
   /** Goes on with what is not there yet (ms); gives back a part that has just been finished, so that it can be drawn once unseen. */
@@ -20,13 +22,13 @@ export interface Raising {
   readonly failed: boolean; /** The hall is there: one may come in. */ readonly inside: Inside | null; cancel(): void;
 }
 export function raiseInside(house: House, skins: Texture): Raising {
-  const { parts } = house, shown: (Shown | null)[] = parts.map(() => null), scene = new Scene(), here = { x: 0, z: 0 }, s = new Vector3(), e = new Vector3(); scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
+  const { parts } = house, shown: (Shown | null)[] = parts.map(() => null), scene = new Scene(), here = { x: 0, z: 0 }, s = new Vector3(), e = new Vector3(), others = [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] as const; scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
   let failed = false, over = false, at = 0, work: Steps<Shown> | null = null;
   const local = (k: number, v: Vector3, out: Vector3): Vector3 => { house.into(k, v.x, v.z, here); return out.set(here.x, v.y, here.z); };
   const inside: Inside = {
-    house, scene, ready: (k) => !!shown[k], part: (k) => shown[k],
+    house, scene, others, ready: (k) => !!shown[k], part: (k) => shown[k],
     update(sun, light, eye, t, night) {
-      const now = house.part(eye.x, eye.z); let eyes = 1; for (let k = 0; k < parts.length; k++) { const p = shown[k]; if (!p) continue; if (p.group.visible = house.seen(k, eye.x, eye.z)) p.update(local(k, sun, s), light, local(k, eye, e), t, night); }
+      const now = house.part(eye.x, eye.z); let eyes = 1; for (let k = 0; k < parts.length; k++) { const p = shown[k]; if (!p) continue; if (p.group.visible = house.seen(k, eye.x, eye.z)) for (let i = 0; i < 2; i++) local(k, others[i], (p.uniforms.uOthers.value as Vector3[])[i]); if (p.group.visible) p.update(local(k, sun, s), light, local(k, eye, e), t, night); }
       const p = shown[now] ?? shown[0]!; (scene.background as Color).copy(p.behind); eyes = p.room.eyes[0] + (p.room.eyes[1] - p.room.eyes[0]) * night; return eyes;
     },
     probe(x, y, z, out) { const k = shown[house.part(x, z)] ? house.part(x, z) : 0; house.into(k, x, z, here); shown[k]?.probe(here.x, y, here.z, out); },

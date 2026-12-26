@@ -1,0 +1,38 @@
+// The people of the house one is in, as one sees them: life.ts tells who is where and does what, render/inside/folk draws them. Only those are drawn who are in a part of the house that can be seen from where one stands.
+import { Color, Vector3, type IUniform } from "three";
+import type { Folk, Somebody } from "./inside/folk";
+import type { Life } from "./inside/life";
+import type { Light } from "./render/api";
+import type { Inside } from "./render/inside";
+import { createFolk } from "./render/inside/folk";
+import { DUNES_SUN } from "./render/inside/room.glsl";
+
+/** So many people there are at most in a house. */
+export const MOST = 14;
+export interface Dwellers {
+  /** Makes them, a little with each call (ms); true once they are there. */
+  step(ms: number): boolean;
+  /** Once a picture, everything in the space of the house: who they are, towards the sun, the light outside, the eye. */
+  show(life: Life, sun: Vector3, light: Light, eye: Vector3, t: number, dt: number): void;
+  readonly folk: Folk<import("three").Group>; dispose(): void;
+}
+export function createDwellers(inside: Inside): Dwellers {
+  // (The discs of sunlight lie in the hall alone. From the rooms round it one would else be lit through its walls.)
+  const uniforms: Record<string, IUniform> = { uSunAt: { value: new Vector3(0, -1, 0) }, uSunTint_: { value: new Color() }, uEyeAt: { value: new Vector3() } }, sunlit = DUNES_SUN.replace("float sunlit(vec3 p)", "float underDome(vec3 p)") + "float sunlit(vec3 p) { float lit = 0.0; if (length(p.xz) < 13.4) lit = underDome(p); return lit; }\n";
+  const { house } = inside, folk = createFolk({ sunlit, uniforms, most: MOST }), seen: (Somebody | null)[] = Array.from({ length: MOST }, () => null), at: [number, number, number] = [0, 0, 0]; inside.scene.add(folk.group);
+  const probe = (x: number, y: number, z: number, out: Float32Array): void => inside.probe(x, y, z, out), floor = (x: number, z: number, y: number): number => { const h = house.floor(x, z, y); return h === -Infinity ? 0 : h; };
+  return {
+    folk, step: (ms) => folk.step(ms),
+    show(life, sun, light, eye, t, dt) {
+      (uniforms.uSunAt.value as Vector3).copy(sun); (uniforms.uEyeAt.value as Vector3).copy(eye); (uniforms.uSunTint_.value as Color).copy(light.sun).multiplyScalar(sun.y > 0 ? light.direct : 0);
+      // Whoever walks pushes the cloths aside: the two nearest ones are told to the rooms.
+      const [a, b] = inside.others; a.y = b.y = -99; let da = 1e9, db = 1e9;
+      for (let k = 0; k < MOST; k++) {
+        const p = life.people[k] ?? null; seen[k] = p && inside.ready(house.part(p.x, p.z)) && house.seen(house.part(p.x, p.z), eye.x, eye.z) ? p : null; if (!p || p.pace < 0.05) continue; const d = Math.hypot(p.x - eye.x, p.z - eye.z);
+        if (d < da) { b.copy(a); db = da; a.set(p.x, p.y, p.z); da = d; } else if (d < db) { b.set(p.x, p.y, p.z); db = d; }
+      }
+      at[0] = eye.x; at[1] = eye.y; at[2] = eye.z; folk.update(seen, probe, floor, at, t, dt);
+    },
+    dispose() { folk.dispose(); },
+  };
+}

@@ -59,9 +59,12 @@ float sunlit(vec3 p) {
 `;
 /** Cloth that hangs: a slow swing, stronger towards its foot, and it gives way before somebody who comes near. */
 export const HANGS = /* glsl */`
+uniform vec3 uOthers[2];
 vec3 swayed(vec3 p, vec2 lay, float free) {
   if (free <= 0.0) return p; float w = uSeconds * 1.1 + lay.x * 2.3; vec2 d = p.xz - uEyeAt.xz; float far = length(d), near = 1.0 - smoothstep(0.32, 0.95, far);
   vec2 off = vec2(sin(w) + 0.5 * sin(w * 2.7 + lay.y * 1.7), cos(w * 0.83 + 1.0) + 0.5 * sin(w * 2.1 + lay.y * 2.3)) * 0.028 * free * free * uDraught + d / max(far, 0.05) * near * 0.62 * smoothstep(0.0, 0.30, free);
+  // (And before whoever else walks through.)
+  for (int i = 0; i < 2; i++) { vec2 e = p.xz - uOthers[i].xz; float l = length(e), n = (1.0 - smoothstep(0.30, 0.85, l)) * step(-50.0, uOthers[i].y); off += e / max(l, 0.05) * n * 0.42 * smoothstep(0.0, 0.30, free); near = max(near, n); }
   return p + vec3(off.x, near * free * 0.10, off.y);
 }
 `;
