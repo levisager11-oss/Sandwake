@@ -11,7 +11,8 @@ export interface FootUi {
   /** A second, smaller one beside it: something one can do instead. */
   other(says: string | null): void; onOther: () => void;
   /** `deed`: what lies in the ring, `done` how much of it. `spares`: bundles left to mend with. `fast`: ropes that hold already. */
-  ring(on: boolean, deed: Deed | null, done: number, spares: number, fast?: number): void;
+  /** `deed`: what one could do there; or the word for it, for all that is no work on the aircraft. */
+  ring(on: boolean, deed: Deed | string | null, done: number, spares: number, fast?: number): void;
 }
 
 const ROUND = 2 * Math.PI * 19;
@@ -34,12 +35,13 @@ export function createFootUi(root: HTMLElement): FootUi {
       now = says; way.hidden = !can;
       if (can) way.textContent = says;
     },
-    ring(visible, deed, done, spares, fast = 0) {
+    ring(visible, what, done, spares, fast = 0) {
+      const deed = typeof what === "string" ? null : what;
       if (visible !== on) ring.classList.toggle("on", on = visible);
       if (!visible) return;
       const mends = deed && (deed.kind === "cloth" || deed.kind === "rib" || deed.kind === "cable");
-      const text = !deed ? "" : !deed.able ? T.noSpares : word(deed.kind) + (mends && spares > 1 ? " · " + spares : deed.kind === "tie" ? ` ${Math.min(ROPES, fast + 1)}/${ROPES}` : "");
-      if (text !== shown) { line.textContent = shown = text; ring.classList.toggle("near", !!deed); ring.classList.toggle("lacks", !!deed && !deed.able); }
+      const text = typeof what === "string" ? what : !deed ? "" : !deed.able ? T.noSpares : word(deed.kind) + (mends && spares > 1 ? " · " + spares : deed.kind === "tie" ? ` ${Math.min(ROPES, fast + 1)}/${ROPES}` : "");
+      if (text !== shown) { line.textContent = shown = text; ring.classList.toggle("near", !!what); ring.classList.toggle("lacks", !!deed && !deed.able); }
       const p = Math.round(done * 100) / 100;
       if (p !== share) { share = p; full.style.strokeDasharray = `${p * ROUND} ${ROUND}`; }
     },

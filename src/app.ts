@@ -570,7 +570,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- On foot ---------------------------------------------------------------------------------
   /** On whose table one walks about; and being inside. */
   let guest: Haven | null = null;
-  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms) => { root.classList.add("dims"); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove("dims"); }); }, within(on) { root.classList.toggle("housed", on); } });
+  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), within(on) { root.classList.toggle("housed", on); } });
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
@@ -653,7 +653,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   footUi.onOther = () => company.else()?.act();
   /** Before the gate one goes in, and from inside out. */
   const through = (): { says: string; act(): void } | null => {
-    if (stay.on) return stay.out ? { says: T.goOut, act: stay.leave } : null; if (!guest || !afoot) return null;
+    if (stay.on) { const { offer } = stay; return offer && { says: T[offer.says], act: offer.act }; } if (!guest || !afoot) return null;
     const g = gateOf(guest), h = guest; return Math.hypot(g.x - afoot.walker.x, g.z - afoot.walker.z) < 2.9 && stay.open(h) ? { says: T.goIn, act: () => stay.enter(h) } : null;
   };
   footUi.onButton = () => { const way = through(); if (way) { way.act(); return; } if (stay.on) return; const may = mode === "together" ? company.can(afoot?.walker ?? null) : null; if (may) { may.act(); return; } if (afoot) { if (mayBoard()) climbIn(); } else climbOut(); };
@@ -684,6 +684,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function emptyHands(): void { haul = newHaul(); for (const m of laid.values()) stage.scene.remove(m); laid.clear(); }
   /** One picture on foot: legs, eyes, and what the hands do. */
   function stride(dt: number): void {
+    if (stay.gazing) { footUi.button(null, false); footUi.ring(false, null, 0, 0); return; }
     const may = mode === "together" ? company.can(afoot?.walker ?? null) : null, or = mode === "together" ? company.else() : null; footUi.other(or?.says ?? null);
     root.classList.toggle("guests", !!guest || !!guestAt());
     footUi.button(through() ?? may ?? (mayLeave() ? "out" : mayBoard() ? "in" : null), input.source === "keys" || input.source === "mouse");
@@ -954,6 +955,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       // (One climbs up there, turning round.)
       if (rises.on < 1) { rises.on = Math.min(1, rises.on + dt / 1.5); const u = smooth(0, 1, rises.on); eye.lerpVectors(rises.from, eye, u); turn.copy(rises.turn.slerp(turn, u < 1 ? 1 - Math.exp(-dt * (2 + 9 * u)) : 1)); }
     }
+    // From the window of a haven one looks down at the table.
+    if (stay.gazing) fov = stay.look(eye, turn, dt);
     stage.begin(eye.x, eye.z);
     cam.position.set(eye.x - stage.origin.x, eye.y, eye.z - stage.origin.z);
     cam.quaternion.copy(turn);
@@ -1008,9 +1011,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
-    if (!measuring) stay.near(stay.on ? guest : guestAt()); if (!stay.on) stay.blink(dt);
-    if (stay.on) {
-      stage.time = later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); footUi.ring(false, null, 0, 0); stay.frame(dt, stage.time);
+    if (!measuring) stay.near(stay.on ? guest : guestAt(), stage.time); if (!stay.on) stay.blink(dt);
+    if (stay.on && !stay.gazing) {
+      stage.time = later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); { const { turns } = stay; footUi.ring(turns !== null, turns === null ? null : T.turnIt, turns ?? 0, 0); } stay.frame(dt, stage.time);
       const w = stay.walker; if (w) { tread.floor = "sand"; tread.hard = 1; tread.indoors = 1; tread.pace = w.pace; tread.breath = w.breath; tread.slide = 0; tread.steps = w.steps.length; tread.deep = 0; tread.works = null; w.steps.length = 0; }
       Object.assign(around, { ahead: 1e9, inside: 0, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null });
       sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = false; ui.frame(seen, input, dt || real, "", ""); if (draw) stage.draw(seen.t, dt);
@@ -1173,7 +1176,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
         },
         async visit(h, fly) {
           const sat = f, on = { ...begin(h.x - Math.sin(h.wall) * 5, h.z + Math.cos(h.wall) * 5, h.wall + 0.7, 40, f.t), y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, onSand: true, rest: 1 }, began = performance.now();
-          put(on); const making = await fly(20, () => { stay.near(h); return stay.open(h); }), ready = performance.now() - began; if (!stay.open(h)) { put(sat); return null; }
+          put(on); const making = await fly(20, () => { stay.near(h, stage.time); return stay.open(h); }), ready = performance.now() - began; if (!stay.open(h)) { put(sat); return null; }
           guest = h; stay.enter(h); await fly(2);
           // Once round the well, looking across it, then up into the dome.
           let k = 0; const round = async (seconds: number, r: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const a = k * 0.55, w = stay.walker; if (w) Object.assign(w, { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: Math.PI * 2 - a + 0.5, pitch, vx: 0, vz: 0 }); return false; });
