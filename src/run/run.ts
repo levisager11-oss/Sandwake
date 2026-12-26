@@ -68,6 +68,8 @@ export interface Run {
   salt: Salt; embers: Embers; tide: Tide;
   /** What broke it in the end was a raider's dart, not the storm. */
   shot: boolean;
+  /** It goes out once more from the table it stands on: until it is in the air that is no landing. */
+  leaves?: boolean;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -211,7 +213,8 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   // Its own landing place is no daring rock.
   count(run.score, f, left < 260 || (run.from && run.time < 12) ? 999 : run.rock, run.ahead, nearer, dt, run.rules.dare, feel);
 
-  const home = left < goal.r * 1.05 && Math.abs(f.y - f.spec.stand - goal.top) < 1.2;
+  if (run.leaves && !f.onSand) run.leaves = false;
+  const home = !run.leaves && left < goal.r * 1.05 && Math.abs(f.y - f.spec.stand - goal.top) < 1.2;
   for (let i = first; i < f.events.length; i++) {
     const e = f.events[i];
     if (e.type !== "touch") continue;
