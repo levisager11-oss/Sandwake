@@ -524,7 +524,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       for (; far < 900; far += Math.max(6, far * 0.03)) { const x = eye.x + ahead0.x * far, y = eye.y + ahead0.y * far, z = eye.z + ahead0.z * far; if (y < height(x, z) || nearestStone(x, y, z, near, course.tables).d < 0) break; }
       return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
     },
-    told: room, over(points) { settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
+    told: room, feat: (id) => feats.did(id), over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 

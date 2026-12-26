@@ -123,6 +123,8 @@ export function createCompany(o: {
   told(code: string | null): void;
   /** The end of a journey: points together, havens. Gives back the best so far. */
   over(points: number, havens: number): number;
+  /** Something has been done that is only possible together. */
+  feat(id: "rescue" | "four" | "load"): void;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
 }): Company {
   const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), crowd = createCrowd(o.stage, o.sand), thread = createTrails(o.stage.light), wrecks = new Map<string, Fallen>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
@@ -312,6 +314,8 @@ export function createCompany(o: {
     begin(now) {
       clock = last = now; if (!crew || !convoy) return;
       crew.step(now); convoy.frame(now);
+      // (Who has fetched whom is written down when all fly on.)
+      if (convoy.on) { const { log, came, many, stage: at } = crew.shared; if (log.length && log.some((e) => e.what === "rescue" && e.by === crew!.me)) o.feat("rescue"); if (at === "haven" && came.length === 4 && many === 4) o.feat("four"); }
       const s = crew.shared, lost = convoy.on && convoy.doing === "lost";
       if (s.stage !== stage) { stage = s.stage; if (plated && stage !== "over") { plated = false; ui.plate(null); } }
       // Whoever has come late, or is lost, looks on.

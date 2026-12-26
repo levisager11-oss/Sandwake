@@ -52,6 +52,13 @@
       "name_de": "Am weitesten: Häfen auf einer Reise",
       "score_order": "high",
       "score_format": "points"
+    },
+    {
+      "id": "together",
+      "name": "Together",
+      "name_de": "Zusammen",
+      "score_order": "high",
+      "score_format": "points"
     }
   ],
   "achievements": [
@@ -150,6 +157,30 @@
       "description": "Take a picture of the desert.",
       "description_de": "Mach ein Bild von der Wüste.",
       "icon": "📷"
+    },
+    {
+      "id": "rescue",
+      "name": "Fetched",
+      "name_de": "Heimgeholt",
+      "description": "Fetch a friend who is down, and bring them to a haven.",
+      "description_de": "Hol einen Freund, der am Boden ist, und bring ihn in einen Hafen.",
+      "icon": "🛟"
+    },
+    {
+      "id": "four",
+      "name": "All Four",
+      "name_de": "Zu viert",
+      "description": "Four friends in one haven, and nobody lost.",
+      "description_de": "Vier Freunde in einem Hafen, und niemand ging verloren.",
+      "icon": "🍀"
+    },
+    {
+      "id": "load",
+      "name": "The Great Load",
+      "name_de": "Die grosse Last",
+      "description": "Bring a great load home together.",
+      "description_de": "Bringt zusammen eine grosse Last heim.",
+      "icon": "🔔"
     },
     {
       "id": "heron-storm",
