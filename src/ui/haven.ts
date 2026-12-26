@@ -1,6 +1,7 @@
 // Between two legs: three tags to choose one from, first for the aircraft, then for the way. A tap,
 // an arrow key or the stick picks one; nobody has to read more than a few words.
 import type { Choice, Way } from "../run/journey";
+import { C } from "./crew-texts";
 import { LAND_SIGNS, sign } from "./signs";
 import { T } from "./texts";
 
@@ -69,7 +70,7 @@ export function createHavenUi(root: HTMLElement): HavenUi {
       const hatch = Array.from({ length: 34 }, (_, i) => `<path d="M${i * 10 - 20} 150l16-26"/>`).join("");
       const picture = `<svg class="chart" viewBox="0 0 300 140" aria-hidden="true">${dunes}<g class="front">${hatch}<path d="M0 126q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/></g>${lines}<path class="here" d="M${(mid - 9).toFixed(1)} ${(base - 2).toFixed(1)}c4-5 7-4 9 0 2-4 5-5 9 0"/>${marks}</svg>`;
       onMark = (i) => { box.querySelectorAll(".route, .town").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
-      show(T.chooseWay, picture, list, (w) => `${sign(w.cargo.what)}<span><b>${text(w.to.name)}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${T[w.cargo.what]}, ${T[w.cargo.kind]}</i></span>`, pick);
+      show(T.chooseWay, picture, list, (w) => `${w.great ? sign(w.great) : sign(w.cargo.what)}<span><b>${text(w.to.name)}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${w.great ? `<em>${C[w.great]}</em>` : T[w.cargo.what] + ", " + T[w.cargo.kind]}</i></span>`, pick);
     },
     steer(by) { if (!open) return; if (by) mark(at + by); else buttons[at]?.click(); },
     hide() { open = false; box.classList.remove("on"); box.hidden = true; root.classList.remove("choosing"); },

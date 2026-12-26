@@ -10,6 +10,7 @@ import { createGroup, type Numbers } from "./group";
 import { createStroller, type OnFoot, type Stroller } from "./stroller";
 import type { Line } from "./line";
 import { say } from "./word";
+import type { Told } from "../run/load";
 
 /** A keeper who has said nothing for so long is replaced; whoever has just come (or woken) listens first; and those who came within this of each other came together (ms). */
 const PATIENCE = 2000, LISTENS = 1500, ALIKE = 400;
@@ -63,6 +64,8 @@ export function createCrew(line: Line, o: {
   flight(): { kind: Craft; sail: SailId | null; f: Flight; hands: Controls };
   /** Oneself on foot, if one is. */
   afoot?(): OnFoot | null;
+  /** Whether a way has a great load, see run/together.ts; what one's own game knows of the one that is carried; and what the keeper says of it, `ago` seconds old. */
+  greatOn?: Parameters<typeof advance>[4]; load?(): Told | null; heard?(load: Told, ago: number): void;
   /** What is broken on one's own aircraft, and the bundles on board. */
   state?(): { harm: number[]; spares: number };
 }): Crew {
@@ -80,7 +83,7 @@ export function createCrew(line: Line, o: {
       const { kind, sail, f, hands } = o.flight(), w = say(kind, sail, f, hands, n, now);
       w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
       const on = o.afoot?.(); if (on) w.w = on;
-      if (keeper === self.id && known) w.g = { ...shared, come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
+      if (keeper === self.id && known) w.g = { ...shared, ...(shared.leg?.great ? { load: o.load?.() ?? null } : {}), come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;
     },
     heard(from, w, ago, now) {
@@ -97,6 +100,7 @@ export function createCrew(line: Line, o: {
       const right = w.g.t * 1000 - (now - ago), off = right - offset;
       offset = !known || from !== keeper || Math.abs(off) > 250 ? right : offset + 0.1 * off;
       shared = w.g; keeper = from; known = true;
+      if (w.g.load) o.heard?.(w.g.load, ago / 1000);
     },
   });
 
@@ -124,7 +128,7 @@ export function createCrew(line: Line, o: {
         }
         if (keeper === self.id && known && now - worked >= WORKS) {
           worked = now; seat();
-          shared = advance(shared, new Map([...people].map(([id, p]) => [id, p.facts])), time(now), o.ways);
+          shared = advance(shared.leg?.great ? { ...shared, load: o.load?.() ?? null } : shared, new Map([...people].map(([id, p]) => [id, p.facts])), time(now), o.ways, o.greatOn);
         }
         for (const [id, p] of people) p.seat = shared.seats[id] ?? -1;
       }

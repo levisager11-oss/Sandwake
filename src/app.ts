@@ -527,7 +527,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       for (; far < 900; far += Math.max(6, far * 0.03)) { const x = eye.x + ahead0.x * far, y = eye.y + ahead0.y * far, z = eye.z + ahead0.z * far; if (y < height(x, z) || nearestStone(x, y, z, near, course.tables).d < 0) break; }
       return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
     },
-    told: room, feat: (id) => feats.did(id), over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
+    told: room, feat: (id) => feats.did(id), build: (what) => places.createLoad(what),
+    hauls(at, h, dt) {
+      const far = Math.hypot(at.x - seen.x, at.y - seen.y, at.z - seen.z), side = sideOf(at.x, at.z);
+      if (h.rings > 0) sound.strike(h.rings, far, side);
+      sound.ropes(h.groans, h.strained, dt); if (h.tore) { sound.tears(0, 0); chase.jolt(0.6); } if (h.others) sound.tears(far, side);
+      if (h.knocks > 2) dust.burst(at.x, at.y - 1, at.z, Math.min(14, 3 * h.knocks));
+    }, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 
@@ -978,10 +984,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const dim0 = around.land === "black" ? seen.above < 900 : around.land === "canyon" ? deepAt(seen.x, seen.y, seen.z) > 0.12 : around.land === "coast" && floorAt(seen.x, seen.z, seen.y - seen.above - seen.spec.stand) === "sea";
     if (dim0 !== onDark) { swayed += dt; if (swayed > 0.8) { onDark = dim0; swayed = 0; } } else swayed = 0;
     ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42 && !onDark);
+    chase.hangs = mode === "together" && company.tows ? 1 : 0;
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
-    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); company.step(performance.now(), 0); }
+    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); }
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     stride(dt); dressWounds();

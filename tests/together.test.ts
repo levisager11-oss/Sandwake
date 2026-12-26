@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { advance, again, burning, fresh, meet, rove, setOff, stormOf, type Facts, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
+import { advance, again, burning, fresh, meet, rove, setOff, stormOf, type Facts, type Great, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
 import { lead, PACE } from "../src/world/storm";
 
 const TO: Spot = [0, -9500], NEXT: Spot[] = [[-4000, -17000], [1000, -19000], [6000, -18000]], ways = (): Spot[] => NEXT;
@@ -103,6 +103,15 @@ describe("a journey together", () => {
     expect(ahead(g.s, g.t) - at).toBeGreaterThan(2000 - 7 * PACE * 1.2); expect(ahead(g.s, g.t) - at).toBeLessThan(2001);
   });
 
+  it("the great load brings everybody the same, undivided, once it stands in the haven; and only two or more get one", () => {
+    const great = (_: Shared, to: Spot): Great | null => to[0] === 1000 ? { kind: "bell", worth: 600, who: [] } : null, table = (fate: number): number[] => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, fate, 0, 0];
+    const fly = (fate: number): Shared => {
+      const facts = new Map<string, Facts>(["a", "b"].map((w) => [w, { ...fresh(), leg: 1, doing: "arrived", points: 100, fixed: true, vote: 1 }])); let s = setOff(meet(5, 9), ["a", "b"], { x: 0, z: 0, heading: 0 }, TO, 0), t = 0;
+      const on = (secs: number): void => { for (let i = 0; i < secs * 10; i++) { t += 0.1; s = advance(s.leg!.great ? { ...s, load: table(fate) } : s, facts, t, ways, great); } }; on(40); expect(s.leg!.n).toBe(2); expect(s.leg!.great).toEqual({ kind: "bell", worth: 600, who: ["a", "b"] });
+      for (const [w, f] of facts) facts.set(w, { ...f, leg: 2, points: 50, vote: 0 }); on(40); expect(s.leg!.n).toBe(3); expect(s.leg!.great).toBe(null); return s;
+    };
+    const home = fly(1), lost = fly(2); expect(home.tally.a - lost.tally.a).toBe(600); expect(home.tally.b).toBe(home.tally.a); expect(home.log).toContainEqual({ what: "load", who: "bell", leg: 2 }); expect(lost.log).toEqual([]);
+  });
   it("whoever has climbed in holds the storm back for as long as it takes to get off the ground, and no longer", () => {
     const g = game(["a", "b"]); g.say("a", { doing: "down", flare: g.t }); g.run(5); expect(g.s.pace).toBe(SLOW); g.say("a", { doing: "rides", of: "b", flare: g.t }); g.say("b", { doing: "flies" }); g.run(LIFTS - 2); expect(g.s.pace).toBe(SLOW); g.run(4); expect(g.s.pace).toBe(1);
   });

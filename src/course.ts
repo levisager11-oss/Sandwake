@@ -127,7 +127,7 @@ export interface Course {
   grasp(harm: readonly number[]): void;
 }
 /** One leg of a group's journey. */
-export interface Given { n: number; seed: number; to: Haven; from: Haven | null; gap: number; haste: number }
+export interface Given { n: number; seed: number; to: Haven; from: Haven | null; gap: number; haste: number; /** All carry something huge together: nobody has a load of their own. */ great?: boolean }
 
 /** From how far the havens of a free flight are there (m): long before one can see them (render/havens, SEEN). */
 const ROAMS = 13500;
@@ -386,7 +386,8 @@ export function createCourse(o: {
       daily = null; roams = false; given = begun = true; brings = 0; noted = bereft = carries = false;
       journey.legs = leg.n - 1; journey.at = leg.from; left = leg.from;
       way = wayTo(leg.to, f.x, f.z, o.craft().takes); if (leg.n === 1) way = withLetters(way, o.craft().takes);
-      journey.cargo = way.cargo; f.spec = fitted(o.craft(), journey); spares = Math.max(1, spares);
+      // (Whoever carries the great load has nothing of their own on board.)
+      journey.cargo = leg.great ? null : way.cargo; f.spec = fitted(o.craft(), journey); spares = Math.max(1, spares);
       facing = leg.from && f.onSand ? launch(f.x, f.y, f.z, a) : null;
       setOut(newRun(f, a, leg.n, leg.gap, leg.from ? leg.from.table : still(old, leg.to.table), anew0 ? 1 : journey.hull, leg.to.table, ruled(leg.haste)));
       o.onOut();

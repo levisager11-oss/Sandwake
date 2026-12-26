@@ -2,6 +2,7 @@
 // makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
 import { move, PACE, type Storm } from "../world/storm";
 import { gap, haste } from "./journey";
+import type { LoadKind, Told } from "./load";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
 
 /** A haven is known by where it stands. */
@@ -33,9 +34,13 @@ export interface Facts {
   fixed: boolean; vote: number;
   /** One's aircraft is tied down, or one shelters beside one that is; and how far one is before the front of the storm (m), less than 0 inside. */
   tied: boolean; ahead: number;
+  /** One's own rope to the great load holds. */
+  holds: boolean;
 }
-export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1, tied: false, ahead: 9999 });
+export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1, tied: false, ahead: 9999, holds: true });
 
+/** Something huge that those who fly this way carry together, and what it brings each of them. */
+export interface Great { kind: LoadKind; worth: number; /** Who has a rope, in this order. */ who: string[] }
 export interface Leg {
   /** 1 is the first. */
   n: number; to: Spot; from: Spot | null;
@@ -43,8 +48,9 @@ export interface Leg {
   x: number; z: number; heading: number; gap: number; haste: number;
   /** When the storm sets out (s): on the first leg some seconds after it was decided, so that everybody is there. */
   began: number;
+  great: Great | null;
 }
-export interface Entry { what: "rescue" | "lost"; who: string; by?: string; leg: number }
+export interface Entry { what: "rescue" | "lost" | "load"; who: string; by?: string; leg: number }
 export interface Shared {
   /** Counts the keepers: who has the higher one is right. */
   epoch: number;
@@ -70,6 +76,8 @@ export interface Shared {
   stood: number;
   /** How long it has raged over all who sit it out together (s); and until when it is calm after that (s, 0: it is not). */
   raged: number; calm: number;
+  /** Where the great load is, as the keeper has it, and that it stands on the haven's table. */
+  load: Told | null; home: boolean;
   /** Is there a storm at all? (Only when roaming there may be none.) */
   storms: boolean;
   /** Points of each since they joined. */
@@ -87,16 +95,16 @@ export const SLOW = 0.18;
 const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, storms: true, tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, tally: {}, log: [] });
 /** The same group, another journey. */
 export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats, dawn: s.t });
 
 export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
 
-function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0): void {
+function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null): void {
   const n = (s.leg?.n ?? 0) + 1;
-  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t + waits };
-  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0 } satisfies Partial<Shared>);
+  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t + waits, great: great && { ...great, who: [...who] } };
+  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false } satisfies Partial<Shared>);
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
 export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, storms: true, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
@@ -125,7 +133,9 @@ function settle(s: Shared, facts: ReadonlyMap<string, Facts>, ended: boolean): v
     if (f?.doing !== "arrived" || !by || !s.came.includes(by) || s.saved.includes(who)) continue;
     s.saved = [...s.saved, who]; note(s, { what: "rescue", who, by, leg: n }); sum += RESCUE + EACH * n;
   }
-  const tally = { ...s.tally }, each = sum / Math.max(1, s.many);
+  // (The great load is for everybody: nothing of it is divided.)
+  const great = s.home && s.leg!.great; if (great) note(s, { what: "load", who: great.kind, leg: n });
+  const tally = { ...s.tally }, each = sum / Math.max(1, s.many) + (great ? great.worth : 0);
   for (const who of s.crew) tally[who] = (tally[who] ?? 0) + each;
   if (!ended) for (const who of s.lost) { note(s, { what: "lost", who, leg: n }); for (const k of Object.keys(tally)) tally[k] *= 1 - COSTS; }
   for (const k of Object.keys(tally)) tally[k] = Math.round(tally[k]);
@@ -144,7 +154,7 @@ function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): Spot {
  * On to `t` (s). `facts`: what everybody says who is there; whoever is missing has left. `ways`: the havens one can fly on to. Gives back a new
  * state and leaves the old one as it is.
  */
-export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number) => Spot[]): Shared {
+export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number) => Spot[], greatOn: (s: Shared, to: Spot) => Great | null = () => null): Shared {
   const dt = Math.min(5, Math.max(0, t - was.t)), s: Shared = { ...was, t: Math.max(was.t, t) }, { leg } = s;
   if (!leg || s.stage !== "flies" && s.stage !== "haven" && s.stage !== "roams") return s;
   if (s.stage === "roams") {
@@ -160,11 +170,12 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   // (Whoever has not heard of this leg yet is on it all the same.)
   const doing = (who: string): Doing => { const f = facts.get(who); return !f ? "meets" : f.leg === leg.n && f.doing !== "meets" ? f.doing : s.stage === "haven" ? "arrived" : "flies"; };
 
+  if (leg.great && s.load?.[10] === 1) s.home = true;
   if (s.stage === "haven") {
     const here = [...facts.keys()];
     if (!here.length) { s.stage = "over"; return s; }
     if (here.every((who) => { const f = facts.get(who)!; return f.leg !== leg.n ? !s.crew.includes(who) : f.fixed && f.vote >= 0; })) s.until = Math.min(s.until, t + SOON);
-    if (t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; leave(s, [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], { x: at[0], z: at[1] }, at, chosen(was, facts), gap(leg.n, Math.max(0, won)), t); }
+    if (t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; const who = [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], to = chosen(was, facts); leave(s, who, { x: at[0], z: at[1] }, at, to, gap(leg.n, Math.max(0, won)), t, 0, who.length > 1 ? greatOn(was, to) : null); }
     return s;
   }
 

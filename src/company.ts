@@ -1,13 +1,17 @@
 // Flying together, as the game sees it: opens a group on the title, takes everybody to where a leg begins, shows the others, and in a haven asks what is next.
 // The rules are in run/together.ts, one's own part in convoy.ts, who is there in net/crew.ts; here all of that meets the picture.
-import type { IUniform, Vector3 } from "three";
-import { createConvoy, havenAt, waysFrom, type Convoy, type Place } from "./convoy";
+import { Vector3 as Vec, type IUniform, type Vector3 } from "three";
+import { createConvoy, havenAt, greatOn, waysFrom, type Convoy, type Place } from "./convoy";
 import type { Controls, World } from "./core/types";
 import type { Course } from "./course";
 import type { Flight } from "./flight/flight";
 import { FIRST, SPECS, type Craft, type FirstCraft } from "./flight/spec";
 import type { Fallen } from "./net/fallen";
 import { createCrowd } from "./crowd";
+import type { Heard } from "./hauling";
+import type { LoadModel } from "./render/load";
+import type { Hook } from "./render/loads/ropes";
+import type { Load, LoadKind } from "./run/load";
 import { createFriends } from "./friends";
 import { createCrew, type Crew, type Person } from "./net/crew";
 import type { Friend } from "./net/friend";
@@ -32,6 +36,7 @@ import type { Near } from "./world/rocks";
 const SIGNS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8Array(5)), (v) => SIGNS[v % SIGNS.length]).join("");
 /** Speed at which all fly on by themselves until the word is given (m/s). */
+const SILENCE: Heard = { rings: 0, groans: 0, strained: 0, tore: false, others: 0, knocks: 0 };
 /** Which of the four signals warns. */
 const DANGER = 1;
 /** Nothing heard of a pilot for so long (s): whoever sits behind takes the stick. */
@@ -81,6 +86,8 @@ export interface Company {
   sign(which: number): void;
   /** One says where it goes: one has opened the group. */
   readonly leads: boolean;
+  /** Something huge hangs from one's aircraft. */
+  readonly tows: boolean;
   /** The group roams; and to somebody, wherever they are. */
   readonly roams: boolean; visit(who: string): void;
   /** Everybody else, for the map. */
@@ -125,6 +132,8 @@ export function createCompany(o: {
   over(points: number, havens: number): number;
   /** Something has been done that is only possible together. */
   feat(id: "rescue" | "four" | "load"): void;
+  /** The model of a great load; and what is heard of it in this picture: `at` where it is, `tore` one's own rope, `others` somebody else's. */
+  build(kind: LoadKind): LoadModel; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
 }): Company {
   const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), crowd = createCrowd(o.stage, o.sand), thread = createTrails(o.stage.light), wrecks = new Map<string, Fallen>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
@@ -155,6 +164,28 @@ export function createCompany(o: {
     if (!on || dt <= 0) return;
     on.body.group.updateMatrixWorld(); thread.update(on.f, on.body.tips, on.body.group, o.stage.origin, o.stage.dim, t, (0.8 + 1.2 * carries) * Math.min(1, (150 - least) / 60));
   }
+  /** The great load: built while all choose their way, a little in every picture, and shown as long as this leg has it. */
+  let huge: LoadModel | null = null, fate = "", tore = false, shown: Load | null = null;
+  function carry(flying: ReadonlyMap<string, { body: Model }>, f: Flight, t: number, dt: number): void {
+    const s = crew!.shared, { haul } = convoy!, { load } = haul, kind = load?.kind ?? (s.stage === "haven" && crew!.people.size > 1 ? s.offers.map((at) => greatOn(s, at)).find((g) => g)?.kind : undefined);
+    if (huge && huge.kind !== kind) { huge.dispose(); huge = null; }
+    if (kind && !huge) { huge = o.build(kind); o.stage.scene.add(huge.group); }
+    if (!huge) return;
+    const there = huge.build(1.5); huge.group.visible = there && !!load; if (load !== shown) { shown = load; huge.clear(); if (!load) o.hauls(f, SILENCE, dt); } if (!load) return;
+    if (there) {
+      const hooks: Hook[] = [], { origin: at } = o.stage; let dress: Model["textures"] | null = null;
+      for (const { id } of load.ropes) {
+        const on = flying.get(id) ?? flying.get(id === convoy!.steers ? crew!.me : ""); if (!on) continue;
+        on.body.hitch(2, spot); const a = { x: spot.x + at.x, y: spot.y, z: spot.z + at.z }; on.body.hitch(3, spot); hooks.push({ id, ax: a.x, ay: a.y, az: a.z, bx: spot.x + at.x, by: spot.y, bz: spot.z + at.z }); dress ??= on.body.textures;
+      }
+      const cam = o.stage.camera.position, wind = o.wind(load.x, load.z);
+      huge.show({ load, hooks, dress, eye: { x: cam.x + at.x, y: cam.y, z: cam.z + at.z }, origin: at, wind, ground: o.course.world.ground, light: o.stage.uniforms.uLamp.value as Vector3, t, dt });
+    }
+    const h = haul.heard(); o.hauls(load, h, dt);
+    if (h.tore && !tore) { tore = true; o.tell(C.toldTore); }
+    if (load.fate !== fate) { const was = fate; fate = load.fate; if (was) { if (fate === "there") { o.tell(C.toldHome); if (haul.holds) o.feat("load"); } else if (fate === "lost" && !tore) o.tell(C.toldGone); } }
+  }
+  const spot = new Vec();
   /** Somebody lies there from now on. */
   function wreck(id: string, x: number, z: number, turn: number, kind: Craft): void {
     if (wrecks.has(id)) return;
@@ -212,7 +243,7 @@ export function createCompany(o: {
     if (!here || o.havenUi.open) return;
     if (!v.fixed) { if (asked !== key + "a" && v.offers.length) { asked = key + "a"; o.havenUi.gains(here.name, v.offers, (c) => { v.improve(c); }, SPECS[o.own().kind].name); } }
     else if (v.voted < 0 && s.offers.length && asked !== key + "b") {
-      asked = key + "b"; const list = s.offers.map((at) => havenAt(at)).filter((h) => !!h).map((h) => wayTo(h, here.x, here.z, f.spec.takes));
+      asked = key + "b"; const list = s.offers.map((at) => havenAt(at)).filter((h) => !!h).map((h) => { const w = wayTo(h, here.x, here.z, f.spec.takes), g = crew!.people.size > 1 ? greatOn(s, [h.x, h.z]) : null; return g ? { ...w, great: g.kind } : w; });
       o.havenUi.ways(here.x, here.z, s.leg!.heading, list, (w) => { v.vote(list.indexOf(w)); });
     }
   }
@@ -226,7 +257,7 @@ export function createCompany(o: {
   function finish(): void {
     plated = true; const s = crew!.shared, points = s.tally[crew!.me] ?? 0, havens = Math.max(0, (s.leg?.n ?? 1) - 1), who = (id: string): string => name(crew!.people.get(id)) || "?";
     ui.plate({ head: s.many > 1 ? C.over : C.overOne, havens, points, best: o.over(points, havens), waits: C.waitsAgain.replace("*", who(crew!.keeper)),
-      log: s.log.slice(-4).map((e) => e.what === "rescue" ? C.rescue.replace("*", who(e.by ?? "")).replace("#", who(e.who)) : C.lostOne.replace("*", who(e.who))),
+      log: s.log.slice(-4).map((e) => e.what === "rescue" ? C.rescue.replace("*", who(e.by ?? "")).replace("#", who(e.who)) : e.what === "load" ? C[e.who as "bell"] : C.lostOne.replace("*", who(e.who))),
       again: keeper() ? () => { const { f } = o.own(); crew!.change((q) => again(q)); convoy!.begin({ x: f.x, z: f.z, heading: f.heading }); } : null, leave: o.leave });
   }
 
@@ -263,12 +294,12 @@ export function createCompany(o: {
       const got = await o.line(code), line = typeof got === "string" ? null : got; if (mine !== opening) { line?.close(); return; }
       note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
       if (line) {
-        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own, afoot: o.afoot, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
-        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, onLeg: () => { asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
+        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
+        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
     },
-    close() { opening++; if (crew) { crew.close(); o.told(null); } crew = convoy = null; look(null); looks = plated = false; stage = "meets"; asked = note = ""; ui.rows(null); ui.plate(null); ui.mates([], 0); signals.show(false); signed.clear(); marks.clear(); crowd.clear(); if (wrecks.size) { wrecks.clear(); o.wrecks(null); } carried = null; list = []; thread.mesh.visible = false; friends.show([], { x: 0, z: 0 }, 0); meeting.show(null); beside.clear(); },
+    close() { opening++; if (crew) { crew.close(); o.told(null); } crew = convoy = null; look(null); looks = plated = false; stage = "meets"; asked = note = ""; ui.rows(null); ui.plate(null); ui.mates([], 0); signals.show(false); signed.clear(); marks.clear(); crowd.clear(); if (wrecks.size) { wrecks.clear(); o.wrecks(null); } carried = null; list = []; thread.mesh.visible = false; huge?.dispose(); huge = null; friends.show([], { x: 0, z: 0 }, 0); meeting.show(null); beside.clear(); },
     plate() {
       const all = others(), busy = !!crew && crew.shared.stage !== "meets" && crew.shared.stage !== "over";
       return { line: !crew ? note : crew.strange && !all.length ? C.old : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew?.people.has(crew.keeper) && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
@@ -310,6 +341,7 @@ export function createCompany(o: {
     },
     out() { if (convoy?.doing === "arrived" && crew!.shared.stage === "flies" && convoy.fixed && convoy.voted >= 0) o.course.resume(); },
     sign(which) { if (!crew || since > 0 || !it.aloft) return; since = 0.7; crew.sign(which, carried && which === DANGER ? o.looks() : null); o.sound(which, null); },
+    get tows() { const l = convoy?.haul.load; return !!l && l.fate === "carried" && l.up && convoy!.haul.holds && !carried && !watched; },
     get leads() { return !!crew && keeper() && (crew.shared.stage === "meets" || crew.shared.stage === "over"); }, get roams() { return roams(); }, visit: behind,
     get mates() { return others().filter((p) => p.facts.doing !== "meets").map((p) => { const at = p.facts.doing === "down" && p.walks?.there ? p.walks : p.friend!.f; return { id: p.id, name: called(p.name, p.seat), seat: p.seat, x: at.x, z: at.z, heading: p.friend!.f.heading }; }); },
     setLevel: friends.setLevel,
@@ -371,7 +403,7 @@ export function createCompany(o: {
         people: crew.people.values(), flying, riders, me: mine && { ...mine, id: crew.me }, wind: o.wind(f.x, f.z), ground: o.world.ground, t, dt,
         burns: (p) => title || p.facts.leg !== n ? -1 : p.me ? convoy!.flare < BURNS ? convoy!.flare || -1 : -1 : p.facts.doing === "down" && p.facts.flare > 0 && t - p.facts.flare < BURNS ? BURNS - (t - p.facts.flare) : -1,
       });
-      names(list, title, dt); streaks(f, f.t, title ? 0 : dt);
+      names(list, title, dt); streaks(f, f.t, title ? 0 : dt); carry(flying, f, t, dt);
       if (title) { signals.show(false); return; }
       since = Math.max(0, since - dt); signals.show(it.aloft && !plated && !o.havenUi.open);
       for (const p of others()) { const was = signed.get(p.id); signed.set(p.id, p.sign[0]); if (was !== undefined && p.sign[0] > was) { ui.sign(p.id, p.sign[1]); o.sound(p.sign[1], p.friend!.f); if (p.mark) marks.set(p.id, { seat: p.seat, at: p.mark, left: 5 }); } }
