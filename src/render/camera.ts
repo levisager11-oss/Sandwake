@@ -21,6 +21,8 @@ export interface Chase extends Shake {
   quick: number;
   /** How much of a mirror lies right below, 0 to 1: low over it the camera comes down, so that one sees one's own reflection. */
   glass: number;
+  /** 1 while something hangs far below on long ropes (run/load.ts): it steps back and up until one sees that as well, and whoever flies on its other side. */
+  hangs: number;
   /** How deep in the storm it is, 0 to 1: it is shaken there. */
   storm: number;
   /** Where the pilot's head would turn to (radians to the right and up from straight on), and how far it has turned. */
@@ -38,6 +40,9 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const DEG = 180 / Math.PI;
 
+/** How far back it stands for what hangs below, how high over the aircraft (m), and how much farther down it looks (radians). */
+const HANGS = { far: 54, lift: 12.5, look: 0.24 };
+
 /** Lowest height of the camera above the sand (m). */
 export const CLEAR = 1.4;
 
@@ -45,7 +50,7 @@ export function createChase(): Chase {
   // How far the aircraft has run away from the point the camera follows, and how fast.
   let lx = 0, ly = 0, lz = 0, mx = 0, my = 0, mz = 0;
   let vx = 0, vy = 0, vz = 0;
-  let far = 20, t = 0, shake = 0, lift = 0, blow = 0, skims = 0;
+  let far = 20, t = 0, shake = 0, lift = 0, blow = 0, skims = 0, back = 0;
 
   const aimPitch = (f: Flight): number => {
     const v = Math.max(8, Math.hypot(f.vx, f.vy, f.vz));
@@ -53,12 +58,12 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     jolt(hard) { blow = Math.min(1.4, blow + hard); },
     reset(f) {
-      lx = ly = lz = mx = my = mz = 0; shake = 0; lift = 0; blow = 0; c.lookX = c.lookY = c.glanceX = c.glanceY = 0;
+      lx = ly = lz = mx = my = mz = 0; shake = 0; lift = 0; blow = 0; back = c.hangs; c.lookX = c.lookY = c.glanceX = c.glanceY = 0;
       vx = f.vx; vy = f.vy; vz = f.vz;
       far = 20; c.heading = f.heading; c.pitch = aimPitch(f); c.look = c.pitch; c.roll = 0;
     },
@@ -86,10 +91,11 @@ export function createChase(): Chase {
       c.roll += ((c.calm ? 0 : 0.34 * f.roll) - c.roll) * ease(4 * c.quick);
 
       skims += (c.glass * smooth(34, 10, f.above) * smooth(18, 30, speed) - skims) * ease(1.6);
-      const wantFar = (1 + 0.42 * skims) * (18.1 + 10.6 * smooth(35, 115, speed) - 1.9 * smooth(20, 5, speed)) * c.distance;
+      back += (c.hangs - back) * ease(0.9);
+      const near = (1 + 0.42 * skims) * (18.1 + 10.6 * smooth(35, 115, speed) - 1.9 * smooth(20, 5, speed)) * c.distance, wantFar = near + (Math.max(near, HANGS.far * (0.65 + 0.35 * c.distance)) - near) * back;
       far += (wantFar - far) * ease(1.8);
       // Close to the sand it comes down as well, so that the ground rushes by.
-      lift += (5.5 + 1.1 * smooth(30, 110, speed) - 1.2 * smooth(14, 3, f.above) * smooth(20, 40, speed) - 3.4 * skims - lift) * ease(2.2);
+      lift += (5.5 + 1.1 * smooth(30, 110, speed) - 1.2 * smooth(14, 3, f.above) * smooth(20, 40, speed) - 3.4 * skims + (HANGS.lift / c.distance - 5.5) * back - lift) * ease(2.2);
 
       // It looks a little below the way it flies, so that the aircraft sits near the middle.
       const cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), sh = Math.sin(c.heading), ch = Math.cos(c.heading);
@@ -97,7 +103,7 @@ export function createChase(): Chase {
       c.y = f.y - ly - sp * far + cp * lift * c.distance;
       c.z = f.z - lz + ch * cp * far + ch * -sp * lift * c.distance;
 
-      c.look = c.pitch - 0.085 - 0.15 * skims;
+      c.look = c.pitch * (1 - 0.35 * back) - 0.085 - 0.15 * skims - HANGS.look * back;
 
       // Never into the sand, neither here nor halfway to the aircraft.
       const here = world.ground(c.x, c.z) + CLEAR;

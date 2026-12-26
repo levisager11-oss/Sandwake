@@ -20,7 +20,7 @@ import { oval } from "../src/walk/walker";
 
 const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
 /** How far a walker's eyes keep from what they cannot walk through (m), and how far a hand reaches from there. */
-const ROOM = 0.35, REACH = 1.6;
+const ROOM = 0.35, REACH = 1.75;
 
 beforeAll(() => {
   // Nobody looks at the paint here: a pen that draws nothing.

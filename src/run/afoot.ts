@@ -9,7 +9,7 @@ export const WAITS = 0.25;
 /** Caught by it in the open, one has this long (s). */
 export const LASTS = 20;
 /** Seconds to mend a place. */
-const MENDS = 4.2;
+export const MENDS = 4.2;
 /** From this near one can reach something (m), and it must lie this close to where one looks (cosine). */
 const REACH = 2.7, BEFORE = 0.86;
 

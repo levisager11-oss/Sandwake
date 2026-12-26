@@ -14,7 +14,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 
 export interface Trails {
   mesh: Mesh;
-  update(f: Flight, tips: { left: Vector3; right: Vector3 }, body: Object3D, origin: { x: number; z: number }, dim: { sun: number; sky: number }, t: number): void;
+  update(f: Flight, tips: { left: Vector3; right: Vector3 }, body: Object3D, origin: { x: number; z: number }, dim: { sun: number; sky: number }, t: number, /** So strongly the whole time, from the very tips; instead of `always`. */ least?: number): void;
   clear(): void;
   dispose(): void;
 }
@@ -65,7 +65,7 @@ export function createTrails(light: Light, always = 0): Trails {
   return {
     mesh,
     clear() { born.fill(-99); },
-    update(f, tips, body, origin, dimmed, t) {
+    update(f, tips, body, origin, dimmed, t, least) {
       const speed = Math.hypot(f.vx, f.vy, f.vz), wide = 1 - f.fold;
       // Hard turns and the pull out of a dive, best seen when fast. A single beat draws nothing: what it tears
       // off hangs from the wingtips like a rope, in loops. So what counts is the pull that lasts.
@@ -73,7 +73,7 @@ export function createTrails(light: Light, always = 0): Trails {
       last = t;
       pull += (Math.abs(f.load) - pull) * (1 - Math.exp(-dt / 0.35));
       strong = f.crashed || f.onSand ? 0 : wide * smooth(1.45, 2.5, pull) * smooth(24, 40, speed) * Math.max(smooth(0.35, 0.8, Math.abs(Math.sin(f.roll))), smooth(46, 60, speed)) * (1 - 0.85 * f.power);
-      if (always && !f.crashed && !f.onSand) strong = Math.max(strong, always);
+      if ((least ?? always) && !f.crashed && !f.onSand) strong = Math.max(strong, least ?? always);
       const was = (head + POINTS - 1) % POINTS;
       for (let w = 0; w < 2; w++) {
         at.copy(w ? tips.right : tips.left).multiplyScalar(always ? 0.24 : 1).applyMatrix4(body.matrixWorld);

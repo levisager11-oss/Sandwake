@@ -1,9 +1,10 @@
-// The four ways into the desert, as words under the name; and the one question whoever comes for the first time is asked.
+// The ways into the desert, as words under the name; and the one question whoever comes for the first time is asked.
+import { C } from "./crew-texts";
 import { T } from "./texts";
 
-export type Mode = "journey" | "today" | "school" | "free";
+export type Mode = "journey" | "together" | "today" | "school" | "free";
 /** Those that can be flown. */
-export const MODES: readonly Mode[] = ["journey", "today", "school", "free"];
+export const MODES: readonly Mode[] = ["journey", "together", "today", "school", "free"];
 
 export interface Ways {
   onPick: (mode: Mode) => void;
@@ -16,7 +17,7 @@ export interface Ways {
   turn(): void; press(): void;
 }
 
-const word = (m: Mode): string => ({ journey: T.journey, today: T.today, school: T.school, free: T.freeFlight })[m];
+const word = (m: Mode): string => ({ journey: T.journey, together: C.together, today: T.today, school: T.school, free: T.freeFlight })[m];
 
 export function createWays(title: HTMLElement): Ways {
   const row = document.createElement("div"), first = document.createElement("div");

@@ -103,6 +103,8 @@ export interface Skin {
   done(): void;
   /** The ribbons at the nape are shown. */
   plumes: boolean;
+  /** How far these are tied up, 0 to 1: they would beat whoever sits behind the pilot about the ears. */
+  tied: number;
   /** Turns to the few triangles that throw the shadow, and back. */
   cast(on: boolean): void;
   /** EDGE_JOINTS frames along the leading edge of each side, x along it, stretched to the next. */
@@ -245,7 +247,7 @@ export function createSkin(own: SkinPlan): Skin {
   }
 
   /** The ribbons at the nape are shown, and the wing reaches to the neck: not so from within. */
-  let plumes = true;
+  let plumes = true, tied = 0;
   /** The strip between the leading edge and the arm. */
   function front(base: number, side: number, rig: WingRig, air: number, high: number, run: number, neck: Frame, m: number): void {
     const { arm, fore, hand, inner } = rig, long = bones.forearm, [fx0, fz0] = own.front, { nose } = own;
@@ -383,7 +385,7 @@ export function createSkin(own: SkinPlan): Skin {
       }
       if (dt > 0) { const rise = known ? clamp((y - held[n * 2]) / dt, -25, 25) : 0; held[n * 2 + 1] += (rise - held[n * 2 + 1]) * (1 - Math.exp(-18 * dt)); held[n * 2] = y; }
       // It points where the air goes; without any it hangs.
-      const step = r.length / r.parts, rise = held[n * 2 + 1] / Math.max(14, speed), free = typeof on === "number", w = r.wide / 2;
+      const long = on === "neck" && r.at[1] > 0 ? r.length * (1 - 0.76 * tied) : r.length, step = long / r.parts, rise = held[n * 2 + 1] / Math.max(14, speed), free = typeof on === "number", w = r.wide / 2;
       const heavy = r.heavy ?? 0, run = (9 * t + 13 * life.blown) * (1 - 0.45 * heavy) + n * 2.4, high = (0.05 + 0.34 * wind * (free ? 1 : 0.62)) * (1 - 0.6 * heavy), short = (free ? 2.6 : 1.5) + 2.4 / r.length;
       for (let i = 0; i <= r.parts; i++) {
         const s = i / r.parts, k = (base + i * 2) * 3;
@@ -518,7 +520,7 @@ export function createSkin(own: SkinPlan): Skin {
   const parts = ([[pos, 3], [nor, 3], [coat, 2], [sl, 1]] as const).map(([a, size]) => ({ a, range: { start: 0, count: WHOLE * size } }));
 
   return {
-    get plumes() { return plumes; }, set plumes(on) { plumes = on; },
+    get plumes() { return plumes; }, set plumes(on) { plumes = on; }, get tied() { return tied; }, set tied(much) { tied = much; },
     geometry, plan, edges, wing, tail, ribbons, tears, cloth,
     tear(n, much, ever) {
       if (!tears[n].set(much, ever)) return;

@@ -112,27 +112,30 @@ void main() {
 
 /** The smoke in a row of pieces, then the flame, then its glow: all turned to the eye. */
 const PUFFS = 36, HIGH = 760;
+/** What the smoke is like: how high it reaches (m), and how much of that is told with each fire instead (in the tens of its strength); how much wider it gets than this one; from which
+ * share of its height on it thins out. And how bright. */
+const TABLE_SMOKE = { uShape: { value: [HIGH, 0, 1, 0.72] }, uPale: { value: 1 } };
 const AIR_VERTEX = /* glsl */`
-uniform float uTime; uniform vec2 uWindTo; uniform vec3 uEye, uFire;
+uniform float uTime; uniform vec2 uWindTo; uniform vec3 uEye, uFire; uniform vec4 uShape;
 in vec4 aTable;
 out vec3 vPos;
 out vec2 vOn;
 flat out float vPart;
-flat out float vStrong;
+flat out float vStrong, vTop;
 #ifdef OVER
 ${BEFORE_GLSL}
 out vec2 vSeen; // how far away, and how much of it the storm leaves
 #endif
 vec3 line(float h) { float a = h / ${HIGH}.0; return vec3(uWindTo.x, 0.0, uWindTo.y) * (230.0 * a * a + 36.0 * a) + vec3(uWindTo.y, 0.0, -uWindTo.x) * (sin(h * 0.021 - uTime * 0.09) * 7.0 * a + sin(h * 0.057 - uTime * 0.21) * 1.6 * min(1.0, h / 30.0)) + vec3(0.0, h, 0.0); }
 void main() {
-  vPart = position.z; vStrong = mod(aTable.w, 10.0);
+  vPart = position.z; vStrong = mod(aTable.w, 10.0); vTop = uShape.x + uShape.y * floor(aTable.w * 0.1);
   vec3 from = aTable.xyz + uFire;
   float dist = distance(from, uEye);
   if (vPart < 0.5) {
-    float h = position.x * position.x * ${HIGH}.0;
+    float h = position.x * position.x * vTop;
     vec3 p = from + line(h), way = normalize(line(h + 1.0) - line(h)), side = normalize(cross(way, uEye - p));
     // Never thinner than a line in the picture, or it would flicker far away.
-    float wide = max(0.7 + 0.036 * h + 2.2 * sqrt(h / ${HIGH}.0), distance(p, uEye) * 0.0022);
+    float wide = max((0.7 + 0.036 * h + 2.2 * sqrt(h / ${HIGH}.0)) * mix(1.0, uShape.z, min(h * 0.04, 1.0)), distance(p, uEye) * 0.0022);
     vPos = p + side * position.y * wide; vOn = vec2(position.y, h);
   } else {
     float size = vPart < 1.5 ? 1.7 : max(5.0, dist * 0.012);
@@ -155,10 +158,10 @@ in vec2 vSeen;
 #define DONE(c) c
 #endif
 ${CLOUD}
-uniform float uTime, uGlow, uNight;
+uniform float uTime, uGlow, uNight, uPale; uniform vec4 uShape;
 in vec3 vPos;
 in vec2 vOn;
-flat in float vPart, vStrong;
+flat in float vPart, vStrong, vTop;
 out vec4 oColour;
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist;
@@ -170,13 +173,13 @@ void main() {
     vec2 q = vec2(x * 0.055 + h * 0.0004, sqrt(max(h, 0.0)) * 0.10 - uTime * 0.028);
     float n = cloud(q.yx * vec2(1.0, 1.9)) * 0.6 + cloud(q * vec2(3.1, 2.3) + 0.4) * 0.4;
     float body = 1.0 - x * x;
-    a = body * smoothstep(0.20, 0.75, n + body * 0.35 - 0.10) * (0.86 * exp(-h / 520.0)) * (1.0 - smoothstep(${(HIGH * 0.72).toFixed(1)}, ${HIGH}.0, h)) * smoothstep(0.0, 4.0, h);
+    a = body * smoothstep(0.20, 0.75, n + body * 0.35 - 0.10) * (0.86 * exp(-h / 520.0)) * (1.0 - smoothstep(vTop * uShape.w, vTop, h)) * smoothstep(0.0, 4.0, h);
     // Seen from afar it stays a clear line.
     a = clamp(a * mix(1.0, 2.4, smoothstep(900.0, 5000.0, dist)), 0.0, 0.92) * vStrong;
     vec3 side = normalize(cross(vec3(0.0, 1.0, 0.0), V));
     float turned = 0.5 + 0.5 * dot(side, uLamp) * x, ahead = max(dot(-V, uLamp), 0.0);
     float sunny = reaches(vPos);
-    light = vec3(0.33, 0.315, 0.30) * (0.75 + 0.6 * h / 760.0) * (uSunLight * sunny * (0.16 + 0.55 * turned * turned + 0.9 * ahead * ahead * ahead * ahead * ahead * ahead) + around(vec3(0.0, 0.3, 0.0), 0.75));
+    light = vec3(0.33, 0.315, 0.30) * uPale * (0.75 + 0.6 * h / 760.0) * (uSunLight * sunny * (0.16 + 0.55 * turned * turned + 0.9 * ahead * ahead * ahead * ahead * ahead * ahead) + around(vec3(0.0, 0.3, 0.0), 0.75));
     // The fire lights its own smoke. At night that is the mark one sees over the dunes: a warm
     // thread that slowly swells and sinks.
     // (Bright only where the fire reaches; higher up a dull red that goes with the wisps, or it would stand there like a tube.)
@@ -200,6 +203,21 @@ void main() {
 }
 `;
 
+/** The smoke of a fire, a flame and its glow: each fire is an instance (`aTable`: where, how strong). Twice, with the same points: in the scene, and once more over the
+ * picture for what the storm's veil would hide of it. */
+export function createAir(uniforms: Record<string, IUniform>, list: InstancedBufferAttribute, parts: readonly number[]): { shape: InstancedBufferGeometry; air: Mesh; again: Mesh; corners: number; dispose(): void } {
+  const at: number[] = [], index: number[] = [];
+  for (let i = 0; i <= PUFFS; i++) for (const e of [-1, 1]) { at.push(i / PUFFS, e, 0); if (i < PUFFS && e < 0) { const o = i * 2; index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
+  for (const part of parts) { const o = at.length / 3; at.push(-1, -1, part, 1, -1, part, -1, 1, part, 1, 1, part); index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
+  const shape = new InstancedBufferGeometry();
+  shape.setAttribute("position", new Float32BufferAttribute(at, 3)); shape.setIndex(index); shape.setAttribute("aTable", list);
+  const floating = (over: boolean): Mesh<InstancedBufferGeometry, ShaderMaterial> => new Mesh(shape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: AIR_VERTEX, fragmentShader: AIR_FRAGMENT, uniforms: over ? { ...uniforms, ...overUniforms } : uniforms, defines: over ? { OVER: 1 } : {}, side: 2, transparent: true, depthWrite: false, depthTest: !over, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
+  const air = floating(false), again = floating(true);
+  regain(again);
+  for (const m of [air, again]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; m.renderOrder = 3; }
+  return { shape, air, again, corners: index.length, dispose() { shape.dispose(); air.material.dispose(); again.material.dispose(); again.removeFromParent(); } };
+}
+
 export interface Marks {
   solid: Mesh; air: Mesh; triangles: number;
   /** The tables in the scene: middle of the top, and how strongly each is shown (0 to 1), plus 10 for a cold haven, 20 for one half abandoned. */
@@ -210,23 +228,13 @@ export interface Marks {
 
 export function createMarks(skins: Texture, shared: Record<string, IUniform>): Marks {
   const places = new Float32Array(MOST * 4), list = new InstancedBufferAttribute(places, 4);
-  const uTime = { value: 0 }, uniforms: Record<string, IUniform> = { ...shared, uSkins: { value: skins }, uTime, uWindTo: { value: [WIND.x, WIND.z] }, uFire: { value: [FIRE.x, FIRE.y, FIRE.z] }, uGlow: { value: 1 } };
+  const uTime = { value: 0 }, uniforms: Record<string, IUniform> = { ...shared, uSkins: { value: skins }, uTime, uWindTo: { value: [WIND.x, WIND.z] }, uFire: { value: [FIRE.x, FIRE.y, FIRE.z] }, uGlow: { value: 1 }, ...TABLE_SMOKE };
   const fit = fittings(), solidShape = new InstancedBufferGeometry();
   solidShape.index = fit.index;
   for (const n of ["position", "normal", "aMore"]) solidShape.setAttribute(n, fit.getAttribute(n));
   solidShape.setAttribute("aTable", list);
-  const at: number[] = [], index: number[] = [];
-  for (let i = 0; i <= PUFFS; i++) for (const e of [-1, 1]) { at.push(i / PUFFS, e, 0); if (i < PUFFS && e < 0) { const o = i * 2; index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } }
-  for (const part of [1, 2]) { const o = at.length / 3; at.push(-1, -1, part, 1, -1, part, -1, 1, part, 1, 1, part); index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }
-  const airShape = new InstancedBufferGeometry();
-  airShape.setAttribute("position", new Float32BufferAttribute(at, 3)); airShape.setIndex(index); airShape.setAttribute("aTable", list);
-  const solid = new Mesh(solidShape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: FIT_VERTEX, fragmentShader: FIT_FRAGMENT, uniforms, side: 2 }));
-  const floating = (over: boolean): Mesh<InstancedBufferGeometry, ShaderMaterial> => new Mesh(airShape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: AIR_VERTEX, fragmentShader: AIR_FRAGMENT, uniforms: over ? { ...uniforms, ...overUniforms } : uniforms, defines: over ? { OVER: 1 } : {}, side: 2, transparent: true, depthWrite: false, depthTest: !over, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor }));
-  // Once in the scene, and once more over the picture for what the storm's veil would hide of it.
-  const air = floating(false), again = floating(true);
-  regain(again);
-  for (const m of [solid, air, again]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; }
-  solid.renderOrder = -1; air.renderOrder = again.renderOrder = 3;
+  const { shape: airShape, air, again, corners, dispose } = createAir(uniforms, list, [1, 2]), solid = new Mesh(solidShape, new ShaderMaterial({ glslVersion: GLSL3, vertexShader: FIT_VERTEX, fragmentShader: FIT_FRAGMENT, uniforms, side: 2 }));
+  solid.frustumCulled = false; solid.matrixAutoUpdate = false; solid.visible = false; solid.renderOrder = -1;
   const self: Marks = {
     solid, air, places, triangles: 0,
     show(count, t) {
@@ -235,9 +243,9 @@ export function createMarks(skins: Texture, shared: Record<string, IUniform>): M
       solid.visible = air.visible = again.visible = n > 0;
       uTime.value = t % 3600;
       list.needsUpdate = n > 0;
-      self.triangles = n * (fit.index!.count + index.length) / 3;
+      self.triangles = n * (fit.index!.count + corners) / 3;
     },
-    dispose() { fit.dispose(); solidShape.dispose(); airShape.dispose(); solid.material.dispose(); air.material.dispose(); again.material.dispose(); again.removeFromParent(); },
+    dispose() { fit.dispose(); solidShape.dispose(); solid.material.dispose(); dispose(); },
   };
   return self;
 }

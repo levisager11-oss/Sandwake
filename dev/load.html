@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sandwake: the great load</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1a1613; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  form { position: fixed; left: 12px; top: 12px; display: grid; gap: 6px; font: 13px/1.4 system-ui, sans-serif; color: #f2e8d8; }
+  form.gone { display: none; }
+  label { display: flex; gap: 8px; align-items: center; }
+  select, button { font: inherit; background: #1a1613cc; color: inherit; border: 1px solid #f2e8d855; border-radius: 4px; padding: 3px 6px; }
+  output { white-space: pre; text-shadow: 0 0 3px #000; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<form id="f">
+  <label>load <select name="load"><option>bell</option><option>mast</option><option>figure</option></select></label>
+  <label>aircraft <select name="kinds"><option>heron,swift</option><option>lammer,fulmar</option><option>swift,lammer</option><option>heron,swift,shrike</option><option>heron,swift,lammer,shrike</option></select></label>
+  <label>net <select name="delay"><option value="0">none</option><option value="90" selected>90 ms</option><option value="250">250 ms</option></select></label>
+  <label>seen by <select name="who"><option value="0">the keeper</option><option value="1">the second</option></select></label>
+  <label>from <select name="eye"><option value="pilot">behind the aircraft</option><option value="load">beside the load</option></select></label>
+  <button>again</button>
+  <output id="o"></output>
+</form>
+<script type="module" src="./load.ts"></script>
+</body>
+</html>

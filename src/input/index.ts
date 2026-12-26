@@ -19,6 +19,8 @@ export interface Input {
   onUse: ((s: Source) => void) | null;
   /** A dart is let go of (a key, the middle button of the mouse, a button of the gamepad; a phone has a button on the screen). */
   onRelease: (() => void) | null;
+  /** A signal for one's friends (1 to 4, or the cross of a gamepad; phones have a button on the screen): 0 to 3. */
+  onSign: ((which: number) => void) | null;
   /** Out of the cabin, or into it (V, or Y on a gamepad). */
   onView: (() => void) | null;
   /** Climb out where one stands, or into it again (E, or down on a gamepad's cross; phones have a button on the screen). */
@@ -124,6 +126,7 @@ export function createInput(el: HTMLElement): Input {
     // (It does not take the stick from a mouse.)
     if (RELEASE.includes(e.code)) { input.onRelease?.(); return; }
     if (VIEW.includes(e.code)) { input.onView?.(); return; }
+    if (!e.repeat && /^(Digit|Numpad)[1-4]$/.test(e.code)) { input.onSign?.(Number(e.code.slice(-1)) - 1); return; }
     // (On foot the same key also holds on to things.)
     if (FOOT.includes(e.code)) { const out = !walking; input.onFoot?.(); if (out) return; }
     held.add(e.code); use("keys");
@@ -131,7 +134,7 @@ export function createInput(el: HTMLElement): Input {
   addEventListener("keyup", (e) => { held.delete(e.code); }, opts);
   const clear = (): void => {
     held.clear(); buttons = 0; touch.clear(); stroll.clear(); kx = ky = 0; holds = false; dx = dy = 0;
-    legs.x = legs.y = legs.turn = legs.tilt = 0; legs.run = false;
+    legs.x = legs.y = legs.turn = legs.tilt = 0; legs.run = false; owes.turn = owes.tilt = spins = 0;
     controls.x = controls.y = controls.beat = controls.fold = 0;
   };
   // A call, another tab, another window: nobody holds anything any more.
@@ -139,7 +142,7 @@ export function createInput(el: HTMLElement): Input {
   document.addEventListener("visibilitychange", () => { if (document.hidden) clear(); }, opts);
 
   let passed = 0; // seconds in this picture
-  let padsAllowed = true, pressed = false, viewed = false, stepped = false;
+  let padsAllowed = true, pressed = false, viewed = false, stepped = false, signed = -1;
   function pad(): boolean {
     let used = false;
     if (!padsAllowed) return false;
@@ -159,6 +162,10 @@ export function createInput(el: HTMLElement): Input {
       const down = !!p.buttons[13]?.pressed;
       if (down && !stepped) input.onFoot?.();
       stepped = down;
+      // (Down on the cross climbs out; so help is called with the left shoulder.)
+      const sign = [12, 14, 4, 15].findIndex((k) => p.buttons[k]?.pressed);
+      if (sign >= 0 && sign !== signed) input.onSign?.(sign);
+      signed = sign;
       if (walking) {
         const lx = curve(p.axes[2] ?? 0), ly = curve(-(p.axes[3] ?? 0)), on = !!p.buttons[0]?.pressed;
         if (x || y || lx || ly || on) { if (source !== "pad") use("pad"); }
@@ -172,16 +179,20 @@ export function createInput(el: HTMLElement): Input {
     return used;
   }
 
+  /** The head follows a thumb so far behind (s); what it has still to turn; and how fast the keys turn it now (rad/s). */
+  const FOLLOWS = 0.04, owes = { turn: 0, tilt: 0 }; let spins = 0;
   /** What fingers, mouse and keys ask of the legs. */
   function onLegs(dt: number): void {
     if (source === "touch") {
       stroll.tick(dt);
-      legs.x = stroll.x; legs.y = stroll.y; legs.run = stroll.run; legs.turn = stroll.turn; legs.tilt = stroll.tilt; holds = stroll.holds;
-      stroll.turn = stroll.tilt = 0;
+      legs.x = stroll.x; legs.y = stroll.y; legs.run = stroll.run; holds = stroll.holds;
+      // (A finger is heard of now twice and now not at all between two pictures. The head follows it within a few of them, or it would twitch.)
+      owes.turn += stroll.turn; owes.tilt += stroll.tilt; stroll.turn = stroll.tilt = 0;
+      const now = 1 - Math.exp(-dt / FOLLOWS); legs.turn = owes.turn * now; legs.tilt = owes.tilt * now; owes.turn -= legs.turn; owes.tilt -= legs.tilt;
       return;
     }
     legs.x = any(["KeyD"]) - any(["KeyA"]); legs.y = any(UP) - any(DOWN); legs.run = any(RUN) > 0;
-    legs.turn = (any(["ArrowRight"]) - any(["ArrowLeft"])) * 1.9 * dt; legs.tilt = 0;
+    spins += ((any(["ArrowRight"]) - any(["ArrowLeft"])) * 1.9 - spins) * (1 - Math.exp(-14 * dt)); legs.turn = spins * dt; legs.tilt = 0;
     if (locked()) { legs.turn += dx * 0.0023; legs.tilt -= dy * 0.0021; }
     else if (pointer.on && source === "mouse") {
       // Where it stands says how fast one turns, as in flight; how high it stands is how far up one looks.
@@ -195,7 +206,7 @@ export function createInput(el: HTMLElement): Input {
 
   const input: Input = {
     controls, touch, pointer, invert: false,
-    get trails() { return touch.trails; }, set trails(on) { touch.trails = stroll.trails = on; }, onUse: null, onRelease: null, onView: null, onFoot: null,
+    get trails() { return touch.trails; }, set trails(on) { touch.trails = stroll.trails = on; }, onUse: null, onSign: null, onRelease: null, onView: null, onFoot: null,
     legs, get holds() { return holds; }, get walking() { return walking; }, get stick() { return walking ? stroll.steer : touch.steer; },
     walk(on) { if (on === walking) return; clear(); walking = on; gazed = 0; if (on) lock(); else if (locked()) document.exitPointerLock(); },
     get source() { return source; },

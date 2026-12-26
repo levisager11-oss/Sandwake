@@ -12,7 +12,8 @@ import { dartsStep, fire } from "./shots";
 import { createEyes } from "./sight";
 
 /** Darts a raider has with it (two raiders bring fewer each), and how badly it may aim one (radians from end to end). */
-const DARTS = 3, WILD = 0.12;
+export const DARTS = 3;
+const WILD = 0.12;
 /** The Shrike holds on to what is within this of its nose (cosine), as near as this (m), after this long (s). */
 const CONE = Math.cos(14 * Math.PI / 180), SIGHTED = 700, LOCKS = 1.3;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -45,6 +46,8 @@ export interface Raider {
   ready: number;
   /** Lies in the sand, or is out of sight for good: nothing moves it any more. */
   done: boolean;
+  /** In a group (see pack.ts): it is after somebody else; another game moves it, and here it is only shown; and one's own dart has hit it, so that game has to let it fall. */
+  other?: boolean; told?: boolean; struck?: boolean;
 }
 
 export interface Dart {
@@ -54,7 +57,9 @@ export interface Dart {
   /** The courier's own (from the Shrike), and the raider it goes for. */
   mine: boolean; at: Raider | null;
   /** It has hit, or burnt out. Its smoke may still hang there. */
-  spent: boolean;
+  spent: boolean; hit?: boolean;
+  /** In a group: another game moves it. */
+  told?: boolean;
 }
 
 export type RaidEvent = {
@@ -66,7 +71,9 @@ export type RaidEvent = {
     /** A raider itself goes by, close over the courier. */
     | "sweeps"
     /** The courier's own dart leaves, hits; a raider strikes the ground. */
-    | "releases" | "strikes" | "down";
+    | "releases" | "strikes" | "down"
+    /** In a group: a dart has hit somebody else, or somebody else's has hit a raider. */
+    | "struck";
   x: number; y: number; z: number;
   /** How hard, 0 to 1. */
   hard: number;
@@ -83,36 +90,40 @@ export interface Raid {
   events: RaidEvent[];
   /** Raiders shaken off so far: given up or gone down after they had hunted the courier, each counted once. */
   shaken: number;
+  /** Somebody flies with one: raiders are after all of them (see pack.ts). */
+  pack?: Pack | null;
 }
+/** The others, as one sees them, wherever they are out there. */
+export interface Pack { others: readonly Flight[]; /** How long one of them is after this or that friend altogether (s): longer the more they are. */ patience: number }
 
-/** How many raiders wait on a leg (1 is the first). `always`: for testing, on every leg. */
-export function raidersOn(seed: number, leg: number, always = false): number {
-  let many = 0;
+/** How many raiders wait on a leg (1 is the first). `always`: for testing, on every leg. `many`: of how many who fly together; for three or four two of them come sooner. */
+export function raidersOn(seed: number, leg: number, always = false, many = 1): number {
+  let come = 0;
   if (leg >= 3) {
     // Of the legs before the sixth never two in a row, so that nobody gets used to them.
     let waits = false;
     for (let i = 3; i <= leg; i++) waits = !(waits && i < 6) && rand2(seed, i, 201) < (i === 3 ? 0.34 : i < 6 ? 0.48 : i < 9 ? 0.42 : 0.5);
-    if (waits) many = leg >= 6 && rand2(seed, leg, 202) < 0.4 ? 2 : 1;
+    if (waits) come = many > 2 ? rand2(seed, leg, 202) < 0.65 ? 2 : 1 : leg >= 6 && rand2(seed, leg, 202) < 0.4 ? 2 : 1;
   }
-  return always ? Math.max(1, many) : many;
+  return always ? Math.max(1, come) : come;
 }
 
-/** Sets them up along the way of a leg. `darts`: how many the courier carries. Without raiders there are still the darts. */
-export function newRaid(run: Run, f: Flight, seed: number, many: number, darts: number): Raid {
+/** Sets them up along the way of a leg. `darts`: how many the courier carries. Without raiders there are still the darts. `from`: where the leg begins for all, if others fly along. */
+export function newRaid(run: Run, f: Flight, seed: number, many: number, darts: number, from: { x: number; z: number } = f): Raid {
   const raid: Raid = { raiders: [], darts: [], lock: { on: null, share: 0 }, left: darts, events: [], shaken: 0, stirs: null };
   if (!many) return raid;
   // Over a rock beside the way, where one will see them from two or three kilometres off: neither at the start nor at the goal.
-  const { goal } = run, l = run.whole, ux = (goal.x - f.x) / l, uz = (goal.z - f.z) / l, luck = (n: number): number => rand2(seed, run.leg * 16 + n, 203);
+  const { goal } = run, l = from === f ? run.whole : Math.hypot(goal.x - from.x, goal.z - from.z), ux = (goal.x - from.x) / l, uz = (goal.z - from.z) / l, luck = (n: number): number => rand2(seed, run.leg * 16 + n, 203);
   const want = clamp((0.32 + 0.24 * luck(1)) * l, 2600, l - 2600);
   let best: Island | null = null, least = Infinity;
-  for (const is of islandsNear(f.x + ux * want, f.z + uz * want, 3200)) {
-    const dx = is.x - f.x, dz = is.z - f.z, along = dx * ux + dz * uz, aside = Math.abs(dx * uz - dz * ux);
+  for (const is of islandsNear(from.x + ux * want, from.z + uz * want, 3200)) {
+    const dx = is.x - from.x, dz = is.z - from.z, along = dx * ux + dz * uz, aside = Math.abs(dx * uz - dz * ux);
     if (is.kind === "wreck" || along < 2300 || along > l - 2400) continue;
     const bad = Math.abs(along - want) + 1.4 * Math.abs(aside - 750);
     if (bad < least) { least = bad; best = is; }
   }
   // (Only sand far and wide: then it circles over that.)
-  const side = luck(2) < 0.5 ? -1 : 1, x = best ? best.x : f.x + ux * want - uz * side * 700, z = best ? best.z : f.z + uz * want + ux * side * 700;
+  const side = luck(2) < 0.5 ? -1 : 1, x = best ? best.x : from.x + ux * want - uz * side * 700, z = best ? best.z : from.z + uz * want + ux * side * 700;
   const top = best ? best.rocks.reduce((y, k) => Math.max(y, k.top), -Infinity) : height(x, z) + 60;
   for (let i = 0; i < many; i++) {
     const r = 130 + 60 * i, y = top + 55 + 35 * i, a = Math.PI * (2 * luck(3) + i), way = luck(4) < 0.5 ? -1 : 1;
@@ -120,7 +131,7 @@ export function newRaid(run: Run, f: Flight, seed: number, many: number, darts: 
     const h: Hunter = {
       f: e, last: { ...e }, hands: { x: 0, y: 0, beat: 0, fold: 0 }, mood: "circles", sure: 0, far: 1e9, ready: 0, done: false,
       eyes: createEyes(run.storm), home: { x, y, z, r, way }, x: f.x, y: f.y, z: f.z, vx: 0, vy: 0, vz: 0, ago: 99, sees: false, look: 0.1 * i, since: 0, been: 0, losses: 0, walled: 0,
-      reload: 0, quiver: many > 1 ? DARTS - 1 : DARTS, pass: "round", gone: 0, least: 1e9, side: way, lean: 0, wait: 0, soon: -9, fresh: true, lazy: Math.max(1, sizeOf(f.spec)) ** 0.8, jink: 0, rests: 0, dive: 0, dodge: 0, floor: y - 40, clear: 0, hunted: false, counted: false, horn: false, luck: seed + run.leg * 7 + i, asked: 0, open: false,
+      reload: 0, quiver: many > 1 ? DARTS - 1 : DARTS, pass: "round", gone: 0, least: 1e9, side: way, lean: 0, wait: 0, soon: -9, fresh: true, lazy: Math.max(1, sizeOf(f.spec)) ** 0.8, jink: 0, rests: 0, dive: 0, dodge: 0, floor: y - 40, clear: 0, hunted: false, counted: false, horn: false, luck: seed + run.leg * 7 + i, asked: 0, open: false, loose: false, dazed: 0, wary: 0, woken: false, all: 0, enough: false,
     };
     raid.raiders.push(h);
   }
@@ -130,9 +141,14 @@ export function newRaid(run: Run, f: Flight, seed: number, many: number, darts: 
 /** One step of all raiders and darts. Hits take from `run.hull`, count as harm for the cargo, and throw `f` about. */
 export function raidStep(raid: Raid, run: Run, f: Flight, _world: World, dt: number): void {
   if (!raid.raiders.length && !raid.darts.length) return;
-  for (const r of raid.raiders) if (hunt(raid, r as Hunter, run, f, dt)) shoot(raid, r as Hunter, run, f);
+  for (const r of raid.raiders) if (!r.told && hunt(raid, r as Hunter, run, (r as Hunter).loose ? nearestTo(r, f, raid.pack) : f, dt)) shoot(raid, r as Hunter, run, f);
   dartsStep(raid, run, f, dt);
   if (raid.left > 0) aim(raid, run, f, dt);
+}
+/** Whoever is nearest to one that is after nobody. */
+function nearestTo(r: Raider, f: Flight, pack: Pack | null | undefined): Flight {
+  const far = (o: Flight): number => Math.hypot(o.x - r.f.x, o.y - r.f.y, o.z - r.f.z);
+  return pack ? pack.others.reduce((a, o) => far(o) < far(a) ? o : a, f) : f;
 }
 /** Not every one is aimed well: that is luck, and the only thing here that is. Low between the dunes or close to a wall one
  * is hard to hit, and cannot throw oneself aside as freely either. */
@@ -169,6 +185,8 @@ export function hide(raid: Raid, f: Flight): void {
   raid.stirs = 0; raid.lock.on = null; raid.lock.share = 0;
   for (const r of raid.raiders) {
     const h = r as Hunter;
+    // (Of those that are after others one knows nothing; and somebody else may still come by.)
+    if (raid.pack && (h.told || h.loose || h.mood === "circles")) continue;
     if (h.mood === "circles") h.done = true;
     else if (h.mood === "comes" || h.mood === "hunts" || h.mood === "aims" || h.mood === "searches") { h.x = f.x; h.y = f.y; h.z = f.z; h.vx = h.vy = h.vz = 0; h.sure = 0.3; become(h, "searches"); h.been = -13; }
   }

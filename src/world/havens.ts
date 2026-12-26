@@ -182,9 +182,13 @@ export function nearStilts(x: number, y: number, z: number, out: Near): Near {
     const own = ownOf(h); if (!own) continue;
     const s = Math.sin(h.wall), c = Math.cos(h.wall), dx = x - h.x, dz = z - h.z, hit = own.solid(c * dx + s * dz, y - h.table.top, own.far - s * dx + c * dz, out.d);
     if (hit) { out.d = hit.d; out.nx = c * hit.nx - s * hit.nz; out.ny = hit.ny; out.nz = s * hit.nx + c * hit.nz; out.rock = null; }
+    beside.get(h)?.(x, y, z, out);
   }
   return out;
 }
+/** What somebody has added to a haven since (its ladder, see ladders.ts): asked like all the rest of it, in the world. */
+const beside = new WeakMap<Haven, (x: number, y: number, z: number, out: Near) => void>();
+export const standsBy = (h: Haven, solid: (x: number, y: number, z: number, out: Near) => void): void => { beside.set(h, solid); };
 /** Nothing of a haven lies farther from its table (m). */
 const ASKED = 420;
 /** How still the air is round a quay on the cliffs, 0 to 1: the wind from the sea goes through under its arches, and does not throw up whoever wants to land. In a gorge as

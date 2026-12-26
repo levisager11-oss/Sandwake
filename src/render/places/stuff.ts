@@ -105,7 +105,7 @@ vec3 turned(vec3 N, vec2 lean, vec2 uv) {
 ${WORK_GLSL}${DROWNED_GLSL}
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
-  int stuff = vStuff.x, sheet = vStuff.y & 3;
+  int stuff = vStuff.x, sheet = vStuff.y & 3, craft = vStuff.y >= ${M.FIFTH} ? 4 : sheet;
   if (stuff == ${M.SHAFT} && sheet == ${M.SMOKE}) {
     // Grey-brown from oiled cloth, torn into wisps at its edges; the sun shines a little through it.
     float r = dot(vOn.xy, vOn.xy); vec2 u = vOn.xy * 0.16 + vec2(vHow.y * 5.0, vHow.y * 3.0 - uTime * 0.012);
@@ -139,7 +139,7 @@ void main() {
   }
   if (stuff == ${M.MOTE}) { oColour = vec4(uSunLight * vec3(1.0, 0.92, 0.80) * max(vHow.x, 0.0) * smoothstep(1.0, 0.2, dot(vOn.xy, vOn.xy)) * 0.5 * reaches(vPos), 0.0); return; }
   // (A bird has told the vertex shader other things in their place.)
-  bool within = !gl_FrontFacing, cloth = stuff == ${M.CLOTH}, bird = stuff == ${M.BIRD} || stuff == ${M.PANE}, indoors = vStuff.y > 3;
+  bool within = !gl_FrontFacing, cloth = stuff == ${M.CLOTH}, bird = stuff == ${M.BIRD} || stuff == ${M.PANE}, indoors = (vStuff.y & ${M.WITHIN}) > 0;
   float shade = vHow.x, worn = vHow.y, age = vHow.z, left_ = bird ? 9.0 : vOn.z, above = bird ? 9.0 : vOn.w;
   if (within && stuff != ${ROCK}) G = -G;
   float day = uDay;
@@ -168,7 +168,7 @@ void main() {
   vec3 N = G, colour = vec3(0.0); float open = shade, shine = 0.0, gloss = 0.0, back = 0.0, dusty = 1.0, metal = 0.0;
   vec3 rust = mix(vec3(0.050, 0.042, 0.040), vec3(0.215, 0.125, 0.075), smoothstep(0.22, 0.80, coarse.a + grit * 0.4)) * mix(0.6, 1.0, fine.b * 1.3);
   if (stuff == ${M.HULL} || stuff == ${M.HARD} || cloth) {
-    vec3 at = vec3(vOn.xy, float(sheet * 2 + (cloth ? 1 : 0)));
+    vec3 at = vec3(vOn.xy, float(craft * 2 + (cloth ? 1 : 0)));
     vec4 paint = texture(uMap, at), form = texture(uForm, at);
     colour = paint.rgb;
     float grey = dot(colour, vec3(0.33, 0.45, 0.22));
@@ -183,7 +183,7 @@ void main() {
       if (worn > 0.0) { colour = mix(colour, vec3(0.115, 0.078, 0.040) * (0.55 + 0.9 * weave.a), worn); back *= 1.0 - worn; shine = 0.10 * worn; gloss = 0.35; dusty *= 1.0 - 0.6 * worn; }
     } else {
       float hard = smoothstep(0.03, 0.09, form.a); metal = smoothstep(0.6, 0.85, form.a);
-      bool hull = stuff == ${M.HULL}, planks = hull && sheet == 2;
+      bool hull = stuff == ${M.HULL}, planks = hull && (craft == 2 || craft == 4);
       N = turned(G, -(form.xy * 2.0 - 1.0) * 1.2, vOn.xy);
       // Bleached first, then flaking: from its edges, from where it was rubbed, and in maps.
       vec3 bone = vec3(0.60, 0.535, 0.43) * (0.55 + 1.1 * grey);
@@ -206,7 +206,7 @@ void main() {
       // Rust and dust run down from every edge.
       if (f.y < 0.8) { float run = smoothstep(0.52, 0.86, texture(uSkins, vec3((aside ? vOwn.z : vOwn.x) * 1.35, vOwn.y * 0.085, ${STONE}.0)).a + mottle * 0.3); colour = mix(colour, rust * 1.25 + vec3(0.03, 0.02, 0.01), run * hard * (0.22 + 0.4 * age)); }
       // What somebody has kept in oil is still bright. (Small things only, which are all cut from the first sheet: a hull is not.)
-      float kept = hull || sheet > 0 ? 0.0 : metal * smoothstep(0.24, 0.08, age);
+      float kept = hull || craft > 0 ? 0.0 : metal * smoothstep(0.24, 0.08, age);
       colour = mix(colour, vec3(0.62, 0.46, 0.25) * (0.35 + 0.65 * smoothstep(0.0, 0.5, colour.r)), kept * (0.35 + 0.55 * worn));
       shine = mix(0.03, 0.16, metal) * (1.0 - 0.75 * bare) + 0.42 * kept; gloss = mix(0.25, 0.6, metal) * (1.0 - 0.6 * age) + 0.18 * kept;
       // Torn edges are bent and bright.

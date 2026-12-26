@@ -36,7 +36,7 @@ export class Soft {
   /** How much lamplight arrives at a place that faces a way. */
   private lit(k: Kit, x: number, y: number, z: number, nx: number, ny: number, nz: number): number {
     let sum = 0;
-    for (const l of k.lamps) { if (l.power <= 0) continue; const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.reach * 1.5; if (d2 > R * R * 4) continue; const d = Math.sqrt(d2) + 1e-3, f = 1 - d / (R * 2); sum += l.power * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9); }
+    for (const l of k.lamps) { if (l.power <= 0 || l.ground) continue; const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, R = l.reach * 1.5; if (d2 > R * R * 4) continue; const d = Math.sqrt(d2) + 1e-3, f = 1 - d / (R * 2); sum += l.power * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9); }
     return sum;
   }
 
@@ -80,6 +80,22 @@ export class Soft {
     yield;
   }
 
+  /** The light on the ground round a lamp that stands by itself. */
+  private *pool(l: Kit["lamps"][number]): Generator<void> {
+    const N = 10, R = l.reach * 1.35, first = this.points, high = l.ground!, e = 0.6;
+    for (let j = 0; j <= N; j++) {
+      for (let i = 0; i <= N; i++) {
+        // (Closer together under the lamp.)
+        const u = i / N * 2 - 1, v = j / N * 2 - 1, x = l.x + R * u * (0.45 + 0.55 * Math.abs(u)), z = l.z + R * v * (0.45 + 0.55 * Math.abs(v)), y = high(x, z), sx = (high(x + e, z) - high(x - e, z)) / (2 * e), sz = (high(x, z + e) - high(x, z - e)) / (2 * e), q = 1 / Math.hypot(sx, 1, sz), dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz, d = Math.sqrt(d2), f = Math.max(0, 1 - d / (R * 1.4));
+        // (A little over the sand: that is drawn from a coarser net where it is steep. And weaker than it would be: nothing else is lit out there, and one stands close.)
+        this.point(x, y + 0.12, z, -sx * q, q, -sz * q, 0.42 * l.power * Math.max(0, (-dx * sx + dy - dz * sz) * q / d * 0.85 + 0.15) * f * f / (0.35 + d2 / (R * R) * 9), GROUND, Math.min(1, Math.max(0, (1 - Math.hypot(u, v)) * 2.5)));
+      }
+      yield;
+    }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = first + j * (N + 1) + i; this.quad(a, a + N + 1, a + N + 2, a + 1); }
+    yield;
+  }
+
   /** Works everything out, a little at a time. */
   *raise(k: Kit, s: Site): Generator<void> {
     this.points = this.inner = this.corners = this.loose = 0;
@@ -111,6 +127,7 @@ export class Soft {
     // (On stilts there is no wall, and the table is part of what has been built.)
     if (!s.bare) yield* this.stone(k, s);
     }
+    for (const l of k.lamps) if (l.ground) yield* this.pool(l);
     this.loose = this.corners;
     // --- Smoke, trickling sand, and the stars of all lamps outside.
     for (const q of k.smokes) {

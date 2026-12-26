@@ -1,6 +1,6 @@
 // The Heron: a courier's ornithopter, built from nothing but numbers.
 import { along } from "../body";
-import { GILLS, HEAD, LINKS, TAIL_WIRE } from "../joints";
+import { BODY, GILLS, LINKS, TAIL_WIRE } from "../joints";
 import { lash } from "../lashed";
 import { hitches } from "../hitch";
 import type { Kit } from "../kit";
@@ -9,6 +9,7 @@ import { LID, buildCockpit, glassGeometry } from "./cockpit";
 import { BODY_FORM, JAW, NECK, buildHull, gillAt, lacing, onHull, section } from "./hull";
 import { PLUME, SHEET, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { FAN, LEG, SOFT, WING } from "./plan";
 import { RAMS, buildWings } from "./wing";
 
@@ -51,9 +52,11 @@ export const HERON_KIT: Kit = {
   sits: { low: 0.7, nose: 0.1, roof: 0.75, droop: 0.2, tail: 0.1 },
   sores: [
     { kind: "cloth" }, { kind: "rib", side: 1, rib: 5, at: 7, up: 0.3, rear: -0.34 }, { kind: "cable", wire: TAIL_WIRE, back: true, out: [0.95, -0.2, 0.2], long: 1.35, thick: 0.017 }, { kind: "cloth" },
-    { kind: "cable", joint: HEAD, path: along(BODY_FORM, [-2.05, 1.72], [-1.12, 2.3], 0.05, LINKS), out: [0.96, -0.28, 0], long: 1.25, thick: 0.017 },
+    // (On the waist behind the wing: there one gets at it on foot, and sees it from the second seat.)
+    { kind: "cable", joint: BODY, path: along(BODY_FORM, [1.66, 1.12], [2.5, 0.95], 0.05, LINKS), out: [0.85, 0.5, 0], long: 1.25, thick: 0.017 },
   ],
   hitches: hitches(BODY_FORM, [[-2.78, Math.PI], [3.3, Math.PI], [-0.72, 2.25]], 0.02),
+  pillion: PILLION,
   lid: LID, deep: 0.52,
   seen: 0.042, away: 10,
   reach: { x: 7.6, low: -1.6, high: 1.4, front: -4.2, rear: 6 },

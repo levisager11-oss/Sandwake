@@ -36,7 +36,8 @@ export const smooth = (a: number, b: number, x: number): number => { const t = c
 export const TAU = Math.PI * 2;
 
 /** A lamp: where it is, how strong, how far it reaches (m), and how large its star is from afar (0: none). */
-export interface Lamp { x: number; y: number; z: number; power: number; reach: number; star: number; dice: number }
+export interface Lamp { x: number; y: number; z: number; power: number; reach: number; star: number; dice: number;
+  /** It stands out on the sand where nothing else is lit: only what is under it gets its light, and so high lies the ground there. */ ground?: (x: number, z: number) => number }
 /** Somebody: where they stand, where they look, what they do and wear. */
 export interface Person { x: number; y: number; z: number; turn: number; size: number; dice: number; dye: number; does: number; toX: number; toZ: number;
   /** What they carry (0: nothing). */
@@ -54,7 +55,7 @@ export interface Perch { x: number; y: number; z: number; size: number; dice: nu
 export interface Spot { x: number; y: number; z: number; a: number; b: number; c: number; d: number; open: number }
 
 /** Room for one haven: enough for the finest level. */
-export const POINTS = 62000, CORNERS = 285000;
+export const POINTS = 64500, CORNERS = 285000;
 
 export class Kit {
   /** Of each point: its place; four numbers that mean something else for each stuff; the way it faces and
@@ -111,6 +112,8 @@ export class Kit {
   private other = 0; private beside = false;
   /** Does something with dice of its own, so that whatever is added to a haven leaves the rest of it as it was. */
   aside<T>(f: () => T): T { const before = this.beside; this.beside = true; try { return f(); } finally { this.beside = before; } }
+  /** The same for something that is built in small steps after all the rest: not one number of what comes after it changes. */
+  *apart(work: Generator<void>): Generator<void> { const { beside, other, shaken, dice, tiny, torn } = this; this.beside = true; this.other = 7000; this.shaken = 900000; this.tiny = false; try { yield* work; } finally { Object.assign(this, { beside, other, shaken, dice, tiny, torn }); } }
   /** What is built now hangs on a rope that goes up and down: from `low` upwards it is the rope itself, up to
    * where that is fast (`high`); it is pulled up by `way` metres. */
   hoist: { low: number; high: number; way: number; phase: number; /** So far out of the wall it goes on the way (m). */ out?: number } | null = null;
@@ -262,11 +265,11 @@ export class Kit {
   /** Puts the small things right behind the big ones, so that both can be drawn in one go. */
   close(): void { this.index.copyWithin(this.big, CORNERS - this.small); }
 
-  /** Lets the lamps shine on everything that has been built, a little at a time. */
-  *light(): Generator<void> {
+  /** Lets the lamps shine on everything that has been built, a little at a time. `from`: only on the points from there on. */
+  *light(from = 0): Generator<void> {
     // (Many are only seen, and give no light.)
     const { places, faces, how } = this, lamps = this.lamps.filter((l) => l.power > 0);
-    for (let n = 0; n < this.points; n++) {
+    for (let n = from; n < this.points; n++) {
       if ((n & 255) === 255) yield;
       const q = n * 4, o = n * 3, stuff = how[q];
       if (stuff === ROOM || stuff === LAMP || stuff === DEEP || stuff === HOT) continue;

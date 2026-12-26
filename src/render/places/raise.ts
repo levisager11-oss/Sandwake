@@ -9,7 +9,7 @@ import { litter } from "./litter";
 import { BIRD, HARD, MIRROR, WHOLE, type Mould, type Parts } from "./mould";
 import { piecesOf } from "./poses";
 import { puppetOf } from "./puppet";
-import { SHEETS } from "./sheets";
+import { sheetOf } from "./sheets";
 import { rag } from "./things";
 import { lay, lieFrame } from "./wreck";
 
@@ -58,7 +58,7 @@ export function* raise(m: Mould, p: Place): Generator<void, Parts> {
   const pieces = piecesOf(LAYOUTS[p.layout].name, p.seed, p.age), seat = frame(), doll = puppetOf(p.craft);
   yield;
   for (const detail of [AFAR, FULL]) {
-    m.sheet = SHEETS.indexOf(p.craft); m.age = p.age; m.fine = detail === FULL; const from = m.corners;
+    m.sheet = sheetOf(p.craft); m.age = p.age; m.fine = detail === FULL; const from = m.corners;
     for (const piece of pieces) { lieFrame(piece.lie, m, seat); yield* lay(m, doll, p.craft, piece, detail, p.seed, seat); }
     yield; signs(m, from, WITHOUT.includes(LAYOUTS[p.layout].name) ? (p.mirror ? -1 : 1) * (Math.atan2(WIND.x, -WIND.z) - p.turn) : null);
     m.sheet = 0; yield* litter(m, LAYOUTS[p.layout].name, p.seed); yield;

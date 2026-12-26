@@ -29,7 +29,7 @@ export const GAINS: Record<GainId, { times: number; change(s: Spec): void }> = {
 
 /** One of the three things a haven offers for the aircraft. */
 export type Choice = { type: "gain"; id: GainId } | { type: "repair" };
-export interface Way { to: Haven; far: number; rock: number; cargo: Cargo }
+export interface Way { to: Haven; far: number; rock: number; cargo: Cargo; /** Something huge that friends carry together, instead of the cargo. */ great?: "bell" | "mast" | "figure" }
 
 export interface Journey {
   seed: number;

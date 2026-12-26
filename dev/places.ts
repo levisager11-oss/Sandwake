@@ -1,7 +1,7 @@
 // A page for looking at what lies in the desert, in the real landscape. From the address: quality (0 to 3), hour.
 // From outside through `window.places`:
 //   of(layout, n)       places of one arrangement, the nearest first
-//   down(craft, layout, name, n)   somebody who came down today, put where there is room (layout 0 slid, 1 rolled)
+//   down(craft, layout, name, n, fell)   somebody who came down today, put where there is room (layout 0 slid, 1 rolled); a friend, if it is told when that was (on the clock of `t`)
 //   shot(view)          places the camera round a place, draws until everything is there, then resolves. view: place (from `of`),
 //                       side, back (m from its middle, in its own space) or sun, far (degrees away from the sun, m), up (over the sand),
 //                       look: [side, up, back], fov, hour, t; plate: from `far` m before the first or second plate with a name; gap, from: the storm so many metres off, so many degrees to the right of where one looks
@@ -16,7 +16,7 @@ import { createStorm } from "../src/render/storm";
 import { height } from "../src/world/dunes";
 import { LAYOUTS } from "../src/world/couriers";
 import { fallenHere, placesNear, type Place } from "../src/world/places";
-import type { FirstCraft } from "../src/flight/spec";
+import type { Craft } from "../src/flight/spec";
 import { drifted } from "../src/world/rocks";
 import { before, depth, type Storm } from "../src/world/storm";
 
@@ -87,10 +87,10 @@ async function shot(v: View): Promise<unknown> {
   return { w: W, h: H, data: btoa(o), numbers: { ...places.numbers, plate: plate && +(plate.y - sand(p, plate.x, plate.z)).toFixed(2) } };
 }
 /** Tries places beside the couriers until one is there as it is wanted. */
-function down(craft: FirstCraft, layout: number, name: string, n = 0): Place | null {
+function down(craft: Craft, layout: number, name: string, n = 0, fell?: number): Place | null {
   const all = placesNear(0, 0, 16000).filter((p) => p.kind === "courier");
   for (let k = n * 7; k < all.length; k++) {
-    const x = all[k].x + 210, z = all[k].z + 60; fallenHere([{ x, z, turn: k * 1.7 % 6 - 3, craft, leg: 1, name }]);
+    const x = all[k].x + 210, z = all[k].z + 60; fallenHere([{ x, z, turn: k * 1.7 % 6 - 3, craft, leg: 1, name, ...(fell === undefined ? {} : { fell }) }]);
     const p = placesNear(x, z, 40).find((o) => o.kind === "fallen");
     if (p?.layout === layout) return p;
   }

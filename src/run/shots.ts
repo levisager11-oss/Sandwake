@@ -54,13 +54,14 @@ export function dartsStep(raid: Raid, run: Run, f: Flight, dt: number): void {
   const { darts } = raid;
   for (let i = darts.length - 1; i >= 0; i--) {
     const d = darts[i] as Shot;
+    if (d.told) continue;
     // (Seen once more as spent, then it is gone.)
     if (d.spent) { darts.splice(i, 1); continue; }
     const goal = d.mine ? d.at!.f : f, before = Math.hypot(goal.x - d.x, goal.y - d.y, goal.z - d.z), close = fly(d, goal, dt), size = sizeOf(goal.spec), after = Math.hypot(goal.x - d.x, goal.y - d.y, goal.z - d.z);
-    const open = d.mine ? !d.at!.done && d.at!.mood !== "falls" : !run.end && !f.crashed;
+    const open = d.mine ? !d.at!.done && d.at!.mood !== "falls" && !d.at!.struck : !run.end && !f.crashed;
     if (open && close < 2.6 + 1.9 * size) {
-      d.spent = true;
-      if (d.mine) { tell(raid, "strikes", d); fall(raid, d.at as Hunter); } else hit(raid, run, f, d);
+      d.spent = d.hit = true;
+      if (d.mine) { tell(raid, "strikes", d); if (d.at!.told) d.at!.struck = true; else fall(raid, d.at as Hunter); } else hit(raid, run, f, d);
     } else if (d.age > (d.mine ? OURS : THEIRS).burns) { d.spent = true; tell(raid, "ends", d, 0.15); }
     else if (d.y < height(d.x, d.z) || (i + Math.floor(d.age * 120)) % 6 === 0 && inRock(raid, d)) { d.spent = true; tell(raid, "ends", d, 0.8); }
     // Its hiss, just when it goes by.
@@ -68,7 +69,7 @@ export function dartsStep(raid: Raid, run: Run, f: Flight, dt: number): void {
   }
 }
 /** (Any raider's eyes know the rocks round here.) */
-const inRock = (raid: Raid, d: Dart): boolean => { const h = raid.raiders[0] as Hunter | undefined; return !!h && h.eyes.nearest(d.x, d.y, d.z, near).d < 0; };
+const inRock = (raid: Raid, d: Dart): boolean => { const h = (raid.pack ? d.at ?? raid.raiders.find((r) => !r.told) : raid.raiders[0]) as Hunter | undefined; return !!h && h.eyes.nearest(d.x, d.y, d.z, near).d < 0; };
 
 /** It has caught the courier: a fifth of the hull, a blow to the cargo, and everything turns over for a moment. */
 function hit(raid: Raid, run: Run, f: Flight, d: Dart): void {

@@ -24,6 +24,8 @@ export const BLOCKWORK = 1, COPPER = 2, CHART = 3;
 export const WEED = 1, STAR = 2, CRAB = 1, HAND = 2, GULL = 3;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
+/** Instead of the number of a sheet: the paint of the fifth aircraft, which only came later. (It never lies indoors.) */
+export const FIFTH = 8;
 /** The dark needs the finer steps. */
 export const kept = (light: number): number => Math.min(1, Math.max(0, light)) ** (1 / 3);
 /** Room for this many points and corners in one place, both forms together. */
@@ -66,7 +68,7 @@ export class Mould {
   /** For whoever stands before it; otherwise for from afar. */
   fine = true;
   age = 0;
-  /** Which quarter of the painted sheets the aircraft has, or which paint a plate (0 to 3); and see WITHIN. */
+  /** Which of the painted sheets the aircraft has (see `sheetOf` in sheets.ts), or which paint a plate (0 to 3); and see WITHIN. */
   sheet = 0;
   /** Which half of the picture of names is this one's (see plaque.ts). */
   tile = 0;

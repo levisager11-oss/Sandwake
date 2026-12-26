@@ -1,6 +1,6 @@
 // The Shrike: small, strong and black about the eyes. It carries two darts, and no other aircraft one can fly does.
 import { along } from "../body";
-import { HEAD, LINKS, TAIL_WIRE } from "../joints";
+import { BODY, LINKS, TAIL_WIRE } from "../joints";
 import { hitches } from "../hitch";
 import type { Kit } from "../kit";
 import type { Ribbon } from "../skin";
@@ -8,6 +8,7 @@ import { lash } from "../lashed";
 import { FORM, JAW, LID, NECK, buildHull, glass, lacing, onHull, section } from "./hull";
 import { SHEET, STRAP, TELL, paintCloth } from "./paint-cloth";
 import { paintMetal } from "./paint-metal";
+import { PILLION } from "./pillion";
 import { LEG, RUDDER, SOFT, WING, manner } from "./plan";
 import { DARTS, RAMS, buildDarts, buildWings } from "./wings";
 
@@ -43,9 +44,10 @@ export const SHRIKE_KIT: Kit = {
   sits: { low: 0.65, nose: 0.1, roof: 0.58, droop: 0.2, tail: 0.1 },
   sores: [
     { kind: "cloth" }, { kind: "rib", side: 0, rib: 5, at: 5, up: 0.45, rear: -0.1 }, { kind: "rib", vane: 6, up: -0.5, rear: -0.3 }, { kind: "cable", wire: TAIL_WIRE + 1, back: true, out: [-0.95, -0.2, 0.2], long: 1.2, thick: 0.017 },
-    { kind: "cable", joint: HEAD, path: along(FORM, [-2.2, -1.72], [-1.25, -2.35], 0.05, LINKS), out: [-0.95, -0.3, 0], long: 1.15, thick: 0.017 },
+    { kind: "cable", joint: BODY, path: along(FORM, [1.2, -1.15], [2.1, -1.0], 0.05, LINKS), out: [-0.85, 0.5, 0], long: 1.15, thick: 0.017 },
   ],
   hitches: hitches(FORM, [[-2.6, Math.PI], [2.2, Math.PI], [-0.62, 2.25]], 0.03),
+  pillion: PILLION,
   lid: LID, deep: 0.5,
   seen: 0.05, away: 9.1, spare: [0.0095, 0.024, 0.2],
   reach: { x: 6.9, low: -1.5, high: 1.3, front: -3.5, rear: 5.5 },

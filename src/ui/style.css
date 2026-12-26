@@ -38,6 +38,8 @@
 #ui .ways button:hover, #ui .ways .here { opacity: 1; }
 .ways button::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: 1px; height: 7px; border-top: 1.6px solid var(--mark); border-radius: 50% 50% 0 0 / 100% 100% 0 0; transform: scaleX(0); transition: transform .35s cubic-bezier(.3, .7, .3, 1); }
 .ways .here::after { transform: scaleX(1); }
+/* (Five words in one line on a phone held upright.) */
+@media (max-width: 480px) { .ways { gap: 0; } #ui .ways button { font-size: clamp(12px, 3.6vw, 17px); padding: 0 1.3vw 3px; } }
 /* Small choices under the plate: words, or rounds of cloth. */
 /* (On low screens they stand where the way to fly is explained: the aircraft has to stay free.) */
 @media (max-height: 480px) { .title.choosing .how { display: none; } }
@@ -251,7 +253,7 @@
 #ui .way-out { position: absolute; left: 50%; bottom: calc(62px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 22px 2px; font-size: 19px; border: 1.5px solid var(--mark); border-radius: 3px; background: var(--press); }
 #ui .way-out[hidden] { display: none; } #ui.plated .way-out, #ui.sheeted .way-out { visibility: hidden; }
 #ui.afoot .way-out { bottom: calc(20px + env(safe-area-inset-bottom)); }
-#ui.afoot .marks, #ui.afoot .leash, #ui.afoot .goal, #ui.afoot .pull, #ui.afoot .aim { opacity: 0; } #ui.afoot .view { visibility: hidden; }
+#ui.afoot .marks, #ui.afoot .leash, #ui.afoot:not(.finds) .goal, #ui.afoot .pull, #ui.afoot .aim { opacity: 0; } #ui.afoot .view { visibility: hidden; }
 #ui.afoot:not(.sheeted) .corner { opacity: .25; } #ui.afoot .hint { bottom: 25%; }
 #ui.afoot .hint, #ui.afoot .way-out, #ui.afoot .corner, #ui.afoot .stick { --mark: var(--bone); --line: rgba(244, 233, 214, .5); --press: rgba(28, 18, 11, .38); color: var(--bone); text-shadow: 0 0 3px rgba(20, 12, 7, .85), 0 0 9px rgba(20, 12, 7, .55); }
 /* (What is said stands over the button, not behind it.) */
@@ -270,7 +272,7 @@
 .atlas-goal { position: absolute; z-index: 1; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 11px; max-width: calc(100% - 190px); box-sizing: border-box; padding: 0 2px 0 15px; border: 1px solid var(--line); border-radius: 3px; background: var(--press); white-space: nowrap; transform: translate(-50%, 10px); opacity: 0; visibility: hidden; transition: opacity .25s, transform .25s, visibility 0s .25s; }
 .atlas-goal.on { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .25s, transform .25s; }
 .atlas-goal b { font: 400 18px/1.2 Federo, serif; overflow: hidden; text-overflow: ellipsis; } .atlas-goal i { font: 13px/1 B612, sans-serif; opacity: .85; }
-#ui .atlas-goal button { width: 40px; height: 40px; display: grid; place-items: center; opacity: .75; } #ui .atlas-goal button:hover { opacity: 1; } .atlas-goal svg { width: 15px; height: 15px; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; }
+#ui .atlas-goal button { width: 40px; height: 40px; display: grid; place-items: center; opacity: .75; } #ui .atlas-goal .atlas-to { width: auto; padding: 0 12px; font: 400 16px/1 Federo, serif; opacity: 1; text-decoration: underline; text-underline-offset: 4px; } #ui .atlas-goal .atlas-to[hidden] { display: none; } #ui .atlas-goal button:hover { opacity: 1; } .atlas-goal svg { width: 15px; height: 15px; fill: none; stroke: var(--mark); stroke-width: 1.6; stroke-linecap: round; }
 @media (max-width: 480px) { .atlas-goal { left: auto; right: calc(10px + env(safe-area-inset-right)); transform: translate(0, 10px); max-width: calc(100% - 110px); } .atlas-goal.on { transform: none; } }
 @media (max-height: 340px) { .atlas-goal { bottom: calc(9px + env(safe-area-inset-bottom)); } .atlas-goal b { font-size: 16px; } #ui .atlas .atlas-back { min-height: 36px; font-size: 15px; } }
 /* Their two buttons stand beside the one that leads into the cabin. */
@@ -299,3 +301,47 @@
 @media (max-height: 340px) { .photo .row-of { bottom: calc(6px + env(safe-area-inset-bottom)); } #ui .photo .shutter { width: 52px; height: 52px; } #ui .print p { font-size: 13px; } }
 @media (max-width: 340px) { .photo .dial { width: 38px; height: 38px; } #ui .photo .out { padding: 0 9px 1px; } }
 @media (prefers-reduced-motion: reduce) { .photo .flash.on { opacity: .4; } }
+/* Flying together. On the title: the code, a field for a friend's, who is there. */
+.meet { position: absolute; right: calc(14px + env(safe-area-inset-right)); top: calc(64px + env(safe-area-inset-top)); width: 206px; display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; align-items: center; text-align: left; cursor: default; font-size: 15px; text-shadow: 0 0 9px var(--halo); }
+.meet[hidden] { display: none; } .meet .code { font: 400 25px/1 B612, monospace; letter-spacing: 3px; } .meet > p:first-child, .meet .folk, .meet .note { grid-column: 1 / -1; }
+.meet > p:first-child { font-size: 13px; opacity: .8; margin-bottom: -4px !important; }
+.meet form { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0; } .meet input { flex: 1 1 0; width: 0; min-width: 0; font: 400 16px B612, monospace; color: inherit; text-transform: uppercase; background: var(--press); border: 1px solid var(--line); border-radius: 3px; padding: 0 9px; min-height: 36px; -webkit-user-select: text; user-select: text; pointer-events: auto; }
+.meet input::placeholder { text-transform: none; font: 400 14px Federo, serif; color: inherit; opacity: .6; }
+.meet .folk { display: flex; flex-wrap: wrap; gap: 2px 12px; } .meet .folk i, .crew i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 0 1px rgba(20, 14, 10, .45); }
+#ui .go.waits { opacity: .62; font-size: clamp(15px, 3.2vh, 20px); max-width: min(46vw, 250px); overflow: hidden; text-overflow: ellipsis; }
+@media (max-aspect-ratio: 1/1) { #ui .go.waits { max-width: none; } }
+/* (Above the instruments, where they are.) */
+@media (max-height: 420px) { .crew:not([hidden]) { bottom: calc(54px + env(safe-area-inset-bottom)); } }
+@media (max-aspect-ratio: 5/4) { .meet { right: 50%; transform: translateX(50%); top: calc(clamp(40px, 7vh, 84px) + .206 * min(84vw, 96vh, 760px) + clamp(2px, 1.4vh, 14px) + 54px + env(safe-area-inset-top)); width: min(300px, 86vw); } }
+@media (max-height: 420px) and (min-aspect-ratio: 5/4) { .meet { top: calc(52px + env(safe-area-inset-top)); width: 168px; } }
+/* (On a narrow one all move together: the name, the ways and the code stand beside each other.) */
+@media (max-height: 420px) and (min-aspect-ratio: 5/4) and (max-width: 780px) { .meet { width: 134px; right: calc(8px + env(safe-area-inset-right)); } .meet .code { font-size: 20px; letter-spacing: 2px; } .title:has(.meet:not([hidden])) .ways { left: calc(50% - 14px); gap: 0; } #ui .title:has(.meet:not([hidden])) .ways button { font-size: 14.5px; padding: 0 6px 3px; } }
+/* In the air: a name under an aircraft, a thin mark at the edge for one that is not in the picture. */
+.mate { position: absolute; left: 0; top: 0; will-change: transform, opacity; font-size: 14px; white-space: nowrap; text-shadow: 0 0 7px var(--halo), 0 0 2px var(--halo); }
+.mate b { position: absolute; left: 0; top: 0; transform: translate(-50%, 0); font-weight: 400; } .mate i { display: none; }
+.mate.aside i { display: block; position: absolute; width: 4px; height: 34px; margin: -17px 0 0 -2px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 14, 10, .35); }
+.mate.aside b { transform: translate(-100%, -50%); left: -9px; } .mate.aside.left b { transform: translate(0, -50%); left: 9px; }
+/* In the haven, or looking on: who is where, and who is for what. */
+.crew { position: absolute; left: calc(18px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 15px; line-height: 1.5; text-shadow: 0 0 9px var(--halo); } .crew[hidden] { display: none; }
+.crew p { display: flex; align-items: baseline; gap: 2px; opacity: .72; } .crew p.done { opacity: 1; } .crew b { font-weight: 400; margin-right: 9px; } .crew span { font-size: 13px; opacity: .85; } .crew .foot { margin-top: 4px; opacity: .9; }
+@media (max-aspect-ratio: 5/4) { .crew { bottom: auto; top: calc(74px + env(safe-area-inset-top)); } }
+.plate.group { pointer-events: auto; } #ui .plate .tale { display: block; font-size: 15px; } #ui .plate .foot { gap: 8px; margin-top: 12px; } #ui .plate .tag { border-color: var(--ink); } #ui .plate .strong { background: var(--ink); color: var(--bone); }
+#ui .meet .tag { font-size: 14px; white-space: nowrap; }
+#ui .meet .copy { display: flex; align-items: center; gap: 5px; min-height: 36px; min-width: 40px; justify-content: flex-end; font-size: 13px; } .meet .copy svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
+/* Four signals: a small button at the right edge, and what it opens. */
+.signals { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: 34%; width: 44px; height: 44px; } .signals[hidden] { display: none; }
+#ui .darts:not([data-left="0"]) ~ .signals { top: calc(27% + 84px); }
+#ui .signals button { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--press); touch-action: none; }
+.signals svg, .mate svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#ui .signals .knob0 { opacity: .62; } #ui .signals.open .knob0 { opacity: 1; }
+#ui .signals .one { width: 50px; height: 50px; margin: -3px; opacity: 0; pointer-events: none; transform: scale(.4); transition: transform .16s ease-out, opacity .12s; background: rgba(28, 18, 11, .5); color: var(--bone); border-color: rgba(244, 233, 214, .5); }
+#ui .signals.open .one { opacity: 1; pointer-events: auto; transform: translate(var(--x), var(--y)); } #ui .signals .one.marked { background: var(--bone); color: var(--ink); }
+/* A friend's signal glows where they are. */
+.mate em { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: calc(-46px - 2.1 * var(--under, 9px)) 0 0 -17px; display: none; place-items: center; border-radius: 50%; color: #fff; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 14, 10, .4); } .mate em svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px rgba(20, 14, 10, .7)); }
+.mate em::before { content: ""; position: absolute; inset: -46px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0, transparent 66%); opacity: .55; z-index: -1; animation: signs 1.2s ease-in-out 3; }
+.mate.signs em { display: grid; } .mate.aside em { margin: -17px 0 0 -44px; } .mate.aside.left em { margin-left: 10px; } .mate.aside.signs b { display: none; }
+@keyframes signs { 0%, 100% { transform: scale(.5); opacity: 0; } 35% { transform: scale(1); opacity: .6; } }
+.mate.down em, .mate.warns em { display: grid; } .mate.down.aside b { display: block; } .mate.warns em { margin-top: -17px; } .mate.warns b { margin-top: 20px; } .mate.warns.aside b { margin-top: 30px; } .mate.down em::before { animation-iteration-count: infinite; animation-duration: 2.2s; }
+#ui .way-out.second { bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 34px; padding: 0 14px 1px; font-size: 15px; border-width: 1px; opacity: .8; } @media (max-height: 340px) { #ui .way-out.second { bottom: 58px; } }
+/* On a second seat one only looks. */
+#ui.riding .marks, #ui.riding:not(.mends) .ring { display: none; }

@@ -2,9 +2,10 @@
 // never meant to have, a few parts at a time. Nothing of an aircraft is changed or copied for it.
 import { DataTexture, type BufferGeometry, type Mesh, type SkinnedMesh } from "three";
 import type { Pose, WingSide } from "../../core/types";
-import type { FirstCraft as Kind } from "../../flight/spec";
+import type { Craft as Kind } from "../../flight/spec";
 import { CELLS } from "../craft/cells";
 import { frame, type Frame } from "../craft/frame";
+import { FULMAR_KIT } from "../craft/fulmar";
 import { HERON_KIT } from "../craft/heron";
 import { sideJoints, sideOf } from "../craft/joints";
 import { LAMMER_KIT } from "../craft/lammer";
@@ -15,14 +16,15 @@ import { SHRIKE_KIT } from "../craft/shrike";
 import { FULL, Solid, type Stop } from "../craft/solid";
 import { SWIFT_KIT } from "../craft/swift";
 import { buildLeg, buildTail } from "../craft/tail";
+import { FORM as FULMAR } from "../craft/fulmar/hull";
 import { FORM as LAMMER } from "../craft/lammer/hull";
 import { FORM as SHRIKE } from "../craft/shrike/hull";
 import { FORM as SWIFT } from "../craft/swift/hull";
 import { BODY_FORM as HERON } from "../craft/heron/hull";
 import type { Body } from "../craft/body";
 
-export const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT };
-export const BODIES: Record<Kind, Body> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE };
+export const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
+export const BODIES: Record<Kind, Body> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE, fulmar: FULMAR };
 /** How a wreck holds itself. What is not said is slack. */
 export interface Hold { left?: Partial<WingSide>; right?: Partial<WingSide>; tail?: readonly [number, number, number]; legs?: number; head?: readonly [number, number, number]; /** A wing that has snapped at the wrist. */ snapped?: -1 | 1; /** Its canopy stands open. */ open?: boolean }
 
@@ -66,14 +68,14 @@ const EACH = 420;
 
 function wingOf(p: Partial<WingSide> | undefined): WingSide { return { flap: 0, sweep: 0, twist: 0, fold: 0, hand: 0, billow: 0, ...p }; }
 
-function make(kind: Kind): Puppet {
+function* make(kind: Kind): Generator<void, Puppet> {
   const real = KITS[kind], ribs = real.skin.wing.ribs.length;
   const work = makeCraft({
     ...real, *build() { /* nothing hard */ }, cargo() { /* nothing */ }, common: true, paintHard: unpainted, paintSoft: unpainted, skin: { ...real.skin, tears: undefined },
     glass: undefined, manner: undefined, darts: undefined, lamp: undefined, sores: undefined, hitches: undefined, sits: undefined,
   }, { fine: false, level: 0 });
   let craft: Craft;
-  for (;;) { const r = work.next(); if (r.done) { craft = r.value; break; } }
+  for (;;) { const r = work.next(); if (r.done) { craft = r.value; break; } yield; }
   const machine = craft.group.children.find((o) => (o as SkinnedMesh).isSkinnedMesh) as SkinnedMesh, sails = craft.group.children.find((o) => (o as Mesh).isMesh && o !== machine) as Mesh;
   const side = (left: number): number => sideOf(left, ribs), joints = (machine.skeleton as Joints).boneMatrices as Float32Array;
   return {
@@ -88,7 +90,8 @@ function make(kind: Kind): Puppet {
     *parts(detail, wanted) {
       for (let from = 0; from >= 0;) {
         const s = new Some(detail, real, from, wanted);
-        for (const _ of real.build(s, CELLS, side)) { /* all in one */ }
+        for (const _ of real.build(s, CELLS, side)) yield null;
+        yield null;
         buildTail(s, real.skin.tail, CELLS);
         for (let left = 0; left < 2; left++) buildLeg(s, real.legs, side(left), left === 1, CELLS);
         from = s.stopped;
@@ -97,8 +100,17 @@ function make(kind: Kind): Puppet {
     },
   };
 }
-const made = new Map<Kind, Puppet>();
-export function puppetOf(kind: Kind): Puppet { let p = made.get(kind); if (!p) made.set(kind, p = make(kind)); return p; }
+const made = new Map<Kind, Puppet>(), making = new Map<Kind, Generator<void, Puppet>>();
+/** Makes one in small steps, if it is not there yet. */
+export function* readied(kind: Kind): Generator<void, Puppet> {
+  for (;;) {
+    const known = made.get(kind); if (known) return known;
+    let work = making.get(kind); if (!work) making.set(kind, work = make(kind));
+    const r = work.next(); if (r.done) { made.set(kind, r.value); making.delete(kind); return r.value; }
+    yield;
+  }
+}
+export function puppetOf(kind: Kind): Puppet { const work = readied(kind); for (;;) { const r = work.next(); if (r.done) return r.value; } }
 
 /** Where a point lies that hangs on two joints: the frame between them, written into `out`. */
 export function jointAt(p: Puppet, g: BufferGeometry, k: number, out: Frame): number {

@@ -130,6 +130,27 @@ export function plates(seed: number, laps: readonly number[], much: number, more
   };
 }
 
+/** The same for a hull of planks (`edges`: from the ridge to the keel, on one side): some have sprung out of it from one scarf to the next, and what is left of them ends in splinters. */
+export function planks(seed: number, edges: readonly number[], from: number, to: number, much: number): (z: number, a: number) => number {
+  const LONG = 1.6, dice = Math.floor(seed * 7777), last = edges.length - 2;
+  /** How far one is into a piece of a strake, and which piece that is. */
+  const pieceAt = (z: number, c: number): { r: number; in_: number } => { const u = (z - from) / LONG + rand2(c, 41, dice), r = Math.floor(u); return { r, in_: (u - r) * LONG }; };
+  const there = (c: number, r: number): boolean => rand2(r * 31 + c, 43, dice) >= much;
+  return (z, a) => {
+    if (z < from || z > to) return WHOLE;
+    const A = Math.abs(a), side = a < 0 ? 20 : 0; let k = 0; while (k < last && A >= edges[k + 1]) k++;
+    const c = k + side, { r, in_ } = pieceAt(z, c), wide = 0.55, up = (A - edges[k]) * wide, down = (edges[k + 1] - A) * wide;
+    // (Splinters: long teeth along the grain.)
+    const teeth = 0.10 + 0.16 * Math.abs(Math.sin(A * 31 + r * 5 + c)) + 0.10 * Math.abs(Math.sin(A * 73 + c * 3));
+    if (!there(c, r)) return -Math.min(there(c, r - 1) ? in_ - teeth * 1.6 : 0.6, there(c, r + 1) ? LONG - in_ - teeth : 0.6, up + 0.03, down + 0.03);
+    let far = 0.6;
+    if (!there(c, r - 1)) far = Math.min(far, in_ + teeth * 1.6);
+    if (!there(c, r + 1)) far = Math.min(far, LONG - in_ + teeth);
+    for (const [n, d] of [[k - 1, up], [k + 1, down]]) if (n >= 0 && n <= last) { const q = pieceAt(z, n + side); if (!there(n + side, q.r)) far = Math.min(far, d); }
+    return far >= 0.6 ? WHOLE : far + 0.012;
+  };
+}
+
 /** Every plate gives a little, and curls where it is torn. */
 function dent(p: Point, z: number, a: number, seed: number, left: number): void {
   const n = (k: number, f: number): number => Math.sin(z * f + seed * 40 + k) * Math.sin(a * (f * 0.8) + k * 2.1 + seed * 17);
