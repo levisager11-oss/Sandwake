@@ -76,7 +76,7 @@ stick instead. Whoever is back within a minute goes on where the aircraft is now
 **Too late:** the storm has one for twenty seconds, as today, then it is dark. One looks on through a friend's eyes. If one of them lands, one is there as well, and the group has lost **a quarter of its points**. One can
 also choose this at once: *Fly on without me*. Farther than 300 m from any shore the sea keeps whoever falls into it; from there nobody can be fetched.
 
-**The end** has come when nobody has an aircraft any more that can still fly, those standing in the haven included. Whoever is down at that moment is not lost and costs nothing. The plate shows the points, the havens, and a line for every rescue.
+**The end** has come when nobody has reached the haven and nobody can still fly. (Whoever has arrived, even on foot, has an aircraft again and could fly out.) Whoever is down at that moment is not lost and costs nothing. The plate shows the points, the havens, and a line for every rescue.
 *Again* keeps the group together.
 
 ## Only together
