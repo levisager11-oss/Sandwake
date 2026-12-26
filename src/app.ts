@@ -726,7 +726,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (e.type === "hits") { chase.jolt(1); darts.burst(e.x, e.y, e.z, 0.5); dust.burst(f.x, f.y, f.z, 9); }
     else if (e.type === "passes") chase.jolt(0.12);
     else if (e.type === "sweeps") chase.jolt(0.4 * e.hard);
-    else if (e.type === "strikes") darts.burst(e.x, e.y, e.z, 1);
+    else if (e.type === "strikes" || e.type === "struck") darts.burst(e.x, e.y, e.z, 1);
     else if (e.type === "down") { dust.burst(e.x, e.y, e.z, 22); darts.burst(e.x, e.y + 1, e.z, 0.7); }
     else if (e.type === "ends") dust.burst(e.x, e.y, e.z, 5);
     // Twice in all it is said what one can do. After that one knows.
@@ -755,7 +755,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (raid) {
       for (const e of raid.events) heard(e);
       raid.events.length = 0;
-      for (const r of raid.raiders) if (!r.done && (r.mood === "hunts" || r.mood === "aims" || r.mood === "comes") && (!nearest0 || r.far < nearest0.far)) nearest0 = r;
+      for (const r of raid.raiders) if (!r.done && (r.mood === "hunts" || r.mood === "aims" || r.mood === "comes") && (!r.other || r.far < 400) && (!nearest0 || r.far < nearest0.far)) nearest0 = r;
     }
     around.hunted = !!nearest0;
     if (nearest0) { around.hunter = nearest0.far; around.hunterSide = sideOf(nearest0.f.x, nearest0.f.z); around.hunterPower = nearest0.f.power; around.hunterPhase = nearest0.f.phase % 1; around.hunterReady = nearest0.ready; }
@@ -988,7 +988,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
-    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); }
+    if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); course.after(dt); }
     while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     stride(dt); dressWounds();

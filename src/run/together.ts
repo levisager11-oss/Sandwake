@@ -80,6 +80,8 @@ export interface Shared {
   load: Told | null; home: boolean;
   /** Is there a storm at all? (Only when roaming there may be none.) */
   storms: boolean;
+  /** Whom each of the raiders of this leg is after, "" for nobody. The game of whoever that is moves it; the keeper's, if it is after nobody. */
+  prey: string[];
   /** Points of each since they joined. */
   tally: Record<string, number>;
   log: Entry[];
@@ -95,7 +97,7 @@ export const SLOW = 0.18;
 const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [] });
 /** The same group, another journey. */
 export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch, t: s.t, seats: s.seats, dawn: s.t });
 
@@ -104,7 +106,7 @@ export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.f
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null): void {
   const n = (s.leg?.n ?? 0) + 1;
   s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t + waits, great: great && { ...great, who: [...who] } };
-  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false } satisfies Partial<Shared>);
+  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [] } satisfies Partial<Shared>);
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
 export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, leg: null, storms: true, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }

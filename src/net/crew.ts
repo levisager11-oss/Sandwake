@@ -9,6 +9,7 @@ import type { Friend } from "./friend";
 import { createGroup, type Numbers } from "./group";
 import { createStroller, type OnFoot, type Stroller } from "./stroller";
 import type { Line } from "./line";
+import { takeWild, type Wild } from "./wild";
 import { say } from "./word";
 import type { Told } from "../run/load";
 
@@ -16,6 +17,8 @@ import type { Told } from "../run/load";
 const PATIENCE = 2000, LISTENS = 1500, ALIKE = 400;
 /** How often the keeper works it out (ms). */
 const WORKS = 50;
+/** Older than this no picture is taken to be (s). */
+const LATE = 0.05;
 
 export interface Person {
   readonly id: string; readonly me: boolean;
@@ -30,6 +33,8 @@ export interface Person {
   friend: Friend | null;
   /** Them on foot; null as long as they are not. */
   walks: Stroller | null;
+  /** What their game has said last of raiders and darts, how old that was when it came (ms) and when that was, and where their aircraft was then. */
+  wild: { told: Wild; ago: number; at: number; from: { x: number; y: number; z: number } } | null;
   /** When they joined, by one's own clock (ms). */
   joined: number;
 }
@@ -52,6 +57,8 @@ export interface Crew {
   /** Something is mended on the aircraft that carries one. */
   fixed(place: number): void;
   call(name: string): void;
+  /** What one's own game says of raiders and darts whenever a word goes out, seen from where that has one's aircraft. `late`: how old all of it is by then (s). */
+  raids: ((from: { x: number; y: number; z: number }, late: number) => string | null) | null;
   /** Something the keeper decides (to set out, to begin again). False if that is somebody else. */
   change(fn: (s: Shared, t: number, who: string[]) => Shared): boolean;
   step(now: number): void;
@@ -70,9 +77,9 @@ export function createCrew(line: Line, o: {
   state?(): { harm: number[]; spares: number };
 }): Crew {
   const clock = o.clock ?? (() => performance.now()), people = new Map<string, Person>();
-  let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, worked = -Infinity;
+  let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, shown = began, worked = -Infinity;
   let offset = -began; // from one's own clock to the group's (ms)
-  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, joined: began };
+  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, wild: null, joined: began };
   const time = (now: number): number => Math.max(0, (now + offset) / 1000);
   const before = (a: Person, b: Person): boolean => Math.abs(a.joined - b.joined) < ALIKE ? a.id < b.id : a.joined < b.joined;
   const alive = (p: Person): boolean => p.me || !!p.friend && p.friend.silent * 1000 < PATIENCE;
@@ -80,18 +87,21 @@ export function createCrew(line: Line, o: {
   const group = createGroup(line, {
     world: o.world, clock,
     mine(n, now) {
-      const { kind, sail, f, hands } = o.flight(), w = say(kind, sail, f, hands, n, now);
+      // (All that flies is still where it was in the last picture: it is told where it is by now.)
+      const { kind, sail, f, hands } = o.flight(), late = f.onSand ? 0 : Math.min(LATE, Math.max(0, now - shown) / 1000), w = say(kind, sail, late ? { ...f, x: f.x + f.vx * late, y: f.y + f.vy * late, z: f.z + f.vz * late } : f, hands, n, now);
       w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
       const on = o.afoot?.(); if (on) w.w = on;
+      const r = crew.raids?.({ x: w.f[1], y: w.f[2], z: w.f[3] }, Math.min(LATE, Math.max(0, now - shown) / 1000)); if (r) w.r = r;
       if (keeper === self.id && known) w.g = { ...shared, ...(shared.leg?.great ? { load: o.load?.() ?? null } : {}), come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;
     },
     heard(from, w, ago, now) {
       if (!w.p) return;
       const { name, since, sign, mark, harm, spares, fix, ...facts } = w.p, joined = now - ago - since; let p = people.get(from);
-      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, mark, harm, spares, fix, friend: null, walks: null, joined });
+      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, mark, harm, spares, fix, friend: null, walks: null, wild: null, joined });
       Object.assign(p, { name, facts, sign, mark, harm, spares, fix, joined: Math.min(p.joined, joined), friend: group.friends.get(from) ?? null });
       if (!w.w) p.walks = null; else (p.walks ??= createStroller()).hear(w.w, ago, now);
+      const told = w.r ? takeWild(w.r) : null; if (told) p.wild = { told, ago, at: now, from: { x: w.f[1], y: w.f[2], z: w.f[3] } };
       if (!w.g) return;
       // Whose word holds? The keeper's; that of one who took over later; and of two that began at once, the one who was there first.
       const was = people.get(keeper);
@@ -110,15 +120,15 @@ export function createCrew(line: Line, o: {
     for (const p of [...people.values()].sort((a, b) => before(a, b) ? -1 : 1)) if (!(p.id in seats)) { const free = [0, 1, 2, 3].find((n) => !Object.values(seats).includes(n)); if (free !== undefined) { seats[p.id] = free; changed = true; } }
     if (changed || Object.keys(shared.seats).length !== Object.keys(seats).length) shared = { ...shared, seats };
   }
-  return {
-    get me() { return self.id; }, get keeper() { return keeper; }, get shared() { return shared; }, people, numbers: group.numbers, time, get strange() { return group.strange; },
+  const crew: Crew = {
+    raids: null, get me() { return self.id; }, get keeper() { return keeper; }, get shared() { return shared; }, people, numbers: group.numbers, time, get strange() { return group.strange; },
     set(facts) { self.facts = facts; }, sign(which, at) { self.sign = [self.sign[0] + 1, which]; self.mark = at ? [Math.round(at.x), Math.round(at.y), Math.round(at.z)] : null; }, call(name) { self.name = name; }, fixed(place) { self.fix = [self.fix[0] + 1, place]; },
     change(fn) { if (!known || keeper !== self.id) return false; shared = fn(shared, time(last), [...people.values()].filter((p) => p.seat >= 0 || p.me).sort((a, b) => a.seat - b.seat).map((p) => p.id)); return true; },
     step(now) {
       if (!self.id && line.me) { self.id = line.me; people.set(self.id, self); }
       // Put away for a while: whoever has taken over meanwhile is heard first.
       if (now - last > PATIENCE) { listens = now + LISTENS; if (keeper === self.id) keeper = ""; }
-      last = now;
+      shown = last; last = now;
       if (self.id) {
         for (const [id, p] of people) if (!p.me) { p.friend = group.friends.get(id) ?? null; if (!p.friend) people.delete(id); }
         const holds = people.get(keeper);
@@ -136,4 +146,5 @@ export function createCrew(line: Line, o: {
     },
     close() { group.close(); people.clear(); },
   };
+  return crew;
 }
