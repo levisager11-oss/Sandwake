@@ -56,6 +56,6 @@ export const PILLION: PillionPlan = {
     s.cell = cells.horn; bar(s, [-0.46, 1.36, 0.262], [0.46, 1.36, 0.262], 0.15, 0.03, [0, 0.17, 1]);
     s.cell = cells.canvas; pad(s, [0, 1.3, 0.255], 0.6, 0.24, -0.03, Math.PI / 2 - 0.17, 0, 4, 4);
     s.bone = SEAT_PAN;
-    for (const x of [-0.24, 0.26]) { s.cell = cells.leather; band(s, [[x, 1.05, 0.24], [x, 1.18, 0.33], [x, 1.165, 0.68], [x, 1.0, 0.74]], 0.055, 0.012); buckle(s, cells, [x, 1.182, 0.52], [0, 0, 1], [0, 1, 0], 0.06); }
+    for (const x of [-0.24, 0.26]) { s.cell = cells.leather; band(s, [[x, 1.05, 0.24], [x, 1.165, 0.33], [x, 1.15, 0.69], [x, 1.0, 0.75]], 0.055, 0.012, [0, 0.5, -1]); buckle(s, cells, [x, 1.163, 0.52], [0, 0, 1], [0, 1, 0], 0.06); }
   },
 };

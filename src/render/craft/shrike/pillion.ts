@@ -1,10 +1,10 @@
 // The Shrike's second seat is a gunner's: a pan of pressed steel as on a plough, worn bright by use, with a thin pad of leather,
 // and a steel band for the small of the back. There never was a gun.
 import type { Cells } from "../cells";
-import { frame, pitch, place } from "../frame";
+import { aim, frame, place } from "../frame";
 import { SEAT_LEG, SEAT_PAN, SEAT_REST, SEAT_STEP } from "../joints";
 import { bar } from "../parts";
-import { band, buckle, pad, tube, type PillionPlan } from "../pillion";
+import { band, buckle, foot, pad, tube, type PillionPlan } from "../pillion";
 import type { Solid } from "../solid";
 import { section } from "./hull";
 
@@ -26,8 +26,12 @@ export const PILLION: PillionPlan = {
   legs: [A, B], lie: 1.15, tip: 0.24, rest: { at: [0.7, 0.57], lie: 1.45 }, step: STEP,
 
   build(s: Solid, cells: Cells): void {
-    s.cell = cells.steel;
-    [A, B].forEach(({ foot, head }, i) => { s.bone = SEAT_LEG + i; for (const w of [1, -1]) bar(s, [w * (i ? 0.1 : 0.16), foot[0] - 0.03, foot[1]], [w * (i ? 0.075 : 0.12), head[0], head[1]], 0.036, 0.012, [0, 0, 1]); bar(s, [0.15, foot[0] + 0.03, foot[1]], [-0.15, foot[0] + 0.03, foot[1]], 0.016); });
+    [A, B].forEach(({ foot: f, head }, i) => {
+      s.bone = SEAT_LEG + i; s.cell = cells.steel;
+      for (const w of [1, -1]) bar(s, [w * (i ? 0.11 : 0.165), f[0] - 0.03, f[1]], [w * (i ? 0.08 : 0.125), head[0], head[1]], 0.042, 0.014, [0, 0, 1]);
+      const x = i ? 0.1 : 0.153; tube(s, [[x, f[0] + 0.05, f[1]], [-x, f[0] + 0.05, f[1]]], 0.009, 0, 6);
+      for (const w of [1, -1]) foot(s, cells, w * (i ? 0.11 : 0.165), f[0] - 0.02, f[1], 0.036);
+    });
     s.bone = SEAT_PAN;
     dish(s, 20, 5, false); dish(s, 20, 5, true);
     for (const w of [1, -1]) {
@@ -40,10 +44,12 @@ export const PILLION: PillionPlan = {
     s.bone = SEAT_REST;
     s.cell = cells.steel;
     for (const w of [1, -1]) bar(s, [w * 0.09, 0.69, 0.57], [w * 0.09, 0.96, 0.515], 0.034, 0.012, [0, 0, 1]);
-    // The band bends round the back.
-    const round = (y: number): [number, number, number][] => [-0.2, -0.12, 0, 0.12, 0.2].map((x) => [x, y, 0.515 + 1.6 * x * x]);
-    band(s, round(0.965), 0.1, 0.01, [0, 0, 1]);
-    s.cell = cells.leather; pad(s, [0, 0.965, 0.525], 0.26, 0.1, 0.035, Math.PI / 2 - 0.2, 0, 8, 6);
+    // The band bends round the back, its edges rolled; leather is riveted into it.
+    const round = (y: number, z: number, wide = 0.21): [number, number, number][] => [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1].map((x) => [x * wide, y, z + 1.7 * (x * wide) ** 2]);
+    band(s, round(0.965, 0.51), 0.13, 0.012, [0, 0, -1], 0.03);
+    for (const y of [0.9, 1.03]) tube(s, round(y, 0.51), 0.0095, 0.03, 6);
+    s.cell = cells.leather; for (const y of [0.94, 0.985]) band(s, round(y, 0.524, 0.17), 0.05, 0.016, [0, 0, -1], 0.03);
+    s.cell = cells.bronze; for (const x of [-0.185, 0.185]) for (const y of [0.935, 0.995]) { aim(g, x, y, 0.5, x, y, 0.6, 0, 1, 0); s.place(g).turned([{ x: 0.06, r: 0.009 }, { x: 0.082, r: 0.009 }, { x: 0.087, r: 0.005 }], 6); }
     s.bone = SEAT_STEP;
     s.cell = cells.steel;
     for (const w of [1, -1]) bar(s, [w * 0.08, 0.665, 0.92], [w * 0.12, 0.3, 1.42], 0.034, 0.013, [1, 0, 0]);
@@ -72,12 +78,12 @@ export const PILLION: PillionPlan = {
     for (const w of [1, -1]) bar(s, [w * 0.235, 0.765, 0.75], [w * 0.235, 0.765, 0.9], 0.026);
     s.bone = SEAT_REST;
     for (const w of [1, -1]) bar(s, [w * 0.09, 0.69, 0.57], [w * 0.09, 0.96, 0.515], 0.034, 0.012, [0, 0, 1]);
-    band(s, [[-0.2, 0.965, 0.579], [0, 0.965, 0.515], [0.2, 0.965, 0.579]], 0.1, 0.012, [0, 0, 1]);
+    band(s, [[-0.21, 0.965, 0.585], [0, 0.965, 0.5], [0.21, 0.965, 0.585]], 0.13, 0.012, [0, 0, -1], 0.2);
     s.bone = SEAT_STEP;
     for (const w of [1, -1]) bar(s, [w * 0.08, 0.665, 0.92], [w * 0.12, 0.3, 1.42], 0.034, 0.013, [1, 0, 0]);
     bar(s, [0.23, 0.3, 1.42], [-0.23, 0.3, 1.42], 0.026);
     s.bone = SEAT_PAN; s.cell = cells.leather;
-    band(s, [[0.25, 0.6, 0.78], [0.2, 0.79, 0.78], [-0.2, 0.79, 0.78], [-0.25, 0.6, 0.78]], 0.045, 0.01, [0, 1, 0.01]);
+    band(s, [[0.27, 0.58, 0.78], [0.225, 0.785, 0.78], [-0.225, 0.785, 0.78], [-0.27, 0.58, 0.78]], 0.045, 0.01, [1, 0.3, 0]);
     buckle(s, cells, [0.08, 0.8, 0.78], [1, 0, 0], [0, 1, 0], 0.05);
   },
 };
