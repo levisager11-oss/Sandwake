@@ -1065,6 +1065,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       // (On foot near the haven one is shown the way up to it.)
       const up = mode === "together" && afoot ? company.ladder(afoot.walker) : null, mark = up ? { ...up, name: C.toLadder } : run.free ? chosen : null;
       goal.set((mark ?? run.goal).x - stage.origin.x, mark ? mark.y + (up ? 5 : 14) : run.goal.top + 14, (mark ?? run.goal).z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse);
+      root.classList.toggle("finds", !!up);
       const front = goal.z < 0;
       goal.applyMatrix4(stage.camera.projectionMatrix);
       legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
