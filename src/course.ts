@@ -119,6 +119,8 @@ export interface Course {
   resume(): void;
   /** One's aircraft is lost, but the leg goes on: on foot, or on a friend's second seat. What was on board is gone. */
   stay(): void;
+  /** Somebody sits on one's second seat: it flies as with heavy cargo. */
+  carry(on: boolean): void;
   /** In the haven, though not by a landing of one's own. */
   arrive(): void;
 }
@@ -161,7 +163,7 @@ export function createCourse(o: {
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
   let wounds = newWounds(1), spares = 1, moor: Moor | null = null;
   let raid: Raid | null = null, shaken = 0; // and how many of those shaken off have been noted
-  let given = false, brings = 0, own = 0, noted = false, bereft = false; // flying in a group: what the load of this leg has brought, havens one has landed at oneself, whether this one is among them, and whether one's aircraft lies out there
+  let given = false, brings = 0, own = 0, noted = false, bereft = false, carries = false; // flying in a group: what the load of this leg has brought, havens one has landed at oneself, whether this one is among them, and whether one's aircraft lies out there
 
   /** The goal in sight while it still suits, or another one. */
   function keep(f: Flight, wide: number): Rock | null {
@@ -294,6 +296,7 @@ export function createCourse(o: {
     },
     stand(at, caught, sheltered, dt) {
       const f = o.flight();
+      if (bereft) run.hull = 1; // (nothing can happen to a wreck any more)
       const deep = standStep(run, f, at, WAITS, dt);
       if (moor && run.calm <= 0) {
         gnaw(run, f, moorStep(moor, deep, f.t, luck(), dt));
@@ -378,7 +381,7 @@ export function createCourse(o: {
     join(leg, anew0) {
       const f = o.flight(), a = Math.atan2(leg.to.x - f.x, -(leg.to.z - f.z)), old = run.goal;
       if (anew0) { o.onJourney?.(); journey = newJourney(leg.seed); wounds = newWounds(leg.seed + 1); spares = 1; own = 0; luck = Math.random; total = 0; }
-      daily = null; roams = false; given = begun = true; brings = 0; noted = bereft = false;
+      daily = null; roams = false; given = begun = true; brings = 0; noted = bereft = carries = false;
       journey.legs = leg.n - 1; journey.at = leg.from; left = leg.from;
       way = wayTo(leg.to, f.x, f.z, o.craft().takes); if (leg.n === 1) way = withLetters(way, o.craft().takes);
       journey.cargo = way.cargo; f.spec = fitted(o.craft(), journey); spares = Math.max(1, spares);
@@ -393,6 +396,11 @@ export function createCourse(o: {
       if (!given || run.end !== "landed") return;
       // (What the landing was worth is counted when it is the last one.)
       run.score.points -= run.soft + run.early; run.soft = run.early = run.touch = 0; run.end = null; run.leaves = true; moor = null;
+    },
+    carry(on) {
+      if (on === carries || !given) return;
+      carries = on; const f = o.flight(), s = f.spec = fitted(o.craft(), journey);
+      if (on) { s.power *= 0.92; s.stall *= 1.05; s.dragLift *= 1.1; }
     },
     stay() { if (!given) return; run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = null; journey.crates.length = 0; spares = 0; },
     arrive() { if (!given || !way) return; journey.at = way.to; journey.hull = 1; journey.cargo = null; bereft = false; run.soft = run.early = 0; run.end = "landed"; moor = null; spares = Math.max(1, spares); },

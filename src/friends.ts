@@ -3,6 +3,7 @@ import type { Scene, WebGLRenderer } from "three";
 import type { Pose } from "./core/types";
 import { newPose, poseWings } from "./flight/wings";
 import { put } from "./formation";
+import type { Flying } from "./crowd";
 import type { Friend } from "./net/friend";
 import { bringCraft, type Coming, type Craft as Model } from "./render/craft";
 
@@ -10,13 +11,15 @@ interface One { what: string; body: Model | null; coming: Coming | null; pose: P
 export interface Friends {
   /** A picture. `all`: everybody who flies with one. */
   show(all: Iterable<readonly [string, Friend]>, origin: { x: number; z: number }, dt: number): void;
+  /** Whose aircraft are in this picture. */
+  readonly flying: ReadonlyMap<string, Flying>;
   /** How many can be seen, and how many are still being built. */
   readonly many: number; readonly awaited: number;
   setLevel(level: number): void;
 }
 
 export function createFriends(scene: Scene, renderer: WebGLRenderer, level: number): Friends {
-  const here = new Map<string, One>();
+  const here = new Map<string, One>(), flying = new Map<string, Flying>();
   let many = 0;
   const letGo = (who: string): void => { const o = here.get(who); if (!o) return; o.coming?.cancel(); if (o.body) { scene.remove(o.body.group); o.body.dispose(); } here.delete(who); };
   const busy = (): boolean => { for (const o of here.values()) if (o.coming) return true; return false; };
@@ -33,10 +36,10 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
     });
   }
   return {
-    get many() { return many; }, get awaited() { let n = 0; for (const o of here.values()) if (!o.body) n++; return n; },
+    flying, get many() { return many; }, get awaited() { let n = 0; for (const o of here.values()) if (!o.body) n++; return n; },
     setLevel(l) { level = l; for (const { body } of here.values()) body?.setLevel(l); },
     show(all, origin, dt) {
-      const now = new Set<string>(); many = 0;
+      const now = new Set<string>(); many = 0; flying.clear();
       for (const [who, f] of all) {
         if (!f.there) continue;
         now.add(who);
@@ -46,7 +49,7 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
         if (!o.body) continue;
         o.body.group.visible = true; many++;
         if (dt > 0) poseWings(f.f, f.hands, o.pose, dt);
-        put(o.body as never, f.f, o.pose, origin, dt);
+        put(o.body as never, f.f, o.pose, origin, dt); o.body.group.updateMatrixWorld(); flying.set(who, { body: o.body, f: f.f });
       }
       for (const who of [...here.keys()]) if (!now.has(who)) letGo(who);
     },
