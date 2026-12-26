@@ -7,10 +7,10 @@
   "controls_de": "Handy: Der linke Daumen lenkt; rechter Daumen: halten schlägt, runterziehen faltet und stürzt, loslassen gleitet. Maus: bewegen lenkt, links halten schlägt, rechts faltet. Tastatur: Pfeiltasten oder WASD, Leertaste schlägt, Umschalt faltet, V wechselt die Sicht, E steigt aus und packt an. Gamepads gehen auch.",
   "category": "adventure",
   "engine": "Three.js",
-  "version": "1.1.1",
-  "update_title": "Safe landings on the high plains",
+  "version": "1.1.2",
+  "update_title": "Runs on Windows again",
   "notes": [
-    "Fixed: on the high plains of the canyon and on top of the coast's cliffs one could crash out of nowhere, or be thrown far aside, when flying very low or landing in the open"
+    "Fixed: since 1.1 the game did not start in browsers on Windows and said that they could not draw it"
   ],
   "score_order": "high",
   "score_format": "points",
