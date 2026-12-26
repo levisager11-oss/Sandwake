@@ -127,8 +127,8 @@ export function go(g: Gait, w: Going, v: Pose, b: Bones, ground: Ground, dt: num
     let x = (ax - w.x) * cy + (az - w.z) * sy, z = -(ax - w.x) * sy + (az - w.z) * cy, y = ay - w.y, turn = near(yaw - g.yaw);
     if (slide > 0.01) {
       // Sliding: one leg stretched out ahead, the other one bent under it, both heels in the sand.
-      const ahead = k ? 0.40 : -0.06, r = 0.15 * sgn, fx = w.x + (goA * sy) * ahead + cy * r, fz = w.z - (goA * cy) * ahead + sy * r, h = ground(fx, fz) - w.y;
-      x = mix(x, r, slide); z = mix(z, -ahead + 0.02, slide); y = mix(y, clamp(h, -0.6, 0.4) + ANKLE + 0.02 * noise(g.t * 9, k * 3, 595), slide); up = mix(up, k ? 0.05 : -0.35, slide) + g.rise * 0.5 * slide; bend = mix(bend, k ? 0 : 0.2, slide);
+      const ahead = k ? 0.25 : -0.20, r = 0.15 * sgn, fx = w.x + (goA * sy) * ahead + cy * r, fz = w.z - (goA * cy) * ahead + sy * r, h = ground(fx, fz) - w.y;
+      x = mix(x, r, slide); z = mix(z, -ahead + 0.02, slide); y = mix(y, clamp(h, -0.6, 0.4) + ANKLE + 0.02 * noise(g.t * 9, k * 3, 595), slide); up = mix(up, k ? 0.10 : -0.25, slide) + g.rise * 0.5 * slide; bend = mix(bend, k ? 0 : 0.2, slide);
     }
     v[o] = x; v[o + 1] = y; v[o + 2] = z; v[o + FOOT_TURN] = turn; v[o + FOOT_TURN + 1] = up; v[o + FOOT_TURN + 2] = 0; v[o + TOE] = bend;
     const out = turn * 0.7 + 0.10 * sgn * (1 - going); v[o + KNEE_POINTS] = Math.sin(out); v[o + KNEE_POINTS + 1] = 0.12; v[o + KNEE_POINTS + 2] = -Math.cos(out);

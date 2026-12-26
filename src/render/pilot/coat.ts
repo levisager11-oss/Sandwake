@@ -99,7 +99,7 @@ function laySleeves(cut: Cut): void {
 }
 
 /** Folds of the skirts: none under the belt but its pleats, deep and slow ones at the hem. */
-const sway = (u: number, v: number, side: number): number => v * 0.021 * noise(u * 1.25 + side * 9, v * 0.35, 541) + (1 - v) ** 2 * 0.009 * noise(u * 3.6 + side * 5, v * 1.4, 542) + 0.004 * noise(u * 2.2, v * 3.4 + side, 543);
+const sway = (u: number, v: number, side: number): number => v ** 0.8 * 0.034 * noise(u * 0.85 + side * 9, v * 0.30, 541) + (1 - v) ** 2 * 0.009 * noise(u * 3.6 + side * 5, v * 1.4, 542) + 0.004 * noise(u * 2.2, v * 3.4 + side, 543);
 function laySkirts(cut: Cut): void {
   const cols = COLS - 1, rows = ROWS - 1;
   const cloth = (u: number, v: number, side: number, off: number, p: Point): void => {
@@ -129,7 +129,7 @@ function laySkirts(cut: Cut): void {
 export function layBelt(cut: Cut): void {
   cut.net([[24, 3], [10, 1]], LEATHER, (u, v, p) => {
     const a = u * TAU, k = cut.form ? 1 : Math.round(v * 3), y = cut.form ? mix(1.05, 1.098, v) : [1.05, 1.052, 1.096, 1.098][k], tip = 0.006 * Math.sin(a * 2 + 1);
-    onTrunk(1.075, a, k === 0 || k === 3 ? 0.002 : 0.0085, p); p.y = y + tip; hang(p); p.u = a * 0.155; p.v = y; p.wear = k === 1 || k === 2 ? 0.55 : 0; p.shade = 0.95; p.dust = 0.12;
+    onTrunk(1.075, a, cut.form ? 0.017 : k === 0 || k === 3 ? 0.002 : 0.0085, p); p.y = y + tip; hang(p); p.u = a * 0.155; p.v = y; p.wear = k === 1 || k === 2 ? 0.55 : 0; p.shade = 0.95; p.dust = 0.12;
   }, { closed: true, flip: true, steps: true });
   // Its end hangs down beside the buckle.
   cut.net([[2, 5]], LEATHER, (u, v, p) => { onTrunk(1.075, -0.42 - 0.5 * v ** 1.4 * 0.3, 0.013 + 0.012 * v, p); const c = (u - 0.5) * 0.038 * (v > 0.95 ? 0.4 : 1); p.x += c * 0.85; p.y = 1.075 - 0.13 * v + c * 0.35 - 0.02 * (1 - v); p.z -= 0.004 * Math.abs(c) * 20; p.a = PELVIS; p.u = v * 0.15; p.v = 0.4 + c; p.wear = u === 0.5 ? 0.1 : 0.9; }, { flip: true, steps: true });

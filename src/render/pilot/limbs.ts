@@ -19,7 +19,7 @@ export function layHands(cut: Cut): void {
     // The hand itself: flat, broadest at the knuckles.
     const mitten = cut.form > 0;
     cut.net([[8, 4], [5, 3], [3, 2]], GLOVE, (u, v, p) => {
-      const a = u * TAU, far = mitten ? 0.165 : PALM + 0.012, s = v * far, t = s / PALM, w = mitten ? 0.040 * Math.sqrt(1 - ease(0.6, 1.02, v) * 0.95) : mix(0.031, 0.044, ease(0, 0.6, t)) * (v === 1 ? 0.88 : 1), h = mitten ? 0.020 * Math.sqrt(1 - ease(0.7, 1.02, v) * 0.95) : mix(0.026, 0.0165, ease(0, 0.95, t)) * (v === 1 ? 0.6 : 1);
+      const a = u * TAU, far = mitten ? 0.165 : PALM + 0.012, s = cut.form > 1 ? mix(-0.12, far, v) : v * far, t = s / PALM, w = mitten ? 0.040 * Math.sqrt(1 - ease(0.6, 1.02, v) * 0.95) : mix(0.031, 0.044, ease(0, 0.6, t)) * (v === 1 ? 0.88 : 1), h = mitten ? 0.020 * Math.sqrt(1 - ease(0.7, 1.02, v) * 0.95) : mix(0.026, 0.0165, ease(0, 0.95, t)) * (v === 1 ? 0.6 : 1);
       onArm(WRIST + s, Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.8 * w, Math.sin(a) * h + 0.002 * bell((t - 0.5) / 0.5), p);
       p.a = HAND; p.b = FINGERS; p.w = ease(PALM - 0.012, PALM + 0.02, s); p.u = Math.cos(a) * 0.05; p.v = s; p.shade = 0.95; p.wear = 0.45 * bell((t - 0.98) / 0.12) * Math.max(0, -Math.sin(a)); p.dust = 0.15;
     }, { closed: true, flip: true });
@@ -51,9 +51,10 @@ export function layLegs(cut: Cut): void {
   const X = 0.094;
   cut.both((side) => {
     cut.net([[9, 6], [6, 3], [3, 2]], WOOL, (u, v, p) => {
-      const a = u * TAU, y = mix(0.955, 0.465, v), [r0, back] = table(BREECH, y, out2), fold = 0.007 * noise(a * 1.2 + side * 3, y * 26, 581) * (0.4 + bell((y - 0.55) / 0.12)), r = r0 + fold;
+      const a = u * TAU, y = mix(0.955, cut.form > 1 ? 0.06 : 0.465, v), [r0, back] = table(BREECH, y, out2), fold = 0.007 * noise(a * 1.2 + side * 3, y * 26, 581) * (0.4 + bell((y - 0.55) / 0.12)), r = r0 + fold;
       p.x = X - 0.002 + Math.sin(a) * r * 1.02; p.y = y; p.z = back - Math.cos(a) * r;
       if (y > 0.80) { p.a = THIGH; p.b = HIP; p.w = ease(0.84, 0.97, y); } else if (y > 0.507) { p.a = THIGH; p.b = KNEE; p.w = ease(0.62, 0.50, y); } else { p.a = KNEE; p.b = SHIN; p.w = ease(0.52, 0.42, y); }
+      // (From very far off it is one piece down to the boot.)
       p.u = a * 0.085; p.v = y; p.shade = clamp(0.88 + 13 * fold, 0.4, 1) * mix(1, 0.55, ease(0.6, 0.9, y)); p.dust = 0.25 + 0.3 * ease(0.65, 0.48, y); p.wear = 0.4 * bell((y - 0.51) / 0.06) * Math.max(0, Math.cos(a));
     }, { closed: true });
     cut.net([[10, 5], [6, 2]], WRAP, (u, v, p) => {

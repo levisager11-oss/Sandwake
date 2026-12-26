@@ -2,7 +2,7 @@
 //   hour, quality     as in foot.ts        x, z   where they stand
 //   (nothing else)    one of them walks round; keys: 1 to 8 what it does, W to walk, Shift to run, the mouse (held down) goes round it
 //   bench             draws nothing by itself: `shot({ ... })` from outside takes one picture after the other (see Shot)
-import { AdditiveBlending, CircleGeometry, GLSL3, Mesh, ShaderMaterial, Vector4 } from "three";
+import { AdditiveBlending, CircleGeometry, GLSL3, Mesh, ShaderMaterial, Vector3, Vector4 } from "three";
 import { bringCraft, createCraft, type Craft } from "../src/render/craft";
 import type { Deed, Pilots, PilotPose, Shown } from "../src/render/pilot";
 import { PLACE_GLSL } from "../src/render/scatter/lit.glsl";
@@ -44,6 +44,8 @@ interface Somebody {
   legs?: Partial<Legs>; s?: number; wind?: number; blows?: number;
   /** What it did before, for so many seconds. */
   before?: Deed; since?: number; at?: [number, number, number];
+  /** It climbs into the Heron: the seat is there. */
+  climbs?: boolean;
 }
 interface Shot {
   x?: number; z?: number; hour?: number; who: Somebody[]; w?: number; h?: number;
@@ -51,7 +53,11 @@ interface Shot {
   az?: number; far?: number; up?: number; look?: number; fov?: number; side?: number;
   /** A Heron beside them: metres to the right and ahead. */
   heron?: [number, number, number]; settle?: number; t?: number; fps?: number;
+  /** Which form to look at, whatever the distance (0 to 2). */
+  form?: number;
 }
+/** The middle of the seat, for want of a second one: where the Heron's pilot sits. */
+function seatOf(h: Craft): { x: number; y: number; z: number } { const v = new Vector3(0, 0.02 - 0.12, -1.45); h.hitch(0, new Vector3()); (h.group.children[0] as Mesh).localToWorld(v); return { x: v.x + stage.origin.x, y: v.y, z: v.z + stage.origin.z }; }
 let heron: Craft | null = null, hour = NaN, lastX = NaN, lastZ = NaN;
 async function shot(s: Shot): Promise<string> {
   const x = s.x ?? num("x", 304), z = s.z ?? num("z", 188), W = s.w ?? 640, H = s.h ?? 360, dt = 1 / (s.fps ?? 60), cam = stage.camera;
@@ -62,10 +68,10 @@ async function shot(s: Shot): Promise<string> {
     if (p.legs) { const probe = newWalker(w.x, w.z, w.yaw, world); for (let i = 0; i < (p.s ?? 3) / dt; i++) walk(probe, { x: 0, y: 0, run: false, turn: 0, tilt: 0, ...p.legs }, world, [], dt); w.x -= probe.x - w.x; w.z -= probe.z - w.z; w.y = height(w.x, w.z); }
     return { p, w };
   });
-  let t = s.t ?? 40;
+  let t = s.t ?? 40; pilots.only = s.form ?? null;
   const place = (n: number): (Shown | null)[] => people.map(({ p, w }) => {
     const blows = (p.blows ?? Math.atan2(WIND.x, -WIND.z) / DEG) * DEG, wind = { x: Math.sin(blows) * (p.wind ?? 4), z: -Math.cos(blows) * (p.wind ?? 4) }, deed = p.before && n * dt > (p.since ?? 0) ? p.before : p.deed ?? "none";
-    const at = p.at ? { x: w.x + Math.cos(w.yaw) * p.at[0] + Math.sin(w.yaw) * p.at[1], y: w.y + p.at[2], z: w.z + Math.sin(w.yaw) * p.at[0] - Math.cos(w.yaw) * p.at[1] } : undefined;
+    const at = p.climbs && heron ? seatOf(heron) : p.at ? { x: w.x + Math.cos(w.yaw) * p.at[0] + Math.sin(w.yaw) * p.at[1], y: w.y + p.at[2], z: w.z + Math.sin(w.yaw) * p.at[0] - Math.cos(w.yaw) * p.at[1] } : undefined;
     const pose: PilotPose = { x: w.x, y: w.y + (p.up ?? 0), z: w.z, yaw: w.yaw, pitch: w.pitch, pace: w.pace, gait: w.gait, slide: w.slide, breath: w.breath, wind, deed, done: p.done ?? 0, at, seat: p.seat, faces: p.faces === undefined ? undefined : p.faces * DEG };
     return { pose, colour: p.colour ?? COLOURS[2], flare: p.flare };
   });
@@ -74,12 +80,12 @@ async function shot(s: Shot): Promise<string> {
     cam.position.set(cx - stage.origin.x, height(cx, cz) + (s.up ?? 1.6), cz - stage.origin.z); cam.up.set(0, 1, 0); cam.lookAt(x + Math.cos(a) * -(s.side ?? 0) - stage.origin.x, height(x, z) + (s.look ?? 0.95), z + Math.sin(a) * -(s.side ?? 0) - stage.origin.z); cam.updateMatrixWorld();
   };
   if (s.heron) {
-    if (!heron) { await bringCraft("heron", stage.renderer).ready; heron = createCraft("heron", { level: 2 }); }
+    if (!heron) { await bringCraft("heron", stage.renderer).ready; heron = createCraft("heron", { level: 2 }); heron.vacant(true); }
     const [r, a, y] = s.heron, hx = x + r, hz = z - a; stage.scene.add(heron.group); stage.caster = heron.group;
     const { newPose, poseWings } = await import("../src/flight/wings"), { createFlight } = await import("../src/flight/flight"), { SPECS } = await import("../src/flight/spec");
-    const f = createFlight(SPECS.heron, { x: hx, z: hz, y: height(hx, hz) + 1.5, heading: y * DEG, speed: 0 }), p = newPose(); Object.assign(f, { onSand: true, rest: 9, above: 1.4, speed: 0 });
+    const f = createFlight(SPECS.heron, { x: hx, z: hz, y: height(hx, hz) + 1.5, heading: y * DEG, speed: 0 }), p = newPose(); Object.assign(f, { onSand: true, rest: 9, above: 0, speed: 0 });
     heron.group.rotation.set(0, -y * DEG, 0, "YXZ"); heron.group.position.set(hx - stage.origin.x, height(hx, hz) + SPECS.heron.stand, hz - stage.origin.z);
-    for (let i = 0; i < 200; i++) { f.t += 1 / 60; poseWings(f, { x: 0, y: 0, beat: 0, fold: 0 }, p, 1 / 60); p.stand = p.legs = 1; heron.update(p, 0, i / 60, 1 / 60); }
+    heron.underfoot((a, b) => height(a + stage.origin.x, b + stage.origin.z)); for (let i = 0; i < 300; i++) { f.t += 1 / 60; poseWings(f, { x: 0, y: 0, beat: 0, fold: 0 }, p, 1 / 60); if (i > 150) heron.update(p, 0, i / 60, 1 / 60); }
   } else if (heron) { stage.scene.remove(heron.group); stage.caster = null; }
   look();
   const jump = !(Math.abs(stage.time - hour) < 0.01), moved = !(Math.hypot(x - lastX, z - lastZ) < 40); hour = stage.time; lastX = x; lastZ = z;

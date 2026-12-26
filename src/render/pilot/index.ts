@@ -47,6 +47,8 @@ export interface Pilots {
   readonly group: Object3D;
   /** Every picture: all there are, each always at the same place in the list. `ground`: height of the sand or the floor. */
   show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number): void;
+  /** For looking at one of the three forms from any distance (0 near, 1 plain, 2 a speck). */
+  only: number | null;
   /** Where the head of its flare is, in the world. */
   flareOf(n: number, out: { x: number; y: number; z: number }): void;
   /** Where its eyes are, in the world. */
@@ -161,7 +163,7 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
     for (;;) { const s = paint.next(); if (s.done) { sheet.value = s.value; break; } await rest(); }
   }
   const model: Pilots = {
-    ready: build(), group, numbers,
+    ready: build(), group, numbers, only: null,
     show(list, origin, light, camera, ground, t, dt) {
       if (!meshes.length || !sheet.value) return;
       const began = performance.now(), counts = [0, 0, 0, 0], e = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements[5] / 1.66, flat = 1 - light.dir.y * light.dir.y;
@@ -178,7 +180,7 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
         const ahead = -(dx * e[8] + dy * e[9] + dz * e[10]), aside = Math.abs(dx * e[0] + dy * e[1] + dz * e[2]), room = camera.aspect / camera.projectionMatrix.elements[5];
         if (ahead < -2.5 || aside > Math.max(0, ahead) * room + 3.2 + (light.dir.y < 0.4 ? 9 : 3) || far > GONE) continue;
         // (The change waits for a clear step either way.)
-        o.form = far > SPECK * (o.form === 2 ? 0.94 : 1.06) ? 2 : far > PLAIN * (o.form >= 1 ? 0.94 : 1.06) ? 1 : 0;
+        o.form = far > SPECK * (o.form === 2 ? 0.94 : 1.06) ? 2 : far > PLAIN * (o.form >= 1 ? 0.94 : 1.06) ? 1 : 0; o.form = model.only ?? o.form;
         rows[o.form].setX(counts[o.form]++, n); if (far < SPECK * 1.5) rows[3].setX(counts[3]++, n);
       }
       told.needsUpdate = true; numbers.calls = 0;

@@ -56,7 +56,7 @@ void main() {
     // Its shade on the sand: a cloth laid from the feet away from the light (aOn: across, and along).
     vec2 away = -normalize(uLamp.xz + 1e-5); float high = 2.3 * length(uLamp.xz) / max(uLamp.y, 0.05), far = min(high, 11.0) + 0.7, t = aOn.y * aOn.y * 0.6 + aOn.y * 0.4;
     vec2 q = here.xz + third.xy + away * (t * (far + 0.9) - 0.9) + vec2(-away.y, away.x) * aOn.x * (0.95 + 0.25 * t);
-    float s = sandAt(q); p = vec3(q.x, abs(s - here.y) > 0.9 ? here.y : s, q.y);
+    float s = sandAt(q); p = vec3(q.x, over > 0.6 ? here.y : s, q.y);
     vAt = p - here.xyz; vPos = p; vNormal = vec3(0.0, 1.0, 0.0); vLook = vec4(1.0, 0.0, t, far);
     gl_Position = uLamp.y < 0.01 && vLit.z <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(p);
     return;

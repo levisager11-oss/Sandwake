@@ -52,7 +52,7 @@ const sat = (high: number): Key => {
   };
 };
 
-const keys: Pose[] = Array.from({ length: 7 }, () => new Float64Array(NUMBERS)), times = new Float64Array(7), spare = new Float64Array(NUMBERS);
+const keys: Pose[] = Array.from({ length: 10 }, () => new Float64Array(NUMBERS)), times = new Float64Array(10), spare = new Float64Array(NUMBERS);
 /** From attitude to attitude without a stop: `n` of them, at their times. */
 function through(n: number, t: number, o: Pose): void {
   let i = 0; while (i < n - 2 && t > times[i + 1]) i++;
@@ -122,18 +122,26 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     return;
   }
   if (deed === "board") {
-    // Hands on the rim, one foot on the step, up, one leg over and then the other, and down onto the seat.
-    const sx = w.given ? w.x : 0, sy = w.given ? w.y : 1.22, sz = w.given ? w.z : -0.62, rim = sy + 0.30, zr = sz + 0.29, step = sy * 0.40, d = clamp(done, 0, 1);
-    keys[0].set(v);
-    const key = (i: number, at: number, k: Key): void => { put(keys[i], k); times[i] = at; };
-    const hold = (x: number, y: number, z: number, side: 1 | -1): Arm => [x, y + 0.045, z, side, -0.1, 0.7, 0.95, 0.75, 0.62, 0.05];
-    key(1, 0.17, { hips: [0, 0.93, -0.06], turn: [0, -0.10, 0], breast: [0, -0.16, 0], face: [0, -0.05, 0], arms: [hold(0.19 + sx, rim, zr + 0.05, 1), hold(-0.19 + sx, rim, zr + 0.05, -1)], legs: [[0.115, ANKLE, 0.0, 0.2, 0, 0, 0.1, 0.1, -1, 0], [-0.11 + sx, step + ANKLE, zr + 0.13, -0.1, 0, 0, -0.3, 0.3, -1, 0]] });
-    key(2, 0.37, { hips: [sx, step + 0.83, zr + 0.17], turn: [0, -0.45, 0], breast: [0, -0.62, 0.04], face: [0, -0.35, 0], arms: [hold(0.20 + sx, rim, zr + 0.02, 1), hold(-0.20 + sx, rim, zr + 0.02, -1)], legs: [[0.17 + sx, step + 0.36, zr + 0.34, 0.2, -0.75, 0, 0.5, 0.2, -1, 0.2], [-0.10 + sx, step + ANKLE, zr + 0.13, -0.1, -0.1, 0, -0.2, 0.2, -1, 0]] });
-    key(3, 0.57, { hips: [sx - 0.05, rim + 0.13, zr + 0.06], turn: [0.10, -0.40, -0.14], breast: [0.06, -0.62, -0.10], face: [0, -0.45, 0], arms: [hold(0.24 + sx, rim, zr - 0.06, 1), hold(-0.24 + sx, rim, zr - 0.02, -1)], legs: [[0.27 + sx, rim + 0.10, zr - 0.20, 0.5, 0.05, 0, 0.9, 0.6, -0.8, 0], [-0.10 + sx, step + ANKLE + 0.05, zr + 0.13, -0.1, -0.45, 0, -0.2, 0.2, -1, 0.3]] });
+    // Hands on the rim, one foot on the step, up, one leg over and then the other, and down onto the seat. If that is high up, there is
+    // more than one step, hand over hand. (All it needs to know is where the seat is: the rim is a forearm higher and nearer.)
+    const sx = w.given ? w.x : 0, sy = w.given ? w.y : 1.22, sz = w.given ? w.z : -0.62, rim = sy + 0.30, zr = sz + 0.29, last = Math.max(0.05, rim - 1.03), rungs = clamp(Math.round(last / 0.47), 1, 5), each = last / rungs, wall = zr + 0.13;
+    const hold = (x: number, y: number, z: number, side: 1 | -1): Arm => [x, Math.min(y, rim) + 0.045, z, side, -0.1, 0.7, 0.95, 0.75, 0.62, 0.05];
+    let n = 0; const key = (after: number, k: Key): void => { put(keys[n], k); times[n] = times[n - 1] + after; n++; };
+    keys[0].set(v); times[0] = 0; n = 1;
+    for (let i = 1; i < rungs; i++) {
+      // The left foot takes the odd steps, the right one the even ones; the other hand goes up with it.
+      const odd = i % 2 === 1, up = i * each + ANKLE, low = Math.max(0, i - 1) * each + ANKLE, hips = (i - 1) * each + 0.93, reach = hips + 0.78, near_ = i > 1 ? wall + 0.20 : -0.06;
+      const free: Arm = [odd ? -0.12 + sx : 0.12 + sx, up, wall, odd ? -0.12 : 0.12, 0, 0, odd ? -0.35 : 0.35, 0.35, -1, 0], stands: Arm = [odd ? 0.12 + (i > 1 ? sx : 0) : -0.12 + sx, low, i > 1 ? wall : 0, odd ? 0.15 : -0.15, i > 1 ? -0.1 : 0, 0, odd ? 0.15 : -0.15, 0.2, -1, 0];
+      key(0.17, { hips: [i > 1 ? sx + (odd ? 0.03 : -0.03) : 0, hips, near_], turn: [0, -0.12, odd ? 0.05 : -0.05], breast: [0, -0.10, odd ? -0.05 : 0.05], face: [0, 0.32, 0], arms: [hold(0.20 + sx, reach + (odd ? 0.22 : 0), wall - 0.02, 1), hold(-0.20 + sx, reach + (odd ? 0 : 0.22), wall - 0.02, -1)], legs: odd ? [stands, free] : [free, stands] });
+    }
+    const high = last - each, from = rungs > 1;
+    key(0.17, { hips: [from ? sx : 0, high + 0.93, from ? wall + 0.19 : -0.06], turn: [0, -0.10, 0], breast: [0, -0.16, 0], face: [0, -0.05, 0], arms: [hold(0.19 + sx, rim, zr + 0.05, 1), hold(-0.19 + sx, rim, zr + 0.05, -1)], legs: [[0.115 + (from ? sx : 0), high + ANKLE, from ? wall : 0, 0.2, 0, 0, 0.1, 0.1, -1, 0], [-0.11 + sx, last + ANKLE, wall, -0.1, 0, 0, -0.3, 0.3, -1, 0]] });
+    key(0.20, { hips: [sx, last + 0.83, zr + 0.17], turn: [0, -0.45, 0], breast: [0, -0.62, 0.04], face: [0, -0.35, 0], arms: [hold(0.20 + sx, rim, zr + 0.02, 1), hold(-0.20 + sx, rim, zr + 0.02, -1)], legs: [[0.17 + sx, last + 0.36, zr + 0.34, 0.2, -0.75, 0, 0.5, 0.2, -1, 0.2], [-0.10 + sx, last + ANKLE, wall, -0.1, -0.1, 0, -0.2, 0.2, -1, 0]] });
+    key(0.20, { hips: [sx - 0.05, rim + 0.13, zr + 0.06], turn: [0.10, -0.40, -0.14], breast: [0.06, -0.62, -0.10], face: [0, -0.45, 0], arms: [hold(0.24 + sx, rim, zr - 0.06, 1), hold(-0.24 + sx, rim, zr - 0.02, -1)], legs: [[0.27 + sx, rim + 0.10, zr - 0.20, 0.5, 0.05, 0, 0.9, 0.6, -0.8, 0], [-0.10 + sx, last + ANKLE + 0.05, wall, -0.1, -0.45, 0, -0.2, 0.2, -1, 0.3]] });
     // (From here on it turns the way the seat looks.)
     const turn = near(w.faces), half = turn * 0.45, c = Math.cos(half), s = Math.sin(half), about = (x: number, z: number): [number, number] => [sx + x * c - z * s, sz + x * s + z * c], foot = about(0.13, -0.22), other = about(-0.24, -0.16);
-    key(4, 0.79, { hips: [sx, sy + 0.40, sz + 0.03], turn: [half, -0.20, 0.08], breast: [half, -0.42, 0.05], face: [half, -0.40, 0], arms: [hold(0.27 + sx, rim, zr - 0.10, 1), hold(-0.27 + sx, rim, zr - 0.10, -1)], legs: [[foot[0], sy - w.seat + ANKLE, foot[1], half + 0.1, 0, 0, Math.sin(half) + 0.1, 0.3, -Math.cos(half), 0], [other[0], rim + 0.08, other[1] + 0.12, half - 0.3, -0.15, 0, Math.sin(half) - 0.5, 0.7, -Math.cos(half), 0]] });
-    put(spare, sat(w.seat)); shift(spare, turn, sx, sy, sz); keys[5].set(spare); times[0] = 0; times[5] = 1;
-    through(6, d, v);
+    key(0.22, { hips: [sx, sy + 0.40, sz + 0.03], turn: [half, -0.20, 0.08], breast: [half, -0.42, 0.05], face: [half, -0.40, 0], arms: [hold(0.27 + sx, rim, zr - 0.10, 1), hold(-0.27 + sx, rim, zr - 0.10, -1)], legs: [[foot[0], sy - w.seat + ANKLE, foot[1], half + 0.1, 0, 0, Math.sin(half) + 0.1, 0.3, -Math.cos(half), 0], [other[0], rim + 0.08, other[1] + 0.12, half - 0.3, -0.15, 0, Math.sin(half) - 0.5, 0.7, -Math.cos(half), 0]] });
+    put(spare, sat(w.seat)); shift(spare, turn, sx, sy, sz); keys[n].set(spare); times[n] = times[n - 1] + 0.21; n++;
+    through(n, clamp(done, 0, 1) * times[n - 1], v);
   }
 }
