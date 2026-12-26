@@ -256,7 +256,7 @@ export function createCompany(o: {
     get free() { const { leg } = crew?.shared ?? {}; return !!convoy?.on && !!leg && crew!.time(performance.now()) >= leg.began; },
     get hour() { return crew ? hourOf(crew.time(performance.now())) : 0; },
     async open(wanted) {
-      it.close(); const mine = ++opening; code = wanted ?? o.code(); note = C.joining; o.dress();
+      it.close(); const mine = ++opening; code = wanted || code || o.code(); note = C.joining; o.dress();
       const got = await o.line(code), line = typeof got === "string" ? null : got; if (mine !== opening) { line?.close(); return; }
       note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
       if (line) {

@@ -12,7 +12,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
 export function createMeeting(title: HTMLElement): Meeting {
   const box = el("div", "meet"), head = el("p", "", C.code), code = el("b", "code"), copy = el("button", "copy"), form = el("form", ""), field = el("input", ""), join = el("button", "tag", C.join), who = el("p", "folk"), note = el("p", "note");
   copy.innerHTML = `<svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-9 -3V-10H4M-5 -6H9V10H-5Z"/></svg><span></span>`; copy.setAttribute("aria-label", C.copy); const said = copy.querySelector("span")!;
-  box.hidden = true; copy.type = "button"; join.type = "submit"; field.maxLength = 8; field.placeholder = C.theirs; field.autocapitalize = "characters"; field.autocomplete = "off"; field.spellcheck = false; field.setAttribute("aria-label", C.theirs);
+  box.hidden = true; copy.type = "button"; join.type = "submit"; field.maxLength = 8; field.placeholder = C.short; field.autocapitalize = "characters"; field.autocomplete = "off"; field.spellcheck = false; field.setAttribute("aria-label", C.theirs);
   form.append(field, join); box.append(head, code, copy, form, who, note); title.append(box);
   // (A tap in here is no tap on the title, and typing does not fly.)
   for (const what of ["click", "pointerdown", "pointerup", "touchstart", "touchend", "keydown", "keyup"] as const) box.addEventListener(what, (e) => e.stopPropagation());
