@@ -1,7 +1,7 @@
 // What people have in their hands, laid as it lies in the right one: the tube of the grip runs through the fist, its thumb end is up (see `grip` in limbs.ts).
-import { bell, ease, mix } from "../../pilot/form";
+import { bell, mix } from "../../pilot/form";
 import { noise } from "../../../world/noise";
-import { LAP, TOOL } from "./form";
+import { SKIRT, SKIRT_COLS, SKIRT_ROWS, TOOL } from "./form";
 import { CLAY, IRON, OVER, SASH, THIN, UNDER, WOOD, WOOL, type Table } from "./sew";
 import { TAU } from "./robes";
 
@@ -29,12 +29,11 @@ export function poker(t: Table): void {
 export function needle(t: Table): void {
   turned(t, IRON, SASH, [[0.052, 0.0003], [0.044, 0.0014], [-0.028, 0.0018], [-0.034, 0.0003]], 5, 4, 1);
 }
-/** The cloth that is mended: it lies over the knees, one corner is drawn up to the hands. Laid on the joint of the hips, where they are when somebody sits (limbs.ts puts it there). */
+/** The cloth that is mended: laid over the knees, on top of the robe and with it (so on a seat it hangs from the knees, on the floor it spreads); in the middle it is drawn up to the hands. */
 export function mending(t: Table): void {
-  t.net([[16, 13], [7, 6]], WOOL, UNDER, (u, v, p) => {
-    const x = (u - 0.5) * 0.86, s = v * 0.92, knee = bell((Math.abs(x) - 0.15) / 0.17), up = 0.085 * bell((s - 0.13) / 0.20) * bell(x / 0.17), over = Math.max(0, s - 0.44), aside = Math.max(0, Math.abs(x) - 0.27);
-    p.x = x * (1 - 0.18 * ease(0.2, 0.43, Math.abs(x))); p.y = 0.030 + 0.040 * knee + up - 0.9 * over - 1.3 * aside * ease(0, 0.12, aside) - 0.045 * bell(x / 0.12) * ease(0.1, 0.4, s) + 0.012 * noise(x * 11, s * 9, 671); p.z = -0.02 - Math.min(s, 0.44) - 0.10 * over ** 1.4 - 0.05 * ease(0, 0.1, over); p.a = LAP;
-    p.u = x; p.v = s; p.fu = u * 0.9; p.fv = v * 0.9; p.deep = 0.022; p.edge = Math.min(Math.min(u, 1 - u) * 0.86, Math.min(v, 1 - v) * 0.92); p.shade = 1 - 0.3 * bell(x / 0.1) * ease(0.1, 0.4, s);
-  }, { folds: "cloak", flip: false });
+  t.net([[18, 12], [7, 6]], WOOL, UNDER, (u, v, p) => {
+    const c = u * 2 - 1, s = mix(1.25, 4.9, v) + 0.12 * Math.sin(u * 9) - 0.25 * Math.abs(c) ** 3, up = bell((s - 2.0) / 1.0) * bell(c / 0.42), rim = Math.max(Math.abs(c), Math.abs(v * 2 - 1)) > 0.995; p.a = SKIRT; p.x = c * 2.75 + 0.2; if (p.x < 0) p.x += SKIRT_COLS; p.y = s;
+    p.z = rim ? 0.010 : 0.020 + 0.055 * up + 0.010 * noise(u * 5, v * 6, 671); p.u = c * 0.42; p.v = v * 0.62; p.fu = (c * 2.75 + 0.2) / SKIRT_COLS; p.fv = s / (SKIRT_ROWS - 1); p.deep = 0.35 * 0.064; p.edge = Math.min(Math.min(u, 1 - u) * 0.84, Math.min(v, 1 - v) * 0.62); p.shade = rim ? 0.65 : 1; p.wear = rim ? 0.6 : 0.1;
+  }, { folds: "skirt" });
 }
 export { THIN, OVER };

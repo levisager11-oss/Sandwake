@@ -61,6 +61,16 @@ function legged(m: Float64Array, e: number, x: number, y: number, z: number, out
   const k = ease(0.60, 0.42, y); if (k < 1) { carried(m, (THIGH + e) * 12, x, y, z); out[0] = own[0]; out[1] = own[1]; out[2] = own[2]; } if (k <= 0) return;
   carried(m, (SHIN + e) * 12, x, y, z); if (k >= 1) { out[0] = own[0]; out[1] = own[1]; out[2] = own[2]; return; } out[0] += (own[0] - out[0]) * k; out[1] += (own[1] - out[1]) * k; out[2] += (own[2] - out[2]) * k;
 }
+/** Where both legs are at the height of each row of the skirt (across, back, how thick), for whoever stands or walks: cloth goes round the two of them as round one thing, and none of it slips in between. */
+const legsAt = new Float64Array(SR * 6), ways = new Float64Array(SC * 2);
+for (let c = 0; c < SC; c++) { ways[c * 2] = Math.sin(c / SC * 2 * Math.PI); ways[c * 2 + 1] = -Math.cos(c / SC * 2 * Math.PI); }
+function legs(b: Bones, w: Stand, s: Swing): void {
+  const { spots } = b;
+  for (let r = 1; r < SR; r++) { const y = WAIST - r * s.drop - (WAIST - 1.0) * (1 - spots[1] / 0.96); for (let e = 0; e < 2; e++) {
+    const h = (THIGH + e * EACH) * 3, n = (SHIN + e * EACH) * 3, f = (FOOT + e * EACH) * 3, up = y > spots[n + 1], a = up ? h : n, d = up ? n : f, t = Math.min(1, Math.max(0, (spots[a + 1] - y) / Math.max(0.02, spots[a + 1] - spots[d + 1]))), x = spots[a] + (spots[d] - spots[a]) * t, z = spots[a + 2] + (spots[d + 2] - spots[a + 2]) * t, o = (r * 2 + e) * 3;
+    legsAt[o] = w.x + w.cos * x - w.sin * z; legsAt[o + 1] = w.z + w.sin * x + w.cos * z; legsAt[o + 2] = up ? mix(0.128, 0.110, t) : mix(0.110, 0.092, t);
+  } }
+}
 const right = new Float64Array(3), left = new Float64Array(3);
 /** How firmly each row of the skirt goes with a raised leg. */
 const LIES = [0, 34, 30, 24, 15, 7, 2.5] as const;
@@ -73,7 +83,7 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, plain: boolean):
   limb(4, b, w, THIGH, THIGH + EACH, 0.134, 0.134); limb(5, b, w, PELVIS, CHEST, 0.172, 0.182); limb(6, b, w, CHEST, NECK, 0.186, 0.120); limb(11, b, w, NECK, HEAD, 0.110, 0.105);
   const steps = plain || dt < 0.021 ? 1 : 2, hh = h / steps, ratio = fresh ? 0 : hh / s.last; s.last = hh || s.last;
   // How far each thigh is raised: a skirt goes along with those that are.
-  const lapR = ease(0.90, 0.35, m[THIGH * 12 + 4]), lapL = ease(0.90, 0.35, m[(THIGH + EACH) * 12 + 4]), lies = ease(0.5, 0.1, m[4]);
+  legs(b, w, s); const lapR = ease(0.90, 0.35, m[THIGH * 12 + 4]), lapL = ease(0.90, 0.35, m[(THIGH + EACH) * 12 + 4]), lies = ease(0.5, 0.1, m[4]);
   for (let n = 0; n < steps; n++) {
     const air = 0.004 * noise(s.t * 0.7, of.end * 9, 661), keep = Math.exp(-4.2 * hh) * (n ? 1 : ratio), g = -9.8 * hh * hh;
     for (let c = 0; c < SC; c++) {
@@ -95,7 +105,14 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, plain: boolean):
     }
     for (let pass = plain ? 1 : 0; pass < 2; pass++) {
       for (let c = 0; c < SC; c++) { const o = c * SR, q = (c + 1) % SC * SR; for (let r = 1; r < SR; r++) tie(at, o + r, q + r, s.wide[r]); }
-      for (let c = 0; c < SC; c++) for (let r = 1; r < SR; r++) { const k = (c * SR + r) * 3; hold(at, k, k - 3, s.drop); push(at, k, 0, 5); rest(at, k, w); }
+      for (let c = 0; c < SC; c++) {
+        const wr = ease(-0.42, 0.42, ways[c * 2]), lap = lapR * wr + lapL * (1 - wr), upright = (1 - lap) * (1 - lies), dx = C * ways[c * 2] - S * ways[c * 2 + 1], dz = S * ways[c * 2] + C * ways[c * 2 + 1];
+        for (let r = 1; r < SR; r++) {
+          const k = (c * SR + r) * 3; hold(at, k, k - 3, s.drop);
+          if (upright > 0) { const o = r * 6, p = at[k] * dx + at[k + 2] * dz, need = Math.max(legsAt[o] * dx + legsAt[o + 1] * dz + legsAt[o + 2], legsAt[o + 3] * dx + legsAt[o + 4] * dz + legsAt[o + 5]) - p; if (need > 0) { at[k] += dx * need * upright; at[k + 2] += dz * need * upright; } }
+          if (upright < 0.98) push(at, k, 0, 5); rest(at, k, w);
+        }
+      }
     }
     if (of.cloak) {
       for (let c = 0; c < CC; c++) for (let r = 0; r < CR; r++) {

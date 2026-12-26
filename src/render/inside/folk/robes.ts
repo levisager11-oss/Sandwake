@@ -62,9 +62,9 @@ export function skirt(t: Table): void {
 
 /** How thick a sleeve is so far from the shoulder: ahead and behind, and to the sides. */
 const SLEEVES = {
-  bell: { to: 0.505, of: [[-0.085, 0.040, 0.040], [-0.045, 0.064, 0.058], [0.0, 0.084, 0.072], [0.08, 0.094, 0.077], [0.18, 0.092, 0.072], [0.28, 0.098, 0.070], [0.36, 0.114, 0.068], [0.44, 0.136, 0.064], [0.52, 0.152, 0.060]] },
-  plain: { to: 0.500, of: [[-0.085, 0.040, 0.040], [-0.045, 0.062, 0.058], [0.0, 0.080, 0.071], [0.08, 0.086, 0.074], [0.18, 0.080, 0.068], [0.28, 0.080, 0.066], [0.38, 0.074, 0.060], [0.46, 0.070, 0.054], [0.52, 0.068, 0.052]] },
-  rolled: { to: 0.330, of: [[-0.085, 0.040, 0.040], [-0.045, 0.062, 0.058], [0.0, 0.080, 0.071], [0.08, 0.088, 0.075], [0.16, 0.087, 0.075], [0.23, 0.086, 0.076], [0.28, 0.076, 0.070], [0.305, 0.066, 0.063], [0.34, 0.058, 0.055]] },
+  bell: { to: 0.505, of: [[-0.085, 0.040, 0.040], [-0.045, 0.060, 0.050], [0.0, 0.080, 0.058], [0.08, 0.094, 0.071], [0.18, 0.092, 0.072], [0.28, 0.098, 0.070], [0.36, 0.114, 0.068], [0.44, 0.136, 0.064], [0.52, 0.152, 0.060]] },
+  plain: { to: 0.500, of: [[-0.085, 0.040, 0.040], [-0.045, 0.060, 0.050], [0.0, 0.078, 0.058], [0.08, 0.086, 0.069], [0.18, 0.082, 0.070], [0.28, 0.083, 0.070], [0.38, 0.080, 0.067], [0.46, 0.074, 0.060], [0.52, 0.070, 0.056]] },
+  rolled: { to: 0.330, of: [[-0.085, 0.040, 0.040], [-0.045, 0.060, 0.050], [0.0, 0.078, 0.058], [0.08, 0.088, 0.070], [0.16, 0.087, 0.075], [0.23, 0.086, 0.076], [0.28, 0.076, 0.070], [0.305, 0.066, 0.063], [0.34, 0.058, 0.055]] },
 } as const;
 export type Sleeve = keyof typeof SLEEVES;
 /** From here on a wide sleeve hangs from the forearm (m from the shoulder), so far down at its beginning, and so much farther with every metre. */
@@ -74,11 +74,11 @@ export function sleeves(t: Table, kind: Sleeve, dye = ROBE): void {
   t.both((side) => t.net([[14, 12], [7, 5]], WOOL, dye, (u, v, p) => {
     const fine = t.form === 0, w = fine ? Math.min(1, v * 12 / 11) : v, in_ = fine && v === 1, s = mix(-0.085, to, w ** 1.1) - (in_ ? 0.014 : 0), a = u * TAU, ahead = Math.cos(a), over = Math.sin(a); table(of, s, thick);
     // It comes out of the trunk level, and bends down round the shoulder.
-    const lie = mix(PI / 2, OUT, ease(-0.055, 0.045, s)), sx = Math.sin(lie), cx = Math.cos(lie), k = in_ ? 0.94 : 1, ra = thick[0] * k, ro = thick[1] * k, x = s < 0 ? s * 0.97 : ALONG[0] * s, y = (s < 0 ? s * -0.10 : ALONG[1] * s) - 0.008 * ease(0.06, -0.02, s);
+    const lie = mix(PI / 2, OUT, ease(-0.055, 0.045, s)), sx = Math.sin(lie), cx = Math.cos(lie), k = in_ ? 0.94 : 1, ra = thick[0] * k, ro = thick[1] * k, x = s < 0 ? s * 0.97 : ALONG[0] * s, y = (s < 0 ? s * -0.10 : ALONG[1] * s) - 0.012 * ease(0.09, -0.02, s);
     p.x = SHOULDERS[0] + x + cx * over * ro; p.y = SHOULDERS[1] + y + sx * over * ro; p.z = SHOULDERS[2] - ahead * ra;
     if (s < -0.02) { p.a = COLLAR; p.b = SHOULDER; p.w = ease(-0.07, 0.02, s); } else if (s < 0.10) { p.a = SHOULDER; p.b = UPPER; p.w = ease(-0.02, 0.08, s); } else if (s < ARM) { p.a = UPPER; p.b = ELBOW; p.w = ease(ARM - 0.10, ARM + 0.02, s); }
     else { p.a = ELBOW; p.b = wide ? SLEEVE : FORE; p.w = ease(ARM - 0.02, ARM + 0.11, s); }
-    const deep = kind === "rolled" ? 0.022 : 0.024; p.u = a * (wide ? 0.11 : 0.08); p.v = s; p.fu = u; p.fv = clamp(s / 0.58, 0, 1); p.deep = in_ ? 0 : deep * mix(0.6, 1, ease(0.0, 0.2, s)) * (kind === "rolled" && s > 0.24 ? 0.5 : 1);
+    const deep = kind === "rolled" ? 0.022 : kind === "plain" ? mix(0.024, 0.013, ease(0.24, 0.38, s)) : 0.024; p.u = a * (wide ? 0.11 : 0.08); p.v = s; p.fu = u; p.fv = clamp(s / 0.58, 0, 1); p.deep = in_ ? 0 : deep * mix(0.6, 1, ease(0.0, 0.2, s)) * (kind === "rolled" && s > 0.24 ? 0.5 : 1);
     p.edge = in_ ? 0 : (to - s) * 0.95; p.shade = mix(0.35, 1, ease(-0.055, 0.0, s)) * (in_ ? 0.45 : 1); p.wear = 0.5 * bell((s - ARM) / 0.08) * Math.max(0, -ahead) + 0.4 * ease(to - 0.02, to, s); void side;
   }, { closed: true, folds: "sleeve" }));
   // Rolled up: a thick ring of cloth above the elbow's end.
@@ -89,7 +89,7 @@ export function sleeves(t: Table, kind: Sleeve, dye = ROBE): void {
 }
 /** A place on the right arm: `s` along it from the shoulder, `ahead` to the front (where the thumb is), `palm` towards the body. */
 export function onArm(s: number, ahead: number, palm: number, p: Point): void { const [dx, dy] = ALONG; p.x = SHOULDERS[0] + dx * s + dy * palm; p.y = SHOULDERS[1] + dy * s - dx * palm; p.z = SHOULDERS[2] - ahead; }
-const WRIST = ARM + FOREARM, BARE = [[0.24, 0.050], [0.30, 0.048], [0.36, 0.045], [0.44, 0.037], [0.50, 0.032], [0.545, 0.033]] as const;
+const WRIST = ARM + FOREARM, BARE = [[0.24, 0.047], [0.30, 0.046], [0.36, 0.043], [0.44, 0.036], [0.50, 0.031], [0.545, 0.033]] as const;
 /** Under the sleeve: a forearm wound with bands, or a tight sleeve of leather. */
 export function forearms(t: Table, stuff: number): void {
   t.both((side) => t.net([[9, 5], [5, 2]], stuff, UNDER, (u, v, p) => {
@@ -123,7 +123,7 @@ export function hands(t: Table, palm: number, fingers: number): void {
 
 /** Along the foot from the heel to the toes: half as wide, how high. */
 const LAST = [[-0.076, 0.012, 0.030], [-0.066, 0.027, 0.070], [-0.045, 0.034, 0.098], [-0.005, 0.0350, 0.104], [0.035, 0.0355, 0.097], [0.075, 0.0410, 0.076], [0.118, 0.0455, 0.058], [0.158, 0.0430, 0.049], [0.186, 0.0320, 0.043], [0.203, 0.014, 0.036]] as const, foot = [0, 0];
-const CALF = [[0.05, 0.043, 0.012], [0.12, 0.041, 0.012], [0.20, 0.046, 0.013], [0.27, 0.051, 0.015], [0.34, 0.057, 0.017], [0.41, 0.060, 0.013], [0.465, 0.058, 0.004], [0.53, 0.064, 0.000]] as const;
+const CALF = [[0.05, 0.043, 0.012], [0.12, 0.041, 0.012], [0.20, 0.046, 0.013], [0.27, 0.051, 0.015], [0.34, 0.056, 0.016], [0.41, 0.050, 0.010], [0.45, 0.040, 0.004]] as const;
 /** Soft shoes of leather with a thin sole, and calves wound with bands; or boots. */
 export function feet(t: Table, boots: boolean): void {
   const X = 0.094;
@@ -152,7 +152,7 @@ const inside = (s: number): number => 0.004 * ease(-0.02, 0.10, s) - 0.012 * eas
 export function sash(t: Table, wide: number): void {
   t.net([[26, 5], [10, 2]], THIN, SASH, (u, v, p) => {
     const a = u * TAU, q = v * 2 - 1, k = (v * 2.4 + 0.12 * Math.sin(a + 1)) % 1, y = 1.052 + 0.010 * Math.sin(a - 0.6) + 0.006 * Math.sin(2 * a) - q * wide; onRobe(clamp(y, 1.0, 1.10), a, 0.004 + 0.014 * (1 - q ** 6) + 0.006 * Math.sin(PI * k) + (Math.abs(q) > 0.99 ? -0.010 : 0), p); p.y = y;
-    p.a = PELVIS; p.b = BELLY; p.w = ease(1.0, 1.13, y); p.u = a * 0.18; p.v = q * wide; p.fu = u * 1.0; p.fv = 0.13 + v * wide * 2 / WOUND_OF[1]; p.deep = 0.010; p.shade = mix(0.55, 1, ease(0, 0.4, Math.sin(PI * k))) * mix(0.6, 1, 1 - q ** 8); p.edge = 0.2;
+    p.a = PELVIS; p.b = BELLY; p.w = ease(0.96, 1.11, y); p.u = a * 0.18; p.v = q * wide; p.fu = u * 1.0; p.fv = 0.13 + v * wide * 2 / WOUND_OF[1]; p.deep = 0.010; p.shade = mix(0.55, 1, ease(0, 0.4, Math.sin(PI * k))) * mix(0.6, 1, 1 - q ** 8); p.edge = 0.2;
   }, { closed: true, folds: "wound" });
 }
 /** Its knot at the left hip, and both ends. */
@@ -172,8 +172,8 @@ export function belt(t: Table): void {
 /** A cook's or a smith's apron: over the front of the skirt, held by the belt. */
 export function apron(t: Table, stuff: number): void {
   t.net([[8, 9], [3, 3]], stuff, stuff === LEATHER ? SASH : OVER, (u, v, p) => {
-    const c = u * 2 - 1, edge = Math.min(u, 1 - u) * 0.36, round_ = 0.14 * Math.abs(c) ** 5; p.a = SKIRT; p.x = c * mix(1.45, 2.0, v) + SKIRT_COLS; if (p.x >= SKIRT_COLS) p.x -= SKIRT_COLS; p.y = 0.08 + v * (4.25 - round_ * 4); p.z = 0.008 + 0.004 * (1 - Math.abs(c) ** 4);
-    p.u = c * 0.2; p.v = v * 0.65; p.fu = c * mix(1.45, 2.0, v) / SKIRT_COLS; p.fv = p.y / (SKIRT_ROWS - 1); p.deep = (stuff === LEATHER ? 0.30 : 0.62) * 0.064; p.edge = Math.min(edge, (1 - v) * 0.65); p.wear = 0.5 * bell((v - 0.45) / 0.4) * (1 - Math.abs(c)) + 0.5 * ease(0.03, 0, p.edge); p.shade = mix(0.6, 1, ease(0, 0.1, v));
+    const c = u * 2 - 1, edge = Math.min(u, 1 - u) * 0.36, round_ = 0.14 * Math.abs(c) ** 5; p.a = SKIRT; p.x = c * mix(1.45, 2.0, v) + SKIRT_COLS; if (p.x >= SKIRT_COLS) p.x -= SKIRT_COLS; p.y = 0.08 + v * (4.25 - round_ * 4); p.z = 0.012 + 0.004 * (1 - Math.abs(c) ** 4);
+    p.u = c * 0.2; p.v = v * 0.65; p.fu = c * mix(1.45, 2.0, v) / SKIRT_COLS; p.fv = p.y / (SKIRT_ROWS - 1); p.deep = (stuff === LEATHER ? 0.25 : 0.45) * 0.064; p.edge = Math.min(edge, (1 - v) * 0.65); p.wear = 0.5 * bell((v - 0.45) / 0.4) * (1 - Math.abs(c)) + 0.5 * ease(0.03, 0, p.edge); p.shade = mix(0.6, 1, ease(0, 0.1, v));
   }, { folds: "skirt" });
 }
 /** Two long panels, before and behind, with a hole for the head: over the shoulders they are skinned, below the sash they hang on the skirt. */
@@ -184,7 +184,7 @@ export function panels(t: Table): void {
       p.u = c * 0.2; p.v = -y; p.fu = back * 0.5 + c * 0.17; p.fv = (1.52 - y) / 0.5; p.deep = 0.017; p.edge = Math.min(u, 1 - u) * 0.40; p.shade = rim ? 0.65 : 1; p.wear = rim ? 0.6 : 0.15;
     }, { folds: "trunk", flip: true });
     t.net([[8, 9], [4, 3]], WOOL, OVER, (u, v, p) => {
-      const c = u * 2 - 1, rim = Math.abs(c) > 0.99; p.a = SKIRT; p.x = back * SKIRT_COLS / 2 + c * mix(1.75, 1.85, v); if (p.x < 0) p.x += SKIRT_COLS; p.y = v * 5.35; p.z = rim ? 0.002 : 0.010; p.u = c * 0.2; p.v = 0.1 + v * 0.8; p.fu = back / 2 + c * mix(1.75, 1.85, v) / SKIRT_COLS; p.fv = p.y / (SKIRT_ROWS - 1); p.deep = 0.72 * 0.064; p.edge = Math.min(Math.min(u, 1 - u) * 0.40, (1 - v) * 0.8); p.shade = (rim ? 0.65 : 1) * mix(0.6, 1, ease(0, 0.1, v));
+      const c = u * 2 - 1, rim = Math.abs(c) > 0.99; p.a = SKIRT; p.x = back * SKIRT_COLS / 2 + c * mix(1.75, 1.85, v); if (p.x < 0) p.x += SKIRT_COLS; p.y = v * 5.35; p.z = rim ? 0.004 : 0.015; p.u = c * 0.2; p.v = 0.1 + v * 0.8; p.fu = back / 2 + c * mix(1.75, 1.85, v) / SKIRT_COLS; p.fv = p.y / (SKIRT_ROWS - 1); p.deep = 0.45 * 0.064; p.edge = Math.min(Math.min(u, 1 - u) * 0.40, (1 - v) * 0.8); p.shade = (rim ? 0.65 : 1) * mix(0.6, 1, ease(0, 0.1, v));
     }, { folds: "skirt" });
   }
 }
@@ -224,7 +224,7 @@ export function pouches(t: Table): void {
 /** A gourd for water on a cord, and a bunch of keys. */
 export function gourd(t: Table): void {
   const S = [[0, 0.010], [0.020, 0.014], [0.045, 0.013], [0.060, 0.030], [0.095, 0.050], [0.135, 0.052], [0.165, 0.034], [0.176, 0]] as const; strap(t, 0.24, 0.0, 0.075, 0.012, CORD, UNDER, 0.045);
-  t.net([[9, 7], [6, 4]], CLAY, SASH, (u, v, p) => { const b = u * TAU, j = t.form ? [0, 2, 4, 5, 7][Math.round(v * 4)] : Math.round(v * 7), [y, r] = S[j]; p.a = SKIRT; p.x = 0.24 + Math.cos(b) * r; p.y = 0.05 + y; p.z = 0.052 + Math.sin(b) * r * 0.9; p.u = b * 0.05; p.v = y; p.shade = Math.sin(b) < -0.3 ? 0.5 : 1; p.wear = 0.4; }, { closed: true, flip: true, thing: true });
+  t.net([[9, 7], [6, 4]], CLAY, SASH, (u, v, p) => { const b = u * TAU, j = t.form ? [0, 2, 4, 5, 7][Math.round(v * 4)] : Math.round(v * 7), [y, r] = S[j]; p.a = SKIRT; p.x = 0.24 + Math.cos(b) * r; p.y = 0.05 + y; p.z = 0.036 + Math.sin(b) * r * 0.8; p.u = b * 0.05; p.v = y; p.shade = Math.sin(b) < -0.3 ? 0.5 : 1; p.wear = 0.4; }, { closed: true, flip: true, thing: true });
 }
 export function keys(t: Table): void {
   t.net([[8, 3]], BRASS, SASH, (u, v, p) => { const a = u * TAU, b = v * TAU, r = 0.024 + 0.0030 * Math.cos(b); p.a = SKIRT; p.x = 0.15 + Math.cos(a) * r; p.y = 0.075 + Math.sin(a) * r; p.z = 0.014 + 0.003 * Math.sin(b); p.wear = 0.8; p.u = u * 0.1; }, { closed: true, thing: true });

@@ -15,17 +15,17 @@ export const PIECES: Record<string, (t: Table) => void> = {
   gloves: (t) => R.hands(t, LEATHER, LEATHER), bound: (t) => R.hands(t, BANDAGE, THIN), shoes: (t) => R.feet(t, false), boots: (t) => R.feet(t, true), sash: (t) => R.sash(t, 0.052), broad: (t) => R.sash(t, 0.078), ends: R.ends, belt: R.belt,
   apron: (t) => R.apron(t, WOOL), hide: (t) => R.apron(t, LEATHER), panels: R.panels, shawl: (t) => R.shawl(t), cloak: R.cloak, tail: (t) => R.tail(t), pouches: R.pouches, gourd: R.gourd, keys: R.keys, knife: R.knife, satchel: R.satchel, beads: R.beads,
   under: H.under, high: (t) => H.wound(t, "high"), low: (t) => H.wound(t, "low"), slant: (t) => H.wound(t, "slant"), cowl: (t) => H.cowl(t, HEADCLOTH, 1.560), collar: (t) => H.cowl(t, HEADCLOTH, 1.625), veil: (t) => H.veil(t, HEADCLOTH, 1.350), short: (t) => H.veil(t, HEADCLOTH, 1.470, 1.644), gauze: H.gauze,
-  hood: (t) => H.hood(t, OVER, false), deep: (t) => H.hood(t, OVER, true), draped: H.draped, goggles: (t) => H.goggles(t, false, true), broadglass: (t) => H.goggles(t, true, true), snout: H.snout, plate: H.plate, visor: (t) => H.visor(t, false), green: (t) => H.visor(t, true),
+  hood: (t) => H.hood(t, OVER, false), deep: (t) => H.hood(t, OVER, true), draped: H.draped, goggles: (t) => H.goggles(t, false, true), broadglass: (t) => H.goggles(t, true, true), hoodglass: (t) => H.goggles(t, true, false, 0.74), snout: H.snout, plate: H.plate, visor: (t) => H.visor(t, false), green: (t) => H.visor(t, true),
   jar: T.jar, ladle: T.ladle, poker: T.poker, needle: T.needle, mending: T.mending,
 };
 /** What somebody has on: pieces, some of them in another dye than they were cut for. */
 export type Worn = readonly (readonly [string, number?])[];
 
-/** How somebody carries themselves: bent forward (radians), the length of their steps, how lively they are, whether the left hand is the clever one, and a number for everything small. */
-export interface Habit { stoop: number; stride: number; lively: number; dice: number; rests: number }
+/** How somebody carries themselves: bent forward (radians), the length of their steps, how lively they are, a number for everything small, and how they rest their hands. */
+export interface Habit { stoop: number; stride: number; lively: number; dice: number; rests: number; /** In a cloak: no hands behind the back. */ wide: boolean }
 export interface Look { worn: Worn; hanging: Hanging; tall: number; broad: number; belly: number; dyes: Float32Array; habit: Habit }
 
-const C = { bone: 0xd6cab2, sand: 0xc2a982, dune: 0xa98a62, straw: 0xcdb98f, indigo: 0x3c4a72, night: 0x30364e, washed: 0x61708f, madder: 0x84392b, brick: 0x9c5a43, ochre: 0xa9763a, soot: 0x4a423d, coal: 0x35313a, sage: 0x7a8468, olive: 0x5b5c44, umber: 0x6d5340, ash: 0x8d857a, rose: 0xb58a78 } as const;
+const C = { bone: 0xd6cab2, sand: 0xc2a982, dune: 0xa98a62, straw: 0xcdb98f, indigo: 0x414d6d, night: 0x343a4f, washed: 0x68758e, madder: 0x7f4538, brick: 0x99614c, ochre: 0xa37c4c, soot: 0x4a423d, coal: 0x35313a, sage: 0x7a8468, olive: 0x5b5c44, umber: 0x6d5340, ash: 0x8d857a, rose: 0xb58a78 } as const;
 type Dye = keyof typeof C;
 /** Robe, what is laid over it, head cloth, sash, what is under it. */
 const DRESSES: readonly (readonly [Dye, Dye, Dye, Dye, Dye])[] = [
@@ -41,10 +41,10 @@ export function lookOf(id: number, mask: Mask): Look {
   // The head, which goes with the mask.
   const top = green ? "deep" : mask === "leather" ? pick(["draped", "low", "slant", "draped"], r()) : mask === "brass" ? pick(["hood", "high", "slant", "hood"], r()) : mask === "glass" ? pick(["high", "hood", "low", "draped"], r()) : pick(["high", "slant", "low", "high"], r()), hooded = top === "hood" || top === "deep";
   const worn: [string, number?][] = [["robe"], ["skirt"], ["under"], [top]]; if (hooded) worn.push(["cowl", mask === "brass" ? HEADCLOTH : green ? HEADCLOTH : HEADCLOTH]);
-  if (green) worn.push(["green"]); else if (mask === "leather") worn.push(["snout"], ["goggles"]); else if (mask === "brass") worn.push(["plate"]); else if (mask === "glass") worn.push(r() < 0.55 ? ["visor"] : ["broadglass"], ["short"], ["collar"]); else worn.push(["gauze"], ["veil"]);
+  if (green) worn.push(["green"]); else if (mask === "leather") worn.push(["snout"], ["goggles"]); else if (mask === "brass") worn.push(["plate"]); else if (mask === "glass") worn.push([hooded || top === "draped" ? "hoodglass" : r() < 0.55 ? "visor" : "broadglass"], ["short"], ["collar"]); else worn.push(["gauze"], ["veil"]);
   if (!hooded && mask !== "glass") worn.push(["cowl"]);
   // Over the robe: a cloak, a cloth round the shoulders, two long panels, an apron, or nothing.
-  const cloak = green || r() < 0.34, over = green ? "cloak" : cloak ? "cloak" : top === "draped" ? pick(["panels", "none", "panels"], r()) : hooded ? pick(["panels", "none"], r()) : pick(["shawl", "panels", "shawl", "none"], r()); if (over !== "none") worn.push([over]);
+  const cloak = green || r() < 0.34, over = green ? "cloak" : cloak ? "cloak" : top === "draped" ? pick(["panels", "none", "panels"], r()) : hooded ? pick(["panels", "none"], r()) : pick(["shawl", "panels", "shawl", "none"], r()); if (over !== "none") worn.push([over]); if (over === "cloak" && !hooded && top !== "draped") worn.push(["shawl"]);
   if (over === "none" || over === "shawl" && r() < 0.5) worn.push(["lap"]);
   const works = !cloak && r() < 0.5, sleeve = cloak ? "plain" : works ? pick(["rolled", "plain", "rolled"], r()) : pick(["bell", "bell", "plain"], r()); worn.push([sleeve, over === "none" && r() < 0.3 ? UNDER : ROBE], [r() < 0.6 ? "bands" : "guards"], [r() < 0.5 ? "bound" : "gloves"], [green || r() < 0.35 ? "boots" : "shoes"]);
   const waist = green ? "belt" : pick(["sash", "broad", "belt", "sash"], r()); worn.push([waist]); if (waist !== "belt" && r() < 0.75 && over !== "panels") worn.push(["ends"]);
@@ -58,5 +58,5 @@ export function lookOf(id: number, mask: Mask): Look {
   for (let k = 0; k < 5; k++) {
     c.set(C[dress[k]]).getHSL(hsl); c.setHSL(hsl.h + 0.014 * (r() - 0.5), Math.min(1, hsl.s * (0.66 + 0.22 * r())), hsl.l * (0.92 + 0.15 * r())); const border = green || k === UNDER ? 0 : k === SASH ? (r() < 0.6 ? 5 : 0) : r() < 0.62 ? 1 + Math.floor(4 * r()) : 0, other = k === ROBE ? (r() < 0.5 ? SASH : OVER) : k === OVER ? (r() < 0.5 ? ROBE : SASH) : k === HEADCLOTH ? SASH : ROBE; dyes.set([c.r, c.g, c.b, border + 8 * other], k * 4);
   }
-  return { worn, hanging, tall, broad, belly, dyes, habit: { stoop: (old ? 0.09 : 0) + 0.035 * r(), stride: (old ? 0.80 : 0.93) + 0.12 * r(), lively: (old ? 0.7 : 0.9) + 0.35 * r(), dice: r(), rests: Math.floor(r() * 4) } };
+  return { worn, hanging, tall, broad, belly, dyes, habit: { stoop: (old ? 0.09 : 0) + 0.035 * r(), stride: (old ? 0.80 : 0.93) + 0.12 * r(), lively: (old ? 0.7 : 0.9) + 0.35 * r(), dice: r(), rests: Math.floor(r() * 4), wide: over === "cloak" } };
 }

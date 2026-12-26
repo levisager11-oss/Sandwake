@@ -2,7 +2,7 @@
 //   room=dunes        in the hall (else a floor and a wall)          id, mask, does   who it is and what they do
 //   (nothing else)    one walks round them with the mouse held down; keys: 1 to 9, 0 and further letters for what they do, N the next person, M the next mask, W to walk
 //   bench             draws nothing by itself: from outside `shot({ ... })` takes a picture, `film({ ... }, times)` several moments side by side, `sheet([...])` several pictures in one
-import { BufferAttribute, BufferGeometry, GLSL3, Mesh, NoToneMapping, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, Color } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, GLSL3, SphereGeometry, Mesh, NoToneMapping, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, Color } from "three";
 import type { Does, Folk, Mask, Somebody } from "../src/inside/folk";
 import { createFolk } from "../src/render/inside/folk";
 import { raiseInside, type Inside } from "../src/render/inside";
@@ -42,6 +42,16 @@ async function begin(): Promise<void> {
   scene.add(folk.group);
 }
 let built: unknown = null;
+/** What they sit on, and where their hands should be: a block, and a red dot. */
+const props: Mesh[] = [], block = new BoxGeometry(1, 1, 1), dot = new SphereGeometry(0.016, 8, 6);
+const plain = (c: string): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: "out vec3 vN; void main() { vN = mat3(modelMatrix) * normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: `in vec3 vN; out vec4 o; void main() { o = vec4(vec3(${c}) * (0.6 + 0.6 * normalize(vN).y), 1.0); }` }), stone = plain("0.045, 0.036, 0.026"), red = plain("0.6, 0.02, 0.01");
+let dots = true;
+function place(list: (Somebody | null)[]): void {
+  for (const m of props) scene.remove(m); props.length = 0; const add = (g: BufferGeometry, m: ShaderMaterial, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, yaw = 0): void => { const b = new Mesh(g, m); b.position.set(x, y, z); b.scale.set(sx, sy, sz); b.rotation.y = -yaw; scene.add(b); props.push(b); };
+  for (const s of list) { if (!s) continue; if (s.seat > 0 && !inside) add(block, stone, s.x, s.y - s.seat / 2, s.z, 0.62, s.seat, 0.44, s.yaw); if (s.at && dots) add(dot, red, s.at[0], s.at[1], s.at[2]);
+    // (A table to knead on, a pot to stir in, a board to play on, a wall to study.)
+    const f = Math.sin(s.yaw), g = -Math.cos(s.yaw); if (!s.at || !dots) continue; const [x, y, z] = s.at; if (s.does === "kneads") add(block, stone, x + f * 0.12, y - 0.06, z + g * 0.12, 1.1, 0.05, 0.6, s.yaw); if (s.does === "stirs") add(block, stone, x, y - 0.17, z, 0.34, 0.3, 0.34, s.yaw); if (s.does === "plays") add(block, stone, x, y - 0.05, z, 0.5, 0.05, 0.2, s.yaw); }
+}
 
 export interface Who extends Partial<Omit<Somebody, "yaw">> { /** Degrees. */ yaw?: number; /** What they did before, for so many seconds. */ before?: Partial<Somebody>; /** How long ago the change was (s). */ since?: number }
 interface Shot { who: Who[]; /** Seen from `far` metres, from the side `az` (degrees; 0: from where they look), from `up` metres, at `look` metres over the floor. */ az?: number; far?: number; up?: number; look?: number; fov?: number; at?: [number, number, number]; to?: [number, number, number]; w?: number; h?: number; hour?: number; eyes?: number; /** So long before the picture they do it already (s). */ s?: number; sun?: boolean; fresh?: boolean; form?: number }
@@ -59,16 +69,16 @@ let last = -1;
 function look(v: Shot): void { const a = (v.az ?? 20) * DEG, far = v.far ?? 3.2, y = v.look ?? 0.92; cam.aspect = (v.w ?? 480) / (v.h ?? 640); cam.fov = v.fov ?? 38; cam.updateProjectionMatrix(); if (v.at) cam.position.set(...v.at); else cam.position.set(Math.sin(a) * far, v.up ?? 1.5, Math.cos(a) * far); cam.lookAt(new Vector3(...(v.to ?? [0, y, 0]))); cam.updateMatrixWorld(); }
 const eyeOf = (v: Shot): [number, number, number] => { look(v); return v.form === 1 ? [0, 0, 40] : v.form === 0 ? [0, 1, 2] : [cam.position.x, cam.position.y, cam.position.z]; };
 function begins(v: Shot): (t: number) => (Somebody | null)[] { const now = v.who.map((p, n) => full(p, n)), was = v.who.map((p, n) => p.before ? { ...now[n], ...p.before } : null); if (v.fresh !== false) folk.update([], light, () => 0, [0, 0, 0], clock, 0); return (t) => now.map((s, n) => { const o = t < -(v.who[n].since ?? 0) && was[n] ? was[n]! : s; if (o.pace > 0.05 && v.who[n].x === undefined) return { ...o, x: Math.sin(o.yaw) * o.pace * t, z: -Math.cos(o.yaw) * o.pace * t }; return o; }); }
-function shot(v: Shot): string { const list = begins(v); live(list, -(v.s ?? 2.5), 0, eyeOf(v)); draw(v); return canvas.toDataURL("image/png"); }
+function shot(v: Shot): string { const list = begins(v); live(list, -(v.s ?? 2.5), 0, eyeOf(v)); place(list(0)); draw(v); return canvas.toDataURL("image/png"); }
 /** Several pictures in one, `cols` in a row. */
-function sheet(all: Shot[], cols = 4): string { return tile(all.map((v) => () => { const list = begins(v); live(list, -(v.s ?? 2.5), 0, eyeOf(v)); draw(v); }), all[0], cols); }
+function sheet(all: Shot[], cols = 4): string { return tile(all.map((v) => () => { const list = begins(v); live(list, -(v.s ?? 2.5), 0, eyeOf(v)); place(list(0)); draw(v); }), all[0], cols); }
 /** Several moments of the same (s after the beginning), side by side. */
-function film(v: Shot, times: number[], cols = 4): string { const list = begins(v); let t = -(v.s ?? 2.5); return tile(times.map((to) => () => { live(list, t, to, eyeOf(v)); t = to; draw(v); }), v, cols); }
+function film(v: Shot, times: number[], cols = 4): string { const list = begins(v); let t = -(v.s ?? 2.5); return tile(times.map((to) => () => { live(list, t, to, eyeOf(v)); t = to; place(list(to)); draw(v); }), v, cols); }
 function tile(all: (() => void)[], v: Shot, cols: number): string { const w = v.w ?? 480, h = v.h ?? 640, c = document.createElement("canvas"); c.width = w * Math.min(cols, all.length); c.height = h * Math.ceil(all.length / cols); const g = c.getContext("2d")!; all.forEach((f, k) => { f(); g.drawImage(canvas, k % cols * w, Math.floor(k / cols) * h); }); return c.toDataURL("image/png"); }
 /** Milliseconds for one picture with ten of them. */
 function measure(n = 1500): unknown { const does: Does[] = ["stands", "sits", "squats", "sleeps", "stirs", "kneads", "sews", "carries", "studies", "plays"], list = does.map((d, k) => full({ id: k + 3, does: d, x: k - 5, seat: d === "sits" ? 0.45 : 0, pace: k === 7 ? 1 : 0, at: d === "stirs" || d === "kneads" || d === "studies" || d === "plays" ? [k - 5, 0.9, 0.5] : null }, k)); let ms = 0; for (let i = 0; i < n * 2; i++) { const t = performance.now(); folk.update(list, light, () => 0, [0, 1.6, 4], i / 60, 1 / 60); if (i >= n) ms += performance.now() - t; } return { ms: ms / n, ...folk.numbers, built }; }
 
-await begin(); Object.assign(window, { shot, sheet, film, measure, probe, folk: () => folk, renderer, __ready: true, built: () => built });
+await begin(); Object.assign(window, { shot, sheet, film, measure, probe, folk: () => folk, dots(on: boolean): void { dots = on; }, renderer, __ready: true, built: () => built });
 if (!q.has("bench")) {
   const DOES: Does[] = ["stands", "sits", "squats", "sleeps", "stirs", "kneads", "sews", "tends", "carries", "studies", "beckons", "points", "plays", "turns"], MASKS: Mask[] = ["leather", "brass", "glass", "veil", "green"], KEYS = "1234567890qert"; let az = 0.4, up = 0.2, far = 3.2, does = (q.get("does") ?? "stands") as Does, id = Number(q.get("id") ?? 0), mask = (q.get("mask") ?? "veil") as Mask, walk = false, x = 0, z = 0, yaw = Math.PI, was = performance.now(), nod = 0;
   addEventListener("keydown", (e) => { const k = KEYS.indexOf(e.key); if (k >= 0) does = DOES[k]; else if (e.key === "n") id++; else if (e.key === "m") mask = MASKS[(MASKS.indexOf(mask) + 1) % 5]; else if (e.key === "w") walk = !walk; else if (e.key === " ") nod = 1; }); addEventListener("pointermove", (e) => { if (e.buttons) { az -= e.movementX * 0.006; up = Math.min(1.3, Math.max(-0.1, up + e.movementY * 0.004)); } }); addEventListener("wheel", (e) => { far = Math.min(30, Math.max(0.6, far * (1 + e.deltaY * 0.001))); });

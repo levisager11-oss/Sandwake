@@ -28,21 +28,25 @@ export function under(t: Table): void {
 /** One turn of the cloth round the head: how high its middle lies, so much higher in front and on the right, so broad and so thick, and so far out. */
 type Turn = readonly [number, number, number, number, number, number];
 const WINDS: Record<"high" | "low" | "slant", readonly Turn[]> = {
-  high: [[1.718, 0.008, 0.006, 0.072, 0.036, 0.008], [1.752, 0.026, -0.030, 0.072, 0.040, 0.014], [1.756, 0.006, 0.034, 0.070, 0.040, 0.020], [1.794, 0.016, -0.012, 0.066, 0.040, 0.018]],
-  low: [[1.714, 0.012, 0.012, 0.066, 0.030, 0.006], [1.742, 0.028, -0.024, 0.064, 0.034, 0.012], [1.770, 0.010, 0.018, 0.064, 0.034, 0.012]],
-  slant: [[1.716, 0.018, -0.016, 0.070, 0.032, 0.006], [1.748, 0.002, 0.040, 0.078, 0.042, 0.014], [1.784, 0.026, 0.014, 0.070, 0.038, 0.014]],
+  high: [[1.712, 0.004, 0.006, 0.070, 0.026, 0.006], [1.742, 0.026, -0.026, 0.074, 0.032, 0.010], [1.752, 0.004, 0.030, 0.074, 0.031, 0.016], [1.788, 0.018, -0.010, 0.070, 0.028, 0.012]],
+  low: [[1.708, 0.006, 0.010, 0.062, 0.022, 0.005], [1.732, 0.026, -0.022, 0.064, 0.026, 0.009], [1.758, 0.008, 0.016, 0.066, 0.025, 0.008]],
+  slant: [[1.711, 0.010, -0.014, 0.068, 0.024, 0.005], [1.742, 0.000, 0.036, 0.078, 0.034, 0.011], [1.774, 0.024, 0.008, 0.074, 0.030, 0.010]],
 };
+/** On the outside of what is wound: as broad as the head and a little broader, and nearly flat above. */
+function onTurban(y: number, a: number, off: number, p: { x: number; y: number; z: number }): void {
+  if (y < 1.70) { onHead(y, a, off, p); return; } const k = Math.min(0.985, (y - 1.70) / 0.150), q = (1 - k ** 3) ** 0.42, s = Math.sin(a), c = Math.cos(a), up = k ** 3 * 0.6; onHead(1.70, a, 0, p); p.x = p.x * q + s * off * (1 - up); p.z = Z + (p.z - Z) * q - c * off * (1 - up); p.y = y + off * up;
+}
 /** A long cloth wound round the head, each turn across the one before. */
 export function wound(t: Table, how: keyof typeof WINDS): void {
   WINDS[how].forEach(([y0, fore, right, broad, fat, off], k) => t.net([[22, 4], [9, 2]], THIN, HEADCLOTH, (u, v, p) => {
     const a = u * TAU, q = (v * 2 - 1) * 1.55, c = Math.cos(a), s = Math.sin(a), wave = 0.0045 * noise(a * 0.9 + k * 7, 2.5, 651), b = broad * (1 + 0.16 * noise(a * 0.7 + k * 5, 8.5, 652)), y = y0 + fore * c + right * s + wave + Math.sin(-q) * b / 2;
-    onHead(Math.min(y, MID + HIGH * 0.93), a, off + fat * Math.max(0, Math.cos(q)) ** 0.75 - 0.004, p); p.y = Math.max(p.y, y); p.a = HEAD;
+    onTurban(y, a, off + fat * Math.max(0, Math.cos(q)) ** 0.75 - 0.004, p); p.a = HEAD;
     p.u = a * 0.13; p.v = v * broad * 1.3; p.fu = u * 0.8 + k * 0.31; p.fv = (0.1 + k * 0.23 + v * broad * 1.25 / WOUND_OF[1]) % 1 + 0.001; if (v > 0) p.fv = 0.1 + k * 0.23 + v * broad * 1.25 / WOUND_OF[1];
     p.deep = 0.0085; p.shade = mix(0.35, 1, ease(0, 0.6, Math.cos(q))); p.wear = 0.25 * ease(0.7, 1, Math.cos(q));
   }, { closed: true, folds: "wound" }));
-  // The crown: what is left of the cloth, pulled together.
-  const top = WINDS[how][WINDS[how].length - 1][0];
-  t.net([[12, 3], [6, 1]], THIN, HEADCLOTH, (u, v, p) => { const a = u * TAU, r = v; onHead(MID + HIGH * 0.72, a, 0.010, at); p.x = at.x * r; p.z = Z + (at.z - Z) * r; p.y = Math.max(top + 0.020, MID + HIGH + 0.012) + 0.004 * (1 - r * r) - 0.010 * r; p.a = HEAD; p.u = a * 0.05; p.v = v * 0.08; p.fu = a * 0.08; p.fv = v * 0.4; p.deep = 0.008; p.shade = mix(0.9, 0.6, v); }, { closed: true, folds: "wound" });
+  // The crown: what is left of the cloth, laid over the top in slack folds.
+  const [top, fore, right] = WINDS[how][WINDS[how].length - 1];
+  t.net([[14, 4], [7, 2]], THIN, HEADCLOTH, (u, v, p) => { const a = u * TAU, r = 1 - v; const tilt = (fore * Math.cos(a) + right * Math.sin(a)) * r; onTurban(top + 0.008 + tilt, a, 0.018, at); p.x = at.x * r; p.z = Z + (at.z - Z) * r + 0.006 * v; p.y = top + 0.008 + tilt + 0.034 * Math.sin(v * PI / 2) + 0.006 * Math.sin(a * 2 + 1) * r; p.a = HEAD; p.u = p.x; p.v = p.z; p.fu = p.x * 1.1 + 0.3; p.fv = p.z * 3 + 0.4; p.deep = 0.009; p.shade = mix(0.7, 1, v); }, { closed: true, flip: true, folds: "wound" });
 }
 
 /** Wound loosely round the neck, up to the chin: rolls of cloth that lie on one another. `up`: how high it goes in front. */
@@ -57,7 +61,7 @@ export function cowl(t: Table, dye: number, up: number): void {
 /** Drawn over the nose, just under the eyes, and falling from there: tight over the bridge of it, in slack folds under the chin, down over the breast. `long`: to where. */
 export function veil(t: Table, dye: number, long: number, top = 1.650): void {
   t.net([[16, 10], [7, 5]], THIN, dye, (u, v, p) => {
-    const fine = !t.form, a = mix(-1.75, 1.75, u), side = Math.abs(u * 2 - 1), w = fine ? Math.max(0, (v * 10 - 1) / 9) : v, fold = fine && v === 0, high = mix(top, top - 0.012, side ** 1.5), low = mix(long, 1.50, side ** 1.6), y = mix(high, low, w ** 0.95) - (fold ? 0.004 : 0);
+    const fine = !t.form, a = mix(-1.75, 1.75, u), side = Math.abs(u * 2 - 1), w = fine ? Math.max(0, (v * 10 - 1) / 9) : v, fold = fine && v === 0, high = mix(top - 0.004, top - 0.018, side ** 1.5) + 0.014 * bell(a / 0.55) + 0.003 * Math.sin(a * 2.2 + 0.7), low = mix(long, 1.50, side ** 1.6), y = mix(high, low, w ** 0.95) - (fold ? 0.004 : 0);
     onHead(Math.max(1.565, y), a, 0.013 + 0.020 * bell(a / 0.40) * bell((y - 1.628) / 0.045) + 0.010 * bell(a / 0.8) * bell((y - 1.585) / 0.05) - (fold ? 0.008 : 0), at);
     // Under the chin it hangs free, a little before the neck, until it lies on what is round the shoulders.
     const free = ease(1.585, 1.50, y), front = Math.cos(a), z = Z - 0.128 * front - 0.045 * ease(1.52, 1.38, y) * front; p.x = mix(at.x, Math.sin(a) * mix(0.098, 0.118, ease(1.56, 1.40, y)), free); p.z = mix(at.z, z, free); p.y = y;
@@ -67,7 +71,7 @@ export function veil(t: Table, dye: number, long: number, top = 1.650): void {
 }
 /** Dark gauze before the eyes, set back between what lies above and below. */
 export function gauze(t: Table): void {
-  t.net([[10, 3], [5, 1]], GAUZE, UNDER, (u, v, p) => { const a = mix(-1.35, 1.35, u), y = mix(1.704, 1.630, v); onHead(y, a, 0.0045 + 0.006 * bell(a / 0.22) * v, p); p.a = HEAD; p.u = a * 0.1; p.v = y; p.shade = mix(0.35, 0.85, ease(0.0, 0.7, v)); });
+  t.net([[10, 3], [5, 1]], GAUZE, UNDER, (u, v, p) => { const a = mix(-1.35, 1.35, u), y = mix(1.704, 1.630, v); onHead(y, a, 0.0030 + 0.010 * bell(a / 0.20) * (0.3 + 0.7 * v) - 0.006 * bell((Math.abs(a) - 0.38) / 0.26), p); p.a = HEAD; p.u = a * 0.1; p.v = y; p.shade = mix(0.55, 1, ease(0.0, 0.6, v)); });
 }
 
 /** Something that falls from the head onto the shoulders. Down to the neck it follows a table (how far down: how far out at the side, in front, behind), from there on the shoulders carry it. Its opening before the face: a table of angles. */
@@ -77,8 +81,8 @@ function falls(t: Table, w: Falls): void {
   t.net([[w.cols, 13], [10, 6]], w.stuff, w.dye, (u, v, p) => {
     // (Its first and last columns are turned in: the edge is a thick, soft roll.)
     const n = t.form ? 10 : w.cols, i = Math.round(u * n), rim = !t.form && (i === 0 || i === n), q = t.form ? u : clamp((i - 1) / (n - 2), 0, 1), a0 = table(w.open, v, o1)[0], a = mix(a0, TAU - a0, q), c = Math.cos(a), s = Math.sin(a), edge = Math.min(q, 1 - q);
-    const k = Math.min(1, v / w.on), [side, fore, back] = table(w.shape, k, o3), y = mix(w.top, w.neck, k ** 1.02); p.x = s * side; p.z = 0.004 - c * (c > 0 ? fore : back); p.y = y - w.back * bell((k - 0.28) / 0.45) * Math.max(0, -c);
-    const lies = ease(w.on - 0.10, w.on + 0.10, v); if (lies > 0) { onShoulders(Math.max(0, (v - w.on) / (1 - w.on)) * w.long(a) + 0.02 * lies, a, 0.022, low); p.x = mix(p.x, low.x, lies); p.y = mix(p.y, low.y, lies); p.z = mix(p.z, low.z, lies); }
+    const k = Math.min(1, v / w.on), [side, fore, back] = table(w.shape, k, o3), y = mix(w.top, w.neck, k ** 1.12); p.x = s * side; p.z = 0.004 - c * (c > 0 ? fore : back); p.y = y - w.back * bell((k - 0.28) / 0.45) * Math.max(0, -c);
+    const lies = ease(w.on - 0.10, w.on + 0.10, v); if (lies > 0) { onShoulders(Math.max(0, (v - w.on) / (1 - w.on)) * w.long(a) + 0.02 * lies, a, mix(0.026, 0.014, v), low); p.x = mix(p.x, low.x, lies); p.y = mix(p.y, low.y, lies); p.z = mix(p.z, low.z, lies); }
     if (rim) { p.x *= 0.93; p.z += w.roll; p.y -= 0.012 * ease(0.25, 0, v); }
     if (lies > 0.95) carried(p); else if (k > 0.55) { p.a = HEAD; p.b = NECK; p.w = ease(0.55, 1, k) * 0.85; if (lies > 0.4) { p.a = NECK; p.b = CHEST; p.w = ease(0.4, 0.95, lies); } } else p.a = HEAD;
     p.u = a * 0.13; p.v = v * 0.5; p.fu = 0.04 + 0.92 * q; p.fv = 0.02 + v * 0.60; p.deep = rim ? 0 : w.deep * ease(0.06, 0.45, v) * mix(0.35, 1, ease(0, 0.14, edge)); p.edge = rim ? 0 : Math.min(edge * 0.8, (1 - v) * 0.5); p.shade = (rim ? 0.55 : 1) * (1 - 0.30 * bell((v - w.on) / 0.13)); p.wear = 0.55 * ease(0.06, 0, edge) + 0.2 * bell(v / 0.2);
@@ -86,13 +90,13 @@ function falls(t: Table, w: Falls): void {
 }
 /** A hood: from its peak over the forehead round the back, down onto the shoulders. `deep`: a wide one that hangs far forward and hides whoever is in it. Its opening is a pointed arch. */
 export function hood(t: Table, dye: number, deep: boolean): void {
-  falls(t, { dye, stuff: WOOL, top: deep ? 1.838 : 1.822, neck: 1.515, on: 0.72, long: (a) => 0.17 + 0.05 * Math.max(0, -Math.cos(a)), roll: 0.014, deep: 0.022, back: deep ? 0.050 : 0.030, cols: 26,
-    open: [[0, 0.02], [0.08, 0.32], [0.20, 0.60], [0.40, 0.80], [0.55, 0.80], [0.70, 0.62], [0.82, 0.36], [1, 0.22]],
-    shape: deep ? [[0, 0, 0, 0], [0.09, 0.052, 0.095, 0.075], [0.20, 0.088, 0.142, 0.122], [0.38, 0.114, 0.166, 0.152], [0.58, 0.122, 0.168, 0.160], [0.80, 0.116, 0.150, 0.140], [1, 0.118, 0.128, 0.118]] : [[0, 0, 0, 0], [0.09, 0.050, 0.080, 0.070], [0.20, 0.084, 0.122, 0.116], [0.38, 0.107, 0.142, 0.142], [0.58, 0.112, 0.143, 0.146], [0.80, 0.106, 0.130, 0.126], [1, 0.110, 0.115, 0.110]] });
+  falls(t, { dye, stuff: WOOL, top: deep ? 1.838 : 1.822, neck: 1.515, on: 0.72, long: (a) => 0.185 + 0.085 * Math.sin(a) ** 2 + 0.05 * Math.max(0, -Math.cos(a)) + 0.010 * Math.sin(5 * a + 1), roll: 0.014, deep: 0.022, back: deep ? 0.050 : 0.030, cols: 26,
+    open: [[0, 0.0], [0.09, 0.015], [0.15, 0.36], [0.24, 0.60], [0.40, 0.78], [0.55, 0.78], [0.70, 0.62], [0.82, 0.36], [1, 0.22]],
+    shape: deep ? [[0, 0, 0, 0], [0.05, 0.036, 0.080, 0.055], [0.12, 0.070, 0.140, 0.092], [0.22, 0.096, 0.160, 0.128], [0.38, 0.116, 0.168, 0.152], [0.58, 0.122, 0.168, 0.160], [0.80, 0.116, 0.150, 0.140], [1, 0.118, 0.128, 0.118]] : [[0, 0, 0, 0], [0.05, 0.034, 0.066, 0.050], [0.12, 0.066, 0.116, 0.086], [0.22, 0.090, 0.134, 0.120], [0.38, 0.109, 0.142, 0.142], [0.58, 0.112, 0.143, 0.146], [0.80, 0.106, 0.130, 0.126], [1, 0.110, 0.115, 0.110]] });
 }
 /** A square cloth laid over the head and held by two cords: it falls straight over ears and nape onto the shoulders. */
 export function draped(t: Table): void {
-  falls(t, { dye: HEADCLOTH, stuff: THIN, top: 1.798, neck: 1.520, on: 0.66, long: (a) => 0.20 + 0.10 * Math.max(0, -Math.cos(a)) + 0.045 * Math.cos(4 * a), roll: 0.008, deep: 0.024, back: 0, cols: 26,
+  falls(t, { dye: HEADCLOTH, stuff: THIN, top: 1.798, neck: 1.520, on: 0.66, long: (a) => 0.215 + 0.055 * Math.sin(a) ** 2 + 0.10 * Math.max(0, -Math.cos(a)) + 0.030 * Math.cos(4 * a), roll: 0.008, deep: 0.024, back: 0, cols: 26,
     open: [[0, 0.05], [0.10, 0.62], [0.20, 0.86], [0.40, 0.98], [0.60, 0.90], [0.78, 0.66], [1, 0.50]],
     shape: [[0, 0, 0, 0], [0.07, 0.048, 0.056, 0.060], [0.15, 0.074, 0.088, 0.092], [0.25, 0.0865, 0.104, 0.110], [0.32, 0.0880, 0.106, 0.112], [0.42, 0.100, 0.116, 0.124], [0.70, 0.124, 0.130, 0.140], [1, 0.134, 0.130, 0.130]] });
   for (const k of [0, 1]) t.net([[18, 4], [8, 2]], CORD, SASH, (u, v, p) => { const a = u * TAU, b = v * TAU, r = 0.0085; onHead(1.716 + k * 0.015, a, 0.016 + Math.cos(b) * r, p); p.y += Math.sin(b) * r + 0.012 * Math.cos(a) - 0.010; p.a = HEAD; p.u = a * 0.09; p.v = b * r; p.shade = Math.sin(b) < 0 ? 0.6 : 1; p.wear = 0.4; }, { closed: true, flip: true });
@@ -102,11 +106,11 @@ export function draped(t: Table): void {
 
 const LENS = 0.0345, EYE = 1.668;
 /** Goggles: two round glasses in brass, each in a cup of leather, or one broad glass; and their strap. `high`: whether something is wound over the strap behind. */
-export function goggles(t: Table, one: boolean, strap: boolean): void {
-  t.net([[12, 4], [6, 1]], LEATHER, SASH, (u, v, p) => { const a = mix(-1.30, 1.30, u), rim = v === 0 || v === 1, h = (one ? 0.036 : 0.033) - 0.010 * Math.abs(u * 2 - 1) ** 2, y = EYE + (v - 0.5) * -2 * h - 0.012 * bell(a / 0.35) * (v > 0.7 ? -1 : 0); onHead(y, a, rim ? 0.0045 : 0.0125, p); p.a = HEAD; p.u = a * 0.09 + 0.3; p.v = y; p.wear = rim ? 0 : 0.35; p.shade = rim ? 0.5 : 0.8; });
+export function goggles(t: Table, one: boolean, strap: boolean, wide = 0.98): void {
+  t.net([[12, 4], [6, 1]], LEATHER, SASH, (u, v, p) => { const a = mix(-1.32, 1.32, u) * wide, rim = v === 0 || v === 1, h = (one ? 0.036 : 0.033) - 0.010 * Math.abs(u * 2 - 1) ** 2, y = EYE + (v - 0.5) * -2 * h - 0.012 * bell(a / 0.35) * (v > 0.7 ? -1 : 0); onHead(y, a, rim ? 0.0045 : 0.0125, p); p.a = HEAD; p.u = a * 0.09 + 0.3; p.v = y; p.wear = rim ? 0 : 0.35; p.shade = rim ? 0.5 : 0.8; });
   if (strap) t.net([[14, 3], [6, 1]], LEATHER, SASH, (u, v, p) => { const a = mix(1.12, TAU - 1.12, u), k = Math.round(v * 3), w = t.form ? 1 - v * 2 : [1, 0.92, -0.92, -1][k], y = EYE + 0.004 + 0.020 * bell((a - PI) / 1.8) + w * 0.0125; onHead(y, a, t.form || k % 3 ? 0.0150 : 0.006, p); p.a = HEAD; p.u = a * 0.09 + 0.7; p.v = y; p.wear = k % 3 ? 0.55 : 0; });
   if (one) {
-    const line = [[-0.006, 1.10, 0], [0.0145, 1.10, 1], [0.0185, 1.00, 1], [0.0165, 0.90, 0.6], [0.012, 0.88, 0]] as const, oval = (b: number, k: number, off: number, p: Point): void => { const a = round(Math.cos(b), 0.72) * 0.98 * k, y = EYE + round(Math.sin(b), 0.80) * 0.0275 * k - 0.010 * bell(a / 0.30) * Math.max(0, -Math.sin(b)); onHead(y, a, off + 0.008, p); p.a = HEAD; };
+    const line = [[-0.006, 1.10, 0], [0.0145, 1.10, 1], [0.0185, 1.00, 1], [0.0165, 0.90, 0.6], [0.012, 0.88, 0]] as const, oval = (b: number, k: number, off: number, p: Point): void => { const a = round(Math.cos(b), 0.72) * wide * k, y = EYE + round(Math.sin(b), 0.80) * 0.0275 * k - 0.010 * bell(a / 0.30) * Math.max(0, -Math.sin(b)); onHead(y, a, off + 0.008, p); p.a = HEAD; };
     t.net([[22, 4], [9, 2]], BRASS, SASH, (u, v, p) => { const j = t.form ? Math.round(v * 2) * 2 : Math.round(v * 4); oval(u * TAU, line[j][1], line[j][0], p); p.wear = line[j][2]; p.u = u * 0.3; p.v = v * 0.02; p.shade = j === 4 ? 0.4 : 1; }, { closed: true, flip: true });
     t.net([[22, 3], [9, 1]], GLASS, UNDER, (u, v, p) => { oval(u * TAU, 0.92 * (1 - v), 0.0145 + 0.004 * (1 - (1 - v) ** 2), p); p.shade = mix(0.75, 1, v); p.u = p.x; p.v = p.y; }, { closed: true, flip: true }); return;
   }
@@ -138,7 +142,7 @@ export function plate(t: Table): void {
 }
 /** One broad piece of smoked glass over eyes and nose, bent round the face, in a narrow frame. Or, for the traveller, green glass over all of the face. */
 export function visor(t: Table, green: boolean): void {
-  const y0 = green ? 1.652 : 1.672, high = green ? 0.104 : 0.046, wide = green ? 1.02 : 1.22, bulge = green ? 0.020 : 0.016, oval = (b: number, k: number, off: number, p: Point): void => {
+  const y0 = green ? 1.652 : 1.672, high = green ? 0.104 : 0.040, wide = green ? 1.02 : 1.10, bulge = green ? 0.020 : 0.014, oval = (b: number, k: number, off: number, p: Point): void => {
     const c = Math.cos(b), s = Math.sin(b), a = round(c, green ? 0.86 : 0.66) * wide * k * (green && s < 0 ? 1 - 0.30 * s * s * k : 1), y = y0 + round(s, green ? 0.95 : 0.78) * high * k; onHead(clamp(y, 1.556, 1.755), a, off + bulge * (1 - k * k) + (green ? 0.012 : 0.014), p); p.y = y; p.a = HEAD;
   };
   t.net([[26, 5], [10, 2]], green ? GREEN : GLASS, UNDER, (u, v, p) => { oval(u * TAU, 0.97 * (1 - v) + 1e-4, 0.004, p); p.u = p.x; p.v = p.y - y0; p.edge = v * 0.1; p.shade = mix(0.8, 1, v); }, { closed: true, flip: true });

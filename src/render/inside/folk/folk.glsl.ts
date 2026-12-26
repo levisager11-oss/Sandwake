@@ -28,6 +28,9 @@ vec3 hidden(vec3 p, vec3 n, vec3 day, vec3 lamp, int row, float least) {
 }
 `;
 
+/** Of the limbs the thighs, and after them the shins (see SOLID in index.ts; the head comes first). */
+const LEGS = 10;
+
 export const folkVertex = (sunlit: string): string => TOLD + PROBE_GLSL + HIDDEN + /* glsl */`
 uniform sampler2DArray uWeave; uniform vec3 uSunAt, uSunTint_, uEyeAt;
 in vec4 aNormal, aHow, aMore, aLook; in vec2 aOn, aFold;
@@ -42,6 +45,11 @@ vec3 sheet(int at, ivec2 size, int wide, vec2 p, int row, out vec3 along, out ve
   for (int r = 0; r < 3; r++) for (int c = 0; c < 3; c++) { vec3 q = told(at + (i.y + r) * wide + i.x + c, row).xyz; s += q * u[c] * v[r]; along += q * du[c] * v[r]; down += q * u[c] * dv[r]; }
   return s;
 }
+/** Out of a leg, if a fold has got into it: from its middle outwards. */
+vec3 clearOf(vec3 p, vec3 n, int limb, int row, float k) {
+  vec3 a = told(${AT_LIMBS} + 2 * limb, row).xyz, e = told(${AT_LIMBS + 1} + 2 * limb, row).xyz - a, q = p - a; float t = clamp(dot(q, e) / max(dot(e, e), 1e-5), 0.0, 1.0), r = mix(limb < ${LEGS + 2} ? 0.092 : 0.076, limb < ${LEGS + 2} ? 0.076 : 0.062, t) * k;
+  q -= e * t; float d = length(q); q = normalize(q + n * 0.02); return p + q * max(r - d, 0.0);
+}
 void main() {
   int row = int(aMore.x + 0.5), kind = int(aHow.w + 0.5), joint = int(aHow.x + 0.5), dye = kind >> 4; vec4 here = told(0, row), some = told(1, row), d = told(${AT_DYES} + dye, row);
   vPart = ivec4(kind & 15, dye, row, int(aMore.y + 0.5)); vDye = d.rgb; int border = int(d.w + 0.5); vBorder = vec4(told(${AT_DYES} + (border >> 3), row).rgb, float(border & 7)); vOn = aOn; if (vPart.x <= ${M.THIN}) vOn.x += some.z * float(dye + 1) * 3.7;
@@ -54,7 +62,8 @@ void main() {
     // A wave of cloth that is pushed together to a share of its length is so high. Over a knee it is drawn flat.
     float c = clamp(length(along) / max(whole, 1e-4), 0.30, 1.0); deep = min(0.055, room * c * 0.64 * sqrt(1.0 / c - 0.97)) * share * k;
     along = normalize(along + 1e-6); down = normalize(down + 1e-6); vec3 out_ = normalize(cross(along, down));
-    n = normalize(along * aNormal.x + down * aNormal.y + out_ * aNormal.z); float h = deep > 0.0 ? textureLod(uWeave, vec3(lie, aMore.y), 1.5).b - 1.0 : 0.0; p += out_ * (position.z * k + deep * h);
+    n = normalize(along * aNormal.x + down * aNormal.y + out_ * aNormal.z); float h = deep > 0.0 ? textureLod(uWeave, vec3(lie, aMore.y), 1.5).b - 1.0 : 0.0; p += out_ * deep * h; if (joint == ${SKIRT}) for (int i = ${LEGS}; i < ${LEGS + 4}; i++) p = clearOf(p, out_, i, row, k);
+    p += out_ * position.z * k;
   } else {
     int j = ${AT_JOINTS} + joint * 3; vec4 a = told(j, row), b = told(j + 1, row), c = told(j + 2, row);
     if (aHow.z > 0.5) { float w = aHow.z / 255.0; j = ${AT_JOINTS} + int(aHow.y + 0.5) * 3; a = mix(a, told(j, row), w); b = mix(b, told(j + 1, row), w); c = mix(c, told(j + 2, row), w); }
@@ -113,10 +122,10 @@ void main() {
       float turn = vOn.y * 30.0 + vOn.x, q = fract(turn), rim = smoothstep(0.0, 0.12, q) * smoothstep(1.0, 0.88, q); on = vec2(vOn.x * 0.30, vOn.y); N = normalize(N + av / max(length(av), 1e-4) * ((0.5 - q) * 0.55 + 0.9 * smoothstep(0.86, 1.0, q)) * smoothstep(9.0, 3.0, dist)); hollow *= mix(0.55, 1.0, rim); wear = 0.5 * smoothstep(0.75, 0.9, q) * smoothstep(1.0, 0.95, q); colour *= 0.92 + 0.16 * fract(sin(floor(turn) * 41.3) * 173.1);
       ox.x *= 0.30; oy.x *= 0.30; au /= 0.30;
     }
-    t = textureGrad(uWeave, vec3(on / size, ${CLOTH}.0), ox / size, oy / size); float wide = textureLod(uWeave, vec3(on.yx / (size * 4.1) + 0.37, ${CLOTH}.0), 4.0).a + 0.5 * textureLod(uWeave, vec3(on / (size * 1.3) + 0.11, ${CLOTH}.0), 3.6).a - 0.71;
+    t = textureGrad(uWeave, vec3(on / size, ${CLOTH}.0), ox / size, oy / size); float wide = textureLod(uWeave, vec3(vOn / 1.1 + 0.37, ${HIDE}.0), 2.0).a + 0.7 * textureLod(uWeave, vec3(vOn.yx / 0.34 + 0.11, ${HIDE}.0), 2.5).a - 0.83;
     vec2 s = t.rg * 2.0 - 1.0; N = normalize(N - (au / max(length(au), 1e-4) * -s.x + av / max(length(av), 1e-4) * -s.y) * (part == ${M.THIN} ? 0.28 : 0.45) * near);
     // Dyed by hand: no two threads took it alike, and it came out cloudy.
-    float grit = (t.a - 0.47) * mix(0.30, 0.85, near) + wide * 0.75; vec3 pale = vec3(dot(colour, vec3(0.30, 0.59, 0.11)));
+    float grit = (t.a - 0.47) * mix(0.25, 0.80, near) + wide * 0.34; vec3 pale = vec3(dot(colour, vec3(0.30, 0.59, 0.11)));
     // Woven borders and stripes, in another of the colours.
     float e = vLook.z, style = vBorder.w, w = we, band = 0.0; if (!inside && style > 0.5 && part <= ${M.THIN}) {
       if (style < 1.5) band = smoothstep(-w, w, 0.009 - abs(e - 0.044));
@@ -131,7 +140,7 @@ void main() {
     colour = mix(colour, mix(colour, pale * 1.5 + 0.03, 0.45), clamp(0.55 * wear + 0.35 * (ridge - 0.4) + 0.25 * smoothstep(0.5, 1.0, G.y), 0.0, 0.8)); hollow *= mix(0.86, 1.0, t.b);
     if (part == ${M.CORD}) { float q = fract(vOn.x * 90.0 + vOn.y * 60.0); colour *= 0.55 + 0.7 * smoothstep(0.0, 0.3, q) * smoothstep(1.0, 0.7, q); }
     if (part == ${M.GAUZE}) { // Dark netting: one sees that somebody is behind it, and nothing of them.
-      vec2 g = abs(fract(vOn * 420.0) - 0.5) * smoothstep(3.0, 0.8, dist); colour = vec3(0.012, 0.010, 0.009) + 0.030 * vDye * smoothstep(0.30, 0.45, max(g.x, g.y)); }
+      vec2 g = abs(fract(vOn * 420.0) - 0.5) * smoothstep(3.0, 0.8, dist); colour = vec3(0.016, 0.013, 0.011) + 0.10 * vDye * smoothstep(0.30, 0.45, max(g.x, g.y)); }
   } else {
     float size = part == ${M.PLATE} ? 0.16 : ${f(GRAIN)}; t = textureGrad(uWeave, vec3(vOn / size, ${HIDE}.0), ox / size, oy / size); vec2 s = t.rg * 2.0 - 1.0; float grit = t.a - 0.47; vec3 tu = au / max(length(au), 1e-4), tv = av / max(length(av), 1e-4);
     N = normalize(N + (tu * s.x + tv * s.y) * (part == ${M.PLATE} ? 0.20 : part == ${M.BRASS} ? 0.12 : part >= ${M.GLASS} && part != ${M.SNOUT} && part != ${M.WOOD} && part != ${M.CLAY} ? 0.0 : 0.42) * mix(0.5, 1.0, near));
@@ -151,15 +160,15 @@ void main() {
     } else if (part == ${M.WOOD}) { colour = mix(vec3(0.115, 0.066, 0.034), vDye * 0.4, 0.12) * (0.75 + 0.5 * t.a + 0.35 * sin(vOn.y * 9.0 + 40.0 * (vOn.x + 0.02 * t.a))); shine = 0.03; dull = 0.6; }
     else if (part == ${M.CLAY}) { float ring = sin(vOn.y * 230.0 + 5.0 * t.a); colour = mix(vec3(0.300, 0.150, 0.080), vec3(0.420, 0.290, 0.180), 0.35 + 0.5 * grit + 0.25 * vDye.r) * (1.0 + 0.05 * ring) * clamp(1.0 + 1.1 * grit, 0.5, 1.6); float girdle = smoothstep(0.006, 0.004, abs(abs(vOn.y - 0.245) - 0.014)); colour = mix(colour, vec3(0.060, 0.036, 0.026), 0.55 * girdle); shine = 0.03; dull = 0.72; }
   }
-  if (inside) { colour *= 0.62; open *= 0.42; }
+  if (inside) { colour *= 0.75; open *= 0.50; }
   // Dust of the desert: on what faces up, in every hollow, and more and more towards the floor.
   float low = vAt.y - told(1, vPart.z).x; if (part != ${M.GLASS} && part != ${M.GREEN} && part != ${M.GAUZE}) { float lies = clamp(0.62 * smoothstep(0.50, 0.0, low) * (0.35 + 0.9 * t.a) + 0.10 * smoothstep(0.4, 1.0, G.y) + (cloth ? 0.05 : 0.10) * (1.0 - hollow), 0.0, 0.75) * (inside ? 0.4 : 1.0); colour = mix(colour, DUST * (0.70 + 0.5 * t.a), lies); shine *= 1.0 - lies; metal *= 1.0 - 0.8 * lies; }
 
   // --- Light: day from where it mostly comes, lamps from where they are, both as far as the limbs let them through ---
-  float nv = clamp(dot(N, V), 0.03, 1.0), kd = dot(N, vDayWay), kl = dot(N, vLampWay), shade = open * hollow;
+  float nv = clamp(dot(N, V), 0.03, 1.0), kd = dot(N, vDayWay), kl = dot(N, vLampWay), shade = max(open * hollow, 0.13);
   vec3 day = shone(N, vDay, vDayWay * (kd > 0.0 ? vSeen.x : 1.0)), lamp = shone(N, vLamp, vLampWay * (kl > 0.0 ? vSeen.y : 1.0)), light = (day + lamp) * shade;
   // The sun's own discs. Asked closely only where one begins or ends: between points of the cloth that all lie in it, or all beside it, there is nothing to ask.
-  float sun = vLook.w, facing = dot(N, uSunAt), beam = 0.0; vec3 out2 = vPos + G * 0.02; if (sun > 0.002 && sun < 0.998) sun = sunlit(out2); if (sun > 0.002) { sun *= past(vAt + G * 0.018, uSunAt, vPart.z, 0.86, 0.05) * mix(0.55, 1.0, hollow); beam = max(facing, 0.0) * smoothstep(-0.1, 0.12, dot(G, uSunAt)); }
+  float sun = vLook.w, facing = dot(normalize(mix(G, N, 0.62)), uSunAt), beam = 0.0; vec3 out2 = vPos + G * 0.02; if (sun > 0.002 && sun < 0.998) sun = sunlit(out2); if (sun > 0.002) { sun *= past(vAt + G * 0.018, uSunAt, vPart.z, 0.86, 0.05) * mix(0.55, 1.0, hollow); beam = max(facing, 0.0) * smoothstep(-0.1, 0.12, dot(G, uSunAt)); }
   vec3 bright = uSunTint_ * sun * 0.42; light += bright * beam;
   vec3 c = colour * (1.0 - metal) * light;
   if (cloth || part == ${M.CORD}) {
@@ -171,7 +180,7 @@ void main() {
     if (part == ${M.GLASS} || part == ${M.GREEN}) {
       float fr = 0.05 + 0.95 * edge; vec3 seen = room(R, 0.92); bool green = part == ${M.GREEN}; float rim = smoothstep(0.045, 0.0, vLook.z); // (thicker towards its edge)
       // Smoked glass is nearly black. The green one is deep as water: light that has been inside it comes out again below and at its edge.
-      vec3 body = green ? vec3(0.004, 0.026, 0.015) + vec3(0.012, 0.150, 0.075) * (0.30 * smoothstep(0.06, -0.10, vOn.y) + 0.65 * pow(1.0 - nv, 1.6) + 0.55 * rim) : vec3(0.014, 0.011, 0.008) + vec3(0.060, 0.034, 0.014) * (0.5 * pow(1.0 - nv, 1.5) + 0.3 * smoothstep(0.02, -0.04, vOn.y));
+      vec3 body = green ? vec3(0.0010, 0.0075, 0.0045) + vec3(0.006, 0.085, 0.044) * (0.10 * smoothstep(0.05, -0.10, vOn.y) + 0.55 * pow(1.0 - nv, 2.2) * smoothstep(0.09, -0.09, vOn.y + 0.5 * vOn.x) + 0.45 * rim * smoothstep(0.10, -0.08, vOn.y)) : vec3(0.014, 0.011, 0.008) + vec3(0.060, 0.034, 0.014) * (0.5 * pow(1.0 - nv, 1.5) + 0.3 * smoothstep(0.02, -0.04, vOn.y));
       vec3 through_ = (vDay * (1.0 + max(-dot(refract(-V, N, 0.66), vDayWay), 0.0)) + vLamp) * open; c = body * through_ * (green ? 2.1 : 1.6) + seen * fr * 0.9 * mix(0.4, 1.0, open) + uSunTint_ * sun * smoothstep(0.9975, 0.9993, dot(R, uSunAt)) * 14.0 * fr;
     }
   }

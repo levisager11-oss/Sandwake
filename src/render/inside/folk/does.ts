@@ -78,7 +78,7 @@ function standing(v: Pose, b: Bones, way: number, much: number, sway: number): v
   if (way === 0 || much <= 0) return; const y = v[HIPS + 1] - 0.953, x = v[HIPS], z = v[HIPS + 2];
   const lay = (k: number, X: number, Y: number, Z: number, grip: number, bend: number, out: number, down: number, back: number, tx: number, ty: number, tz: number): void => { const o = ARMS + k * LIMB; for (let i = 0; i < LIMB; i++) rests[i] = v[o + i]; arm(v, k, X + x, Y + y + sway, Z + z, grip, bend, out, down, back); bendBack(b, v); bendLimbs(b, v); aim(v, b, k, tx, ty, tz); for (let i = 0; i < LIMB; i++) { const w = v[o + i]; v[o + i] = rests[i]; rests[i] = w; } blend(v, k, much); };
   if (way === 1) { lay(0, 0.052, 1.000, -0.262, 0.42, 0.25, 0.8, 0.5, 0.5, -0.2, 0.9, -0.4); lay(1, -0.040, 0.982, -0.238, 0.45, 0.20, 0.8, 0.5, 0.5, 0.2, 0.9, -0.4); }
-  else if (way === 2) { lay(0, -0.095, 1.150, -0.272, 0.30, 0.15, 0.8, 0.75, 0.1, 0.1, 1, 0.1); lay(1, 0.080, 1.115, -0.248, 0.30, 0.15, 0.8, 0.75, 0.1, -0.1, 1, 0.1); }
+  else if (way === 2) { lay(0, -0.050, 1.105, -0.275, 0.34, 0.20, 0.85, 0.75, 0.15, 0.1, 1, -0.1); lay(1, 0.048, 1.070, -0.240, 0.34, 0.20, 0.85, 0.75, 0.15, -0.1, 1, -0.1); }
   else if (way === 3) lay(0, 0.150, 1.062, -0.205, 0.55, 0.35, 0.9, 0.2, 0.75, -0.3, 0.6, -0.7);
   else { lay(0, 0.035, 0.985, 0.225, 0.40, 0.1, 0.9, 0.2, 0.3, 0.2, 0.9, 0.2); lay(1, -0.055, 0.960, 0.235, 0.40, 0.1, 0.9, 0.2, 0.3, -0.2, 0.9, 0.2); }
 }
@@ -89,7 +89,7 @@ function resting(v: Pose, b: Bones, way: number, much: number, floor: boolean): 
   if (way === 0) { lay(0, 0.165 + kn * 1.3, 0.165 + kn * 0.2, -0.245, 0.20, 0.30, 0.95, 0.15, 0.55, -0.9, 0.2, -0.3); lay(1, -0.170 - kn * 1.3, 0.160 + kn * 0.2, -0.265, 0.24, 0.30, 0.95, 0.15, 0.55, 0.9, 0.2, -0.3); }
   else if (way === 1) { lay(0, 0.048, 0.155, -0.250, 0.42, 0.25, 0.9, 0.35, 0.45, -0.3, 0.9, -0.3); lay(1, -0.050, 0.140, -0.228, 0.40, 0.25, 0.9, 0.35, 0.45, 0.3, 0.9, -0.3); }
   else if (way === 2) { lay(0, 0.130 + kn, 0.190, -0.330, 0.34, 0.45, 0.95, 0.15, 0.5, -0.4, 0.8, -0.3); lay(1, -0.170 - kn * 1.3, 0.160, -0.235, 0.22, 0.30, 0.95, 0.15, 0.55, 0.9, 0.2, -0.3); }
-  else { lay(0, -0.095, 0.270, -0.235, 0.30, 0.15, 0.85, 0.7, 0.15, 0.1, 1, 0.1); lay(1, 0.080, 0.235, -0.212, 0.30, 0.15, 0.85, 0.7, 0.15, -0.1, 1, 0.1); }
+  else { lay(0, -0.050, 0.205, -0.250, 0.34, 0.20, 0.9, 0.6, 0.25, 0.1, 1, -0.1); lay(1, 0.048, 0.172, -0.215, 0.34, 0.20, 0.9, 0.6, 0.25, -0.1, 1, -0.1); }
 }
 const pauses = (d: Doing, salt: number, pace: number, least: number): number => ease(least, least + 0.25, noise(d.t * pace, 3.3 + salt + d.habit.dice * 40, 711));
 
@@ -128,7 +128,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
   let tool: Tool = "", focus = hasAt ? 1 : 0, fx = d.at[0], fy = d.at[1], fz = d.at[2], tilt = 0; const does = s.does, [ax, ay, az] = d.at;
   const reach = (i: number, X: number, Y: number, Z: number, grip: number, bend: number, tx: number, ty: number, tz: number, much = 1, out = 0.62, down = 0.62, back = 0.42): void => { const o = ARMS + i * LIMB; if (much < 1) for (let q = 0; q < LIMB; q++) rests[q] = v[o + q]; arm(v, i, X, Y, Z, grip, bend, out, down, back); bendBack(b, v); bendLimbs(b, v); aim(v, b, i, tx, ty, tz); if (much < 1) { for (let q = 0; q < LIMB; q++) { const w = v[o + q]; v[o + q] = rests[q]; rests[q] = w; } blend(v, i, much); } };
   if (kind === STANDS && (does === "stands" || does === "sits" || does === "squats" || does === "sleeps" || does === "sews" || does === "plays" || !hasAt && does !== "carries" && does !== "beckons")) {
-    const w = habitual(d, 3, 27, 5, 1.5), first = (w.was + habit.rests) % 5, second = (w.now + habit.rests) % 5, q = w.k, sway = 0.003 * Math.sin(t * 1.6), quiet = still * still; standing(v, b, first, quiet * (1 - q), sway); standing(v, b, second, quiet * q, sway);
+    const w = habitual(d, 3, 27, 5, 1.5), wide = habit.wide ? 4 : 5, first = (w.was + habit.rests) % wide, second = (w.now + habit.rests) % wide, q = w.k, sway = 0.003 * Math.sin(t * 1.6), quiet = still * still; standing(v, b, first, quiet * (1 - q), sway); standing(v, b, second, quiet * q, sway);
   }
   // Something on a pot's, a table's or a fire's height is worked on bent forward; what is farther away needs a longer back.
   const bends = (much: number, side = 0): void => { v[BREAST + 1] -= much; v[HIPS_TURN + 1] -= much * 0.35; v[HIPS + 2] += much * 0.16; v[BREAST] += side; if (kind === STANDS) settle(v); };
@@ -146,7 +146,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     reach(0, ax + 0.068 + 0.05 * folds, ay + 0.078 + 0.02 * (1 - push) + 0.12 * folds, az + 0.095 + near_ - 0.05 * folds, 0.30 + 0.2 * (1 - push), -0.55 * push - 0.10, -0.95, 0.1, -0.15, G, 0.8, 0.35, 0.45); reach(1, ax - 0.068 - 0.03 * folds, ay + 0.078 + 0.02 * (1 - push) - 0.01 * folds, az + 0.095 + near_ * (1 - folds), 0.30 + 0.2 * (1 - push), -0.55 * push - 0.10, 0.95, 0.1, -0.15, G, 0.8, 0.35, 0.45);
   } else if (does === "sews" && !walks) {
     // A stitch: in, round, and the thread drawn out to the side. Now and then the cloth is smoothed.
-    tool = "needle"; const beat = t * 0.40 * habit.lively + 0.22 * Math.sin(t * 0.31), n = Math.floor(beat), q = beat - n, draw = ease(0.34, 0.62, q) * (1 - ease(0.72, 0.98, q)), poke = bell((q - 0.16) / 0.15), long = 0.8 + 0.4 * rand2(n, 5, 717), hy = v[HIPS + 1] + 0.235, hz = v[HIPS + 2] - 0.265, small = 0.005 * Math.sin(t * 8) * bell((q - 0.22) / 0.2), wander = 0.03 * noise(t * 0.07, 6, 718);
+    tool = "needle"; const beat = t * 0.40 * habit.lively + 0.22 * Math.sin(t * 0.31), n = Math.floor(beat), q = beat - n, draw = ease(0.34, 0.62, q) * (1 - ease(0.72, 0.98, q)), poke = bell((q - 0.16) / 0.15), long = 0.8 + 0.4 * rand2(n, 5, 717), hy = v[HIPS + 1] + 0.175, hz = v[HIPS + 2] - 0.315, small = 0.005 * Math.sin(t * 8) * bell((q - 0.22) / 0.2), wander = 0.03 * noise(t * 0.07, 6, 718);
     bends(0.16 + 0.02 * draw); reach(0, 0.105 + wander + 0.17 * draw * long, hy + 0.10 * draw * long + small, hz - 0.025 * poke + 0.05 * draw, 0.66, 0.30, -0.35, 0.75, -0.55, 1, 0.8, 0.5, 0.4); reach(1, -0.105 + wander, hy - 0.005 + 0.004 * Math.sin(t * 1.1), hz + 0.015, 0.55, 0.40, 0.45, 0.80, -0.3, 1, 0.8, 0.5, 0.4); d.up[0] = -0.75; d.up[1] = 0.45 - 0.7 * draw; d.up[2] = -0.35;
     focus = pauses(d, 13, 0.07, 0.34) > 0 ? 0.3 : 1; fx = wander; fy = hy + 0.05; fz = hz - 0.03;
   } else if (does === "tends" && !walks) {
@@ -155,13 +155,13 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     let hx = 0.20 + 0.35 * tx, hy = seatY + 0.18 + 0.16 * clamp(ty - 0.2, -0.2, 1), hz = v[HIPS + 2] - 0.42; let ux = hx - tx - stir, uy = hy - ty, uz = hz - tz; const l = Math.hypot(ux, uy, uz) || 1, more = clamp(l - 0.64 - prod, -0.14, 0.16); ux /= l; uy /= l; uz /= l; hx -= ux * more; hy -= uy * more; hz -= uz * more; bends(0.10 + 0.5 * Math.max(0, more), -0.08); d.up[0] = ux; d.up[1] = uy; d.up[2] = uz;
     reach(0, hx + 0.02, hy + 0.045, hz + 0.075, 0.90, 0.05, ux, uy, uz, 1, 0.75, 0.55, 0.5); fx = tx; fy = ty + 0.1; fz = tz; focus = pauses(d, 14, 0.06, 0.3) > 0 ? 0.4 : 1;
   } else if (does === "carries") {
-    tool = "jar"; const h = v[HIPS + 1] - 0.953, zz = v[HIPS + 2], bob = 0.006 * noise(t * 0.6, 3, 719); reach(0, 0.300 + v[HIPS], 1.700 + h + bob, -0.085 + zz, 0.34, 0.30, 0.25, 0.6, -0.75, 1, 0.95, 0.45, 0.15); v[ARMS + SHRUG] = 0.16; v[BREAST + 2] -= 0.045; v[HIPS] += 0.012; tilt = -0.10;
+    tool = "jar"; const h = v[HIPS + 1] - 0.953, zz = v[HIPS + 2], bob = 0.006 * noise(t * 0.6, 3, 719); reach(0, 0.272 + v[HIPS], 1.675 + h + bob, -0.085 + zz, 0.26, 0.12, 0.25, 0.6, -0.75, 1, 0.95, 0.45, 0.15); v[ARMS + SHRUG] = 0.16; v[BREAST + 2] -= 0.045; v[HIPS] += 0.012; tilt = -0.10;
     const free = pauses(d, 9, 0.04, 0.1) * (1 - gait.going * 0.6); if (free > 0) reach(1, 0.075 + v[HIPS], 1.500 + h, -0.225 + zz, 0.30, 0.3, 0.2, 0.9, -0.3, free * 0.0); focus = 0;
   } else if (does === "studies" && !walks) {
     // Now and then a hand goes to it, follows a line for a while, and comes back.
     const T = 11 / habit.lively, q = d.t / T + habit.dice * 3, n = Math.floor(q), p = q - n, on = hasAt ? ease(0.10, 0.24, p) * (1 - ease(0.62, 0.76, p)) * (rand2(n, 3, 720) < 0.8 ? 1 : 0) : 0, slow = noise(t * 0.35, 3.1, 721), lx = ax + 0.10 * noise(t * 0.22, 1.7, 722), ly = ay + 0.09 * slow, lz = az; bends(0.05 + 0.05 * on - 0.04 * noise(t * 0.08, 6, 723));
-    if (on > 0) { touch(v, b, 0, lx, ly, lz + 0.012, on, 0.16); d.points[0] = Math.max(d.points[0], 0.55 * on); }
-    const w = habitual(d, 4, 31, 3, 1.5), sw = 0.002 * Math.sin(t * 1.6), ways = [4, 0, 1]; if (on < 1) { const keep = v.slice(ARMS, ARMS + LIMB); standing(v, b, ways[w.was], still * (1 - w.k), sw); standing(v, b, ways[w.now], still * w.k, sw); if (on > 0) { rests.set(keep); blend(v, 0, on); } } else { const o = ARMS + LIMB; for (let i = 0; i < LIMB; i++) rests[i] = v[o + i]; }
+    if (on > 0) { lean(v, b, 0, lx, ly, lz, on * 0.6); touch(v, b, 0, lx, ly, lz + 0.012, on, 0.16); d.points[0] = Math.max(d.points[0], 0.55 * on); }
+    const w = habitual(d, 4, 31, 3, 1.5), sw = 0.002 * Math.sin(t * 1.6), ways = habit.wide ? [1, 0, 1] : [4, 0, 1]; if (on < 1) { const keep = v.slice(ARMS, ARMS + LIMB); standing(v, b, ways[w.was], still * (1 - w.k), sw); standing(v, b, ways[w.now], still * w.k, sw); if (on > 0) { rests.set(keep); blend(v, 0, on); } } else { const o = ARMS + LIMB; for (let i = 0; i < LIMB; i++) rests[i] = v[o + i]; }
     fx = lx + 0.12 * noise(t * 0.17, 8, 724); fy = ly + 0.16 * noise(t * 0.13, 9, 725) + 0.05; fz = lz; tilt = 0.10 * noise(t * 0.10, 11, 726);
   } else if (does === "beckons") {
     // Come with me: an arm held out, palm up, the fingers draw in twice or three times. Then a pause, and the arm sinks a little.
@@ -171,7 +171,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     const wag = 0.015 * noise(t * 0.8, 5, 727), low = pauses(d, 5, 0.05, 0.30); touch(v, b, 0, ax, ay + wag, az, G * (1 - 0.35 * low), 0.0, 0.52); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); d.points[0] = Math.max(d.points[0], G); v[ARMS + GRIP] = mix(v[ARMS + GRIP], 0.95, G); focus = 0.5;
   } else if (does === "plays" && !walks) {
     // A hand goes to the hollow, takes, and lets go at the next; else it rests, and now and then a chin is propped.
-    const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { touch(v, b, 0, ax, ay + 0.030 + lift, az, G, 0.55, 0.60); v[ARMS + GRIP] = mix(v[ARMS + GRIP], pinch, G); d.points[0] = Math.max(d.points[0], 0.25 * G); }
+    const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(v, b, 0, ax, ay + 0.022 + lift, az, G, 0.55, 0.525); v[ARMS + GRIP] = mix(v[ARMS + GRIP], pinch, G); d.points[0] = Math.max(d.points[0], 0.25 * G); }
     const muses = pauses(d, 6, 0.07, 0.02) * (1 - G * 0.6); if (muses > 0) { const h = v[HIPS + 1]; reach(1, -0.060 + 0.6 * Math.sin(v[BREAST]), h + 0.445, v[HIPS + 2] - 0.300 + 0.15 * v[BREAST + 1], 0.55, 0.40, 0.55, 0.75, 0.1, muses, 0.5, 0.95, 0.0); } focus = hasAt ? 1 : 0.6; if (!hasAt) { fx = 0; fy = 0.35; fz = -0.55; focus = 0.75; }
   } else if (does === "turns" && hasAt && !walks) {
     // Both hands on the handle: arms and back go round with it.
@@ -213,6 +213,10 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
   d.shown.set(v); bendBack(b, v); bendLimbs(b, v); d.grip[0] = v[ARMS + GRIP]; d.grip[1] = v[ARMS + LIMB + GRIP]; void F; void fist; void S;
 }
 const CALM = { x: 0, z: 0 };
+/** Whoever cannot reach a place with their hand bends towards it: the back first, then the hips. */
+function lean(v: Pose, b: Bones, i: number, x: number, y: number, z: number, much: number): void {
+  for (let n = 0; n < 2; n++) { bendBack(b, v); shoulder(b, i, 0.05, 0.1, S); const short = clamp(Math.hypot(x - S[0], y - S[1], z - S[2]) - 0.63, 0, 0.4) * much; if (short < 0.005) return; v[BREAST + 1] -= short * 1.5; v[HIPS_TURN + 1] -= short * 0.9; v[BREAST] += short * 0.5 * (i ? 1 : -1) * -1; }
+}
 /** A fingertip goes to a place: the wrist stays a hand's length short of it, on the line from the shoulder. `flat`: how far the hand comes from above. `far`: where the arm is stretched. */
 function touch(v: Pose, b: Bones, i: number, x: number, y: number, z: number, much: number, flat: number, most = 0.525): void {
   bendBack(b, v); shoulder(b, i, 0.05, 0.1, S); let dx = x - S[0], dy = y - S[1], dz = z - S[2]; const far = Math.hypot(dx, dy, dz) || 1, hand = 0.172; dx /= far; dy /= far; dz /= far; let hx = dx, hy = dy - flat, hz = dz; const l = Math.hypot(hx, hy, hz) || 1; hx /= l; hy /= l; hz /= l;
