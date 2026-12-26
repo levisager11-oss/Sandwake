@@ -372,7 +372,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       saltUniforms.uHungOn.value = hung?.active ? 1 : 0;
       if (hung?.active) { saltUniforms.uHung.value = hung.texture; saltUniforms.uHungAt.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); }
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
-      over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
+      over.draw(renderer, camera, post.target.texture, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
       numbers.triangles = sand.triangles; numbers.lands = sand.covers.told;
       numbers.work = performance.now() - began;

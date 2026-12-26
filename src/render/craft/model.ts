@@ -198,7 +198,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     if (to === folded && taken === sat) return;
     const other = !to !== !folded || taken !== sat;
     if (to !== folded) foldPillion(pillion!, to, (joint, f) => put(joint, f, false));
-    folded = to; sat = taken;
+    folded = to; sat = taken; skin.tied = to;
     if (other) dress();
   }
   function berth(out: Berth): void {
