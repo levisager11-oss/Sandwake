@@ -11,7 +11,7 @@ export const SPREAD = [0.95, 0.42, 0.40, 0.36] as const;
 
 const ridge = (v: number): number => 1 - Math.abs(2 * v - 1);
 /** Folds that were pressed into the cloth: how often each runs over the square, both ways, and how deep it is. */
-const PRESSED = [[1, 2, 1], [2, -1, 0.9], [3, 2, 0.55], [-2, 5, 0.42], [5, 3, 0.36], [-6, 4, 0.30], [4, 9, 0.22], [-9, 5, 0.20], [11, 6, 0.15]] as const;
+const PRESSED = [[1, 2, 1.9], [2, -1, 1.7], [3, 2, 1.0], [-2, 5, 0.62], [5, 3, 0.42], [-6, 4, 0.24], [4, 9, 0.10]] as const;
 
 /** In small steps. */
 export function* paintSheet(): Generator<void, DataArrayTexture> {
@@ -32,7 +32,7 @@ export function* paintSheet(): Generator<void, DataArrayTexture> {
             const [kx, ky, deep] = PRESSED[i], w = (x * kx + y * ky) / N + i * 0.37 + 0.34 * (i % 2 ? big : warp), t = w - Math.floor(w), side = t < 0.5 ? t : 1 - t, here = Math.max(0, (i % 3 === 0 ? mid : i % 3 === 1 ? warp : big) - 0.30) * 2.2;
             folds += deep * 2 * side * here; const line = Math.max(0, 1 - Math.min(side, 0.5 - side) * (22 / (0.4 + Math.hypot(kx, ky) * 0.35))); rubbed = Math.max(rubbed, line * line * Math.min(1, here) * (0.5 + 0.5 * deep));
           }
-          high[k] = 0.62 * folds + 0.25 * big + 0.05 * small + 0.035 * grit; tone[k] = 0.45 + 0.30 * (warp - 0.5) + 0.24 * (small - 0.5) + 0.20 * rubbed + 0.16 * (grit - 0.5); dull[k] = 0.60 + 0.15 * rubbed + 0.24 * (small - 0.5);
+          high[k] = 0.62 * folds + 0.15 * big + 0.035 * small + 0.035 * grit; tone[k] = 0.46 + 0.17 * (warp - 0.5) + 0.20 * (small - 0.5) + 0.20 * rubbed + 0.16 * (grit - 0.5); dull[k] = 0.60 + 0.15 * rubbed + 0.24 * (small - 0.5);
         } else if (layer === 1) {
           // Leather: a fine grain, lines where it bends, scuffs.
           const line = Math.max(ridge(big) ** 12, 0.8 * ridge(mid) ** 10), pore = Math.max(0, 0.55 - grit) * 2;

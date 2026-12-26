@@ -14,8 +14,8 @@ const TRUNK = [
 const row = [0, 0, 0, 0], round = (v: number, n: number): number => Math.sign(v) * Math.abs(v) ** n;
 /** Folds of the upper part: drawn together over the belt, pulled from the armpits, hollow between the shoulder blades. */
 function crumple(y: number, a: number): number {
-  const over = bell((y - 1.115) / 0.075), pleats = over * (0.0065 * noise(a * 5.2 + 40, y * 5, 511) + 0.004 * noise(a * 11 + 9, y * 9, 512));
-  const side = Math.abs(Math.sin(a)), pull = 0.0055 * noise(a * 2.6 + 7, y * 17 + 2.5 * side, 513) * ease(1.12, 1.22, y) * (1 - ease(1.38, 1.46, y));
+  const over = bell((y - 1.115) / 0.075), pleats = over * (0.0095 * noise(a * 4.4 + 40, y * 5, 511) + 0.004 * noise(a * 11 + 9, y * 9, 512));
+  const side = Math.abs(Math.sin(a)), pull = 0.0095 * noise(a * 2.2 + 7, y * 14 + 2.5 * side, 513) * ease(1.12, 1.22, y) * (1 - ease(1.38, 1.46, y));
   return over * 0.006 + pleats + pull - 0.010 * bell((a - PI) / 0.5) * bell((y - 1.27) / 0.16);
 }
 /** A place on the outside of the coat above the hips, `off` metres away from it. */
@@ -86,7 +86,7 @@ function laySleeves(cut: Cut): void {
     const s = mix(-0.085, 0.465, v ** 1.2), a = u * TAU, ahead = Math.cos(a), over = Math.sin(a); // (ahead: to the front; over: to the outside)
     // Cloth is pressed together in the crook of the arm, runs round it in long folds above, and lies in rings where the glove holds it.
     const crook = bell((s - ARM) / 0.11), rings = bell((s - 0.43) / 0.07);
-    const fold = crook * (0.0070 * noise(s * 38, ahead * 1.6 + side * 3, 531) * (0.55 + 0.45 * ahead) + 0.005 * Math.max(0, -ahead)) + 0.0050 * noise(s * 13 + a * 0.75, over * 1.2 + side * 5, 532) * ease(0.02, 0.12, s) + rings * 0.0045 * noise(s * 52, a * 0.6, 533);
+    const fold = crook * (0.0095 * noise(s * 34, ahead * 1.6 + side * 3, 531) * (0.55 + 0.45 * ahead) + 0.005 * Math.max(0, -ahead)) + 0.0090 * noise(s * 12 + a * 0.75, over * 1.2 + side * 5, 532) * ease(0.02, 0.12, s) + rings * 0.0045 * noise(s * 52, a * 0.6, 533);
     // It comes out of the trunk level, and bends down round the shoulder.
     const lie = mix(PI / 2, OUT, ease(-0.055, 0.045, s)), sx = Math.sin(lie), cx = Math.cos(lie), r = table(SLEEVE, s, thick)[0] + fold;
     const x = s < 0 ? s * 0.97 : ALONG[0] * s, y = (s < 0 ? s * -0.10 : ALONG[1] * s) - 0.008 * ease(0.06, -0.02, s);
@@ -99,7 +99,7 @@ function laySleeves(cut: Cut): void {
 }
 
 /** Folds of the skirts: none under the belt but its pleats, deep and slow ones at the hem. */
-const sway = (u: number, v: number, side: number): number => v ** 0.8 * 0.034 * noise(u * 0.85 + side * 9, v * 0.30, 541) + (1 - v) ** 2 * 0.009 * noise(u * 3.6 + side * 5, v * 1.4, 542) + 0.004 * noise(u * 2.2, v * 3.4 + side, 543);
+const sway = (u: number, v: number, side: number): number => v ** 0.7 * 0.046 * noise(u * 0.95 + side * 9, v * 0.30, 541) + (1 - v) ** 2 * 0.009 * noise(u * 3.6 + side * 5, v * 1.4, 542) + 0.004 * noise(u * 2.2, v * 3.4 + side, 543);
 function laySkirts(cut: Cut): void {
   const cols = COLS - 1, rows = ROWS - 1;
   const cloth = (u: number, v: number, side: number, off: number, p: Point): void => {
@@ -133,7 +133,7 @@ export function layBelt(cut: Cut): void {
   }, { closed: true, flip: true, steps: true });
   // Its end hangs down beside the buckle.
   cut.net([[2, 5]], LEATHER, (u, v, p) => { onTrunk(1.075, -0.42 - 0.5 * v ** 1.4 * 0.3, 0.013 + 0.012 * v, p); const c = (u - 0.5) * 0.038 * (v > 0.95 ? 0.4 : 1); p.x += c * 0.85; p.y = 1.075 - 0.13 * v + c * 0.35 - 0.02 * (1 - v); p.z -= 0.004 * Math.abs(c) * 20; p.a = PELVIS; p.u = v * 0.15; p.v = 0.4 + c; p.wear = u === 0.5 ? 0.1 : 0.9; }, { flip: true, steps: true });
-  const at = [0, 0, 0]; onTrunk(1.075, -0.12, 0.013, at);
+  const at = [0, 0, 0]; onTrunk(1.075, -0.12, 0.019, at);
   // (A square of four bars, and the tongue across it.)
   const w = 0.033, h = 0.031, nose = (x: number, y: number, out: number, p: Point): void => { p.x = at[0] + x; p.y = at[1] + y; p.z = at[2] - out + 1.2 * x * x; p.a = PELVIS; p.b = BELLY; p.w = 0.5; p.shade = 1; };
   cut.net([[4, 4]], BRASS, (u, v, p) => {

@@ -14,7 +14,7 @@ function onHead(y: number, a: number, off: number, p: Point): void {
   p.x = dx + s / l * off * (1 - up * 0.6); p.y = y + off * up; p.z = Z + dz - c / l * off * (1 - up * 0.6); p.a = HEAD;
 }
 /** Where the cap ends below: over the goggles, under the ears, at the nape. */
-const brim = (a: number): number => { const c = Math.cos(a); return c > 0 ? mix(1.703, 1.588, ease(0.60, 0.20, c)) : mix(1.588, 1.574, -c); };
+const brim = (a: number): number => { const c = Math.cos(a); return c > 0 ? mix(1.700, 1.588, ease(0.66, 0.20, c)) : mix(1.588, 1.574, -c); };
 
 export function layHead(cut: Cut): void {
   const crown = MID + HIGH;
@@ -27,8 +27,8 @@ export function layHead(cut: Cut): void {
   }, { closed: true });
   // Its lining of sheepskin comes out all along the edge.
   cut.net([[18, 2], [10, 1]], FLEECE, (u, v, p) => {
-    const a = u * TAU, r = v * PI * 1.25 - 0.3, thick = 0.0085 + 0.002 * noise(a * 9, 3, 553), y = brim(a) - 0.004 - Math.cos(r) * -thick * 0.9;
-    onHead(y, a, mix(0.0115, 0.003, ease(0.30, 0.62, Math.cos(a))) + Math.sin(r) * thick, p); p.u = a * 0.085; p.v = v * 0.03; p.shade = mix(0.9, 0.5, v); p.dust = 0.35;
+    const a = u * TAU, r = v * PI * 1.25 - 0.3, thick = 0.0062 + 0.0015 * noise(a * 9, 3, 553), y = brim(a) - 0.004 - Math.cos(r) * -thick * 0.9;
+    onHead(y, a, mix(0.0115, 0.002, ease(0.30, 0.62, Math.cos(a))) + Math.sin(r) * thick, p); p.u = a * 0.085; p.v = v * 0.03; p.shade = mix(0.9, 0.5, v); p.dust = 0.35;
   }, { closed: true });
   // Its seams stand up like cords: one over the crown, one on either side of that.
   for (const e of [-0.56, 0, 0.56]) cut.net([[2, 9]], CAP, (u, v, p) => {

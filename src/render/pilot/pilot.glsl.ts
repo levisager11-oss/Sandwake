@@ -151,7 +151,7 @@ void main() {
     vec2 on = vec2(vOn.x * 0.36, vOn.y); t = texture(uSheet, vec3(on / 0.2, 3.0)); tone = t.z; lean = t.xy * 2.0 - 1.0; lean.y += 1.1 * (0.5 - k) * close + 1.2 * smoothstep(0.86, 1.0, k); open *= mix(0.55, 1.0, rim); wear = 0.5 * smoothstep(0.75, 0.9, k) * smoothstep(1.0, 0.95, k);
   }
   if (inside) { colour = part == ${M.COAT} ? vec3(0.115, 0.092, 0.066) : colour * 0.8; open *= 0.45; wear = 0.0; }
-  if (part != ${M.GLASS} && part != ${M.STICK}) N = leaned(G, -lean * (square == 0 ? 0.62 : part == ${M.FLEECE} ? 1.6 : 0.68) * mix(0.45, 1.0, close), vOn);
+  if (part != ${M.GLASS} && part != ${M.STICK}) N = leaned(G, -lean * (square == 0 ? 0.80 : part == ${M.FLEECE} ? 1.6 : 0.68) * mix(0.45, 1.0, close), vOn);
   float grit = tone - 0.48;
   colour *= clamp(1.0 + 2.1 * grit, 0.3, 2.2);
   if (part == ${M.COAT}) {
@@ -161,7 +161,7 @@ void main() {
   } else if (part == ${M.SCARF} || part == ${M.WOOL} || part == ${M.WRAP} || part == ${M.FLEECE}) {
     colour = mix(colour, colour * 1.25 + 0.03, 0.6 * wear); shine = 0.012;
   } else if (part == ${M.BRASS}) {
-    metal = 1.0; dull = mix(0.52, 0.26, wear) + 0.25 * grit; colour = mix(vec3(0.155, 0.098, 0.050), vec3(0.640, 0.455, 0.210), smoothstep(0.15, 0.8, wear + grit)); dust *= 0.5;
+    metal = 1.0; dull = mix(0.58, 0.36, wear) + 0.25 * grit; colour = mix(vec3(0.140, 0.090, 0.048), vec3(0.500, 0.350, 0.165), smoothstep(0.15, 0.95, wear + 1.4 * grit)); dust *= 0.5;
   } else if (part == ${M.HORN}) { dull = 0.35; }
   else if (part != ${M.GLASS}) {
     // Leather: rubbed to a paler, smoother skin at its edges.

@@ -6,6 +6,8 @@ import { CHEST, COLS, DROP, EACH, ease, HEAD, mix, PELVIS, REACH, REST, ROWS, SH
 import { onTrunk } from "./coat";
 import type { Bones } from "./bones";
 
+/** Two points of the scarf with one between them are never closer than this (m). */
+const BENDS = 1.72 * REACH;
 const PANEL = COLS * ROWS, SKIRTS = 2 * PANEL, SCARF = TAIL_COLS * TAIL_ROWS, ALL = SKIRTS + SCARF;
 /** As they were cut, about the hips; and, for the skirts, how far each point is from the one below and beside it. */
 const cutAt = new Float64Array(SKIRTS * 3), beside = new Float64Array(SKIRTS);
@@ -126,6 +128,8 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): 
         if (at[k + 1] < w.floor + 0.015) at[k + 1] = w.floor + 0.015;
         const dx = at[k] - at[p], dy = at[k + 1] - at[p + 1], dz = at[k + 2] - at[p + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = l > REACH ? REACH / l : l < REACH * 0.75 ? REACH * 0.75 / l : 1;
         at[k] = at[p] + dx * q; at[k + 1] = at[p + 1] + dy * q; at[k + 2] = at[p + 2] + dz * q;
+        // (Wool that is folded over itself opens again: it never bends sharply.)
+        if (r > 1) { const j = p - TAIL_COLS * 3, x = at[k] - at[j], y = at[k + 1] - at[j + 1], z = at[k + 2] - at[j + 2], f = Math.sqrt(x * x + y * y + z * z) || 1e-6, o = f < BENDS ? (BENDS / f - 1) * 0.5 : 0; if (o) { at[k] += x * o; at[k + 1] += y * o; at[k + 2] += z * o; } }
       }
       // Its two edges stay as far apart as the cloth is wide.
       const a = i * 3, c = a + 3, dx = at[c] - at[a], dy = at[c + 1] - at[a + 1], dz = at[c + 2] - at[a + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = (l - wide) / l * 0.5;
