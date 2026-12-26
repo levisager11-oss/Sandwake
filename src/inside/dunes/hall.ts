@@ -1,13 +1,17 @@
 // The inside of a haven in the rock of the dunes: a hall round a deep well. An arcade carries a gallery round most of it, a stair leads up along the wall, and
 // over it stands a dome pierced with many small holes, as in old bath houses: discs of sunlight wander over walls and floor all day long.
-import { noise } from "../world/noise";
-import { alongSide, alongWall, arch, ASHLAR, between, clamp, COURSES, holed, LIMED, mix, onFloor, round, smooth, TAU, through, WORN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "./form";
+import { noise } from "../../world/noise";
+import { alongSide, alongWall, arch, ASHLAR, between, clamp, COURSES, holed, LIMED, mix, onFloor, round, smooth, TAU, through, WORN, WOVEN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 
 const D = Math.PI / 180;
 /** The hall at its foot; the well with its wall; the arcade and the gallery on it (m). */
 export const HALL = { r: 12.6, well: 3.05, rim: 3.55, lip: 0.95, water: -12.2, front: 9.1, back: 9.8, floor: 5.2, under: 4.72, rail: 6.15, inner: 9.38, /** Half the width of the gate, its height, and how deep its passage is. */ gate: 1.15, tall: 3.0, deep: 2.6 } as const;
 /** The stair goes up from here to here, the gallery from there on round to here (radians). */
 export const STAIR = { from: 15 * D, to: 57 * D, inner: 10.9, steps: 26 } as const, GALLERY = { from: 57 * D, to: 330 * D, bays: 11 } as const;
+/** From the end of the gallery a balcony of wood leads on over the gate, to a window through which one sees one's aircraft: up to which angle, and how far out it stands (m from the middle). The window: its middle, its sill, half its width, its height. */
+export const BALCONY = { to: 349 * D, inner: 10.85, bars: 1.0 } as const, LOOKOUT = { turn: -20 * D, sill: 6.12, half: 0.66, high: 2.55, /** Where one sits before it. */ seat: 11.28 } as const;
+/** The bucket wheel over the well: how high its axle lies, how large it is, how far apart its posts stand; and where the wheel is with which one turns it. */
+export const WHEEL = { y: 2.42, r: 1.42, posts: 3.92, hand: 4.28 } as const;
 /** The dome: half an egg on the wall, from `foot` up, with an eye in its top; and the rings of holes in it: how far from the middle, how many, how large, and by what share of a step each is turned. */
 export const DOME = { foot: 8.5, wide: 12.6, high: 9.1, eye: 1.7, rings: [[4.3, 8, 0.24, 0], [7.2, 12, 0.28, 0.5], [9.8, 16, 0.31, 0], [11.45, 20, 0.33, 0.5]] } as const;
 export const domeAt = (r: number): number => DOME.foot + DOME.high * Math.sqrt(Math.max(0, 1 - (r / DOME.wide) ** 2));
@@ -20,7 +24,7 @@ const BLOCKS = of(ASHLAR, [0.83, 0.775, 0.68]), VAULTED = of(COURSES, [0.82, 0.7
 const SLABS = of(WORN, [0.74, 0.685, 0.595], 0.8, 0.24), WOOD: Stuff = { skin: 2, size: 1.7, tint: [0.235, 0.145, 0.085], shine: 0.10, rough: 0.8 }, WATER: Stuff = { skin: 1, size: 5, tint: [0.02, 0.045, 0.05], shine: 1, rough: 0 };
 /** A bench along the wall under the gallery, where there is no door: how deep and how high. */
 export const BENCH = { deep: 0.46, high: 0.44 } as const;
-const cloth = (tint: P3): Stuff => ({ skin: 1, size: 0.9, tint, shine: 0, rough: 0.25 });
+const cloth = (tint: P3, stripes = 0): Stuff => ({ skin: WOVEN, size: stripes, tint, shine: 0, rough: 1 });
 
 /** How far the wall stands from the middle, in each height, before anybody has hewn it. */
 const wide = (y: number): number => y < DOME.foot ? 12.6 + 0.22 * Math.sin(Math.PI * clamp(y / DOME.foot, 0, 1)) : DOME.wide * Math.sqrt(Math.max(0, 1 - ((y - DOME.foot) / DOME.high) ** 2));
@@ -30,7 +34,7 @@ const wall = (a: number, y: number): P3 => round(a, wide(y) + hewn(a, y), y);
 
 export function duneHall(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [];
-  const add = (name: string, stuff: Stuff, nu: number, nv: number, at: Surface["at"], lay?: Surface["lay"]): void => { surfaces.push({ name, stuff, nu, nv, at, lay }); };
+  const add = (name: string, stuff: Stuff, nu: number, nv: number, at: Surface["at"], lay?: Surface["lay"], hangs?: number): void => { surfaces.push({ name, stuff, nu, nv, at, lay, hangs }); };
   /** The frame of an opening: a band of wedge stones round it, `wide` metres, that stands out by `proud`. `place` puts x (to the right), y (up) and how far it stands out where they belong. */
   const frame = (name: string, place: (x: number, y: number, out: number) => P3, shape: (t: number) => [number, number], wide: number, proud: number, nu = 26, from = 0): void => {
     // (Outwards from the opening: across its outline.)
@@ -78,18 +82,17 @@ export function duneHall(): Room {
   for (let k = 0; k < GALLERY.bays; k++) {
     const a0 = GALLERY.from + BAY * k, a1 = a0 + BAY, door = k === 2 || k === 5 || k === 8, name = "bay " + k;
     if (door) {
-      open(name, PLASTER, a0, a1, 0, HALL.under + 0.05, 0.85, 2.55, 1.05, 1.1); const am = (a0 + a1) / 2, s = Math.sin(am), c = Math.cos(am), r = HALL.r + 0.55;
-      add(name + " cloth", cloth(([[0.30, 0.045, 0.035], [0.045, 0.075, 0.20], [0.42, 0.21, 0.045]] as P3[])[(k - 2) / 3]), 26, 6, (u, v) => { const x = mix(0.95, -0.95, u), q = r + 0.05 * Math.sin(u * 31) * (1 - 0.4 * v) + 0.03 * Math.sin(u * 13 + 2); return [s * q + c * x, mix(0.04, 2.62, v), c * q - s * x]; });
-      add(name + " end", PLASTER, 2, 2, (u, v) => { const x = mix(-1, 1, u), q = HALL.r + 1.38; return [s * q - c * x, 2.7 * v, c * q + s * x]; });
-      add(name + " floor", SLABS, 2, 2, (u, v) => { const x = mix(-0.95, 0.95, u), q = mix(HALL.r + 1.4, HALL.r - 0.1, v); return [s * q + c * x, 0, c * q - s * x]; }, onFloor);
+      open(name, PLASTER, a0, a1, 0, HALL.under + 0.05, 0.85, 2.55, 1.05, 0.34); const am = (a0 + a1) / 2, s = Math.sin(am), c = Math.cos(am), r = HALL.r + 0.55;
+      add(name + " cloth", cloth(([[0.235, 0.062, 0.045], [0.050, 0.078, 0.165], [0.36, 0.215, 0.075]] as P3[])[(k - 2) / 3], 0.52), 26, 6, (u, v) => { const x = mix(0.95, -0.95, u), q = r + 0.05 * Math.sin(u * 31) * (1 - 0.4 * v) + 0.03 * Math.sin(u * 13 + 2); return [s * q + c * x, mix(0.04, 2.62, v), c * q - s * x]; }, (_, u, v) => [mix(0.95, -0.95, u), v * 2.6], 1);
+      add(name + " floor", SLABS, 2, 2, (u, v) => { const x = mix(-0.95, 0.95, u), q = mix(13.2, HALL.r - 0.1, v); return [s * q + c * x, 0, c * q - s * x]; }, onFloor);
     } else { face(name, PLASTER, a0, a1, 0, HALL.under + 0.05); const e = 0.5 / 12.6, rb = HALL.r - BENCH.deep; block("bench " + k, BLOCKS, (a0 + a1) / 2, (a1 - a0) / 2 * 12.3 - 0.5, rb, HALL.r + 0.3, 0, BENCH.high, false, false); add("bench seat " + k, CARVED, 4, 1, (u, v) => round(mix(a0 + e, a1 - e, u), mix(HALL.r + 0.2, rb - 0.04, v), BENCH.high)); add("bench lip " + k, CARVED, 4, 2, (u, v) => round(mix(a1 - e, a0 + e, u), rb - 0.04 + 0.02 * Math.abs(v - 0.5), mix(BENCH.high - 0.07, BENCH.high, v))); }
   }
   // Over the gate three windows look out to the table; elsewhere bare rock, with two doors onto the gallery.
   for (const [k, am] of [-20, 0, 20].entries()) {
-    const a0 = (am - 10) * D, a1 = (am + 10) * D, y0 = 6.7, y1 = VAULT; face("sill " + k, BLOCKS, a0, a1, HALL.floor, y0); open("window " + k, BLOCKS, a0, a1, y0, y1, 0.52, 2.5, 1.1, 1.7);
-    openings.push({ kind: "window", turn: am * D, near: HALL.r, far: HALL.r + 2.0, wide: 1.04, low: y0, high: y0 + 2.35, aside: 0 });
+    const a0 = (am - 10) * D, a1 = (am + 10) * D, out = k === 0, y0 = out ? LOOKOUT.sill : 6.7, y1 = VAULT, half = out ? LOOKOUT.half : 0.52, high = out ? LOOKOUT.high : 2.5; face("sill " + k, BLOCKS, a0, a1, HALL.floor, y0); open("window " + k, BLOCKS, a0, a1, y0, y1, half, high, 1.1, 1.7);
+    openings.push({ kind: "window", turn: am * D, near: HALL.r, far: HALL.r + 2.0, wide: 2 * half, low: y0, high: y0 + high - 0.15, aside: 0 });
   }
-  { const doors = [118, 243], from = 30, to = 330; let at = from; for (const d of [...doors, to + 9]) { const end = Math.min(d - 9, to); for (let a = at; a < end - 0.01;) { const b = Math.min(end, a + 31); face("upper " + Math.round(a), BLOCKS, a * D, b * D, HALL.floor, VAULT); a = b; } if (d < to) { open("upper door " + d, BLOCKS, (d - 9) * D, (d + 9) * D, HALL.floor, VAULT, 0.8, 2.45, 1.05, 1.0); at = d + 9; const am = d * D, s = Math.sin(am), c = Math.cos(am); add("upper cloth " + d, cloth(d < 200 ? [0.36, 0.30, 0.20] : [0.16, 0.20, 0.13]), 22, 5, (u, v) => { const x = mix(0.9, -0.9, u), q = HALL.r + 0.5 + 0.05 * Math.sin(u * 27 + 1); return [s * q + c * x, HALL.floor + mix(0.04, 2.5, v), c * q - s * x]; }); add("upper sill " + d, SLABS, 2, 2, (u, v) => { const x = mix(-0.9, 0.9, u), q = mix(HALL.r + 1.3, HALL.r - 0.5, v); return [s * q + c * x, HALL.floor, c * q - s * x]; }); } } }
+  { const doors = [118, 243], from = 30, to = 330; let at = from; for (const d of [...doors, to + 9]) { const end = Math.min(d - 9, to); for (let a = at; a < end - 0.01;) { const b = Math.min(end, a + 31); face("upper " + Math.round(a), BLOCKS, a * D, b * D, HALL.floor, VAULT); a = b; } if (d < to) { open("upper door " + d, BLOCKS, (d - 9) * D, (d + 9) * D, HALL.floor, VAULT, 0.8, 2.45, 1.05, 1.0); at = d + 9; const am = d * D, s = Math.sin(am), c = Math.cos(am); add("upper leaf " + d, { ...WOOD, tint: [0.29, 0.185, 0.11] }, 2, 4, (u, v) => { const x = mix(0.95, -0.95, u), q = HALL.r + 0.42; return [s * q + c * x, HALL.floor + 2.6 * v, c * q - s * x]; }, (_, u, v) => [v * 2.6, u * 1.9]); for (const h of [0.45, 1.75]) add(`upper leaf ${d} band ${h}`, { skin: 3, size: 0.6, tint: [0.10, 0.085, 0.075], shine: 0.25, rough: 0.6 }, 1, 2, (u, v) => { const x = mix(0.78, -0.78, u), q = HALL.r + 0.40 - 0.012 * Math.sin(Math.PI * v); return [s * q + c * x, HALL.floor + h + 0.10 * v, c * q - s * x]; }, (_, u, v) => [u * 1.5, v * 0.1]); add("upper sill " + d, SLABS, 2, 2, (u, v) => { const x = mix(-0.9, 0.9, u), q = mix(HALL.r + 1.3, HALL.r - 0.5, v); return [s * q + c * x, HALL.floor, c * q - s * x]; }); } } }
   // (Up the dome in even steps of its slope, or its top would be a handful of slivers.)
   const slope = (v: number): number => { const t = mix(Math.asin((VAULT - DOME.foot) / DOME.high), Math.asin((EYE - DOME.foot) / DOME.high), v); return DOME.foot + DOME.high * Math.sin(t); };
   // In bands, each as high as the courses take to begin anew, and round each go as many stones as fit there: so they are as large at the top as at the foot.
@@ -122,7 +125,26 @@ export function duneHall(): Room {
   // Its two ends: the first where the stair comes up, the other high over the way in.
   for (const [a, e] of [[GALLERY.from, -1], [GALLERY.to, 1]] as const) {
     const P = (r: number, y: number): P3 => round(a, r, y), STONE = CARVED, name = e < 0 ? "end by the stair" : "end by the gate", side = (what: string, stuff: Stuff, r0: number, r1: number, y0: number, y1: number): void => add(name + what, stuff, 2, 2, e < 0 ? between(P(r0, y0), P(r1, y0), P(r0, y1), P(r1, y1)) : between(P(r1, y0), P(r0, y0), P(r1, y1), P(r0, y1)), stuff === WOOD ? undefined : alongSide);
-    side(" pillar", BLOCKS, front, back, 0, floor); side(" rail", PLASTER, front, inner, floor, rail); if (e > 0) { side(" floor", STONE, back, HALL.r + 0.1, under, floor); side(" bar", WOOD, inner, HALL.r + 0.1, floor + 0.9, floor + 1.0); } else side(" floor", STONE, back, STAIR.inner, under, floor);
+    side(" pillar", BLOCKS, front, back, 0, floor); side(" rail", PLASTER, front, inner, floor, rail); if (e > 0) { side(" floor", STONE, back, HALL.r + 0.1, under, floor); } else side(" floor", STONE, back, STAIR.inner, under, floor);
+  }
+
+  // --- The balcony: planks on beams that stand out of the wall, a railing of old spars, a bench before the window ------------------------
+  {
+    const { to, inner: ri, bars } = BALCONY, from = GALLERY.to, wide_ = to - from, SPAR: Stuff = { skin: 2, size: 1.5, tint: [0.33, 0.245, 0.165], shine: 0.08, rough: 0.8 };
+const planks = 11, deep = HALL.r + 0.12 - ri; for (let k = 0; k < planks; k++) { const q0 = ri + deep * k / planks + 0.006, q1 = ri + deep * (k + 1) / planks - 0.006, t = 0.80 + 0.36 * ((k * 0.618) % 1), y = floor + 0.004 * Math.sin(k * 5); add("plank " + k, { ...SPAR, tint: [SPAR.tint[0] * t, SPAR.tint[1] * t, SPAR.tint[2] * t * 0.98] }, 10, 1, (u, v) => round(mix(from, to, u), mix(q1, q0, v), y), (_, u, v) => [u * wide_ * 12 + k * 0.77, v * 0.16 + k * 0.31]); }
+    add("balcony below", WOOD, 10, 3, (u, v) => round(mix(to, from, u), mix(HALL.r + 0.12, ri, v), floor - 0.07), (p, u, v) => [u * wide_ * 12, v * 1.9]);
+    add("balcony edge", WOOD, 10, 2, (u, v) => round(mix(to, from, u), ri - 0.01 * Math.sin(Math.PI * v), mix(floor - 0.12, floor + 0.02, v)), (_, u, v) => [u * wide_ * 11, v * 0.14]);
+    const spar = (name: string, a: P3, b: P3, r0: number, r1 = r0): void => { const d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), w: P3 = [d[0] / l, d[1] / l, d[2] / l], k: P3 = Math.abs(w[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0], e0: P3 = [k[1] * w[2] - k[2] * w[1], k[2] * w[0] - k[0] * w[2], k[0] * w[1] - k[1] * w[0]], q = Math.hypot(...e0), e: P3 = [e0[0] / q, e0[1] / q, e0[2] / q], f: P3 = [w[1] * e[2] - w[2] * e[1], w[2] * e[0] - w[0] * e[2], w[0] * e[1] - w[1] * e[0]]; add(name, SPAR, 8, Math.max(1, Math.ceil(l / 0.8)), (u, v) => { const t = TAU * u, rr = mix(r0, r1, v), p = Math.cos(t) * rr, o = Math.sin(t) * rr; return [a[0] + d[0] * v + e[0] * p + f[0] * o, a[1] + d[1] * v + e[1] * p + f[1] * o, a[2] + d[2] * v + e[2] * p + f[2] * o]; }, (_, u, v) => [v * l, u * TAU * r0 + name.length * 0.31]); };
+    const posts = 6; for (let k = 0; k < posts; k++) { const a = mix(from + 0.5 / ri, to - 0.06 / ri, k / (posts - 1)); spar("post " + k, round(a, ri + 0.06, floor), round(a, ri + 0.06, floor + bars + 0.06), 0.034, 0.028); if (k < posts - 1) { const b = mix(from + 0.5 / ri, to - 0.06 / ri, (k + 1) / (posts - 1)); for (const [n, h] of [[0, 0.42], [1, bars]] as const) spar(`bar ${k} ${n}`, round(a, ri + 0.06, floor + h), round(b, ri + 0.06, floor + h), n ? 0.03 : 0.02); } }
+    for (const [n, h] of [[0, 0.42], [1, bars]] as const) { spar("last bar " + n, round(to - 0.06 / ri, ri + 0.06, floor + h), round(to - 0.06 / HALL.r, HALL.r + 0.05, floor + h), n ? 0.03 : 0.02); spar("first bar " + n, round(from + 0.02, front, floor + h), round(from + 0.5 / ri, ri + 0.06, floor + h), n ? 0.03 : 0.02); }
+    for (const [k, t] of [0.12, 0.5, 0.9].entries()) { const a = mix(from, to, t); spar("console " + k, round(a, HALL.r + 0.12, floor - 1.35), round(a, ri + 0.22, floor - 0.12), 0.075, 0.06); spar("joist " + k, round(a, HALL.r + 0.12, floor - 0.14), round(a, ri + 0.02, floor - 0.14), 0.065); }
+    // (It stands with its back to the railing, and whoever sits on it looks out.)
+    const am = LOOKOUT.turn + TAU, rs = LOOKOUT.seat; add("bench by the window", SPAR, 4, 2, (u, v) => round(mix(am - 0.075, am + 0.075, u), mix(rs + 0.19, rs - 0.19, v), floor + 0.45), (_, u, v) => [u * 1.7, v * 0.4]); add("bench by the window edge", SPAR, 4, 1, (u, v) => round(mix(am - 0.075, am + 0.075, u), rs + 0.19, floor + 0.40 + 0.05 * v), (_, u, v) => [u * 1.7, v * 0.05]); add("bench by the window back", SPAR, 4, 1, (u, v) => round(mix(am + 0.075, am - 0.075, u), rs - 0.19, floor + 0.40 + 0.05 * v), (_, u, v) => [u * 1.7, v * 0.05]);
+    for (const e of [-1, 1]) for (const q of [-1, 1]) spar(`bench leg ${e} ${q}`, round(am + e * 0.066, rs + q * 0.14, floor), round(am + e * 0.066, rs + q * 0.14, floor + 0.41), 0.022);
+    // --- What the bucket wheel stands in: a post on either side of the well, braced; and a trough that leads its water into a basin on the floor
+    const { y, posts: px } = WHEEL; for (const e of [-1, 1]) { spar("wheel post " + e, [e * px, 0, 0], [e * px, y + 0.34, 0], 0.13, 0.115); for (const f of [-1, 1]) spar(`wheel brace ${e} ${f}`, [e * px, 0, f * 0.95], [e * px, y - 0.55, f * 0.07], 0.06, 0.05); add("wheel foot " + e, CARVED, 10, 2, (u, v) => { const a = TAU * u, q = 0.27 - 0.03 * v; return [e * px + Math.sin(a) * q, 0.12 * v, Math.cos(a) * q]; }); }
+    const T0: P3 = [0, 1.92, -1.62], T1: P3 = [0, 1.30, -4.05]; for (const [n, x0, x1, h] of [["floor", -0.17, 0.17, 0], ["left", -0.17, -0.17, 1], ["right", 0.17, 0.17, -1]] as const) for (const w of [1, -1]) add(`trough ${n} ${w}`, SPAR, 2, 5, (u, v) => { const t = w > 0 ? u : 1 - u, at = h === 0 ? [mix(x0, x1, t), 0] : [x0 - h * 0.012 * (w > 0 ? 0 : 1), 0.17 * (h > 0 ? t : 1 - t)]; return [at[0], mix(T0[1], T1[1], v) + at[1] - (h === 0 && w < 0 ? 0.02 : 0), mix(T0[2], T1[2], v)]; }, (_, u, v) => [v * 2.5, u * 0.34]);
+    spar("trough prop", [0, 0, -3.72], [0, 1.36, -3.72], 0.045); add("trough basin", CARVED, 28, 7, (u, v) => { const a = TAU * u, w = Math.PI * v; return [Math.sin(a) * (v <= 0 ? 0.58 : 0.44 + 0.14 * Math.cos(w)), v <= 0 ? 0 : 0.46 * Math.min(1, Math.sin(w) ** 0.35) * (v >= 1 ? 0.7 : 1), -4.42 + Math.cos(a) * (v <= 0 ? 0.58 : 0.44 + 0.14 * Math.cos(w))]; }); add("basin water", WATER, 24, 2, (u, v) => { const a = TAU * u, q = 0.34 * (1 - v); return [Math.sin(a) * q, 0.36, -4.42 + Math.cos(a) * q]; });
   }
 
   // --- The stair ---------------------------------------------------------------------------------------------------------
@@ -133,7 +155,7 @@ export function duneHall(): Room {
   }
 
   // --- Cloths over the rail, and lamps -----------------------------------------------------------------------------------
-  for (const [k, tint, long] of [[1, [0.33, 0.05, 0.035], 2.7], [4, [0.05, 0.085, 0.22], 3.2], [6, [0.44, 0.23, 0.05], 2.4], [9, [0.30, 0.055, 0.06], 3.0]] as const) {
+  for (const [k, tint, long] of [[1, [0.245, 0.060, 0.045], 2.7], [4, [0.050, 0.080, 0.175], 3.2], [6, [0.37, 0.215, 0.075], 2.4], [9, [0.225, 0.060, 0.060], 3.0]] as const) {
     const am = GALLERY.from + BAY * k; add("banner " + k, cloth(tint), 14, 10, (u, v) => { const y = mix(rail - long, rail + 0.04, v); /* (It hangs over the ledges, and lies on the upper one.) */ return round(am + mix(0.72, -0.72, u) / front, front - mix(0.20, 0.10, smooth(floor + 0.1, rail, y)) - 0.03 * Math.sin(u * 17 + v * 2) * (1.2 - v), y); });
   }
   const lamp = (a: number, r: number, y: number, hangs: number, bright = 1): void => {
@@ -149,27 +171,35 @@ export function duneHall(): Room {
   for (const d of [80, 150, 200, 275, 312]) lamp(d * D, 12.05, 7.7, 0, 0.8);
 
   // --- For whoever walks ---------------------------------------------------------------------------------------------------
+  const over = (a: number): number => a < STAIR.from ? a + TAU : a; // (up on the gallery one goes on past the gate)
   const angle = (x: number, z: number): number => { const a = Math.atan2(x, z); return a < G0 ? a + TAU : a; };
   const steep = (a: number): number => clamp((a - STAIR.from) / (STAIR.to - STAIR.from), 0, 1) * floor;
   return {
     name: "dunes", surfaces, lamps, openings,
-    gate: { x: 0, z: HALL.r + 1.2, yaw: 0 },
+    gate: { x: 0, z: HALL.r + 1.2, yaw: 0 }, side: 1024, eyes: [10, 5.4], burn: [0.108, 0.36], probes: { from: [-12.5, 0.6, -12.5], to: [12.5, 9.6, 15], step: 1.25, up: 1.5 },
     floor(x, z, y) {
       const r = Math.hypot(x, z), a = angle(x, z); if (r < HALL.rim - 0.1) return -Infinity;
       if (a > GALLERY.from && a < GALLERY.to && r > inner - 0.2 && y > 3.4) return floor;
+      if (y > 3.4 && over(a) >= GALLERY.to && over(a) < BALCONY.to + 0.02 && r > BALCONY.inner - 0.2) return floor;
       if (a >= STAIR.from && a <= GALLERY.from && r > r0 - 0.15) { const h = steep(a); if (y > h - 1.3) return h; }
       return 0;
     },
     solid(at, y) {
       const B = 0.34; let r = Math.hypot(at.x, at.z) || 1e-6, a = angle(at.x, at.z); const to = (a2: number, r2: number): void => { a = a2; r = r2; at.x = Math.sin(a) * r; at.z = Math.cos(a) * r; };
+      if (y > 3.4 && over(a) > GALLERY.to - 0.03) {
+        // On the balcony: between its railing and the wall, round the bench, up to the window.
+        const o = Math.min(over(a), BALCONY.to - 0.38 / r), past = o > GALLERY.to + 0.30 / r; let q = clamp(r, (past ? BALCONY.inner + 0.06 : inner) + B, HALL.r - 0.30), t = o; const am = LOOKOUT.turn + TAU, da = (t - am) * q, dr = q - LOOKOUT.seat; if (Math.abs(da) < 0.86 + 0.26 && Math.abs(dr) < 0.19 + 0.26) { if (0.45 - Math.abs(dr) < 1.12 - Math.abs(da)) q = LOOKOUT.seat + 0.45; else t = am + Math.sign(da || 1) * 1.12 / q; } to(t, q); return;
+      }
       const high = a > GALLERY.from - 0.02 && y > 3.4, onStair = !high && a >= STAIR.from - 0.02 && a <= GALLERY.from + 0.02 && r > r0 - 0.2 && y > steep(a) - 1.3 && steep(a) > 0.45;
       if (high) {
         // Along the gallery, and down again where the stair comes up.
-        const e = 0.35 / r; if (a > GALLERY.to - e) to(GALLERY.to - e, r); if (a < GALLERY.from + e && r < r0 + B) { if (a < GALLERY.from) to(a, r0 + B); else to(GALLERY.from + e, r); }
+        const e = 0.35 / r; if (a < GALLERY.from + e && r < r0 + B) { if (a < GALLERY.from) to(a, r0 + B); else to(GALLERY.from + e, r); }
         to(a, clamp(r, inner + B, HALL.r - B)); return;
       }
       if (onStair) { to(a, clamp(r, r0 + B * 0.8, HALL.r - B)); return; }
       if (r < HALL.rim + B) to(a, HALL.rim + B);
+      // The posts of the wheel with their braces, the trough and its basin.
+      for (const [px, pz, hx, hz] of [[WHEEL.posts - 0.52, 0, 0.66, 0.95], [-WHEEL.posts + 0.52, 0, 0.66, 0.95], [0, -4.2, 0.54, 0.80]] as const) { const dx = at.x - px, dz = at.z - pz, w = hx + B, d = hz + B; if (Math.abs(dx) < w && Math.abs(dz) < d) { if (w - Math.abs(dx) < d - Math.abs(dz)) at.x = px + Math.sign(dx || px || 1) * w; else at.z = pz + Math.sign(dz || -1) * d; r = Math.hypot(at.x, at.z); a = angle(at.x, at.z); } }
       // Through the gate one goes straight.
       if (Math.abs(at.x) < HALL.gate + 0.3 && at.z > HALL.r - 1.2) { const deep = at.z > HALL.r - B; if (deep) at.x = clamp(at.x, -(HALL.gate - B), HALL.gate - B); at.z = Math.min(at.z, HALL.r + HALL.deep - 0.2); return; }
       { const k = Math.floor((a - GALLERY.from) / BAY), t = (a - GALLERY.from) / BAY - k, bench = k >= 0 && k < GALLERY.bays && k !== 2 && k !== 5 && k !== 8 && Math.min(t, 1 - t) * BAY * r > 0.5 - B, most = HALL.r - B - (bench ? BENCH.deep : 0); if (r > most) to(a, most); }

@@ -54,5 +54,10 @@ grey(np.concatenate([np.concatenate([small(M[..., o + k : o + k + 1])[..., 0] * 
 top = float(np.quantile(suns.max(-1), 0.9995)); v = np.sqrt(np.clip(suns / top, 0, 1)) * 255; wide = 512; rows = -(-Vn // wide); T = np.zeros((c["suns"] * rows, wide, 3), np.uint8)
 for k in range(c["suns"]): r = np.zeros((rows * wide, 3)); r[:Vn] = v[:, k]; T[k * rows : (k + 1) * rows] = r.reshape(rows, wide, 3).round()
 Image.fromarray(T, "RGB").save(to + ".sun.webp", lossless=True, method=6)
-json.dump({"side": n, "sum": c["sum"], "points": Vn, "wide": wide, "rows": rows, "sky": most[0], "lamps": most[1], "sun": top, "usual": [[float(np.median(A[:, k + q])) for q in range(3)] for k in (0, 3)]}, open(to + ".json", "w"))
+# The places for whatever moves: their light and where it comes from, and what the sun throws back there, one byte each (roots, and halves for directions).
+G = c["grid"]; pr = np.fromfile(D + "/probes.bin", np.float32).reshape(-1, 14 + c["suns"]).copy(); gy, gz, gx = np.mgrid[0 : G[1], 0 : G[2], 0 : G[0]]; at3 = np.stack([gx.ravel(), gy.ravel(), gz.ravel()], -1).astype(np.float32); inside = pr[:, 12] > 0.25
+if inside.any() and (~inside).any(): d, j = cKDTree(at3[~inside]).query(at3[inside], 6); j = np.flatnonzero(~inside)[np.minimum(j, (~inside).sum() - 1)]; g = 1 / np.where(np.isfinite(d), d, 1e9) ** 3; g /= g.sum(1, keepdims=True); pr[inside] = np.einsum("ij,ijk->ik", g, pr[j])
+tops = [float(max(1e-4, np.quantile(pr[:, q].max(-1), 0.999))) for q in (slice(0, 3), slice(6, 9), slice(14, None))]; root = lambda a, t: np.sqrt(np.clip(a / t, 0, 1)) * 255
+np.concatenate([root(pr[:, 0:3], tops[0]), pr[:, 3:6] * 127.5 + 127.5, root(pr[:, 6:9], tops[1]), pr[:, 9:12] * 127.5 + 127.5, root(pr[:, 14:], tops[2])], 1).round().clip(0, 255).astype(np.uint8).tofile(to + ".bin")
+json.dump({"grid": G, "tops": tops, "side": n, "sum": c["sum"], "points": Vn, "wide": wide, "rows": rows, "sky": most[0], "lamps": most[1], "sun": top, "usual": [[float(np.median(A[:, k + q])) for q in range(3)] for k in (0, 3)]}, open(to + ".json", "w"))
 print("brightest: sky %.3f lamps %.2f sun %.3f; usual: sky %.4f lamps %.3f sun %.4f" % (*most, top, np.median(A[:, 1]), np.median(A[:, 4]), np.median(suns[..., 0])))

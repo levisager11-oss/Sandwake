@@ -1,0 +1,51 @@
+import { describe, expect, it } from "vitest";
+import { HIDDEN } from "../src/inside/dunes/hidden";
+import { LOFT } from "../src/inside/dunes/loft";
+import { dunesHouse, type House } from "../src/inside/house";
+import { newLife, PATIENCE, WEAVE, type Guest, type Life } from "../src/inside/life";
+
+const DT = 1 / 30, guestAt = (x: number, z: number, y = 0): Guest => ({ x, y, z, yaw: 0, pace: 0 });
+const run = (l: Life, g: Guest, seconds: number, each?: (t: number) => void): void => { for (let i = 0; i < seconds / DT; i++) { l.step(DT, g); each?.(i * DT); } };
+/** Is that place inside of anything? */
+function stuck(h: House, x: number, z: number, y: number): number { const at = { x, z }; h.solid(at, y, () => true); return Math.hypot(at.x - x, at.z - z); }
+
+describe("the people of a haven", () => {
+  it("everybody has a place, by day more of them than at night, and always the same in the same haven", () => {
+    for (const kind of [0, 1, 2]) {
+      const h = dunesHouse(kind), day = newLife(h, 77 + kind, 13), night = newLife(h, 77 + kind, 1), many = (l: Life): number => l.people.filter(Boolean).length; expect(many(day)).toBeGreaterThan(9); expect(many(day)).toBeLessThan(15); expect(many(night)).toBeLessThan(many(day)); expect(newLife(h, 77 + kind, 13).people).toEqual(day.people);
+      for (const p of day.people) if (p && p.pace === 0 && !["sits", "sleeps", "squats", "sews", "tends"].includes(p.does)) expect(stuck(h, p.x, p.z, p.y), JSON.stringify(p)).toBeLessThan(0.25);
+    }
+  });
+  it("the one with the green mask is in about every third haven", () => { let n = 0; for (let k = 0; k < 300; k++) if (newLife(dunesHouse(0), 1000 + k * 37, 12).people.some((p) => p?.mask === "green")) n++; expect(n).toBeGreaterThan(65); expect(n).toBeLessThan(135); });
+  it("whoever goes about does not go through walls, does not jump, and gets round", () => {
+    for (const kind of [0, 1, 2]) {
+      const h = dunesHouse(kind), l = newLife(h, 5 + kind, 11), g = guestAt(0, -40), was = l.people.map((p) => p && { ...p }); let went = 0; const rooms = new Set<number>();
+      run(l, g, 150, () => l.people.forEach((p, n) => { const b = was[n]; if (!p || !b) return; const d = Math.hypot(p.x - b.x, p.z - b.z); expect(d).toBeLessThan(0.12); if (p.pace > 0.1) { went += d; rooms.add(h.part(p.x, p.z)); expect(stuck(h, p.x, p.z, p.y), `${n} at ${p.x} ${p.z}`).toBeLessThan(0.3); } Object.assign(b, p); })); expect(went).toBeGreaterThan(40); expect(rooms.size).toBeGreaterThan(1);
+    }
+  });
+  it("beckons after two minutes, leads whoever follows to the last sail, and goes back to work", () => {
+    for (const kind of [0, 1, 2]) {
+      const h = dunesHouse(kind), l = newLife(h, 3 + kind, 14), LO = h.parts.findIndex((p) => p.name === "loft"), g = guestAt(0, 0), o = { x: 0, z: 0 }; const them = l.people.findIndex((p) => p?.does === "sits"), home = { ...l.people[them]! }; expect(home.x || home.z).toBeTruthy();
+      // One stands about in the hall, some metres from somebody who sits there.
+      const r = Math.hypot(home.x, home.z); g.x = home.x / r * 7; g.z = home.z / r * 7; run(l, g, PATIENCE - 2); expect(l.leads).toBe(-1); run(l, g, 4); expect(l.leads).toBeGreaterThanOrEqual(0); const n = l.leads; let pointed = false, far = 0;
+      run(l, g, 190, () => { const p = l.people[n]!; if (l.leads < 0) return; const d = Math.hypot(p.x - g.x, p.z - g.z); far = Math.max(far, d); if (d > 2.2) { g.x += (p.x - g.x) / d * 1.6 * DT; g.z += (p.z - g.z) / d * 1.6 * DT; } if (p.does === "points") { pointed = true; h.back(LO, HIDDEN.x, HIDDEN.z - 1, o); g.x = o.x; g.z = o.z; } });
+      expect(pointed).toBe(true); expect(far).toBeLessThan(9.5); expect(l.found).toBe(true); expect(l.leads).toBe(-1); const p = l.people[n]!; run(l, g, 5); expect(Math.hypot(p.x - l.people[n]!.x, p.z - l.people[n]!.z)).toBeLessThan(0.05);
+    }
+  });
+  it("whoever pays no heed is left alone; whoever has found it, or is about to, is never beckoned", () => {
+    const h = dunesHouse(1), l = newLife(h, 9, 14), s = l.people.find((p) => p?.does === "sits")!, r = Math.hypot(s.x, s.z), g = guestAt(s.x / r * 6, s.z / r * 6); let calls = 0; run(l, g, 215, () => { calls += l.said.filter((q) => q.mood === "calls").length; }); expect(calls).toBe(1); expect(l.leads).toBe(-1);
+    const m = newLife(h, 9, 14), o = { x: 0, z: 0 }; h.back(4, HIDDEN.x, HIDDEN.z, o); run(m, guestAt(o.x, o.z), 3); expect(m.found).toBe(true); g.x = s.x / r * 6; g.z = s.z / r * 6; let any = 0; run(m, g, 400, () => { any += +(m.leads >= 0); }); expect(any).toBe(0);
+    const k = newLife(h, 9, 14); h.back(1, 1.6, LOFT.z1 - 0.7, o); any = 0; run(k, guestAt(o.x, o.z), 200, () => { any += +(k.leads >= 0); }); expect(any).toBe(0);
+  });
+  it("leaves the ways free on which one walks, and looks up when one comes near", () => {
+    const h = dunesHouse(0), l = newLife(h, 21, 12), still = l.people.filter((p) => p && p.does !== "carries").map((p) => p!), o = { x: 0, z: 0 }; for (let i = 1; i < WEAVE.length; i++) for (let t = 0; t <= 1; t += 0.1) { h.back(1, WEAVE[i - 1][0] + (WEAVE[i][0] - WEAVE[i - 1][0]) * t, WEAVE[i - 1][1] + (WEAVE[i][1] - WEAVE[i - 1][1]) * t, o); for (const p of still) expect(Math.hypot(p.x - o.x, p.z - o.z)).toBeGreaterThan(0.7); }
+    for (let k = 0; k < 40; k++) for (const [n, p] of still.entries()) if (Math.abs(p.y) < 1) { const a = k / 40 * Math.PI * 2, x = Math.sin(a) * 6.3, z = Math.cos(a) * 6.3; expect(Math.hypot(p.x - x, p.z - z), `person ${n}`).toBeGreaterThan(0.75); }
+    const p = l.people.find((q) => q?.does === "stands" && h.part(q.x, q.z) === 0 && q.y === 0)!; let looked = false; run(l, guestAt(p.x * 0.7, p.z * 0.7), 3, () => { looked ||= !!p.looks && Math.abs(p.looks[0] - p.x * 0.7) < 1; }); expect(looked).toBe(true);
+  });
+  it("whoever leads walks round a guest who stands in their way", () => {
+    const h = dunesHouse(0), l = newLife(h, 3, 14), s = l.people.find((p) => p?.does === "sits")!, r = Math.hypot(s.x, s.z), g = guestAt(s.x / r * 6, s.z / r * 6); run(l, g, PATIENCE + 4); const n = l.leads; expect(n).toBeGreaterThanOrEqual(0); let least = 9, moved = 0; const from = { ...l.people[n]! };
+    // One steps right before them again and again, and stands there.
+    run(l, g, 60, (t) => { const p = l.people[n]!; if (l.leads < 0) return; if (t % 8 < DT) { g.x = p.x + Math.sin(p.yaw) * 0.85; g.z = p.z - Math.cos(p.yaw) * 0.85; } l.solid(g, 0); least = Math.min(least, Math.hypot(p.x - g.x, p.z - g.z)); moved = Math.max(moved, Math.hypot(p.x - from.x, p.z - from.z)); }); expect(moved).toBeGreaterThan(8); expect(least).toBeGreaterThan(0.38);
+  });
+  it("speaks now and then, never all at once", () => { const l = newLife(dunesHouse(2), 31, 12), g = guestAt(0, 6); let said = 0, most = 0; run(l, g, 120, () => { said += l.said.length; most = Math.max(most, l.said.length); }); expect(said).toBeGreaterThan(4); expect(said).toBeLessThan(60); expect(most).toBeLessThan(4); });
+});

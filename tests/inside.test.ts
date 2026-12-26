@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duneHall, GALLERY, HALL, STAIR } from "../src/inside/dunes";
+import { duneHall, GALLERY, HALL, STAIR } from "../src/inside/dunes/hall";
 import { layOut, normalOf, onMap, raise, sumOf, type Built } from "../src/inside/form";
 import { between4, SUNS } from "../src/inside/light";
 import { ROOMS } from "../src/inside/rooms";
@@ -27,20 +27,6 @@ describe("the hall of the dunes", () => {
     const used = new Int32Array(1024 * 1024).fill(-1); charts.forEach((c, k) => { for (let j = c.y - 1; j <= c.y + c.h; j++) for (let i = c.x - 1; i <= c.x + c.w; i++) { expect(used[j * 1024 + i]).toBe(-1); used[j * 1024 + i] = k; } });
     expect(onMap(charts[0], 0, 0, 1024)[0] * 1024).toBeCloseTo(charts[0].x + 0.5);
   });
-  it("shows its face: no piece is built inside out", () => {
-    // From somewhere on each piece, straight away from it, the first thing one sees is the front of something, or the open sky. (Chains, lamps and cloths may well be seen from behind.)
-    const thin = /^(lamp|chain|banner)|cloth/, J: number[] = []; let from = 0; for (const s of room.surfaces) { const n = s.nu * s.nv * 6; if (!thin.test(s.name)) for (let k = from; k < from + n; k++) J.push(I[k]); from += n; } expect(from).toBe(I.length);
-    const far = (x: number, y: number, z: number, d: readonly number[]): number => {
-      let best = 1e9, front = 1;
-      for (let t = 0; t < J.length; t += 3) {
-        const a = J[t] * 3, b = J[t + 1] * 3, c = J[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], px = d[1] * vz - d[2] * vy, py = d[2] * vx - d[0] * vz, pz = d[0] * vy - d[1] * vx, det = ux * px + uy * py + uz * pz;
-        if (Math.abs(det) < 1e-10) continue; const sx = x - P[a], sy = y - P[a + 1], sz = z - P[a + 2], u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue; const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
-        const h = (vx * qx + vy * qy + vz * qz) / det; if (h > 1e-3 && h < best) { best = h; front = det > 0 ? 1 : -1; }
-      }
-      return front;
-    };
-    for (const s of room.surfaces) { if (thin.test(s.name)) continue; let seen = false; for (const [u, v] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.92], [0.03, 0.08], [0.97, 0.93], [0.3, 0.7]]) { const p = s.at(u, v), n = normalOf(s, u, v); if (far(p[0] + n[0] * 0.004, p[1] + n[1] * 0.004, p[2] + n[2] * 0.004, n) > 0) { seen = true; break; } } expect(seen, s.name).toBe(true); }
-  });
   it("has a floor where one sees one", () => {
     let many = 0;
     for (let x = -12; x <= 12; x += 0.9) for (let z = -12; z <= 14.8; z += 0.9) for (const y of [0.2, HALL.floor + 0.2]) {
@@ -66,9 +52,28 @@ describe("the hall of the dunes", () => {
   });
 });
 
+describe("every room", () => {
+  for (const [name, make] of Object.entries(ROOMS)) it("shows its face, no piece is built inside out: " + name, () => {
+    const room = make(), work = raise(room, room.side); let built: Built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } } const { position: P, index: I } = built; expect(I.length / 3).toBeLessThan(40000);
+    // From somewhere on each piece, straight away from it, the first thing one sees is the front of something, or the open sky. (Chains, lamps and cloths may well be seen from behind.)
+    const thin = /^(lamp|chain|banner|trough|sail|last sail|wing skin|way$)|cloth/, J: number[] = []; let from = 0; for (const s of room.surfaces) { const n = s.nu * s.nv * 6; if (!thin.test(s.name)) for (let k = from; k < from + n; k++) J.push(I[k]); from += n; } expect(from).toBe(I.length);
+    const far = (x: number, y: number, z: number, d: readonly number[]): number => {
+      let best = 1e9, front = 1;
+      for (let t = 0; t < J.length; t += 3) {
+        const a = J[t] * 3, b = J[t + 1] * 3, c = J[t + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], px = d[1] * vz - d[2] * vy, py = d[2] * vx - d[0] * vz, pz = d[0] * vy - d[1] * vx, det = ux * px + uy * py + uz * pz;
+        if (Math.abs(det) < 1e-10) continue; const sx = x - P[a], sy = y - P[a + 1], sz = z - P[a + 2], u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue; const qx = sy * uz - sz * uy, qy = sz * ux - sx * uz, qz = sx * uy - sy * ux, v = (d[0] * qx + d[1] * qy + d[2] * qz) / det; if (v < 0 || u + v > 1) continue;
+        const h = (vx * qx + vy * qy + vz * qz) / det; if (h > 1e-3 && h < best) { best = h; front = det > 0 ? 1 : -1; }
+      }
+      return front;
+    };
+    const wrong: string[] = []; for (const s of room.surfaces) { if (thin.test(s.name)) continue; let seen = false; for (const [u, v] of [[0.5, 0.5], [0.12, 0.5], [0.88, 0.5], [0.5, 0.1], [0.5, 0.92], [0.03, 0.08], [0.97, 0.93], [0.3, 0.7]]) { const p = s.at(u, v), n = normalOf(s, u, v); if (far(p[0] + n[0] * 0.004, p[1] + n[1] * 0.004, p[2] + n[2] * 0.004, n) > 0) { seen = true; break; } } if (!seen) wrong.push(s.name); }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe("the light of a room", () => {
   const files = import.meta.glob<string>("../public/inside/*.json", { query: "?raw", import: "default", eager: true });
-  it("belongs to the form as it is now", () => { for (const [name, make] of Object.entries(ROOMS)) { const told = JSON.parse(files[`../public/inside/${name}.json`]) as { sum: number; points: number }; expect(told.sum, "work out its light again: tools/bake").toBe(sumOf(make().surfaces)); expect(told.points).toBe(built.position.length / 3); } });
+  it("belongs to the form as it is now", () => { for (const [name, make] of Object.entries(ROOMS)) { const told = JSON.parse(files[`../public/inside/${name}.json`]) as { sum: number; points: number }; expect(told.sum, "work out its light again: tools/bake").toBe(sumOf(make().surfaces)); const r = make(); let n = 0; for (const q of r.surfaces) n += (q.nu + 1) * (q.nv + 1); expect(told.points).toBe(n); } });
   it("is mixed for a sun between those it was worked out for, and there is none at night", () => {
     const which = [0, 0, 0, 0], much = [0, 0, 0, 0]; between4(...SUNS[11], which, much); expect(much.reduce((a, b) => a + b)).toBeCloseTo(1, 5); expect(much[which.indexOf(11)]).toBeGreaterThan(0.99);
     between4(0.3, 0.45, 0.7, which, much); expect(much.reduce((a, b) => a + b)).toBeCloseTo(1, 5); between4(0.3, -0.2, 0.7, which, much); expect(much.reduce((a, b) => a + b)).toBeCloseTo(0, 5);

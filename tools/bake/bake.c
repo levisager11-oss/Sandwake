@@ -107,7 +107,32 @@ static void oneSun(int i) {
   }
   for (int q = 0; q < nsun; q++) o[q] = mul(o[q], 1.0f / sunSamples);
 }
-static void* work(void* a) { (void)a; for (;;) { pthread_mutex_lock(&lock); int from = next; next += 64; pthread_mutex_unlock(&lock); int all = phase ? nv : ns; if (from >= all) return 0; for (int i = from; i < from + 64 && i < all; i++) if (phase) oneSun(i); else one(i); } }
+/** The light at a place, for whatever moves through it: how bright all round it is on the average, and where that comes from. (A white wall there that looks to n gets about c * (1 + 1.7 n.way) of it.) */
+static V* probes; static int np; static float* probeOut; enum { TOLD = 14 };
+static void probe(int i) {
+  V p0 = probes[i]; R r = { 0xABCDEFull * (i + 1) ^ 0x77ull }; Out o; memset(&o, 0, sizeof o); int backs = 0, many = samples * 2; float* w = probeOut + (size_t)i * (TOLD + nsun); V sun[64]; for (int q = 0; q < nsun; q++) sun[q] = v(0, 0, 0);
+  // From lamps and openings straight.
+  for (int k = 0; k < nl; k++) for (int j = 0; j < 8; j++) { float a = 6.2831853f * rnd(&r), z = 2 * rnd(&r) - 1, q = sqrtf(1 - z * z); V at = add(lamps[k].at, mul(v(q * cosf(a), z, q * sinf(a)), lamps[k].size)), d = sub(at, p0); float l2 = dot(d, d), l = sqrtf(l2); if (!seen(p0, at)) continue; V c = mul(lamps[k].light, many / (8.0f * 4 * fmaxf(l2, 0.04f))); o.lamp = add(o.lamp, c); o.lampWay = add(o.lampWay, mul(d, lum(c) / l)); o.lampAll += lum(c); }
+  for (int k = 0; k < no; k++) for (int j = 0; j < 8; j++) {
+    const float* q = opens[k].p; V at, m; float A; if (!opens[k].kind) { float a = 6.2831853f * rnd(&r), b = q[6] * 0.97f * sqrtf(rnd(&r)); m = v(q[3], q[4], q[5]); V t = norm(cross(fabsf(m.y) < 0.9f ? v(0, 1, 0) : v(1, 0, 0), m)), s = cross(m, t); at = add(add(v(q[0], q[1], q[2]), add(mul(t, b * cosf(a)), mul(s, b * sinf(a)))), mul(m, 0.05f)); A = 3.14159265f * q[6] * q[6]; }
+    else { float s = sinf(q[0]), c = cosf(q[0]), x = (rnd(&r) - 0.5f) * q[3] + q[6], y = q[4] + (q[5] - q[4]) * rnd(&r); at = v(s * q[2] - c * x, y, c * q[2] + s * x); m = v(s, 0, c); A = q[3] * (q[5] - q[4]); }
+    V d = sub(at, p0); float l2 = dot(d, d), l = sqrtf(l2), b = dot(d, m) / l; if (b <= 0 || !seen(p0, at)) continue; d = mul(d, 1 / l); V c = mul(sky(d), many * b * A / (3.14159265f * l2 + A) / (8.0f * 4)); o.sky = add(o.sky, c); o.skyWay = add(o.skyWay, mul(d, lum(c))); o.skyAll += lum(c);
+  }
+  // From the walls.
+  for (int k = 0; k < many; k++) {
+    float a = 6.2831853f * rnd(&r), z = 2 * rnd(&r) - 1, q = sqrtf(1 - z * z); V d = v(q * cosf(a), z, q * sinf(a)), first = d, p = p0, n, T = v(1, 1, 1), S = v(0, 0, 0), L = v(0, 0, 0), w2;
+    for (int b = 0; b < 4; b++) {
+      float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; if (dot(t->n, d) > 0) { if (!b) backs++; break; }
+      T = mulv(T, albedo[t->of]); n = t->n; p = add(add(p, mul(d, far)), mul(n, 2e-3f)); S = add(S, mulv(T, fromSky(p, n, &r, &w2))); L = add(L, mulv(T, fromLamps(p, n, &r, &w2)));
+      if (b < 3) for (int u = 0; u < nsun; u++) { float c = dot(n, suns[u]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[u], &away, 1) < 0) sun[u] = add(sun[u], mul(T, c)); }
+      d = round_(n, &r);
+    }
+    S = most(S, 0.5f); L = most(L, 6.0f); o.sky = add(o.sky, S); o.skyWay = add(o.skyWay, mul(first, lum(S))); o.skyAll += lum(S); o.lamp = add(o.lamp, L); o.lampWay = add(o.lampWay, mul(first, lum(L))); o.lampAll += lum(L);
+  }
+  float k = 1.0f / many; w[0] = o.sky.x * k; w[1] = o.sky.y * k; w[2] = o.sky.z * k; for (int j = 3; j < 14; j++) w[j] = 0; if (o.skyAll > 0) { w[3] = o.skyWay.x / o.skyAll; w[4] = o.skyWay.y / o.skyAll; w[5] = o.skyWay.z / o.skyAll; }
+  w[6] = o.lamp.x * k; w[7] = o.lamp.y * k; w[8] = o.lamp.z * k; if (o.lampAll > 0) { w[9] = o.lampWay.x / o.lampAll; w[10] = o.lampWay.y / o.lampAll; w[11] = o.lampWay.z / o.lampAll; } w[12] = (float)backs / many; w[13] = 0; for (int u = 0; u < nsun; u++) w[14 + u] = lum(sun[u]) * k;
+}
+static void* work(void* a) { (void)a; for (;;) { pthread_mutex_lock(&lock); int from = next; next += 64; pthread_mutex_unlock(&lock); int all = phase == 2 ? np : phase ? nv : ns; if (from >= all) return 0; for (int i = from; i < from + 64 && i < all; i++) if (phase == 2) probe(i); else if (phase) oneSun(i); else one(i); } }
 static void run(int ph, int threads) { phase = ph; next = 0; pthread_t t[64]; for (int i = 0; i < threads; i++) pthread_create(&t[i], 0, work, 0); for (int i = 0; i < threads; i++) pthread_join(t[i], 0); }
 
 static void* take(FILE* f, size_t n) { void* p = malloc(n + 1); if (fread(p, 1, n, f) != n) { fprintf(stderr, "short file\n"); exit(1); } return p; }
@@ -119,6 +144,7 @@ int main(int c, char** a) {
   q = take(f, nv * 24); verts = malloc((nv + 1) * sizeof(Spot)); for (int i = 0; i < nv; i++) { float* t = q + i * 6; verts[i].at = v(t[0], t[1], t[2]); verts[i].n = norm(v(t[3], t[4], t[5])); } free(q); suns = take(f, nsun * 12); fclose(f);
   nodes = malloc((nt * 2 + 2) * sizeof(Node)); order = malloc(nt * sizeof(int)); mids = malloc(nt * sizeof(V)); for (int i = 0; i < nt; i++) { order[i] = i; mids[i] = add(tris[i].a, mul(add(tris[i].e1, tris[i].e2), 1 / 3.0f)); } nn = 1; split(0, 0, nt);
   out = calloc(ns + 1, sizeof(Out)); sunOut = calloc((size_t)nv * nsun + 1, sizeof(V)); run(0, threads); if (nsun) run(1, threads);
+  if (c > 6) { f = fopen(a[5], "rb"); if (!f) return 2; int32_t m; if (fread(&m, 4, 1, f) != 1) return 2; np = m; probes = take(f, np * sizeof(V)); fclose(f); probeOut = calloc((size_t)np * (TOLD + nsun) + 1, 4); run(2, threads); f = fopen(a[6], "wb"); fwrite(probeOut, 4, (size_t)np * (TOLD + nsun), f); fclose(f); }
   f = fopen(a[2], "wb"); for (int i = 0; i < ns; i++) { Out* o = &out[i]; float w[14] = { (float)spots[i].texel, o->sky.x, o->sky.y, o->sky.z, o->lamp.x, o->lamp.y, o->lamp.z, 0, 0, 0, 0, 0, 0, o->back }; if (o->skyAll > 0) { w[7] = o->skyWay.x / o->skyAll; w[8] = o->skyWay.y / o->skyAll; w[9] = o->skyWay.z / o->skyAll; } if (o->lampAll > 0) { w[10] = o->lampWay.x / o->lampAll; w[11] = o->lampWay.y / o->lampAll; w[12] = o->lampWay.z / o->lampAll; } fwrite(w, 4, 14, f); }
   fwrite(sunOut, sizeof(V), (size_t)nv * nsun, f); fclose(f); return 0;
 }

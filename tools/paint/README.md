@@ -1,0 +1,9 @@
+# Paintings and carpets
+
+`paint.py` paints what hangs on the walls and lies on the floors of the havens and writes `public/inside/paint-0..5.webp`:
+
+    python3 tools/paint/paint.py
+
+It takes some two minutes and needs Python with `numpy`, `scipy` and `Pillow`. `paint.py wave look.png` paints one of them, to look at (`0`, `1`, `2` or `wave`).
+
+Everything is drawn in metres, stroke by stroke, bent a little (no hand is a ruler), and then aged: thin coats, rubbed places, plaster that has fallen off, cracks. The great wave tells from left to right what nobody in the game ever says: there was a sea; there was a wave; the sea went away, and people walked to a door in the rock.

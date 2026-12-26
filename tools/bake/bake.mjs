@@ -5,10 +5,10 @@ import { mkdirSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { createServer } from "vite";
 
-const [name, samples = "192", threads = "4"] = process.argv.slice(2), SIDE = 1024, root = new URL("../..", import.meta.url).pathname, dir = join(root, "node_modules/.bake", name); mkdirSync(dir, { recursive: true });
+const [name, samples = "192", threads = "4"] = process.argv.slice(2), root = new URL("../..", import.meta.url).pathname, dir = join(root, "node_modules/.bake", name); mkdirSync(dir, { recursive: true });
 const server = await createServer({ root, server: { middlewareMode: true }, appType: "custom", logLevel: "error", optimizeDeps: { noDiscovery: true } });
 const { ROOMS } = await server.ssrLoadModule("/src/inside/rooms.ts"), { layOut, raise, sumOf } = await server.ssrLoadModule("/src/inside/form.ts"), { SUNS } = await server.ssrLoadModule("/src/inside/light.ts");
-const room = ROOMS[name](), work = raise(room, SIDE); let built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } }
+const room = ROOMS[name](), SIDE = room.side, work = raise(room, SIDE); let built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } }
 const { charts, dense } = layOut(room.surfaces, SIDE), P = built.position, N = built.normal, tris = [], spots = [];
 // (Lamps would stand in their own light, and chains cast shadows nobody sees.)
 const light = (s) => !/^(lamp|chain)/.test(s.name);
@@ -28,11 +28,14 @@ const head = Buffer.from(new Int32Array([tris.length / 10, room.surfaces.length,
 writeFileSync(join(dir, "room.bin"), Buffer.concat([head, F(tris), F(room.surfaces.flatMap((s) => s.stuff.tint)), F(room.lamps.flatMap((l) => [...l.at, l.size, ...l.light])), ...opens.flatMap(([k, p]) => [Buffer.from(k.buffer), Buffer.from(p.buffer)]), F(spots), F(verts), F(SUNS.flat())]));
 console.log(name, room.surfaces.length, "surfaces,", tris.length / 10, "triangles,", spots.length / 7, "texels,", dense.toFixed(1), "to a metre,", P.length / 3, "points");
 writeFileSync(join(dir, "spots.bin"), Buffer.concat([F(spots.filter((_, i) => i % 7 !== 6)), F(verts)]));
+const { from: g0, to: g1, step, up } = room.probes, grid = [Math.round((g1[0] - g0[0]) / step) + 1, Math.round((g1[1] - g0[1]) / up) + 1, Math.round((g1[2] - g0[2]) / step) + 1], places = [];
+for (let y = 0; y < grid[1]; y++) for (let z = 0; z < grid[2]; z++) for (let x = 0; x < grid[0]; x++) places.push(g0[0] + x * step, g0[1] + y * up, g0[2] + z * step);
+writeFileSync(join(dir, "places.bin"), Buffer.concat([Buffer.from(new Int32Array([places.length / 3]).buffer), F(places)]));
 if (samples !== "pack") {
 execFileSync("gcc", ["-O3", "-march=native", "-ffast-math", "-o", join(dir, "bake"), join(root, "tools/bake/bake.c"), "-lm", "-lpthread"]);
-const t0 = Date.now(); execFileSync(join(dir, "bake"), [join(dir, "room.bin"), join(dir, "light.bin"), samples, threads], { stdio: "inherit" }); console.log("light followed in", ((Date.now() - t0) / 1000).toFixed(0), "s");
+const t0 = Date.now(); execFileSync(join(dir, "bake"), [join(dir, "room.bin"), join(dir, "light.bin"), samples, threads, join(dir, "places.bin"), join(dir, "probes.bin")], { stdio: "inherit" }); console.log("light followed in", ((Date.now() - t0) / 1000).toFixed(0), "s");
 }
-mkdirSync(join(root, "public/inside"), { recursive: true }); writeFileSync(join(dir, "charts.json"), JSON.stringify({ side: SIDE, charts, spots: spots.length / 7, verts: P.length / 3, suns: SUNS.length, sum: sumOf(room.surfaces) }));
+mkdirSync(join(root, "public/inside"), { recursive: true }); writeFileSync(join(dir, "charts.json"), JSON.stringify({ side: SIDE, charts, spots: spots.length / 7, verts: P.length / 3, suns: SUNS.length, sum: sumOf(room.surfaces), grid }));
 execFileSync("python3", [join(root, "tools/bake/pack.py"), dir, join(root, "public/inside", name)], { stdio: "inherit" });
-for (const e of ["light.webp", "hue.webp", "ways.webp", "sun.webp", "json"]) console.log(e, Math.round(statSync(join(root, "public/inside", name + "." + e)).size / 1024), "KB");
+for (const e of ["light.webp", "hue.webp", "ways.webp", "sun.webp", "bin", "json"]) console.log(e, Math.round(statSync(join(root, "public/inside", name + "." + e)).size / 1024), "KB");
 await server.close(); process.exit(0);

@@ -3,9 +3,9 @@
 // Metres, y up; the gate lies in the direction of +z, and angles (`a`, radians) go from there towards +x.
 
 export type P3 = readonly [number, number, number];
-/** What a surface is made of: which skin of the rocks (render/rocks/skins.ts), how large it lies there (m), its colour, and how much it shines. From 10 on it is the stone of the rooms (tools/stone), as large as it was made: squared blocks, small courses, plaster, worn slabs. */
-export const ASHLAR = 10, COURSES = 11, LIMED = 12, WORN = 13;
-export interface Stuff { skin: 1 | 2 | 3 | 10 | 11 | 12 | 13; size: number; tint: P3; shine: number; /** How strong its relief is. */ rough: number }
+/** What a surface is made of: which skin of the rocks (render/rocks/skins.ts), how large it lies there (m), its colour, and how much it shines. From 10 on it is the stone of the rooms (tools/stone), as large as it was made: squared blocks, small courses, plaster, worn slabs. PAINTED: a picture (tools/paint), `size` is its number, and `lay` tells where in it one is (0 to 1). WOVEN: cloth, `size` is how wide its stripes are (m, 0: none). */
+export const ASHLAR = 10, COURSES = 11, LIMED = 12, WORN = 13, PAINTED = 14, WOVEN = 15;
+export interface Stuff { skin: 1 | 2 | 3 | 10 | 11 | 12 | 13 | 14 | 15; size: number; tint: P3; shine: number; /** How strong its relief is. */ rough: number }
 export interface Surface {
   name: string; stuff: Stuff;
   /** So many pieces along u and v. */
@@ -14,9 +14,13 @@ export interface Surface {
   at(u: number, v: number): P3;
   /** Where its stuff lies on it (m, to the right and up), so that courses run on from one piece to the next. Without it: from its own corner. */
   lay?(p: P3, u: number, v: number): [number, number];
+  /** Cloth that hangs down from its upper edge: how freely it moves (1: as a curtain does). It gives way to whoever walks through it. */
+  hangs?: number;
+  /** Darker or brighter from place to place: soot, damp, sand. 1 leaves it as it is. */
+  soiled?(p: P3): number;
 }
-/** A flame: where, how large it is (m), and its light (as white as 1 at one metre). */
-export interface Lamp { at: P3; size: number; light: P3 }
+/** A flame: where, how large it is (m), and its light (as white as 1 at one metre). `fire`: no lamp but burning wood, so large (m). */
+export interface Lamp { at: P3; size: number; light: P3; fire?: number }
 /** Where daylight comes in: a hole in a surface whose name begins with `vault` (it is no hole in the mesh: whoever follows light or draws it knows of it), `n` pointing out; or an upright window with its sill, `turn` towards the outside, `near` and
  * `far` its two ends in the rock: whatever comes through has to pass both. */
 export type Opening = { kind: "hole"; at: P3; n: P3; r: number }
@@ -30,6 +34,14 @@ export interface Room {
   solid(at: { x: number; z: number }, y: number): void;
   /** Where one stands who has just come in, and where one looks. */
   gate: { x: number; z: number; yaw: number };
+  /** So many texels to a side has its light map. */
+  side: number;
+  /** How bright one sees in it (for the eyes), and how much of its lamps' light there is: by day and at night. */
+  eyes: readonly [number, number]; burn: readonly [number, number];
+  /** Eyes get used to the colour of lamps where there is nothing else: how much of their red, green and blue is seen. */
+  white?: P3;
+  /** Where the light is worked out for whatever moves about: from one corner to the other, and how far apart the places are (m; upwards and to the sides). */
+  probes: { from: P3; to: P3; step: number; up: number };
 }
 
 export const TAU = Math.PI * 2;
@@ -92,17 +104,17 @@ function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generato
 export const onMap = (c: Chart, u: number, v: number, side: number): [number, number] => [(c.x + 0.5 + u * (c.w - 1)) / side, (c.y + 0.5 + v * (c.h - 1)) / side];
 
 /** All of a room in one mesh. */
-export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; tint: Float32Array; how: Float32Array; index: Uint32Array; sum: number }
+export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; hang: Float32Array; tint: Float32Array; how: Float32Array; index: Uint32Array; sum: number }
 export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<undefined, Built> {
   const { charts } = yield* laying(room.surfaces, side); yield;
   let n = 0, m = 0; for (const s of room.surfaces) { n += (s.nu + 1) * (s.nv + 1); m += s.nu * s.nv * 6; }
-  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), index: new Uint32Array(m), sum: 0 };
+  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), hang: new Float32Array(n), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), index: new Uint32Array(m), sum: 0 };
   let p = 0, q = 0;
   for (const [k, s] of room.surfaces.entries()) {
     const from = p, { tint, skin, size, shine, rough } = s.stuff, own = s.lay ? null : sizeOf(s);
     for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
       const u = i / s.nu, v = j / s.nv;
-      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); out.tint.set(tint, p * 3); out.how.set([skin, size, shine, rough], p * 4); p++;
+      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); p++;
       if (i < s.nu && j < s.nv) {
         const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
       }

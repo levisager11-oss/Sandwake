@@ -1,0 +1,50 @@
+// The house behind a gate: which rooms it has and where they lie, where one may walk in all of it, and which of them one can see from where one stands. No picture in it.
+import { GALLERY } from "./dunes/hall";
+import { HIDDEN } from "./dunes/hidden";
+import { LOFT } from "./dunes/loft";
+import { clamp, type Room } from "./form";
+import { ROOMS, type RoomName } from "./rooms";
+
+/** A room in its place: turned round the middle of the hall, by the angle at which its door lies. */
+export interface Part { name: RoomName; room: Room; turn: number }
+export interface House {
+  parts: readonly Part[];
+  /** In which part a place lies. */
+  part(x: number, z: number): number;
+  /** From the house's space into that of a part, and back. */
+  into(k: number, x: number, z: number, out: { x: number; z: number }): void; back(k: number, x: number, z: number, out: { x: number; z: number }): void;
+  floor(x: number, z: number, y: number): number;
+  /** `open(k)`: the part is there already; else its door stays shut. */
+  solid(at: { x: number; z: number }, y: number, open: (k: number) => boolean): void;
+  /** Whether anything of a part can be seen by somebody who stands there. */
+  seen(k: number, x: number, z: number): boolean;
+}
+const BAY = (GALLERY.to - GALLERY.from) / GALLERY.bays;
+/** The three doors under the gallery: at which angles. Behind them the hearth, the loft and the place to rest, in one of three orders. */
+export const DOORS = [2, 5, 8].map((k) => GALLERY.from + BAY * (k + 0.5));
+/** Half the width of such a door, and where the way through it begins and ends (m from the middle). */
+const HALF = 0.85, FROM = 12.0, TO = 13.45;
+
+export function dunesHouse(kind: number): House {
+  const order = (["loft", "hearth", "rest"] as const).map((name, i) => ({ name, turn: DOORS[(i + (((kind % 3) + 3) % 3)) % 3] })), parts: Part[] = [{ name: "dunes", room: ROOMS.dunes(), turn: 0 }, ...order.map(({ name, turn }) => ({ name, room: ROOMS[name](), turn }))]; parts.push({ name: "hidden", room: ROOMS.hidden(), turn: parts[1].turn });
+  const cs = parts.map((p) => [Math.cos(p.turn), Math.sin(p.turn)] as const), q = { x: 0, z: 0 };
+  const into: House["into"] = (k, x, z, out) => { const [c, s] = cs[k]; out.x = x * c - z * s; out.z = x * s + z * c; }, back: House["back"] = (k, x, z, out) => { const [c, s] = cs[k]; out.x = x * c + z * s; out.z = -x * s + z * c; };
+  const part = (x: number, z: number): number => { if (Math.hypot(x, z) < TO - 0.1) return 0; for (const k of [1, 2, 3]) { into(k, x, z, q); if (q.z > TO && Math.abs(q.x) < 4.6) return k === 1 && q.z > HIDDEN.z0 - 0.1 && Math.abs(q.x - HIDDEN.x) < HIDDEN.r + 0.3 ? 4 : k; } return 0; };
+  return {
+    parts, into, back, part,
+    floor(x, z, y) { const k = part(x, z); if (k === 0) { for (const j of [1, 2, 3]) { into(j, x, z, q); if (q.z > FROM && Math.abs(q.x) < HALF && y < 3) return 0; } return parts[0].room.floor(x, z, y); } into(k, x, z, q); return parts[k].room.floor(q.x, q.z, y); },
+    solid(at, y, open) {
+      const k = part(at.x, at.z);
+      if (k === 0) {
+        for (const j of [1, 2, 3]) { into(j, at.x, at.z, q); if (y < 3 && q.z > FROM && Math.abs(q.x) < HALF) { if (q.z > 12.25) q.x = clamp(q.x, -(HALF - 0.3), HALF - 0.3); if (!open(j)) q.z = Math.min(q.z, 12.75); back(j, q.x, q.z, at); return; } }
+        parts[0].room.solid(at, y); return;
+      }
+      into(k, at.x, at.z, q); if (k === 1 && !open(4)) q.z = Math.min(q.z, LOFT.z1 - 0.1); parts[k].room.solid(q, y); back(k, q.x, q.z, at);
+    },
+    seen(k, x, z) {
+      const now = part(x, z); if (k === now) return true;
+      if (now === 0) { if (k === 4) return false; into(k, x, z, q); return q.z > 8.6 && Math.abs(q.x) < 3.4; }
+      into(now, x, z, q); if (k === 0) return now !== 4 && q.z < 16.6 && Math.abs(q.x) < 2.6; if (now === 1 && k === 4) return q.z > 19.6 && q.x > 0.4; if (now === 4 && k === 1) return q.z < HIDDEN.z - 1.4; return false;
+    },
+  };
+}

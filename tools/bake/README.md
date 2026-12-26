@@ -11,3 +11,5 @@ What light does in a room inside a haven (`src/inside`) is worked out beforehand
 - `pack.py` smooths what is left of the noise, fills the borders, and writes four pictures: `light` (how bright: left all daylight but the sun, right the lamps), `hue` (the colour of both), `ways` (where both mostly come from), `sun` (what the walls throw back of the sun, for every point of the mesh and 24 places of the sun).
 
 The game compares a sum over the surfaces with the one in the `.json`: light that belongs to another form is refused, and so does `tests/inside.test.ts`.
+
+Beside the pictures there is `<room>.bin`: the light at places on a grid (`probes` of the room), for people and all else that moves.
