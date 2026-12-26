@@ -49,7 +49,7 @@ import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { nearBridge } from "./world/bridges";
 import { havensNear, nearStilts } from "./world/havens";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
-import { achieve, score } from "./toki";
+import { achieve, hosts, invited, room, score } from "./toki";
 import { rand2 } from "./world/noise";
 import { createFeats, type FeatId, GIANT, isNight, sailFor, WALL, WRECK } from "./run/feats";
 import { featLine, featName } from "./ui/feat-texts";
@@ -88,6 +88,9 @@ import { dig, FREES } from "./run/salt";
 import { CHEST, depthAt, RUNS, wading } from "./run/tide";
 import { flow, HIGH, level as levelNow, turnsAt, waterAt } from "./world/tide";
 import { isVillage } from "./world/village";
+
+/** Can friends meet at all? (Only on the test page as long as there is no server.) */
+const MEETS = TESTING;
 
 /** The flight moves in steps of this length, however fast the screen is. */
 const STEP = 1 / 120;
@@ -330,6 +333,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     });
   }
   /** Another way is chosen on the title: it shows its own place. */
+  let invite = MEETS ? invited(location.search) : null, called = ""; // the code of the friend who has sent one here; what one is called at Toki
   function pickWay(next: Mode): void {
     if (flying || next === mode) return;
     const was = mode; mode = next; if (was === "together") company.close(); if (next !== "school") teaching.release();
@@ -340,7 +344,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       freshDay(); dress();
       visit(() => { change(day.craft); return dawn(); }, day.hour);
     } else if (next === "free") toFree();
-    else { if (next === "together") void company.open(); if (was !== "journey" && was !== "together") home(); }
+    else { if (next === "together") { void company.open(invite ?? undefined); invite = null; } if (was !== "journey" && was !== "together") home(); }
   }
   /** Another aircraft at once: only where nobody can see it. */
   function change(to: Craft): void { if (kind !== to) { hangar.build(to); formation.choose(to); formation.reset(); } body.shade(!mine(kind)); }
@@ -500,7 +504,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
     // (Until there is a server only the test page can bring anybody together: whoever has it open is in the same group.)
-    line: (code) => TESTING ? pageLine("sandwake-" + code.toLowerCase()) : Promise.resolve(null), code: () => TESTING ? "DUNES" : newCode(), name: () => "",
+    line: (code) => MEETS ? pageLine("sandwake-" + code.toLowerCase()) : Promise.resolve(null), code: () => TESTING ? "DUNES" : newCode(), name: () => called,
     own: () => ({ kind, sail: worn(kind), f, hands }), hour: () => stage.time,
     afoot: () => afoot ? sayAfoot(afoot.walker, afoot.deed && afoot.done > 0 ? "mend" : "none", afoot.done)
       : company.carried ? sayAfoot({ ...seated, x: f.x, y: f.y, z: f.z, yaw: f.heading + Math.PI + gaze.yaw, pitch: gaze.pitch }, "sit", 1) : null, take: (at, hour, far, there) => void take(at, hour, far, there),
@@ -512,7 +516,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       for (; far < 900; far += Math.max(6, far * 0.03)) { const x = eye.x + ahead0.x * far, y = eye.y + ahead0.y * far, z = eye.z + ahead0.z * far; if (y < height(x, z) || nearestStone(x, y, z, near, course.tables).d < 0) break; }
       return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
     },
-    told() {}, over(points) { settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
+    told: room, over(points) { settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 
@@ -1093,6 +1097,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       }, say) + "\n" + facts();
     } finally { measuring = false; put(was); if (wasRunning) go(); }
   };
+
+  // Whoever has been invited is with their friends right away.
+  if (MEETS) { hosts(() => { if (mode !== "together" && !flying) pickWay("together"); }, (name) => { called = name; company.crew?.call(name); }); if (invite) pickWay("together"); }
 
   const recorder = createRecorder(), gauge = TESTING ? createGauge() : null;
 
