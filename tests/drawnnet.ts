@@ -1,6 +1,6 @@
 // The walls of the canyon and of the coast as the net draws them, worked out on the processor: the ground pass (`other` in src/render/ground.ts) and the vertex stage (src/render/sand.ts) once more, with the triangles between.
 // (Whoever changes one of the two changes it here as well. Which squares a ring draws is not copied: it is taken from the shader's own text, see `movedOf`. Left out are the falls, the bays, the stacks and the benches on the plateau.)
-import { BEHIND, BEHIND_FAR, BEYOND, FAR_APART, REACH, ROOM, SPAN, STRIP } from "../src/render/onto";
+import { BEHIND, BEHIND_FAR, BEYOND, FAR_APART, REACH, ROOM, SHORT, SPAN, STRIP } from "../src/render/onto";
 import { BED, browAt, cutAt, depthOf, FALL, FLOOR, footAt, GORGES, ledges, ofWide, rimAt, SEA, seaward, SHELF, throughBoth, UNDERCLIFF } from "../src/world/lands";
 import { noise } from "../src/world/noise";
 
@@ -48,12 +48,13 @@ export function pass(land: Walled, P: number, i: number, j: number): Kept {
     other(x + e, z); let tx = gThrough; other(x - e, z); tx -= gThrough; other(x, z + e); let tz = gThrough; other(x, z - e); tz -= gThrough; tx /= 2 * e; tz /= 2 * e;
     let rate = 0, ax = 0, az = 0; for (let n = 0; n < 16; n++) { const a = n * Math.PI / 16, r = tx * Math.cos(a) + tz * Math.sin(a); if (abs(r) > abs(rate)) { rate = r; ax = Math.cos(a); az = Math.sin(a); } }
     const [l0, l1, l2, l3] = lines, half = 0.5 * (l1 + l2), strip = STRIP * wide * abs(rate) * max(abs(ax), abs(az));
-    const line = thick < ROOM * wide ? here < 0.5 * (l0 + l3) ? l0 : l3 : here < half ? here < min(0.5 * (l0 + l1), max(half - strip, l0 - BEYOND)) ? l0 : l1 : here < max(0.5 * (l2 + l3), min(half + strip, l3 + BEYOND)) ? l2 : l3;
-    if (abs(line - here) <= abs(rate) * wide * (REACH + 0.25) && abs(rate) >= 1e-6) {
+    const [low, high] = thick < ROOM * wide ? [0.5 * (l0 + l3), 0.5 * (l0 + l3)] : [min(0.5 * (l0 + l1), max(half - strip, l0 - BEYOND)), max(0.5 * (l2 + l3), min(half + strip, l3 + BEYOND))], line = here < low ? l0 : here >= high ? l3 : here < half ? l1 : l2;
+    const most = min(REACH, max(SHORT, 1.1 * (strip + max(l0 - low, high - l3)) / max(1e-6, abs(rate) * wide)));
+    if (abs(line - here) <= abs(rate) * wide * (most + 0.25) && abs(rate) >= 1e-6) {
       let go = (line - here) / rate, was = here, from = 0;
-      for (let k = 0; k < 2; k++) { other(x + ax * go, z + az * go); const d = go - from; let r = (gThrough - was) / (abs(d) < 1e-3 ? 1e-3 : d); if (r * rate < 0.35 * rate * rate) r = rate; was = gThrough; from = go; go = max(-(REACH + 0.35) * wide, min((REACH + 0.35) * wide, go + (line - gThrough) / r)); }
+      for (let k = 0; k < 2; k++) { other(x + ax * go, z + az * go); const d = go - from; let r = (gThrough - was) / (abs(d) < 1e-3 ? 1e-3 : d); if (r * rate < 0.35 * rate * rate) r = rate; was = gThrough; from = go; go = max(-(most + 0.35) * wide, min((most + 0.35) * wide, go + (line - gThrough) / r)); }
       gAt = line; const there = other(x + ax * go, z + az * go); gAt = NOT;
-      if (abs(go) < wide * REACH) { const far = (floor((go / (wide * SPAN) + 1) * 63.5 + 0.5) / 63.5 - 1) * SPAN * wide; v = { x: x + ax * far, z: z + az * far, h: there, line, pick }; }
+      if (abs(go) < wide * most) { const far = (floor((go / (wide * SPAN) + 1) * 63.5 + 0.5) / 63.5 - 1) * SPAN * wide; v = { x: x + ax * far, z: z + az * far, h: there, line, pick }; }
     }
   }
   kept[land].set(key, v); return v;

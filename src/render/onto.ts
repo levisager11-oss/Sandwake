@@ -8,7 +8,7 @@
 export const STRIP = 1.05;
 /** How far beyond the wall the strips of its shelf may reach, as a share of its thickness: rim and foot need points as well, and on a narrow floor there are few. */
 export const BEYOND = 0.1;
-/** So far a point may move, in cells: onto the edge of a wall, and onto any other (those have no shelf). */
+/** So far a point may move, in cells: onto the edge of a wall that is hardly thicker than a cell, and onto any other. */
 export const REACH = 1.4, SHORT = 0.95;
 /** How far the numbers go in which that is kept, in cells. */
 export const SPAN = 1.5;

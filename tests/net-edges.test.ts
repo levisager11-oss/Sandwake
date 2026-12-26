@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { RINGS } from "../src/render/clipmap";
 import groundText from "../src/render/ground.ts?raw";
+import { SHORT } from "../src/render/onto";
 import sandText from "../src/render/sand.ts?raw";
 import { bayBy } from "../src/world/bays";
 import { fallNear } from "../src/world/falls-site";
@@ -59,6 +60,8 @@ describe("the edges of walls in the net", () => {
       for (const way of rims(land, kind, 3)) for (const [x, z, ox, oz] of way) for (let d = -40; d < 130; d += Math.max(3, P)) for (const half of [0, 1]) {
         const i = 2 * Math.floor((x + ox * d) / cell) + half, j = 2 * Math.floor((z + oz * d) / cell) + half, v = pass(land, P, i, j); if (Number.isNaN(v.line)) continue;
         many++; worst = Math.max(worst, Math.abs(beside(land, v)));
+        // (And the level before a wall stays where it is as long as the cells are small: from farther away its points would bend the banks of a river.)
+        if (cell < 16) expect(Math.hypot(v.x - i * P, v.z - j * P)).toBeLessThan(cell * (SHORT + 0.02));
       }
       expect(many).toBeGreaterThan(100); expect(worst, `${land} ${kind}, cells of ${cell} m`).toBeLessThan(0.02 + cell * 0.03);
     }
@@ -93,6 +96,6 @@ describe("the edges of walls in the net", () => {
   it("are looked at here as the graphics card draws them", () => {
     // tests/drawnnet.ts does once more what these pieces of the shaders do. Whoever changes one of them changes it there as well, and then writes the new number here.
     const sum = (name: keyof typeof TEXTS, from: string, to: string): number => { const all = TEXTS[name], a = all.indexOf(from), b = all.indexOf(to, a); expect(a, name).toBeGreaterThan(0); expect(b, name).toBeGreaterThan(a); let n = 7; for (const c of all.slice(a, b).replace(/\/\/.*$/gm, "").replace(/\s+/g, "")) n = (Math.imul(n, 31) + c.charCodeAt(0)) >>> 0; return n; };
-    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([1461367491, 4189032520]);
+    expect([sum("ground.ts", "for (int k = 0; k < last; k++)", "// Between points that lie"), sum("sand.ts", "int moved(int i", "#if defined(LAND) && defined(ALONE)")]).toEqual([510321878, 4189032520]);
   });
 });

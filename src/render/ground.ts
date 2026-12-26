@@ -137,10 +137,12 @@ void main() {
       // The nearest: unless the wall has a foot, a shelf and a rim. Then each of them gets a strip wide enough for an unbroken row of points (see onto.ts), or there would be teeth and gaps.
       // And where a wall has no room for four such strips all leave out the shelf (it is painted there, see \`shelved\` in cliff.glsl.ts).
       if (thick > 0.0) {
-        float half_ = 0.5 * (lines.y + lines.z), strip = ${STRIP.toFixed(3)} * wide * abs(rate) * max(abs(along.x), abs(along.y)); most = ${REACH.toFixed(3)};
-        line = thick < ${ROOM.toFixed(3)} * wide ? (here < 0.5 * (lines.x + lines.w) ? lines.x : lines.w) : here < half_ ? (here < min(0.5 * (lines.x + lines.y), max(half_ - strip, lines.x - ${BEYOND.toFixed(3)})) ? lines.x : lines.y)
-          : here < max(0.5 * (lines.z + lines.w), min(half_ + strip, lines.w + ${BEYOND.toFixed(3)})) ? lines.z : lines.w;
+        float half_ = 0.5 * (lines.y + lines.z), strip = ${STRIP.toFixed(3)} * wide * abs(rate) * max(abs(along.x), abs(along.y));
+        vec2 ends = thick < ${ROOM.toFixed(3)} * wide ? vec2(0.5 * (lines.x + lines.w)) : vec2(min(0.5 * (lines.x + lines.y), max(half_ - strip, lines.x - ${BEYOND.toFixed(3)})), max(0.5 * (lines.z + lines.w), min(half_ + strip, lines.w + ${BEYOND.toFixed(3)})));
+        line = here < ends.x ? lines.x : here >= ends.y ? lines.w : here < half_ ? lines.y : lines.z;
         m = abs(line - here);
+        // (To the foot and the rim they come from as far as such a strip reaches, and no farther than they have to: what lies on the level stays there, or the banks of a river before a wall would come out in teeth.)
+        most = clamp(1.1 * (strip + max(lines.x - ends.x, ends.y - lines.w)) / max(abs(rate) * wide, 1e-6), ${SHORT.toFixed(3)}, ${REACH.toFixed(3)});
       } else line = m == d.x ? lines.x : m == d.w ? lines.w : m == d.y ? lines.y : lines.z;
       if (m > abs(rate) * wide * (most + 0.25) || abs(rate) < 1e-6) { rate = 0.0; last = 5; }
       else { go = (line - here) / rate; was = here; }
