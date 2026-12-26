@@ -336,4 +336,4 @@
 .mate.down em { display: grid; } .mate.down.aside b { display: block; } .mate.down em::before { animation-iteration-count: infinite; animation-duration: 2.2s; }
 #ui .way-out.second { bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 34px; padding: 0 14px 1px; font-size: 15px; border-width: 1px; opacity: .8; } @media (max-height: 340px) { #ui .way-out.second { bottom: 58px; } }
 /* On a second seat one only looks. */
-#ui.riding .ring, #ui.riding .marks { display: none; }
+#ui.riding .marks, #ui.riding:not(.mends) .ring { display: none; }

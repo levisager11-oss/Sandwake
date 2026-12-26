@@ -27,8 +27,10 @@ export function createCrowd(stage: LandscapeStage, sand: Record<string, IUniform
   // (The figures are only fetched once somebody may be seen on foot.)
   let pilots: Pilots | null = null, coming = false;
   function fetch(): void { if (coming) return; coming = true; const p = createPilots(sand); void p.ready.then(() => { stage.scene.add(p.group); pilots = p; }); }
+  /** (The seat tells where it is on the aircraft: from there into the scene.) */
+  function settle(body: Model): void { body.berth!(berth); berth.eye.applyMatrix4(body.group.matrixWorld); berth.hip.applyMatrix4(body.group.matrixWorld); }
   return {
-    seat({ body, f }, eye) { if (!body.berth) return null; body.berth(berth); eye.copy(berth.eye); return { heading: f.heading + Math.PI }; },
+    seat({ body, f }, eye) { if (!body.berth) return null; settle(body); eye.copy(berth.eye); return { heading: f.heading + Math.PI }; },
     clear() { flares.clear(); lying.fill(null); for (const b of out.keys()) b.seat?.(0); out.clear(); },
     show({ people, flying, riders, me, burns, wind, ground, t, dt }) {
       const cam = stage.camera as PerspectiveCamera, { origin } = stage, tow: Towed[] = [], shown: (Shown | null)[] = [null, null, null, null], lit: Burning[] = [], seated = new Set<Model>(), all = [...people].filter((p) => p.seat >= 0 && p.seat < 4);
@@ -39,7 +41,7 @@ export function createCrowd(stage: LandscapeStage, sand: Record<string, IUniform
         const carrier = riders.get(p.id), under = carrier ? flying.get(carrier) : undefined;
         if (under?.body.berth) {
           // The seat folds out in a second and a half, and whoever sits there is seen by all but themselves.
-          const { body, f } = under, wide = Math.min(1, (out.get(body) ?? 0) + dt / 1.5); out.set(body, wide); body.seat?.(wide, true); seated.add(body); body.berth!(berth);
+          const { body, f } = under, wide = Math.min(1, (out.get(body) ?? 0) + dt / 1.5); out.set(body, wide); body.seat?.(wide, true); seated.add(body); settle(body);
           if (!p.me) shown[p.seat] = { colour: PENNANT_COLOURS[p.seat], pose: { x: berth.hip.x + origin.x, y: berth.hip.y, z: berth.hip.z + origin.z, yaw: p.walks?.yaw ?? f.heading + Math.PI, pitch: p.walks?.pitch ?? 0, pace: 0, gait: 0, slide: 0, wind: { x: wind.x - f.vx, z: wind.z - f.vz }, deed: "sit", done: 1, faces: f.heading + Math.PI, seat: 0.4, up: -f.pitch, roll: -f.roll } };
           continue;
         }

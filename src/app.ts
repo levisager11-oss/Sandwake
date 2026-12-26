@@ -43,7 +43,7 @@ import { createUi, TESTING } from "./ui";
 import { keeps, load, save } from "./ui/settings";
 import { F } from "./ui/free-texts";
 import { createCourse } from "./course";
-import { canLeave, choose, hold as holdOn, leave as stepOut, sores, type Afoot, type Chance } from "./run/afoot";
+import { canLeave, choose, MENDS, hold as holdOn, leave as stepOut, sores, type Afoot, type Chance } from "./run/afoot";
 import { CALM, DRIVES, fast, REGAINS, ROPES, SHELTER } from "./run/moor";
 import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { nearBridge } from "./world/bridges";
@@ -473,6 +473,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     input.walk(false); input.walk(true); root.classList.add("afoot"); root.classList.remove("riding"); body.group.visible = false; flying = taken = true;
     if (fell < 1.05) { fell = 1.05; ui.veil(1); }
   }
+  /** From the second seat one mends what one can see, half as fast as standing before it. */
+  const behind: Afoot = { walker: newWalker(0, 0, 0, { ground: () => 0 }), deed: null, done: 0, solids: [], caught: 0 }, torn: Chance[] = [];
+  function mendBehind(dt: number): void {
+    const w = behind.walker; w.x = eye.x; w.y = eye.y - EYES; w.z = eye.z; ahead0.set(0, 0, -1).applyQuaternion(stage.camera.quaternion); w.yaw = Math.atan2(ahead0.x, -ahead0.z); w.pitch = Math.asin(clamp(ahead0.y, -1, 1));
+    torn.length = 0; company.sores((which, sort, q, able) => { torn.push({ kind: sort, which, need: MENDS, able, x: q.x + stage.origin.x, y: q.y, z: q.z + stage.origin.z, reach: 30, wide: 0.965 }); });
+    const done = holdOn(behind, choose(behind, EYES, torn), input.holds, dt * 0.5); if (done) { company.mended(done.which); sound.take(null); }
+    root.classList.toggle("mends", torn.length > 0);
+  }
+  const ahead0 = new Vector3();
   /** Onto somebody's second seat, or off it. */
   function mount(on: boolean): void {
     gaze.yaw = gaze.pitch = 0; root.classList.toggle("riding", on); haul.arms = null;
@@ -604,7 +613,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function stride(dt: number): void {
     const may = mode === "together" ? company.can(afoot?.walker ?? null) : null, or = mode === "together" ? company.else() : null; footUi.other(or?.says ?? null);
     footUi.button(may ?? (mayLeave() ? "out" : mayBoard() ? "in" : null), input.source === "keys" || input.source === "mouse");
-    footUi.ring(!!afoot && away > 0.9, afoot?.deed ?? null, afoot?.done ?? 0, course.spares, course.moor ? fast(course.moor) : 0);
+    const on = company.carried ? behind : afoot;
+    footUi.ring(!!on && (away > 0.9 || on === behind), on?.deed ?? null, on?.done ?? 0, on === behind ? 1 : course.spares, course.moor ? fast(course.moor) : 0);
     if (!afoot || dt <= 0 || carried) return;
     const w = afoot.walker, air = course.world.wind(w.x, w.y + 1.5, w.z, f.t, gust);
     const legs = input.legs, { arms: held } = haul;
@@ -948,6 +958,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     share = owed / STEP;
     between(seen, last, f); wade(dt);
     if (mode === "together") company.frame(shownAt || performance.now(), dt, { view: titleView, title: !flying });
+    if (company.carried) mendBehind(dt);
     if (company.carried) { const { legs } = input; gaze.yaw = clamp(gaze.yaw + legs.turn, -1.9, 1.9); gaze.pitch = clamp(gaze.pitch + legs.tilt, -0.9, 0.8); }
     if (dt > 0) poseWings(seen, hands, pose, dt);
 

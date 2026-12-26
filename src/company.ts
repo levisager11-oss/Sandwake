@@ -42,6 +42,8 @@ export interface Company {
   readonly watched: Friend | null;
   /** On whose second seat one sits, and where the eyes are there (in the scene) and which way the seat faces. */
   readonly carried: Friend | null; seat(eye: Vector3): { heading: number } | null;
+  /** What is broken on the aircraft that carries one: which place, where it is in the scene, and whether there is anything to mend it with; and that it is done. */
+  sores(each: (place: number, kind: "cloth" | "rib" | "cable", at: { x: number; y: number; z: number }, able: boolean) => void): void; mended(place: number): void;
   /** On foot beside a wreck. */
   readonly downed: boolean;
   /** What the button does for somebody without an aircraft, and what else they can do; `at`: where they stand. */
@@ -104,7 +106,8 @@ export function createCompany(o: {
 }): Company {
   const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), crowd = createCrowd(o.stage, o.sand), wrecks = new Map<string, Fallen>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
   let crew: Crew | null = null, convoy: Convoy | null = null, code = "", note = "", opening = 0, watched: Friend | null = null, watching = "", looks = false, last = 0, asked = "", stage = "meets", plated = false, landed = 0, dressed = "";
-  const beside = new Map<string, Friend & { f: Flight }>(), signed = new Map<string, number>(), signals = createSignalUi(o.root, [C.follow, C.danger, C.help, C.thanks, C.signal]);
+  const beside = new Map<string, Friend & { f: Flight }>(), signed = new Map<string, number>(), fixed = new Map<string, number>(), signals = createSignalUi(o.root, [C.follow, C.danger, C.help, C.thanks, C.signal]);
+  const sore = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0 }; let done0 = -1; // the place one has just mended, until the pilot's game has said so too
   let since = 0; // seconds until one may signal again: a horn needs its breath
   const name = (p: Person | undefined): string => p ? called(p.name, p.seat) : "";
   const keeper = (): boolean => !!crew && crew.keeper === crew.me && !!crew.me;
@@ -211,7 +214,7 @@ export function createCompany(o: {
       const line = await o.line(code); if (mine !== opening) { line?.close(); return; }
       note = line ? "" : C.unreachable;
       if (line) {
-        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own, afoot: o.afoot });
+        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own, afoot: o.afoot, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
         convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => strand(at, false), onLeg: () => { asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
@@ -231,6 +234,12 @@ export function createCompany(o: {
       }
       choose(); return !!watched;
     },
+    sores(each) {
+      const p = convoy?.carrier ? crew!.people.get(convoy.carrier) : undefined, on = p && friends.flying.get(p.id); if (!on) return;
+      on.body.sores.forEach(({ kind }, k) => { if ((p.harm[k] ?? 0) > 0.12 && k !== done0) { on.body.sore(k, sore); each(k, kind, sore, p.spares > 0); } });
+      if (done0 >= 0 && (p.harm[done0] ?? 0) <= 0.03) done0 = -1;
+    },
+    mended(place) { crew?.fixed(place); done0 = place; },
     get downed() { return convoy?.doing === "down"; }, get carried() { return carried; },
     seat(eye) { const on = convoy?.carrier ? friends.flying.get(convoy.carrier) : undefined; return on ? crowd.seat(on, eye) : null; },
     can(at) {
@@ -262,6 +271,9 @@ export function createCompany(o: {
       // Whoever has gone down lies there from now on.
       for (const p of crew.people.values()) if (!p.me && p.friend?.there && p.facts.doing === "down" && p.facts.leg === s.leg?.n) wreck(key(p.id), p.friend.f.x, p.friend.f.z, p.friend.f.heading, p.friend.kind);
       o.course.carry(!!convoy.passenger);
+      // Whoever sits behind one mends what they can reach, with the bundles that are on board.
+      const rider = convoy.passenger ? crew.people.get(convoy.passenger) : undefined;
+      if (rider) { const was = fixed.get(rider.id); fixed.set(rider.id, rider.fix[0]); if (was !== undefined && rider.fix[0] > was && o.course.spares > 0 && (o.course.wounds.at[rider.fix[1]] ?? 0) > 0.02) o.course.mend(rider.fix[1]); }
     },
     frame(now, dt, { view, title }) {
       if (!crew || !convoy) { if (title) meeting.show(code ? { code, people: [], note } : null); return; }
@@ -274,7 +286,7 @@ export function createCompany(o: {
       }
       meeting.show(null);
       const away = new Set(["lost", "rides", "meets", "down"]);
-      list = others().filter((p) => !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list, origin, dt);
+      list = others().filter((p) => !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt);
       if (stage === "over") { if (!plated && !(o.own().f.crashed) && !o.walker()) finish(); ui.rows(null); return; }
       if (!s.leg || !me) return;
       landed = convoy.doing === "arrived" || stage === "haven" ? landed + dt : 0;

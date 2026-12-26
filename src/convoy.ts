@@ -53,7 +53,7 @@ export interface Convoy {
 }
 
 /** From how near one can climb onto a second seat, and up to a haven from beside its rock (m). */
-const REACH = 6.5, FOOT = 13;
+const REACH = 9, FOOT = 13;
 /** Seconds from the word to set out until the storm does. */
 export const WAITS = 6;
 

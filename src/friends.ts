@@ -7,10 +7,10 @@ import type { Flying } from "./crowd";
 import type { Friend } from "./net/friend";
 import { bringCraft, type Coming, type Craft as Model } from "./render/craft";
 
-interface One { what: string; body: Model | null; coming: Coming | null; pose: Pose }
+interface One { harm: string; what: string; body: Model | null; coming: Coming | null; pose: Pose }
 export interface Friends {
   /** A picture. `all`: everybody who flies with one. */
-  show(all: Iterable<readonly [string, Friend]>, origin: { x: number; z: number }, dt: number): void;
+  show(all: Iterable<readonly [who: string, f: Friend, harm?: readonly number[]]>, origin: { x: number; z: number }, dt: number): void;
   /** Whose aircraft are in this picture. */
   readonly flying: ReadonlyMap<string, Flying>;
   /** How many can be seen, and how many are still being built. */
@@ -25,7 +25,7 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
   const busy = (): boolean => { for (const o of here.values()) if (o.coming) return true; return false; };
   /** One after the other. (With sheets of half the size: nobody comes nearer than some metres, and there may be three of them.) */
   function fetch(who: string, f: Friend): void {
-    const o: One = { what: f.kind + (f.sail ?? ""), body: null, coming: bringCraft(f.kind, renderer, { level, sail: f.sail, fine: false }), pose: newPose() };
+    const o: One = { harm: "", what: f.kind + (f.sail ?? ""), body: null, coming: bringCraft(f.kind, renderer, { level, sail: f.sail, fine: false }), pose: newPose() };
     here.set(who, o);
     void o.coming!.ready.then((body) => {
       o.coming = null;
@@ -40,7 +40,7 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
     setLevel(l) { level = l; for (const { body } of here.values()) body?.setLevel(l); },
     show(all, origin, dt) {
       const now = new Set<string>(); many = 0; flying.clear();
-      for (const [who, f] of all) {
+      for (const [who, f, harm] of all) {
         if (!f.there) continue;
         now.add(who);
         const o = here.get(who);
@@ -48,6 +48,8 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
         if (!o) { if (!busy()) fetch(who, f); continue; }
         if (!o.body) continue;
         o.body.group.visible = true; many++;
+        // (What is broken on it is seen by all, and so is every patch.)
+        if (harm) { const now0 = harm.join(); if (now0 !== o.harm) { const was = o.harm.split(","); o.harm = now0; for (const k of o.body.sores.keys()) o.body.harm(k, (harm[k] ?? 0) > 0.02 ? harm[k] : Number(was[k]) > 0.02 ? 0 : -1); } }
         if (dt > 0) poseWings(f.f, f.hands, o.pose, dt);
         put(o.body as never, f.f, o.pose, origin, dt); o.body.group.updateMatrixWorld(); flying.set(who, { body: o.body, f: f.f });
       }
