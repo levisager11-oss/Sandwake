@@ -12,7 +12,8 @@ import { dartsStep, fire } from "./shots";
 import { createEyes } from "./sight";
 
 /** Darts a raider has with it (two raiders bring fewer each), and how badly it may aim one (radians from end to end). */
-const DARTS = 3, WILD = 0.12;
+export const DARTS = 3;
+const WILD = 0.12;
 /** The Shrike holds on to what is within this of its nose (cosine), as near as this (m), after this long (s). */
 const CONE = Math.cos(14 * Math.PI / 180), SIGHTED = 700, LOCKS = 1.3;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;

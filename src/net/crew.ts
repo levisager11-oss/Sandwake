@@ -16,6 +16,8 @@ import { say } from "./word";
 const PATIENCE = 2000, LISTENS = 1500, ALIKE = 400;
 /** How often the keeper works it out (ms). */
 const WORKS = 50;
+/** Older than this no picture is taken to be (s). */
+const LATE = 0.05;
 
 export interface Person {
   readonly id: string; readonly me: boolean;
@@ -54,8 +56,8 @@ export interface Crew {
   /** Something is mended on the aircraft that carries one. */
   fixed(place: number): void;
   call(name: string): void;
-  /** What one's own game says of raiders and darts whenever a word goes out, seen from where that has one's aircraft. */
-  raids: ((from: { x: number; y: number; z: number }) => string | null) | null;
+  /** What one's own game says of raiders and darts whenever a word goes out, seen from where that has one's aircraft. `late`: how old all of it is by then (s). */
+  raids: ((from: { x: number; y: number; z: number }, late: number) => string | null) | null;
   /** Something the keeper decides (to set out, to begin again). False if that is somebody else. */
   change(fn: (s: Shared, t: number, who: string[]) => Shared): boolean;
   step(now: number): void;
@@ -72,7 +74,7 @@ export function createCrew(line: Line, o: {
   state?(): { harm: number[]; spares: number };
 }): Crew {
   const clock = o.clock ?? (() => performance.now()), people = new Map<string, Person>();
-  let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, worked = -Infinity;
+  let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, shown = began, worked = -Infinity;
   let offset = -began; // from one's own clock to the group's (ms)
   const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, wild: null, joined: began };
   const time = (now: number): number => Math.max(0, (now + offset) / 1000);
@@ -82,10 +84,11 @@ export function createCrew(line: Line, o: {
   const group = createGroup(line, {
     world: o.world, clock,
     mine(n, now) {
-      const { kind, sail, f, hands } = o.flight(), w = say(kind, sail, f, hands, n, now);
+      // (All that flies is still where it was in the last picture: it is told where it is by now.)
+      const { kind, sail, f, hands } = o.flight(), late = f.onSand ? 0 : Math.min(LATE, Math.max(0, now - shown) / 1000), w = say(kind, sail, late ? { ...f, x: f.x + f.vx * late, y: f.y + f.vy * late, z: f.z + f.vz * late } : f, hands, n, now);
       w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
       const on = o.afoot?.(); if (on) w.w = on;
-      const r = crew.raids?.({ x: w.f[1], y: w.f[2], z: w.f[3] }); if (r) w.r = r;
+      const r = crew.raids?.({ x: w.f[1], y: w.f[2], z: w.f[3] }, Math.min(LATE, Math.max(0, now - shown) / 1000)); if (r) w.r = r;
       if (keeper === self.id && known) w.g = { ...shared, come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;
     },
@@ -121,7 +124,7 @@ export function createCrew(line: Line, o: {
       if (!self.id && line.me) { self.id = line.me; people.set(self.id, self); }
       // Put away for a while: whoever has taken over meanwhile is heard first.
       if (now - last > PATIENCE) { listens = now + LISTENS; if (keeper === self.id) keeper = ""; }
-      last = now;
+      shown = last; last = now;
       if (self.id) {
         for (const [id, p] of people) if (!p.me) { p.friend = group.friends.get(id) ?? null; if (!p.friend) people.delete(id); }
         const holds = people.get(keeper);

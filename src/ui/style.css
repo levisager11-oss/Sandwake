@@ -323,6 +323,7 @@
 #ui .meet .copy { display: flex; align-items: center; gap: 5px; min-height: 36px; min-width: 40px; justify-content: flex-end; font-size: 13px; } .meet .copy svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 /* Four signals: a small button at the right edge, and what it opens. */
 .signals { position: absolute; right: calc(16px + env(safe-area-inset-right)); top: 34%; width: 44px; height: 44px; } .signals[hidden] { display: none; }
+#ui .darts:not([data-left="0"]) ~ .signals { top: calc(27% + 84px); }
 #ui .signals button { position: absolute; left: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--press); touch-action: none; }
 .signals svg, .mate svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 #ui .signals .knob0 { opacity: .62; } #ui .signals.open .knob0 { opacity: 1; }
