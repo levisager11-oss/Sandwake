@@ -51,6 +51,8 @@ export interface Hunter extends Raider {
   loose: boolean; dazed: number; wary: number;
   /** It has set off from where it waited. */
   woken: boolean;
+  /** How long it has been after anybody by now (s); and it has had enough of oneself: then it is somebody else's turn (nobody gets more of it than they would alone). */
+  all: number; enough: boolean;
 }
 
 /** Seconds from the flare to the shot, between two shots at least, and until it has had enough. */
@@ -92,6 +94,11 @@ export function leave(raid: Raid, h: Hunter, quiet = false): void {
   if (!quiet) tell(raid, "leaves", h.f);
   shakenOff(raid, h, quiet);
   become(h, "leaves");
+}
+/** It lets go of the courier. In a group somebody else may still have to do with it: the keeper sees to that in a moment (and if not, it turns away). */
+function tires(raid: Raid, h: Hunter): void {
+  if (!raid.pack) { leave(raid, h); return; }
+  if (!h.enough) { h.enough = true; become(h, "searches"); h.been = 0; } else if (h.been > 2) leave(raid, h);
 }
 function shakenOff(raid: Raid, h: Hunter, quiet: boolean): void { if (h.hunted && !h.counted && !quiet) { h.counted = true; raid.shaken++; } }
 /** Its wing is broken, or it has flown into rock. */
@@ -140,7 +147,7 @@ function confuse(h: Hunter, f: Flight, others: readonly Flight[]): void {
   const e = h.f; h.dazed -= LOOK; h.wary -= LOOK;
   if (h.loose) h.sees = false;
   if (h.sees && h.wary <= 0 && h.mood !== "circles") for (const o of others) {
-    const x = o.x - e.x, y = o.y - e.y, z = o.z - e.z, d = Math.hypot(x, y, z) || 1; if (o.onSand || d > h.far - 8) continue;
+    const x = o.x - e.x, y = o.y - e.y, z = o.z - e.z, d = Math.hypot(x, y, z) || 1; if (o.onSand || o.crashed || d > h.far - 8) continue;
     // Where it passes the line between the two, and how fast it moves across that.
     const q = d / Math.max(1, h.far), ax = x - (f.x - e.x) * q, ay = y - (f.y - e.y) * q, az = z - (f.z - e.z) * q, vx = o.vx - e.vx - (f.vx - e.vx) * q, vy = o.vy - e.vy - (f.vy - e.vy) * q, vz = o.vz - e.vz - (f.vz - e.vz) * q;
     const v = Math.hypot(vx, vy, vz), when = clamp(-(ax * vx + ay * vy + az * vz) / Math.max(1, v * v), 0, LOOK);
@@ -177,7 +184,7 @@ export function hunt(raid: Raid, h: Hunter, run: Run, f: Flight, dt: number): bo
   if ((h.look -= dt) <= 0) { h.look += LOOK; lookOut(raid, h, run, f); decide(raid, h, run, f); }
   const awake = h.mood !== "circles" && h.mood !== "leaves";
   // (Somebody beside a wall it cannot get at: it soon has enough of that.)
-  if (awake) h.since += dt * (h.mood === "searches" ? 1.8 : h.walled > 1.1 && h.mood !== "comes" ? 2.6 : 1);
+  if (awake) { h.since += dt * (h.mood === "searches" ? 1.8 : h.walled > 1.1 && h.mood !== "comes" ? 2.6 : 1); h.all += dt; }
 
   // Where it believes the courier to be: seen, or guessed from how that one flew.
   const s = Math.min(h.ago, 3), px = h.x + h.vx * s, py = h.y + h.vy * s * 0.3, pz = h.z + h.vz * s;
@@ -361,20 +368,23 @@ function decide(raid: Raid, h: Hunter, run: Run, f: Flight): void {
   }
   // Nobody shoots before a haven's walls, and nobody flies into the storm.
   const storm = before(run.storm, e.x, e.y, e.z, e.t);
-  if (run.left < (raid.pack ? LATE : HAVEN) || storm < 130 || h.pass !== "stoop" && (h.since > PATIENCE || h.quiver <= 0 && h.reload < RELOAD - 1)) { leave(raid, h); return; }
+  if (raid.pack && h.all > raid.pack.patience && h.pass !== "stoop") { leave(raid, h); return; }
+  if (run.left < (raid.pack ? LATE : HAVEN) || storm < 130) { leave(raid, h); return; }
+  if (h.pass !== "stoop" && (h.since > PATIENCE || h.quiver <= 0 && h.reload < RELOAD - 1)) { tires(raid, h); return; }
+  if (h.enough) { tires(raid, h); return; }
   if (mood === "searches") {
     if (h.sure >= 0.85) { const far = h.far > 700; become(h, far ? "comes" : "hunts"); begin(h, far ? "stoop" : "round"); h.reload = Math.max(h.reload, 1); tell(raid, "seen", e, 1); }
-    else if (h.been > 7.5) leave(raid, h);
+    else if (h.been > 7.5) tires(raid, h);
     return;
   }
   // Who has slipped away twice is let go.
-  if (h.sure <= 0.25) { tell(raid, "lost", e, 0.6); if (++h.losses > 1) leave(raid, h); else become(h, "searches"); return; }
+  if (h.sure <= 0.25) { tell(raid, "lost", e, 0.6); if (++h.losses > 1) tires(raid, h); else become(h, "searches"); return; }
   // Beside a wall it does not dare to come down all the way.
   if (mood === "hunts" && h.pass === "stoop" && h.walled > 1.1 && h.far > 110) begin(h, "round");
   if (h.pass === "round") plan(h);
   // (The first time it only goes by, from ahead, over the courier and round behind it.)
   if (mood === "comes" && h.pass !== "stoop") { become(h, "hunts"); h.reload = 1.5; }
-  else if (mood === "comes" && h.been > 40) leave(raid, h);
+  else if (mood === "comes" && h.been > 40) tires(raid, h);
 }
 
 /** Down, turning over: a broken wing carries nothing. */

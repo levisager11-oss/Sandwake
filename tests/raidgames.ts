@@ -8,6 +8,7 @@ import { SPECS, type Craft } from "../src/flight/spec";
 import { createCrew, type Crew } from "../src/net/crew";
 import type { Line } from "../src/net/line";
 import type { Word } from "../src/net/word";
+import { keepBeside } from "../src/practice";
 import type { Hunter } from "../src/run/hunt";
 import { firstWay } from "../src/run/journey";
 import type { RaidEvent } from "../src/run/raiders";
@@ -36,6 +37,13 @@ export function cruise(g: Game, high: number, slow = 46, to?: number): Controls 
   const { f, course } = g, { goal } = course.run; autopilot(f, course.world, own, nearestStone, to ?? Math.atan2(goal.x - f.x, -(goal.z - f.z)));
   own.y = clamp((high - f.above) * 0.014 - f.vy * 0.035, -0.3, 0.45); own.beat = f.strain < 0.8 && !f.seized && (f.above < high - 10 || f.speed < slow) ? 1 : 0; return own;
 }
+const held: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+/** Keeps beside the first one, wherever that one flies, as a practice pilot does: so far to the right, ahead and up (m). Alone it finds its own way. */
+export const beside = (right: number, ahead: number, up: number): Pilot => (g) => {
+  const lead = g.crew.people.get("p0")?.friend, { f } = g;
+  if (!lead?.there || lead.f.onSand || g.course.run.left < 1500 || f.above < 30 || Math.hypot(lead.f.x - f.x, lead.f.z - f.z) > 900) return cruise(g, 110);
+  keepBeside(f, lead.f, [right, ahead, up], held); return held;
+};
 /** So far from the goal somebody is taken for landed: this is about raiders, not about landing (m). */
 const LANDS = 700;
 
@@ -65,24 +73,26 @@ export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start
       }
     },
   };
+  /** (Whatever one does: nothing of what one hears of the raid may stay lying about.) */
+  const heard = (g: Game): void => { const { raid } = g.course; for (const e of raid?.events ?? []) g.told.push({ type: e.type, t: it.t, x: e.x, y: e.y, z: e.z }); if (raid) raid.events.length = 0; };
   function picture(g: Game, i: number): void {
     const t = clock(i), { course, convoy } = g; g.crew.step(t); convoy.frame(t);
     for (let s = 0; s < 120 / it.fps; s++) {
       if (convoy.on) convoy.step(t, 1 / 120);
       const { run } = course;
-      if (convoy.doing === "down" && !run.end) { g.caught = course.stand({ x: g.f.x, y: g.f.y, z: g.f.z }, g.caught, false, 1 / 120); continue; }
-      if (convoy.carrier) { const p = g.crew.people.get(convoy.carrier)?.friend?.f; if (p) Object.assign(g.f, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, heading: p.heading, above: p.above, onSand: p.onSand }); course.after(1 / 120); continue; }
+      if (convoy.doing === "down" && !run.end) { g.caught = course.stand({ x: g.f.x, y: g.f.y, z: g.f.z }, g.caught, false, 1 / 120); heard(g); continue; }
+      if (convoy.carrier) { const p = g.crew.people.get(convoy.carrier)?.friend?.f; if (p) Object.assign(g.f, { x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, heading: p.heading, above: p.above, onSand: p.onSand }); course.after(1 / 120); heard(g); continue; }
       if (convoy.on && run.end && run.end !== "landed" && convoy.doing === "flies") { const p = convoy.fall(); g.caught = 0; if (p) { g.f = createFlight(g.f.spec, { x: p.x, z: p.z, y: height(p.x, p.z) + g.f.spec.stand, heading: 0, speed: 0 }); g.f.onSand = true; g.f.rest = 1; } continue; }
       if (convoy.on && !run.end) {
         Object.assign(g.hands, it.pilots[i]?.(g, all) ?? cruise(g, 110)); const { hull } = run; course.step(g.hands, 1 / 120);
         // (Only what darts take: sand and storm would hide it.)
-        for (const e of course.raid?.events ?? []) { g.told.push({ type: e.type, t: it.t, x: e.x, y: e.y, z: e.z }); if (e.type === "hits") g.cost += Math.max(0, hull - run.hull); }
+        for (const e of course.raid?.events ?? []) if (e.type === "hits") g.cost += Math.max(0, hull - run.hull);
+        heard(g);
         if (run.left < (o.lands ?? LANDS) && !run.end) { Object.assign(g.f, { x: run.goal.x, z: run.goal.z, y: run.goal.top + g.f.spec.stand, vx: 0, vy: 0, vz: 0, onSand: true, rest: 1, above: 0 }); }
       } else {
-        Object.assign(g.hands, { x: 0, y: 0, beat: 0, fold: 0 }); step(g.f, run.end ? g.hands : autopilot(g.f, WORLD, g.hands, nearestStone), run.end ? { ground: course.world.ground, wind: (_x, _y, _z, _t, out) => { out.x = out.y = out.z = 0; return out; } } : WORLD, 1 / 120); if (run.end) course.after(1 / 120);
-        for (const e of course.raid?.events ?? []) g.told.push({ type: e.type, t: it.t, x: e.x, y: e.y, z: e.z });
+        Object.assign(g.hands, { x: 0, y: 0, beat: 0, fold: 0 }); step(g.f, run.end ? g.hands : autopilot(g.f, WORLD, g.hands, nearestStone), run.end ? { ground: course.world.ground, wind: (_x, _y, _z, _t, out) => { out.x = out.y = out.z = 0; return out; } } : WORLD, 1 / 120); if (run.end) course.after(1 / 120); heard(g);
       }
-      g.f.events.length = 0; if (course.raid) course.raid.events.length = 0;
+      g.f.events.length = 0;
     }
   }
   // Meet, then set out on the leg that is wanted.

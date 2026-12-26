@@ -93,7 +93,7 @@ export interface Raid {
   pack?: Pack | null;
 }
 /** The others, as one sees them, wherever they are out there. */
-export interface Pack { others: readonly Flight[] }
+export interface Pack { others: readonly Flight[]; /** How long one of them is after this or that friend altogether (s): longer the more they are. */ patience: number }
 
 /** How many raiders wait on a leg (1 is the first). `always`: for testing, on every leg. `many`: of how many who fly together; for three or four two of them come sooner. */
 export function raidersOn(seed: number, leg: number, always = false, many = 1): number {
@@ -130,7 +130,7 @@ export function newRaid(run: Run, f: Flight, seed: number, many: number, darts: 
     const h: Hunter = {
       f: e, last: { ...e }, hands: { x: 0, y: 0, beat: 0, fold: 0 }, mood: "circles", sure: 0, far: 1e9, ready: 0, done: false,
       eyes: createEyes(run.storm), home: { x, y, z, r, way }, x: f.x, y: f.y, z: f.z, vx: 0, vy: 0, vz: 0, ago: 99, sees: false, look: 0.1 * i, since: 0, been: 0, losses: 0, walled: 0,
-      reload: 0, quiver: many > 1 ? DARTS - 1 : DARTS, pass: "round", gone: 0, least: 1e9, side: way, lean: 0, wait: 0, soon: -9, fresh: true, lazy: Math.max(1, sizeOf(f.spec)) ** 0.8, jink: 0, rests: 0, dive: 0, dodge: 0, floor: y - 40, clear: 0, hunted: false, counted: false, horn: false, luck: seed + run.leg * 7 + i, asked: 0, open: false, loose: false, dazed: 0, wary: 0, woken: false,
+      reload: 0, quiver: many > 1 ? DARTS - 1 : DARTS, pass: "round", gone: 0, least: 1e9, side: way, lean: 0, wait: 0, soon: -9, fresh: true, lazy: Math.max(1, sizeOf(f.spec)) ** 0.8, jink: 0, rests: 0, dive: 0, dodge: 0, floor: y - 40, clear: 0, hunted: false, counted: false, horn: false, luck: seed + run.leg * 7 + i, asked: 0, open: false, loose: false, dazed: 0, wary: 0, woken: false, all: 0, enough: false,
     };
     raid.raiders.push(h);
   }

@@ -27,11 +27,11 @@ export interface Shade {
 /** `h`: its flight, mood and lamp become what one sees. */
 export function createShade(h: Hunter): Shade {
   const melt = createMelt(), hands = { x: 0, y: 0, beat: 0, fold: 0 };
-  let real: Flight = { ...h.f, events: [] }, at = -1, heard = 0, silent = 0, age = 0.1, melts = MELTS, hit = -Infinity, struck = false;
+  let real: Flight = { ...h.f, events: [] }, at = -1, heard = 0, silent = 0, age = 0.1, melts = MELTS, hit = -Infinity, fell = false;
   function on(dt: number): void {
     for (let left = dt; left > 1e-6 && !h.done; left -= STEP) {
       const s = Math.min(left, STEP);
-      if (h.mood === "falls") struck = h.done = whirl(real, h.side, h.eyes.world.ground, s); else step(real, hands, h.eyes.world, s);
+      if (h.mood === "falls") fell = h.done = whirl(real, h.side, h.eyes.world.ground, s); else step(real, hands, h.eyes.world, s);
       if (h.mood === "aims") h.ready = Math.min(1, h.ready + s / FLARE); else h.ready = Math.max(0, h.ready - 3 * s);
     }
     real.events.length = 0;
@@ -48,9 +48,9 @@ export function createShade(h: Hunter): Shade {
       const was = { ...h.f }, k = layRaider(r, from, real, hands); real.t = h.f.t;
       age += (ago / 1000 - age) * 0.15; melts = MELTS * FRESH / Math.max(FRESH, age);
       if (h.mood !== k.mood) { h.mood = k.mood; h.been = 0; }
-      h.sure = k.sure; h.ready = k.ready; h.quiver = k.quiver; h.since = k.since; h.side = k.side;
+      h.sure = k.sure; h.ready = k.ready; h.all = k.all; h.side = k.side;
       // (Down it lies where it has struck the sand.)
-      const before = h.done; h.done = k.done; if (k.done && !before && k.mood === "falls") struck = true;
+      const before = h.done; h.done = k.done; if (k.done && !before && k.mood === "falls") fell = true;
       h.eyes.follow(real.x, real.z); at = now; on(Math.min(GUESS, ago / 1000));
       melt.from(was, real, Math.hypot(was.x - real.x, was.y - real.y, was.z - real.z) > ELSEWHERE || k.done);
       show();
@@ -58,14 +58,14 @@ export function createShade(h: Hunter): Shade {
     fall(now) { if (h.mood === "falls" || h.done || now - hit < SLOW * 1000) return; onTo(now); h.mood = "falls"; h.been = 0; h.ready = 0; h.side = real.roll < 0 ? -1 : 1; hit = now; },
     step(now) {
       if (at < 0) { at = heard = now; return false; }
-      struck = false; silent = Math.max(0, (now - heard) / 1000);
+      silent = Math.max(0, (now - heard) / 1000);
       h.eyes.follow(real.x, real.z);
       // (Nobody has the stick: level and calm, over whatever comes.)
       if (silent > QUIET && h.mood !== "falls" && h.mood !== "circles") { const { ground } = h.eyes.world, low = Math.max(ground(real.x, real.z), ground(real.x + real.vx * 2, real.z + real.vz * 2)); guide(real, hands, real.y - low - 40, real.heading, 0.02, 52); if (silent > GONE && h.mood === "leaves") h.done = true; }
       // (One that waits far off has never moved.)
       if (h.mood !== "circles" || silent < QUIET && h.woken) onTo(now); else at = now;
       show(); Object.assign(h.hands, hands); Object.assign(h.last, h.f);
-      return struck;
+      const down = fell; fell = false; return down;
     },
   };
 }

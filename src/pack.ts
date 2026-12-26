@@ -7,7 +7,7 @@ import { sizeOf } from "./flight/spec";
 import type { Crew, Person } from "./net/crew";
 import { createShade, type Shade } from "./net/shade";
 import { LEGS, sayRaider, sayWild, type Flying } from "./net/wild";
-import { become, down, fall, leave, tell, type Hunter } from "./run/hunt";
+import { become, down, fall, leave, PATIENCE, tell, type Hunter } from "./run/hunt";
 import { HOME, sight, whom, type Quarry } from "./run/prey";
 import type { Dart, Pack, Raid } from "./run/raiders";
 import { before, depth } from "./world/storm";
@@ -18,6 +18,8 @@ const LOOKS = 100, SILENT = 1;
 const TOLD = 700, GONE = 3000;
 /** Before the first shot at somebody new (s), and how far off one still comes round first (m). */
 const FIRST = 2.5, AFAR = 700;
+/** How much longer it stays for every friend more (s). */
+const MORE = 40;
 /** How fast it melts away what a guess about a dart had wrong (1/s). */
 const MELTS = 9;
 
@@ -31,7 +33,7 @@ export interface Hunts {
 }
 
 export function createHunts(o: { crew: Crew; course: Course; flight(): Flight }): Hunts {
-  const { crew, course } = o, pack: Pack = { others: [] }, pulls = [new Map<string, number>(), new Map<string, number>()], taken = new Map<string, number>(), theirs = new Map<string, Theirs>();
+  const { crew, course } = o, pack: Pack = { others: [], patience: 0 }, pulls = [new Map<string, number>(), new Map<string, number>()], taken = new Map<string, number>(), theirs = new Map<string, Theirs>();
   let raid: Raid | null = null, shades: Shade[] = [], voice: string[] = [], least: number[] = [], over: number[] = [], own: Own[] = [], many = 0, struck = 0, looked = -Infinity, turn = 0, at0 = 0, before0 = 0, carried = "";
 
   /** Another leg, other raiders. At first nobody moves them. */
@@ -40,7 +42,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     for (const q of raid?.raiders ?? []) if (q.told) { q.told = false; (q as Hunter).loose = true; if (q.mood === "circles") q.done = true; else leave(raid!, q as Hunter, true); }
     raid = r; own = []; theirs.clear(); taken.clear(); many = struck = 0; voice = ["", ""]; least = [1e9, 1e9]; over = [0, 0]; for (const p of pulls) p.clear();
     if (!r) return;
-    r.pack = pack; for (const q of r.raiders) { q.told = q.other = true; (q as Hunter).loose = true; }
+    r.pack = pack; pack.patience = PATIENCE + MORE * (Math.min(4, crew.shared.many) - 1); for (const q of r.raiders) { q.told = q.other = true; (q as Hunter).loose = true; }
     shades = r.raiders.map((q) => createShade(q as Hunter));
   }
   const leg = (): number => crew.shared.leg!.n, prey = (i: number): string => crew.shared.prey[i] ?? "", mover = (i: number): string => prey(i) || crew.keeper;
@@ -51,6 +53,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     const h = raid!.raiders[i] as Hunter, { run } = course, all: Quarry[] = [];
     for (const p of crew.people.values()) {
       const f = flightOf(p), { doing } = p.facts, low = doing === "lands";
+      if (p.me ? h.enough : p.wild && p.wild.told.leg === leg() % LEGS && p.wild.told.enough >> i & 1) continue;
       if (!f || p.facts.leg !== leg() || doing !== "flies" && !low || f.crashed || !p.me && p.friend!.silent > SILENT || Math.hypot(run.goal.x - f.x, run.goal.z - f.z) < HOME) continue;
       const inside = p.me ? run.inside : run.storms && run.calm <= 0 ? depth(before(run.storm, f.x, f.y, f.z, f.t)) * run.thin : 0;
       all.push({ who: p.id, sees: sight(h, f, inside), far: Math.hypot(f.x - h.f.x, f.y - h.f.y, f.z - h.f.z), low, taken: raid!.raiders.some((r, k) => k !== i && !r.done && prey(k) === p.id && r.mood !== "circles" && r.mood !== "leaves" && r.mood !== "falls") });
@@ -63,10 +66,10 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     if (who !== crew.shared.prey[i]) crew.change((s) => ({ ...s, prey: raid!.raiders.map((_, k) => k === i ? who : s.prey[k] ?? "") }));
   }
 
-  /** It does not hunt one any more. Whoever has brought it as far as their haven has shaken it off. */
+  /** It does not hunt one any more. Whoever it has had enough of has shaken it off, and whoever has brought it as far as their haven. */
   function quits(h: Hunter): void {
     if (h.loose || h.mood === "circles" || h.mood === "falls" || h.mood === "leaves") return;
-    if (h.hunted && !h.counted && course.run.left < HOME + 150) { h.counted = true; raid!.shaken++; }
+    if (h.hunted && !h.counted && (h.enough || course.run.left < HOME + 150)) { h.counted = true; raid!.shaken++; }
     if (!course.run.end) tell(raid!, "lost", h.f, 0.6);
   }
   /** One's own game moves it from now on, from where one sees it: it is after oneself, or (`loose`) after nobody. */
@@ -78,7 +81,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     if (h.mood === "falls" || h.mood === "leaves") { if (anew) h.hunted = false; return; }
     if (loose) { h.hunted = false; leave(raid!, h, true); tell(raid!, "horn", h.f, 0.4); return; }
     const far = Math.hypot(f.x - h.f.x, f.z - h.f.z) > AFAR;
-    Object.assign(h, { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, ago: 0, sure: 0.8, losses: 0, walled: 0, hunted: true, counted: false, fresh: false, reload: FIRST, ready: 0, gone: 0, least: 1e9, soon: -9, lean: 0, wait: 0, pass: far ? "stoop" : "round", lazy: Math.max(1, sizeOf(f.spec)) ** 0.8 } satisfies Partial<Hunter>);
+    Object.assign(h, { x: f.x, y: f.y, z: f.z, vx: f.vx, vy: f.vy, vz: f.vz, ago: 0, sure: 0.8, walled: 0, hunted: true, counted: false, fresh: false, reload: FIRST, ready: 0, gone: 0, least: 1e9, soon: -9, lean: 0, wait: 0, pass: far ? "stoop" : "round", lazy: Math.max(1, sizeOf(f.spec)) ** 0.8 } satisfies Partial<Hunter>);
     become(h, far ? "comes" : "hunts"); tell(raid!, "seen", h.f, 0.8);
   }
 
@@ -120,7 +123,8 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     count();
     const raiders = raid.raiders.flatMap((r, i) => { const h = r as Hunter; return r.told || !h.woken || r.done && at0 - over[i] > GONE ? [] : [sayRaider(i, h.f, h.hands, h, from)]; });
     const darts = own.map(({ d, n }) => ({ n, at: d.at ? raid!.raiders.indexOf(d.at) + 1 : 0, so: !d.spent ? 0 : d.hit ? 2 : 1, x: d.x - from.x, y: d.y - from.y, z: d.z - from.z, vx: d.vx, vy: d.vy, vz: d.vz }));
-    return raiders.length || darts.length || struck ? sayWild({ leg: leg(), struck, raiders, darts }) : null;
+    const enough = raid.raiders.reduce((n, r, i) => (r as Hunter).enough ? n | 1 << i : n, 0);
+    return raiders.length || darts.length || struck || enough ? sayWild({ leg: leg(), struck, enough, raiders, darts }) : null;
   };
 
   return {
@@ -129,7 +133,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
       if (next !== raid) begin(next);
       if (!raid || !crew.shared.leg) return;
       const f = o.flight();
-      pack.others = [...crew.people.values()].filter((p) => !p.me && p.friend?.there && !p.friend.f.crashed && p.facts.leg === leg() && (p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived")).map((p) => p.friend!.f);
+      pack.others = [...crew.people.values()].filter((p) => !p.me && p.friend?.there && p.facts.leg === leg() && p.facts.doing !== "meets").map((p) => p.friend!.f);
       choose(now);
       raid.raiders.forEach((r, i) => { if (crew.me && mover(i) === crew.me) mine(r as Hunter, i, !prey(i)); });
       for (const p of crew.people.values()) if (!p.me && p.wild && p.wild.at !== taken.get(p.id)) hear(p, now);
