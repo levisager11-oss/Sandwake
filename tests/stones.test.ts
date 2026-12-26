@@ -65,11 +65,13 @@ describe("how it goes on", () => {
 });
 
 const DT = 1 / 60;
+/** Where every stone is to be seen. */
+const shown = (p: Play): Float64Array => { const all = p.pebbles.pose.slice(); for (let i = 0; i < STONES; i++) all[i * 7 + 1] += p.raised[i]; return all; };
 /** Plays on until somebody has won, and looks at every stone in every picture. */
 function through(p: Play, ask: (p: Play) => Asks, most = 600): { seconds: number; farthest: number; heard: string[]; differs: number } {
-  let t = 0, farthest = 0, differs = 0, before = p.pebbles.pose.slice(), was = p.phase; const heard: string[] = [];
+  let t = 0, farthest = 0, differs = 0, before = shown(p), was = p.phase; const heard: string[] = [];
   while (p.phase !== "over" && t < most) {
-    p.step(DT, ask(p)); t += DT; const now = p.pebbles.pose; for (let i = 0; i < STONES; i++) farthest = Math.max(farthest, Math.hypot(now[i * 7] - before[i * 7], now[i * 7 + 1] - before[i * 7 + 1], now[i * 7 + 2] - before[i * 7 + 2])); before = now.slice(); for (const h of p.heard) if (h.what !== "drop") heard.push(h.what);
+    p.step(DT, ask(p)); t += DT; const now = shown(p); for (let i = 0; i < STONES; i++) farthest = Math.max(farthest, Math.hypot(now[i * 7] - before[i * 7], now[i * 7 + 1] - before[i * 7 + 1], now[i * 7 + 2] - before[i * 7 + 2])); before = now; for (const h of p.heard) if (h.what !== "drop") heard.push(h.what);
     if (p.phase !== was) { if (p.phase !== "moves" && p.game.in.some((n, h) => n !== p.pebbles.many(h))) differs++; was = p.phase; }
   }
   return { seconds: t, farthest, heard, differs };
@@ -81,7 +83,7 @@ describe("playing", () => {
   });
   it("first the other one shows it; then with taps, to the end; no stone jumps, and the board always agrees with the rules", () => {
     const r = dice(3), p = newPlay(5, true); let waits = 0; expect(p.phase).toBe("shows"); expect(p.slid).toBeGreaterThan(0.04); expect(p.bow).toBeCloseTo(Math.PI);
-    const g = through(p, (p) => { if (p.phase !== "mine" || (waits += DT) < 0.8) return {}; waits = 0; const c = choices(p.game); return { tap: c[Math.floor(r() * c.length)] }; });
+    const g = through(p, (p) => { if (p.phase !== "mine" || (waits += DT) < 0.8) return {}; waits = 0; const c = choices(p.game); return { over: c[0], tap: c[Math.floor(r() * c.length)] }; });
     expect(p.phase).toBe("over"); expect(g.differs).toBe(0); expect(g.farthest).toBeLessThan(0.030); expect(p.slid).toBe(0); expect(g.heard.slice(0, 2)).toEqual(["lift", "turn"]); expect(g.heard).toContain("catch"); expect(g.heard).toContain("point"); expect(g.heard).toContain("push"); expect(g.heard[g.heard.length - 1]).toBe(p.lead > 0 ? "won" : p.lead < 0 ? "lost" : "even"); expect(sum(p.game.in)).toBe(STONES);
     // And once more, with three in each again.
     for (let i = 0; i < 90; i++) p.step(DT); p.again(); for (let i = 0; i < 700 && p.phase === "lays"; i++) p.step(DT); expect(p.phase).toBe("mine"); expect(Array.from({ length: 14 }, (_, h) => p.pebbles.many(h))).toEqual(newGame().in);

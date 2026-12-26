@@ -1,8 +1,8 @@
 // Somebody sits down before the board: this joins the rules (stones.ts), the stones that weigh something (pebbles.ts), the hands that move them and whoever plays against one. Whoever draws it, moves the other's hand or makes its sounds only reads what stands here.
 import type { P3 } from "./form";
 import type { Does } from "./folk";
-import { APART, bowlOf, choices, courseOf, isBowl, layOut, lead, newGame, ownerOf, PLACES, play, showing, think, type Beat, type Course, type Game, type Who } from "./stones";
-import { createPebbles, layPebbles, midX, midZ, PEBBLES, PITCH, ROW, TOP, WIDE, type Pebbles } from "./pebbles";
+import { APART, choices, courseOf, isBowl, layOut, lead, newGame, PLACES, play, showing, think, type Beat, type Course, type Game, type Who } from "./stones";
+import { createPebbles, layPebbles, midX, midZ, PEBBLES, ROW, TOP, WIDE, type Pebbles } from "./pebbles";
 import { rand2 } from "../world/noise";
 
 /** What the guest does in this picture. `over`: which of their hollows a finger rests on or the mouse points at (`pick` of the board says so); `tap`: the one that was let go of or clicked; `move`: a key or the stick to the left or right; `take`: beat or enter. `move` and `take` may be held. */
@@ -37,7 +37,6 @@ export interface Play {
   tell(k: number): void;
   /** Another game, once this one is over. */
   again(): void;
-  dispose?(): void;
 }
 export interface PlayOptions { /** The very first time: the other one shows it first. */ first: boolean; /** Who begins; else the guest. */ begins?: Who; /** The other one is a friend, whose moves come by `tell`. */ told?: boolean }
 
@@ -153,7 +152,7 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles): Play {
     put(at, yaw, e) { to.x = at[0]; to.y = at[1]; to.z = at[2]; to.yaw = yaw; if (e) eyes = e; },
     seen(aspect, calm = false) {
       // As near as it goes with the whole board in the picture; held upright, from farther off. The view goes up a little to whoever sits opposite while it is their turn.
-      const half = 0.425, fov = Math.min(66, Math.max(36, 2 * Math.atan(0.60 / aspect) * 180 / Math.PI)), far = Math.max(0.60, half / (Math.tan(fov * Math.PI / 360) * aspect)), up = 0.80, g = calm ? 0 : gaze;
+      const half = aspect < 1 ? 0.395 : 0.425, fov = Math.min(66, Math.max(36, 2 * Math.atan(0.60 / aspect) * 180 / Math.PI)), far = Math.max(0.60, half / (Math.tan(fov * Math.PI / 360) * aspect)), up = 0.80, g = calm ? 0 : gaze;
       return { eye: out([0, TOP + Math.sin(up) * far, WIDE / 2 - 0.02 + Math.cos(up) * far], false), look: out([0, TOP - 0.01 + 0.030 * g, 0.012 - 0.05 * g], false), fov };
     },
     tell(k) { if (phase === "thinks" && o.told && choices(game, 1).includes(k)) moves(k); },
@@ -161,4 +160,3 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles): Play {
   };
   hands(); theirs(0); return me;
 }
-export { bowlOf, ownerOf, PITCH };

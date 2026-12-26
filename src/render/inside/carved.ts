@@ -70,7 +70,7 @@ export function* paintBoard(): Generator<undefined, [DataTexture, DataTexture]> 
   const DX = 2 * CLOTH_X / W, DZ = 2 * CLOTH_Z / H;
   /** Waves as a child draws them, one row over the other: round troughs, and crests that lean the way they run. How far a place is from the next line (m); y goes down. */
   const wave = (t: number): number => { t -= Math.floor(t); return 0.5 - Math.sin(Math.PI * Math.pow(t, 1.45)); }, waves = (x: number, y: number, long: number, tall: number, apart: number, rows: number): number => {
-    let best = 1; const j = Math.round(y / apart + (rows - 1) / 2); for (let k = Math.max(0, j - 1); k <= Math.min(rows - 1, j + 1); k++) { const t = x / long + k * 0.27, a = -tall * wave(t), slope = tall / long * (wave(t + 0.02) - wave(t - 0.02)) / 0.04, d = Math.abs(y - (k - (rows - 1) / 2) * apart - a) / Math.sqrt(1 + Math.min(slope * slope, 30)); if (d < best) best = d; } return best; };
+    let best = 1; const j = Math.round(y / apart + (rows - 1) / 2); for (let k = Math.max(0, j - 1); k <= Math.min(rows - 1, j + 1); k++) { const t = x / long + k * 0.16, a = -tall * wave(t), slope = tall / long * (wave(t + 0.02) - wave(t - 0.02)) / 0.04, d = Math.abs(y - (k - (rows - 1) / 2) * apart - a) / Math.sqrt(1 + Math.min(slope * slope, 30)); if (d < best) best = d; } return best; };
   /** Two keys of brass hold a crack together that runs in from the end. */
   const crackAt = (x: number): number => 0.1315 + 0.0016 * n1(x * 31, 4.5) + 0.0006 * n1(x * 140, 9.5), KEYS = [0.312, 0.236];
   for (let j = 0; j < H; j++) {
@@ -93,7 +93,7 @@ export function* paintBoard(): Generator<undefined, [DataTexture, DataTexture]> 
         if (v > 0.11 && u > 0.17) { const c = v - crackAt(u), w = 0.0009 * smooth(0.175, 0.30, u); for (const b of KEYS) { const a = Math.abs(u - b - 0.09 * (v - crackAt(b))), e = Math.abs(v - crackAt(b)), i = Math.min(0.0080 - e, (0.0020 + 0.40 * e - a) * 0.93); if (i > -0.0014) { brass = smooth(-0.0004, 0.0005, i); h -= 0.00025 * smooth(0.0009, 0.0001, Math.abs(i + 0.0003)); cut = Math.max(cut, 0.8 * smooth(0.0010, 0.0002, Math.abs(i + 0.0004))); } } if (brass < 0.5 && w > 0) { const g = smooth(w, w * 0.35, Math.abs(c)); h -= 0.0016 * g; cut = Math.max(cut, g); free *= 1 - 0.6 * g; } }
       } else if (Math.abs(f.oz) > 0.98 && Math.abs(u) < IX - 0.022) {
         // On both long sides the same waves, larger.
-        const d0 = s - 0.0315; if (Math.abs(d0) < 0.0140) { const d = waves(u, d0, 0.0465, 0.0085, 0.0115, 2), g = smooth(0.0018, 0.0005, d) * (0.65 + 0.35 * smooth(-0.6, 0.2, n1(u * 15, d0 * 60 + 8))); h -= 0.0015 * g; cut = Math.max(cut, g); }
+        const d0 = s - 0.0315; if (Math.abs(d0) < 0.0140) { const d = waves(u, d0, 0.0465, 0.0066, 0.0118, 2), g = smooth(0.0018, 0.0005, d) * (0.65 + 0.35 * smooth(-0.6, 0.2, n1(u * 15, d0 * 60 + 8))); h -= 0.0015 * g; cut = Math.max(cut, g); }
         const d = Math.abs(Math.abs(d0) - 0.0155), g = smooth(0.0008, 0.0002, d) * 0.8; h -= 0.0006 * g; cut = Math.max(cut, g);
       }
       // The edge was knocked about: it is round, a little different everywhere, and here and there something has broken off.
@@ -109,9 +109,8 @@ export function* paintBoard(): Generator<undefined, [DataTexture, DataTexture]> 
       const dust = cut < 0.01 ? 0 : clamp(cut * (0.34 + 0.35 * n1(u * 45, v * 45 + 77)) * (gouge > 0 ? 0.22 : 1), 0, 1), shut = 1 - 0.62 * cut * (gouge > 0 ? 0.25 : 1); R = mix(R * mix(1, 0.6, cut * 0.6), 0.36, dust * 0.55); G = mix(G * mix(1, 0.55, cut * 0.6), 0.265, dust * 0.55); B = mix(B * mix(1, 0.5, cut * 0.6), 0.170, dust * 0.55);
       if (brass > 0) { const m = 0.62 + 0.38 * n1(u * 90, v * 90), p = brass * (1 - 0.8 * smooth(0.5, 1, cut)); R = mix(R, 0.285 * m, p); G = mix(G, 0.195 * m, p); B = mix(B, 0.092 * m, p); }
       high[k] = h; look[o] = 255 * Math.sqrt(clamp(R, 0, 1)); look[o + 1] = 255 * Math.sqrt(clamp(G, 0, 1)); look[o + 2] = 255 * Math.sqrt(clamp(B, 0, 1)); look[o + 3] = 255 * clamp(free * shut, 0, 1);
-      turn[o + 2] = 255 * (brass > 0.5 ? 0.66 : clamp(0.34 + 0.40 * worn + 0.14 * smooth(0.6, 0.1, foul) + 0.10 * n1(u * 26, v * 30 + 5) - 0.45 * cut - 0.25 * pore - 0.35 * dust - 0.12 * hair, 0.05, 0.86)); turn[o + 3] = 255 * 0.8 * brass;
+      turn[o + 2] = 255 * (brass > 0.5 ? 0.66 : clamp(0.34 + 0.40 * worn + 0.14 * smooth(0.6, 0.1, foul) + 0.10 * n1(u * 26, v * 30 + 5) - 0.45 * cut - 0.25 * pore - 0.35 * dust - 0.12 * hair, 0.05, 0.86)); turn[o + 3] = 255 * 0.8 * brass; if ((i & 511) === 511) yield;
     }
-    yield;
   }
   for (let j = 0; j < H; j++) {
     const v = (j + 0.5) * DZ - CLOTH_Z, up = Math.min(H - 1, j + 1), down = Math.max(0, j - 1);

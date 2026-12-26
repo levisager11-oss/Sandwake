@@ -41,7 +41,7 @@ void main() {
 
 /** `sunlit`: a GLSL function float sunlit(vec3 p) for discs of sunlight, in the space of the house; without it there are none. */
 export const boardFragment = (sunlit: string): string => LIGHT + /* glsl */`
-uniform sampler2D uLook, uTurn, uGrain; uniform vec2 uCloth; uniform vec4 uThing[${THINGS * 3}]; uniform vec4 uLooks[${THINGS}]; uniform vec2 uPile[16];
+uniform sampler2D uLook, uTurn, uGrain; uniform vec2 uCloth; uniform vec4 uThing[${THINGS * 3}]; uniform vec4 uLooks[${THINGS}]; uniform vec3 uPile[16]; // the first of a place's stones, the one after its last, and how high they reach
 in vec3 vAt, vDir, vHouse; in vec2 vLay; flat in int vWhat; flat in vec3 vEye, vSun; out vec4 oColour;
 ${sunlit}
 ${LUMPS}float free = 1.0; vec3 seen = vec3(1.0); // how much of the light from all sides gets here, and of that which comes straight from the sky, the lamps, the sun
@@ -92,17 +92,19 @@ void main() {
   if (abs(p.x) > ${f(3 * PITCH)}) { h = p.x > 0.0 ? 6 : 13; mid.x = p.x > 0.0 ? ${f(BOWL_X)} : ${f(-BOWL_X)}; r = ${f(BOWL_R)}; half_ = ${f(BOWL_L)}; }
   else if (abs(p.z) > 0.036) { float c = clamp(floor(p.x / ${f(PITCH)} + 3.0), 0.0, 5.0); mid = vec2((c - 2.5) * ${f(PITCH)}, p.z > 0.0 ? ${f(ROW)} : ${f(-ROW)}); r = ${f(ROUND)}; h = p.z > 0.0 ? int(c) : 12 - int(c); }
   vec3 dayTo = normalize(uDayWay + vec3(0.0, 0.05, 0.0)), lampTo = normalize(uLampWay + vec3(0.0, 0.05, 0.0)); float ds = min(length(uDayWay), 1.0), dl = min(length(uLampWay), 1.0);
-  vec2 in_ = p.xz - mid; in_.y -= clamp(in_.y, -half_, half_); if (r > 0.0 && dot(in_, in_) < r * r * 1.25) { seen.x *= over(p, dayTo, mid, r, half_); seen.y *= over(p, lampTo, mid, r, half_);
+  vec2 in_ = p.xz - mid; in_.y -= clamp(in_.y, -half_, half_); bool inside = r > 0.0 && dot(in_, in_) < r * r * 1.25; if (inside) { seen.x *= over(p, dayTo, mid, r, half_); seen.y *= over(p, lampTo, mid, r, half_);
 #ifdef SUN
     seen.z *= over(p, vSun, mid, r, half_);
 #endif
   }
   float deep = clamp((${f(TOP)} + 0.004 - p.y) * 40.0, 0.0, 1.0); if (vWhat >= 0) free *= 1.0 - (vWhat == ${THINGS - 1} ? 0.15 : deep * (0.34 + 0.30 * (1.0 - n.y)));
-  under(p, n, int(uPile[h].x), int(uPile[h].y), dayTo, lampTo); under(p, n, int(uPile[14].x), int(uPile[14].y), dayTo, lampTo); beneath(p, int(uPile[14].x), int(uPile[14].y));
+  // (Whatever stands higher than all stones of its place is shaded by none of them: that is most of the wood.)
+  if (vWhat >= 0 || inside || h == 15 || p.y < uPile[h].z && p.y > 0.046) under(p, n, int(uPile[h].x), int(uPile[h].y), dayTo, lampTo);
+  if (uPile[14].y > uPile[14].x) { under(p, n, int(uPile[14].x), int(uPile[14].y), dayTo, lampTo); beneath(p, int(uPile[14].x), int(uPile[14].y)); }
   vec3 day = shone(n, uDay * uSkyTint, uDayWay), lamp = shone(n, uLamp * uLampTint, uLampWay);
   if (thick > 0.0) { day = mix(day, uDay * uSkyTint * (1.0 + 0.6 * ds), thick * 0.5); lamp = mix(lamp, uLamp * uLampTint * (1.0 + 0.7 * dl), thick * 0.5); }
   // (What comes from one side is kept off by whatever stands there; what comes from all sides, by whatever is near.)
-  vec3 light = day * mix(free, seen.x * (0.35 + 0.65 * free), 0.72 * ds) + lamp * mix(free, seen.y * (0.35 + 0.65 * free), 0.80 * dl); light += (uDay * uSkyTint + uLamp * uLampTint) * vec3(0.115, 0.060, 0.032) * (1.0 - free) * (vWhat < 0 ? 0.8 : 1.4);
+  vec3 light = day * mix(free, seen.x * (0.35 + 0.65 * free), 0.72 * ds) + lamp * mix(free, seen.y * (0.35 + 0.65 * free), 0.70 * dl); light += (uDay * uSkyTint + uLamp * uLampTint) * vec3(0.115, 0.060, 0.032) * (1.0 - free) * (vWhat < 0 ? 0.8 : 1.4);
   vec3 c = colour * light * (1.0 - 0.75 * metal), sheen = mix(vec3(1.0), colour * 14.0, metal), R = reflect(-v, n); float edge = 0.04 + 0.96 * pow(1.0 - max(dot(n, v), 0.0), 5.0), rough = mix(0.62, 0.075, smooth_), a = rough * rough + 0.004, wide = clamp(a * 3.0 + 0.16, 0.0, 1.0);
   // What is polished shows the room: the sky where it comes in, wide and soft, and every flame as a point.
   vec3 day0 = uDay * uSkyTint * seen.x * ds, lamp0 = uLamp * uLampTint * seen.y * dl, s = day0 * glint(n, v, dayTo, wide) * 3.2;

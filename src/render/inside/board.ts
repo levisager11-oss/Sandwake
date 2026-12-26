@@ -58,8 +58,8 @@ function boat(): { at: number[]; normal: number[]; lay: number[]; index: number[
 }
 
 export function createBoard(o: BoardOptions): BoardModel {
-  const group = new Group(), inner = new Group(), numbers = { triangles: 0, calls: 0, longest: 0, made: 0, work: 0 }, things = Array.from({ length: THINGS * 3 }, () => new Vector4(0, 0, 0, 9)), looks = Array.from({ length: THINGS }, () => new Vector4()), piles = Array.from({ length: 16 }, () => new Vector2()), order: number[] = Array.from({ length: STONES }, (_, i) => i), at = new Vector3(), way = new Vector3(); let yaw = 0;
-  group.add(inner); group.matrixAutoUpdate = true; piles[15].set(THINGS - 1, THINGS);
+  const group = new Group(), inner = new Group(), numbers = { triangles: 0, calls: 0, longest: 0, made: 0, work: 0 }, things = Array.from({ length: THINGS * 3 }, () => new Vector4(0, 0, 0, 9)), looks = Array.from({ length: THINGS }, () => new Vector4()), piles = Array.from({ length: 16 }, () => new Vector3()), order: number[] = Array.from({ length: STONES }, (_, i) => i), at = new Vector3(), way = new Vector3(); let yaw = 0;
+  group.add(inner); group.matrixAutoUpdate = true; piles[15].set(THINGS - 1, THINGS, 1);
   const own: Record<string, IUniform> = { ...o.uniforms, uDay: { value: new Vector3(0.1, 0.1, 0.1) }, uDayWay: { value: new Vector3(0, 0.5, 0) }, uLamp: { value: new Vector3() }, uLampWay: { value: new Vector3() }, uLook: { value: null }, uTurn: { value: null }, uGrain: { value: null }, uCloth: { value: new Vector2(0.5 / CLOTH_X, 0.5 / CLOTH_Z) }, uThing: { value: things }, uLooks: { value: looks }, uPile: { value: piles } };
   const probe = new Float32Array(12); let parts: Mesh<BufferGeometry, ShaderMaterial>[] = [], maps: DataTexture[] = [], done = false, gone = false;
   function* work(): Generator<undefined, void> {
@@ -75,11 +75,10 @@ export function createBoard(o: BoardOptions): BoardModel {
     const shade = new Mesh(sg, new ShaderMaterial({ name: "board shade", glslVersion: GLSL3, uniforms: own, vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor }));
     parts = [mesh, shade]; shade.renderOrder = 1; for (const x of parts) { x.frustumCulled = false; inner.add(x); } numbers.triangles = index.length / 3 + 2; numbers.calls = 2;
   }
-  const making = work(), rows = [things, looks] as const;
+  const making = work(), row = (v: Vector4, x: number, y: number, z: number, u: number, w: number, q: number, half: number): void => { const f = 1 / half; v.set(u * f, w * f, q * f, -(u * x + w * y + q * z) * f); };
   /** Writes down where something is, how it is turned and how large, the way the shader wants it. */
-  function tell(slot: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number, a: number, b: number, c: number): void {
-    const r = [[1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy + qw * qz), 2 * (qx * qz - qw * qy)], [2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qw * qx)], [2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx), 1 - 2 * (qx * qx + qy * qy)]], s = [a, b, c];
-    for (let k = 0; k < 3; k++) { const [u, v, w] = r[k], f = 1 / s[k]; rows[0][slot * 3 + k].set(u * f, v * f, w * f, -(u * x + v * y + w * z) * f); }
+  function tell(slot: number, x: number, y: number, z: number, i: number, j: number, k: number, r: number, a: number, b: number, c: number): void {
+    row(things[slot * 3], x, y, z, 1 - 2 * (j * j + k * k), 2 * (i * j + r * k), 2 * (i * k - r * j), a); row(things[slot * 3 + 1], x, y, z, 2 * (i * j - r * k), 1 - 2 * (i * i + k * k), 2 * (j * k + r * i), b); row(things[slot * 3 + 2], x, y, z, 2 * (i * k + r * j), 2 * (j * k - r * i), 1 - 2 * (i * i + j * j), c);
   }
   const model: BoardModel = {
     group, numbers,
@@ -94,8 +93,8 @@ export function createBoard(o: BoardOptions): BoardModel {
     show(game) {
       const t0 = performance.now(), { pose, place } = game.pebbles, { raised } = game; inner.position.z = -game.slid;
       // (Those that lie together stand together in the list: so every place only asks its own.)
-      order.sort((a, b) => place[a] - place[b] || a - b); for (let h = 0; h < 15; h++) piles[h].set(0, 0); let slot = 0;
-      for (const i of order) { const f = i * 7, P = PEBBLES[i], h = place[i]; tell(slot, pose[f], pose[f + 1] + raised[i], pose[f + 2], pose[f + 3], pose[f + 4], pose[f + 5], pose[f + 6], P.a, P.c, P.b); looks[slot].set(P.kind, P.own, h, 0); if (piles[h].y === 0) piles[h].x = slot; piles[h].y = ++slot; }
+      order.sort((a, b) => place[a] - place[b] || a - b); for (let h = 0; h < 15; h++) piles[h].set(0, 0, 0); let slot = 0;
+      for (const i of order) { const f = i * 7, P = PEBBLES[i], h = place[i]; tell(slot, pose[f], pose[f + 1] + raised[i], pose[f + 2], pose[f + 3], pose[f + 4], pose[f + 5], pose[f + 6], P.a, P.c, P.b); looks[slot].set(P.kind, P.own, h, 0); if (piles[h].y === 0) piles[h].x = slot; piles[h].y = ++slot; piles[h].z = Math.max(piles[h].z, pose[f + 1] + raised[i] + 0.008); }
       tell(STONES, 0, BOAT_Y, 0, 0, Math.sin(game.bow / 2), 0, Math.cos(game.bow / 2), HULL[0], HULL[1], HULL[2]); numbers.work = Math.max(numbers.work, performance.now() - t0);
     },
     pick(from, ray) {
