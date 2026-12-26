@@ -109,7 +109,9 @@ export function createCrew(line: Line, o: {
       if (!w.g) return;
       // Whose word holds? The keeper's; that of one whom others have taken for it later; of one who is farther on (whoever was cut off has stood still, or flown on alone); and of two that began at once, the one who was there first.
       const was = people.get(keeper), on = newer(w.g, shared);
-      if (from !== keeper && known && !(on > 0 || on === 0 && (!was || before(p, was)))) return;
+      // (Has the one who led gone, whoever begins something else is right, however far that was.)
+      const led = keeper === self.id || !!was && now - ruled < PATIENCE;
+      if (from !== keeper && known && !(on > 0 || on === 0 && (!was || before(p, was))) && (led || w.g.seed === shared.seed)) return;
       if (from === keeper && w.g.epoch < shared.epoch) return;
       const right = w.g.t * 1000 - (now - ago), off = right - offset;
       offset = !known || from !== keeper || Math.abs(off) > 250 ? right : offset + 0.1 * off;

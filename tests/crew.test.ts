@@ -44,6 +44,11 @@ describe("a crew", () => {
     const word = { ...say("heron", null, createFlight(SPECS.heron, { x: 0, y: 200, z: 0, heading: 0, speed: 40 }), { x: 0, y: 0, beat: 0, fold: 0 }, 1e11, a.clock()), p: { ...fresh(), name: "x", since: 10, sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0] } };
     a.asleep = true; let n = 1e11; for (let k = 0; k < 60; k++) { for (const d of g.all.slice(1)) d.hear(a.crew.me, { ...word, n: ++n, c: a.clock() }); g.run(0.1); } expect(b.crew.keeper).toBe(b.crew.me); expect(g.all[2].crew.keeper).toBe(b.crew.me);
   });
+  it("back at the title: the old group is gone with all it had, and the first who begins anew leads", () => {
+    const g = devices(2); g.run(3); const [a, b] = g.all; for (let k = 0; k < 4; k++) { a.crew.change((s, t, who) => setOff(s, who, { x: 0, z: 0, heading: 0 }, [0, -9500], t)); g.run(1); } expect(b.crew.shared.epoch).toBe(5);
+    // The one who led leaves; somebody new is there who knows nothing of all that, and says so.
+    a.crew.close(); const c = g.add(); g.run(0.2); g.run(8); expect(b.crew.keeper).toBe(c.crew.keeper); expect(b.crew.shared.seed).toBe(c.crew.shared.seed); expect(b.crew.people.size).toBe(2);
+  });
   it("a warning says where to look, any other signal does not", () => {
     const g = devices(2); g.run(3); const [a, b] = g.all, seen = () => a.crew.people.get(b.crew.me)!;
     b.crew.sign(1, { x: 1200.4, y: 33.3, z: -900.2 }); g.run(1); expect(seen().sign).toEqual([1, 1]); expect(seen().mark).toEqual([1200, 33, -900]);
