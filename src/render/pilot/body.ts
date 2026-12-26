@@ -12,10 +12,6 @@ export interface Body { geometry: BufferGeometry; forms: readonly { from: number
 /** In small steps. */
 export function* makeBody(): Generator<void, Body> {
   const cut = new Cut();
-  for (let form = 0; form < FORMS; form++) {
-    cut.begin(form);
-    for (const lay of [(c: Cut) => layCoat(c, EACH), layBelt, layHead, layHands, layLegs, layGear]) { lay(cut); yield; }
-    cut.end();
-  }
+  for (let form = 0; form < FORMS; form++) yield* cut.all(form, (c) => { layCoat(c, EACH); layBelt(c); layHead(c); layHands(c); layLegs(c); layGear(c); });
   return { geometry: cut.geometry(), forms: cut.forms, triangles: cut.forms.map((_, i) => cut.triangles(i)), points: cut.points };
 }

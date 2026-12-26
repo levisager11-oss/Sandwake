@@ -29,15 +29,25 @@ export class Cut {
   /** Lays the left side: the right one in a mirror. */
   mirror = false;
 
-  begin(form: number): void { this.form = form; this.forms[form] = { from: this.index.length, count: 0 }; }
-  end(): void { const f = this.forms[this.form]; f.count = this.index.length - f.from; }
+  /** What has been asked for and is not laid yet: a net at a time. */
+  private readonly asked: (() => void)[] = [];
+
+  /** Everything asked for in `lay` ends up in this form, in small steps. */
+  *all(form: number, lay: (cut: Cut) => void): Generator<void> {
+    const f = this.forms[form] = { from: this.index.length, count: 0 };
+    this.form = form; this.mirror = false; lay(this);
+    while (this.asked.length) { this.asked.shift()!(); yield; }
+    f.count = this.index.length - f.from;
+  }
   /** Both sides, one after the other. */
   both(lay: (side: 1 | -1) => void): void { this.mirror = false; lay(1); this.mirror = true; lay(-1); this.mirror = false; }
 
-  net(size: Size, part: number, f: (u: number, v: number, p: Point) => void, { closed = false, flip = false, steps = false }: Lay = {}): void {
-    const n = size[this.form];
-    if (!n || !n[0]) return;
-    const [nu, nv] = n, row = nu + 1, { at, normal, on, how, look, mirror } = this, first = at.length / 3, side = mirror ? -1 : 1;
+  net(size: Size, part: number, f: (u: number, v: number, p: Point) => void, how: Lay = {}): void {
+    const n = size[this.form], { mirror } = this;
+    if (n?.[0]) this.asked.push(() => { this.mirror = mirror; this.lay(n[0], n[1], part, f, how); });
+  }
+  private lay(nu: number, nv: number, part: number, f: (u: number, v: number, p: Point) => void, { closed = false, flip = false, steps = false }: Lay): void {
+    const row = nu + 1, { at, normal, on, how, look, mirror } = this, first = at.length / 3, side = mirror ? -1 : 1;
     const p: Point = { x: 0, y: 0, z: 0, u: 0, v: 0, a: 0, b: 0, w: 0, shade: 1, wear: 0, dust: 0 }, grid = new Float64Array((nu + 1) * (nv + 1) * 3), get = (i: number, j: number, k: number): number => grid[(j * row + i) * 3 + k];
     let loose = false;
     for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {

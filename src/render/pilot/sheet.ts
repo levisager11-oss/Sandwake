@@ -5,7 +5,7 @@ import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace,
 import { noiseLayers, stretch, TILE } from "../craft/paint";
 
 export const SIDE_OF_SHEET = 512;
-const N = SIDE_OF_SHEET, LAYERS = 4, ROWS = 32;
+const N = SIDE_OF_SHEET, LAYERS = 4, ROWS = 16;
 /** Metres that each square shows. */
 export const SPREAD = [0.95, 0.42, 0.40, 0.36] as const;
 

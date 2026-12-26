@@ -108,6 +108,17 @@ describe("coat and scarf", () => {
     }
     expect(long).toBeLessThan(1.15);
   });
+  it("ride along on a seat that flies, turns and leans", () => {
+    const o = newOne(1), w = newWalker(0, 0, 0, flat);
+    for (let i = 0; i < 600; i++) {
+      const t = i * DT, way = 0.5 * t, roll = 0.9 * Math.sin(t * 0.7), up = 0.3 * Math.sin(t * 0.5); w.x += Math.sin(way) * 42 * DT; w.z -= Math.cos(way) * 42 * DT; w.y = 80 + 10 * Math.sin(t * 0.5);
+      step(o, pose(w, { deed: "sit", faces: way + Math.PI, yaw: way + Math.PI, up, roll, wind: { x: 3, z: 0 } }), 1, flat.ground, DT, true);
+      expect(o.aloft).toBe(true); if (i < 60) continue;
+      const T = o.turn, hips = [0, 1, 2].map((k) => [o.x, o.y, o.z][k] + T[k] * o.bones.spots[0] + T[k + 3] * o.bones.spots[1] + T[k + 6] * o.bones.spots[2]);
+      for (let k = 0; k < SKIRTS; k++) { const p = node(o, k), high = (p[0] - o.x) * T[3] + (p[1] - o.y) * T[4] + (p[2] - o.z) * T[5]; expect(far(p, hips)).toBeLessThan(1); expect(high).toBeGreaterThan(-0.45); }
+      for (let k = SKIRTS; k < SKIRTS + TAIL_COLS * TAIL_ROWS; k++) expect(far(node(o, k), hips)).toBeLessThan(2);
+    }
+  });
   it("bear pictures that come late, twice at once, or from somewhere else", () => {
     const o = newOne(0), w = newWalker(0, 0, 0, flat);
     [DT, 0, 0.4, DT, 0, 0, 1e-4, 2, DT].forEach((dt, i) => { if (i === 4) { w.x += 500; w.z -= 80; } step(o, pose(w), 1, flat.ground, dt, true); for (const v of o.swing.at) expect(Number.isFinite(v)).toBe(true); for (const v of o.bones.m) expect(Number.isFinite(v)).toBe(true); });

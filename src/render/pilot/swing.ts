@@ -26,14 +26,14 @@ for (let i = 0; i < SKIRTS - ROWS; i++) beside[i] = Math.hypot(cutAt[i * 3] - cu
 /** Where the scarf comes out from under its own folds: behind the left shoulder. */
 const ROOT = [[-0.105, 1.447, 0.136], [-0.034, 1.454, 0.168]] as const;
 
-export interface Swing { at: Float64Array; was: Float64Array; there: boolean; t: number; last: number }
-export const newSwing = (): Swing => ({ at: new Float64Array(ALL * 3), was: new Float64Array(ALL * 3), there: false, t: 0, last: 1 / 60 });
+export interface Swing { at: Float64Array; was: Float64Array; there: boolean; t: number; last: number; x: number; y: number; z: number }
+export const newSwing = (): Swing => ({ at: new Float64Array(ALL * 3), was: new Float64Array(ALL * 3), there: false, t: 0, last: 1 / 60, x: 0, y: 0, z: 0 });
 
 /** What the cloth may not get into: pieces of limbs, both ends and how thick. */
 const SOLIDS = 9, solid = new Float64Array(SOLIDS * 8);
-function limb(i: number, b: Bones, from: number, to: number, r0: number, r1: number, x: number, y: number, z: number): void {
+function limb(i: number, b: Bones, from: number, to: number, r0: number, r1: number): void {
   const { spots } = b, a = from * 3, c = to * 3, o = i * 8;
-  solid[o] = spots[a] + x; solid[o + 1] = spots[a + 1] + y; solid[o + 2] = spots[a + 2] + z; solid[o + 3] = spots[c] - spots[a]; solid[o + 4] = spots[c + 1] - spots[a + 1]; solid[o + 5] = spots[c + 2] - spots[a + 2]; solid[o + 6] = r0; solid[o + 7] = r1;
+  solid[o] = spots[a]; solid[o + 1] = spots[a + 1]; solid[o + 2] = spots[a + 2]; solid[o + 3] = spots[c] - spots[a]; solid[o + 4] = spots[c + 1] - spots[a + 1]; solid[o + 5] = spots[c + 2] - spots[a + 2]; solid[o + 6] = r0; solid[o + 7] = r1;
 }
 function push(at: Float64Array, k: number, first: number, last: number): void {
   for (let i = first; i < last; i++) {
@@ -46,49 +46,66 @@ function push(at: Float64Array, k: number, first: number, last: number): void {
 }
 
 /**
- * Where it stands in the world and which way it faces; the wind (m/s); how high the ground or the seat is under the hips and
- * under the feet. `laps`: it sits, kneels or climbs, and its coat goes along with its thighs where these are raised.
+ * Where it stands in the world and how it is turned there (where x, y and z of its own space point: upright, unless it sits in
+ * something that leans); the wind (m/s); in its own space how high the ground or the seat is under the hips, and under the
+ * feet. `laps`: it sits, kneels or climbs, and its coat goes along with its thighs where these are raised.
  */
-export interface Stand { x: number; y: number; z: number; yaw: number; windX: number; windZ: number; under: number; floor: number; laps: boolean }
+export interface Stand { x: number; y: number; z: number; turn: Float64Array; windX: number; windZ: number; under: number; floor: number; laps: boolean }
+
+/** No air is felt to come faster than this (m/s): whoever sits on an aircraft sits behind somebody. */
+const FELT = 13;
+/** How firmly each row of the coat lies on a raised thigh. */
+const LIES = [0, 30, 26, 16, 3, 0] as const;
+const own = new Float64Array(3), world = new Float64Array(3);
+/** From the body's own space into the world. */
+function out(w: Stand, x: number, y: number, z: number): void { const t = w.turn; world[0] = t[0] * x + t[3] * y + t[6] * z + w.x; world[1] = t[1] * x + t[4] * y + t[7] * z + w.y; world[2] = t[2] * x + t[5] * y + t[8] * z + w.z; }
+/** Where a joint has carried a place of the body as it was cut. */
+function carried(m: Float64Array, i: number, x: number, y: number, z: number): void { own[0] = m[i] * x + m[i + 3] * y + m[i + 6] * z + m[i + 9]; own[1] = m[i + 1] * x + m[i + 4] * y + m[i + 7] * z + m[i + 10]; own[2] = m[i + 2] * x + m[i + 5] * y + m[i + 8] * z + m[i + 11]; }
+const set = (a: Float64Array, k: number): void => { a[k] = world[0]; a[k + 1] = world[1]; a[k + 2] = world[2]; };
+/** Lifts a point onto a floor: so high in the body's own space. */
+function rest(at: Float64Array, k: number, w: Stand, high: number): void {
+  const t = w.turn, e = (at[k] - w.x) * t[3] + (at[k + 1] - w.y) * t[4] + (at[k + 2] - w.z) * t[5] - high; if (e < 0) { at[k] -= e * t[3]; at[k + 1] -= e * t[4]; at[k + 2] -= e * t[5]; }
+}
 
 /** Moves on by `dt`. Without `live` (far away) everything just hangs as it was cut. */
 export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): void {
-  const { at, was } = s, { m } = b, cy = Math.cos(w.yaw), sy = Math.sin(w.yaw), hx = b.spots[0], hy = b.spots[1], hz = b.spots[2], up = Math.max(0, m[4]);
-  // (The body is turned into the world: its limbs, the belt from which the skirts hang, the shoulder of the scarf.)
-  const X = (x: number, z: number): number => x * cy - z * sy + w.x, Z = (x: number, z: number): number => x * sy + z * cy + w.z;
+  const { at, was } = s, { m } = b, { turn: T } = w, up = Math.max(0, m[4]);
   const steps = live ? Math.min(3, Math.max(1, Math.round(dt * 75))) : 1, h = Math.min(dt, 0.05) / steps, fresh = !s.there || !live;
-  s.t += dt; s.there = true;
+  if (s.there && dt > 0) {
+    // Whoever is flown about takes the air along with them, all but as much of it as is felt.
+    const dx = w.x - s.x, dy = w.y - s.y, dz = w.z - s.z, v = Math.sqrt(dx * dx + dy * dy + dz * dz) / dt;
+    if (v > FELT) { const k = 1 - FELT / v; for (let i = 0; i < ALL * 3; i += 3) { at[i] += dx * k; at[i + 1] += dy * k; at[i + 2] += dz * k; was[i] += dx * k; was[i + 1] += dy * k; was[i + 2] += dz * k; } }
+  }
+  s.x = w.x; s.y = w.y; s.z = w.z; s.t += dt; s.there = true;
   if (h <= 0 && !fresh) return;
   for (let i = 0; i < SOLIDS; i++) {
     const e = (i & 1) * EACH;
-    if (i < 2) limb(i, b, THIGH + e, SHIN + e, 0.118, 0.098, 0, 0, 0); else if (i < 4) limb(i, b, SHIN + e, FOOT + e, 0.094, 0.076, 0, 0, 0); else if (i === 4) limb(i, b, THIGH, THIGH + EACH, 0.128, 0.128, 0, 0, 0.0);
-    else if (i === 5) limb(i, b, PELVIS, CHEST, 0.150, 0.150, 0, 0, 0); else if (i === 6) limb(i, b, CHEST, HEAD, 0.190, 0.152, 0, 0, 0.004); else limb(i, b, UPPER + e, FORE + e, 0.085, 0.075, 0, 0, 0);
-    const o = i * 8, x = solid[o], z = solid[o + 2], dx = solid[o + 3], dz = solid[o + 5]; solid[o] = X(x, z); solid[o + 1] += w.y; solid[o + 2] = Z(x, z); solid[o + 3] = dx * cy - dz * sy; solid[o + 5] = dx * sy + dz * cy;
+    if (i < 2) limb(i, b, THIGH + e, SHIN + e, 0.118, 0.098); else if (i < 4) limb(i, b, SHIN + e, FOOT + e, 0.094, 0.076); else if (i === 4) limb(i, b, THIGH, THIGH + EACH, 0.128, 0.128);
+    else if (i === 5) limb(i, b, PELVIS, CHEST, 0.150, 0.150); else if (i === 6) limb(i, b, CHEST, HEAD, 0.190, 0.152); else limb(i, b, UPPER + e, FORE + e, 0.085, 0.075);
+    const o = i * 8, dx = solid[o + 3], dy = solid[o + 4], dz = solid[o + 5]; out(w, solid[o], solid[o + 1], solid[o + 2]); set(solid, o);
+    solid[o + 3] = T[0] * dx + T[3] * dy + T[6] * dz; solid[o + 4] = T[1] * dx + T[4] * dy + T[7] * dz; solid[o + 5] = T[2] * dx + T[5] * dy + T[8] * dz;
   }
   const ratio = fresh ? 0 : h / s.last; s.last = h || s.last;
-  const wind = Math.hypot(w.windX, w.windZ); let lapX = 0, lapY = 0, lapZ = 0;
+  const wind = Math.hypot(w.windX, w.windZ), px = REST[0], py = REST[1], pz = REST[2];
   for (let n = 0; n < steps; n++) {
     const keep = Math.exp(-3.4 * h) * (n ? 1 : ratio), g = -9.8 * h * h, gust = 1 + 0.45 * noise(s.t * 1.1, 3.1, 611) + 0.25 * noise(s.t * 3.7, 5.7, 612), drag = 0.75 * h * h * gust;
     for (let side = 0; side < 2; side++) for (let c = 0; c < COLS; c++) {
-      const first = side * PANEL + c * ROWS, q = (THIGH + side * EACH) * 12, lap = w.laps ? ease(0.75, 0.10, m[q + 4]) : 0;
+      const first = side * PANEL + c * ROWS, q = (THIGH + side * EACH) * 12, lap = w.laps ? ease(0.75, 0.10, m[q + 4]) : 0, t = first * 3, beat = noise(s.t * 2.3 + c * 0.31, side * 4 + 0.5, 613);
       for (let r = 0; r < ROWS; r++) {
-        const i = first + r, k = i * 3, a = cutAt[k], d = cutAt[k + 1], e = cutAt[k + 2];
-        if (r === 0) {
-          const x = m[0] * a + m[3] * d + m[6] * e + hx, y = m[1] * a + m[4] * d + m[7] * e + hy, z = m[2] * a + m[5] * d + m[8] * e + hz;
-          was[k] = at[k] = X(x, z); was[k + 1] = at[k + 1] = y + w.y; was[k + 2] = at[k + 2] = Z(x, z);
-          continue;
+        const k = (first + r) * 3, a = cutAt[k], d = cutAt[k + 1], e = cutAt[k + 2];
+        if (r === 0 || fresh) { carried(m, 0, a + px, d + py, e + pz); out(w, own[0], own[1], own[2]); set(at, k); set(was, k); if (r === 0) continue; }
+        // Round a raised thigh it lies as it lay round the hanging one: over it in front, and under it behind, where one sits on it.
+        if (lap > 0) {
+          carried(m, q, a + px, d + py, e + pz); out(w, own[0], Math.max(own[1], w.under + 0.014), own[2]);
+          if (fresh) { at[k] += (world[0] - at[k]) * lap; at[k + 1] += (world[1] - at[k + 1]) * lap; at[k + 2] += (world[2] - at[k + 2]) * lap; was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2]; }
         }
         // Its shape as it was cut, hung from the belt: held stiffly above, loosely at the hem, and not at all by somebody who lies.
-        const t = first * 3, lx = a - cutAt[t], ly = d - cutAt[t + 1], lz = e - cutAt[t + 2], v = r / (ROWS - 1);
-        if (fresh) { const x = m[0] * a + m[3] * d + m[6] * e + hx, y = m[1] * a + m[4] * d + m[7] * e + hy, z = m[2] * a + m[5] * d + m[8] * e + hz; was[k] = at[k] = X(x, z); was[k + 1] = at[k + 1] = y + w.y; was[k + 2] = at[k + 2] = Z(x, z); }
-        // Round a raised thigh it lies as it lay round the hanging one: over it in front, and under it behind, where one sits on it.
-        if (lap > 0) { const u = a, f = d + REST[1], g = e + REST[2]; lapX = m[q] * u + m[q + 3] * f + m[q + 6] * g + m[q + 9]; lapY = m[q + 1] * u + m[q + 4] * f + m[q + 7] * g + m[q + 10] + w.y; const lz = m[q + 2] * u + m[q + 5] * f + m[q + 8] * g + m[q + 11]; lapZ = Z(lapX, lz); lapX = X(lapX, lz); if (lapY < w.under + 0.014) lapY = w.under + 0.014; if (fresh) { was[k] = at[k] += (lapX - at[k]) * lap; was[k + 1] = at[k + 1] += (lapY - at[k + 1]) * lap; was[k + 2] = at[k + 2] += (lapZ - at[k + 2]) * lap; } }
+        const lx = a - cutAt[t], ly = d - cutAt[t + 1], lz = e - cutAt[t + 2], v = r / (ROWS - 1);
         const vx = (at[k] - was[k]) * keep, vy = (at[k + 1] - was[k + 1]) * keep, vz = (at[k + 2] - was[k + 2]) * keep; was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2];
-        const flap = 1 + 0.5 * v * noise(s.t * 2.3 + c * 0.31, side * 4 + v, 613), stiff = (1 - Math.exp(-(34 * (1 - v) ** 2 + 5.5) * h)) * up * up * (1 - lap);
+        const flap = 1 + 0.5 * v * beat, stiff = (1 - Math.exp(-(34 * (1 - v) ** 2 + 5.5) * h)) * up * up * (1 - lap);
         let x = at[k] + vx + w.windX * drag * flap, y = at[k + 1] + vy + g, z = at[k + 2] + vz + w.windZ * drag * flap;
-        if (lap > 0) { const much = lap * (1 - Math.exp(-[0, 30, 26, 16, 3, 0][r] * h)); x += (lapX - x) * much; y += (lapY - y) * much; z += (lapZ - z) * much; }
-        x += (at[t] + lx * cy - lz * sy - x) * stiff; y += (at[t + 1] + ly - y) * stiff; z += (at[t + 2] + lx * sy + lz * cy - z) * stiff;
-        at[k] = x; at[k + 1] = y; at[k + 2] = z;
+        if (lap > 0) { const much = lap * (1 - Math.exp(-LIES[r] * h)); x += (world[0] - x) * much; y += (world[1] - y) * much; z += (world[2] - z) * much; }
+        at[k] = x + (at[t] + T[0] * lx + T[3] * ly + T[6] * lz - x) * stiff; at[k + 1] = y + (at[t + 1] + T[1] * lx + T[4] * ly + T[7] * lz - y) * stiff; at[k + 2] = z + (at[t + 2] + T[2] * lx + T[5] * ly + T[8] * lz - z) * stiff;
       }
     }
     for (let pass = 0; pass < 2; pass++) {
@@ -104,28 +121,24 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, live: boolean): 
         const k = i * 3, p = k - 3, dx = at[k] - at[p], dy = at[k + 1] - at[p + 1], dz = at[k + 2] - at[p + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = l > DROP ? DROP / l : l < DROP * 0.8 ? DROP * 0.8 / l : 1;
         if (q !== 1) { at[k] = at[p] + dx * q; at[k + 1] = at[p + 1] + dy * q; at[k + 2] = at[p + 2] + dz * q; }
         push(at, k, 0, 5);
-        const x = at[k] - w.x, z = at[k + 2] - w.z, floor = x * x + z * z < 0.09 && w.under > w.floor ? w.under : w.floor; if (at[k + 1] < floor + 0.012) at[k + 1] = floor + 0.012;
+        const x = at[k] - w.x, y = at[k + 1] - w.y, z = at[k + 2] - w.z, on = x * T[3] + y * T[4] + z * T[5]; rest(at, k, w, (w.under > w.floor && x * x + y * y + z * z - on * on < 0.09 ? w.under : w.floor) + 0.012);
       }
     }
     // --- The scarf: light, so the wind has it; waves run down it ---
-    const light = Math.exp(-2.2 * h) * (n ? 1 : ratio), c0 = CHEST * 12, nx = -w.windZ / (wind || 1), nz = w.windX / (wind || 1);
-    for (let r = 0; r < TAIL_ROWS; r++) for (let c = 0; c < TAIL_COLS; c++) {
+    const light = Math.exp(-2.2 * h) * (n ? 1 : ratio), nx = -w.windZ / (wind || 1), nz = w.windX / (wind || 1);
+    for (let r = 0; r < TAIL_ROWS; r++) { const some = noise(s.t * 1.9, r * 0.35, 614), other = noise(s.t * 2.6, r * 0.4, 615); for (let c = 0; c < TAIL_COLS; c++) {
       const k = (SKIRTS + r * TAIL_COLS + c) * 3, o = ROOT[c];
-      if (r === 0 || fresh) {
-        const y0 = o[1] - r * REACH, z0 = o[2] + r * 0.012, x = m[c0] * o[0] + m[c0 + 3] * y0 + m[c0 + 6] * z0 + m[c0 + 9], y = m[c0 + 1] * o[0] + m[c0 + 4] * y0 + m[c0 + 7] * z0 + m[c0 + 10], z = m[c0 + 2] * o[0] + m[c0 + 5] * y0 + m[c0 + 8] * z0 + m[c0 + 11];
-        was[k] = at[k] = X(x, z); was[k + 1] = at[k + 1] = y + w.y; was[k + 2] = at[k + 2] = Z(x, z);
-        if (r === 0) continue;
-      }
-      const vx = (at[k] - was[k]) * light, vy = (at[k + 1] - was[k + 1]) * light, vz = (at[k + 2] - was[k + 2]) * light, own = 1 / (h || 1); was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2];
-      const ax = w.windX * gust - vx * own, ay = -vy * own, az = w.windZ * gust - vz * own, speed = Math.sqrt(ax * ax + ay * ay + az * az), pull = (0.9 + 0.20 * speed) * h * h, v = r / (TAIL_ROWS - 1);
-      const wave = s.t * (4.2 + 0.33 * wind) - r * 0.95 + c * 0.5, beat = Math.min(26, 1.5 * wind) * h * h * (0.25 + 0.75 * v), aside = (Math.sin(wave) + 0.6 * noise(s.t * 1.9, r * 0.35, 614) * 2) * beat, lift = (0.55 * Math.sin(wave * 0.73 + 1.2 + c * 0.7) + 0.45 * noise(s.t * 2.6 + c, r * 0.4, 615) + 0.28) * beat;
+      if (r === 0 || fresh) { carried(m, CHEST * 12, o[0], o[1] - r * REACH, o[2] + r * 0.012); out(w, own[0], own[1], own[2]); set(at, k); set(was, k); if (r === 0) continue; }
+      const vx = (at[k] - was[k]) * light, vy = (at[k + 1] - was[k + 1]) * light, vz = (at[k + 2] - was[k + 2]) * light, per = 1 / (h || 1); was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2];
+      const ax = w.windX * gust - vx * per, ay = -vy * per, az = w.windZ * gust - vz * per, speed = Math.sqrt(ax * ax + ay * ay + az * az), pull = (0.9 + 0.20 * speed) * h * h, v = r / (TAIL_ROWS - 1);
+      const wave = s.t * (4.2 + 0.33 * wind) - r * 0.95 + c * 0.5, beat = Math.min(26, 1.5 * wind) * h * h * (0.25 + 0.75 * v), aside = (Math.sin(wave) + 1.2 * some) * beat, lift = (0.55 * Math.sin(wave * 0.73 + 1.2 + c * 0.7) + 0.45 * (c ? some : other) + 0.28) * beat;
       at[k] += vx + ax * pull + nx * aside; at[k + 1] += vy + g + ay * pull + lift; at[k + 2] += vz + az * pull + nz * aside;
-    }
+    } }
     for (let pass = 0; pass < 2; pass++) for (let r = 1; r < TAIL_ROWS; r++) {
       const i = SKIRTS + r * TAIL_COLS, wide = mix(0.085, 0.150, Math.min(1, r / 3));
       for (let c = 0; c < TAIL_COLS; c++) {
         const k = (i + c) * 3, p = k - TAIL_COLS * 3; push(at, k, 5, 9); if (r > 4) push(at, k, 4, 5);
-        if (at[k + 1] < w.floor + 0.015) at[k + 1] = w.floor + 0.015;
+        rest(at, k, w, w.floor + 0.015);
         const dx = at[k] - at[p], dy = at[k + 1] - at[p + 1], dz = at[k + 2] - at[p + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6, q = l > REACH ? REACH / l : l < REACH * 0.75 ? REACH * 0.75 / l : 1;
         at[k] = at[p] + dx * q; at[k + 1] = at[p + 1] + dy * q; at[k + 2] = at[p + 2] + dz * q;
         // (Wool that is folded over itself opens again: it never bends sharply.)

@@ -44,6 +44,8 @@ interface Somebody {
   legs?: Partial<Legs>; s?: number; wind?: number; blows?: number;
   /** What it did before, for so many seconds. */
   before?: Deed; since?: number; at?: [number, number, number];
+  /** It sits on something that flies (m/s, the way it looks away from), and leans: its right side down (degrees). */
+  flies?: number; roll?: number;
   /** It climbs into the Heron: the seat is there. */
   climbs?: boolean;
 }
@@ -72,7 +74,7 @@ async function shot(s: Shot): Promise<string> {
   const place = (n: number): (Shown | null)[] => people.map(({ p, w }) => {
     const blows = (p.blows ?? Math.atan2(WIND.x, -WIND.z) / DEG) * DEG, wind = { x: Math.sin(blows) * (p.wind ?? 4), z: -Math.cos(blows) * (p.wind ?? 4) }, deed = p.before && n * dt > (p.since ?? 0) ? p.before : p.deed ?? "none";
     const at = p.climbs && heron ? seatOf(heron) : p.at ? { x: w.x + Math.cos(w.yaw) * p.at[0] + Math.sin(w.yaw) * p.at[1], y: w.y + p.at[2], z: w.z + Math.sin(w.yaw) * p.at[0] - Math.cos(w.yaw) * p.at[1] } : undefined;
-    const pose: PilotPose = { x: w.x, y: w.y + (p.up ?? 0), z: w.z, yaw: w.yaw, pitch: w.pitch, pace: w.pace, gait: w.gait, slide: w.slide, breath: w.breath, wind, deed, done: p.done ?? 0, at, seat: p.seat, faces: p.faces === undefined ? undefined : p.faces * DEG };
+    const gone = (p.flies ?? 0) * n * dt, pose: PilotPose = { x: w.x + Math.sin(w.yaw) * gone, y: w.y + (p.up ?? 0), z: w.z - Math.cos(w.yaw) * gone, roll: (p.roll ?? 0) * DEG, yaw: w.yaw, pitch: w.pitch, pace: w.pace, gait: w.gait, slide: w.slide, breath: w.breath, wind, deed, done: p.done ?? 0, at, seat: p.seat, faces: p.faces === undefined ? undefined : p.faces * DEG };
     return { pose, colour: p.colour ?? COLOURS[2], flare: p.flare };
   });
   const look = (): void => {

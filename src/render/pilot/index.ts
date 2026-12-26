@@ -7,7 +7,7 @@
 import { BufferAttribute, Color, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, Float32BufferAttribute, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Int8BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ShaderMaterial, Uint8BufferAttribute, Vector4, type IUniform, type Object3D, type PerspectiveCamera } from "three";
 import type { Light } from "../api";
 import { makeBody, type Body } from "./body";
-import { bendBack, bendLimbs, FACE, hold, HIPS, HIPS_TURN, BREAST, LEGS, ARMS, LIMB, FOOT_TURN, KNEE_POINTS, newBones, newPose, NUMBERS, POINTS, type Bones, type Pose } from "./bones";
+import { bendBack, bendLimbs, FACE, hold, HIPS, HIPS_TURN, BREAST, LEGS, ARMS, LIMB, FOOT_TURN, KNEE_POINTS, newBones, newPose, NUMBERS, POINTS, turned, type Bones, type Pose } from "./bones";
 import { FORMS, GROUND } from "./cut";
 import { act, WHOLE, type Deed, type Task } from "./deeds";
 import { AT_JOINTS, AT_LIMBS, AT_SKIRT, AT_TAIL, BELLY, CHEST, COLS, EACH, FINGERS, FLARE, FOOT, FORE, HAND, HEAD, JOINTS, KNEE, LIMBS, NECK, ROWS, SHIN, TAIL_COLS, THIGH, TOES, UPPER, WIDTH } from "./form";
@@ -34,6 +34,8 @@ export interface PilotPose {
   at?: { x: number; y: number; z: number };
   /** "sit", "board": the heading of the seat; and how high the seat is over what the feet rest on (0: it sits on the sand). */
   faces?: number; seat?: number;
+  /** "sit" in something that leans: how far the front of the seat has risen, and its right side gone down (radians). Of an aircraft whose nose rises by `p` and whose right wing is down by `r`, a seat that looks back leans by -p and -r. */
+  up?: number; roll?: number;
 }
 export interface Shown {
   pose: PilotPose;
@@ -63,8 +65,8 @@ export const PLAIN = 40, SPECK = 260, GONE = 900;
 /** How long it takes from one thing it does to the next (s): longer if it is far from there, for each metre the hips have to go. */
 const TURNS = 0.42, EACH_METRE = 0.55;
 
-interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; lasts: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; swing: Swing; out: number; flare: number; task: Task; form: number }
-const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
+interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; lasts: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; /** Where x, y and z of its own space point in the world. */ turn: Float64Array; aloft: boolean; swing: Swing; out: number; flare: number; task: Task; form: number }
+const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, turn: new Float64Array(9), aloft: false, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
 
 /** Numbers of a pose that are places, directions, turns to the right: what has to be moved when the ground under them is another one. */
 const PLACES = [HIPS, ARMS, ARMS + LIMB, LEGS, LEGS + LIMB], WAYS = [ARMS + POINTS, ARMS + LIMB + POINTS, LEGS + KNEE_POINTS, LEGS + LIMB + KNEE_POINTS], TURNED = [HIPS_TURN, BREAST, FACE, LEGS + FOOT_TURN, LEGS + LIMB + FOOT_TURN];
@@ -78,9 +80,12 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   const { gait, bones, pose: v } = o, whole = WHOLE.has(p.deed);
   go(gait, { ...p, pace: whole ? 0 : p.pace }, v, bones, ground, dt, whole);
   if (whole) gait.yaw = p.deed === "sit" ? p.faces ?? p.yaw : p.deed === "board" ? gait.yaw : p.yaw;
-  const yaw = gait.yaw, c = Math.cos(yaw), s = Math.sin(yaw), task = o.task, at = p.at;
+  const yaw = gait.yaw, c = Math.cos(yaw), s = Math.sin(yaw), task = o.task, at = p.at, sits = p.deed === "sit", T = o.turn;
+  turned(T, 0, yaw, sits ? p.up ?? 0 : 0, sits ? p.roll ?? 0 : 0);
   task.given = !!at; if (at) { const dx = at.x - p.x, dz = at.z - p.z; task.x = dx * c + dz * s; task.y = at.y - p.y; task.z = -dx * s + dz * c; }
   task.faces = near((p.faces ?? yaw) - yaw); task.seat = p.seat ?? 0.42; task.yaw = near(p.yaw - yaw); task.pitch = p.pitch;
+  // (However the seat leans, the eyes look where they look.)
+  if (sits && (p.up || p.roll)) { const l = Math.cos(p.pitch), x = Math.sin(p.yaw) * l, y = Math.sin(p.pitch), z = -Math.cos(p.yaw) * l, a = T[0] * x + T[1] * y + T[2] * z, b = T[3] * x + T[4] * y + T[5] * z, d = T[6] * x + T[7] * y + T[8] * z; task.yaw = Math.atan2(a, -d); task.pitch = Math.asin(Math.max(-1, Math.min(1, b))); }
   if (p.deed !== "none") act(p.deed, p.done, gait, task, v, bones);
   // From one thing to the next: what was seen last, as it lies in the new place, fades into what is wanted now.
   if (o.there && p.deed !== o.deed) {
@@ -99,21 +104,21 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   bendBack(bones, v); bendLimbs(bones, v);
   o.out += ((p.deed === "flare" ? 1 : 0) - o.out) * (1 - Math.exp(-(p.deed === "flare" ? 9 : 16) * dt)); if (o.out < 0.02 && p.deed !== "flare") o.out = 0;
   hold(bones, o.out); o.flare = p.deed === "flare" ? flare * Math.min(1, o.out * 1.2) : 0;
-  const sits = p.deed === "sit", under = sits ? p.y : p.deed === "board" && at && p.done > 0.75 ? at.y : p.y - 0.02;
-  swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, yaw, windX: p.wind.x, windZ: p.wind.z, under, floor: sits ? p.y - task.seat : p.y - 0.02, laps: whole }, dt, cloth);
+  o.aloft = sits && task.seat > 0.1 || p.deed === "board";
+  swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, turn: T, windX: p.wind.x, windZ: p.wind.z, under: sits ? 0 : p.deed === "board" && at && p.done > 0.75 ? task.y : -0.02, floor: sits ? -task.seat : -0.02, laps: whole }, dt, cloth);
 }
 
 /** Writes its row of numbers. `zero`: the place the numbers count from, in the world. */
 export function tell(o: One, out: Float32Array, row: number, ox: number, oz: number, dye: Color, n: number): void {
-  const at = row * WIDTH * 4, { m, spots } = o.bones, c = Math.cos(o.yaw), s = Math.sin(o.yaw);
-  out.set([o.x - ox, o.y, o.z - oz, 1, dye.r, dye.g, dye.b, o.flare, 0, 0, 0, n * 0.27], at);
+  const at = row * WIDTH * 4, { m, spots } = o.bones, T = o.turn;
+  out.set([o.x - ox, o.y, o.z - oz, 1, dye.r, dye.g, dye.b, o.flare, T[0] * spots[0] + T[3] * spots[1] + T[6] * spots[2], T[2] * spots[0] + T[5] * spots[1] + T[8] * spots[2], 0, n * 0.27, o.aloft ? 1 : 0], at);
   // Joints: turned from the body's space into the world's.
   for (let j = 0; j < JOINTS; j++) {
     const i = j * 12, a = at + (AT_JOINTS + j * 3) * 4;
-    for (let k = 0; k < 4; k++) { const x = m[i + k * 3], y = m[i + k * 3 + 1], z = m[i + k * 3 + 2]; out[a + k] = x * c - z * s; out[a + 4 + k] = y; out[a + 8 + k] = x * s + z * c; }
+    for (let k = 0; k < 4; k++) { const x = m[i + k * 3], y = m[i + k * 3 + 1], z = m[i + k * 3 + 2]; out[a + k] = T[0] * x + T[3] * y + T[6] * z; out[a + 4 + k] = T[1] * x + T[4] * y + T[7] * z; out[a + 8 + k] = T[2] * x + T[5] * y + T[8] * z; }
   }
   let l = at + AT_LIMBS * 4;
-  const end = (x: number, y: number, z: number, r: number): void => { out[l] = x * c - z * s; out[l + 1] = y; out[l + 2] = x * s + z * c; out[l + 3] = r; l += 4; };
+  const end = (x: number, y: number, z: number, r: number): void => { out[l] = T[0] * x + T[3] * y + T[6] * z; out[l + 1] = T[1] * x + T[4] * y + T[7] * z; out[l + 2] = T[2] * x + T[5] * y + T[8] * z; out[l + 3] = r; l += 4; };
   const limb = (a: number, b: number, r0: number, r1: number): void => { end(spots[a * 3], spots[a * 3 + 1], spots[a * 3 + 2], r0); end(spots[b * 3], spots[b * 3 + 1], spots[b * 3 + 2], r1); };
   // The head stands over its joint; the shoulders are a bar across.
   { const h = HEAD * 12, f = (y: number, r: number): void => end(m[h + 3] * y + m[h + 9], m[h + 4] * y + m[h + 10], m[h + 5] * y + m[h + 11], r); f(1.625, 0.092); f(1.672, 0.097); }
@@ -129,8 +134,6 @@ export function tell(o: One, out: Float32Array, row: number, ox: number, oz: num
   const first = 2 * COLS * ROWS; for (const [a, b] of [[1, 4], [4, 8]]) for (const r of [a, b]) { const i = (first + r * TAIL_COLS) * 3; raw((q[i] + q[i + 3]) / 2, (q[i + 1] + q[i + 4]) / 2, (q[i + 2] + q[i + 5]) / 2, 0.055); }
   // (The feet come last: see `past` in pilot.glsl.ts.)
   for (const e of [0, EACH]) limb(FOOT + e, TOES + e, 0.048, 0.036);
-  // Where the body is over the ground, and how high that is against its own zero.
-  out[at + 8] = spots[0] * c - spots[2] * s; out[at + 9] = spots[0] * s + spots[2] * c;
   tellNets(o.swing, o.x, o.y, o.z, out, at + AT_SKIRT * 4, at + AT_TAIL * 4);
 }
 
@@ -176,7 +179,7 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
         if (far > GONE * 1.1) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
         step(o, p, it.flare ?? 1, ground, dt, far < 160);
         tell(o, data, n, origin.x, origin.z, colour.set(it.colour), n);
-        if (o.flare > 0) { const i = FLARE * 3, a = o.bones.spots, c = Math.cos(o.yaw), s = Math.sin(o.yaw); flares[n].set(p.x - origin.x + a[i] * c - a[i + 2] * s, p.y + a[i + 1], p.z - origin.z + a[i] * s + a[i + 2] * c, o.flare * (0.9 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17.3))); }
+        if (o.flare > 0) { spot(o, FLARE, 0, there); flares[n].set(there.x - origin.x, there.y, there.z - origin.z, o.flare * (0.9 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17.3))); }
         // Behind the eye, or beside what it sees, nobody is drawn.
         const ahead = -(dx * e[8] + dy * e[9] + dz * e[10]), aside = Math.abs(dx * e[0] + dy * e[1] + dz * e[2]), room = camera.aspect / camera.projectionMatrix.elements[5];
         if (ahead < -2.5 || aside > Math.max(0, ahead) * room + 3.2 + (light.dir.y < 0.4 ? 9 : 3) || far > GONE) continue;
@@ -193,9 +196,11 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
   };
   return model;
 }
+const there = { x: 0, y: 0, z: 0 };
+/** Where a joint is in the world, or (`eyes`) the place between the eyes. */
 function spot(o: One, joint: number, eyes: number, out: { x: number; y: number; z: number }): void {
-  const { m, spots } = o.bones, h = joint * 12, f = (k: number): number => eyes ? m[h + 3 + k] * 1.658 - m[h + 6 + k] * 0.095 + m[h + 9 + k] : spots[joint * 3 + k], x = f(0), z = f(2), c = Math.cos(o.yaw), s = Math.sin(o.yaw);
-  out.x = o.x + x * c - z * s; out.y = o.y + f(1); out.z = o.z + x * s + z * c;
+  const { m, spots } = o.bones, T = o.turn, h = joint * 12, f = (k: number): number => eyes ? m[h + 3 + k] * 1.658 - m[h + 6 + k] * 0.095 + m[h + 9 + k] : spots[joint * 3 + k], x = f(0), y = f(1), z = f(2);
+  out.x = o.x + T[0] * x + T[3] * y + T[6] * z; out.y = o.y + T[1] * x + T[4] * y + T[7] * z; out.z = o.z + T[2] * x + T[5] * y + T[8] * z;
 }
 /** The cloth on which the shade lies: finer near the feet. */
 function shade(): InstancedBufferGeometry {

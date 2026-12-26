@@ -58,7 +58,8 @@ void main() {
     vec2 q = here.xz + third.xy + away * (t * (far + 0.9) - 0.9) + vec2(-away.y, away.x) * aOn.x * (0.95 + 0.25 * t);
     float s = sandAt(q); p = vec3(q.x, over > 0.6 ? here.y : s, q.y);
     vAt = p - here.xyz; vPos = p; vNormal = vec3(0.0, 1.0, 0.0); vLook = vec4(1.0, 0.0, t, far);
-    gl_Position = uLamp.y < 0.01 && vLit.z <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(p);
+    // (Whoever is flown about throws none here: the aircraft does.)
+    gl_Position = told(3, row).x > 0.5 && over > 0.7 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(p);
     return;
   }
   if (joint >= ${SKIRT}) {
