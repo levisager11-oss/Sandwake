@@ -151,6 +151,16 @@ describe("whole journeys together", () => {
     g.run(420, () => b.crew.shared.stage === "haven"); expect(b.crew.shared.log).toEqual([]); expect(c.settings.deeds.farthest).toBe(0);
   }, 120000);
 
+  it("a pilot's phone rings: whoever sits behind takes the stick, and has it still when the pilot is back; both arrive, and the rescue is the pilot's", () => {
+    const g = games(3, { delay: 100, jitter: 40, loss: 0.05 }), [a, b, c] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(10); AFOOT(g, 1); beside(a, b); g.run(1); b.convoy.ride("p0"); g.run(7); expect(b.convoy.doing).toBe("rides"); expect(a.convoy.doing).toBe("flies");
+    a.open = false; g.run(2.3); const pilot = b.crew.people.get("p0")!.friend!; expect(pilot.silent).toBeGreaterThan(2); expect(b.crew.keeper).toBe("p1");
+    const { f } = pilot; b.f = { ...f, spec: b.f.spec, events: [] }; b.convoy.grasp(); expect(b.convoy.steers).toBe("p0"); g.run(4); expect(b.convoy.doing).toBe("flies"); expect(c.crew.people.get("p1")!.facts).toMatchObject({ doing: "flies", of: "p0" }); expect(b.course.run.end).toBe(null);
+    a.open = true; g.run(2); expect(a.convoy.doing).toBe("rides"); expect(a.convoy.carrier).toBe("p1"); expect(b.convoy.passenger).toBe("p0"); expect(b.convoy.doing).toBe("flies"); expect(Math.hypot(a.f.x - b.f.x, a.f.z - b.f.z)).toBeLessThan(9);
+    g.run(420, () => c.crew.shared.stage === "haven"); g.run(0.6); same(g); for (const q of [a, b]) expect(q.convoy.doing).toBe("arrived"); expect(c.crew.shared.log).toEqual([{ what: "rescue", who: "p1", by: "p0", leg: 1 }]); expect(c.crew.shared.lost).toEqual([]);
+    // On the next leg each has an aircraft of their own again, whole.
+    g.run(40, () => a.course.run.leg === 2 && b.course.run.leg === 2); g.run(2); for (const q of [a, b]) { expect(q.convoy.carrier).toBe(""); expect(q.convoy.steers).toBe(""); expect(q.course.run.hull).toBe(1); expect(["lands", "flies"]).toContain(q.convoy.doing); }
+  }, 120000);
+
   it("the storm takes who waits too long", () => {
     const g = games(2), [a, b] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(7); AFOOT(g, 1); g.run(70, () => b.convoy.doing === "lost"); expect(b.convoy.doing).toBe("lost"); g.run(1); expect(a.crew.shared.lost).toEqual(["p1"]);
     g.run(420, () => a.crew.shared.stage === "haven"); expect(a.crew.shared.log).toEqual([{ what: "lost", who: "p1", leg: 1 }]);

@@ -123,6 +123,8 @@ export interface Course {
   carry(on: boolean): void;
   /** In the haven, though not by a landing of one's own. */
   arrive(): void;
+  /** One has the stick of the aircraft that carried one: from now on it is as if it were one's own, with everything that is broken on it. */
+  grasp(harm: readonly number[]): void;
 }
 /** One leg of a group's journey. */
 export interface Given { n: number; seed: number; to: Haven; from: Haven | null; gap: number; haste: number }
@@ -404,6 +406,7 @@ export function createCourse(o: {
     },
     stay() { if (!given) return; run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = null; journey.crates.length = 0; spares = 0; },
     arrive() { if (!given || !way) return; journey.at = way.to; journey.hull = 1; journey.cargo = null; bereft = false; run.soft = run.early = 0; run.end = "landed"; moor = null; spares = Math.max(1, spares); },
+    grasp(harm) { if (!given || !bereft) return; bereft = false; run.end = null; moor = null; let sum = 0; wounds.at.forEach((_, k) => { wounds.at[k] = harm[k] ?? 0; sum += wounds.at[k]; }); run.hull = Math.max(0.35, 1 - sum / Math.max(1, wounds.at.length)); },
     reborn() { calm = true; world = { ground: run.world.ground, wind: windAt }; },
   };
 }

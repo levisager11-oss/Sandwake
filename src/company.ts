@@ -31,6 +31,8 @@ export const newCode = (): string => Array.from(crypto.getRandomValues(new Uint8
 /** Speed at which all fly on by themselves until the word is given (m/s). */
 /** Which of the four signals warns. */
 const DANGER = 1;
+/** Nothing heard of a pilot for so long (s): whoever sits behind takes the stick. */
+const QUIET = 2;
 const AHEAD = 38;
 /** Where the others fly beside one on the title: to the right, away from the eye, up (m). */
 const BESIDE = [[-19, 13, 1], [23, 20, 2], [-4, 42, 6]] as const;
@@ -85,6 +87,8 @@ export function createCompany(o: {
   strand(at: { x: number; z: number }, wreck: { x: number; z: number; turn: number }): void;
   /** One sits behind somebody now, or does not any more. */
   mount(on: boolean): void;
+  /** Makes an aircraft ready that one may have to fly; true once it is. And: one flies it from now on, from where it is. */
+  ready(kind: Craft): boolean; grab(from: Friend): void;
   /** Who lies out there. */
   wrecks(list: readonly Fallen[] | null): void;
   /** Oneself on foot, the wind at the ground, and something to say for a moment. */
@@ -223,7 +227,7 @@ export function createCompany(o: {
       note = line ? "" : C.unreachable;
       if (line) {
         crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, flight: o.own, afoot: o.afoot, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
-        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => strand(at, false), onLeg: () => { asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
+        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, onLeg: () => { asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
     },
@@ -277,6 +281,8 @@ export function createCompany(o: {
       const seat = convoy.on && convoy.carrier ? crew.people.get(convoy.carrier)?.friend ?? null : null;
       if (carried && !seat && convoy.doing !== "down") o.mount(false);
       carried = seat;
+      // Their phone has rung, or the net is gone: before the ground comes up one takes the stick.
+      if (carried && o.ready(carried.kind) && carried.silent > QUIET && !carried.f.crashed) { const from = carried; carried = null; convoy.grasp(); o.grab(from); o.tell(C.toldStick); }
       // Whoever has gone down lies there from now on.
       for (const p of crew.people.values()) if (!p.me && p.friend?.there && p.facts.doing === "down" && p.facts.leg === s.leg?.n) wreck(key(p.id), p.friend.f.x, p.friend.f.z, p.friend.f.heading, p.friend.kind);
       o.course.carry(!!convoy.passenger);
@@ -295,7 +301,8 @@ export function createCompany(o: {
       }
       meeting.show(null);
       const away = new Set(["lost", "rides", "meets", "down"]);
-      list = others().filter((p) => !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt);
+      const held = new Set([convoy.steers]); for (const p of crew.people.values()) if (p.facts.doing === "flies" || p.facts.doing === "lands") held.add(p.facts.of); // (one that somebody else flies now is not there twice)
+      list = others().filter((p) => !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt);
       if (stage === "over") { if (!plated && !(o.own().f.crashed) && !o.walker()) finish(); ui.rows(null); return; }
       if (!s.leg || !me) return;
       landed = convoy.doing === "arrived" || stage === "haven" ? landed + dt : 0;

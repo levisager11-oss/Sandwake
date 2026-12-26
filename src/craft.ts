@@ -25,6 +25,8 @@ export interface Hangar {
   build(kind: Craft): CraftModel;
   /** Fetches those that are missing while the game goes on, a few milliseconds a picture; `first` before all others. */
   fill(first?: Craft): void;
+  /** Fetches this one, and none after it. True once it is there. */
+  fetch(kind: Craft): boolean;
   /** One is being made ready just now. */
   readonly busy: boolean;
   /** What `worn` says has changed: the one that is there is given its new sail, a little in every picture. */
@@ -66,6 +68,14 @@ export function createHangar(scene: Scene, renderer: WebGLRenderer, level: numbe
       stop();
       const sail = worn(kind), mine = coming = { kind, work: bringCraft(kind, renderer, { level, sail }) };
       void mine.work.ready.then((model) => { if (!model) return; if (coming !== mine) { model.dispose(); return; } coming = null; place(kind, model, sail); hangar.fill(); });
+    },
+    fetch(kind) {
+      if (here.has(kind)) return true;
+      if (coming?.kind === kind) return false;
+      stop();
+      const sail = worn(kind), mine = coming = { kind, work: bringCraft(kind, renderer, { level, sail }) };
+      void mine.work.ready.then((model) => { if (!model) return; if (coming !== mine) { model.dispose(); return; } coming = null; place(kind, model, sail); });
+      return false;
     },
     rig(kind) {
       const m = here.get(kind), sail = worn(kind);

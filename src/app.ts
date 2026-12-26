@@ -371,6 +371,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     };
     ui.start(); ui.over(false); input.center(); legUi.hide(); havenUi.hide(); fell = -1; ui.veil(0); alone();
     if (far && !await travel(() => { change(settings.craft); if (afoot) climbIn(); stood = null; away = 0; emptyHands(); return make(); }, hour)) return;
+    if (kind !== settings.craft) { change(settings.craft); lonely = false; }
     f = make(); last = { ...f }; Object.assign(seen, f); chase.reset(f); haul.arms = null; if (afoot) climbIn(); stood = null; away = 0;
     flying = true; since = 0; beside = 0; taken = company.free;
     there();
@@ -482,6 +483,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     root.classList.toggle("mends", torn.length > 0);
   }
   const ahead0 = new Vector3();
+  /** The aircraft on whose second seat one sits is one's own to fly from this moment. */
+  function seize({ kind: to, f: g }: { kind: Craft; f: Flight }): void {
+    change(to); body.shade(false); f = { ...g, spec: SPECS[to], tuning: tuned(), events: [] }; last = { ...f }; Object.assign(seen, f);
+    alone(); input.center(); chase.reset(f); flying = taken = true; since = 0;
+  }
   /** Onto somebody's second seat, or off it. */
   function mount(on: boolean): void {
     gaze.yaw = gaze.pitch = 0; root.classList.toggle("riding", on); haul.arms = null;
@@ -490,7 +496,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   const company = createCompany({
     root, title: root.querySelector<HTMLElement>(".title")!, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, havenUi, body: () => body, seen: () => seen,
-    strand, mount, wrecks: fallenHere, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
+    strand, mount, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
     wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     world: { ground: (x, z) => course.world.ground(x, z), wind: (x, y, z, t, out) => course.world.wind(x, y, z, t, out) },
     // (Until there is a server only the test page can bring anybody together: whoever has it open is in the same group.)
