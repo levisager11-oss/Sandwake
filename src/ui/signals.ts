@@ -2,7 +2,7 @@
 export const SIGNALS = ["follow", "danger", "help", "thanks"] as const;
 /** Follow me, danger, I need help, thanks. */
 export const DRAWN: readonly string[] = [
-  "M-7 -8L2 0L-7 8M0 -8L9 0L0 8", "M0 -10L10 8H-10ZM0 -4V2.5M0 5.2V5.6", "M0 9V-2M-4 -5A5.6 5.6 0 0 1 4 -5M-7.4 -8.4A10.4 10.4 0 0 1 7.4 -8.4M-4 9H4", "M-10 2C-6 -5 -2 -4 0 0C2 -4 6 -5 10 2M-6 7C-3 3 -1 3 0 5C1 3 3 3 6 7",
+  "M-7 -8L2 0L-7 8M0 -8L9 0L0 8", "M0 -10L10 8H-10ZM0 -4V2.5M0 5.2V5.6", "M0 10V0M0 -5V-11M-4 -3.5L-8.5 -8M4 -3.5L8.5 -8M-5 0.5H-11M5 0.5H11", "M-10 2C-6 -5 -2 -4 0 0C2 -4 6 -5 10 2M-6 7C-3 3 -1 3 0 5C1 3 3 3 6 7",
 ];
 /** Where each lies round the button, seen from it (px): it sits at the right edge, so they open to the left. */
 const WHERE = [[-4, -62], [-52, -36], [-58, 20], [-20, 60]] as const;
