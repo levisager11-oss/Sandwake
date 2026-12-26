@@ -248,6 +248,9 @@ changed with a word.
   net, how it moves onto the nearest edge of a wall (foot, both edges of the shelf, rim), as it always did at the crests of dunes. So cliffs can be sheer at any distance, with the same number of points. Bays smaller
   than a coarse net can show are left out there. What is drawn close by and what one flies into agree within 3 cm.
 - **A wall is a cliff, a shelf of rubble and a cliff again**, not a ramp. In the canyon and at the coast it is the same function with other numbers (`SHELF`, `UNDERCLIFF`).
+- **No two bends of the canyon are alike** (owner: they looked cut with a ruler). The shelf lies higher here and lower there, is sixty metres wide or a ledge of four, each side of a gorge for itself; gullies come down, with
+  fans of rubble under them (`src/world/shelves.ts`, `src/render/shelves.glsl.ts`). It never vanishes: two edges that merge would be teeth in the net. What a wall is thinner than before its foot stands back, so a gorge is wider where one flies.
+  Round waterfalls and villages everything is as it was, and all that is placed by dice asks for the old walls (`sharp`): otherwise falls, bridges and villages would move with every change of shape.
 - **No pattern comes back.** A painted pattern is some tens of metres wide, and laid out like tiles it makes a grid from high up (owner, on the sea, then on the levels). `grown.glsl.ts` lays it out in patches, each from
   another part of it. Nothing in water is finer than a pixel.
 - **A waterfall** leaves the edge as one smooth tongue and then breaks into plumes that shoot ahead with a point and are torn out behind, as real ones of that height do; mist hangs round it, and a cloud stands over the pool

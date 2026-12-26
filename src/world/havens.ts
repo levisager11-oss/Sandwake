@@ -7,7 +7,7 @@ import type { Hanging } from "./hanging";
 import { measure } from "./hanging-lie";
 import { hangOut } from "./hanging-plans";
 import { hangingSolid } from "./hanging-solid";
-import { FAR as HUNG, INSIDE as DEEP, inGorge } from "./hanging-spots";
+import { FAR as HUNG, INSIDE as DEEP } from "./hanging-spots";
 import { crustAt, depthOf, HOME, landAt, SALT, SEA, type Land } from "./lands";
 import type { Lighthouse } from "./lighthouse";
 import { layLight, meanUnder } from "./lighthouse-plans";
@@ -19,6 +19,7 @@ import { forgeSolid } from "./forge-solid";
 import { rand2 } from "./noise";
 import { drifted, islandIn, nearest, table, CELL as ROCKS, type Island, type Near, type Rock } from "./rocks";
 import type { Solid } from "./shapes";
+import { villageAhead } from "./shelves";
 import { OVER, WIDE, type Village } from "./stilts";
 import { layOut } from "./stilts-plans";
 import { solidOf } from "./stilts-solid";
@@ -100,7 +101,7 @@ function* build(i: number, j: number): Generator<undefined, Haven | null> {
   const mx = (i + 0.5) * NET, mz = (j + 0.5) * NET;
   // In the canyon every haven hangs in a gorge. (The first ones one comes to are always lived in.)
   if (j < -3 && depthOf("canyon", mx, (j + 0.16) * NET) > DEEP) {
-    const s = yield* inGorge(i, j, NET);
+    const s = yield* villageAhead(i, j);
     if (s) return yield* grown(named(i, j, s, "canyon", { ...deck(s.x, s.z, s.wall), foot: s.top - 1, top: s.top }, rand2(i, j, 116) * (depthOf("canyon", s.x, s.z) < GATEWAY ? 0.42 : 1)));
   }
   // The rocks of the middle of the square, in an order of their own.
