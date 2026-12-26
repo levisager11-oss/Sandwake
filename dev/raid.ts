@@ -66,12 +66,12 @@ async function shot(s: Shot): Promise<string[]> {
   const g = games.all[s.views[0]], person = (i: number): { x: number; y: number; z: number } => i === s.views[0] ? g.f : g.crew.people.get("p" + i)!.friend!.f, raider = s.at.raider === undefined ? null : games.raider(g, s.at.raider).f, friend = s.at.friend === undefined ? null : person(s.at.friend), aim = raider && friend ? { x: (raider.x + friend.x) / 2, y: (raider.y + friend.y) / 2, z: (raider.z + friend.z) / 2 } : raider ?? friend!;
   const f = person(s.from), look = Math.atan2(aim.x - f.x, -(aim.z - f.z)), far = s.behind ?? 16, ex = f.x - Math.sin(look) * far + Math.cos(look) * (s.right ?? 0), ez = f.z + Math.cos(look) * far + Math.sin(look) * (s.right ?? 0), ey = Math.max(f.y + (s.up ?? 4), height(ex, ez) + 2), W = s.w ?? 640, H = s.h ?? 360, c = stage.camera, out: string[] = [];
   const see = (): void => { stage.begin(ex, ez); c.fov = s.fov ?? 45; c.updateProjectionMatrix(); c.position.set(ex - stage.origin.x, ey, ez - stage.origin.z); c.lookAt(aim.x - stage.origin.x, aim.y + (s.at.low ?? 0), aim.z - stage.origin.z); c.updateMatrixWorld(); };
-  const only = (n: number): void => all.forEach((e, k) => { const on = k === n; e.body.group.visible = on; for (const v of e.friends.flying.values()) v.body.group.visible = on; if (!on) for (const o of [...e.hunters.bodies, ...e.more, e.darts.mesh]) o.visible = false; });
+  const only = (v: number): void => eyes.forEach((e, k) => { const on = k === v; e.body.group.visible = on; for (const v of e.friends.flying.values()) v.body.group.visible = on; if (!on) for (const o of [...e.hunters.bodies, ...e.more, e.darts.mesh]) o.visible = false; });
   see(); const jump = !(Math.abs(stage.time - last.hour) < 0.01) || !(Math.hypot(ex - last.x, ez - last.z) < 400); last = { hour: stage.time, x: ex, z: ez };
   if (jump) await stage.near(ex, ez);
   stage.resize(64, 36); for (let i = 0, calm = 0; calm < (jump ? 60 : 12) && i < 500; i++) { rocks.update(ex, ez, stage.origin, [], g.f.t, 1 / 60); stage.draw(g.f.t, 1 / 60); calm = stage.numbers.aiming || !stage.numbers.complete ? 0 : calm + 1; }
   stage.resize(W, H);
-  for (const [k, v] of s.views.entries()) { see(); s.views.forEach((w, n) => show(w, all[n], 0)); only(k); void v; stage.draw(g.f.t, 1 / 60); s.views.forEach((w, n) => show(w, all[n], 0)); only(k); stage.draw(g.f.t, 1 / 60); out.push(canvas.toDataURL("image/png")); }
+  for (const v of s.views) { see(); s.views.forEach((w, n) => show(w, all[n], 0)); only(v); stage.draw(g.f.t, 1 / 60); s.views.forEach((w, n) => show(w, all[n], 0)); only(v); stage.draw(g.f.t, 1 / 60); out.push(canvas.toDataURL("image/png")); }
   return out;
 }
 /** Where everything is just now in one of the games. */

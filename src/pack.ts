@@ -19,7 +19,7 @@ const TOLD = 700, GONE = 3000;
 /** Before the first shot at somebody new (s), and how far off one still comes round first (m). */
 const FIRST = 2.5, AFAR = 700;
 /** How much longer it stays for every friend more (s). */
-const MORE = 40;
+const MORE = 24;
 /** How fast it melts away what a guess about a dart had wrong (1/s). */
 const MELTS = 9;
 

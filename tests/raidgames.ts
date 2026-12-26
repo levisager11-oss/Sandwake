@@ -1,13 +1,12 @@
 // Whole games that fly one leg together with raiders beside the way, only a bad net between them. For raids.test.ts, and for measuring how hard they are.
 import type { Controls } from "../src/core/types";
-import { createConvoy, waysFrom, WAITS, type Convoy } from "../src/convoy";
+import { createConvoy, waysFrom, type Convoy } from "../src/convoy";
 import { createCourse, type Course } from "../src/course";
 import { autopilot } from "../src/flight/autopilot";
 import { createFlight, step, type Flight } from "../src/flight/flight";
 import { SPECS, type Craft } from "../src/flight/spec";
 import { createCrew, type Crew } from "../src/net/crew";
 import type { Line } from "../src/net/line";
-import type { Word } from "../src/net/word";
 import { keepBeside } from "../src/practice";
 import type { Hunter } from "../src/run/hunt";
 import { firstWay } from "../src/run/journey";
@@ -47,7 +46,7 @@ export const beside = (right: number, ahead: number, up: number): Pilot => (g) =
 /** So far from the goal somebody is taken for landed: this is about raiders, not about landing (m). */
 const LANDS = 700;
 
-export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start: { x: number; z: number; heading: number }; net?: Parameters<typeof createLossy>[0]; pilots?: (Pilot | undefined)[]; gap?: number; lands?: number }) {
+export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start: { x: number; z: number; heading: number }; net?: Parameters<typeof createLossy>[0]; pilots?: (Pilot | undefined)[]; gap?: number }) {
   const post = createLossy<{ from: number; to: number; what: unknown }>(o.net ?? { delay: 90, jitter: 40, loss: 0.05 }), hear: ((from: string, w: unknown) => void)[] = [], gone: ((who: string) => void)[] = [], all: Game[] = []; let now = 0;
   const clock = (i: number): number => now + i * 5e6, at = o.start;
   o.crafts.forEach((kind, i) => {
@@ -88,7 +87,7 @@ export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start
         // (Only what darts take: sand and storm would hide it.)
         for (const e of course.raid?.events ?? []) if (e.type === "hits") g.cost += Math.max(0, hull - run.hull);
         heard(g);
-        if (run.left < (o.lands ?? LANDS) && !run.end) { Object.assign(g.f, { x: run.goal.x, z: run.goal.z, y: run.goal.top + g.f.spec.stand, vx: 0, vy: 0, vz: 0, onSand: true, rest: 1, above: 0 }); }
+        if (run.left < LANDS && !run.end) { Object.assign(g.f, { x: run.goal.x, z: run.goal.z, y: run.goal.top + g.f.spec.stand, vx: 0, vy: 0, vz: 0, onSand: true, rest: 1, above: 0 }); }
       } else {
         Object.assign(g.hands, { x: 0, y: 0, beat: 0, fold: 0 }); step(g.f, run.end ? g.hands : autopilot(g.f, WORLD, g.hands, nearestStone), run.end ? { ground: course.world.ground, wind: (_x, _y, _z, _t, out) => { out.x = out.y = out.z = 0; return out; } } : WORLD, 1 / 120); if (run.end) course.after(1 / 120); heard(g);
       }
@@ -99,8 +98,6 @@ export function raidGames(o: { crafts: Craft[]; seed: number; leg: number; start
   it.run(2.6);
   const to = firstWay(at.x, at.z, at.heading); if (!to) throw new Error("no haven there");
   all[0].crew.change((s, t, who) => { const q = setOff({ ...s, seed: o.seed }, who, at, [to.to.x, to.to.z], t, 0); q.leg = { ...q.leg!, n: o.leg, gap: o.gap ?? 3000 }; return q; });
-  it.t = 0; it.run(1); void WAITS;
+  it.t = 0; it.run(1);
   return it;
 }
-/** What went over the line. */
-export type { Word };
