@@ -13,7 +13,7 @@ describe("what Toki is told", () => {
     expect(toki.boards.map((b) => b.id)).toEqual(["", "today", "havens", "together"]); expect(toki.boards[1].day_list).toBe(true);
     for (const b of toki.boards) for (const k of ["name", "name_de"] as const) expect(b[k].length).toBeLessThanOrEqual(40);
   });
-  it("says in both languages that a crash of the daily run is shown to others", () => { expect(toki.description).toMatch(/your aircraft are shown to other players/); expect(toki.description_de).toMatch(/sehen andere Spieler den Ort/); expect(toki.description + toki.description_de).not.toMatch(/Toki.name/i); expect(JSON.stringify(toki)).not.toContain("ß"); });
+  it("says in both languages that a crash of the daily run is shown to others", () => { for (const d of [toki.description, toki.description_de]) expect(d.length).toBeLessThanOrEqual(1000); /* (Toki cuts off the rest) */ expect(toki.description).toMatch(/your aircraft are shown to other players/); expect(toki.description_de).toMatch(/sehen andere Spieler den Ort/); expect(toki.description + toki.description_de).not.toMatch(/Toki.name/i); expect(JSON.stringify(toki)).not.toContain("ß"); });
   it("is built as the released game: Toki runs \"build\"", () => { expect(pack.scripts.build).toContain("--mode release"); expect(toki.folder).toBe("dist"); });
   it("shows a cover and five pictures that are there", () => {
     const there = Object.keys(import.meta.glob("../public/toki/*.jpg")).map((f) => f.replace("../public/", ""));
