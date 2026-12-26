@@ -329,7 +329,7 @@
 #ui .signals .one { width: 50px; height: 50px; margin: -3px; opacity: 0; pointer-events: none; transform: scale(.4); transition: transform .16s ease-out, opacity .12s; background: rgba(28, 18, 11, .5); color: var(--bone); border-color: rgba(244, 233, 214, .5); }
 #ui .signals.open .one { opacity: 1; pointer-events: auto; transform: translate(var(--x), var(--y)); } #ui .signals .one.marked { background: var(--bone); color: var(--ink); }
 /* A friend's signal glows where they are. */
-.mate em { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: -64px 0 0 -17px; display: none; place-items: center; border-radius: 50%; color: #fff; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 14, 10, .4); } .mate em svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px rgba(20, 14, 10, .7)); }
+.mate em { position: absolute; left: 0; top: 0; width: 34px; height: 34px; margin: calc(-46px - 2.1 * var(--under, 9px)) 0 0 -17px; display: none; place-items: center; border-radius: 50%; color: #fff; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 14, 10, .4); } .mate em svg { width: 22px; height: 22px; filter: drop-shadow(0 0 1px rgba(20, 14, 10, .7)); }
 .mate em::before { content: ""; position: absolute; inset: -46px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0, transparent 66%); opacity: .55; z-index: -1; animation: signs 1.2s ease-in-out 3; }
 .mate.signs em { display: grid; } .mate.aside em { margin: -17px 0 0 -44px; } .mate.aside.left em { margin-left: 10px; } .mate.aside.signs b { display: none; }
 @keyframes signs { 0%, 100% { transform: scale(.5); opacity: 0; } 35% { transform: scale(1); opacity: .6; } }

@@ -34,7 +34,7 @@ function pilot(): (f: Flight, r: Run, course: Course) => Controls {
 }
 const legUi: LegUi = { frame() {}, result() {}, hide() {} }, havenUi: HavenUi = { open: false, gains() {}, ways() {}, steer() {}, hide() {} }, WORLD = { ground: height, wind: windAt };
 
-interface Game { hands: Controls; me: string; f: Flight; course: Course; crew: Crew; convoy: Convoy; open: boolean; settings: ReturnType<typeof fresh>; said: string[] }
+interface Game { caught: number; stand(at: { x: number; z: number } | null): void; hands: Controls; me: string; f: Flight; course: Course; crew: Crew; convoy: Convoy; open: boolean; settings: ReturnType<typeof fresh>; said: string[] }
 function games(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   const post = createLossy<{ from: number; to: number; what: unknown }>(net), start = placeAt(9.4), hear: ((from: string, w: unknown) => void)[] = [], gone: ((who: string) => void)[] = []; let now = 0; const all: Game[] = [];
   const clock = (i: number): number => now + i * 5e6;
@@ -45,12 +45,14 @@ function games(many: number, net: Parameters<typeof createLossy>[0] = {}) {
     g.course = createCourse({ flight: () => g.f, craft: () => spec, settings: g.settings, legUi, havenUi, onEarned: (c) => { g.said.push("earned " + c); }, onLanded() {}, onAgain() {}, onOut() {}, onRetry() {}, onOver: () => { g.said.push("alone"); return { best: 0, name: "" }; } });
     g.crew = createCrew(line, { world: WORLD, clock: () => clock(i), ways: waysFrom, seed: 40 + i, hour: 9.4, name: g.me, flight: () => ({ kind: CRAFTS[i], sail: null, f: g.f, hands: all[i].hands }) }) as Crew;
     g.hands = { x: 0, y: 0, beat: 0, fold: 0 };
-    g.convoy = createConvoy({ crew: g.crew, course: g.course, flight: () => g.f, put({ x, z, up, heading, stands }, there) { g.f = createFlight(spec, { x, z, y: (stands ? stands.table.top : height(x, z) + up) + spec.stand, heading, speed: stands ? 0 : 40 }); if (stands) { g.f.onSand = true; g.f.rest = 1; } there(); } });
+    /** On foot somewhere: there one's aircraft stands for the time being. */
+    g.stand = (at) => { g.caught = 0; if (at) { g.f = createFlight(spec, { x: at.x, z: at.z, y: height(at.x, at.z) + spec.stand, heading: 0, speed: 0 }); g.f.onSand = true; g.f.rest = 1; } };
+    g.convoy = createConvoy({ crew: g.crew, course: g.course, flight: () => g.f, fell: (at) => { g.said.push("fell"); g.stand(at); }, put({ x, z, up, heading, stands }, there) { g.f = createFlight(spec, { x, z, y: (stands ? stands.table.top : height(x, z) + up) + spec.stand, heading, speed: stands ? 0 : 40 }); if (stands) { g.f.onSand = true; g.f.rest = 1; } there(); } });
     all.push(g); return g;
   };
   const fly = Array.from({ length: 4 }, pilot), calm = { ground: height, wind: (_x: number, _y: number, _z: number, _t: number, out: { x: number; y: number; z: number }) => { out.x = out.y = out.z = 0; return out; } };
   type All = Game[];
-  const it0 = { all: all as All, start, get now() { return now; }, clock, /** What somebody does instead of flying to the haven. */ instead: new Map<number, (g: Game) => Controls | null>(), choose: (g: Game, i: number): void => { if (!g.convoy.fixed) g.convoy.improve(g.convoy.offers[0]); g.convoy.vote((i + g.crew.shared.leg!.n) % 2); },
+  const it0 = { /** Those who do not want to wait beside their wreck. */ hasty: true, all: all as All, start, get now() { return now; }, clock, /** What somebody does instead of flying to the haven. */ instead: new Map<number, (g: Game) => Controls | null>(), choose: (g: Game, i: number): void => { if (!g.convoy.fixed) g.convoy.improve(g.convoy.offers[0]); g.convoy.vote((i + g.crew.shared.leg!.n) % 2); },
     run(seconds: number, until: () => boolean = () => false) { for (let k = 0; k < seconds * 60 && !until(); k++) {
       now += 1000 / 60;
       for (const p of post.due(now)) if (all[p.to].open) hear[p.to]("p" + p.from, p.what);
@@ -59,15 +61,20 @@ function games(many: number, net: Parameters<typeof createLossy>[0] = {}) {
         const t = clock(i); g.crew.step(t); g.convoy.frame(t);
         for (let s = 0; s < 2; s++) {
           const { course } = g; if (g.convoy.on) g.convoy.step(t, 1 / 120); const own = it0.instead.get(i)?.(g);
+          if (g.convoy.doing === "down" && !course.run.end) { g.caught = course.stand({ x: g.f.x, y: g.f.y, z: g.f.z }, g.caught, false, 1 / 120); continue; }
+          if (g.convoy.carrier) { const p = g.crew.people.get(g.convoy.carrier)?.friend?.f; if (p) Object.assign(g.f, { x: p.x, y: p.y, z: p.z, onSand: p.onSand }); continue; }
+          // (The game takes a moment to show a crash; then one is on foot.)
+          if (g.convoy.on && course.run.end && course.run.end !== "landed" && g.convoy.doing === "flies") { g.stand(g.convoy.fall()); continue; }
           if (g.convoy.on && !course.run.end) { Object.assign(g.hands, own ?? fly[i](g.f, course.run, course)); course.step(g.hands, 1 / 120); }
           else { Object.assign(g.hands, { x: 0, y: 0, beat: 0, fold: 0 }); if (course.run.end) step(g.f, g.hands, { ground: course.world.ground, wind: calm.wind }, 1 / 120); else step(g.f, autopilot(g.f, WORLD, g.hands, nearestStone), WORLD, 1 / 120); }
           g.f.events.length = 0;
         }
+        if (it0.hasty && g.convoy.doing === "down") g.convoy.giveIn();
         if (g.convoy.on && g.convoy.doing === "arrived" && g.convoy.offers.length && g.crew.shared.offers.length) it0.choose(g, i);
       });
     } } };
   for (let i = 0; i < many; i++) { add(); it0.run(0.6); }
-  return { ...it0, get all() { return all as All; }, add };
+  return Object.assign(it0, { add });
 }
 /** What all of them have to agree on. */
 const same = (g: ReturnType<typeof games>): void => {
@@ -114,5 +121,38 @@ describe("whole journeys together", () => {
     g.run(400, () => a.convoy.doing === "arrived" || a.convoy.doing === "lost"); expect(a.convoy.doing).toBe("arrived"); const { earned } = a.course; expect(a.convoy.offers.length).toBe(3);
     a.course.resume(); g.instead.set(0, (q) => q.f.above < 60 ? { x: 0, y: 0.5, beat: 1, fold: 0 } : null); g.run(12); expect(a.convoy.doing).toBe("flies"); expect(a.course.earned).toBeLessThan(earned + 200); g.instead.delete(0);
     g.run(200, () => a.convoy.doing === "arrived" || a.convoy.doing === "lost"); expect(a.convoy.doing).toBe("arrived"); expect(Math.abs(a.course.earned - earned)).toBeLessThan(600); expect(a.settings.deeds).toMatchObject({ farthest: 1, loads: 1 }); expect(b.convoy.doing).not.toBe("meets");
+  }, 120000);
+
+  const AFOOT = (g: ReturnType<typeof games>, i: number): void => { g.instead.set(i, () => ({ x: 0.2, y: -1, beat: 0, fold: 1 })); g.run(60, () => g.all[i].convoy.doing === "down"); expect(g.all[i].convoy.doing).toBe("down"); g.instead.delete(i); };
+  /** Comes down beside somebody, as a good pilot would. */
+  const beside = (a: Game, b: Game, off = 5): void => { const { spec } = a.f; a.f = createFlight(spec, { x: b.f.x + off, z: b.f.z, y: height(b.f.x + off, b.f.z) + spec.stand, heading: 0, speed: 0 }); a.f.onSand = true; a.f.rest = 1; };
+
+  it("a rescue: down, a flare that holds the storm back, a second seat, the haven, points, an aircraft again", () => {
+    const g = games(2, { delay: 100, jitter: 40, loss: 0.05 }), [a, b] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(12); AFOOT(g, 1);
+    const from = { x: b.f.x, z: b.f.z }, points = b.course.earned; g.run(1); expect(a.crew.shared.pace).toBe(1); expect(b.convoy.flare).toBe(90); b.convoy.light(); g.run(1); for (const q of g.all) expect(q.crew.shared.pace).toBe(0.25); expect(b.convoy.flare).toBeLessThan(89.9);
+    expect(b.convoy.seat(b.f)).toBe(null); g.instead.set(0, () => ({ x: 0, y: 0, beat: 0, fold: 0 })); beside(a, b); g.run(1.5, () => b.convoy.seat(b.f) !== null); expect(b.convoy.seat(b.f)).toBe("p0"); b.convoy.ride("p0"); g.run(1); expect(a.convoy.passenger).toBe("p1"); expect(b.convoy.doing).toBe("rides"); expect(a.crew.shared.pace).toBe(0.25); g.instead.delete(0);
+    g.run(6); expect(a.convoy.doing).toBe("flies"); expect(a.crew.shared.pace).toBe(1); expect(Math.hypot(b.f.x - a.f.x, b.f.z - a.f.z)).toBeLessThan(6); expect(Math.hypot(b.f.x - from.x, b.f.z - from.z)).toBeGreaterThan(20);
+    g.run(420, () => a.crew.shared.stage !== "flies"); expect(a.crew.shared.stage).toBe("haven"); g.run(0.6); same(g); expect(a.crew.shared.log).toEqual([{ what: "rescue", who: "p1", by: "p0", leg: 1 }]); expect(a.crew.shared.tally.p0).toBeGreaterThan((a.course.earned + points + 600) / 2 - 5);
+    // The one who was fetched has not earned anything of their own, and stands there whole.
+    expect(b.settings.deeds.farthest).toBe(0); expect(a.settings.deeds.farthest).toBe(1); expect(b.course.run.end).toBe("landed"); g.run(40, () => b.course.run.leg === 2); g.run(3); expect(b.course.run.hull).toBe(1); expect(b.course.run.leg).toBe(2); expect(["lands", "flies"]).toContain(b.convoy.doing);
+  }, 120000);
+
+  it("two for one seat: one has it, the other stays; and whoever carries somebody and falls leaves both on foot", () => {
+    const g = games(3), [a, b, c] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(8); AFOOT(g, 1); AFOOT(g, 2); c.stand({ x: b.f.x + 3, z: b.f.z }); beside(a, b); g.run(1);
+    b.convoy.ride("p0"); c.convoy.ride("p0"); g.run(1.5); const [seat, other] = b.crew.people.get("p1")!.seat < b.crew.people.get("p2")!.seat ? [b, c] : [c, b]; expect(seat.convoy.doing).toBe("rides"); expect(other.convoy.doing).toBe("down"); expect(other.said).toContain("fell"); expect(a.convoy.passenger).toBe(seat.me);
+    g.instead.set(0, (q) => q.f.above < 60 && !(q as Game & { up?: boolean }).f.crashed && g.now < 4e4 ? { x: 0, y: 0.5, beat: 1, fold: 0 } : { x: 0, y: -1, beat: 0, fold: 1 }); g.run(80, () => a.convoy.doing === "down"); expect(a.convoy.doing).toBe("down"); g.run(1); expect(seat.convoy.doing === "down" || seat.crew.shared.stage === "over").toBe(true); expect(a.convoy.flare).toBe(90);
+    g.run(1); for (const q of g.all) { expect(q.crew.shared.stage).toBe("over"); expect(q.crew.shared.log).toEqual([]); }
+  }, 120000);
+
+  it("the pilot leaves: whoever sat behind is on foot; and one can run to a haven that is near", () => {
+    const g = games(3), [a, b, c] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(8); AFOOT(g, 2); beside(a, c); g.run(1); c.convoy.ride("p0"); g.run(5); expect(c.convoy.doing).toBe("rides"); a.crew.close(); g.run(1.5); expect(c.convoy.doing).toBe("down"); expect(b.crew.shared.lost).toEqual([]); expect(b.crew.keeper).toBe("p1");
+    // (Set down beside the rock of the haven.)
+    const { goal } = c.course.run; expect(c.convoy.below(c.f)).toBe(false); c.stand({ x: goal.x + goal.r + 9, z: goal.z }); expect(c.convoy.below(c.f)).toBe(true); c.convoy.climb(); g.run(0.5); expect(c.convoy.doing).toBe("arrived"); expect(c.f.y).toBeGreaterThan(goal.top); expect(b.crew.shared.crew).toContain("p2");
+    g.run(420, () => b.crew.shared.stage === "haven"); expect(b.crew.shared.log).toEqual([]); expect(c.settings.deeds.farthest).toBe(0);
+  }, 120000);
+
+  it("the storm takes who waits too long", () => {
+    const g = games(2), [a, b] = g.all; g.hasty = false; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(7); AFOOT(g, 1); g.run(70, () => b.convoy.doing === "lost"); expect(b.convoy.doing).toBe("lost"); g.run(1); expect(a.crew.shared.lost).toEqual(["p1"]);
+    g.run(420, () => a.crew.shared.stage === "haven"); expect(a.crew.shared.log).toEqual([{ what: "lost", who: "p1", leg: 1 }]);
   }, 120000);
 });
