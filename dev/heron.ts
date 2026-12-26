@@ -2,6 +2,8 @@
 //
 // ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?cargo=heavy loads it,
 // ?torn=1 breaks it at all five places (0.3: half mended, 0: mended), ?empty=1 opens the glass and takes the pilot out.
+// A shot with `seat` is taken from its cabin, whose instruments then show what stands in it: seat: { speed: 45, high: 30 }
+// (once `await window.cabin()` has built that).
 // From the address: ?pose={"fold":0.4}&cam={"az":20,"el":12,"dist":16}&mode=full&w=1280&h=720
 // or from a script: await window.shoot([{ pose, cam, mode, t, speed }], columns, width, height)
 import {
@@ -13,10 +15,13 @@ import { createFlight, type Flight } from "../src/flight/flight";
 import { RAIDER, SPECS, type Spec } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
 import type { CargoKind } from "../src/run/journey";
+import { CABINS } from "../src/render/cabin";
+import { lettersReady } from "../src/render/cabin/faces";
+import { makeCabin, type Cabin, type Readings } from "../src/render/cabin/kit";
 import { bringCraft, createCraft, timeCraft, type Craft, type Model as Kind } from "../src/render/craft";
 
 export interface Cam { az?: number; el?: number; dist?: number; fov?: number; at?: [number, number, number]; sun?: [number, number]; roll?: number }
-export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number }
+export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number; seat?: Partial<Omit<Readings, "pull">> & { pull?: [number, number, number]; lookX?: number; lookY?: number; fov?: number } }
 
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -101,6 +106,23 @@ export function pose(p: Shot["pose"] = {}): Pose {
   };
 }
 
+let seat: { kind: Kind; cabin: Cabin } | null = null;
+async function cabin(): Promise<object> {
+  await lettersReady();
+  if (seat) { heron.group.remove(seat.cabin.group); seat.cabin.dispose(); }
+  const parts = makeCabin(CABINS[kind as "heron"]!), took: number[] = [];
+  for (;;) { const from = performance.now(), step = parts.next(); took.push(performance.now() - from); if (step.done) { seat = { kind, cabin: step.value }; break; } }
+  return { triangles: seat.cabin.triangles, all: Math.round(took.reduce((a, b) => a + b)), longest: Math.round(Math.max(...took)), steps: took.length };
+}
+/** The same as src/cockpit.ts does it, without what the flight does to the head. */
+function sit(s: NonNullable<Shot["seat"]>, aspect: number): void {
+  const { cabin: c } = seat!, r: Readings = { speed: 45, high: 60, strain: 0.2, seized: false, ahead: 1400, inside: 0, goal: 0.3, way: 3000, lock: 0, darts: 2, x: 0, y: 0, beat: 0, fold: 0, power: 0, phase: 0, dark: 0, tremble: 0.1, t: 1.3, ...s, pull: new Vector3(...(s.pull ?? [0, -1, 0])) };
+  heron.group.add(c.group); heron.inside(true, c.apart); c.group.position.set(...c.at);
+  for (let i = 0; i < 240; i++) { r.t += 1 / 60; c.update(r, 1 / 60); }
+  camera.position.set(...c.at); camera.up.set(0, 1, 0); camera.rotation.set(c.look + (s.lookY ?? 0), -(s.lookX ?? 0), 0, "YXZ");
+  camera.near = 0.04; camera.fov = s.fov ?? Math.max(60, 2 * Math.atan(0.56 / aspect) * 180 / Math.PI); camera.aspect = aspect; camera.updateProjectionMatrix();
+}
+
 function one(shot: Shot, x: number, y: number, w: number, h: number): void {
   const c = shot.cam ?? {}, mode = shot.mode ?? "full";
   const a = (c.az ?? 0) * Math.PI / 180, e = (c.el ?? 12) * Math.PI / 180, d = c.dist ?? 16, at = c.at ?? [0, 0, 0.6];
@@ -111,6 +133,7 @@ function one(shot: Shot, x: number, y: number, w: number, h: number): void {
   camera.fov = c.fov ?? 50; camera.aspect = w / h; camera.updateProjectionMatrix();
   light(...(c.sun ?? [-125, 24]));
   ground.position.y = shot.ground ?? -14;
+  if (shot.seat && seat?.kind === kind) sit(shot.seat, w / h);
   // Springs need a moment to come to rest in a new pose.
   const held = pose(shot.pose);
   heron.group.position.set(0, 0, 0); heron.group.rotation.set(0, 0, 0);
@@ -123,7 +146,7 @@ function one(shot: Shot, x: number, y: number, w: number, h: number): void {
   renderer.setClearColor(0xffffff, 1);
   renderer.clear();
   renderer.render(scene, camera);
-  heron.group.children.forEach((m, i) => { (m as Mesh).material = kept[i]; });
+  if (shot.seat && seat) { heron.inside(false); heron.group.remove(seat.cabin.group); camera.near = 0.1; } else heron.group.children.forEach((m, i) => { (m as Mesh).material = kept[i]; });
 }
 
 function shoot(shots: Shot[], columns = 1, width = 1280, height = 720): object {
@@ -213,7 +236,7 @@ const read = <T>(k: string): T | undefined => (q.has(k) ? JSON.parse(q.get(k) as
 craft(kind, asked.get("cargo") as CargoKind | null);
 if (asked.has("torn")) heron!.sores.forEach((_, i) => { heron.harm(i, 1); heron.harm(i, Number(asked.get("torn"))); });
 if (asked.has("empty")) heron!.vacant(true);
-Object.assign(window, { live, shoot, staged, measure, craft, times: timeCraft, bring: (k: Kind) => bringCraft(k, renderer).ready });
+Object.assign(window, { live, cabin, shoot, staged, measure, craft, times: timeCraft, bring: (k: Kind) => bringCraft(k, renderer).ready });
 Object.defineProperty(window, "heron", { get: () => heron });
 shoot([{ pose: read("pose"), cam: read("cam"), mode: (q.get("mode") as Shot["mode"]) ?? "full", t: read("t"), ground: read("ground") }], 1, Number(q.get("w") ?? 960), Number(q.get("h") ?? 540));
 if (asked.has("turn") || asked.has("beat")) {

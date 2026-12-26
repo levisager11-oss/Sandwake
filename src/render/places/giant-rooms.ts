@@ -4,10 +4,11 @@ import { BAY, BOW, DECK, frameAt, GANG, section, skinAt, STERN, WALL } from "../
 import { ASIDE, deckAt, hull } from "../../world/giant-ground";
 import { rand2 } from "../../world/noise";
 import type { Berth, Spot } from "./giant-berth";
+import { barrel, crate } from "./goods";
 import { HARD, SAND, WHOLE, WITHIN, WOOD } from "./mould";
 
-/** Bronze and iron on the painted sheet. */
-export const BRONZE = [0.125, 0.625] as const, IRON = [0.375, 0.625] as const;
+/** Bronze on the painted sheet. */
+export const BRONZE = [0.125, 0.625] as const;
 const UP: Spot = [0, 1, 0];
 /** Half the width of the deck at s. */
 export function deckWide(s: number): number { const { wide, high, mid } = section(s), q = Math.abs((DECK - mid) / high); return q < 1 ? wide * (1 - q ** 2.4) ** (1 / 2.4) : 0; }
@@ -112,22 +113,7 @@ export function* cargo(y: Berth): Generator<void> {
   for (const [n, c] of form.crates.entries()) {
     const co = Math.cos(c.turn), si = Math.sin(c.turn), low = DECK + c.y + Math.max(0, form.drift(c.s, c.x)) * 0.35, at = (p: number, h: number, q: number): Spot => [c.x + si * p + co * q, low + h, c.s + co * p - si * q], n3 = (p: number, h: number, q: number): Spot => [si * p + co * q, h, co * p - si * q];
     m.age = 0.35 + 0.4 * rand2(n, 1, 537);
-    if (c.round) {
-      const R = 14, belly = [[0, 0.80], [0.25, 0.95], [0.5, 1], [0.75, 0.95], [1, 0.80]] as const, tall = 2 * c.h;
-      const ring = (v: number, r: number, what: number, u0: number, uv?: readonly [number, number]): number[] => Array.from({ length: R + 1 }, (_, q) => { const t = q / R * 2 * Math.PI; return y.put(what, ...at(Math.cos(t) * r, v * tall, Math.sin(t) * r), n3(Math.cos(t), 0, Math.sin(t)), uv ? uv[0] + 0.01 * v : v * tall + u0, uv ? uv[1] + 0.001 * q : t * c.a); });
-      const join = (a: number[], b: number[]): void => { for (let q = 0; q < R; q++) { m.face(a[q], a[q + 1], b[q]); m.face(a[q + 1], b[q + 1], b[q]); } };
-      const rows = belly.map(([v, r]) => ring(v, r * c.a, WOOD, n * 3)); for (let q = 0; q < 4; q++) join(rows[q], rows[q + 1]);
-      for (const v of [0.10, 0.30, 0.70, 0.90]) join(ring(v - 0.025, (0.80 + 0.8 * v * (1 - v)) * c.a + 0.012, HARD, 0, IRON), ring(v + 0.025, (0.80 + 0.8 * v * (1 - v)) * c.a + 0.012, HARD, 0, IRON));
-      const lid = Array.from({ length: R }, (_, q) => { const t = q / R * 2 * Math.PI; return y.put(WOOD, ...at(Math.cos(t) * c.a * 0.78, tall - 0.04, Math.sin(t) * c.a * 0.78), UP, Math.cos(t) * c.a + n, Math.sin(t) * c.a); }); for (let q = 1; q < R - 1; q++) m.face(lid[0], lid[q], lid[q + 1]);
-    } else {
-      const A = c.a - 0.03, B = c.b - 0.03, H = 2 * c.h - 0.03, box = (p: number, h: number, q: number): Spot => at(p * A, h * H + 0.015, q * B);
-      for (const e of [-1, 1]) { y.quad(WOOD, box(-1, 0, e), box(1, 0, e), box(1, 1, e), box(-1, 1, e), n3(0, 0, e), 2 * A, H, n * 2.3); y.quad(WOOD, box(e, 0, -1), box(e, 0, 1), box(e, 1, 1), box(e, 1, -1), n3(e, 0, 0), 2 * B, H, n * 3.1); }
-      y.quad(WOOD, box(-1, 1, -1), box(1, 1, -1), box(1, 1, 1), box(-1, 1, 1), UP, 2 * A, 2 * B, n * 1.3);
-      for (const e of [-1, 1]) for (const g of [-1, 1]) {
-        y.stick(WOOD, at(-c.a, g > 0 ? 2 * c.h - 0.04 : 0.05, e * c.b), at(c.a, g > 0 ? 2 * c.h - 0.04 : 0.05, e * c.b), UP, 0.05, 0.09); y.stick(WOOD, at(e * c.a, g > 0 ? 2 * c.h - 0.04 : 0.05, -c.b), at(e * c.a, g > 0 ? 2 * c.h - 0.04 : 0.05, c.b), UP, 0.05, 0.09);
-        y.stick(WOOD, at(e * c.a, 0.02, g * c.b), at(e * c.a, 2 * c.h - 0.01, g * c.b), n3(1, 0, 0), 0.075, 0.075);
-      }
-    }
+    (c.round ? barrel : crate)(y, { at, way: n3, a: c.a, b: c.b, h: c.h, n });
     yield;
   }
 }

@@ -5,14 +5,17 @@ import { rand2 } from "../world/noise";
 import type { Storm } from "../world/storm";
 import { CLOTH, INK } from "./map-ink";
 
-export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "courier" | "fallen";
+export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
 /** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
 export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
 
 export const RUST = "#9a3413";
 const RING = "M7.6 0A7.6 7.6 0 1 1-7.6 0A7.6 7.6 0 1 1 7.6 0Z";
 const HULL = "M-15.5 5C-14.5-.6-9-3.8-2.8-3.8L-4-1.4L-1.8.4L-3 2.4L-1.4 5ZM1.8 5L3 2.6L1.4.6L3.4-1.2L2.6-3.4C8.6-3.2 13.6.4 15.6 5Z", ARM = "M-7-3.7C-9.8-10-7-15.6 2-16.6C6-17 9.6-16 12.4-13.2M-6.4-13L-3.2-7.2M-2.6-15.6L.8-8.4M1.8-16.6L5.2-9.4M6.2-16.6L9-11.2";
+const KEEL = "M-12.4 1.4C-11.6 3.4-10.8 4.6-9.6 5.4H9.4C11.4 3.6 12.8.4 13.6-3.6L7.8-2.9L6.6-.2C1.6.7-5.4.3-12.4-2.9C-13.2-3.3-14.2-4.2-15-5.4C-14.6-2.6-13.6-.4-12.4 1.4Z", SPARS = "M.4.4L1.8-17.6M9.4-3.2L10.4-12.6M-7.2-1.2L-6.9-5.4M-6.2-6.2L-13.8 1.2M-6.6-7.6L7.8-18.4M4.6-8.4L13.8-13.6M1.8-17.2L-11.4-3M1.8-17.2L7.2-3M1.7-14.6L10.2-11.8";
 const BROKEN = "M-3.7-7.6C-2.3-6.4-1.5-5.1-.9-3.7C2.6-7.5 7.5-8.4 11.6-6.2C7.8-5.9 4-4 1.1-.8L2.1 3.1L5.3 5.6L1.6 5.8L-.9 8.5L-1.4 4.6L-3.4 1.3L-5 1.9L-6.2-.6L-3.7-2.9C-4.2-4.4-4.3-6-3.7-7.6ZM-7.6.6L-6.7 3.1C-8.2 4.5-9.3 6.5-9.8 9.2C-11.2 5.8-10.4 2.4-7.6.6Z";
+const SPIRE = "M-9.4 3.4V-7L-5.8-17L-2.2-7V3.4Z", GABLE = "M1.8 3.4V-1.8L6.2-7L10.6-1.8V3.4Z";
+const TOWER = "M-7 6L-6.4-2.6A6.4 6.4 0 0 1 6.4-2.6L7 6Z";
 interface Sign { /** Filled with cloth, drawn, and filled with ink. */ ground?: string; line: string; solid?: string; wide: number }
 const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   // Havens carry a ring: with a flame, with a closed eye of a gate, or broken and full of sand.
@@ -22,6 +25,16 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   cave: { ground: "M-9.5 5.5C-9-2-6-7.6-1-7.8C5-8 8.6-2.6 9.6 5.5Z", line: "M-9.5 5.5C-9-2-6-7.6-1-7.8C5-8 8.6-2.6 9.6 5.5M-11.6 5.6H11.6M5.6-1.6L6.8 2M-6.4-2L-7.4 1.2M3-5L4.2-3", solid: "M-4 5.5C-4.2.8-2.2-2.4.4-2.4C3-2.4 4.4 1 4.2 5.5Z", wide: 1.35 },
   // Its hull broken in two, and the bare arm of one wing that still stands up against the sky.
   giant: { ground: HULL, line: HULL + ARM + "M-11 5V0M-7.4 5V-2M7 5V-1.4M10.8 5V1M-18 5.4H18", wide: 1.3 },
+  // High astern and long in the waist, two masts with their slanting yards, the third one over the bow; and the salt it stands in.
+  ship: { ground: KEEL, line: KEEL + SPARS + "M-19 5.4H18.6", wide: 1.2 },
+  // The edge of the plateau, three threads of water that sway a little on their way down, and what they stir up.
+  falls: { ground: "M-15-9.6H15C13.6-6 14.6-1.6 12.8 5H-12.8C-14.6-1.6-13.6-6-15-9.6Z", line: "M-16-9.4C-13-10-9.4-9.6-6.4-9.4C-5.2-9.2-5.6-7-6-5C-6.6-2-5.4.6-6.8 5M6.4-9.4C9.4-9.8 13-9.6 16-9.2M6.4-9.4C5.2-9.2 5.6-7 6-5C6.6-2 5.4.6 6.8 5M-2.9-8.6C-2.2-5.4-3.8-2.2-2.7 1M.2-9C.8-4.6-.8-1 .3 4M3-8.4C2.4-5 3.8-2.4 2.8.2M-12.6-5.4L-9.6-5.2M-12-.6L-9.8-.8M12.6-4.6L9.8-4.8M12 .8L10 .6M-11.8 8.8C-9.9 7.2-8 7.2-6.1 8.8S-2.3 10.4-.4 8.8S3.4 7.2 5.3 8.8S9.1 10.4 11 8.8", wide: 1.15 },
+  // A small boat on its side, and an oar upright beside it.
+  boat: { ground: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6Z", line: "M-7.6-1.6C-6.4 2.6-3 4.6 1 4.4C4.4 4.2 6.6 2.4 7.8-.6C3 .8-3 .6-7.6-1.6ZM-1.2.2L.6-7.4M9.8 4.6V-5.4M9.8-5.4L11-9H8.6ZM-10 4.8H12.4", wide: 1.1 },
+  // A round tower on the edge of the crater, its dome open, and what still looks out of it.
+  observatory: { ground: TOWER, line: TOWER + "M-7.8-2.6H7.8M-2.6-8.7C-2.3-6.4-2.2-4.6-2.2-2.6M1.4-8.9C1.6-6.8 1.7-4.6 1.7-2.6M-16 6H9.8C12.2 6.6 13.6 8.4 15.4 11.4", solid: "M-1.1-4.6L-9.9-14.4L-7.2-16.6L.9-6.2ZM-1.4 6V2.6A1.5 1.5 0 0 1 1.6 2.6V6Z", wide: 1.3 },
+  // A spire and a gable that stand out of the waves.
+  village: { ground: SPIRE + GABLE, line: "M-9.4 3V-7L-5.8-17L-2.2-7V3M-10.6-7H-1M1.8 3V-1.8L6.2-7L10.6-1.8V3M-16 5.2C-13.8 3.2-11.6 3.2-9.4 5.2S-5 7.2-2.8 5.2S1.6 3.2 3.8 5.2S8.2 7.2 10.4 5.2S14.4 3.4 16 4.6M-9.6 9.6C-7.8 8.2-6 8.2-4.2 9.6S-.6 11 1.2 9.6S4.8 8.2 6.6 9.6S9.4 10.8 10.6 10", solid: "M-7.2-1.4V-4A1.4 1.4 0 0 1-4.4-4V-1.4ZM4.9-1.6A1.3 1.3 0 1 0 7.5-1.6A1.3 1.3 0 1 0 4.9-1.6Z", wide: 1.25 },
   // A bird like one's own, one wing torn off.
   courier: { line: "", solid: BROKEN, wide: 0.6 },
   fallen: { line: "M-4 9.4H4V13H-4Z", solid: BROKEN, wide: 1.1 },
@@ -39,7 +52,7 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
   if (kind === "bird") {
     const p = new Path2D(BIRD); g.strokeStyle = CLOTH; g.lineWidth = 4.5; g.globalAlpha = 0.9; g.stroke(p); g.globalAlpha = 1; g.fillStyle = RUST; g.fill(p); g.lineWidth = 0.8; g.strokeStyle = "#4d1a0b"; g.stroke(p);
   } else {
-    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" ? 0.86 : kind === "cave" || kind === "giant" ? 1.06 : 1.28;
+    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" || kind === "village" ? 1.06 : 1.28;
     g.scale(size, size);
     // (Round it a little bare cloth, or it would be lost among the dunes.)
     g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;
@@ -56,7 +69,7 @@ export function* print(d: number): Generator<undefined, void> { for (const kind 
 export const unprint = (): void => { for (const c of printed.values()) c.width = c.height = 0; printed.clear(); };
 
 /** Seen from far up the signs are a little smaller, or they would stand on one another; and crashed couriers, of which there are most, step back. */
-const sizeAt = (v: View, kind: MarkKind): number => { const near = Math.max(0, Math.min(1, (v.k / v.d - 0.016) / 0.016)); return kind === "courier" ? 0.68 + 0.32 * near : 0.8 + 0.2 * near; };
+const sizeAt = (v: View, kind: MarkKind): number => { const near = Math.max(0, Math.min(1, (v.k / v.d - 0.016) / 0.016)); return kind === "courier" || kind === "boat" ? 0.68 + 0.32 * near : 0.8 + 0.2 * near; };
 export function mark(g: CanvasRenderingContext2D, v: View, kind: MarkKind, x: number, z: number, shown: number): void {
   const s = sign(kind, v.d), size = sizeAt(v, kind), side = s.width * size, px = v.ox + x * v.k - side / 2, py = v.oz + z * v.k - side / 2;
   if (px < -side || py < -side || px > v.w || py > v.h) return;
@@ -66,12 +79,19 @@ export function bird(g: CanvasRenderingContext2D, v: View, x: number, y: number,
   const s = sign("bird", v.d);
   g.save(); g.translate(x, y); g.rotate(heading); g.scale(size, size); g.drawImage(s, -s.width / 2, -s.width / 2); g.restore();
 }
-/** A name beside its sign, on the side where there is room. */
-export function name(g: CanvasRenderingContext2D, v: View, text: string, x: number, z: number, shown: number, strong: boolean): void {
+/** Whether a name goes to the left of its sign: where the chart ends on the right, or where it would lie over more of the other signs. (All in pixels of the chart.) */
+export function turned(px: number, py: number, off: number, wide: number, end: number, d: number, signs: readonly (readonly [number, number])[]): boolean {
+  if (px + off + wide > end - 8 * d) return true;
+  if (px - off - wide < 8 * d) return false;
+  const under = (from: number): number => signs.filter(([x, y]) => (x !== px || y !== py) && Math.abs(y - py) < 19 * d && x > from - 15 * d && x < from + wide + 15 * d).length;
+  return under(px + off) > under(px - off - wide);
+}
+/** A name beside its sign, on the side where there is room. `others`: all signs of the chart. */
+export function name(g: CanvasRenderingContext2D, v: View, text: string, x: number, z: number, shown: number, strong: boolean, others: readonly { goal: { x: number; z: number } }[] = []): void {
   const px = v.ox + x * v.k, py = v.oz + z * v.k, off = (strong ? 20 : 15) * v.d;
   if (px < -6 * v.d || py < -6 * v.d || px > v.w + 6 * v.d || py > v.h + 6 * v.d) return;
   const size = (strong ? 18 : 16.5) * v.d; g.font = `400 ${size}px Federo, serif`; g.textBaseline = "middle"; g.lineJoin = "round";
-  const wide = g.measureText(text).width, aside = px + off + wide > v.w - 8 * v.d ? -off - wide : off;
+  const wide = g.measureText(text).width, aside = turned(px, py, off, wide, v.w, v.d, others.map(({ goal }) => [v.ox + goal.x * v.k, v.oz + goal.z * v.k] as const)) ? -off - wide : off;
   g.globalAlpha = shown * 0.9; g.strokeStyle = CLOTH; g.lineWidth = 4.5 * v.d; g.strokeText(text, px + aside, py); g.globalAlpha = shown;
   g.fillStyle = INK; g.fillText(text, px + aside, py); g.globalAlpha = 1;
 }

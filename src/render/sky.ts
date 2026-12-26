@@ -140,10 +140,9 @@ vec3 airColour(vec3 d) {
 }
 `;
 
-/** Shared by everything that shows far things through the air. */
-export const HAZE_GLSL = AIR + /* glsl */`
-uniform float uExposure;
-uniform vec3 uBalance, uMoon, uMoonAir;
+/** `clear` alone, for whoever only wants to know how well one sees through the air. */
+export const CLEAR_GLSL = /* glsl */`
+uniform vec4 uSoot; // ash in the air: its colour, and how much of it there is, 0 to 1
 // How much of a thing's light still arrives from a distance, seen from height a to height b.
 vec3 clear(float a, float b, float dist) {
   vec4 e = exp(-vec4(a, b, a, b) / vec4(${HAZE.dustH.toFixed(1)}, ${HAZE.dustH.toFixed(1)}, ${HAZE.lowH.toFixed(1)}, ${HAZE.lowH.toFixed(1)}));
@@ -151,10 +150,18 @@ vec3 clear(float a, float b, float dist) {
   vec2 mean = abs(dy) < 1.0 ? e.xz : (e.xz - e.yw) * vec2(${HAZE.dustH.toFixed(1)}, ${HAZE.lowH.toFixed(1)}) / dy;
   float depth = dot(mean, vec2(${HAZE.dust.toExponential()}, ${HAZE.low.toExponential()})) * dist;
   // The first kilometre stays clear, a little clearer than in life, for the sake of the sand's detail.
-  return exp(-depth * dist / (dist + 1500.0) * vec3(0.98, 1.0, 1.05));
+  return exp(-depth * dist / (dist + 1500.0) * vec3(0.98, 1.0, 1.05) - uSoot.w * dist * 3.4e-4);
 }
+`;
+/** Shared by everything that shows far things through the air. */
+export const HAZE_GLSL = AIR + CLEAR_GLSL + /* glsl */`
+uniform float uExposure;
+uniform vec3 uBalance, uMoon, uMoonAir;
 // At night the big moon lights the dust, most of all round itself.
-vec3 airLight(vec3 d) { return airColour(d) * (uExposure / ${SCALE}.0) * uBalance + uMoonAir * (0.3 + 1.0 / (1.0 + 34.0 * (1.0 - dot(d, uMoon)))); }
+vec3 airLight(vec3 d) {
+  vec3 air = airColour(d) * (uExposure / ${SCALE}.0) * uBalance + uMoonAir * (0.3 + 1.0 / (1.0 + 34.0 * (1.0 - dot(d, uMoon))));
+  return mix(air, uSoot.rgb * (0.75 + 0.5 * max(dot(d, uSun), 0.0)), uSoot.w * (0.88 - 0.30 * smoothstep(0.05, 0.9, d.y)));
+}
 `;
 
 export interface Sky {

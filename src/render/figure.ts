@@ -9,12 +9,32 @@ import { WIND } from "../world/dunes";
 /** Limbs of the figure: legs of three parts, arms of two, trunk, hips, shoulders, neck, head, coat, and a scarf in the wind. */
 export const LIMBS = 19;
 
-const limbs = Array.from({ length: LIMBS }, () => new Vector4());
+const limbs = Array.from({ length: LIMBS }, () => new Vector4()), ends = Array.from({ length: LIMBS * 2 }, () => new Vector4());
 /** Shared with the sand. */
 export const figureUniforms: Record<string, IUniform> = {
   uLimbs: { value: limbs }, uThick: { value: new Float32Array(LIMBS * 2) },
   uFigureX: { value: new Vector4() }, uFigureY: { value: new Vector4() }, uFigureZ: { value: new Vector4() }, uFigure: { value: 0 },
+  uBody: { value: ends }, uBodyAt: { value: new Vector4() },
 };
+
+/** The same figure for water at its feet: whether a ray from the surface meets it. */
+export const BODY_GLSL = /* glsl */`
+uniform vec4 uBody[${LIMBS * 2}]; // both ends of each limb in the scene, and how thick it is there
+uniform vec4 uBodyAt;            // its middle, and whether anybody is there
+float bodySeen(vec3 from, vec3 d) {
+  vec3 off = uBodyAt.xyz - from; float t = dot(off, d);
+  if (t < 0.0 || dot(off, off) - t * t > 1.7) return 0.0;
+  float least = 9.0;
+  for (int i = 0; i < ${LIMBS}; i++) {
+    vec3 a = uBody[2 * i].xyz - from, e = uBody[2 * i + 1].xyz - from - a;
+    // Nearest points of the ray and of the limb.
+    float b = dot(e, d), ee = dot(e, e), s = clamp((b * dot(a, d) - dot(a, e)) / max(ee - b * b, 1e-5), 0.0, 1.0);
+    vec3 q = a + e * s;
+    least = min(least, length(q - d * max(dot(q, d), 0.0)) - mix(uBody[2 * i].w, uBody[2 * i + 1].w, s));
+  }
+  return smoothstep(0.012, -0.012, least);
+}
+`;
 
 export const FIGURE_GLSL = /* glsl */`
 uniform vec4 uLimbs[${LIMBS}];   // both ends of each limb, as the sun sees them (m)
@@ -71,8 +91,8 @@ function arm(i: number, side: number, chestA: number, chestY: number, swing: num
  * direction to it; `wide`: half its width in the sky (radians); `lit`: whether any of it arrives.
  */
 export function stand(w: Walker | null, sun: Vector3, wide: number, lit: number, ground: (x: number, z: number) => number, ox: number, oz: number, dt: number): void {
-  const u = figureUniforms;
-  if (!w || lit < 0.01 || sun.y < 0.012) { u.uFigure.value = 0; return; }
+  const u = figureUniforms, body = u.uBodyAt.value as Vector4;
+  if (!w) { u.uFigure.value = 0; body.w = 0; return; }
   // Legs swing against each other; a foot comes down with every whole number of the gait, the left one with the even ones.
   const going = Math.min(1, w.pace / 1.3), run = Math.min(1, Math.max(0, (w.pace - 2.3) / 2)), slide = w.slide, swing = Math.cos(Math.PI * w.gait), up = Math.sin(Math.PI * w.gait);
   const reach = (0.20 + 0.16 * going + 0.13 * run) * going * (1 - slide), s = Math.sin(w.yaw), c = Math.cos(w.yaw);
@@ -101,6 +121,14 @@ export function stand(w: Walker | null, sun: Vector3, wide: number, lit: number,
     limb(16 + i, a, b, y, na, nb, ny, 0.055 + 0.004 * i, 0.059 - 0.006 * i);
     a = na; b = nb; y = ny;
   }
+
+  // Where it is in the scene, for whoever sees it from the side.
+  for (let e = 0; e < LIMBS * 2; e++) {
+    const p = e * 3, f = at[p], r = at[p + 1];
+    ends[e].set(w.x - ox + s * f + c * r, w.y + at[p + 2], w.z - oz - c * f + s * r, thick[e]);
+  }
+  body.set(w.x - ox, w.y + 0.95, w.z - oz, 1);
+  if (lit < 0.01 || sun.y < 0.012) { u.uFigure.value = 0; return; }
 
   // As the sun sees it: X across, Y up, both square to the light.
   const flat = Math.hypot(sun.x, sun.z) || 1e-3, mid = w.y + 0.9;

@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { afterEach, describe, expect, it } from "vitest";
-import { CRAFTS } from "../src/flight/spec";
+import { FIRST } from "../src/flight/spec";
 import type { Fallen } from "../src/net/fallen";
 import { createPlaces } from "../src/render/places";
 import { createBlockers } from "../src/render/blockers";
@@ -11,11 +11,14 @@ import { EYES } from "../src/walk/walker";
 import { height } from "../src/world/dunes";
 import { isFallen, REACH, type FallenPlace } from "../src/world/fallen";
 import { havensNear } from "../src/world/havens";
+import { AWAY } from "../src/run/day";
+import { firstWay } from "../src/run/journey";
+import { floorAt } from "../src/world/lands";
 import { rand2 } from "../src/world/noise";
 import { fallenHere, lookAhead, moundAt, placesNear, reachOf } from "../src/world/places";
 import { drifted, islandsNear, nearest, type Near } from "../src/world/rocks";
 
-const sand = (x: number, z: number): number => drifted(x, z, height(x, z)), some = (k: number, x: number, z: number): Fallen => ({ x, z, turn: rand2(k, 1, 901) * 6 - 3, craft: CRAFTS[k % 4], leg: 1 + k % 9, name: k % 5 ? "Mira " + k : "" });
+const sand = (x: number, z: number): number => drifted(x, z, height(x, z)), some = (k: number, x: number, z: number): Fallen => ({ x, z, turn: rand2(k, 1, 901) * 6 - 3, craft: FIRST[k % 4], leg: 1 + k % 9, name: k % 5 ? "Mira " + k : "" });
 const here = (f: Fallen, far = 160): FallenPlace | undefined => placesNear(f.x, f.z, far, true).filter(isFallen).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))[0];
 const lay = (list: readonly Fallen[]): FallenPlace[] => { fallenHere(list); return list.flatMap((f) => placesNear(f.x, f.z, 160).filter(isFallen).filter((p) => p.name === f.name && p.craft === f.craft && Math.hypot(p.x - f.x, p.z - f.z) < 151)); };
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -36,6 +39,12 @@ function each(): FallenPlace[] {
 }
 
 describe("where somebody came down today", () => {
+  it("lie on land, never on the open sea, though that is where most flights along the coast end", () => {
+    const list: Fallen[] = AWAY.filter(([l]) => l === "coast").flatMap(([, x, z, a], n) => { const to = firstWay(x, z, a)!.to; return [0.1, 0.25, 0.4, 0.55, 0.7, 0.85].map((u, k) => some(n * 6 + k, x + (to.x - x) * u, z + (to.z - z) * u)); });
+    const fell = list.filter((f) => floorAt(f.x, f.z, sand(f.x, f.z)) === "sea").length; expect(fell).toBeGreaterThan(8);
+    const down = lay(list); expect(down.length).toBeGreaterThan(8);
+    expect(down.filter((p) => floorAt(p.x, p.z, sand(p.x, p.z)) === "sea").map((p) => `${p.x.toFixed(0)} ${p.z.toFixed(0)}`)).toEqual([]);
+  }, 60000);
   it("they lie where they fell, or as near to it as there is room, or nowhere", () => {
     let exact = 0, moved = 0, none = 0;
     for (let k = 0; k < 160; k++) {

@@ -27,3 +27,23 @@ export function noise(x: number, z: number, seed: number): number {
   const top = na + (nb - na) * su;
   return (top + (nc + (nd - nc) * su - top) * sv) * 1.45;
 }
+
+/** The slope of the last `sloped` noise. */
+export let du = 0, dv = 0;
+/** The same noise as `noise`, and how it changes along both axes, left in `du` and `dv`. */
+export function sloped(x: number, z: number, seed: number): number {
+  const i = Math.floor(x), j = Math.floor(z);
+  const u = x - i, v = z - j;
+  const a = hash2(i, j, seed) & 15, b = hash2(i + 1, j, seed) & 15;
+  const c = hash2(i, j + 1, seed) & 15, d = hash2(i + 1, j + 1, seed) & 15;
+  const na = GX[a] * u + GZ[a] * v, nb = GX[b] * (u - 1) + GZ[b] * v;
+  const nc = GX[c] * u + GZ[c] * (v - 1), nd = GX[d] * (u - 1) + GZ[d] * (v - 1);
+  const su = u * u * u * (u * (u * 6 - 15) + 10), sv = v * v * v * (v * (v * 6 - 15) + 10);
+  const tu = 30 * u * u * (u * (u - 2) + 1), tv = 30 * v * v * (v * (v - 2) + 1);
+  const top = na + (nb - na) * su, low = nc + (nd - nc) * su;
+  const gx0 = GX[a] + (GX[b] - GX[a]) * su + (nb - na) * tu, gx1 = GX[c] + (GX[d] - GX[c]) * su + (nd - nc) * tu;
+  const gz0 = GZ[a] + (GZ[b] - GZ[a]) * su, gz1 = GZ[c] + (GZ[d] - GZ[c]) * su;
+  du = (gx0 + (gx1 - gx0) * sv) * 1.45;
+  dv = (gz0 + (gz1 - gz0) * sv + (low - top) * tv) * 1.45;
+  return (top + (low - top) * sv) * 1.45;
+}

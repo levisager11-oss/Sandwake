@@ -10,6 +10,18 @@ export const HULL = 0, HARD = 1, CLOTH = 2, WOOD = 3, SAND = 4, GLASS = 5, MIRRO
 export const PANE = 10, SHAFT = 11, MOTE = 12, PLATE = 13;
 /** (14 is the caves'.) A plate with a name stamped into it. And a SHAFT with one of these sheets is not light but smoke, or a furrow in the sand. */
 export const NAMED = 15, SMOKE = 1, FURROW = 2;
+/** Sheets of what has long stood in the salt. SAND with this one is salt (`worn`: a clear crystal of it); on WOOD it has grown, as much as `worn` tells; and WOOD with the other one has
+ * been painted once (both add up). */
+export const SALTY = 1, PAINTED = 2;
+/** The caves' stone with this sheet is the red rock of the canyon, wet and grown over where the spray of a waterfall gets to; and SAND with that one is no sand but a leaf (`u`: along it in
+ * lengths, `v`: across it in widths, `worn`: what kind). */
+export const RED = 1, LEAF = 2;
+/** Sheets of CLAY that are not a jar's, but what the observatory is built of (see old-work.glsl.ts): walls of lava blocks (`worn`: how much plaster still holds on them), plates of copper (`worn`: how brown
+ * they still are), and a chart of the sky painted on a wall. */
+export const BLOCKWORK = 1, COPPER = 2, CHART = 3;
+/** Sheets of WOOL that has grown and was never woven: weed (its `on` tells how far along a strand, across it, and how much higher it floats when there is water over it), small
+ * creatures of the shore. Sheets of BIRD that are none: a crab, the hand of a clock, and gulls that sit about while the water is low. */
+export const WEED = 1, STAR = 2, CRAB = 1, HAND = 2, GULL = 3;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
 /** The dark needs the finer steps. */

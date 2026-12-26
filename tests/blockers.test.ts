@@ -58,7 +58,7 @@ describe("the shadows of rocks", () => {
   });
 
   it("have room for all rocks in reach, wherever one flies", () => {
-    for (const [x, z] of [[0, 0], [30000, -20000], [-80000, 5000], [100000, 100000]]) {
+    for (const [x, z] of [[0, 0], [30000, -20000], [-130000, 5000], [100000, -100000]]) {
       const b = createBlockers();
       for (let i = 0; i < 400 && !(b.follow(x, z, [], i === 0) && i > 0); i++);
       b.turn(0, 1);

@@ -38,7 +38,7 @@ function mound(x: number, z: number, high: number, long: number, wide: number, w
   return { x, z, at, swept };
 }
 /** The three ways of a hull that points along `e` on the ground, rises by `pitch` towards the bow and leans to its right by `roll`. */
-function ways(e: number, pitch: number, roll: number): Pick<Half, "a" | "x" | "y" | "way"> {
+export function ways(e: number, pitch: number, roll: number): Pick<Half, "a" | "x" | "y" | "way"> {
   const a = [sin(e) * cos(pitch), -sin(pitch), cos(e) * cos(pitch)] as const, r = [cos(e), 0, -sin(e)] as const, u = [a[1] * r[2] - a[2] * r[1], a[2] * r[0] - a[0] * r[2], a[0] * r[1] - a[1] * r[0]] as const, c = cos(roll), s = sin(roll);
   return { a, x: [r[0] * c - u[0] * s, r[1] * c - u[1] * s, r[2] * c - u[2] * s], y: [u[0] * c + r[0] * s, u[1] * c + r[1] * s, u[2] * c + r[2] * s], way: [sin(e), cos(e)] };
 }

@@ -2,6 +2,7 @@
 // beside it a small piece at a time, and takes its place when it is finished.
 import type { WebGLRenderer } from "three";
 import type { Craft as Kind } from "../../flight/spec";
+import { FULMAR_KIT } from "./fulmar";
 import { HERON_KIT } from "./heron";
 import { LAMMER_KIT } from "./lammer";
 import type { Kit } from "./kit";
@@ -16,12 +17,12 @@ export { SAILS, hasSail, type SailId } from "./sails";
 
 /** All there are models of: what one can fly, and what the raiders fly. */
 export type Model = Kind | "raider";
-const KITS: Record<Model, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, raider: RAIDER_KIT };
+const KITS: Record<Model, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT, raider: RAIDER_KIT };
 
 /** What somebody on foot cannot walk through while it rests on the sand: an oval round hull and folded wings. Half its length, half its
  * width, and how far its middle lies behind the zero point (m). One may come close to every place that can be harmed. */
 const FOOTPRINTS: Record<Kind, { long: number; wide: number; back: number }> = {
-  heron: { long: 4, wide: 1.62, back: 1 }, swift: { long: 3.6, wide: 1, back: 1 }, lammer: { long: 4.3, wide: 3, back: 3.1 }, shrike: { long: 3.3, wide: 1.6, back: 0.45 },
+  heron: { long: 4, wide: 1.62, back: 1 }, swift: { long: 3.6, wide: 1, back: 1 }, lammer: { long: 4.3, wide: 3, back: 3.1 }, shrike: { long: 3.3, wide: 1.6, back: 0.45 }, fulmar: { long: 4.3, wide: 1.36, back: 0.9 },
 };
 export const footprint = (kind: Kind): { long: number; wide: number; back: number } => FOOTPRINTS[kind];
 

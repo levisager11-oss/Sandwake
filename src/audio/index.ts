@@ -4,6 +4,7 @@ import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
 import { createFootsteps, type Foot } from "./foot";
+import type { Floor, Land } from "../world/lands";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
 
@@ -11,6 +12,8 @@ import { createSamples, type Loop, type Samples, type SoundName } from "./sample
 export interface Around {
   /** Metres before the storm's wall, how deep inside it (0 to 1), and on which side it stands. */
   ahead: number; inside: number; stormSide: number;
+  /** Which land one is in, if not the dunes. */
+  land?: Land | null;
   /** The sun is down. */
   night?: boolean;
   /** Metres to the landing table, and its side. */
@@ -24,6 +27,12 @@ export interface Around {
   foot: Foot | null;
   /** The storm has rolled over one and moved on: it is still, and golden. */
   golden: boolean;
+  /** The nearest vent of the black land: how far (m), on which side, how much it swells and how hard it blows (0 to 1). */
+  vent?: { far: number; side: number; swells: number; blows: number } | null;
+  /** A waterfall: how far (m), on which side, and how far one is in behind the water, 0 to 1. */
+  falls?: { far: number; side: number; behind: number } | null;
+  /** A bay with a village in it that the tide covers: how far its middle and its bell are (m), on which side; how the water moves (1 it comes, -1 it goes), how full the bay is (0 to 1), and how deep one stands in it (m). */
+  tide?: { far: number; tower: number; side: number; comes: number; full: number; deep: number } | null;
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
@@ -38,6 +47,8 @@ export interface Sound {
   music: boolean;
   /** How large the aircraft is, 1 is the Heron: small wings sound high and light, great ones deep and heavy. */
   size: number;
+  /** What the ground under the aircraft is made of. */
+  floor: Floor;
   /** Browsers only allow sound after a touch: call this from one. */
   wake(): void;
   happen(e: Happening): void;
@@ -47,6 +58,8 @@ export interface Sound {
   take(what: FindKind | null): void;
   /** A rope tears. */
   crack(): void;
+  /** The sea closes over one's head. */
+  wash(): void;
   /** The lamp is lit, or put out. */
   lamp(on: boolean): void;
   update(f: Flight, dt: number, around: Around): void;
@@ -67,6 +80,12 @@ interface Rig {
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
   fuse: GainNode; fuseTone: BiquadFilterNode;
+  /** The breath of a vent, and what is heard of it in the ground before. */
+  steam: GainNode; steamTone: BiquadFilterNode; rumble: GainNode;
+  /** Falling water: its thunder, its rush, the fine hiss of the spray, and the drops from the rock. */
+  thunder: GainNode; pour: GainNode; pourTone: BiquadFilterNode; spray: GainNode; pourSide: StereoPannerNode;
+  /** The surf outside of a bay, and the water that runs in its lanes. */
+  surf: GainNode; surfTone: BiquadFilterNode; runs: GainNode; runsTone: BiquadFilterNode;
   samples: Samples; music: Music;
   /** The music's own way out: it is also heard where the desert is quiet. */
   tune: GainNode;
@@ -119,6 +138,10 @@ function build(): Rig {
   const [grit, gritTone] = layer("bandpass", 2100, 0.8, 1.21);
   // A raider's lamp before it shoots: a fuse that burns.
   const [fuse, fuseTone] = layer("bandpass", 2600, 1.6, 1.4);
+  const [steam, steamTone] = layer("bandpass", 520, 0.5, 0.8), [rumble] = layer("lowpass", 62, 2.2, 0.35);
+  const [thunder] = layer("lowpass", 130, 0.7, 0.55), [pour, pourTone] = layer("bandpass", 640, 0.35, 0.93), [spray] = layer("highpass", 2700, 0.4, 1.27), pourSide = ctx.createStereoPanner();
+  for (const g of [thunder, pour, spray]) { g.disconnect(); g.connect(pourSide); } pourSide.connect(shell);
+  const [surf, surfTone] = layer("lowpass", 420, 0.5, 0.7), [runs, runsTone] = layer("bandpass", 1700, 0.9, 1.17);
   const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
   for (let side = 0; side < 2; side++) {
     const d = echo.getChannelData(side); let soft = 0;
@@ -126,12 +149,12 @@ function build(): Rig {
     for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
   }
   room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
-  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, steam, steamTone, rumble, thunder, pour, pourTone, spray, pourSide, surf, surfTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
 }
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5, drip = 0;
   const footsteps = createFootsteps();
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -177,9 +200,29 @@ export function createSound(): Sound {
     }
   };
 
+  /** A bell of bronze as high as a man: the tones of one do not belong together, each dies in its own time, and the lowest hums on for long. */
+  const toll = (r: Rig, vol: number, side: number, near: number): void => {
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(), t = r.ctx.currentTime + 0.02; pan.pan.value = clamp(side, -1, 1) * 0.6 * (1 - near); tone.type = "lowpass"; tone.frequency.value = 900 + 5200 * near; tone.connect(pan).connect(r.out);
+    if (r.hall.joined) pan.connect(r.hall.send);
+    for (const [m, v, len] of [[0.5, 0.55, 9], [0.502, 0.35, 8], [1, 0.75, 6.5], [1.183, 0.60, 4.8], [1.189, 0.35, 4.2], [1.506, 0.30, 3.4], [2, 0.70, 3.0], [2.011, 0.4, 2.7], [2.514, 0.22, 1.9], [2.662, 0.18, 1.6], [3.011, 0.20, 1.3], [4.166, 0.14, 0.8], [5.433, 0.10, 0.5], [6.796, 0.07, 0.3]] as const) {
+      const o = r.ctx.createOscillator(), g = r.ctx.createGain(); o.frequency.value = 174 * m; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v, t + 0.006 + 0.012 / m); g.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(g).connect(tone); o.start(t); o.stop(t + len + 0.05);
+    }
+    if (near > 0.2) puff(r, vol * 0.9 * near, 1800, 3200, 900, 0.05, 1.2, 0.02, side);
+  };
+  /** A gull far up: a call that rises, breaks and falls, two to five times, each a little lower. */
+  const cry = (r: Rig, vol: number, side: number): void => {
+    const pan = r.ctx.createStereoPanner(), tone = r.ctx.createBiquadFilter(), many = 2 + Math.floor(Math.random() * 4), base = 1150 + 420 * Math.random(); pan.pan.value = clamp(side, -1, 1); tone.type = "bandpass"; tone.frequency.value = 2100; tone.Q.value = 0.7; tone.connect(pan).connect(r.out);
+    for (let k = 0; k < many; k++) for (const [m, v] of [[1, 1], [2.01, 0.45], [3.02, 0.18]] as const) {
+      const t = r.ctx.currentTime + 0.02 + k * (0.30 + 0.05 * Math.random()), o = r.ctx.createOscillator(), g = r.ctx.createGain(), f = base * m * (1 - 0.05 * k), l = 0.26;
+      o.type = "sawtooth"; o.frequency.setValueAtTime(f * 0.82, t); o.frequency.exponentialRampToValueAtTime(f * 1.22, t + 0.07); o.frequency.exponentialRampToValueAtTime(f * 0.72, t + l); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol * v * (1 - 0.13 * k), t + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, t + l);
+      o.connect(g).connect(tone); o.start(t); o.stop(t + l + 0.02);
+    }
+  };
+  let tolls = 0, cries = 6; // seconds until it is struck again, and until the next gull calls
+
   let clicked = -1e9; // when the shutter was last heard (ms)
   const s: Sound = {
-    on: true, music: true, size: 1,
+    on: true, music: true, size: 1, floor: "sand",
     raid(e, far, side) {
       const r = rig;
       if (!r || !s.on || quiet || r.ctx.state !== "running") return;
@@ -220,14 +263,18 @@ export function createSound(): Sound {
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
       else if (e.type === "touch") {
         const v = clamp(e.hard / 8, 0.1, 1);
+        if (s.floor === "water" && !onTable) { puff(r, 0.95 * v, 700, 3600, 420, 0.75, 0.35); puff(r, 0.5 * v, 2200, 5200, 1400, 0.9, 0.5, 0.12); thump(r, 0.5 * v, 70, 34, 0.24); return; }
         if (onTable) r.samples.play(e.hard > 3 ? "land-1" : "land-2", 0.35 + 0.6 * v, between(0.94, 1.04));
         thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
       else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
+      else if (e.type === "breaks") { thump(r, 0.9, 110, 28, 0.5); puff(r, 0.8, 1800, 700, 260, 0.6, 0.5); puff(r, 0.5, 600, 2600, 500, 0.8, 0.5, 0.16); for (let i = 0; i < 9; i++) knock(r, 0.17 - i * 0.012, 380 + Math.random() * 900, 0.07 + 0.05 * Math.random(), i * 0.045 + Math.random() * 0.03); }
       else if (e.type === "liftoff") puff(r, 0.35, 300, 900, 260, 0.5, 0.5);
+      else if (s.floor === "sea" && !onTable) { thump(r, 1, 80, 22, 0.9); puff(r, 1.3, 600, 3200, 260, 1.5, 0.3); puff(r, 0.9, 2400, 5600, 900, 2.2, 0.4, 0.2); puff(r, 0.6, 300, 160, 90, 2.4, 0.8, 0.5); }
       else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },
     take(what) { const r = rig; if (!r || !s.on || quiet) return; const heavy = what !== "part"; puff(r, heavy ? 0.34 : 0.2, 420, what ? 900 : 240, 200, 0.16, 0.9); thump(r, what ? 0.12 : heavy ? 0.4 : 0.2, what ? 190 : 120, 60, 0.12); },
     lamp(on) { const r = rig; if (!r || !s.on || quiet) return; knock(r, 0.05, on ? 1250 : 980, 0.05); if (on) puff(r, 0.13, 1800, 900, 380, 0.34, 0.8, 0.09); else puff(r, 0.07, 700, 1500, 500, 0.2, 0.9, 0.04); },
+    wash() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 1.1, 300, 2200, 240, 1.3, 0.35); puff(r, 0.8, 1800, 4200, 500, 1.6, 0.5, 0.15); thump(r, 0.7, 70, 26, 0.9); puff(r, 0.5, 240, 150, 90, 2.0, 0.8, 0.5); },
     crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
     update(f, dt, around) {
       const { ahead, inside } = around;
@@ -252,6 +299,23 @@ export function createSound(): Sound {
       to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
       to(r.howlTone.frequency, (260 + 5.2 * v) * tone);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
+      const vent = around.vent, by = vent ? 1 / (1 + (vent.far / 260) ** 1.6) : 0;
+      to(r.steam.gain, vent ? 1.5 * vent.blows * by : 0, 0.12); to(r.steamTone.frequency, 300 + 900 * (vent ? vent.blows * by : 0), 0.2);
+      to(r.rumble.gain, vent ? (2.4 * vent.swells + 1.1 * vent.blows) * by : 0, 0.16);
+      // A waterfall: from far down the gorge only its thunder, near by the rush, and at the pool the hiss over all of it. Behind the water it is louder, from all sides, and duller.
+      { const w = around.falls, by = w ? (1 - 0.6 * w.behind * smooth(12, 34, w.far)) / (1 + (w.far / 95) ** 1.7) : 0, near = w ? 1 / (1 + (w.far / 34) ** 2) : 0, in_ = w?.behind ?? 0, waves = 0.90 + 0.10 * Math.sin(t * 1.9) * Math.sin(t * 0.7);
+        to(r.thunder.gain, by * (0.72 + 1.5 * in_) * waves, 0.2); to(r.pour.gain, by * (0.95 + 1.1 * in_) * (2 - waves), 0.2); to(r.pourTone.frequency, 420 + 900 * near * (1 - 0.6 * in_), 0.3); to(r.spray.gain, near * 0.62 * (1 - in_), 0.2); to(r.pourSide.pan, w ? clamp(w.side, -1, 1) * 0.65 * (1 - in_) : 0, 0.2);
+        // Drops into the pool, close by.
+        if (near > 0.35 && around.foot && (drip -= dt) < 0) { drip = 0.12 + 0.5 * Math.random(); puff(r, 0.05 + 0.06 * Math.random(), 1300 + 1500 * Math.random(), 3600, 1500, 0.05, 6, 0, Math.random() * 1.6 - 0.8); } }
+      // By a bay one hears the surf behind its bar; and when the water turns, how it runs into the lanes, and the bell, which the sea itself strikes.
+      const { tide } = around, bay = tide ? 1 / (1 + (tide.far / 240) ** 2) : 0, swell = 0.62 + 0.38 * Math.sin(t * 0.52 + 0.9 * Math.sin(t * 0.17)), foot = around.foot ? 1 : 0.35;
+      to(r.surf.gain, 0.30 * bay * swell * foot, 0.4); to(r.surfTone.frequency, 300 + 260 * swell, 0.4);
+      const running = tide ? bay * foot * (0.10 * smooth(0, 0.35, tide.comes) * (1 - 0.5 * tide.full) + 0.06 * smooth(0, -0.4, tide.comes) + 0.10 * smooth(0.05, 0.9, tide.deep)) : 0;
+      to(r.runs.gain, running * (0.7 + 0.3 * Math.sin(t * 1.9 + Math.sin(t * 0.7))), 0.25); to(r.runsTone.frequency, 1300 + 700 * Math.sin(t * 0.9) * Math.sin(t * 0.37), 0.3);
+      tolls -= dt;
+      if (tide && tide.comes > 0.05 && tide.full < 0.62 && tolls < 0 && s.on && !quiet) { tolls = 7.5 - 3.5 * tide.full + Math.random() * 0.8; const near = 1 / (1 + (tide.tower / 26) ** 1.5), loud = 1 / (1 + (tide.tower / 130) ** 1.4); if (loud > 0.04) toll(r, 0.20 * loud, tide.side, near); }
+      cries -= dt;
+      if (tide && cries < 0 && tide.far < 420 && s.on && !quiet) { cries = tide.comes > 0.05 || tide.full > 0.5 ? 1.2 + 3 * Math.random() : 7 + 14 * Math.random(); if (!around.night) cry(r, 0.030 * (around.foot ? 1 : 0.5) * smooth(420, 60, tide.far) * (0.4 + 0.6 * Math.random()), Math.random() * 1.6 - 0.8); }
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }

@@ -8,9 +8,9 @@ import { late, rest } from "./steps";
 /** Points to a side, how far apart they are, and where the first one lies (m). */
 export const SIDE = 200, CELL = 0.25, HALF = SIDE * CELL / 2;
 /** As near as this one's middle comes to stone (m), and how wide the way has to be for that. */
-const NEAREST = 0.42, ROOM = 0.54;
+export const NEAREST = 0.42, ROOM = 0.54;
 /** From knee to over the head nothing may be in the way (m over the floor). */
-const KNEE = 0.3, HEAD = 2.12;
+export const KNEE = 0.3, HEAD = 2.12;
 
 export interface Ground {
   /** Metres to where one can stand, less than 0 there. */
@@ -32,7 +32,7 @@ export function between(net: Float32Array, x: number, z: number): number {
 }
 
 /** For every point its distance (m) to the nearest of those where `is` is not 0 (after Felzenszwalb and Huttenlocher). */
-function* distance(is: Uint8Array): Generator<void, Float32Array> {
+export function* distance(is: Uint8Array): Generator<void, Float32Array> {
   const d = new Float32Array(SIDE * SIDE), v = new Int32Array(SIDE), z = new Float32Array(SIDE + 1), f = new Float32Array(SIDE);
   for (let k = 0; k < d.length; k++) d[k] = is[k] ? 0 : 1e8;
   for (let run = 0; run < 2; run++) {
@@ -55,13 +55,13 @@ function* distance(is: Uint8Array): Generator<void, Float32Array> {
   return d;
 }
 /** Metres to the edge of a set, less than 0 within it. */
-function* edge(is: Uint8Array): Generator<void, Float32Array> {
+export function* edge(is: Uint8Array): Generator<void, Float32Array> {
   const a = yield* distance(is), b = yield* distance(is.map((v) => v ? 0 : 1));
   for (let k = 0; k < a.length; k++) a[k] = a[k] > 0 ? a[k] - CELL / 2 : CELL / 2 - b[k];
   return a;
 }
 /** Goes from the points where `from` is 0 over all where `may` allows it, and leaves the length of the way. */
-function* spread(from: Float32Array, may: (k: number) => boolean): Generator<void> {
+export function* spread(from: Float32Array, may: (k: number) => boolean): Generator<void> {
   let edge_: number[] = [];
   for (let k = 0; k < from.length; k++) if (from[k] === 0) edge_.push(k);
   while (edge_.length) {
@@ -78,7 +78,7 @@ function* spread(from: Float32Array, may: (k: number) => boolean): Generator<voi
   }
 }
 /** The mean of the nine round each point. */
-function* soften(a: Float32Array): Generator<void> {
+export function* soften(a: Float32Array): Generator<void> {
   const b = a.slice();
   for (let j = 1; j < SIDE - 1; j++) { if (late()) yield* rest(); for (let i = 1; i < SIDE - 1; i++) { const o = j * SIDE + i; a[o] = (b[o] * 4 + (b[o - 1] + b[o + 1] + b[o - SIDE] + b[o + SIDE]) * 2 + b[o - SIDE - 1] + b[o - SIDE + 1] + b[o + SIDE - 1] + b[o + SIDE + 1]) / 16; } }
 }
@@ -151,7 +151,7 @@ export function* explore(form: Form, sand: (x: number, z: number) => number, see
   return { out, on, floor, depth, dark, light };
 }
 /** What is not known yet (1e6) gets the mean of what is known beside it, for some three metres. */
-function* spreadUnder(a: Float32Array): Generator<void> {
+export function* spreadUnder(a: Float32Array): Generator<void> {
   for (let run = 0; run < 13; run++) {
     const b = a.slice();
     for (let j = 1; j < SIDE - 1; j++) for (let i = 1; i < SIDE - 1; i++) {
@@ -166,7 +166,7 @@ function* spreadUnder(a: Float32Array): Generator<void> {
   }
 }
 /** The same for the dark (-1: not known), wherever there is a floor. */
-function* fill(a: Float32Array, floor: Float32Array): Generator<void> {
+export function* fill(a: Float32Array, floor: Float32Array): Generator<void> {
   for (let run = 0; run < 10; run++) {
     const b = a.slice();
     for (let j = 1; j < SIDE - 1; j++) for (let i = 1; i < SIDE - 1; i++) {

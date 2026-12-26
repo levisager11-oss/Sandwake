@@ -7,6 +7,7 @@
 import { TURN_GLSL } from "./sure.glsl";
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, NearestFilter, RepeatWrapping, RGBAFormat, UnsignedByteType, WebGLRenderTarget, type Texture, type WebGLRenderer } from "three";
 import { CLOSE_WAVES, GRIT_BED, GRIT_SIZE, PEBBLE_BED, PEBBLE_SIZE, WAVE_SIZE } from "./close";
+import { LAVA, LAVA_SHAPE, PIECES, RUBBLE_SHAPE, TOES, WAVES as SWELLS } from "./lava.glsl";
 import { drawInto, fill } from "./passes";
 
 const SIZE = 512, FINE_SIZE = 1024;
@@ -14,6 +15,8 @@ const SIZE = 512, FINE_SIZE = 1024;
 export const LAST = Math.log2(FINE_SIZE);
 /** Ripples across one tile, from its upwind to its downwind side. */
 const WAVES = 46;
+/** How steep each of the small waves of the sea is. */
+const CHOPPY = 0.021;
 /** Width of the tile of small cracks (m). */
 export const CLAY = 15;
 
@@ -201,25 +204,46 @@ void main() {
 }
 `;
 
+// The small waves of the sea, all that are shorter than some twelve metres: a hundred of them, that run up the tile and fan out, no two alike. The water goes to and fro with
+// each of them, so their crests are narrow and their troughs wide. (How it slopes in xy, how high it stands in z, and in w the square of the slope: of that one can tell in every
+// smaller copy how uneven it was before it was smoothed.)
+const CHOP = COMMON + /* glsl */`
+void main() {
+  vec2 p = gl_FragCoord.xy / ${SIZE}.0, away = vec2(0.0), lean = vec2(0.0); float high = 0.0;
+  for (int k = 0; k < 3; k++) {
+    vec2 q = p - away; float piled = 0.0; away = lean = vec2(0.0); high = 0.0;
+    for (int i = 0; i < 96; i++) {
+      float n = float(i) + 3000.0, u = (float(i) + rnd(n)) / 96.0, long_ = 8.0 * pow(15.0, u);
+      float a = 1.5707963 + (0.35 + 0.75 * u) * (rnd(n + 200.0) + rnd(n + 400.0) - 1.0) * 1.9;
+      vec2 f = floor(vec2(cos(a), sin(a)) * long_ + 0.5); float l = max(length(f), 1.0), at = 6.2831853 * (dot(f, q) + rnd(n + 600.0)), s = sin(at), c = cos(at);
+      lean += f / l * c; away += f / l * c / (6.2831853 * l); high += s / l; piled += s;
+    }
+    away *= ${(CHOPPY * 0.9).toFixed(4)}; lean *= 1.0 / max(1.0 - piled * ${CHOPPY.toFixed(4)}, 0.45);
+  }
+  lean *= ${CHOPPY.toFixed(4)};
+  oOut = vec4(clamp(lean + 0.5, 0.0, 1.0), clamp(high * 0.35 + 0.5, 0.0, 1.0), min(dot(lean, lean) * 4.0, 1.0));
+}
+`;
+
 /** The last three are for somebody who stands on the sand, see close.ts. */
-export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; waves: Texture; grit: Texture; pebbles: Texture; dispose(): void; paint(): void }
+export interface Detail { ripples: Texture; veil: Texture; crust: Texture; slides: Texture; lava: Texture; rubble: Texture; chop: Texture; waves: Texture; grit: Texture; pebbles: Texture; dispose(): void; paint(): void }
 
 export function createDetail(renderer: WebGLRenderer, sharp: number): Detail {
   const make = (size: number): WebGLRenderTarget => new WebGLRenderTarget(size, size, {
     depthBuffer: false, format: RGBAFormat, type: UnsignedByteType, wrapS: RepeatWrapping, wrapT: RepeatWrapping,
     minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, anisotropy: sharp,
   });
-  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE), e = make(FINE_SIZE), w = make(WAVE_SIZE), g = make(GRIT_SIZE), s = make(PEBBLE_SIZE);
+  const a = make(FINE_SIZE), b = make(SIZE), c = make(FINE_SIZE), e = make(FINE_SIZE), l = make(FINE_SIZE), u = make(SIZE), w = make(WAVE_SIZE), g = make(GRIT_SIZE), s = make(PEBBLE_SIZE), h = make(SIZE);
   const detail: Detail = {
-    ripples: a.texture, veil: b.texture, crust: c.texture, slides: e.texture, waves: w.texture, grit: g.texture, pebbles: s.texture,
+    ripples: a.texture, veil: b.texture, crust: c.texture, slides: e.texture, lava: l.texture, rubble: u.texture, chop: h.texture, waves: w.texture, grit: g.texture, pebbles: s.texture,
     paint() {
       const waves = new WebGLRenderTarget(FINE_SIZE, FINE_SIZE, { depthBuffer: false, format: RGBAFormat, type: HalfFloatType, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false });
       const wave = { value: waves.texture };
-      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })]] as const;
+      const steps = [[waves, fill(WAVE, {})], [a, fill(RIPPLES, { uWave: wave })], [w, fill(CLOSE_WAVES(WAVES), { uWave: wave })], [b, fill(VEIL, {})], [h, fill(CHOP, {})], [g, fill(COMMON + GRIT_BED, {})], [s, fill(COMMON + PEBBLE_BED, {})], [waves, fill(CRUST_SHAPE, {})], [c, fill(CRUST, { uShape: wave })], [waves, fill(SLIDE_SHAPE, {})], [e, fill(SLIDES, { uShape: wave })], [waves, fill(COMMON + LAVA_SHAPE(FINE_SIZE), { uMany: { value: TOES }, uWaves: { value: SWELLS } })], [l, fill(COMMON + LAVA(FINE_SIZE, 150, 0.75), { uShape: wave })], [waves, fill(COMMON + RUBBLE_SHAPE(SIZE), { uMany: { value: PIECES }, uWaves: { value: SWELLS } })], [u, fill(COMMON + LAVA(SIZE, 8, 11), { uShape: wave })]] as const;
       for (const [t, m] of steps) { drawInto(renderer, t, m); renderer.setRenderTarget(null); m.dispose(); }
       waves.dispose();
     },
-    dispose() { for (const t of [a, b, c, e, w, g, s]) t.dispose(); },
+    dispose() { for (const t of [a, b, c, e, l, u, w, g, s, h]) t.dispose(); },
   };
   detail.paint();
   return detail;

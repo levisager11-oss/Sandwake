@@ -8,6 +8,7 @@ export const FEAT_TEXTS: Record<FeatId, { icon: string; en: readonly [string, st
   swift: { icon: "🐦", en: ["Quick Wings", "Reach three havens on one journey: the Swift is yours"], de: ["Schnelle Flügel", "Erreiche drei Häfen auf einer Reise: Der Swift gehört dir"] },
   lammer: { icon: "🦅", en: ["Broad Shoulders", "Deliver ten loads: the Lammer is yours"], de: ["Breite Schultern", "Liefere zehn Ladungen ab: Der Lammer gehört dir"] },
   shrike: { icon: "🗡️", en: ["Hunted No More", "Shake off three raiders: the Shrike is yours"], de: ["Nicht mehr gejagt", "Schüttle drei Räuber ab: Der Shrike gehört dir"] },
+  fulmar: { icon: "🌊", en: ["Out at Sea", "Land at a haven out at sea: the Fulmar is yours"], de: ["Auf hoher See", "Lande an einem Hafen draussen im Meer: Der Fulmar gehört dir"] },
   mended: { icon: "🧵", en: ["Good as New", "Mend your aircraft out in the desert"], de: ["Wie neu", "Flicke dein Fluggerät draussen in der Wüste"] },
   found: { icon: "📦", en: ["Lost and Found", "Carry something from the desert back on board"], de: ["Verloren, gefunden", "Trag etwas aus der Wüste zu dir an Bord"] },
   fallen: { icon: "🪦", en: ["In Memory", "Stand beside another pilot's wreck in today's run"], de: ["Im Gedenken", "Steh im Tageslauf am Wrack eines anderen Piloten"] },

@@ -10,11 +10,7 @@ import { TURN_GLSL } from "./sure.glsl";
 /** cos and sin of an angle in degrees, as a vec2 in shader language. */
 const dir = (deg: number) => `vec2(${Math.cos(deg * Math.PI / 180).toFixed(9)}, ${Math.sin(deg * Math.PI / 180).toFixed(9)})`;
 
-/** Needs `uPoint`, the metres between two points of the picture's data. */
-export const DUNES = /* glsl */`${TURN_GLSL}
-const vec2 WIND = ${dir(28)};
-const float REPOSE = 0.61;
-
+const noiseGlsl = (directions: string): string => /* glsl */`
 uint hash2(int i, int j, uint seed) {
   uint h = uint(i) * 0x27d4eb2du ^ uint(j) * 0x165667b1u ^ seed * 0x9e3779b1u;
   h = (h ^ (h >> 15)) * 0x85ebca6bu;
@@ -22,11 +18,7 @@ uint hash2(int i, int j, uint seed) {
   return h ^ (h >> 16);
 }
 
-vec2 grad(int i, int j, uint seed) {
-  float a = (float(hash2(i, j, seed) & 15u) + 0.37) * 0.39269908169872414;
-  return vec2(cos(a), sin(a));
-}
-
+${directions}
 // Value in x, slope in yz.
 vec3 sloped(vec2 p, uint seed) {
   vec2 c = floor(p), f = p - c;
@@ -41,7 +33,25 @@ vec3 sloped(vec2 p, uint seed) {
   return vec3(mix(top, low, s.y), g) * 1.45;
 }
 float noise(vec2 p, uint seed) { return sloped(p, seed).x; }
+`;
 
+/** The noise everything is made of, as in src/world/noise.ts. */
+export const NOISE_GLSL = noiseGlsl(/* glsl */`vec2 grad(int i, int j, uint seed) {
+  float a = (float(hash2(i, j, seed) & 15u) + 0.37) * 0.39269908169872414;
+  return vec2(cos(a), sin(a));
+}
+`);
+/** The same for steep ground. A graphics card may be a little off with every "cos": on a dune that is a centimetre, on a wall it is metres. */
+export const STEEP_NOISE_GLSL = noiseGlsl(/* glsl */`const vec2 DIRECTIONS[16] = vec2[16](${Array.from({ length: 16 }, (_, i) => { const a = (i + 0.37) * Math.PI / 8; return `vec2(${Math.cos(a).toFixed(10)}, ${Math.sin(a).toFixed(10)})`; }).join(", ")});
+vec2 grad(int i, int j, uint seed) { return DIRECTIONS[hash2(i, j, seed) & 15u]; }
+`);
+
+/** Needs `uPoint`, the metres between two points of the picture's data. */
+export const DUNES = /* glsl */`${TURN_GLSL}
+const vec2 WIND = ${dir(28)};
+const float REPOSE = 0.61;
+
+${NOISE_GLSL}
 float ramp(float a, float b, float x) { return smoothstep(a, b, x); }
 
 float join(float a, float b, float k) {

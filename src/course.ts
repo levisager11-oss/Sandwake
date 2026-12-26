@@ -4,7 +4,7 @@ import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import type { Craft, Spec } from "./flight/spec";
 import { LASTS, WAITS } from "./run/afoot";
-import { note, noteShaken } from "./run/deeds";
+import { note, noteSea, noteShaken } from "./run/deeds";
 import { choices, crateWorth, daring, firstWay, fitted, gap, haste, launch, newJourney, pays, rarePart, rough, shake, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
@@ -23,8 +23,8 @@ import { nearestStone, type FindKind } from "./world/places";
 import { before, lead, move } from "./world/storm";
 
 const about = (raid: Raid): boolean => { for (const r of raid.raiders) if (!r.done) return true; return false; };
-/** One of a few short lines for each kind of haven; a haven keeps its own. */
-const wordsOf = (h: Haven): string => T[`${h.temper}${Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3}`];
+/** One of a few short lines for each kind of haven; a haven keeps its own. (Sand gets into the rooms among the dunes alone.) */
+const wordsOf = (h: Haven): string => { const n = Math.floor(rand2(h.i, h.j, 106) * 4) as 0 | 1 | 2 | 3; return h.land && h.temper === "left" && n === 1 ? T.leftBirds : T[`${h.temper}${n}`]; };
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 
 const near: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -42,6 +42,8 @@ export interface Course {
   readonly tables: Rock[];
   /** The storm has had its way: it is gone until the next start. */
   readonly calm: boolean;
+  /** It is over, and one reads what came of it or chooses what is next. */
+  readonly waits: boolean;
   /** The haven this leg leads to, if there are havens. */
   readonly way: Way | null;
   /** What is on board. */
@@ -182,6 +184,7 @@ export function createCourse(o: {
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
         for (const c of note(settings.deeds, journey.legs, brought > 0)) o.onEarned(c);
+        if (way.to.sea) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
       settings.landed = true; o.onLanded();
     }
@@ -201,7 +204,7 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get way() { return way; }, get load() { return journey.cargo?.kind ?? null; }, get from() { return left; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return journey.cargo?.kind ?? null; }, get from() { return left; },
     get raid() { return begun && !calm ? raid : null; },
     get expects() {
       const here = raid && !calm && about(raid) ? raid.raiders.length : 0, next = run.end === "landed" ? raidersOn(journey.seed, run.leg + 1, settings.raiders && !daily) : 0;

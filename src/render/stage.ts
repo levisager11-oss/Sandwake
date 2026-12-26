@@ -1,7 +1,7 @@
 // The stage on which the flight takes place: the dune sea, its sky and its light, drawn as finely
 // as the device can do smoothly.
 import { clearAt, moveClouds } from "./clouds";
-import { Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
+import { Matrix4, Euler, NoToneMapping, PCFShadowMap, PerspectiveCamera, Scene, Vector3, WebGLRenderer, type Object3D, type Vector4, type WebGLRenderTarget } from "three";
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
@@ -11,15 +11,23 @@ import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
 import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
-import { createOver } from "./over";
+import { createLagoon } from "./lagoon";
+import { createOver, overUniforms } from "./over";
 import { createPost } from "./post";
 import { createSand } from "./sand";
 import { createScatter } from "./scatter";
 import { slimUniforms } from "./slim";
+import { tideUniforms } from "./strand.glsl";
+import { roll, swellUniforms } from "./swell";
 import { createSmoke } from "./smoke";
 import { stormUniforms } from "./storm";
 import { torchUniforms } from "./torch";
 import { height } from "../world/dunes";
+import { crustAt, depthOf, SALT } from "../world/lands";
+import { levelAt, wetAt } from "../world/tide";
+import { saltUniforms } from "./salt.glsl";
+import { createStirs, type Stirs } from "./stirs";
+import { createTwin, mirrored, type Part } from "./twin";
 import type { Rock } from "../world/rocks";
 
 export type Quality = 0 | 1 | 2 | 3;
@@ -44,6 +52,9 @@ const SMALL = 60000;
 /** The same for a phone. It holds its full speed for some ten seconds only, then it would become too hot and goes at half
  * of it (measured on an iPhone 17). What it can keep up is what counts. */
 const LASTING = 7;
+/** For the sharper levels it needs more room still: once such a phone was warm it needed three times what it had at the start, and gave up all of the
+ * sharpness and more, step by step, instead of keeping what it could have kept from the beginning (the same phone, on 1.1). */
+const SHARP = 4.6;
 
 export interface StageOptions {
   /** Start with this level and keep to it. Without it the stage chooses, and steps down if it must. */
@@ -83,8 +94,12 @@ export interface StageNumbers {
   plain: 0 | 1 | 2;
   /** Every change of level and resolution so far: when, to what, how long a picture took and how many came late. */
   story: string[];
+  /** The first picture with each of the other lands' shaders, and how long it stood still. */
+  firsts: string[];
   /** The shadows of the dunes are being worked out for the next place of the sun. */
   aiming: boolean;
+  /** How far the shaders of the other lands are. */
+  lands: Record<string, string>;
 }
 
 export type LandscapeStage = Stage & {
@@ -105,6 +120,16 @@ export type LandscapeStage = Stage & {
   /** Share of the sun's or the moon's light (0 to 1) that reaches a place in the world. */
   lit(x: number, y: number, z: number): number;
   setQuality(level: Quality): void;
+  /** Builds what the ground round a place needs, before one is taken there. */
+  near(x: number, z: number): Promise<unknown>;
+  /** Nobody would mind now if a picture took a second (`rest`), or if the processor were busy beside the pictures (`idle`): then the other lands are made ready (see covers.ts). */
+  rest: boolean; idle: boolean;
+  /** The water of the salt: what stirs it, and where its crust has broken. */
+  readonly stirs: Stirs;
+  /** Ash in the air, 0 to 1. */
+  soot: number;
+  /** What stands still and is seen in it as well. */
+  still: readonly Object3D[];
   /** The player's own level: it stays, and only the resolution follows the device. Null: the stage chooses again. */
   hold(level: Quality | null): void;
   readonly probe: Probe;
@@ -116,7 +141,7 @@ export type LandscapeStage = Stage & {
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   warm(report?: (share: number) => void): Promise<void>;
   /** Largest difference between the drawn ground of a ring and `height` (m). Slow, for checking. */
-  check(ring: number): { worst: number; mean: number };
+  check(ring: number): { worst: number; mean: number; x: number; z: number; drawn: number };
 };
 
 function cardOf(renderer: WebGLRenderer): string {
@@ -159,11 +184,58 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
   const ground = createGround(renderer);
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()));
-  const sand = createSand(ground, detail, lighting.uniforms);
+  swellUniforms.uChop.value = detail.chop;
+  // (Built while the game runs, as if it were already part of the scene.)
+  const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
+  const heaven = createHeaven(renderer, lighting.uniforms, detail.veil), sand = createSand(ground, detail, lighting.uniforms, late, { ...heaven.sees, uLava: { value: detail.lava }, uRubble: { value: detail.rubble } });
+  const lagoon = createLagoon(scene, sand.uniforms, late);
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
-  const heaven = createHeaven(renderer, lighting.uniforms, detail.veil);
   const post = createPost(renderer), over = createOver();
   scene.add(sand.mesh, heaven.mesh, smoke.mesh, scatter.group);
+  overUniforms.uTorn.value = detail.veil; overUniforms.uFar = sand.uniforms.uFar as { value: number };
+  // Over the salt one's own aircraft is seen once more, upside down.
+  const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
+  saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;
+  const stirs = createStirs();
+  let shown: Object3D | null = null, looked = 0;
+  const calm = createTwin(renderer, 768, 320, 6), ahead = new Vector3();
+  const moved = new Matrix4();
+  /** Dust hangs this far before the line where the storm begins (m). */
+  const DUSTY = 40;
+  saltUniforms.uStill.value = calm.texture; saltUniforms.uStillAt.value = calm.at;
+  /** Everything that stands still, as the water ahead shows it: only the part of the view below the horizon. */
+  function mirrorStill(): void {
+    saltUniforms.uStillOn.value = 0;
+    const e = camera.position;
+    if (!stage.still.length || e.y < SALT + 0.3 || depthOf("salt", e.x + origin.x, e.z + origin.z) < -2500) return;
+    if (looked++ % 20 === 0) for (const o of stage.still) calm.show(o);
+    camera.getWorldDirection(ahead);
+    const p = camera.projectionMatrix.elements, up = camera.matrixWorld.elements, lean = Math.abs(up[1]) / Math.max(0.2, Math.abs(up[5])) * p[5] / p[0];
+    const top = Math.min(1, -ahead.y / Math.max(0.05, Math.hypot(ahead.x, ahead.z)) * p[5] + lean + 0.02);
+    if (top < -0.98) return;
+    part.x = 0; part.w = 1; part.y = (top - 1) / 2; part.h = (top + 1) / 2;
+    // (What the storm has swallowed stands in no water either.)
+    const storm = lighting.uniforms.uStorm.value as Vector4, before = storm.w > 0 && (lighting.uniforms.uStormThin.value as number) > 0.5 ? storm.z - DUSTY : 1e6;
+    if (before < 5) return;
+    calm.draw(scene, camera, SALT, part, before < 9000 ? { x: storm.x, z: storm.y, before } : null);
+    saltUniforms.uStillOn.value = 1;
+  }
+  /** Draws it where there is water to see it in. */
+  function mirror(): boolean {
+    const c = stage.caster, e = camera.position;
+    saltUniforms.uTwinOn.value = 0;
+    if (!c || c.position.y < SALT || e.y < SALT || depthOf("salt", c.position.x + origin.x, c.position.z + origin.z) < 0) return false;
+    // Where the surface shows it: whether that is water, or near enough to some.
+    const p = camera.projectionMatrix.elements, u = (e.y - SALT) / Math.max(1, e.y + c.position.y - 2 * SALT); saltUniforms.uLens.value = [p[0], p[5], 1 - u];
+    const x = e.x + (c.position.x - e.x) * u + origin.x, z = e.z + (c.position.z - e.z) * u + origin.z, r = lighting.reach;
+    if (![[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].some(([a, b]) => { const k = crustAt(x + a, z + b); return k.water > 0 || k.thin > 0; })) return false;
+    ball.x = c.position.x; ball.y = c.position.y; ball.z = c.position.z; ball.r = r;
+    if (!mirrored(ball, camera, SALT, 0.008, part)) return false;
+    if (shown !== c) { twin.show(c); shown = c; }
+    twin.draw(scene, camera, SALT, part);
+    saltUniforms.uTwinOn.value = 1;
+    return crustAt(x, z).water > 0.9;
+  }
   const probe: Probe = { pace: true, scene: true, things: true, shadow: true, ground: true, after: true, glow: true, rays: true, dome: undefined };
   // Pages inside another page get only 30 pictures a second until somebody touches them, whatever they draw. So
   // nothing is judged before that.
@@ -175,7 +247,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const origin = { x: 0, z: 0 };
   let casting = false, shaded: Object3D | null = null;
   let cssW = 300, cssH = 150, lost = false, judged = !careful, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, story: [], aiming: false };
+  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
+  let first: { what: string; ms: number; left: number } | null = null;
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
@@ -220,14 +293,18 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     begin(eyeX, eyeZ) {
       // In whole steps that fit every ring, and only now and then.
       if (Math.abs(eyeX - origin.x) > 1536 || Math.abs(eyeZ - origin.z) > 1536) {
+        const x0 = origin.x, z0 = origin.z;
         origin.x = Math.round(eyeX / 1024) * 1024;
         origin.z = Math.round(eyeZ / 1024) * 1024;
+        saltUniforms.uHungAt.value.multiply(moved.makeTranslation(origin.x - x0, 0, origin.z - z0));
       }
     },
     draw(t, dt) {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
+      // How long the first picture with a new shader stood still. (It shows one, two or three pictures later.)
+      if (first) { first.ms = Math.max(first.ms, real * 1000); if (--first.left < 0) { numbers.firsts.push(first.what + " " + first.ms.toFixed(0) + "ms"); first = null; } }
       if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
         const how = state();
         if (pacer.tick(real)) { fit(); told(how); }
@@ -249,6 +326,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       // old one shows saw teeth along the crests.)
       const jumped = Math.hypot(x - lastX, z - lastZ) > 1500, leap = Math.abs(stage.time - lastHour);
       if (Math.min(leap, 24 - leap) > 0.3) hurry = 16; else if (hurry > 0) hurry--;
+      { const tide = tideUniforms.uTide.value as number[]; tide[0] = levelAt(stage.time); tide[1] = Math.max(-0.1, wetAt(stage.time)); } // (what lies low never quite dries)
+      roll(t);
+      lighting.soot = stage.soot;
       lighting.update(stage.time, hurry > 0);
       moveClouds(stage.time, origin);
       heaven.dome.update(renderer, p, origin, jumped || hurry === 7 || hurry === 1, probe.dome); // (by then the new light is there)
@@ -264,9 +344,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       lighting.follow(stage.caster, origin, ground.blockers, dt, stage.dim.sun * clear);
       scene.environmentIntensity = stage.dim.sky;
       if (stage.caster) sand.skim(stage.caster.position.x + origin.x, stage.caster.position.y, stage.caster.position.z + origin.z, origin, t);
+      stirs.update(origin, dt);
+      sand.covers.rest = stage.rest; sand.covers.idle = stage.idle;
       sand.update(ground, camera, origin, height(x, z), t, stage.mood.near);
+      // (The water of the bays after the land it lies in, and never in the same picture as that.)
+      { const { firsts, told } = sand.covers; lagoon.update(p, origin, firsts || first ? "busy" : told.coast !== "ready" ? "plain" : stage.rest ? "rest" : stage.idle ? "idle" : "plain"); const what = firsts || lagoon.firsts; if (what) first = { what, ms: 0, left: 4 }; }
       smoke.update(camera, origin, ground.finest <= 3);
       scatter.update(camera, origin, stage.tables, warming || jumped);
+      const onWater = probe.scene && probe.things && mirror();
+      if (probe.scene && probe.things) mirrorStill();
+      if (onWater) lighting.uniforms.uShadeOn.value = 0; // (on a mirror nobody sees a shadow)
       renderer.shadowMap.autoUpdate = probe.shadow;
       if (probe.scene) {
         scene.visible = probe.things;
@@ -276,15 +363,18 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       }
       // The soft shadow on the sand is made for every second picture, and moves along with the aircraft in the one between: that
       // saves a phone that has slowed down two targets. (Not so the sharp one on the aircraft itself: there one sees it shimmer.)
-      if (probe.shadow && (warming || jumped || stage.caster !== shaded || (casting = !casting))) lighting.after();
+      if (probe.shadow && !onWater && (warming || jumped || stage.caster !== shaded || (casting = !casting))) lighting.after();
       shaded = stage.caster;
       if (!probe.after) return;
       const hung = stage.veil;
       if (hung?.active) hung.render(renderer, { depth: post.target.depthTexture!, width: numbers.width, height: numbers.height }, camera, frame);
+      // (The water of the salt shows it in the next picture.)
+      saltUniforms.uHungOn.value = hung?.active ? 1 : 0;
+      if (hung?.active) { saltUniforms.uHung.value = hung.texture; saltUniforms.uHungAt.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); }
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
-      numbers.triangles = sand.triangles;
+      numbers.triangles = sand.triangles; numbers.lands = sand.covers.told;
       numbers.work = performance.now() - began;
     },
     resize(width, height) {
@@ -300,6 +390,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
+    near: (x, z) => Promise.all([sand.covers.near(x, z), lagoon.near(x, z)]), rest: false, idle: false, stirs, soot: 0, still: [],
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
@@ -314,18 +405,19 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     },
     check(ring) {
       const held = ground.map.rings[ring], got = ground.heights(ring), c = 2 ** ring / 2, n = Math.sqrt(got.length);
-      let worst = 0, sum = 0, count = 0;
+      let worst = 0, sum = 0, count = 0, x = 0, z = 0, drawn = 0;
       for (let j = 0; j < n; j += 3) for (let i = 0; i < n; i += 3) {
         const wx = (held.x * 2 + (((i - held.x * 2) % n) + n) % n) * c, wz = (held.z * 2 + (((j - held.z * 2) % n) + n) % n) * c;
         const d = Math.abs(got[j * n + i] - height(wx, wz));
-        worst = Math.max(worst, d); sum += d; count++;
+        if (d > worst) { worst = d; x = wx; z = wz; drawn = got[j * n + i]; }
+        sum += d; count++;
       }
-      return { worst, mean: sum / count };
+      return { worst, mean: sum / count, x, z, drawn };
     },
     dispose() {
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onBack);
-      sand.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
+      sand.dispose(); lagoon.dispose(); twin.dispose(); calm.dispose(); smoke.dispose(); scatter.dispose(); heaven.dispose(); ground.dispose(); detail.dispose(); lighting.dispose(); post.dispose();
       renderer.dispose();
     },
   };
@@ -365,6 +457,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     let share = 0;
     onBuilt = () => report(share += (0.35 - share) * 0.05);
     await buildAll();
+    // (A phone finishes a shader only with the first picture that needs it, and holds that one up for a quarter of a second: so there all lands are built now.)
+    await sand.covers.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
+    await lagoon.near(camera.position.x + origin.x, camera.position.z + origin.z, touch ? Infinity : undefined);
     report(0.35);
     const breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
     for (let i = 0; i < 24 && !(numbers.complete && numbers.strips === 0 && i > 1); i++) { stage.draw(0, 0); report(0.35 + 0.3 * Math.min(1, i / 6)); await breathe(); }
@@ -439,7 +534,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     else while (level < 3 && took < room && cap === Infinity && !lost) {
       const up = (level + 1) as Quality, now = next(up);
       await breathe();
-      if (now > (touch ? LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }
+      if (now > (touch ? up > 1 ? SHARP : LASTING : ROOM)) { stage.setQuality((up - 1) as Quality); break; }
       took = now;
     }
     numbers.took = took;

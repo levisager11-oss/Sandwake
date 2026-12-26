@@ -1,7 +1,7 @@
 // Rock and steel against an aircraft: a glancing touch costs, a straight hit is the end.
 import type { Flight } from "./flight";
 import type { Near } from "../world/rocks";
-import { sizeOf } from "./spec";
+import { bodyOf } from "./spec";
 
 export type Nearest = (x: number, y: number, z: number, out: Near) => Near;
 const at: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -19,7 +19,7 @@ function hurt(f: Flight, harm: number): number {
 }
 
 export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
-  const { sturdy } = f.spec, body = BODY * sizeOf(f.spec);
+  const { sturdy } = f.spec, body = BODY * bodyOf(f.spec);
   out.harm = 0;
   out.near = nearest(f.x, f.y, f.z, at).d;
   out.side = -(at.nx * Math.cos(f.heading) + at.nz * Math.sin(f.heading));
@@ -51,7 +51,7 @@ export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
     const v = f.speed;
     f.x -= rx * at.d * -side; f.z -= rz * at.d * -side;
     // (A light one is thrown about by it, a heavy one hardly.)
-    const thrown = 1 / sizeOf(f.spec);
+    const thrown = 1 / bodyOf(f.spec);
     f.roll += -side * 0.35 * thrown; f.rollRate = -side * 2.2 * thrown; f.headingRate += side * 0.5 * thrown;
     f.vx = f.vx * 0.93 + at.nx * 4; f.vy = f.vy * 0.93 + at.ny * 4; f.vz = f.vz * 0.93 + at.nz * 4;
     out.harm = hurt(f, 0.05 + v * 0.0016);

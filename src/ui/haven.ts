@@ -1,7 +1,7 @@
 // Between two legs: three tags to choose one from, first for the aircraft, then for the way. A tap,
 // an arrow key or the stick picks one; nobody has to read more than a few words.
 import type { Choice, Way } from "../run/journey";
-import { sign } from "./signs";
+import { LAND_SIGNS, sign } from "./signs";
 import { T } from "./texts";
 
 export interface HavenUi {
@@ -63,13 +63,13 @@ export function createHavenUi(root: HTMLElement): HavenUi {
         const teeth = Math.round(w.rock * 6);
         for (let k = 0; k < teeth; k++) { const q = (k + 1.4) / (teeth + 1.6), tx = mid + (px - mid) * q + (k % 2 ? 10 : -10), ty = base + (py - base) * q; lines += `<path class="tooth" d="M${(tx - 4).toFixed(1)} ${(ty + 3).toFixed(1)}l4-9 4 9z"/>`; }
         const left = px > 205;
-        marks += `<g class="town t${i}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"/><text x="${(px + (left ? -9 : 9)).toFixed(1)}" y="${(py + 4).toFixed(1)}" text-anchor="${left ? "end" : "start"}">${text(w.to.name)}</text></g>`;
+        marks += `<g class="town t${i}"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5"/><text x="${(px + (left ? -9 : 9)).toFixed(1)}" y="${(py + 4).toFixed(1)}" text-anchor="${left ? "end" : "start"}">${text(w.to.name)}</text>${w.to.land ? `<svg class="land" x="${(px + (left ? 7 : -23)).toFixed(1)}" y="${(py - 8).toFixed(1)}" width="16" height="16" viewBox="0 0 32 32"><path d="${LAND_SIGNS[w.to.land]}"/></svg>` : ""}</g>`;
       });
       const dunes = Array.from({ length: 9 }, (_, i) => `<path class="dune" d="M${-10 + i * 3} ${12 + i * 12}q40 ${-9 + (i % 3) * 3} 82 0t84 ${i % 2 ? 3 : -3}t90 0t80 2"/>`).join("");
       const hatch = Array.from({ length: 34 }, (_, i) => `<path d="M${i * 10 - 20} 150l16-26"/>`).join("");
       const picture = `<svg class="chart" viewBox="0 0 300 140" aria-hidden="true">${dunes}<g class="front">${hatch}<path d="M0 126q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/></g>${lines}<path class="here" d="M${(mid - 9).toFixed(1)} ${(base - 2).toFixed(1)}c4-5 7-4 9 0 2-4 5-5 9 0"/>${marks}</svg>`;
       onMark = (i) => { box.querySelectorAll(".route, .town").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
-      show(T.chooseWay, picture, list, (w) => `${sign(w.cargo.what)}<span><b>${text(w.to.name)}</b><i>${km(w.far)}, ${w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${T[w.cargo.what]}, ${T[w.cargo.kind]}</i></span>`, pick);
+      show(T.chooseWay, picture, list, (w) => `${sign(w.cargo.what)}<span><b>${text(w.to.name)}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${T[w.cargo.what]}, ${T[w.cargo.kind]}</i></span>`, pick);
     },
     steer(by) { if (!open) return; if (by) mark(at + by); else buttons[at]?.click(); },
     hide() { open = false; box.classList.remove("on"); box.hidden = true; root.classList.remove("choosing"); },

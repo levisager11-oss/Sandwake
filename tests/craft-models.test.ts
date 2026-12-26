@@ -6,6 +6,7 @@ import { newPose } from "../src/flight/wings";
 import { CELLS } from "../src/render/craft/cells";
 import { frame } from "../src/render/craft/frame";
 import type { Model } from "../src/render/craft";
+import { FULMAR_KIT } from "../src/render/craft/fulmar";
 import { HERON_KIT } from "../src/render/craft/heron";
 import { jointsFor, sideOf } from "../src/render/craft/joints";
 import { LAMMER_KIT } from "../src/render/craft/lammer";
@@ -19,9 +20,9 @@ import { AFAR, CAST, FULL, Solid } from "../src/render/craft/solid";
 import { SWIFT_KIT } from "../src/render/craft/swift";
 import { buildLeg, buildTail, createLeg, createTail, feetOf, solveLeg, solveTail } from "../src/render/craft/tail";
 
-const KITS: Record<Model, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, raider: RAIDER_KIT };
+const KITS: Record<Model, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT, raider: RAIDER_KIT };
 /** Triangles agreed on: in full, from where one flies, and into the shadow. A phone that is warm has only half its strength. */
-const BUDGET: Record<Model, readonly [number, number, number]> = { heron: [47742, 25000, 8000], swift: [47742, 18000, 8000], lammer: [62000, 32000, 8000], shrike: [28000, 11000, 2500], raider: [Infinity, 14000, 1500] };
+const BUDGET: Record<Model, readonly [number, number, number]> = { heron: [47742, 25000, 8000], swift: [47742, 18000, 8000], lammer: [62000, 32000, 8000], shrike: [28000, 11000, 2500], fulmar: [46000, 14000, 4000], raider: [Infinity, 14000, 1500] };
 const side = (s: Partial<WingSide> = {}): WingSide => ({ flap: 0.06, sweep: 0, twist: 0, fold: 0, hand: 0.1, billow: 0.5, ...s });
 const KINDS = ["none", "light", "heavy", "fragile", "urgent"] as const;
 

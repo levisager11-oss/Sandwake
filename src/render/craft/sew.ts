@@ -230,8 +230,14 @@ export interface Look {
   bleach: number; thread: number;
   /** Light that comes through clean cloth, 0 to 1. */
   thin: number;
+  /** Only its upper side was dipped: from below one sees the cloth as it was woven. */
+  lined?: boolean;
+  /** How unevenly the cloth took its dye: 1 as if it had been brushed on, less where it was dipped. */
+  even?: number;
 }
 
+/** What a share of the paint is in light: the graphics card divides by it to get back to the cloth below the dye (see cloth.ts). */
+const LINED = 2.2 * 1.16;
 /** Rows of a full sheet that are finished in one step. */
 const ROWS = 16;
 
@@ -243,7 +249,7 @@ export function* finishCloth(s: Sheets, share: number, smooth: number, look: Loo
   yield;
   const height = new Float32Array(size * size), M = TILE - 1, step = 1 / share;
   const runs = new Float32Array(size), wides = new Float32Array(size), warp = new Float32Array(size), weft = new Float32Array(size);
-  const [dr, de, db] = look.dye, [ar, ae, ab] = look.tint, { bleach } = look, own = 1 - bleach;
+  const [dr, de, db] = look.dye, [ar, ae, ab] = look.tint, { bleach } = look, own = 1 - bleach, even = look.even ?? 1;
   // What was drawn is looked at a strip at a time.
   let form = c, wear = c;
   for (let y = 0, i = 0, top = 0; y < size; y++) {
@@ -265,14 +271,17 @@ export function* finishCloth(s: Sheets, share: number, smooth: number, look: Loo
       const thread = rough > 150 ? (warp[x] + weft[x] - 1) * look.thread : 0;
       // Dye: faded to brown at its edge, deepest at the hem.
       const blue = wear[q + 2];
+      let above = 1;
       if (blue > 0) {
-        let d = blue / 255 + (n - 0.5) * 0.2 + (run - 0.5) * 0.34;
+        let d = blue / 255 + ((n - 0.5) * 0.2 + (run - 0.5) * 0.34) * even;
         d = d < 0.3 ? 0 : d > 0.86 ? 1 : (d - 0.3) / 0.56;
         if (d > 0) {
           const fade = 0.8 + 0.4 * wide + 0.35 * thread, much = d * (0.86 + 0.14 * n);
           const tr = r * dr * fade + ar, te = e * de * fade + ae, tb = b * db * fade + ab;
           const warm = 1 - Math.abs(d - 0.45) * 2, m = warm > 0 ? warm * 14 : 0;
+          if (look.lined) above = 0.3 * r + 0.59 * e + 0.11 * b;
           r += (tr - r) * much + m; e += (te - e) * much + m * 0.4; b += (tb - b) * much - m * 0.5;
+          if (look.lined) above = Math.min(1, ((0.3 * r + 0.59 * e + 0.11 * b) / above) ** LINED);
           thin *= 1 - look.takes * d;
         }
       }
@@ -283,7 +292,7 @@ export function* finishCloth(s: Sheets, share: number, smooth: number, look: Loo
       // Bleached: evening light brings colour enough.
       const pale = (0.3 * r + 0.59 * e + 0.11 * b) * bleach;
       r = r * own + pale; e = e * own + pale; b = b * own + pale;
-      c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b); c[k + 3] = 255;
+      c[k] = deep(r); c[k + 1] = deep(e); c[k + 2] = deep(b); c[k + 3] = 255 * above;
       height[i] = form[q] / 255 + (g - 0.5) * 0.03 + (n - 0.5) * 0.1 + thread * 0.085;
       rough = rough * (0.94 + 0.12 * g) - 70 * oil + 30 * dust;
       out[k + 2] = rough > 255 ? 255 : rough < 72 ? 72 : rough;

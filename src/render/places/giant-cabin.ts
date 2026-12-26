@@ -2,7 +2,8 @@
 import { CABIN, DECK, HATCH, ROOM, section, skinAt, WALL } from "../../world/giant-form";
 import { rand2 } from "../../world/noise";
 import type { Berth, Spot } from "./giant-berth";
-import { BRONZE, IRON, line } from "./giant-rooms";
+import { IRON } from "./goods";
+import { BRONZE, line } from "./giant-rooms";
 import { HARD, PLATE, WITHIN, WOOD } from "./mould";
 
 const UP: Spot = [0, 1, 0], { cos, sin, PI, max, min } = Math;

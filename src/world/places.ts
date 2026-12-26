@@ -1,17 +1,27 @@
 // What lies out there for whoever lands and climbs out. Always the same, like the rocks. Every kind of place stands in
 // the same net and has one line in KINDS.
-import type { Craft } from "../flight/spec";
+import type { FirstCraft } from "../flight/spec";
 import type { Fallen } from "../net/fallen";
+import { raiseBoat, REACH as BOAT } from "./boat";
+import { lookAhead as bridgesAhead, nearBridge } from "./bridges";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
 import { height } from "./dunes";
+import { wallNear } from "./canyon";
+import { shoreNear } from "./coast";
+import { atHome, floorAt, landAt, LOOKOUT } from "./lands";
 import { raiseFallen, REACH as FALLEN } from "./fallen";
+import { fallOf, raiseFalls, REACH as FALLS } from "./falls";
 import { raiseGiant, REACH } from "./giant";
-import { havensNear, lookAhead as havensAhead } from "./havens";
+import { firmIn, turnOf } from "./firm";
+import { havensNear, lookAhead as havensAhead, nearStilts } from "./havens";
 import { rand2 } from "./noise";
+import { raiseObservatory, REACH as OBSERVATORY, standsIn } from "./observatory";
+import { raiseShip, REACH as SHIP } from "./ship";
+import { bayIn, raiseVillage, REACH as VILLAGE } from "./village";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave" | "fallen";
+export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory" | "falls" | "village";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -27,7 +37,7 @@ export interface Place {
   turn: number; mirror: boolean;
   seed: number;
   /** Which of the arrangements, and of which aircraft. */
-  layout: number; craft: Craft;
+  layout: number; craft: FirstCraft;
   /** How long it has lain there: 0 since last week, 1 longer than anybody remembers. */
   age: number;
   finds: Find[];
@@ -36,10 +46,15 @@ export interface Place {
   heaps: Heap[];
   /** The sand here over the dunes and what is blown up against rock (m). */
   mound(x: number, z: number): number;
-  /** Where one can walk in: how dark it is at eye height, 0 (open sky) to 1 (nothing to be seen without a lamp); how well one is out of the storm there, 0 to 1; and the floor, -Infinity where there is only sand. */
-  dark?(x: number, z: number): number;
-  shelter?(x: number, z: number): number;
-  floor?(x: number, z: number): number;
+  /** Where one can walk in: how dark it is at eye height, 0 (open sky) to 1 (nothing to be seen without a lamp); how well one is out of the storm there, 0 to 1; and the floor, -Infinity where there is only sand.
+   * Where there are floors one over the other, `y` (how high one's feet are) tells which one is meant; without it, it is the one that leads in from outside. */
+  dark?(x: number, z: number, y?: number): number;
+  shelter?(x: number, z: number, y?: number): number;
+  floor?(x: number, z: number, y?: number): number;
+  /** Where rock stands over its floor (the cave behind a waterfall): the ground there as if there were none. Its `floor`, where it has one, then counts instead of the ground over it. */
+  under?(x: number, z: number): number;
+  /** How firm the ground is there: on 1 (wood, salt) nobody slides or leaves a print, however steep it is. */
+  firm?(x: number, z: number, y?: number): number;
   /** Where it is large enough to fly against: metres to what is solid, less than 0 in it. Asked for only as near as its reach and some 60 m. */
   stone?(x: number, y: number, z: number): number;
 }
@@ -70,7 +85,7 @@ const KINDS: readonly Kind[] = [
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : p.kind === "falls" ? FALLS : p.kind === "village" ? VILLAGE : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -90,6 +105,17 @@ const flat = { slope: 0, off: 0 };
 function* build(i: number, j: number): Generator<undefined, Place | null> {
   // Every other row is moved by half a square: so no way between two havens passes all of them by.
   const mx = (i + 0.5 + (j & 1) * 0.5) * NET, mz = (j + 0.5) * NET;
+  // (There is one on the rim of the volcano, and only there.)
+  if (standsIn(mx, mz, NET)) return yield* raiseObservatory(i, j, sand);
+  // (And one in each of the four bays of the coast.)
+  { const bay = bayIn(mx, mz, NET); if (bay >= 0) return yield* raiseVillage(i, j, bay, sand); }
+  if (!atHome(mx, mz, NET * 0.5)) {
+    const { land } = landAt(mx, mz);
+    if (land === "salt") return yield* inSalt(i, j, mx, mz);
+    yield;
+    const fall = land === "canyon" && (yield* fallOf(i, j, NET));
+    return fall ? yield* raiseFalls(i, j, fall) : null;
+  }
   const near: { x: number; z: number; r: number }[] = [];
   for (let a = Math.floor((mx - NET) / ROCKS); a <= Math.floor((mx + NET) / ROCKS); a++) for (let b = Math.floor((mz - NET) / ROCKS); b <= Math.floor((mz + NET) / ROCKS); b++) {
     const is = islandIn(a, b);
@@ -106,6 +132,18 @@ function* build(i: number, j: number): Generator<undefined, Place | null> {
     if (place) return place;
   }
   return null;
+}
+/** Where no ship stands, but one could, there lies a boat this often. */
+const BOATS = 0.5;
+/** What stands in the salt: there it is level everywhere, but only dry, firm crust bears it. */
+function* inSalt(i: number, j: number, mx: number, mz: number): Generator<undefined, Place | null> {
+  const at = yield* firmIn(i, j, mx, mz);
+  if (!at) return null;
+  while (!havensAhead(mx, mz, NET + HAVEN, 0)) yield;
+  const free = at.filter((o) => havensNear(o.x, o.z, HAVEN).length === 0)[0];
+  if (!free) return null;
+  if (yield* turnOf(i, j, NET)) return yield* raiseShip(i, j, free.x, free.z, 0, sand);
+  return rand2(i, j, 294) < BOATS ? raiseBoat(i, j, free.x, free.z, 0, sand) : null;
 }
 /** Looks for the best ground a kind of place can have in a square. */
 function* room(i: number, j: number, mx: number, mz: number, { level: { r: wide, slope, off }, land: from }: Kind, near: readonly { x: number; z: number; r: number }[]): Generator<undefined, { x: number; z: number } | null> {
@@ -158,8 +196,12 @@ export function lookAhead(x: number, z: number, far: number, ms: number): boolea
   do if (!lookOn(x, z, far) && !layOn(x, z, far)) return true; while (performance.now() < until);
   return false;
 }
+/** The one place that is seen from much farther away than all others: the square it stands in, and from how far it is worked out (m). */
+const MARK = ((j: number): { i: number; j: number; key: string; far: number } => { const i = Math.floor(LOOKOUT.x / NET - (j & 1) * 0.5); return { i, j, key: i + "," + j, far: 10800 }; })(Math.floor(LOOKOUT.z / NET));
+export const landmark = (x: number, z: number): Place | null => Math.hypot(LOOKOUT.x - x, LOOKOUT.z - z) < MARK.far ? kept.get(MARK.key) ?? null : null;
 /** One small step on those of the net. False if all are known. */
 function lookOn(x: number, z: number, far: number): boolean {
+  if (!begun && !kept.has(MARK.key) && Math.hypot(LOOKOUT.x - x, LOOKOUT.z - z) < MARK.far) begun = { key: MARK.key, work: build(MARK.i, MARK.j) };
   if (!begun) {
     let least = Infinity, key = "", at: [number, number] | null = null;
     squares(x, z, far, (i, j) => { const d = Math.hypot((i + 0.5 + (j & 1) * 0.5) * NET - x, (j + 0.5) * NET - z), k = i + "," + j; if (d < least && !kept.has(k)) { least = d; key = k; at = [i, j]; } });
@@ -198,16 +240,17 @@ const ASIDE = 150, TABLE = 190;
 function* lay(site: Fallen): Generator<undefined, Place | null> {
   // (What else lies there has to be known first: nobody lies in the giant into which they flew.)
   while (lookOn(site.x, site.z, ASIDE + 120)) yield;
+  while (!bridgesAhead(site.x, site.z, ASIDE + 260, 0.3)) yield;
   let best: { x: number; z: number; bad: number } | null = null;
   for (let k = 0; k < 40 && (best?.bad ?? 1) > 0.8; k++) {
     const a = k * 2.4, r = ASIDE * Math.sqrt(k / 39), x = site.x + Math.cos(a) * r, z = site.z + Math.sin(a) * r;
     yield;
     level(x, z, 7, flat);
-    if (flat.slope > 0.24 || flat.off > 0.8) continue;
+    if (flat.slope > 0.24 || flat.off > 0.8 || floorAt(x, z, sand(x, z)) === "sea") continue; // (the sea keeps what falls into it)
     const bad = flat.slope * 3 + flat.off + r * 0.012;
     if (best && bad > best.bad) continue;
     yield;
-    if (nearest(x, sand(x, z) + 2, z, stone).d < 14 || havensNear(x, z, TABLE).length || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
+    if (nearBridge(x, sand(x, z) + 2, z, nearest(x, sand(x, z) + 2, z, stone)).d < 14 || havensNear(x, z, TABLE).length || placesNear(x, z, 140, true).some((p) => Math.hypot(p.x - x, p.z - z) < reachOf(p) + 16)) continue;
     best = { x, z, bad };
   }
   yield;
@@ -223,7 +266,8 @@ export function* layBare(x: number, z: number, luck: number): Generator<undefine
   let best: { x: number; z: number; bad: number } | null = null;
   for (let k = 0; k < 40; k++) {
     const a = rand2(n, k, 211) * TAU, r = 110 + 130 * rand2(k, n, 212), px = Math.round(x + Math.cos(a) * r), pz = Math.round(z + Math.sin(a) * r);
-    if (islandsAbout(px, pz) || havensNear(px, pz, HAVEN * 0.4).length || bared.some((p) => Math.hypot(p.x - px, p.z - pz) < 90) || placesNear(px, pz, 90, true).length) continue;
+    // (Couriers lie in the dunes alone: on salt or water there is nothing to blow away.)
+    if (!atHome(px, pz, 20) || islandsAbout(px, pz) || havensNear(px, pz, HAVEN * 0.4).length || bared.some((p) => Math.hypot(p.x - px, p.z - pz) < 90) || placesNear(px, pz, 90, true).length) continue;
     yield;
     level(px, pz, 9, flat);
     const bad = flat.slope * 4 + flat.off + r / 400;
@@ -252,8 +296,12 @@ export function placesNear(x: number, z: number, far: number, known = false): Pl
 }
 
 /** The nearest rock, as `nearest` in rocks.ts tells it, or the nearest place that is as solid as one: for whoever flies. */
+const wall: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
 export function nearestStone(x: number, y: number, z: number, out: Near, extra: readonly Rock[] = []): Near {
-  nearest(x, y, z, out, extra);
+  nearStilts(x, y, z, nearest(x, y, z, out, extra));
+  // (The walls of the canyon and the cliffs of the coast are rock as well.)
+  if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d) Object.assign(out, wall);
+  nearBridge(x, y, z, out);
   const p = squareOf(x, z);
   if (!p?.stone || Math.hypot(x - p.x, z - p.z) > far + 60) return out;
   const d = p.stone(x, y, z);

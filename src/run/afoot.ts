@@ -13,7 +13,7 @@ const MENDS = 4.2;
 /** From this near one can reach something (m), and it must lie this close to where one looks (cosine). */
 const REACH = 2.7, BEFORE = 0.86;
 
-export type DeedKind = "cloth" | "rib" | "cable" | "take" | "stow" | "tie";
+export type DeedKind = "cloth" | "rib" | "cable" | "take" | "stow" | "tie" | "dig";
 export interface Deed { kind: DeedKind; /** Which one of its kind. */ which: number; need: number; /** False: one sees it, but lacks what it takes. */ able: boolean }
 /** A thing one could turn to: where it is, and how near it is to the middle of the view. */
 export interface Chance extends Deed { x: number; y: number; z: number; /** How far one can be, and how far off one may look (cosine), where that is not the same for all. */ reach?: number; wide?: number }

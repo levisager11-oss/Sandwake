@@ -11,7 +11,7 @@ export interface Choice {
 }
 /** The sails as rounds of cloth: what one sees of each from afar. */
 export const CLOTH: Record<Craft | SailId, readonly string[]> = {
-  heron: ["#e2d8c2", "#8d5f49"], swift: ["#524d47", "#a57c3e"], lammer: ["#d6c9aa", "#5b6f7e"], shrike: ["#aaa59b", "#7a4830"],
+  heron: ["#e2d8c2", "#8d5f49"], swift: ["#524d47", "#a57c3e"], lammer: ["#d6c9aa", "#5b6f7e"], shrike: ["#aaa59b", "#7a4830"], fulmar: ["#dedbd0", "#7d868c"],
   "heron-storm": ["#7c4a2b", "#e0cfae", "#4b2c1c"], "heron-moons": ["#2f3a55", "#e6decb"], "heron-feather": ["#a5503c", "#ecdfc8", "#3a2420"],
   "swift-flock": ["#d9ab98", "#33334e"], "swift-moth": ["#e0cda4", "#8a5a32", "#33302a"], "swift-courier": ["#ece4d4", "#2b2a30", "#c98a2e"],
   "lammer-tide": ["#8a5a36", "#d3c0a0"], "lammer-havens": ["#8c3f30", "#e2cfb4"], "lammer-dunes": ["#e6dbc4", "#6f7d8c", "#c79a5e"],

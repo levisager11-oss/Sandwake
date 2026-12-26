@@ -1,7 +1,7 @@
 // The paint of the four aircraft at half its size, for their wrecks: the same hands paint it, once, out of sight. Eight
 // layers: the hard parts of each and the cloth of each.
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType } from "three";
-import type { Craft as Kind } from "../../flight/spec";
+import type { FirstCraft as Kind } from "../../flight/spec";
 import { createSkin } from "../craft/skin";
 import type { Painted } from "../craft/paint";
 import { KITS } from "./puppet";

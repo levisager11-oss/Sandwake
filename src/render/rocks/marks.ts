@@ -179,7 +179,8 @@ void main() {
     light = vec3(0.33, 0.315, 0.30) * (0.75 + 0.6 * h / 760.0) * (uSunLight * sunny * (0.16 + 0.55 * turned * turned + 0.9 * ahead * ahead * ahead * ahead * ahead * ahead) + around(vec3(0.0, 0.3, 0.0), 0.75));
     // The fire lights its own smoke. At night that is the mark one sees over the dunes: a warm
     // thread that slowly swells and sinks.
-    light += vec3(1.0, 0.40, 0.12) * uGlow * (1.5 * exp(-h / 9.0) + uNight * (0.75 + 0.25 * sin(uTime * 0.8 - h * 0.02)) * 0.85 * exp(-h / 230.0));
+    // (Bright only where the fire reaches; higher up a dull red that goes with the wisps, or it would stand there like a tube.)
+    light += uGlow * (vec3(1.0, 0.40, 0.12) * (1.5 * exp(-h / 9.0) + uNight * (0.75 + 0.25 * sin(uTime * 0.8 - h * 0.05)) * 0.62 * exp(-h / 42.0)) + vec3(0.62, 0.215, 0.105) * uNight * 0.15 * (1.0 + 3.0 * smoothstep(700.0, 3000.0, dist)) * exp(-h / 260.0));
   } else if (vPart < 1.5) {
     // Tongues of flame.
     float y = vOn.y * 0.5 + 0.5, n = cloud(vec2(vOn.x * 0.10 + 0.3, y * 0.13 - uTime * 0.42)), r = abs(vOn.x + (n - 0.5) * 1.3 * y);

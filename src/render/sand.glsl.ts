@@ -13,7 +13,8 @@ export const SKIMS = 6;
 /** Width of the tile of hairlines in the clay (m). (A whole share of the stains' tile, so that they need no place of their own.) */
 const HAIR = (118 / 27).toFixed(5);
 
-export const FRAGMENT = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + STREWN_GLSL + CLOSE_GLSL + FIGURE_GLSL + /* glsl */`
+/** What every kind of ground knows of a place, and the light and the air it lies in (see also land.glsl.ts). */
+export const GROUND_GLSL = HAZE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + STREWN_GLSL + CLOSE_GLSL + FIGURE_GLSL + /* glsl */`
 precision highp sampler2DArray;
 const int RINGS = ${RINGS};
 const float POINTS = ${POINTS}.0;
@@ -40,13 +41,35 @@ flat in int vRing;
 in float vRegion;
 out vec4 oColour;
 
-struct Spot { vec2 slope; float horizon, sky, near, edge; };
+// (told: in the other lands, what the look would have to work out again for each pixel, see gTold in lands.glsl.ts. Only where no dunes are left.)
+struct Spot { vec2 slope; float horizon, sky, near, edge; vec2 told; };
 
+#ifdef SHEER
+bool gLevel = true; // whether the net is level there: to be set before \`spot\` is asked
+#endif
 // What is known of a place in one ring. px, py: how far one pixel reaches along the ground.
 Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
-  vec4 s = textureLod(uSlopes, vec3(uv, float(ring)), 0.0), l = textureLod(uLight, vec3(uv, float(ring)), 0.0);
-  float jump = length(s.zw), near = l.w * 4.0;
+  vec4 s = textureLod(uSlopes, vec3(uv, float(ring)), 0.0);
+#ifdef SHEER
+  // The light is kept with the ground, and between a point on a wall and one behind its rim it is a mixture: the shade of the wall would come out onto the level in scallops, and the light of the level would hang down the shaded
+  // wall in wedges. So close to a rim each side looks a little farther in on its own side. (BEHIND_RIM: how many metres a place lies behind the rim, less than 0 on the wall. Which side it is on is said by the net. And where the points lie nearly as far apart as a wall is thick, the wall has no farther in.)
+  float aside = 1.4 * uPoint[ring] - abs(BEHIND_RIM(s.zw)), leans = dot(s.xy, s.xy);
+  if (aside > 0.0 && leans > 0.01 && s.w > 0.0) uv += s.xy * ((gLevel ? aside : -min(aside, 12.0) * smoothstep(15.0, 7.0, uPoint[ring])) * inversesqrt(leans) / (uPoint[ring] * POINTS));
+#endif
+  vec4 l = textureLod(uLight, vec3(uv, float(ring)), 0.0);
   Spot o;
+  o.told = s.zw;
+#ifdef LAND
+  // No crests there.
+  o.slope = s.xy; o.horizon = mix(l.x, l.y, uBlend); o.sky = l.z; o.near = 9.0; o.edge = 0.0;
+#ifdef SHEER
+  // On a sheer wall two points that lie side by side are tens of metres apart in height, and the edge of a shade between them would come out in steps. But how far away that is what
+  // throws it is known (its inverse is kept): so the horizon follows from how high this place is, not from how high the ground is said to be here.
+  if (dot(s.xy, s.xy) > 0.16) { vec2 h = textureLod(uShape, vec3(uv, float(ring)), 0.0).xy; o.horizon += (h.x + h.y - vPos.y) * clamp(l.w, 0.0, 0.022); }
+#endif
+  return o;
+#else
+  float jump = length(s.zw), near = l.w * 4.0;
   o.edge = smoothstep(0.02, 0.12, jump);
   if (jump > 0.02) {
     // Next to a crest: how much of the pixel lies behind it. A side that is turned away from the
@@ -70,8 +93,12 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
   } else near = 9.0;
   o.slope = s.xy; o.horizon = mix(l.x, l.y, uBlend); o.sky = l.z; o.near = near * uPoint[ring];
   return o;
+#endif
 }
 
+`;
+
+export const FRAGMENT = GROUND_GLSL + /* glsl */`
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);

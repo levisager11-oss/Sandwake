@@ -9,7 +9,7 @@ import { bird, chosen, front, mark, measure, name, print, thread, unprint, type 
 import { T } from "./texts";
 import { wishButton } from "./wish";
 
-export type GoalKind = "haven" | "cave" | "giant" | "courier" | "fallen";
+export type GoalKind = "haven" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
 export interface Goal { x: number; z: number; /** What it is called, for the mark over it in flight. */ name: string; kind: GoalKind }
 export interface Opened {
   /** The aircraft. */
@@ -138,7 +138,7 @@ export function createMap(root: HTMLElement): MapUi {
     const known = new Set(marks.map((m) => m.goal.x + "," + m.goal.z)), add = (q: Goal, sign: MarkKind): void => { if (known.has(q.x + "," + q.z)) return; marks.push({ goal: q, sign, shown: 0 }); if (goal && Math.hypot(goal.x - q.x, goal.z - q.z) < 60 && !goal.name) choose(q, false); };
     for (const h of havensNear(at.x, at.z, far)) add({ x: h.x, z: h.z, name: h.name, kind: "haven" }, h.temper);
     for (const p of placesNear(at.x, at.z, near, true)) add({ x: p.x, z: p.z, name: "name" in p && p.name ? String(p.name) : F[p.kind], kind: p.kind }, p.kind);
-    if (marks.length !== found) { found = marks.length; const rank = (m: Mark): number => ["fallen", "courier", "cave", "giant", "haven"].indexOf(m.goal.kind); marks.sort((a, b) => rank(a) - rank(b)); }
+    if (marks.length !== found) { found = marks.length; const rank = (m: Mark): number => ["fallen", "courier", "boat", "cave", "giant", "ship", "falls", "observatory", "village", "haven"].indexOf(m.goal.kind); marks.sort((a, b) => rank(a) - rank(b)); }
     if (all) sought = far;
   }
   const distance = (q: { x: number; z: number }): string => (Math.hypot(q.x - at.x, q.z - at.z) / 1000).toFixed(1) + " " + T.km;
@@ -174,7 +174,7 @@ export function createMap(root: HTMLElement): MapUi {
     if (at.storm) front(g, v, at.storm, at.t ?? 0);
     if (goal) thread(g, v, at.x, at.z, goal.x, goal.z, sewn);
     for (const m of marks) mark(g, v, m.sign, m.goal.x, m.goal.z, m.shown);
-    for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z);
+    for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z, marks);
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
     const [bx, by, away] = birdAt(v);
     if (away) { g.save(); g.translate(bx, by); g.rotate(Math.atan2(by - v.h / 2, bx - v.w / 2)); g.beginPath(); g.moveTo(15 * d, -5 * d); g.lineTo(20 * d, 0); g.lineTo(15 * d, 5 * d); g.lineWidth = 2 * d; g.strokeStyle = "#9a3413"; g.stroke(); g.restore(); }

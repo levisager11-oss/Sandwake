@@ -1,6 +1,6 @@
 // Where others came down today in the daily run: asks the small server for it (server/fallen) and tells it of one's own crash.
 // Without a connection there are none, and nobody has to know.
-import { CRAFTS, type Craft } from "../flight/spec";
+import { FIRST, type FirstCraft } from "../flight/spec";
 import { rand2 } from "../world/noise";
 
 /** Where the server answers. Empty, as in every build for testing: there is none, and nothing is ever asked or told. */
@@ -14,7 +14,7 @@ export interface Fallen {
   x: number; z: number;
   /** Where its nose pointed, like the heading of an aircraft. */
   turn: number;
-  craft: Craft;
+  craft: FirstCraft;
   /** Which leg of the day it was on. */
   leg: number;
   /** What stands on its plate. Nothing: who it was nobody knows (the owner's wish; the plate can carry a name). */
@@ -25,8 +25,8 @@ export interface Fallen {
 function read(told: unknown): Fallen | null {
   if (typeof told !== "object" || !told) return null;
   const { x, z, turn, craft, leg } = told as Record<string, unknown>, fits = (v: unknown, most: number): v is number => typeof v === "number" && Math.abs(v) <= most;
-  if (!fits(x, WORLD) || !fits(z, WORLD) || !fits(turn, 7) || !fits(leg, LEGS) || !Number.isInteger(leg) || leg < 1 || !CRAFTS.includes(craft as Craft)) return null;
-  return { x, z, turn, craft: craft as Craft, leg, name: "" };
+  if (!fits(x, WORLD) || !fits(z, WORLD) || !fits(turn, 7) || !fits(leg, LEGS) || !Number.isInteger(leg) || leg < 1 || !FIRST.includes(craft as FirstCraft)) return null;
+  return { x, z, turn, craft: craft as FirstCraft, leg, name: "" };
 }
 
 /** All that is known of a day ("2026-12-25", in UTC). Never fails: what does not come, or is no such list, is an empty one. */
@@ -51,6 +51,6 @@ export function madeUp(day: string, near: readonly { x: number; z: number }[]): 
   const seed = [...day].reduce((s, c) => s * 31 + c.charCodeAt(0) | 0, 7);
   return near.slice(0, MOST).map((at, k) => {
     const d = (n: number): number => rand2(k, n, seed), a = d(1) * Math.PI * 2, r = 60 + 180 * d(2);
-    return { x: at.x + Math.cos(a) * r, z: at.z + Math.sin(a) * r, turn: (d(3) - 0.5) * Math.PI * 2, craft: CRAFTS[Math.floor(d(4) * CRAFTS.length)], leg: 1 + k % LEGS, name: "" };
+    return { x: at.x + Math.cos(a) * r, z: at.z + Math.sin(a) * r, turn: (d(3) - 0.5) * Math.PI * 2, craft: FIRST[Math.floor(d(4) * FIRST.length)], leg: 1 + k % LEGS, name: "" };
   });
 }

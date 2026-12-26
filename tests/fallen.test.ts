@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CRAFTS } from "../src/flight/spec";
+import { FIRST } from "../src/flight/spec";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "../src/net/fallen";
 // @ts-expect-error (plain JavaScript, as it is uploaded)
 import { siteOf } from "../server/fallen/fallen.js";
@@ -40,6 +40,6 @@ describe("asking for the crash sites", () => {
     const near = Array.from({ length: 40 }, (_, k) => ({ x: k * 900, z: -k * 400 })), all = madeUp(DAY, near);
     expect(all).toEqual(madeUp(DAY, near)); expect(all).not.toEqual(madeUp("2026-12-26", near)); expect(all).toHaveLength(40);
     all.forEach((f, k) => { expect(siteOf(f)).toBeTruthy(); expect(f.name).toBe(""); const far = Math.hypot(f.x - near[k].x, f.z - near[k].z); expect(far).toBeGreaterThan(59); expect(far).toBeLessThan(241); });
-    expect(new Set(all.map((f) => f.craft)).size).toBe(CRAFTS.length);
+    expect(new Set(all.map((f) => f.craft)).size).toBe(FIRST.length); // (never one the server and the wrecks do not know)
   });
 });

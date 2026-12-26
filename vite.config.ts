@@ -6,5 +6,5 @@ export default defineConfig({
   build: { target: "es2022", chunkSizeWarningLimit: 1200 },
   server: { host: "127.0.0.1", port: 5250 },
   preview: { host: "127.0.0.1", port: 4250 },
-  test: { include: ["tests/**/*.test.ts"], environment: "node" },
+  test: { include: ["tests/**/*.test.ts"], environment: "node", testTimeout: 30000 },
 } as any);

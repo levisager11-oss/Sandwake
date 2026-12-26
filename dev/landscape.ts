@@ -11,6 +11,8 @@
 //               one picture after the other and answers with it as a data address
 import { BoxGeometry, Euler, Group, Mesh, MeshStandardMaterial, SphereGeometry, type ShaderMaterial } from "three";
 import { createStage, type Quality } from "../src/render/stage";
+import { stoneUniforms } from "../src/render/cliff.glsl";
+import { createSkins } from "../src/render/rocks/skins";
 import { height } from "../src/world/dunes";
 
 const q = new URLSearchParams(location.search);
@@ -106,6 +108,7 @@ function shot(s: Shot): string[] {
 const scatter = null as ((x: number, z: number) => void) | null;
 Object.assign(out, { shot, height, drawn: () => ({ ...stage.renderer.info.render, sand: stage.numbers.triangles }) });
 
+{ const skins = createSkins(); while (!skins.paint(performance.now() + 50)) { /* all of it at once */ } stoneUniforms.uSkins.value = skins.texture; }
 if (q.has("bench")) out.__ready = true;
 else if (q.has("still")) {
   const t = num("t", 10), gl = stage.renderer.getContext();

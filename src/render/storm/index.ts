@@ -10,7 +10,7 @@ import { createFront, FAR, outward, top } from "./front";
 import { lightning, type Flash } from "./lightning";
 import { createRace } from "./race";
 import { createVeil, type Clouding, type CloudVeil } from "./veil";
-import { createVolume } from "./volume";
+import { sharedVolume } from "./volume";
 
 export { STORM_AIR_GLSL } from "./air.glsl";
 
@@ -39,7 +39,7 @@ export type Storming = StormModel & {
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }: { level?: 0 | 1 | 2 | 3 } = {}): Storming {
-  const front = createFront(), volume = createVolume(), flashAt = new Vector4();
+  const front = createFront(), volume = sharedVolume(), flashAt = new Vector4();
   const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt }, uStormThin: stormUniforms.uStormThin, uStill: { value: 0 } };
   const veil = createVeil(uniforms, own, volume, level), race = createRace(uniforms, level), group = new Group();
   veil.after = race.draw;
@@ -93,6 +93,6 @@ export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }:
       gloom = (1 - skyLeft(near)) * thin; sun = Math.max(stormUniforms.uStormSlope.value.w, 1 - thin, sunLeft(near, y, high, facing, lamp.y));
     },
     setLevel(l) { veil.setLevel(l); race.setLevel(l); },
-    dispose() { veil.dispose(); race.dispose(); volume.dispose(); front.texture.dispose(); },
+    dispose() { veil.dispose(); race.dispose(); front.texture.dispose(); },
   };
 }

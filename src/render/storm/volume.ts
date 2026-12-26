@@ -91,3 +91,7 @@ export function createVolume(): Volume {
     dispose() { canvas?.removeEventListener("webglcontextrestored", lost); target.dispose(); pass.dispose(); },
   };
 }
+
+let one: Volume | null = null;
+/** One block for all who are made of it: the storm and the clouds. (It stays as long as the page does.) */
+export const sharedVolume = (): Volume => one ??= createVolume();

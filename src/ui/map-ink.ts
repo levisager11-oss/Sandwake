@@ -1,5 +1,6 @@
 // The courier's chart as ink on cloth: one tile of it at a time, in small steps, from the plain lines of world/chart.ts.
-import { EACH, lay, LEAST, outline, SQUARE, type Crest } from "../world/chart";
+import { EACH, lay, LEAST, outline, SQUARE, tintAt, type Crest } from "../world/chart";
+import { HOME } from "../world/lands";
 import { noise, rand2 } from "../world/noise";
 import type { Island, Rock } from "../world/rocks";
 
@@ -48,6 +49,32 @@ export function cloth(g: CanvasRenderingContext2D, x0: number, z0: number, w: nu
   const wide = 13000 * look.k;
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
   for (let j = Math.floor(-oz / wide); j * wide + oz < h; j++) for (let i = Math.floor(-ox / wide); i * wide + ox < w; i++) g.drawImage(stain, i * wide + ox, j * wide + oz, wide + 1, wide + 1);
+  g.imageSmoothingQuality = "low";
+}
+
+/** The other lands are washed in: red, green, blue and how thick. */
+const TINTS = { salt: [250, 249, 244, 190], black: [58, 48, 44, 96], canyon: [168, 84, 48, 78], coast: [186, 164, 112, 60], sea: [74, 112, 122, 118] } as const, GRID = 40;
+let wash: CanvasRenderingContext2D | null = null;
+function* washed(g: CanvasRenderingContext2D, x0: number, z0: number, look: Look): Generator<undefined, void> {
+  const wide = TILE / look.k;
+  if (Math.max(Math.abs(x0), Math.abs(z0), Math.abs(x0 + wide), Math.abs(z0 + wide)) < HOME) return;
+  // (One point more on each side: so the tiles fit together.)
+  const n = GRID + 2, img = new ImageData(n, n), step = wide / GRID;
+  let any = false;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const x = x0 + (i - 0.5) * step, z = z0 + (j - 0.5) * step, t = tintAt(x, z);
+      if (!t.land || t.share < 0.04) continue;
+      const c = TINTS[t.sea ? "sea" : t.land], ink = left(x, z, look) * t.share;
+      any ||= ink > 0; img.data.set([c[0], c[1], c[2], c[3] * ink], (j * n + i) * 4);
+    }
+    if (j % 5 === 4) yield;
+  }
+  if (!any) return;
+  if (!wash) { const c = document.createElement("canvas"); c.width = c.height = n; wash = c.getContext("2d")!; }
+  wash.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.drawImage(wash.canvas, -TILE / GRID, -TILE / GRID, TILE + 2 * TILE / GRID, TILE + 2 * TILE / GRID);
   g.imageSmoothingQuality = "low";
 }
 
@@ -153,6 +180,7 @@ export function* paint(g: CanvasRenderingContext2D, x0: number, z0: number, look
   g.setTransform(1, 0, 0, 1, 0, 0); g.lineCap = "round"; g.lineJoin = "round";
   cloth(g, x0, z0, TILE, TILE, look);
   yield;
+  yield* washed(g, x0, z0, look);
   for (let j = Math.floor((z0 - about) / SQUARE); j <= Math.floor((z0 + wide + about) / SQUARE); j++) for (let i = Math.floor((x0 - about) / SQUARE); i <= Math.floor((x0 + wide + about) / SQUARE); i++) {
     if (Math.hypot((i + 0.5) * SQUARE - look.x, (j + 0.5) * SQUARE - look.z) > DRAWN + 2 * SQUARE) continue;
     const s = yield* lay(i, j); squares.push(s);

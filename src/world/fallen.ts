@@ -1,6 +1,6 @@
 // Those who came down today in the daily run: how their aircraft lie, as plain numbers. The picture (src/render/places/fallen.ts)
 // is put together from the same table. No wind has been at them yet: behind them is the furrow they have scraped.
-import type { Craft } from "../flight/spec";
+import type { FirstCraft } from "../flight/spec";
 import type { Fallen } from "../net/fallen";
 import { oval } from "../walk/walker";
 import { heading, heap, heapUp, out } from "./couriers";
@@ -20,7 +20,7 @@ export interface Way {
   /** How far before its middle the nose has pushed the sand together (m). */
   nose: number;
 }
-export const WAYS: Readonly<Record<Craft, readonly [Way, Way]>> = {
+export const WAYS: Readonly<Record<FirstCraft, readonly [Way, Way]>> = {
   heron: [
     { name: "slid", finds: { part: [-2.0, 1.7, 0.13, 0.7, 0], cargo: [-1.75, -0.6, 0.20, 0.35, 0.05] }, solids: [[0, -0.5, 0, 3.0, 0.62]], furrow: [19, 0.62, 2.4], nose: 2.7 },
     { name: "rolled", finds: { part: [1.9, -1.0, 0.13, 1.9, 0], cargo: [1.75, 1.3, 0.20, 0.5, 0.06] }, solids: [[0, -0.7, 0, 2.7, 0.72], [-0.6, 5.0, 0.6, 0.9, 0.35]], furrow: [17, 0.75, -3.0], nose: 2.4 },

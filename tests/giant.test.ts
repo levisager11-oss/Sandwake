@@ -185,7 +185,7 @@ describe("the stranded giant", () => {
   }, 60000);
 
   it("is worked out in small steps", () => {
-    const far = placesNear(70000, 0, 9000).find(isGiant)!; let steps = 0;
+    const far = placesNear(130000, 0, 9000).find(isGiant)!; let steps = 0;
     for (const _ of far.giant.ready()) steps++;
     expect(steps).toBeGreaterThan(800);
   }, 60000);

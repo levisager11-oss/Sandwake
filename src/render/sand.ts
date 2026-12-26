@@ -1,14 +1,23 @@
 // Draws the dune sea: a net of points over every ring, and the look of the sand on it.
-import { BufferGeometry, DynamicDrawUsage, Float32BufferAttribute, Frustum, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
-import { cellOf, FINE, POINTS, RINGS } from "./clipmap";
+import { BufferGeometry, Float32BufferAttribute, Frustum, GLSL3, Matrix4, Mesh, ShaderMaterial, type Object3D, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
+import { CELLS, cellOf, FINE, POINTS, RINGS, STEP } from "./clipmap";
 import { GRIT, PEBBLES } from "./close";
 import { CLAY, type Detail } from "./detail";
 import { figureUniforms } from "./figure";
 import type { Ground } from "./ground";
+import { LEVEL, SPAN } from "./onto";
+import { createCovers, createPieces, type Covers } from "./covers";
+import { STEEP_NOISE_GLSL } from "./dunes.glsl";
+import { BORDERS_GLSL } from "./lands.glsl";
+import { stoneUniforms } from "./cliff.glsl";
+import { fallHere } from "./falls.glsl";
+import { saltUniforms } from "./salt.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
+import { CRESTS, tideUniforms } from "./strand.glsl";
 import { sunUniforms } from "./scatter/sun";
 import { trodUniforms } from "./tracks";
 import { height, slopeAt, WIND } from "../world/dunes";
+import { depthOf, HOME, LANDS } from "../world/lands";
 
 const NET = /* glsl */`
 const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
@@ -21,10 +30,34 @@ uniform int uInner;
 in vec3 aBlock;
 
 // A point of the net. The two points on both sides of a crest move onto it, so that it is a clean
-// line whichever way it runs, and not a row of teeth.
-vec3 place(int ring, ivec2 cell, vec2 at, float wide, out vec2 lay) {
-  ivec3 k = ivec3((cell * FINE) & (POINTS - 1), ring);
+// line whichever way it runs, and not a row of teeth. The same at the rim and the foot of a wall: or it would have
+// another shape in each ring, and move while one comes nearer.
+// (In another land the last answer is what is told of the place, see gTold in lands.glsl.ts.)
+// (Which of them it is, is counted in data points, of which each cell has two along each side.)
+bool gLand = false; // whether another land is alone at the point asked for last,
+vec2 gLean = vec2(0.0); // and how the ground slopes round it
+float gTall = 0.0; // in the canyon, and only far out: how high the slope of the shelf is there (m)
+vec3 place(int ring, ivec2 which, vec2 at, float wide, out vec2 lay) {
+  ivec3 k = ivec3(which & (POINTS - 1), ring);
   vec4 shape = texelFetch(uShape, k, 0), s = texelFetch(uSlopes, k, 0);
+  gLand = shape.w < 0.0;
+#ifdef LAND
+  lay = s.zw; gLean = vec2(0.0);
+  // (As the next coarser ring has it: so it tells of as much ground as the triangles of this one cover. Needed only far out, see "wideNet" in cliff.glsl.ts.)
+  if (gLand && ring > 3) gLean = texelFetch(uSlopes, ring < RINGS - 1 ? ivec3((which >> 1) & (POINTS - 1), ring + 1) : k, 0).xy;
+#if LAND == ${LANDS.indexOf("canyon")}
+  // (The point beside each of the net has room for that, for it never moves: see "other" in ground.ts.)
+  if (gLand && ring > 3) gTall = texelFetch(uShape, ivec3((which + ivec2(1, 0)) & (POINTS - 1), ring), 0).z;
+#endif
+#else
+  lay = vec2(0.0);
+#endif
+  if (shape.w < -4000.0) return vec3(at.x, shape.x + shape.y, at.y);
+  if (shape.w < 0.0) {
+    float c = -shape.w - 1.0, far = floor(c * 0.0625), a = (c - 16.0 * far) * 0.19634954084936207;
+    vec2 go = vec2(cos(a), sin(a)) * (far / 63.5 - 1.0) * ${SPAN.toFixed(3)} * wide;
+    return vec3(at.x + go.x, shape.x + shape.y + shape.z, at.y + go.y);
+  }
   // Two small numbers in one: what lies there, and how far up on its dune.
   lay.y = floor(shape.w / 32.0);
   lay = vec2((shape.w - 32.0 * lay.y) / 15.0 - 1.0, lay.y / 31.0);
@@ -48,6 +81,19 @@ vec3 place(int ring, ivec2 cell, vec2 at, float wide, out vec2 lay) {
 `;
 
 const VERTEX = NET + /* glsl */`
+#ifdef LAND
+out highp vec4 vClip;
+centroid out vec2 vLean; // how the ground slopes round there, as far as a triangle reaches: only far out
+#if LAND == ${LANDS.indexOf("canyon")}
+centroid out float vTall;
+#endif
+#ifndef ALONE
+${STEEP_NOISE_GLSL}${BORDERS_GLSL}
+uniform vec2 uOrigin;
+out float vDeep; // how far inside its border the place lies (m)
+#endif
+#endif
+invariant gl_Position; // where a land begins it is drawn over the dunes, in the very same places
 centroid out vec3 vPos;
 centroid out vec2 vRingUv;
 out vec2 vGround;
@@ -58,44 +104,89 @@ out float vRegion;
 uniform vec2 uWrap[RINGS];
 uniform int uReady; // the finest ring that holds anything yet
 uniform sampler2D uVeil; uniform vec2 uWind, uTile[14];
+uniform vec4 uTide;
+
+// The hole in the middle follows the ring inside it, which moves in smaller steps: so now and then a ring has to lie a cell further on, and all of it does. Only its outermost row stays, two cells wide then on
+// one side and nothing on the other: there every point has slid onto one of the next ring anyway. (Were only the edge of the hole moved, the squares along it would be two cells wide. In the middle of such a one
+// lies a data point that knows of no edge, see \`other\` in ground.ts: a rim that passes by there would have a row of teeth, one for each square.)
+int moved(int i, int off, int end) { return i == 0 || i == end ? i : clamp(i + off, 0, end); }
+ivec2 fitted(ivec2 i, int ring) { return ring > uInner ? ivec2(moved(i.x, uStart[ring].z, int(uSide)), moved(i.y, uStart[ring].w, int(uSide))) : i; }
 
 void main() {
   int ring = int(aBlock.z);
   float wide = uAt[ring].z;
-  ivec2 i = ivec2(position.xz + aBlock.xy);
-  // The hole in the middle follows the ring inside it, which moves in smaller steps.
-  int a = int(uSide) / 4;
-  if (ring > uInner) {
-    if (i.x == a || i.x == 3 * a) i.x += uStart[ring].z;
-    if (i.y == a || i.y == 3 * a) i.y += uStart[ring].w;
-  }
-  ivec2 cell = uStart[ring].xy + i;
+  ivec2 i = fitted(ivec2(floor(position.xz + aBlock.xy)), ring);
+  ivec2 cell = uStart[ring].xy + i, which = cell * FINE;
   vec2 at = uAt[ring].xy + vec2(i) * wide;
+#ifdef LAND
+  // Where another land is alone each square has a point in its middle as well: cliffs run every way, not only along the diagonal that suits the dunes.
+  bool middle = fract(position.x) > 0.25;
+  if (middle) { ivec2 to = fitted(ivec2(floor(position.xz + aBlock.xy)) + 1, ring); which = uStart[ring].xy * FINE + i + to; at = uAt[ring].xy + vec2(i + to) * 0.5 * wide; }
+#endif
   vec2 off = abs(at - uEye.xz);
   float far = max(max(off.x, off.y), uFloor) / wide;
   float k = clamp((far - uMorph0) / (uMorph1 - uMorph0), 0.0, 1.0);
-  vec3 p = place(ring, cell, at, wide, vLay);
+  vec3 p = place(ring, which, at, wide, vLay);
+  vec2 lean = gLean; float tall = gTall;
   if (k > 0.0 && ring < RINGS - 1) {
-    // Towards its edge a ring turns into the coarser one that follows.
-    ivec2 odd = cell & 1;
-    vec2 lay;
-    p = mix(p, place(ring + 1, (cell - odd) / 2, at - vec2(odd) * wide, wide * 2.0, lay), k);
-    vLay = mix(vLay, lay, k);
+    // Towards its edge a ring turns into the coarser one that follows: of four squares three shrink to nothing, and the fourth becomes one of those.
+    ivec2 odd = cell & 1, from = cell - odd, next = from, or_ = from;
+    if (gLand) {
+      // Where another land is alone each point lies on a line of the coarser net, between two of its points, and may go to either: no gap can open. It goes to the one that is about as high as itself, or
+      // the rim of a wall would sink halfway to its foot wherever a point of the one slides to a point of the other.
+      or_ = from + 2 * odd;
+      // The one between four of them: in a crossed net it stays, for there is a point of the coarser one as well. In the other it goes along the diagonal. (Where two pieces meet that may be crossed and not they have to agree: there it stays.)
+      if (odd.x + odd.y == 2) { ivec2 part = ivec2(position.xz) % (int(uSide) / 4); if (position.y > 0.5 || part.x == 0 || part.y == 0) next = or_ = cell; else { next = from + ivec2(2, 0); or_ = from + ivec2(0, 2); } }
+    }
+#ifdef LAND
+    if (middle) { next = from + 1; or_ = from + 2 * odd; }
+#endif
+    vec2 lay, lay2; vec3 q = place(ring + 1, next, uAt[ring].xy + vec2(next - uStart[ring].xy) * wide, wide * 2.0, lay);
+    vec2 leans = gLean;
+    if (or_ != next) { vec3 o = place(ring + 1, or_, uAt[ring].xy + vec2(or_ - uStart[ring].xy) * wide, wide * 2.0, lay2); if (abs(o.y - p.y) + 1.5 < abs(q.y - p.y)) { q = o; lay = lay2; leans = gLean; } }
+    float go = k;
+#if defined(LAND) && (LAND == ${LANDS.indexOf("canyon")} || LAND == ${LANDS.indexOf("coast")})
+    // First those that keep their height, then the others. For where the squares are larger a wall sends other points to each of its edges, and what is on the rim here may be at the foot of the upper wall there: were all of
+    // them to go at once, the rim would lose its points before the new ones have come, and little nicks would hang along it.
+    go = clamp(2.0 * k - smoothstep(${LEVEL[0].toFixed(1)}, ${LEVEL[1].toFixed(1)}, abs(q.y - p.y)), 0.0, 1.0);
+#endif
+    p = mix(p, q, go); vLay = mix(vLay, lay, go); lean = mix(lean, leans, go);
   }
+#if defined(LAND) && defined(ALONE)
+#if LAND == ${LANDS.indexOf("coast")}
+  // The water in a bay: from afar the net lies as high as that, a little under it as long as one can see both.
+  if (vLay.y < ${CRESTS.toFixed(1)} && vLay.x < 900.0) p.y += max(uTide.x - 0.12 - p.y, 0.0) * smoothstep(uTide.z, uTide.z + uTide.w, distance(p, uEye));
+#endif
+#endif
   // It is shaded with what the next finer ring knows, which reaches as far as this one is drawn: what comes into the
   // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
   int fine = max(ring - 1, uReady);
   vPos = p; vGround = p.xz; vRing = fine; vMorph = ring > uReady ? k : 0.0;
+#ifndef LAND
   // The desert is not the same everywhere: red sand from old stone here, nearly white there, ten kilometres apart.
   vec2 land = vec2(p.z * uWind.x - p.x * uWind.y, dot(p.xz, uWind)) / 9700.0 + uTile[11];
   vRegion = textureLod(uVeil, land, 3.0).y * 0.7 + textureLod(uVeil, land + 0.37, 3.0).x * 0.3;
-  vRingUv = (p.xz + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
+#endif
+  // (No farther out than that ring reaches: beyond it the data begins again from the other side. Only the widest net has points there, where they have moved onto an edge.)
+  float held = ${(CELLS / 2 - STEP / 2 - 0.5).toFixed(1)} * uAt[fine].z;
+  vRingUv = (clamp(p.xz, uEye.xz - held, uEye.xz + held) + uWrap[fine]) / (uAt[fine].z / float(FINE)) / float(POINTS) + 0.5 / float(POINTS);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
+#ifdef LAND
+  vClip = gl_Position; vLean = lean;
+#if LAND == ${LANDS.indexOf("canyon")}
+  vTall = tall;
+#endif
+#ifndef ALONE
+  vDeep = depths(p.xz + uOrigin)[LAND];
+#endif
+#endif
 }
 `;
 
 export interface Sand {
   mesh: Mesh;
+  /** The other lands. */
+  covers: Covers;
   material: ShaderMaterial;
   uniforms: Record<string, IUniform>;
   /** Triangles sent to the graphics card for the last picture. */
@@ -112,48 +203,47 @@ export interface Sand {
   dispose(): void;
 }
 
-/** A square of cells with x and z from 0 to `n`, cut along the diagonal most crests follow. */
-function block(n: number): BufferGeometry {
+/** A square of cells with x and z from 0 to `n`, cut along the diagonal most crests follow; or crossed, with a point in the middle of each (then y is 1: so the shader knows). */
+function block(n: number, middles = false): BufferGeometry {
   const g = new BufferGeometry(), at: number[] = [], index: number[] = [];
-  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) at.push(x, 0, z);
+  for (let z = 0; z <= n; z++) for (let x = 0; x <= n; x++) at.push(x, middles ? 1 : 0, z);
+  if (middles) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) at.push(x + 0.5, 1, z + 0.5);
   for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-    const a = z * (n + 1) + x, b = a + n + 1;
-    index.push(a, b, a + 1, a + 1, b, b + 1);
+    const a = z * (n + 1) + x, b = a + n + 1, m = (n + 1) * (n + 1) + z * n + x;
+    if (middles) index.push(a, m, a + 1, a + 1, m, b + 1, b + 1, m, b, b, m, a);
+    else index.push(a, b, a + 1, a + 1, b, b + 1);
   }
   g.setAttribute("position", new Float32BufferAttribute(at, 3));
   g.setIndex(index);
   return g;
 }
 
-/** No dune is higher than this (m). */
-const TALLEST = 480;
+/** No dune is higher than this, and nothing in the other lands than that (m). */
+const TALLEST = 480, TALLER = 960;
 const MAX_BLOCKS = 16 + 12 * RINGS;
 const TILES = [7.9, 83, 790, 1370];
 
 
-export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>): Sand {
+export function createSand(ground: Ground, detail: Detail, shared: Record<string, IUniform>, build: (things: Object3D) => Promise<unknown> = async () => {}, sees: Record<string, IUniform> = {}): Sand {
   const start = new Int32Array(RINGS * 4), at = new Float32Array(RINGS * 3), wrapAt = new Float32Array(RINGS * 2), up = new Float32Array(RINGS * 2);
   const tiles = new Float32Array(28);
   const uniforms: Record<string, IUniform> = {
-    ...shared, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
+    ...shared, ...sees, ...saltUniforms, ...stoneUniforms, ...fallHere, ...tideUniforms, ...sunUniforms(), ...figureUniforms, ...trodUniforms,
     uSlopes: { value: ground.slopes }, uShape: { value: ground.shape }, uLight: { value: ground.light },
     uRipples: { value: detail.ripples }, uVeil: { value: detail.veil }, uCrust: { value: detail.crust }, uSlides: { value: detail.slides }, uWaves: { value: detail.waves }, uGrit: { value: detail.grit }, uPebbles: { value: detail.pebbles }, uNear: { value: 0 },
     uStart: { value: start }, uAt: { value: at }, uWrap: { value: wrapAt }, uUp: { value: up },
     uPoint: { value: Array.from({ length: RINGS }, (_, i) => cellOf(i) / FINE) },
     uEye: { value: new Vector3() }, uSide: { value: 0 }, uMorph0: { value: 0 }, uMorph1: { value: 1 }, uFloor: { value: 0 }, uInner: { value: 0 }, uReady: { value: 0 },
-    uBlend: { value: 0 }, uTime: { value: 0 }, uFar: { value: 1 }, uWind: { value: [WIND.x, WIND.z] }, uTile: { value: tiles },
+    uOrigin: { value: [0, 0] }, uBlend: { value: 0 }, uTime: { value: 0 }, uFar: { value: 1 }, uWind: { value: [WIND.x, WIND.z] }, uTile: { value: tiles },
     uLevel: { value: 2 }, uSkim: { value: Array.from({ length: SKIMS }, () => new Vector4(0, 0, 0, 0)) }, uSkimming: { value: 0 },
   };
   // Two of them: one for flying, and one that also knows what sand is like from a walker's eyes. Behind mere questions all
   // that would still make the first one longer, and some cards work out both sides of a question.
   const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines });
   const material = make({}), fine = make({ CLOSE_BY: "" });
-  const blocks = new InstancedBufferAttribute(new Float32Array(MAX_BLOCKS * 3), 3);
-  blocks.setUsage(DynamicDrawUsage);
-  let geometry = new InstancedBufferGeometry(), side = 0;
-  const mesh = new Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  mesh.matrixAutoUpdate = false;
+  const own = createPieces(material, MAX_BLOCKS), { mesh } = own, covers = createCovers(VERTEX, uniforms, MAX_BLOCKS, RINGS - 1, build);
+  let side = 0;
+  mesh.add(covers.group);
   // (Never seen: it is there so that the second one is built with the scene. Built apart from it, it would lack the lights' part and be built again when one first sets down.)
   const ghost = new Mesh(new BufferGeometry().setAttribute("position", new Float32BufferAttribute([0, 0, 0], 3)), fine);
   ghost.visible = false; mesh.add(ghost);
@@ -173,17 +263,12 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   }
 
   const sand: Sand = {
-    mesh, material, uniforms, triangles: 0,
+    mesh, covers, material, uniforms, triangles: 0,
     setSide(n) {
       if (n === side) return;
       side = n;
-      geometry.dispose();
       const b = block(side / 4);
-      geometry = new InstancedBufferGeometry();
-      geometry.index = b.index;
-      geometry.setAttribute("position", b.getAttribute("position"));
-      geometry.setAttribute("aBlock", blocks);
-      mesh.geometry = geometry;
+      own.shape(b); covers.shape(b, block(side / 4, true));
       uniforms.uSide.value = side;
       uniforms.uMorph1.value = side / 2 - 3;
       uniforms.uMorph0.value = side / 2 * 0.66;
@@ -255,24 +340,29 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
       tiles[24] = part(c0 / GRIT); tiles[25] = part(s0 / GRIT); tiles[26] = part(c0 / PEBBLES); tiles[27] = part(s0 / PEBBLES);
 
       frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      let n = 0;
-      const a = blocks.array as Float32Array;
+      uniforms.uOrigin.value = [origin.x, origin.z];
+      // Dunes are only looked for in the mirror where there are any near by.
+      const deep = depthOf("salt", ex, ez);
+      saltUniforms.uShores.value = Math.min(1, Math.max(0, (9500 - deep) / 2500));
+      saltUniforms.uDeep.value = [deep, (depthOf("salt", ex + 1500, ez) - depthOf("salt", ex - 1500, ez)) / 3000, (depthOf("salt", ex, ez + 1500) - depthOf("salt", ex, ez - 1500)) / 3000];
+      covers.follow(ex, ez);
+      const tall = Math.max(Math.abs(ex), Math.abs(ez)) + 17000 < HOME ? TALLEST : TALLER;
+      const fall = fallHere.uFallHere.value, mouth = fall.w > 0 && fallHere.uFallWay.value.w > 0.5;
+      covers.hole = mouth ? { x: fall.x + origin.x, z: fall.z + origin.z, r: 26 } : null;
+      own.begin(); covers.begin();
       for (let i = inner; i <= last; i++) {
         const c = cellOf(i);
         for (let bz = 0; bz < 4; bz++) for (let bx = 0; bx < 4; bx++) {
           if (i > inner && bx > 0 && bx < 3 && bz > 0 && bz < 3) continue;
-          if (!seen(at[i * 3] + (bx * q - 2) * c, at[i * 3 + 1] + (bz * q - 2) * c, (q + 4) * c, TALLEST)) continue;
-          a[n * 3] = bx * q; a[n * 3 + 1] = bz * q; a[n * 3 + 2] = i;
-          n++;
+          // (Points may lie outside of their piece: the ring is a cell further on now and then, and onto the rim of a wall they come from up to 1.6 cells away.)
+          if (!seen(at[i * 3] + (bx * q - 3) * c, at[i * 3 + 1] + (bz * q - 3) * c, (q + 6) * c, tall)) continue;
+          if (covers.sort((start[i * 4] + bx * q - 2) * c, (start[i * 4 + 1] + bz * q - 2) * c, (q + 4) * c, bx * q, bz * q, i)) own.add(bx * q, bz * q, i);
         }
       }
-      blocks.clearUpdateRanges();
-      blocks.addUpdateRange(0, n * 3);
-      blocks.needsUpdate = true;
-      geometry.instanceCount = n;
-      sand.triangles = n * q * q * 2;
+      own.end(); covers.end();
+      sand.triangles = (own.count + covers.drawn) * q * q * 2;
     },
-    dispose() { geometry.dispose(); material.dispose(); fine.dispose(); },
+    dispose() { own.dispose(); covers.dispose(); material.dispose(); fine.dispose(); },
   };
   return sand;
 }

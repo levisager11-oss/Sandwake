@@ -5,7 +5,7 @@
 //
 // One lamp lights the scene: the sun, and after dusk the big moon. They change over while the sun
 // is just below the horizon and the moon still too weak to matter, so nobody sees it happen.
-import { Color, DirectionalLight, HalfFloatType, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix3, Object3D, Sphere, Box3, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget, type IUniform, type Scene, type WebGLRenderer } from "three";
+import { Color, DirectionalLight, HalfFloatType, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix3, Object3D, Sphere, Box3, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget, type IUniform, type Scene, type WebGLRenderer } from "three";
 import type { Light } from "./api";
 import type { Blockers } from "./blockers";
 import { drawInto, fill } from "./passes";
@@ -116,6 +116,8 @@ export interface Lighting {
   rise: number;
   /** How the slope changes with the angle. */
   climb: number;
+  /** How much ash hangs in the air, 0 to 1: it takes the sun's light away, and the colour of the sky. */
+  soot: number;
   /** `hurried`: the picture is covered for a moment and another hour is wanted, soon. */
   update(hour: number, hurried?: boolean): void;
   /** Turns the lamp and its shadow to the caster. `origin` belongs to the scene. */
@@ -124,6 +126,8 @@ export interface Lighting {
   reaches(x: number, y: number, z: number, blockers: Blockers): number;
   /** After a picture: prepares the caster's shadow for the next one. */
   after(): void;
+  /** How far the caster reaches from its middle (m). */
+  readonly reach: number;
   lost(): void;
   dispose(): void;
 }
@@ -136,7 +140,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
   const uniforms: Record<string, IUniform> = {
     uAir: { value: sky.table }, uSun: { value: sunDir }, uLamp: { value: light.dir }, uMoon: { value: pale }, uRed: { value: red }, uMoonAir: { value: v() }, uNight: { value: 0 }, uDirect: { value: 1 }, uDrift: { value: 0 }, uTurn: { value: new Matrix3() }, uSunLight: { value: light.sun }, uBounce: { value: light.bounce },
     uSky0: { value: v() }, uSkyX: { value: v() }, uSkyY: { value: v() }, uSkyZ: { value: v() },
-    uSunSlope: { value: 0 }, uSunSoft: { value: 0.005 }, uExposure: { value: 1 }, uBalance: { value: new Vector3(1, 1, 1) },
+    uSunSlope: { value: 0 }, uSunSoft: { value: 0.005 }, uExposure: { value: 1 }, uSoot: { value: new Vector4() }, uBalance: { value: new Vector3(1, 1, 1) },
     uShade: { value: null }, uShadeX: { value: [0, 0, 0, 0] }, uShadeY: { value: [0, 0, 0, 0] }, uShadeOn: { value: 0 },
   };
 
@@ -177,8 +181,9 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
   const turnX = v(), turnY = v(), turnZ = v(), tinted = v();
   let known: Object3D | null = null, radius = 8, drop = 0, frames = 0, wide = 0.0047, shown = 12, asked = 12, free = 1, lastX = Infinity, lastZ = 0;
 
+  const sooted = new Color();
   const lighting: Lighting = {
-    light, sky, uniforms, lamp, angle: 0, rise: 0, climb: 0,
+    light, sky, uniforms, lamp, angle: 0, rise: 0, climb: 0, soot: 0,
     update(hour, hurried = false) {
       const waited = sky.waiting;
       sky.update(sunAt(hour, sunDir), stale, hurried);
@@ -224,6 +229,13 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       // Blue moonlight that has come through a lot of air would turn green. The low moon is pale instead.
       if (night) light.sun.g = Math.min(light.sun.g, Math.sqrt(light.sun.r * light.sun.b));
       light.sky.setRGB(up[0] * k(0) * open * (1 - cold), up[1] * k(1) * open, up[2] * k(2) * open * (1 + cold));
+      // Ash before the sun: it burns dull and red, and the sky is one grey lid that glows a little.
+      const soot = lighting.soot, w0 = uniforms.uSoot.value as Vector4;
+      if (soot > 0) {
+        const l = 0.42 * light.sky.g + 0.085 * light.sun.g;
+        w0.set(l * 1.10, l * 0.97, l * 0.86, soot);
+        light.sun.multiply(sooted.setRGB(1 - 0.58 * soot, 1 - 0.68 * soot, 1 - 0.76 * soot)); light.sky.multiplyScalar(1 - 0.25 * soot);
+      } else w0.w = 0;
       // Between day and night the light leaps from the sun to the moon. Neither shines then, but shade, haze
       // and cloud also ask where it stands: that must have ebbed away before, or they would leap with it.
       light.direct = uniforms.uDirect.value = ease(0, 0.12, (light.sun.r + light.sun.g + light.sun.b) / Math.max(1e-6, light.sky.r + light.sky.g + light.sky.b));
@@ -297,6 +309,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       uniforms.uShadeX.value = [axisX.x / radius, axisX.y / radius, axisX.z / radius, -axisX.dot(mid) / radius];
       uniforms.uShadeY.value = [axisY.x / radius, axisY.y / radius, axisY.z / radius, -axisY.dot(mid) / radius];
     },
+    get reach() { return radius; },
     after() {
       const map = lamp.shadow.map;
       shape = known !== null && map !== null;

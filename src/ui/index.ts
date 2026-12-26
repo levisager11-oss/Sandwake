@@ -60,6 +60,8 @@ export interface Ui {
   readonly covered: number;
   /** Dark marks on the bright desert by day, bone-white ones at night. */
   ink(day: boolean): void;
+  /** Over a mirror nobody can tell how high one is, no instrument either. */
+  blind: boolean;
   /** One sits in the cabin: what can be read there is not written over the picture as well. `lid`: how far the eyes are shut in between. */
   within(on: boolean, lid: number): void;
   /** The button that leads into the cabin and out again is there. */
@@ -131,6 +133,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     telling = setTimeout(() => { news.classList.remove("on"); telling = setTimeout(nextNews, 1100); }, news0.length ? 4200 : 6500);
   }
   const ui: Ui = {
+    blind: false,
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
     level(now) { menu.level(now); },
     get sheetOpen() { return open; },
@@ -230,7 +233,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
       counted = 0.125;
       const kmh = Math.round(f.speed * 3.6), m = Math.round(f.above), left = Math.round(Math.max(0, 1 - f.strain) * 100);
       if (kmh !== shownSpeed) speed.textContent = String(shownSpeed = kmh);
-      if (m !== shownHigh) high.textContent = String(shownHigh = m);
+      const says = ui.blind ? -1 : m;
+      if (says !== shownHigh) { shownHigh = says; high.textContent = says < 0 ? "\u2013" : String(says); }
       if (left !== shownLeft) { shownLeft = left; for (const p of freshLines) p.style.strokeDasharray = left + " 200"; }
     }
     const hot = f.seized || f.strain > 0.72;

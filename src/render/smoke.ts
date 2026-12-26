@@ -49,7 +49,8 @@ void main() {
   if (jump < 0.05) return;
   vec2 n = -s.zw / jump;
   // A crest belongs to the cell in which it crosses the cell's own middle line.
-  if (n.x < 0.2 || abs(texelFetch(uShape, ivec3(k, ${RING}), 0).z) > 0.98) return;
+  vec2 lies = texelFetch(uShape, ivec3(k, ${RING}), 0).zw;
+  if (n.x < 0.2 || abs(lies.x) > 0.98 || lies.y < 0.0) return; // (less than 0: another land, whose numbers mean something else)
   vec2 from = vec2(k) * POINT, at = seek(from, n), off = at - from;
   if (off.x < -CELL * 0.5 || off.x >= CELL * 0.5) return;
   // The sheet spans from here to the same crest one cell on, where the next sheet begins.

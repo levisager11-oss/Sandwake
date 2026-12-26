@@ -3,9 +3,30 @@
 import { noise, rand2 } from "../../world/noise";
 
 /** What things are made of. The shader knows them by these numbers. */
-export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15;
+export const ROCK = 0, WASH = 1, WOOD = 2, IRON = 3, CLAY = 4, CLOTH = 5, ROPE = 6, ROOM = 7, LAMP = 8, SAND = 9, TURN = 10, POLE = 11, DRESSED = 12, SACK = 13, DEEP = 14, LIFT = 15, BOARD = 16, CRUST = 17, PALE = 18;
+/** For the iron works: the flags on top of a table, what glows by itself, what goes round a level axle, what goes up and down with a beat, and lava. */
+export const FLAGS = 19, HOT = 20, WHEEL = 21, BEAT = 22, LAVA = 23;
+/** What lies there as lava does (instead of a dye): an old flow, a young one, slag, ore, coal. */
+export const OLD = 0, YOUNG = 1, SLAG = 2, ORE = 3, COAL = 4;
+/** What burns (instead of a dye): the fire in a hearth, iron that runs or slag, and light behind a slit. */
+export const FIRE = 0, RUNNING = 1, STEADY = 2;
+/** Leaves (see greens.ts). */
+export const LEAF = 24;
+/** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
+ * boards, reed, sheets of iron, and boards black with tar; and for those in the coast slates, slabs of stone, and the marks of a table on such. */
+export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13, SLATE = 14, PAVED = 15, TABLE_STONE = 16;
+/** Iron can be brass that somebody polishes, or copper that has gone green (instead of a dye); a lamp can be the great one of cut glass. */
+export const BRASS = 2, COPPER = 6, LENS = 1;
 /** Rock that nobody has cut (instead of a dye): dark with varnish like the cliff. */
 export const RAW = 1;
+/** The rock of the canyon, in layers of red and cream (instead of a dye). */
+export const RED = 2;
+/** Walls of that rock: added to the dye of their plaster (see PALE in solid.ts). Dust as red as it comes splashing up on them. */
+export const REDDISH = 16;
+/** Slabs of it (a kind of BOARD, like PAVED). */
+export const PAVED_RED = 17;
+/** Great blocks of a paler, greyer stone (instead of a dye): what they are cut from by the sea. */
+export const GRANITE = 1;
 /** Dyes of cloth and paint. */
 export const LINEN = 0, INDIGO = 1, OCHRE = 2, MADDER = 3, NIGHT = 4, ROSE = 5, SAGE = 6, BROWN = 7, BARE = 8;
 
@@ -46,6 +67,10 @@ export class Kit {
   points = 0;
   /** Corners of what is always drawn, filled from the front, and of small things, filled from the back. */
   big = 0; small = 0;
+  /** So many of the big ones are enough from very far away (0: all of them). */
+  core = 0;
+  /** So many of them, the first ones, are only there from very far away: rock that others draw better close by. */
+  under = 0;
   /** Small things are left out from afar; but not those that stand on the table (from here on, out of the wall):
    * they are close to whoever has landed. */
   tiny = false; table = 1e9;
@@ -55,10 +80,14 @@ export class Kit {
   readonly lamps: Lamp[] = []; readonly people: Person[] = []; readonly beasts: Person[] = [];
   /** Places where birds like to sit, and where they circle when they have been startled. */
   readonly perches: Perch[] = []; readonly circle = { x: 0, y: 24, z: 40, r: 30 };
+  /** The fire of a works whose lamps are white: it has a light of its own colour (see solid.ts). */
+  readonly hearths: { x: number; y: number; z: number; power: number }[] = [];
   /** Threads of smoke: where each rises, how strong. */
-  readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean }[] = [];
+  readonly smokes: { x: number; y: number; z: number; strong: number; steam?: boolean; /** From a great chimney: so wide where it begins (m). */ great?: number }[] = [];
+  /** Flames over a furnace: how high. And sparks: how far they fly. */
+  readonly flames: { x: number; y: number; z: number; high: number }[] = []; readonly sparks: { x: number; y: number; z: number; far: number; many: number }[] = [];
   /** Sand that trickles over edges: from, how wide, how deep it falls. */
-  readonly falls: { x: number; y: number; z: number; wide: number; deep: number }[] = [];
+  readonly falls: { x: number; y: number; z: number; wide: number; deep: number; /** It is water. */ wet?: boolean }[] = [];
   /** Where the rock has been cut away (across, up), and where something stands on the sand (across, up, out). */
   readonly cut: ((x: number, y: number) => boolean)[] = []; readonly built: ((x: number, y: number, z: number) => boolean)[] = [];
   /** How finely things are made: 0 to 2. */
@@ -74,8 +103,8 @@ export class Kit {
   constructor(readonly seed: number) {}
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = null;
-    this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
+    this.points = this.big = this.small = this.core = this.under = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
+    this.hearths.length = this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.flames.length = this.sparks.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */
   roll(): number { return this.beside ? rand2(this.other++, this.seed, 887) : rand2(this.at++, this.seed, 881); }
@@ -84,7 +113,13 @@ export class Kit {
   aside<T>(f: () => T): T { const before = this.beside; this.beside = true; try { return f(); } finally { this.beside = before; } }
   /** What is built now hangs on a rope that goes up and down: from `low` upwards it is the rope itself, up to
    * where that is fast (`high`); it is pulled up by `way` metres. */
-  hoist: { low: number; high: number; way: number; phase: number } | null = null;
+  hoist: { low: number; high: number; way: number; phase: number; /** So far out of the wall it goes on the way (m). */ out?: number } | null = null;
+  /** What is built now goes round an upright axle at x, z, so many radians a second. (It throws no shadow: that would jump.) */
+  spin: { x: number; z: number; speed: number; phase: number } | null = null;
+  /** What is built now goes round a level axle through this place that points to (sin turn, cos turn), so many radians a second. */
+  wheel: { x: number; y: number; z: number; turn: number; speed: number } | null = null;
+  /** What is built now goes up by `way` metres and down again, `speed` times a second; `share`: how much of that each place does. */
+  beat: { share: (x: number, y: number, z: number) => number; way: number; speed: number; phase: number } | null = null;
   /** Dice for what does not matter: how often it is asked hangs on how finely things are made. */
   shake(): number { return rand2(this.shaken++, this.seed, 883); }
   between(a: number, b: number): number { return a + (b - a) * this.roll(); }
@@ -103,7 +138,13 @@ export class Kit {
     this.on[q] = a; this.on[q + 1] = b; this.on[q + 2] = c; this.on[q + 3] = this.stuff === CLOTH ? d + 4 * this.torn : d;
     this.how[q] = this.stuff; this.how[q + 1] = this.dice * 255; this.how[q + 2] = 0; this.how[q + 3] = this.dye;
     const up = this.hoist;
-    if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
+    if (up) { this.on[q] = y <= up.low ? 1 : clamp((up.high - y) / (up.high - up.low), 0, 1); this.on[q + 1] = up.way; this.on[q + 2] = up.phase; this.on[q + 3] = up.out ?? 0; this.how[q] = LIFT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff; }
+    const round = this.spin;
+    if (round) { this.on[q] = round.x; this.on[q + 1] = round.z; this.on[q + 2] = round.speed; this.on[q + 3] = round.phase; this.how[q] = TURN; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff + 32 * Math.min(7, this.dye); }
+    const wheel = this.wheel, beat = wheel ? null : this.beat;
+    if (wheel) { this.on[q] = Math.cos(wheel.turn) * wheel.x - Math.sin(wheel.turn) * wheel.z; this.on[q + 1] = wheel.y; this.on[q + 2] = wheel.speed; this.on[q + 3] = wheel.turn; }
+    if (beat) { this.on[q] = beat.share(x, y, z); this.on[q + 1] = beat.way; this.on[q + 2] = beat.speed; this.on[q + 3] = beat.phase; }
+    if (wheel || beat) { this.how[q] = wheel ? WHEEL : BEAT; this.how[q + 3] = this.stuff === POLE ? this.dye : this.stuff + 32 * Math.min(7, this.dye); }
     this.points = n + 1;
     return n;
   }
@@ -223,14 +264,15 @@ export class Kit {
 
   /** Lets the lamps shine on everything that has been built, a little at a time. */
   *light(): Generator<void> {
-    const { places, faces, how } = this;
+    // (Many are only seen, and give no light.)
+    const { places, faces, how } = this, lamps = this.lamps.filter((l) => l.power > 0);
     for (let n = 0; n < this.points; n++) {
       if ((n & 255) === 255) yield;
       const q = n * 4, o = n * 3, stuff = how[q];
-      if (stuff === ROOM || stuff === LAMP || stuff === DEEP) continue;
+      if (stuff === ROOM || stuff === LAMP || stuff === DEEP || stuff === HOT) continue;
       const x = places[o], y = places[o + 1], z = places[o + 2], soft = stuff === ROPE || stuff === CLOTH ? 1 : 0;
       let sum = 0;
-      for (const l of this.lamps) {
+      for (const l of lamps) {
         const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > l.reach * l.reach * 4) continue;
         const d = Math.sqrt(d2) + 1e-3, c = (dx * faces[q] + dy * faces[q + 1] + dz * faces[q + 2]) / 127 / d, facing = soft ? 0.35 + 0.5 * Math.abs(c) : Math.max(0, c * 0.85 + 0.15);

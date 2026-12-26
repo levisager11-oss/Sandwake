@@ -16,7 +16,7 @@ import { createStorm } from "../src/render/storm";
 import { height } from "../src/world/dunes";
 import { LAYOUTS } from "../src/world/couriers";
 import { fallenHere, placesNear, type Place } from "../src/world/places";
-import type { Craft } from "../src/flight/spec";
+import type { FirstCraft } from "../src/flight/spec";
 import { drifted } from "../src/world/rocks";
 import { before, depth, type Storm } from "../src/world/storm";
 
@@ -87,7 +87,7 @@ async function shot(v: View): Promise<unknown> {
   return { w: W, h: H, data: btoa(o), numbers: { ...places.numbers, plate: plate && +(plate.y - sand(p, plate.x, plate.z)).toFixed(2) } };
 }
 /** Tries places beside the couriers until one is there as it is wanted. */
-function down(craft: Craft, layout: number, name: string, n = 0): Place | null {
+function down(craft: FirstCraft, layout: number, name: string, n = 0): Place | null {
   const all = placesNear(0, 0, 16000).filter((p) => p.kind === "courier");
   for (let k = n * 7; k < all.length; k++) {
     const x = all[k].x + 210, z = all[k].z + 60; fallenHere([{ x, z, turn: k * 1.7 % 6 - 3, craft, leg: 1, name }]);
