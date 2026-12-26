@@ -5,9 +5,12 @@ import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
 import { createFootsteps, type Foot } from "./foot";
 import { createHaulSound, toll, type Way } from "./haul";
+import { createInside, type Mood, type Once, type Room } from "./inside";
 import type { Floor, Land } from "../world/lands";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
+
+export type { Mood, Once, Room, Source, SourceKind } from "./inside";
 
 /** What is around the aircraft, for the ear. Sides go from -1 (left) to 1 (right). */
 export interface Around {
@@ -34,6 +37,10 @@ export interface Around {
   falls?: { far: number; side: number; behind: number } | null;
   /** A bay with a village in it that the tide covers: how far its middle and its bell are (m), on which side; how the water moves (1 it comes, -1 it goes), how full the bay is (0 to 1), and how deep one stands in it (m). */
   tide?: { far: number; tower: number; side: number; comes: number; full: number; deep: number } | null;
+  /** The room one is in, inside a haven, and what is to be heard in it. While it is set the desert is outside: hardly heard, and without its music. Of `ahead` and `inside` one then only hears a storm that passes over the roof. */
+  room?: Room | null;
+  /** One has sat down in there to rest: its music comes in slowly, and goes when one gets up. */
+  rest?: boolean;
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */
@@ -69,6 +76,10 @@ export interface Sound {
   tears(far: number, side: number): void;
   /** The sea closes over one's head. */
   wash(): void;
+  /** Somebody in the room says something: `voice` 0 to 5 (more people than that get one of the same, a little higher or lower), `far` away (m), -1 left to 1 right. Gives back how many seconds it lasts; 0 if it is not heard, or somebody else is speaking just now. */
+  says(voice: number, mood: Mood, far: number, side: number): number;
+  /** Something happens in the room, there. `hard`: 0 to 1. */
+  once(what: Once, far: number, side: number, hard?: number): void;
   /** The lamp is lit, or put out. */
   lamp(on: boolean): void;
   update(f: Flight, dt: number, around: Around): void;
@@ -83,8 +94,8 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 
 interface Rig {
   ctx: AudioContext; out: GainNode; hiss: AudioBuffer;
-  /** All air and sand goes through this: the shell of a cabin. */
-  shell: BiquadFilterNode;
+  /** All air and sand goes through this: the shell of a cabin, and the walls of a haven. */
+  shell: BiquadFilterNode; walls: GainNode;
   air: GainNode; airTone: BiquadFilterNode; rush: GainNode; rushTone: BiquadFilterNode;
   howl: GainNode; howlTone: BiquadFilterNode; sand: GainNode; frame: GainNode;
   wall: GainNode; wallTone: BiquadFilterNode; grit: GainNode; gritTone: BiquadFilterNode;
@@ -129,7 +140,7 @@ function build(): Rig {
   }
   for (let i = 0; i < len; i++) { const k = i < join ? i / join : 1; d[i] = k < 1 ? raw[i] * Math.sqrt(k) + raw[len + i] * Math.sqrt(1 - k) : raw[i]; }
 
-  const shell = ctx.createBiquadFilter(); shell.type = "lowpass"; shell.frequency.value = OPEN; shell.Q.value = 0.4; shell.connect(out);
+  const shell = ctx.createBiquadFilter(); shell.type = "lowpass"; shell.frequency.value = OPEN; shell.Q.value = 0.4; const walls = ctx.createGain(); shell.connect(walls).connect(out);
   const layer = (type: BiquadFilterType, freq: number, q: number, rate = 1): [GainNode, BiquadFilterNode] => {
     const s = ctx.createBufferSource(); s.buffer = hiss; s.loop = true; s.playbackRate.value = rate;
     const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -158,13 +169,13 @@ function build(): Rig {
     for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
   }
   room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
-  return { hall: { send, joined: false }, ctx, out, hiss, shell, fuse, fuseTone, steam, steamTone, rumble, thunder, pour, pourTone, spray, pourSide, surf, surfTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, walls, fuse, fuseTone, steam, steamTone, rumble, thunder, pour, pourTone, spray, pourSide, surf, surfTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
 }
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5, drip = 0;
-  const footsteps = createFootsteps(), haul = createHaulSound(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0;
+  const footsteps = createFootsteps(), haul = createHaulSound(), rooms = createInside(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
@@ -298,20 +309,26 @@ export function createSound(): Sound {
     wash() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 1.1, 300, 2200, 240, 1.3, 0.35); puff(r, 0.8, 1800, 4200, 500, 1.6, 0.5, 0.15); thump(r, 0.7, 70, 26, 0.9); puff(r, 0.5, 240, 150, 90, 2.0, 0.8, 0.5); },
     crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
     strike(hard, far, side) { const r = heard(); if (r) haul.strike(wayOf(r), hard, far, side); }, ropes(own, other, dt) { const r = heard(); if (r) haul.ropes(wayOf(r), own, other, dt); }, tears(far, side) { const r = heard(); if (r) haul.tears(wayOf(r), far, side); },
+    says(voice, mood, far, side) { const r = heard(); return r ? rooms.says(r, voice, mood, far, side) : 0; }, once(what, far, side, hard) { const r = heard(); if (r) rooms.once(r, what, far, side, hard); },
     update(f, dt, around) {
-      const { ahead, inside } = around;
       const r = rig;
       if (!r || r.ctx.state !== "running") return;
+      // Inside a haven one hears the room, and next to nothing of what is out there. What it takes is fetched as soon as one climbs out onto the table, and let go of a minute after one has left.
+      const room = around.room ?? null, ahead = room ? 1e9 : around.ahead, inside = room ? 0 : around.inside;
+      if (room || around.foot && around.landed && around.table < 90) { away = 0; r.samples.within(true); } else if ((away += dt) > 60) r.samples.within(false);
+      rooms.step(r, room, room ? clamp(around.inside + 0.45 * smooth(1100, 60, around.ahead), 0, 1) : 0, dt, s.on && !quiet);
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);
       // The wind sings higher round small wings and rumbles in great ones.
       const tone = s.size ** -0.4, body = s.size ** 0.35;
-      footsteps.step(quiet || !s.on ? null : around.foot, r.samples, (...p) => puff(r, ...p), to, dt);
+      footsteps.step(quiet || !s.on ? null : around.foot, r.samples, (...p) => puff(r, ...p), to, dt, room ? (f, side) => rooms.tread(r, f, side) : null);
       // On foot one hears the desert itself: wind that comes and goes at the ear.
       gust += (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) - gust) * Math.min(1, dt);
       const v = f.crashed ? 0 : around.foot ? 13 + 12 * gust + 3 * around.foot.pace : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));
-      const deep = around.foot?.indoors ?? 0;
-      to(r.shell.frequency, around.cabin ? SHUT + 900 * k : OPEN * (1 - deep) ** 2 + 420 * deep, 0.09);
+      const deep = room ? 0 : around.foot?.indoors ?? 0;
+      // (Through the walls now and then a gust.)
+      to(r.walls.gain, room ? 0.05 + 0.22 * gust ** 3 : 1, room ? 0.2 : 0.1);
+      to(r.shell.frequency, room ? 330 : around.cabin ? SHUT + 900 * k : OPEN * (1 - deep) ** 2 + 420 * deep, 0.09);
       if (deep > 0.02 !== r.hall.joined) { r.hall.joined = !r.hall.joined; if (r.hall.joined) r.out.connect(r.hall.send); else r.out.disconnect(r.hall.send); }
       if (r.hall.joined) to(r.hall.send.gain, 0.42 * deep, 0.2);
       to(r.air.gain, (0.03 + 0.13 * Math.min(2.4, k * k) + 0.09 * pull) * body);
@@ -342,10 +359,10 @@ export function createSound(): Sound {
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }
       if (gale) to(gale.gain.gain, 3.8 * inside, 0.2);
-      if (place) { to(place.gain.gain, 0.5 * smooth(210, 30, around.table), 0.3); to(place.pan.pan, around.tableSide * 0.7, 0.3); }
+      if (place) { to(place.gain.gain, room ? 0 : 0.5 * smooth(210, 30, around.table), 0.3); to(place.pan.pan, around.tableSide * 0.7, 0.3); }
       for (const kind of ["warm", "cold", "left"] as const) {
         // One hears it on the last part of the approach, and all the more once the wings are still.
-        const much = around.haven === kind ? smooth(330, 60, around.table) * (around.landed ? 1 : 0.45) : 0;
+        const much = around.haven === kind && !room ? smooth(330, 60, around.table) * (around.landed ? 1 : 0.45) : 0;
         if (much > 0.01) homes[kind] ??= r.samples.loop(`haven-${kind}`);
         const home = homes[kind];
         if (home) { to(home.gain.gain, 0.42 * much, 0.8); to(home.pan.pan, around.tableSide * 0.4, 0.5); }

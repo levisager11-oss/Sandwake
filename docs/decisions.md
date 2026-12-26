@@ -396,3 +396,17 @@ changed with a word.
   - *Four kinds of stone* (`tools/stone`), each a real relief: squared blocks, small courses for dome and arches (as large at the top as at the foot), old plaster, worn slabs. One looks into the joints as one passes by, and right before a wall one sees its grains. 0.9 MB for all rooms together.
   - *No wall repeats itself*: courses are shifted wherever they begin anew, and what has fallen off the plaster is worked out for each place, more of it low down where it is damp.
   - *Pale all the same*: stones differ only a little in colour. With the full difference the hall was orange and restless.
+
+## 1.3, part 2: sounds and voices
+
+- **A language without a single sound that bursts from the lips** (`src/audio/tongue.ts`): people speak through cloth, against the wind, and save their breath. No p, b, t, d, k, g, no r, no hard s; all languages we know of have some of these, so it should not sound like one of them. The first beat of a word is the high one, then it sinks.
+  A greeting is *nølvue*, warmth. It was given to the voices in signs for sounds, not in letters, or each would have read it in its own mother tongue's way.
+- **Was it understood?** A machine that writes down speech, and was told nothing, wrote the words of two voices almost as they were meant ("Nölvue. Menölo anve lumwesh"), took them for no language (15 % Esperanto, 31 % English) and found one real word, "me", where somebody said *hwe*. That one was cut out; the young woman still says it once.
+- **ElevenLabs:** 4,968 credits (119,705 before, 124,673 after): six voices in seven takes of 20 to 50 s 2,597, two tries for the resting music 862 each, ten short takes of fire, wheel, water, cloth and stones 126, and having two takes written down 521: a first try had cost nothing, and the price of these two was not asked for beforehand.
+- **The first resting piece was thrown away:** one chord every three seconds exactly, each 30 dB louder than the silence before it. The second begins with strings alone for 40 s, then a guitar comes in. It had a jump of 20 dB there; it was evened out afterwards (from 17 to 8 dB between its quiet and loud parts) and is as loud as all the others.
+  It has a gentle, even motion (0.75 s), which none of the others has.
+- **Files:** 114 pieces of speech in six files, one for each voice, with a table of where each begins; fire and wheel as loops; water, cloth and stones in one file. 0.92 MB, and 1.38 MB for the music. None of it comes with the game: it is fetched once somebody climbs out onto a haven's table, the music when somebody sits down, and what was unpacked is let go of a minute after one has left.
+- **Everything else is made live** (`src/audio/inside.ts`): sparks, drops in the well, the draught, a boiling pot, a sleeper's breath, steps on stone, dust, tiles, the storm over the roof. So nothing in there repeats itself, and without the recordings a haven is only without voices.
+- **Two rooms answer**, the great hall for some three seconds, a room full of cloth hardly at all, and `size` lies between them. What comes from the walls comes from both sides, wherever somebody stands.
+- **Nobody interrupts:** a sentence waits until the other one is over; one laughs, hums and nods along; never do more than two speak. A voice never says the same thing twice in a row.
+- **Listening to it:** `dev/hear.html`. Levels were balanced by numbers only (`window.hear.render`): somebody muttering beside one is as loud as a fire at the same distance, a call 8 dB louder. Nobody has heard it yet.
