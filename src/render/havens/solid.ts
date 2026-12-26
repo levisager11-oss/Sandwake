@@ -520,7 +520,10 @@ vec3 made(vec3 V, float dist) {
 }
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist;
-  oColour = vec4(through(made(V, dist), vPos, V, dist), 1.0);
+  // (On a line of its own: Microsoft's compiler gives up, "invalid access of unbound variable", where a function that returns in many places stands inside the
+  // call of another one. It only says so with the first picture, and then the browser has no graphics any more.)
+  vec3 seen = made(V, dist);
+  oColour = vec4(through(seen, vPos, V, dist), 1.0);
 }
 `;
 
