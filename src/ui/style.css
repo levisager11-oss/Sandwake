@@ -333,7 +333,7 @@
 .mate em::before { content: ""; position: absolute; inset: -46px; border-radius: 50%; background: radial-gradient(circle, var(--c) 0, transparent 66%); opacity: .55; z-index: -1; animation: signs 1.2s ease-in-out 3; }
 .mate.signs em { display: grid; } .mate.aside em { margin: -17px 0 0 -44px; } .mate.aside.left em { margin-left: 10px; } .mate.aside.signs b { display: none; }
 @keyframes signs { 0%, 100% { transform: scale(.5); opacity: 0; } 35% { transform: scale(1); opacity: .6; } }
-.mate.down em { display: grid; } .mate.down.aside b { display: block; } .mate.down em::before { animation-iteration-count: infinite; animation-duration: 2.2s; }
+.mate.down em, .mate.warns em { display: grid; } .mate.down.aside b { display: block; } .mate.warns em { margin-top: -17px; } .mate.warns b { margin-top: 20px; } .mate.warns.aside b { margin-top: 30px; } .mate.down em::before { animation-iteration-count: infinite; animation-duration: 2.2s; }
 #ui .way-out.second { bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 34px; padding: 0 14px 1px; font-size: 15px; border-width: 1px; opacity: .8; } @media (max-height: 340px) { #ui .way-out.second { bottom: 58px; } }
 /* On a second seat one only looks. */
 #ui.riding .marks, #ui.riding:not(.mends) .ring { display: none; }

@@ -3,7 +3,7 @@ import type { World } from "../core/types";
 import { createClock, type Clock } from "./clock";
 import { createFriend, type Friend } from "./friend";
 import type { Line } from "./line";
-import { take, type Word } from "./word";
+import { foreign, take, type Word } from "./word";
 
 /** Seats beside one's own; a word every so often (ms); and whoever has been silent for longer than this (s) is gone. */
 export const SEATS = 3, EVERY = 100, SILENT = 60;
@@ -19,6 +19,8 @@ export interface Group {
   /** Once a picture, at `now` by one's own clock (ms). */
   step(now: number): void;
   readonly numbers: Numbers;
+  /** Somebody is there whose game has another version. */
+  readonly strange: boolean;
   close(): void;
 }
 
@@ -27,12 +29,12 @@ interface Known { friend: Friend; clock: Clock; /** Their clock in their last wo
 /** `mine`: one's own word. `clock`: one's own time (ms), the same that `step` is called with. */
 export function createGroup(line: Line, o: { mine(n: number, now: number): Word; world: World; clock?(): number; /** Every word that counts, and how old it is (ms). */ heard?(from: string, w: Word, ago: number, now: number): void }): Group {
   const known = new Map<string, Known>(), friends = new Map<string, Friend>(), clock = o.clock ?? (() => performance.now()), numbers: Numbers = { delay: 0, loop: 0, sway: 0, lost: 0, heard: 0, off: 0 };
-  let n = 0, next = -Infinity, closed = false, count = 0, since = clock();
+  let n = 0, next = -Infinity, closed = false, strange = false, count = 0, since = clock();
   const drop = (who: string): void => { known.delete(who); friends.delete(who); };
   line.gone(drop);
   line.hear((from, what) => {
     const w = closed || from === line.me ? null : take(what), now = clock();
-    if (!w) return;
+    if (!w) { if (!closed && from !== line.me && foreign(what)) strange = true; return; }
     let k = known.get(from);
     if (!k) {
       if (known.size >= SEATS) return;
@@ -50,7 +52,7 @@ export function createGroup(line: Line, o: { mine(n: number, now: number): Word;
     if (!k.friend.jumped) numbers.off += (Math.min(9, k.friend.off) - numbers.off) * 0.05;
   });
   return {
-    friends, numbers,
+    friends, numbers, get strange() { return strange; },
     step(now) {
       if (closed) return;
       if (now >= next) {

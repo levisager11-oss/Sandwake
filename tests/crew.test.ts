@@ -5,6 +5,7 @@ import { SPECS } from "../src/flight/spec";
 import { createCrew, type Crew } from "../src/net/crew";
 import type { Line } from "../src/net/line";
 import { takeShared } from "../src/net/told";
+import { say, TALK } from "../src/net/word";
 import { fresh, meet, setOff, type Spot } from "../src/run/together";
 import { windAt } from "../src/world/air";
 import { height } from "../src/world/dunes";
@@ -36,6 +37,18 @@ describe("a crew", () => {
     // One says something, and all know it.
     g.all[2].crew.set({ ...fresh(), doing: "down", flare: 4 }); g.all[2].crew.sign(2); g.run(1);
     for (const d of g.all) { const p = d.crew.people.get(g.all[2].crew.me)!; expect(p.facts.doing).toBe("down"); expect(p.sign).toEqual([1, 2]); }
+  });
+  it("a warning says where to look, any other signal does not", () => {
+    const g = devices(2); g.run(3); const [a, b] = g.all, seen = () => a.crew.people.get(b.crew.me)!;
+    b.crew.sign(1, { x: 1200.4, y: 33.3, z: -900.2 }); g.run(1); expect(seen().sign).toEqual([1, 1]); expect(seen().mark).toEqual([1200, 33, -900]);
+    b.crew.sign(3); g.run(1); expect(seen().sign).toEqual([2, 3]); expect(seen().mark).toBe(null);
+  });
+  it("a game of another version is noticed, and nothing it says is believed", () => {
+    const g = devices(2); g.run(3); const [a, b] = g.all; expect(a.crew.strange).toBe(false);
+    const { kind, sail, f, hands } = { kind: "heron" as const, sail: null, f: createFlight(SPECS.heron, { x: 0, y: 100, z: 0, heading: 0, speed: 40 }), hands: { x: 0, y: 0, beat: 0, fold: 0 } }, word = say(kind, sail, f, hands, 1, 0);
+    a.hear("other", { ...word, v: TALK + 1 }); a.hear("older", { ...word, v: undefined }); g.run(0.5); expect(a.crew.people.size).toBe(2); expect(a.crew.strange).toBe(true);
+    // (Rubbish is just rubbish, not another version.)
+    b.hear("x", "hello"); b.hear("x", { a: 1 }); g.run(0.5); expect(b.crew.strange).toBe(false);
   });
   it("only the keeper can set out, and then all are on the way", () => {
     const g = devices(3); g.run(3);

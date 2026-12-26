@@ -501,6 +501,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     watch(on) { if (on) { fell = -1; ui.veil(0); alone(); } body.group.visible = !on; chase.reset(f); },
     project(x, y, z) { spot3.set(x - stage.origin.x, y, z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse); const front = spot3.z < 0; spot3.applyMatrix4(stage.camera.projectionMatrix); return { x: spot3.x * 0.5 + 0.5, y: 0.5 - spot3.y * 0.5, front }; },
     sound(which, at) { if (at) sound.signal(which, Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z), sideOf(at.x, at.z)); else sound.signal(which, 0, 0); },
+    looks() {
+      ahead0.set(0, 0, -1).applyQuaternion(stage.camera.quaternion); let far = 30;
+      for (; far < 900; far += Math.max(6, far * 0.03)) { const x = eye.x + ahead0.x * far, y = eye.y + ahead0.y * far, z = eye.z + ahead0.z * far; if (y < height(x, z) || nearestStone(x, y, z, near, course.tables).d < 0) break; }
+      return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
+    },
     told() {}, over(points) { settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });

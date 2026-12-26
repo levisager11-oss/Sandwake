@@ -9,7 +9,7 @@ const WORDS = [C.yellow, C.violet, C.red, C.blue] as const;
 /** What somebody is called: by their name, or by their colour. */
 export const called = (name: string, seat: number): string => name || WORDS[seat] || "?";
 
-export interface Mate { id: string; name: string; seat: number; /** Where on the screen (0 to 1), in front of the camera at all, and how far away (m). */ x: number; y: number; front: boolean; far: number; /** On foot, waiting to be fetched. */ down?: boolean }
+export interface Mate { id: string; name: string; seat: number; /** Where on the screen (0 to 1), in front of the camera at all, and how far away (m). */ x: number; y: number; front: boolean; far: number; /** On foot, waiting to be fetched. */ down?: boolean; /** Not somebody, but a place somebody warns of. */ warns?: boolean }
 /** A line about somebody in the haven. `state`: a few words. */
 export interface Row { name: string; seat: number; state: string; done: boolean }
 export interface CrewUi {
@@ -29,7 +29,7 @@ const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.k
 export function createCrewUi(root: HTMLElement): CrewUi {
   const box = el("div", "mates"), list = el("div", "crew"), plate = el("div", "plate group"); list.hidden = plate.hidden = true;
   root.append(box, list, plate);
-  interface Tag { down: boolean; under: number; sign: HTMLElement; signed: number; e: HTMLElement; name: HTMLElement; way: HTMLElement; shown: number; place: string; text: string }
+  interface Tag { down: boolean; warns: boolean; under: number; sign: HTMLElement; signed: number; e: HTMLElement; name: HTMLElement; way: HTMLElement; shown: number; place: string; text: string }
   const tags = new Map<string, Tag>(); let W = 0, H = 0, sized = 0, said = "";
   return {
     mates(all, dt) {
@@ -37,16 +37,17 @@ export function createCrewUi(root: HTMLElement): CrewUi {
       for (const [id, t] of tags) if (!all.some((m) => m.id === id)) { t.e.remove(); tags.delete(id); }
       for (const m of all) {
         let t = tags.get(m.id);
-        if (!t) { const e = el("div", "mate"), name = el("b", ""), way = el("i", ""), sign = el("em", ""); e.append(way, sign, name); e.style.setProperty("--c", COLOURS[m.seat] ?? "#fff"); box.append(e); tags.set(m.id, t = { down: false, under: 0, e, name, way, sign, signed: 0, shown: 0, place: "", text: "" }); }
+        if (!t) { const e = el("div", "mate"), name = el("b", ""), way = el("i", ""), sign = el("em", ""); e.append(way, sign, name); e.style.setProperty("--c", COLOURS[m.seat] ?? "#fff"); box.append(e); tags.set(m.id, t = { down: false, warns: false, under: 0, e, name, way, sign, signed: 0, shown: 0, place: "", text: "" }); }
         const inside = m.front && m.x > 0.03 && m.x < 0.97 && m.y > 0.04 && m.y < 0.95;
         // Its name when one looks at it, or when it is so far off that one would not know it; it fades by itself. Beside the picture there is only a thin mark.
         if (t.signed > 0 && (t.signed -= dt) <= 0) t.e.classList.remove("signs");
         if (!!m.down !== t.down) { t.down = !!m.down; t.e.classList.toggle("down", t.down); if (t.down) t.sign.innerHTML = icon(2); }
-        const wanted = t.signed > 0 || m.down || !inside || m.far > 400 || Math.hypot(m.x - 0.5, (m.y - 0.45) * 0.6) < 0.16 ? 1 : 0;
+        if (m.warns && !t.warns) { t.warns = true; t.e.classList.add("warns"); t.sign.innerHTML = icon(1); }
+        const wanted = t.signed > 0 || m.down || m.warns || !inside || m.far > 400 || Math.hypot(m.x - 0.5, (m.y - 0.45) * 0.6) < 0.16 ? 1 : 0;
         t.shown += (wanted - t.shown) * (1 - Math.exp(-(wanted ? 6 : 1.1) * dt));
         const under = inside ? Math.round(clamp(700 / m.far, 9, 46) / 4) * 4 : 0; if (under !== t.under) t.e.style.setProperty("--under", (t.under = under) + "px");
         const px = inside ? m.x * W : (m.front ? m.x > 0.5 : m.x < 0.5) ? W - 13 : 13, py = inside ? m.y * H + clamp(700 / m.far, 9, 46) : clamp(m.front ? m.y : 0.5, 0.2, 0.75) * H;
-        const place = `translate3d(${Math.round(px * 2) / 2}px, ${Math.round(py * 2) / 2}px, 0)`, text = inside ? [called(m.name, m.seat), far(m.far)].filter(Boolean).join(" · ") : far(m.far);
+        const place = `translate3d(${Math.round(px * 2) / 2}px, ${Math.round(py * 2) / 2}px, 0)`, text = m.warns ? Math.round(m.far / 10) * 10 + " m" : inside ? [called(m.name, m.seat), far(m.far)].filter(Boolean).join(" · ") : far(m.far);
         if (place !== t.place) t.e.style.transform = t.place = place;
         if (text !== t.text) t.name.textContent = t.text = text;
         t.e.classList.toggle("aside", !inside); t.e.classList.toggle("left", px < W / 2);

@@ -22,7 +22,7 @@ export interface Person {
   name: string;
   /** 0 to 3; -1 as long as nobody has given them one. */
   seat: number;
-  facts: Facts; sign: [many: number, which: number];
+  facts: Facts; sign: [many: number, which: number]; mark: [x: number, y: number, z: number] | null;
   /** See `Said`. */
   harm: number[]; spares: number; fix: [many: number, place: number];
   /** Their aircraft as one sees it; none for oneself. */
@@ -40,11 +40,14 @@ export interface Crew {
   /** Everybody who is there, oneself included. */
   readonly people: ReadonlyMap<string, Person>;
   readonly numbers: Numbers;
+  /** Somebody is there whose game has another version. */
+  readonly strange: boolean;
   /** The group's clock (s). */
   time(now: number): number;
   /** What is so with oneself. */
   set(facts: Facts): void;
-  sign(which: number): void;
+  /** A signal, and where it points to. */
+  sign(which: number, at?: { x: number; y: number; z: number } | null): void;
   /** Something is mended on the aircraft that carries one. */
   fixed(place: number): void;
   call(name: string): void;
@@ -66,7 +69,7 @@ export function createCrew(line: Line, o: {
   const clock = o.clock ?? (() => performance.now()), people = new Map<string, Person>();
   let shared = meet(o.seed, o.hour), keeper = "", known = false, began = clock(), listens = began + LISTENS, last = began, worked = -Infinity;
   let offset = -began; // from one's own clock to the group's (ms)
-  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, joined: began };
+  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, joined: began };
   const time = (now: number): number => Math.max(0, (now + offset) / 1000);
   const before = (a: Person, b: Person): boolean => Math.abs(a.joined - b.joined) < ALIKE ? a.id < b.id : a.joined < b.joined;
   const alive = (p: Person): boolean => p.me || !!p.friend && p.friend.silent * 1000 < PATIENCE;
@@ -75,16 +78,16 @@ export function createCrew(line: Line, o: {
     world: o.world, clock,
     mine(n, now) {
       const { kind, sail, f, hands } = o.flight(), w = say(kind, sail, f, hands, n, now);
-      w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
+      w.p = { ...self.facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
       const on = o.afoot?.(); if (on) w.w = on;
       if (keeper === self.id && known) w.g = { ...shared, come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;
     },
     heard(from, w, ago, now) {
       if (!w.p) return;
-      const { name, since, sign, harm, spares, fix, ...facts } = w.p, joined = now - ago - since; let p = people.get(from);
-      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, harm, spares, fix, friend: null, walks: null, joined });
-      Object.assign(p, { name, facts, sign, harm, spares, fix, joined: Math.min(p.joined, joined), friend: group.friends.get(from) ?? null });
+      const { name, since, sign, mark, harm, spares, fix, ...facts } = w.p, joined = now - ago - since; let p = people.get(from);
+      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, mark, harm, spares, fix, friend: null, walks: null, joined });
+      Object.assign(p, { name, facts, sign, mark, harm, spares, fix, joined: Math.min(p.joined, joined), friend: group.friends.get(from) ?? null });
       if (!w.w) p.walks = null; else (p.walks ??= createStroller()).hear(w.w, ago, now);
       if (!w.g) return;
       // Whose word holds? The keeper's; that of one who took over later; and of two that began at once, the one who was there first.
@@ -104,8 +107,8 @@ export function createCrew(line: Line, o: {
     if (changed || Object.keys(shared.seats).length !== Object.keys(seats).length) shared = { ...shared, seats };
   }
   return {
-    get me() { return self.id; }, get keeper() { return keeper; }, get shared() { return shared; }, people, numbers: group.numbers, time,
-    set(facts) { self.facts = facts; }, sign(which) { self.sign = [self.sign[0] + 1, which]; }, call(name) { self.name = name; }, fixed(place) { self.fix = [self.fix[0] + 1, place]; },
+    get me() { return self.id; }, get keeper() { return keeper; }, get shared() { return shared; }, people, numbers: group.numbers, time, get strange() { return group.strange; },
+    set(facts) { self.facts = facts; }, sign(which, at) { self.sign = [self.sign[0] + 1, which]; self.mark = at ? [Math.round(at.x), Math.round(at.y), Math.round(at.z)] : null; }, call(name) { self.name = name; }, fixed(place) { self.fix = [self.fix[0] + 1, place]; },
     change(fn) { if (!known || keeper !== self.id) return false; shared = fn(shared, time(last), [...people.values()].filter((p) => p.seat >= 0 || p.me).sort((a, b) => a.seat - b.seat).map((p) => p.id)); return true; },
     step(now) {
       if (!self.id && line.me) { self.id = line.me; people.set(self.id, self); }

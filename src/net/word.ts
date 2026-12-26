@@ -8,7 +8,12 @@ import type { Shared } from "../run/together";
 import { takeSaid, takeShared, type Said } from "./told";
 import { takeAfoot, type OnFoot } from "./stroller";
 
+/** Goes up by one whenever anything about a word changes, or a rule that all games have to work out alike: two versions cannot fly together. */
+export const TALK = 2;
+
 export interface Word {
+  /** See `TALK`. */
+  v: number;
   /** Counts up, and the clock of whoever says it (ms). */
   n: number; c: number;
   /** The aircraft and its sail. */
@@ -39,18 +44,21 @@ const near = (v: number, fine: number): number => Math.round(v * fine) / fine;
 export function say(kind: Craft, sail: SailId | null, f: Flight, hands: Controls, n: number, c: number): Word {
   const list: number[] = FIELDS.map(([key, fine, lo, hi]) => near(Math.min(hi, Math.max(lo, key === "heading" || key === "roll" ? f[key] - TURN * Math.round(f[key] / TURN) : f[key])), fine));
   list.push((f.seized ? SEIZED : 0) | (f.onSand ? SAND : 0) | (f.crashed ? CRASHED : 0) | (f.dropped > 0 ? RIGHT : f.dropped < 0 ? LEFT : 0));
-  return { n, c: Math.round(c), k: kind, s: sail, f: list, h: [near(hands.x, 100), near(hands.y, 100), near(hands.beat, 100), near(hands.fold, 100)] };
+  return { v: TALK, n, c: Math.round(c), k: kind, s: sail, f: list, h: [near(hands.x, 100), near(hands.y, 100), near(hands.beat, 100), near(hands.fold, 100)] };
 }
 
 const number = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && v >= lo && v <= hi;
+/** Said by a game of another version? */
+export const foreign = (told: unknown): boolean => typeof told === "object" && !!told && "n" in told && "f" in told && (told as { v?: unknown }).v !== TALK;
 /** What was heard, if it makes sense. */
 export function take(told: unknown): Word | null {
   if (typeof told !== "object" || !told) return null;
-  const { n, c, k, s, f, h, e, p, g, w } = told as Record<string, unknown>;
+  const { v, n, c, k, s, f, h, e, p, g, w } = told as Record<string, unknown>;
+  if (v !== TALK) return null;
   if (!number(n, 0, 1e12) || !number(c, -1e15, 1e15) || !CRAFTS.includes(k as Craft)) return null;
   if (!Array.isArray(f) || f.length !== FIELDS.length + 1 || !FIELDS.every(([, , lo, hi], i) => number(f[i], lo, hi)) || !number(f[FIELDS.length], 0, 31)) return null;
   if (!Array.isArray(h) || h.length !== 4 || !number(h[0], -1, 1) || !number(h[1], -1, 1) || !number(h[2], 0, 1) || !number(h[3], 0, 1)) return null;
-  const word: Word = { n, c, k: k as Craft, s: typeof s === "string" && hasSail(k as Craft, s) ? s : null, f: [...f] as number[], h: [h[0], h[1], h[2], h[3]] };
+  const word: Word = { v: TALK, n, c, k: k as Craft, s: typeof s === "string" && hasSail(k as Craft, s) ? s : null, f: [...f] as number[], h: [h[0], h[1], h[2], h[3]] };
   if (typeof e === "object" && e) {
     const all = Object.entries(e).slice(0, 8).filter((q): q is [string, [number, number]] => q[0].length < 65 && Array.isArray(q[1]) && number(q[1][0], -1e15, 1e15) && number(q[1][1], 0, 1e9));
     if (all.length) word.e = Object.fromEntries(all.map(([who, [at, held]]) => [who, [at, held]]));
