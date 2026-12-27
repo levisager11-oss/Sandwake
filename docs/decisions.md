@@ -436,3 +436,14 @@ They saw behind the stair, got into people, found the doors weird, did not under
 - **Collision.** Every obstacle pushes one out by the shortest way (`ring`, `doorway` in `hall.ts`); before, corners threw one aside by up to half a metre. `tests/walkers.test.ts` sends dozens of walkers through all three houses and allows no step over 11 cm. It also found that the right side of the hidden room counted as the hall, 15 metres away.
 - **People take up room**: 86 cm, and for whoever sits their knees before them. Between somebody and a wall one simply stops (`src/inside/keep.ts`). They themselves do not come nearer than a metre.
 - **The game says how it goes.** The design had said: without words. Nobody could understand it so. Now every move that is shown has one sentence, one's own hollows have rings, dots show where the stones will fall, both scores stand beside the bowls, and *How it goes* says it once more. After one whole game the sentences stay away. Whoever sits down before the board is ready no longer waits for ever.
+
+### The standard, and part 3: the trail (2026-12-27)
+
+The owner measured (iPhone 17: 60 pictures a second in the hall, also under the storm) and said: it feels right, it is good enough as the standard, but there is still room to improve.
+
+- **What was improved at once**: the things one has before one's eyes while playing and cooking is watched. Carpets are painted with curves (`paint.py`) and get their knots from the graphics card, one colour for every knot, only as near as one can see them; pots, jars, bread and onions are curves and no longer polygons; cushions have a seam and wool is never smooth; flour lies on the table without an edge; the chest has a lid, bands and a hasp.
+- **Two mistakes found on the way**: flames were moved towards the eye so that their pots did not swallow them, which put them beside their lamps at the edge of the picture; now only their depth moves. *Measure* never had the side rooms built, so they were missing in its answer: the first numbers for them come with the next run.
+- **The trail** (`src/inside/trail.ts`): `kindOf` says which of the six insides a haven has, `BUILT` which of them exist. Gates, waves on the map and waves on the way cards all follow from these two, so nothing ever leads to a gate that is shut. As long as only the dunes are built there is no second wave to follow.
+- **The picture of six** appears when one has taken a tile, the new one slides into its place, and it stands small in a corner of the map from then on; a tap makes it large. The place all boats are bound for lies where four tiles meet.
+- Two badges: *A Piece of Blue* and *The Whole Picture*.
+- The other lands lie some fifty kilometres from the start. How one gets to hear of a haven that far away has to be decided with the next inside.
