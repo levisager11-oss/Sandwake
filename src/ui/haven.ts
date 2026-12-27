@@ -10,6 +10,8 @@ export interface HavenUi {
   /** `craft`: what it is for, by name. */
   gains(place: string, list: Choice[], pick: (c: Choice) => void, craft: string): void;
   ways(x: number, z: number, storm: number, list: Way[], pick: (w: Way) => void): void;
+  /** Whether something is to be found inside of that haven that one still lacks: then its card carries a small wave. */
+  leads?: (to: Way["to"]) => boolean;
   /** Moves the mark (-1, 1) or takes what is marked (0). */
   steer(by: -1 | 0 | 1): void;
   hide(): void;
@@ -18,6 +20,8 @@ export interface HavenUi {
 const text = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const km = (m: number): string => (m / 1000).toFixed(1) + " " + T.km;
 
+/** The small wave that leads to the next tile (inside/trail.ts). */
+export const WAVE = `<svg class="wavelet" viewBox="0 0 24 14" role="img" aria-label="${T.tileHere}"><path d="M1 12C6 12 7 2 13 2c4 0 6 3 5 6-1 2-4 2-4 0 0-1 1-2 2-1M13 12h10"/></svg>`;
 export function createHavenUi(root: HTMLElement): HavenUi {
   const box = document.createElement("div");
   box.className = "choice"; box.hidden = true;
@@ -39,7 +43,8 @@ export function createHavenUi(root: HTMLElement): HavenUi {
     requestAnimationFrame(() => box.classList.add("on"));
   }
 
-  return {
+  const ui: HavenUi = {
+    leads: () => false,
     get open() { return open; },
     gains(place, list, pick, craft) {
       box.className = "choice";
@@ -70,9 +75,10 @@ export function createHavenUi(root: HTMLElement): HavenUi {
       const hatch = Array.from({ length: 34 }, (_, i) => `<path d="M${i * 10 - 20} 150l16-26"/>`).join("");
       const picture = `<svg class="chart" viewBox="0 0 300 140" aria-hidden="true">${dunes}<g class="front">${hatch}<path d="M0 126q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/></g>${lines}<path class="here" d="M${(mid - 9).toFixed(1)} ${(base - 2).toFixed(1)}c4-5 7-4 9 0 2-4 5-5 9 0"/>${marks}</svg>`;
       onMark = (i) => { box.querySelectorAll(".route, .town").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
-      show(T.chooseWay, picture, list, (w) => `${w.great ? sign(w.great) : sign(w.cargo.what)}<span><b>${text(w.to.name)}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${w.great ? `<em>${C[w.great]}</em>` : T[w.cargo.what] + ", " + T[w.cargo.kind]}</i></span>`, pick);
+      show(T.chooseWay, picture, list, (w) => `${w.great ? sign(w.great) : sign(w.cargo.what)}<span><b>${text(w.to.name)}${ui.leads?.(w.to) ? WAVE : ""}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${w.great ? `<em>${C[w.great]}</em>` : T[w.cargo.what] + ", " + T[w.cargo.kind]}</i></span>`, pick);
     },
     steer(by) { if (!open) return; if (by) mark(at + by); else buttons[at]?.click(); },
     hide() { open = false; box.classList.remove("on"); box.hidden = true; root.classList.remove("choosing"); },
   };
+  return ui;
 }

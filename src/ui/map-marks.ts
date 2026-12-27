@@ -5,7 +5,7 @@ import { rand2 } from "../world/noise";
 import type { Storm } from "../world/storm";
 import { CLOTH, INK } from "./map-ink";
 
-export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
+export type MarkKind = "wave" | "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
 /** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
 export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
 
@@ -18,6 +18,8 @@ const SPIRE = "M-9.4 3.4V-7L-5.8-17L-2.2-7V3.4Z", GABLE = "M1.8 3.4V-1.8L6.2-7L1
 const TOWER = "M-7 6L-6.4-2.6A6.4 6.4 0 0 1 6.4-2.6L7 6Z";
 interface Sign { /** Filled with cloth, drawn, and filled with ink. */ ground?: string; line: string; solid?: string; wide: number }
 const SIGNS: Readonly<Record<MarkKind, Sign>> = {
+  // The small wave beside a haven in which there is something one still lacks.
+  wave: { line: "M-9 4.5C-4.6 4.5-4-4.5 1.4-4.5C5-4.5 6.6-2 5.8.4C5.2 2.2 2.6 2 2.7.3C2.8-.6 3.6-1.1 4.3-.6M1.4 4.5H9", wide: 1.9 },
   // Havens carry a ring: with a flame, with a closed eye of a gate, or broken and full of sand.
   warm: { ground: RING, line: RING, solid: "M0-5.2C2.9-1.6 3.7 0 3.7 1.7A3.7 3.7 0 0 1-3.7 1.7C-3.7 0-2.9-1.6 0-5.2ZM0 .4C-1.2 1.6-1.5 2.4-1.5 3A1.5 1.5 0 0 0 1.5 3C1.5 2.4 1.2 1.6 0 .4Z", wide: 1.7 },
   cold: { ground: RING, line: RING + "M-5 0L0-4.4L5 0L0 4.4Z", solid: "M0-1.5L1.7 0L0 1.5L-1.7 0Z", wide: 1.7 },

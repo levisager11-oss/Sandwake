@@ -26,7 +26,7 @@ export interface Make {
   /** A box with worn edges: the middle of its foot, half its width and depth, its height, how it is turned. */
   box(name: string, stuff: Stuff, x: number, y: number, z: number, hx: number, h: number, hz: number, turn?: number, more?: { top?: Stuff | null; below?: boolean; worn?: number }): void;
   /** Turned on a wheel: its outline as radius and height from below upwards. `inner`: one looks into it. */
-  turned(name: string, stuff: Stuff, x: number, y: number, z: number, outline: readonly (readonly [number, number])[], more?: { round?: number; fine?: number; inner?: boolean; squash?: number; turn?: number }): void;
+  turned(name: string, stuff: Stuff, x: number, y: number, z: number, outline: readonly (readonly [number, number])[], more?: { round?: number; fine?: number; inner?: boolean; squash?: number; turn?: number; /** Its outline has no corners. Clay, glaze and bread are so anyway. */ soft?: boolean }): void;
   /** A stool: a round seat on three legs that stand apart. */
   stool(name: string, stuff: Stuff, x: number, z: number, r: number, h: number, turn?: number): void;
   /** Herbs, tied together and hung up to dry with their heads down; or onions on a string. */
@@ -43,6 +43,13 @@ export interface Make {
   hung(name: string, stuff: Stuff, a: P3, b: P3, long: number, hangs: number, folds?: number, back?: Stuff | null): void;
   rug(name: string, stuff: Stuff, x: number, z: number, wide: number, long: number, turn: number, y?: number): void;
   lamp(at: P3, bright: number, hangs?: number, stand?: boolean): void;
+}
+/** The same as `along`, but round: smoothly through all points, and never beyond them. */
+function curved(outline: readonly (readonly [number, number])[], v: number): [number, number] {
+  const n = outline.length - 1, k = clamp(v, 0, 1) * n, i = Math.min(n - 1, Math.floor(k)), f = k - i, P = (j: number): readonly [number, number] => outline[clamp(j, 0, n)], one = (c: 0 | 1): number => {
+    const a = P(i - 1)[c], b = P(i)[c], d = P(i + 1)[c], e = P(i + 2)[c], slope = (x: number, y: number, z: number): number => (y - x) * (z - y) <= 0 ? 0 : (z - x) / 2, m0 = i === 0 ? d - b : slope(a, b, d), m1 = i === n - 1 ? d - b : slope(b, d, e);
+    return (2 * f ** 3 - 3 * f * f + 1) * b + (f ** 3 - 2 * f * f + f) * m0 + (3 * f * f - 2 * f ** 3) * d + (f ** 3 - f * f) * m1; };
+  return [one(0), one(1)];
 }
 export function maker(surfaces: Surface[], lamps: Lamp[]): Make {
   const add: Make["add"] = (name, stuff, nu, nv, at, lay, hangs) => { surfaces.push({ name, stuff, nu, nv, at, lay, hangs }); };
@@ -66,12 +73,13 @@ export function maker(surfaces: Surface[], lamps: Lamp[]): Make {
       if (more.below) add(name + " below", stuff, 1, 1, (u, v) => at(mix(-hx, hx, u), 0, mix(-hz, hz, v)));
     },
     turned(name, stuff, x, y, z, outline, more = {}) {
-      const n = more.round ?? 14, m = (outline.length - 1) * (more.fine ?? 2), way = more.inner ? -1 : 1, squash = more.squash ?? 1, turn = more.turn ?? 0, c = Math.cos(turn), s = Math.sin(turn);
-      add(name, stuff, n, m, (u, v) => { const [r, h] = along(outline, v), a = way * TAU * u, px = Math.sin(a) * Math.max(0, r), pz = Math.cos(a) * Math.max(0, r) * squash; return [x + c * px + s * pz, y + h, z - s * px + c * pz]; });
+      // (What a potter or a baker has made has no corners: its outline is a curve through the points given, and the larger it is the more pieces it has.)
+      const clay = more.soft ?? (outline.length > 3 && (stuff === CLAY || stuff === GLAZED || stuff === BREAD)), wide = Math.max(...outline.map(([r]) => r)), n = Math.max(more.round ?? 14, clay ? Math.min(28, Math.round(13 + wide * 46)) : 0), m = (outline.length - 1) * (clay ? 3 : more.fine ?? 2), way = more.inner ? -1 : 1, squash = more.squash ?? 1, turn = more.turn ?? 0, c = Math.cos(turn), s = Math.sin(turn);
+      add(name, stuff, n, m, (u, v) => { const [r, h] = clay ? curved(outline, v) : along(outline, v), a = way * TAU * u, px = Math.sin(a) * Math.max(0, r), pz = Math.cos(a) * Math.max(0, r) * squash; return [x + c * px + s * pz, y + h, z - s * px + c * pz]; });
     },
     stool(name, stuff, x, z, r, h, turn = 0) { make.turned(name, stuff, x, h - 0.045, z, [[r * 0.90, 0], [r, 0.012], [r, 0.036], [r * 0.93, 0.045]], { round: 16, fine: 1 }); add(name + " top", stuff, 16, 2, (u, v) => { const a = TAU * u, q = r * 0.93 * (1 - v); return [x + Math.sin(a) * q, h - 0.006 * v, z + Math.cos(a) * q]; }, (p) => [p[0], p[2]]); for (let k = 0; k < 3; k++) { const a = turn + TAU * k / 3; make.log(name + " leg " + k, stuff, [x + Math.sin(a) * r * 1.05, 0, z + Math.cos(a) * r * 1.05], [x + Math.sin(a) * r * 0.55, h - 0.04, z + Math.cos(a) * r * 0.55], 0.017, 0.022, 7); } },
-    bunch(name, dye, x, top, z, long, wide) { for (let k = 0; k < 5; k++) { const a = k * 1.257 + x * 7, d = k ? wide * 0.42 : 0, l = long * (0.80 + 0.2 * Math.sin(k * 3 + x * 9)); make.turned(name + " " + k, of(WORN, [dye[0] * (0.8 + 0.09 * k), dye[1] * (0.8 + 0.08 * k), dye[2] * 0.9], 1.8), x + Math.sin(a) * d, top - l, z + Math.cos(a) * d * 0.8, [[0.012, 0], [wide * 0.30, l * 0.10], [wide * 0.36, l * 0.34], [wide * 0.13, l * 0.68], [0.008, l]], { round: 9, fine: 1, turn: k }); } },
-    onions(name, x, top, z, many) { make.log(name + " string", woven([0.40, 0.30, 0.175]), [x, top - many * 0.055 - 0.02, z], [x, top, z], 0.006, 0.006, 4); for (let i = 0; i < many; i++) { const a = i * 2.1; make.turned(name + " " + i, of(WORN, i % 3 ? [0.52, 0.31, 0.13] : [0.62, 0.50, 0.33], 0.35, 0.22), x + Math.sin(a) * 0.036, top - 0.13 - i * 0.055, z + Math.cos(a) * 0.036, [[0.006, 0], [0.034, 0.014], [0.040, 0.036], [0.024, 0.062], [0.005, 0.088]], { round: 11, fine: 1 }); } },
+    bunch(name, dye, x, top, z, long, wide) { for (let k = 0; k < 5; k++) { const a = k * 1.257 + x * 7, d = k ? wide * 0.42 : 0, l = long * (0.80 + 0.2 * Math.sin(k * 3 + x * 9)); make.turned(name + " " + k, of(WORN, [dye[0] * (0.8 + 0.09 * k), dye[1] * (0.8 + 0.08 * k), dye[2] * 0.9], 1.8), x + Math.sin(a) * d, top - l, z + Math.cos(a) * d * 0.8, [[0.012, 0], [wide * 0.30, l * 0.10], [wide * 0.36, l * 0.34], [wide * 0.13, l * 0.68], [0.008, l]], { round: 11, soft: true, turn: k }); } },
+    onions(name, x, top, z, many) { make.log(name + " string", woven([0.40, 0.30, 0.175]), [x, top - many * 0.055 - 0.02, z], [x, top, z], 0.006, 0.006, 4); for (let i = 0; i < many; i++) { const a = i * 2.1; make.turned(name + " " + i, of(WORN, i % 3 ? [0.52, 0.31, 0.13] : [0.62, 0.50, 0.33], 0.35, 0.22), x + Math.sin(a) * 0.036, top - 0.13 - i * 0.055, z + Math.cos(a) * 0.036, [[0.006, 0], [0.034, 0.014], [0.040, 0.036], [0.024, 0.062], [0.005, 0.088]], { round: 14, fine: 2, soft: true }); } },
     dish(name, stuff, x, y, z, r, turn, deep) { const c = Math.cos(turn), s = Math.sin(turn); for (const e of [1, -1]) add(name + (e > 0 ? "" : " back"), stuff, 22, 4, (u, v) => { const a = -e * TAU * u, q = r * (1 - v), px = Math.cos(a) * q, py = Math.sin(a) * q, d = deep * (1 - (q / r) ** 4) * -1 - e * -0.004; return [x + c * px + s * d, y + py, z - s * px + c * d]; }, (_, u, v) => [u * 2, v * r]); },
     log(name, stuff, a, b, r0, r1 = r0, round = 8) {
       const d: P3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d), w: P3 = [d[0] / l, d[1] / l, d[2] / l], k: P3 = Math.abs(w[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0]; let e: P3 = [k[1] * w[2] - k[2] * w[1], k[2] * w[0] - k[0] * w[2], k[0] * w[1] - k[1] * w[0]]; const q = Math.hypot(...e); e = [e[0] / q, e[1] / q, e[2] / q]; const f: P3 = [w[1] * e[2] - w[2] * e[1], w[2] * e[0] - w[0] * e[2], w[0] * e[1] - w[1] * e[0]];
@@ -84,7 +92,8 @@ export function maker(surfaces: Surface[], lamps: Lamp[]): Make {
     soft(name, stuff, x, y, z, hx, h, hz, turn = 0, fat = 0.55) {
       const c = Math.cos(turn), s = Math.sin(turn), pow = (q: number, e: number): number => Math.sign(q) * Math.abs(q) ** e;
       // (Four-cornered with round corners; fat in the middle, thin at its seam.)
-      add(name, stuff, 20, 7, (u, v) => { const a = TAU * u, w = mix(-0.5, 1, v) * Math.PI / 2, k = Math.cos(w) ** 0.45, px = pow(Math.sin(a), 0.42) * hx * k, pz = pow(Math.cos(a), 0.42) * hz * k, py = h * (0.42 + 0.58 * pow(Math.sin(w), fat + 0.25)); return [x + c * px + s * pz, y + Math.max(0.002, py), z - s * px + c * pz]; }, (p) => [c * (p[0] - x) - s * (p[2] - z), s * (p[0] - x) + c * (p[2] - z) + p[1] * 0.7]);
+      if (stuff.skin === WOVEN && h > 0.07) { const seam: Stuff = { ...stuff, size: 0, tint: [stuff.tint[0] * 0.45 + 0.10, stuff.tint[1] * 0.45 + 0.075, stuff.tint[2] * 0.45 + 0.045] }, at = (a: number): [number, number] => [pow(Math.sin(a), 0.42) * hx, pow(Math.cos(a), 0.42) * hz]; add(name + " seam", seam, 32, 4, (u, v) => { const [px, pz] = at(TAU * u), l = Math.hypot(px, pz) || 1, b = TAU * v, q = 0.009, ox = px + px / l * q * Math.cos(b), oz = pz + pz / l * q * Math.cos(b); return [x + c * ox + s * oz, y + h * 0.42 - q * Math.sin(b) * -1, z - s * ox + c * oz]; }, (_, u, v) => [u * 3, v * 0.05]); }
+      add(name, stuff, 28, 8, (u, v) => { const a = TAU * u, w = mix(-0.5, 1, v) * Math.PI / 2, k = Math.cos(w) ** 0.45, px = pow(Math.sin(a), 0.42) * hx * k, pz = pow(Math.cos(a), 0.42) * hz * k, py = h * (0.42 + 0.58 * pow(Math.sin(w), fat + 0.25)); return [x + c * px + s * pz, y + Math.max(0.002, py), z - s * px + c * pz]; }, (p) => [c * (p[0] - x) - s * (p[2] - z), s * (p[0] - x) + c * (p[2] - z) + p[1] * 0.7]);
     },
     hung(name, stuff, a, b, long, hangs, folds = 5, back = stuff) {
       const w = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / w, dz = (b[2] - a[2]) / w, nu = Math.min(64, Math.max(8, Math.ceil(folds * 8))), nv = Math.max(4, Math.ceil(long / 0.32)), dice = name.length * 1.7;

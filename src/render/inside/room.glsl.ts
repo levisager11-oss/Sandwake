@@ -136,11 +136,17 @@ void main() {
     if (abs(n.y) < 0.5 && vPos.y < 1.2 && vPos.y > -0.5) colour *= mix(vec3(0.66, 0.60, 0.53), vec3(1.0), smoothstep(0.0, 0.55 + 1.3 * (g.a - 0.3), vPos.y));
   } else if (skin == ${PAINTED}) {
     // A picture on old plaster (or knotted into a carpet): its colours, and the relief of what it is painted on.
-    colour = textureGrad(uPaint, vec3(lay, vHow.y), lx, ly).rgb * vTint; vec2 q = vPos.y > 0.05 ? vec2(vPos.x + vPos.z, vPos.y) * 0.21 : lay * 9.0; vec2 qx = dFdx(q), qy = dFdy(q);
-    g = textureGrad(uStone, vec3(q * vec2(1.0, 2.0), 2.0), qx * vec2(1.0, 2.0), qy * vec2(1.0, 2.0)); slope = (g.rg - 0.5) * 1.6 * vHow.w; T = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4, 0.0, 0.0)); B = normalize(cross(n, T)); colour *= 0.62 + 0.62 * g.a;
+    // (What lies on the floor is knotted: near by every knot has one colour, a round back and its own bath.)
+    bool wool = vPos.y < 0.05 && n.y > 0.9; vec2 spot = lay; float knots = 0.0, bath = 0.5; vec2 round_ = vec2(0.0);
+    if (wool) { vec2 N_ = vHow.y < 1.5 ? vec2(820.0, 610.0) : vec2(352.0, 398.0); float px = 1.0 / max(max(length(dFdx(lay * N_)), length(dFdy(lay * N_))), 1e-4); knots = smoothstep(1.6, 4.5, px); vec2 k = lay * N_, i = floor(k); round_ = fract(k) - 0.5; spot = mix(lay, (i + 0.5) / N_, knots); bath = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453); }
+    colour = textureGrad(uPaint, vec3(spot, vHow.y), lx, ly).rgb * vTint; vec2 q = vPos.y > 0.05 ? vec2(vPos.x + vPos.z, vPos.y) * 0.21 : lay * 9.0; vec2 qx = dFdx(q), qy = dFdy(q);
+    g = textureGrad(uStone, vec3(q * vec2(1.0, 2.0), 2.0), qx * vec2(1.0, 2.0), qy * vec2(1.0, 2.0)); slope = (g.rg - 0.5) * 1.6 * vHow.w; T = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4, 0.0, 0.0)); B = normalize(cross(n, T)); colour *= wool ? 0.92 : 0.62 + 0.62 * g.a;
+    if (wool) { slope = slope * 0.5 + round_ * 1.5 * knots; colour *= 1.0 + knots * ((bath - 0.5) * 0.34 - 0.30 * smoothstep(0.30, 0.52, max(abs(round_.x), abs(round_.y)))); }
   } else if (skin == ${WOVEN}) {
     // Threads across and along; near by one sees them, from farther off only that it is no smooth thing. Stripes, if it has any, are of the same wool in another bath.
     vec2 q = lay * 210.0; float fine = clamp(0.55 / max(max(length(lx), length(ly)) * 210.0, 1e-3) - 0.35, 0.0, 1.0); vec2 c = sin(q * 3.14159); slope = vec2(cos(q.x * 3.14159) * sign(c.y), cos(q.y * 3.14159) * sign(c.x)) * 0.35 * fine; g = textureGrad(uSkins, vec3(lay * 1.3, 1.0), lx * 1.3, ly * 1.3);
+    // (Yarn spun by hand is now thick, now thin, along and across; and the dye has taken here better than there.)
+    vec2 ta = lay * vec2(1.7, 23.0), tb = lay * vec2(23.0, 1.7); float yarn = textureGrad(uSkins, vec3(ta, 1.0), lx * vec2(1.7, 23.0), ly * vec2(1.7, 23.0)).a + textureGrad(uSkins, vec3(tb, 1.0), lx * vec2(23.0, 1.7), ly * vec2(23.0, 1.7)).a - 1.0, dye = textureGrad(uStone, vec3(lay * 0.43 + 0.2, 3.0), lx * 0.43, ly * 0.43).a - 0.5; colour *= (1.0 + 0.55 * yarn) * (1.0 + 0.45 * dye);
     slope += (g.rg - 0.5) * 0.7; colour *= (0.72 + 0.5 * g.a) * (1.0 - 0.22 * fine * (0.5 + 0.5 * c.x * c.y)); if (vHow.y > 0.0) { float s = lay.y / vHow.y, d = abs(fract(s) - 0.5), w2 = fwidth(s) + 0.01, thin = smoothstep(0.035 + w2, 0.035, abs(d - 0.36)), broad = smoothstep(0.16 + w2, 0.16 - w2, d); colour = mix(colour, mix(colour * 0.42, vec3(0.62, 0.55, 0.43) * (0.72 + 0.5 * g.a), step(0.10, dot(vTint, vec3(-0.5, -0.3, 0.0)) + 0.32)), max(broad * 0.85, thin)); }
   } else { vec2 q = lay / vHow.y; g = texture(uSkins, vec3(q, vHow.x)); slope = (g.rg - 0.5) * 1.5 * vHow.w; colour *= (0.80 + 0.40 * g.a) * mix(0.78, 1.0, clamp(g.b * 1.3, 0.0, 1.0)); }
   if (slabs || stones) { // (Their edges are broken, not drawn.)
@@ -157,6 +163,8 @@ void main() {
   // What is smooth throws back some of it.
   vec3 R = reflect(-v, N); float edge = pow(1.0 - max(dot(N, v), 0.0), 5.0);
   c += smooth_ * (lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 18.0) * 1.6 + sky * pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 9.0) * 1.2) + smooth_ * edge * (sky + lamps) * 0.5;
+  // Wool and linen are never smooth: seen along them, their finest hairs catch the light.
+  if (skin == ${WOVEN} || skin == ${PAINTED} && vPos.y < 0.05) c += colour * light * 0.55 * pow(1.0 - max(dot(N, v), 0.0), 2.5);
   // Holes in dome or wall are panes of old glass before a bright sky.
   ${hall ? `if (vPos.y > ${f(DOME.foot + 1)}) { vec3 e = (vPos - vec3(0.0, ${f(DOME.foot)}, 0.0)) * vec3(${f(1 / DOME.wide)}, ${f(1 / DOME.high)}, ${f(1 / DOME.wide)}); if (abs(dot(e, e) - 1.0) < 0.06)` : "{ if (skin == 10 || skin == 11)"} { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);
     c = mix(c * mix(1.0, 0.55, smoothstep(h.y + 0.14, h.y, h.x)), (uSkyTint * 0.85 + uSunTint_ * 0.55 * glare) * (0.8 + 0.4 * g.a), in_); } }

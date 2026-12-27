@@ -1,6 +1,8 @@
 // The map: a courier's worn chart that one opens in flight. It is drawn in small steps, a few milliseconds in each picture,
 // and what the desert has not told yet appears on it as it is found.
-import { havensNear, lookAhead as havensAhead } from "../world/havens";
+import { nextOnes } from "../inside/trail";
+import { havensNear, lookAhead as havensAhead, type Haven } from "../world/havens";
+import { createTilesUi } from "./tiles";
 import { lookAhead, placesNear } from "../world/places";
 import type { Storm } from "../world/storm";
 import { F } from "./free-texts";
@@ -21,6 +23,8 @@ export interface Opened {
   x: number; z: number; heading: number;
   storm: Storm | null; /** The flight's clock: how the storm's front bulges now. */ t?: number;
   goal: { x: number; z: number } | null;
+  /** The tiles one has found (inside/tiles.ts): the nearest haven of every kind one still lacks gets a small wave. */
+  tiles?: readonly number[];
 }
 export interface MapUi {
   /** Whether it can be opened now: then its button is there, and M does the same. */
@@ -50,7 +54,7 @@ const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b
 
 interface Tile { i: number; j: number; c: HTMLCanvasElement; g: CanvasRenderingContext2D; done: boolean; shown: number }
 interface Layer { k: number; tiles: Map<string, Tile> }
-interface Mark { goal: Goal; sign: MarkKind; shown: number }
+interface Mark { goal: Goal; sign: MarkKind; shown: number; haven?: Haven }
 
 export function createMap(root: HTMLElement): MapUi {
   const box = document.createElement("div"); box.className = "atlas"; box.hidden = true;
@@ -58,7 +62,7 @@ export function createMap(root: HTMLElement): MapUi {
   const wish = wishButton(root, "to-map", F.map, "M5 8L12 5.5L20 8L27 5.5V24L20 26.5L12 24L5 26.5ZM12 5.5V24M20 8V26.5", "KeyM", () => { if (!isOpen) ui.onWish(); });
   root.append(box);
   const canvas = box.querySelector("canvas")!, g = canvas.getContext("2d", { alpha: false })!, back = box.querySelector<HTMLButtonElement>(".atlas-back")!, plate = box.querySelector<HTMLElement>(".atlas-goal")!, [title, way, fly, drop] = [plate.querySelector("b")!, plate.querySelector("i")!, plate.querySelector<HTMLButtonElement>(".atlas-to")!, plate.querySelector<HTMLButtonElement>("button:last-child")!];
-  canvas.setAttribute("aria-label", F.map); back.textContent = T.close; drop.setAttribute("aria-label", F.noGoal); fly.textContent = C.flyTo;
+  const six = createTilesUi(box, true); canvas.setAttribute("aria-label", F.map); back.textContent = T.close; drop.setAttribute("aria-label", F.noGoal); fly.textContent = C.flyTo;
 
   /** The others, and whom of them one has touched. */
   let mates: readonly Mate[] = [], met = "", asked = 0;
@@ -148,8 +152,8 @@ export function createMap(root: HTMLElement): MapUi {
     const all = lookAhead(at.x, at.z, near, 0.6);
     // (Those that are known are asked for a few times a second.)
     if (!all && ++looked % 8) return;
-    const known = new Set(marks.map((m) => m.goal.x + "," + m.goal.z)), add = (q: Goal, sign: MarkKind): void => { if (known.has(q.x + "," + q.z)) return; marks.push({ goal: q, sign, shown: 0 }); if (goal && Math.hypot(goal.x - q.x, goal.z - q.z) < 60 && !goal.name) choose(q, false); };
-    for (const h of havensNear(at.x, at.z, far)) add({ x: h.x, z: h.z, name: h.name, kind: "haven" }, h.temper);
+    const known = new Set(marks.map((m) => m.goal.x + "," + m.goal.z)), add = (q: Goal, sign: MarkKind, haven?: Haven): void => { if (known.has(q.x + "," + q.z)) return; marks.push({ goal: q, sign, shown: 0, haven }); if (goal && Math.hypot(goal.x - q.x, goal.z - q.z) < 60 && !goal.name) choose(q, false); };
+    for (const h of havensNear(at.x, at.z, far)) add({ x: h.x, z: h.z, name: h.name, kind: "haven" }, h.temper, h);
     for (const p of placesNear(at.x, at.z, near, true)) add({ x: p.x, z: p.z, name: "name" in p && p.name ? String(p.name) : F[p.kind], kind: p.kind }, p.kind);
     if (marks.length !== found) { found = marks.length; const rank = (m: Mark): number => ["fallen", "courier", "boat", "cave", "giant", "ship", "falls", "observatory", "village", "haven"].indexOf(m.goal.kind); marks.sort((a, b) => rank(a) - rank(b)); }
     if (all) sought = far;
@@ -188,6 +192,7 @@ export function createMap(root: HTMLElement): MapUi {
     if (goal) thread(g, v, at.x, at.z, goal.x, goal.z, sewn);
     for (const m of marks) mark(g, v, m.sign, m.goal.x, m.goal.z, m.shown);
     for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z, marks);
+    if (at.tiles?.length) for (const h of nextOnes(marks.flatMap((m) => m.haven && m.shown > 0.5 ? [m.haven] : []), at.x, at.z, at.tiles)) mark(g, v, "wave", h.x + 17 * v.d / v.k, h.z - 13 * v.d / v.k, 1);
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
     for (const m of mates) friend(g, v, m.x, m.z, m.heading, COLOURS[m.seat] ?? "#fff", m.id === met);
     const [bx, by, away] = birdAt(v);
@@ -275,6 +280,7 @@ export function createMap(root: HTMLElement): MapUi {
       for (const m of marks) m.shown = 1;
       at = { ...o }; mates = o.friends?.() ?? []; met = ""; isOpen = true; since = 0; x = o.x; z = o.z; vx = vz = 0; to = null; wide = tall = 0; still = 1; layer.k = 0; fingers.clear(); held.clear();
       const known = o.goal && marks.find((m) => Math.hypot(m.goal.x - o.goal!.x, m.goal.z - o.goal!.z) < 60)?.goal;
+      if (o.tiles?.length) six.show(o.tiles); else six.hide();
       choose(known ?? (o.goal ? { ...o.goal, name: "", kind: "haven" } : null), false); sewn = 1;
       box.hidden = false; fit(); requestAnimationFrame(() => box.classList.add("on"));
     },

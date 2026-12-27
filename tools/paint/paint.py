@@ -135,25 +135,51 @@ def wave():
     for k in range(180): x = (k + 0.5) * SX / 180; s.poly([(x - 0.036, 0.015), (x + 0.036, 0.015), (x, 0.068)], "gold"); s.poly([(x - 0.036, SY - 0.012), (x + 0.036, SY - 0.012), (x, SY - 0.056)], "lime")
     return aged(bend(s.array(), 2.6, 80, 41), 60, 1.32)
 
+def hook(s, x, y, L, turn, c, line="umber", flip=1):
+    """A wave that curls over, as in every border of this coast: L long, turned by `turn`."""
+    out = curve([(-0.55, -0.20), (-0.30, -0.14), (-0.08, 0.06), (0.06, 0.27), (0.24, 0.34), (0.40, 0.24), (0.43, 0.07), (0.33, -0.04), (0.20, -0.01), (0.19, 0.09), (0.26, 0.12)], 60); inn = curve([(0.55, -0.20), (0.28, -0.19), (0.12, -0.08), (0.09, 0.06), (0.16, 0.18), (0.26, 0.20), (0.33, 0.13), (0.32, 0.05), (0.27, 0.03), (0.25, 0.06), (0.26, 0.12)], 60)
+    q = [(a * flip, b) for a, b in list(map(tuple, out)) + list(map(tuple, inn[::-1]))]; C_, S_ = np.cos(turn), np.sin(turn); s.poly([(x + L * (a * C_ - b * S_), y + L * (a * S_ + b * C_)) for a, b in q], c, line, 0.006)
+def flower(s, x, y, r, c, heart, n=8, line="umber"):
+    s.poly([(x + r * (0.74 + 0.26 * np.cos(n * t)) * np.cos(t), y + r * (0.74 + 0.26 * np.cos(n * t)) * np.sin(t)) for t in np.linspace(0, 2 * np.pi, 96, endpoint=False)], c, line, 0.006); s.disc(x, y, r * 0.40, heart, line, 0.005)
 def carpet(which):
-    """Knotted by hand: every knot one colour, no line quite straight, and the wool of one bath never quite like that of the next."""
-    nx, ny = (176, 130) if which == 0 else (112, 128); I = ["lime", "umber", "madder", "indigo", "ochre", "teal", "rose"]; g = np.zeros((ny, nx), int); y, x = np.mgrid[0:ny, 0:nx]; mx, my = np.minimum(x, nx - 1 - x), np.minimum(y, ny - 1 - y); e = np.minimum(mx, my); along = np.where(mx < my, y, x)
-    g[:] = 2 if which == 0 else 3; g[e < 26] = 3 if which == 0 else 2
-    if which == 0:
-        # The field: lozenges in lozenges, in them a small boat.
-        u, v = (x - nx / 2 + 0.5), (y - ny / 2 + 0.5); d = np.abs(((u + 31) % 62) - 31) / 31 + np.abs(((v + 26) % 52) - 26) / 26; f = e >= 26; ring = (d * 9).astype(int)
-        for k, c in ((8, 1), (7, 4), (5, 0), (4, 3), (2, 5), (1, 0), (0, 2)): g[f & (ring == k)] = c
-        g[f & (ring > 8) & ((x + y) % 7 == 0)] = 4; bu, bv = ((u + 31) % 62) - 31, ((v + 26) % 52) - 26; hull = (np.abs(bu) < 7 - np.abs(bv + 2)) & (bv > -4) & (bv < 1); g[f & hull] = 1; g[f & (np.abs(bu) < 1) & (bv > -9) & (bv < -3)] = 1; g[f & (bu >= 1) & (bu < 5) & (bv > -9) & (bv < -3) & (bu + bv < -3)] = 4
-    else:
-        u, v = np.abs(x - nx / 2 + 0.5), np.abs(y - ny / 2 + 0.5); d = u / 30 + v / 38; f = e >= 26
-        for k, c in ((1.0, 0), (0.93, 4), (0.80, 2), (0.62, 0), (0.56, 5), (0.40, 3), (0.24, 0), (0.18, 4)): g[f & (d < k)] = c
-        g[f & (d > 1.0) & (((x // 3) + (y // 3)) % 4 == 0)] = 5; g[f & (d < 0.80) & (d > 0.62) & ((along // 3) % 2 == 0)] = 1
-    # Borders: teeth, a running wave, a line of dots.
-    g[e < 2] = 1; g[(e >= 2) & (e < 4)] = 4; w = (along % 16); up = np.abs(w - 8); g[(e >= 4) & (e < 9)] = 0; g[(e >= 4) & (e < 9) & (e - 4 < 5 - up * 0.72)] = 2 if which else 3; g[e == 9] = 1
-    band = (e >= 10) & (e < 22); g[band] = 5 if which == 0 else 0; t = along % 20; h = e - 10; hook = ((np.hypot(t - 9, h - 5.5) < 5.2) & (np.hypot(t - 10.4, h - 6.6) > 3.1)) | ((h < 2.5) & (t < 20)); g[band & hook] = 0 if which == 0 else 3; g[band & (np.hypot(t - 11, h - 6.4) < 1.2)] = 2; g[(e >= 22) & (e < 24)] = 1; g[(e >= 24) & (e < 26)] = np.where(along % 4 < 2, 0, 4)[(e >= 24) & (e < 26)]
-    rnd = np.random.default_rng(70 + which); col = np.array([C[c] for c in I])[g] * (1 + 0.10 * rnd.standard_normal((ny, nx, 1)) + 0.09 * gaussian_filter(rnd.standard_normal((ny, 1, 1)), (1.5, 0, 0)) * 3)
-    W, H = 2048, 1024; yy, xx = np.mgrid[0:H, 0:W].astype(np.float32); dx, dy = many(H, W, 110, 80 + which, 3) * 0.55, many(H, W, 110, 90 + which, 3) * 0.55; u, v = np.clip(xx / W * nx + dx, 0, nx - 0.01), np.clip(yy / H * ny + dy, 0, ny - 0.01); a = col[v.astype(int), u.astype(int)]; fu, fv = u % 1 - 0.5, v % 1 - 0.5; a = a * (1.06 - 0.75 * (np.maximum(np.abs(fu), np.abs(fv)) ** 3) * 4)[..., None]
-    worn = smooth(0.3, 2.2, many(H, W, 90, 95 + which, 5)); a = a * (1 - 0.10 * worn[..., None]) + np.array([0.50, 0.38, 0.25]) * (0.22 * worn)[..., None]; return np.clip(a * 0.80, 0, 1)
+    """Drawn by whoever knotted it, with the round lines of the coast; the single knots come from the graphics card (room.glsl.ts), which knows how near one is."""
+    W, H = 2048, 1024; SX, SY = ((3.5, 2.6), (1.5, 1.7))[which]; field, edge, band = (("madder", "indigo", "teal"), ("indigo", "madder", "ochre"))[which]; s = Sheet(W, H, SX, SY, "umber")
+    def frame(d, c): s.poly([(d, d), (SX - d, d), (SX - d, SY - d), (d, SY - d)], c)
+    # Borders from outside in: a dark edge, teeth, a broad band of waves that all run the same way round, dots, a line.
+    k = 1.0 if which == 0 else 0.72; frame(0.012, "lime"); frame(0.028 * k, edge); a = 0.028 * k; b = 0.095 * k; step = 0.075 * k
+    for x in np.arange(a + step / 2, SX - a, step):
+        for y, w in ((a, 1), (SY - a, -1)): s.poly([(x - step * 0.46, y), (x + step * 0.46, y), (x, y + w * step * 0.78)], "lime")
+    for y in np.arange(a + step / 2, SY - a, step):
+        for x, w in ((a, 1), (SX - a, -1)): s.poly([(x, y - step * 0.46), (x, y + step * 0.46), (x + w * step * 0.78, y)], "lime")
+    frame(b, "umber"); frame(b + 0.010, "gold"); frame(b + 0.020, band); c0 = b + 0.020; wide = 0.235 * k; mid = c0 + wide / 2; L = 0.27 * k
+    for side in range(4):
+        long = SX - 2 * mid if side % 2 == 0 else SY - 2 * mid; n = max(3, round(long / (L * 1.02))); d = long / n
+        for i in range(n):
+            t = (i + 0.5) * d; x, y, turn = ((mid + t, mid - 0.018 * k, 0.0), (SX - mid + 0.018 * k, mid + t, np.pi / 2), (SX - mid - t, SY - mid + 0.018 * k, np.pi), (mid - 0.018 * k, SY - mid - t, -np.pi / 2))[side]
+            hook(s, x, y, d * 0.94, turn, "lime" if i % 2 else "verdi"); u = (np.cos(turn), np.sin(turn)); s.disc(x - 0.36 * d * u[0] - 0.045 * k * -u[1], y - 0.36 * d * u[1] - 0.045 * k * -u[0] * -1, 0.016 * k, "madder" if band != "madder" else "gold", "umber", 0.004)
+    for x, y in ((mid, mid), (SX - mid, mid), (mid, SY - mid), (SX - mid, SY - mid)): s.poly([(x - wide / 2, y - wide / 2), (x + wide / 2, y - wide / 2), (x + wide / 2, y + wide / 2), (x - wide / 2, y + wide / 2)], edge); flower(s, x, y, wide * 0.40, "gold", "madder")
+    e = c0 + wide; frame(e, "umber"); frame(e + 0.010, "lime"); frame(e + 0.032 * k, "umber"); g = e + 0.021 * k
+    for x in np.arange(g, SX - g, 0.036 * k): [s.disc(x, y, 0.0075 * k, "madder") for y in (g, SY - g)]
+    for y in np.arange(g, SY - g, 0.036 * k): [s.disc(x, y, 0.0075 * k, "madder") for x in (g, SX - g)]
+    f = e + 0.042 * k; frame(f, field); cx, cy = SX / 2, SY / 2
+    # The field: a net of vines with blossoms, over it corner pieces and a great star with a boat in it, round which fish swim.
+    d = 0.30 * k; ink = "deep" if field == "indigo" else (0.30, 0.07, 0.05)
+    for i in range(-14, 15):
+        for w in (1, -1): p = [(cx + i * d + w * t + 0.030 * np.sin(t * 2 * np.pi / d), cy + t) for t in np.linspace(-SY, SY, 260)]; s.line([q for q in p if f < q[0] < SX - f and f < q[1] < SY - f] or [(cx, cy), (cx, cy)], ink, 0.010 * k)
+    for i in range(-14, 15):
+        for j in range(-14, 15):
+            x, y = cx + i * d / 2 * 2 + (j % 2) * d / 2, cy + j * d / 2
+            if f + 0.06 * k < x < SX - f - 0.06 * k and f + 0.06 * k < y < SY - f - 0.06 * k: flower(s, x, y, 0.040 * k, ("gold", "lime", "rose")[(i + j) % 3], "deep", 6)
+    def star(r0, r1, n, c, line, thick=0.012): s.poly([(cx + R * q[0], cy + R * q[1]) for R, q in ((r0 + (r1 - r0) * (0.5 + 0.5 * np.cos(n * t)) ** 0.7, (np.cos(t) * (1.22 if which == 0 else 0.92), np.sin(t))) for t in np.linspace(0, 2 * np.pi, 400, endpoint=False))], c, line, thick)
+    R = (0.62, 0.52)[which]; star(R * 0.80, R, 16, edge if which == 0 else "madder", "lime", 0.014); star(R * 0.66, R * 0.80, 16, "gold", "umber"); star(R * 0.52, R * 0.64, 8, "teal" if which == 0 else "indigo", "lime", 0.010)
+    for t in np.linspace(0, 2 * np.pi, 8 if which == 0 else 6, endpoint=False): fish(s, cx + R * (1.10 if which == 0 else 0.83) * 0.86 * np.cos(t), cy + R * 0.86 * np.sin(t), 0.105 * k * 1.15, 1 if np.sin(t) > 0 else -1, "lime")
+    boat(s, cx, cy - 0.03, (0.52, 0.38)[which], 0.0, 1, 0, True, dyes=("madder",)); [s.line([(cx + x - 0.045, cy - 0.115 * k - 0.028 * (i % 2)), (cx + x, cy - 0.095 * k - 0.028 * (i % 2)), (cx + x + 0.045, cy - 0.115 * k - 0.028 * (i % 2))], "lime", 0.007) for i, x in enumerate(np.linspace(-0.20, 0.20, 7) * (1 if which == 0 else 0.75))]
+    for x, w in ((f, 1), (SX - f, -1)):
+        for y, h in ((f, 1), (SY - f, -1)):
+            q = [(x, y)] + [(x + w * 0.62 * k * r * np.cos(t), y + h * 0.50 * k * r * np.sin(t)) for t in np.linspace(0, np.pi / 2, 60) for r in (0.86 + 0.14 * np.cos(12 * t),)]; s.poly(q, edge, "lime", 0.012); [hook(s, x + w * 0.24 * k * a, y + h * 0.17 * k * b, 0.17 * k, 0.0 if h > 0 else np.pi, "gold" if i else "verdi", "umber", w * h) for i, (a, b) in enumerate(((0.62, 0.62), (1.55, 0.55), (0.55, 1.75)))]
+    a = bend(s.array(), 3.0, 90, 70 + which); rnd = np.random.default_rng(80 + which)
+    # Wool of many baths: whole rows differ a little; and where people walk it is worn down to its ground.
+    rows = gaussian_filter(rnd.standard_normal((H, 1, 1)), (2.5, 0, 0)) * 3.6; a = a * (1 + 0.060 * rows + 0.05 * many(H, W, 70, 82 + which, 4)[..., None]); worn = smooth(0.5, 2.4, many(H, W, 110, 95 + which, 5)); return np.clip((a * (1 - 0.16 * worn[..., None]) + np.array([0.50, 0.38, 0.25]) * (0.16 * worn)[..., None]) * 0.86, 0, 1)
 
 small = lambda a, w=1024: a.reshape(512, a.shape[0] // 512, w, a.shape[1] // w, 3).mean((1, 3))
 def save(k, a): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/paint-%d.webp" % k); Image.fromarray((np.clip(a, 0, 1)[::-1] * 255).round().astype(np.uint8)).save(to, quality=84, method=6); print(k, os.path.getsize(to) // 1024, "KB")

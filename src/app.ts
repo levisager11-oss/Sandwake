@@ -51,7 +51,9 @@ import { nearBridge } from "./world/bridges";
 import { havensNear, nearStilts, type Haven } from "./world/havens";
 import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
 import { createStay } from "./stay";
+import { leads as leadsOn, moreTiles } from "./inside/trail";
 import { createStonesUi } from "./ui/stones";
+import { createTilesUi } from "./ui/tiles";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
 import { achieve, hosts, invited, room, score } from "./toki";
 import { rand2 } from "./world/noise";
@@ -139,7 +141,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let mode: Mode = "journey", lessonAt = 0;
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
-  const havenUi = createHavenUi(root);
+  const havenUi = createHavenUi(root), six = createTilesUi(root, false); havenUi.leads = (h) => leadsOn(h, settings.tiles);
   const darts = createDarts(stage.light), raidUi = createRaidUi(root);
   const vents = createVents(stage.light, stage.uniforms.uSoot), birds = createBirds(stage.light);
   stage.scene.add(birds.mesh);
@@ -572,8 +574,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- On foot ---------------------------------------------------------------------------------
   /** On whose table one walks about; and being inside. */
   let guest: Haven | null = null;
-  const stonesUi = createStonesUi(root); let atBoard = false;
-  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), found: (k) => { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); } }, within(on) { root.classList.toggle("housed", on); } });
+  const stonesUi = createStonesUi(root); let atBoard = false, sixth = 0;
+  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), found: (k) => { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); feats.did("tile"); if (settings.tiles.length === 6) feats.did("tiles"); } /* (Its place among the others, for as long as one looks.) */ six.show(settings.tiles, k, moreTiles(settings.tiles)); clearTimeout(sixth); sixth = window.setTimeout(() => six.hide(), 7500); }, within(on) { root.classList.toggle("housed", on); } });
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
@@ -820,7 +822,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- The map and the photo mode ---------------------------------------------------------------
   const map = createMap(root), photo = createPhoto({ root, stage, ground: (x, z) => course.world.ground(x, z), stone: (x, y, z, out) => nearestStone(x, y, z, out, course.tables), clock: () => seen.t });
   // (Inside of a haven there is neither: the map knows no walls, and the lens looks at the desert.)
-  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
+  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, tiles: settings.tiles, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
   map.onFriend = (who) => { map.close(); company.visit(who); };
   map.onGoal = (g) => { chosen = g && { x: g.x, z: g.z, y: g.kind === "haven" ? havensNear(g.x, g.z, 60)[0]?.table.top ?? height(g.x, g.z) : height(g.x, g.z), name: g.name }; };
   photo.onWish = () => {
@@ -1187,7 +1189,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           // Once round the well, looking across it, then up into the dome.
           let k = 0; const round = async (seconds: number, r: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const a = k * 0.55, w = stay.walker; if (w) Object.assign(w, { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: Math.PI * 2 - a + 0.5, pitch, vx: 0, vz: 0 }); return false; });
           const walks = await round(6, 8, 0.05), up = await round(4, 7, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
-          rooms.push(["rooms being made", await fly(25, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, { x: Math.sin(k * 0.4) * 8, z: Math.cos(k * 0.4) * 8, yaw: Math.PI * 2 - k * 0.4 + 0.5, pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
+          rooms.push(["rooms being made", await fly(25, () => { stay.near(h, stage.time); k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, { x: Math.sin(k * 0.4) * 8, z: Math.cos(k * 0.4) * 8, yaw: Math.PI * 2 - k * 0.4 + 0.5, pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
           // In each of them somebody stands near its middle and looks round.
           for (const [i, x, z] of [[1, 0.3, 16.8], [2, 0.6, 16.4], [3, 0.6, 15.6], [4, 2.2, 25.6]] as const) if (stay.ready(i)) rooms.push([parts[i].name, await fly(4, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
           stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(5, 8, 0.1)]);
