@@ -59,7 +59,7 @@ export function createMatch(o: MatchOptions): Match {
       part.probe(base[0], base[1] + 0.15, base[2], probe, true); board.light(probe); board.show(play, dt, t);
     },
     seen(aspect, calm) { const s = play!.seen(aspect, calm); return { eye: back(s.eye), look: back(s.look), fov: s.fov }; },
-    get other() { if (!on || !play) return null; const { at, does, looks, nods } = play.other; return { at: at && back(at), does, looks: looks && back(looks), nods }; },
+    get other() { if (!on || !play) return null; const { at, looks, nods } = play.other; /* (They stay on their cushion, also when they point: only standing people have a gesture of its own for that.) */ return { at: at && back(at), does: "plays" as const, looks: looks && back(looks), nods }; },
     get over() { return play?.phase === "over"; }, again() { play?.again(); },
     get score(): [number, number] { return [play?.game.in[6] ?? 0, play?.game.in[13] ?? 0]; }, explains() { tells = 0; },
     get says() {

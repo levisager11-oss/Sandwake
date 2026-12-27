@@ -47,7 +47,7 @@ describe("the house in the dunes", () => {
   }
   it("shows from everywhere what one can see from there, and nothing of the other rooms", () => {
     const h = dunesHouse(0), o = { x: 0, z: 0 }; expect(h.seen(0, 0, 5)).toBe(true); expect(h.seen(4, 0, 5)).toBe(false);
-    for (const k of [1, 2, 3]) { h.back(k, 0, 11.5, o); expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 0, 14.6, o); expect(h.seen(0, o.x, o.z)).toBe(true); h.back(k, 2.6, 14.6, o); /* (beside the door) */ expect(h.seen(0, o.x, o.z)).toBe(false); expect(h.seen(k, o.x, o.z)).toBe(true); for (const j of [1, 2, 3]) if (j !== k) expect(h.seen(j, o.x, o.z)).toBe(false); h.back(k, 11.9, 1.5, o); /* (along the wall one sees none of it) */ expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 6.5, 11.2, o); expect(h.seen(k, o.x, o.z)).toBe(false); }
+    for (const k of [1, 2, 3]) { h.back(k, 0, 11.5, o); expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 0, 14.6, o); expect(h.seen(0, o.x, o.z)).toBe(true); h.back(k, 2.5, 14.3, o); /* (beside the door) */ expect(h.seen(0, o.x, o.z)).toBe(false); expect(h.seen(k, o.x, o.z)).toBe(true); for (const j of [1, 2, 3]) if (j !== k) expect(h.seen(j, o.x, o.z)).toBe(false); h.back(k, 11.9, 1.5, o); /* (along the wall one sees none of it) */ expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 6.5, 11.2, o); expect(h.seen(k, o.x, o.z)).toBe(false); }
     h.back(1, HIDDEN.x, 21, o); expect(h.seen(4, o.x, o.z)).toBe(true); h.back(4, HIDDEN.x, 28.5, o); expect(h.seen(1, o.x, o.z)).toBe(false);
   });
   it("one gets from the gallery onto the balcony, up to the window and to the bench, and back", () => {

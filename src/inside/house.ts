@@ -24,7 +24,7 @@ const BAY = (GALLERY.to - GALLERY.from) / GALLERY.bays;
 /** The three doors under the gallery: at which angles. Behind them the hearth, the loft and the place to rest, in one of three orders. */
 export const DOORS = [2, 5, 8].map((k) => GALLERY.from + BAY * (k + 0.5));
 /** Half the width of such a door, and where the way through it begins and ends (m from the middle). */
-const HALF = DOOR.half, DEEP = 1.4, FROM = 12.0, TO = 13.45;
+const HALF = DOOR.half, DEEP = 0.6, FROM = 12.0, TO = 13.45;
 
 export function dunesHouse(kind: number): House {
   const order = (["loft", "hearth", "rest"] as const).map((name, i) => ({ name, turn: DOORS[(i + (((kind % 3) + 3) % 3)) % 3] })), parts: Part[] = [{ name: "dunes", room: ROOMS.dunes(), turn: 0 }, ...order.map(({ name, turn }) => ({ name, room: ROOMS[name](), turn }))]; parts.push({ name: "hidden", room: ROOMS.hidden(), turn: parts[1].turn });
@@ -45,8 +45,8 @@ export function dunesHouse(kind: number): House {
     },
     seen(k, x, z) {
       const now = part(x, z); if (k === now) return true;
-      // Through a door one sees as far to the side as its way allows, which is as long as the wall is thick: from the hall into a room, and from there back.
-      const through = (j: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < HALF + 0.35 + 2 * HALF / DEEP * Math.max(0, HALL.r - q.z, q.z - HALL.r - DEEP); };
+      // Through a door one sees as far to the side as the way through the wall allows; and half of that way belongs to either part (`DEEP`): so one sees a room, or the hall, as soon as one sees past the nearer half.
+      const through = (j: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < HALF + 0.35 + 2 * HALF / DEEP * Math.max(0, HALL.r - q.z, q.z - 14); };
       if (now === 4) { into(4, x, z, q); return k === 1 && q.z < HIDDEN.z - 1.4; }
       if (now === 1 && k === 4) { into(1, x, z, q); return q.z > 19.6 && q.x > 0.4; }
       if (k === 4) return false; if (now === 0) return through(k); return through(now) && (k === 0 || through(k));
