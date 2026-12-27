@@ -187,6 +187,22 @@
       "icon": "🔔"
     },
     {
+      "id": "tile",
+      "name": "A Piece of Blue",
+      "name_de": "Ein Stück Blau",
+      "description": "Find a tile of blue glaze inside a haven.",
+      "description_de": "Finde eine blaue Kachel in einem Hafen.",
+      "icon": "🟦"
+    },
+    {
+      "id": "tiles",
+      "name": "The Whole Picture",
+      "name_de": "Das ganze Bild",
+      "description": "Find all six tiles.",
+      "description_de": "Finde alle sechs Kacheln.",
+      "icon": "🗺️"
+    },
+    {
       "id": "heron-storm",
       "name": "Eye of the Storm",
       "name_de": "Auge des Sturms",
