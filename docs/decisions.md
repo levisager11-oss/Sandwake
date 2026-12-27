@@ -427,3 +427,12 @@ changed with a word.
 - **Back to the aircraft.** The design said: hold *Fly on* in the menu. Nobody would find that out, so inside a haven the menu has a button of its own, *To the aircraft*, and its first button says *Stay a while*.
 - **Lamps** are made of dark brass. In light brass their own flame turned them into flat yellow patches.
 - **The board and its light.** What a probe tells already has the colour of the lamps in it; multiplied by it once more, wood and stones were orange.
+
+### After the owner's first visit (2026-12-27)
+
+They saw behind the stair, got into people, found the doors weird, did not understand the game, and were told how to flap while playing it.
+
+- **Doors are open.** The cloth in the door gave way before one's face, wrapped itself round it and tore; it had never been looked at step by step. Now all passages have one shape (`src/inside/dunes/door.ts`), the curtain is drawn aside and hangs beside the arch, and one sees into the room from across the hall. Until a room is ready its curtain covers the door, then it is drawn. What stands behind an open door is told to the light (`Room.beyond`): a dark sheet, else the sky would shine in, and the lamplight that falls out onto the floor of the hall. A sunbeam ends at the wall it falls on.
+- **Collision.** Every obstacle pushes one out by the shortest way (`ring`, `doorway` in `hall.ts`); before, corners threw one aside by up to half a metre. `tests/walkers.test.ts` sends dozens of walkers through all three houses and allows no step over 11 cm. It also found that the right side of the hidden room counted as the hall, 15 metres away.
+- **People take up room**: 86 cm, and for whoever sits their knees before them. Between somebody and a wall one simply stops (`src/inside/keep.ts`). They themselves do not come nearer than a metre.
+- **The game says how it goes.** The design had said: without words. Nobody could understand it so. Now every move that is shown has one sentence, one's own hollows have rings, dots show where the stones will fall, both scores stand beside the bowls, and *How it goes* says it once more. After one whole game the sentences stay away. Whoever sits down before the board is ready no longer waits for ever.

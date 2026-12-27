@@ -13,6 +13,8 @@ export interface Inside {
   update(sun: Vector3, light: Light, eye: Vector3, t: number, night: number, /** Which way one looks: rooms behind one are not drawn. */ way?: Vector3): number;
   /** The curtain before that part is drawn aside: one may walk in. */
   open(k: number): boolean;
+  /** Whose curtain has begun to be drawn aside in the last picture: for whoever makes sounds. */
+  readonly drawn: number[];
   /** The light at a place in the house (probe.glsl.ts). */
   probe(x: number, y: number, z: number, out: Float32Array): void;
   /** Two who walk about (in the space of the house): the cloths give way before them too. Far below the floor: nobody. */
@@ -30,12 +32,12 @@ export function raiseInside(house: House, skins: Texture): Raising {
   const shut: [number, number, number] = [1, 1, 1]; let last = 0, failed = false, over = false, at = 0, work: Steps<Shown> | null = null;
   const local = (k: number, v: Vector3, out: Vector3): Vector3 => { house.into(k, v.x, v.z, here); return out.set(here.x, v.y, here.z); };
   const inside: Inside = {
-    house, scene, others, over: 0, ready: (k) => !!shown[k], part: (k) => shown[k],
+    house, scene, others, drawn: [], over: 0, ready: (k) => !!shown[k], part: (k) => shown[k],
     open: (k) => !!shown[k] && (k === 0 || k === 4 || shut[DOORS.indexOf(parts[k].turn)] < 0.45),
     update(sun, light, eye, t, night, way) {
       const now = house.part(eye.x, eye.z), { over } = inside, dt = Math.min(0.1, Math.max(0, t - last)); last = t; let eyes = 1;
       // (As soon as a room is there its curtain is drawn aside, if somebody is in the hall to see it; at once when nobody is.)
-      for (let k = 1; k <= 3; k++) { const j = DOORS.indexOf(parts[k].turn); if (shown[k] && shut[j] > 0) shut[j] = Math.max(0, shut[j] - dt / 1.7); } (shown[0]!.uniforms.uShut.value as Vector3).fromArray(shut);
+      inside.drawn.length = 0; for (let k = 1; k <= 3; k++) { const j = DOORS.indexOf(parts[k].turn); if (shown[k] && shut[j] === 1) inside.drawn.push(k); if (shown[k] && shut[j] > 0) shut[j] = Math.max(0, shut[j] - dt / 1.7); } (shown[0]!.uniforms.uShut.value as Vector3).fromArray(shut);
       const behind = (k: number): boolean => { if (!way || k === now || k === 4 || now === 4) return false; const { turn } = parts[k === 0 ? now : k], dx = Math.sin(turn) * 12.9 - eye.x, dz = Math.cos(turn) * 12.9 - eye.z; return dx * way.x + dz * way.z < -1.3; }, visible = (k: number): boolean => house.seen(k, eye.x, eye.z) && !behind(k) && (k === 0 || k === now || k === 4 || shut[DOORS.indexOf(parts[k].turn)] < 1);
       // (Under a storm no sun comes through, and what comes from the sky is brown.)
       if (over > 0) { dim.dir = light.dir; dim.sun.copy(light.sun).multiplyScalar((1 - over) ** 2); const l = (light.sky.r + light.sky.g + light.sky.b) / 3; dim.sky.copy(light.sky).lerp(rust.setRGB(0.37 * l, 0.255 * l, 0.165 * l), Math.min(1, over * 1.15)); dim.bounce = light.bounce; dim.direct = light.direct; light = dim; }

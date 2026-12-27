@@ -15,7 +15,7 @@ export function createStonesUi(root: HTMLElement): StonesUi {
   return {
     show(m) {
       if (box.hidden !== !m) box.hidden = !m; if (!m) return; const r = m.size;
-      const now = m.mine.map(([x, y]) => `<ellipse class="mine" cx="${n(x)}" cy="${n(y)}" rx="${n(r)}" ry="${n(r * 0.72)}"/>`).join("") + m.catches.map(([x, y]) => `<ellipse class="catch" cx="${n(x)}" cy="${n(y)}" rx="${n(r * 1.04)}" ry="${n(r * 0.76)}"/>`).join("") + m.falls.map(([x, y], i) => `<circle class="${i === m.falls.length - 1 ? "last" : "fall"}" cx="${n(x)}" cy="${n(y)}" r="${n(r * (i === m.falls.length - 1 ? 0.2 : 0.13))}"/>`).join("");
+      const now = m.mine.map(([x, y]) => `<ellipse class="mine" cx="${n(x)}" cy="${n(y)}" rx="${n(r)}" ry="${n(r * 0.72)}"/>`).join("") + m.catches.map(([x, y]) => `<ellipse class="catch" cx="${n(x)}" cy="${n(y)}" rx="${n(r * 1.04)}" ry="${n(r * 0.76)}"/>`).join("") + m.falls.map(([x, y], i) => `<circle class="${i === m.falls.length - 1 ? "last" : "fall"}" cx="${n(x)}" cy="${n(y)}" r="${n(r * (i === m.falls.length - 1 ? 0.27 : 0.2))}"/>`).join("");
       if (now !== drawn) svg.innerHTML = drawn = now;
       const score = [m.you, m.they].map((s) => n(s.at[0]) + "," + n(s.at[1]) + "," + s.many).join(); if (score === said) return; said = score;
       for (const [e, s] of [[you, m.you], [they, m.they]] as const) { e.style.transform = `translate(${n(s.at[0])}px, ${n(s.at[1])}px) translate(-50%, 0)`; e.querySelector("span")!.textContent = String(s.many); }
