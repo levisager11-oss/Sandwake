@@ -51,6 +51,7 @@ import { nearBridge } from "./world/bridges";
 import { havensNear, nearStilts, type Haven } from "./world/havens";
 import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
 import { createStay } from "./stay";
+import { createStonesUi } from "./ui/stones";
 import { fetchFallen, madeUp, reportFallen, type Fallen } from "./net/fallen";
 import { achieve, hosts, invited, room, score } from "./toki";
 import { rand2 } from "./world/noise";
@@ -571,7 +572,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- On foot ---------------------------------------------------------------------------------
   /** On whose table one walks about; and being inside. */
   let guest: Haven | null = null;
-  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, first: () => !settings.stones, learned: () => { if (!settings.stones) { settings.stones = true; save(settings); } }, has: (k) => settings.tiles.includes(k), found: (k) => { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); } }, within(on) { root.classList.toggle("housed", on); } });
+  const stonesUi = createStonesUi(root); let atBoard = false;
+  const stay = createStay({ stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), found: (k) => { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); } }, within(on) { root.classList.toggle("housed", on); } });
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
@@ -1017,7 +1019,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       stage.time = later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); footUi.other(stay.also ? T[stay.also.says] : null); { const { clasp } = stay; footUi.ring(!!clasp, clasp && T[clasp.says], clasp?.much ?? 0, 0); } stay.frame(dt, stage.time);
       const w = stay.walker; if (w) { tread.floor = "sand"; tread.hard = 1; tread.indoors = 1; tread.pace = w.pace; tread.breath = w.breath; tread.slide = 0; tread.steps = w.steps.length; tread.deep = 0; tread.works = null; w.steps.length = 0; }
       Object.assign(around, { ahead: 1e9, inside: stay.gust.over, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null, room: stay.room, rest: stay.resting });
-      sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = false; ui.frame(seen, input, dt || real, "", ""); if (draw) stage.draw(seen.t, dt);
+      sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = true;
+      const { match } = stay, line = match?.says ?? null; if (atBoard !== !!match) root.classList.toggle("playing", atBoard = !!match); stonesUi.show(match ? match.marks(stage.camera, root.clientWidth, root.clientHeight) : null);
+      ui.frame(seen, input, dt || real, "", !line ? "" : line === "stonesTurn" ? input.source === "keys" || input.source === "pad" ? T.stonesKeys : T.stonesTurn.replace("*", input.source === "touch" ? T.stonesTap : T.stonesClick) : match!.score.reduce<string>((s, n) => s.replace("*", String(n)), T[line])); if (draw) stage.draw(seen.t, dt);
       return;
     }
     if (mode === "together") company.begin(shownAt || performance.now());
@@ -1127,7 +1131,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       goal.applyMatrix4(stage.camera.projectionMatrix);
       legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
     }
-    ui.looks = !!company.watched;
+    ui.looks = !!company.watched; if (atBoard) { atBoard = false; root.classList.remove("playing"); stonesUi.show(null); }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now && !(afoot && advised > 0) ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);
     if (flying) dayOn();

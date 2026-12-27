@@ -19,6 +19,8 @@ export interface Play {
   readonly phase: Phase; readonly game: Game; readonly pebbles: Pebbles;
   /** How high every stone is held above where it lies (m): those one may take stir a little, those one has chosen come up. */
   readonly raised: Float64Array;
+  /** Which part of the showing it is: 0 to 2 the three moves, 3 all is laid back, 4 these hollows are yours; else null. */
+  readonly part: number | null;
   /** Which hollow the guest has chosen, 0 to 5. */
   readonly chosen: number | null;
   /** Where the bow of the little boat points: 0 to the guest, pi to the other. How far the board is still pushed away from the guest (m). */
@@ -133,7 +135,7 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles): Play {
     other.looks = looks;
   }
   const me: Play = {
-    get phase() { return phase; }, get game() { return game; }, pebbles, raised, get chosen() { return chosen; }, get bow() { return bow; }, get slid() { return slid; }, get lead() { return lead(game); }, other, heard,
+    get phase() { return phase; }, get part() { const p = phase === "shows" ? course?.parts : undefined; if (!p) return null; let k = 0; while (k + 1 < p.length && p[k + 1] <= t) k++; return k; }, get game() { return game; }, pebbles, raised, get chosen() { return chosen; }, get bow() { return bow; }, get slid() { return slid; }, get lead() { return lead(game); }, other, heard,
     step(dt, asks = {}) {
       dt = Math.min(Math.max(dt, 0), 0.1); heard.length = 0;
       if (phase === "mine") mine(asks, dt);

@@ -57,7 +57,7 @@ describe("the other one", () => {
 describe("how it goes on", () => {
   it("the showing has everything in it that can happen, and leaves the board as it was", () => {
     const c = showing(), what = c.beats.map((b) => b.does); expect(c.beats.filter((b) => b.caught).map((b) => b.place)).toEqual([10, 2]); expect(c.beats.some((b) => b.does === "drop" && b.place === 6)).toBe(true); expect(c.beats.some((b) => b.does === "drop" && b.place === 13)).toBe(true);
-    expect(what.indexOf("point")).toBeGreaterThan(what.lastIndexOf("take")); expect(what[what.length - 1]).toBe("push"); expect(c.seconds).toBeLessThan(25); expect(c.beats.every((b, i) => !i || b.at >= c.beats[i - 1].at + c.beats[i - 1].lasts - 1e-6)).toBe(true);
+    expect(what.indexOf("point")).toBeGreaterThan(what.lastIndexOf("take")); expect(what[what.length - 1]).toBe("push"); expect(c.seconds).toBeLessThan(32); expect(c.beats.every((b, i) => !i || b.at >= c.beats[i - 1].at + c.beats[i - 1].lasts - 1e-6)).toBe(true);
   });
   it("lays out three in each again, whoever has caught how much", () => {
     for (let a = 0; a <= STONES; a++) { const i = Array(14).fill(0) as number[]; i[6] = a; i[13] = STONES - a; const lie = i.slice(), has = [0, 0]; for (const b of layOut(i).beats) if (b.does === "take") { has[b.hand] += lie[b.place]; lie[b.place] = 0; } else { has[b.hand] -= b.many; lie[b.place] += b.many; } expect(lie).toEqual(newGame().in); expect(has).toEqual([0, 0]); }
@@ -103,4 +103,5 @@ describe("playing", () => {
     const s = p.seen(844 / 390); expect(s.eye[0]).toBeLessThan(10); expect(Math.abs(s.eye[2] + 5)).toBeLessThan(1e-9); expect(s.eye[1]).toBeGreaterThan(0.7);
   });
   it("a friend far away can be the other one", () => { const p = newPlay(4, { first: false, told: true }); p.step(DT, { tap: 0 }); for (let i = 0; i < 600; i++) p.step(DT); expect(p.phase).toBe("thinks"); p.tell(9); expect(p.phase).toBe("thinks"); p.tell(2); expect(p.phase).toBe("moves"); for (let i = 0; i < 300; i++) p.step(DT); expect(p.phase).toBe("mine"); expect(p.game.in[9]).toBe(0); });
+  it("each move that is shown lasts long enough to read a sentence", () => { const { parts, seconds } = showing(); expect(parts).toHaveLength(5); [...parts!, seconds].reduce((a, b, i) => { if (i < 4) expect(b - a, "part " + (i - 1)).toBeGreaterThan(3.8); return b; }); });
 });

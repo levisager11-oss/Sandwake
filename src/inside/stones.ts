@@ -67,7 +67,7 @@ export function think(g: Game, random: () => number): Thought {
 /** One thing that a hand does: when it begins and how long it lasts (s, from the beginning of the course). Between two of them the hand is on its way.
  * "take": takes up so many out of a place; "drop": lets so many fall there; "pour": lets go of all it has; "turn": turns the little boat, whose bow tells whose turn it is, towards `who`; "point": along the guest's own hollows; "push": the board towards the guest. */
 export interface Beat { at: number; lasts: number; hand: Who; does: "take" | "drop" | "pour" | "turn" | "point" | "push"; place: number; many: number; who?: Who; /** What is taken up here has been caught. */ caught?: boolean }
-export interface Course { beats: Beat[]; seconds: number }
+export interface Course { beats: Beat[]; seconds: number; /** When each part of the showing begins: three moves, laying everything back, pointing at the guest's hollows (s). */ parts?: number[] }
 /** So long a hand needs from a lap to the board, for taking up stones, for turning the boat; and between two stones that fall one after the other out of the same hand (s). */
 const REACH = 0.55, TAKE = 0.32, TURN = 0.36; export const APART = 0.055;
 /** How far it is from one place to another, in hollows; and how long a hand takes for that (s). */
@@ -98,14 +98,14 @@ export function courseOf(m: Move, hand: Who = m.who, slow = 1): Course {
 /** The first time, the other one shows how it goes, with their own hand for both sides: from the beginning, three small moves, in which everything happens that can. One stone falls into the other's bowl; one into the guest's; and the third ends in the hollow that the first has
  * emptied, and catches what lies across. (Whoever just does the same at their own first two turns will catch something.) Then they put everything back as it was, point along the guest's hollows, and push the board towards them. */
 export function showing(): Course {
-  const beats: Beat[] = []; let g = newGame(1), t = 0; const join = (c: Course): void => { for (const b of c.beats) beats.push({ ...b, at: b.at + t }); t += c.seconds; };
-  [3, 3, 0].forEach((k, i) => { const m = play(g, k); const c = courseOf(m, 1, 1.2); if (i) for (const b of c.beats) b.at -= 0.3; if (i) c.seconds -= 0.3; join(c); g = m.after; });
-  t += 0.5; const w = writing(1, t), lies = g.in.slice(); let has = 0, was = 13;
+  const beats: Beat[] = [], parts: number[] = []; let g = newGame(1), t = 0; const join = (c: Course): void => { for (const b of c.beats) beats.push({ ...b, at: b.at + t }); t += c.seconds; };
+  [3, 3, 0].forEach((k, i) => { const m = play(g, k); const c = courseOf(m, 1, 1.75); c.seconds += 0.9; parts.push(t); if (i) for (const b of c.beats) b.at -= 0.3; if (i) c.seconds -= 0.3; join(c); g = m.after; });
+  t += 0.5; parts.push(t); const w = writing(1, t), lies = g.in.slice(); let has = 0, was = 13;
   for (let round = 0, h = 13; round < 40 && (has || lies.some((n, h) => n !== (isBowl(h) ? 0 : EACH))); round++, h = (h + 1) % PLACES) {
     const over = lies[h] - (isBowl(h) ? 0 : EACH), n = over > 0 ? over : Math.min(has, -over); if (!n) continue;
     w.wait(way(was, h)); was = h; if (over > 0) { w.add("take", h, 0.20, { many: n }); has += n; lies[h] -= n; } else { w.add("drop", h, n * APART, { many: n }); has -= n; lies[h] += n; }
   }
-  w.wait(0.25).add("turn", 0, TURN, { who: 0 }).wait(0.4).add("point", 0, 1.5).wait(0.45).add("push", 0, 1.0).wait(0.3); return { beats: [...beats, ...w.beats], seconds: w.t };
+  w.wait(0.25).add("turn", 0, TURN, { who: 0 }).wait(0.4); parts.push(w.t); w.add("point", 0, 2.2).wait(0.7).add("push", 0, 1.0).wait(0.3); return { beats: [...beats, ...w.beats], seconds: w.t, parts };
 }
 /** For another game: everybody lays out three stones in each of their hollows, out of their bowl; whoever has caught more does what is missing in the other row. */
 export function layOut(lies: readonly number[]): Course {

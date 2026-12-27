@@ -1,6 +1,7 @@
 // Where the sails of the aircraft are cut, sewn and dried: they hang in rows from the ceiling, and one has to find one's way between them. High in the right-hand wall are three round windows. Behind the last sail, which moves although no
 // window is near, the wall is open: that is the way to the hidden room (hidden.ts).
-import { between, clamp, lining, mix, onFloor, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { between, clamp, mix, onFloor, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { behind, DOOR } from "./door";
 import { BLOCKS, BRASS, CARVED, CLAY, INDIGO, IRON, keepIn, LINEN, MADDER, maker, OCHRE, of, PALE_WOOD, PLASTER, SAGE, SLABS, UMBER, VAULTED, WOOD, woven } from "../things";
 import { WORN } from "../form";
 
@@ -12,8 +13,8 @@ export function loftRoom(): Room {
   // (Where everybody walks the slabs are worn and pale: also on the way behind the last sail, where nobody seems to have any business.)
   const way: readonly (readonly [number, number])[] = [[0, 13.4], [0.4, 14.8], [1.6, 16.0], [0.6, 16.9], [-1.6, 17.6], [-0.6, 18.4], [1.8, 19.1], [1.2, 19.8], [-1.3, 20.5], [0.2, 21.1], [2.0, 21.4], [2.2, 22.6]];
   const trodden = (p: P3): number => { let d = 9; for (let i = 1; i < way.length; i++) { const [ax, az] = way[i - 1], [bx, bz] = way[i], dx = bx - ax, dz = bz - az, t = clamp(((p[0] - ax) * dx + (p[2] - az) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(p[0] - ax - dx * t, p[2] - az - dz * t)); } return mix(1.12, 0.78, clamp((d - 0.15) / 0.75, 0, 1)); };
-  m.add("floor", SLABS, 26, 28, (u, v) => [mix(-w, w, u), 0, mix(z1, z0, v)], onFloor); surfaces[surfaces.length - 1].soiled = trodden; m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true); lining(m);
-  m.wall("door wall", PLASTER, [-w, 0, z0], [w, 0, z0], high, { half: 0.85, high: 2.2, deep: 0.78, band: 0.26 });
+  m.add("floor", SLABS, 26, 28, (u, v) => [mix(-w, w, u), 0, mix(z1, z0, v)], onFloor); surfaces[surfaces.length - 1].soiled = trodden; m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true);
+  m.wall("door wall", PLASTER, [-w, 0, z0], [w, 0, z0], high, { ...DOOR, deep: 0.78, band: 0.26 });
   m.wall("back wall", BLOCKS, [w, 0, z1], [-w, 0, z1], high, { half, high: tall, aside: -door, deep: 0.5, tip: 1.1 });
   m.wall("west wall", BLOCKS, [-w, 0, z1], [-w, 0, z0], high);
   m.wall("vault east", BLOCKS, [w, 0, z0], [w, 0, z1], high);
@@ -46,5 +47,5 @@ export function loftRoom(): Room {
   m.lamp([-1.05, 2.05, 15.05], 0.75, 1.75); m.lamp([2.75, 2.15, 18.25], 0.7, 1.65); m.lamp([-1.9, 2.05, 19.75], 0.6, 1.75); m.lamp([w - 0.20, 1.20, 21.15], 0.32); m.lamp([1.95, 0.92, 14.75], 0.5, 0, true); m.lamp([-w + 0.16, 1.95, 18.2], 0.6); m.turned("bracket", BRASS, -w + 0.10, 1.74, 18.2, [[0.012, 0], [0.05, 0.02], [0.012, 0.04]], { round: 8, fine: 1 });
   void between; void VAULTED;
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1], [door - half - 0.02, z1 - 0.6, door + half + 0.02, z1 + 1.2]], round: [[-2.72, 15.72, 0.24], [3.16, 14.62, 0.28], [3.10, 15.45, 0.25], [-3.12, 19.55, 0.29], [-3.05, 18.75, 0.33], [-1.9, 16.75, 0.13], [2.35, 19.75, 0.12]], boxes: [[-2.35, 15.15, 0.22, 0.20], [-1.5, 14.62, 0.36, 0.26], [-3.18, 14.75, 0.36, 0.55], [2.35, 14.62, 0.95, 0.40], [3.1, 17.0, 0.40, 0.36], [-3.02, 20.9, 0.42, 0.40], [-3.35, 17.05, 0.18, 0.60]] });
-  return { name: "loft", surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 1024, eyes: [8.6, 6.2], burn: [0.27, 0.36], white: [0.94, 1.0, 1.14], probes: { from: [-3.2, 0.5, 13.4], to: [3.2, 3.2, 22.0], step: 0.8, up: 0.9 } };
+  return { name: "loft", beyond: [behind((x, y, z) => [x, y, z], 12.95, 1, 0.22)], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 1024, eyes: [8.6, 6.2], burn: [0.27, 0.36], white: [0.94, 1.0, 1.14], probes: { from: [-3.2, 0.5, 13.4], to: [3.2, 3.2, 22.0], step: 0.8, up: 0.9 } };
 }

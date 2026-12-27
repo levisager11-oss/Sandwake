@@ -252,7 +252,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
     // One short line at a time, and only until it has been done once.
     const c = input.controls;
-    const doing = lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
+    const doing = ui.looks || input.walking ? false : lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
     held = doing ? held + dt : lesson === 1 ? held : 0;
     if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
     const line = f.seized ? T.seized : lesson >= 4 || advice || input.walking || ui.looks ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];

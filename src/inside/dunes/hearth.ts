@@ -1,38 +1,39 @@
 // The hearth of a haven in the dunes: here they bake and cook for everybody. A vault blackened by the smoke of centuries, a fire under a hood, bread on the table, jars, sacks and wood. Whoever looks closely finds waves under the soot
 // of the wall: a frieze that somebody painted long before the first fire. (The door lies at +z, 14 m from the middle of the hall, as for all rooms beside it.)
-import { between, clamp, lining, mix, picture as _p, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { between, clamp, mix, picture as _p, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { behind, DOOR } from "./door";
 import { BLOCKS, BRASS, BREAD, CARVED, CHAR, CLAY, GLAZED, IRON, keepIn, LINEN, maker, OCHRE, of, PALE_WOOD, PLASTER, SAGE, SLABS, SOOT, UMBER, VAULTED, WOOD, woven } from "../things";
 import { WORN } from "../form";
 
 /** Half its width, from the door to its back wall, how high its walls are and how much its vault rises (m). */
-export const HEARTH = { w: 2.9, z0: 14, z1: 19.7, wall: 2.0, rise: 1.55, frieze: [1.32, 1.98] } as const;
+export const HEARTH = { w: 2.9, z0: 14, z1: 19.7, wall: 2.36, rise: 1.34, frieze: [1.66, 2.32] } as const;
 export function hearthRoom(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), { w, z0, z1, wall, rise, frieze } = HEARTH;
   /** The nearer to the fire and the higher, the blacker. */
   const soot = (p: P3): number => { const d = Math.hypot(p[0] * 0.7, p[2] - z1 + 0.4), up = clamp((p[1] - 0.8) / 2.2, 0, 1); return mix(1, 0.11, clamp(1.42 - d / 3.9, 0, 1) * (0.22 + 0.78 * up)); };
   const last = (): Surface => surfaces[surfaces.length - 1], sooty = (from: number): void => { for (const s of surfaces.slice(from)) s.soiled = soot; };
-  m.level("floor", SLABS, -w, w, z0, z1, 0, true); m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true); lining(m);
+  m.level("floor", SLABS, -w, w, z0, z1, 0, true); m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true);
   // --- The walls, with the frieze between the plaster below and the vault above -----------------------------------------------
   let from = surfaces.length; const [f0, f1] = frieze, FR = _p(0, 1.2), long = z1 - z0;
-  m.wall("door wall", PLASTER, [-w, 0, z0], [w, 0, z0], wall, { half: 0.85, high: 1.86, deep: 0.78 });
+  m.wall("door wall", PLASTER, [-w, 0, z0], [w, 0, z0], wall, { ...DOOR, deep: 0.78, band: 0.12 });
   for (const [name, a, b] of [["east", [w, 0, z0], [w, 0, z1]], ["west", [-w, 0, z1], [-w, 0, z0]]] as const) {
     m.wall(name + " low", PLASTER, a, b, f0); const dz = Math.sign(b[2] - a[2]);
     m.add(name + " frieze", FR, 44, 5, (u, v) => [a[0], mix(f0, f1, v), a[2] + dz * long * u], (_, u, v) => [u * long / 2.64 + (dz > 0 ? 0 : 0.4), v]); m.add(name + " line", CARVED, 8, 3, (u, v) => [a[0] - dz * 0.045 * Math.sin(Math.PI * v), mix(f0 - 0.06, f0, v), a[2] + dz * long * u]);
     m.add(name + " upper line", CARVED, 8, 3, (u, v) => [a[0] - dz * 0.06 * Math.sin(Math.PI * v), mix(f1, f1 + 0.08, v), a[2] + dz * long * u]);
   }
   m.wall("back low", PLASTER, [w, 0, z1], [-w, 0, z1], wall);
-  const lune = (name: string, z: number, dx: number): void => m.add(name, PLASTER, 16, 4, (u, v) => { const x = -dx * w * Math.cos(Math.PI * u); return [x, wall + v * rise * Math.sqrt(Math.max(0, 1 - (x / w) ** 2)), z]; }, (p) => [p[0], p[1]]);
+  const lune = (name: string, z: number, dx: number): void => m.add(name, PLASTER, 20, 4, (u, v) => { const x = -dx * w * Math.cos(Math.PI * u); return [x, wall + v * rise * Math.sqrt(Math.max(0, 1 - (x / w) ** 2)), z]; }, (p) => [p[0], p[1]]);
   lune("door lune", z0, 1); lune("back lune", z1, -1);
   for (let k = 0; k < 3; k++) m.add("vault " + k, VAULTED, 20, 4, (u, v) => { const a = Math.PI * u; return [-w * Math.cos(a), wall + rise * Math.sin(a), mix(z0, z1, (k + v) / 3)]; }, (_, u, v) => [(k + v) * long / 3, u * 7.2]);
   { const a = 0.36 * Math.PI, at: P3 = [-w * Math.cos(a), wall + rise * Math.sin(a), 16.2], n = [at[0] / w ** 2, (at[1] - wall) / rise ** 2], l = Math.hypot(...n); openings.push({ kind: "hole", at, n: [n[0] / l, n[1] / l, 0], r: 0.30 }); }
   sooty(from);
   // Black with soot is the frieze, the more the nearer it is to the fire; but beside the lamp on the right somebody has wiped a place clean.
-  for (const s of surfaces) if (s.name.endsWith(" frieze")) s.soiled = (p) => { const black = clamp((p[2] - 15.0) / 2.6 + 0.16 * Math.sin(p[2] * 7 + p[1] * 9), 0, 1), wiped = p[0] > 0 ? clamp(1.45 - Math.hypot((p[2] - 17.78) / 0.62, (p[1] - 1.66) / 0.36) + 0.12 * Math.sin(p[2] * 23 + p[1] * 31), 0, 1) : 0; return mix(1, 0.13, black * (1 - 0.92 * wiped)); };
+  for (const s of surfaces) if (s.name.endsWith(" frieze")) s.soiled = (p) => { const black = clamp((p[2] - 15.0) / 2.6 + 0.16 * Math.sin(p[2] * 7 + p[1] * 9), 0, 1), wiped = p[0] > 0 ? clamp(1.45 - Math.hypot((p[2] - 17.78) / 0.62, (p[1] - 2.00) / 0.36) + 0.12 * Math.sin(p[2] * 23 + p[1] * 31), 0, 1) : 0; return mix(1, 0.13, black * (1 - 0.92 * wiped)); };
   // --- The fire: two piers, a beam of oak, a hood up to the vault, a floor of its own a step higher ----------------------------
   from = surfaces.length; const deep = 0.98, zf = z1 - deep;
   m.box("hearth floor", BLOCKS, 0, 0, z1 - deep / 2, 1.42, 0.30, deep / 2, 0, { top: of(WORN, [0.32, 0.27, 0.23], 1.2) }); for (const e of [-1, 1]) { m.box("pier " + e, BLOCKS, e * 1.22, 0.30, z1 - deep / 2, 0.20, 1.02, deep / 2 - 0.02, 0, { top: null }); m.box("pier head " + e, CARVED, e * 1.20, 1.32, z1 - deep / 2 - 0.02, 0.27, 0.12, deep / 2 + 0.02, 0, { top: null }); }
   m.box("beam", WOOD, 0, 1.44, zf + 0.12, 1.52, 0.20, 0.15); m.box("beam rest", WOOD, 0, 1.44, z1 - 0.35, 1.42, 0.14, 0.35, 0, { below: true });
-  { const y0 = 1.64, y1 = 3.42, A = 1.44, B = 0.66, c = z1 - 0.42; m.add("hood", PLASTER, 6, 6, between([A, y0, zf + 0.02], [-A, y0, zf + 0.02], [B, y1, c], [-B, y1, c])); m.add("hood left", PLASTER, 2, 6, between([-A, y0, zf + 0.02], [-A, y0, z1], [-B, y1, c], [-B, y1, z1])); m.add("hood right", PLASTER, 2, 6, between([A, y0, z1], [A, y0, zf + 0.02], [B, y1, z1], [B, y1, c])); }
+  { const y0 = 1.64, y1 = 3.64, A = 1.44, B = 0.66, c = z1 - 0.42; m.add("hood", PLASTER, 6, 6, between([A, y0, zf + 0.02], [-A, y0, zf + 0.02], [B, y1, c], [-B, y1, c])); m.add("hood left", PLASTER, 2, 6, between([-A, y0, zf + 0.02], [-A, y0, z1], [-B, y1, c], [-B, y1, z1])); m.add("hood right", PLASTER, 2, 6, between([A, y0, z1], [A, y0, zf + 0.02], [B, y1, z1], [B, y1, c])); }
   sooty(from);
   m.add("fire back", SOOT, 4, 3, between([1.02, 0.3, z1 - 0.03], [-1.02, 0.3, z1 - 0.03], [1.02, 1.44, z1 - 0.03], [-1.02, 1.44, z1 - 0.03]));
   for (const [k, a, b, r] of [[0, [-0.46, 0.36, z1 - 0.38], [0.40, 0.40, z1 - 0.58], 0.075], [1, [-0.34, 0.37, z1 - 0.64], [0.44, 0.36, z1 - 0.34], 0.065], [2, [-0.30, 0.42, z1 - 0.30], [0.12, 0.62, z1 - 0.60], 0.055], [3, [0.34, 0.41, z1 - 0.32], [-0.06, 0.60, z1 - 0.62], 0.05]] as const) m.log("burning log " + k, CHAR, a, b, r, r * 0.85);
@@ -55,7 +56,7 @@ export function hearthRoom(): Room {
   // A pole under the vault, with pans, herbs and strings of onions.
   m.log("pole", WOOD, [-1.95, 2.72, 15.35], [2.05, 2.72, 15.35], 0.028); m.bunch("herbs 0", SAGE, -1.45, 2.70, 15.35, 0.50, 0.15); m.bunch("herbs 1", OCHRE, -1.08, 2.70, 15.37, 0.42, 0.12); m.onions("onions 0", -0.70, 2.70, 15.35, 9); m.onions("onions 1", -0.52, 2.70, 15.36, 7); m.bunch("herbs 2", SAGE, 1.72, 2.70, 15.35, 0.46, 0.14);
   for (const [k, x, q] of [[0, 0.78, 0.15], [1, 1.10, 0.12], [2, 1.38, 0.095]] as const) { m.dish("pan " + k, BRASS, x, 2.42 - q * 0.4, 15.34, q, 0.25, 0.035); m.log("pan hook " + k, IRON, [x, 2.42 + q * 0.6, 15.345], [x, 2.71, 15.35], 0.008, 0.006, 5); }
-  m.lamp([w - 0.16, 1.55, 17.9], 0.55); m.lamp([-w + 0.16, 1.62, 15.4], 0.5); void last;
+  m.lamp([w - 0.16, 1.88, 17.9], 0.55); m.lamp([-w + 0.16, 1.92, 15.4], 0.5); void last;
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[-w + 0.40, 15.05, 0.28], [-w + 0.40, 15.75, 0.30], [-w + 0.40, 16.45, 0.26], [2.2, 14.6, 0.42], [-2.25, 19.0, 0.28]], boxes: [[1.72, 16.5, 0.46, 1.25], [0, z1 - deep / 2, 1.45, deep / 2], [2.15, z1 - 0.4, 0.55, 0.42], [-1.75, 18.25, 0.17, 0.17]] });
-  return { name: "hearth", surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [5.2, 4.8], burn: [0.36, 0.36], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.5, 13.4], to: [2.6, 2.6, 19.2], step: 0.75, up: 0.9 } };
+  return { name: "hearth", beyond: [behind((x, y, z) => [x, y, z], 12.95, 1, 0.22)], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [5.2, 4.8], burn: [0.36, 0.36], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.5, 13.4], to: [2.6, 2.6, 19.2], step: 0.75, up: 0.9 } };
 }

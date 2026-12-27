@@ -1,4 +1,6 @@
 // How a room looks: stone, plaster, wood and cloth in light that has been worked out beforehand (tools/bake), with the sun's own discs of light drawn live. Everything in the space of the room.
+import { CLOTH, CURTAIN } from "../../inside/dunes/door";
+import { DOORS } from "../../inside/house";
 import { DOME, GALLERY, HALL, LOOKOUT, WHEEL } from "../../inside/dunes/hall";
 import { ASHLAR, PAINTED, WOVEN } from "../../inside/form";
 import { TURN_GLSL } from "../sure.glsl";
@@ -59,9 +61,15 @@ float sunlit(vec3 p) {
 `;
 /** Cloth that hangs: a slow swing, stronger towards its foot, and it gives way before somebody who comes near. */
 export const HANGS = /* glsl */`
-uniform vec3 uOthers[2];
+uniform vec3 uOthers[2], uShut;
+const float DOORS[3] = float[3](${DOORS.map(f).join(", ")});
 vec3 swayed(vec3 p, vec2 lay, float free) {
-  if (free <= 0.0) return p; float w = uSeconds * 1.1 + lay.x * 2.3; vec2 d = p.xz - uEyeAt.xz; float far = length(d), near = 1.0 - smoothstep(0.32, 0.95, far);
+  if (free <= 0.0) return p;
+  if (free >= 2.0) {
+    // The curtain of a door: spread before it (1) or drawn aside (0). It comes from the side on which it hangs.
+    int j = clamp(int(free) - 2, 0, 2); free = fract(free) * 0.75; float shut = uShut[j];
+    if (shut > 0.0) { vec2 along = vec2(cos(DOORS[j]), -sin(DOORS[j])), out_ = vec2(-along.y, along.x); float u = lay.x / ${f(CLOTH)}, x = dot(p.xz, along), q = dot(p.xz, out_), k = smoothstep(0.0, 1.0, shut); x = mix(x, mix(${f(CURTAIN.x + CURTAIN.half)}, -1.02, u), k); q = ${f(CURTAIN.z)} + (q - ${f(CURTAIN.z)}) * mix(1.0, 0.30, k); p.xz = along * x + out_ * q; }
+  } float w = uSeconds * 1.1 + lay.x * 2.3; vec2 d = p.xz - uEyeAt.xz; float far = length(d), near = 1.0 - smoothstep(0.32, 0.95, far);
   vec2 off = vec2(sin(w) + 0.5 * sin(w * 2.7 + lay.y * 1.7), cos(w * 0.83 + 1.0) + 0.5 * sin(w * 2.1 + lay.y * 2.3)) * 0.028 * free * free * uDraught + d / max(far, 0.05) * near * 0.62 * smoothstep(0.0, 0.30, free);
   // (And before whoever else walks through.)
   for (int i = 0; i < 2; i++) { vec2 e = p.xz - uOthers[i].xz; float l = length(e), n = (1.0 - smoothstep(0.30, 0.85, l)) * step(-50.0, uOthers[i].y); off += e / max(l, 0.05) * n * 0.42 * smoothstep(0.0, 0.30, free); near = max(near, n); }
@@ -223,9 +231,10 @@ export const BEAM_VERTEX = ROOM_HEAD + /* glsl */`
 in vec3 aRound; in vec4 aFrom; in float aLong; out vec3 vN, vW; out float vAlong; flat out float vR;
 void main() { vec3 s = uSunAt, t = normalize(cross(abs(s.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), s)), u = cross(s, t); vN = t * aRound.x + u * aRound.y; vR = aFrom.w; vAlong = aRound.z * aLong; vW = aFrom.xyz + vN * aFrom.w * (1.0 + 0.006 * vAlong) - s * vAlong; gl_Position = projectionMatrix * viewMatrix * uRoom * vec4(vW, 1.0); }
 `;
-export const BEAM_FRAGMENT = ROOM_HEAD + /* glsl */`
+/** (A beam is a cone that knows no walls: where one can look through a door it has to end with the wall it falls on.) */
+export const beamFragment = (hall: boolean): string => ROOM_HEAD + /* glsl */`
 in vec3 vN, vW; in float vAlong; flat in float vR; out vec4 oColour;
 void main() { vec3 v = normalize(uEyeAt - vW); float along = dot(v, uSunAt), across = sqrt(max(1.0 - along * along, 0.02)); vec3 w = (v - uSunAt * along) / across; float thick = pow(abs(dot(normalize(vN), w)), 1.5) * 2.0 * vR / across;
   float drift = 0.75 + 0.25 * sin(dot(vW, vec3(1.3, 2.1, 0.7)) + uSeconds * 0.35) * sin(dot(vW, vec3(-0.7, 1.1, 1.9)) - uSeconds * 0.22), near = smoothstep(0.3, 2.0, distance(uEyeAt, vW)), ahead = 0.55 + 0.9 * pow(max(-along, 0.0), 4.0);
-  oColour = vec4(uSunTint_ * uDust * thick * drift * near * ahead * smoothstep(0.0, 0.5, vAlong) * exp(-0.03 * vAlong), 0.0); }
+  oColour = vec4(uSunTint_ * uDust * thick * drift * near * ahead * smoothstep(0.0, 0.5, vAlong) * exp(-0.03 * vAlong) * ${hall ? "max(step(5.0, vW.y), smoothstep(12.62, 12.50, length(vW.xz)))" : "smoothstep(13.97, 14.03, vW.z)"}, 0.0); }
 `;

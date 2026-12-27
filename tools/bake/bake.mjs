@@ -12,6 +12,8 @@ const room = ROOMS[name](), SIDE = room.side, work = raise(room, SIDE); let buil
 const { charts, dense } = layOut(room.surfaces, SIDE), P = built.position, N = built.normal, tris = [], spots = [];
 // (Lamps would stand in their own light, and chains cast shadows nobody sees.)
 const light = (s) => !/^(lamp|chain)/.test(s.name);
+// (Behind open doors: a dark sheet, seen from both sides, and the light that falls through.)
+const beyond = room.beyond ?? [], lamps = [...room.lamps, ...beyond.map((b) => b.glow)], tints = [...room.surfaces.map((s) => s.stuff.tint), [0.04, 0.03, 0.02]].flat(); for (const { sheet: [a, b, c, d] } of beyond) for (const t of [[a, b, d], [a, d, c], [b, a, d], [d, a, c]]) tris.push(...t.flat(), room.surfaces.length + 1);
 let from = 0; room.surfaces.forEach((s, k) => {
   const at = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], nm = (i) => [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], c = charts[k], w = s.nu + 1;
   if (light(s)) for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { const o = from + j * w + i, r = o + w; for (const t of [[o, o + 1, r + 1], [o, r + 1, r]]) tris.push(...at(t[0]), ...at(t[1]), ...at(t[2]), /^vault/.test(s.name) ? -k - 1 : k + 1); }
@@ -24,8 +26,8 @@ let from = 0; room.surfaces.forEach((s, k) => {
   from += w * (s.nv + 1);
 });
 const F = (a) => Buffer.from(new Float32Array(a).buffer), opens = room.openings.map((o) => [new Int32Array([o.kind === "hole" ? 0 : 1]), new Float32Array(o.kind === "hole" ? [...o.at, ...o.n, o.r, 0] : [o.turn, o.near, o.far, o.wide, o.low, o.high, o.aside, 0])]);
-const head = Buffer.from(new Int32Array([tris.length / 10, room.surfaces.length, room.lamps.length, room.openings.length, spots.length / 7, P.length / 3, SUNS.length, SIDE]).buffer), verts = []; for (let i = 0; i < P.length / 3; i++) verts.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
-writeFileSync(join(dir, "room.bin"), Buffer.concat([head, F(tris), F(room.surfaces.flatMap((s) => s.stuff.tint)), F(room.lamps.flatMap((l) => [...l.at, l.size, ...l.light])), ...opens.flatMap(([k, p]) => [Buffer.from(k.buffer), Buffer.from(p.buffer)]), F(spots), F(verts), F(SUNS.flat())]));
+const head = Buffer.from(new Int32Array([tris.length / 10, tints.length / 3, lamps.length, room.openings.length, spots.length / 7, P.length / 3, SUNS.length, SIDE]).buffer), verts = []; for (let i = 0; i < P.length / 3; i++) verts.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
+writeFileSync(join(dir, "room.bin"), Buffer.concat([head, F(tris), F(tints), F(lamps.flatMap((l) => [...l.at, l.size, ...l.light])), ...opens.flatMap(([k, p]) => [Buffer.from(k.buffer), Buffer.from(p.buffer)]), F(spots), F(verts), F(SUNS.flat())]));
 console.log(name, room.surfaces.length, "surfaces,", tris.length / 10, "triangles,", spots.length / 7, "texels,", dense.toFixed(1), "to a metre,", P.length / 3, "points");
 writeFileSync(join(dir, "spots.bin"), Buffer.concat([F(spots.filter((_, i) => i % 7 !== 6)), F(verts)]));
 const { from: g0, to: g1, step, up } = room.probes, grid = [Math.round((g1[0] - g0[0]) / step) + 1, Math.round((g1[1] - g0[1]) / up) + 1, Math.round((g1[2] - g0[2]) / step) + 1], places = [];

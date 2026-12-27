@@ -14,7 +14,7 @@ export interface Surface {
   at(u: number, v: number): P3;
   /** Where its stuff lies on it (m, to the right and up), so that courses run on from one piece to the next. Without it: from its own corner. */
   lay?(p: P3, u: number, v: number): [number, number];
-  /** Cloth that hangs down from its upper edge: how freely it moves (1: as a curtain does). It gives way to whoever walks through it. */
+  /** Cloth that hangs down from its upper edge: how freely it moves (1: as a curtain does). It gives way to whoever walks through it. 2, 3, 4: the curtain of one of the three doors, which is drawn aside. */
   hangs?: number;
   /** Darker or brighter from place to place: soot, damp, sand. 1 leaves it as it is. */
   soiled?(p: P3): number;
@@ -27,6 +27,8 @@ export type Opening = { kind: "hole"; at: P3; n: P3; r: number }
   | { kind: "window"; turn: number; near: number; far: number; wide: number; low: number; high: number; /** How far it lies to the right of the line out of the middle, seen from inside (m). */ aside: number };
 export interface Room {
   name: string;
+  /** What stands behind its open doors, for whoever works out its light (tools/bake) and for nobody else: a dark sheet between four corners (without it the sky would shine in), and the light that falls through from there. */
+  beyond?: { sheet: readonly [P3, P3, P3, P3]; glow: Lamp }[];
   surfaces: Surface[]; lamps: Lamp[]; openings: Opening[];
   /** The floor under somebody whose feet are at height y; -Infinity where there is none. */
   floor(x: number, z: number, y: number): number;
@@ -114,7 +116,7 @@ export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<un
     const from = p, { tint, skin, size, shine, rough } = s.stuff, own = s.lay ? null : sizeOf(s);
     for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
       const u = i / s.nu, v = j / s.nv;
-      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); p++;
+      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); p++;
       if (i < s.nu && j < s.nv) {
         const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
       }
