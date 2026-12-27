@@ -35,8 +35,9 @@ export function hiddenRoom(): Room {
   return {
     name: "hidden", surfaces, lamps, openings, floor: () => 0, gate: { x, z: z0 + 0.6, yaw: Math.PI }, side: 512, eyes: [6.0, 5.4], burn: [0.36, 0.36], white: [0.84, 1.0, 1.42], probes: { from: [x - 2.6, 0.5, z0], to: [x + 2.6, 2.6, z + 2.6], step: 0.75, up: 0.9 },
     solid(at) {
-      const B = 0.3; if (at.z < z2 + 0.25) { at.x = clamp(at.x, x - half + B, x + half - B); if (at.z < z2) return; }
-      const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6, k = clamp(d, basin + 0.26 + B * 0.7, r - B); if (!(dz < 0 && Math.abs(dx) < half - B + 0.01 && d > r - B)) { at.x = x + dx / d * k; at.z = z + dz / d * k; }
+      // In the way there, or in the chamber: whichever is nearer.
+      const B = 0.3, hx = half - B, zc = z - Math.sqrt((r - B) ** 2 - hx * hx) + 0.02, wx = clamp(at.x, x - hx, x + hx), wz = Math.min(at.z, zc), dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6, k = clamp(d, basin + 0.26 + B * 0.7, r - B), cx = x + dx / d * k, cz = z + dz / d * k;
+      if (Math.hypot(wx - at.x, wz - at.z) <= Math.hypot(cx - at.x, cz - at.z)) { at.x = wx; at.z = wz; return; } at.x = cx; at.z = cz;
       for (const [px, q, w] of [[x, pz, 0.26], [...on(0.62, 0, 2.55).filter((_, i) => i !== 1), 0.22], [...on(-0.70, 0, 2.60).filter((_, i) => i !== 1), 0.22]] as [number, number, number][]) { const ex = at.x - px, ez = at.z - q, f = Math.hypot(ex, ez) || 1e-6; if (f < w + B * 0.8) { at.x = px + ex / f * (w + B * 0.8); at.z = q + ez / f * (w + B * 0.8); } }
     },
   };

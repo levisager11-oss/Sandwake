@@ -33,6 +33,11 @@ const wide = (y: number): number => y < DOME.foot ? 12.6 + 0.22 * Math.sin(Math.
 const hewn = (a: number, y: number): number => { const s = Math.sin(a), c = Math.cos(a), much = mix(0.05, 0.20, smooth(4, 7.5, y)) * mix(0.12, 1, smooth(DOME.foot + 2.5, DOME.foot, y)); return much * (noise(s * 5 + 7, y * 0.42 + c * 5, 81) + 0.5 * noise(s * 11 + 3, y * 0.9 + c * 11, 82)); };
 const wall = (a: number, y: number): P3 => round(a, wide(y) + hewn(a, y), y);
 
+/** A way through the wall of the hall that runs along +z, `half` as wide: true if `at` is in it (or was led into it, or back before it, by the shorter way); `end`: so far one gets. */
+export function doorway(at: { x: number; z: number }, half: number, end: number, B = 0.34): boolean {
+  const most = HALL.r - B, r = Math.hypot(at.x, at.z), lim = half - B * 0.85; if (r <= most || at.z < 0 || Math.abs(at.x) > half + B) return false;
+  if (Math.abs(at.x) > lim) { const dx = Math.abs(at.x) - lim, dr = r - most; if (dr <= dx) { at.x *= most / r; at.z *= most / r; return false; } at.x = Math.sign(at.x) * lim; } at.z = Math.min(at.z, end); return true;
+}
 export function duneHall(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [];
   const add = (name: string, stuff: Stuff, nu: number, nv: number, at: Surface["at"], lay?: Surface["lay"], hangs?: number): void => { surfaces.push({ name, stuff, nu, nv, at, lay, hangs }); };
@@ -199,18 +204,19 @@ const planks = 11, deep = HALL.r + 0.12 - ri; for (let k = 0; k < planks; k++) {
         to(a, clamp(r, inner + B, HALL.r - B)); return;
       }
       if (onStair) { to(a, clamp(r, r0 + B * 0.8, HALL.r - B)); return; }
-      if (r < HALL.rim + B) to(a, HALL.rim + B);
-      // The posts of the wheel with their braces, the trough and its basin.
-      for (const [px, pz, hx, hz] of [[WHEEL.posts - 0.52, 0, 0.66, 0.95], [-WHEEL.posts + 0.52, 0, 0.66, 0.95], [0, -4.2, 0.54, 0.80]] as const) { const dx = at.x - px, dz = at.z - pz, w = hx + B, d = hz + B; if (Math.abs(dx) < w && Math.abs(dz) < d) { if (w - Math.abs(dx) < d - Math.abs(dz)) at.x = px + Math.sign(dx || px || 1) * w; else at.z = pz + Math.sign(dz || -1) * d; r = Math.hypot(at.x, at.z); a = angle(at.x, at.z); } }
-      // Through the gate one goes straight.
-      if (Math.abs(at.x) < HALL.gate + 0.3 && at.z > HALL.r - 1.2) { const deep = at.z > HALL.r - B; if (deep) at.x = clamp(at.x, -(HALL.gate - B), HALL.gate - B); at.z = Math.min(at.z, HALL.r + HALL.deep - 0.2); return; }
-      { const k = Math.floor((a - GALLERY.from) / BAY), t = (a - GALLERY.from) / BAY - k, bench = k >= 0 && k < GALLERY.bays && k !== 2 && k !== 5 && k !== 8 && Math.min(t, 1 - t) * BAY * r > 0.5 - B, most = HALL.r - B - (bench ? BENCH.deep : 0); if (r > most) to(a, most); }
-      // The stair from below, and from beside it.
-      if (a > STAIR.from + 0.06 && a < GALLERY.from + 0.03 && r > r0 - B && y < steep(a) - 0.4) to(a, r0 - B);
-      // Pillars: broad along the arcade, and as deep as it is.
-      if (a > GALLERY.from - 0.1) for (let k = Math.round((a - GALLERY.from) / BAY), n = 0; n < 1; n++) {
-        const ak = GALLERY.from + BAY * clamp(k, 0, GALLERY.bays), mid = (front + back) / 2, x = (a - ak) * r, hx = BAY * front / 2 - 1.42 + B * 0.7, q = r - mid, hq = (back - front) / 2 + B * 0.7;
-        if (Math.abs(x) < hx && Math.abs(q) < hq) { if (hx - Math.abs(x) < hq - Math.abs(q)) to(ak + Math.sign(x || 1) * hx / r, r); else to(a, mid + Math.sign(q || 1) * hq); }
+      // Each obstacle pushes one out by the shortest way, and that three times over: so no corner throws anybody to the side. `ring`: something that stands between two angles and two distances from the middle.
+      const ring = (a0: number, a1: number, q0: number, q1: number): void => { const x0 = (a - a0) * r + B, x1 = (a1 - a) * r + B, y0 = r - q0 + B, y1 = q1 - r + B, least = Math.min(x0, x1, y0, y1); if (least <= 0) return; if (least === y0) to(a, q0 - B); else if (least === y1) to(a, q1 + B); else if (least === x0) to(a0 - B / r, r); else to(a1 + B / r, r); };
+      for (let n = 0; n < 3; n++) {
+        if (r < HALL.rim + B) to(a, HALL.rim + B);
+        // The posts of the wheel with their braces, the trough and its basin.
+        for (const [px, pz, hx, hz] of [[WHEEL.posts - 0.52, 0, 0.66, 0.95], [-WHEEL.posts + 0.52, 0, 0.66, 0.95], [0, -4.2, 0.54, 0.80]] as const) { const dx = at.x - px, dz = at.z - pz, w = hx + B, d = hz + B; if (Math.abs(dx) < w && Math.abs(dz) < d) { if (w - Math.abs(dx) < d - Math.abs(dz)) at.x = px + Math.sign(dx || px || 1) * w; else at.z = pz + Math.sign(dz || -1) * d; r = Math.hypot(at.x, at.z); a = angle(at.x, at.z); } }
+        // The stair, as far as it is higher than one could step; its other end stands under the gallery.
+        { const low = STAIR.from + clamp((y + 0.4) / floor, 0, 1) * (STAIR.to - STAIR.from); if (a > low && a < GALLERY.from + B / r && r > r0 - B) { const x = (GALLERY.from - a) * r + B, q = r - r0 + B; if (q < x) to(a, r0 - B); else to(GALLERY.from + B / r, r); } }
+        // Benches under the arches, and pillars: broad along the arcade, and as deep as it is.
+        const k = Math.floor((a - GALLERY.from) / BAY), e = 0.5 / 12.3; if (k >= 0 && k < GALLERY.bays && k !== 2 && k !== 5 && k !== 8) ring(GALLERY.from + BAY * k + e, GALLERY.from + BAY * (k + 1) - e, HALL.r - BENCH.deep, 99);
+        { /* (The last one stands where the angles begin anew.) */ const turn = a < STAIR.from && over(a) < GALLERY.to + 0.3 ? TAU : 0; a += turn; if (a > GALLERY.from - 0.2) { const ak = GALLERY.from + BAY * clamp(Math.round((a - GALLERY.from) / BAY), 0, GALLERY.bays), half = (BAY * front / 2 - 1.42) / front; ring(ak - half, ak + half, front + 0.08, back - 0.08); } a -= turn; }
+        // Out through the gate one goes straight; else the wall is the end.
+        if (doorway(at, HALL.gate, HALL.r + HALL.deep - 0.2, B)) return; r = Math.hypot(at.x, at.z); a = angle(at.x, at.z); if (r > HALL.r - B) to(a, HALL.r - B);
       }
     },
   };

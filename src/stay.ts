@@ -4,6 +4,7 @@ import { LOFT, SAILS } from "./inside/dunes/loft";
 import { newWheel, turnWheel, type Wheel } from "./inside/dunes/wheel";
 import { allHeard, heardFrom, type Heard } from "./inside/heard";
 import { dunesHouse, type House } from "./inside/house";
+import { keepOut } from "./inside/keep";
 import { newLife, type Guest, type Life, type Said } from "./inside/life";
 import { dunesSpots, type Seat, type Spots } from "./inside/spots";
 import { roomOf } from "./inside/table";
@@ -88,7 +89,7 @@ export function createStay(o: StayOptions): Stay {
     plays = (yes: boolean): void => { match?.sit(yes); input.walk(!yes); if (!yes) life?.plays(null); }, heard: Heard[] = [], room = { size: 1, sources: heard };
   const from = (x: number, y: number, z: number): [number, number] => { const h = heardFrom(raising!.inside!.house, guest, x, y, z); return [h.far, h.side]; };
   /** The cloths one walks through: across the doors, and the sails of the loft. In which part, where, from one side to the other. */
-  const veils: readonly (readonly [number, number, number, number])[] = [[1, 13.17, -1, 1], [2, 13.17, -1, 1], [3, 13.17, -1, 1], [1, LOFT.z1 - 0.2, 1.1, 3.5], ...SAILS.map(([z, x0, x1]) => [1, z, x0, x1] as const)], was = { x: 0, z: 0 }, now0 = { x: 0, z: 0 };
+  const veils: readonly (readonly [number, number, number, number])[] = [[1, LOFT.z1 - 0.2, 1.1, 3.5], ...SAILS.map(([z, x0, x1]) => [1, z, x0, x1] as const)], was = { x: 0, z: 0 }, was0 = { x: 0, z: 0 }, now0 = { x: 0, z: 0 };
   const goes = (): void => { if (seat?.plays) match?.sit(false); on = false; w = null; seat = null; sits = 0; rest(false); if (gazing) { gazing = false; o.gazes(false); } stage.room = null; stage.mood.eyes = 1; stage.mood.near = 0; stage.mood.cabin = 0; cam.near = near0; cam.updateProjectionMatrix(); input.walk(false); input.walk(true); o.within(false); };
   function letGo(): void { match?.dispose(); match = null; lies = false; finding?.dispose(); finding = null; trickle = null; gust = newGust(Math.random); crowd?.dispose(); crowd = null; peopled = false; raising?.cancel(); raising = null; of = null; spots = null; life = null; shown = null; making = null; wheel = newWheel(); }
   function gaze(yes: boolean): void {
@@ -136,7 +137,7 @@ export function createStay(o: StayOptions): Stay {
       const push = Math.hypot(legs.x, legs.y); if (finding?.holds) legs.x = legs.y = 0; if (seat && !seat.plays && sits > 0.9 && push > 0.35) gets();
       if (dt > 0) {
         if (seat) { me.yaw += legs.turn; me.pitch = clamp(me.pitch + legs.tilt, -1.1, 1.1); me.pace = 0; me.steps.length = 0; if (sits >= 1) me.yaw = seat.yaw + clamp(near(me.yaw - seat.yaw), -1.9, 1.9); still = Math.abs(legs.turn) + Math.abs(legs.tilt) > 0.002 ? Math.min(still, STILL - 2.5) : still + dt; rest(still > STILL && sits >= 1 && !seat.plays); }
-        else { legs.burden = 1; walk(me, legs, { ground: (x, z) => { const y = house.floor(x, z, me.y); return y === -Infinity ? me.y : y; }, firm: () => 1 }, [(at, y) => house.solid(at, y, open), (at, y) => life?.solid(at, y), (at, y) => house.solid(at, y, open)], dt); }
+        else { legs.burden = 1; was0.x = me.x; was0.z = me.z; walk(me, legs, { ground: (x, z) => { const y = house.floor(x, z, me.y); return y === -Infinity ? me.y : y; }, firm: () => 1 }, [(at, y) => keepOut(house, life, at, was0, y, open)], dt); }
         if (seat && sits < 1) { const k = 1 - Math.exp(-4.5 * dt); me.yaw += near(seat.yaw - me.yaw) * k; me.pitch += (seat.pitch - me.pitch) * k; } sits = clamp(sits + (seat ? dt : -dt) / SITS, 0, 1);
         const held = !seat && input.holds && spots.wheel(me.x, me.y, me.z, me.yaw); { const what = turnWheel(wheel, held, dt); if (what) o.ear.once(what === "brings" ? "tile" : "pour", ...from(0, 1.2, -3.6), what === "brings" ? 1 : 0.7); }
         if (!seat) for (const [k, z, x0, x1] of veils) { house.into(k, guest.x, guest.z, was); house.into(k, me.x, me.z, now0); if ((was.z - z) * (now0.z - z) < 0 && now0.x > x0 && now0.x < x1) o.ear.once("cloth", 0.4, 0, Math.min(1, me.pace / 2)); }

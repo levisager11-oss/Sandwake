@@ -35,7 +35,9 @@ interface One { me: Somebody; home: Place; round: readonly (Place & { stays: num
 /** After so many seconds somebody beckons who has not been near the hidden room; so long they wait for one to follow; and so near one has to be. */
 export const PATIENCE = 120, WAITS = 34, NEAR = 4.2;
 /** Nobody comes nearer to the guest than that by themselves (m); and so far before a seat one stands up. */
-const CLOSE = 0.88, BEFORE = 0.58;
+const CLOSE = 0.98, BEFORE = 0.58;
+/** So much room somebody takes, with cloak and elbows: nearer than that the guest does not get (m). */
+export const ROOM = 0.86;
 const PACE = 1.05, turn = (from: number, to: number, most: number): number => { const d = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return from + clamp(d, -most, most); }, toward = (dx: number, dz: number): number => Math.atan2(dx, -dz);
 
 /** Round the well, on the way everybody takes: places one can walk between in a straight line. */
@@ -122,7 +124,14 @@ export function newLife(house: House, seed: number, hour: number): Life {
   const life: Life = {
     get people() { return all.map((p) => p && p.me); }, said, get found() { return found; }, get leads() { return leads; }, player,
     over: 0, plays(how) { playing = how; plays = how !== null; },
-    solid(at, y) { for (const p of all) { if (!p) continue; const { me } = p; if (Math.abs(me.y - y) > 1.2 || me.does === "sleeps") continue; const dx = at.x - me.x, dz = at.z - me.z, d = Math.hypot(dx, dz) || 1e-6, r = me.pace > 0.05 ? 0.42 : 0.55; if (d < r) { at.x = me.x + dx / d * r; at.z = me.z + dz / d * r; } } },
+    solid(at, y) {
+      for (const p of all) {
+        if (!p) continue; const { me } = p; if (Math.abs(me.y - y) > 1.2 || me.does === "sleeps") continue;
+        // (Whoever sits has their knees before them.)
+        const low = me.does === "squats" || me.does === "plays" || me.does === "sits" || me.does === "sews" || me.does === "tends", x = me.x + (low ? Math.sin(me.yaw) * 0.18 : 0), z = me.z - (low ? Math.cos(me.yaw) * 0.18 : 0), dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6;
+        if (d < ROOM) { at.x = x + dx / d * ROOM; at.z = z + dz / d * ROOM; }
+      }
+    },
     step(dt, guest) {
       said.length = 0; time += dt; by = guest; if (life.over > 0.22 && !heard) { heard = true; up = 6.5; const n = all.findIndex((p, i) => !!p && i !== leads && house.part(p.me.x, p.me.z) === house.part(guest.x, guest.z) && p.me.does !== "sleeps" && p.me.mask !== "green"); if (n >= 0) speak(n, "hushes"); } else if (life.over < 0.05) heard = false; up -= dt; const k = house.part(guest.x, guest.z); if (k === HI) { house.into(HI, guest.x, guest.z, o); if (o.z > HIDDEN.z - HIDDEN.r) found = true; }
       house.into(LO, guest.x, guest.z, o); const near = k === HI || k === LO && o.z > 20.6;
