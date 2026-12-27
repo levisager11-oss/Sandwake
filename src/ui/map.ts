@@ -192,7 +192,7 @@ export function createMap(root: HTMLElement): MapUi {
     if (goal) thread(g, v, at.x, at.z, goal.x, goal.z, sewn);
     for (const m of marks) mark(g, v, m.sign, m.goal.x, m.goal.z, m.shown);
     for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z, marks);
-    if (at.tiles?.length) for (const h of nextOnes(marks.flatMap((m) => m.haven && m.shown > 0.5 ? [m.haven] : []), at.x, at.z, at.tiles)) mark(g, v, "wave", h.x + 17 * v.d / v.k, h.z - 13 * v.d / v.k, 1);
+    if (at.tiles?.length) for (const h of nextOnes(marks.flatMap((m) => m.haven && m.shown > 0.5 ? [m.haven] : []), at.x, at.z, at.tiles)) mark(g, v, "wave", h.x - 19 * v.d / v.k, h.z - 10 * v.d / v.k, 1);
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
     for (const m of mates) friend(g, v, m.x, m.z, m.heading, COLOURS[m.seat] ?? "#fff", m.id === met);
     const [bx, by, away] = birdAt(v);

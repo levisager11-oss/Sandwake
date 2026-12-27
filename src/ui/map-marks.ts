@@ -59,7 +59,7 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
     // (Round it a little bare cloth, or it would be lost among the dunes.)
     g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;
     if (s.ground) { g.fillStyle = "#e6dabf"; g.fill(new Path2D(s.ground)); }
-    g.strokeStyle = g.fillStyle = INK; g.lineWidth = s.wide; g.stroke(line);
+    g.strokeStyle = g.fillStyle = kind === "wave" ? "#1d5a86" : INK; g.lineWidth = s.wide; g.stroke(line);
     if (s.solid) g.fill(new Path2D(s.solid), "evenodd");
   }
   printed.set(key, c);

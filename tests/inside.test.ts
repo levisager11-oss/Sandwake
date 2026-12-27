@@ -94,4 +94,7 @@ describe("the table of a haven", () => {
     }
     expect(gates).toBeGreaterThan(5);
   });
+  it("nothing of a room lies outside of it", () => {
+    for (const [name, make] of Object.entries(ROOMS)) { if (name === "dunes") continue; for (const s of make().surfaces) for (const u of [0, 0.3, 0.7, 1]) for (const v of [0, 0.5, 1]) { const [x, y, z] = s.at(u, v); expect(z, name + ": " + s.name).toBeGreaterThan(13.1); expect(z, name + ": " + s.name).toBeLessThan(31); expect(Math.abs(x), name + ": " + s.name).toBeLessThan(5.6); expect(y, name + ": " + s.name).toBeGreaterThan(-0.25); } }
+  });
 });

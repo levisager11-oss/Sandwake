@@ -228,7 +228,9 @@ void main() {
 /** The flames: a small bright core and a wide, weak glow. */
 export const FLAME_VERTEX = /* glsl */`
 in vec2 aCorner; in vec4 aAt; out vec2 vC; out float vLit; uniform float uSeconds, uFlames;
-void main() { vec4 p = viewMatrix * uRoom * vec4(aAt.xyz, 1.0); float f = 0.86 + 0.14 * sin(uSeconds * (7.0 + aAt.w * 5.0) + aAt.w * 40.0) * sin(uSeconds * (3.1 + aAt.w * 2.0) + aAt.w * 17.0); vC = aCorner; vLit = f * uFlames; p.xy += aCorner * 0.55; p.z += 0.12; gl_Position = projectionMatrix * p; }
+void main() { vec4 p = viewMatrix * uRoom * vec4(aAt.xyz, 1.0); float f = 0.86 + 0.14 * sin(uSeconds * (7.0 + aAt.w * 5.0) + aAt.w * 40.0) * sin(uSeconds * (3.1 + aAt.w * 2.0) + aAt.w * 17.0); vC = aCorner; vLit = f * uFlames; p.xy += aCorner * 0.55;
+  // (Nearer than its pot, so that this does not swallow it; but only in depth: moved for real it would stand beside its lamp at the edge of the picture.)
+  gl_Position = projectionMatrix * p; p.z += 0.12; vec4 near = projectionMatrix * p; gl_Position.z = near.z / near.w * gl_Position.w; }
 `;
 export const FLAME_FRAGMENT = /* glsl */`
 precision highp float; in vec2 vC; in float vLit; out vec4 oColour;
