@@ -44,7 +44,7 @@ export function saltShells(): Room {
   { const p = on(-2.0, 0, 3.55); for (const e of [1, -1]) m.add("bark boat " + e, PALE_WOOD, 12, 3, (u, v) => { const x = mix(-0.42, 0.42, u) * (e > 0 ? 1 : -1), b = 0.115 * Math.sqrt(Math.max(0, 1 - (x / 0.42) ** 2)), w = v * Math.PI / 2; return [p[0] + x * 0.8 - e * Math.sin(w) * b * 0.6, Y + 0.015 + 0.13 * (1 - Math.cos(w)) + 0.05 * (x / 0.42) ** 2, p[2] + x * 0.6 + e * Math.sin(w) * b * 0.8]; }); m.log("bark mast", PALE_WOOD, [p[0], Y + 0.03, p[2]], [p[0] + 0.01, Y + 0.50, p[2]], 0.008, 0.006, 5); }
   for (const [a, q, b] of [[0.42, 2.55, 0.42], [-0.42, 2.55, 0.42], [1.5, 3.65, 0.34], [-1.6, 3.65, 0.34], [2.45, 3.6, 0.34]] as const) { const p = on(a, 0.19, q); m.lamp(p, b, 0, true); }
   return {
-    name: "salt-shells", surfaces, lamps, openings, floor: () => Y, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [3.5, 5.0], burn: [0.34, 0.36], white: [0.92, 1.0, 1.20], probes: { from: [-3.4, Y + 0.5, z0], to: [3.4, Y + 2.7, z + 3.4], step: 0.85, up: 0.9 },
+    name: "salt-shells", surfaces, lamps, openings, floor: () => Y, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [2.7, 4.6], burn: [0.42, 0.38], white: [0.92, 1.0, 1.20], probes: { from: [-3.4, Y + 0.5, z0], to: [3.4, Y + 2.7, z + 3.4], step: 0.85, up: 0.9 },
     solid(at) {
       // In the way there, or in the chamber: whichever is nearer.
       const B = 0.3, hx = half - B * 0.85, zc = z - Math.sqrt((r - B) ** 2 - hx * hx) + 0.02, wx = clamp(at.x, -hx, hx), wz = Math.min(at.z, zc), dz = at.z - z, d = Math.hypot(at.x, dz) || 1e-6, k = Math.min(d, r - B), cx = at.x / d * k, cz = z + dz / d * k;
