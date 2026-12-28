@@ -15,7 +15,7 @@ const start = (h: House): Walker => { const { gate } = h.parts[0].room; return n
 function step(h: House, w: Walker, legs: Partial<Legs>, open = all): void { walk(w, { ...none, ...legs }, { ground: (x, z) => { const f = h.floor(x, z, w.y); return f === -Infinity ? w.y : f; }, firm: () => 1 }, [(at, y) => h.solid(at, y, open)], 1 / 60); }
 /** Goes there, straight, as one does with one's thumb; false: something was in the way. */
 function go(h: House, w: Walker, k: number, x: number, z: number, near = 0.35, open = all): boolean { const to = { x: 0, z: 0 }; h.back(k, x, z, to); for (let i = 0; i < 60 * 16; i++) { const dx = to.x - w.x, dz = to.z - w.z; if (Math.hypot(dx, dz) < near) return true; w.yaw = Math.atan2(dx, -dz); step(h, w, { y: 1 }, open); } return false; }
-const at = (h: House, name: string): number => h.parts.findIndex((p) => p.name === name), far = (h: House): string => h.parts.map((p) => p.name).join(" ");
+const far = (h: House): string => h.parts.map((p) => p.name).join(" ");
 /** From the gate down into the hall, to one side of the river. */
 const down = (h: House, w: Walker): boolean => [[0, 15.7], [7.2, 15.5], [7.2, 7.2], [4.2, 7.5]].every(([x, z]) => go(h, w, 0, x, z));
 /** To before a door, the way its side of the river asks for. */

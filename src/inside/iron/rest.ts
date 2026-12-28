@@ -1,6 +1,6 @@
 // Where the casters rest: a low vault behind the furnace, whose back wall is warm all night. A stove is let into it, that takes its fire from there; on the broad bench beside it somebody sleeps. Hides, cushions, a low table with the board on it.
 import { mix, TAU, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
-import { INDIGO, keepIn, LINEN, MADDER, OCHRE, SAGE, woven } from "../things";
+import { INDIGO, keepIn, LINEN, OCHRE, SAGE, woven } from "../things";
 import { BAR, BRICKS, BRIGHT, COALS, EDGE, glowing, HIDE, kit, LAVA, PLATES, TIMBER, type Bar } from "./kit";
 import { BLACKED, BROWN, GLAZE, lamp, room, shell, Z0 } from "./shell";
 

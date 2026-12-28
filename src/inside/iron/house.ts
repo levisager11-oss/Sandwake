@@ -4,10 +4,12 @@ import { DOORWAY, placed, type House, type Part } from "../house";
 import { ROOMS, type RoomName } from "../rooms";
 import { ANCHOR } from "./anchor";
 import { ironFolk } from "./folk";
-import { CHAIN, DOORS, FURNACE, HALL, lies, LUNGS, RIVER, SLAB, WHEEL } from "./hall";
+import { FURNACE, HALL, lies, PILLARS, RIVER, SLAB, WHEEL } from "./hall";
 import { REST } from "./rest";
 import { ironSpots } from "./spots";
 
+/** Whether the line from a to b goes through a square (its middle, half its width). */
+function crosses(ax: number, az: number, bx: number, bz: number, x: number, z: number, h: number): boolean { let t0 = 0, t1 = 1; for (const [a, d, c] of [[ax, bx - ax, x], [az, bz - az, z]] as const) { if (Math.abs(d) < 1e-9) { if (Math.abs(a - c) > h) return false; continue; } const p = (c - h - a) / d, q = (c + h - a) / d; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } return t0 < t1; }
 /** Which room lies behind which door: three ways. */
 const ORDER: readonly (readonly RoomName[])[] = [["iron-rest", "iron-forms", "iron-forge"], ["iron-forge", "iron-rest", "iron-forms"], ["iron-forms", "iron-forge", "iron-rest"]];
 export const HIDES = 4;
@@ -19,6 +21,8 @@ export function ironHouse(variant: number): House {
   const q = { x: 0, z: 0 }, { into, back } = placed(parts), HALF = DOOR.half, B = 0.34, at = (name: RoomName): number => parts.findIndex((p) => p.name === name);
   const part = (x: number, z: number): number => { if (Math.abs(x) < HALL.w && z > HALL.back) return 0; for (let k = 1; k <= HIDES; k++) { into(k, x, z, q); const { from, to } = parts[k].room.probes; if (q.z > DOORWAY.half && q.x > from[0] - 1 && q.x < to[0] + 1) return k; } return 0; };
   const space: Pick<House, "parts" | "part" | "into" | "back"> = { parts, into, back, part }, RE = at("iron-rest"), FO = at("iron-forge");
+  /** Whether a pillar stands before all of a door for somebody who is farther off. */
+  const o = { x: 0, z: 0 }, hidden = (k: number, x: number, z: number): boolean => { for (const d of [-HALF, 0, HALF]) { back(k, d, 12.6, o); if (Math.hypot(o.x - x, o.z - z) < 5 || !PILLARS.z.some((pz) => [-1, 1].some((e) => crosses(x, z, o.x, o.z, e * PILLARS.x, pz, PILLARS.half - 0.02)))) return false; } return true; };
   const house: House = {
     kind: "iron", ...space, opened: 0,
     floor(x, z, y) { const k = part(x, z); if (k === 0) return Math.abs(x) > HALL.w || z < HALL.back ? 0 : parts[0].room.floor(x, z, y); into(k, x, z, q); return parts[k].room.floor(q.x, q.z, y); },
@@ -40,7 +44,7 @@ export function ironHouse(variant: number): House {
       const now = part(x, z); if (k === now) return true;
       // Through a door one sees as far to the side as the way through the wall allows; half of that way belongs to either part.
       const through = (j: number): boolean => { into(j, x, z, q); const wide = j === HIDES ? SLAB.half : HALF, off = Math.max(0, 12.6 - q.z, q.z - 14); return Math.abs(q.x) < wide + 0.35 + 2 * wide / 0.6 * off; };
-      if ((k === HIDES || now === HIDES) && house.opened < 0.02) return false; if (now === 0) return through(k); return through(now) && (k === 0 || through(k));
+      if ((k === HIDES || now === HIDES) && house.opened < 0.02) return false; if (now === 0) return through(k) && (k === HIDES || !hidden(k, x, z)); return through(now) && (k === 0 || through(k));
     },
     doors: [1, 2, 3], way(k, out) { back(k, 0, DOORWAY.wall, out); },
     tile: { part: HIDES, x: ANCHOR.tile[0], y: ANCHOR.tile[1], z: ANCHOR.tile[2] }, board: { part: RE, x: REST.table[0], y: REST.high, z: REST.table[1] },
@@ -51,5 +55,5 @@ export function ironHouse(variant: number): House {
     stands: [1, 2, 3, HIDES].map((k) => ({ part: k, x: k === HIDES ? 0.6 : 0.3, y: 0, z: k === HIDES ? 17.5 : 16.2 })),
     spots: ironSpots(space), cast: (c) => ironFolk(house, c),
   };
-  void CHAIN; void LUNGS; return house;
+  return house;
 }

@@ -9,3 +9,5 @@ It takes one and a half minutes and needs Python with `numpy`, `scipy` and `Pill
 Every kind is a relief of its own, worked out as one would build it: courses with stones of different lengths whose joints never meet, chipped edges and broken corners, the strokes of a flat chisel, beds and pits of the sandstone, cracks. A file holds four grey tiles side by side: slope across, slope up, height, tone. All repeat on all sides.
 
 How they lie on a wall is told by each surface (`lay` in `src/inside/form.ts`); what is broken off the plaster, the joints of floor slabs and of carved pieces, and how deep one looks into a joint is up to the shader (`src/render/inside/room.glsl.ts`).
+
+`iron.py` does the same for the ironworks of the black land and writes `iron-0..3.webp`: blocks of black lava, sooty brick, riveted plates, trodden slag. (`python3 tools/stone/iron.py 1 look.png` makes only the brick, to look at.)

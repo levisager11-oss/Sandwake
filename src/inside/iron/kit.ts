@@ -12,8 +12,8 @@ export const SAND: Stuff = { skin: 1, size: 0.7, tint: [0.250, 0.190, 0.142], sh
 export const MELT = 21, CAST = 22, EMBERS = 23, LINKS = 24, COALS = 25, CRUST = 26;
 export const glowing = (what: number): Stuff => ({ skin: 1, size: 1, tint: [0.10, 0.06, 0.045], shine: 0.1, rough: what });
 
-/** A bar, a rope, the link of a chain: its places in a row, how thick it is (half), round if nothing else is said; `flat`: four-cornered, half its height, and which way that is up. `shut`: it runs back into itself. */
-export interface Bar { at: readonly P3[]; r: number | readonly number[]; flat?: number; up?: P3; shut?: boolean }
+/** A bar, a rope, the link of a chain: its places in a row, how thick it is (half), round if nothing else is said; `flat`: four-cornered, half its height, and which way that is up. `shut`: it runs back into itself; `sawn`: its ends have sharp edges, as those of a box. */
+export interface Bar { at: readonly P3[]; r: number | readonly number[]; flat?: number; up?: P3; shut?: boolean; sawn?: boolean }
 export interface Kit extends Make {
   readonly surfaces: Surface[]; readonly lamps: Lamp[];
   /** A piece out of its points, row by row from below, each from left to right as one sees it. */
@@ -44,12 +44,12 @@ export function kit(): Kit {
     surfaces, lamps, net,
     bars(name, stuff, list, round = 6, more) {
       const rows: P3[][] = [], long: number[] = []; let s = 0, wide = 0;
-      for (const { at, r, flat, up = [0, 1, 0] as P3, shut } of list) {
-        const n = at.length, R = (i: number): number => typeof r === "number" ? r : r[i], outline = (h: number): [number, number][] => { if (flat === undefined) return Array.from({ length: round + 1 }, (_, k) => { const a = TAU * k / round; return [Math.cos(a) * h, Math.sin(a) * h]; }); const w = flat; if (round === 4) return [[h, -w], [h, w], [-h, w], [-h, -w], [h, -w]]; const c = Math.min(h, w) * 0.22; return [[h, -w + c], [h, w - c], [h - c, w], [-h + c, w], [-h, w - c], [-h, -w + c], [-h + c, -w], [h - c, -w], [h, -w + c]]; };
+      for (const { at, r, flat, up = [0, 1, 0] as P3, shut, sawn } of list) {
+        const n = at.length, R = (i: number): number => typeof r === "number" ? r : r[i], outline = (h: number, k = 1): [number, number][] => { if (flat === undefined) return Array.from({ length: round + 1 }, (_, k) => { const a = TAU * k / round; return [Math.cos(a) * h, Math.sin(a) * h]; }); const w = flat * k; if (round === 4) return [[h, -w], [h, w], [-h, w], [-h, -w], [h, -w]]; const c = Math.min(h, w) * 0.22; return [[h, -w + c], [h, w - c], [h - c, w], [-h + c, w], [-h, w - c], [-h, -w + c], [-h + c, -w], [h - c, -w], [h, -w + c]]; };
         const cap = (p: P3): void => { rows.push(Array(round + 1).fill(p) as P3[]); long.push(s); }; cap(at[0]);
         for (let i = 0; i < n; i++) {
           const a = at[i > 0 ? i - 1 : shut ? n - 2 : 0], b = at[i < n - 1 ? i + 1 : shut ? 1 : n - 1], w = unit(sub(b, a)); let e = cross(up, w); if (Math.hypot(e[0], e[1], e[2]) < 0.05) e = cross([w[1], w[2], w[0]], w); e = unit(e); const f = cross(w, e), o = outline(R(i)); if (i) s += far(at[i - 1], at[i]); wide = Math.max(wide, flat === undefined ? TAU * R(i) : 4 * (R(i) + flat));
-          rows.push(o.map(([p, q]): P3 => [at[i][0] + e[0] * p + f[0] * q, at[i][1] + e[1] * p + f[1] * q, at[i][2] + e[2] * p + f[2] * q])); long.push(s);
+          const put = (o: [number, number][]): void => { rows.push(o.map(([p, q]): P3 => [at[i][0] + e[0] * p + f[0] * q, at[i][1] + e[1] * p + f[1] * q, at[i][2] + e[2] * p + f[2] * q])); long.push(s); }; if (sawn && !i) put(outline(R(i) * 0.96, 0.96)); put(o); if (sawn && i === n - 1) put(outline(R(i) * 0.96, 0.96));
         }
         cap(at[n - 1]); s += 0.31;
       }

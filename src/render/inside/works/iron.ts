@@ -1,7 +1,7 @@
 // What works in the ironworks: the great bellows (inside/iron/bellows.ts), driven by a wheel. While somebody turns it the lungs breathe, all fires in the hall burn brighter with every breath, sparks rise from the river, and the slab before the
 // hidden room goes up. And the great chain, that hangs under the roof and leads there.
 import { BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, CustomBlending, RawShaderMaterial, type IUniform } from "three";
-import { beam, beamAt, BREATHS, climber, crankRod, driveWheel, FAST, lung, lungAt, newBellows, slab, turnBellows } from "../../../inside/iron/bellows";
+import { beam, beamAt, BREATHS, climber, crankRod, driveWheel, lung, lungAt, newBellows, slab, turnBellows } from "../../../inside/iron/bellows";
 import { BED, CHAIN, FURNACE, LUNGS, RIVER, riverAt, SLAB, THINGS, WHEEL } from "../../../inside/iron/hall";
 import { greatLink, LINK } from "../../../inside/iron/chain";
 import type { Works } from "../works";

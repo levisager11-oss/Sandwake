@@ -7,4 +7,4 @@ export const WAY = [[[4.3, 11.35, 6.0], [-0.7, 12.55, -4.0], 1.7], [[-0.7, 12.55
 /** How long a link is outside, how thick (half); and so many of them there are. */
 export const LINK = { long: 1.0, r: 0.078, many: 36 } as const;
 /** One link round the origin, along x. */
-export const greatLink = (): Surface[] => { const k = kit(), h = LINK.long / 2; k.bars("great link", { ...BAR, tint: [0.17, 0.135, 0.115], rough: 1.2 }, links([[-h, 0, 0], [h, 0, 0]], LINK.long, LINK.r, 0.27, 16).slice(0, 1), 8); return k.surfaces; };
+export const greatLink = (): Surface[] => { const k = kit(), h = LINK.long / 2; k.bars("great link", { ...BAR, tint: [0.17, 0.135, 0.115], rough: 1.2 }, links([[-h, 0, 0], [h, 0, 0]], LINK.long, LINK.r, 0.27, 14).slice(0, 1), 6); return k.surfaces; };

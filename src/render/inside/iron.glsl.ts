@@ -3,7 +3,7 @@ import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofA
 import { LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
 import { CHAIN, LUNGS } from "../../inside/iron/hall";
-import { CAST, COALS, CRUST, EMBERS, LINKS, MELT } from "../../inside/iron/kit";
+import { CAST, COALS, CRUST, LINKS, MELT } from "../../inside/iron/kit";
 import { f, PLAIN_SUN, type Look } from "./room.glsl";
 
 const out = HOLES.map(([x]) => { const e = 0.02, s = (roofAt(x + e) - roofAt(x - e)) / (2 * e), l = Math.hypot(1, s); return [-s / l, 1 / l]; });
