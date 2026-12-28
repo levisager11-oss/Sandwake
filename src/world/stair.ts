@@ -36,13 +36,13 @@ export const DOOR = { x: 1.30, z: 2.35 } as const;
 export interface Stone { x: number; y: number; z: number; a: number; h: number; b: number; turn: number; lean: number; tip: number; round: number; dice: number; /** What it is. */ of: "ring" | "standing" | "lying" | "frame" | "rail" | "flag" | "rubble" }
 /** The ring: how far out, and the seven places at which a stone once stood upright: how high it is now, and how it leans. One of them has fallen, of two only the stump is left. */
 export const RING = 5.15;
-const STOOD = [[2.34, 0.05, -0.04], [0, 0, 0], [0.42, 0.10, 0.06], [2.02, -0.07, 0.05], [2.62, 0.03, -0.06], [0.30, -0.05, 0.12], [1.72, -0.06, 0.03]] as const, SEVENTH = Math.PI * 2 / 7;
+const STOOD = [[2.34, 0.05, -0.04], [0, 0, 0], [0.42, 0.10, 0.06], [2.02, -0.07, 0.05], [2.62, 0.03, -0.06], [0.30, -0.05, 0.12], [1.72, -0.06, 0.03]] as const, SEVENTH = Math.PI * 2 / 7, /** Its gap lies before the way in, so that nothing stands before whoever comes up (radians). */ GAP = Math.asin(DOOR.x / RING);
 
 /** All of its stones but the slab. `sand`: how high the open sand lies there. */
 export function stonesOf(sand: (x: number, z: number) => number): Stone[] {
   const all: Stone[] = [], d = (a: number, b: number): number => rand2(a, b, 781), add = (of: Stone["of"], x: number, y: number, z: number, a: number, h: number, b: number, turn: number, lean = 0, tip = 0, round = 0.07): void => { all.push({ of, x, y, z, a, h, b, turn, lean, tip, round, dice: d(all.length, 9) }); };
   STOOD.forEach(([tall, lean, tip], k) => {
-    const a = (k + 0.5) * SEVENTH, x = sin(a) * RING, z = cos(a) * RING, up = sand(x, z);
+    const a = GAP + (k + 0.5) * SEVENTH, x = sin(a) * RING, z = cos(a) * RING, up = sand(x, z);
     // (Upright they stand with their broad side to the middle, a metre deep in the sand.)
     if (tall) add("standing", x, up + tall / 2 - 0.5, z, 0.36 + 0.07 * d(k, 1), tall / 2 + 0.5, 0.25 + 0.04 * d(k, 2), -a, lean, tip, 0.085);
     // Between one and the next the low ones, where they have not gone under. In front the ring is open.
@@ -54,7 +54,7 @@ export function stonesOf(sand: (x: number, z: number) => number): Stone[] {
     }
   });
   // The one that has fallen: outwards, across the ring, its foot still in its place.
-  { const a = 1.5 * SEVENTH, r = RING + 1.12, x = sin(a) * r, z = cos(a) * r; add("lying", x, sand(x, z) + 0.11, z, 0.39, 1.30, 0.27, -a + 0.22, 0, 1.52, 0.085); }
+  { const a = GAP + 1.5 * SEVENTH, r = RING + 1.12, x = sin(a) * r, z = cos(a) * r; add("lying", x, sand(x, z) + 0.11, z, 0.39, 1.30, 0.27, -a + 0.22, 0, 1.52, 0.085); }
   // The frame. Its wall behind, three rows of it.
   const { left, right, rear, back, foot, high, front, top } = FRAME, long = right - left;
   for (let j = 0; j < 3; j++) {

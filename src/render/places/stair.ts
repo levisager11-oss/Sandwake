@@ -34,11 +34,11 @@ const FACES = [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]] as const;
 function stone(m: Mould, s: Stone, base: number, fine: boolean): void {
   const chip = Math.floor(s.dice * 4096), d = (k: number): number => rand2(k, chip, 784), upright = s.of === "standing", tall = upright || s.of === "lying", shade = s.of === "frame" || s.of === "rail" ? 0.92 : 1;
   // (Plainly it is a little smaller, or its edges would lie before those that are worn, and throw their shadow on them.)
-  const less = fine ? 0 : (s.of === "standing" ? 0.6 : 0.9) * s.round, half = [s.a - less, s.h - less, s.b - less] as const, ct = cos(s.turn), st = sin(s.turn), cl = cos(s.lean), sl = sin(s.lean), cp = cos(s.tip), sp = sin(s.tip);
+  const less = fine ? 0 : (s.of === "standing" ? 0.6 : 0.9) * s.round, half = [s.a - less, s.h - less - (upright && !fine ? 0.07 : 0), s.b - less] as const, ct = cos(s.turn), st = sin(s.turn), cl = cos(s.lean), sl = sin(s.lean), cp = cos(s.tip), sp = sin(s.tip);
   /** Tipped to its back, then to its right, then turned. */
   const way = (x: number, y: number, z: number): [number, number, number] => { const y1 = cp * y - sp * z, z1 = sp * y + cp * z, x2 = cl * x + sl * y1, y2 = cl * y1 - sl * x; return [ct * x2 - st * z1, y2, st * x2 + ct * z1]; };
   /** What stood in the wind for so long has grown thin where the sand flies, a knee's height over the ground, and at its top a piece has broken off aslant. */
-  const thin = (y: number): number => { const up = y + s.h - 1; if (!fine) return 0.75; return 1 - 0.17 * Math.exp(-(((up - 0.42) / 0.40) ** 2)) - 0.10 * max(0, up / (2 * s.h - 1)); }, cut = (x: number, z: number): number => (d(21) - 0.5) * 0.9 * x + (d(22) - 0.5) * 0.7 * z;
+  const thin = (y: number): number => { const up = y + s.h - 1; if (!fine) return 0.88; return 1 - 0.17 * Math.exp(-(((up - 0.42) / 0.40) ** 2)) - 0.10 * max(0, up / (2 * s.h - 1)); }, cut = (x: number, z: number): number => (d(21) - 0.5) * 0.9 * x + (d(22) - 0.5) * 0.7 * z;
   const amp = fine ? 0.004 + (s.of === "frame" || s.of === "rail" ? 0.012 : tall ? 0.036 : 0.028) * min(1, 2.5 * min(s.a, s.b)) : 0, rows0 = tall ? (upright ? [1 - s.h - 0.12, 1 - s.h + 0.34, 1 - s.h + 0.80, 0.35 * s.h] : [-0.6 * s.h, -0.1 * s.h, 0.35 * s.h, 0.7 * s.h]).filter((y) => y > 0.12 - s.h && y < s.h - 0.2) : [];
   for (const [axis, e] of FACES) {
     // (What stands in the sand has no underside.)
@@ -99,14 +99,15 @@ function* slab(m: Mould, base: number, fine: boolean, open: boolean): Generator<
   const { half: w, deep, rim, high } = HOLLOW, us = [...new Set(PLACES.map((q) => q.u))], ts = [...new Set(PLACES.map((q) => q.t))], cuts = (list: number[]): number[] => list.flatMap((c) => [c - w - rim, c - w - rim * 0.45, c - w, c + w, c + w + rim * 0.45, c + w + rim]), U = between(-half, half, cuts(us), 0.24), T = between(0, long, cuts(ts), 0.24);
   // The outline has been worn back here and there, most at one lower corner; its edge is as round as a hand is thick.
   const lost = (u: number, t: number): number => 0.055 * max(0, noise(u * 1.9 + 4, t * 1.7, 786)) + 0.075 * max(0, 1 - Math.hypot((u - half) / 0.50, t / 0.40)) + 0.06 * max(0, 1 - Math.hypot((u + half) / 0.30, (t - long) / 0.26));
-  const face = (u: number, t: number): { p: Spot; n: Spot } => {
+  const face = (u: number, t: number): { p: Spot } => {
     let up_ = 0; const du = min(...us.map((c) => abs(u - c))) - w, dt = min(...ts.map((c) => abs(t - c))) - w, d = max(du, dt);
     // (Hands have been over the rims for longer than anybody remembers: they are highest in the middle of their width.)
     if (d > -1e-6 && d < rim) up_ = high * (d < rim * 0.2 ? 0.55 : d < rim * 0.7 ? 1 : 0) * (0.75 + 0.5 * noise(u * 9, t * 9, 787));
     const edge = min(half - abs(u), t, long - t), low = -0.018 * worn(u * 0.8, t * 0.8, 3, 0.3) * min(1, edge / 0.1) * (d < rim + 0.02 ? 0.2 : 1) - 0.030 * max(0, 1 - edge / 0.045) - lost(u, t) * 0.55 * max(0, 1 - edge / 0.3), k = lost(u, t) * max(0, 1 - edge / 0.12), iu = -sign(u) * k * (abs(u) > half - 0.12 ? 1 : 0), it = t < 0.12 ? k : t > long - 0.12 ? -k : 0;
-    return { p: at(u + iu, t + it, thick + up_ + low), n: [0, 0, 0] };
+    return { p: at(u + iu, t + it, thick + up_ + low) };
   };
-  const net = T.map((t) => U.map((u) => face(u, t).p)), id: number[][] = T.map(() => []), hole = (u: number, t: number): boolean => PLACES.some((q) => abs(u - q.u) < w - 1e-6 && abs(t - q.t) < w - 1e-6);
+  const net: Spot[][] = []; for (const t of T) { net.push(U.map((u) => face(u, t).p)); if (net.length % 6 === 0) yield; }
+  const id: number[][] = T.map(() => []), hole = (u: number, t: number): boolean => PLACES.some((q) => abs(u - q.u) < w - 1e-6 && abs(t - q.t) < w - 1e-6);
   for (let j = 0; j < T.length; j++) {
     for (let i = 0; i < U.length; i++) {
       const a = net[j][max(0, i - 1)], b = net[j][min(U.length - 1, i + 1)], c = net[max(0, j - 1)][i], e = net[min(T.length - 1, j + 1)][i], x = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], y = [e[0] - c[0], e[1] - c[1], e[2] - c[2]], n: [number, number, number] = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
@@ -115,7 +116,7 @@ function* slab(m: Mould, base: number, fine: boolean, open: boolean): Generator<
       id[j].push(put(m, net[j][i], [n[0] / l + side, n[1] / l - up * foot, n[2] / l + over * foot], U[i] + 3, T[j] + 5, inside ? 0.5 : 1));
     }
     if (j) for (let i = 0; i + 1 < U.length; i++) if (!hole((U[i] + U[i + 1]) / 2, (T[j - 1] + T[j]) / 2)) { m.face(id[j - 1][i], id[j - 1][i + 1], id[j][i]); m.face(id[j][i], id[j - 1][i + 1], id[j][i + 1]); }
-    if (j % 6 === 5) yield;
+    if (j % 4 === 3) yield;
   }
   // Its four sides, down to where it lies.
   const sides = (list: readonly (readonly [number, number])[], n: Spot): void => { let last: number[] | null = null; for (const [i, j] of list) { const q = net[j][i], foot = at(U[i], T[j], 0), top = at(U[i], T[j], thick), a = put(m, q, n, U[i] + T[j], 0.4, 1), b = put(m, [foot[0] + 0.7 * (q[0] - top[0]), foot[1], foot[2] + 0.7 * (q[2] - top[2])], n, U[i] + T[j], 0.4 + thick, 0.7); if (last) { m.face(last[0], last[1], a); m.face(a, last[1], b); } last = [a, b]; } };
@@ -134,7 +135,7 @@ export function* raiseStair(m: Mould, of: StairPlace, zero: number): Generator<v
   const { stones, open, level } = of.stair, base = level - zero; let plain = 0;
   for (const fine of [false, true]) {
     m.sheet = BLOCKWORK; m.age = 1; let n = 0;
-    for (const s of stones) { stone(m, s, base, fine); if (++n % 6 === 0) yield; }
+    for (const s of stones) { stone(m, s, base, fine); if (++n % 4 === 0) yield; }
     yield* cheeks(m, base, fine, open); m.sheet = BLOCKWORK; yield* slab(m, base, fine, open);
     if (!fine) { plain = m.corners; m.body = m.points; m.first = { points: m.points, corners: m.corners }; yield; }
   }

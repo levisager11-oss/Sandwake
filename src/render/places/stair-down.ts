@@ -4,7 +4,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, ShaderMaterial, SRGBColorSpace, Vector2, Vector3, type IUniform, type Texture } from "three";
 import { TILE } from "../../inside/tiles";
 import { out } from "../../world/couriers";
-import { FRAME, isStair, onSlab, PLACES, railAt, SLAB, STEP, type StairPlace } from "../../world/stair";
+import { FRAME, isStair, onSlab, PLACES, railAt, SLAB, SPOT, STEP } from "../../world/stair";
 import { picture } from "../inside/stuff";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { GRAIN, RUST, STONE } from "../rocks/skins";
@@ -41,15 +41,14 @@ vec3 own(vec3 d) { return vec3(uTurned.x * d.x + uTurned.y * d.z, d.y, uTurned.x
 vec3 world(vec3 d) { return vec3(uTurned.x * d.x - uTurned.y * d.z, d.y, uTurned.x * d.z + uTurned.y * d.x); }
 float pip(vec2 c) { return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
 /** Down here everything is told by how far it lies from the middle (x), its height (y) and how far one has gone in (z). */
-/** As sunPast, but from nine places of the table, not four: one stands right beside these edges. */
+/** As sunPast, but from twenty-five places of the table, not four: one stands right beside these edges, and what throws them is two or three metres away. */
 float sunSoft(vec3 p) {
   float dune = smoothstep(-1.0, 1.0, (p.y - uPastHow.z) / uPastHow.w); vec4 q = vec4(p, 1.0);
   vec2 at = vec2(dot(q, uPastX), dot(q, uPastY)) * ${TABLE}.0, f = fract(at); ivec2 i = ivec2(floor(at));
-  if (uPastHow.x <= 0.0 || min(at.x, at.y) < 3.0 || max(at.x, at.y) > ${TABLE - 3}.0) return dune;
-  float d = max(dot(q, uPastZ) + 0.05 * uPastHow.y, 0.0001), dark = 0.0;
-  vec3 u = vec3(0.5 * (1.0 - f.x) * (1.0 - f.x), 0.5 + f.x - f.x * f.x, 0.5 * f.x * f.x), v = vec3(0.5 * (1.0 - f.y) * (1.0 - f.y), 0.5 + f.y - f.y * f.y, 0.5 * f.y * f.y);
-  for (int y = 0; y < 3; y++) dark += v[y] * dot(u, step(vec3(d), vec3(nearerThere(i + ivec2(-1, y - 1)), nearerThere(i + ivec2(0, y - 1)), nearerThere(i + ivec2(1, y - 1)))));
-  return dune * (1.0 - dark * uPastHow.x);
+  if (uPastHow.x <= 0.0 || min(at.x, at.y) < 4.0 || max(at.x, at.y) > ${TABLE - 4}.0) return dune;
+  float d = max(dot(q, uPastZ) + 0.05 * uPastHow.y, 0.0001), dark = 0.0, all = 0.0;
+  for (int y = -2; y < 3; y++) for (int x = -2; x < 3; x++) { vec2 r = (vec2(float(x), float(y)) + 0.5 - f) / 2.7; float k = max(1.0 - dot(r, r), 0.0); k *= k; all += k; dark += k * step(d, nearerThere(i + ivec2(x, y))); }
+  return dune * (1.0 - dark / all * uPastHow.x);
 }
 /** Whether what sets out from p along d gets out through the way in, and where that is. */
 float leaves(vec3 p, vec3 d, out vec3 q) {
@@ -144,10 +143,12 @@ void main() {
   seen *= what == 0 ? 0.0 : 1.0;
   // Sand still runs from the edge over the way down, in two threads that break off and come again, before the dark.
   if (uTrickles > 0.0 && d.z > 1e-3) {
-    float s = (OVER - p.z) / d.z; vec3 w = p + d * s; vec2 off = abs(w.x - FROM + 0.008 * sin(w.y * 7.0 + uTime * 1.7)), thin = vec2(0.006, 0.004) + 0.010 * smoothstep(1.6, -1.2, w.y) + 0.7 * wide * 0.25;
-    vec2 run = vec2(textureLod(uSkins, vec3(w.x * 3.0, w.y * 0.42 + uTime * 1.55, ${GRAIN}.0), 1.0).a, textureLod(uSkins, vec3(w.x * 3.0 + 0.4, w.y * 0.42 + uTime * 1.7, ${GRAIN}.0), 1.0).a);
-    vec2 much = smoothstep(thin, 0.2 * thin, off) * smoothstep(vec2(0.30, 0.44), vec2(0.62, 0.72), run + 0.25 * uTrickles - 0.1) * step(0.0, s) * step(s, t) * step(w.y, ${f(railAt(back) - 0.05)});
-    seen = mix(seen, sand * (sky * 0.8 + comes * 0.55), clamp(much.x + much.y, 0.0, 1.0) * 0.85 * smoothstep(0.0, 0.25, uTrickles));
+    // (Grains that fall too fast to be seen one by one: streaks, close together above and farther apart below.)
+    float s = (OVER - p.z) / d.z; vec3 w = p + d * s; float low = smoothstep(1.8, -1.2, w.y);
+    vec2 off = (w.x - FROM + 0.005 * sin(w.y * 3.0 + uTime * 0.9)) / (vec2(0.0060, 0.0042) + 0.0115 * low + 0.35 * wide), run = vec2(textureLod(uSkins, vec3(w.x * 21.0, w.y * 0.11 + uTime * 0.62, ${GRAIN}.0), 1.0).a, textureLod(uSkins, vec3(w.x * 21.0 + 0.4, w.y * 0.11 + uTime * 0.66, ${GRAIN}.0), 1.0).a);
+    vec2 stops = vec2(textureLod(uSkins, vec3(0.13, w.y * 0.055 + uTime * 0.115, ${RUST}.0), 2.0).a, textureLod(uSkins, vec3(0.71, w.y * 0.055 + uTime * 0.12, ${RUST}.0), 2.0).a);
+    vec2 much = exp(-off * off) * mix(vec2(0.75), smoothstep(0.34, 0.66, run) * 1.1, 0.35 + 0.6 * low) * smoothstep(0.30, 0.42, stops + 0.10 * uTrickles) * step(0.0, s) * step(s, t) * step(w.y, ${f(railAt(back) - 0.05)});
+    seen = mix(seen, sand * (sky * 0.75 + comes * 0.45) * mix(1.0, 0.35, low), clamp(much.x + much.y * 0.8, 0.0, 1.0) * mix(0.72, 0.36, low) * smoothstep(0.0, 0.25, uTrickles));
   }
   oColour = vec4(through(seen, vPos, V, dist), 1.0);
 }
@@ -156,33 +157,31 @@ void main() {
 /** Something in it moves, or may: whether sand still runs from its edge (1: as if it had just been opened, 0: not any more). */
 export interface Down extends Inside { trickles: number }
 export function createDown(shared: Record<string, IUniform>, past: Record<string, IUniform>, eye: Vector3, skins: Texture): Down {
-  const at: number[] = [], normal: number[] = [], on: number[] = [], index: number[] = [], seat = { x: 0, z: 0, turn: 0, mirror: false };
   const geometry = new BufferGeometry(), blank = document.createElement("canvas"); blank.width = 768; blank.height = 512;
   { const g = blank.getContext("2d")!; g.fillStyle = "#123c7c"; g.fillRect(0, 0, 768, 512); }
   const tiles = new CanvasTexture(blank); tiles.flipY = false; tiles.colorSpace = SRGBColorSpace; tiles.magFilter = LinearFilter; tiles.minFilter = LinearMipmapLinearFilter; tiles.anisotropy = 4;
-  const time = { value: 0 }, trickles = { value: 0 }, where = new Vector3(), turned = new Vector2();
+  const time = { value: 0 }, trickles = { value: 0 }, where = new Vector3(), turned = new Vector2(Math.cos(SPOT.turn), Math.sin(SPOT.turn));
   const material = new ShaderMaterial({ name: "down the stair", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: 2, blending: NoBlending, uniforms: { ...shared, ...past, uEye: { value: eye }, uSkins: { value: skins }, uTiles: { value: tiles }, uAt: { value: where }, uTurned: { value: turned }, uTime: time, uTrickles: trickles } });
   const mesh = new Mesh(geometry, material); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 0.15; // (after the stones)
-  let of: StairPlace | null = null, asked = false, over = false;
+  let asked = false, over = false;
   /** The pictures of the tiles, once somebody comes near: side by side as they lie in the slab. (Their files have the lowest row first, as the graphics card wants them.) */
   async function fetchTiles(): Promise<void> {
     const g = blank.getContext("2d")!;
     for (let k = 0; k < 6; k++) { const image = await picture("tile-" + k + ".webp"); if (over) return; g.drawImage(image, k % 3 * 256, k < 3 ? 256 : 0, 256, 256); image.close(); }
     tiles.needsUpdate = true;
   }
-  function lay(p: StairPlace): void {
-    at.length = normal.length = on.length = index.length = 0; seat.turn = p.turn;
-    const put = ([x, y, z]: readonly number[], n: readonly number[], u: number, v: number, kind: number): void => { const w = out(seat, x, z), d = out(seat, n[0], n[2]); at.push(w.x, y, w.z); normal.push(d.x, n[1], d.z); on.push(u, v, kind); }, quad = (): void => { const o = at.length / 3 - 4; index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); }, N = [0, SLAB.over, SLAB.up];
-    for (const [x, z] of [[hole[0] - 0.04, foot + 0.02], [hole[1] + 0.04, foot + 0.02], [hole[0] - 0.04, back - 0.02], [hole[1] + 0.04, back - 0.02]]) put([x, railAt(z) - LOW, z], N, 0, 0, 0); quad();
-    const h = TILE.side / 2;
-    PLACES.forEach(({ u, t }, k) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(onSlab(true, u + a * h, t + b * h, SLAB.thick - 0.014), N, (k % 3 + (a + 1) / 2) / 3, (k < 3 ? 0.5 : 0) + (b + 1) / 4, 1); quad(); });
+  // (There is only the one stair: so its sheet and its tiles are there from the start, and a graphics card can use the shader once before anybody comes near.)
+  {
+    const at: number[] = [], normal: number[] = [], on: number[] = [], index: number[] = [], seat = { x: 0, z: 0, turn: SPOT.turn, mirror: false }, N = [0, SLAB.over, SLAB.up], h = TILE.side / 2;
+    const put = ([x, y, z]: readonly number[], u: number, v: number, kind: number): void => { const w = out(seat, x, z), d = out(seat, N[0], N[2]); at.push(w.x, y, w.z); normal.push(d.x, N[1], d.z); on.push(u, v, kind); }, quad = (): void => { const o = at.length / 3 - 4; index.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); };
+    for (const [x, z] of [[hole[0] - 0.04, foot + 0.02], [hole[1] + 0.04, foot + 0.02], [hole[0] - 0.04, back - 0.02], [hole[1] + 0.04, back - 0.02]]) put([x, railAt(z) - LOW, z], 0, 0, 0); quad();
+    PLACES.forEach(({ u, t }, k) => { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(onSlab(true, u + a * h, t + b * h, SLAB.thick - 0.014), (k % 3 + (a + 1) / 2) / 3, (k < 3 ? 0.5 : 0) + (b + 1) / 4, 1); quad(); });
     geometry.setAttribute("aAt", new BufferAttribute(new Float32Array(at), 3)); geometry.setAttribute("aNormal", new BufferAttribute(new Float32Array(normal), 3)); geometry.setAttribute("aOn", new BufferAttribute(new Float32Array(on), 3)); geometry.setIndex(index);
   }
   return {
     mesh, get trickles() { return trickles.value; }, set trickles(v) { trickles.value = v; },
     show(place, far, _zero, _caster, _again, _light, origin, t, dt, drawn) {
       const p = place && isStair(place) && place.stair.open ? place : null;
-      if (p && p !== of) { of = p; lay(p); turned.set(Math.cos(p.turn), Math.sin(p.turn)); }
       mesh.visible = !!p && !!drawn && far < SEEN; if (!p || !mesh.visible) return;
       if (!asked) { asked = true; void fetchTiles().catch((e) => { console.error(e); asked = false; }); }
       where.set(p.x - origin.x, p.stair.level, p.z - origin.z); mesh.position.copy(where); time.value = t % 600;
