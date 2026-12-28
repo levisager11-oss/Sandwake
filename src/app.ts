@@ -1191,7 +1191,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           const walks = await round(6, 8, 0.05), up = await round(4, 7, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
           rooms.push(["rooms being made", await fly(25, () => { stay.near(h, stage.time); k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, { x: Math.sin(k * 0.4) * 8, z: Math.cos(k * 0.4) * 8, yaw: Math.PI * 2 - k * 0.4 + 0.5, pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
           // In each of them somebody stands near its middle and looks round.
-          for (const [i, x, z] of [[1, 0.3, 16.8], [2, 0.6, 16.4], [3, 0.6, 15.6], [4, 2.2, 25.6]] as const) if (stay.ready(i)) rooms.push([parts[i].name, await fly(4, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
+          for (const { part: i, x, z } of stay.house!.stands) if (stay.ready(i)) rooms.push([parts[i].name, await fly(4, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
           stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(5, 8, 0.1)]);
           stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms };
         },

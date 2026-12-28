@@ -34,6 +34,8 @@ export interface House {
   readonly sounds: readonly Sound[];
   /** How large a part sounds: 0 full of cloth, 1 the hall of the dunes. */
   echo(k: number): number;
+  /** A good place to look round from in every part but the hall: for whoever measures how smooth it is. */
+  readonly stands: readonly At[];
   readonly spots: Spots; cast(c: Casting): Cast;
 }
 /** A room that lies behind a door has it in the direction of -z, and all such doors are of one make: on the hall's side the wall ends at `wall`, the room begins at `room`, half of the way through belongs to either (`half`). (m, in the space of the room) */

@@ -47,6 +47,7 @@ export function dunesHouse(kind: number): House {
     sounds: [{ kind: "fire", part: HE, x: 0, y: 0.6, z: HEARTH.z1 - 0.5, much: 1 }, { kind: "bubbling", part: HE, x: 0, y: 1.1, z: HEARTH.z1 - 0.5, much: 0.8 }, { kind: "well", part: 0, x: 0, y: -1, z: 0, much: 1 }, { kind: "wheel", part: 0, x: 0, y: 2.4, z: 0, much: 1, works: true },
       { kind: "draught", part: LO, x: LOFT.door, y: 1.2, z: LOFT.z1, much: 1 }, { kind: "sleeper", part: RE, x: REST.w + 0.7, y: 0.7, z: 17.9, much: 1 }],
     echo: (k) => ({ dunes: 1, hidden: 0.55, hearth: 0.32, rest: 0.14, loft: 0.06 } as Record<string, number>)[parts[k].name] ?? 0.3,
+    stands: [[1, 0.3, 16.8], [2, 0.6, 16.4], [3, 0.6, 15.6], [4, 2.2, 25.6]].map(([part, x, z]) => ({ part, x, y: 0, z })),
     spots: dunesSpots(space), cast: (c) => dunesFolk(space, c),
   };
 }

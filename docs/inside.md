@@ -1,0 +1,56 @@
+# How the inside of a haven is built
+
+For whoever builds the inside of another kind of haven. The design is in `docs/superpowers/specs/2026-12-26-inside-design.md`; the dunes (`src/inside/dunes`) are the finished example and the standard everything else is held against.
+
+## What there is to write for one kind
+
+| File | What it says |
+|---|---|
+| `src/inside/<kind>/*.ts` | The rooms as surfaces, one file each: forms, lamps, openings, `floor`, `solid`, `probes`. No picture. |
+| `src/inside/<kind>/house.ts` | A `House` (`src/inside/house.ts`): which rooms there are and where they lie, in which part a place is, floor and walls of all of it, what can be seen from where, doors, tile, board, cloths, sounds, stands. |
+| `src/inside/<kind>/spots.ts` | Where one can sit, work, look out of the window. |
+| `src/inside/<kind>/folk.ts` | A `Cast` (`src/inside/life.ts`): who is there and does what, who shows the way, and `path`: how they walk through the house. |
+| `src/render/inside/works/<kind>.ts` | What works there (`Works`): how it goes, how it is drawn, what it does. |
+| `src/render/inside/<kind>.glsl.ts` | A `Look` (`room.glsl.ts`) for the great room, if it needs more than `PLAIN`: where the sun reaches, and GLSL of its own. |
+| `tools/stone`, `tools/paint` | Its own four kinds of stuff (`<kind>-0..3.webp`) and its own paintings, if it needs them. |
+
+It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same everywhere: call them `salt-hall`, `salt-pan`), `src/inside/kinds.ts`, `src/render/inside/kinds.ts`, `src/render/inside/looks.ts`, `PAINTS` in `stuff.ts`, and at the very end `BUILT` in `src/inside/trail.ts`.
+
+## Rooms
+
+- Everything is a `Surface`: a function of u and v, with a stuff. `src/inside/things.ts` has walls with arches, boxes with worn edges, turned things, cushions, cloths, logs, lamps, carpets. Seen from the side one looks at it from, u goes right and v up.
+- **The gate** of the great room lies in the direction of +z; one comes in there and looks to -z. Way out: `|x| < 1.6` and `z > gate.z - 1.5`.
+- **A side room** has its door in the direction of -z: the hall's wall ends at z = 13.2, the room begins at z = 14 (`DOORWAY`), the door is `DOOR` in `dunes/door.ts` for all havens, and `behind(...)` closes it for whoever works out the light. The house puts the room in its place with `turn`, `x`, `z`. So one door, one curtain (`hangs: 2 + j` on a cloth of the hall, `CURTAIN`, `CLOTH`), one way of walking through for all.
+- Heights are the same in all parts: a room that lies lower has its floor lower in its own form.
+- The hidden room is never behind a plain door. At least two quiet signs lead there (a draught, light through a crack, wear on the floor, a sound), and somebody shows the way after two minutes.
+- `solid` keeps a walker 0.3 m from everything. Nothing may throw them farther than they have walked; no gap between two things may hold them fast.
+
+## Light
+
+- Worked out beforehand by `tools/bake` for each room: `node tools/bake/bake.mjs <room> <samples> <threads>`. 14 samples are good enough to look at; the final 96 to 128 come at the very end. **After any change of the form, `nu`, `nv` or `gives`/`lets` it has to be worked out again**, or the room refuses to appear.
+- It knows: lamps, fires (`fire`), holes and windows (`openings`), surfaces that glow by themselves (`gives`: glowing iron, a lamp of salt), and thin ones that daylight shines through (`lets`: salt, oiled paper, sailcloth). It mixes with the hour: daylight, 24 places of the sun, lamps.
+- `eyes`: how bright one sees in there by day and by night; `burn`: how much of the lamps there is; `white`: what of their colour eyes get used to. A room is right when it looks like a photograph taken in there: deep shadows with something in them, no grey fog, no burnt-out walls, warm lamps against cool daylight.
+- Whatever else gives light (what works, a torch) is added live, and sparingly.
+
+## What the owner has said, and what follows from it
+
+- "Can you make the walls detailed and look real, not so flat?" Everything one can walk up to is looked at from 40 cm: joints, chips, wear where hands and feet have been, soot over lamps, dirt at the foot of the wall. Nothing is one plain colour. Nothing repeats so that one sees it.
+- "You can see behind the stairs." Walk behind, under and beside everything; look up from the floor and down from every gallery. No back sides, no gaps, no black.
+- "You can clip into people." People keep 0.86 m from the guest, and are never placed where one has to pass.
+- "Walking through the doors feels weird and looks weird." Doors are open, one sees through them, both sides fit together, eyes get used to the other light on the way.
+- Round things are round (24 to 40 pieces round a big vessel), cloth is soft, flames stand in their lamps, things stand on the ground and throw a shadow (the light does it, if they really touch it).
+- Monumental, few words, like a film. One great room that one remembers, and one look from its gate that makes one stop. Then many small things for whoever goes near.
+- What must never happen: that it looks like any game's room.
+
+## Budget (iPhone 17 and an Intel laptop, 60 pictures a second)
+
+- At most 140,000 triangles and 25 draw calls for everything seen from one place, people included (they take about 40,000). 250 surfaces and 25,000 points a room.
+- The shader of the great room may cost what that of the dunes costs. In `own` no loops over many textures, no `discard`, no derivatives inside branches (Chrome on Windows refuses them: use `textureGrad` or take them before the branch), arrays only with constant indices or in a `for` with constant bounds.
+- The files of one kind: 3 MB at most.
+- Everything is made in small steps while one stands on the table outside: no step longer than 4 ms.
+
+## Checks
+
+- `tests/inside.test.ts` (no piece built inside out, light fits the form), and for the house what `tests/house.test.ts`, `tests/walkers.test.ts` and `tests/life.test.ts` do for the dunes: one can walk everywhere and out again, nobody is thrown, nobody is walked through, somebody shows the way, everybody finds back.
+- Look at pictures from the dev page (`dev/inside.html?kind=<kind>&house=0..2`, or `?room=<name>`), at 9, 13, 17.2 and 22 o'clock, from where one really stands (eyes at 1.62 m) and from 40 cm before things.
+- Every new shader is built and drawn with by Chrome's own compiler for Windows before anybody gets it.

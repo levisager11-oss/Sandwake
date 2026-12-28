@@ -19,7 +19,7 @@ static float rnd(R* r) { r->s += 0x9E3779B97F4A7C15ull; uint64_t z = r->s; z = (
 typedef struct { V a, e1, e2, n; int of, pierced; } Tri; typedef struct { V at, light; float size; } Lamp;
 typedef struct { int kind; float p[8]; } Open; // 0 hole: at n r; 1 window: turn near far wide low high aside
 typedef struct { V at, n; int texel; } Spot;
-static Tri* tris; static int nt; static V* albedo; static Lamp* lamps; static int nl; static Open* opens; static int no; static Spot* spots; static int ns; static Spot* verts; static int nv; static V* suns; static int nsun; static int side;
+static Tri* tris; static int nt; static V* albedo; static V* gives; static V* lets; /* what a surface glows with by itself; how much daylight comes through it from behind */ static Lamp* lamps; static int nl; static Open* opens; static int no; static Spot* spots; static int ns; static Spot* verts; static int nv; static V* suns; static int nsun; static int side;
 
 // --- What a ray meets first: boxes in boxes --------------------------------------------------------------------------------
 typedef struct { V lo, hi; int left, many; } Node; static Node* nodes; static int nn; static int* order; static V* mids;
@@ -77,6 +77,8 @@ static V fromLamps(V p, V n, R* r, V* way) {
   if (c <= 0 || !seen(p, at)) return v(0, 0, 0); *way = d; return mul(lamps[k].light, c / fmaxf(l2, 0.02f) * all / w[k]);
 }
 static V round_(V n, R* r) { float a = 6.2831853f * rnd(r), q = rnd(r), b = sqrtf(q); V t = fabsf(n.y) < 0.9f ? norm(cross(v(0, 1, 0), n)) : norm(cross(v(1, 0, 0), n)), s = cross(n, t); return norm(add(add(mul(t, b * cosf(a)), mul(s, b * sinf(a))), mul(n, sqrtf(1 - q)))); }
+/** Light that a surface has not from this room: its own glow, and the daylight that comes through it (m: its normal, that looks into the room). */
+static V throughIt(int of, V m, R* r) { V l = lets[of]; return l.x + l.y + l.z > 0 ? mulv(l, sky(round_(mul(m, -1), r))) : v(0, 0, 0); }
 static float lum(V c) { return 0.3f * c.x + 0.6f * c.y + 0.1f * c.z; }
 /** Never more than so much from a single reflected ray: a handful of lucky ones would stand in the picture as bright dots. */
 static V most(V c, float much) { float l = lum(c); return l > much ? mul(c, much / l) : c; }
@@ -86,12 +88,13 @@ static void one(int i) {
   Spot* s = &spots[i]; Out o; memset(&o, 0, sizeof o); R r = { 0x1234567ull * (i + 1) ^ 0x9E37ull }; V p0 = add(s->at, mul(s->n, 2e-3f)); int backs = 0;
   for (int k = 0; k < samples; k++) {
     V w, c = fromSky(p0, s->n, &r, &w); o.sky = add(o.sky, c); o.skyWay = add(o.skyWay, mul(w, lum(c))); o.skyAll += lum(c); c = fromLamps(p0, s->n, &r, &w); o.lamp = add(o.lamp, c); o.lampWay = add(o.lampWay, mul(w, lum(c))); o.lampAll += lum(c);
-    V p = p0, n = s->n, T = v(1, 1, 1), first = v(0, 0, 0), S = v(0, 0, 0), L = v(0, 0, 0);
+    V p = p0, n = s->n, T = v(1, 1, 1), first = v(0, 0, 0), S = v(0, 0, 0), L = v(0, 0, 0), S1 = S, L1 = L;
     for (int b = 0; b < 4; b++) {
       V d = round_(n, &r); if (!b) first = d; float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; V m = t->n; if (dot(m, d) > 0) { if (!b) backs++; break; }
+      S1 = add(S1, mulv(T, throughIt(t->of, m, &r))); L1 = add(L1, mulv(T, gives[t->of]));
       T = mulv(T, albedo[t->of]); p = add(add(p, mul(d, far)), mul(m, 2e-3f)); n = m; S = add(S, mulv(T, fromSky(p, n, &r, &w))); L = add(L, mulv(T, fromLamps(p, n, &r, &w)));
     }
-    S = most(S, 0.5f); L = most(L, 6.0f); o.sky = add(o.sky, S); o.skyWay = add(o.skyWay, mul(first, lum(S))); o.skyAll += lum(S); o.lamp = add(o.lamp, L); o.lampWay = add(o.lampWay, mul(first, lum(L))); o.lampAll += lum(L);
+    S = add(most(S, 0.5f), S1); L = add(most(L, 6.0f), L1); o.sky = add(o.sky, S); o.skyWay = add(o.skyWay, mul(first, lum(S))); o.skyAll += lum(S); o.lamp = add(o.lamp, L); o.lampWay = add(o.lampWay, mul(first, lum(L))); o.lampAll += lum(L);
   }
   o.sky = mul(o.sky, 1.0f / samples); o.lamp = mul(o.lamp, 1.0f / samples); o.back = (float)backs / samples; out[i] = o;
 }
@@ -101,7 +104,7 @@ static void oneSun(int i) {
   for (int k = 0; k < sunSamples; k++) {
     V p = p0, n = s->n, T = v(1, 1, 1);
     for (int b = 0; b < 4; b++) {
-      V d = round_(n, &r); float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; V m = t->n; if (dot(m, d) > 0) break; T = mulv(T, albedo[t->of]); p = add(add(p, mul(d, far)), mul(m, 2e-3f)); n = m;
+      V d = round_(n, &r); float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; V m = t->n; if (dot(m, d) > 0) break; { V l = lets[t->of]; if (l.x + l.y + l.z > 0) for (int q = 0; q < nsun; q++) { float c = -dot(m, suns[q]); if (c > 0) o[q] = add(o[q], mul(mulv(T, l), c)); } } T = mulv(T, albedo[t->of]); p = add(add(p, mul(d, far)), mul(m, 2e-3f)); n = m;
       for (int q = 0; q < nsun; q++) { float c = dot(n, suns[q]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[q], &away, 1) < 0) o[q] = add(o[q], mul(T, c)); }
     }
   }
@@ -120,14 +123,15 @@ static void probe(int i) {
   }
   // From the walls.
   for (int k = 0; k < many; k++) {
-    float a = 6.2831853f * rnd(&r), z = 2 * rnd(&r) - 1, q = sqrtf(1 - z * z); V d = v(q * cosf(a), z, q * sinf(a)), first = d, p = p0, n, T = v(1, 1, 1), S = v(0, 0, 0), L = v(0, 0, 0), w2;
+    float a = 6.2831853f * rnd(&r), z = 2 * rnd(&r) - 1, q = sqrtf(1 - z * z); V d = v(q * cosf(a), z, q * sinf(a)), first = d, p = p0, n, T = v(1, 1, 1), S = v(0, 0, 0), L = v(0, 0, 0), S1 = S, L1 = L, w2;
     for (int b = 0; b < 4; b++) {
       float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; if (dot(t->n, d) > 0) { if (!b) backs++; break; }
+      S1 = add(S1, mulv(T, throughIt(t->of, t->n, &r))); L1 = add(L1, mulv(T, gives[t->of])); { V l = lets[t->of]; if (l.x + l.y + l.z > 0) for (int u = 0; u < nsun; u++) { float c = -dot(t->n, suns[u]); if (c > 0) sun[u] = add(sun[u], mul(mulv(T, l), c)); } }
       T = mulv(T, albedo[t->of]); n = t->n; p = add(add(p, mul(d, far)), mul(n, 2e-3f)); S = add(S, mulv(T, fromSky(p, n, &r, &w2))); L = add(L, mulv(T, fromLamps(p, n, &r, &w2)));
       if (b < 3) for (int u = 0; u < nsun; u++) { float c = dot(n, suns[u]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[u], &away, 1) < 0) sun[u] = add(sun[u], mul(T, c)); }
       d = round_(n, &r);
     }
-    S = most(S, 0.5f); L = most(L, 6.0f); o.sky = add(o.sky, S); o.skyWay = add(o.skyWay, mul(first, lum(S))); o.skyAll += lum(S); o.lamp = add(o.lamp, L); o.lampWay = add(o.lampWay, mul(first, lum(L))); o.lampAll += lum(L);
+    S = add(most(S, 0.5f), S1); L = add(most(L, 6.0f), L1); o.sky = add(o.sky, S); o.skyWay = add(o.skyWay, mul(first, lum(S))); o.skyAll += lum(S); o.lamp = add(o.lamp, L); o.lampWay = add(o.lampWay, mul(first, lum(L))); o.lampAll += lum(L);
   }
   float k = 1.0f / many; w[0] = o.sky.x * k; w[1] = o.sky.y * k; w[2] = o.sky.z * k; for (int j = 3; j < 14; j++) w[j] = 0; if (o.skyAll > 0) { w[3] = o.skyWay.x / o.skyAll; w[4] = o.skyWay.y / o.skyAll; w[5] = o.skyWay.z / o.skyAll; }
   w[6] = o.lamp.x * k; w[7] = o.lamp.y * k; w[8] = o.lamp.z * k; if (o.lampAll > 0) { w[9] = o.lampWay.x / o.lampAll; w[10] = o.lampWay.y / o.lampAll; w[11] = o.lampWay.z / o.lampAll; } w[12] = (float)backs / many; w[13] = 0; for (int u = 0; u < nsun; u++) w[14 + u] = lum(sun[u]) * k;
@@ -139,7 +143,7 @@ static void* take(FILE* f, size_t n) { void* p = malloc(n + 1); if (fread(p, 1, 
 int main(int c, char** a) {
   if (c < 5) return 2; FILE* f = fopen(a[1], "rb"); if (!f) return 2; int32_t h[8]; if (fread(h, 4, 8, f) != 8) return 2; nt = h[0]; int na = h[1]; nl = h[2]; no = h[3]; ns = h[4]; nv = h[5]; nsun = h[6]; side = h[7]; samples = atoi(a[3]); sunSamples = samples * 2; int threads = atoi(a[4]);
   float* q = take(f, nt * 40); tris = malloc(nt * sizeof(Tri)); for (int i = 0; i < nt; i++) { float* t = q + i * 10; tris[i].a = v(t[0], t[1], t[2]); tris[i].e1 = sub(v(t[3], t[4], t[5]), tris[i].a); tris[i].e2 = sub(v(t[6], t[7], t[8]), tris[i].a); tris[i].n = norm(cross(tris[i].e1, tris[i].e2)); tris[i].of = (int)fabsf(t[9]) - 1; tris[i].pierced = t[9] < 0; } free(q);
-  albedo = take(f, na * 12); q = take(f, nl * 28); lamps = malloc((nl + 1) * sizeof(Lamp)); for (int i = 0; i < nl; i++) { float* t = q + i * 7; lamps[i].at = v(t[0], t[1], t[2]); lamps[i].size = t[3]; lamps[i].light = v(t[4], t[5], t[6]); } free(q);
+  albedo = take(f, na * 12); gives = take(f, na * 12); lets = take(f, na * 12); q = take(f, nl * 28); lamps = malloc((nl + 1) * sizeof(Lamp)); for (int i = 0; i < nl; i++) { float* t = q + i * 7; lamps[i].at = v(t[0], t[1], t[2]); lamps[i].size = t[3]; lamps[i].light = v(t[4], t[5], t[6]); } free(q);
   opens = take(f, no * sizeof(Open)); q = take(f, ns * 28); spots = malloc(ns * sizeof(Spot)); for (int i = 0; i < ns; i++) { float* t = q + i * 7; spots[i].at = v(t[0], t[1], t[2]); spots[i].n = norm(v(t[3], t[4], t[5])); spots[i].texel = (int)t[6]; } free(q);
   q = take(f, nv * 24); verts = malloc((nv + 1) * sizeof(Spot)); for (int i = 0; i < nv; i++) { float* t = q + i * 6; verts[i].at = v(t[0], t[1], t[2]); verts[i].n = norm(v(t[3], t[4], t[5])); } free(q); suns = take(f, nsun * 12); fclose(f);
   nodes = malloc((nt * 2 + 2) * sizeof(Node)); order = malloc(nt * sizeof(int)); mids = malloc(nt * sizeof(V)); for (int i = 0; i < nt; i++) { order[i] = i; mids[i] = add(tris[i].a, mul(add(tris[i].e1, tris[i].e2), 1 / 3.0f)); } nn = 1; split(0, 0, nt);

@@ -25,9 +25,10 @@ let from = 0; room.surfaces.forEach((s, k) => {
   }
   from += w * (s.nv + 1);
 });
+const glows = (k) => [...room.surfaces.map((s) => s[k] ?? [0, 0, 0]), [0, 0, 0]].flat();
 const F = (a) => Buffer.from(new Float32Array(a).buffer), opens = room.openings.map((o) => [new Int32Array([o.kind === "hole" ? 0 : 1]), new Float32Array(o.kind === "hole" ? [...o.at, ...o.n, o.r, 0] : [o.turn, o.near, o.far, o.wide, o.low, o.high, o.aside, 0])]);
 const head = Buffer.from(new Int32Array([tris.length / 10, tints.length / 3, lamps.length, room.openings.length, spots.length / 7, P.length / 3, SUNS.length, SIDE]).buffer), verts = []; for (let i = 0; i < P.length / 3; i++) verts.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
-writeFileSync(join(dir, "room.bin"), Buffer.concat([head, F(tris), F(tints), F(lamps.flatMap((l) => [...l.at, l.size, ...l.light])), ...opens.flatMap(([k, p]) => [Buffer.from(k.buffer), Buffer.from(p.buffer)]), F(spots), F(verts), F(SUNS.flat())]));
+writeFileSync(join(dir, "room.bin"), Buffer.concat([head, F(tris), F(tints), F(glows("gives")), F(glows("lets")), F(lamps.flatMap((l) => [...l.at, l.size, ...l.light])), ...opens.flatMap(([k, p]) => [Buffer.from(k.buffer), Buffer.from(p.buffer)]), F(spots), F(verts), F(SUNS.flat())]));
 console.log(name, room.surfaces.length, "surfaces,", tris.length / 10, "triangles,", spots.length / 7, "texels,", dense.toFixed(1), "to a metre,", P.length / 3, "points");
 writeFileSync(join(dir, "spots.bin"), Buffer.concat([F(spots.filter((_, i) => i % 7 !== 6)), F(verts)]));
 const { from: g0, to: g1, step, up } = room.probes, grid = [Math.round((g1[0] - g0[0]) / step) + 1, Math.round((g1[1] - g0[1]) / up) + 1, Math.round((g1[2] - g0[2]) / step) + 1], places = [];

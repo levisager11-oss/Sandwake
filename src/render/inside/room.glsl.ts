@@ -67,8 +67,15 @@ export const ROOM_VERTEX = /* glsl */`
 uniform vec3 uEyeAt; uniform float uSeconds, uDraught;
 in vec2 aLight, aLay; in vec3 aTint, aSun; in vec4 aHow; in float aHang;
 out vec3 vPos, vNormal_, vTint, vSun; out vec2 vLight, vLay; flat out vec4 vHow;
+#ifdef GLOWS
+in vec4 aGlow; flat out vec4 vGlow;
+#endif
 ${HANGS}
-void main() { vPos = swayed(position, aLay, aHang); vNormal_ = normal; vTint = aTint; vLight = aLight; vLay = aLay; vHow = aHow; vSun = aSun; gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0); }
+void main() {
+#ifdef GLOWS
+  vGlow = aGlow;
+#endif
+  vPos = swayed(position, aLay, aHang); vNormal_ = normal; vTint = aTint; vLight = aLight; vLay = aLay; vHow = aHow; vSun = aSun; gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0); }
 `;
 /** Uniforms every material of a room knows. */
 export const ROOM_HEAD = /* glsl */`
@@ -80,6 +87,9 @@ export const roomFragment = (look: Look, moves = false): string => ROOM_HEAD + /
 uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins, uStone, uPaint; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
 uniform vec4 uPool; // still water in a round room with a painted wall: its middle (x, z), how far off the wall is, 1 if there is any
 ${moves ? "uniform vec3 uProbe[4]; uniform vec3 uProbeSun;\n" + PROBE_GLSL : ""}in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight, vLay; flat in vec4 vHow;
+#ifdef GLOWS
+flat in vec4 vGlow; // what it glows with by itself (w 1), or how much daylight it lets through (w 2)
+#endif
 out vec4 oColour;
 ${TURN_GLSL}${look.sun}${look.own?.head ?? ""}
 void main() {
@@ -151,6 +161,10 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
   c += smooth_ * (lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 18.0) * 1.6 + sky * pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 9.0) * 1.2) + smooth_ * edge * (sky + lamps) * 0.5;
   // Wool and linen are never smooth: seen along them, their finest hairs catch the light.
   if (skin == ${WOVEN} || skin == ${PAINTED} && vPos.y < 0.05) c += colour * light * 0.55 * pow(1.0 - max(dot(N, v), 0.0), 2.5);
+#ifdef GLOWS
+  // What glows by itself; and what is thin, with the daylight behind it. (veins: here a little more of it, there less.)
+  float veins = 0.55 + 0.9 * g.a; vec3 glows = vec3(0.0); if (vGlow.w > 1.5) glows = vGlow.rgb * (uSkyTint * mix(0.93, 1.05, abs(n.y)) + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0)) * veins; else if (vGlow.w > 0.5) glows = vGlow.rgb * uLampTint * veins; c += glows;
+#endif
   // Holes in dome or wall are panes of old glass before a bright sky.
   { if (${look.panes}) { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);
     c = mix(c * mix(1.0, 0.55, smoothstep(h.y + 0.14, h.y, h.x)), (uSkyTint * 0.85 + uSunTint_ * 0.55 * glare) * (0.8 + 0.4 * g.a), in_); } }
@@ -173,7 +187,13 @@ ${look.many ?? "void many(inout vec3 at, inout vec3 up, vec3 put) { at += put; }
 #endif
 in vec2 aLight, aLay; in vec3 aTint; in vec4 aHow; in float aHang;
 out vec3 vPos, vNormal_, vTint, vSun; out vec2 vLight, vLay; flat out vec4 vHow;
+#ifdef GLOWS
+in vec4 aGlow; flat out vec4 vGlow;
+#endif
 void main() {
+#ifdef GLOWS
+  vGlow = aGlow;
+#endif
   vec3 at = position, up = normal;
 #ifdef MANY
   many(at, up, aPut);

@@ -16,6 +16,10 @@ export interface Surface {
   lay?(p: P3, u: number, v: number): [number, number];
   /** Cloth that hangs down from its upper edge: how freely it moves (1: as a curtain does). It gives way to whoever walks through it. 2, 3, 4: the curtain of one of the three doors, which is drawn aside. */
   hangs?: number;
+  /** It glows by itself: glowing iron, a block of salt with a lamp behind it. Light of the same kind as that of the lamps, as white as 1 looks a white wall in the light 1. */
+  gives?: P3;
+  /** It is thin, and daylight shines through it: so much of what falls on its other side comes in here, in all directions. */
+  lets?: P3;
   /** Darker or brighter from place to place: soot, damp, sand. 1 leaves it as it is. */
   soiled?(p: P3): number;
 }
@@ -106,17 +110,17 @@ function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generato
 export const onMap = (c: Chart, u: number, v: number, side: number): [number, number] => [(c.x + 0.5 + u * (c.w - 1)) / side, (c.y + 0.5 + v * (c.h - 1)) / side];
 
 /** All of a room in one mesh. */
-export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; hang: Float32Array; tint: Float32Array; how: Float32Array; index: Uint32Array; sum: number }
+export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; hang: Float32Array; tint: Float32Array; how: Float32Array; /** What glows by itself (w 1) or lets daylight through (w 2); null if nothing in the room does. */ glow: Float32Array | null; index: Uint32Array; sum: number }
 export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<undefined, Built> {
   const { charts } = yield* laying(room.surfaces, side); yield;
   let n = 0, m = 0; for (const s of room.surfaces) { n += (s.nu + 1) * (s.nv + 1); m += s.nu * s.nv * 6; }
-  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), hang: new Float32Array(n), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), index: new Uint32Array(m), sum: 0 };
+  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), hang: new Float32Array(n), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), glow: room.surfaces.some((s) => s.gives || s.lets) ? new Float32Array(n * 4) : null, index: new Uint32Array(m), sum: 0 };
   let p = 0, q = 0;
   for (const [k, s] of room.surfaces.entries()) {
     const from = p, { tint, skin, size, shine, rough } = s.stuff, own = s.lay ? null : sizeOf(s);
     for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
       const u = i / s.nu, v = j / s.nv;
-      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); p++;
+      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); if (out.glow && (s.gives || s.lets)) out.glow.set([...(s.gives ?? s.lets)!, s.gives ? 1 : 2], p * 4); p++;
       if (i < s.nu && j < s.nv) {
         const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
       }
@@ -130,6 +134,7 @@ export function sumOf(surfaces: readonly Surface[]): number {
   let h = surfaces.length;
   for (const s of surfaces) h = (Math.imul(h, 31) + s.nu * 64 + s.nv) | 0;
   for (const s of surfaces) for (const [u, v] of [[0.13, 0.21], [0.5, 0.5], [0.83, 0.71]]) for (const c of s.at(u, v)) h = (Math.imul(h, 31) + Math.round(c * 200)) | 0;
+  for (const s of surfaces) for (const g of [s.gives, s.lets]) if (g) for (const c of g) h = (Math.imul(h, 31) + Math.round(c * 1000)) | 0;
   return h;
 }
 
