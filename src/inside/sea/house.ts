@@ -18,7 +18,7 @@ export function seaHouse(): House {
     seen: (k, x, z, y = 0) => { const now = part(x, z); return k === now || (now === 0 ? y < 4.5 : z > -42 && Math.abs(x - PATH.x) < 9); },
     doors: [], way(_, out) { out.x = 0; out.z = SEAM; }, tile: { ...NONE }, board: { ...NONE }, cloths: [],
     sounds: [{ kind: "draught", part: 0, x: 0, y: 33, z: 7.5, much: 0.55 }, { kind: "drip", part: 0, x: 0, y: 0, z: 0, much: 0.9 }, { kind: "drip", part: 0, x: 1.5, y: 14, z: -3.5, much: 0.5 }, { kind: "drip", part: 1, x: -14, y: 1, z: -34, much: 0.6 }, { kind: "sea", part: 1, x: PATH.x, y: LAKE.water, z: -51, much: 0.16 }, { kind: "sea", part: 1, x: -22, y: LAKE.water, z: -47, much: 0.14 }],
-    echo: (k) => k ? 1 : 0.85, stroll: (d) => along([[PATH.x, -28], [PATH.x, -47], [PATH.x + 4.5, -46.4], [PATH.x + 4.5, -30]], d), stands: [{ part: 1, x: PATH.x, y: 0.6, z: -30 }],
+    echo: (k) => k ? 1 : 0.85, stroll: (d) => along([[PATH.x - 0.5, -28], [PATH.x - 0.5, -46], [PATH.x + 0.5, -46], [PATH.x + 0.5, -28]], d), stands: [{ part: 1, x: PATH.x, y: 0.6, z: -30 }],
     spots: { seats: [], out: 0, seat: () => null, works: () => false, window: () => false },
     cast({ add }) { const here = { part: 1, x: traveller.x, z: traveller.z, yaw: 0.12, does: "stands" as const }; add(here, { mask: "green" }); return { player: -1, guides: [], talkers: null, last: here, found: () => true, near: () => true, leaving: () => false, path: (_, to) => [{ x: to.x, z: to.z }] }; },
   };
