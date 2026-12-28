@@ -11,3 +11,5 @@ Every kind is a relief of its own, worked out as one would build it: courses wit
 How they lie on a wall is told by each surface (`lay` in `src/inside/form.ts`); what is broken off the plaster, the joints of floor slabs and of carved pieces, and how deep one looks into a joint is up to the shader (`src/render/inside/room.glsl.ts`).
 
 `coast.py` does the same for the houses in the sea (`coast-0..3.webp`): not stone but the timber of old ships, strakes, deck, limewash on strakes, and big beams. It takes one minute. Where a plank ends in the first and the third kind is known to the shader, too (`render/inside/coast.glsl.ts`): it gives every plank the paint of another ship.
+
+`canyon.py` does the same for the hanging village in the canyon (`canyon-0..3.webp`): the rock in its beds, old boards, mud with straw, worn clay. Which colour a bed has, and how far it stands out, both form and shader ask `src/inside/canyon/rock.ts`.

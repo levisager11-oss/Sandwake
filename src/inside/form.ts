@@ -22,6 +22,8 @@ export interface Surface {
   lets?: P3;
   /** Many small things that hang free (crystals on a bough, leaves): they have no piece of the light map and take the light of the place they are at. */
   loose?: boolean;
+  /** How long it is along u and along v (m), where that cannot be measured: many small things in one surface. */
+  spans?: readonly [number, number];
   /** Darker or brighter from place to place: soot, damp, sand. 1 leaves it as it is. */
   soiled?(p: P3): number;
 }
@@ -71,7 +73,7 @@ export const onFloor = (p: P3): [number, number] => [p[0], p[2]];
 
 /** The normal of a surface: across both of its directions. */
 export function normalOf(s: Surface, u: number, v: number): P3 {
-  const e = 0.004, a = s.at(Math.min(1, u + e), v), b = s.at(Math.max(0, u - e), v), c = s.at(u, Math.min(1, v + e)), d = s.at(u, Math.max(0, v - e));
+  const e = 0.004, h = s.spans ? Math.min(e, 0.3 / s.nv) : e, a = s.at(Math.min(1, u + e), v), b = s.at(Math.max(0, u - e), v), c = s.at(u, Math.min(1, v + h)), d = s.at(u, Math.max(0, v - h));
   const ux = a[0] - b[0], uy = a[1] - b[1], uz = a[2] - b[2], vx = c[0] - d[0], vy = c[1] - d[1], vz = c[2] - d[2];
   let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z);
   // (At a tip one of the two directions has no length: a little farther in it has.)
@@ -80,7 +82,7 @@ export function normalOf(s: Surface, u: number, v: number): P3 {
 }
 /** How long it is along u and along v (m), where it is longest. */
 export function sizeOf(s: Surface): [number, number] {
-  const n = 12; let wide = 0, high = 0;
+  if (s.spans) return [...s.spans]; const n = 12; let wide = 0, high = 0;
   for (let k = 0; k <= 4; k++) {
     let a = 0, b = 0, p = s.at(0, k / 4), q = s.at(k / 4, 0);
     for (let i = 1; i <= n; i++) { const r = s.at(i / n, k / 4), t = s.at(k / 4, i / n); a += Math.hypot(r[0] - p[0], r[1] - p[1], r[2] - p[2]); b += Math.hypot(t[0] - q[0], t[1] - q[1], t[2] - q[2]); p = r; q = t; }

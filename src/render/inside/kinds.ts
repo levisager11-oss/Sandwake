@@ -2,7 +2,8 @@
 import type { Kind } from "../../inside/trail";
 import type { Raises } from "./works";
 import { coastWorks } from "./works/coast";
+import { canyonWorks } from "./works/canyon";
 import { dunesWorks } from "./works/dunes";
 import { saltWorks } from "./works/salt";
 
-export const WORKS: Partial<Record<Kind, Raises>> = { dunes: dunesWorks, salt: saltWorks, coast: coastWorks };
+export const WORKS: Partial<Record<Kind, Raises>> = { dunes: dunesWorks, salt: saltWorks, coast: coastWorks, canyon: canyonWorks };

@@ -11,3 +11,5 @@ Everything is drawn in metres, stroke by stroke, bent a little (no hand is a rul
 `tiles.py` paints the six tiles of blue glaze, one picture of three by two, and writes `public/inside/tile-0..5.webp` (with a name behind it: the whole picture, for a look). Which kind of haven has which tile stands in `src/inside/tiles.ts`.
 
 `coast.py` paints what the houses in the sea need (`coast-paint-0..4.webp`): the great chart in four parts, and a carpet. `coast.py chart look.png` paints the chart in one piece, to look at. It uses the strokes and the ageing of `paint.py`.
+
+`canyon.py` paints what is woven in the hanging village (`canyon-paint-0..5.webp`): the great cloth on the loom in four parts, a carpet, and the old hanging before the cave, on its side.

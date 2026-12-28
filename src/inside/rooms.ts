@@ -1,4 +1,9 @@
 // All rooms one can walk into.
+import { dyeRoom } from "./canyon/dye";
+import { canyonHall } from "./canyon/hall";
+import { restRoom as canyonRest } from "./canyon/rest";
+import { tideCave } from "./canyon/tide";
+import { woolRoom } from "./canyon/wool";
 import { boatsRoom } from "./coast/boats";
 import { coastHall } from "./coast/hall";
 import { hiddenRoom as coastHidden } from "./coast/hidden";
@@ -15,5 +20,11 @@ import { saltRest } from "./salt/rest";
 import { saltShells } from "./salt/shells";
 import type { Room } from "./form";
 
-export type RoomName = "dunes" | "hearth" | "loft" | "rest" | "hidden" | "salt-hall" | "salt-garden" | "salt-pan" | "salt-rest" | "salt-shells" | "coast-hall" | "coast-rest" | "coast-boats" | "coast-hidden";
-export const ROOMS: Record<RoomName, () => Room> = { dunes: duneHall, hearth: hearthRoom, loft: loftRoom, rest: restRoom, hidden: hiddenRoom, "salt-hall": saltHall, "salt-garden": saltGarden, "salt-pan": saltPan, "salt-rest": saltRest, "salt-shells": saltShells, "coast-hall": coastHall, "coast-rest": coastRest, "coast-boats": boatsRoom, "coast-hidden": coastHidden };
+/** Every room there is, by its name: those of the dunes have none of another land before theirs. */
+export const ROOMS = {
+  dunes: duneHall, hearth: hearthRoom, loft: loftRoom, rest: restRoom, hidden: hiddenRoom,
+  "salt-hall": saltHall, "salt-garden": saltGarden, "salt-pan": saltPan, "salt-rest": saltRest, "salt-shells": saltShells,
+  "coast-hall": coastHall, "coast-rest": coastRest, "coast-boats": boatsRoom, "coast-hidden": coastHidden,
+  "canyon-hall": canyonHall, "canyon-rest": canyonRest, "canyon-dye": dyeRoom, "canyon-wool": woolRoom, "canyon-tide": tideCave,
+} satisfies Record<string, () => Room>;
+export type RoomName = keyof typeof ROOMS;
