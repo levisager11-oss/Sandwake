@@ -22,6 +22,8 @@ export interface Look {
   ends: string;
   /** How much dust there is in its air. */
   dust: number;
+  /** Its walls know what light hangs in the air before them, and draw it themselves: no tubes under its holes. */
+  air?: boolean;
   /** Its lamps are only worked out, none of them burns: what lies behind its walls is black. */
   unlit?: boolean;
   /** Bright sky behind its open windows. */
