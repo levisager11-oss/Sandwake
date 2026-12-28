@@ -59,7 +59,7 @@ const LAST = /* glsl */`
       vec2 k = (vPos.xy - vec2(${f(FURNACE.x)}, ${f(FURNACE.tap)})) * vec2(1.0, 1.15); float d = length(k), row = floor(vPos.y / 0.085), col = vPos.x / 0.26 + 0.5 * mod(row, 2.0); vec2 e = vec2(0.5 - abs(fract(col) - 0.5), 0.5 - abs(fract(vPos.y / 0.085) - 0.5)) * vec2(0.26, 0.085); float gap = smoothstep(0.012, 0.004, min(e.x, e.y));
       T = 0.84 - 0.30 * d + 0.12 * (chance(vec2(row, floor(col))) - 0.5) + 0.16 * (clouds(vPos.xy * 3.0 + vec2(0.0, -t * 0.4)) - 0.5) + 0.10 * gap + 0.20 * hot; T = mix(T, 1.25, smoothstep(0.24, 0.17, d + 0.04 * (cloud(vPos.xy * 14.0 + t) - 0.5)));
     }
-    c = vHow.w > ${f(CRACK - 0.5)} ? c + vGlow.rgb * uLampTint * (0.6 + 0.6 * cloud(vec2(vPos.x * 3.0, t * 0.8))) * q.y * q.y * smoothstep(1.0, 0.75, abs(q.x)) : colour * light * 0.5 + heat(T) * uLampTint * 0.50;
+    c = vHow.w > ${f(CRACK - 0.5)} ? colour * light + vGlow.rgb * uLampTint * (0.6 + 0.6 * cloud(vec2(vPos.x * 3.0, t * 0.8))) * q.y * q.y * smoothstep(1.0, 0.55, abs(q.x)) : colour * light * 0.5 + heat(T) * uLampTint * 0.50;
   }
 #endif
   // Bricks and stone about the mouth of the furnace glow a little themselves.
