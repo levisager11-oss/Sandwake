@@ -1,5 +1,5 @@
 // What the hanging village is put together from: rock in its beds, boards, trunks, wicker, mud. Much of it comes by the dozen (treads, joists, skeins), and lies in one surface each: a room may have some hundred of them, but not a thousand.
-import { arch, ASHLAR, clamp, COURSES, holed, LIMED, mix, PAINTED, TAU, through, WORN, WOVEN, type P3, type Stuff, type Surface } from "../form";
+import { arch, ASHLAR, clamp, COURSES, holed, LIMED, mix, PAINTED, TAU, through, WORN, WOVEN, type Lamp, type P3, type Stuff, type Surface } from "../form";
 import { of, type Make } from "../things";
 import { noise } from "../../world/noise";
 import { heave, rowsOf, standsOut } from "./rock";
@@ -15,7 +15,7 @@ export const tapestry = (n: number): Stuff => ({ skin: PAINTED, size: n, tint: [
 /** The dyes of the village. */
 export const TERRA: P3 = [0.44, 0.165, 0.10], RUST: P3 = [0.29, 0.10, 0.065], SAFFRON: P3 = [0.58, 0.355, 0.115], ROSE: P3 = [0.53, 0.29, 0.23], CREAM: P3 = [0.72, 0.63, 0.49], WOAD: P3 = [0.125, 0.195, 0.285], NIGHT: P3 = [0.055, 0.075, 0.135], TEAL: P3 = [0.135, 0.235, 0.225], MOSS: P3 = [0.255, 0.265, 0.135], PLUM: P3 = [0.195, 0.085, 0.115];
 export const DYES: readonly P3[] = [TERRA, SAFFRON, WOAD, ROSE, CREAM, RUST, TEAL, MOSS, NIGHT, PLUM];
-export const wool = (tint: P3, size = 0): Stuff => ({ skin: WOVEN, size, tint, shine: 0, rough: 1 });
+export const wool = (tint: P3, size = 0): Stuff => ({ skin: WOVEN, size, tint, shine: 0, rough: 1 }), /** Wound on something: its thread runs round and round. */ wound = (tint: P3): Stuff => ({ skin: WOVEN, size: 0, tint, shine: 0.11, rough: 1 });
 
 const len = (p: P3): number => Math.hypot(p[0], p[1], p[2]), cross = (a: P3, b: P3): P3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (p: P3): P3 => { const l = len(p) || 1; return [p[0] / l, p[1] / l, p[2] / l]; };
 /** A box anywhere: its middle, and from there to the middles of three of its sides: along its grain, up, and across. */
@@ -41,6 +41,8 @@ export interface Kit {
   logs(name: string, stuff: Stuff, list: readonly (readonly [points: readonly P3[], r0: number, r1?: number])[], more?: { round?: number; step?: number }): void;
   /** Turned things, all of one outline (radius, height): where each stands, how large it is. */
   pots(name: string, stuff: Stuff, outline: readonly (readonly [number, number])[], list: readonly (readonly [x: number, y: number, z: number, size?: number, turn?: number])[], more?: { round?: number; squash?: number; inner?: boolean }): void;
+  /** Lamps as they have them here: a bowl of burnt clay with a rim; what of it hangs, hangs on three cords. */
+  lamps(list: Lamp[], all: readonly (readonly [at: P3, bright: number, hangs?: number])[]): void;
   /** Skeins of wool that hang from a pole: the middle of each at the pole, how long, how wide, which way the pole runs. */
   skeins(name: string, dye: P3, list: readonly (readonly [x: number, top: number, z: number, long: number, wide: number, turn: number])[]): void;
   /** Rock, seen from inside the room: `place(x, y, out)` puts x (to the right), y and how far it stands out where they belong; from x0 to x1, y0 to y1, with openings in it (`x`, `y` their foot). `out`: how far its hardest beds stand out; `shape`: how it bends besides. */
@@ -79,24 +81,31 @@ export function kit(surfaces: Surface[], m: Make): Kit {
       const s = strung(list.map(([x, y, z, size = 1, turn = 0]) => outline.map(([r, h]): Row => (u) => { const a = way * TAU * u, px = Math.sin(a) * r * size, pz = Math.cos(a) * r * size * squash, c = Math.cos(turn), q = Math.sin(turn); return [x + c * px + q * pz, y + h * size, z - q * px + c * pz]; }))), big = Math.max(...list.map((q) => q[3] ?? 1));
       push(name, stuff, round, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * TAU * wide * (list[t][3] ?? 1) + t * 0.77, D[Math.max(0, r)] * (list[t][3] ?? 1) + t * 0.37]; }, [TAU * wide * big, s.nv * Math.max(0.09, Math.min(0.2, D[D.length - 1] / outline.length))]);
     },
+    lamps(list, all) {
+      all.forEach(([at, bright], i) => { const w = bright * (0.92 + 0.16 * ((i * 0.618) % 1)); list.push({ at, size: 0.05, light: [w, 0.63 * w, 0.32 * w] }); });
+      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.020, -0.165], [0.070, -0.145], [0.112, -0.095], [0.122, -0.045], [0.108, -0.038], [0.075, -0.075], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 9 });
+      const cords = all.filter((q) => q[2]); if (cords.length) k.logs("lamp cords", ROPE, cords.flatMap(([p, , up]) => [0, 1, 2].map((j) => { const a = j * TAU / 3; return [[[p[0] + Math.sin(a) * 0.112, p[1] - 0.045, p[2] + Math.cos(a) * 0.112], [p[0], p[1] + 0.38, p[2]]], 0.005] as const; }).concat([[[[p[0], p[1] + 0.38, p[2]], [p[0], p[1] + up!, p[2]]], 0.005] as const])), { round: 4, step: 5 });
+    },
     skeins(name, dye, list) {
       // (A loop of many threads, thrown over the pole: flat, two strands with a fold between them, wider below, and no two of them hang alike.)
-      const F = [[0.00, 0.50, 0.85], [0.10, 0.66, 0.80], [0.46, 0.80, 0.72], [0.88, 1.00, 0.95], [1.00, 0.72, 0.55]] as const;
+      const F = [[0.00, 0.54, 0.85], [0.30, 0.78, 0.74], [0.86, 1.00, 0.95], [1.00, 0.72, 0.55]] as const;
       const s = strung(list.map(([x, top, z, long, wide, turn], i) => F.slice().reverse().map(([d, w, t]): Row => { const c = Math.cos(turn), q = Math.sin(turn), dice = Math.sin(i * 12.9) * 0.5 + 0.5, twist = 0.55 * (dice - 0.5) * d, sway = 0.03 * Math.sin(i * 2.7 + d * 2) * d, hem = 0.05 * Math.sin(i * 5.1); return (u) => { const a = TAU * u, sx = Math.sin(a), cz = Math.cos(a), waist = 1 - 0.42 * Math.exp(-((sx / 0.34) ** 2)) * (0.35 + 0.65 * d), px0 = sx * wide * w * (0.88 + 0.24 * dice), pz0 = cz * 0.036 * t * waist, px = px0 * Math.cos(twist) + pz0 * Math.sin(twist) + sway, pz = -px0 * Math.sin(twist) + pz0 * Math.cos(twist); return [x + c * px + q * pz, top + 0.022 - long * d * (1 + hem * sx * d), z - q * px + c * pz]; }; })));
-      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 12, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[4 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.11]);
+      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 8, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[3 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.13]);
     },
     rock(name, place, x0, x1, y0, y1, { out = 0.30, shape, doors = [], step = 0.62, rows = 0.62, stuff = ROCK } = {}) {
       // Round every opening it is plain, so that the pieces fit together; from there on it becomes itself again.
       const calm = (x: number, y: number): number => { let k = 1; for (const d of doors) { const dx = Math.max(0, Math.abs(x - d.x) - d.wide), dy = Math.max(0, d.y - 0.02 - y, y - d.y - d.high), q = clamp(Math.hypot(dx, dy) / 0.8, 0, 1); k = Math.min(k, q * q * (3 - 2 * q)); } return k; };
-      const W = (x: number, y: number): P3 => { const k = calm(x, y), p = place(x, y, 0), up = k * heave(p[0], p[2]), rough = noise(x * 0.55 + 3, y * 0.42, 401) * 0.55 + 0.35 * noise(x * 1.5, y * 1.2 + 9, 402); return place(x, y - up, k * (out * standsOut(y) + out * 0.75 * rough) + (shape ? shape(x, y) : 0)); };
+      const flat = (d: Way): number => shape ? shape(d.x, d.y + d.high / 2) : 0, W = (x: number, y: number): P3 => { const k = calm(x, y), p = place(x, y, 0), up = k * heave(p[0], p[2]), rough = noise(x * 0.55 + 3, y * 0.42, 401) * 0.55 + 0.35 * noise(x * 1.5, y * 1.2 + 9, 402); let bend = shape ? shape(x, y) : 0; if (k < 1) { let best = 9, near = 0; for (const d of doors) { const e = Math.hypot(Math.max(0, Math.abs(x - d.x) - d.wide), Math.max(0, d.y - y, y - d.y - d.high)); if (e < best) { best = e; near = flat(d); } } bend = mix(near, bend, k); } return place(x, y - up, k * (out * standsOut(y) + out * 0.75 * rough) + bend); };
       const lay: Surface["lay"] = (p, u, v) => { void u; void v; return [p[0] * 0.97 + p[2] * 1.03, p[1]]; };
-      const piece = (what: string, a: number, b: number, c: number, d: number): void => { if (b - a < 0.02 || d - c < 0.02) return; const R = rowsOf(c, d, rows), n = R.length - 1; surfaces.push({ name: name + what, stuff, nu: Math.max(1, Math.ceil((b - a) / step)), nv: n, at: (u, v) => { const j = clamp(v, 0, 1) * n, i = Math.min(n - 1, Math.floor(j + 1e-9)); return W(mix(a, b, u), mix(R[i], R[i + 1], j - i)); }, lay }); };
+      // (All pieces of a wall have their points at the same heights: no crack between them.)
+      const all = rowsOf(y0, y1, rows).filter((y) => !doors.some((d) => Math.abs(y - d.y) < 0.10 && y !== d.y || Math.abs(y - d.y - d.high) < 0.10) || y === y0 || y === y1); for (const d of doors) for (const y of [d.y, d.y + d.high]) if (!all.some((q) => Math.abs(q - y) < 1e-6)) all.push(y); all.sort((a, b) => a - b);
+      const piece = (what: string, a: number, b: number, c: number, d: number): void => { if (b - a < 0.02 || d - c < 0.02) return; const R = all.filter((y) => y > c - 1e-6 && y < d + 1e-6), n = R.length - 1; if (n < 1) return; surfaces.push({ name: name + what, stuff, nu: Math.max(1, Math.ceil((b - a) / step)), nv: n, at: (u, v) => { const j = clamp(v, 0, 1) * n, i = Math.min(n - 1, Math.floor(j + 1e-9)); return W(mix(a, b, u), mix(R[i], R[i + 1], j - i)); }, lay }); };
       // In columns: the walls between the openings, and what lies above and below each.
       const list = [...doors].sort((a, b) => a.x - b.x || a.y - b.y), cols: Way[][] = []; for (const d of list) { const c = cols[cols.length - 1]; if (c && Math.abs(c[0].x - d.x) < 0.01) c.push(d); else cols.push([d]); }
       let at = x0; cols.forEach((c, i) => {
         const w = c[0].wide, a = c[0].x - w, b = c[0].x + w; piece(` ${i}`, at, a, y0, y1); let y = y0; c.forEach((d, j) => {
-          piece(` ${i} ${j}`, a, b, y, d.y); const lip = d.lip ?? 0, shape_ = arch(d.half, d.tall, d.tip), outer = lip ? arch(d.half + lip, d.tall + lip, d.tip) : shape_, nu = d.round ?? 24, P = (x: number, v: number, q = 0): P3 => { const p = place(d.x + x, d.y + v, (shape ? shape(d.x + x, d.y + v) : 0) - q); return p; };
-          surfaces.push({ name: `${name} round ${i} ${j}`, stuff, nu, nv: 5, at: holed((x, v) => P(x, v), -w, w, d.high, outer, nu), lay }); if (lip) surfaces.push({ name: `${name} lip ${i} ${j}`, stuff, nu, nv: 3, at: (u, v) => { const t = v * Math.PI / 2, a = shape_(u), b = outer(u), q = 1 - Math.cos(t); return P(mix(a[0], b[0], q), mix(a[1], b[1], q), lip * (1 - Math.sin(t)) - 0.03 * Math.sin(2 * t)); }, lay: (p, u, v) => [u * (2 * d.tall + d.half), v * lip * 1.6 + p[1] * 0] }); if (d.deep > 0) surfaces.push({ name: `${name} way ${i} ${j}`, stuff: d.way ?? stuff, nu, nv: 3, at: through((x, v, q) => P(x, v, q + lip), shape_, d.deep), lay: (_, u, v) => [v * d.deep + 0.4, u * (2 * d.tall + d.half)] }); y = d.y + d.high;
+          piece(` ${i} ${j}`, a, b, y, d.y); const lip = d.lip ?? 0, shape_ = arch(d.half, d.tall, d.tip), outer = lip ? arch(d.half + lip, d.tall + lip, d.tip) : shape_, nu = d.round ?? 24, P = (x: number, v: number, q = 0): P3 => { return place(d.x + x, d.y + v, flat(d) - q); };
+          surfaces.push({ name: `${name} round ${i} ${j}`, stuff, nu, nv: lip ? 3 : 4, at: holed((x, v) => P(x, v), -w, w, d.high, outer, nu), lay }); if (lip) surfaces.push({ name: `${name} lip ${i} ${j}`, stuff, nu, nv: 2, at: (u, v) => { const t = v * Math.PI / 2, a = shape_(u), b = outer(u), q = 1 - Math.cos(t); return P(mix(a[0], b[0], q), mix(a[1], b[1], q), lip * (1 - Math.sin(t)) - 0.03 * Math.sin(2 * t)); }, lay: (p, u, v) => [u * (2 * d.tall + d.half), v * lip * 1.6 + p[1] * 0] }); if (d.deep > 0) surfaces.push({ name: `${name} way ${i} ${j}`, stuff: d.way ?? stuff, nu, nv: lip ? 1 : 3, at: through((x, v, q) => P(x, v, q + lip), shape_, d.deep), lay: (_, u, v) => [v * d.deep + 0.4, u * (2 * d.tall + d.half)] }); y = d.y + d.high;
         }); piece(` ${i} over`, a, b, y, y1); at = b;
       }); piece(" last", at, x1, y0, y1);
     },
@@ -109,4 +118,3 @@ export function kit(surfaces: Surface[], m: Make): Kit {
   };
   return k;
 }
-void WORN;
