@@ -50,7 +50,7 @@ import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { nearBridge } from "./world/bridges";
 import { havensNear, nearStilts, type Haven } from "./world/havens";
 import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
-import { BUILT, type Kind } from "./inside/trail";
+import { BUILT, FIRST, type Kind } from "./inside/trail";
 import { createStay } from "./stay";
 import { leads as leadsOn, moreTiles } from "./inside/trail";
 import { createStonesUi } from "./ui/stones";
@@ -366,8 +366,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const { hour, land } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
     visit(() => { change(settings.craft); return there ? begin(there.x, there.z, there.heading, there.up) : begin(at.x, at.z, sunwardAt(hour) + ACROSS + ASIDE, 38); }, hour);
   }
-  /** Only in builds for testing: free flight that begins on the table of the nearest haven of a kind. (The other lands lie far away: one looks farther and farther.) */
-  const openHaven = (kind: Kind): Haven | undefined => { for (const far of [15000, 40000, 80000, 140000]) { const h = havensNear(HOME.x, HOME.z, far).find((q) => roomOf(q) === kind); if (h) return h; } return undefined; };
+  /** Only in builds for testing: free flight that begins on the table of the nearest haven of a kind. */
+  const openHaven = (kind: Kind): Haven | undefined => havensNear(FIRST[kind].x, FIRST[kind].z, 60).find((q) => roomOf(q) === kind);
   ui.onGuest = (kind) => {
     if (measuring || mode === "together") return; stay.drop(); guest = null; alone(); flying = false; mode = "free"; dress();
     wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); return h ? begin(h.x - Math.sin(h.wall) * 60, h.z + Math.cos(h.wall) * 60, h.wall, 60) : f; }, settings.free.hour).then((there) => {

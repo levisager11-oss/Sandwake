@@ -13,5 +13,11 @@ export const leads = (h: Where, tiles: readonly number[], built: readonly Kind[]
 export function nextOnes<H extends Where & { x: number; z: number }>(all: readonly H[], x: number, z: number, tiles: readonly number[], built: readonly Kind[] = BUILT): H[] {
   const best = new Map<Kind, H>(); for (const h of all) { if (!leads(h, tiles, built)) continue; const k = kindOf(h), b = best.get(k); if (!b || Math.hypot(h.x - x, h.z - z) < Math.hypot(b.x - x, b.z - z)) best.set(k, h); } return [...best.values()];
 }
+/** One haven of every kind, the nearest to where everybody begins: the other lands lie so far away that nobody would come upon them on the map. (tests/trail.test.ts asks the world whether they are still there.) */
+export const FIRST: Readonly<Record<Kind, { name: string; x: number; z: number }>> = { dunes: { name: "Yshel", x: -12712, z: 17930 }, left: { name: "Two Lamps", x: -26379, z: 18070 }, coast: { name: "Korr", x: 5220, z: 50619 }, salt: { name: "Rusk", x: -51905, z: 5418 }, canyon: { name: "Oremund", x: -16191, z: -51910 }, iron: { name: "Fennar", x: 58513, z: 5539 } };
+/** Where the trail leads on: of every kind one still lacks the nearest haven that is known, or else the first of its kind. */
+export function waves<H extends Where & { x: number; z: number; name: string }>(all: readonly H[], x: number, z: number, tiles: readonly number[], built: readonly Kind[] = BUILT): { name: string; x: number; z: number }[] {
+  const near = nextOnes(all, x, z, tiles, built); return !tiles.length ? [] : [...near, ...built.filter((k) => !tiles.includes(PIECES[k]) && !near.some((h) => kindOf(h) === k)).map((k) => FIRST[k])];
+}
 /** Whether there is another one to be found that one still lacks. */
 export const moreTiles = (tiles: readonly number[], built: readonly Kind[] = BUILT): boolean => built.some((k) => !tiles.includes(PIECES[k]));

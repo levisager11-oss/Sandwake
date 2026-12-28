@@ -1,6 +1,6 @@
 // The map: a courier's worn chart that one opens in flight. It is drawn in small steps, a few milliseconds in each picture,
 // and what the desert has not told yet appears on it as it is found.
-import { nextOnes } from "../inside/trail";
+import { waves } from "../inside/trail";
 import { havensNear, lookAhead as havensAhead, type Haven } from "../world/havens";
 import { createTilesUi } from "./tiles";
 import { lookAhead, placesNear } from "../world/places";
@@ -192,13 +192,22 @@ export function createMap(root: HTMLElement): MapUi {
     if (goal) thread(g, v, at.x, at.z, goal.x, goal.z, sewn);
     for (const m of marks) mark(g, v, m.sign, m.goal.x, m.goal.z, m.shown);
     for (const m of marks) if (m.goal.kind === "haven") name(g, v, m.goal.name, m.goal.x, m.goal.z, m.shown, !!goal && goal.x === m.goal.x && goal.z === m.goal.z, marks);
-    if (at.tiles?.length) for (const h of nextOnes(marks.flatMap((m) => m.haven && m.shown > 0.5 ? [m.haven] : []), at.x, at.z, at.tiles)) mark(g, v, "wave", h.x - 19 * v.d / v.k, h.z - 10 * v.d / v.k, 1);
+    for (const { h, px, py, away } of trail(v)) {
+      if (!away) { mark(g, v, "wave", h.x - 19 * v.d / v.k, h.z - 10 * v.d / v.k, 1); continue; }
+      // (Beyond the edge: the wave, which way, and how far.)
+      const a = Math.atan2(v.oz + h.z * v.k - v.h / 2, v.ox + h.x * v.k - v.w / 2); mark(g, v, "wave", (px - v.ox) / v.k, (py - v.oz) / v.k, 1); g.save(); g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(17 * d, -5 * d); g.lineTo(22 * d, 0); g.lineTo(17 * d, 5 * d); g.lineWidth = 1.8 * d; g.strokeStyle = "#1d5a86"; g.stroke(); g.restore();
+      g.font = `${11.5 * d}px ${getComputedStyle(box).fontFamily}`; g.fillStyle = "#1d5a86"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(distance(h), clamp(px, 34 * d, v.w - 34 * d), py + (py > v.h / 2 ? -19 : 19) * d);
+    }
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
     for (const m of mates) friend(g, v, m.x, m.z, m.heading, COLOURS[m.seat] ?? "#fff", m.id === met);
     const [bx, by, away] = birdAt(v);
     if (away) { g.save(); g.translate(bx, by); g.rotate(Math.atan2(by - v.h / 2, bx - v.w / 2)); g.beginPath(); g.moveTo(15 * d, -5 * d); g.lineTo(20 * d, 0); g.lineTo(15 * d, 5 * d); g.lineWidth = 2 * d; g.strokeStyle = "#9a3413"; g.stroke(); g.restore(); }
     bird(g, v, bx, by, at.heading, away ? 0.72 : 1);
     measure(g, v, T.km);
+  }
+  /** Where the trail leads on: on the sheet, or at its edge. (Its left lower corner belongs to the picture of six, the upper one to the button.) */
+  function trail(v: View): { h: { name: string; x: number; z: number }; px: number; py: number; away: boolean }[] {
+    if (!at.tiles?.length) return []; const e = 34 * d, low = 128 * d; return waves(marks.flatMap((m) => m.haven && m.shown > 0.5 ? [m.haven] : []), at.x, at.z, at.tiles).map((h) => { const x0 = v.ox + h.x * v.k, y0 = v.oz + h.z * v.k, away = x0 < 0 || y0 < 0 || x0 > v.w || y0 > v.h; if (!away) return { h, px: x0, py: y0, away }; const cx = v.w / 2, cy = v.h / 2, dx = x0 - cx, dy = y0 - cy, k = Math.min((cx - e) / Math.max(1, Math.abs(dx)), (cy - e) / Math.max(1, Math.abs(dy))); let px = cx + dx * k, py = cy + dy * k; if (px < 120 * d && py > v.h - low) py = v.h - low; if (px < 120 * d && py < 74 * d) py = 74 * d; return { h, px, py, away }; });
   }
   /** Where the bird is on the canvas; at the edge, if it has gone out of the view. */
   function birdAt(v: View): [number, number, boolean] { const px = v.ox + at.x * v.k, py = v.oz + at.z * v.k, e = 30 * d, qx = clamp(px, e, v.w - e), qy = clamp(py, e, v.h - e); return Math.abs(px - qx) > 24 * d || Math.abs(py - qy) > 24 * d ? [qx, qy, true] : [px, py, false]; }
@@ -230,6 +239,7 @@ export function createMap(root: HTMLElement): MapUi {
     let best = reach + 4, hit: Mark | null = null;
     for (const m of marks) { const off = Math.hypot((v.ox + m.goal.x * v.k) / d - px, (v.oz + m.goal.z * v.k) / d - py) - (m.goal.kind === "courier" ? 0 : 4); if (off < best) { best = off; hit = m; } }
     if (Math.hypot(bx / d - px, by / d - py) < Math.min(reach, best + 6)) { if (away) { to = { x: at.x, z: at.z }; vx = vz = 0; } else ui.close(); return; }
+    for (const { h, px: ex, py: ey, away: far } of trail(v)) if (far && Math.hypot(ex / d - px, ey / d - py) < Math.min(reach + 6, best)) { choose({ name: h.name, x: h.x, z: h.z, kind: "haven" }); return; }
     let who = ""; for (const m of mates) { const off = Math.hypot((v.ox + m.x * v.k) / d - px, (v.oz + m.z * v.k) / d - py) - 6; if (off < best) { best = off; who = m.id; } }
     if (who) meet(who); else if (hit) choose(hit.goal);
   }

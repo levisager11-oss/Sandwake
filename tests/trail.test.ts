@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { roomOf } from "../src/inside/table";
 import { PIECES } from "../src/inside/tiles";
-import { BUILT, kindOf, leads, moreTiles, nextOnes, type Kind } from "../src/inside/trail";
+import { BUILT, FIRST, kindOf, leads, moreTiles, nextOnes, waves, type Kind } from "../src/inside/trail";
 import { FEATS } from "../src/run/feats";
 import { havensNear } from "../src/world/havens";
 
@@ -18,4 +18,8 @@ describe("the trail from tile to tile", () => {
   });
   it("knows when there is no more to be found", () => { expect(moreTiles([PIECES.dunes], ["dunes"])).toBe(false); expect(moreTiles([PIECES.dunes], ["dunes", "salt"])).toBe(true); expect(moreTiles([0, 1, 2, 3, 4, 5], ALL)).toBe(false); });
   it("has its two badges", () => { expect(FEATS).toContain("tile"); expect(FEATS).toContain("tiles"); });
+  it("the first haven of every kind is where the map says, and a wave leads there as long as nothing nearer is known", () => {
+    for (const [kind, { name, x, z }] of Object.entries(FIRST) as [Kind, { name: string; x: number; z: number }][]) { const h = havensNear(x, z, 60)[0]; expect(h?.name, kind).toBe(name); expect(kindOf(h)).toBe(kind); expect(Math.hypot(h.x - x, h.z - z)).toBeLessThan(1); }
+    expect(waves(some, 0, 0, [], ALL)).toEqual([]); const all = waves([], 0, 0, [PIECES.dunes], ALL); expect(all.map((w) => w.name).sort()).toEqual(["Fennar", "Korr", "Oremund", "Rusk", "Two Lamps"]); expect(waves([], 0, 0, [0, 1, 2, 3, 4, 5], ALL)).toEqual([]);
+  });
 });
