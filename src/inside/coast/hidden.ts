@@ -53,7 +53,7 @@ export function hiddenRoom(): Room {
   m.hung("coat", woven([0.115, 0.125, 0.125]), [-1.62, 1.20, foot + 0.075], [-1.12, 1.20, foot + 0.075], 1.12, 0.10, 3); m.log("coat peg", OAK, [-1.37, 1.22, foot], [-1.37, 1.24, foot + 0.09], 0.013, 0.012, 6); coil(m, "coil", ROPE, [-1.98, low, 15.92], 0.17, 0.016, 4); { const px = 1.42, y = 0.62; ball(m, "old float", SEAGREEN, px, y, foot + 0.17, 0.148); for (let k = 0; k < 4; k++) m.add("float cord " + k, TARRED, 18, 4, (u, v) => { const a = Math.PI * 2 * u, b = -TAU * v, q = 0.151 + 0.0045 * Math.cos(b), c = Math.cos(k * Math.PI / 4), s = Math.sin(k * Math.PI / 4), h = 0.0045 * Math.sin(b), ax = Math.sin(a) * q; return [px + c * ax + s * h, y + Math.cos(a) * q, foot + 0.17 - s * ax + c * h]; }); line(m, "float line", ROPE, [px, y + 0.15, foot + 0.17], [px, deckAt(px), foot + 0.15], 0.005); }
   strut(m, "stool top", PALE, [0.72, low + 0.44, 18.62], [1.04, low + 0.44, 18.62], 0.30, 0.035, [0, 1, 0]); for (const e of [-1, 1]) for (const f of [-1, 1]) m.log(`stool leg ${e} ${f}`, OAK, [0.88 + e * 0.16, low, 18.62 + f * 0.13], [0.88 + e * 0.11, low + 0.43, 18.62 + f * 0.09], 0.017, 0.019, 7); void GREY;
   // --- Light: the lantern over the chart (it sways: coast.glsl.ts), one by the bench, one at the foot of the steps -------------------------------------------------
-  const sways = surfaces.length; lantern(m, lamps, [LANTERN.at[0], LANTERN.at[1], LANTERN.at[2]], 1.75, LANTERN.top - LANTERN.at[1]); for (const s of surfaces.slice(sways)) s.hangs = 5; lantern(m, lamps, [-1.42, 0.92, 19.55], 1.35, 0.44); lantern(m, lamps, [-2.02, 0.96, 16.20], 0.75, 0.42); lantern(m, lamps, [2.02, 0.96, 16.20], 0.75, 0.42);
+  const sways = surfaces.length; lantern(m, lamps, [LANTERN.at[0], LANTERN.at[1], LANTERN.at[2]], 1.30, LANTERN.top - LANTERN.at[1]); for (const s of surfaces.slice(sways)) s.hangs = 5; lantern(m, lamps, [-1.38, 0.98, 20.56], 1.15, 0.37); lantern(m, lamps, [-2.26, 1.00, 16.20], 0.95, 0.38); lantern(m, lamps, [2.26, 1.00, 16.20], 0.95, 0.38);
   const keep = keepIn({ free: [[-0.56, 12.4, 0.56, foot + 0.75], [-w + 0.02, foot, w - 0.02, 20.95]], round: [[1.78, 19.28, 0.27], [-1.98, 15.92, 0.20]], boxes: [[0.88, 18.62, 0.17, 0.15], [w - 0.33, 17.36, 0.25, 0.97], [-w + 0.28, 17.45, 0.29, 0.96]] }, 0.3);
   grained(surfaces);
   return {
@@ -62,5 +62,5 @@ export function hiddenRoom(): Room {
   };
 }
 /** The lantern over the chart: where it hangs, and from where. */
-export const LANTERN = { at: [0.86, 0.90, 19.55] as P3, top: 1.38 } as const;
+export const LANTERN = { at: [0.92, 0.98, 20.56] as P3, top: 1.36 } as const;
 const smoother = (a: number, b: number, v: number): number => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };

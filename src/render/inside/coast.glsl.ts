@@ -144,8 +144,10 @@ const doorAt = inBay(2)(0, 1.18, shell(1.2)), HALL_LAST = LAST + /* glsl */`
     float under = smoothstep(4.0, 4.6, vPos.y) * step(vPos.y, 4.66) * smoothstep(0.25, -0.3, n.y) * smoothstep(-0.5, -2.0, vPos.z), crown = smoothstep(7.6, 9.6, vPos.y) * 0.55, wall = smoothstep(2.4, 3.6, vPos.y) * step(vPos.y, 4.62) * step(abs(n.y), 0.5) * smoothstep(-0.8, -3.0, vPos.z) * 0.5, much = max(max(under * (0.35 + 0.65 * smoothstep(2.0, 7.6, r)), wall), crown);
     if (much > 0.01) c += colour * shade * net(vPos.xz * 0.9 + vec2(0.0, vPos.y * 0.7)) * much * (uSkyTint * 0.030 + uSunTint_ * max(uSunAt.y, 0.0) * 0.075);
     c += (colour * shade + smooth_ * 0.10) * fromLens(vPos, N);
+    // Behind one of the two plank doors a lamp burns: it shines through a knot-hole, and along the cracks. Behind the other one there is nothing.
+    if (skin == 1 && vTint.r > 0.85 && vPos.x * uLamp.w < 0.0) c = vec3(0.004, 0.003, 0.002); { vec3 e = vPos - vec3(${f(doorAt[0])} * uLamp.w, ${f(doorAt[1])}, ${f(doorAt[2])}); vec2 out_ = vec2(${f(Math.sin(2 * STEP))} * uLamp.w, ${f(Math.cos(2 * STEP))}); float deep = dot(vPos.xz, out_) - ${f(shell(1.2))}; if (deep > 0.012 && deep < 0.45 && dot(e, e) < 2.0) c += colour * vec3(1.0, 0.60, 0.27) * 1.1 * smoothstep(0.012, 0.04, deep) * (0.7 + 0.3 * sin(uSeconds * 7.3) * sin(uSeconds * 4.1)); }
     // From her breast one last piece of it goes down to the wall, and lies there on a door.
-    if (uLamp.z > 0.0) { vec3 o = vec3(${f(doorAt[0])} * uLamp.w, ${f(doorAt[1])}, ${f(doorAt[2])}), e = vPos - o; float d = length(e * vec3(1.0, 0.62, 1.0)); if (d < 0.8 && r > 7.0) { vec3 rim = smoothstep(vec3(0.60), vec3(0.42), d * vec3(0.93, 1.0, 1.08)); c += (colour * shade + 0.02) * rim * (0.75 + 0.35 * net(vPos.xy * 1.5)) * uLamp.z * (vec3(1.0, 0.80, 0.52) * mix(0.9, 1.5, uLamp.y) + uSunTint_ * 0.05); } }
+    if (uLamp.z > 0.0) { vec3 o = vec3(${f(doorAt[0])} * uLamp.w, ${f(doorAt[1])}, ${f(doorAt[2])}), e = vPos - o; float d = length(e * vec3(1.0, 0.62, 1.0)); if (d < 0.8 && r > 7.0) { vec3 rim = smoothstep(vec3(0.60), vec3(0.42), d * vec3(0.93, 1.0, 1.08)); c += (colour * shade + 0.02) * rim * (0.60 + 0.35 * net(vPos.xy * 1.5)) * uLamp.z * (vec3(1.0, 0.80, 0.52) * mix(0.9, 1.5, uLamp.y) + uSunTint_ * 0.05); } }
   }
 `;
 const [leafL, leafR] = [2, 14].map((k) => inBay(k)(-PLANK_DOOR.half, 0, shell(1)));

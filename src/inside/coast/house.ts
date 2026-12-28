@@ -21,8 +21,9 @@ export function coastHouse(kind: number): House {
   const space: Pick<House, "parts" | "part" | "into" | "back"> = { parts, into, back, part };
   /** Into the way through the wall, if one is in it (in the space of the room behind it), or back before the wall by the shorter way. */
   const through = (at: { x: number; z: number }, half: number): boolean => { const most = WALL - B, lim = half - B * 0.85; if (at.z <= most || Math.abs(at.x) > half + B) return false; if (Math.abs(at.x) > lim) { const dx = Math.abs(at.x) - lim; if (at.z - most <= dx) { at.z = most; return false; } at.x = Math.sign(at.x) * lim; } return true; };
-  return {
-    kind: "coast", ...space, opened: 1,
+  const house: House = {
+    // (The plank door is shut, but gives way to whoever comes near it. Once the lens has shown where it is it stands ajar.)
+    kind: "coast", ...space, opened: 0,
     floor(x, z, y) { const k = part(x, z); into(k, x, z, q); return k ? parts[k].room.floor(q.x, q.z, y) : parts[0].room.floor(x, z, y); },
     solid(at, y, open) {
       const k = part(at.x, at.z); if (k) { into(k, at.x, at.z, q); parts[k].room.solid(q, y); back(k, q.x, q.z, at); return; }
@@ -31,16 +32,16 @@ export function coastHouse(kind: number): House {
     },
     seen(k, x, z) {
       const now = part(x, z); if (k === now) return true; const past = (j: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < HALF + 0.35 + 2 * HALF / DEEP * Math.max(0, WALL - q.z, q.z - 14); };
-      if (now === HI) return k === 0; if (k === HI) { if (now) return false; into(HI, x, z, q); return q.z > 7.5 && Math.abs(q.x) < PLANK_DOOR.half + 0.3 + 1.5 * Math.max(0, WALL - q.z); }
+      if (now === HI) return k === 0; if (k === HI) { if (now) return false; into(HI, x, z, q); return house.opened > 0 ? q.z > 2 && Math.abs(q.x) < 0.8 + 1.5 * Math.max(0, WALL - q.z) : q.z > 9.6 && Math.abs(q.x) < PLANK_DOOR.half + 0.3 + 1.5 * Math.max(0, WALL - q.z); }
       return now === 0 ? past(k) : past(now) && (k === 0 || past(k));
     },
     doors: [1, 2], way(k, out) { back(k, 0, DOORWAY.wall, out); },
-    tile: { part: HI, x: CABIN.tile[0], y: CABIN.table.high + 0.006, z: tableAt(CABIN.tile[0]) + CABIN.tile[1] }, board: { part: RE, x: REST.table[0], y: REST.high, z: REST.table[1] }, cloths: [],
+    tile: { part: HI, x: CABIN.tile[0], y: CABIN.table.high + 0.011, z: tableAt(CABIN.tile[0]) + CABIN.tile[1] }, board: { part: RE, x: REST.table[0], y: REST.high, z: REST.table[1] }, cloths: [],
     sounds: [{ kind: "fire", part: RE, x: REST.stove[0], y: 0.4, z: REST.stove[1], much: 0.7 }, { kind: "bubbling", part: RE, x: REST.stove[0], y: 0.9, z: REST.stove[1], much: 0.8 }, { kind: "sleeper", part: RE, x: REST.w + 0.4, y: 0.6, z: 18.3, much: 1 }, { kind: "fire", part: BO, x: BOATS.tar[0], y: 0.3, z: BOATS.tar[1], much: 0.5 }, { kind: "wheel", part: 0, x: 0, y: LENS.low, z: 0, much: 0.8, works: true },
       // The sea under the hatch and before the windows; and the wind in the cracks of a door that nobody would take for one.
       { kind: "well", part: BO, x: (BOATS.hatch[0] + BOATS.hatch[2]) / 2, y: BOATS.water, z: (BOATS.hatch[1] + BOATS.hatch[3]) / 2, much: 1 }, { kind: "well", part: 0, x: 0, y: -3, z: -HALL.r - 1, much: 0.7 }, { kind: "draught", part: 0, x: Math.sin(parts[HI].turn) * shell(1), y: 1.0, z: Math.cos(parts[HI].turn) * shell(1), much: 0.9 }],
     echo: (k) => ({ "coast-hall": 0.72, "coast-hidden": 0.18, "coast-rest": 0.12, "coast-boats": 0.42 } as Record<string, number>)[parts[k].name] ?? 0.3,
     stands: [{ part: RE, x: 0.6, y: 0, z: 15.4 }, { part: BO, x: -1.0, y: 0, z: 15.6 }, { part: HI, x: 0, y: CABIN.low, z: 17.4 }],
     spots: coastSpots(space), cast: (c) => coastFolk(space, c),
-  };
+  }; return house;
 }
