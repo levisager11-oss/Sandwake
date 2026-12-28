@@ -24,7 +24,7 @@ export interface Around {
   table: number; tableSide: number;
   /** What kind of haven lies there, if any: each sounds different. */
   haven: "warm" | "cold" | "left" | null;
-  flying: boolean; landed: boolean;
+  flying: boolean; landed: boolean; /** One stands on the table of a haven into which one may go. */ hosted?: boolean;
   /** One sits in the cabin: the air is outside, and every joint creaks close by. */
   cabin: boolean;
   /** The pilot is out on foot. */
@@ -324,7 +324,7 @@ export function createSound(): Sound {
       if (!r || r.ctx.state !== "running") return;
       // Inside a haven one hears the room, and next to nothing of what is out there. What it takes is fetched as soon as one climbs out onto the table, and let go of a minute after one has left.
       const room = around.room ?? null, ahead = room ? 1e9 : around.ahead, inside = room ? 0 : around.inside;
-      if (room || around.foot && around.landed && around.table < 90) { away = 0; r.samples.within(true); } else if ((away += dt) > 60) r.samples.within(false);
+      if (room || around.foot && (around.hosted || around.landed && around.table < 90)) { away = 0; r.samples.within(true); } else if ((away += dt) > 60) r.samples.within(false);
       rooms.step(r, room, room ? clamp(around.inside + 0.45 * smooth(1100, 60, around.ahead), 0, 1) : 0, dt, s.on && !quiet);
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);

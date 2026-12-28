@@ -6,8 +6,8 @@ import type { Seated } from "./duel";
 import type { House } from "./house";
 import { near, seatNear, type Seat, type Spots } from "./spots";
 
-/** So much lower than their eyes somebody sits (m). */
-export const SITS = 0.78;
+/** So much lower than their eyes somebody sits (m); and so far one sits from the next one at least. */
+export const SITS = 0.78; const BESIDE = 0.55;
 export interface Visitor {
   id: string; name: string; /** Their seat in the group: it says which colour is theirs. */ colour: number;
   /** Where they stand (or the middle of what they sit on), and where they look, in the space of the house. */
@@ -30,8 +30,8 @@ export function atBoard(all: readonly Visitor[]): [Seated | null, Seated | null]
   const by = (side: 0 | 1): Seated | null => { let one: Visitor | null = null; for (const v of all) if (v.told.game && v.side === side && (!one || v.colour < one.colour)) one = v; return one && { id: one.id, told: one.told.game as Told }; }; return [by(0), by(1)];
 }
 /** The seat on which somebody who stands there can sit down, that is not taken: as ever, or, if a friend sits before the board, the place across from them; `free`: whoever plays there as a rule has got up already. */
-export function seatFor(spots: Spots, across: Seat | null, all: readonly Visitor[], free: boolean, x: number, y: number, z: number, yaw: number): { seat: Seat; side: 0 | 1 } | null {
-  const taken = (s: Seat): boolean => all.some((v) => v.seat === s), s = spots.seat(x, y, z, yaw); if (s && !taken(s)) return { seat: s, side: 0 };
+export function seatFor(spots: Spots, across: Seat | null, all: readonly Visitor[], free: boolean, x: number, y: number, z: number, yaw: number, people: readonly ({ x: number; y: number; z: number } | null)[] = []): { seat: Seat; side: 0 | 1 } | null {
+  /* (Whoever lives there may sit on the same bench: nobody sits down in somebody.) */ const taken = (s: Seat): boolean => all.some((v) => v.seat === s) || s !== across && people.some((p) => !!p && Math.hypot(p.x - s.eye[0], p.z - s.eye[2]) < BESIDE && Math.abs(p.y + SITS - s.eye[1]) < 1.1), s = spots.seat(x, y, z, yaw); if (s && !taken(s)) return { seat: s, side: 0 };
   if (across && free && !taken(across) && spots.seats.some((q) => q.plays && taken(q))) { const o = seatNear([across])(x, y, z, yaw); if (o) return { seat: o, side: 1 }; }
   if (!s) return null; const other = seatNear(spots.seats.filter((q) => !taken(q)))(x, y, z, yaw); return other && { seat: other, side: 0 };
 }

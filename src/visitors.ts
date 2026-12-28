@@ -1,6 +1,7 @@
 // Friends who are guests in the same haven as oneself: what stay.ts asks about them, and how one sees them. The rules are in inside/visit.ts, their figures in render/inside/visitors.ts, and what goes over the line in net/within.ts. For whoever flies alone none of this is ever made.
 import { Vector3, type Color, type Matrix4, type Vector4 } from "three";
 import type { Dwellers } from "./dwellers";
+import type { Somebody } from "./inside/folk";
 import type { House } from "./inside/house";
 import { smooth } from "./inside/form";
 import type { Life } from "./inside/life";
@@ -31,7 +32,7 @@ export interface Visitors {
   /** Once a picture inside, before anybody moves. `at`: which haven it is; `seat`, `side`: where one sits oneself. */
   begin(at: string, spots: Spots, life: Life | null, me: Me, seat: Seat | null, side: 0 | 1, dt: number): void;
   /** The seat one can sit down on from there. */
-  seat(spots: Spots, me: Me): { seat: Seat; side: 0 | 1 } | null;
+  seat(spots: Spots, me: Me, people?: readonly (Somebody | null)[]): { seat: Seat; side: 0 | 1 } | null;
   /** Somebody has sat down on one's own seat at the same moment, and has the lower number: one gets up again. */
   taken(seat: Seat | null, side: 0 | 1): boolean;
   /** Keeps one out of them. */
@@ -71,7 +72,7 @@ export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in th
       const mine = seat?.plays ? side : null, before = mine === 0 || here.some((v) => v.side === 0), sits = mine === 1 || here.some((v) => v.side === 1), asks = before && (mine === null && !seat && asksFor(across, me) || here.some((v) => v.side === null && !v.seat && asksFor(across, v)));
       asked = sits || asks ? WAITS : Math.max(0, asked - dt); life.yields = asked > 0; free = life.away || sits;
     },
-    seat: (spots, me) => seatFor(spots, across, here, free, me.x, me.y, me.z, me.yaw),
+    seat: (spots, me, people) => seatFor(spots, across, here, free, me.x, me.y, me.z, me.yaw, people),
     taken: (seat, side) => !!seat && here.some((v) => (seat.plays && v.side !== null ? v.side === side : v.seat === seat) && v.colour < o.seat()),
     apart(at, y, dt) { if (here.length) apart(here, at, y, dt); },
     held: (works, house, first) => here.length > 0 && together(works, house, here, first ? 900 : 3),

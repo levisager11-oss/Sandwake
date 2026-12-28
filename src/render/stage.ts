@@ -198,7 +198,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), gently);
   swellUniforms.uChop.value = detail.chop;
   // (Built while the game runs, as if it were already part of the scene.)
-  const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
+  const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, sceneOf(things)); renderer.setRenderTarget(was); return done; };
+  /** Where things hang: in a room's own scene, or in the desert. (A shader only fits the lights it was built with: one made ready under the sun would be built a second time indoors, just as somebody comes in.) */
+  const sceneOf = (things: Object3D): Scene => { let top = things; while (top.parent) top = top.parent; return (top as Scene).isScene ? top as Scene : scene; };
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil), sand = createSand(ground, detail, lighting.uniforms, late, { ...heaven.sees, uLava: { value: detail.lava }, uRubble: { value: detail.rubble } });
   const lagoon = createLagoon(scene, sand.uniforms, late);
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
@@ -285,13 +287,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   }
 
   /** What is to be used for the first time, one with each picture. */
-  const soon: { mesh: Mesh; above: boolean; done: () => void }[] = [];
+  const soon: { mesh: Mesh; above: boolean; into: Scene; done: () => void }[] = [];
   function useOne(): void {
-    const one = soon.shift(); if (!one) return;
+    let one = soon.shift(); /* (A house that has been let go of meanwhile is not taken up again.) */ while (one && !one.above && sceneOf(one.mesh) !== one.into) { one.done(); one = soon.shift(); } if (!one) return;
     const { target } = post;
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
     if (one.above) { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); drawOnce(renderer, over.scene, camera, one.mesh); renderer.setScissorTest(false); }
-    else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, scene, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
+    else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, one.into, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
     one.done();
   }
   let painted = !gently, loading = true; // the small patterns of the sand and all else; until everything is ready for the first time
@@ -437,9 +439,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       stage.setQuality(own ?? best);
     },
     async early(things, above = false) {
+      const into = sceneOf(things);
       if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
       else await late(things).catch(() => {});
-      await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, done }); })));
+      await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, done }); })));
     },
     async paint() {
       for (let go = 0; !painted && go < 3; go++) {

@@ -26,11 +26,11 @@ export interface Inside {
 export interface Raising {
   /** Goes on with what is not there yet (ms); gives back a part that has just been finished, so that it can be drawn once unseen. */
   step(ms: number): Shown | null;
-  readonly failed: boolean; /** Every room has been made, or could not be. */ readonly done: boolean; /** The hall is there: one may come in. */ readonly inside: Inside | null; cancel(): void;
+  /** The hall did not come the last time it was asked for. */ readonly failed: boolean; /** Every room has been made, or could not be. */ readonly done: boolean; /** The hall is there: one may come in. */ readonly inside: Inside | null; cancel(): void;
 }
 export function raiseInside(house: House, skins: Texture): Raising {
   const { parts, doors } = house, shown: (Shown | null)[] = parts.map(() => null), scene = new Scene(), here = { x: 0, z: 0 }, s = new Vector3(), e = new Vector3(), others = [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] as const, rust = new Color(), dim: Light = { dir: s, sun: new Color(), sky: new Color(), bounce: new Color(), direct: 1 }; scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
-  const shut: number[] = [0, 1, 2].map((j) => doors[j] === undefined ? 0 : 1); let last = 0, failed = false, over = false, at = 0, work: Steps<Shown> | null = null;
+  const shut: number[] = [0, 1, 2].map((j) => doors[j] === undefined ? 0 : 1); let last = 0, over = false, at = 0, work: Steps<Shown> | null = null, tries = 0, again = 0;
   const local = (k: number, v: Vector3, out: Vector3): Vector3 => { house.into(k, v.x, v.z, here); return out.set(here.x, v.y, here.z); };
   const inside: Inside = {
     house, scene, others, drawn: [], over: 0, ready: (k) => !!shown[k], part: (k) => shown[k],
@@ -50,14 +50,17 @@ export function raiseInside(house: House, skins: Texture): Raising {
     probe(x, y, z, out) { const k = shown[house.part(x, z)] ? house.part(x, z) : 0; house.into(k, x, z, here); shown[k]?.probe(here.x, y, here.z, out); },
   };
   return {
-    get failed() { return failed; }, get done() { return at >= parts.length; }, get inside() { return shown[0] ? inside : null; },
+    get failed() { return !shown[0] && again > 0; }, get done() { return at >= parts.length; }, get inside() { return shown[0] ? inside : null; },
     step(ms) {
-      if (over || failed || at >= parts.length) return null; const until = performance.now() + ms;
+      if (over || at >= parts.length || performance.now() < again) return null; const until = performance.now() + ms;
       try {
-        do { work ??= raisePart(house, at, skins, () => over); const n = work.next(); if (n.done) { const p = shown[at++] = n.value; work = null; p.uniforms.uCold.value = house.cold ? 1 : 0; p.group.visible = at === 1; scene.add(p.group); return p; } if (n.value) return null; } while (performance.now() < until);
-      } catch (x) { console.error(x); work = null; if (at === 0) failed = true; else at++; /* (A room that does not come keeps its door shut; the others are there all the same.) */ }
+        do { work ??= raisePart(house, at, skins, () => over); const n = work.next(); if (n.done) { const p = shown[at++] = n.value; work = null; tries = 0; p.uniforms.uCold.value = house.cold ? 1 : 0; p.group.visible = at === 1; scene.add(p.group); return p; } if (n.value) return null; } while (performance.now() < until);
+      } catch (x) {
+        // (On a phone's net a picture now and then does not arrive: it is asked for once more after a while. The hall is waited for as long as it takes; any other room that does not come at all keeps its door shut, and the others are there all the same.)
+        console.error(x); work = null; if (at > 0 && ++tries > 4) { tries = 0; at++; } else again = performance.now() + (at ? 2500 : 4000);
+      }
       return null;
     },
-    cancel() { over = true; for (const p of shown) p?.dispose(); putAway(); },
+    cancel() { over = true; for (const p of shown) p?.dispose(); scene.clear(); putAway(); },
   };
 }

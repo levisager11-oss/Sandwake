@@ -52,6 +52,7 @@ import { havensNear, nearStilts, type Haven } from "./world/havens";
 import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
 import { heardFrom } from "./inside/heard";
 import { BUILT, FIRST, type Kind } from "./inside/trail";
+import { PIECES } from "./inside/tiles";
 import type { Behind } from "./inside/kinds";
 import { isStair, PLACES, SPOT, UNDER, type StairPlace } from "./world/stair";
 import { createStay } from "./stay";
@@ -219,7 +220,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     settings.craft = kind; save(settings);
     if (mode === "together") { company.press(); return; }
     if (mode === "free") { flyFree(); return; }
-    flying = true; since = 0; input.center(); ui.start();
+    flying = true; since = 0; earns(); input.center(); ui.start();
     course.begin();
   };
   ui.onStart = start;
@@ -399,12 +400,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function roam(): void { const to = course.way?.to ?? null; course.outing(freeRun(f, settings.free.storm, to?.table), to, true); }
   function flyFree(): void {
     ui.start(); input.center(); roam();
-    flying = true; since = 0;
+    flying = true; since = 0; earns();
   }
 
   // --- Together --------------------------------------------------------------------------------------
   /** Neither on foot nor on anybody's seat any more: in one's own aircraft. */
-  function alone(): void { stay.drop(); if (afoot) { haul.arms = null; climbIn(); } stood = null; away = 0; root.classList.remove("afoot", "riding", "mends", "finds"); input.walk(false); body.vacant(false); body.group.visible = true; }
+  function alone(): void { stay.drop(); root.classList.remove("dims", "glares"); if (afoot) { haul.arms = null; climbIn(); } stood = null; away = 0; root.classList.remove("afoot", "riding", "mends", "finds"); input.walk(false); body.vacant(false); body.group.visible = true; }
   /** One's aircraft somewhere else, in the air or on the table of a haven. */
   async function take(at: () => Berthing, hour: number, far: boolean, there: () => void): Promise<void> {
     const make = (): Flight => {
@@ -601,8 +602,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const outAtSea = (): void => { if (allSix()) feats.did("sea"); };
   const friendsIn = createVisitorsIn({ stage, people: () => mode === "together" && company.crew && company.crew.people.size > 1 ? company.crew.people.values() : null, seat: () => company.crew?.people.get(company.crew.me)?.seat ?? 9, pilots: () => company.pilots }), news = createNews();
   /** A tile has been found, by oneself or by a friend who is in the same haven: it counts, and one sees its place among the others for as long as one looks. */
-  function gains(k: number, by?: string): void { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); feats.did("tile"); if (allSix()) { feats.did("tiles"); void stage.early(places.opens()); } } clearTimeout(sixth); const shows = (): void => { six.show(settings.tiles, k, moreTiles(settings.tiles), by); sixth = window.setTimeout(() => six.hide(), 7500); }; /* (First one sees how the friend holds it.) */ if (by && stay.on) sixth = window.setTimeout(shows, 2400); else shows(); }
-  const stay = createStay({ friends: friendsIn, beenOut: () => outAtSea(), stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), found: gains, within(on) { root.classList.toggle("housed", on); if (!on) root.classList.toggle("called", calls = false); if (on) raidUi.frame(null, spotOf, 0); /* (Whoever goes down the stair stands before it when they come up again, with their back to it.) */ const stair = on && !guest && afoot && theStair(); if (stair) Object.assign(afoot!.walker, { x: stair.stair.door.x, z: stair.stair.door.z, yaw: stair.stair.door.yaw + Math.PI, pitch: 0.03, vx: 0, vz: 0, pace: 0 }); } });
+  /** (Whoever has closed the page with a tile in their hands has it, and gets what belongs to it when they fly again.) */
+  function earns(): void { if (settings.tiles.length) feats.did("tile"); if (allSix()) feats.did("tiles"); }
+  let taken0 = -1; const bags = (k: number): void => { if (!settings.tiles.includes(k)) { taken0 = k; settings.tiles = [...settings.tiles, k]; save(settings); } };
+  function gains(k: number, by?: string): void { bags(k); if (taken0 === k) { taken0 = -1; feats.did("tile"); if (allSix()) { feats.did("tiles"); void stage.early(places.opens()); } } clearTimeout(sixth); const shows = (): void => { six.show(settings.tiles, k, moreTiles(settings.tiles), by); sixth = window.setTimeout(() => six.hide(), 7500); }; /* (First one sees how the friend holds it.) */ if (by && stay.on) sixth = window.setTimeout(shows, 2400); else shows(); }
+  const stay = createStay({ friends: friendsIn, beenOut: () => outAtSea(), stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), keeps: bags, found: gains, within(on) { root.classList.toggle("housed", on); if (!on) root.classList.toggle("called", calls = false); if (on) raidUi.frame(null, spotOf, 0); /* (Whoever goes down the stair stands before it when they come up again, with their back to it.) */ const stair = on && !guest && afoot && theStair(); if (stair) Object.assign(afoot!.walker, { x: stair.stair.door.x, z: stair.stair.door.z, yaw: stair.stair.door.yaw + Math.PI, pitch: 0.03, vx: 0, vz: 0, pace: 0 }); } });
   /** As near as this to the stair one has to walk, or to land, before what lies under it is made ready (m); so near one stands before it, and so near one hears it for the first time. */
   const WALKS = 90, STANDS = 170, BEFORE = 2.3, HEARS = 11;
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -710,7 +714,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   havens.inside = (h) => mode === "together" && company.inside(nameAt(h));
   /** What a friend has found in the haven one is in, or on whose table one stands, is one's own as well. */
   function shares(): void {
-    const { crew } = company, here = stay.on ? guest : guestAt() ?? guest; if (mode !== "together" || !crew) return; const got = news(crew.people.values(), here && nameAt(here)); if (!got) return; stay.taken(); if (settings.tiles.includes(got.piece)) return;
+    const { crew } = company, here = stay.on ? guest : guestAt() ?? guest; if (mode !== "together" || !crew) return; const got = news(crew.people.values(), here && nameAt(here)); /* (In every haven there is only the one that belongs there, whatever is said.) */ if (!got || !here || got.piece !== PIECES[roomOf(here)!]) return; stay.taken(); if (settings.tiles.includes(got.piece)) return;
     gains(got.piece, C.foundBy.replace("*", nameOfFriend(got.by.name, got.by.seat)));
   }
   footUi.onOther = () => { const { also } = stay; if (also) also.act(); else company.else()?.act(); };
@@ -1086,7 +1090,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = true;
       if (mode === "together") { stage.camera.updateMatrixWorld(); company.indoors(dt, spotIn); advised = Math.max(0, advised - dt); }
       const { match } = stay, line = match?.says ?? null, tells = mode !== "together" ? "" : advised > 0 ? advice : company.soon !== null ? C.flyOn.replace("*", String(Math.ceil(company.soon))) : ""; if (calls !== (calls = mode === "together" && company.soon !== null)) root.classList.toggle("called", calls); if (atBoard !== !!match) root.classList.toggle("playing", atBoard = !!match); stonesUi.show(match ? match.marks(stage.camera, root.clientWidth, root.clientHeight) : null);
-      ui.frame(seen, input, dt || real, "", tells || !line ? tells : line === "stonesTurn" ? input.source === "keys" || input.source === "pad" ? T.stonesKeys : T.stonesTurn.replace("*", input.source === "touch" ? T.stonesTap : T.stonesClick) : match!.score.reduce<string>((s, n) => s.replace("*", String(n)), T[line])); if (draw) stage.draw(seen.t, dt);
+      ui.frame(seen, input, dt || real, "", tells || !line ? tells : line === "stonesTurn" ? input.source === "keys" ? T.stonesKeys : input.source === "pad" ? T.stonesPad : T.stonesTurn.replace("*", input.source === "touch" ? T.stonesTap : T.stonesClick) : /* (Whoever has won is named, and their stones come first.) */ (line === "stonesLost" ? [...match!.score].reverse() : match!.score).reduce<string>((s, n) => s.replace("*", String(n)), T[line])); if (draw) stage.draw(seen.t, dt);
       return;
     }
     if (mode === "together") company.begin(shownAt || performance.now());
@@ -1178,7 +1182,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     around.stormSide = Math.cos(from) * ss - Math.sin(from) * cs; // it stands where it comes from
     around.table = Math.hypot(tx, tz, seen.y - run.goal.top); around.tableSide = (tx * cs + tz * ss) / Math.max(20, Math.hypot(tx, tz));
     around.haven = calm ? null : course.way?.to.temper ?? null;
-    around.flying = flying; around.landed = run.end === "landed"; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
+    around.flying = flying; around.landed = run.end === "landed"; around.hosted = !!guestAt() || !!guest; around.cabin = cockpit.inside; around.foot = afoot ? tread : null; around.golden = flying && run.calm > 0; around.night = isNight(stage.time); { const l = landAt(seen.x, seen.z); around.land = l.share > 0.6 ? l.land : null; } around.flash = storms ? storm.flash : 0;
     { const v = vents.nearest, u = v ? breathOf(v.vent, seen.t) : 0, dx = v ? v.vent.x - seen.x : 0, dz = v ? v.vent.z - seen.z : 0; around.vent = v && v.far < 2600 ? { far: v.far, side: (dx * cs + dz * ss) / Math.max(40, v.far), swells: swells(u), blows: blows(u) } : null; }
     around.falls = null;
     // (It is heard from where the water strikes the pool.)
@@ -1203,7 +1207,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (teaching.now && teaching.now.done > 1.2 && !still) onward(dt);
     ui.over(mode !== "together" && flying && !run.free && fell < 0 && !!run.end && run.end !== "landed", T.hangar, mode !== "together" && flying && fell < 0 && !run.free && !!run.end && run.end !== "landed" && !settings.landed && !settings.lessons.length);
     // (A computer stands still for a second when it first draws another land. While one reads the plate of a haven or has the menu open nobody sees that; but not under a moving finger.)
-    if (!measuring) { stage.rest = flying && (ui.menu.isOpen || course.waits) && performance.now() - stirred > 700; stage.idle = !flying && !hangar.busy && performance.now() > settled; }
+    if (!measuring) { stage.rest = flying && (ui.menu.isOpen || course.waits && !afoot) && performance.now() - stirred > 700; stage.idle = !flying && !hangar.busy && performance.now() > settled; }
     if (draw) stage.draw(seen.t, dt);
   }
   /** After a lesson: hands off for a moment, then a beat leads to the next one. After the last one it goes back by itself. */

@@ -16,8 +16,8 @@ export interface Within {
   game?: Told; boat?: Rowed;
 }
 
-/** So many moves no game has: the stones always go on round the board. (The longest of 200,000 games at random had 82.) */
-const MOVES = 120;
+/** So many moves no game has: the stones always go on round the board. (The longest of 200,000 games at random had 82; two who only play for time get to 214.) */
+const MOVES = 300;
 const PLACE = /^(sea|-?\d{1,4},-?\d{1,4})$/, HOLLOWS = /^[0-5]*$/;
 const number = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && v >= lo && v <= hi, whole = (v: unknown, lo: number, hi: number): v is number => number(v, lo, hi) && Number.isInteger(v);
 /** What a haven is called on the line. */

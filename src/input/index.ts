@@ -117,8 +117,9 @@ export function createInput(el: HTMLElement): Input {
   document.documentElement.addEventListener("mouseleave", () => { pointer.on = false; }, opts);
 
   addEventListener("keydown", (e) => {
-    if (!OURS.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.target instanceof HTMLInputElement) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.target instanceof HTMLInputElement) return;
+    if (!e.repeat && /^(Digit|Numpad)[1-4]$/.test(e.code)) { input.onSign?.(Number(e.code.slice(-1)) - 1); return; }
+    if (!OURS.has(e.code)) return;
     // (Enter and the space bar press a button that has been chosen with the keys.)
     if ((e.code === "Enter" || e.code === "Space") && e.target instanceof HTMLButtonElement && e.target.offsetParent) return;
     e.preventDefault();
@@ -126,7 +127,6 @@ export function createInput(el: HTMLElement): Input {
     // (It does not take the stick from a mouse.)
     if (RELEASE.includes(e.code)) { input.onRelease?.(); return; }
     if (VIEW.includes(e.code)) { input.onView?.(); return; }
-    if (!e.repeat && /^(Digit|Numpad)[1-4]$/.test(e.code)) { input.onSign?.(Number(e.code.slice(-1)) - 1); return; }
     // (On foot the same key also holds on to things.)
     if (FOOT.includes(e.code)) { const out = !walking; input.onFoot?.(); if (out) return; }
     held.add(e.code); use("keys");

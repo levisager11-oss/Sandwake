@@ -17,11 +17,11 @@ export function* tiled(from: Uint8ClampedArray, wide: number, w: number, h: numb
 }
 
 /** Pictures of one size that lie one on the other: fetched once, and kept as long as one stays in the haven. `true`: it waits for a file. */
-interface Pile { bytes: (Uint8ClampedArray | null)[]; failed: boolean; made: DataArrayTexture | null }
+interface Pile { bytes: (Uint8ClampedArray | null)[]; failed: boolean; made: DataArrayTexture | null; /** Somebody has asked for it since the last haven was let go of. */ used: boolean }
 let put = false; const piles = new Map<string, Pile>(), WIDE = 1024, HIGH = 512;
 function* pile(names: readonly string[], lay: (from: Uint8ClampedArray, to: Uint8Array, base: number) => Generator<undefined, void>, make: (t: DataArrayTexture) => void): Generator<boolean, DataArrayTexture> {
   const key = names.join(" "), many = names.length; let s = piles.get(key)!;
-  if (!s) { if (put) { piles.clear(); put = false; } const q: Pile = s = { bytes: Array(many).fill(null) as null[], failed: false, made: null }; piles.set(key, s); void (async () => { for (let k = 0; k < many; k++) { q.bytes[k] = numbersOf(await picture(names[k] + ".webp")); await new Promise((r) => setTimeout(r, 40)); } })().catch((e) => { console.error(e); q.failed = true; }); }
+  if (s) s.used = true; else { if (put) { for (const [k, p] of piles) if (!p.used) piles.delete(k); put = false; } const q: Pile = s = { bytes: Array(many).fill(null) as null[], failed: false, made: null, used: true }; piles.set(key, s); void (async () => { for (let k = 0; k < many; k++) { q.bytes[k] = numbersOf(await picture(names[k] + ".webp")); await new Promise((r) => setTimeout(r, 40)); } })().catch((e) => { console.error(e); q.failed = true; }); }
   if (s.made) return s.made; const to = new Uint8Array(WIDE * HIGH * 4 * many);
   for (let k = 0; k < many; k++) { while (!s.bytes[k]) { if (s.failed) { piles.delete(key); throw new Error(names[k] + " is missing"); } yield true; } for (const _ of lay(s.bytes[k]!, to, k * WIDE * HIGH * 4)) { void _; yield false; } s.bytes[k] = null; }
   const t = new DataArrayTexture(to, WIDE, HIGH, many); t.format = RGBAFormat; t.wrapS = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; make(t); t.needsUpdate = true; return s.made = t;
@@ -36,4 +36,4 @@ export const quarry = (kind = "stone"): Generator<boolean, DataArrayTexture> => 
 const PAINTS: Record<string, readonly string[]> = { paint: [0, 1, 2, 3, 4, 5].map((k) => "paint-" + k), coast: [0, 1, 2, 3, 4].map((k) => "coast-paint-" + k), canyon: [0, 1, 2, 3, 4, 5, 6].map((k) => "canyon-paint-" + k), left: [...[0, 1, 2, 3].map((k) => "left-paint-" + k), "paint-0", "paint-1"], sea: ["sea-paint-0"] };
 export const paints = (kind = "paint"): Generator<boolean, DataArrayTexture> => pile(PAINTS[kind], function* (from, to, base) { const row = WIDE * 4 * 64; for (let o = 0; o < WIDE * HIGH * 4; o += row) { to.set(from.subarray(o, o + row), base + o); yield; } }, (t) => { t.colorSpace = SRGBColorSpace; t.wrapT = ClampToEdgeWrapping; t.anisotropy = 4; });
 /** Nobody is in a haven any more: the graphics card may have its room back. (The bytes stay as long as nothing else is needed: at the next haven of the kind they only have to go there again.) */
-export function putAway(): void { put = true; for (const s of piles.values()) s.made?.dispose(); }
+export function putAway(): void { put = true; for (const s of piles.values()) { s.used = false; s.made?.dispose(); } }
