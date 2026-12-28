@@ -1,5 +1,6 @@
 // What is special about the long white house for whoever draws it: panes of salt with the daylight behind them, water in its pools with all colours that brine has, and the whole house upside down in that water.
 import { BASIN, FAN, PANE, POOL, POOLS, ROSE, SALT, SIDES, THROUGH } from "../../inside/salt/hall";
+import { TURN_GLSL } from "../sure.glsl";
 import { SHELLS } from "../../inside/salt/shells";
 import { f, PLAIN, PLAIN_SUN, type Look } from "./room.glsl";
 
@@ -91,17 +92,17 @@ export const MIRROR_FRAGMENT = /* glsl */`precision highp float; precision highp
 uniform vec3 uEyeAt, uSunAt, uSunTint_, uSkyTint, uLampTint; uniform float uSeconds, uFlames; uniform sampler2DArray uStone; uniform sampler2D uAround; uniform vec4 uLights[${LIGHTS}], uShades[${SHADES}], uFalls[5];
 in vec3 vP; flat in float vPool; out vec4 oColour;
 ${WATER.replace("float uWater[5], uRuns", "float uRuns").replace(/float level[^\n]*\n/, "")}
-const float W = ${f(SALT.w)}, WALL = ${f(SALT.wall)}, RISE = ${f(SALT.rise)}, Z0 = ${f(SALT.z0)}, Z1 = ${f(SALT.z1)}, BAY = ${f(SALT.bay)};
+${TURN_GLSL}const float W = ${f(SALT.w)}, WALL = ${f(SALT.wall)}, RISE = ${f(SALT.rise)}, Z0 = ${f(SALT.z0)}, Z1 = ${f(SALT.z1)}, BAY = ${f(SALT.bay)};
 float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float grain(vec2 p) { vec2 i = floor(p), g = fract(p); g = g * g * (3.0 - 2.0 * g); return mix(mix(dice(i), dice(i + vec2(1.0, 0.0)), g.x), mix(dice(i + vec2(0.0, 1.0)), dice(i + vec2(1.0, 1.0)), g.x), g.y); }
 /** The light on the walls: along the house, and from one foot over the vault to the other. */
-vec3 lit(vec3 q) { float up = q.y < WALL ? q.y / WALL * 0.30 : 0.30 + 0.20 * clamp(atan((q.y - WALL) / RISE, abs(q.x) / W + 1e-4) / 1.5708, 0.0, 1.0); return texture(uAround, vec2((q.z - Z0) / (Z1 - Z0), q.x < 0.0 ? up : 1.0 - up)).rgb; }
+vec3 lit(vec3 q) { float up = q.y < WALL ? q.y / WALL * 0.30 : 0.30 + 0.20 * clamp(turnOf(vec2(abs(q.x) / W + 1e-4, (q.y - WALL) / RISE)) / 1.5708, 0.0, 1.0); return texture(uAround, vec2((q.z - Z0) / (Z1 - Z0), q.x < 0.0 ? up : 1.0 - up)).rgb; }
 vec3 day(vec3 out_, float k) { vec3 l = ${v3(THROUGH)} * (uSkyTint * 0.93 + uSunTint_ * 0.42 * max(dot(out_, uSunAt), 0.0)); return l * 0.62 * k / (1.0 + 0.50 * dot(l, vec3(0.3, 0.5, 0.2))); }
 vec3 house(vec3 p, vec3 d, float far) {
   float dx = abs(d.x) < 1e-4 ? 1e-4 : d.x, dz = abs(d.z) < 1e-4 ? 1e-4 : d.z, t = ((dx > 0.0 ? W : -W) - p.x) / dx; vec3 q = p + d * t; bool vault = q.y > WALL;
   if (vault) { vec2 o = vec2(p.x / W, (p.y - WALL) / RISE), e = vec2(d.x / W, d.y / RISE); float a = dot(e, e), b = dot(o, e), k = dot(o, o) - 1.0; t = (-b + sqrt(max(b * b - a * k, 0.0))) / a; q = p + d * t; }
   float tz = ((dz > 0.0 ? Z1 : Z0) - p.z) / dz; bool end_ = tz < t; if (end_) { t = tz; q = p + d * t; }
-  float soft = 0.02 + 0.012 * t + far; vec3 light = lit(q); vec2 lay = end_ ? vec2(q.x, q.y) : vec2(q.z, q.y < WALL ? q.y : WALL + 8.05 * atan(q.y - WALL, abs(q.x)) / 1.5708); float tone = textureLod(uStone, vec3(lay / (vault && !end_ ? vec2(3.2, 1.6) : vec2(4.8, 2.4)), vault && !end_ ? 1.0 : 0.0), 2.5 + far * 20.0).a;
+  float soft = 0.02 + 0.012 * t + far; vec3 light = lit(q); vec2 lay = end_ ? vec2(q.x, q.y) : vec2(q.z, q.y < WALL ? q.y : WALL + 8.05 * turnOf(vec2(abs(q.x), q.y - WALL)) / 1.5708); float tone = textureLod(uStone, vec3(lay / (vault && !end_ ? vec2(3.2, 1.6) : vec2(4.8, 2.4)), vault && !end_ ? 1.0 : 0.0), 2.5 + far * 20.0).a;
   vec3 c = vec3(0.84, 0.83, 0.79) * light * (0.5 + 0.9 * tone);
   if (end_) { vec2 m = q.xy - vec2(0.0, dz > 0.0 ? ${f(FAN.y)} : ${f(ROSE.y)}); float r = length(m), R = dz > 0.0 ? ${f(FAN.r)} : ${f(ROSE.r)}; c = mix(c, day(vec3(0.0, 0.0, sign(dz)), 0.85 + 0.3 * dice(floor(m / vec2(0.62, 0.44)))), smoothstep(R + soft, R - soft, r)); if (dz > 0.0) c *= 1.0 - 0.75 * smoothstep(${f(SALT.gate)} + soft, ${f(SALT.gate)} - soft, abs(q.x)) * step(q.y, ${f(SALT.tall)}); }
   else if (!vault) {

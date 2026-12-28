@@ -61,7 +61,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
   let s = (Math.abs(seed) % 2147483646) + 1; const dice = (): number => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) dice();
   const o = { x: 0, z: 0 }, night = hour < 6.2 || hour > 20.5, put = (k: number, x: number, z: number): Spot => { house.back(k, x, z, o); return { x: o.x, z: o.z }; };
   /** How high somebody is at a place: as told, or on its floor. */
-  const level = (h: Place): number => { if (h.y !== undefined) return h.y; const q = put(h.part, h.x, h.z), y = house.floor(q.x, q.z, 0); return y > -99 ? y : 0; };
+  /** (Whoever sits is as high as their seat; whose `y` is told has that in it.) */ const level = (h: Place): number => { if (h.y !== undefined) return h.y; const q = put(h.part, h.x, h.z), y = house.floor(q.x, q.z, 0); return (y > -99 ? y : 0) + ((h.seat ?? 0) > 0.15 ? h.seat! : 0); };
   let by: Guest = { x: 1e9, y: 0, z: 1e9, yaw: 0, pace: 0 };
   const all: (One | null)[] = [], said: Said[] = [], masks: Mask[] = ["veil", "leather", "brass", "veil", "glass", "leather"];
   const place = (p: Place): { x: number; z: number; yaw: number; at: P3 | null } => { const q = put(p.part, p.x, p.z), t = house.parts[p.part].turn; let a: P3 | null = null; if (p.at) { const w = put(p.part, p.at[0], p.at[2]); a = [w.x, p.at[1], w.z]; } return { ...q, yaw: p.yaw - t, at: a }; };
@@ -90,7 +90,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
     me.yaw = turn(me.yaw, toward(dx, dz), 3.4 * dt); const ahead = Math.max(0, Math.cos(me.yaw - toward(dx, dz))), want = blocked ? 0 : pace * ahead ** 2 * (p.path.length === 1 ? clamp(d / 0.5, 0.25, 1) : 1); me.pace += (want - me.pace) * (1 - Math.exp(-5 * dt)); const step = Math.min(d, me.pace * dt); if (d > 1e-6) { me.x += dx / d * step; me.z += dz / d * step; } { const ex = me.x - guest.x, ez = me.z - guest.z, e = Math.hypot(ex, ez); if (e < CLOSE && Math.abs(guest.y - me.y) < 1.5) { const k = Math.min(1.4 * dt, CLOSE - e) / Math.max(e, 1e-3); me.x += ex * k; me.z += ez * k; } } aside(p, dt); { const y = house.floor(me.x, me.z, me.y); if (y > -99) me.y = y; }
     if (d < (p.path.length > 1 ? 0.30 : 0.06)) { p.path.shift(); if (!p.path.length) { me.pace = 0; return true; } } return false;
   }
-  /* (Whose `y` is told has it at the height of the seat: before it they stand on the floor.) */ const before = (h: Place): Place => (h.seat ?? 0) > 0.15 ? { ...h, y: h.y === undefined ? h.y : h.y - h.seat!, x: h.x + Math.sin(h.yaw) * BEFORE, z: h.z - Math.cos(h.yaw) * BEFORE } : h;
+  /* (Before their seat they stand on the floor.) */ const before = (h: Place): Place => (h.seat ?? 0) > 0.15 ? { ...h, seat: 0, y: h.y === undefined ? h.y : h.y - h.seat!, x: h.x + Math.sin(h.yaw) * BEFORE, z: h.z - Math.cos(h.yaw) * BEFORE } : h;
   const settle = (p: One, h: Place, dt: number): void => { const g = place(h), { me } = p; /* (Where the guest stands they do not go; they do it from where they are.) */ if (p.round.length && Math.hypot(by.x - g.x, by.z - g.z) < CLOSE && Math.hypot(me.x - g.x, me.z - g.z) > 0.05) { g.x = me.x; g.z = me.z; } me.x += (g.x - me.x) * Math.min(1, 3 * dt); me.z += (g.z - me.z) * Math.min(1, 3 * dt); me.yaw = turn(me.yaw, g.yaw, 2.6 * dt); me.does = h.does; me.at = g.at; me.seat = h.seat ?? 0; me.y = level(h); me.pace = 0; };
   const speak = (n: number, mood: Mood): void => { said.push({ who: n, mood }); all[n]!.me.speaks = 1; };
 
