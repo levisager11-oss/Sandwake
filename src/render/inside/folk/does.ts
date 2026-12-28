@@ -225,7 +225,7 @@ function rakes(d: Doing, v: Pose, bends: Bends, reach: Reach, G: number): void {
   const tx = ax + side, ty = ay + lift, tz = az + 0.42 * pull, y = v[HIPS + 1]; bends(0.16 + 0.14 * (1 - pull), 0.10 - 0.12 * pull);
   // (The right hand is the one in front; the tip lies nearly two metres from it.)
   let hx = 0.13, hy = y + 0.10 + 0.05 * pull, hz = v[HIPS + 2] - 0.52 + 0.24 * pull; let ux = hx - tx, uy = hy - ty, uz = hz - tz; const l = Math.hypot(ux, uy, uz) || 1, more = clamp(l - 1.88, -0.20, 0.22); ux /= l; uy /= l; uz /= l; hx -= ux * more; hy -= uy * more; hz -= uz * more; d.up[0] = ux; d.up[1] = uy; d.up[2] = uz;
-  reach(0, hx + 0.03, hy + 0.045, hz + 0.075, 0.90, 0.10, ux, uy, uz, G, 0.8, 0.6, 0.3); reach(1, hx + ux * 0.52 - 0.05, hy + uy * 0.52 + 0.04, hz + uz * 0.52 + 0.05, 0.90, 0.10, -ux, -uy, -uz, G, 0.9, 0.35, 0.5);
+  reach(0, hx + 0.03, hy + 0.045, hz + 0.075, 0.90, 0.10, ux, uy, uz, G, 0.8, 0.6, 0.3); reach(1, hx + ux * 0.38 - 0.06, hy + uy * 0.38 + 0.03, hz + uz * 0.38 + 0.05, 0.90, 0.10, -ux, -uy, -uz, G, 0.9, 0.35, 0.5);
 }
 /** Three or four blows, one like the other, a light one on the bare anvil, and a look at what has come of it. */
 function hammers(d: Doing, v: Pose, bends: Bends, reach: Reach, G: number): void {

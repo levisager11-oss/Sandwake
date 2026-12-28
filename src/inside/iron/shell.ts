@@ -5,7 +5,7 @@ import { of, POT } from "../things";
 import { BAR, BRICKS, finish, kit, LAVA, SLAG, type Kit } from "./kit";
 
 /** Flags of lava, worn hollow; plaster gone brown with smoke; clay and glaze as people have them here; soot. */
-export const FLAGS = of(WORN, [0.235, 0.215, 0.205], 0.9, 0.12), LIME: Stuff = { skin: 1, size: 1.3, tint: [0.42, 0.355, 0.285], shine: 0.03, rough: 0.55 }, BROWN: Stuff = { skin: 1, size: 0.8, tint: [0.34, 0.215, 0.145], shine: 0.14, rough: 0.28 }, GLAZE: Stuff = { skin: 1, size: 0.9, tint: [0.055, 0.115, 0.150], shine: 0.65, rough: 0.12 }, BLACKED = of(COURSES, [0.085, 0.066, 0.056], 1.1, 0.05), TWINE: Stuff = { skin: 2, size: 0.4, tint: [0.40, 0.29, 0.16], shine: 0.02, rough: 1.2 };
+export const FLAGS = of(WORN, [0.235, 0.215, 0.205], 0.9, 0.12), LIME: Stuff = { skin: 1, size: 1.3, tint: [0.42, 0.355, 0.285], shine: 0.03, rough: 0.55 }, BROWN: Stuff = { skin: 1, size: 0.8, tint: [0.34, 0.215, 0.145], shine: 0.14, rough: 0.28 }, GLAZE: Stuff = { skin: 1, size: 0.9, tint: [0.055, 0.115, 0.150], shine: 0.65, rough: 0.12 }, BLACKED = of(COURSES, [0.125, 0.100, 0.086], 1.1, 0.05), TWINE: Stuff = { skin: 2, size: 0.4, tint: [0.40, 0.29, 0.16], shine: 0.02, rough: 1.2 };
 export interface Shell { w: number; z1: number; wall: number; rise: number; /** So many pieces has its vault. */ bays: number; floor?: Stuff; back?: boolean; high?: number }
 export const Z0 = 14;
 export function shell(k: Kit, { w, z1, wall, rise, bays, floor = FLAGS, back = true }: Shell): NonNullable<Room["beyond"]> {

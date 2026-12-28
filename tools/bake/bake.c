@@ -77,12 +77,12 @@ static V fromLamps(V p, V n, R* r, V* way) {
   if (c <= 0 || !seen(p, at)) return v(0, 0, 0); *way = d; return mul(lamps[k].light, c / fmaxf(l2, 0.02f) * all / w[k]);
 }
 /** What glows by itself (a river of iron, say) is looked for directly too, from FAR metres on; nearer than that a ray that goes anywhere meets it often enough. Of a few places on it, picked by how much light they give, one is asked, by what would come from there. */
-#define FAR 1.6f
+#define FAR 0.8f
 static int ng; static int* glow; static float* glowSum; static float lum(V c);
 static void findGlow(void) { glow = malloc((nt + 1) * sizeof(int)); glowSum = malloc((nt + 1) * sizeof(float)); float all = 0; for (int i = 0; i < nt; i++) { float l = lum(gives[tris[i].of]) * 0.5f * sqrtf(dot(cross(tris[i].e1, tris[i].e2), cross(tris[i].e1, tris[i].e2))); if (l <= 0) continue; glow[ng] = i; glowSum[ng++] = all += l; } }
 /** `n` null: from all sides, as at a place in the air. */
 static V fromGlow(V p, const V* n, R* r, V* way) {
-  *way = v(0, 0, 0); if (!ng) return v(0, 0, 0); float all = 0, top = glowSum[ng - 1]; V at = p; int of = -1; enum { TRIES = 10 };
+  *way = v(0, 0, 0); if (!ng) return v(0, 0, 0); float all = 0, top = glowSum[ng - 1]; V at = p; int of = -1; enum { TRIES = 20 };
   for (int j = 0; j < TRIES; j++) {
     float u = rnd(r) * top; int lo = 0, hi = ng - 1; while (lo < hi) { int m = (lo + hi) / 2; if (glowSum[m] < u) lo = m + 1; else hi = m; } Tri* t = &tris[glow[lo]]; float a = rnd(r), b = rnd(r); if (a + b > 1) { a = 1 - a; b = 1 - b; }
     V q = add(t->a, add(mul(t->e1, a), mul(t->e2, b))), d = sub(q, p); float l2 = dot(d, d); if (l2 < FAR * FAR) continue; float l = sqrtf(l2), k = -dot(d, t->n) / l, c = n ? dot(d, *n) / l : 0.25f; if (k <= 0 || c <= 0) continue;

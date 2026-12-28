@@ -74,9 +74,10 @@ const LAST = /* glsl */`
 const COALS_ = /* glsl */`
 #ifdef GLOWS
   if (vHow.w > 20.5 && vGlow.w > 0.5) {
-    float t = uSeconds, base = vGlow.r > 10.0 ? 0.86 : vGlow.r > 3.0 ? 0.62 : 0.40; vec2 q = lay * 11.0, i = floor(q), best = vec2(9.0), who = i; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(float(x), float(y)); float d = distance(q, o + 0.15 + 0.7 * vec2(chance(o), chance(o + 31.7))); if (d < best.x) { best = vec2(d, best.x); who = o; } else best.y = min(best.y, d); }
-    float gap = smoothstep(0.20, 0.0, best.y - best.x), one = chance(who + 5.1), T = vHow.w > ${f(COALS - 0.5)} ? base + 0.30 * (one - 0.62) + 0.22 * gap - 0.16 * smoothstep(0.0, 0.7, best.x) + 0.10 * (cloud(lay * 5.0 + vec2(0.0, -t * 0.7)) - 0.5) + 0.05 * sin(t * (1.1 + one) + one * 40.0) : base + 0.20 * (clouds(lay * 9.0) - 0.5);
-    c = colour * light * 0.6 + heat(T) * uLampTint * 0.5;
+    float t = uSeconds, base = vGlow.r > 10.0 ? 0.80 : vGlow.r > 3.0 ? 0.62 : 0.40; vec2 q = lay * 13.0 + 0.45 * (vec2(cloud(lay * 40.0), cloud(lay * 40.0 + 9.0)) - 0.5), i = floor(q), best = vec2(9.0), who = i; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(float(x), float(y)); float d = distance(q, o + 0.15 + 0.7 * vec2(chance(o), chance(o + 31.7))); if (d < best.x) { best = vec2(d, best.x); who = o; } else best.y = min(best.y, d); }
+    // (Lumps of coal: each grey with ash on its back, and all the light comes from between them; it wanders with the draught.)
+    float gap = smoothstep(0.42, 0.0, best.y - best.x), one = chance(who + 5.1), wind = clouds(lay * 4.0 + vec2(0.0, -t * 0.35)), ash = smoothstep(0.55, 0.15, best.x) * smoothstep(0.35, 0.75, one) * smoothstep(0.75, 0.35, wind), T = vHow.w > ${f(COALS - 0.5)} ? base - 0.46 + 0.22 * (one - 0.5) + 0.46 * gap * gap + 0.60 * (wind - 0.42) - 0.20 * ash + 0.16 * (clouds(lay * 55.0) - 0.5) : base + 0.20 * (clouds(lay * 9.0) - 0.5);
+    c = mix(colour, vec3(0.16, 0.14, 0.13), ash * 0.6) * light * 0.6 + heat(T) * uLampTint * 0.8;
   }
 #endif
 `;
