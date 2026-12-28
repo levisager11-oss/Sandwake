@@ -7,7 +7,7 @@ import type { House } from "../../inside/house";
 import type { Light } from "../api";
 import { LOOKS, PLAIN } from "./looks";
 import { PROBE } from "./probe.glsl";
-import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, ROOM_VERTEX, roomFragment, STEAM_FRAGMENT, STEAM_VERTEX, type Look } from "./room.glsl";
+import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, roomFragment, roomVertex, STEAM_FRAGMENT, STEAM_VERTEX, type Look } from "./room.glsl";
 import { numbersOf, paints, picture, quarry, tiled } from "./stuff";
 
 interface Told { grid: [number, number, number]; tops: [number, number, number]; side: number; sum: number; points: number; wide: number; rows: number; sky: number; lamps: number; sun: number; /** What usually falls on a wall: daylight, light of the lamps. */ usual: [number[], number[]] }
@@ -57,7 +57,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   const things: Mesh[] = [], add = (m: Mesh, order: number): Mesh => { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; group.add(m); things.push(m); return m; };
   const points = built.position.length / 3, sun = new BufferAttribute(new Float32Array(points * 3), 3); sun.usage = 35048;
   const geometry = (b: typeof built): BufferGeometry => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(b.position, 3)); g.setAttribute("normal", new BufferAttribute(b.normal, 3)); g.setAttribute("aLight", new BufferAttribute(b.light, 2)); g.setAttribute("aLay", new BufferAttribute(b.lay, 2)); g.setAttribute("aHang", new BufferAttribute(b.hang, 1)); g.setAttribute("aTint", new BufferAttribute(b.tint, 3)); g.setAttribute("aHow", new BufferAttribute(b.how, 4)); if (b.glow) g.setAttribute("aGlow", new BufferAttribute(b.glow, 4)); g.setIndex(new BufferAttribute(b.index, 1)); return g; };
-  { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: ROOM_VERTEX, fragmentShader: roomFragment(look), side: 2, defines: built.glow ? { GLOWS: 1 } : {} })), 0); yield false; }
+  { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: roomVertex(look), fragmentShader: roomFragment(look), side: 2, defines: built.glow ? { GLOWS: 1 } : {} })), 0); yield false; }
   // Flames of lamps, and burning wood.
   const corners = new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2), quad = (list: readonly number[], wide?: readonly number[]): InstancedBufferGeometry => { const f = new InstancedBufferGeometry(); f.setAttribute("aCorner", corners); f.setIndex([0, 1, 2, 0, 2, 3]); f.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(list), 4)); if (wide) f.setAttribute("aWide", new InstancedBufferAttribute(new Float32Array(wide), 1)); f.instanceCount = list.length / 4; return f; };
   const small_ = room.lamps.filter((l) => !l.fire), fires = room.lamps.filter((l) => l.fire), head = "precision highp float; uniform mat4 viewMatrix, projectionMatrix, uRoom;\n";

@@ -23,6 +23,8 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 - **A side room** has its door in the direction of -z: the hall's wall ends at z = 13.2, the room begins at z = 14 (`DOORWAY`), the door is `DOOR` in `dunes/door.ts` for all havens, and `behind(...)` closes it for whoever works out the light. The house puts the room in its place with `turn`, `x`, `z`. So one door, one curtain (`hangs: 2 + j` on a cloth of the hall, `CURTAIN`, `CLOTH`), one way of walking through for all.
 - Heights are the same in all parts: a room that lies lower has its floor lower in its own form.
 - The hidden room is never behind a plain door. At least two quiet signs lead there (a draught, light through a crack, wear on the floor, a sound), and somebody shows the way after two minutes.
+- Panes with something drawn behind them (the sea of the coast) are surfaces whose names begin with `glass`: neither they nor their bars stop any light when it is worked out.
+- A thing that is part of a room and moves by itself, like the plank door of the coast, says `hangs: 5` or more; how it moves stands in `own.moves` of the room's `Look`.
 - `solid` keeps a walker 0.3 m from everything. Nothing may throw them farther than they have walked; no gap between two things may hold them fast.
 
 ## Light

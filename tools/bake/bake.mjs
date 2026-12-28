@@ -11,7 +11,7 @@ const { ROOMS } = await server.ssrLoadModule("/src/inside/rooms.ts"), { layOut, 
 const room = ROOMS[name](), SIDE = room.side, work = raise(room, SIDE); let built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } }
 const { charts, dense } = layOut(room.surfaces, SIDE), P = built.position, N = built.normal, tris = [], spots = [];
 // (Lamps would stand in their own light, and chains cast shadows nobody sees.)
-const light = (s) => !/^(lamp|chain)/.test(s.name) && !s.loose;
+const light = (s) => !/^(lamp|chain|glass)/.test(s.name) && !s.loose; // (nor do panes stop any)
 // (Behind open doors: a dark sheet, seen from both sides, and the light that falls through.)
 const beyond = room.beyond ?? [];
 // (Whatever glows by itself and is small is looked for as a lamp is: hardly a ray would find it by chance. Half of what leaves it on the far side is hidden by itself.)
