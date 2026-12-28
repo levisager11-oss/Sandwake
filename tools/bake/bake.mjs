@@ -41,7 +41,8 @@ if (samples !== "pack") {
 execFileSync("gcc", ["-O3", "-march=native", "-ffast-math", "-o", join(dir, "bake"), join(root, "tools/bake/bake.c"), "-lm", "-lpthread"]);
 const t0 = Date.now(); execFileSync(join(dir, "bake"), [join(dir, "room.bin"), join(dir, "light.bin"), samples, threads, join(dir, "places.bin"), join(dir, "probes.bin"), String(room.bounces ?? 4)], { stdio: "inherit" }); console.log("light followed in", ((Date.now() - t0) / 1000).toFixed(0), "s");
 }
-mkdirSync(join(root, "public/inside"), { recursive: true }); writeFileSync(join(dir, "charts.json"), JSON.stringify({ side: SIDE, charts, spots: spots.length / 7, verts: P.length / 3, suns: SUNS.length, sum: sumOf(room.surfaces), grid }));
+const loose = []; { let p = 0; for (const s of room.surfaces) { const n = (s.nu + 1) * (s.nv + 1); if (s.loose) loose.push([p, p + n]); p += n; } }
+mkdirSync(join(root, "public/inside"), { recursive: true }); writeFileSync(join(dir, "charts.json"), JSON.stringify({ side: SIDE, charts, spots: spots.length / 7, verts: P.length / 3, suns: SUNS.length, sum: sumOf(room.surfaces), grid, loose }));
 execFileSync("python3", [join(root, "tools/bake/pack.py"), dir, join(root, "public/inside", name)], { stdio: "inherit" });
 for (const e of ["light.webp", "hue.webp", "ways.webp", "sun.webp", "bin", "json"]) console.log(e, Math.round(statSync(join(root, "public/inside", name + "." + e)).size / 1024), "KB");
 await server.close(); process.exit(0);

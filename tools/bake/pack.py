@@ -54,7 +54,9 @@ def small(a): return a.reshape(n // 2, 2, n // 2, 2, -1).mean((1, 3))
 hue = [small(M[..., q]) + 1e-6 for q in (slice(0, 3), slice(3, 6))]; grey(np.concatenate([np.concatenate([h[..., 0] / (h[..., 0] + h[..., 1]), h[..., 2] / (h[..., 2] + h[..., 1])], 1) for h in hue], 0), "hue", 92)
 # Where both mostly come from: x, y, z of the daylight, below them those of the lamps.
 grey(np.concatenate([np.concatenate([small(M[..., o + k : o + k + 1])[..., 0] * 0.5 + 0.5 for k in range(3)], 1) for o in (6, 9)], 0), "ways", 90)
-top = float(np.quantile(suns.max(-1), 0.9995)); v = np.sqrt(np.clip(suns / top, 0, 1)) * 255; wide = 512; rows = -(-Vn // wide); T = np.zeros((c["suns"] * rows, wide, 3), np.uint8)
+# (Small things that hang free take none of it. And in steps of three: nobody sees that, and it is a third less to fetch.)
+for a, b in c.get("loose", []): suns[a:b] = 0
+top = float(np.quantile(suns.max(-1), 0.9995)); v = np.round(np.sqrt(np.clip(suns / top, 0, 1)) * 85) * 3; wide = 512; rows = -(-Vn // wide); T = np.zeros((c["suns"] * rows, wide, 3), np.uint8)
 for k in range(c["suns"]): r = np.zeros((rows * wide, 3)); r[:Vn] = v[:, k]; T[k * rows : (k + 1) * rows] = r.reshape(rows, wide, 3).round()
 Image.fromarray(T, "RGB").save(to + ".sun.webp", lossless=True, method=6)
 # The places for whatever moves: their light and where it comes from, and what the sun throws back there, one byte each (roots, and halves for directions).
