@@ -23,7 +23,7 @@ export interface Look {
   /** Bright sky behind its open windows. */
   windows?: boolean;
   /** GLSL before `main` of its walls; in it, once their stuff is known (`colour`, `slope`, `smooth_`, `g`, `lay`); and at its end, once their light is (`c`, `N`, `v`, `sky`, `lamps`, `sun`, `light`). */
-  own?: { head?: string; stuff?: string; last?: string; /** GLSL before `main` of its vertices, and where whatever hangs is moved (`p`, `lay`, `free`: from 5 on it is nothing of what the others have): a door of planks, say. */ moves?: { head: string; how: string } };
+  own?: { head?: string; stuff?: string; last?: string; /** The same as `last`, and before it, but only for walls and what stands still: panes, light on a ceiling. (What moves need not know of it.) */ still?: string; /** GLSL before `main` of its vertices, and where whatever hangs is moved (`p`, `lay`, `free`: from 5 on it is nothing of what the others have): a door of planks, say. */ moves?: { head: string; how: string } };
   /** GLSL: `void many(inout vec3 at, inout vec3 up, vec3 put)` puts one of many moving things into its place. */
   many?: string;
   /** Which stone and which paintings it is made of (stuff.ts). */
@@ -174,7 +174,7 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
     if (uPool.w > 0.5) { vec2 o = w - uPool.xy, d = M.xz; float A = dot(d, d) + 1e-6, B = dot(o, d), C = dot(o, o) - uPool.z * uPool.z, h = (-B + sqrt(max(B * B - A * C, 0.0))) / A; vec3 q = vPos + M * h; float turn = turnOf(vec2(q.z - uPool.y, q.x - uPool.x)), at = 1.0 - mod(turn - 3.14159265 - 0.255, 6.2831853) / (6.2831853 - 0.51); if (q.y > 0.36 && q.y < 2.76 && at > 0.0) seen = textureLod(uPaint, vec3(fract(at * 3.0), (q.y - 0.36) / 2.4, 3.0 + floor(at * 3.0)), 1.0).rgb * (sky + lamps) * 1.1; }
     c = c * (1.0 - f0) * 0.6 + seen * f0 + smooth_ * lamps * pow(max(dot(M, normalize(ld + 1e-4)), 0.0), 300.0) * 6.0;
   }
-${look.own?.last ?? ""}  oColour = vec4(max(c, 0.0), 1.0);
+${moves ? "" : look.own?.still ?? ""}${look.own?.last ?? ""}  oColour = vec4(max(c, 0.0), 1.0);
 }
 `;
 
