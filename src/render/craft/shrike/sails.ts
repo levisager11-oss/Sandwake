@@ -2,6 +2,7 @@
 import { creases, curve, disc, lay, look, recut, shape, wax, type Sail } from "../dyes";
 import type { Pen } from "../paint";
 import { amid, type P } from "../sew";
+import { seaSail } from "../sea-sail";
 import type { SailOf } from "../sails";
 import { RUDDER } from "./plan";
 
@@ -110,4 +111,4 @@ const hawk: Sail = {
   },
 };
 
-export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"shrike">, Sail> = { "shrike-thorn": thorns, "shrike-ember": ember, "shrike-hawk": hawk };
+export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"shrike">, Sail> = { "shrike-thorn": thorns, "shrike-ember": ember, "shrike-hawk": hawk, sea: seaSail({ at: [0.50, 0.56], wide: 0.065, thread: 0.8, thin: 0.95 }) };

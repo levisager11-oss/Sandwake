@@ -37,6 +37,8 @@ export interface Sail {
   wing(v: Vat, plan: Plan, side: number): Generator<void>;
   /** A vane of the tail or a single feather of the wing, as they are counted on the sheet. x runs from its root to its end, y across (m). */
   vane(v: Vat, k: number): void;
+  /** Sewn so finely that hardly anything of it shows, and never mended: nothing shall be seen on it but its pattern. */
+  plain?: true;
   /** Leather; sleeves over the ribs, the leading one last; patches; the two ends of its ribbons. */
   hide: string; sleeves: readonly [string, string]; patches: readonly string[]; ribbon: readonly [string, string];
 }

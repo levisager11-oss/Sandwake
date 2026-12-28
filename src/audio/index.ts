@@ -80,6 +80,8 @@ export interface Sound {
   says(voice: number, mood: Mood, far: number, side: number): number;
   /** Something happens in the room, there. `hard`: 0 to 1. */
   once(what: Once, far: number, side: number, hard?: number): void;
+  /** Outside, there: a slab of stone as heavy as a house comes to rest, and sand runs after it. */
+  rests(far: number, side: number): void;
   /** The lamp is lit, or put out. */
   lamp(on: boolean): void;
   update(f: Flight, dt: number, around: Around): void;
@@ -306,6 +308,13 @@ export function createSound(): Sound {
     },
     take(what) { const r = rig; if (!r || !s.on || quiet) return; const heavy = what !== "part"; puff(r, heavy ? 0.34 : 0.2, 420, what ? 900 : 240, 200, 0.16, 0.9); thump(r, what ? 0.12 : heavy ? 0.4 : 0.2, what ? 190 : 120, 60, 0.12); },
     lamp(on) { const r = rig; if (!r || !s.on || quiet) return; knock(r, 0.05, on ? 1250 : 980, 0.05); if (on) puff(r, 0.13, 1800, 900, 380, 0.34, 0.8, 0.09); else puff(r, 0.07, 700, 1500, 500, 0.2, 0.9, 0.04); },
+    rests(far, side) {
+      const r = rig; if (!r || !s.on || quiet) return; const near = 1 / (1 + far / 9), to0 = clamp(side, -1, 1) * 0.8;
+      // It grinds the last hand's breadth, and lies: that comes through the ground more than through the air. Then only sand.
+      puff(r, 0.85 * near, 95, 190, 70, 1.7, 0.8, 0, to0); puff(r, 0.30 * near, 420, 700, 260, 1.5, 0.9, 0.05, to0); for (let k = 0; k < 7; k++) knock(r, between(0.012, 0.035) * near, between(120, 190), 0.10, 0.12 + 0.19 * k + between(0, 0.09));
+      thump(r, 1.1 * near, 62, 27, 1.5, 1.42); thump(r, 0.5 * near, 39, 24, 2.6, 1.46); knock(r, 0.09 * near, 88, 0.5, 1.42);
+      for (let k = 0; k < 6; k++) puff(r, 0.075 * near / (1 + 0.35 * k), between(2600, 3400), between(4200, 5600), 2300, between(0.8, 1.5), 0.6, 1.6 + 0.62 * k, to0);
+    },
     wash() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 1.1, 300, 2200, 240, 1.3, 0.35); puff(r, 0.8, 1800, 4200, 500, 1.6, 0.5, 0.15); thump(r, 0.7, 70, 26, 0.9); puff(r, 0.5, 240, 150, 90, 2.0, 0.8, 0.5); },
     crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
     strike(hard, far, side) { const r = heard(); if (r) haul.strike(wayOf(r), hard, far, side); }, ropes(own, other, dt) { const r = heard(); if (r) haul.ropes(wayOf(r), own, other, dt); }, tears(far, side) { const r = heard(); if (r) haul.tears(wayOf(r), far, side); },

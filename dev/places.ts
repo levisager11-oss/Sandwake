@@ -2,6 +2,7 @@
 // From outside through `window.places`:
 //   of(layout, n)       places of one arrangement, the nearest first
 //   down(craft, layout, name, n, fell)   somebody who came down today, put where there is room (layout 0 slid, 1 rolled); a friend, if it is told when that was (on the clock of `t`)
+//   stair(open)         the stair beside Varrak, shut or open
 //   shot(view)          places the camera round a place, draws until everything is there, then resolves. view: place (from `of`),
 //                       side, back (m from its middle, in its own space) or sun, far (degrees away from the sun, m), up (over the sand),
 //                       look: [side, up, back], fov, hour, t; plate: from `far` m before the first or second plate with a name; gap, from: the storm so many metres off, so many degrees to the right of where one looks
@@ -15,7 +16,8 @@ import { createStage, type Quality } from "../src/render/stage";
 import { createStorm } from "../src/render/storm";
 import { height } from "../src/world/dunes";
 import { LAYOUTS } from "../src/world/couriers";
-import { fallenHere, placesNear, type Place } from "../src/world/places";
+import { fallenHere, placesNear, stairOpens, type Place } from "../src/world/places";
+import { isStair, SPOT } from "../src/world/stair";
 import type { Craft } from "../src/flight/spec";
 import { drifted } from "../src/world/rocks";
 import { before, depth, type Storm } from "../src/world/storm";
@@ -96,4 +98,5 @@ function down(craft: Craft, layout: number, name: string, n = 0, fell?: number):
   }
   return null;
 }
-Object.assign(window, { places: { shot, down, stage, model: places, layouts: LAYOUTS, of: (layout: number, n = 3) => placesNear(0, 0, 26000).filter((p) => p.layout === layout).slice(0, n) } });
+const stair = (open: boolean, sand = 0): Place => { if (open) { places.opens(); if (sand) places.trickles(); } else stairOpens(false); return placesNear(SPOT.x, SPOT.z, 20).find(isStair)!; };
+Object.assign(window, { places: { shot, down, stair, stage, model: places, layouts: LAYOUTS, of: (layout: number, n = 3) => placesNear(0, 0, 26000).filter((p) => p.layout === layout).slice(0, n) } });

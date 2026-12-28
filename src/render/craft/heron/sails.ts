@@ -1,6 +1,7 @@
 // Three sails for the Heron, balanced and noble: the great storm, the night with its two moons, and feathers.
 import { band, broad, brush, creases, crackle, curve, disc, lay, look, recut, shape, wax, type Sail, type Vat } from "../dyes";
 import { amid, type P } from "../sew";
+import { seaSail } from "../sea-sail";
 import type { SailOf } from "../sails";
 import { FAN } from "./plan";
 
@@ -117,4 +118,4 @@ const feather: Sail = {
   vane(v, k) { plume(v, (u, t) => [0.3 + 2.2 * t, (u - 0.5) * 2.1 * FAN.half(k, 0.6)], 0.46, 0.84); },
 };
 
-export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"heron">, Sail> = { "heron-storm": storm, "heron-moons": moons, "heron-feather": feather };
+export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"heron">, Sail> = { "heron-storm": storm, "heron-moons": moons, "heron-feather": feather, sea: seaSail({ at: [0.52, 0.60], wide: 0.088, thread: 0.9, thin: 1 }) };

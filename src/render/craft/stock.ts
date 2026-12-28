@@ -17,7 +17,7 @@ const KINDS = ["none", "light", "heavy", "fragile", "urgent"] as const;
 
 type Form = ReturnType<Solid["geometry"]>;
 /** What does not move by itself: the forms and the paint. `first` is the skin that was needed for the paint. */
-export interface Stock { body: Form; small: Form | null; metal: Painted; linen: Painted; first: Skin | null; users: number }
+export interface Stock { body: Form; small: Form | null; metal: Painted; linen: Painted; /** The sail it is painted with. */ sail: SailId | null; first: Skin | null; users: number }
 /** Of those that share it, while one of them is there. */
 export const alive = new Map<Kit, Stock>();
 
@@ -51,5 +51,5 @@ export function* makeStock(kit: Kit, fine: boolean, sail: SailId | null): Genera
   const first = createSkin(kit.skin);
   yield;
   const share = fine ? 1 : 0.5, metal = yield* kit.paintHard(share, SMOOTH), linen = yield* kit.paintSoft(first.plan, share, SMOOTH, sail);
-  return { body, small, metal, linen, first, users: 0 };
+  return { body, small, metal, linen, sail, first, users: 0 };
 }
