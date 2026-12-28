@@ -29,8 +29,8 @@ export function woven(x: number): number { const k = clamp((x - LOOM.x0) / (LOOM
 /** The first stair goes up along the rock on the east side, the second one along the front. */
 export const STAIR1 = { x0: 5.4, x1: 6.6, z0: 4.4, z1: -1.0 } as const, STAIR2 = { s0: 2.0, s1: 7.4, o: 1.4 } as const;
 export const climb1 = (z: number): number => clamp((STAIR1.z0 - z) / (STAIR1.z0 - STAIR1.z1), 0, 1) * L2, climb2 = (s: number): number => L2 + clamp((s - STAIR2.s0) / (STAIR2.s1 - STAIR2.s0), 0, 1) * (L3 - L2);
-/** The gallery on the second floor: its edge towards the hall in the east, that over the gate; the well of the stair. And the one high up along the front: how wide. */
-export const GALLERY = { west: 3.85, north: 4.4, well: [STAIR1.x0, STAIR1.z1, 1.9], top: 1.6 } as const;
+/** The gallery on the second floor: its edge towards the hall in the east, that over the gate; the well of the stair. And the one high up along the front: how wide it is at its end, how wide before that, and up to where. */
+export const GALLERY = { west: 3.85, north: 4.4, well: [STAIR1.x0, STAIR1.z1, 1.9], top: 1.6, broad: 2.55, till: 10.1 } as const;
 /** The three doors on the second floor (turned as their parts are; the middle of their space), and the hanging high up behind which the rock is open. */
 export const DOORS = [{ turn: Math.PI / 2, x: CLEFT.east - 12.6, z: -3.3 }, { turn: Math.PI / 2, x: CLEFT.east - 12.6, z: 3.3 }, { turn: Math.PI, x: 5.85, z: CLEFT.north + 12.6 }] as const;
 export const HATCH = { x: -4.62, half: 0.60, tall: 2.05 } as const;
@@ -39,6 +39,9 @@ export const LOOKOUT = { x: -3.2, sill: 5.75, half: 0.62, high: 2.05, deep: 1.7,
 /** The hearth in the rock under the gallery: its middle, half its width, its height, how deep. */
 export const KITCHEN = { z: -3.3, half: 1.32, tall: 2.15, deep: 1.15 } as const;
 export const GATE = { half: 1.35, tall: 3.0, deep: 2.0 } as const;
+
+/** Benches: under the shelves beside the gate (from x to x, how deep), and high up on the gallery, turned to the arches (along the front from s to s, how far in). */
+export const BENCH = { south: [1.80, 3.55], deep: 0.46, high: 0.44, top: [7.75, 8.85], o: 2.12 } as const;
 
 // --- For whoever walks -----------------------------------------------------------------------------------------------------------
 /** A fence nobody gets through, from x, z to x, z; it counts for whoever's feet are between these heights. `door`: it stands in the way as long as that door is shut (0 to 2; 3: the hanging). */
@@ -55,11 +58,12 @@ const fences: Fence[] = [], line = (low: number, high: number, ...p: (readonly [
   const lo = 3.5, hi = 6.6, G = GALLERY, R = at(STAIR2.s0, STAIR2.o), d = 0.85, far = 1.2; line(lo, hi, [G.west, N], [G.west, G.north], [R[0], G.north], R); line(lo, hi, at(STAIR2.s0, 0.12), W, [E, S], [E, 3.3 + d], [E + far, 3.3 + d]); line(lo, hi, [E + far, 3.3 - d], [E, 3.3 - d], [E, G.well[2]], [G.well[0], G.well[2]], [G.well[0], G.well[1]]);
   line(lo, hi, [STAIR1.x1 + 0.15, G.well[1]], [E, G.well[1]], [E, -3.3 + d], [E + far, -3.3 + d]); line(lo, hi, [E + far, -3.3 - d], [E, -3.3 - d], [E, N], [5.85 + d, N], [5.85 + d, N - far]); line(lo, hi, [5.85 - d, N - far], [5.85 - d, N], [G.west, N]); line(lo, hi, [LOOKOUT.x - 0.75, LOOKOUT.bench - 0.17], [LOOKOUT.x - 0.75, LOOKOUT.bench + 0.17], [LOOKOUT.x + 0.75, LOOKOUT.bench + 0.17], [LOOKOUT.x + 0.75, LOOKOUT.bench - 0.17]);
   // High up along the front, to the hanging.
-  const top = 7.9; line(top, 99, at(STAIR2.s1, STAIR2.o), at(STAIR2.s1, G.top), at(FRONT.long - 0.05, G.top), [HATCH.x + HATCH.half, N], [HATCH.x + HATCH.half, N - 1.5]); line(top, 99, at(STAIR2.s1, 0.12), NW, [HATCH.x - HATCH.half, N], [HATCH.x - HATCH.half, N - 1.5]);
+  const top = 7.9; line(top, 99, at(STAIR2.s1, STAIR2.o), at(STAIR2.s1, G.broad), at(G.till, G.broad), at(G.till, G.top), at(FRONT.long - 0.05, G.top), [HATCH.x + HATCH.half, N], [HATCH.x + HATCH.half, N - 1.5]); line(top, 99, at(STAIR2.s1, 0.12), NW, [HATCH.x - HATCH.half, N], [HATCH.x - HATCH.half, N - 1.5]);
   // What shuts a door as long as the room behind it is not there.
   fences.push({ a: [E, 3.3 - d], b: [E, 3.3 + d], low: lo, high: hi, door: 1 }, { a: [E, -3.3 - d], b: [E, -3.3 + d], low: lo, high: hi, door: 0 }, { a: [5.85 - d, N], b: [5.85 + d, N], low: lo, high: hi, door: 2 }, { a: [HATCH.x - HATCH.half, N], b: [HATCH.x + HATCH.half, N], low: top, high: 99, door: 3 });
 }
 export const FENCES: readonly Fence[] = fences;
+{ const [a, b] = BENCH.south; line(-9, 2.6, [a, CLEFT.south - BENCH.deep], [b, CLEFT.south - BENCH.deep]); const p = at(BENCH.top[0], BENCH.o + 0.17), q = at(BENCH.top[1], BENCH.o + 0.17), r = at(BENCH.top[1], BENCH.o - 0.17), t = at(BENCH.top[0], BENCH.o - 0.17); line(7.9, 99, p, t, r, q); }
 /** What stands about, round: x, z, how wide, between which heights. */
 export const ROUNDS: readonly (readonly [number, number, number, number, number])[] = [[3.98, -1.0, 0.14, -9, 2.6], [3.98, 1.9, 0.14, -9, 2.6], [3.98, 4.4, 0.14, -9, 2.6], [-4.75, -4.95, 0.42, -9, 2.6], [-4.62, -3.95, 0.30, -9, 2.6], [4.9, 3.2, 0.34, -9, 2.6], [4.85, 2.35, 0.32, -9, 2.6], [-6.95, 4.9, 0.40, -9, 2.6], [-6.25, 5.6, 0.40, -9, 2.6], [6.4, -5.15, 0.34, -9, 2.6], [6.6, 5.85, 0.30, 3.5, 6.6], [4.3, -5.3, 0.30, 3.5, 6.6]];
 /** So far one keeps from all of it (m). */
@@ -77,6 +81,6 @@ export function floorAt(x: number, z: number, y: number): number {
   const hole = x > HOLE.x0 && x < HOLE.x1 && z > HOLE.z0 && z < HOLE.z1, slot = z < LOOM.edge && x > LOOM.left - 0.25 && x < LOOM.right + 0.3; if (!hole && !slot && o > -0.1 && x < E + 0.1 && z > N - 0.1 && (z < S + 0.1 || Math.abs(x) < GATE.half && z < S + GATE.deep + 0.1)) try_(L1);
   if (x > STAIR1.x0 - 0.05 && x < E && z < STAIR1.z0 && z > STAIR1.z1) try_(climb1(z));
   const east = x > GALLERY.west - 0.05 && x < E + 0.1 && z > N - 0.1 && z < S + 0.1 && !(x > GALLERY.well[0] && z > GALLERY.well[1] && z < GALLERY.well[2]), south = z > GALLERY.north - 0.05 && z < S + 0.1 && o > -0.1 && x < E; if (east || south || x > E - 0.1 && x < E + 1.4 && (Math.abs(z - 3.3) < 0.95 || Math.abs(z + 3.3) < 0.95) || z < N + 0.1 && z > N - 1.4 && Math.abs(x - 5.85) < 0.95) try_(L2);
-  if (o > -0.1 && o < STAIR2.o + 0.1 && s > STAIR2.s0 && s < STAIR2.s1) try_(climb2(s)); if (o > -0.1 && o < GALLERY.top + 0.1 && s >= STAIR2.s1 && z > N - 0.1 || z < N + 0.1 && z > N - 1.8 && Math.abs(x - HATCH.x) < HATCH.half + 0.1) try_(L3);
+  if (o > -0.1 && o < STAIR2.o + 0.1 && s > STAIR2.s0 && s < STAIR2.s1) try_(climb2(s)); if (o > -0.1 && o < (s < GALLERY.till ? GALLERY.broad : GALLERY.top) + 0.1 && s >= STAIR2.s1 && z > N - 0.1 || z < N + 0.1 && z > N - 1.8 && Math.abs(x - HATCH.x) < HATCH.half + 0.1) try_(L3);
   return best;
 }

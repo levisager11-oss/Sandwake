@@ -2,8 +2,10 @@
 // all of it: worked out for every ray that leaves the house, so that it moves as it should when one walks by.
 import { BAYS, CRACK, FRONT, GALLERY, HOLE, L2, L3, LOOM, STAIR1, STAIR2, VEILS, CLEFT, floorAt, ofFront } from "../../inside/canyon/plan";
 import { LINES } from "../../inside/canyon/tide";
+import { RUG, WHEEL } from "../../inside/canyon/winch";
 import { f, PLAIN_SUN, type Look } from "./room.glsl";
 
+const ROPE_TOP = WHEEL.y;
 /** The beds, as in inside/canyon/rock.ts. */
 const BEDS = /* glsl */`
 float heave(vec2 q) { return 0.10 * sin(q.x * 0.7 + q.y * 0.9) + 0.06 * sin(q.x * 1.9 - q.y * 1.3); }
@@ -73,6 +75,15 @@ float sunlit(vec3 p) {
   return lit;
 }
 `;
+/** What moves and is many: ropes that end at the wheels under the roof (`put`: where the lower end is), and the hanging high up (`put.z` above 50: `put.x` is how far it is drawn up, in folds; it stirs, though there is no window near, and gives way to whoever walks through). */
+const MANY = /* glsl */`
+uniform vec3 uEyeAt; uniform float uSeconds, uDraught;
+void many(inout vec3 at, inout vec3 up, vec3 put) {
+  if (put.z < 50.0) { at.xz += put.xz; at.y = min(at.y + put.y, ${f(ROPE_TOP)}); return; }
+  float h = ${f(RUG.high)}, low = put.x * (h - 0.34), free = 1.0 - at.y / h, w = uSeconds * 1.05; at.z += 0.10 * put.x * sin(at.y * 15.0) * (0.3 + free); at.y = low + at.y * (h - low) / h;
+  vec2 d = at.xz - (uEyeAt - uPlace[3].xyz).xz; float far = length(d), near = 1.0 - smoothstep(0.35, 1.0, far), tall = abs(uEyeAt.y - uPlace[3].y - 1.6) < 1.5 ? 1.0 : 0.0; at.z += (0.045 * (sin(w + at.x * 1.7) + 0.5 * sin(w * 2.3 + at.x * 3.1 + at.y)) * uDraught + 0.05) * free * free * (1.0 - 0.7 * put.x); at.xz += d / max(far, 0.05) * near * tall * 0.62 * smoothstep(0.0, 0.35, free);
+}
+`;
 /** Light in the dust: how far one looks through each of the slanting columns that come in through the arches, up to what one sees behind them. */
 const SHAFTS = /* glsl */`
 float shafts(vec3 o, vec3 d, float far) {
@@ -91,7 +102,7 @@ export const STUFF = /* glsl */`
   if (skin == 10 || skin == 13 && vHow.z > 0.0305 && vHow.z < 0.0315) {
     // (What the stone tool made is one grey rock; here every bed gets its colour, a little uneven, and the rain has drawn dark skins down over some of it.)
     vec3 far = colour / max(vTint, vec3(0.02)); vec2 a = lay * vec2(0.19, 0.045), b = lay * vec2(0.31, 0.62); float skin_ = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.19, 0.045), ly * vec2(0.19, 0.045)).a, blot = textureGrad(uStone, vec3(b, 3.0), lx * vec2(0.31, 0.62), ly * vec2(0.31, 0.62)).a - 0.5; float k = bk_ + 0.16 * blot;
-    float fine = floor(k * 5.0 + 0.4 * blot), tone = 1.0 + 0.16 * (fract(fine * 0.61803) - 0.5) * smoothstep(0.35, 0.05, bw_ * 5.0); colour = bedded(k, bw_ * 1.4) * tone * far * (1.0 + 0.5 * blot); colour *= mix(vec3(1.0), vec3(0.50, 0.43, 0.42), smoothstep(0.60, 0.80, skin_) * 0.75); colour = mix(colour, vec3(0.62, 0.46, 0.33) * (0.6 + 0.7 * g.a), 0.55 * smoothstep(0.35, 0.8, n.y)); shade = mix(1.0, shade, 0.74);
+    float fine = floor(k * 5.0 + 0.4 * blot), tone = 1.0 + 0.16 * (fract(fine * 0.61803) - 0.5) * smoothstep(0.35, 0.05, bw_ * 5.0); colour = bedded(k, bw_ * 1.4) * tone * far * (1.0 + 0.5 * blot); colour *= mix(vec3(1.0), vec3(0.50, 0.43, 0.42), smoothstep(0.60, 0.80, skin_) * 0.75); colour = mix(colour, vec3(0.62, 0.46, 0.33) * (0.6 + 0.7 * g.a), 0.55 * smoothstep(0.35, 0.8, n.y)); shade = mix(1.0, shade, 0.66);
   } else if (skin == 15 && vHow.z > 0.065 && vHow.z < 0.075) {
     // Wicker: every withy goes over one stake and under the next.
     float s = vHow.y, near = smoothstep(0.75, 0.25, px_ / s), j = floor(lay.y / s), r = fract(lay.y / s) - 0.5, wide = s * 3.4, w = lay.x / wide + mod(j, 2.0), wave = 0.5 + 0.5 * cos(6.2831853 * 0.5 * w), round_ = sqrt(max(0.0, 1.0 - 3.6 * r * r)), own_ = fract(sin(j * 12.99 + floor(lay.x / 0.55 + j * 0.37) * 78.23) * 4375.5), stake = smoothstep(0.30, 0.12, abs(fract(lay.x / wide) - 0.5)) * 0.0;
@@ -122,15 +133,15 @@ const TIDES = /* glsl */`
   if (skin == 10) {
     float h = vPos.y - ${f(L3)}, crust = 0.0, wet = 0.0, near_ = 0.0, fw = fwidth(vPos.y) + 0.001; vec2 a = lay * vec2(0.9, 1.7); float blot = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a; const float LINE[${LINES.length}] = float[${LINES.length}](${LINES.map(f).join(", ")});
     for (int i = 0; i < ${LINES.length}; i++) { float d = LINE[i] - h + 0.010 * sin(lay.x * 2.3 + float(i) * 2.0) * (blot - 0.2), wide = 0.030 + 0.075 * fract(float(i) * 0.618 + 0.3); crust = max(crust, smoothstep(-fw, fw, d) * smoothstep(wide * (0.5 + 1.2 * blot), 0.0, d) * (0.55 + 0.45 * fract(float(i) * 0.377))); wet = max(wet, smoothstep(0.045, 0.0, abs(d - wide * 1.25)) * 0.6); near_ = max(near_, smoothstep(0.16, 0.02, abs(d - 0.05))); }
-    float under = smoothstep(${f(LINES[LINES.length - 1] + 0.02)}, ${f(LINES[LINES.length - 1] - 0.03)}, h), grey = dot(colour, vec3(0.4, 0.45, 0.15)); colour = mix(colour, vec3(1.12, 1.02, 0.86) * grey + 0.045, 0.55 * under); colour *= 1.0 - 0.45 * wet * under; colour = mix(colour, vec3(0.90, 0.865, 0.775) * (0.70 + 0.45 * blot), 0.86 * crust); colour = mix(colour, vec3(0.20, 0.225, 0.15) * (0.6 + 0.8 * blot), 0.55 * smoothstep(0.50, 0.05, h) * step(0.0, h) * (1.0 - crust));
+    float under = smoothstep(${f(LINES[LINES.length - 1] + 0.02)}, ${f(LINES[LINES.length - 1] - 0.03)}, h), grey = dot(colour, vec3(0.4, 0.45, 0.15)); colour = mix(colour, vec3(0.66, 0.615, 0.53) * (0.62 + 0.75 * g.a) * mix(vec3(1.0), vec3(0.86, 0.95, 0.93), smoothstep(1.6, 0.2, h)) + 0.12 * (grey - 0.4), 0.88 * under); colour *= 1.0 - 0.62 * wet * under; colour = mix(colour, vec3(0.96, 0.925, 0.845) * (0.74 + 0.42 * blot), 0.95 * crust); colour = mix(colour, vec3(0.20, 0.225, 0.15) * (0.6 + 0.8 * blot), 0.55 * smoothstep(0.50, 0.05, h) * step(0.0, h) * (1.0 - crust));
     // (Barnacles: rings with a dark mouth, side by side.)
-    vec2 c = lay / 0.026, i2 = floor(c); vec2 e = fract(c) - 0.5; float dice = fract(sin(dot(i2, vec2(12.9898, 78.233))) * 43758.5453), size = 0.30 + 0.18 * dice; e += 0.18 * (vec2(dice, fract(dice * 7.3)) - 0.5); float l = length(e) / size, some = step(0.45, dice * near_ * (0.35 + 1.3 * blot)) * smoothstep(1.0, 0.35, px_ / 0.026) * under; float ring_ = smoothstep(1.0, 0.75, l), mouth = smoothstep(0.42, 0.28, l); colour = mix(colour, vec3(0.80, 0.76, 0.67) * (1.0 - 0.75 * mouth), some * ring_); slope = mix(slope, e / max(l * size, 0.01) * (l > 0.35 ? 0.9 : -0.9), some * ring_ * step(0.2, l));
+    vec2 c = lay / 0.026, i2 = floor(c); vec2 e = fract(c) - 0.5; float dice = fract(sin(dot(i2, vec2(12.9898, 78.233))) * 43758.5453), size = 0.30 + 0.18 * dice; e += 0.18 * (vec2(dice, fract(dice * 7.3)) - 0.5); float l = length(e) / size, some = step(0.52, dice * near_ * (0.35 + 1.3 * blot)) * smoothstep(0.42, 0.18, px_ / 0.026) * under; float ring_ = smoothstep(1.0, 0.75, l), mouth = smoothstep(0.42, 0.28, l); colour = mix(colour, vec3(0.80, 0.76, 0.67) * (1.0 - 0.75 * mouth), some * ring_); slope = mix(slope, e / max(l * size, 0.01) * (l > 0.35 ? 0.9 : -0.9), some * ring_ * step(0.2, l));
   }
 `;
 export const CANYON_OUT = BEDS + OUTSIDE, CANYON_AIR = SHAFTS;
 /** \`UP\`: nothing yet; \`WIDE\`, \`HIGH\`: how large the pictures hang there (m) . */
 export const HALL: Look = {
-  sun: SUN, within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.0042, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
+  sun: SUN, many: MANY, within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.0042, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
   reach: (x, y, z, _t, room) => { const [, o] = ofFront(x, z); void room; return x > 6.5 || z < -6.4 || z > 6.2 || o < 0 || Math.abs(y - L2) < 0.12 && floorAt(x, z, L2) === L2 || Math.abs(y - L3) < 0.12 && floorAt(x, z, L3) === L3; },
   own: { head: "#define UP 0.0\n#define WIDE 6.4\n#define HIGH 3.2\n" + CANYON_OUT + SHAFTS, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS },
 };

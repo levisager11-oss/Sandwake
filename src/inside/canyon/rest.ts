@@ -1,6 +1,6 @@
 // Where one rests in the hanging village: a room with light clay on its walls and carpets over its boards, the low table with the board for the game of stones, and at its end a low window from wall to wall with a thin cloth before it, that is full of light all day.
 import { DOOR } from "../dunes/door";
-import { mix, TAU, WORN, WOVEN, type P3, type Room, type Stuff } from "../form";
+import { mix, TAU, WORN, WOVEN, type Opening, type P3, type Room, type Stuff } from "../form";
 import { BRASS, CLAY, GLAZED, IRON, keepIn, of, picture } from "../things";
 import { beam, board, cell, ceiling, DARK } from "./cell";
 import { CREAM, HEWN, MUD, NIGHT, POLE, ROSE, RUST, SAFFRON, TEAL, TERRA, upright, wicker, WOAD, wool } from "./kit";
@@ -16,8 +16,8 @@ export function restRoom(): Room {
     west: [{ x: -18.35, y: F + 0.95, half: 0.24, tall: 0.55, tip: 1, deep: 0.24, wide: 0.40, high: 0.75, way: LIME, lip: 0.04 }, { x: -15.35, y: F + 0.95, half: 0.24, tall: 0.55, tip: 1, deep: 0.24, wide: 0.40, high: 0.75, way: LIME, lip: 0.04 }] }), { surfaces, lamps, m, k } = c, wov = (dye: P3, st = 0): Stuff => wool(dye, st);
   ceiling(c, w, z0, z1, high, [14.75, 15.85, 17.0, 18.15, 19.2]);
   // The window: a lattice of thin poles, and before it the cloth, with the whole day behind it.
-  k.logs("lattice", POLE, [...[-1.3, -0.78, -0.26, 0.26, 0.78, 1.3].map((x) => [[[x, F + 0.6, z1 + 0.30], [x + 0.02, F + 1.86, z1 + 0.30]], 0.020, 0.017] as const), ...[0.98, 1.42].map((y) => [[[-1.75, F + y, z1 + 0.32], [1.75, F + y + 0.02, z1 + 0.32]], 0.016] as const)], { round: 6, step: 3 });
-  m.add("light cloth", { skin: WOVEN, size: 0, tint: [0.80, 0.70, 0.54], shine: 0, rough: 1 }, 26, 5, (u, v) => [mix(1.82, -1.82, u), F + mix(0.55, 1.95, v), z1 + 0.40 + 0.022 * Math.sin(u * 31) + 0.012 * Math.sin(u * 83)], (_, u, v) => [u * 3.6, v * 1.4]); surfaces[surfaces.length - 1].lets = [0.36, 0.305, 0.225];
+  k.logs("lattice", POLE, [...[-1.12, -0.35, 0.46, 1.18].map((x, i) => [[[x, F + 0.6, z1 + 0.30], [x + 0.03 * Math.sin(i * 5), F + 1.2, z1 + 0.29], [x + 0.05 * Math.sin(i * 3), F + 1.86, z1 + 0.30]], 0.024, 0.019] as const), [[[-1.75, F + 1.27, z1 + 0.32], [0, F + 1.25, z1 + 0.31], [1.75, F + 1.30, z1 + 0.32]], 0.017] as const], { round: 6, step: 3 });
+  m.add("light cloth", { skin: WOVEN, size: 0.62, tint: [0.80, 0.70, 0.54], shine: 0, rough: 1 }, 26, 5, (u, v) => [mix(1.82, -1.82, u), F + mix(0.55, 1.95, v), z1 + 0.40 + 0.022 * Math.sin(u * 31) + 0.012 * Math.sin(u * 83)], (_, u, v) => [u * 3.6, v * 1.4]); surfaces[surfaces.length - 1].lets = [0.44, 0.375, 0.27]; const openings: Opening[] = [{ kind: "window", turn: 0, near: z1, far: z1 + 0.34, wide: 3.3, low: F + 0.64, high: F + 1.80, aside: 0 }];
   k.boxes("window seat", DARK, [board(0, F + 0.60, z1 + 0.10, 1.80, 0.30, 0.05)], { ends: true });
   // The bed in the niche, with somebody's blanket.
   m.add("niche back", LIME, 5, 4, (u, v) => [w + 1.24, F + 1.76 * v, mix(az - 1.14, az + 1.14, u)], (p) => [p[2], p[1]]); m.box("bed", HEWN, w + 0.62, F, az, 0.60, 0.40, 1.07, 0, { worn: 0.05 }); m.soft("mattress", wov([0.55, 0.46, 0.32], 0.12), w + 0.62, F + 0.40, az, 0.52, 0.15, 1.03, 0, 0.3); m.soft("pillow", wov(CREAM), w + 0.66, F + 0.52, az + 0.78, 0.33, 0.15, 0.20, 0.08); m.soft("blanket", wov(RUST, 0.20), w + 0.58, F + 0.515, az - 0.60, 0.49, 0.09, 0.38, 0.05, 0.3);
@@ -34,7 +34,7 @@ export function restRoom(): Room {
   // What is woven here in winter hangs on the wall over the door side.
   m.log("wall pole", POLE, [-w + 0.12, F + 2.05, 17.62], [-w + 0.12, F + 2.05, 16.08], 0.018); void beam; void TAU; void WORN; void DOOR;
   m.box("lute body", TABLE, 2.52, F + 0.02, 19.22, 0.15, 0.46, 0.05, -0.5, { worn: 0.045 }); m.log("lute neck", POLE, [2.51, F + 0.46, 19.24], [2.60, F + 1.05, 19.36], 0.022, 0.016, 6);
-  k.lamps(lamps, [[[-w - 0.10, F + 1.13, 18.35], 0.5], [[-w - 0.10, F + 1.13, 15.35], 0.5], [[tx + 0.05, F + 1.92, tz + 0.02], 0.85, 0.72], [[1.55, F + 0.18, 16.35], 0.26]]);
+  k.lamps(lamps, [[[-w - 0.10, F + 1.13, 18.35], 0.5], [[-w - 0.10, F + 1.13, 15.35], 0.5], [[tx + 0.05, F + 1.98, tz + 0.02], 1.1, 0.72], [[1.55, F + 0.18, 16.35], 0.26], [[w - 0.12, F + 1.75, 15.55], 0.6]]);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[1.02, 15.9, 0.26]], boxes: [[tx, tz, 0.60, 0.36], [2.42, 14.72, 0.32, 0.48], [1.75, 18.85, 0.75, 0.35]] });
-  return { name: "canyon-rest", beyond: c.beyond, surfaces, lamps, openings: [], floor: () => F, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [6.0, 5.7], burn: [0.26, 0.36], white: [0.92, 1.0, 1.16], probes: { from: [-2.5, F + 0.4, 13.4], to: [3.6, F + 2.4, 19.2], step: 0.75, up: 0.8 } };
+  return { name: "canyon-rest", beyond: c.beyond, surfaces, lamps, openings, floor: () => F, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [10.5, 7.0], burn: [0.13, 0.36], white: [0.84, 1.0, 1.36], probes: { from: [-2.5, F + 0.4, 13.4], to: [3.6, F + 2.4, 19.2], step: 0.75, up: 0.8 } };
 }

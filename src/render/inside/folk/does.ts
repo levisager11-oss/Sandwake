@@ -15,7 +15,7 @@ const PI = Math.PI, TAU = 2 * PI;
 export const STANDS = 0, SEAT = 1, KNEE = 2, FLOOR = 3, LIES = 4;
 export function kindOf(s: Somebody): number {
   if (s.pace > 0.05) return STANDS; const sits = s.seat > 0.15, low = !!s.at && s.at[1] - s.y < 0.52;
-  switch (s.does) { case "sleeps": return LIES; case "sits": return SEAT; case "squats": return FLOOR; case "sews": case "plays": return sits ? SEAT : FLOOR; case "tends": return sits ? SEAT : low || !s.at ? KNEE : STANDS; case "stirs": case "kneads": return sits ? SEAT : low ? KNEE : STANDS; default: return STANDS; }
+  switch (s.does) { case "sleeps": return LIES; case "sits": return SEAT; case "squats": return FLOOR; case "sews": case "plays": return sits ? SEAT : FLOOR; case "tends": return sits ? SEAT : low || !s.at ? KNEE : STANDS; case "weaves": case "winds": return sits ? SEAT : STANDS; case "stirs": case "kneads": return sits ? SEAT : low ? KNEE : STANDS; default: return STANDS; }
 }
 
 /** All that is kept of somebody from one picture to the next. */
@@ -97,6 +97,24 @@ const mine = new Float64Array(3);
 /** From the room into the figure's own space. (`k`: how tall it is.) */
 function into(d: Doing, x: number, y: number, z: number, out: Float64Array): void { const c = Math.cos(d.yaw), s = Math.sin(d.yaw), dx = x - d.x, dz = z - d.z; out[0] = dx * c + dz * s; out[1] = y - d.y; out[2] = -dx * s + dz * c; }
 
+type Reach = (i: number, X: number, Y: number, Z: number, grip: number, bend: number, tx: number, ty: number, tz: number, much?: number, out?: number, down?: number, back?: number) => void;
+const hands_ = { x: 0, y: 0, z: 0, bends: 0, side: 0 };
+/** At a loom: a bobbin goes from one hand to the other behind the threads, is drawn tight, and then the comb beats the shoot down, twice; and a hand's breadth farther on it begins anew. */
+function weaves(d: Doing, reach: Reach, hasAt: boolean, dt: number): typeof hands_ {
+  d.first += dt * 0.42 * d.habit.lively * (0.35 + 0.65 * pauses(d, 16, 0.07, -0.40)); const beat = d.first, n = Math.floor(beat), q = beat - n, way = n % 2 ? -1 : 1, along = 0.16 * Math.sin(n * 0.7 + d.habit.dice * 9), cx = (hasAt ? d.at[0] : 0) + along * 0.7, cy = hasAt ? d.at[1] : 1.05, cz = (hasAt ? d.at[2] : -0.62) + 0.07;
+  const goes = ease(0.02, 0.30, q), draws = ease(0.34, 0.54, q) * (1 - ease(0.60, 0.74, q)), beats = ease(0.60, 0.70, q) * (1 - ease(0.94, 1.0, q)), hit = beats * (0.5 - 0.5 * Math.cos(clamp((q - 0.68) / 0.26, 0, 1) * 2 * TAU));
+  // (The hand that gives, and the one that takes.)
+  const gives = way * mix(0.17, 0.035, goes * (1 - ease(0.34, 0.5, q))), takes = -way * mix(0.045, 0.24, draws), i = way > 0 ? 0 : 1; const lift = 0.05 * draws - 0.075 * hit;
+  reach(i, cx + mix(gives, way * 0.07, beats), cy + mix(0.01, 0.10 + lift, beats), cz + 0.05 - 0.035 * goes, mix(0.62, 0.78, beats), 0.2, -way * 0.4, 0.8, -0.35, 1, 0.75, 0.6, 0.4); reach(1 - i, cx + mix(takes, -way * 0.10, beats), cy + 0.03 * draws + mix(0, 0.02, beats), cz + 0.05 + 0.05 * draws, 0.55, 0.3, way * 0.4, 0.8, -0.35, 1, 0.75, 0.6, 0.4);
+  hands_.x = cx; hands_.y = cy + 0.03; hands_.z = cz; hands_.bends = 0.10 + 0.05 * hit; hands_.side = 0.04 * way * draws; return hands_;
+}
+/** Winds a ball: one hand holds it before the breast and turns it a little now and then, the other goes round it with the thread. */
+function winds(d: Doing, reach: Reach, hips: number, back: number, dt: number): typeof hands_ {
+  const on = 0.15 + 0.85 * pauses(d, 17, 0.08, -0.42); d.first += dt * 8.2 * d.habit.lively * on; const a = d.first, tips = 0.5 * Math.sin(a * 0.11), y = hips + 0.255 + 0.012 * Math.sin(a * 0.13), z = back - 0.335;
+  reach(1, -0.055, y, z, 0.50, 0.30, 0.55 + tips * 0.4, 0.75, -0.2, 1, 0.8, 0.5, 0.4); reach(0, 0.035 + 0.075 * Math.cos(a), y + 0.035 + 0.070 * Math.sin(a), z - 0.035 + 0.035 * Math.sin(a + 0.8), 0.60, 0.25, -0.6, 0.65, -0.3, 1, 0.8, 0.5, 0.4);
+  hands_.x = 0; hands_.y = y; hands_.z = z; hands_.bends = 0.08; hands_.side = 0; return hands_;
+}
+
 /** Moves somebody on by `dt`: works out how they are now and bends their joints. Places come in metres of the room, `k` is how tall they are (1: as the pilot). */
 export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number): void {
   const { habit, gait, want: v, bones: b, face } = d, kind = kindOf(s), x = s.x / k, y = s.y / k, z = s.z / k, walks = kind === STANDS && s.pace > 0.05; d.t += dt; const t = d.t, fresh = !d.there || Math.hypot(x - d.x, z - d.z) > 2.6 + 6 * dt;
@@ -151,6 +169,8 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     tool = "needle"; const beat = t * 0.40 * habit.lively + 0.22 * Math.sin(t * 0.31), n = Math.floor(beat), q = beat - n, draw = ease(0.34, 0.62, q) * (1 - ease(0.72, 0.98, q)), poke = bell((q - 0.16) / 0.15), long = 0.8 + 0.4 * rand2(n, 5, 717), hy = v[HIPS + 1] + 0.175, hz = v[HIPS + 2] - 0.315, small = 0.005 * Math.sin(t * 8) * bell((q - 0.22) / 0.2), wander = 0.03 * noise(t * 0.07, 6, 718);
     bends(0.16 + 0.02 * draw); reach(0, 0.105 + wander + 0.17 * draw * long, hy + 0.10 * draw * long + small, hz - 0.025 * poke + 0.05 * draw, 0.66, 0.30, -0.35, 0.75, -0.55, 1, 0.8, 0.5, 0.4); reach(1, -0.105 + wander, hy - 0.005 + 0.004 * Math.sin(t * 1.1), hz + 0.015, 0.55, 0.40, 0.45, 0.80, -0.3, 1, 0.8, 0.5, 0.4); d.up[0] = -0.75; d.up[1] = 0.45 - 0.7 * draw; d.up[2] = -0.35;
     focus = pauses(d, 13, 0.07, 0.34) > 0 ? 0.3 : 1; fx = wander; fy = hy + 0.05; fz = hz - 0.03;
+  } else if ((does === "weaves" || does === "winds") && !walks) {
+    const w = does === "weaves" ? weaves(d, reach, hasAt, dt) : winds(d, reach, v[HIPS + 1], v[HIPS + 2], dt); bends(w.bends, w.side); focus = pauses(d, 15, 0.06, 0.36) > 0 ? 0.35 : 1; fx = w.x; fy = w.y; fz = w.z;
   } else if (does === "tends" && !walks) {
     tool = "poker"; const tx = hasAt ? ax : 0.1, ty = hasAt ? ay : 0.1, tz = hasAt ? az : -1.1, act_ = pauses(d, 3, 0.11, -0.08); d.first += dt * (0.3 + 2.4 * act_); const stir = act_ * (0.075 * Math.sin(d.first * 1.7) + 0.03 * Math.sin(d.first * 3.9)), prod = act_ * 0.07 * Math.max(0, Math.sin(d.first * 0.9)), seatY = v[HIPS + 1];
     // The iron points into the fire, held as far from it as it is long.
