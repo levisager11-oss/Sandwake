@@ -21,15 +21,18 @@ for part, floor in ((slice(0, 3), 0.004), (slice(3, 6), 0.03)):
     way = slice(part.start + 6, part.stop + 6); l = lum(A[:, part])
     # A texel far brighter than those round it was hit by a lucky ray: it takes the middle of its neighbours.
     mid = np.median(np.where(w[:, :16] > 0.05, l[i[:, :16]], l[:, None]), 1); A[:, part] *= np.minimum(1, (1.3 * mid + floor * 0.3) / np.maximum(l, 1e-6))[:, None]
-    for _ in range(2):
-        l = lum(A[:, part]); g = w * np.exp(-((l[i] - l[:, None]) / (0.13 * l[:, None] + floor)) ** 2); g[:, 0] += 1e-6; g /= g.sum(1, keepdims=True)
+    for turn in range(3):
+        # (What is an edge and what is noise is asked of a picture that has been smoothed before: noise looks like edges everywhere.)
+        l = lum(A[:, part]); l = (w * l[i]).sum(1) / np.maximum(w.sum(1), 1e-6) if turn < 2 else l; g = w * np.exp(-((l[i] - l[:, None]) / (0.13 * l[:, None] + floor)) ** 2); g[:, 0] += 1e-6; g /= g.sum(1, keepdims=True)
         for q in (part, way): A[:, q] = np.einsum("ik,ikj->ij", g, A[i][:, :, q])
 # (What lies inside of something knows nothing of its own: it takes what the nearest places have that face the same way.)
 bad = np.flatnonzero(~good); fine = np.flatnonzero(good)
 if len(bad): d, j = cKDTree(P[fine, :3]).query(P[bad, :3], 24, workers=-1); j = fine[j]; g = (np.clip(np.einsum("ij,ikj->ik", P[bad, 3:], P[j, 3:]), 0, 1) ** 4 + 1e-4) / (d + 0.02) ** 2; g /= g.sum(1, keepdims=True); A[bad] = np.einsum("ik,ikj->ij", g, A[j])
 print("%d of %d places lie inside of something" % (len(bad), S))
-i, w = round_about(V, 14, 0.55); w /= w.sum(1, keepdims=True)
-for k in range(c["suns"]): suns[:, k] = np.einsum("ik,ikj->ij", w, suns[i, k])
+# (Points of the mesh lie closer or wider apart: each asks as far round as its neighbours are.)
+d, i = cKDTree(V[:, :3]).query(V[:, :3], 16, workers=-1); far = np.clip(1.25 * d[:, 5], 0.3, 1.6)[:, None]; w = np.exp(-(d / far) ** 2) * np.clip(np.einsum("ij,ikj->ik", V[:, 3:], V[i, 3:]), 0, 1) ** 10 * np.exp(-(np.einsum("ikj,ij->ik", V[i, :3] - V[:, None, :3], V[:, 3:]) / (0.012 + 0.10 * d)) ** 2); w[:, 0] += 1e-6; w /= w.sum(1, keepdims=True)
+for _ in range(2):
+    for k in range(c["suns"]): suns[:, k] = np.einsum("ik,ikj->ij", w, suns[i, k])
 
 M = np.zeros((n * n, 12), np.float32); used = np.zeros(n * n, bool); M[at] = A; used[at] = True; M = M.reshape(n, n, 12); used = used.reshape(n, n); own = np.zeros((n, n), np.int32)
 for k, q in enumerate(c["charts"]): own[q["y"] - 1 : q["y"] + q["h"] + 1, q["x"] - 1 : q["x"] + q["w"] + 1] = k + 1
