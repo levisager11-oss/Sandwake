@@ -20,7 +20,7 @@ export const VIEW = { x: -3.55, sill: 1.05, half: 0.62, high: 1.75 } as const;
 export const PANE = { half: 0.85, sill: 0.78, high: 3.05, deep: 0.40 } as const, ROSE = { y: 4.85, r: 2.15 } as const, FAN = { y: 6.35, r: 1.25 } as const;
 
 export const BLOCK: Stuff = of(ASHLAR, [0.885, 0.884, 0.876], 1, 0.05), CRUST: Stuff = of(WORN, [0.865, 0.863, 0.853], 0.9, 0.09), VAULT: Stuff = of(COURSES, [0.89, 0.889, 0.882], 0.8, 0.04), SMOOTH: Stuff = of(LIMED, [0.885, 0.884, 0.876], 1, 0.06), CUT: Stuff = of(WORN, [0.885, 0.884, 0.876], 0.8, 0.10, 0);
-export const BONE: Stuff = of(WORN, [0.66, 0.565, 0.43], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
+export const BONE: Stuff = of(WORN, [0.71, 0.645, 0.545], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
 export const BLUE: P3 = [0.070, 0.135, 0.330];
@@ -71,7 +71,7 @@ export function saltHall(): Room {
       m.wall(name, BLOCK, A(0), B(0), wall, { half: DOOR.half + 0.005, high: DOOR.high + 0.008, tip: DOOR.tip, deep: 0.66, band: 0.22 }); beyond.push(behind((x, y, q) => at(x, y, q), 0.70, -1, 0.42)); m.add(name + " floor", CRUST, 2, 2, (u, v) => at(mix(-0.95, 0.95, u), 0, mix(0.62, -0.02, v) * -1 + 0.60), onFloor);
       // (Its curtain, drawn aside: see dunes/hall.ts.)
       const { x: cx, half: ch, z: cz } = CURTAIN, q0 = cz - 12.6, top = 2.74; m.log(name + " pole", GREY_WOOD, at(cx + ch + 0.16, top, q0), at(-1.30, top, q0), 0.022); for (const x of [cx + ch + 0.08, -1.22]) m.log(name + " pole rest " + x, GREY_WOOD, at(x, top - 0.03, q0 - 0.02), at(x, top - 0.03, 0.05), 0.016, 0.016, 5);
-      m.add(name + " cloth", woven(BLUE, 0.30), 42, 6, (u, v) => { const t = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = q0 + (0.074 * Math.sin(t) + 0.018 * Math.sin(t * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j); continue;
+      m.add(name + " cloth", woven([0.105, 0.20, 0.44]), 42, 6, (u, v) => { const t = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = q0 + (0.074 * Math.sin(t) + 0.018 * Math.sin(t * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j); continue;
     }
     const shape = arch(ph, pt, 0.95); m.wall(name + " foot", BLOCK, A(0), B(0), sill); m.wall(name, BLOCK, A(sill), B(sill), wall - sill, { half: ph, high: pt, tip: 0.95, deep: pd, band: 0.16 });
     { const s = surfaces.length; m.add("pane " + name, LUCENT, 14, 4, (u, v) => { const [x, y] = shape(1 - u), k2 = v; return at(mix(x, 0, k2), sill + mix(y, 0, k2), pd - 0.01); }, (p) => [p[2] * e, p[1]]); surfaces[s].lets = THROUGH; }
@@ -132,7 +132,7 @@ export function saltHall(): Room {
   boxes.push([-4.75, 11.0, 0.44, 1.52], [4.72, 1.2, 0.44, 1.22], [-4.75, -11.3, 0.44, 1.52], [4.84, 13.85, 0.34, 0.75], [-4.65, -14.65, 0.62, 0.42], [5.2, 12.3, 0.45, 0.6], [-5.25, -5.05, 0.35, 0.30], [-5.25, -8.25, 0.35, 0.25], [SLUICE.x, SLUICE.z, 0.24, 0.36]); feet.push([3.35, -0.2, 0.27], [-3.1, 6.2, 0.27]);
   const keep = keepIn({ free: ways, round: feet, boxes });
   return {
-    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 12, eyes: [3.0, 4.6], burn: [0.06, 0.34], white: [0.92, 1.0, 1.16], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
+    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 12, eyes: [3.35, 4.6], burn: [0.06, 0.34], white: [0.92, 1.0, 1.16], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
     floor(x, z) {
       if (Math.abs(x) <= P && z < BASIN.from && z > BASIN.z0 - 0.62) return Math.max(BASIN.floor, -BASIN.high * Math.ceil((BASIN.from - z) / BASIN.run)); if (Math.abs(x) < P && POOLS.some((q) => z > q.z0 && z < q.z1)) return -Infinity; return 0;
     },

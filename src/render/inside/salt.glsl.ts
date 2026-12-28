@@ -29,8 +29,20 @@ const PANES = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) {
   }
 `;
 /** Everything that lies in the water, or has just come out of it. */
-/** The floor: white and rough at the edges, darker and smooth where people walk. */
-const FLOOR = /* glsl */`  if (n.y > 0.9 && vPos.y > -0.02 && vPos.y < 0.004 && skin == 13) { vec4 far_ = textureGrad(uStone, vec3(vLay * 0.09 + 0.31, 3.0), lx * 0.09, ly * 0.09); float x = abs(vPos.x), way = smoothstep(1.25, 0.35, abs(x - 3.75) + (far_.a - 0.6) * 2.6), cross_ = vPos.z > 12.7 || vPos.z < -15.4 ? smoothstep(4.4, 2.8, x) : 0.0; way = max(way, cross_); colour *= mix(vec3(1.06), vec3(0.80, 0.785, 0.75), way * 0.85); slope *= mix(1.25, 0.45, way); smooth_ = mix(0.05, 0.20, way); }
+/** The crust of a salt lake breaks into plates as wide as a stride, and along every crack white salt grows up into a ridge. `plates`: how near a place is to a ridge (x), and which way that lies (yz). */
+const PLATES = /* glsl */`
+vec3 plates(vec2 p) {
+  vec2 i = floor(p), f0 = fract(p), a = vec2(0.0), b = vec2(0.0); float d1 = 9.0, d2 = 9.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), k = i + g, r = g + 0.5 + 0.40 * sin(vec2(dot(k, vec2(127.1, 311.7)), dot(k, vec2(269.5, 183.3)))) - f0; float d = dot(r, r); if (d < d1) { d2 = d1; b = a; d1 = d; a = r; } else if (d < d2) { d2 = d; b = r; } }
+  vec2 way = normalize(b - a + 1e-5); return vec3(dot(0.5 * (a + b), way), way);
+}
+`;
+/** The floor: white and rough at the edges, smooth where people walk; there the ridges are worn down. */
+const FLOOR = /* glsl */`  if (n.y > 0.9 && vPos.y > -0.02 && vPos.y < 0.004 && skin == 13) {
+    vec4 far_ = textureGrad(uStone, vec3(vLay * 0.13 + 0.31, 3.0), lx * 0.13, ly * 0.13); float x = abs(vPos.x), way = smoothstep(1.35, 0.30, abs(x - 3.75) + (far_.a - 0.6) * 2.2), cross_ = vPos.z > 12.9 || vPos.z < -15.4 ? smoothstep(4.4, 2.8, x) : 0.0; way = max(way, cross_);
+    vec3 e = plates(vPos.xz * 1.15 + (far_.rg - 0.5) * 0.35); float wide = 0.055 + 0.05 * far_.a + 0.6 * length(vec2(lx.x, ly.y)), ridge = (1.0 - smoothstep(0.0, wide, e.x + 0.030 * (g.b - 0.5))) * mix(1.0, 0.62, way), fade = clamp(1.4 - dist / 16.0, 0.0, 1.0);
+    colour *= mix(1.0, 0.90, way) * (1.0 + 0.24 * ridge) * (1.0 - 0.16 * exp(-e.x * 6.0) * (1.0 - ridge)); slope = slope * mix(1.1, 0.5, way) - e.yz * vec2(1.0, -1.0) * ridge * smoothstep(0.0, 0.03, e.x) * 0.95 * fade; smooth_ = mix(0.05, 0.16, way) * (1.0 - 0.7 * ridge);
+  }
 `;
 /** Crystals: every face is flat and flashes when it stands right to a lamp; a little light goes through them. Shells: ribs from the hinge outwards, and the rings of their years. */
 const GROWN = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { vec3 face = normalize(cross(px, py) + 1e-9); face *= sign(dot(face, v) + 1e-6); tilt += (face - n) * 0.92; slope *= 0.2; colour *= 0.92 + 0.22 * fract(sin(dot(floor(face * 7.0), vec3(12.9, 78.2, 37.7))) * 4375.5); }
@@ -65,7 +77,7 @@ const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
 export const SALT_HALL: Look = {
   sun: PLAIN_SUN, within: `abs(p.x) < ${f(SALT.w + 0.1)}`, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", windows: true, dust: 0.0042, ends: `smoothstep(${f(SALT.w + 0.02)}, ${f(SALT.w - 0.1)}, abs(vW.x))`, panes: `skin == 11 && vPos.y > ${f(SALT.wall + 0.3)}`,
   reach: (x, y, _z, t) => t > 0.6 && Math.abs(x) > SALT.w || y > SALT.wall && t > 1 && (x / SALT.w) ** 2 + ((y - SALT.wall) / SALT.rise) ** 2 > 1.02,
-  own: { head: WATER + NET, stuff: FLOOR, glows: PANES, last: UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),
+  own: { head: WATER + NET + PLATES, stuff: FLOOR, glows: PANES, last: UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),
 };
 
 /** So many lamps stand in the water upside down, and so many people. */
