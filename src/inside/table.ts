@@ -2,6 +2,8 @@
 import type { Solid } from "../walk/walker";
 import type { Haven } from "../world/havens";
 import { WIND } from "../world/dunes";
+import { faceOf } from "../world/facing";
+import { ladderOf } from "../world/ladders";
 import { BUILT, kindOf, type Kind } from "./trail";
 
 /** Which inside lies behind the gate of a haven; null: it stays shut. */
@@ -12,12 +14,19 @@ const LEE = Math.atan2(WIND.z, WIND.x), MASTS = [[-1.25, 28.6], [-0.68, 28.6], [
 export const GATE = { out: 30.0, wide: 1.8, deep: 1.7 } as const;
 export interface Gate { /** Where one stands before it, and where one looks to see it. */ x: number; y: number; z: number; yaw: number; /** The middle of it, and in which direction from the middle of the table it lies (from x towards z). */ at: { x: number; z: number }; way: number }
 
+/** Straight across from the haven its bridge comes in, and there one is met: so far beside that the gate stands (radians, round the middle of the table); and no nearer. Nobody shall stand in the way in. */
+const BESIDE = 0.44, LEAST = 0.38;
 const known = new WeakMap<Haven, Gate>();
-/** On the side of the wall, or as near to it as masts and fire leave room. */
+/** On the side of the haven, beside the bridge, or as near to that as masts and fire leave room. */
 export function gateOf(h: Haven): Gate {
   let g = known.get(h); if (g) return g;
-  const to = Math.atan2(-Math.cos(h.wall), Math.sin(h.wall)), free = (way: number): boolean => { const x = Math.cos(way) * GATE.out, z = Math.sin(way) * GATE.out; return [...MASTS, FIRE].every(([a, r]) => Math.hypot(Math.cos(LEE + a) * r - x, Math.sin(LEE + a) * r - z) > 4.6); };
-  let way = to; for (let k = 1; k < 40 && !free(way); k++) way = to + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.09;
+  const face = faceOf(h), to = Math.atan2(-Math.cos(face), Math.sin(face)), first = (h.i + h.j) % 2 ? 1 : -1;
+  const free = (way: number, beside: number): boolean => {
+    const x = Math.cos(way) * GATE.out, z = Math.sin(way) * GATE.out; if (![...MASTS, FIRE].every(([a, r]) => Math.hypot(Math.cos(LEE + a) * r - x, Math.sin(LEE + a) * r - z) > 4.6)) return false;
+    // (Farther round there may be the ladder: see `seekLadder`.)
+    const l = beside > 0.5 ? ladderOf(h) : null; return !l || Math.hypot(l.top.x - h.x - x, l.top.z - h.z - z) > 4.2;
+  };
+  let way = to + first * BESIDE; seek: for (let k = 0; k < 90; k++) { const beside = BESIDE + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.02; if (beside < LEAST) continue; for (const e of [first, -first]) if (free(to + e * beside, beside)) { way = to + e * beside; break seek; } }
   const c = Math.cos(way), s = Math.sin(way), near = GATE.out - GATE.deep - 1.1;
   g = { x: h.x + c * near, y: h.table.top, z: h.z + s * near, yaw: Math.atan2(c, -s), at: { x: h.x + c * GATE.out, z: h.z + s * GATE.out }, way }; known.set(h, g); return g;
 }

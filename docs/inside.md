@@ -37,6 +37,7 @@ Everybody has the house to themselves: rooms, people, what works, the tile and t
 
 - Everything is a `Surface`: a function of u and v, with a stuff. `src/inside/things.ts` has walls with arches, boxes with worn edges, turned things, cushions, cloths, logs, lamps, carpets. Seen from the side one looks at it from, u goes right and v up.
 - **The gate** of the great room lies in the direction of +z; one comes in there and looks to -z. Way out: `|x| < 1.6` and `z > gate.z - 1.5`.
+- **From outside** the gate is a little house on the table. From afar it is a part of the haven's mesh (`render/havens/gate.ts`); nearer than 34 m a finer one takes its place, point by point of the picture (`doorway.ts`, one more call, 14,000 triangles), and in the abandoned havens a dark one with rags in it. Both have the same outlines: whoever changes one changes the other. It stands beside the bridge, and nobody is placed before it (`gateOf` in `inside/table.ts`, `before` in `gate.ts`, `tests/gate.test.ts`).
 - **A side room** has its door in the direction of -z: the hall's wall ends at z = 13.2, the room begins at z = 14 (`DOORWAY`), the door is `DOOR` in `dunes/door.ts` for all havens, and `behind(...)` closes it for whoever works out the light. The house puts the room in its place with `turn`, `x`, `z`. So one door, one curtain (`hangs: 2 + j` on a cloth of the hall, `CURTAIN`, `CLOTH`), one way of walking through for all.
 - Heights are the same in all parts: a room that lies lower has its floor lower in its own form.
 - The hidden room is never behind a plain door. At least two quiet signs lead there (a draught, light through a crack, wear on the floor, a sound), and somebody shows the way after two minutes.
@@ -47,6 +48,7 @@ Everybody has the house to themselves: rooms, people, what works, the tile and t
 ## Light
 
 - Worked out beforehand by `tools/bake` for each room: `node tools/bake/bake.mjs <room> <samples> <threads>`. 14 samples are good enough to look at; the final 96 to 128 come at the very end. **After any change of the form, `nu`, `nv` or `gives`/`lets` it has to be worked out again**, or the room refuses to appear.
+- Points of the mesh that lie behind a wall or inside of a bench may lie in the sun there, and that shines out under it. The program now asks their neighbours instead; still nothing should reach much farther behind a wall than it has to.
 - It knows: lamps, fires (`fire`), holes and windows (`openings`), surfaces that glow by themselves (`gives`: glowing iron, a lamp of salt), and thin ones that daylight shines through (`lets`: salt, oiled paper, sailcloth). It mixes with the hour: daylight, 24 places of the sun, lamps.
 - `spread` of a surface says how large it lies on the light map, if that shall be another size than its own: finer where one stands before it, coarser far up in the dark; and many bars packed into one piece have to say it.
 - `uFlare` (a uniform of every room, 1): what works in a haven may let all lamps and fires of the hall burn brighter for a moment; people and moving things get it too.

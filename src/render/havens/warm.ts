@@ -2,7 +2,9 @@
 // with flags, and light in every other window.
 import { WIND } from "../../world/dunes";
 import { rand2 } from "../../world/noise";
+import { roomOf } from "../../inside/table";
 import type { CavePlan, Floor } from "./caves";
+import { before } from "./gate";
 import { burrow, house, plug, type House } from "./house";
 import { INDIGO, type Kit, LINEN, MADDER, OCHRE, ROSE, SAGE, SITS, STANDS } from "./kit";
 import { CLEFT, GALLERY, layout, STACK, STEPS } from "./layout";
@@ -37,10 +39,11 @@ export function* row(k: Kit, f: Floor, from: number, to: number, o: RowPlan, out
     yield;
   }
 }
-/** The masts and the fire that stand on every table on its lee side: nothing may be put there. */
+/** The masts and the fire that stand on every table on its lee side, and the gate: nothing may be put there. */
 export function onFire(s: Site): (x: number, z: number) => boolean {
   const down = Math.atan2(WIND.z, WIND.x), c = Math.cos(s.face), q = Math.sin(s.face), list = [-1.25, -0.68, 0.16, 0.74, 1.32].map((o) => [28.6, down + o]).concat([[25.5, down]]).map(([r, a]) => { const wx = Math.cos(a) * r, wz = Math.sin(a) * r; return [c * wx + q * wz, s.far + c * wz - q * wx]; });
-  return (x, z) => list.some(([a, b]) => Math.hypot(a - x, b - z) < 4.2);
+  const door = roomOf(s.haven) ? before(s) : null; // (nor before the gate)
+  return (x, z) => list.some(([a, b]) => Math.hypot(a - x, b - z) < 4.2) || !!door && door(x, z, 1.6);
 }
 /** The tops of those masts: birds like them best (see rocks/marks.ts). */
 export function mastTops(k: Kit, s: Site): void {
