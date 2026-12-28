@@ -21,7 +21,7 @@ export interface Stroller {
   there: boolean;
   x: number; y: number; z: number; yaw: number; pitch: number; pace: number; gait: number; slide: number; deed: Deed; done: number;
   hear(w: OnFoot, ago: number, now: number): void;
-  /** On to the picture shown `now` (ms). `ground`: feet stand on it (not when sitting). */
+  /** On to the picture shown `now` (ms). `ground`: feet stand on it (not when sitting), if that is where they are: whoever stands on a deck or a stair above it stays up there. */
   step(now: number, ground: ((x: number, z: number) => number) | null): void;
 }
 /** So much later than the words arrive they are shown (ms): the next word is there by then, even if it is a little late or one is lost. More after a gap, and never more than this in all. */
@@ -60,7 +60,7 @@ export function createStroller(): Stroller {
   const wish = (): number => Math.min(LATEST, ago0 + SPARE + sway);
   function put(ground: ((x: number, z: number) => number) | null): void {
     s.x = at.x + dx; s.z = at.z + dz; s.yaw = turned(at.yaw + dyaw); s.gait = at.gait + dgait; s.pitch = at.pitch; s.pace = at.pace; s.slide = at.slide;
-    s.y = ground ? Math.max(at.y - 1, Math.min(at.y + 1, ground(s.x, s.z))) : at.y;
+    s.y = ground && Math.abs(ground(at.x, at.z) - at.y) < 0.5 ? ground(s.x, s.z) : at.y;
   }
   /** Where they were at that moment: writes `at`, the deed and how far on it was. */
   function way(t: number): void {

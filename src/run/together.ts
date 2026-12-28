@@ -32,12 +32,14 @@ export interface Facts {
   flare: number;
   /** Has chosen what to improve (or, come too late for this leg, wants to be on the next); and the way chosen, -1 for none. */
   fixed: boolean; vote: number;
+  /** Has gone into a haven, and is still in there. */
+  inside: boolean;
   /** One's aircraft is tied down, or one shelters beside one that is; and how far one is before the front of the storm (m), less than 0 inside. */
   tied: boolean; ahead: number;
   /** One's own rope to the great load holds. */
   holds: boolean;
 }
-export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1, tied: false, ahead: 9999, holds: true });
+export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1, inside: false, tied: false, ahead: 9999, holds: true });
 
 /** Something huge that those who fly this way carry together, and what it brings each of them. */
 export interface Great { kind: LoadKind; worth: number; /** Who has a rope, in this order. */ who: string[] }
@@ -70,7 +72,7 @@ export interface Shared {
   got: Record<string, number>;
   /** Friends whose rescue has been paid already. */
   saved: string[];
-  /** The ways on from the haven, and when the group sets out (s). */
+  /** The ways on from the haven, and when the group sets out (s). 0: that is not settled, for somebody is still inside. */
   offers: Spot[]; until: number;
   /** How long the storm has stood over the haven (s). */
   stood: number;
@@ -154,6 +156,12 @@ function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): Spot {
   return s.offers[first ?? Math.max(0, many.indexOf(most))];
 }
 
+/** Whether it is time to choose the way: nobody is inside of the haven (any more), or more than half of those who fly want to go on, which whoever stands outside says by having chosen. */
+function goes(s: Shared, facts: ReadonlyMap<string, Facts>): boolean {
+  const all = s.crew.map((who) => facts.get(who)).filter((f) => !!f), wants = all.filter((f) => !f.inside && f.leg === s.leg!.n && f.fixed && f.vote >= 0);
+  return !all.some((f) => f.inside) || wants.length * 2 > all.length;
+}
+
 /**
  * On to `t` (s). `facts`: what everybody says who is there; whoever is missing has left. `ways`: the havens one can fly on to. Gives back a new
  * state and leaves the old one as it is.
@@ -179,8 +187,10 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   if (s.stage === "haven") {
     const here = [...facts.keys()];
     if (!here.length) { s.stage = "over"; return s; }
-    if (here.every((who) => { const f = facts.get(who)!; return f.leg !== leg.n ? !s.crew.includes(who) : f.fixed && f.vote >= 0; })) s.until = Math.min(s.until, t + SOON);
-    if (t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; const who = [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], to = chosen(was, facts); leave(s, who, { x: at[0], z: at[1] }, at, to, gap(leg.n, Math.max(0, won)), t, 0, who.length > 1 ? greatOn(was, to) : null); }
+    // (Whoever goes in again before it is time stops the clock; it begins anew once they are out.)
+    if (!goes(s, facts)) s.until = 0; else s.until ||= t + CHOOSES;
+    if (s.until && here.every((who) => { const f = facts.get(who)!; return f.leg !== leg.n ? !s.crew.includes(who) : f.fixed && f.vote >= 0 && !f.inside; })) s.until = Math.min(s.until, t + SOON);
+    if (s.until && t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; const who = [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], to = chosen(was, facts); leave(s, who, { x: at[0], z: at[1] }, at, to, gap(leg.n, Math.max(0, won)), t, 0, who.length > 1 ? greatOn(was, to) : null); }
     return s;
   }
 
@@ -210,6 +220,6 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   const there = s.crew.some((who) => doing(who) === "arrived"), up = out.some((who) => doing(who) === "flies" || doing(who) === "lands"), late = s.stood >= STANDS;
   if (!there && (!up || late)) { settle(s, facts, true); s.stage = "over"; return s; }
   if (late) s.lost = [...s.lost, ...out];
-  if (late || !out.length) { settle(s, facts, false); s.stage = "haven"; s.until = t + CHOOSES; }
+  if (late || !out.length) { settle(s, facts, false); s.stage = "haven"; s.until = goes(s, facts) ? t + CHOOSES : 0; }
   return s;
 }
