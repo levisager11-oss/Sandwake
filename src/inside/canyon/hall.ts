@@ -25,7 +25,7 @@ export function canyonHall(): Room {
   // --- The rock ----------------------------------------------------------------------------------------------------------------
   const door = (x: number, y: number): Way => ({ x, y, half: DOOR.half + 0.005, tall: DOOR.high + 0.008, tip: DOOR.tip, deep: 0.62, wide: 1.75, high: 2.95, way: HEWN });
   k.rock("east", EAST, N - 0.1, S + 0.1, L1 - 0.2, 17.5, { out: 0.40, shape: (x, y) => leans(y) + 0.25 * Math.sin(x * 0.55 + 1) * smooth(5, 9, y) + round_(6.3 - x, y), doors: [{ x: KITCHEN.z, y: L1, half: KITCHEN.half, tall: KITCHEN.tall, tip: 0.55, deep: KITCHEN.deep, wide: 1.75, high: 2.75 }, door(-3.3, L2), door(3.3, L2)], step: 0.9, rows: 1.15 });
-  k.rock("north", NORTH, -5.50, E + 0.1, L1 - 0.2, 18.6, { out: 0.38, shape: (x) => niche(x), doors: [{ x: HATCH.x, y: L3, half: HATCH.half, tall: HATCH.tall, tip: 0.9, deep: 0.75, wide: 0.80, high: 2.55, way: ROCK }, { ...door(5.85, L2), wide: 1.25 }], step: 1.0, rows: 1.15 });
+  k.rock("north", NORTH, HATCH.x - 0.80, E + 0.1, L1 - 0.2, 18.6, { out: 0.38, shape: (x) => niche(x), doors: [{ x: HATCH.x, y: L3, half: HATCH.half, tall: HATCH.tall, tip: 0.9, deep: 0.75, wide: 0.80, high: 2.55, way: ROCK }, { ...door(5.85, L2), wide: 1.25 }], step: 1.0, rows: 1.15 });
   k.rock("south", SOUTH, -E - 0.1, 8.25, L1 - 0.2, 17.5, { out: 0.38, shape: (x, y) => leans(y) * 0.8 + round_(x + 7.2, y), doors: [{ x: 0, y: L1, half: GATE.half, tall: GATE.tall, tip: 0.9, deep: GATE.deep, wide: 1.95, high: 3.55, way: HEWN }, { x: -LOOKOUT.x, y: LOOKOUT.sill, half: LOOKOUT.half, tall: LOOKOUT.high, tip: 1, deep: LOOKOUT.deep, wide: 1.1, high: 2.6, way: HEWN }], step: 0.9, rows: 1.15 });
   // Before the loom the floor ends, and the rock goes on down.
   k.rock("deep north", NORTH, -4.35, 4.1, -10.5, L1 - 0.2, { shape: (x) => niche(x), rows: 1.7, step: 1.6 }); k.rock("deep east", (x, y, o) => [3.78 - o, y, x], -6.9, 0.3, -10.5, L1 - 0.06, { out: 0.22, rows: 1.7, step: 1.2 });
@@ -173,6 +173,7 @@ export function canyonHall(): Room {
 
   // --- The window to one's aircraft, and the bench before it ---------------------------------------------------------------------------------
   openings.push({ kind: "window", turn: 0, near: S, far: S + LOOKOUT.deep + 0.3, wide: LOOKOUT.half * 2, low: LOOKOUT.sill, high: LOOKOUT.sill + LOOKOUT.high - 0.12, aside: -LOOKOUT.x });
+  { const x = LOOKOUT.x, h = LOOKOUT.half + 0.02; m.add("window sill", HEWN, 2, 3, (u, v) => [mix(x + h, x - h, u), LOOKOUT.sill, mix(S - 0.06, S + LOOKOUT.deep, v)], onFloor); }
   k.boxes("bench by the window", POLE, [upright(LOOKOUT.x, L2 + 0.41, LOOKOUT.bench, 0.75, 0.05, 0.17), upright(LOOKOUT.x - 0.6, L2, LOOKOUT.bench, 0.035, 0.41, 0.14), upright(LOOKOUT.x + 0.6, L2, LOOKOUT.bench, 0.035, 0.41, 0.14)], { ends: true });
 
   // Two more: under the shelves beside the gate, and high up, where one looks out over the canyon.
