@@ -195,8 +195,8 @@ export function createMap(root: HTMLElement): MapUi {
     for (const { h, px, py, away } of trail(v)) {
       if (!away) { mark(g, v, "wave", h.x - 19 * v.d / v.k, h.z - 10 * v.d / v.k, 1); continue; }
       // (Beyond the edge: the wave, which way, and how far.)
-      const a = Math.atan2(v.oz + h.z * v.k - v.h / 2, v.ox + h.x * v.k - v.w / 2); mark(g, v, "wave", (px - v.ox) / v.k, (py - v.oz) / v.k, 1); g.save(); g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(17 * d, -5 * d); g.lineTo(22 * d, 0); g.lineTo(17 * d, 5 * d); g.lineWidth = 1.8 * d; g.strokeStyle = "#1d5a86"; g.stroke(); g.restore();
-      g.font = `${11.5 * d}px ${getComputedStyle(box).fontFamily}`; g.fillStyle = "#1d5a86"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(distance(h), clamp(px, 34 * d, v.w - 34 * d), py + (py > v.h / 2 ? -19 : 19) * d);
+      const a = Math.atan2(v.oz + h.z * v.k - v.h / 2, v.ox + h.x * v.k - v.w / 2), down = py > v.h / 2 ? -1 : 1, tx = clamp(px, 34 * d, v.w - 34 * d); g.save(); g.fillStyle = "rgba(236, 226, 202, 0.94)"; g.beginPath(); g.arc(px, py, 16 * d, 0, Math.PI * 2); g.roundRect(tx - 28 * d, py + down * 23 * d - 8 * d, 56 * d, 16 * d, 8 * d); g.fill(); g.restore(); mark(g, v, "wave", (px - v.ox) / v.k, (py - v.oz) / v.k, 1); g.save(); g.translate(px, py); g.rotate(a); g.beginPath(); g.moveTo(17 * d, -5 * d); g.lineTo(22 * d, 0); g.lineTo(17 * d, 5 * d); g.lineWidth = 1.8 * d; g.strokeStyle = "#1d5a86"; g.stroke(); g.restore(); g.save();
+      g.font = `${11.5 * d}px ${getComputedStyle(box).fontFamily}`; g.fillStyle = "#1d5a86"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(distance(h), tx, py + down * 23 * d); g.restore();
     }
     if (goal) chosen(g, v, goal.x, goal.z, sewn);
     for (const m of mates) friend(g, v, m.x, m.z, m.heading, COLOURS[m.seat] ?? "#fff", m.id === met);

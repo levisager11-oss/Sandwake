@@ -105,7 +105,8 @@ static void oneSun(int i) {
     V p = p0, n = s->n, T = v(1, 1, 1);
     for (int b = 0; b < bounces; b++) {
       V d = round_(n, &r); float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; V m = t->n; if (dot(m, d) > 0) break; { V l = lets[t->of]; if (l.x + l.y + l.z > 0) for (int q = 0; q < nsun; q++) { float c = -dot(m, suns[q]); if (c > 0) o[q] = add(o[q], mul(mulv(T, l), c)); } } T = mulv(T, albedo[t->of]); p = add(add(p, mul(d, far)), mul(m, 2e-3f)); n = m;
-      for (int q = 0; q < nsun; q++) { float c = dot(n, suns[q]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[q], &away, 1) < 0) o[q] = add(o[q], mul(T, c)); }
+      // (What has come in through a small hole is spent after four walls; only what shines through the walls themselves goes on.)
+      if (b < 4) for (int q = 0; q < nsun; q++) { float c = dot(n, suns[q]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[q], &away, 1) < 0) o[q] = add(o[q], mul(T, c)); }
     }
   }
   for (int q = 0; q < nsun; q++) o[q] = mul(o[q], 1.0f / sunSamples);
@@ -128,7 +129,7 @@ static void probe(int i) {
       float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; if (dot(t->n, d) > 0) { if (!b) backs++; break; }
       S1 = add(S1, mulv(T, throughIt(t->of, t->n, &r))); L1 = add(L1, mulv(T, gives[t->of])); { V l = lets[t->of]; if (l.x + l.y + l.z > 0) for (int u = 0; u < nsun; u++) { float c = -dot(t->n, suns[u]); if (c > 0) sun[u] = add(sun[u], mul(mulv(T, l), c)); } }
       T = mulv(T, albedo[t->of]); n = t->n; p = add(add(p, mul(d, far)), mul(n, 2e-3f)); S = add(S, mulv(T, fromSky(p, n, &r, &w2))); L = add(L, mulv(T, fromLamps(p, n, &r, &w2)));
-      if (b < bounces - 1) for (int u = 0; u < nsun; u++) { float c = dot(n, suns[u]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[u], &away, 1) < 0) sun[u] = add(sun[u], mul(T, c)); }
+      if (b < 3) for (int u = 0; u < nsun; u++) { float c = dot(n, suns[u]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[u], &away, 1) < 0) sun[u] = add(sun[u], mul(T, c)); }
       d = round_(n, &r);
     }
     S = add(most(S, 0.5f), S1); L = add(most(L, 6.0f), L1); o.sky = add(o.sky, S); o.skyWay = add(o.skyWay, mul(first, lum(S))); o.skyAll += lum(S); o.lamp = add(o.lamp, L); o.lampWay = add(o.lampWay, mul(first, lum(L))); o.lampAll += lum(L);
