@@ -14,6 +14,8 @@ export interface Look {
   within?: string;
   /** Its floor is laid in rings round the middle. */
   rings?: boolean;
+  /** GLSL: how dirt colours the foot of a wall. */
+  foot?: string;
   /** GLSL, a condition: here a surface may have holes in it, that are drawn as panes before the sky (`vPos`, `skin`). */
   panes: string;
   /** GLSL: where a beam ends (`vW`), 0 to 1. */
@@ -23,7 +25,7 @@ export interface Look {
   /** Bright sky behind its open windows. */
   windows?: boolean;
   /** GLSL before `main` of its walls; in it, once their stuff is known (`colour`, `slope`, `smooth_`, `g`, `lay`); and at its end, once their light is (`c`, `N`, `v`, `sky`, `lamps`, `sun`, `light`). */
-  own?: { head?: string; stuff?: string; last?: string };
+  own?: { head?: string; stuff?: string; /** What glows (`glows`), if it is more than `vGlow` in a few clouds. */ glows?: string; last?: string };
   /** GLSL: `void many(inout vec3 at, inout vec3 up, vec3 put)` puts one of many moving things into its place. */
   many?: string;
   /** Which stone and which paintings it is made of (stuff.ts). */
@@ -129,7 +131,7 @@ void main() {
     // What is carved of one piece is still made of pieces, set end to end.
     if (vHow.y > 0.0) { float x = lay.x / vHow.y, d = abs(fract(x) - 0.5), wj = fwidth(x) , gap = smoothstep(0.5 - 0.005 - 1.2 * wj + 0.006 * (g.b - 0.5), 0.5 - 0.002, d) * clamp(0.02 / max(wj, 1e-4), 0.0, 1.0); colour *= (1.0 - 0.5 * gap) * (0.93 + 0.14 * fract(sin(floor(x + 0.5) * 91.7) * 437.5)); shade *= 1.0 - 0.3 * gap; }
     // Where people walk and lean the foot of a wall is dark and greasy, and sand lies in the corner.
-    if (abs(n.y) < 0.5 && vPos.y < 1.2 && vPos.y > -0.5) colour *= mix(vec3(0.66, 0.60, 0.53), vec3(1.0), smoothstep(0.0, 0.55 + 1.3 * (g.a - 0.3), vPos.y));
+    if (abs(n.y) < 0.5 && vPos.y < 1.2 && vPos.y > -0.5) colour *= mix(${look.foot ?? "vec3(0.66, 0.60, 0.53)"}, vec3(1.0), smoothstep(0.0, 0.55 + 1.3 * (g.a - 0.3), vPos.y));
   } else if (skin == ${PAINTED}) {
     // A picture on old plaster (or knotted into a carpet): its colours, and the relief of what it is painted on.
     // (What lies on the floor is knotted: near by every knot has one colour, a round back and its own bath.)
@@ -163,7 +165,8 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
   if (skin == ${WOVEN} || skin == ${PAINTED} && vPos.y < 0.05) c += colour * light * 0.55 * pow(1.0 - max(dot(N, v), 0.0), 2.5);
 #ifdef GLOWS
   // What glows by itself; and what is thin, with the daylight behind it. (veins: here a little more of it, there less.)
-  float veins = 0.55 + 0.9 * g.a; vec3 glows = vec3(0.0); if (vGlow.w > 1.5) glows = vGlow.rgb * (uSkyTint * mix(0.93, 1.05, abs(n.y)) + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0)) * veins; else if (vGlow.w > 0.5) glows = vGlow.rgb * uLampTint * veins; c += glows;
+  float veins = 0.55 + 0.9 * g.a; vec3 glows = vec3(0.0); if (vGlow.w > 1.5) glows = vGlow.rgb * (uSkyTint * mix(0.93, 1.05, abs(n.y)) + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0)) * veins; else if (vGlow.w > 0.5) glows = vGlow.rgb * uLampTint * veins;
+  ${look.own?.glows ?? ""}  c += glows;
 #endif
   // Holes in dome or wall are panes of old glass before a bright sky.
   { if (${look.panes}) { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);

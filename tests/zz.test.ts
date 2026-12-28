@@ -1,0 +1,2 @@
+import { it } from "vitest"; import { saltHall } from "../src/inside/salt/hall";
+it("x", () => { for (const s of saltHall().surfaces) { let hit = 0, lo = [9, 9, 9], hi = [-9, -9, -99]; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const p = s.at(i / 12, j / 12); lo = lo.map((c, k) => Math.min(c, p[k])); hi = hi.map((c, k) => Math.max(c, p[k])); if (Math.abs(p[0]) < 1.6 && p[1] > 0.95 && p[1] < 2.6 && p[2] > 4 && p[2] < 14) hit++; } if (hit) console.log("SALT", s.name, hit, lo.map((c) => c.toFixed(1)).join(","), hi.map((c) => c.toFixed(1)).join(",")); } });

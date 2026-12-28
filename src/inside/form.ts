@@ -44,6 +44,8 @@ export interface Room {
   side: number;
   /** How bright one sees in it (for the eyes), and how much of its lamps' light there is: by day and at night. */
   eyes: readonly [number, number]; burn: readonly [number, number];
+  /** So many reflections are followed when its light is worked out (4): in a white room light goes to and fro for a long time. */
+  bounces?: number;
   /** Eyes get used to the colour of lamps where there is nothing else: how much of their red, green and blue is seen. */
   white?: P3;
   /** Where the light is worked out for whatever moves about: from one corner to the other, and how far apart the places are (m; upwards and to the sides). */

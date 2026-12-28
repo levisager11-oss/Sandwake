@@ -29,7 +29,7 @@ export interface Raising {
 }
 export function raiseInside(house: House, skins: Texture): Raising {
   const { parts, doors } = house, shown: (Shown | null)[] = parts.map(() => null), scene = new Scene(), here = { x: 0, z: 0 }, s = new Vector3(), e = new Vector3(), others = [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] as const, rust = new Color(), dim: Light = { dir: s, sun: new Color(), sky: new Color(), bounce: new Color(), direct: 1 }; scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
-  const shut: [number, number, number] = [1, 1, 1]; let last = 0, failed = false, over = false, at = 0, work: Steps<Shown> | null = null;
+  const shut: number[] = [0, 1, 2].map((j) => doors[j] === undefined ? 0 : 1); let last = 0, failed = false, over = false, at = 0, work: Steps<Shown> | null = null;
   const local = (k: number, v: Vector3, out: Vector3): Vector3 => { house.into(k, v.x, v.z, here); return out.set(here.x, v.y, here.z); };
   const inside: Inside = {
     house, scene, others, drawn: [], over: 0, ready: (k) => !!shown[k], part: (k) => shown[k],
