@@ -50,6 +50,7 @@ import { BURDEN, drop, newHaul, offers, pick } from "./run/haul";
 import { nearBridge } from "./world/bridges";
 import { havensNear, nearStilts, type Haven } from "./world/havens";
 import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
+import { BUILT, type Kind } from "./inside/trail";
 import { createStay } from "./stay";
 import { leads as leadsOn, moreTiles } from "./inside/trail";
 import { createStonesUi } from "./ui/stones";
@@ -365,12 +366,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const { hour, land } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
     visit(() => { change(settings.craft); return there ? begin(there.x, there.z, there.heading, there.up) : begin(at.x, at.z, sunwardAt(hour) + ACROSS + ASIDE, 38); }, hour);
   }
-  /** Only in builds for testing: free flight that begins on the table of the first haven in the dunes one can go into. */
-  const openHaven = (): Haven | undefined => havensNear(HOME.x, HOME.z, 30000).find((q) => roomOf(q));
-  ui.onGuest = () => {
+  /** Only in builds for testing: free flight that begins on the table of the nearest haven of a kind. (The other lands lie far away: one looks farther and farther.) */
+  const openHaven = (kind: Kind): Haven | undefined => { for (const far of [15000, 40000, 80000, 140000]) { const h = havensNear(HOME.x, HOME.z, far).find((q) => roomOf(q) === kind); if (h) return h; } return undefined; };
+  ui.onGuest = (kind) => {
     if (measuring || mode === "together") return; stay.drop(); guest = null; alone(); flying = false; mode = "free"; dress();
-    wish = false; void travel(() => { change(settings.craft); const h = openHaven(); return h ? begin(h.x - Math.sin(h.wall) * 60, h.z + Math.cos(h.wall) * 60, h.wall, 60) : f; }, settings.free.hour).then((there) => {
-      const h = openHaven(); if (!there || !h || flying) return;
+    wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); return h ? begin(h.x - Math.sin(h.wall) * 60, h.z + Math.cos(h.wall) * 60, h.wall, 60) : f; }, settings.free.hour).then((there) => {
+      const h = openHaven(kind); if (!there || !h || flying) return;
       Object.assign(f, { x: h.x - Math.sin(h.wall) * 5, z: h.z + Math.cos(h.wall) * 5, y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, heading: h.wall + 0.7, pitch: 0, roll: 0, onSand: true, rest: 1 }); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true;
     });
   };
@@ -1182,17 +1183,18 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           }
           return { ms, work, held };
         },
+        havens: () => BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }),
         async visit(h, fly) {
           const sat = f, on = { ...begin(h.x - Math.sin(h.wall) * 5, h.z + Math.cos(h.wall) * 5, h.wall + 0.7, 40, f.t), y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, onSand: true, rest: 1 }, began = performance.now();
           put(on); const making = await fly(20, () => { stay.near(h, stage.time); return stay.open(h); }), ready = performance.now() - began; if (!stay.open(h)) { put(sat); return null; }
           guest = h; stay.enter(h); await fly(2);
-          // Once round the well, looking across it, then up into the dome.
-          let k = 0; const round = async (seconds: number, r: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const a = k * 0.55, w = stay.walker; if (w) Object.assign(w, { x: Math.sin(a) * r, z: Math.cos(a) * r, yaw: Math.PI * 2 - a + 0.5, pitch, vx: 0, vz: 0 }); return false; });
-          const walks = await round(6, 8, 0.05), up = await round(4, 7, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
-          rooms.push(["rooms being made", await fly(25, () => { stay.near(h, stage.time); k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, { x: Math.sin(k * 0.4) * 8, z: Math.cos(k * 0.4) * 8, yaw: Math.PI * 2 - k * 0.4 + 0.5, pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
+          // Once through the hall, then the same looking up.
+          let k = 0; const round = async (seconds: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 4.4), { pitch, vx: 0, vz: 0 }); return false; });
+          const walks = await round(5, 0.05), up = await round(3, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
+          rooms.push(["rooms being made", await fly(25, () => { stay.near(h, stage.time); k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 3.2), { pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
           // In each of them somebody stands near its middle and looks round.
-          for (const { part: i, x, z } of stay.house!.stands) if (stay.ready(i)) rooms.push([parts[i].name, await fly(4, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
-          stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(5, 8, 0.1)]);
+          for (const { part: i, x, z } of stay.house!.stands) if (stay.ready(i)) rooms.push([parts[i].name, await fly(3, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
+          stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(4, 0.1)]);
           stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms };
         },
       }, say) + "\n" + facts();
@@ -1249,7 +1251,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     choose: formation.choose,
     cockpit,
     company,
-    get teaching() { return teaching.now; }, darts, get mode() { return mode; }, travel, pickWay, teach, get afoot() { return afoot; }, berths, get body() { return body; }, climbOut, climbIn, stay, onGuest: () => ui.onGuest(), get guest() { return guest; }, guestAt, gateOf, havens: havensNear, places, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
+    get teaching() { return teaching.now; }, darts, get mode() { return mode; }, travel, pickWay, teach, get afoot() { return afoot; }, berths, get body() { return body; }, climbOut, climbIn, stay, onGuest: (kind: Kind = "dunes") => ui.onGuest(kind), get guest() { return guest; }, guestAt, gateOf, havens: havensNear, places, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
     /** For checks: the hands of the pilot who flies the title, on the way to the goal. */
     steer(): void { const g = course.run.goal; autopilot(f, course.world, input.controls, nearest, Math.atan2(g.x - f.x, -(g.z - f.z))); },
     /** For checks: moves on by some seconds without drawing every picture. */

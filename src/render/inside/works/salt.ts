@@ -5,6 +5,7 @@ import { board, hatch, newSluice, sluiceWheel, stepSluice, swung } from "../../.
 import { FLOW_FRAGMENT, FLOW_VERTEX } from "../room.glsl";
 import { LIGHTS, MIRROR_FRAGMENT, MIRROR_VERTEX, SHADES } from "../salt.glsl";
 import type { Moving } from "../part";
+import { showTrickles } from "../trickle";
 import type { Raises } from "../works";
 
 /** How fine the light on the walls is known to the water: along the house, and from one foot over the vault to the other. */
@@ -31,6 +32,8 @@ export const saltWorks: Raises = function* (inside, house) {
   for (const e of [-1, 1]) for (const back of [0, 1]) ribbon([[e * (POOL + 0.05), SPOUTS.y, SPOUTS.z], ...thrown(SPOUTS.y, BASIN.floor, 12).map(([o, h]) => [e * (SPOUTS.x - o * 0.8 - back * 0.03), h, SPOUTS.z] as const)], [0, 1], back ? 0.10 : 0.17);
   const fg = new BufferGeometry(); fg.setAttribute("position", new BufferAttribute(new Float32Array(put), 3)); fg.setAttribute("aFlow", new BufferAttribute(new Float32Array(flow), 2)); fg.setIndex(tris); const lit: IUniform = { value: new Color() };
   const water = new Mesh(fg, new RawShaderMaterial({ name: "falls", glslVersion: GLSL3, uniforms: { ...hall.uniforms, uLit: lit }, vertexShader: "precision highp float; uniform mat4 viewMatrix, projectionMatrix, uRoom; in vec3 position;\n" + FLOW_VERTEX, fragmentShader: FLOW_FRAGMENT, side: 2, ...blend })); hall.hang(water, 1.6); yield false;
+  // (While a storm passes over the roof fine salt runs down through its holes, and through a joint or two.)
+  const dust = showTrickles(hall, [...room.openings.flatMap((o) => o.kind === "hole" ? [o.at] : []), ...[[-3.1, 11.2], [3.4, -0.4], [-3.6, -8.8]].map(([x, z]) => [x, vaultAt(x), z] as const)], [0.86, 0.85, 0.82], [0, 3, 0]); yield false;
   while (next < LONG * ROUND - 60) { look(60); yield false; } look(LONG * ROUND - next); let hums = 0; house.opened = 0;
   return {
     says: "turnIt", get much() { return s.up; }, get runs() { return s.runs; },
@@ -39,10 +42,10 @@ export const saltWorks: Raises = function* (inside, house) {
       if (s.speed > 0.2 && (hums -= dt * s.speed) < 0) { hums = 0.42; hears("wood", SLUICE.x, SLUICE.high, SLUICE.z, 0.35); } house.opened = s.hatch >= 1 ? 1 : Math.min(0.99, swung(s));
     },
     show(_, over) {
-      void over; uRuns.value = s.runs; (uWater.value as Float32Array).set(s.levels); look(24);
+      dust.show(over); uRuns.value = s.runs; (uWater.value as Float32Array).set(s.levels); look(24);
       m.makeRotationX(-s.turn).setPosition(SLUICE.x + 0.24, SLUICE.high, SLUICE.z); wheel.put(m, [SLUICE.x + 0.7, 1.2, SLUICE.z]); boards.forEach((b, k) => { m.makeTranslation(0, POOLS[k].level - 0.42 + 0.40 * s.up, POOLS[k].z0 + 0.10); b.put(m, [0, 0.7, POOLS[k].z0 + 0.8]); });
       m.makeRotationY(-swung(s) * 1.75).premultiply(q.makeTranslation(-BASIN.hatch, BASIN.floor, BASIN.z0 - 0.10)); door.put(m, [0, BASIN.floor + 1.1, BASIN.z0 + 0.9]);
-      water.visible = s.runs > 0.02; if (water.visible) { hall.probe(0, 0.8, -4, probe, true); (lit.value as Color).setRGB(probe[0] + probe[6], probe[1] + probe[7], probe[2] + probe[8]).multiplyScalar(1.25); }
+      water.visible = s.runs > 0.02; if (water.visible) { hall.probe(0, 0.8, -4, probe, true); (lit.value as Color).setRGB(probe[0] + probe[6], probe[1] + probe[7], probe[2] + probe[8]).multiplyScalar(2.9); }
       // (Whoever walks beside the water stands in it upside down: the guest does not see themselves.)
       for (let i = 0; i < SHADES; i++) { const o = i < 2 ? inside.others[i] : null; shades[i].set(o?.x ?? 0, o?.z ?? 0, o?.y ?? 0, o && o.y > -50 ? 1 : 0); }
     },

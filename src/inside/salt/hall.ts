@@ -20,10 +20,10 @@ export const VIEW = { x: -3.55, sill: 1.05, half: 0.62, high: 1.75 } as const;
 export const PANE = { half: 0.85, sill: 0.78, high: 3.05, deep: 0.40 } as const, ROSE = { y: 4.85, r: 2.15 } as const, FAN = { y: 6.35, r: 1.25 } as const;
 
 export const BLOCK: Stuff = of(ASHLAR, [0.885, 0.884, 0.876], 1, 0.05), CRUST: Stuff = of(WORN, [0.865, 0.863, 0.853], 0.9, 0.09), VAULT: Stuff = of(COURSES, [0.89, 0.889, 0.882], 0.8, 0.04), SMOOTH: Stuff = of(LIMED, [0.885, 0.884, 0.876], 1, 0.06), CUT: Stuff = of(WORN, [0.885, 0.884, 0.876], 0.8, 0.10, 0);
-export const BONE: Stuff = of(WORN, [0.80, 0.76, 0.68], 0.5, 0.16), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
+export const BONE: Stuff = of(WORN, [0.66, 0.565, 0.43], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
-export const BLUE: P3 = [0.050, 0.078, 0.190];
+export const BLUE: P3 = [0.070, 0.135, 0.330];
 
 /** The inside of the vault over the place x. */
 export const vaultAt = (x: number): number => SALT.wall + SALT.rise * Math.sqrt(Math.max(0, 1 - (x / SALT.w) ** 2));
@@ -77,7 +77,7 @@ export function saltHall(): Room {
     { const s = surfaces.length; m.add("pane " + name, LUCENT, 14, 4, (u, v) => { const [x, y] = shape(1 - u), k2 = v; return at(mix(x, 0, k2), sill + mix(y, 0, k2), pd - 0.01); }, (p) => [p[2] * e, p[1]]); surfaces[s].lets = THROUGH; }
     m.add(name + " sill", CUT, 4, 2, (u, v) => at(mix(-ph - 0.05, ph + 0.05, u), sill + 0.004, mix(-0.10, pd, v)), (p) => [p[2], p[0]]); m.add(name + " sill edge", CUT, 4, 2, (u, v) => at(mix(-ph - 0.05, ph + 0.05, u), mix(sill - 0.10, sill + 0.004, v), -0.10 - 0.012 * Math.sin(Math.PI * v)), (p) => [p[2], p[1]]);
     // A bench of salt before it, worn hollow; on some lies a cloth.
-    if (Math.abs(zm - 14.875) > 0.1 && (k + (e > 0 ? 0 : 1)) % 2 === 0) { m.box("bench " + name, BLOCK, e * (w - 0.30), 0, zm, 0.30, 0.44, 1.35, 0, { top: CUT, worn: 0.03 }); if (k % 4 < 2) { const f = surfaces.length; m.rug("throw " + name, woven(k % 4 ? LINEN : BLUE, k % 4 ? 0.12 : 0.22), 0, 0, 0.72, 1.1, 0, 0); surfaces[f].at = (u, v) => { const x = mix(-0.02, 0.86, u), y = x < 0.56 ? 0.452 : 0.452 - (x - 0.56) * 1.15, q = 0.012 * Math.sin(v * 9 + u * 4); return at(e * (v - 0.5) * -1.05 + 0.15, y + (x < 0.56 ? 0 : q), -Math.min(x, 0.60 + (x - 0.6) * 0.10) + 0.02); }; surfaces[f].lay = (_, u, v) => [u * 0.9, v * 1.1]; } }
+    if (Math.abs(zm - 14.875) > 0.1 && (k + (e > 0 ? 0 : 1)) % 2 === 0) { m.box("bench " + name, BLOCK, e * (w - 0.30), 0, zm, 0.30, 0.44, 1.35, 0, { top: CUT, worn: 0.03 }); if (k % 4 < 2) { const f = surfaces.length; m.rug("throw " + name, woven(k % 4 ? LINEN : BLUE, k % 4 ? 0.12 : 0.22), 0, 0, 0.72, 1.1, 0, 0); surfaces[f].at = (u, v) => { const x = mix(-0.02, 0.86, u), y = x < 0.56 ? 0.452 : 0.452 - (x - 0.56) * 1.15, q = 0.012 * Math.sin(v * 9 + u * 4); return at((v - 0.5) * 1.05 + 0.15, y + 0.006 + (x < 0.56 ? 0 : q), -Math.min(x, 0.60 + (x - 0.6) * 0.10) + 0.02); }; surfaces[f].lay = (_, u, v) => [u * 0.9, v * 1.1]; } }
   }
   // --- The two ends ----------------------------------------------------------------------------------------------------------------
   /** A wall under the vault with a round hole in it (its middle at the height yc): between the hole and its outline, from `foot` up. `e`: at which end. */

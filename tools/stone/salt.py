@@ -18,10 +18,10 @@ def hollows(seed, size, most):
     """Where damp has eaten into it: shallow round dips that run into each other."""
     n = many(size, seed, 2, 0.45, 1.5); return smooth(most, most + 1.3, n) + 0.35 * smooth(most - 0.8, most + 0.6, n)
 def built(courses_, least, wide_, seed, wander, joint, mm, scale):
-    e, ids, u, v = blocks(courses_, least, wide_, seed, wander, joint); grain = many(1.5, seed + 40, 3, 0.7); lumps = many(30, seed + 50, 4, 0.5); line, thin = layers(ids, v, mm, seed + 60); eat = hollows(seed + 70, 20 * scale, 1.05) * smooth(-0.8, 0.9, many(70, seed + 71, 3))
+    e, ids, u, v = blocks(courses_, least, wide_, seed, wander, joint); grain = many(1.5, seed + 40, 3, 0.7); lumps = many(30, seed + 50, 4, 0.5); line, thin = layers(ids, v, mm, seed + 60); eat = hollows(seed + 70, 26 * scale, 1.45) * smooth(-0.2, 1.4, many(70, seed + 71, 3))
     e2 = e - np.maximum(0, many(8, seed + 80, 3, 0.6) * 1.4 + 0.6); round_ = smooth(-0.5, 9.5 * scale, e2) ** 0.7; joint_ = 1 - smooth(-1.2, 1.8, e2); grown = joint_ * (0.55 + 0.45 * smooth(-0.8, 0.8, many(9, seed + 90, 3))); lean = (ids[..., 0] - 0.5) * (u - 0.5) * 8 + (ids[..., 2] - 0.5) * (v - 0.5) * 7
     saw = np.abs(((xx * np.where(ids[..., 1] > 0.5, 0.16, -0.10) + yy * 0.03) / SS / 3.1 + ids[..., 2] * 7) % 1 - 0.5) * smooth(0.2, 1.0, many(34, seed + 95, 3)); crust = smooth(1.0, 1.9, many(44, seed + 97, 4, 0.6)); corn = cubes(5.0, seed + 98, 1.0)
-    h = 0.35 * grain + 1.3 * lumps + 9 * round_ + (ids[..., 1] - 0.5) * 7 + lean - 1.6 * line - 0.5 * thin - 9.0 * eat + 0.7 * saw - 5.5 * joint_ + 4.4 * grown * joint_ + crust * (2.2 + 1.7 * corn); t = 0.66 + (ids[..., 0] - 0.5) * 0.20 + 0.030 * grain + 0.045 * lumps - 0.30 * line - 0.12 * thin - 0.15 * eat + 0.025 * (saw - 0.25) + 0.05 * many(110, seed + 99, 3); t = t * (1 - 0.75 * joint_) + 0.75 * joint_ * (0.62 + 0.10 * grown); t = t * (1 - 0.7 * crust) + 0.7 * crust * 0.80
+    h = 0.35 * grain + 1.3 * lumps + 9 * round_ + (ids[..., 1] - 0.5) * 7 + lean - 1.6 * line - 0.5 * thin - 6.5 * eat + 0.7 * saw - 5.5 * joint_ + 4.4 * grown * joint_ + crust * (2.2 + 1.7 * corn); t = 0.66 + (ids[..., 0] - 0.5) * 0.20 + 0.030 * grain + 0.045 * lumps - 0.30 * line - 0.12 * thin - 0.05 * eat + 0.025 * (saw - 0.25) + 0.05 * many(110, seed + 99, 3); t = t * (1 - 0.75 * joint_) + 0.75 * joint_ * (0.62 + 0.10 * grown); t = t * (1 - 0.7 * crust) + 0.7 * crust * 0.80
     return h, t, mm
 def blocks_(): return built(5, 0.13, 0.25, 911, 1.1, 2.6, 4800, 1.0)
 def courses_(): return built(8, 0.07, 0.15, 923, 1.3, 2.4, 3200, 0.8)

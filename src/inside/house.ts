@@ -36,6 +36,8 @@ export interface House {
   readonly sounds: readonly Sound[];
   /** How large a part sounds: 0 full of cloth, 1 the hall of the dunes. */
   echo(k: number): number;
+  /** A walk through the hall for whoever measures: where one is after `s` metres, and where one looks. */
+  stroll(s: number): { x: number; z: number; yaw: number };
   /** A good place to look round from in every part but the hall: for whoever measures how smooth it is. */
   readonly stands: readonly At[];
   readonly spots: Spots; cast(c: Casting): Cast;
@@ -49,6 +51,10 @@ export function doorBeside(q: { x: number; z: number }, curtain: { x: number; ha
 /** A way through a straight wall, `half` as wide: true if somebody is in it (or was led into it by the shorter way). */
 export function throughDoor(q: { x: number; z: number }, half = 0.85, B = 0.34): boolean {
   const over = q.z - (12.6 - 0.30), lim = half - B * 0.85; if (over <= 0 || Math.abs(q.x) > half + B) return false; const dx = Math.abs(q.x) - lim; if (dx > 0) { if (over <= dx) return false; q.x = Math.sign(q.x) * lim; } return true;
+}
+/** Round and round over the same points: after `s` metres. */
+export function along(points: readonly (readonly [number, number])[], s: number): { x: number; z: number; yaw: number } {
+  const n = points.length, long = points.map((p, i) => Math.hypot(points[(i + 1) % n][0] - p[0], points[(i + 1) % n][1] - p[1])), all = long.reduce((a, b) => a + b, 0); let t = ((s % all) + all) % all, i = 0; while (i < n - 1 && t > long[i]) t -= long[i++]; const a = points[i], b = points[(i + 1) % n], k = t / (long[i] || 1); return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, yaw: Math.atan2(b[0] - a[0], -(b[1] - a[1])) };
 }
 /** From the house into its parts, and back. */
 export function placed(parts: readonly Part[]): Pick<House, "into" | "back"> {

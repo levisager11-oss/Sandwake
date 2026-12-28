@@ -108,7 +108,7 @@ export function createStay(o: StayOptions): Stay {
       if (inside && !peopled) { crowd ??= createDwellers(inside); if (crowd.step(ms)) { peopled = true; const { gate } = inside.house.parts[0].room; for (let i = 0; i < 6; i++) crowd.show(life!, sun, stage.light, eye.set(gate.x, 1.6, gate.z), t, 0); void stage.early(crowd.folk.group); } return; }
       const den = inside ? inside.part(inside.house.tile.part) : null; if (den && !finding) { const piece = PIECES[inside!.house.kind]; finding = createFinding(den, inside!.house, piece, o.has(piece)); return; }
       // (The board comes last of all, when the room it stands in is there.)
-      const there = inside ? inside.part(inside.house.board.part) : null; if (there && !lies && inside!.house.parts.every((_, k) => inside!.ready(k))) { match ??= createMatch({ part: there, house: inside!.house, seed: h.i * 91 + h.j * 7 + 5, input, glass: o.glass, knows: o.knows, learned: o.learned, hears: (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard) }); if (match.step(ms)) { lies = true; void stage.early(there.group); } return; }
+      const there = inside ? inside.part(inside.house.board.part) : null; if (there && !lies && raising!.done) { match ??= createMatch({ part: there, house: inside!.house, seed: h.i * 91 + h.j * 7 + 5, input, glass: o.glass, knows: o.knows, learned: o.learned, hears: (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard) }); if (match.step(ms)) { lies = true; void stage.early(there.group); } return; }
       const part = raising!.step(ms); if (part && raising!.inside!.part(0) !== part) void stage.early(part.group);
     },
     enter(h) {

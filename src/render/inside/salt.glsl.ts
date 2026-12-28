@@ -1,5 +1,6 @@
 // What is special about the long white house for whoever draws it: panes of salt with the daylight behind them, water in its pools with all colours that brine has, and the whole house upside down in that water.
 import { BASIN, FAN, PANE, POOL, POOLS, ROSE, SALT, SIDES, THROUGH } from "../../inside/salt/hall";
+import { SHELLS } from "../../inside/salt/shells";
 import { f, PLAIN, PLAIN_SUN, type Look } from "./room.glsl";
 
 /** How high the water stands in each pool and in the basin, when nobody has touched the sluices. */
@@ -20,7 +21,7 @@ const NET = /* glsl */`
 float net(vec2 p, float t) { vec2 q = p * 2.3; float a = 0.0, s = 1.0; for (int i = 0; i < 3; i++) { q += vec2(sin(q.y * 1.3 + t * 0.7 + float(i)), cos(q.x * 1.1 - t * 0.6 + float(i) * 2.0)) * 0.55; a += s * pow(1.0 - abs(sin(q.x + 0.6 * sin(q.y))) * abs(cos(q.y + 0.5 * sin(q.x))), 5.0); q *= 1.6; s *= 0.6; } return a * 0.62; }
 `;
 /** Panes: thin slabs, set in courses; no two let the same light through, and in each there are clouds and cracks. */
-const PANES = /* glsl */`if (vGlow.w > 1.5) {
+const PANES = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) {
     vec2 s = vLay / vec2(0.62, 0.44); s.x += 0.37 * mod(floor(s.y), 3.0) + 0.05 * sin(floor(s.y) * 7.0); vec2 at = fract(s), id = floor(s), wd = (abs(lx) + abs(ly)) / vec2(0.62, 0.44) + 1e-4; float dice = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), other = fract(dice * 57.31);
     vec2 edge = min(at, 1.0 - at) * vec2(0.62, 0.44); float gap = 1.0 - smoothstep(0.005, 0.012 + wd.y * 0.44, min(edge.x, edge.y)), rim = 1.0 - smoothstep(0.0, 0.07, min(edge.x, edge.y));
     float cloud = textureGrad(uStone, vec3(vLay * vec2(0.62, 1.24) + dice * 9.0, 2.0), lx * vec2(0.62, 1.24), ly * vec2(0.62, 1.24)).a - 0.6, year = sin(vLay.y * 46.0 + 5.0 * dice + 9.0 * cloud) * 0.5 + 0.5;
@@ -41,8 +42,14 @@ const ROSE_SALT = /* glsl */`if (vGlow.w > 0.5 && vGlow.w < 1.5) { vec2 q = vLay
 `;
 const FLASHES = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { c += colour * light * 0.22; float f1 = pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0), f2 = pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 26.0); c += (lamps * f1 * 5.0 + sky * f2 * 3.0) * 1.1; }
 `;
+/** The crust of the lake over the hidden room: thin in the middle, thick towards its edge, cracked into plates; and over it water moves in the sun. */
+const CRUST_LIGHT = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) { vec2 q = vPos.xz - vec2(0.0, ${f(SHELLS.z)}); vec4 a = textureGrad(uStone, vec3(vLay * vec2(0.21, 0.42), 2.0), lx * vec2(0.21, 0.42), ly * vec2(0.21, 0.42)), b = textureGrad(uStone, vec3(vLay * vec2(0.42, 0.84) + 0.4, 3.0), lx * vec2(0.42, 0.84), ly * vec2(0.42, 0.84)); float r = length(q) + 2.6 * (a.a - 0.6) + 1.1 * (b.a - 0.6), thin = smoothstep(1.85, 0.25, r); glows = vGlow.rgb * (uSkyTint + uSunTint_ * 0.30 * max(uSunAt.y, 0.0)) * (0.10 + 1.55 * thin * thin) * (0.72 + 0.75 * net(q * 0.8, uSeconds * 0.8)) * (0.55 + 0.8 * b.b); }
+`;
 /** All other rooms of the house. */
 export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", own: { stuff: GROWN, glows: ROSE_SALT, last: FLASHES } };
+export const SALT_SHELLS: Look = { ...SALT_ROOM, own: { head: NET, stuff: GROWN, glows: CRUST_LIGHT, last: FLASHES } };
+/** The garden has a pane like those of the hall. */
+export const SALT_GARDEN: Look = { ...SALT_ROOM, own: { stuff: GROWN, glows: PANES, last: FLASHES } };
 /** Everything that lies in the water. */
 const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
   if (pool >= 0) {

@@ -2,6 +2,7 @@
 // the picture, and how long a picture takes on their borders and inside. Only in builds for testing.
 import { havensNear, type Haven } from "../world/havens";
 import { BEGINNINGS, LANDS, type Land } from "../world/lands";
+import { kindOf } from "../inside/trail";
 import type { Object3D } from "three";
 import type { LandscapeStage, Quality } from "./stage";
 
@@ -23,7 +24,9 @@ export interface Subject {
   put(x: number, z: number, heading: number, up: number): void;
   /** Lets it fly by itself, drawn the way the game does it. `until`: ends early once this is so. */
   fly(seconds: number, until?: () => boolean): Promise<Flown>;
-  /** Into a haven and once round its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
+  /** One haven of every kind that has an inside. */
+  havens(): Haven[];
+  /** Into a haven and once through its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
   visit(h: Haven, fly: Subject["fly"]): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown; /** The rooms round the hall, one after the other, and a storm over the roof. */ rooms: [string, Flown][] } | null>;
 }
 
@@ -45,7 +48,7 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly, visit }: Subject, say: (text: string) => void): Promise<string> {
+export async function measure({ stage, put, fly, visit, havens }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace;
   let at = 0;
   const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4) + "  " + name);
@@ -100,7 +103,7 @@ export async function measure({ stage, put, fly, visit }: Subject, say: (text: s
       }
       lines.push(out.join(", "));
     }
-    { const h = nearestWarm(null, HOME.x, HOME.z); if (h) { step("inside a haven"); const v = await visit(h, fly); lines.push(v ? "hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) + v.rooms.map(([n, f]) => "\n" + n + ": " + told(f)).join("") : "hall: stayed shut"); } }
+    for (const h of havens()) { const kind = kindOf(h); step("inside: " + kind); const v = await visit(h, fly); lines.push(v ? kind + " hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) + v.rooms.map(([n, f]) => "\n" + n + ": " + told(f)).join("") : kind + " hall: stayed shut"); }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
   } finally { stage.probe.pace = paced; }
   if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));

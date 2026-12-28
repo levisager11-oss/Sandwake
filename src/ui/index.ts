@@ -1,5 +1,7 @@
 // Everything drawn over the picture: the title, a few thin marks while flying, short hints the
 // first time, and the tuning sheet of the test builds.
+import { PIECES } from "../inside/tiles";
+import { BUILT, type Kind } from "../inside/trail";
 import { store } from "../store";
 import "@fontsource/federo/latin-400.css";
 import "@fontsource/b612/latin-400.css";
@@ -32,7 +34,7 @@ export interface Ui {
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
   onMeasure: (say: (text: string) => void) => Promise<string>;
   /** Only in builds for testing: at once onto the table of a haven one can go into. */
-  onGuest(): void;
+  onGuest(kind: Kind): void;
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
@@ -196,7 +198,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   if (TESTING) {
     const gauge = el("button", "tag gauger", T.measure), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
     again.hidden = true; board.append(line, more, again); corner.append(gauge);
-    const guest = el("button", "tag guest", T.toHaven); corner.append(guest); guest.addEventListener("click", () => { guest.blur(); show(false); ui.onGuest(); });
+    const guest = el("button", "tag guest", T.toHaven), all = el("div", "kinds"); all.hidden = true; corner.append(guest, all); guest.addEventListener("click", () => { guest.blur(); all.hidden = !all.hidden; });
+    // (One of every kind that has an inside.)
+    for (const kind of BUILT) { const b = el("button", "tag", T.kinds.split("|")[(Object.keys(PIECES) as Kind[]).indexOf(kind)]); all.append(b); b.addEventListener("click", () => { b.blur(); all.hidden = true; show(false); ui.onGuest(kind); }); }
     gauge.addEventListener("click", () => {
       root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
       // A phone that is not touched goes dark: it may be asked not to.

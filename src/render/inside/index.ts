@@ -25,7 +25,7 @@ export interface Inside {
 export interface Raising {
   /** Goes on with what is not there yet (ms); gives back a part that has just been finished, so that it can be drawn once unseen. */
   step(ms: number): Shown | null;
-  readonly failed: boolean; /** The hall is there: one may come in. */ readonly inside: Inside | null; cancel(): void;
+  readonly failed: boolean; /** Every room has been made, or could not be. */ readonly done: boolean; /** The hall is there: one may come in. */ readonly inside: Inside | null; cancel(): void;
 }
 export function raiseInside(house: House, skins: Texture): Raising {
   const { parts, doors } = house, shown: (Shown | null)[] = parts.map(() => null), scene = new Scene(), here = { x: 0, z: 0 }, s = new Vector3(), e = new Vector3(), others = [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] as const, rust = new Color(), dim: Light = { dir: s, sun: new Color(), sky: new Color(), bounce: new Color(), direct: 1 }; scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
@@ -49,7 +49,7 @@ export function raiseInside(house: House, skins: Texture): Raising {
     probe(x, y, z, out) { const k = shown[house.part(x, z)] ? house.part(x, z) : 0; house.into(k, x, z, here); shown[k]?.probe(here.x, y, here.z, out); },
   };
   return {
-    get failed() { return failed; }, get inside() { return shown[0] ? inside : null; },
+    get failed() { return failed; }, get done() { return at >= parts.length; }, get inside() { return shown[0] ? inside : null; },
     step(ms) {
       if (over || failed || at >= parts.length) return null; const until = performance.now() + ms;
       try {

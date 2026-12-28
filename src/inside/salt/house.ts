@@ -1,5 +1,5 @@
 // The house of a haven in the salt: the long white hall, three rooms behind doors in its long walls, and a chamber under the crust of the lake, behind a hatch at the bottom of the basin.
-import { doorBeside, placed, throughDoor, type House, type Part } from "../house";
+import { along, doorBeside, placed, throughDoor, type House, type Part } from "../house";
 import { ROOMS } from "../rooms";
 import { CURTAIN } from "../dunes/door";
 import { saltFolk } from "./folk";
@@ -41,7 +41,7 @@ export function saltHouse(variant: number): House {
     tile: { part: SHELLS_AT, x: 0, y: SHELLS.y + SHELLS.high, z: SHELLS.z + SHELLS.pillar }, board: { part: REST_AT, x: GLOW.table[0], y: GLOW.high, z: GLOW.table[1] }, cloths: [],
     sounds: [{ kind: "fire", part: PAN_AT, x: PAN.at[0], y: 0.3, z: PAN.at[1] - 0.9, much: 0.8 }, { kind: "bubbling", part: PAN_AT, x: PAN.at[0], y: PAN.rim, z: PAN.at[1], much: 1 }, { kind: "drip", part: GARDEN_AT, x: 0, y: 0.5, z: (GARDEN.trough.a + GARDEN.trough.b) / 2, much: 1 }, { kind: "drip", part: SHELLS_AT, x: 0, y: SHELLS.y + 0.2, z: SHELLS.z, much: 1 },
       { kind: "falls", part: 0, x: 0, y: -0.3, z: POOLS[1].z1, much: 0.7, works: true }, { kind: "falls", part: 0, x: 0, y: -2, z: BASIN.z0 + 1, much: 1, works: true }, { kind: "sleeper", part: REST_AT, x: GLOW.w + 0.6, y: 0.7, z: 18.0, much: 1 }],
-    echo: (k) => [1, 0.34, 0.30, 0.12, 0.72][k], stands: [[GARDEN_AT, 0, 17.2], [PAN_AT, 0.3, 16.4], [REST_AT, 0.7, 15.6], [SHELLS_AT, 0.4, 19.2]].map(([p, x, z]) => ({ part: p, x, y: 0, z })),
+    echo: (k) => [1, 0.34, 0.30, 0.12, 0.72][k], stroll: (s) => along([[3.75, 14], [-3.75, 14], [-3.75, -15.9], [3.75, -15.9]], s), stands: [[GARDEN_AT, 0, 17.2], [PAN_AT, 0.3, 16.4], [REST_AT, 0.7, 15.6], [SHELLS_AT, 0.4, 19.2]].map(([p, x, z]) => ({ part: p, x, y: 0, z })),
     spots: saltSpots(space), cast: (c) => saltFolk(house, c),
   };
   return house;
