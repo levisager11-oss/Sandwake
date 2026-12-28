@@ -34,7 +34,7 @@ export interface Folk<Group> {
   /** Makes the figures, a little with every call (ms); true once they are there. Before that nobody is drawn. */
   step(ms: number): boolean;
   /** Once a picture. The same person stays at the same place of the list; null: nobody. `floor`: how high it is under somebody there. */
-  update(all: readonly (Somebody | null)[], light: (x: number, y: number, z: number, out: Float32Array) => void, floor: (x: number, z: number, y: number) => number, eye: P3, t: number, dt: number): void;
+  update(all: readonly (Somebody | null)[], light: (x: number, y: number, z: number, out: Float32Array) => void, floor: (x: number, z: number, y: number) => number, eye: P3, t: number, dt: number, /** Which way one looks: whoever has been outside of the picture for a while is not drawn. */ way?: { x: number; y: number; z: number }): void;
   /** Where their mouth is: for their voice. */
   mouthOf(n: number, out: { x: number; y: number; z: number }): void;
   readonly numbers: { triangles: number; calls: number; work: number };

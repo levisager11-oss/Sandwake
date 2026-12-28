@@ -32,12 +32,12 @@ export interface BoardModel {
   dispose(): void;
 }
 
-/** A ball of 320 triangles: an icosahedron, every side cut into sixteen. */
-function ball(): { at: number[]; index: number[] } {
-  const g = (1 + Math.sqrt(5)) / 2, base = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]], sides = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]], at: number[] = [], index: number[] = [], known = new Map<string, number>(), N = 4;
+/** A ball of 320 triangles: an icosahedron, every side cut into sixteen; the same out of the same points with 80 (`mid`) and with twenty (`far`). */
+function ball(): { at: number[]; index: number[]; mid: number[]; far: number[] } {
+  const g = (1 + Math.sqrt(5)) / 2, base = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]], sides = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]], at: number[] = [], index: number[] = [], mid: number[] = [], far: number[] = [], known = new Map<string, number>(), N = 4;
   const add = (p: number[]): number => { const l = Math.hypot(...p), q = p.map((v) => v / l), key = q.map((v) => v.toFixed(4)).join(); let k = known.get(key); if (k === undefined) { k = at.length / 3; at.push(...q); known.set(key, k); } return k; };
-  for (const [a, b, c] of sides) { const P = (i: number, j: number): number => add([0, 1, 2].map((k) => (base[a][k] * (N - i - j) + base[b][k] * i + base[c][k] * j) / N)); for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { index.push(P(i, j), P(i + 1, j), P(i, j + 1)); if (i + j < N - 1) index.push(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); } }
-  return { at, index };
+  for (const [a, b, c] of sides) { const P = (i: number, j: number): number => add([0, 1, 2].map((k) => (base[a][k] * (N - i - j) + base[b][k] * i + base[c][k] * j) / N)); for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { index.push(P(i, j), P(i + 1, j), P(i, j + 1)); if (i + j < N - 1) index.push(P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)); } mid.push(P(0, 0), P(2, 0), P(0, 2), P(2, 0), P(4, 0), P(2, 2), P(0, 2), P(2, 2), P(0, 4), P(2, 0), P(2, 2), P(0, 2)); far.push(P(0, 0), P(4, 0), P(0, 4)); }
+  return { at, index, mid, far };
 }
 /** The little boat, cut out of bone: 62 mm long, open, its bow (towards +z) higher than its stern. `HULL`: half of its size, which is what throws its shade. */
 const HULL: P3 = [0.0092, 0.0070, 0.031], BOAT_Y = TOP - DISH_DEEP + 0.0062;
@@ -57,23 +57,27 @@ function boat(): { at: number[]; normal: number[]; lay: number[]; index: number[
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3)); g.setIndex(index); g.computeVertexNormals(); const normal = Array.from(g.getAttribute("normal").array); g.dispose(); return { at, normal, lay, index };
 }
 
+/** Beyond so many metres a stone is five points of the screen wide, or two: then all of it is drawn with a fifth of its triangles, or a tenth. (Whoever stands just there does not see it change to and fro.) */
+const FAR = [3.5, 6] as const, HOVER = 0.15;
 export function createBoard(o: BoardOptions): BoardModel {
   const group = new Group(), inner = new Group(), numbers = { triangles: 0, calls: 0, longest: 0, made: 0, work: 0 }, things = Array.from({ length: THINGS * 3 }, () => new Vector4(0, 0, 0, 9)), looks = Array.from({ length: THINGS }, () => new Vector4()), piles = Array.from({ length: 16 }, () => new Vector3()), order: number[] = Array.from({ length: STONES }, (_, i) => i), at = new Vector3(), way = new Vector3(); let yaw = 0;
   group.add(inner); group.matrixAutoUpdate = true; piles[15].set(THINGS - 1, THINGS, 1);
   const own: Record<string, IUniform> = { ...o.uniforms, uStand: { value: new Matrix4() }, uDay: { value: new Vector3(0.1, 0.1, 0.1) }, uDayWay: { value: new Vector3(0, 0.5, 0) }, uLamp: { value: new Vector3() }, uLampWay: { value: new Vector3() }, uLook: { value: null }, uTurn: { value: null }, uGrain: { value: null }, uCloth: { value: new Vector2(0.5 / CLOTH_X, 0.5 / CLOTH_Z) }, uThing: { value: things }, uLooks: { value: looks }, uPile: { value: piles } };
-  const probe = new Float32Array(12); let parts: Mesh<BufferGeometry, ShaderMaterial>[] = [], maps: DataTexture[] = [], done = false, gone = false;
+  const probe = new Float32Array(12); let parts: Mesh<BufferGeometry, ShaderMaterial>[] = [], maps: DataTexture[] = [], done = false, gone = false, form = 0; const forms: [number, number][] = [];
   function* work(): Generator<undefined, void> {
     const g = new BufferGeometry(), wood = yield* carve(); yield; const stone = ball(), hull = boat(); yield;
-    const n = wood.at.length / 3, m = stone.at.length / 3, b = hull.at.length / 3, all = n + m * STONES + b, place = new Float32Array(all * 3), normal = new Float32Array(all * 3), lay = new Float32Array(all * 2), what = new Float32Array(all).fill(-1), index = new Uint16Array(wood.index.length + stone.index.length * STONES + hull.index.length);
+    const n = wood.at.length / 3, m = stone.at.length / 3, b = hull.at.length / 3, all = n + m * STONES + b, place = new Float32Array(all * 3), normal = new Float32Array(all * 3), lay = new Float32Array(all * 2), what = new Float32Array(all).fill(-1), whole = wood.index.length + stone.index.length * STONES + hull.index.length, index = new Uint16Array(whole + 2 * (wood.far.length + hull.index.length) + (stone.mid.length + stone.far.length) * STONES);
     place.set(wood.at); lay.set(wood.lay); index.set(wood.index); let p = n, k = wood.index.length; for (let i = 0; i < n; i++) normal[i * 3 + 1] = 1;
     for (let s = 0; s < STONES; s++) { place.set(stone.at, p * 3); normal.set(stone.at, p * 3); what.fill(s, p, p + m); for (const i of stone.index) index[k++] = i + p; p += m; } yield;
     place.set(hull.at.map((v, i) => v / HULL[i % 3]), p * 3); normal.set(hull.normal, p * 3); lay.set(hull.lay, p * 2); what.fill(STONES, p, p + b); for (const i of hull.index) index[k++] = i + p;
-    g.setAttribute("position", new BufferAttribute(place, 3)); g.setAttribute("normal", new BufferAttribute(normal, 3)); g.setAttribute("aLay", new BufferAttribute(lay, 2)); g.setAttribute("aWhat", new BufferAttribute(what, 1)); g.setIndex(new BufferAttribute(index, 1)); yield;
+    // (Behind it in the same list: all of it twice more, for whoever is farther away.)
+    forms.push([0, whole]); for (const simple of [stone.mid, stone.far]) { const k0 = k; index.set(wood.far, k); k += wood.far.length; for (let s = 0; s < STONES; s++) for (const i of simple) index[k++] = i + n + s * m; for (const i of hull.index) index[k++] = i + p; forms.push([k0, k - k0]); }
+    g.setAttribute("position", new BufferAttribute(place, 3)); g.setAttribute("normal", new BufferAttribute(normal, 3)); g.setAttribute("aLay", new BufferAttribute(lay, 2)); g.setAttribute("aWhat", new BufferAttribute(what, 1)); g.setIndex(new BufferAttribute(index, 1)); g.setDrawRange(...forms[0]); yield;
     const [look, turn] = yield* paintBoard(), grain = yield* paintGrain(); maps = [look, turn, grain]; own.uLook.value = look; own.uTurn.value = turn; own.uGrain.value = grain;
     const mesh = new Mesh(g, new ShaderMaterial({ name: "board", glslVersion: GLSL3, uniforms: own, vertexShader: BOARD_VERTEX, fragmentShader: (o.sunlit ? "#define SUN\n" : "") + boardFragment(o.sunlit ?? "") }));
     const w = LONG / 2 + SPREAD, l = WIDE / 2 + SPREAD, sg = new BufferGeometry(); sg.setAttribute("aLay", new BufferAttribute(new Float32Array([-w, l, w, l, w, -l, -w, -l]), 2)); sg.setIndex([0, 1, 2, 0, 2, 3]);
     const shade = new Mesh(sg, new ShaderMaterial({ name: "board shade", glslVersion: GLSL3, uniforms: own, vertexShader: SHADE_VERTEX, fragmentShader: SHADE_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: ZeroFactor, blendDst: SrcColorFactor }));
-    parts = [mesh, shade]; shade.renderOrder = 1; for (const x of parts) { x.frustumCulled = false; inner.add(x); } numbers.triangles = index.length / 3 + 2; numbers.calls = 2;
+    parts = [mesh, shade]; shade.renderOrder = 1; for (const x of parts) { x.frustumCulled = false; inner.add(x); } numbers.triangles = forms[0][1] / 3 + 2; numbers.calls = 2;
   }
   const making = work(), row = (v: Vector4, x: number, y: number, z: number, u: number, w: number, q: number, half: number): void => { const f = 1 / half; v.set(u * f, w * f, q * f, -(u * x + w * y + q * z) * f); };
   /** Writes down where something is, how it is turned and how large, the way the shader wants it. */
@@ -95,6 +99,7 @@ export function createBoard(o: BoardOptions): BoardModel {
       // (Those that lie together stand together in the list: so every place only asks its own.)
       order.sort((a, b) => place[a] - place[b] || a - b); for (let h = 0; h < 15; h++) piles[h].set(0, 0, 0); let slot = 0;
       for (const i of order) { const f = i * 7, P = PEBBLES[i], h = place[i]; tell(slot, pose[f], pose[f + 1] + raised[i], pose[f + 2], pose[f + 3], pose[f + 4], pose[f + 5], pose[f + 6], P.a, P.c, P.b); looks[slot].set(P.kind, P.own, h, 0); if (piles[h].y === 0) piles[h].x = slot; piles[h].y = ++slot; piles[h].z = Math.max(piles[h].z, pose[f + 1] + raised[i] + 0.008); }
+      { const d = at.distanceTo(o.uniforms.uEyeAt.value as Vector3), was = form; form = FAR.reduce((n, far, k) => n + (d > far + (was > k ? -HOVER : HOVER) ? 1 : 0), 0); if (was !== form && parts.length) { parts[0].geometry.setDrawRange(...forms[form]); numbers.triangles = forms[form][1] / 3 + 2; } }
       tell(STONES, 0, BOAT_Y, 0, 0, Math.sin(game.bow / 2), 0, Math.cos(game.bow / 2), HULL[0], HULL[1], HULL[2]); numbers.work = Math.max(numbers.work, performance.now() - t0);
     },
     pick(from, ray) {
