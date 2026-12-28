@@ -69,7 +69,10 @@ export function newLife(house: House, seed: number, hour: number): Life {
     if (more.there === false) { all.push(null); return all.length - 1; }
     const h = place(home), id = Math.floor(dice() * 1e6); all.push({ me: { id, mask: more.mask ?? masks[Math.floor(dice() * masks.length)], x: h.x, y: level(home), z: h.z, yaw: h.yaw, does: home.does, pace: 0, looks: null, at: h.at, seat: home.seat ?? 0, speaks: 0, nods: 0, ...(more.apron ? { apron: true } : {}) }, home, round: more.round ?? [], to: 0, left: 3 + dice() * 9, path: [], looksFor: 0, greeted: 0, says: 4 + dice() * 20, idle: 0 }); return all.length - 1;
   }
-  const cast: Cast = house.cast({ dice, night, add }), { player, talkers } = cast, pathTo = (m: Spot, to: Place): Spot[] => cast.path(m, to);
+  const cast: Cast = house.cast({ dice, night, add }), cold = !!house.cold, { player } = cast, pathTo = (m: Spot, to: Place): Spot[] => cast.path(m, to);
+  // In a cold haven few are left: who plays, two who know the way, and one or two more. What they do they do alone.
+  if (cold) { const keep = new Set([player, ...cast.guides.filter((n) => all[n]).slice(0, 2)]), rest = all.map((_, n) => n).filter((n) => all[n] && !keep.has(n)); for (let k = night ? 1 : 2; k > 0 && rest.length; k--) keep.add(rest.splice(Math.floor(dice() * rest.length), 1)[0]); for (const n of rest) all[n] = null; }
+  const talkers = cast.talkers && all[cast.talkers[0]] && all[cast.talkers[1]] ? cast.talkers : null;
   /** One step along their way; true once they are there. They wait for whoever stands before them, but not for long: then they go round them. */
   /** Two who meet pass each other on the right, and nobody walks through anybody. */
   function aside(p: One, dt: number): void {
@@ -123,7 +126,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
       // Whoever has been in here for two minutes and has not come near it is shown the way; and once more, by whoever is there, if they are about to leave. Whoever pays no heed is left alone.
       if (!found && !near && leads < 0 && !plays && (asked === 0 && time > PATIENCE || asked === 1 && time > PATIENCE + 100 && cast.leaving(guest))) {
         const list = cast.guides.filter((n) => all[n]).sort((a, b) => Math.hypot(all[a]!.me.x - guest.x, all[a]!.me.z - guest.z) - Math.hypot(all[b]!.me.x - guest.x, all[b]!.me.z - guest.z)), n = list[0];
-        if (n !== undefined && Math.hypot(all[n]!.me.x - guest.x, all[n]!.me.z - guest.z) < 9 && Math.abs(guest.y - all[n]!.me.y) < 1.5) { leads = n; stage = "gets up"; since = 0; asked++; speak(n, "calls"); }
+        if (n !== undefined && Math.hypot(all[n]!.me.x - guest.x, all[n]!.me.z - guest.z) < 9 && Math.abs(guest.y - all[n]!.me.y) < 1.5) { leads = n; stage = "gets up"; since = 0; asked++; if (!cold) speak(n, "calls"); }
       }
       for (const [n, p] of all.entries()) {
         if (!p) continue; const { me } = p; me.speaks = Math.max(0, me.speaks - dt / 1.6); me.nods = Math.max(0, me.nods - dt / 0.9); if (n === leads) { show(dt, guest); continue; }
@@ -134,6 +137,8 @@ export function newLife(house: House, seed: number, hour: number): Life {
         } else settle(p, p.home, dt);
         // They look up when somebody comes near, some nod, one or two say something; then they go on.
         const d = Math.hypot(guest.x - me.x, guest.z - me.z), here = Math.abs(guest.y - me.y) < 1.6 && house.part(me.x, me.z) === k; if (me.does === "sleeps") continue;
+        // (In a cold haven nobody greets and nobody goes on: they look, long, whoever comes near and whoever does not; now and then one says half a word to themselves.)
+        if (cold) { p.greeted -= dt; p.looksFor -= dt; if (here && d < 8.5 && p.looksFor < -(1.2 + 0.5 * (n % 4))) p.looksFor = 7 + 6 * dice(); if (here && d < 2.4 && p.greeted <= 0) { p.greeted = 70; if (me.mask !== "green" && dice() < 0.3) speak(n, "mutters"); } me.looks = here && p.looksFor > 0 ? [guest.x, guest.y + 1.55, guest.z] : null; if (up > 0 && up < 6 - 0.23 * n && up > 1.4 - 0.1 * n) me.looks = [me.x * 0.75, me.y + 9, me.z * 0.75]; continue; }
         if (here && d < 3.4 && p.greeted <= 0) { p.greeted = 45 + 40 * dice(); p.looksFor = 1.8 + 2.2 * dice(); const q = dice(); if (q < 0.45) me.nods = 1; if (q > 0.25 && q < 0.75) speak(n, me.mask === "green" ? "thinks" : q < 0.62 ? "greets" : "mutters"); if (me.mask === "green") { said.pop(); me.speaks = 0; } }
         p.greeted -= dt; p.looksFor -= dt; me.looks = p.looksFor > 0 ? [guest.x, guest.y + 1.55, guest.z] : null;
         // (Up there something goes over them. One after the other they look, and go on.)

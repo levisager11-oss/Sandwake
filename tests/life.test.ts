@@ -4,6 +4,7 @@ import { LOFT } from "../src/inside/dunes/loft";
 import { WEAVE } from "../src/inside/dunes/folk";
 import { dunesHouse } from "../src/inside/dunes/house";
 import type { House } from "../src/inside/house";
+import { HOUSES } from "../src/inside/kinds";
 import { newLife, PATIENCE, type Guest, type Life } from "../src/inside/life";
 
 const DT = 1 / 30, guestAt = (x: number, z: number, y = 0): Guest => ({ x, y, z, yaw: 0, pace: 0 });
@@ -73,6 +74,28 @@ describe("the people of a haven", () => {
         if (i > 60) for (let a = 0; a < 14; a++) for (let b = a + 1; b < 14; b++) { const p = L.people[a], o = L.people[b]; if (!p || !o || Math.abs(p.y - o.y) > 1 || p.pace < 0.05 && o.pace < 0.05) continue; const d = Math.hypot(p.x - o.x, p.z - o.z); if (d < close) { close = d; whom = a + " and " + b; } }
       }
       expect(there, "gets there: house " + kind + ", seed " + seed + ", led by " + leader).toBe(true); expect(close, "house " + kind + ", seed " + seed + ": " + whom).toBeGreaterThan(0.42);
+    }
+  });
+});
+
+describe("the people of a cold haven", () => {
+  const cold = (h: House): House => Object.assign(h, { cold: true });
+  it("are few, always the same ones, and somebody is there who plays", () => {
+    for (const [kind, make] of Object.entries(HOUSES)) for (const hour of [12, 23]) {
+      const l = newLife(cold(make!(1)), 77, hour), many = l.people.filter(Boolean).length, all = newLife(make!(1), 77, hour).people.filter(Boolean).length;
+      expect(many, kind).toBeGreaterThanOrEqual(2); expect(many, kind).toBeLessThanOrEqual(5); expect(many, kind).toBeLessThan(all); expect(newLife(cold(make!(1)), 77, hour).people.map((p) => p?.id)).toEqual(l.people.map((p) => p?.id)); if (newLife(make!(1), 77, hour).people[l.player]) expect(l.people[l.player], kind).toBeTruthy();
+    }
+  });
+  it("watch, and hardly say a word", () => {
+    for (const [kind, make] of Object.entries(HOUSES)) {
+      const h = cold(make!(0)), l = newLife(h, 5, 12), p = l.people.find((q) => q && q.does !== "sleeps" && h.part(q.x, q.z) === 0) ?? l.people.find((q) => q && q.does !== "sleeps")!, g = guestAt(p.x + 2.6, p.z, p.y); let looks = 0, all = 0; const said: string[] = [];
+      run(l, g, 90, () => { g.x = p.x + 2.6; g.y = p.y; g.z = p.z; all++; if (p.looks) looks++; for (const q of l.said) said.push(q.mood); }); expect(looks / all, kind).toBeGreaterThan(0.6); expect(said.length, kind).toBeLessThan(5); for (const mood of ["greets", "laughs", "hums", "agrees", "calls"]) expect(said, kind).not.toContain(mood);
+    }
+  });
+  it("still show the way to whoever has not found it, without a word", () => {
+    for (const [kind, make] of Object.entries(HOUSES)) {
+      const h = cold(make!(0)), l = newLife(h, 5, 12); let led = false; const { gate } = h.parts[0].room; run(l, guestAt(gate.x, gate.z - 1, h.floor(gate.x, gate.z - 1, 9)), PATIENCE + 2, () => { if (l.leads >= 0) led = true; }); // (Who it is that knows the way is not said: so one goes to everybody.)
+      for (const p of l.people) { if (!p || led) continue; const g = guestAt(p.x + 1.8, p.z, p.y); run(l, g, 3, () => { if (l.leads >= 0) led = true; expect(l.said.map((q) => q.mood)).not.toContain("calls"); }); } expect(led, kind).toBe(true);
     }
   });
 });

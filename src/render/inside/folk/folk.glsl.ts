@@ -92,7 +92,7 @@ float past(vec3 p, vec3 l, int row, float slack, float least) {
 }
 `;
 export const folkFragment = (sunlit: string): string => TOLD + PROBE_GLSL + PAST + /* glsl */`
-uniform sampler2DArray uWeave; uniform vec3 uSunAt, uSunTint_, uEyeAt;
+uniform sampler2DArray uWeave; uniform vec3 uSunAt, uSunTint_, uEyeAt; uniform float uCold;
 in vec3 vPos, vNormal, vAt, vDay, vDayWay, vLamp, vLampWay; in vec2 vOn; in vec3 vFold; in vec4 vLook; in vec2 vSeen; flat in ivec4 vPart; flat in vec3 vDye; flat in vec4 vBorder;
 out vec4 oColour;
 ${sunlit}
@@ -173,6 +173,8 @@ void main() {
   // The sun's own discs. Asked closely only where one begins or ends: between points of the cloth that all lie in it, or all beside it, there is nothing to ask.
   float sun = vLook.w, facing = dot(normalize(mix(G, N, 0.62)), uSunAt), beam = 0.0; vec3 out2 = vPos + G * 0.02; if (sun > 0.002 && sun < 0.998) sun = sunlit(out2); if (sun > 0.002) { sun *= past(vAt + G * 0.018, uSunAt, vPart.z, 0.86, 0.05) * mix(0.55, 1.0, hollow); beam = max(facing, 0.0) * smoothstep(-0.1, 0.12, dot(G, uSunAt)); }
   vec3 bright = uSunTint_ * sun * 0.42; light += bright * beam;
+  // (Those of a cold haven wear what the others have thrown away.)
+  if (uCold > 0.0) colour = mix(colour, dot(colour, vec3(0.30, 0.56, 0.14)) * vec3(0.80, 0.84, 0.90), uCold * 0.62);
   vec3 c = colour * (1.0 - metal) * light;
   if (cloth || part == ${M.CORD}) {
     // Wool catches the light at its edge; and what hangs single and thin lets some through from behind.

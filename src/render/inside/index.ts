@@ -53,7 +53,7 @@ export function raiseInside(house: House, skins: Texture): Raising {
     step(ms) {
       if (over || failed || at >= parts.length) return null; const until = performance.now() + ms;
       try {
-        do { work ??= raisePart(house, at, skins, () => over); const n = work.next(); if (n.done) { const p = shown[at++] = n.value; work = null; p.group.visible = at === 1; scene.add(p.group); return p; } if (n.value) return null; } while (performance.now() < until);
+        do { work ??= raisePart(house, at, skins, () => over); const n = work.next(); if (n.done) { const p = shown[at++] = n.value; work = null; p.uniforms.uCold.value = house.cold ? 1 : 0; p.group.visible = at === 1; scene.add(p.group); return p; } if (n.value) return null; } while (performance.now() < until);
       } catch (x) { console.error(x); work = null; if (at === 0) failed = true; else at++; /* (A room that does not come keeps its door shut; the others are there all the same.) */ }
       return null;
     },

@@ -90,7 +90,7 @@ uniform vec3 uSunAt, uSunTint_, uSkyTint, uLampTint, uEyeAt; uniform float uSeco
 export const roomFragment = (look: Look, moves = false): string => ROOM_HEAD + /* glsl */`
 uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins, uStone, uPaint; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
 uniform vec4 uPool; // still water in a round room with a painted wall: its middle (x, z), how far off the wall is, 1 if there is any
-${moves ? "uniform vec3 uProbe[4]; uniform vec3 uProbeSun;\n" + PROBE_GLSL : ""}in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight, vLay; flat in vec4 vHow;
+${moves ? "uniform vec3 uProbe[4]; uniform vec3 uProbeSun;\n" + PROBE_GLSL : ""}uniform float uCold; in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight, vLay; flat in vec4 vHow;
 #ifdef GLOWS
 flat in vec4 vGlow; // what it glows with by itself (w 1), or how much daylight it lets through (w 2)
 #endif
@@ -162,6 +162,8 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
   // (Small things that hang free know only how bright it is where they are, and from which side the lamps shine.)
   if (vGlow.w > 2.5) { float up = 0.72 + 0.28 * N.y; ld = normalize(vec3(sin(vGlow.z), 0.45, cos(vGlow.z))); sd = vec3(0.0, 1.0, 0.0); sky = vGlow.x * uSkyTint * up; lamps = vGlow.y * vec3(1.0, 0.66, 0.38) * uLampTint * (0.55 + 0.75 * max(dot(N, ld), 0.0)); }
 #endif
+  // (In a cold haven everything has lost some of its colour.)
+  if (uCold > 0.0) colour = mix(colour, dot(colour, vec3(0.30, 0.56, 0.14)) * vec3(0.93, 1.0, 1.08), uCold * 0.52);
   float lit = max(dot(N, uSunAt), 0.0) * (dot(n, uSunAt) > 0.0 ? sunlit(vPos + n * 0.02) : 0.0);
   vec3 light = (sky + lamps + sun) * shade + uSunTint_ * lit * 0.42 * mix(0.6, 1.0, shade), c = colour * light;
   // What is smooth throws back some of it.

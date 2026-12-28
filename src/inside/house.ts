@@ -31,6 +31,8 @@ export interface House {
   readonly tile: At; readonly board: At;
   /** How far the way to the hidden room is open, 0 to 1. In some havens only what works there opens it (`Works` sets it). */
   opened: number;
+  /** A haven where nobody is glad of guests: the same house, with half its lamps, less colour, few people, and those watch (inside/life.ts). */
+  cold?: boolean;
   /** Cloths one walks through: in which part, at which z, from x to x. */
   readonly cloths: readonly (readonly [part: number, z: number, from: number, to: number])[];
   readonly sounds: readonly Sound[];
