@@ -58,7 +58,7 @@ float within(float v, vec2 r, float e) { return smoothstep(r.x - e, r.x + e, v) 
 bool second(vec2 q) { return q.x > ${f(GALLERY.west)} && !(q.x > ${f(STAIR1.x0)} && q.y > ${f(STAIR1.z1)} && q.y < ${f(GALLERY.well[2])}) || q.y > ${f(GALLERY.north)}; }
 vec2 atFront(vec2 q) { q -= vec2(${f(FRONT.x)}, ${f(FRONT.z)}); return vec2(q.x * ${f(SN)} - q.y * ${f(CS)}, q.x * ${f(CS)} + q.y * ${f(SN)}); }
 float sunlit(vec3 p) {
-  if (uSunAt.y <= 0.003) return 0.0; float lit = 0.0, out_ = -uSunAt.x * ${f(CS)} - uSunAt.z * ${f(SN)}, up;
+  if (uSunAt.y <= 0.003) return 0.0; float lit = 0.0, out_ = -uSunAt.x * ${f(CS)} - uSunAt.z * ${f(SN)};
   if (out_ > 0.015) {
     vec2 a = atFront(p.xz); float t = a.y / out_, e = 0.012 + 0.0055 * t; vec3 q = p + uSunAt * t; float s = atFront(q.xz).x, y = q.y;
     if (t > 0.02) {
@@ -71,10 +71,10 @@ float sunlit(vec3 p) {
   { float t = (${f(CRACK.y)} - p.y) / uSunAt.y, r = (${f(CRACK.under)} - p.y) / uSunAt.y, e = 0.03 + 0.0055 * t; vec3 q = p + uSunAt * t, u = p + uSunAt * r; if (t > 0.0) lit = max(lit, within(q.x, vec2(${f(CRACK.x0)}, ${f(CRACK.x1)}), e) * within(q.z, vec2(${f(CRACK.z0)}, ${f(CRACK.z1)}), e) * (r > 0.0 ? within(u.x, vec2(${f(CRACK.x0 + 0.2)}, ${f(CRACK.x1 - 0.2)}), e) * within(u.z, vec2(${f(CRACK.z0)}, ${f(CRACK.z1)}), e) : 1.0)); }
   if (lit <= 0.0) return 0.0;
   // The floors, and the cloth on the loom.
-  if (p.y < ${f(L3 - 0.06)}) { vec2 q = atFront((p + uSunAt * (${f(L3)} - p.y) / uSunAt.y).xz); if (q.x > ${f(STAIR2.s1)} && q.y > 0.0 && q.y < ${f(GALLERY.top)}) return 0.0; }
+  if (p.y < ${f(L3 - 0.06)}) { vec2 q = atFront((p + uSunAt * (${f(L3)} - p.y) / uSunAt.y).xz); if (q.x > ${f(STAIR2.s1)} && q.y > 0.0 && q.y < (q.x < ${f(GALLERY.till)} ? ${f(GALLERY.broad)} : ${f(GALLERY.top)})) return 0.0; }
   if (p.y < ${f(L2 - 0.06)}) { if (second((p + uSunAt * (${f(L2)} - p.y) / uSunAt.y).xz)) return 0.0; }
   if (p.y < -0.05) { vec2 q = (p + uSunAt * -p.y / uSunAt.y).xz; if (atFront(q).y > 0.0 && q.x < ${f(CLEFT.east)} && !(q.x > ${f(HOLE.x0)} && q.x < ${f(HOLE.x1)} && q.y > ${f(HOLE.z0)} && q.y < ${f(HOLE.z1)}) && !(q.y < ${f(LOOM.edge)} && q.x > ${f(LOOM.left)} && q.x < ${f(LOOM.right)})) return 0.0; }
-  { float t = (${f(LOOM.z)} - p.z) / uSunAt.z; vec3 q = p + uSunAt * t; if (t > 0.06 && t < 60.0 && q.x > ${f(LOOM.x0)} && q.x < ${f(LOOM.x1)} && q.y < ${f(LOOM.top)}) { if (q.y < 5.8) return 0.0; lit *= 0.72; } }
+  { float t = (${f(LOOM.z)} - p.z) / (abs(uSunAt.z) < 1e-4 ? 1e-4 : uSunAt.z); vec3 q = p + uSunAt * t; if (t > 0.06 && t < 60.0 && q.x > ${f(LOOM.x0)} && q.x < ${f(LOOM.x1)} && q.y < ${f(LOOM.top)}) { if (q.y < 5.8) return 0.0; lit *= 0.72; } }
   return lit;
 }
 `;
@@ -102,15 +102,15 @@ float shafts(vec3 o, vec3 d, float far) {
 `;
 /** What the shared shader does not know: rock in beds, wicker, rope, skeins, what is woven. */
 export const STUFF = /* glsl */`
-  float px_ = max(length(lx), length(ly)), bk_ = bedAt(vPos.y + UP + heave(vPos.xz)), bw_ = fwidth(bk_);
+  float px_ = max(length(lx), length(ly)), bk_ = bedAt(vPos.y + heave(vPos.xz)), bw_ = fwidth(bk_);
   if (skin == 10 || skin == 13 && vHow.z > 0.0305 && vHow.z < 0.0315) {
     // (What the stone tool made is one grey rock; here every bed gets its colour, a little uneven, and the rain has drawn dark skins down over some of it.)
     vec3 far = colour / max(vTint, vec3(0.02)); vec2 a = lay * vec2(0.19, 0.045), b = lay * vec2(0.31, 0.62); float skin_ = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.19, 0.045), ly * vec2(0.19, 0.045)).a, blot = textureGrad(uStone, vec3(b, 3.0), lx * vec2(0.31, 0.62), ly * vec2(0.31, 0.62)).a - 0.5; float k = bk_ + 0.16 * blot;
     float fine = floor(k * 5.0 + 0.4 * blot), tone = 1.0 + 0.16 * (fract(fine * 0.61803) - 0.5) * smoothstep(0.35, 0.05, bw_ * 5.0); colour = bedded(k, bw_ * 1.4) * tone * far * (1.0 + 0.5 * blot); colour *= mix(vec3(1.0), vec3(0.50, 0.43, 0.42), smoothstep(0.60, 0.80, skin_) * 0.75); colour = mix(colour, vec3(0.62, 0.46, 0.33) * (0.6 + 0.7 * g.a), 0.55 * smoothstep(0.35, 0.8, n.y)); shade = mix(1.0, shade, 0.66);
   } else if (skin == 15 && vHow.z > 0.065 && vHow.z < 0.075) {
     // Wicker: every withy goes over one stake and under the next.
-    float s = vHow.y, near = smoothstep(0.75, 0.25, px_ / s), j = floor(lay.y / s), r = fract(lay.y / s) - 0.5, wide = s * 3.4, w = lay.x / wide + mod(j, 2.0), wave = 0.5 + 0.5 * cos(6.2831853 * 0.5 * w), round_ = sqrt(max(0.0, 1.0 - 3.6 * r * r)), own_ = fract(sin(j * 12.99 + floor(lay.x / 0.55 + j * 0.37) * 78.23) * 4375.5), stake = smoothstep(0.30, 0.12, abs(fract(lay.x / wide) - 0.5)) * 0.0;
-    slope = vec2(0.55 * sin(3.14159265 * w), -r * 2.4) * near * vHow.w; colour = vTint * mix(1.0, 0.62 + 0.75 * own_, 0.75 * near + 0.1) * (0.82 + 0.4 * g.a); shade = mix(0.62, (0.22 + 0.78 * round_) * (0.45 + 0.55 * wave), near); colour += stake;
+    float s = vHow.y, near = smoothstep(0.75, 0.25, px_ / s), j = floor(lay.y / s), r = fract(lay.y / s) - 0.5, wide = s * 3.4, w = lay.x / wide + mod(j, 2.0), wave = 0.5 + 0.5 * cos(6.2831853 * 0.5 * w), round_ = sqrt(max(0.0, 1.0 - 3.6 * r * r)), own_ = fract(sin(j * 12.99 + floor(lay.x / 0.55 + j * 0.37) * 78.23) * 4375.5);
+    slope = vec2(0.55 * sin(3.14159265 * w), -r * 2.4) * near * vHow.w; colour = vTint * mix(1.0, 0.62 + 0.75 * own_, 0.75 * near + 0.1) * (0.82 + 0.4 * g.a); shade = mix(0.62, (0.22 + 0.78 * round_) * (0.45 + 0.55 * wave), near);
   } else if (skin == 15 && vHow.z > 0.045 && vHow.z < 0.055) {
     float s = 0.020, near = smoothstep(0.9, 0.3, px_ / s), a = lay.x / s + lay.y / 0.028, r = fract(a) - 0.5; slope = vec2(-r * 1.6, -r * 1.2) * near; colour = vTint * (0.8 + 0.4 * g.a) * mix(0.8, 0.5 + 0.6 * sqrt(max(0.0, 1.0 - 3.6 * r * r)), near);
   } else if (skin == 15 && vHow.z > 0.085 && vHow.z < 0.095) {
@@ -146,13 +146,13 @@ const TIDES = /* glsl */`
   }
 `;
 export const CANYON_OUT = BEDS + OUTSIDE, CANYON_AIR = SHAFTS;
-/** \`UP\`: nothing yet; \`WIDE\`, \`HIGH\`: how large the pictures hang there (m) . */
+/** `WIDE`, `HIGH`: how large the pictures hang there (m). */
 export const HALL: Look = {
   sun: SUN, many: MANY, within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.0042, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
   reach: (x, y, z, _t, room) => { const [, o] = ofFront(x, z); void room; return x > 6.5 || z < -6.4 || z > 6.2 || o < 0 || Math.abs(y - L2) < 0.12 && floorAt(x, z, L2) === L2 || Math.abs(y - L3) < 0.12 && floorAt(x, z, L3) === L3; },
-  own: { head: "#define UP 0.0\n#define WIDE 6.4\n#define HIGH 3.2\n" + CANYON_OUT + SHAFTS, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS },
+  own: { head: "#define WIDE 6.4\n#define HIGH 3.2\n" + CANYON_OUT + SHAFTS, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS },
 };
 /** The rooms behind the doors: the same rock, clay and wool, and a few round holes at most. */
-const HEAD = "#define UP 0.0\n#define WIDE 6.4\n#define HIGH 3.2\n" + BEDS;
+const HEAD = "#define WIDE 6.4\n#define HIGH 3.2\n" + BEDS;
 export const CELL: Look = { sun: PLAIN_SUN, panes: "skin == 10", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.012, stones: "canyon", paints: "canyon", own: { head: HEAD, stuff: STUFF } };
 export const TIDE: Look = { ...CELL, /* (The way in lies behind rock.) */ sun: PLAIN_SUN.replace("float lit = 0.0;", `float lit = 0.0; if (p.z < ${f(CAVE.z - CAVE.r + 0.35)} && abs(p.x) < ${f(CAVE.half + 0.14)} && p.y < ${f(L3 + CAVE.tall + 0.14)}) return 0.0;`), dust: 0.020, ends: "1.0", own: { head: HEAD, stuff: STUFF + TIDES } };
