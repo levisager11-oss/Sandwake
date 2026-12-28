@@ -2,7 +2,7 @@
 // the small things people hang on themselves. All of it at rest, as it was cut: a body that stands straight, arms a little out (render/pilot/form.ts).
 import { noise } from "../../../world/noise";
 import { ALONG, ARM, BALL, bell, BELLY, CHEST, clamp, COLLAR, CUFF, ease, EACH, ELBOW, FINGER, FINGERS, FOOT, FORE, FOREARM, HAND, KNEE, mix, NECK, OUT, PALM, PELVIS, SHIN, SHOULDER, SHOULDERS, table, THUMB, TIPS, TOES, UPPER } from "../../pilot/form";
-import { CLOAK, CLOAK_COLS, CLOAK_ROWS, INDEX, INDEX_TIP, SKIRT, SKIRT_COLS, SKIRT_ROWS, SLEEVE, TAIL, TAIL_COLS, TAIL_ROWS, WAIST } from "./form";
+import { AT_HIPS, CLOAK, CLOAK_COLS, CLOAK_ROWS, INDEX, INDEX_TIP, SKIRT, SKIRT_COLS, SKIRT_ROWS, SLEEVE, TAIL, TAIL_COLS, TAIL_ROWS, WAIST } from "./form";
 import { BANDAGE, BRASS, CLAY, CORD, HEADCLOTH, IRON, LEATHER, OVER, ROBE, SASH, THIN, UNDER, WOOL, type Point, type Table } from "./sew";
 import { CLOAK_OF, SKIRT_OF, WOUND_OF } from "./weave";
 
@@ -236,9 +236,10 @@ export function knife(t: Table): void {
   t.net([[6, 5], [4, 2]], BRASS, UNDER, (u, v, p) => { const a = u * TAU, j = t.form ? Math.round(v * 2) * 2 + (v === 1 ? 1 : 0) : Math.round(v * 5), [s, r] = [[0, 0.019], [0.010, 0.019], [0.014, 0.011], [0.070, 0.012], [0.082, 0.019], [0.092, 0]][j]; onRobe(1.05, 0.55, 0.030, at); p.x = at.x - 0.10 - 0.72 * s + Math.cos(a) * r * 0.6; p.y = 1.098 + 0.62 * s + Math.cos(a) * r * 0.8; p.z = at.z - 0.010 - 0.02 * s + Math.sin(a) * r * 0.6; p.a = PELVIS; p.b = BELLY; p.w = 0.4; p.wear = 0.7; p.u = a * 0.01; p.v = s; }, { closed: true });
 }
 /** A strap over the right shoulder and a flat bag behind the left hip. (Under a cloak only the strap is seen.) */
+const LEFT_HIP = SKIRT_COLS * AT_HIPS - 0.33; // (Counted from the front to the right, all the way round: what is less than 0 lies nowhere.)
 export function satchel(t: Table, whole = true): void {
-  if (whole) bag(t, -0.33, 0.20, 0.24, 0.19, 0.055, LEATHER, SASH);
-  if (whole) t.net([[6, 4]], LEATHER, SASH, (u, v, p) => { const c = u * 2 - 1; p.a = SKIRT; p.x = -0.33 + c * 0.124; p.y = 0.098 + v * (0.125 - 0.03 * Math.abs(c) ** 3); p.z = 0.064 - 0.010 * Math.abs(c) ** 5 + 0.002 * v - (v === 0 ? 0.02 : 0); p.u = u * 0.24; p.v = v * 0.12; p.wear = v === 1 || Math.abs(c) === 1 ? 0.9 : 0.2; }, { thing: true });
+  if (whole) bag(t, LEFT_HIP, 0.20, 0.24, 0.19, 0.055, LEATHER, SASH);
+  if (whole) t.net([[6, 4]], LEATHER, SASH, (u, v, p) => { const c = u * 2 - 1; p.a = SKIRT; p.x = LEFT_HIP + c * 0.124; p.y = 0.098 + v * (0.125 - 0.03 * Math.abs(c) ** 3); p.z = 0.064 - 0.010 * Math.abs(c) ** 5 + 0.002 * v - (v === 0 ? 0.02 : 0); p.u = u * 0.24; p.v = v * 0.12; p.wear = v === 1 || Math.abs(c) === 1 ? 0.9 : 0.2; }, { thing: true });
   for (const front of [true, false]) t.net([[2, 9], [1, 4]], LEATHER, SASH, (u, v, p) => {
     const w = (u - 0.5) * 0.036, a = front ? mix(0.92, -1.30, v ** 1.05) : mix(PI - 0.85, 2 * PI - 2.0, v), y = front ? mix(1.470, 1.07, v ** 0.92) : mix(1.476, 1.07, v ** 1.05); onRobe(y + (front ? -1 : 1) * w * 0.75, a + w * 4.0, u === 0.5 || t.form ? 0.020 : 0.015, p); hang(p); p.u = v * 0.55; p.v = w; p.wear = u === 0.5 ? 0.1 : 0.8; p.shade = 0.95;
   }, { flip: !front });

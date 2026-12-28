@@ -37,7 +37,7 @@ describe("the clothes of the people inside", () => {
     for (let k = 0; k < n; k++) {
       const a = s.how[k * 4], b = s.how[k * 4 + 1]; joints &&= a < JOINTS && b < JOINTS || a >= SKIRT && a <= TAIL; sound &&= Number.isFinite(s.at[k * 3] + s.at[k * 3 + 1] + s.at[k * 3 + 2] + s.on[k * 2] + s.on[k * 2 + 1] + s.fold[k * 2] + s.fold[k * 2 + 1]);
       long = Math.max(long, Math.abs(Math.hypot(s.normal[k * 4], s.normal[k * 4 + 1], s.normal[k * 4 + 2]) - 127));
-      if (a === SKIRT) joints &&= s.at[k * 3] >= -6 && s.at[k * 3] <= SKIRT_COLS + 0.01 && s.at[k * 3 + 1] <= SKIRT_ROWS - 0.99; if (a === CLOAK) joints &&= s.at[k * 3] <= CLOAK_COLS - 1;
+      /* (Round about it counts from 0: what lies before that is drawn as a flat plate in front.) */ if (a === SKIRT) joints &&= s.at[k * 3] >= 0 && s.at[k * 3] <= SKIRT_COLS + 0.01 && s.at[k * 3 + 1] <= SKIRT_ROWS - 0.99; if (a === CLOAK) joints &&= s.at[k * 3] <= CLOAK_COLS - 1;
     }
     expect(joints).toBe(true); expect(sound).toBe(true); expect(long).toBeLessThan(3);
   });

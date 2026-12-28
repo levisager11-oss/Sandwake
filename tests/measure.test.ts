@@ -9,7 +9,7 @@ function device(ms: number, less = 0, shut = false) {
   const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], rest: false, numbers: { firsts: [] as string[], quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, force() { seen.push("small"); }, near: () => Promise.resolve() };
   const fly = async (): Promise<{ ms: number[]; work: number[] }> => { seen.push([over, sand, rocks].map((o) => +o.visible).join("")); return { ms: Array(20).fill(over.visible ? ms : ms - less), work: [1] }; };
   const visit = async (h: { name: string }): Promise<unknown> => { const f = await fly(); return shut ? null : { ready: 1234, making: f, walks: f, up: f, rooms: [["hearth", f], ["storm over the roof", f]], name: h.name }; };
-  return { subject: { stage, put() {}, fly, visit, havens: () => [{ name: "Ashkeld", land: "dunes", temper: "warm" }] } as unknown as Subject, parts: [over, sand, rocks], away, seen };
+  return { subject: { stage, put() {}, fly, visit, insides: () => [{ name: "Ashkeld", land: "dunes", temper: "warm" }] } as unknown as Subject, parts: [over, sand, rocks], away, seen };
 }
 
 describe("a device that measures itself", () => {

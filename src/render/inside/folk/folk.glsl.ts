@@ -78,6 +78,8 @@ void main() {
   float low = mix(0.62, 1.0, smoothstep(0.0, 0.55, p.y - some.x)), sun = 0.0; vec3 out2 = vPos + n * 0.02; if (uSunAt.y > 0.0) sun = sunlit(out2);
   vLook = vec4(aLook.x * left.x * low, aLook.y, aMore.w / 255.0 * ${f(M.FARTHEST)}, sun);
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
+  // (An elbow, or what hangs on a belt, now and then gets a little way through a cloak. Seen from outside that lies nearer than it is, as if it gave way: nothing of it shows. Not at the shoulders, where it goes in under a scarf.)
+  if (joint == ${CLOAK} && aNormal.z > 0.0) { vec3 to = normalize(uEyeAt - vPos); vec4 q = projectionMatrix * viewMatrix * vec4(vPos + to * 0.055 * k * smoothstep(0.0, 0.3, dot(n, to)) * smoothstep(${f((CLOAK_ROWS - 1) * 0.18)}, ${f((CLOAK_ROWS - 1) * 0.42)}, position.y), 1.0); gl_Position.z = q.z / q.w * gl_Position.w; }
 }
 `;
 
