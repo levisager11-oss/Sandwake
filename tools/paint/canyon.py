@@ -1,7 +1,8 @@
-# Paints what is woven in the hanging village, and writes public/inside/canyon-paint-0..5.webp (1024 x 512 each): python3 tools/paint/canyon.py [cloth, carpet or hanging, and where to, for a look]
+# Paints what is woven in the hanging village, and writes public/inside/canyon-paint-0..6.webp (1024 x 512 each): python3 tools/paint/canyon.py [cloth, carpet, hanging or banner, and where to, for a look]
 #   0-3    the great cloth on the loom, one picture in four parts from below upwards (6.4 x 12.8 m): deep water with fish; the swell; the great waves with boats on them; the walls of the canyon with birds between them, and a sun that is not finished yet
 #   4      the carpet in the room to rest                                             (3.4 x 2.5 m)
 #   5      the old hanging high up before the hidden cave: lines of water, one above the other   (1.7 x 2.7 m, lying on its side)
+#   6      the long cloth that falls open beside the winch: fish that swim up out of the deep and are birds before they get to the cave   (1.44 x 6.6 m, lying on its side)
 # (Row 0 of the files is the lowest: v runs up.)
 import os, sys
 import numpy as np
@@ -101,10 +102,35 @@ def hanging():
     # (High over the last line, small: a boat that lies on the rock.)
     t = Sheet(1024, 2048, SY, SX, "sand"); boat(t, 0.85, 2.02, 0.62, 0.10, 1, 0, False, dry=True); m = np.asarray(t.im.rotate(-90, expand=True)); base = np.asarray(s.im).copy(); on = np.abs(m.astype(int) - np.array(np.asarray(Sheet(8, 8, 1, 1, "sand").im)[0, 0]).astype(int)).sum(-1) > 12; base[on] = m[on]; a = base.astype(np.float32) / 255
     a = wool(np.swapaxes(bend(a, 3.0, 70, 91), 0, 1), 92, 1.7); a = np.swapaxes(a, 0, 1); worn = smooth(0.7, 2.0, many(H, W, 80, 95, 5))[..., None]; return np.clip(a * (1 - 0.35 * worn) + np.array([0.42, 0.33, 0.22]) * 0.35 * worn, 0, 1) * 0.88
+def banner():
+    """On its side, too: whatever swims and flies to the right in it is on its way up, and up there lies the cave."""
+    W, H, SX, SY = 4096, 1024, 6.6, 1.44; s = Sheet(W, H, SX, SY, "night"); mid = SY / 2; B = 0.15
+    wave = lambda x, a, k, f: [(x + a * np.sin(y * k + f) + 0.4 * a * np.sin(y * k * 2.3 + 2 * f), y) for y in np.linspace(-0.05, SY + 0.05, 120)]
+    for i, (x, c) in enumerate(((0.55, "indigo"), (1.15, "woad"), (1.75, "teal"), (2.35, "verdi"), (2.95, "sand"), (3.55, "cream"))): e = wave(x, 0.055, 6.5, i * 1.7); s.poly(e + [(SX, SY + 0.1), (SX, -0.1)], c); s.line(e, "cream" if i < 4 else "saffron", 0.022); s.line([(a + 0.06, y) for a, y in wave(x, 0.055, 6.5, i * 1.7)], "cream" if i < 3 else "ochre", 0.008); s.line([(a + 0.10, y) for a, y in wave(x, 0.055, 6.5, i * 1.7)], ("woad", "teal", "verdi", "sand", "saffron", "saffron")[i], 0.008)
+    # The field at its upper end, with teeth towards the light below it.
+    top = 5.05; s.poly([(top, 0), (SX, 0), (SX, SY), (top, SY)], "saffron"); n = 6; w = (SY - 2 * B) / n
+    for i in range(n): y = B + i * w; s.poly([(top + 0.004, y), (top - 0.07, y), (top - 0.07, y + w * 0.17), (top - 0.14, y + w * 0.17), (top - 0.14, y + w * 0.33), (top - 0.21, y + w * 0.33), (top - 0.21, y + w * 0.67), (top - 0.14, y + w * 0.67), (top - 0.14, y + w * 0.83), (top - 0.07, y + w * 0.83), (top - 0.07, y + w), (top + 0.004, y + w)], "saffron")
+    for x, c, t in ((top + 0.10, "rust", 0.030), (top + 0.16, "terra", 0.014)): s.line([(x, B), (x, SY - B)], c, t)
+    # Fish: many and large below, fewer farther up; then they have wings.
+    for x, y, L, c in ((0.50, 0.40, 0.46, "teal"), (0.46, 1.04, 0.42, "rose"), (0.98, 0.72, 0.58, "cream"), (1.02, 0.32, 0.40, "saffron"), (1.06, 1.14, 0.42, "teal"), (1.55, 0.50, 0.54, "rose"), (1.60, 1.00, 0.50, "cream"), (2.12, 0.76, 0.52, "saffron"), (2.16, 0.33, 0.36, "cream"), (2.20, 1.14, 0.36, "rose"), (2.66, 0.52, 0.42, "indigo"), (2.70, 0.98, 0.42, "rust")): fish(s, x, y, L, 1, c)
+    for x, y, L, c, t in ((3.18, 0.72, 0.52, "indigo", 0.0), (3.40, 0.36, 0.42, "rust", 0.08), (3.44, 1.02, 0.42, "woad", -0.06), (3.90, 0.58, 0.46, "terra", 0.04), (4.00, 0.98, 0.38, "indigo", -0.10), (4.32, 0.36, 0.34, "woad", 0.12), (4.40, 0.76, 0.38, "rust", 0.0), (4.74, 0.98, 0.28, "indigo", -0.14), (4.78, 0.52, 0.28, "terra", 0.14)): bird(s, x, y - 0.03, L, c, 1, t)
+    # The cave, dark, with a rim of light; in it the last of the water, and a shell.
+    arch = lambda r, a, b: [(a, mid - r)] + [(b + r * np.sin(t), mid - r * np.cos(t)) for t in np.linspace(0, np.pi, 40)] + [(a, mid + r)]
+    for r, c in ((0.46, "rust"), (0.41, "cream"), (0.34, "terra"), (0.30, "night")): s.poly(arch(r, 5.34, 5.82), c, "umber" if c == "rust" else None, 0.010)
+    s.poly([(5.34, mid - 0.30)] + [(5.52 + 0.035 * np.sin(t * 14), mid + t) for t in np.linspace(-0.30, 0.30, 50)] + [(5.34, mid + 0.30)], "teal"); s.line([(5.52 + 0.035 * np.sin(t * 14), mid + t) for t in np.linspace(-0.30, 0.30, 50)], "cream", 0.018); s.line([(5.44 + 0.025 * np.sin(t * 14 + 1), mid + t) for t in np.linspace(-0.30, 0.30, 50)], "verdi", 0.010)
+    s.poly([(5.68, mid)] + [(5.68 + 0.19 * np.cos(t) * (1 + 0.05 * np.cos(9 * t)), mid + 0.17 * np.sin(t) * (1 + 0.05 * np.cos(9 * t))) for t in np.linspace(-1.25, 1.25, 40)], "cream", "rose", 0.010); [s.line([(5.69, mid), (5.68 + 0.17 * np.cos(t), mid + 0.155 * np.sin(t))], "rose", 0.008) for t in np.linspace(-1.05, 1.05, 7)]
+    for y in (B + 0.12, SY - B - 0.12): [stone(s, x, y, 0.07, 0.075, "cream", "rust") for x in (5.42, 5.66, 5.90)]
+    for x, c, t in ((6.36, "terra", 0.014), (6.42, "rust", 0.040), (6.52, "cream", 0.020)): s.line([(x, 0), (x, SY)], c, t)
+    # Its borders.
+    for y0, y1, m in ((0, B, 1), (SY - B, SY, -1)):
+        s.poly([(0, y0), (SX, y0), (SX, y1), (0, y1)], "rust"); q = y0 if m > 0 else y1; [s.line([(0, q + m * a), (SX, q + m * a)], c, t) for a, c, t in ((0.018, "saffron", 0.010), (B - 0.012, "cream", 0.016))]
+        for j, x in enumerate(np.arange(0.11, SX, 0.22)): stone(s, x, q + m * 0.076, 0.085, 0.040, ("cream", "teal", "saffron", "rose")[j % 4], "night", "umber")
+    s.poly([(0, 0), (0.07, 0), (0.07, SY), (0, SY)], "rust"); s.line([(0.085, 0), (0.085, SY)], "cream", 0.018)
+    return np.swapaxes(wool(np.swapaxes(bend(s.array(), 2.2, 80, 101), 0, 1), 102, 1.1), 0, 1)
 small = lambda a, h=512, w=1024: a.reshape(h, a.shape[0] // h, w, a.shape[1] // w, 3).mean((1, 3))
 def save(k, a): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/canyon-paint-%d.webp" % k); Image.fromarray((np.clip(a, 0, 1)[::-1] * 255).round().astype(np.uint8)).save(to, quality=76, method=6); print(k, os.path.getsize(to) // 1024, "KB")
 if __name__ == "__main__":
-    if len(sys.argv) > 2: a = {"cloth": cloth, "carpet": carpet, "hanging": hanging}[sys.argv[1]](); Image.fromarray((a * 255).astype(np.uint8)).resize((a.shape[1] // 2, a.shape[0] // 2), 1).save(sys.argv[2]); sys.exit()
+    if len(sys.argv) > 2: a = {"cloth": cloth, "carpet": carpet, "hanging": hanging, "banner": banner}[sys.argv[1]](); Image.fromarray((a * 255).astype(np.uint8)).resize((a.shape[1] // 2, a.shape[0] // 2), 1).save(sys.argv[2]); sys.exit()
     c = small(cloth(), 2048)
     for k in range(4): save(k, c[(3 - k) * 512 : (4 - k) * 512])
-    save(4, small(carpet())); save(5, small(hanging()))
+    save(4, small(carpet())); save(5, small(hanging())); save(6, small(banner()))

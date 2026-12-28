@@ -18,18 +18,19 @@ export function canyonHouse(kind: number): House {
   const q = { x: 0, z: 0 }, { into, back } = placed(parts), at = (name: string): number => parts.findIndex((p) => p.name === name), WO = at("canyon-wool"), DY = at("canyon-dye"), RE = at("canyon-rest"), TI = 4;
   const part = (x: number, z: number): number => { for (const k of [1, 2, 3]) { into(k, x, z, q); if (q.z > FROM && q.z < 21 && Math.abs(q.x) < 3.28) return k; } into(TI, x, z, q); return q.z > FROM && Math.abs(q.x) < 3.9 ? TI : 0; };
   const space: Pick<House, "parts" | "part" | "into" | "back"> = { parts, into, back, part }, doors = DOORS.map((_, j) => 1 + (j - v + 3) % 3);
-  return {
+  const house: House = {
     kind: "canyon", ...space, opened: 0,
     floor(x, z, y) { const k = part(x, z); if (k === 0) return floorAt(x, z, y); into(k, x, z, q); return parts[k].room.floor(q.x, q.z, y); },
     solid(p, y, open) { const k = part(p.x, p.z); if (k === 0) { fenced(p, y, (d) => open(d === 3 ? TI : doors[d])); return; } into(k, p.x, p.z, q); parts[k].room.solid(q, y); back(k, q.x, q.z, p); },
     seen(k, x, z, y = 99) {
       const now = part(x, z); if (k === now) return true;
-      // (From the lowest floor one sees nothing of them but dark doorways, and those the canyon's own shader draws; of the cave only from high up.)
+      // (From the lowest floor one sees nothing of them but dark doorways, and those the canyon's own shader draws; of the cave only from high up, and only once its hanging has moved.)
       if (now === 0 && y < (k === TI ? L3 : L2) + 0.5) return false;
-      // Through a door one sees as far to the side as the way through the wall allows.
-      const through = (j: number, half: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < half + 0.35 + 2 * half / DEEP * Math.max(0, WALL - q.z, q.z - DOORWAY.room); };
-      if (now === TI) { into(TI, x, z, q); return k === 0 && q.z < TIDE.z - 1.0; } if (k === TI) { if (now !== 0) return false; into(TI, x, z, q); return q.z > 4.5 && through(TI, HATCH.half); }
-      return now === 0 ? through(k, DOOR.half) : through(now, DOOR.half) && (k === 0 || through(k, DOOR.half));
+      if (now === TI) { into(TI, x, z, q); return k === 0 && q.z < TIDE.z - 1.0; } if (k === TI) { into(TI, x, z, q); return now === 0 && house.opened > 0 && q.z > 4.5 && Math.abs(q.x) < HATCH.half + 0.35 + 2 * HATCH.half / DEEP * Math.max(0, WALL - q.z, q.z - DOORWAY.room); }
+      // Through a door one sees as far to the side as the way through the wall allows (what would be less than a hand's breadth of a room nobody misses: it is as dim there as the canyon's shader draws it); from one room into another one only what lies behind both doors.
+      const first = now || k; back(first, 0, DOORWAY.half, q); const mid = Math.atan2(q.x - x, q.z - z); let lo = -1.5, hi = 1.5;
+      const past = (j: number, deep: number): void => { into(j, x, z, q); if (Math.hypot(q.x, q.z - deep) < 1) return; let a = 9, b = -9; for (const e of [-1, 1]) { back(j, e * (DOOR.half - 0.06), deep, q); let t = Math.atan2(q.x - x, q.z - z) - mid; t -= Math.PI * 2 * Math.round(t / (Math.PI * 2)); a = Math.min(a, t); b = Math.max(b, t); } lo = Math.max(lo, a); hi = Math.min(hi, b); };
+      for (const j of [now, k]) if (j > 0) { past(j, WALL); past(j, DOORWAY.room); } return lo < hi;
     },
     doors, way(k, out) { back(k, 0, DOORWAY.wall, out); },
     tile: { part: TI, x: 0, y: L3 + TIDE.high, z: TIDE.z + TIDE.stone }, board: { part: RE, x: REST.table[0], y: L2 + REST.tall, z: REST.table[1] },
@@ -42,4 +43,5 @@ export function canyonHouse(kind: number): House {
     stands: [[WO, 0.0, 15.4], [DY, 0.05, 15.6], [RE, 0.9, 15.2], [TI, 0.7, 16.6]].map(([k, x, z]) => ({ part: k, x, y: k === TI ? L3 : L2, z })),
     spots: canyonSpots(space), cast: (c) => canyonFolk(space, c),
   };
+  return house;
 }

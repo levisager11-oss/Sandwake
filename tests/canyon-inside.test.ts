@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DYE } from "../src/inside/canyon/dye";
 import { canyonHouse } from "../src/inside/canyon/house";
-import { BENCH, CLEFT, climb1, climb2, DOORS, floorAt, front, HATCH, HOLE, L1, L2, L3, LOOKOUT, LOOM, STAIR1, STAIR2, WINCH } from "../src/inside/canyon/plan";
+import { BANNER, BENCH, CLEFT, climb1, climb2, DOORS, floorAt, front, HATCH, HOLE, L1, L2, L3, LOOKOUT, LOOM, STAIR1, STAIR2, WINCH } from "../src/inside/canyon/plan";
 import { bedAt, bedTop, rowsOf } from "../src/inside/canyon/rock";
 import { TIDE } from "../src/inside/canyon/tide";
-import { DEEP, HIGH, newWinch, turnWinch } from "../src/inside/canyon/winch";
+import { DEEP, HIGH, hung, LONG, LOOSE, newWinch, STONES, turnWinch } from "../src/inside/canyon/winch";
 import { raise, type Built } from "../src/inside/form";
 import type { House } from "../src/inside/house";
 import { keepOut } from "../src/inside/keep";
@@ -60,8 +60,17 @@ describe("the house in the canyon", () => {
     it("shows what one can see, and knows its doors: arrangement " + kind, () => {
       const o = { x: 0, z: 0 }; expect(h.doors.length).toBe(3); h.doors.forEach((k, j) => { const p = h.parts[k]; expect([p.turn, p.x, p.z]).toEqual([DOORS[j].turn, DOORS[j].x, DOORS[j].z]); });
       for (const k of [1, 2, 3]) { h.back(k, 0, 11.6, o); expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 0, 14.6, o); expect(h.part(o.x, o.z)).toBe(k); expect(h.seen(0, o.x, o.z)).toBe(true); expect(h.seen(4, o.x, o.z)).toBe(false); h.back(k, 2.4, 14.4, o); expect(h.seen(0, o.x, o.z)).toBe(false); }
-      expect(h.seen(4, 0, 5)).toBe(false); expect(h.seen(4, HATCH.x, -4.8, 1.7)).toBe(false); for (const k of [1, 2, 3]) { h.back(k, 0, 11.6, o); expect(h.seen(k, o.x, o.z, 1.7)).toBe(false); expect(h.seen(k, o.x, o.z, L2 + 1.7)).toBe(true); } expect(h.seen(4, HATCH.x, -4.8)).toBe(true); { const [x, z] = F(7.6, 0.8); expect(h.seen(4, x, z, L3 + 1.7)).toBe(true); } h.back(4, 0, 14.4, o); expect(h.seen(0, o.x, o.z)).toBe(true); h.back(4, 0, TIDE.z + 1, o); expect(h.seen(0, o.x, o.z)).toBe(false);
+      expect(h.seen(4, 0, 5)).toBe(false); expect(h.seen(4, HATCH.x, -4.8, 1.7)).toBe(false); for (const k of [1, 2, 3]) { h.back(k, 0, 11.6, o); expect(h.seen(k, o.x, o.z, 1.7)).toBe(false); expect(h.seen(k, o.x, o.z, L2 + 1.7)).toBe(true); } expect(h.seen(4, HATCH.x, -4.8)).toBe(false); h.opened = 0.2; expect(h.seen(4, HATCH.x, -4.8)).toBe(true); { const [x, z] = F(7.6, 0.8); expect(h.seen(4, x, z, L3 + 1.7)).toBe(true); } h.back(4, 0, 14.4, o); expect(h.seen(0, o.x, o.z)).toBe(true); h.back(4, 0, TIDE.z + 1, o); expect(h.seen(0, o.x, o.z)).toBe(false);
       for (const s of h.stands) { h.back(s.part, s.x, s.z, o); expect(h.part(o.x, o.z)).toBe(s.part); const p = { ...o }; h.solid(p, s.y, all); expect(Math.hypot(p.x - o.x, p.z - o.z)).toBeLessThan(0.02); }
+    });
+    it("never leaves out a room of which one could see something, and does leave out those one cannot: arrangement " + kind, () => {
+      // From many places on the second floor and in the rooms: straight lines to places in the other rooms, as long as they go through the doors.
+      const p = { x: 0, z: 0 }, q = { x: 0, z: 0 }, e = { x: 0, z: 0 }, dice = (n: number): number => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }, through = (j: number, ax: number, az: number, bx: number, bz: number): boolean => { h.into(j, ax, az, p); const x0 = p.x, z0 = p.z; h.into(j, bx, bz, p); return [12.6, 13.2, 14].every((z) => Math.abs(x0 + (p.x - x0) * (z - z0) / (p.z - z0)) < 0.78); }; let hid = 0, all_ = 0;
+      for (let n = 0; n < 500; n++) {
+        const now = n % 4; if (now === 0) { e.x = dice(n) * 11 - 4.3; e.z = dice(n + 0.3) * 11 - 5.3; if (h.floor(e.x, e.z, L2) !== L2) continue; } else h.back(now, dice(n) * 5 - 2.5, 14.2 + dice(n + 0.3) * 5, e); if (h.part(e.x, e.z) !== now) continue;
+        for (const k of [1, 2, 3]) { if (k === now) continue; let sees = false; for (let i = 0; i < 160 && !sees; i++) { h.back(k, dice(n + i * 7.7) * 5.4 - 2.7, 14.1 + dice(n + i * 3.1) * 5.6, q); sees = through(k, e.x, e.z, q.x, q.z) && (now === 0 || through(now, e.x, e.z, q.x, q.z)); } const seen = h.seen(k, e.x, e.z, L2 + 1.68); if (sees) expect(seen, `${k} from ${now}: ${e.x.toFixed(2)} ${e.z.toFixed(2)}`).toBe(true); all_++; hid += +!seen; }
+      }
+      expect(hid / all_).toBeGreaterThan(0.5);
     });
     it("one can sit, turn the winch, and look out of the window: arrangement " + kind, () => {
       const { spots } = h; expect(spots.seats.some((s) => s.plays)).toBe(true); for (const s of spots.seats) { const p = { x: s.x, z: s.z }; h.solid(p, s.y, all); expect(Math.hypot(p.x - s.x, p.z - s.z), `seat ${s.x.toFixed(2)} ${s.y} ${s.z.toFixed(2)}`).toBeLessThan(0.25); expect(spots.seat(p.x, s.y, p.z, Math.atan2(s.eye[0] - p.x, -(s.eye[2] - p.z)))).not.toBeNull(); expect(spots.seat(p.x, s.y + 4.6, p.z, 0)).toBeNull(); }
@@ -82,10 +91,22 @@ describe("the house in the canyon", () => {
   it("never throws one to the side: at no corner, door or stair", () => { const rooms = new Set<number>(), thrown: string[] = []; for (const h of houses) for (const from of [0, 1, 2]) for (let seed = 1; seed <= 7; seed++) { const r = wander(h, seed, 90, false, from); r.rooms.forEach((k) => rooms.add(k)); if (r.jump > 0.11) thrown.push(`${r.jump.toFixed(2)} from ${from}, walker ${seed}: ${r.where}`); } expect(thrown).toEqual([]); expect(rooms.size).toBe(5); });
   it("nobody gets into people: an arm's length stays between them, but for a blink", () => { for (const h of houses) for (const from of [0, 1]) for (let seed = 1; seed <= 4; seed++) { const r = wander(h, seed, 80, true, from); expect(r.inside, `from ${from}, walker ${seed}`).toBeLessThan(3); } });
 });
+describe("the gallery high up", () => {
+  it("has a metre for whoever walks along it, also at its narrow end", () => { for (const s of [10.6, 11.2, 11.7]) { let free = 0; for (let o = 0; o < 2; o += 0.02) { const [x, z] = F(s, o), p = { x, z }; if (floorAt(x, z, L3) !== L3) continue; houses[0].solid(p, L3, all); if (Math.hypot(p.x - x, p.z - z) < 0.01) free += 0.02; } expect(free, "at " + s).toBeGreaterThan(0.95); } });
+});
 describe("the winch", () => {
   it("brings the basket up out of the canyon while one turns it, holds it when one lets go, and draws up the hanging in the end", () => {
     const w = newWinch(); let t = 0, clicks = 0, passes = 0, up = 0; const step_ = (held: boolean, seconds: number): void => { for (let i = 0; i < seconds * 60; i++) { const was = w.high, what = turnWinch(w, held, 1 / 60); expect(w.high).toBeGreaterThanOrEqual(was); expect(w.high - was).toBeLessThan(0.03); expect(Math.hypot(...w.sway)).toBeLessThan(0.22); clicks += +(what === "click"); passes += +(what === "passes"); up += +(what === "up"); t += 1 / 60; } };
     step_(false, 3); expect(w.high).toBe(DEEP); step_(true, 5); const half = w.high; expect(half).toBeGreaterThan(DEEP + 3); step_(false, 4); expect(w.high - half).toBeLessThan(0.5); expect(w.drawn).toBe(0); step_(true, 16); expect(w.high).toBeCloseTo(HIGH, 1); expect(w.drawn).toBeGreaterThan(0.98); expect(passes).toBe(1); expect(up).toBe(1); expect(clicks).toBeGreaterThan(20); step_(true, 4); expect(w.speed).toBeLessThan(0.05);
+  });
+  it("first lets the long cloth fall open, before the eyes of whoever turns it, and it hangs still again after a while", () => {
+    const w = newWinch(), said: string[] = []; let fell = 0, from = 0; for (let i = 0; i < 60 * 40; i++) { const was = w.fallen, what = turnWinch(w, true, 1 / 60); if (what && what !== "click") said.push(what); expect(w.fallen).toBeGreaterThanOrEqual(was); expect((w.fallen - was) * LONG * 60).toBeLessThan(11); if (w.high < LOOSE) expect(w.fallen).toBe(0); if (!from && w.fallen > 0) from = i / 60; if (!fell && w.fallen === 1) { fell = i / 60; expect(w.drawn).toBeLessThan(0.6); } expect(Math.abs(w.swing)).toBeLessThan(0.7); }
+    expect(said).toEqual(["passes", "loose", "open", "up"]); expect(fell - from).toBeGreaterThan(0.8); expect(fell - from).toBeLessThan(2.4); expect(Math.abs(w.swing)).toBeLessThan(0.02); expect(w.flaps).toBeLessThan(0.01);
+    // It needs nobody any more once it falls.
+    const q = newWinch(); while (q.high < LOOSE) turnWinch(q, true, 1 / 60); for (let i = 0; i < 180; i++) turnWinch(q, false, 1 / 60); expect(q.fallen).toBe(1); expect(q.drawn).toBeLessThan(0.05);
+    // From where one stands at the winch all of it lies in one's view to the left of the loom, near enough to read it, and it hangs over everybody's heads.
+    const [x, , z] = front(BANNER.s, 0, BANNER.o), far = Math.hypot(x - WINCH.stand, z - WINCH.z); expect(far).toBeGreaterThan(3); expect(far).toBeLessThan(5); expect(BANNER.foot).toBeGreaterThan(2.3); expect(BANNER.top).toBeLessThan(L3); expect(Math.hypot(STONES.x - HOLE.x, STONES.z - HOLE.z)).toBeGreaterThan(1.3); expect(STONES.to - 1.35).toBeGreaterThan(2.3);
+    expect(hung().reduce((n, f) => n + f.nu * f.nv * 2, 0)).toBeLessThan(5000);
   });
 });
 describe("the people of the hanging village", () => {

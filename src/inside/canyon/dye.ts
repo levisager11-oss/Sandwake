@@ -2,7 +2,7 @@
 import { mix, onFloor, TAU, WORN, WOVEN, type P3, type Room, type Stuff } from "../form";
 import { CHAR, CLAY, keepIn, of } from "../things";
 import { board, cell, DARK, upright } from "./cell";
-import { CREAM, DYES, HEWN, MOSS, NIGHT, POLE, ROCK, ROPE, ROSE, RUST, SAFFRON, TEAL, TERRA, wicker, WOAD, wound } from "./kit";
+import { CREAM, DYES, HEWN, MOSS, NIGHT, POLE, ROCK, ROPE, ROSE, RUST, SAFFRON, TEAL, TERRA, tiny, wicker, WOAD, wound } from "./kit";
 import { L2 } from "./plan";
 
 /** Half its width, from the door to its end, how high its walls are and how much its roof rises; the vats: the middle of each, how wide, how high its rim; and at which heights and places the poles with the cloths run. */
@@ -34,7 +34,7 @@ export function dyeRoom(): Room {
   k.pots("baskets", wicker([0.45, 0.31, 0.18], 0.019), [[0.17, 0], [0.235, 0.10], [0.265, 0.24], [0.262, 0.33], [0.278, 0.352], [0.252, 0.350], [0.235, 0.24], [0, 0.22]], [[0.0, F, 15.05 + 4.1, 0.0001], [2.55, F, 19.4, 1.1], [2.50, F, 17.55, 0.85]].slice(1) as [number, number, number, number][], { round: 16 }); for (let i = 0; i < 9; i++) m.log("root " + i, of(WORN, i % 2 ? [0.30, 0.13, 0.08] : [0.38, 0.22, 0.12], 1.4), [2.55 + 0.13 * Math.sin(i * 2.4), F + 0.24, 19.4 + 0.13 * Math.cos(i * 2.4)], [2.55 + 0.21 * Math.sin(i * 2.4 + 0.5), F + 0.46 + 0.05 * Math.sin(i * 3), 19.4 + 0.21 * Math.cos(i * 2.4 + 0.5)], 0.022, 0.009, 5);
   k.pots("wool balls", wound(DYES[4]), [[0.03, 0.01], [0.078, 0.055], [0.066, 0.118], [0, 0.150]], [[2.42, F + 0.19, 17.50], [2.58, F + 0.20, 17.62], [2.52, F + 0.27, 17.50]], { round: 9 }); k.skeins("white skeins", CREAM, [0, 1, 2, 3].map((i) => [-0.35 + i * 0.24, F + 2.30, 19.43, 0.66 + 0.06 * Math.sin(i * 3), 0.09, 0] as const)); k.logs("bucket rope", ROPE, [[[[0.35, F + 0.30, 14.42], [0.42, F + 0.52, 14.42], [0.60, F + 0.52, 14.42], [0.67, F + 0.30, 14.42]].map(([x, y, z]) => [x + 1.19, y, z - 0.08] as P3), 0.010]], { round: 5, step: 0.3 });
   k.pots("bucket", { skin: 2, size: 1.2, tint: [0.24, 0.165, 0.11], shine: 0.12, rough: 0.9 }, [[0.13, 0], [0.155, 0.15], [0.17, 0.32], [0.155, 0.32], [0.14, 0.18], [0, 0.17]], [[1.70, F, 14.34]], { round: 14 });
-  k.lamps(lamps, [[[1.62, F + 1.95, 15.05], 0.8, 0.34], [[-0.15, F + 1.9, 19.42], 0.9, 0.38], [[-w + 0.20, F + 1.72, 14.92], 0.5], [[-w + 0.14, F + 1.65, 17.05], 0.7], [[w - 0.14, F + 1.65, 17.55], 0.7]]);
+  k.lamps(lamps, [[[1.62, F + 1.95, 15.05], 0.8, 0.34], [[-0.15, F + 1.9, 19.42], 0.9, 0.38], [[-w + 0.20, F + 1.72, 14.92], 0.5], [[-w + 0.14, F + 1.65, 17.05], 0.7], [[w - 0.14, F + 1.65, 17.55], 0.7]]); tiny(surfaces, /^(bowls|lamp|wool balls|powder)/);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w + 0.05, z0, w - 0.05, z1]], round: vats.map(([x, z, r]) => [x, z, r + 0.08] as const), boxes: [[2.42, 14.82, 0.42, 0.52], [-w + 0.2, 14.95, 0.2, 0.6], [0.1, z1 - 0.28, 1.0, 0.27], [1.70, 14.34, 0.16, 0.16], [2.5, 19.4, 0.4, 0.35]] });
   return { name: "canyon-dye", beyond: c.beyond, surfaces, lamps, openings, floor: () => F, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [8.2, 6.8], burn: [0.24, 0.36], white: [0.84, 1.0, 1.36], probes: { from: [-2.6, F + 0.5, 13.4], to: [2.6, F + 2.6, 19.4], step: 0.75, up: 0.9 } };
 }
