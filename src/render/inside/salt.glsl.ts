@@ -37,8 +37,8 @@ const GROWN = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { vec3 face = normal
   else if (skin == 13 && vHow.z > 0.33 && vHow.z < 0.35) { float rib_ = vLay.x * 15.0, wr = abs(lx.x) * 15.0 + abs(ly.x) * 15.0, fine_ = clamp(0.8 / max(wr, 1e-3) - 0.4, 0.0, 1.0), years = vLay.y * 9.0 + 0.4 * sin(vLay.y * 31.0); slope = vec2(cos(rib_ * 6.2832) * 0.75, 0.0) * fine_; colour *= (1.0 - 0.20 * fine_ * (0.5 + 0.5 * sin(rib_ * 6.2832))) * (1.0 - 0.16 * smoothstep(0.6, 1.0, abs(fract(years) - 0.5) * 2.0)) * mix(0.72, 1.08, smoothstep(0.0, 0.55, vLay.y)); }
 `;
 /** A lump of rose salt with a lamp behind it: deep orange where it is thick, pale where the light finds a short way out; clouds, layers, cracks. */
-const ROSE_SALT = /* glsl */`if (vGlow.w > 0.5 && vGlow.w < 1.5) { vec2 q = vLay * 1.7; float a = textureGrad(uStone, vec3(q * 0.5, 2.0), lx * 0.85, ly * 0.85).a - 0.6, b = textureGrad(uStone, vec3(q * vec2(0.9, 2.2) + 0.3, 0.0), lx * vec2(1.53, 3.74), ly * vec2(1.53, 3.74)).a - 0.62, thin = clamp(0.40 + 2.6 * a + 1.5 * b + 0.30 * (1.0 - max(dot(n, v), 0.0)) - 0.20 * (0.5 + 0.5 * n.y), 0.0, 1.0);
-    glows = mix(vec3(0.34, 0.050, 0.010), vec3(1.0, 0.50, 0.24), thin * thin * (1.5 - 0.5 * thin)) * dot(vGlow.rgb, vec3(0.085)) * dot(uLampTint, vec3(1.0)); c *= 0.45; }
+const ROSE_SALT = /* glsl */`if (vGlow.w > 0.5 && vGlow.w < 1.5) { vec2 q = vLay * 1.7; float a = textureGrad(uStone, vec3(q * 0.5, 2.0), lx * 0.85, ly * 0.85).a - 0.6, b = textureGrad(uStone, vec3(q * vec2(0.9, 2.2) + 0.3, 0.0), lx * vec2(1.53, 3.74), ly * vec2(1.53, 3.74)).a - 0.62, thin = clamp(0.54 + 2.4 * a + 1.5 * b + 0.30 * (1.0 - max(dot(n, v), 0.0)) - 0.20 * (0.5 + 0.5 * n.y), 0.0, 1.0);
+    glows = mix(vec3(0.34, 0.050, 0.010), vec3(1.0, 0.50, 0.24), thin * thin * (1.5 - 0.5 * thin)) * dot(vGlow.rgb, vec3(0.036)) * dot(uLampTint, vec3(1.0)); c *= 0.45; }
 `;
 const FLASHES = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { c += colour * light * 0.22; float f1 = pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0), f2 = pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 26.0); c += (lamps * f1 * 5.0 + sky * f2 * 3.0) * 1.1; }
 `;

@@ -13,7 +13,10 @@ const { charts, dense } = layOut(room.surfaces, SIDE), P = built.position, N = b
 // (Lamps would stand in their own light, and chains cast shadows nobody sees.)
 const light = (s) => !/^(lamp|chain)/.test(s.name) && !s.loose;
 // (Behind open doors: a dark sheet, seen from both sides, and the light that falls through.)
-const beyond = room.beyond ?? [], lamps = [...room.lamps, ...beyond.map((b) => b.glow)], tints = [...room.surfaces.map((s) => s.stuff.tint), [0.04, 0.03, 0.02]].flat(); for (const { sheet: [a, b, c, d] } of beyond) for (const t of [[a, b, d], [a, d, c], [b, a, d], [d, a, c]]) tris.push(...t.flat(), room.surfaces.length + 1);
+const beyond = room.beyond ?? [];
+// (Whatever glows by itself and is small is looked for as a lamp is: hardly a ray would find it by chance. Half of what leaves it on the far side is hidden by itself.)
+const small = new Map(); room.surfaces.forEach((s, k) => { if (!s.gives) return; let area = 0, at = [0, 0, 0]; const n = 16, P = (i, j) => s.at(i / n, j / n), cross = (a, b) => Math.hypot(a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]), sub = (a, b) => a.map((v, i) => v - b[i]); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = P(i, j), q = cross(sub(P(i + 1, j), a), sub(P(i, j + 1), a)); area += q; at = at.map((v, c) => v + a[c] * q); } if (area < 2) small.set(k, { at: at.map((v) => v / area), size: 1.12 * Math.sqrt(area / (4 * Math.PI)), light: s.gives.map((v) => v * 1.8 * area / (4 * Math.PI)) }); });
+const lamps = [...room.lamps, ...beyond.map((b) => b.glow), ...small.values()], tints = [...room.surfaces.map((s) => s.stuff.tint), [0.04, 0.03, 0.02]].flat(); for (const { sheet: [a, b, c, d] } of beyond) for (const t of [[a, b, d], [a, d, c], [b, a, d], [d, a, c]]) tris.push(...t.flat(), room.surfaces.length + 1);
 let from = 0; room.surfaces.forEach((s, k) => {
   const at = (i) => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], nm = (i) => [N[i * 3], N[i * 3 + 1], N[i * 3 + 2]], c = charts[k], w = s.nu + 1;
   if (light(s)) for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { const o = from + j * w + i, r = o + w; for (const t of [[o, o + 1, r + 1], [o, r + 1, r]]) tris.push(...at(t[0]), ...at(t[1]), ...at(t[2]), /^vault/.test(s.name) ? -k - 1 : k + 1); }
@@ -25,7 +28,7 @@ let from = 0; room.surfaces.forEach((s, k) => {
   }
   from += w * (s.nv + 1);
 });
-const glows = (k) => [...room.surfaces.map((s) => s[k] ?? [0, 0, 0]), [0, 0, 0]].flat();
+const glows = (k) => [...room.surfaces.map((s, i) => k === "gives" && small.has(i) ? [0, 0, 0] : s[k] ?? [0, 0, 0]), [0, 0, 0]].flat();
 const F = (a) => Buffer.from(new Float32Array(a).buffer), opens = room.openings.map((o) => [new Int32Array([o.kind === "hole" ? 0 : 1]), new Float32Array(o.kind === "hole" ? [...o.at, ...o.n, o.r, 0] : [o.turn, o.near, o.far, o.wide, o.low, o.high, o.aside, 0])]);
 const head = Buffer.from(new Int32Array([tris.length / 10, tints.length / 3, lamps.length, room.openings.length, spots.length / 7, P.length / 3, SUNS.length, SIDE]).buffer), verts = []; for (let i = 0; i < P.length / 3; i++) verts.push(P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2]);
 writeFileSync(join(dir, "room.bin"), Buffer.concat([head, F(tris), F(tints), F(glows("gives")), F(glows("lets")), F(lamps.flatMap((l) => [...l.at, l.size, ...l.light])), ...opens.flatMap(([k, p]) => [Buffer.from(k.buffer), Buffer.from(p.buffer)]), F(spots), F(verts), F(SUNS.flat())]));
