@@ -5,7 +5,7 @@ import type { InsideName, Samples, SoundName } from "./samples";
 import { SMALL, TONGUE, type Mood, type Piece } from "./tongue";
 
 export type { Mood } from "./tongue";
-export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls";
+export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens";
 /** `far`: metres to it, `side`: -1 left to 1 right, `much`: 0 to 1, how high the fire burns, how fast the wheel turns, how hard it boils. */
 export interface Source { kind: SourceKind; far: number; side: number; much: number }
 /** `size`: 0 a small room full of cloth, 1 the great hall of stone. */
@@ -71,7 +71,7 @@ function answer(ctx: BaseAudioContext, long: number, dull: number, walls: readon
   return b;
 }
 /** Up to where each is hardly lower than close by (m), and how loud it is there. */
-const LANES: Record<SourceKind | "storm", readonly [near: number, loud: number]> = { fire: [2.4, 0.95], well: [2.6, 0.8], wheel: [3.4, 1.05], draught: [2.2, 0.8], bubbling: [1.4, 1.3], sleeper: [1.1, 1.3], drip: [1.8, 0.9], falls: [3.0, 1.0], storm: [1e9, 1] };
+const LANES: Record<SourceKind | "storm", readonly [near: number, loud: number]> = { fire: [2.4, 0.95], well: [2.6, 0.8], wheel: [3.4, 1.05], draught: [2.2, 0.8], bubbling: [1.4, 1.3], sleeper: [1.1, 1.3], drip: [1.8, 0.9], falls: [3.0, 1.0], sea: [3.2, 1.0], lens: [3.0, 0.9], storm: [1e9, 1] };
 
 export interface Inside {
   /** Once a picture. `room` null: one is outside. `storm`: how much of one passes over the roof, 0 to 1. `on`: whether anybody hears it. */
@@ -145,6 +145,8 @@ export function createInside(): Inside {
     else if (kind === "wheel") add("bandpass", 620, 0.8, 0.8);
     else if (kind === "draught") { add("bandpass", 510, 11, 0.9); add("bandpass", 770, 15, 1.1); add("lowpass", 300, 0.5, 0.7); }
     else if (kind === "bubbling") add("bandpass", 430, 1.1, 0.8);
+    else if (kind === "sea") { add("lowpass", 260, 0.5, 0.45); add("bandpass", 620, 0.5, 0.7); add("bandpass", 2400, 0.5, 0.9); }
+    else if (kind === "lens") { add("bandpass", 210, 1.4, 0.5); add("bandpass", 3100, 22, 0.8); add("bandpass", 4650, 30, 0.8); }
     else if (kind === "drip") add("bandpass", 900, 0.8, 0.6);
     else if (kind === "falls") { add("bandpass", 480, 0.45, 0.8); add("bandpass", 1500, 0.5, 1.0); add("highpass", 3800, 0.4, 1.1); }
     else if (kind === "storm") { add("lowpass", 130, 0.9, 0.42); add("lowpass", 420, 0.6, 0.55); }
@@ -183,6 +185,13 @@ export function createInside(): Inside {
       if (now) { l.wait = some(2.5, 7); if (pulls > 0.35) air(m, l.to, 0.14 * v, 500, 900, 380, some(0.25, 0.5), 0.8); }
     } else if (kind === "bubbling") {
       vol(0, 0.20 * v, 0.3); if (now) { l.wait = some(0.03, 0.26) / (0.25 + 0.75 * v); const f = some(210, 560); ping(m, l.to, some(0.10, 0.42) * (0.4 + 0.6 * v), f, f * some(1.4, 1.9), some(0.04, 0.08)); }
+    } else if (kind === "sea") {
+      // It comes and goes in long breaths between the piles, no two alike; under the boards it gurgles and slaps.
+      const breath = 0.5 + 0.5 * Math.sin(t * 0.86 + 1.4 * Math.sin(t * 0.23)), runs = clamp(0.5 + 0.5 * Math.sin(t * 0.86 - 0.9 + 1.4 * Math.sin(t * 0.23)), 0, 1); vol(0, 0.75 * v * (0.45 + 0.55 * breath), 0.5); vol(1, 0.34 * v * breath ** 2, 0.4); vol(2, 0.11 * v * runs ** 3, 0.4);
+      if (now) { l.wait = some(0.5, 3.8); const f = some(170, 380); if (Math.random() < 0.6) for (let k = 0; k < 1 + Math.random() * 4; k++) ping(m, l.to, some(0.10, 0.30) * v, f * some(0.8, 1.3), f * some(1.2, 2.0), some(0.05, 0.09), k * some(0.07, 0.15)); else air(m, l.to, 0.30 * v, some(420, 900), 700, 260, some(0.12, 0.25), 0.8); }
+    } else if (kind === "lens") {
+      // Heavy brass that turns: a low hum, one tooth after the other, and a breath of ringing glass.
+      vol(0, 0.55 * v, 0.4); vol(1, 0.55 * v * (0.5 + 0.5 * Math.sin(t * 1.3)), 0.5); vol(2, 0.40 * v * (0.5 + 0.5 * Math.sin(t * 0.9 + 2)), 0.5); if (now) { l.wait = some(0.34, 0.37) / (0.35 + 0.65 * v); struck(m, l.to, 0.10 * v, some(690, 720), [[1, 1], [2.31, 0.5], [3.9, 0.28]], 0.09); struck(m, l.to, 0.06 * v, 142, [[1, 1], [2.6, 0.4]], 0.14); }
     } else if (kind === "drip") {
       // Drops into still brine, each with a tone of its own; now and then two in a hurry.
       vol(0, 0.012 * v, 0.5); if (now) { l.wait = Math.random() < 0.22 ? some(0.12, 0.3) : some(0.7, 3.4); const f = some(640, 1500), loud = some(0.10, 0.34) * v; ping(m, l.to, loud, f, f * some(1.35, 1.6), 0.09); ping(m, l.to, loud * 0.4, f * 2.2, f * 2.8, 0.04, 0.018); }

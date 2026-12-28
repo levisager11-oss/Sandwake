@@ -11,7 +11,7 @@ export interface Part { name: RoomName; room: Room; turn: number; x?: number; z?
 /** A place in the space of a part. */
 export interface At { part: number; x: number; y: number; z: number }
 /** What can be heard all the time, and from where; `works`: only as loud as whatever works there does so. */
-export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls"; much: number; works?: boolean }
+export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens"; much: number; works?: boolean }
 export interface House {
   readonly kind: Kind; parts: readonly Part[];
   /** In which part a place lies. */

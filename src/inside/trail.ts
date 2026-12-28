@@ -4,7 +4,7 @@ import { PIECES } from "./tiles";
 
 export type Kind = keyof typeof PIECES;
 /** The insides that can be entered so far. Whatever is not in here has a gate that stays shut, and nothing leads there. */
-export const BUILT: readonly Kind[] = ["dunes", "salt"];
+export const BUILT: readonly Kind[] = ["dunes", "salt", "coast"];
 type Where = Pick<Haven, "land" | "sea" | "temper">;
 export const kindOf = (h: Where): Kind => h.temper === "left" ? "left" : h.sea || h.land === "coast" ? "coast" : h.land === "salt" ? "salt" : h.land === "black" ? "iron" : h.land === "canyon" ? "canyon" : "dunes";
 /** Whether a haven has a tile one still lacks. Nothing leads anywhere before one has found the first: that one everybody finds by themselves. */
