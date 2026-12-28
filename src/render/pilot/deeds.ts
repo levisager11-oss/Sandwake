@@ -71,7 +71,7 @@ function shift(o: Pose, yaw: number, x: number, y: number, z: number): void {
 }
 
 /** What a deed has to know: where the hands are at or the seat is, in the pilot's own space; the seat's direction against the body's; how high it is over its footrest; where the eyes look. */
-export interface Task { x: number; y: number; z: number; given: boolean; faces: number; seat: number; yaw: number; pitch: number }
+export interface Task { x: number; y: number; z: number; given: boolean; /** Where the left hand goes, if both hold on. */ lx: number; ly: number; lz: number; both: boolean; faces: number; seat: number; yaw: number; pitch: number }
 
 /** Where the middle of what "hold" holds is, in the pilot's own space. */
 export const HELD = { y: 1.23, z: -0.36 } as const;
@@ -120,7 +120,11 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     return;
   }
   if (deed === "sit") {
-    put(v, sat(w.seat)); look(); if (w.given) {
+    put(v, sat(w.seat)); look(); if (w.both) {
+      // Both hands at something that goes to and fro before them: the back goes with it, and helps.
+      const k = clamp(done, 0, 1), far = clamp(-0.2 * (w.z + w.lz) - 0.6 * Math.min(w.z, w.lz), 0.2, 1.1), lean = k * clamp((far - 0.32) / 0.50, 0, 1), kept = v.slice(ARMS, ARMS + 2 * LIMB); v[BREAST + 1] -= 0.95 * lean; v[HIPS_TURN + 1] -= 0.76 * lean - 0.05 * k; v[BREAST] += k * 1.1 * clamp(w.z - w.lz, -0.5, 0.5);
+      arm(v, 0, w.x, w.y + 0.012, w.z + 0.020, 0.85, -0.50, 0.40, 0.10, 0.25, 0.92); arm(v, 1, w.lx, w.ly + 0.012, w.lz + 0.020, -0.85, -0.50, 0.40, 0.10, 0.25, 0.92); for (let i = 0; i < 2 * LIMB; i++) v[ARMS + i] = kept[i] + (v[ARMS + i] - kept[i]) * k;
+    } else if (w.given) {
       // The right hand goes out over what lies before the knees, and the back goes with it as far as it has to; the left one stays where it is.
       const k = clamp(done, 0, 1), far = clamp(Math.hypot(w.x - 0.16, w.z), 0.2, 1.1), lean = k * ease(0.42, 1.0, far); v[BREAST + 1] -= 0.10 * k + 0.90 * lean; v[HIPS_TURN + 1] -= 0.50 * lean; v[BREAST] += k * (0.70 * clamp(w.x, -0.5, 0.5) - 0.30); const s0 = [v[ARMS], v[ARMS + 1], v[ARMS + 2]], kept = v.slice(ARMS, ARMS + LIMB); arm(v, 0, w.x, w.y + 0.05, w.z + 0.05, 0.9, -0.25, 0.45, 0.55, 0.42, 0.5);
       for (let i = 0; i < LIMB; i++) v[ARMS + i] = kept[i] + (v[ARMS + i] - kept[i]) * k; v[ARMS + 1] = Math.max(v[ARMS + 1], s0[1] + (w.y + 0.02 - s0[1]) * k) + 0.10 * k * (1 - k);

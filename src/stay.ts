@@ -151,7 +151,9 @@ export function createStay(o: StayOptions): Stay {
     drop() { veiling++; if (on) goes(); moving = false; dazzled = 1; }, get comes() { return moving && !on; }, taken() { finding?.taken(); },
     get told() {
       if (!on || !w || !of) return null; const deed: Deed = finding?.holds ? "hold" : turns ? "turn" : "none", game = seat?.plays ? match?.told : null;
-      const within: Within = { at: nameAt(of) }; if (works) within.works = [works.much, raising!.inside!.house.opened, turns ? 1 : 0]; if (tiles[0]) within.tile = tiles; if (game) within.game = game; return { foot: sayInside(w, seat, deed, sayAfoot), within };
+      const within: Within = { at: nameAt(of) }; if (works) within.works = [works.much, raising!.inside!.house.opened, turns ? 1 : 0]; if (tiles[0]) within.tile = tiles; if (game) within.game = game;
+      // (In a boat one goes as fast as it does, and sits.)
+      const boat = works?.rides; if (boat?.on) { const [yaw, speed] = within.boat = boat.told; return { foot: sayInside({ ...w, vx: Math.sin(yaw) * speed, vz: -Math.cos(yaw) * speed }, null, "sit", sayAfoot), within }; } return { foot: sayInside(w, seat, deed, sayAfoot), within };
     },
     blink(dt) { dazzled += (1 - dazzled) * (1 - Math.exp(-2.2 * dt)); if (dazzled < 1.01) dazzled = 1; },
     frame(dt, hour) {
@@ -159,7 +161,7 @@ export function createStay(o: StayOptions): Stay {
       // (Whoever has sat down before the board was there: as soon as it is, the game begins.)
       if (early && lies && seat && sits >= 1) { seat = early; early = null; rest(false); plays(true); } else if (!seat) early = null;
       const boat = works?.rides, push = Math.hypot(legs.x, legs.y); if (finding?.holds) legs.x = legs.y = 0; if (seat && !seat.plays && sits > 0.9 && push > 0.35) gets();
-      o.friends.begin(nameAt(of), spots, life, me, seat, side, dt); if (seat && o.friends.taken(seat, side)) gets();
+      o.friends.begin(nameAt(of), spots, life, me, seat, side, dt); if (seat && o.friends.taken(seat, side)) gets(); works?.rides?.among(o.friends.mine, o.friends.fleet, o.friends.here, dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard));
       if (dt > 0) {
         if (seat) { me.yaw += legs.turn; me.pitch = clamp(me.pitch + legs.tilt, -1.1, 1.1); me.pace = 0; me.steps.length = 0; if (sits >= 1) me.yaw = seat.yaw + clamp(near(me.yaw - seat.yaw), -1.9, 1.9); still = Math.abs(legs.turn) + Math.abs(legs.tilt) > 0.002 ? Math.min(still, STILL - 2.5) : still + dt; rest(still > STILL && sits >= 1 && !seat.plays); }
         // (In a boat the same thumb rows. One looks about as one likes, and turns with the boat.)

@@ -34,6 +34,8 @@ export interface PilotPose {
   at?: { x: number; y: number; z: number };
   /** "sit", "board": the heading of the seat; and how high the seat is over what the feet rest on (0: it sits on the sand). */
   faces?: number; seat?: number;
+  /** "sit": as `at`, for the left hand; then both hold on to something, like the oars of a boat. */
+  also?: { x: number; y: number; z: number };
   /** "sit" in something that leans: how far the front of the seat has risen, and its right side gone down (radians). Of an aircraft whose nose rises by `p` and whose right wing is down by `r`, a seat that looks back leans by -p and -r. */
   up?: number; roll?: number;
 }
@@ -68,7 +70,7 @@ export const PLAIN = 40, SPECK = 260, GONE = 900;
 const TURNS = 0.42, EACH_METRE = 0.55;
 
 interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; lasts: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; /** Where x, y and z of its own space point in the world. */ turn: Float64Array; aloft: boolean; swing: Swing; out: number; flare: number; task: Task; form: number }
-const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, turn: new Float64Array(9), aloft: false, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
+const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, turn: new Float64Array(9), aloft: false, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, lx: 0, ly: 0, lz: 0, both: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
 
 /** Numbers of a pose that are places, directions, turns to the right: what has to be moved when the ground under them is another one. */
 const PLACES = [HIPS, ARMS, ARMS + LIMB, LEGS, LEGS + LIMB], WAYS = [ARMS + POINTS, ARMS + LIMB + POINTS, LEGS + KNEE_POINTS, LEGS + LIMB + KNEE_POINTS], TURNED = [HIPS_TURN, BREAST, FACE, LEGS + FOOT_TURN, LEGS + LIMB + FOOT_TURN];
@@ -84,7 +86,7 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   if (whole) gait.yaw = p.deed === "sit" ? p.faces ?? p.yaw : p.deed === "board" ? gait.yaw : p.yaw;
   const yaw = gait.yaw, c = Math.cos(yaw), s = Math.sin(yaw), task = o.task, at = p.at, sits = p.deed === "sit", T = o.turn;
   turned(T, 0, yaw, sits ? p.up ?? 0 : 0, sits ? p.roll ?? 0 : 0);
-  task.given = !!at; if (at) { const dx = at.x - p.x, dz = at.z - p.z; task.x = dx * c + dz * s; task.y = at.y - p.y; task.z = -dx * s + dz * c; }
+  task.given = !!at; if (at) { const dx = at.x - p.x, dz = at.z - p.z; task.x = dx * c + dz * s; task.y = at.y - p.y; task.z = -dx * s + dz * c; } task.both = !!at && !!p.also; if (p.also) { const dx = p.also.x - p.x, dz = p.also.z - p.z; task.lx = dx * c + dz * s; task.ly = p.also.y - p.y; task.lz = -dx * s + dz * c; }
   task.faces = near((p.faces ?? yaw) - yaw); task.seat = p.seat ?? 0.42; task.yaw = near(p.yaw - yaw); task.pitch = p.pitch;
   // (However the seat leans, the eyes look where they look.)
   if (sits && (p.up || p.roll)) { const l = Math.cos(p.pitch), x = Math.sin(p.yaw) * l, y = Math.sin(p.pitch), z = -Math.cos(p.yaw) * l, a = T[0] * x + T[1] * y + T[2] * z, b = T[3] * x + T[4] * y + T[5] * z, d = T[6] * x + T[7] * y + T[8] * z; task.yaw = Math.atan2(a, -d); task.pitch = Math.asin(Math.max(-1, Math.min(1, b))); }
