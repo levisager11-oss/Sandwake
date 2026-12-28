@@ -48,6 +48,8 @@ float sunlit(vec3 p) {
   return lit;
 }
 `;
+/** A room behind a door, with a few round holes at most. */
+export const PLAIN: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.011 };
 /** Cloth that hangs: a slow swing, stronger towards its foot, and it gives way before somebody who comes near. */
 export const HANGS = /* glsl */`
 uniform vec3 uOthers[2], uShut, uDoors[3]; // the curtains of its doors: how far shut; and which way they look, and where the middle is they are turned round (x, z)
@@ -156,6 +158,10 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
   vec3 s = vec3(hue.x, 1.0, hue.y) * both.x / (0.6 + 0.3 * hue.x + 0.1 * hue.y), l = vec3(hue.z, 1.0, hue.w) * both.y / (0.6 + 0.3 * hue.z + 0.1 * hue.w), sd = texture(uWays, vLight).rgb * 2.0 - 1.0, ld = texture(uWays2, vLight).rgb * 2.0 - 1.0, m = N - n;
   float ks = clamp(1.0 + 1.5 * dot(m, sd) / (0.22 + max(dot(n, sd), 0.0)), 0.25, 2.2), kl = clamp(1.0 + 1.5 * dot(m, ld) / (0.22 + max(dot(n, ld), 0.0)), 0.25, 2.2);
   vec3 sky = s * uSkyTint * ks, lamps = l * uLampTint * kl, sun = vSun * uSunTint_ * (1.0 + 0.6 * dot(m, sd));`}
+#ifdef GLOWS
+  // (Small things that hang free know only how bright it is where they are, and from which side the lamps shine.)
+  if (vGlow.w > 2.5) { float up = 0.72 + 0.28 * N.y; ld = normalize(vec3(sin(vGlow.z), 0.45, cos(vGlow.z))); sd = vec3(0.0, 1.0, 0.0); sky = vGlow.x * uSkyTint * up; lamps = vGlow.y * vec3(1.0, 0.66, 0.38) * uLampTint * (0.55 + 0.75 * max(dot(N, ld), 0.0)); }
+#endif
   float lit = max(dot(N, uSunAt), 0.0) * (dot(n, uSunAt) > 0.0 ? sunlit(vPos + n * 0.02) : 0.0);
   vec3 light = (sky + lamps + sun) * shade + uSunTint_ * lit * 0.42 * mix(0.6, 1.0, shade), c = colour * light;
   // What is smooth throws back some of it.
@@ -165,7 +171,7 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
   if (skin == ${WOVEN} || skin == ${PAINTED} && vPos.y < 0.05) c += colour * light * 0.55 * pow(1.0 - max(dot(N, v), 0.0), 2.5);
 #ifdef GLOWS
   // What glows by itself; and what is thin, with the daylight behind it. (veins: here a little more of it, there less.)
-  float veins = 0.55 + 0.9 * g.a; vec3 glows = vec3(0.0); if (vGlow.w > 1.5) glows = vGlow.rgb * (uSkyTint * mix(0.93, 1.05, abs(n.y)) + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0)) * veins; else if (vGlow.w > 0.5) glows = vGlow.rgb * uLampTint * veins;
+  float veins = 0.55 + 0.9 * g.a; vec3 glows = vec3(0.0); if (vGlow.w > 1.5 && vGlow.w < 2.5) glows = vGlow.rgb * (uSkyTint * mix(0.93, 1.05, abs(n.y)) + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0)) * veins; else if (vGlow.w > 0.5 && vGlow.w < 1.5) glows = vGlow.rgb * uLampTint * veins;
   ${look.own?.glows ?? ""}  c += glows;
 #endif
   // Holes in dome or wall are panes of old glass before a bright sky.
@@ -255,4 +261,15 @@ in vec3 vN, vW; in float vAlong; flat in float vR; out vec4 oColour;
 void main() { vec3 v = normalize(uEyeAt - vW); float along = dot(v, uSunAt), across = sqrt(max(1.0 - along * along, 0.02)); vec3 w = (v - uSunAt * along) / across; float thick = pow(abs(dot(normalize(vN), w)), 1.5) * 2.0 * vR / across;
   float drift = 0.75 + 0.25 * sin(dot(vW, vec3(1.3, 2.1, 0.7)) + uSeconds * 0.35) * sin(dot(vW, vec3(-0.7, 1.1, 1.9)) - uSeconds * 0.22), near = smoothstep(0.3, 2.0, distance(uEyeAt, vW)), ahead = 0.55 + 0.9 * pow(max(-along, 0.0), 4.0);
   oColour = vec4(uSunTint_ * uDust * thick * drift * near * ahead * smoothstep(0.0, 0.5, vAlong) * exp(-0.03 * vAlong) * ${look.ends}, 0.0); }
+`;
+/** Steam over a pan: soft clouds that rise, turn and are gone. They have the light of the place they rise from. */
+export const STEAM_VERTEX = /* glsl */`
+in vec2 aCorner; in vec4 aAt; in vec2 aWide; out vec2 vC; out float vAge; flat out float vDice; uniform float uSeconds;
+void main() { float age = fract(uSeconds * (0.13 + 0.05 * fract(aAt.w * 7.0)) + aAt.w); vec3 up = (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz; vec4 p = viewMatrix * uRoom * vec4(aAt.xyz + vec3(0.22 * sin(aAt.w * 40.0 + age * 3.0), 0.0, 0.22 * cos(aAt.w * 31.0 + age * 2.0)) * aWide.x, 1.0); p.xyz += up * (0.10 + 1.55 * age * aWide.x); p.xy += aCorner * aWide.x * (0.34 + 0.62 * age); vC = aCorner; vAge = age; vDice = aAt.w; gl_Position = projectionMatrix * p; }
+`;
+export const STEAM_FRAGMENT = /* glsl */`
+precision highp float; in vec2 vC; in float vAge; flat in float vDice; out vec4 oColour; uniform float uSeconds; uniform vec3 uSteam;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float grain(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dice(i), dice(i + vec2(1.0, 0.0)), f.x), mix(dice(i + vec2(0.0, 1.0)), dice(i + vec2(1.0, 1.0)), f.x), f.y); }
+void main() { vec2 q = vC * 1.7 + vDice * 19.0 + vec2(0.0, -uSeconds * 0.35); float n = grain(q) * 0.6 + grain(q * 2.3 + 5.0) * 0.4, a = smoothstep(1.0, 0.25, length(vC)) * smoothstep(0.28, 0.85, n) * sin(3.14159 * min(1.0, vAge * 1.15)) * 0.30; oColour = vec4(uSteam * a, a); }
 `;

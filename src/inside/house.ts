@@ -11,7 +11,7 @@ export interface Part { name: RoomName; room: Room; turn: number; x?: number; z?
 /** A place in the space of a part. */
 export interface At { part: number; x: number; y: number; z: number }
 /** What can be heard all the time, and from where; `works`: only as loud as whatever works there does so. */
-export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper"; much: number; works?: boolean }
+export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls"; much: number; works?: boolean }
 export interface House {
   readonly kind: Kind; parts: readonly Part[];
   /** In which part a place lies. */
@@ -42,6 +42,14 @@ export interface House {
 }
 /** A room that lies behind a door has it in the direction of -z, and all such doors are of one make: on the hall's side the wall ends at `wall`, the room begins at `room`, half of the way through belongs to either (`half`). (m, in the space of the room) */
 export const DOORWAY = { wall: 13.2, half: 13.45, room: 14 } as const;
+/** Beside every door hangs its curtain, drawn aside: keeps somebody (in the space of the room behind) out of it; true if they had to move. For halls with straight walls. */
+export function doorBeside(q: { x: number; z: number }, curtain: { x: number; half: number; z: number }): boolean {
+  if (q.z < 11.5 || q.z > 12.7 || Math.abs(q.x) > 2.2) return false; const x = q.x - curtain.x, w = curtain.half + 0.24, d = q.z - (curtain.z - 0.27); if (d <= 0 || Math.abs(x) >= w) return false; if (d < w - Math.abs(x)) q.z -= d; else q.x = curtain.x + Math.sign(x || 1) * w; return true;
+}
+/** A way through a straight wall, `half` as wide: true if somebody is in it (or was led into it by the shorter way). */
+export function throughDoor(q: { x: number; z: number }, half = 0.85, B = 0.34): boolean {
+  const over = q.z - (12.6 - 0.30), lim = half - B * 0.85; if (over <= 0 || Math.abs(q.x) > half + B) return false; const dx = Math.abs(q.x) - lim; if (dx > 0) { if (over <= dx) return false; q.x = Math.sign(q.x) * lim; } return true;
+}
 /** From the house into its parts, and back. */
 export function placed(parts: readonly Part[]): Pick<House, "into" | "back"> {
   const cs = parts.map((p) => [Math.cos(p.turn), Math.sin(p.turn), p.x ?? 0, p.z ?? 0] as const);

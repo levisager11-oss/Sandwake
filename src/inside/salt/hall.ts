@@ -14,7 +14,7 @@ export const CURB = { wide: 0.30, high: 0.15 } as const;
 /** The three doors in its long walls: on which side, and where. */
 export const SIDES = [{ side: 1, z: 6.375 }, { side: -1, z: -2.125 }, { side: 1, z: -6.375 }] as const;
 /** The wheel that opens the sluices: beside the basin, on its right. */
-export const SLUICE = { x: 3.05, z: -6.65, high: 1.02 } as const;
+export const SLUICE = { x: 3.0, z: -8.45, high: 1.02 } as const;
 /** The window: how far to the left of the gate, its sill, half its width, its height. */
 export const VIEW = { x: -3.55, sill: 1.05, half: 0.62, high: 1.75 } as const;
 export const PANE = { half: 0.85, sill: 0.78, high: 3.05, deep: 0.40 } as const, ROSE = { y: 4.85, r: 2.15 } as const, FAN = { y: 6.35, r: 1.25 } as const;
@@ -23,7 +23,7 @@ export const BLOCK: Stuff = of(ASHLAR, [0.885, 0.884, 0.876], 1, 0.05), CRUST: S
 export const BONE: Stuff = of(WORN, [0.80, 0.76, 0.68], 0.5, 0.16), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
-export const INDIGO: P3 = [0.050, 0.078, 0.190];
+export const BLUE: P3 = [0.050, 0.078, 0.190];
 
 /** The inside of the vault over the place x. */
 export const vaultAt = (x: number): number => SALT.wall + SALT.rise * Math.sqrt(Math.max(0, 1 - (x / SALT.w) ** 2));
@@ -59,7 +59,7 @@ export function saltHall(): Room {
     m.wall("basin end", BLOCK, [-P, floor, a], [P, floor, a], H + 0.02, { half: hatch, high: ht, tip: 1.0, deep: 0.62, band: 0.18 });
     m.level("basin top step", CRUST, -P, P, from, b, 0, true, 0.9); m.level("basin floor", CRUST, -P, P, a - 0.6, from - run * (steps - 1), floor, true, 0.7);
     for (let i = 0; i < steps; i++) { const y = -high * (i + 1), zf = from - run * i; /* (Every edge is worn round, most in the middle, by whoever has gone down there.) */
-      const worn = (x: number): number => 0.028 * Math.exp(-((x / 0.8) ** 2)) + 0.006 * uneven(x * 2, i); m.add("riser " + i, CUT, 10, 2, (u, v) => { const x = mix(-P, P, u); return [x, mix(y, y + high - (i ? worn(x) : 0), v), zf - 0.03 * v * v]; }, (p) => [p[0] + i * 1.7, p[1]]); if (i < steps - 1) m.add("tread " + i, CUT, 10, 2, (u, v) => { const x = mix(-P, P, u); return [x, y - worn(x) * v ** 2, mix(zf, zf - run - 0.03, v)]; }, (p) => [p[0] + i * 1.7, p[2]]); }
+      const worn = (x: number): number => 0.028 * Math.exp(-((x / 0.8) ** 2)) + 0.006 * uneven(x * 2, i); m.add("riser " + i, CUT, 10, 2, (u, v) => { const x = mix(P, -P, u); return [x, mix(y, y + high - (i ? worn(x) : 0), v), zf - 0.03 * v * v]; }, (p) => [p[0] + i * 1.7, p[1]]); if (i < steps - 1) m.add("tread " + i, CUT, 10, 2, (u, v) => { const x = mix(-P, P, u); return [x, y - worn(x) * v ** 2, mix(zf, zf - run - 0.03, v)]; }, (p) => [p[0] + i * 1.7, p[2]]); }
   }
   // --- The long walls: in most bays a niche with a pane of salt, in three a door ----------------------------------------------------------
   const { half: ph, sill, high: pt, deep: pd } = PANE;
@@ -71,13 +71,13 @@ export function saltHall(): Room {
       m.wall(name, BLOCK, A(0), B(0), wall, { half: DOOR.half + 0.005, high: DOOR.high + 0.008, tip: DOOR.tip, deep: 0.66, band: 0.22 }); beyond.push(behind((x, y, q) => at(x, y, q), 0.70, -1, 0.42)); m.add(name + " floor", CRUST, 2, 2, (u, v) => at(mix(-0.95, 0.95, u), 0, mix(0.62, -0.02, v) * -1 + 0.60), onFloor);
       // (Its curtain, drawn aside: see dunes/hall.ts.)
       const { x: cx, half: ch, z: cz } = CURTAIN, q0 = cz - 12.6, top = 2.74; m.log(name + " pole", GREY_WOOD, at(cx + ch + 0.16, top, q0), at(-1.30, top, q0), 0.022); for (const x of [cx + ch + 0.08, -1.22]) m.log(name + " pole rest " + x, GREY_WOOD, at(x, top - 0.03, q0 - 0.02), at(x, top - 0.03, 0.05), 0.016, 0.016, 5);
-      m.add(name + " cloth", woven(INDIGO, 0.30), 42, 6, (u, v) => { const t = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = q0 + (0.074 * Math.sin(t) + 0.018 * Math.sin(t * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j); continue;
+      m.add(name + " cloth", woven(BLUE, 0.30), 42, 6, (u, v) => { const t = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = q0 + (0.074 * Math.sin(t) + 0.018 * Math.sin(t * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j); continue;
     }
     const shape = arch(ph, pt, 0.95); m.wall(name + " foot", BLOCK, A(0), B(0), sill); m.wall(name, BLOCK, A(sill), B(sill), wall - sill, { half: ph, high: pt, tip: 0.95, deep: pd, band: 0.16 });
     { const s = surfaces.length; m.add("pane " + name, LUCENT, 14, 4, (u, v) => { const [x, y] = shape(1 - u), k2 = v; return at(mix(x, 0, k2), sill + mix(y, 0, k2), pd - 0.01); }, (p) => [p[2] * e, p[1]]); surfaces[s].lets = THROUGH; }
     m.add(name + " sill", CUT, 4, 2, (u, v) => at(mix(-ph - 0.05, ph + 0.05, u), sill + 0.004, mix(-0.10, pd, v)), (p) => [p[2], p[0]]); m.add(name + " sill edge", CUT, 4, 2, (u, v) => at(mix(-ph - 0.05, ph + 0.05, u), mix(sill - 0.10, sill + 0.004, v), -0.10 - 0.012 * Math.sin(Math.PI * v)), (p) => [p[2], p[1]]);
     // A bench of salt before it, worn hollow; on some lies a cloth.
-    if (Math.abs(zm - 14.875) > 0.1 && (k + (e > 0 ? 0 : 1)) % 2 === 0) { m.box("bench " + name, BLOCK, e * (w - 0.30), 0, zm, 0.30, 0.44, 1.35, 0, { top: CUT, worn: 0.03 }); if (k % 4 < 2) { const f = surfaces.length; m.rug("throw " + name, woven(k % 4 ? LINEN : INDIGO, k % 4 ? 0.12 : 0.22), 0, 0, 0.72, 1.1, 0, 0); surfaces[f].at = (u, v) => { const x = mix(-0.02, 0.86, u), y = x < 0.56 ? 0.452 : 0.452 - (x - 0.56) * 1.15, q = 0.012 * Math.sin(v * 9 + u * 4); return at(e * (v - 0.5) * -1.05 + 0.15, y + (x < 0.56 ? 0 : q), -Math.min(x, 0.60 + (x - 0.6) * 0.10) + 0.02); }; surfaces[f].lay = (_, u, v) => [u * 0.9, v * 1.1]; } }
+    if (Math.abs(zm - 14.875) > 0.1 && (k + (e > 0 ? 0 : 1)) % 2 === 0) { m.box("bench " + name, BLOCK, e * (w - 0.30), 0, zm, 0.30, 0.44, 1.35, 0, { top: CUT, worn: 0.03 }); if (k % 4 < 2) { const f = surfaces.length; m.rug("throw " + name, woven(k % 4 ? LINEN : BLUE, k % 4 ? 0.12 : 0.22), 0, 0, 0.72, 1.1, 0, 0); surfaces[f].at = (u, v) => { const x = mix(-0.02, 0.86, u), y = x < 0.56 ? 0.452 : 0.452 - (x - 0.56) * 1.15, q = 0.012 * Math.sin(v * 9 + u * 4); return at(e * (v - 0.5) * -1.05 + 0.15, y + (x < 0.56 ? 0 : q), -Math.min(x, 0.60 + (x - 0.6) * 0.10) + 0.02); }; surfaces[f].lay = (_, u, v) => [u * 0.9, v * 1.1]; } }
   }
   // --- The two ends ----------------------------------------------------------------------------------------------------------------
   /** A wall under the vault with a round hole in it (its middle at the height yc): between the hole and its outline, from `foot` up. `e`: at which end. */
@@ -117,7 +117,8 @@ export function saltHall(): Room {
   // --- The sluices: in every dam a board between two posts, and a rope that runs to the wheel ------------------------------------------------------
   for (let k = 0; k < 4; k++) { const z = POOLS[k].z0 + 0.10; for (const e of [-1, 1]) m.box(`post ${k} ${e}`, GREY_WOOD, e * 0.56, POOLS[k].floor, z, 0.055, 1.02 - POOLS[k].floor, 0.055, 0, { worn: 0.012 }); m.box("lintel " + k, GREY_WOOD, 0, 0.90, z, 0.72, 0.09, 0.05, 0, { below: true, worn: 0.012 });
     // (Where the water comes out on the other side: a lip of stone under the dam.)
-    const zo = k < 3 ? POOLS[k + 1].z1 : BASIN.z1; m.box("lip " + k, CUT, 0, POOLS[k].level - 0.13, zo - 0.07, 0.50, 0.05, 0.13, 0, { worn: 0.02, below: true }); }
+    if (k < 3) m.box("lip " + k, CUT, 0, POOLS[k].level - 0.13, POOLS[k + 1].z1 - 0.07, 0.50, 0.05, 0.13, 0, { worn: 0.02, below: true }); }
+  for (const e of [-1, 1]) m.box("spout " + e, CUT, e * (P - 0.05), -0.70, -14.35, 0.13, 0.06, 0.24, 0, { worn: 0.02, below: true });
   { const { x, z, high } = SLUICE; for (const e of [-1, 1]) m.box("wheel post " + e, GREY_WOOD, x, 0, z + e * 0.17, 0.075, high + 0.16, 0.06, 0, { worn: 0.015 }); m.box("wheel foot", BLOCK, x, 0, z, 0.24, 0.10, 0.36, 0, { top: CUT, worn: 0.03 }); void BRASS; }
   // --- Lamps: on the curbs, where the water doubles them; on long chains from the backbone ----------------------------------------------------------
   for (let k = 0; k < 4; k++) for (const e of [-1, 1]) m.lamp([e * (P + 0.13), CURB.high + 0.185, (POOLS[k].z0 + (k < 3 ? POOLS[k + 1].z1 : BASIN.z1)) / 2 + e * 0.12], 0.62, 0, true);

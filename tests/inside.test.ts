@@ -23,7 +23,7 @@ const none: Legs = { x: 0, y: 0, run: false, turn: 0, tilt: 0 };
 
 describe("the hall of the dunes", () => {
   it("is made of a sensible number of pieces, all on one map without touching", () => {
-    const { charts, dense } = layOut(room.surfaces, 1024); expect(I.length / 3).toBeLessThan(45000); expect(dense).toBeGreaterThan(12);
+    const { charts, dense } = layOut(room.surfaces, 1024); expect(I.length / 3).toBeLessThan(50000); expect(dense).toBeGreaterThan(12);
     const used = new Int32Array(1024 * 1024).fill(-1); charts.forEach((c, k) => { for (let j = c.y - 1; j <= c.y + c.h; j++) for (let i = c.x - 1; i <= c.x + c.w; i++) { expect(used[j * 1024 + i]).toBe(-1); used[j * 1024 + i] = k; } });
     expect(onMap(charts[0], 0, 0, 1024)[0] * 1024).toBeCloseTo(charts[0].x + 0.5);
   });
@@ -54,9 +54,9 @@ describe("the hall of the dunes", () => {
 
 describe("every room", () => {
   for (const [name, make] of Object.entries(ROOMS)) it("shows its face, no piece is built inside out: " + name, () => {
-    const room = make(), work = raise(room, room.side); let built: Built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } } const { position: P, index: I } = built; expect(I.length / 3).toBeLessThan(45000);
+    const room = make(), work = raise(room, room.side); let built: Built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } } const { position: P, index: I } = built; expect(I.length / 3).toBeLessThan(50000);
     // From somewhere on each piece, straight away from it, the first thing one sees is the front of something, or the open sky. (Chains, lamps and cloths may well be seen from behind.)
-    const thin = /^(lamp|chain|banner|trough|sail|last sail|wing skin|way$)|cloth/, J: number[] = []; let from = 0; for (const s of room.surfaces) { const n = s.nu * s.nv * 6; if (!thin.test(s.name)) for (let k = from; k < from + n; k++) J.push(I[k]); from += n; } expect(from).toBe(I.length);
+    const thin = /^(lamp|chain|banner|trough|sail|last sail|wing skin|way$|blossom|young|grown)|cloth/, J: number[] = []; let from = 0; for (const s of room.surfaces) { const n = s.nu * s.nv * 6; if (!thin.test(s.name)) for (let k = from; k < from + n; k++) J.push(I[k]); from += n; } expect(from).toBe(I.length);
     const far = (x: number, y: number, z: number, d: readonly number[]): number => {
       let best = 1e9, front = 1;
       for (let t = 0; t < J.length; t += 3) {

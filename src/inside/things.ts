@@ -19,6 +19,8 @@ function along(list: readonly (readonly number[])[], t: number): number[] {
 }
 export interface Make {
   add(name: string, stuff: Stuff, nu: number, nv: number, at: At, lay?: Lay, hangs?: number): void;
+  /** Many small things in one piece, that take their light from where they are (`loose`). */
+  loose(name: string, stuff: Stuff, nu: number, nv: number, at: At, lay?: Lay): void;
   /** A piece of wall that stands upright: from its lower left corner to its lower right one as one sees it, and how high it is. `opening`: an arch in its middle (or `aside` metres to the right), half its width and its height; behind it the way through, `deep` metres. */
   wall(name: string, stuff: Stuff, a: P3, b: P3, high: number, opening?: { half: number; high: number; tip?: number; aside?: number; deep?: number; band?: number }): void;
   /** A level piece: seen from above (`up`) or from below. */
@@ -54,7 +56,7 @@ function curved(outline: readonly (readonly [number, number])[], v: number): [nu
 export function maker(surfaces: Surface[], lamps: Lamp[]): Make {
   const add: Make["add"] = (name, stuff, nu, nv, at, lay, hangs) => { surfaces.push({ name, stuff, nu, nv, at, lay, hangs }); };
   const make: Make = {
-    add,
+    add, loose(name, stuff, nu, nv, at, lay) { surfaces.push({ name, stuff, nu, nv, at, lay, loose: true }); },
     wall(name, stuff, a, b, high, o) {
       const long = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / long, dz = (b[2] - a[2]) / long, at = (x: number, y: number, out = 0): P3 => [a[0] + dx * x - dz * out, a[1] + y, a[2] + dz * x + dx * out], lay: Lay = (p) => [p[0] * dx + p[2] * dz + 7.3 * (dx + 2 * dz), p[1]];
       if (!o) { add(name, stuff, Math.max(1, Math.ceil(long / 0.6)), Math.max(1, Math.ceil(high / 0.6)), (u, v) => at(u * long, v * high), lay); return; }

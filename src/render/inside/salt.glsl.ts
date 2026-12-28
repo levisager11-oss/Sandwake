@@ -1,6 +1,6 @@
 // What is special about the long white house for whoever draws it: panes of salt with the daylight behind them, water in its pools with all colours that brine has, and the whole house upside down in that water.
 import { BASIN, FAN, PANE, POOL, POOLS, ROSE, SALT, SIDES, THROUGH } from "../../inside/salt/hall";
-import { f, PLAIN_SUN, type Look } from "./room.glsl";
+import { f, PLAIN, PLAIN_SUN, type Look } from "./room.glsl";
 
 /** How high the water stands in each pool and in the basin, when nobody has touched the sluices. */
 export const LEVELS = [...POOLS.map((p) => p.level), BASIN.level];
@@ -31,6 +31,18 @@ const PANES = /* glsl */`if (vGlow.w > 1.5) {
 /** The floor: white and rough at the edges, darker and smooth where people walk. */
 const FLOOR = /* glsl */`  if (n.y > 0.9 && vPos.y > -0.02 && vPos.y < 0.004 && skin == 13) { vec4 far_ = textureGrad(uStone, vec3(vLay * 0.09 + 0.31, 3.0), lx * 0.09, ly * 0.09); float x = abs(vPos.x), way = smoothstep(1.25, 0.35, abs(x - 3.75) + (far_.a - 0.6) * 2.6), cross_ = vPos.z > 12.7 || vPos.z < -15.4 ? smoothstep(4.4, 2.8, x) : 0.0; way = max(way, cross_); colour *= mix(vec3(1.06), vec3(0.80, 0.785, 0.75), way * 0.85); slope *= mix(1.25, 0.45, way); smooth_ = mix(0.05, 0.20, way); }
 `;
+/** Crystals: every face is flat and flashes when it stands right to a lamp; a little light goes through them. Shells: ribs from the hinge outwards, and the rings of their years. */
+const GROWN = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { vec3 face = normalize(cross(px, py) + 1e-9); face *= sign(dot(face, v) + 1e-6); tilt += (face - n) * 0.92; slope *= 0.2; colour *= 0.92 + 0.22 * fract(sin(dot(floor(face * 7.0), vec3(12.9, 78.2, 37.7))) * 4375.5); }
+  else if (skin == 13 && vHow.z > 0.33 && vHow.z < 0.35) { float rib_ = vLay.x * 15.0, wr = abs(lx.x) * 15.0 + abs(ly.x) * 15.0, fine_ = clamp(0.8 / max(wr, 1e-3) - 0.4, 0.0, 1.0), years = vLay.y * 9.0 + 0.4 * sin(vLay.y * 31.0); slope = vec2(cos(rib_ * 6.2832) * 0.75, 0.0) * fine_; colour *= (1.0 - 0.20 * fine_ * (0.5 + 0.5 * sin(rib_ * 6.2832))) * (1.0 - 0.16 * smoothstep(0.6, 1.0, abs(fract(years) - 0.5) * 2.0)) * mix(0.72, 1.08, smoothstep(0.0, 0.55, vLay.y)); }
+`;
+/** A lump of rose salt with a lamp behind it: deep orange where it is thick, pale where the light finds a short way out; clouds, layers, cracks. */
+const ROSE_SALT = /* glsl */`if (vGlow.w > 0.5 && vGlow.w < 1.5) { vec2 q = vLay * 1.7; float a = textureGrad(uStone, vec3(q * 0.5, 2.0), lx * 0.85, ly * 0.85).a - 0.6, b = textureGrad(uStone, vec3(q * vec2(0.9, 2.2) + 0.3, 0.0), lx * vec2(1.53, 3.74), ly * vec2(1.53, 3.74)).a - 0.62, thin = clamp(0.40 + 2.6 * a + 1.5 * b + 0.30 * (1.0 - max(dot(n, v), 0.0)) - 0.20 * (0.5 + 0.5 * n.y), 0.0, 1.0);
+    glows = mix(vec3(0.34, 0.050, 0.010), vec3(1.0, 0.50, 0.24), thin * thin * (1.5 - 0.5 * thin)) * dot(vGlow.rgb, vec3(0.085)) * dot(uLampTint, vec3(1.0)); c *= 0.45; }
+`;
+const FLASHES = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { c += colour * light * 0.22; float f1 = pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0), f2 = pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 26.0); c += (lamps * f1 * 5.0 + sky * f2 * 3.0) * 1.1; }
+`;
+/** All other rooms of the house. */
+export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", own: { stuff: GROWN, glows: ROSE_SALT, last: FLASHES } };
 /** Everything that lies in the water. */
 const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
   if (pool >= 0) {

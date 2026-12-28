@@ -1,5 +1,5 @@
 // Draws one room of a house: its walls and things in the light that was worked out for them, its flames and fires, the beams under its holes, and the light at every place in it for whatever moves.
-import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, RawShaderMaterial, ShaderMaterial, Vector3, Vector4, type IUniform, type Object3D, type Texture } from "three";
+import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ShaderMaterial, Vector3, Vector4, type IUniform, type Object3D, type Texture } from "three";
 import { fetchBytes } from "../../audio/samples";
 import { raise, sumOf, type Room, type Surface } from "../../inside/form";
 import { between4 } from "../../inside/light";
@@ -7,7 +7,7 @@ import type { House } from "../../inside/house";
 import type { Light } from "../api";
 import { LOOKS, PLAIN } from "./looks";
 import { PROBE } from "./probe.glsl";
-import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, ROOM_VERTEX, roomFragment, type Look } from "./room.glsl";
+import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, ROOM_VERTEX, roomFragment, STEAM_FRAGMENT, STEAM_VERTEX, type Look } from "./room.glsl";
 import { numbersOf, paints, picture, quarry, tiled } from "./stuff";
 
 interface Told { grid: [number, number, number]; tops: [number, number, number]; side: number; sum: number; points: number; wide: number; rows: number; sky: number; lamps: number; sun: number; /** What usually falls on a wall: daylight, light of the lamps. */ usual: [number[], number[]] }
@@ -63,6 +63,8 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   const small_ = room.lamps.filter((l) => !l.fire), fires = room.lamps.filter((l) => l.fire), head = "precision highp float; uniform mat4 viewMatrix, projectionMatrix, uRoom;\n";
   add(new Mesh(quad(small_.flatMap((l, k) => [...l.at, (k * 0.618) % 1])), new RawShaderMaterial({ name: "flames", glslVersion: GLSL3, uniforms: own, vertexShader: head + FLAME_VERTEX, fragmentShader: FLAME_FRAGMENT, ...glows })), 2);
   if (fires.length) add(new Mesh(quad(fires.flatMap((l, k) => [l.at[0], l.at[1] - 0.12, l.at[2], (k * 0.618 + 0.2) % 1]), fires.map((l) => l.fire!)), new RawShaderMaterial({ name: "fire", glslVersion: GLSL3, uniforms: own, vertexShader: head + FIRE_VERTEX, fragmentShader: FIRE_FRAGMENT, ...glows })), 2);
+  // Steam: a handful of clouds over every pan, one after the other.
+  const steam = room.steam ?? [], cloud: IUniform = { value: new Color() }; if (steam.length) { const g = quad(steam.flatMap((s, i) => [0, 1, 2, 3, 4].flatMap((k) => [...s.at, (k * 0.2 + i * 0.13) % 1]))); g.setAttribute("aWide", new InstancedBufferAttribute(new Float32Array(steam.flatMap((s) => Array(5).fill([s.wide, 0]).flat())), 2)); add(new Mesh(g, new RawShaderMaterial({ name: "steam", glslVersion: GLSL3, uniforms: { ...own, uSteam: cloud }, vertexShader: head + STEAM_VERTEX, fragmentShader: STEAM_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor })), 4); }
   // A tube of light for every hole: round, and as long as it takes to a wall or the floor.
   const b = new InstancedBufferGeometry(), N = 14, L = 6, ring: number[] = [], index: number[] = []; for (let j = 0; j <= L; j++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; ring.push(Math.cos(a), Math.sin(a), j / L); if (i < N && j < L) { const o = j * (N + 1) + i; index.push(o, o + 1, o + N + 2, o, o + N + 2, o + N + 1); } }
   const from = new InstancedBufferAttribute(new Float32Array(holes.length * 4), 4), long = new InstancedBufferAttribute(new Float32Array(holes.length), 1); long.usage = 35048; b.setAttribute("aRound", new BufferAttribute(new Float32Array(ring), 3)); b.setIndex(index); b.setAttribute("aFrom", from); b.setAttribute("aLong", long); b.instanceCount = holes.length; holes.forEach((h, k) => from.setXYZW(k, h.at[0], h.at[1], h.at[2], h.r));
@@ -99,6 +101,8 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     }
     return raw;
   }
+  // What hangs free has the light of its place.
+  if (built.glow) { const { glow, position: P } = built; for (let i = 0, n = 0; i < points; i++) if (glow[i * 4 + 3] === 3) { const p = place(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]); glow[i * 4] = 1.9 * (p[0] + p[1] + p[2]) / 3; glow[i * 4 + 1] = 1.9 * p[6]; glow[i * 4 + 2] = Math.atan2(p[9], p[11]); if (++n % 600 === 0) yield false; } }
   const shown: Shown = {
     room, group, behind,
     update(at, light, eye, t, night) {
@@ -106,7 +110,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
       // (By day some of the lamps are out where there is daylight, and those that burn look pale beside the sun. A fire is never still.)
       const flick = fires.length ? 1 + 0.07 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 17.7 + 2) * Math.sin(t * 2.9) : 1, gust = own.uDraught.value as number - 1, burn = (room.burn[0] + (room.burn[1] - room.burn[0]) * night) * flick * (1 - 0.055 * gust * (1 + Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1) + 0.5 * Math.sin(t * 23))); lampTint.setRGB(burn * white[0], burn * white[1], burn * white[2]); u.uFlames.value = 0.75 + 0.25 * night;
       const [ds, dl] = told.usual; behind.setRGB(0.6 * (ds[0] * light.sky.r + dl[0] * burn), 0.52 * (ds[1] * light.sky.g + dl[1] * burn), 0.4 * (ds[2] * light.sky.b + dl[2] * burn));
-      if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } beams.visible = at.y > 0.02;
+      if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } beams.visible = at.y > 0.02; if (steam.length) { const [x, y, z] = steam[0].at, p = place(x, y + 0.9, z); (cloud.value as Color).setRGB(...[0, 1, 2].map((q) => 1.15 * (p[q] * [skyTint.r, skyTint.g, skyTint.b][q] + p[6 + q] * [lampTint.r, lampTint.g, lampTint.b][q])) as [number, number, number]); }
     },
     probe(x, y, z, out, here = false) {
       const p = place(x, y, z), day = [skyTint.r, skyTint.g, skyTint.b], sunny = [sunTint.r, sunTint.g, sunTint.b], lamp = [lampTint.r, lampTint.g, lampTint.b]; for (let q = 0; q < 3; q++) { out[q] = p[q] * day[q] + p[12] * sunny[q] * 0.9; out[6 + q] = p[6 + q] * lamp[q]; }

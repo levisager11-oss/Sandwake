@@ -20,6 +20,8 @@ export interface Surface {
   gives?: P3;
   /** It is thin, and daylight shines through it: so much of what falls on its other side comes in here, in all directions. */
   lets?: P3;
+  /** Many small things that hang free (crystals on a bough, leaves): they have no piece of the light map and take the light of the place they are at. */
+  loose?: boolean;
   /** Darker or brighter from place to place: soot, damp, sand. 1 leaves it as it is. */
   soiled?(p: P3): number;
 }
@@ -44,6 +46,8 @@ export interface Room {
   side: number;
   /** How bright one sees in it (for the eyes), and how much of its lamps' light there is: by day and at night. */
   eyes: readonly [number, number]; burn: readonly [number, number];
+  /** Steam that rises from a pot or a pan: from where, and how wide (m). */
+  steam?: { at: P3; wide: number }[];
   /** So many reflections are followed when its light is worked out (4): in a white room light goes to and fro for a long time. */
   bounces?: number;
   /** Eyes get used to the colour of lamps where there is nothing else: how much of their red, green and blue is seen. */
@@ -91,7 +95,7 @@ export interface Chart { x: number; y: number; w: number; h: number }
 export function layOut(surfaces: readonly Surface[], side: number, edge = 2): { charts: Chart[]; dense: number } { const w = laying(surfaces, side, edge); for (;;) { const s = w.next(); if (s.done) return s.value; } }
 /** The same in small steps: for hundreds of pieces it takes a while. */
 function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generator<undefined, { charts: Chart[]; dense: number }> {
-  const sizes: [number, number][] = []; for (const s of surfaces) { sizes.push(sizeOf(s)); if (sizes.length % 8 === 0) yield; }
+  const sizes: [number, number][] = []; for (const s of surfaces) { sizes.push(s.loose ? [0.01, 0.01] : sizeOf(s)); if (sizes.length % 8 === 0) yield; }
   const fits = (dense: number): Chart[] | null => {
     const charts: Chart[] = new Array(surfaces.length);
     const list = sizes.map(([w, h], k) => ({ k, w: Math.max(2, Math.ceil(w * dense)) + 2 * edge, h: Math.max(2, Math.ceil(h * dense)) + 2 * edge })).sort((a, b) => b.h - a.h || b.w - a.w || a.k - b.k);
@@ -112,17 +116,17 @@ function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generato
 export const onMap = (c: Chart, u: number, v: number, side: number): [number, number] => [(c.x + 0.5 + u * (c.w - 1)) / side, (c.y + 0.5 + v * (c.h - 1)) / side];
 
 /** All of a room in one mesh. */
-export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; hang: Float32Array; tint: Float32Array; how: Float32Array; /** What glows by itself (w 1) or lets daylight through (w 2); null if nothing in the room does. */ glow: Float32Array | null; index: Uint32Array; sum: number }
+export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; hang: Float32Array; tint: Float32Array; how: Float32Array; /** What glows by itself (w 1), lets daylight through (w 2) or hangs free (w 3: whoever draws it fills in its light); null if nothing in the room does. */ glow: Float32Array | null; index: Uint32Array; sum: number }
 export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<undefined, Built> {
   const { charts } = yield* laying(room.surfaces, side); yield;
   let n = 0, m = 0; for (const s of room.surfaces) { n += (s.nu + 1) * (s.nv + 1); m += s.nu * s.nv * 6; }
-  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), hang: new Float32Array(n), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), glow: room.surfaces.some((s) => s.gives || s.lets) ? new Float32Array(n * 4) : null, index: new Uint32Array(m), sum: 0 };
+  const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), hang: new Float32Array(n), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), glow: room.surfaces.some((s) => s.gives || s.lets || s.loose) ? new Float32Array(n * 4) : null, index: new Uint32Array(m), sum: 0 };
   let p = 0, q = 0;
   for (const [k, s] of room.surfaces.entries()) {
     const from = p, { tint, skin, size, shine, rough } = s.stuff, own = s.lay ? null : sizeOf(s);
     for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
       const u = i / s.nu, v = j / s.nv;
-      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); if (out.glow && (s.gives || s.lets)) out.glow.set([...(s.gives ?? s.lets)!, s.gives ? 1 : 2], p * 4); p++;
+      const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); if (out.glow && (s.gives || s.lets)) out.glow.set([...(s.gives ?? s.lets)!, s.gives ? 1 : 2], p * 4); else if (s.loose) out.glow!.set([0, 0, 0, 3], p * 4); p++;
       if (i < s.nu && j < s.nv) {
         const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
       }
