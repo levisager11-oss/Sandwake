@@ -12,8 +12,8 @@ export const ofFront = (x: number, z: number): [s: number, o: number] => { const
 FRONT.foot = ofFront(0, 0)[0];
 /** The openings of the front, arches in the mud: the middle of each along it, half its width, its foot, how high it is above that, how round at its top (1: half a circle). */
 export const BAYS = [
-  { s: 4.72, half: 1.17, y0: 0.98, tall: 6.62, tip: 1.0 }, { s: 7.78, half: 1.17, y0: 0.98, tall: 6.72, tip: 1.0 }, { s: 10.8, half: 1.14, y0: 0.98, tall: 4.75, tip: 1.0 },
-  { s: 4.72, half: 1.05, y0: 9.75, tall: 2.65, tip: 1.0 }, { s: 7.78, half: 1.05, y0: 10.2, tall: 2.25, tip: 1.0 }, { s: 10.8, half: 1.05, y0: 10.2, tall: 2.25, tip: 1.0 }, { s: 1.05, half: 0.5, y0: 5.75, tall: 1.85, tip: 1.0 },
+  { s: 4.725, half: 1.17, y0: 0.98, tall: 6.62, tip: 1.0 }, { s: 7.775, half: 1.17, y0: 0.98, tall: 6.72, tip: 1.0 }, { s: 10.88, half: 1.14, y0: 0.98, tall: 4.75, tip: 1.0 },
+  { s: 4.725, half: 1.05, y0: 9.75, tall: 2.70, tip: 1.0 }, { s: 7.775, half: 1.05, y0: 10.2, tall: 2.25, tip: 1.0 }, { s: 10.88, half: 1.05, y0: 10.2, tall: 2.25, tip: 1.0 }, { s: 1.05, half: 0.5, y0: 5.75, tall: 1.85, tip: 1.0 },
 ] as const;
 /** Cloths that are half drawn before them: along s from here to there, from y to y. */
 export const VEILS = [{ s0: 6.42, s1: 7.62, y0: 1.35, y1: 7.80 }, { s0: 10.55, s1: 12.15, y0: 0.60, y1: 5.95 }, { s0: 3.42, s1: 4.35, y0: 9.45, y1: 12.45 }] as const;

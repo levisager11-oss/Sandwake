@@ -136,8 +136,9 @@ const GAPS = /* glsl */`
 `;
 /** Where the water stood: on each line it has left a pale crust and a dark thread under it, and small shells that sat there in their thousands; and all the rock up to the last line is bleached. (Lines of water are level, whatever the rock does.) */
 const TIDES = /* glsl */`
+  float fw = fwidth(vPos.y) + 0.001;
   if (skin == 10) {
-    float h = vPos.y - ${f(L3)}, crust = 0.0, wet = 0.0, near_ = 0.0, fw = fwidth(vPos.y) + 0.001; vec2 a = lay * vec2(0.9, 1.7); float blot = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a; const float LINE[${LINES.length}] = float[${LINES.length}](${LINES.map(f).join(", ")});
+    float h = vPos.y - ${f(L3)}, crust = 0.0, wet = 0.0, near_ = 0.0; vec2 a = lay * vec2(0.9, 1.7); float blot = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a; const float LINE[${LINES.length}] = float[${LINES.length}](${LINES.map(f).join(", ")});
     for (int i = 0; i < ${LINES.length}; i++) { float d = LINE[i] - h + 0.010 * sin(lay.x * 2.3 + float(i) * 2.0) * (blot - 0.2), wide = 0.045 + 0.085 * fract(float(i) * 0.618 + 0.3); crust = max(crust, smoothstep(-fw, fw, d) * smoothstep(wide * (0.5 + 1.2 * blot), 0.0, d) * (0.55 + 0.45 * fract(float(i) * 0.377))); wet = max(wet, smoothstep(0.045, 0.0, abs(d - wide * 1.25)) * 0.6); near_ = max(near_, smoothstep(0.16, 0.02, abs(d - 0.05))); }
     float under = smoothstep(${f(LINES[LINES.length - 1] + 0.02)}, ${f(LINES[LINES.length - 1] - 0.03)}, h), grey = dot(colour, vec3(0.4, 0.45, 0.15)); colour = mix(colour, vec3(0.60, 0.555, 0.475) * (0.62 + 0.75 * g.a) * mix(vec3(1.0), vec3(0.86, 0.95, 0.93), smoothstep(1.6, 0.2, h)) + 0.12 * (grey - 0.4), 0.90 * under); shade = mix(shade, 1.0, 0.65 * under); slope *= 1.0 - 0.45 * under; colour *= 1.0 - 0.62 * wet * under; colour = mix(colour, vec3(0.96, 0.925, 0.845) * (0.74 + 0.42 * blot), 0.95 * crust); colour = mix(colour, vec3(0.20, 0.225, 0.15) * (0.6 + 0.8 * blot), 0.55 * smoothstep(0.50, 0.05, h) * step(0.0, h) * (1.0 - crust));
     // (Barnacles: rings with a dark mouth, side by side.)

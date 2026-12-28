@@ -89,7 +89,7 @@ export function kit(surfaces: Surface[], m: Make): Kit {
     },
     lamps(list, all) {
       all.forEach(([at, bright], i) => { const w = bright * (0.92 + 0.16 * ((i * 0.618) % 1)); list.push({ at, size: 0.05, light: [w, 0.63 * w, 0.32 * w] }); });
-      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.030, -0.165], [0.100, -0.115], [0.122, -0.045], [0.108, -0.038], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 11 });
+      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.030, -0.165], [0.100, -0.115], [0.122, -0.045], [0.108, -0.038], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 10 });
       const cords = all.filter((q) => q[2]); if (cords.length) k.logs("lamp cords", ROPE, cords.flatMap(([p, , up]) => [0, 1, 2].map((j) => { const a = j * TAU / 3; return [[[p[0] + Math.sin(a) * 0.112, p[1] - 0.045, p[2] + Math.cos(a) * 0.112], [p[0], p[1] + 0.38, p[2]]], 0.005] as const; }).concat([[[[p[0], p[1] + 0.38, p[2]], [p[0], p[1] + up!, p[2]]], 0.005] as const])), { round: 4, step: 5 });
     },
     skeins(name, dye, list) {
@@ -110,7 +110,7 @@ export function kit(surfaces: Surface[], m: Make): Kit {
       const list = [...doors].sort((a, b) => a.x - b.x || a.y - b.y), cols: Way[][] = []; for (const d of list) { const c = cols[cols.length - 1]; if (c && Math.abs(c[0].x - d.x) < 0.01) c.push(d); else cols.push([d]); }
       let at = x0; cols.forEach((c, i) => {
         const w = c[0].wide, a = c[0].x - w, b = c[0].x + w; piece(` ${i}`, at, a, y0, y1); let y = y0; c.forEach((d, j) => {
-          piece(` ${i} ${j}`, a, b, y, d.y); const lip = d.lip ?? 0, shape_ = arch(d.half, d.tall, d.tip), outer = lip ? arch(d.half + lip, d.tall + lip, d.tip) : shape_, nu = d.round ?? 24, P = (x: number, v: number, q = 0): P3 => { return place(d.x + x, d.y + v, flat(d) - q); };
+          /* (What would lie under a floor nobody builds.) */ if (y !== y0 || d.y - y > 0.25) piece(` ${i} ${j}`, a, b, y, d.y); const lip = d.lip ?? 0, shape_ = arch(d.half, d.tall, d.tip), outer = lip ? arch(d.half + lip, d.tall + lip, d.tip) : shape_, nu = d.round ?? 24, P = (x: number, v: number, q = 0): P3 => { return place(d.x + x, d.y + v, flat(d) - q); };
           surfaces.push({ name: `${name} round ${i} ${j}`, stuff, nu, nv: lip ? 3 : 4, at: holed((x, v) => P(x, v), -w, w, d.high, outer, nu), lay }); if (lip) surfaces.push({ name: `${name} lip ${i} ${j}`, stuff, nu, nv: 2, at: (u, v) => { const t = v * Math.PI / 2, a = shape_(u), b = outer(u), q = 1 - Math.cos(t); return P(mix(a[0], b[0], q), mix(a[1], b[1], q), lip * (1 - Math.sin(t)) - 0.03 * Math.sin(2 * t)); }, lay: (p, u, v) => [u * (2 * d.tall + d.half), v * lip * 1.6 + p[1] * 0] }); if (d.deep > 0) surfaces.push({ name: `${name} way ${i} ${j}`, stuff: d.way ?? stuff, nu, nv: lip ? 1 : 3, at: through((x, v, q) => P(x, v, q + lip), shape_, d.deep), lay: (_, u, v) => [v * d.deep + 0.4, u * (2 * d.tall + d.half)] }); y = d.y + d.high;
         }); piece(` ${i} over`, a, b, y, y1); at = b;
       }); piece(" last", at, x1, y0, y1);
