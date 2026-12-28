@@ -29,6 +29,11 @@ for part, floor in ((slice(0, 3), 0.004), (slice(3, 6), 0.03)):
 bad = np.flatnonzero(~good); fine = np.flatnonzero(good)
 if len(bad): d, j = cKDTree(P[fine, :3]).query(P[bad, :3], 24, workers=-1); j = fine[j]; g = (np.clip(np.einsum("ij,ikj->ik", P[bad, 3:], P[j, 3:]), 0, 1) ** 4 + 1e-4) / (d + 0.02) ** 2; g /= g.sum(1, keepdims=True); A[bad] = np.einsum("ik,ikj->ij", g, A[j])
 print("%d of %d places lie inside of something" % (len(bad), S))
+# (The same for the points of the mesh and what the sun throws back.)
+lost = suns[:, 0, 0] < 0
+if lost.any() and (~lost).any():
+    fine = np.flatnonzero(~lost); suns[lost] = 0; d, j = cKDTree(V[fine, :3]).query(V[lost, :3], 12, workers=-1); j = fine[j]; g = (np.clip(np.einsum("ij,ikj->ik", V[lost, 3:], V[j, 3:]), 0, 1) ** 4 + 1e-4) / (d + 0.05) ** 2; g /= g.sum(1, keepdims=True); suns[lost] = np.einsum("ik,ikqc->iqc", g, suns[j])
+print("%d of %d points as well" % (lost.sum(), Vn))
 # (Points of the mesh lie closer or wider apart: each asks as far round as its neighbours are.)
 d, i = cKDTree(V[:, :3]).query(V[:, :3], 16, workers=-1); far = np.clip(1.25 * d[:, 5], 0.3, 1.6)[:, None]; w = np.exp(-(d / far) ** 2) * np.clip(np.einsum("ij,ikj->ik", V[:, 3:], V[i, 3:]), 0, 1) ** 10 * np.exp(-(np.einsum("ikj,ij->ik", V[i, :3] - V[:, None, :3], V[:, 3:]) / (0.012 + 0.10 * d)) ** 2); w[:, 0] += 1e-6; w /= w.sum(1, keepdims=True)
 for _ in range(2):

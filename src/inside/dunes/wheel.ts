@@ -2,7 +2,7 @@
 // something else, stands here; whoever draws it (render/inside/wheel.ts) shows it.
 import { mix, TAU, type P3, type Surface } from "../form";
 import { BRASS, IRON, maker, of, PALE_WOOD, WOOD } from "../things";
-import { WHEEL } from "./hall";
+import { RILL, WHEEL } from "./hall";
 import { WORN } from "../form";
 
 /** Down there the chain turns back, under the water (m). Buckets: how many, and the length of the whole chain. */
@@ -18,16 +18,22 @@ export interface Wheel {
   turn: number; speed: number;
   /** Buckets have come over the top, full, since it began to turn; how strongly water runs in the trough, 0 to 1. */
   poured: number; runs: number;
+  /** How far the water has come from the basin, round the well in its gutter to either side (m); and how strongly it still runs there, 0 to 1. */
+  came: number; fills: number;
   /** What it has brought up besides water: 0 not yet, 1 it lies in the basin. */
   brought: number;
 }
-export const newWheel = (): Wheel => ({ turn: 0, speed: 0, poured: 0, runs: 0, brought: 0 });
+export const newWheel = (): Wheel => ({ turn: 0, speed: 0, poured: 0, runs: 0, came: 0, fills: 0, brought: 0 });
 /** So many buckets have to come up before the one that has lain at the very bottom does. */
 export const LAST = 11;
+/** Half the way round the well: there the water from both sides meets, on the side of the gate. */
+export const MEETS = Math.PI * RILL.r;
 /** One step: `held`: somebody turns it. It is heavy: it starts slowly, and runs on for a while. Tells what has just happened: a bucket has emptied itself, or the last one. */
 export function turnWheel(w: Wheel, held: boolean, dt: number): "pour" | "brings" | null {
   w.speed += ((held ? 0.62 : 0) - w.speed) * (1 - Math.exp(-(held ? 0.9 : 0.75) * dt)); if (!held && w.speed < 0.01) w.speed = 0;
   const each = ROUND / BUCKETS, before = Math.floor((w.turn * WHEEL.r - 2.2) / each); w.turn += w.speed * dt; const now = Math.floor((w.turn * WHEEL.r - 2.2) / each); w.runs += ((w.speed > 0.1 && w.poured > 0 ? Math.min(1, w.speed * 1.9) : 0) - w.runs) * (1 - Math.exp(-1.4 * dt));
+  // (The basin has to run over first. When nobody turns any more the gutter runs dry slowly, and stays wet.)
+  w.came = Math.min(MEETS, w.came + dt * 1.05 * w.runs * (w.poured > 1 ? 1 : 0)); w.fills += ((w.came > 0 ? w.runs : 0) - w.fills) * (1 - Math.exp(-(w.runs > w.fills ? 1.6 : 0.35) * dt));
   if (now <= before || now < 0) return null; w.poured++; if (w.poured === LAST) { w.brought = 1; return "brings"; } return "pour";
 }
 

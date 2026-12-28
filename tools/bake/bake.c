@@ -114,21 +114,22 @@ static void one(int i) {
   }
   o.sky = mul(o.sky, 1.0f / samples); o.lamp = mul(o.lamp, 1.0f / samples); o.back = (float)backs / samples; out[i] = o;
 }
-/** What the sun throws back into the room, for each place it may stand at: only the light that has met a wall before. */
+/** What the sun throws back into the room, for each place it may stand at: only the light that has met a wall before. (A point that lies behind a wall or in a bench sees surfaces from behind, and may well lie in the sun there: it is told as less than nothing, and pack.py asks its neighbours.) */
 static void oneSun(int i) {
-  Spot* s = &verts[i]; R r = { 0x7654321ull * (i + 1) ^ 0x51F1ull }; V p0 = add(s->at, mul(s->n, 0.02f)); V* o = &sunOut[i * nsun]; for (int k = 0; k < nsun; k++) o[k] = v(0, 0, 0);
+  Spot* s = &verts[i]; R r = { 0x7654321ull * (i + 1) ^ 0x51F1ull }; V p0 = add(s->at, mul(s->n, 0.02f)); V* o = &sunOut[i * nsun]; for (int k = 0; k < nsun; k++) o[k] = v(0, 0, 0); int backs = 0;
   for (int k = 0; k < sunSamples; k++) {
     V p = p0, n = s->n, T = v(1, 1, 1), w2; float much;
 #define SUNS_THROUGH(e, k3) { V l = lets[tris[e].of]; if (l.x + l.y + l.z > 0) for (int q = 0; q < nsun; q++) { float c = -dot(tris[e].n, suns[q]); if (c > 0) o[q] = add(o[q], mul(mulv(T, l), c * (k3))); } }
     { int e = aim(p, n, &r, &w2, &much); if (e >= 0) SUNS_THROUGH(e, much) }
     for (int b = 0; b < bounces; b++) {
-      V d = round_(n, &r); float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; V m = t->n; if (dot(m, d) > 0) break; { float k2 = met(t, n, d, far); SUNS_THROUGH(h, k2) } T = mulv(T, albedo[t->of]); p = add(add(p, mul(d, far)), mul(m, 2e-3f)); n = m;
+      V d = round_(n, &r); float far = 1e9; int h = trace(p, d, &far, 0); if (h < 0) break; Tri* t = &tris[h]; V m = t->n; if (dot(m, d) > 0) { if (!b) backs++; break; } { float k2 = met(t, n, d, far); SUNS_THROUGH(h, k2) } T = mulv(T, albedo[t->of]); p = add(add(p, mul(d, far)), mul(m, 2e-3f)); n = m;
       { int e = aim(p, n, &r, &w2, &much); if (e >= 0) SUNS_THROUGH(e, much) }
       // (What has come in through a small hole is spent after four walls; only what shines through the walls themselves goes on.)
       if (b < 4) for (int q = 0; q < nsun; q++) { float c = dot(n, suns[q]); if (c <= 0) continue; float away = 1e9; if (trace(p, suns[q], &away, 1) < 0) o[q] = add(o[q], mul(T, c)); }
     }
   }
   for (int q = 0; q < nsun; q++) o[q] = mul(o[q], 1.0f / sunSamples);
+  if (backs > 0.25f * sunSamples) for (int q = 0; q < nsun; q++) o[q] = v(-1, -1, -1);
 }
 /** The light at a place, for whatever moves through it: how bright all round it is on the average, and where that comes from. (A white wall there that looks to n gets about c * (1 + 1.7 n.way) of it.) */
 static V* probes; static int np; static float* probeOut; enum { TOLD = 14 };
