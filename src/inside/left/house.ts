@@ -17,7 +17,7 @@ export const orderOf = (variant: number): readonly [number, number, number] => O
 
 export function leftHouse(variant: number): House {
   const order = orderOf(variant), parts: Part[] = [{ name: "left-hall", room: ROOMS["left-hall"](), turn: 0 }, ...(["left-hearth", "left-rest", "left-hidden"] as const).map((name, i) => ({ name, room: ROOMS[name](), turn: DOORS[order[i]] }))];
-  const q = { x: 0, z: 0 }, { into, back } = placed(parts), hall = parts[0].room;
+  const q = { x: 0, z: 0 }, o = { x: 0, z: 0 }, { into, back } = placed(parts), hall = parts[0].room;
   const part = (x: number, z: number): number => { if (Math.hypot(x, z) < TO - 0.1) return 0; for (const k of [1, 2, 3]) { into(k, x, z, q); if (q.z > TO && Math.abs(q.x) < (k === HIDDEN_AT ? 5.6 : 4.6)) return k; } return 0; };
   const house: House = {
     kind: "left", parts, into, back, part, opened: 0,
@@ -34,7 +34,9 @@ export function leftHouse(variant: number): House {
     seen(k, x, z) {
       const now = part(x, z); if (k === now) return true; if ((k === HIDDEN_AT || now === HIDDEN_AT) && house.opened < 0.2) return false;
       const past = (j: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < HALF + 0.35 + 2 * HALF / DEEP * Math.max(0, HALL.r - q.z, q.z - 14); };
-      if (now === HIDDEN_AT) { into(HIDDEN_AT, x, z, q); if (Math.atan2(q.z - PASSAGE.z, q.x - PASSAGE.x) > PASSAGE.from + 0.35) return false; return k === 0 || past(k); } return now === 0 ? past(k) : past(now) && (k === 0 || past(k));
+      if (now === HIDDEN_AT) { into(HIDDEN_AT, x, z, q); if (Math.atan2(q.z - PASSAGE.z, q.x - PASSAGE.x) > PASSAGE.from + 0.35) return false; return k === 0; } if (now === 0) return past(k); if (!past(now)) return false; if (k === 0) return true;
+      // (Out of one room into another one sees only what stands in line with both doors.)
+      house.way(k, o); into(now, o.x, o.z, o); into(now, x, z, q); if (o.z > 12) return false; return Math.abs(q.x + (o.x - q.x) * (q.z - 13.3) / (q.z - o.z)) < HALF + 0.5;
     },
     // (No curtains are left: the doors stand open, and behind them it is dark.)
     doors: [], way(k, out) { back(k, 0, 13.2, out); },

@@ -10,8 +10,8 @@ import { f, ROOM_HEAD } from "./room.glsl";
 import { TURN_GLSL } from "../sure.glsl";
 import { SHAFT } from "../../inside/left/shape";
 
-/** Where in the picture its flame is (-1 to 1, right and up), how far before the eyes (m); and where its light comes from: to the left, ahead, below the eyes. */
-const PLACE = [-0.70, -0.60, 0.52] as const, LIGHT = [0.30, 0.16, 0.46] as const;
+/** Where in the picture its flame is (-1 to 1, to the right), how high over the lower edge (m: its foot is cut off by it), how far before the eyes (m); and where its light comes from: to the left, ahead, below the eyes. */
+const PLACE = [-0.72, 0.122, 0.57] as const, LIGHT = [0.30, 0.16, 0.46] as const;
 /** How bright it is. */
 export const BRIGHT = 5.2;
 const glows = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor } as const;
@@ -20,7 +20,7 @@ const glows = { transparent: true, depthWrite: false, blending: CustomBlending, 
 const HELD = /* glsl */`
 uniform vec4 uSways; // how far it hangs aside and ahead (radians), how far it lags behind (m)
 vec4 held(vec3 p, out vec3 way) {
-  vec3 C = vec3(vec2(${f(PLACE[0])}, ${f(PLACE[1])}) * ${f(PLACE[2])} / vec2(projectionMatrix[0][0], projectionMatrix[1][1]) + uSways.zw, ${f(-PLACE[2])}); vec3 up = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); up = normalize(mix(vec3(0.0, 1.0, 0.0), up, 0.75) + vec3(uSways.x, 0.0, uSways.y)); vec3 x = normalize(cross(up, vec3(0.0, 0.0, 1.0))), z = cross(x, up);
+  vec3 C = vec3(vec2(${f(PLACE[0] * PLACE[2])} / projectionMatrix[0][0], ${f(-PLACE[2])} / projectionMatrix[1][1] + ${f(PLACE[1])}) + uSways.zw, ${f(-PLACE[2])}); vec3 up = mat3(viewMatrix) * vec3(0.0, 1.0, 0.0); up = normalize(mix(vec3(0.0, 1.0, 0.0), up, 0.75) + vec3(uSways.x, 0.0, uSways.y)); vec3 x = normalize(cross(up, vec3(0.0, 0.0, 1.0))), z = cross(x, up);
   way = x * p.x + up * p.y + z * p.z; vec3 at = C + way; vec4 q = projectionMatrix * vec4(at, 1.0); q.z = (-1.0 + 0.03 * clamp((-at.z - 0.25) / 0.6, 0.0, 1.0)) * q.w; return q;
 }
 `;

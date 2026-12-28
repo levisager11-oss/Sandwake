@@ -2,8 +2,8 @@
 import { restRoom, REST } from "../dunes/rest";
 import { clamp, mix, smooth, TAU, WORN, WOVEN, type P3, type Room, type Surface } from "../form";
 import { LONG, midX, midZ, ROUND, TOP, WIDE, wood } from "../pebbles";
-import { of, picture } from "../things";
-import { DULL, GREY, made, SAND, SEES, strewn, tipped, unseen } from "./kit";
+import { CLAY, of, picture } from "../things";
+import { DULL, EARTH, GREY, made, SAND, SEES, strewn, tipped, unseen } from "./kit";
 
 const GONE = /^(lamp|chain|cushion|back cushion|great carpet|small carpet|mat by|cup in|cup 2|on the chest|vessel [02]|kettle|spout|lute|pillow seam)/;
 const HEAP = { x: 0.98, z: 17.35, r: 1.25, k: 0.62 } as const;
@@ -12,7 +12,7 @@ const spread = (x: number, z: number): number => { const d = Math.sqrt((x - HEAP
 const LIES = [2, 0, 4, 4, 4, 1, 5, 3, 1, 0, 3, 2, 1, 6];
 export function leftRest(): Room {
   const was = restRoom(), { w, z0, z1, table: [tx, tz], high } = REST, surfaces: Surface[] = was.surfaces.filter((s) => !GONE.test(s.name)), put = (...s: Surface[]): void => { surfaces.push(...s); }, faded = (t: P3): P3 => { const l = (t[0] + t[1] + t[2]) / 3; return [mix(t[0], l * 1.15, 0.55) * 0.62, mix(t[1], l, 0.55) * 0.62, mix(t[2], l * 0.8, 0.55) * 0.62]; };
-  for (const [i, s] of surfaces.entries()) if (s.stuff.skin === WOVEN) surfaces[i] = { ...s, stuff: { ...s.stuff, size: 0, tint: faded(s.stuff.tint) } }; else if (s.stuff.skin === 2 && !/^low/.test(s.name)) surfaces[i] = { ...s, stuff: { ...s.stuff, tint: mixed(s.stuff.tint, GREY.tint, 0.5), shine: 0.05 } };
+  for (const [i, s] of surfaces.entries()) if (s.stuff === CLAY) surfaces[i] = { ...s, stuff: EARTH }; else if (s.stuff.skin === WOVEN) surfaces[i] = { ...s, stuff: { ...s.stuff, size: 0, tint: faded(s.stuff.tint) } }; else if (s.stuff.skin === 2 && !/^low/.test(s.name)) surfaces[i] = { ...s, stuff: { ...s.stuff, tint: mixed(s.stuff.tint, GREY.tint, 0.5), shine: 0.05 } };
   put(strewn("sand ", -w + 0.02, w - 0.02, z0 + 0.02, z1 - 0.02, spread, 24, 24));
   // (In the hole of the vault it stands as well; and of the carpet one sees what it has not covered.)
   { const px = 0.18, y = REST.wall + REST.rise * Math.cos(px * Math.PI / 2) ** 0.8, zm = (z0 + z1) / 2; surfaces.push({ name: "sand in the hole", stuff: SAND, nu: 10, nv: 1, at: (u, v) => { const a = TAU * u, r = 0.30 * (1 - v), x = px * w + r * Math.sin(a); return [x, y - 0.015 - 0.11 * (x - px * w), zm + r * Math.cos(a)]; } }); }

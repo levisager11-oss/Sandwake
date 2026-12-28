@@ -25,10 +25,10 @@ export function sand(x: number, z: number): number {
   const s = swell(x, z), q = chop(x, z), r = Math.sqrt(x * x + z * z); let h = 0.040 + 0.075 * s + 0.020 * q;
   // It gathers along the wall and round the well; the great heap; what has blown in at the gate; what has come down the stair.
   h += (0.17 + 0.10 * s) * Math.exp((Math.min(r, 12.7) - 12.7) * 2.4) + (0.10 + 0.08 * s) * Math.exp((3.55 - r) * 3.2);
-  h += HEAP.k * soft(HEAP.r + 0.28 * s + 0.05 * q - Math.sqrt((x - HEAP.x) ** 2 + (z - HEAP.z) ** 2 + 0.30), 0.32);
+  h += HEAP.k * soft(HEAP.r + 0.10 * s + 0.03 * q - Math.sqrt((x - HEAP.x) ** 2 + (z - HEAP.z) ** 2 + 0.30), 0.32);
   h += 0.36 * Math.exp(-x * x * 0.22 - (z - 15.4) ** 2 * 0.10) + 0.50 * Math.exp(-((x - 2.5) ** 2 + (z - 11.5) ** 2) * 0.55);
   // Before the doors there is little: there is always a breath of air.
-  for (const a of DOORS) { const c = Math.cos(a), n = Math.sin(a), along = x * n + z * c, across = Math.abs(x * c - z * n); h = mix(h, Math.min(h, 0.05 + 0.03 * q), smooth(1.9, 1.0, across) * smooth(8.0, 9.6, along)); h -= 0.17 * smooth(1.25, 0.90, across) * smooth(11.7, 12.5, along); }
+  for (const a of DOORS) { const c = Math.cos(a), n = Math.sin(a), along = x * n + z * c, across = Math.abs(x * c - z * n); h = mix(h, Math.min(h, 0.05 + 0.03 * q), smooth(2.6, 1.0, across) * smooth(8.0, 9.6, along)); h -= 0.17 * smooth(1.25, 0.90, across) * smooth(11.7, 12.5, along); }
   return h;
 }
 const f = (v: number): string => v.toFixed(5);
@@ -37,11 +37,11 @@ float swell(float x, float z) { return sin(x * 0.9 + 1.3 * sin(z * 0.7 + 0.5)) *
 float chop(float x, float z) { return sin(x * 2.3 + 0.9 * sin(z * 1.9) + 1.0) * sin(z * 2.6 + 0.8 * sin(x * 2.1 + 0.4)); }
 float soft_(float v, float w) { return w * log(1.0 + exp(min(v / w, 40.0))); }
 float ramp_(float a, float b, float v) { float t = clamp((v - a) / (b - a), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-float door_(float h, float q, float x, float z, float n, float c) { float along = x * n + z * c, across = abs(x * c - z * n); h = mix(h, min(h, 0.05 + 0.03 * q), ramp_(1.9, 1.0, across) * ramp_(8.0, 9.6, along)); return h - 0.17 * ramp_(1.25, 0.90, across) * ramp_(11.7, 12.5, along); }
+float door_(float h, float q, float x, float z, float n, float c) { float along = x * n + z * c, across = abs(x * c - z * n); h = mix(h, min(h, 0.05 + 0.03 * q), ramp_(2.6, 1.0, across) * ramp_(8.0, 9.6, along)); return h - 0.17 * ramp_(1.25, 0.90, across) * ramp_(11.7, 12.5, along); }
 float sand(float x, float z) {
   float s = swell(x, z), q = chop(x, z), r = sqrt(x * x + z * z), h = 0.040 + 0.075 * s + 0.020 * q, hx = x - ${f(HEAP.x)}, hz = z - ${f(HEAP.z)}, gx = x - 2.5, gz = z - 11.5, wz = z - 15.4;
   h += (0.17 + 0.10 * s) * exp((min(r, 12.7) - 12.7) * 2.4) + (0.10 + 0.08 * s) * exp((3.55 - r) * 3.2);
-  h += ${f(HEAP.k)} * soft_(${f(HEAP.r)} + 0.28 * s + 0.05 * q - sqrt(hx * hx + hz * hz + 0.30), 0.32);
+  h += ${f(HEAP.k)} * soft_(${f(HEAP.r)} + 0.10 * s + 0.03 * q - sqrt(hx * hx + hz * hz + 0.30), 0.32);
   h += 0.36 * exp(-x * x * 0.22 - wz * wz * 0.10) + 0.50 * exp(-(gx * gx + gz * gz) * 0.55);
   ${DOORS.map((a) => `h = door_(h, q, x, z, ${f(Math.sin(a))}, ${f(Math.cos(a))});`).join(" ")}
   return h;
@@ -72,7 +72,7 @@ export function steps(points: readonly (readonly [number, number])[], stride = 0
 /** The way they took: from the gate round the well to the door, and nobody has come back. `j`: which door it is. */
 export function trailTo(j: number): Print[] {
   const P = (d: number, r: number): [number, number] => [Math.sin(d * D) * r, Math.cos(d * D) * r], a = DOORS[j] / D;
-  const over = j === 2 ? [P(1, 14.6), P(1, 11.2), P(-14, 8.4), P(-42, 7.0), P(-66, 7.6), P(a - 360, 9.2), P(a - 360, 10.4)] : j === 0 ? [P(1, 14.6), P(2, 11.2), P(14, 8.6), P(44, 6.9), P(80, 6.9), P(104, 7.9), P(a, 9.4), P(a, 10.4)] : [P(1, 14.6), P(2, 11.2), P(14, 8.4), P(44, 6.6), P(85, 6.3), P(125, 6.5), P(160, 7.2), P(182, 8.3), P(a - 1, 9.4), P(a, 10.4)];
+  const over = j === 2 ? [P(1, 14.6), P(1, 11.2), P(-14, 8.4), P(-42, 7.0), P(-66, 7.6), P(a - 360, 9.2), P(a - 360, 10.9)] : j === 0 ? [P(1, 14.6), P(2, 11.2), P(14, 8.6), P(44, 6.9), P(80, 6.9), P(104, 7.9), P(a, 9.4), P(a, 10.9)] : [P(1, 14.6), P(2, 11.2), P(14, 8.4), P(44, 6.6), P(85, 6.3), P(125, 6.5), P(160, 7.2), P(182, 8.3), P(a - 1, 9.4), P(a, 10.9)];
   return steps(over);
 }
 export { GALLERY, HALL, STAIR };

@@ -3,7 +3,7 @@
 import { duneHall } from "../dunes/hall";
 import { ASHLAR, clamp, COURSES, mix, onFloor, round, smooth, TAU, WORN, WOVEN, type P3, type Room, type Stuff, type Surface } from "../form";
 import { of } from "../things";
-import { DOME, domeAt, LOOKOUT } from "../dunes/hall";
+import { BALCONY, DOME, domeAt, LOOKOUT } from "../dunes/hall";
 import { aloft, BAY, BELL, D, DOORS, GALLERY, HALL, HEAP, onStair, sand, SHAFT, STAIR } from "./shape";
 import { DULL, GREY, SEES, made, moved, rag, SAND, strewn, tipped, upright } from "./kit";
 
@@ -60,12 +60,12 @@ export function leftHall(): Room {
   { const POT = [[0.030, 0], [0.085, 0.022], [0.145, 0.085], [0.148, 0.165], [0.108, 0.225], [0.120, 0.250]] as const; let k = 0;
     // (One is missing in the row: that is the one the guest carries.)
     for (const [e, list] of [[1, [[7.4, 12.22], [9.0, 12.25], [10.5, 12.18], [12.1, 12.24], [8.3, 11.86], [9.9, 11.88]]], [-1, [[7.3, 12.20], [8.9, 12.26], [10.4, 12.20], [12.0, 12.25], [13.5, 12.18], [15.0, 12.25], [8.1, 11.85], [11.3, 11.86]]]] as const) for (const [d, r] of list) { const [x, , z] = polar(e * d * D, r), s = 0.92 + 0.14 * ((k * 0.618) % 1), y = lies(x, z) - 0.03 - 0.05 * ((k * 0.37) % 1), t = 0.8 + 0.5 * ((k * 0.73) % 1), stuff: Stuff = { ...DULL, tint: k % 4 === 2 ? [0.15, 0.17, 0.115] : [DULL.tint[0] * t, DULL.tint[1] * t, DULL.tint[2] * t] };
-      put(...tipped(made((m) => { m.turned("old lamp", stuff, 0, 0, 0, POT.map(([q, h]) => [q * s, h * s] as const), { round: 12, fine: 2 }); m.turned("old lamp inside", of(WORN, [0.05, 0.045, 0.04]), 0, 0.20 * s, 0, [[0.001, 0], [0.112 * s, 0.045 * s]], { round: 12, fine: 1, inner: true }); }), [x, y, z], k * 1.7, k % 5 === 3 ? 0.55 : 0.10, k * 2.1, `${k} `)); k++; } }
+      put(...tipped(made((m) => { m.turned("old lamp", stuff, 0, 0, 0, POT.map(([q, h]) => [q * s, h * s] as const), { round: 12, fine: 2 }); m.turned("old lamp inside", of(WORN, [0.05, 0.045, 0.04]), 0, 0.185 * s, 0, [[0.001, 0], [0.103 * s, 0.040 * s]], { round: 12, fine: 1, inner: true }); }), [x, y, z], k * 1.7, k % 5 === 3 ? 0.55 : 0.10, k * 2.1, `${k} `)); k++; } }
   // On the bench beside the gate stands a boat as long as a hand, that a child has forgotten.
   { const a = GALLERY.from + BAY * 10.62; put(...tipped(made((m) => { const L = 0.15; for (const e of [1, -1]) m.add("small hull " + e, GREY, 12, 5, (u, v) => { const t = (e > 0 ? u : 1 - u) * 2 - 1, w = 0.048 * Math.pow(Math.max(0, 1 - t * t), 0.6), b = v * Math.PI / 2; return [t * L, 0.052 - 0.048 * Math.cos(b) * Math.pow(Math.max(0, 1 - t * t * 0.55), 0.8) + 0.03 * t * t * v, e * w * Math.sin(b)]; }, (_, u, v) => [u * 0.6, v * 0.2]); m.add("small deck", GREY, 12, 1, (u, v) => { const t = u * 2 - 1, w = 0.044 * Math.pow(Math.max(0, 1 - t * t), 0.6); return [t * L * 0.98, 0.046 + 0.028 * t * t, mix(w, -w, v)]; }, (_, u, v) => [u * 0.4, v * 0.1]); m.log("small mast", GREY, [0.02, 0.045, 0], [0.028, 0.235, 0.004], 0.004, 0.0025, 5); m.add("small sail", { skin: WOVEN, size: 0, tint: [0.46, 0.38, 0.27], shine: 0, rough: 1 }, 4, 4, (u, v) => [mix(0.026, 0.115 - 0.055 * v, u), mix(0.075, 0.215, v) + 0.01 * u, 0.018 * Math.sin(Math.PI * u) * (1 - 0.4 * v)]); }), polar(a, 12.28, 0.455), a + 0.7, 0.16, 1.2)); }
   // Rests of cloth: on the poles over two of the doors, and where a banner hung.
   for (const [j, dye] of [[0, [0.16, 0.055, 0.040]], [2, [0.24, 0.155, 0.065]]] as const) { const a = DOORS[j], s = Math.sin(a), c = Math.cos(a), at = (x: number, y: number, q: number): P3 => [s * q + c * x, y, c * q - s * x]; put(rag("rag cloth " + j, { skin: WOVEN, size: 0.42, tint: dye as unknown as P3, shine: 0, rough: 1 }, at(j ? 1.95 : 1.70, 2.72, 12.33), at(j ? 1.30 : 0.62, 2.72, 12.33), (u) => (j ? 1.75 : 1.15) - 0.75 * u + 0.30 * Math.sin(u * 9 + j) + 0.16 * Math.sin(u * 27))); }
-  { const am = GALLERY.from + BAY * 4, fr = HALL.front; add("banner rag", { skin: WOVEN, size: 0, tint: [0.052, 0.070, 0.135], shine: 0, rough: 1 }, 16, 7, (u, v) => { const long = 2.5 - 1.5 * smooth(0.2, 1, u) + 0.35 * Math.sin(u * 11) + 0.15 * Math.sin(u * 31), y = mix(HALL.rail - long, HALL.rail + 0.04, v); return round(am + mix(0.72, -0.72, u) / fr, fr - mix(0.20, 0.10, smooth(HALL.floor + 0.1, HALL.rail, y)) - 0.03 * Math.sin(u * 17 + v * 2) * (1.2 - v), y); }, undefined, 5); }
+  { const am = GALLERY.from + BAY * 4, fr = HALL.front; add("banner rag", { skin: WOVEN, size: 0, tint: [0.062, 0.068, 0.092], shine: 0, rough: 1 }, 16, 7, (u, v) => { const long = 2.5 - 1.5 * smooth(0.2, 1, u) + 0.35 * Math.sin(u * 11) + 0.15 * Math.sin(u * 31), y = mix(HALL.rail - long, HALL.rail + 0.04, v); return round(am + mix(0.72, -0.72, u) / fr, fr - mix(0.20, 0.10, smooth(HALL.floor + 0.1, HALL.rail, y)) - 0.03 * Math.sin(u * 17 + v * 2) * (1.2 - v), y); }, undefined, 5); }
 
   // --- The light: whatever there is comes back from the spot on the sand. (A sheet that gives it off, for whoever works it out; nobody sees it: left.glsl.ts puts it away.)
   surfaces.push({ name: "spot of light", stuff: SAND, nu: 16, nv: 2, hangs: 8, lets: [0.80, 0.80, 0.80], at: (u, v) => { const a = TAU * u, r = 1.12 * (1 - v); return [SHAFT.spot[0] + Math.sin(a) * r, SHAFT.spot[1] + 0.42, SHAFT.spot[2] + Math.cos(a) * r]; } });
@@ -77,14 +77,18 @@ export function leftHall(): Room {
     gate: { x: 0, z: HALL.r + 1.2, yaw: -0.10 }, side: 768, ...SEES,
     floor(x, z, y) {
       const h = floor(x, z, y); if (h === -Infinity) return h; const a = over(x, z), r = Math.hypot(x, z);
+      // (Where the gallery goes over into the balcony it is as wide as one can walk there.)
+      if (y > 3.4 && h < 3 && a >= GALLERY.to - 0.01 && a < GALLERY.to + 0.05 && r > HALL.inner - 0.2) return HALL.floor;
       if (y > 3.4 && h >= HALL.floor - 1e-6) return a >= GALLERY.from && a <= GALLERY.to ? h + Math.max(0, aloft(a, r)) : h;
       if (a >= STAIR.from && a <= STAIR.to && r > STAIR.inner - 0.15 && (h > 0 || a < STAIR.from + 0.1)) return Math.max(h + Math.max(0, onStair(a, r)) * smooth(STAIR.from, STAIR.from + 0.05, a), y < 1.5 ? sand(x, z) : 0, h); return Math.max(h, sand(x, z));
     },
     solid(at, y) {
-      was.solid(at, y); if (y > 3.4) return;
+      was.solid(at, y);
+      // (Beside the balcony there is nothing under one's feet: from the gallery onto it one goes along the wall.)
+      if (y > 3.4) { const r = Math.hypot(at.x, at.z), a = over(at.x, at.z), least = BALCONY.inner + 0.40, end = GALLERY.to - 0.02; if (a > end && a < GALLERY.to + 0.2 && r < least) { if ((a - end) * r < least - r) { at.x = Math.sin(end) * r; at.z = Math.cos(end) * r; } else { at.x *= least / r; at.z *= least / r; } } return; }
       // Round the broken wheel; and on the heap one comes no farther than to the arch, which is over one's head there.
       { const x = Math.sin(WHEEL.a) * WHEEL.r, z = Math.cos(WHEEL.a) * WHEEL.r, dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6, w = WHEEL.wide + 0.34; if (d < w) { at.x = x + dx / d * w; at.z = z + dz / d * w; } }
-      { const r = Math.hypot(at.x, at.z), h = sand(at.x, at.z); if (r > CLIMB && r < 10.15 && h > 1.55 && Math.hypot(at.x - HEAP.x, at.z - HEAP.z) < HEAP.r) { const to = r < 9.45 ? CLIMB : 10.15; at.x *= to / r; at.z *= to / r; } }
+      { const r = Math.hypot(at.x, at.z), h = sand(at.x, at.z); if (h > 1.05 && Math.hypot(at.x - HEAP.x, at.z - HEAP.z) < HEAP.r) { /* (The higher one stands, the farther off one stays.) */ const k = clamp((h - 1.05) / 0.65, 0, 1), near = mix(9.45, CLIMB, k), far = mix(9.45, 10.15, k); if (r > near && r < far) { const to = r < 9.45 ? near : far; at.x *= to / r; at.z *= to / r; } } }
     },
   };
 }

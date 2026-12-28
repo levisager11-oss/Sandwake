@@ -95,8 +95,8 @@ float past(vec3 p, vec3 l) {
 }
 /** What one sees through the break: rock on all sides, the brighter the nearer to the day, and a piece of it at the end. */
 vec3 chimney(vec3 p, vec3 d) {
-  vec3 o = p - (SPOT + UP * LONG_); float du = dot(d, UP); vec3 x = o - UP * dot(o, UP), y = d - UP * du; float a = max(dot(y, y), 1e-4), b = dot(x, y), h = max(b * b - a * (dot(x, x) - 1.10), 0.0), t = (-b + sqrt(h)) / a, up = dot(o, UP) + du * t; vec3 q = o + d * t; float rock = 0.75 + 0.25 * sin(q.x * 9.0 + 3.0 * sin(q.y * 4.0)) * sin(q.y * 7.0 + 2.0 * sin(q.z * 6.0));
-  vec3 light = through(); return mix(vec3(0.42, 0.33, 0.235) * rock * light * (0.045 + 0.85 * pow(clamp(up / 5.5, 0.0, 1.0), 1.7)), light * 1.5, smoothstep(5.2, 5.8, up));
+  vec3 o = p - (SPOT + UP * LONG_); float du = dot(d, UP); vec3 x = o - UP * dot(o, UP), y = d - UP * du; float a = max(dot(y, y), 1e-4), b = dot(x, y), h = max(b * b - a * (dot(x, x) - 1.10), 0.0), t = (-b + sqrt(h)) / a, up = dot(o, UP) + du * t; vec3 q = o + d * t; float turn = turnOf(q.zx), rock = 0.35 + 1.15 * textureLod(uStone, vec3(turn * 0.7, q.y * 0.42, 3.0), 1.0).a - 0.35 * textureLod(uStone, vec3(turn * 0.32, q.y * 0.21 + 0.4, 0.0), 2.0).b;
+  vec3 light = through(); return mix(vec3(0.42, 0.33, 0.235) * rock * light * (0.010 + 0.34 * pow(clamp(up / 5.5, 0.0, 1.0), 2.1)), light * 0.95, smoothstep(5.2, 5.8, up));
 }
 `;
 /** On the floor of the hall the sand runs out: over slabs that are nearly bare, a last thin sheet of it. Up in the dome it has choked the holes and run down below them; and there are the broken edges round the break. */

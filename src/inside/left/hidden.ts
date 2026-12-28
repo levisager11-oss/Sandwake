@@ -45,9 +45,9 @@ export function leftHidden(): Room {
     floor: (x, z) => z > 13.4 && z < 15.6 ? Math.max(0, runIn(x, z)) : z <= 13.4 ? 0.31 : 0,
     solid(q) {
       const B0 = 0.30; for (let n = 0; n < 2; n++) {
-        if (q.z < 14 + B0) { if (Math.abs(q.x) < DOOR.half) { q.x = clamp(q.x, -DOOR.half + 0.29, DOOR.half - 0.29); return; } q.z = 14 + B0; }
+        if (q.z < 14 + B0) { /* (in the door, or before the wall beside it: by the shorter way) */ const lim = DOOR.half - 0.29, dx = Math.abs(q.x) - lim, dz = 14 + B0 - q.z; if (dx <= 0) return; if (q.z < 13.6 || dx < dz && dx < 0.4) { q.x = Math.sign(q.x) * lim; return; } q.z = 14 + B0; }
         let r = Math.hypot(q.x - P.x, q.z - P.z), a = Math.atan2(q.z - P.z, q.x - P.x); const to = (a2: number, r2: number): void => { a = a2; r = r2; q.x = P.x + Math.cos(a) * r; q.z = P.z + Math.sin(a) * r; };
-        if (a < P.from) { q.x = clamp(q.x, A[0] + B0, B[0] - 0.22); /* (the slanting wall between the two corners on the left) */ const wx = D0[0] - E[0], wz = D0[2] - E[2], l = Math.hypot(wx, wz), over = ((q.x - E[0]) * -wz + (q.z - E[2]) * wx) / l; if (over > -B0) { q.x += wz / l * (over + B0); q.z -= wx / l * (over + B0); } if (r > P.out - B0 && a > P.from - 0.08) to(a, P.out - B0); }
+        if (a < P.from) { q.x = clamp(q.x, A[0] + B0, B[0] - 0.22); /* (the slanting wall between the two corners on the left) */ const wx = D0[0] - E[0], wz = D0[2] - E[2], l = Math.hypot(wx, wz), over = ((q.x - E[0]) * -wz + (q.z - E[2]) * wx) / l; if (over > -B0) { q.x += wz / l * (over + B0); q.z -= wx / l * (over + B0); } }
         else { to(Math.min(a, P.to - B0 / r), clamp(r, P.in + B0, P.out - B0)); }
         { const dx = q.x - D0[0], dz = q.z - D0[2], d = Math.hypot(dx, dz) || 1e-6; if (d < B0) { q.x = D0[0] + dx / d * B0; q.z = D0[2] + dz / d * B0; } }
         // The bench on the inner side, the painter's things on the outer one, the pillar.

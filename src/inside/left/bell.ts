@@ -22,7 +22,7 @@ export const wide = (b: Bell): number => Math.acos(clamp(Math.cos(b.a) - b.v * b
 export function stepBell(b: Bell, held: boolean, dt: number): "rings" | "creaks" | "runs" | null {
   let what: ReturnType<typeof stepBell> = null; const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n;
   for (let i = 0; i < n; i++) {
-    const was = b.v, far = wide(b); b.v += (-W * W * Math.sin(b.a) - 0.055 * b.v + (held && far < MOST ? PULL * (b.v >= 0 ? 1 : -1) : 0)) * h; b.a += b.v * h;
+    const was = b.v, far = wide(b); b.v += (-W * W * Math.sin(b.a) - (held ? 0.055 : 0.15) * b.v + (held && far < MOST ? PULL * (b.v >= 0 ? 1 : -1) : 0)) * h; b.a += b.v * h;
     // (The clapper hangs by itself, and is taken along.)
     b.cv += (-7.4 * Math.sin(b.c) - 0.5 * b.cv) * h; b.c += b.cv * h; const lim = clamp(b.c, b.a - ROOM, b.a + ROOM); if (lim !== b.c) { b.c = lim; b.cv = b.v; }
     if (was * b.v < 0 && Math.abs(b.a) > 0.12) { if (Math.abs(b.a) > SOUNDS) { b.strokes++; b.sound = 1; what = "rings"; } else if (what !== "rings") what = "creaks"; }

@@ -5,7 +5,7 @@ import { maker, type Make } from "../things";
 /** Sand that has blown in, and bronze gone green. (`size` is what the shader knows them by: left.glsl.ts.) */
 export const SAND: Stuff = { skin: 1, size: 7.77, tint: [0.655, 0.535, 0.405], shine: 0.02, rough: 1 }, BRONZE: Stuff = { skin: 1, size: 6.66, tint: [0.165, 0.235, 0.185], shine: 0.42, rough: 0.7 };
 /** Wood that nobody has oiled for a long time; brass that nobody has rubbed. */
-export const GREY: Stuff = { skin: 2, size: 1.6, tint: [0.150, 0.124, 0.100], shine: 0.05, rough: 1.5 }, DULL: Stuff = { skin: 1, size: 0.4, tint: [0.20, 0.150, 0.085], shine: 0.5, rough: 0.5 };
+export const GREY: Stuff = { skin: 2, size: 1.6, tint: [0.150, 0.124, 0.100], shine: 0.05, rough: 1.5 }, DULL: Stuff = { skin: 1, size: 0.4, tint: [0.27, 0.200, 0.110], shine: 0.85, rough: 0.4 }, EARTH: Stuff = { skin: 13, size: 0, tint: [0.345, 0.270, 0.215], shine: 0.06, rough: 0.5 };
 export const made = (f: (m: Make) => void): Surface[] => { const s: Surface[] = []; f(maker(s, [])); return s; };
 /** The same pieces somewhere else: their own three directions become these (a right-handed set), and what was their middle lies at `o`. */
 export const moved = (pieces: readonly Surface[], o: P3, x: P3, y: P3, z: P3, as = ""): Surface[] => pieces.map((s) => ({ ...s, name: as + s.name, lay: s.lay ?? undefined, at: (u, v) => { const p = s.at(u, v); return [0, 1, 2].map((k) => o[k] + p[0] * x[k] + p[1] * y[k] + p[2] * z[k]) as unknown as P3; } }));
@@ -20,7 +20,7 @@ export function tipped(pieces: readonly Surface[], o: P3, turn: number, tip: num
 export const strewn = (name: string, x0: number, x1: number, z0: number, z1: number, h: (x: number, z: number) => number, nu: number, nv: number): Surface => ({ name, stuff: SAND, nu, nv, at: (u, v) => { const x = mix(x0, x1, u), z = mix(z1, z0, v); return [x, h(x, z), z]; }, lay: onFloor });
 /** The rest of a cloth: its upper edge from `a` to `b`, torn off below; `long`: how much of it is left, across it. */
 export const rag = (name: string, stuff: Stuff, a: P3, b: P3, long: (u: number) => number, nu = 14, nv = 5, hangs = 5): Surface => {
-  const w = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / w, dz = (b[2] - a[2]) / w; return { name, stuff, nu, nv, hangs, at: (u, v) => { const q = (0.035 * Math.sin(u * 19 + 1) + 0.02 * Math.sin(u * 43)) * (1.3 - 0.6 * v), l = long(u) * (1 - v); return [mix(a[0], b[0], u) - dz * q, mix(a[1], b[1], u) - l - 0.03 * Math.sin(u * TAU * 2.5) ** 2 * v, mix(a[2], b[2], u) + dx * q]; }, lay: (_, u, v) => [u * w, long(clamp(u, 0, 1)) * v] };
+  const w = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / w, dz = (b[2] - a[2]) / w; return { name, stuff, nu, nv, hangs, at: (u, v) => { const q = (0.035 * Math.sin(u * 19 + 1) + 0.02 * Math.sin(u * 43)) * (1.3 - 0.6 * v), l = long(u) * (1 - v); return [mix(a[0], b[0], u) - dz * q, mix(a[1], b[1], u) - l - 0.03 * Math.sin(u * TAU * 2.5) ** 2 * v, mix(a[2], b[2], u) + dx * q]; }, lay: (_, u, v) => [u * w, long(clamp(u, 0, 1)) * (v - 1)] };
 };
 export { onFloor };
 /** For the light that one's own lamp gets back from the walls: it is worked out for lamps at these places, which nobody ever sees; and behind the door it is dark. (left.glsl.ts turns it up only where the guest is.) */
