@@ -2,8 +2,8 @@
 import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, STAIR } from "../../inside/iron/hall";
 import { GEAR, LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
-import { CHAIN, LUNGS } from "../../inside/iron/hall";
-import { CAST, COALS, CRACK, CRUST, LINKS, MELT } from "../../inside/iron/kit";
+import { CHAIN, LUNGS, WHEEL } from "../../inside/iron/hall";
+import { CAST, COALS, CRACK, CRUST, LAVA, LINKS, MELT, WASHED } from "../../inside/iron/kit";
 import { f, PLAIN_SUN, type Look } from "./room.glsl";
 
 const out = HOLES.map(([x]) => { const e = 0.02, s = (roofAt(x + e) - roofAt(x - e)) / (2 * e), l = Math.hypot(1, s); return [-s / l, 1 / l]; });
@@ -88,6 +88,16 @@ const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; 
     // Iron that has lain in the sea: rust and lime in patches, and a bright shine where a thousand hands have touched it.
     float n1 = clouds(vPos.xy * 1.9 + vPos.z), n2 = clouds(vPos.xy * 8.5 + vPos.z * 5.0), lime = smoothstep(0.47, 0.60, n1 * 0.65 + n2 * 0.35 + 0.07 * smoothstep(4.0, 0.0, vPos.y) - 0.03), hands = smoothstep(0.55, 1.0, vPos.y) * smoothstep(2.2, 1.6, vPos.y) * smoothstep(0.30, 0.55, n1 + 0.2 * n2);
     slope = (g.rg - 0.5) * (1.6 + 2.2 * lime) * (1.0 - 0.7 * hands) + (n2 - 0.5) * 0.3 * lime; colour = vTint * (0.62 + 0.75 * n2) * mix(vec3(1.0), vec3(1.55, 0.95, 0.62), smoothstep(0.4, 0.7, clouds(vPos.xy * 3.1 + 11.0))); colour = mix(colour, vec3(0.47, 0.42, 0.34) * (0.55 + 0.75 * n2), lime * (1.0 - hands) * 0.85); colour = mix(colour, vec3(0.33, 0.295, 0.265), hands * 0.8); smooth_ = mix(0.30 * (1.0 - lime), 0.85, hands); shade = 0.75 + 0.25 * g.b;
+  } else if (vHow.y < -0.5) {
+    // Old limewash over black blocks: brushed on as high as an arm reaches, rubbed off where people lean and pass by, first from whatever stands out; brown from hands at the height of hands, and sooty above.
+    float hand = clouds(lay * vec2(1.1, 1.7) + 5.0), fine = clouds(lay * 8.5 + 2.0), left = vTint.r / ${f(WASHED.tint[0])}, tone = 0.56 + (g.a - 0.56) * 0.62;
+    // (Every stroke of the brush ends where the arm did, and dry: in streaks.)
+    float stroke = lay.x / 0.13 + 0.6 * cloud(lay * vec2(3.0, 1.2)), top = 1.96 + 0.34 * (cloud(vec2(lay.x * 0.62, 3.0)) - 0.5) + 0.13 * (cloud(vec2(stroke, 7.0)) - 0.5), dry = 0.11 * (cloud(vec2(lay.x * 46.0, lay.y * 5.0)) - 0.5) * (0.4 + 1.2 * cloud(vec2(lay.x * 1.7, 19.0))) + 0.07 * (clouds(lay * 13.0) - 0.5) + 0.12 * (g.b - 0.6);
+    float cover = smoothstep(0.0, 0.05, left - 0.17 - 0.50 * hand - 0.32 * fine - 0.18 * g.b) * smoothstep(top + 0.03, top - 0.05, vPos.y - dry), high = smoothstep(0.9, 2.5, vPos.y + 0.7 * (hand - 0.5)), greasy = smoothstep(0.35, 0.75, vPos.y) * smoothstep(1.75, 1.2, vPos.y) * smoothstep(0.42, 0.68, clouds(lay * vec2(0.7, 1.3) + 21.0));
+    // (It was done more than once: thin here, so that the stone darkens it, and thick there.)
+    float thin = smoothstep(0.42, 0.70, clouds(lay * vec2(1.9, 2.4) + 33.0)), coat = smoothstep(0.47, 0.50, clouds(lay * vec2(0.55, 0.9) + 51.0));
+    vec3 lime = mix(vec3(0.60, 0.530, 0.440), vec3(0.51, 0.440, 0.350), coat) * (0.70 + 0.34 * hand + 0.16 * cloud(lay * vec2(4.0, 34.0))) * (0.80 + 0.36 * g.a) * mix(1.0, 0.45 + 0.65 * tone, thin * 0.75) * mix(vec3(1.0), vec3(0.72, 0.62, 0.50), greasy) * mix(vec3(0.58, 0.49, 0.40), vec3(1.0), smoothstep(0.0, 0.30 + 0.5 * fine, vPos.y)), rock = vec3(${LAVA.tint.map(f).join(", ")}) * (0.50 + 0.90 * tone) * (1.0 + 0.7 * smoothstep(0.35, 0.65, fine) * step(vPos.y, top));
+    colour = mix(rock, lime, cover) * mix(vec3(1.0), vec3(0.56, 0.53, 0.50), high); slope *= mix(1.0, 0.55, cover); shade = mix(shade, mix(0.58, 1.0, smoothstep(0.0, 0.62, g.b)), cover); smooth_ = mix(smooth_, 0.02, cover);
   } else if (vHow.x > 12.5 && vHow.x < 13.5 && vHow.z < 0.025 && n.y > 0.6) {
     // Sand as the sea has left it: in ripples, with a sharp crest and a flat trough; but not where people walk.
     float way = smoothstep(0.45, 1.0, abs(vPos.x)) + smoothstep(20.9, 21.6, vPos.z), at_ = (vPos.z + 0.22 * sin(vPos.x * 1.3) + 0.40 * clouds(vPos.xz * 0.55)) * 15.0, fine = smoothstep(1.6, 0.4, 15.0 * length(vec2(lx.y, ly.y))) * min(way, 1.0), c_ = cos(at_), s_ = sin(at_); slope.y += (0.42 * c_ + 0.20 * cos(2.0 * at_ + 0.9)) * fine; slope.x += 0.12 * c_ * fine * cos(vPos.x * 1.3); colour *= 1.0 + 0.16 * s_ * fine; shade *= 1.0 - 0.18 * smoothstep(0.2, -0.9, s_) * fine;
@@ -97,8 +107,18 @@ const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; 
     if (n.y > 0.9) { vec2 q = vPos.xz * vec2(0.2083, 0.4167) + vec2(0.31, 0.12), qx = lx * vec2(0.4167, 0.8333), qy = ly * vec2(0.4167, 0.8333); q.x += 0.381 * floor(q.y); vec4 b = textureGrad(uStone, vec3(q, 0.0), qx, qy); float bare = smoothstep(0.500, 0.590, s3.a + 0.10 * (b.b - 0.55) + 0.10 * (s.a - 0.45) + 0.07 * (s2.a - 0.45)) * 0.85; colour = mix(colour, vec3(0.150, 0.150, 0.165) * (0.45 + 0.95 * b.a), bare); slope = mix(slope, (b.rg - 0.5) * 2.6, bare); shade = mix(shade, mix(0.40, 1.0, smoothstep(0.02, 0.62, b.b)), bare); smooth_ = mix(smooth_, 0.17, bare); }
   }
 `;
+/** The walls high over the hall: mended with other bricks here and there, black in plumes over whatever burns below, and with pale runs where rain has come in. (`lay`: metres along the wall, and up.) */
+const HIGH = /* glsl */`
+  if (vHow.x > 10.5 && vHow.x < 11.5 && vHow.w < 20.0 && abs(n.y) < 0.6 && vPos.y > 2.8) {
+    float row = floor(lay.y / 0.1), far = distance(vPos.xz, vec2(${f(FURNACE.x)}, ${f(FURNACE.z)})), over = max(smoothstep(2.9, 5.5, far) * exp(-far * far / 60.0), 0.75 * smoothstep(9.5, 4.0, abs(vPos.x - 0.5)) * smoothstep(12.0, 6.0, vPos.z)); vec2 b = vec2((floor(lay.x / 0.265 + 0.5 * mod(row, 2.0)) - 0.5 * mod(row, 2.0)) * 0.265, row * 0.1);
+    float field = clouds(b * vec2(0.36, 0.46) + 13.0), mended = smoothstep(0.575, 0.60, field), burnt = smoothstep(0.42, 0.395, field), in_ = smoothstep(2.8, 3.6, vPos.y);
+    colour = mix(colour, colour * vec3(1.42, 1.34, 1.22), mended * in_); colour = mix(colour, colour * vec3(0.56, 0.60, 0.70), burnt * in_);
+    float plume = 0.62 * clouds(vec2(lay.x * 0.62 + 0.25 * cloud(lay * 0.8), lay.y * 0.13)) + 0.38 * clouds(vec2(lay.x * 2.7, lay.y * 0.42 + 5.0)), soot = smoothstep(0.42, 0.70, plume + 0.030 * (vPos.y - 6.5) + 0.15 * over) * in_, run = smoothstep(0.56, 0.72, clouds(vec2(lay.x * 2.1 + 40.0, lay.y * 0.10))) * smoothstep(0.35, 0.55, cloud(vec2(lay.x * 0.5, lay.y * 0.35 + 9.0))) * (1.0 - soot) * in_;
+    colour = mix(colour, vec3(0.33, 0.285, 0.235) * (0.45 + 0.95 * g.a), 0.50 * run); colour *= mix(vec3(1.0), vec3(0.32, 0.30, 0.31), soot * 0.88); smooth_ *= 1.0 - 0.7 * soot;
+  }
+`;
 const long = WAY.map(([a, b, sag]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return l + 8 / 3 * sag * sag / l; });
-/** Three kinds of things of which there are several: 1 the lungs (where, how tall), whose folds get the deeper the lower they are; 2 the slab with its chain (how high), of which the gear has wound up what is higher than itself; 3 the links of the great chain (how far along it, and whether across). */
+/** Four kinds of things that move, or of which there are several: 1 the lungs (where, how tall), whose folds get the deeper the lower they are; 2 the slab with its chain (how high), of which the gear has wound up what is higher than itself; 3 the links of the great chain (how far along it, and whether across); 4 what drives the bellows (how far the wheel has turned, how the beam stands). */
 const MANY = /* glsl */`
 uniform float uSeconds;
 void many(inout vec3 at, inout vec3 up, vec3 put) {
@@ -108,6 +128,11 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
     at += vec3(put.x, ${f(LUNGS.plinth)}, ${f(LUNGS.z)});
   } else if (put.z < 2.5) {
     if (at.y > ${f(GEAR / 2)}) { float a = put.y * 2.3, c = cos(a), s = sin(a); at.y -= ${f(GEAR)}; at.xy = mat2(c, s, -s, c) * at.xy + vec2(0.0, ${f(CHAIN.gear)}); up.xy = mat2(c, s, -s, c) * up.xy; } else if (at.y > 0.012) at.y = min(at.y + put.y, ${f(CHAIN.gear)}); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
+  else if (put.z > 3.5) {
+    // (How the rod stands: from the pin on the wheel to the end of the beam's shorter arm.)
+    vec2 pin = ${V(WHEEL.x, WHEEL.y)} + ${f(WHEEL.crank)} * vec2(sin(put.x), cos(put.x)), end = ${V(LUNGS.mid, LUNGS.beam)} + ${f(LUNGS.rocker)} * vec2(cos(put.y), sin(put.y)); float a = put.y; vec3 to_ = ${V(LUNGS.mid, LUNGS.beam, LUNGS.z)};
+    if (at.y > ${f(GEAR * 1.5)}) { at.y -= ${f(GEAR * 2)}; a = -put.x; to_ = ${V(WHEEL.x, WHEEL.y, WHEEL.z)}; } else if (at.y > ${f(GEAR / 2)}) { at.y -= ${f(GEAR)}; a = atan(pin.x - end.x, end.y - pin.y); to_ = vec3(pin, ${f(LUNGS.front)}); }
+    mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); at.xy = r * at.xy; at += to_; up.xy = r * up.xy; }
   else {
     float k = put.x * ${f(long[0] + long[1])}; bool first = k < ${f(long[0])}; float t = first ? k / ${f(long[0])} : (k - ${f(long[0])}) / ${f(long[1])}, sag = first ? ${f(WAY[0][2])} : ${f(WAY[1][2])}; vec3 a = first ? ${V(...WAY[0][0])} : ${V(...WAY[1][0])}, b = first ? ${V(...WAY[0][1])} : ${V(...WAY[1][1])}, p = mix(a, b, t), w = normalize(b - a - vec3(0.0, sag * 4.0 * (1.0 - 2.0 * t), 0.0));
     p.y -= sag * 4.0 * t * (1.0 - t); float swings = sin(3.14159 * t); p.x += swings * 0.09 * sin(uSeconds * 0.47 + (first ? 0.0 : 1.9)); vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), w)), f_ = cross(w, e); if (put.y > 0.5) { vec3 g = e; e = f_; f_ = -g; }
@@ -116,7 +141,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
 }
 `;
 export const IRON: Look = {
-  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD, stuff: STUFF, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
+  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD, stuff: STUFF + HIGH, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
   ends: `vec3(0.74, 0.93, 1.20) * (0.35 + 0.65 * smoothstep(1.0, 7.0, vW.y)) * smoothstep(${f(HALL.back)}, ${f(HALL.back + 0.3)}, vW.z)`, panes: `vPos.y > 11.0 && n.y < -0.25`,
   reach: (x, y, z) => Math.abs(x) > HALL.w || z < HALL.back || z > HALL.front || z > LAND.z && y < LAND.y || Math.hypot(x - FURNACE.x, z - FURNACE.z) < 2.6 && y < 10,
 };

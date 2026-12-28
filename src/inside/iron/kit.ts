@@ -3,7 +3,7 @@ import { ASHLAR, clamp, COURSES, LIMED, mix, sizeOf, TAU, WORN, type Lamp, type 
 import { CARVED, maker, of, VAULTED, type Make } from "../things";
 
 /** Large blocks of black lava; bricks, sooty; the trodden floor of ash and slag; riveted plates (tools/stone/iron.py). */
-export const LAVA = of(ASHLAR, [0.150, 0.152, 0.168], 1.2, 0.10), BRICKS = of(COURSES, [0.262, 0.190, 0.154], 1.0, 0.05), SLAG = of(WORN, [0.300, 0.268, 0.238], 1.1, 0.06), PLATES = of(LIMED, [0.185, 0.158, 0.140], 1.1, 0.40);
+export const LAVA = of(ASHLAR, [0.150, 0.152, 0.168], 1.2, 0.10), BRICKS = of(COURSES, [0.262, 0.190, 0.154], 1.0, 0.05), SLAG = of(WORN, [0.300, 0.268, 0.238], 1.1, 0.06), /** The same black blocks under old limewash; `soiled` says how much of it is left (the shader knows it by its size; the tint is what light finds there on the whole). */ WASHED: Stuff = { ...of(ASHLAR, [0.400, 0.338, 0.262], 1.2, 0.10), size: -1 }, PLATES = of(LIMED, [0.185, 0.158, 0.140], 1.1, 0.40);
 /** Copings and capitals of the same lava, rubbed smooth; bars and chains of iron; what hands and ropes keep bright; old timber black with smoke; coal; dark hide. */
 export const EDGE: Stuff = { skin: 1, size: 1.6, tint: [0.150, 0.150, 0.162], shine: 0.12, rough: 1.3 }, BAR: Stuff = { skin: 3, size: 0.7, tint: [0.150, 0.122, 0.106], shine: 0.35, rough: 0.7 }, BRIGHT: Stuff = { skin: 3, size: 0.9, tint: [0.260, 0.240, 0.225], shine: 0.8, rough: 0.35 }, TIMBER: Stuff = { skin: 2, size: 0.95, tint: [0.165, 0.122, 0.090], shine: 0.08, rough: 1.7 }, COAL: Stuff = { skin: 1, size: 0.5, tint: [0.032, 0.030, 0.032], shine: 0.35, rough: 2.0 }, HIDE: Stuff = { skin: 1, size: 0.55, tint: [0.140, 0.082, 0.052], shine: 0.14, rough: 0.8 };
 /** Sand in which one casts, burnt black and brown. */

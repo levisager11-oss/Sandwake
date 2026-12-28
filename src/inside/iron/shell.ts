@@ -1,16 +1,17 @@
 // What all rooms beside the casting hall have in common: a vault of sooty brick over walls of black blocks, a floor of worn flags, and the door to the hall, in the direction of -z (DOORWAY in inside/house.ts).
 import { behind, DOOR } from "../dunes/door";
-import { arch, COURSES, mix, WORN, type Lamp, type Opening, type P3, type Room, type Stuff } from "../form";
+import { arch, COURSES, mix, smooth, WORN, type Lamp, type Opening, type P3, type Room, type Stuff } from "../form";
 import { of, POT } from "../things";
-import { BRICKS, finish, LAVA, SLAG, type Kit } from "./kit";
+import { BRICKS, finish, LAVA, SLAG, WASHED, type Kit } from "./kit";
 
 /** Flags of lava, worn hollow; plaster gone brown with smoke; clay and glaze as people have them here; soot. */
-export const FLAGS = of(WORN, [0.235, 0.215, 0.205], 0.9, 0.12), LIME: Stuff = { skin: 1, size: 1.3, tint: [0.42, 0.355, 0.285], shine: 0.03, rough: 0.55 }, BROWN: Stuff = { skin: 1, size: 0.8, tint: [0.34, 0.215, 0.145], shine: 0.14, rough: 0.28 }, GLAZE: Stuff = { skin: 1, size: 0.9, tint: [0.055, 0.115, 0.150], shine: 0.65, rough: 0.12 }, BLACKED = of(COURSES, [0.125, 0.100, 0.086], 1.1, 0.05), TWINE: Stuff = { skin: 2, size: 0.4, tint: [0.40, 0.29, 0.16], shine: 0.02, rough: 1.2 };
-export interface Shell { w: number; z1: number; wall: number; rise: number; /** So many pieces has its vault. */ bays: number; floor?: Stuff; back?: boolean; high?: number }
+export const FLAGS = of(WORN, [0.305, 0.272, 0.245], 0.9, 0.12), LIME: Stuff = { skin: 1, size: 1.3, tint: [0.42, 0.355, 0.285], shine: 0.03, rough: 0.55 }, BROWN: Stuff = { skin: 1, size: 0.8, tint: [0.34, 0.215, 0.145], shine: 0.14, rough: 0.28 }, GLAZE: Stuff = { skin: 1, size: 0.9, tint: [0.055, 0.115, 0.150], shine: 0.65, rough: 0.12 }, BLACKED = of(COURSES, [0.125, 0.100, 0.086], 1.1, 0.05), TWINE: Stuff = { skin: 2, size: 0.4, tint: [0.40, 0.29, 0.16], shine: 0.02, rough: 1.2 };
+export interface Shell { w: number; z1: number; wall: number; rise: number; /** So many pieces has its vault. */ bays: number; floor?: Stuff; back?: boolean; high?: number; /** Where people lean and pass by: how much is left there of the wash on its walls (0 to 1). */ rubbed?: (p: P3) => number }
 export const Z0 = 14;
-export function shell(k: Kit, { w, z1, wall, rise, bays, floor = FLAGS, back = true }: Shell): NonNullable<Room["beyond"]> {
-  const long = z1 - Z0; k.level("floor", floor, -w, w, Z0, z1, 0, true, 1.1); k.level("threshold", SLAG, -0.95, 0.95, 13.2, Z0, 0, true);
-  k.wall("door wall", LAVA, [-w, 0, Z0], [w, 0, Z0], wall, { ...DOOR, deep: 0.78 }); k.frame("door frame", BRICKS, (x, y, o) => [x, y, Z0 + o], arch(DOOR.half, DOOR.high, DOOR.tip), 0.24, 0.05); k.wall("east wall", LAVA, [w, 0, Z0], [w, 0, z1], wall); k.wall("west wall", LAVA, [-w, 0, z1], [-w, 0, Z0], wall); if (back) k.wall("back wall", LAVA, [w, 0, z1], [-w, 0, z1], wall);
+export function shell(k: Kit, { w, z1, wall, rise, bays, floor = FLAGS, back = true, rubbed = () => 1 }: Shell): NonNullable<Room["beyond"]> {
+  // (Lime goes over the black stone as high as an arm reaches, so that one sees something; at the door every shoulder takes a little of it along.)
+  const long = z1 - Z0, from = k.surfaces.length, left = (p: P3): number => mix(0.40, 1, Math.min(rubbed(p), smooth(0.55, 2.1, Math.hypot(p[0], (p[2] - Z0) * 1.4, Math.max(0, p[1] - 1.7))))); k.level("floor", floor, -w, w, Z0, z1, 0, true, 1.1); k.level("threshold", SLAG, -0.95, 0.95, 13.2, Z0, 0, true);
+  k.wall("door wall", WASHED, [-w, 0, Z0], [w, 0, Z0], wall, { ...DOOR, deep: 0.78 }); k.frame("door frame", BRICKS, (x, y, o) => [x, y, Z0 + o], arch(DOOR.half, DOOR.high, DOOR.tip), 0.24, 0.05); k.wall("east wall", WASHED, [w, 0, Z0], [w, 0, z1], wall); k.wall("west wall", WASHED, [-w, 0, z1], [-w, 0, Z0], wall); if (back) k.wall("back wall", WASHED, [w, 0, z1], [-w, 0, z1], wall); for (const s of k.surfaces.slice(from)) if (s.stuff === WASHED) s.soiled = left;
   const lune = (name: string, z: number, dx: number): void => k.add(name, BRICKS, 18, 3, (u, v) => { const x = -dx * w * Math.cos(Math.PI * u); return [x, wall + v * rise * Math.sqrt(Math.max(0, 1 - (x / w) ** 2)), z]; }, (p) => [p[0], p[1]]); lune("door lune", Z0, 1); if (back) lune("back lune", z1, -1);
   for (let i = 0; i < bays; i++) { k.add("vault " + i, BRICKS, 18, 3, (u, v) => { const a = Math.PI * u; return [-w * Math.cos(a), wall + rise * Math.sin(a), mix(Z0, z1, (i + v) / bays)]; }, (_, u, v) => [(i + v) * long / bays, u * (w * 2 + rise * 1.3)]); }
   // (Ribs carry it, and a ledge runs along both walls.)

@@ -2,6 +2,7 @@
 // (weave.ts, sew.ts, robes.ts, heads.ts); whoever comes in gets the pieces that belong to them (wear.ts), copied into a place of their own in one long
 // list of points. What they do is worked out on the processor (does.ts, hang.ts) and told to the graphics card as a row of numbers each. So all of them are
 // drawn in one go, and their shade on the floor in another.
+import { aside } from "../aside";
 import { BufferAttribute, BufferGeometry, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, GLSL3, Group, Mesh, NearestFilter, OneMinusSrcAlphaFactor, RGBAFormat, ShaderMaterial, ZeroFactor, type IUniform } from "three";
 import type { P3 } from "../../../inside/form";
 import type { Folk, FolkOptions, Somebody } from "../../../inside/folk";
@@ -29,9 +30,9 @@ export function* tailor(): Generator<void, { store: Store; texture: ReturnType<t
 }
 
 /** Everything about one figure but how it is drawn. */
-export interface One { id: number; mask: string; look: Look; doing: Doing; more: More; swing: Swing; stand: Stand; there: boolean; form: number; tool: Tool; held: [number, number][]; pieces: [string, number, number][]; k: number; /** How far the floor goes on as it is, in eight directions from the hips (m), and where that was asked last. */ round: Float32Array; asked: number[] }
+export interface One { id: number; mask: string; look: Look; doing: Doing; more: More; swing: Swing; stand: Stand; there: boolean; /** Outside of the picture: they live on, but are not drawn. */ aside: boolean; form: number; tool: Tool; held: [number, number][]; pieces: [string, number, number][]; k: number; /** How far the floor goes on as it is, in eight directions from the hips (m), and where that was asked last. */ round: Float32Array; asked: number[] }
 export function newOne(s: Somebody): One {
-  const look = lookOf(s.id, s.mask, s.apron), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
+  const look = lookOf(s.id, s.mask, s.apron), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, aside: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
 }
 /** Moves a figure on and works out all of it. Nothing of this needs a graphics card. */
 export function move(o: One, s: Somebody, floor: (x: number, z: number, y: number) => number, dt: number, plain: boolean): void {
@@ -79,7 +80,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
   const lies = new BufferAttribute(new Uint16Array(order.length), 1); lies.usage = DynamicDrawUsage; flat.setAttribute("aCorner", new BufferAttribute(corners, 2)); flat.setAttribute("aWhose", new BufferAttribute(whose, 2)); flat.setIndex(lies); flat.setDrawRange(0, 0); const shades = new Mesh(flat, laid);
   for (const [m, k] of [[shades, 0.4], [bodies, 0.5]] as const) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = k; m.visible = false; group.add(m); }
 
-  const making = tailor(); let store: Store | null = null, listed = true;
+  const making = tailor(); let store: Store | null = null, listed = true, away = 0;
   /** Copies a piece to a place of the list. */
   function lay(name: string, form: number, to: number, row: number, dye: number | undefined, who: Look): number {
     const s = store!, [from, n] = s.pieces.get(name)!.points[form]; at.array.set(s.at.subarray(from * 3, (from + n) * 3), to * 3); on.array.set(s.on.subarray(from * 2, (from + n) * 2), to * 2); fold.array.set(s.fold.subarray(from * 2, (from + n) * 2), to * 2); normal.array.set(s.normal.subarray(from * 4, (from + n) * 4), to * 4); how.array.set(s.how.subarray(from * 4, (from + n) * 4), to * 4); more.array.set(s.more.subarray(from * 4, (from + n) * 4), to * 4); look.array.set(s.look.subarray(from * 4, (from + n) * 4), to * 4);
@@ -104,7 +105,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
   /** Makes one list of all corners that are to be drawn. */
   function list(): void {
     const s = store!; let n = 0, f = 0; const to = index.array as Uint32Array, copy = (name: string, form: number, first: number): void => { const [from, c] = s.pieces.get(name)!.index[form]; for (let i = 0; i < c; i++) to[n + i] = s.index[from + i] + first; n += c; };
-    ones.forEach((one, row) => { if (!one?.there) return; for (const [name, form, first] of one.pieces) if (form === one.form) copy(name, form, row * SLOT + first); const names = one.tool === "needle" ? ["needle", "needle", "mending", "mending"] : [one.tool, one.tool]; one.held.forEach(([first, form], i) => { if (form === one.form) copy(names[i], form, row * SLOT + first); }); for (let i = 0; i < 12; i++) lies.array[f++] = order[row * 12 + i]; });
+    ones.forEach((one, row) => { if (!one?.there || one.aside) return; for (const [name, form, first] of one.pieces) if (form === one.form) copy(name, form, row * SLOT + first); const names = one.tool === "needle" ? ["needle", "needle", "mending", "mending"] : [one.tool, one.tool]; one.held.forEach(([first, form], i) => { if (form === one.form) copy(names[i], form, row * SLOT + first); }); for (let i = 0; i < 12; i++) lies.array[f++] = order[row * 12 + i]; });
     index.clearUpdateRanges(); index.addUpdateRange(0, n); index.needsUpdate = true; big.setDrawRange(0, n); lies.needsUpdate = true; flat.setDrawRange(0, f); numbers.triangles = n / 3; bodies.visible = shades.visible = n > 0; numbers.calls = n > 0 ? 2 : 0; listed = true;
   }
   return {
@@ -112,7 +113,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
     step(ms) {
       if (store) return true; const until = performance.now() + ms; let now = performance.now(), took = 0; do { const from = now, s = making.next(); if (s.done) { own.uWeave.value = s.value.texture.texture; store = s.value.store; const most_ = most * 3 * 6500; if (index.count < most_) index = new BufferAttribute(new Uint32Array(most_), 1); return true; } now = performance.now(); took = Math.max(took * 0.7, now - from); /* (Not begun any more if it would not be done in time.) */ } while (now + took < until); return false;
     },
-    update(who, light, floor, eye, t, dt) {
+    update(who, light, floor, eye, t, dt, way) {
       if (!store) return; const began = performance.now(); let sewn = 0;
       for (let n = 0; n < most; n++) {
         const s = who[n] ?? null; let one = ones[n]; if (!s) { if (one) { ones[n] = null; listed = false; } continue; }
@@ -123,6 +124,8 @@ export function createFolk(o: FolkOptions): Folk<Group> {
         const far = Math.hypot(s.x - eye[0], s.y + 1 - eye[1], s.z - eye[2]), form = far > PLAIN * (one.form ? 0.94 : 1.06) ? 1 : 0; if (form !== one.form) { one.form = form; listed = false; }
         if (!one.there) listed = false; one.doing.clock = t; move(one, s, floor, dt, form > 0); if (one.doing.tool !== one.tool) hands(one, n, one.doing.tool); around(one, floor); tell(one, s, data, n, light);
       }
+      // (Who has just left the picture may be back at once, and every change makes the whole list anew: so they all go together, after a second, and come back together.)
+      { let left = false, back = false; for (const one of ones) { if (!one) continue; const out = !!way && aside(one.stand.x - eye[0], one.stand.z - eye[2], way, 1.4); if (out && !one.aside) left = true; if (!out && one.aside) back = true; } if (back) { for (const one of ones) if (one) one.aside = false; listed = false; away = 0; } else if (!left) away = 0; else if ((away += dt) > 1) { for (const one of ones) if (one) one.aside = !!way && aside(one.stand.x - eye[0], one.stand.z - eye[2], way, 1.4); listed = false; away = 0; } }
       if (!listed) list(); told.needsUpdate = true; numbers.work += (performance.now() - began - numbers.work) * 0.05;
     },
     mouthOf(n, out) { const one = ones[n]; if (!one) return; const { m } = one.doing.bones, h = HEAD * 12, f = (q: number): number => m[h + 3 + q] * 1.600 - m[h + 6 + q] * 0.125 + m[h + 9 + q], x = f(0), z = f(2), { stand: w, k } = one; out.x = (w.x + w.cos * x - w.sin * z) * k; out.y = (w.y + f(1)) * k; out.z = (w.z + w.sin * x + w.cos * z) * k; },
