@@ -9,6 +9,7 @@ import { DUNES } from "./dunes.glsl";
 import { IRON, IRON_ROOM } from "./iron.glsl";
 import { PLAIN, PLAIN_SUN, type Look } from "./room.glsl";
 import { SALT_GARDEN, SALT_HALL, SALT_ROOM, SALT_SHELLS } from "./salt.glsl";
+import { SEA_CAVE, SEA_STAIR } from "./sea.glsl";
 
 export { PLAIN };
 
@@ -17,6 +18,7 @@ export const LOOKS: Partial<Record<RoomName, Look>> = {
   "coast-hall": COAST_HALL, "coast-rest": COAST_REST, "coast-boats": COAST_BOATS, "coast-hidden": COAST_HIDDEN,
   "canyon-hall": CANYON, "canyon-rest": CELL, "canyon-dye": CELL, "canyon-wool": CELL, "canyon-tide": TIDE,
   "iron-hall": IRON, "iron-rest": IRON_ROOM, "iron-forms": IRON_ROOM, "iron-forge": IRON_ROOM, "iron-anchor": IRON_ROOM,
+  "sea-stair": SEA_STAIR, "sea-cave": SEA_CAVE,
   loft: { ...PLAIN, uniforms: () => ({ uVeils: { value: SAILS.map((s) => new Vector4(...s)) } }) },
   hidden: { ...PLAIN, uniforms: () => ({ uPool: { value: new Vector4(HIDDEN.x, HIDDEN.z, HIDDEN.r, 1) } }) },
 };

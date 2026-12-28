@@ -76,7 +76,7 @@ export interface Stay {
   drop(): void;
 }
 /** What is to be heard of a visit: whatever happens once, and who speaks. (It is what the sound of the game offers: see audio/index.ts.) */
-export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "breath" | "clank" | "anvil", far: number, side: number, hard?: number): void }
+export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep", far: number, side: number, hard?: number): void }
 /** How fast eyes get used to another room (1/s); how long it takes to sit down (s); after how long words and buttons go. */
 const USED = 1.1, SITS = 1.15, STILL = 4.5;
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;

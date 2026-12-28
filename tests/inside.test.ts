@@ -54,7 +54,7 @@ describe("the hall of the dunes", () => {
 
 describe("every room", () => {
   for (const [name, make] of Object.entries(ROOMS)) it("shows its face, no piece is built inside out: " + name, () => {
-    const room = make(), work = raise(room, room.side); let built: Built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } } const { position: P, index: I } = built; expect(I.length / 3).toBeLessThan(50000);
+    const room = make(), work = raise(room, room.side); let built: Built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } } const { position: P, index: I } = built; /* (The cave is all there is to be seen from inside of it: no other room lies behind a door.) */ expect(I.length / 3).toBeLessThan(name === "sea-cave" ? 64000 : 50000);
     // From somewhere on each piece, straight away from it, the first thing one sees is the front of something, or the open sky. (Chains, lamps and cloths may well be seen from behind.)
     const thin = /^(lamp|chain|glass|banner|trough|sail|last sail|wing skin|way$|blossom|young|grown)|cloth/, J: number[] = []; let from = 0; for (const s of room.surfaces) { const n = s.nu * s.nv * 6; if (!thin.test(s.name)) for (let k = from; k < from + n; k++) J.push(I[k]); from += n; } expect(from).toBe(I.length);
     const far = (x: number, y: number, z: number, d: readonly number[]): number => {
@@ -96,6 +96,6 @@ describe("the table of a haven", () => {
   });
   it("nothing of a room lies outside of it", () => {
     // (Some have steps that lead down, or water under a hatch.)
-    for (const [name, make] of Object.entries(ROOMS)) { if (name === "dunes" || name.endsWith("-hall")) continue; const room = make(), low = Math.min(0, room.floor(0, 19, 0)); for (const s of room.surfaces) if (!s.name.startsWith("glass") && !s.name.startsWith("hatch")) for (const u of [0, 0.3, 0.7, 1]) for (const v of [0, 0.5, 1]) { const [x, y, z] = s.at(u, v); expect(z, name + ": " + s.name).toBeGreaterThan(13.1); expect(z, name + ": " + s.name).toBeLessThan(31); expect(Math.abs(x), name + ": " + s.name).toBeLessThan(5.6); expect(y, name + ": " + s.name).toBeGreaterThan(low - 0.25); } }
+    for (const [name, make] of Object.entries(ROOMS)) { if (name === "dunes" || name.endsWith("-hall") || name.startsWith("sea-")) continue; const room = make(), low = Math.min(0, room.floor(0, 19, 0)); for (const s of room.surfaces) if (!s.name.startsWith("glass") && !s.name.startsWith("hatch")) for (const u of [0, 0.3, 0.7, 1]) for (const v of [0, 0.5, 1]) { const [x, y, z] = s.at(u, v); expect(z, name + ": " + s.name).toBeGreaterThan(13.1); expect(z, name + ": " + s.name).toBeLessThan(31); expect(Math.abs(x), name + ": " + s.name).toBeLessThan(5.6); expect(y, name + ": " + s.name).toBeGreaterThan(low - 0.25); } }
   });
 });

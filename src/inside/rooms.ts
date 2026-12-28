@@ -23,6 +23,8 @@ import { saltHall } from "./salt/hall";
 import { saltPan } from "./salt/pan";
 import { saltRest } from "./salt/rest";
 import { saltShells } from "./salt/shells";
+import { seaCave } from "./sea/cave";
+import { stairShaft } from "./sea/stair";
 import type { Room } from "./form";
 
 /** Every room there is, by its name: those of the dunes have none of another land before theirs. */
@@ -32,5 +34,6 @@ export const ROOMS = {
   "coast-hall": coastHall, "coast-rest": coastRest, "coast-boats": boatsRoom, "coast-hidden": coastHidden,
   "canyon-hall": canyonHall, "canyon-rest": canyonRest, "canyon-dye": dyeRoom, "canyon-wool": woolRoom, "canyon-tide": tideCave,
   "iron-hall": ironHall, "iron-rest": ironRest, "iron-forms": formsRoom, "iron-forge": forgeRoom, "iron-anchor": anchorRoom,
+  "sea-stair": stairShaft, "sea-cave": seaCave,
 } satisfies Record<string, () => Room>;
 export type RoomName = keyof typeof ROOMS;

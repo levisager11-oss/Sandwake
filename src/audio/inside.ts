@@ -11,7 +11,7 @@ export interface Source { kind: SourceKind; far: number; side: number; much: num
 /** `size`: 0 a small room full of cloth, 1 the great hall of stone. */
 export interface Room { size: number; sources: readonly Source[] }
 /** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling; `breath`: a great bellows sighs, and the fire roars; `clank`: a chain runs, and a slab of iron comes to rest; `anvil`: a blow on it. */
-export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil";
+export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** How much of a sound arrives straight from where it is made; `near`: up to where it is hardly lower. */

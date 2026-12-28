@@ -45,7 +45,7 @@ export interface Room {
   /** Keeps a walker out of what is solid. */
   solid(at: { x: number; z: number }, y: number): void;
   /** Where one stands who has just come in, and where one looks. */
-  gate: { x: number; z: number; yaw: number };
+  gate: { x: number; z: number; yaw: number; /** How high one stands there, if there are several floors one over the other. */ y?: number };
   /** So many texels to a side has its light map. */
   side: number;
   /** How bright one sees in it (for the eyes), and how much of its lamps' light there is: by day and at night. */
