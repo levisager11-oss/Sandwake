@@ -71,7 +71,7 @@ const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
     if (d > 0.0) {
       vec3 w = normalize(vec3(v.x, v.y * 1.333 + 0.45, v.z)); float path = d * (1.0 + 1.0 / max(w.y, 0.42)); vec3 open_ = sky + lamps + sun, takes_ = takes(pool);
       c *= 1.0 + 1.1 * net(vPos.xz + 0.4 * vPos.y, uSeconds) * exp(-0.5 * d) * clamp(dot(uSkyTint, vec3(0.3)) * 0.5 + 0.1, 0.0, 1.0); c *= exp(-takes_ * path); c += open_ * (1.0 - exp(-0.16 * path)) * exp(-takes_ * d * 0.8) * 0.55;
-    } else if (vPos.y < was) { c *= 0.66; c += (sky + lamps) * 0.16 * pow(1.0 - max(dot(N, v), 0.0), 3.0) + lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0) * 0.8; }
+    } else if (vPos.y < was) { float wet = smoothstep(0.0, 0.45, was - vPos.y + 0.12 * (g.a - 0.6)); c *= mix(1.0, 0.66, wet); c += wet * ((sky + lamps) * 0.16 * pow(1.0 - max(dot(N, v), 0.0), 3.0) + lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0) * 0.8); }
   }
 `;
 export const SALT_HALL: Look = {
