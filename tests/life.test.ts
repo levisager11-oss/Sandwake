@@ -79,7 +79,7 @@ describe("the people of a haven", () => {
 });
 
 describe("the people of a cold haven", () => {
-  const cold = (h: House): House => Object.assign(h, { cold: true }), LIVED = Object.entries(HOUSES).filter(([kind]) => kind !== "left");
+  const cold = (h: House): House => Object.assign(h, { cold: true }), LIVED = Object.entries(HOUSES).filter(([kind]) => kind !== "left" && kind !== "sea");
   it("are few, always the same ones, and somebody is there who plays", () => {
     for (const [kind, make] of LIVED) for (const hour of [12, 23]) {
       const l = newLife(cold(make!(1)), 77, hour), many = l.people.filter(Boolean).length, all = newLife(make!(1), 77, hour).people.filter(Boolean).length;

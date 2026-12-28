@@ -1,4 +1,5 @@
 // What is special about the casting hall of the ironworks for whoever draws it: where the sun falls through its smoke holes and its window, the river of iron that flows, cools and grows white with every breath of the bellows, and the smoke that glows round it.
+import { TURN_GLSL } from "../sure.glsl";
 import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, STAIR } from "../../inside/iron/hall";
 import { GEAR, LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
@@ -119,7 +120,7 @@ const HIGH = /* glsl */`
 `;
 const long = WAY.map(([a, b, sag]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return l + 8 / 3 * sag * sag / l; });
 /** Four kinds of things that move, or of which there are several: 1 the lungs (where, how tall), whose folds get the deeper the lower they are; 2 the slab with its chain (how high), of which the gear has wound up what is higher than itself; 3 the links of the great chain (how far along it, and whether across); 4 what drives the bellows (how far the wheel has turned, how the beam stands). */
-const MANY = /* glsl */`
+const MANY = /* glsl */`${TURN_GLSL}
 uniform float uSeconds;
 void many(inout vec3 at, inout vec3 up, vec3 put) {
   if (put.z < 1.5) {
@@ -131,7 +132,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
   else if (put.z > 3.5) {
     // (How the rod stands: from the pin on the wheel to the end of the beam's shorter arm.)
     vec2 pin = ${V(WHEEL.x, WHEEL.y)} + ${f(WHEEL.crank)} * vec2(sin(put.x), cos(put.x)), end = ${V(LUNGS.mid, LUNGS.beam)} + ${f(LUNGS.rocker)} * vec2(cos(put.y), sin(put.y)); float a = put.y; vec3 to_ = ${V(LUNGS.mid, LUNGS.beam, LUNGS.z)};
-    if (at.y > ${f(GEAR * 1.5)}) { at.y -= ${f(GEAR * 2)}; a = -put.x; to_ = ${V(WHEEL.x, WHEEL.y, WHEEL.z)}; } else if (at.y > ${f(GEAR / 2)}) { at.y -= ${f(GEAR)}; a = atan(pin.x - end.x, end.y - pin.y); to_ = vec3(pin, ${f(LUNGS.front)}); }
+    if (at.y > ${f(GEAR * 1.5)}) { at.y -= ${f(GEAR * 2)}; a = -put.x; to_ = ${V(WHEEL.x, WHEEL.y, WHEEL.z)}; } else if (at.y > ${f(GEAR / 2)}) { at.y -= ${f(GEAR)}; a = turnOf(vec2(end.y - pin.y, pin.x - end.x)); to_ = vec3(pin, ${f(LUNGS.front)}); }
     mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); at.xy = r * at.xy; at += to_; up.xy = r * up.xy; }
   else {
     float k = put.x * ${f(long[0] + long[1])}; bool first = k < ${f(long[0])}; float t = first ? k / ${f(long[0])} : (k - ${f(long[0])}) / ${f(long[1])}, sag = first ? ${f(WAY[0][2])} : ${f(WAY[1][2])}; vec3 a = first ? ${V(...WAY[0][0])} : ${V(...WAY[1][0])}, b = first ? ${V(...WAY[0][1])} : ${V(...WAY[1][1])}, p = mix(a, b, t), w = normalize(b - a - vec3(0.0, sag * 4.0 * (1.0 - 2.0 * t), 0.0));
