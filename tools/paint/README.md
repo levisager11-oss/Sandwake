@@ -11,3 +11,5 @@ Everything is drawn in metres, stroke by stroke, bent a little (no hand is a rul
 `tiles.py` paints the six tiles of blue glaze, one picture of three by two, and writes `public/inside/tile-0..5.webp` (with a name behind it: the whole picture, for a look). Which kind of haven has which tile stands in `src/inside/tiles.ts`.
 
 `coast.py` paints what the houses in the sea need (`coast-paint-0..4.webp`): the great chart in four parts, and a carpet. `coast.py chart look.png` paints the chart in one piece, to look at. It uses the strokes and the ageing of `paint.py`.
+
+`left.py` paints the long wall in an abandoned haven (`left-paint-0..3.webp`, one picture of 18.6 x 2.3 m): people who come out of the rock and climb into boats. It is painted twice, once in colours and once only drawn, and the one goes over into the other where whoever painted it has stopped. `left.py look.png` writes the whole of it as well, to look at. It takes a minute and a half. In the last boat a place is empty (`EMPTY`): the footprints in the passage end before it, so `src/inside/left/hidden.ts` has the same number.

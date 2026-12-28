@@ -33,6 +33,8 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 - It knows: lamps, fires (`fire`), holes and windows (`openings`), surfaces that glow by themselves (`gives`: glowing iron, a lamp of salt), and thin ones that daylight shines through (`lets`: salt, oiled paper, sailcloth). It mixes with the hour: daylight, 24 places of the sun, lamps.
 - `eyes`: how bright one sees in there by day and by night; `burn`: how much of the lamps there is; `white`: what of their colour eyes get used to. A room is right when it looks like a photograph taken in there: deep shadows with something in them, no grey fog, no burnt-out walls, warm lamps against cool daylight.
 - Whatever else gives light (what works, a torch) is added live, and sparingly.
+- Where no lamp burns but the guest's own (the abandoned haven, `src/render/inside/lantern.ts`), its light is worked out live, and what walls throw back of it beforehand: for lamps that stand everywhere and that nobody sees (`unseen` in `src/inside/left/kit.ts`, handed over as `beyond`). The shader turns that up only round the guest. Such a `Look` says `unlit`.
+- `Works.show` is told whose eyes look (the camera, already in its place): so something can be held in one's hand. What has to be seen in every room is hung in the hall first and then put into `inside.scene`.
 
 ## What the owner has said, and what follows from it
 

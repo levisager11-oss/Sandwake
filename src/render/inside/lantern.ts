@@ -13,7 +13,7 @@ import { SHAFT } from "../../inside/left/shape";
 /** Where in the picture its flame is (-1 to 1, to the right), how high over the lower edge (m: its foot is cut off by it), how far before the eyes (m); and where its light comes from: to the left, ahead, below the eyes. */
 const PLACE = [-0.72, 0.122, 0.57] as const, LIGHT = [0.30, 0.16, 0.46] as const;
 /** How bright it is. */
-export const BRIGHT = 5.2;
+export const BRIGHT = 5.8;
 const glows = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor } as const;
 
 /** Both the lamp and its flame stand at one place in the picture, however wide that is, upright in the room, and before everything else. */
@@ -97,7 +97,7 @@ export function* createLantern(hall: Shown, house: House, parts: (k: number) => 
       (bends.value as Vector2).set(way.x * -fz + way.z * fx, way.x * fx + way.z * fz).multiplyScalar(blows); (eye_.value as Vector3).copy(at); pixel.value = Math.tan(eye.fov * Math.PI / 360) / 540; /* (The hall knows the hour only while it is seen.) */ const lit = burns(house.part(at.x, at.z)); tone.value = lit * 5; (round_.value as Vector3).set(1.0, 0.74, 0.46).multiplyScalar(lit * BRIGHT * much * 0.10);
     },
     shine(x, y, z, out) {
-      const L = uLantern.value, dx = L.x - x, dy = L.y - y, dz = L.z - z, r2 = dx * dx + dy * dy + dz * dz, l = Math.sqrt(r2) || 1e-3, lit = burns(house.part(x, z)), back = L.w * 0.55 / (1 + 0.10 * r2), straight = lit * L.w * 0.42 / (0.35 + r2 ** 0.88), a = out[6] * back, all = a + straight || 1e-6; out[6] = a + straight; out[7] = out[7] * back * 0.70 + straight * 0.70; out[8] = out[8] * back * 0.40 + straight * 0.40; const w = straight / all * 0.9; out[9] = out[9] * (1 - w) + dx / l * w; out[10] = out[10] * (1 - w) + dy / l * w; out[11] = out[11] * (1 - w) + dz / l * w;
+      const L = uLantern.value, dx = L.x - x, dy = L.y - y, dz = L.z - z, r2 = dx * dx + dy * dy + dz * dz, l = Math.sqrt(r2) || 1e-3, lit = burns(house.part(x, z)), back = L.w * 0.55 / (1 + 0.10 * r2), straight = lit * L.w * 0.42 / (0.62 + r2 ** 0.88), a = out[6] * back, all = a + straight || 1e-6; out[6] = a + straight; out[7] = out[7] * back * 0.70 + straight * 0.70; out[8] = out[8] * back * 0.40 + straight * 0.40; const w = straight / all * 0.9; out[9] = out[9] * (1 - w) + dx / l * w; out[10] = out[10] * (1 - w) + dy / l * w; out[11] = out[11] * (1 - w) + dz / l * w;
     },
   };
 }

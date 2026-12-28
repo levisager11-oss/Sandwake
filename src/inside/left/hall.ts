@@ -1,18 +1,18 @@
 // The hall of an abandoned haven. One has been here before: it is the hall of the dunes, piece by piece, without whatever people have taken with them and time has eaten; and over all of it lies the sand that has come in since. The holes of its dome are choked, and only where
 // a piece of it has broken in does any light fall. Where the bucket wheel stood hangs a bell.
 import { duneHall } from "../dunes/hall";
-import { ASHLAR, clamp, COURSES, mix, onFloor, round, smooth, TAU, WORN, WOVEN, type P3, type Room, type Stuff, type Surface } from "../form";
+import { clamp, COURSES, mix, onFloor, round, smooth, TAU, WORN, WOVEN, type P3, type Room, type Stuff, type Surface } from "../form";
 import { of } from "../things";
 import { BALCONY, DOME, domeAt, LOOKOUT } from "../dunes/hall";
 import { aloft, BAY, BELL, D, DOORS, GALLERY, HALL, HEAP, onStair, sand, SHAFT, STAIR } from "./shape";
-import { DULL, GREY, SEES, made, moved, rag, SAND, strewn, tipped, upright } from "./kit";
+import { DULL, GREY, SEES, made, moved, oldLamp, rag, SAND, strewn, tipped, upright } from "./kit";
 
 /** What is not there any more. */
 const GONE = /^(lamp|chain|banner|collar|water|basin water|wheel|trough (floor|left|right|prop)|bench by|bench leg|first bar 0|bar 3 0|bay 5 pole|bay 5 knob)|cloth/;
-const VAULTED = of(COURSES, [0.82, 0.765, 0.67], 1.0), CARVED = of(WORN, [0.80, 0.745, 0.655], 1.3, 0.04, 1.24), BLOCKS = of(ASHLAR, [0.80, 0.745, 0.65], 1.2);
+const VAULTED = of(COURSES, [0.82, 0.765, 0.67], 1.0), CARVED = of(WORN, [0.80, 0.745, 0.655], 1.3, 0.04, 1.24);
 /** The broken wheel, that leans on the edge of the well: round which angle, and where nobody can walk because of it. */
 const WHEEL = { a: -24 * D, r: 4.72, wide: 1.02 } as const;
-/** So many texels has the light map; so high one may climb the heap before the arch is over one's head. */
+/** So near the middle one stays on the heap: farther out, on its top, the heap before the arch is over one's head. */
 const CLIMB = 8.62;
 
 export function leftHall(): Room {
@@ -57,10 +57,10 @@ export function leftHall(): Room {
   { const TROUGH = made((m) => { m.box("trough floor", GREY, 0, 0, 0, 0.18, 0.02, 1.15, 0, { below: true, worn: 0.004 }); for (const e of [-1, 1]) m.box("trough side " + e, GREY, e * 0.17, 0.02, 0, 0.012, 0.16, 1.15 - (e > 0 ? 0.3 : 0), 0, { worn: 0.004 }); }), a: P3 = [0.25, 0.46, -4.75], b: P3 = [1.35, 0.06, -6.85], d: P3 = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], l = Math.hypot(...d), Z: P3 = [d[0] / l, d[1] / l, d[2] / l], x0 = Math.hypot(Z[2], Z[0]), X: P3 = [Z[2] / x0, 0, -Z[0] / x0], Y: P3 = [Z[1] * X[2] - Z[2] * X[1], Z[2] * X[0] - Z[0] * X[2], Z[0] * X[1] - Z[1] * X[0]]; put(...moved(TROUGH, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.05, (a[2] + b[2]) / 2], X, Y, Z, "fallen ")); }
 
   // --- What people have left: whoever went out into the light put down the lamp there, and needed it no more -----------------------------------------------
-  { const POT = [[0.030, 0], [0.085, 0.022], [0.145, 0.085], [0.148, 0.165], [0.108, 0.225], [0.120, 0.250]] as const; let k = 0;
+  { let k = 0;
     // (One is missing in the row: that is the one the guest carries.)
-    for (const [e, list] of [[1, [[7.4, 12.22], [9.0, 12.25], [10.5, 12.18], [12.1, 12.24], [8.3, 11.86], [9.9, 11.88]]], [-1, [[7.3, 12.20], [8.9, 12.26], [10.4, 12.20], [12.0, 12.25], [13.5, 12.18], [15.0, 12.25], [8.1, 11.85], [11.3, 11.86]]]] as const) for (const [d, r] of list) { const [x, , z] = polar(e * d * D, r), s = 0.92 + 0.14 * ((k * 0.618) % 1), y = lies(x, z) - 0.03 - 0.05 * ((k * 0.37) % 1), t = 0.8 + 0.5 * ((k * 0.73) % 1), stuff: Stuff = { ...DULL, tint: k % 4 === 2 ? [0.15, 0.17, 0.115] : [DULL.tint[0] * t, DULL.tint[1] * t, DULL.tint[2] * t] };
-      put(...tipped(made((m) => { m.turned("old lamp", stuff, 0, 0, 0, POT.map(([q, h]) => [q * s, h * s] as const), { round: 12, fine: 2 }); m.turned("old lamp inside", of(WORN, [0.05, 0.045, 0.04]), 0, 0.185 * s, 0, [[0.001, 0], [0.103 * s, 0.040 * s]], { round: 12, fine: 1, inner: true }); }), [x, y, z], k * 1.7, k % 5 === 3 ? 0.55 : 0.10, k * 2.1, `${k} `)); k++; } }
+    for (const [e, list] of [[1, [[7.6, 12.24], [9.1, 12.22], [12.2, 12.26], [8.4, 11.92], [10.1, 11.90]]], [-1, [[7.4, 12.22], [8.8, 12.26], [10.3, 12.20], [11.9, 12.25], [8.2, 11.90], [11.0, 11.88]]]] as const) for (const [d, r] of list) { const [x, , z] = polar(e * d * D, r), y = lies(x, z) - 0.012 - 0.05 * ((k * 0.37) % 1), t = 0.8 + 0.5 * ((k * 0.73) % 1), stuff: Stuff = { ...DULL, tint: k % 4 === 2 ? [0.17, 0.20, 0.135] : [DULL.tint[0] * t, DULL.tint[1] * t, DULL.tint[2] * t] };
+      put(...tipped(oldLamp(stuff), k % 6 === 4 ? [x, y + 0.055, z] : [x, y, z], k * 1.7, k % 6 === 4 ? 1.45 : 0.08, k * 2.1, `${k} `)); k++; } }
   // On the bench beside the gate stands a boat as long as a hand, that a child has forgotten.
   { const a = GALLERY.from + BAY * 10.62; put(...tipped(made((m) => { const L = 0.15; for (const e of [1, -1]) m.add("small hull " + e, GREY, 12, 5, (u, v) => { const t = (e > 0 ? u : 1 - u) * 2 - 1, w = 0.048 * Math.pow(Math.max(0, 1 - t * t), 0.6), b = v * Math.PI / 2; return [t * L, 0.052 - 0.048 * Math.cos(b) * Math.pow(Math.max(0, 1 - t * t * 0.55), 0.8) + 0.03 * t * t * v, e * w * Math.sin(b)]; }, (_, u, v) => [u * 0.6, v * 0.2]); m.add("small deck", GREY, 12, 1, (u, v) => { const t = u * 2 - 1, w = 0.044 * Math.pow(Math.max(0, 1 - t * t), 0.6); return [t * L * 0.98, 0.046 + 0.028 * t * t, mix(w, -w, v)]; }, (_, u, v) => [u * 0.4, v * 0.1]); m.log("small mast", GREY, [0.02, 0.045, 0], [0.028, 0.235, 0.004], 0.004, 0.0025, 5); m.add("small sail", { skin: WOVEN, size: 0, tint: [0.46, 0.38, 0.27], shine: 0, rough: 1 }, 4, 4, (u, v) => [mix(0.026, 0.115 - 0.055 * v, u), mix(0.075, 0.215, v) + 0.01 * u, 0.018 * Math.sin(Math.PI * u) * (1 - 0.4 * v)]); }), polar(a, 12.28, 0.455), a + 0.7, 0.16, 1.2)); }
   // Rests of cloth: on the poles over two of the doors, and where a banner hung.

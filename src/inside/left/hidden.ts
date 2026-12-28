@@ -3,7 +3,7 @@
 import { clamp, mix, WORN, type P3, type Room, type Surface } from "../form";
 import { DOOR } from "../dunes/door";
 import { BLOCKS, CARVED, CLAY, maker, of, PLASTER, SLABS, VAULTED } from "../things";
-import { DULL, GREY, made, SEES, strewn, tipped, unseen } from "./kit";
+import { DULL, GREY, oldLamp, SEES, strewn, tipped, unseen } from "./kit";
 import { D, steps, type Print } from "./shape";
 
 /** The middle it bends round; its inner and its outer wall (m from there); from which angle to which, counted from +x towards +z; how high its walls are, how much its vault rises; the painting on the wall. */
@@ -38,7 +38,7 @@ export function leftHidden(): Room {
   { const [x, , z] = at(31, 9.62); m.box("plank", GREY, x, 0.52, z, 0.20, 0.035, 1.05, along(31), { below: true, worn: 0.008 }); for (const e of [-1, 1]) { const [px, , pz] = at(31 + e * 4.6, 9.62), c = Math.cos(31 * D), s = Math.sin(31 * D); m.box("trestle " + e, GREY, px, 0.46, pz, 0.18, 0.06, 0.035, along(31), { below: true }); for (const g of [-1, 1]) for (const h of [-1, 1]) m.log(`trestle leg ${e} ${g} ${h}`, GREY, [px + c * g * 0.19 - s * h * 0.13, 0, pz + s * g * 0.19 + c * h * 0.13], [px + c * g * 0.12, 0.47, pz + s * g * 0.12], 0.017, 0.020, 6); } }
   const DYES: P3[] = [[0.085, 0.115, 0.215], [0.40, 0.235, 0.075], [0.27, 0.075, 0.050], [0.50, 0.45, 0.36], [0.11, 0.195, 0.175]]; DYES.forEach((dye, k) => { const [x, , z] = k < 2 ? at(29.4 + k * 1.5, 9.58 + 0.06 * k, 0.555) : at(40.0 + (k - 2) * 1.35, 9.60 - 0.12 * (k % 2)), y = k < 2 ? 0.555 : 0, s = 0.9 + 0.1 * (k % 3); m.turned("paint bowl " + k, CLAY, x, y, z, [[0.034 * s, 0], [0.066 * s, 0.018], [0.082 * s, 0.050]], { round: 18 }); m.turned("paint bowl in " + k, of(WORN, dye, 0.9), x, y, z, [[0.001, 0.020], [0.050 * s, 0.022], [0.079 * s, 0.050]], { round: 18, inner: true }); });
   { const [x, , z] = at(33.2, 9.63), y = 0.555; m.turned("brush cup", CLAY, x, y, z, [[0.030, 0], [0.036, 0.045], [0.034, 0.090]], { round: 16 }); m.turned("brush cup in", of(WORN, [0.06, 0.05, 0.04]), x, y, z, [[0.001, 0.05], [0.032, 0.090]], { round: 16, inner: true, fine: 1 }); for (const [k, a, t] of [[0, 0.3, 0.030], [1, 2.2, 0.024], [2, 4.0, 0.034]] as const) { const b: P3 = [x + Math.sin(a) * t * 1.6, y + 0.225 - 0.02 * k, z + Math.cos(a) * t * 1.6]; m.log("brush " + k, GREY, [x - Math.sin(a) * 0.012, y + 0.05, z - Math.cos(a) * 0.012], b, 0.0035, 0.0045, 6); m.turnedAlong("brush hair " + k, of(WORN, [0.10, 0.07, 0.045], 1.5), b, [[0.0045, 0], [0.0075, 0.012], [0.0065, 0.026], [0.0008, 0.040]], [Math.sin(a) * 0.28, 0.96, Math.cos(a) * 0.28]); } }
-  { const [x, , z] = at(35.6, 9.55), POT = [[0.030, 0], [0.085, 0.022], [0.145, 0.085], [0.148, 0.165], [0.108, 0.225], [0.120, 0.250]] as const; surfaces.push(...tipped(made((q) => { q.turned("old lamp", DULL, 0, 0, 0, POT.map(([r, h]) => [r * 0.8, h * 0.8] as const), { round: 16, fine: 2 }); q.turned("old lamp inside", of(WORN, [0.05, 0.045, 0.04]), 0, 0.16, 0, [[0.001, 0], [0.09, 0.036]], { round: 16, fine: 1, inner: true }); }), [x, 0, z], 0.4, 0.04, 1)); }
+  { const [x, , z] = at(35.6, 9.55); surfaces.push(...tipped(oldLamp(DULL, 20), [x, 0, z], 0.4, 0.03, 1)); }
   const glows: P3[] = [[0.3, 1.5, 14.9]]; for (let k = 0; k < 9; k++) glows.push(inPassage(mix(P.from, P.to, (k + 0.6) / 9.3), 8.55, 1.45));
   return {
     name: "left-hidden", surfaces, lamps: [], openings: [], beyond: unseen(glows, 0.8), gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, ...SEES, probes: { from: [-1.4, 0.5, 13.4], to: [5.1, 2.6, 30.4], step: 0.85, up: 0.7 },
