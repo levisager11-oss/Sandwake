@@ -688,7 +688,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function climbOut(): void {
     if (!mayLeave()) return;
     guest = guestAt(); afoot = stepOut(f, footprint(kind), sands); shore.in = false;
-    if (guest) { const stands = tableSolid(guest); stands(afoot.walker, afoot.walker.y); afoot.solids.push(stands); } else afoot.solids.push(rock, wrecks, edge);
+    if (guest) { const stands = tableSolid(guest), w = afoot.walker; stands(w, w.y); afoot.solids.push(stands); /* (One looks to where one can go in: on some tables that would lie behind one's back.) */ if (roomOf(guest)) { const g = gateOf(guest); w.yaw = Math.atan2(g.x - w.x, -(g.z - w.z)); } } else afoot.solids.push(rock, wrecks, edge);
     input.walk(true); body.vacant(true); if (!guest) course.leave(); root.classList.add("afoot");
     if (course.raid?.raiders.some((r) => r.mood === "searches")) { advice = T.keepStill; advised = 6; }
     else if (!settings.walked) { advice = input.source === "touch" ? T.footTouch : T.footMouse; advised = 7; settings.walked = true; save(settings); }

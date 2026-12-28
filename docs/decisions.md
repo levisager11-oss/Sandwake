@@ -492,3 +492,18 @@ What the owner wanted: friends see each other in there as on the sand, find toge
 - **The garden of the white house** was the weakest room: straight sticks with grey pyramids on them. Now the boughs are crooked, fork three times and stand white in front of a bright pane, and whoever looks towards the light sees it shine through them (`rods`, `crystals` in `inside/salt/kit.ts`).
 - **Triangles without any width** (where a surface runs together in one point, or many small things hang on one thread) are not drawn any more: up to a quarter fewer in every haven.
 - **People:** a satchel was a flat black plate before the belly, because its place was counted to the left of the front, where nothing is; nothing shows through a cloak any more; a strap is not worn under a head cloth, nor a scarf's end under a shoulder cloth.
+
+### After the picky player (2026-12-28)
+
+Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. What was decided while repairing them:
+
+- **The water of the last sea did not shine.** It was stamped with the clock of the stair, which stands still as soon as nobody sees the stair. Everything in a house now goes by the one clock its rooms are drawn with.
+- **The stones are shown to whoever sits there.** The showing ran on for an empty cushion and counted as seen. Now it waits for the guest; whoever gets up in the middle is shown it from the beginning the next time.
+- **Nobody stands in the way.** `tests/aisles.test.ts` walks through every house, once empty and once with everybody in it, and measures every way from the gate: people may cost a detour of two metres at most. It found three places at once (the pools of the salt, a corner of the ironworks, the narrow gallery of the canyon).
+- **After two minutes somebody comes over.** Until now they only waved when one happened to stand near them. They stop four steps before the guest and beckon; whoever does not come along is left alone from then on. Where there is no room for two they stand still and wait to be let past; nobody walks on the spot.
+- **The window looks past whatever has been built.** In the canyon houses and stairs hang across the usual line of sight. When a haven is built it now looks for the nearest place from which one's aircraft is free to be seen (`src/render/havens/outlook.ts`). Everywhere else it stays as it was.
+- **Hanging cloths** showed torn patches when one stood in them: both sides were cut into triangles the opposite way round, and came through each other where the cloth bends. They are cut alike now, and each keeps to its own side.
+- **"Go out" is only offered to whoever turns to the gate.** Else it lies over the first look into the hall.
+- **The badge for a tile comes after the picture of the six tiles**, not across its words.
+- **On climbing out one looks to the gate**, wherever the aircraft has come to stand.
+- **Not done: a hand that holds one's own stones or the lantern.** No hands of one's own are seen anywhere in the game (the owner's wish).
