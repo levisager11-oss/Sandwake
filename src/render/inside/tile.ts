@@ -1,6 +1,6 @@
 // A tile of blue glaze (inside/tiles.ts): fired clay, on it coloured glass with dry dark lines between the colours. It takes its light from the place where it is, and the flames round it glint in it.
 import { BufferAttribute, BufferGeometry, Color, DataTexture, GLSL3, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, PlaneGeometry, RawShaderMaterial, SRGBColorSpace, Vector3 } from "three";
-import { HIDDEN } from "../../inside/dunes/hidden";
+import type { At } from "../../inside/house";
 import { TILE } from "../../inside/tiles";
 import type { Shown } from "./part";
 import { PROBE_GLSL } from "./probe.glsl";
@@ -39,10 +39,10 @@ void main() {
 }`;
 
 /** On its pillar it leans on a small block of wood, turned to whoever comes. */
-export function layTile(m: Matrix4): Matrix4 { const a = 0.36, s = Math.sin(a), c = Math.cos(a), h = TILE.side / 2; return m.set(-1, 0, 0, HIDDEN.x, 0, s, c, HIDDEN.high + 0.006 + s * h + TILE.thick * c, 0, c, -s, HIDDEN.z + HIDDEN.pillar - 0.01, 0, 0, 0, 1); }
+export function layTile(m: Matrix4, on: At): Matrix4 { const a = 0.36, s = Math.sin(a), c = Math.cos(a), h = TILE.side / 2; return m.set(-1, 0, 0, on.x, 0, s, c, on.y + 0.006 + s * h + TILE.thick * c, 0, c, -s, on.z - 0.01, 0, 0, 0, 1); }
 
 export interface TileShown { /** Where it is (in the room's space), or null: nowhere. `lifted`: how far off its pillar, 0 to 1. */ show(m: Matrix4 | null, lifted: number): void; dispose(): void }
-export async function showTile(part: Shown, piece: number): Promise<TileShown> {
+export async function showTile(part: Shown, piece: number, on: At): Promise<TileShown> {
   const image = await picture("tile-" + piece + ".webp"), w = image.width, bytes = numbersOf(image), map = new DataTexture(new Uint8Array(bytes.buffer), w, w); map.colorSpace = SRGBColorSpace; map.magFilter = LinearFilter; map.minFilter = LinearMipmapLinearFilter; map.generateMipmaps = true; map.anisotropy = 4; map.needsUpdate = true;
   // The front with a rounded rim, the four narrow sides, the back.
   const h = TILE.side / 2, k = 0.006, at: number[] = [], normal: number[] = [], lay: number[] = [], index: number[] = [], N = 1.0 / (2 * h);
@@ -51,12 +51,12 @@ export async function showTile(part: Shown, piece: number): Promise<TileShown> {
   for (const [cx, cy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const tx = -cy, ty = cx, S = [cx, cy, 0], P = (t: number, out: number, z: number): number[] => [cx * out + tx * t, cy * out + ty * t, z]; quad([P(-h, h, -k), P(h, h, -k), P(-i, i, 0), P(i, i, 0)], [S, S, Z, Z], 1); quad([P(-h, h, -TILE.thick), P(h, h, -TILE.thick), P(-h, h, -k), P(h, h, -k)], [S, S, S, S], 0); }
   quad([[h, -h, -TILE.thick], [-h, -h, -TILE.thick], [h, h, -TILE.thick], [-h, h, -TILE.thick]], [[0, 0, -1], [0, 0, -1], [0, 0, -1], [0, 0, -1]], 0);
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3)); g.setAttribute("aLay", new BufferAttribute(new Float32Array(lay), 3)); g.setIndex(index);
-  const day = new Color(), glow = new Color(), dayWay = new Vector3(), glowWay = new Vector3(), probe = new Float32Array(12), px = HIDDEN.x, pz = HIDDEN.z + HIDDEN.pillar;
+  const day = new Color(), glow = new Color(), dayWay = new Vector3(), glowWay = new Vector3(), probe = new Float32Array(12), px = on.x, pz = on.z;
   const mesh = new Mesh(g, new RawShaderMaterial({ name: "tile", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { uTile: { value: map }, uPose: { value: new Matrix4() }, uEyeAt: part.uniforms.uEyeAt, uFlame: part.uniforms.uLampTint, uDay: { value: day }, uDayWay: { value: dayWay }, uGlow: { value: glow }, uGlowWay: { value: glowWay }, uFlames: { value: [new Vector3(px + 0.44, 0.24, pz - 0.10), new Vector3(px - 0.46, 0.24, pz - 0.04)] } } }));
   mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; mesh.visible = false; part.hang(mesh, 1);
   // Its shade on the pillar.
   const under = new Mesh(new PlaneGeometry(0.42, 0.42), new RawShaderMaterial({ name: "tile shade", glslVersion: GLSL3, transparent: true, depthWrite: false, uniforms: { uMuch: { value: 1 } }, vertexShader: "precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; in vec3 position; in vec2 uv; out vec2 vAt; void main() { vAt = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "precision highp float; uniform float uMuch; in vec2 vAt; out vec4 o; void main() { vec2 d = abs(vAt) - vec2(0.52); float far = length(max(d, 0.0)); o = vec4(0.0, 0.0, 0.0, uMuch * 0.62 * smoothstep(0.40, 0.0, far)); }" }));
-  under.rotation.x = -Math.PI / 2; under.position.set(px, HIDDEN.high + 0.0075, pz + 0.01); under.updateMatrix(); under.matrixAutoUpdate = false; under.visible = false; part.hang(under, 2);
+  under.rotation.x = -Math.PI / 2; under.position.set(px, on.y + 0.0075, pz + 0.01); under.updateMatrix(); under.matrixAutoUpdate = false; under.visible = false; part.hang(under, 2);
   const e = new Vector3();
   return {
     show(m, lifted) {

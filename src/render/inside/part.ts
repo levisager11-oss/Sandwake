@@ -1,14 +1,13 @@
 // Draws one room of a house: its walls and things in the light that was worked out for them, its flames and fires, the beams under its holes, and the light at every place in it for whatever moves.
 import { AddEquation, BufferAttribute, BufferGeometry, Color, CustomBlending, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, RawShaderMaterial, ShaderMaterial, Vector3, Vector4, type IUniform, type Object3D, type Texture } from "three";
 import { fetchBytes } from "../../audio/samples";
-import { SAILS } from "../../inside/dunes/loft";
-import { HIDDEN } from "../../inside/dunes/hidden";
 import { raise, sumOf, type Room, type Surface } from "../../inside/form";
 import { between4 } from "../../inside/light";
-import type { Part } from "../../inside/house";
+import type { House } from "../../inside/house";
 import type { Light } from "../api";
+import { LOOKS, PLAIN } from "./looks";
 import { PROBE } from "./probe.glsl";
-import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, DUNES_SUN, FLAME_FRAGMENT, FLAME_VERTEX, MOVING_VERTEX, PLAIN_SUN, ROOM_VERTEX, roomFragment } from "./room.glsl";
+import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, ROOM_VERTEX, roomFragment, type Look } from "./room.glsl";
 import { numbersOf, paints, picture, quarry, tiled } from "./stuff";
 
 interface Told { grid: [number, number, number]; tops: [number, number, number]; side: number; sum: number; points: number; wide: number; rows: number; sky: number; lamps: number; sun: number; /** What usually falls on a wall: daylight, light of the lamps. */ usual: [number[], number[]] }
@@ -34,31 +33,31 @@ export type Steps<T> = Generator<boolean, T>;
 const HOLES = 3, VEILS = 4;
 const glows = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor } as const;
 
-export function* raisePart({ name, room, turn }: Part, skins: Texture, over: () => boolean): Steps<Shown> {
-  const hall = name === "dunes", SIDE = room.side, H = SIDE / 2; let failed: unknown = null; const box_: { got: Got | null } = { got: null };
+export function* raisePart(house: House, k0: number, skins: Texture, over: () => boolean): Steps<Shown> {
+  const { name, room, turn, x: x0 = 0, z: z0 = 0 } = house.parts[k0], hall = k0 === 0, look: Look = LOOKS[name] ?? PLAIN, SIDE = room.side, H = SIDE / 2; let failed: unknown = null; const box_: { got: Got | null } = { got: null };
   void (async () => {
     const told = JSON.parse(new TextDecoder().decode(await fetchBytes("inside", name + ".json"))) as Told, places = new Uint8Array(await fetchBytes("inside", name + ".bin")), [light, hue, ways, sun] = await Promise.all(["light", "hue", "ways", "sun"].map((k) => picture(name + "." + k + ".webp"))); if (over()) return;
     // (One after the other: together they would hold up a picture.)
     const rest = (): Promise<void> => new Promise((r) => setTimeout(r, 30)), a = numbersOf(light); await rest(); const b = numbersOf(hue); await rest(); const c = numbersOf(ways); await rest(); box_.got = { told, light: a, hue: b, ways: c, sun: numbersOf(sun), places };
   })().catch((e) => { failed = e ?? "no light"; });
   function* small<T>(g: Generator<unknown, T>): Steps<T> { for (;;) { const s = g.next(); if (s.done) return s.value; yield s.value === true; } }
-  const built = yield* small(raise(room, SIDE)), stone = yield* quarry(), painted = yield* paints();
+  const built = yield* small(raise(room, SIDE)), stone = yield* quarry(look.stones), painted = yield* paints(look.paints);
   while (!box_.got) { if (failed) throw failed instanceof Error ? failed : new Error(String(failed)); yield true; }
   const { told, light: lightBytes, hue, ways: wayBytes, sun: sums, places } = box_.got;
   // (Light that was worked out for another form would lie beside its walls.)
   if (told.sum !== sumOf(room.surfaces)) throw new Error("the light of " + name + " belongs to another form");
   const lights = yield* small(tiled(lightBytes, SIDE * 2, SIDE, SIDE, [[0, 0], [1, 0]], true)), hues = yield* small(tiled(hue, SIDE, H, H, [[0, 0], [1, 0], [0, 1], [1, 1]], true)), ways = yield* small(tiled(wayBytes, H * 3, H, H, [[0, 0], [1, 0], [2, 0]], false)), ways2 = yield* small(tiled(wayBytes, H * 3, H, H, [[0, 1], [1, 1], [2, 1]], false)), maps = [lights, hues, ways, ways2];
   const holes = room.openings.filter((o) => o.kind === "hole"), at4 = (n: number, f: (k: number) => [number, number, number, number] | null): Vector4[] => Array.from({ length: n }, (_, k) => new Vector4(...(f(k) ?? [0, 0, 0, 0])));
-  const c0 = Math.cos(turn), s0 = Math.sin(turn), turned = new Matrix4().makeRotationY(turn), own: Record<string, IUniform> = {
-    uSunAt: { value: new Vector3(0, -1, 0) }, uSunTint_: { value: new Color() }, uSkyTint: { value: new Color() }, uLampTint: { value: new Color() }, uEyeAt: { value: new Vector3() }, uSeconds: { value: 0 }, uDust: { value: hall ? 0.0055 : 0.011 }, uFlames: { value: 1 }, uDraught: { value: 1 }, uOthers: { value: [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] }, uShut: { value: new Vector3() }, uRoom: { value: turned },
+  const c0 = Math.cos(turn), s0 = Math.sin(turn), turned = new Matrix4().makeRotationY(turn).setPosition(x0, 0, z0), doors = [0, 1, 2].map((j) => { const p = hall ? house.parts[house.doors[j]] : undefined; return new Vector3(p?.turn ?? 0, p?.x ?? 0, p?.z ?? 0); }), own: Record<string, IUniform> = {
+    uSunAt: { value: new Vector3(0, -1, 0) }, uSunTint_: { value: new Color() }, uSkyTint: { value: new Color() }, uLampTint: { value: new Color() }, uEyeAt: { value: new Vector3() }, uSeconds: { value: 0 }, uDust: { value: look.dust }, uFlames: { value: 1 }, uDraught: { value: 1 }, uOthers: { value: [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] }, uShut: { value: new Vector3() }, uDoors: { value: doors }, uRoom: { value: turned },
     uLight: { value: lights }, uHue: { value: hues }, uWays: { value: ways }, uWays2: { value: ways2 }, uSkins: { value: skins }, uStone: { value: stone }, uPaint: { value: painted }, uScale: { value: new Vector3(told.sky, told.lamps, told.sun) },
-    uPool: { value: name === "hidden" ? new Vector4(HIDDEN.x, HIDDEN.z, HIDDEN.r, 1) : new Vector4() },
-    uHoles: { value: at4(HOLES, (k) => { const h = hall ? null : holes[k]; return h ? [...h.at, h.r] : null; }) }, uOut: { value: at4(HOLES, (k) => { const h = hall ? null : holes[k]; return h ? [...h.n, 0] : null; }) }, uVeils: { value: at4(VEILS, (k) => name === "loft" ? [...SAILS[k]] : null) },
+    uPool: { value: new Vector4() },
+    uHoles: { value: at4(HOLES, (k) => { const h = holes[k]; return h ? [...h.at, h.r] : null; }) }, uOut: { value: at4(HOLES, (k) => { const h = holes[k]; return h ? [...h.n, 0] : null; }) }, uVeils: { value: at4(VEILS, () => null) }, ...look.uniforms?.(),
   }, group = new Group(); group.matrixAutoUpdate = false; group.matrix.copy(turned); group.matrixWorldNeedsUpdate = true;
   const things: Mesh[] = [], add = (m: Mesh, order: number): Mesh => { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; group.add(m); things.push(m); return m; };
   const points = built.position.length / 3, sun = new BufferAttribute(new Float32Array(points * 3), 3); sun.usage = 35048;
   const geometry = (b: typeof built): BufferGeometry => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(b.position, 3)); g.setAttribute("normal", new BufferAttribute(b.normal, 3)); g.setAttribute("aLight", new BufferAttribute(b.light, 2)); g.setAttribute("aLay", new BufferAttribute(b.lay, 2)); g.setAttribute("aHang", new BufferAttribute(b.hang, 1)); g.setAttribute("aTint", new BufferAttribute(b.tint, 3)); g.setAttribute("aHow", new BufferAttribute(b.how, 4)); g.setIndex(new BufferAttribute(b.index, 1)); return g; };
-  { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: ROOM_VERTEX, fragmentShader: roomFragment(hall), side: 2 })), 0); yield false; }
+  { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: ROOM_VERTEX, fragmentShader: roomFragment(look), side: 2 })), 0); yield false; }
   // Flames of lamps, and burning wood.
   const corners = new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2), quad = (list: readonly number[], wide?: readonly number[]): InstancedBufferGeometry => { const f = new InstancedBufferGeometry(); f.setAttribute("aCorner", corners); f.setIndex([0, 1, 2, 0, 2, 3]); f.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(list), 4)); if (wide) f.setAttribute("aWide", new InstancedBufferAttribute(new Float32Array(wide), 1)); f.instanceCount = list.length / 4; return f; };
   const small_ = room.lamps.filter((l) => !l.fire), fires = room.lamps.filter((l) => l.fire), head = "precision highp float; uniform mat4 viewMatrix, projectionMatrix, uRoom;\n";
@@ -67,8 +66,8 @@ export function* raisePart({ name, room, turn }: Part, skins: Texture, over: () 
   // A tube of light for every hole: round, and as long as it takes to a wall or the floor.
   const b = new InstancedBufferGeometry(), N = 14, L = 6, ring: number[] = [], index: number[] = []; for (let j = 0; j <= L; j++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; ring.push(Math.cos(a), Math.sin(a), j / L); if (i < N && j < L) { const o = j * (N + 1) + i; index.push(o, o + 1, o + N + 2, o, o + N + 2, o + N + 1); } }
   const from = new InstancedBufferAttribute(new Float32Array(holes.length * 4), 4), long = new InstancedBufferAttribute(new Float32Array(holes.length), 1); long.usage = 35048; b.setAttribute("aRound", new BufferAttribute(new Float32Array(ring), 3)); b.setIndex(index); b.setAttribute("aFrom", from); b.setAttribute("aLong", long); b.instanceCount = holes.length; holes.forEach((h, k) => from.setXYZW(k, h.at[0], h.at[1], h.at[2], h.r));
-  const beams = add(new Mesh(b, new RawShaderMaterial({ name: "beams", glslVersion: GLSL3, uniforms: own, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + BEAM_VERTEX, fragmentShader: beamFragment(hall), ...glows, side: 1 })), 3); yield false;
-  if (hall) {
+  const beams = add(new Mesh(b, new RawShaderMaterial({ name: "beams", glslVersion: GLSL3, uniforms: own, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + BEAM_VERTEX, fragmentShader: beamFragment(look), ...glows, side: 1 })), 3); yield false;
+  if (look.windows) {
     // Bright sky behind whatever is open: nothing else is as bright, and no crack between two walls may show it.
     const panes: number[] = []; for (const o of room.openings) if (o.kind === "window") { const s = Math.sin(o.turn), c = Math.cos(o.turn), r = o.far - 0.02, w = o.wide / 2 + 0.05, P = (x: number, y: number): number[] => [s * r - c * x, y, c * r + s * x], [a, d, e, f0] = [P(-w, o.low), P(w, o.low), P(w, o.high + 0.1), P(-w, o.high + 0.1)]; panes.push(...a, ...d, ...e, ...a, ...e, ...f0); } else if (o.r > 1) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, d = (i + 1) / 24 * Math.PI * 2, r = o.r + 0.1; panes.push(o.at[0], o.at[1], o.at[2], o.at[0] + Math.cos(d) * r, o.at[1], o.at[2] + Math.sin(d) * r, o.at[0] + Math.cos(a) * r, o.at[1], o.at[2] + Math.sin(a) * r); }
     const pg = new BufferGeometry(); pg.setAttribute("position", new BufferAttribute(new Float32Array(panes), 3)); add(new Mesh(pg, new ShaderMaterial({ name: "panes", glslVersion: GLSL3, uniforms: own, side: 2, vertexShader: "out vec3 vW; void main() { vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "uniform vec3 uSunAt, uSunTint_, uSkyTint, uEyeAt; in vec3 vW; out vec4 oColour; void main() { vec3 d = normalize(vW - uEyeAt); oColour = vec4(uSkyTint * mix(1.25, 0.9, clamp(d.y, 0.0, 1.0)) * (d.y < 0.0 ? vec3(0.95, 0.80, 0.62) : vec3(1.0)) + uSunTint_ * 0.6 * pow(max(dot(d, uSunAt), 0.0), 90.0), 1.0); }" })), 1);
@@ -78,8 +77,8 @@ export function* raisePart({ name, room, turn }: Part, skins: Texture, over: () 
   const reach = (h: (typeof holes)[number], s: Vector3): number => {
     let t = 0.5; for (; t < 40; t += 0.2) {
       const x = h.at[0] - s.x * t, y = h.at[1] - s.y * t, z = h.at[2] - s.z * t; if (y < 0) break;
-      if (hall) { const r = Math.hypot(x, z); if (r > 12.5 && t > 1.5 || r > 9.1 && y < 6.15 && y > 4.7 && room.floor(x, z, 5.4) > 5) break; }
-      else { if (x < box.from[0] - 0.45 || x > box.to[0] + 0.45 && t > 0.6 || z < box.from[2] + 0.4 || z > box.to[2] + 0.4) break; if (name === "loft") { const z2 = z - s.z * 0.2; if (SAILS.some(([q, x0, x1, low]) => (z - q) * (z2 - q) <= 0 && x > x0 && x < x1 && y > low)) break; } }
+      if (look.reach) { if (look.reach(x, y, z, t, room)) break; }
+      else { if (x < box.from[0] - 0.45 || x > box.to[0] + 0.45 && t > 0.6 || z < box.from[2] + 0.4 || z > box.to[2] + 0.4) break; if (look.uniforms) { const z2 = z - s.z * 0.2; if ((own.uVeils.value as Vector4[]).some((q) => q.x > 0 && (z - q.x) * (z2 - q.x) <= 0 && x > q.y && x < q.z && y > q.w)) break; } }
     }
     return t;
   };
@@ -114,11 +113,11 @@ export function* raisePart({ name, room, turn }: Part, skins: Texture, over: () 
       // (Directions go back from the room into the house.)
       for (const o of [3, 9]) if (here) { out[o] = p[o]; out[o + 1] = p[o + 1]; out[o + 2] = p[o + 2]; } else { const a = p[o], c = p[o + 2]; out[o] = a * c0 + c * s0; out[o + 1] = p[o + 1]; out[o + 2] = -a * s0 + c * c0; }
     },
-    uniforms: own, sunlit: hall ? DUNES_SUN : PLAIN_SUN, hang(m, order) { add(m, order); },
+    uniforms: own, sunlit: look.sun, hang(m, order) { add(m, order); },
     moving(surfaces, many = 0) {
       const plain = geometry((() => { const w = raise({ surfaces: surfaces as Surface[] }, 256); for (;;) { const s = w.next(); if (s.done) return s.value; } })()), each = many ? new InstancedBufferAttribute(new Float32Array(many * 3), 3) : null; let g: BufferGeometry = plain; if (each) { const q = new InstancedBufferGeometry(); for (const k of Object.keys(plain.attributes)) q.setAttribute(k, plain.getAttribute(k)); q.setIndex(plain.index); q.setAttribute("aPut", each); q.instanceCount = many; each.usage = 35048; g = q; }
       const probe = [0, 1, 2, 3].map(() => new Vector3()), sunny = new Vector3(), place_ = new Matrix4();
-      const mesh = add(new Mesh(g, new ShaderMaterial({ name: "moves", glslVersion: GLSL3, uniforms: { ...own, uPlace: { value: place_ }, uProbe: { value: probe }, uProbeSun: { value: sunny } }, vertexShader: MOVING_VERTEX, fragmentShader: roomFragment(hall, true), side: 2, defines: many ? { MANY: 1 } : {} })), 0);
+      const mesh = add(new Mesh(g, new ShaderMaterial({ name: "moves", glslVersion: GLSL3, uniforms: { ...own, uPlace: { value: place_ }, uProbe: { value: probe }, uProbeSun: { value: sunny } }, vertexShader: movingVertex(look), fragmentShader: roomFragment(look, true), side: 2, defines: many ? { MANY: 1 } : {} })), 0);
       return { mesh, each, put(m, at) { place_.copy(m); mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; const p = place(...at); for (let k = 0; k < 4; k++) probe[k].set(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); sunny.setScalar(p[12]); } };
     },
     dispose() { for (const m of things) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } for (const m of maps) m.dispose(); group.clear(); group.removeFromParent(); },

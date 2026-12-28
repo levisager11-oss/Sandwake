@@ -1,6 +1,5 @@
 // The tile in the hidden room as one meets it: it lies on its pillar, one holds on to it, it comes up to one's eyes for a moment, and goes into one's bag. (The rules: inside/tiles.ts; how it looks: render/inside/tile.ts.)
 import { Matrix4, Quaternion, Vector3, type PerspectiveCamera } from "three";
-import { HIDDEN } from "./inside/dunes/hidden";
 import type { House } from "./inside/house";
 import { nearness, newFind, sinks, stepFind, type Find } from "./inside/tiles";
 import type { Shown } from "./render/inside/part";
@@ -16,12 +15,12 @@ export interface Finding {
   frame(dt: number, holding: boolean, leaves: boolean, cam: PerspectiveCamera, calm: boolean, t: number): "takes" | "has" | null;
   dispose(): void;
 }
-export function createFinding(part: Shown, house: House, at: number, piece: number, have: boolean): Finding {
-  const find = newFind(have), rests = layTile(new Matrix4()), m = new Matrix4(), q = { x: 0, z: 0 }, turn = new Quaternion(), into = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -house.parts[at].turn), p0 = new Vector3(), q0 = new Quaternion(), s = new Vector3(), p1 = new Vector3(), q1 = new Quaternion(), lag = new Quaternion(), tilt = new Quaternion(), way = new Vector3(), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1); rests.decompose(p0, q0, s);
-  let shown: TileShown | null = null, over = false, fresh = true; void showTile(part, piece).then((x) => { if (over) x.dispose(); else shown = x; }, (e) => console.error(e));
+export function createFinding(part: Shown, house: House, piece: number, have: boolean): Finding {
+  const { part: at } = house.tile, find = newFind(have), rests = layTile(new Matrix4(), house.tile), m = new Matrix4(), q = { x: 0, z: 0 }, turn = new Quaternion(), into = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -house.parts[at].turn), p0 = new Vector3(), q0 = new Quaternion(), s = new Vector3(), p1 = new Vector3(), q1 = new Quaternion(), lag = new Quaternion(), tilt = new Quaternion(), way = new Vector3(), X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), one = new Vector3(1, 1, 1); rests.decompose(p0, q0, s);
+  let shown: TileShown | null = null, over = false, fresh = true; void showTile(part, piece, house.tile).then((x) => { if (over) x.dispose(); else shown = x; }, (e) => console.error(e));
   return {
     find,
-    reach(x, y, z, yaw) { if (find.state !== "lies" || !shown || y > 1 || house.part(x, z) !== at) return false; house.into(at, x, z, q); const dx = HIDDEN.x - q.x, dz = HIDDEN.z + HIDDEN.pillar - q.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) - (yaw + house.parts[at].turn); return d < 1.25 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.9; },
+    reach(x, y, z, yaw) { if (find.state !== "lies" || !shown || Math.abs(y + 1 - house.tile.y) > 1.1 || house.part(x, z) !== at) return false; house.into(at, x, z, q); const dx = house.tile.x - q.x, dz = house.tile.z - q.z, d = Math.hypot(dx, dz), a = Math.atan2(dx, -dz) - (yaw + house.parts[at].turn); return d < 1.25 && Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.9; },
     get holds() { return find.state === "comes" || find.state === "near"; },
     frame(dt, holding, leaves, cam, calm, t) {
       const what = stepFind(find, holding, leaves, dt), k = nearness(find); if (!shown) return what; if (find.state === "gone") { shown.show(null, 1); return what; } if (find.state === "lies") { fresh = true; shown.show(rests, 0); return what; }

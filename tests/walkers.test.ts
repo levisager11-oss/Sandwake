@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dunesHouse } from "../src/inside/house";
+import { dunesHouse } from "../src/inside/dunes/house";
 import { keepOut } from "../src/inside/keep";
 import { newLife } from "../src/inside/life";
 

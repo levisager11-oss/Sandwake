@@ -16,27 +16,24 @@ export function* tiled(from: Uint8ClampedArray, wide: number, w: number, h: numb
   const t = new DataTexture(to, w, h, n === 2 ? RGFormat : RGBAFormat); t.wrapS = t.wrapT = ClampToEdgeWrapping; t.magFilter = LinearFilter; t.minFilter = small ? LinearMipmapLinearFilter : LinearFilter; t.generateMipmaps = small; t.anisotropy = small ? 4 : 1; t.needsUpdate = true; return t;
 }
 
-/** The stone all rooms are built of: fetched once, and kept as long as one stays in the haven. `true`: it waits for a file. */
-let stoneOf: { bytes: (Uint8ClampedArray | null)[]; failed: boolean; made: DataArrayTexture | null } | null = null;
-const KINDS = 4, WIDE = 1024, HIGH = 512;
-export function* quarry(): Generator<boolean, DataArrayTexture> {
-  if (!stoneOf) { const s = stoneOf = { bytes: Array(KINDS).fill(null) as (Uint8ClampedArray | null)[], failed: false as boolean, made: null as DataArrayTexture | null }; void (async () => { for (let k = 0; k < KINDS; k++) { s.bytes[k] = numbersOf(await picture("stone-" + k + ".webp")); await new Promise((r) => setTimeout(r, 40)); } })().catch((e) => { console.error(e); s.failed = true; }); }
-  const s = stoneOf; if (s.made) return s.made; const to = new Uint8Array(WIDE * HIGH * 4 * KINDS);
-  for (let k = 0; k < KINDS; k++) {
-    while (!s.bytes[k]) { if (s.failed) { stoneOf = null; throw new Error("the stone is missing"); } yield true; }
-    const from = s.bytes[k]!, base = k * WIDE * HIGH * 4; for (let y = 0; y < HIGH; y++) { for (let x = 0, o = base + y * WIDE * 4, i = y * WIDE * 16; x < WIDE; x++, o += 4, i += 4) { to[o] = from[i]; to[o + 1] = from[i + WIDE * 4]; to[o + 2] = from[i + WIDE * 8]; to[o + 3] = from[i + WIDE * 12]; } if ((y & 31) === 31) yield false; } s.bytes[k] = null;
-  }
-  const t = new DataArrayTexture(to, WIDE, HIGH, KINDS); t.format = RGBAFormat; t.wrapS = t.wrapT = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 6; t.needsUpdate = true; return s.made = t;
+/** Pictures of one size that lie one on the other: fetched once, and kept as long as one stays in the haven. `true`: it waits for a file. */
+interface Pile { bytes: (Uint8ClampedArray | null)[]; failed: boolean; made: DataArrayTexture | null }
+let put = false; const piles = new Map<string, Pile>(), WIDE = 1024, HIGH = 512;
+function* pile(names: readonly string[], lay: (from: Uint8ClampedArray, to: Uint8Array, base: number) => Generator<undefined, void>, make: (t: DataArrayTexture) => void): Generator<boolean, DataArrayTexture> {
+  const key = names.join(" "), many = names.length; let s = piles.get(key)!;
+  if (!s) { if (put) { piles.clear(); put = false; } const q: Pile = s = { bytes: Array(many).fill(null) as null[], failed: false, made: null }; piles.set(key, s); void (async () => { for (let k = 0; k < many; k++) { q.bytes[k] = numbersOf(await picture(names[k] + ".webp")); await new Promise((r) => setTimeout(r, 40)); } })().catch((e) => { console.error(e); q.failed = true; }); }
+  if (s.made) return s.made; const to = new Uint8Array(WIDE * HIGH * 4 * many);
+  for (let k = 0; k < many; k++) { while (!s.bytes[k]) { if (s.failed) { piles.delete(key); throw new Error(names[k] + " is missing"); } yield true; } for (const _ of lay(s.bytes[k]!, to, k * WIDE * HIGH * 4)) { void _; yield false; } s.bytes[k] = null; }
+  const t = new DataArrayTexture(to, WIDE, HIGH, many); t.format = RGBAFormat; t.wrapS = RepeatWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; make(t); t.needsUpdate = true; return s.made = t;
 }
-
-/** Paintings and carpets (tools/paint): six of them, in colour. */
-let paintsOf: { bytes: (Uint8ClampedArray | null)[]; failed: boolean; made: DataArrayTexture | null } | null = null;
-const PAINTS = 6;
-export function* paints(): Generator<boolean, DataArrayTexture> {
-  if (!paintsOf) { const s = paintsOf = { bytes: Array(PAINTS).fill(null) as (Uint8ClampedArray | null)[], failed: false as boolean, made: null as DataArrayTexture | null }; void (async () => { for (let k = 0; k < PAINTS; k++) { s.bytes[k] = numbersOf(await picture("paint-" + k + ".webp")); await new Promise((r) => setTimeout(r, 40)); } })().catch((e) => { console.error(e); s.failed = true; }); }
-  const s = paintsOf; if (s.made) return s.made; const to = new Uint8Array(WIDE * HIGH * 4 * PAINTS);
-  for (let k = 0; k < PAINTS; k++) { while (!s.bytes[k]) { if (s.failed) { paintsOf = null; throw new Error("a painting is missing"); } yield true; } const row = WIDE * 4 * 64; for (let o = 0; o < WIDE * HIGH * 4; o += row) { to.set(s.bytes[k]!.subarray(o, o + row), k * WIDE * HIGH * 4 + o); yield false; } s.bytes[k] = null; }
-  const t = new DataArrayTexture(to, WIDE, HIGH, PAINTS); t.format = RGBAFormat; t.colorSpace = SRGBColorSpace; t.wrapS = RepeatWrapping; t.wrapT = ClampToEdgeWrapping; t.magFilter = LinearFilter; t.minFilter = LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return s.made = t;
-}
-/** Nobody is in a haven any more: the graphics card may have its room back. (The bytes stay: at the next haven they only have to go there again.) */
-export function putAway(): void { stoneOf?.made?.dispose(); paintsOf?.made?.dispose(); }
+/** The stone (or whatever else) the rooms of a haven are built of: four kinds of it (tools/stone), `kind-0` to `kind-3`. Those of the dunes are called `stone`. */
+const QUARRIES: Record<string, readonly string[]> = { stone: ["stone-0", "stone-1", "stone-2", "stone-3"] };
+export const quarry = (kind = "stone"): Generator<boolean, DataArrayTexture> => pile(QUARRIES[kind] ?? [0, 1, 2, 3].map((k) => kind + "-" + k), function* (from, to, base) {
+  // (Four grey pictures one below the other: two of its slope, its height, how bright it is.)
+  for (let y = 0; y < HIGH; y++) { for (let x = 0, o = base + y * WIDE * 4, i = y * WIDE * 16; x < WIDE; x++, o += 4, i += 4) { to[o] = from[i]; to[o + 1] = from[i + WIDE * 4]; to[o + 2] = from[i + WIDE * 8]; to[o + 3] = from[i + WIDE * 12]; } if ((y & 31) === 31) yield; }
+}, (t) => { t.wrapT = RepeatWrapping; t.anisotropy = 6; });
+/** Paintings and carpets (tools/paint), in colour: six for the dunes, called `paint`; others say how many they have. */
+const PAINTS: Record<string, readonly string[]> = { paint: [0, 1, 2, 3, 4, 5].map((k) => "paint-" + k) };
+export const paints = (kind = "paint"): Generator<boolean, DataArrayTexture> => pile(PAINTS[kind], function* (from, to, base) { const row = WIDE * 4 * 64; for (let o = 0; o < WIDE * HIGH * 4; o += row) { to.set(from.subarray(o, o + row), base + o); yield; } }, (t) => { t.colorSpace = SRGBColorSpace; t.wrapT = ClampToEdgeWrapping; t.anisotropy = 4; });
+/** Nobody is in a haven any more: the graphics card may have its room back. (The bytes stay as long as nothing else is needed: at the next haven of the kind they only have to go there again.) */
+export function putAway(): void { put = true; for (const s of piles.values()) s.made?.dispose(); }

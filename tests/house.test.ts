@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { HIDDEN } from "../src/inside/dunes/hidden";
 import { LOOKOUT, STAIR, GALLERY, HALL } from "../src/inside/dunes/hall";
-import { dunesHouse, type House } from "../src/inside/house";
+import { dunesHouse } from "../src/inside/dunes/house";
+import type { House } from "../src/inside/house";
 import { newWalker, walk, type Legs, type Walker } from "../src/walk/walker";
 
 const none: Legs = { x: 0, y: 0, run: false, turn: 0, tilt: 0 }, all = (_k: number): boolean => true;

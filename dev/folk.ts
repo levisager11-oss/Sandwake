@@ -5,10 +5,10 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, GLSL3, SphereGeometry, Mesh, NoToneMapping, PerspectiveCamera, Scene, ShaderMaterial, Vector3, WebGLRenderer, Color } from "three";
 import type { Does, Folk, Mask, Somebody } from "../src/inside/folk";
 import { createFolk } from "../src/render/inside/folk";
-import { dunesHouse } from "../src/inside/house";
+import { dunesHouse } from "../src/inside/dunes/house";
 import { raiseInside, type Inside } from "../src/render/inside";
 import { PROBE_GLSL } from "../src/render/inside/probe.glsl";
-import { DUNES_SUN } from "../src/render/inside/room.glsl";
+import { DUNES } from "../src/render/inside/dunes.glsl";
 import { createLighting } from "../src/render/light";
 import { createPost } from "../src/render/post";
 import { createSkins } from "../src/render/rocks/skins";
@@ -38,7 +38,7 @@ function stage(): void {
     fragmentShader: "precision highp float; uniform vec3 uSunAt, uSunTint_; in vec3 vN, vD, vW, vL, vV, vP; out vec4 o;" + PROBE_GLSL + DISC.replace("DISCX", "1.1").replace("DISCZ", "0.4") + "float h(vec2 p) { return fract(sin(dot(floor(p), vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p) { vec2 f = fract(p); f *= f * (3.0 - 2.0 * f); return mix(mix(h(p), h(p + vec2(1, 0)), f.x), mix(h(p + vec2(0, 1)), h(p + 1.0), f.x), f.y); } void main() { vec2 q = vN.y > 0.5 ? vP.xz : vP.xy; float t = 0.5 * n(q * 3.0) + 0.3 * n(q * 11.0) + 0.2 * n(q * 47.0); vec2 s = abs(fract(q / vec2(1.3, 0.9)) - 0.5); float joint = vN.y > 0.5 ? smoothstep(0.493, 0.497, max(s.x, s.y)) : 0.0; vec3 c = vec3(0.60, 0.48, 0.34) * (0.72 + 0.5 * t) * (1.0 - 0.45 * joint); float lit = sunlit(vP + vN * 0.01); o = vec4(c * (shone(vN, vD, vW) + shone(vN, vL, vV) + uSunTint_ * lit * max(dot(vN, uSunAt), 0.0) * 0.42), 1.0); }" })); m.frustumCulled = false; scene.add(m);
 }
 async function begin(): Promise<void> {
-  const sun = q.get("room") ? DUNES_SUN : DISC.replace("DISCX", "1.1").replace("DISCZ", "0.4"); folk = createFolk({ sunlit: sun, uniforms, most: MOST }) as typeof folk;
+  const sun = q.get("room") ? DUNES.sun : DISC.replace("DISCX", "1.1").replace("DISCZ", "0.4"); folk = createFolk({ sunlit: sun, uniforms, most: MOST }) as typeof folk;
   const late: string[] = []; let took = 0, worst = 0, steps = 0; for (;;) { const t = performance.now(), done = folk.step(2), ms = performance.now() - t; took += ms; worst = Math.max(worst, ms); if (ms > 2.8) late.push(steps + ":" + ms.toFixed(1)); steps++; if (done) break; if (steps % 20 === 0) await new Promise((r) => setTimeout(r, 0)); } built = { late, took: +took.toFixed(0), worst: +worst.toFixed(1), steps };
   if (q.get("room")) { const skins = createSkins(); while (!skins.paint(performance.now() + 40)) await new Promise((r) => setTimeout(r, 0)); const raising = raiseInside(dunesHouse(0), skins.texture); for (let i = 0; i < 4000 && !raising.inside && !raising.failed; i++) { raising.step(20); await new Promise((r) => setTimeout(r, 1)); } inside = raising.inside; scene = inside!.scene; } else stage();
   scene.add(folk.group);

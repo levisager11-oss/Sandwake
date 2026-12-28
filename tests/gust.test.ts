@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HALL } from "../src/inside/dunes/hall";
 import { newGust, stepGust } from "../src/inside/gust";
-import { dunesHouse } from "../src/inside/house";
+import { dunesHouse } from "../src/inside/dunes/house";
 import { newLife } from "../src/inside/life";
 import { trickles } from "../src/render/inside/trickle";
 

@@ -2,11 +2,10 @@
 import type { Solid } from "../walk/walker";
 import type { Haven } from "../world/havens";
 import { WIND } from "../world/dunes";
-import type { RoomName } from "./rooms";
-import { BUILT, kindOf } from "./trail";
+import { BUILT, kindOf, type Kind } from "./trail";
 
-/** Which room lies behind the gate of a haven; null: it stays shut. */
-export const roomOf = (h: Haven): RoomName | null => BUILT.includes(kindOf(h)) ? "dunes" : null;
+/** Which inside lies behind the gate of a haven; null: it stays shut. */
+export const roomOf = (h: Haven): Kind | null => { const k = kindOf(h); return BUILT.includes(k) ? k : null; };
 
 const LEE = Math.atan2(WIND.z, WIND.x), MASTS = [[-1.25, 28.6], [-0.68, 28.6], [0.16, 28.6], [0.74, 28.6], [1.32, 28.6]] as const, FIRE = [0, 25.5] as const;
 /** So far from the middle of the table the gate stands; half its width, half its depth (m). */

@@ -1,52 +1,39 @@
 // How a room looks: stone, plaster, wood and cloth in light that has been worked out beforehand (tools/bake), with the sun's own discs of light drawn live. Everything in the space of the room.
 import { CLOTH, CURTAIN } from "../../inside/dunes/door";
-import { DOORS } from "../../inside/house";
-import { DOME, GALLERY, HALL, LOOKOUT, WHEEL } from "../../inside/dunes/hall";
-import { ASHLAR, PAINTED, WOVEN } from "../../inside/form";
+import { ASHLAR, PAINTED, WOVEN, type Room } from "../../inside/form";
+import type { IUniform } from "three";
 import { TURN_GLSL } from "../sure.glsl";
 import { PROBE_GLSL } from "./probe.glsl";
 
-const f = (v: number): string => v.toFixed(5);
-const RINGS = DOME.rings.length;
-
-/** Which places the sun reaches in the hall of the dunes, through the holes of its dome and the three windows over the gate. */
-export const DUNES_SUN = /* glsl */`
-const vec4 RING[${RINGS}] = vec4[${RINGS}](${DOME.rings.map((r) => "vec4(" + r.map(f).join(", ") + ")").join(", ")});
-bool inBays(float a) { return a < 0.0 ? a < ${f(GALLERY.to - Math.PI * 2)} : a > ${f(GALLERY.from)}; }
-/** Along the way to the sun: where it meets a wall that stands round the middle, on the far side (or, from beyond it, on the near one). */
-float meets(vec3 p, float r, float side) { vec2 d = uSunAt.xz; float a = dot(d, d), b = dot(p.xz, d), c = dot(p.xz, p.xz) - r * r, h = b * b - a * c; return h < 0.0 ? -1.0 : (-b + side * sqrt(h)) / a; }
-float arched(vec3 q, float r) { float bay = ${f((GALLERY.to - GALLERY.from) / GALLERY.bays)}, a = turnOf(vec2(q.z, q.x)); a = a < ${f(GALLERY.from)} ? a + 6.2831853 : a; float x = abs(fract((a - ${f(GALLERY.from)}) / bay) - 0.5) * bay * r, s = max(0.0, (q.y - 2.07) / 1.68); return step(x, 1.42 * sqrt(max(0.0, 1.0 - s * s))) * step(q.y, 3.75); }
-/** How near a place in the dome lies to the next hole: distance to its middle, and how large that is. */
-vec2 hole(vec3 q) {
-  float r = length(q.xz), a = turnOf(vec2(q.z, q.x)); vec2 best = vec2(length(q - vec3(0.0, ${f(DOME.foot + DOME.high * Math.sqrt(1 - (DOME.eye / DOME.wide) ** 2))}, 0.0)), ${f(DOME.eye)});
-  for (int i = 0; i < ${RINGS}; i++) { vec4 g = RING[i]; if (abs(r - g.x) > 1.2) continue; float n = 6.2831853 / g.y, k = (floor(a / n - g.w + 0.5) + g.w) * n; vec3 c = vec3(sin(k) * g.x, ${f(DOME.foot)} + ${f(DOME.high)} * sqrt(1.0 - g.x * g.x / ${f(DOME.wide ** 2)}), cos(k) * g.x); float d = distance(q, c); if (d - g.z < best.x - best.y) best = vec2(d, g.z); }
-  return best;
+export const f = (v: number): string => v.toFixed(5);
+/** What is special about a room for whoever draws it (looks.ts knows them all). */
+export interface Look {
+  /** GLSL: which places the sun reaches: `vec2 hole(vec3 q)` (how far it is to the next hole, and how large that is) and `float sunlit(vec3 p)`. */
+  sun: string;
+  /** GLSL: whether a place that is in the sun by that belongs to this room at all (`p`, in the space of the hall). Only for the hall: people walk from it into the others. */
+  within?: string;
+  /** Its floor is laid in rings round the middle. */
+  rings?: boolean;
+  /** GLSL, a condition: here a surface may have holes in it, that are drawn as panes before the sky (`vPos`, `skin`). */
+  panes: string;
+  /** GLSL: where a beam ends (`vW`), 0 to 1. */
+  ends: string;
+  /** How much dust there is in its air. */
+  dust: number;
+  /** Bright sky behind its open windows. */
+  windows?: boolean;
+  /** GLSL before `main` of its walls; in it, once their stuff is known (`colour`, `slope`, `smooth_`, `g`, `lay`); and at its end, once their light is (`c`, `N`, `v`, `sky`, `lamps`, `sun`, `light`). */
+  own?: { head?: string; stuff?: string; last?: string };
+  /** GLSL: `void many(inout vec3 at, inout vec3 up, vec3 put)` puts one of many moving things into its place. */
+  many?: string;
+  /** Which stone and which paintings it is made of (stuff.ts). */
+  stones?: string; paints?: string;
+  uniforms?(): Record<string, IUniform>;
+  /** Whether the beam of a hole has met something at that place, `t` metres from its hole; for whom the walls and the floor of a plain room are not enough. */
+  reach?(x: number, y: number, z: number, t: number, room: Room): boolean;
 }
-float sunlit(vec3 p) {
-  if (uSunAt.y <= 0.003) return 0.0;
-  float r = length(p.xz);
-  // What stands in the way: the gallery and its rail, the wall of the well.
-  if (p.y < ${f(HALL.rail)}) {
-    bool behind = r > ${f(HALL.back - 0.1)};
-    if (behind && inBays(turnOf(vec2(p.z, p.x)))) {
-      float t = meets(p, 9.45, -1.0); if (p.y < ${f(HALL.floor - 0.1)}) { if (dot(p.xz, uSunAt.xz) > 0.0 || t < 0.0) return 0.0; vec3 q = p + uSunAt * t; if (arched(q, 9.45) < 0.5) return 0.0; }
-      else if (t > 0.0 && dot(p.xz, uSunAt.xz) < 0.0 && p.y + uSunAt.y * t < ${f(HALL.rail)}) return 0.0;
-    }
-    float t = meets(p, ${f(HALL.front)}, 1.0); vec3 q = p + uSunAt * t; if (t > 0.05 && q.y < ${f(HALL.rail)} && r < ${f(HALL.front - 0.03)} && inBays(turnOf(vec2(q.z, q.x)))) return 0.0;
-    if (t > 0.05 && behind && p.y < ${f(HALL.rail)} && dot(p.xz, uSunAt.xz) < 0.0) { if (q.y < ${f(HALL.rail)} && inBays(turnOf(vec2(q.z, q.x)))) return 0.0; }
-    if (r < ${f(HALL.well + 0.3)} && p.y < ${f(HALL.lip - 0.02)}) { vec3 w = p + uSunAt * (${f(HALL.lip)} - p.y) / uSunAt.y; if (length(w.xz) > ${f(HALL.well)}) return 0.0; }
-  }
-  // Up to the dome: an egg, so the way there is found in one go.
-  vec3 k = vec3(${f(1 / DOME.wide)}, ${f(1 / DOME.high)}, ${f(1 / DOME.wide)}), o = (p - vec3(0.0, ${f(DOME.foot)}, 0.0)) * k, d = uSunAt * k; float a = dot(d, d), b = dot(o, d), c = dot(o, o) - 1.0, h = b * b - a * c, lit = 0.0;
-  if (h > 0.0) { float t = (-b + sqrt(h)) / a; vec3 q = p + uSunAt * t; if (q.y > ${f(DOME.foot)}) { vec2 g = hole(q); float soft = 0.012 + 0.0062 * t; return smoothstep(g.y + soft, g.y - soft, g.x) * step(0.05, t); } }
-  // Or out through one of the windows: near and far edge of each.
-  float t0 = meets(p, ${f(HALL.r)}, 1.0), t1 = meets(p, ${f(HALL.r + 2)}, 1.0); vec3 q0 = p + uSunAt * t0, q1 = p + uSunAt * t1; if (q0.z < 0.0) return 0.0;
-  for (int i = -1; i <= 1; i++) { bool out_ = i < 0; float m = float(i) * 0.349066, half_ = out_ ? ${f(LOOKOUT.half)} : 0.52, sill = out_ ? ${f(LOOKOUT.sill)} : 6.7, bow = half_ * 1.1, spring = (out_ ? ${f(LOOKOUT.high)} : 2.5) - bow; vec2 x = vec2(sin(turnOf(vec2(q0.z, q0.x)) - m) * ${f(HALL.r)}, sin(turnOf(vec2(q1.z, q1.x)) - m) * ${f(HALL.r + 2)}), y = vec2(q0.y, q1.y) - sill, top = spring + bow * sqrt(max(vec2(0.0), 1.0 - x * x / (half_ * half_))); float e = 0.03 + 0.005 * t1; vec2 in_ = smoothstep(half_ + e, half_ - e, abs(x)) * smoothstep(-e, e, y) * smoothstep(top + e, top - e, y); lit = max(lit, in_.x * in_.y); }
-  return lit;
-}
-`;
 
-/** The same for all other rooms: a few round holes, and what hangs in the way of the light. `hole` tells how near a place in a wall lies to the next of them. */
+/** For all other rooms: a few round holes, and what hangs in the way of the light. `hole` tells how near a place in a wall lies to the next of them. */
 export const PLAIN_SUN = /* glsl */`
 #define HOLES 3
 #define VEILS 4
@@ -61,14 +48,13 @@ float sunlit(vec3 p) {
 `;
 /** Cloth that hangs: a slow swing, stronger towards its foot, and it gives way before somebody who comes near. */
 export const HANGS = /* glsl */`
-uniform vec3 uOthers[2], uShut;
-const float DOORS[3] = float[3](${DOORS.map(f).join(", ")});
+uniform vec3 uOthers[2], uShut, uDoors[3]; // the curtains of its doors: how far shut; and which way they look, and where the middle is they are turned round (x, z)
 vec3 swayed(vec3 p, vec2 lay, float free) {
   if (free <= 0.0) return p;
   if (free >= 2.0) {
     // The curtain of a door: spread before it (1) or drawn aside (0). It comes from the side on which it hangs.
     int j = clamp(int(free) - 2, 0, 2); free = fract(free) * 0.75; float shut = uShut[j];
-    if (shut > 0.0) { vec2 along = vec2(cos(DOORS[j]), -sin(DOORS[j])), out_ = vec2(-along.y, along.x); float u = lay.x / ${f(CLOTH)}, x = dot(p.xz, along), q = dot(p.xz, out_), k = smoothstep(0.0, 1.0, shut); x = mix(x, mix(${f(CURTAIN.x + CURTAIN.half)}, -1.02, u), k); q = ${f(CURTAIN.z)} + (q - ${f(CURTAIN.z)}) * mix(1.0, 0.30, k); p.xz = along * x + out_ * q; }
+    if (shut > 0.0) { vec3 D = uDoors[j]; vec2 along = vec2(cos(D.x), -sin(D.x)), out_ = vec2(-along.y, along.x), p0 = p.xz - D.yz; float u = lay.x / ${f(CLOTH)}, x = dot(p0, along), q = dot(p0, out_), k = smoothstep(0.0, 1.0, shut); x = mix(x, mix(${f(CURTAIN.x + CURTAIN.half)}, -1.02, u), k); q = ${f(CURTAIN.z)} + (q - ${f(CURTAIN.z)}) * mix(1.0, 0.30, k); p.xz = D.yz + along * x + out_ * q; }
   } float w = uSeconds * 1.1 + lay.x * 2.3; vec2 d = p.xz - uEyeAt.xz; float far = length(d), near = 1.0 - smoothstep(0.32, 0.95, far);
   vec2 off = vec2(sin(w) + 0.5 * sin(w * 2.7 + lay.y * 1.7), cos(w * 0.83 + 1.0) + 0.5 * sin(w * 2.1 + lay.y * 2.3)) * 0.028 * free * free * uDraught + d / max(far, 0.05) * near * 0.62 * smoothstep(0.0, 0.30, free);
   // (And before whoever else walks through.)
@@ -89,20 +75,20 @@ export const ROOM_HEAD = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform vec3 uSunAt, uSunTint_, uSkyTint, uLampTint, uEyeAt; uniform float uSeconds, uDust;
 `;
-/** `hall`: the great hall with its dome; else a plain room. `moves`: something that moves in it, and takes its light from the place it is at. */
-export const roomFragment = (hall: boolean, moves = false): string => ROOM_HEAD + /* glsl */`
+/** `moves`: something that moves in the room, and takes its light from the place it is at. */
+export const roomFragment = (look: Look, moves = false): string => ROOM_HEAD + /* glsl */`
 uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins, uStone, uPaint; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
 uniform vec4 uPool; // still water in a round room with a painted wall: its middle (x, z), how far off the wall is, 1 if there is any
 ${moves ? "uniform vec3 uProbe[4]; uniform vec3 uProbeSun;\n" + PROBE_GLSL : ""}in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight, vLay; flat in vec4 vHow;
 out vec4 oColour;
-${TURN_GLSL}${hall ? DUNES_SUN : PLAIN_SUN}
+${TURN_GLSL}${look.sun}${look.own?.head ?? ""}
 void main() {
   vec3 n = normalize(vNormal_), to = uEyeAt - vPos; float dist = length(to); vec3 v = to / dist;
   // Which way the stuff lies on the wall: across and up, from how both change over the picture.
   vec2 lay = vLay, lx = dFdx(vLay), ly = dFdy(vLay); vec3 px = dFdx(vPos), py = dFdy(vPos), cx = cross(py, n), cy = cross(n, px), T = cx * lx.x + cy * ly.x, B = cx * lx.y + cy * ly.y; float size_ = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); T *= size_; B *= size_;
   int skin = int(vHow.x + 0.5); vec4 g; vec2 slope; vec3 colour = vTint; float shade = 1.0, smooth_ = vHow.z, gone = 0.0;
   // Floors are laid in rings round the well, slab by slab, each of a stone of its own; no two are quite alike.
-  vec3 tilt = vec3(0.0); bool slabs = ${hall ? "vHow.z > 0.23 && vHow.z < 0.3 && n.y > 0.9 && vPos.y < 0.01" : "false"}, stones = !slabs && vHow.x > 12.5 && vHow.x < 13.5 && vHow.z > 0.11 && vHow.z < 0.13 && n.y > 0.9; float slab = 0.0, joint = 0.0;
+  vec3 tilt = vec3(0.0); bool slabs = ${look.rings ? "vHow.z > 0.23 && vHow.z < 0.3 && n.y > 0.9 && vPos.y < 0.01" : "false"}, stones = !slabs && vHow.x > 12.5 && vHow.x < 13.5 && vHow.z > 0.11 && vHow.z < 0.13 && n.y > 0.9; float slab = 0.0, joint = 0.0;
   vec2 e_ = vec2(1.0); float r_ = length(vPos.xz), many = 1.0, u_ = 0.0, w_ = fwidth(r_) + 0.002;
   if (slabs) { float row = floor(r_ / 1.15); many = floor(6.2831853 * (row + 0.5) * 1.15 / 1.45); u_ = (turnOf(vPos.zx) / 6.2831853 + 0.5) * many + 0.5 * mod(row, 2.0); slab = fract(sin(row * 12.99 + mod(floor(u_), many) * 78.23) * 4375.5); lay += vec2(slab * 7.0, slab * 13.0); e_ = vec2((0.5 - abs(fract(u_) - 0.5)) * 6.2831853 * r_ / many, (0.5 - abs(fract(r_ / 1.15) - 0.5)) * 1.15); }
   // In smaller rooms they lie in rows.
@@ -152,7 +138,7 @@ void main() {
   if (slabs || stones) { // (Their edges are broken, not drawn.)
     float ragged = 0.020 * (g.b - 0.55), d = min(e_.x, e_.y) + ragged, gap = 1.0 - smoothstep(0.006, 0.008 + 1.5 * w_, d), fade = clamp(0.03 / w_, 0.0, 1.0), rim = (1.0 - smoothstep(0.0, 0.055, d)) * fade, a = turnOf(vPos.zx);
     colour *= 1.0 - 0.55 * gap * fade; shade *= 1.0 - 0.35 * gap * fade; smooth_ *= 1.0 - gap; tilt = (e_.x < e_.y ? (stones ? vec3(1.0, 0.0, 0.0) : vec3(cos(a), 0.0, -sin(a))) * sign(fract(u_) - 0.5) : stones ? vec3(0.0, 0.0, 1.0) * sign(fract((lay.y - slab * 13.0) / 0.62) - 0.5) : vec3(sin(a), 0.0, cos(a)) * sign(fract(r_ / 1.15) - 0.5)) * rim * 0.30 + vec3(slab - 0.5, 0.0, fract(slab * 7.0) - 0.5) * 0.03; }
-  vec3 N = normalize(n - (T * slope.x + B * slope.y) + tilt);
+${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + tilt);
   // What has been worked out, turned to the relief by the direction it mostly comes from.
   ${moves ? `vec3 sd = uProbe[1], ld = uProbe[3], m = N - n, sky = shone(N, uProbe[0], sd) * uSkyTint, lamps = shone(N, uProbe[2], ld) * uLampTint, sun = uProbeSun * uSunTint_ * 0.9;` : `vec2 both = texture(uLight, vLight).rg; vec4 hue = texture(uHue, vLight); hue /= max(1.0 - hue, 0.02); both *= both * uScale.xy;
   vec3 s = vec3(hue.x, 1.0, hue.y) * both.x / (0.6 + 0.3 * hue.x + 0.1 * hue.y), l = vec3(hue.z, 1.0, hue.w) * both.y / (0.6 + 0.3 * hue.z + 0.1 * hue.w), sd = texture(uWays, vLight).rgb * 2.0 - 1.0, ld = texture(uWays2, vLight).rgb * 2.0 - 1.0, m = N - n;
@@ -166,7 +152,7 @@ void main() {
   // Wool and linen are never smooth: seen along them, their finest hairs catch the light.
   if (skin == ${WOVEN} || skin == ${PAINTED} && vPos.y < 0.05) c += colour * light * 0.55 * pow(1.0 - max(dot(N, v), 0.0), 2.5);
   // Holes in dome or wall are panes of old glass before a bright sky.
-  ${hall ? `if (vPos.y > ${f(DOME.foot + 1)}) { vec3 e = (vPos - vec3(0.0, ${f(DOME.foot)}, 0.0)) * vec3(${f(1 / DOME.wide)}, ${f(1 / DOME.high)}, ${f(1 / DOME.wide)}); if (abs(dot(e, e) - 1.0) < 0.06)` : "{ if (skin == 10 || skin == 11)"} { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);
+  { if (${look.panes}) { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);
     c = mix(c * mix(1.0, 0.55, smoothstep(h.y + 0.14, h.y, h.x)), (uSkyTint * 0.85 + uSunTint_ * 0.55 * glare) * (0.8 + 0.4 * g.a), in_); } }
   if (vHow.z > 0.99) {
     // Still water: the wall and the vault stand in it upside down, and tremble a little.
@@ -174,24 +160,23 @@ void main() {
     if (uPool.w > 0.5) { vec2 o = w - uPool.xy, d = M.xz; float A = dot(d, d) + 1e-6, B = dot(o, d), C = dot(o, o) - uPool.z * uPool.z, h = (-B + sqrt(max(B * B - A * C, 0.0))) / A; vec3 q = vPos + M * h; float turn = turnOf(vec2(q.z - uPool.y, q.x - uPool.x)), at = 1.0 - mod(turn - 3.14159265 - 0.255, 6.2831853) / (6.2831853 - 0.51); if (q.y > 0.36 && q.y < 2.76 && at > 0.0) seen = textureLod(uPaint, vec3(fract(at * 3.0), (q.y - 0.36) / 2.4, 3.0 + floor(at * 3.0)), 1.0).rgb * (sky + lamps) * 1.1; }
     c = c * (1.0 - f0) * 0.6 + seen * f0 + smooth_ * lamps * pow(max(dot(M, normalize(ld + 1e-4)), 0.0), 300.0) * 6.0;
   }
-  oColour = vec4(max(c, 0.0), 1.0);
+${look.own?.last ?? ""}  oColour = vec4(max(c, 0.0), 1.0);
 }
 `;
 
 /** The same for what moves: `uPlace` puts it into the room. */
-export const MOVING_VERTEX = /* glsl */`
+export const movingVertex = (look: Look): string => /* glsl */`
 uniform mat4 uPlace;
 #ifdef MANY
-in vec3 aPut; // each in its own place: how far along the chain (x)
-/** Along the chain of the bucket wheel: up on one side, over the wheel, down on the other. Height, depth, and how far a thing there has tipped over. */
-vec3 along(float s) { float up = ${f(WHEEL.y + 13.4)}, r = ${f(WHEEL.r)}, over = 3.14159265 * r; s = mod(s, 2.0 * up + 2.0 * over); if (s < up) return vec3(s - 13.4, r, 0.0); if (s < up + over) { float a = (s - up) / r; return vec3(${f(WHEEL.y)} + sin(a) * r, cos(a) * r, a); } float d = s - up - over; return vec3(${f(WHEEL.y)} - min(d, up), -r, 3.14159265); }
+in vec3 aPut; // each in its own place
+${look.many ?? "void many(inout vec3 at, inout vec3 up, vec3 put) { at += put; }"}
 #endif
 in vec2 aLight, aLay; in vec3 aTint; in vec4 aHow; in float aHang;
 out vec3 vPos, vNormal_, vTint, vSun; out vec2 vLight, vLay; flat out vec4 vHow;
 void main() {
   vec3 at = position, up = normal;
 #ifdef MANY
-  bool link = position.z < 0.036; vec3 put = along(aPut.x + (link ? position.y : 0.0)); float c = cos(put.z), s = sin(put.z); if (link) at.y = 0.0; at.yz = mat2(c, -s, s, c) * at.yz + put.xy; up.yz = mat2(c, -s, s, c) * up.yz;
+  many(at, up, aPut);
 #endif
   vPos = (uPlace * vec4(at, 1.0)).xyz; vNormal_ = mat3(uPlace) * up; vTint = aTint; vLight = vec2(0.0); vLay = aLay; vHow = aHow; vSun = vec3(0.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(at, 1.0); }
 `;
@@ -242,9 +227,9 @@ in vec3 aRound; in vec4 aFrom; in float aLong; out vec3 vN, vW; out float vAlong
 void main() { vec3 s = uSunAt, t = normalize(cross(abs(s.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), s)), u = cross(s, t); vN = t * aRound.x + u * aRound.y; vR = aFrom.w; vAlong = aRound.z * aLong; vW = aFrom.xyz + vN * aFrom.w * (1.0 + 0.006 * vAlong) - s * vAlong; gl_Position = projectionMatrix * viewMatrix * uRoom * vec4(vW, 1.0); }
 `;
 /** (A beam is a cone that knows no walls: where one can look through a door it has to end with the wall it falls on.) */
-export const beamFragment = (hall: boolean): string => ROOM_HEAD + /* glsl */`
+export const beamFragment = (look: Look): string => ROOM_HEAD + /* glsl */`
 in vec3 vN, vW; in float vAlong; flat in float vR; out vec4 oColour;
 void main() { vec3 v = normalize(uEyeAt - vW); float along = dot(v, uSunAt), across = sqrt(max(1.0 - along * along, 0.02)); vec3 w = (v - uSunAt * along) / across; float thick = pow(abs(dot(normalize(vN), w)), 1.5) * 2.0 * vR / across;
   float drift = 0.75 + 0.25 * sin(dot(vW, vec3(1.3, 2.1, 0.7)) + uSeconds * 0.35) * sin(dot(vW, vec3(-0.7, 1.1, 1.9)) - uSeconds * 0.22), near = smoothstep(0.3, 2.0, distance(uEyeAt, vW)), ahead = 0.55 + 0.9 * pow(max(-along, 0.0), 4.0);
-  oColour = vec4(uSunTint_ * uDust * thick * drift * near * ahead * smoothstep(0.0, 0.5, vAlong) * exp(-0.03 * vAlong) * ${hall ? "max(step(5.0, vW.y), smoothstep(12.62, 12.50, length(vW.xz)))" : "smoothstep(13.97, 14.03, vW.z)"}, 0.0); }
+  oColour = vec4(uSunTint_ * uDust * thick * drift * near * ahead * smoothstep(0.0, 0.5, vAlong) * exp(-0.03 * vAlong) * ${look.ends}, 0.0); }
 `;

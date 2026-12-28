@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { HIDDEN } from "../src/inside/dunes/hidden";
 import { LOFT } from "../src/inside/dunes/loft";
-import { dunesHouse, type House } from "../src/inside/house";
-import { newLife, PATIENCE, WEAVE, type Guest, type Life } from "../src/inside/life";
+import { WEAVE } from "../src/inside/dunes/folk";
+import { dunesHouse } from "../src/inside/dunes/house";
+import type { House } from "../src/inside/house";
+import { newLife, PATIENCE, type Guest, type Life } from "../src/inside/life";
 
 const DT = 1 / 30, guestAt = (x: number, z: number, y = 0): Guest => ({ x, y, z, yaw: 0, pace: 0 });
 const run = (l: Life, g: Guest, seconds: number, each?: (t: number) => void): void => { for (let i = 0; i < seconds / DT; i++) { l.step(DT, g); each?.(i * DT); } };
