@@ -94,6 +94,18 @@ describe("the house in the canyon", () => {
 describe("the gallery high up", () => {
   it("has a metre for whoever walks along it, also at its narrow end", () => { for (const s of [10.6, 11.2, 11.7]) { let free = 0; for (let o = 0; o < 2; o += 0.02) { const [x, z] = F(s, o), p = { x, z }; if (floorAt(x, z, L3) !== L3) continue; houses[0].solid(p, L3, all); if (Math.hypot(p.x - x, p.z - z) < 0.01) free += 0.02; } expect(free, "at " + s).toBeGreaterThan(0.95); } });
 });
+describe("the way into the cave", () => {
+  const h = houses[0], hall = h.parts[0].room.surfaces, cave = h.parts[at(h, "tide")].room.surfaces, find = (all: typeof hall, name: string): (typeof hall)[number] => all.find((s) => s.name === name)!, there = ([x, y, z]: readonly [number, number, number]): [number, number, number] => { const o = { x: 0, z: 0 }; h.back(at(h, "tide"), x, z, o); return [o.x, y, o.z]; };
+  it("goes on in the cave with the very arch with which it leaves the hall, and its beds lie as high on both sides", () => {
+    const a = find(hall, "north way 0 0"), b = find(cave, "way"), size = 4.8; for (let i = 0; i <= 32; i++) {
+      const u = i / 32, p = a.at(u, 0), q = there(b.at(u, 1)); expect(Math.hypot(p[0] - q[0], p[1] - q[1]), "at " + u).toBeLessThan(0.03); expect(q[2]).toBeGreaterThan(p[2]);
+      const m = a.lay!(p, u, 0), n = b.lay!(b.at(u, 1), u, 1), d = (m[0] - n[0]) / size; expect(Math.abs(d - Math.round(d)) * size).toBeLessThan(0.12); expect(Math.abs(m[1] - n[1])).toBeLessThan(0.03);
+    }
+  });
+  it("is free: no other rock comes through its sides", () => {
+    for (const s of hall) if (!/^(north way 0 0|hatch floor|top |rail|lamp)/.test(s.name)) for (let j = 0; j <= s.nv * 2; j++) for (let i = 0; i <= s.nu * 2; i++) { const [x, y, z] = s.at(i / s.nu / 2, j / s.nv / 2); expect(z < CLEFT.north - 0.03 && z > CLEFT.north - 1.2 && Math.abs(x - HATCH.x) < HATCH.half - 0.03 && y > L3 + 0.02 && y < L3 + HATCH.tall - HATCH.half, `${s.name} at ${x.toFixed(2)} ${y.toFixed(2)} ${z.toFixed(2)}`).toBe(false); }
+  });
+});
 describe("whoever is under a floor", () => {
   it("is not drawn, and whoever can be seen is", () => {
     const h = houses[0], eye = (x: number, y: number, z: number): { x: number; y: number; z: number } => ({ x, y: y + 1.68, z });
@@ -105,6 +117,9 @@ describe("the winch", () => {
   it("brings the basket up out of the canyon while one turns it, holds it when one lets go, and draws up the hanging in the end", () => {
     const w = newWinch(); let t = 0, clicks = 0, passes = 0, up = 0; const step_ = (held: boolean, seconds: number): void => { for (let i = 0; i < seconds * 60; i++) { const was = w.high, what = turnWinch(w, held, 1 / 60); expect(w.high).toBeGreaterThanOrEqual(was); expect(w.high - was).toBeLessThan(w.high < -1.6 ? 0.045 : 0.034); expect(Math.hypot(...w.sway)).toBeLessThan(0.22); clicks += +(what === "click"); passes += +(what === "passes"); up += +(what === "up"); t += 1 / 60; } };
     step_(false, 3); expect(w.high).toBe(DEEP); step_(true, 5); const half = w.high; expect(half).toBeGreaterThan(DEEP + 3); step_(false, 4); expect(w.high - half).toBeLessThan(0.5); expect(w.drawn).toBe(0); step_(true, 16); expect(w.high).toBeCloseTo(HIGH, 1); expect(w.drawn).toBeGreaterThan(0.98); expect(passes).toBe(1); expect(up).toBe(1); expect(clicks).toBeGreaterThan(20); step_(true, 4); expect(w.speed).toBeLessThan(0.05);
+  });
+  it("shows whoever turns it soon what they are doing: the basket is there after a few seconds, and by then the stones that sink against it are on their way down into view", () => {
+    const w = newWinch(); let t = 0; for (; w.high < 0.9 && t < 20; t += 1 / 60) turnWinch(w, true, 1 / 60); expect(t).toBeGreaterThan(4); expect(t).toBeLessThan(8); expect(STONES.from - (STONES.from - STONES.to) * (w.high - DEEP) / (HIGH - DEEP)).toBeLessThan(7);
   });
   it("first lets the long cloth fall open, before the eyes of whoever turns it, and it hangs still again after a while", () => {
     const w = newWinch(), said: string[] = []; let fell = 0, from = 0; for (let i = 0; i < 60 * 40; i++) { const was = w.fallen, what = turnWinch(w, true, 1 / 60); if (what && what !== "click") said.push(what); expect(w.fallen).toBeGreaterThanOrEqual(was); expect((w.fallen - was) * LONG * 60).toBeLessThan(11); if (w.high < LOOSE) expect(w.fallen).toBe(0); if (!from && w.fallen > 0) from = i / 60; if (!fell && w.fallen === 1) { fell = i / 60; expect(w.drawn).toBeLessThan(0.6); } expect(Math.abs(w.swing)).toBeLessThan(0.7); }

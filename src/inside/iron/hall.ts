@@ -225,7 +225,7 @@ function lampsOn(k: Kit, all: readonly (P3 | readonly [number, number, number, n
 /** The same, longer or broader than it was made. */
 const squash = (at: Surface["at"], x: number, z: number, wide: number, deep: number): Surface["at"] => (u, v) => { const p = at(u, v); return [x + (p[0] - x) * wide, p[1], z + (p[2] - z) * deep]; };
 /** The passage behind the gate, where one comes in: two lamps, and pegs on which whoever works here hangs their apron. Which side (-1 left as one comes in), at which z. */
-const PASSAGE = { spring: HALL.tall - HALL.gate, lamps: [[1.02, LAND.y + 1.93, 17.36, 0.40], [-1.01, LAND.y + 1.97, 18.95, 0.50]] as [number, number, number, number][], aprons: [[-1, 17.42, 1.02], [-1, 18.12, 1.10], [1, 18.04, 0.98], [1, 18.64, 1.08]], pegs: [[-1, 17.42], [-1, 18.12], [1, 18.04], [1, 18.64]] } as const;
+const PASSAGE = { spring: HALL.tall - HALL.gate, lamps: [[1.02, LAND.y + 1.93, 17.36, 0.30], [-1.01, LAND.y + 1.97, 18.95, 0.44]] as [number, number, number, number][], aprons: [[-1, 17.42, 1.02], [-1, 18.12, 1.10], [1, 18.04, 0.98], [1, 18.64, 1.08]], pegs: [[-1, 17.42], [-1, 18.12], [1, 18.04], [1, 18.64]] } as const;
 /** It is the first thing one sees of the house, on both sides of the picture: so there is lime on its walls, rubbed off by shoulders, a vault of brick black over the lamps, and on their pegs hangs what they work in. */
 function passage(k: Kit, soot: (p: P3) => number): void {
   const { front: z0, gate: g, deep, tall } = HALL, z1 = z0 + deep, y = LAND.y, { spring, aprons, pegs } = PASSAGE, last = (): Surface => k.surfaces[k.surfaces.length - 1], Z = [0, 0.16, 0.34, 0.5, 0.68, 0.84, 1].map((t) => mix(z0, z1, t));

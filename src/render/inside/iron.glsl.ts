@@ -45,16 +45,18 @@ float glowing(vec3 q, float r, vec3 v, float far) { vec3 o = q - uEyeAt; float b
 const SHAFTS = /* glsl */`
 uniform vec4 uShaft[${HOLES.length}];
 vec3 shafts(vec3 o, vec3 d, float far) {
-  if (uSunAt.y <= 0.01) return vec3(0.0); float all = 0.0; vec3 across = cross(uSunAt, d); across *= inversesqrt(max(dot(across, across), 1e-6));
+  if (uSunAt.y <= 0.01) return vec3(0.0); float all = 0.0, most = 0.0; vec3 at = vec3(0.0), across = cross(uSunAt, d); across *= inversesqrt(max(dot(across, across), 1e-6));
   for (int i = 0; i < ${HOLES.length}; i++) {
     vec4 H = HOLE[i], S = uShaft[i]; vec3 n = vec3(OUT_[i], 0.0), q = o - H.xyz; float up = dot(uSunAt, n); if (up < 0.05) continue;
     // (Everything is seen from the hole: moved along the light into its plane.)
     float qn = dot(q, n) / up, dn = dot(d, n) / up; vec3 a = q - uSunAt * qn, b = d - uSunAt * dn; float R = H.w * H.w * 1.12, A = max(dot(b, b), 1e-4), B = dot(a, b), C = dot(a, a), D = B * B - A * (C - R); if (D <= 0.0) continue; D = sqrt(D);
     float e = abs(dn) < 1e-3 ? 1e-3 : dn, u0 = -qn / e, u1 = -(qn + S.w) / e, t0 = max(max((-B - D) / A, 0.0), min(u0, u1)), t1 = min(min((-B + D) / A, far), max(u0, u1)), l = t1 - t0; if (l <= 0.0) continue;
-    float mid = 0.5 * (t0 + t1), s = -(qn + mid * dn), side = dot(q, across) / H.w, k = float(i) * 7.3, body = l * (1.0 - (C + mid * (2.0 * B + A * mid)) / R) - A * l * l * l / (12.0 * R);
-    float thread = 0.40 + 1.2 * cloud(vec2(side * 6.5 + k, s * 0.10 - uSeconds * 0.05)) * (0.55 + 0.9 * cloud(vec2(side * 17.0 + k, s * 0.16 + uSeconds * 0.04))), wisp = 0.45 + 1.1 * clouds(vec2(s * 0.50 - uSeconds * 0.10 + side * 0.8, side * 1.1 + k + uSeconds * 0.06));
-    all += max(body, 0.0) * thread * wisp * exp(-0.075 * s) * mix(1.0, S.z, smoothstep(S.x, S.y, s)) * smoothstep(0.05, 0.17, up);
+    float mid = 0.5 * (t0 + t1), s = -(qn + mid * dn), body = max(l * (1.0 - (C + mid * (2.0 * B + A * mid)) / R) - A * l * l * l / (12.0 * R), 0.0) * exp(-0.075 * s) * mix(1.0, S.z, smoothstep(S.x, S.y, s)) * smoothstep(0.05, 0.17, up);
+    all += body; if (body > most) { most = body; at = vec3(dot(q, across) / H.w, s, float(i) * 7.3); }
   }
+  if (all <= 0.0) return vec3(0.0);
+  // (Where two of them cross one sees the threads of the brighter one.)
+  all *= (0.40 + 1.2 * cloud(vec2(at.x * 6.5 + at.z, at.y * 0.10 - uSeconds * 0.05)) * (0.55 + 0.9 * cloud(vec2(at.x * 17.0 + at.z, at.y * 0.16 + uSeconds * 0.04)))) * (0.45 + 1.1 * clouds(vec2(at.y * 0.50 - uSeconds * 0.10 + at.x * 0.8, at.x * 1.1 + at.z + uSeconds * 0.06)));
   return uSunTint_ * vec3(0.74, 0.93, 1.20) * uDust * all * (0.60 + 1.2 * pow(max(dot(d, uSunAt), 0.0), 4.0));
 }
 `;
