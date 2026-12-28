@@ -29,15 +29,17 @@ export function fold(u: number, v: number, o: Folded): Folded {
 }
 
 /** The form: places on the cloth and in space. Hollows are rings within rings, everything between them is flat, and the sides hang from the rim. */
-export function* carve(): Generator<undefined, { at: Float32Array; lay: Float32Array; index: Uint16Array }> {
-  const at: number[] = [], lay: number[] = [], index: number[] = [], f: Folded = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, s: 0, ox: 0, oz: 0 };
+export function* carve(): Generator<undefined, { at: Float32Array; lay: Float32Array; index: Uint16Array; /** The same from across a room: few of its points, and no others. */ far: Uint16Array }> {
+  const at: number[] = [], lay: number[] = [], index: number[] = [], rough: number[] = [], f: Folded = { x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, s: 0, ox: 0, oz: 0 };
   const add = (u: number, v: number, y?: number): number => { fold(u, v, f); at.push(f.x, y ?? f.y, f.z); lay.push(u, v); return lay.length / 2 - 1; };
   // (Seen from above, every ring goes round against the clock: x to the right, z towards one.)
-  const ring = (outer: number[], inner: number[]): void => { const n = outer.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (outer[i] !== outer[j]) index.push(outer[i], outer[j], inner[j]); if (lay[inner[i] * 2] !== lay[inner[j] * 2] || lay[inner[i] * 2 + 1] !== lay[inner[j] * 2 + 1]) index.push(outer[i], inner[j], inner[i]); } };
+  const ring = (outer: number[], inner: number[], index_ = index): void => { const n = outer.length; for (let i = 0; i < n; i++) { const j = (i + 1) % n; if (outer[i] !== outer[j]) index_.push(outer[i], outer[j], inner[j]); if (lay[inner[i] * 2] !== lay[inner[j] * 2] || lay[inner[i] * 2 + 1] !== lay[inner[j] * 2 + 1]) index_.push(outer[i], inner[j], inner[i]); } };
+  /** Which points of an outline are enough from far away: every fifth, and those where it turns. */
+  const few = (b: readonly [number, number][]): ((all: number[]) => number[]) => { const n = b.length, keep = b.map((p, i) => { const a = b[(i + n - 1) % n], c = b[(i + 1) % n]; return i % 5 === 0 || Math.abs((p[0] - a[0]) * (c[1] - p[1]) - (p[1] - a[1]) * (c[0] - p[0])) > 1e-9; }); return (all) => all.filter((_, i) => keep[i]); };
   const line = (a: [number, number], b: [number, number], n: number, out: [number, number][]): void => { for (let i = 0; i < n; i++) out.push([mix(a[0], b[0], i / n), mix(a[1], b[1], i / n)]); };
   /** A piece of the top with one hollow in it: from its border to the rim, and down. `spine`: the middle nearest to a place; `way`: how far it is from there to the rim. */
   const cell = (border: [number, number][], spine: (x: number, z: number) => [number, number], rim: (cx: number, cz: number, dx: number, dz: number) => number, rings: number[], y: (x: number, z: number, q: number) => number): void => {
-    let before = border.map(([x, z]) => add(x, z, TOP)); for (const q of rings) { const now = border.map(([x, z]) => { const [cx, cz] = spine(x, z), l = Math.hypot(x - cx, z - cz), dx = (x - cx) / l, dz = (z - cz) / l, r = rim(cx, cz, dx, dz) * q, px = cx + dx * r, pz = cz + dz * r; return add(px, pz, y(px, pz, q)); }); ring(before, now); before = now; }
+    const some = few(border); let before = border.map(([x, z]) => add(x, z, TOP)), last = before; for (const q of rings) { const now = border.map(([x, z]) => { const [cx, cz] = spine(x, z), l = Math.hypot(x - cx, z - cz), dx = (x - cx) / l, dz = (z - cz) / l, r = rim(cx, cz, dx, dz) * q, px = cx + dx * r, pz = cz + dz * r; return add(px, pz, y(px, pz, q)); }); ring(before, now); before = now; if (q === 1 || q === 0.96 || q === 0.70 || q === 0) { ring(some(last), some(now), rough); last = now; } }
   };
   const strip = 0.036, far = IZ, side = 3 * PITCH, N = 10, RINGS = [1.13, 1.05, 1, 0.95, 0.86, 0.70, 0.48, 0.24, 0];
   for (let h = 0; h < PLACES; h++) {
@@ -51,12 +53,12 @@ export function* carve(): Generator<undefined, { at: Float32Array; lay: Float32A
     cell(b, (x, z) => [mx, isBowl(h) ? clamp(z, -BOWL_L, BOWL_L) : mz], (cx, cz, dx, dz) => { const r = isBowl(h) ? BOWL_R : ROUND; return r / Math.sqrt(outward(h, cx + dx * r, cz + dz * r)); }, RINGS, (x, z) => wood(h, x, z)); yield;
   }
   { const b: [number, number][] = [], w = PITCH / 2; line([-w, strip], [w, strip], N, b); line([w, strip], [w, -strip], 4, b); line([w, -strip], [-w, -strip], N, b); line([-w, -strip], [-w, strip], 4, b); cell(b, () => [0, 0], () => DISH, [1.06, 0.96, 0.82, 0.5, 0], (x, z) => TOP + dish(x, z)); }
-  for (const e of [-1, 1]) { const n = 25, x = (i: number): number => e * mix(PITCH / 2, side, i / n); const rows = [0, 1, 2, 3, 4].map((j) => Array.from({ length: n + 1 }, (_, i) => add(x(i), strip * (j / 2 - 1), TOP))); for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) { const a = rows[j][i], b = rows[j][i + 1], c = rows[j + 1][i + 1], d = rows[j + 1][i]; if (e > 0) index.push(a, d, c, a, c, b); else index.push(a, c, d, a, b, c); } }
+  for (const e of [-1, 1]) { const n = 25, x = (i: number): number => e * mix(PITCH / 2, side, i / n); const rows = [0, 1, 2, 3, 4].map((j) => Array.from({ length: n + 1 }, (_, i) => add(x(i), strip * (j / 2 - 1), TOP))); const four = (a: number, b: number, c: number, d: number, to: number[]): void => { if (e > 0) to.push(a, d, c, a, c, b); else to.push(a, c, d, a, b, c); }; for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) four(rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i], index); four(rows[0][0], rows[0][n], rows[4][n], rows[4][0], rough); }
   yield; // The sides, all round.
   { const b: [number, number][] = [], c = IX - IR, d = IZ - IR, round = (x: number, z: number, a0: number): void => { for (let i = 0; i < 6; i++) { const a = a0 - i / 6 * Math.PI / 2; b.push([x + Math.cos(a) * IR, z + Math.sin(a) * IR]); } };
     line([-side, IZ], [side, IZ], N * 6, b); line([side, IZ], [c, IZ], 5, b); round(c, d, Math.PI / 2); line([IX, d], [IX, -d], 20, b); round(c, -d, 0); line([c, -IZ], [side, -IZ], 5, b); line([side, -IZ], [-side, -IZ], N * 6, b); line([-side, -IZ], [-c, -IZ], 5, b); round(-c, -d, -Math.PI / 2); line([-IX, -d], [-IX, d], 20, b); round(-c, d, -Math.PI); line([-c, IZ], [-side, IZ], 5, b);
-    let before = b.map(([x, z]) => add(x, z, TOP)); for (const s of [ARC * 0.25, ARC * 0.5, ARC * 0.75, ARC, FOLD]) { const now = b.map(([x, z]) => { fold(x * (1 + 1e-6), z * (1 + 1e-6), f); let ox = f.ox, oz = f.oz; if (!ox && !oz) { if (Math.abs(x) > c && Math.abs(z) <= d + 1e-9) ox = Math.sign(x); else oz = Math.sign(z); } return add(x + ox * s, z + oz * s); }); ring(now, before); before = now; } }
-  return { at: new Float32Array(at), lay: new Float32Array(lay), index: new Uint16Array(index) };
+    const some = few(b); let before = b.map(([x, z]) => add(x, z, TOP)), last = before; for (const s of [ARC * 0.25, ARC * 0.5, ARC * 0.75, ARC, FOLD]) { const now = b.map(([x, z]) => { fold(x * (1 + 1e-6), z * (1 + 1e-6), f); let ox = f.ox, oz = f.oz; if (!ox && !oz) { if (Math.abs(x) > c && Math.abs(z) <= d + 1e-9) ox = Math.sign(x); else oz = Math.sign(z); } return add(x + ox * s, z + oz * s); }); ring(now, before); before = now; if (s === ARC * 0.5 || s === ARC || s === FOLD) { ring(some(now), some(last), rough); last = now; } } }
+  return { at: new Float32Array(at), lay: new Float32Array(lay), index: new Uint16Array(index), far: new Uint16Array(rough) };
 }
 
 /** Smooth noise out of one table, quick to work out: about -1 to 1. `seed`: another piece of it. */
