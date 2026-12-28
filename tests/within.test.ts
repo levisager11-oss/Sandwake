@@ -32,12 +32,12 @@ const seen = (a: Device, b: Device) => a.crew.people.get(b.crew.me)!;
 
 describe("what is said from inside of a haven", () => {
   it("comes through as it was, and what is rubbish does not", () => {
-    const w: Within = { at: "-2,14", open: 0.434, tile: [3, 5], game: [1, 2, "30421"], boat: [9.1, -0.4567, 0.333, 1, -0.25] }, told = JSON.parse(JSON.stringify(sayWithin(w)));
-    expect(takeWithin(told)).toEqual({ at: "-2,14", open: 0.43, tile: [3, 5], game: [1, 2, "30421"], boat: [2.817, -0.46, 0.33, 1, -0.25] });
+    const w: Within = { at: "-2,14", works: [0.434, 0.2, 1], tile: [3, 5], game: [1, 2, "30421"], boat: [9.1, -0.4567, 0.333, 1, -0.25] }, told = JSON.parse(JSON.stringify(sayWithin(w)));
+    expect(takeWithin(told)).toEqual({ at: "-2,14", works: [0.43, 0.2, 1], tile: [3, 5], game: [1, 2, "30421"], boat: [2.817, -0.46, 0.33, 1, -0.25] });
     // What there is nothing to say of is not said at all.
-    expect(JSON.stringify(sayWithin({ at: "sea", open: 0.001, tile: [0, 4] }))).toBe('{"at":"sea"}');
+    expect(JSON.stringify(sayWithin({ at: "sea", works: [0.001, 1, 0], tile: [0, 4] }))).toBe('{"at":"sea"}');
     for (const bad of [null, 5, [], {}, { at: 4 }, { at: "" }, { at: "1" }, { at: "1,2,3" }, { at: "99999,1" }, { at: "sea2" }, { at: "<b>" }]) expect(takeWithin(bad)).toBe(null);
-    expect(takeWithin({ at: "1,2", open: 7, tile: [1, 9], game: [2, 0, ""], boat: [0, 0, 0, 0] })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", open: "x", tile: [0, 1], game: [0, 0, "67"], boat: Array(5).fill(NaN) })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", game: [0, 0, "1".repeat(500)] })).toEqual({ at: "1,2" });
+    expect(takeWithin({ at: "1,2", works: [7, 0, 0], tile: [1, 9], game: [2, 0, ""], boat: [0, 0, 0, 0] })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", works: "x", tile: [0, 1], game: [0, 0, "67"], boat: Array(5).fill(NaN) })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", game: [0, 0, "1".repeat(500)] })).toEqual({ at: "1,2" });
     expect(nameAt({ i: -3, j: 8 })).toBe("-3,8"); expect(nameAt({ under: true, i: 0, j: 0 })).toBe("sea");
   });
   it("has room for the longest game there is", () => {
@@ -47,7 +47,7 @@ describe("what is said from inside of a haven", () => {
     const { all: [a, b], run } = devices(2, { loss: 0 }), long = (d: Device): number => d.said.reduce((s, w) => s + JSON.stringify(w).length, 0) / d.said.length, walks = (d: Device): void => { d.walker.x += 0.021; d.walker.z -= 0.013; d.walker.vx = 1.26; d.walker.vz = -0.78; d.walker.gait += 0.03; };
     b.said.length = 0; run(10, walks); const sand = long(b), many = b.said.length; b.within = { at: "-2,14" }; Object.assign(b.walker, newWalker(3, 4, 1, flat)); run(1); b.said.length = 0; run(10, walks); expect(b.said.length).toBeLessThanOrEqual(many + 1); expect(long(b)).toBeLessThan(sand + 12); expect(a.crew.people.size).toBe(2);
     // With all there is to tell it is still far from what the server takes (4,096 characters).
-    b.within = { at: "-2,14", open: 0.5, tile: [6, 5], game: [1, 12, "0123450123450123450123450123450123450123"], boat: [1.234, 1.23, 0.55, 0.5, -0.5] }; expect(Math.max(...b.said.map((w) => JSON.stringify(w).length))).toBeLessThan(1600);
+    b.within = { at: "-2,14", works: [0.5, 0.25, 1], tile: [6, 5], game: [1, 12, "0123450123450123450123450123450123450123"], boat: [1.234, 1.23, 0.55, 0.5, -0.5] }; expect(Math.max(...b.said.map((w) => JSON.stringify(w).length))).toBeLessThan(1600);
   });
   it("a word of the version before is no word, and rubbish about the inside does not hide who walks where", () => {
     const { all: [a, b], run } = devices(2); b.within = { at: "3,4" }; run(1); const w = JSON.parse(JSON.stringify(b.said.at(-1)!)) as Word; expect(take(w)!.i).toEqual({ at: "3,4" }); expect(take({ ...w, v: TALK - 1 })).toBe(null);

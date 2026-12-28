@@ -7,7 +7,8 @@ import { ARMS, BEND, bendBack, BREAST, FACE, FOOT_TURN, GRIP, HIPS, HIPS_TURN, K
 import { near, settle, type Gait } from "./gait";
 
 const PI = Math.PI;
-export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise";
+/** "turn": stands at a wheel or a winch and turns it. "hold": holds something the size of a tile before the breast and looks at it. "sit" may have something for the right hand to go to (`at`; `done`: how far it has got there, 0 to 1). */
+export type Deed = "none" | "mend" | "flare" | "wave" | "board" | "sit" | "lie" | "rise" | "turn" | "hold";
 /** Those in which the feet do not walk. */
 export const WHOLE: ReadonlySet<Deed> = new Set(["board", "sit", "lie", "rise"]);
 
@@ -72,6 +73,8 @@ function shift(o: Pose, yaw: number, x: number, y: number, z: number): void {
 /** What a deed has to know: where the hands are at or the seat is, in the pilot's own space; the seat's direction against the body's; how high it is over its footrest; where the eyes look. */
 export interface Task { x: number; y: number; z: number; given: boolean; faces: number; seat: number; yaw: number; pitch: number }
 
+/** Where the middle of what "hold" holds is, in the pilot's own space. */
+export const HELD = { y: 1.23, z: -0.36 } as const;
 const S = [0, 0, 0];
 const arm = (v: Pose, k: number, x: number, y: number, z: number, ex: number, ey: number, ez: number, twist: number, bend: number, grip: number): void => { const o = ARMS + k * LIMB; v[o] = x; v[o + 1] = y; v[o + 2] = z; v[o + POINTS] = ex; v[o + POINTS + 1] = ey; v[o + POINTS + 2] = ez; v[o + TWIST] = twist; v[o + BEND] = bend; v[o + GRIP] = grip; };
 
@@ -91,6 +94,14 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     arm(v, 1, x - 0.115 + 0.006 * Math.sin(t * 1.3), y - 0.045 + 0.008 * Math.sin(t * 0.8) + 0.02 * high, z + far + 0.01, -0.9, -0.65 + 0.2 * high, 0.4, 0.85, 0.35, 0.50);
     return;
   }
+  if (deed === "turn") {
+    // Hand over hand, with the weight of the whole body behind it: while the one draws down the other one goes up.
+    const w_ = 2.1, a = 0.62 * Math.sin(t * w_), pull = Math.cos(t * w_), r = 0.25, y = 1.14, z = -0.43; v[HIPS] += 0.022 * a; v[HIPS + 1] -= 0.035; v[HIPS + 2] += 0.03; v[HIPS_TURN + 1] -= 0.06; v[BREAST + 1] -= 0.17 + 0.03 * pull; v[BREAST + 2] += 0.10 * a; v[BREAST] += 0.05 * a; settle(v); v[FACE + 1] = -0.30 + 0.05 * pull;
+    arm(v, 0, Math.cos(a) * r, y - Math.sin(a) * r, z, 0.9, -0.55, 0.45, 0.35, 0.28, 0.92); arm(v, 1, -Math.cos(a) * r, y + Math.sin(a) * r, z, -0.9, -0.55, 0.45, 0.35, 0.28, 0.92); return;
+  }
+  if (deed === "hold") {
+    const breath = 0.005 * Math.sin(t * 1.6), tilt = 0.02 * Math.sin(t * 0.7); v[BREAST + 1] -= 0.05; v[FACE] = 0.06 * Math.sin(t * 0.5); v[FACE + 1] = -0.42; arm(v, 0, 0.118, HELD.y - 0.03 + breath + tilt, HELD.z + 0.03, 0.9, -0.8, 0.35, 0.62, 0.32, 0.55); arm(v, 1, -0.118, HELD.y - 0.03 + breath - tilt, HELD.z + 0.03, -0.9, -0.8, 0.35, 0.62, 0.32, 0.55); return;
+  }
   if (deed === "flare" || deed === "wave") {
     bendBack(b, v); shoulder(b, 0, 0.3, 0, S);
     const walks = g.going;
@@ -109,7 +120,12 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     return;
   }
   if (deed === "sit") {
-    put(v, sat(w.seat)); look(); v[BREAST] += 0.22 * v[FACE]; const breath = 0.010 * Math.sin(t * 1.7); v[BREAST + 1] += breath; for (const o of [ARMS, ARMS + LIMB]) v[o + 1] += breath * 0.3;
+    put(v, sat(w.seat)); look(); if (w.given) {
+      // The right hand goes out over what lies before the knees, and the back goes with it as far as it has to; the left one stays where it is.
+      const k = clamp(done, 0, 1), far = clamp(Math.hypot(w.x, w.z), 0.2, 0.95), lean = k * ease(0.42, 0.85, far); v[BREAST + 1] -= 0.10 * k + 0.52 * lean; v[HIPS_TURN + 1] -= 0.16 * lean; v[BREAST] += k * (0.12 + 0.25 * clamp(w.x, -0.5, 0.5)); const s0 = [v[ARMS], v[ARMS + 1], v[ARMS + 2]], kept = v.slice(ARMS, ARMS + LIMB); arm(v, 0, w.x, w.y + 0.05, w.z + 0.05, 0.9, -0.25, 0.45, 0.55, 0.42, 0.5);
+      for (let i = 0; i < LIMB; i++) v[ARMS + i] = kept[i] + (v[ARMS + i] - kept[i]) * k; v[ARMS + 1] = Math.max(v[ARMS + 1], s0[1] + (w.y + 0.02 - s0[1]) * k) + 0.10 * k * (1 - k);
+    }
+    v[BREAST] += 0.22 * v[FACE]; const breath = 0.010 * Math.sin(t * 1.7); v[BREAST + 1] += breath; for (const o of [ARMS, ARMS + LIMB]) v[o + 1] += breath * 0.3;
     return;
   }
   if (deed === "lie") {

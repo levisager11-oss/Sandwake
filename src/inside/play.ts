@@ -43,8 +43,8 @@ export interface Play {
   readonly busy: boolean;
   /** Somebody else sits down across, or one plays against whoever lives here again: what is in a hand falls where it is, everything is laid back, and another game begins. */
   against(how: Omit<PlayOptions, "first">): void;
-  /** One looks at it from the other side now (see `Pebbles.turn`). False: a hand is just moving stones, it has to wait. */
-  turn(): boolean;
+  /** One looks at it from the other side now (see `Pebbles.turn`). False: a hand is just moving stones, it has to wait; unless it is to be `now`, then it lets go of them. */
+  turn(now?: boolean): boolean;
   /** Where the hand of whoever sits on this side is (0: the guest's), in the space of the house; null: in their lap. */
   handOf(who: Who): P3 | null;
   /** Another game, once this one is over. */
@@ -115,6 +115,11 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles, record = ""): Pla
   }
   if (!o.first) goOn();
 
+  /** What is in a hand falls where that is, and nothing goes on; how many lie where then. */
+  function letsGo(): number[] {
+    for (const who of [0, 1] as const) { const { x, z, holds } = pebbles.hands[who]; let at = 0; for (let h = 1; h < PLACES; h++) if (Math.hypot(midX(h) - x, midZ(h) - z) < Math.hypot(midX(at) - x, midZ(at) - z)) at = h; while (holds.length) pebbles.drop(who, at); }
+    course = null; next = null; return Array.from({ length: PLACES }, (_, h) => pebbles.many(h));
+  }
   /** Of one's hollows the one that is next in a direction, and not empty. */
   function choose(way: number): number | null { const all = choices(game, 0); if (!all.length) return null; if (chosen === null) return all.reduce((a, b) => Math.abs(b - last) < Math.abs(a - last) ? b : a); return (way > 0 ? all.find((k) => k > chosen!) : all.reverse().find((k) => k < chosen!)) ?? chosen; }
   function mine(asks: Asks, dt: number): void {
@@ -172,11 +177,10 @@ function start(seed: number, o: PlayOptions, pebbles: Pebbles, record = ""): Pla
     tell(k) { if ((phase === "thinks" && o.told || phase === "mine" && o.watched) && choices(game).includes(k)) moves(k); },
     get record() { return phase === "shows" || phase === "lays" ? "" : record; }, get busy() { return !!course; },
     against(how) {
-      o = { first: false, ...how }; for (const who of [0, 1] as const) { const { x, z, holds } = pebbles.hands[who]; let at = 0; for (let h = 1; h < PLACES; h++) if (Math.hypot(midX(h) - x, midZ(h) - z) < Math.hypot(midX(at) - x, midZ(at) - z)) at = h; while (holds.length) pebbles.drop(who, at); }
-      const lies = Array.from({ length: PLACES }, (_, h) => pebbles.many(h)); next = thinks = null; slid = 0; record = ""; const fresh = newGame().in.every((n, h) => n === lies[h]); if (fresh) { phase = "lays"; goOn(); } else begin(layBack(lies), "lays"); towards = o.begins ? Math.PI : 0;
+      const lies = letsGo(); o = { first: false, ...how }; thinks = null; slid = 0; record = ""; const fresh = newGame().in.every((n, h) => n === lies[h]); if (fresh) { phase = "lays"; goOn(); } else begin(layBack(lies), "lays"); towards = o.begins ? Math.PI : 0;
     },
-    turn() {
-      if (course || pebbles.hands[0].holds.length || pebbles.hands[1].holds.length) return false; pebbles.turn(); game = { in: game.in.map((_, h) => game.in[(h + PLACES / 2) % PLACES]), turn: (1 - game.turn) as Who, over: game.over }; bow += Math.PI; towards += Math.PI; if (bow > 3 * Math.PI / 2) { bow -= 2 * Math.PI; towards -= 2 * Math.PI; } raised.fill(0); chosen = null; thinks = null; if (phase === "mine" || phase === "thinks") phase = game.turn ? "thinks" : "mine"; return true;
+    turn(now = false) {
+      if (course || pebbles.hands[0].holds.length || pebbles.hands[1].holds.length) { if (!now) return false; game = { ...game, in: letsGo() }; } pebbles.turn(); game = { in: game.in.map((_, h) => game.in[(h + PLACES / 2) % PLACES]), turn: (1 - game.turn) as Who, over: game.over }; bow += Math.PI; towards += Math.PI; if (bow > 3 * Math.PI / 2) { bow -= 2 * Math.PI; towards -= 2 * Math.PI; } raised.fill(0); chosen = null; thinks = null; if (phase === "mine" || phase === "thinks") phase = game.turn ? "thinks" : "mine"; return true;
     },
     handOf(who) { if (who) return other.at; const [x, y, z] = hold[0]; return busy[0] ? out([x, y + OVER, z]) : null; },
     again() { if (phase === "over") { begin(layOut(game.in), "lays"); towards = o.begins ? Math.PI : 0; } },

@@ -4,6 +4,8 @@ import { BARE, BOARD, BRASS, CLOTH, IRON, type Kit, MADDER, mix, PALE, ROOM, STA
 import { lantern, type P3 } from "./pieces";
 import type { Site } from "./site";
 
+/** Between its two lamps, in the haven's own space: from there on it grows bright when a friend is inside (see `CALLS_GLSL`). */
+export function lampsOf(s: Site): P3 { const g = gateOf(s.haven), dx = g.at.x - s.haven.x, dz = g.at.z - s.haven.z, c = Math.cos(s.face), q = Math.sin(s.face), x0 = c * dx + q * dz, z0 = s.far - (q * dx - c * dz), turn = Math.atan2(-x0, s.far - z0), n = GATE.deep + 0.25; return [x0 + Math.sin(turn) * n, s.deck + 2.6, z0 + Math.cos(turn) * n]; }
 export function* gate(k: Kit, s: Site, dye = MADDER): Generator<void> {
   const g = gateOf(s.haven), dx = g.at.x - s.haven.x, dz = g.at.z - s.haven.z, c = Math.cos(s.face), q = Math.sin(s.face);
   // Into the haven's own space: across the wall, and from it towards the table.
