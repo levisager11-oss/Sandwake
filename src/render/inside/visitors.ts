@@ -3,7 +3,8 @@ import { BufferAttribute, BufferGeometry, Color, CustomBlending, DataTexture, Dy
 import { TURN_GLSL } from "../sure.glsl";
 import { MOST, newOne, step, tell, type One, type PilotPose } from "../pilot";
 import type { Body } from "../pilot/body";
-import { FINGERS, HEAD, NECK, PELVIS, WIDTH } from "../pilot/form";
+import { HELD } from "../pilot/deeds";
+import { HEAD, NECK, PELVIS, WIDTH } from "../pilot/form";
 import { aside } from "./aside";
 import { AT_FLOOR, AT_HIPS, AT_SHONE, AT_SOME, ROW, visitorFragment, visitorShadeFragment, visitorShadeVertex, visitorVertex } from "./visitors.glsl";
 
@@ -19,8 +20,8 @@ export interface Visitors {
   readonly group: Group;
   /** Once a picture: everybody at the place of their seat, null: not here, or not to be seen. `light`: the probe of a place; `floor`: how high it is there. */
   show(all: readonly (Visiting | null)[], light: (x: number, y: number, z: number, out: Float32Array) => void, floor: (x: number, z: number, y: number) => number, eye: Vector3, t: number, dt: number, way?: Vector3): void;
-  /** Where the top of somebody's head is, and the fingers of their right hand; false: nobody is there. */
-  headOf(n: number, out: { x: number; y: number; z: number }): boolean; fingersOf(n: number, out: { x: number; y: number; z: number }): boolean;
+  /** Where the top of somebody's head is; false: nobody is there. */
+  headOf(n: number, out: { x: number; y: number; z: number }): boolean; /** Where something is that they hold before their breast, and which way they face. */ heldOf(n: number, out: { x: number; y: number; z: number; yaw: number }): boolean;
   readonly numbers: { calls: number; work: number }; dispose(): void;
 }
 /** From here on (m) the plainer form does. */
@@ -57,7 +58,7 @@ export function createVisitors(o: VisitorsOptions): Visitors {
       }
       told.needsUpdate = true; numbers.calls = f ? 1 : 0; forms.forEach((m, k) => { (m.geometry as InstancedBufferGeometry).instanceCount = counts[k]; m.visible = counts[k] > 0; if (counts[k]) { rows[k].needsUpdate = true; numbers.calls++; } }); flat.setDrawRange(0, f); lies.needsUpdate = f > 0; shades.visible = f > 0; numbers.work += (performance.now() - began - numbers.work) * 0.05;
     },
-    headOf(n, out) { if (!ones[n]?.there) return false; place(ones[n], HEAD, 1.78, out); return true; }, fingersOf(n, out) { if (!ones[n]?.there) return false; place(ones[n], FINGERS, 0, out); return true; },
+    headOf(n, out) { if (!ones[n]?.there) return false; place(ones[n], HEAD, 1.78, out); return true; }, heldOf(n, out) { const o = ones[n]; if (!o?.there) return false; const T = o.turn; out.x = o.x + T[6] * HELD.z; out.y = o.y + HELD.y; out.z = o.z + T[8] * HELD.z; out.yaw = o.yaw; return true; },
     /* (Their body is also that of the pilots on the sand: it stays on the graphics card.) */ dispose() { for (const { geometry: g } of forms) { for (const name of Object.keys(o.body.geometry.attributes)) g.deleteAttribute(name); g.index = null; g.dispose(); } flat.dispose(); dressed.dispose(); laid.dispose(); told.dispose(); group.removeFromParent(); },
   };
 }

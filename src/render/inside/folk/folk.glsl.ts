@@ -197,7 +197,7 @@ ${ROUND_GLSL}void main() {
 `;
 
 /** Where in the row of a figure its shade finds what it has to know: how high floor and seat are, where the hips are, how far the floor goes on, the light, the limbs and how many. (Friends in the same house have rows of another kind, see visitors.ts.) */
-export interface ShadeRows { some: number; wide: number; round: number; light: number; limbs: number; many: number }
+export interface ShadeRows { some: number; wide: number; round: number; light: number; limbs: number; many: number; /** Whoever wears no robe down to the floor still keeps light away with all of their body: so much, right under them. */ soft?: number }
 const ROWS: ShadeRows = { some: 1, wide: AT_WIDE, round: AT_ROUND, light: AT_LIGHT, limbs: AT_LIMBS, many: LIMBS };
 /** Their shade on the floor and on what they sit on: a cloth laid flat, darker where limbs and robes keep the light away. */
 export const shadeVertexOf = (at: ShadeRows): string => TOLD + /* glsl */`
@@ -215,7 +215,7 @@ void main() {
   int row = vRow.x; vec3 p = vAt + vec3(0.0, 0.010, 0.0), n = vec3(0.0, 1.0, 0.0), day = told(${at.light}, row).xyz, dw = told(${at.light + 1}, row).xyz, lamp = told(${at.light + 2}, row).xyz, lw = told(${at.light + 3}, row).xyz, one = vec3(0.33);
   float edge = vRow.y == 1 ? smoothstep(0.42, 0.20, length(vOut)) : smoothstep(vReach, vReach * 0.55, length(vOut)); // (It ends where the floor does.)
   float ends = 1.0; if (vRow.y == 0) { float a = turnOf(vOut) * 1.2732395 + 8.0, i = floor(a), reach = mix(told(${at.round} + (int(i) & 7) / 4, row)[int(i) & 3], told(${at.round} + ((int(i) + 1) & 7) / 4, row)[(int(i) + 1) & 3], a - i); ends = smoothstep(reach, reach * 0.7, length(vOut)); } edge *= ends;
-  vec4 left = vec4(1.0, 1.0, 1.0, 0.0); if (edge > 0.0) left = mix(left, hidden(p, n, dw, lw, row, -0.02), edge); left.yz = mix(vec2(1.0), left.yz, 0.72);
+  vec4 left = vec4(1.0, 1.0, 1.0, 0.0); if (edge > 0.0) left = mix(left, hidden(p, n, dw, lw, row, -0.02), edge); left.yz = mix(vec2(1.0), left.yz, 0.72);${at.soft ? ` left.x *= 1.0 - ${f(at.soft)} * exp(-dot(vOut, vOut) * 5.5) * edge;` : ""}
   float base = dot(day + lamp, one) + 1e-5, d = dot(day, one) * max(0.12, 1.0 + 1.7 * dw.y * (left.y - 1.0) / (1.0 + 1.7 * max(dw.y, 0.0))), l = dot(lamp, one) * max(0.12, 1.0 + 1.7 * lw.y * (left.z - 1.0) / (1.0 + 1.7 * max(lw.y, 0.0))), after = (d + l) * left.x * (1.0 - 0.90 * pow(left.w, 1.25));
   if (uSunAt.y > 0.02) { float s = past(p, uSunAt, row, 1.05, 0.0), sun = dot(uSunTint_, one) * 0.42 * uSunAt.y; if (s < 0.995 || left.x < 0.99) { vec3 out2 = vPos + vec3(0.0, 0.02, 0.0); float lit = sunlit(out2); sun *= lit; base += sun; after += sun * s; } }
   float dark = clamp(1.0 - after / base, 0.0, 0.94) * ends; if (dark < 0.004) discard; oColour = vec4(vec3(0.0), dark);

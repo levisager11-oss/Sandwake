@@ -7,7 +7,7 @@ import { BENT_GLSL, CLOTHES_GLSL, LEANED_GLSL, PAINTS_GLSL, SHEETS_GLSL } from "
 
 /** Behind the numbers of a pilot stand those of the place in the room: how high floor and seat are under them, where the hips are, how far the floor goes on round about, and the light. */
 export const AT_SOME = WIDTH, AT_HIPS = WIDTH + 1, AT_FLOOR = WIDTH + 2, AT_SHONE = WIDTH + 4, ROW = WIDTH + 12;
-const ROWS: ShadeRows = { some: AT_SOME, wide: AT_HIPS, round: AT_FLOOR, light: AT_SHONE, limbs: AT_LIMBS, many: LIMBS };
+const ROWS: ShadeRows = { some: AT_SOME, wide: AT_HIPS, round: AT_FLOOR, light: AT_SHONE, limbs: AT_LIMBS, many: LIMBS, soft: 0.42 };
 const HEAD = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2DArray;
 uniform highp sampler2D uTold;

@@ -16,7 +16,7 @@ export interface Dwellers {
   show(life: Life, sun: Vector3, light: Light, eye: Vector3, t: number, dt: number, way?: Vector3): void;
   readonly folk: Folk<import("three").Group>; dispose(): void;
   /** Where the sun reaches in this house and what that asks for, for others who are to be seen in it (visitors.ts). */
-  readonly lit: { sunlit: string; uniforms: Record<string, IUniform> };
+  readonly lit: { sunlit: string; uniforms: Record<string, IUniform>; probe(x: number, y: number, z: number, out: Float32Array): void };
 }
 export function createDwellers(inside: Inside): Dwellers {
   // (The discs of sunlight lie in the hall alone. From the rooms round it one would else be lit through its walls.)
@@ -24,7 +24,7 @@ export function createDwellers(inside: Inside): Dwellers {
   const { house } = inside, folk = createFolk({ sunlit, uniforms, most: MOST }), seen: (Somebody | null)[] = Array.from({ length: MOST }, () => null), at: [number, number, number] = [0, 0, 0]; inside.scene.add(folk.group);
   /* (A little more than there is: cloth is darker than plaster, and people are what one looks at. And it comes from more sides than the grid knows, or their backs would be black.) */ const probe = (x: number, y: number, z: number, out: Float32Array): void => { inside.probe(x, y, z, out); for (const k of [0, 1, 2, 6, 7, 8]) out[k] *= 1.45; for (const k of [3, 4, 5, 9, 10, 11]) out[k] *= 0.72; }, floor = (x: number, z: number, y: number): number => { const h = house.floor(x, z, y); return h === -Infinity ? 0 : h; };
   return {
-    folk, step: (ms) => folk.step(ms), lit: { sunlit, uniforms },
+    folk, step: (ms) => folk.step(ms), lit: { sunlit, uniforms, probe },
     show(life, sun, light, eye, t, dt, way) {
       (uniforms.uSunAt.value as Vector3).copy(sun); (uniforms.uEyeAt.value as Vector3).copy(eye); (uniforms.uSunTint_.value as Color).copy(light.sun).multiplyScalar(sun.y > 0 ? light.direct : 0);
       // Whoever walks pushes the cloths aside: the two nearest ones are told to the rooms.

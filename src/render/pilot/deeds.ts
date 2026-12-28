@@ -100,7 +100,7 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
     arm(v, 0, Math.cos(a) * r, y - Math.sin(a) * r, z, 0.9, -0.55, 0.45, 0.35, 0.28, 0.92); arm(v, 1, -Math.cos(a) * r, y + Math.sin(a) * r, z, -0.9, -0.55, 0.45, 0.35, 0.28, 0.92); return;
   }
   if (deed === "hold") {
-    const breath = 0.005 * Math.sin(t * 1.6), tilt = 0.02 * Math.sin(t * 0.7); v[BREAST + 1] -= 0.05; v[FACE] = 0.06 * Math.sin(t * 0.5); v[FACE + 1] = -0.42; arm(v, 0, 0.118, HELD.y - 0.03 + breath + tilt, HELD.z + 0.03, 0.9, -0.8, 0.35, 0.62, 0.32, 0.55); arm(v, 1, -0.118, HELD.y - 0.03 + breath - tilt, HELD.z + 0.03, -0.9, -0.8, 0.35, 0.62, 0.32, 0.55); return;
+    const breath = 0.005 * Math.sin(t * 1.6), tilt = 0.02 * Math.sin(t * 0.7); v[BREAST + 1] -= 0.05; v[FACE] = 0.06 * Math.sin(t * 0.5); v[FACE + 1] = -0.42; arm(v, 0, 0.168, HELD.y - 0.03 + breath + tilt, HELD.z + 0.06, 0.9, -0.8, 0.35, 0.62, 0.32, 0.55); arm(v, 1, -0.168, HELD.y - 0.03 + breath - tilt, HELD.z + 0.06, -0.9, -0.8, 0.35, 0.62, 0.32, 0.55); return;
   }
   if (deed === "flare" || deed === "wave") {
     bendBack(b, v); shoulder(b, 0, 0.3, 0, S);
@@ -122,7 +122,7 @@ export function act(deed: Deed, done: number, g: Gait, w: Task, v: Pose, b: Bone
   if (deed === "sit") {
     put(v, sat(w.seat)); look(); if (w.given) {
       // The right hand goes out over what lies before the knees, and the back goes with it as far as it has to; the left one stays where it is.
-      const k = clamp(done, 0, 1), far = clamp(Math.hypot(w.x, w.z), 0.2, 0.95), lean = k * ease(0.42, 0.85, far); v[BREAST + 1] -= 0.10 * k + 0.52 * lean; v[HIPS_TURN + 1] -= 0.16 * lean; v[BREAST] += k * (0.12 + 0.25 * clamp(w.x, -0.5, 0.5)); const s0 = [v[ARMS], v[ARMS + 1], v[ARMS + 2]], kept = v.slice(ARMS, ARMS + LIMB); arm(v, 0, w.x, w.y + 0.05, w.z + 0.05, 0.9, -0.25, 0.45, 0.55, 0.42, 0.5);
+      const k = clamp(done, 0, 1), far = clamp(Math.hypot(w.x - 0.16, w.z), 0.2, 1.1), lean = k * ease(0.42, 1.0, far); v[BREAST + 1] -= 0.10 * k + 0.90 * lean; v[HIPS_TURN + 1] -= 0.50 * lean; v[BREAST] += k * (0.70 * clamp(w.x, -0.5, 0.5) - 0.30); const s0 = [v[ARMS], v[ARMS + 1], v[ARMS + 2]], kept = v.slice(ARMS, ARMS + LIMB); arm(v, 0, w.x, w.y + 0.05, w.z + 0.05, 0.9, -0.25, 0.45, 0.55, 0.42, 0.5);
       for (let i = 0; i < LIMB; i++) v[ARMS + i] = kept[i] + (v[ARMS + i] - kept[i]) * k; v[ARMS + 1] = Math.max(v[ARMS + 1], s0[1] + (w.y + 0.02 - s0[1]) * k) + 0.10 * k * (1 - k);
     }
     v[BREAST] += 0.22 * v[FACE]; const breath = 0.010 * Math.sin(t * 1.7); v[BREAST + 1] += breath; for (const o of [ARMS, ARMS + LIMB]) v[o + 1] += breath * 0.3;

@@ -35,6 +35,8 @@ export interface Visitors {
   held(works: Works, house: House, first: boolean): boolean;
   /** To the board with what they do there. */
   plays(match: Match | null, life: Life | null): void;
+  /** Where a friend stands who has just taken the tile of this house and holds it before their eyes; null: nobody does. */
+  bears(house: House): { x: number; y: number; z: number; yaw: number } | null;
   /** After the camera has its place. */
   show(house: House, inside: Inside, match: Match | null, eye: Vector3, way: Vector3, t: number, dt: number): void;
   /** Where somebody is to be seen, for their name and for what is heard of them: over their head; if they are in another room, at the way there (`hidden`). Null: not in this house. */
@@ -42,16 +44,18 @@ export interface Visitors {
 }
 /** Whoever has got up for a friend waits so long for them to sit down (s). */
 const WAITS = 5;
+/** So high over somebody's head their name stands (m). */
+const ABOVE = 0.30;
 
 export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in the group, and who one is oneself; null: one flies alone. */ people(): Iterable<Person> | null; seat(): number; /** The figures of the group, as soon as there are any. */ pilots(): Pilots | null }): Visitors {
-  let here: Visitor[] = [], across: Seat | null = null, figures: Figures | null = null, there = false, of: Inside | null = null, asked = 0, free = false; const reach = new Map<string, { k: number; x: number; y: number; z: number }>(), q = { x: 0, z: 0 }, spot = { x: 0, y: 0, z: 0 };
+  let here: Visitor[] = [], across: Seat | null = null, figures: Figures | null = null, there = false, of: Inside | null = null, asked = 0, free = false, light: Dwellers["lit"]["probe"] = () => {}; const reach = new Map<string, { k: number; x: number; y: number; z: number }>(), q = { x: 0, z: 0 }, spot = { x: 0, y: 0, z: 0 }, held = { x: 0, y: 0, z: 0, yaw: 0 };
   const alone: readonly (Visiting | null)[] = [null, null, null, null];
   return {
     get here() { return here; }, get across() { return across; },
     near(rooms) {
       if (!rooms || of && of !== rooms.inside) { figures?.dispose(); figures = null; there = false; of = null; here = []; across = null; reach.clear(); asked = 0; if (!rooms) return; }
       const { inside, crowd } = rooms; if (of !== inside) { of = inside; across = acrossOf(inside.house.spots, inside.house); }
-      if (figures || !o.people()) return; const made = o.pilots()?.made; if (!made) return; const mine = figures = createVisitors({ ...made, ...crowd.lit }); inside.scene.add(mine.group); void o.stage.early(mine.group).then(() => { if (figures === mine) there = true; });
+      if (figures || !o.people()) return; const made = o.pilots()?.made; if (!made) return; const mine = figures = createVisitors({ ...made, ...crowd.lit }); light = crowd.lit.probe; inside.scene.add(mine.group); void o.stage.early(mine.group).then(() => { if (figures === mine) there = true; });
     },
     begin(at, spots, life, me, seat, side, dt) {
       const people = o.people(); if (!people) { here = []; if (life) { life.others = here; life.yields = false; } return; }
@@ -64,21 +68,22 @@ export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in th
     taken: (seat, side) => !!seat && here.some((v) => (seat.plays && v.side !== null ? v.side === side : v.seat === seat) && v.colour < o.seat()),
     apart(at, y, dt) { if (here.length) apart(here, at, y, dt); },
     held: (works, house, first) => here.length > 0 && together(works, house, here, first ? 900 : 3),
+    bears(house) { const v = here.find((p) => p.deed === "hold" && house.part(p.x, p.z) === house.tile.part); return v && figures?.heldOf(v.colour, held) ? held : null; },
     plays(match, life) { match?.friends(atBoard(here), !!life?.away); },
     show(house, inside, match, eye, way, t, dt) {
-      if (!figures || !there) return; if (!here.length) { figures.show(alone, inside.probe, house.floor, eye, t, dt); return; } const list: (Visiting | null)[] = [null, null, null, null];
+      if (!figures || !there) return; if (!here.length) { figures.show(alone, light, house.floor, eye, t, dt); return; } const list: (Visiting | null)[] = [null, null, null, null];
       for (const v of here) {
         if (!inside.part(house.part(v.x, v.z))?.group.visible) continue; const sits = v.deed === "sit", floor = sits ? house.floor(v.x, v.z, v.y) : v.y, high = sits ? Math.max(0, v.y - (floor > -99 ? floor : v.y)) : 0;
         // (Whoever plays: the right hand goes to the stones, and comes back into the lap.)
         const hand = v.side === null ? null : match?.handOf(v.side) ?? null; let r = reach.get(v.id); if (!r) reach.set(v.id, r = { k: 0, x: 0, y: 0, z: 0 }); if (hand) { const near = r.k < 0.02 ? 1 : 1 - Math.exp(-14 * dt); r.x += (hand[0] - r.x) * near; r.y += (hand[1] - r.y) * near; r.z += (hand[2] - r.z) * near; } r.k += ((hand ? 1 : 0) - r.k) * (1 - Math.exp(-6 * dt)); if (!hand && r.k < 0.02) r.k = 0;
         list[v.colour] = { colour: PENNANT_COLOURS[v.colour], pose: { x: v.x, y: v.y, z: v.z, yaw: v.yaw, pitch: v.pitch, pace: v.pace, gait: v.gait, slide: 0, wind: { x: 0, z: 0 }, deed: v.deed, done: sits ? r.k : 1, ...(sits ? { faces: v.seat?.yaw ?? v.told.boat?.[0] ?? v.yaw, seat: high, ...(r.k > 0 ? { at: { x: r.x, y: r.y, z: r.z } } : {}) } : {}) } };
       }
-      figures.show(list, inside.probe, house.floor, eye, t, dt, way);
+      figures.show(list, light, house.floor, eye, t, dt, way);
     },
     spot(id, house, eye, out) {
       const v = here.find((p) => p.id === id); if (!v) return null; const k = house.part(v.x, v.z), now = house.part(eye.x, eye.z);
       if (k !== now && of && !of.part(k)?.group.visible) { house.way(k === 0 ? now : k, q); out.set(q.x, eye.y, q.z); return { hidden: true }; }
-      if (figures?.headOf(v.colour, spot)) out.set(spot.x, spot.y + 0.12, spot.z); else out.set(v.x, v.y + (v.deed === "sit" ? 0.95 : 1.9), v.z); return { hidden: false };
+      if (figures?.headOf(v.colour, spot)) out.set(spot.x, spot.y + ABOVE, spot.z); else out.set(v.x, v.y + (v.deed === "sit" ? 0.85 : 1.78) + ABOVE, v.z); return { hidden: false };
     },
   };
 }
