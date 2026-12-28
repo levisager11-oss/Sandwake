@@ -1,8 +1,8 @@
 // What works in the ironworks: the great bellows (inside/iron/bellows.ts), driven by a wheel. While somebody turns it the lungs breathe, all fires in the hall burn brighter with every breath, sparks rise from the river, and the slab before the
 // hidden room goes up. And the great chain, that hangs under the roof and leads there.
 import { BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, CustomBlending, RawShaderMaterial, type IUniform } from "three";
-import { beam, beamAt, BREATHS, climber, crankRod, driveWheel, lung, lungAt, newBellows, slab, turnBellows } from "../../../inside/iron/bellows";
-import { BED, CHAIN, FURNACE, LUNGS, RIVER, riverAt, SLAB, THINGS, WHEEL } from "../../../inside/iron/hall";
+import { beam, beamAt, BREATHS, crankRod, driveWheel, lung, lungAt, newBellows, slab, turnBellows } from "../../../inside/iron/bellows";
+import { BED, FURNACE, LUNGS, RIVER, riverAt, SLAB, THINGS, WHEEL } from "../../../inside/iron/hall";
 import { greatLink, LINK } from "../../../inside/iron/chain";
 import type { Works } from "../works";
 import type { Raises } from "../works";
@@ -21,7 +21,7 @@ const SPARK_FRAGMENT = /* glsl */`precision highp float; in vec2 vC; in float vH
 
 export const ironWorks: Raises = function* (inside, house) {
   const hall = inside.part(0)!, m = new Matrix4(), turn = new Matrix4(), b = newBellows(house.opened), one = hall.uniforms.uFlare as IUniform;
-  const lungs = hall.moving(lung(), 2); yield false; const over = hall.moving(beam()); yield false; const rod = hall.moving(crankRod()); yield false; const wheel = hall.moving(driveWheel()); yield false; const gear = hall.moving(climber()); yield false; const door = hall.moving(slab(), 1); yield false; const chain = hall.moving(greatLink(), LINK.many); yield false;
+  const lungs = hall.moving(lung(), 2); yield false; const over = hall.moving(beam()); yield false; const rod = hall.moving(crankRod()); yield false; const wheel = hall.moving(driveWheel()); yield false; const door = hall.moving(slab(), 1); yield false; const chain = hall.moving(greatLink(), LINK.many); yield false;
   const list = chain.each!; for (let k = 0; k < LINK.many; k++) list.setXYZ(k, (k + 0.5) / LINK.many, k % 2, 3); list.needsUpdate = true; chain.put(m.identity(), [0, 9, -3]);
   // Where sparks come from: the hole of the furnace, both falls, the river itself, the ladle; and how many of them fly by themselves.
   const N = 260, from = new Float32Array(N * 4), dice = new Float32Array(N * 4); let s = 7; const rnd = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -34,7 +34,7 @@ export const ironWorks: Raises = function* (inside, house) {
     show() {
       const { beam: a, pin, rod: lean } = beamAt(b.turn), each = lungs.each!; for (const k of [0, 1] as const) each.setXYZ(k, LUNGS.x[k], lungAt(k, a), 1); each.needsUpdate = true; lungs.put(m.identity(), [LUNGS.mid, 2.2, LUNGS.z + 1.6]);
       over.put(turn.makeRotationZ(a).setPosition(LUNGS.mid, LUNGS.beam, LUNGS.z), [LUNGS.mid, 6.4, LUNGS.z + 1]); rod.put(turn.makeRotationZ(-lean * -1).setPosition(pin[0], pin[1], LUNGS.front), [WHEEL.x, 3.6, WHEEL.z + 0.6]); wheel.put(turn.makeRotationZ(-b.turn).setPosition(WHEEL.x, WHEEL.y, WHEEL.z), [WHEEL.x, 1.6, WHEEL.z + 0.8]);
-      gear.put(turn.makeRotationZ(b.open * 6.2).setPosition(LUNGS.mid, CHAIN.gear, -17.72), [LUNGS.mid, 6.4, -17]); door.each!.setXYZ(0, SLAB.x, b.open * (SLAB.high + 0.06), 2); door.each!.needsUpdate = true; door.put(m.identity(), [SLAB.x, 1.9, -16.9]);
+      door.each!.setXYZ(0, SLAB.x, b.open * (SLAB.high + 0.06), 2); door.each!.needsUpdate = true; door.put(m.identity(), [SLAB.x, 1.9, -16.9]);
       blow.value = b.blow; one.value = 1 + 1.7 * b.blow;
     },
   };

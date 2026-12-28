@@ -1,6 +1,6 @@
 // What is special about the casting hall of the ironworks for whoever draws it: where the sun falls through its smoke holes and its window, the river of iron that flows, cools and grows white with every breath of the bellows, and the smoke that glows round it.
 import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, STAIR } from "../../inside/iron/hall";
-import { LUNG } from "../../inside/iron/bellows";
+import { GEAR, LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
 import { CHAIN, LUNGS } from "../../inside/iron/hall";
 import { CAST, COALS, CRACK, CRUST, LINKS, MELT } from "../../inside/iron/kit";
@@ -106,7 +106,8 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
     float H = ${f(LUNG.high)}, h = put.y;
     if (at.y < H - 0.02) { float half_ = ${f((LUNG.high - 0.2) / LUNG.folds / 2)}, tall = (h - 0.2) / (H - 0.2), slant = ${f(((LUNG.high - 0.2) / LUNG.folds / 2) ** 2 + LUNG.deep ** 2)}, deep = sqrt(max(slant - half_ * half_ * tall * tall, 0.0004)) / ${f(LUNG.deep)}, r = length(at.xz); bool skin = r > 0.6 && at.y > 0.14 && at.y < H - 0.13; if (skin && r < 0.70) deep = 1.0; if (skin) { at.xz *= (${f(LUNG.mid)} + (r - ${f(LUNG.mid)}) * deep) / r; at.y = 0.1 + (at.y - 0.1) * tall; up = normalize(vec3(up.x / deep, up.y / tall, up.z / deep)); } else if (at.y > H * 0.5) at.y += h - H; } else at.y += h - H;
     at += vec3(put.x, ${f(LUNGS.plinth)}, ${f(LUNGS.z)});
-  } else if (put.z < 2.5) { at.y = min(at.y + put.y, max(${f(CHAIN.gear)}, 0.0)); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
+  } else if (put.z < 2.5) {
+    if (at.y > ${f(GEAR / 2)}) { float a = put.y * 2.3, c = cos(a), s = sin(a); at.y -= ${f(GEAR)}; at.xy = mat2(c, s, -s, c) * at.xy + vec2(0.0, ${f(CHAIN.gear)}); up.xy = mat2(c, s, -s, c) * up.xy; } else at.y = min(at.y + put.y, ${f(CHAIN.gear)}); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
   else {
     float k = put.x * ${f(long[0] + long[1])}; bool first = k < ${f(long[0])}; float t = first ? k / ${f(long[0])} : (k - ${f(long[0])}) / ${f(long[1])}, sag = first ? ${f(WAY[0][2])} : ${f(WAY[1][2])}; vec3 a = first ? ${V(...WAY[0][0])} : ${V(...WAY[1][0])}, b = first ? ${V(...WAY[0][1])} : ${V(...WAY[1][1])}, p = mix(a, b, t), w = normalize(b - a - vec3(0.0, sag * 4.0 * (1.0 - 2.0 * t), 0.0));
     p.y -= sag * 4.0 * t * (1.0 - t); float swings = sin(3.14159 * t); p.x += swings * 0.09 * sin(uSeconds * 0.47 + (first ? 0.0 : 1.9)); vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), w)), f_ = cross(w, e); if (put.y > 0.5) { vec3 g = e; e = f_; f_ = -g; }

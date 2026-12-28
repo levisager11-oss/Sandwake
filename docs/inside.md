@@ -29,6 +29,8 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 
 - Worked out beforehand by `tools/bake` for each room: `node tools/bake/bake.mjs <room> <samples> <threads>`. 14 samples are good enough to look at; the final 96 to 128 come at the very end. **After any change of the form, `nu`, `nv` or `gives`/`lets` it has to be worked out again**, or the room refuses to appear.
 - It knows: lamps, fires (`fire`), holes and windows (`openings`), surfaces that glow by themselves (`gives`: glowing iron, a lamp of salt), and thin ones that daylight shines through (`lets`: salt, oiled paper, sailcloth). It mixes with the hour: daylight, 24 places of the sun, lamps.
+- `spread` of a surface says how large it lies on the light map, if that shall be another size than its own: finer where one stands before it, coarser far up in the dark; and many bars packed into one piece have to say it.
+- `uFlare` (a uniform of every room, 1): what works in a haven may let all lamps and fires of the hall burn brighter for a moment; people and moving things get it too.
 - `eyes`: how bright one sees in there by day and by night; `burn`: how much of the lamps there is; `white`: what of their colour eyes get used to. A room is right when it looks like a photograph taken in there: deep shadows with something in them, no grey fog, no burnt-out walls, warm lamps against cool daylight.
 - Whatever else gives light (what works, a torch) is added live, and sparingly.
 

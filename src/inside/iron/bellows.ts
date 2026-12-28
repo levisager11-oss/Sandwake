@@ -17,7 +17,7 @@ export interface Bellows {
 }
 export const newBellows = (open = 0): Bellows => ({ turn: 0, speed: 0, breaths: 0, blow: 0, open });
 /** After so many breaths the slab is up. Half a turn of the wheel is one: one lung empties itself while the other one fills. */
-export const BREATHS = 7, FAST = 1.12;
+export const BREATHS = 6, FAST = 0.86;
 /** How the beam stands for a wheel that has turned so far: it hangs on a rod from a pin on the wheel (radians). */
 export function beamAt(turn: number): { beam: number; pin: readonly [number, number]; rod: number } {
   const px = WHEEL.x + WHEEL.crank * Math.sin(turn), py = WHEEL.y + WHEEL.crank * Math.cos(turn); let a = 0; for (let i = 0; i < 3; i++) { const dx = LUNGS.mid + LUNGS.rocker * Math.cos(a) - px; a = Math.asin(Math.max(-0.6, Math.min(0.6, (py + Math.sqrt(ROD * ROD - dx * dx) - LUNGS.beam) / LUNGS.rocker))); }
@@ -50,8 +50,6 @@ export const beam = (): Surface[] => made((k) => {
   // (Struts keep the beam from bending.)
   for (const e of [-1, 1]) straps.push({ at: [[e * arm, 0.18, 0], [0, 0.72, 0]], r: 0.022 }); straps.push({ at: [[0, 0.05, 0], [0, 0.75, 0]], r: 0.05 }); k.bars("beam iron", BAR, straps, 8);
 });
-/** The gear on the wall over the slab, at the origin; its axle points into the hall. */
-export const climber = (): Surface[] => made((k) => { k.gear("climber", PLATES, [0, 0, 0], [0, 0, 1], 0.44, 16, 0.12, 0.10); });
 /** The rod from the pin on the wheel up to the beam: its foot is the origin. */
 export const crankRod = (): Surface[] => made((k) => { k.bars("crank rod", BAR, [{ at: [[0, 0.08, 0], [0, ROD * 0.5, 0], [0, ROD - 0.08, 0]], r: [0.035, 0.055, 0.035], flat: 0.03, up: [0, 0, 1] }, { at: [[0, 0, -0.05], [0, 0, 0.05]], r: 0.095 }, { at: [[0, ROD, -0.05], [0, ROD, 0.05]], r: 0.095 }], 8); });
 /** The wheel, its axle along z: a heavy rim, eight spokes a little bent, and pegs on its rim to turn it by. */
@@ -60,10 +58,12 @@ export const driveWheel = (): Surface[] => made((k) => {
   k.net("wheel rim", PLATES, rim, (_, u, v) => [u * TAU * r, v * 0.5]); k.bars("wheel spokes", BAR, [...Array.from({ length: 8 }, (_, i): Bar => { const a = TAU * i / 8; return { at: [on(a, 0.10), on(a + 0.10, r * 0.45), on(a + 0.06, r - 0.11)], r: [0.055, 0.040, 0.048], flat: 0.035, up: [0, 0, 1] }; }), { at: [[0, 0, -0.75], [0, 0, 0.14]], r: 0.085 }, { at: [[0, 0, -0.12], [0, 0, 0.12]], r: 0.17 }, { at: [on(0, 0, back + 0.06), on(0, crank + 0.08, back + 0.06)], r: [0.11, 0.08], flat: 0.04, up: [0, 0, 1] }, { at: [on(0, crank, back - 0.09), on(0, crank, -0.02)], r: 0.045 }], 8);
   k.bars("wheel pegs", { ...BRIGHT, tint: [0.30, 0.22, 0.15], shine: 0.4 }, Array.from({ length: 8 }, (_, i): Bar => { const a = TAU * (i + 0.5) / 8, q = r - 0.065; return { at: [on(a, q, 0.05), on(a, q, 0.11), on(a, q, 0.20), on(a, q, 0.29), on(a, q, 0.33)], r: [0.020, 0.024, 0.030, 0.027, 0.004] }; }), 8);
 });
-/** The slab before the way behind the bellows, standing on the floor at the origin, its face along +z; a chain leads up from it to the gear (whatever of it is higher than that has been wound up). */
+/** The slab before the way behind the bellows, standing on the floor at the origin, its face along +z; a chain leads up from it to the gear (whatever of it is higher than that has been wound up). The gear itself belongs to it too: it is laid out `GEAR` metres higher, where nothing else is, and brought to its place by whoever draws it. */
+export const GEAR = 100;
 export const slab = (): Surface[] => made((k) => {
   const w = SLAB.half + 0.16, h = SLAB.high + 0.14; k.add("slab", PLATES, 4, 5, (u, v) => [mix(-w, w, u), mix(0.035, h, v), 0.09], (p) => [p[0] + 0.35, p[1] + 0.03]); k.add("slab back", PLATES, 1, 1, (u, v) => [mix(w, -w, u), mix(0.01, h, v), -0.02]); k.bars("slab frame", BAR, [{ at: [[-w, 0, 0.05], [-w, h, 0.05]], r: 0.05, flat: 0.075, up: [0, 0, 1] }, { at: [[w, 0, 0.05], [w, h, 0.05]], r: 0.05, flat: 0.075, up: [0, 0, 1] }, { at: [[-w, h, 0.05], [w, h, 0.05]], r: 0.06, flat: 0.08, up: [0, 0, 1] }, { at: [[-w, 0.095, 0.05], [w, 0.095, 0.05]], r: 0.06, flat: 0.08, up: [0, 0, 1] }, { at: [[-w, h * 0.52, 0.06], [w, h * 0.52, 0.06]], r: 0.045, flat: 0.06, up: [0, 0, 1] }, { at: [[-0.42, h + 0.02, 0.05], [0, h + 0.42, 0.05], [0.42, h + 0.02, 0.05]], r: 0.030 }], 8);
   // (It does not quite reach the floor: whoever looks closely sees that a light burns behind it.)
   k.add("light under it", { ...glowing(CRACK) }, 6, 1, (u, v) => [mix(-SLAB.half, SLAB.half, u), mix(0.002, 0.036, v), 0.03]); k.surfaces[k.surfaces.length - 1].gives = [1.5, 0.84, 0.36];
+  k.gear("climber", PLATES, [0, GEAR, 0.18], [0, 0, 1], 0.44, 14, 0.12, 0.10);
   k.chains("chain", Array.from({ length: 16 }, (_, i): [P3, P3] => [[0, h + 0.40 + i * 0.4, 0.05], [0, h + 0.80 + i * 0.4, 0.05]]), 0.10);
 });
