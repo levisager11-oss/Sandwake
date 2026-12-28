@@ -49,6 +49,8 @@ export interface Pilots {
   readonly group: Object3D;
   /** Every picture: all there are, each always at the same place in the list. `ground`: height of the sand or the floor. */
   show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number): void;
+  /** What they are made of, for whoever draws them in another light (render/inside/visitors.ts); null until it is there. */
+  readonly made: { body: Body; sheet: DataTexture } | null;
   /** For looking at one of the three forms from any distance (0 near, 1 plain, 2 a speck). */
   only: number | null;
   /** Where the head of its flare is, in the world. */
@@ -150,7 +152,9 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
     const a = new InstancedBufferAttribute(new Float32Array(MOST), 1); a.setUsage(DynamicDrawUsage); g.setAttribute("aRow", a); g.instanceCount = 0; rows.push(a);
     const mesh = new Mesh(g, m); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.visible = false; mesh.renderOrder = order; meshes.push(mesh); group.add(mesh);
   };
+  let sewn: Body | null = null;
   function dress(body: Body): void {
+    sewn = body;
     for (let f = 0; f < FORMS; f++) {
       const g = new InstancedBufferGeometry(); g.index = body.geometry.index; for (const name of Object.keys(body.geometry.attributes)) g.setAttribute(name, body.geometry.attributes[name]);
       g.setDrawRange(body.forms[f].from, body.forms[f].count); add(g, dressed, 0.2);
@@ -167,7 +171,7 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
     for (;;) { const s = paint.next(); if (s.done) { sheet.value = s.value; break; } await rest(); }
   }
   const model: Pilots = {
-    ready: build(), group, numbers, only: null,
+    ready: build(), group, numbers, only: null, get made() { return sewn && sheet.value ? { body: sewn, sheet: sheet.value as DataTexture } : null; },
     show(list, origin, light, camera, ground, t, dt) {
       if (meshes.length < 4 || !sheet.value) return;
       const began = performance.now(), counts = [0, 0, 0, 0], e = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements[5] / 1.66, flat = 1 - light.dir.y * light.dir.y;
