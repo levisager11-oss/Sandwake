@@ -47,7 +47,7 @@ const LAST = /* glsl */`
       float s = q.x, x = q.y / ${f(RIVER.half)}, bank = smoothstep(0.55, 1.02, abs(x) + 0.16 * (cloud(vec2(s * 2.3, x * 2.0)) - 0.5)); vec2 bend = vec2(cloud(vec2(s * 1.1 - t * 0.35, q.y * 2.0)), cloud(vec2(s * 1.3 - t * 0.30 + 9.0, q.y * 2.6))) - 0.5;
       float skin_ = clouds(vec2(s * 1.55 - t * 0.55, q.y * 3.1) + bend * 1.5), thread = clouds(vec2(s * 0.9 - t * 0.95, q.y * 9.0 + bend.y * 3.0)), least = mix(0.70, 0.50, smoothstep(2.0, 26.0, s)) + 0.20 * hot - 0.10 * bank;
       float crust = smoothstep(least, least + 0.10, skin_), torn = 1.0 - smoothstep(0.0, 0.035, abs(skin_ - least - 0.05)), crack = smoothstep(0.90, 0.99, 1.0 - abs(2.0 * clouds(vec2(s * 4.2 - t * 0.55, q.y * 7.0) + bend * 2.0) - 1.0));
-      T = 0.96 + 0.16 * (thread - 0.5) - crust * (0.40 - 0.26 * crack) + 0.10 * torn - 0.44 * bank * bank + 0.16 * hot; T = mix(T, 1.06, smoothstep(0.35, 0.8, n.z) * 0.7);
+      T = 0.96 + 0.16 * (thread - 0.5) - crust * (0.40 - 0.26 * crack) + 0.10 * torn - 0.44 * bank * bank + 0.16 * hot; T = mix(T, 1.06, smoothstep(0.35, 0.8, n.z) * 0.5);
     } else if (vHow.w < ${f(CAST + 0.5)}) {
       // Poured, and left alone: a skin with cracks in it, colder at its rim and its ends.
       float one = chance(floor(vec2(vPos.z * 2.3, sign(vPos.x)))), base = vGlow.r > 13.0 ? 0.94 : vGlow.r > 10.0 ? 0.80 : vGlow.r > 2.0 ? 0.55 : 0.30; float n1 = clouds(vPos.xz * vec2(3.1, 5.0) + one * 9.0), n2 = clouds(vPos.xz * vec2(11.0, 13.0)), far = smoothstep(1.6, 2.7, abs(vPos.x)) * step(vPos.y, 0.5);
@@ -59,7 +59,7 @@ const LAST = /* glsl */`
       vec2 k = (vPos.xy - vec2(${f(FURNACE.x)}, ${f(FURNACE.tap)})) * vec2(1.0, 1.15); float d = length(k), row = floor(vPos.y / 0.085), col = vPos.x / 0.26 + 0.5 * mod(row, 2.0); vec2 e = vec2(0.5 - abs(fract(col) - 0.5), 0.5 - abs(fract(vPos.y / 0.085) - 0.5)) * vec2(0.26, 0.085); float gap = smoothstep(0.012, 0.004, min(e.x, e.y));
       T = 0.84 - 0.30 * d + 0.12 * (chance(vec2(row, floor(col))) - 0.5) + 0.16 * (clouds(vPos.xy * 3.0 + vec2(0.0, -t * 0.4)) - 0.5) + 0.10 * gap + 0.20 * hot; T = mix(T, 1.25, smoothstep(0.24, 0.17, d + 0.04 * (cloud(vPos.xy * 14.0 + t) - 0.5)));
     }
-    c = vHow.w > ${f(CRACK - 0.5)} ? vGlow.rgb * uLampTint * (0.55 + 0.6 * cloud(vec2(vPos.x * 3.0, t * 0.8))) * smoothstep(0.35, 0.08, vPos.y) : colour * light * 0.5 + heat(T) * uLampTint * 0.50;
+    c = vHow.w > ${f(CRACK - 0.5)} ? c + vGlow.rgb * uLampTint * (0.6 + 0.6 * cloud(vec2(vPos.x * 3.0, t * 0.8))) * q.y * q.y * smoothstep(1.0, 0.75, abs(q.x)) : colour * light * 0.5 + heat(T) * uLampTint * 0.50;
   }
 #endif
   // Bricks and stone about the mouth of the furnace glow a little themselves.
@@ -107,7 +107,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
     if (at.y < H - 0.02) { float half_ = ${f((LUNG.high - 0.2) / LUNG.folds / 2)}, tall = (h - 0.2) / (H - 0.2), slant = ${f(((LUNG.high - 0.2) / LUNG.folds / 2) ** 2 + LUNG.deep ** 2)}, deep = sqrt(max(slant - half_ * half_ * tall * tall, 0.0004)) / ${f(LUNG.deep)}, r = length(at.xz); bool skin = r > 0.6 && at.y > 0.14 && at.y < H - 0.13; if (skin && r < 0.70) deep = 1.0; if (skin) { at.xz *= (${f(LUNG.mid)} + (r - ${f(LUNG.mid)}) * deep) / r; at.y = 0.1 + (at.y - 0.1) * tall; up = normalize(vec3(up.x / deep, up.y / tall, up.z / deep)); } else if (at.y > H * 0.5) at.y += h - H; } else at.y += h - H;
     at += vec3(put.x, ${f(LUNGS.plinth)}, ${f(LUNGS.z)});
   } else if (put.z < 2.5) {
-    if (at.y > ${f(GEAR / 2)}) { float a = put.y * 2.3, c = cos(a), s = sin(a); at.y -= ${f(GEAR)}; at.xy = mat2(c, s, -s, c) * at.xy + vec2(0.0, ${f(CHAIN.gear)}); up.xy = mat2(c, s, -s, c) * up.xy; } else at.y = min(at.y + put.y, ${f(CHAIN.gear)}); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
+    if (at.y > ${f(GEAR / 2)}) { float a = put.y * 2.3, c = cos(a), s = sin(a); at.y -= ${f(GEAR)}; at.xy = mat2(c, s, -s, c) * at.xy + vec2(0.0, ${f(CHAIN.gear)}); up.xy = mat2(c, s, -s, c) * up.xy; } else if (at.y > 0.012) at.y = min(at.y + put.y, ${f(CHAIN.gear)}); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
   else {
     float k = put.x * ${f(long[0] + long[1])}; bool first = k < ${f(long[0])}; float t = first ? k / ${f(long[0])} : (k - ${f(long[0])}) / ${f(long[1])}, sag = first ? ${f(WAY[0][2])} : ${f(WAY[1][2])}; vec3 a = first ? ${V(...WAY[0][0])} : ${V(...WAY[1][0])}, b = first ? ${V(...WAY[0][1])} : ${V(...WAY[1][1])}, p = mix(a, b, t), w = normalize(b - a - vec3(0.0, sag * 4.0 * (1.0 - 2.0 * t), 0.0));
     p.y -= sag * 4.0 * t * (1.0 - t); float swings = sin(3.14159 * t); p.x += swings * 0.09 * sin(uSeconds * 0.47 + (first ? 0.0 : 1.9)); vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), w)), f_ = cross(w, e); if (put.y > 0.5) { vec3 g = e; e = f_; f_ = -g; }
