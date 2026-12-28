@@ -5,7 +5,7 @@ import { noise } from "../../world/noise";
 import { heave, rowsOf, standsOut } from "./rock";
 
 /** The rock of the wall (its colour comes from its bed: canyon.glsl.ts), smoothed by hand where people live in it; mud and straw; boards; timber, old and pale; rope. */
-export const ROCK = of(ASHLAR, [0.57, 0.365, 0.255], 1.0, 0.03), HEWN = of(WORN, [0.57, 0.365, 0.255], 1.5, 0.031), MUD = of(LIMED, [0.72, 0.575, 0.43], 0.9, 0.02), BOARDS = of(COURSES, [0.50, 0.385, 0.275], 0.55, 0.06), DARK_BOARDS = of(COURSES, [0.30, 0.215, 0.15], 0.55, 0.06);
+export const ROCK = of(ASHLAR, [0.64, 0.475, 0.365], 0.9, 0.03), HEWN = of(WORN, [0.64, 0.475, 0.365], 1.4, 0.031), MUD = of(LIMED, [0.72, 0.575, 0.43], 0.9, 0.02), BOARDS = of(COURSES, [0.50, 0.385, 0.275], 0.55, 0.06), DARK_BOARDS = of(COURSES, [0.30, 0.215, 0.15], 0.55, 0.06);
 export const TRUNK: Stuff = { skin: 2, size: 1.7, tint: [0.33, 0.235, 0.155], shine: 0.07, rough: 0.9 }, POLE: Stuff = { skin: 2, size: 1.4, tint: [0.44, 0.33, 0.22], shine: 0.07, rough: 0.8 }, DARK: Stuff = { skin: 2, size: 1.6, tint: [0.19, 0.13, 0.088], shine: 0.09, rough: 0.8 };
 export const ROPE: Stuff = { skin: WOVEN, size: 0, tint: [0.46, 0.35, 0.215], shine: 0.05, rough: 1 };
 /** Wicker: withies over and under. (Drawn by the shader, that knows it by how much it shines.) `size`: how wide its strands are (m). */
@@ -13,7 +13,7 @@ export const wicker = (tint: P3 = [0.42, 0.29, 0.165], size = 0.022): Stuff => (
 /** A picture that is woven, not painted: `n` its number, 0 to 3 the great cloth from below upwards. */
 export const tapestry = (n: number): Stuff => ({ skin: PAINTED, size: n, tint: [1, 1, 1], shine: 0.0, rough: 1 });
 /** The dyes of the village. */
-export const TERRA: P3 = [0.46, 0.155, 0.075], RUST: P3 = [0.33, 0.085, 0.045], SAFFRON: P3 = [0.60, 0.33, 0.065], ROSE: P3 = [0.52, 0.225, 0.175], CREAM: P3 = [0.74, 0.65, 0.50], WOAD: P3 = [0.075, 0.145, 0.27], NIGHT: P3 = [0.035, 0.055, 0.135], TEAL: P3 = [0.085, 0.215, 0.215], MOSS: P3 = [0.20, 0.225, 0.095], PLUM: P3 = [0.17, 0.055, 0.095];
+export const TERRA: P3 = [0.44, 0.165, 0.10], RUST: P3 = [0.29, 0.10, 0.065], SAFFRON: P3 = [0.58, 0.355, 0.115], ROSE: P3 = [0.53, 0.29, 0.23], CREAM: P3 = [0.72, 0.63, 0.49], WOAD: P3 = [0.125, 0.195, 0.285], NIGHT: P3 = [0.055, 0.075, 0.135], TEAL: P3 = [0.135, 0.235, 0.225], MOSS: P3 = [0.255, 0.265, 0.135], PLUM: P3 = [0.195, 0.085, 0.115];
 export const DYES: readonly P3[] = [TERRA, SAFFRON, WOAD, ROSE, CREAM, RUST, TEAL, MOSS, NIGHT, PLUM];
 export const wool = (tint: P3, size = 0): Stuff => ({ skin: WOVEN, size, tint, shine: 0, rough: 1 });
 
@@ -80,10 +80,10 @@ export function kit(surfaces: Surface[], m: Make): Kit {
       push(name, stuff, round, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * TAU * wide * (list[t][3] ?? 1) + t * 0.77, D[Math.max(0, r)] * (list[t][3] ?? 1) + t * 0.37]; }, [TAU * wide * big, s.nv * Math.max(0.09, Math.min(0.2, D[D.length - 1] / outline.length))]);
     },
     skeins(name, dye, list) {
-      // (A loop of many threads: narrow where it lies over the pole, wide and full below, drawn in again at its foot.)
-      const F = [[0.00, 0.36, 0.70], [0.10, 0.56, 0.74], [0.50, 0.88, 0.82], [0.86, 1.00, 1.00], [1.00, 0.30, 0.40]] as const;
-      const s = strung(list.map(([x, top, z, long, wide, turn], i) => F.slice().reverse().map(([d, w, t]): Row => { const c = Math.cos(turn), q = Math.sin(turn), sway = 0.02 * Math.sin(i * 2.7) * d; return (u) => { const a = TAU * u, ridge = 1 + 0.10 * Math.sin(a * 3 + i + d * 2), px = Math.sin(a) * wide * w * ridge + sway, pz = Math.cos(a) * 0.052 * t * ridge * (wide / 0.1); return [x + c * px + q * pz, top + 0.035 - long * d, z - q * px + c * pz]; }; })));
-      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 8, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[4 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.11]);
+      // (A loop of many threads, thrown over the pole: flat, two strands with a fold between them, wider below, and no two of them hang alike.)
+      const F = [[0.00, 0.50, 0.85], [0.10, 0.66, 0.80], [0.46, 0.80, 0.72], [0.88, 1.00, 0.95], [1.00, 0.72, 0.55]] as const;
+      const s = strung(list.map(([x, top, z, long, wide, turn], i) => F.slice().reverse().map(([d, w, t]): Row => { const c = Math.cos(turn), q = Math.sin(turn), dice = Math.sin(i * 12.9) * 0.5 + 0.5, twist = 0.55 * (dice - 0.5) * d, sway = 0.03 * Math.sin(i * 2.7 + d * 2) * d, hem = 0.05 * Math.sin(i * 5.1); return (u) => { const a = TAU * u, sx = Math.sin(a), cz = Math.cos(a), waist = 1 - 0.42 * Math.exp(-((sx / 0.34) ** 2)) * (0.35 + 0.65 * d), px0 = sx * wide * w * (0.88 + 0.24 * dice), pz0 = cz * 0.036 * t * waist, px = px0 * Math.cos(twist) + pz0 * Math.sin(twist) + sway, pz = -px0 * Math.sin(twist) + pz0 * Math.cos(twist); return [x + c * px + q * pz, top + 0.022 - long * d * (1 + hem * sx * d), z - q * px + c * pz]; }; })));
+      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 12, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[4 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.11]);
     },
     rock(name, place, x0, x1, y0, y1, { out = 0.30, shape, doors = [], step = 0.62, rows = 0.62, stuff = ROCK } = {}) {
       // Round every opening it is plain, so that the pieces fit together; from there on it becomes itself again.

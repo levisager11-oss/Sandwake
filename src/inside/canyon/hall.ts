@@ -13,6 +13,8 @@ const { east: E, north: N, south: S } = CLEFT;
 const EAST: Place = (x, y, o) => [E - o, y, x], NORTH: Place = (x, y, o) => [x, y, N + o], SOUTH: Place = (x, y, o) => [-x, y, S - o], FACE: Place = (x, y, o) => front(x, y, o);
 /** High up the cleft draws together. */
 const leans = (y: number): number => 2.3 * smooth(9.5, 17.5, y) ** 1.6;
+/** And there it has no corners: they are filled up, the more the nearer one comes to them (`d`: how far it still is). */
+const round_ = (d: number, y: number): number => 1.9 * smooth(6.9, 9.6, y) * smooth(2.4, -0.2, d) ** 2;
 /** Behind the loom the rock lies farther back. */
 const niche = (x: number): number => -CLEFT.niche * smooth(-4.20, -3.70, x) * smooth(4.0, 3.5, x);
 
@@ -21,9 +23,9 @@ export function canyonHall(): Room {
 
   // --- The rock ----------------------------------------------------------------------------------------------------------------
   const door = (x: number, y: number): Way => ({ x, y, half: DOOR.half + 0.005, tall: DOOR.high + 0.008, tip: DOOR.tip, deep: 0.62, wide: 1.75, high: 2.95, way: HEWN });
-  k.rock("east", EAST, N - 0.1, S + 0.1, L1 - 0.2, 17.5, { shape: (x, y) => leans(y) + 0.25 * Math.sin(x * 0.55 + 1) * smooth(5, 9, y), doors: [{ x: KITCHEN.z, y: L1, half: KITCHEN.half, tall: KITCHEN.tall, tip: 0.55, deep: KITCHEN.deep, wide: 1.75, high: 2.75 }, door(-3.3, L2), door(3.3, L2)], step: 0.72, rows: 0.9 });
+  k.rock("east", EAST, N - 0.1, S + 0.1, L1 - 0.2, 17.5, { shape: (x, y) => leans(y) + 0.25 * Math.sin(x * 0.55 + 1) * smooth(5, 9, y) + round_(6.3 - x, y), doors: [{ x: KITCHEN.z, y: L1, half: KITCHEN.half, tall: KITCHEN.tall, tip: 0.55, deep: KITCHEN.deep, wide: 1.75, high: 2.75 }, door(-3.3, L2), door(3.3, L2)], step: 0.72, rows: 0.9 });
   k.rock("north", NORTH, -5.85, E + 0.1, L1 - 0.2, 18.6, { shape: (x) => niche(x), doors: [{ x: HATCH.x, y: L3, half: HATCH.half, tall: HATCH.tall, tip: 0.9, deep: 0.75, wide: 0.80, high: 2.55, way: ROCK }, { ...door(5.85, L2), wide: 1.25 }], step: 0.6, rows: 0.9 });
-  k.rock("south", SOUTH, -E - 0.1, 8.25, L1 - 0.2, 17.5, { shape: (_, y) => leans(y) * 0.8, doors: [{ x: 0, y: L1, half: GATE.half, tall: GATE.tall, tip: 0.9, deep: GATE.deep, wide: 1.95, high: 3.55, way: HEWN }, { x: -LOOKOUT.x, y: LOOKOUT.sill, half: LOOKOUT.half, tall: LOOKOUT.high, tip: 1, deep: LOOKOUT.deep, wide: 1.1, high: 2.6, way: HEWN }], step: 0.72, rows: 0.9 });
+  k.rock("south", SOUTH, -E - 0.1, 8.25, L1 - 0.2, 17.5, { shape: (x, y) => leans(y) * 0.8 + round_(x + 7.2, y), doors: [{ x: 0, y: L1, half: GATE.half, tall: GATE.tall, tip: 0.9, deep: GATE.deep, wide: 1.95, high: 3.55, way: HEWN }, { x: -LOOKOUT.x, y: LOOKOUT.sill, half: LOOKOUT.half, tall: LOOKOUT.high, tip: 1, deep: LOOKOUT.deep, wide: 1.1, high: 2.6, way: HEWN }], step: 0.72, rows: 0.9 });
   // Before the loom the floor ends, and the rock goes on down.
   k.rock("deep north", NORTH, -4.35, 4.1, -10.5, L1 - 0.2, { shape: (x) => niche(x), rows: 1.0, step: 0.8 }); k.rock("deep east", (x, y, o) => [3.78 - o, y, x], -6.9, 0.3, -10.5, L1 - 0.06, { out: 0.22, rows: 1.0, step: 0.9 });
   // The roof: an overhang of beds, each a little farther out than the one below it, and in it the crack.
@@ -56,7 +58,7 @@ export function canyonHall(): Room {
     // The light that comes up from below, past the edge of the floor.
     openings.push({ kind: "window", turn: FRONT.turn, near: FRONT.far, far: FRONT.far + 0.12, wide: 12, low: -9.5, high: -0.5, aside: 6.2 - FRONT.foot });
     // Cloths that somebody has drawn before them, against the sun: thin, and it shines through.
-    VEILS.forEach(({ s0, s1, y0, y1 }, i) => { const n = surfaces.length, dye = ([[0.80, 0.72, 0.58], [0.72, 0.42, 0.14], [0.74, 0.60, 0.44]] as P3[])[i], a = front(s0, y1, 0.20), b = front(s1, y1, 0.20); const folds = (s1 - s0) * 1.7, w = s1 - s0, h = y1 - y0; void a; void b; m.add("veil " + i + " cloth", { skin: WOVEN, size: i === 0 ? 0.55 : 0, tint: dye, shine: 0, rough: 1 }, Math.ceil(folds * 6), 8, (u, v) => front(mix(s0, s1, u), mix(y0 + 0.10 * Math.sin(u * 9), y1, v), 0.20 + (0.055 * Math.sin(u * TAU * folds + i) + 0.03 * Math.sin(u * TAU * folds * 0.37 + i * 2)) * (1.3 - 0.6 * v) + 0.10 * (1 - v) ** 2), (_, u, v) => [u * w, v * h], 0.45); since(n, (s) => { s.lets = [dye[0] * 0.42, dye[1] * 0.40, dye[2] * 0.36]; }); });
+    VEILS.forEach(({ s0, s1, y0, y1 }, i) => { const n = surfaces.length, dye = ([[0.80, 0.72, 0.58], [0.72, 0.42, 0.14], [0.74, 0.60, 0.44]] as P3[])[i], a = front(s0, y1, 0.20), b = front(s1, y1, 0.20); const folds = (s1 - s0) * 1.7, w = s1 - s0, h = y1 - y0; void a; void b; m.add("veil " + i + " cloth", { skin: WOVEN, size: i === 0 ? 0.55 : 0, tint: dye, shine: 0, rough: 1 }, Math.ceil(folds * 6), 8, (u, v) => front(mix(s0, s1, u), mix(y0 + 0.10 * Math.sin(u * 9), y1, v), 0.20 + (0.085 * Math.sin(u * TAU * folds + i + 0.5 * Math.sin(v * 3)) + 0.04 * Math.sin(u * TAU * folds * 0.37 + i * 2)) * (1.25 - 0.7 * v) + 0.10 * (1 - v) ** 2), (_, u, v) => [u * w, v * h], 0.45); since(n, (s) => { s.lets = [dye[0] * 0.17, dye[1] * 0.16, dye[2] * 0.14]; }); });
     k.logs("veil poles", POLE, VEILS.map(({ s0, s1, y1 }) => [[front(s0 - 0.12, y1 + 0.03, 0.2), front(s1 + (s1 > 10 ? 0.05 : 1.6), y1 + 0.03, 0.2)], 0.022] as const), { round: 6, step: 3 });
   }
 
@@ -142,10 +144,11 @@ export function canyonHall(): Room {
   {
     const rows: [P3, [number, number, number, number, number, number][]][] = DYES.map((d) => [d, []]), hang = (x: number, y: number, z: number, long: number, wide: number, turn: number, dye: number): void => { rows[dye][1].push([x, y, z, long, wide, turn]); };
     // Under the edge of the gallery, on the pole over the gate, along the rail.
-    const order = [4, 4, 1, 1, 1, 0, 0, 5, 5, 3, 3, 3, 9, 2, 2, 8, 8, 6, 6, 7]; for (let i = 0; i < 20; i++) hang(3.62, 3.92, -0.72 + i * 0.255, 0.72 + 0.10 * Math.sin(i * 2.3), 0.095, Math.PI / 2, order[i]); for (let i = 0; i < 9; i++) hang(-6.6 + i * 0.27, L2 - 0.62, G.north - 0.18, 0.74 + 0.08 * Math.sin(i * 1.9), 0.10, 0, [2, 2, 8, 6, 6, 4, 4, 1, 0][i]);
-    const line_ = (a: P3, b: P3, sag: number, t: number): P3 => [mix(a[0], b[0], t), mix(a[1], b[1], t) - sag * Math.sin(Math.PI * t), mix(a[2], b[2], t)], A: P3 = [3.88, 7.7, -1.6], Z: P3 = front(9.25, 7.75, 0.2); for (let i = 0; i < 15; i++) { const t = 0.10 + i * 0.043 + (i > 7 ? 0.10 : 0), p = line_(A, Z, 0.55, t); hang(p[0], p[1], p[2], 0.82 + 0.1 * Math.sin(i * 1.7), 0.105, 0.08, [0, 0, 5, 1, 1, 4, 4, 3, 2, 2, 6, 8, 8, 9, 3][i]); }
+    const order = [4, 4, 1, 1, 1, 0, 0, 5, 5, 3, 3, 3, 9, 2, 2, 8, 8, 6, 6, 7]; for (let i = 0; i < 20; i++) hang(3.62, 3.92, -0.72 + i * 0.255, 0.80 + 0.10 * Math.sin(i * 2.3), 0.10, Math.PI / 2, order[i]); for (let i = 0; i < 9; i++) hang(-6.6 + i * 0.27, L2 - 0.62, G.north - 0.18, 0.74 + 0.08 * Math.sin(i * 1.9), 0.10, 0, [2, 2, 8, 6, 6, 4, 4, 1, 0][i]);
+    // High up along the front, where the air dries them.
+    for (let i = 0; i < 9; i++) { const p = front(7.75 + i * 0.30 + (i > 4 ? 0.35 : 0), L3 - 0.16, G.top + 0.16); hang(p[0], p[1], p[2], 0.92 + 0.1 * Math.sin(i * 1.7), 0.105, -(Math.PI / 2 - 0.204), [0, 5, 0, 1, 4, 2, 2, 8, 6][i]); }
     rows.forEach(([dye, list], i) => { if (list.length) k.skeins("skeins " + i, dye, list); });
-    k.logs("drying poles", POLE, [[[[3.62, 3.93, -1.1], [3.61, 3.90, 1.6], [3.62, 3.94, 4.5]], 0.024], [[[-7.0, L2 - 0.60, G.north - 0.18], [-3.9, L2 - 0.62, G.north - 0.18]], 0.022], [[0, 0.17, 0.33, 0.5, 0.67, 0.83, 1].map((t) => line_(A, Z, 0.55, t)), 0.012], [[[3.62, 3.95, -0.98], [3.80, L2 - 0.2, -0.98]], 0.012], [[[3.62, 3.95, 4.3], [3.80, L2 - 0.2, 4.3]], 0.012], [[A, [3.9, L2 + 1.0, -1.6]], 0.03]], { round: 5, step: 2.4 });
+    k.logs("drying poles", POLE, [[[[3.62, 3.93, -1.1], [3.61, 3.90, 1.6], [3.62, 3.94, 4.5]], 0.024], [[[-7.0, L2 - 0.60, G.north - 0.18], [-3.9, L2 - 0.62, G.north - 0.18]], 0.022], [[front(7.45, L3 - 0.15, G.top + 0.16), front(10.9, L3 - 0.15, G.top + 0.16)], 0.02], [[[3.62, 3.95, -0.98], [3.80, L2 - 0.2, -0.98]], 0.012], [[[3.62, 3.95, 4.3], [3.80, L2 - 0.2, 4.3]], 0.012]], { round: 5, step: 2.4 });
     // Baskets full of wool.
     const basket = [[0.17, 0], [0.235, 0.10], [0.265, 0.24], [0.262, 0.33], [0.278, 0.352], [0.252, 0.350], [0.235, 0.24], [0, 0.14]] as const, B: [number, number, number, number, number][] = [[-4.62, 0, -3.95, 1.05, 0], [4.9, 0, 3.2, 1.22, 0.4], [4.85, 0, 2.35, 1.1, 1.3], [6.6, L2, 5.85, 1.0, 0.6], [4.3, L2, -5.3, 1.0, 0.2]]; k.pots("baskets", wicker([0.45, 0.31, 0.18], 0.019), basket, B, { round: 20 });
     const balls: [number, number, number, number, number][][] = DYES.map(() => []); B.forEach(([x, y, z, s], j) => { for (let i = 0; i < 6; i++) { const a = i * 2.4 + j, r = i ? 0.135 * s : 0; balls[(j * 3 + (i >> 1)) % DYES.length].push([x + Math.sin(a) * r, y + (0.20 + (i ? 0.03 * (i % 2) : 0.09)) * s, z + Math.cos(a) * r, 0.95 + 0.15 * Math.sin(i * 3), a]); } }); balls.forEach((l, i) => { if (l.length) k.pots("balls " + i, wool(DYES[i]), [[0.03, 0.01], [0.078, 0.055], [0.066, 0.118], [0, 0.150]], l, { round: 9 }); });
@@ -175,7 +178,7 @@ export function canyonHall(): Room {
   void onFloor; void BRASS; void WOOD; void MOSS; void NIGHT; void PLUM; void TEAL; void TERRA; void ROSE; void CREAM;
 
   return {
-    name: "canyon-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: S + 0.75, yaw: -0.05 }, side: 1024, eyes: [6.4, 5.2], burn: [0.12, 0.36], probes: { from: [-7.4, 0.5, -5.2], to: [6.6, 11.7, 7.6], step: 1.3, up: 1.6 },
+    name: "canyon-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: S + 0.75, yaw: -0.05 }, side: 1024, eyes: [7.0, 5.2], burn: [0.13, 0.36], white: [0.94, 1.0, 1.12], probes: { from: [-7.4, 0.5, -5.2], to: [6.6, 11.7, 7.6], step: 1.3, up: 1.6 },
     floor: floorAt, solid: (at, y) => fenced(at, y, () => true),
   };
 }

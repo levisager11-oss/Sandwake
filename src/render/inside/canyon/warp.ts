@@ -15,11 +15,11 @@ export function showWarp(hall: Shown): { show(): void } {
 void main() { vAt = position; vSheet = aSheet; float k = clamp((position.y - ${LOW.toFixed(1)}) / ${(HIGH - LOW).toFixed(2)}, 0.0, 1.0) * ${(LIGHTS - 1).toFixed(1)}; vLit = vec3(0.0); for (int i = 0; i < ${LIGHTS}; i++) vLit += uLit[i] * max(0.0, 1.0 - abs(k - float(i))); gl_Position = projectionMatrix * viewMatrix * uRoom * vec4(position, 1.0); }`,
     fragmentShader: ROOM_HEAD + `in vec3 vAt, vLit; flat in float vSheet; out vec4 oColour;\n${hall.sunlit}
 void main() {
-  const float S = 0.0125, W = 0.0036; float x = vAt.x / S + 0.5 * vSheet, px = max(length(vec2(dFdx(vAt.x), dFdy(vAt.x))), 1e-5), j = floor(x), off = (x - j - 0.5) * S, dice = fract(sin(j * 12.9898 + vSheet) * 43758.5453), w = W * (0.8 + 0.4 * dice);
+  const float S = 0.0125, W = 0.0042; float x = vAt.x / S + 0.5 * vSheet, px = max(length(vec2(dFdx(vAt.x), dFdy(vAt.x))), 1e-5), j = floor(x), off = (x - j - 0.5) * S, dice = fract(sin(j * 12.9898 + vSheet) * 43758.5453), w = W * (0.8 + 0.4 * dice);
   float one = clamp((w * 0.5 + px * 0.5 - abs(off)) / px, 0.0, 1.0) * min(1.0, w / px), all = mix(one, W / S, smoothstep(0.30, 0.75, px / S));
   // (Seen from the side the sheet is denser; and every hundred threads one bundle has been dyed.)
   float side = abs(normalize(uEyeAt - vAt).z); all = 1.0 - pow(1.0 - all, 1.0 / max(side, 0.25)); float round_ = mix(1.0, 0.55 + 0.45 * sqrt(max(0.0, 1.0 - 3.6 * off * off / (w * w))), smoothstep(0.7, 0.2, px / w)), bundle = smoothstep(0.47, 0.49, abs(fract(vAt.x / 1.04 + 0.31) - 0.5));
-  vec3 c = mix(vec3(0.80, 0.71, 0.56) * (0.82 + 0.36 * mix(dice, 0.5, smoothstep(0.3, 0.7, px / S))), vec3(0.50, 0.16, 0.08), bundle * 0.8) * round_ * (vLit * 1.35 + uSunTint_ * 0.42 * 0.75 * sunlit(vAt + vec3(0.0, 0.0, 0.03))); c *= mix(1.0, 0.6, vSheet);
+  vec3 c = mix(vec3(0.88, 0.80, 0.66) * (0.82 + 0.36 * mix(dice, 0.5, smoothstep(0.3, 0.7, px / S))), vec3(0.50, 0.20, 0.12), bundle * 0.6) * round_ * (vLit * 2.4 + uSunTint_ * 0.42 * 1.0 * sunlit(vAt + vec3(0.0, 0.0, 0.03))); c *= mix(1.0, 0.6, vSheet);
   oColour = vec4(max(c, 0.0) * all, all);
 }` })), 4);
   return { show() { for (let i = 0; i < LIGHTS; i++) { hall.probe(-0.2, LOW + (HIGH - LOW) * i / (LIGHTS - 1), LOOM.z + 0.6, probe); lit[i].setRGB(probe[0] + probe[6], probe[1] + probe[7], probe[2] + probe[8]); } } };
