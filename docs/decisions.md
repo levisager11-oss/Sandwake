@@ -447,3 +447,17 @@ The owner measured (iPhone 17: 60 pictures a second in the hall, also under the 
 - **The picture of six** appears when one has taken a tile, the new one slides into its place, and it stands small in a corner of the map from then on; a tap makes it large. The place all boats are bound for lies where four tiles meet.
 - Two badges: *A Piece of Blue* and *The Whole Picture*.
 - The other lands lie some fifty kilometres from the start. How one gets to hear of a haven that far away has to be decided with the next inside.
+
+### Part 4: five more insides (from 2026-12-28 on)
+
+The owner said "go on". The house behind a gate has become something every land fills in its own way (`docs/inside.md`); the dunes were compared picture by picture before and after: not one dot differs. Ironworks, canyon and coast are built side by side by helpers, the salt by the lead, the abandoned haven after them.
+
+**The salt: the long white house.**
+
+- One long hall, 34 m, under the ribs and the backbone of a whale: that the sea was here can be seen before anybody has found anything. Daylight comes only through panes of salt sawn thin, seven to a side and a round one at each end, golden when the sun stands low, blue at night.
+- Four pools in a row and a deep basin, each with the colour its brine would have. What works are the sluices: one wheel opens them, the pools run into each other, the basin runs dry, and the hatch at the bottom that the water held shut swings open. So the thing that works *is* the way to the hidden room; whoever is shown the way is led to the wheel, and then to the steps. The steps, and a hatch down there, can be seen through the water all the time.
+- The hidden room lies under the crust of the lake: a calendar of 364 shells in thirteen rings of twenty-eight, the smallest in the middle.
+- The other rooms: a boiling house; a room to rest whose light comes out of blocks of rose salt; a garden of dry boughs on which salt has grown.
+- The water does not draw the hall a second time. For every point of it a ray is followed up to walls, panes, ribs and lamps, which are known as formulas; so it is right for every pool, whatever its height, and costs one plain surface.
+
+**For all of them.** Light can come through walls (`lets`) and out of things (`gives`); in white rooms it is followed twelve times instead of four. What hangs free and is tiny takes the light of its place. A room that cannot be made no longer keeps the others waiting. The first haven of every land is known by name, so that the trail leads there: beyond the edge of the map stands a wave with an arrow and the distance.
