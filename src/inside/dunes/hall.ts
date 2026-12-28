@@ -204,7 +204,7 @@ const planks = 11, deep = HALL.r + 0.12 - ri; for (let k = 0; k < planks; k++) {
       const B = 0.34; let r = Math.hypot(at.x, at.z) || 1e-6, a = angle(at.x, at.z); const to = (a2: number, r2: number): void => { a = a2; r = r2; at.x = Math.sin(a) * r; at.z = Math.cos(a) * r; };
       if (y > 3.4 && over(a) > GALLERY.to - 0.03) {
         // On the balcony: between its railing and the wall, round the bench, up to the window.
-        const o = Math.min(over(a), BALCONY.to - 0.38 / r), past = o > GALLERY.to + 0.30 / r; let q = clamp(r, (past ? BALCONY.inner + 0.06 : inner) + B, HALL.r - 0.30), t = o; const am = LOOKOUT.turn + TAU, da = (t - am) * q, dr = q - LOOKOUT.seat; if (Math.abs(da) < 0.86 + 0.26 && Math.abs(dr) < 0.19 + 0.26) { if (0.45 - Math.abs(dr) < 1.12 - Math.abs(da)) q = LOOKOUT.seat + 0.45; else t = am + Math.sign(da || 1) * 1.12 / q; } to(t, q); return;
+        const o = Math.min(over(a), BALCONY.to - 0.38 / r), end = GALLERY.to - 0.03, wide = BALCONY.inner + 0.06 + B; let q = clamp(r, inner + B, HALL.r - 0.30), t = o; /* (Beside it there is nothing under one's feet: from the gallery onto it one goes along the wall.) */ if (q < wide) { if ((o - end) * q < wide - q) t = end; else q = wide; } const am = LOOKOUT.turn + TAU, da = (t - am) * q, dr = q - LOOKOUT.seat; if (Math.abs(da) < 0.86 + 0.26 && Math.abs(dr) < 0.19 + 0.26) { if (0.45 - Math.abs(dr) < 1.12 - Math.abs(da)) q = LOOKOUT.seat + 0.45; else t = am + Math.sign(da || 1) * 1.12 / q; } to(t, q); return;
       }
       const high = a > GALLERY.from - 0.02 && y > 3.4, onStair = !high && a >= STAIR.from - 0.02 && a <= GALLERY.from + 0.02 && r > r0 - 0.2 && y > steep(a) - 1.3 && steep(a) > 0.45;
       if (high) {
