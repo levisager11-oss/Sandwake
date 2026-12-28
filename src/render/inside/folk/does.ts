@@ -193,7 +193,7 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     const wag = 0.015 * noise(t * 0.8, 5, 727); v[BREAST] += 0.22 * clamp(Math.atan2(ax, -az), -1, 1); touch(d, v, b, 0, ax, ay + wag, az, G, 0.0, 0.95, 1, 0.5285); focus = 0.5;
   } else if (does === "plays" && !walks) {
     // A hand goes to the hollow, takes, and lets go at the next; else it rests, and now and then a chin is propped.
-    const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(d, v, b, 0, ax, ay + 0.012 + lift, az, G, 0.55, pinch, 0.25); }
+    /* (The way of the hand is told by the game, over the rim and from hollow to hollow: whatever were added here would leave the stones hanging under it.) */ const pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(d, v, b, 0, ax, ay + 0.004, az, G, 0.55, pinch, 0.25); }
     const muses = pauses(d, 6, 0.07, 0.02) * (1 - G * 0.6); if (muses > 0) { const h = v[HIPS + 1]; reach(1, -0.060 + 0.6 * Math.sin(v[BREAST]), h + 0.445, v[HIPS + 2] - 0.300 + 0.15 * v[BREAST + 1], 0.55, 0.40, 0.55, 0.75, 0.1, muses, 0.5, 0.95, 0.0); } focus = hasAt ? 1 : 0.6; if (!hasAt) { fx = 0; fy = 0.35; fz = -0.55; focus = 0.75; }
   } else if (does === "rakes" && hasAt && !walks) {
     rakes(d, v, bends, reach, G); focus = 1; if (pauses(d, 15, 0.05, 0.30) > 0) focus = 0.35; tool = "rake";
