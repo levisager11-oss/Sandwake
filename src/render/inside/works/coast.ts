@@ -1,7 +1,7 @@
 // What works in the houses in the sea (inside/coast/lamp.ts), drawn: the lens with its brass, the wheel that turns it, the four beams of its light, she over the gate on whom one of them falls, and the last piece of light that goes on from her to a door.
 // And the nets on the walls, whose cords are too fine for the mesh of a room.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, RawShaderMaterial, ShaderMaterial, Vector3, type IUniform, type Vector4 } from "three";
-import { FIGURE, HALL, LENS, LIGHTS, SECRET, shell, UPPER, WHEEL } from "../../../inside/coast/hall";
+import { FIGURE, HALL, LENS, LIGHTS, SECRET, shell, UPPER, WHEEL } from "../../../inside/coast/shape";
 import { AWAY, doorPlace, figurehead, glassAt, lensFrame, lensWheel, moveLeaf, newLens, turnLens } from "../../../inside/coast/lamp";
 import { NETS } from "../../../inside/coast/nets";
 import { DIPS, OUTSIDE } from "../coast.glsl";
@@ -32,15 +32,15 @@ void main() {
   { float b = dot(vP.xz, dg.xz), l = max(dot(dg.xz, dg.xz), 1e-3), t = -b / l + sqrt(max(b * b / (l * l) - (dot(vP.xz, vP.xz) - 1.30) / l, 0.0)); vec3 q = vP + dg * t; float e = abs(fract((turnOf(vec2(q.z, q.x)) - uLamp.x) / 0.7853982) - 0.5); c *= mix(0.45, 1.0, smoothstep(0.02, 0.06, e)) * (0.86 + 0.14 * sin(q.y * 58.0) * (1.0 - w)) * mix(0.5, 1.0, smoothstep(0.02, 0.05, abs(abs(q.y - ${f(LENS.y)}) - 0.62))); }
   c *= vec3(0.80, 0.97, 0.90) * edge;
   // The flame, as large as the glass makes it.
-  vec3 o = vec3(0.0, ${f(LENS.y)}, 0.0) - vP; float away = length(o - dg * dot(o, dg)), burns = mix(0.10, 1.0, uLamp.y) * (0.93 + 0.07 * sin(uSeconds * 9.0) * sin(uSeconds * 5.3)); c += vec3(1.0, 0.74, 0.40) * burns * (6.5 * exp(-away * away * 210.0) + 0.55 * exp(-away * away * 16.0) + 0.10) * mix(0.6, 1.0, edge);
+  vec3 o = vec3(0.0, ${f(LENS.y)}, 0.0) - vP; float away = length(o - dg * dot(o, dg)), burns = mix(0.10, 1.0, uLamp.y) * (0.93 + 0.07 * sin(uSeconds * 9.0) * sin(uSeconds * 5.3)); c += vec3(1.0, 0.74, 0.40) * burns * (6.5 * exp(-away * away * 210.0) + 0.75 * exp(-away * away * 13.0) + 0.030) * mix(0.35, 1.0, edge);
   // Its faces throw something back, and every edge has a light of its own; where the sun falls in it breaks into colours.
   vec3 N = normalize(n + out_ * (core ? 0.0 : (fr - 0.35) * 0.9)), r = reflect(-v, N); float ndv = max(dot(N, v), 0.0), back = 0.045 + 0.85 * pow(1.0 - ndv, 5.0), hot = pow(max(dot(r, uSunAt), 0.0), 90.0) * step(0.0, uSunAt.y); c += round_(vP, r) * back + uSunTint_ * hot * 0.16 + (1.0 - edge) * (uSkyTint * 0.035 + uWood * 0.6);
-  if (uSunAt.y > 0.0) { float x = fr + 0.6 * dot(v, side) + 0.35 * h, y = fract(x * 0.9 + ring * 0.13); c += clamp(vec3(1.5 - abs(y * 4.0 - 0.9), 1.5 - abs(y * 4.0 - 2.0), 1.5 - abs(y * 4.0 - 3.1)), 0.0, 1.0) * uSunTint_ * 0.010 * pow(max(dot(rad, normalize(uSunAt + 1e-4)) * 0.5 + 0.5, 0.0), 2.0) * edge * (1.0 - 0.6 * w); }
+  if (uSunAt.y > 0.0) { float x = fr + 1.3 * dot(v, side) + 0.9 * h + 0.5 * sin(a * 3.0 + h * 2.3), y = fract(x * 0.6), some = pow(max(sin(a * 4.0 + h * 5.0 + 3.0 * dot(v, up)), 0.0), 3.0); c += clamp(vec3(1.5 - abs(y * 4.0 - 0.9), 1.5 - abs(y * 4.0 - 2.0), 1.5 - abs(y * 4.0 - 3.1)), 0.0, 1.0) * uSunTint_ * 0.013 * some * edge * (1.0 - 0.6 * w); }
   oColour = vec4(max(c, 0.0), 1.0);
 }`;
 /** Glass, all of it: the band of the eyes, and prisms like the teeth of a saw above and below. */
 function glass(): BufferGeometry {
-  const { y, low, high } = LENS, R = 64, at: number[] = [], up: number[] = [], index: number[] = [], strip = (h0: number, r0: number, h1: number, r1: number): void => { const o = at.length / 3, l = Math.hypot(h1 - h0, r1 - r0), ny = -(r1 - r0) / l, nr = (h1 - h0) / l; for (let i = 0; i <= R; i++) { const a = i / R * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a); at.push(s * r0, y + h0, c * r0, s * r1, y + h1, c * r1); up.push(s * nr, ny, c * nr, s * nr, ny, c * nr); if (i < R) { const q = o + i * 2; index.push(q, q + 2, q + 3, q, q + 3, q + 1); } } };
+  const { y, low, high } = LENS, R = 56, at: number[] = [], up: number[] = [], index: number[] = [], strip = (h0: number, r0: number, h1: number, r1: number): void => { const o = at.length / 3, l = Math.hypot(h1 - h0, r1 - r0), ny = -(r1 - r0) / l, nr = (h1 - h0) / l; for (let i = 0; i <= R; i++) { const a = i / R * 2 * Math.PI, s = Math.sin(a), c = Math.cos(a); at.push(s * r0, y + h0, c * r0, s * r1, y + h1, c * r1); up.push(s * nr, ny, c * nr, s * nr, ny, c * nr); if (i < R) { const q = o + i * 2; index.push(q, q + 2, q + 3, q, q + 3, q + 1); } } };
   strip(-0.62, LENS.r, 0, LENS.r + 0.012); strip(0, LENS.r + 0.012, 0.62, LENS.r); const P = 0.088; for (let h = 0.62; h < high - y - 0.06; h += P) { const b = Math.min(h + P, high - y - 0.05); strip(h, glassAt(h), b - 0.012, glassAt(b) + 0.050); strip(b - 0.012, glassAt(b) + 0.050, b, glassAt(b)); } for (let h = -0.62; h > low - y + 0.03; h -= P) { const b = Math.max(h - P, low - y + 0.01); strip(b + 0.012, glassAt(b) + 0.045, h, glassAt(h)); strip(b, glassAt(b), b + 0.012, glassAt(b) + 0.045); }
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3)); g.setAttribute("normal", new BufferAttribute(new Float32Array(up), 3)); g.setIndex(index); return g;
 }

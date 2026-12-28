@@ -1,8 +1,11 @@
 // What is special about the houses in the sea for whoever draws them: old paint and limewash on the planks of ships, panes of old glass with the sea behind them, the net of light that water throws up onto a ceiling, and in the great room
 // the light of the lens.
 import { Vector4 } from "three";
-import { FIGURE, HALL, HELIX, HIGH, inBay, LENS, LIGHTS, LOOKOUT, PLANK_DOOR, SEA, shell, UPPER, upTo, heightAt } from "../../inside/coast/hall";
-import { f, PLAIN_SUN, type Look } from "./room.glsl";
+import { FIGURE, HALL, HELIX, HIGH, inBay, LENS, LIGHTS, LOOKOUT, PLANK_DOOR, SEA, shell, UPPER, upTo, heightAt } from "../../inside/coast/shape";
+import { BENCH_WINDOW, BOATS } from "../../inside/coast/boats";
+import { CABIN, LANTERN } from "../../inside/coast/hidden";
+import { EYE, REST } from "../../inside/coast/rest";
+import { f, type Look } from "./room.glsl";
 
 /** So far below the floors the sea lies (m); and how much of the light out there one sees through old panes: eyes that are used to a room would see nothing but white. */
 const LOW = 6.4, SEEN = 0.150; export const OUTSIDE = SEEN;
@@ -11,8 +14,8 @@ float die(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 float cloud(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q); return mix(mix(die(i), die(i + vec2(1.0, 0.0)), q.x), mix(die(i + vec2(0.0, 1.0)), die(i + 1.0), q.x), q.y); }
 /** The sky, whitish over the water; in it the sun, or the moon. */
 vec3 skyward(vec3 d, float sharp) {
-  float up = max(d.y, 0.0), to = max(dot(d, uSunAt), 0.0), low = 1.0 - smoothstep(0.0, 0.40, up); vec3 c = uSkyTint * mix(vec3(0.66, 0.74, 0.86), vec3(1.10, 1.07, 1.02), low * low);
-  vec2 q = d.xz / (up + 0.10); float veil = cloud(q * vec2(0.55, 1.3) + 3.0) * 0.6 + cloud(q * vec2(1.3, 3.1) + 9.0) * 0.4; c *= 1.0 + 0.34 * smoothstep(0.45, 0.85, veil) * (1.0 - low * 0.6);
+  float up = max(d.y, 0.0), to = max(dot(d, uSunAt), 0.0), low = 1.0 - smoothstep(0.0, 0.40, up), grey = dot(uSkyTint, vec3(0.3, 0.5, 0.2)); vec3 tone = mix(uSkyTint, vec3(grey), 0.42), c = tone * mix(vec3(0.70, 0.77, 0.86), vec3(1.14, 1.12, 1.08), low * low);
+  if (sharp > 0.5) { vec2 q = d.xz / (up + 0.10); float veil = cloud(q * vec2(0.55, 1.3) + 3.0) * 0.6 + cloud(q * vec2(1.3, 3.1) + 9.0) * 0.4; c *= 1.0 + 0.34 * smoothstep(0.45, 0.85, veil) * (1.0 - low * 0.6); }
   return c + uSunTint_ * step(0.0, uSunAt.y) * (0.030 * low * pow(to, 5.0) + 0.050 * pow(to, 24.0) + 0.35 * pow(to, 400.0) + 9.0 * smoothstep(0.99985, 0.99995, to) * sharp);
 }
 /** What one sees from a place in some direction over the sea. */
@@ -26,10 +29,11 @@ vec3 overSea(vec3 from, vec3 d) {
   } else {
     float t = (from.y + ${f(LOW)}) / -d.y; vec2 p = from.xz + d.xz * t; float s = uSeconds, fine = exp(-t * 0.020), mid = exp(-t * 0.0045);
     // Waves in five sizes: the farther off, the fewer of them can be told apart.
-    vec2 g = vec2(0.0); g += 0.050 * vec2(0.31, 0.95) * cos(dot(p, vec2(0.31, 0.95)) * 0.42 + s * 0.9 + 2.0 * cloud(p * 0.06)); g += 0.045 * vec2(-0.55, 0.83) * cos(dot(p, vec2(-0.55, 0.83)) * 0.93 + s * 1.35 + 3.0 * cloud(p * 0.11 + 5.0)) * mid;
-    vec2 q = p * 0.9 + vec2(s * 0.35, s * 0.6); g += (vec2(cloud(q + vec2(0.35, 0.0)), cloud(q + vec2(0.0, 0.35))) - cloud(q)) * 0.62 * mid; q = p * 2.6 + vec2(-s * 0.7, s * 0.9); g += (vec2(cloud(q + vec2(0.35, 0.0)), cloud(q + vec2(0.0, 0.35))) - cloud(q)) * 0.55 * fine;
+    vec2 g = 0.045 * vec2(0.31, 0.95) * cos(dot(p, vec2(0.31, 0.95)) * 0.42 + s * 0.9 + 2.0 * cloud(p * 0.06)) + 0.040 * vec2(-0.55, 0.83) * cos(dot(p, vec2(-0.55, 0.83)) * 0.93 + s * 1.35 + 3.0 * cloud(p * 0.11 + 5.0)) * mid;
+    // (Their crests are longer than they are broad, and lie across the wind.)
+    vec2 q = vec2(dot(p, vec2(0.92, -0.39)) * 0.42, dot(p, vec2(0.39, 0.92)) * 1.25 - s * 0.75) + 0.7 * cloud(p * 0.35); float o = cloud(q); g += ((cloud(q + vec2(0.0, 0.3)) - o) * vec2(0.39, 0.92) + (cloud(q + vec2(0.3, 0.0)) - o) * vec2(0.45, -0.19)) * 0.52 * mid; q = vec2(dot(p, vec2(0.80, 0.60)) * 1.3, dot(p, vec2(-0.60, 0.80)) * 3.6 - s * 1.5); o = cloud(q); g += (cloud(q + vec2(0.0, 0.3)) - o) * vec2(-0.60, 0.80) * 0.34 * fine;
     vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), r = reflect(d, n); r.y = abs(r.y) + 0.01; float edge = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0), rough = 0.004 + 0.034 * (1.0 - mid * 0.6 - fine * 0.3);
-    vec3 deep = uSkyTint * vec3(0.030, 0.095, 0.115) + uSunTint_ * max(uSunAt.y, 0.0) * vec3(0.0010, 0.0060, 0.0062) * (0.7 + 0.6 * cloud(p * 0.05)); c = deep * (1.0 - edge) + skyward(normalize(r), 0.0) * edge * 0.92;
+    vec3 deep = uSkyTint * vec3(0.040, 0.092, 0.100) + uSunTint_ * max(uSunAt.y, 0.0) * vec3(0.0010, 0.0060, 0.0062) * (0.7 + 0.6 * cloud(p * 0.05)); c = deep * (1.0 - edge) + skyward(normalize(r), 0.0) * edge * 0.92;
     // The path of the sun: far out one band of light, nearer thousands of sparks.
     vec3 h = normalize(uSunAt - d); float k = max(dot(n, h), 0.02), lean = (1.0 - k * k) / (k * k), shine = exp(-lean / rough) / (rough * 22.0) * step(0.0, uSunAt.y); float spark = cloud(p * 5.0 + s * 1.7) * cloud(p * 7.3 - s * 1.3); shine *= mix(1.0, 9.0 * spark * spark * 3.0, max(fine, 0.55 * mid)); c += uSunTint_ * min(shine, 6.0) * (0.10 + 0.9 * edge);
     float crest = smoothstep(0.70, 0.86, cloud(p * vec2(0.13, 0.34) + s * 0.05) * 0.6 + cloud(p * vec2(0.9, 2.1) + s * 0.4) * 0.4) * mid; c = mix(c, uSkyTint * 0.75 + uSunTint_ * 0.05, 0.40 * crest);
@@ -57,8 +61,8 @@ vec3 bands(float x) { return clamp(vec3(1.5 - abs(x * 4.0 - 0.9), 1.5 - abs(x * 
 const STUFF = /* glsl */`
   if (vHow.x > 9.5 && vHow.x < 10.5) {
     float row = floor(lay.y / 0.24), way = lay.x / 4.8 + 0.381 * floor(lay.y / 2.4) - fract(mod(row, 10.0) * 0.618 + 0.13), who = die(vec2(floor(way) * 3.0, row)), some = die(vec2(row, floor(way) + 7.0)), dark = step(vTint.r, 0.30);
-    vec3 paint = who < 0.16 ? vec3(0.170, 0.275, 0.235) : who < 0.30 ? vec3(0.60, 0.575, 0.50) : who < 0.40 ? vec3(0.285, 0.090, 0.062) : who < 0.52 ? vec3(0.095, 0.165, 0.225) : vec3(0.40, 0.265, 0.115);
-    if (who < 0.58) { float left = textureGrad(uStone, vec3(lay * vec2(0.17, 0.53) + some, 3.0), lx * vec2(0.17, 0.53), ly * vec2(0.17, 0.53)).a + (g.b - 0.62) * 0.55 + (textureGrad(uStone, vec3(lay * 0.9, 2.0), lx * 0.9, ly * 0.9).a - 0.5) * 0.6, there = smoothstep(0.40, 0.56, left + 0.30 * some - 0.10); colour = mix(colour, paint * (0.55 + 0.75 * g.a) * mix(1.0, 0.55, dark), there * mix(0.80, 0.55, dark)); }
+    vec3 paint = who < 0.12 ? vec3(0.185, 0.270, 0.240) : who < 0.25 ? vec3(0.58, 0.565, 0.51) : who < 0.31 ? vec3(0.245, 0.100, 0.075) : who < 0.40 ? vec3(0.115, 0.170, 0.215) : vec3(0.40, 0.265, 0.115);
+    if (who < 0.46) { float left = textureGrad(uStone, vec3(lay * vec2(0.17, 0.53) + some, 3.0), lx * vec2(0.17, 0.53), ly * vec2(0.17, 0.53)).a + (g.b - 0.62) * 0.55 + (textureGrad(uStone, vec3(lay * 0.9, 2.0), lx * 0.9, ly * 0.9).a - 0.5) * 0.6, there = smoothstep(0.44, 0.60, left + 0.30 * some - 0.14); colour = mix(colour, paint * (0.55 + 0.75 * g.a) * mix(1.0, 0.55, dark), there * mix(0.80, 0.55, dark)); }
   } else if (vHow.x > 10.5 && vHow.x < 11.5) { float pitch = smoothstep(0.24, 0.10, g.a); colour = mix(colour * vec3(1.0, 0.985, 0.95), vec3(0.018, 0.015, 0.013), pitch); smooth_ = mix(smooth_ * (0.6 + 0.8 * g.a), 0.42, pitch); shade = mix(max(shade, 0.8), 1.0, pitch); }
   else if (vHow.x > 11.5 && vHow.x < 12.5) {
     vec4 s = textureGrad(uStone, vec3(lay / vec2(4.8, 2.4) + vec2(0.381 * floor(lay.y / 2.4), 0.0), 0.0), lx / vec2(4.8, 2.4), ly / vec2(4.8, 2.4)); float high = vPos.y < ${f(HALL.under - 0.1)} && abs(n.y) < 0.6 ? vPos.y : 9.0;
@@ -69,7 +73,17 @@ const STUFF = /* glsl */`
 `;
 /** At the end: what is no wall at all. */
 const LAST = /* glsl */`
-  if (vHow.z > 0.93 && vHow.z < 0.96) { vec2 cell = vHow.y < 0.36 ? vec2(0.3467, 0.4357) : vec2(0.380, 0.3833); vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0)), ty = cross(n, tx); if (vHow.z > 0.95) c = (uSkyTint * mix(vec3(1.15, 1.02, 0.86), vec3(1.05), smoothstep(-0.10, 0.06, -v.y)) + uSunTint_ * 0.05) * ${f(SEEN * 1.15)} * (0.75 + 0.5 * g.a); else c = throughGlass(vPos, v, tx, ty, vLay + vec2(20.0) * cell, cell, g); }
+  if (vHow.z > 0.96 && vHow.z < 0.97) c = overSea(vPos, -v) * ${f(SEEN * 1.12)};
+  else if (vHow.z > 0.97 && vHow.z < 0.98) {
+    // The water under the house: dark, but for the light that comes in between the piles from the sea.
+    vec2 q = vPos.xz; float s2 = uSeconds; vec2 w2 = 0.10 * vec2(cos(q.x * 2.1 + q.y * 0.7 + s2 * 1.1), cos(q.y * 2.4 - q.x * 0.6 - s2 * 0.9)) + (vec2(cloud(q * 2.7 + vec2(s2 * 0.5, 0.3)), cloud(q * 2.7 + vec2(4.0, s2 * 0.6))) - 0.5) * 0.36; vec3 W = normalize(vec3(-w2.x, 1.0, -w2.y)), M = reflect(-v, W); float f0 = 0.03 + 0.97 * pow(1.0 - max(dot(W, v), 0.0), 4.0), side = smoothstep(0.75, 0.10, M.y), lines = net(q * 0.75);
+    float day = 0.25 + 0.75 * smoothstep(0.3, 0.8, cloud(q * 0.55 + 3.0)); c = (uSkyTint * vec3(0.045, 0.115, 0.110) + uSunTint_ * max(uSunAt.y, 0.0) * vec3(0.004, 0.015, 0.014)) * (0.25 + 0.75 * lines) * day * ${f(SEEN)} + uSkyTint * vec3(0.92, 1.0, 1.0) * (0.03 + 1.15 * side * side) * f0 * ${f(SEEN)} + lamps * 0.22 * f0;
+  }
+  else if (vHow.z > 0.93 && vHow.z < 0.96) { vec2 cell = vHow.y < 0.36 ? vec2(0.3467, 0.4357) : vec2(0.380, 0.3833); vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0)), ty = cross(n, tx); if (vHow.z > 0.95) c = (uSkyTint * mix(vec3(1.15, 1.02, 0.86), vec3(1.05), smoothstep(-0.10, 0.06, -v.y)) + uSunTint_ * 0.05) * ${f(SEEN * 1.15)} * (0.75 + 0.5 * g.a); else c = throughGlass(vPos, v, tx, ty, vLay + vec2(20.0) * cell, cell, g); }
+  else if (skin == 1 && vHow.z > 0.44 && vHow.z < 0.56 && vTint.r > vTint.b * 1.6) {
+    // Brass: it has hardly a colour of its own, it shows what is round it: here a window, there a flame, and else the dark.
+    vec3 sw = normalize(sd + vec3(0.0, 0.25, 0.0)), all = sky + lamps + sun; float k = dot(R, sw) * 0.5 + 0.5, l2 = max(dot(R, normalize(ld + 1e-4)), 0.0), rub = 0.75 + 0.5 * g.a; c = vTint * rub * (all * 0.40 + (sky * 5.2 + sun * 3.0) * smoothstep(0.62, 0.95, k + 0.10 * (g.a - 0.5)) + lamps * (3.2 * pow(l2, 9.0) + 0.5 * l2) + sky * 0.8 * smoothstep(-0.2, 0.9, R.y) + uSunTint_ * lit * (0.10 + 1.1 * pow(max(dot(R, uSunAt), 0.0), 40.0))) + (sky + lamps) * edge * 0.3;
+  }
   else if (vHow.z > 0.605 && vHow.z < 0.62) { float rim = 1.0 - max(dot(N, v), 0.0); vec3 back = refract(-v, N, 0.72); c = vTint * (sky + lamps) * (0.35 + 1.9 * pow(rim, 1.6) + 0.9 * max(-dot(back, normalize(sd + 1e-4)), 0.0)) + (sky * 5.0 + lamps * 3.0) * pow(max(dot(R, normalize(sd + ld + 1e-4)), 0.0), 40.0) + (sky + lamps) * 0.45 * edge; }
 `;
 
@@ -117,7 +131,7 @@ vec3 fromLens(vec3 p, vec3 N) {
 }
 `;
 const doorAt = inBay(2)(0, 1.18, shell(1.2)), HALL_LAST = LAST + /* glsl */`
-  if (vHow.z < 0.605 || vHow.z > 0.96) {
+  if (vHow.z < 0.605 || vHow.z > 0.98) {
     float r = length(vPos.xz);
     // The sea throws its light up through the windows: onto the planks under the deck, and high up where the ribs meet.
     float under = smoothstep(4.0, 4.6, vPos.y) * step(vPos.y, 4.66) * smoothstep(0.25, -0.3, n.y) * smoothstep(-0.5, -2.0, vPos.z), crown = smoothstep(7.6, 9.6, vPos.y) * 0.55, wall = smoothstep(2.4, 3.6, vPos.y) * step(vPos.y, 4.62) * step(abs(n.y), 0.5) * smoothstep(-0.8, -3.0, vPos.z) * 0.5, much = max(max(under * (0.35 + 0.65 * smoothstep(2.0, 7.6, r)), wall), crown);
@@ -134,5 +148,20 @@ export const COAST_HALL: Look = {
   uniforms: () => ({ uLamp: { value: new Vector4(0.9, 0, 0, 1) }, uLeaf: { value: new Vector4(0, 0, 0, 0) } }),
   reach: (x, y, z, t) => { const r = Math.hypot(x, z), a = Math.abs(Math.atan2(-x, -z)); return t > 1 && (y < 0 || r > shell(Math.max(0, y)) - 0.05 && y < HALL.sill || y < HALL.deck && y > HALL.deck - 0.3 && a < Math.PI - HIGH.from && r > HELIX.r1); },
 };
-/** The rooms beside it: plain ones, but built of the same ships, with the same sea before their windows. */
-export const COAST_PLAIN: Look = { sun: PLAIN_SUN, panes: "false", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.008, stones: "coast", paints: "coast", own: { head: HEAD, stuff: STUFF, last: LAST } };
+/** An upright opening through which the sun comes into one of the smaller rooms: in the wall that lies at `at` along x or z; from u to u, from y to y; `cell`: where its panes begin and how large they are (0: it has none). */
+interface Gap { along: "x" | "z"; at: number; u: readonly [number, number]; y: readonly [number, number]; cell?: readonly [number, number, number] }
+/** The rooms beside it are built of the same ships, with the same sea before their windows. `eye`: an eye of glass in the deck overhead: where, and how large. */
+const aside = (gaps: readonly Gap[], eye?: readonly [number, number, number, number]): Look => ({
+  sun: /* glsl */`
+vec2 hole(vec3 q) { return ${eye ? `vec2(distance(q, vec3(${eye.slice(0, 3).map(f).join(", ")})), ${f(eye[3])})` : "vec2(9.0, 0.0)"}; }
+float gap(vec2 q, vec4 w, vec3 cell, float t) { float pen = 0.010 + 0.0055 * t, in_ = smoothstep(w.x - pen, w.x + pen, q.x) * smoothstep(w.y + pen, w.y - pen, q.x) * smoothstep(w.z - pen, w.z + pen, q.y) * smoothstep(w.w + pen, w.w - pen, q.y); if (cell.z > 0.0) { vec2 c = (q - cell.xy) / cell.z, d = abs(c - floor(c + 0.5)) * cell.z, k = 1.0 - 0.026 / (0.026 + pen) * (1.0 - smoothstep(0.013, 0.013 + pen * 1.6, d)); in_ *= k.x * k.y * 0.86; } return in_; }
+float sunlit(vec3 p) {
+  if (uSunAt.y <= 0.003) return 0.0; float lit = 0.0, t;
+${eye ? `  t = (${f(eye[1])} - p.y) / uSunAt.y; if (t > 0.03) { float d = distance(p + uSunAt * t, vec3(${eye.slice(0, 3).map(f).join(", ")})), soft = 0.010 + 0.0062 * t; lit = smoothstep(${f(eye[3])} + soft, ${f(eye[3])} - soft, d) * smoothstep(0.05, 0.25, uSunAt.y); }\n` : ""}${gaps.map((g) => `  if (uSunAt.${g.along} * ${f(Math.sign(g.at))} > 0.02) { t = (${f(g.at)} - p.${g.along}) / uSunAt.${g.along}; if (t > 0.02) { vec3 q = p + uSunAt * t; lit = max(lit, gap(vec2(q.${g.along === "z" ? "x" : "z"}, q.y), vec4(${[...g.u, ...g.y].map(f).join(", ")}), vec3(${(g.cell ?? [0, 0, 0]).map(f).join(", ")}), t)); } }\n`).join("")}  return lit;
+}
+`, panes: eye ? "skin == 12 && n.y < -0.5" : "false", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.008, stones: "coast", paints: "coast", own: { head: HEAD, stuff: STUFF, last: LAST },
+});
+export const COAST_REST = aside([{ along: "z", at: REST.z1 + 0.32, u: [-1.05, 1.05], y: [0.92, 1.93], cell: [-0.95, 0.82, 0.38] }], [EYE.x, REST.wall + REST.rise * (1 - (EYE.x / REST.w) ** 2), EYE.z, EYE.r]);
+export const COAST_BOATS = aside([{ along: "z", at: BOATS.z1 + 0.1, u: [-BOATS.sea.half, BOATS.sea.half], y: [BOATS.sea.sill, BOATS.sea.top] }, { along: "x", at: -BOATS.w - 0.3, u: [BENCH_WINDOW.z - BENCH_WINDOW.half, BENCH_WINDOW.z + BENCH_WINDOW.half], y: [BENCH_WINDOW.sill, BENCH_WINDOW.sill + BENCH_WINDOW.high - 0.04], cell: [BENCH_WINDOW.z + BENCH_WINDOW.half + 0.04, BENCH_WINDOW.sill - 0.05, 0.38] }]);
+/** In the cabin the lantern over the chart swings a little, as on a ship; there is no window, only an eye of glass in the deck. */
+export const COAST_HIDDEN: Look = (() => { const [x, z, r] = CABIN.eye, l = aside([], [x, CABIN.over - 0.15 * (x / CABIN.w) ** 2, z, r]); return { ...l, dust: 0.016, panes: "skin == 10 && n.y < -0.5", own: { ...l.own, moves: { head: "", how: `vec3 o = p - vec3(${f(LANTERN.at[0])}, ${f(LANTERN.top)}, ${f(LANTERN.at[2])}); float a = 0.055 * sin(uSeconds * 0.92) + 0.012 * sin(uSeconds * 2.3), b = 0.030 * sin(uSeconds * 0.71 + 1.0); p += vec3(-o.y * a, 0.0, -o.y * b);` } } }; })();

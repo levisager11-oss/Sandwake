@@ -2,17 +2,21 @@
 import { DOORWAY, placed, type House, type Part } from "../house";
 import { ROOMS, type RoomName } from "../rooms";
 import { CURTAIN, DOOR } from "../dunes/door";
-import { DOORS, HALL, PLANK_DOOR, SECRET, SHIFT } from "./hall";
+import { BOATS } from "./boats";
+import { coastFolk } from "./folk";
+import { CABIN, tableAt } from "./hidden";
+import { REST } from "./rest";
+import { DOORS, HALL, LENS, PLANK_DOOR, SECRET, shell, SHIFT } from "./shape";
+import { coastSpots } from "./spots";
 
 /** Which room lies behind which door, and in which place the hidden one: behind the first door (on the right as one comes in), behind the second, and beside the gate. */
 const ORDERS = [["coast-rest", "coast-boats", 0], ["coast-boats", "coast-rest", 1], ["coast-boats", "coast-rest", 0]] as const;
 const HALF = DOOR.half, DEEP = 0.6, WALL = 12.6, B = 0.32;
-const stand: Record<string, RoomName> = { "coast-rest": "rest", "coast-boats": "loft", "coast-hidden": "hidden" };
 
 export function coastHouse(kind: number): House {
-  const [first, second, where] = ORDERS[((kind % 3) + 3) % 3], lie = (name: string, bay: number): Part => { const turn = bay * HALL.step; return { name: stand[name], room: ROOMS[stand[name]](), turn, x: Math.sin(turn) * SHIFT, z: Math.cos(turn) * SHIFT }; };
+  const [first, second, where] = ORDERS[((kind % 3) + 3) % 3], lie = (name: RoomName, bay: number): Part => { const turn = bay * HALL.step; return { name, room: ROOMS[name](), turn, x: Math.sin(turn) * SHIFT, z: Math.cos(turn) * SHIFT }; };
   const parts: Part[] = [{ name: "coast-hall", room: ROOMS["coast-hall"](), turn: 0 }, lie(first, DOORS[0]), lie(second, DOORS[1]), lie("coast-hidden", SECRET[where])];
-  const q = { x: 0, z: 0 }, { into, back } = placed(parts), RE = 1, HI = 3;
+  const q = { x: 0, z: 0 }, { into, back } = placed(parts), at = (name: RoomName): number => parts.findIndex((p) => p.name === name), RE = at("coast-rest"), BO = at("coast-boats"), HI = 3;
   const part = (x: number, z: number): number => { if (Math.hypot(x, z) < DOORWAY.half + SHIFT - 0.05) return 0; for (const k of [1, 2, 3]) { into(k, x, z, q); if (q.z > DOORWAY.half - (k === HI ? 0.2 : 0) && Math.abs(q.x) < 5) return k; } return 0; };
   const space: Pick<House, "parts" | "part" | "into" | "back"> = { parts, into, back, part };
   /** Into the way through the wall, if one is in it (in the space of the room behind it), or back before the wall by the shorter way. */
@@ -31,6 +35,12 @@ export function coastHouse(kind: number): House {
       return now === 0 ? past(k) : past(now) && (k === 0 || past(k));
     },
     doors: [1, 2], way(k, out) { back(k, 0, DOORWAY.wall, out); },
-    tile: { part: HI, x: 0, y: 1, z: 20 }, board: { part: RE, x: 0, y: 0.31, z: 17 }, cloths: [], sounds: [], echo: () => 0.6, stands: [], spots: null!, cast: null!,
+    tile: { part: HI, x: CABIN.tile[0], y: CABIN.table.high + 0.006, z: tableAt(CABIN.tile[0]) + CABIN.tile[1] }, board: { part: RE, x: REST.table[0], y: REST.high, z: REST.table[1] }, cloths: [],
+    sounds: [{ kind: "fire", part: RE, x: REST.stove[0], y: 0.4, z: REST.stove[1], much: 0.7 }, { kind: "bubbling", part: RE, x: REST.stove[0], y: 0.9, z: REST.stove[1], much: 0.8 }, { kind: "sleeper", part: RE, x: REST.w + 0.4, y: 0.6, z: 18.3, much: 1 }, { kind: "fire", part: BO, x: BOATS.tar[0], y: 0.3, z: BOATS.tar[1], much: 0.5 }, { kind: "wheel", part: 0, x: 0, y: LENS.low, z: 0, much: 0.8, works: true },
+      // The sea under the hatch and before the windows; and the wind in the cracks of a door that nobody would take for one.
+      { kind: "well", part: BO, x: (BOATS.hatch[0] + BOATS.hatch[2]) / 2, y: BOATS.water, z: (BOATS.hatch[1] + BOATS.hatch[3]) / 2, much: 1 }, { kind: "well", part: 0, x: 0, y: -3, z: -HALL.r - 1, much: 0.7 }, { kind: "draught", part: 0, x: Math.sin(parts[HI].turn) * shell(1), y: 1.0, z: Math.cos(parts[HI].turn) * shell(1), much: 0.9 }],
+    echo: (k) => ({ "coast-hall": 0.72, "coast-hidden": 0.18, "coast-rest": 0.12, "coast-boats": 0.42 } as Record<string, number>)[parts[k].name] ?? 0.3,
+    stands: [{ part: RE, x: 0.6, y: 0, z: 15.4 }, { part: BO, x: -1.0, y: 0, z: 15.6 }, { part: HI, x: 0, y: CABIN.low, z: 17.4 }],
+    spots: coastSpots(space), cast: (c) => coastFolk(space, c),
   };
 }
