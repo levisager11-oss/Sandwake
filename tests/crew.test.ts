@@ -9,18 +9,20 @@ import { say, TALK } from "../src/net/word";
 import { fresh, meet, setOff, type Spot } from "../src/run/together";
 import { windAt } from "../src/world/air";
 import { height } from "../src/world/dunes";
+import { newWalker, type Walker } from "../src/walk/walker";
+import { sayAfoot } from "../src/net/stroller";
 import { createLossy } from "./lossy";
 
 const world = { ground: height, wind: windAt }, WAYS: Spot[] = [[1, 2], [3, 4], [5, 6]];
 /** Some devices whose clocks have nothing to do with each other. They come one after the other; the net can be cut between them. */
 function devices(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   const post = createLossy<{ from: number; to: number; what: unknown }>(net); let now = 0, cut: (a: number, b: number) => boolean = () => false;
-  interface Device { crew: Crew; hear(from: string, w: unknown): void; gone(who: string): void; open: boolean; asleep: boolean; clock(): number }
+  interface Device { crew: Crew; hear(from: string, w: unknown): void; gone(who: string): void; open: boolean; asleep: boolean; clock(): number; walker: Walker | null }
   const all: Device[] = [];
   const add = (): Device => {
-    const i = all.length, me = "peer-" + "dbca"[i % 4] + i, clock = (): number => now * (1 + i * 1e-5) + i * 7.7e6, d = { open: true, asleep: false, clock } as Device, f = createFlight(SPECS.heron, { x: 3000 + 40 * i, y: 200, z: -8000, heading: 1, speed: 40 }), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
+    const i = all.length, me = "peer-" + "dbca"[i % 4] + i, clock = (): number => now * (1 + i * 1e-5) + i * 7.7e6, d = { open: true, asleep: false, clock, walker: null } as Device, f = createFlight(SPECS.heron, { x: 3000 + 40 * i, y: 200, z: -8000, heading: 1, speed: 40 }), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
     const line: Line = { me, say(what) { all.forEach((o, k) => { if (k !== i && o.open && d.open && !cut(i, k)) post.send(now, { from: i, to: k, what }); }); }, hear(fn) { d.hear = fn; }, gone(fn) { d.gone = fn; }, close() { d.open = false; all.forEach((o, k) => { if (k !== i) o.gone(me); }); } };
-    d.crew = createCrew(line, { world, clock, ways: () => WAYS, seed: 100 + i, hour: 9, name: "Pilot " + i, flight: () => ({ kind: "heron", sail: null, f, hands }) }); all.push(d); return d;
+    d.crew = createCrew(line, { world, clock, ways: () => WAYS, seed: 100 + i, hour: 9, name: "Pilot " + i, flight: () => ({ kind: "heron", sail: null, f, hands }), afoot: () => d.walker && sayAfoot(d.walker, "none", 0) }); all.push(d); return d;
   };
   const g = { all, add, set cut(fn: typeof cut) { cut = fn; }, get now() { return now; }, run(seconds: number) { for (let k = 0; k < seconds * 60; k++) { now += 1000 / 60; for (const p of post.due(now)) { const d = all[p.to]; if (d.open && !d.asleep) d.hear("peer-" + "dbca"[p.from % 4] + p.from, p.what); } for (const d of all) if (d.open && !d.asleep) d.crew.step(d.clock()); } } };
   // (Half a second apart: the first is the one who opened it.)
@@ -48,6 +50,11 @@ describe("a crew", () => {
     const g = devices(2); g.run(3); const [a, b] = g.all; for (let k = 0; k < 4; k++) { a.crew.change((s, t, who) => setOff(s, who, { x: 0, z: 0, heading: 0 }, [0, -9500], t)); g.run(1); } expect(b.crew.shared.epoch).toBe(5);
     // The one who led leaves; somebody new is there who knows nothing of all that, and says so.
     a.crew.close(); const c = g.add(); g.run(0.2); g.run(8); expect(b.crew.keeper).toBe(c.crew.keeper); expect(b.crew.shared.seed).toBe(c.crew.shared.seed); expect(b.crew.people.size).toBe(2);
+  });
+  it("whoever is on foot is seen to walk, and does not stand still until they are somewhere else", () => {
+    const g = devices(2); g.run(2); const [a, b] = g.all, w = b.walker = newWalker(3000, -8000, 1, world), track: number[] = []; g.run(1);
+    for (let k = 0; k < 300; k++) { w.x += 2 / 60; w.vx = 2; w.y = height(w.x, w.z); g.run(1 / 60); track.push(a.crew.people.get(b.crew.me)!.walks!.x); }
+    const steps = track.slice(61).map((x, k) => x - track[60 + k]); expect(Math.min(...steps)).toBeGreaterThan(0.01); expect(Math.max(...steps)).toBeLessThan(0.07); expect(Math.abs(track[299] - w.x)).toBeLessThan(1.4);
   });
   it("a warning says where to look, any other signal does not", () => {
     const g = devices(2); g.run(3); const [a, b] = g.all, seen = () => a.crew.people.get(b.crew.me)!;

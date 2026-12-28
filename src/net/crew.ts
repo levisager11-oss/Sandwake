@@ -154,6 +154,8 @@ export function createCrew(line: Line, o: {
         for (const [id, p] of people) p.seat = shared.seats[id] ?? -1;
       }
       group.step(now);
+      // (Whoever is on foot is shown on the way between two words: somebody has to take them along.)
+      for (const p of people.values()) p.walks?.step(now, p.facts.doing === "rides" ? null : o.world.ground);
     },
     bye: group.bye, close() { group.close(); people.clear(); },
   };
