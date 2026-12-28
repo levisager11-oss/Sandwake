@@ -29,6 +29,8 @@ export interface House {
   way(k: number, out: { x: number; z: number }): void;
   /** What the tile lies on; the middle of the table with the board. */
   readonly tile: At; readonly board: At;
+  /** How far the way to the hidden room is open, 0 to 1. In some havens only what works there opens it (`Works` sets it). */
+  opened: number;
   /** Cloths one walks through: in which part, at which z, from x to x. */
   readonly cloths: readonly (readonly [part: number, z: number, from: number, to: number])[];
   readonly sounds: readonly Sound[];
