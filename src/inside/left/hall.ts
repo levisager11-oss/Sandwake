@@ -12,7 +12,7 @@ const GONE = /^(lamp|chain|banner|collar|water|basin water|wheel|trough (floor|l
 const VAULTED = of(COURSES, [0.82, 0.765, 0.67], 1.0), CARVED = of(WORN, [0.80, 0.745, 0.655], 1.3, 0.04, 1.24);
 /** The broken wheel, that leans on the edge of the well: round which angle, and where nobody can walk because of it. */
 const WHEEL = { a: -24 * D, r: 4.72, wide: 1.02 } as const;
-/** So near the middle one stays on the heap: farther out, on its top, the heap before the arch is over one's head. */
+/** So near the middle one stays on the heap: farther out, on its top, the arch would be over one's head and through it. */
 const CLIMB = 8.62;
 
 export function leftHall(): Room {
