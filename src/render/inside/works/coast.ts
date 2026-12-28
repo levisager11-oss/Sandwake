@@ -54,7 +54,7 @@ void main() { vec3 s = normalize(aTo.xyz - aFrom.xyz), t = normalize(cross(abs(s
 const SHAFT_FRAGMENT = ROOM_HEAD + /* glsl */`
 in vec3 vN, vW, vHue; in vec2 vAlong; flat in vec3 vS; out vec4 oColour;
 void main() { vec3 v = normalize(uEyeAt - vW); float along = dot(v, vS), across = sqrt(max(1.0 - along * along, 0.03)); vec3 w = (v - vS * along) / across; float thick = pow(abs(dot(normalize(vN), w)), 1.35) * 2.0 * vAlong.y / across, x = vAlong.x;
-  float haze = 0.72 + 0.28 * sin(dot(vW, vec3(1.7, 2.3, 0.9)) + uSeconds * 0.31) * sin(dot(vW, vec3(-0.9, 1.6, 2.1)) - uSeconds * 0.24), near = smoothstep(0.2, 1.8, distance(uEyeAt, vW)), ahead = 0.55 + 1.5 * pow(max(along, 0.0), 5.0); oColour = vec4(vHue * thick * haze * near * ahead * smoothstep(0.0, 0.02, x) * mix(1.0, 0.55, x), 0.0); }`;
+  float haze = 0.72 + 0.28 * sin(dot(vW, vec3(1.7, 2.3, 0.9)) + uSeconds * 0.31) * sin(dot(vW, vec3(-0.9, 1.6, 2.1)) - uSeconds * 0.24), near = smoothstep(0.2, 1.8, distance(uEyeAt, vW)), ahead = 0.55 + 0.85 * pow(max(along, 0.0), 5.0); /* (Whoever stands in it looks into its open end: there it has to run out softly.) */ float begins = mix(smoothstep(0.0, 0.02, x), smoothstep(0.0, 0.62, x), smoothstep(0.70, 0.95, along)); oColour = vec4(vHue * thick * haze * near * ahead * begins * mix(1.0, 0.55, x), 0.0); }`;
 
 /** The sun in the haze behind every window: a slanting block of light, cut into strips by the bars. It is drawn by those of its sides that look at one, so that whatever stands before it stays dark; how far one looks through it follows from its form. */
 const SLANT_VERTEX = ROOM_HEAD + /* glsl */`
