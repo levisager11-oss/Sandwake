@@ -55,7 +55,7 @@ export function saltHall(): Room {
     const long = 2 * (2 * P + b - a);
     m.add("curb " + k, CUT, 44, 7, (u, v) => { const [x, z, nx, nz] = rim(a, b, u), t = v * Math.PI, o = C / 2 + C / 2 * Math.cos(t) * -1, h = CURB.high * Math.sin(t) ** 0.32; return [x + nx * (C - o), h * (1 + 0.14 * uneven(x, z) + 0.05 * Math.sin(x * 11 + z * 9)), z + nz * (C - o)]; }, (_, u, v) => [u * long, v * 0.6]);
     m.add("pool wall " + k, BED, 44, 3, (u, v) => { const [x, z, nx, nz] = rim(a, b, 1 - u), y = mix(floor - 0.02, 0.01, v), o = -0.05 * (1 - v) + 0.02 * uneven(x * 2, z * 2 + y * 6) * (v < 1 ? 1 : 0); return [x + nx * o, y, z + nz * o]; }, (p, u) => [u * long, p[1]]);
-    m.add("pool bed " + k, BED, 10, 8, (u, v) => { const x = mix(-P, P, u), z = mix(b, a, v); return [x, floor + 0.035 * uneven(x * 1.3, z * 1.3 + k * 5), z]; }, onFloor); surfaces[surfaces.length - 1].gives = SHINES[k]; void level;
+    m.add("pool bed " + k, BED, 8, 6, (u, v) => { const x = mix(-P, P, u), z = mix(b, a, v); return [x, floor + 0.035 * uneven(x * 1.3, z * 1.3 + k * 5), z]; }, onFloor); surfaces[surfaces.length - 1].gives = SHINES[k]; void level;
   });
   // --- The basin with its steps ----------------------------------------------------------------------------------------------------
   { const { z0: a, z1: b, floor, steps, high, run, from, hatch, tall: ht } = BASIN, H = -floor, lay = (p: P3): [number, number] => [p[2] + p[0], p[1]];
@@ -81,7 +81,7 @@ export function saltHall(): Room {
       m.add(name + " cloth", woven([0.105, 0.20, 0.44]), 42, 6, (u, v) => { const t = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = q0 + (0.074 * Math.sin(t) + 0.018 * Math.sin(t * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j); continue;
     }
     const shape = arch(ph, pt, 0.95); m.wall(name + " foot", BLOCK, A(0), B(0), sill); m.wall(name, BLOCK, A(sill), B(sill), wall - sill, { half: ph, high: pt, tip: 0.95, deep: pd, band: 0.16 });
-    { const s = surfaces.length; m.add("pane " + name, LUCENT, 14, 4, (u, v) => { const [x, y] = shape(1 - u), k2 = v; return at(mix(x, 0, k2), sill + mix(y, 0, k2), pd - 0.01); }, (p) => [p[2] * e, p[1]]); surfaces[s].lets = THROUGH; }
+    { const s = surfaces.length; m.add("pane " + name, LUCENT, 22, 3, (u, v) => { /* (A little larger than its hole: nobody looks past it.) */ const [x, y] = shape(1 - u); return at(mix(x * 1.03, 0, v), sill + mix(y * 1.012 - 0.01, 0, v), pd - 0.01); }, (p) => [p[2] * e, p[1]]); surfaces[s].lets = THROUGH; }
     m.add(name + " sill", CUT, 4, 2, (u, v) => at(mix(-ph - 0.05, ph + 0.05, u), sill + 0.004, mix(-0.10, pd, v)), (p) => [p[2], p[0]]); m.add(name + " sill edge", CUT, 4, 2, (u, v) => at(mix(-ph - 0.05, ph + 0.05, u), mix(sill - 0.10, sill + 0.004, v), -0.10 - 0.012 * Math.sin(Math.PI * v)), (p) => [p[2], p[1]]);
     // A bench of salt before it, worn hollow; on some lies a cloth.
     if (Math.abs(zm - 14.875) > 0.1 && (k + (e > 0 ? 0 : 1)) % 2 === 0) { m.box("bench " + name, BLOCK, e * (w - 0.30), 0, zm, 0.30, 0.44, 1.35, 0, { top: CUT, worn: 0.03 }); if (k % 4 < 2) { const f = surfaces.length; m.rug("throw " + name, woven(k % 4 ? LINEN : BLUE, k % 4 ? 0.12 : 0.22), 0, 0, 0.72, 1.1, 0, 0); surfaces[f].at = (u, v) => { const x = mix(-0.02, 0.86, u), y = x < 0.56 ? 0.452 : 0.452 - (x - 0.56) * 1.15, q = 0.012 * Math.sin(v * 9 + u * 4); return at((v - 0.5) * 1.05 + 0.15, y + 0.006 + (x < 0.56 ? 0 : q), -Math.min(x, 0.60 + (x - 0.6) * 0.10) + 0.02); }; surfaces[f].lay = (_, u, v) => [u * 0.9, v * 1.1]; } }
@@ -148,7 +148,7 @@ export function saltHall(): Room {
   boxes.push([-4.75, 11.0, 0.44, 1.52], [4.72, -2.1, 0.44, 1.22], [-4.66, -14.35, 0.44, 1.22], [4.84, 13.85, 0.34, 0.75], [4.88, -10.58, 0.34, 0.75], [5.2, 12.3, 0.45, 0.6], [-5.25, -5.05, 0.35, 0.30], [-5.25, -8.25, 0.35, 0.25], [SLUICE.x, SLUICE.z, 0.24, 0.36]); feet.push([3.35, -0.2, 0.27], [-3.1, 6.2, 0.27]);
   const keep = keepIn({ free: ways, round: feet, boxes });
   return {
-    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 5, eyes: [4.3, 4.3], burn: [0.06, 0.42], white: [0.90, 1.0, 1.24], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
+    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 5, eyes: [4.8, 4.3], burn: [0.06, 0.42], white: [0.90, 1.0, 1.24], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
     floor(x, z, y) {
       if (Math.abs(x) <= P && z < BASIN.from && z > BASIN.z0 - (y < -0.12 ? 0.62 : 0)) return Math.max(BASIN.floor, -BASIN.high * Math.ceil((BASIN.from - z) / BASIN.run)); if (Math.abs(x) < P && POOLS.some((q) => z > q.z0 && z < q.z1)) return -Infinity; return 0;
     },

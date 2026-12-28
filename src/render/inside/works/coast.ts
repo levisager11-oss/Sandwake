@@ -109,7 +109,7 @@ export const coastWorks: Raises = function* (inside, house) {
       m.makeRotationY(at); frame.put(m, [0, LENS.y - 1.0, 1.6]); q.copy(stands).multiply(m.makeRotationZ(-at * 9)); wheel.put(q, [Math.sin(WHEEL.a) * (WHEEL.r + 0.3), WHEEL.y, Math.cos(WHEEL.a) * (WHEEL.r + 0.3)]); m.makeRotationX(-0.32); if (side < 0) m.premultiply(q.makeScale(-1, 1, 1)); m.setPosition(0, FIGURE.y, FIGURE.z); she.put(m, [0, FIGURE.y, FIGURE.z - 0.7]);
       light(0, 6.4, 4.9, 0.55, wood.value as Vector3); nets(light);
       for (let k = 0; k < 4; k++) { const a = at + k * Math.PI / 2, s = Math.sin(a), c = Math.cos(a); from.setXYZW(k, s * 1.10, LENS.y - DIPS * 1.10, c * 1.10, 0.52); to.setXYZW(k, s * far, LENS.y - DIPS * far, c * far, 0.80); const d = up * (1 - night) * 0.0009; hue.setXYZ(k, 0.088 * night + sun.r * d, 0.065 * night + sun.g * d, 0.037 * night + sun.b * d); }
-      { const s = shines, d = up * (1 - night) * 0.004; from.setXYZW(4, 0, FIGURE.y, FIGURE.z - 0.17, 0.09); to.setXYZW(4, door[0], door[1], door[2], 0.34); hue.setXYZ(4, s * (0.10 * night + sun.r * d + 0.012), s * (0.080 * night + sun.g * d + 0.010), s * (0.050 * night + sun.b * d + 0.006)); } from.needsUpdate = to.needsUpdate = hue.needsUpdate = true;
+      { const s = shines, d = up * (1 - night) * 0.004; from.setXYZW(4, 0, FIGURE.y, FIGURE.z - 0.17, 0.09); to.setXYZW(4, door[0], door[1], door[2], 0.34); hue.setXYZ(4, s * (0.16 * night + sun.r * d + 0.012), s * (0.125 * night + sun.g * d + 0.010), s * (0.075 * night + sun.b * d + 0.006)); } from.needsUpdate = to.needsUpdate = hue.needsUpdate = true;
     },
   };
 };
