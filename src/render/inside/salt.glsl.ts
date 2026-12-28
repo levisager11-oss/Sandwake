@@ -28,9 +28,9 @@ const PANES = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) {
     vec2 edge = min(at, 1.0 - at) * vec2(0.62, 0.44); float gap = 1.0 - smoothstep(0.005, 0.012 + wd.y * 0.44, min(edge.x, edge.y)), rim = 1.0 - smoothstep(0.0, 0.09, min(edge.x, edge.y));
     float cloud = textureGrad(uStone, vec3(vLay * vec2(0.62, 1.24) + of_.xy * 9.0, 2.0), lx * vec2(0.62, 1.24), ly * vec2(0.62, 1.24)).a - 0.62, fine = textureGrad(uStone, vec3(vLay * vec2(1.9, 3.8) + of_.yz * 5.0, 2.0), lx * vec2(1.9, 3.8), ly * vec2(1.9, 3.8)).a - 0.62;
     // (Its layers lie as the slab was sawn: in some they run level, in others up and down; and they bend round every cloud.)
-    float turn = (of_.z - 0.5) * 2.4, band = dot(vLay, vec2(sin(turn), cos(turn))) * 5.2 + 17.0 * cloud + 3.5 * fine + of_.x * 7.0, vein = pow(0.5 + 0.5 * sin(band * 2.1), 6.0), low_ = smoothstep(0.62, 0.10, uSunAt.y) * step(0.0, uSunAt.y), sun_ = max(dot(-n, uSunAt), 0.0);
-    float honey = clamp(0.30 + 0.9 * (of_.y - 0.5) + 3.2 * cloud + 0.30 * sin(band * 0.8), 0.0, 1.0), deep = mix(0.42, 1.0, low_ * smoothstep(0.0, 0.5, sun_)); float sets = low_ * smoothstep(0.0, 0.5, sun_); vec3 through = mix(mix(vec3(1.0, 0.985, 0.95), vec3(0.98, 0.80, 0.55), sets), mix(vec3(1.0, 0.83, 0.56), vec3(0.95, 0.52, 0.19), sets), honey * mix(0.55, 1.0, sets)); through = mix(through, vec3(0.66, 0.24, 0.08), vein * (0.25 + 0.75 * of_.z) * deep * 0.70);
-    /* (Not as bright as it is: eyes that see the room as well do not take that in.) */ glows = vGlow.rgb * (uSkyTint * 0.93 + uSunTint_ * 0.42 * sun_) * through; glows *= 0.62 / (1.0 + 0.42 * dot(glows, vec3(0.3, 0.5, 0.2))); glows *= (0.74 + 0.34 * of_.x) * (1.0 + 2.0 * cloud + 0.9 * fine) * (1.0 + 0.30 * rim) * (1.0 - 0.72 * gap) * (1.0 - 0.42 * sets); c *= 0.62;
+    float turn = (of_.z - 0.5) * 2.4, band = dot(vLay, vec2(sin(turn), cos(turn))) * 5.2 + 17.0 * cloud + 3.5 * fine + of_.x * 7.0, vein = pow(0.5 + 0.5 * sin(band * 2.1), 6.0), low_ = smoothstep(0.62, 0.10, uSunAt.y) * step(0.0, uSunAt.y), sun_ = mix(max(dot(-n, uSunAt), 0.0), max(dot(-n, uSunAt) + 0.42, 0.0) / 1.42, low_);
+    float honey = clamp(0.30 + 0.9 * (of_.y - 0.5) + 3.2 * cloud + 0.30 * sin(band * 0.8), 0.0, 1.0), deep = mix(0.42, 1.0, low_ * smoothstep(0.0, 0.5, sun_)); float sets = low_ * smoothstep(0.0, 0.5, sun_); vec3 through = mix(mix(vec3(1.0, 0.985, 0.95), vec3(0.98, 0.75, 0.47), sets), mix(vec3(1.0, 0.83, 0.56), vec3(0.95, 0.52, 0.19), sets), honey * mix(0.55, 1.0, sets)); through = mix(through, vec3(0.66, 0.24, 0.08), vein * (0.25 + 0.75 * of_.z) * deep * 0.70);
+    /* (Not as bright as it is: eyes that see the room as well do not take that in.) */ glows = vGlow.rgb * (uSkyTint * 0.93 + uSunTint_ * 0.42 * sun_) * through; glows *= 0.62 / (1.0 + 0.42 * dot(glows, vec3(0.3, 0.5, 0.2))); glows *= (0.74 + 0.34 * of_.x) * (1.0 + 2.0 * cloud + 0.9 * fine) * (1.0 + 0.30 * rim) * (1.0 - 0.72 * gap) * (1.0 - 0.34 * sets); c *= 0.62;
   }
 `;
 /** What the salt of a wall is. Every block has been sawn from another place of the lake: milky, grey from many summers, rose, amber, or as clear as old ice; whole courses come from the same bed, and go round the house. Some have been put in later and are still white and full of saw marks.
@@ -73,8 +73,8 @@ const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
   if (vGlow.w > 1.5 && vGlow.w < 2.5) { colour = vTint * (0.70 + 0.4 * g.a); slope *= 0.2; shade = 1.0; smooth_ = 0.22; }
 #endif
 `;
-/** When the sun stands low behind them, the blocks themselves begin to glow, each as its salt is: rose, amber, or pale. `where`: what of the room is an outer wall. */
-const LOW_SUN = (where: string): string => /* glsl */`  if (uSunAt.y > 0.0 && (${where})) { float low_ = smoothstep(0.55, 0.12, uSunAt.y), behind_ = max(dot(-n, uSunAt), 0.0); c += passes * (uSunTint_ * 0.42 * behind_ * low_ + uSkyTint * 0.30); }
+/** When the sun stands low behind them, the blocks themselves begin to glow, each as its salt is: rose, amber, or pale; and a little even where it only glances along the wall, for then all the haze out there is full of it. `where`: what of the room is an outer wall. */
+const LOW_SUN = (where: string): string => /* glsl */`  if (uSunAt.y > 0.0 && (${where})) { float low_ = smoothstep(0.55, 0.12, uSunAt.y), behind_ = max(dot(-n, uSunAt) + 0.42, 0.0) / 1.42; c += passes * (uSunTint_ * 0.60 * behind_ * low_ + uSkyTint * 0.30); }
 `;
 /** The crust of a salt lake breaks into plates as wide as a stride, and along every crack white salt grows up into a ridge. `plates`: how near a place is to a ridge (x), and which way that lies (yz). */
 const PLATES = /* glsl */`
@@ -105,7 +105,7 @@ const FLASHES = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { c += colour * li
 const CRUST_LIGHT = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) { vec2 q = vPos.xz - vec2(0.0, ${f(SHELLS.z)}); vec4 a = textureGrad(uStone, vec3(vLay * vec2(0.21, 0.42), 2.0), lx * vec2(0.21, 0.42), ly * vec2(0.21, 0.42)), b = textureGrad(uStone, vec3(vLay * vec2(0.42, 0.84) + 0.4, 3.0), lx * vec2(0.42, 0.84), ly * vec2(0.42, 0.84)); float r = length(q) + 2.6 * (a.a - 0.6) + 1.1 * (b.a - 0.6), thin = smoothstep(1.85, 0.25, r); glows = vGlow.rgb * (uSkyTint + uSunTint_ * 0.30 * max(uSunAt.y, 0.0)) * (0.10 + 1.55 * thin * thin) * (0.72 + 0.75 * net(q * 0.8, uSeconds * 0.8)) * (0.55 + 0.8 * b.b); }
 `;
 /** In the evening most of the light is that of the sun behind the panes. By night the moon is only seen, and hardly lights anything: that is left to the lamps and to the water. */
-const comes = (up: number, night: number): [number, number, number] => { const low = Math.max(0, Math.min(1, (0.45 - up) / 0.33)) * (1 - night); return [(1 - 0.66 * low) * (1 - 0.62 * night), (1 - 0.42 * low) * (1 - 0.72 * night), 0.5 * night]; };
+const comes = (up: number, night: number): [number, number, number] => { const low = Math.max(0, Math.min(1, (0.45 - up) / 0.33)) * (1 - night); return [(1 - 0.74 * low) * (1 - 0.62 * night), (1 - 0.54 * low) * (1 - 0.72 * night), 0.5 * night]; };
 /** Right beside a lump of salt with a lamp in it the wall is far brighter than anything a film can show: it would only be a patch with a hard edge. So what is bright there grows more and more slowly, and its light runs out softly. */
 const SOFTLY = /* glsl */`  { float hot = dot(lamps, vec3(0.45, 0.45, 0.10)); c -= colour * shade * lamps * (1.0 - 1.0 / (1.0 + 4.5 * hot)); }
 `;
