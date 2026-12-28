@@ -1,7 +1,8 @@
 // What is special about the rooms of the hanging village for whoever draws them: the beds of the rock and their colours, wicker, rope and wool close by, the great cloth, the gaps between the boards, where the sun comes in, and the canyon outside, that one looks into through
 // all of it: worked out for every ray that leaves the house, so that it moves as it should when one walks by.
 import { BAYS, CRACK, FRONT, GALLERY, HOLE, L2, L3, LOOM, STAIR1, STAIR2, VEILS, CLEFT, floorAt, ofFront } from "../../inside/canyon/plan";
-import { f, type Look } from "./room.glsl";
+import { LINES } from "../../inside/canyon/tide";
+import { f, PLAIN_SUN, type Look } from "./room.glsl";
 
 /** The beds, as in inside/canyon/rock.ts. */
 const BEDS = /* glsl */`
@@ -23,7 +24,7 @@ vec3 outside(vec3 o, vec3 d) {
   float t = 900.0; vec3 n = vec3(1.0, 0.0, 0.0), p; float kind = 0.0; vec2 mid_ = vec2(0.0); // (0 sky, 1 the wall opposite, 2 the ground, 3 the rock one hangs on, 4 a tower)
   if (d.y < -0.004) { t = (DEEP - o.y) / d.y; kind = 2.0; }
   if (d.x < -0.012) { float q = (-88.0 - o.x) / d.x; for (int i = 0; i < 6; i++) { p = o + d * min(q, 900.0); q = mix(q, (farWall(clamp(p.y, DEEP, RIM + 9.0), p.z) - o.x) / d.x, 0.85); } p = o + d * q; if (q < t && p.y < rim(p.z)) { t = q; kind = 1.0; }
-    float a = tower(o, d, vec3(-35.0, -41.0, 4.6), 15.0), b = tower(o, d, vec3(-41.0, 9.0, 3.2), -3.0); if (a < t) { t = a; kind = 4.0; mid_ = vec2(-35.0, -41.0); } if (b < t) { t = b; kind = 4.0; mid_ = vec2(-41.0, 9.0); } }
+    float a = tower(o, d, vec3(-35.0, -41.0, 4.6), 15.0), b = tower(o, d, vec3(-50.0, 13.0, 2.6), 9.0); if (a < t) { t = a; kind = 4.0; mid_ = vec2(-35.0, -41.0); } if (b < t) { t = b; kind = 4.0; mid_ = vec2(-50.0, 13.0); } }
   if (d.x > 0.004 && d.y < 0.0) { float q = (2.9 - o.x) / d.x; for (int i = 0; i < 4; i++) { p = o + d * q; float k = bedAt(p.y * 0.45 + 2.0); float e = fract(k), m = floor(k); q = mix(q, (2.9 + p.y * 0.055 + 1.1 * mix(fract(m * 0.75488 + 0.31), fract((m + 1.0) * 0.75488 + 0.31), smoothstep(0.6, 1.0, e)) + 0.5 * sin(p.z * 0.6 + k) - o.x) / d.x, 0.7); } if (q > 0.0 && q < t) { t = q; kind = 3.0; } }
   vec3 c = sky + uSunTint_ * 0.8 * glare; if (kind < 0.5) return c;
   p = o + d * t; float slant = kind > 1.5 && kind < 2.5 ? abs(d.y) : kind > 3.5 ? 0.7 : abs(d.x), lod = clamp(log2(max(t, 1.0) * 0.030 / max(slant, 0.04)), 0.0, 7.0); vec4 g; vec3 dye; float lit = 0.0, open = 1.0; vec3 lamps_ = vec3(0.0);
@@ -77,7 +78,10 @@ const SHAFTS = /* glsl */`
 float shafts(vec3 o, vec3 d, float far) {
   float out_ = -uSunAt.x * ${f(CS)} - uSunAt.z * ${f(SN)}; if (uSunAt.y <= 0.01 || out_ < 0.05) return 0.0; vec2 a = atFront(o.xz), b = vec2(d.x * ${f(SN)} - d.z * ${f(CS)}, d.x * ${f(CS)} + d.z * ${f(SN)}); float ks = (uSunAt.x * ${f(SN)} - uSunAt.z * ${f(CS)}) / out_, ky = uSunAt.y / out_, all = 0.0;
   vec2 q0 = vec2(a.x + a.y * ks, o.y + a.y * ky), q1 = vec2(b.x + b.y * ks, d.y + b.y * ky); q1 += vec2(lessThan(abs(q1), vec2(1e-4))) * 1e-4;
-  for (int i = 0; i < 6; i++) { vec4 w = BAY[i]; vec2 lo = (vec2(w.x - w.y, w.z) - q0) / q1, hi = (vec2(w.x + w.y, w.w + w.y * 0.8) - q0) / q1, n0 = min(lo, hi), n1 = max(lo, hi); float t0 = max(max(n0.x, n0.y), 0.0), t1 = min(min(n1.x, n1.y), far), l = max(0.0, t1 - t0); vec2 mid = q0 + q1 * 0.5 * (t0 + t1); float veil = 1.0; for (int j = 0; j < ${VEILS.length}; j++) if (mid.x > VEIL[j].x && mid.x < VEIL[j].y && mid.y > VEIL[j].z && mid.y < VEIL[j].w) veil = 0.15; vec3 p = o + d * 0.5 * (t0 + t1); all += l * smoothstep(0.0, 1.6, l) * veil * (0.8 + 0.2 * sin(dot(p, vec3(1.3, 2.1, 0.7)) + uSeconds * 0.3) * sin(dot(p, vec3(-0.7, 1.1, 1.9)) - uSeconds * 0.2)); }
+  if (b.y < 0.0) far = min(far, a.y / -b.y);
+  for (int i = 0; i < 6; i++) { vec4 w = BAY[i]; vec2 lo = (vec2(w.x - w.y, w.z) - q0) / q1, hi = (vec2(w.x + w.y, w.w + w.y * 0.8) - q0) / q1, n0 = min(lo, hi), n1 = max(lo, hi); float t0 = max(max(n0.x, n0.y), 0.0), t1 = min(min(n1.x, n1.y), far), l = max(0.0, t1 - t0); vec3 p = o + d * 0.5 * (t0 + t1); all += l * smoothstep(0.0, 1.6, l) * (0.8 + 0.2 * sin(dot(p, vec3(1.3, 2.1, 0.7)) + uSeconds * 0.3) * sin(dot(p, vec3(-0.7, 1.1, 1.9)) - uSeconds * 0.2)); }
+  // (Behind the cloths that hang before them there is less.)
+  for (int j = 0; j < ${VEILS.length}; j++) { vec4 w = VEIL[j]; vec2 lo = (w.xz - q0) / q1, hi = (w.yw - q0) / q1, n0 = min(lo, hi), n1 = max(lo, hi); float l = max(0.0, min(min(n1.x, n1.y), far) - max(max(n0.x, n0.y), 0.0)); all -= 0.68 * l * smoothstep(0.0, 1.6, l); } all = max(all, 0.0);
   return all * (0.50 + 1.1 * pow(max(dot(d, uSunAt), 0.0), 4.0));
 }
 `;
@@ -102,7 +106,7 @@ export const STUFF = /* glsl */`
   } else if (skin == 14 && vHow.z < 0.001) {
     // Woven, not painted: the threads of the warp stand out as ribs, and every shoot of wool has had a bath of its own.
     float rib = 0.0052, near = smoothstep(1.1, 0.35, px_ * WIDE / rib), a = lay.x * WIDE / rib, row = lay.y * HIGH / 0.0026, bath = fract(sin(floor(row * 0.11) * 12.9898) * 43758.5453) - 0.5, spun = textureGrad(uSkins, vec3(lay * vec2(3.0, 40.0), 1.0), lx * vec2(3.0, 40.0), ly * vec2(3.0, 40.0)).a - 0.5;
-    slope = slope * 0.35 + vec2(-0.75 * sin(6.2831853 * a), 0.25 * sin(6.2831853 * (row + 0.5 * floor(a)))) * near; colour *= 1.35 * (1.0 + 0.10 * bath + 0.30 * spun) * (1.0 - 0.20 * near * (0.5 - 0.5 * cos(6.2831853 * a)));
+    slope = slope * 0.35 + vec2(-0.75 * sin(6.2831853 * a), 0.25 * sin(6.2831853 * (row + 0.5 * floor(a)))) * near; colour *= 1.42 * (1.0 + 0.10 * bath + 0.34 * spun) * (1.0 - near * (0.34 * (0.5 - 0.5 * cos(6.2831853 * a)) + 0.12 * (0.5 - 0.5 * cos(6.2831853 * (row + 0.5 * floor(a))))));
   }
 `;
 /** The gaps between the boards of the lowest floor: one looks through them into the air. (They are as deep as the boards are thick: aslant one sees less through them; and where a joist lies below, nothing.) */
@@ -113,10 +117,24 @@ const GAPS = /* glsl */`
   }
   c += uSunTint_ * uDust * shafts(uEyeAt, -v, dist);
 `;
-export const CANYON_OUT = BEDS + OUTSIDE;
+/** Where the water stood: on each line it has left a pale crust and a dark thread under it, and small shells that sat there in their thousands; and all the rock up to the last line is bleached. (Lines of water are level, whatever the rock does.) */
+const TIDES = /* glsl */`
+  if (skin == 10) {
+    float h = vPos.y - ${f(L3)}, crust = 0.0, wet = 0.0, near_ = 0.0, fw = fwidth(vPos.y) + 0.001; vec2 a = lay * vec2(0.9, 1.7); float blot = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a; const float LINE[${LINES.length}] = float[${LINES.length}](${LINES.map(f).join(", ")});
+    for (int i = 0; i < ${LINES.length}; i++) { float d = LINE[i] - h + 0.010 * sin(lay.x * 2.3 + float(i) * 2.0) * (blot - 0.2), wide = 0.030 + 0.075 * fract(float(i) * 0.618 + 0.3); crust = max(crust, smoothstep(-fw, fw, d) * smoothstep(wide * (0.5 + 1.2 * blot), 0.0, d) * (0.55 + 0.45 * fract(float(i) * 0.377))); wet = max(wet, smoothstep(0.045, 0.0, abs(d - wide * 1.25)) * 0.6); near_ = max(near_, smoothstep(0.16, 0.02, abs(d - 0.05))); }
+    float under = smoothstep(${f(LINES[LINES.length - 1] + 0.02)}, ${f(LINES[LINES.length - 1] - 0.03)}, h), grey = dot(colour, vec3(0.4, 0.45, 0.15)); colour = mix(colour, vec3(1.12, 1.02, 0.86) * grey + 0.045, 0.55 * under); colour *= 1.0 - 0.45 * wet * under; colour = mix(colour, vec3(0.90, 0.865, 0.775) * (0.70 + 0.45 * blot), 0.86 * crust); colour = mix(colour, vec3(0.20, 0.225, 0.15) * (0.6 + 0.8 * blot), 0.55 * smoothstep(0.50, 0.05, h) * step(0.0, h) * (1.0 - crust));
+    // (Barnacles: rings with a dark mouth, side by side.)
+    vec2 c = lay / 0.026, i2 = floor(c); vec2 e = fract(c) - 0.5; float dice = fract(sin(dot(i2, vec2(12.9898, 78.233))) * 43758.5453), size = 0.30 + 0.18 * dice; e += 0.18 * (vec2(dice, fract(dice * 7.3)) - 0.5); float l = length(e) / size, some = step(0.45, dice * near_ * (0.35 + 1.3 * blot)) * smoothstep(1.0, 0.35, px_ / 0.026) * under; float ring_ = smoothstep(1.0, 0.75, l), mouth = smoothstep(0.42, 0.28, l); colour = mix(colour, vec3(0.80, 0.76, 0.67) * (1.0 - 0.75 * mouth), some * ring_); slope = mix(slope, e / max(l * size, 0.01) * (l > 0.35 ? 0.9 : -0.9), some * ring_ * step(0.2, l));
+  }
+`;
+export const CANYON_OUT = BEDS + OUTSIDE, CANYON_AIR = SHAFTS;
 /** \`UP\`: nothing yet; \`WIDE\`, \`HIGH\`: how large the pictures hang there (m) . */
 export const HALL: Look = {
   sun: SUN, within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.0042, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
   reach: (x, y, z, _t, room) => { const [, o] = ofFront(x, z); void room; return x > 6.5 || z < -6.4 || z > 6.2 || o < 0 || Math.abs(y - L2) < 0.12 && floorAt(x, z, L2) === L2 || Math.abs(y - L3) < 0.12 && floorAt(x, z, L3) === L3; },
   own: { head: "#define UP 0.0\n#define WIDE 6.4\n#define HIGH 3.2\n" + CANYON_OUT + SHAFTS, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS },
 };
+/** The rooms behind the doors: the same rock, clay and wool, and a few round holes at most. */
+const HEAD = "#define UP 0.0\n#define WIDE 6.4\n#define HIGH 3.2\n" + BEDS;
+export const CELL: Look = { sun: PLAIN_SUN, panes: "skin == 10", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.012, stones: "canyon", paints: "canyon", own: { head: HEAD, stuff: STUFF } };
+export const TIDE: Look = { ...CELL, dust: 0.020, ends: "1.0", own: { head: HEAD, stuff: STUFF + TIDES } };
