@@ -150,7 +150,7 @@ export function swing(s: Swing, b: Bones, w: Stand, dt: number, plain: boolean):
         const slow = keep * Math.exp(-4 * hh), vx = (at[k] - was[k]) * slow, vy = (at[k + 1] - was[k + 1]) * slow, vz = (at[k + 2] - was[k + 2]) * slow; was[k] = at[k]; was[k + 1] = at[k + 1]; was[k + 2] = at[k + 2]; at[k] += vx; at[k + 1] += vy + g; at[k + 2] += vz;
       }
       for (let pass = 0; pass < 2; pass++) for (let r = 1; r < TR; r++) {
-        for (let c = 0; c < TC; c++) { const k = (FIRST_TAIL + r * TC + c) * 3; hold(at, k, k - TC * 3, s.reach); push(at, k, 5, 7, of.shawl ? 0.034 : 0.004); push(at, k, 4, 12); outside(at, k, s, w); rest(at, k, w); }
+        for (let c = 0; c < TC; c++) { const k = (FIRST_TAIL + r * TC + c) * 3; hold(at, k, k - TC * 3, s.reach); push(at, k, 5, 7, of.shawl ? 0.034 : 0.022); push(at, k, 4, 12, 0.012); outside(at, k, s, w); rest(at, k, w); }
         const a = (FIRST_TAIL + r * TC) * 3, d = a + 3, x = at[d] - at[a], y = at[d + 1] - at[a + 1], z = at[d + 2] - at[a + 2], l = Math.sqrt(x * x + y * y + z * z) || 1e-6, q = (l - mix(0.10, 0.15, r / (TR - 1))) / l * 0.5; at[a] += x * q; at[a + 1] += y * q; at[a + 2] += z * q; at[d] -= x * q; at[d + 1] -= y * q; at[d + 2] -= z * q;
       }
     }
