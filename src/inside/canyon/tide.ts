@@ -10,7 +10,7 @@ import { HATCH, L3 } from "./plan";
 export const TIDE = { z0: 13.3, half: HATCH.half, tall: HATCH.tall, z: 18.35, r: 3.15, stone: 2.05, high: 0.98, crack: [0.55, 17.75] } as const;
 /** So high over its floor the water has stood, for so long that it has left a line (m). (canyon.glsl.ts draws them.) */
 export const LINES = [0.42, 0.78, 1.02, 1.55, 1.83, 2.24, 2.83, 3.12] as const;
-const SAND: Stuff = of(WORN, [0.70, 0.60, 0.465], 1.0, 0.02), WET: Stuff = { ...ROCK, tint: [0.66, 0.585, 0.49], shine: 0.032 }, OLD: Stuff = { skin: 2, size: 1.1, tint: [0.40, 0.355, 0.305], shine: 0.04, rough: 1.3 }, SHELL = (p: P3): Stuff => of(WORN, p, 0.5, 0.3);
+const SAND: Stuff = { skin: 1, size: 1.9, tint: [0.72, 0.62, 0.48], shine: 0.02, rough: 1.4 }, WET: Stuff = { ...ROCK, tint: [0.66, 0.585, 0.49], shine: 0.032 }, OLD: Stuff = { skin: 2, size: 1.1, tint: [0.40, 0.355, 0.305], shine: 0.04, rough: 1.3 }, SHELL = (p: P3): Stuff => of(WORN, p, 0.5, 0.3);
 export function tideCave(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), k = kit(surfaces, m), F = L3, { z0, half, tall, z, r, stone, high, crack: [cx, cz] } = TIDE;
   /** How far its wall is from the middle, in each direction and height: washed out in slow curves, deeper where the water stood longest. */
@@ -46,7 +46,7 @@ export function tideCave(): Room {
   k.lamps(lamps, [[[0.46, F + 0.19, sz - 0.12], 0.30], [[-0.50, F + 0.19, sz - 0.02], 0.26]]);
   const B = 0.3, zc = z - Math.sqrt((r - 0.15 - B) ** 2 - (half - B) ** 2);
   return {
-    name: "canyon-tide", beyond: [{ sheet: [[-0.9, F - 0.1, z0 - 0.35], [0.9, F - 0.1, z0 - 0.35], [-0.9, F + 2.4, z0 - 0.35], [0.9, F + 2.4, z0 - 0.35]], glow: { at: [0, F + 1.3, z0 - 0.15], size: 0.35, light: [0.85, 0.72, 0.58] } }], surfaces, lamps, openings, floor: () => F, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, eyes: [9.0, 7.5], burn: [0.17, 0.36], white: [0.82, 1.0, 1.42], probes: { from: [-2.6, F + 0.5, z0], to: [2.6, F + 3.2, z + 2.6], step: 0.75, up: 0.9 },
+    name: "canyon-tide", beyond: [{ sheet: [[-0.9, F - 0.1, z0 - 0.35], [0.9, F - 0.1, z0 - 0.35], [-0.9, F + 2.4, z0 - 0.35], [0.9, F + 2.4, z0 - 0.35]], glow: { at: [0, F + 1.3, z0 - 0.15], size: 0.35, light: [0.85, 0.72, 0.58] } }], surfaces, lamps, openings, floor: () => F, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, eyes: [14.0, 9.0], burn: [0.105, 0.36], white: [0.82, 1.0, 1.42], probes: { from: [-2.6, F + 0.5, z0], to: [2.6, F + 3.2, z + 2.6], step: 0.75, up: 0.9 },
     solid(at) {
       // In the way there, or in the cave: whichever is nearer.
       const hx = half - B, wx = clamp(at.x, -hx, hx), wz = Math.min(at.z, zc), dx = at.x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6, q = Math.min(d, r - 0.15 - B), px = dx / d * q, pz = z + dz / d * q;
