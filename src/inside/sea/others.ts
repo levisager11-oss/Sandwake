@@ -43,7 +43,11 @@ export function createFleet(): Fleet {
 }
 
 /** Places in a boat, in its own space: the thwart one sits on (far to the front, as one does who pushes the oars), and what one's feet rest on. */
-export const THWART: P3 = [0, edgeOf(MINE, MINE.thwarts[0]) - 0.145, MINE.long * (0.5 - MINE.thwarts[0]) - 0.10], BOARDS = 0.115;
+export const THWART: P3 = [0, edgeOf(MINE, MINE.thwarts[0]) - 0.145, MINE.long * (0.5 - MINE.thwarts[0]) - 0.10], BOARDS = 0.115, /** Its lamp, in the stem. */ LAMP: P3 = [0, edgeOf(MINE, 1) + 0.30, -MINE.long / 2 + 0.30];
+/** What the lamps of the boats (where, how bright) give to somebody who sits in one, on top of what is there (the numbers of a probe); `lit`: how bright lamps are for eyes in the cave. */
+export function shine(lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly w: number }[], lit: number, x: number, y: number, z: number, out: Float32Array): void {
+  for (const l of lamps) { const dx = l.x - x, dy = l.y - y, dz = l.z - z, q = dx * dx + dy * dy + dz * dz, d = Math.sqrt(q) || 1e-3, more = lit * l.w / (0.6 + q); if (more < 1e-7) continue; const k = more / (out[6] + more) * 0.85; out[6] += more; out[7] += more * 0.60; out[8] += more * 0.29; out[9] += (dx / d - out[9]) * k; out[10] += (dy / d - out[10]) * k; out[11] += (dz / d - out[11]) * k; }
+}
 /** From its own space into that of the cave, as it lies just now (what the picture does with a matrix). */
 export function outOf(f: Ferry, [x, y, z]: P3): P3 { const sr = Math.sin(f.roll), cr = Math.cos(f.roll), sp = Math.sin(f.pitch), cp = Math.cos(f.pitch), x1 = x * cr - y * sr, y1 = x * sr + y * cr, y2 = y1 * cp - z * sp, z2 = y1 * sp + z * cp, s = Math.sin(f.yaw), c = Math.cos(f.yaw); return [f.x + x1 * c - z2 * s, LAKE.water - DRAUGHT + f.lift + y2, f.z + x1 * s + z2 * c]; }
 /** Where the hand of a side holds its oar, in the space of the boat: at the end of it that lies inside. */

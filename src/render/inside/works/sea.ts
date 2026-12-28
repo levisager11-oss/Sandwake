@@ -4,7 +4,7 @@ import { BufferAttribute, BufferGeometry, Color, CustomBlending, GLSL3, Instance
 import { boat, edgeOf, MINE, oar } from "../../../inside/sea/boats";
 import { BERTH, BERTHS } from "../../../inside/sea/cave";
 import { bladeAt, DRAUGHT, DRIVE, landing, moor, newFerry, oarAt, pushOff, reaches, row, type Ferry } from "../../../inside/sea/ferry";
-import { clear, sayBoat, type Fleet } from "../../../inside/sea/others";
+import { clear, LAMP, sayBoat, type Fleet } from "../../../inside/sea/others";
 import { depthAt, LAKE, LIGHT, rockAt, SHAFT, shoreAt } from "../../../inside/sea/plan";
 import { finish, kit } from "../../../inside/iron/kit";
 import { mix, smooth, type P3, type Surface } from "../../../inside/form";
@@ -16,8 +16,8 @@ import type { Hears, Raises, Rides, Works } from "../works";
 
 /** So many places at once at which the water shines; how many lights the ceiling has. */
 const SPOTS = 96, WORMS = 4200;
-/** Where one's eyes are in the boat, in its own space; and where its lamp hangs. */
-const EYES: P3 = [0, 1.20, 0.80], LAMP: P3 = [0, edgeOf(MINE, 1) + 0.30, -MINE.long / 2 + 0.30];
+/** Where one's eyes are in the boat, in its own space. */
+const EYES: P3 = [0, 1.20, 0.80];
 const made = (f: (k: ReturnType<typeof kit>) => void): Surface[] => { const k = kit(); f(k); finish(k.surfaces); return k.surfaces; };
 
 export const seaWorks: Raises = function* (inside, house) {
@@ -91,11 +91,11 @@ export const seaWorks: Raises = function* (inside, house) {
   };
   function lay(b: Ferry, p: Parts): void {
     m.makeRotationY(-b.yaw).setPosition(b.x, LAKE.water - DRAUGHT + b.lift, b.z); n.makeRotationX(b.pitch).multiply(q.makeRotationZ(b.roll)); m.multiply(n); p.hull.put(m, [b.x, 0.7, b.z]); const w = MINE.wide / 2, e = edgeOf(MINE, 0.52) + 0.03;
-    for (const side of [0, 1] as const) { const { swing, blade, turned } = oarAt(b, side), tilt = Math.asin(Math.max(-0.9, Math.min(0.9, (blade - (e - DRAUGHT)) / 1.75))); n.makeRotationY(side ? swing : Math.PI - swing).multiply(q.makeRotationZ(tilt)).multiply(q.makeRotationX(turned)); n.setPosition(side ? w : -w, e, -0.10); p.oars[side].put(o.multiplyMatrices(m, n), [b.x, 0.8, b.z]); }
+    for (const side of [0, 1] as const) { const { swing, blade, turned } = oarAt(b, side), tilt = Math.asin(Math.max(-0.9, Math.min(0.9, (blade - (e - DRAUGHT)) / 1.75))); n.makeRotationY(side ? swing : Math.PI - swing).multiply(q.makeRotationZ(tilt)).multiply(q.makeRotationX(turned)); n.setPosition(side ? w : -w, e, -0.10); p.oars[side]?.put(o.multiplyMatrices(m, n), [b.x, 0.8, b.z]); }
   }
-  /** The boats of friends: the same as one's own, each with its lamp. The first time somebody comes one more is hung up; what it is made of is there already. */
+  /** The boats of friends: the same as one's own, each with its lamp. The first time somebody comes one more is hung up, a part with each picture; what it is made of is there already. */
   function showTheirs(own: Parts): void {
-    let k = 0; for (const b of fleet?.boats ?? []) { if (!b || k >= FRIENDS) continue; if (!theirs[k]) { const lamp: IUniform<Vector4> = { value: new Vector4(0, -50, 0, 0) }; theirs.push({ hull: own.hull.twin({ uLantern: lamp }), oars: own.oars.map((x) => x.twin({ uLantern: lamp })), lamp }); }
+    let k = 0; for (const b of fleet?.boats ?? []) { if (!b || k >= FRIENDS) continue; if (!theirs[k]) { const lamp: IUniform<Vector4> = { value: new Vector4(0, -50, 0, 0) }; theirs.push({ hull: own.hull.twin({ uLantern: lamp }), oars: [], lamp }); } else if (theirs[k].oars.length < 2) theirs[k].oars.push(own.oars[theirs[k].oars.length].twin({ uLantern: theirs[k].lamp }));
       const p = theirs[k]; lay(b, p); v.set(...LAMP).applyMatrix4(m); const burns = 1 + 0.07 * Math.sin(now * 8.3 + k * 2) * Math.sin(now * 4.9 + k); glowing!.setXYZ(k + 1, v.x, v.y + 0.02, v.z); p.lamp.value.set(v.x, v.y, v.z, 0.85 * burns); flames[LAMPS - FRIENDS + k].set(v.x, v.y, v.z, 0.9 * burns); hulls[k].set(b.x, b.z, b.yaw, 1); k++; }
     (glowingOn!).instanceCount = 1 + k; for (let i = 0; i < FRIENDS; i++) { const there = i < k, p = theirs[i]; if (!there) { hulls[i].w = 0; flames[LAMPS - FRIENDS + i].set(0, -50, 0, 0); } if (p) for (const x of [p.hull, ...p.oars]) x.mesh.visible = there; }
   }

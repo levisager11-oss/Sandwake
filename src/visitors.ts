@@ -1,10 +1,10 @@
 // Friends who are guests in the same haven as oneself: what stay.ts asks about them, and how one sees them. The rules are in inside/visit.ts, their figures in render/inside/visitors.ts, and what goes over the line in net/within.ts. For whoever flies alone none of this is ever made.
-import { Vector3, type Color, type Matrix4 } from "three";
+import { Vector3, type Color, type Matrix4, type Vector4 } from "three";
 import type { Dwellers } from "./dwellers";
 import type { House } from "./inside/house";
 import { smooth } from "./inside/form";
 import type { Life } from "./inside/life";
-import { BOARDS, createFleet, gripAt, outOf, THWART, type Fleet } from "./inside/sea/others";
+import { BOARDS, createFleet, gripAt, LAMP, outOf, shine, THWART, type Fleet } from "./inside/sea/others";
 import { acrossOf, type Seat, type Spots } from "./inside/spots";
 import { apart, asksFor, atBoard, seatFor, together, visitorsIn, type Visitor } from "./inside/visit";
 import type { Match } from "./match";
@@ -60,7 +60,9 @@ export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in th
     near(rooms) {
       if (!rooms || of && of !== rooms.inside) { lamps?.dispose(); lamps = null; figures?.dispose(); figures = null; there = false; of = null; here = []; across = null; reach.clear(); asked = 0; if (!rooms) return; }
       const { inside, crowd } = rooms; if (of !== inside) { of = inside; across = acrossOf(inside.house.spots, inside.house); }
-      if (figures || !o.people()) return; const made = o.pilots()?.made; if (!made) return; const mine = figures = createVisitors({ ...made, ...crowd.lit }); light = crowd.lit.probe; if (inside.house.kind === "left") { const own = crowd.lit.probe, some = lamps = createLamps({ uEyeAt: crowd.lit.uniforms.uEyeAt, uSeconds: inside.part(0)!.uniforms.uSeconds }, eyes); mine.group.add(some.group); light = (x, y, z, out) => { own(x, y, z, out); some.shine(x, y, z, out); }; } inside.scene.add(mine.group); void o.stage.early(mine.group).then(() => { if (figures === mine) there = true; });
+      if (figures || !o.people()) return; const made = o.pilots()?.made; if (!made) return; const mine = figures = createVisitors({ ...made, ...crowd.lit }); light = crowd.lit.probe; if (inside.house.kind === "left") { const own = crowd.lit.probe, some = lamps = createLamps({ uEyeAt: crowd.lit.uniforms.uEyeAt, uSeconds: inside.part(0)!.uniforms.uSeconds }, eyes); mine.group.add(some.group); light = (x, y, z, out) => { own(x, y, z, out); some.shine(x, y, z, out); }; }
+      // (On the last sea there is hardly any light but that of the lamps in the boats, one's own among them.)
+      if (inside.house.kind === "sea") { const own = crowd.lit.probe; light = (x, y, z, out) => { own(x, y, z, out); const cave = inside.part(1)?.uniforms; if (!cave || inside.house.part(x, z) !== 1) return; shine([cave.uLantern.value as Vector4, ...fleet.boats.flatMap((b) => { if (!b) return []; const [x, y, z] = outOf(b, LAMP); return [{ x, y, z, w: 0.85 }]; })], (cave.uLampTint.value as Color).r, x, y, z, out); }; } inside.scene.add(mine.group); void o.stage.early(mine.group).then(() => { if (figures === mine) there = true; });
     },
     begin(at, spots, life, me, seat, side, dt) {
       const people = o.people(); if (!people) { here = []; if (life) { life.others = here; life.yields = false; } return; }
