@@ -1,4 +1,4 @@
-// The people of the house one is in, as one sees them: life.ts tells who is where and does what, render/inside/folk draws them. Only those are drawn who are in a part of the house that can be seen from where one stands.
+// The people of the house one is in, as one sees them: life.ts tells who is where and does what, render/inside/folk draws them. Only those are drawn who are in a part of the house that can be seen from where one stands, and not under a floor.
 import { Color, Vector3, type IUniform } from "three";
 import type { Folk, Somebody } from "./inside/folk";
 import type { Life } from "./inside/life";
@@ -28,7 +28,7 @@ export function createDwellers(inside: Inside): Dwellers {
       // Whoever walks pushes the cloths aside: the two nearest ones are told to the rooms.
       const [a, b] = inside.others; a.y = b.y = -99; let da = 1e9, db = 1e9;
       for (let k = 0; k < MOST; k++) {
-        const p = life.people[k] ?? null; seen[k] = p && inside.part(house.part(p.x, p.z))?.group.visible ? p : null; if (!p || p.pace < 0.05) continue; const d = Math.hypot(p.x - eye.x, p.z - eye.z);
+        const p = life.people[k] ?? null; seen[k] = p && inside.part(house.part(p.x, p.z))?.group.visible && !house.covers?.(eye, p.x, p.y, p.z) ? p : null; if (!p || p.pace < 0.05) continue; const d = Math.hypot(p.x - eye.x, p.z - eye.z);
         if (d < da) { b.copy(a); db = da; a.set(p.x, p.y, p.z); da = d; } else if (d < db) { b.set(p.x, p.y, p.z); db = d; }
       }
       at[0] = eye.x; at[1] = eye.y; at[2] = eye.z; folk.update(seen, probe, floor, at, t, dt, way);

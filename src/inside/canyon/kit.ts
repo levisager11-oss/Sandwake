@@ -53,6 +53,8 @@ export interface Kit {
   deck(name: string, x0: number, x1: number, z0: number, z1: number, y: number, along: "x" | "z", more?: { edges?: string; under?: boolean; stuff?: Stuff; step?: number }): void;
 }
 export type Place = (x: number, y: number, out: number) => P3;
+/** What is small takes the light of the place it is at: a bobbin needs no piece of the light map. */
+export const tiny = (surfaces: readonly Surface[], which: RegExp): void => { for (const s of surfaces) if (which.test(s.name)) s.loose = true; };
 /** An opening in a wall: the middle of its foot, half its width, its height, how pointed it is, how deep the way through; `wide`, `high`: the plain piece round it. `frame`: timber round it. */
 export interface Way { x: number; y: number; half: number; tall: number; tip: number; deep: number; wide: number; high: number; way?: Stuff; /** Its edge is as round as that (m); in so many pieces round it. */ lip?: number; round?: number }
 
@@ -89,14 +91,14 @@ export function kit(surfaces: Surface[], m: Make): Kit {
     },
     lamps(list, all) {
       all.forEach(([at, bright], i) => { const w = bright * (0.92 + 0.16 * ((i * 0.618) % 1)); list.push({ at, size: 0.05, light: [w, 0.63 * w, 0.32 * w] }); });
-      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.030, -0.165], [0.100, -0.115], [0.122, -0.045], [0.108, -0.038], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 10 });
+      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.030, -0.165], [0.100, -0.115], [0.122, -0.045], [0.108, -0.038], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 11 });
       const cords = all.filter((q) => q[2]); if (cords.length) k.logs("lamp cords", ROPE, cords.flatMap(([p, , up]) => [0, 1, 2].map((j) => { const a = j * TAU / 3; return [[[p[0] + Math.sin(a) * 0.112, p[1] - 0.045, p[2] + Math.cos(a) * 0.112], [p[0], p[1] + 0.38, p[2]]], 0.005] as const; }).concat([[[[p[0], p[1] + 0.38, p[2]], [p[0], p[1] + up!, p[2]]], 0.005] as const])), { round: 4, step: 5 });
     },
     skeins(name, dye, list) {
       // (A loop of many threads, thrown over the pole: flat, two strands with a fold between them, wider below, and no two of them hang alike.)
-      const F = [[0.00, 0.60, 0.85], [0.26, 0.74, 0.74], [0.90, 1.00, 0.92], [1.00, 0.52, 0.42]] as const;
+      const F = [[0.00, 0.50, 1.05], [0.10, 0.64, 0.84], [0.45, 0.86, 0.88], [0.80, 1.00, 1.02], [0.95, 0.84, 0.86], [1.00, 0.44, 0.40]] as const, last = F.length - 1;
       const s = strung(list.map(([x, top, z, long, wide, turn], i) => F.slice().reverse().map(([d, w, t]): Row => { const c = Math.cos(turn), q = Math.sin(turn), dice = Math.sin(i * 12.9) * 0.5 + 0.5, twist = 0.55 * (dice - 0.5) * d, sway = 0.03 * Math.sin(i * 2.7 + d * 2) * d, hem = 0.05 * Math.sin(i * 5.1); return (u) => { const a = TAU * u, sx = Math.sin(a), cz = Math.cos(a), waist = 1 - 0.42 * Math.exp(-((sx / 0.34) ** 2)) * (0.35 + 0.65 * d), px0 = sx * wide * 0.74 * w * (0.86 + 0.28 * dice), pz0 = cz * 0.036 * t * waist, px = px0 * Math.cos(twist) + pz0 * Math.sin(twist) + sway, pz = -px0 * Math.sin(twist) + pz0 * Math.cos(twist); return [x + c * px + q * pz, top + 0.022 - long * d * (1 + hem * sx * d), z - q * px + c * pz]; }; })));
-      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 8, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[3 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.13]);
+      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 8, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[last - Math.max(0, r)][0]) * list[t][3]]; }, [0.75, s.nv * 0.13]);
     },
     rock(name, place, x0, x1, y0, y1, { out = 0.30, shape, doors = [], step = 0.62, rows = 0.62, stuff = ROCK } = {}) {
       // Round every opening it is plain, so that the pieces fit together; from there on it becomes itself again.

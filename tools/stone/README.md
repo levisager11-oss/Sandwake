@@ -12,6 +12,6 @@ How they lie on a wall is told by each surface (`lay` in `src/inside/form.ts`); 
 
 `coast.py` does the same for the houses in the sea (`coast-0..3.webp`): not stone but the timber of old ships, strakes, deck, limewash on strakes, and big beams. It takes one minute. Where a plank ends in the first and the third kind is known to the shader, too (`render/inside/coast.glsl.ts`): it gives every plank the paint of another ship.
 
-`canyon.py` does the same for the hanging village in the canyon (`canyon-0..3.webp`): the rock in its beds, old boards, mud with straw, worn clay. Which colour a bed has, and how far it stands out, both form and shader ask `src/inside/canyon/rock.ts`.
+`canyon.py` does the same for the hanging village in the canyon (`canyon-0..4.webp`): the rock in its beds, old boards, mud with straw, worn clay, and the wall opposite, 256 m of it, which the shader of the canyon follows ray by ray. Which colour a bed has, and how far it stands out, both form and shader ask `src/inside/canyon/rock.ts`.
 
 `iron.py` does the same for the ironworks of the black land and writes `iron-0..3.webp`: blocks of black lava, sooty brick, riveted plates, trodden slag. (`python3 tools/stone/iron.py 1 look.png` makes only the brick, to look at.)
