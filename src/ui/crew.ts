@@ -44,7 +44,7 @@ export function createCrewUi(root: HTMLElement): CrewUi {
         if (t.signed > 0 && (t.signed -= dt) <= 0) t.e.classList.remove("signs");
         if (!!m.down !== t.down) { t.down = !!m.down; t.e.classList.toggle("down", t.down); if (t.down) t.sign.innerHTML = icon(2); }
         if (m.warns && !t.warns) { t.warns = true; t.e.classList.add("warns"); t.sign.innerHTML = icon(1); }
-        const wanted = t.signed > 0 || m.down || m.warns || !m.hidden && (!inside || m.far > 400 || Math.hypot(m.x - 0.5, (m.y - 0.45) * 0.6) < 0.16) ? 1 : 0;
+        const wanted = t.signed > 0 || m.down || m.warns || !m.hidden && (!inside || m.far > 400 || Math.hypot(m.x - 0.5, (m.y - 0.45) * /* (whoever stands right before one has their name high up) */ (m.far < 12 ? 0.35 : 0.6)) < 0.16) ? 1 : 0;
         t.shown += (wanted - t.shown) * (1 - Math.exp(-(wanted ? 6 : 1.1) * dt));
         const under = inside ? Math.round(clamp(700 / m.far, 9, 46) / 4) * 4 : 0; if (under !== t.under) t.e.style.setProperty("--under", (t.under = under) + "px");
         const px = inside ? m.x * W : (m.front ? m.x > 0.5 : m.x < 0.5) ? W - 13 : 13, py = inside ? m.y * H + clamp(700 / m.far, 9, 46) : clamp(m.front ? m.y : 0.5, 0.2, 0.75) * H;
