@@ -19,7 +19,7 @@ import { createFinding, type Finding } from "./find";
 import { PIECES } from "./inside/tiles";
 import { WORKS } from "./render/inside/kinds";
 import { landed } from "./inside/folk";
-import type { Works } from "./render/inside/works";
+import type { Rides, Works } from "./render/inside/works";
 import { createDwellers, type Dwellers } from "./dwellers";
 import { createMatch, type Match } from "./match";
 import { raiseInside, type Inside, type Raising } from "./render/inside";
@@ -67,7 +67,7 @@ export interface Stay {
   /** The game, while one plays it. */
   readonly match: Match | null;
   /** The storm that passes over the roof now and then. */
-  readonly gust: Gust; readonly inside: Inside | null;
+  readonly gust: Gust; readonly inside: Inside | null; /** The boat of the last sea, once it is there. */ readonly boat: Rides | null;
   /** And something else, on a second button. */
   readonly also: Offer | null;
   /** What one can hold on to: the wheel, or what lies on the pillar; and how far one has got with it, 0 to 1. */
@@ -146,7 +146,7 @@ export function createStay(o: StayOptions): Stay {
       if (!w || seat || moving || gazing) return null; if (finding?.reach(w.x, w.y, w.z, w.yaw)) return { says: "pickUp" as const, much: finding.find.held };
       return works && spots?.works(w.x, w.y, w.z, w.yaw) ? { says: works.says, much: works.much } : null;
     },
-    get room() { return on ? room : null; }, get resting() { return works?.rides?.on ? "sea" as const : rests; }, get gust() { return gust; }, get inside() { return raising?.inside ?? null; },
+    get room() { return on ? room : null; }, get resting() { return works?.rides?.on ? "sea" as const : rests; }, get gust() { return gust; }, get inside() { return raising?.inside ?? null; }, get boat() { return works?.rides ?? null; },
     leave(then) { if (!on || moving) return; moving = true; const mine = ++veiling; void o.veil(1, 230).then(() => { if (mine !== veiling) return; moving = false; goes(); dazzled = 3.2; then?.(); void o.veil(0, 520); }); },
     drop() { veiling++; if (on) goes(); moving = false; dazzled = 1; }, get comes() { return moving && !on; }, taken() { finding?.taken(); },
     get told() {

@@ -376,10 +376,20 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const { hour, land } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
     visit(() => { change(settings.craft); return there ? begin(there.x, there.z, there.heading, there.up) : begin(at.x, at.z, sunwardAt(hour) + ACROSS + ASIDE, 38); }, hour);
   }
+  /** Only in builds for testing: the stair beside Varrak is open, though not all six tiles have been found; where one stands before it, and an aircraft at rest there. */
+  let trial = false, slid = false;
+  const beforeStair = (): { x: number; z: number; heading: number } => ({ x: SPOT.x + Math.cos(SPOT.turn) * 5 - Math.sin(SPOT.turn) * 19, z: SPOT.z + Math.sin(SPOT.turn) * 5 + Math.cos(SPOT.turn) * 19, heading: SPOT.turn - 0.3 });
+  const standing = (x: number, z: number, heading: number): Partial<Flight> => ({ x, z, y: height(x, z) + f.spec.stand, vx: 0, vy: 0, vz: 0, heading, pitch: 0, roll: 0, onSand: true, rest: 1 });
   /** Only in builds for testing: free flight that begins on the table of the nearest haven of a kind. */
   const openHaven = (kind: Kind): Haven | undefined => havensNear(FIRST[kind].x, FIRST[kind].z, 60).find((q) => roomOf(q) === kind);
   ui.onGuest = (kind) => {
     if (measuring || mode === "together") return; stay.drop(); guest = null; alone(); flying = false; mode = "free"; dress();
+    // (To the stair beside Varrak without the six tiles: nothing of it is kept.)
+    trial = kind === "sea"; slid = false; if (kind === "sea") {
+      void stage.early(places.opens()); const { x, z, heading } = beforeStair(); wish = false;
+      void travel(() => { change(settings.craft); return begin(x - Math.sin(heading) * 60, z + Math.cos(heading) * 60, heading, 50); }, settings.free.hour).then((there) => { if (!there || flying) return; Object.assign(f, standing(x, z, heading)); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true; });
+      return;
+    }
     wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); if (!h) return f; /* (Well over its table, which may stand high on stilts.) */ const x = h.x - Math.sin(h.wall) * 60, z = h.z + Math.cos(h.wall) * 60; return begin(x, z, h.wall, Math.max(60, h.table.top - height(x, z) + 45)); }, settings.free.hour).then((there) => {
       const h = openHaven(kind); if (!there || !h || flying) return;
       Object.assign(f, { x: h.x - Math.sin(h.wall) * 5, z: h.z + Math.cos(h.wall) * 5, y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, heading: h.wall + 0.7, pitch: 0, roll: 0, onSand: true, rest: 1 }); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true;
@@ -618,7 +628,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const h = course.run.end === "landed" ? course.way?.to : havensNear(f.x, f.z, 60)[0]; return h && Math.hypot(h.x - f.x, h.z - f.z) < h.table.r + 4 ? h : null;
   };
   /** Whoever has the six tiles may go down; and whoever is with a friend who has them and stands there, or is down there already: then the slab slides aside for them too, for this time. */
-  let along = false; const mayGoDown = (): boolean => { if (allSix()) return true; const now = mode === "together" && company.opened(); if (now && !along) void stage.early(places.opens()); along ||= now; return now; };
+  let along = false; const mayGoDown = (): boolean => { if (trial || allSix()) return true; const now = mode === "together" && company.opened(); if (now && !along) void stage.early(places.opens()); along ||= now; return now; };
   /** The open stair beside Varrak, if one is near it: on foot, or landed close by. Nobody goes down where nobody goes in at a gate. */
   const theStair = (): StairPlace | null => {
     if (!mayGoDown() || !flying || f.crashed || guest || course.run.end || mode === "today" || mode === "school" || mode === "together" && !company.hosted) return null;
@@ -778,7 +788,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     else if (done) { course.mend(done.which); deed("mended"); }
     for (const p of places.near) if (Math.hypot(p.x - w.x, p.z - w.z) < GIANT) behold(p, w);
     // Whoever comes to the open stair for the first time hears the slab come to rest, and sees the sand still run.
-    if (!settings.stood && allSix()) { const door = theStair()?.stair.door, dx = door ? door.x - w.x : 0, dz = door ? door.z - w.z : 0, far = Math.hypot(dx, dz); if (door && far < HEARS) { settings.stood = true; save(settings); places.trickles(); sound.rests(far, (dx * Math.cos(w.yaw) + dz * Math.sin(w.yaw)) / Math.max(4, far)); } }
+    if (allSix() ? !settings.stood : trial && !slid) { const door = theStair()?.stair.door, dx = door ? door.x - w.x : 0, dz = door ? door.z - w.z : 0, far = Math.hypot(dx, dz); if (door && far < HEARS) { if (allSix()) { settings.stood = true; save(settings); } slid = true; places.trickles(); sound.rests(far, (dx * Math.cos(w.yaw) + dz * Math.sin(w.yaw)) / Math.max(4, far)); } }
     tread.floor = floorAt(w.x, w.z, w.y); tread.hard = sands.firm(w.x, w.z);
     // (Firm crust and wood show no prints, and water none for long.)
     for (const p of w.steps) if (sands.firm(p.x, p.z) >= 0.5) trodden = { x: f.x, z: f.z }; else if (tread.floor === "water") stage.stirs.stir(p.x, p.z, 0.22 + 0.1 * w.pace / 5); else if (tread.floor === "sand") { tracks.step(p); trodden = { x: f.x, z: f.z }; }
@@ -1235,8 +1245,18 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           }
           return { ms, work, held };
         },
-        havens: () => BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }),
+        insides: () => [...BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }), UNDER],
         async visit(h, fly) {
+          if ("under" in h) {
+            // Down the stair, along the beach, and out in the boat.
+            const sat = f, { x, z, heading } = beforeStair(), began = performance.now(); void stage.early(places.opens()); put({ ...begin(x, z, heading, 40, f.t), ...standing(x, z, heading) });
+            const making = await fly(20, () => { stay.near(h, stage.time); return stay.open(h); }), ready = performance.now() - began; if (!stay.open(h)) { put(sat); return null; }
+            stay.enter(h); await fly(2); let k = 0; const rooms: [string, Flown][] = [["the stair", await fly(3, () => { const w = stay.walker; k += 1 / 60; if (w) Object.assign(w, { yaw: k * 1.4, pitch: -0.5 }); return false; })]];
+            rooms.push(["the cave being made", await fly(25, () => { stay.near(h, stage.time); return stay.house!.parts.every((_, i) => stay.ready(i)); })]);
+            const round = (seconds: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 3), { pitch, vx: 0, vz: 0 }); return false; }), walks = await round(4, 0.05), up = await round(2, 0.75);
+            stay.boat?.board(); rooms.push(["out in the boat", await fly(9, () => { stay.boat?.row({ x: 0, y: 1 }, 1 / 60, () => {}); return false; })]);
+            stay.drop(); put(sat); return { ready, making, walks, up, rooms };
+          }
           const sat = f, on = { ...begin(h.x - Math.sin(h.wall) * 5, h.z + Math.cos(h.wall) * 5, h.wall + 0.7, 40, f.t), y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, pitch: 0, roll: 0, onSand: true, rest: 1 }, began = performance.now();
           put(on); const making = await fly(20, () => { stay.near(h, stage.time); return stay.open(h); }), ready = performance.now() - began; if (!stay.open(h)) { put(sat); return null; }
           guest = h; stay.enter(h); await fly(2);

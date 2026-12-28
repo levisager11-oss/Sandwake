@@ -34,7 +34,7 @@ export interface Ui {
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
   onMeasure: (say: (text: string) => void) => Promise<string>;
   /** Only in builds for testing: at once onto the table of a haven one can go into. */
-  onGuest(kind: Kind): void;
+  onGuest(kind: Kind | "sea"): void;
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
@@ -199,8 +199,8 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     const gauge = el("button", "tag gauger", T.measure), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
     again.hidden = true; board.append(line, more, again); corner.append(gauge);
     const guest = el("button", "tag guest", T.toHaven), all = el("div", "kinds"); all.hidden = true; corner.append(guest, all); guest.addEventListener("click", () => { guest.blur(); all.hidden = !all.hidden; });
-    // (One of every kind that has an inside.)
-    for (const kind of BUILT) { const b = el("button", "tag", T.kinds.split("|")[(Object.keys(PIECES) as Kind[]).indexOf(kind)]); all.append(b); b.addEventListener("click", () => { b.blur(); all.hidden = true; show(false); ui.onGuest(kind); }); }
+    // (One of every kind that has an inside, and the stair to the last sea, without the six tiles.)
+    for (const kind of [...BUILT, "sea"] as const) { const b = el("button", "tag", T.kinds.split("|")[kind === "sea" ? 6 : (Object.keys(PIECES) as Kind[]).indexOf(kind)]); all.append(b); b.addEventListener("click", () => { b.blur(); all.hidden = true; show(false); ui.onGuest(kind); }); }
     gauge.addEventListener("click", () => {
       root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
       // A phone that is not touched goes dark: it may be asked not to.
