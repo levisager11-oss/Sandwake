@@ -12,4 +12,4 @@ Everything is drawn in metres, stroke by stroke, bent a little (no hand is a rul
 
 `coast.py` paints what the houses in the sea need (`coast-paint-0..4.webp`): the great chart in four parts, and a carpet. `coast.py chart look.png` paints the chart in one piece, to look at. It uses the strokes and the ageing of `paint.py`.
 
-`canyon.py` paints what is woven in the hanging village (`canyon-paint-0..5.webp`): the great cloth on the loom in four parts, a carpet, and the old hanging before the cave, on its side.
+`canyon.py` paints what is woven in the hanging village (`canyon-paint-0..6.webp`): the great cloth on the loom in four parts, a carpet, and, both on their side, the old hanging before the cave and the long cloth that falls open beside the winch.
