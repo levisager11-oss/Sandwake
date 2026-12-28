@@ -90,7 +90,7 @@ export const coastWorks: Raises = function* (inside, house) {
     slants = new Mesh(b, new RawShaderMaterial({ name: "slants", glslVersion: GLSL3, uniforms: u, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + SLANT_VERTEX, fragmentShader: SLANT_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, side: 1 })); hall.hang(slants, 3); yield false; }
   const nets = showNets(hall, light); yield false;
   { const a = Math.sin(WHEEL.a), c = Math.cos(WHEEL.a); q.makeRotationY(WHEEL.a).setPosition(a * WHEEL.r, WHEEL.y, c * WHEEL.r); } const stands = q.clone(), eye = u.uEyeAt.value as Vector3; lens.turn = -AWAY; let last = 0; lamp.w = side; leaf.y = bay === SECRET[0] ? 0 : 1;
-  const reach = (a: number): number => { let r = 2; for (; r < 9; r += 0.1) { const y = LENS.y - DIPS * r; if (r > shell(Math.max(0, y)) - 0.02) break; } void a; return r; }, far = reach(0);
+  const reach = (): number => { let r = 2; for (; r < 9; r += 0.1) { const y = LENS.y - DIPS * r; if (r > shell(Math.max(0, y)) - 0.02) break; } return r; }, far = reach();
   return {
     says: "turnIt", get much() { return lens.found ? 1 : Math.max(0, Math.min(1, 1 + lens.turn / AWAY)); }, get runs() { return lens.speed / 0.21; },
     step(held, dt, hears) { const was = lens.found, what = turnLens(lens, held, dt); if (what === "tooth") hears("wood", Math.sin(WHEEL.a) * WHEEL.r, WHEEL.y, Math.cos(WHEEL.a) * WHEEL.r, 0.22); else if (what === "catches") { hears("stone", 0, LENS.low, 0, 1); if (!was) hears("wood", door[0], 1.2, door[2], 0.9); } if (lens.found) house.opened = 1; },

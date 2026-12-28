@@ -1,5 +1,5 @@
 // The shape of the great room of the houses in the sea, for all who have to know it: its bays, how its wall leans, where the stair, the half deck, the doors, the windows and the lens are (hall.ts builds it).
-import { clamp, mix, TAU, type P3 } from "../form";
+import { clamp, mix, type P3 } from "../form";
 
 const D = Math.PI / 180;
 /** Its bays (their middles lie at multiples of `step`, the gate in the first), how far the wall is from the middle at the foot; the gate: half its width, its height, how deep its passage; the half deck; the timber that runs round (m). */

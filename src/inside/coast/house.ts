@@ -32,7 +32,7 @@ export function coastHouse(kind: number): House {
     },
     seen(k, x, z) {
       const now = part(x, z); if (k === now) return true; const past = (j: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < HALF + 0.35 + 2 * HALF / DEEP * Math.max(0, WALL - q.z, q.z - 14); };
-      if (now === HI) return k === 0; if (k === HI) { if (now) return false; into(HI, x, z, q); return house.opened > 0 ? q.z > 2 && Math.abs(q.x) < 0.8 + 1.5 * Math.max(0, WALL - q.z) : q.z > 9.6 && Math.abs(q.x) < PLANK_DOOR.half + 0.3 + 1.5 * Math.max(0, WALL - q.z); }
+      if (now === HI) return k === 0; if (k === HI) { if (now) return false; into(HI, x, z, q); return house.opened > 0 ? q.z > 6.5 && Math.abs(q.x) < 0.8 + 1.1 * Math.max(0, WALL - q.z) : q.z > 9.6 && Math.abs(q.x) < PLANK_DOOR.half + 0.3 + 1.5 * Math.max(0, WALL - q.z); }
       return now === 0 ? past(k) : past(now) && (k === 0 || past(k));
     },
     doors: [1, 2], way(k, out) { back(k, 0, DOORWAY.wall, out); },

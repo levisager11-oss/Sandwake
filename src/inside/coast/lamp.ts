@@ -1,8 +1,8 @@
 // What works in the houses in the sea: the lens of the lighthouse. One takes hold of its wheel, and slowly it turns; four beams go round with it. Once one of them falls on her who hangs over the gate, and who once went before a ship, a last piece of its
 // light goes on from the mirror on her breast to a door that nobody would have taken for one. How it turns and when it catches stands here; whoever draws it (render/inside/works/coast.ts) shows it.
-import { clamp, mix, smooth, TAU, WORN, type P3, type Surface } from "../form";
+import { clamp, mix, smooth, TAU, type P3, type Surface } from "../form";
 import { maker } from "../things";
-import { FIGURE, HALL, inBay, LENS, shell, WHEEL } from "./shape";
+import { HALL, inBay, LENS, shell, WHEEL } from "./shape";
 import { bar, BLACK_IRON, BRASS, cross, GREY, OLD_BRASS, TARRED, TEAK, through3 } from "./kit";
 
 const FOURTH = Math.PI / 2;
@@ -78,7 +78,7 @@ export const figurehead = (): Surface[] => made((m) => {
   const H = through3([[0.905, -0.225, -0.025], [0.955, -0.262, -0.028], [1.00, -0.296, -0.030]]); limb(m, "hand", WOOD, H, (t, w) => 0.034 * (1 + 0.35 * Math.sin(Math.PI * t)) * (1 - 0.35 * Math.cos(w) ** 2) * (t > 0.96 ? 0.55 : 1), 10, 6); limb(m, "finger", WOOD, through3([[0.985, -0.276, -0.030], [1.055, -0.328, -0.034], [1.115, -0.372, -0.036]]), (t) => mix(0.0145, 0.009, t), 7, 5); limb(m, "thumb", WOOD, through3([[0.945, -0.235, -0.045], [0.985, -0.240, -0.070], [1.012, -0.262, -0.078]]), (t) => mix(0.014, 0.009, t), 6, 4);
   limb(m, "other arm", WOOD, through3([[-0.205, 0.175, 0.09], [-0.31, 0.02, 0.07], [-0.30, -0.145, 0.0], [-0.17, -0.165, -0.095], [-0.06, -0.150, -0.135]]), (t) => mix(0.068, 0.030, t ** 0.8), 10, 12); limb(m, "other sleeve", DRESS, (t) => through3([[-0.205, 0.175, 0.09], [-0.31, 0.02, 0.07], [-0.30, -0.145, 0.0], [-0.17, -0.165, -0.095], [-0.06, -0.150, -0.135]])(t * 0.46), (t, w) => mix(0.088, 0.075, t) * (1 + 0.09 * Math.sin(w * 5 + t * 8)), 14, 8); limb(m, "other hand", WOOD, through3([[-0.075, -0.152, -0.130], [-0.02, -0.148, -0.150], [0.035, -0.135, -0.160]]), (t, w) => 0.034 * (1 - 0.4 * Math.cos(w) ** 2) * (t > 0.95 ? 0.6 : 1), 10, 5);
   // The mirror: a disc of brass that somebody has kept bright.
-  m.turnedAlong("mirror", { ...BRASS, tint: [0.75, 0.52, 0.24], shine: 0.9, rough: 0.05 }, [0, 0.0, -0.150], [[0.001, 0.020], [0.085, 0.018], [0.118, 0.012], [0.128, 0.016], [0.130, 0.004], [0.10, 0.0]].map(([r, h]) => [r, h] as const).reverse(), [0, 0, -1]); void WORN;
+  m.turnedAlong("mirror", { ...BRASS, tint: [0.75, 0.52, 0.24], shine: 0.9, rough: 0.05 }, [0, 0.0, -0.150], [[0.001, 0.020], [0.085, 0.018], [0.118, 0.012], [0.128, 0.016], [0.130, 0.004], [0.10, 0.0]].map(([r, h]) => [r, h] as const).reverse(), [0, 0, -1]);
 });
 /** Where the plank door has its middle, on that side (1: the right-hand one as one comes in). */
 export const doorPlace = (bay: number): P3 => inBay(bay)(0, 1.18, shell(1.2));
