@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { normalOf } from "../src/inside/form";
-import { landing, newFerry, pushOff, reaches, row, under, type Ferry } from "../src/inside/sea/ferry";
+import { landing, moor, newFerry, pushOff, reaches, row, under, type Ferry } from "../src/inside/sea/ferry";
 import { BERTH, floorAt, PATH, seaCave } from "../src/inside/sea/cave";
 import { LAKE, LIGHT, MIDDLE, PILLARS, roomFor, SHAFT } from "../src/inside/sea/plan";
 import { stairShaft } from "../src/inside/sea/stair";
@@ -32,5 +32,6 @@ describe("the boat", () => {
   it("never gets into rock or a pillar, however one rows, and always comes free again", () => {
     let s = 3; const dice = (): number => (s = (s * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 6; k++) { const f = out(); let x = 0, y = 1; for (let i = 0; i < 60 * 400; i++) { if (i % 240 === 0) { x = dice() * 2 - 1; y = dice() < 0.8 ? 1 : -1; } row(f, { x, y }, DT, none); expect(roomFor(f.x, f.z)).toBeGreaterThan(0.6); expect(under(f)).toBeGreaterThan(-0.4); } for (const p of PILLARS) expect(Math.hypot(f.x - p.x, f.z - p.z)).toBeGreaterThan(p.r); const at = { x: f.x, z: f.z }; let free = 0; for (const [a, b] of [[0, 1], [0, -1], [1, 0.3], [-1, 0.3]]) { rows(f, a, b, 9); free = Math.max(free, Math.hypot(f.x - at.x, f.z - at.z)); } expect(free, `stuck at ${at.x.toFixed(1)}, ${at.z.toFixed(1)}`).toBeGreaterThan(1.5); }
   });
+  it("is back at its place for whoever comes again, and can be pushed off once more", () => { const f = out(); rows(f, 0, 1, 30); f.still = 5; moor(f); expect(f).toEqual(newFerry(BERTH.x, BERTH.z, BERTH.turn)); expect(reaches(f, PATH.x + 0.9, PATH.to + 3.3)).toBe(true); pushOff(f); rows(f, 0, 1, 6); expect(f.speed).toBeGreaterThan(0.5); });
   it("lets one out wherever it meets the sand, and never far out", () => { const f = out(); expect(landing({ x: LIGHT.x, z: LIGHT.z })).toBeNull(); rows(f, 0, 1, 8); expect(landing(f)).toBeNull(); f.yaw += Math.PI; f.speed = 0; rows(f, 0, 1, 30); const p = landing(f); expect(p).not.toBeNull(); expect(floorAt(p!.x, p!.z)).toBeGreaterThan(LAKE.water - 0.12); });
 });

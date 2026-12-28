@@ -3,7 +3,7 @@
 import { BufferAttribute, BufferGeometry, Color, CustomBlending, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, Points, RawShaderMaterial, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
 import { boat, edgeOf, MINE, oar } from "../../../inside/sea/boats";
 import { BERTH } from "../../../inside/sea/cave";
-import { bladeAt, DRIVE, landing, newFerry, oarAt, pushOff, reaches, row } from "../../../inside/sea/ferry";
+import { bladeAt, DRIVE, landing, moor, newFerry, oarAt, pushOff, reaches, row } from "../../../inside/sea/ferry";
 import { depthAt, LAKE, LIGHT, rockAt, SHAFT, shoreAt } from "../../../inside/sea/plan";
 import { finish, kit } from "../../../inside/iron/kit";
 import { mix, smooth, type P3, type Surface } from "../../../inside/form";
@@ -53,7 +53,7 @@ export const seaWorks: Raises = function* (inside, house) {
   const rides: Rides = {
     get on() { return f.on; }, get in() { return f.aboard; }, get yaw() { return f.yaw; }, get been() { return f.been; }, get x() { return f.x; }, get z() { return f.z; },
     reaches: (x, y, z) => done && y < 2 && reaches(f, x, z), board() { pushOff(f); hears?.("shove", f.x, LAKE.water, f.z, 1); },
-    lands: () => f.on && f.aboard > 0.9 && Math.abs(f.speed) < 0.9 ? landing(f) : null, leave() { f.on = false; },
+    lands: () => f.on && f.aboard > 0.9 && Math.abs(f.speed) < 0.9 ? landing(f) : null, leave() { f.on = false; }, home() { moor(f); last = { x: f.x, z: f.z }; deepSince = -1; deepWait = 0; lamp = 1; },
     row(push, dt, tell) {
       hears = tell; row(f, push, dt, (what, side, hard) => { const [x, z] = bladeAt(f, side); if (what === "in") { shines(x, z, 0.95, 0.85 * hard, 0.5, f.yaw); tell("oar", x, LAKE.water, z, hard); } else shines(x, z, 0.8, 0.45 * hard); });
       // While a blade is in the water it leaves a trail; out of it, it drips.
