@@ -23,7 +23,7 @@ export interface Look {
   /** Bright sky behind its open windows. */
   windows?: boolean;
   /** GLSL before `main` of its walls; in it, once their stuff is known (`colour`, `slope`, `smooth_`, `g`, `lay`); and at its end, once their light is (`c`, `N`, `v`, `sky`, `lamps`, `sun`, `light`). */
-  own?: { head?: string; stuff?: string; last?: string };
+  own?: { head?: string; stuff?: string; last?: string; /** GLSL before `main` of its vertices, and where whatever hangs is moved (`p`, `lay`, `free`: from 5 on it is nothing of what the others have): a door of planks, say. */ moves?: { head: string; how: string } };
   /** GLSL: `void many(inout vec3 at, inout vec3 up, vec3 put)` puts one of many moving things into its place. */
   many?: string;
   /** Which stone and which paintings it is made of (stuff.ts). */
@@ -47,11 +47,11 @@ float sunlit(vec3 p) {
 }
 `;
 /** Cloth that hangs: a slow swing, stronger towards its foot, and it gives way before somebody who comes near. */
-export const HANGS = /* glsl */`
+const hangs = (moves?: { head: string; how: string }): string => /* glsl */`
 uniform vec3 uOthers[2], uShut, uDoors[3]; // the curtains of its doors: how far shut; and which way they look, and where the middle is they are turned round (x, z)
-vec3 swayed(vec3 p, vec2 lay, float free) {
+${moves?.head ?? ""}vec3 swayed(vec3 p, vec2 lay, float free) {
   if (free <= 0.0) return p;
-  if (free >= 2.0) {
+${moves ? "  if (free >= 5.0) { " + moves.how + " return p; }\n" : ""}  if (free >= 2.0) {
     // The curtain of a door: spread before it (1) or drawn aside (0). It comes from the side on which it hangs.
     int j = clamp(int(free) - 2, 0, 2); free = fract(free) * 0.75; float shut = uShut[j];
     if (shut > 0.0) { vec3 D = uDoors[j]; vec2 along = vec2(cos(D.x), -sin(D.x)), out_ = vec2(-along.y, along.x), p0 = p.xz - D.yz; float u = lay.x / ${f(CLOTH)}, x = dot(p0, along), q = dot(p0, out_), k = smoothstep(0.0, 1.0, shut); x = mix(x, mix(${f(CURTAIN.x + CURTAIN.half)}, -1.02, u), k); q = ${f(CURTAIN.z)} + (q - ${f(CURTAIN.z)}) * mix(1.0, 0.30, k); p.xz = D.yz + along * x + out_ * q; }
@@ -63,14 +63,14 @@ vec3 swayed(vec3 p, vec2 lay, float free) {
 }
 `;
 
-export const ROOM_VERTEX = /* glsl */`
+export const roomVertex = (look: Look): string => /* glsl */`
 uniform vec3 uEyeAt; uniform float uSeconds, uDraught;
 in vec2 aLight, aLay; in vec3 aTint, aSun; in vec4 aHow; in float aHang;
 out vec3 vPos, vNormal_, vTint, vSun; out vec2 vLight, vLay; flat out vec4 vHow;
 #ifdef GLOWS
 in vec4 aGlow; flat out vec4 vGlow;
 #endif
-${HANGS}
+${hangs(look.own?.moves)}
 void main() {
 #ifdef GLOWS
   vGlow = aGlow;

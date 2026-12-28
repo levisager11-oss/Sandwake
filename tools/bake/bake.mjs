@@ -11,7 +11,7 @@ const { ROOMS } = await server.ssrLoadModule("/src/inside/rooms.ts"), { layOut, 
 const room = ROOMS[name](), SIDE = room.side, work = raise(room, SIDE); let built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } }
 const { charts, dense } = layOut(room.surfaces, SIDE), P = built.position, N = built.normal, tris = [], spots = [];
 // (Lamps would stand in their own light, and chains cast shadows nobody sees.)
-const light = (s) => !/^(lamp|chain)/.test(s.name);
+const light = (s) => !/^(lamp|chain|glass)/.test(s.name); // (nor do panes stop any)
 // (Behind open doors: a dark sheet, seen from both sides, and the light that falls through.)
 const beyond = room.beyond ?? [], lamps = [...room.lamps, ...beyond.map((b) => b.glow)], tints = [...room.surfaces.map((s) => s.stuff.tint), [0.04, 0.03, 0.02]].flat(); for (const { sheet: [a, b, c, d] } of beyond) for (const t of [[a, b, d], [a, d, c], [b, a, d], [d, a, c]]) tris.push(...t.flat(), room.surfaces.length + 1);
 let from = 0; room.surfaces.forEach((s, k) => {
