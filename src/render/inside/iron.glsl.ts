@@ -55,7 +55,7 @@ const LAST = /* glsl */`
     } else {
       // Bricks behind the fire: hottest round the hole it all comes from.
       vec2 k = (vPos.xy - vec2(${f(FURNACE.x)}, ${f(FURNACE.tap)})) * vec2(1.0, 1.15); float d = length(k), row = floor(vPos.y / 0.085), col = vPos.x / 0.26 + 0.5 * mod(row, 2.0); vec2 e = vec2(0.5 - abs(fract(col) - 0.5), 0.5 - abs(fract(vPos.y / 0.085) - 0.5)) * vec2(0.26, 0.085); float gap = smoothstep(0.012, 0.004, min(e.x, e.y));
-      T = 0.80 - 0.33 * d + 0.12 * (chance(vec2(row, floor(col))) - 0.5) + 0.16 * (clouds(vPos.xy * 3.0 + vec2(0.0, -t * 0.4)) - 0.5) + 0.10 * gap + 0.20 * hot; T = mix(T, 1.25, smoothstep(0.24, 0.17, d + 0.04 * (cloud(vPos.xy * 14.0 + t) - 0.5)));
+      T = 0.84 - 0.30 * d + 0.12 * (chance(vec2(row, floor(col))) - 0.5) + 0.16 * (clouds(vPos.xy * 3.0 + vec2(0.0, -t * 0.4)) - 0.5) + 0.10 * gap + 0.20 * hot; T = mix(T, 1.25, smoothstep(0.24, 0.17, d + 0.04 * (cloud(vPos.xy * 14.0 + t) - 0.5)));
     }
     c = colour * light * 0.5 + heat(T) * uLampTint * 0.50;
   }
@@ -105,7 +105,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
 }
 `;
 export const IRON: Look = {
-  sun: SUN, many: MANY, own: { head: HEAD, stuff: STUFF, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
+  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD, stuff: STUFF, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
   ends: `vec3(0.74, 0.93, 1.20) * (0.35 + 0.65 * smoothstep(1.0, 7.0, vW.y)) * smoothstep(${f(HALL.back)}, ${f(HALL.back + 0.3)}, vW.z)`, panes: `vPos.y > 11.0 && n.y < -0.25`,
   reach: (x, y, z) => Math.abs(x) > HALL.w || z < HALL.back || z > HALL.front || z > LAND.z && y < LAND.y || Math.hypot(x - FURNACE.x, z - FURNACE.z) < 2.6 && y < 10,
 };

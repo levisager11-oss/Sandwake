@@ -21,7 +21,7 @@ export function shell(k: Kit, { w, z1, wall, rise, bays, floor = FLAGS, back = t
 }
 /** An oil lamp of black iron: standing somewhere, or hung up (`hangs` metres of chain). */
 export function lamp(k: Kit, [x, y, z]: P3, bright: number, hangs = 0): void {
-  k.lamps.push({ at: [x, y, z], size: 0.05, light: [bright, 0.62 * bright, 0.31 * bright] }); const n = k.lamps.length; k.turned("lamp " + n, { ...POT, tint: [0.12, 0.078, 0.045] }, x, y - 0.17, z, hangs ? [[0.012, 0], [0.055, 0.030], [0.104, 0.085], [0.098, 0.122], [0.074, 0.146], [0.086, 0.157]] : [[0.085, 0], [0.080, 0.010], [0.030, 0.034], [0.055, 0.080], [0.085, 0.118], [0.080, 0.140], [0.062, 0.152]], { round: 16, fine: 1 }); if (hangs) k.chains("chain " + n, [[[x, y - 0.04, z], [x, y + hangs, z]]], 0.024);
+  k.lamps.push({ at: [x, y, z], size: 0.05, light: [bright, 0.62 * bright, 0.31 * bright] }); const n = k.lamps.length; k.turned("lamp " + n, { ...POT, tint: [0.12, 0.078, 0.045] }, x, y - 0.17, z, hangs ? [[0.012, 0], [0.055, 0.030], [0.104, 0.085], [0.098, 0.122], [0.074, 0.146], [0.086, 0.157]] : [[0.085, 0], [0.080, 0.010], [0.030, 0.034], [0.055, 0.080], [0.085, 0.118], [0.080, 0.140], [0.062, 0.152]], { round: 16, fine: 1 }); if (hangs) k.chains("chain " + n, [[[x, y - 0.04, z], [x, y + hangs, z]]], 0.018);
 }
 /** Puts a room together that has been furnished. */
 export function room(name: string, k: Kit, openings: Opening[], beyond: Room["beyond"], more: Pick<Room, "solid" | "eyes" | "burn" | "probes"> & Partial<Room>): Room { const lamps: Lamp[] = k.lamps; finish(k.surfaces); return { name, beyond, surfaces: k.surfaces, lamps, openings, floor: () => 0, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, ...more }; }

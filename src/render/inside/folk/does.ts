@@ -175,6 +175,10 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
     // A hand goes to the hollow, takes, and lets go at the next; else it rests, and now and then a chin is propped.
     const lift = 0.055 * bell(clamp(d.moved / 0.45, 0, 1) * 2 - 1), pinch = 0.35 + 0.35 * ease(0.1, 0.35, d.moved); bends(0.10 + 0.16 * G); if (hasAt) { lean(v, b, 0, ax, ay, az, G); touch(d, v, b, 0, ax, ay + 0.012 + lift, az, G, 0.55, pinch, 0.25); }
     const muses = pauses(d, 6, 0.07, 0.02) * (1 - G * 0.6); if (muses > 0) { const h = v[HIPS + 1]; reach(1, -0.060 + 0.6 * Math.sin(v[BREAST]), h + 0.445, v[HIPS + 2] - 0.300 + 0.15 * v[BREAST + 1], 0.55, 0.40, 0.55, 0.75, 0.1, muses, 0.5, 0.95, 0.0); } focus = hasAt ? 1 : 0.6; if (!hasAt) { fx = 0; fy = 0.35; fz = -0.55; focus = 0.75; }
+  } else if (does === "rakes" && hasAt && !walks) {
+    rakes(d, v, bends, reach, G); focus = 1; if (pauses(d, 15, 0.05, 0.30) > 0) focus = 0.35; tool = "rake";
+  } else if (does === "hammers" && hasAt && !walks) {
+    hammers(d, v, bends, reach, G); focus = 1; tool = "hammer";
   } else if (does === "turns" && hasAt && !walks) {
     // Both hands on the handle: arms and back go round with it.
     const up = ay - 1.05, off = -az - 0.52; bends(0.18 + 0.38 * clamp(off, -0.3, 0.6) - 0.30 * clamp(up, -0.6, 0.6), 0.25 * clamp(ax, -0.5, 0.5)); v[HIPS + 2] -= 0.12 * clamp(off, -0.4, 0.6); v[HIPS + 1] += 0.05 * Math.min(0, up); settle(v);
@@ -213,6 +217,21 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
   d.kind = kind; d.does = does; d.there = true;
   if (d.stops) { d.on += dt; if (d.on >= d.times[d.stops - 1]) d.stops = 0; else { d.keys[d.stops - 1].set(v); through(d, v); } }
   d.shown.set(v); bendBack(b, v); bendLimbs(b, v); d.grip[0] = v[ARMS + GRIP]; d.grip[1] = v[ARMS + LIMB + GRIP]; void F; void fist; void S;
+}
+type Bends = (much: number, side?: number) => void; type Reach = (i: number, X: number, Y: number, Z: number, grip: number, bend: number, tx: number, ty: number, tz: number, much?: number, out?: number, down?: number, back?: number) => void;
+/** A long iron is drawn through something that glows: out over it, down, slowly back with the weight of the whole back, and a rest now and then to look at it. */
+function rakes(d: Doing, v: Pose, bends: Bends, reach: Reach, G: number): void {
+  d.first += (d.t - d.sat) * 0.30 * d.habit.lively * (0.12 + 0.88 * pauses(d, 16, 0.07, -0.30)) * (d.sat ? 1 : 0); d.sat = d.t; const q = d.first % 1, pull = q < 0.36 ? 1 - ease(0, 0.36, q) : ease(0.42, 0.96, q), lift = bell((q - 0.18) / 0.20) * 0.10, [ax, ay, az] = d.at, side = 0.10 * Math.sin(Math.floor(d.first) * 2.4);
+  const tx = ax + side, ty = ay + lift, tz = az + 0.42 * pull, y = v[HIPS + 1]; bends(0.16 + 0.14 * (1 - pull), 0.10 - 0.12 * pull);
+  // (The right hand is the one in front; the tip lies nearly two metres from it.)
+  let hx = 0.13, hy = y + 0.10 + 0.05 * pull, hz = v[HIPS + 2] - 0.52 + 0.24 * pull; let ux = hx - tx, uy = hy - ty, uz = hz - tz; const l = Math.hypot(ux, uy, uz) || 1, more = clamp(l - 1.88, -0.20, 0.22); ux /= l; uy /= l; uz /= l; hx -= ux * more; hy -= uy * more; hz -= uz * more; d.up[0] = ux; d.up[1] = uy; d.up[2] = uz;
+  reach(0, hx + 0.03, hy + 0.045, hz + 0.075, 0.90, 0.10, ux, uy, uz, G, 0.8, 0.6, 0.3); reach(1, hx + ux * 0.52 - 0.05, hy + uy * 0.52 + 0.04, hz + uz * 0.52 + 0.05, 0.90, 0.10, -ux, -uy, -uz, G, 0.9, 0.35, 0.5);
+}
+/** Three or four blows, one like the other, a light one on the bare anvil, and a look at what has come of it. */
+function hammers(d: Doing, v: Pose, bends: Bends, reach: Reach, G: number): void {
+  const T = 0.92 / d.habit.lively, k = d.t / T + d.habit.dice * 9, n = Math.floor(k), q = k - n, round = n % 7, rests = round > 4, light = round === 4, up = rests ? 0.30 : light ? 0.42 : 1, h = up * (q < 0.62 ? ease(0.10, 0.60, q) : 1 - ((q - 0.62) / 0.14) ** 2) * (q > 0.76 ? 0 : 1) + (q >= 0.76 && !rests ? 0.07 * bell((q - 0.84) / 0.08) : 0) + (rests ? 0.12 : 0), [ax, ay, az] = d.at, lift = Math.max(0, h), y = ay + 0.022;
+  bends(0.20 + 0.10 * (1 - lift) + 0.16 * clamp(0.95 - ay, 0, 0.4), -0.16 * lift); const a = mix(-0.10, 1.95, lift), ux = 0.10 * lift, uy = Math.sin(a), uz = -Math.cos(a), hx = ax + 0.02 + 0.14 * lift, hy = y + 0.045 + 0.56 * lift, hz = az + 0.265 + 0.10 * lift; d.up[0] = ux; d.up[1] = uy; d.up[2] = uz;
+  reach(0, hx + 0.03, hy + 0.035 * (1 - lift), hz + 0.085, 0.90, 0.10, ux, uy, uz, G, 0.8, 0.5, 0.5); reach(1, ax - 0.13, ay + 0.085 + 0.05 * (rests ? 1 : 0), az + 0.36, 0.88, 0.15, 0.25, 0.25, -0.95, G, 0.9, 0.5, 0.4);
 }
 const CALM = { x: 0, z: 0 };
 /** Whoever cannot reach a place with their hand bends towards it: the back first, then the hips. */

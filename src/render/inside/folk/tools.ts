@@ -25,6 +25,16 @@ export function poker(t: Table): void {
   turned(t, IRON, SASH, [[0.105, 0.001], [0.105, 0.013], [0.090, 0.013], [0.085, 0.0075], [-0.10, 0.0070], [-0.62, 0.0060], [-0.66, 0.0045], [-0.70, 0.001]], 6, 4);
   t.net([[5, 5], [3, 2]], IRON, SASH, (u, v, p) => { const b = u * TAU, a = v * 2.2, r = 0.0055 * (1 - 0.6 * v); p.x = Math.cos(b) * r; p.y = -0.61 - Math.cos(a) * 0.028 + 0.028 + Math.sin(b) * r * 0.6; p.z = -Math.sin(a) * 0.034 - Math.sin(b) * r; p.a = TOOL; p.u = b * 0.01; p.v = a * 0.03; p.wear = 0.5; }, { closed: true });
 }
+/** A long iron with a crossbar at its end, to draw the slag from what is molten: held far up, its other end nearly two metres away. */
+export function rake(t: Table): void {
+  turned(t, IRON, SASH, [[0.95, 0.001], [0.95, 0.014], [0.90, 0.014], [0.0, 0.0125], [-1.10, 0.0120], [-1.88, 0.0115], [-1.90, 0.001]], 7, 4);
+  t.net([[9, 5], [6, 3]], IRON, SASH, (u, v, p) => { const b = u * TAU, x = (v - 0.5) * 0.30, r = 0.013 * (v === 0 || v === 1 ? 0.05 : 1); p.x = x; p.y = -1.89 + Math.cos(b) * r * 1.6; p.z = Math.sin(b) * r; p.a = TOOL; p.u = b * 0.01; p.v = x; p.wear = 0.7; }, { closed: true, flip: true });
+}
+/** A smith's hammer: held at the end of its handle, the head beyond the thumb. */
+export function hammer(t: Table): void {
+  turned(t, WOOD, SASH, [[0.300, 0.001], [0.300, 0.012], [0.120, 0.0125], [0.0, 0.0145], [-0.085, 0.0155], [-0.095, 0.001]], 8, 5);
+  t.net([[8, 7], [8, 4]], IRON, SASH, (u, v, p) => { const b = u * TAU + 0.3927, z = [-0.072, -0.072, -0.060, 0, 0.060, 0.072, 0.072][Math.round(v * 6)], r = [0.001, 0.024, 0.030, 0.029, 0.030, 0.024, 0.001][Math.round(v * 6)] * 1.05; p.x = Math.cos(b) * r; p.y = 0.265 + Math.sin(b) * r; p.z = z; p.a = TOOL; p.u = b * 0.03; p.v = z; p.wear = 0.8; }, { closed: true });
+}
 /** A needle, and the thread from it to the cloth. */
 export function needle(t: Table): void {
   turned(t, IRON, SASH, [[0.052, 0.0003], [0.044, 0.0014], [-0.028, 0.0018], [-0.034, 0.0003]], 5, 4, 1);

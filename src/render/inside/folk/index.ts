@@ -31,7 +31,7 @@ export function* tailor(): Generator<void, { store: Store; texture: ReturnType<t
 /** Everything about one figure but how it is drawn. */
 export interface One { id: number; mask: string; look: Look; doing: Doing; more: More; swing: Swing; stand: Stand; there: boolean; form: number; tool: Tool; held: [number, number][]; pieces: [string, number, number][]; k: number; /** How far the floor goes on as it is, in eight directions from the hips (m), and where that was asked last. */ round: Float32Array; asked: number[] }
 export function newOne(s: Somebody): One {
-  const look = lookOf(s.id, s.mask), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
+  const look = lookOf(s.id, s.mask, s.apron), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
 }
 /** Moves a figure on and works out all of it. Nothing of this needs a graphics card. */
 export function move(o: One, s: Somebody, floor: (x: number, z: number, y: number) => number, dt: number, plain: boolean): void {

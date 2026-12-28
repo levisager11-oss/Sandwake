@@ -54,7 +54,7 @@ export interface Casting {
   /** A number between 0 and 1, always the same ones for the same haven. */
   dice(): number; night: boolean;
   /** Puts somebody there; `there: false`: not at this hour, but their place in the list is kept. Tells which place that is. */
-  add(home: Place, more?: { mask?: Mask; round?: readonly Stop[]; there?: boolean }): number;
+  add(home: Place, more?: { mask?: Mask; apron?: boolean; round?: readonly Stop[]; there?: boolean }): number;
 }
 
 export function newLife(house: House, seed: number, hour: number): Life {
@@ -65,9 +65,9 @@ export function newLife(house: House, seed: number, hour: number): Life {
   let by: Guest = { x: 1e9, y: 0, z: 1e9, yaw: 0, pace: 0 };
   const all: (One | null)[] = [], said: Said[] = [], masks: Mask[] = ["veil", "leather", "brass", "veil", "glass", "leather"];
   const place = (p: Place): { x: number; z: number; yaw: number; at: P3 | null } => { const q = put(p.part, p.x, p.z), t = house.parts[p.part].turn; let a: P3 | null = null; if (p.at) { const w = put(p.part, p.at[0], p.at[2]); a = [w.x, p.at[1], w.z]; } return { ...q, yaw: p.yaw - t, at: a }; };
-  function add(home: Place, more: { mask?: Mask; round?: readonly Stop[]; there?: boolean } = {}): number {
+  function add(home: Place, more: { mask?: Mask; apron?: boolean; round?: readonly Stop[]; there?: boolean } = {}): number {
     if (more.there === false) { all.push(null); return all.length - 1; }
-    const h = place(home), id = Math.floor(dice() * 1e6); all.push({ me: { id, mask: more.mask ?? masks[Math.floor(dice() * masks.length)], x: h.x, y: level(home), z: h.z, yaw: h.yaw, does: home.does, pace: 0, looks: null, at: h.at, seat: home.seat ?? 0, speaks: 0, nods: 0 }, home, round: more.round ?? [], to: 0, left: 3 + dice() * 9, path: [], looksFor: 0, greeted: 0, says: 4 + dice() * 20, idle: 0 }); return all.length - 1;
+    const h = place(home), id = Math.floor(dice() * 1e6); all.push({ me: { id, mask: more.mask ?? masks[Math.floor(dice() * masks.length)], x: h.x, y: level(home), z: h.z, yaw: h.yaw, does: home.does, pace: 0, looks: null, at: h.at, seat: home.seat ?? 0, speaks: 0, nods: 0, ...(more.apron ? { apron: true } : {}) }, home, round: more.round ?? [], to: 0, left: 3 + dice() * 9, path: [], looksFor: 0, greeted: 0, says: 4 + dice() * 20, idle: 0 }); return all.length - 1;
   }
   const cast: Cast = house.cast({ dice, night, add }), { player, talkers } = cast, pathTo = (m: Spot, to: Place): Spot[] => cast.path(m, to);
   /** One step along their way; true once they are there. They wait for whoever stands before them, but not for long: then they go round them. */
