@@ -111,9 +111,9 @@ const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; 
 const HIGH = /* glsl */`
   if (vHow.x > 10.5 && vHow.x < 11.5 && vHow.w < 20.0 && abs(n.y) < 0.6 && vPos.y > 2.8) {
     float row = floor(lay.y / 0.1), far = distance(vPos.xz, vec2(${f(FURNACE.x)}, ${f(FURNACE.z)})), over = max(smoothstep(2.9, 5.5, far) * exp(-far * far / 60.0), 0.75 * smoothstep(9.5, 4.0, abs(vPos.x - 0.5)) * smoothstep(12.0, 6.0, vPos.z)); vec2 b = vec2((floor(lay.x / 0.265 + 0.5 * mod(row, 2.0)) - 0.5 * mod(row, 2.0)) * 0.265, row * 0.1);
-    float field = clouds(b * vec2(0.36, 0.46) + 13.0), mended = smoothstep(0.575, 0.60, field), burnt = smoothstep(0.42, 0.395, field), in_ = smoothstep(2.8, 3.6, vPos.y);
-    colour = mix(colour, colour * vec3(1.42, 1.34, 1.22), mended * in_); colour = mix(colour, colour * vec3(0.56, 0.60, 0.70), burnt * in_);
-    float plume = 0.62 * clouds(vec2(lay.x * 0.62 + 0.25 * cloud(lay * 0.8), lay.y * 0.13)) + 0.38 * clouds(vec2(lay.x * 2.7, lay.y * 0.42 + 5.0)), soot = smoothstep(0.42, 0.70, plume + 0.030 * (vPos.y - 6.5) + 0.15 * over) * in_, run = smoothstep(0.56, 0.72, clouds(vec2(lay.x * 2.1 + 40.0, lay.y * 0.10))) * smoothstep(0.35, 0.55, cloud(vec2(lay.x * 0.5, lay.y * 0.35 + 9.0))) * (1.0 - soot) * in_;
+    float field = clouds(b * vec2(0.36, 0.46) + 13.0), mended = smoothstep(0.575, 0.60, field), burnt = smoothstep(0.42, 0.395, field), in_ = smoothstep(2.8, 3.6, vPos.y), wall = smoothstep(3.7, 4.6, far); // (the furnace itself is burnt evenly all round)
+    colour = mix(colour, colour * vec3(1.34, 1.27, 1.18), mended * in_ * wall); colour = mix(colour, colour * vec3(0.62, 0.65, 0.73), burnt * in_ * wall);
+    float plume = 0.62 * clouds(vec2(lay.x * 0.62 + 0.25 * cloud(lay * 0.8), lay.y * 0.13)) + 0.38 * clouds(vec2(lay.x * 2.7, lay.y * 0.42 + 5.0)), soot = smoothstep(0.42, 0.70, plume + 0.030 * (vPos.y - 6.5) + 0.15 * over) * in_ * (0.45 + 0.55 * wall), run = smoothstep(0.56, 0.72, clouds(vec2(lay.x * 2.1 + 40.0, lay.y * 0.10))) * smoothstep(0.35, 0.55, cloud(vec2(lay.x * 0.5, lay.y * 0.35 + 9.0))) * (1.0 - soot) * in_;
     colour = mix(colour, vec3(0.33, 0.285, 0.235) * (0.45 + 0.95 * g.a), 0.50 * run); colour *= mix(vec3(1.0), vec3(0.32, 0.30, 0.31), soot * 0.88); smooth_ *= 1.0 - 0.7 * soot;
   }
 `;

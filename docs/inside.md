@@ -48,6 +48,7 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 
 ## Budget (iPhone 17 and an Intel laptop, 60 pictures a second)
 
+- What lies outside of the picture is not drawn (`src/render/inside/aside.ts`): rooms whose door is not in it, and people who have been out of it for a second; they live on meanwhile. The board with stones has simpler forms beyond 3.5 and 6 m.
 - At most 140,000 triangles and 25 draw calls for everything seen from one place, people included (they take about 40,000). 250 surfaces and 25,000 points a room.
 - The shader of the great room may cost what that of the dunes costs. In `own` no loops over many textures, no `discard`, no derivatives inside branches (Chrome on Windows refuses them: use `textureGrad` or take them before the branch), arrays only with constant indices or in a `for` with constant bounds.
 - The files of one kind: 3 MB at most.
