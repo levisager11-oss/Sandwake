@@ -32,7 +32,7 @@ import { stairShaft } from "./sea/stair";
 import type { Room } from "./form";
 
 /** Every room there is, by its name: those of the dunes have none of another land before theirs. */
-export const ROOMS = {
+const MAKE = {
   dunes: duneHall, hearth: hearthRoom, loft: loftRoom, rest: restRoom, hidden: hiddenRoom,
   "salt-hall": saltHall, "salt-garden": saltGarden, "salt-pan": saltPan, "salt-rest": saltRest, "salt-shells": saltShells,
   "coast-hall": coastHall, "coast-rest": coastRest, "coast-boats": boatsRoom, "coast-hidden": coastHidden,
@@ -41,4 +41,9 @@ export const ROOMS = {
   "left-hall": leftHall, "left-hearth": leftHearth, "left-rest": leftRest, "left-hidden": leftHidden,
   "sea-stair": stairShaft, "sea-cave": seaCave,
 } satisfies Record<string, () => Room>;
-export type RoomName = keyof typeof ROOMS;
+export type RoomName = keyof typeof MAKE;
+const made = new Map<RoomName, Room>();
+/** The same for whoever builds a house: a room that has been laid out beforehand (`layRooms`) is only fetched. */
+export const ROOMS = Object.fromEntries((Object.keys(MAKE) as RoomName[]).map((name) => [name, () => { const room = made.get(name); made.delete(name); return room ?? MAKE[name](); }])) as typeof MAKE;
+/** Lays out all rooms of a kind, one with each step: a whole house at once would hold up a picture. */
+export function* layRooms(kind: string): Generator<undefined, void> { made.clear(); for (const name of Object.keys(MAKE) as RoomName[]) if (name.includes("-") ? name.startsWith(kind + "-") : kind === "dunes") { made.set(name, MAKE[name]()); yield; } }

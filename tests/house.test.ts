@@ -4,6 +4,7 @@ import { LOOKOUT, STAIR, GALLERY, HALL } from "../src/inside/dunes/hall";
 import { dunesHouse } from "../src/inside/dunes/house";
 import type { House } from "../src/inside/house";
 import { HOUSES } from "../src/inside/kinds";
+import { layRooms } from "../src/inside/rooms";
 import { newWalker, walk, type Legs, type Walker } from "../src/walk/walker";
 
 const none: Legs = { x: 0, y: 0, run: false, turn: 0, tilt: 0 }, all = (_k: number): boolean => true;
@@ -69,4 +70,8 @@ describe("every house", () => {
   const h = make!(0), { gate } = h.parts[0].room, S = 0.21, seen = new Set<string>(), todo: [number, number, number][] = [[gate.x, gate.y ?? h.floor(gate.x, gate.z, 0), gate.z]], bad: string[] = [], key = (x: number, y: number, z: number): string => `${Math.round(x / S)},${Math.round(y / 1.2)},${Math.round(z / S)}`; let most = 0;
   while (todo.length && seen.size < 60000) { const [x, y, z] = todo.pop()!; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, p = { x: x + Math.cos(a) * S * 1.05, z: z + Math.sin(a) * S * 1.05 }; h.solid(p, y, () => true); if (Math.hypot(p.x - x, p.z - z) < 0.02) continue; const y2 = h.floor(p.x, p.z, y); if (y2 === -Infinity) continue; if (y - y2 > 0.7) { bad.push(`${x.toFixed(2)},${y.toFixed(2)},${z.toFixed(2)} -> ${p.x.toFixed(2)},${y2.toFixed(2)},${p.z.toFixed(2)}`); continue; } most = Math.max(most, y2); const q = key(p.x, y2, p.z); if (seen.has(q)) continue; seen.add(q); todo.push([p.x, y2, p.z]); } }
   expect.soft(bad.slice(0, 4), `${kind}: ${bad.length} of ${seen.size}, up to ${most.toFixed(1)} m`).toEqual([]); } }, 90000);
+});
+
+describe("rooms that have been laid out one by one", () => {
+  it("are the ones the house is built of, and nobody gets the same one twice", () => { for (const [kind, make] of Object.entries(HOUSES)) { let n = 0; for (const _ of layRooms(kind)) n++; const a = make!(1), b = make!(1); expect(n, kind).toBe(a.parts.length); expect(a.parts.map((p) => p.name)).toEqual(b.parts.map((p) => p.name)); for (const [k, p] of a.parts.entries()) expect(p.room, p.name).not.toBe(b.parts[k].room); } });
 });

@@ -17,4 +17,5 @@ export function houseOf(h: Haven, variant: number): House { const build = HOUSES
 /** What a gate leads to: the inside of a haven, or the stair beside Varrak that goes down to the last sea. `i`, `j`: numbers of its own; `wall`: which way it looks. */
 export interface Under { readonly under: true; readonly i: number; readonly j: number; readonly wall: number }
 export type Behind = Haven | Under;
+export const kindBehind = (b: Behind): Kind | "sea" => "under" in b ? "sea" : kindOf(b);
 export const behind = (b: Behind, variant: number): House => "under" in b ? seaHouse() : houseOf(b, variant);
