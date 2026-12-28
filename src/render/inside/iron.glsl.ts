@@ -51,7 +51,9 @@ const LAST = /* glsl */`
     } else if (vHow.w < ${f(CAST + 0.5)}) {
       // Poured, and left alone: a skin with cracks in it, colder at its rim and its ends.
       float one = chance(floor(vec2(vPos.z * 2.3, sign(vPos.x)))), base = vGlow.r > 13.0 ? 0.94 : vGlow.r > 10.0 ? 0.80 : vGlow.r > 2.0 ? 0.55 : 0.30; float n1 = clouds(vPos.xz * vec2(3.1, 5.0) + one * 9.0), n2 = clouds(vPos.xz * vec2(11.0, 13.0)), far = smoothstep(1.6, 2.7, abs(vPos.x)) * step(vPos.y, 0.5);
-      T = base + 0.10 * (one - 0.5) + 0.20 * (n1 - 0.5) + 0.10 * (n2 - 0.5) - 0.20 * far + 0.05 * hot + 0.012 * sin(t * 1.7 + one * 20.0);
+      float n3 = clouds(vPos.xz * vec2(31.0, 37.0) + one * 3.0), flake = smoothstep(0.50, 0.60, clouds(vPos.xz * vec2(6.0, 8.5) + one * 17.0) * 0.75 + n3 * 0.25), crack = smoothstep(0.90, 0.985, 1.0 - abs(2.0 * clouds(vPos.xz * vec2(7.0, 9.0) + one * 23.0) - 1.0));
+      float across = vPos.y < 0.5 ? abs(fract((${f(BED.z1 - 0.58)} - vPos.z) / ${f((BED.z1 - BED.z0 - 1.02) / BED.pigs)}) - 0.5) * ${f((BED.z1 - BED.z0 - 1.02) / BED.pigs)} : 0.0;
+      T = base + 0.10 * (one - 0.5) + 0.24 * (n1 - 0.5) + 0.12 * (n2 - 0.5) + 0.16 * (n3 - 0.5) - 0.17 * flake + 0.12 * crack * (1.0 - 0.5 * flake) - 0.24 * smoothstep(0.05, 0.13, across) - 0.20 * far + 0.05 * hot + 0.012 * sin(t * 1.7 + one * 20.0);
     } else {
       // Bricks behind the fire: hottest round the hole it all comes from.
       vec2 k = (vPos.xy - vec2(${f(FURNACE.x)}, ${f(FURNACE.tap)})) * vec2(1.0, 1.15); float d = length(k), row = floor(vPos.y / 0.085), col = vPos.x / 0.26 + 0.5 * mod(row, 2.0); vec2 e = vec2(0.5 - abs(fract(col) - 0.5), 0.5 - abs(fract(vPos.y / 0.085) - 0.5)) * vec2(0.26, 0.085); float gap = smoothstep(0.012, 0.004, min(e.x, e.y));
@@ -76,7 +78,7 @@ const COALS_ = /* glsl */`
   if (vHow.w > 20.5 && vGlow.w > 0.5) {
     float t = uSeconds, base = vGlow.r > 10.0 ? 0.80 : vGlow.r > 3.0 ? 0.62 : 0.40; vec2 q = lay * 13.0 + 0.45 * (vec2(cloud(lay * 40.0), cloud(lay * 40.0 + 9.0)) - 0.5), i = floor(q), best = vec2(9.0), who = i; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(float(x), float(y)); float d = distance(q, o + 0.15 + 0.7 * vec2(chance(o), chance(o + 31.7))); if (d < best.x) { best = vec2(d, best.x); who = o; } else best.y = min(best.y, d); }
     // (Lumps of coal: each grey with ash on its back, and all the light comes from between them; it wanders with the draught.)
-    float gap = smoothstep(0.42, 0.0, best.y - best.x), one = chance(who + 5.1), wind = clouds(lay * 4.0 + vec2(0.0, -t * 0.35)), ash = smoothstep(0.55, 0.15, best.x) * smoothstep(0.35, 0.75, one) * smoothstep(0.75, 0.35, wind), T = vHow.w > ${f(COALS - 0.5)} ? base - 0.46 + 0.22 * (one - 0.5) + 0.46 * gap * gap + 0.60 * (wind - 0.42) - 0.20 * ash + 0.16 * (clouds(lay * 55.0) - 0.5) : base + 0.20 * (clouds(lay * 9.0) - 0.5);
+    float gap = smoothstep(0.42, 0.0, best.y - best.x), one = chance(who + 5.1), wind = clouds(lay * 4.0 + vec2(0.0, -t * 0.35)), ash = smoothstep(0.55, 0.15, best.x) * smoothstep(0.35, 0.75, one) * smoothstep(0.75, 0.35, wind), T = vHow.w > ${f(COALS - 0.5)} ? base - 0.40 + 0.16 * (one - 0.5) + 0.22 * gap * gap + 0.55 * (wind - 0.42) + 0.85 * (clouds(lay * 17.0 + vec2(0.0, t * 0.02)) - 0.42) - 0.12 * ash + 0.30 * (clouds(lay * 47.0) - 0.5) : base + 0.20 * (clouds(lay * 9.0) - 0.5);
     c = mix(colour, vec3(0.16, 0.14, 0.13), ash * 0.6) * light * 0.6 + heat(T) * uLampTint * 0.8;
   }
 #endif
@@ -86,7 +88,14 @@ const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; 
     // Iron that has lain in the sea: rust and lime in patches, and a bright shine where a thousand hands have touched it.
     float n1 = clouds(vPos.xy * 1.9 + vPos.z), n2 = clouds(vPos.xy * 8.5 + vPos.z * 5.0), lime = smoothstep(0.47, 0.60, n1 * 0.65 + n2 * 0.35 + 0.07 * smoothstep(4.0, 0.0, vPos.y) - 0.03), hands = smoothstep(0.55, 1.0, vPos.y) * smoothstep(2.2, 1.6, vPos.y) * smoothstep(0.30, 0.55, n1 + 0.2 * n2);
     slope = (g.rg - 0.5) * (1.6 + 2.2 * lime) * (1.0 - 0.7 * hands) + (n2 - 0.5) * 0.3 * lime; colour = vTint * (0.62 + 0.75 * n2) * mix(vec3(1.0), vec3(1.55, 0.95, 0.62), smoothstep(0.4, 0.7, clouds(vPos.xy * 3.1 + 11.0))); colour = mix(colour, vec3(0.47, 0.42, 0.34) * (0.55 + 0.75 * n2), lime * (1.0 - hands) * 0.85); colour = mix(colour, vec3(0.33, 0.295, 0.265), hands * 0.8); smooth_ = mix(0.30 * (1.0 - lime), 0.85, hands); shade = 0.75 + 0.25 * g.b;
-  } else if (vHow.x > 12.5 && vHow.x < 13.5) { vec4 s = textureGrad(uStone, vec3(vPos.zx * vec2(0.087, 0.174) + 0.31, 3.0), lx.yx * vec2(0.174, 0.348), ly.yx * vec2(0.174, 0.348)); colour *= 0.62 + 0.80 * s.a; }
+  } else if (vHow.x > 12.5 && vHow.z < 0.025 && n.y > 0.6) {
+    // Sand as the sea has left it: in ripples, with a sharp crest and a flat trough; but not where people walk.
+    float way = smoothstep(0.45, 1.0, abs(vPos.x)) + smoothstep(20.9, 21.6, vPos.z), at_ = (vPos.z + 0.22 * sin(vPos.x * 1.3) + 0.40 * clouds(vPos.xz * 0.55)) * 15.0, fine = smoothstep(1.6, 0.4, 15.0 * length(vec2(lx.y, ly.y))) * min(way, 1.0), c_ = cos(at_), s_ = sin(at_); slope.y += (0.42 * c_ + 0.20 * cos(2.0 * at_ + 0.9)) * fine; slope.x += 0.12 * c_ * fine * cos(vPos.x * 1.3); colour *= 1.0 + 0.16 * s_ * fine; shade *= 1.0 - 0.18 * smoothstep(0.2, -0.9, s_) * fine;
+  } else if (vHow.x > 12.5 && vHow.x < 13.5 && vHow.z > 0.055 && vHow.z < 0.065) { 
+    // Ash and slag never lie the same twice; where most feet go the paving of black blocks looks through.
+    vec4 s = textureGrad(uStone, vec3(vPos.zx * vec2(0.087, 0.174) + 0.31, 3.0), lx.yx * vec2(0.174, 0.348), ly.yx * vec2(0.174, 0.348)), s3 = textureGrad(uStone, vec3(vPos.xz * vec2(0.066, 0.132) + 0.53, 3.0), vec2(0.022, 0.0), vec2(0.0, 0.022)), s2 = textureGrad(uStone, vec3(vPos.xz * vec2(0.71, 1.42) + 0.17, 3.0), lx * vec2(1.42, 2.84), ly * vec2(1.42, 2.84)); colour *= (0.62 + 0.80 * s.a) * (0.72 + 0.60 * s2.a); slope += (s2.rg - 0.5) * 1.3;
+    if (n.y > 0.9) { vec2 q = vPos.xz * vec2(0.2083, 0.4167) + vec2(0.31, 0.12), qx = lx * vec2(0.4167, 0.8333), qy = ly * vec2(0.4167, 0.8333); q.x += 0.381 * floor(q.y); vec4 b = textureGrad(uStone, vec3(q, 0.0), qx, qy); float bare = smoothstep(0.500, 0.590, s3.a + 0.10 * (b.b - 0.55) + 0.10 * (s.a - 0.45) + 0.07 * (s2.a - 0.45)) * 0.85; colour = mix(colour, vec3(0.150, 0.150, 0.165) * (0.45 + 0.95 * b.a), bare); slope = mix(slope, (b.rg - 0.5) * 2.6, bare); shade = mix(shade, mix(0.40, 1.0, smoothstep(0.02, 0.62, b.b)), bare); smooth_ = mix(smooth_, 0.17, bare); }
+  }
 `;
 const long = WAY.map(([a, b, sag]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return l + 8 / 3 * sag * sag / l; });
 /** Three kinds of things of which there are several: 1 the lungs (where, how tall), whose folds get the deeper the lower they are; 2 the slab with its chain (how high), of which the gear has wound up what is higher than itself; 3 the links of the great chain (how far along it, and whether across). */
@@ -95,7 +104,7 @@ uniform float uSeconds;
 void many(inout vec3 at, inout vec3 up, vec3 put) {
   if (put.z < 1.5) {
     float H = ${f(LUNG.high)}, h = put.y;
-    if (at.y < H - 0.02) { float half_ = ${f((LUNG.high - 0.2) / LUNG.folds / 2)}, tall = (h - 0.2) / (H - 0.2), slant = ${f(((LUNG.high - 0.2) / LUNG.folds / 2) ** 2 + LUNG.deep ** 2)}, deep = sqrt(max(slant - half_ * half_ * tall * tall, 0.0004)) / ${f(LUNG.deep)}, r = length(at.xz); bool skin = r > 0.6 && at.y > 0.14 && at.y < H - 0.13; if (skin) { at.xz *= (${f(LUNG.mid)} + (r - ${f(LUNG.mid)}) * deep) / r; at.y = 0.1 + (at.y - 0.1) * tall; up = normalize(vec3(up.x / deep, up.y / tall, up.z / deep)); } else if (at.y > H * 0.5) at.y += h - H; } else at.y += h - H;
+    if (at.y < H - 0.02) { float half_ = ${f((LUNG.high - 0.2) / LUNG.folds / 2)}, tall = (h - 0.2) / (H - 0.2), slant = ${f(((LUNG.high - 0.2) / LUNG.folds / 2) ** 2 + LUNG.deep ** 2)}, deep = sqrt(max(slant - half_ * half_ * tall * tall, 0.0004)) / ${f(LUNG.deep)}, r = length(at.xz); bool skin = r > 0.6 && at.y > 0.14 && at.y < H - 0.13; if (skin && r < 0.70) deep = 1.0; if (skin) { at.xz *= (${f(LUNG.mid)} + (r - ${f(LUNG.mid)}) * deep) / r; at.y = 0.1 + (at.y - 0.1) * tall; up = normalize(vec3(up.x / deep, up.y / tall, up.z / deep)); } else if (at.y > H * 0.5) at.y += h - H; } else at.y += h - H;
     at += vec3(put.x, ${f(LUNGS.plinth)}, ${f(LUNGS.z)});
   } else if (put.z < 2.5) { at.y = min(at.y + put.y, max(${f(CHAIN.gear)}, 0.0)); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
   else {

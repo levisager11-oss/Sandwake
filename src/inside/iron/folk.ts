@@ -10,9 +10,9 @@ import { REST } from "./rest";
 
 /** Places on the ways that everybody takes, and between which of them one can walk in a straight line: on the landing, down the stair, along both sides of the river, over the bridge, to the doors, to the bellows and between them to the far wall. */
 export const NODES: readonly (readonly [number, number])[] = [
-  [0, 15.7], [7.2, 15.5], [-4.1, 15.0], /* on the landing: 0 to 2 */ [7.2, 7.6], [4.2, 7.9], /* the foot of the stair */ [4.2, 12.7], [0, 12.7], [-3.95, 12.7], /* before the landing: 5 to 7 */ [-3.95, 9.7], [-4.1, 3.5], [-4.2, -1.5], [-4.2, -6.5], /* down the left side: 8 to 11 */
+  [0, 15.7], [7.2, 15.5], [-4.1, 15.0], /* on the landing: 0 to 2 */ [7.2, 7.2], [4.2, 7.5], /* the foot of the stair */ [4.2, 12.7], [0, 12.7], [-3.95, 12.7], /* before the landing: 5 to 7 */ [-3.95, 9.7], [-4.1, 3.5], [-4.2, -1.5], [-4.2, -6.5], /* down the left side: 8 to 11 */
   [4.2, 3.5], [4.2, -1.5], [4.2, -6.5], /* and the right: 12 to 14 */ [-7.1, 3.5], [7.1, -1.5], [-7.1, -6.5], /* before the doors: 15 to 17 */ [-4.75, -8.6], [-4.65, -12.6], [-4.65, -17.2], /* between the lungs: 18 to 20 */ [6.75, -8.4],
-  /* (Whoever finds a guest standing on one of these leaves it out: from each to the next but one there must be nothing in the way, or next to nothing.) */ [-3.98, 7.2], [1.6, -1.5], [-1.4, -1.5], [7.2, 13.4], [5.9, 7.6],
+  /* (Whoever finds a guest standing on one of these leaves it out: from each to the next but one there must be nothing in the way, or next to nothing.) */ [-3.98, 7.2], [1.6, -1.5], [-1.4, -1.5], [7.2, 13.4], [5.9, 7.15],
 ];
 export const WAYS: readonly (readonly [number, number])[] = [[0, 1], [0, 2], [1, 25], [25, 3], [3, 26], [26, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 22], [22, 9], [9, 10], [10, 11], [4, 12], [12, 13], [13, 14], [10, 24], [24, 23], [23, 13], [9, 15], [13, 16], [11, 17], [11, 18], [18, 19], [19, 20], [14, 21]];
 /** On which of three grounds a place lies: 0 the landing and its stair, 1 left of the river, 2 right of it (before the landing both meet). */

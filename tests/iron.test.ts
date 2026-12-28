@@ -17,7 +17,7 @@ function step(h: House, w: Walker, legs: Partial<Legs>, open = all): void { walk
 function go(h: House, w: Walker, k: number, x: number, z: number, near = 0.35, open = all): boolean { const to = { x: 0, z: 0 }; h.back(k, x, z, to); for (let i = 0; i < 60 * 16; i++) { const dx = to.x - w.x, dz = to.z - w.z; if (Math.hypot(dx, dz) < near) return true; w.yaw = Math.atan2(dx, -dz); step(h, w, { y: 1 }, open); } return false; }
 const at = (h: House, name: string): number => h.parts.findIndex((p) => p.name === name), far = (h: House): string => h.parts.map((p) => p.name).join(" ");
 /** From the gate down into the hall, to one side of the river. */
-const down = (h: House, w: Walker): boolean => [[0, 15.7], [7.2, 15.5], [7.2, 7.6], [4.2, 7.9]].every(([x, z]) => go(h, w, 0, x, z));
+const down = (h: House, w: Walker): boolean => [[0, 15.7], [7.2, 15.5], [7.2, 7.2], [4.2, 7.5]].every(([x, z]) => go(h, w, 0, x, z));
 /** To before a door, the way its side of the river asks for. */
 function toDoor(h: House, w: Walker, j: number): boolean { const [side, z] = DOORS[j], x = side < 0 ? -4.15 : 4.2; const list: [number, number][] = side < 0 && w.x > -2 ? [[4.2, -1.5], [-4.1, -1.5], [x, z]] : side > 0 && w.x < 0 ? [[-4.1, -1.5], [4.2, -1.5], [x, z]] : [[x, z]]; return list.every(([a, b]) => go(h, w, 0, a, b)); }
 
@@ -32,7 +32,7 @@ describe("the house of the ironworks", () => {
       // The slab is down: one gets as far as it, and no farther.
       expect(go(h, w, 0, -4.3, -8.6)).toBe(true); expect(go(h, w, 0, -4.65, -12.6)).toBe(true); expect(go(h, w, 0, SLAB.x, -17.3)).toBe(true); expect(go(h, w, HIDES, 0, 15.5)).toBe(false); expect(here()).toBe("iron-hall"); h.opened = 1;
       for (const [x, z] of [[0, 15.5], [0, 17.6], [1.2, 19.4], [1.5, 21.4]] as const) expect(go(h, w, HIDES, x, z), `anchor ${x} ${z}`).toBe(true); expect(here()).toBe("iron-anchor"); expect(go(h, w, HIDES, ANCHOR.tile[0], ANCHOR.tile[2] - 0.75, 0.3)).toBe(true); for (const [x, z] of [[0, 17.4], [0, 14], [0, 11.4]] as const) expect(go(h, w, HIDES, x, z)).toBe(true); expect(here()).toBe("iron-hall");
-      for (const [x, z] of [[-4.65, -9], [-4.1, -6.5], [-4.1, -1.5], [4.2, -1.5], [4.2, 7.9], [7.2, 7.6], [7.2, 15.5], [0, 15.7], [0, 18.6]] as const) expect(go(h, w, 0, x, z), `back ${x} ${z}`).toBe(true); expect(w.y).toBeCloseTo(LAND.y, 1);
+      for (const [x, z] of [[-4.65, -9], [-4.1, -6.5], [-4.1, -1.5], [4.2, -1.5], [4.2, 7.5], [7.2, 7.2], [7.2, 15.5], [0, 15.7], [0, 18.6]] as const) expect(go(h, w, 0, x, z), `back ${x} ${z}`).toBe(true); expect(w.y).toBeCloseTo(LAND.y, 1);
     });
     it("nobody who runs about blindly gets through a wall, into the river, or falls: arrangement " + kind, () => {
       let s = 11 + kind; const rnd = (): number => (s = (s * 16807) % 2147483647) / 2147483647, seen = new Set<string>(), h = ironHouse(kind); h.opened = 1;

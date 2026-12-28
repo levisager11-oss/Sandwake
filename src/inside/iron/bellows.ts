@@ -6,7 +6,7 @@ import { LUNGS, SLAB, WHEEL } from "./hall";
 import { POT } from "../things";
 
 /** How tall a lung is at rest, and how long the rod is that carries it from the beam. */
-export const LUNG = { high: 3.75, folds: 9, /** Its folds: their middle, and how deep they are at rest. */ mid: 0.80, deep: 0.17 } as const;
+export const LUNG = { high: 3.75, folds: 7, /** Its folds: their middle, and how deep they are at rest. */ mid: 0.79, deep: 0.27 } as const;
 const ROD = LUNGS.beam - WHEEL.y;
 export interface Bellows {
   /** How far the wheel has turned (radians), and how fast it does. */
@@ -38,7 +38,9 @@ const made = (f: (k: Kit) => void): Surface[] => { const k = kit(); f(k); return
 /** One lung, standing on its plinth at the origin, with its rod: what lies over `LUNG.high` moves up and down as one, what lies below folds. */
 export const lung = (): Surface[] => made((k) => {
   const { high, folds, mid: r, deep } = LUNG, rod = LUNGS.beam - LUNGS.plinth - high; const rows: [number, number][] = []; for (let i = 0; i <= folds * 2; i++) { const y = 0.10 + (high - 0.20) * i / (folds * 2), out = i % 2; rows.push([r + (out ? 0.5 : -0.5) * deep, y]); if (out) rows.push([r + 0.5 * deep, y + 0.03]); }
-  const N = 30; k.net("lung", HIDE, rows.map(([q, y]) => Array.from({ length: N + 1 }, (_, i): P3 => { const a = TAU * i / N, b = q + 0.018 * Math.sin(a * 5 + y * 3) * (q > r ? 1 : 0.3); return [Math.sin(a) * b, y, Math.cos(a) * b]; })), (p, u) => [u * 5.2, p[1] * 1.35]);
+  // (Sewn of many hides, no fold like the next: here it sags, there it has been drawn in by a cord.)
+  const N = 40; k.net("lung", { ...HIDE, tint: [0.115, 0.066, 0.041], shine: 0.20, rough: 1.5 }, rows.map(([q, y], j) => Array.from({ length: N + 1 }, (_, i): P3 => { const a = TAU * i / N, out = q > r ? 1 : 0.35, b = q + out * (0.020 * Math.sin(a * 5 + j * 2.1) + 0.016 * Math.sin(a * 13 + j * 1.3) + 0.012 * Math.sin(a * 21 + j)); return [Math.sin(a) * b, y + (j % 2 ? 0.030 * Math.sin(a * 3 + j * 1.7) + 0.012 * Math.sin(a * 9 + j) : 0), Math.cos(a) * b]; })), (p, u) => [u * 5.2, p[1] * 1.35]);
+  k.bars("lung cords", { ...BAR, tint: [0.33, 0.25, 0.155], shine: 0.03 }, Array.from({ length: folds - 1 }, (_, i): Bar => { const y = 0.10 + (high - 0.20) * (i + 1) / folds, q = r - 0.5 * deep + 0.018; return { at: Array.from({ length: 25 }, (_, n): P3 => { const a = TAU * n / 24; return [Math.sin(a) * q, y, Math.cos(a) * q]; }), r: 0.022, shut: true }; }), 5);
   for (const [n, y] of [["foot", 0], ["head", high - 0.12]] as const) { k.turned("lung " + n, TIMBER, 0, y, 0, [[0.86, 0], [0.90, 0.02], [0.90, 0.11], [0.86, 0.13], [0.02, 0.135]], { round: 28, fine: 1 }); k.turned(`lung ${n} hoop`, PLATES, 0, y + 0.03, 0, [[0.90, 0], [0.915, 0.005], [0.915, 0.055], [0.90, 0.06]], { round: 28, fine: 1 }); }
   k.bars("lung iron", BAR, [{ at: [[0, high, 0], [0, high + rod, 0]], r: 0.045 }, { at: [[0, high + 0.01, 0], [0, high + 0.12, 0], [0, high + 0.30, 0]], r: [0.20, 0.16, 0.05] }, { at: [[-0.85, high + 0.05, 0], [0.85, high + 0.05, 0]], r: 0.04, flat: 0.06 }, { at: [[0, high + 0.05, -0.85], [0, high + 0.05, 0.85]], r: 0.04, flat: 0.06 }, { at: [[0, high + rod, -0.16], [0, high + rod, 0.16]], r: 0.10 }], 8);
 });
