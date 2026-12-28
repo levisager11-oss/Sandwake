@@ -57,7 +57,7 @@ const GREEN = /* glsl */`  if (bronze) {
   }
 `;
 /** One's own lamp. What its light meets lies in it, what is turned away gets only what walls and floor throw back: that has been worked out for lamps that stand everywhere (\`lamps\`), and counts the more the nearer it is. */
-const BY_LAMP = (near: number, back: number, power = 0.88, open_ = 0.30): string => /* glsl */`  { vec3 lamp = transpose(mat3(uRoom)) * (uLantern.xyz - uRoom[3].xyz), to_ = lamp - vPos; float q = dot(to_, to_), l_ = sqrt(q); to_ /= max(l_, 1e-3); float facing = max(dot(N, to_), 0.0) * smoothstep(-0.04, 0.14, dot(n, to_)), fall = 1.0 / (${f(near)} + pow(q, ${f(power)})), corner = smoothstep(${f(open_ * 0.08)}, ${f(open_)}, dot(lamps, vec3(0.5, 0.4, 0.1)) / max(uLampTint.r, 1e-3));
+const BY_LAMP = (near: number, back: number, power = 0.88, open_ = 0.30): string => /* glsl */`  { vec3 lamp = transpose(mat3(uRoom)) * (uLantern.xyz - uRoom[3].xyz), to_ = lamp - vPos; float q = dot(to_, to_), l_ = sqrt(q); to_ /= max(l_, 1e-3); float facing = max(dot(N, to_), 0.0) * smoothstep(-0.04, 0.14, dot(n, to_)), fall = 1.0 / (${f(near)} + 0.80 * exp(-0.55 * q) + pow(q, ${f(power)})) /* (right before one it would only be yellow) */, corner = smoothstep(${f(open_ * 0.08)}, ${f(open_)}, dot(lamps, vec3(0.5, 0.4, 0.1)) / max(uLampTint.r, 1e-3));
     vec3 warm = LAMP * uLampTint * uLantern.w, own_ = warm * fall * cage(-to_) * dark_ * mix(0.30, 1.0, corner);
     c += colour * shade * (lamps * (LAMP * uLantern.w * ${f(back)} / (1.0 + 0.14 * q) - 1.0) - sun);
     c += colour * own_ * facing * mix(0.55, 1.0, shade) + own_ * glint_ * 3.5 * step(0.0, dot(n, to_));
