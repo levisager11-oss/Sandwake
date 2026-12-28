@@ -3,8 +3,8 @@ import { fetchBytes } from "../audio/samples";
 import { T } from "./texts";
 
 export interface TilesUi {
-  /** Lays it out; `fresh`: this one has just been found, and slides into its place; `more`: from here on the map shows where the next ones lie. */
-  show(tiles: readonly number[], fresh?: number, more?: boolean): void; hide(): void; readonly on: boolean;
+  /** Lays it out; `fresh`: this one has just been found, and slides into its place; `more`: from here on the map shows where the next ones lie; `by`: what is said instead, if a friend has found it. */
+  show(tiles: readonly number[], fresh?: number, more?: boolean, by?: string): void; hide(): void; readonly on: boolean;
 }
 /** (The files stand on their heads, as the graphics card wants them.) */
 async function upright(k: number): Promise<string> {
@@ -19,8 +19,8 @@ export function createTilesUi(root: HTMLElement, small: boolean): TilesUi {
   box.addEventListener("click", (e) => { e.stopPropagation(); if (small) box.classList.toggle("large"); else ui.hide(); });
   const ui: TilesUi = {
     get on() { return on; },
-    show(tiles, fresh, more = false) {
-      if (!tiles.length) { ui.hide(); return; } const now = tiles.join() + "/" + fresh; if (now !== laid) { laid = now; cells.forEach((c, k) => { const has = tiles.includes(k); c.classList.toggle("has", has); c.classList.toggle("fresh", k === fresh); if (has) void pictureOf(k).then((url) => { c.style.backgroundImage = `url("${url}")`; }, () => {}); else c.style.backgroundImage = ""; }); line.textContent = T.tilesMany.replace("*", String(tiles.length)) + (more ? ". " + T.tilesNext : ""); }
+    show(tiles, fresh, more = false, by?) {
+      if (!tiles.length) { ui.hide(); return; } const now = tiles.join() + "/" + fresh; if (now !== laid) { laid = now; cells.forEach((c, k) => { const has = tiles.includes(k); c.classList.toggle("has", has); c.classList.toggle("fresh", k === fresh); if (has) void pictureOf(k).then((url) => { c.style.backgroundImage = `url("${url}")`; }, () => {}); else c.style.backgroundImage = ""; }); line.textContent = by ?? T.tilesMany.replace("*", String(tiles.length)) + (more ? ". " + T.tilesNext : ""); }
       if (!on) { on = true; box.hidden = false; requestAnimationFrame(() => requestAnimationFrame(() => box.classList.toggle("on", on))); }
     },
     hide() { if (!on) return; on = false; box.classList.remove("on", "large"); setTimeout(() => { if (!on) box.hidden = true; }, 500); },

@@ -87,7 +87,7 @@ float arcade(vec3 p, vec3 d, float s) {
 /** How much of the light of a flame at \`l\` reaches \`p\`: past the arcade, the floor of the gallery, the edge of the well, the bell. */
 float past(vec3 p, vec3 l) {
   vec3 d = l - p; float a = dot(d.xz, d.xz) + 1e-5, b = dot(p.xz, d.xz), r2 = dot(p.xz, p.xz), h = b * b - a * (r2 - 89.3025), open_ = 1.0;
-  if (h > 0.0) { h = sqrt(h); open_ = min(arcade(p, d, (-b - h) / a), arcade(p, d, (-b + h) / a)); }
+  if (h > 0.0) { h = sqrt(h); float in_ = arcade(p, d, (-b - h) / a), out_ = arcade(p, d, (-b + h) / a); open_ = min(in_, out_); }
   // (The gallery's floor, seen from above or below.)
   { float s = (4.97 - p.y) / (abs(d.y) < 1e-4 ? 1e-4 : d.y); if (s > 0.02 && s < 0.99) { vec2 q = p.xz + d.xz * s; float r = length(q); if (r > 9.12 && r < 12.9 && bays_(turnOf(q.yx))) open_ = 0.0; } }
   { float w = b * b - a * (r2 - 10.9); if (w > 0.0 && (p.y < 0.94 || l.y < 0.94)) { w = sqrt(w); float s0 = (-b - w) / a, s1 = (-b + w) / a, y0 = p.y + d.y * s0, y1 = p.y + d.y * s1; if (s0 > 0.02 && s0 < 0.98) open_ *= smoothstep(0.93, 0.99, y0); if (s1 > 0.02 && s1 < 0.98) open_ *= smoothstep(0.93, 0.99, y1); } }
