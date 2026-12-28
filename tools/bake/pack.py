@@ -28,7 +28,8 @@ for part, floor in ((slice(0, 3), 0.004), (slice(3, 6), 0.03)):
 bad = np.flatnonzero(~good); fine = np.flatnonzero(good)
 if len(bad): d, j = cKDTree(P[fine, :3]).query(P[bad, :3], 24, workers=-1); j = fine[j]; g = (np.clip(np.einsum("ij,ikj->ik", P[bad, 3:], P[j, 3:]), 0, 1) ** 4 + 1e-4) / (d + 0.02) ** 2; g /= g.sum(1, keepdims=True); A[bad] = np.einsum("ik,ikj->ij", g, A[j])
 print("%d of %d places lie inside of something" % (len(bad), S))
-i, w = round_about(V, 14, 0.55); w /= w.sum(1, keepdims=True)
+# (Points of no size, where one thing of many in one surface ends and the next begins, may have no neighbour that looks their way: nobody sees them.)
+i, w = round_about(V, 14, 0.55); w /= np.maximum(w.sum(1, keepdims=True), 1e-12)
 for k in range(c["suns"]): suns[:, k] = np.einsum("ik,ikj->ij", w, suns[i, k])
 
 M = np.zeros((n * n, 12), np.float32); used = np.zeros(n * n, bool); M[at] = A; used[at] = True; M = M.reshape(n, n, 12); used = used.reshape(n, n); own = np.zeros((n, n), np.int32)
