@@ -45,6 +45,8 @@ const LINES = ["stones0", "stones1", "stones2", "stones3", "stones4"] as const, 
 export function createMatch(o: MatchOptions): Match {
   const { part, house, input, glass } = o, board: BoardModel = createBoard({ uniforms: part.uniforms, sunlit: part.sunlit }), probe = new Float32Array(12), q = { x: 0, z: 0 }, from = new Vector3(), way = new Vector3(), { part: AT } = house.board, base: P3 = [house.board.x, house.board.y, house.board.z]; part.group.add(board.group); board.put(base, 0);
   const duel = createDuel(); let side: Side = 0, turned = false, said: readonly [Seated | null, Seated | null] = [null, null], away = false, laying: Generator<undefined, Play> | null = null;
+  /** Whoever got up while they were being shown how it goes is shown it from the beginning when they come back: meanwhile all of it is laid out anew. */
+  let anew: Generator<undefined, Play> | null = null;
   let play: Play | null = null, making: Generator<undefined, Play> | null = null, on = false, over: number | null = null, tap: number | null = null, px = 0, py = 0, there = false, tapped = false, before = 0, beat = false, turns = 0, tells = -1;
   const back = (p: P3): P3 => { house.back(AT, p[0], p[2], q); return [q.x, p[1], q.z]; };
   // (A finger that has wandered did not mean to tap.)
@@ -54,18 +56,19 @@ export function createMatch(o: MatchOptions): Match {
   function under(cam: PerspectiveCamera): number | null { const r = glass.getBoundingClientRect(); way.set((px - r.left) / r.width * 2 - 1, 1 - (py - r.top) / r.height * 2, 0.5).unproject(cam); from.copy(cam.position); way.sub(from).normalize(); house.into(AT, from.x, from.z, q); from.x = q.x; from.z = q.z; const { turn } = house.parts[AT], c = Math.cos(turn), n = Math.sin(turn); way.set(way.x * c - way.z * n, way.y, way.x * n + way.z * c); return board.pick(from, way); }
   return {
     step(ms) { const until = performance.now() + ms; if (!board.step(ms)) return false; making ??= preparePlay(o.seed, { first: o.knows() < 1 }); while (!play && performance.now() < until) { const s = making.next(); if (s.done) { play = s.value; play.put(base, 0); } } return !!play; },
-    sit(yes, at = 0) { side = at; if (yes === on) return; on = yes; listen(yes); before = 0; }, friends(all, gone) { said = all; away = gone; }, get told() { return duel.told; },
+    sit(yes, at = 0) { side = at; if (yes === on) return; on = yes; if (!yes && play?.phase === "shows") anew ??= preparePlay(o.seed, { first: true }); listen(yes); before = 0; }, friends(all, gone) { said = all; away = gone; }, get told() { return duel.told; },
     handOf(who) { const at = play?.handOf(who === (turned ? 1 : 0) ? 0 : 1) ?? null; return at && back(at); },
     frame(dt, t, cam, eyes) {
       if (!play) return; const asks: Asks = {};
       // Whoever sits across sees it from there. Then whatever friends have done; and whoever has come late gets the board as it is by now, laid out a little with every picture.
       { const across = on && side === 1; if (across !== turned && play.turn(across)) { turned = across; board.put(base, turned ? Math.PI : 0); } } duel.step(play, on ? side : null, said); const { mode, behind } = duel;
       if (behind) { laying ??= preparePlay(o.seed, { first: false, told: true, watched: true, begins: behind.begins }, behind.record); for (const until = performance.now() + 1.5; laying && performance.now() < until;) { const s = laying.next(); if (s.done) { play = s.value; laying = null; duel.caught(); } } } else laying = null;
+      if (anew && play.phase !== "shows") anew = null; for (const until = performance.now() + 1.5; anew && performance.now() < until;) { const s = anew.next(); if (s.done) { play = s.value; anew = null; } }
       if (on && mode !== "waits") {
         over = there ? under(cam) : null; tap = tapped ? under(cam) : null; tapped = false; asks.over = over; asks.tap = tap; const { x, beat: b } = input.controls, move = x > 0.5 ? 1 : x < -0.5 ? -1 : 0; if (move && input.source !== "mouse" && input.source !== "touch") asks.move = move; before = move; if (b > 0.3 && !beat && (input.source === "keys" || input.source === "pad")) { /* (Once it is over the same button lays the stones out anew.) */ if (play.phase === "over") duel.again(play); else asks.take = true; } beat = b > 0.3;
       }
-      // (What a hand holds comes to lie, whoever has got up meanwhile. And while whoever lives there is on their feet nobody thinks.)
-      if ((on || mode === "watches" || play.busy) && !(mode === "alone" && away && play.phase === "thinks")) {
+      // (What a hand holds comes to lie, whoever has got up meanwhile. But how it goes is only shown to somebody who sits there and sees it. And while whoever lives there is on their feet nobody thinks or shows.)
+      if ((on || mode === "watches" || play.busy && play.phase !== "shows") && !(mode === "alone" && away && (play.phase === "thinks" || play.phase === "shows"))) {
         house.into(AT, eyes[0], eyes[2], q); play.put(base, turned ? Math.PI : 0, on ? [q.x, eyes[1], q.z] : undefined); play.step(dt, asks); void before; if (tells >= 0 && (tells += dt / EACH_LINE) >= 4) tells = -1;
         for (const h of play.heard) { if (h.what === "lift" && play.phase === "moves" && h.place < 6) turns++; const at = back(board.hollowAt(h.place < 7 ? 0 : 1, h.place % 7)); if (h.what === "drop") o.hears(h.wood ? "wood" : "stone", ...at, Math.min(1, 0.25 + h.hard * 0.5)); else if (h.what === "lift" || h.what === "catch") o.hears(h.what, ...at, Math.min(1, 0.3 + h.many * 0.08)); else if (h.what === "push") { o.hears("wood", ...at, 0.5); o.learned(1); } else if (on && (h.what === "won" || h.what === "lost" || h.what === "even")) o.learned(2); }
       }
