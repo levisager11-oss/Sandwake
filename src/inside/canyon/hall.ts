@@ -23,16 +23,17 @@ export function canyonHall(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), k = kit(surfaces, m), beyond: NonNullable<Room["beyond"]> = [], since = (n: number, f: (s: Surface) => void): void => surfaces.slice(n).forEach(f);
 
   // --- The rock ----------------------------------------------------------------------------------------------------------------
-  const door = (x: number, y: number): Way => ({ x, y, half: DOOR.half + 0.005, tall: DOOR.high + 0.008, tip: DOOR.tip, deep: 0.62, wide: 1.75, high: 2.95, way: HEWN });
+  // (The way through a door is all of the hall's, a finger's breadth before that of the room: so the room need not be drawn before one sees into it.)
+  const door = (x: number, y: number): Way => ({ x, y, half: DOOR.half - 0.010, tall: DOOR.high - 0.008, tip: DOOR.tip, deep: 1.385, wide: 1.75, high: 2.95, way: HEWN });
   k.rock("east", EAST, N - 0.1, S + 0.1, L1 - 0.2, 17.5, { out: 0.40, shape: (x, y) => leans(y) + 0.25 * Math.sin(x * 0.55 + 1) * smooth(5, 9, y) + round_(6.3 - x, y), doors: [{ x: KITCHEN.z, y: L1, half: KITCHEN.half, tall: KITCHEN.tall, tip: 0.55, deep: KITCHEN.deep, wide: 1.75, high: 2.75 }, door(-3.3, L2), door(3.3, L2)], step: 0.9, rows: 1.15 });
   k.rock("north", NORTH, HATCH.x - 0.80, E + 0.1, L1 - 0.2, 18.6, { out: 0.38, shape: (x) => niche(x), doors: [{ x: HATCH.x, y: L3, half: HATCH.half, tall: HATCH.tall, tip: 0.9, deep: 0.75, wide: 0.80, high: 2.55, way: ROCK }, { ...door(5.85, L2), wide: 1.25 }], step: 1.25, rows: 1.15 });
   k.rock("south", SOUTH, -E - 0.1, 8.25, L1 - 0.2, 17.5, { out: 0.38, shape: (x, y) => leans(y) * 0.8 + round_(x + 7.2, y), doors: [{ x: 0, y: L1, half: GATE.half, tall: GATE.tall, tip: 0.9, deep: GATE.deep, wide: 1.95, high: 3.55, way: HEWN }, { x: -LOOKOUT.x, y: LOOKOUT.sill, half: LOOKOUT.half, tall: LOOKOUT.high, tip: 1, deep: LOOKOUT.deep, wide: 1.1, high: 2.6, way: HEWN }], step: 0.9, rows: 1.15 });
   // (What is washed with lime below, canyon.glsl.ts, throws back more of the light.)
   for (const s of surfaces) if (/^(east 1 0|north 1 0|south 1 0|east round 0 0)$/.test(s.name)) s.stuff = { ...s.stuff, tint: [0.68, 0.575, 0.46] };
   // Before the loom the floor ends, and the rock goes on down.
-  k.rock("deep north", NORTH, -4.35, 4.1, -10.5, L1 - 0.2, { shape: (x) => niche(x), rows: 1.7, step: 1.6 }); k.rock("deep east", (x, y, o) => [3.78 - o, y, x], -6.9, 0.3, -10.5, L1 - 0.06, { out: 0.22, rows: 1.7, step: 1.2 });
+  k.rock("deep north", NORTH, -5.7, 4.1, -10.5, L1 - 0.2, { shape: (x) => niche(x), rows: 1.7, step: 1.6 }); k.rock("deep east", (x, y, o) => [3.78 - o, y, x], -6.9, 0.3, -10.5, L1 - 0.06, { out: 0.22, rows: 1.7, step: 1.2 });
   // And beyond the end of the front the wall of the canyon goes on: one sees it past the last arch.
-  { const ax = -5.28, az = N - 0.02, bx = -12.5, bz = -9.6, L = Math.hypot(ax - bx, az - bz), ux = (ax - bx) / L, uz = (az - bz) / L; k.rock("outer north", (x, y, o) => [bx + ux * x - uz * o * 1, y, bz + uz * x + ux * o], 0, L + 0.02, -10.5, 18.5, { out: 0.75, rows: 2.2, step: 2.3, /* (Its end lies back: none of its beds may come through the front.) */ shape: (x) => -0.62 * smooth(L - 1.9, L - 0.1, x) }); }
+  { const ax = -5.28, az = N - 0.02, bx = -12.5, bz = -9.6, L = Math.hypot(ax - bx, az - bz), ux = (ax - bx) / L, uz = (az - bz) / L; k.rock("outer north", (x, y, o) => [bx + ux * x - uz * o * 1, y, bz + uz * x + ux * o], 0, L + 0.02, -10.5, 18.5, { out: 0.75, rows: 2.2, step: 2.3, /* (High up its end lies back: none of its beds may come through the front.) */ shape: (x, y) => -0.62 * smooth(L - 1.9, L - 0.1, x) * smooth(6.0, 9.0, y) }); }
   // The roof: an overhang of beds, each a little farther out than the one below it, and in it the crack.
   {
     const { x0, x1, z0, z1, y: top } = CRACK, wide = (z: number): [number, number] => [FRONT.x + (FRONT.z - z) * 0.2069 - 0.35, E + 0.1 - leans(14.6)];
@@ -82,7 +83,7 @@ export function canyonHall(): Room {
   { // High up along the front: broad where the stair comes up, narrow at its end.
     const s0 = STAIR2.s1, s1 = FRONT.long, s2 = G.till; for (const [i, a, b, o] of [[0, s0, s2, G.broad], [1, s2, s1, G.top]] as const) { const lay: Surface["lay"] = (_, u, v) => [(i ? v : v) * o, u * (b - a) + a]; m.add("top " + i, BOARDS, 4, 3, (u, v) => front(mix(a, b, u), L3, mix(o, -0.02, v)), lay); m.add("top under " + i, DARK_BOARDS, 4, 3, (u, v) => front(mix(a, b, u), L3 - 0.05, mix(-0.02, o, v)), lay); m.add("top edge " + i, DARK, 4, 2, (u, v) => front(mix(b, a, u), L3 - 0.055 + 0.058 * v, o + 0.014 * Math.sin(Math.PI * v)), (_, u, v) => [u * 5, v * 0.06]); }
     m.add("top end", DARK, 2, 1, (u, v) => front(s0, L3 - 0.055 + 0.058 * v, mix(0, G.broad, u)), (_, u, v) => [u * 2.5, v * 0.06]); m.add("top end 2", DARK, 1, 1, (u, v) => front(s2, L3 - 0.055 + 0.058 * v, mix(G.broad, G.top, u)), (_, u, v) => [u, v * 0.06]);
-    m.add("hatch floor", BOARDS, 2, 1, (u, v) => [mix(HATCH.x - 0.62, HATCH.x + 0.62, u), L3, mix(N + 0.06, N - 0.8, v)], (p) => [p[0], p[2]]); for (const [i, d] of DOORS.entries()) { const c = Math.cos(d.turn), q = Math.sin(d.turn); m.add("sill " + i, BOARDS, 2, 1, (u, v) => { const x = mix(0.95, -0.95, u), z = mix(12.5, 13.25, v); return [d.x + c * x + q * z, L2 + 0.002, d.z - q * x + c * z]; }, (_, u, v) => [u * 1.9, v * 0.75]); }
+    m.add("hatch floor", BOARDS, 2, 1, (u, v) => [mix(HATCH.x - 0.62, HATCH.x + 0.62, u), L3, mix(N + 0.06, N - 0.8, v)], (p) => [p[0], p[2]]); for (const [i, d] of DOORS.entries()) { const c = Math.cos(d.turn), q = Math.sin(d.turn); m.add("sill " + i, BOARDS, 2, 1, (u, v) => { const x = mix(0.95, -0.95, u), z = mix(12.5, 13.99, v); return [d.x + c * x + q * z, L2 + 0.002, d.z - q * x + c * z]; }, (_, u, v) => [u * 1.9, v * 1.49]); }
   }
   // What the galleries lie on.
   {
@@ -190,7 +191,7 @@ export function canyonHall(): Room {
   DOORS.forEach((d, j) => {
     const s = Math.sin(d.turn), c = Math.cos(d.turn), at = (x: number, y: number, q: number): P3 => [d.x + s * q + c * x, L2 + y, d.z + c * q - s * x], { x: cx, half: ch, z: cz } = CURTAIN, top = 2.74;
     m.add(`door ${j} cloth`, { skin: WOVEN, size: [0.42, 0, 0.30][j], tint: [SAFFRON, RUST, WOAD][j], shine: 0, rough: 1 }, 36, 4, (u, v) => { const w = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = cz + (0.074 * Math.sin(w) + 0.018 * Math.sin(w * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j);
-    beyond.push(behind(at, 13.3, -1, 0.42)); k.logs(`door ${j} pole`, POLE, [[[at(cx + ch + 0.16, top, cz), at(-1.30, top, cz)], 0.022], ...[cx + ch + 0.08, -1.22].map((x) => [[at(x, top - 0.03, cz - 0.02), at(x, top - 0.03, 12.75)], 0.016] as const)], { round: 7, step: 1.5 });
+    beyond.push(behind(at, 14.03, -1, 0.42)); k.logs(`door ${j} pole`, POLE, [[[at(cx + ch + 0.16, top, cz), at(-1.30, top, cz)], 0.022], ...[cx + ch + 0.08, -1.22].map((x) => [[at(x, top - 0.03, cz - 0.02), at(x, top - 0.03, 12.75)], 0.016] as const)], { round: 7, step: 1.5 });
   });
   // (And high up: dark behind the hanging. The hanging itself moves: hanging.ts.)
   beyond.push({ sheet: [[HATCH.x + 0.8, L3 - 0.1, N - 0.7], [HATCH.x - 0.8, L3 - 0.1, N - 0.7], [HATCH.x + 0.8, L3 + 2.3, N - 0.7], [HATCH.x - 0.8, L3 + 2.3, N - 0.7]], glow: { at: [HATCH.x, L3 + 1.2, N - 0.55], size: 0.3, light: [0.06, 0.07, 0.08] } });

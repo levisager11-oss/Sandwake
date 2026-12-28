@@ -32,7 +32,7 @@ export const climb1 = (z: number): number => clamp((STAIR1.z0 - z) / (STAIR1.z0 
 /** The gallery on the second floor: its edge towards the hall in the east, that over the gate; the well of the stair. And the one high up along the front: how wide it is at its end, how wide before that, and up to where. */
 export const GALLERY = { west: 3.85, north: 4.4, well: [STAIR1.x0, STAIR1.z1, 1.9], top: 1.60, broad: 2.55, till: 10.1 } as const;
 /** The long cloth that lies rolled up under the edge of that gallery until the winch has pulled it loose: its middle along the front, half its width, how far in it hangs, its pole and its foot (over everybody's heads). It hangs where whoever turns the winch looks. */
-export const BANNER = { s: 8.06, half: 0.72, o: GALLERY.broad + 0.17, top: L3 - 0.13, foot: 2.45 } as const;
+export const BANNER = { s: 8.06, half: 0.72, o: GALLERY.broad + 0.17, top: L3 - 0.13, foot: 2.34 } as const;
 /** The three doors on the second floor (turned as their parts are; the middle of their space), and the hanging high up behind which the rock is open. */
 export const DOORS = [{ turn: Math.PI / 2, x: CLEFT.east - 12.6, z: -3.3 }, { turn: Math.PI / 2, x: CLEFT.east - 12.6, z: 3.3 }, { turn: Math.PI, x: 5.85, z: CLEFT.north + 12.6 }] as const;
 export const HATCH = { x: -4.62, half: 0.60, tall: 2.05 } as const;

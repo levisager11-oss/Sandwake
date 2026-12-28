@@ -36,6 +36,8 @@ export interface House {
   readonly sounds: readonly Sound[];
   /** How large a part sounds: 0 full of cloth, 1 the hall of the dunes. */
   echo(k: number): number;
+  /** Whether a floor hides somebody who stands there from an eye: only houses with one floor over another have to know. */
+  covers?(eye: { x: number; y: number; z: number }, x: number, y: number, z: number): boolean;
   /** A walk through the hall for whoever measures: where one is after `s` metres, and where one looks. */
   stroll(s: number): { x: number; z: number; yaw: number };
   /** A good place to look round from in every part but the hall: for whoever measures how smooth it is. */

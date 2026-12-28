@@ -64,8 +64,8 @@ describe("the house in the canyon", () => {
       for (const s of h.stands) { h.back(s.part, s.x, s.z, o); expect(h.part(o.x, o.z)).toBe(s.part); const p = { ...o }; h.solid(p, s.y, all); expect(Math.hypot(p.x - o.x, p.z - o.z)).toBeLessThan(0.02); }
     });
     it("never leaves out a room of which one could see something, and does leave out those one cannot: arrangement " + kind, () => {
-      // From many places on the second floor and in the rooms: straight lines to places in the other rooms, as long as they go through the doors.
-      const p = { x: 0, z: 0 }, q = { x: 0, z: 0 }, e = { x: 0, z: 0 }, dice = (n: number): number => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }, through = (j: number, ax: number, az: number, bx: number, bz: number): boolean => { h.into(j, ax, az, p); const x0 = p.x, z0 = p.z; h.into(j, bx, bz, p); return [12.6, 13.2, 14].every((z) => Math.abs(x0 + (p.x - x0) * (z - z0) / (p.z - z0)) < 0.78); }; let hid = 0, all_ = 0;
+      // From many places on the second floor and in the rooms: straight lines to places in the other rooms, as long as they go through the doors, and not just past their edge.
+      const p = { x: 0, z: 0 }, q = { x: 0, z: 0 }, e = { x: 0, z: 0 }, dice = (n: number): number => { const v = Math.sin(n * 12.9898) * 43758.5453; return v - Math.floor(v); }, through = (j: number, ax: number, az: number, bx: number, bz: number): boolean => { h.into(j, ax, az, p); const x0 = p.x, z0 = p.z; h.into(j, bx, bz, p); return [12.6, 13.2, 14].every((z) => Math.abs(x0 + (p.x - x0) * (z - z0) / (p.z - z0)) < 0.56); }; let hid = 0, all_ = 0;
       for (let n = 0; n < 500; n++) {
         const now = n % 4; if (now === 0) { e.x = dice(n) * 11 - 4.3; e.z = dice(n + 0.3) * 11 - 5.3; if (h.floor(e.x, e.z, L2) !== L2) continue; } else h.back(now, dice(n) * 5 - 2.5, 14.2 + dice(n + 0.3) * 5, e); if (h.part(e.x, e.z) !== now) continue;
         for (const k of [1, 2, 3]) { if (k === now) continue; let sees = false; for (let i = 0; i < 160 && !sees; i++) { h.back(k, dice(n + i * 7.7) * 5.4 - 2.7, 14.1 + dice(n + i * 3.1) * 5.6, q); sees = through(k, e.x, e.z, q.x, q.z) && (now === 0 || through(now, e.x, e.z, q.x, q.z)); } const seen = h.seen(k, e.x, e.z, L2 + 1.68); if (sees) expect(seen, `${k} from ${now}: ${e.x.toFixed(2)} ${e.z.toFixed(2)}`).toBe(true); all_++; hid += +!seen; }
@@ -93,6 +93,13 @@ describe("the house in the canyon", () => {
 });
 describe("the gallery high up", () => {
   it("has a metre for whoever walks along it, also at its narrow end", () => { for (const s of [10.6, 11.2, 11.7]) { let free = 0; for (let o = 0; o < 2; o += 0.02) { const [x, z] = F(s, o), p = { x, z }; if (floorAt(x, z, L3) !== L3) continue; houses[0].solid(p, L3, all); if (Math.hypot(p.x - x, p.z - z) < 0.01) free += 0.02; } expect(free, "at " + s).toBeGreaterThan(0.95); } });
+});
+describe("whoever is under a floor", () => {
+  it("is not drawn, and whoever can be seen is", () => {
+    const h = houses[0], eye = (x: number, y: number, z: number): { x: number; y: number; z: number } => ({ x, y: y + 1.68, z });
+    // From the landing: the cook right below it, the weaver on the same floor, the one below beyond the rail. From the gate everybody up there who stands at a rail.
+    expect(h.covers!(eye(5.6, L2, -3.2), 6.8, 0, -3.4)).toBe(true); expect(h.covers!(eye(5.6, L2, -3.2), 0.75, L2 + 0.45, -4.05)).toBe(false); expect(h.covers!(eye(4.3, L2, -2), -1.85, 0.45, -4.08)).toBe(false); expect(h.covers!(eye(0, 0, 3), 4.4, L2, 0.75)).toBe(false); expect(h.covers!(eye(0, 0, 3), 6.2, L2, -3.2)).toBe(true); expect(h.covers!(eye(0, 0, 3), 0, 0, -2)).toBe(false);
+  });
 });
 describe("the winch", () => {
   it("brings the basket up out of the canyon while one turns it, holds it when one lets go, and draws up the hanging in the end", () => {

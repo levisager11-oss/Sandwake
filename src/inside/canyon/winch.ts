@@ -38,7 +38,7 @@ const made = (f: (m: ReturnType<typeof maker>, k: Kit) => void): Surface[] => { 
 /** The drum with its rope, on its axle along z through the origin, and the spokes with which one turns it. */
 export const drum = (): Surface[] => made((m, k) => {
   m.turnedAlong("drum", TRUNK, [0, 0, -0.40], [[0.001, 0], [0.19, 0], [0.20, 0.03], [0.145, 0.05], [0.145, 0.75], [0.20, 0.77], [0.19, 0.80], [0.001, 0.80]], [0, 0, 1]); k.logs("axle", DARK, [[[[0, 0, -0.62], [0, 0, 0.62]], 0.045]], { round: 10, step: 2 });
-  m.add("coils", ROPE, 16, 27, (u, v) => { const a = -TAU * u, t = v * 9, q = 0.150 + 0.034 * Math.abs(Math.sin(Math.PI * (t + u))) ** 0.7; return [Math.cos(a) * q, Math.sin(a) * q, -0.26 + 0.50 * v]; }, (_, u, v) => [u * 1.05, v * 0.30]);
+  m.add("coils", ROPE, 13, 27, (u, v) => { const a = -TAU * u, t = v * 9, q = 0.150 + 0.034 * Math.abs(Math.sin(Math.PI * (t + u))) ** 0.7; return [Math.cos(a) * q, Math.sin(a) * q, -0.26 + 0.50 * v]; }, (_, u, v) => [u * 1.05, v * 0.30]);
   k.logs("spokes", POLE, [0, 1, 2, 3].flatMap((i) => [-0.43, 0.43].map((z) => { const a = i * Math.PI / 2 + (z > 0 ? 0.4 : 0), c = Math.cos(a), s = Math.sin(a); return [[[c * 0.12, s * 0.12, z], [c * 0.52, s * 0.52, z]], 0.026, 0.020] as const; })), { round: 6, step: 2 });
 });
 /** The wheel under the roof over which the rope runs. (It turns, but is so far up that it may be a part of the hall: canyon.glsl.ts turns it.) */
@@ -68,5 +68,5 @@ export const hung = (): Surface[] => { const s = made((m, k) => {
 export const RUG = { wide: 1.72, high: 2.52 } as const;
 export const rug = (): Surface[] => made((m) => {
   const { wide, high } = RUG, at = (u: number, v: number, e: number): P3 => [(u - 0.5) * wide * (1 - 0.02 * Math.sin(v * 5)), high * v + (v < 0.01 ? 0.03 * Math.sin(u * 19) : 0), 0.045 * Math.sin(u * 9 + v * 1.5) * (1.1 - 0.7 * v) + 0.02 * Math.sin(u * 23 + 1) * (1 - v) + e];
-  m.add("rug", { skin: PAINTED, size: 5, tint: [1, 1, 1], shine: 0, rough: 1 }, 18, 26, (u, v) => at(u, v, 0.012), (_, u, v) => [v, 1 - u]); m.add("rug behind", { skin: WOVEN, size: 0, tint: [0.40, 0.31, 0.21], shine: 0, rough: 1 }, 18, 26, (u, v) => at(1 - u, v, -0.012), (_, u, v) => [u * wide, v * high]);
+  m.add("rug", { skin: PAINTED, size: 5, tint: [1, 1, 1], shine: 0, rough: 1 }, 14, 24, (u, v) => at(u, v, 0.012), (_, u, v) => [v, 1 - u]); m.add("rug behind", { skin: WOVEN, size: 0, tint: [0.40, 0.31, 0.21], shine: 0, rough: 1 }, 14, 24, (u, v) => at(1 - u, v, -0.012), (_, u, v) => [u * wide, v * high]);
 });

@@ -27,10 +27,15 @@ export function canyonHouse(kind: number): House {
       // (From the lowest floor one sees nothing of them but dark doorways, and those the canyon's own shader draws; of the cave only from high up, and only once its hanging has moved.)
       if (now === 0 && y < (k === TI ? L3 : L2) + 0.5) return false;
       if (now === TI) { into(TI, x, z, q); return k === 0 && q.z < TIDE.z - 1.0; } if (k === TI) { into(TI, x, z, q); return now === 0 && house.opened > 0 && q.z > 4.5 && Math.abs(q.x) < HATCH.half + 0.35 + 2 * HATCH.half / DEEP * Math.max(0, WALL - q.z, q.z - DOORWAY.room); }
-      // Through a door one sees as far to the side as the way through the wall allows (what would be less than a hand's breadth of a room nobody misses: it is as dim there as the canyon's shader draws it); from one room into another one only what lies behind both doors.
+      // Through a door one sees as far to the side as the way through the wall allows (the narrow strip of a room one sees when one looks through very much aslant nobody misses: it is as dim there as the canyon's shader draws it); from one room into another one only what lies behind both doors.
       const first = now || k; back(first, 0, DOORWAY.half, q); const mid = Math.atan2(q.x - x, q.z - z); let lo = -1.5, hi = 1.5;
-      const past = (j: number, deep: number): void => { into(j, x, z, q); if (Math.hypot(q.x, q.z - deep) < 1) return; let a = 9, b = -9; for (const e of [-1, 1]) { back(j, e * (DOOR.half - 0.06), deep, q); let t = Math.atan2(q.x - x, q.z - z) - mid; t -= Math.PI * 2 * Math.round(t / (Math.PI * 2)); a = Math.min(a, t); b = Math.max(b, t); } lo = Math.max(lo, a); hi = Math.min(hi, b); };
+      const past = (j: number, deep: number): void => { into(j, x, z, q); if (Math.hypot(q.x, q.z - deep) < 1) return; let a = 9, b = -9; for (const e of [-1, 1]) { back(j, e * (DOOR.half - 0.28), deep, q); let t = Math.atan2(q.x - x, q.z - z) - mid; t -= Math.PI * 2 * Math.round(t / (Math.PI * 2)); a = Math.min(a, t); b = Math.max(b, t); } lo = Math.max(lo, a); hi = Math.min(hi, b); };
       for (const j of [now, k]) if (j > 0) { past(j, WALL); past(j, DOORWAY.room); } return lo < hi;
+    },
+    covers(eye, x, y, z) {
+      // (Asked for head, middle, feet and both elbows; hidden is who is so with all of them.)
+      if (part(x, z) !== 0 || part(eye.x, eye.z) !== 0) return false; const l = Math.hypot(x - eye.x, z - eye.z) || 1, ax = (z - eye.z) / l * 0.5, az = (eye.x - x) / l * 0.5;
+      for (const [s, h] of [[0, 1.8], [0, 1], [0, 0.1], [1, 1.1], [-1, 1.1]] as const) { let free = true; for (const L of [L2, L3]) { const t = (L - eye.y) / (y + h - eye.y); if (t <= 0 || t >= 1) continue; if (floorAt(eye.x + (x + ax * s - eye.x) * t, eye.z + (z + az * s - eye.z) * t, L) === L) free = false; } if (free) return false; } return true;
     },
     doors, way(k, out) { back(k, 0, DOORWAY.wall, out); },
     tile: { part: TI, x: 0, y: L3 + TIDE.high, z: TIDE.z + TIDE.stone }, board: { part: RE, x: REST.table[0], y: L2 + REST.tall, z: REST.table[1] },

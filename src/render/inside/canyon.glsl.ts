@@ -15,14 +15,19 @@ vec3 dyeOf(float n) { float h = fract(n * 0.61803 + 0.137); return h < 0.18 ? ve
 /** The colour of the rock at a height counted in beds; \`w\`: how many of them lie in one pixel. */
 vec3 bedded(float k, float w) { float n = floor(k), e = k - n, s = clamp(w, 0.012, 1.0); return mix(mix(dyeOf(n), dyeOf(n + 1.0), 0.5 * smoothstep(1.0 - s, 1.0, e)), dyeOf(n - 1.0), 0.5 * smoothstep(s, 0.0, e)); }
 `;
-/** The canyon, for a ray from `o` that goes to `d`: the wall opposite, what lies behind that, the river far below, towers in between, the rock one hangs on, haze between all of it. Heights and widths in metres, as from the house. */
-const OUTSIDE = /* glsl */`
+/** How deep it is out there, how bright; and what of it one sees through a gap a finger wide: no more than its colours. */
+const OPEN = /* glsl */`
 uniform float uOpened;
 const float RIM = 34.0, DEEP = -94.0;
 /** How bright all this is to somebody who looks out of a room: eyes that are used to the shade could not see anything out there, if it were as bright as it is. */
 const float OUT = 0.40;
-float pixel_ = 0.0016; // (how wide a pixel is, as an angle)
 float dusk() { return mix(1.0, 0.42, smoothstep(0.20, 0.32, uLampTint.r)); } // (At night there is a moon out there, and lamps in here.)
+vec3 hazy(vec3 d) { return uSkyTint * mix(vec3(0.62, 0.70, 0.84) * 0.72, vec3(0.20, 0.31, 0.47) * 0.80, smoothstep(0.05, -0.75, d.y)) + uSunTint_ * vec3(0.070, 0.060, 0.048) * (1.0 + 2.5 * pow(max(dot(d, uSunAt), 0.0), 6.0)) * smoothstep(-1.0, -0.1, d.y); }
+vec3 glimpse(vec3 o, vec3 d) { float t = (DEEP - o.y) / min(d.y, -0.01), q = d.x > 0.0 ? max(1.6 - o.x, 0.3) / max(d.x, 0.01) : (o.x + 60.0) / max(-d.x, 0.01); bool near = d.x > 0.0 && q < t; t = min(t, q); vec3 p = o + d * t, dye = near ? bedded(bedAt(p.y * 0.45 + 2.0), 0.4) * 0.55 : vec3(0.42, 0.29, 0.20); return mix(dye * (uSkyTint * 0.5 + uSunTint_ * 0.12), hazy(d), 1.0 - exp(-max(t - 6.0, 0.0) * 0.0062)) * dusk(); }
+`;
+/** The canyon, for a ray from `o` that goes to `d`: the wall opposite, what lies behind that, the river far below, towers in between, the rock one hangs on, haze between all of it. Heights and widths in metres, as from the house. */
+const OUTSIDE = /* glsl */`
+float pixel_ = 0.0016; // (how wide a pixel is, as an angle)
 /** A valley comes in there from the side, and through it one sees how the land goes on. */
 float valley(float z) { float k = clamp(1.0 - abs(z + 47.0 + 3.0 * sin(z * 0.21)) / 21.0, 0.0, 1.0); return k * k * (3.0 - 2.0 * k); }
 /** The wall opposite is one picture, 256 by 128 m (tools/stone/canyon.py): how far out its face lies so far along and so high up. */
@@ -46,7 +51,7 @@ float tower(vec3 o, vec3 d, vec4 c) {
   if (t1 > 0.0) { best = 0.0; at = t; } cover_ = smoothstep(1.6 * pixel_, 0.0, best); vec3 p = o + d * at; face_ = normalize(vec3(p.x - c.x, 0.0, p.z - c.y)); return cover_ > 0.0 ? at : 900.0;
 }
 vec3 outside(vec3 o, vec3 d) {
-  vec3 sky = uSkyTint * mix(1.10, 0.70, clamp(d.y * 1.3, 0.0, 1.0)) * vec3(1.0, 1.0, 1.03), haze = uSkyTint * mix(vec3(0.62, 0.70, 0.84) * 0.72, vec3(0.20, 0.31, 0.47) * 0.80, smoothstep(0.05, -0.75, d.y)) + uSunTint_ * vec3(0.070, 0.060, 0.048) * (1.0 + 2.5 * pow(max(dot(d, uSunAt), 0.0), 6.0)) * smoothstep(-1.0, -0.1, d.y); float glare = pow(max(dot(d, uSunAt), 0.0), 90.0);
+  vec3 sky = uSkyTint * mix(1.10, 0.70, clamp(d.y * 1.3, 0.0, 1.0)) * vec3(1.0, 1.0, 1.03), haze = hazy(d); float glare = pow(max(dot(d, uSunAt), 0.0), 90.0);
   // (Whoever looks through a doorway of the rock does not look out: there the rooms are, dim from here; only in the cave high up, once its hanging is drawn aside, there is daylight. But for the one window that looks to the table with the aircraft: from across the room it is too bright to see through.)
   if (o.y > 0.0 && d.x > -0.98) { float e = d.x > 0.0 ? (${f(CLEFT.east + 0.3)} - o.x) / d.x : 900.0, s = d.z > 0.0 ? (${f(CLEFT.south + 0.3)} - o.z) / d.z : d.z < 0.0 ? (${f(CLEFT.north - 0.3)} - o.z) / d.z : 900.0; vec3 q = o + d * min(e, s); if (d.z > 0.0 && s < e && abs(q.x - ${f(LOOKOUT.x)}) < 0.8 && q.y > ${f(LOOKOUT.sill - 0.4)} && q.y < ${f(LOOKOUT.sill + LOOKOUT.high + 0.4)}) return (uSkyTint * mix(1.25, 0.95, clamp(d.y, 0.0, 1.0)) * (d.y < 0.0 ? vec3(0.95, 0.82, 0.66) : vec3(1.0)) + uSunTint_ * 0.6 * pow(max(dot(d, uSunAt), 0.0), 90.0)) * 1.9 * dusk(); if (d.z < 0.0 && s < e && q.y > ${f(L3)} && abs(q.x - ${f(HATCH.x)}) < 0.9) return (uSkyTint * vec3(0.105, 0.100, 0.088) + uSunTint_ * 0.012 + uLampTint * 0.06) * (1.0 + 4.0 * uOpened * smoothstep(${f(L3 + 1.4)}, ${f(L3 - 1.0)}, o.y)) / OUT * dusk(); if (q.y > 0.0 && q.y < 13.0 && (e < s || q.x > -5.3)) return (uSkyTint * vec3(0.0085, 0.0060, 0.0038) + uLampTint * vec3(0.085, 0.048, 0.024)) * (0.6 + 0.4 * smoothstep(0.0, 0.5, abs(d.y))) / OUT; }
   float t = 900.0; vec3 n = vec3(1.0, 0.0, 0.0), p; float kind = 0.0; vec3 c = sky + uSunTint_ * 0.8 * glare, back = c; // (0 sky, 1 the wall opposite, 2 the ground, 3 the rock one hangs on, 4 a tower)
@@ -77,7 +82,7 @@ vec3 outside(vec3 o, vec3 d) {
       float lod = clamp(log2(34.0 * wide / max(slant, 0.04)), 0.0, 9.0); vec4 g = textureLod(uStone, vec3(p.xz / 30.0, 3.0), lod), g2 = textureLod(uStone, vec3(p.zx / vec2(210.0, 105.0), 3.0), max(lod - 2.8, 0.0)); n = normalize(vec3(g.r - 0.5, 1.0, g.g - 0.5)); float mid = -21.0 + 9.0 * sin(p.z * 0.031) + 4.0 * sin(p.z * 0.083), off = abs(p.x - mid) + 7.0 * (g2.a - 0.5) + 1.5 * (g.a - 0.5), river = smoothstep(5.2 + wide, 4.4 - wide, off), green = smoothstep(15.0, 6.0, off + 9.0 * (g2.b - 0.5));
       dye = mix(mix(vec3(0.60, 0.43, 0.29) * (0.45 + 0.6 * g.a + 0.5 * g2.a), vec3(0.17, 0.215, 0.095) * (0.5 + g.a), 0.8 * green), vec3(0.10, 0.20, 0.18), river); lit = smoothstep(-6.0, 6.0, p.y + (uSunAt.x > 0.0 ? 2.9 - p.x : p.x + 80.0) * uSunAt.y / max(abs(uSunAt.x), 0.05) - RIM + 5.0 * sin(p.z * 0.07) + 3.0 * sin(p.z * 0.19 + 1.0)); open = 0.55; dye += river * vec3(0.34, 0.44, 0.47);
     } else {
-      float lod = max(log2(12.8 * wide / max(slant, 0.10)), 0.0); vec4 g = textureLod(uStone, vec3(p.z / 80.0, p.y / 40.0, 4.0), lod), f = textureLod(uStone, vec3(p.zy / vec2(9.0, 4.5), 0.0), clamp(log2(114.0 * wide / max(slant, 0.10)), 0.0, 9.0)); n = normalize(vec3(-1.0, (g.g - 0.35) * 2.0 + (f.g - 0.5) * 1.4, (g.r - 0.5) * 2.0 + (f.r - 0.5) * 1.4)); dye = bedded(bedAt(p.y * 0.45 + 2.0), 0.05 + wide) * (0.3 + 1.2 * g.a) * (0.6 + 0.7 * f.a); lit = uSunAt.x < -0.01 ? smoothstep(-3.0, 3.0, p.y - (RIM - 80.0 * uSunAt.y / -uSunAt.x)) * step(p.y, -1.0) : 0.0; open = 0.7 * (0.3 + 1.2 * g.a) * smoothstep(1.0, -9.0, p.y) + 0.05;
+      float lod = max(log2(12.8 * wide / max(slant, 0.10)), 0.0); vec4 g = textureLod(uStone, vec3(p.z / 80.0, p.y / 40.0, 4.0), lod), f = textureLod(uStone, vec3(p.zy / vec2(9.0, 4.5), 0.0), clamp(log2(114.0 * wide / max(slant, 0.10)), 0.0, 9.0)); n = normalize(vec3(-1.0, (g.g - 0.35) * 1.6 + (f.g - 0.5) * 2.4, (g.r - 0.5) * 1.6 + (f.r - 0.5) * 2.4)); dye = bedded(bedAt(p.y * 0.45 + 2.0) + 0.5 * (f.b - 0.5), 0.05 + wide); dye *= dye * 1.7 * (0.45 + 0.9 * g.a) * (0.25 + 1.2 * f.a) * (0.6 + 0.6 * f.b); lit = uSunAt.x < -0.01 ? smoothstep(-3.0, 3.0, p.y - (RIM - 80.0 * uSunAt.y / -uSunAt.x)) * step(p.y, -1.0) : 0.0; open = 0.7 * (0.3 + 1.2 * g.a) * smoothstep(1.0, -9.0, p.y) + 0.05;
     }
     // (What the walls throw to each other: warm light in every shadow.)
     vec3 k = dye * (uSkyTint * (0.62 + 0.38 * n.y) * open + uSunTint_ * 0.55 * lit * max(dot(n, uSunAt), 0.0)) + dye * dye * uSunTint_ * 0.075 * open + lamps_; k = HAZED(k, t, p.y); c = kind < 1.5 ? mix(d.y < -0.004 && far >= 1.0 ? k : back, k, far) : k;
@@ -153,7 +158,8 @@ float shafts(vec3 o, vec3 d, float far) {
 }
 /** Daylight that falls out of the cave high up, once the hanging before it is drawn (uOpened): how bright it is there, and what of it one sees in the dust. */
 const vec3 MOUTH = vec3(${f(HATCH.x)}, ${f(L3 + 1.35)}, ${f(CLEFT.north + 0.12)});
-vec3 daylight() { return (uSkyTint * vec3(1.05, 0.96, 0.80) + uSunTint_ * 0.10 + uLampTint * 0.5) * uOpened; }
+// (It is meant for whoever looks up from below, where it is the one bright place under a dark roof; to whoever stands before it it is a gleam.)
+vec3 daylight() { return (uSkyTint * vec3(1.05, 0.96, 0.80) + uSunTint_ * 0.10 + uLampTint * 0.5) * uOpened * mix(0.16, 1.0, smoothstep(${f(L3 + 1.5)}, ${f(L3 - 3)}, uEyeAt.y)); }
 float bent(float x) { return x / (1.0 + 0.6366 * abs(x)); } // (near enough an arc tangent)
 vec3 air(vec3 o, vec3 d, float far) { vec3 c = uSunTint_ * uDust * shafts(o, d, far); if (uOpened > 0.0) { vec3 q = MOUTH - o; float b = dot(q, d), h = sqrt(max(dot(q, q) - b * b, 0.0) + 0.09); c += daylight() * 0.045 * max(bent((far - b) / h) + bent(b / h), 0.0) / h * exp(-0.22 * h); } return c; }
 `;
@@ -163,15 +169,17 @@ const WITHIES = /* glsl */`
 vec4 withies(vec2 lay, float s) { float j = floor(lay.y / s), r = fract(lay.y / s) - 0.5, w = lay.x / (s * 3.4) + mod(j, 2.0); return vec4(0.55 * sin(3.14159265 * w), -r * 2.4, (0.22 + 0.78 * sqrt(max(0.0, 1.0 - 3.6 * r * r))) * (0.72 + 0.27 * cos(3.14159265 * w)), 0.62 + 0.75 * fract(sin(j * 12.99 + floor(lay.x / 0.55 + j * 0.37) * 78.23) * 4375.5)); }
 `;
 export const STUFF = /* glsl */`
-  float px_ = max(length(lx), length(ly)), bk_ = bedAt(vPos.y + heave(vPos.xz)), bw_ = fwidth(bk_);
+  float px_ = max(length(lx), length(ly)), bk_ = bedAt(vPos.y + heave(vPos.xz)), bw_ = fwidth(bk_); vec2 ledge = vPos.xz * vec2(0.42, 0.84), ledge_x = dFdx(ledge), ledge_y = dFdy(ledge);
 #ifdef GLOWS
   // (Small things take their light from the air of the room: here all of it has been thrown back by red rock.)
   if (vGlow.w > 2.5) colour *= LOOSE_;
 #endif
   if (skin == 10 || skin == 13 && vHow.z > 0.0305 && vHow.z < 0.0315) {
     // (What the stone tool made is one grey rock; here every bed gets its colour, a little uneven, and the rain has drawn dark skins down over some of it.)
-    vec3 far = colour / max(vTint, vec3(0.02)); vec2 a = lay * vec2(0.19, 0.045), b = lay * vec2(0.31, 0.62); float skin_ = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.19, 0.045), ly * vec2(0.19, 0.045)).a, blot = textureGrad(uStone, vec3(b, 3.0), lx * vec2(0.31, 0.62), ly * vec2(0.31, 0.62)).a - 0.5; float k = bk_ + 0.16 * blot;
-    float fine = floor(k * 5.0 + 0.4 * blot), tone = 1.0 + 0.16 * (fract(fine * 0.61803) - 0.5) * smoothstep(0.35, 0.05, bw_ * 5.0); colour = bedded(k, bw_ * 1.4) * tone * far * (1.0 + 0.5 * blot); colour *= mix(vec3(1.0), vec3(0.50, 0.43, 0.42), smoothstep(0.60, 0.80, skin_) * 0.75); colour = mix(colour, vec3(0.62, 0.46, 0.33) * (0.6 + 0.7 * g.a), 0.55 * smoothstep(0.35, 0.8, n.y)); shade = mix(1.0, shade, 0.66);
+    // (On top of a ledge, where a picture that hangs on the wall would be drawn out into stripes, it is worn stone, seen from above.)
+    vec3 far = colour / max(vTint, vec3(0.02)); float top = smoothstep(0.40, 0.70, abs(n.y)); if (top > 0.0) { vec4 worn_ = textureGrad(uStone, vec3(ledge, 3.0), ledge_x, ledge_y); far = mix(far, vec3(0.42 + 1.05 * worn_.a), top); slope = mix(slope, (worn_.rg - 0.5) * 1.2, top); shade = mix(shade, 0.70 + 0.30 * worn_.b, top); }
+    vec2 a = lay * vec2(0.19, 0.045), b = lay * vec2(0.31, 0.62); float skin_ = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.19, 0.045), ly * vec2(0.19, 0.045)).a, blot = textureGrad(uStone, vec3(b, 3.0), lx * vec2(0.31, 0.62), ly * vec2(0.31, 0.62)).a - 0.5; float k = bk_ + 0.16 * blot;
+    float fine = floor(k * 5.0 + 0.4 * blot), tone = 1.0 + 0.16 * (fract(fine * 0.61803) - 0.5) * smoothstep(0.35, 0.05, bw_ * 5.0); colour = bedded(k, bw_ * 1.4) * tone * far * (1.0 + 0.5 * blot); colour *= mix(vec3(1.0), vec3(0.50, 0.43, 0.42), smoothstep(0.60, 0.80, skin_) * 0.75 * (1.0 - top)); colour = mix(colour, vec3(0.62, 0.46, 0.33) * (0.6 + 0.7 * g.a), 0.55 * smoothstep(0.35, 0.8, n.y)); shade = mix(1.0, shade, 0.66);
 #ifdef LIME
     // Where they live they have washed the rock with lime, up to where a hand reaches, with a line of blue along its edge; every spring again, and by winter some of it has come off. (And over the hearth there is soot.)
     if (vPos.y > -0.1 && vPos.y < 3.4 && (vPos.x > 3.6 || vPos.z > 5.2) && atFront(vPos.xz).y > -0.1) {
@@ -209,11 +217,11 @@ export const STUFF = /* glsl */`
 const GAPS = /* glsl */`
   if (skin == 11 && n.y > 0.9 && abs(vPos.y) < 0.02 && vPos.x < 3.1 && vPos.z < ${f(CLEFT.south)}) {
     float a = lay.y / 0.2, j = floor(a + 0.5), off = (a - j) * 0.2, h = fract(sin(j * 12.9898) * 43758.5453), w = 0.0030 + 0.0040 * h + 0.0055 * max(0.0, sin(vPos.z * 0.8 + j * 2.4)) * h; float shift = -dot(v, normalize(B)) / max(v.y, 0.08) * 0.045, lo = max(-w, -w - shift), hi = min(w, w - shift), wide = max(hi - lo, 0.0), px2 = max(gap_, 0.0006);
-    float seen_ = clamp((wide * 0.5 + px2 * 0.5 - abs(off - (lo + hi) * 0.5)) / px2, 0.0, 1.0) * min(1.0, wide / px2); seen_ *= smoothstep(0.68, 0.64, abs(fract((vPos.z + 0.35) / 1.45) - 0.5) * 1.45); c = mix(c, outside(vPos, -v) * OUT, seen_);
+    float seen_ = clamp((wide * 0.5 + px2 * 0.5 - abs(off - (lo + hi) * 0.5)) / px2, 0.0, 1.0) * min(1.0, wide / px2); seen_ *= smoothstep(0.68, 0.64, abs(fract((vPos.z + 0.35) / 1.45) - 0.5) * 1.45); c = mix(c, glimpse(vPos, -v) * OUT, seen_);
   }
   // (What lies out there stands in the light of the canyon, not in that of the room.)
-  if (skin == 10 && atFront(vPos.xz).y < -0.45) c = colour * shade * (uSkyTint * (0.50 + 0.30 * N.y) + uSunTint_ * (0.055 + 0.50 * max(dot(N, uSunAt), 0.0))) * OUT * mix(1.0, 0.75, smoothstep(0.0, -10.0, vPos.y)) * dusk();
-  if (uOpened > 0.0 && atFront(vPos.xz).y > -0.2) { vec3 q = MOUTH - vPos; float e = dot(q, q); c += colour * shade * daylight() * (0.25 + 0.75 * max(dot(N, q) / sqrt(e), 0.0)) * 1.5 / (e + 0.8) * smoothstep(-0.3, 0.6, vPos.z - ${f(CLEFT.north)}); }
+  if (skin == 10) { float in_ = atFront(vPos.xz).y, out_ = vPos.y < -0.3 ? smoothstep(1.3, 0.2, in_) : step(in_, -0.45); c = mix(c, colour * shade * (uSkyTint * (0.50 + 0.30 * N.y) + uSunTint_ * (0.055 + 0.50 * max(dot(N, uSunAt), 0.0))) * OUT * mix(1.0, 0.75, smoothstep(0.0, -10.0, vPos.y)) * dusk(), out_); }
+  if (uOpened > 0.0 && atFront(vPos.xz).y > -0.2) { vec3 q = MOUTH - vPos; float e = dot(q, q); c += colour * shade * daylight() * (0.25 + 0.75 * max(dot(N, q) / sqrt(e), 0.0)) * 1.7 / (e + 1.1) * smoothstep(-0.3, 0.6, vPos.z - ${f(CLEFT.north)}); }
   c += air(uEyeAt, -v, dist);
 `;
 /** Where the water stood: on each line it has left a pale crust and a dark thread under it, and small shells that sat there in their thousands; and all the rock up to the last line is bleached. (Lines of water are level, whatever the rock does.) */
@@ -227,12 +235,12 @@ const TIDES = /* glsl */`
     vec2 c = lay / 0.030 + 0.55 * vec2(sin(lay.y * 41.0 + 2.0 * blot), sin(lay.x * 37.0)), i2 = floor(c); vec2 e = fract(c) - 0.5; float dice = fract(sin(dot(i2, vec2(12.9898, 78.233))) * 43758.5453), size = 0.16 + 0.24 * dice; e += 0.42 * (vec2(fract(dice * 3.7), fract(dice * 7.3)) - 0.5); float l = length(e) / size, some = step(0.52, dice * near_ * (0.35 + 1.3 * blot)) * smoothstep(0.42, 0.18, px_ / 0.030) * under; float ring_ = smoothstep(1.0, 0.75, l), mouth = smoothstep(0.42, 0.28, l); colour = mix(colour, vec3(0.80, 0.76, 0.67) * (1.0 - 0.75 * mouth), some * ring_); slope = mix(slope, e / max(l * size, 0.01) * (l > 0.35 ? 0.9 : -0.9), some * ring_ * step(0.2, l));
   }
 `;
-export const CANYON_OUT = BEDS + OUTSIDE, CANYON_AIR = SHAFTS;
+export const CANYON_OUT = BEDS + OPEN + OUTSIDE, CANYON_AIR = SHAFTS;
 /** `WIDE`, `HIGH`: how large the pictures hang there (m). */
 export const HALL: Look = {
   sun: SUN, many: MANY, uniforms: () => ({ uOpened: { value: 0 }, uWound: { value: 0 }, uHung: { value: Array.from({ length: 6 }, () => new Vector4()) } }), within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.0042, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
   reach: (x, y, z, _t, room) => { const [, o] = ofFront(x, z); void room; return x > 6.5 || z < -6.4 || z > 6.2 || o < 0 || Math.abs(y - L2) < 0.12 && floorAt(x, z, L2) === L2 || Math.abs(y - L3) < 0.12 && floorAt(x, z, L3) === L3; },
-  own: { head: "#define LOOSE_ vec3(1.30, 1.02, 0.74)\n#define HURDLE\n#define LIME\n#define HEARTH " + f(KITCHEN.z) + "\n#define WIDE 6.4\n#define HIGH 3.2\n" + WITHIES + CANYON_OUT + SHAFTS, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS,
+  own: { head: "#define LOOSE_ vec3(1.30, 1.02, 0.74)\n#define HURDLE\n#define LIME\n#define HEARTH " + f(KITCHEN.z) + "\n#define WIDE 6.4\n#define HIGH 3.2\n" + WITHIES + BEDS + OPEN + SHAFTS, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS,
     // (Woven, and with the daylight behind it: the long cloth.)
     glows: "if (skin == 14 && vGlow.w > 1.5) glows = colour * (uSkyTint * 0.40 + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0) * sunlit(vPos - n * 0.03));",
     moves: { head: "uniform float uWound;\n", how: `vec2 o = vec2(${f(WHEEL.x)}, ${f(WHEEL.y)}), d = p.xy - o; float c = cos(uWound), s = sin(uWound); p.xy = o + vec2(c * d.x + s * d.y, c * d.y - s * d.x);` } },
