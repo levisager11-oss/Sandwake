@@ -23,6 +23,8 @@ export const BLOCK: Stuff = of(ASHLAR, [0.885, 0.884, 0.876], 1, 0.05), CRUST: S
 export const BONE: Stuff = of(WORN, [0.71, 0.645, 0.545], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
+/** What the brine of each pool gives back at night of the light it has drunk by day, in its own colour (the last is that of the basin): the ground of the water glows, and the house stands in its light. */
+const SHINES: readonly P3[] = [[0.05, 0.36, 0.33], [0.02, 0.40, 0.32], [0.05, 0.40, 0.23], [0.36, 0.10, 0.13], [0.03, 0.22, 0.17]];
 export const BLUE: P3 = [0.070, 0.135, 0.330];
 
 /** The inside of the vault over the place x. */
@@ -48,7 +50,7 @@ export function saltHall(): Room {
     const long = 2 * (2 * P + b - a);
     m.add("curb " + k, CUT, 44, 7, (u, v) => { const [x, z, nx, nz] = rim(a, b, u), t = v * Math.PI, o = C / 2 + C / 2 * Math.cos(t) * -1, h = CURB.high * Math.sin(t) ** 0.32; return [x + nx * (C - o), h * (1 + 0.14 * uneven(x, z) + 0.05 * Math.sin(x * 11 + z * 9)), z + nz * (C - o)]; }, (_, u, v) => [u * long, v * 0.6]);
     m.add("pool wall " + k, BED, 44, 3, (u, v) => { const [x, z, nx, nz] = rim(a, b, 1 - u), y = mix(floor - 0.02, 0.01, v), o = -0.05 * (1 - v) + 0.02 * uneven(x * 2, z * 2 + y * 6) * (v < 1 ? 1 : 0); return [x + nx * o, y, z + nz * o]; }, (p, u) => [u * long, p[1]]);
-    m.add("pool bed " + k, BED, 10, 8, (u, v) => { const x = mix(-P, P, u), z = mix(b, a, v); return [x, floor + 0.035 * uneven(x * 1.3, z * 1.3 + k * 5), z]; }, onFloor); void level;
+    m.add("pool bed " + k, BED, 10, 8, (u, v) => { const x = mix(-P, P, u), z = mix(b, a, v); return [x, floor + 0.035 * uneven(x * 1.3, z * 1.3 + k * 5), z]; }, onFloor); surfaces[surfaces.length - 1].gives = SHINES[k]; void level;
   });
   // --- The basin with its steps ----------------------------------------------------------------------------------------------------
   { const { z0: a, z1: b, floor, steps, high, run, from, hatch, tall: ht } = BASIN, H = -floor, lay = (p: P3): [number, number] => [p[2] + p[0], p[1]];
@@ -121,10 +123,12 @@ export function saltHall(): Room {
   for (const e of [-1, 1]) m.box("spout " + e, CUT, e * (P - 0.05), -0.70, -14.35, 0.13, 0.06, 0.24, 0, { worn: 0.02, below: true });
   { const { x, z, high } = SLUICE; for (const e of [-1, 1]) m.box("wheel post " + e, GREY_WOOD, x, 0, z + e * 0.17, 0.075, high + 0.16, 0.06, 0, { worn: 0.015 }); m.box("wheel foot", BLOCK, x, 0, z, 0.24, 0.10, 0.36, 0, { top: CUT, worn: 0.03 }); void BRASS; }
   // --- Lamps: on the curbs, where the water doubles them; on long chains from the backbone ----------------------------------------------------------
-  for (let k = 0; k < 4; k++) for (const e of [-1, 1]) m.lamp([e * (P + 0.13), CURB.high + 0.185, (POOLS[k].z0 + (k < 3 ? POOLS[k + 1].z1 : BASIN.z1)) / 2 + e * 0.12], 0.62, 0, true);
-  for (const e of [-1, 1]) m.lamp([e * (P + 0.13), CURB.high + 0.185, BASIN.z0 - 0.13], 0.62, 0, true);
+  for (let k = 0; k < 4; k++) for (const e of [-1, 1]) m.lamp([e * (P + 0.13), CURB.high + 0.185, (POOLS[k].z0 + (k < 3 ? POOLS[k + 1].z1 : BASIN.z1)) / 2 + e * 0.12], 0.85, 0, true);
+  for (const e of [-1, 1]) m.lamp([e * (P + 0.13), CURB.high + 0.185, BASIN.z0 - 0.13], 0.85, 0, true);
   for (const [z, y] of [[14.6, 3.5], [8.35, 3.3], [3.35, 3.5], [-1.65, 3.3], [-6.65, 3.5]] as const) for (const e of [-1, 1]) if ((Math.round(z * 2) + (e > 0 ? 0 : 1)) % 2 === 0 || Math.abs(z - 14.6) < 0.1 && e < 0) m.lamp([e * 3.55, y, z], 0.85, rib(0.62)[1] - y - 0.1);
   m.lamp([0, 3.0, z0 + 1.0], 0.8, RIDGE - 3.25);
+  // (And by night one burns on the sill of every second window.)
+  for (const e of [-1, 1]) for (let k = 0; k < 8; k++) if ((k + (e > 0 ? 1 : 0)) % 2 === 0 && !SIDES.some((s) => s.side === e && Math.abs(s.z - z0 - bay * (k + 0.5)) < 0.1)) m.lamp([e * (w + 0.13), sill + 0.19, z0 + bay * (k + 0.5) + e * 0.42], 0.62, 0, true);
   // --- For whoever walks ------------------------------------------------------------------------------------------------------------------
   const boxes: [number, number, number, number, number?][] = [], ways: [number, number, number, number][] = [[-w, z0, w, z1], [-gate, z1 - 0.9, gate, z1 + deep - 0.1]], feet: [number, number, number][] = []; for (let k = 1; k < 8; k++) for (const e of [-1, 1]) feet.push([e * (w - 0.30), z0 + bay * k, 0.36]);
   for (const { z0: a, z1: b } of POOLS) boxes.push([0, (a + b) / 2, P + C, (b - a) / 2 + C]);
@@ -132,7 +136,7 @@ export function saltHall(): Room {
   boxes.push([-4.75, 11.0, 0.44, 1.52], [4.72, -2.1, 0.44, 1.22], [-4.66, -14.35, 0.44, 1.22], [4.84, 13.85, 0.34, 0.75], [4.88, -10.58, 0.34, 0.75], [5.2, 12.3, 0.45, 0.6], [-5.25, -5.05, 0.35, 0.30], [-5.25, -8.25, 0.35, 0.25], [SLUICE.x, SLUICE.z, 0.24, 0.36]); feet.push([3.35, -0.2, 0.27], [-3.1, 6.2, 0.27]);
   const keep = keepIn({ free: ways, round: feet, boxes });
   return {
-    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 12, eyes: [2.65, 4.2], burn: [0.06, 0.34], white: [0.92, 1.0, 1.16], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
+    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 5, eyes: [4.3, 4.3], burn: [0.06, 0.42], white: [0.90, 1.0, 1.24], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
     floor(x, z, y) {
       if (Math.abs(x) <= P && z < BASIN.from && z > BASIN.z0 - (y < -0.12 ? 0.62 : 0)) return Math.max(BASIN.floor, -BASIN.high * Math.ceil((BASIN.from - z) / BASIN.run)); if (Math.abs(x) < P && POOLS.some((q) => z > q.z0 && z < q.z1)) return -Infinity; return 0;
     },

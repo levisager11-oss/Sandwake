@@ -74,7 +74,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     const panes: number[] = []; for (const o of room.openings) if (o.kind === "window") { const s = Math.sin(o.turn), c = Math.cos(o.turn), r = o.far - 0.02, w = o.wide / 2 + 0.05, P = (x: number, y: number): number[] => [s * r - c * (x + o.aside), y, c * r + s * (x + o.aside)], [a, d, e, f0] = [P(-w, o.low), P(w, o.low), P(w, o.high + 0.1), P(-w, o.high + 0.1)]; panes.push(...a, ...d, ...e, ...a, ...e, ...f0); } else if (o.r > 1) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, d = (i + 1) / 24 * Math.PI * 2, r = o.r + 0.1; panes.push(o.at[0], o.at[1], o.at[2], o.at[0] + Math.cos(d) * r, o.at[1], o.at[2] + Math.sin(d) * r, o.at[0] + Math.cos(a) * r, o.at[1], o.at[2] + Math.sin(a) * r); }
     const pg = new BufferGeometry(); pg.setAttribute("position", new BufferAttribute(new Float32Array(panes), 3)); add(new Mesh(pg, new ShaderMaterial({ name: "panes", glslVersion: GLSL3, uniforms: own, side: 2, vertexShader: "out vec3 vW; void main() { vW = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "uniform vec3 uSunAt, uSunTint_, uSkyTint, uEyeAt; in vec3 vW; out vec4 oColour; void main() { vec3 d = normalize(vW - uEyeAt); oColour = vec4(uSkyTint * mix(1.25, 0.9, clamp(d.y, 0.0, 1.0)) * (d.y < 0.0 ? vec3(0.95, 0.80, 0.62) : vec3(1.0)) + uSunTint_ * 0.6 * pow(max(dot(d, uSunAt), 0.0), 90.0), 1.0); }" })), 1);
   }
-  const white = room.white ?? [1, 1, 1], last = new Vector3(0, -2, 0), which = [0, 0, 0, 0], much = [0, 0, 0, 0], behind = new Color(), box = room.probes;
+  const white = room.white ?? [1, 1, 1], last = new Vector3(0, -2, 0), which = [0, 0, 0, 0], much = [0, 0, 0, 0], behind = new Color(), box = room.probes; let dark = 0;
   /** How far a beam goes: to a wall, the floor, the gallery, or a sail. */
   const reach = (h: (typeof holes)[number], s: Vector3): number => {
     let t = 0.5; for (; t < (look.reach ? 96 : 40); t += 0.2) {
@@ -106,14 +106,14 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   const shown: Shown = {
     room, group, behind,
     update(at, light, eye, t, night) {
-      const u = own; u.uSeconds.value = t % 3600; (u.uEyeAt.value as Vector3).copy(eye); (u.uSunAt.value as Vector3).copy(at); sunTint.copy(light.sun).multiplyScalar(at.y > 0 ? light.direct : 0); skyTint.copy(light.sky);
+      const u = own; dark = night; u.uSeconds.value = t % 3600; (u.uEyeAt.value as Vector3).copy(eye); (u.uSunAt.value as Vector3).copy(at); sunTint.copy(light.sun).multiplyScalar(at.y > 0 ? light.direct : 0); skyTint.copy(light.sky); if (look.comes) { const [a, b] = look.comes(at.y, night); skyTint.multiplyScalar(a); sunTint.multiplyScalar(b); }
       // (`uFlare`: what works in the hall may let all its fires burn brighter for a moment. By day some of the lamps are out where there is daylight, and those that burn look pale beside the sun. A fire is never still.)
       const flare = own.uFlare.value as number, flick = fires.length ? 1 + 0.07 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 17.7 + 2) * Math.sin(t * 2.9) : 1, gust = own.uDraught.value as number - 1, burn = (room.burn[0] + (room.burn[1] - room.burn[0]) * night) * (1 - 0.5 * (own.uCold.value as number)) * flick * flare * (1 - 0.055 * gust * (1 + Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1) + 0.5 * Math.sin(t * 23))); lampTint.setRGB(burn * white[0], burn * white[1], burn * white[2]); u.uFlames.value = (0.75 + 0.25 * night) * (1 - 0.22 * (own.uCold.value as number));
-      const [ds, dl] = told.usual; if (look.unlit) behind.setRGB(0, 0, 0); else behind.setRGB(0.6 * (ds[0] * light.sky.r + dl[0] * burn), 0.52 * (ds[1] * light.sky.g + dl[1] * burn), 0.4 * (ds[2] * light.sky.b + dl[2] * burn));
+      const [ds, dl] = told.usual; if (look.unlit) behind.setRGB(0, 0, 0); else behind.setRGB(0.6 * (ds[0] * skyTint.r + dl[0] * burn), 0.52 * (ds[1] * skyTint.g + dl[1] * burn), 0.4 * (ds[2] * skyTint.b + dl[2] * burn));
       if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } beams.visible = at.y > 0.02; if (steam.length) { const [x, y, z] = steam[0].at, p = place(x, y + 0.9, z); (cloud.value as Color).setRGB(...[0, 1, 2].map((q) => 1.15 * (p[q] * [skyTint.r, skyTint.g, skyTint.b][q] + p[6 + q] * [lampTint.r, lampTint.g, lampTint.b][q])) as [number, number, number]); }
     },
     probe(x, y, z, out, here = false) {
-      const p = place(x, y, z), day = [skyTint.r, skyTint.g, skyTint.b], sunny = [sunTint.r, sunTint.g, sunTint.b], lamp = [lampTint.r, lampTint.g, lampTint.b]; for (let q = 0; q < 3; q++) { out[q] = p[q] * day[q] + p[12] * sunny[q] * 0.9; out[6 + q] = p[6 + q] * lamp[q]; }
+      const p = place(x, y, z), k = look.deepens?.(p[7], dark) ?? 1, day = [skyTint.r, skyTint.g, skyTint.b], sunny = [sunTint.r, sunTint.g, sunTint.b], lamp = [lampTint.r, lampTint.g, lampTint.b]; for (let q = 0; q < 3; q++) { out[q] = p[q] * day[q] + p[12] * sunny[q] * 0.9; out[6 + q] = p[6 + q] * lamp[q] * k; }
       // (Directions go back from the room into the house.)
       for (const o of [3, 9]) if (here) { out[o] = p[o]; out[o + 1] = p[o + 1]; out[o + 2] = p[o + 2]; } else { const a = p[o], c = p[o + 2]; out[o] = a * c0 + c * s0; out[o + 1] = p[o + 1]; out[o + 2] = -a * s0 + c * c0; }
     },

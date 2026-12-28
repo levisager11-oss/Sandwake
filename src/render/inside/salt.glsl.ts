@@ -22,15 +22,57 @@ vec3 takes(int k) { return k == 0 ? TAKES[0] : k == 1 ? TAKES[1] : k == 2 ? TAKE
 const NET = /* glsl */`
 float net(vec2 p, float t) { vec2 q = p * 2.3; float a = 0.0, s = 1.0; for (int i = 0; i < 3; i++) { q += vec2(sin(q.y * 1.3 + t * 0.7 + float(i)), cos(q.x * 1.1 - t * 0.6 + float(i) * 2.0)) * 0.55; a += s * pow(1.0 - abs(sin(q.x + 0.6 * sin(q.y))) * abs(cos(q.y + 0.5 * sin(q.x))), 5.0); q *= 1.6; s *= 0.6; } return a * 0.62; }
 `;
-/** Panes: thin slabs, set in courses; no two let the same light through, and in each there are clouds and cracks. */
+/** Panes: thin slabs, set in courses, like windows of alabaster: in each run clouds and veins of its own, from milk to honey and rust. The lower the sun stands behind them, the deeper is what they let through; at night they are dark. */
 const PANES = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) {
-    vec2 s = vLay / vec2(0.62, 0.44); s.x += 0.37 * mod(floor(s.y), 3.0) + 0.05 * sin(floor(s.y) * 7.0); vec2 at = fract(s), id = floor(s), wd = (abs(lx) + abs(ly)) / vec2(0.62, 0.44) + 1e-4; float dice = fract(sin(dot(id, vec2(127.1, 311.7))) * 43758.5453), other = fract(dice * 57.31);
-    vec2 edge = min(at, 1.0 - at) * vec2(0.62, 0.44); float gap = 1.0 - smoothstep(0.005, 0.012 + wd.y * 0.44, min(edge.x, edge.y)), rim = 1.0 - smoothstep(0.0, 0.07, min(edge.x, edge.y));
-    float cloud = textureGrad(uStone, vec3(vLay * vec2(0.62, 1.24) + dice * 9.0, 2.0), lx * vec2(0.62, 1.24), ly * vec2(0.62, 1.24)).a - 0.6, year = sin(vLay.y * 46.0 + 5.0 * dice + 9.0 * cloud) * 0.5 + 0.5;
-    /* (Not as bright as it is: eyes that see the room as well do not take that in.) */ glows = vGlow.rgb * (uSkyTint * 0.93 + uSunTint_ * 0.42 * max(dot(-n, uSunAt), 0.0)); glows *= 0.62 / (1.0 + 0.50 * dot(glows, vec3(0.3, 0.5, 0.2))); glows *= (0.62 + 0.46 * dice) * (1.0 + 3.0 * cloud) * (1.0 - 0.16 * year * other) * (1.0 + 0.25 * rim); glows = pow(max(glows, 0.0), vec3(1.0) + vec3(-0.02, 0.05, 0.16) * (other - 0.3) * 2.0); glows *= 1.0 - 0.72 * gap;
+    vec2 s = vLay / vec2(0.62, 0.44); s.x += 0.37 * mod(floor(s.y), 3.0) + 0.05 * sin(floor(s.y) * 7.0); vec2 at = fract(s), id = floor(s), wd = (abs(lx) + abs(ly)) / vec2(0.62, 0.44) + 1e-4; vec3 of_ = diced(id + 0.5);
+    vec2 edge = min(at, 1.0 - at) * vec2(0.62, 0.44); float gap = 1.0 - smoothstep(0.005, 0.012 + wd.y * 0.44, min(edge.x, edge.y)), rim = 1.0 - smoothstep(0.0, 0.09, min(edge.x, edge.y));
+    float cloud = textureGrad(uStone, vec3(vLay * vec2(0.62, 1.24) + of_.xy * 9.0, 2.0), lx * vec2(0.62, 1.24), ly * vec2(0.62, 1.24)).a - 0.62, fine = textureGrad(uStone, vec3(vLay * vec2(1.9, 3.8) + of_.yz * 5.0, 2.0), lx * vec2(1.9, 3.8), ly * vec2(1.9, 3.8)).a - 0.62;
+    // (Its layers lie as the slab was sawn: in some they run level, in others up and down; and they bend round every cloud.)
+    float turn = (of_.z - 0.5) * 2.4, band = dot(vLay, vec2(sin(turn), cos(turn))) * 5.2 + 17.0 * cloud + 3.5 * fine + of_.x * 7.0, vein = pow(0.5 + 0.5 * sin(band * 2.1), 6.0), low_ = smoothstep(0.62, 0.10, uSunAt.y) * step(0.0, uSunAt.y), sun_ = max(dot(-n, uSunAt), 0.0);
+    float honey = clamp(0.30 + 0.9 * (of_.y - 0.5) + 3.2 * cloud + 0.30 * sin(band * 0.8), 0.0, 1.0), deep = mix(0.42, 1.0, low_ * smoothstep(0.0, 0.5, sun_)); float sets = low_ * smoothstep(0.0, 0.5, sun_); vec3 through = mix(mix(vec3(1.0, 0.985, 0.95), vec3(0.98, 0.80, 0.55), sets), mix(vec3(1.0, 0.83, 0.56), vec3(0.95, 0.52, 0.19), sets), honey * mix(0.55, 1.0, sets)); through = mix(through, vec3(0.66, 0.24, 0.08), vein * (0.25 + 0.75 * of_.z) * deep * 0.70);
+    /* (Not as bright as it is: eyes that see the room as well do not take that in.) */ glows = vGlow.rgb * (uSkyTint * 0.93 + uSunTint_ * 0.42 * sun_) * through; glows *= 0.62 / (1.0 + 0.42 * dot(glows, vec3(0.3, 0.5, 0.2))); glows *= (0.74 + 0.34 * of_.x) * (1.0 + 2.0 * cloud + 0.9 * fine) * (1.0 + 0.30 * rim) * (1.0 - 0.72 * gap) * (1.0 - 0.42 * sets); c *= 0.62;
   }
 `;
-/** Everything that lies in the water, or has just come out of it. */
+/** What the salt of a wall is. Every block has been sawn from another place of the lake: milky, grey from many summers, rose, amber, or as clear as old ice; whole courses come from the same bed, and go round the house. Some have been put in later and are still white and full of saw marks.
+ * In places water has run down, and salt has set in long folds; at the foot of the walls it grows. Whoever has made the courses (tools/stone/salt.py: the seeds 911 and 923) says where the joints are: `edges` between the courses, `cuts` in each of them. */
+const COURSED = (name: string, edges: readonly number[], cuts: readonly (readonly number[])[]): string => {
+  const rows = cuts.length, wide = Math.ceil(Math.max(...cuts.map((c) => c.length)) / 4), pick = (g: (k: number) => string): string => cuts.map((_, k) => k < rows - 1 ? `r < ${f(k + 0.5)} ? ${g(k)} : ` : g(k)).join("");
+  return `vec2 ${name}(vec2 q) { float u = fract(q.x), v = fract(q.y), r = ${edges.map((e) => `step(${f(e)}, v)`).join(" + ")}, i = 0.0, n = ${pick((k) => f(cuts[k].length))};
+${Array.from({ length: wide }, (_, w) => `  i += dot(step(${pick((k) => `vec4(${[0, 1, 2, 3].map((j) => f(cuts[k][w * 4 + j] ?? 9)).join(", ")})`)}, vec4(u)), vec4(1.0));
+`).join("")}  float x = floor(q.x); if (i < 0.5) { x -= 1.0; i = n; } return vec2(x * 16.0 + i, floor(q.y) * ${f(rows)} + r); }
+`;
+};
+const SALTED_HEAD = /* glsl */`
+vec3 diced(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+` + COURSED("blockAt", [0.1965, 0.3729, 0.5779, 0.7833], [[0.0826, 0.2167, 0.341, 0.5023, 0.6223, 0.7523, 0.8953], [0.1884, 0.3805, 0.5391, 0.7786, 0.9607], [0.0652, 0.2212, 0.4248, 0.5705, 0.7486, 0.8955], [0.1326, 0.3387, 0.4923, 0.6301, 0.8089, 0.9401], [0.0596, 0.2412, 0.3945, 0.5714, 0.6949, 0.8881]])
+  + COURSED("smallAt", [0.1445, 0.2837, 0.4, 0.5039, 0.6433, 0.7854, 0.8822], [[0.0243, 0.1191, 0.2172, 0.3636, 0.4598, 0.5465, 0.6222, 0.6969, 0.8354, 0.9492], [0.0689, 0.1956, 0.327, 0.3947, 0.4994, 0.5746, 0.6822, 0.7858, 0.8816, 0.9899], [0.0451, 0.1716, 0.2843, 0.3642, 0.4474, 0.548, 0.6429, 0.7063, 0.823, 0.9271], [0.1137, 0.2555, 0.397, 0.4721, 0.595, 0.7266, 0.8715, 0.9752], [0.0198, 0.1504, 0.2343, 0.3385, 0.422, 0.5405, 0.6111, 0.6907, 0.7574, 0.8894], [0.036, 0.119, 0.2073, 0.3098, 0.3915, 0.4572, 0.5868, 0.6544, 0.7322, 0.869, 0.9685], [0.0018, 0.0838, 0.2265, 0.3352, 0.4168, 0.553, 0.6993, 0.7769, 0.9238], [0.104, 0.1769, 0.2679, 0.3869, 0.4665, 0.6018, 0.747, 0.8728, 0.9812]]);
+const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
+  if (skin == 10 || skin == 11) {
+    bool large = skin == 10; vec2 q = lay / (large ? vec2(4.8, 2.4) : vec2(3.2, 1.6)); q.x += 0.381 * floor(q.y); vec2 id = large ? blockAt(q) : smallAt(q); vec3 d = diced(id + 0.5), bed = diced(vec2(id.y + 5.0, large ? 1.5 : 7.5));
+    float far_ = textureGrad(uStone, vec3(lay * vec2(0.046, 0.020) + 0.3, 2.0), lx * vec2(0.046, 0.020), ly * vec2(0.046, 0.020)).a - 0.62, cloud = textureGrad(uStone, vec3(lay * vec2(0.30, 0.60) + d.yz * 5.0, 2.0), lx * vec2(0.30, 0.60), ly * vec2(0.30, 0.60)).a - 0.62, much = clamp(0.75 + 5.0 * far_, 0.25, 1.35) * (large ? 1.0 : 0.62);
+    // (All of it is white, more or less; what colour there is lies in clouds and along the years of a block. Two or three courses are of rose salt, all round the house.)
+    float rosy = (large ? step(0.60, bed.x) : 0.45 * step(0.72, bed.x)) * (0.35 + 0.75 * d.x) + 0.55 * step(0.90, d.x), years = 1.0 - smoothstep(0.42, 0.66, g.a), rose = clamp((rosy * (0.62 + 3.6 * cloud) + 0.30 * rosy * years) * much, 0.0, 1.0), amber = clamp(((d.y - 0.62) * 1.5 + 3.0 * cloud + 0.35 * years) * much, 0.0, 1.0) * (1.0 - rose) * step(0.5, d.y), clear = smoothstep(0.86, 0.90, d.z) * (1.0 - 0.7 * rose), fresh = step(d.z, 0.055);
+    vec3 is = mix(vec3(1.075, 1.08, 1.085), vec3(1.0, 0.985, 0.95), d.y); is *= mix(vec3(1.0), vec3(1.0, 0.86, 0.80), rose); is *= mix(vec3(1.0), vec3(1.0, 0.93, 0.80), amber * 0.8); is *= mix(1.0, 0.86, clear); colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.5, 0.2))) * vec3(0.99, 1.0, 1.02), 0.62) * is; smooth_ = mix(smooth_, 0.28, clear); slope *= 1.0 - 0.45 * clear;
+    float thin = (0.50 + 0.95 * d.x * d.x + 0.45 * clear) * clamp(1.0 + 3.6 * cloud - 0.35 * years, 0.25, 1.9) * smoothstep(0.16, 0.66, g.b); passes = mix(mix(vec3(0.118, 0.066, 0.031), vec3(0.128, 0.076, 0.026), amber), vec3(0.120, 0.048, 0.028), rose) * thin * (large ? 1.0 : 0.85);
+    // (White salt has grown in the joints: they are no dark lines, as between stones.)
+    float joint = 1.0 - smoothstep(0.05, 0.30, g.b); shade = mix(shade, 1.0, 0.58); colour = mix(colour, vec3(0.84, 0.835, 0.82) * (0.80 + 0.4 * d.y), joint * 0.55);
+    if (large) {
+      float saw = sin((lay.x * (d.y - 0.5) * 0.7 + lay.y) * 260.0) * clamp(0.012 / max(length(vec2(ly.y, lx.y)), 1e-5) - 0.4, 0.0, 1.0); slope.y += saw * fresh * 0.35; colour = mix(colour, vec3(0.90, 0.90, 0.89) * (0.94 + 0.05 * saw), fresh * 0.6);
+      // Where water has run down.
+      vec4 run = textureGrad(uStone, vec3(lay * vec2(0.24, 0.050) + 0.17, 2.0), lx * vec2(0.24, 0.050), ly * vec2(0.24, 0.050)); float here = 0.5 + 0.5 * sin(lay.x * 0.61 + 2.0 * sin(lay.x * 0.23)), fold = smoothstep(0.74, 0.92, run.b * 0.55 + here * 0.50 + 0.9 * far_);
+      colour = mix(colour, vec3(0.90, 0.895, 0.875) * (0.72 + 0.42 * run.b), fold * 0.88); slope = mix(slope, (run.rg - 0.5) * vec2(3.4, 1.2), fold * 0.8); shade = mix(shade, 1.0, fold * 0.7); smooth_ = mix(smooth_, 0.22, fold); passes *= 1.0 - 0.6 * fold;
+      // At the foot it grows: small crystals, higher here than there.
+      vec4 grown = textureGrad(uStone, vec3(lay * vec2(0.42, 0.83) + 0.5, 3.0), lx * vec2(0.42, 0.83), ly * vec2(0.42, 0.83)); float crust_ = smoothstep(-0.04, 0.10, (0.10 + 0.34 * here * here + 1.6 * far_ - vPos.y) * 0.5 + (grown.b - 0.5) * 0.28) * step(-0.2, vPos.y); colour = mix(colour, vec3(0.93, 0.925, 0.91) * (0.66 + 0.5 * grown.b), crust_ * 0.8); slope = mix(slope, (grown.rg - 0.5) * 3.6, crust_ * 0.85); shade = mix(shade, 0.7 + 0.4 * grown.b, crust_ * 0.7); passes *= 1.0 - 0.7 * crust_;
+    }
+  }
+  if (skin == 12) shade = mix(shade, 1.0, 0.45);
+#ifdef GLOWS
+  if (vGlow.w > 1.5 && vGlow.w < 2.5) { colour = vTint * (0.70 + 0.4 * g.a); slope *= 0.2; shade = 1.0; smooth_ = 0.22; }
+#endif
+`;
+/** When the sun stands low behind them, the blocks themselves begin to glow, each as its salt is: rose, amber, or pale. `where`: what of the room is an outer wall. */
+const LOW_SUN = (where: string): string => /* glsl */`  if (uSunAt.y > 0.0 && (${where})) { float low_ = smoothstep(0.55, 0.12, uSunAt.y), behind_ = max(dot(-n, uSunAt), 0.0); c += passes * (uSunTint_ * 0.42 * behind_ * low_ + uSkyTint * 0.30); }
+`;
 /** The crust of a salt lake breaks into plates as wide as a stride, and along every crack white salt grows up into a ridge. `plates`: how near a place is to a ridge (x), and which way that lies (yz). */
 const PLATES = /* glsl */`
 vec3 plates(vec2 p) {
@@ -50,18 +92,30 @@ const FLOOR = /* glsl */`  if (n.y > 0.9 && vPos.y > -0.02 && vPos.y < 0.004 && 
 const GROWN = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { vec3 face = normalize(cross(px, py) + 1e-9); face *= sign(dot(face, v) + 1e-6); tilt += (face - n) * 0.92; slope *= 0.2; colour *= 0.92 + 0.22 * fract(sin(dot(floor(face * 7.0), vec3(12.9, 78.2, 37.7))) * 4375.5); }
   else if (skin == 13 && vHow.z > 0.33 && vHow.z < 0.35) { float rib_ = vLay.x * 15.0, wr = abs(lx.x) * 15.0 + abs(ly.x) * 15.0, fine_ = clamp(0.8 / max(wr, 1e-3) - 0.4, 0.0, 1.0), years = vLay.y * 9.0 + 0.4 * sin(vLay.y * 31.0); slope = vec2(cos(rib_ * 6.2832) * 0.75, 0.0) * fine_; colour *= (1.0 - 0.20 * fine_ * (0.5 + 0.5 * sin(rib_ * 6.2832))) * (1.0 - 0.16 * smoothstep(0.6, 1.0, abs(fract(years) - 0.5) * 2.0)) * mix(0.72, 1.08, smoothstep(0.0, 0.55, vLay.y)); }
 `;
-/** A lump of rose salt with a lamp behind it: deep orange where it is thick, pale where the light finds a short way out; clouds, layers, cracks. */
-const ROSE_SALT = /* glsl */`if (vGlow.w > 0.5 && vGlow.w < 1.5) { vec2 q = vLay * 1.7; float a = textureGrad(uStone, vec3(q * 0.5, 2.0), lx * 0.85, ly * 0.85).a - 0.6, b = textureGrad(uStone, vec3(q * vec2(0.9, 2.2) + 0.3, 0.0), lx * vec2(1.53, 3.74), ly * vec2(1.53, 3.74)).a - 0.62, thin = clamp(0.54 + 2.4 * a + 1.5 * b + 0.30 * (1.0 - max(dot(n, v), 0.0)) - 0.20 * (0.5 + 0.5 * n.y), 0.0, 1.0);
-    glows = mix(vec3(0.34, 0.050, 0.010), vec3(1.0, 0.50, 0.24), thin * thin * (1.5 - 0.5 * thin)) * dot(vGlow.rgb, vec3(0.036)) * dot(uLampTint, vec3(1.0)); c *= 0.05; }
+/** A lump of rose salt with a lamp in it: honey where that is near, deep rose where the salt is thick; clouds in it, layers, and here and there a crack that catches the light. (How near the lamp is stands in its tint: rest.ts.) */
+const ROSE_SALT = /* glsl */`if (vGlow.w > 0.5 && vGlow.w < 1.5) { vec2 q = vLay * 1.9; float a = textureGrad(uStone, vec3(q * vec2(0.5, 1.0), 2.0), lx * vec2(0.95, 1.9), ly * vec2(0.95, 1.9)).a - 0.62, b = textureGrad(uStone, vec3(q * vec2(0.35, 1.1) + 0.3, 0.0), lx * vec2(0.665, 2.09), ly * vec2(0.665, 2.09)).a - 0.62, fine = textureGrad(uStone, vec3(q * vec2(1.7, 3.4), 3.0), lx * vec2(3.23, 6.46), ly * vec2(3.23, 6.46)).a - 0.60, core = vTint.r / 0.80, near = clamp(core * (0.62 + 0.52 * max(dot(N, v), 0.0)) * (1.0 + 1.9 * a + 0.9 * b + 0.5 * fine), 0.0, 1.0);
+    glows = mix(mix(vec3(0.115, 0.022, 0.007), vec3(0.42, 0.125, 0.040), smoothstep(0.05, 0.45, near)), vec3(0.78, 0.37, 0.145), smoothstep(0.38, 0.95, near)) * dot(vGlow.rgb, vec3(0.2)) * dot(uLampTint, vec3(0.80)); c = c * 0.10 + (lamps + sky) * 0.05 * pow(1.0 - max(dot(N, v), 0.0), 3.0); }
 `;
 const FLASHES = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { c += colour * light * 0.22; float f1 = pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0), f2 = pow(max(dot(R, normalize(sd + 1e-4)), 0.0), 26.0); c += (lamps * f1 * 5.0 + sky * f2 * 3.0) * 1.1; }
 `;
 /** The crust of the lake over the hidden room: thin in the middle, thick towards its edge, cracked into plates; and over it water moves in the sun. */
 const CRUST_LIGHT = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) { vec2 q = vPos.xz - vec2(0.0, ${f(SHELLS.z)}); vec4 a = textureGrad(uStone, vec3(vLay * vec2(0.21, 0.42), 2.0), lx * vec2(0.21, 0.42), ly * vec2(0.21, 0.42)), b = textureGrad(uStone, vec3(vLay * vec2(0.42, 0.84) + 0.4, 3.0), lx * vec2(0.42, 0.84), ly * vec2(0.42, 0.84)); float r = length(q) + 2.6 * (a.a - 0.6) + 1.1 * (b.a - 0.6), thin = smoothstep(1.85, 0.25, r); glows = vGlow.rgb * (uSkyTint + uSunTint_ * 0.30 * max(uSunAt.y, 0.0)) * (0.10 + 1.55 * thin * thin) * (0.72 + 0.75 * net(q * 0.8, uSeconds * 0.8)) * (0.55 + 0.8 * b.b); }
 `;
+/** In the evening most of the light is that of the sun behind the panes. By night the moon is only seen, and hardly lights anything: that is left to the lamps and to the water. */
+const comes = (up: number, night: number): [number, number] => { const low = Math.max(0, Math.min(1, (0.45 - up) / 0.33)) * (1 - night); return [(1 - 0.66 * low) * (1 - 0.62 * night), (1 - 0.36 * low) * (1 - 0.72 * night)]; };
+/** Right beside a lump of salt with a lamp in it the wall is far brighter than anything a film can show: it would only be a patch with a hard edge. So what is bright there grows more and more slowly, and its light runs out softly. */
+const SOFTLY = /* glsl */`  { float hot = dot(lamps, vec3(0.45, 0.45, 0.10)); c -= colour * shade * lamps * (1.0 - 1.0 / (1.0 + 4.5 * hot)); }
+`;
+/** By night the great room is dark between its lamps, and round the pools it stands in the light that comes up through the water: that runs over walls, ribs and vault as the water moves. */
+const DEEP = 0.17, deepens = (l: number, night: number): number => 1 + (1.12 * l * l / (l * l + DEEP) + 0.05 - 1) * night;
+const NIGHTLY = /* glsl */`  { float night_ = smoothstep(0.10, 0.30, uLampTint.g); if (night_ > 0.0) { float l = lamps.g / uLampTint.g, green = max(lamps.g - 0.71 * lamps.r, 0.0) * step(0.0, vPos.y); vec3 warm = lamps - green * vec3(0.25, 1.0, 0.85); warm *= 1.12 * l * l / (l * l + ${f(DEEP)}) + 0.05;
+    float runs2 = green > 0.002 ? net(vPos.xz * 0.62 + vPos.y * vec2(0.35, 0.22) * step(abs(n.y), 0.9), uSeconds * 0.8) : 0.0; vec3 water = green * vec3(0.22, 1.0, 0.82) * (0.22 + 2.1 * runs2); c += colour * shade * night_ * (warm + water - lamps); } }
+`;
+const ASIDE = LOW_SUN("n.z < 0.5 && vPos.z > 14.05");
 /** All other rooms of the house. */
-export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", own: { stuff: GROWN, glows: ROSE_SALT, last: FLASHES } };
-export const SALT_SHELLS: Look = { ...SALT_ROOM, own: { head: NET, stuff: GROWN, glows: CRUST_LIGHT, last: FLASHES } };
+export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", comes, own: { head: SALTED_HEAD, stuff: SALTED + GROWN, glows: ROSE_SALT, last: ASIDE + FLASHES } };
+export const SALT_REST: Look = { ...SALT_ROOM, own: { ...SALT_ROOM.own, last: ASIDE + SOFTLY + FLASHES } };
+export const SALT_SHELLS: Look = { ...SALT_ROOM, own: { head: NET + SALTED_HEAD, stuff: SALTED + GROWN, glows: CRUST_LIGHT, last: FLASHES } };
 /** The crust round a bough is no smooth thing: near by one sees that it is all small crystals, and some of them flash. */
 const FROSTED = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) {
     float near = smoothstep(5.0, 1.2, dist); vec2 q1 = vLay * 5.0, q2 = vLay * vec2(3.0, 6.0); vec4 s1 = textureGrad(uSkins, vec3(q1, 1.0), lx * 5.0, ly * 5.0), s2 = textureGrad(uStone, vec3(q2, 3.0), lx * vec2(3.0, 6.0), ly * vec2(3.0, 6.0)); slope += (s1.rg - 0.5) * 3.0 * near + (s2.rg - 0.5) * 2.2;
@@ -73,7 +127,7 @@ const FROSTED = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) {
 const BACKLIT = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) { vec3 pane = vec3(0.0, 1.62, ${f(GARDEN.z1 + 0.37)}) - vPos; float far = length(pane), through = pow(max(dot(-v, pane / far), 0.0), 5.0); c += vTint * uSkyTint * through * 0.38 * (0.45 + 0.9 * edge + 0.5 * (1.0 - abs(dot(N, v)))) / (0.6 + 0.16 * far); }
 `;
 /** The garden has a pane like those of the hall. */
-export const SALT_GARDEN: Look = { ...SALT_ROOM, own: { stuff: GROWN + FROSTED, glows: PANES, last: FLASHES + BACKLIT } };
+export const SALT_GARDEN: Look = { ...SALT_ROOM, own: { head: SALTED_HEAD, stuff: SALTED + GROWN + FROSTED, glows: PANES, last: ASIDE + FLASHES + BACKLIT } };
 /** Everything that lies in the water. */
 const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
   if (pool >= 0) {
@@ -82,14 +136,14 @@ const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
     float line = exp(-pow((vPos.y - was) / 0.035, 2.0)) * step(abs(n.y), 0.6); c = mix(c, vec3(0.93, 0.92, 0.89) * light, line * 0.75);
     if (d > 0.0) {
       vec3 w = normalize(vec3(v.x, v.y * 1.333 + 0.45, v.z)); float path = d * (1.0 + 1.0 / max(w.y, 0.42)); vec3 open_ = sky + lamps + sun, takes_ = takes(pool);
-      c *= 1.0 + 1.1 * net(vPos.xz + 0.4 * vPos.y, uSeconds) * exp(-0.5 * d) * clamp(dot(uSkyTint, vec3(0.3)) * 0.5 + 0.1, 0.0, 1.0); c *= exp(-takes_ * path); c += open_ * (1.0 - exp(-0.16 * path)) * exp(-takes_ * d * 0.8) * 0.55;
+      float runs_ = net(vPos.xz + 0.4 * vPos.y, uSeconds); c *= 1.0 + 1.1 * runs_ * exp(-0.5 * d) * clamp(dot(uSkyTint, vec3(0.3)) * 0.5 + 0.1, 0.0, 1.0); c *= mix(1.0, 0.42 + 1.15 * runs_, smoothstep(0.10, 0.28, uLampTint.g)); c *= exp(-takes_ * path); c += open_ * (1.0 - exp(-0.16 * path)) * exp(-takes_ * d * 0.8) * 0.55;
     } else if (vPos.y < was) { float wet = smoothstep(0.0, 0.45, was - vPos.y + 0.12 * (g.a - 0.6)); c *= mix(1.0, 0.66, wet); c += wet * ((sky + lamps) * 0.16 * pow(1.0 - max(dot(N, v), 0.0), 3.0) + lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0) * 0.8); }
   }
 `;
 export const SALT_HALL: Look = {
   sun: PLAIN_SUN, within: `abs(p.x) < ${f(SALT.w + 0.1)}`, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", windows: true, dust: 0.0042, ends: `smoothstep(${f(SALT.w + 0.02)}, ${f(SALT.w - 0.1)}, abs(vW.x))`, panes: `skin == 11 && vPos.y > ${f(SALT.wall + 0.3)}`,
   reach: (x, y, _z, t) => t > 0.6 && Math.abs(x) > SALT.w || y > SALT.wall && t > 1 && (x / SALT.w) ** 2 + ((y - SALT.wall) / SALT.rise) ** 2 > 1.02,
-  own: { head: WATER + NET + PLATES, stuff: FLOOR, glows: PANES, last: UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),
+  comes, deepens, own: { head: WATER + NET + PLATES + SALTED_HEAD, stuff: SALTED + FLOOR, glows: PANES, last: LOW_SUN(`abs(vPos.x) > ${f(SALT.w - 0.12)} || vPos.y > ${f(SALT.wall)} || abs(vPos.z) > ${f(SALT.z1 - 0.1)}`) + NIGHTLY + UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),
 };
 
 /** So many lamps stand in the water upside down, and so many people. */

@@ -1,6 +1,6 @@
 // The hidden room of the white house, under the crust of the lake, behind a hatch that is under water at all other times: a round chamber with daylight that comes down through the salt, green as in the sea. In its wall somebody has set shells,
 // one for every day of a year, in thirteen rings of twenty-eight, the smallest in the middle; a pale one for every full moon. And they still tell the tide of a sea that is not there any more.
-import { clamp, mix, onFloor, round, TAU, WORN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
+import { arch, clamp, mix, onFloor, round, TAU, WORN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 import { CLAY, maker, of, PALE_WOOD, WOOD } from "../things";
 import { BASIN, BLOCK, CRUST, CUT } from "./hall";
 import { dicer } from "./kit";
@@ -13,8 +13,9 @@ export function day(n: number): { a: number; r: number; size: number; moon: bool
 export function saltShells(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), { z, r, y: Y, z0, half, tall, wall, rise, pillar, high, middle } = SHELLS, dice = dicer(364), C = (p: P3): P3 => [p[0], Y + p[1], z + p[2]];
   // --- The way: hewn into the crust, wet ---------------------------------------------------------------------------------------------------------------------
-  const z2 = z - Math.sqrt(r * r - half * half) + 0.02, spring = tall - half, len = z2 - z0;
-  m.add("way", CUT, 18, 5, (u, v) => { const t = u * (2 * spring + Math.PI * half), a = (t - spring) / half, q: [number, number] = t < spring ? [half, t] : t > spring + Math.PI * half ? [-half, 2 * spring + Math.PI * half - t] : [half * Math.cos(a), spring + half * Math.sin(a)], k = 0.03 * Math.sin(v * 9 + u * 7) * Math.sin(u * Math.PI); return [q[0] * (1 - k), Y + q[1] * (1 - k), mix(z2, z0, v)]; }, (_, u, v) => [v * len, u * (2 * spring + 2)]);
+  // (Where it begins it has the very outline of the arch in the basin, piece by piece: nobody looks through between the two. Only farther in is it hewn as it came.)
+  const z2 = z - Math.sqrt(r * r - half * half) + 0.02, spring = tall - half, len = z2 - z0, mouth = arch(half, tall, 1);
+  m.add("way", CUT, 22, 6, (u, v) => { const [x, y] = mouth(1 - u), k = 0.03 * Math.sin(v * 9 + u * 7) * Math.sin(u * Math.PI) * (1 - v ** 4); return [x * (1 - k), Y + y * (1 - k), mix(z2, z0, v)]; }, (_, u, v) => [v * len, u * (2 * spring + 2)]);
   m.level("way floor", CRUST, -half, half, z0, z2 + 0.1, Y, true);
   // --- The chamber ----------------------------------------------------------------------------------------------------------------------------------------------
   m.add("floor", CRUST, 30, 8, (u, v) => C(round(TAU * u, mix(r + 0.05, 0.02, v), 0)), onFloor); const gap = Math.asin(half / r), a0 = Math.PI + gap, a1 = 3 * Math.PI - gap, on = (a: number, y: number, q: number = r): P3 => C(round(a, q, y));

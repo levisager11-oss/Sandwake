@@ -25,6 +25,23 @@ export function turnLens(l: Lens, held: boolean, dt: number): "tooth" | "catches
   if (l.turn >= next - 0.012 && from < next - 0.012) { l.turn = next; l.speed = 0; l.rests = STAYS; l.found = true; what = "catches"; }
   const off = Math.abs(l.turn - Math.round(l.turn / FOURTH) * FOURTH), want = smooth(0.055, 0.012, off); l.shines += (want - l.shines) * (1 - Math.exp(-(want > l.shines ? 1.6 : 4) * dt)); return what;
 }
+/** At night, while nobody holds the wheel, clockwork turns the lens: slowly, all the time. That is only shown: how far a guest has got stands in `Lens` and does not move with it. `off`: so much farther than `Lens.turn` it is turned (radians), and how fast that grows; `to`: how far off it will be when the lens catches, once somebody
+ * has taken hold of the wheel; `waits`: so long it still leaves the wheel to whoever has just let go of it (s); `glint`: a beam passes over her just now, 0 to 1. */
+export interface Clockwork { off: number; speed: number; to: number | null; waits: number; glint: number }
+/** So fast it goes (one of the four beams passes every fourteen seconds); so long it waits after somebody has let go half way. */
+export const DRIVE = 0.11, LEAVES = 8;
+export const newClockwork = (): Clockwork => ({ off: 0, speed: 0, to: null, waits: 0, glint: 0 });
+/** One step, after `turnLens` (`was`: how far the lens was turned before it). Whoever takes hold of the wheel leads the next beam to her, however far off that is: beam and wheel arrive in the same moment, and where the lens catches the light lies on her as it does by day. By day the clockwork stands still. `night`: 0 to 1. */
+export function runClockwork(c: Clockwork, l: Lens, was: number, held: boolean, night: number, dt: number): void {
+  const moved = l.turn - was, left = Math.ceil((was + 1e-6) / FOURTH) * FOURTH - was;
+  if (moved > 0) {
+    // (At least half as far as the wheel goes itself: one has to see that it moves.)
+    c.to ??= Math.ceil((c.off - 0.5 * left) / FOURTH - 1e-9) * FOURTH; c.speed = 0; c.waits = LEAVES; if (left - moved < 1e-9) { c.off = 0; c.to = null; c.waits = 0; } else c.off += (c.to - c.off) * moved / left;
+  } else if (!held && (c.waits = Math.max(0, c.waits - dt)) <= 0) {
+    c.to = null; const drives = l.rests <= 0 && night > 0.3; c.speed += ((drives ? DRIVE : 0) - c.speed) * (1 - Math.exp(-0.9 * dt)); c.off += c.speed * dt; if (night <= 0.3) c.off += clamp(Math.round(c.off / FOURTH) * FOURTH - c.off, -0.2 * dt, 0.2 * dt);
+  }
+  const at = l.turn + c.off, away = Math.abs(at - Math.round(at / FOURTH) * FOURTH), want = night > 0.3 && c.off !== 0 && l.shines < 0.05 ? smooth(0.085, 0.02, away) : 0; c.glint += (want - c.glint) * (1 - Math.exp(-(want > c.glint ? 5 : 3) * dt));
+}
 /** The door gives way to whoever comes near (m); and once its place has been shown it stands ajar. */
 export function moveLeaf(l: Lens, near: number, dt: number): void { const want = near < 1.45 ? 1.72 : near < 2.1 && l.leaf > 0.5 ? 1.72 : l.found ? 0.20 : 0; l.leaf += clamp(want - l.leaf, -0.9 * dt, 2.3 * dt); }
 
