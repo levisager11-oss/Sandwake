@@ -1,19 +1,18 @@
 // What works in a haven: in the dunes the bucket wheel over the well. How it goes, how it is drawn, and what it does with the house. Every kind of haven has one of its own (works/dunes.ts and so on).
-import type { Vector3 } from "three";
+import type { PerspectiveCamera, Vector3 } from "three";
 import type { House } from "../../inside/house";
 import type { Inside } from "./index";
 
 /** What of it can be heard, from which place in the house, and how hard. */
-export type Hears = (what: "tile" | "pour" | "wood" | "stone" | "breath" | "clank" | "oar" | "drop" | "step" | "shove" | "deep", x: number, y: number, z: number, hard: number) => void;
+export type Hears = (what: "tile" | "pour" | "wood" | "stone" | "breath" | "clank" | "oar" | "drop" | "step" | "shove" | "deep" | "bell" | "dust", x: number, y: number, z: number, hard: number) => void;
 export interface Works {
   /** What is written on the ring while one stands at it (a key of the texts), and how far one has got with it, 0 to 1. */
-  readonly says: "turnIt"; readonly much: number;
+  readonly says: "turnIt" | "pullIt"; readonly much: number;
   /** How fast it goes, 0 to 1: for whatever is heard of it all the time. */
   readonly runs: number;
   /** One step on; `held`: the guest stands at it and holds on. */
   step(held: boolean, dt: number, hears: Hears): void;
-  /** Once a picture. `eye`: where one looks from. */
-  show(t: number, over: number, eye?: Vector3): void;
+    show(t: number, over: number, eye?: PerspectiveCamera): void;
   /** A boat one can take. */
   readonly rides?: Rides;
 }

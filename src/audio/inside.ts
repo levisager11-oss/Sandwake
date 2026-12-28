@@ -10,8 +10,8 @@ export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "s
 export interface Source { kind: SourceKind; far: number; side: number; much: number }
 /** `size`: 0 a small room full of cloth, 1 the great hall of stone. */
 export interface Room { size: number; sources: readonly Source[] }
-/** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling; `breath`: a great bellows sighs, and the fire roars; `clank`: a chain runs, and a slab of iron comes to rest; `anvil`: a blow on it. */
-export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep";
+/** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling; `breath`: a great bellows sighs, and the fire roars; `clank`: a chain runs, and a slab of iron comes to rest; `anvil`: a blow on it; `bell`: large, old and a little cracked; and at the last sea `oar`: a blade goes in, `drop`: one falls from high up, `step`: into shallow water, `shove`: a boat leaves the sand, `deep`: something very large, far below. */
+export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep" | "bell";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** How much of a sound arrives straight from where it is made; `near`: up to where it is hardly lower. */
@@ -273,7 +273,18 @@ export function createInside(): Inside {
       else if (what === "breath") { air(m, at, 0.42 * (0.4 + 0.6 * v), 170, 430, 150, 1.9, 0.6); air(m, at, 0.10 * v, 900, 1700, 700, 1.5, 0.7, 0.15); for (let k = 0; k < 3; k++) struck(m, at, 0.05 * v, some(140, 210), [[1, 1], [1.7, 0.5]], 0.12, 0.1 + 0.35 * k + 0.2 * Math.random()); air(m, at, 0.50 * v, 120, 260, 90, 2.4, 0.5, 0.75); air(m, at, 0.13 * v, 500, 1100, 420, 1.9, 0.6, 0.85); }
       else if (what === "clank") { for (let k = 0; k < 7; k++) struck(m, at, 0.16 * v * some(0.6, 1), some(520, 760), [[1, 1], [2.3, 0.6], [4.1, 0.35]], 0.09, 0.11 * k + 0.03 * Math.random()); struck(m, at, 0.42 * v, some(92, 104), [[1, 1], [2.1, 0.7], [3.7, 0.5], [6.2, 0.25]], 0.9, 0.86); ping(m, at, 0.5 * v, 74, 41, 0.45, 0.86); }
       else if (what === "anvil") { const f = some(1010, 1035) * (v < 0.6 ? 1.02 : 1), long = v < 0.6 ? 0.9 : 0.34; struck(m, at, 0.10 + 0.24 * v, f, [[1, 1], [2.32, 0.7], [3.86, 0.42], [5.9, 0.2]], long); ping(m, at, 0.34 * v, 210, 95, 0.05); air(m, at, 0.10 * v, 3800, 2600, 1500, 0.012, 1.0, 0, 0.1); }
-      else if (what === "wood") { struck(m, at, 0.14 + 0.32 * v, some(165, 230), [[1, 1], [2.76, 0.5], [5.4, 0.22]], 0.15); air(m, at, 0.10 + 0.2 * v, 900, 700, 400, 0.03, 1.1, 0, 0.1); }
+      else if (what === "bell") {
+        // (Its tones are not quite in tune with each other, and the crack beats against the lowest one: slowly, as if it breathed.)
+        const f = 98; for (const [k, vol, len] of [[0.5, 0.20, 3.6], [1, 0.34, 3.0], [1.012, 0.20, 2.7], [1.19, 0.20, 2.0], [1.498, 0.11, 1.5], [2.0, 0.16, 1.2], [2.53, 0.08, 0.7], [3.02, 0.06, 0.5], [4.17, 0.05, 0.3], [5.43, 0.035, 0.18]] as const) ping(m, at, vol * (0.35 + 0.65 * v), f * k, f * k * 0.9985, len);
+        air(m, at, 0.16 * v, 1900, 1200, 600, 0.05, 0.8, 0, 0.1); struck(m, at, 0.10 * v, 760, [[1, 1], [1.31, 0.7], [1.73, 0.5]], 0.07); air(m, at, 0.035 * v, 1450, 1380, 1200, 0.9, 9, 0.02);
+      } else if (what === "oar") { air(m, at, 0.20 + 0.20 * v, 420, 900, 300, 0.42, 0.7); air(m, at, 0.09 + 0.12 * v, 1700, 2600, 900, 0.34, 0.8, 0.04); air(m, at, 0.16 * v, 260, 420, 180, 0.95, 0.6, 0.12); for (let k = 0; k < 5; k++) ping(m, at, some(0.02, 0.06) * (0.5 + v), some(420, 800), some(850, 1500), 0.045, 0.10 + 0.12 * k * Math.random()); struck(m, at, 0.030, some(150, 190), [[1, 1], [1.8, 0.6]], 0.10, 0.02); }
+      else if (what === "drop") { const f = some(700, 1250); ping(m, at, 0.10 + 0.13 * v, f, f * 1.9, 0.045); ping(m, at, 0.05 + 0.06 * v, f * 1.6, f * 2.5, 0.07, 0.055); }
+      else if (what === "step") { air(m, at, 0.10 + 0.16 * v, 600, 1500, 500, 0.22, 0.7); air(m, at, 0.07 + 0.08 * v, 1900, 2700, 1300, 0.18, 0.8, 0.05); for (let k = 0; k < 3; k++) ping(m, at, some(0.02, 0.05), some(500, 900), some(900, 1600), 0.04, 0.05 + 0.09 * k); }
+      else if (what === "shove") { air(m, at, 0.50 * v, 520, 760, 260, 1.0, 0.7); air(m, at, 0.20 * v, 1900, 1500, 700, 0.8, 0.6, 0.05); struck(m, at, 0.10 * v, 128, [[1, 1], [1.7, 0.6], [2.9, 0.3]], 0.22, 0.12); air(m, at, 0.30 * v, 300, 620, 220, 1.5, 0.6, 0.75); for (let k = 0; k < 8; k++) ping(m, at, some(0.03, 0.07), some(380, 760), some(800, 1500), 0.05, 0.8 + 0.12 * k); }
+      else if (what === "deep") {
+        // Hardly a sound: a long breath under the water, and in it a tone that slides down and up again.
+        for (const [k, vol, late] of [[1, 0.26, 0.4], [1.004, 0.18, 0.4], [1.51, 0.09, 1.1], [0.5, 0.22, 0]] as const) { ping(m, at, vol * v, 62 * k, 47 * k, 2.6, late); ping(m, at, vol * 0.8 * v, 44 * k, 71 * k, 3.4, late + 4.2); } air(m, at, 0.20 * v, 90, 150, 70, 5.5, 0.7, 0.2);
+      } else if (what === "wood") { struck(m, at, 0.14 + 0.32 * v, some(165, 230), [[1, 1], [2.76, 0.5], [5.4, 0.22]], 0.15); air(m, at, 0.10 + 0.2 * v, 900, 700, 400, 0.03, 1.1, 0, 0.1); }
       else { for (let k = 0; k < 3; k++) air(m, at, (0.16 + 0.30 * v) / (1 + 0.5 * k), some(2800, 3600), some(3600, 5200), 2400, some(0.7, 1.3), 0.5, 0.35 * k); for (let k = 0; k < 4 + 8 * v; k++) ping(m, at, some(0.015, 0.06), some(1800, 4200), 1500, 0.02, some(0.1, 1.6)); }
     },
   };

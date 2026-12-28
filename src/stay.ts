@@ -61,7 +61,7 @@ export interface Stay {
   /** And something else, on a second button. */
   readonly also: Offer | null;
   /** What one can hold on to: the wheel, or what lies on the pillar; and how far one has got with it, 0 to 1. */
-  readonly clasp: { says: "turnIt" | "pickUp"; much: number } | null;
+  readonly clasp: { says: "turnIt" | "pullIt" | "pickUp"; much: number } | null;
   /** Out again; `then`: at the moment when nothing can be seen. */
   leave(then?: () => void): void;
   /** What one hears all the time where one is, and how large the room sounds; whether one has sat still for a while (then there is music). */
@@ -76,7 +76,7 @@ export interface Stay {
   drop(): void;
 }
 /** What is to be heard of a visit: whatever happens once, and who speaks. (It is what the sound of the game offers: see audio/index.ts.) */
-export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep", far: number, side: number, hard?: number): void }
+export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep" | "dust" | "bell", far: number, side: number, hard?: number): void }
 /** How fast eyes get used to another room (1/s); how long it takes to sit down (s); after how long words and buttons go. */
 const USED = 1.1, SITS = 1.15, STILL = 4.5;
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -155,7 +155,7 @@ export function createStay(o: StayOptions): Stay {
       // Over the board one looks as the game wants it, and comes there softly.
       let lens = sightFor(cam.aspect); if (match && lies) { const playing = seat?.plays ? 1 : 0; leans = clamp(leans + (playing ? dt : -dt) / 1.3, 0, 1); if (leans > 0) { const v = match.seen(cam.aspect, o.calm()), k = smooth(leans); eye.lerp(at.set(...v.eye), k); about.setFromRotationMatrix(M.lookAt(at, aim.set(...v.look), Y)); turn.slerp(about, k); lens += (v.fov - lens) * k; } match.frame(dt, t, cam, [eye.x, eye.y, eye.z]); const { other } = match; if (playing) life?.plays(other); }
       cam.position.copy(eye); cam.quaternion.copy(turn); wide += ((rests ? 5 : 0) - wide) * (1 - Math.exp(-0.5 * dt)); const fov = lens + wide; if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
-      stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over); if (finding) { const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") o.ear.once("tile", 0.3, 0, 1); else if (what === "has") o.found(PIECES[house.kind]); }
+      stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over, cam); if (finding) { const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") o.ear.once("tile", 0.3, 0, 1); else if (what === "has") o.found(PIECES[house.kind]); }
       // (Into the room's own space: its gate looks to the table, and away from the wall.)
       const { dir } = stage.light, c = Math.cos(of.wall), n = Math.sin(of.wall); sun.set(c * dir.x + n * dir.z, dir.y, -(n * dir.x - c * dir.z));
       const night = Math.max(0, Math.min(1, hour < 12 ? (6.6 - hour) / 0.9 : (hour - 17.4) / 0.9)); /* (Who bends over the board sees it better after a moment: it lies in the shade of the lamp above it.) */ const want = inside.update(sun, stage.light, eye, t, night, cam.getWorldDirection(aim)) * (1 + 0.85 * smooth(leans)); eyes += (want - eyes) * (1 - Math.exp(-USED * dt)); for (const k of inside.drawn) { house.way(k, was); o.ear.once("cloth", ...from(was.x, 1.6, was.z), 0.8); } crowd!.show(life!, sun, stage.light, eye, t, dt); stage.mood.eyes = eyes; stage.mood.rush = stage.mood.heat = stage.mood.dust = 0; stage.mood.near = 1;

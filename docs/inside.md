@@ -35,6 +35,8 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 - `uFlare` (a uniform of every room, 1): what works in a haven may let all lamps and fires of the hall burn brighter for a moment; people and moving things get it too.
 - `eyes`: how bright one sees in there by day and by night; `burn`: how much of the lamps there is; `white`: what of their colour eyes get used to. A room is right when it looks like a photograph taken in there: deep shadows with something in them, no grey fog, no burnt-out walls, warm lamps against cool daylight.
 - Whatever else gives light (what works, a torch) is added live, and sparingly.
+- Where no lamp burns but the guest's own (the abandoned haven, `src/render/inside/lantern.ts`), its light is worked out live, and what walls throw back of it beforehand: for lamps that stand everywhere and that nobody sees (`unseen` in `src/inside/left/kit.ts`, handed over as `beyond`). The shader turns that up only round the guest. Such a `Look` says `unlit`.
+- `Works.show` is told whose eyes look (the camera, already in its place): so something can be held in one's hand. What has to be seen in every room is hung in the hall first and then put into `inside.scene`.
 
 ## What the owner has said, and what follows from it
 

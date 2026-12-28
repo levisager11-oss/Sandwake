@@ -13,3 +13,5 @@ Everything is drawn in metres, stroke by stroke, bent a little (no hand is a rul
 `coast.py` paints what the houses in the sea need (`coast-paint-0..4.webp`): the great chart in four parts, and a carpet. `coast.py chart look.png` paints the chart in one piece, to look at. It uses the strokes and the ageing of `paint.py`.
 
 `canyon.py` paints what is woven in the hanging village (`canyon-paint-0..5.webp`): the great cloth on the loom in four parts, a carpet, and the old hanging before the cave, on its side.
+
+`left.py` paints the long wall in an abandoned haven (`left-paint-0..3.webp`, one picture of 18.6 x 2.3 m): people who come out of the rock and climb into boats. It is painted twice, once in colours and once only drawn, and the one goes over into the other where whoever painted it has stopped. `left.py look.png` writes the whole of it as well, to look at. It takes a minute and a half. In the last boat a place is empty (`EMPTY`): the footprints in the passage end before it, so `src/inside/left/hidden.ts` has the same number.

@@ -18,6 +18,10 @@ import { forgeRoom } from "./iron/forge";
 import { formsRoom } from "./iron/forms";
 import { ironHall } from "./iron/hall";
 import { ironRest } from "./iron/rest";
+import { leftHall } from "./left/hall";
+import { leftHearth } from "./left/hearth";
+import { leftHidden } from "./left/hidden";
+import { leftRest } from "./left/rest";
 import { saltGarden } from "./salt/garden";
 import { saltHall } from "./salt/hall";
 import { saltPan } from "./salt/pan";
@@ -34,6 +38,7 @@ export const ROOMS = {
   "coast-hall": coastHall, "coast-rest": coastRest, "coast-boats": boatsRoom, "coast-hidden": coastHidden,
   "canyon-hall": canyonHall, "canyon-rest": canyonRest, "canyon-dye": dyeRoom, "canyon-wool": woolRoom, "canyon-tide": tideCave,
   "iron-hall": ironHall, "iron-rest": ironRest, "iron-forms": formsRoom, "iron-forge": forgeRoom, "iron-anchor": anchorRoom,
+  "left-hall": leftHall, "left-hearth": leftHearth, "left-rest": leftRest, "left-hidden": leftHidden,
   "sea-stair": stairShaft, "sea-cave": seaCave,
 } satisfies Record<string, () => Room>;
 export type RoomName = keyof typeof ROOMS;
