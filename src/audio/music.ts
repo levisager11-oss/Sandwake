@@ -6,8 +6,8 @@ import type { Land } from "../world/lands";
 
 /** What the music goes by. */
 export interface Scene { flying: boolean; landed: boolean; ahead: number; /** A raider is after the courier. */ hunted?: boolean; /** Which land one flies over, if not the dunes. */ land?: Land | null; /** Out on foot it is quiet. */ foot?: Foot | null; /** Except after the storm. */ golden?: boolean; /** The sun is down. */ night?: boolean;
-  /** One is inside a haven: the desert's music stays outside. */ room?: unknown; /** One has sat down there to rest. */ rest?: boolean }
-type Name = "calm" | "danger" | "golden" | "night" | "salt" | "black" | "canyon" | "coast" | "rest";
+  /** One is inside a haven: the desert's music stays outside. */ room?: unknown; /** One has sat down there to rest; or one rows on the last sea. */ rest?: boolean | "sea" }
+type Name = "calm" | "danger" | "golden" | "night" | "salt" | "black" | "canyon" | "coast" | "rest" | "sea";
 /** The lands that have a piece of their own. */
 const OWN: Partial<Record<Land, Name>> = { salt: "salt", black: "black", canyon: "canyon", coast: "coast" };
 export type Piece = Name | null;
@@ -20,17 +20,17 @@ export function createConductor() {
     /** `over`: the piece that was playing has come to its end. */
     step(s: Scene, dt: number, over: boolean): Piece {
       // (With the storm still there it comes back, after half a minute of silence.)
-      if (over) { if (piece === "danger") close = -30; if (piece === "rest") next = rested + 18; piece = null; quiet = 75; idle = -45; }
+      if (over) { if (piece === "danger") close = -30; if (piece === "rest") next = rested + 18; if (piece === "sea") next = rested + 80; piece = null; quiet = 75; idle = -45; }
       // On the title the piece of the nights, a few breaths after it has come; it leaves when one sets out.
       if (s.flying !== aloft) { aloft = s.flying; piece = null; quiet = 30; idle = 0; }
       if (!s.flying) { if (piece === null && (idle += dt) > 3) piece = "night"; landed = false; golden = false; return piece; }
       // Inside a haven there is none, until one has sat for two breaths; and it goes when one gets up. Outside, the desert is quiet for a while first.
       if (s.room) {
         close = 0; landed = s.landed; golden = false; quiet = 25;
-        if (!s.rest) { rested = 0; next = 2; piece = null; } else { rested += dt; if (piece !== "rest") piece = rested > next ? "rest" : null; }
+        const own = s.rest === "sea" ? "sea" : "rest"; if (!s.rest) { rested = 0; next = 2; piece = null; } else { /* (On the water first only the oars, for a while.) */ if (rested === 0 && own === "sea") next = 14; rested += dt; if (piece !== own) piece = rested > next ? own : null; }
         return piece;
       }
-      if (piece === "rest") piece = null;
+      if (piece === "rest" || piece === "sea") piece = null;
       // (Another land is another land once one is well in it, and not for a corner of it that one cuts.)
       been = (s.land ?? null) === land ? 0 : been + dt;
       if (been > 4) { land = s.land ?? null; been = 0; if (piece !== "danger" && piece !== "golden") { piece = null; quiet = 7; } }
@@ -56,7 +56,7 @@ export function createConductor() {
 }
 
 export interface Music { step(s: Scene, dt: number): void; hush(quiet: boolean): void }
-const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5, salt: 0.55, black: 0.52, canyon: 0.55, coast: 0.55, rest: 0.5 };
+const LEVEL: Record<Name, number> = { calm: 0.55, danger: 0.5, golden: 0.55, night: 0.5, salt: 0.55, black: 0.52, canyon: 0.55, coast: 0.55, rest: 0.5, sea: 0.55 };
 /** The calm piece comes back a semitone lower and slower, then a little higher, so that it does not wear out. */
 const PITCH = [1, 0.944, 1.03];
 
@@ -68,7 +68,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
     if (pieces.has(name)) return;
     for (const k of pieces.keys()) if (k !== "danger" && name !== "danger") pieces.delete(k);
     pieces.set(name, null);
-    try { const b = await unpack(ctx, name === "rest" ? "in-rest" : name); if (pieces.has(name)) pieces.set(name, b); } catch { /* silence is fine too */ }
+    try { const b = await unpack(ctx, name === "rest" ? "in-rest" : name === "sea" ? "in-sea" : name); if (pieces.has(name)) pieces.set(name, b); } catch { /* silence is fine too */ }
     if (now === name && !playing) begin(name);
   }
   void fetchPiece("danger");
@@ -77,7 +77,7 @@ export function createMusic(ctx: AudioContext, out: AudioNode): Music {
     if (!piece) return;
     const source = ctx.createBufferSource(), gain = ctx.createGain(), rate = name !== "danger" && name !== "golden" ? PITCH[heard++ % PITCH.length] : 1;
     source.buffer = piece; source.playbackRate.value = hushed ? 0 : rate;
-    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(LEVEL[name], t + (name === "rest" ? 6 : 3));
+    gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(LEVEL[name], t + (name === "rest" || name === "sea" ? 6 : 3));
     source.connect(gain).connect(out);
     source.onended = () => { gain.disconnect(); playing = null; over = true; };
     source.start();

@@ -7,7 +7,7 @@ export const LAMPS = 14;
 /** No water in the boat: 0 within its planks, 1 outside of them. */
 const HULL = /* glsl */`
 uniform vec4 uHull; // where it is, which way it points, 1 if there is one
-float dry(vec2 p) { vec2 d = p - uHull.xy; float s = sin(uHull.z), c = cos(uHull.z), t = 0.5 + (d.x * s - d.y * c) / ${f(MINE.long)}, x = abs(d.x * c + d.y * s); return t <= 0.0 || t >= 1.0 ? 1.0 : smoothstep(-0.02, 0.02, x - ${f(MINE.wide / 2 * 0.72)} * pow(sin(3.14159265 * t), 0.62) + 0.03); }
+float dry(vec2 p) { vec2 d = p - uHull.xy; float s = sin(uHull.z), c = cos(uHull.z), t = 0.5 + (d.x * s - d.y * c) / ${f(MINE.long)}, x = abs(d.x * c + d.y * s); return t <= 0.0 || t >= 1.0 ? 1.0 : smoothstep(-0.02, 0.02, x - ${f(MINE.wide / 2 * 0.815)} * pow(sin(3.14159265 * t), 0.62)); }
 `;
 /** How the water leans at a place (x, z), and more so where the boat has just been. */
 const LEANS = /* glsl */`
@@ -29,16 +29,16 @@ void main() {
   vec3 to = uEyeAt - vW; float far = length(to); vec3 v = to / far; vec2 s = leans(vW.xz, far); vec3 N = normalize(vec3(-s.x, 1.0, -s.y)), R = reflect(-v, N); R.y = max(R.y, 0.0008); R = normalize(R);
   float F = 0.022 + 0.978 * pow(1.0 - max(dot(N, v), 0.0), 5.0);
   // What it throws back: the dark with a little of the glow of the ceiling in it, brighter towards the wall with the lamps;
-  vec3 back = vec3(0.0016, 0.0044, 0.0060) * (0.55 + 0.45 * uWorms) * (0.5 + 0.5 * smoothstep(0.0, 0.5, R.y));
+  vec3 back = vec3(0.0024, 0.0072, 0.0098) * (0.55 + 0.45 * uWorms) * (0.5 + 0.5 * smoothstep(0.0, 0.5, R.y));
   // every flame, drawn out long by the small waves, and the lit rock round it;
   for (int i = 0; i < ${LAMPS}; i++) {
     vec3 L = uLamps[i].xyz - vW; float d = length(L); L /= d; vec3 q = R - L; vec2 side = normalize(vec2(-L.z, L.x) + 1e-5); float a = dot(q.xz, side), b = q.y, wide = 0.020 / d + 0.0035, tall = 0.055 / d + 0.030;
-    back += uLampTint * vec3(1.0, 0.60, 0.29) * uLamps[i].w * (1.5 * exp(-a * a / (wide * wide) - b * b / (tall * tall)) + 0.030 / (1.0 + 0.02 * d * d) * exp(-a * a * 46.0 - b * b * 26.0));
+    back += step(0.0, dot(R.xz, L.xz)) * uLampTint * vec3(1.0, 0.60, 0.29) * uLamps[i].w * (1.5 * exp(-a * a / (wide * wide) - b * b / (tall * tall)) + 0.030 / (1.0 + 0.02 * d * d) * exp(-a * a * 46.0 - b * b * 26.0));
   }
   // the hole in the ceiling, and the beam that hangs from it.
   { float t = (${f(LAKE.high)} - vW.y) / R.y; vec2 q = vW.xz + R.xz * t - vec2(${f(LIGHT.x)}, ${f(LIGHT.z)}); back += (uSkyTint * 0.95) * smoothstep(${f(LIGHT.r * 1.15)}, ${f(LIGHT.r * 0.85)}, length(q)); vec2 p = vec2(${f(LIGHT.x)}, ${f(LIGHT.z)}) - vW.xz, r = R.xz; float k = dot(p, r) / max(dot(r, r), 1e-5); vec2 m = p - r * k; back += (uSkyTint * 0.030 + uSunTint_ * 0.0022) * step(0.0, k) * exp(-dot(m, m) / ${f(LIGHT.r * LIGHT.r * 1.7)}) * smoothstep(${f(LAKE.high)}, 6.0, vW.y + R.y * k); }
   // Where the beam falls into it the water itself is bright, blue-green, and grows dark again all round.
-  vec2 fall = vec2(${f(LIGHT.x)}, ${f(LIGHT.z)}) - uSunAt.xz * (${f(LAKE.high)} / max(uSunAt.y, 0.05)), e = vW.xz - fall; float r1 = length(e) / ${f(LIGHT.r)}, sun = step(0.06, uSunAt.y) * (0.40 * smoothstep(1.35, 0.75, r1 + 0.10 * sin(e.x * 2.3 + uSeconds * 0.8) * sin(e.y * 2.7 - uSeconds * 0.6)) + 0.075 * exp(-r1 * 0.85)); vec2 u = vW.xz - vec2(${f(LIGHT.x)}, ${f(LIGHT.z)}); float under = 0.055 * exp(-dot(u, u) / 90.0) + 0.016 * exp(-length(u) * 0.07);
+  vec2 fall = vec2(${f(LIGHT.x)}, ${f(LIGHT.z)}) - uSunAt.xz * (${f(LAKE.high)} / max(uSunAt.y, 0.05)), e = vW.xz - fall; float r1 = length(e) / ${f(LIGHT.r)}, sun = step(0.06, uSunAt.y) * (0.40 * smoothstep(1.35, 0.75, r1 + 0.10 * sin(e.x * 2.3 + uSeconds * 0.8) * sin(e.y * 2.7 - uSeconds * 0.6)) + 0.075 * exp(-r1 * 0.85)); vec2 u = vW.xz - vec2(${f(LIGHT.x)}, ${f(LIGHT.z)}); float under = 0.105 * exp(-dot(u, u) / 60.0) + 0.028 * exp(-length(u) * 0.075);
   vec3 body = vec3(0.0007, 0.0024, 0.0034) + vec3(0.07, 0.62, 0.60) * (uSunTint_ * sun * 0.42 + uSkyTint * under);
   float veil = 1.0 - exp(-max(vDeep, 0.0) * 1.9); o = vec4(body * veil * (1.0 - F) + back * F, 1.0 - (1.0 - F) * (1.0 - veil)) * smoothstep(-0.02, 0.012, vDeep) * dry(vW.xz);
 }`;
@@ -51,10 +51,10 @@ void main() {
   if (uMirror > 0.5) {
     // Where the line from the eye to the light that hangs upside down under the water goes through its surface: there it is seen, and there it lies for whatever is in front of it.
     vec3 q = vec3(p.x, ${f(2 * LAKE.water)} - p.y, p.z); float k = (${f(LAKE.water)} - uEyeAt.y) / (q.y - uEyeAt.y); vec3 w = uEyeAt + (q - uEyeAt) * k; vec2 s = leans(w.xz, distance(w, uEyeAt)); q.xz -= s * 2.0 * (p.y - w.y); w = uEyeAt + (q - uEyeAt) * ((${f(LAKE.water)} - uEyeAt.y) / (q.y - uEyeAt.y));
-    float c = clamp((uEyeAt.y - w.y) / max(distance(uEyeAt, w), 0.01), 0.0, 1.0); much *= (0.05 + 0.95 * pow(1.0 - c, 3.2)) * dry(w.xz); at = projectionMatrix * viewMatrix * uRoom * vec4(w + normalize(uEyeAt - w) * 0.012, 1.0);
+    float c = clamp((uEyeAt.y - w.y) / max(distance(uEyeAt, w), 0.01), 0.0, 1.0); much *= (0.10 + 0.95 * pow(1.0 - c, 2.6)) * dry(w.xz); at = projectionMatrix * viewMatrix * uRoom * vec4(w + normalize(uEyeAt - w) * 0.012, 1.0);
   } else at = projectionMatrix * viewMatrix * uRoom * vec4(p, 1.0);
   // (However far away: never smaller than one can see it, but then so much weaker.)
-  float size = uHigh * 0.115 / max(far, 1.0), small = max(size, 2.2); vMuch = much * min(1.0, 0.25 + 0.75 * size / small) * 1.35; gl_PointSize = min(small, 14.0); gl_Position = at;
+  float size = uHigh * (0.10 + 0.12 * aDice.x) / max(far, 1.0), small = max(size, 2.4); vMuch = much * min(1.0, 0.35 + 0.65 * size / small) * 3.1; gl_PointSize = min(small, 14.0); gl_Position = at;
 }`;
 export const WORM_FRAGMENT = /* glsl */`precision highp float; in float vMuch; out vec4 o;
 void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q), g = exp(-d * 3.4) - 0.033; o = vec4(vec3(0.16, 0.72, 0.86) * max(g, 0.0) * vMuch + vec3(0.30, 0.42, 0.42) * exp(-d * 16.0) * vMuch, 0.0); }`;
@@ -76,7 +76,7 @@ void main() {
   // A drop makes rings that run outwards; a blade and a boat leave a cloud behind.
   float ring = vHow.y < 0.01 ? exp(-pow((d - 0.08 - 0.80 * (1.0 - exp(-vAge * 0.75))) / (0.045 + 0.02 * vAge), 2.0)) + 0.45 * exp(-pow((d - 0.50 * (1.0 - exp(-vAge * 0.75))) / 0.06, 2.0)) : 0.0;
   float much = vHow.x * edge * fade * (vHow.y < 0.01 ? 0.75 * ring + 0.20 * swirl * exp(-d * 3.0) : swirl * (0.35 + 0.65 * edge)), stars = vHow.x * edge * exp(-vAge * 0.50) * dots(vW, uSeconds) * (0.3 + swirl);
-  o = vec4(vec3(0.012, 0.36, 0.52) * much + vec3(0.10, 0.75, 0.85) * (stars * 0.55 + much * much * 0.35), 0.0);
+  o = vec4(vec3(0.014, 0.50, 0.70) * much + vec3(0.12, 0.90, 1.00) * (stars * 0.75 + much * much * 0.50), 0.0);
 }`;
 /** Something very large goes by below: one sees nothing of it but the light it makes with its sides. In its own space it swims to +y, 1 is half its length. */
 export const DEEP_VERTEX = /* glsl */`precision highp float;

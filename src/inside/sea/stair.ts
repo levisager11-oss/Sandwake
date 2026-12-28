@@ -7,7 +7,7 @@ import { of } from "../things";
 import { noise } from "../../world/noise";
 import { SHAFT, STAIR, stairAt, WAY, wayAt } from "./plan";
 
-export const OLD = of(ASHLAR, [0.60, 0.560, 0.490], 1.0, 0.10), ROCK = of(COURSES, [0.430, 0.400, 0.352], 0.72, 0.07), STEP: Stuff = { skin: 1, size: 1.9, tint: [0.47, 0.435, 0.375], shine: 0.10, rough: 0.7 }, SAND = of(WORN, [0.110, 0.108, 0.114], 1.0, 0.10);
+export const OLD = of(ASHLAR, [0.60, 0.560, 0.490], 1.0, 0.10), ROCK = of(COURSES, [0.430, 0.400, 0.352], 0.72, 0.07), STEP: Stuff = { skin: 1, size: 1.9, tint: [0.47, 0.435, 0.375], shine: 0.10, rough: 0.7 }, SAND = of(WORN, [0.205, 0.200, 0.205], 1.0, 0.10);
 /** The glaze of the tiles. */
 export const BLUE: Stuff = { skin: 1, size: 0.5, tint: [0.040, 0.215, 0.700], shine: 0.92, rough: 0.12 };
 export const SEAM = -14; // where the shaft ends and the cave begins, for whoever draws them (z)

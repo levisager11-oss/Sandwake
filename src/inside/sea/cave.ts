@@ -8,7 +8,7 @@ import { boat, oar, type Hull } from "./boats";
 import { groundAt, LAKE, LIGHT, PILLARS, roomFor, rockAt, shoreAt, WAY, wayAt } from "./plan";
 import { BLUE, OLD, ROCK, SAND, SEAM, STEP, tunnel } from "./stair";
 
-const GATE = wayAt(WAY.to), FAR = { ...ROCK, tint: [0.30, 0.29, 0.28] as P3, shine: 0.05 }, SINTER: Stuff = { ...ROCK, tint: [0.52, 0.48, 0.42], shine: 0.22, rough: 0.5 };
+const GATE = wayAt(WAY.to), FAR = { ...ROCK, tint: [0.301, 0.280, 0.246] as P3 }, SINTER: Stuff = { ...ROCK, tint: [0.52, 0.48, 0.42], shine: 0.22, rough: 0.5 };
 /** The path from the gate down into the water: its middle, half its width, where it ends; how high it lies. */
 export const PATH = { x: GATE, half: 1.25, from: -25.0, to: -53.4 } as const;
 const slope = (z: number): number => mix(0.60, LAKE.water - 0.55, smooth(-36.8, -56.8, z));
@@ -56,11 +56,15 @@ export function seaCave(): Room {
   // --- The rock all round. Seen from inside the right is towards smaller angles. (All of it is called a vault: the hole for the light is cut into it.) -------------
   const low = (x: number): number => { const q = Math.abs(x - GATE), h = WAY.half + 0.5; return q >= h ? 0 : 0.6 + WAY.tall - WAY.half + Math.sqrt(h * h - q * q); };
   const ring = (name: string, stuff: Stuff, a1: number, a0: number, nu: number, vs: readonly number[], spread: [number, number], gate = false): void => {
-    k.net(name, stuff, vs.map((v, j) => Array.from({ length: nu + 1 }, (_, i): P3 => { const a = mix(a1, a0, i / nu); let w = v; if (gate) { const p = rockAt(a, v), over = low(p[0]); if (p[1] < over) { let lo = v, hi = 0.5; for (let n = 0; n < 22; n++) { const m = (lo + hi) / 2; if (rockAt(a, m)[1] < over) lo = m; else hi = m; } w = hi + j * 1e-4; } } return rockAt(a, w); })), (p) => { const a = Math.atan2(p[0] - LAKE.x, p[2] - LAKE.z); return [-a * 100, p[1] * 1.25 + 0.4 * Math.hypot(p[0], p[2] + 25) * smooth(8, 30, p[1])]; }, { spread });
+    k.net(name, stuff, vs.map((v, j) => Array.from({ length: nu + 1 }, (_, i): P3 => { const a = mix(a1, a0, i / nu); let w = v; if (gate) { const p = rockAt(a, v), over = low(p[0]); if (p[1] < over) { let lo = v, hi = 0.5; for (let n = 0; n < 22; n++) { const m = (lo + hi) / 2; if (rockAt(a, m)[1] < over) lo = m; else hi = m; } w = hi + j * 1e-4; } } return rockAt(a, w); })), (p) => { if (vs[0] > 0.3) return [p[0], p[2]]; const a = Math.atan2(p[0] - LAKE.x, p[2] - LAKE.z); return [-a * 100, p[1] * 1.25]; }, { spread });
   };
-  const near = [...Array.from({ length: 22 }, (_, i) => 0.012 * i), ...Array.from({ length: 13 }, (_, i) => 0.27 + 0.052 * i), 0.96, 1], far = Array.from({ length: 25 }, (_, i) => (i / 24) ** 1.12);
-  ring("vault over the beach", ROCK, 0.42, -0.42, 84, near, [46, 26], true); ring("vault left", FAR, 1.35, 0.42, 34, far, [22, 14]); ring("vault right", FAR, -0.42, -1.35, 34, far, [22, 14]);
-  ring("vault far left", FAR, Math.PI, 1.35, 44, far, [17, 8]); ring("vault far right", FAR, -1.35, -Math.PI, 44, far, [17, 8]);
+  // (Towards its highest place the pieces have to become short: there the hole is.)
+  const TIP = [0.92, 0.945, 0.965, 0.979, 0.989, 0.996, 1], near = [...Array.from({ length: 22 }, (_, i) => 0.012 * i), ...Array.from({ length: 12 }, (_, i) => 0.27 + 0.055 * i), ...TIP], far = [...Array.from({ length: 21 }, (_, i) => 0.92 * (i / 21) ** 1.12), ...TIP];
+  // (Each in two pieces: a wall, and a ceiling, on which the rock lies as one sees it from below.)
+  const wall = (vs: readonly number[]): number[] => vs.filter((v, i) => v <= 0.56 || vs[i - 1] <= 0.56), roof = (vs: readonly number[]): number[] => vs.filter((v) => v > 0.56);
+  ring("vault over the lake", ROCK, 0.42, -0.42, 40, roof(near), [16, 8]); last().soiled = () => 0.7; for (const [n, a1, a0, nu] of [["left", 1.35, 0.41, 30], ["right", -0.41, -1.35, 30], ["far left", Math.PI, 1.35, 40], ["far right", -1.35, -Math.PI, 40]] as const) ring("vault roof " + n, FAR, a1, a0, nu, roof(far), [12, 7]);
+  ring("vault over the beach", ROCK, 0.42, -0.42, 84, wall(near), [46, 24], true); last().soiled = (p) => mix(1, 0.70, smooth(0.22, 0.42, Math.abs(Math.atan2(p[0] - LAKE.x, p[2] - LAKE.z)))); ring("vault left", FAR, 1.35, 0.41, 34, wall(far), [22, 12]); ring("vault right", FAR, -0.41, -1.35, 34, wall(far), [22, 12]);
+  ring("vault far left", FAR, Math.PI, 1.35, 44, wall(far), [17, 7]); ring("vault far right", FAR, -1.35, -Math.PI, 44, wall(far), [17, 7]);
   openings.push({ kind: "hole", at: [LIGHT.x, rockAt(Math.atan2(LIGHT.x - LAKE.x, LIGHT.z - LAKE.z), 0.985)[1], LIGHT.z], n: [0, 1, 0], r: LIGHT.r });
   for (const [i, { x, z, r, whole }] of PILLARS.entries()) {
     const P = (a: number, y: number, h: number, from: number, s: number): P3 => { const w = 1 + 0.9 * Math.exp(-(y + 1) / 2.6) + (whole ? 1.5 * Math.exp(-(h - y) / 7) : 0), q = r * w * s * (1 + 0.22 * noise(Math.sin(a) * 1.3 + i * 5, Math.cos(a) * 1.3 + y * 0.12, 911) + 0.09 * noise(Math.sin(a) * 4 + i, Math.cos(a) * 4 + y * 0.7, 912)); void from; return [x + Math.sin(a) * q, y, z + Math.cos(a) * q]; };

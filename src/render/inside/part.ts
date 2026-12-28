@@ -77,7 +77,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   const white = room.white ?? [1, 1, 1], last = new Vector3(0, -2, 0), which = [0, 0, 0, 0], much = [0, 0, 0, 0], behind = new Color(), box = room.probes;
   /** How far a beam goes: to a wall, the floor, the gallery, or a sail. */
   const reach = (h: (typeof holes)[number], s: Vector3): number => {
-    let t = 0.5; for (; t < 40; t += 0.2) {
+    let t = 0.5; for (; t < (look.reach ? 96 : 40); t += 0.2) {
       const x = h.at[0] - s.x * t, y = h.at[1] - s.y * t, z = h.at[2] - s.z * t; if (y < 0) break;
       if (look.reach) { if (look.reach(x, y, z, t, room)) break; }
       else { if (x < box.from[0] - 0.45 || x > box.to[0] + 0.45 && t > 0.6 || z < box.from[2] + 0.4 || z > box.to[2] + 0.4) break; if (look.uniforms) { const z2 = z - s.z * 0.2; if ((own.uVeils.value as Vector4[]).some((q) => q.x > 0 && (z - q.x) * (z2 - q.x) <= 0 && x > q.y && x < q.z && y > q.w)) break; } }

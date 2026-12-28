@@ -40,7 +40,7 @@ export interface Around {
   /** The room one is in, inside a haven, and what is to be heard in it. While it is set the desert is outside: hardly heard, and without its music. Of `ahead` and `inside` one then only hears a storm that passes over the roof. */
   room?: Room | null;
   /** One has sat down in there to rest: its music comes in slowly, and goes when one gets up. */
-  rest?: boolean;
+  rest?: boolean | "sea";
   /** Metres to the nearest rock, and its side. */
   rock: number; rockSide: number;
   /** A flash in the storm just now, 0 to 1. */

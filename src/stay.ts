@@ -68,7 +68,7 @@ export interface Stay {
   /** Out again; `then`: at the moment when nothing can be seen. */
   leave(then?: () => void): void;
   /** What one hears all the time where one is, and how large the room sounds; whether one has sat still for a while (then there is music). */
-  readonly room: { size: number; sources: Heard[] } | null; readonly resting: boolean;
+  readonly room: { size: number; sources: Heard[] } | null; readonly resting: boolean | "sea";
   /** One picture inside. */
   frame(dt: number, hour: number): void;
   /** One picture at the window: where the eye is in the world, and where it looks. */
@@ -134,7 +134,7 @@ export function createStay(o: StayOptions): Stay {
       if (!w || seat || moving || gazing) return null; if (finding?.reach(w.x, w.y, w.z, w.yaw)) return { says: "pickUp" as const, much: finding.find.held };
       return works && spots?.works(w.x, w.y, w.z, w.yaw) ? { says: works.says, much: works.much } : null;
     },
-    get room() { return on ? room : null; }, get resting() { return rests; }, get gust() { return gust; }, get inside() { return raising?.inside ?? null; },
+    get room() { return on ? room : null; }, get resting() { return works?.rides?.on ? "sea" as const : rests; }, get gust() { return gust; }, get inside() { return raising?.inside ?? null; },
     leave(then) { if (!on || moving) return; moving = true; void o.veil(1, 230).then(() => { moving = false; goes(); dazzled = 3.2; then?.(); void o.veil(0, 520); }); },
     drop() { if (on) goes(); moving = false; dazzled = 1; },
     blink(dt) { dazzled += (1 - dazzled) * (1 - Math.exp(-2.2 * dt)); if (dazzled < 1.01) dazzled = 1; },

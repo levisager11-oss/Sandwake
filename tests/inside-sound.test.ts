@@ -125,7 +125,7 @@ describe("from where it comes", () => {
 
 describe("the music for resting", () => {
   /** What is heard when. */
-  function play(seconds: number, resting: (t: number) => boolean, inside: (t: number) => boolean = () => true): { t: number; piece: Tune }[] {
+  function play(seconds: number, resting: (t: number) => boolean | "sea", inside: (t: number) => boolean = () => true): { t: number; piece: Tune }[] {
     const c = createConductor(), heard: { t: number; piece: Tune }[] = []; let last: Tune = null, since = 0;
     for (let t = 0; t < seconds; t += 0.1) { const over = last !== null && since > 115, p = c.step({ flying: true, landed: true, ahead: 1e9, room: inside(t) ? {} : null, rest: resting(t) }, 0.1, over); if (p !== last || over) { heard.push({ t: Math.round(t), piece: p }); since = 0; last = p; } since += 0.1; }
     return heard;
@@ -134,5 +134,6 @@ describe("the music for resting", () => {
   it("comes two breaths after one has sat down, goes when one gets up, and comes again a while after it has ended", () => {
     const h = play(300, (t) => t > 20 && t < 240); expect(h[0]).toMatchObject({ t: 22, piece: "rest" }); expect(h[1]).toMatchObject({ piece: null }); expect(h[2].piece).toBe("rest"); expect(h[2].t - h[1].t).toBeGreaterThan(14); expect(h.at(-1)).toMatchObject({ t: 240, piece: null });
   });
+  it("on the last sea first only the oars are heard, then its own piece, once, and long nothing again; ashore it goes", () => { const h = play(420, (t) => t > 10 && t < 360 ? "sea" : false); expect(h[0]).toMatchObject({ t: 24, piece: "sea" }); expect(h[1]).toMatchObject({ piece: null }); expect(h[2].piece).toBe("sea"); expect(h[2].t - h[1].t).toBeGreaterThan(70); expect(h.at(-1)!.piece).toBe(null); expect(h.at(-1)!.t).toBeLessThanOrEqual(361); });
   it("outside again it is quiet for a while", () => { const h = play(160, (t) => t > 20, (t) => t < 60); expect(h.find((x) => x.t >= 60)).toMatchObject({ t: 60, piece: null }); expect(h.find((x) => x.t > 60 && x.piece)!.t).toBeGreaterThan(80); });
 });
