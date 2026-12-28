@@ -42,8 +42,8 @@ describe("a friend's boat", () => {
   it("lies at its place until they get in, stays where they got out, and is gone with them", () => {
     const fleet = createFleet(), at = { colour: 2, x: 0, z: -30, deed: "none", told: {} }; fleet.step([at], DT, quiet); expect(fleet.boats[2]).toMatchObject({ x: BERTHS[2].x, z: BERTHS[2].z, on: false }); expect(fleet.boats[1]).toBeNull();
     // (That they sit in it is known before one sees them get in: until then it does not move.)
-    fleet.step([{ ...at, told: { boat: [0, 1, 0, 1, 1] } }], DT, quiet); expect(fleet.boats[2]).toMatchObject({ x: BERTHS[2].x, on: false });
-    fleet.step([{ ...at, x: 4, z: -80, deed: "sit", told: { boat: [0, 1, 0, 1, 1] } }], DT, quiet); expect(fleet.boats[2]).toMatchObject({ x: 4, z: -80, on: true });
+    fleet.step([{ ...at, told: { boat: [0, 0, 1, 1] } }], DT, quiet); expect(fleet.boats[2]).toMatchObject({ x: BERTHS[2].x, on: false });
+    fleet.step([{ ...at, x: 4, z: -80, deed: "sit", told: { boat: [0, 0, 1, 1] } }], DT, quiet); expect(fleet.boats[2]).toMatchObject({ x: 4, z: -80, on: true });
     // (And that they are out of it again: until one sees that, they sit in it.)
     fleet.step([{ ...at, x: 4, z: -81, deed: "sit" }], DT, quiet); expect(fleet.boats[2]).toMatchObject({ z: -81, on: true });
     fleet.step([{ ...at, x: 1, z: -70 }], DT, quiet); expect(fleet.boats[2]).toMatchObject({ x: 4, z: -81, on: false }); fleet.step([], DT, quiet); expect(fleet.boats[2]).toBeNull();

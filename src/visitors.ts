@@ -91,7 +91,7 @@ export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in th
       figures.show(list, light, house.floor, eye, t, dt, way); if (!lamps) return;
       // Where nobody lives any more everybody has a lamp of their own, as one has oneself. Whoever sits, or needs both hands, puts it down beside them.
       eyes.x = eye.x; eyes.y = eye.y; eyes.z = eye.z; carried.fill(null); for (const v of here) {
-        const k = house.part(v.x, v.z), part = inside.part(k), hand = { x: 0, y: 0, z: 0 }; if (!part || !list[v.colour] || !figures.handOf(v.colour, hand)) continue; const e = (part.uniforms.uRoom.value as Matrix4).elements, yaw = v.seat?.yaw ?? v.yaw, x = v.x - Math.cos(yaw) * 0.46 + Math.sin(yaw) * 0.12, z = v.z - Math.sin(yaw) * 0.46 - Math.cos(yaw) * 0.12, y = house.floor(x, z, v.y + 0.3), busy = v.deed === "sit" || v.deed === "turn" || v.deed === "hold";
+        const k = house.part(v.x, v.z), part = inside.part(k), hand = { x: 0, y: 0, z: 0 }; if (!part || !list[v.colour] || !figures.handOf(v.colour, hand)) continue; const e = (part.uniforms.uRoom.value as Matrix4).elements, yaw = v.seat?.yaw ?? v.yaw, ahead = v.deed === "sit" ? 0.62 : 0.12; q.x = v.x - Math.cos(yaw) * 0.42 + Math.sin(yaw) * ahead; q.z = v.z - Math.sin(yaw) * 0.42 - Math.cos(yaw) * ahead; house.solid(q, v.y, () => true); const { x, z } = q, y = house.floor(x, z, v.y + 0.3), busy = v.deed === "sit" || v.deed === "turn" || v.deed === "hold";
         carried[v.colour] = { hand, down: busy && y > -50 ? { x, y, z } : null, room: k, at: { x: e[12], y: e[13], z: e[14] }, lit: (part.uniforms.uLampTint.value as Color).r };
       }
       lamps.show(carried, dt, t);

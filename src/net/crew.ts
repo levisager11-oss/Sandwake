@@ -36,6 +36,8 @@ export interface Person {
   walks: Stroller | null;
   /** Them inside of a haven: how they walk there, in the space of its house, and what they say of it; null as long as they are not. */
   within: { walks: Stroller; told: Within } | null;
+  /** They stand before the open stair beside Varrak, or are down there. */
+  opens: boolean;
   /** What their game has said last of raiders and darts, how old that was when it came (ms) and when that was, and where their aircraft was then. */
   wild: { told: Wild; ago: number; at: number; from: { x: number; y: number; z: number } } | null;
   /** When they joined, by one's own clock (ms). */
@@ -78,6 +80,8 @@ export function createCrew(line: Line, o: {
   afoot?(): OnFoot | null;
   /** The haven one is inside of, if one is: then `afoot` is in the space of its house. */
   within?(): Within | null;
+  /** The stair beside Varrak stands open to oneself, and one is there. */
+  opens?(): boolean;
   /** Whether a way has a great load, see run/together.ts; what one's own game knows of the one that is carried; and what the keeper says of it, `ago` seconds old. */
   greatOn?: Parameters<typeof advance>[4]; load?(): Told | null; heard?(load: Told, ago: number): void;
   /** What is broken on one's own aircraft, and the bundles on board. */
@@ -88,7 +92,7 @@ export function createCrew(line: Line, o: {
   let ruled = -Infinity; // when the keeper has last said what holds for all (ms)
   let orphan = 0; // for how long there has been no keeper (ms)
   let offset = -began; // from one's own clock to the group's (ms)
-  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, within: null, wild: null, joined: began };
+  const self: Omit<Person, "id"> & { id: string } = { id: "", me: true, name: o.name ?? "", seat: -1, facts: fresh(), sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], friend: null, walks: null, within: null, opens: false, wild: null, joined: began };
   const time = (now: number): number => Math.max(0, (now + offset) / 1000);
   const before = (a: Person, b: Person): boolean => Math.abs(a.joined - b.joined) < ALIKE ? a.id < b.id : a.joined < b.joined;
   const alive = (p: Person): boolean => p.me || !!p.friend && p.friend.silent * 1000 < PATIENCE;
@@ -100,7 +104,7 @@ export function createCrew(line: Line, o: {
       const { kind, sail, f, hands } = o.flight(), late = f.onSand ? 0 : Math.min(LATE, Math.max(0, now - shown) / 1000), w = say(kind, sail, late ? { ...f, x: f.x + f.vx * late, y: f.y + f.vy * late, z: f.z + f.vz * late } : f, hands, n, now);
       // (That one is inside of a haven stands in `i` already.)
       const { inside: _in, ...facts } = self.facts; w.p = { ...facts as Facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
-      const on = o.afoot?.(), within = on && o.within?.(); if (on) w.w = on; if (within) w.i = sayWithin(within);
+      const on = o.afoot?.(), within = on && o.within?.(); if (on) w.w = on; if (within) w.i = sayWithin(within); if (o.opens?.()) w.o = 1;
       const r = crew.raids?.({ x: w.f[1], y: w.f[2], z: w.f[3] }, Math.min(LATE, Math.max(0, now - shown) / 1000)); if (r) w.r = r;
       if (keeper === self.id && known) w.g = { ...shared, ...(shared.leg?.great ? { load: o.load?.() ?? null } : {}), come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, age: Math.round(shared.age * 10) / 10, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;
@@ -108,11 +112,11 @@ export function createCrew(line: Line, o: {
     heard(from, w, ago, now) {
       if (!w.p) return;
       const { name, since, sign, mark, harm, spares, fix, ...facts } = w.p, joined = now - ago - since; let p = people.get(from);
-      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, mark, harm, spares, fix, friend: null, walks: null, within: null, wild: null, joined });
+      if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, mark, harm, spares, fix, friend: null, walks: null, within: null, opens: false, wild: null, joined });
       Object.assign(p, { name, facts, sign, mark, harm, spares, fix, joined: Math.min(p.joined, joined), friend: group.friends.get(from) ?? null });
       facts.inside = !!w.i; if (!w.w || w.i) p.walks = null; else (p.walks ??= createStroller()).hear(w.w, ago, now);
       // (In another house they are somebody who has just come in, wherever they stand there.)
-      if (!w.w || !w.i) p.within = null; else { if (p.within?.told.at !== w.i.at) p.within = { walks: createStroller(), told: w.i }; p.within.told = w.i; p.within.walks.hear(w.w, ago, now); }
+      p.opens = w.o === 1; if (!w.w || !w.i) p.within = null; else { if (p.within?.told.at !== w.i.at) p.within = { walks: createStroller(), told: w.i }; p.within.told = w.i; p.within.walks.hear(w.w, ago, now); }
       const told = w.r ? takeWild(w.r) : null; if (told) p.wild = { told, ago, at: now, from: { x: w.f[1], y: w.f[2], z: w.f[3] } };
       if (!w.g) return;
       // Whose word holds? The keeper's; that of one whom others have taken for it later; of one who is farther on (whoever was cut off has stood still, or flown on alone); and of two that began at once, the one who was there first.

@@ -6,7 +6,7 @@ import { BERTHS } from "./cave";
 import { bladeAt, DRAUGHT, DRIVE, moor, newFerry, oarAt, STROKE, type Ferry } from "./ferry";
 import { LAKE } from "./plan";
 
-export const sayBoat = (f: Ferry): Rowed => [f.yaw, clamp(f.speed, -9, 9), clamp(f.stroke, 0, 1), f.oars[0], f.oars[1]];
+export const sayBoat = (f: Ferry): Rowed => [f.yaw, clamp(f.stroke, 0, 1), f.oars[0], f.oars[1]];
 /** Who is there with them, as far as this asks: whose place on the beach is theirs, where they are, and what they say of their boat. */
 export interface Rower { readonly colour: number; readonly x: number; readonly z: number; readonly deed: string; readonly told: { readonly boat?: Rowed } }
 export interface Fleet {
@@ -19,7 +19,7 @@ const turned = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math
 
 /** What is heard of a boat ten times a second becomes strokes without a jump: they go on by themselves, and only a little faster or slower until they are where they are said to be. */
 export function follow(f: Ferry, at: { x: number; z: number }, boat: Rowed, dt: number, tell: (what: "in" | "out", side: 0 | 1, hard: number) => void): void {
-  const [yaw, speed, stroke, left, right] = boat, fresh = !f.on; f.on = true; f.t += dt; f.aboard = Math.min(1, f.aboard + dt / 1.5); f.x = at.x; f.z = at.z; if (fresh) { f.yaw = yaw; f.stroke = stroke; }
+  const [yaw, stroke, left, right] = boat, fresh = !f.on, speed = fresh || dt <= 0 ? 0 : ((at.x - f.x) * Math.sin(f.yaw) - (at.z - f.z) * Math.cos(f.yaw)) / dt; f.on = true; f.t += dt; f.aboard = Math.min(1, f.aboard + dt / 1.5); f.x = at.x; f.z = at.z; if (fresh) { f.yaw = yaw; f.stroke = stroke; }
   const was = f.yaw; f.yaw += turned(yaw - f.yaw) * (1 - Math.exp(-7 * dt)); f.spin += ((dt > 0 ? (f.yaw - was) / dt : 0) - f.spin) * (1 - Math.exp(-5 * dt)); f.speed += (speed - f.speed) * (1 - Math.exp(-6 * dt)); const e = 1 - Math.exp(-7 * dt); f.oars[0] += (left - f.oars[0]) * e; f.oars[1] += (right - f.oars[1]) * e;
   const busy = Math.max(Math.abs(f.oars[0]), Math.abs(f.oars[1])), before = f.stroke, behind = stroke - f.stroke - Math.round(stroke - f.stroke), on = Math.max(0, (busy > 0.1 ? dt / STROKE : 0) + behind * (1 - Math.exp(-3 * dt))); f.stroke = (f.stroke + on) % 1;
   for (const i of [0, 1] as const) if (Math.abs(f.oars[i]) > 0.10) { if (f.stroke < before && f.stroke < DRIVE) tell("in", i, Math.abs(f.oars[i])); if (before < DRIVE && f.stroke >= DRIVE) tell("out", i, Math.abs(f.oars[i])); }

@@ -12,7 +12,7 @@ void main() { vP = position; vN = normal; vW = aLamp.xyz + position; vB = aLamp.
 /** Brass, lit from within by its own flame; outside only its edges catch something. */
 const FRAGMENT = /* glsl */`precision highp float; uniform vec3 uEyeAt; in vec3 vP, vN, vW; flat in float vB; out vec4 o;
 void main() { vec3 n = normalize(vN), v = normalize(uEyeAt - vW), to = vec3(0.0, 0.01, 0.0) - vP; float q = dot(to, to), in_ = max(dot(n, to * inversesqrt(q)), 0.0), edge = pow(1.0 - max(dot(n, v), 0.0), 3.0), worn = 0.88 + 0.12 * sin(vP.y * 190.0) * sin(vP.x * 130.0 + vP.z * 90.0);
-  vec3 brass = vec3(0.50, 0.350, 0.165) * worn; o = vec4(brass * vec3(1.0, 0.72, 0.42) * vB * (in_ * min(0.0012 / q, 2.4) * 0.55 + 0.012 + 0.05 * edge + 0.03 * max(-n.y, 0.0)), 1.0); }`;
+  vec3 brass = vec3(0.50, 0.350, 0.165) * worn; o = vec4(brass * vec3(1.0, 0.72, 0.42) * vB * (in_ * min(0.0012 / q, 2.4) * 0.55 + 0.075 + 0.20 * edge + 0.05 * max(-n.y, 0.0)), 1.0); }`;
 const FLAME_VERTEX = /* glsl */`precision highp float; uniform mat4 viewMatrix, projectionMatrix; in vec2 aCorner; in vec4 aLamp; out vec2 vC; flat out float vB, vK;
 void main() { vec4 c = viewMatrix * vec4(aLamp.xyz, 1.0); c.xy += aCorner * 0.62; c.z += 0.05; vC = aCorner * 0.62; vB = aLamp.w; vK = float(gl_InstanceID) * 0.37; gl_Position = projectionMatrix * c; }`;
 /** The flame: a drop of light, blue at its foot; round it a soft glow in the dusty air, and thin bright lines where the glass is. */
@@ -31,6 +31,8 @@ export interface Lamps {
 export interface Carried { hand: { x: number; y: number; z: number }; /** Null: it is in the hand. */ down: { x: number; y: number; z: number } | null; /** In which room, and where that lies; how bright lamps are for eyes in it. */ room: number; at: { x: number; y: number; z: number }; lit: number }
 /** So high over the floor the flame of one is that stands there (m); so much of a second it takes from the hand to there. */
 const STANDS = 0.150, GOES = 0.5;
+/** It burns a little lower than one's own, for it is one more. */
+const MILD = 0.62;
 /** `uniforms`: uEyeAt and uSeconds of the room. */
 export function createLamps(uniforms: Record<string, IUniform>, eye: { x: number; y: number; z: number }, most = 4): Lamps {
   const group = new Group(), at: number[] = [], normal: number[] = [], index: number[] = [];
@@ -54,11 +56,11 @@ export function createLamps(uniforms: Record<string, IUniform>, eye: { x: number
       }
       // Only the light of the nearest one falls on the walls: if that is another one now, theirs goes first.
       if (best !== nearest && (much = Math.max(0, much - dt / 0.25)) === 0) nearest = best; if (best === nearest && best >= 0) much = Math.min(1, much + dt / 0.25);
-      const c = nearest < 0 ? null : all[nearest] ?? null; if (c) { uFriend.value.set(at0[nearest * 3], at0[nearest * 3 + 1], at0[nearest * 3 + 2], BRIGHT * much * each[nearest].bright / Math.max(c.lit, 1e-6)); uFriendIn.value.set(c.at.x, c.at.y, c.at.z); } else uFriend.value.w = 0;
+      const c = nearest < 0 ? null : all[nearest] ?? null; if (c) { uFriend.value.set(at0[nearest * 3], at0[nearest * 3 + 1], at0[nearest * 3 + 2], MILD * BRIGHT * much * each[nearest].bright / Math.max(c.lit, 1e-6)); uFriendIn.value.set(c.at.x, c.at.y, c.at.z); } else uFriend.value.w = 0;
       lamps.needsUpdate = n > 0; body.instanceCount = quad.instanceCount = n; for (const m of all_) m.visible = n > 0;
     },
     shine(x, y, z, out) {
-      for (let i = 0; i < most; i++) { const e = each[i]; if (!e.there) continue; const dx = at0[i * 3] - x, dy = at0[i * 3 + 1] - y, dz = at0[i * 3 + 2] - z, q = dx * dx + dy * dy + dz * dz, l = Math.sqrt(q) || 1e-3, more = e.bright * BRIGHT * 0.42 / (0.62 + q ** 0.88), k = more / (out[6] + more + 1e-9) * 0.9; if (more < 1e-6) continue; out[6] += more; out[7] += more * 0.70; out[8] += more * 0.40; out[9] += (dx / l - out[9]) * k; out[10] += (dy / l - out[10]) * k; out[11] += (dz / l - out[11]) * k; }
+      for (let i = 0; i < most; i++) { const e = each[i]; if (!e.there) continue; const dx = at0[i * 3] - x, dy = at0[i * 3 + 1] - y, dz = at0[i * 3 + 2] - z, q = dx * dx + dy * dy + dz * dz, l = Math.sqrt(q) || 1e-3, /* (Whoever carries it is not as bright as the wall beside it: most of them has their back to it.) */ more = e.bright * MILD * BRIGHT * 0.42 / (2.8 + q ** 0.88), k = more / (out[6] + more + 1e-9) * 0.9; if (more < 1e-6) continue; out[6] += more; out[7] += more * 0.70; out[8] += more * 0.40; out[9] += (dx / l - out[9]) * k; out[10] += (dy / l - out[10]) * k; out[11] += (dz / l - out[11]) * k; }
     },
     dispose() { uFriend.value.w = 0; for (const m of all_) { m.geometry.dispose(); (m.material as RawShaderMaterial).dispose(); } group.removeFromParent(); },
   };

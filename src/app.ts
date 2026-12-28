@@ -553,7 +553,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       const { hour, land, storm } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
       return { x: there ? there.x : at.x, z: there ? there.z : at.z, heading: there ? there.heading : sunwardAt(hour) + ACROSS + ASIDE, storm, hour };
     },
-    within: () => stay.told?.within ?? null, horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
+    within: () => stay.told?.within ?? null, opens: () => false, horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
     afoot: () => stay.told ? stay.told.foot : afoot ? sayAfoot(afoot.walker, afoot.deed && afoot.done > 0 ? "mend" : "none", afoot.done)
       : company.carried ? sayAfoot({ ...seated, x: f.x, y: f.y, z: f.z, yaw: f.heading + Math.PI + gaze.yaw, pitch: gaze.pitch }, "sit", 1) : null, take: (at, hour, far, there) => void take(at, hour, far, there),
     watch(on) { if (on) { fell = -1; ui.veil(0); alone(); } body.group.visible = !on; chase.reset(f); },
@@ -1054,7 +1054,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       const w = stay.walker; if (w) { tread.floor = "sand"; tread.hard = 1; tread.indoors = 1; tread.pace = w.pace; tread.breath = w.breath; tread.slide = 0; tread.steps = w.steps.length; tread.deep = 0; tread.works = null; w.steps.length = 0; }
       Object.assign(around, { ahead: 1e9, inside: stay.gust.over, table: 1e9, haven: guest?.temper ?? null, flying: true, landed: true, cabin: false, foot: tread, golden: false, flash: 0, rock: 999, hunted: false, hunter: 9e9, vent: null, falls: null, tide: null, room: stay.room, rest: stay.resting });
       sound.pause(still, !ui.sheetOpen); sound.update(seen, dt, around); ui.ink(false); ui.looks = true;
-      if (mode === "together") { company.indoors(dt, spotIn); advised = Math.max(0, advised - dt); }
+      if (mode === "together") { stage.camera.updateMatrixWorld(); company.indoors(dt, spotIn); advised = Math.max(0, advised - dt); }
       const { match } = stay, line = match?.says ?? null, tells = mode !== "together" ? "" : advised > 0 ? advice : company.soon !== null ? C.flyOn.replace("*", String(Math.ceil(company.soon))) : ""; if (atBoard !== !!match) root.classList.toggle("playing", atBoard = !!match); stonesUi.show(match ? match.marks(stage.camera, root.clientWidth, root.clientHeight) : null);
       ui.frame(seen, input, dt || real, "", tells || !line ? tells : line === "stonesTurn" ? input.source === "keys" || input.source === "pad" ? T.stonesKeys : T.stonesTurn.replace("*", input.source === "touch" ? T.stonesTap : T.stonesClick) : match!.score.reduce<string>((s, n) => s.replace("*", String(n)), T[line])); if (draw) stage.draw(seen.t, dt);
       return;

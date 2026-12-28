@@ -153,7 +153,7 @@ export function createStay(o: StayOptions): Stay {
       if (!on || !w || !of) return null; const deed: Deed = finding?.holds ? "hold" : turns ? "turn" : "none", game = seat?.plays ? match?.told : null;
       const within: Within = { at: nameAt(of) }; if (works) within.works = [works.much, raising!.inside!.house.opened, turns ? 1 : 0]; if (tiles[0]) within.tile = tiles; if (game) within.game = game;
       // (In a boat one goes as fast as it does, and sits.)
-      const boat = works?.rides; if (boat?.on) { const [yaw, speed] = within.boat = boat.told; return { foot: sayInside({ ...w, vx: Math.sin(yaw) * speed, vz: -Math.cos(yaw) * speed }, null, "sit", sayAfoot), within }; } return { foot: sayInside(w, seat, deed, sayAfoot), within };
+      const boat = works?.rides; if (boat?.on) { const { yaw, speed } = boat; within.boat = boat.told; return { foot: sayInside({ ...w, vx: Math.sin(yaw) * speed, vz: -Math.cos(yaw) * speed }, null, "sit", sayAfoot), within }; } return { foot: sayInside(w, seat, deed, sayAfoot), within };
     },
     blink(dt) { dazzled += (1 - dazzled) * (1 - Math.exp(-2.2 * dt)); if (dazzled < 1.01) dazzled = 1; },
     frame(dt, hour) {

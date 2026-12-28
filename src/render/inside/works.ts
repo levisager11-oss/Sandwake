@@ -20,8 +20,8 @@ export interface Works {
 }
 /** The boat of the last sea, for whoever walks (stay.ts). */
 export interface Rides {
-  /** One is in it; how far one has got in, 0 to 1; where it is, where its stem points; one has been out in the middle. */
-  readonly on: boolean; readonly in: number; readonly x: number; readonly z: number; readonly yaw: number; readonly been: boolean;
+  /** One is in it; how far one has got in, 0 to 1; where it is, where its stem points, how fast it glides; one has been out in the middle. */
+  readonly on: boolean; readonly in: number; readonly x: number; readonly z: number; readonly yaw: number; readonly speed: number; readonly been: boolean;
   reaches(x: number, y: number, z: number): boolean; board(): void;
   /** Where one would stand if one got out here; null: one cannot. */
   lands(): { x: number; z: number } | null; leave(): void;

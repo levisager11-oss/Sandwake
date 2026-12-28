@@ -16,7 +16,7 @@ import { rand2 } from "../src/world/noise";
 import { createLossy } from "./lossy";
 
 const world = { ground: height, wind: windAt }, flat = { ground: () => 0 };
-interface Device { crew: Crew; walker: Walker; within: Within | null; afoot: boolean; said: Word[]; gone: boolean; clock(): number; hears(from: string, what: unknown): void }
+interface Device { crew: Crew; walker: Walker; within: Within | null; afoot: boolean; said: Word[]; gone: boolean; opens: boolean; clock(): number; hears(from: string, what: unknown): void }
 /** Some games over a net that is as it is, each with somebody who walks: on the sand, or in a house. */
 function devices(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   const post = createLossy<{ from: number; to: number; what: unknown }>(net), all: Device[] = []; let now = 0;
@@ -24,7 +24,7 @@ function devices(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   for (let i = 0; i < many; i++) {
     const d = { walker: newWalker(3000 + 9 * i, -8000, 1, world), within: null, afoot: true, said: [], clock: () => now * (1 + i * 1e-5) + i * 7.7e6, hears() {} } as unknown as Device, f = createFlight(SPECS.heron, { x: 3000 + 40 * i, y: 200, z: -8000, heading: 1, speed: 0 }), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; Object.assign(f, { onSand: true, rest: 1 });
     const line: Line = { me: "p" + i, say(what) { d.said.push(what as Word); all.forEach((_, k) => { if (k !== i) post.send(now, { from: i, to: k, what }); }); }, hear(fn) { d.hears = fn; }, gone() {}, close() {} };
-    d.crew = createCrew(line, { world, clock: d.clock, ways: () => [[1, 2]], seed: 100 + i, hour: 9, name: "Pilot " + i, flight: () => ({ kind: "heron", sail: null, f, hands }), afoot: () => d.afoot ? sayAfoot(d.walker, "none", 0) : null, within: () => d.within }); all.push(d); run(0.5);
+    d.crew = createCrew(line, { world, clock: d.clock, ways: () => [[1, 2]], seed: 100 + i, hour: 9, name: "Pilot " + i, flight: () => ({ kind: "heron", sail: null, f, hands }), afoot: () => d.afoot ? sayAfoot(d.walker, "none", 0) : null, opens: () => d.opens, within: () => d.within }); all.push(d); run(0.5);
   }
   return { all, run };
 }
@@ -32,12 +32,12 @@ const seen = (a: Device, b: Device) => a.crew.people.get(b.crew.me)!;
 
 describe("what is said from inside of a haven", () => {
   it("comes through as it was, and what is rubbish does not", () => {
-    const w: Within = { at: "-2,14", works: [0.434, 0.2, 1], tile: [3, 5], game: [1, 2, "30421"], boat: [9.1, -0.4567, 0.333, 1, -0.25] }, told = JSON.parse(JSON.stringify(sayWithin(w)));
-    expect(takeWithin(told)).toEqual({ at: "-2,14", works: [0.43, 0.2, 1], tile: [3, 5], game: [1, 2, "30421"], boat: [2.817, -0.46, 0.33, 1, -0.25] });
+    const w: Within = { at: "-2,14", works: [0.434, 0.2, 1], tile: [3, 5], game: [1, 2, "30421"], boat: [9.1, 0.333, 1, -0.26] }, told = JSON.parse(JSON.stringify(sayWithin(w)));
+    expect(takeWithin(told)).toEqual({ at: "-2,14", works: [0.43, 0.2, 1], tile: [3, 5], game: [1, 2, "30421"], boat: [2.82, 0.33, 1, -0.3] });
     // What there is nothing to say of is not said at all.
     expect(JSON.stringify(sayWithin({ at: "sea", works: [0.001, 1, 0], tile: [0, 4] }))).toBe('{"at":"sea"}');
     for (const bad of [null, 5, [], {}, { at: 4 }, { at: "" }, { at: "1" }, { at: "1,2,3" }, { at: "99999,1" }, { at: "sea2" }, { at: "<b>" }]) expect(takeWithin(bad)).toBe(null);
-    expect(takeWithin({ at: "1,2", works: [7, 0, 0], tile: [1, 9], game: [2, 0, ""], boat: [0, 0, 0, 0] })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", works: "x", tile: [0, 1], game: [0, 0, "67"], boat: Array(5).fill(NaN) })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", game: [0, 0, "1".repeat(500)] })).toEqual({ at: "1,2" });
+    expect(takeWithin({ at: "1,2", works: [7, 0, 0], tile: [1, 9], game: [2, 0, ""], boat: [0, 0, 0, 0, 0] })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", works: "x", tile: [0, 1], game: [0, 0, "67"], boat: Array(5).fill(NaN) })).toEqual({ at: "1,2" }); expect(takeWithin({ at: "1,2", game: [0, 0, "1".repeat(500)] })).toEqual({ at: "1,2" });
     expect(nameAt({ i: -3, j: 8 })).toBe("-3,8"); expect(nameAt({ under: true, i: 0, j: 0 })).toBe("sea");
   });
   it("has room for the longest game there is", () => {
@@ -46,8 +46,10 @@ describe("what is said from inside of a haven", () => {
   it("is no longer than a word from the sand, and comes no more often", () => {
     const { all: [a, b], run } = devices(2, { loss: 0 }), long = (d: Device): number => d.said.reduce((s, w) => s + JSON.stringify(w).length, 0) / d.said.length, walks = (d: Device): void => { d.walker.x += 0.021; d.walker.z -= 0.013; d.walker.vx = 1.26; d.walker.vz = -0.78; d.walker.gait += 0.03; };
     b.said.length = 0; run(10, walks); const sand = long(b), many = b.said.length; b.within = { at: "-2,14" }; Object.assign(b.walker, newWalker(3, 4, 1, flat)); run(1); b.said.length = 0; run(10, walks); expect(b.said.length).toBeLessThanOrEqual(many + 1); expect(long(b)).toBeLessThan(sand + 12); expect(a.crew.people.size).toBe(2);
+    // (In a boat, or with a hand at what works there, it is a tenth longer at most.)
+    for (const more of [{ boat: [1.234, 0.55, 0.5, -0.5] }, { works: [0.51, 0.25, 1] }] as Partial<Within>[]) { b.within = { at: "-2,14", ...more }; b.said.length = 0; run(10, walks); expect(long(b)).toBeLessThan(sand * 1.1); }
     // With all there is to tell it is still far from what the server takes (4,096 characters).
-    b.within = { at: "-2,14", works: [0.5, 0.25, 1], tile: [6, 5], game: [1, 12, "0123450123450123450123450123450123450123"], boat: [1.234, 1.23, 0.55, 0.5, -0.5] }; expect(Math.max(...b.said.map((w) => JSON.stringify(w).length))).toBeLessThan(1600);
+    b.within = { at: "-2,14", works: [0.5, 0.25, 1], tile: [6, 5], game: [1, 12, "0123450123450123450123450123450123450123"], boat: [1.234, 0.55, 0.5, -0.5] }; b.said.length = 0; run(2, walks); expect(b.said.at(-1)!.i!.boat).toBeDefined(); expect(Math.max(...b.said.map((w) => JSON.stringify(w).length))).toBeLessThan(1600);
   });
   it("a word of the version before is no word, and rubbish about the inside does not hide who walks where", () => {
     const { all: [a, b], run } = devices(2); b.within = { at: "3,4" }; run(1); const w = JSON.parse(JSON.stringify(b.said.at(-1)!)) as Word; expect(take(w)!.i).toEqual({ at: "3,4" }); expect(take({ ...w, v: TALK - 1 })).toBe(null);
@@ -74,6 +76,10 @@ describe("friends on foot and inside, as the others know them", () => {
     const { all: [a, b], run } = devices(2); b.within = { at: "sea" }; run(1); const hears = a.hears; run(2, (d, i) => { if (i === 1) { d.walker.x += 1.6 / 60; d.walker.vx = 1.6; } }); a.hears = () => {}; run(2); const { x } = seen(a, b).within!.walks; run(30); expect(seen(a, b).within!.walks.x).toBeCloseTo(x, 3); expect(seen(a, b).within!.walks.pace).toBe(0); run(30); expect(seen(a, b)).toBeUndefined();
     // And whoever is back is there again, where they are now.
     a.hears = hears; run(1); expect(seen(a, b).within!.told.at).toBe("sea");
+  });
+  it("whoever stands before the open stair opens it for the others, as long as they are there", () => {
+    const { all, run } = devices(3), opened = (d: Device): boolean => [...d.crew.people.values()].some((p) => !p.me && p.opens); run(4); expect(all.map(opened)).toEqual([false, false, false]); all[1].opens = true; run(1); expect(all.map(opened)).toEqual([true, false, true]);
+    expect(all[1].said.at(-1)!.o).toBe(1); expect(take({ ...all[1].said.at(-1)!, o: "yes" })!.o).toBeUndefined(); all[1].opens = false; run(1); expect(all.map(opened)).toEqual([false, false, false]);
   });
   it("the thirty seconds wait for them on every device, whoever keeps the group", () => {
     const { all, run } = devices(3), [a, b, c] = all; run(2); a.crew.change((s, t, who) => setOff(s, who, { x: 0, z: 0, heading: 0 }, [0, -9500], t)); run(1);

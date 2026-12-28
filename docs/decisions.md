@@ -469,3 +469,20 @@ The owner said "go on". The house behind a gate has become something every land 
   - The same blue as that of the tiles runs as a line along the whole way: beside the stair, round the gate, down the path, into the water.
   - The whole picture of the six tiles hangs on the beach. The traveller stands at the water and looks out; nobody else is there, and nobody says anything.
   - Music: one piece (ElevenLabs, 825 credits), first heard after fourteen seconds on the water, then only after a long silence again.
+
+### Friends inside (2026-12-28)
+
+What the owner wanted: friends see each other in there as on the sand, find together, play against each other, and nobody is left behind when the others fly on. Decided while building:
+
+- **`TALK` is 5.** Whoever still has 1.2 open hears "another version" and does not see the others; nobody's game breaks. The server of the rooms knows nothing of all this and stays as it is.
+- **What happens to you is decided in your own game**, in there as well. Nobody can push, lock out or cheat anybody: friends who stand in each other's way move apart softly (0.9 m/s, slower than one walks), so nobody can bar a door.
+- **The thirty seconds**: they begin once everybody is out, or once more than half want to fly on. *Wants to fly on* means: stands outside and has chosen a way; whoever is inside does not count for it. If somebody goes in again before that, the clock stops. Then a horn sounds, inside too, and a line says how long there is. Just before the end the veil falls, and whoever is still inside stands beside their aircraft. A tile that is in somebody's hands at that moment is theirs.
+- **The horn** is the one of the sign "follow me", and comes from the gate. The four signs of friends are heard in there from where they stand.
+- **A tile counts for all** who are in the house or on its table. It goes from its pillar into the hands of whoever takes it, and the others read one line: who found it.
+- **What works in there** is turned by anybody for everybody.
+- **The game with stones against a friend**: whoever wants to play stands behind the place across and looks at the board; whoever lives there gets up, stands aside and watches. Every word carries *all* moves of the game, so a lost word changes nothing, a move cannot be taken back, and one that is not allowed or out of turn is not heard at all. The two take turns at beginning. Whoever gets up has given up the game, without a word about it. If two sit down on the same seat at the same moment, the lower number in the group stays.
+- **On the last sea everybody has a boat of their own**, with a place of its own on the beach, and a lamp in its stem. Two in one boat would have had to agree on every stroke over a line that loses words, and one of them would only have been a passenger. Boats push each other aside softly. Badge and sail go only to whoever has the six tiles.
+- **In the abandoned haven** friends carry lamps too, and put them down when they sit or need both hands. Without them they would be black shapes.
+- **A mistake of 1.2, found on the way:** friends on foot on the sand stood still where they were first heard of and jumped every nine metres; nobody ever told their figures to go on (`Stroller.step`). They walk now.
+- **And one of the body of the pilot:** sleeves, the strap over the shoulder and the flare were laid inside out. In the sun one hardly saw it, in a room they were black.
+

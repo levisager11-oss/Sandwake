@@ -34,6 +34,8 @@ export interface Word {
   w?: OnFoot;
   /** Whoever is inside of a haven: which one, and what the others have to know there. `w` is in the space of its house then. */
   i?: Within;
+  /** The stair beside Varrak stands open to them, and they are there: whoever is with them may come along. */
+  o?: 1;
   /** The raiders this game moves, and the darts, see `Wild`. */
   r?: string;
 }
@@ -75,7 +77,7 @@ export function take(told: unknown): Word | null {
   // (Somebody inside who does not say where they stand is nowhere; and where that is means nothing without the house.)
   if (afoot && (within || i === undefined)) word.w = afoot; if (afoot && within) word.i = within;
   if (r !== undefined && takeWild(r)) word.r = r as string;
-  if ((told as { b?: unknown }).b === 1) word.b = 1;
+  if ((told as { b?: unknown }).b === 1) word.b = 1; if ((told as { o?: unknown }).o === 1) word.o = 1;
   const said = p === undefined ? null : takeSaid(p), shared = g === undefined ? null : takeShared(g);
   if (said) word.p = said;
   if (shared) word.g = shared;

@@ -53,7 +53,7 @@ export const seaWorks: Raises = function* (inside, house) {
 
   let trail = 0; const strikes = (b: Ferry, what: "in" | "out", side: 0 | 1, hard: number, tell: Hears): void => { const [x, z] = bladeAt(b, side); if (what === "in") { shines(x, z, 0.95, 0.85 * hard, 0.5, b.yaw); tell("oar", x, LAKE.water, z, hard); } else shines(x, z, 0.8, 0.45 * hard); };
   const rides: Rides = {
-    get on() { return f.on; }, get in() { return f.aboard; }, get yaw() { return f.yaw; }, get been() { return f.been; }, get x() { return f.x; }, get z() { return f.z; },
+    get on() { return f.on; }, get in() { return f.aboard; }, get yaw() { return f.yaw; }, get speed() { return f.speed; }, get been() { return f.been; }, get x() { return f.x; }, get z() { return f.z; },
     reaches: (x, y, z) => done && y < 2 && reaches(f, x, z), board() { pushOff(f); hears?.("shove", f.x, LAKE.water, f.z, 1); },
     lands: () => f.on && f.aboard > 0.9 && Math.abs(f.speed) < 0.9 ? landing(f) : null, leave() { f.on = false; }, home() { moor(f, seat); last = { x: f.x, z: f.z }; deepSince = -1; deepWait = 0; lamp = 1; },
     get told() { return sayBoat(f); },

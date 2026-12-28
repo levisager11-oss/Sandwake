@@ -102,6 +102,8 @@ export interface Company {
   readonly hosted: boolean; readonly calls: boolean;
   /** Seconds until all fly on, if that is settled; and who of the others is inside of that haven (see `nameAt`). */
   readonly soon: number | null; inside(at: string): boolean;
+  /** Somebody in the group stands before the open stair beside Varrak, or is down there: then it is open to all of them. */
+  opened(): boolean;
   /** While one is inside, in place of `frame` and `after`: names and signals. `spot`: where somebody is to be seen who is in the same house, on the screen, how far off (m) and on which side one hears them; null: they are not. */
   indoors(dt: number, spot: (id: string) => { x: number; y: number; front: boolean; far: number; side: number; hidden: boolean } | null): void;
   /** The figures of the group, once there are any. */
@@ -136,7 +138,7 @@ export function createCompany(o: {
   line(code: string): Promise<Line | Refused | null>; code(): string; name(): string;
   own(): { kind: Craft; sail: SailId | null; f: Flight; hands: Controls };
   /** Oneself on foot, and what the hands do; and the haven one is inside of, if one is (then the first is in the space of its house). */
-  afoot(): OnFoot | null; within(): Within | null;
+  afoot(): OnFoot | null; within(): Within | null; opens(): boolean;
   /** More than half want to fly on while somebody is still inside: a horn, `far` away (m). And a signal from somebody in the same house, or from outside of it. */
   horn(): void; heard(which: number, far: number, side: number): void;
   hour(): number;
@@ -324,7 +326,7 @@ export function createCompany(o: {
       note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
       line?.ended?.((why) => { if (mine === opening) { note = why === "full" ? C.full : C.rests; o.tell(note); } });
       if (line) {
-        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, within: o.within, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
+        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, within: o.within, opens: o.opens, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
         convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, missed: o.missed, stands: () => o.walker(), onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
@@ -383,7 +385,7 @@ export function createCompany(o: {
     setLevel: friends.setLevel, get pilots() { return crowd?.pilots ?? null; },
     get hosted() { return !!convoy?.on && !watched && !carried && (roams() || convoy.doing === "arrived"); },
     get soon() { const s = crew?.shared; return s?.stage === "haven" && s.until > 0 ? Math.max(0, s.until - crew!.time(performance.now())) : null; },
-    get calls() { return !!crew && !roams() && ((it.soon ?? 9) < BACK || !it.hosted); }, inside: (at) => !!crew && [...crew.people.values()].some((p) => !p.me && p.within?.told.at === at),
+    get calls() { return !!crew && !roams() && ((it.soon ?? 9) < BACK || !it.hosted); }, opened: () => !!crew && [...crew.people.values()].some((p) => !p.me && p.opens), inside: (at) => !!crew && [...crew.people.values()].some((p) => !p.me && p.within?.told.at === at),
     indoors(dt, spot) {
       if (!crew) return; since = Math.max(0, since - dt); signals.show(true); ui.rows(null); const all: Mate[] = [];
       for (const p of others()) {
