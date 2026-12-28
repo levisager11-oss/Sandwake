@@ -42,7 +42,8 @@ def layers():
         m = b == k; many_ = max(2, int(r.integers(3, 9) * (1.4 if cut[k + 1] - cut[k] < 0.05 else 1))); at = np.sort(r.random(many_) * W); xs = (xx[m] + lean[m] * SS + (f[m] - 0.5) * r.uniform(-30, 30)) % W; i = np.searchsorted(at, xs, "right"); lo, hi = np.concatenate([[at[-1] - W], at])[i], np.concatenate([at, [at[0] + W]])[i]; d = np.minimum(xs - lo, hi - xs) / SS
         joint[m] = np.exp(-(d / 1.5) ** 2) * (r.random(many_ + 1)[i] > 0.5) * smooth(-0.6, 0.7, lean[m] * 0.5 + 0.6); num = r.random(many_ + 1); num[-1] = num[0]; block[m] = num[i] * smooth(0, 12, d)
     # Hard beds stand out and are round at their edges, soft ones have been eaten away and lie in their shade.
-    edge = np.minimum(low, high); rough_ = many(7, 440, 4, 0.6, 1.8); round_ = smooth(-1.0, 7.5, edge + rough_ * 1.3); under = np.exp(-np.maximum(0, high) / 3.5) * (hard_ < 0.5)
+    # (Some of the joints between them have been washed deep, others one hardly sees, and none is the same all the way along.)
+    deep = r.random(n + 1) ** 1.6; deep[0] = deep[n] = 1; fades = smooth(-0.5, 1.3, many(38, 436, 3, 0.5, 2.2)); low_, high_ = low + 26 * (1 - deep[b]) * fades + 10 * (1 - deep[b]), high + 26 * (1 - deep[b + 1]) * fades + 10 * (1 - deep[b + 1]); edge = np.minimum(low_, high_); rough_ = many(7, 440, 4, 0.6, 1.8); round_ = smooth(-1.0, 7.5, edge + rough_ * 1.3); under = np.exp(-np.maximum(0, high_) / 3.5) * (hard_ < 0.5)
     h = 26 * hard_ * round_ + 9 * (block - 0.5) * round_ - 13 * (1 - round_) - 12 * joint - 8 * under
     # Fine beds inside of the thick ones; some lie aslant, as the wind once laid them.
     slant = np.where(r.random(n) > 0.45, r.uniform(-0.55, 0.55, n), 0)[b] * smooth(16, 40, thick); s = (y * 512 + slant * (xx / SS) * np.round(1)) ; per = 512 / np.maximum(1, np.round(512 / 7.0)); fine = np.sin(2 * np.pi * (y * 512 / per + slant * xx / W * 24 * np.sign(slant + 1e-6)) + many(18, 451, 3, 0.5, 4) * 1.1)
