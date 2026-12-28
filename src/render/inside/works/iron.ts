@@ -46,13 +46,13 @@ export const ironWorks: Raises = function* (inside, house) {
   { const M = 240, hole = new Float32Array(M * 4), out = new Float32Array(M * 3), dice2 = new Float32Array(M * 4), d = new InstancedBufferGeometry(); for (let k = 0; k < M; k++) { const i = k % HOLES.length, [x, z, r] = HOLES[i]; hole.set([x, roofAt(x), z, r], k * 4); out.set([...outOf(i), i], k * 3); dice2.set([rnd(), rnd(), rnd(), rnd()], k * 4); }
     d.setAttribute("aCorner", g.getAttribute("aCorner")); d.setIndex([0, 1, 2, 0, 2, 3]); d.setAttribute("aHole", new InstancedBufferAttribute(hole, 4)); d.setAttribute("aOut", new InstancedBufferAttribute(out, 3)); d.setAttribute("aDice", new InstancedBufferAttribute(dice2, 4)); d.instanceCount = M; const { uSeconds, uSunAt, uSunTint_, uShaft } = hall.uniforms;
     hall.hang(new Mesh(d, new RawShaderMaterial({ name: "dust", glslVersion: GLSL3, uniforms: { uSeconds, uSunAt, uSunTint_, uShaft }, vertexShader: DUST_VERTEX, fragmentShader: DUST_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor })), 4); yield false; }
-  // How far the light under the smoke holes comes: asked again whenever the sun has gone on a little.
-  const sun = hall.uniforms.uSunAt.value as Vector3, then = new Vector3(0, -2, 0), reach = hall.uniforms.uShaft.value as Vector4[];
+  // How far the light under the smoke holes comes: asked again whenever the sun has gone on a little, for one of them with each picture.
+  const sun = hall.uniforms.uSunAt.value as Vector3, then = HOLES.map(() => new Vector3(0, -2, 0)); let turn = -1; const reach = hall.uniforms.uShaft.value as Vector4[];
   const works: Works = {
     says: "turnIt", get much() { return b.open >= 1 ? 1 : Math.min(1, (b.breaths + (b.turn / Math.PI + 0.5) % 1) / BREATHS); }, get runs() { return b.blow; },
     step(held, dt, hears) { const what = turnBellows(b, held, dt); house.opened = b.open; if (what === "breath") hears("breath", LUNGS.mid, 2.4, LUNGS.z, 1); if (what === "opens") hears("clank", SLAB.x, 1.5, -17.5, 1); },
     show() {
-      if (then.distanceToSquared(sun) > 0.0001) { then.copy(sun); reach.forEach((v, i) => { const s = shaftOf(i, sun); v.set(s.from, s.to, s.rest, s.end); }); }
+      const first = turn < 0; turn = (turn + 1) % HOLES.length; reach.forEach((v, i) => { if (!first && i !== turn || then[i].distanceToSquared(sun) < 0.00005) return; then[i].copy(sun); const s = shaftOf(i, sun); v.set(s.from, s.to, s.rest, s.end); });
       const { beam: a } = beamAt(b.turn), each = lungs.each!; for (const k of [0, 1] as const) each.setXYZ(k, LUNGS.x[k], lungAt(k, a), 1); each.needsUpdate = true; lungs.put(m.identity(), [LUNGS.mid, 2.2, LUNGS.z + 1.6]);
       drive.each!.setXYZ(0, b.turn, a, 4); drive.each!.needsUpdate = true; drive.put(m.identity(), [-3.6, 3.0, LUNGS.front + 0.6]);
       door.each!.setXYZ(0, SLAB.x, b.open * (SLAB.high + 0.06), 2); door.each!.needsUpdate = true; door.put(m.identity(), [SLAB.x, 1.9, -16.9]);

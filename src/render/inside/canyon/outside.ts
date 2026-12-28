@@ -16,8 +16,8 @@ export function showOutside(hall: Shown): void {
   hall.hang(new Mesh(box, material({ ...hall.uniforms, uLies: { value: new Matrix3() }, uPut: { value: new Vector3() }, uBright: { value: 1 }, uFrom: { value: 1 } })), 1);
 }
 /** Behind the window at the end of that room. (Whoever looks out of it looks across the river as from the hall, but so far along it and so far up that a valley opens right before them, and the sky stands in it.) */
-const ALONG = -52, HIGHER = 15;
+const ALONG = -52, HIGHER = 28;
 export function showView(rest: Shown): void {
-  const z = REST.z1 + 0.42, w = 1.86, g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array([w, L2 + 0.5, z, -w, L2 + 0.5, z, -w, L2 + 2.0, z, w, L2 + 2.0, z]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  /* (No larger than the opening: or it would shine through the finest crack beside it.) */ const z = REST.z1 + 0.42, w = 1.74, low = L2 + 0.55, high = L2 + 1.845, g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array([w, low, z, -w, low, z, -w, high, z, w, high, z]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   rest.hang(new Mesh(g, material({ ...rest.uniforms, uOpened: { value: 0 }, uLies: { value: new Matrix3().set(0, 0, -1, 0, 1, 0, 1, 0, 0) }, uPut: { value: new Vector3(REST.z1 - 8.5, HIGHER, ALONG) }, uBright: { value: 0.62 }, uFrom: { value: 0 } })), 1);
 }
