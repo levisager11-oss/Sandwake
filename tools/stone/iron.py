@@ -2,8 +2,9 @@
 # Four kinds as in stone.py (each 1024 texels wide and 512 high, repeating on all sides, four grey tiles side by side: slope across, slope up, height, tone), in the places of its four:
 #   0 lava     large blocks of black lava, full of the holes its gas has left, their edges broken          (4.8 x 2.4 m)
 #   1 brick    courses of brick, burnt unevenly, some of them glazed by the heat, some flaked, all sooty     (3.2 x 1.6 m)
-#   2 slag     what the floor is trodden of: ash, sand, crumbs of slag; where it is worn away the shader lets the blocks below show (4.8 x 2.4 m)
-#   3 plates   iron plates, lapped one over the other and riveted, with scale and rust                      (2.4 x 1.2 m)
+#   2 plates   iron plates, lapped one over the other and riveted, with scale and rust                      (2.4 x 1.2 m)
+#   3 slag     what the floor is trodden of: ash, sand, crumbs of slag; and whatever else has no joints     (4.8 x 2.4 m)
+# (The shader lays the third kind twice as large and the fourth half as large: src/inside/iron/kit.ts makes up for it.)
 import sys, os
 import numpy as np
 from PIL import Image
@@ -83,10 +84,10 @@ def plates():
     up = np.where(y * mm > 100, 0, 99.0); d = np.minimum.reduce([row_of(x, 28, y, 75) + up, row_of(y, 28, x, 75), row_of(y, 72, x, 75, 37.5)]); head = np.sqrt(np.clip(1 - (d / 15.0) ** 2, 0, 1)); ring = np.exp(-((d - 18) / 4.5) ** 2)
     buckle = many(80, 1710, 3); dent = many(16, 1720, 3, 0.55); scale = smooth(0.2, 1.5, many(22, 1730, 5, 0.65)); grain = many(1.4, 1740, 3, 0.7); flake = smooth(0.9, 1.3, many(9, 1745, 4, 0.6)) * scale; scratch = np.maximum(0, many(1.0, 1750, 2, 0.6, 30) - 1.8)
     h = lip + rise + 9.5 * head + 2.6 * buckle + 0.8 * dent + 0.28 * grain * (0.4 + scale) - 1.0 * flake - 0.35 * scratch; runs = many(26, 1760, 4, 0.6, 0.22)
-    t = 0.46 + (ids[..., 0] - 0.5) * 0.20 + 0.11 * scale + 0.05 * runs + 0.045 * grain * (0.4 + scale) - 0.13 * flake + 0.10 * head - 0.16 * ring - 0.17 * np.exp(-(np.minimum(ex, ey) / 5.0) ** 2) + 0.05 * scratch + 0.05 * many(70, 1770, 4); return h, t, 2400
+    t = 0.42 + (ids[..., 0] - 0.5) * 0.18 + 0.10 * scale + 0.05 * runs + 0.045 * grain * (0.4 + scale) - 0.13 * flake + 0.10 * head - 0.16 * ring - 0.17 * np.exp(-(np.minimum(ex, ey) / 5.0) ** 2) + 0.05 * scratch + 0.05 * many(70, 1770, 4); return h, t, 2400
 def small(a): return a.reshape(H // SS, SS, W // SS, SS).mean((1, 3))
 rows = []
-for k, make in enumerate((lava, brick, slag, plates)):
+for k, make in enumerate((lava, brick, plates, slag)):
     if len(sys.argv) > 1 and int(sys.argv[1]) != k: continue
     h, t, wide = make(); mm = wide / W  # millimetres to a texel
     # (Row 0 is the lowest: v runs up.)

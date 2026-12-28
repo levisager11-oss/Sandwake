@@ -1,15 +1,15 @@
 // What the rooms of the ironworks are made of: the stuffs of the black land, and ways of making many thin things (bars, links, ingots) in one piece.
-import { ASHLAR, clamp, COURSES, LIMED, mix, TAU, WORN, type Lamp, type P3, type Stuff, type Surface } from "../form";
+import { ASHLAR, clamp, COURSES, LIMED, mix, sizeOf, TAU, WORN, type Lamp, type P3, type Stuff, type Surface } from "../form";
 import { CARVED, maker, of, VAULTED, type Make } from "../things";
 
-/** Large blocks of black lava; bricks, sooty; the trodden floor of ash and slag, through which here and there the blocks show; riveted plates (tools/stone/iron.py, in the places of its four kinds). */
-export const LAVA = of(ASHLAR, [0.205, 0.192, 0.192], 1.15, 0.07), BRICKS = of(COURSES, [0.330, 0.185, 0.130], 1.0, 0.05), SLAG = of(LIMED, [0.215, 0.192, 0.172], 1.1, 0.06), PLATES = of(WORN, [0.185, 0.158, 0.140], 1.1, 0.40);
+/** Large blocks of black lava; bricks, sooty; the trodden floor of ash and slag; riveted plates (tools/stone/iron.py). */
+export const LAVA = of(ASHLAR, [0.205, 0.192, 0.192], 1.15, 0.07), BRICKS = of(COURSES, [0.300, 0.190, 0.140], 1.0, 0.05), SLAG = of(WORN, [0.215, 0.192, 0.172], 1.1, 0.06), PLATES = of(LIMED, [0.185, 0.158, 0.140], 1.1, 0.40);
 /** Copings and capitals of the same lava, rubbed smooth; bars and chains of iron; what hands and ropes keep bright; old timber black with smoke; coal; dark hide. */
 export const EDGE: Stuff = { skin: 1, size: 1.6, tint: [0.200, 0.188, 0.185], shine: 0.10, rough: 1.1 }, BAR: Stuff = { skin: 3, size: 0.7, tint: [0.150, 0.122, 0.106], shine: 0.35, rough: 0.7 }, BRIGHT: Stuff = { skin: 3, size: 0.9, tint: [0.260, 0.240, 0.225], shine: 0.8, rough: 0.35 }, TIMBER: Stuff = { skin: 2, size: 1.8, tint: [0.175, 0.125, 0.088], shine: 0.10, rough: 1.0 }, COAL: Stuff = { skin: 1, size: 0.5, tint: [0.032, 0.030, 0.032], shine: 0.35, rough: 2.0 }, HIDE: Stuff = { skin: 1, size: 0.55, tint: [0.150, 0.085, 0.050], shine: 0.16, rough: 0.5 };
 /** Sand in which one casts, burnt black and brown. */
 export const SAND: Stuff = { skin: 1, size: 0.7, tint: [0.250, 0.190, 0.142], shine: 0.03, rough: 1.3 };
-/** What glows by itself has no relief: `rough` tells the shader (render/inside/iron.glsl.ts) what it is. MELT: it flows; CAST: it lies in its mould and cools; EMBERS: bricks behind the fire. */
-export const MELT = 21, CAST = 22, EMBERS = 23, LINKS = 24;
+/** What glows by itself has no relief: `rough` tells the shader (render/inside/iron.glsl.ts) what it is. MELT: it flows; CAST: it lies in its mould and cools; EMBERS: bricks behind the fire; COALS: a bed of them. CRUST: no glow at all, but iron that has lain in the sea. */
+export const MELT = 21, CAST = 22, EMBERS = 23, LINKS = 24, COALS = 25, CRUST = 26;
 export const glowing = (what: number): Stuff => ({ skin: 1, size: 1, tint: [0.10, 0.06, 0.045], shine: 0.1, rough: what });
 
 /** A bar, a rope, the link of a chain: its places in a row, how thick it is (half), round if nothing else is said; `flat`: four-cornered, half its height, and which way that is up. `shut`: it runs back into itself. */
@@ -81,8 +81,13 @@ export function kit(): Kit {
     },
   } satisfies Partial<Kit>) as Kit;
 }
-/** What the common kit builds of pale stone is black here. */
-export function blacken(surfaces: Surface[]): void { for (const s of surfaces) if (s.stuff === VAULTED) s.stuff = BRICKS; else if (s.stuff === CARVED) s.stuff = EDGE; }
+/** What the common kit builds of pale stone is black here; and plates and slag lie on their surfaces as large as they were made (the shader has other sizes for their places). */
+export function finish(surfaces: Surface[]): void {
+  for (const s of surfaces) {
+    if (s.stuff === VAULTED) s.stuff = BRICKS; else if (s.stuff === CARVED) s.stuff = EDGE;
+    const k = s.stuff.skin === LIMED ? 2 : s.stuff === SLAG ? 0.5 : 0; if (!k) continue; const lay = s.lay, own = lay ? null : sizeOf(s); s.lay = lay ? (p, u, v) => { const [x, y] = lay(p, u, v); return [x * k, y * k]; } : (_, u, v) => [u * own![0] * k, v * own![1] * k];
+  }
+}
 /** The links of a chain along a line: each stands across to the one before it. `long`: how long one is outside (m), `r`: how thick (half). */
 export function links(line: readonly P3[], long: number, r: number, wide = long * 0.32, fine = 12): Bar[] {
   const at: number[] = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + far(line[i - 1], line[i])); const all = at[at.length - 1], on = (s: number): P3 => { let i = 0; while (i < line.length - 2 && at[i + 1] < s) i++; const f = clamp((s - at[i]) / Math.max(1e-6, at[i + 1] - at[i]), 0, 1); return [0, 1, 2].map((k) => mix(line[i][k], line[i + 1][k], f)) as unknown as P3; };

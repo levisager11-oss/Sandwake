@@ -5,7 +5,7 @@ import { behind, CLOTH, CURTAIN, DOOR } from "../dunes/door";
 import { arch, between, clamp, holed, mix, onFloor, smooth, TAU, through, WOVEN, type Opening, type P3, type Room, type Surface } from "../form";
 import { POT, woven } from "../things";
 import { noise } from "../../world/noise";
-import { BAR, blacken, BRICKS, BRIGHT, CAST, COAL, EDGE, EMBERS, glowing, HIDE, kit, LAVA, MELT, PLATES, SAND, SLAG, TIMBER, type Bar, type Kit, type Way } from "./kit";
+import { BAR, finish, BRICKS, BRIGHT, CAST, COAL, EDGE, EMBERS, glowing, HIDE, kit, LAVA, MELT, PLATES, SAND, SLAG, TIMBER, type Bar, type Kit, type Way } from "./kit";
 
 /** Half its width; the walls behind the furnace and of the gate; how high the walls are, and the ridge; where a course of black blocks ends and brick begins. */
 export const HALL = { w: 8.4, back: -18, front: 17, wall: 9.45, ridge: 14.6, base: 3.3, /** Half the width of the gate, its height, how deep its passage is. */ gate: 1.15, tall: 3.0, deep: 2.6 } as const;
@@ -17,6 +17,8 @@ export const PILLARS = { x: 5.4, half: 0.6, z: [11, 6, 1, -4], high: 8.5 } as co
 export const FURNACE = { x: 2.2, z: -14.6, w: 3.3, front: -11.3, mouth: 1.32, arch: 2.75, tap: 1.95 } as const;
 /** The bellows: where both lungs stand and how wide they are, how high their plinth is, how high the beam lies over them and how long each of its arms is; the wheel that drives it. */
 export const LUNGS = { x: [-6.45, -2.85], z: -12.6, r: 0.95, plinth: 0.72, mid: -4.65, beam: 7.0, arm: 1.8, frame: -10.75, front: -9.55, rocker: 1.9 } as const, WHEEL = { x: -2.75, y: 1.45, z: -9.3, r: 1.18, crank: 0.42 } as const;
+/** The great chain (chain.ts) goes through the far wall so high; over the slab sits the gear that draws it up. */
+export const CHAIN = { x: -4.65, y: 8.9, r: 0.62, gear: 7.0 } as const;
 /** The way behind the bellows: an opening in the far wall, that an iron slab keeps shut. */
 export const SLAB = { x: -4.65, half: 0.95, high: 2.65 } as const;
 /** The river: half its width, its rim; how high its surface lies in the trough before the furnace and on the floor; where it falls. */
@@ -180,7 +182,7 @@ export function ironHall(): Room {
   // Fire in the mouth of the furnace, and a few lamps where people have to see something.
   lamps.push({ at: [fx - 0.62, 1.95, FURNACE.front - 0.75], size: 0.16, light: [3.2, 1.35, 0.36], fire: 0.75 }, { at: [fx + 0.60, 1.85, FURNACE.front - 0.70], size: 0.16, light: [2.8, 1.15, 0.30], fire: 0.62 });
   for (const at of [[-1.95, LAND.y + 2.15, 16.72], [1.95, LAND.y + 2.15, 16.72], [-7.9, LAND.y + 2.0, 16.6], [8.12, 2.9, 7.9], [-8.12, 2.15, 1.55], [8.12, 2.15, -3.9]] as P3[]) lampOn(k, at, 0.9);
-  blacken(surfaces);
+  finish(surfaces);
   // (Plain walls need no more points than the light that the sun throws back from them.)
   for (const s of surfaces) if (/ (wall|brick|gable|front)( |$)|^(gate|far|window) wall|^landing front \d$/.test(s.name) && !/way|under/.test(s.name)) { if (s.nu === 22) s.nv = 2; else { s.nu = Math.max(1, Math.round(s.nu / 2)); s.nv = Math.max(1, Math.round(s.nv / 2)); } }
   return {
@@ -203,6 +205,9 @@ function furnish(k: Kit, soot: (p: P3) => number): void {
   { const list: Bar[] = []; for (const z of [LUNGS.frame, -14.1]) { for (const e of [-1, 1]) list.push({ at: [[mid + e * 1.12, 0, z], [mid + e * 0.30, beam + 0.30, z]], r: 0.12, flat: 0.13, up: [0, 0, 1] }); list.push({ at: [[mid - 0.92, 3.3, z + 0.02], [mid + 0.92, 3.3, z + 0.02]], r: 0.085, flat: 0.10, up: [0, 0, 1] }, { at: [[mid - 0.50, beam - 0.20, z], [mid + 0.50, beam - 0.20, z]], r: 0.11, flat: 0.17, up: [0, 0, 1] }); } for (const e of [-1, 1]) list.push({ at: [[mid + e * 0.78, 2.98, LUNGS.frame], [mid + e * 0.78, 2.98, -14.1]], r: 0.07, flat: 0.09 }); k.bars("trestle", TIMBER, list, 8, { spread: [1.2, 7], soiled: soot }); }
   k.pier("wheel block", LAVA, [[WHEEL.x, -10.02]], [[0.42, 0], [0.42, 0.30], [0.30, 0.42], [0.26, 1.20], [0.30, 1.26], [0.30, 1.40], [0.01, 1.41]], 0.06);
   k.bars("pipe", PLATES, [{ at: [[lx[1] + lr, 0.42, lz], [-0.95, 0.42, lz]], r: 0.24 }, { at: [[-1.62, 0.42, lz], [-1.50, 0.42, lz]], r: 0.34 }, { at: [[-1.22, 0.42, lz], [-1.02, 0.42, lz]], r: [0.34, 0.40] }, { at: [[lx[0] + lr, 0.05, lz], [lx[1] - lr, 0.05, lz]], r: 0.05, flat: 0.34 }], 8, { spread: [2.4, 2.4] });
+  // --- The rails on which the slab climbs, and the ring through which the great chain leaves the hall -----------------------------------------------------
+  { const list: Bar[] = [], X = SLAB.half + 0.24, Z = HALL.back + 0.09; for (const e of [-1, 1]) { list.push({ at: [[SLAB.x + e * X, 0, Z], [SLAB.x + e * X, 5.9, Z]], r: 0.075, flat: 0.10, up: [0, 0, 1] }); for (let i = 0; i < 9; i++) list.push({ at: [[SLAB.x + e * X, 0.40 + i * 0.64, Z], [SLAB.x + e * X, 0.52 + i * 0.64, Z]], r: 0.105, flat: 0.125, up: [0, 0, 1] }); } list.push({ at: [[SLAB.x, CHAIN.gear, HALL.back], [SLAB.x, CHAIN.gear, -17.45]], r: 0.13 }); k.bars("slab rails", BAR, list, 8, { spread: [1.2, 6] }); }
+  k.turnedAlong("chain ring", PLATES, [CHAIN.x, CHAIN.y, HALL.back - 0.3], [[CHAIN.r - 0.10, 0], [CHAIN.r - 0.10, 0.36], [CHAIN.r, 0.40], [CHAIN.r + 0.12, 0.37], [CHAIN.r + 0.14, 0.28]], [0, 0, 1]); last().nu = 20; k.add("chain hole", COAL, 12, 1, (u, v) => { const a = TAU * u, q = (CHAIN.r + 0.02) * (1 - v); return [CHAIN.x + Math.sin(a) * q, CHAIN.y + Math.cos(a) * -q * -1, HALL.back + 0.012]; });
   // --- The crane with the ladle: a mast of timber, an arm over the bed, a ladle full of iron ----------------------------------------------------------
   { const [x, z] = THINGS.mast, P = (d: number, y: number): P3 => [x + d, y, z - d * 0.06]; k.bars("crane", TIMBER, [{ at: [P(0, 0), P(0, 7.4)], r: 0.155, flat: 0.155, up: [0, 0, 1] }, { at: [P(-0.4, 5.70), P(3.7, 5.98)], r: 0.12, flat: 0.10, up: [0, 0, 1] }, { at: [P(0.05, 3.35), P(1.75, 5.72)], r: 0.09, flat: 0.085, up: [0, 0, 1] }], 8, { spread: [1.4, 6], soiled: soot }); const h: P3 = P(2.55, 0), rim = 2.55;
     k.bars("crane iron", BAR, [{ at: [P(0, 7.25), P(3.6, 6.08)], r: 0.022 }, { at: [P(0, 0), P(0, 0.42)], r: 0.21, flat: 0.21, up: [0, 0, 1] }, { at: [P(0, 5.45), P(0, 5.62)], r: 0.19, flat: 0.19, up: [0, 0, 1] }, { at: [P(0, 7.10), P(0, 7.32)], r: 0.185, flat: 0.185, up: [0, 0, 1] }, { at: [[h[0], 5.78, h[2] - 0.10], [h[0], 5.78, h[2] + 0.10]], r: 0.20 }, { at: Array.from({ length: 11 }, (_, i): P3 => { const a = Math.PI * i / 10; return [h[0], rim - 0.12 + Math.sin(a) * 0.86, h[2] - Math.cos(a) * 0.64]; }), r: 0.030, flat: 0.045, up: [1, 0, 0] }, { at: [[h[0], rim + 0.72, h[2]], [h[0], rim + 0.95, h[2]], [h[0] + 0.10, rim + 1.02, h[2]], [h[0] + 0.06, rim + 1.12, h[2]], [h[0], rim + 1.14, h[2]]], r: 0.026 }], 8, { spread: [1.2, 8] });

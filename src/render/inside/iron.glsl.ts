@@ -1,7 +1,10 @@
 // What is special about the casting hall of the ironworks for whoever draws it: where the sun falls through its smoke holes and its window, the river of iron that flows, cools and grows white with every breath of the bellows, and the smoke that glows round it.
 import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, STAIR } from "../../inside/iron/hall";
-import { CAST, EMBERS, LINKS, MELT } from "../../inside/iron/kit";
-import { f, type Look } from "./room.glsl";
+import { LUNG } from "../../inside/iron/bellows";
+import { WAY } from "../../inside/iron/chain";
+import { CHAIN, LUNGS } from "../../inside/iron/hall";
+import { CAST, COALS, CRUST, EMBERS, LINKS, MELT } from "../../inside/iron/kit";
+import { f, PLAIN_SUN, type Look } from "./room.glsl";
 
 const out = HOLES.map(([x]) => { const e = 0.02, s = (roofAt(x + e) - roofAt(x - e)) / (2 * e), l = Math.hypot(1, s); return [-s / l, 1 / l]; });
 const V = (...v: number[]): string => `vec${v.length}(${v.map(f).join(", ")})`, list = (type: string, all: string[]): string => `${type}[${all.length}](${all.join(", ")})`;
@@ -23,6 +26,7 @@ float sunlit(vec3 p) {
 }
 `;
 const HEAD = /* glsl */`
+const vec4 FIRES[4] = ${list("vec4", [V(FURNACE.x, 1.7, -10.4, 11), V(FURNACE.x, 0.7, -5.6, 8), V(-0.8, 0.4, -0.6, 9), V(0, 0.3, 6.8, 10)])}; // where most of the light comes from, and how much
 uniform float uFlare; // how bright all fire is just now, against what it is by itself (1)
 float riverAt(float z) { return ${f(FURNACE.x)} - ${f(FURNACE.x - BRIDGE.x)} * smoothstep(-6.05, ${f(BRIDGE.z)}, z) - ${f(BRIDGE.x)} * smoothstep(${f(BRIDGE.z)}, ${f(RIVER.end - 0.1)}, z); }
 float chance(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -60,15 +64,50 @@ const LAST = /* glsl */`
   { vec3 k = vPos - vec3(${f(FURNACE.x)}, 1.7, ${f(FURNACE.front - 0.9)}); float d = length(k * vec3(1.0, 0.8, 1.0)); if (vHow.w < 20.0) c += heat(0.52 - 0.21 * d + 0.10 * (g.a - 0.5) + 0.12 * (uFlare - 1.0)) * uLampTint * smoothstep(2.4, 1.2, d) * (0.4 + g.a); }
   // Iron is smooth enough for the river to be seen in it.
   if (vHow.z > 0.24 && vHow.w < 20.0 && R.y < -0.02) { float t = (vPos.y - ${f(RIVER.low)}) / -R.y; vec3 q = vPos + R * t; float d = abs(q.x - riverAt(clamp(q.z, -8.0, 5.0))), wide = 0.35 + 0.10 * t; float s = smoothstep(${f(RIVER.half)} + wide, 0.0, d) * smoothstep(-13.0, -10.0, q.z) * smoothstep(${f(BED.z1 + 1)}, ${f(BED.z1 - 3)}, q.z) / (1.0 + 0.25 * t); c += (0.05 + 0.6 * edge) * vHow.z * s * vec3(8.0, 2.9, 0.6) * uLampTint * (0.5 + g.a) * shade; }
+  // What moves or hangs in the air has been told only how light it is where it is: the fire that lies below it, and how near, it finds out here.
+  if (vLight.x == 0.0 && vHow.w < 20.0) { vec3 sum = vec3(0.0); for (int i = 0; i < 4; i++) { vec4 q = FIRES[i]; vec3 to_ = q.xyz - vPos; float d2 = dot(to_, to_) + 0.6; sum += q.w * max(dot(N, to_) * inversesqrt(d2) + 0.10, 0.0) / d2; } c += colour * shade * sum * vec3(1.0, 0.42, 0.12) * uLampTint; }
   // Smoke hangs in the hall, and glows with the fire below, and with the day above.
   { vec3 w = -v; float a = glowing(vec3(${f(FURNACE.x)}, 1.9, -10.6), 1.1, w, dist) * 1.5 + glowing(vec3(${f(FURNACE.x)}, 0.9, -5.9), 0.9, w, dist) * 0.9 + glowing(vec3(-0.9, 0.5, -1.0), 1.3, w, dist) * 0.8 + glowing(vec3(0.0, 0.4, 7.0), 1.6, w, dist) * 0.9, b = glowing(vec3(1.1, 12.4, -8.2), 1.6, w, dist) + 0.6 * glowing(vec3(-1.3, 12.8, -1.4), 1.5, w, dist) + 0.6 * glowing(vec3(0.4, 12.6, 6.0), 1.9, w, dist);
     c = c * exp(-0.008 * dist) + vec3(1.0, 0.42, 0.13) * uLampTint * a * 0.030 + uSkyTint * vec3(0.75, 0.95, 1.2) * b * 0.0040; }
 `;
-const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; colour = vTint; if (vHow.w > ${f(LINKS - 0.5)}) { float a = fract(lay.x * 5.5), b = abs(a - 0.5) * 2.0; colour *= smoothstep(0.05, 0.25, b) * (0.6 + 0.8 * g.a); shade = smoothstep(0.0, 0.3, b); } }
-  else if (vHow.x > 11.5 && vHow.x < 12.5) { vec4 s = textureGrad(uStone, vec3(vPos.zx * vec2(0.087, 0.174) + 0.31, 2.0), lx.yx * vec2(0.087, 0.174), ly.yx * vec2(0.087, 0.174)); colour *= 0.62 + 0.80 * s.a; }
+/** In the rooms beside it: a bed of coals, and whatever else lies in a fire. */
+const COALS_ = /* glsl */`
+#ifdef GLOWS
+  if (vHow.w > 20.5 && vGlow.w > 0.5) {
+    float t = uSeconds, base = vGlow.r > 10.0 ? 0.86 : vGlow.r > 3.0 ? 0.62 : 0.40; vec2 q = lay * 11.0, i = floor(q), best = vec2(9.0), who = i; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = i + vec2(float(x), float(y)); float d = distance(q, o + 0.15 + 0.7 * vec2(chance(o), chance(o + 31.7))); if (d < best.x) { best = vec2(d, best.x); who = o; } else best.y = min(best.y, d); }
+    float gap = smoothstep(0.20, 0.0, best.y - best.x), one = chance(who + 5.1), T = vHow.w > ${f(COALS - 0.5)} ? base + 0.30 * (one - 0.62) + 0.22 * gap - 0.16 * smoothstep(0.0, 0.7, best.x) + 0.10 * (cloud(lay * 5.0 + vec2(0.0, -t * 0.7)) - 0.5) + 0.05 * sin(t * (1.1 + one) + one * 40.0) : base + 0.20 * (clouds(lay * 9.0) - 0.5);
+    c = colour * light * 0.6 + heat(T) * uLampTint * 0.5;
+  }
+#endif
+`;
+const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; colour = vTint; if (vHow.w > ${f(LINKS - 0.5)} && vHow.w < ${f(LINKS + 0.5)}) { float a = fract(lay.x * 5.5), b = abs(a - 0.5) * 2.0; colour *= smoothstep(0.05, 0.25, b) * (0.6 + 0.8 * g.a); shade = smoothstep(0.0, 0.3, b); } }
+  if (vHow.w > ${f(CRUST - 0.5)}) {
+    // Iron that has lain in the sea: rust and lime in patches, and a bright shine where a thousand hands have touched it.
+    float n1 = clouds(vPos.xy * 1.9 + vPos.z), n2 = clouds(vPos.xy * 8.5 + vPos.z * 5.0), lime = smoothstep(0.47, 0.60, n1 * 0.65 + n2 * 0.35 + 0.07 * smoothstep(4.0, 0.0, vPos.y) - 0.03), hands = smoothstep(0.55, 1.0, vPos.y) * smoothstep(2.2, 1.6, vPos.y) * smoothstep(0.30, 0.55, n1 + 0.2 * n2);
+    slope = (g.rg - 0.5) * (1.6 + 2.2 * lime) * (1.0 - 0.7 * hands) + (n2 - 0.5) * 0.3 * lime; colour = vTint * (0.62 + 0.75 * n2) * mix(vec3(1.0), vec3(1.55, 0.95, 0.62), smoothstep(0.4, 0.7, clouds(vPos.xy * 3.1 + 11.0))); colour = mix(colour, vec3(0.47, 0.42, 0.34) * (0.55 + 0.75 * n2), lime * (1.0 - hands) * 0.85); colour = mix(colour, vec3(0.33, 0.295, 0.265), hands * 0.8); smooth_ = mix(0.30 * (1.0 - lime), 0.85, hands); shade = 0.75 + 0.25 * g.b;
+  } else if (vHow.x > 12.5 && vHow.x < 13.5) { vec4 s = textureGrad(uStone, vec3(vPos.zx * vec2(0.087, 0.174) + 0.31, 3.0), lx.yx * vec2(0.174, 0.348), ly.yx * vec2(0.174, 0.348)); colour *= 0.62 + 0.80 * s.a; }
+`;
+const long = WAY.map(([a, b, sag]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return l + 8 / 3 * sag * sag / l; });
+/** Three kinds of things of which there are several: 1 the lungs (where, how tall), whose folds get the deeper the lower they are; 2 the slab with its chain (how high), of which the gear has wound up what is higher than itself; 3 the links of the great chain (how far along it, and whether across). */
+const MANY = /* glsl */`
+uniform float uSeconds;
+void many(inout vec3 at, inout vec3 up, vec3 put) {
+  if (put.z < 1.5) {
+    float H = ${f(LUNG.high)}, h = put.y;
+    if (at.y < H - 0.02) { float half_ = ${f((LUNG.high - 0.2) / LUNG.folds / 2)}, tall = (h - 0.2) / (H - 0.2), slant = ${f(((LUNG.high - 0.2) / LUNG.folds / 2) ** 2 + LUNG.deep ** 2)}, deep = sqrt(max(slant - half_ * half_ * tall * tall, 0.0004)) / ${f(LUNG.deep)}, r = length(at.xz); bool skin = r > 0.6 && at.y > 0.14 && at.y < H - 0.13; if (skin) { at.xz *= (${f(LUNG.mid)} + (r - ${f(LUNG.mid)}) * deep) / r; at.y = 0.1 + (at.y - 0.1) * tall; up = normalize(vec3(up.x / deep, up.y / tall, up.z / deep)); } else if (at.y > H * 0.5) at.y += h - H; } else at.y += h - H;
+    at += vec3(put.x, ${f(LUNGS.plinth)}, ${f(LUNGS.z)});
+  } else if (put.z < 2.5) { at.y = min(at.y + put.y, max(${f(CHAIN.gear)}, 0.0)); at.xz += vec2(put.x, ${f(HALL.back + 0.05)}); }
+  else {
+    float k = put.x * ${f(long[0] + long[1])}; bool first = k < ${f(long[0])}; float t = first ? k / ${f(long[0])} : (k - ${f(long[0])}) / ${f(long[1])}, sag = first ? ${f(WAY[0][2])} : ${f(WAY[1][2])}; vec3 a = first ? ${V(...WAY[0][0])} : ${V(...WAY[1][0])}, b = first ? ${V(...WAY[0][1])} : ${V(...WAY[1][1])}, p = mix(a, b, t), w = normalize(b - a - vec3(0.0, sag * 4.0 * (1.0 - 2.0 * t), 0.0));
+    p.y -= sag * 4.0 * t * (1.0 - t); float swings = sin(3.14159 * t); p.x += swings * 0.09 * sin(uSeconds * 0.47 + (first ? 0.0 : 1.9)); vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), w)), f_ = cross(w, e); if (put.y > 0.5) { vec3 g = e; e = f_; f_ = -g; }
+    at = p + w * at.x + e * at.y + f_ * at.z; up = w * up.x + e * up.y + f_ * up.z;
+  }
+}
 `;
 export const IRON: Look = {
-  sun: SUN, own: { head: HEAD, stuff: STUFF, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
+  sun: SUN, many: MANY, own: { head: HEAD, stuff: STUFF, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
   ends: `vec3(0.74, 0.93, 1.20) * (0.35 + 0.65 * smoothstep(1.0, 7.0, vW.y)) * smoothstep(${f(HALL.back)}, ${f(HALL.back + 0.3)}, vW.z)`, panes: `vPos.y > 11.0 && n.y < -0.25`,
   reach: (x, y, z) => Math.abs(x) > HALL.w || z < HALL.back || z > HALL.front || z > LAND.z && y < LAND.y || Math.hypot(x - FURNACE.x, z - FURNACE.z) < 2.6 && y < 10,
 };
+/** The rooms beside it: a few round holes at most, coals, chains. */
+export const IRON_ROOM: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.010, stones: "iron", own: { head: HEAD, stuff: STUFF, last: COALS_ } };
