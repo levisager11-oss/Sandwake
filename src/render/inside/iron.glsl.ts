@@ -1,6 +1,6 @@
 // What is special about the casting hall of the ironworks for whoever draws it: where the sun falls through its smoke holes and its window, the river of iron that flows, cools and grows white with every breath of the bellows, and the smoke that glows round it.
 import { TURN_GLSL } from "../sure.glsl";
-import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, STAIR } from "../../inside/iron/hall";
+import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, SLAB, STAIR } from "../../inside/iron/hall";
 import { GEAR, LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
 import { CHAIN, LUNGS, WHEEL } from "../../inside/iron/hall";
@@ -58,6 +58,17 @@ vec3 shafts(vec3 o, vec3 d, float far) {
   return uSunTint_ * vec3(0.74, 0.93, 1.20) * uDust * all * (0.60 + 1.2 * pow(max(dot(d, uSunAt), 0.0), 4.0));
 }
 `;
+/** The light that falls out of the room behind the bellows as its slab goes up (`uOpened`): under its edge, between the two lungs and out over the floor, a strip that grows with every breath until it lies at the feet of whoever turns the wheel. It is day in there, or a lamp and the moon: paler than all fire. */
+const DOOR_ = /* glsl */`
+uniform float uOpened;
+vec3 pale() { float l = max(uSkyTint.g, 0.02); return uSkyTint / l * (0.24 + 0.76 * smoothstep(0.0, 1.0, l)) * vec3(1.03, 1.0, 0.95) * 0.98 + uLampTint * vec3(0.62, 0.52, 0.40) * 0.55; }
+vec3 fromDoor(vec3 p, vec3 n) {
+  const vec3 S = ${V(SLAB.x, 2.95, HALL.back - 4.2)}; vec3 l = S - p; float d = length(l), far = p.z - ${f(HALL.back)}, k = far / (p.z - S.z), h = uOpened * ${f(SLAB.high + 0.06)}; if (far < 0.0) return vec3(0.0);
+  vec2 q = mix(p.xy, S.xy, k); float e = 0.02 + 0.028 * far, lit = smoothstep(h + e * 0.4, h - e, q.y) * smoothstep(${f(SLAB.half)} + e, ${f(SLAB.half)} - e, abs(q.x - S.x));
+  if (p.z > ${f(LUNGS.z)}) { float x = mix(p.x, S.x, (p.z - ${f(LUNGS.z)}) / (p.z - S.z)); lit *= smoothstep(0.74 + e * 0.6, 0.74 - e * 0.6, abs(x - ${f(LUNGS.mid)})); }
+  return pale() * lit * (0.10 + 0.90 * max(dot(n, l) / d, 0.0)) * 1.45 * exp(-0.065 * far);
+}
+`;
 /** What glows has a surface of its own, and no other light matters on it. */
 const LAST = /* glsl */`
 #ifdef GLOWS
@@ -89,6 +100,7 @@ const LAST = /* glsl */`
   if (vHow.z > 0.24 && vHow.w < 20.0 && R.y < -0.02) { float t = (vPos.y - ${f(RIVER.low)}) / -R.y; vec3 q = vPos + R * t; float d = abs(q.x - riverAt(clamp(q.z, -8.0, 5.0))), wide = 0.35 + 0.10 * t; float s = smoothstep(${f(RIVER.half)} + wide, 0.0, d) * smoothstep(-13.0, -10.0, q.z) * smoothstep(${f(BED.z1 + 1)}, ${f(BED.z1 - 3)}, q.z) / (1.0 + 0.25 * t); c += (0.05 + 0.6 * edge) * vHow.z * s * vec3(8.0, 2.9, 0.6) * uLampTint * (0.5 + g.a) * shade; }
   // What moves or hangs in the air has been told only how light it is where it is: the fire that lies below it, and how near, it finds out here.
   if (vLight.x == 0.0 && vHow.w < 20.0) { vec3 sum = vec3(0.0); for (int i = 0; i < 4; i++) { vec4 q = FIRES[i]; vec3 to_ = q.xyz - vPos; float d2 = dot(to_, to_) + 0.6; sum += q.w * max(dot(N, to_) * inversesqrt(d2) + 0.10, 0.0) / d2; } c += colour * shade * sum * vec3(1.0, 0.42, 0.12) * uLampTint; }
+  if (uOpened > 0.0 && vPos.z < -3.0) { if (vHow.w < 20.0 || vHow.w > ${f(CRACK - 0.5)}) c += colour * shade * fromDoor(vPos, N); c += pale() * uOpened * 0.055 * glowing(vec3(${f(SLAB.x)}, ${f(0.45 * SLAB.high)} * uOpened, ${f(HALL.back + 0.5)}), 0.9, -v, dist); }
   // Smoke hangs in the hall, and glows with the fire below, and with the day above.
   { vec3 w = -v; float a = glowing(vec3(${f(FURNACE.x)}, 1.9, -10.6), 1.1, w, dist) * 1.5 + glowing(vec3(${f(FURNACE.x)}, 0.9, -5.9), 0.9, w, dist) * 0.9 + glowing(vec3(-0.9, 0.5, -1.0), 1.3, w, dist) * 0.8 + glowing(vec3(0.0, 0.4, 7.0), 1.6, w, dist) * 0.9, b = glowing(vec3(1.1, 12.4, -8.2), 1.6, w, dist) + 0.6 * glowing(vec3(-1.3, 12.8, -1.4), 1.5, w, dist) + 0.6 * glowing(vec3(0.4, 12.6, 6.0), 1.9, w, dist);
     c = c * exp(-0.008 * dist) + vec3(1.0, 0.42, 0.13) * uLampTint * a * 0.030 + uSkyTint * vec3(0.75, 0.95, 1.2) * b * 0.0040 + shafts(uEyeAt, w, dist); }
@@ -162,7 +174,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
 }
 `;
 export const IRON: Look = {
-  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD + SHAFTS + `#define FOOT_ ${f(LAND.y)} // (how high the floor lies on which its limewashed walls stand)\n`, stuff: STUFF + HIGH, last: LAST }, dust: 0.0095, air: true, ends: "0.0", windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 }, uShaft: { value: HOLES.map(() => new Vector4()) } }), panes: `vPos.y > 11.0 && n.y < -0.25`,
+  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD + SHAFTS + DOOR_ + `#define FOOT_ ${f(LAND.y)} // (how high the floor lies on which its limewashed walls stand)\n`, stuff: STUFF + HIGH, last: LAST }, dust: 0.0095, air: true, ends: "0.0", windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 }, uOpened: { value: 0 }, uShaft: { value: HOLES.map(() => new Vector4()) } }), panes: `vPos.y > 11.0 && n.y < -0.25`,
 };
 /** The rooms beside it: a few round holes at most, coals, chains. */
 export const IRON_ROOM: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.010, stones: "iron", own: { head: HEAD + "#define FOOT_ 0.0\n", stuff: STUFF, last: COALS_ } };

@@ -35,7 +35,7 @@ export const GALLERY = { west: 3.85, north: 4.4, well: [STAIR1.x0, STAIR1.z1, 1.
 export const BANNER = { s: 8.06, half: 0.72, o: GALLERY.broad + 0.17, top: L3 - 0.13, foot: 2.34 } as const;
 /** The three doors on the second floor (turned as their parts are; the middle of their space), and the hanging high up behind which the rock is open. */
 export const DOORS = [{ turn: Math.PI / 2, x: CLEFT.east - 12.6, z: -3.3 }, { turn: Math.PI / 2, x: CLEFT.east - 12.6, z: 3.3 }, { turn: Math.PI, x: 5.85, z: CLEFT.north + 12.6 }] as const;
-export const HATCH = { x: -4.62, half: 0.60, tall: 2.05 } as const;
+export const HATCH = { x: -4.62, half: 0.60, tall: 2.05, /** How pointed its arch is: on both sides of the wall the same. */ tip: 0.9 } as const;
 /** The window through which one sees one's aircraft: its middle, its sill, half its width, its height; the bench before it. */
 export const LOOKOUT = { x: -3.2, sill: 5.75, half: 0.62, high: 2.05, deep: 1.7, bench: 4.86 } as const;
 /** The hearth in the rock under the gallery: its middle, half its width, its height, how deep. */

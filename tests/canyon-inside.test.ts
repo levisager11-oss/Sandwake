@@ -103,7 +103,7 @@ describe("whoever is under a floor", () => {
 });
 describe("the winch", () => {
   it("brings the basket up out of the canyon while one turns it, holds it when one lets go, and draws up the hanging in the end", () => {
-    const w = newWinch(); let t = 0, clicks = 0, passes = 0, up = 0; const step_ = (held: boolean, seconds: number): void => { for (let i = 0; i < seconds * 60; i++) { const was = w.high, what = turnWinch(w, held, 1 / 60); expect(w.high).toBeGreaterThanOrEqual(was); expect(w.high - was).toBeLessThan(0.03); expect(Math.hypot(...w.sway)).toBeLessThan(0.22); clicks += +(what === "click"); passes += +(what === "passes"); up += +(what === "up"); t += 1 / 60; } };
+    const w = newWinch(); let t = 0, clicks = 0, passes = 0, up = 0; const step_ = (held: boolean, seconds: number): void => { for (let i = 0; i < seconds * 60; i++) { const was = w.high, what = turnWinch(w, held, 1 / 60); expect(w.high).toBeGreaterThanOrEqual(was); expect(w.high - was).toBeLessThan(w.high < -1.6 ? 0.045 : 0.034); expect(Math.hypot(...w.sway)).toBeLessThan(0.22); clicks += +(what === "click"); passes += +(what === "passes"); up += +(what === "up"); t += 1 / 60; } };
     step_(false, 3); expect(w.high).toBe(DEEP); step_(true, 5); const half = w.high; expect(half).toBeGreaterThan(DEEP + 3); step_(false, 4); expect(w.high - half).toBeLessThan(0.5); expect(w.drawn).toBe(0); step_(true, 16); expect(w.high).toBeCloseTo(HIGH, 1); expect(w.drawn).toBeGreaterThan(0.98); expect(passes).toBe(1); expect(up).toBe(1); expect(clicks).toBeGreaterThan(20); step_(true, 4); expect(w.speed).toBeLessThan(0.05);
   });
   it("first lets the long cloth fall open, before the eyes of whoever turns it, and it hangs still again after a while", () => {

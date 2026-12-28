@@ -126,6 +126,6 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     },
     dispose() { for (const m of things) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } for (const m of maps) m.dispose(); group.clear(); group.removeFromParent(); },
   };
-  return shown;
+  look.view?.(shown); return shown;
 }
 export type { Object3D };

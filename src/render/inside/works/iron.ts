@@ -56,7 +56,7 @@ export const ironWorks: Raises = function* (inside, house) {
       const { beam: a } = beamAt(b.turn), each = lungs.each!; for (const k of [0, 1] as const) each.setXYZ(k, LUNGS.x[k], lungAt(k, a), 1); each.needsUpdate = true; lungs.put(m.identity(), [LUNGS.mid, 2.2, LUNGS.z + 1.6]);
       drive.each!.setXYZ(0, b.turn, a, 4); drive.each!.needsUpdate = true; drive.put(m.identity(), [-3.6, 3.0, LUNGS.front + 0.6]);
       door.each!.setXYZ(0, SLAB.x, b.open * (SLAB.high + 0.06), 2); door.each!.needsUpdate = true; door.put(m.identity(), [SLAB.x, 1.9, -16.9]);
-      blow.value = b.blow; one.value = 1 + 1.7 * b.blow;
+      hall.uniforms.uOpened.value = b.open; blow.value = b.blow; one.value = 1 + 1.7 * b.blow;
     },
   };
   return works;

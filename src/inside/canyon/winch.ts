@@ -6,11 +6,11 @@ import { CREAM, DARK, kit, POLE, ROPE, SAFFRON, TERRA, TRUNK, wicker, wool, woun
 import { BANNER, front, HOLE } from "./plan";
 
 /** How deep down the basket hangs at first, how high it goes in the end (the floor of it, m); the axle of the wheel over it; the net of stones: where, from which height to which. */
-export const DEEP = -13.5, HIGH = 10.3, WHEEL = { x: HOLE.x + 0.42, y: 13.12, z: HOLE.z, r: 0.42 } as const, STONES = { x: front(7.08, 0, 2.74)[0], z: front(7.08, 0, 2.74)[2], from: 11.6, to: 4.3 } as const;
+export const DEEP = -13.5, HIGH = 10.3, WHEEL = { x: HOLE.x + 0.42, y: 13.12, z: HOLE.z, r: 0.42 } as const, STONES = { x: front(7.08, 0, 2.74)[0], z: front(7.08, 0, 2.74)[2], from: 11.2, to: 3.75 } as const;
 /** At this height of the basket the long cloth comes loose; so long it is. */
 export const LOOSE = HIGH - 3.7, LONG = BANNER.top - BANNER.foot;
-/** So fast it goes at most (m/s), and so far with every turn of the drum (m): there are blocks between them. */
-const PACE = 1.55, EACH = 2.9;
+/** So fast it goes at most (m/s), and so far with every turn of the drum (m): there are blocks between them. Out in the air, where nothing can catch on anything, it comes up faster: one soon sees what one is doing. */
+const PACE = 1.55, FREE = 2.6, EACH = 2.9;
 export interface Winch {
   /** Where the basket is (m), how fast it goes, how far the drum has turned (radians). */
   high: number; speed: number; turn: number;
@@ -24,7 +24,7 @@ export interface Winch {
 export const newWinch = (): Winch => ({ high: DEEP, speed: 0, turn: 0, sway: [0.03, 0], swings: [0, 0.02], drawn: 0, clicks: 0, fallen: 0, falls: 0, swing: 0, swung: 0, flaps: 0 });
 /** One step. `held`: somebody turns it. Let go, it stops at once: a catch falls into its teeth. Tells what has just happened: the catch has clicked, the basket has passed the floor, the long cloth has come loose, has fallen open, the basket is all the way up. */
 export function turnWinch(w: Winch, held: boolean, dt: number): "click" | "passes" | "loose" | "open" | "up" | null {
-  const left = HIGH - w.high, want = held ? PACE * Math.min(1, 0.12 + left / 0.9) : 0; w.speed += ((left <= 0.004 ? 0 : want) - w.speed) * (1 - Math.exp(-(held ? 1.1 : 6) * dt)); if (!held && w.speed < 0.02) w.speed = 0; if (left <= 0.004 && w.speed < 0.02) w.speed = 0;
+  const left = HIGH - w.high, want = held ? (PACE + (FREE - PACE) * smooth(-1.6, -4.2, w.high)) * Math.min(1, 0.12 + left / 0.9) : 0; w.speed += ((left <= 0.004 ? 0 : want) - w.speed) * (1 - Math.exp(-(held ? 1.1 : 6) * dt)); if (!held && w.speed < 0.02) w.speed = 0; if (left <= 0.004 && w.speed < 0.02) w.speed = 0;
   const was = w.high; w.high = Math.min(HIGH, w.high + w.speed * dt); w.turn += (w.high - was) / EACH * TAU; w.drawn = smooth(HIGH - 2.0, HIGH - 0.05, w.high);
   // It hangs on a long rope: the longer, the slower it swings; the hands on the winch are never quite even.
   const long = Math.max(1.5, WHEEL.y - w.high - 1.6), pull = 9.8 / long; for (const k of [0, 1] as const) { w.swings[k] += (-pull * w.sway[k] - 0.12 * w.swings[k] + w.speed * 0.022 * Math.sin(w.turn * (k ? 1 : 0.7) * 2 + k)) * dt; w.sway[k] += w.swings[k] * dt; }
