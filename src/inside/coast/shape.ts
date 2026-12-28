@@ -22,7 +22,7 @@ export const climb = (a: number): number => HALL.deck * clamp((a - HELIX.from) /
 export const HIGH = { from: 123.75 * D, to: 236.25 * D, r: 2.34 } as const;
 /** The doors with curtains; the three places where a plank door may lie; the bays of the great windows; the window towards one's aircraft: its bay, sill, half its width and its height. */
 export const DOORS = [4, 12] as const, SECRET = [2, 14] as const, SEA = [6, 7, 8, 9, 10] as const, LOOKOUT = { bay: 1, sill: 1.02, half: 0.46, high: 1.34 } as const;
-export const PLANK_DOOR = { half: 0.48, high: 1.92 } as const;
+export const PLANK_DOOR = { half: 0.48, high: 1.92 } as const, /** So wide is the crack round it (m). */ LEAF_GAP = 0.007;
 /** The great windows: sill, height, half their width, where the glass stands (m from the middle). */
 export const LIGHTS = { sill: 0.62, high: 3.45, half: 0.95, glass: 8.62 } as const;
 /** The upper windows: how long along the slope, half their width, how far out the glass lies. */

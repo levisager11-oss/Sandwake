@@ -3,7 +3,7 @@
 import { behind, CLOTH, CURTAIN, DOOR } from "../dunes/door";
 import { arch, clamp, holed, mix, onFloor, round, smooth, TAU, through, type Lamp, type Opening, type P3, type Room, type Surface } from "../form";
 import { maker, woven } from "../things";
-import { climb, CORNER, DOORS, HALF, HALL, heightAt, HELIX, HIGH, inBay, LENS, LIGHTS, LOOKOUT, PLANK_DOOR, SEA, SECRET, shell, SHIFT, UPPER, upTo, WHEEL } from "./shape";
+import { climb, CORNER, DOORS, HALF, HALL, heightAt, HELIX, HIGH, inBay, LEAF_GAP, LENS, LIGHTS, LOOKOUT, PLANK_DOOR, SEA, SECRET, shell, SHIFT, UPPER, upTo, WHEEL } from "./shape";
 import { NETS, BUNDLE } from "./nets";
 import { wheelPost } from "./lamp";
 import { AMBER, ball, bar, grained, block, coil, CREAM, GLAZE, OLD_BRASS, LINEN, SEAGLASS, SEAGREEN, DARK_STRAKES, DECK, GREY, knee, lantern, LIME, line, OAK, PALE, PANE, ROPE, BLACK_IRON, RUSTY, SPAR, STRAKES, STRAW, strut, TARRED, TAR_ROPE, TEAK, BRASS } from "./kit";
@@ -46,7 +46,7 @@ export function coastHall(): Room {
     const B = inBay(k), sea = (SEA as readonly number[]).includes(k), door = (DOORS as readonly number[]).indexOf(k as 4), secret = (SECRET as readonly number[]).includes(k), w0 = wide(0.5);
     if (k === 0) {
       const g = open("gate", STRAKES, k, 0, 4.65, HALL.gate, HALL.tall, 0.42, 26), end = HALL.r + HALL.deep; casing("gate", k, g, 0, 0.24, 0.09, OAK, 26); face("over the gate", STRAKES, k, 4.65, sill);
-      add("gate way", { ...DARK_STRAKES, tint: [0.165, 0.130, 0.098] }, 26, 4, through((x, y, q) => q <= 0 ? on(0, x, y) : B(x, y, HALL.r + 0.15 + q), g, HALL.deep - 0.15), (_, u, v) => [v * HALL.deep + 1.1, u * (2 * HALL.tall + 2.2)]); m.level("gate floor", DECK, -1.3, 1.3, 8.2, end, 0, true); last().lay = (p) => [p[2], p[0]]; last().soiled = trodden;
+      add("gate way", { ...LIME, tint: [0.74, 0.70, 0.61] }, 26, 4, through((x, y, q) => q <= 0 ? on(0, x, y) : B(x, y, HALL.r + 0.15 + q), g, HALL.deep - 0.15), (_, u, v) => [v * HALL.deep + 1.1, u * (2 * HALL.tall + 2.2)]); m.level("gate floor", DECK, -1.3, 1.3, 8.2, end, 0, true); last().lay = (p) => [p[2], p[0]]; last().soiled = trodden;
       // Two leaves of heavy planks at its end, with bands of iron; between them stands the day.
       for (const e of [-1, 1]) { add("gate leaf " + e, DARK_STRAKES, 2, 4, (u, v) => { const x = e < 0 ? mix(-1.32, -0.012, u) : mix(0.012, 1.32, u); return B(x, 3.62 * v, end - 0.03); }, (_, u, v) => [v * 3.62 + e, u * 1.3]); for (const y of [0.55, 1.75, 2.95]) strut(m, `gate band ${e} ${y}`, BLACK_IRON, B(e * 0.10, y, end - 0.045), B(e * 1.24, y, end - 0.045), 0.10, 0.02, [0, 0, -1], { ends: [true, false] }); }
       add("gate crack", { ...LIME, tint: [0.9, 0.9, 0.9] }, 1, 2, (u, v) => B(mix(-0.02, 0.02, u), 3.6 * v, end + 0.02)); last().gives = [1.6, 1.75, 1.9];
@@ -70,7 +70,7 @@ export function coastHall(): Room {
       } else if (secret) {
         // Planks like all others. But eight of them end above one another, and there is light in the crack.
         const { half, high } = PLANK_DOOR, g = arch(half, high, 0), piece = (name: string, x0: (y: number) => number, x1: (y: number) => number, y0: number, y1: number): void => add(`${name} ${k}`, LIME, 2, y0 ? 1 : 3, (u, v) => { const y = mix(y0, y1, v); return on(k, mix(x0(y), x1(y), u), y); }, lay(k)); piece("beside the door left", (y) => -wide(y), () => -half, 0, high); piece("beside the door right", () => half, wide, 0, high); piece("over the door", (y) => -wide(y), wide, high, top); add("secret way " + k, GREY, 20, 1, through((x, y, q) => q <= 0 ? on(k, x, y) : B(x, y, HALL.r + 0.40), g, 1), (_, u, v) => [u * 4.8, v * 0.3]);
-        const e = 0.007, j = 5 + SECRET.indexOf(k as 2), leaf = (x: number, y: number, o: number): P3 => on(k, x, y, o); add("leaf " + k, LIME, 2, 4, (u, v) => leaf(mix(-half + e, half - e, u), mix(e, high - e, v), 0), lay(k), j); add("leaf back " + k, GREY, 2, 3, (u, v) => leaf(mix(half - e, -half + e, u), mix(e, high - e, v), 0.05), (_, u, v) => [v * 1.9, u], j); for (const s of [-1, 1]) add(`leaf side ${k} ${s}`, GREY, 1, 3, (u, v) => leaf(s * (half - e), mix(e, high - e, v), s < 0 ? 0.05 * (1 - u) : 0.05 * u), (_, u, v) => [v * 1.9, u * 0.05], j);
+        const e = LEAF_GAP, j = 5 + SECRET.indexOf(k as 2), leaf = (x: number, y: number, o: number): P3 => on(k, x, y, o); add("leaf " + k, LIME, 2, 4, (u, v) => leaf(mix(-half + e, half - e, u), mix(e, high - e, v), 0), lay(k), j); add("leaf back " + k, GREY, 2, 3, (u, v) => leaf(mix(half - e, -half + e, u), mix(e, high - e, v), 0.05), (_, u, v) => [v * 1.9, u], j); for (const s of [-1, 1]) add(`leaf side ${k} ${s}`, GREY, 1, 3, (u, v) => leaf(s * (half - e), mix(e, high - e, v), s < 0 ? 0.05 * (1 - u) : 0.05 * u), (_, u, v) => [v * 1.9, u * 0.05], j);
         add("leaf hole " + k, { ...BRASS, tint: [0.9, 0.7, 0.4] }, 8, 1, (u, v) => { const a = TAU * u, q = 0.011 * (1 - v); return leaf(-half * 0.42 + Math.cos(a) * q * 1.3, 1.335 + Math.sin(a) * q, -0.0025); }, undefined, j); last().gives = [6, 3.4, 1.3];
         beyond.push({ sheet: [B(-0.9, -0.1, 9.05), B(0.9, -0.1, 9.05), B(-0.9, 2.4, 9.05), B(0.9, 2.4, 9.05)], glow: { at: B(0, 1.3, 8.85), size: 0.2, light: [0.20, 0.13, 0.07] } });
       } else if (k === LOOKOUT.bay) {
@@ -87,7 +87,7 @@ export function coastHall(): Room {
   }
   for (let k = 0; k < bays; k++) {
     const { long, half, out } = UPPER, s0 = upTo(sill), P = (x: number, s: number, o: number): P3 => on(k, x, heightAt(s0 + s), o), g = open("light", DARK_STRAKES, k, sill, 8.62, half, long, 0.5, 12); casing("light", k, g, sill, 0.11, 0.045, GREY, 12);
-    add("light side " + k, GREY, 12, 1, through((x, y, q) => P(x, y, q), g, out + 0.02), (_, u, v) => [u * 7, v * 0.2]); add("glass light " + k, { ...PANE, size: 0.35 }, 1, 4, (u, v) => P(mix(-half - 0.02, half + 0.02, u), mix(-0.02, long + 0.02, v), out), (_, u, v) => [mix(-0.02, 2 * half + 0.02, u), mix(-0.02, long + 0.02, v)]); bars("glass bars high " + k, (x, y, o) => P(x, y, out - o * 0.03), -half, half, 0, long, 3, 7, 0.024, 1);
+    add("light side " + k, GREY, 12, 1, through((x, y, q) => P(x, y, q), g, out + 0.02), (_, u, v) => [u * 7, v * 0.2]); add("light sill " + k, GREY, 1, 1, (u, v) => P(mix(-half - 0.01, half + 0.01, u), 0.004, mix(-0.045, out + 0.02, v)), (_, u, v) => [u * 1.1 + k, v * 0.2]); add("glass light " + k, { ...PANE, size: 0.35 }, 1, 4, (u, v) => P(mix(-half - 0.02, half + 0.02, u), mix(-0.02, long + 0.02, v), out), (_, u, v) => [mix(-0.02, 2 * half + 0.02, u), mix(-0.02, long + 0.02, v)]); bars("glass bars high " + k, (x, y, o) => P(x, y, out - o * 0.03), -half, half, 0, long, 3, 7, 0.024, 1);
     for (const s of [0.78, 2.10]) { const p = P(0, s, 0.05), q = P(0, s, 0.15); openings.push({ kind: "hole", at: p, n: [(q[0] - p[0]) / 0.1, (q[1] - p[1]) / 0.1, (q[2] - p[2]) / 0.1], r: 0.56 }); }
     face("crown", DARK_STRAKES, k, 8.62, 13.7, 2); bar(m, "hoop " + k, OAK, { way: (t) => on(k, mix(-1, 1, t) * wide(8.78), 8.78, 0.02), face: (() => { const a = on(k, 0, 8.78), b = on(k, 0, 8.78, -1); return [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as P3; })(), wide: 0.22, deep: 0.10, flat: true, n: 2, worn: 0.02, off: k * 1.7 });
   }
@@ -133,7 +133,7 @@ export function coastHall(): Room {
   m.turned("lamp table", BLACK_IRON, 0, 5.36, 0, [[0.25, 0], [0.31, 0.02], [0.33, 0.10], [0.56, 0.20], [0.66, 0.23], [0.66, 0.30], [0.60, 0.31], [0.30, 0.32]], { round: 28, fine: 1 });
 
   furnish(m, surfaces, lamps);
-  grained(surfaces); lamps.push({ at: [0, LENS.y, 0], size: 0.22, light: [3.6, 2.5, 1.35] });
+  grained(surfaces); lamps.push({ at: [0, LENS.y, 0], size: 0.22, light: [6.4, 4.5, 2.5] });
 
   // --- For whoever walks ---------------------------------------------------------------------------------------------------------------
   const B = 0.32, SIDE = 0.1 / deck * (to - from), HEAD = 0.17, inner = r0 + 0.34, outer = r1 - 0.27, nearLens = LENS.r + 0.32;
@@ -141,7 +141,7 @@ export function coastHall(): Room {
   const turnAt = (x: number, z: number, y: number): number => { const a = Math.atan2(x, z); let best = NaN, least = 9; for (let n = -1; n <= 2; n++) { const q = a + n * TAU; if (q < from - 0.02 || q > to + 1e-6) continue; const d = Math.abs(climb(q) - y); if (d < 0.75 && d < least) { least = d; best = q; } } return best; };
   const inSector = (a: number): boolean => { const q = ((a % TAU) + TAU) % TAU; return q > h0 && q < h1; };
   return {
-    name: "coast-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: HALL.r + 1.75, yaw: 0 }, side: 1024, eyes: [7.0, 6.2], burn: [0.10, 0.36], white: [0.95, 1.0, 1.10], probes: { from: [-7.5, 0.6, -7.5], to: [7.5, 8.1, 11.25], step: 1.25, up: 1.5 },
+    name: "coast-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: HALL.r + 0.85, yaw: 0 }, side: 1024, eyes: [7.0, 6.2], burn: [0.09, 0.50], white: [0.95, 1.0, 1.10], probes: { from: [-7.5, 0.6, -7.5], to: [7.5, 8.1, 11.25], step: 1.25, up: 1.5 },
     floor(x, z, y) {
       const r = Math.hypot(x, z), a = Math.atan2(x, z); if (r < r1 + 0.05 && !(y > deck - 0.35 && inSector(a) && a < 0)) { const q = turnAt(x, z, y); if (!Number.isNaN(q)) return climb(q); }
       return y > deck - 1.2 && inSector(a) ? deck : 0;
@@ -191,7 +191,9 @@ function furnish(m: ReturnType<typeof maker>, surfaces: Surface[], lamps: Lamp[]
   const { step, r: R, deck, under } = HALL, last = (): Surface => surfaces[surfaces.length - 1];
   // --- Lanterns: on arms at the ribs, under the deck, at the foot of the stair, up on the railing ---------------------------------------------
   for (const a of [-33.75, 33.75, 101.25, -101.25]) { const y = 2.34, p = round(a * D, R - 0.62, y); lantern(m, lamps, p, 1.25); m.log("lantern arm " + a, BLACK_IRON, round(a * D, R - 0.25, y + 0.30), round(a * D, R - 0.66, y + 0.27), 0.011, 0.010, 5); m.log("lantern stay " + a, BLACK_IRON, round(a * D, R - 0.27, y + 0.05), round(a * D, R - 0.50, y + 0.275), 0.008, 0.008, 5); }
-  for (const [x, z] of [[2.35, -4.15], [-2.35, -4.15], [0, -6.55]] as const) lantern(m, lamps, [x, 3.28, z], 1.3, under - 0.27 - 3.28); lantern(m, lamps, [1.02, 2.28, 9.36], 0.7, 0.92);
+  for (const [x, z] of [[2.35, -4.15], [-2.35, -4.15], [0, -6.55]] as const) lantern(m, lamps, [x, 3.28, z], 1.3, under - 0.27 - 3.28); for (const [x, z] of [[1.02, 9.95], [-1.02, 10.95]] as const) lantern(m, lamps, [x, 2.28, z], 1.05, 0.92);
+  // (On the walls of the way in hangs what one takes along when one goes out: a rope, balls of glass in the end of a net.)
+  for (const [i, x, y, z] of [[0, -1.0, 1.92, 9.72], [1, 1.0, 1.86, 10.95]] as const) { m.log("gate peg " + i, OAK, [x * 1.25, y, z], [x * 1.10, y + 0.03, z], 0.016, 0.013, 6); coil(m, "gate coil " + i, i ? TAR_ROPE : ROPE, [x * 1.165, y - 0.01, z], 0.17, 0.016, 3, -Math.sign(x) * Math.PI / 2, false); }
   for (const a of [HIGH.from, HIGH.to]) { const p = round(a, 6.05, deck + rail + 0.20); lantern(m, lamps, p, 0.8); }
   // --- The nets on their ropes, with balls of glass and cork; the bundle over the hall ------------------------------------------------------------
   for (const [k, n] of [NETS[0], NETS[2]].entries()) { m.add("head rope " + k, TAR_ROPE, 5, 22, (u, v) => { const p = n.at(1 - v, 0), a = -TAU * u, s = Math.sin((k ? 13 : 3) * step), c = Math.cos((k ? 13 : 3) * step), q = 0.014 * Math.cos(a); return [p[0] + s * q, p[1] + 0.014 * Math.sin(a), p[2] + c * q]; }, (_, u, v) => [v * 3, u * 0.09]); for (let i = 0; i < 5; i++) { const u = 0.08 + 0.21 * i, p = n.at(u, 0.02 + 0.03 * (i % 2)), r = 0.072 + 0.02 * Math.abs(Math.sin(i * 3 + k)), s = Math.sin((k ? 13 : 3) * step), c = Math.cos((k ? 13 : 3) * step); ball(m, `net ball ${k} ${i}`, [SEAGREEN, SEAGLASS, AMBER, SEAGREEN][(i * 3 + k) % 4], p[0] - s * 0.07, p[1] - r * 0.9, p[2] - c * 0.07, r); } for (const i of [k ? 2 : 5]) { const p = n.at(0.12 + 0.15 * i, 0.82); ball(m, `net low ball ${k} ${i}`, i === 2 ? SEAGLASS : SEAGREEN, p[0] * 0.985, p[1], p[2] * 0.985, 0.115); } for (const u of [0.0, 1.0]) { const p = n.at(u, 0); strut(m, `net cleat ${k} ${u}`, OAK, [p[0], p[1] - 0.07, p[2]], [p[0], p[1] + 0.09, p[2]], 0.05, 0.08, [-p[0], 0, -p[2]], { ends: [true, false] }); } }

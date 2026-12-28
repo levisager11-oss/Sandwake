@@ -1,6 +1,6 @@
 // The great room of a haven in the salt: a long white house of salt blocks under the ribs and the backbone of a whale. Daylight comes through panes of salt, sawn thin. Down its middle lie four pools and a deep basin, each a little lower
 // than the one before; water runs from one into the next when the sluices are open, and then the basin runs empty. Steps lead down into it, to a hatch that is under water at all other times.
-import { arch, ASHLAR, between, clamp, COURSES, LIMED, mix, onFloor, TAU, WORN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
+import { arch, ASHLAR, between, clamp, COURSES, LIMED, mix, onFloor, smooth, TAU, WORN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 import { behind, CLOTH, CURTAIN, DOOR } from "../dunes/door";
 import { BRASS, IRON, keepIn, LINEN, maker, of, PALE_WOOD, WOOD, woven } from "../things";
 
@@ -20,12 +20,17 @@ export const VIEW = { x: -3.55, sill: 1.05, half: 0.62, high: 1.75 } as const;
 export const PANE = { half: 0.85, sill: 0.78, high: 3.05, deep: 0.40 } as const, ROSE = { y: 4.85, r: 2.15 } as const, FAN = { y: 6.35, r: 1.25 } as const;
 
 export const BLOCK: Stuff = of(ASHLAR, [0.885, 0.884, 0.876], 1, 0.05), CRUST: Stuff = of(WORN, [0.865, 0.863, 0.853], 0.9, 0.09), VAULT: Stuff = of(COURSES, [0.89, 0.889, 0.882], 0.8, 0.04), SMOOTH: Stuff = of(LIMED, [0.885, 0.884, 0.876], 1, 0.06), CUT: Stuff = of(WORN, [0.885, 0.884, 0.876], 0.8, 0.10, 0);
+const SINTER: Stuff = of(WORN, [0.93, 0.925, 0.91], 0.55, 0.22);
 export const BONE: Stuff = of(WORN, [0.71, 0.645, 0.545], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
 /** What the brine of each pool gives back at night of the light it has drunk by day, in its own colour (the last is that of the basin): the ground of the water glows, and the house stands in its light. */
-const SHINES: readonly P3[] = [[0.05, 0.36, 0.33], [0.02, 0.40, 0.32], [0.05, 0.40, 0.23], [0.36, 0.10, 0.13], [0.03, 0.22, 0.17]];
+const SHINES: readonly P3[] = [[0.05, 0.33, 0.27], [0.02, 0.35, 0.27], [0.05, 0.36, 0.20], [0.34, 0.10, 0.12], [0.03, 0.22, 0.16]];
 export const BLUE: P3 = [0.070, 0.135, 0.330];
+
+/** Round every opening stand small blocks of rose salt; what lies behind them is as white as all else. For all rooms of the house, once their walls are up. */
+const PINK: P3 = [0.875, 0.755, 0.690], EDGED: Stuff = of(COURSES, PINK, 0.8, 0.06), EDGE: Stuff = of(WORN, PINK, 0.7, 0.10);
+export function salted(surfaces: Surface[]): void { for (const s of surfaces) if (/ frame$/.test(s.name)) s.stuff = EDGED; else if (/ frame (edge|lip)$/.test(s.name)) s.stuff = EDGE; else if (/ way$/.test(s.name) && s.stuff.skin === COURSES) s.stuff = VAULT; }
 
 /** The inside of the vault over the place x. */
 export const vaultAt = (x: number): number => SALT.wall + SALT.rise * Math.sqrt(Math.max(0, 1 - (x / SALT.w) ** 2));
@@ -104,7 +109,7 @@ export function saltHall(): Room {
   const RIDGE = 8.38; for (let k = 1; k < 8; k++) for (const e of [1, -1]) {
     // A rib is flat and turns a little on its way; at its foot it stands on a block of salt.
     const z = z0 + bay * k, lean = 0.10 * Math.sin(k * 2.3 + e), turnOf = (t: number): number => 0.25 * Math.sin(t * 2.6 + k) * e, wide = (t: number): number => mix(0.17, 0.20, Math.sin(Math.PI * Math.min(1, t * 1.4))) * (1 - 0.42 * t), thick = (t: number): number => mix(0.105, 0.052, t);
-    m.add(`rib ${e} ${k}`, BONE, 9, 16, (u, v) => { const t = 0.02 + 0.965 * v, [x, y] = rib(t), [x2, y2] = rib(Math.min(1, t + 0.01)), [x1, y1] = rib(t - 0.01), l = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / l, ny = (x2 - x1) / l, a = e * TAU * u, p = Math.cos(a) * thick(t), q = Math.sin(a) * wide(t), c = Math.cos(turnOf(t)), s = Math.sin(turnOf(t)), o = p * c - q * s, f = p * s + q * c; return [e * (x + nx * o), y + ny * o, z + f + lean * t * (1 - t) * 4 * 0.5]; }, (_, u, v) => [u * 0.9, v * 10.6]);
+    m.add(`rib ${e} ${k}`, BONE, 9, 16, (u, v) => { const t = 0.02 + 0.965 * v, [x, y] = rib(t), [x2, y2] = rib(Math.min(1, t + 0.01)), [x1, y1] = rib(t - 0.01), l = Math.hypot(x2 - x1, y2 - y1), nx = -(y2 - y1) / l, ny = (x2 - x1) / l, a = e * TAU * u + Math.PI, p = Math.cos(a) * thick(t), q = Math.sin(a) * wide(t), c = Math.cos(turnOf(t)), s = Math.sin(turnOf(t)), o = p * c - q * s, f = p * s + q * c; return [e * (x + nx * o), y + ny * o, z + f + lean * t * (1 - t) * 4 * 0.5]; }, (_, u, v) => [u * 0.9, v * 10.6]);
     m.box(`rib foot ${e} ${k}`, BLOCK, e * (w - 0.27), 0, z, 0.27, 0.40, 0.34, 0, { top: CUT, worn: 0.05 });
   }
   { const n = 50, step = (z1 - z0) / n, body = (f: number): number => 0.155 + 0.075 * Math.abs(2 * f - 1) ** 2.2 - (f < 0.05 || f > 0.95 ? 0.05 : 0); // (a waist in the middle of each bone, and a gap between two of them)
@@ -129,6 +134,13 @@ export function saltHall(): Room {
   m.lamp([0, 3.0, z0 + 1.0], 0.8, RIDGE - 3.25);
   // (And by night one burns on the sill of every second window.)
   for (const e of [-1, 1]) for (let k = 0; k < 8; k++) if ((k + (e > 0 ? 1 : 0)) % 2 === 0 && !SIDES.some((s) => s.side === e && Math.abs(s.z - z0 - bay * (k + 0.5)) < 0.1)) m.lamp([e * (w + 0.13), sill + 0.19, z0 + bay * (k + 0.5) + e * 0.42], 0.62, 0, true);
+  // --- Where the roof has let water through for a hundred years, salt has come down the wall with it: folds that hang one over the other, and a mound at their foot --------------------
+  for (const [k, [e, zc, top, wide]] of ([[1, -9.17, 3.85, 0.34], [1, -0.66, 4.30, 0.27], [-1, 3.58, 4.34, 0.38], [-1, 9.17, 3.5, 0.30], [-1, -13.44, 4.1, 0.36]] as const).entries()) m.add("flow " + k, SINTER, 22, 22, (u, v) => {
+    const s = k * 2.7, x = 2 * u - 1, y = top * v ** 1.15, h = y / top, half = wide * (0.50 + 0.30 * Math.sin(h * 5 + s) * h + 0.62 * Math.exp(-h * 6.5) + 0.22 * (1 - h)) * (1 - 0.72 * smooth(0.72, 1, h)) * (1 + 0.10 * Math.sin(h * 23 + s + x * 2)), round_ = Math.max(0, 1 - x * x);
+    // (Folds that run down and swing a little; and steps, where it has set for a while.)
+    const folds = 0.5 + 0.5 * Math.cos(x * 9.5 + 1.2 * Math.sin(h * 4.1 + s) + s), step = (h * 7 + 0.35 * Math.sin(x * 4 + s)) % 1, out = round_ ** 0.55 * (0.026 + 0.050 * folds * (1 - 0.6 * h) + 0.022 * (1 - step) ** 2 + 0.17 * Math.exp(-h * 9)) - 0.012;
+    return [e * (w - out), y, zc + e * (x * half + 0.05 * Math.sin(h * 3 + s))]; }, (p) => [p[2] * 0.9 + k, p[1] * 0.45]);
+  salted(surfaces);
   // --- For whoever walks ------------------------------------------------------------------------------------------------------------------
   const boxes: [number, number, number, number, number?][] = [], ways: [number, number, number, number][] = [[-w, z0, w, z1], [-gate, z1 - 0.9, gate, z1 + deep - 0.1]], feet: [number, number, number][] = []; for (let k = 1; k < 8; k++) for (const e of [-1, 1]) feet.push([e * (w - 0.30), z0 + bay * k, 0.36]);
   for (const { z0: a, z1: b } of POOLS) boxes.push([0, (a + b) / 2, P + C, (b - a) / 2 + C]);

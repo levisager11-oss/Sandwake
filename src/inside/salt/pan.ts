@@ -3,7 +3,7 @@ import { clamp, mix, type Lamp, type Opening, type P3, type Room, type Surface }
 import { CHAR, IRON, keepIn, maker, of, PALE_WOOD, WOOD, woven } from "../things";
 import { WORN } from "../form";
 import { GREY_WOOD } from "./hall";
-import { BEYOND, BLOCK, cone, CUT, dicer, inVault, shellOf } from "./kit";
+import { BEYOND, BLOCK, cone, CUT, dicer, inVault, salted, shellOf } from "./kit";
 
 export const PAN = { w: 3.2, z0: 14, z1: 20.4, wall: 2.5, rise: 1.55, /** The pan: its middle, half its width and depth, how high its rim is. */ at: [0.25, 18.35], hx: 1.45, hz: 0.95, rim: 0.74 } as const;
 export function saltPan(): Room {
@@ -34,6 +34,7 @@ export function saltPan(): Room {
   // --- Fire and lamps --------------------------------------------------------------------------------------------------------------------------------
   for (const e of [-1, 1]) lamps.push({ at: [px + e * (hx + 0.1) / 2, 0.20, pz - hz + 0.18], size: 0.13, light: [3.0, 1.35, 0.44], fire: 0.30 }); for (const e of [-1, 1]) for (let k = 0; k < 4; k++) m.log(`ember ${e} ${k}`, CHAR, [px + e * 0.78 - 0.24 + 0.05 * k, 0.05 + 0.02 * k, pz - hz + 0.06 + 0.07 * k], [px + e * 0.78 + 0.22, 0.05 + 0.03 * (k % 2), pz - hz + 0.10 + 0.08 * k], 0.026, 0.020, 6);
   m.lamp([2.4, 1.95, 15.1], 0.7, 0.9); m.lamp([-1.9, 2.0, 19.7], 0.7, 1.0);
+  salted(surfaces);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[2.62, 16.0, 0.24], [2.72, 16.55, 0.22], [-2.72, 14.75, 0.25], [1.55, 14.62, 0.18], [2.15, 14.72, 0.18]], boxes: [[px, pz, hx + 0.12, hz + 0.14], [-w + 0.42, 16.6, 0.40, 1.32], [-w + 0.42, 18.9, 0.40, 1.08], [2.65, 19.55, 0.36, 0.62], [-2.5, 20.0, 0.6, 0.4]] });
   void BLOCK; return { name: "salt-pan", beyond: BEYOND, surfaces, lamps, openings, steam: [{ at: [px - 0.6, rim, pz + 0.1], wide: 0.9 }, { at: [px + 0.55, rim, pz - 0.15], wide: 1.0 }], floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [4.4, 4.0], burn: [0.36, 0.40], white: [0.88, 1.0, 1.22], probes: { from: [-2.8, 0.4, 13.4], to: [2.8, 2.9, 20.0], step: 0.75, up: 0.8 } };
 }

@@ -2,7 +2,7 @@
 import { arch, clamp, mix, TAU, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 import { IRON, keepIn, maker, PALE_WOOD, WOOD, woven } from "../things";
 import { BED, GREY_WOOD, LUCENT, THROUGH } from "./hall";
-import { BEYOND, BLOCK, CRYSTAL, crystals, CRUST, CUT, dicer, inVault, rods, shellOf } from "./kit";
+import { BEYOND, BLOCK, CRYSTAL, crystals, CRUST, CUT, dicer, inVault, rods, salted, shellOf } from "./kit";
 
 export const GARDEN = { w: 3.0, z0: 14, z1: 20.6, wall: 2.9, rise: 1.5, /** The two troughs along the walls: from where to where, how wide, how high their rim is. */ trough: { a: 15.7, b: 20.0, wide: 0.85, high: 0.52 } } as const;
 /** What has grown on them: whiter than what grows out of the brine, and as smooth. */
@@ -59,6 +59,7 @@ export function saltGarden(): Room {
   m.box("bier", GREY_WOOD, 1.62, 0.42, 14.62, 0.62, 0.05, 0.30, 0, { below: true, worn: 0.012 }); for (const e of [-1, 1]) for (const f of [-1, 1]) m.box(`bier leg ${e} ${f}`, GREY_WOOD, 1.62 + e * 0.54, 0, 14.62 + f * 0.22, 0.035, 0.42, 0.035, 0, { top: null }); m.rug("white cloth", woven([0.80, 0.78, 0.73]), 1.62, 14.62, 1.05, 0.50, 0.02, 0.478);
   { const list: { at: P3; r: number; way: P3; spin: number }[] = []; m.log("given bough", GREY_WOOD, [1.16, 0.505, 14.66], [2.04, 0.515, 14.58], 0.016, 0.008, 6); for (const [k, x, a] of [[0, 1.40, 0.6], [1, 1.60, -0.7], [2, 1.78, 0.5]] as const) m.log("given twig " + k, GREY_WOOD, [x, 0.51, 14.63], [x + 0.20, 0.52, 14.63 + 0.24 * Math.sin(a)], 0.009, 0.006, 5); for (let i = 0; i < 40; i++) { const t = dice(), k = i % 4, x = k === 3 ? mix(1.20, 2.05, t) : [1.40, 1.60, 1.78][k] + 0.20 * t, z = k === 3 ? mix(14.66, 14.58, t) : 14.63 + 0.24 * t * Math.sin([0.6, -0.7, 0.5][k]); list.push({ at: [x, 0.522, z + 0.01 * (dice() - 0.5)], r: 0.013 + 0.018 * dice(), way: [dice() - 0.5, 0.9, dice() - 0.5], spin: dice() * 6 }); } crystals(m, "given blossom", list); }
   m.lamp([-1.1, 1.72, 15.4], 0.6, 1.9); m.lamp([0.55, 0.20, 18.55], 0.5, 0, true); m.lamp([-0.5, 0.20, 16.9], 0.5, 0, true); m.lamp([1.05, 1.9, 19.9], 0.6, 1.9); void IRON; void CRUST;
+  salted(surfaces);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[-0.75, 20.1, 0.27], [0.55, 18.55, 0.10], [-0.5, 16.9, 0.10]], boxes: [[-w + wide / 2, (ta + tb) / 2, wide / 2 + 0.02, (tb - ta) / 2 + 0.2], [w - wide / 2, (ta + tb) / 2, wide / 2 + 0.02, (tb - ta) / 2 + 0.2], [0.95, 20.2, 0.24, 0.40], [1.62, 14.62, 0.64, 0.32]] });
   return { name: "salt-garden", beyond: BEYOND, surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [2.3, 4.6], burn: [0.16, 0.36], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.4, 13.4], to: [2.6, 3.4, 20.2], step: 0.75, up: 1.0 } };
 }

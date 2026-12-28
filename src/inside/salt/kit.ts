@@ -2,9 +2,9 @@
 import { clamp, mix, TAU, WORN, type P3, type Room, type Stuff, type Surface } from "../form";
 import { behind, DOOR } from "../dunes/door";
 import { of, type Make } from "../things";
-import { BLOCK, CRUST, CUT, SMOOTH, VAULT } from "./hall";
+import { BLOCK, CRUST, CUT, salted, SMOOTH, VAULT } from "./hall";
 
-export { behind, DOOR };
+export { behind, DOOR, salted };
 /** Grown crystals: faces that flash (salt.glsl.ts draws whatever is as smooth as this with flat faces and sparks). */
 export const CRYSTAL: Stuff = of(WORN, [0.88, 0.90, 0.90], 0.25, 0.60), ROSY: P3 = [0.80, 0.52, 0.42];
 export const BEYOND: NonNullable<Room["beyond"]> = [behind((x, y, z) => [x, y, z], 12.95, 1, 0.22)];

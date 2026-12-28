@@ -59,8 +59,9 @@ const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
     if (large) {
       float saw = sin((lay.x * (d.y - 0.5) * 0.7 + lay.y) * 260.0) * clamp(0.012 / max(length(vec2(ly.y, lx.y)), 1e-5) - 0.4, 0.0, 1.0); slope.y += saw * fresh * 0.35; colour = mix(colour, vec3(0.90, 0.90, 0.89) * (0.94 + 0.05 * saw), fresh * 0.6);
       // Where water has run down.
-      vec4 run = textureGrad(uStone, vec3(lay * vec2(0.24, 0.050) + 0.17, 2.0), lx * vec2(0.24, 0.050), ly * vec2(0.24, 0.050)); float here = 0.5 + 0.5 * sin(lay.x * 0.61 + 2.0 * sin(lay.x * 0.23)), fold = smoothstep(0.74, 0.92, run.b * 0.55 + here * 0.50 + 0.9 * far_);
-      colour = mix(colour, vec3(0.90, 0.895, 0.875) * (0.72 + 0.42 * run.b), fold * 0.88); slope = mix(slope, (run.rg - 0.5) * vec2(3.4, 1.2), fold * 0.8); shade = mix(shade, 1.0, fold * 0.7); smooth_ = mix(smooth_, 0.22, fold); passes *= 1.0 - 0.6 * fold;
+      float here = 0.5 + 0.5 * sin(lay.x * 0.61 + 2.0 * sin(lay.x * 0.23)); vec4 run = textureGrad(uStone, vec3(lay * vec2(0.50, 0.105) + 0.17, 2.0), lx * vec2(0.50, 0.105), ly * vec2(0.50, 0.105)), sheet = textureGrad(uStone, vec3(lay * vec2(0.115, 0.050) + 0.61, 2.0), lx * vec2(0.115, 0.050), ly * vec2(0.115, 0.050));
+      float edge_ = sheet.b * 0.62 + here * 0.44 + 0.8 * far_ - 0.86 + (run.b - 0.5) * 0.55 + 0.035 * vPos.y, fold = smoothstep(0.0, 0.16, edge_) * 0.62;
+      colour = mix(colour, vec3(0.915, 0.91, 0.895) * (0.70 + 0.40 * run.b), fold); slope = mix(slope, (run.rg - 0.5) * vec2(4.0, 1.2), fold * 0.8); shade = mix(shade, 1.0, fold * 0.8); passes *= 1.0 - 0.6 * fold;
       // At the foot it grows: small crystals, higher here than there.
       vec4 grown = textureGrad(uStone, vec3(lay * vec2(0.42, 0.83) + 0.5, 3.0), lx * vec2(0.42, 0.83), ly * vec2(0.42, 0.83)); float crust_ = smoothstep(-0.04, 0.10, (0.10 + 0.34 * here * here + 1.6 * far_ - vPos.y) * 0.5 + (grown.b - 0.5) * 0.28) * step(-0.2, vPos.y); colour = mix(colour, vec3(0.93, 0.925, 0.91) * (0.66 + 0.5 * grown.b), crust_ * 0.8); slope = mix(slope, (grown.rg - 0.5) * 3.6, crust_ * 0.85); shade = mix(shade, 0.7 + 0.4 * grown.b, crust_ * 0.7); passes *= 1.0 - 0.7 * crust_;
     }
@@ -102,7 +103,7 @@ const FLASHES = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { c += colour * li
 const CRUST_LIGHT = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) { vec2 q = vPos.xz - vec2(0.0, ${f(SHELLS.z)}); vec4 a = textureGrad(uStone, vec3(vLay * vec2(0.21, 0.42), 2.0), lx * vec2(0.21, 0.42), ly * vec2(0.21, 0.42)), b = textureGrad(uStone, vec3(vLay * vec2(0.42, 0.84) + 0.4, 3.0), lx * vec2(0.42, 0.84), ly * vec2(0.42, 0.84)); float r = length(q) + 2.6 * (a.a - 0.6) + 1.1 * (b.a - 0.6), thin = smoothstep(1.85, 0.25, r); glows = vGlow.rgb * (uSkyTint + uSunTint_ * 0.30 * max(uSunAt.y, 0.0)) * (0.10 + 1.55 * thin * thin) * (0.72 + 0.75 * net(q * 0.8, uSeconds * 0.8)) * (0.55 + 0.8 * b.b); }
 `;
 /** In the evening most of the light is that of the sun behind the panes. By night the moon is only seen, and hardly lights anything: that is left to the lamps and to the water. */
-const comes = (up: number, night: number): [number, number] => { const low = Math.max(0, Math.min(1, (0.45 - up) / 0.33)) * (1 - night); return [(1 - 0.66 * low) * (1 - 0.62 * night), (1 - 0.36 * low) * (1 - 0.72 * night)]; };
+const comes = (up: number, night: number): [number, number, number] => { const low = Math.max(0, Math.min(1, (0.45 - up) / 0.33)) * (1 - night); return [(1 - 0.66 * low) * (1 - 0.62 * night), (1 - 0.36 * low) * (1 - 0.72 * night), 0.5 * night]; };
 /** Right beside a lump of salt with a lamp in it the wall is far brighter than anything a film can show: it would only be a patch with a hard edge. So what is bright there grows more and more slowly, and its light runs out softly. */
 const SOFTLY = /* glsl */`  { float hot = dot(lamps, vec3(0.45, 0.45, 0.10)); c -= colour * shade * lamps * (1.0 - 1.0 / (1.0 + 4.5 * hot)); }
 `;
@@ -114,7 +115,7 @@ const NIGHTLY = /* glsl */`  { float night_ = smoothstep(0.10, 0.30, uLampTint.g
 const ASIDE = LOW_SUN("n.z < 0.5 && vPos.z > 14.05");
 /** All other rooms of the house. */
 export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", comes, own: { head: SALTED_HEAD, stuff: SALTED + GROWN, glows: ROSE_SALT, last: ASIDE + FLASHES } };
-export const SALT_REST: Look = { ...SALT_ROOM, own: { ...SALT_ROOM.own, last: ASIDE + SOFTLY + FLASHES } };
+export const SALT_REST: Look = { ...SALT_ROOM, own: { ...SALT_ROOM.own, glows: SOFTLY + ROSE_SALT } };
 export const SALT_SHELLS: Look = { ...SALT_ROOM, own: { head: NET + SALTED_HEAD, stuff: SALTED + GROWN, glows: CRUST_LIGHT, last: FLASHES } };
 /** The crust round a bough is no smooth thing: near by one sees that it is all small crystals, and some of them flash. */
 const FROSTED = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) {
@@ -143,7 +144,7 @@ const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
 export const SALT_HALL: Look = {
   sun: PLAIN_SUN, within: `abs(p.x) < ${f(SALT.w + 0.1)}`, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", windows: true, dust: 0.0042, ends: `smoothstep(${f(SALT.w + 0.02)}, ${f(SALT.w - 0.1)}, abs(vW.x))`, panes: `skin == 11 && vPos.y > ${f(SALT.wall + 0.3)}`,
   reach: (x, y, _z, t) => t > 0.6 && Math.abs(x) > SALT.w || y > SALT.wall && t > 1 && (x / SALT.w) ** 2 + ((y - SALT.wall) / SALT.rise) ** 2 > 1.02,
-  comes, deepens, own: { head: WATER + NET + PLATES + SALTED_HEAD, stuff: SALTED + FLOOR, glows: PANES, last: LOW_SUN(`abs(vPos.x) > ${f(SALT.w - 0.12)} || vPos.y > ${f(SALT.wall)} || abs(vPos.z) > ${f(SALT.z1 - 0.1)}`) + NIGHTLY + UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),
+  comes, deepens, own: { head: WATER + NET + PLATES + SALTED_HEAD, stuff: SALTED + FLOOR, glows: NIGHTLY + PANES, last: LOW_SUN(`abs(vPos.x) > ${f(SALT.w - 0.12)} || vPos.y > ${f(SALT.wall)} || abs(vPos.z) > ${f(SALT.z1 - 0.1)}`) + `#ifndef GLOWS\n${NIGHTLY}#endif\n` + UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),
 };
 
 /** So many lamps stand in the water upside down, and so many people. */
