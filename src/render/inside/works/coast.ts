@@ -1,7 +1,7 @@
 // What works in the houses in the sea (inside/coast/lamp.ts), drawn: the lens with its brass, the wheel that turns it, the four beams of its light, she over the gate on whom one of them falls, and the last piece of light that goes on from her to a door.
 // And the nets on the walls, whose cords are too fine for the mesh of a room.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, RawShaderMaterial, ShaderMaterial, Vector3, type IUniform, type Vector4 } from "three";
-import { FIGURE, HALL, LENS, LIGHTS, SECRET, shell, UPPER, WHEEL } from "../../../inside/coast/shape";
+import { FIGURE, HALL, LENS, LIGHTS, SEA, SECRET, shell, UPPER, WHEEL } from "../../../inside/coast/shape";
 import { AWAY, doorPlace, figurehead, glassAt, lensFrame, lensWheel, moveLeaf, newLens, turnLens } from "../../../inside/coast/lamp";
 import { NETS } from "../../../inside/coast/nets";
 import { DIPS, OUTSIDE } from "../coast.glsl";
@@ -35,7 +35,7 @@ void main() {
   vec3 o = vec3(0.0, ${f(LENS.y)}, 0.0) - vP; float away = length(o - dg * dot(o, dg)), burns = mix(0.10, 1.0, uLamp.y) * (0.93 + 0.07 * sin(uSeconds * 9.0) * sin(uSeconds * 5.3)); c += vec3(1.0, 0.74, 0.40) * burns * (6.5 * exp(-away * away * 210.0) + 0.75 * exp(-away * away * 13.0) + 0.030) * mix(0.35, 1.0, edge);
   // Its faces throw something back, and every edge has a light of its own; where the sun falls in it breaks into colours.
   vec3 N = normalize(n + out_ * (core ? 0.0 : (fr - 0.35) * 0.9)), r = reflect(-v, N); float ndv = max(dot(N, v), 0.0), back = 0.045 + 0.85 * pow(1.0 - ndv, 5.0), hot = pow(max(dot(r, uSunAt), 0.0), 90.0) * step(0.0, uSunAt.y); c += round_(vP, r) * back + uSunTint_ * hot * 0.16 + (1.0 - edge) * (uSkyTint * 0.035 + uWood * 0.6);
-  if (uSunAt.y > 0.0) { float x = fr + 1.3 * dot(v, side) + 0.9 * h + 0.5 * sin(a * 3.0 + h * 2.3), y = fract(x * 0.6), some = pow(max(sin(a * 4.0 + h * 5.0 + 3.0 * dot(v, up)), 0.0), 3.0); c += clamp(vec3(1.5 - abs(y * 4.0 - 0.9), 1.5 - abs(y * 4.0 - 2.0), 1.5 - abs(y * 4.0 - 3.1)), 0.0, 1.0) * uSunTint_ * 0.013 * some * edge * (1.0 - 0.6 * w); }
+  if (uSunAt.y > 0.0) { float x = fr + 1.3 * dot(v, side) + 0.9 * h + 0.5 * sin(a * 3.0 + h * 2.3), y = fract(x * 0.6), some = pow(max(sin(a * 4.0 + h * 5.0 + 3.0 * dot(v, up)), 0.0), 3.0); c += clamp(vec3(1.5 - abs(y * 4.0 - 0.9), 1.5 - abs(y * 4.0 - 2.0), 1.5 - abs(y * 4.0 - 3.1)), 0.0, 1.0) * uSunTint_ * 0.0055 * some * edge * (1.0 - 0.6 * w); }
   oColour = vec4(max(c, 0.0), 1.0);
 }`;
 /** Glass, all of it: the band of the eyes, and prisms like the teeth of a saw above and below. */
@@ -53,6 +53,20 @@ const SHAFT_FRAGMENT = ROOM_HEAD + /* glsl */`
 in vec3 vN, vW, vHue; in vec2 vAlong; flat in vec3 vS; out vec4 oColour;
 void main() { vec3 v = normalize(uEyeAt - vW); float along = dot(v, vS), across = sqrt(max(1.0 - along * along, 0.03)); vec3 w = (v - vS * along) / across; float thick = pow(abs(dot(normalize(vN), w)), 1.35) * 2.0 * vAlong.y / across, x = vAlong.x;
   float haze = 0.72 + 0.28 * sin(dot(vW, vec3(1.7, 2.3, 0.9)) + uSeconds * 0.31) * sin(dot(vW, vec3(-0.9, 1.6, 2.1)) - uSeconds * 0.24), near = smoothstep(0.2, 1.8, distance(uEyeAt, vW)), ahead = 0.55 + 1.5 * pow(max(along, 0.0), 5.0); oColour = vec4(vHue * thick * haze * near * ahead * smoothstep(0.0, 0.02, x) * mix(1.0, 0.55, x), 0.0); }`;
+
+/** The sun in the haze behind each of the great windows: a slanting block of light, cut into strips by the bars. It is drawn by those of its sides that look at one, so that whatever stands before it stays dark; how far one looks through it follows from its form. */
+const SLANT_VERTEX = ROOM_HEAD + /* glsl */`
+in vec3 aCorner; in float aBay; out vec3 vW; flat out vec4 vOut; flat out float vMuch;
+void main() { float a = aBay * ${f(HALL.step)}; vec3 n = vec3(sin(a), 0.0, cos(a)), x = vec3(-n.z, 0.0, n.x); float o = dot(uSunAt, n); vOut = vec4(n, o); vMuch = smoothstep(0.04, 0.22, o) * step(0.003, uSunAt.y) * smoothstep(0.0, 0.10, uSunAt.y); vec3 w = n * ${f(LIGHTS.glass - 0.30)} + x * (aCorner.x * ${f(LIGHTS.half)}) + vec3(0.0, ${f(LIGHTS.sill)} + aCorner.y * ${f(LIGHTS.high - 0.18)}, 0.0); vW = w - uSunAt * (aCorner.z * 14.0); gl_Position = vMuch <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * uRoom * vec4(vW, 1.0); }`;
+const SLANT_FRAGMENT = ROOM_HEAD + /* glsl */`
+in vec3 vW; flat in vec4 vOut; flat in float vMuch; out vec4 oColour;
+void main() {
+  vec3 n = vOut.xyz, x = vec3(-n.z, 0.0, n.x), v = vW - uEyeAt; float t0 = length(v); v /= t0; vec3 at = uEyeAt - n * ${f(LIGHTS.glass - 0.30)} - vec3(0.0, ${f(LIGHTS.sill)}, 0.0);
+  // Where the line of sight is on the window, if one goes back to it along the sun: that changes evenly along it.
+  float s0 = -dot(at, n) / vOut.w, s1 = -dot(v, n) / vOut.w; vec3 w0 = at + uSunAt * s0, w1 = v + uSunAt * s1; vec2 a = vec2(dot(w0, x), w0.y), d = vec2(dot(w1, x), w1.y); d += vec2(equal(d, vec2(0.0))) * 1e-5; vec2 lo = (vec2(${f(-LIGHTS.half)}, 0.0) - a) / d, hi = (vec2(${f(LIGHTS.half)}, ${f(LIGHTS.high - 0.18)}) - a) / d; float out_ = min(max(lo.x, hi.x), max(lo.y, hi.y)); if (abs(s1) > 1e-5 && s1 < 0.0) out_ = min(out_, -s0 / s1); if (v.y < -1e-4) out_ = min(out_, -uEyeAt.y / v.y);
+  float thick = clamp(out_ - t0, 0.0, 4.0), m = t0 + thick * 0.5; vec2 q = a + d * m; float far = s0 + s1 * m; vec2 c = abs(fract(q / vec2(0.380, 0.3833) + vec2(0.5, 0.0)) - 0.5), strip = 1.0 - 0.42 * exp(-far * 0.13) * smoothstep(0.10, 0.02, 0.5 - c); float edge = smoothstep(0.0, 0.10 + 0.03 * far, ${f(LIGHTS.half)} - abs(q.x));
+  float haze = 0.70 + 0.30 * sin(dot(vW, vec3(1.3, 1.9, 0.8)) + uSeconds * 0.22) * sin(dot(vW, vec3(-0.8, 1.2, 1.7)) - uSeconds * 0.17), to = max(dot(v, uSunAt), 0.0); oColour = vec4(uSunTint_ * 0.0038 * thick * strip.x * strip.y * edge * haze * vMuch * (0.6 + 1.6 * to * to * to * to) * exp(-0.05 * far) * smoothstep(0.15, 1.6, t0), 0.0);
+}`;
 
 const NET_VERTEX = /* glsl */`
 in vec2 aCord; in float aWhich; uniform vec3 uLit[${NETS.length}], uDye[${NETS.length}]; uniform float uSeconds; out vec2 vCord; out vec3 vHue; out float vFar;
@@ -72,6 +86,8 @@ export const coastWorks: Raises = function* (inside, house) {
   const g = new InstancedBufferGeometry(), N = 18, L = 3, ring: number[] = [], index: number[] = []; for (let j = 0; j <= L; j++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; ring.push(Math.cos(a), Math.sin(a), j / L); if (i < N && j < L) { const o = j * (N + 1) + i; index.push(o, o + 1, o + N + 2, o, o + N + 2, o + N + 1); } }
   const from = new InstancedBufferAttribute(new Float32Array(20), 4), to = new InstancedBufferAttribute(new Float32Array(20), 4), hue = new InstancedBufferAttribute(new Float32Array(15), 3); for (const a of [from, to, hue]) a.usage = 35048; g.setAttribute("aRound", new BufferAttribute(new Float32Array(ring), 3)); g.setIndex(index); g.setAttribute("aFrom", from); g.setAttribute("aTo", to); g.setAttribute("aHue", hue); g.instanceCount = 5;
   hall.hang(new Mesh(g, new RawShaderMaterial({ name: "lens beams", glslVersion: GLSL3, uniforms: u, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + SHAFT_VERTEX, fragmentShader: SHAFT_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, side: 1 })), 3); yield false;
+  { const b = new InstancedBufferGeometry(), at: number[] = []; for (let k = 0; k < 8; k++) at.push(k & 1 ? 1 : -1, k >> 1 & 1, k >> 2); b.setAttribute("aCorner", new BufferAttribute(new Float32Array(at), 3)); b.setIndex([0, 1, 3, 0, 3, 2, 5, 4, 6, 5, 6, 7, 4, 0, 2, 4, 2, 6, 1, 5, 7, 1, 7, 3, 2, 3, 7, 2, 7, 6, 4, 5, 1, 4, 1, 0]); b.setAttribute("aBay", new InstancedBufferAttribute(new Float32Array(SEA), 1)); b.instanceCount = SEA.length;
+    hall.hang(new Mesh(b, new RawShaderMaterial({ name: "slants", glslVersion: GLSL3, uniforms: u, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + SLANT_VERTEX, fragmentShader: SLANT_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor, side: 1 })), 3); yield false; }
   const nets = showNets(hall, light); yield false;
   { const a = Math.sin(WHEEL.a), c = Math.cos(WHEEL.a); q.makeRotationY(WHEEL.a).setPosition(a * WHEEL.r, WHEEL.y, c * WHEEL.r); } const stands = q.clone(), eye = u.uEyeAt.value as Vector3; lens.turn = -AWAY; let last = 0; lamp.w = side; leaf.y = bay === SECRET[0] ? 0 : 1;
   const reach = (a: number): number => { let r = 2; for (; r < 9; r += 0.1) { const y = LENS.y - DIPS * r; if (r > shell(Math.max(0, y)) - 0.02) break; } void a; return r; }, far = reach(0);
@@ -88,7 +104,7 @@ export const coastWorks: Raises = function* (inside, house) {
       { const s = lens.shines, d = up * (1 - night) * 0.004; from.setXYZW(4, 0, FIGURE.y, FIGURE.z - 0.17, 0.09); to.setXYZW(4, door[0], door[1], door[2], 0.34); hue.setXYZ(4, s * (0.10 * night + sun.r * d + 0.012), s * (0.080 * night + sun.g * d + 0.010), s * (0.050 * night + sun.b * d + 0.006)); } from.needsUpdate = to.needsUpdate = hue.needsUpdate = true;
     },
   };
-}; void LIGHTS;
+};
 
 function showNets(hall: Shown, light: (x: number, y: number, z: number, much: number, out: Vector3) => Vector3): (l: typeof light) => void {
   const at: number[] = [], cord: number[] = [], which: number[] = [], index: number[] = []; NETS.forEach((n, k) => { const o = at.length / 3; for (let j = 0; j <= n.nv; j++) for (let i = 0; i <= n.nu; i++) { at.push(...n.at(i / n.nu, j / n.nv)); cord.push(i / n.nu * n.wide, j / n.nv * n.long); which.push(k); if (i < n.nu && j < n.nv) { const q = o + j * (n.nu + 1) + i, r = q + n.nu + 1; index.push(q, r, r + 1, q, r + 1, q + 1); } } });

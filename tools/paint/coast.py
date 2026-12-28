@@ -82,18 +82,18 @@ def chart():
     lum = a.mean(-1, keepdims=True); a = a + (lum - a) * 0.10; return np.clip(a * np.array([1.0, 0.975, 0.90]), 0, 1)
 
 def carpet():
-    W, H, SX, SY = 2048, 1024, 3.2, 2.5; s = Sheet(W, H, SX, SY, "umber"); frame = lambda d, c: s.poly([(d, d), (SX - d, d), (SX - d, SY - d), (d, SY - d)], c); sea, dim = (0.115, 0.175, 0.225), (0.075, 0.125, 0.170); frame(0.02, (0.44, 0.35, 0.22)); frame(0.10, sea); frame(0.13, (0.50, 0.44, 0.33)); frame(0.36, "umber"); frame(0.375, sea)
+    W, H, SX, SY = 2048, 1024, 3.2, 2.5; s = Sheet(W, H, SX, SY, "umber"); frame = lambda d, c: s.poly([(d, d), (SX - d, d), (SX - d, SY - d), (d, SY - d)], c); sea, dim = (0.215, 0.330, 0.400), (0.150, 0.235, 0.300); frame(0.02, (0.44, 0.35, 0.22)); frame(0.10, sea); frame(0.13, (0.50, 0.44, 0.33)); frame(0.36, "umber"); frame(0.375, sea)
     # A border like a rope laid in bends, twice crossed; scales in the field; in the middle a star, and round it fish that follow one another.
     for ph, c in ((0.0, "madder"), (np.pi, dim)):
         for side in range(4):
-            long = SX - 0.49 if side % 2 == 0 else SY - 0.49; n = round(long / 0.36); t = np.linspace(0, long, 260); w = 0.068 * np.sin(t / long * n * np.pi + ph); q = [((0.245 + a, 0.245 + b), (SX - 0.245 - b, 0.245 + a), (SX - 0.245 - a, SY - 0.245 - b), (0.245 + b, SY - 0.245 - a))[side] for a, b in zip(t, w)]; s.line(q, "umber", 0.058); s.line(q, c, 0.044); [s.line([q[i], q[min(259, i + 5)]], "lime", 0.007) for i in range(3, 255, 9)]
+            long = SX - 0.49 if side % 2 == 0 else SY - 0.49; n = round(long / 0.36); t = np.linspace(0, long, 260); w = 0.068 * np.sin(t / long * n * np.pi + ph); q = [((0.245 + a, 0.245 + b), (SX - 0.245 - b, 0.245 + a), (SX - 0.245 - a, SY - 0.245 - b), (0.245 + b, SY - 0.245 - a))[side] for a, b in zip(t, w)]; s.line(q, "umber", 0.056); s.line(q, c, 0.046); [s.line([q[i], q[min(259, i + 5)]], "lime", 0.007) for i in range(3, 255, 9)]
     d = 0.17
     for j in range(20):
         for i in range(-1, 22):
             x, y = 0.40 + (i + 0.5 * (j % 2)) * d, SY - 0.40 - j * d * 0.52
-            if 0.38 < x < SX - 0.38 and 0.44 < y < SY - 0.38: [s.line([(x + r * np.cos(t), y - 0.02 + r * np.sin(t)) for t in np.linspace(np.pi, 2 * np.pi, 14)], (0.26, 0.34, 0.36) if k else dim, 0.008) for k, r in enumerate((d * 0.30, d * 0.48))]
+            if 0.38 < x < SX - 0.38 and 0.44 < y < SY - 0.38: [s.line([(x + r * np.cos(t), y - 0.02 + r * np.sin(t)) for t in np.linspace(np.pi, 2 * np.pi, 14)], (0.42, 0.52, 0.53) if k else dim, 0.008) for k, r in enumerate((d * 0.30, d * 0.48))]
     cx, cy = SX / 2, SY / 2; s.disc(cx, cy, 0.60, "umber", None, n=90); s.disc(cx, cy, 0.585, (0.50, 0.44, 0.33), None, n=90); s.disc(cx, cy, 0.55, "madder", "umber", 0.012, 90)
-    for r, o, c in ((0.30, np.pi / 8, ((0.115, 0.175, 0.225), "lime")), (0.42, np.pi / 4, ("ochre", "umber")), (0.53, 0, ("lime", dim))): [s.poly([(cx, cy), (cx + r * 0.27 * np.cos(t + e * 0.42), cy + r * 0.27 * np.sin(t + e * 0.42)), (cx + r * np.cos(t), cy + r * np.sin(t))], c[0] if e > 0 else c[1], "umber", 0.005) for t in np.arange(o, 6.28, np.pi / 2 if r > 0.35 else np.pi / 4) for e in (1, -1)]
+    for r, o, c in ((0.30, np.pi / 8, ((0.150, 0.235, 0.300), "lime")), (0.42, np.pi / 4, ("ochre", "umber")), (0.53, 0, ("lime", dim))): [s.poly([(cx, cy), (cx + r * 0.27 * np.cos(t + e * 0.42), cy + r * 0.27 * np.sin(t + e * 0.42)), (cx + r * np.cos(t), cy + r * np.sin(t))], c[0] if e > 0 else c[1], "umber", 0.005) for t in np.arange(o, 6.28, np.pi / 2 if r > 0.35 else np.pi / 4) for e in (1, -1)]
     s.disc(cx, cy, 0.055, "gold", "umber", 0.006)
     for k in range(10): t = k * np.pi / 5 + 0.3; P.fish(s, cx + 1.02 * np.cos(t), cy + 0.73 * np.sin(t), 0.17, 1 if np.sin(t) > 0 else -1, "lime" if k % 2 else "gold")
     a = bend(s.array(), 3.4, 90, 170); rnd = np.random.default_rng(180); rows = gaussian_filter(rnd.standard_normal((H, 1, 1)), (2.5, 0, 0)) * 3.6; a = a * (1 + 0.065 * rows + 0.06 * many(H, W, 70, 182, 4)[..., None]); worn = smooth(0.2, 2.2, many(H, W, 110, 195, 5)); return np.clip((a * (1 - 0.22 * worn[..., None]) + np.array([0.46, 0.39, 0.29]) * (0.22 * worn)[..., None]) * 0.84, 0, 1)

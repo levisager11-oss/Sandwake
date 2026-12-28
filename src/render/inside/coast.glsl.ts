@@ -2,21 +2,21 @@
 // the light of the lens.
 import { Vector4 } from "three";
 import { FIGURE, HALL, HELIX, HIGH, inBay, LENS, LIGHTS, LOOKOUT, PLANK_DOOR, SEA, shell, UPPER, upTo, heightAt } from "../../inside/coast/shape";
-import { BENCH_WINDOW, BOATS } from "../../inside/coast/boats";
+import { BENCH_WINDOWS, BOATS } from "../../inside/coast/boats";
 import { CABIN, LANTERN } from "../../inside/coast/hidden";
 import { EYE, REST } from "../../inside/coast/rest";
 import { f, type Look } from "./room.glsl";
 
 /** So far below the floors the sea lies (m); and how much of the light out there one sees through old panes: eyes that are used to a room would see nothing but white. */
 const LOW = 6.4, SEEN = 0.150; export const OUTSIDE = SEEN;
-const HEAD = /* glsl */`
+export const HEAD = /* glsl */`
 float die(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float cloud(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q); return mix(mix(die(i), die(i + vec2(1.0, 0.0)), q.x), mix(die(i + vec2(0.0, 1.0)), die(i + 1.0), q.x), q.y); }
 /** The sky, whitish over the water; in it the sun, or the moon. */
 vec3 skyward(vec3 d, float sharp) {
   float up = max(d.y, 0.0), to = max(dot(d, uSunAt), 0.0), low = 1.0 - smoothstep(0.0, 0.40, up), grey = dot(uSkyTint, vec3(0.3, 0.5, 0.2)); vec3 tone = mix(uSkyTint, vec3(grey), 0.42), c = tone * mix(vec3(0.70, 0.77, 0.86), vec3(1.14, 1.12, 1.08), low * low);
   if (sharp > 0.5) { vec2 q = d.xz / (up + 0.10); float veil = cloud(q * vec2(0.55, 1.3) + 3.0) * 0.6 + cloud(q * vec2(1.3, 3.1) + 9.0) * 0.4; c *= 1.0 + 0.34 * smoothstep(0.45, 0.85, veil) * (1.0 - low * 0.6); }
-  return c + uSunTint_ * step(0.0, uSunAt.y) * (0.030 * low * pow(to, 5.0) + 0.050 * pow(to, 24.0) + 0.35 * pow(to, 400.0) + 9.0 * smoothstep(0.99985, 0.99995, to) * sharp);
+  return c + uSunTint_ * step(0.0, uSunAt.y) * (0.030 * low * pow(to, 5.0) + 0.050 * pow(to, 24.0) + 0.35 * pow(to, 400.0) + (uSunTint_.b > uSunTint_.r ? 0.20 * smoothstep(0.99550, 0.99575, to) * (0.75 + 0.45 * cloud(d.xy * 26.0 + d.z * 9.0)) : 9.0 * smoothstep(0.99985, 0.99995, to)) * sharp); // (the great pale moon, or the sun)
 }
 /** What one sees from a place in some direction over the sea. */
 vec3 overSea(vec3 from, vec3 d) {
@@ -24,7 +24,7 @@ vec3 overSea(vec3 from, vec3 d) {
   if (d.y > -0.0012) {
     c = skyward(d, 1.0);
     // Far out some rocks stand in the water, paler than one would think.
-    float a = turnOf(vec2(-d.z, d.x)); vec3 at = vec3(-0.62, 0.31, 1.02), wide = vec3(0.060, 0.034, 0.085), high = vec3(0.034, 0.023, 0.041), x = (a - at) / wide, top = high * (1.0 - x * x * x * x) * (0.72 + 0.4 * vec3(cloud(vec2(a * 70.0, 1.0)), cloud(vec2(a * 95.0, 2.0)), cloud(vec2(a * 60.0, 3.0)))); float rock = smoothstep(-0.0015, 0.0015, max(top.x, max(top.y, top.z)) - d.y);
+    float a = turnOf(vec2(-d.z, d.x)); vec3 at = vec3(-0.62, 0.31, 1.02), wide = vec3(0.060, 0.034, 0.085), high = vec3(0.034, 0.023, 0.041), x = (a - at) / wide, rough3 = vec3(cloud(vec2(a * 42.0, 1.0)), cloud(vec2(a * 71.0, 2.0)), cloud(vec2(a * 34.0, 3.0))), fine3 = vec3(cloud(vec2(a * 210.0, 1.0)), cloud(vec2(a * 260.0, 2.0)), cloud(vec2(a * 170.0, 3.0))), top = high * (1.0 - pow(abs(x), vec3(2.6))) * (0.34 + 0.95 * rough3 * rough3 + 0.22 * fine3); float rock = smoothstep(-0.0015, 0.0015, max(top.x, max(top.y, top.z)) - d.y);
     c = mix(c, mix(uSkyTint * vec3(0.34, 0.37, 0.42), haze, 0.52), rock);
   } else {
     float t = (from.y + ${f(LOW)}) / -d.y; vec2 p = from.xz + d.xz * t; float s = uSeconds, fine = exp(-t * 0.020), mid = exp(-t * 0.0045);
@@ -45,7 +45,7 @@ vec3 overSea(vec3 from, vec3 d) {
 vec3 throughGlass(vec3 at, vec3 v, vec3 T, vec3 B, vec2 lay, vec2 cell, vec4 g) {
   vec2 q = lay / cell, i = floor(q), w = q - i, e2 = min(w, 1.0 - w) * cell; float a = die(i + 3.0), b = die(i + 17.0), far = distance(at, uEyeAt), e = min(e2.x, e2.y), o = min(e, max(e2.x, e2.y) * 0.45);
   // (Its waves bend what is behind it, the more the nearer one stands.)
-  vec2 wave = vec2(cloud(lay * vec2(9.0, 5.0) + a * 40.0) - 0.5, cloud(lay * vec2(6.0, 11.0) + b * 40.0) - 0.5) * 0.050 + (vec2(a, b) - 0.5) * 0.050 + (w - 0.5) * (die(i + 29.0) - 0.35) * 0.055; vec3 d = normalize(-v + T * wave.x + B * wave.y), c = overSea(at, d) * ${f(SEEN)};
+  vec2 wave = vec2(cloud(lay * vec2(7.0, 2.6) + a * 40.0) - 0.5, cloud(lay * vec2(3.1, 8.0) + b * 40.0) - 0.5) * 0.013 + (vec2(a, b) - 0.5) * 0.034 + (w - 0.5) * (die(i + 29.0) - 0.35) * 0.030; vec3 d = normalize(-v + T * wave.x + B * wave.y), c = overSea(at, d) * ${f(SEEN)};
   vec3 tint = b > 0.90 ? vec3(0.80, 1.0, 0.92) : a > 0.93 ? vec3(1.0, 0.90, 0.68) : mix(vec3(0.95, 1.0, 0.98), vec3(1.0, 0.98, 0.93), a); c *= tint * (0.86 + 0.14 * b);
   float salt = clamp(0.10 + 0.75 * exp(-o * 26.0) + 0.55 * smoothstep(0.52, 0.85, cloud(lay * 3.1 + 7.0) * 0.65 + cloud(lay * 11.0) * 0.35) + 0.35 * (g.a - 0.5), 0.0, 0.9); vec3 milk = (uSkyTint * 0.62 + uSunTint_ * 0.030 * (0.4 + 1.6 * pow(max(dot(-v, uSunAt), 0.0), 3.0))) * ${f(SEEN)}; c = mix(c, milk, salt * 0.55);
   return c * mix(0.30, 1.0, smoothstep(0.004, 0.022, e));
@@ -84,7 +84,7 @@ const LAST = /* glsl */`
     // Brass: it has hardly a colour of its own, it shows what is round it: here a window, there a flame, and else the dark.
     vec3 sw = normalize(sd + vec3(0.0, 0.25, 0.0)), all = sky + lamps + sun; float k = dot(R, sw) * 0.5 + 0.5, l2 = max(dot(R, normalize(ld + 1e-4)), 0.0), rub = 0.75 + 0.5 * g.a; c = vTint * rub * (all * 0.40 + (sky * 5.2 + sun * 3.0) * smoothstep(0.62, 0.95, k + 0.10 * (g.a - 0.5)) + lamps * (3.2 * pow(l2, 9.0) + 0.5 * l2) + sky * 0.8 * smoothstep(-0.2, 0.9, R.y) + uSunTint_ * lit * (0.10 + 1.1 * pow(max(dot(R, uSunAt), 0.0), 40.0))) + (sky + lamps) * edge * 0.3;
   }
-  else if (vHow.z > 0.605 && vHow.z < 0.62) { float rim = 1.0 - max(dot(N, v), 0.0); vec3 back = refract(-v, N, 0.72); c = vTint * (sky + lamps) * (0.35 + 1.9 * pow(rim, 1.6) + 0.9 * max(-dot(back, normalize(sd + 1e-4)), 0.0)) + (sky * 5.0 + lamps * 3.0) * pow(max(dot(R, normalize(sd + ld + 1e-4)), 0.0), 40.0) + (sky + lamps) * 0.45 * edge; }
+  else if (vHow.z > 0.605 && vHow.z < 0.62) { float rim = 1.0 - max(dot(N, v), 0.0); vec3 back = refract(-v, N, 0.72); c = vTint * ((sky + lamps) * (0.6 + 2.6 * pow(rim, 1.5) + 1.6 * max(-dot(back, normalize(sd + 1e-4)), 0.0)) + uSunTint_ * lit * (0.10 + 0.55 * pow(rim, 2.0))) + (sky * 5.0 + lamps * 3.0) * pow(max(dot(R, normalize(sd + ld + 1e-4)), 0.0), 40.0) + (sky + lamps) * 0.45 * edge; }
 `;
 
 // --- The great room ----------------------------------------------------------------------------------------------------------------
@@ -96,7 +96,7 @@ float barred(vec2 at, vec2 cell, float t) { vec2 q = at / cell, d = abs(q - floo
 float sunlit(vec3 p) {
   if (uSunAt.y <= 0.003) return 0.0; vec3 s = uSunAt; float sh = max(length(s.xz), 1e-3), t = 0.0;
   // The half deck, the lens with its table, the mast, and the band of steps that winds round it.
-  if (p.y < ${f(HALL.under)}) { float u = (${f(HALL.under)} - p.y) / s.y; vec3 q = p + s * u; float r = length(q.xz), a = turnOf(vec2(-q.z, -q.x)); if (r < ${f(shell(HALL.under) + 0.1)} && abs(a) < ${f(Math.PI - HIGH.from)} && (r > ${f(HELIX.r1)} || a > 0.0)) return 0.0; }
+  if (p.y < ${f(HALL.under)}) { float u = (${f(HALL.under)} - p.y) / s.y; vec3 q = p + s * u; float r = length(q.xz), a = turnOf(vec2(-q.z, -q.x)); if (r < ${f(shell(HALL.under) + 0.1)} && abs(a) < ${f(Math.PI - HIGH.from)}) return 0.0; }
   float b = dot(p.xz, s.xz) / (sh * sh), near2 = dot(p.xz, p.xz) - b * b * sh * sh, clear = 1.0; if (b < 0.0) { float u = -b, y = p.y + s.y * u, d = sqrt(max(near2, 0.0)), pen = 0.02 + 0.005 * u; if (y < 5.4) clear *= smoothstep(${f(HELIX.mast)} - pen, ${f(HELIX.mast)} + pen, d); else if (y < ${f(LENS.high)}) clear *= mix(0.45, 1.0, smoothstep(${f(LENS.r)} - pen * 2.0, ${f(LENS.r)} + pen, d)); }
   if (p.y < ${f(HALL.deck)}) for (int i = 0; i < 2; i++) { float R = i == 0 ? 1.75 : 0.95, h = R * R - near2; if (h <= 0.0) continue; float w = sqrt(h) / sh; for (int j = 0; j < 2; j++) { float u = -b + (j == 0 ? w : -w); if (u < 0.12) continue; vec3 q = p + s * u; if (q.y > ${f(HALL.deck)}) continue; float a = turnOf(vec2(q.z, q.x)) - ${f(HELIX.from)}, h1 = mod(a, 6.2831853) * ${f(HALL.deck / (HELIX.to - HELIX.from))}, turn = ${f(HALL.deck * 2 * Math.PI / (HELIX.to - HELIX.from))}, e = q.y - h1; e = min(abs(e), abs(e - turn)); float thick = 0.10 + 0.45 * s.y; clear *= smoothstep(thick - 0.05, thick + 0.05, e); } }
   if (clear <= 0.0) return 0.0;
@@ -125,12 +125,14 @@ vec3 fromLens(vec3 p, vec3 N) {
   if (rr < 1.25) { vec3 rim = smoothstep(vec3(1.10), vec3(0.86), rr * vec3(0.955, 1.0, 1.05)); float rings = 0.80 + 0.20 * cos(rr * 30.0) * smoothstep(0.15, 0.35, rr) + 0.45 * exp(-rr * rr * 9.0); c = rim * rings * face * (uLamp.y * vec3(1.25, 0.96, 0.60) + uSunTint_ * step(0.0, uSunAt.y) * 0.060 * (1.0 - uLamp.y)); }
   // Colours: short arcs in rows, one over the other, each from one prism. They come with the sun, and wander as the lens turns.
   if (uSunAt.y > 0.0) {
-    float cell = (a - uLamp.x) / 0.3926991, row = floor(slope / 0.27); cell += 0.37 * row; float i = floor(cell), dice = die(vec2(mod(i, 16.0), row + 20.0)), x = (fract(cell) - 0.5) / 0.34, y = (fract(slope / 0.27) - 0.25 - 0.35 * dice - 0.10 * x * x) / (0.16 + 0.16 * dice); if (dice > 0.42 && abs(x) < 1.0 && y > 0.0 && y < 1.0) c += bands(y) * uSunTint_ * 0.024 * smoothstep(1.0, 0.55, abs(x)) * smoothstep(0.0, 0.14, y) * smoothstep(1.0, 0.86, y) * (0.35 + 0.65 * dice) * face * (0.55 + 0.45 * dot(w.xz, -normalize(uSunAt.xz + 1e-4)));
+    float cell = (a - uLamp.x) / 0.3926991, row = floor(slope / 0.27); cell += 0.21 + 0.37 * row; float i = floor(cell), dice = die(vec2(mod(i, 16.0), row + 20.0)), x = (fract(cell) - 0.5) / 0.34, y = (fract(slope / 0.27) - 0.25 - 0.35 * dice - 0.10 * x * x) / (0.16 + 0.16 * dice); if (dice > 0.42 && abs(x) < 1.0 && y > 0.0 && y < 1.0) c += bands(y) * uSunTint_ * 0.024 * smoothstep(1.0, 0.55, abs(x)) * smoothstep(0.0, 0.14, y) * smoothstep(1.0, 0.86, y) * (0.35 + 0.65 * dice) * face * (0.55 + 0.45 * dot(w.xz, -normalize(uSunAt.xz + 1e-4)));
   }
   return c;
 }
 `;
 const doorAt = inBay(2)(0, 1.18, shell(1.2)), HALL_LAST = LAST + /* glsl */`
+  // At night the great beams go out over the sea: through the panes one sees them stand in the haze.
+  if (vHow.z > 0.93 && vHow.z < 0.95 && uLamp.y > 0.02) { vec3 w = uEyeAt - vec3(0.0, ${f(LENS.y)}, 0.0), d = -v; for (int k = 0; k < 4; k++) { float a = uLamp.x + float(k) * 1.5707963; vec3 b = vec3(sin(a), 0.004, cos(a)); float bd = dot(b, d), down = max(1.0 - bd * bd, 1e-4), e = dot(b, w), o = dot(d, w), s = (bd * e - o) / down, t = (e - bd * o) / down; if (s < 1.0 || t < 6.0) continue; float R = 1.0 + 0.035 * t, x = length(w + d * s - b * t) / R; c += vec3(1.0, 0.86, 0.60) * uLamp.y * 0.0042 * exp(-x * x * 1.6) * min(R / sqrt(down), 14.0) * exp(-t * 0.006) * smoothstep(6.0, 9.0, t); } }
   if (vHow.z < 0.605 || vHow.z > 0.98) {
     float r = length(vPos.xz);
     // The sea throws its light up through the windows: onto the planks under the deck, and high up where the ribs meet.
@@ -157,11 +159,11 @@ vec2 hole(vec3 q) { return ${eye ? `vec2(distance(q, vec3(${eye.slice(0, 3).map(
 float gap(vec2 q, vec4 w, vec3 cell, float t) { float pen = 0.010 + 0.0055 * t, in_ = smoothstep(w.x - pen, w.x + pen, q.x) * smoothstep(w.y + pen, w.y - pen, q.x) * smoothstep(w.z - pen, w.z + pen, q.y) * smoothstep(w.w + pen, w.w - pen, q.y); if (cell.z > 0.0) { vec2 c = (q - cell.xy) / cell.z, d = abs(c - floor(c + 0.5)) * cell.z, k = 1.0 - 0.026 / (0.026 + pen) * (1.0 - smoothstep(0.013, 0.013 + pen * 1.6, d)); in_ *= k.x * k.y * 0.86; } return in_; }
 float sunlit(vec3 p) {
   if (uSunAt.y <= 0.003) return 0.0; float lit = 0.0, t;
-${eye ? `  t = (${f(eye[1])} - p.y) / uSunAt.y; if (t > 0.03) { float d = distance(p + uSunAt * t, vec3(${eye.slice(0, 3).map(f).join(", ")})), soft = 0.010 + 0.0062 * t; lit = smoothstep(${f(eye[3])} + soft, ${f(eye[3])} - soft, d) * smoothstep(0.05, 0.25, uSunAt.y); }\n` : ""}${gaps.map((g) => `  if (uSunAt.${g.along} * ${f(Math.sign(g.at))} > 0.02) { t = (${f(g.at)} - p.${g.along}) / uSunAt.${g.along}; if (t > 0.02) { vec3 q = p + uSunAt * t; lit = max(lit, gap(vec2(q.${g.along === "z" ? "x" : "z"}, q.y), vec4(${[...g.u, ...g.y].map(f).join(", ")}), vec3(${(g.cell ?? [0, 0, 0]).map(f).join(", ")}), t)); } }\n`).join("")}  return lit;
+${eye ? `  t = (${f(eye[1])} - p.y) / uSunAt.y; if (t > 0.03) { float d = distance(p + uSunAt * t, vec3(${eye.slice(0, 3).map(f).join(", ")})), soft = 0.010 + 0.0062 * t; lit = smoothstep(${f(eye[3])} + soft, ${f(eye[3])} - soft, d) * smoothstep(0.05, 0.25, uSunAt.y) * 0.42; }\n` : ""}${gaps.map((g) => `  if (uSunAt.${g.along} * ${f(Math.sign(g.at))} > 0.02) { t = (${f(g.at)} - p.${g.along}) / uSunAt.${g.along}; if (t > 0.02) { vec3 q = p + uSunAt * t; lit = max(lit, gap(vec2(q.${g.along === "z" ? "x" : "z"}, q.y), vec4(${[...g.u, ...g.y].map(f).join(", ")}), vec3(${(g.cell ?? [0, 0, 0]).map(f).join(", ")}), t)); } }\n`).join("")}  return lit;
 }
 `, panes: eye ? "skin == 12 && n.y < -0.5" : "false", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.008, stones: "coast", paints: "coast", own: { head: HEAD, stuff: STUFF, last: LAST },
 });
 export const COAST_REST = aside([{ along: "z", at: REST.z1 + 0.32, u: [-1.05, 1.05], y: [0.92, 1.93], cell: [-0.95, 0.82, 0.38] }], [EYE.x, REST.wall + REST.rise * (1 - (EYE.x / REST.w) ** 2), EYE.z, EYE.r]);
-export const COAST_BOATS = aside([{ along: "z", at: BOATS.z1 + 0.1, u: [-BOATS.sea.half, BOATS.sea.half], y: [BOATS.sea.sill, BOATS.sea.top] }, { along: "x", at: -BOATS.w - 0.3, u: [BENCH_WINDOW.z - BENCH_WINDOW.half, BENCH_WINDOW.z + BENCH_WINDOW.half], y: [BENCH_WINDOW.sill, BENCH_WINDOW.sill + BENCH_WINDOW.high - 0.04], cell: [BENCH_WINDOW.z + BENCH_WINDOW.half + 0.04, BENCH_WINDOW.sill - 0.05, 0.38] }]);
+export const COAST_BOATS = aside([{ along: "z", at: BOATS.z1 + 0.1, u: [-BOATS.sea.half, BOATS.sea.half], y: [BOATS.sea.sill, BOATS.sea.top] }, ...BENCH_WINDOWS.z.map((z): Gap => ({ along: "x", at: -BOATS.w - 0.3, u: [z - BENCH_WINDOWS.half, z + BENCH_WINDOWS.half], y: [BENCH_WINDOWS.sill, BENCH_WINDOWS.sill + BENCH_WINDOWS.high - 0.04], cell: [z, BENCH_WINDOWS.sill - 0.05, 0.38] }))]);
 /** In the cabin the lantern over the chart swings a little, as on a ship; there is no window, only an eye of glass in the deck. */
 export const COAST_HIDDEN: Look = (() => { const [x, z, r] = CABIN.eye, l = aside([], [x, CABIN.over - 0.15 * (x / CABIN.w) ** 2, z, r]); return { ...l, dust: 0.016, panes: "skin == 10 && n.y < -0.5", own: { ...l.own, moves: { head: "", how: `vec3 o = p - vec3(${f(LANTERN.at[0])}, ${f(LANTERN.top)}, ${f(LANTERN.at[2])}); float a = 0.055 * sin(uSeconds * 0.92) + 0.012 * sin(uSeconds * 2.3), b = 0.030 * sin(uSeconds * 0.71 + 1.0); p += vec3(-o.y * a, 0.0, -o.y * b);` } } }; })();
