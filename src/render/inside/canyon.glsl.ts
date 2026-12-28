@@ -17,12 +17,16 @@ vec3 bedded(float k, float w) { float n = floor(k), e = k - n, s = clamp(w, 0.01
 /** The canyon, for a ray from `o` that goes to `d`: the wall opposite, the river far below, the rock one hangs on, haze between all of it. Heights and widths in metres, as from the house. */
 const OUTSIDE = /* glsl */`
 const float RIM = 34.0, DEEP = -94.0;
+/** How bright all this is to somebody who looks out of a room: eyes that are used to the shade could not see anything out there, if it were as bright as it is. */
+const float OUT = 0.40;
 float farWall(float y, float z) { float k = bedAt(y * 0.17 + 5.0), n = floor(k), e = k - n; return -74.0 - 9.0 * sin(z * 0.023 + 0.9) - 5.0 * sin(z * 0.061 + 2.0) - 1.6 * sin(z * 0.19 + n) - 0.9 * sin(z * 0.47 + n * 2.0) - (y - DEEP) * 0.085 - 3.4 * mix(fract(n * 0.75488 + 0.31), fract((n + 1.0) * 0.75488 + 0.31), smoothstep(0.88, 1.0, e)); }
 float rim(float z) { return RIM + 5.0 * sin(z * 0.027 + 2.2) + 3.5 * step(0.35, sin(z * 0.045 + 0.4)) + 1.2 * sin(z * 0.31); }
 /** A tower of rock that stands in the canyon by itself: its middle (x, z), how thick it is at its top, how high that lies. How far it is, or 900. */
 float tower(vec3 o, vec3 d, vec3 c, float top) { vec2 q = o.xz - c.xy; float A = dot(d.xz, d.xz) + 1e-6, B_ = dot(q, d.xz), t = 900.0, r = c.z + 2.0, y = 0.0; for (int i = 0; i < 4; i++) { float h = B_ * B_ - A * (dot(q, q) - r * r); if (h < 0.0) return 900.0; t = (-B_ - sqrt(h)) / A; vec3 p = o + d * t; y = p.y; r = c.z + clamp(top - y, 0.0, 120.0) * 0.050 + 1.9 * fract(floor(bedAt(y * 0.17 + 5.0)) * 0.75488 + 0.31) + 0.5 * sin(p.x * 0.8 + p.z * 0.5); } return t > 0.0 && y < top + 0.8 * sin(o.x + d.x * 30.0) ? t : 900.0; }
 vec3 outside(vec3 o, vec3 d) {
   vec3 sky = uSkyTint * mix(1.10, 0.70, clamp(d.y * 1.3, 0.0, 1.0)) * vec3(1.0, 1.0, 1.03), haze = uSkyTint * mix(vec3(0.62, 0.70, 0.84) * 0.78, vec3(0.20, 0.31, 0.47) * 0.80, smoothstep(0.05, -0.75, d.y)) + uSunTint_ * vec3(0.070, 0.060, 0.048) * (1.0 + 2.5 * pow(max(dot(d, uSunAt), 0.0), 6.0)) * smoothstep(-1.0, -0.1, d.y); float glare = pow(max(dot(d, uSunAt), 0.0), 90.0);
+  // (Whoever looks through a doorway of the rock does not look out: there the rooms are, dim from here.)
+  if (o.y > 0.0) { float e = d.x > 0.0 ? (${f(CLEFT.east + 0.3)} - o.x) / d.x : 900.0, s = d.z > 0.0 ? (${f(CLEFT.south + 0.3)} - o.z) / d.z : d.z < 0.0 ? (${f(CLEFT.north - 0.3)} - o.z) / d.z : 900.0; vec3 q = o + d * min(e, s); if (q.y > 0.0 && q.y < 13.0 && (e < s || q.x > -4.95)) return (uSkyTint * 0.030 + uLampTint * vec3(0.20, 0.125, 0.07)) * (0.6 + 0.4 * smoothstep(0.0, 0.5, abs(d.y))) / OUT; }
   float t = 900.0; vec3 n = vec3(1.0, 0.0, 0.0), p; float kind = 0.0; vec2 mid_ = vec2(0.0); // (0 sky, 1 the wall opposite, 2 the ground, 3 the rock one hangs on, 4 a tower)
   if (d.y < -0.004) { t = (DEEP - o.y) / d.y; kind = 2.0; }
   if (d.x < -0.012) { float q = (-88.0 - o.x) / d.x; for (int i = 0; i < 6; i++) { p = o + d * min(q, 900.0); q = mix(q, (farWall(clamp(p.y, DEEP, RIM + 9.0), p.z) - o.x) / d.x, 0.85); } p = o + d * q; if (q < t && p.y < rim(p.z)) { t = q; kind = 1.0; }
@@ -43,8 +47,6 @@ vec3 outside(vec3 o, vec3 d) {
   float far = 1.0 - exp(-max(t - 6.0, 0.0) * (0.0042 + 0.0032 * smoothstep(5.0, -70.0, p.y)));
   return mix(c, haze, far);
 }
-/** How bright all this is to somebody who looks out of a room: eyes that are used to the shade could not see anything out there, if it were as bright as it is. */
-const float OUT = 0.40;
 `;
 const n = (v: readonly number[]): string => "vec4(" + v.map(f).join(", ") + ")", SN = -Math.cos(FRONT.turn), CS = -Math.sin(FRONT.turn);
 /** Where the sun reaches: through the openings of the front, less through the cloths before them; through the crack over the loom; and what stands in its way. */
@@ -132,8 +134,8 @@ const GAPS = /* glsl */`
 const TIDES = /* glsl */`
   if (skin == 10) {
     float h = vPos.y - ${f(L3)}, crust = 0.0, wet = 0.0, near_ = 0.0, fw = fwidth(vPos.y) + 0.001; vec2 a = lay * vec2(0.9, 1.7); float blot = textureGrad(uStone, vec3(a, 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a; const float LINE[${LINES.length}] = float[${LINES.length}](${LINES.map(f).join(", ")});
-    for (int i = 0; i < ${LINES.length}; i++) { float d = LINE[i] - h + 0.010 * sin(lay.x * 2.3 + float(i) * 2.0) * (blot - 0.2), wide = 0.030 + 0.075 * fract(float(i) * 0.618 + 0.3); crust = max(crust, smoothstep(-fw, fw, d) * smoothstep(wide * (0.5 + 1.2 * blot), 0.0, d) * (0.55 + 0.45 * fract(float(i) * 0.377))); wet = max(wet, smoothstep(0.045, 0.0, abs(d - wide * 1.25)) * 0.6); near_ = max(near_, smoothstep(0.16, 0.02, abs(d - 0.05))); }
-    float under = smoothstep(${f(LINES[LINES.length - 1] + 0.02)}, ${f(LINES[LINES.length - 1] - 0.03)}, h), grey = dot(colour, vec3(0.4, 0.45, 0.15)); colour = mix(colour, vec3(0.66, 0.615, 0.53) * (0.62 + 0.75 * g.a) * mix(vec3(1.0), vec3(0.86, 0.95, 0.93), smoothstep(1.6, 0.2, h)) + 0.12 * (grey - 0.4), 0.88 * under); colour *= 1.0 - 0.62 * wet * under; colour = mix(colour, vec3(0.96, 0.925, 0.845) * (0.74 + 0.42 * blot), 0.95 * crust); colour = mix(colour, vec3(0.20, 0.225, 0.15) * (0.6 + 0.8 * blot), 0.55 * smoothstep(0.50, 0.05, h) * step(0.0, h) * (1.0 - crust));
+    for (int i = 0; i < ${LINES.length}; i++) { float d = LINE[i] - h + 0.010 * sin(lay.x * 2.3 + float(i) * 2.0) * (blot - 0.2), wide = 0.045 + 0.085 * fract(float(i) * 0.618 + 0.3); crust = max(crust, smoothstep(-fw, fw, d) * smoothstep(wide * (0.5 + 1.2 * blot), 0.0, d) * (0.55 + 0.45 * fract(float(i) * 0.377))); wet = max(wet, smoothstep(0.045, 0.0, abs(d - wide * 1.25)) * 0.6); near_ = max(near_, smoothstep(0.16, 0.02, abs(d - 0.05))); }
+    float under = smoothstep(${f(LINES[LINES.length - 1] + 0.02)}, ${f(LINES[LINES.length - 1] - 0.03)}, h), grey = dot(colour, vec3(0.4, 0.45, 0.15)); colour = mix(colour, vec3(0.66, 0.615, 0.53) * (0.62 + 0.75 * g.a) * mix(vec3(1.0), vec3(0.86, 0.95, 0.93), smoothstep(1.6, 0.2, h)) + 0.12 * (grey - 0.4), 0.90 * under); shade = mix(shade, 1.0, 0.65 * under); slope *= 1.0 - 0.45 * under; colour *= 1.0 - 0.62 * wet * under; colour = mix(colour, vec3(0.96, 0.925, 0.845) * (0.74 + 0.42 * blot), 0.95 * crust); colour = mix(colour, vec3(0.20, 0.225, 0.15) * (0.6 + 0.8 * blot), 0.55 * smoothstep(0.50, 0.05, h) * step(0.0, h) * (1.0 - crust));
     // (Barnacles: rings with a dark mouth, side by side.)
     vec2 c = lay / 0.026, i2 = floor(c); vec2 e = fract(c) - 0.5; float dice = fract(sin(dot(i2, vec2(12.9898, 78.233))) * 43758.5453), size = 0.30 + 0.18 * dice; e += 0.18 * (vec2(dice, fract(dice * 7.3)) - 0.5); float l = length(e) / size, some = step(0.52, dice * near_ * (0.35 + 1.3 * blot)) * smoothstep(0.42, 0.18, px_ / 0.026) * under; float ring_ = smoothstep(1.0, 0.75, l), mouth = smoothstep(0.42, 0.28, l); colour = mix(colour, vec3(0.80, 0.76, 0.67) * (1.0 - 0.75 * mouth), some * ring_); slope = mix(slope, e / max(l * size, 0.01) * (l > 0.35 ? 0.9 : -0.9), some * ring_ * step(0.2, l));
   }

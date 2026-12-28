@@ -21,8 +21,8 @@ export interface House {
   floor(x: number, z: number, y: number): number;
   /** `open(k)`: the part is there already; else its door stays shut. */
   solid(at: { x: number; z: number }, y: number, open: (k: number) => boolean): void;
-  /** Whether anything of a part can be seen by somebody who stands there. */
-  seen(k: number, x: number, z: number): boolean;
+  /** Whether anything of a part can be seen by somebody who stands there; `y`: how high up their eyes are, for houses with more than one floor. */
+  seen(k: number, x: number, z: number, y?: number): boolean;
   /** The parts behind a door with a curtain, three at most, in the order in which the hall knows them (`hangs` 2, 3 and 4 of its surfaces). */
   readonly doors: readonly number[];
   /** The way out of a part towards the hall, in the space of the house: whatever is heard from in there comes through it. */

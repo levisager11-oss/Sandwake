@@ -31,7 +31,7 @@ const made = (f: (m: ReturnType<typeof maker>, k: Kit) => void): Surface[] => { 
 /** The drum with its rope, on its axle along z through the origin, and the spokes with which one turns it. */
 export const drum = (): Surface[] => made((m, k) => {
   m.turnedAlong("drum", TRUNK, [0, 0, -0.40], [[0.001, 0], [0.19, 0], [0.20, 0.03], [0.145, 0.05], [0.145, 0.75], [0.20, 0.77], [0.19, 0.80], [0.001, 0.80]], [0, 0, 1]); k.logs("axle", DARK, [[[[0, 0, -0.62], [0, 0, 0.62]], 0.045]], { round: 10, step: 2 });
-  m.add("coils", ROPE, 20, 26, (u, v) => { const a = -TAU * u, t = v * 13, q = 0.158 + 0.016 * Math.abs(Math.sin(Math.PI * t)); return [Math.cos(a) * q, Math.sin(a) * q, -0.26 + 0.50 * v]; }, (_, u, v) => [u * 1.0 + v * 13, v * 0.55]);
+  m.add("coils", ROPE, 16, 27, (u, v) => { const a = -TAU * u, t = v * 9, q = 0.150 + 0.034 * Math.abs(Math.sin(Math.PI * (t + u))) ** 0.7; return [Math.cos(a) * q, Math.sin(a) * q, -0.26 + 0.50 * v]; }, (_, u, v) => [u * 1.05, v * 0.30]);
   k.logs("spokes", POLE, [0, 1, 2, 3].flatMap((i) => [-0.43, 0.43].map((z) => { const a = i * Math.PI / 2 + (z > 0 ? 0.4 : 0), c = Math.cos(a), s = Math.sin(a); return [[[c * 0.12, s * 0.12, z], [c * 0.52, s * 0.52, z]], 0.026, 0.020] as const; })), { round: 7, step: 2 });
 });
 /** The wheel under the roof over which the rope runs. */

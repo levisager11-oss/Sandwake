@@ -29,7 +29,7 @@ export function canyonFolk(house: Pick<House, "parts" | "part" | "into" | "back"
   const at = (name: string): number => house.parts.findIndex((p) => p.name === name), WO = at("canyon-wool"), DY = at("canyon-dye"), RE = at("canyon-rest"), TI = at("canyon-tide"), o = { x: 0, z: 0 }, put = (k: number, x: number, z: number): Spot => { house.back(k, x, z, o); return { x: o.x, z: o.z }; }, IN = Math.PI / 2;
   // --- Who is there ---------------------------------------------------------------------------------------------------------
   // Two at the loom, one a floor above the other; one at the hearth.
-  add({ part: 0, x: -1.85, z: -4.08, yaw: 0.02, does: "weaves", seat: 0.45, at: [-1.85, 1.22, LOOM.z + 0.05] }); add({ part: 0, x: 0.75, z: -4.05, y: L2, yaw: -0.05, does: "weaves", seat: 0.45, at: [0.70, L2 + 1.02, LOOM.z + 0.05] }, { there: !night });
+  add({ part: 0, x: -1.85, z: -4.08, y: 0.45, yaw: 0.02, does: "weaves", seat: 0.45, at: [-1.85, 1.12, LOOM.z + 0.12] }); add({ part: 0, x: 0.75, z: -4.05, y: L2 + 0.45, yaw: -0.05, does: "weaves", seat: 0.45, at: [0.70, L2 + 1.10, LOOM.z + 0.12] }, { there: !night });
   add({ part: 0, x: CLEFT.east - 0.36, z: KITCHEN.z - 0.10, yaw: IN + 0.06, does: "stirs", at: [CLEFT.east + 0.50, 1.18, KITCHEN.z + 0.02] });
   // Two who talk before an arch, with the canyon behind them.
   { const [ax, az] = F(8.42, 0.92), [bx, bz] = F(7.50, 1.02), a = Math.atan2(bx - ax, -(bz - az)); add({ part: 0, x: ax, z: az, yaw: a - 0.25, does: "stands" }, { there: !night }); add({ part: 0, x: bx, z: bz, yaw: a + Math.PI + 0.25, does: "stands" }, { there: !night }); }
@@ -37,11 +37,11 @@ export function canyonFolk(house: Pick<House, "parts" | "part" | "into" | "back"
   { const wet: Stop = { part: DY, x: 0.05, z: 15.35, yaw: Math.PI, does: "stands", stays: 5 }, dry: Stop = { part: WO, x: -0.9, z: 15.55, yaw: Math.PI + 1.3, does: "carries", stays: 6 }, looks: Stop = { part: 0, x: 4.42, z: 0.75, y: L2, yaw: -IN, does: "stands", stays: 7 }; add({ part: 0, x: 4.42, z: 0.75, y: L2, yaw: -IN, does: "carries" }, { round: [looks, wet, dry] }); }
   // The dyers, each at a vat; one who winds wool beside the wheel.
   { const [ax, az, ar] = DYE.vats[1], [bx, bz, br] = DYE.vats[3]; add({ part: DY, x: ax + ar + 0.42, z: az - 0.05, y: L2, yaw: -IN - 0.05, does: "stirs", at: [ax + 0.26, L2 + 0.74, az] }); add({ part: DY, x: bx - br - 0.40, z: bz + 0.10, y: L2, yaw: IN + 0.1, does: "stirs", at: [bx - 0.26, L2 + 0.74, bz] }, { there: !night }); }
-  add({ part: WO, x: 0.45, z: WOOL.wheel[2] - 1.55, y: L2, yaw: Math.PI - 0.55, does: "winds", seat: 0.37 });
+  add({ part: WO, x: 0.45, z: WOOL.wheel[2] - 1.55, y: L2 + 0.37, yaw: Math.PI - 0.55, does: "winds", seat: 0.37 });
   // Where one rests: one before the board, one who watches, one asleep.
   const [tx, tz] = REST.table, player = add({ part: RE, x: tx, z: tz - 0.70, yaw: Math.PI, does: "squats", y: L2 + 0.15 }); add({ part: RE, x: tx - 1.22, z: tz + 0.28, yaw: IN, does: "squats", y: L2 + 0.14 }, { there: dice() < 0.7 }); add({ part: RE, x: REST.w + 0.62, z: 17.33, yaw: 0, does: "sleeps", y: L2 + 0.56 });
   // One sits beside the gate, and knows the way; so does the one who carries the wool.
-  const sitter = add({ part: 0, x: BENCH.south[0] + 0.42, z: CLEFT.south - BENCH.deep * 0.55, yaw: 0.05, does: "sits", seat: BENCH.high }), carrier = 5;
+  const sitter = add({ part: 0, x: BENCH.south[0] + 0.42, z: CLEFT.south - BENCH.deep * 0.55, y: BENCH.high, yaw: 0.05, does: "sits", seat: BENCH.high }), carrier = 5;
   // The one with the mask of green glass is in one haven of three, and never where one would look for them.
   if (Math.floor(dice() * 3) === 0) { const k = Math.floor(dice() * 3), [sx, sz] = F(9.35, 0.85), h: Place = k === 0 ? { part: TI, x: 1.75, z: TIDE.z + 0.70, y: L3, yaw: IN + 0.35, does: "studies", at: [2.75, L3 + 1.45, TIDE.z + 1.15] } : k === 1 ? { part: 0, x: sx, z: sz, y: L3, yaw: -IN - 0.2, does: "stands" } : { part: DY, x: 0.35, z: 19.05, y: L2, yaw: 0.1, does: "stands" }; add(h, { mask: "green" }); } else add({ part: 0, x: 0, z: 0, yaw: 0, does: "stands" }, { there: false });
 

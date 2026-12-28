@@ -60,7 +60,7 @@ describe("the house in the canyon", () => {
     it("shows what one can see, and knows its doors: arrangement " + kind, () => {
       const o = { x: 0, z: 0 }; expect(h.doors.length).toBe(3); h.doors.forEach((k, j) => { const p = h.parts[k]; expect([p.turn, p.x, p.z]).toEqual([DOORS[j].turn, DOORS[j].x, DOORS[j].z]); });
       for (const k of [1, 2, 3]) { h.back(k, 0, 11.6, o); expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 0, 14.6, o); expect(h.part(o.x, o.z)).toBe(k); expect(h.seen(0, o.x, o.z)).toBe(true); expect(h.seen(4, o.x, o.z)).toBe(false); h.back(k, 2.4, 14.4, o); expect(h.seen(0, o.x, o.z)).toBe(false); }
-      expect(h.seen(4, 0, 5)).toBe(false); expect(h.seen(4, HATCH.x, -4.8)).toBe(true); h.back(4, 0, 14.4, o); expect(h.seen(0, o.x, o.z)).toBe(true); h.back(4, 0, TIDE.z + 1, o); expect(h.seen(0, o.x, o.z)).toBe(false);
+      expect(h.seen(4, 0, 5)).toBe(false); expect(h.seen(4, HATCH.x, -4.8, 1.7)).toBe(false); for (const k of [1, 2, 3]) { h.back(k, 0, 11.6, o); expect(h.seen(k, o.x, o.z, 1.7)).toBe(false); expect(h.seen(k, o.x, o.z, L2 + 1.7)).toBe(true); } expect(h.seen(4, HATCH.x, -4.8)).toBe(true); h.back(4, 0, 14.4, o); expect(h.seen(0, o.x, o.z)).toBe(true); h.back(4, 0, TIDE.z + 1, o); expect(h.seen(0, o.x, o.z)).toBe(false);
       for (const s of h.stands) { h.back(s.part, s.x, s.z, o); expect(h.part(o.x, o.z)).toBe(s.part); const p = { ...o }; h.solid(p, s.y, all); expect(Math.hypot(p.x - o.x, p.z - o.z)).toBeLessThan(0.02); }
     });
     it("one can sit, turn the winch, and look out of the window: arrangement " + kind, () => {
@@ -79,7 +79,7 @@ describe("the house in the canyon", () => {
     }
     return { jump, where, inside, rooms };
   }
-  it("never throws one to the side: at no corner, door or stair", () => { const rooms = new Set<number>(); for (const h of houses) for (const from of [0, 1, 2]) for (let seed = 1; seed <= 7; seed++) { const r = wander(h, seed, 90, false, from); r.rooms.forEach((k) => rooms.add(k)); expect(r.jump, `from ${from}, walker ${seed}: ${r.where}`).toBeLessThan(0.11); } expect(rooms.size).toBe(5); });
+  it("never throws one to the side: at no corner, door or stair", () => { const rooms = new Set<number>(), thrown: string[] = []; for (const h of houses) for (const from of [0, 1, 2]) for (let seed = 1; seed <= 7; seed++) { const r = wander(h, seed, 90, false, from); r.rooms.forEach((k) => rooms.add(k)); if (r.jump > 0.11) thrown.push(`${r.jump.toFixed(2)} from ${from}, walker ${seed}: ${r.where}`); } expect(thrown).toEqual([]); expect(rooms.size).toBe(5); });
   it("nobody gets into people: an arm's length stays between them, but for a blink", () => { for (const h of houses) for (const from of [0, 1]) for (let seed = 1; seed <= 4; seed++) { const r = wander(h, seed, 80, true, from); expect(r.inside, `from ${from}, walker ${seed}`).toBeLessThan(3); } });
 });
 describe("the winch", () => {

@@ -50,7 +50,7 @@ const fences: Fence[] = [], line = (low: number, high: number, ...p: (readonly [
 {
   const { east: E, north: N, south: S } = CLEFT, W: [number, number] = at(0, 0.12), NW: [number, number] = at(FRONT.long, 0.12), g = GATE.half;
   // Below: the gate, the front, the edge before the loom, the rock, the stair with the baskets that stand under it, the hole.
-  line(-9, 2.6, [E, S], [g, S], [g, S + GATE.deep - 0.25], [-g, S + GATE.deep - 0.25], [-g, S], W, NW, [LOOM.left - 0.25, N], [LOOM.left - 0.25, LOOM.edge], [LOOM.right + 0.3, LOOM.edge], [LOOM.right + 0.3, N], [E - 0.3, N], [E - 0.3, 1.6]); line(-9, 1.15, [STAIR1.x0, STAIR1.z0 + 0.12], [STAIR1.x0, 1.6], [E, 1.6]);
+  line(-9, 2.6, [E, S], [g, S], [g, S + GATE.deep - 0.25], [-g, S + GATE.deep - 0.25], [-g, S], W, NW, [LOOM.left - 0.25, N], [LOOM.left - 0.25, LOOM.edge], [LOOM.right + 0.3, LOOM.edge], [LOOM.right + 0.3, N], [E - 0.3, N], [E - 0.3, S]); line(-9, 1.15, [STAIR1.x0, STAIR1.z0 + 0.12], [STAIR1.x0, 1.6], [E, 1.6]);
   line(-9, 2.6, [HOLE.x0, HOLE.z0], [HOLE.x1, HOLE.z0], [HOLE.x1, HOLE.z1], [HOLE.x0, HOLE.z1], [HOLE.x0, HOLE.z0]); line(-9, 2.6, [HOLE.x1, WINCH.z - 0.62], [WINCH.x + 0.28, WINCH.z - 0.62], [WINCH.x + 0.28, WINCH.z + 0.62], [HOLE.x1, WINCH.z + 0.62]);
   // The stairs: a rail on one side, the rock or the front on the other, each only for whoever is as high up as they are.
   for (let i = 0; i < 8; i++) { const a = STAIR1.z0 + 0.12 + (STAIR1.z1 - STAIR1.z0 - 0.12) * i / 8, b = STAIR1.z0 + 0.12 + (STAIR1.z1 - STAIR1.z0 - 0.12) * (i + 1) / 8, h = climb1((a + b) / 2); for (const x of [STAIR1.x0, STAIR1.x1 + 0.15]) line(h - 1.25, h + 1.55, [x, a], [x, b]); const s = STAIR2.s0 + (STAIR2.s1 - STAIR2.s0) * i / 8, t = STAIR2.s0 + (STAIR2.s1 - STAIR2.s0) * (i + 1) / 8, k = climb2((s + t) / 2); for (const o of [0.12, STAIR2.o]) line(k - 1.25, k + 1.55, at(s, o), at(t, o)); }
@@ -65,7 +65,7 @@ const fences: Fence[] = [], line = (low: number, high: number, ...p: (readonly [
 export const FENCES: readonly Fence[] = fences;
 { const [a, b] = BENCH.south; line(-9, 2.6, [a, CLEFT.south - BENCH.deep], [b, CLEFT.south - BENCH.deep]); const p = at(BENCH.top[0], BENCH.o + 0.17), q = at(BENCH.top[1], BENCH.o + 0.17), r = at(BENCH.top[1], BENCH.o - 0.17), t = at(BENCH.top[0], BENCH.o - 0.17); line(7.9, 99, p, t, r, q); }
 /** What stands about, round: x, z, how wide, between which heights. */
-export const ROUNDS: readonly (readonly [number, number, number, number, number])[] = [[3.98, -1.0, 0.14, -9, 2.6], [3.98, 1.9, 0.14, -9, 2.6], [3.98, 4.4, 0.14, -9, 2.6], [-4.75, -4.95, 0.42, -9, 2.6], [-4.62, -3.95, 0.30, -9, 2.6], [4.9, 3.2, 0.34, -9, 2.6], [4.85, 2.35, 0.32, -9, 2.6], [-6.95, 4.9, 0.40, -9, 2.6], [-6.25, 5.6, 0.40, -9, 2.6], [6.4, -5.15, 0.34, -9, 2.6], [6.6, 5.85, 0.30, 3.5, 6.6], [4.3, -5.3, 0.30, 3.5, 6.6]];
+export const ROUNDS: readonly (readonly [number, number, number, number, number])[] = [[WINCH.x - 0.15, WINCH.z, 0.42, -9, 2.6], [3.98, -1.0, 0.14, -9, 2.6], [3.98, 1.9, 0.14, -9, 2.6], [3.98, 4.4, 0.14, -9, 2.6], [-4.75, -4.95, 0.42, -9, 2.6], [-4.62, -3.95, 0.30, -9, 2.6], [4.9, 3.2, 0.34, -9, 2.6], [4.85, 2.35, 0.32, -9, 2.6], [-6.95, 4.9, 0.40, -9, 2.6], [-6.25, 5.6, 0.40, -9, 2.6], [6.4, -5.15, 0.34, -9, 2.6], [6.6, 5.85, 0.30, 3.5, 6.6], [4.3, -5.3, 0.30, 3.5, 6.6]];
 /** So far one keeps from all of it (m). */
 const B = 0.3;
 export function fenced(p: { x: number; z: number }, y: number, open: (door: number) => boolean): void {

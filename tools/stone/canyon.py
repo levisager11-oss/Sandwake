@@ -33,7 +33,7 @@ def cracks(cells, seed, wide, whole=0.9, wild=14):
 def layers():
     """Height in millimetres. The bed at the very foot of the picture begins with a deep joint: there one repeat stands on the next, shifted to the side."""
     r = np.random.default_rng(5); wander = many(60, 401, 4, 0.5, 3.0) * 0.0065 * np.sin(np.pi * Y) ** 0.5 * 1.0; y = np.clip(Y + wander, 0, 0.99999); cut = [0.0]
-    while cut[-1] < 1: cut.append(cut[-1] + r.choice([0.018, 0.028, 0.045, 0.075, 0.12]) * r.uniform(0.75, 1.3))
+    while cut[-1] < 1: cut.append(cut[-1] + r.choice([0.022, 0.05, 0.09, 0.14, 0.17]) * r.uniform(0.75, 1.3))
     cut = np.array(cut) / cut[-1]; n = len(cut) - 1; b = np.clip(np.searchsorted(cut, y.ravel(), "right") - 1, 0, n - 1).reshape(H, W); y0, y1 = cut[b] * 512, cut[b + 1] * 512; f = (y * 512 - y0) / (y1 - y0); low, high = y * 512 - y0, y1 - y * 512
     hard = r.random(n); hard[1::3] *= 0.35; hard_ = hard[b]; tone = r.standard_normal(n) * 0.10; thick = (y1 - y0)
     # Each bed is broken by joints of its own; what lies between two of them stands out a little differently.
@@ -43,15 +43,15 @@ def layers():
         joint[m] = np.exp(-(d / 1.5) ** 2) * (r.random(many_ + 1)[i] > 0.5) * smooth(-0.6, 0.7, lean[m] * 0.5 + 0.6); num = r.random(many_ + 1); num[-1] = num[0]; block[m] = num[i] * smooth(0, 12, d)
     # Hard beds stand out and are round at their edges, soft ones have been eaten away and lie in their shade.
     edge = np.minimum(low, high); rough_ = many(7, 440, 4, 0.6, 1.8); round_ = smooth(-1.0, 7.5, edge + rough_ * 1.3); under = np.exp(-np.maximum(0, high) / 3.5) * (hard_ < 0.5)
-    h = 26 * hard_ * round_ + 9 * (block - 0.5) * round_ - 20 * (1 - round_) - 12 * joint - 8 * under
+    h = 26 * hard_ * round_ + 9 * (block - 0.5) * round_ - 13 * (1 - round_) - 12 * joint - 8 * under
     # Fine beds inside of the thick ones; some lie aslant, as the wind once laid them.
     slant = np.where(r.random(n) > 0.45, r.uniform(-0.55, 0.55, n), 0)[b] * smooth(16, 40, thick); s = (y * 512 + slant * (xx / SS) * np.round(1)) ; per = 512 / np.maximum(1, np.round(512 / 7.0)); fine = np.sin(2 * np.pi * (y * 512 / per + slant * xx / W * 24 * np.sign(slant + 1e-6)) + many(18, 451, 3, 0.5, 4) * 1.1)
-    fine2 = many(2.2, 455, 3, 0.6, 14); h += 1.5 * fine * (0.3 + hard_) + 1.5 * fine2 * (0.4 + 0.8 * hard_)
+    fine2 = many(3.2, 455, 4, 0.62, 4.5); some = smooth(-0.2, 1.3, many(46, 457, 3, 0.5, 2.0)); h += 1.3 * fine * (0.2 + hard_) * some + 1.7 * fine2 * (0.4 + 0.8 * hard_)
     # Hollows that wind and salt have eaten, where the bed is soft enough; crumbs and grains.
-    hole = smooth(0.95, 2.1, many(8, 460, 3, 0.5, 1.5)) * smooth(-0.1, 1.2, many(50, 465, 3)) * smooth(3, 12, edge); h -= 17 * hole; face = many(20, 470, 5, 0.55, 1.4); grain = many(1.5, 480, 3, 0.7); h += 4.2 * face * (0.5 + 0.7 * (1 - hard_)) + 0.55 * grain
+    hole = smooth(0.95, 2.1, many(8, 460, 3, 0.5, 1.5)) * smooth(-0.1, 1.2, many(50, 465, 3)) * smooth(3, 12, edge); h -= 17 * hole; face = many(24, 470, 6, 0.62, 1.15); grain = many(1.5, 480, 3, 0.7); h += 6.4 * face * (0.6 + 0.5 * (1 - hard_)) + 0.55 * grain
     chip = smooth(0.9, 1.5, many(13, 485, 4, 0.6)) * smooth(16, 3, edge); h -= 9 * chip * round_
     # Dark skin that rain has drawn down over it, and paler rock where a piece has fallen off lately.
-    run = smooth(0.3, 2.0, many(10, 490, 4, 0.6, 0.5) + 0.9 * many(26, 495, 3)[H // 2][None, :] ) * 0.5; t = 0.58 + tone[b] * 0.95 + 0.045 * fine * (0.4 + hard_) + 0.05 * fine2 + 0.05 * grain + 0.05 * face - 0.17 * run - 0.10 * joint - 0.13 * hole + 0.13 * chip - 0.12 * (1 - round_) + 0.10 * (block - 0.5); return h, t, 4800
+    run = smooth(0.3, 2.0, many(10, 490, 4, 0.6, 0.5) + 0.9 * many(26, 495, 3)[H // 2][None, :] ) * 0.5; t = 0.58 + tone[b] * 0.95 + 0.030 * fine * (0.4 + hard_) * some + 0.034 * fine2 + 0.05 * grain + 0.085 * face - 0.17 * run - 0.10 * joint - 0.13 * hole + 0.13 * chip - 0.07 * (1 - round_) + 0.10 * (block - 0.5); return h, t, 4800
 def planks():
     r = np.random.default_rng(31); n = 8; k = np.clip((Y * n).astype(int), 0, n - 1); f = Y * n - k; h = np.zeros((H, W), np.float32); t = np.zeros((H, W), np.float32); high = 512 / n
     for i in range(n):

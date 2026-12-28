@@ -22,8 +22,10 @@ export function canyonHouse(kind: number): House {
     kind: "canyon", ...space, opened: 0,
     floor(x, z, y) { const k = part(x, z); if (k === 0) return floorAt(x, z, y); into(k, x, z, q); return parts[k].room.floor(q.x, q.z, y); },
     solid(p, y, open) { const k = part(p.x, p.z); if (k === 0) { fenced(p, y, (d) => open(d === 3 ? TI : doors[d])); return; } into(k, p.x, p.z, q); parts[k].room.solid(q, y); back(k, q.x, q.z, p); },
-    seen(k, x, z) {
+    seen(k, x, z, y = 99) {
       const now = part(x, z); if (k === now) return true;
+      // (From the lowest floor one sees nothing of them but dark doorways, and those the canyon's own shader draws; of the cave only from high up.)
+      if (now === 0 && y < (k === TI ? L3 : L2) + 0.5) return false;
       // Through a door one sees as far to the side as the way through the wall allows.
       const through = (j: number, half: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < half + 0.35 + 2 * half / DEEP * Math.max(0, WALL - q.z, q.z - DOORWAY.room); };
       if (now === TI) { into(TI, x, z, q); return k === 0 && q.z < TIDE.z - 1.0; } if (k === TI) { if (now !== 0) return false; into(TI, x, z, q); return q.z > 7.2 && through(TI, HATCH.half); }

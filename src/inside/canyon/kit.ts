@@ -41,6 +41,8 @@ export interface Kit {
   logs(name: string, stuff: Stuff, list: readonly (readonly [points: readonly P3[], r0: number, r1?: number])[], more?: { round?: number; step?: number }): void;
   /** Turned things, all of one outline (radius, height): where each stands, how large it is. */
   pots(name: string, stuff: Stuff, outline: readonly (readonly [number, number])[], list: readonly (readonly [x: number, y: number, z: number, size?: number, turn?: number])[], more?: { round?: number; squash?: number; inner?: boolean }): void;
+  /** A cushion, a mattress, a folded blanket: four-cornered and soft, with its seam. */
+  pad(name: string, stuff: Stuff, x: number, y: number, z: number, hx: number, h: number, hz: number, turn?: number, fat?: number): void;
   /** Lamps as they have them here: a bowl of burnt clay with a rim; what of it hangs, hangs on three cords. */
   lamps(list: Lamp[], all: readonly (readonly [at: P3, bright: number, hangs?: number])[]): void;
   /** Skeins of wool that hang from a pole: the middle of each at the pole, how long, how wide, which way the pole runs. */
@@ -81,16 +83,20 @@ export function kit(surfaces: Surface[], m: Make): Kit {
       const s = strung(list.map(([x, y, z, size = 1, turn = 0]) => outline.map(([r, h]): Row => (u) => { const a = way * TAU * u, px = Math.sin(a) * r * size, pz = Math.cos(a) * r * size * squash, c = Math.cos(turn), q = Math.sin(turn); return [x + c * px + q * pz, y + h * size, z - q * px + c * pz]; }))), big = Math.max(...list.map((q) => q[3] ?? 1));
       push(name, stuff, round, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * TAU * wide * (list[t][3] ?? 1) + t * 0.77, D[Math.max(0, r)] * (list[t][3] ?? 1) + t * 0.37]; }, [TAU * wide * big, s.nv * Math.max(0.09, Math.min(0.2, D[D.length - 1] / outline.length))]);
     },
+    pad(name, stuff, x, y, z, hx, h, hz, turn = 0, fat = 0.55) {
+      const c = Math.cos(turn), s = Math.sin(turn), pow = (q: number, e: number): number => Math.sign(q) * Math.abs(q) ** e, rows = [[0.50, 0.0], [0.90, 0.10], [1.0, 0.36], [1.035, 0.40], [1.035, 0.45], [1.0, 0.49], [0.86, 0.49 + 0.33 * (1.3 - fat)], [0.45, 0.94], [0, 1]] as const;
+      m.add(name, stuff, 20, rows.length - 1, (u, v) => { const j = clamp(v, 0, 1) * (rows.length - 1), i = Math.min(rows.length - 2, Math.floor(j)), q = j - i, k_ = mix(rows[i][0], rows[i + 1][0], q), a = TAU * u, px = pow(Math.sin(a), 0.42) * hx * k_, pz = pow(Math.cos(a), 0.42) * hz * k_; return [x + c * px + s * pz, y + Math.max(0.002, h * mix(rows[i][1], rows[i + 1][1], q)), z - s * px + c * pz]; }, (p) => [c * (p[0] - x) - s * (p[2] - z), s * (p[0] - x) + c * (p[2] - z) + p[1] * 0.7]);
+    },
     lamps(list, all) {
       all.forEach(([at, bright], i) => { const w = bright * (0.92 + 0.16 * ((i * 0.618) % 1)); list.push({ at, size: 0.05, light: [w, 0.63 * w, 0.32 * w] }); });
-      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.020, -0.165], [0.070, -0.145], [0.112, -0.095], [0.122, -0.045], [0.108, -0.038], [0.075, -0.075], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 9 });
+      k.pots("lamp bowls", { ...of(WORN, [0.30, 0.165, 0.105], 0.4, 0.12) }, [[0.030, -0.165], [0.100, -0.115], [0.122, -0.045], [0.108, -0.038], [0.0, -0.085]], all.map(([p], i) => [p[0], p[1], p[2], 1, i]), { round: 11 });
       const cords = all.filter((q) => q[2]); if (cords.length) k.logs("lamp cords", ROPE, cords.flatMap(([p, , up]) => [0, 1, 2].map((j) => { const a = j * TAU / 3; return [[[p[0] + Math.sin(a) * 0.112, p[1] - 0.045, p[2] + Math.cos(a) * 0.112], [p[0], p[1] + 0.38, p[2]]], 0.005] as const; }).concat([[[[p[0], p[1] + 0.38, p[2]], [p[0], p[1] + up!, p[2]]], 0.005] as const])), { round: 4, step: 5 });
     },
     skeins(name, dye, list) {
       // (A loop of many threads, thrown over the pole: flat, two strands with a fold between them, wider below, and no two of them hang alike.)
-      const F = [[0.00, 0.60, 0.85], [0.22, 0.72, 0.74], [0.72, 1.00, 0.92], [0.94, 0.90, 0.85], [1.00, 0.50, 0.40]] as const;
+      const F = [[0.00, 0.60, 0.85], [0.26, 0.74, 0.74], [0.90, 1.00, 0.92], [1.00, 0.52, 0.42]] as const;
       const s = strung(list.map(([x, top, z, long, wide, turn], i) => F.slice().reverse().map(([d, w, t]): Row => { const c = Math.cos(turn), q = Math.sin(turn), dice = Math.sin(i * 12.9) * 0.5 + 0.5, twist = 0.55 * (dice - 0.5) * d, sway = 0.03 * Math.sin(i * 2.7 + d * 2) * d, hem = 0.05 * Math.sin(i * 5.1); return (u) => { const a = TAU * u, sx = Math.sin(a), cz = Math.cos(a), waist = 1 - 0.42 * Math.exp(-((sx / 0.34) ** 2)) * (0.35 + 0.65 * d), px0 = sx * wide * 0.74 * w * (0.86 + 0.28 * dice), pz0 = cz * 0.036 * t * waist, px = px0 * Math.cos(twist) + pz0 * Math.sin(twist) + sway, pz = -px0 * Math.sin(twist) + pz0 * Math.cos(twist); return [x + c * px + q * pz, top + 0.022 - long * d * (1 + hem * sx * d), z - q * px + c * pz]; }; })));
-      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 8, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[4 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.13]);
+      push(name, { skin: WOVEN, size: 0, tint: dye, shine: 0.09, rough: 1 }, 8, s.nv, s.at, (_, u, v) => { const [t, r] = s.which(v); return [u * 0.5 + t * 0.37, (1 - F[3 - Math.max(0, r)][0]) * (list[t][3])]; }, [0.75, s.nv * 0.13]);
     },
     rock(name, place, x0, x1, y0, y1, { out = 0.30, shape, doors = [], step = 0.62, rows = 0.62, stuff = ROCK } = {}) {
       // Round every opening it is plain, so that the pieces fit together; from there on it becomes itself again.
