@@ -12,7 +12,7 @@ export const PASSAGE = { x: -4.75, z: 22.35, in: 7.45, out: 10.05, from: -48 * D
 export const TILE_AT = { a: 53.6 * D, r: 9.42, high: 0.94 } as const, EMPTY = 46.4 * D;
 export const inPassage = (a: number, r: number, y = 0): P3 => [PASSAGE.x + Math.cos(a) * r, y, PASSAGE.z + Math.sin(a) * r];
 /** The sand that has run in when the drift was gone. */
-export const runIn = (x: number, z: number): number => 0.31 - 0.155 * Math.max(0, z - 13.44) - 0.10 * Math.max(0, Math.abs(x) - 0.5) + 0.02 * Math.sin(x * 4 + z * 3);
+export const runIn = (x: number, z: number): number => 0.31 - 0.155 * Math.max(0, z - 13.44) - 0.8 * Math.max(0, 13.62 - z) - 0.10 * Math.max(0, Math.abs(x) - 0.5) + 0.02 * Math.sin(x * 4 + z * 3);
 /** The room before it, right behind the door: from corner to corner. */
 const A: P3 = [-1.35, 0, 14], B: P3 = [1.97, 0, 14], C0 = inPassage(PASSAGE.from, PASSAGE.out), D0 = inPassage(PASSAGE.from, PASSAGE.in), C: P3 = [1.97, 0, C0[2]], E: P3 = [-1.35, 0, 15.62], TOP = 2.86;
 
@@ -20,7 +20,7 @@ export function leftHidden(): Room {
   const surfaces: Surface[] = [], m = maker(surfaces, []), P = PASSAGE, long = P.to - P.from, { add } = m, up = (p: P3, y: number): P3 => [p[0], y, p[2]], rough: Surface["lay"] = (p) => [p[0], p[2]];
   // --- Before it --------------------------------------------------------------------------------------------------------------------------------------
   const corner = (a: P3, b: P3, c: P3, d: P3, y: number, name: string, stuff: Surface["stuff"], n: number): void => add(name, stuff, n, n, (u, v) => { const q = [0, 1, 2].map((k) => mix(mix(a[k], b[k], u), mix(c[k], d[k], u), v)) as unknown as P3; return up(q, y); }, rough);
-  corner([A[0], 0, 13.98], [B[0], 0, 13.98], E, C, 0, "floor 0", SLABS, 5); corner(E, C, D0, C0, 0, "floor 1", SLABS, 5); m.level("threshold", SLABS, -0.95, 0.95, 13.2, 14, 0, true); corner(E, C, A, B, TOP, "ceiling 0", VAULTED, 4); corner(D0, C0, E, C, TOP, "ceiling 1", VAULTED, 4);
+  corner(E, C, [A[0], 0, 13.98], [B[0], 0, 13.98], 0, "floor 0", SLABS, 5); corner(D0, C0, E, C, 0, "floor 1", SLABS, 5); m.level("threshold", SLABS, -0.95, 0.95, 13.2, 14, 0, true); corner(A, B, E, C, TOP, "ceiling 0", VAULTED, 4); corner(E, C, D0, C0, TOP, "ceiling 1", VAULTED, 4);
   // (Its lintel is seen from behind when one comes back.)
   m.wall("door wall", PLASTER, A, B, TOP, { half: DOOR.half + 0.005, high: DOOR.high + 0.008, tip: DOOR.tip, aside: -(A[0] + B[0]) / 2, deep: 0.78, band: 0.20 }); m.wall("near wall", PLASTER, E, A, TOP); m.wall("far wall", PLASTER, D0, E, TOP); m.wall("side wall", PLASTER, B, C, TOP);
   // --- The passage ------------------------------------------------------------------------------------------------------------------------------------------
@@ -30,7 +30,7 @@ export function leftHidden(): Room {
   ring("inner wall", PLASTER, () => P.in, 0, P.wall, false, 34, 5); for (let k = 0; k < 3; k++) { const a0 = mix(P.from, P.to, k / 3), a1 = mix(P.from, P.to, (k + 1) / 3); add("vault " + k, VAULTED, 14, 10, (u, v) => { const t = Math.PI * v, q = (P.in + P.out) / 2 + (P.out - P.in) / 2 * Math.cos(t); return inPassage(mix(a0, a1, u), q, P.wall + P.rise * Math.sin(t)); }, (_, u, v) => [(k + u) * long * 8.75 / 3, v * 3.6]); add("way " + k, SLABS, 12, 3, (u, v) => inPassage(mix(a0, a1, u), mix(P.in, P.out, v)), rough); }
   const lune = (name: string, a: number, turn: 1 | -1, y0: number): void => add(name, PLASTER, 12, 4, (u, v) => { const t = Math.PI * (turn > 0 ? 1 - u : u), q = (P.in + P.out) / 2 + (P.out - P.in) / 2 * Math.cos(t); return inPassage(a, q, mix(y0, P.wall + P.rise * Math.sin(t), v)); }, (_, u, v) => [u * 2.6, v * 3]); lune("end wall", P.to, -1, 0); lune("over the way in", P.from, 1, TOP);
   // --- What is in it: sand that has run in, a bench to sit and look, and what whoever painted there has left -----------------------------------------------------
-  surfaces.push(strewn("sand run in", -1.33, 1.95, 13.42, 15.55, (x, z) => z < 14.02 && Math.abs(x) > 0.92 ? -0.2 : runIn(x, z), 12, 9));
+  surfaces.push(strewn("sand run in", -1.33, 1.95, 13.30, 15.55, (x, z) => z < 14.02 && Math.abs(x) > 0.92 ? -0.2 : runIn(x, z), 12, 14));
   const at = (a: number, r: number, y = 0): [number, number, number] => inPassage(a * D, r, y) as [number, number, number], along = (a: number): number => -a * D; // (so turned, the x of a thing leads outwards)
   { const [x, , z] = at(47, 7.72); m.box("bench", BLOCKS, x, 0, z, 0.24, 0.40, 0.95, along(47), { top: null }); m.box("bench seat", CARVED, x + 0.02 * Math.cos(47 * D), 0.40, z + 0.02 * Math.sin(47 * D), 0.28, 0.06, 1.0, along(47), { worn: 0.02 }); }
   { const [x, , z] = inPassage(TILE_AT.a, TILE_AT.r); m.box("pillar foot", CARVED, x, 0, z, 0.23, 0.12, 0.23, -TILE_AT.a, { worn: 0.03 }); m.box("pillar", BLOCKS, x, 0.12, z, 0.165, TILE_AT.high - 0.21, 0.165, -TILE_AT.a, { top: null, worn: 0.02 }); m.box("pillar head", CARVED, x, TILE_AT.high - 0.09, z, 0.215, 0.09, 0.215, -TILE_AT.a, { worn: 0.02, below: true }); }

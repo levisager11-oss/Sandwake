@@ -54,13 +54,13 @@ export function aloft(a: number, r: number): number {
   return -0.05 + 0.03 * s + 0.74 * soft(1.75 + 0.2 * s - Math.sqrt((x - hx) ** 2 + (z - hz) ** 2 + 0.2), 0.25) + 0.42 * Math.exp(-(((a - STAIR.to) * r / 1.5) ** 2) - ((r - 12.5) / 1.1) ** 2);
 }
 /** The drift before the door to the hidden room, in the space of that door (x to its right as one comes, z outwards from the middle of the hall): it fills the arch up to its tip. The bell makes it run like water; `gone`: 0 it stands, 1 all of it has run out. */
-export const DRIFT = { x: 4.4, z0: 7.4, z1: 13.44, top: 13.0 } as const;
+export const DRIFT = { x: 4.4, z0: 7.4, z1: 13.95, top: 13.0 } as const;
 export function drift(x: number, z: number, gone: number): number {
-  const k = mix(0.76, 0.055, gone), r = mix(4.05, 6.2, gone), d = Math.sqrt(x * x * 0.85 + (z - DRIFT.top) ** 2 + 0.10); return k * soft(r - d + 0.16 * Math.sin(x * 2.1 + z * 0.7) * Math.sin(z * 1.7 + 0.6), mix(0.22, 0.5, gone)) - 0.02;
+  const k = mix(0.76, 0.055, gone), r = mix(4.05, 6.2, gone), d = Math.sqrt(x * x * 0.85 + (z - DRIFT.top) ** 2 + 0.10); return k * soft(r - d + 0.16 * Math.sin(x * 2.1 + z * 0.7) * Math.sin(z * 1.7 + 0.6), mix(0.22, 0.5, gone)) - 0.02 - 0.34 * smooth(13.45, 13.95, z);
 }
 export const DRIFT_GLSL = /* glsl */`
 float soft_(float v, float w) { return w * log(1.0 + exp(min(v / w, 40.0))); }
-float drift(float x, float z, float gone) { float k = mix(0.76, 0.055, gone), r = mix(4.05, 6.2, gone), t = z - ${f(DRIFT.top)}, d = sqrt(x * x * 0.85 + t * t + 0.10); return k * soft_(r - d + 0.16 * sin(x * 2.1 + z * 0.7) * sin(z * 1.7 + 0.6), mix(0.22, 0.5, gone)) - 0.02; }
+float drift(float x, float z, float gone) { float k = mix(0.76, 0.055, gone), r = mix(4.05, 6.2, gone), t = z - ${f(DRIFT.top)}, d = sqrt(x * x * 0.85 + t * t + 0.10); return k * soft_(r - d + 0.16 * sin(x * 2.1 + z * 0.7) * sin(z * 1.7 + 0.6), mix(0.22, 0.5, gone)) - 0.02 - 0.34 * smoothstep(13.45, 13.95, z); }
 `;
 /** One foot of whoever has come in here before: where, which way, which foot. */
 export interface Print { x: number; z: number; yaw: number; left: boolean }
