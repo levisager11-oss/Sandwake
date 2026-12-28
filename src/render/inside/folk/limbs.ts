@@ -4,7 +4,7 @@ import { newBones, spin, type Bones } from "../../pilot/bones";
 import { AS, INDEX, INDEX_TIP, JOINTS, LAP, SLEEVE, TOOL } from "./form";
 import { FALLS_BY, HANGS, SAGS } from "./robes";
 
-export type Tool = "" | "jar" | "ladle" | "poker" | "needle";
+export type Tool = "" | "jar" | "ladle" | "poker" | "needle" | "rake" | "hammer";
 /** What hangs from each forearm swings like a small weight on a string. */
 export interface More { weights: Float64Array; was: Float64Array; there: boolean }
 export const newMore = (): More => ({ weights: new Float64Array(6), was: new Float64Array(6), there: false });

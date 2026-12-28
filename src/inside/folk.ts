@@ -2,13 +2,16 @@
 import type { P3 } from "./form";
 
 /** What somebody does. "stands", "sits" (on a seat), "squats" (cross-legged on the floor), "sleeps" (lying), "stirs" (a pot before them), "kneads" (on a table before them), "sews" (cloth on their lap), "tends" (a fire, with a stick),
- *  "carries" (a jar on the shoulder; also while walking), "studies" (something on a wall, close, now and then a hand goes to it), "beckons" (come with me), "points" (at `at`), "plays" (sits before the board; a hand goes to `at`), "turns" (a crank at `at`), "weaves" (at a loom, on what is at `at`), "winds" (wool, into a ball). */
-export type Does = "stands" | "sits" | "squats" | "sleeps" | "stirs" | "kneads" | "sews" | "tends" | "carries" | "studies" | "beckons" | "points" | "plays" | "turns" | "weaves" | "winds";
+ *  "carries" (a jar on the shoulder; also while walking), "studies" (something on a wall, close, now and then a hand goes to it), "beckons" (come with me), "points" (at `at`), "plays" (sits before the board; a hand goes to `at`), "turns" (a crank at `at`), "weaves" (at a loom, on what is at `at`), "winds" (wool, into a ball),
+ *  "rakes" (with a long iron in something that glows at `at`), "hammers" (what lies on an anvil at `at`). */
+export type Does = "stands" | "sits" | "squats" | "sleeps" | "stirs" | "kneads" | "sews" | "tends" | "carries" | "studies" | "beckons" | "points" | "plays" | "turns" | "weaves" | "winds" | "rakes" | "hammers";
 export type Mask = "leather" | "brass" | "glass" | "veil" | "green";
 export interface Somebody {
   /** Always the same for the same person: clothes, height and small habits follow from it. */
   id: number;
   mask: Mask;
+  /** Works at a fire: an apron of hide, sleeves turned up, gloves and boots. */
+  apron?: boolean;
   /** Where the feet are (or the middle of the seat, or of whoever lies), in the space of the house (m); where the body faces. */
   x: number; y: number; z: number; yaw: number;
   does: Does;
@@ -37,3 +40,9 @@ export interface Folk<Group> {
   readonly numbers: { triangles: number; calls: number; work: number };
   dispose(): void;
 }
+
+/** How a smith strikes, so that it is seen and heard at the same moment: three or four blows, a light one on the bare anvil, and a look at what has come of it. `n`: which stroke, `q`: how far it has got (the hammer lands at `LANDS`). */
+export const STROKE = 0.92, LANDS = 0.76;
+export function stroke(t: number): { n: number; q: number; much: number } { const k = t / STROKE, n = Math.floor(k), round = ((n % 7) + 7) % 7; return { n, q: k - n, much: round > 4 ? 0 : round === 4 ? 0.42 : 1 }; }
+/** How hard it has landed between two moments; 0: it has not. */
+export function landed(from: number, to: number): number { const a = Math.floor(from / STROKE - LANDS), b = Math.floor(to / STROKE - LANDS); return b > a ? stroke((b + LANDS) * STROKE).much : 0; }

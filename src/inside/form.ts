@@ -24,6 +24,8 @@ export interface Surface {
   loose?: boolean;
   /** How long it is along u and along v (m), where that cannot be measured: many small things in one surface. */
   spans?: readonly [number, number];
+  /** How large it lies on the light map (m, along u and v), if that shall be another size than its own: finer where light changes quickly, coarser far up in the dark. */
+  spread?: readonly [number, number];
   /** Darker or brighter from place to place: soot, damp, sand. 1 leaves it as it is. */
   soiled?(p: P3): number;
 }
@@ -97,7 +99,7 @@ export interface Chart { x: number; y: number; w: number; h: number }
 export function layOut(surfaces: readonly Surface[], side: number, edge = 2): { charts: Chart[]; dense: number } { const w = laying(surfaces, side, edge); for (;;) { const s = w.next(); if (s.done) return s.value; } }
 /** The same in small steps: for hundreds of pieces it takes a while. */
 function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generator<undefined, { charts: Chart[]; dense: number }> {
-  const sizes: [number, number][] = []; for (const s of surfaces) { sizes.push(s.loose ? [0.01, 0.01] : sizeOf(s)); if (sizes.length % 8 === 0) yield; }
+  const sizes: [number, number][] = []; for (const s of surfaces) { sizes.push(s.loose ? [0.01, 0.01] : s.spread ? [...s.spread] : sizeOf(s)); if (sizes.length % 8 === 0) yield; }
   const fits = (dense: number): Chart[] | null => {
     const charts: Chart[] = new Array(surfaces.length);
     const list = sizes.map(([w, h], k) => ({ k, w: Math.max(2, Math.ceil(w * dense)) + 2 * edge, h: Math.max(2, Math.ceil(h * dense)) + 2 * edge })).sort((a, b) => b.h - a.h || b.w - a.w || a.k - b.k);

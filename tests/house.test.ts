@@ -3,6 +3,7 @@ import { HIDDEN } from "../src/inside/dunes/hidden";
 import { LOOKOUT, STAIR, GALLERY, HALL } from "../src/inside/dunes/hall";
 import { dunesHouse } from "../src/inside/dunes/house";
 import type { House } from "../src/inside/house";
+import { HOUSES } from "../src/inside/kinds";
 import { newWalker, walk, type Legs, type Walker } from "../src/walk/walker";
 
 const none: Legs = { x: 0, y: 0, run: false, turn: 0, tilt: 0 }, all = (_k: number): boolean => true;
@@ -57,4 +58,8 @@ describe("the house in the dunes", () => {
     expect(go(h, w, 0, ...at(LOOKOUT.turn - 0.02, 12.2), 0.3)).toBe(true); expect(w.y).toBeCloseTo(HALL.floor, 1); for (let i = 0; i < 300; i++) { w.yaw = Math.PI - 0.1; step(h, w, { y: 1 }); } expect(w.y).toBeCloseTo(HALL.floor, 1); expect(Math.hypot(w.x, w.z)).toBeLessThan(HALL.r);
     for (let i = 0; i < 600; i++) { w.yaw = i * 0.02; step(h, w, { y: 1, run: true }); expect(w.y).toBeGreaterThan(HALL.floor - 0.3); } expect(go(h, w, 0, ...at(GALLERY.to - 0.3, 11), 0.5)).toBe(true);
   });
+});
+
+describe("the way the measuring button walks in every haven", () => {
+  it("goes round without touching anything", () => { for (const [kind, make] of Object.entries(HOUSES)) { const h = make!(0); let worst = 0, at = ""; for (let d = 0; d < 60; d += 0.25) { const p = h.stroll(d), y = h.floor(p.x, p.z, 0), q = { x: p.x, z: p.z }; h.solid(q, y > -90 ? y : 0, () => true); const off = Math.hypot(q.x - p.x, q.z - p.z); if (off > worst) { worst = off; at = `${kind} ${p.x.toFixed(2)},${y.toFixed(2)},${p.z.toFixed(2)}`; } } expect.soft(worst, at).toBeLessThan(0.05); } });
 });

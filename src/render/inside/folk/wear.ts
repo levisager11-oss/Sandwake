@@ -16,7 +16,7 @@ export const PIECES: Record<string, (t: Table) => void> = {
   apron: (t) => R.apron(t, WOOL), hide: (t) => R.apron(t, LEATHER), panels: R.panels, shawl: (t) => R.shawl(t), cloak: R.cloak, tail: (t) => R.tail(t), pouches: R.pouches, gourd: R.gourd, keys: R.keys, knife: R.knife, satchel: (t) => R.satchel(t), strap: (t) => R.satchel(t, false), beads: R.beads,
   under: H.under, high: (t) => H.wound(t, "high"), low: (t) => H.wound(t, "low"), slant: (t) => H.wound(t, "slant"), cowl: (t) => H.cowl(t, HEADCLOTH, 1.560), collar: (t) => H.cowl(t, HEADCLOTH, 1.625), veil: (t) => H.veil(t, HEADCLOTH, 1.330), tucked: (t) => H.veil(t, HEADCLOTH, 1.450), short: (t) => H.veil(t, HEADCLOTH, 1.470, 1.644), gauze: H.gauze,
   hood: (t) => H.hood(t, OVER, false), deep: (t) => H.hood(t, OVER, true), draped: H.draped, goggles: (t) => H.goggles(t, false, true), broadglass: (t) => H.goggles(t, true, true), hoodglass: (t) => H.goggles(t, true, false, 0.74), snout: H.snout, plate: H.plate, visor: (t) => H.visor(t, false), green: (t) => H.visor(t, true),
-  jar: T.jar, ladle: T.ladle, poker: T.poker, needle: T.needle, mending: T.mending,
+  jar: T.jar, ladle: T.ladle, poker: T.poker, needle: T.needle, mending: T.mending, rake: T.rake, hammer: T.hammer,
 };
 /** What somebody has on: pieces, some of them in another dye than they were cut for. */
 export type Worn = readonly (readonly [string, number?])[];
@@ -35,8 +35,10 @@ const DRESSES: readonly (readonly [Dye, Dye, Dye, Dye, Dye])[] = [
 ];
 const pick = <T>(list: readonly T[], r: number): T => list[Math.min(list.length - 1, Math.floor(r * list.length))];
 
-export function lookOf(id: number, mask: Mask): Look {
-  const r = dice(id * 7919 + 17), green = mask === "green", n = ((id % DRESSES.length) + DRESSES.length) % DRESSES.length, dress = green ? (["soot", "coal", "coal", "umber", "soot"] as const) : DRESSES[n];
+/** What suits somebody who stands before a fire all day: soot, ash, umber. */
+const SOOTY = [3, 9, 12, 13, 15] as const;
+export function lookOf(id: number, mask: Mask, apron = false): Look {
+  const r = dice(id * 7919 + 17), green = mask === "green", n = apron ? SOOTY[((id % SOOTY.length) + SOOTY.length) % SOOTY.length] : ((id % DRESSES.length) + DRESSES.length) % DRESSES.length, dress = green ? (["soot", "coal", "coal", "umber", "soot"] as const) : DRESSES[n];
   const tall = green ? 1.03 : 0.925 + 0.145 * (0.6 * r() + 0.4 * r()), broad = green ? 1.0 : 0.95 + 0.13 * r(), belly = green ? 0 : Math.max(0, r() * 1.5 - 0.6), old = !green && r() < 0.28;
   // The head, which goes with the mask.
   const top = green ? "deep" : mask === "leather" ? pick(["draped", "low", "slant", "draped"], r()) : mask === "brass" ? pick(["hood", "high", "slant", "hood"], r()) : mask === "glass" ? pick(["high", "hood", "low", "draped"], r()) : pick(["high", "slant", "low", "high"], r()), hooded = top === "hood" || top === "deep";
@@ -44,11 +46,11 @@ export function lookOf(id: number, mask: Mask): Look {
   if (green) worn.push(["green"]); else if (mask === "leather") worn.push(["snout"], ["goggles"]); else if (mask === "brass") worn.push(["plate"]); else if (mask === "glass") worn.push([hooded || top === "draped" ? "hoodglass" : r() < 0.55 ? "visor" : "broadglass"], ["short"], ["collar"]); else worn.push(["gauze"], [falls ? "veil" : "tucked"]);
   if (!hooded && mask !== "glass" && !falls) worn.push(["cowl"]);
   // Over the robe: a cloak, a cloth round the shoulders, two long panels, an apron, or nothing.
-  const cloak = green || r() < 0.34, over = green ? "cloak" : cloak ? "cloak" : top === "draped" ? pick(["panels", "none", "panels"], r()) : hooded ? pick(["panels", "none"], r()) : pick(["shawl", "panels", "shawl", "none"], r()); if (over !== "none") worn.push([over]); if (over === "cloak" && !hooded && top !== "draped") worn.push(["shawl"]);
+  const cloak = (green || r() < 0.34) && !apron, over = apron ? "none" : green ? "cloak" : cloak ? "cloak" : top === "draped" ? pick(["panels", "none", "panels"], r()) : hooded ? pick(["panels", "none"], r()) : pick(["shawl", "panels", "shawl", "none"], r()); if (over !== "none") worn.push([over]); if (over === "cloak" && !hooded && top !== "draped") worn.push(["shawl"]);
   if (over === "none" || over === "shawl" && r() < 0.5) worn.push(["lap"]);
-  const works = !cloak && r() < 0.5, sleeve = cloak ? "plain" : works ? pick(["rolled", "plain", "rolled"], r()) : pick(["bell", "bell", "plain"], r()); worn.push([sleeve, over === "none" && r() < 0.3 ? UNDER : ROBE], [r() < 0.6 ? "bands" : "guards"], [r() < 0.5 ? "bound" : "gloves"], [green || r() < 0.35 ? "boots" : "shoes"]);
+  const works = !cloak && r() < 0.5 || apron, sleeve = apron ? "rolled" : cloak ? "plain" : works ? pick(["rolled", "plain", "rolled"], r()) : pick(["bell", "bell", "plain"], r()); worn.push([sleeve, over === "none" && r() < 0.3 ? UNDER : ROBE], [r() < 0.6 && !apron ? "bands" : "guards"], [r() < 0.5 && !apron ? "bound" : "gloves"], [green || r() < 0.35 || apron ? "boots" : "shoes"]);
   const waist = green ? "belt" : pick(["sash", "broad", "belt", "sash"], r()); worn.push([waist]); if (waist !== "belt" && r() < 0.75 && over !== "panels") worn.push(["ends"]);
-  if (works && over !== "panels" && r() < 0.75) worn.push([r() < 0.4 ? "hide" : "apron", OVER]);
+  if (apron) worn.push(["hide", OVER]); else if (works && over !== "panels" && r() < 0.75) worn.push([r() < 0.4 ? "hide" : "apron", OVER]);
   // Small things: one or two.
   const things = green ? ["strap"] : cloak ? pick([["strap"], ["knife"], [], ["knife", "strap"], []], r()) : pick([["pouches"], ["gourd"], ["keys"], ["satchel"], ["knife", "pouches"], ["beads"], ["beads", "keys"], ["knife", "gourd"], []], r()); for (const t of things) worn.push([t]);
   const tail = hooded || falls || top === "draped" || r() < 0.35 ? "none" : r() < 0.5 && over !== "cloak" ? "back" : "breast"; if (tail !== "none") worn.push(["tail"]);

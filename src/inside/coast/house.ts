@@ -41,7 +41,7 @@ export function coastHouse(kind: number): House {
       // The sea under the hatch and before the windows; and the wind in the cracks of a door that nobody would take for one.
       { kind: "sea", part: BO, x: (BOATS.hatch[0] + BOATS.hatch[2]) / 2, y: BOATS.water, z: (BOATS.hatch[1] + BOATS.hatch[3]) / 2, much: 1 }, { kind: "sea", part: 0, x: 0, y: -3, z: -HALL.r - 1, much: 0.7 }, { kind: "draught", part: 0, x: Math.sin(parts[HI].turn) * shell(1), y: 1.0, z: Math.cos(parts[HI].turn) * shell(1), much: 0.9 }],
     echo: (k) => ({ "coast-hall": 0.72, "coast-hidden": 0.18, "coast-rest": 0.12, "coast-boats": 0.42 } as Record<string, number>)[parts[k].name] ?? 0.3,
-    stroll: (d) => { const a = d / 5.4; return { x: Math.sin(a) * 5.4, z: Math.cos(a) * 5.4, yaw: Math.PI * 2 - a + 0.5 }; },
+    stroll: (d) => { const a = d / 3.7; return { x: Math.sin(a) * 3.7, z: Math.cos(a) * 3.7, yaw: Math.PI * 2 - a + 0.5 }; },
     stands: [{ part: RE, x: 0.6, y: 0, z: 15.4 }, { part: BO, x: -1.0, y: 0, z: 15.6 }, { part: HI, x: 0, y: CABIN.low, z: 17.4 }],
     spots: coastSpots(space), cast: (c) => coastFolk(space, c),
   }; return house;

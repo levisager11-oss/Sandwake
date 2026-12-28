@@ -31,7 +31,7 @@ export function* tailor(): Generator<void, { store: Store; texture: ReturnType<t
 /** Everything about one figure but how it is drawn. */
 export interface One { id: number; mask: string; look: Look; doing: Doing; more: More; swing: Swing; stand: Stand; there: boolean; form: number; tool: Tool; held: [number, number][]; pieces: [string, number, number][]; k: number; /** How far the floor goes on as it is, in eight directions from the hips (m), and where that was asked last. */ round: Float32Array; asked: number[] }
 export function newOne(s: Somebody): One {
-  const look = lookOf(s.id, s.mask), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
+  const look = lookOf(s.id, s.mask, s.apron), bones = moreBones(); return { id: s.id, mask: s.mask, look, doing: newDoing(look.habit, bones), more: newMore(), swing: newSwing(look.hanging), stand: { x: 0, y: 0, z: 0, cos: 1, sin: 0, floor: 0, under: 0 }, there: false, form: 0, tool: "", held: [], pieces: [], k: look.tall, round: new Float32Array(8).fill(3), asked: [1e9, 0, 0] };
 }
 /** Moves a figure on and works out all of it. Nothing of this needs a graphics card. */
 export function move(o: One, s: Somebody, floor: (x: number, z: number, y: number) => number, dt: number, plain: boolean): void {
@@ -112,7 +112,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
     step(ms) {
       if (store) return true; const until = performance.now() + ms; let now = performance.now(), took = 0; do { const from = now, s = making.next(); if (s.done) { own.uWeave.value = s.value.texture.texture; store = s.value.store; const most_ = most * 3 * 6500; if (index.count < most_) index = new BufferAttribute(new Uint32Array(most_), 1); return true; } now = performance.now(); took = Math.max(took * 0.7, now - from); /* (Not begun any more if it would not be done in time.) */ } while (now + took < until); return false;
     },
-    update(who, light, floor, eye, _t, dt) {
+    update(who, light, floor, eye, t, dt) {
       if (!store) return; const began = performance.now(); let sewn = 0;
       for (let n = 0; n < most; n++) {
         const s = who[n] ?? null; let one = ones[n]; if (!s) { if (one) { ones[n] = null; listed = false; } continue; }
@@ -121,7 +121,7 @@ export function createFolk(o: FolkOptions): Folk<Group> {
           if (sewn > 1.4) { if (one) { ones[n] = null; listed = false; } continue; } const from = performance.now(); one = ones[n] = newOne(s); dress(one, n); sewn += performance.now() - from;
         }
         const far = Math.hypot(s.x - eye[0], s.y + 1 - eye[1], s.z - eye[2]), form = far > PLAIN * (one.form ? 0.94 : 1.06) ? 1 : 0; if (form !== one.form) { one.form = form; listed = false; }
-        if (!one.there) listed = false; move(one, s, floor, dt, form > 0); if (one.doing.tool !== one.tool) hands(one, n, one.doing.tool); around(one, floor); tell(one, s, data, n, light);
+        if (!one.there) listed = false; one.doing.clock = t; move(one, s, floor, dt, form > 0); if (one.doing.tool !== one.tool) hands(one, n, one.doing.tool); around(one, floor); tell(one, s, data, n, light);
       }
       if (!listed) list(); told.needsUpdate = true; numbers.work += (performance.now() - began - numbers.work) * 0.05;
     },

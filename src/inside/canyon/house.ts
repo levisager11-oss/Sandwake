@@ -38,7 +38,7 @@ export function canyonHouse(kind: number): House {
       // The air in the arches, and what comes up through the floor.
       ...BAYS.slice(1, 3).map((b) => { const p = front(b.s, 3, 0.2); return { kind: "wind" as const, part: 0, x: p[0], y: p[1], z: p[2], much: 0.8 }; }), { kind: "draught", part: 0, x: HATCH.x, y: L3 + 1.2, z: CLEFT.north, much: 0.9 }, { kind: "drip", part: DY, x: DYE.vats[1][0], y: L2 + 0.5, z: DYE.vats[1][1], much: 0.45 }, { kind: "sleeper", part: RE, x: REST.w + 0.65, y: L2 + 0.7, z: 17.6, much: 1 }],
     echo: (k) => [0.62, ...order.map(({ name }) => ({ "canyon-wool": 0.05, "canyon-dye": 0.42, "canyon-rest": 0.12 })[name]), 0.6][k] ?? 0.3,
-    stroll: (d) => along([[3.6, 4.4], [-1.4, 4.4], [-1.4, -2.6], [3.6, -2.6]], d),
+    stroll: (d) => along([[3.4, 4.3], [-1.0, 4.3], [-1.0, -2.6], [3.4, -2.6]], d),
     stands: [[WO, 0.0, 15.4], [DY, 0.05, 15.6], [RE, 0.9, 15.2], [TI, 0.7, 16.6]].map(([k, x, z]) => ({ part: k, x, y: k === TI ? L3 : L2, z })),
     spots: canyonSpots(space), cast: (c) => canyonFolk(space, c),
   };

@@ -5,13 +5,13 @@ import type { InsideName, Samples, SoundName } from "./samples";
 import { SMALL, TONGUE, type Mood, type Piece } from "./tongue";
 
 export type { Mood } from "./tongue";
-export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch";
+export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt";
 /** `far`: metres to it, `side`: -1 left to 1 right, `much`: 0 to 1, how high the fire burns, how fast the wheel turns, how hard it boils. */
 export interface Source { kind: SourceKind; far: number; side: number; much: number }
 /** `size`: 0 a small room full of cloth, 1 the great hall of stone. */
 export interface Room { size: number; sources: readonly Source[] }
-/** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling. */
-export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust";
+/** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling; `breath`: a great bellows sighs, and the fire roars; `clank`: a chain runs, and a slab of iron comes to rest; `anvil`: a blow on it. */
+export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** How much of a sound arrives straight from where it is made; `near`: up to where it is hardly lower. */
@@ -71,7 +71,7 @@ function answer(ctx: BaseAudioContext, long: number, dull: number, walls: readon
   return b;
 }
 /** Up to where each is hardly lower than close by (m), and how loud it is there. */
-const LANES: Record<SourceKind | "storm", readonly [near: number, loud: number]> = { fire: [2.4, 0.95], well: [2.6, 0.8], wheel: [3.4, 1.05], draught: [2.2, 0.8], bubbling: [1.4, 1.3], sleeper: [1.1, 1.3], drip: [1.8, 0.9], falls: [3.0, 1.0], sea: [3.2, 1.0], lens: [3.0, 0.9], loom: [2.4, 0.9], wind: [3.4, 0.8], winch: [3.0, 1.0], storm: [1e9, 1] };
+const LANES: Record<SourceKind | "storm", readonly [near: number, loud: number]> = { fire: [2.4, 0.95], well: [2.6, 0.8], wheel: [3.4, 1.05], draught: [2.2, 0.8], bubbling: [1.4, 1.3], sleeper: [1.1, 1.3], drip: [1.8, 0.9], falls: [3.0, 1.0], sea: [3.2, 1.0], lens: [3.0, 0.9], loom: [2.4, 0.9], wind: [3.4, 0.8], winch: [3.0, 1.0], melt: [2.8, 1.0], storm: [1e9, 1] };
 
 export interface Inside {
   /** Once a picture. `room` null: one is outside. `storm`: how much of one passes over the roof, 0 to 1. `on`: whether anybody hears it. */
@@ -147,6 +147,7 @@ export function createInside(): Inside {
     else if (kind === "bubbling") add("bandpass", 430, 1.1, 0.8);
     else if (kind === "sea") { add("lowpass", 260, 0.5, 0.45); add("bandpass", 620, 0.5, 0.7); add("bandpass", 2400, 0.5, 0.9); }
     else if (kind === "wind") { add("lowpass", 240, 0.5, 0.5); add("bandpass", 430, 1.6, 0.7); add("bandpass", 880, 2.4, 0.9); }
+    else if (kind === "melt") { add("lowpass", 95, 0.6, 0.6); add("bandpass", 310, 0.7, 0.7); add("highpass", 2600, 0.4, 1); }
     else if (kind === "winch") { add("bandpass", 330, 2.2, 0.5); add("bandpass", 1250, 0.7, 0.8); }
     else if (kind === "loom") add("lowpass", 200, 0.5, 0.4);
     else if (kind === "lens") { add("bandpass", 210, 1.4, 0.5); add("bandpass", 3100, 22, 0.8); add("bandpass", 4650, 30, 0.8); }
@@ -196,6 +197,10 @@ export function createInside(): Inside {
       // The whole canyon breathes at the arches: wide and low, and now and then it finds an edge to sing on.
       const g = clamp(0.5 + 0.5 * Math.sin(t * 0.47 + 1.8 * Math.sin(t * 0.13)) + 0.15 * Math.sin(t * 1.7), 0, 1); vol(0, 0.80 * v * (0.4 + 0.6 * g), 0.6); vol(1, 0.30 * v * g ** 2, 0.5); vol(2, 0.16 * v * g ** 4, 0.5); tone(1, 380 + 170 * g); tone(2, 800 + 260 * g);
       if (now) { l.wait = some(3, 8); if (g > 0.5) air(m, l.to, 0.16 * v, 420, 760, 300, some(0.3, 0.6), 0.8); }
+    } else if (kind === "melt") {
+      // Iron that runs: heavy and slow below, a fine hiss over it, and now and then a drop that bursts.
+      const g = 0.5 + 0.5 * Math.sin(t * 0.61 + 2.1 * Math.sin(t * 0.23)); vol(0, 0.62 * v * (0.75 + 0.25 * g), 0.5); vol(1, 0.15 * v * (0.6 + 0.4 * g), 0.4); vol(2, 0.022 * v * (0.6 + 0.4 * Math.sin(t * 3.1) ** 2), 0.2);
+      if (now) { l.wait = some(0.12, 0.9); const h = Math.random() ** 3; air(m, l.to, (0.05 + 0.22 * h) * v, some(1900, 5200), some(1200, 2600), 900, some(0.015, 0.05), 1.4); if (h > 0.5) ping(m, l.to, 0.12 * v, some(110, 170), 70, 0.10); }
     } else if (kind === "loom") {
       // The comb beats twice, the shuttle runs through, and after a while once more.
       vol(0, 0.03 * v, 0.4); if (now) { l.wait = some(1.7, 3.4); for (const late of [0, some(0.27, 0.34)]) { struck(m, l.to, 0.22 * v, some(118, 132), [[1, 1], [2.4, 0.5], [4.7, 0.22]], 0.11, late); air(m, l.to, 0.10 * v, 1500, 900, 500, 0.05, 0.9, late); } air(m, l.to, 0.12 * v, 700, 1900, 900, 0.32, 0.8, some(0.75, 0.95)); }
@@ -265,6 +270,9 @@ export function createInside(): Inside {
       else if (what === "sit") { air(m, at, 0.24, 700, 1300, 420, 0.45, 0.6); ping(m, at, 0.16 + 0.12 * v, 135, 62, 0.16, 0.30); air(m, at, 0.18, 420, 300, 180, 0.22, 0.8, 0.30); }
       else if (what === "rise") { air(m, at, 0.30, 380, 900, 1400, 0.4, 0.6); air(m, at, 0.17, 1700, 2600, 1500, 0.3, 0.7, 0.15); }
       else if (what === "tile") { const f = some(1850, 2050); struck(m, at, 0.05 + 0.13 * v, f, [[1, 1], [1.52, 0.6], [2.41, 0.45], [3.37, 0.2]], 0.34); air(m, at, 0.05 + 0.10 * v, 3200, 4200, 2600, 0.014, 1.2, 0, 0.1); air(m, at, 0.045, 2300, 3000, 2000, 0.4, 1.4, 0.1); }
+      else if (what === "breath") { air(m, at, 0.42 * (0.4 + 0.6 * v), 170, 430, 150, 1.9, 0.6); air(m, at, 0.10 * v, 900, 1700, 700, 1.5, 0.7, 0.15); for (let k = 0; k < 3; k++) struck(m, at, 0.05 * v, some(140, 210), [[1, 1], [1.7, 0.5]], 0.12, 0.1 + 0.35 * k + 0.2 * Math.random()); air(m, at, 0.50 * v, 120, 260, 90, 2.4, 0.5, 0.75); air(m, at, 0.13 * v, 500, 1100, 420, 1.9, 0.6, 0.85); }
+      else if (what === "clank") { for (let k = 0; k < 7; k++) struck(m, at, 0.16 * v * some(0.6, 1), some(520, 760), [[1, 1], [2.3, 0.6], [4.1, 0.35]], 0.09, 0.11 * k + 0.03 * Math.random()); struck(m, at, 0.42 * v, some(92, 104), [[1, 1], [2.1, 0.7], [3.7, 0.5], [6.2, 0.25]], 0.9, 0.86); ping(m, at, 0.5 * v, 74, 41, 0.45, 0.86); }
+      else if (what === "anvil") { const f = some(1010, 1035) * (v < 0.6 ? 1.02 : 1), long = v < 0.6 ? 0.9 : 0.34; struck(m, at, 0.10 + 0.24 * v, f, [[1, 1], [2.32, 0.7], [3.86, 0.42], [5.9, 0.2]], long); ping(m, at, 0.34 * v, 210, 95, 0.05); air(m, at, 0.10 * v, 3800, 2600, 1500, 0.012, 1.0, 0, 0.1); }
       else if (what === "wood") { struck(m, at, 0.14 + 0.32 * v, some(165, 230), [[1, 1], [2.76, 0.5], [5.4, 0.22]], 0.15); air(m, at, 0.10 + 0.2 * v, 900, 700, 400, 0.03, 1.1, 0, 0.1); }
       else { for (let k = 0; k < 3; k++) air(m, at, (0.16 + 0.30 * v) / (1 + 0.5 * k), some(2800, 3600), some(3600, 5200), 2400, some(0.7, 1.3), 0.5, 0.35 * k); for (let k = 0; k < 4 + 8 * v; k++) ping(m, at, some(0.015, 0.06), some(1800, 4200), 1500, 0.02, some(0.1, 1.6)); }
     },

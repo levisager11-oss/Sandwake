@@ -12,6 +12,7 @@ import { newGust, stepGust, type Gust } from "./inside/gust";
 import { createFinding, type Finding } from "./find";
 import { PIECES } from "./inside/tiles";
 import { WORKS } from "./render/inside/kinds";
+import { landed } from "./inside/folk";
 import type { Works } from "./render/inside/works";
 import { createDwellers, type Dwellers } from "./dwellers";
 import { createMatch, type Match } from "./match";
@@ -75,7 +76,7 @@ export interface Stay {
   drop(): void;
 }
 /** What is to be heard of a visit: whatever happens once, and who speaks. (It is what the sound of the game offers: see audio/index.ts.) */
-export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch", far: number, side: number, hard?: number): void }
+export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "breath" | "clank" | "anvil", far: number, side: number, hard?: number): void }
 /** How fast eyes get used to another room (1/s); how long it takes to sit down (s); after how long words and buttons go. */
 const USED = 1.1, SITS = 1.15, STILL = 4.5;
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -120,7 +121,7 @@ export function createStay(o: StayOptions): Stay {
     },
     get offer(): Offer | null {
       if (!w || moving || gazing) return null; if (seat) return sits >= 1 ? { says: "getUp" as const, act: gets } : null;
-      if (Math.abs(w.x) < 1.6 && w.y < 1 && w.z > (raising?.inside?.house.parts[0].room.gate.z ?? 1e9) - 1.5) return { says: "goOut" as const, act: stay.leave };
+      const hall = raising?.inside?.house, gate = hall?.parts[0].room.gate; if (hall && gate && Math.abs(w.x) < 1.6 && Math.abs(w.y - hall.floor(gate.x, gate.z, 0)) < 1 && w.z > gate.z - 1.5) return { says: "goOut" as const, act: stay.leave };
       const s = spots?.seat(w.x, w.y, w.z, w.yaw); if (!s) return null; const game = !!s.plays && lies, offer: Offer = { says: game ? "play" : "sitDown", act: () => { seat = game ? s : { ...s, plays: false }; early = !game && s.plays ? s : null; still = 0; o.ear.once("sit", 0, 0); if (game) plays(true); } }; return offer;
     },
     get also() { if (!seat?.plays || !match || sits < 1) return null; if (match.over) return { says: "oneMore" as const, act: () => match?.again() }; return match.says === null || match.says === "stonesTurn" || match.says === "stonesDots" ? { says: "howTo" as const, act: () => match?.explains() } : null; },
@@ -145,6 +146,7 @@ export function createStay(o: StayOptions): Stay {
         works?.step(!seat && input.holds && spots.works(me.x, me.y, me.z, me.yaw), dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard));
         if (!seat) for (const [k, z, x0, x1] of house.cloths) { house.into(k, guest.x, guest.z, was); house.into(k, me.x, me.z, now0); if ((was.z - z) * (now0.z - z) < 0 && now0.x > x0 && now0.x < x1) o.ear.once("cloth", 0.4, 0, Math.min(1, me.pace / 2)); }
         guest.x = me.x; guest.y = me.y; guest.z = me.z; guest.yaw = me.yaw; guest.pace = me.pace; life?.step(dt, guest); for (const q of life?.said ?? []) { const p = life!.people[q.who]; if (p && !o.ear.says(p.id % 12, q.mood, ...from(p.x, p.y + 1.5, p.z))) p.speaks = 0; }
+        for (const p of life?.people ?? []) if (p?.does === "hammers" && p.at && p.pace < 0.05) { const hard = landed(t - dt, t); if (hard > 0) { const [far, side] = from(p.at[0], p.at[1], p.at[2]); if (far < 24) o.ear.once("anvil", far, side, hard); } }
         room.size = allHeard(house, guest, works?.runs ?? 0, heard);
         // Whoever stands at the window and looks out for a moment sees what is there.
         looks = !seat && !moving && spots.window(me.x, me.y, me.z, me.yaw) ? looks + dt : 0; if (looks > 0.35) gaze(true);

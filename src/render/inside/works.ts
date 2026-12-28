@@ -3,7 +3,7 @@ import type { House } from "../../inside/house";
 import type { Inside } from "./index";
 
 /** What of it can be heard, from which place in the house, and how hard. */
-export type Hears = (what: "tile" | "pour" | "wood" | "stone", x: number, y: number, z: number, hard: number) => void;
+export type Hears = (what: "tile" | "pour" | "wood" | "stone" | "breath" | "clank", x: number, y: number, z: number, hard: number) => void;
 export interface Works {
   /** What is written on the ring while one stands at it (a key of the texts), and how far one has got with it, 0 to 1. */
   readonly says: "turnIt"; readonly much: number;
