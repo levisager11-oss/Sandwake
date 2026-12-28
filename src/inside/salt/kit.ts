@@ -18,11 +18,12 @@ export function shellOf(m: Make, w: number, z0: number, z1: number, wall: number
 /** The hole in such a vault over the place x, z: where it is and which way it looks. */
 export const inVault = (x: number, z: number, w: number, wall: number, rise: number): { at: P3; n: P3 } => { const y = wall + rise * Math.sqrt(1 - (x / w) ** 2), n: P3 = [x / w ** 2, (y - wall) / rise ** 2, 0], l = Math.hypot(...n); return { at: [x, y, z], n: [n[0] / l, n[1] / l, 0] }; };
 export const cone = (m: Make, name: string, x: number, y: number, z: number, s: number): void => m.turned(name, CUT, x, y, z, [[0.205 * s, 0], [0.200 * s, 0.05 * s], [0.115 * s, 0.34 * s], [0.040 * s, 0.56 * s], [0.004, 0.60 * s]], { round: 12, fine: 1 });
-/** Many small crystals in one piece: where each sits, how large it is and how it is turned. Four faces up and four down; they lie one behind the other along v, and between two of them the piece has no width. */
-export function crystals(m: Make, name: string, list: readonly { at: P3; r: number; way: P3; spin: number }[], stuff: Stuff = CRYSTAL): void {
+/** Many small crystals in one piece: where each sits, how large it is and how it is turned. Four faces up and four down (or `cubes`, as salt grows in still brine); they lie one behind the other along v, and between two of them the piece has no width. */
+export function crystals(m: Make, name: string, list: readonly { at: P3; r: number; way: P3; spin: number }[], stuff: Stuff = CRYSTAL, cubes = false): void {
   const rows: (P3 | P3[])[] = [];
   for (const { at, r, way, spin } of list) {
     const l = Math.hypot(...way), w: P3 = [way[0] / l, way[1] / l, way[2] / l], q: P3 = Math.abs(w[1]) < 0.8 ? [0, 1, 0] : [1, 0, 0], e0: P3 = [q[1] * w[2] - q[2] * w[1], q[2] * w[0] - q[0] * w[2], q[0] * w[1] - q[1] * w[0]], k = r / Math.hypot(...e0), e: P3 = [e0[0] * k, e0[1] * k, e0[2] * k], f: P3 = [w[1] * e[2] - w[2] * e[1], w[2] * e[0] - w[0] * e[2], w[0] * e[1] - w[1] * e[0]], on = (h: number): P3 => [at[0] + w[0] * h * r, at[1] + w[1] * h * r, at[2] + w[2] * h * r], mid = on(0.35);
+    if (cubes) { const flat = (h: number): P3[] => { const o = on(h); return [0, 1, 2, 3, 4].map((i): P3 => { const a = spin + TAU * (i % 4) / 4, c = Math.cos(a), s = Math.sin(a); return [o[0] + e[0] * c + f[0] * s, o[1] + e[1] * c + f[1] * s, o[2] + e[2] * c + f[2] * s]; }); }; rows.push(on(-0.70), flat(-0.70), flat(0.70), on(0.70)); continue; }
     rows.push(on(-0.55), [0, 1, 2, 3, 4].map((i): P3 => { const a = spin + TAU * (i % 4) / 4, c = Math.cos(a), s = Math.sin(a); return [mid[0] + e[0] * c + f[0] * s, mid[1] + e[1] * c + f[1] * s, mid[2] + e[2] * c + f[2] * s]; }), on(1.25));
   }
   strung(m, name, stuff, rows, 4);

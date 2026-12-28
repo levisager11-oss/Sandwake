@@ -20,7 +20,7 @@ export const VIEW = { x: -3.55, sill: 1.05, half: 0.62, high: 1.75 } as const;
 export const PANE = { half: 0.85, sill: 0.78, high: 3.05, deep: 0.40 } as const, ROSE = { y: 4.85, r: 2.15 } as const, FAN = { y: 6.35, r: 1.25 } as const;
 
 export const BLOCK: Stuff = of(ASHLAR, [0.885, 0.884, 0.876], 1, 0.05), CRUST: Stuff = of(WORN, [0.865, 0.863, 0.853], 0.9, 0.09), VAULT: Stuff = of(COURSES, [0.89, 0.889, 0.882], 0.8, 0.04), SMOOTH: Stuff = of(LIMED, [0.885, 0.884, 0.876], 1, 0.06), CUT: Stuff = of(WORN, [0.885, 0.884, 0.876], 0.8, 0.10, 0);
-const SINTER: Stuff = of(WORN, [0.93, 0.925, 0.91], 0.55, 0.22);
+const SINTER: Stuff = of(WORN, [0.93, 0.925, 0.91], 0.6, 0.235);
 export const BONE: Stuff = of(WORN, [0.71, 0.645, 0.545], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
@@ -113,10 +113,10 @@ export function saltHall(): Room {
     m.box(`rib foot ${e} ${k}`, BLOCK, e * (w - 0.27), 0, z, 0.27, 0.40, 0.34, 0, { top: CUT, worn: 0.05 });
   }
   { const n = 50, step = (z1 - z0) / n, body = (f: number): number => 0.155 + 0.075 * Math.abs(2 * f - 1) ** 2.2 - (f < 0.05 || f > 0.95 ? 0.05 : 0); // (a waist in the middle of each bone, and a gap between two of them)
-    m.add("backbone", BONE, 10, n * 5, (u, v) => { const s = v * n, f = s - Math.floor(s - 1e-9 * (v >= 1 ? 1 : 0)), r = body(clamp(f, 0, 1)), a = TAU * u; return [Math.sin(a) * r, RIDGE + Math.cos(a) * r, mix(z1 - 0.05, z0 + 0.05, v)]; }, (_, u, v) => [u * 1.2, v * 34]);
+    m.add("backbone", BONE, 9, n * 5, (u, v) => { const s = v * n, f = s - Math.floor(s - 1e-9 * (v >= 1 ? 1 : 0)), r = body(clamp(f, 0, 1)), a = TAU * u; return [Math.sin(a) * r, RIDGE + Math.cos(a) * r, mix(z1 - 0.05, z0 + 0.05, v)]; }, (_, u, v) => [u * 1.2, v * 34]);
     for (const e of [1, -1]) m.add(`fins ${e}`, BONE, n * 5, 2, (u, v) => { const s = u * n, f = s - Math.floor(s), l = 0.10 + 0.46 * Math.max(0, Math.cos((f - 0.5) * Math.PI * 1.25)) ** 1.6, q = v, x = mix(0.12, 0.12 + l, q); return [e * x, RIDGE - 0.03 - 0.10 * q * l / 0.56, e > 0 ? mix(z1, z0, u) : mix(z0, z1, u)]; }, (_, u, v) => [v * 0.5, u * 34]); void step; }
   // --- What people have put there: cones of salt drying on boards, blocks that have been cut, rakes, a sledge ----------------------------------------
-  const cone = (name: string, x: number, z: number, s: number, y = 0): void => m.turned(name, CUT, x, y, z, [[0.205 * s, 0], [0.200 * s, 0.05 * s], [0.115 * s, 0.34 * s], [0.040 * s, 0.56 * s], [0.004, 0.60 * s]], { round: 13, fine: 2 });
+  const cone = (name: string, x: number, z: number, s: number, y = 0): void => m.turned(name, CUT, x, y, z, [[0.205 * s, 0], [0.200 * s, 0.05 * s], [0.115 * s, 0.34 * s], [0.040 * s, 0.56 * s], [0.004, 0.60 * s]], { round: 12, fine: 2 });
   for (const [k, x, z, n] of [[0, -4.75, 11.0, 5], [1, 4.72, -2.1, 4], [2, -4.66, -14.35, 4]] as const) { m.box("board " + k, GREY_WOOD, x, 0.06, z, 0.42, 0.04, 0.30 * n, 0, { worn: 0.01 }); for (const f of [-1, 1]) m.box(`board foot ${k} ${f}`, GREY_WOOD, x, 0, z + f * 0.24 * n, 0.40, 0.06, 0.05, 0, { top: null }); for (let i = 0; i < n * 2; i++) { const row = i % 2 ? 0.20 : -0.20; if ((i * 7 + k * 3) % 9 === 4) continue; cone(`cone ${k} ${i}`, x + row + 0.02 * Math.sin(i * 5), z + (Math.floor(i / 2) - (n - 1) / 2) * 0.52 + 0.03 * Math.sin(i * 3 + k), 0.92 + 0.14 * Math.sin(i * 2.7 + k)); } }
   for (const [k, x, y, z, t] of [[0, 4.85, 0, 13.5, 0.10], [1, 4.80, 0, 14.25, -0.14], [2, 4.84, 0.30, 13.85, 0.30], [3, 4.9, 0, -10.2, 0.2], [4, 4.85, 0, -10.95, -0.1], [5, 4.88, 0.30, -10.55, 0.5]] as const) m.box("cut block " + k, BLOCK, x, y, z, 0.24, 0.30, 0.34, t, { top: CUT, worn: 0.03 });
   { const tool = (k: number, foot: P3, head: P3, rake: boolean): void => { m.log("shaft " + k, PALE_WOOD, foot, head, 0.017, 0.015, 6); const h: P3 = [foot[0], foot[1] + 0.03, foot[2]]; if (rake) { m.log("rake " + k, GREY_WOOD, [h[0], h[1], h[2] - 0.34], [h[0], h[1], h[2] + 0.34], 0.028, 0.028, 6); } else m.box("shovel " + k, GREY_WOOD, h[0], 0.004, h[2], 0.025, 0.34, 0.13, 0, { worn: 0.01 }); }; tool(0, [4.75, 0.02, 12.7], [5.52, 2.05, 12.55], true); tool(1, [4.95, 0.02, 11.95], [5.52, 1.9, 12.15], false); tool(2, [-4.9, 0.02, -5.0], [-5.5, 2.0, -5.15], true); tool(3, [-5.0, 0.02, -8.2], [-5.5, 1.85, -8.35], false); }
@@ -135,11 +135,11 @@ export function saltHall(): Room {
   // (And by night one burns on the sill of every second window.)
   for (const e of [-1, 1]) for (let k = 0; k < 8; k++) if ((k + (e > 0 ? 1 : 0)) % 2 === 0 && !SIDES.some((s) => s.side === e && Math.abs(s.z - z0 - bay * (k + 0.5)) < 0.1)) m.lamp([e * (w + 0.13), sill + 0.19, z0 + bay * (k + 0.5) + e * 0.42], 0.62, 0, true);
   // --- Where the roof has let water through for a hundred years, salt has come down the wall with it: folds that hang one over the other, and a mound at their foot --------------------
-  for (const [k, [e, zc, top, wide]] of ([[1, -9.17, 3.85, 0.34], [1, -0.66, 4.30, 0.27], [-1, 3.58, 4.34, 0.38], [-1, 9.17, 3.5, 0.30], [-1, -13.44, 4.1, 0.36]] as const).entries()) m.add("flow " + k, SINTER, 22, 22, (u, v) => {
-    const s = k * 2.7, x = 2 * u - 1, y = top * v ** 1.15, h = y / top, half = wide * (0.50 + 0.30 * Math.sin(h * 5 + s) * h + 0.62 * Math.exp(-h * 6.5) + 0.22 * (1 - h)) * (1 - 0.72 * smooth(0.72, 1, h)) * (1 + 0.10 * Math.sin(h * 23 + s + x * 2)), round_ = Math.max(0, 1 - x * x);
+  for (const [k, [e, zc, wide]] of ([[1, -9.19, 0.37], [1, -0.68, 0.33], [-1, 3.60, 0.38], [-1, 9.14, 0.35], [-1, -13.44, 0.38]] as const).entries()) m.add("flow " + k, SINTER, 20, 14, (u, v) => {
+    const s = k * 2.7, x = 2 * u - 1, h = v ** 1.1, y = (wall - 0.01) * h, side = wide * (0.90 + 0.30 * Math.exp(-h * 9) + 0.10 * Math.sin(h * 7 + s + Math.sign(x) * 1.7) + 0.07 * Math.sin(h * 19 + s * 2 + Math.sign(x)));
     // (Folds that run down and swing a little; and steps, where it has set for a while.)
-    const folds = 0.5 + 0.5 * Math.cos(x * 9.5 + 1.2 * Math.sin(h * 4.1 + s) + s), step = (h * 7 + 0.35 * Math.sin(x * 4 + s)) % 1, out = round_ ** 0.55 * (0.026 + 0.050 * folds * (1 - 0.6 * h) + 0.022 * (1 - step) ** 2 + 0.17 * Math.exp(-h * 9)) - 0.012;
-    return [e * (w - out), y, zc + e * (x * half + 0.05 * Math.sin(h * 3 + s))]; }, (p) => [p[2] * 0.9 + k, p[1] * 0.45]);
+    const folds = 0.5 + 0.5 * Math.cos(x * 12.5 + 0.9 * Math.sin(h * 4.1 + s) + s), step = (h * 6 + 0.45 * Math.sin(x * 5 + s) + 0.3 * k) % 1, out = Math.max(0, 1 - x ** 4) ** 0.7 * (0.018 + 0.052 * folds ** 1.5 + 0.030 * (1 - step) ** 3 + 0.15 * Math.exp(-h * 14)) - 0.008;
+    return [e * (w - out), y, zc + e * (x * side + 0.03 * Math.sin(h * 3 + s))]; }, (p) => [p[2] * 0.9 + k, p[1] * 0.45]);
   salted(surfaces);
   // --- For whoever walks ------------------------------------------------------------------------------------------------------------------
   const boxes: [number, number, number, number, number?][] = [], ways: [number, number, number, number][] = [[-w, z0, w, z1], [-gate, z1 - 0.9, gate, z1 + deep - 0.1]], feet: [number, number, number][] = []; for (let k = 1; k < 8; k++) for (const e of [-1, 1]) feet.push([e * (w - 0.30), z0 + bay * k, 0.36]);

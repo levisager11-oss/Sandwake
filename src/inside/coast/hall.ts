@@ -49,7 +49,7 @@ export function coastHall(): Room {
       add("gate way", { ...LIME, tint: [0.74, 0.70, 0.61] }, 26, 4, through((x, y, q) => q <= 0 ? on(0, x, y) : B(x, y, HALL.r + 0.15 + q), g, HALL.deep - 0.15), (_, u, v) => [v * HALL.deep + 1.1, u * (2 * HALL.tall + 2.2)]); m.level("gate floor", DECK, -1.3, 1.3, 8.2, end, 0, true); last().lay = (p) => [p[2], p[0]]; last().soiled = trodden;
       // Two leaves of heavy planks at its end, with bands of iron; between them stands the day.
       for (const e of [-1, 1]) { add("gate leaf " + e, DARK_STRAKES, 2, 4, (u, v) => { const x = e < 0 ? mix(-1.32, -0.012, u) : mix(0.012, 1.32, u); return B(x, 3.62 * v, end - 0.03); }, (_, u, v) => [v * 3.62 + e, u * 1.3]); for (const y of [0.55, 1.75, 2.95]) strut(m, `gate band ${e} ${y}`, BLACK_IRON, B(e * 0.10, y, end - 0.045), B(e * 1.24, y, end - 0.045), 0.10, 0.02, [0, 0, -1], { ends: [true, false] }); }
-      add("gate crack", { ...LIME, tint: [0.9, 0.9, 0.9] }, 1, 2, (u, v) => B(mix(-0.02, 0.02, u), 3.6 * v, end + 0.02)); last().gives = [1.6, 1.75, 1.9];
+      add("gate crack", { ...LIME, tint: [0.9, 0.9, 0.9] }, 1, 2, (u, v) => B(mix(-0.02, 0.02, u), 3.6 * v, end + 0.02)); last().lets = [0.17, 0.17, 0.17];
       for (const q of [9.35, 10.55]) { bar(m, "gate frame " + q, OAK, { way: (t) => { const [x, y] = arch(HALL.gate - 0.02, HALL.tall - 0.01, 0.42)(t); return B(x, y, q); }, face: (t) => { const [x, y] = arch(HALL.gate, HALL.tall, 0.42)(t), l = Math.hypot(x, Math.max(0, y - 2.4) + 1e-6); return y < 3.0 ? B(-Math.sign(x), 0, 0) : (B(-x / l, -(y - 2.4) / l, 0)); }, wide: 0.20, deep: 0.13, flat: true, n: 20, worn: 0.02 }); }
       continue;
     }

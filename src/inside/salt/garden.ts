@@ -5,10 +5,10 @@ import { BED, GREY_WOOD, LUCENT, THROUGH } from "./hall";
 import { BEYOND, BLOCK, CRYSTAL, crystals, CRUST, CUT, dicer, inVault, rods, salted, shellOf } from "./kit";
 
 export const GARDEN = { w: 3.0, z0: 14, z1: 20.6, wall: 2.9, rise: 1.5, /** The two troughs along the walls: from where to where, how wide, how high their rim is. */ trough: { a: 15.7, b: 20.0, wide: 0.85, high: 0.52 } } as const;
-/** What has grown on them: whiter than what grows out of the brine, and as smooth. */
-const FROST: Stuff = { ...CRYSTAL, tint: [0.97, 0.925, 0.86] };
+/** What has grown on them: whiter than what grows out of the brine, and as smooth. (The crust that has closed round the wood shines a little less: by that whoever draws it tells it from single crystals.) */
+const FROST: Stuff = { ...CRYSTAL, tint: [0.97, 0.925, 0.86] }, RIME: Stuff = { ...FROST, shine: 0.57 }, LEDGE: Stuff = { ...CUT, tint: [0.92, 0.925, 0.92], shine: 0.20 };
 /** Where boughs hang: x, how high their thick end is, z, how long they are, which way they lean, how old (how much has grown on them). */
-export const BOUGHS: readonly (readonly [number, number, number, number, number, number])[] = [[-1.45, 3.58, 16.5, 1.55, 0.6, 1.0], [-0.55, 3.75, 17.9, 1.75, 2.4, 1.0], [0.75, 3.70, 16.9, 1.60, 4.0, 0.9], [1.55, 3.45, 18.5, 1.45, 5.4, 1.0], [0.25, 3.85, 19.4, 1.70, 1.4, 1.0], [-1.65, 3.42, 19.3, 1.30, 3.2, 0.8], [1.95, 3.05, 16.35, 1.05, 0.2, 0.55]];
+export const BOUGHS: readonly (readonly [number, number, number, number, number, number])[] = [[-1.45, 3.62, 16.5, 1.55, 0.6, 1.0], [-0.55, 3.82, 17.9, 1.75, 2.4, 1.0], [0.75, 3.70, 16.9, 1.60, 4.0, 0.9], [1.55, 3.54, 18.5, 1.45, 5.4, 1.0], [0.25, 3.85, 19.4, 1.70, 1.4, 1.0], [-1.65, 3.42, 19.3, 1.30, 3.2, 0.8], [1.95, 3.11, 16.35, 1.05, 0.2, 0.55]];
 export function saltGarden(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), { w, z0, z1, wall, rise, trough: { a: ta, b: tb, wide, high } } = GARDEN, dice = dicer(4711);
   shellOf(m, w, z0, z1, wall, rise, ["back"]); openings.push({ kind: "hole", ...inVault(-0.55, 17.4, w, wall, rise), r: 0.34 }, { kind: "hole", ...inVault(0.8, 19.0, w, wall, rise), r: 0.22 });
@@ -19,9 +19,13 @@ export function saltGarden(): Room {
     const x0 = e * w, x1 = e * (w - wide);
     m.add("trough front " + e, CUT, 14, 3, (u, v) => { const z = e > 0 ? mix(ta, tb, u) : mix(tb, ta, u); return [x1 - e * 0.02 * Math.sin(z * 5 + v * 3) * v, high * v, z]; }, (p) => [p[2], p[1]]); for (const [n, z, d] of [["near", ta, -1], ["far", tb, 1]] as const) m.add(`trough ${n} ${e}`, CUT, 3, 2, (u, v) => { const k = (d < 0) === (e > 0) ? 1 - u : u; return [mix(x1, x0, d < 0 ? (e > 0 ? 1 - k : k) : k), high * v, z]; }, (p) => [p[0], p[1]]);
     m.add("trough rim " + e, CUT, 40, 5, (u, v) => { const t = v * Math.PI, z = e > 0 ? mix(ta - 0.02, tb + 0.02, u) : mix(tb + 0.02, ta - 0.02, u), o = 0.10 - 0.10 * Math.cos(t), n = 0.02 * Math.sin(z * 9) + 0.012 * Math.sin(z * 23 + 1); return [x1 + e * (o - 0.03 + n), high - 0.01 + (0.05 + n) * Math.sin(t) ** 0.6, z]; }, (_, u, v) => [u * 4.3, v * 0.3]);
-    m.add("trough inside " + e, BED, 14, 3, (u, v) => { const z = e > 0 ? mix(tb, ta, u) : mix(ta, tb, u); return [x1 + e * 0.14, mix(0.18, high, v), z]; }, (p) => [p[2], p[1]]); m.add("brine " + e, { skin: 1, size: 5, tint: [0.10, 0.155, 0.16], shine: 1, rough: 0 }, 3, 12, (u, v) => [mix(e > 0 ? x1 + 0.12 : x0, e > 0 ? x0 : x1 - 0.12, u), high - 0.12, mix(tb, ta, v)], (p) => [p[0], p[2]]);
-    // (Along the wall, where brine and air meet, it has grown thickest; and here and there out of the water.)
-    const list = Array.from({ length: 34 }, () => { const z = mix(ta + 0.1, tb - 0.1, dice()), near = dice() < 0.6; return { at: [near ? x0 - e * 0.03 : mix(x1 + e * 0.2, x0 - e * 0.1, dice()), high - 0.12 + (near ? 0.10 * dice() : 0), z] as P3, r: 0.035 + 0.055 * dice() ** 2, way: [-e * (near ? 0.8 : 0.1), 0.7 + dice(), dice() - 0.5] as P3, spin: dice() * 6 }; }); crystals(m, "grown " + e, list);
+    m.add("trough inside " + e, BED, 14, 3, (u, v) => { const z = e > 0 ? mix(tb, ta, u) : mix(ta, tb, u); return [x1 + e * 0.14, mix(0.18, high, v), z]; }, (p) => [p[2], p[1]]); m.add("brine " + e, { skin: 1, size: 5, tint: [0.075, 0.215, 0.185], shine: 1, rough: 0 }, 3, 12, (u, v) => [mix(e > 0 ? x1 + 0.12 : x0, e > 0 ? x0 : x1 - 0.12, u), high - 0.12, mix(tb, ta, v)], (p) => [p[0], p[2]]);
+    // Along the wall, where brine and air meet, it has grown for years: a ledge of crust, as thick as an arm and lumpy, that runs out into a thin ragged sheet on the water; and a narrower one along the rim.
+    const y0 = high - 0.12, ragged = (z: number, k: number): number => 0.5 + 0.22 * Math.sin(z * 3.1 + e * 2 + k) + 0.16 * Math.sin(z * 7.7 - e + k * 3) + 0.12 * Math.sin(z * 17.3 + k) + 0.07 * Math.sin(z * 41 + e), lump = (z: number, t: number): number => 1 + 0.30 * Math.sin(z * 11 + t * 3) * Math.sin(z * 5.3 + e) + 0.16 * Math.sin(z * 29 + t * 7);
+    for (const [k, from, dir, wide_, tall] of [[0, x0, -e, 0.30, 0.105], [1, x1 + e * 0.135, e, 0.15, 0.030]] as const) m.add(`ledge ${k} ${e}`, LEDGE, 84, 6, (u, v) => {
+      const z = dir * -1 > 0 ? mix(tb - 0.01, ta + 0.01, 1 - u) : mix(tb - 0.01, ta + 0.01, u), w = wide_ * ragged(z, k), t = 1 - v, body = tall * lump(z, t), q = t * w, h = body * Math.exp(-((q / (0.055 + 0.03 * k)) ** 2)) + 0.008 * (1 - t ** 6) * (0.7 + 0.5 * Math.sin(z * 23 + q * 40)); return [from + dir * q, y0 + (t > 0.999 ? -0.004 : h), z]; }, (p) => [p[2] * 1.3, p[0] * 1.3]);
+    // (On it stand cubes of clear salt, large ones where it is thickest, each grown into its neighbours.)
+    const list: Parameters<typeof crystals>[2][number][] = []; for (let i = 0; i < 36; i++) { const z = mix(ta + 0.08, tb - 0.08, dice()), w = 0.30 * ragged(z, 0), near = dice() ** 1.7, big = ragged(z, 0) > 0.55 ? 1 : 0.6, n = 1 + Math.floor(dice() * 3.4); for (let j = 0; j < n; j++) { const q = 0.03 + near * w * 0.72 + 0.03 * (dice() - 0.5), pz = z + 0.045 * (dice() - 0.5), r = (0.010 + 0.021 * dice() ** 2) * big * (1 - 0.45 * near); list.push({ at: [x0 - e * q, y0 + 0.105 * Math.exp(-((q / 0.055) ** 2)) + 0.004 + r * 0.25, pz], r, way: [0.7 * (dice() - 0.5), 1, 0.7 * (dice() - 0.5)], spin: dice() * 6 }); } } crystals(m, "grown " + e, list, CRYSTAL, true);
   }
   // --- The boughs ---------------------------------------------------------------------------------------------------------------------------------------------
   type Grown = { at: P3; r: number; way: P3; spin: number }; type Rod = Parameters<typeof rods>[3][number];
@@ -36,9 +40,9 @@ export function saltGarden(): Room {
       // (High up one still sees the wood. Below, salt has closed round it, thicker the longer it has hung in the brine.)
       const bare = depth ? 0 : 0.26 + 0.05 * Math.sin(n * 5), over = (t: number): number => r * (1 - 0.45 * t) + (0.005 + 0.008 * age) * clamp((t - bare) / 0.22, 0, 1) * (depth ? 0.8 : 1);
       if (!depth) wood.push({ way: along.slice(0, Math.ceil(steps * 0.6)), thick: (t) => r * (1.12 - 0.22 * t) * (t < 0.03 ? 0.8 : 1), lumps: 0.10, seed: n });
-      const from_ = Math.floor(steps * bare); salt[Math.min(depth, 2)].push({ way: along.slice(from_), thick: (t) => { const g = mix(bare, 1, t); return depth || t > 0.03 ? over(g) * (g > 0.97 ? 0.6 : 1) : r * 0.7; }, lumps: [0.17, 0.20, 0.24, 0.24][depth], seed: n * 40 + grown.length });
+      const from_ = Math.floor(steps * bare); salt[Math.min(depth, 2)].push({ way: along.slice(from_), thick: (t) => { const g = mix(bare, 1, t); return depth || t > 0.03 ? over(g) * (g > 0.97 ? 0.6 : 1) : r * 0.7; }, lumps: [0.11, 0.13, 0.16, 0.18][depth], seed: n * 40 + grown.length });
       // (Single crystals all along it, on every side.)
-      for (let i = Math.round(l * [18, 4, 0, 0][depth] * age); i > 0; i--) { const t = mix(bare + 0.08, 1, dice()), o = dice() * TAU, p = at(t), w: P3 = [Math.cos(o), 0.7 * (dice() - 0.5), Math.sin(o)], s = over(t) * 0.8; grown.push({ at: [p[0] + w[0] * s, p[1] + w[1] * s, p[2] + w[2] * s], r: (0.012 + 0.022 * dice() ** 2) * (depth ? 0.8 : 1) * (0.6 + 0.5 * age), way: w, spin: dice() * 6 }); }
+      for (let i = Math.round(l * [18, 5, 0, 0][depth] * age); i > 0; i--) { const t = mix(bare + 0.08, 1, dice()), o = dice() * TAU, p = at(t), w: P3 = [Math.cos(o), 0.7 * (dice() - 0.5), Math.sin(o)], s = over(t) * 0.8; grown.push({ at: [p[0] + w[0] * s, p[1] + w[1] * s, p[2] + w[2] * s], r: (0.007 + 0.017 * dice() ** 3) * (depth ? 0.8 : 1) * (0.6 + 0.5 * age), way: w, spin: dice() * 6 }); }
       if (depth < 3) {
         const forks = [5, 3, 2][depth]; for (let i = 0; i < forks; i++) {
           if (depth === 2 && dice() > 0.5 * age) continue; const t = (depth ? 0.30 : 0.36) + (depth ? 0.55 : 0.58) * (i + 0.3 * dice()) / Math.max(1, forks - 0.7), p = at(t), o = turn + i * 2.4 + depth * 1.7 + dice(), wide = depth ? 0.85 : 1.05;
@@ -48,7 +52,7 @@ export function saltGarden(): Room {
       if (depth) { const p = at(1), g = at(0.9); blossom(grown, p, [p[0] - g[0], p[1] - g[1], p[2] - g[2]], (0.021 + 0.015 * dice()) * (0.6 + 0.5 * age) * (depth > 2 ? 0.75 : 1), [0, 5, 3, 1][depth]); }
     };
     limb([x, y, z], [0.22 * Math.cos(turn), -1, 0.22 * Math.sin(turn)], long, 0.030 + 0.005 * (n % 3), 0);
-    rods(m, "bough " + n, WOOD, wood, 7); for (const [k, round] of [8, 5, 4].entries()) rods(m, `crust ${n} ${k}`, FROST, salt[k], round); for (let i = 0; i * 60 < grown.length; i++) crystals(m, `blossom ${n} ${i}`, grown.slice(i * 60, i * 60 + 60), FROST);
+    rods(m, "bough " + n, WOOD, wood, 7); for (const [k, round] of [8, 5, 4].entries()) rods(m, `crust ${n} ${k}`, RIME, salt[k], round); for (let i = 0; i * 60 < grown.length; i++) crystals(m, `blossom ${n} ${i}`, grown.slice(i * 60, i * 60 + 60), FROST);
     const top = wall + rise * Math.sqrt(Math.max(0, 1 - (x / w) ** 2)); m.log("line " + n, woven([0.42, 0.35, 0.24]), [x, y - 0.03, z], [x, top, z], 0.007, 0.007, 4); m.turned("knot " + n, woven([0.42, 0.35, 0.24]), x + 0.01 * Math.cos(turn), y - 0.11, z + 0.01 * Math.sin(turn), [[0.034, 0], [0.043, 0.012], [0.040, 0.030], [0.044, 0.048], [0.034, 0.062]], { round: 9, fine: 1 });
   });
   // --- A pole over each trough with young twigs in the brine; a ladder, a basket with dry wood, one bough laid on a white cloth -----------------------------------
@@ -61,5 +65,5 @@ export function saltGarden(): Room {
   m.lamp([-1.1, 1.72, 15.4], 0.6, 1.9); m.lamp([0.55, 0.20, 18.55], 0.5, 0, true); m.lamp([-0.5, 0.20, 16.9], 0.5, 0, true); m.lamp([1.05, 1.9, 19.9], 0.6, 1.9); void IRON; void CRUST;
   salted(surfaces);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[-0.75, 20.1, 0.27], [0.55, 18.55, 0.10], [-0.5, 16.9, 0.10]], boxes: [[-w + wide / 2, (ta + tb) / 2, wide / 2 + 0.02, (tb - ta) / 2 + 0.2], [w - wide / 2, (ta + tb) / 2, wide / 2 + 0.02, (tb - ta) / 2 + 0.2], [0.95, 20.2, 0.24, 0.40], [1.62, 14.62, 0.64, 0.32]] });
-  return { name: "salt-garden", beyond: BEYOND, surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [2.3, 4.6], burn: [0.16, 0.36], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.4, 13.4], to: [2.6, 3.4, 20.2], step: 0.75, up: 1.0 } };
+  return { name: "salt-garden", beyond: BEYOND, surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, bounces: 6, eyes: [3.8, 3.8], burn: [0.12, 0.44], white: [0.90, 1.0, 1.22], probes: { from: [-2.6, 0.4, 13.4], to: [2.6, 3.4, 20.2], step: 0.75, up: 1.0 } };
 }

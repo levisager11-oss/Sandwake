@@ -66,6 +66,8 @@ const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
       vec4 grown = textureGrad(uStone, vec3(lay * vec2(0.42, 0.83) + 0.5, 3.0), lx * vec2(0.42, 0.83), ly * vec2(0.42, 0.83)); float crust_ = smoothstep(-0.04, 0.10, (0.10 + 0.34 * here * here + 1.6 * far_ - vPos.y) * 0.5 + (grown.b - 0.5) * 0.28) * step(-0.2, vPos.y); colour = mix(colour, vec3(0.93, 0.925, 0.91) * (0.66 + 0.5 * grown.b), crust_ * 0.8); slope = mix(slope, (grown.rg - 0.5) * 3.6, crust_ * 0.85); shade = mix(shade, 0.7 + 0.4 * grown.b, crust_ * 0.7); passes *= 1.0 - 0.7 * crust_;
     }
   }
+  // (Salt that has run down and set is the whitest there is, and thin.)
+  if (skin == 13 && vHow.z > 0.23 && vHow.z < 0.24) { colour = mix(vec3(0.95, 0.945, 0.93) * (0.62 + 0.62 * g.a), colour, 0.25); passes = vec3(0.150, 0.088, 0.042) * (0.35 + 1.1 * g.a) * smoothstep(-0.1, 0.9, 1.0 - 0.8 * abs(n.z)); }
   if (skin == 12) shade = mix(shade, 1.0, 0.45);
 #ifdef GLOWS
   if (vGlow.w > 1.5 && vGlow.w < 2.5) { colour = vTint * (0.70 + 0.4 * g.a); slope *= 0.2; shade = 1.0; smooth_ = 0.22; }
@@ -90,7 +92,7 @@ const FLOOR = /* glsl */`  if (n.y > 0.9 && vPos.y > -0.02 && vPos.y < 0.004 && 
   }
 `;
 /** Crystals: every face is flat and flashes when it stands right to a lamp; a little light goes through them. Shells: ribs from the hinge outwards, and the rings of their years. */
-const GROWN = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { vec3 face = normalize(cross(px, py) + 1e-9); face *= sign(dot(face, v) + 1e-6); tilt += (face - n) * 0.92; slope *= 0.2; colour *= 0.92 + 0.22 * fract(sin(dot(floor(face * 7.0), vec3(12.9, 78.2, 37.7))) * 4375.5); }
+const GROWN = /* glsl */`  if (skin == 13 && vHow.z > 0.55) { vec3 face = normalize(cross(px, py) + 1e-9); face *= sign(dot(face, v) + 1e-6); tilt += (face - n) * (vHow.z < 0.585 ? 0.40 : 0.92); slope *= 0.2; colour *= 0.92 + 0.22 * fract(sin(dot(floor(face * 7.0), vec3(12.9, 78.2, 37.7))) * 4375.5); }
   else if (skin == 13 && vHow.z > 0.33 && vHow.z < 0.35) { float rib_ = vLay.x * 15.0, wr = abs(lx.x) * 15.0 + abs(ly.x) * 15.0, fine_ = clamp(0.8 / max(wr, 1e-3) - 0.4, 0.0, 1.0), years = vLay.y * 9.0 + 0.4 * sin(vLay.y * 31.0); slope = vec2(cos(rib_ * 6.2832) * 0.75, 0.0) * fine_; colour *= (1.0 - 0.20 * fine_ * (0.5 + 0.5 * sin(rib_ * 6.2832))) * (1.0 - 0.16 * smoothstep(0.6, 1.0, abs(fract(years) - 0.5) * 2.0)) * mix(0.72, 1.08, smoothstep(0.0, 0.55, vLay.y)); }
 `;
 /** A lump of rose salt with a lamp in it: honey where that is near, deep rose where the salt is thick; clouds in it, layers, and here and there a crack that catches the light. (How near the lamp is stands in its tint: rest.ts.) */
@@ -112,6 +114,10 @@ const DEEP = 0.17, deepens = (l: number, night: number): number => 1 + (1.12 * l
 const NIGHTLY = /* glsl */`  { float night_ = smoothstep(0.10, 0.30, uLampTint.g); if (night_ > 0.0) { float l = lamps.g / uLampTint.g, green = max(lamps.g - 0.71 * lamps.r, 0.0) * step(0.0, vPos.y); vec3 warm = lamps - green * vec3(0.25, 1.0, 0.85); warm *= 1.12 * l * l / (l * l + ${f(DEEP)}) + 0.05;
     float runs2 = green > 0.002 ? net(vPos.xz * 0.62 + vPos.y * vec2(0.35, 0.22) * step(abs(n.y), 0.9), uSeconds * 0.8) : 0.0; vec3 water = green * vec3(0.22, 1.0, 0.82) * (0.22 + 2.1 * runs2); c += colour * shade * night_ * (warm + water - lamps); } }
 `;
+/** The rooms beside it by night: the same, without the water. */
+const DIM = 0.45, dims = (l: number, night: number): number => 1 + (1.22 * l * l / (l * l + DIM) + 0.06 - 1) * night;
+const DIMLY = /* glsl */`  { float night_ = smoothstep(0.14, 0.32, uLampTint.g), l = lamps.g / max(uLampTint.g, 0.01); c += colour * shade * lamps * night_ * (1.22 * l * l / (l * l + ${f(DIM)}) - 0.94); }
+`;
 const ASIDE = LOW_SUN("n.z < 0.5 && vPos.z > 14.05");
 /** All other rooms of the house. */
 export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", comes, own: { head: SALTED_HEAD, stuff: SALTED + GROWN, glows: ROSE_SALT, last: ASIDE + FLASHES } };
@@ -128,7 +134,7 @@ const FROSTED = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) {
 const BACKLIT = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) { vec3 pane = vec3(0.0, 1.62, ${f(GARDEN.z1 + 0.37)}) - vPos; float far = length(pane), through = pow(max(dot(-v, pane / far), 0.0), 5.0); c += vTint * uSkyTint * through * 0.38 * (0.45 + 0.9 * edge + 0.5 * (1.0 - abs(dot(N, v)))) / (0.6 + 0.16 * far); }
 `;
 /** The garden has a pane like those of the hall. */
-export const SALT_GARDEN: Look = { ...SALT_ROOM, own: { head: SALTED_HEAD, stuff: SALTED + GROWN + FROSTED, glows: PANES, last: ASIDE + FLASHES + BACKLIT } };
+export const SALT_GARDEN: Look = { ...SALT_ROOM, deepens: dims, own: { head: SALTED_HEAD, stuff: SALTED + GROWN + FROSTED, glows: DIMLY + PANES, last: ASIDE + FLASHES + BACKLIT } };
 /** Everything that lies in the water. */
 const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
   if (pool >= 0) {

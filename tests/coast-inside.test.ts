@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { KEEPER } from "../src/inside/coast/hall";
 import { CABIN, tableAt } from "../src/inside/coast/hidden";
 import { coastHouse } from "../src/inside/coast/house";
-import { AWAY, FAST, moveLeaf, newLens, STAYS, turnLens } from "../src/inside/coast/lamp";
+import { AWAY, DRIVE, FAST, moveLeaf, newClockwork, newLens, runClockwork, STAYS, turnLens } from "../src/inside/coast/lamp";
 import { climb, HALL, HELIX, HIGH, inBay, LOOKOUT, SECRET, shell, WHEEL } from "../src/inside/coast/shape";
 import type { House } from "../src/inside/house";
 import { keepOut } from "../src/inside/keep";
@@ -99,6 +99,19 @@ describe("the people of a house in the sea", () => {
 });
 
 describe("the lens", () => {
+  const F = Math.PI / 2, dt = 1 / 60, fromHer = (a: number): number => Math.abs(a - Math.round(a / F) * F);
+  it("goes round by clockwork at night, and that finds nothing; by day it stands still", () => {
+    const l = newLens(), c = newClockwork(); let glints = 0, was = 0, gone = 0; for (let t = 0; t < 60; t += dt) { const w = l.turn, o = c.off; turnLens(l, false, dt); runClockwork(c, l, w, false, 1, dt); gone += (c.off - o + F) % F; if (c.glint > 0.5 && was <= 0.5) glints++; was = c.glint; } expect(l.turn).toBe(-AWAY); expect(l.found).toBe(false); expect(gone).toBeGreaterThan(50 * DRIVE); expect(glints).toBeGreaterThanOrEqual(3);
+    for (let t = 0; t < 30; t += dt) runClockwork(c, l, l.turn, false, 0, dt); expect(fromHer(c.off)).toBeLessThan(1e-6); const d = newClockwork(); for (let t = 0; t < 60; t += dt) runClockwork(d, l, l.turn, false, 0, dt); expect(d.off).toBe(0);
+  });
+  it("whenever one takes hold of the wheel at night, the beam that comes next is on her when it catches, and it never runs away from one's hands", () => {
+    for (let n = 0; n < 40; n++) {
+      const l = newLens(), c = newClockwork(), step = (held: boolean): string | null => { const w = l.turn, what = turnLens(l, held, dt); runClockwork(c, l, w, held, 1, dt); return what; }; for (let t = 0; t < 3 + n * 0.9; t += dt) step(false);
+      // (Some let go half way, and go on after a while.)
+      if (n % 3 === 1) { for (let t = 0; t < 3; t += dt) step(true); for (let t = 0; t < 1 + (n % 7); t += dt) step(false); }
+      for (let k = 0; k < 2; k++) { let last = l.turn + c.off, fastest = 0, what: string | null = null; const from = last; for (let t = 0; t < 25 && what !== "catches"; t += dt) { what = step(true); const at = l.turn + c.off; expect(at, `begun after ${n}`).toBeGreaterThanOrEqual((what === "catches" ? at : last) - 1e-9); if (what !== "catches") { fastest = Math.max(fastest, (at - last) / dt); last = at; } } expect(what).toBe("catches"); expect(fromHer(last), `begun after ${n}`).toBeLessThan(0.06); expect(last - from).toBeGreaterThan(0.25); expect(last - from).toBeLessThan(2.5); expect(fastest).toBeLessThan(1.1); expect(c.off).toBe(0); for (let t = 0; t < STAYS - 0.2; t += dt) step(true); expect(l.shines).toBeGreaterThan(0.95); }
+    }
+  });
   it("turns slowly under one's hand, catches where its beam falls on her, and stays there; then the door is ajar", () => {
     const l = newLens(); let t = 0, caught = 0, teeth = 0; for (; t < 30 && !caught; t += 1 / 60) { const w = turnLens(l, true, 1 / 60); if (w === "catches") caught = t; if (w === "tooth") teeth++; expect(l.speed).toBeLessThanOrEqual(FAST); moveLeaf(l, 9, 1 / 60); if (!caught) expect(l.leaf).toBe(0); } expect(caught).toBeGreaterThan(5); expect(caught).toBeLessThan(12); expect(teeth).toBeGreaterThan(5); expect(l.turn).toBeCloseTo(0, 5); expect(l.found).toBe(true);
     for (let i = 0; i < 60 * (STAYS - 0.5); i++) { turnLens(l, true, 1 / 60); moveLeaf(l, 9, 1 / 60); } expect(l.turn).toBeCloseTo(0, 5); expect(l.shines).toBeGreaterThan(0.95); expect(l.leaf).toBeCloseTo(0.2, 2); for (let i = 0; i < 60 * 6; i++) turnLens(l, true, 1 / 60); expect(l.turn).toBeGreaterThan(0.3); expect(l.shines).toBeLessThan(0.1); expect(AWAY).toBeGreaterThan(1);

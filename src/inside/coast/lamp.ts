@@ -39,6 +39,8 @@ export function runClockwork(c: Clockwork, l: Lens, was: number, held: boolean, 
     c.to ??= Math.ceil((c.off - 0.5 * left) / FOURTH - 1e-9) * FOURTH; c.speed = 0; c.waits = LEAVES; if (left - moved < 1e-9) { c.off = 0; c.to = null; c.waits = 0; } else c.off += (c.to - c.off) * moved / left;
   } else if (!held && (c.waits = Math.max(0, c.waits - dt)) <= 0) {
     c.to = null; const drives = l.rests <= 0 && night > 0.3; c.speed += ((drives ? DRIVE : 0) - c.speed) * (1 - Math.exp(-0.9 * dt)); c.off += c.speed * dt; if (night <= 0.3) c.off += clamp(Math.round(c.off / FOURTH) * FOURTH - c.off, -0.2 * dt, 0.2 * dt);
+    // (It looks the same after every quarter: more need not be kept.)
+    if (c.off >= FOURTH - 1e-9) c.off = Math.max(0, c.off - FOURTH);
   }
   const at = l.turn + c.off, away = Math.abs(at - Math.round(at / FOURTH) * FOURTH), want = night > 0.3 && c.off !== 0 && l.shines < 0.05 ? smooth(0.085, 0.02, away) : 0; c.glint += (want - c.glint) * (1 - Math.exp(-(want > c.glint ? 5 : 3) * dt));
 }

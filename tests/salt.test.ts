@@ -41,6 +41,12 @@ describe("the white house", () => {
     const h = saltHouse(0), H = at(h, "salt-shells"); expect(h.seen(H, 0, -8)).toBe(false); h.opened = 1; expect(h.seen(H, 0, -8)).toBe(true); expect(h.seen(H, 0, 10)).toBe(false); for (const k of [1, 2, 3]) { const o = { x: 0, z: 0 }; h.back(k, 0, 10, o); expect(h.seen(k, o.x, o.z)).toBe(true); h.back(k, 0, 16, o); expect(h.part(o.x, o.z)).toBe(k); expect(h.seen(0, o.x, o.z)).toBe(true); expect(h.seen(H, o.x, o.z)).toBe(false); }
   });
 });
+describe("the garden", () => {
+  it("nowhere hangs a bough so low that somebody has it in their face, least of all where one works", () => {
+    const h = saltHouse(0), { room } = h.parts[at(h, "salt-garden")], hangs = room.surfaces.filter((s) => /^(bough|crust|blossom)/.test(s.name)); let low = 9, beside = 9; expect(hangs.length).toBeGreaterThan(20);
+    for (const s of hangs) for (let i = 0; i <= s.nu; i++) for (let j = 0; j <= s.nv; j++) { const [x, y, z] = s.at(i / s.nu, j / s.nv), p = { x, z }; room.solid(p, 0); if (Math.hypot(p.x - x, p.z - z) < 0.3) low = Math.min(low, y); for (const [wx, wz] of [[1.73, 17.35], [-1.73, 18.4]]) if (Math.hypot(x - wx, z - wz) < 0.45) beside = Math.min(beside, y); } expect(low).toBeGreaterThan(1.93); expect(beside).toBeGreaterThan(2.2);
+  });
+});
 describe("the sluices", () => {
   it("one turns the wheel for a while; then the pools run, the basin runs dry, and the hatch opens", () => {
     const s = newSluice(), what: (string | null)[] = []; let t = 0; for (; t < TURNS + 1.2; t += DT) what.push(stepSluice(s, true, DT)); expect(s.up).toBe(1); expect(s.runs).toBeGreaterThan(0.5); const before = [...s.levels]; for (; t < 30; t += DT) what.push(stepSluice(s, false, DT));
