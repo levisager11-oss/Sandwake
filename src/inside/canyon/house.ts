@@ -28,7 +28,7 @@ export function canyonHouse(kind: number): House {
       if (now === 0 && y < (k === TI ? L3 : L2) + 0.5) return false;
       // Through a door one sees as far to the side as the way through the wall allows.
       const through = (j: number, half: number): boolean => { into(j, x, z, q); return Math.abs(q.x) < half + 0.35 + 2 * half / DEEP * Math.max(0, WALL - q.z, q.z - DOORWAY.room); };
-      if (now === TI) { into(TI, x, z, q); return k === 0 && q.z < TIDE.z - 1.0; } if (k === TI) { if (now !== 0) return false; into(TI, x, z, q); return q.z > 7.2 && through(TI, HATCH.half); }
+      if (now === TI) { into(TI, x, z, q); return k === 0 && q.z < TIDE.z - 1.0; } if (k === TI) { if (now !== 0) return false; into(TI, x, z, q); return q.z > 4.5 && through(TI, HATCH.half); }
       return now === 0 ? through(k, DOOR.half) : through(now, DOOR.half) && (k === 0 || through(k, DOOR.half));
     },
     doors, way(k, out) { back(k, 0, DOORWAY.wall, out); },

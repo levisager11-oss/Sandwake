@@ -30,7 +30,7 @@ export function woven(x: number): number { const k = clamp((x - LOOM.x0) / (LOOM
 export const STAIR1 = { x0: 5.4, x1: 6.6, z0: 4.4, z1: -1.0 } as const, STAIR2 = { s0: 2.0, s1: 7.4, o: 1.4 } as const;
 export const climb1 = (z: number): number => clamp((STAIR1.z0 - z) / (STAIR1.z0 - STAIR1.z1), 0, 1) * L2, climb2 = (s: number): number => L2 + clamp((s - STAIR2.s0) / (STAIR2.s1 - STAIR2.s0), 0, 1) * (L3 - L2);
 /** The gallery on the second floor: its edge towards the hall in the east, that over the gate; the well of the stair. And the one high up along the front: how wide it is at its end, how wide before that, and up to where. */
-export const GALLERY = { west: 3.85, north: 4.4, well: [STAIR1.x0, STAIR1.z1, 1.9], top: 1.6, broad: 2.55, till: 10.1 } as const;
+export const GALLERY = { west: 3.85, north: 4.4, well: [STAIR1.x0, STAIR1.z1, 1.9], top: 1.38, broad: 2.55, till: 10.1 } as const;
 /** The three doors on the second floor (turned as their parts are; the middle of their space), and the hanging high up behind which the rock is open. */
 export const DOORS = [{ turn: Math.PI / 2, x: CLEFT.east - 12.6, z: -3.3 }, { turn: Math.PI / 2, x: CLEFT.east - 12.6, z: 3.3 }, { turn: Math.PI, x: 5.85, z: CLEFT.north + 12.6 }] as const;
 export const HATCH = { x: -4.62, half: 0.60, tall: 2.05 } as const;
