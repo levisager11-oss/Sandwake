@@ -387,7 +387,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (To the stair beside Varrak without the six tiles: nothing of it is kept.)
     trial = kind === "sea"; slid = false; if (kind === "sea") {
       void stage.early(places.opens()); const { x, z, heading } = beforeStair(); wish = false;
-      void travel(() => { change(settings.craft); return begin(x - Math.sin(heading) * 60, z + Math.cos(heading) * 60, heading, 50); }, settings.free.hour).then((there) => { if (!there || flying) return; Object.assign(f, standing(x, z, heading)); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true; });
+      void travel(() => { change(settings.craft); return begin(x - Math.sin(heading) * 60, z + Math.cos(heading) * 60, heading, 50); }, 9.4 /* (while the sun is on it) */).then((there) => { if (!there || flying) return; Object.assign(f, standing(x, z, heading)); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true; });
       return;
     }
     wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); if (!h) return f; /* (Well over its table, which may stand high on stilts.) */ const x = h.x - Math.sin(h.wall) * 60, z = h.z + Math.cos(h.wall) * 60; return begin(x, z, h.wall, Math.max(60, h.table.top - height(x, z) + 45)); }, settings.free.hour).then((there) => {
