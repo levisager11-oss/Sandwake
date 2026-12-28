@@ -96,4 +96,4 @@ for k, make in enumerate((lava, brick, plates, slag)):
 all_ = [(r * 255).round().astype(np.uint8) for r in rows]
 if len(sys.argv) > 1: Image.fromarray(all_[0]).save(sys.argv[2]); sys.exit()
 # (One file for each kind: a phone takes them in one after the other, without holding up a picture.)
-for k, r in enumerate(all_): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/iron-%d.webp" % k); Image.fromarray(np.stack([r] * 3, -1)).save(to, quality=69, method=6); print(k, r.shape, os.path.getsize(to) // 1024, "KB")
+for k, r in enumerate(all_): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/iron-%d.webp" % k); Image.fromarray(np.stack([r] * 3, -1)).save(to, quality=66, method=6); print(k, r.shape, os.path.getsize(to) // 1024, "KB")
