@@ -60,7 +60,7 @@ export interface Stay {
   /** And something else, on a second button. */
   readonly also: Offer | null;
   /** What one can hold on to: the wheel, or what lies on the pillar; and how far one has got with it, 0 to 1. */
-  readonly clasp: { says: "turnIt" | "pickUp"; much: number } | null;
+  readonly clasp: { says: "turnIt" | "pullIt" | "pickUp"; much: number } | null;
   /** Out again; `then`: at the moment when nothing can be seen. */
   leave(then?: () => void): void;
   /** What one hears all the time where one is, and how large the room sounds; whether one has sat still for a while (then there is music). */
@@ -75,7 +75,7 @@ export interface Stay {
   drop(): void;
 }
 /** What is to be heard of a visit: whatever happens once, and who speaks. (It is what the sound of the game offers: see audio/index.ts.) */
-export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch", far: number, side: number, hard?: number): void }
+export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "dust", far: number, side: number, hard?: number): void }
 /** How fast eyes get used to another room (1/s); how long it takes to sit down (s); after how long words and buttons go. */
 const USED = 1.1, SITS = 1.15, STILL = 4.5;
 const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); }, near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
@@ -142,7 +142,7 @@ export function createStay(o: StayOptions): Stay {
         if (seat) { me.yaw += legs.turn; me.pitch = clamp(me.pitch + legs.tilt, -1.1, 1.1); me.pace = 0; me.steps.length = 0; if (sits >= 1) me.yaw = seat.yaw + clamp(near(me.yaw - seat.yaw), -1.9, 1.9); still = Math.abs(legs.turn) + Math.abs(legs.tilt) > 0.002 ? Math.min(still, STILL - 2.5) : still + dt; rest(still > STILL && sits >= 1 && !seat.plays); }
         else { legs.burden = 1; was0.x = me.x; was0.z = me.z; walk(me, legs, { ground: (x, z) => { const y = house.floor(x, z, me.y); return y === -Infinity ? me.y : y; }, firm: () => 1 }, [(at, y) => keepOut(house, life, at, was0, y, open)], dt); }
         if (seat && sits < 1) { const k = 1 - Math.exp(-4.5 * dt); me.yaw += near(seat.yaw - me.yaw) * k; me.pitch += (seat.pitch - me.pitch) * k; } sits = clamp(sits + (seat ? dt : -dt) / SITS, 0, 1);
-        works?.step(!seat && input.holds && spots.works(me.x, me.y, me.z, me.yaw), dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard));
+        works?.step(!seat && input.holds && spots.works(me.x, me.y, me.z, me.yaw), dt, (what, x, y, z, hard) => o.ear.once(what === "bell" ? "tile" : what, ...from(x, y, z), hard)); // (The bell has no sound of its own yet: glazed clay comes nearest.)
         if (!seat) for (const [k, z, x0, x1] of house.cloths) { house.into(k, guest.x, guest.z, was); house.into(k, me.x, me.z, now0); if ((was.z - z) * (now0.z - z) < 0 && now0.x > x0 && now0.x < x1) o.ear.once("cloth", 0.4, 0, Math.min(1, me.pace / 2)); }
         guest.x = me.x; guest.y = me.y; guest.z = me.z; guest.yaw = me.yaw; guest.pace = me.pace; life?.step(dt, guest); for (const q of life?.said ?? []) { const p = life!.people[q.who]; if (p && !o.ear.says(p.id % 12, q.mood, ...from(p.x, p.y + 1.5, p.z))) p.speaks = 0; }
         room.size = allHeard(house, guest, works?.runs ?? 0, heard);
@@ -153,7 +153,7 @@ export function createStay(o: StayOptions): Stay {
       // Over the board one looks as the game wants it, and comes there softly.
       let lens = sightFor(cam.aspect); if (match && lies) { const playing = seat?.plays ? 1 : 0; leans = clamp(leans + (playing ? dt : -dt) / 1.3, 0, 1); if (leans > 0) { const v = match.seen(cam.aspect, o.calm()), k = smooth(leans); eye.lerp(at.set(...v.eye), k); about.setFromRotationMatrix(M.lookAt(at, aim.set(...v.look), Y)); turn.slerp(about, k); lens += (v.fov - lens) * k; } match.frame(dt, t, cam, [eye.x, eye.y, eye.z]); const { other } = match; if (playing) life?.plays(other); }
       cam.position.copy(eye); cam.quaternion.copy(turn); wide += ((rests ? 5 : 0) - wide) * (1 - Math.exp(-0.5 * dt)); const fov = lens + wide; if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
-      stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over); if (finding) { const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") o.ear.once("tile", 0.3, 0, 1); else if (what === "has") o.found(PIECES[house.kind]); }
+      stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over, cam); if (finding) { const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") o.ear.once("tile", 0.3, 0, 1); else if (what === "has") o.found(PIECES[house.kind]); }
       // (Into the room's own space: its gate looks to the table, and away from the wall.)
       const { dir } = stage.light, c = Math.cos(of.wall), n = Math.sin(of.wall); sun.set(c * dir.x + n * dir.z, dir.y, -(n * dir.x - c * dir.z));
       const night = Math.max(0, Math.min(1, hour < 12 ? (6.6 - hour) / 0.9 : (hour - 17.4) / 0.9)); /* (Who bends over the board sees it better after a moment: it lies in the shade of the lamp above it.) */ const want = inside.update(sun, stage.light, eye, t, night, cam.getWorldDirection(aim)) * (1 + 0.85 * smooth(leans)); eyes += (want - eyes) * (1 - Math.exp(-USED * dt)); for (const k of inside.drawn) { house.way(k, was); o.ear.once("cloth", ...from(was.x, 1.6, was.z), 0.8); } crowd!.show(life!, sun, stage.light, eye, t, dt); stage.mood.eyes = eyes; stage.mood.rush = stage.mood.heat = stage.mood.dust = 0; stage.mood.near = 1;

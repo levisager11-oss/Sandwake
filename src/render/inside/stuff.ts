@@ -33,7 +33,7 @@ export const quarry = (kind = "stone"): Generator<boolean, DataArrayTexture> => 
   for (let y = 0; y < HIGH; y++) { for (let x = 0, o = base + y * WIDE * 4, i = y * WIDE * 16; x < WIDE; x++, o += 4, i += 4) { to[o] = from[i]; to[o + 1] = from[i + WIDE * 4]; to[o + 2] = from[i + WIDE * 8]; to[o + 3] = from[i + WIDE * 12]; } if ((y & 31) === 31) yield; }
 }, (t) => { t.wrapT = RepeatWrapping; t.anisotropy = 6; });
 /** Paintings and carpets (tools/paint), in colour: six for the dunes, called `paint`; others say how many they have. */
-const PAINTS: Record<string, readonly string[]> = { paint: [0, 1, 2, 3, 4, 5].map((k) => "paint-" + k), coast: [0, 1, 2, 3, 4].map((k) => "coast-paint-" + k) };
+const PAINTS: Record<string, readonly string[]> = { paint: [0, 1, 2, 3, 4, 5].map((k) => "paint-" + k), coast: [0, 1, 2, 3, 4].map((k) => "coast-paint-" + k), left: [...[0, 1, 2, 3].map((k) => "left-paint-" + k), "paint-0", "paint-1"] };
 export const paints = (kind = "paint"): Generator<boolean, DataArrayTexture> => pile(PAINTS[kind], function* (from, to, base) { const row = WIDE * 4 * 64; for (let o = 0; o < WIDE * HIGH * 4; o += row) { to.set(from.subarray(o, o + row), base + o); yield; } }, (t) => { t.colorSpace = SRGBColorSpace; t.wrapT = ClampToEdgeWrapping; t.anisotropy = 4; });
 /** Nobody is in a haven any more: the graphics card may have its room back. (The bytes stay as long as nothing else is needed: at the next haven of the kind they only have to go there again.) */
 export function putAway(): void { put = true; for (const s of piles.values()) s.made?.dispose(); }

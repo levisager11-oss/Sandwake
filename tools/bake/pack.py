@@ -46,7 +46,8 @@ def grow(times, inside):
 grow(3, True); grow(6, False)
 sky, lamps = lum(M[..., 0:3]), lum(M[..., 3:6]); some = sky + lamps > 0
 # (Right beside a flame it is brighter than any film can show: that may be cut off, and leaves finer steps for the dark.)
-most = [float(np.quantile(sky[some], 0.9995)), min(2.4, float(np.quantile(lamps[some], 0.999)))]; rnd = np.random.default_rng(1)
+# (A room may have no daylight at all, or no lamps, or no sun.)
+most = [max(1e-6, float(np.quantile(sky[some], 0.9995))), max(1e-6, min(2.4, float(np.quantile(lamps[some], 0.999))))]; rnd = np.random.default_rng(1)
 def grey(v, name, q): v = np.clip(v * 255 + rnd.random(v.shape) - 0.5, 0, 255).round().astype(np.uint8); Image.fromarray(np.stack([v] * 3, -1), "RGB").save(to + "." + name + ".webp", quality=q, method=6)
 grey(np.concatenate([np.sqrt(np.clip(a / m, 0, 1)) for a, m in zip((sky, lamps), most)], 1), "light", 94)
 def small(a): return a.reshape(n // 2, 2, n // 2, 2, -1).mean((1, 3))
@@ -56,7 +57,7 @@ hue = [small(M[..., q]) + 1e-6 for q in (slice(0, 3), slice(3, 6))]; grey(np.con
 grey(np.concatenate([np.concatenate([small(M[..., o + k : o + k + 1])[..., 0] * 0.5 + 0.5 for k in range(3)], 1) for o in (6, 9)], 0), "ways", 90)
 # (Small things that hang free take none of it. And in steps of three: nobody sees that, and it is a third less to fetch.)
 for a, b in c.get("loose", []): suns[a:b] = 0
-top = float(np.quantile(suns.max(-1), 0.9995)); v = np.round(np.sqrt(np.clip(suns / top, 0, 1)) * 85) * 3; wide = 512; rows = -(-Vn // wide); T = np.zeros((c["suns"] * rows, wide, 3), np.uint8)
+top = max(1e-6, float(np.quantile(suns.max(-1), 0.9995))); v = np.round(np.sqrt(np.clip(suns / top, 0, 1)) * 85) * 3; wide = 512; rows = -(-Vn // wide); T = np.zeros((c["suns"] * rows, wide, 3), np.uint8)
 for k in range(c["suns"]): r = np.zeros((rows * wide, 3)); r[:Vn] = v[:, k]; T[k * rows : (k + 1) * rows] = r.reshape(rows, wide, 3).round()
 Image.fromarray(T, "RGB").save(to + ".sun.webp", lossless=True, method=6)
 # The places for whatever moves: their light and where it comes from, and what the sun throws back there, one byte each (roots, and halves for directions).

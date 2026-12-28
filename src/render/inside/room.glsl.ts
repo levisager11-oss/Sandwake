@@ -22,6 +22,8 @@ export interface Look {
   ends: string;
   /** How much dust there is in its air. */
   dust: number;
+  /** Its lamps are only worked out, none of them burns: what lies behind its walls is black. */
+  unlit?: boolean;
   /** Bright sky behind its open windows. */
   windows?: boolean;
   /** GLSL before `main` of its walls; in it, once their stuff is known (`colour`, `slope`, `smooth_`, `g`, `lay`); and at its end, once their light is (`c`, `N`, `v`, `sky`, `lamps`, `sun`, `light`). */
