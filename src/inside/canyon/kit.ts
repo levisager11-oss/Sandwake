@@ -50,7 +50,7 @@ export interface Kit {
 }
 export type Place = (x: number, y: number, out: number) => P3;
 /** An opening in a wall: the middle of its foot, half its width, its height, how pointed it is, how deep the way through; `wide`, `high`: the plain piece round it. `frame`: timber round it. */
-export interface Way { x: number; y: number; half: number; tall: number; tip: number; deep: number; wide: number; high: number; way?: Stuff }
+export interface Way { x: number; y: number; half: number; tall: number; tip: number; deep: number; wide: number; high: number; way?: Stuff; /** Its edge is as round as that (m); in so many pieces round it. */ lip?: number; round?: number }
 
 export function kit(surfaces: Surface[], m: Make): Kit {
   const push = (name: string, stuff: Stuff, nu: number, nv: number, at: Surface["at"], lay: Surface["lay"], spans: [number, number]): void => { surfaces.push({ name, stuff, nu, nv, at, lay, spans }); };
@@ -95,8 +95,8 @@ export function kit(surfaces: Surface[], m: Make): Kit {
       const list = [...doors].sort((a, b) => a.x - b.x || a.y - b.y), cols: Way[][] = []; for (const d of list) { const c = cols[cols.length - 1]; if (c && Math.abs(c[0].x - d.x) < 0.01) c.push(d); else cols.push([d]); }
       let at = x0; cols.forEach((c, i) => {
         const w = c[0].wide, a = c[0].x - w, b = c[0].x + w; piece(` ${i}`, at, a, y0, y1); let y = y0; c.forEach((d, j) => {
-          piece(` ${i} ${j}`, a, b, y, d.y); const shape_ = arch(d.half, d.tall, d.tip), nu = 24, P = (x: number, v: number, q = 0): P3 => { const p = place(d.x + x, d.y + v, (shape ? shape(d.x + x, d.y + v) : 0) - q); return p; };
-          surfaces.push({ name: `${name} round ${i} ${j}`, stuff, nu, nv: 5, at: holed((x, v) => P(x, v), -w, w, d.high, shape_, nu), lay }); if (d.deep > 0) surfaces.push({ name: `${name} way ${i} ${j}`, stuff: d.way ?? stuff, nu, nv: 3, at: through((x, v, q) => P(x, v, q), shape_, d.deep), lay: (_, u, v) => [v * d.deep + 0.4, u * (2 * d.tall + d.half)] }); y = d.y + d.high;
+          piece(` ${i} ${j}`, a, b, y, d.y); const lip = d.lip ?? 0, shape_ = arch(d.half, d.tall, d.tip), outer = lip ? arch(d.half + lip, d.tall + lip, d.tip) : shape_, nu = d.round ?? 24, P = (x: number, v: number, q = 0): P3 => { const p = place(d.x + x, d.y + v, (shape ? shape(d.x + x, d.y + v) : 0) - q); return p; };
+          surfaces.push({ name: `${name} round ${i} ${j}`, stuff, nu, nv: 5, at: holed((x, v) => P(x, v), -w, w, d.high, outer, nu), lay }); if (lip) surfaces.push({ name: `${name} lip ${i} ${j}`, stuff, nu, nv: 3, at: (u, v) => { const t = v * Math.PI / 2, a = shape_(u), b = outer(u), q = 1 - Math.cos(t); return P(mix(a[0], b[0], q), mix(a[1], b[1], q), lip * (1 - Math.sin(t)) - 0.03 * Math.sin(2 * t)); }, lay: (p, u, v) => [u * (2 * d.tall + d.half), v * lip * 1.6 + p[1] * 0] }); if (d.deep > 0) surfaces.push({ name: `${name} way ${i} ${j}`, stuff: d.way ?? stuff, nu, nv: 3, at: through((x, v, q) => P(x, v, q + lip), shape_, d.deep), lay: (_, u, v) => [v * d.deep + 0.4, u * (2 * d.tall + d.half)] }); y = d.y + d.high;
         }); piece(` ${i} over`, a, b, y, y1); at = b;
       }); piece(" last", at, x1, y0, y1);
     },

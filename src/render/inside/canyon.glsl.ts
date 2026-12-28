@@ -40,7 +40,7 @@ const float OUT = 0.42;
 const n = (v: readonly number[]): string => "vec4(" + v.map(f).join(", ") + ")", SN = -Math.cos(FRONT.turn), CS = -Math.sin(FRONT.turn);
 /** Where the sun reaches: through the openings of the front, less through the cloths before them; through the crack over the loom; and what stands in its way. */
 const SUN = /* glsl */`
-const vec4 BAY[${BAYS.length}] = vec4[${BAYS.length}](${BAYS.map((b) => n([b.s0, b.s1, b.y0, b.y1])).join(", ")}), VEIL[${VEILS.length}] = vec4[${VEILS.length}](${VEILS.map((b) => n([b.s0, b.s1, b.y0, b.y1])).join(", ")});
+const vec4 BAY[${BAYS.length}] = vec4[${BAYS.length}](${BAYS.map((b) => n([b.s, b.half, b.y0, b.y0 + b.tall - b.half])).join(", ")}), VEIL[${VEILS.length}] = vec4[${VEILS.length}](${VEILS.map((b) => n([b.s0, b.s1, b.y0, b.y1])).join(", ")});
 vec2 hole(vec3 q) { return vec2(9.0, 0.0); }
 float within(float v, vec2 r, float e) { return smoothstep(r.x - e, r.x + e, v) * smoothstep(r.y + e, r.y - e, v); }
 bool second(vec2 q) { return q.x > ${f(GALLERY.west)} && !(q.x > ${f(STAIR1.x0)} && q.y > ${f(STAIR1.z1)} && q.y < ${f(GALLERY.well[2])}) || q.y > ${f(GALLERY.north)}; }
@@ -50,9 +50,9 @@ float sunlit(vec3 p) {
   if (out_ > 0.015) {
     vec2 a = atFront(p.xz); float t = a.y / out_, e = 0.012 + 0.0055 * t; vec3 q = p + uSunAt * t; float s = atFront(q.xz).x, y = q.y;
     if (t > 0.02) {
-      for (int i = 0; i < ${BAYS.length}; i++) lit = max(lit, within(s, BAY[i].xy, e) * within(y, BAY[i].zw, e)); for (int i = 0; i < ${VEILS.length}; i++) lit *= 1.0 - 0.86 * within(s, VEIL[i].xy, e) * within(y, VEIL[i].zw, e);
+      for (int i = 0; i < ${BAYS.length}; i++) { vec4 b = BAY[i]; vec2 a = vec2(s - b.x, y); lit = max(lit, smoothstep(b.y + e, b.y - e, length(vec2(a.x, max(0.0, y - b.w)))) * smoothstep(b.z - e, b.z + e, y)); } for (int i = 0; i < ${VEILS.length}; i++) lit *= 1.0 - 0.86 * within(s, VEIL[i].xy, e) * within(y, VEIL[i].zw, e);
       // (The thin poles across them, and the stair that goes up before them.)
-      float bars = min(min(abs(s - 4.74), abs(s - 7.77)), abs(s - 10.82)); bars = y > 7.8 ? 9.0 : bars; float rungs = min(min(abs(y - 3.12), abs(y - 5.55)), abs(y - 11.3)); lit *= 1.0 - clamp(0.075 / (2.0 * e), 0.0, 1.0) * max(smoothstep(0.035 + e, 0.03, bars), smoothstep(0.03 + e, 0.025, rungs));
+      float rungs = min(min(abs(y - 3.0 - 0.04 * (s - 5.0)), abs(y - 5.2 - 0.03 * (s - 7.0))), abs(y - 11.0)); lit *= 1.0 - clamp(0.06 / (2.0 * e), 0.0, 1.0) * smoothstep(0.03 + e, 0.025, rungs);
       vec3 m = p + uSunAt * (a.y - 0.75) / out_; float k = atFront(m.xz).x, h = m.y - ${f(L2)} - (k - ${f(STAIR2.s0)}) * ${f((L3 - L2) / (STAIR2.s1 - STAIR2.s0))}; if (a.y > 0.8 && k > ${f(STAIR2.s0)} && k < ${f(STAIR2.s1)}) lit *= 1.0 - 0.8 * smoothstep(0.30 + e, 0.20, abs(h + 0.05)); if (a.y > ${f(GALLERY.top)} && k > ${f(STAIR2.s1)} && abs(m.y - ${f(L3)}) < 0.1 + 0.75 * uSunAt.y / out_) lit = 0.0;
     }
   }
@@ -98,7 +98,7 @@ const GAPS = /* glsl */`
 export const CANYON_OUT = BEDS + OUTSIDE;
 /** \`UP\`: nothing yet; \`WIDE\`, \`HIGH\`: how large the pictures hang there (m) . */
 export const HALL: Look = {
-  sun: SUN, within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.010, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon",
+  sun: SUN, within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.010, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
   reach: (x, y, z, _t, room) => { const [, o] = ofFront(x, z); void room; return x > 6.5 || z < -6.4 || z > 6.2 || o < 0 || Math.abs(y - L2) < 0.12 && floorAt(x, z, L2) === L2 || Math.abs(y - L3) < 0.12 && floorAt(x, z, L3) === L3; },
-  own: { head: "#define UP 0.0\n#define WIDE 5.2\n#define HIGH 2.6\n" + CANYON_OUT, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS },
+  own: { head: "#define UP 0.0\n#define WIDE 6.4\n#define HIGH 3.2\n" + CANYON_OUT, stuff: STUFF + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS },
 };
