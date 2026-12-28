@@ -16,7 +16,7 @@ export function dunesSpots(house: Pick<House, "parts" | "back">): Spots {
   return {
     seats, out,
     seat: seatNear(seats),
-    works: (x, y, z, yaw) => y < 1 && Math.hypot(x - WHEEL.hand - 1.1, z) < 1.05 && Math.abs(near(yaw + Math.PI / 2)) < 1.0,
+    works: (x, y, z, yaw) => y < 1 && Math.hypot(x - WHEEL.hand - 1.1, z) < 1.4 && Math.abs(near(yaw + Math.PI / 2)) < 1.1,
     window(x, y, z, yaw) { const a = Math.atan2(x, z), r = Math.hypot(x, z); return y > 4 && r > HALL.r - 0.62 && Math.abs(near(a - LOOKOUT.turn)) * r < 0.62 && Math.abs(near(yaw - out)) < 0.75; },
   };
 }

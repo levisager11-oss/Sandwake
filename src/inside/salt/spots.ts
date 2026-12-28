@@ -12,7 +12,7 @@ export function saltSpots(house: Pick<House, "parts" | "back">): Spots {
   const out = Math.PI;
   return {
     seats, out, seat: seatNear(seats),
-    works: (x, y, z, yaw) => y > -0.2 && Math.hypot(x - SLUICE.x - 0.85, z - SLUICE.z) < 0.80 && Math.abs(near(yaw + Math.PI / 2)) < 0.95,
+    works: (x, y, z, yaw) => y > -0.2 && Math.hypot(x - SLUICE.x - 0.85, z - SLUICE.z) < 1.2 && Math.abs(near(yaw + Math.PI / 2)) < 1.05,
     window: (x, y, z, yaw) => y > -0.2 && y < 1 && z > SALT.z1 - 0.72 && Math.abs(x - VIEW.x) < 0.62 && Math.abs(near(yaw - out)) < 0.75,
   };
 }

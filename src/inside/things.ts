@@ -101,7 +101,7 @@ export function maker(surfaces: Surface[], lamps: Lamp[]): Make {
       const w = Math.hypot(b[0] - a[0], b[2] - a[2]), dx = (b[0] - a[0]) / w, dz = (b[2] - a[2]) / w, nu = Math.min(64, Math.max(8, Math.ceil(folds * 8))), nv = Math.max(4, Math.ceil(long / 0.32)), dice = name.length * 1.7;
       // (It sags between the places it is tied to, and its folds open towards its foot.)
       const at = (t: number, v: number, off: number): P3 => { const x = t * w, q = 0.045 * Math.sin(t * TAU * folds + dice) * (1.25 - 0.5 * v) + 0.03 * Math.sin(t * TAU * folds * 0.37 + dice * 2) + off, sag = 0.05 * Math.sin(Math.PI * ((t * Math.max(1, Math.round(w / 0.7))) % 1)); return [a[0] + dx * x - dz * q, mix(a[1], b[1], t) - long * (1 - v) - sag * v, a[2] + dz * x + dx * q]; }, lay = (t: number, v: number): [number, number] => [t * w, v * long];
-      add(name, stuff, nu, nv, (u, v) => at(u, v, 0.012), (_, u, v) => lay(u, v), hangs); if (back) add(name + " back", back, nu, nv, (u, v) => at(1 - u, v, -0.012), (_, u, v) => lay(1 - u, v), hangs);
+      add(name, stuff, nu, nv, (u, v) => at(u, v, 0.012), (_, u, v) => lay(u, v), hangs); if (back) add(name + " back", back, nu, nv, (u, v) => at(1 - u, v, -0.012), (_, u, v) => lay(1 - u, v), hangs), surfaces[surfaces.length - 1].behind = true;
     },
     rug(name, stuff, x, z, wide, long, turn, y = 0.014) {
       const c = Math.cos(turn), s = Math.sin(turn); add(name, stuff, 8, 10, (u, v) => { const px = (u - 0.5) * wide, pz = (0.5 - v) * long; return [x + c * px + s * pz, y + 0.006 * Math.sin(px * 5 + long) * Math.sin(pz * 3.1), z - s * px + c * pz]; }, (_, u, v) => stuff.skin === PAINTED ? [u, v] : [(u - 0.5) * wide, v * long]);

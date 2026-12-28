@@ -53,7 +53,7 @@ export interface Play {
 export interface PlayOptions { /** The very first time: the other one shows it first. */ first: boolean; /** Who begins; else the guest. */ begins?: Who; /** The other one is a friend, whose moves come by `tell`. */ told?: boolean; /** One only looks on: the moves of both come by `tell`. */ watched?: boolean }
 
 /** How high the stones are carried: the guest's, that no hand hides, low over the board; the other's higher, since their hand needs room; and how high that hand is over them (m). */
-const CARRY = [TOP + 0.030, TOP + 0.044] as const, OVER = 0.022;
+const CARRY = [TOP + 0.030, TOP + 0.044] as const, OVER = 0.008;
 /** How far the board is pushed towards the guest at the end of the showing (m). */
 const PUSH = 0.055;
 const smooth = (t: number): number => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }, mix = (a: number, b: number, t: number): number => a + (b - a) * t;

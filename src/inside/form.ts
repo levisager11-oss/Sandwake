@@ -16,6 +16,8 @@ export interface Surface {
   lay?(p: P3, u: number, v: number): [number, number];
   /** Cloth that hangs down from its upper edge: how freely it moves (1: as a curtain does). It gives way to whoever walks through it. 2, 3, 4: the curtain of one of the three doors, which is drawn aside. */
   hangs?: number;
+  /** The other side of a cloth, told from its right to its left: it is cut into the same triangles as its front, or the two would come through each other where it bends. */
+  behind?: boolean;
   /** It glows by itself: glowing iron, a block of salt with a lamp behind it. Light of the same kind as that of the lamps, as white as 1 looks a white wall in the light 1. */
   gives?: P3;
   /** It is thin, and daylight shines through it: so much of what falls on its other side comes in here, in all directions. */
@@ -135,7 +137,7 @@ export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<un
       const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); if (out.glow && (s.gives || s.lets)) out.glow.set([...(s.gives ?? s.lets)!, s.gives ? 1 : 2], p * 4); else if (s.loose) out.glow!.set([0, 0, 0, 3], p * 4); p++;
     }
     // (Where a surface runs together in one point, or many small things hang on one thread, there are triangles without any width: nobody has to draw them.)
-    for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; if (!same(P, o, o + 1) && !same(P, o + 1, r + 1) && !same(P, o, r + 1)) { index.set([o, o + 1, r + 1], q); q += 3; } if (!same(P, o, r + 1) && !same(P, r + 1, r) && !same(P, o, r)) { index.set([o, r + 1, r], q); q += 3; } }
+    for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; if (s.behind) { index.set([o, o + 1, r, o + 1, r + 1, r], q); q += 6; continue; } if (!same(P, o, o + 1) && !same(P, o + 1, r + 1) && !same(P, o, r + 1)) { index.set([o, o + 1, r + 1], q); q += 3; } if (!same(P, o, r + 1) && !same(P, r + 1, r) && !same(P, o, r)) { index.set([o, r + 1, r], q); q += 3; } }
     yield;
   }
   out.index = index.slice(0, q); out.sum = sumOf(room.surfaces); return out;

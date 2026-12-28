@@ -18,7 +18,7 @@ export function coastSpots(house: Pick<House, "parts" | "back">): Spots {
   const a = LOOKOUT.bay * HALL.step, out = Math.PI - a, s = Math.sin(a), c = Math.cos(a), wx = Math.sin(WHEEL.a) * WHEEL.stand, wz = Math.cos(WHEEL.a) * WHEEL.stand;
   return {
     seats, out, seat: seatNear(seats),
-    works: (x, y, z, yaw) => y > HALL.deck - 0.6 && Math.hypot(x - wx, z - wz) < 0.85 && Math.abs(near(yaw + WHEEL.a)) < 1.15,
+    works: (x, y, z, yaw) => y > HALL.deck - 0.6 && Math.hypot(x - wx, z - wz) < 1.25 && Math.abs(near(yaw + WHEEL.a)) < 1.15,
     window: (x, y, z, yaw) => y < 1 && x * s + z * c > shell(1.4) - 0.66 && Math.abs(-c * x + s * z) < 0.55 && Math.abs(near(yaw - out)) < 0.75,
   };
 }

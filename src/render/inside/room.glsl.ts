@@ -55,17 +55,24 @@ export const PLAIN: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", 
 /** Cloth that hangs: a slow swing, stronger towards its foot, and it gives way before somebody who comes near. */
 const hangs = (moves?: { head: string; how: string }): string => /* glsl */`
 uniform vec3 uOthers[2], uShut, uDoors[3]; // the curtains of its doors: how far shut; and which way they look, and where the middle is they are turned round (x, z)
-${moves?.head ?? ""}vec3 swayed(vec3 p, vec2 lay, float free) {
+${moves?.head ?? ""}vec3 gives(vec3 p, vec2 lay, float free) {
+  float w = uSeconds * 1.1 + lay.x * 2.3; vec2 d = p.xz - uEyeAt.xz; float far = length(d), near = 1.0 - smoothstep(0.32, 0.95, far);
+  vec2 off = vec2(sin(w) + 0.5 * sin(w * 2.7 + lay.y * 1.7), cos(w * 0.83 + 1.0) + 0.5 * sin(w * 2.1 + lay.y * 2.3)) * 0.028 * free * free * uDraught + d / max(far, 0.05) * near * 0.62 * smoothstep(0.0, 0.30, free);
+  // (And before whoever else walks through.)
+  for (int i = 0; i < 2; i++) { vec2 e = p.xz - uOthers[i].xz; float l = length(e), n = (1.0 - smoothstep(0.30, 0.85, l)) * step(-50.0, uOthers[i].y); off += e / max(l, 0.05) * n * 0.42 * smoothstep(0.0, 0.30, free); near = max(near, n); }
+  return p + vec3(off.x, near * free * 0.10, off.y);
+}
+vec3 swayed(vec3 p, vec3 n, vec2 lay, float free) {
   if (free <= 0.0) return p;
 ${moves ? "  if (free >= 5.0) { " + moves.how + " return p; }\n" : ""}  if (free >= 2.0) {
     // The curtain of a door: spread before it (1) or drawn aside (0). It comes from the side on which it hangs.
     int j = clamp(int(free) - 2, 0, 2); free = fract(free) * 0.75; float shut = uShut[j];
     if (shut > 0.0) { vec3 D = uDoors[j]; vec2 along = vec2(cos(D.x), -sin(D.x)), out_ = vec2(-along.y, along.x), p0 = p.xz - D.yz; float u = lay.x / ${f(CLOTH)}, x = dot(p0, along), q = dot(p0, out_), k = smoothstep(0.0, 1.0, shut); x = mix(x, mix(${f(CURTAIN.x + CURTAIN.half)}, -1.02, u), k); q = ${f(CURTAIN.z)} + (q - ${f(CURTAIN.z)}) * mix(1.0, 0.30, k); p.xz = D.yz + along * x + out_ * q; }
-  } float w = uSeconds * 1.1 + lay.x * 2.3; vec2 d = p.xz - uEyeAt.xz; float far = length(d), near = 1.0 - smoothstep(0.32, 0.95, far);
-  vec2 off = vec2(sin(w) + 0.5 * sin(w * 2.7 + lay.y * 1.7), cos(w * 0.83 + 1.0) + 0.5 * sin(w * 2.1 + lay.y * 2.3)) * 0.028 * free * free * uDraught + d / max(far, 0.05) * near * 0.62 * smoothstep(0.0, 0.30, free);
-  // (And before whoever else walks through.)
-  for (int i = 0; i < 2; i++) { vec2 e = p.xz - uOthers[i].xz; float l = length(e), n = (1.0 - smoothstep(0.30, 0.85, l)) * step(-50.0, uOthers[i].y); off += e / max(l, 0.05) * n * 0.42 * smoothstep(0.0, 0.30, free); near = max(near, n); }
-  return p + vec3(off.x, near * free * 0.10, off.y);
+  }
+  // Whoever stands in it has it round them like a sleeve: then each of its two sides lies on its own side of the middle, or they would come through each other.
+  float at_ = distance(p.xz, uEyeAt.xz); for (int i = 0; i < 2; i++) at_ = min(at_, distance(p.xz, uOthers[i].xz) + step(uOthers[i].y, -50.0) * 9.0);
+  if (at_ > 1.1) return gives(p, lay, free);
+  vec3 c = p - n * 0.012, t = normalize(vec3(n.z, 0.0, -n.x) + vec3(1e-5, 0.0, 0.0)), b = cross(n, t), m = gives(c, lay, free); return m + 0.012 * normalize(cross(gives(c + t * 0.02, lay, free) - m, gives(c + b * 0.02, lay, free) - m));
 }
 `;
 
@@ -81,7 +88,7 @@ void main() {
 #ifdef GLOWS
   vGlow = aGlow;
 #endif
-  vPos = swayed(position, aLay, aHang); vNormal_ = normal; vTint = aTint; vLight = aLight; vLay = aLay; vHow = aHow; vSun = aSun; gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0); }
+  vPos = swayed(position, normal, aLay, aHang); vNormal_ = normal; vTint = aTint; vLight = aLight; vLay = aLay; vHow = aHow; vSun = aSun; gl_Position = projectionMatrix * modelViewMatrix * vec4(vPos, 1.0); }
 `;
 /** Uniforms every material of a room knows. */
 export const ROOM_HEAD = /* glsl */`

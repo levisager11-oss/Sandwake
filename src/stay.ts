@@ -24,6 +24,7 @@ import { createDwellers, type Dwellers } from "./dwellers";
 import { createMatch, type Match } from "./match";
 import { raiseInside, type Inside, type Raising } from "./render/inside";
 import type { LandscapeStage } from "./render/stage";
+import { UP, usual } from "./render/havens/outlook";
 import { look, sightFor } from "./walk/eyes";
 import { newWalker, walk, type Walker } from "./walk/walker";
 import type { Haven } from "./world/havens";
@@ -37,7 +38,7 @@ export interface StayOptions {
   /** One looks out of the window (true), or not any more; one has sat still for a while: words and buttons go. */
   gazes(on: boolean): void; rests(on: boolean): void;
   /** Which way the haven's wall lies from its table, and how far off it is. */
-  wall(h: Haven): { face: number; far: number };
+  wall(h: Haven): { face: number; far: number; /** From where one sees the aircraft, if something stands before the usual place (render/havens/outlook.ts). */ from: { x: number; y: number; z: number } | null };
   ear: Ear;
   /** Where fingers and the mouse are caught while one plays; whether somebody still has to show the guest how the game goes, and that somebody has. */
   glass: HTMLElement; knows(): number; learned(much: number): void;
@@ -139,7 +140,7 @@ export function createStay(o: StayOptions): Stay {
     get offer(): Offer | null {
       if (!w || moving || gazing) return null; if (seat) return sits >= 1 ? { says: "getUp" as const, act: gets } : null;
       const boat = works?.rides; if (boat?.on) { const at = boat.lands(); return at && { says: "goAshore" as const, act: () => { boat.leave(); if (w) { w.x = at.x; w.z = at.z; w.vx = w.vz = 0; w.y = raising!.inside!.house.floor(at.x, at.z, 0); } o.ear.once("step", 0, 0, 0.8); } }; } if (boat?.reaches(w.x, w.y, w.z)) return { says: "pushOff" as const, act: () => { boat.board(); pushed = boat.yaw; } };
-      const hall = raising?.inside?.house, gate = hall?.parts[0].room.gate; if (hall && gate && Math.abs(w.x) < 1.6 && Math.abs(w.y - (gate.y ?? hall.floor(gate.x, gate.z, 0))) < 1 && w.z > gate.z - 1.5) return { says: "goOut" as const, act: stay.leave };
+      const hall = raising?.inside?.house, gate = hall?.parts[0].room.gate; if (hall && gate && Math.abs(w.x) < 1.6 && Math.abs(w.y - (gate.y ?? hall.floor(gate.x, gate.z, 0))) < 1 && w.z > gate.z - 1.5 && /* (Not over the first look into the hall: whoever turns round wants to go.) */ Math.abs(near(w.yaw - gate.yaw)) > 1) return { says: "goOut" as const, act: stay.leave };
       const at = spots && o.friends.seat(spots, w, life?.people), s = at?.seat; if (!s) return null; const game = !!s.plays && lies, offer: Offer = { says: game ? "play" : "sitDown", act: () => { side = at.side; seat = game ? s : { ...s, plays: false }; early = !game && s.plays ? s : null; still = 0; o.ear.once("sit", 0, 0); if (game) plays(true); } }; return offer;
     },
     get also() { if (!seat?.plays || !match || sits < 1) return null; if (match.over) return { says: "oneMore" as const, act: () => match?.again() }; return match.says === null || match.says === "stonesTurn" || match.says === "stonesDots" ? { says: "howTo" as const, act: () => match?.explains() } : null; },
@@ -188,10 +189,11 @@ export function createStay(o: StayOptions): Stay {
       const night = Math.max(0, Math.min(1, hour < 12 ? (6.6 - hour) / 0.9 : (hour - 17.4) / 0.9)); /* (Who bends over the board sees it better after a moment: it lies in the shade of the lamp above it.) */ const want = inside.update(sun, stage.light, eye, t, night, cam.getWorldDirection(aim)) * (1 + 0.85 * smooth(leans)); eyes += (want - eyes) * (1 - Math.exp(-USED * dt)); for (const k of inside.drawn) { house.way(k, was); o.ear.once("cloth", ...from(was.x, 1.6, was.z), 0.8); } crowd!.show(life!, sun, stage.light, eye, t, dt, cam.getWorldDirection(aim)); o.friends.show(house, inside, match, eye, aim, t, dt); stage.mood.eyes = eyes; stage.mood.rush = stage.mood.heat = stage.mood.dust = 0; stage.mood.near = 1;
     },
     look(to, way, dt) {
-      const h = of as Haven /* (Only havens have a window.) */, { face, far } = o.wall(h), { legs } = input, me = w!; bend = clamp(bend + legs.turn, -0.55, 0.55); me.pitch = clamp(me.pitch + legs.tilt, -0.5, 0.35); looks += dt;
+      const h = of as Haven /* (Only havens have a window.) */, { face, far, from } = o.wall(h), { legs } = input, me = w!; bend = clamp(bend + legs.turn, -0.55, 0.55); me.pitch = clamp(me.pitch + legs.tilt, -0.5, 0.35); looks += dt;
       // (Whoever moves steps back into the room.)
       if (looks > 0.6 && Math.hypot(legs.x, legs.y) > 0.35) gaze(false);
-      /* (Before the wall and all that hangs out of it, and no farther than one can make out one's aircraft.) */ const off = Math.max(48, Math.min(far - 14, 66)), up = 10.5, breath = o.calm() ? 0 : 0.012 * Math.sin(t += dt); to.set(h.x + Math.sin(face) * off, h.table.top + up + breath, h.z - Math.cos(face) * off); way.setFromAxisAngle(Y, -(face + Math.PI + bend)).multiply(about.setFromAxisAngle(X, -Math.atan2(up - 1.5, off) + me.pitch * 0.6)); return 40;
+      /* (Before the wall and all that hangs out of it, and no farther than one can make out one's aircraft; where something has been built across that, from beside it.) */ const breath = o.calm() ? 0 : 0.012 * Math.sin(t += dt), off = usual(far); if (from) to.set(from.x, from.y + breath, from.z); else to.set(h.x + Math.sin(face) * off, h.table.top + UP + breath, h.z - Math.cos(face) * off);
+      const ax = h.x - to.x, az = h.z - to.z; way.setFromAxisAngle(Y, -(Math.atan2(ax, -az) + bend)).multiply(about.setFromAxisAngle(X, -Math.atan2(to.y - h.table.top - 1.5, Math.hypot(ax, az)) + me.pitch * 0.6)); return 40;
     },
   };
   let last: Seat | null = null, wide = 0, leans = 0; const at = new Vector3(), aim = new Vector3(), M = new Matrix4(); return stay;

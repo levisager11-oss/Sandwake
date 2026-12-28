@@ -12,6 +12,7 @@ import { Kit, mix, POINTS, smooth } from "./kit";
 import { gate, lampsOf } from "./gate";
 import { roomOf } from "../../inside/table";
 import { ladder } from "./ladder";
+import { outlook } from "./outlook";
 import { ALOFT } from "./birds";
 import { createPeople } from "./people";
 import { plan } from "./plan";
@@ -43,6 +44,8 @@ export interface HavensModel {
   facing(h: Haven): number;
   /** How far the houses are from the middle of the table (m). */
   across(h: Haven): number;
+  /** From where one sees one's aircraft on the table when one looks out of a window (outlook.ts), in the world. Null: it has not been built yet. */
+  outlook(h: Haven): { x: number; y: number; z: number } | null;
   readonly numbers: { triangles: number; calls: number; build: number; worst: number; waiting: boolean };
   dispose(): void;
 }
@@ -125,7 +128,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const slots = [slot(), slot()];
   for (const m of people.meshes) { m.renderOrder = BUILT + 0.1; group.add(m); }
   let host: Slot | null = null, since = -1, landed = -1, met = -1, calm = 15;
-  const faces = new Map<Haven, { face: number; far: number }>();
+  const faces = new Map<Haven, { face: number; far: number }>(), sights = new Map<Haven, { x: number; y: number; z: number }>();
 
   /** Everything that has to be done for a haven, in small steps. */
   function* raise(s: Slot, h: Haven): Generator<void> {
@@ -141,6 +144,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     { const l = yield* ladderAhead(h), first = s.kit.points; if (l) { yield* s.kit.apart(ladder(s.kit, site, l)); yield* s.kit.light(first); } }
     if (roomOf(h)) { const first = s.kit.points; yield* s.kit.apart(gate(s.kit, site)); yield* s.kit.light(first); (s.own.uCalls.value as Vector4).set(...lampsOf(site), 0); } else (s.own.uCalls.value as Vector4).set(0, -999, 0, 0);
     s.kit.close();
+    if (!sights.has(h) && roomOf(h)) { const [x, y, z] = yield* outlook(s.kit, site), [X, Z] = site.world(x, z); sights.set(h, { x: X, y: h.table.top + y - site.deck, z: Z }); }
     yield* s.soft.raise(s.kit, site);
     s.rocks = yield* cast.mountains(site);
     const c = Math.cos(site.face), q = Math.sin(site.face);
@@ -302,7 +306,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       for (const s of slots) for (const m of [s.solid, s.holes, s.inner, s.outer]) { m.visible = true; m.geometry.setDrawRange(0, 0); }
       for (const m of people.meshes) m.visible = true;
     },
-    facing: (h) => faces.get(h)?.face ?? h.wall, across: (h) => faces.get(h)?.far ?? 110,
+    facing: (h) => faces.get(h)?.face ?? h.wall, across: (h) => faces.get(h)?.far ?? 110, outlook: (h) => sights.get(h) ?? null,
     dispose() {
       for (const s of slots) { s.solid.geometry.dispose(); s.solid.material.dispose(); s.holes.geometry.dispose(); s.holes.material.dispose(); s.soft.geometry.dispose(); s.innerShape.dispose(); s.again.geometry.dispose(); s.again.material.dispose(); s.again.removeFromParent(); s.inner.material.dispose(); s.outer.material.dispose(); s.rocks?.dispose(); }
       cast.dispose(); caster.dispose(); people.dispose(); skins?.dispose(); group.removeFromParent();

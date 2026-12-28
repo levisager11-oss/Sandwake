@@ -15,6 +15,6 @@ export function leftSpots(house: Pick<House, "parts" | "back">): Spots {
   const rx = BELL.rope + 0.62, rz = BELL.wheel;
   return {
     seats, out: 0, seat: seatNear(seats), window: () => false,
-    works: (x, y, z, yaw) => y < 1 && Math.hypot(x - rx, z - rz) < 1.0 && Math.abs(near(Math.atan2(BELL.rope - 0.7 - x, -(rz * 0.5 - z)) - yaw)) < 1.05,
+    works: (x, y, z, yaw) => y < 1 && Math.hypot(x - rx, z - rz) < 1.35 && Math.abs(near(Math.atan2(BELL.rope - 0.7 - x, -(rz * 0.5 - z)) - yaw)) < 1.05,
   };
 }

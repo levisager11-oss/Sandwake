@@ -16,7 +16,7 @@ export function canyonSpots(house: Pick<House, "parts" | "back">): Spots {
   const out = Math.PI;
   return {
     seats, out, seat: seatNear(seats),
-    works: (x, y, z, yaw) => y < 1 && Math.hypot(x - WINCH.stand, z - WINCH.z) < 0.95 && Math.abs(near(yaw + Math.PI / 2)) < 1.0,
+    works: (x, y, z, yaw) => y < 1 && Math.hypot(x - WINCH.stand, z - WINCH.z) < 1.35 && Math.abs(near(yaw + Math.PI / 2)) < 1.1,
     window: (x, y, z, yaw) => y > L2 - 0.5 && y < L2 + 1 && z > CLEFT.south - 0.66 && Math.abs(x - LOOKOUT.x) < 0.62 && Math.abs(near(yaw - out)) < 0.75,
   };
 }

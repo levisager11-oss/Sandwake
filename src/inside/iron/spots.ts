@@ -11,7 +11,7 @@ export function ironSpots(house: Pick<House, "parts" | "back">): Spots {
   const [tx, tz] = REST.table; for (const [x, z, near_, ex, ey, ez, yaw, pitch, plays] of [[tx + 0.1, tz + 1.15, 0.95, tx, 0.92, tz + 0.86, 0, -0.42, true], [tx + 1.55, tz - 0.25, 0.8, tx + 1.27, 0.92, tz - 0.28, -Math.PI / 2, -0.18, false], [1.85, REST.z1 - 0.85, 0.8, 1.85, 1.20, REST.z1 - 0.32, 0, -0.10, false]] as const) { const [px, pz] = put(x, z), [qx, qz] = put(ex, ez); seats.push({ x: px, y: 0, z: pz, near: near_, eye: [qx, ey, qz], yaw: yaw - t, pitch, ...(plays ? { plays: true } : {}) }); }
   return {
     seats, out: Math.PI, seat: seatNear(seats),
-    works: (x, y, z, yaw) => y < 1 && Math.abs(x - WHEEL.x) < 0.95 && z > WHEEL.z && z < WHEEL.z + 1.85 && Math.abs(near(yaw)) < 1.0,
+    works: (x, y, z, yaw) => y < 1 && Math.abs(x - WHEEL.x) < 1.2 && z > WHEEL.z && z < WHEEL.z + 2.4 && Math.abs(near(yaw)) < 1.0,
     window: (x, y, z, yaw) => y > 2 && z > HALL.front - 0.66 && Math.abs(x - LOOKOUT.x) < 0.62 && Math.abs(near(yaw - Math.PI)) < 0.75,
   };
 }
