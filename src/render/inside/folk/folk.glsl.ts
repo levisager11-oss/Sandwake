@@ -14,7 +14,7 @@ uniform highp sampler2D uTold;
 vec4 told(int k, int row) { return texelFetch(uTold, ivec2(k, row), 0); }
 `;
 /** What the limbs keep away from a place `p` that looks to `n`: x the light from all sides, y and z what comes along two ways (as far as each is one); w: how close the next one is, 1 where it touches. */
-const HIDDEN = /* glsl */`
+export const hiddenGlsl = (LIMBS: number, AT_LIMBS: number): string => /* glsl */`
 vec4 hidden(vec3 p, vec3 n, vec3 day, vec3 lamp, int row, float least) {
   vec4 left = vec4(1.0, 1.0, 1.0, 0.0); float kd = length(day), kl = length(lamp); vec3 wd = day / max(kd, 1e-4), wl = lamp / max(kl, 1e-4);
   for (int i = 0; i < ${LIMBS}; i++) {
@@ -27,6 +27,7 @@ vec4 hidden(vec3 p, vec3 n, vec3 day, vec3 lamp, int row, float least) {
   return left;
 }
 `;
+const HIDDEN = hiddenGlsl(LIMBS, AT_LIMBS);
 
 /** Of the limbs the thighs, and after them the shins (see SOLID in index.ts; the head comes first). */
 const LEGS = 10;
@@ -81,7 +82,7 @@ void main() {
 `;
 
 /** Share of the sun that gets past the figure's own limbs. */
-const PAST = /* glsl */`
+export const pastGlsl = (LIMBS: number, AT_LIMBS: number): string => /* glsl */`
 float past(vec3 p, vec3 l, int row, float slack, float least) {
   float s = 1.0;
   for (int i = 0; i < ${LIMBS}; i++) {
@@ -91,18 +92,20 @@ float past(vec3 p, vec3 l, int row, float slack, float least) {
   return s;
 }
 `;
+const PAST = pastGlsl(LIMBS, AT_LIMBS);
+export const ROUND_GLSL = /* glsl */`/** What stands round about, as a polished thing shows it: light where it comes from, a dim wall, a dim floor. */
+vec3 room(vec3 r, float sharp) {
+  float d = max(dot(r, vDayWay) / max(length(vDayWay), 1e-3), 0.0), l = max(dot(r, vLampWay) / max(length(vLampWay), 1e-3), 0.0), up = smoothstep(-0.35, 0.5, r.y);
+  return vDay * (mix(0.35, 0.85, up) + 2.6 * pow(d, mix(3.0, 26.0, sharp)) * vSeen.x) + vLamp * (mix(0.45, 0.75, up) + (1.2 + 3.0 * sharp) * pow(l, mix(3.0, 60.0, sharp)) * vSeen.y);
+}
+`;
 export const folkFragment = (sunlit: string): string => TOLD + PROBE_GLSL + PAST + /* glsl */`
 uniform sampler2DArray uWeave; uniform vec3 uSunAt, uSunTint_, uEyeAt; uniform float uCold;
 in vec3 vPos, vNormal, vAt, vDay, vDayWay, vLamp, vLampWay; in vec2 vOn; in vec3 vFold; in vec4 vLook; in vec2 vSeen; flat in ivec4 vPart; flat in vec3 vDye; flat in vec4 vBorder;
 out vec4 oColour;
 ${sunlit}
 const vec3 DUST = vec3(0.500, 0.410, 0.295);
-/** What stands round about, as a polished thing shows it: light where it comes from, a dim wall, a dim floor. */
-vec3 room(vec3 r, float sharp) {
-  float d = max(dot(r, vDayWay) / max(length(vDayWay), 1e-3), 0.0), l = max(dot(r, vLampWay) / max(length(vLampWay), 1e-3), 0.0), up = smoothstep(-0.35, 0.5, r.y);
-  return vDay * (mix(0.35, 0.85, up) + 2.6 * pow(d, mix(3.0, 26.0, sharp)) * vSeen.x) + vLamp * (mix(0.45, 0.75, up) + (1.2 + 3.0 * sharp) * pow(l, mix(3.0, 60.0, sharp)) * vSeen.y);
-}
-void main() {
+${ROUND_GLSL}void main() {
   int part = vPart.x; vec3 to = uEyeAt - vPos; float dist = length(to); vec3 V = to / dist; bool inside = !gl_FrontFacing; vec3 G = normalize(vNormal) * (inside ? -1.0 : 1.0), N = G;
   // Which way both pictures lie on the cloth, from how they change over the screen.
   vec3 px = dFdx(vPos), py = dFdy(vPos), cx = cross(py, G), cy = cross(G, px); float det = dot(px, cx); det = abs(det) < 1e-12 ? 1e-12 : det; cx /= det; cy /= det;
@@ -193,25 +196,29 @@ void main() {
 }
 `;
 
+/** Where in the row of a figure its shade finds what it has to know: how high floor and seat are, where the hips are, how far the floor goes on, the light, the limbs and how many. (Friends in the same house have rows of another kind, see visitors.ts.) */
+export interface ShadeRows { some: number; wide: number; round: number; light: number; limbs: number; many: number; /** Whoever wears no robe down to the floor still keeps light away with all of their body: so much, right under them. */ soft?: number }
+const ROWS: ShadeRows = { some: 1, wide: AT_WIDE, round: AT_ROUND, light: AT_LIGHT, limbs: AT_LIMBS, many: LIMBS };
 /** Their shade on the floor and on what they sit on: a cloth laid flat, darker where limbs and robes keep the light away. */
-export const shadeVertex = TOLD + /* glsl */`
+export const shadeVertexOf = (at: ShadeRows): string => TOLD + /* glsl */`
 uniform vec3 uSunAt; in vec2 aCorner; in vec2 aWhose; /* which row, and whether it lies on the seat */ out vec3 vAt, vPos; flat out ivec2 vRow; out vec2 vOut; flat out float vReach;
 void main() {
-  int row = int(aWhose.x + 0.5); vec4 here = told(0, row), some = told(1, row); bool seat = aWhose.y > 0.5; vRow = ivec2(row, seat ? 1 : 0); vec2 way = normalize(-uSunAt.xz + 1e-5), at = aCorner * (seat ? 0.42 : 1.35) * here.w; float far = seat || uSunAt.y <= 0.02 ? 0.0 : min(1.8 * length(uSunAt.xz) / uSunAt.y, 4.0);
-  vReach = 1.35 * here.w; vOut = at; at += way * far * smoothstep(0.0, 1.0, dot(aCorner, way)); vOut = at; vAt = vec3(some.zw * 0.0 + told(${AT_WIDE}, row).zw + at, (seat ? some.y : some.x) + 0.004).xzy; vPos = here.xyz + vAt; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); gl_Position.z -= 0.0004 * gl_Position.w;
+  int row = int(aWhose.x + 0.5); vec4 here = told(0, row), some = told(${at.some}, row); bool seat = aWhose.y > 0.5; vRow = ivec2(row, seat ? 1 : 0); vec2 way = normalize(-uSunAt.xz + 1e-5), at = aCorner * (seat ? 0.42 : 1.35) * here.w; float far = seat || uSunAt.y <= 0.02 ? 0.0 : min(1.8 * length(uSunAt.xz) / uSunAt.y, 4.0);
+  vReach = 1.35 * here.w; vOut = at; at += way * far * smoothstep(0.0, 1.0, dot(aCorner, way)); vOut = at; vAt = vec3(some.zw * 0.0 + told(${at.wide}, row).zw + at, (seat ? some.y : some.x) + 0.004).xzy; vPos = here.xyz + vAt; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0); gl_Position.z -= 0.0004 * gl_Position.w;
   if (seat && some.y <= some.x + 0.05) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }
 `;
-export const shadeFragment = (sunlit: string): string => TOLD + HIDDEN + PAST + /* glsl */`
+export const shadeFragmentOf = (sunlit: string, at: ShadeRows): string => TOLD + hiddenGlsl(at.many, at.limbs) + pastGlsl(at.many, at.limbs) + /* glsl */`
 uniform vec3 uSunAt, uSunTint_, uEyeAt; in vec3 vAt, vPos; flat in ivec2 vRow; in vec2 vOut; flat in float vReach; out vec4 oColour;
 ${sunlit}
 void main() {
-  int row = vRow.x; vec3 p = vAt + vec3(0.0, 0.010, 0.0), n = vec3(0.0, 1.0, 0.0), day = told(${AT_LIGHT}, row).xyz, dw = told(${AT_LIGHT + 1}, row).xyz, lamp = told(${AT_LIGHT + 2}, row).xyz, lw = told(${AT_LIGHT + 3}, row).xyz, one = vec3(0.33);
+  int row = vRow.x; vec3 p = vAt + vec3(0.0, 0.010, 0.0), n = vec3(0.0, 1.0, 0.0), day = told(${at.light}, row).xyz, dw = told(${at.light + 1}, row).xyz, lamp = told(${at.light + 2}, row).xyz, lw = told(${at.light + 3}, row).xyz, one = vec3(0.33);
   float edge = vRow.y == 1 ? smoothstep(0.42, 0.20, length(vOut)) : smoothstep(vReach, vReach * 0.55, length(vOut)); // (It ends where the floor does.)
-  float ends = 1.0; if (vRow.y == 0) { float a = turnOf(vOut) * 1.2732395 + 8.0, i = floor(a), reach = mix(told(${AT_ROUND} + (int(i) & 7) / 4, row)[int(i) & 3], told(${AT_ROUND} + ((int(i) + 1) & 7) / 4, row)[(int(i) + 1) & 3], a - i); ends = smoothstep(reach, reach * 0.7, length(vOut)); } edge *= ends;
-  vec4 left = vec4(1.0, 1.0, 1.0, 0.0); if (edge > 0.0) left = mix(left, hidden(p, n, dw, lw, row, -0.02), edge); left.yz = mix(vec2(1.0), left.yz, 0.72);
+  float ends = 1.0; if (vRow.y == 0) { float a = turnOf(vOut) * 1.2732395 + 8.0, i = floor(a), reach = mix(told(${at.round} + (int(i) & 7) / 4, row)[int(i) & 3], told(${at.round} + ((int(i) + 1) & 7) / 4, row)[(int(i) + 1) & 3], a - i); ends = smoothstep(reach, reach * 0.7, length(vOut)); } edge *= ends;
+  vec4 left = vec4(1.0, 1.0, 1.0, 0.0); if (edge > 0.0) left = mix(left, hidden(p, n, dw, lw, row, -0.02), edge); left.yz = mix(vec2(1.0), left.yz, 0.72);${at.soft ? ` left.x *= 1.0 - ${f(at.soft)} * exp(-dot(vOut, vOut) * 5.5) * edge;` : ""}
   float base = dot(day + lamp, one) + 1e-5, d = dot(day, one) * max(0.12, 1.0 + 1.7 * dw.y * (left.y - 1.0) / (1.0 + 1.7 * max(dw.y, 0.0))), l = dot(lamp, one) * max(0.12, 1.0 + 1.7 * lw.y * (left.z - 1.0) / (1.0 + 1.7 * max(lw.y, 0.0))), after = (d + l) * left.x * (1.0 - 0.90 * pow(left.w, 1.25));
   if (uSunAt.y > 0.02) { float s = past(p, uSunAt, row, 1.05, 0.0), sun = dot(uSunTint_, one) * 0.42 * uSunAt.y; if (s < 0.995 || left.x < 0.99) { vec3 out2 = vPos + vec3(0.0, 0.02, 0.0); float lit = sunlit(out2); sun *= lit; base += sun; after += sun * s; } }
   float dark = clamp(1.0 - after / base, 0.0, 0.94) * ends; if (dark < 0.004) discard; oColour = vec4(vec3(0.0), dark);
 }
 `;
+export const shadeVertex = shadeVertexOf(ROWS), shadeFragment = (sunlit: string): string => shadeFragmentOf(sunlit, ROWS);

@@ -32,11 +32,11 @@ export function layGear(cut: Cut): void {
     const w = (u - 0.5) * 0.034, a = front ? mix(0.95, -1.32, v ** 1.05) : mix(PI - 0.85, 2 * PI - 2.1, v), y = front ? mix(1.462, 1.075, v ** 0.92) : mix(1.470, 1.075, v ** 1.05), slope = front ? 0.72 : 0.80;
     onTrunk(y + (front ? -1 : 1) * w * slope, a + w * 4.0, (u === 0.5 || cut.form ? 0.0165 : 0.0125) + 0.015 * bell((v - 0.20) / 0.32) * (front ? 1 : 0), p); hang(p); if (p.x < 0 && p.b !== BELLY && p.b !== PELVIS) { p.a = CHEST; p.w = 0; }
     p.u = v * 0.55; p.v = w; p.wear = u === 0.5 ? 0.1 : 0.85; p.shade = 0.95; p.dust = 0.12;
-  }, { flip: front, steps: true });
+  }, { steps: true });
   // The flare: a paper tube with a grip of wood, and what burns at its head. It is laid round its own zero, where the fist closes round it.
   cut.net([[6, 9], [4, 3]], STICK, (u, v, p) => {
     const k = cut.form ? Math.round(v * 3) * 3 : Math.round(v * 9), a = u * TAU, [y, r, wear] = [[-0.085, 0.001, 0.5], [-0.085, 0.0145, 0.8], [-0.079, 0.0155, 0.3], [0.05, 0.0140, 0], [0.058, 0.0180, 0.9], [0.066, 0.0180, 0.5], [0.068, 0.0165, 0], [0.205, 0.0165, 0], [0.214, 0.0150, 1], [0.214, 0.001, 1]][k];
     p.x = Math.cos(a) * r; p.y = y; p.z = Math.sin(a) * r; p.a = FLARE; p.u = a * 0.017; p.v = y; p.wear = wear; p.shade = 1;
-  }, { closed: true, steps: true });
-  cut.net([[6, 3], [4, 2], [3, 1]], FLAME, (u, v, p) => { const a = u * TAU, r = 0.019 * Math.sin(PI * clamp(v * 0.94 + 0.03, 0, 1)) ** 0.8 * (1 - 0.35 * v); p.x = Math.cos(a) * r; p.y = 0.206 + 0.075 * v; p.z = Math.sin(a) * r; p.a = FLARE; p.u = u; p.v = v; }, { closed: true });
+  }, { closed: true, flip: true, steps: true });
+  cut.net([[6, 3], [4, 2], [3, 1]], FLAME, (u, v, p) => { const a = u * TAU, r = 0.019 * Math.sin(PI * clamp(v * 0.94 + 0.03, 0, 1)) ** 0.8 * (1 - 0.35 * v); p.x = Math.cos(a) * r; p.y = 0.206 + 0.075 * v; p.z = Math.sin(a) * r; p.a = FLARE; p.u = u; p.v = v; }, { closed: true, flip: true });
 }

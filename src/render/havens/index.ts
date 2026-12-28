@@ -9,7 +9,7 @@ import { UNDER } from "../../world/stilts";
 import { createSkins, type Skins } from "../rocks/skins";
 import { createCast, duneShade } from "./cast";
 import { Kit, mix, POINTS, smooth } from "./kit";
-import { gate } from "./gate";
+import { gate, lampsOf } from "./gate";
 import { roomOf } from "../../inside/table";
 import { ladder } from "./ladder";
 import { ALOFT } from "./birds";
@@ -37,6 +37,8 @@ export interface HavensModel {
   setLevel(level: Level): void;
   /** Builds what is asked for behind the loading screen. */
   warm(goal: Haven | null, from: Haven | null, origin: { x: number; z: number }): Promise<void>;
+  /** Whether a friend is inside of a haven: then the lamps at its gate burn brighter. Null: one flies alone. */
+  inside: ((h: Haven) => boolean) | null;
   /** The compass direction from the table to the houses, once they have been measured. */
   facing(h: Haven): number;
   /** How far the houses are from the middle of the table (m). */
@@ -101,7 +103,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
 
   const slot = (): Slot => {
-    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uGorge: { value: 0 }, uHearth: { value: new Vector4() } };
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uGorge: { value: 0 }, uHearth: { value: new Vector4() }, uCalls: { value: new Vector4(0, -999, 0, 0) } };
     const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
     add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
@@ -137,7 +139,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     yield* s.kit.light();
     // (After all else, so that all else stays as it is.)
     { const l = yield* ladderAhead(h), first = s.kit.points; if (l) { yield* s.kit.apart(ladder(s.kit, site, l)); yield* s.kit.light(first); } }
-    if (roomOf(h)) { const first = s.kit.points; yield* s.kit.apart(gate(s.kit, site)); yield* s.kit.light(first); }
+    if (roomOf(h)) { const first = s.kit.points; yield* s.kit.apart(gate(s.kit, site)); yield* s.kit.light(first); (s.own.uCalls.value as Vector4).set(...lampsOf(site), 0); } else (s.own.uCalls.value as Vector4).set(0, -999, 0, 0);
     s.kit.close();
     yield* s.soft.raise(s.kit, site);
     s.rocks = yield* cast.mountains(site);
@@ -205,7 +207,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   // After the picture was lost and came back its shadows are empty: draw them anew at once.
   options.renderer?.domElement.addEventListener("webglcontextrestored", () => cast.follow(null, { x: 0, z: 0 }));
   const model: HavensModel = {
-    group, numbers,
+    group, numbers, inside: null,
     update(goal, from, x, z, origin, t, dt, y) {
       const began = performance.now();
       uTime.value = t % 3600; clock += dt;
@@ -231,6 +233,8 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         if (site.light) { const by = larger(site, s.far), turn = s.own.uTurn.value as Vector4; turn.x = Math.cos(site.face) * by; turn.y = Math.sin(site.face) * by; }
         const cold = s.haven!.temper === "cold", warm = s.haven!.temper === "warm";
         (s.own.uLit.value as Vector4).set(cold ? mix(1.0, 0.76, night) : 1.0, cold ? 0.92 : 0.47, cold ? mix(0.80, 1.0, night) : 0.165, mix(warm ? 0.8 : 0.5, 2.7, night));
+        // (It flares up, and then breathes a little: somebody is in there.)
+        { const w = s.own.uCalls.value as Vector4, to = model.inside?.(s.haven!) ? 0.92 + 0.08 * Math.sin(t * 1.7) : 0; w.w += (to - w.w) * (1 - Math.exp(-(to > w.w ? 2.6 : 1.1) * dt)); if (w.w < 0.002) w.w = 0; }
         // From afar neither small things nor light and shade on the ground: both have faded before they are left out.
         s.own.uSmall.value = s.far > ROCKY[0] ? smooth(ROCKY[0], ROCKY[1], s.far) : 1 - smooth(0.55 * SMALL[level], 0.97 * SMALL[level], s.far); s.own.uSoft.value = 1 - smooth(0.7 * SOFT[level], 0.99 * SOFT[level], s.far);
         const coarse = kit.core > 0 && s.far > COARSE, first = s.far > ROCKY[0] ? 0 : kit.under, corners = coarse ? kit.core : kit.big + (s.far < SMALL[level] ? kit.small : 0) - first, from = s.far < SOFT[level] ? soft.inner : soft.loose;

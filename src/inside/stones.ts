@@ -95,16 +95,22 @@ export function courseOf(m: Move, hand: Who = m.who, slow = 1): Course {
   const won = lead(m.after); if (won) { const g = writing(1, end + 0.3); g.add("turn", 0, TURN, { who: won > 0 ? 0 : 1 }); all.push(...g.beats); end = g.t; }
   return { beats: all.sort((a, b) => a.at - b.at), seconds: end + 0.4 };
 }
+/** One hand goes round, takes what is too much and leaves it where something is missing, until it lies as at the beginning. */
+function evenOut(w: ReturnType<typeof writing>, from: readonly number[], slow = 1): void {
+  const lies = from.slice(); let has = 0, was = 13;
+  for (let round = 0, h = 13; round < 40 && (has || lies.some((n, h) => n !== (isBowl(h) ? 0 : EACH))); round++, h = (h + 1) % PLACES) {
+    const over = lies[h] - (isBowl(h) ? 0 : EACH), n = over > 0 ? over : Math.min(has, -over); if (!n) continue;
+    w.wait(way(was, h) * slow); was = h; if (over > 0) { w.add("take", h, 0.20 * slow, { many: n }); has += n; lies[h] -= n; } else { w.add("drop", h, n * APART, { many: n }); has -= n; lies[h] += n; }
+  }
+}
+/** In the middle of a game somebody else sits down: the other one's hand lays everything back, however it lies. */
+export function layBack(lies: readonly number[]): Course { const w = writing(1, REACH); evenOut(w, lies, 0.72); return { beats: w.beats, seconds: w.t + 0.4 }; }
 /** The first time, the other one shows how it goes, with their own hand for both sides: from the beginning, three small moves, in which everything happens that can. One stone falls into the other's bowl; one into the guest's; and the third ends in the hollow that the first has
  * emptied, and catches what lies across. (Whoever just does the same at their own first two turns will catch something.) Then they put everything back as it was, point along the guest's hollows, and push the board towards them. */
 export function showing(): Course {
   const beats: Beat[] = [], parts: number[] = []; let g = newGame(1), t = 0; const join = (c: Course): void => { for (const b of c.beats) beats.push({ ...b, at: b.at + t }); t += c.seconds; };
   [3, 3, 0].forEach((k, i) => { const m = play(g, k); const c = courseOf(m, 1, 1.75); c.seconds += 0.9; parts.push(t); if (i) for (const b of c.beats) b.at -= 0.3; if (i) c.seconds -= 0.3; join(c); g = m.after; });
-  t += 0.5; parts.push(t); const w = writing(1, t), lies = g.in.slice(); let has = 0, was = 13;
-  for (let round = 0, h = 13; round < 40 && (has || lies.some((n, h) => n !== (isBowl(h) ? 0 : EACH))); round++, h = (h + 1) % PLACES) {
-    const over = lies[h] - (isBowl(h) ? 0 : EACH), n = over > 0 ? over : Math.min(has, -over); if (!n) continue;
-    w.wait(way(was, h)); was = h; if (over > 0) { w.add("take", h, 0.20, { many: n }); has += n; lies[h] -= n; } else { w.add("drop", h, n * APART, { many: n }); has -= n; lies[h] += n; }
-  }
+  t += 0.5; parts.push(t); const w = writing(1, t); evenOut(w, g.in);
   w.wait(0.25).add("turn", 0, TURN, { who: 0 }).wait(0.4); parts.push(w.t); w.add("point", 0, 2.2).wait(0.7).add("push", 0, 1.0).wait(0.3); return { beats: [...beats, ...w.beats], seconds: w.t, parts };
 }
 /** For another game: everybody lays out three stones in each of their hollows, out of their bowl; whoever has caught more does what is missing in the other row. */

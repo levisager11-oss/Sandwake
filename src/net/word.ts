@@ -8,9 +8,10 @@ import type { Shared } from "../run/together";
 import { takeSaid, takeShared, type Said } from "./told";
 import { takeAfoot, type OnFoot } from "./stroller";
 import { takeWild } from "./wild";
+import { takeWithin, type Within } from "./within";
 
 /** Goes up by one whenever anything about a word changes, or a rule that all games have to work out alike: two versions cannot fly together. */
-export const TALK = 4;
+export const TALK = 5;
 
 export interface Word {
   /** See `TALK`. */
@@ -31,6 +32,10 @@ export interface Word {
   b?: 1;
   /** Whoever is on foot: how they walk, see `OnFoot`. */
   w?: OnFoot;
+  /** Whoever is inside of a haven: which one, and what the others have to know there. `w` is in the space of its house then. */
+  i?: Within;
+  /** The stair beside Varrak stands open to them, and they are there: whoever is with them may come along. */
+  o?: 1;
   /** The raiders this game moves, and the darts, see `Wild`. */
   r?: string;
 }
@@ -58,7 +63,7 @@ export const foreign = (told: unknown): boolean => typeof told === "object" && !
 /** What was heard, if it makes sense. */
 export function take(told: unknown): Word | null {
   if (typeof told !== "object" || !told) return null;
-  const { v, n, c, k, s, f, h, e, p, g, w, r } = told as Record<string, unknown>;
+  const { v, n, c, k, s, f, h, e, p, g, w, i, r } = told as Record<string, unknown>;
   if (v !== TALK) return null;
   if (!number(n, 0, 1e12) || !number(c, -1e15, 1e15) || !CRAFTS.includes(k as Craft)) return null;
   if (!Array.isArray(f) || f.length !== FIELDS.length + 1 || !FIELDS.every(([, , lo, hi], i) => number(f[i], lo, hi)) || !number(f[FIELDS.length], 0, 31)) return null;
@@ -68,9 +73,11 @@ export function take(told: unknown): Word | null {
     const all = Object.entries(e).slice(0, 8).filter((q): q is [string, [number, number]] => q[0].length < 65 && Array.isArray(q[1]) && number(q[1][0], -1e15, 1e15) && number(q[1][1], 0, 1e9));
     if (all.length) word.e = Object.fromEntries(all.map(([who, [at, held]]) => [who, [at, held]]));
   }
-  const afoot = w === undefined ? null : takeAfoot(w); if (afoot) word.w = afoot;
+  const afoot = w === undefined ? null : takeAfoot(w), within = i === undefined ? null : takeWithin(i);
+  // (Somebody inside who does not say where they stand is nowhere; and where that is means nothing without the house.)
+  if (afoot && (within || i === undefined)) word.w = afoot; if (afoot && within) word.i = within;
   if (r !== undefined && takeWild(r)) word.r = r as string;
-  if ((told as { b?: unknown }).b === 1) word.b = 1;
+  if ((told as { b?: unknown }).b === 1) word.b = 1; if ((told as { o?: unknown }).o === 1) word.o = 1;
   const said = p === undefined ? null : takeSaid(p), shared = g === undefined ? null : takeShared(g);
   if (said) word.p = said;
   if (shared) word.g = shared;

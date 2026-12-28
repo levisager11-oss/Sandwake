@@ -7,22 +7,13 @@ import { AT_JOINTS, AT_LIMBS, LEG_LIMBS as SKIRTED, AT_SKIRT, AT_TAIL, COLS, LIM
 import { SPREAD } from "./sheet";
 
 /** What the shader is told of each pilot: a row of numbers. */
-const TOLD = /* glsl */`
+export const TOLD = /* glsl */`
 uniform highp sampler2D uTold;
 vec4 told(int k, int row) { return texelFetch(uTold, ivec2(k, row), 0); }
 `;
 
-export const VERTEX = PLACE_GLSL + TOLD + /* glsl */`
-in vec4 aNormal, aHow, aLook; in vec2 aOn; in float aRow;
-uniform float uTime;
-out vec3 vPos, vNormal, vAt;
-out vec2 vOn;
-out vec4 vLook;           // light from the sky, wear, dust; how high over the sand
-flat out ivec2 vPart;     // what it is made of, and whose it is
-flat out vec4 vLit;       // sun and sky that reach the pilot; the flare's light; dice
-flat out vec3 vDye;
-
-// A smooth sheet through a net of points (a B-spline): the place, and which way it runs along and down.
+/** What hangs loose: the skirts and the scarf, as sheets through nets of points, and kept out of the legs. */
+export const SHEETS_GLSL = /* glsl */`// A smooth sheet through a net of points (a B-spline): the place, and which way it runs along and down.
 vec3 sheet(int at, ivec2 size, int wide, vec2 p, int row, out vec3 along, out vec3 down) {
   p = clamp(p, vec2(0.0), vec2(size) - 1.0);
   ivec2 i = min(ivec2(p + 0.5), size - 1); vec2 f = p - vec2(i);
@@ -43,7 +34,35 @@ vec3 clearOf(vec3 p, vec3 n, int limb, float r0, float r1, int row) {
   // (As far along that way as it takes.)
   vec3 s = p - a - e * t; float b = dot(s, way), c = dot(s, s) - r * r; return p + way * (sqrt(max(b * b - c, 0.0)) - b);
 }
-void main() {
+`;
+
+/** Where a point of the body is by now, seen from the pilot's own place (`p`), and which way it looks (`n`). */
+export const BENT_GLSL = /* glsl */`  if (joint >= ${SKIRT}) {
+    vec3 along, down; bool tail = joint == ${TAIL};
+    p = tail ? sheet(${AT_TAIL}, ivec2(${TAIL_COLS}, ${TAIL_ROWS}), ${TAIL_WIDE}, position.xy, row, along, down) : sheet(${AT_SKIRT} + (joint - ${SKIRT}) * ${SKIRT_WIDE * (ROWS + 2)}, ivec2(${COLS}, ${ROWS}), ${SKIRT_WIDE}, position.xy, row, along, down);
+    // (What hangs over the last point goes on the same way.)
+    if (tail) p += down * max(position.y - ${TAIL_ROWS - 1}.0, 0.0);
+    along = normalize(along + 1e-5); down = normalize(down + 1e-5); n = normalize(cross(along, down)); if (joint == ${SKIRT + 1}) n = -n;
+    if (!tail) for (int i = 0; i < 2; i++) { p = clearOf(p, n, ${SKIRTED[1]} + i, 0.104, 0.092, row); p = clearOf(p, n, ${SKIRTED[0]} + i, 0.092, 0.076, row); }
+    p += n * position.z; n = normalize(n - (along * aNormal.x + down * aNormal.y) * 1.5);
+  } else {
+    int k = ${AT_JOINTS} + joint * 3; vec4 a = told(k, row), b = told(k + 1, row), c = told(k + 2, row);
+    if (aHow.z > 0.5) { float w = aHow.z / 255.0; k = ${AT_JOINTS} + int(aHow.y + 0.5) * 3; a = mix(a, told(k, row), w); b = mix(b, told(k + 1, row), w); c = mix(c, told(k + 2, row), w); }
+    vec4 q = vec4(position, 1.0); p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = vec3(dot(a.xyz, aNormal.xyz), dot(b.xyz, aNormal.xyz), dot(c.xyz, aNormal.xyz));
+  }
+`;
+
+export const VERTEX = PLACE_GLSL + TOLD + /* glsl */`
+in vec4 aNormal, aHow, aLook; in vec2 aOn; in float aRow;
+uniform float uTime;
+out vec3 vPos, vNormal, vAt;
+out vec2 vOn;
+out vec4 vLook;           // light from the sky, wear, dust; how high over the sand
+flat out ivec2 vPart;     // what it is made of, and whose it is
+flat out vec4 vLit;       // sun and sky that reach the pilot; the flare's light; dice
+flat out vec3 vDye;
+
+${SHEETS_GLSL}void main() {
   int row = int(aRow + 0.5), part = int(aHow.w + 0.5), joint = int(aHow.x + 0.5);
   vec4 here = told(0, row), more = told(1, row), third = told(2, row);
   vPart = ivec2(part, row); vDye = more.rgb; vOn = aOn;
@@ -62,20 +81,7 @@ void main() {
     gl_Position = told(3, row).x > 0.5 && over > 0.7 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(p);
     return;
   }
-  if (joint >= ${SKIRT}) {
-    vec3 along, down; bool tail = joint == ${TAIL};
-    p = tail ? sheet(${AT_TAIL}, ivec2(${TAIL_COLS}, ${TAIL_ROWS}), ${TAIL_WIDE}, position.xy, row, along, down) : sheet(${AT_SKIRT} + (joint - ${SKIRT}) * ${SKIRT_WIDE * (ROWS + 2)}, ivec2(${COLS}, ${ROWS}), ${SKIRT_WIDE}, position.xy, row, along, down);
-    // (What hangs over the last point goes on the same way.)
-    if (tail) p += down * max(position.y - ${TAIL_ROWS - 1}.0, 0.0);
-    along = normalize(along + 1e-5); down = normalize(down + 1e-5); n = normalize(cross(along, down)); if (joint == ${SKIRT + 1}) n = -n;
-    if (!tail) for (int i = 0; i < 2; i++) { p = clearOf(p, n, ${SKIRTED[1]} + i, 0.104, 0.092, row); p = clearOf(p, n, ${SKIRTED[0]} + i, 0.092, 0.076, row); }
-    p += n * position.z; n = normalize(n - (along * aNormal.x + down * aNormal.y) * 1.5);
-  } else {
-    int k = ${AT_JOINTS} + joint * 3; vec4 a = told(k, row), b = told(k + 1, row), c = told(k + 2, row);
-    if (aHow.z > 0.5) { float w = aHow.z / 255.0; k = ${AT_JOINTS} + int(aHow.y + 0.5) * 3; a = mix(a, told(k, row), w); b = mix(b, told(k + 1, row), w); c = mix(c, told(k + 2, row), w); }
-    vec4 q = vec4(position, 1.0); p = vec3(dot(a, q), dot(b, q), dot(c, q)); n = vec3(dot(a.xyz, aNormal.xyz), dot(b.xyz, aNormal.xyz), dot(c.xyz, aNormal.xyz));
-  }
-  vAt = p; vPos = here.xyz + p; vNormal = n; vLook = vec4(aLook.xyz, p.y - third.z);
+${BENT_GLSL}  vAt = p; vPos = here.xyz + p; vNormal = n; vLook = vec4(aLook.xyz, p.y - third.z);
   if (part == ${M.FLAME}) { p += n * 0.006 * sin(uTime * 43.0 + p.y * 90.0); vPos = here.xyz + p; }
   gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
 }
@@ -89,59 +95,23 @@ const DYES: Record<number, readonly [number, number, number, number]> = {
 };
 const KINDS = Object.keys(DYES).length;
 
-export const FRAGMENT = LIT_GLSL + TOLD + /* glsl */`
-precision highp sampler2DArray;
-uniform sampler2DArray uSheet;
-uniform float uTime, uSunWide; uniform vec4 uFlares[4]; // where a flare burns, in the scene, and how bright
-in vec3 vPos, vNormal, vAt; in vec2 vOn; in vec4 vLook; flat in ivec2 vPart; flat in vec4 vLit; flat in vec3 vDye;
-out vec4 oColour;
-const vec4 DYES[${KINDS}] = vec4[${KINDS}](${Array.from({ length: KINDS }, (_, i) => `vec4(${list(DYES[i])})`).join(", ")});
+/** Colours, the scales of the painted sheet, and the dust out there. */
+export const PAINTS_GLSL = /* glsl */`const vec4 DYES[${KINDS}] = vec4[${KINDS}](${Array.from({ length: KINDS }, (_, i) => `vec4(${list(DYES[i])})`).join(", ")});
 const float SPREAD[4] = float[4](${list(SPREAD)});
 const vec3 DUST = vec3(0.470, 0.385, 0.280);
+`;
 
-/** Share of a light that gets past the pilot's own limbs: from a place on it (or on the sand), towards \`l\`. \`slack\`: so much thinner they are taken, and nearer than \`least\` nothing counts. */
-float past(vec3 p, vec3 l, float wide, float slack, float least) {
-  // (A boot stands closer round its foot than what stands for that here.)
-  float s = 1.0; int all = vPart.x == ${M.BOOT} || vPart.x == ${M.SOLE} ? ${LIMBS - 2} : ${LIMBS};
-  for (int i = 0; i < all; i++) {
-    vec4 a = told(${AT_LIMBS} + 2 * i, vPart.y), b = told(${AT_LIMBS + 1} + 2 * i, vPart.y); if (a.w <= 0.0) continue;
-    vec3 q = a.xyz - p, e = b.xyz - a.xyz;
-    float el = dot(e, l), ee = dot(e, e), t = clamp((el * dot(q, l) - dot(q, e)) / max(ee - el * el, 1e-5), 0.0, 1.0);
-    q += e * t; float far = dot(q, l); if (far < least) continue;
-    float soft = 0.006 + wide * max(far, 0.0), r = mix(a.w, b.w, t) * slack;
-    s = min(s, smoothstep(-soft, soft, length(q - l * far) - r));
-  }
-  return s;
-}
-/** Turns a surface by a painted relief, along the way in which the paint lies on it. */
+/** (In a function of its own: what lies on a surface has to know which way it runs.) */
+export const LEANED_GLSL = /* glsl */`/** Turns a surface by a painted relief, along the way in which the paint lies on it. */
 vec3 leaned(vec3 N, vec2 lean, vec2 uv) {
   vec3 a = dFdx(vPos), b = dFdy(vPos); vec2 s = dFdx(uv), t = dFdy(uv);
   vec3 p = cross(b, N), q = cross(N, a), T = p * s.x + q * t.x, B = p * s.y + q * t.y; float d = max(dot(T, T), dot(B, B));
   return d > 0.0 ? normalize(N + (T * lean.x + B * lean.y) * inversesqrt(d)) : N;
 }
-void main() {
-  int part = vPart.x; vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist;
-  bool sand = part == ${M.GROUND}, inside = !gl_FrontFacing; vec3 G = normalize(vNormal) * (inside ? -1.0 : 1.0);
-  // The sun, or the moon, past the desert and what flies over it, and past the pilot itself. (Asked in one place for all: Windows writes this out wherever it stands.)
-  float sun = vLit.x * reaches(vPos) * shaded(vPos), facing = sand ? 1.0 : smoothstep(-0.15, 0.12, dot(G, uLamp)), own = 1.0;
-  if (sand || (sun * facing > 0.002 && dist < 90.0)) own = past(sand ? vAt + vec3(0.0, 0.015, 0.0) : vAt + G * 0.018, uLamp, uSunWide, sand ? 1.0 : 0.86, sand ? -0.05 : 0.035);
-  if (sand) {
-    vec3 at = vAt + vec3(0.0, 0.015, 0.0);
-    float gone = 1.0 - own, edge = smoothstep(1.0, 0.85, abs(vOn.x)) * smoothstep(1.0, 0.80, vOn.y) * smoothstep(0.0, 0.06, vOn.y);
-    vec3 light = uSunLight * max(uLamp.y, 0.0) * 0.85 * sun, sky = max(uSky0 + uSkyY, 0.0) * 0.40; float share = dot(light, vec3(1.0)) / max(dot(light + sky, vec3(1.0)), 1e-6);
-    // Close round the boots, and under somebody who sits or lies, hardly any sky is seen either.
-    float near = 0.0;
-    for (int i = 0; i < ${LIMBS}; i++) {
-      vec4 a = told(${AT_LIMBS} + 2 * i, vPart.y), b = told(${AT_LIMBS + 1} + 2 * i, vPart.y); if (a.w <= 0.0) continue;
-      vec3 q = at - a.xyz, e = b.xyz - a.xyz; float d = max(length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-5), 0.0, 1.0)) - mix(a.w, b.w, 0.5) * 0.8, 0.0);
-      near = max(near, 0.72 * exp(-d * 15.0));
-    }
-    float dark = max(gone * share * step(0.012, uLamp.y), near) * edge * smoothstep(420.0, 260.0, dist); if (dark < 0.004) discard;
-    oColour = vec4(airLight(-V) * (1.0 - left(vPos, dist)) * dark, dark); return;
-  }
-  if (part == ${M.FLAME}) { oColour = vec4(vec3(1.0, 0.36, 0.20) * vLit.z * 26.0, 1.0); return; }
-  vec3 N = G;
-  vec4 dye = DYES[part]; int square = int(dye.w); vec3 colour = dye.rgb;
+`;
+
+/** What a part is made of and how worn it is: `colour`, `dull`, `shine`, `metal`, how much light gets there (`open`), and its surface turned by the painted relief (`N`; `G` is that of the form). It asks for `part`, `inside`, `dist` and for everything the vertices hand on. */
+export const CLOTHES_GLSL = /* glsl */`  vec4 dye = DYES[part]; int square = int(dye.w); vec3 colour = dye.rgb;
   // (No dye stays what it was out here: a part of it has gone, and dust has gone into the wool.)
   if (part == ${M.SCARF}) colour = mix(vDye, vec3(dot(vDye, vec3(0.3, 0.59, 0.11))) + 0.02, 0.20) * 0.68;
   vec4 t = texture(uSheet, vec3(vOn / SPREAD[square], float(square)));
@@ -178,7 +148,52 @@ void main() {
     lies *= 1.0 - 0.65 * wear; colour = mix(colour, DUST * (0.72 + 0.5 * tone), 0.80 * lies * lies * (3.0 - 2.0 * lies)); dull = mix(dull, 0.97, lies); shine *= 1.0 - lies; metal *= 1.0 - lies;
   }
 
-  // --- Light ---
+`;
+
+export const FRAGMENT = LIT_GLSL + TOLD + /* glsl */`
+precision highp sampler2DArray;
+uniform sampler2DArray uSheet;
+uniform float uTime, uSunWide; uniform vec4 uFlares[4]; // where a flare burns, in the scene, and how bright
+in vec3 vPos, vNormal, vAt; in vec2 vOn; in vec4 vLook; flat in ivec2 vPart; flat in vec4 vLit; flat in vec3 vDye;
+out vec4 oColour;
+${PAINTS_GLSL}
+/** Share of a light that gets past the pilot's own limbs: from a place on it (or on the sand), towards \`l\`. \`slack\`: so much thinner they are taken, and nearer than \`least\` nothing counts. */
+float past(vec3 p, vec3 l, float wide, float slack, float least) {
+  // (A boot stands closer round its foot than what stands for that here.)
+  float s = 1.0; int all = vPart.x == ${M.BOOT} || vPart.x == ${M.SOLE} ? ${LIMBS - 2} : ${LIMBS};
+  for (int i = 0; i < all; i++) {
+    vec4 a = told(${AT_LIMBS} + 2 * i, vPart.y), b = told(${AT_LIMBS + 1} + 2 * i, vPart.y); if (a.w <= 0.0) continue;
+    vec3 q = a.xyz - p, e = b.xyz - a.xyz;
+    float el = dot(e, l), ee = dot(e, e), t = clamp((el * dot(q, l) - dot(q, e)) / max(ee - el * el, 1e-5), 0.0, 1.0);
+    q += e * t; float far = dot(q, l); if (far < least) continue;
+    float soft = 0.006 + wide * max(far, 0.0), r = mix(a.w, b.w, t) * slack;
+    s = min(s, smoothstep(-soft, soft, length(q - l * far) - r));
+  }
+  return s;
+}
+${LEANED_GLSL}void main() {
+  int part = vPart.x; vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist;
+  bool sand = part == ${M.GROUND}, inside = !gl_FrontFacing; vec3 G = normalize(vNormal) * (inside ? -1.0 : 1.0);
+  // The sun, or the moon, past the desert and what flies over it, and past the pilot itself. (Asked in one place for all: Windows writes this out wherever it stands.)
+  float sun = vLit.x * reaches(vPos) * shaded(vPos), facing = sand ? 1.0 : smoothstep(-0.15, 0.12, dot(G, uLamp)), own = 1.0;
+  if (sand || (sun * facing > 0.002 && dist < 90.0)) own = past(sand ? vAt + vec3(0.0, 0.015, 0.0) : vAt + G * 0.018, uLamp, uSunWide, sand ? 1.0 : 0.86, sand ? -0.05 : 0.035);
+  if (sand) {
+    vec3 at = vAt + vec3(0.0, 0.015, 0.0);
+    float gone = 1.0 - own, edge = smoothstep(1.0, 0.85, abs(vOn.x)) * smoothstep(1.0, 0.80, vOn.y) * smoothstep(0.0, 0.06, vOn.y);
+    vec3 light = uSunLight * max(uLamp.y, 0.0) * 0.85 * sun, sky = max(uSky0 + uSkyY, 0.0) * 0.40; float share = dot(light, vec3(1.0)) / max(dot(light + sky, vec3(1.0)), 1e-6);
+    // Close round the boots, and under somebody who sits or lies, hardly any sky is seen either.
+    float near = 0.0;
+    for (int i = 0; i < ${LIMBS}; i++) {
+      vec4 a = told(${AT_LIMBS} + 2 * i, vPart.y), b = told(${AT_LIMBS + 1} + 2 * i, vPart.y); if (a.w <= 0.0) continue;
+      vec3 q = at - a.xyz, e = b.xyz - a.xyz; float d = max(length(q - e * clamp(dot(q, e) / max(dot(e, e), 1e-5), 0.0, 1.0)) - mix(a.w, b.w, 0.5) * 0.8, 0.0);
+      near = max(near, 0.72 * exp(-d * 15.0));
+    }
+    float dark = max(gone * share * step(0.012, uLamp.y), near) * edge * smoothstep(420.0, 260.0, dist); if (dark < 0.004) discard;
+    oColour = vec4(airLight(-V) * (1.0 - left(vPos, dist)) * dark, dark); return;
+  }
+  if (part == ${M.FLAME}) { oColour = vec4(vec3(1.0, 0.36, 0.20) * vLit.z * 26.0, 1.0); return; }
+  vec3 N = G;
+${CLOTHES_GLSL}  // --- Light ---
   float nl = dot(N, uLamp); sun *= own * facing;
   vec3 light = uSunLight * sun, H = normalize(uLamp + V), R = reflect(-V, N); float nv = clamp(dot(N, V), 0.03, 1.0), a = max(dull * dull, 0.03), nh = max(dot(N, H), 0.0), q = nh * nh * (a * a - 1.0) + 1.0;
   float glint = a * a / (3.14159 * q * q) * 0.25 / mix(max(nl, 0.05) * nv, 1.0, 0.35 + 0.5 * a), rim = pow(1.0 - nv, 5.0);

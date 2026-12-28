@@ -13,7 +13,7 @@ import { numbersOf, paints, picture, quarry, tiled } from "./stuff";
 interface Told { grid: [number, number, number]; tops: [number, number, number]; side: number; sum: number; points: number; wide: number; rows: number; sky: number; lamps: number; sun: number; /** What usually falls on a wall: daylight, light of the lamps. */ usual: [number[], number[]] }
 interface Got { told: Told; light: Uint8ClampedArray; hue: Uint8ClampedArray; ways: Uint8ClampedArray; sun: Uint8ClampedArray; places: Uint8Array }
 /** Something in a room that moves: made of surfaces like all else, but it takes its light from the place where it is. `put` moves it (in the room's space); `at` tells where its light is taken from. */
-export interface Moving { readonly mesh: Mesh; put(m: Matrix4, at: readonly [number, number, number]): void; /** Where each of many is. */ readonly each: InstancedBufferAttribute | null }
+export interface Moving { readonly mesh: Mesh; put(m: Matrix4, at: readonly [number, number, number]): void; /** Where each of many is. */ readonly each: InstancedBufferAttribute | null; /** One more of it, of the same surfaces, that goes its own way; `own`: what of its light is its own. */ twin(own?: Record<string, IUniform>): Moving }
 export interface Shown {
   readonly room: Room; readonly group: Group;
   /** Once a picture, everything in the space of the room: towards the sun, the light outside, the eye. */
@@ -120,9 +120,9 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     uniforms: own, sunlit: look.sun, hang(m, order) { add(m, order); },
     moving(surfaces, many = 0) {
       const plain = geometry((() => { const w = raise({ surfaces: surfaces as Surface[] }, 256); for (;;) { const s = w.next(); if (s.done) return s.value; } })()), each = many ? new InstancedBufferAttribute(new Float32Array(many * 3), 3) : null; let g: BufferGeometry = plain; if (each) { const q = new InstancedBufferGeometry(); for (const k of Object.keys(plain.attributes)) q.setAttribute(k, plain.getAttribute(k)); q.setIndex(plain.index); q.setAttribute("aPut", each); q.instanceCount = many; each.usage = 35048; g = q; }
-      const probe = [0, 1, 2, 3].map(() => new Vector3()), sunny = new Vector3(), place_ = new Matrix4();
-      const mesh = add(new Mesh(g, new ShaderMaterial({ name: "moves", glslVersion: GLSL3, uniforms: { ...own, uPlace: { value: place_ }, uProbe: { value: probe }, uProbeSun: { value: sunny } }, vertexShader: movingVertex(look), fragmentShader: roomFragment(look, true), side: 2, defines: { ...(many ? { MANY: 1 } : {}), ...(plain.getAttribute("aGlow") ? { GLOWS: 1 } : {}) } })), 0);
-      return { mesh, each, put(m, at) { place_.copy(m); mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; const p = place(...at); for (let k = 0; k < 4; k++) probe[k].set(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); sunny.setScalar(p[12]); } };
+      const one = (more?: Record<string, IUniform>): Moving => { const probe = [0, 1, 2, 3].map(() => new Vector3()), sunny = new Vector3(), place_ = new Matrix4();
+      const mesh = add(new Mesh(g, new ShaderMaterial({ name: "moves", glslVersion: GLSL3, uniforms: { ...own, ...more, uPlace: { value: place_ }, uProbe: { value: probe }, uProbeSun: { value: sunny } }, vertexShader: movingVertex(look), fragmentShader: roomFragment(look, true), side: 2, defines: { ...(many ? { MANY: 1 } : {}), ...(plain.getAttribute("aGlow") ? { GLOWS: 1 } : {}) } })), 0);
+      return { mesh, each, twin: one, put(m, at) { place_.copy(m); mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; const p = place(...at); for (let k = 0; k < 4; k++) probe[k].set(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); sunny.setScalar(p[12]); } }; }; return one();
     },
     dispose() { for (const m of things) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } for (const m of maps) m.dispose(); group.clear(); group.removeFromParent(); },
   };

@@ -17,6 +17,8 @@ export interface Crowd {
   /** Where the eyes of somebody are who sits behind the pilot of this aircraft, in the scene; which way the seat faces (a heading), and how it leans. False if there is no seat. */
   seat(on: Flying, eye: Vector3): { heading: number } | null;
   clear(): void;
+  /** The figures of the group: asked for, they are fetched, if that has not been done. Null until they are there. */
+  readonly pilots: Pilots | null;
 }
 
 /** Climbing up takes so long (s). */
@@ -36,6 +38,7 @@ export function createCrowd(stage: LandscapeStage, sand: Record<string, IUniform
   /** (The seat tells where it is on the aircraft: from there into the scene.) */
   function settle(body: Model): void { body.berth!(berth); berth.eye.applyMatrix4(body.group.matrixWorld); berth.hip.applyMatrix4(body.group.matrixWorld); }
   return {
+    get pilots() { fetch(); return pilots; },
     seat({ body, f }, eye) { if (!body.berth) return null; settle(body); eye.copy(berth.eye); return { heading: f.heading + Math.PI }; },
     clear() { pennants.show([], stage.origin, stage.camera as PerspectiveCamera, 0, 0); pilots?.show([null, null, null, null], stage.origin, stage.light, stage.camera as PerspectiveCamera, () => 0, 0, 0); flares.clear(); stood.clear(); lying.fill(null); for (const b of out.keys()) b.seat?.(0); out.clear(); },
     show({ people, flying, riders, me, burns, wind, ground, t, dt }) {

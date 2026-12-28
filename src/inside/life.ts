@@ -23,6 +23,10 @@ export interface Life {
   solid(at: { x: number; z: number }, y: number): void;
   /** Who plays against the guest sits at the board, and does what the game says (or nothing in particular: null). */
   readonly player: number; plays(how: Partial<Pick<Somebody, "at" | "does" | "looks" | "nods">> | null): void;
+  /** A friend of the guest wants to play against them: whoever sits at the board gets up, stands by and watches, and sits down again once that is over. `away`: they have left their place. */
+  yields: boolean; readonly away: boolean;
+  /** Friends who are in the house too: nobody walks through them either. */
+  others: readonly { x: number; y: number; z: number }[];
 }
 /** Somebody's place: in which part, where, what they do there. `way`: they go about, from one place to the next, and do something at each for so many seconds. */
 export interface Place { part: number; x: number; z: number; y?: number; yaw: number; does: Does; seat?: number; at?: P3 }
@@ -76,11 +80,11 @@ export function newLife(house: House, seed: number, hour: number): Life {
   /** One step along their way; true once they are there. They wait for whoever stands before them, but not for long: then they go round them. */
   /** Two who meet pass each other on the right, and nobody walks through anybody. */
   function aside(p: One, dt: number): void {
-    const { me } = p, fx = Math.sin(me.yaw), fz = -Math.cos(me.yaw);
-    for (const q of all) {
-      if (!q || q === p || Math.abs(q.me.y - me.y) > 1.2 || q.me.does === "sleeps") continue; const dx = q.me.x - me.x, dz = q.me.z - me.z, d = Math.hypot(dx, dz) || 1e-6; if (d > 1.7) continue; const ahead = (dx * fx + dz * fz) / d, right = -dx * fz + dz * fx;
+    const { me } = p, fx = Math.sin(me.yaw), fz = -Math.cos(me.yaw), past = (q: { x: number; y: number; z: number }): void => {
+      if (Math.abs(q.y - me.y) > 1.2) return; const dx = q.x - me.x, dz = q.z - me.z, d = Math.hypot(dx, dz) || 1e-6; if (d > 1.7) return; const ahead = (dx * fx + dz * fz) / d, right = -dx * fz + dz * fx;
       if (ahead > 0.2 && Math.abs(right) < 0.7) { const k = 0.9 * dt * (1 - d / 1.9) * (right > 0.25 ? -1 : 1); me.x -= fz * k; me.z += fx * k; } if (d < 0.62) { const k = Math.min(1.3 * dt, 0.62 - d); me.x -= dx / d * k; me.z -= dz / d * k; }
-    }
+    };
+    for (const q of all) if (q && q !== p && q.me.does !== "sleeps") past(q.me); for (const q of life.others) past(q);
   }
   function walkOn(p: One, dt: number, guest: Guest, pace = PACE): boolean {
     const { me } = p; { /* (If the guest stands just where they wanted to go by, they go by elsewhere.) */ let n = p.path[0]; while (p.path.length > 1 && Math.hypot(guest.x - n.x, guest.z - n.z) < 1.1 && Math.hypot(me.x - n.x, me.z - n.z) < 2.6) { p.path.shift(); n = p.path[0]; } }
@@ -97,6 +101,29 @@ export function newLife(house: House, seed: number, hour: number): Life {
   const settle = (p: One, h: Place, dt: number): void => { const g = place(h), { me } = p; /* (Where the guest stands they do not go; they do it from where they are.) */ if (p.round.length && Math.hypot(by.x - g.x, by.z - g.z) < CLOSE && Math.hypot(me.x - g.x, me.z - g.z) > 0.05) { g.x = me.x; g.z = me.z; } me.x += (g.x - me.x) * Math.min(1, 3 * dt); me.z += (g.z - me.z) * Math.min(1, 3 * dt); me.yaw = turn(me.yaw, g.yaw, 2.6 * dt); me.does = h.does; me.at = g.at; me.seat = h.seat ?? 0; me.y = level(h); me.pace = 0; };
   const speak = (n: number, mood: Mood): void => { said.push({ who: n, mood }); all[n]!.me.speaks = 1; };
 
+  // --- The one at the board, when friends want to play against each other -------------------------------------------------------------
+  /** 0: at their place, 1: gets up and stands by, 2: on the way back; and for how long. */
+  let steps: 0 | 1 | 2 = 0, stepped = 0, by_: Place | null = null; const table = put(Math.max(0, house.board.part), house.board.x, house.board.z);
+  /** Where they stand meanwhile: near the board, but not where somebody sits or wants to sit down, and not in anybody's way. */
+  function beside(home: Place): Place {
+    const k = home.part, { seats } = house.spots; let best: Place = { ...home, does: "stands", seat: 0, y: undefined }, least = 1e9; const from = put(k, home.x, home.z), far = Math.hypot(from.x - table.x, from.z - table.z) || 1, hx = (from.x - table.x) / far, hz = (from.z - table.z) / far, open = (): boolean => true;
+    for (const r of [1.25, 1.45, 1.65, 1.9]) for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2, x = table.x + Math.sin(a) * r, z = table.z + Math.cos(a) * r, y = house.floor(x, z, house.board.y), q = { x, z }; if (y < -99 || Math.abs(y - (house.board.y - 0.31)) > 0.4 || house.part(x, z) !== k) continue; house.solid(q, y, open); if (Math.hypot(q.x - x, q.z - z) > 0.01) continue;
+      // (Not right behind the one who sits there now: there the friend comes from. And not in the door.)
+      const back = ((x - table.x) * hx + (z - table.z) * hz) / r; if (back > 0.80 || back < -0.55) continue; house.into(k, x, z, o); if (Math.abs(o.x) < 0.95 && o.z < 15.4) continue;
+      if (seats.some((s) => Math.hypot(s.x - x, s.z - z) < 0.55 || Math.hypot(s.eye[0] - x, s.eye[2] - z) < 0.85) || all.some((p) => { if (!p || p.home === home) return false; const h = put(p.home.part, p.home.x, p.home.z); return Math.hypot(h.x - x, h.z - z) < 1.0; })) continue;
+      const cost = Math.hypot(x - from.x, z - from.z) + 0.3 * Math.abs(r - 1.45); if (cost < least) { least = cost; house.into(k, x, z, o); best = { part: k, x: o.x, z: o.z, yaw: Math.atan2(table.x - x, -(table.z - z)) + house.parts[k].turn, does: "stands" }; }
+    } return best;
+  }
+  function standsBy(p: One, dt: number, guest: Guest): void {
+    const { me } = p; if (life.yields && steps !== 1) { steps = 1; stepped = 0; p.path = []; } if (!life.yields && steps === 1) { steps = 2; stepped = 0; p.path = pathTo(me, before(p.home)); } stepped += dt; me.at = null; me.nods = 0;
+    if (steps === 1) {
+      by_ ??= beside(p.home); if (stepped < 0.8) { me.does = "stands"; me.seat = 0; me.pace = 0; { const y = house.floor(me.x, me.z, me.y); if (y > -99) me.y = y; } me.looks = [table.x, house.board.y + 0.5, table.z]; p.path = pathTo(me, by_); return; }
+      if (p.path.length) { me.does = "stands"; me.looks = null; if (stepped < 9) { walkOn(p, dt, guest); return; } p.path = []; } settle(p, by_, dt); me.looks = [table.x, house.board.y, table.z]; return;
+    }
+    me.does = "stands"; me.looks = null; if (stepped < 9 && !walkOn(p, dt, guest)) return; settle(p, p.home, dt); steps = 0;
+  }
+
   // --- The one who shows the way -----------------------------------------------------------------------------------------------------
   let time = 0, found = false, leads = -1, stage: "off" | "gets up" | "leads" | "points" | "goes home" = "off", since = 0, asked = 0, playing: Partial<Pick<Somebody, "at" | "does" | "looks" | "nods">> | null = null, plays = false, heard = false, up = 0;
   function show(dt: number, guest: Guest): void {
@@ -112,7 +139,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
   }
   const life: Life = {
     get people() { return all.map((p) => p && p.me); }, said, get found() { return found; }, get leads() { return leads; }, player,
-    over: 0, plays(how) { playing = how; plays = how !== null; },
+    over: 0, plays(how) { playing = how; plays = how !== null; }, yields: false, get away() { return steps !== 0 && (steps === 2 || stepped > 0.8); }, others: [],
     solid(at, y) {
       for (const p of all) {
         if (!p) continue; const { me } = p; if (Math.abs(me.y - y) > 1.2 || me.does === "sleeps") continue;
@@ -130,6 +157,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
       }
       for (const [n, p] of all.entries()) {
         if (!p) continue; const { me } = p; me.speaks = Math.max(0, me.speaks - dt / 1.6); me.nods = Math.max(0, me.nods - dt / 0.9); if (n === leads) { show(dt, guest); continue; }
+        if (n === player && (life.yields || steps)) { standsBy(p, dt, guest); continue; }
         if (n === player && plays) { settle(p, { ...p.home, does: "plays" }, dt); me.does = playing?.does ?? "plays"; me.at = playing?.at ?? null; me.looks = playing?.looks ?? null; me.nods = playing?.nods ?? 0; continue; }
         if (p.round.length) {
           if (p.path.length) { me.does = p.round[p.to].does === "stands" ? "stands" : "carries"; me.at = null; if (walkOn(p, dt, guest, 0.92)) p.left = p.round[p.to].stays; }

@@ -4,7 +4,7 @@
 import type { Walker } from "../walk/walker";
 
 /** What the hands do, as `render/pilot` calls it. */
-export const DEEDS = ["none", "mend", "flare", "wave", "board", "sit", "lie", "rise"] as const;
+export const DEEDS = ["none", "mend", "flare", "wave", "board", "sit", "lie", "rise", "turn", "hold"] as const;
 export type Deed = (typeof DEEDS)[number];
 /** Place, speed over the sand, look to the right and up, where in a step, how much they slide; the deed and how far on it is. */
 export type OnFoot = [x: number, y: number, z: number, vx: number, vz: number, yaw: number, pitch: number, gait: number, slide: number, deed: number, done: number];
@@ -21,7 +21,7 @@ export interface Stroller {
   there: boolean;
   x: number; y: number; z: number; yaw: number; pitch: number; pace: number; gait: number; slide: number; deed: Deed; done: number;
   hear(w: OnFoot, ago: number, now: number): void;
-  /** On to the picture shown `now` (ms). `ground`: feet stand on it (not when sitting). */
+  /** On to the picture shown `now` (ms). `ground`: feet stand on it (not when sitting), if that is where they are: whoever stands on a deck or a stair above it stays up there. */
   step(now: number, ground: ((x: number, z: number) => number) | null): void;
 }
 /** So much later than the words arrive they are shown (ms): the next word is there by then, even if it is a little late or one is lost. More after a gap, and never more than this in all. */
@@ -29,7 +29,7 @@ const SPARE = 130, LATEST = 700;
 /** Beyond the last word they go on for so long (s), slower and slower; farther off than this from one word to the next (m), or after such a gap (s), one is simply somewhere else; and what was guessed wrongly melts so fast (1/s). */
 const COASTS = 0.35, ELSEWHERE = 9, GAP = 3, MELTS = 6;
 /** What is kept: enough for the longest wait. */
-const KEPT = 16;
+const KEPT = 16, SIT = DEEDS.indexOf("sit");
 
 export function createStroller(): Stroller {
   const told: { at: number; w: OnFoot }[] = [];
@@ -60,7 +60,7 @@ export function createStroller(): Stroller {
   const wish = (): number => Math.min(LATEST, ago0 + SPARE + sway);
   function put(ground: ((x: number, z: number) => number) | null): void {
     s.x = at.x + dx; s.z = at.z + dz; s.yaw = turned(at.yaw + dyaw); s.gait = at.gait + dgait; s.pitch = at.pitch; s.pace = at.pace; s.slide = at.slide;
-    s.y = ground ? Math.max(at.y - 1, Math.min(at.y + 1, ground(s.x, s.z))) : at.y;
+    s.y = ground && Math.abs(ground(at.x, at.z) - at.y) < 0.5 ? ground(s.x, s.z) : at.y;
   }
   /** Where they were at that moment: writes `at`, the deed and how far on it was. */
   function way(t: number): void {
@@ -72,6 +72,8 @@ export function createStroller(): Stroller {
       const beat = was && w[7] >= was.w[7] ? Math.min(9, (w[7] - was.w[7]) * 1000 / Math.max(20, a.at - was.at)) : 0;
       at.x = w[0] + w[3] * go; at.y = w[1]; at.z = w[2] + w[4] * go; at.yaw = w[5]; at.pitch = w[6]; at.pace = Math.hypot(w[3], w[4]) * left; at.gait = w[7] + beat * go; at.slide = w[8]; return;
     }
+    // (Whoever sits down or gets up is on their feet until then, and at once on the seat: nobody slides there. How the body gets from the one to the other render/pilot knows.)
+    if ((w[9] === SIT) !== (b.w[9] === SIT)) { at.x = w[0]; at.y = w[1]; at.z = w[2]; at.yaw = w[5]; at.pitch = w[6]; at.pace = 0; at.gait = w[7]; at.slide = 0; return; }
     const v = b.w, long = (b.at - a.at) / 1000, u = (t - a.at) / (b.at - a.at), q = u * u * (3 - 2 * u);
     // A curve that leaves the one word and reaches the other as fast as they went there.
     const h1 = (u * u * u - 2 * u * u + u) * long, h2 = (u * u * u - u * u) * long;

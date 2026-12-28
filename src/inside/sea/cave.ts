@@ -24,6 +24,8 @@ export const LAID: readonly { hull: Hull; x: number; z: number; turn: number; le
   { hull: { long: 9.4, wide: 2.4, deep: 1.0, rises: 1.35, seed: 53, planks: 8, lost: 5.6, thwarts: [] }, x: 26.5, z: -41.0, turn: 0.15, lean: 0.12, down: 0.55 }];
 /** Where one's own boat lies: its stem already in the water, beside the end of the path. */
 export const BERTH = { x: PATH.x + 2.45, z: -51.6, turn: 0.10 } as const;
+/** And where those of friends lie, who have come along: a place for each seat of the group. Whoever is alone has the first one. */
+export const BERTHS = [BERTH, { x: PATH.x + 5.1, z: -51.1, turn: 0.04 }, { x: PATH.x + 7.75, z: -50.9, turn: 0.16 }, { x: PATH.x + 10.4, z: -50.4, turn: 0.02 }] as const;
 /** Lamps on low stones along the path, one on a post in the water at its end. */
 const LAMPS: readonly (readonly [number, number, number])[] = [[PATH.x - 1.75, -30.4, 0.72], [PATH.x + 1.75, -36.2, 0.66], [PATH.x - 1.75, -42.0, 0.60], [PATH.x + 1.70, -47.2, 0.55]], POST = [PATH.x - 1.55, -52.2] as const;
 /** The whole picture of the six tiles: its middle, how large, how high over the ground; it looks to the water. */

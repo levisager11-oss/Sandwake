@@ -3,11 +3,12 @@ import { MINE } from "../../../inside/sea/boats";
 import { LAKE, LIGHT } from "../../../inside/sea/plan";
 
 const f = (v: number): string => v.toFixed(3);
-export const LAMPS = 14;
+export const LAMPS = 15, FRIENDS = 3;
 /** No water in the boat: 0 within its planks, 1 outside of them. */
 const HULL = /* glsl */`
-uniform vec4 uHull; // where it is, which way it points, 1 if there is one
-float dry(vec2 p) { vec2 d = p - uHull.xy; float s = sin(uHull.z), c = cos(uHull.z), t = 0.5 + (d.x * s - d.y * c) / ${f(MINE.long)}, x = abs(d.x * c + d.y * s); return t <= 0.0 || t >= 1.0 ? 1.0 : smoothstep(-0.02, 0.02, x - ${f(MINE.wide / 2 * 0.815)} * pow(sin(3.14159265 * t), 0.62)); }
+uniform vec4 uHull, uHulls[${FRIENDS}]; // where it is, which way it points, 1 if there is one; and those of friends
+float dryIn(vec4 h, vec2 p) { vec2 d = p - h.xy; float s = sin(h.z), c = cos(h.z), t = 0.5 + (d.x * s - d.y * c) / ${f(MINE.long)}, x = abs(d.x * c + d.y * s); return t <= 0.0 || t >= 1.0 ? 1.0 : smoothstep(-0.02, 0.02, x - ${f(MINE.wide / 2 * 0.815)} * pow(sin(3.14159265 * t), 0.62)); }
+float dry(vec2 p) { float k = dryIn(uHull, p); for (int i = 0; i < ${FRIENDS}; i++) if (uHulls[i].w > 0.5) k = min(k, dryIn(uHulls[i], p)); return k; }
 `;
 /** How the water leans at a place (x, z), and more so where the boat has just been. */
 const LEANS = /* glsl */`
@@ -32,7 +33,7 @@ void main() {
   vec3 back = vec3(0.0024, 0.0072, 0.0098) * (0.55 + 0.45 * uWorms) * (0.5 + 0.5 * smoothstep(0.0, 0.5, R.y));
   // every flame, drawn out long by the small waves, and the lit rock round it;
   for (int i = 0; i < ${LAMPS}; i++) {
-    vec3 L = uLamps[i].xyz - vW; float d = length(L); L /= d; vec3 q = R - L; vec2 side = normalize(vec2(-L.z, L.x) + 1e-5); float a = dot(q.xz, side), b = q.y, wide = 0.020 / d + 0.0035, tall = 0.055 / d + 0.030;
+    if (uLamps[i].w <= 0.0) continue; vec3 L = uLamps[i].xyz - vW; float d = length(L); L /= d; vec3 q = R - L; vec2 side = normalize(vec2(-L.z, L.x) + 1e-5); float a = dot(q.xz, side), b = q.y, wide = 0.020 / d + 0.0035, tall = 0.055 / d + 0.030;
     back += step(0.0, dot(R.xz, L.xz)) * uLampTint * vec3(1.0, 0.60, 0.29) * uLamps[i].w * (1.5 * exp(-a * a / (wide * wide) - b * b / (tall * tall)) + 0.030 / (1.0 + 0.02 * d * d) * exp(-a * a * 46.0 - b * b * 26.0));
   }
   // the hole in the ceiling, and the beam that hangs from it.

@@ -62,6 +62,9 @@ const BY_LAMP = (near: number, back: number, power = 0.88, open_ = 0.30): string
     c += colour * shade * (lamps * (LAMP * uLantern.w * ${f(back)} / (1.0 + 0.14 * q) - 1.0) - sun);
     c += colour * own_ * facing * mix(0.55, 1.0, shade) + own_ * glint_ * 3.5 * step(0.0, dot(n, to_));
     c += own_ * smooth_ * (bronze ? vec3(1.0, 0.72, 0.38) : vec3(0.8)) * (pow(max(dot(R, to_), 0.0), 22.0) * 1.7 + pow(max(dot(R, to_), 0.0), 5.0) * 0.16) * smoothstep(-0.04, 0.14, dot(n, to_)); }
+  // The lamp of a friend, plainer: nothing stands in its way.
+  if (uFriend.w > 0.0 && distance(uFriendIn, uRoom[3].xyz) < 0.05) { vec3 to_ = transpose(mat3(uRoom)) * (uFriend.xyz - uRoom[3].xyz) - vPos; float q = dot(to_, to_); to_ /= max(sqrt(q), 1e-3); float low_ = smoothstep(-0.04, 0.14, dot(n, to_)); vec3 warm = LAMP * uLampTint * uFriend.w, own_ = warm * cage(-to_) / (${f(near)} + pow(q, ${f(power)}));
+    c += colour * shade * lamps * LAMP * uFriend.w * ${f(back)} / (1.0 + 0.14 * q) + own_ * (colour * max(dot(N, to_), 0.0) * mix(0.55, 1.0, shade) + smooth_ * pow(max(dot(R, to_), 0.0), 22.0) * 1.2) * low_; }
 `;
 const HEAD = CAGE_GLSL + GRIT;
 

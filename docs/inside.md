@@ -22,6 +22,17 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 
 Rooms are laid out one by one, a picture each (`layRooms`), before the house is built of them: no single room may take longer than some 15 ms on a phone.
 
+## Friends inside
+
+Everybody has the house to themselves: rooms, people, what works, the tile and the board are made and moved by one's own game, and of friends only what they *say* is taken over. So nothing has to be agreed upon over a line that loses words, and nothing in a new kind of house has to know of friends. What has to hold for them:
+
+- **Where somebody is** is said in the space of the house (`net/within.ts`, ten times a second, inside of the ordinary word). Two games may turn rooms differently, but never the house. Every kind has to give the same house for the same haven in every game: nothing in `houseOf` may be thrown with `Math.random`.
+- **Their figures** (`render/inside/visitors.ts`) are the pilots of the desert in the light of the room: the probe, `sunlit` and the shade are those of the people who live there. In a room that is not drawn nobody is drawn; their name then stands at the way there.
+- **The board**: `House.board` gives the place before it, `acrossOf` in `spots.ts` works out the one across from there. A house needs 1.5 m of free floor on the far side.
+- **What works** is `much` (0 to 1) and `House.opened`: whoever comes later has it turned on, unheard, until it is as far as the others have it. So `Works.step` must reach the same state from the same steps.
+- **Lamps in hands** (abandoned haven, `render/inside/lamps.ts`): the nearest friend's falls on walls and floor, only in the room they are in, for no shader there knows of walls.
+- **Boats** (`inside/sea/others.ts`): each seat of the group has a boat and a place on the beach (`BERTHS`).
+
 ## Rooms
 
 - Everything is a `Surface`: a function of u and v, with a stuff. `src/inside/things.ts` has walls with arches, boxes with worn edges, turned things, cushions, cloths, logs, lamps, carpets. Seen from the side one looks at it from, u goes right and v up.

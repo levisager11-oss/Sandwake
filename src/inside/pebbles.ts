@@ -45,6 +45,8 @@ export interface Pebbles {
   take(who: Who, h: number, many?: number): void;
   /** The lowest one of a hand falls. */
   drop(who: Who, h: number): void;
+  /** From now on all of it is seen from the other side of the board: what lay in one's own row lies across, and nothing has moved. (Only while no hand holds anything.) */
+  turn(): void;
   /** Goes on; `hits` are those of this step. */
   step(dt: number): void;
   readonly hits: Hit[];
@@ -166,6 +168,11 @@ export function* layPebbles(lies: readonly number[], seed = 1): Generator<undefi
       // It falls towards the middle, but not into it: into a bowl where there is most room.
       let tx = midX(h) + (chance(1) - 0.5) * 0.018, tz = midZ(h) + (chance(2) - 0.5) * 0.018; if (isBowl(h)) { let best = 1e9; for (let k = 0; k < 9; k++) { const z = ((k + chance(3)) / 9 * 2 - 1) * BOWL_L; let full = Math.abs(z - at[o + 2]) * 3; for (const j of lists[h]) if (j !== i) full += Math.exp(-(((at[j * 3 + 2] - z) / 0.016) ** 2)); if (full < best) { best = full; tz = z; } } }
       const y = Math.max(0.01, at[o + 1] - TOP + 0.012), time = Math.sqrt(2 * y / G); v[o] = Math.max(-0.45, Math.min(0.45, (tx - at[o]) / time)); v[o + 2] = Math.max(-0.45, Math.min(0.45, (tz - at[o + 2]) / time)); v[o + 1] = 0; w[o] = (chance(4) - 0.5) * 9; w[o + 1] = (chance(5) - 0.5) * 6; w[o + 2] = (chance(6) - 0.5) * 9;
+    },
+    turn() {
+      if (hands[0].holds.length || hands[1].holds.length) return; const rows = lists.map((l) => l.slice()), a = awake.slice(), c = quiet.slice();
+      for (let h = 0; h < PLACES; h++) { const to = (h + PLACES / 2) % PLACES; lists[to] = rows[h]; awake[to] = a[h]; quiet[to] = c[h]; for (const i of rows[h]) place[i] = to; }
+      for (let i = 0; i < n; i++) { const o = i * 3, k = i * 4, [x, y, z, r] = q.subarray(k, k + 4); q[k] = z; q[k + 1] = r; q[k + 2] = -x; q[k + 3] = -y; for (const l of [at, v, w]) { l[o] = -l[o]; l[o + 2] = -l[o + 2]; } settle(i); }
     },
     step(dt) {
       const t0 = typeof performance === "undefined" ? 0 : performance.now(); hits.length = 0; for (let i = 0; i < n; i++) if (place[i] !== HELD) since[i] += dt; carried(0, dt); carried(1, dt); rest += dt; let k = 0; for (; rest >= STEP && k < 40; rest -= STEP, k++) for (let h = 0; h < PLACES; h++) if (!asleep(h)) tick(h, STEP); if (k === 40) rest = 0;

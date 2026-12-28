@@ -6,6 +6,10 @@ import { keepOut } from "./inside/keep";
 import { newLife, type Guest, type Life, type Said } from "./inside/life";
 import { behind, kindBehind, type Behind } from "./inside/kinds";
 import { layRooms } from "./inside/rooms";
+import { sayInside } from "./inside/visit";
+import { sayAfoot, type Deed, type OnFoot } from "./net/stroller";
+import { nameAt, type Within } from "./net/within";
+import type { Visitors } from "./visitors";
 import type { Kind } from "./inside/trail";
 import type { Seat, Spots } from "./inside/spots";
 import { roomOf } from "./inside/table";
@@ -41,6 +45,8 @@ export interface StayOptions {
   has(piece: number): boolean; found(piece: number): void;
   /** One has been out in the middle of the last sea. */
   beenOut(): void;
+  /** Friends who may be in the same haven. */
+  friends: Visitors;
 }
 /** What can be done just now with the button: its word (a key of the texts), and doing it. */
 export interface Offer { says: "goOut" | "sitDown" | "getUp" | "play" | "oneMore" | "howTo" | "pushOff" | "goAshore"; act(): void }
@@ -76,8 +82,12 @@ export interface Stay {
   look(eye: Vector3, turn: Quaternion, dt: number): number;
   /** How bright it is to eyes that come from inside: more than 1 for a moment. */
   readonly dazzled: number; blink(dt: number): void;
-  /** Back at once, without a fade: somebody has started something else. */
-  drop(): void;
+  /** Back at once, without a fade: somebody has started something else. `comes`: it is just growing dark before the gate, and one is about to stand inside. */
+  drop(): void; readonly comes: boolean;
+  /** What the others hear of one while one is in here: where one is and what one does. Null: one is not. */
+  readonly told: { foot: OnFoot; within: Within } | null;
+  /** A friend has taken the tile of this house from its pillar: it does not lie there any more. */
+  taken(): void;
 }
 /** What is to be heard of a visit: whatever happens once, and who speaks. (It is what the sound of the game offers: see audio/index.ts.) */
 export interface Ear { says(voice: number, mood: Said["mood"], far: number, side: number): number; once(what: "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "stone" | "lift" | "catch" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep" | "dust" | "bell", far: number, side: number, hard?: number): void }
@@ -88,17 +98,17 @@ const smooth = (t: number): number => { const k = Math.max(0, Math.min(1, t)); r
 export function createStay(o: StayOptions): Stay {
   const { stage, input } = o, cam = stage.camera as PerspectiveCamera, eye = new Vector3(), turn = new Quaternion(), about = new Quaternion(), sun = new Vector3(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0);
   let raising: Raising | null = null, of: Behind | null = null, on = false, moving = false, w: Walker | null = null, eyes = 1, dazzled = 1, t = 0, near0 = cam.near, before = 0;
-  let spots: Spots | null = null, life: Life | null = null, works: Works | null = null, making: Generator<boolean, Works> | null = null, seat: Seat | null = null, sits = 0, still = 0, rests = false, gazing = false, looks = 0, bend = 0, match: Match | null = null, lies = false, crowd: Dwellers | null = null, peopled = false, finding: Finding | null = null, early: Seat | null = null, pushed = 0, beenOut = false, laying: Generator<undefined, void> | null = null, gust: Gust = newGust(Math.random);
+  let spots: Spots | null = null, life: Life | null = null, works: Works | null = null, making: Generator<boolean, Works> | null = null, seat: Seat | null = null, sits = 0, still = 0, rests = false, gazing = false, looks = 0, bend = 0, match: Match | null = null, lies = false, crowd: Dwellers | null = null, peopled = false, finding: Finding | null = null, early: Seat | null = null, side: 0 | 1 = 0, turns = false, fresh = false, veiling = 0, tiles: [number, number] = [0, 0], pushed = 0, beenOut = false, laying: Generator<undefined, void> | null = null, gust: Gust = newGust(Math.random);
   const guest: Guest = { x: 0, y: 0, z: 0, yaw: 0, pace: 0 };
   const rest = (yes: boolean): void => { if (yes !== rests) o.rests(rests = yes); }, gets = (): void => { if (seat) { o.ear.once("rise", 0, 0); if (seat.plays) plays(false); } seat = null; rest(false); },
     /** While one plays the mouse is free, and nobody walks. */
-    plays = (yes: boolean): void => { match?.sit(yes); input.walk(!yes); if (!yes) life?.plays(null); }, heard: Heard[] = [], room = { size: 1, sources: heard };
+    plays = (yes: boolean): void => { match?.sit(yes, side); input.walk(!yes); if (!yes) life?.plays(null); }, heard: Heard[] = [], room = { size: 1, sources: heard };
   const from = (x: number, y: number, z: number): [number, number] => { const h = heardFrom(raising!.inside!.house, guest, x, y, z); return [h.far, h.side]; };
   const was = { x: 0, z: 0 }, was0 = { x: 0, z: 0 }, now0 = { x: 0, z: 0 };
-  const goes = (): void => { works?.rides?.home(); if (seat?.plays) match?.sit(false); on = false; w = null; seat = null; sits = 0; rest(false); if (gazing) { gazing = false; o.gazes(false); } stage.room = null; stage.mood.eyes = 1; stage.mood.near = 0; stage.mood.cabin = 0; cam.near = near0; cam.updateProjectionMatrix(); input.walk(false); input.walk(true); o.within(false); };
-  function letGo(): void { match?.dispose(); match = null; lies = false; finding?.dispose(); finding = null; gust = newGust(Math.random); crowd?.dispose(); crowd = null; peopled = false; raising?.cancel(); raising = null; of = null; spots = null; life = null; works = null; beenOut = false; laying = null; making = null; }
+  /* (Whoever is called away with the tile in their hands has it; and nobody stays behind in the boat.) */ const goes = (): void => { if (finding && (finding.holds || finding.find.state === "goes")) { finding.find.state = "gone"; o.found(PIECES[raising!.inside!.house.kind as Kind]); } works?.rides?.home(); turns = false; if (seat?.plays) match?.sit(false); on = false; w = null; seat = null; sits = 0; rest(false); if (gazing) { gazing = false; o.gazes(false); } stage.room = null; stage.mood.eyes = 1; stage.mood.near = 0; stage.mood.cabin = 0; cam.near = near0; cam.updateProjectionMatrix(); input.walk(false); input.walk(true); o.within(false); };
+  function letGo(): void { o.friends.near(null); match?.dispose(); match = null; lies = false; finding?.dispose(); finding = null; gust = newGust(Math.random); crowd?.dispose(); crowd = null; peopled = false; raising?.cancel(); raising = null; of = null; spots = null; life = null; works = null; beenOut = false; laying = null; making = null; }
   function gaze(yes: boolean): void {
-    if (moving) return; moving = true; void o.veil(1, 170, true).then(() => { moving = false; if (!on) return; gazing = yes; o.gazes(yes); if (yes) { stage.room = null; cam.near = near0; cam.updateProjectionMatrix(); bend = 0; } else { stage.room = raising?.inside?.scene ?? null; eyes = 1.6; if (w) { const { out } = spots!; w.yaw = near(w.yaw + Math.PI); w.x -= Math.sin(out) * 0.62; w.z += Math.cos(out) * 0.62; } } looks = 0; void o.veil(0, 420, true); });
+    if (moving) return; moving = true; const mine = ++veiling; void o.veil(1, 170, true).then(() => { if (mine !== veiling) return; moving = false; if (!on) return; gazing = yes; o.gazes(yes); if (yes) { stage.room = null; cam.near = near0; cam.updateProjectionMatrix(); bend = 0; } else { stage.room = raising?.inside?.scene ?? null; eyes = 1.6; if (w) { const { out } = spots!; w.yaw = near(w.yaw + Math.PI); w.x -= Math.sin(out) * 0.62; w.z += Math.cos(out) * 0.62; } } looks = 0; void o.veil(0, 420, true); });
   }
   const stay: Stay = {
     get on() { return on; }, get gazing() { return gazing; }, get walker() { return w; }, get life() { return life; }, get house() { return raising?.inside?.house ?? null; }, ready: (k) => !!raising?.inside?.ready(k), get dazzled() { return dazzled; },
@@ -108,7 +118,7 @@ export function createStay(o: StayOptions): Stay {
       if (of !== h) { letGo(); of = h; laying = layRooms(kindBehind(h)); }
       if (laying) { if (!laying.next().done) return; laying = null; const kind = Math.abs(h.i * 7 + h.j * 13), house = behind(h, kind); raising = raiseInside(house, o.skins()); spots = house.spots; life = newLife(house, kind * 31 + 17, hour); }
       // (A tenth of a picture's time, 2.5 ms at least: with slow pictures the gate would stay shut for a minute. The rooms round the hall are made ready while one is in there.)
-      const now = performance.now(), ms = Math.min(25, Math.max(2.5, (now - before) * 0.1)); before = now; const inside = raising!.inside;
+      const now = performance.now(), ms = Math.min(25, Math.max(2.5, (now - before) * 0.1)); before = now; const inside = raising!.inside; if (inside && peopled && crowd) o.friends.near({ inside, crowd });
       if (inside && !works) { making ??= WORKS[inside.house.kind]!(inside, inside.house); const s = making.next(); if (s.done) { works = s.value; making = null; void stage.early(inside.part(0)!.group); } return; }
       // (Then the people, before anybody comes in: nobody shall see them appear. The first time they are drawn unseen, too.)
       if (inside && !peopled) { crowd ??= createDwellers(inside); if (crowd.step(ms)) { peopled = true; const { gate } = inside.house.parts[0].room; for (let i = 0; i < 6; i++) crowd.show(life!, sun, stage.light, eye.set(gate.x, 1.6, gate.z), t, 0); void stage.early(crowd.folk.group); } return; }
@@ -118,9 +128,9 @@ export function createStay(o: StayOptions): Stay {
       const part = raising!.step(ms); if (part && raising!.inside!.part(0) !== part) void stage.early(part.group);
     },
     enter(h) {
-      const inside = raising?.inside; if (on || moving || of !== h || !inside) return; moving = true;
+      const inside = raising?.inside; if (on || moving || of !== h || !inside) return; moving = true; const mine = ++veiling;
       void o.veil(1, 230).then(() => {
-        moving = false; on = true; const { house } = inside, { gate } = house.parts[0].room; w = newWalker(gate.x, gate.z, gate.yaw, { ground: (x, z) => gate.y ?? house.floor(x, z, 0) }); w.pitch = 0.05;
+        if (mine !== veiling) return; moving = false; on = fresh = true; const { house } = inside, { gate } = house.parts[0].room; w = newWalker(gate.x, gate.z, gate.yaw, { ground: (x, z) => gate.y ?? house.floor(x, z, 0) }); w.pitch = 0.05;
         near0 = cam.near; cam.near = 0.1; eyes = 1.4; stage.room = inside.scene; input.walk(false); input.walk(true); o.within(true); void o.veil(0, 420);
       });
     },
@@ -128,7 +138,7 @@ export function createStay(o: StayOptions): Stay {
       if (!w || moving || gazing) return null; if (seat) return sits >= 1 ? { says: "getUp" as const, act: gets } : null;
       const boat = works?.rides; if (boat?.on) { const at = boat.lands(); return at && { says: "goAshore" as const, act: () => { boat.leave(); if (w) { w.x = at.x; w.z = at.z; w.vx = w.vz = 0; w.y = raising!.inside!.house.floor(at.x, at.z, 0); } o.ear.once("step", 0, 0, 0.8); } }; } if (boat?.reaches(w.x, w.y, w.z)) return { says: "pushOff" as const, act: () => { boat.board(); pushed = boat.yaw; } };
       const hall = raising?.inside?.house, gate = hall?.parts[0].room.gate; if (hall && gate && Math.abs(w.x) < 1.6 && Math.abs(w.y - (gate.y ?? hall.floor(gate.x, gate.z, 0))) < 1 && w.z > gate.z - 1.5) return { says: "goOut" as const, act: stay.leave };
-      const s = spots?.seat(w.x, w.y, w.z, w.yaw); if (!s) return null; const game = !!s.plays && lies, offer: Offer = { says: game ? "play" : "sitDown", act: () => { seat = game ? s : { ...s, plays: false }; early = !game && s.plays ? s : null; still = 0; o.ear.once("sit", 0, 0); if (game) plays(true); } }; return offer;
+      const at = spots && o.friends.seat(spots, w), s = at?.seat; if (!s) return null; const game = !!s.plays && lies, offer: Offer = { says: game ? "play" : "sitDown", act: () => { side = at.side; seat = game ? s : { ...s, plays: false }; early = !game && s.plays ? s : null; still = 0; o.ear.once("sit", 0, 0); if (game) plays(true); } }; return offer;
     },
     get also() { if (!seat?.plays || !match || sits < 1) return null; if (match.over) return { says: "oneMore" as const, act: () => match?.again() }; return match.says === null || match.says === "stonesTurn" || match.says === "stonesDots" ? { says: "howTo" as const, act: () => match?.explains() } : null; },
     get match() { return seat?.plays && leans > 0.6 ? match : null; },
@@ -137,21 +147,28 @@ export function createStay(o: StayOptions): Stay {
       return works && spots?.works(w.x, w.y, w.z, w.yaw) ? { says: works.says, much: works.much } : null;
     },
     get room() { return on ? room : null; }, get resting() { return works?.rides?.on ? "sea" as const : rests; }, get gust() { return gust; }, get inside() { return raising?.inside ?? null; },
-    leave(then) { if (!on || moving) return; moving = true; void o.veil(1, 230).then(() => { moving = false; goes(); dazzled = 3.2; then?.(); void o.veil(0, 520); }); },
-    drop() { if (on) goes(); moving = false; dazzled = 1; },
+    leave(then) { if (!on || moving) return; moving = true; const mine = ++veiling; void o.veil(1, 230).then(() => { if (mine !== veiling) return; moving = false; goes(); dazzled = 3.2; then?.(); void o.veil(0, 520); }); },
+    drop() { veiling++; if (on) goes(); moving = false; dazzled = 1; }, get comes() { return moving && !on; }, taken() { finding?.taken(); },
+    get told() {
+      if (!on || !w || !of) return null; const deed: Deed = finding?.holds ? "hold" : turns ? "turn" : "none", game = seat?.plays ? match?.told : null;
+      const within: Within = { at: nameAt(of) }; if (works) within.works = [works.much, raising!.inside!.house.opened, turns ? 1 : 0]; if (tiles[0]) within.tile = tiles; if (game) within.game = game;
+      // (In a boat one goes as fast as it does, and sits.)
+      const boat = works?.rides; if (boat?.on) { const { yaw, speed } = boat; within.boat = boat.told; return { foot: sayInside({ ...w, vx: Math.sin(yaw) * speed, vz: -Math.cos(yaw) * speed }, null, "sit", sayAfoot), within }; } return { foot: sayInside(w, seat, deed, sayAfoot), within };
+    },
     blink(dt) { dazzled += (1 - dazzled) * (1 - Math.exp(-2.2 * dt)); if (dazzled < 1.01) dazzled = 1; },
     frame(dt, hour) {
       const inside = raising?.inside; if (!w || !inside || !of || !spots) return; const { house } = inside, me = w, { legs } = input, open = (k: number): boolean => inside.open(k); t += dt;
       // (Whoever has sat down before the board was there: as soon as it is, the game begins.)
       if (early && lies && seat && sits >= 1) { seat = early; early = null; rest(false); plays(true); } else if (!seat) early = null;
       const boat = works?.rides, push = Math.hypot(legs.x, legs.y); if (finding?.holds) legs.x = legs.y = 0; if (seat && !seat.plays && sits > 0.9 && push > 0.35) gets();
+      o.friends.begin(nameAt(of), spots, life, me, seat, side, dt); if (seat && o.friends.taken(seat, side)) gets(); works?.rides?.among(o.friends.mine, o.friends.fleet, o.friends.here, dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard));
       if (dt > 0) {
         if (seat) { me.yaw += legs.turn; me.pitch = clamp(me.pitch + legs.tilt, -1.1, 1.1); me.pace = 0; me.steps.length = 0; if (sits >= 1) me.yaw = seat.yaw + clamp(near(me.yaw - seat.yaw), -1.9, 1.9); still = Math.abs(legs.turn) + Math.abs(legs.tilt) > 0.002 ? Math.min(still, STILL - 2.5) : still + dt; rest(still > STILL && sits >= 1 && !seat.plays); }
         // (In a boat the same thumb rows. One looks about as one likes, and turns with the boat.)
         else if (boat?.on) { boat.row({ x: legs.x, y: legs.y }, dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard)); me.yaw += legs.turn + near(boat.yaw - pushed); pushed = boat.yaw; /* (While one gets in one turns to where the boat points.) */ if (boat.in < 1) { const k = 1 - Math.exp(-3.2 * dt); me.yaw += near(boat.yaw - me.yaw) * k; me.pitch -= me.pitch * k; } me.pitch = clamp(me.pitch + legs.tilt, -1.1, 1.1); me.x = boat.x; me.z = boat.z; me.y = house.floor(me.x, me.z, 0); me.pace = 0; me.steps.length = 0; }
-        else { legs.burden = 1; was0.x = me.x; was0.z = me.z; walk(me, legs, { ground: (x, z) => { const y = house.floor(x, z, me.y); return y === -Infinity ? me.y : y; }, firm: () => 1 }, [(at, y) => keepOut(house, life, at, was0, y, open)], dt); }
+        else { legs.burden = 1; was0.x = me.x; was0.z = me.z; walk(me, legs, { ground: (x, z) => { const y = house.floor(x, z, me.y); return y === -Infinity ? me.y : y; }, firm: () => 1 }, [(at, y) => { o.friends.apart(at, y, dt); keepOut(house, life, at, was0, y, open); }], dt); }
         if (seat && sits < 1) { const k = 1 - Math.exp(-4.5 * dt); me.yaw += near(seat.yaw - me.yaw) * k; me.pitch += (seat.pitch - me.pitch) * k; } sits = clamp(sits + (seat ? dt : -dt) / SITS, 0, 1);
-        works?.step(!seat && input.holds && spots.works(me.x, me.y, me.z, me.yaw), dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard));
+        turns = !!works && !seat && input.holds && spots.works(me.x, me.y, me.z, me.yaw); const theirs = !!works && o.friends.held(works, house, fresh); fresh = false; works?.step(turns || theirs, dt, (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard));
         if (!seat) for (const [k, z, x0, x1] of house.cloths) { house.into(k, guest.x, guest.z, was); house.into(k, me.x, me.z, now0); if ((was.z - z) * (now0.z - z) < 0 && now0.x > x0 && now0.x < x1) o.ear.once("cloth", 0.4, 0, Math.min(1, me.pace / 2)); }
         guest.x = me.x; guest.y = me.y; guest.z = me.z; guest.yaw = me.yaw; guest.pace = me.pace; life?.step(dt, guest); for (const q of life?.said ?? []) { const p = life!.people[q.who]; if (p && !o.ear.says(p.id % 12, q.mood, ...from(p.x, p.y + 1.5, p.z))) p.speaks = 0; }
         for (const p of life?.people ?? []) if (p?.does === "hammers" && p.at && p.pace < 0.05) { const hard = landed(t - dt, t); if (hard > 0) { const [far, side] = from(p.at[0], p.at[1], p.at[2]); if (far < 24) o.ear.once("anvil", far, side, hard); } }
@@ -161,12 +178,12 @@ export function createStay(o: StayOptions): Stay {
       }
       look(me, 0, o.calm(), eye, turn); if (boat) { if (boat.in > 0) { const roll = boat.eyes(aim), k = smooth(boat.in); if (boat.on || k > 0.02) { eye.lerp(aim, k); if (!o.calm()) turn.multiply(about.setFromAxisAngle(aim.set(0, 0, 1), roll * k)); } } if (!boat.on && me.pace > 0.2) boat.wades(me.x, me.z); if (boat.been && !beenOut) { beenOut = true; o.beenOut(); } } const s = last ?? seat; if (seat) last = seat; if (s && sits > 0) { const k = smooth(sits); eye.set(eye.x + (s.eye[0] - eye.x) * k, eye.y + (s.eye[1] - eye.y) * k + 0.05 * Math.sin(Math.PI * k), eye.z + (s.eye[2] - eye.z) * k); } else if (!seat) last = null;
       // Over the board one looks as the game wants it, and comes there softly.
-      let lens = sightFor(cam.aspect); if (match && lies) { const playing = seat?.plays ? 1 : 0; leans = clamp(leans + (playing ? dt : -dt) / 1.3, 0, 1); if (leans > 0) { const v = match.seen(cam.aspect, o.calm()), k = smooth(leans); eye.lerp(at.set(...v.eye), k); about.setFromRotationMatrix(M.lookAt(at, aim.set(...v.look), Y)); turn.slerp(about, k); lens += (v.fov - lens) * k; } match.frame(dt, t, cam, [eye.x, eye.y, eye.z]); const { other } = match; if (playing) life?.plays(other); }
+      let lens = sightFor(cam.aspect); if (match && lies) { o.friends.plays(match, life); const playing = seat?.plays ? 1 : 0; leans = clamp(leans + (playing ? dt : -dt) / 1.3, 0, 1); if (leans > 0) { const v = match.seen(cam.aspect, o.calm()), k = smooth(leans); eye.lerp(at.set(...v.eye), k); about.setFromRotationMatrix(M.lookAt(at, aim.set(...v.look), Y)); turn.slerp(about, k); lens += (v.fov - lens) * k; } match.frame(dt, t, cam, [eye.x, eye.y, eye.z]); const { other } = match; if (playing) life?.plays(other); }
       cam.position.copy(eye); cam.quaternion.copy(turn); wide += ((rests ? 5 : 0) - wide) * (1 - Math.exp(-0.5 * dt)); const fov = lens + wide; if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
-      stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over, cam); if (finding) { const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") o.ear.once("tile", 0.3, 0, 1); else if (what === "has") o.found(PIECES[house.kind as Kind]); }
+      stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over, cam); if (finding) { finding.borne(o.friends.bears(house)); const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") { tiles = [tiles[0] + 1, PIECES[house.kind as Kind]]; o.ear.once("tile", 0.3, 0, 1); } else if (what === "has") o.found(PIECES[house.kind as Kind]); }
       // (Into the room's own space: its gate looks to the table, and away from the wall.)
       const { dir } = stage.light, c = Math.cos(of.wall), n = Math.sin(of.wall); sun.set(c * dir.x + n * dir.z, dir.y, -(n * dir.x - c * dir.z));
-      const night = Math.max(0, Math.min(1, hour < 12 ? (6.6 - hour) / 0.9 : (hour - 17.4) / 0.9)); /* (Who bends over the board sees it better after a moment: it lies in the shade of the lamp above it.) */ const want = inside.update(sun, stage.light, eye, t, night, cam.getWorldDirection(aim)) * (1 + 0.85 * smooth(leans)); eyes += (want - eyes) * (1 - Math.exp(-USED * dt)); for (const k of inside.drawn) { house.way(k, was); o.ear.once("cloth", ...from(was.x, 1.6, was.z), 0.8); } crowd!.show(life!, sun, stage.light, eye, t, dt, cam.getWorldDirection(aim)); stage.mood.eyes = eyes; stage.mood.rush = stage.mood.heat = stage.mood.dust = 0; stage.mood.near = 1;
+      const night = Math.max(0, Math.min(1, hour < 12 ? (6.6 - hour) / 0.9 : (hour - 17.4) / 0.9)); /* (Who bends over the board sees it better after a moment: it lies in the shade of the lamp above it.) */ const want = inside.update(sun, stage.light, eye, t, night, cam.getWorldDirection(aim)) * (1 + 0.85 * smooth(leans)); eyes += (want - eyes) * (1 - Math.exp(-USED * dt)); for (const k of inside.drawn) { house.way(k, was); o.ear.once("cloth", ...from(was.x, 1.6, was.z), 0.8); } crowd!.show(life!, sun, stage.light, eye, t, dt, cam.getWorldDirection(aim)); o.friends.show(house, inside, match, eye, aim, t, dt); stage.mood.eyes = eyes; stage.mood.rush = stage.mood.heat = stage.mood.dust = 0; stage.mood.near = 1;
     },
     look(to, way, dt) {
       const h = of as Haven /* (Only havens have a window.) */, { face, far } = o.wall(h), { legs } = input, me = w!; bend = clamp(bend + legs.turn, -0.55, 0.55); me.pitch = clamp(me.pitch + legs.tilt, -0.5, 0.35); looks += dt;
