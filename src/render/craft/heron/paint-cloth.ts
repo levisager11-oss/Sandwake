@@ -64,7 +64,7 @@ function* undyed(s: Sheets, { ribs }: Plan, roll: () => number): Generator<void>
 }
 
 function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null): Generator<void> {
-  const { colour, form, wear } = s, { ribs, hems } = plan, hide = own?.hide ?? OXBLOOD, dark = own?.hide ?? DARK, faint = own ? 0.45 : 1;
+  const { colour, form, wear } = s, { ribs, hems } = plan, hide = own?.hide ?? OXBLOOD, dark = own?.hide ?? DARK, faint = own?.plain ? 0.16 : own ? 0.45 : 1, sewn = own?.plain ? 0.3 : 0.8;
   if (!own) yield* undyed(s, plan, roll);
   // (On a sail the strips only show in the light: its pattern runs on over them.)
   // The outer panels are cut in narrow strips that overlap like flight feathers.
@@ -94,10 +94,10 @@ function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null)
     for (let k = 1; k < strips; k++) {
       const down: P[] = [];
       for (let j = p < 3 ? 0 : 2; j <= 6; j++) down.push(amid(ribs[p], ribs[p + 1], k / strips, j / 10));
-      seam(s, down, 0.058, 0.8);
+      seam(s, down, 0.058, sewn);
     }
     for (let i = 0; i <= 4; i++) pts.push(amid(ribs[p], ribs[p + 1], i / 4, v + 0.005 * i));
-    seam(s, pts, 0.07, 0.8);
+    seam(s, pts, 0.07, sewn);
     if (p % 3 === 2) yield settle(s);
   }
   for (let r = 0; r <= 6; r++) { if (r > 0) folds(s, ribs[r], ribs[r - 1], 9, roll); if (r < 6) folds(s, ribs[r], ribs[r + 1], 9, roll); if (r === 3) yield settle(s); }
@@ -105,7 +105,7 @@ function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null)
   yield settle(s);
   // Patches, each from whatever cloth was at hand.
   const tones = own?.patches ?? ["#b39f78", "#ddd2b6", "#9c8d72", "#c0b08e", "#8f6b50"];
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < (own?.plain ? 0 : 5); k++) {
     const p = (k * 2 + Math.floor(roll() * 2)) % 6, c = amid(ribs[p], ribs[p + 1], 0.3 + roll() * 0.4, 0.25 + roll() * 0.5);
     patch(s, c, 0.1 + roll() * 0.2, 0.08 + roll() * 0.2, (roll() - 0.5) * 0.35, tones[Math.floor(roll() * tones.length)], roll);
   }
@@ -154,7 +154,7 @@ function* paintTail(s: Sheets, share: number, roll: () => number, own: Sail | nu
       dye.addColorStop(0, "rgb(0,0,0)"); dye.addColorStop(1, "rgb(0,0,250)");
       wear.fillStyle = dye; wear.fillRect(0, -1, 3, 2);
     }
-    for (const at of [0.8, 1.5, 2.05]) seam(s, [[at + roll() * 0.1, -0.3], [at + roll() * 0.1, 0.3]], 0.035, 0.8);
+    for (const at of [0.8, 1.5, 2.05]) seam(s, [[at + roll() * 0.1, -0.3], [at + roll() * 0.1, 0.3]], 0.035, own?.plain ? 0.3 : 0.8);
     // A little darker on the side that lies below its neighbour.
     const side = k < 4 ? 1 : k > 4 ? -1 : 0;
     if (side) { const f = colour.createLinearGradient(0, side * 0.26, 0, side * 0.08); f.addColorStop(0, "rgba(40,30,22,0.55)"); f.addColorStop(1, "rgba(40,30,22,0)"); colour.fillStyle = f; colour.fillRect(0, -0.3, 3, 0.6); }

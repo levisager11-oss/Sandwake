@@ -1,14 +1,14 @@
-// What one can do out there that is worth remembering: some two dozen feats. Twelve of them bring a sail each, four an aircraft; three can only be done with friends.
+// What one can do out there that is worth remembering: some two dozen feats. Twelve of them bring a sail for one aircraft, one a sail for all of them, four an aircraft; three can only be done with friends.
 import type { Craft } from "../flight/spec";
-import { SAILS, type SailId } from "../render/craft/sails";
+import { OWN, SEA } from "../render/craft/sails";
 import type { CargoKind } from "./journey";
 import type { Run } from "./run";
 
-const ALL = ["school", "haven", "swift", "lammer", "shrike", "fulmar", "mended", "found", "fallen", "daily", "bold", "photo", "rescue", "four", "load", "tile", "tiles", "sea", ...SAILS.heron, ...SAILS.swift, ...SAILS.lammer, ...SAILS.shrike] as const;
+const ALL = ["school", "haven", "swift", "lammer", "shrike", "fulmar", "mended", "found", "fallen", "daily", "bold", "photo", "rescue", "four", "load", "tile", "tiles", SEA, ...OWN.heron, ...OWN.swift, ...OWN.lammer, ...OWN.shrike] as const;
 export type FeatId = (typeof ALL)[number];
 export const FEATS: readonly FeatId[] = ALL;
-/** The aircraft a feat brings a sail for, or nothing. */
-export const sailFor = (id: FeatId): Craft | null => (Object.keys(SAILS) as Craft[]).find((c) => SAILS[c].includes(id as SailId)) ?? null;
+/** The aircraft a feat brings a sail for, or all of them, or nothing. */
+export const sailFor = (id: FeatId): Craft | "all" | null => id === SEA ? "all" : (Object.keys(OWN) as Craft[]).find((c) => (OWN[c] as readonly string[]).includes(id)) ?? null;
 
 /** Kept for good. */
 export interface Kept { done: FeatId[]; /** Havens reached in all. */ havens: number }

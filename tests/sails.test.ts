@@ -1,5 +1,5 @@
 // The sails, checked without a picture: a canvas that paints nothing but counts how much it would have had to.
-import { DataTexture } from "three";
+import { DataTexture, type Mesh, type MeshStandardMaterial } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CRAFTS, FIRST, type Craft } from "../src/flight/spec";
 import { newPose } from "../src/flight/wings";
@@ -8,7 +8,8 @@ import { HERON_KIT } from "../src/render/craft/heron";
 import { LAMMER_KIT } from "../src/render/craft/lammer";
 import { makeCraft, type Craft as Craft3D, type Kit } from "../src/render/craft/model";
 import { RAIDER_KIT } from "../src/render/craft/raider";
-import { SAILS, hasSail, type SailId } from "../src/render/craft/sails";
+import { OWN, offered, SAILS, SEA, hasSail, type SailId } from "../src/render/craft/sails";
+import { CLOTH } from "../src/ui/choices";
 import { SHRIKE_KIT } from "../src/render/craft/shrike";
 import { createSkin } from "../src/render/craft/skin";
 import { SWIFT_KIT } from "../src/render/craft/swift";
@@ -56,10 +57,16 @@ const KITS: Record<Craft, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: L
 const all = CRAFTS.flatMap((c) => SAILS[c].map((id) => [id, c] as const));
 
 describe("the sails", () => {
-  it("are three for each of the first four aircraft, each with a name of its own; the Fulmar has none so far", () => {
-    expect(SAILS.fulmar).toEqual([]);
-    for (const c of FIRST) { expect(SAILS[c]).toHaveLength(3); for (const id of SAILS[c]) expect(id.startsWith(c + "-")).toBe(true); }
-    expect(new Set(all.map(([id]) => id)).size).toBe(12);
+  it("are three for each of the first four aircraft, each with a name of its own; the Fulmar has none of its own so far", () => {
+    expect(OWN.fulmar).toEqual([]);
+    for (const c of FIRST) { expect(OWN[c]).toHaveLength(3); for (const id of OWN[c]) expect(id.startsWith(c + "-")).toBe(true); }
+    expect(new Set(CRAFTS.flatMap((c) => [...OWN[c]])).size).toBe(12);
+  });
+  it("and one that all five can wear, last in every row: that of the last sea", () => {
+    for (const c of CRAFTS) { expect(SAILS[c]).toEqual([...OWN[c], SEA]); expect(hasSail(c, SEA)).toBe(true); } expect(new Set(all.map(([id]) => id)).size).toBe(13);
+    for (const c of CRAFTS) { expect(offered(c, () => false)).toEqual([...OWN[c]]); expect(offered(c, (id) => id === SEA)).toEqual([...OWN[c], SEA]); expect(offered(c, (id) => id !== SEA)).toEqual([...OWN[c]]); }
+    // (On the title it is a round of blue cloth with a pale line in its middle.)
+    const [out, , line] = CLOTH[SEA].map((k) => Number.parseInt(k.slice(1), 16)); expect(CLOTH[SEA]).toHaveLength(5); expect(out & 255).toBeGreaterThan((out >> 16) * 3); expect(line >> 8 & 255).toBeGreaterThan(200);
   });
 
   it("are known by their aircraft and by no other", () => {
@@ -110,6 +117,13 @@ describe("an aircraft that changes its sail", () => {
     for (let i = 0; i < 4; i++) craft.update(pose, 40, i / 60, 1 / 60);
     expect(form.version).toBe(relief + 1); expect(map.version).toBe(colour + 1);
     craft.dispose();
+  });
+
+  it("shines a little by itself with the line of the last sea, and with nothing else", () => {
+    // What the shader is told: found by building it as Three.js would.
+    const gleams = (craft: Craft3D): number => { let much = -1; craft.group.traverse((o) => { const m = (o as Mesh).material as MeshStandardMaterial | undefined; if (m?.customProgramCacheKey?.() !== "craft-cloth") return; const shader = { uniforms: {} as Record<string, { value: number }>, vertexShader: "", fragmentShader: "#include <emissivemap_fragment>" }; m.onBeforeCompile(shader as never, null as never); expect(shader.fragmentShader).toContain("uGleam"); much = shader.uniforms.uGleam.value; }); return much; };
+    for (const kit of [FULMAR_KIT, HERON_KIT]) { const craft = built(bare(kit), SEA); expect(gleams(craft)).toBeGreaterThan(0); finish(craft.sail(null)); expect(gleams(craft)).toBe(0); finish(craft.sail(SEA)); expect(gleams(craft)).toBeGreaterThan(0); craft.dispose(); }
+    const other = built(bare(SWIFT_KIT), "swift-moth"); expect(gleams(other)).toBe(0); other.dispose();
   });
 
   it("holds on to nothing when somebody changes their mind", () => {

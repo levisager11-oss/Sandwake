@@ -27,23 +27,25 @@ export interface Cloth {
   material: MeshStandardMaterial;
   /** From level 2 on one sees the threads from close by. No shader has to be built anew for it. */
   setLevel(level: number): void;
+  /** How much its palest colour shines by itself, 0 for all that do not (the line on the sail of the last sea). */
+  gleam: { value: number };
 }
 
 export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sheet: Sheet, level: number, seen: Within = within()): Cloth {
   // Threads across the whole sheet, both ways; none at all where they would only cost.
-  const weave = { value: new Vector2(sheet.x1 - sheet.x0, (sheet.z1 - sheet.z0) * CLOTH_SIZE / sheet.rows).multiplyScalar(Math.PI / THREAD) }, fine = { value: 0 }, setLevel = (l: number): void => { fine.value = l > 1 ? 1 : 0; };
+  const weave = { value: new Vector2(sheet.x1 - sheet.x0, (sheet.z1 - sheet.z0) * CLOTH_SIZE / sheet.rows).multiplyScalar(Math.PI / THREAD) }, fine = { value: 0 }, gleam = { value: 0 }, setLevel = (l: number): void => { fine.value = l > 1 ? 1 : 0; };
   setLevel(level);
   const m = new MeshStandardMaterial({
     map: paint.map, normalMap: paint.form, metalness: 0, side: DoubleSide, normalScale: new Vector2(1.15, 1.15),
   });
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uWeave = weave; shader.uniforms.uFine = fine; shader.uniforms.uClose = seen.close; shader.uniforms.uApart = seen.apart;
+    shader.uniforms.uWeave = weave; shader.uniforms.uGleam = gleam; shader.uniforms.uFine = fine; shader.uniforms.uClose = seen.close; shader.uniforms.uApart = seen.apart;
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;\nuniform float uApart;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSlack = slack;\n" + APART)
       .replace("#include <shadowmap_vertex>", shadowSide);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vSlack;\nuniform vec2 uWeave; uniform float uFine, uClose;")
+      .replace("#include <common>", "#include <common>\nvarying float vSlack;\nuniform vec2 uWeave; uniform float uFine, uClose, uGleam;")
       .replace("#include <map_fragment>", /* glsl */`
         #include <map_fragment>
         ${FORM}
@@ -75,6 +77,7 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sh
         if ( diffuseColor.a < 0.99 && ! gl_FrontFacing ) diffuseColor.rgb = min( diffuseColor.rgb / max( diffuseColor.a, 0.06 ), vec3( 0.74 ) );
         diffuseColor.a = 1.0;
       `)
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += uGleam * max( diffuseColor.g - 0.16, 0.0 ) * vec3( 0.42, 1.0, 0.86 );")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = form.b;")
       .replace("#include <metalnessmap_fragment>", "float metalnessFactor = 0.0;")
       .replace("#include <normal_fragment_maps>", relief("( 0.7 + 1.1 * vSlack )").replace("normal = ", "lean += threads;\n  normal = "))
@@ -115,5 +118,5 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sh
       `);
   };
   m.customProgramCacheKey = () => "craft-cloth";
-  return { material: m, setLevel };
+  return { material: m, setLevel, gleam };
 }

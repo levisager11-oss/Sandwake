@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFlight } from "../src/flight/flight";
-import { SPECS } from "../src/flight/spec";
+import { CRAFTS, SPECS } from "../src/flight/spec";
+import { SAILS } from "../src/render/craft/sails";
 import { createFeats, FEATS, sailFor, type FeatId, type Kept } from "../src/run/feats";
 import { freeRun } from "../src/run/run";
 import { FEAT_TEXTS } from "../src/ui/feat-texts";
@@ -30,8 +31,12 @@ describe("feats", () => {
     feats.begin(); feats.landed(1, 3, 21, "urgent"); expect(told.slice(3)).toEqual(["heron-moons", "swift-courier"]); for (let i = 0; i < 4; i++) feats.landed(1, 3, 12, null); expect(told.at(-1)).toBe("lammer-havens");
   });
   it("raiders: three on one journey, not over two", () => { const { feats, told } = begin(); feats.shook(2); feats.begin(); feats.shook(1); feats.shook(1); expect(told).toEqual([]); feats.shook(1); expect(told).toEqual(["shrike-thorn"]); });
+  it("out on the last sea one earns a sail for every aircraft, and only there", () => {
+    expect(sailFor("sea")).toBe("all"); for (const c of CRAFTS) { expect(SAILS[c].at(-1)).toBe("sea"); for (const id of SAILS[c].slice(0, -1)) expect(sailFor(id)).toBe(c); }
+    const { feats, told } = begin(); for (const id of FEATS) if (id !== "sea") feats.did(id); expect(feats.has("sea")).toBe(false); feats.did("sea"); expect(feats.has("sea")).toBe(true); expect(told.at(-1)).toBe("sea");
+  });
   it("have words in both languages that fit into Toki's list, and four times three sails", () => {
-    expect(FEATS.length).toBeLessThanOrEqual(30); expect(new Set(FEATS).size).toBe(FEATS.length); expect(FEATS.filter(sailFor).length).toBe(12);
+    expect(FEATS.length).toBeLessThanOrEqual(30); expect(new Set(FEATS).size).toBe(FEATS.length); expect(FEATS.filter((id) => sailFor(id) !== null && sailFor(id) !== "all").length).toBe(12); expect(FEATS.filter((id) => sailFor(id) === "all")).toEqual(["sea"]);
     for (const id of FEATS) for (const l of ["en", "de"] as const) { const [name, line] = FEAT_TEXTS[id][l]; expect(id.length).toBeLessThanOrEqual(32); expect(name.length, name).toBeLessThanOrEqual(40); expect(line.length, line).toBeLessThanOrEqual(120); expect(line).not.toMatch(/ß|[.]$/); }
     expect(new Set(FEATS.map((id) => FEAT_TEXTS[id].icon)).size).toBe(FEATS.length);
   });
