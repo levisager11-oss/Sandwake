@@ -2,7 +2,7 @@
 // rock, and wherever there is sand it lets one out.
 import { clamp, mix, smooth } from "../form";
 import { MINE } from "./boats";
-import { floorAt, seaCaveSolid } from "./cave";
+import { BERTH, floorAt, seaCaveSolid } from "./cave";
 import { LAKE, LIGHT, MIDDLE, roomFor } from "./plan";
 
 export interface Ferry {
@@ -27,6 +27,8 @@ export function landing(f: Pick<Ferry, "x" | "z">): { x: number; z: number } | n
 }
 /** Whether somebody who stands there can push it off. */
 export const reaches = (f: Ferry, x: number, z: number): boolean => { if (f.on) return false; const dx = x - f.x, dz = z - f.z, s = Math.sin(f.yaw), c = Math.cos(f.yaw), along = clamp(dx * s - dz * c, -MINE.long * 0.45, MINE.long * 0.45), ox = f.x + s * along, oz = f.z - c * along; return Math.hypot(x - ox, z - oz) < 2.1; };
+/** It lies again where everybody finds it: whoever has gone away while it was out on the water, or left it on the far end of the beach, comes back to it there. */
+export function moor(f: Ferry): void { Object.assign(f, newFerry(BERTH.x, BERTH.z, BERTH.turn)); }
 export function pushOff(f: Ferry): void { f.on = true; f.still = 0; f.speed = Math.max(f.speed, 1.15); f.stroke = 0.9; }
 
 /** One step: `x`, `y`: where the thumb is. Tells which blade has just gone into the water and which has come out of it. */

@@ -23,6 +23,8 @@ export interface Rides {
   reaches(x: number, y: number, z: number): boolean; board(): void;
   /** Where one would stand if one got out here; null: one cannot. */
   lands(): { x: number; z: number } | null; leave(): void;
+  /** One has gone away from there altogether: it is back at its place. */
+  home(): void;
   row(push: { x: number; y: number }, dt: number, hears: Hears): void;
   /** Somebody walks at the edge of the water, or in it. */
   wades(x: number, z: number): void;

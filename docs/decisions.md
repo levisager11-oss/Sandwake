@@ -462,3 +462,10 @@ The owner said "go on". The house behind a gate has become something every land 
 
 **For all of them.** Light can come through walls (`lets`) and out of things (`gives`); in white rooms it is followed twelve times instead of four. What hangs free and is tiny takes the light of its place. A room that cannot be made no longer keeps the others waiting. The first haven of every land is known by name, so that the trail leads there: beyond the edge of the map stands a wave with an arrow and the distance.
 - **Cold havens** are the inside of their land with another mood, not another building: half the lamps, half the colour, two to five people who neither greet nor talk with each other but look at whoever comes in, for a long time. Somebody still shows the way to the hidden room after two minutes, without a word. (`House.cold`, `inside/life.ts`, `uCold`.)
+- **The last sea** (part 5). Decided while building:
+  - One sits in the boat and looks ahead, pushes the oars, and steers with the same thumb that walks: forward rows, to a side it bends, all the way to a side it turns on the spot. Between two strokes it glides. There are no hands to be seen, as everywhere else.
+  - The ceiling is full of glow-worms, some four thousand; the water shows every one of them once more. So in the middle one lies between two starry skies. That, and not the light beam, is what one shall remember.
+  - Whoever lies still out there for twelve seconds has their lamp burn low, the lights over them grow brighter, and then something very large passes below, seen only by the light it makes in the water. It does nothing, gives nothing, and is written nowhere.
+  - The same blue as that of the tiles runs as a line along the whole way: beside the stair, round the gate, down the path, into the water.
+  - The whole picture of the six tiles hangs on the beach. The traveller stands at the water and looks out; nobody else is there, and nobody says anything.
+  - Music: one piece (ElevenLabs, 825 credits), first heard after fourteen seconds on the water, then only after a long silence again.

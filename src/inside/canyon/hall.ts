@@ -4,10 +4,10 @@ import { behind, CLOTH, CURTAIN, DOOR } from "../dunes/door";
 import { between, clamp, mix, onFloor, smooth, TAU, WORN, WOVEN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 import { CHAR, CLAY, GLAZED, IRON, maker, of, picture } from "../things";
 import { noise } from "../../world/noise";
-import { BOARDS, CREAM, DARK, DARK_BOARDS, DYES, HEWN, kit, MUD, POLE, ROCK, ROPE, ROSE, RUST, SAFFRON, tapestry, TERRA, TRUNK, upright, beam, wicker, WOAD, wool, wound, type Box, type Place, type Way } from "./kit";
-import { BAYS, BENCH, CLEFT, climb1, climb2, CRACK, DOORS, fenced, floorAt, FRONT, front, GALLERY, GATE, HATCH, HOLE, KITCHEN, L1, L2, L3, LOOKOUT, LOOM, STAIR1, STAIR2, VEILS, WINCH, woven } from "./plan";
+import { BOARDS, CREAM, DARK, DARK_BOARDS, DYES, HEWN, kit, MUD, POLE, ROCK, ROPE, ROSE, RUST, SAFFRON, tapestry, TERRA, tiny, TRUNK, upright, beam, wicker, WOAD, wool, wound, type Box, type Place, type Way } from "./kit";
+import { BANNER, BAYS, BENCH, CLEFT, climb1, climb2, CRACK, DOORS, fenced, floorAt, FRONT, front, GALLERY, GATE, HATCH, HOLE, KITCHEN, L1, L2, L3, LOOKOUT, LOOM, STAIR1, STAIR2, VEILS, WINCH, woven } from "./plan";
 import { bedTop, bedAt } from "./rock";
-import { STONES, WHEEL } from "./winch";
+import { pulley, STONES, WHEEL } from "./winch";
 
 const { east: E, north: N, south: S } = CLEFT;
 /** Where the walls lie: x to the right as one looks at them, y up, and how far it stands out into the room. */
@@ -23,14 +23,17 @@ export function canyonHall(): Room {
   const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), k = kit(surfaces, m), beyond: NonNullable<Room["beyond"]> = [], since = (n: number, f: (s: Surface) => void): void => surfaces.slice(n).forEach(f);
 
   // --- The rock ----------------------------------------------------------------------------------------------------------------
-  const door = (x: number, y: number): Way => ({ x, y, half: DOOR.half + 0.005, tall: DOOR.high + 0.008, tip: DOOR.tip, deep: 0.62, wide: 1.75, high: 2.95, way: HEWN });
+  // (The way through a door is all of the hall's, a finger's breadth before that of the room: so the room need not be drawn before one sees into it.)
+  const door = (x: number, y: number): Way => ({ x, y, half: DOOR.half - 0.010, tall: DOOR.high - 0.008, tip: DOOR.tip, deep: 1.385, wide: 1.75, high: 2.95, way: HEWN });
   k.rock("east", EAST, N - 0.1, S + 0.1, L1 - 0.2, 17.5, { out: 0.40, shape: (x, y) => leans(y) + 0.25 * Math.sin(x * 0.55 + 1) * smooth(5, 9, y) + round_(6.3 - x, y), doors: [{ x: KITCHEN.z, y: L1, half: KITCHEN.half, tall: KITCHEN.tall, tip: 0.55, deep: KITCHEN.deep, wide: 1.75, high: 2.75 }, door(-3.3, L2), door(3.3, L2)], step: 0.9, rows: 1.15 });
-  k.rock("north", NORTH, HATCH.x - 0.80, E + 0.1, L1 - 0.2, 18.6, { out: 0.38, shape: (x) => niche(x), doors: [{ x: HATCH.x, y: L3, half: HATCH.half, tall: HATCH.tall, tip: 0.9, deep: 0.75, wide: 0.80, high: 2.55, way: ROCK }, { ...door(5.85, L2), wide: 1.25 }], step: 1.0, rows: 1.15 });
+  k.rock("north", NORTH, HATCH.x - 0.80, E + 0.1, L1 - 0.2, 18.6, { out: 0.38, shape: (x) => niche(x), doors: [{ x: HATCH.x, y: L3, half: HATCH.half, tall: HATCH.tall, tip: 0.9, deep: 0.75, wide: 0.80, high: 2.55, way: ROCK }, { ...door(5.85, L2), wide: 1.25 }], step: 1.25, rows: 1.15 });
   k.rock("south", SOUTH, -E - 0.1, 8.25, L1 - 0.2, 17.5, { out: 0.38, shape: (x, y) => leans(y) * 0.8 + round_(x + 7.2, y), doors: [{ x: 0, y: L1, half: GATE.half, tall: GATE.tall, tip: 0.9, deep: GATE.deep, wide: 1.95, high: 3.55, way: HEWN }, { x: -LOOKOUT.x, y: LOOKOUT.sill, half: LOOKOUT.half, tall: LOOKOUT.high, tip: 1, deep: LOOKOUT.deep, wide: 1.1, high: 2.6, way: HEWN }], step: 0.9, rows: 1.15 });
+  // (What is washed with lime below, canyon.glsl.ts, throws back more of the light.)
+  for (const s of surfaces) if (/^(east 1 0|north 1 0|south 1 0|east round 0 0)$/.test(s.name)) s.stuff = { ...s.stuff, tint: [0.68, 0.575, 0.46] };
   // Before the loom the floor ends, and the rock goes on down.
-  k.rock("deep north", NORTH, -4.35, 4.1, -10.5, L1 - 0.2, { shape: (x) => niche(x), rows: 1.7, step: 1.6 }); k.rock("deep east", (x, y, o) => [3.78 - o, y, x], -6.9, 0.3, -10.5, L1 - 0.06, { out: 0.22, rows: 1.7, step: 1.2 });
+  k.rock("deep north", NORTH, -5.7, 4.1, -10.5, L1 - 0.2, { shape: (x) => niche(x), rows: 1.7, step: 1.6 }); k.rock("deep east", (x, y, o) => [3.78 - o, y, x], -6.9, 0.3, -10.5, L1 - 0.06, { out: 0.22, rows: 1.7, step: 1.2 });
   // And beyond the end of the front the wall of the canyon goes on: one sees it past the last arch.
-  { const ax = -5.28, az = N - 0.02, bx = -12.5, bz = -9.6, L = Math.hypot(ax - bx, az - bz), ux = (ax - bx) / L, uz = (az - bz) / L; k.rock("outer north", (x, y, o) => [bx + ux * x - uz * o * 1, y, bz + uz * x + ux * o], 0, L + 0.02, -10.5, 18.5, { out: 0.75, rows: 1.8, step: 2.0 }); }
+  { const ax = -5.28, az = N - 0.02, bx = -12.5, bz = -9.6, L = Math.hypot(ax - bx, az - bz), ux = (ax - bx) / L, uz = (az - bz) / L; k.rock("outer north", (x, y, o) => [bx + ux * x - uz * o * 1, y, bz + uz * x + ux * o], 0, L + 0.02, -10.5, 18.5, { out: 0.75, rows: 2.2, step: 2.3, /* (High up its end lies back: none of its beds may come through the front.) */ shape: (x, y) => -0.62 * smooth(L - 1.9, L - 0.1, x) * smooth(6.0, 9.0, y) }); }
   // The roof: an overhang of beds, each a little farther out than the one below it, and in it the crack.
   {
     const { x0, x1, z0, z1, y: top } = CRACK, wide = (z: number): [number, number] => [FRONT.x + (FRONT.z - z) * 0.2069 - 0.35, E + 0.1 - leans(14.6)];
@@ -47,6 +50,8 @@ export function canyonHall(): Room {
   {
     const P = FRONT.posts, crook = (s: number, y: number, i: number): P3 => front(s + 0.05 * Math.sin(y * 0.9 + i * 2), y, -0.04 + 0.05 * Math.sin(y * 0.7 + i));
     k.logs("front posts", TRUNK, P.map((s, i) => [[-0.6, 2.4, 5.2, 8.2, 11, 13.3].map((y) => crook(s, y, i)), 0.19, 0.14] as const), { round: 8, step: 1.9 });
+    // (And one in the corner, where front and rock meet.)
+    k.logs("corner post", TRUNK, [[[front(12.30, L3 - 0.1, 0.09), front(12.33, 11.2, 0.11), front(12.28, 12.9, 0.10)], 0.125, 0.11]], { round: 8, step: 1.9 });
     const bar = (s0: number, s1: number, y: number, r = 0.10, o = 0): readonly [P3[], number, number] => [[front(s0, y + 0.02, o), front((s0 + s1) / 2, y - 0.03, o), front(s1, y, o)], r, r * 0.92];
     k.logs("front beams", TRUNK, [bar(0, 12.4, 8.12, 0.13, 0.06), bar(0, 12.4, 9.12, 0.12, 0.08), bar(0, 6.3, L2 - 0.2, 0.12, 0.05), bar(0, 12.4, 12.78, 0.15, 0.05)], { round: 7, step: 2.1 });
     // (Thin poles across the openings, tied on as they came: something to hold on to, and to hang things on.)
@@ -78,7 +83,7 @@ export function canyonHall(): Room {
   { // High up along the front: broad where the stair comes up, narrow at its end.
     const s0 = STAIR2.s1, s1 = FRONT.long, s2 = G.till; for (const [i, a, b, o] of [[0, s0, s2, G.broad], [1, s2, s1, G.top]] as const) { const lay: Surface["lay"] = (_, u, v) => [(i ? v : v) * o, u * (b - a) + a]; m.add("top " + i, BOARDS, 4, 3, (u, v) => front(mix(a, b, u), L3, mix(o, -0.02, v)), lay); m.add("top under " + i, DARK_BOARDS, 4, 3, (u, v) => front(mix(a, b, u), L3 - 0.05, mix(-0.02, o, v)), lay); m.add("top edge " + i, DARK, 4, 2, (u, v) => front(mix(b, a, u), L3 - 0.055 + 0.058 * v, o + 0.014 * Math.sin(Math.PI * v)), (_, u, v) => [u * 5, v * 0.06]); }
     m.add("top end", DARK, 2, 1, (u, v) => front(s0, L3 - 0.055 + 0.058 * v, mix(0, G.broad, u)), (_, u, v) => [u * 2.5, v * 0.06]); m.add("top end 2", DARK, 1, 1, (u, v) => front(s2, L3 - 0.055 + 0.058 * v, mix(G.broad, G.top, u)), (_, u, v) => [u, v * 0.06]);
-    m.add("hatch floor", BOARDS, 2, 1, (u, v) => [mix(HATCH.x - 0.62, HATCH.x + 0.62, u), L3, mix(N + 0.06, N - 0.8, v)], (p) => [p[0], p[2]]); for (const [i, d] of DOORS.entries()) { const c = Math.cos(d.turn), q = Math.sin(d.turn); m.add("sill " + i, BOARDS, 2, 1, (u, v) => { const x = mix(0.95, -0.95, u), z = mix(12.5, 13.25, v); return [d.x + c * x + q * z, L2 + 0.002, d.z - q * x + c * z]; }, (_, u, v) => [u * 1.9, v * 0.75]); }
+    m.add("hatch floor", BOARDS, 2, 1, (u, v) => [mix(HATCH.x - 0.62, HATCH.x + 0.62, u), L3, mix(N + 0.06, N - 0.8, v)], (p) => [p[0], p[2]]); for (const [i, d] of DOORS.entries()) { const c = Math.cos(d.turn), q = Math.sin(d.turn); m.add("sill " + i, BOARDS, 2, 1, (u, v) => { const x = mix(0.95, -0.95, u), z = mix(12.5, 13.99, v); return [d.x + c * x + q * z, L2 + 0.002, d.z - q * x + c * z]; }, (_, u, v) => [u * 1.9, v * 1.49]); }
   }
   // What the galleries lie on.
   {
@@ -128,7 +133,7 @@ export function canyonHall(): Room {
 
   // --- The winch beside the hole, and the wheels under the roof (what turns of it: winch.ts) -----------------------------------------------
   { const { x, y, z } = WINCH; k.boxes("winch frame", TRUNK, [upright(x, 0, z - 0.52, 0.09, y + 0.16, 0.08), upright(x, 0, z + 0.52, 0.09, y + 0.16, 0.08), upright(x, 0, z, 0.24, 0.12, 0.62), beam([x - 0.42, 0.05, z - 0.52], [x - 0.02, y - 0.12, z - 0.52], 0.09, 0.07), beam([x - 0.42, 0.05, z + 0.52], [x - 0.02, y - 0.12, z + 0.52], 0.09, 0.07)], { ends: true, worn: 0.02 });
-    k.logs("roof beams", TRUNK, [[[[-7.6, 13.05, 1.45], [-2.6, 13.12, 1.45], [E - 1.0, 13.0, 1.45]], 0.19, 0.17], [[[-7.6, 13.05, 2.05], [-2.6, 13.10, 2.05], [E - 1.0, 13.0, 2.05]], 0.18, 0.17], [[[-7.0, 13.1, -2.2], [-1, 13.2, -2.2], [E - 1.1, 13.05, -2.2]], 0.17, 0.15]], { round: 7, step: 3 }); }
+    k.logs("roof beams", TRUNK, [[[[-7.6, 13.05, 1.45], [-2.6, 13.12, 1.45], [E - 1.0, 13.0, 1.45]], 0.19, 0.17], [[[-7.6, 13.05, 2.05], [-2.6, 13.10, 2.05], [E - 1.0, 13.0, 2.05]], 0.18, 0.17], [[[-7.4, 13.1, STONES.z + 0.42], [-1, 13.2, STONES.z + 0.42], [E - 1.1, 13.05, STONES.z + 0.42]], 0.17, 0.15], [[[-7.2, 13.1, -2.2], [-1, 13.2, -2.2], [E - 1.1, 13.05, -2.2]], 0.16, 0.15]], { round: 7, step: 3 }); }
 
   // --- The hearth in the rock --------------------------------------------------------------------------------------------------------------
   {
@@ -139,7 +144,7 @@ export function canyonHall(): Room {
     lamps.push({ at: [E + 0.50, 0.68, z - 0.02], size: 0.15, light: [4.6, 2.5, 1.0], fire: 0.52 });
     // A shelf cut into the rock beside it, a low table, bread.
     k.boxes("kitchen boards", DARK, [upright(6.72, 1.32, -0.35, 0.16, 0.045, 0.95), upright(6.72, 1.78, -0.35, 0.15, 0.04, 0.95), upright(5.15, 0.60, -5.25, 0.80, 0.05, 0.30), upright(4.45, 0, -5.42, 0.04, 0.60, 0.05), upright(5.85, 0, -5.42, 0.04, 0.60, 0.05), upright(4.45, 0, -5.06, 0.04, 0.60, 0.05), upright(5.85, 0, -5.06, 0.04, 0.60, 0.05)], { ends: true });
-    k.pots("kitchen pots", CLAY, [[0.055, 0], [0.095, 0.06], [0.10, 0.13], [0.06, 0.19], [0.072, 0.215], [0, 0.17]], [[6.74, 1.365, -1.05], [6.75, 1.365, -0.05, 1.1], [6.71, 1.82, -0.9, 0.9], [6.74, 1.82, 0.2, 1.05], [4.75, 0.65, -5.3, 1.1], [E + 0.3, 0.42, z + 0.95, 1.2]], { round: 11 }); k.pots("kitchen bowls", GLAZED, [[0.05, 0], [0.09, 0.045], [0.105, 0.07], [0.098, 0.068], [0, 0.010]], [[6.7, 1.365, -0.4], [6.7, 1.82, -0.35, 0.9], [5.5, 0.65, -5.2, 1.3]], { round: 9 });
+    k.pots("kitchen pots", CLAY, [[0.055, 0], [0.095, 0.06], [0.10, 0.13], [0.06, 0.19], [0.072, 0.215], [0, 0.17]], [[6.74, 1.365, -1.05], [6.75, 1.365, -0.05, 1.1], [6.71, 1.82, -0.9, 0.9], [6.74, 1.82, 0.2, 1.05], [4.75, 0.65, -5.3, 1.1], [E + 0.3, 0.42, z + 0.95, 1.2]], { round: 9 }); k.pots("kitchen bowls", GLAZED, [[0.05, 0], [0.09, 0.045], [0.105, 0.07], [0.098, 0.068], [0, 0.010]], [[6.7, 1.365, -0.4], [6.7, 1.82, -0.35, 0.9], [5.5, 0.65, -5.2, 1.3]], { round: 8 });
     m.turned("loaf", of(WORN, [0.56, 0.36, 0.18], 1.1), 5.32, 0.65, -5.36, [[0.10, 0], [0.135, 0.025], [0.12, 0.07], [0.06, 0.098], [0.001, 0.103]], { round: 14, squash: 0.8 }); k.pots("water jar", CLAY, [[0.14, 0], [0.27, 0.2], [0.32, 0.46], [0.26, 0.72], [0.15, 0.86], [0.17, 0.93]], [[6.4, 0, -5.15]], { round: 16 }); m.turned("water jar in", of(WORN, [0.05, 0.04, 0.035], 0.3), 6.4, 0.84, -5.15, [[0.155, 0.08], [0.001, 0]], { round: 12, fine: 1 });
   }
 
@@ -149,17 +154,17 @@ export function canyonHall(): Room {
     // Under the edge of the gallery, on the pole over the gate, along the rail.
     const order = [4, 4, 1, 1, 1, 0, 0, 5, 5, 3, 3, 3, 9, 2, 2, 8, 8, 6, 6, 7]; for (let i = 0; i < 20; i++) hang(3.62, 3.92, -0.72 + i * 0.255, 0.80 + 0.10 * Math.sin(i * 2.3), 0.10, Math.PI / 2, order[i]); for (let i = 0; i < 9; i++) hang(-6.6 + i * 0.27, L2 - 0.62, G.north - 0.18, 0.74 + 0.08 * Math.sin(i * 1.9), 0.10, 0, [2, 2, 8, 6, 6, 4, 4, 1, 0][i]);
     // High up along the front, where the air dries them.
-    for (let i = 0; i < 9; i++) { const p = front(7.55 + i * 0.27, L3 - 0.16, G.broad + 0.16); hang(p[0], p[1], p[2], 0.92 + 0.1 * Math.sin(i * 1.7), 0.105, -(Math.PI / 2 - 0.204), [0, 5, 0, 1, 4, 2, 2, 8, 6][i]); }
+    for (let i = 0; i < 4; i++) { const p = front(9.10 + i * 0.26, L3 - 0.16, G.broad + 0.16); hang(p[0], p[1], p[2], 0.92 + 0.1 * Math.sin(i * 1.7), 0.105, -(Math.PI / 2 - 0.204), [5, 1, 4, 2][i]); }
     rows.forEach(([dye, list], i) => { if (list.length) k.skeins("skeins " + i, dye, list); });
-    k.logs("drying poles", POLE, [[[[3.62, 3.93, -1.1], [3.61, 3.90, 1.6], [3.62, 3.94, 4.5]], 0.024], [[[-7.0, L2 - 0.60, G.north - 0.18], [-3.9, L2 - 0.62, G.north - 0.18]], 0.022], [[front(7.35, L3 - 0.15, G.broad + 0.16), front(10.0, L3 - 0.15, G.broad + 0.16)], 0.02], [[[3.62, 3.95, -0.98], [3.80, L2 - 0.2, -0.98]], 0.012], [[[3.62, 3.95, 4.3], [3.80, L2 - 0.2, 4.3]], 0.012]], { round: 5, step: 2.4 });
+    k.logs("drying poles", POLE, [[[[3.62, 3.93, -1.1], [3.61, 3.90, 1.6], [3.62, 3.94, 4.5]], 0.024], [[[-7.0, L2 - 0.60, G.north - 0.18], [-3.9, L2 - 0.62, G.north - 0.18]], 0.022], [[front(BANNER.s - BANNER.half - 0.2, BANNER.top + 0.015, BANNER.o), front(10.0, L3 - 0.15, G.broad + 0.16)], 0.026], [[[3.62, 3.95, -0.98], [3.80, L2 - 0.2, -0.98]], 0.012], [[[3.62, 3.95, 4.3], [3.80, L2 - 0.2, 4.3]], 0.012]], { round: 5, step: 2.4 });
     // Baskets full of wool.
-    const basket = [[0.17, 0], [0.235, 0.10], [0.265, 0.24], [0.262, 0.33], [0.278, 0.352], [0.252, 0.350], [0.235, 0.24], [0, 0.14]] as const, B: [number, number, number, number, number][] = [[-4.62, 0, -3.95, 1.05, 0], [4.9, 0, 3.2, 1.22, 0.4], [4.85, 0, 2.35, 1.1, 1.3], [6.6, L2, 5.85, 1.0, 0.6], [4.3, L2, -5.3, 1.0, 0.2]]; k.pots("baskets", wicker([0.45, 0.31, 0.18], 0.019), basket, B, { round: 14 });
+    const basket = [[0.17, 0], [0.235, 0.10], [0.265, 0.24], [0.262, 0.33], [0.278, 0.352], [0.252, 0.350], [0.235, 0.24], [0, 0.14]] as const, B: [number, number, number, number, number][] = [[-4.62, 0, -3.95, 1.05, 0], [4.9, 0, 3.2, 1.22, 0.4], [4.85, 0, 2.35, 1.1, 1.3], [6.6, L2, 5.85, 1.0, 0.6], [4.3, L2, -5.3, 1.0, 0.2]]; k.pots("baskets", wicker([0.45, 0.31, 0.18], 0.019), basket, B, { round: 12 });
     const balls: [number, number, number, number, number][][] = DYES.map(() => []); B.forEach(([x, y, z, s], j) => { for (let i = 0; i < 5; i++) { const a = i * 2.4 + j, r = i ? 0.135 * s : 0; balls[(j * 3 + (i >> 1)) % DYES.length].push([x + Math.sin(a) * r, y + (0.20 + (i ? 0.03 * (i % 2) : 0.09)) * s, z + Math.cos(a) * r, 0.95 + 0.15 * Math.sin(i * 3), a]); } }); balls.forEach((l, i) => { if (l.length) k.pots("balls " + i, wound(DYES[i]), [[0.03, 0.01], [0.078, 0.055], [0.066, 0.118], [0, 0.150]], l, { round: 7 }); });
     // Vats and jars of colour, in the light of the last opening.
-    k.pots("dye jars", CLAY, [[0.20, 0], [0.32, 0.16], [0.36, 0.40], [0.31, 0.60], [0.335, 0.655], [0.295, 0.665], [0.27, 0.56]], [[-4.75, 0, -4.95, 1.1, 0], [-6.95, 0, 4.9, 1.05, 1], [-6.25, 0, 5.6, 1.0, 2]], { round: 17 }); for (const [i, x, z, dye, s] of [[0, -4.75, -4.95, WOAD, 1.1], [1, -6.95, 4.9, RUST, 1.05], [2, -6.25, 5.6, SAFFRON, 1]] as const) m.turned("dye " + i, of(WORN, [dye[0] * 0.75, dye[1] * 0.75, dye[2] * 0.95], 0.05, 0.5), x, 0.615 * s, z, [[0.285 * s, 0], [0.14, 0.002], [0.001, 0.003]], { round: 22, fine: 1 });
+    k.pots("dye jars", CLAY, [[0.20, 0], [0.32, 0.16], [0.36, 0.40], [0.31, 0.60], [0.335, 0.655], [0.295, 0.665], [0.27, 0.56]], [[-4.75, 0, -4.95, 1.1, 0], [-6.95, 0, 4.9, 1.05, 1], [-6.25, 0, 5.6, 1.0, 2]], { round: 14 }); for (const [i, x, z, dye, s] of [[0, -4.75, -4.95, WOAD, 1.1], [1, -6.95, 4.9, RUST, 1.05], [2, -6.25, 5.6, SAFFRON, 1]] as const) m.turned("dye " + i, of(WORN, [dye[0] * 0.75, dye[1] * 0.75, dye[2] * 0.95], 0.05, 0.5), x, 0.615 * s, z, [[0.285 * s, 0], [0.14, 0.002], [0.001, 0.003]], { round: 22, fine: 1 });
     // Shelves with cones of thread, on both sides of the gate.
     k.boxes("wall shelf", DARK, [upright(-5.6, 1.55, S - 0.30, 0.85, 0.045, 0.16), upright(-5.6, 2.0, S - 0.30, 0.85, 0.045, 0.16), upright(2.6, 1.5, S - 0.30, 0.75, 0.045, 0.15), upright(2.6, 1.95, S - 0.30, 0.75, 0.045, 0.15)], { ends: true });
-    const cones: [number, number, number, number, number][][] = DYES.map(() => []); for (let i = 0; i < 18; i++) { const row = i % 2, low = i < 10, x = low ? -6.3 + (i >> 1) * 0.225 : 1.98 + ((i - 10) >> 1) * 0.24, y = (low ? 1.595 : 1.545) + row * 0.45; cones[(i * 3 + (i >> 2)) % DYES.length].push([x + 0.02 * Math.sin(i * 5), y, S - 0.30, 0.95 + 0.12 * Math.sin(i * 2.1), i]); } cones.forEach((l, i) => { if (l.length) k.pots("cones " + i, wound(DYES[i]), [[0.076, 0], [0.080, 0.03], [0.052, 0.18], [0.026, 0.245], [0, 0.25]], l, { round: 7 }); });
+    const cones: [number, number, number, number, number][][] = DYES.map(() => []); for (let i = 0; i < 18; i++) { const row = i % 2, low = i < 10, x = low ? -6.3 + (i >> 1) * 0.225 : 1.98 + ((i - 10) >> 1) * 0.24, y = (low ? 1.595 : 1.545) + row * 0.45; cones[(i * 3 + (i >> 2)) % DYES.length].push([x + 0.02 * Math.sin(i * 5), y, S - 0.30, 0.95 + 0.12 * Math.sin(i * 2.1), i]); } cones.forEach((l, i) => { if (l.length) k.pots("cones " + i, wound(DYES[i]), [[0.076, 0], [0.080, 0.03], [0.052, 0.18], [0.026, 0.245], [0, 0.25]], l, { round: 6 }); });
   }
 
   // --- What lies and hangs about: mats, a runner, lengths of cloth from the last loom -------------------------------------------------------------
@@ -180,16 +185,18 @@ export function canyonHall(): Room {
   { const [a, b] = BENCH.south, x = (a + b) / 2, z = S - BENCH.deep / 2 - 0.02; k.boxes("benches", DARK, [upright(x, BENCH.high - 0.05, z, (b - a) / 2, 0.05, BENCH.deep / 2 - 0.02), ...[a + 0.2, x, b - 0.2].map((q) => upright(q, 0, z, 0.035, BENCH.high - 0.05, 0.17)), (() => { const [c, d] = BENCH.top, p = front((c + d) / 2, L3 + BENCH.high - 0.05, BENCH.o); return upright(p[0], p[1], p[2], 0.17, 0.05, (d - c) / 2, -0.204); })(), ...[BENCH.top[0] + 0.12, BENCH.top[1] - 0.12].map((q) => { const p = front(q, L3, BENCH.o); return upright(p[0], p[1], p[2], 0.14, BENCH.high - 0.05, 0.035, -0.204); })], { ends: true }); k.pad("bench cushion", wool(TERRA, 0.10), 3.12, BENCH.high, z, 0.34, 0.09, 0.19, 0.02, 0.4); }
   // The ropes that always hang: from the winch up to its wheel, from there over a second one to the net of stones, and a thin one on to the hanging.
   { const y = WHEEL.y; k.logs("standing ropes", ROPE, [[[[WINCH.x - 0.15, WINCH.y + 0.05, WINCH.z + 0.1], [WHEEL.x + WHEEL.r, y, WHEEL.z]], 0.017], [[[HOLE.x + 0.1, y + 0.36, WHEEL.z - 0.05], [STONES.x - 0.1, y + 0.30, STONES.z + 0.25]], 0.015], [[[STONES.x, y + 0.27, STONES.z - 0.2], [HATCH.x + 0.62, y - 0.2, N + 0.45], [HATCH.x + 0.62, y - 0.32, N + 0.20]], 0.010], [[[HATCH.x + 0.62, y - 0.2, N + 0.40], [HATCH.x - 0.62, y - 0.25, N + 0.40], [HATCH.x - 0.62, y - 0.34, N + 0.20]], 0.010]], { round: 5, step: 2.5 });
-    m.add("second wheel", DARK, 18, 6, (u, v) => { const a = TAU * u, w = TAU * v, q = 0.24 + 0.03 * Math.cos(w); return [STONES.x + Math.sin(w) * 0.04 * -1, y + 0.05 + Math.sin(a) * q, STONES.z + Math.cos(a) * q]; }); k.logs("wheel posts", TRUNK, [[[[WHEEL.x, y, 1.45], [WHEEL.x, y, 2.05]], 0.05], [[[STONES.x - 0.5, y + 0.02, STONES.z], [STONES.x + 0.5, y + 0.02, STONES.z]], 0.045], [[[HATCH.x - 0.95, y - 0.22, N + 0.42], [HATCH.x + 0.95, y - 0.22, N + 0.42]], 0.055]], { round: 7, step: 3 }); }
+    pulley(m, k); for (const s of surfaces) if (s.name.startsWith("wheel ")) s.hangs = 5; m.add("second wheel", DARK, 16, 6, (u, v) => { const a = TAU * u, w = TAU * v, q = 0.24 + 0.03 * Math.cos(w); return [STONES.x + Math.sin(w) * 0.04 * -1, y + 0.05 + Math.sin(a) * q, STONES.z + Math.cos(a) * q]; }); k.logs("posts of the wheels", TRUNK, [[[[WHEEL.x, y, 1.45], [WHEEL.x, y, 2.05]], 0.05], [[[STONES.x - 0.5, y + 0.02, STONES.z], [STONES.x + 0.5, y + 0.02, STONES.z]], 0.045], [[[HATCH.x - 0.95, y - 0.22, N + 0.42], [HATCH.x + 0.95, y - 0.22, N + 0.42]], 0.055]], { round: 7, step: 3 }); }
 
   // --- The doors, each with its curtain drawn aside --------------------------------------------------------------------------------------------
   DOORS.forEach((d, j) => {
     const s = Math.sin(d.turn), c = Math.cos(d.turn), at = (x: number, y: number, q: number): P3 => [d.x + s * q + c * x, L2 + y, d.z + c * q - s * x], { x: cx, half: ch, z: cz } = CURTAIN, top = 2.74;
     m.add(`door ${j} cloth`, { skin: WOVEN, size: [0.42, 0, 0.30][j], tint: [SAFFRON, RUST, WOAD][j], shine: 0, rough: 1 }, 36, 4, (u, v) => { const w = u * TAU * 5.5, x = mix(cx + ch, cx - ch, u) + 0.05 * (1 - v) * (0.5 - u) + 0.012 * Math.sin(u * 23 + v * 3), q = cz + (0.074 * Math.sin(w) + 0.018 * Math.sin(w * 0.37 + v * 2.5)) * (0.72 + 0.36 * (1 - v)); return at(x, mix(0.05, top - 0.035, v), q); }, (_, u, v) => [u * CLOTH, v * 2.7], 2 + j);
-    beyond.push(behind(at, 13.3, -1, 0.42)); k.logs(`door ${j} pole`, POLE, [[[at(cx + ch + 0.16, top, cz), at(-1.30, top, cz)], 0.022], ...[cx + ch + 0.08, -1.22].map((x) => [[at(x, top - 0.03, cz - 0.02), at(x, top - 0.03, 12.75)], 0.016] as const)], { round: 7, step: 1.5 });
+    beyond.push(behind(at, 14.03, -1, 0.42)); k.logs(`door ${j} pole`, POLE, [[[at(cx + ch + 0.16, top, cz), at(-1.30, top, cz)], 0.022], ...[cx + ch + 0.08, -1.22].map((x) => [[at(x, top - 0.03, cz - 0.02), at(x, top - 0.03, 12.75)], 0.016] as const)], { round: 7, step: 1.5 });
   });
   // (And high up: dark behind the hanging. The hanging itself moves: hanging.ts.)
   beyond.push({ sheet: [[HATCH.x + 0.8, L3 - 0.1, N - 0.7], [HATCH.x - 0.8, L3 - 0.1, N - 0.7], [HATCH.x + 0.8, L3 + 2.3, N - 0.7], [HATCH.x - 0.8, L3 + 2.3, N - 0.7]], glow: { at: [HATCH.x, L3 + 1.2, N - 0.55], size: 0.3, light: [0.06, 0.07, 0.08] } });
+
+  tiny(surfaces, /^(bobbins|balls|cones|kitchen (pots|bowls)|lamp|loaf|cauldron hook)/);
 
   // Where everybody walks the boards are worn and pale, along the walls they are dark: also up to the old hanging, where nobody seems to have any business.
   {
@@ -199,7 +206,7 @@ export function canyonHall(): Room {
   }
 
   // --- Lamps ------------------------------------------------------------------------------------------------------------------------------------
-  k.lamps(lamps, [[[-1.12, 2.35, S + 0.25], 0.7], [[1.12, 2.35, S + 0.25], 0.7], [[4.6, 2.75, -2.4], 1.5, 1.6], [[4.75, L2 + 2.25, -5.35], 0.7], [[6.7, L2 + 2.15, -1.45], 0.8], [[6.7, L2 + 2.15, 5.05], 0.8], [[-0.6, L2 + 2.2, S - 0.35], 0.7], [[3.95, 2.25, S - 0.42], 0.9], [[LOOM.left + 0.05, 3.3, LOOM.z + 0.45], 0.9], [[LOOM.right - 0.1, 7.7, LOOM.z + 0.45], 0.8], [front(11.9, L3 + 2.05, 0.35), 0.6]]);
+  k.lamps(lamps, [[[-1.12, 2.35, S + 0.25], 0.7], [[1.12, 2.35, S + 0.25], 0.7], [[4.6, 2.75, -2.4], 1.5, 1.6], [[4.75, 2.72, 1.7], 1.3, 1.6], [[E - 0.52, 1.95, 5.35], 1.2], [[4.75, L2 + 2.25, -5.35], 0.7], [[6.7, L2 + 2.15, -1.45], 0.8], [[6.7, L2 + 2.15, 5.05], 0.8], [[-0.6, L2 + 2.2, S - 0.35], 0.7], [[3.95, 2.25, S - 0.42], 0.9], [[LOOM.left + 0.05, 3.3, LOOM.z + 0.45], 0.9], [[LOOM.right - 0.1, 7.7, LOOM.z + 0.45], 0.8], [front(11.9, L3 + 2.05, 0.35), 0.6]]);
 
   return {
     name: "canyon-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: S + 0.75, yaw: -0.05 }, side: 1024, eyes: [7.0, 7.4], burn: [0.17, 0.38], white: [0.90, 1.0, 1.20], probes: { from: [-7.4, 0.5, -5.2], to: [6.6, 11.7, 7.6], step: 1.3, up: 1.6 },

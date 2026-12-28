@@ -17,12 +17,14 @@ export function skinAt(h: Hull, t: number, s: number, side: number, out: number)
   const b = beamOf(h, t), k = keelOf(h, t), e = edgeOf(h, t), bilge = 1 - (1 - s) ** 2.35, lap = 0.011 * (1 - (s * h.planks) % 1), x = b * bilge + out + (s < 0.995 ? lap : 0), y = mix(k, e, mix(s ** 1.75, s, smooth(0.72, 1, Math.abs(t * 2 - 1)))), sag = 0.012 * noise(t * 5 + h.seed, s * 3, 901);
   return [side * (x + sag), y - 0.4 * out * (1 - s), h.long * (0.5 - t)];
 }
+/** (Towards its ends the pieces grow shorter: there it is bent most.) */
+const smoother = (t: number): number => mix(t, 0.5 - 0.5 * Math.cos(Math.PI * t), 0.75);
 /** Lays a boat out. `put` brings a place of its own space into the room. */
 export function boat(k: Kit, name: string, h: Hull, put: (p: P3) => P3): void {
   const nu = 20, { planks, seed } = h, top = (t: number): number => { if (!h.lost) return 1; const q = noise(t * 3.1 + seed * 3, 2, 902); return 1 - h.lost / planks * smooth(-0.25, 0.55, q); };
   for (const side of [1, -1]) for (const [what, out] of [["out", 0.016], ["in", -0.016]] as const) {
     // (Seen from the starboard side the stem lies to the right; from inside it is the other way round.)
-    const rightward = (side > 0) === (what === "out"), rows: P3[][] = []; for (let j = 0; j <= planks; j++) for (const f of j === planks || what === "in" ? [0] : [0, 0.94]) { const s = (j + f) / planks; rows.push(Array.from({ length: nu + 1 }, (_, i) => { const t0 = i / nu, t = rightward ? t0 : 1 - t0; return put(skinAt(h, 0.012 + 0.976 * t, Math.min(s, top(t)), side, out)); })); }
+    const rightward = (side > 0) === (what === "out"), rows: P3[][] = []; for (let j = 0; j <= planks; j++) for (const f of j === planks || what === "in" ? [0] : [0, 0.94]) { const s = (j + f) / planks; rows.push(Array.from({ length: nu + 1 }, (_, i) => { const t0 = i / nu, t = rightward ? t0 : 1 - t0; return put(skinAt(h, 0.0016 + 0.9968 * smoother(t), Math.min(s, top(t)), side, out)); })); }
     const s0 = k.net(`${name} ${what} ${side}`, what === "out" ? STRAKES : INSIDE, rows, (_, u, v) => [u * h.long * 1.08 + seed, v * 1.35 + 0.24 * (seed % 5)], { spread: [h.long * 1.08, 1.3] }); if (what === "out" && h.paint) s0.stuff = { ...STRAKES, tint: [mix(0.265, h.paint[0], 0.86), mix(0.19, h.paint[1], 0.86), mix(0.128, h.paint[2], 0.86)] };
   }
   const bars: Bar[] = [], ribs: Bar[] = [], along = (s: number, side: number, out: number, up: number, a = 0.0, b = 1.0, n = 16): P3[] => Array.from({ length: n + 1 }, (_, i) => { const t = mix(a, b, i / n), p = skinAt(h, clamp(t, 0.012, 0.988), s, side, out); return put([p[0], p[1] + up, p[2]]); });

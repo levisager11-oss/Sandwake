@@ -1222,11 +1222,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           guest = h; stay.enter(h); await fly(2);
           // Once through the hall, then the same looking up.
           let k = 0; const round = async (seconds: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 4.4), { pitch, vx: 0, vz: 0 }); return false; });
-          const walks = await round(5, 0.05), up = await round(3, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
+          const walks = await round(4, 0.05), up = await round(2, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
           rooms.push(["rooms being made", await fly(25, () => { stay.near(h, stage.time); k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 3.2), { pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
           // In each of them somebody stands near its middle and looks round.
-          for (const { part: i, x, z } of stay.house!.stands) if (stay.ready(i)) rooms.push([parts[i].name, await fly(3, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
-          stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(4, 0.1)]);
+          for (const { part: i, x, z } of stay.house!.stands) if (stay.ready(i)) rooms.push([parts[i].name, await fly(2.2, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
+          if (roomOf(h) === "dunes") { stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(4, 0.1)]); }
           stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms };
         },
       }, say) + "\n" + facts();

@@ -35,15 +35,16 @@ export function canyonFolk(house: Pick<House, "parts" | "part" | "into" | "back"
   { const [ax, az] = F(8.42, 0.92), [bx, bz] = F(7.50, 1.02), a = Math.atan2(bx - ax, -(bz - az)); add({ part: 0, x: ax, z: az, yaw: a - 0.25, does: "stands" }, { there: !night }); add({ part: 0, x: bx, z: bz, yaw: a + Math.PI + 0.25, does: "stands" }, { there: !night }); }
   // Somebody carries wool from the dyers to where it is kept, and stops at the rail on the way.
   { const wet: Stop = { part: DY, x: 0.05, z: 15.35, yaw: Math.PI, does: "stands", stays: 5 }, dry: Stop = { part: WO, x: -0.9, z: 15.55, yaw: Math.PI + 1.3, does: "carries", stays: 6 }, looks: Stop = { part: 0, x: 4.42, z: 0.75, y: L2, yaw: -IN, does: "stands", stays: 7 }; add({ part: 0, x: 4.42, z: 0.75, y: L2, yaw: -IN, does: "carries" }, { round: [looks, wet, dry] }); }
-  // The dyers, each at a vat; one who winds wool beside the wheel.
-  { const [ax, az, ar] = DYE.vats[1], [bx, bz, br] = DYE.vats[3]; add({ part: DY, x: ax + ar + 0.42, z: az - 0.05, y: L2, yaw: -IN - 0.05, does: "stirs", at: [ax + 0.26, L2 + 0.74, az] }); add({ part: DY, x: bx - br - 0.40, z: bz + 0.10, y: L2, yaw: IN + 0.1, does: "stirs", at: [bx - 0.26, L2 + 0.74, bz] }, { there: !night }); }
+  // One dyer or two, each at a vat (the second one now and then sits beside the board instead); one who winds wool beside the wheel.
+  const watches = dice() < 0.6;
+  { const [ax, az, ar] = DYE.vats[1], [bx, bz, br] = DYE.vats[3]; add({ part: DY, x: ax + ar + 0.42, z: az - 0.05, y: L2, yaw: -IN - 0.05, does: "stirs", at: [ax + 0.26, L2 + 0.74, az] }); add({ part: DY, x: bx - br - 0.40, z: bz + 0.10, y: L2, yaw: IN + 0.1, does: "stirs", at: [bx - 0.26, L2 + 0.74, bz] }, { there: !night && !watches }); }
   add({ part: WO, x: 0.45, z: WOOL.wheel[2] - 1.55, y: L2 + 0.37, yaw: Math.PI - 0.55, does: "winds", seat: 0.37 });
   // Where one rests: one before the board, one who watches, one asleep.
-  const [tx, tz] = REST.table, player = add({ part: RE, x: tx, z: tz - 0.70, yaw: Math.PI, does: "squats", y: L2 + 0.15 }); add({ part: RE, x: tx - 1.22, z: tz + 0.28, yaw: IN, does: "squats", y: L2 + 0.14 }, { there: dice() < 0.7 }); add({ part: RE, x: REST.w + 0.62, z: 17.33, yaw: 0, does: "sleeps", y: L2 + 0.56 });
+  const [tx, tz] = REST.table, player = add({ part: RE, x: tx, z: tz - 0.70, yaw: Math.PI, does: "squats", y: L2 + 0.15 }); add({ part: RE, x: tx - 1.22, z: tz + 0.28, yaw: IN, does: "squats", y: L2 + 0.14 }, { there: watches }); add({ part: RE, x: REST.w + 0.62, z: 17.33, yaw: 0, does: "sleeps", y: L2 + 0.56 });
   // One sits beside the gate, and knows the way; so does the one who carries the wool.
   const sitter = add({ part: 0, x: BENCH.south[0] + 0.42, z: CLEFT.south - BENCH.deep * 0.55, y: BENCH.high, yaw: 0.05, does: "sits", seat: BENCH.high }), carrier = 5;
   // The one with the mask of green glass is in one haven of three, and never where one would look for them.
-  if (Math.floor(dice() * 3) === 0) { const k = Math.floor(dice() * 3), [sx, sz] = F(9.35, 0.85), h: Place = k === 0 ? { part: TI, x: 1.75, z: TIDE.z + 0.70, y: L3, yaw: IN + 0.35, does: "studies", at: [2.75, L3 + 1.45, TIDE.z + 1.15] } : k === 1 ? { part: 0, x: sx, z: sz, y: L3, yaw: -IN - 0.2, does: "stands" } : { part: DY, x: 0.35, z: 19.05, y: L2, yaw: 0.1, does: "stands" }; add(h, { mask: "green" }); } else add({ part: 0, x: 0, z: 0, yaw: 0, does: "stands" }, { there: false });
+  if (Math.floor(dice() * 3) === 0) { const k = Math.floor(dice() * 3), [sx, sz] = F(9.18, 1.95), h: Place = k === 0 ? { part: TI, x: 1.75, z: TIDE.z + 0.70, y: L3, yaw: IN + 0.35, does: "studies", at: [2.75, L3 + 1.45, TIDE.z + 1.15] } : k === 1 ? { part: 0, x: sx, z: sz, y: L3, yaw: -IN - 0.2, does: "stands" } : { part: DY, x: 0.35, z: 19.05, y: L2, yaw: 0.1, does: "stands" }; add(h, { mask: "green" }); } else add({ part: 0, x: 0, z: 0, yaw: 0, does: "stands" }, { there: false });
 
   // --- How they get from one place to another -------------------------------------------------------------------------------------
   const doorOf = (k: number): string => BEFORE[[0, 1, 2].find((j) => { const p = house.parts[k]; return Math.abs(p.turn - [IN, IN, Math.PI][j]) < 0.01 && (j === 2 || Math.sign(p.z ?? 0) === (j ? 1 : -1)); }) ?? 0];
@@ -57,7 +58,7 @@ export function canyonFolk(house: Pick<House, "parts" | "part" | "into" | "back"
     for (const [i, n] of way.entries()) { const [x, z] = NODES[n], p = i ? null : out[out.length - 1] ?? from, q = NODES[way[i + 1]]; if (p && q && way.length > 1) { const ux = q[0] - x, uz = q[1] - z, l = Math.hypot(ux, uz), s = ((p.x - x) * ux + (p.z - z) * uz) / l; if (s > 0.35 && Math.abs((p.x - x) * uz - (p.z - z) * ux) / l < 0.55) continue; } out.push({ x, z }); }
     if (to.part !== 0) out.push(put(to.part, 0, to.part === TI ? 12.3 : 11.9), put(to.part, 0, to.part === TI ? 15.4 : 14.5)); out.push(end); return out;
   }
-  const [lx, lz] = F(9.55, 2.0), top: Place = { part: 0, x: lx, z: lz, y: L3, yaw: 0.05, does: "points", at: [HATCH.x, L3 + 1.35, CLEFT.north + 0.1] };
+  const [lx, lz] = F(9.78, 2.0), top: Place = { part: 0, x: lx, z: lz, y: L3, yaw: 0.05, does: "points", at: [HATCH.x, L3 + 1.35, CLEFT.north + 0.1] };
   return {
     player, guides: [sitter, carrier], talkers: [3, 4], last: top,
     found(g: Guest) { if (house.part(g.x, g.z) !== TI) return false; house.into(TI, g.x, g.z, o); return o.z > TIDE.z - TIDE.r + 0.2; },

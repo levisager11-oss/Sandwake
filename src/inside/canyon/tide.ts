@@ -3,7 +3,7 @@
 import { clamp, mix, smooth, TAU, WORN, type Lamp, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 import { IRON, maker, of } from "../things";
 import { noise } from "../../world/noise";
-import { kit, ROCK, upright } from "./kit";
+import { kit, ROCK, tiny, upright } from "./kit";
 import { HATCH, L3 } from "./plan";
 
 /** Where the way in begins and the cave does; the cave: its middle, how wide it is; the stone with the tile: how far behind the middle, how high; the crack: where. */
@@ -43,7 +43,7 @@ export function tideCave(): Room {
   // --- The stone, the tile's rest, lamps that somebody still fills --------------------------------------------------------------------
   const sz = z + stone; m.add("stone", WET, 26, 9, (u, v) => { const a = TAU * u, h = v < 0.86 ? v / 0.86 : 1, q = (v < 0.86 ? mix(0.42, 0.27, Math.sin(h * Math.PI / 2)) * (1 + 0.10 * Math.sin(a * 3 + h * 2) + 0.05 * Math.sin(a * 7 + h * 6)) : 0.29 * (1 - (v - 0.86) / 0.14)); return [Math.sin(a) * q, F + high * (v < 0.86 ? h * 0.995 : 1), sz + Math.cos(a) * q]; }, (_, u, v) => [u * 2, v * 1.2]);
   m.box("tile rest", OLD, 0, F + high, sz + 0.09, 0.075, 0.07, 0.025, 0, { worn: 0.006 });
-  k.lamps(lamps, [[[0.46, F + 0.19, sz - 0.12], 0.30], [[-0.50, F + 0.19, sz - 0.02], 0.26]]);
+  k.lamps(lamps, [[[0.46, F + 0.19, sz - 0.12], 0.30], [[-0.50, F + 0.19, sz - 0.02], 0.26]]); tiny(surfaces, /^(barnacles|shells|lamp)/);
   const B = 0.3, zc = z - Math.sqrt((r - 0.15 - B) ** 2 - (half - B) ** 2);
   return {
     name: "canyon-tide", beyond: [{ sheet: [[-0.9, F - 0.1, z0 - 0.35], [0.9, F - 0.1, z0 - 0.35], [-0.9, F + 2.4, z0 - 0.35], [0.9, F + 2.4, z0 - 0.35]], glow: { at: [0, F + 1.3, z0 - 0.15], size: 0.35, light: [0.85, 0.72, 0.58] } }], surfaces, lamps, openings, floor: () => F, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, eyes: [14.0, 9.0], burn: [0.105, 0.36], white: [0.82, 1.0, 1.42], probes: { from: [-2.6, F + 0.5, z0], to: [2.6, F + 3.2, z + 2.6], step: 0.75, up: 0.9 },

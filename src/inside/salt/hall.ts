@@ -133,8 +133,8 @@ export function saltHall(): Room {
   const keep = keepIn({ free: ways, round: feet, boxes });
   return {
     name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 12, eyes: [2.65, 4.2], burn: [0.06, 0.34], white: [0.92, 1.0, 1.16], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
-    floor(x, z) {
-      if (Math.abs(x) <= P && z < BASIN.from && z > BASIN.z0 - 0.62) return Math.max(BASIN.floor, -BASIN.high * Math.ceil((BASIN.from - z) / BASIN.run)); if (Math.abs(x) < P && POOLS.some((q) => z > q.z0 && z < q.z1)) return -Infinity; return 0;
+    floor(x, z, y) {
+      if (Math.abs(x) <= P && z < BASIN.from && z > BASIN.z0 - (y < -0.12 ? 0.62 : 0)) return Math.max(BASIN.floor, -BASIN.high * Math.ceil((BASIN.from - z) / BASIN.run)); if (Math.abs(x) < P && POOLS.some((q) => z > q.z0 && z < q.z1)) return -Infinity; return 0;
     },
     solid(at, y) {
       const B = 0.3, { z0: a, z1: b, from } = BASIN, down = y < -0.12;

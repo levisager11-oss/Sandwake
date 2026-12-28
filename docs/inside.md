@@ -16,6 +16,12 @@ For whoever builds the inside of another kind of haven. The design is in `docs/s
 
 It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same everywhere: call them `salt-hall`, `salt-pan`), `src/inside/kinds.ts`, `src/render/inside/kinds.ts`, `src/render/inside/looks.ts`, `PAINTS` in `stuff.ts`, and at the very end `BUILT` in `src/inside/trail.ts`.
 
+## The last sea, and what else is behind a gate
+
+`src/inside/sea` is a house too (kind `sea`), but no haven: nobody lives there, it has neither tile nor board (`part: 99`), and one of its `Works` can be ridden (`Rides`: the boat). It is reached by a stair in the sand beside Varrak (`Under` in `kinds.ts`). A cold haven is the house of its land with `cold: true`.
+
+Rooms are laid out one by one, a picture each (`layRooms`), before the house is built of them: no single room may take longer than some 15 ms on a phone.
+
 ## Rooms
 
 - Everything is a `Surface`: a function of u and v, with a stuff. `src/inside/things.ts` has walls with arches, boxes with worn edges, turned things, cushions, cloths, logs, lamps, carpets. Seen from the side one looks at it from, u goes right and v up.
