@@ -88,7 +88,7 @@ const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; 
     // Iron that has lain in the sea: rust and lime in patches, and a bright shine where a thousand hands have touched it.
     float n1 = clouds(vPos.xy * 1.9 + vPos.z), n2 = clouds(vPos.xy * 8.5 + vPos.z * 5.0), lime = smoothstep(0.47, 0.60, n1 * 0.65 + n2 * 0.35 + 0.07 * smoothstep(4.0, 0.0, vPos.y) - 0.03), hands = smoothstep(0.55, 1.0, vPos.y) * smoothstep(2.2, 1.6, vPos.y) * smoothstep(0.30, 0.55, n1 + 0.2 * n2);
     slope = (g.rg - 0.5) * (1.6 + 2.2 * lime) * (1.0 - 0.7 * hands) + (n2 - 0.5) * 0.3 * lime; colour = vTint * (0.62 + 0.75 * n2) * mix(vec3(1.0), vec3(1.55, 0.95, 0.62), smoothstep(0.4, 0.7, clouds(vPos.xy * 3.1 + 11.0))); colour = mix(colour, vec3(0.47, 0.42, 0.34) * (0.55 + 0.75 * n2), lime * (1.0 - hands) * 0.85); colour = mix(colour, vec3(0.33, 0.295, 0.265), hands * 0.8); smooth_ = mix(0.30 * (1.0 - lime), 0.85, hands); shade = 0.75 + 0.25 * g.b;
-  } else if (vHow.x > 12.5 && vHow.z < 0.025 && n.y > 0.6) {
+  } else if (vHow.x > 12.5 && vHow.x < 13.5 && vHow.z < 0.025 && n.y > 0.6) {
     // Sand as the sea has left it: in ripples, with a sharp crest and a flat trough; but not where people walk.
     float way = smoothstep(0.45, 1.0, abs(vPos.x)) + smoothstep(20.9, 21.6, vPos.z), at_ = (vPos.z + 0.22 * sin(vPos.x * 1.3) + 0.40 * clouds(vPos.xz * 0.55)) * 15.0, fine = smoothstep(1.6, 0.4, 15.0 * length(vec2(lx.y, ly.y))) * min(way, 1.0), c_ = cos(at_), s_ = sin(at_); slope.y += (0.42 * c_ + 0.20 * cos(2.0 * at_ + 0.9)) * fine; slope.x += 0.12 * c_ * fine * cos(vPos.x * 1.3); colour *= 1.0 + 0.16 * s_ * fine; shade *= 1.0 - 0.18 * smoothstep(0.2, -0.9, s_) * fine;
   } else if (vHow.x > 12.5 && vHow.x < 13.5 && vHow.z > 0.055 && vHow.z < 0.065) { 
