@@ -43,6 +43,7 @@ export function dunesHouse(kind: number): House {
     },
     doors: DOORS.map((t) => parts.findIndex((p, k) => k > 0 && p.turn === t)), way(k, out) { back(k, k === 4 ? LOFT.door : 0, k === 4 ? LOFT.z1 : DOORWAY.wall, out); },
     tile: { part: 4, x: HIDDEN.x, y: HIDDEN.high, z: HIDDEN.z + HIDDEN.pillar }, board: { part: RE, x: REST.table[0], y: REST.high, z: REST.table[1] },
+    opened: 1,
     cloths: [[LO, LOFT.z1 - 0.2, 1.1, 3.5], ...SAILS.map(([z, x0, x1]) => [LO, z, x0, x1] as const)],
     sounds: [{ kind: "fire", part: HE, x: 0, y: 0.6, z: HEARTH.z1 - 0.5, much: 1 }, { kind: "bubbling", part: HE, x: 0, y: 1.1, z: HEARTH.z1 - 0.5, much: 0.8 }, { kind: "well", part: 0, x: 0, y: -1, z: 0, much: 1 }, { kind: "wheel", part: 0, x: 0, y: 2.4, z: 0, much: 1, works: true },
       { kind: "draught", part: LO, x: LOFT.door, y: 1.2, z: LOFT.z1, much: 1 }, { kind: "sleeper", part: RE, x: REST.w + 0.7, y: 0.7, z: 17.9, much: 1 }],
