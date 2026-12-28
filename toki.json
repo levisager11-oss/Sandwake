@@ -12,7 +12,8 @@
   "version": "1.2.1",
   "update_title": "Friends walk again",
   "notes": [
-    "Fixed: friends who climbed out of their aircraft stood still and then jumped to somewhere else; now you see them walk"
+    "Fixed: friends who climbed out of their aircraft stood still and then jumped to somewhere else; now you see them walk",
+    "Fixed: keys 1 to 4 now give your friends the four signals"
   ],
   "score_order": "high",
   "score_format": "points",
