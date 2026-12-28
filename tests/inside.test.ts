@@ -56,7 +56,9 @@ describe("every room", () => {
   for (const [name, make] of Object.entries(ROOMS)) it("shows its face, no piece is built inside out: " + name, () => {
     const room = make(), work = raise(room, room.side); let built: Built; for (;;) { const s = work.next(); if (s.done) { built = s.value; break; } } const { position: P, index: I } = built; /* (The cave is all there is to be seen from inside of it: no other room lies behind a door.) */ expect(I.length / 3).toBeLessThan(name === "sea-cave" ? 64000 : 50000);
     // From somewhere on each piece, straight away from it, the first thing one sees is the front of something, or the open sky. (Chains, lamps and cloths may well be seen from behind; and what lies under sand is not seen at all.)
-    const thin = /^(lamp|chain|glass|banner|trough|sail|last sail|wing skin|way$|blossom|young|grown|sand )|cloth/, J: number[] = []; let from = 0; for (const s of room.surfaces) { const n = s.nu * s.nv * 6; if (!thin.test(s.name)) for (let k = from; k < from + n; k++) J.push(I[k]); from += n; } expect(from).toBe(I.length);
+    const thin = /^(lamp|chain|glass|banner|trough|sail|last sail|wing skin|way$|blossom|young|grown|crust|twig|sand )|cloth/, J: number[] = []; let from = 0, k = 0, most = 0; for (const s of room.surfaces) { from += (s.nu + 1) * (s.nv + 1); most += s.nu * s.nv * 6; for (; k < I.length && I[k] < from; k++) if (!thin.test(s.name)) J.push(I[k]); } expect(from).toBe(P.length / 3); expect(k).toBe(I.length); expect(I.length).toBeLessThanOrEqual(most);
+    // (What has no width is left out, and nothing else.)
+    let empty = 0; for (let t = 0; t < I.length; t += 3) for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) { const p = I[t + a] * 3, q = I[t + b] * 3; if (Math.abs(P[p] - P[q]) + Math.abs(P[p + 1] - P[q + 1]) + Math.abs(P[p + 2] - P[q + 2]) < 1e-6) empty++; } expect(empty).toBe(0); expect(I.length).toBeGreaterThan(most * 0.55);
     const far = (x: number, y: number, z: number, d: readonly number[]): number => {
       let best = 1e9, front = 1;
       for (let t = 0; t < J.length; t += 3) {

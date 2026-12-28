@@ -119,25 +119,26 @@ function* laying(surfaces: readonly Surface[], side: number, edge = 2): Generato
 /** Where u and v lie on the map (0 to 1): from the middle of a piece's first texel to the middle of its last. */
 export const onMap = (c: Chart, u: number, v: number, side: number): [number, number] => [(c.x + 0.5 + u * (c.w - 1)) / side, (c.y + 0.5 + v * (c.h - 1)) / side];
 
+/** Two points lie in the same place. */
+const same = (P: Float32Array, a: number, b: number): boolean => Math.abs(P[a * 3] - P[b * 3]) + Math.abs(P[a * 3 + 1] - P[b * 3 + 1]) + Math.abs(P[a * 3 + 2] - P[b * 3 + 2]) < 1e-6;
 /** All of a room in one mesh. */
 export interface Built { position: Float32Array; normal: Float32Array; light: Float32Array; lay: Float32Array; hang: Float32Array; tint: Float32Array; how: Float32Array; /** What glows by itself (w 1), lets daylight through (w 2) or hangs free (w 3: whoever draws it fills in its light); null if nothing in the room does. */ glow: Float32Array | null; index: Uint32Array; sum: number }
 export function* raise(room: Pick<Room, "surfaces">, side: number): Generator<undefined, Built> {
   const { charts } = yield* laying(room.surfaces, side); yield;
   let n = 0, m = 0; for (const s of room.surfaces) { n += (s.nu + 1) * (s.nv + 1); m += s.nu * s.nv * 6; }
   const out: Built = { position: new Float32Array(n * 3), normal: new Float32Array(n * 3), light: new Float32Array(n * 2), lay: new Float32Array(n * 2), hang: new Float32Array(n), tint: new Float32Array(n * 3), how: new Float32Array(n * 4), glow: room.surfaces.some((s) => s.gives || s.lets || s.loose) ? new Float32Array(n * 4) : null, index: new Uint32Array(m), sum: 0 };
-  let p = 0, q = 0;
+  const { position: P, index } = out; let p = 0, q = 0;
   for (const [k, s] of room.surfaces.entries()) {
     const from = p, { tint, skin, size, shine, rough } = s.stuff, own = s.lay ? null : sizeOf(s);
     for (let j = 0; j <= s.nv; j++) for (let i = 0; i <= s.nu; i++) {
       const u = i / s.nu, v = j / s.nv;
       const at = s.at(u, v); out.position.set(at, p * 3); out.lay.set(s.lay ? s.lay(at, u, v) : [u * own![0], v * own![1]], p * 2); out.normal.set(normalOf(s, u, v), p * 3); out.light.set(onMap(charts[k], u, v, side), p * 2); { const k = s.soiled ? s.soiled(at) : 1; out.tint.set([tint[0] * k, tint[1] * k, tint[2] * k], p * 3); } out.hang[p] = (s.hangs ?? 0) >= 2 ? s.hangs! + 0.9 * (1 - v) : (s.hangs ?? 0) * (1 - v); out.how.set([skin, size, shine, rough], p * 4); if (out.glow && (s.gives || s.lets)) out.glow.set([...(s.gives ?? s.lets)!, s.gives ? 1 : 2], p * 4); else if (s.loose) out.glow!.set([0, 0, 0, 3], p * 4); p++;
-      if (i < s.nu && j < s.nv) {
-        const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; out.index.set([o, o + 1, r + 1, o, r + 1, r], q); q += 6;
-      }
     }
+    // (Where a surface runs together in one point, or many small things hang on one thread, there are triangles without any width: nobody has to draw them.)
+    for (let j = 0; j < s.nv; j++) for (let i = 0; i < s.nu; i++) { const o = from + j * (s.nu + 1) + i, r = o + s.nu + 1; if (!same(P, o, o + 1) && !same(P, o + 1, r + 1) && !same(P, o, r + 1)) { index.set([o, o + 1, r + 1], q); q += 3; } if (!same(P, o, r + 1) && !same(P, r + 1, r) && !same(P, o, r)) { index.set([o, r + 1, r], q); q += 3; } }
     yield;
   }
-  out.sum = sumOf(room.surfaces); return out;
+  out.index = index.slice(0, q); out.sum = sumOf(room.surfaces); return out;
 }
 /** A number that changes with any surface: what has been worked out for one form is of no use for another. */
 export function sumOf(surfaces: readonly Surface[]): number {

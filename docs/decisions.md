@@ -487,3 +487,8 @@ What the owner wanted: friends see each other in there as on the sand, find toge
 - **A mistake of 1.2, found on the way:** friends on foot on the sand stood still where they were first heard of and jumped every nine metres; nobody ever told their figures to go on (`Stroller.step`). They walk now.
 - **And one of the body of the pilot:** sleeves, the strap over the shoulder and the flare were laid inside out. In the sun one hardly saw it, in a room they were black.
 
+### Before the review (2026-12-28)
+
+- **The garden of the white house** was the weakest room: straight sticks with grey pyramids on them. Now the boughs are crooked, fork three times and stand white in front of a bright pane, and whoever looks towards the light sees it shine through them (`rods`, `crystals` in `inside/salt/kit.ts`).
+- **Triangles without any width** (where a surface runs together in one point, or many small things hang on one thread) are not drawn any more: up to a quarter fewer in every haven.
+- **People:** a satchel was a flat black plate before the belly, because its place was counted to the left of the front, where nothing is; nothing shows through a cloak any more; a strap is not worn under a head cloth, nor a scarf's end under a shoulder cloth.

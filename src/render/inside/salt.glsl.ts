@@ -1,6 +1,7 @@
 // What is special about the long white house for whoever draws it: panes of salt with the daylight behind them, water in its pools with all colours that brine has, and the whole house upside down in that water.
 import { BASIN, FAN, PANE, POOL, POOLS, ROSE, SALT, SIDES, THROUGH } from "../../inside/salt/hall";
 import { TURN_GLSL } from "../sure.glsl";
+import { GARDEN } from "../../inside/salt/garden";
 import { SHELLS } from "../../inside/salt/shells";
 import { f, PLAIN, PLAIN_SUN, type Look } from "./room.glsl";
 
@@ -61,8 +62,18 @@ const CRUST_LIGHT = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) { vec2 q = vP
 /** All other rooms of the house. */
 export const SALT_ROOM: Look = { ...PLAIN, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", own: { stuff: GROWN, glows: ROSE_SALT, last: FLASHES } };
 export const SALT_SHELLS: Look = { ...SALT_ROOM, own: { head: NET, stuff: GROWN, glows: CRUST_LIGHT, last: FLASHES } };
+/** The crust round a bough is no smooth thing: near by one sees that it is all small crystals, and some of them flash. */
+const FROSTED = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) {
+    float near = smoothstep(5.0, 1.2, dist); vec2 q1 = vLay * 5.0, q2 = vLay * vec2(3.0, 6.0); vec4 s1 = textureGrad(uSkins, vec3(q1, 1.0), lx * 5.0, ly * 5.0), s2 = textureGrad(uStone, vec3(q2, 3.0), lx * vec2(3.0, 6.0), ly * vec2(3.0, 6.0)); slope += (s1.rg - 0.5) * 3.0 * near + (s2.rg - 0.5) * 2.2;
+    colour *= 0.70 + 0.55 * s2.a + 0.5 * (s1.a - 0.5) * near;
+    // (Most of the light comes from the pane, and salt hands it on: what looks away from it is only a little darker.)
+    vec3 pane = normalize(vec3(0.0, 1.8, ${f(GARDEN.z1 + 0.37)}) - vPos), face_ = normalize(n + tilt); shade *= 1.30 + 0.75 * max(dot(face_, pane), 0.0) + 0.25 * face_.y; }
+`;
+/** What has grown on the boughs is as clear as the pane they hang before: whoever looks towards the light sees it shine through them. */
+const BACKLIT = /* glsl */`  if (skin == 13 && vHow.z > 0.55 && vGlow.w > 2.5) { vec3 pane = vec3(0.0, 1.62, ${f(GARDEN.z1 + 0.37)}) - vPos; float far = length(pane), through = pow(max(dot(-v, pane / far), 0.0), 5.0); c += vTint * uSkyTint * through * 0.38 * (0.45 + 0.9 * edge + 0.5 * (1.0 - abs(dot(N, v)))) / (0.6 + 0.16 * far); }
+`;
 /** The garden has a pane like those of the hall. */
-export const SALT_GARDEN: Look = { ...SALT_ROOM, own: { stuff: GROWN, glows: PANES, last: FLASHES } };
+export const SALT_GARDEN: Look = { ...SALT_ROOM, own: { stuff: GROWN + FROSTED, glows: PANES, last: FLASHES + BACKLIT } };
 /** Everything that lies in the water. */
 const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
   if (pool >= 0) {
