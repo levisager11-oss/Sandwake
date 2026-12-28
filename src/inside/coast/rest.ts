@@ -2,7 +2,7 @@
 import { clamp, mix, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "../form";
 import { behind, DOOR } from "../dunes/door";
 import { keepIn, maker, picture, woven } from "../things";
-import { bar, BLACK_IRON, BRASS, coil, CREAM, DARK_STRAKES, DECK, GLAZE, GREY, knee, lantern, LIME, line, LINEN, OAK, OLD_BRASS, PALE, PANE, POTTERY, ROPE, SEABLUE, SMOKE, SPAR, STONE, STRAKES, STRAW, strut, TARRED, TEAK, WEED, WINE } from "./kit";
+import { grained, bar, BLACK_IRON, BRASS, coil, CREAM, DARK_STRAKES, DECK, GLAZE, GREY, knee, lantern, LIME, line, LINEN, OAK, OLD_BRASS, PALE, PANE, POTTERY, ROPE, SEABLUE, SMOKE, SPAR, STONE, STRAKES, STRAW, strut, TARRED, TEAK, WEED, WINE } from "./kit";
 
 export const REST = { w: 2.75, z0: 14, z1: 20.4, wall: 2.34, rise: 0.22, /** The low table with the board: its middle, how high it is. */ table: [-0.45, 16.75], high: 0.31, /** The bunks: from the wall inwards, how high the lower and the upper one lie, from where to where. */ bunk: { deep: 0.86, low: 0.40, high: 1.36, z: [15.05, 17.10, 19.15] }, stove: [-2.12, 19.55] } as const;
 /** An eye of glass in the deck overhead: where, how large (m). */
@@ -56,5 +56,6 @@ export function restRoom(): Room {
  
   lantern(m, lamps, [tx + 0.02, 1.74, tz + 0.04], 0.95, top(tx) - 0.17 - 1.74); lantern(m, lamps, [1.95, 1.68, 19.0], 0.55, top(1.95) - 1.68); lantern(m, lamps, [-1.55, 1.72, 15.55], 0.55, top(-1.55) - 1.72); lantern(m, lamps, [-1.98, 1.72, 17.64], 0.45, top(-1.98) - 1.72);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[1.02, 15.72, 0.20]], boxes: [[tx, tz, 0.60, 0.36], [2.32, 19.78, 0.32, 0.50], [sx, sz + 0.1, 0.55, 0.70], [-1.18, 20.12, 0.36, 0.20], [-w + 0.25, 17.65, 0.26, 0.72], [-2.32, 14.92, 0.32, 0.62], [1.94, 14.38, 0.16, 0.14], [2.42, 16.63, 0.32, 0.22]] });
+  grained(surfaces);
   return { name: "coast-rest", beyond: [behind((x, y, z) => [x, y, z], 12.95, 1, 0.22)], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [8.2, 5.8], burn: [0.17, 0.36], white: [0.86, 1.0, 1.34], probes: { from: [-2.4, 0.4, 13.4], to: [3.3, 2.1, 20.2], step: 0.75, up: 0.8 } };
 }

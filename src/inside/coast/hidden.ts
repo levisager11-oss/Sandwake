@@ -2,7 +2,7 @@
 // Somebody keeps a lamp burning over it.
 import { clamp, mix, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "../form";
 import { keepIn, maker, picture, woven } from "../things";
-import { ball, bar, BLACK_IRON, BRASS, coil, CREAM, DARK_STRAKES, DECK, GREY, lantern, line, OAK, OLD_BRASS, PALE, POTTERY, ROPE, SEABLUE, SEAGREEN, SMOKE, STRAKES, strut, TARRED, TEAK, WINE } from "./kit";
+import { grained, ball, bar, BLACK_IRON, BRASS, coil, CREAM, DARK_STRAKES, DECK, GREY, lantern, line, OAK, OLD_BRASS, PALE, POTTERY, ROPE, SEABLUE, SEAGREEN, SMOKE, STRAKES, strut, TARRED, TEAK, WINE } from "./kit";
 
 /** Where the way there begins and the steps do, where they end and the cabin begins, its far wall; half its width; how far down its floor lies, how high the deck is over it; the table: how deep, how high; the chart; the tile on it. */
 export const CABIN = { z0: 13.24, down: 14.5, foot: 15.4, z1: 21.15, w: 2.45, low: -0.54, over: 1.52, way: 0.54, table: { deep: 1.24, high: 0.285, half: 1.78 }, chart: { wide: 3.2, long: 2.4 }, tile: [-0.62, 0.30], /** An eye of glass in the deck. */ eye: [-0.12, 20.05, 0.16] } as const;
@@ -55,6 +55,7 @@ export function hiddenRoom(): Room {
   // --- Light: the lantern over the chart (it sways: coast.glsl.ts), one by the bench, one at the foot of the steps -------------------------------------------------
   const sways = surfaces.length; lantern(m, lamps, [LANTERN.at[0], LANTERN.at[1], LANTERN.at[2]], 1.75, LANTERN.top - LANTERN.at[1]); for (const s of surfaces.slice(sways)) s.hangs = 5; lantern(m, lamps, [-1.42, 0.92, 19.55], 1.35, 0.44); lantern(m, lamps, [-2.02, 0.96, 16.20], 0.75, 0.42); lantern(m, lamps, [2.02, 0.96, 16.20], 0.75, 0.42);
   const keep = keepIn({ free: [[-0.56, 12.4, 0.56, foot + 0.75], [-w + 0.02, foot, w - 0.02, 20.95]], round: [[1.78, 19.28, 0.27], [-1.98, 15.92, 0.20]], boxes: [[0.88, 18.62, 0.17, 0.15], [w - 0.33, 17.36, 0.25, 0.97], [-w + 0.28, 17.45, 0.29, 0.96]] }, 0.3);
+  grained(surfaces);
   return {
     name: "coast-hidden", surfaces, lamps, openings, gate: { x: 0, z: 14.0, yaw: Math.PI }, side: 512, eyes: [6.4, 6.0], burn: [0.33, 0.36], white: [0.80, 1.0, 1.62], probes: { from: [-2.1, -0.1, 13.4], to: [2.1, 1.1, 20.9], step: 0.75, up: 0.6 },
     floor: (_, z) => z < down ? 0 : z > foot ? low : low * (z - down) / (foot - down), solid(at) { keep(at); const most = tableAt(clamp(at.x, -half, half)) - 0.30; if (at.z > most) at.z = most; void floorAt; },

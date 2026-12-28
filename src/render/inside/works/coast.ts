@@ -65,7 +65,7 @@ void main() {
   // Where the line of sight is on the window, if one goes back to it along the sun: that changes evenly along it.
   float s0 = -dot(at, n) / vOut.w, s1 = -dot(v, n) / vOut.w; vec3 w0 = at + uSunAt * s0, w1 = v + uSunAt * s1; vec2 a = vec2(dot(w0, x), w0.y), d = vec2(dot(w1, x), w1.y); d += vec2(equal(d, vec2(0.0))) * 1e-5; vec2 lo = (vec2(${f(-LIGHTS.half)}, 0.0) - a) / d, hi = (vec2(${f(LIGHTS.half)}, ${f(LIGHTS.high - 0.18)}) - a) / d; float out_ = min(max(lo.x, hi.x), max(lo.y, hi.y)); if (abs(s1) > 1e-5 && s1 < 0.0) out_ = min(out_, -s0 / s1); if (v.y < -1e-4) out_ = min(out_, -uEyeAt.y / v.y);
   float thick = clamp(out_ - t0, 0.0, 4.0), m = t0 + thick * 0.5; vec2 q = a + d * m; float far = s0 + s1 * m; vec2 c = abs(fract(q / vec2(0.380, 0.3833) + vec2(0.5, 0.0)) - 0.5), strip = 1.0 - 0.42 * exp(-far * 0.13) * smoothstep(0.10, 0.02, 0.5 - c); float edge = smoothstep(0.0, 0.10 + 0.03 * far, ${f(LIGHTS.half)} - abs(q.x));
-  float haze = 0.70 + 0.30 * sin(dot(vW, vec3(1.3, 1.9, 0.8)) + uSeconds * 0.22) * sin(dot(vW, vec3(-0.8, 1.2, 1.7)) - uSeconds * 0.17), to = max(dot(v, uSunAt), 0.0); oColour = vec4(uSunTint_ * 0.0038 * thick * strip.x * strip.y * edge * haze * vMuch * (0.6 + 1.6 * to * to * to * to) * exp(-0.05 * far) * smoothstep(0.15, 1.6, t0), 0.0);
+  float haze = 0.70 + 0.30 * sin(dot(vW, vec3(1.3, 1.9, 0.8)) + uSeconds * 0.22) * sin(dot(vW, vec3(-0.8, 1.2, 1.7)) - uSeconds * 0.17), to = max(dot(v, uSunAt), 0.0); oColour = vec4(uSunTint_ * 0.0031 * thick * strip.x * strip.y * edge * haze * vMuch * (0.6 + 1.6 * to * to * to * to) * exp(-0.05 * far) * smoothstep(0.15, 1.6, t0), 0.0);
 }`;
 
 const NET_VERTEX = /* glsl */`
@@ -74,7 +74,7 @@ void main() { int k = int(aWhich + 0.5); vec3 p = position; vCord = aCord; p.xz 
 /** Cords that cross, a knot at every crossing. From afar one sees no cords any more, only that something hangs there. */
 const NET_FRAGMENT = /* glsl */`
 in vec2 vCord; in vec3 vHue; in float vFar; out vec4 oColour;
-void main() { vec2 q = vCord / 0.062, p = vec2(q.x + q.y, q.x - q.y) + 0.10 * vec2(sin(q.y * 1.7 + sin(q.x * 0.6)), sin(q.x * 1.9 + 1.3 * sin(q.y * 0.5))), e = abs(fract(p) - 0.5), w = fwidth(p) * 0.75 + 0.004; vec2 cord = clamp((0.032 + w - (0.5 - e)) / (2.0 * w), 0.0, 1.0) * min(vec2(1.0), 0.064 / w); float knot = smoothstep(0.115, 0.075, length(0.5 - e)) * clamp(0.12 / max(w.x, w.y), 0.0, 1.0), a = max(max(cord.x, cord.y), knot);
+void main() { vec2 q = vCord / 0.105, p = vec2(q.x + q.y, q.x - q.y) + 0.10 * vec2(sin(q.y * 1.7 + sin(q.x * 0.6)), sin(q.x * 1.9 + 1.3 * sin(q.y * 0.5))), e = abs(fract(p) - 0.5), w = fwidth(p) * 0.75 + 0.004; vec2 cord = clamp((0.040 + w - (0.5 - e)) / (2.0 * w), 0.0, 1.0) * min(vec2(1.0), 0.105 / w); float knot = smoothstep(0.125, 0.085, length(0.5 - e)) * clamp(0.14 / max(w.x, w.y), 0.0, 1.0), a = max(max(cord.x, cord.y), knot);
   float twist = 0.80 + 0.35 * sin((p.x - p.y) * 60.0) * smoothstep(3.0, 1.0, vFar); oColour = vec4(vHue * twist * (1.0 + 0.5 * knot), 1.0) * a; }`;
 
 export const coastWorks: Raises = function* (inside, house) {
@@ -110,5 +110,5 @@ function showNets(hall: Shown, light: (x: number, y: number, z: number, much: nu
   const at: number[] = [], cord: number[] = [], which: number[] = [], index: number[] = []; NETS.forEach((n, k) => { const o = at.length / 3; for (let j = 0; j <= n.nv; j++) for (let i = 0; i <= n.nu; i++) { at.push(...n.at(i / n.nu, j / n.nv)); cord.push(i / n.nu * n.wide, j / n.nv * n.long); which.push(k); if (i < n.nu && j < n.nv) { const q = o + j * (n.nu + 1) + i, r = q + n.nu + 1; index.push(q, r, r + 1, q, r + 1, q + 1); } } });
   const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3)); g.setAttribute("aCord", new BufferAttribute(new Float32Array(cord), 2)); g.setAttribute("aWhich", new BufferAttribute(new Float32Array(which), 1)); g.setIndex(index); const lit = NETS.map(() => new Vector3());
   hall.hang(new Mesh(g, new ShaderMaterial({ name: "nets", glslVersion: GLSL3, uniforms: { uSeconds: hall.uniforms.uSeconds, uLit: { value: lit }, uDye: { value: NETS.map((n) => new Vector3(...n.dye)) } }, vertexShader: NET_VERTEX, fragmentShader: NET_FRAGMENT, side: 2, transparent: true, depthWrite: false, premultipliedAlpha: true })), 1.4);
-  return (l) => NETS.forEach((n, k) => l(...n.lit, 1.5, lit[k]));
+  return (l) => NETS.forEach((n, k) => l(...n.lit, 1.0, lit[k]));
 }

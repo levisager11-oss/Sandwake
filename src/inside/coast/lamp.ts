@@ -54,7 +54,8 @@ export function wheelPost(m: Making): void {
 
 /** Something round along any way, thick as told. */
 function limb(m: Making, name: string, stuff: Surface["stuff"], way: (t: number) => P3, thick: (t: number, a: number) => number, round: number, n: number, face: P3 = [0, 1, 0]): void {
-  m.add(name, stuff, round, n, (u, v) => { const e = 0.01, a = way(Math.max(0, v - e)), b = way(Math.min(1, v + e)), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), T: P3 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l], E0 = cross(face, T), q = Math.hypot(...E0) || 1, E: P3 = [E0[0] / q, E0[1] / q, E0[2] / q], F = cross(T, E), w = TAU * u, r = thick(v, w), p = way(v), x = Math.cos(w) * r, y = Math.sin(w) * r; return [p[0] + E[0] * x + F[0] * y, p[1] + E[1] * x + F[1] * y, p[2] + E[2] * x + F[2] * y]; });
+  let long = 0; for (let i = 0; i < 8; i++) { const a = way(i / 8), b = way((i + 1) / 8); long += Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); }
+  m.add(name, stuff, round, n, (u, v) => { const e = 0.01, a = way(Math.max(0, v - e)), b = way(Math.min(1, v + e)), l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), T: P3 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l], E0 = cross(face, T), q = Math.hypot(...E0) || 1, E: P3 = [E0[0] / q, E0[1] / q, E0[2] / q], F = cross(T, E), w = TAU * u, r = thick(v, w), p = way(v), x = Math.cos(w) * r, y = Math.sin(w) * r; return [p[0] + E[0] * x + F[0] * y, p[1] + E[1] * x + F[1] * y, p[2] + E[2] * x + F[2] * y]; }, (_, u, v) => [v * long + name.length * 0.7, u * 0.24]);
 }
 /** She who once went before a ship: wood as grey as driftwood, her face worn smooth by water. She leans out over the gate; one hand lies under the mirror on her breast, the other points down along the wall. Made as if she pointed to +x; the origin is her breast,
  * she looks to -z. */

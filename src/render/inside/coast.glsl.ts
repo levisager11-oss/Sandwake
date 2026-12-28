@@ -52,8 +52,8 @@ vec3 throughGlass(vec3 at, vec3 v, vec3 T, vec3 B, vec2 lay, vec2 cell, vec4 g) 
 }
 /** The net of light that moving water throws onto what is over it. */
 float net(vec2 p) {
-  float t = uSeconds * 0.55, c = 1.0; p = p * 1.9; vec2 i = p; for (int n = 0; n < 4; n++) { float s = t * (1.0 - 3.5 / float(n + 1)) + 4.0; i = p + vec2(cos(s - i.x) + sin(s + i.y), sin(s - i.y) + cos(s + i.x)); vec2 a = vec2(sin(i.x + s), cos(i.y + s)); c += 0.0125 / max(length(p * 0.0 + 1.0) * 0.0 + length(vec2(a.x, a.y)), 0.04) * 1.7; }
-  return clamp(pow(max(c - 1.02, 0.0) * 4.2, 2.6), 0.0, 2.6);
+  float t = uSeconds * 0.34; vec2 w = 0.55 * vec2(cloud(p * 0.9 + vec2(t * 0.7, 3.0)), cloud(p * 0.9 + vec2(9.0, -t * 0.6))); vec2 q = p * 1.55 + w * 1.6; float a = 1.0 - abs(cloud(q + vec2(t, -t * 0.4)) * 2.0 - 1.0), b = 1.0 - abs(cloud(mat2(0.8, -0.6, 0.6, 0.8) * q * 1.35 + vec2(-t * 0.8, t * 0.5) + 17.0) * 2.0 - 1.0);
+  a *= a; a *= a; b *= b; b *= b; return 0.75 * a * a + 0.55 * b * b + 2.2 * a * b * a * b;
 }
 vec3 bands(float x) { return clamp(vec3(1.5 - abs(x * 4.0 - 0.9), 1.5 - abs(x * 4.0 - 2.0), 1.5 - abs(x * 4.0 - 3.1)), 0.0, 1.0); }
 `;
@@ -82,9 +82,14 @@ const LAST = /* glsl */`
   else if (vHow.z > 0.93 && vHow.z < 0.96) { vec2 cell = vHow.y < 0.36 ? vec2(0.3467, 0.4357) : vec2(0.380, 0.3833); vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0)), ty = cross(n, tx); if (vHow.z > 0.95) c = (uSkyTint * mix(vec3(1.15, 1.02, 0.86), vec3(1.05), smoothstep(-0.10, 0.06, -v.y)) + uSunTint_ * 0.05) * ${f(SEEN * 1.15)} * (0.75 + 0.5 * g.a); else c = throughGlass(vPos, v, tx, ty, vLay + vec2(20.0) * cell, cell, g); }
   else if (skin == 1 && vHow.z > 0.44 && vHow.z < 0.56 && vTint.r > vTint.b * 1.6) {
     // Brass: it has hardly a colour of its own, it shows what is round it: here a window, there a flame, and else the dark.
-    vec3 sw = normalize(sd + vec3(0.0, 0.25, 0.0)), all = sky + lamps + sun; float k = dot(R, sw) * 0.5 + 0.5, l2 = max(dot(R, normalize(ld + 1e-4)), 0.0), rub = 0.75 + 0.5 * g.a; c = vTint * rub * (all * 0.40 + (sky * 5.2 + sun * 3.0) * smoothstep(0.62, 0.95, k + 0.10 * (g.a - 0.5)) + lamps * (3.2 * pow(l2, 9.0) + 0.5 * l2) + sky * 0.8 * smoothstep(-0.2, 0.9, R.y) + uSunTint_ * lit * (0.10 + 1.1 * pow(max(dot(R, uSunAt), 0.0), 40.0))) + (sky + lamps) * edge * 0.3;
+    vec3 sw = normalize(sd + vec3(0.0, 0.25, 0.0)), all = sky + lamps + sun; float k = dot(R, sw) * 0.5 + 0.5, l2 = max(dot(R, normalize(ld + 1e-4)), 0.0), rub = 0.75 + 0.5 * g.a; float streak = 0.55 + 0.9 * smoothstep(0.35, 0.75, cloud(vPos.xy * vec2(3.0, 40.0) + vPos.z * 21.0)); vec3 metal = mix(vTint, vec3(dot(vTint, vec3(0.4, 0.4, 0.2))), 0.22) * 1.25; c = metal * rub * (all * 0.20 + (sky * 5.0 + sun * 2.6) * smoothstep(0.66, 0.97, k + 0.08 * (g.a - 0.5)) * streak + lamps * (3.4 * pow(l2, 12.0) * streak + 0.35 * l2) + sky * 0.9 * smoothstep(0.1, 0.95, R.y) + uSunTint_ * lit * (0.05 + 1.3 * pow(max(dot(R, uSunAt), 0.0), 50.0))) + (sky + lamps) * edge * 0.35;
   }
-  else if (vHow.z > 0.605 && vHow.z < 0.62) { float rim = 1.0 - max(dot(N, v), 0.0); vec3 back = refract(-v, N, 0.72); c = vTint * ((sky + lamps) * (0.6 + 2.6 * pow(rim, 1.5) + 1.6 * max(-dot(back, normalize(sd + 1e-4)), 0.0)) + uSunTint_ * lit * (0.10 + 0.55 * pow(rim, 2.0))) + (sky * 5.0 + lamps * 3.0) * pow(max(dot(R, normalize(sd + ld + 1e-4)), 0.0), 40.0) + (sky + lamps) * 0.45 * edge; }
+  else if (vHow.z > 0.605 && vHow.z < 0.62) {
+    // A ball of glass: in its middle one looks through it, at its rim through a hand's breadth of it, green as the sea; and a window stands in it, small and bent.
+    float rim = 1.0 - max(dot(N, v), 0.0); vec3 back = refract(-v, N, 0.72), sw = normalize(sd + vec3(1e-4, 0.12, 0.0)), sx = normalize(cross(vec3(0.0, 1.0, 0.0), sw)), sy = cross(sw, sx), glass = pow(clamp(vTint * 4.2, 0.02, 1.0), vec3(mix(0.45, 1.9, pow(rim, 1.3))));
+    vec3 all = sky + lamps + sun, there = all * vec3(0.34, 0.285, 0.22) * (0.55 + 0.45 * back.y) + uSkyTint * ${f(SEEN * 0.8)} * smoothstep(0.70, 0.92, dot(back, sw)); vec2 q = vec2(dot(R, sx), dot(R, sy)) / 0.34, bars_ = abs(fract(q * 1.5) - 0.5); float win = step(0.0, dot(R, sw)) * smoothstep(1.0, 0.86, max(abs(q.x), abs(q.y))) * smoothstep(0.02, 0.09, min(bars_.x, bars_.y) );
+    c = there * glass * 1.25 + glass * uSunTint_ * lit * 0.05 * (0.3 + rim) + win * (uSkyTint * ${f(SEEN * 0.34)} + all * 0.4) + lamps * 2.2 * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 120.0) + all * 0.35 * edge + uSunTint_ * lit * 1.4 * pow(max(dot(R, uSunAt), 0.0), 260.0);
+  }
 `;
 
 // --- The great room ----------------------------------------------------------------------------------------------------------------

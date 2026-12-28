@@ -2,7 +2,7 @@
 import { clamp, mix, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "../form";
 import { behind, DOOR } from "../dunes/door";
 import { keepIn, maker, woven } from "../things";
-import { AMBER, ball, bar, BLACK_IRON, block, coil, DARK_STRAKES, DECK, GREY, knee, lantern, LIME, line, OAK, PALE, PANE, ROPE, RUSTY, SEAGLASS, SEAGREEN, SPAR, STONE, STRAKES, strut, TARRED, TAR_ROPE, TEAK, through3 } from "./kit";
+import { grained, AMBER, ball, bar, BLACK_IRON, block, coil, DARK_STRAKES, DECK, GREY, knee, lantern, LIME, line, OAK, PALE, PANE, ROPE, RUSTY, SEAGLASS, SEAGREEN, SPAR, STONE, STRAKES, strut, TARRED, TAR_ROPE, TEAK, through3 } from "./kit";
 
 export const BOATS = { w: 3.95, z0: 14, z1: 22.4, wall: 2.62, ridge: 4.55, /** The gate to the sea: half its width, how high its lower leaves are, how far up it is open. */ sea: { half: 2.15, sill: 0.98, top: 2.52 }, /** The hatch: from x, z to x, z; how far down the water is. */ hatch: [-3.05, 18.75, -1.60, 20.35], water: -1.35, /** The boat: its middle, how long, half its width, where its keel lies, how deep it is. */ boat: { x: 1.02, z: 18.05, long: 5.0, half: 0.84, keel: 0.66, deep: 0.66 }, /** The kettle with tar. */ tar: [-1.85, 21.52] } as const;
 /** The two windows over the bench. */
@@ -68,5 +68,6 @@ export function boatsRoom(): Room {
   for (const [k, x, z] of [[0, 2.55, 16.1], [1, 2.62, 16.3], [2, 2.50, 16.55]] as const) strut(m, "new plank " + k, PALE, [x, 0.05 + 0.045 * k, z - 0.9], [x + 0.03, 0.05 + 0.045 * k, z + 2.6], 0.20, 0.030, [0, 1, 0]);
   lantern(m, lamps, [-1.30, 1.95, 16.55], 1.15, wall - 1.95); lantern(m, lamps, [2.25, 1.98, 20.15], 1.0, wall - 1.98); lantern(m, lamps, [-1.55, 1.98, 20.95], 0.8, wall - 1.98); lantern(m, lamps, [2.45, 1.95, 15.35], 0.9, wall - 1.95);
   const { x: bx, z: bz } = boat, keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w + 0.1, z0, w - 0.1, z1 - 0.02]], round: [[tar[0], tar[1], 0.44], [tar[0] - 0.92, tar[1] + 0.32, 0.32], [3.42, 14.55, 0.26], [3.05, 14.42, 0.18], [-3.45, 21.75, 0.30], [3.35, 21.55, 0.28]], boxes: [[bx, bz, 0.84, 1.95], [bx, bz, 0.55, 2.35], [bx, bz, 0.22, 2.80], [-w + 0.44, 16.15, 0.36, 1.22], [(hx0 + hx1) / 2, (hz0 + hz1) / 2, (hx1 - hx0) / 2 + 0.08, (hz1 - hz0) / 2 + 0.08], [2.56, 17.15, 0.12, 1.8]] });
+  grained(surfaces);
   return { name: "coast-boats", beyond: [behind((x, y, z) => [x, y, z], 12.95, 1, 0.22)], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, eyes: [10.2, 6.6], burn: [0.13, 0.36], white: [0.90, 1.0, 1.20], probes: { from: [-3.6, 0.5, 13.4], to: [3.6, 3.2, 22.2], step: 0.8, up: 0.9 } };
 }
