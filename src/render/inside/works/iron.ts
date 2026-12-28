@@ -1,6 +1,6 @@
 // What works in the ironworks: the great bellows (inside/iron/bellows.ts), driven by a wheel. While somebody turns it the lungs breathe, all fires in the hall burn brighter with every breath, sparks rise from the river, and the slab before the
 // hidden room goes up. And the great chain, that hangs under the roof and leads there.
-import { BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, CustomBlending, RawShaderMaterial, type IUniform } from "three";
+import { Sphere, Vector3, BufferAttribute, GLSL3, InstancedBufferAttribute, InstancedBufferGeometry, Matrix4, Mesh, OneFactor, CustomBlending, RawShaderMaterial, type IUniform } from "three";
 import { beam, beamAt, BREATHS, crankRod, driveWheel, lung, lungAt, newBellows, slab, turnBellows } from "../../../inside/iron/bellows";
 import { BED, FURNACE, LUNGS, RIVER, riverAt, SLAB, THINGS, WHEEL } from "../../../inside/iron/hall";
 import { greatLink, LINK } from "../../../inside/iron/chain";
@@ -23,6 +23,8 @@ export const ironWorks: Raises = function* (inside, house) {
   const hall = inside.part(0)!, m = new Matrix4(), turn = new Matrix4(), b = newBellows(house.opened), one = hall.uniforms.uFlare as IUniform;
   const lungs = hall.moving(lung(), 2); yield false; const over = hall.moving(beam()); yield false; const rod = hall.moving(crankRod()); yield false; const wheel = hall.moving(driveWheel()); yield false; const door = hall.moving(slab(), 1); yield false; const chain = hall.moving(greatLink(), LINK.many); yield false;
   const list = chain.each!; for (let k = 0; k < LINK.many; k++) list.setXYZ(k, (k + 0.5) / LINK.many, k % 2, 3); list.needsUpdate = true; chain.put(m.identity(), [0, 9, -3]);
+  // Whoever turns their back on them need not have them drawn. (What the shader puts in its place says itself how far it reaches: middle and radius.)
+  for (const [q, x, y, z, r] of [[lungs, LUNGS.mid, 3.2, LUNGS.z, 4.6], [over], [rod], [wheel], [door, SLAB.x, 5, -17.7, 6.2], [chain, 0, 10.2, -6.2, 14]] as const) { if (r) q.mesh.geometry.boundingSphere = new Sphere(new Vector3(x, y, z), r); q.mesh.frustumCulled = true; }
   // Where sparks come from: the hole of the furnace, both falls, the river itself, the ladle; and how many of them fly by themselves.
   const N = 260, from = new Float32Array(N * 4), dice = new Float32Array(N * 4); let s = 7; const rnd = (): number => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < N; k++) { const q = rnd(), z = q < 0.34 ? FURNACE.front + 0.2 : q < 0.62 ? RIVER.fall + 0.25 : q < 0.90 ? RIVER.fall + (BED.z1 - 1 - RIVER.fall) * rnd() : THINGS.mast[1] - 0.15, x = q < 0.90 ? riverAt(Math.max(RIVER.fall, Math.min(RIVER.end, z))) : THINGS.mast[0] + 2.55; from.set([x + (rnd() - 0.5) * 0.4, q < 0.34 ? 1.35 : q < 0.90 ? RIVER.low + 0.05 : 2.35, z, q < 0.34 ? 0.30 : q < 0.62 ? 0.42 : q < 0.90 ? 0.03 : 0.10], k * 4); dice.set([rnd(), rnd(), rnd(), rnd()], k * 4); }
