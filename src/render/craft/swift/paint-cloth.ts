@@ -59,13 +59,13 @@ function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null)
       for (let j = 0; j <= 8; j++) line.push(amid(ribs[p], ribs[p + 1], u1, j / 8));
       form.lineWidth = 0.03; form.strokeStyle = "rgb(160,130,170)"; trace(form, line); form.stroke();
       colour.lineWidth = 0.03; colour.strokeStyle = "rgba(24,18,14,0.5)"; trace(colour, line); colour.stroke();
-      colour.lineWidth = 0.009; colour.strokeStyle = "rgba(196,170,122,0.6)"; trace(colour, line); colour.stroke();
+      colour.lineWidth = 0.009; colour.strokeStyle = `rgba(196,170,122,${own?.plain ? 0.12 : 0.6})`; trace(colour, line); colour.stroke();
     }
     if (!own) dyed(s, ribs[p], ribs[p + 1], [0.62 - 0.04 * p, 0.62 - 0.04 * (p + 1)], 22, 0.35);
     if (!own) yield settle(s);
     folds(s, ribs[p], ribs[p + 1], 4, roll, 3); folds(s, ribs[p + 1], ribs[p], 4, roll, 3);
   }
-  for (let k = 0; k < 2; k++) { const p = 1 + Math.floor(roll() * 3); patch(s, amid(ribs[p], ribs[p + 1], 0.5, 0.35 + roll() * 0.3), 0.06 + roll() * 0.05, 0.07 + roll() * 0.07, (roll() - 0.5) * 0.3, own?.patches[k] ?? "#8a7a5c", roll, 0.6); }
+  for (let k = 0; k < (own?.plain ? 0 : 2); k++) { const p = 1 + Math.floor(roll() * 3); patch(s, amid(ribs[p], ribs[p + 1], 0.5, 0.35 + roll() * 0.3), 0.06 + roll() * 0.05, 0.07 + roll() * 0.07, (roll() - 0.5) * 0.3, own?.patches[k] ?? "#8a7a5c", roll, 0.6); }
   for (let r = 0; r <= n; r++) { hollow(s, ribs[r], 0.34, 0.4, "22,16,12"); if (r % 3 === 2) yield settle(s); }
   yield settle(s);
   // The hem is rolled round a saffron cord: it draws the sickle even where silk and shadow run together.

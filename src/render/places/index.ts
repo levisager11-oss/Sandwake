@@ -5,7 +5,7 @@ import { height } from "../../world/dunes";
 import { heading as headingOf, LAYOUTS, out } from "../../world/couriers";
 import { isFallen, type FallenPlace } from "../../world/fallen";
 import type { GiantPlace } from "../../world/giant";
-import { friendsDown, landmark, lookAhead, placesNear, reachOf, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
+import { friendsDown, landmark, lookAhead, placesNear, reachOf, stairOpens, type Find, type FindKind, type Heap, type Place, type PlaceKind } from "../../world/places";
 import { drifted } from "../../world/rocks";
 import { late, rest } from "../../world/steps";
 import { createSkins, type Skins } from "../rocks/skins";
@@ -31,6 +31,9 @@ import type { ObservatoryPlace } from "../../world/observatory";
 import * as observatory from "./observatory";
 import type { VillagePlace } from "../../world/village";
 import * as village from "./village";
+import { REACH, type StairPlace } from "../../world/stair";
+import * as stair from "./stair";
+import { createDown, type Down } from "./stair-down";
 import { createShafts } from "./shafts";
 import { createNames } from "./plaque";
 import { createScraped } from "./scraped";
@@ -55,6 +58,10 @@ export interface PlacesModel {
   hour: number;
   /** Friends fly along: from now on wrecks of all five aircraft can lie here. What that needs is made a little in every picture, and by `warm`. */
   friends: boolean;
+  /** The stair beside Varrak stands open from now on. What one sees in it is made ready now and not before: it lies in the group, and whoever says so in the middle of the game hands it on to `early`. */
+  opens(): Object3D;
+  /** Sand runs from its edge, for a while, as if the slab had only just gone aside. */
+  trickles(): void;
   /** It is gone from where it lay. */
   take(find: Find): void;
   /** Everything that was taken lies where it lay. */
@@ -109,6 +116,8 @@ const KINDS: Partial<Record<PlaceKind, Drawn>> = {
   boat: { raise: (m, p, zero) => raiseBoat(m, p as BoatPlace, zero, flock), close: (p) => ovals(p, [[0, 0, 0, 3.5, 1.1]]) },
   falls: { raise: (m, p, zero) => falls.raiseFalls(m, p as FallsPlace, zero, flock), day: (p, f) => falls.daylight(p as FallsPlace, f), tall: BROOK, whole: (yes) => { fallHere.uFallWay.value.w = yes ? 1 : 0; }, inside: createWater },
   courier: { raise, close: (p) => ovals(p, LAYOUTS[p.layout].solids) },
+  // (Old stones in the sand: whoever does not know of them flies past.)
+  stair: { raise: (m, p, zero) => stair.raiseStair(m, p as StairPlace, zero), close: (p) => stair.closeTo(p as StairPlace), seen: stair.SEEN, tall: REACH },
   fallen: { raise: (m, p, zero) => raiseDown(m, p as FallenPlace, zero), close: (p) => ovals(p, (p as FallenPlace).way.solids), inside: createScraped },
 };
 
@@ -148,6 +157,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   group.add(past.mesh);
   const insides = (Object.keys(KINDS) as PlaceKind[]).flatMap((kind) => { const it = KINDS[kind]!.inside?.(uniforms, past.uniforms, eye, options.skins ?? skins!.texture, stuff.light); if (it) group.add(it.mesh); return it ? [{ kind, it }] : []; });
 
+  let down: Down | null = null;
   let near: Place[] = [], beat = 0, told: readonly unknown[] = [];
   /** What long steps have taken over their time (ms): the next pictures do without until that is made up for. */
   let owed = 0;
@@ -277,6 +287,7 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       }
       { const at = slots.find((s) => s.place?.kind === "observatory" && whole(s)); observatory.burn(at ? at.place as ObservatoryPlace : null, origin, t, uniforms.uNight?.value ?? 0); }
       { const at = slots.find((s) => s.place?.kind === "village" && whole(s)); village.wash(at ? at.place as VillagePlace : null, model.hour); }
+      stair.tone(slots.some((s) => s.place?.kind === "stair" && !!whole(s)));
       const light = uniforms.uLamp.value as Vector3;
       past.update(first?.caster ?? null, first?.far ?? 1e9, light, origin, dt);
       for (const { kind, it } of insides) {
@@ -288,6 +299,8 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
       cull = !warming;
       numbers.build = performance.now() - began; numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
+    opens() { stairOpens(true); beat = 0; if (!down) { down = createDown(uniforms, past.uniforms, eye, options.skins ?? skins!.texture); group.add(down.mesh); insides.push({ kind: "stair", it: down }); } return down.mesh; },
+    trickles() { if (down) down.trickles = 1; },
     take(find) {
       const name = nameOf(find);
       taken.add(name);

@@ -52,6 +52,8 @@ import { havensNear, nearStilts, type Haven } from "./world/havens";
 import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
 import { heardFrom } from "./inside/heard";
 import { BUILT, FIRST, type Kind } from "./inside/trail";
+import type { Behind } from "./inside/kinds";
+import { isStair, PLACES, SPOT, UNDER, type StairPlace } from "./world/stair";
 import { createStay } from "./stay";
 import { createVisitorsIn } from "./visitors";
 import { createNews } from "./inside/visit";
@@ -66,7 +68,7 @@ import { rand2 } from "./world/noise";
 import { createFeats, type FeatId, GIANT, isNight, sailFor, WALL, WRECK } from "./run/feats";
 import { featLine, featName } from "./ui/feat-texts";
 import { CLOTH, type Choice } from "./ui/choices";
-import { SAILS, type SailId } from "./render/craft/sails";
+import { offered, SAILS, type SailId } from "./render/craft/sails";
 import { isCave } from "./world/caves";
 import { freeRun } from "./run/run";
 import { COUNTS, dayOf, idOf, today, TRIES, triesLeft } from "./run/day";
@@ -143,6 +145,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const bridges = createBridges(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
   const places = createPlaces(stage.uniforms, { level: stage.numbers.quality, skins: rocks.skins }), arms = createArms(places.createFind), torch = createTorch(), tracks = createTracks(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
   let indoors = 0; // how far inside of something the walker is
+  /** Whoever has found the six tiles finds the stair beside Varrak open. */
+  const allSix = (): boolean => settings.tiles.length === PLACES.length;
+  if (allSix()) places.opens();
   stage.scene.add(dust.group, rocks.group, bridges.group, havens.group, places.group, arms.group, tracks.group, storm.group);
   let mode: Mode = "journey", lessonAt = 0;
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
@@ -153,7 +158,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   stage.scene.add(birds.mesh);
   stage.over.add(dust.over, trails.mesh, darts.mesh, vents.mesh);
   /** The sail an aircraft wears, if it has been earned (test builds have them all). */
-  const feats = createFeats(settings.feats, (id) => { achieve(id); save(settings); if (id in SPECS) return; const c = sailFor(id); ui.tell(featName(id), c ? T.newSail.replace("*", SPECS[c].name) : featLine(id)); });
+  const feats = createFeats(settings.feats, (id) => { achieve(id); save(settings); if (id in SPECS) return; const c = sailFor(id); ui.tell(featName(id), c === "all" ? T.newSails : c ? T.newSail.replace("*", SPECS[c].name) : featLine(id)); });
   const owns = (id: SailId): boolean => given || feats.has(id), worn = (c: Craft): SailId | null => { const id = settings.sails[c]; return id && owns(id) ? id : null; };
   const hangar = createHangar(stage.scene, stage.renderer, stage.numbers.quality, worn), hunters = createHunters(stage.scene, stage.renderer, stage.numbers.quality), cockpit = createCockpit(stage.renderer);
   const own = (c: Craft): boolean => given || earned(c, settings.deeds), mine = (c: Craft): boolean => mode === "today" || own(c);
@@ -250,8 +255,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const dress = (): void => {
     ui.ways.set(mode);
     const on = formation.awaited ?? kind, wears = worn(on);
-    // (Whoever has never landed is told how to fly there instead. Those that have not been earned are there as well: a touch says what one has to do for them.)
-    const cloths: Choice[] = (mode === "journey" || mode === "together" || mode === "free") && mine(on) && (given || settings.landed || settings.feats.done.length > 0) ? [null, ...SAILS[on]].map((id) => ({ text: id ? featName(id) : T.ownCloth, cloth: CLOTH[id ?? on], here: id === wears, locked: !!id && !owns(id), pick() {
+    // (Whoever has never landed is told how to fly there instead. Those that have not been earned are there as well: a touch says what one has to do for them. But of the last sea nobody hears before they have been there.)
+    const cloths: Choice[] = (mode === "journey" || mode === "together" || mode === "free") && mine(on) && (given || settings.landed || settings.feats.done.length > 0) ? [null, ...offered(on, owns)].map((id) => ({ text: id ? featName(id) : T.ownCloth, cloth: CLOTH[id ?? on], here: id === wears, locked: !!id && !owns(id), pick() {
       asks = id;
       if (!id || owns(id)) { if (id) settings.sails[on] = id; else delete settings.sails[on]; save(settings); hangar.rig(on); }
       dress();
@@ -269,7 +274,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       ui.chooser.show({ name: SPECS[day.craft].name, go: T.start, many: TRIES, at: 0, full: left, line: date + ". " + (left === TRIES ? T.dayNone : left > 1 ? T.dayLeft.replace("*", String(left)) : left ? T.dayLast : T.dayDone.replace("*", String(t.best))) });
       return;
     }
-    const plate = plateOf(on, mine(on), flies, settings.deeds); if (mode === "together") { const { line, go: word, ready } = company.plate(); plate.go = word; if (line) plate.line = line; ui.ready(ready); } else ui.ready(true); if (asks && sailFor(asks) === on) plate.line = featName(asks) + ": " + featLine(asks);
+    const plate = plateOf(on, mine(on), flies, settings.deeds); if (mode === "together") { const { line, go: word, ready } = company.plate(); plate.go = word; if (line) plate.line = line; ui.ready(ready); } else ui.ready(true); if (asks && SAILS[on].includes(asks)) plate.line = featName(asks) + ": " + featLine(asks);
     ui.chooser.show(plate);
   };
   dress();
@@ -553,7 +558,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       const { hour, land, storm } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
       return { x: there ? there.x : at.x, z: there ? there.z : at.z, heading: there ? there.heading : sunwardAt(hour) + ACROSS + ASIDE, storm, hour };
     },
-    within: () => stay.told?.within ?? null, opens: () => false, horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
+    within: () => stay.told?.within ?? null, opens: () => allSix() && (stay.on ? !guest : !!theStair()), horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
     afoot: () => stay.told ? stay.told.foot : afoot ? sayAfoot(afoot.walker, afoot.deed && afoot.done > 0 ? "mend" : "none", afoot.done)
       : company.carried ? sayAfoot({ ...seated, x: f.x, y: f.y, z: f.z, yaw: f.heading + Math.PI + gaze.yaw, pitch: gaze.pitch }, "sit", 1) : null, take: (at, hour, far, there) => void take(at, hour, far, there),
     watch(on) { if (on) { fell = -1; ui.veil(0); alone(); } body.group.visible = !on; chase.reset(f); },
@@ -583,11 +588,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let guest: Haven | null = null;
   const stonesUi = createStonesUi(root); let atBoard = false, calls = false, sixth = 0;
   /** One has been out in the middle of the last sea: whoever has the six tiles gets its sail. */
-  const outAtSea = (): void => { if (settings.tiles.length === 6) feats.did("sea"); };
+  const outAtSea = (): void => { if (allSix()) feats.did("sea"); };
   const friendsIn = createVisitorsIn({ stage, people: () => mode === "together" && company.crew && company.crew.people.size > 1 ? company.crew.people.values() : null, seat: () => company.crew?.people.get(company.crew.me)?.seat ?? 9, pilots: () => company.pilots }), news = createNews();
   /** A tile has been found, by oneself or by a friend who is in the same haven: it counts, and one sees its place among the others for as long as one looks. */
-  function gains(k: number): void { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); feats.did("tile"); if (settings.tiles.length === 6) feats.did("tiles"); } six.show(settings.tiles, k, moreTiles(settings.tiles)); clearTimeout(sixth); sixth = window.setTimeout(() => six.hide(), 7500); }
-  const stay = createStay({ friends: friendsIn, beenOut: () => outAtSea(), stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), found: gains, within(on) { root.classList.toggle("housed", on); if (!on) root.classList.toggle("called", calls = false); } });
+  function gains(k: number): void { if (!settings.tiles.includes(k)) { settings.tiles = [...settings.tiles, k]; save(settings); feats.did("tile"); if (allSix()) { feats.did("tiles"); void stage.early(places.opens()); } } six.show(settings.tiles, k, moreTiles(settings.tiles)); clearTimeout(sixth); sixth = window.setTimeout(() => six.hide(), 7500); }
+  const stay = createStay({ friends: friendsIn, beenOut: () => outAtSea(), stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), found: gains, within(on) { root.classList.toggle("housed", on); if (!on) root.classList.toggle("called", calls = false); if (on) raidUi.frame(null, spotOf, 0); /* (Whoever goes down the stair stands before it when they come up again, with their back to it.) */ const stair = on && !guest && afoot && theStair(); if (stair) Object.assign(afoot!.walker, { x: stair.stair.door.x, z: stair.stair.door.z, yaw: stair.stair.door.yaw + Math.PI, pitch: 0.03, vx: 0, vz: 0, pace: 0 }); } });
+  /** As near as this to the stair one has to walk, or to land, before what lies under it is made ready (m); so near one stands before it, and so near one hears it for the first time. */
+  const WALKS = 90, STANDS = 170, BEFORE = 2.3, HEARS = 11;
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
@@ -610,6 +617,16 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (course.run.end && course.run.end !== "landed") return null;
     const h = course.run.end === "landed" ? course.way?.to : havensNear(f.x, f.z, 60)[0]; return h && Math.hypot(h.x - f.x, h.z - f.z) < h.table.r + 4 ? h : null;
   };
+  /** Whoever has the six tiles may go down; and whoever is with a friend who has them and stands there, or is down there already: then the slab slides aside for them too, for this time. */
+  let along = false; const mayGoDown = (): boolean => { if (allSix()) return true; const now = mode === "together" && company.opened(); if (now && !along) void stage.early(places.opens()); along ||= now; return now; };
+  /** The open stair beside Varrak, if one is near it: on foot, or landed close by. Nobody goes down where nobody goes in at a gate. */
+  const theStair = (): StairPlace | null => {
+    if (!mayGoDown() || !flying || f.crashed || guest || course.run.end || mode === "today" || mode === "school" || mode === "together" && !company.hosted) return null;
+    const by = (q: { x: number; z: number }, far: number): boolean => Math.hypot(q.x - SPOT.x, q.z - SPOT.z) < far; if (!(afoot ? by(afoot.walker, WALKS) : f.onSand && f.rest > 0.6 && by(f, STANDS))) return null;
+    return places.near.find((p): p is StairPlace => isStair(p) && p.stair.open) ?? null;
+  };
+  /** What is being made ready now, or what one is in: the inside of the haven on whose table one stands, or what lies under the stair. */
+  const behindIt = (): Behind | null => stay.on ? guest ?? UNDER : guestAt() ?? (theStair() ? UNDER : null);
   const mayLeave = (): boolean => !!guestAt() && taken && !afoot && !stood && fell < 0 && f.rest > 0.9 && !stay.on || !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
   /** Near enough to the hull to climb in without having to look for the seat. */
   const mayBoard = (): boolean => !!afoot && !company.downed && (!course.run.end || !!guest) && Math.hypot(afoot.walker.x - f.x, afoot.walker.z - f.z) < footprint(kind).long + 1.6;
@@ -689,7 +706,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   footUi.onOther = () => { const { also } = stay; if (also) also.act(); else company.else()?.act(); };
   /** Before the gate one goes in, and from inside out. */
   const through = (): { says: string; act(): void } | null => {
-    if (stay.on) { const { offer } = stay; return offer && { says: T[offer.says], act: offer.act }; } if (!guest || !afoot) return null;
+    if (stay.on) { const { offer } = stay; return offer && { says: T[offer.says], act: offer.act }; } if (!afoot) return null;
+    if (!guest) { const door = theStair()?.stair.door; return door && Math.hypot(door.x - afoot.walker.x, door.z - afoot.walker.z) < BEFORE && stay.open(UNDER) ? { says: T.goDown, act: () => stay.enter(UNDER) } : null; }
     const g = gateOf(guest), h = guest; return Math.hypot(g.x - afoot.walker.x, g.z - afoot.walker.z) < 2.9 && stay.open(h) ? { says: T.goIn, act: () => stay.enter(h) } : null;
   };
   footUi.onButton = () => { const way = through(); if (way) { way.act(); return; } if (stay.on) return; const may = mode === "together" ? company.can(afoot?.walker ?? null) : null; if (may) { may.act(); return; } if (afoot) { if (mayBoard()) climbIn(); } else climbOut(); };
@@ -759,6 +777,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     else if (done?.kind === "stow") aboard();
     else if (done) { course.mend(done.which); deed("mended"); }
     for (const p of places.near) if (Math.hypot(p.x - w.x, p.z - w.z) < GIANT) behold(p, w);
+    // Whoever comes to the open stair for the first time hears the slab come to rest, and sees the sand still run.
+    if (!settings.stood && allSix()) { const door = theStair()?.stair.door, dx = door ? door.x - w.x : 0, dz = door ? door.z - w.z : 0, far = Math.hypot(dx, dz); if (door && far < HEARS) { settings.stood = true; save(settings); places.trickles(); sound.rests(far, (dx * Math.cos(w.yaw) + dz * Math.sin(w.yaw)) / Math.max(4, far)); } }
     tread.floor = floorAt(w.x, w.z, w.y); tread.hard = sands.firm(w.x, w.z);
     // (Firm crust and wood show no prints, and water none for long.)
     for (const p of w.steps) if (sands.firm(p.x, p.z) >= 0.5) trodden = { x: f.x, z: f.z }; else if (tread.floor === "water") stage.stirs.stir(p.x, p.z, 0.22 + 0.1 * w.pace / 5); else if (tread.floor === "sand") { tracks.step(p); trodden = { x: f.x, z: f.z }; }
@@ -853,7 +873,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- The map and the photo mode ---------------------------------------------------------------
   const map = createMap(root), photo = createPhoto({ root, stage, ground: (x, z) => course.world.ground(x, z), stone: (x, y, z, out) => nearestStone(x, y, z, out, course.tables), clock: () => seen.t });
   // (Inside of a haven there is neither: the map knows no walls, and the lens looks at the desert.)
-  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, tiles: settings.tiles, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
+  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, tiles: settings.tiles, stair: allSix() ? feats.has("sea") ? "sign" : "wave" : undefined, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
   map.onFriend = (who) => { map.close(); company.visit(who); };
   map.onGoal = (g) => { chosen = g && { x: g.x, z: g.z, y: g.kind === "haven" ? havensNear(g.x, g.z, 60)[0]?.table.top ?? height(g.x, g.z) : height(g.x, g.z), name: g.name }; };
   photo.onWish = () => {
@@ -1047,7 +1067,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
-    if (!measuring) stay.near(stay.on ? guest : guestAt(), stage.time); if (!stay.on) stay.blink(dt);
+    if (!measuring) stay.near(behindIt(), stage.time); if (!stay.on) stay.blink(dt);
     shares(); if (mode === "together" && guest && company.calls) back(); if (stay.on && !stay.gazing && mode === "together") beyond(dt);
     if (stay.on && !stay.gazing) {
       stage.time = mode === "together" && company.on ? company.hour : later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); footUi.other(stay.also ? T[stay.also.says] : null); { const { clasp } = stay; footUi.ring(!!clasp, clasp && T[clasp.says], clasp?.much ?? 0, 0); } stay.frame(dt, stage.time);

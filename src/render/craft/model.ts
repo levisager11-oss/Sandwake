@@ -18,7 +18,7 @@ import { metalMaterial } from "./metal";
 import { AHEAD, EYES, foldPillion, type Berth } from "./pillion";
 import { createRest } from "./rest";
 import { NODES, createRig, solve } from "./rig";
-import type { SailId } from "./sails";
+import { SEA, type SailId } from "./sails";
 import { castMaterial, castPlainly, within } from "./shadow";
 import { CLOTH_SIZE } from "./sheet";
 import { createSkin } from "./skin";
@@ -72,6 +72,9 @@ export interface Craft extends AircraftModel {
   broken?(side: -1 | 0 | 1): void;
 }
 
+/** How much the line on the sail of the last sea shines by itself: by day nobody sees that, by night it is as bright as what the moon lights. */
+const GLEAM = 0.12, shines = (id: SailId | null): number => id === SEA ? GLEAM : 0;
+
 export interface CraftOptions {
   /** false paints at half the size, for small memories: a quarter of the time and of the space. */
   fine?: boolean;
@@ -108,7 +111,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
   const { wing: bones, tail: fanPlan } = kit.skin, RIBS = bones.ribs.length, side = (left: number): number => sideOf(left, RIBS);
   const { body, small, metal, linen } = stock, skin = stock.first ?? createSkin(kit.skin), group = new Group();
   stock.first = null; stock.users++;
-  const seen = within(), hard = metalMaterial(metal, seen, kit.grain), { material: cloth, setLevel: weave } = clothMaterial(linen, kit.skin.sheet, level, seen), glass = glassMaterial();
+  const seen = within(), hard = metalMaterial(metal, seen, kit.grain), { material: cloth, setLevel: weave, gleam } = clothMaterial(linen, kit.skin.sheet, level, seen), glass = glassMaterial(); gleam.value = shines(stock.sail);
 
   const joints = new Joints(jointsFor(RIBS));
   const machine = new SkinnedMesh(body, hard), distant = small && new SkinnedMesh(small, hard), bodies = distant ? [machine, distant] : [machine], shade = castMaterial(seen), veil = castMaterial(seen);
@@ -261,7 +264,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     if (kit.common) return;
     const { map, form } = yield* kit.paintSoft(skin.plan, linen.map.image.width / CLOTH_SIZE, SMOOTH, id);
     linen.map.image = map.image; linen.form.image = form.image;
-    linen.map.needsUpdate = true; late = 3;
+    linen.map.needsUpdate = true; late = 3; gleam.value = shines(id);
   }
 
   function update(asked: Pose, speed: number, t: number, dt: number): void {

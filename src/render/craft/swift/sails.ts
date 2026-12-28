@@ -2,6 +2,7 @@
 import { band, brush, creases, curve, disc, lay, look, recut, shape, wax, type Sail, type Vat } from "../dyes";
 import type { Pen } from "../paint";
 import { amid, type P } from "../sew";
+import { seaSail } from "../sea-sail";
 import type { SailOf } from "../sails";
 import { FORK } from "./plan";
 
@@ -124,4 +125,4 @@ const courier: Sail = {
   },
 };
 
-export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"swift">, Sail> = { "swift-flock": flock, "swift-moth": moth, "swift-courier": courier };
+export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"swift">, Sail> = { "swift-flock": flock, "swift-moth": moth, "swift-courier": courier, sea: seaSail({ at: [0.50, 0.55], wide: 0.052, thread: 0.4, thin: 1.02 }) };
