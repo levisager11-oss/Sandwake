@@ -1,5 +1,6 @@
 // The hidden room of the ironworks, behind the bellows: a short way through the rock, then a chamber as high as a tower, with sand on its floor that lies in ripples as the sea has left them. In it leans an anchor as large as an aircraft. It is the best
 // iron they have ever had, and nobody dares to melt it down: shells grow on it, lamps and ribbons hang from it, and it is bright where hands have touched it. The great chain leads from its ring back through the wall, under the roof of the hall.
+import { behind } from "../dunes/door";
 import { clamp, mix, round, smooth, TAU, WORN, type Opening, type P3, type Room, type Stuff, type Surface } from "../form";
 import { INDIGO, LINEN, MADDER, OCHRE, of, SAGE, woven } from "../things";
 import { noise, rand2 } from "../../world/noise";
@@ -19,7 +20,7 @@ export function anchorRoom(): Room {
   const spot = (a: number, y: number, in_ = 0): P3 => { const k = ((a / TAU) % 1 + 1) % 1 * COLUMNS, q = Math.floor(k), [x, , z] = round(a, wide(q, (k - q) * 2 - 1, y) - in_, 0); return [x, y, cz + z]; };
   // --- The way: as wide as the slab, narrower where it leaves the wall ----------------------------------------------------------------------------------
   const z2 = cz - r + 0.55, spring = tall - half, len = z2 - 13.2;
-  k.add("way", LAVA, 18, 10, (u, v) => { const t = u * (2 * spring + Math.PI * half), a = (t - spring) / half, q: [number, number] = t < spring ? [half, t] : t > spring + Math.PI * half ? [-half, 2 * spring + Math.PI * half - t] : [half * Math.cos(a), spring + half * Math.sin(a)], w = 0.045 * noise(v * 6, u * 7, 403) * Math.sin(Math.PI * u) + 0.02; return [q[0] * (1.06 - w), q[1] * (1.03 - w), mix(z2, 13.2, v)]; }, (_, u, v) => [v * len, u * (2 * spring + 2.6)]);
+  k.add("way", LAVA, 18, 10, (u, v) => { const t = u * (2 * spring + Math.PI * half), a = (t - spring) / half, q: [number, number] = t < spring ? [half, t] : t > spring + Math.PI * half ? [-half, 2 * spring + Math.PI * half - t] : [half * Math.cos(a), spring + half * Math.sin(a)], w = 0.045 * noise(v * 6, u * 7, 403) * Math.sin(Math.PI * u) + 0.02; return [q[0] * (1.06 - w), q[1] * (1.03 - w), mix(z2, 13.2, v)]; }, (_, u, v) => [v * len, u * (2 * spring + 2.6)]); last().soiled = (p) => mix(0.72, 0.42, smooth(0.4, 2.2, p[1]));
   k.level("way floor", SEASAND, -half - 0.1, half + 0.1, 13.2, z2 + 0.3, 0, true, 0.7);
   // --- The chamber: its wall in four parts, from one side of the way round to the other; over the way; its floor in ripples ------------------------------------
   {
@@ -58,7 +59,7 @@ export function anchorRoom(): Room {
   { const x = -2.6, z = 20.4, y = lies(x, z); for (let i = 0; i < 3; i++) k.add("rope " + i, woven([0.33, 0.25, 0.155]), 20, 5, (u, v) => { const a = -TAU * u, b = TAU * v, R = 0.34 - i * 0.016, q = 0.042; return [x + Math.sin(a) * (R + q * Math.cos(b)), y + 0.040 + i * 0.078 + q * Math.sin(b), z + Math.cos(a) * (R + q * Math.cos(b))]; }, (_, u, v) => [u * 2.1, v * 0.26]); }
   lamp(k, [sx + 0.44, 0.19, sz - 0.10], 0.62); lamp(k, [sx - 0.46, 0.19, sz - 0.04], 0.56); { const p = spot(-1.95, 0.19, 0.55), q = spot(1.95, 0.19, 0.55), s = spot(-0.55, 0.19, 0.6); lamp(k, [p[0], 0.19, p[2]], 1.2); lamp(k, [q[0], 0.19, q[2]], 1.2); lamp(k, [s[0], 0.24, s[2]], 1.2); }
   const B = 0.3, inner = r - 0.75;
-  return room("iron-anchor", k, openings, undefined, {
+  return room("iron-anchor", k, openings, [behind((x, y, z) => [x, y, z], 13.05, 1, 0.12)], {
     eyes: [17, 14.5], burn: [0.36, 0.36], white: [0.86, 1.0, 1.36], probes: { from: [-4.4, 0.5, 14], to: [4.4, 8.9, 26], step: 1.1, up: 1.4 },
     solid(at) {
       // In the way there, or in the chamber: whichever is nearer. The arms of the anchor are as far as one gets.

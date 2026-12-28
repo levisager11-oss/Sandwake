@@ -8,8 +8,8 @@ export const LAVA = of(ASHLAR, [0.150, 0.152, 0.168], 1.2, 0.10), BRICKS = of(CO
 export const EDGE: Stuff = { skin: 1, size: 1.6, tint: [0.150, 0.150, 0.162], shine: 0.12, rough: 1.3 }, BAR: Stuff = { skin: 3, size: 0.7, tint: [0.150, 0.122, 0.106], shine: 0.35, rough: 0.7 }, BRIGHT: Stuff = { skin: 3, size: 0.9, tint: [0.260, 0.240, 0.225], shine: 0.8, rough: 0.35 }, TIMBER: Stuff = { skin: 2, size: 0.95, tint: [0.165, 0.122, 0.090], shine: 0.08, rough: 1.7 }, COAL: Stuff = { skin: 1, size: 0.5, tint: [0.032, 0.030, 0.032], shine: 0.35, rough: 2.0 }, HIDE: Stuff = { skin: 1, size: 0.55, tint: [0.140, 0.082, 0.052], shine: 0.14, rough: 0.8 };
 /** Sand in which one casts, burnt black and brown. */
 export const SAND: Stuff = { skin: 1, size: 0.7, tint: [0.250, 0.190, 0.142], shine: 0.03, rough: 1.3 };
-/** What glows by itself has no relief: `rough` tells the shader (render/inside/iron.glsl.ts) what it is. MELT: it flows; CAST: it lies in its mould and cools; EMBERS: bricks behind the fire; COALS: a bed of them. CRUST: no glow at all, but iron that has lain in the sea. */
-export const MELT = 21, CAST = 22, EMBERS = 23, LINKS = 24, COALS = 25, CRUST = 26;
+/** What glows by itself has no relief: `rough` tells the shader (render/inside/iron.glsl.ts) what it is. MELT: it flows; CAST: it lies in its mould and cools; EMBERS: bricks behind the fire; COALS: a bed of them. CRUST: no glow at all, but iron that has lain in the sea. CRACK: light from the other side of something. */
+export const MELT = 21, CAST = 22, EMBERS = 23, LINKS = 24, COALS = 25, CRUST = 26, CRACK = 27;
 export const glowing = (what: number): Stuff => ({ skin: 1, size: 1, tint: [0.10, 0.06, 0.045], shine: 0.1, rough: what });
 
 /** A bar, a rope, the link of a chain: its places in a row, how thick it is (half), round if nothing else is said; `flat`: four-cornered, half its height, and which way that is up. `shut`: it runs back into itself; `sawn`: its ends have sharp edges, as those of a box. */

@@ -3,7 +3,7 @@ import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofA
 import { LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
 import { CHAIN, LUNGS } from "../../inside/iron/hall";
-import { CAST, COALS, CRUST, LINKS, MELT } from "../../inside/iron/kit";
+import { CAST, COALS, CRACK, CRUST, LINKS, MELT } from "../../inside/iron/kit";
 import { f, PLAIN_SUN, type Look } from "./room.glsl";
 
 const out = HOLES.map(([x]) => { const e = 0.02, s = (roofAt(x + e) - roofAt(x - e)) / (2 * e), l = Math.hypot(1, s); return [-s / l, 1 / l]; });
@@ -59,7 +59,7 @@ const LAST = /* glsl */`
       vec2 k = (vPos.xy - vec2(${f(FURNACE.x)}, ${f(FURNACE.tap)})) * vec2(1.0, 1.15); float d = length(k), row = floor(vPos.y / 0.085), col = vPos.x / 0.26 + 0.5 * mod(row, 2.0); vec2 e = vec2(0.5 - abs(fract(col) - 0.5), 0.5 - abs(fract(vPos.y / 0.085) - 0.5)) * vec2(0.26, 0.085); float gap = smoothstep(0.012, 0.004, min(e.x, e.y));
       T = 0.84 - 0.30 * d + 0.12 * (chance(vec2(row, floor(col))) - 0.5) + 0.16 * (clouds(vPos.xy * 3.0 + vec2(0.0, -t * 0.4)) - 0.5) + 0.10 * gap + 0.20 * hot; T = mix(T, 1.25, smoothstep(0.24, 0.17, d + 0.04 * (cloud(vPos.xy * 14.0 + t) - 0.5)));
     }
-    c = colour * light * 0.5 + heat(T) * uLampTint * 0.50;
+    c = vHow.w > ${f(CRACK - 0.5)} ? vGlow.rgb * uLampTint * (0.55 + 0.6 * cloud(vec2(vPos.x * 3.0, t * 0.8))) : colour * light * 0.5 + heat(T) * uLampTint * 0.50;
   }
 #endif
   // Bricks and stone about the mouth of the furnace glow a little themselves.
@@ -84,7 +84,7 @@ const COALS_ = /* glsl */`
 #endif
 `;
 const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; colour = vTint; if (vHow.w > ${f(LINKS - 0.5)} && vHow.w < ${f(LINKS + 0.5)}) { float a = fract(lay.x * 5.5), b = abs(a - 0.5) * 2.0; colour *= smoothstep(0.05, 0.25, b) * (0.6 + 0.8 * g.a); shade = smoothstep(0.0, 0.3, b); } }
-  if (vHow.w > ${f(CRUST - 0.5)}) {
+  if (vHow.w > ${f(CRUST - 0.5)} && vHow.w < ${f(CRUST + 0.5)}) {
     // Iron that has lain in the sea: rust and lime in patches, and a bright shine where a thousand hands have touched it.
     float n1 = clouds(vPos.xy * 1.9 + vPos.z), n2 = clouds(vPos.xy * 8.5 + vPos.z * 5.0), lime = smoothstep(0.47, 0.60, n1 * 0.65 + n2 * 0.35 + 0.07 * smoothstep(4.0, 0.0, vPos.y) - 0.03), hands = smoothstep(0.55, 1.0, vPos.y) * smoothstep(2.2, 1.6, vPos.y) * smoothstep(0.30, 0.55, n1 + 0.2 * n2);
     slope = (g.rg - 0.5) * (1.6 + 2.2 * lime) * (1.0 - 0.7 * hands) + (n2 - 0.5) * 0.3 * lime; colour = vTint * (0.62 + 0.75 * n2) * mix(vec3(1.0), vec3(1.55, 0.95, 0.62), smoothstep(0.4, 0.7, clouds(vPos.xy * 3.1 + 11.0))); colour = mix(colour, vec3(0.47, 0.42, 0.34) * (0.55 + 0.75 * n2), lime * (1.0 - hands) * 0.85); colour = mix(colour, vec3(0.33, 0.295, 0.265), hands * 0.8); smooth_ = mix(0.30 * (1.0 - lime), 0.85, hands); shade = 0.75 + 0.25 * g.b;
