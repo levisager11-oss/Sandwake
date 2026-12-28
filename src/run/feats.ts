@@ -4,7 +4,7 @@ import { SAILS, type SailId } from "../render/craft/sails";
 import type { CargoKind } from "./journey";
 import type { Run } from "./run";
 
-const ALL = ["school", "haven", "swift", "lammer", "shrike", "fulmar", "mended", "found", "fallen", "daily", "bold", "photo", "rescue", "four", "load", "tile", "tiles", ...SAILS.heron, ...SAILS.swift, ...SAILS.lammer, ...SAILS.shrike] as const;
+const ALL = ["school", "haven", "swift", "lammer", "shrike", "fulmar", "mended", "found", "fallen", "daily", "bold", "photo", "rescue", "four", "load", "tile", "tiles", "sea", ...SAILS.heron, ...SAILS.swift, ...SAILS.lammer, ...SAILS.shrike] as const;
 export type FeatId = (typeof ALL)[number];
 export const FEATS: readonly FeatId[] = ALL;
 /** The aircraft a feat brings a sail for, or nothing. */

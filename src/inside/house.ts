@@ -13,7 +13,7 @@ export interface At { part: number; x: number; y: number; z: number }
 /** What can be heard all the time, and from where; `works`: only as loud as whatever works there does so. */
 export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt"; much: number; works?: boolean }
 export interface House {
-  readonly kind: Kind; parts: readonly Part[];
+  /** Which kind of haven; or the last sea. */ readonly kind: Kind | "sea"; parts: readonly Part[];
   /** In which part a place lies. */
   part(x: number, z: number): number;
   /** From the house's space into that of a part, and back. */

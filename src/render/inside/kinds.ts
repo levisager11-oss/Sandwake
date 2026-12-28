@@ -6,6 +6,7 @@ import { canyonWorks } from "./works/canyon";
 import { dunesWorks } from "./works/dunes";
 import { ironWorks } from "./works/iron";
 import { leftWorks } from "./works/left";
+import { seaWorks } from "./works/sea";
 import { saltWorks } from "./works/salt";
 
-export const WORKS: Partial<Record<Kind, Raises>> = { dunes: dunesWorks, salt: saltWorks, coast: coastWorks, canyon: canyonWorks, iron: ironWorks, left: leftWorks };
+export const WORKS: Partial<Record<Kind | "sea", Raises>> = { dunes: dunesWorks, salt: saltWorks, coast: coastWorks, canyon: canyonWorks, iron: ironWorks, left: leftWorks, sea: seaWorks };

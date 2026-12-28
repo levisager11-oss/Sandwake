@@ -203,6 +203,14 @@
       "icon": "🗺️"
     },
     {
+      "id": "sea",
+      "name": "The Last Sea",
+      "name_de": "Das letzte Meer",
+      "description": "Row out to where the light falls.",
+      "description_de": "Rudere hinaus, wo das Licht ins Wasser fällt.",
+      "icon": "🚣"
+    },
+    {
       "id": "heron-storm",
       "name": "Eye of the Storm",
       "name_de": "Auge des Sturms",
