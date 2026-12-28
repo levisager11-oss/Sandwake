@@ -38,5 +38,5 @@ export function saltRest(): Room {
   m.lamp([tx + 0.05, 1.90, tz + 0.02], 0.80, 1.15); m.lamp([1.70, 0.20, 16.75], 0.32, 0, true);
   salted(surfaces);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[1.15, 15.95, 0.26], [-1.95, 19.14, 0.35], [1.95, 19.18, 0.29], [w - 0.33, 15.85, 0.2]], boxes: [[tx, tz, 0.60, 0.36], [-0.3, 19.3, 1.2, 0.35], [-w + 0.13, 16.75, 0.05, 1.9]] });
-  return { name: "salt-rest", beyond: [...BEYOND, ...before], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [4.0, 4.0], burn: [0.30, 0.34], white: [0.93, 1.0, 1.10], probes: { from: [-2.6, 0.4, 13.4], to: [3.8, 2.3, 19.4], step: 0.75, up: 0.8 } };
+  return { name: "salt-rest", beyond: [...BEYOND, ...before], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 512, bounces: 8, eyes: [3.5, 3.5], burn: [0.30, 0.34], white: [0.93, 1.0, 1.10], probes: { from: [-2.6, 0.4, 13.4], to: [3.8, 2.3, 19.4], step: 0.75, up: 0.8 } };
 }

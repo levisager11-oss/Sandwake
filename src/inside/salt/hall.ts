@@ -24,8 +24,8 @@ const SINTER: Stuff = of(WORN, [0.93, 0.925, 0.91], 0.6, 0.235);
 export const BONE: Stuff = of(WORN, [0.71, 0.645, 0.545], 0.55, 0.18), LUCENT: Stuff = of(LIMED, [0.84, 0.825, 0.78], 0.5, 0.12), GREY_WOOD: Stuff = { skin: 2, size: 1.5, tint: [0.40, 0.355, 0.30], shine: 0.05, rough: 0.9 }, BED: Stuff = of(WORN, [0.85, 0.85, 0.83], 1.2, 0.02);
 /** So much daylight comes through a pane: of white salt, a little warm. */
 export const THROUGH: P3 = [0.70, 0.68, 0.635];
-/** What the brine of each pool gives back at night of the light it has drunk by day, in its own colour (the last is that of the basin): the ground of the water glows, and the house stands in its light. */
-const SHINES: readonly P3[] = [[0.05, 0.33, 0.27], [0.02, 0.35, 0.27], [0.05, 0.36, 0.20], [0.34, 0.10, 0.12], [0.03, 0.22, 0.16]];
+/** What the brine of each pool gives back at night of the light it has drunk by day, in its own colour: the ground of the water glows, and the house stands in its light. (Only the basin with the steps lies dark.) */
+const SHINES: readonly P3[] = [[0.05, 0.33, 0.27], [0.02, 0.35, 0.27], [0.05, 0.36, 0.20], [0.34, 0.10, 0.12]];
 export const BLUE: P3 = [0.070, 0.135, 0.330];
 
 /** Round every opening stand small blocks of rose salt; what lies behind them is as white as all else. For all rooms of the house, once their walls are up. */
@@ -148,7 +148,7 @@ export function saltHall(): Room {
   boxes.push([-4.75, 11.0, 0.44, 1.52], [4.72, -2.1, 0.44, 1.22], [-4.66, -14.35, 0.44, 1.22], [4.84, 13.85, 0.34, 0.75], [4.88, -10.58, 0.34, 0.75], [5.2, 12.3, 0.45, 0.6], [-5.25, -5.05, 0.35, 0.30], [-5.25, -8.25, 0.35, 0.25], [SLUICE.x, SLUICE.z, 0.24, 0.36]); feet.push([3.35, -0.2, 0.27], [-3.1, 6.2, 0.27]);
   const keep = keepIn({ free: ways, round: feet, boxes });
   return {
-    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 5, eyes: [4.8, 4.3], burn: [0.06, 0.42], white: [0.90, 1.0, 1.24], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
+    name: "salt-hall", beyond, surfaces, lamps, openings, gate: { x: 0, z: z1 + 0.8, yaw: 0 }, side: 1024, bounces: 5, eyes: [4.5, 4.3], burn: [0.06, 0.42], white: [0.90, 1.0, 1.24], probes: { from: [-5.2, -2.6, -16.4], to: [5.2, 7.4, 18.4], step: 1.3, up: 1.7 },
     floor(x, z, y) {
       if (Math.abs(x) <= P && z < BASIN.from && z > BASIN.z0 - (y < -0.12 ? 0.62 : 0)) return Math.max(BASIN.floor, -BASIN.high * Math.ceil((BASIN.from - z) / BASIN.run)); if (Math.abs(x) < P && POOLS.some((q) => z > q.z0 && z < q.z1)) return -Infinity; return 0;
     },
