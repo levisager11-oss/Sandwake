@@ -60,8 +60,8 @@ export function kit(surfaces: Surface[], m: Make): Kit {
   const push = (name: string, stuff: Stuff, nu: number, nv: number, at: Surface["at"], lay: Surface["lay"], spans: [number, number]): void => { surfaces.push({ name, stuff, nu, nv, at, lay, spans }); };
   const k: Kit = {
     boxes(name, stuff, list, { ends = false, worn = 0.012, nu = 1 } = {}) {
-      const lens = list.map((b) => len(b.x) * 2), things = list.flatMap((b, i): Row[][] => {
-        const hy = len(b.y), hz = len(b.z), e = Math.min(worn, hy * 0.45, hz * 0.45), P = (x: number, y: number, z: number): P3 => { const p = y / hy, q = z / hz; return [b.o[0] + b.x[0] * x + b.y[0] * p + b.z[0] * q, b.o[1] + b.x[1] * x + b.y[1] * p + b.z[1] * q, b.o[2] + b.x[2] * x + b.y[2] * p + b.z[2] * q]; }; void i;
+      const lens = list.map((b) => len(b.x) * 2), things = list.flatMap((b): Row[][] => {
+        const hy = len(b.y), hz = len(b.z), e = Math.min(worn, hy * 0.45, hz * 0.45), P = (x: number, y: number, z: number): P3 => { const p = y / hy, q = z / hz; return [b.o[0] + b.x[0] * x + b.y[0] * p + b.z[0] * q, b.o[1] + b.x[1] * x + b.y[1] * p + b.z[1] * q, b.o[2] + b.x[2] * x + b.y[2] * p + b.z[2] * q]; };
         const loop: Row[] = ([[-hy + e, hz], [hy - e, hz], [hy, hz - e], [hy, -hz + e], [hy - e, -hz], [-hy + e, -hz], [-hy, -hz + e], [-hy, hz - e], [-hy + e, hz]] as const).map(([y, z]) => (u) => P(2 * u - 1, y, z)); if (!ends) return [loop];
         return [loop, ...([1, -1] as const).map((w): Row[] => [-1, 1].map((y) => (u) => P(w, y * (hy - e), w * hz * (1 - 2 * u))))];
       }), s = strung(things), each = ends ? 3 : 1, across = [0, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -102,7 +102,7 @@ export function kit(surfaces: Surface[], m: Make): Kit {
       // Round every opening it is plain, so that the pieces fit together; from there on it becomes itself again.
       const calm = (x: number, y: number): number => { let k = 1; for (const d of doors) { const dx = Math.max(0, Math.abs(x - d.x) - d.wide), dy = Math.max(0, d.y - 0.02 - y, y - d.y - d.high), q = clamp(Math.hypot(dx, dy) / 0.8, 0, 1); k = Math.min(k, q * q * (3 - 2 * q)); } return k; };
       const flat = (d: Way): number => shape ? shape(d.x, d.y + d.high / 2) : 0, W = (x: number, y: number): P3 => { const k = calm(x, y), p = place(x, y, 0), up = k * heave(p[0], p[2]), rough = noise(x * 0.55 + 3, y * 0.42, 401) * 0.55 + 0.35 * noise(x * 1.5, y * 1.2 + 9, 402); let bend = shape ? shape(x, y) : 0; if (k < 1) { let best = 9, near = 0; for (const d of doors) { const e = Math.hypot(Math.max(0, Math.abs(x - d.x) - d.wide), Math.max(0, d.y - y, y - d.y - d.high)); if (e < best) { best = e; near = flat(d); } } bend = mix(near, bend, k); } return place(x, y - up, k * (out * standsOut(y) + out * 0.75 * rough) + bend); };
-      const lay: Surface["lay"] = (p, u, v) => { void u; void v; return [p[0] * 0.97 + p[2] * 1.03, p[1]]; };
+      const lay: Surface["lay"] = (p) => { return [p[0] * 0.97 + p[2] * 1.03, p[1]]; };
       // (All pieces of a wall have their points at the same heights: no crack between them.)
       const all = rowsOf(y0, y1, rows).filter((y) => !doors.some((d) => Math.abs(y - d.y) < 0.10 && y !== d.y || Math.abs(y - d.y - d.high) < 0.10) || y === y0 || y === y1); for (const d of doors) for (const y of [d.y, d.y + d.high]) if (!all.some((q) => Math.abs(q - y) < 1e-6)) all.push(y); all.sort((a, b) => a - b);
       const piece = (what: string, a: number, b: number, c: number, d: number): void => { if (b - a < 0.02 || d - c < 0.02) return; const R = all.filter((y) => y > c - 1e-6 && y < d + 1e-6), n = R.length - 1; if (n < 1) return; surfaces.push({ name: name + what, stuff, nu: Math.max(1, Math.ceil((b - a) / step)), nv: n, at: (u, v) => { const j = clamp(v, 0, 1) * n, i = Math.min(n - 1, Math.floor(j + 1e-9)); return W(mix(a, b, u), mix(R[i], R[i + 1], j - i)); }, lay }); };

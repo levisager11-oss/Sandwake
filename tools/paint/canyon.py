@@ -102,7 +102,7 @@ def hanging():
     t = Sheet(1024, 2048, SY, SX, "sand"); boat(t, 0.85, 2.02, 0.62, 0.10, 1, 0, False, dry=True); m = np.asarray(t.im.rotate(-90, expand=True)); base = np.asarray(s.im).copy(); on = np.abs(m.astype(int) - np.array(np.asarray(Sheet(8, 8, 1, 1, "sand").im)[0, 0]).astype(int)).sum(-1) > 12; base[on] = m[on]; a = base.astype(np.float32) / 255
     a = wool(np.swapaxes(bend(a, 3.0, 70, 91), 0, 1), 92, 1.7); a = np.swapaxes(a, 0, 1); worn = smooth(0.7, 2.0, many(H, W, 80, 95, 5))[..., None]; return np.clip(a * (1 - 0.35 * worn) + np.array([0.42, 0.33, 0.22]) * 0.35 * worn, 0, 1) * 0.88
 small = lambda a, h=512, w=1024: a.reshape(h, a.shape[0] // h, w, a.shape[1] // w, 3).mean((1, 3))
-def save(k, a): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/canyon-paint-%d.webp" % k); Image.fromarray((np.clip(a, 0, 1)[::-1] * 255).round().astype(np.uint8)).save(to, quality=80, method=6); print(k, os.path.getsize(to) // 1024, "KB")
+def save(k, a): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/canyon-paint-%d.webp" % k); Image.fromarray((np.clip(a, 0, 1)[::-1] * 255).round().astype(np.uint8)).save(to, quality=76, method=6); print(k, os.path.getsize(to) // 1024, "KB")
 if __name__ == "__main__":
     if len(sys.argv) > 2: a = {"cloth": cloth, "carpet": carpet, "hanging": hanging}[sys.argv[1]](); Image.fromarray((a * 255).astype(np.uint8)).resize((a.shape[1] // 2, a.shape[0] // 2), 1).save(sys.argv[2]); sys.exit()
     c = small(cloth(), 2048)

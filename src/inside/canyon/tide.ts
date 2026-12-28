@@ -24,7 +24,7 @@ export function tideCave(): Room {
   const gap = 0.24, a0 = Math.PI + gap, a1 = 3 * Math.PI - gap, top = F + 4.95, up = (v: number): number => F - 0.05 + 5.0 * (v < 0.72 ? v / 0.72 * 0.66 : 0.66 + 0.34 * Math.sin((v - 0.72) / 0.28 * Math.PI / 2));
   for (let i = 0; i < 3; i++) m.add("vault wall " + i, WET, 17, 26, (u, v) => on(mix(a1, a0, (i + u) / 3), up(v)), (p, u) => [-mix(a1, a0, (i + u) / 3) * r, p[1]]); for (const s of surfaces) if (s.name.startsWith("vault wall")) s.soiled = (p) => { let a = Math.atan2(p[0], p[2] - z) - 1.18; a = Math.atan2(Math.sin(a), Math.cos(a)); const h = p[1] - F; return 1 - 0.5 * Math.exp(-((a * r / 0.10) ** 2)) * smooth(0.25, 1.3, h) * smooth(1.50, 1.40, h); };
   m.add("vault over the way", WET, 10, 14, (u, v) => { const a = mix(Math.PI + gap, Math.PI - gap, u), px = Math.sin(a) * r, low = Math.abs(px) < half ? spring + Math.sqrt(Math.max(0, half * half - px * px)) : 0, y0 = up(0); return on(a, mix(Math.max(y0, F + low - 0.02), top - 0.0, v ** 0.8 * 0.999)); }, (p) => [p[0], p[1]]);
-  m.add("floor", SAND, 32, 12, (u, v) => { const a = TAU * u, q = (wide(a, F) + 0.12) * (1 - v), x = Math.sin(a) * q, zz = Math.cos(a) * q, away = smooth(0.4, 1.4, Math.abs(q - 1.6)); void away; return [x, F + (0.030 * noise(x * 1.3, zz * 1.3, 434) + 0.006 * Math.sin(x * 9 + 2 * noise(x, zz, 435))) * smooth(r, r - 0.8, q) + 0.10 * smooth(r - 0.75, r + 0.1, q), z + zz]; }, (p) => [p[0], p[2]]);
+  m.add("floor", SAND, 32, 12, (u, v) => { const a = TAU * u, q = (wide(a, F) + 0.12) * (1 - v), x = Math.sin(a) * q, zz = Math.cos(a) * q; return [x, F + (0.030 * noise(x * 1.3, zz * 1.3, 434) + 0.006 * Math.sin(x * 9 + 2 * noise(x, zz, 435))) * smooth(r, r - 0.8, q) + 0.10 * smooth(r - 0.75, r + 0.1, q), z + zz]; }, (p) => [p[0], p[2]]);
   // The crack in the roof, and a hole beside it.
   { const y = top - 0.35; openings.push({ kind: "hole", at: [cx, y, cz], n: [0.10, 0.99, -0.08], r: 0.55 }); openings.push({ kind: "hole", at: [cx - 0.78, y + 0.05, cz + 0.62], n: [0.05, 0.998, 0], r: 0.34 }); openings.push({ kind: "hole", at: [cx + 0.62, y - 0.12, cz - 0.70], n: [0.12, 0.99, 0], r: 0.26 }); }
   // --- What the sea has left ----------------------------------------------------------------------------------------------------------
@@ -46,7 +46,7 @@ export function tideCave(): Room {
   k.lamps(lamps, [[[0.46, F + 0.19, sz - 0.12], 0.30], [[-0.50, F + 0.19, sz - 0.02], 0.26]]);
   const B = 0.3, zc = z - Math.sqrt((r - 0.15 - B) ** 2 - (half - B) ** 2);
   return {
-    name: "canyon-tide", surfaces, lamps, openings, floor: () => F, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, eyes: [9.0, 7.5], burn: [0.17, 0.36], white: [0.82, 1.0, 1.42], probes: { from: [-2.6, F + 0.5, z0], to: [2.6, F + 3.2, z + 2.6], step: 0.75, up: 0.9 },
+    name: "canyon-tide", beyond: [{ sheet: [[-0.9, F - 0.1, z0 - 0.35], [0.9, F - 0.1, z0 - 0.35], [-0.9, F + 2.4, z0 - 0.35], [0.9, F + 2.4, z0 - 0.35]], glow: { at: [0, F + 1.3, z0 - 0.15], size: 0.35, light: [0.85, 0.72, 0.58] } }], surfaces, lamps, openings, floor: () => F, gate: { x: 0, z: z0 + 0.6, yaw: Math.PI }, side: 512, eyes: [9.0, 7.5], burn: [0.17, 0.36], white: [0.82, 1.0, 1.42], probes: { from: [-2.6, F + 0.5, z0], to: [2.6, F + 3.2, z + 2.6], step: 0.75, up: 0.9 },
     solid(at) {
       // In the way there, or in the cave: whichever is nearer.
       const hx = half - B, wx = clamp(at.x, -hx, hx), wz = Math.min(at.z, zc), dx = at.x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6, q = Math.min(d, r - 0.15 - B), px = dx / d * q, pz = z + dz / d * q;

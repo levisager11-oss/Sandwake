@@ -1,8 +1,7 @@
 // Where one rests in the hanging village: a room with light clay on its walls and carpets over its boards, the low table with the board for the game of stones, and at its end a low window from wall to wall with a thin cloth before it, that is full of light all day.
-import { DOOR } from "../dunes/door";
-import { mix, TAU, WORN, WOVEN, type Opening, type P3, type Room, type Stuff } from "../form";
-import { BRASS, CLAY, GLAZED, IRON, keepIn, of, picture } from "../things";
-import { beam, board, cell, ceiling, DARK } from "./cell";
+import { mix, WOVEN, type Opening, type P3, type Room, type Stuff } from "../form";
+import { BRASS, CLAY, GLAZED, IRON, keepIn, picture } from "../things";
+import { board, cell, ceiling, DARK } from "./cell";
 import { CREAM, HEWN, MUD, NIGHT, POLE, ROSE, RUST, SAFFRON, TEAL, TERRA, upright, wicker, WOAD, wool } from "./kit";
 import { L2 } from "./plan";
 
@@ -32,7 +31,7 @@ export function restRoom(): Room {
   m.box("chest", TABLE, 2.42, F + 0.035, 14.72, 0.30, 0.345, 0.46, 0, { top: null }); m.box("chest lid", TABLE, 2.42, F + 0.385, 14.72, 0.325, 0.075, 0.485, 0, { worn: 0.02, below: true }); k.boxes("chest bands", IRON, [-0.30, 0.30].map((f) => upright(2.42, F + 0.03, 14.72 + f, 0.307, 0.44, 0.022)), { worn: 0.004 }); k.pad("on the chest", wov([0.40, 0.33, 0.23], 0.06), 2.42, F + 0.46, 14.72, 0.25, 0.08, 0.33, 0.1, 0.35);
   k.boxes("shelf", DARK, [board(-w + 0.17, F + 1.62, 16.85, 0.15, 0.62)], { ends: true }); k.pots("shelf pots", GLAZED, [[0.055, 0], [0.095, 0.08], [0.085, 0.17], [0.045, 0.22], [0.055, 0.26], [0, 0.22]], [[-w + 0.17, F + 1.62, 16.45, 0.9], [-w + 0.16, F + 1.62, 17.22, 0.75]], { round: 13 }); k.pots("shelf pots 2", CLAY, [[0.05, 0], [0.09, 0.06], [0.07, 0.14], [0.08, 0.17], [0, 0.13]], [[-w + 0.17, F + 1.62, 16.72], [-w + 0.18, F + 1.62, 17.0, 0.8]], { round: 13 });
   // What is woven here in winter hangs on the wall over the door side.
-  m.log("wall pole", POLE, [-w + 0.12, F + 2.05, 17.62], [-w + 0.12, F + 2.05, 16.08], 0.018); void beam; void TAU; void WORN; void DOOR;
+  m.log("wall pole", POLE, [-w + 0.12, F + 2.05, 17.62], [-w + 0.12, F + 2.05, 16.08], 0.018);
   m.box("lute body", TABLE, 2.52, F + 0.02, 19.22, 0.15, 0.46, 0.05, -0.5, { worn: 0.045 }); m.log("lute neck", POLE, [2.51, F + 0.46, 19.24], [2.60, F + 1.05, 19.36], 0.022, 0.016, 6);
   k.lamps(lamps, [[[-w - 0.10, F + 1.13, 18.35], 0.5], [[-w - 0.10, F + 1.13, 15.35], 0.5], [[tx + 0.05, F + 1.98, tz + 0.02], 1.1, 0.72], [[1.55, F + 0.18, 16.35], 0.26], [[w - 0.12, F + 1.75, 15.55], 0.6]]);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1]], round: [[1.02, 15.9, 0.26]], boxes: [[tx, tz, 0.60, 0.36], [2.42, 14.72, 0.32, 0.48], [1.75, 18.85, 0.75, 0.35]] });

@@ -1,9 +1,9 @@
 // The great basket on its winch: how it comes up out of the canyon through the hole in the floor and goes on up past the galleries, and what else hangs on the same ropes: a net of stones that sinks while it rises, and in the end draws up the old hanging high over the village.
 // No picture in it but the form of the things that move; whoever draws them (render/inside/canyon/winch.ts) shows them.
-import { mix, PAINTED, smooth, TAU, WORN, WOVEN, type P3, type Surface } from "../form";
+import { PAINTED, smooth, TAU, WORN, WOVEN, type P3, type Surface } from "../form";
 import { CLAY, IRON, maker, of } from "../things";
-import { beam, CREAM, DARK, kit, POLE, ROPE, SAFFRON, TERRA, TRUNK, upright, wicker, WOAD, wool, wound, type Kit } from "./kit";
-import { HOLE, WINCH } from "./plan";
+import { CREAM, DARK, kit, POLE, ROPE, SAFFRON, TERRA, TRUNK, wicker, wool, wound, type Kit } from "./kit";
+import { HOLE } from "./plan";
 
 /** How deep down the basket hangs at first, how high it goes in the end (the floor of it, m); the axle of the wheel over it; the net of stones: where, from which height to which. */
 export const DEEP = -13.5, HIGH = 10.3, WHEEL = { x: HOLE.x + 0.42, y: 13.12, z: HOLE.z, r: 0.42 } as const, STONES = { x: -3.05, z: -2.35, from: 11.4, to: 6.3 } as const;
@@ -47,7 +47,7 @@ export const basket = (): Surface[] => made((m, k) => {
   k.logs("basket ropes", ROPE, [0, 1, 2, 3].map((i) => { const a = i * TAU / 4 + 0.6; return [[[Math.sin(a) * (R + 0.03), H - 0.12, Math.cos(a) * (R + 0.03)], [Math.sin(a) * R * 0.62, H + 0.55, Math.cos(a) * R * 0.62], [0, ring, 0]], 0.016] as const; }), { round: 6, step: 0.7 }); m.add("ring", IRON, 16, 7, (u, v) => { const a = TAU * u, w = TAU * v, q = 0.065 + 0.012 * Math.cos(w); return [Math.cos(a) * q, ring + 0.055 + Math.sin(a) * q, 0.012 * Math.sin(w)]; });
   // Wool from down there, white as it comes from the sheep; jars; blue clay from the river.
   for (const [i, x, z, s, dye] of [[0, -0.26, 0.20, 1, CREAM], [1, 0.25, 0.27, 0.9, CREAM], [2, 0.02, -0.30, 1.05, SAFFRON]] as const) m.turned("bale " + i, wool(dye as P3, i === 2 ? 0.12 : 0), x, 0.30, z, [[0.20 * s, 0], [0.30 * s, 0.14 * s], [0.31 * s, 0.40 * s], [0.20 * s, 0.60 * s], [0.06, 0.66 * s], [0.10, 0.76 * s], [0.02, 0.75 * s]], { round: 14, turn: i, squash: 0.9 });
-  k.pots("jar", CLAY, [[0.08, 0], [0.17, 0.12], [0.19, 0.30], [0.13, 0.46], [0.08, 0.52], [0.105, 0.57], [0, 0.50]], [[0.40, 0.36, -0.22], [-0.42, 0.34, -0.20, 0.86]], { round: 15 }); k.pots("balls", wound(TERRA), [[0.03, 0.01], [0.078, 0.055], [0.066, 0.118], [0, 0.150]], [[0.02, 0.78, 0.16], [0.17, 0.80, 0.02], [-0.10, 0.80, 0.02]], { round: 10 }); void WOAD; void of; void WORN;
+  k.pots("jar", CLAY, [[0.08, 0], [0.17, 0.12], [0.19, 0.30], [0.13, 0.46], [0.08, 0.52], [0.105, 0.57], [0, 0.50]], [[0.40, 0.36, -0.22], [-0.42, 0.34, -0.20, 0.86]], { round: 15 }); k.pots("balls", wound(TERRA), [[0.03, 0.01], [0.078, 0.055], [0.066, 0.118], [0, 0.150]], [[0.02, 0.78, 0.16], [0.17, 0.80, 0.02], [-0.10, 0.80, 0.02]], { round: 10 });
 });
 /** The net of stones that hangs against it: the ring by which it hangs is at the origin. */
 export const stones = (): Surface[] => made((m, k) => {
@@ -60,5 +60,5 @@ export const rope = (): Surface[] => made((_, k) => { k.logs("rope", ROPE, [[Arr
 export const RUG = { wide: 1.72, high: 2.52 } as const;
 export const rug = (): Surface[] => made((m) => {
   const { wide, high } = RUG, at = (u: number, v: number, e: number): P3 => [(u - 0.5) * wide * (1 - 0.02 * Math.sin(v * 5)), high * v + (v < 0.01 ? 0.03 * Math.sin(u * 19) : 0), 0.045 * Math.sin(u * 9 + v * 1.5) * (1.1 - 0.7 * v) + 0.02 * Math.sin(u * 23 + 1) * (1 - v) + e];
-  m.add("rug", { skin: PAINTED, size: 5, tint: [1, 1, 1], shine: 0, rough: 1 }, 18, 26, (u, v) => at(u, v, 0.012), (_, u, v) => [v, 1 - u]); m.add("rug behind", { skin: WOVEN, size: 0, tint: [0.40, 0.31, 0.21], shine: 0, rough: 1 }, 18, 26, (u, v) => at(1 - u, v, -0.012), (_, u, v) => [u * wide, v * high]); void beam; void upright; void mix;
+  m.add("rug", { skin: PAINTED, size: 5, tint: [1, 1, 1], shine: 0, rough: 1 }, 18, 26, (u, v) => at(u, v, 0.012), (_, u, v) => [v, 1 - u]); m.add("rug behind", { skin: WOVEN, size: 0, tint: [0.40, 0.31, 0.21], shine: 0, rough: 1 }, 18, 26, (u, v) => at(1 - u, v, -0.012), (_, u, v) => [u * wide, v * high]);
 });

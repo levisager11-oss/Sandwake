@@ -1,5 +1,5 @@
 // Where the wool is kept, once it has its colour: skeins by the dozen in rows, from the palest by the door to the darkest at the end, rolls of cloth on shelves, a wheel to wind on. Two round holes in the end wall look out into the air.
-import { mix, TAU, type P3, type Room } from "../form";
+import { TAU, type P3, type Room } from "../form";
 import { keepIn, of } from "../things";
 import { WORN } from "../form";
 import { beam, board, cell, ceiling, DARK, upright } from "./cell";
@@ -28,7 +28,7 @@ export function woolRoom(): Room {
   const B = [[-0.35, 19.05, 1.15], [2.45, 17.35, 1.2], [2.35, 18.05, 1.0], [-1.9, 19.4, 1.25]] as const; k.pots("baskets", wicker([0.45, 0.31, 0.18], 0.019), [[0.17, 0], [0.235, 0.10], [0.265, 0.24], [0.262, 0.33], [0.278, 0.352], [0.252, 0.350], [0.235, 0.24], [0, 0.14]], B.map(([x, z, s], i) => [x, F, z, s, i] as const), { round: 17 });
   const balls: [number, number, number, number, number][][] = DYES.map(() => []); B.slice(0, 3).forEach(([x, z, s], j) => { for (let i = 0; i < 7; i++) { const a = i * 2.4 + j, q = i ? 0.135 * s : 0; balls[(j * 3 + (i >> 1) + 1) % DYES.length].push([x + Math.sin(a) * q, F + (0.20 + (i ? 0.03 * (i % 2) : 0.09)) * s, z + Math.cos(a) * q, 0.95 + 0.15 * Math.sin(i * 3), a]); } }); balls.forEach((l, i) => { if (l.length) k.pots("balls " + i, wound(DYES[i]), [[0.03, 0.01], [0.078, 0.055], [0.066, 0.118], [0, 0.150]], l, { round: 9 }); });
   k.pots("fleece", of(WORN, [0.72, 0.64, 0.52], 1.8, 0.0), [[0.10, 0.01], [0.19, 0.07], [0.17, 0.16], [0.09, 0.22], [0, 0.23]], [0, 1, 2, 3, 4].map((i) => [-1.9 + 0.14 * Math.sin(i * 1.7), F + 0.24 + 0.05 * i, 19.4 + 0.13 * Math.cos(i * 1.7), 1, i] as const), { round: 10 });
-  m.rug("runner", wool(ROSE, 0.22), 0.05, 16.35, 1.05, 3.4, 0.03, F + 0.012); m.rug("mat", wicker([0.47, 0.36, 0.21], 0.024), 0.55, 18.35, 1.5, 1.3, -0.08, F + 0.010); void mix;
+  m.rug("runner", wool(ROSE, 0.22), 0.05, 16.35, 1.05, 3.4, 0.03, F + 0.012); m.rug("mat", wicker([0.47, 0.36, 0.21], 0.024), 0.55, 18.35, 1.5, 1.3, -0.08, F + 0.010);
   k.pots("cones", wound(CREAM), [[0.076, 0], [0.080, 0.03], [0.052, 0.18], [0.026, 0.245], [0, 0.25]], [[-0.2, F + 0.44, z1 - 0.32], [0.05, F + 0.44, z1 - 0.28], [0.32, F + 0.44, z1 - 0.34]], { round: 9 }); k.pots("cones 2", wound(TERRA), [[0.076, 0], [0.080, 0.03], [0.052, 0.18], [0.026, 0.245], [0, 0.25]], [[0.58, F + 0.44, z1 - 0.30], [0.82, F + 0.44, z1 - 0.33]], { round: 9 });
   k.lamps(lamps, [[[0.55, F + 2.0, 16.68], 1.0, 0.72], [[w - 0.16, F + 1.75, 17.45], 0.8], [[-w + 0.16, F + 2.05, 19.35], 0.8], [[-1.5, F + 1.85, z0 + 0.18], 0.7]]);
   const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w + 0.45, z0, w - 0.05, z1 - 0.15]], round: B.map(([x, z, s]) => [x, z, 0.24 * s] as const), boxes: [[w - 0.32, 15.75, 0.32, 1.06], [wx, wz, 0.30, 0.52], [0.3, z1 - 0.32, 0.86, 0.25], [0.45, wz - 1.55, 0.17, 0.17]] });

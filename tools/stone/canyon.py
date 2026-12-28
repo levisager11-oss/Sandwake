@@ -105,4 +105,4 @@ for k, make in enumerate((layers, planks, mud, worn)):
     q = [np.clip(0.5 + small(s) / 3.0, 0, 1) for s in (sx, sy)] + [np.clip((small(h) - lo) / (hi - lo), 0, 1), np.clip(small(t), 0, 1)]; rows.append(np.concatenate(q, 1)); print(k, make.__name__, "relief %.0f mm, steepest %.2f, middle height %.2f, tone %.2f" % (hi - lo, np.quantile(np.abs(sx), 0.999), q[2].mean(), q[3].mean()))
 all_ = [(r * 255).round().astype(np.uint8) for r in rows]
 if len(sys.argv) > 1: Image.fromarray(all_[0][::-1]).save(sys.argv[2]); sys.exit()
-for k, r in enumerate(all_): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/canyon-%d.webp" % k); Image.fromarray(np.stack([r] * 3, -1)).save(to, quality=72, method=6); print(k, r.shape, os.path.getsize(to) // 1024, "KB")
+for k, r in enumerate(all_): to = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../public/inside/canyon-%d.webp" % k); Image.fromarray(np.stack([r] * 3, -1)).save(to, quality=(64, 72, 60, 60)[k], method=6); print(k, r.shape, os.path.getsize(to) // 1024, "KB")
