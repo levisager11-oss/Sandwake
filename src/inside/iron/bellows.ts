@@ -64,6 +64,6 @@ export const driveWheel = (): Surface[] => made((k) => {
 export const slab = (): Surface[] => made((k) => {
   const w = SLAB.half + 0.16, h = SLAB.high + 0.14; k.add("slab", PLATES, 4, 5, (u, v) => [mix(-w, w, u), mix(0.035, h, v), 0.09], (p) => [p[0] + 0.35, p[1] + 0.03]); k.add("slab back", PLATES, 1, 1, (u, v) => [mix(w, -w, u), mix(0.01, h, v), -0.02]); k.bars("slab frame", BAR, [{ at: [[-w, 0, 0.05], [-w, h, 0.05]], r: 0.05, flat: 0.075, up: [0, 0, 1] }, { at: [[w, 0, 0.05], [w, h, 0.05]], r: 0.05, flat: 0.075, up: [0, 0, 1] }, { at: [[-w, h, 0.05], [w, h, 0.05]], r: 0.06, flat: 0.08, up: [0, 0, 1] }, { at: [[-w, 0.095, 0.05], [w, 0.095, 0.05]], r: 0.06, flat: 0.08, up: [0, 0, 1] }, { at: [[-w, h * 0.52, 0.06], [w, h * 0.52, 0.06]], r: 0.045, flat: 0.06, up: [0, 0, 1] }, { at: [[-0.42, h + 0.02, 0.05], [0, h + 0.42, 0.05], [0.42, h + 0.02, 0.05]], r: 0.030 }], 8);
   // (It does not quite reach the floor: whoever looks closely sees that a light burns behind it.)
-  k.add("light under it", { ...glowing(CRACK) }, 6, 1, (u, v) => [mix(-SLAB.half, SLAB.half, u), mix(0.002, 0.036, v), 0.03]); k.surfaces[k.surfaces.length - 1].gives = [2.6, 1.45, 0.62];
+  k.add("light under it", { ...glowing(CRACK) }, 6, 1, (u, v) => [mix(-SLAB.half, SLAB.half, u), mix(0.002, 0.036, v), 0.03]); k.surfaces[k.surfaces.length - 1].gives = [1.5, 0.84, 0.36];
   k.chains("chain", Array.from({ length: 16 }, (_, i): [P3, P3] => [[0, h + 0.40 + i * 0.4, 0.05], [0, h + 0.80 + i * 0.4, 0.05]]), 0.10);
 });
