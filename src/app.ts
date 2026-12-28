@@ -370,7 +370,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const openHaven = (kind: Kind): Haven | undefined => havensNear(FIRST[kind].x, FIRST[kind].z, 60).find((q) => roomOf(q) === kind);
   ui.onGuest = (kind) => {
     if (measuring || mode === "together") return; stay.drop(); guest = null; alone(); flying = false; mode = "free"; dress();
-    wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); return h ? begin(h.x - Math.sin(h.wall) * 60, h.z + Math.cos(h.wall) * 60, h.wall, 60) : f; }, settings.free.hour).then((there) => {
+    wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); if (!h) return f; /* (Well over its table, which may stand high on stilts.) */ const x = h.x - Math.sin(h.wall) * 60, z = h.z + Math.cos(h.wall) * 60; return begin(x, z, h.wall, Math.max(60, h.table.top - height(x, z) + 45)); }, settings.free.hour).then((there) => {
       const h = openHaven(kind); if (!there || !h || flying) return;
       Object.assign(f, { x: h.x - Math.sin(h.wall) * 5, z: h.z + Math.cos(h.wall) * 5, y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, heading: h.wall + 0.7, pitch: 0, roll: 0, onSand: true, rest: 1 }); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true;
     });
