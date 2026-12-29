@@ -22,3 +22,10 @@ export function shaftOf(i: number, sun: { x: number; y: number; z: number }): Sh
   }
   if (!lost.length) return { from: end, to: end + 1, rest: 1, end }; lost.sort((a, b) => a - b); const rest = 1 - lost.length / N; return { from: Math.max(0, lost[0] - 0.4), to: lost[lost.length - 1] + 0.4, rest: clamp(rest, 0, 1), end };
 }
+/** What is the same of shaft `i` for a whole picture, seen from `eye` while the sun stands at `sun`: the eye, moved along the light into the plane of the hole (seen from its middle), and how far that was; the way across that plane; how much of the light comes through at all, 0 if none. */
+export function seenFrom(i: number, eye: { x: number; y: number; z: number }, sun: { x: number; y: number; z: number }): { from: [number, number, number, number]; flat: [number, number, number, number] } {
+  const [hx, hz] = HOLES[i], [ox, oy] = outOf(i), high = sun.x * ox + sun.y * oy; if (high < 0.02 || sun.y <= 0.01) return { from: [0, 0, 0, 0], flat: [0, 1, 0, 0] };
+  // (A low sun slants through it, and lights the smoke that stands in the hole itself: the shaft is never as flat as a blade.)
+  let nx = ox + 0.8 * sun.x, ny = oy + 0.8 * sun.y, nz = 0.8 * sun.z; const l = Math.hypot(nx, ny, nz), up = (sun.x * nx + sun.y * ny + sun.z * nz) / l; nx /= l * up; ny /= l * up; nz /= l * up; const x = eye.x - hx, y = eye.y - roofAt(hx), z = eye.z - hz, far = x * nx + y * ny + z * nz;
+  return { from: [x - sun.x * far, y - sun.y * far, z - sun.z * far, far], flat: [nx, ny, nz, smooth(0.02, 0.13, high)] };
+}

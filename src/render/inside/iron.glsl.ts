@@ -43,19 +43,19 @@ float glowing(vec3 q, float r, vec3 v, float far) { vec3 o = q - uEyeAt; float b
 /** Daylight in the smoke: a slanting shaft under every hole, as wide as the sun sees that hole. What one looks through of each is worked out, not guessed: thin at its edge, and only as far as one sees. In it hang threads, as long as the light, and clouds that drift through; the farther down, the less is left of it,
  * and it ends on what it falls on (`uShaft`, inside/iron/shafts.ts: from where on some of it is lost, where that ends, how much is left then, how far that goes). */
 const SHAFTS = /* glsl */`
-uniform vec4 uShaft[${HOLES.length}];
-vec3 shafts(vec3 o, vec3 d, float far) {
-  if (uSunAt.y <= 0.01) return vec3(0.0); float all = 0.0, most = 0.0; vec3 at = vec3(0.0), across = cross(uSunAt, d); across *= inversesqrt(max(dot(across, across), 1e-6));
+uniform vec4 uShaft[${HOLES.length}], uFrom[${HOLES.length}], uFlat[${HOLES.length}]; // what is the same for the whole picture is worked out once (inside/iron/shafts.ts, seenFrom): where the eye is, moved along the light into the plane of the hole, and how far that was; the way across that plane, and how much of the light comes through the hole at all
+vec3 shafts(vec3 d, float far) {
+  if (uSunAt.y <= 0.01) return vec3(0.0); float all = 0.0, most = 0.0; vec3 at = vec3(0.0); int which = 0;
   for (int i = 0; i < ${HOLES.length}; i++) {
-    vec4 H = HOLE[i], S = uShaft[i]; vec3 n = vec3(OUT_[i], 0.0), q = o - H.xyz; float high = dot(uSunAt, n); if (high < 0.02) continue; n = normalize(n + 0.8 * uSunAt); float up = dot(uSunAt, n); // (A low sun slants through it, and lights the smoke that stands in the hole itself: the shaft is never as flat as a blade.)
     // (Everything is seen from the hole: moved along the light into its plane.)
-    float qn = dot(q, n) / up, dn = dot(d, n) / up; vec3 a = q - uSunAt * qn, b = d - uSunAt * dn; float R = H.w * H.w * 1.12, A = max(dot(b, b), 1e-4), B = dot(a, b), C = dot(a, a), D = B * B - A * (C - R); if (D <= 0.0) continue; D = sqrt(D);
-    float e = abs(dn) < 1e-3 ? 1e-3 : dn, u0 = -qn / e, u1 = -(qn + S.w) / e, t0 = max(max((-B - D) / A, 0.0), min(u0, u1)), t1 = min(min((-B + D) / A, far), max(u0, u1)), l = t1 - t0; if (l <= 0.0) continue;
-    float mid = 0.5 * (t0 + t1), s = -(qn + mid * dn), body = max(l * (1.0 - (C + mid * (2.0 * B + A * mid)) / R) - A * l * l * l / (12.0 * R), 0.0) * exp(-0.075 * s) * mix(1.0, S.z, smoothstep(S.x, S.y, s)) * smoothstep(0.02, 0.13, high);
-    all += body; if (body > most) { most = body; at = vec3(dot(q, across) / H.w, s, float(i) * 7.3); }
+    vec4 a = uFrom[i], n = uFlat[i]; float dn = dot(d, n.xyz), R = HOLE[i].w * HOLE[i].w * 1.12; vec3 b = d - uSunAt * dn; float A = max(dot(b, b), 1e-4), B = dot(a.xyz, b), C = dot(a.xyz, a.xyz), D = B * B - A * (C - R); if (D <= 0.0 || n.w <= 0.0) continue; D = sqrt(D);
+    vec4 S = uShaft[i]; float e = abs(dn) < 1e-3 ? 1e-3 : dn, u0 = -a.w / e, u1 = -(a.w + S.w) / e, t0 = max(max((-B - D) / A, 0.0), min(u0, u1)), t1 = min(min((-B + D) / A, far), max(u0, u1)), l = t1 - t0; if (l <= 0.0) continue;
+    float mid = 0.5 * (t0 + t1), s = -(a.w + mid * dn), body = max(l * (1.0 - (C + mid * (2.0 * B + A * mid)) / R) - A * l * l * l / (12.0 * R), 0.0) * exp(-0.075 * s) * mix(1.0, S.z, smoothstep(S.x, S.y, s)) * n.w;
+    all += body; if (body > most) { most = body; which = i; at = vec3(0.0, s, float(i) * 7.3); }
   }
   if (all <= 0.0) return vec3(0.0);
   // (Where two of them cross one sees the threads of the brighter one.)
+  { vec3 across = cross(uSunAt, d); vec4 a = uFrom[which]; at.x = dot(a.xyz, across) * inversesqrt(max(dot(across, across), 1e-6)) / HOLE[which].w; }
   all *= (0.40 + 1.2 * cloud(vec2(at.x * 6.5 + at.z, at.y * 0.10 - uSeconds * 0.05)) * (0.55 + 0.9 * cloud(vec2(at.x * 17.0 + at.z, at.y * 0.16 + uSeconds * 0.04)))) * (0.45 + 1.1 * clouds(vec2(at.y * 0.50 - uSeconds * 0.10 + at.x * 0.8, at.x * 1.1 + at.z + uSeconds * 0.06)));
   // (By the moon, too, one sees it.)
   return uSunTint_ * vec3(0.74, 0.93, 1.20) * uDust * all * mix(2.4, 1.0, smoothstep(0.5, 4.5, uSunTint_.g)) * (0.60 + 1.2 * pow(max(dot(d, uSunAt), 0.0), 4.0));
@@ -98,7 +98,7 @@ const LAST = /* glsl */`
   }
 #endif
   // Bricks and stone about the mouth of the furnace glow a little themselves.
-  { vec3 k = vPos - vec3(${f(FURNACE.x)}, 1.7, ${f(FURNACE.front - 0.9)}); float d = length(k * vec3(1.0, 0.8, 1.0)); if (vHow.w < 20.0) c += heat(0.52 - 0.21 * d + 0.10 * (g.a - 0.5) + 0.12 * (uFlare - 1.0)) * uLampTint * smoothstep(2.4, 1.2, d) * (0.4 + g.a); }
+  { vec3 k = vPos - vec3(${f(FURNACE.x)}, 1.7, ${f(FURNACE.front - 0.9)}); float d = length(k * vec3(1.0, 0.8, 1.0)); if (vHow.w < 20.0 && d < 2.4) c += heat(0.52 - 0.21 * d + 0.10 * (g.a - 0.5) + 0.12 * (uFlare - 1.0)) * uLampTint * smoothstep(2.4, 1.2, d) * (0.4 + g.a); }
   // Iron is smooth enough for the river to be seen in it.
   if (vHow.z > 0.24 && vHow.w < 20.0 && R.y < -0.02) { float t = (vPos.y - ${f(RIVER.low)}) / -R.y; vec3 q = vPos + R * t; float d = abs(q.x - riverAt(clamp(q.z, -8.0, 5.0))), wide = 0.35 + 0.10 * t; float s = smoothstep(${f(RIVER.half)} + wide, 0.0, d) * smoothstep(-13.0, -10.0, q.z) * smoothstep(${f(BED.z1 + 1)}, ${f(BED.z1 - 3)}, q.z) / (1.0 + 0.25 * t); c += (0.05 + 0.6 * edge) * vHow.z * s * vec3(8.0, 2.9, 0.6) * uLampTint * (0.5 + g.a) * shade; }
   // What moves or hangs in the air has been told only how light it is where it is: the fire that lies below it, and how near, it finds out here.
@@ -106,7 +106,7 @@ const LAST = /* glsl */`
   if (uOpened > 0.0 && vPos.z < -3.0) { if (vHow.w < 20.0 || vHow.w > ${f(CRACK - 0.5)}) c += colour * shade * fromDoor(vPos, N); c += pale() * uOpened * 0.055 * glowing(vec3(${f(SLAB.x)}, ${f(0.45 * SLAB.high)} * uOpened, ${f(HALL.back + 0.5)}), 0.9, -v, dist); }
   // Smoke hangs in the hall, and glows with the fire below, and with the day above.
   { vec3 w = -v; float a = glowing(vec3(${f(FURNACE.x)}, 1.9, -10.6), 1.1, w, dist) * 1.5 + glowing(vec3(${f(FURNACE.x)}, 0.9, -5.9), 0.9, w, dist) * 0.9 + glowing(vec3(-0.9, 0.5, -1.0), 1.3, w, dist) * 0.8 + glowing(vec3(0.0, 0.4, 7.0), 1.6, w, dist) * 0.9, b = glowing(vec3(1.1, 12.4, -8.2), 1.6, w, dist) + 0.6 * glowing(vec3(-1.3, 12.8, -1.4), 1.5, w, dist) + 0.6 * glowing(vec3(0.4, 12.6, 6.0), 1.9, w, dist);
-    c = c * exp(-0.008 * dist) + vec3(1.0, 0.42, 0.13) * uLampTint * a * 0.030 + uSkyTint * vec3(0.75, 0.95, 1.2) * b * 0.0040 + shafts(uEyeAt, w, dist); }
+    c = c * exp(-0.008 * dist) + vec3(1.0, 0.42, 0.13) * uLampTint * a * 0.030 + uSkyTint * vec3(0.75, 0.95, 1.2) * b * 0.0040 + shafts(w, dist); }
 `;
 /** In the rooms beside it: a bed of coals, and whatever else lies in a fire. */
 const COALS_ = /* glsl */`
@@ -177,7 +177,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
 }
 `;
 export const IRON: Look = {
-  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD + SHAFTS + DOOR_ + `#define FOOT_ ${f(LAND.y)} // (how high the floor lies on which its limewashed walls stand)\n`, stuff: STUFF + HIGH, last: LAST }, dust: 0.0095, air: true, ends: "0.0", windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 }, uOpened: { value: 0 }, uShaft: { value: HOLES.map(() => new Vector4()) } }), panes: `vPos.y > 11.0 && n.y < -0.25`,
+  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD + SHAFTS + DOOR_ + `#define FOOT_ ${f(LAND.y)} // (how high the floor lies on which its limewashed walls stand)\n`, stuff: STUFF + HIGH, last: LAST }, dust: 0.0095, air: true, ends: "0.0", windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 }, uOpened: { value: 0 }, uShaft: { value: HOLES.map(() => new Vector4()) }, uFrom: { value: HOLES.map(() => new Vector4()) }, uFlat: { value: HOLES.map(() => new Vector4()) } }), panes: `vPos.y > 11.0 && n.y < -0.25`,
 };
 /** The rooms beside it: a few round holes at most, coals, chains. */
 export const IRON_ROOM: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.010, stones: "iron", own: { head: HEAD + "#define FOOT_ 0.0\n", stuff: STUFF, last: COALS_ } };

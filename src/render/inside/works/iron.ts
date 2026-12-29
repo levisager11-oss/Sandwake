@@ -4,7 +4,7 @@ import { Sphere, Vector3, type Vector4, BufferAttribute, GLSL3, InstancedBufferA
 import { beamAt, BREATHS, engine, lung, lungAt, newBellows, slab, turnBellows } from "../../../inside/iron/bellows";
 import { BED, FURNACE, HOLES, LUNGS, RIVER, riverAt, roofAt, SLAB, THINGS, WHEEL } from "../../../inside/iron/hall";
 import { greatLink, LINK } from "../../../inside/iron/chain";
-import { outOf, shaftOf } from "../../../inside/iron/shafts";
+import { outOf, seenFrom, shaftOf } from "../../../inside/iron/shafts";
 import type { Works } from "../works";
 import type { Raises } from "../works";
 
@@ -47,11 +47,12 @@ export const ironWorks: Raises = function* (inside, house) {
     d.setAttribute("aCorner", g.getAttribute("aCorner")); d.setIndex([0, 1, 2, 0, 2, 3]); d.setAttribute("aHole", new InstancedBufferAttribute(hole, 4)); d.setAttribute("aOut", new InstancedBufferAttribute(out, 3)); d.setAttribute("aDice", new InstancedBufferAttribute(dice2, 4)); d.instanceCount = M; const { uSeconds, uSunAt, uSunTint_, uShaft } = hall.uniforms;
     hall.hang(new Mesh(d, new RawShaderMaterial({ name: "dust", glslVersion: GLSL3, uniforms: { uSeconds, uSunAt, uSunTint_, uShaft }, vertexShader: DUST_VERTEX, fragmentShader: DUST_FRAGMENT, transparent: true, depthWrite: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor })), 4); yield false; }
   // How far the light under the smoke holes comes: asked again whenever the sun has gone on a little, for one of them with each picture.
-  const sun = hall.uniforms.uSunAt.value as Vector3, then = HOLES.map(() => new Vector3(0, -2, 0)); let turn = -1; const reach = hall.uniforms.uShaft.value as Vector4[];
+  const sun = hall.uniforms.uSunAt.value as Vector3, then = HOLES.map(() => new Vector3(0, -2, 0)); let turn = -1; const reach = hall.uniforms.uShaft.value as Vector4[], seen = hall.uniforms.uFrom.value as Vector4[], flat = hall.uniforms.uFlat.value as Vector4[];
   const works: Works = {
     says: "turnIt", get much() { return b.open >= 1 ? 1 : Math.min(1, (b.breaths + (b.turn / Math.PI + 0.5) % 1) / BREATHS); }, get runs() { return b.blow; },
     step(held, dt, hears) { const what = turnBellows(b, held, dt); house.opened = b.open; if (what === "breath") hears("breath", LUNGS.mid, 2.4, LUNGS.z, 1); if (what === "opens") hears("clank", SLAB.x, 1.5, -17.5, 1); },
-    show() {
+    show(_t, _over, cam) {
+      if (cam) for (let i = 0; i < HOLES.length; i++) { const s = seenFrom(i, cam.position, sun); seen[i].set(...s.from); flat[i].set(...s.flat); }
       const first = turn < 0; turn = (turn + 1) % HOLES.length; reach.forEach((v, i) => { if (!first && i !== turn || then[i].distanceToSquared(sun) < 0.00005) return; then[i].copy(sun); const s = shaftOf(i, sun); v.set(s.from, s.to, s.rest, s.end); });
       const { beam: a } = beamAt(b.turn), each = lungs.each!; for (const k of [0, 1] as const) each.setXYZ(k, LUNGS.x[k], lungAt(k, a), 1); each.needsUpdate = true; lungs.put(m.identity(), [LUNGS.mid, 2.2, LUNGS.z + 1.6]);
       drive.each!.setXYZ(0, b.turn, a, 4); drive.each!.needsUpdate = true; drive.put(m.identity(), [-3.6, 3.0, LUNGS.front + 0.6]);
