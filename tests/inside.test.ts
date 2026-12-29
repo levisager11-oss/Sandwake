@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { duneHall, GALLERY, HALL, STAIR } from "../src/inside/dunes/hall";
+import { duneHall, GALLERY, HALL, RILL, STAIR } from "../src/inside/dunes/hall";
 import { layOut, normalOf, onMap, raise, sumOf, type Built } from "../src/inside/form";
 import { between4, SUNS } from "../src/inside/light";
 import { ROOMS } from "../src/inside/rooms";
@@ -31,7 +31,7 @@ describe("the hall of the dunes", () => {
     let many = 0;
     for (let x = -12; x <= 12; x += 0.9) for (let z = -12; z <= 14.8; z += 0.9) for (const y of [0.2, HALL.floor + 0.2]) {
       const at = { x, z }; room.solid(at, y); const f = room.floor(at.x, at.z, y); if (f === -Infinity) continue; const seen = below(at.x, f + 0.35, at.z), a = Math.atan2(at.x, at.z);
-      const stair = a > STAIR.from - 0.02 && a < STAIR.to + 0.02 && Math.hypot(at.x, at.z) > STAIR.inner - 0.2; expect(Math.abs(seen - f), `${at.x.toFixed(2)} ${at.z.toFixed(2)} feet ${y}: floor ${f.toFixed(2)}, seen ${seen.toFixed(2)}`).toBeLessThan(stair ? 0.24 : 0.03); many++;
+      const stair = a > STAIR.from - 0.02 && a < STAIR.to + 0.02 && Math.hypot(at.x, at.z) > STAIR.inner - 0.2, /* (One steps over the gutter round the well.) */ over = f === 0 && Math.abs(Math.hypot(at.x, at.z) - RILL.r) < RILL.wide / 2; expect(Math.abs(seen - f), `${at.x.toFixed(2)} ${at.z.toFixed(2)} feet ${y}: floor ${f.toFixed(2)}, seen ${seen.toFixed(2)}`).toBeLessThan(stair ? 0.24 : over ? RILL.deep + 0.01 : 0.03); many++;
     }
     expect(many).toBeGreaterThan(700);
   });
