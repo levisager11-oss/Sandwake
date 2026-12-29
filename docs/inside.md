@@ -91,3 +91,6 @@ Everybody has the house to themselves: rooms, people, what works, the tile and t
 - A room is seen, and its curtain drawn aside, only once its shaders are there and all of it has been drawn once, unseen (`Raising.shows`). Before, it was drawn as soon as it had been raised, and the picture stood still for half a second.
 - Whatever is hung in a room later (`hang`, `moving`, `late`) stays hidden until the same has happened to it (`Shown.fresh`; `reveal` in `stay.ts`). So nobody who writes `Works` has to think of it.
 - What is the same for a whole picture (where the eye is, where the sun stands) is worked out once by the processor and handed over, not for every point of the picture.
+- The gate waits only for what one sees on coming in: the hall, what works in it, its people. The rooms round it, the tile and the board come after that (`rooms` and `ahead` in `stay.ts`).
+- Patches of rust, soot, limewash, salt: `clouds: true` in a `Look`, then `cloud`, `clouds` and `die` in its GLSL (`src/render/inside/clouds.ts`). They lie ready in a small picture. Worked out with a sine for every point they cost most of what the ironworks cost, and shaders that long hold up a phone for a quarter of a second at their first picture.
+- What moves is drawn with a shader of its own (`MOVES`): what is only on walls and floors belongs between `#ifndef MOVES` and `#endif`.
