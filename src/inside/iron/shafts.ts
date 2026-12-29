@@ -15,7 +15,7 @@ export function stands(x: number, y: number, z: number): 0 | 1 | 2 {
 export function outOf(i: number): [x: number, y: number] { const x = HOLES[i][0], e = 0.02, s = (roofAt(x + e) - roofAt(x - e)) / (2 * e), l = Math.hypot(1, s); return [-s / l, 1 / l]; }
 /** The shaft under hole `i` when the sun stands there (`x`, `y`, `z`: towards it). A dozen rays tell. */
 export function shaftOf(i: number, sun: { x: number; y: number; z: number }): Shaft {
-  const [hx, hz, r] = HOLES[i], hy = roofAt(hx), [nx, ny] = outOf(i), lost: number[] = []; let end = 0; const N = 12; if (sun.x * nx + sun.y * ny < 0.05 || sun.y <= 0.01) return { from: 0, to: 0.1, rest: 0, end: 0 };
+  const [hx, hz, r] = HOLES[i], hy = roofAt(hx), [nx, ny] = outOf(i), lost: number[] = []; let end = 0; const N = 12; if (sun.x * nx + sun.y * ny < 0.02 || sun.y <= 0.01) return { from: 0, to: 0.1, rest: 0, end: 0 };
   for (let k = 0; k < N; k++) {
     const a = k * 2.399963, q = r * Math.sqrt((k + 0.3) / N), u = Math.cos(a) * q, x0 = hx + ny * u, y0 = hy - nx * u, z0 = hz + Math.sin(a) * q;
     for (let t = 0.4; ; t += 0.25) { const w = t > 60 ? 2 : stands(x0 - sun.x * t, y0 - sun.y * t, z0 - sun.z * t); if (!w) continue; if (w === 1) lost.push(t); end = Math.max(end, t); break; }
