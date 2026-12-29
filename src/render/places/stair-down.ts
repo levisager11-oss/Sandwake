@@ -141,14 +141,14 @@ void main() {
     seen += shine * (fresnel * open * sky * 2.0 + sky * sees * 0.05 * exp(-0.12 * deep) + uSunLight * sunny * pow(max(dot(R, L), 0.0), 220.0) * 12.0);
   }
   seen *= what == 0 ? 0.0 : 1.0;
-  // Sand still runs from the edge over the way down, in two threads that break off and come again, before the dark.
+  // Sand still runs from the edge over the way down, in two threads no thicker than string that break off and come again: before the dark one notices them rather than sees them.
   if (uTrickles > 0.0 && d.z > 1e-3) {
-    // (Grains that fall too fast to be seen one by one: streaks, close together above and farther apart below.)
-    float s = (OVER - p.z) / d.z; vec3 w = p + d * s; float low = smoothstep(1.8, -1.2, w.y);
-    vec2 off = (w.x - FROM + 0.005 * sin(w.y * 3.0 + uTime * 0.9)) / (vec2(0.0060, 0.0042) + 0.0115 * low + 0.35 * wide), run = vec2(textureLod(uSkins, vec3(w.x * 21.0, w.y * 0.11 + uTime * 0.62, ${GRAIN}.0), 1.0).a, textureLod(uSkins, vec3(w.x * 21.0 + 0.4, w.y * 0.11 + uTime * 0.66, ${GRAIN}.0), 1.0).a);
-    vec2 stops = vec2(textureLod(uSkins, vec3(0.13, w.y * 0.055 + uTime * 0.115, ${RUST}.0), 2.0).a, textureLod(uSkins, vec3(0.71, w.y * 0.055 + uTime * 0.12, ${RUST}.0), 2.0).a);
-    vec2 much = exp(-off * off) * mix(vec2(0.75), smoothstep(0.34, 0.66, run) * 1.1, 0.35 + 0.6 * low) * smoothstep(0.30, 0.42, stops + 0.10 * uTrickles) * step(0.0, s) * step(s, t) * step(w.y, ${f(railAt(back) - 0.05)});
-    seen = mix(seen, sand * (sky * 0.75 + comes * 0.45) * mix(1.0, 0.35, low), clamp(much.x + much.y * 0.8, 0.0, 1.0) * mix(0.72, 0.36, low) * smoothstep(0.0, 0.25, uTrickles));
+    // (How thick they are has nothing to do with what lies behind them; where the picture is too coarse for them they get fainter, not broader. Grains that fall too fast to be seen one by one: streaks.)
+    float s = (OVER - p.z) / d.z, dot_ = (dist + max(s, 0.0)) * pixel; vec3 w = p + d * s; float low = smoothstep(1.8, -1.2, w.y), lod_ = max(log2(max(dot_ * 0.30 * 512.0, 1e-3)), 0.5);
+    vec2 own_ = vec2(0.0052, 0.0036) * (1.0 + 0.8 * low), wide_ = max(own_, vec2(0.8 * dot_)), off = (w.x - FROM + 0.004 * sin(w.y * 3.0 + uTime * 0.9)) / wide_, run = vec2(textureLod(uSkins, vec3(0.31, w.y * 0.30 + uTime * 1.31, ${GRAIN}.0), lod_).a, textureLod(uSkins, vec3(0.77, w.y * 0.30 + uTime * 1.42, ${GRAIN}.0), lod_).a);
+    vec2 stops = vec2(textureLod(uSkins, vec3(0.13, w.y * 0.045 + uTime * 0.105, ${RUST}.0), 2.0).a, textureLod(uSkins, vec3(0.71, w.y * 0.045 + uTime * 0.110, ${RUST}.0), 2.0).a);
+    vec2 much = exp(-off * off) * min(vec2(1.0), own_ / wide_ * 1.4) * mix(vec2(0.8), smoothstep(0.36, 0.66, run), 0.55) * smoothstep(0.34, 0.50, stops + 0.10 * uTrickles) * step(0.0, s) * step(s, t) * step(w.y, ${f(railAt(back) - 0.05)});
+    seen = mix(seen, sand * (sky * 0.75 + comes * 0.45) * mix(1.0, 0.30, low), clamp(much.x + much.y * 0.8, 0.0, 1.0) * mix(0.62, 0.22, low) * smoothstep(0.0, 0.25, uTrickles));
   }
   oColour = vec4(through(seen, vPos, V, dist), 1.0);
 }

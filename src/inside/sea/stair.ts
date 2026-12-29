@@ -8,8 +8,10 @@ import { noise } from "../../world/noise";
 import { SHAFT, STAIR, stairAt, WAY, wayAt } from "./plan";
 
 export const OLD = of(ASHLAR, [0.60, 0.560, 0.490], 1.0, 0.10), ROCK = of(COURSES, [0.430, 0.400, 0.352], 0.72, 0.07), STEP: Stuff = { skin: 1, size: 1.9, tint: [0.47, 0.435, 0.375], shine: 0.10, rough: 0.7 }, SAND = of(WORN, [0.205, 0.200, 0.205], 1.0, 0.10);
-/** The glaze of the tiles. */
-export const BLUE: Stuff = { skin: 1, size: 0.5, tint: [0.040, 0.215, 0.700], shine: 0.92, rough: 0.12 };
+/** The glaze of the tiles. (Which of them are cracked and which have fallen out is drawn: GLAZE in render/inside/sea.glsl.ts. It wants to know where on the band a place lies: how far along it, in metres, and across it from 0 to 0.2.) */
+export const BLUE: Stuff = { skin: 1, size: 0.5, tint: [0.040, 0.150, 0.420], shine: 0.92, rough: 0.12 };
+/** The stone in which they are set. */
+const FRAME: Stuff = { skin: 1, size: 0.9, tint: [0.520, 0.480, 0.415], shine: 0.08, rough: 0.9 };
 export const SEAM = -14; // where the shaft ends and the cave begins, for whoever draws them (z)
 const { r: R, top: TOP, vault, in_: IN, eye, out: OUT, up: UP, gate: HALF, tall: TALL } = SHAFT;
 
@@ -18,6 +20,9 @@ export function wallAt(a: number, y: number): number {
   const raw = smooth(20, 14.5, y), s = Math.sin(a), c = Math.cos(a); let dressed = 0; for (let n = -1; n <= 3; n++) { const q = a + n * TAU; if (q > STAIR.from - 0.3 && q < STAIR.to + 0.2) dressed = Math.max(dressed, smooth(1.25, 0.7, Math.abs(y - stairAt(q) - 0.95))); }
   return R + raw * (1 - 0.86 * dressed) * (0.20 + 0.40 * noise(s * 2.1 + 3, y * 0.33 + c * 2.1, 881) + 0.13 * noise(s * 6.3, y * 1.1 + c * 6.3, 882)) + 0.02 * raw * noise(s * 17, y * 3 + c * 17, 883);
 }
+/** The same as it is drawn: a net of flat pieces, which lies a little before or behind the wall that is meant (`many` round, between y0 and y1 so many rows). */
+const flat_ = (b: number, y: number, many: number, a0: number, y0: number, high: number): number => { const s = TAU / many, a = a0 + (((b - a0) % TAU) + TAU) % TAU, i = Math.floor((a - a0) / s), f = (a - a0) / s - i, j = Math.floor((y - y0) / high), g = (y - y0) / high - j, w = (p: number, q: number): number => wallAt(a0 + (i + p) * s, y0 + (j + q) * high); return mix(mix(w(0, 0), w(1, 0), f), mix(w(0, 1), w(1, 1), f), g) * Math.cos(s / 2) / Math.cos((f - 0.5) * s); };
+const drawnAt = (a: number, y: number): number => y < 6.3 && Math.abs(a % TAU - Math.PI) < 0.70 ? Math.min(...[-0.07, 0, 0.07].flatMap((d) => [-0.25, 0.25].map((h) => wallAt(a + d, y + h)))) - 0.02 : y > 19.2 ? R * Math.cos(TAU / 96) : Math.min(y > 16.2 ? R * Math.cos(TAU / 96) : 9, y > 12.4 ? flat_(a, y, 72, 0, 12.4, 6.8 / 22) : y > 6.2 ? flat_(a, y, 72, 0, 6.2, 6.2 / 22) : flat_(a, y, TAU / ((TAU - 1.24) / 60), Math.PI + 0.62, -0.05, 6.25 / 22));
 /** Half the tunnel's outline at a place: how far to the side, how high. */
 export function tunnel(t: number, z: number): P3 {
   const [x, y] = arch(WAY.half, WAY.tall, 1)(t), a = t * 9, k = 1 + 0.10 * noise(z * 0.55 + 7, a * 0.5, 884) + 0.045 * noise(z * 1.7, a * 1.4, 885) * (1 - smooth(0.35, 0.02, y)), low = y < 0.02 ? 0 : 1; return [wayAt(z) + x * k, y * (low ? k : 1), z];
@@ -58,8 +63,10 @@ export function stairShaft(): Room {
   const STEPS = 11, first = 5.35, tread = (OUT - first) / STEPS;
   k.add("steps up", STEP, 2, STEPS * 2, (u, v) => { const n = v * STEPS * 2, i = Math.floor(n / 2 + 1e-6), f = n - 2 * i; return [mix(HALF + 0.1, -HALF - 0.1, u), TOP + UP / STEPS * (i + Math.min(1, f)), first + tread * (i + Math.max(0, f - 1))]; }, (p) => [p[0], p[2] + p[1]]);
   k.level("gate floor", STEP, -HALF - 0.1, HALF + 0.1, R - 0.12, first + 0.01, TOP, true, 0.8);
-  for (const e of [-1, 1]) k.add("gate side " + e, OLD, 6, 5, (u, v) => { const z = e < 0 ? mix(OUT, R - 0.06, u) : mix(R - 0.06, OUT, u); return [e * HALF, mix(TOP - 0.05, TOP + TALL - HALF + UP * smooth(first, OUT, z), v), z]; }, (p) => [p[2] * -e, p[1]]);
-  k.add("gate vault", OLD, 14, 6, (u, v) => { const a = Math.PI * u, z = mix(OUT, R - 0.06, v); return [HALF * Math.cos(a), TOP + TALL - HALF + UP * smooth(first, OUT, z) + HALF * Math.sin(a), z]; }, (p, u) => [u * Math.PI * HALF, p[2]]);
+  // (They begin right at the edge of the opening, which bends with the wall.)
+  const mouth = (x: number): number => Math.sqrt(R * R - x * x) - 0.004;
+  for (const e of [-1, 1]) k.add("gate side " + e, OLD, 6, 5, (u, v) => { const z = e < 0 ? mix(OUT, mouth(HALF), u) : mix(mouth(HALF), OUT, u); return [e * HALF, mix(TOP - 0.05, TOP + TALL - HALF + UP * smooth(first, OUT, z), v), z]; }, (p) => [p[2] * -e, p[1]]);
+  k.add("gate vault", OLD, 14, 6, (u, v) => { const a = Math.PI * u, z = mix(OUT, mouth(HALF * Math.cos(a)), v); return [HALF * Math.cos(a), TOP + TALL - HALF + UP * smooth(first, OUT, z) + HALF * Math.sin(a), z]; }, (p, u) => [u * Math.PI * HALF, p[2]]);
   // (The sky at its end: thin, and white with daylight.)
   k.add("day", { skin: 1, size: 1, tint: [0.02, 0.02, 0.02], shine: 0, rough: 0.1 }, 1, 1, (u, v) => [mix(HALF + 0.3, -HALF - 0.3, u), mix(TOP + UP - 0.4, TOP + UP + TALL + 0.6, v), OUT - 0.03]); last().lets = [3.0, 3.0, 3.0];
   // --- The stair -------------------------------------------------------------------------------------------------------------------------------------------
@@ -71,9 +78,19 @@ export function stairShaft(): Room {
       // (Seen from the middle of the shaft: to the right it goes up. A curb as high as a shin, worn round by knees and ropes.)
       k.net("curb " + q, OLD, [curb(-0.34, IN), curb(0.30, IN - 0.01), curb(0.36, IN + 0.05), curb(0.35, IN + 0.17), curb(0.05, IN + 0.20)], (p, u, v) => [u * per * 0.32, p[1] * 1.2 + v], { spread: [13, 1.1] });
       k.net("under the stair " + q, ROCK, [curb(-0.34, IN), curb(-0.42, (IN + R) / 2), curb(-0.36, W + 0.4)].map((row) => [...row].reverse()), (_, u, v) => [u * per * 0.4, v * 1.6], { spread: [14, 1.4] });
-      const n2 = per * 1.5, line = (y: number, out: number): P3[] => Array.from({ length: n2 + 1 }, (_, j) => { const w = mix(A(q * per), A((q + 1) * per), j / n2), yy = stairAt(w) + y, d = wallAt(w, yy) - out; return [Math.sin(w) * d, yy, Math.cos(w) * d]; });
-      k.net("blue " + q, BLUE, [line(0.98, -0.02), line(0.985, 0.022), line(1.165, 0.022), line(1.17, -0.02)], (_, u, v) => [u * per * 0.45, v * 0.2], { spread: [13, 0.4] });
     }
+  }
+  { // The blue line: a course of old tiles, set in a frame of stone. It begins beside the opening one has come in by, goes down with the stair, and at its foot runs on along the wall to where the way begins.
+    const from = Math.asin(HALF / R) + 0.05, to = STAIR.to + (Math.PI - Math.asin(WAY.half / R) - 0.055 - STAIR.to % TAU), long = (a: number): number => { const s = clamp(a, STAIR.from, STAIR.to); return (a - s + (s - from)) * R * (a > STAIR.from ? 1.02 : 1); };
+    // From below: how high, and how far it stands out of the wall. Its tiles lie a little deeper than the stone round them.
+    const edge: [number, number][] = [[0.925, -0.10], [0.930, 0.024], [0.942, 0.034], [0.962, 0.034], [0.974, 0.024], [0.980, 0.004]], rows = [...edge, ...edge.map(([y, o]): [number, number] => [2.150 - y, o]).reverse()], parts = 4, many = 46;
+    for (let q = 0; q < parts; q++) {
+      /* (Seen from the middle: to the right it goes up.) */ const A = (t: number): number => mix(to, from, (q + t) / parts), at = Array.from({ length: many + 1 }, (_, j) => { const a = A(j / many), y = stairAt(a); return { a, y, d: Math.min(...[0.95, 1.08, 1.21].map((h) => drawnAt(a, y + h))) }; }), line = (y: number, o: number): P3[] => at.map((p) => [Math.sin(p.a) * (p.d - o), p.y + y, Math.cos(p.a) * (p.d - o)]);
+      const s0 = long(A(0)), s1 = long(A(1)), run = Math.abs(s1 - s0); k.net("blue frame " + q, FRAME, rows.map(([y, o]) => line(y, o)), (_, u, v) => [mix(s0, s1, u), v * 0.5], { spread: [run, 0.6] }); last().soiled = (p) => mix(0.80, 1, smooth(4, 24, p[1]));
+      k.net("blue " + q, BLUE, [line(0.979, 0.017), line(1.171, 0.017)], (_, u, v) => [mix(s0, s1, u), v * 0.2], { spread: [run, 0.4] });
+    }
+    // Both its ends are shut by a stone.
+    k.bars("blue ends", FRAME, [from, to].map((a): Bar => { const y = stairAt(a), d = Math.min(drawnAt(a, y + 0.95), drawnAt(a, y + 1.21)); return { at: [round(a, d + 0.02, y + 0.900), round(a, d + 0.02, y + 1.250)], r: 0.045, flat: 0.058, up: round(a, 1, 0), sawn: true }; }), 8);
   }
   // The landing at the top, and the low wall that ends it on the other side.
   k.add("landing", STEP, 14, 4, (u, v) => { const a = mix(STAIR.from + 0.02, LANDING, u), d = mix(IN - 0.02, R + 0.02, v); return [Math.sin(a) * d, TOP, Math.cos(a) * d]; }, (p) => [p[0], p[2]]);
@@ -85,7 +102,7 @@ export function stairShaft(): Room {
   k.add("way", ROCK, 22, 14, (u, v) => { const p = tunnel(1 - u, mix(WAY.from, SEAM, v)); return p; }, (p, u) => [p[2], u * 6.4]); last().soiled = (p) => mix(0.80, 1, smooth(0, 1, p[1]));
   { const s = last(); s.at = (u, v) => tunnel(u, mix(SEAM, WAY.from, v)); s.lay = (p, u) => [p[2], u * 6.4]; }
   k.add("way floor", STEP, 3, 10, (u, v) => { const z = mix(WAY.from + 0.35, SEAM, v), x = wayAt(z); return [mix(x - WAY.half * 1.12, x + WAY.half * 1.12, u), 0.004, z]; }, (p) => [p[0], p[2]]);
-  for (const e of [-1, 1]) k.net("blue way " + e, BLUE, [0.98, 1.165].map((y) => Array.from({ length: 25 }, (_, j): P3 => { const f = e > 0 ? j / 24 : 1 - j / 24, z = mix(SEAM, WAY.from, f), t = e > 0 ? 1 - y / 6.6 : y / 6.6, p = tunnel(clamp(t, 0, 1), z); return [p[0] - e * 0.03, y, z]; })), (_, u, v) => [u * 9, v * 0.2], { spread: [10, 0.4] });
+  for (const e of [-1, 1]) k.net("blue way " + e, BLUE, [0.98, 1.165].map((y) => Array.from({ length: 25 }, (_, j): P3 => { const f = e > 0 ? j / 24 : 1 - j / 24, z = mix(SEAM, WAY.from, f), t = e > 0 ? 1 - y / 6.6 : y / 6.6, p = tunnel(clamp(t, 0, 1), z); return [p[0] - e * 0.03, y, z]; })), (_, u, v) => [u * 10.2, v * 0.2], { spread: [10, 0.4] });
   // (A rib of squared stone at the bend.)
   { const f = door, ring = (d: number, z: number): P3[] => Array.from({ length: 19 }, (_, i) => { const [x, y] = f(i / 18), s = 1 + d; return [wayAt(z) + x * s, y * s - (y < 0.01 ? 0.02 : 0), z]; }); k.net("rib", OLD, [ring(0.16, SEAM + 0.28), ring(-0.06, SEAM + 0.28), ring(-0.06, SEAM - 0.02)].map((r) => r), (_, u, v) => [u * 6.4, v * 0.8], { spread: [6.4, 1.2] }); }
   // --- Lamps: two to every turn and a little more, each in a hollow over the blue line; and one at the foot ----------------------------------------------------------------

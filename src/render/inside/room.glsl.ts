@@ -30,6 +30,8 @@ export interface Look {
   own?: { head?: string; stuff?: string; /** What glows (`glows`), if it is more than `vGlow` in a few clouds. */ glows?: string; last?: string; /** The same as `last`, and before it, but only for walls and what stands still: panes, light on a ceiling. (What moves need not know of it.) */ still?: string; /** GLSL before `main` of its vertices, and where whatever hangs is moved (`p`, `lay`, `free`: from 5 on it is nothing of what the others have): a door of planks, say. */ moves?: { head: string; how: string } };
   /** GLSL: `void many(inout vec3 at, inout vec3 up, vec3 put)` puts one of many moving things into its place. */
   many?: string;
+  /** Its courses (COURSES) are none but rock as it grew: they need not be shifted against each other, that would be a straight line across it. They are bent instead, so that nobody finds the same crack twice. */
+  grown?: boolean;
   /** Which stone and which paintings it is made of (stuff.ts). */
   stones?: string; paints?: string;
   uniforms?(): Record<string, IUniform>;
@@ -112,7 +114,7 @@ void main() {
   if (skin >= ${ASHLAR} && skin < ${PAINTED}) {
     float kind = vHow.x - ${ASHLAR}.0; vec2 size = kind < 0.5 ? vec2(4.8, 2.4) : kind < 1.5 ? vec2(3.2, 1.6) : kind < 2.5 ? vec2(4.8, 2.4) : vec2(2.4, 1.2), gx = lx / size, gy = ly / size, q = lay / size;
     // (Every time the courses begin anew they are shifted: nobody finds the same stone twice.)
-    if (kind < 1.5) q.x += 0.381 * floor(q.y);
+    ${look.grown ? "if (kind > 0.5 && kind < 1.5) { float w = 1.9 * q.y + 0.7 * sin(1.3 * q.x); q.x += 0.24 * sin(w); gx.x += 0.456 * cos(w) * gx.y; gy.x += 0.456 * cos(w) * gy.y; } else if (kind < 0.5) q.x += 0.381 * floor(q.y);" : "if (kind < 1.5) q.x += 0.381 * floor(q.y);"}
     // One looks into the joints: the farther a place lies back, the more it moves as one passes by.
     vec3 vt = vec3(dot(v, normalize(T)), dot(v, normalize(B)), max(dot(v, n), 0.30)); float deep = (kind < 2.5 ? 0.036 : 0.010) * smoothstep(11.0, 5.0, dist) * smoothstep(0.12, 0.35, dot(v, n)); vec2 move = vt.xy / vt.z * deep / size, at = q;
     g = textureGrad(uStone, vec3(at, kind), gx, gy);
