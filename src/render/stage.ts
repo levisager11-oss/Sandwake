@@ -443,13 +443,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       stage.setQuality(own ?? best);
     },
     async early(things, above = false) {
-      const into = sceneOf(things);
+      // (What is there now, and not what somebody hangs beside it while its shaders are being built: that would be drawn without having been brought in pieces.)
+      const into = sceneOf(things), meshes = kinds(things);
       if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
       else {
         const all = carry(things).map((p) => ({ ...p, of: things, into })), there = all.length ? new Promise<void>((done) => { pieces.push(...all, { bytes: 0, go: () => { done(); return false; }, of: things, into }); }) : null;
         await late(things).catch(() => {}); await there;
       }
-      await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, done }); })));
+      await Promise.all(meshes.map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, done }); })));
     },
     async paint() {
       for (let go = 0; !painted && go < 3; go++) {
