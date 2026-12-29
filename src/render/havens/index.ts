@@ -198,17 +198,17 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     if (!cull) return;
     frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const s of slots) {
-      if (!s.solid.visible || !s.site || !s.there) continue;
+      if (!s.solid.visible || !s.site) continue;
       // From the wall to past the table, with the smoke that stands over it.
       const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 560 : s.site.hanging ? 215 : 95); // (the smoke of a great chimney drifts far, and a village in a gorge goes on across it)
-      if (frustum.intersectsSphere(ball)) {
+      const seen = frustum.intersectsSphere(ball); if (seen) {
         // Whoever comes near its gate sees every stone of it: over a few metres that takes the place of the plain one, point by point of the picture, and lies on it as long as both are there.
-        const e = camera.matrixWorld.elements, far = Math.hypot(e[12] + origins.x - s.doorX, e[14] + origins.z - s.doorZ), k = numbers.waiting ? 0 : smooth(NEAR.from, NEAR.from - NEAR.over, far) * Math.min(1, s.shown);
+        const e = camera.matrixWorld.elements, far = Math.hypot(e[12] + origins.x - s.doorX, e[14] + origins.z - s.doorZ), k = !doorway.ready || !s.built ? 0 : smooth(NEAR.from, NEAR.from - NEAR.over, far) * Math.min(1, s.shown);
         s.own.uNear.value = k; s.door.visible = k > 0;
         if (k > 0) { numbers.triangles += s.door.geometry.index!.count / 3; numbers.calls++; }
         if (k >= 1) { const g = s.solid.geometry, { start, count } = g.drawRange; if (start === s.kit.under) { g.setDrawRange(start + s.kit.gate, count - s.kit.gate); numbers.triangles -= s.kit.gate / 3; } }
-        continue;
       }
+      if (seen || !s.there) continue;
       // (The beams of a lighthouse sweep far over whoever has it behind them.)
       const beams = s.site.light?.light.lit && ((uniforms.uNight?.value as number) ?? 0) > 0.02;
       s.solid.visible = s.holes.visible = s.inner.visible = false; if (!beams) s.outer.visible = s.again.visible = false;

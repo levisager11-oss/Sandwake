@@ -146,7 +146,7 @@ export interface Doorway {
   /** One before the gate of a haven, not seen yet. `own` says where it stands (`uDoor`: x, the top of the table, z in the haven's own space, and how it is turned), how much of it is there (`uNear`), whether somebody lives behind it (`uOld`), and of what stone it is (`uStone`). */
   put(shared: Record<string, IUniform>, own: Record<string, IUniform>): Mesh<BufferGeometry, ShaderMaterial>;
   /** Goes on building until a time (ms); true when both are there. */
-  build(until: number): boolean;
+  build(until: number): boolean; readonly ready: boolean;
   /** Which of the two stands before a haven. */
   readonly shapes: readonly [BufferGeometry, BufferGeometry];
   dispose(): void;
@@ -163,6 +163,7 @@ export function createDoorway(): Doorway {
   return {
     shapes,
     put(shared, own) { const m = new Mesh<BufferGeometry, ShaderMaterial>(shapes[0], doorwayMaterial(shared, own, { half: HALF, bow: BOW, thick: THICK, end: ROOMY.end, lamps: LAMPS })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; return m; },
+    get ready() { return !run; },
     build(until) { while (run) { if (run.next().done) { run = null; break; } if (performance.now() >= until) return false; } return true; },
     dispose() { for (const g of shapes) g.dispose(); },
   };
