@@ -1268,7 +1268,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           put(on); const making = await fly(20, () => { stay.near(h, stage.time); return stay.open(h); }), ready = performance.now() - began; if (!stay.open(h)) { put(sat); return null; }
           guest = h; stay.enter(h); await fly(2);
           // Once through the hall, then the same looking up.
-          let k = 0; const round = async (seconds: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 4.4), { pitch, vx: 0, vz: 0 }); return false; });
+          /* (Every time the same way from the same place, by the clock and not by the picture: else one stretch of the hall would be compared with another.) */ let k = 0; const round = async (seconds: number, pitch: number): Promise<Flown> => { const from = performance.now(); return fly(seconds, () => { k = (performance.now() - from) / 1000; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 4.4), { pitch, vx: 0, vz: 0 }); return false; }); };
           const walks = await round(4, 0.05), up = await round(2, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
           { const day = stage.time; stage.time = NIGHT; await round(0.6, 0.05); rooms.push(["by night", await round(2.5, 0.05)]); stage.time = day; }
           // Where that is not smooth: the same without one part of the picture after the other.
