@@ -31,6 +31,11 @@ describe("a device that measures itself", () => {
     const d = device(16.7), good = await measure(d.subject, () => {}); expect(d.hours[0]).toBe(DAY); expect(d.hours.at(-1)).toBe(null); expect(d.hours).toContain(NIGHT); expect(good).toMatch(/^at 13 and 21\.2 o'clock \(it was 20\.5\)/); expect(good).toContain("coast haven 16.7/17/17 0% w1.0, by night"); expect(good).not.toContain("once more");
     const bad = await measure(device(25).subject, () => {}); expect(bad).toMatch(/dunes at the end[^]*once more: dunes haven 25\.0[^]*once more: coast haven 25\.0[^]*once more: dunes hall 25\.0/);
   });
+  it("does slow rooms and lands once more as well, and tells only of those", async () => {
+    const d = device(16.7), all = d.subject.visit; let goes = 0; d.subject.visit = async (...x) => { const v = (await all(...x))!; goes++; v.rooms = [["loft", { ms: Array(20).fill(23), work: [1] }], ["forge-b", v.walks]]; return v; };
+    const said = await measure(d.subject, () => {}); expect(goes).toBe(2); expect(said).toMatch(/once more: dunes rooms loft 23\.0/); expect(said.split("once more")[1]).not.toContain("forge-b"); expect(said).not.toContain("once more: dunes hall");
+    expect(await measure(device(25).subject, () => {})).toMatch(/once more: coast, inside 25\.0/);
+  });
   it("says what was new in a picture that stood still, and nothing about the rest", () => {
     const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };
     expect(heldBy(3.25, 128.4, was, { ...was, programs: 62, textures: 39, work: 71.6 })).toBe("3.3s 128ms (work 72, programs +2, textures -1)");

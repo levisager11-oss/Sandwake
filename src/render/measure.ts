@@ -82,6 +82,7 @@ export async function measure({ stage, put, fly, visit, insides, hour }: Subject
       const s = Math.sin(b.heading), c = -Math.cos(b.heading);
       put(b.x + s * 9000, b.z + c * 9000, b.heading, 120); step(land + ", inside"); await fly(2.5);
       const whole = await fly(5); out.push("inside " + told(whole));
+      if (mean(whole.ms) > SMOOTH) once.push([land + ", inside", async () => { put(b.x + s * 9000, b.z + c * 9000, b.heading, 120); await fly(2.5); return told(await fly(5)); }]);
       // Where that is not smooth the device says itself what it is: the same flight again, each time without one part of the picture.
       if (mean(whole.ms) > SMOOTH) for (const [name, part] of [["steam", [stage.over]], ["ground", [stage.parts.sand]], ["things", stage.still]] as [string, readonly Object3D[]][]) {
         step(land + ", without " + name, true); put(b.x + s * 9000, b.z + c * 9000, b.heading, 120);
@@ -107,7 +108,13 @@ export async function measure({ stage, put, fly, visit, insides, hour }: Subject
       }
       lines.push(out.join(", "));
     }
-    for (const b of insides()) { const kind = kindBehind(b); step("inside: " + kind); const v = await visit(b, fly); if (v && [v.walks, v.up, ...v.rooms.filter(([n]) => n === "by night").map(([, f]) => f)].some((f) => mean(f.ms) > SMOOTH)) once.push([kind + " hall", async () => { const w = await visit(b, fly, true); return w ? told(w.walks) + w.rooms.map(([n, f]) => ", " + n + " " + told(f)).join("") : "stayed shut"; }]); lines.push(v ? kind + " hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) + v.rooms.map(([n, f]) => "\n" + n + ": " + told(f)).join("") : kind + " hall: stayed shut"); }
+    for (const b of insides()) {
+      const kind = kindBehind(b); step("inside: " + kind); const v = await visit(b, fly), slow = (f: Flown): boolean => mean(f.ms) > SMOOTH, hall = !!v && [v.walks, v.up, ...v.rooms.filter(([n]) => n === "by night").map(([, f]) => f)].some(slow);
+      // (Of the rooms round it only those that were slow are told of again.)
+      const late = v ? v.rooms.filter(([n, f]) => !n.includes(" ") && slow(f)).map(([n]) => n) : []; if (!hall && late.length) once.push([kind + " rooms", async () => { const w = await visit(b, fly); return w ? w.rooms.filter(([n]) => late.includes(n)).map(([n, f]) => n + " " + told(f)).join(", ") : "stayed shut"; }]);
+      if (hall) once.push([kind + " hall", async () => { const w = await visit(b, fly, true); return w ? told(w.walks) + w.rooms.map(([n, f]) => ", " + n + " " + told(f)).join("") : "stayed shut"; }]);
+      lines.push(v ? kind + " hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) + v.rooms.map(([n, f]) => "\n" + n + ": " + told(f)).join("") : kind + " hall: stayed shut");
+    }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
     // Whatever was not smooth is done once more: a phone that was busy with something else for a while is not a haven that costs too much.
     for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }
