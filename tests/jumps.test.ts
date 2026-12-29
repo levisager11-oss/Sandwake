@@ -102,7 +102,7 @@ describe("on the way to a haven", () => {
     const at = (far: number): [number, number] => [haven.x - dx * far, haven.z - dz * far];
     let far = 7000; const [x0, z0] = at(far);
     for (let n = 0; n < 30000; n++) { model.update(haven, null, x0, z0, origin, 0, 1 / 60, 200); if (n > 5 && !model.numbers.waiting) break; }
-    const [holes, solid, , outer] = model.group.children as Mesh<InstancedBufferGeometry, ShaderMaterial>[], folk = model.group.children[8] as Mesh<InstancedBufferGeometry, ShaderMaterial>;
+    const [, holes, solid, , outer] = model.group.children as Mesh<InstancedBufferGeometry, ShaderMaterial>[], folk = (model.group.children as Mesh<InstancedBufferGeometry, ShaderMaterial>[]).find((m) => m.material.uniforms.uCrowd)!;
     let was: { corners: number; from: number; folk: boolean; holes: boolean; shares: number[] } | null = null, exchanged = 0;
     for (let n = 0; far > 60; n++) {
       far -= 110 / 30; const [x, z] = at(far); model.update(haven, null, x, z, origin, n / 30, 1 / 30, 200);

@@ -4,6 +4,7 @@ import { GLSL3, ShaderMaterial, type IUniform } from "three";
 import { GATE } from "../../inside/table";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { GRAIN, RUST, STONE, TIMBER } from "../rocks/skins";
+import { TURN_GLSL } from "../sure.glsl";
 import * as K from "./kit";
 import { CALLS_GLSL, CAST_GLSL, PLACE_GLSL } from "./solid";
 
@@ -42,6 +43,7 @@ vec3 unset(vec3 p) { float c = cos(uDoor.w), s = sin(uDoor.w); return vec3(c * p
 /** Along a line of a given half width, soft where the picture is too coarse for it. */
 float line(float x, float wide, float w) { return (1.0 - smoothstep(wide - w, wide + w, abs(x))) * min(1.0, wide / w); }
 /** How far a place in the plane of the wall lies inside of the arch (m; less than 0: outside). */
+${TURN_GLSL}
 float inside_(vec2 p) { vec2 q = vec2(p.x, max(p.y - ${f(z.bow)}, 0.0)); return ${f(z.half)} - length(q); }
 
 // How much of the sun is left after what the gate throws on itself: the roof's edge, the lamps, and for all that lies behind the wall the arch. (p, l: in its own space.)
@@ -70,7 +72,7 @@ vec3 stair(vec3 d, vec2 at, vec3 warm, vec3 day) {
   if (up < -1e-4) { float i = floor(max(0.0, (RISE - from.y) / up * d.z) / TREAD), low = min(d.y, -1e-4); vec3 h = (-RISE * vec3(i, i + 1.0, i + 2.0) - from.y) / low, q = h * d.z, ends = TREAD * vec3(i + 1.0, i + 2.0, i + 3.0); ts = q.x < ends.x ? h.x : q.y < ends.y ? h.y : h.z; }
   float t = min(min(tw, tz), ts); vec3 h = from + d * t; bool tread = t == ts, end = t == tz; float y = h.y + FALLS * h.z; // (how high over the slope)
   // Its stones: in courses along the walls, in rings in the vault.
-  float round_ = atan(max(y - SPRING, 0.0), abs(h.x)) * SIDE; vec2 q = tread ? h.xz * vec2(1.0, 1.0) : end ? h.xy : vec2(h.z, min(y, SPRING) + round_), s = tread ? vec2(0.9, TREAD) : vec2(0.52, 0.27), w = q / s; float row = floor(w.y); w.x += 0.5 * mod(row, 2.0) + 0.3 * dice(vec2(row, 3.0));
+  float round_ = turnOf(vec2(abs(h.x), max(y - SPRING, 0.0))) * SIDE; vec2 q = tread ? h.xz * vec2(1.0, 1.0) : end ? h.xy : vec2(h.z, min(y, SPRING) + round_), s = tread ? vec2(0.9, TREAD) : vec2(0.52, 0.27), w = q / s; float row = floor(w.y); w.x += 0.5 * mod(row, 2.0) + 0.3 * dice(vec2(row, 3.0));
   float each = dice(vec2(floor(w.x), row)), fine = clamp(1.4 - 0.22 * h.z, 0.0, 1.0); vec2 e = (0.5 - abs(fract(w) - 0.5)) * s; float joint = tread ? 0.0 : (1.0 - smoothstep(0.001, 0.009 + 0.004 * h.z, min(e.x, e.y))) * fine;
   vec4 S = textureLod(uSkins, vec3(q / 1.9 + 0.2, ${STONE}.0), 1.0 + 0.5 * h.z), g = textureLod(uSkins, vec3(q / 0.7 + each, ${GRAIN}.0), 1.2 + 0.6 * h.z);
   vec3 wall = mix(uStone * 1.05, vec3(0.62, 0.53, 0.41), 0.4) * (0.62 + 0.52 * S.a + 0.42 * (g.a - 0.5) + 0.30 * (each - 0.5)) * (1.0 - 0.42 * joint), n = tread ? vec3(0.0, 1.0, 0.0) : end ? vec3(0.0, 0.0, -1.0) : y < SPRING ? vec3(-sign(h.x), 0.0, 0.0) : -normalize(vec3(h.x, y - SPRING, 0.0));
