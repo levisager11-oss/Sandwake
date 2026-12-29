@@ -26,6 +26,10 @@ export interface Look {
   unlit?: boolean;
   /** Bright sky behind its open windows. */
   windows?: boolean;
+  /** How much of the light outside comes into the house, that of the sky and that of the sun (or the moon): by how high that stands, and how far the night has come. `pale`: how much of the colour of the sky is lost on its way. Without it: all of it, always. */
+  comes?(up: number, night: number): readonly [sky: number, sun: number, pale: number];
+  /** For people and moving things: how much of the light of the lamps is left at a place, by how much of it there is, and how far the night has come; if its walls do the same (`own.last`). */
+  deepens?(lamps: number, night: number): number;
   /** GLSL before `main` of its walls; in it, once their stuff is known (`colour`, `slope`, `smooth_`, `g`, `lay`); and at its end, once their light is (`c`, `N`, `v`, `sky`, `lamps`, `sun`, `light`). */
   own?: { head?: string; stuff?: string; /** What glows (`glows`), if it is more than `vGlow` in a few clouds. */ glows?: string; last?: string; /** The same as `last`, and before it, but only for walls and what stands still: panes, light on a ceiling. (What moves need not know of it.) */ still?: string; /** GLSL before `main` of its vertices, and where whatever hangs is moved (`p`, `lay`, `free`: from 5 on it is nothing of what the others have): a door of planks, say. */ moves?: { head: string; how: string } };
   /** GLSL: `void many(inout vec3 at, inout vec3 up, vec3 put)` puts one of many moving things into its place. */

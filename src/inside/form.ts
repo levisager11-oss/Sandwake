@@ -20,6 +20,8 @@ export interface Surface {
   behind?: boolean;
   /** It glows by itself: glowing iron, a block of salt with a lamp behind it. Light of the same kind as that of the lamps, as white as 1 looks a white wall in the light 1. */
   gives?: P3;
+  /** What glows stands so near a wall that its light has to be looked for from all over it, and not as if it came from a lamp in its middle. */
+  broad?: boolean;
   /** It is thin, and daylight shines through it: so much of what falls on its other side comes in here, in all directions. */
   lets?: P3;
   /** Many small things that hang free (crystals on a bough, leaves): they have no piece of the light map and take the light of the place they are at. */
