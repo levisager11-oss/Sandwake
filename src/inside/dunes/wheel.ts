@@ -48,8 +48,8 @@ export const greatWheel = (): Surface[] => made((m) => {
 });
 /** The wheel with the handles, on the end of the axle: eight spokes that stand out beyond its rim. Whoever has built it had once built ships. */
 export const handWheel = (): Surface[] => made((m) => {
-  const x = WHEEL.hand + 0.42, R = 0.50; m.turnedAlong("hand hub", BRASS, [x - 0.07, 0, 0], [[0.001, 0], [0.085, 0.004], [0.10, 0.05], [0.10, 0.09], [0.07, 0.135], [0.001, 0.14]]); m.add("hand rim", WOOD, 40, 10, (u, v) => { const a = TAU * u, b = TAU * v, q = R + 0.034 * Math.cos(b); return [x + 0.030 * Math.sin(b), Math.sin(a) * q, Math.cos(a) * q]; }, (_, u, v) => [u * TAU * R, v * 0.2]);
-  m.add("hand band", BRASS, 40, 6, (u, v) => { const a = TAU * u, b = Math.PI * (v - 0.5), q = R + 0.012 * Math.sin(b); return [x + 0.031 + 0.004 * Math.cos(b), Math.sin(a) * q, Math.cos(a) * q]; });
+  const x = WHEEL.hand + 0.42, R = 0.50; m.turnedAlong("hand hub", BRASS, [x - 0.07, 0, 0], [[0.001, 0], [0.085, 0.004], [0.10, 0.05], [0.10, 0.09], [0.07, 0.135], [0.001, 0.14]]); m.add("hand rim", WOOD, 36, 8, (u, v) => { const a = TAU * u, b = TAU * v, q = R + 0.034 * Math.cos(b); return [x + 0.030 * Math.sin(b), Math.sin(a) * q, Math.cos(a) * q]; }, (_, u, v) => [u * TAU * R, v * 0.2]);
+  m.add("hand band", BRASS, 36, 4, (u, v) => { const a = TAU * u, b = Math.PI * (v - 0.5), q = R + 0.012 * Math.sin(b); return [x + 0.031 + 0.004 * Math.cos(b), Math.sin(a) * q, Math.cos(a) * q]; });
   for (let k = 0; k < 8; k++) { const a = TAU * k / 8, d: P3 = [0, Math.sin(a), Math.cos(a)]; m.log("hand spoke " + k, WOOD, [x, d[1] * 0.08, d[2] * 0.08], [x, d[1] * R, d[2] * R], 0.019, 0.021, 8); m.turnedAlong("handle " + k, WOOD, [x, d[1] * (R + 0.03), d[2] * (R + 0.03)], [[0.014, 0], [0.024, 0.03], [0.017, 0.07], [0.026, 0.115], [0.021, 0.155], [0.001, 0.165]], d); }
 });
 /** One bucket with its piece of the chain, which runs through the origin; the bucket hangs outside of it. */
