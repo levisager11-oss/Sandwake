@@ -5,7 +5,7 @@ import { Matrix4, Euler, HalfFloatType, NoToneMapping, PCFShadowMap, Perspective
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
-import { createCarrier, MOST, type Piece } from "./pieces";
+import { createCarrier, deliver, type Piece } from "./pieces";
 import { all, drawOnce, oneByOne, overAll, type Used } from "./early";
 import { buildEach, kinds, type Built } from "./builder";
 import { createGround } from "./ground";
@@ -291,11 +291,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const soon: { mesh: Mesh; above: boolean; into: Scene; done: () => void }[] = [];
   /** What of it is large goes to the graphics card before that, so much with each picture (pieces.ts). */
   const carry = createCarrier(renderer, camera), pieces: (Piece & { of: Object3D; into: Scene })[] = [];
-  function carries(): boolean {
-    let much = 0, some = false; while (pieces.length && (!some || much + pieces[0].bytes <= MOST)) { const p = pieces.shift()!; if (p.bytes && sceneOf(p.of) !== p.into) continue; p.go(); much += p.bytes; some ||= p.bytes > 0; } return some;
-  }
   function useOne(): void {
-    if (carries()) return;
+    if (deliver(pieces, (p) => sceneOf(p.of) === p.into)) return;
     let one = soon.shift(); /* (A house that has been let go of meanwhile is not taken up again.) */ while (one && !one.above && sceneOf(one.mesh) !== one.into) { one.done(); one = soon.shift(); } if (!one) return;
     const { target } = post;
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
@@ -449,7 +446,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       const into = sceneOf(things);
       if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
       else {
-        const all = carry(things).map((p) => ({ ...p, of: things, into })), there = all.length ? new Promise<void>((done) => { pieces.push(...all, { bytes: 0, go: done, of: things, into }); }) : null;
+        const all = carry(things).map((p) => ({ ...p, of: things, into })), there = all.length ? new Promise<void>((done) => { pieces.push(...all, { bytes: 0, go: () => { done(); return false; }, of: things, into }); }) : null;
         await late(things).catch(() => {}); await there;
       }
       await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, done }); })));

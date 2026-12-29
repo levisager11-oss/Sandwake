@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DataArrayTexture, DataTexture, Mesh, PerspectiveCamera, RawShaderMaterial, RGBAFormat, RGFormat, Texture, type WebGLRenderer } from "three";
 import { describe, expect, it } from "vitest";
-import { createCarrier, MOST, strips } from "../src/render/pieces";
+import { createCarrier, deliver, MOST, strips, type Piece } from "../src/render/pieces";
 
 /** A graphics card that only writes down what it is sent. */
 function card() {
@@ -21,5 +21,18 @@ describe("what goes to the graphics card a little at a time", () => {
     for (const t of [flat, pile]) { expect(c.got.get(c.known.get(t)!.__webglTexture!)).toEqual((t.image as unknown as { data: Uint8Array }).data); expect(t.source.dataReady).toBe(true); } expect(c.known.has(little)).toBe(false); expect(c.known.has(empty)).toBe(false); expect(c.mips).toBe(1); expect(c.points).toEqual([g.attributes.position, g.index]); expect(c.largest).toBeLessThanOrEqual(MOST);
     // Asked for once more there is nothing left to do; and a map somebody has let go of in between is not filled any more.
     expect(carry(m)).toHaveLength(0); const other = new DataTexture(noise(1024 * 1024 * 2), 1024, 1024, RGFormat); other.needsUpdate = true; const some = carry(new Mesh(new BufferGeometry(), new RawShaderMaterial({ uniforms: { a: { value: other } } }))); some[0].go(); const id = c.known.get(other)!.__webglTexture!, half = c.got.get(id)!.slice(); c.known.delete(other); for (const p of some.slice(1)) p.go(); expect(c.got.get(id)).toEqual(half);
+  });
+  it("when the graphics card has forgotten everything (a phone that was put away), maps still arrive whole", () => {
+    const c = card(), carry = createCarrier(c.renderer, new PerspectiveCamera()), one = (): DataTexture => { const t = new DataTexture(noise(1024 * 1024 * 2), 1024, 1024, RGFormat); t.needsUpdate = true; return t; }, hung = (t: Texture): Mesh => new Mesh(new BufferGeometry(), new RawShaderMaterial({ uniforms: { a: { value: t } } })), before = one(), after = one(); for (const p of carry(hung(before))) p.go();
+    // (Three.js begins new books then.)
+    const books = new Map<object, { __webglTexture?: object; __version?: number }>(); (c.renderer as unknown as { properties: unknown }).properties = { has: (o: object) => books.has(o), get: (o: object) => { let k = books.get(o); if (!k) books.set(o, k = {}); return k; } }; (c.renderer as unknown as { initTexture(t: Texture): void }).initTexture = (t) => { const id = {}; books.set(t, { __webglTexture: id, __version: t.version }); c.got.set(id, new Uint8Array((t.image as unknown as { data: Uint8Array }).data.length)); };
+    for (const t of [before, after]) { const all = carry(hung(t)); expect(all.length).toBeGreaterThan(1); for (const p of all) p.go(); expect(c.got.get(books.get(t)!.__webglTexture!)).toEqual((t.image as unknown as { data: Uint8Array }).data); }
+  });
+  it("goes on with what is begun even if the room it was for is let go of (others may have the same map), and begins nothing for it", () => {
+    const went: string[] = [], piece = (name: string, bytes: number, begun = false, does = true): Piece & { stays: boolean } => ({ bytes, begun, stays: !name.startsWith("x"), go() { if (does) went.push(name); return does; } }), stays = (p: Piece): boolean => (p as Piece & { stays: boolean }).stays;
+    const queue = [piece("x1", 100, true), piece("x2", 100, true), piece("x3", 100), piece("a", MOST - 250), piece("b", 100), { ...piece("done", 0), begun: false }];
+    expect(deliver(queue, stays)).toBe(true); expect(went).toEqual(["x1", "x2", "a"]); expect(deliver(queue, stays)).toBe(true); expect(went).toEqual(["x1", "x2", "a", "b", "done"]); expect(deliver(queue, stays)).toBe(false);
+    // What has nothing to do any more takes up no picture.
+    const idle = [...Array.from({ length: 50 }, (_, k) => piece("n" + k, MOST, true, false)), piece("c", MOST)]; expect(deliver(idle, stays)).toBe(true); expect(idle).toHaveLength(0); expect(went.at(-1)).toBe("c");
   });
 });
