@@ -2,6 +2,7 @@
 import { CLOTH, CURTAIN } from "../../inside/dunes/door";
 import { ASHLAR, PAINTED, WOVEN, type Room } from "../../inside/form";
 import type { IUniform } from "three";
+import type { Shown } from "./part";
 import { TURN_GLSL } from "../sure.glsl";
 import { PROBE_GLSL } from "./probe.glsl";
 
@@ -22,6 +23,8 @@ export interface Look {
   ends: string;
   /** How much dust there is in its air. */
   dust: number;
+  /** Its walls know what light hangs in the air before them, and draw it themselves: no tubes under its holes. */
+  air?: boolean;
   /** Its lamps are only worked out, none of them burns: what lies behind its walls is black. */
   unlit?: boolean;
   /** Bright sky behind its open windows. */
@@ -39,6 +42,8 @@ export interface Look {
   uniforms?(): Record<string, IUniform>;
   /** Whether the beam of a hole has met something at that place, `t` metres from its hole; for whom the walls and the floor of a plain room are not enough. */
   reach?(x: number, y: number, z: number, t: number, room: Room): boolean;
+  /** Hangs something of its own in the room, as soon as that is there: what one sees through its window. */
+  view?(room: Shown): void;
 }
 
 /** For all other rooms: a few round holes, and what hangs in the way of the light. `hole` tells how near a place in a wall lies to the next of them. */

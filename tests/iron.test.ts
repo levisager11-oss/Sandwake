@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ANCHOR } from "../src/inside/iron/anchor";
 import { beamAt, BREATHS, LUNG, lungAt, newBellows, turnBellows } from "../src/inside/iron/bellows";
 import { between, NODES, WAYS } from "../src/inside/iron/folk";
-import { BED, BRIDGE, DOORS, HALL, ironHall, LAND, LOOKOUT, LUNGS, RIVER, riverAt, SLAB, STAIR, THINGS, WHEEL } from "../src/inside/iron/hall";
+import { BED, BRIDGE, DOORS, HALL, HOLES, ironHall, LAND, LOOKOUT, LUNGS, RIVER, riverAt, roofAt, SLAB, STAIR, THINGS, WHEEL } from "../src/inside/iron/hall";
 import { HIDES, ironHouse } from "../src/inside/iron/house";
+import { outOf, shaftOf, stands } from "../src/inside/iron/shafts";
 import { raise, type Built } from "../src/inside/form";
 import type { House } from "../src/inside/house";
 import { keepOut } from "../src/inside/keep";
@@ -75,6 +76,19 @@ describe("the casting hall", () => {
     expect(many).toBeGreaterThan(500);
   });
   it("costs no more than it may", () => { expect(I.length / 3).toBeLessThan(45000); expect(room.surfaces.length).toBeLessThanOrEqual(256); });
+});
+
+describe("the light under the smoke holes", () => {
+  const sunAt = (high: number, turn: number): { x: number; y: number; z: number } => ({ x: Math.cos(high) * Math.sin(turn), y: Math.sin(high), z: Math.cos(high) * Math.cos(turn) });
+  it("goes as far as the thing it falls on, wherever the sun stands, and no farther", () => {
+    for (const high of [0.15, 0.35, 0.6, 0.95]) for (let k = 0; k < 12; k++) for (const [i, [x, z, r]] of HOLES.entries()) {
+      const s = sunAt(high, k * Math.PI / 6), f = shaftOf(i, s), [nx, ny] = outOf(i), what = `hole ${i}, sun ${high} ${k}`; if (s.x * nx + s.y * ny < 0.02) { expect(f.end, what).toBe(0); continue; }
+      expect(f.end, what).toBeGreaterThan(0.3); expect(f.end, what).toBeLessThan(60); expect(f.from, what).toBeLessThanOrEqual(f.to); expect(f.rest, what).toBeGreaterThanOrEqual(0); expect(f.rest, what).toBeLessThanOrEqual(1);
+      // Nothing stands in its middle before some of it is lost; and once all of it is, it goes no farther.
+      const at = (t: number): 0 | 1 | 2 => stands(x - s.x * t, roofAt(x) - s.y * t, z - s.z * t); for (let t = 0.4 + r * 2 / Math.max(0.2, s.x * nx + s.y * ny); t < f.from - 0.3; t += 0.3) expect(at(t), `${what} at ${t}`).not.toBe(1); if (f.rest === 0) expect(f.to, what).toBeLessThanOrEqual(f.end + 0.5);
+    }
+  });
+  it("is gone when the sun is", () => { expect(shaftOf(0, { x: 0.9, y: -0.2, z: 0.1 }).end).toBe(0); });
 });
 
 describe("the bellows", () => {

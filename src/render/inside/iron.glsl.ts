@@ -1,13 +1,15 @@
 // What is special about the casting hall of the ironworks for whoever draws it: where the sun falls through its smoke holes and its window, the river of iron that flows, cools and grows white with every breath of the bellows, and the smoke that glows round it.
 import { TURN_GLSL } from "../sure.glsl";
-import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, STAIR } from "../../inside/iron/hall";
+import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, SLAB, STAIR } from "../../inside/iron/hall";
 import { GEAR, LUNG } from "../../inside/iron/bellows";
 import { WAY } from "../../inside/iron/chain";
 import { CHAIN, LUNGS, WHEEL } from "../../inside/iron/hall";
 import { CAST, COALS, CRACK, CRUST, LAVA, LINKS, MELT, WASHED } from "../../inside/iron/kit";
+import { outOf } from "../../inside/iron/shafts";
 import { f, PLAIN_SUN, type Look } from "./room.glsl";
+import { Vector4 } from "three";
 
-const out = HOLES.map(([x]) => { const e = 0.02, s = (roofAt(x + e) - roofAt(x - e)) / (2 * e), l = Math.hypot(1, s); return [-s / l, 1 / l]; });
+const out = HOLES.map((_, i) => outOf(i));
 const V = (...v: number[]): string => `vec${v.length}(${v.map(f).join(", ")})`, list = (type: string, all: string[]): string => `${type}[${all.length}](${all.join(", ")})`;
 const SUN = /* glsl */`
 const vec4 HOLE[${HOLES.length}] = ${list("vec4", HOLES.map(([x, z, r]) => V(x, roofAt(x), z, r)))}; const vec2 OUT_[${HOLES.length}] = ${list("vec2", out.map((n) => V(...n)))};
@@ -15,9 +17,9 @@ const vec4 HOLE[${HOLES.length}] = ${list("vec4", HOLES.map(([x, z, r]) => V(x, 
 vec2 hole(vec3 q) { vec2 best = vec2(9.0, 0.0); for (int i = 0; i < ${HOLES.length}; i++) { float d = distance(q, HOLE[i].xyz); if (d - HOLE[i].w < best.x - best.y) best = vec2(d, HOLE[i].w); } return best; }
 float sunlit(vec3 p) {
   if (uSunAt.y <= 0.003) return 0.0; float lit = 0.0;
-  for (int i = 0; i < ${HOLES.length}; i++) { vec3 n = vec3(OUT_[i], 0.0); float o = dot(uSunAt, n); if (o < 0.05) continue; float t = dot(HOLE[i].xyz - p, n) / o; if (t < 0.05) continue; float d = distance(p + uSunAt * t, HOLE[i].xyz), soft = 0.012 + 0.0062 * t; lit = max(lit, smoothstep(HOLE[i].w + soft, HOLE[i].w - soft, d) * smoothstep(0.05, 0.25, o)); }
+  for (int i = 0; i < ${HOLES.length}; i++) { vec3 n = vec3(OUT_[i], 0.0); float o = dot(uSunAt, n); if (o < 0.05) continue; float t = dot(HOLE[i].xyz - p, n) / o; if (t < 0.05) continue; float d = distance(p + uSunAt * t, HOLE[i].xyz), soft = 0.012 + 0.0062 * t; lit = max(lit, smoothstep(HOLE[i].w + soft, HOLE[i].w - soft, d) * smoothstep(0.05, 0.25, o) * 0.60 * exp(-0.045 * t)); } // (Smoke takes some of it on its way.)
   // Or through the window beside the gate: near and far edge of it.
-  if (uSunAt.z > 0.02 && p.z < ${f(HALL.front)}) { float t0 = (${f(HALL.front)} - p.z) / uSunAt.z, t1 = (${f(HALL.front + 2)} - p.z) / uSunAt.z; vec2 x = p.x + uSunAt.x * vec2(t0, t1) - ${f(LOOKOUT.x)}, y = p.y + uSunAt.y * vec2(t0, t1) - ${f(LAND.y + LOOKOUT.sill)}, top = vec2(${f(LOOKOUT.high - 0.77)}) + 0.77 * sqrt(max(vec2(0.0), 1.0 - x * x / ${f(LOOKOUT.half ** 2)})); float e = 0.03 + 0.005 * t1; vec2 in_ = smoothstep(${f(LOOKOUT.half)} + e, ${f(LOOKOUT.half)} - e, abs(x)) * smoothstep(-e, e, y) * smoothstep(top + e, top - e, y); lit = max(lit, in_.x * in_.y); }
+  if (uSunAt.z > 0.02 && p.z < ${f(HALL.front)}) { float t0 = (${f(HALL.front)} - p.z) / uSunAt.z, t1 = (${f(HALL.front + 2)} - p.z) / uSunAt.z; vec2 x = p.x + uSunAt.x * vec2(t0, t1) - ${f(LOOKOUT.x)}, y = p.y + uSunAt.y * vec2(t0, t1) - ${f(LAND.y + LOOKOUT.sill)}, top = vec2(${f(LOOKOUT.high - 0.77)}) + 0.77 * sqrt(max(vec2(0.0), 1.0 - x * x / ${f(LOOKOUT.half ** 2)})); float e = 0.03 + 0.005 * t1; vec2 in_ = smoothstep(${f(LOOKOUT.half)} + e, ${f(LOOKOUT.half)} - e, abs(x)) * smoothstep(-e, e, y) * smoothstep(top + e, top - e, y); lit = max(lit, 0.42 * in_.x * in_.y); }
   if (lit > 0.0) {
     // The pillars stand in its way, and the landing.
     for (int i = -1; i <= 1; i += 2) { float X = float(i) * ${f(PILLARS.x)}, t = abs(uSunAt.x) > 1e-3 ? (X - p.x) / uSunAt.x : -1.0; if (t < 0.02 || abs(X - p.x) < ${f(PILLARS.half + 0.05)}) continue; vec3 q = p + uSunAt * t; float k = (q.z - ${f(PILLARS.z[3])}) / 5.0; if (q.y < ${f(PILLARS.high)} && k > -0.3 && k < 3.3 && abs(fract(k + 0.5) - 0.5) * 5.0 < ${f(PILLARS.half + 0.02)}) lit = 0.0; }
@@ -37,6 +39,38 @@ float clouds(vec2 p) { return cloud(p) * 0.55 + cloud(p * 2.13 + 7.1) * 0.29 + c
 vec3 heat(float t) { t = clamp(t, 0.0, 1.5); float a = t * t, b = a * a; return vec3(10.5 * a * (0.25 + 0.75 * t), 5.6 * b, 2.2 * b * b); }
 /** Smoke that glows round a light at q: how much of it one looks through on the way \`v\` from the eye, \`far\` metres long. */
 float glowing(vec3 q, float r, vec3 v, float far) { vec3 o = q - uEyeAt; float b = dot(o, v), h = sqrt(max(dot(o, o) - b * b, 0.0) + r * r); float a = far - b; return (a * inversesqrt(a * a + h * h) + b * inversesqrt(b * b + h * h)) / (h * h); }
+`;
+/** Daylight in the smoke: a slanting shaft under every hole, as wide as the sun sees that hole. What one looks through of each is worked out, not guessed: thin at its edge, and only as far as one sees. In it hang threads, as long as the light, and clouds that drift through; the farther down, the less is left of it,
+ * and it ends on what it falls on (`uShaft`, inside/iron/shafts.ts: from where on some of it is lost, where that ends, how much is left then, how far that goes). */
+const SHAFTS = /* glsl */`
+uniform vec4 uShaft[${HOLES.length}];
+vec3 shafts(vec3 o, vec3 d, float far) {
+  if (uSunAt.y <= 0.01) return vec3(0.0); float all = 0.0, most = 0.0; vec3 at = vec3(0.0), across = cross(uSunAt, d); across *= inversesqrt(max(dot(across, across), 1e-6));
+  for (int i = 0; i < ${HOLES.length}; i++) {
+    vec4 H = HOLE[i], S = uShaft[i]; vec3 n = vec3(OUT_[i], 0.0), q = o - H.xyz; float high = dot(uSunAt, n); if (high < 0.02) continue; n = normalize(n + 0.8 * uSunAt); float up = dot(uSunAt, n); // (A low sun slants through it, and lights the smoke that stands in the hole itself: the shaft is never as flat as a blade.)
+    // (Everything is seen from the hole: moved along the light into its plane.)
+    float qn = dot(q, n) / up, dn = dot(d, n) / up; vec3 a = q - uSunAt * qn, b = d - uSunAt * dn; float R = H.w * H.w * 1.12, A = max(dot(b, b), 1e-4), B = dot(a, b), C = dot(a, a), D = B * B - A * (C - R); if (D <= 0.0) continue; D = sqrt(D);
+    float e = abs(dn) < 1e-3 ? 1e-3 : dn, u0 = -qn / e, u1 = -(qn + S.w) / e, t0 = max(max((-B - D) / A, 0.0), min(u0, u1)), t1 = min(min((-B + D) / A, far), max(u0, u1)), l = t1 - t0; if (l <= 0.0) continue;
+    float mid = 0.5 * (t0 + t1), s = -(qn + mid * dn), body = max(l * (1.0 - (C + mid * (2.0 * B + A * mid)) / R) - A * l * l * l / (12.0 * R), 0.0) * exp(-0.075 * s) * mix(1.0, S.z, smoothstep(S.x, S.y, s)) * smoothstep(0.02, 0.13, high);
+    all += body; if (body > most) { most = body; at = vec3(dot(q, across) / H.w, s, float(i) * 7.3); }
+  }
+  if (all <= 0.0) return vec3(0.0);
+  // (Where two of them cross one sees the threads of the brighter one.)
+  all *= (0.40 + 1.2 * cloud(vec2(at.x * 6.5 + at.z, at.y * 0.10 - uSeconds * 0.05)) * (0.55 + 0.9 * cloud(vec2(at.x * 17.0 + at.z, at.y * 0.16 + uSeconds * 0.04)))) * (0.45 + 1.1 * clouds(vec2(at.y * 0.50 - uSeconds * 0.10 + at.x * 0.8, at.x * 1.1 + at.z + uSeconds * 0.06)));
+  // (By the moon, too, one sees it.)
+  return uSunTint_ * vec3(0.74, 0.93, 1.20) * uDust * all * mix(2.4, 1.0, smoothstep(0.5, 4.5, uSunTint_.g)) * (0.60 + 1.2 * pow(max(dot(d, uSunAt), 0.0), 4.0));
+}
+`;
+/** The light that falls out of the room behind the bellows as its slab goes up (`uOpened`): under its edge, between the two lungs and out over the floor, a strip that grows with every breath until it lies at the feet of whoever turns the wheel. It is day in there, or a lamp and the moon: paler than all fire. */
+const DOOR_ = /* glsl */`
+uniform float uOpened;
+vec3 pale() { float l = max(uSkyTint.g, 0.02); return uSkyTint / l * (0.24 + 0.76 * smoothstep(0.0, 1.0, l)) * vec3(1.03, 1.0, 0.95) * 0.98 + uLampTint * vec3(0.62, 0.52, 0.40) * 0.55; }
+vec3 fromDoor(vec3 p, vec3 n) {
+  const vec3 S = ${V(SLAB.x, 2.95, HALL.back - 4.2)}; vec3 l = S - p; float d = length(l), far = p.z - ${f(HALL.back)}, k = far / (p.z - S.z), h = uOpened * ${f(SLAB.high + 0.06)}; if (far < 0.0) return vec3(0.0);
+  vec2 q = mix(p.xy, S.xy, k); float e = 0.02 + 0.028 * far, lit = smoothstep(h + e * 0.4, h - e, q.y) * smoothstep(${f(SLAB.half)} + e, ${f(SLAB.half)} - e, abs(q.x - S.x));
+  if (p.z > ${f(LUNGS.z)}) { float x = mix(p.x, S.x, (p.z - ${f(LUNGS.z)}) / (p.z - S.z)); lit *= smoothstep(0.74 + e * 0.6, 0.74 - e * 0.6, abs(x - ${f(LUNGS.mid)})); }
+  return pale() * lit * (0.10 + 0.90 * max(dot(n, l) / d, 0.0)) * 1.45 * exp(-0.065 * far);
+}
 `;
 /** What glows has a surface of its own, and no other light matters on it. */
 const LAST = /* glsl */`
@@ -69,9 +103,10 @@ const LAST = /* glsl */`
   if (vHow.z > 0.24 && vHow.w < 20.0 && R.y < -0.02) { float t = (vPos.y - ${f(RIVER.low)}) / -R.y; vec3 q = vPos + R * t; float d = abs(q.x - riverAt(clamp(q.z, -8.0, 5.0))), wide = 0.35 + 0.10 * t; float s = smoothstep(${f(RIVER.half)} + wide, 0.0, d) * smoothstep(-13.0, -10.0, q.z) * smoothstep(${f(BED.z1 + 1)}, ${f(BED.z1 - 3)}, q.z) / (1.0 + 0.25 * t); c += (0.05 + 0.6 * edge) * vHow.z * s * vec3(8.0, 2.9, 0.6) * uLampTint * (0.5 + g.a) * shade; }
   // What moves or hangs in the air has been told only how light it is where it is: the fire that lies below it, and how near, it finds out here.
   if (vLight.x == 0.0 && vHow.w < 20.0) { vec3 sum = vec3(0.0); for (int i = 0; i < 4; i++) { vec4 q = FIRES[i]; vec3 to_ = q.xyz - vPos; float d2 = dot(to_, to_) + 0.6; sum += q.w * max(dot(N, to_) * inversesqrt(d2) + 0.10, 0.0) / d2; } c += colour * shade * sum * vec3(1.0, 0.42, 0.12) * uLampTint; }
+  if (uOpened > 0.0 && vPos.z < -3.0) { if (vHow.w < 20.0 || vHow.w > ${f(CRACK - 0.5)}) c += colour * shade * fromDoor(vPos, N); c += pale() * uOpened * 0.055 * glowing(vec3(${f(SLAB.x)}, ${f(0.45 * SLAB.high)} * uOpened, ${f(HALL.back + 0.5)}), 0.9, -v, dist); }
   // Smoke hangs in the hall, and glows with the fire below, and with the day above.
   { vec3 w = -v; float a = glowing(vec3(${f(FURNACE.x)}, 1.9, -10.6), 1.1, w, dist) * 1.5 + glowing(vec3(${f(FURNACE.x)}, 0.9, -5.9), 0.9, w, dist) * 0.9 + glowing(vec3(-0.9, 0.5, -1.0), 1.3, w, dist) * 0.8 + glowing(vec3(0.0, 0.4, 7.0), 1.6, w, dist) * 0.9, b = glowing(vec3(1.1, 12.4, -8.2), 1.6, w, dist) + 0.6 * glowing(vec3(-1.3, 12.8, -1.4), 1.5, w, dist) + 0.6 * glowing(vec3(0.4, 12.6, 6.0), 1.9, w, dist);
-    c = c * exp(-0.008 * dist) + vec3(1.0, 0.42, 0.13) * uLampTint * a * 0.030 + uSkyTint * vec3(0.75, 0.95, 1.2) * b * 0.0040; }
+    c = c * exp(-0.008 * dist) + vec3(1.0, 0.42, 0.13) * uLampTint * a * 0.030 + uSkyTint * vec3(0.75, 0.95, 1.2) * b * 0.0040 + shafts(uEyeAt, w, dist); }
 `;
 /** In the rooms beside it: a bed of coals, and whatever else lies in a fire. */
 const COALS_ = /* glsl */`
@@ -91,13 +126,13 @@ const STUFF = /* glsl */`  if (vHow.w > 20.5) { slope = vec2(0.0); shade = 1.0; 
     slope = (g.rg - 0.5) * (1.6 + 2.2 * lime) * (1.0 - 0.7 * hands) + (n2 - 0.5) * 0.3 * lime; colour = vTint * (0.62 + 0.75 * n2) * mix(vec3(1.0), vec3(1.55, 0.95, 0.62), smoothstep(0.4, 0.7, clouds(vPos.xy * 3.1 + 11.0))); colour = mix(colour, vec3(0.47, 0.42, 0.34) * (0.55 + 0.75 * n2), lime * (1.0 - hands) * 0.85); colour = mix(colour, vec3(0.33, 0.295, 0.265), hands * 0.8); smooth_ = mix(0.30 * (1.0 - lime), 0.85, hands); shade = 0.75 + 0.25 * g.b;
   } else if (vHow.y < -0.5) {
     // Old limewash over black blocks: brushed on as high as an arm reaches, rubbed off where people lean and pass by, first from whatever stands out; brown from hands at the height of hands, and sooty above.
-    float hand = clouds(lay * vec2(1.1, 1.7) + 5.0), fine = clouds(lay * 8.5 + 2.0), left = vTint.r / ${f(WASHED.tint[0])}, tone = 0.56 + (g.a - 0.56) * 0.62;
+    float up_ = vPos.y - FOOT_, hand = clouds(lay * vec2(1.1, 1.7) + 5.0), fine = clouds(lay * 8.5 + 2.0), left = vTint.r / ${f(WASHED.tint[0])}, tone = 0.56 + (g.a - 0.56) * 0.62;
     // (Every stroke of the brush ends where the arm did, and dry: in streaks.)
     float stroke = lay.x / 0.13 + 0.6 * cloud(lay * vec2(3.0, 1.2)), top = 1.96 + 0.34 * (cloud(vec2(lay.x * 0.62, 3.0)) - 0.5) + 0.13 * (cloud(vec2(stroke, 7.0)) - 0.5), dry = 0.11 * (cloud(vec2(lay.x * 46.0, lay.y * 5.0)) - 0.5) * (0.4 + 1.2 * cloud(vec2(lay.x * 1.7, 19.0))) + 0.07 * (clouds(lay * 13.0) - 0.5) + 0.12 * (g.b - 0.6);
-    float cover = smoothstep(0.0, 0.05, left - 0.17 - 0.50 * hand - 0.32 * fine - 0.18 * g.b) * smoothstep(top + 0.03, top - 0.05, vPos.y - dry), high = smoothstep(0.9, 2.5, vPos.y + 0.7 * (hand - 0.5)), greasy = smoothstep(0.35, 0.75, vPos.y) * smoothstep(1.75, 1.2, vPos.y) * smoothstep(0.42, 0.68, clouds(lay * vec2(0.7, 1.3) + 21.0));
+    float cover = smoothstep(0.0, 0.05, left - 0.17 - 0.50 * hand - 0.32 * fine - 0.18 * g.b) * smoothstep(top + 0.03, top - 0.05, up_ - dry), high = smoothstep(0.9, 2.5, up_ + 0.7 * (hand - 0.5)), greasy = smoothstep(0.35, 0.75, up_) * smoothstep(1.75, 1.2, up_) * smoothstep(0.42, 0.68, clouds(lay * vec2(0.7, 1.3) + 21.0));
     // (It was done more than once: thin here, so that the stone darkens it, and thick there.)
     float thin = smoothstep(0.42, 0.70, clouds(lay * vec2(1.9, 2.4) + 33.0)), coat = smoothstep(0.47, 0.50, clouds(lay * vec2(0.55, 0.9) + 51.0));
-    vec3 lime = mix(vec3(0.60, 0.530, 0.440), vec3(0.51, 0.440, 0.350), coat) * (0.70 + 0.34 * hand + 0.16 * cloud(lay * vec2(4.0, 34.0))) * (0.80 + 0.36 * g.a) * mix(1.0, 0.45 + 0.65 * tone, thin * 0.75) * mix(vec3(1.0), vec3(0.72, 0.62, 0.50), greasy) * mix(vec3(0.58, 0.49, 0.40), vec3(1.0), smoothstep(0.0, 0.30 + 0.5 * fine, vPos.y)), rock = vec3(${LAVA.tint.map(f).join(", ")}) * (0.50 + 0.90 * tone) * (1.0 + 0.7 * smoothstep(0.35, 0.65, fine) * step(vPos.y, top));
+    vec3 lime = mix(vec3(0.60, 0.530, 0.440), vec3(0.51, 0.440, 0.350), coat) * (0.70 + 0.34 * hand + 0.16 * cloud(lay * vec2(4.0, 34.0))) * (0.80 + 0.36 * g.a) * mix(1.0, 0.45 + 0.65 * tone, thin * 0.75) * mix(vec3(1.0), vec3(0.72, 0.62, 0.50), greasy) * mix(vec3(0.58, 0.49, 0.40), vec3(1.0), smoothstep(0.0, 0.30 + 0.5 * fine, up_)), rock = vec3(${LAVA.tint.map(f).join(", ")}) * (0.50 + 0.90 * tone) * (1.0 + 0.7 * smoothstep(0.35, 0.65, fine) * step(up_, top));
     colour = mix(rock, lime, cover) * mix(vec3(1.0), vec3(0.56, 0.53, 0.50), high); slope *= mix(1.0, 0.55, cover); shade = mix(shade, mix(0.58, 1.0, smoothstep(0.0, 0.62, g.b)), cover); smooth_ = mix(smooth_, 0.02, cover);
   } else if (vHow.x > 12.5 && vHow.x < 13.5 && vHow.z < 0.025 && n.y > 0.6) {
     // Sand as the sea has left it: in ripples, with a sharp crest and a flat trough; but not where people walk.
@@ -142,9 +177,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
 }
 `;
 export const IRON: Look = {
-  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD, stuff: STUFF + HIGH, last: LAST }, dust: 0.0105, windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 } }),
-  ends: `vec3(0.74, 0.93, 1.20) * (0.35 + 0.65 * smoothstep(1.0, 7.0, vW.y)) * smoothstep(${f(HALL.back)}, ${f(HALL.back + 0.3)}, vW.z)`, panes: `vPos.y > 11.0 && n.y < -0.25`,
-  reach: (x, y, z) => Math.abs(x) > HALL.w || z < HALL.back || z > HALL.front || z > LAND.z && y < LAND.y || Math.hypot(x - FURNACE.x, z - FURNACE.z) < 2.6 && y < 10,
+  sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD + SHAFTS + DOOR_ + `#define FOOT_ ${f(LAND.y)} // (how high the floor lies on which its limewashed walls stand)\n`, stuff: STUFF + HIGH, last: LAST }, dust: 0.0095, air: true, ends: "0.0", windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 }, uOpened: { value: 0 }, uShaft: { value: HOLES.map(() => new Vector4()) } }), panes: `vPos.y > 11.0 && n.y < -0.25`,
 };
 /** The rooms beside it: a few round holes at most, coals, chains. */
-export const IRON_ROOM: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.010, stones: "iron", own: { head: HEAD, stuff: STUFF, last: COALS_ } };
+export const IRON_ROOM: Look = { sun: PLAIN_SUN, panes: "skin == 10 || skin == 11", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.010, stones: "iron", own: { head: HEAD + "#define FOOT_ 0.0\n", stuff: STUFF, last: COALS_ } };

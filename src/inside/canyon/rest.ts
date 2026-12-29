@@ -1,4 +1,4 @@
-// Where one rests in the hanging village: a room with light clay on its walls and carpets over its boards, the low table with the board for the game of stones, and at its end a low window from wall to wall with a thin cloth before it, that is full of light all day.
+// Where one rests in the hanging village: a room with light clay on its walls and carpets over its boards, the low table with the board for the game of stones, and at its end a low window almost from wall to wall, that is full of canyon and sky.
 import { mix, WOVEN, type Opening, type P3, type Room, type Stuff } from "../form";
 import { BRASS, CLAY, GLAZED, IRON, keepIn, picture } from "../things";
 import { board, cell, ceiling, DARK } from "./cell";
@@ -14,9 +14,9 @@ export function restRoom(): Room {
     back: [{ x: 0, y: F + 0.62, half: 1.72, tall: 1.20, tip: 0.42, deep: 0.42, wide: 2.0, high: 1.62, way: LIME, lip: 0.07 }], east: [{ x: az, y: F, half: 1.08, tall: 1.72, tip: 0.7, deep: 1.18, wide: 1.35, high: 2.05, way: LIME, lip: 0.08 }],
     west: [{ x: -18.35, y: F + 0.95, half: 0.24, tall: 0.55, tip: 1, deep: 0.24, wide: 0.40, high: 0.75, way: LIME, lip: 0.04 }, { x: -15.35, y: F + 0.95, half: 0.24, tall: 0.55, tip: 1, deep: 0.24, wide: 0.40, high: 0.75, way: LIME, lip: 0.04 }] }), { surfaces, lamps, m, k } = c, wov = (dye: P3, st = 0): Stuff => wool(dye, st);
   ceiling(c, w, z0, z1, high, [14.75, 15.85, 17.0, 18.15, 19.2]);
-  // The window: a lattice of thin poles, and before it the cloth, with the whole day behind it.
+  // The window: a lattice of thin poles, and behind it the canyon with the whole day in it (render/inside/canyon/outside.ts).
   k.logs("lattice", POLE, [...[-1.12, -0.35, 0.46, 1.18].map((x, i) => [[[x, F + 0.6, z1 + 0.30], [x + 0.03 * Math.sin(i * 5), F + 1.2, z1 + 0.29], [x + 0.05 * Math.sin(i * 3), F + 1.86, z1 + 0.30]], 0.024, 0.019] as const), [[[-1.75, F + 1.27, z1 + 0.32], [0, F + 1.25, z1 + 0.31], [1.75, F + 1.30, z1 + 0.32]], 0.017] as const], { round: 6, step: 3 });
-  m.add("light cloth", { skin: WOVEN, size: 0.62, tint: [0.80, 0.70, 0.54], shine: 0, rough: 1 }, 26, 5, (u, v) => [mix(1.82, -1.82, u), F + mix(0.55, 1.95, v), z1 + 0.40 + 0.022 * Math.sin(u * 31) + 0.012 * Math.sin(u * 83)], (_, u, v) => [u * 3.6, v * 1.4]); surfaces[surfaces.length - 1].lets = [0.44, 0.375, 0.27]; const openings: Opening[] = [{ kind: "window", turn: 0, near: z1, far: z1 + 0.34, wide: 3.3, low: F + 0.64, high: F + 1.80, aside: 0 }];
+  const openings: Opening[] = [{ kind: "window", turn: 0, near: z1, far: z1 + 0.34, wide: 3.3, low: F + 0.64, high: F + 1.80, aside: 0 }];
   for (const e of [-1, 1]) m.add(`side ${e} cloth`, wov(TERRA, 0.16), 14, 5, (u, v) => { const w_ = mix(0.40, 0.26, Math.sin(Math.PI * Math.min(1, (1 - v) * 1.3))), a = e < 0 ? 1.76 - u * w_ : -1.76 + (1 - u) * w_; return [a, F + mix(0.66, 1.92, v), z1 + 0.20 + 0.035 * Math.sin(u * 19 + e) * (1.2 - 0.5 * v)]; }, (_, u, v) => [u * 0.7, v * 1.3]);
   k.boxes("window seat", DARK, [board(0, F + 0.60, z1 + 0.10, 1.80, 0.30, 0.05)], { ends: true });
   // The bed in the niche, with somebody's blanket.

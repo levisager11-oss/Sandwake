@@ -68,7 +68,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   // A tube of light for every hole: round, and as long as it takes to a wall or the floor.
   const b = new InstancedBufferGeometry(), N = 14, L = 6, ring: number[] = [], index: number[] = []; for (let j = 0; j <= L; j++) for (let i = 0; i <= N; i++) { const a = i / N * Math.PI * 2; ring.push(Math.cos(a), Math.sin(a), j / L); if (i < N && j < L) { const o = j * (N + 1) + i; index.push(o, o + 1, o + N + 2, o, o + N + 2, o + N + 1); } }
   const from = new InstancedBufferAttribute(new Float32Array(holes.length * 4), 4), long = new InstancedBufferAttribute(new Float32Array(holes.length), 1); long.usage = 35048; b.setAttribute("aRound", new BufferAttribute(new Float32Array(ring), 3)); b.setIndex(index); b.setAttribute("aFrom", from); b.setAttribute("aLong", long); b.instanceCount = holes.length; holes.forEach((h, k) => from.setXYZW(k, h.at[0], h.at[1], h.at[2], h.r));
-  const beams = add(new Mesh(b, new RawShaderMaterial({ name: "beams", glslVersion: GLSL3, uniforms: own, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + BEAM_VERTEX, fragmentShader: beamFragment(look), ...glows, side: 1 })), 3); yield false;
+  const beams = look.air ? null : add(new Mesh(b, new RawShaderMaterial({ name: "beams", glslVersion: GLSL3, uniforms: own, vertexShader: "uniform mat4 viewMatrix, projectionMatrix, uRoom;\n" + BEAM_VERTEX, fragmentShader: beamFragment(look), ...glows, side: 1 })), 3); yield false;
   if (look.windows) {
     // Bright sky behind whatever is open: nothing else is as bright, and no crack between two walls may show it.
     const panes: number[] = []; for (const o of room.openings) if (o.kind === "window") { const s = Math.sin(o.turn), c = Math.cos(o.turn), r = o.far - 0.02, w = o.wide / 2 + 0.05, P = (x: number, y: number): number[] => [s * r - c * (x + o.aside), y, c * r + s * (x + o.aside)], [a, d, e, f0] = [P(-w, o.low), P(w, o.low), P(w, o.high + 0.1), P(-w, o.high + 0.1)]; panes.push(...a, ...d, ...e, ...a, ...e, ...f0); } else if (o.r > 1) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, d = (i + 1) / 24 * Math.PI * 2, r = o.r + 0.1; panes.push(o.at[0], o.at[1], o.at[2], o.at[0] + Math.cos(d) * r, o.at[1], o.at[2] + Math.sin(d) * r, o.at[0] + Math.cos(a) * r, o.at[1], o.at[2] + Math.sin(a) * r); }
@@ -110,7 +110,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
       // (`uFlare`: what works in the hall may let all its fires burn brighter for a moment. By day some of the lamps are out where there is daylight, and those that burn look pale beside the sun. A fire is never still.)
       const flare = own.uFlare.value as number, flick = fires.length ? 1 + 0.07 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 17.7 + 2) * Math.sin(t * 2.9) : 1, gust = own.uDraught.value as number - 1, burn = (room.burn[0] + (room.burn[1] - room.burn[0]) * night) * (1 - 0.5 * (own.uCold.value as number)) * flick * flare * (1 - 0.055 * gust * (1 + Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1) + 0.5 * Math.sin(t * 23))); lampTint.setRGB(burn * white[0], burn * white[1], burn * white[2]); u.uFlames.value = (0.75 + 0.25 * night) * (1 - 0.22 * (own.uCold.value as number));
       const [ds, dl] = told.usual; if (look.unlit) behind.setRGB(0, 0, 0); else behind.setRGB(0.6 * (ds[0] * skyTint.r + dl[0] * burn), 0.52 * (ds[1] * skyTint.g + dl[1] * burn), 0.4 * (ds[2] * skyTint.b + dl[2] * burn));
-      if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } beams.visible = at.y > 0.02; if (steam.length) { const [x, y, z] = steam[0].at, p = place(x, y + 0.9, z); (cloud.value as Color).setRGB(...[0, 1, 2].map((q) => 1.15 * (p[q] * [skyTint.r, skyTint.g, skyTint.b][q] + p[6 + q] * [lampTint.r, lampTint.g, lampTint.b][q])) as [number, number, number]); }
+      if (last.angleTo(at) > 0.012 || last.y < -1.5) { last.copy(at); mixSun(at); } if (beams) beams.visible = at.y > 0.02; if (steam.length) { const [x, y, z] = steam[0].at, p = place(x, y + 0.9, z); (cloud.value as Color).setRGB(...[0, 1, 2].map((q) => 1.15 * (p[q] * [skyTint.r, skyTint.g, skyTint.b][q] + p[6 + q] * [lampTint.r, lampTint.g, lampTint.b][q])) as [number, number, number]); }
     },
     probe(x, y, z, out, here = false) {
       const p = place(x, y, z), k = look.deepens?.(p[7], dark) ?? 1, day = [skyTint.r, skyTint.g, skyTint.b], sunny = [sunTint.r, sunTint.g, sunTint.b], lamp = [lampTint.r, lampTint.g, lampTint.b]; for (let q = 0; q < 3; q++) { out[q] = p[q] * day[q] + p[12] * sunny[q] * 0.9; out[6 + q] = p[6 + q] * lamp[q] * k; }
@@ -126,6 +126,6 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     },
     dispose() { for (const m of things) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } for (const m of maps) m.dispose(); group.clear(); group.removeFromParent(); },
   };
-  return shown;
+  look.view?.(shown); return shown;
 }
 export type { Object3D };

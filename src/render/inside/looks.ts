@@ -5,6 +5,7 @@ import { SAILS } from "../../inside/dunes/loft";
 import type { RoomName } from "../../inside/rooms";
 import { COAST_BOATS, COAST_HALL, COAST_HIDDEN, COAST_REST } from "./coast.glsl";
 import { CELL, HALL as CANYON, TIDE } from "./canyon.glsl";
+import { showView } from "./canyon/outside";
 import { DUNES } from "./dunes.glsl";
 import { IRON, IRON_ROOM } from "./iron.glsl";
 import { LEFT_HALL, LEFT_PAINTED, LEFT_ROOM } from "./left.glsl";
@@ -17,7 +18,7 @@ export { PLAIN };
 export const LOOKS: Partial<Record<RoomName, Look>> = {
   dunes: DUNES, "salt-hall": SALT_HALL, "salt-garden": SALT_GARDEN, "salt-pan": SALT_ROOM, "salt-rest": SALT_REST, "salt-shells": SALT_SHELLS,
   "coast-hall": COAST_HALL, "coast-rest": COAST_REST, "coast-boats": COAST_BOATS, "coast-hidden": COAST_HIDDEN,
-  "canyon-hall": CANYON, "canyon-rest": CELL, "canyon-dye": CELL, "canyon-wool": CELL, "canyon-tide": TIDE,
+  "canyon-hall": CANYON, "canyon-rest": { ...CELL, view: showView }, "canyon-dye": CELL, "canyon-wool": CELL, "canyon-tide": TIDE,
   "iron-hall": IRON, "iron-rest": IRON_ROOM, "iron-forms": IRON_ROOM, "iron-forge": IRON_ROOM, "iron-anchor": IRON_ROOM,
   "sea-stair": SEA_STAIR, "sea-cave": SEA_CAVE,
   "left-hall": LEFT_HALL, "left-hearth": LEFT_ROOM, "left-rest": LEFT_ROOM, "left-hidden": LEFT_PAINTED,
