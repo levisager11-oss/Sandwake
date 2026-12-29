@@ -84,3 +84,10 @@ Everybody has the house to themselves: rooms, people, what works, the tile and t
 - `tests/inside.test.ts` (no piece built inside out, light fits the form), and for the house what `tests/house.test.ts`, `tests/walkers.test.ts` and `tests/life.test.ts` do for the dunes: one can walk everywhere and out again, nobody is thrown, nobody is walked through, somebody shows the way, everybody finds back.
 - Look at pictures from the dev page (`dev/inside.html?kind=<kind>&house=0..2`, or `?room=<name>`), at 9, 13, 17.2 and 22 o'clock, from where one really stands (eyes at 1.62 m) and from 40 cm before things.
 - Every new shader is built and drawn with by Chrome's own compiler for Windows before anybody gets it.
+
+## How it gets onto the screen without a picture standing still
+
+- Whatever is large goes to the graphics card beforehand, in strips and one list of points at a time, 768 KB with a picture (`src/render/pieces.ts`; `stage.early` sees to it). The maps of a great room are up to 45 MB: all at once they held up an iPhone for a third of a second.
+- A room is seen, and its curtain drawn aside, only once its shaders are there and all of it has been drawn once, unseen (`Raising.shows`). Before, it was drawn as soon as it had been raised, and the picture stood still for half a second.
+- Whatever is hung in a room later (`hang`, `moving`, `late`) stays hidden until the same has happened to it (`Shown.fresh`; `reveal` in `stay.ts`). So nobody who writes `Works` has to think of it.
+- What is the same for a whole picture (where the eye is, where the sun stands) is worked out once by the processor and handed over, not for every point of the picture.

@@ -515,3 +515,8 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **The blue line down to the last sea** is a course of old glazed tiles in a frame of stone, with a wave drawn through all of them.
 - **The lantern in the abandoned haven** hangs from the crook of a staff that leans into the picture.
 - **Whoever turns the wheel over the well** sees water run round it in a gutter, long before the shell comes up.
+
+### After the first measurement of all insides (iPhone 17, 2026-12-29)
+
+- **Nearly everything runs at 60.** Three things did not: half a second of standstill soon after coming in (the side rooms were drawn before their shaders were there), a third of a second while a hall is made ready (all its maps at once), the hall of the ironworks at 42 pictures a second.
+- **The ironworks and the lighthouse seen from outside were slow one after the other in time**, together with everything in between, and what came after was not. That may have been the phone and not the picture. So the measurement now does whatever was slow once more at its end, tells which part of the picture costs the time, and always measures at the same two hours: 13 o'clock and at night.
