@@ -234,11 +234,11 @@ export const STUFF = /* glsl */`
   }
 #endif
 `;
-/** The gaps between the boards of the lowest floor, all of it that hangs in the air: they are as deep as the boards are thick, and light comes up through every one of them. Whoever looks along a gap looks down through it; aslant one sees only the edge of the next board, on which some of that light lies; where a joist lies below, nothing. */
+/** The gaps between the boards of the lowest floor, all of it that hangs in the air: they are as deep as the boards are thick, and light comes up through every one of them. Whoever looks along a gap looks down through it; aslant one sees only the edge of the next board, on which some of that light lies; where a joist lies below, nothing. (Only at one's feet: from farther off a bright line on the floor looks like a mistake.) */
 const GAPS = /* glsl */`
   if (skin == 11 && n.y > 0.9 && abs(vPos.y) < 0.02 && vPos.x < 3.4 && vPos.z < ${f(CLEFT.south)}) {
     float a = lay.y / 0.2, j = floor(a + 0.5), off = (a - j) * 0.2, h = fract(sin(j * 12.9898) * 43758.5453), w = 0.0026 + 0.0026 * h + 0.0014 * sin(vPos.z * 0.8 + j * 2.4), px2 = max(gap_, 0.0005), here = clamp((w + px2 * 0.5 - abs(off)) / px2, 0.0, 1.0) * min(1.0, 2.0 * w / px2);
-    if (here > 0.0) { float shift = -dot(v, normalize(B)) / max(v.y, 0.08) * 0.040, through_ = clamp(1.0 - abs(shift) / (2.0 * w), 0.0, 1.0), joist = smoothstep(0.62, 0.68, abs(fract((vPos.z + 0.35) / 1.45) - 0.5) * 1.45); vec3 below = glimpse(vPos, -v) * OUT;
+    if (here > 0.0) { float shift = -dot(v, normalize(B)) / max(v.y, 0.08) * 0.040, through_ = clamp(1.0 - abs(shift) / (2.0 * w), 0.0, 1.0) * smoothstep(3.2, 1.8, dist), joist = smoothstep(0.62, 0.68, abs(fract((vPos.z + 0.35) / 1.45) - 0.5) * 1.45); vec3 below = glimpse(vPos, -v) * OUT;
       c = mix(c, mix(colour * uSkyTint * 0.105 * dusk() * (1.0 - 0.65 * clamp(abs(shift) / 0.050, 0.0, 1.0)) + c * 0.25, below * 0.72, through_ * sqrt(through_)) * (1.0 - 0.85 * joist), here * (1.0 - smoothstep(3.0, 3.4, vPos.x))); }
   }
   // (What lies out there stands in the light of the canyon, not in that of the room: and what lies under the house in its shade.)
