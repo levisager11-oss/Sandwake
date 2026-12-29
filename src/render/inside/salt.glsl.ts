@@ -34,7 +34,7 @@ const PANES = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) {
   }
 `;
 /** What the salt of a wall is. Every block has been sawn from another place of the lake: milky, grey from many summers, rose, amber, or as clear as old ice; whole courses come from the same bed, and go round the house. Some have been put in later and are still white and full of saw marks.
- * In places water has run down, and salt has set in long folds; at the foot of the walls it grows. Whoever has made the courses (tools/stone/salt.py: the seeds 911 and 923) says where the joints are: `edges` between the courses, `cuts` in each of them. */
+ * At the foot of the walls it grows. Whoever has made the courses (tools/stone/salt.py: the seeds 911 and 923) says where the joints are: `edges` between the courses, `cuts` in each of them. */
 const COURSED = (name: string, edges: readonly number[], cuts: readonly (readonly number[])[]): string => {
   const rows = cuts.length, wide = Math.ceil(Math.max(...cuts.map((c) => c.length)) / 4), pick = (g: (k: number) => string): string => cuts.map((_, k) => k < rows - 1 ? `r < ${f(k + 0.5)} ? ${g(k)} : ` : g(k)).join("");
   return `vec2 ${name}(vec2 q) { float u = fract(q.x), v = fract(q.y), r = ${edges.map((e) => `step(${f(e)}, v)`).join(" + ")}, i = 0.0, n = ${pick((k) => f(cuts[k].length))};
@@ -49,7 +49,7 @@ vec3 diced(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
 const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
   if (skin == 10 || skin == 11) {
     bool large = skin == 10; vec2 q = lay / (large ? vec2(4.8, 2.4) : vec2(3.2, 1.6)); q.x += 0.381 * floor(q.y); vec2 id = large ? blockAt(q) : smallAt(q); vec3 d = diced(id + 0.5), bed = diced(vec2(id.y + 5.0, large ? 1.5 : 7.5));
-    float far_ = textureGrad(uStone, vec3(lay * vec2(0.046, 0.020) + 0.3, 2.0), lx * vec2(0.046, 0.020), ly * vec2(0.046, 0.020)).a - 0.62, cloud = textureGrad(uStone, vec3(lay * vec2(0.30, 0.60) + d.yz * 5.0, 2.0), lx * vec2(0.30, 0.60), ly * vec2(0.30, 0.60)).a - 0.62, much = clamp(0.75 + 5.0 * far_, 0.25, 1.35) * (large ? 1.0 : 0.62);
+    float far_ = 0.055 * sin(lay.x * 0.83 + 1.7 * sin(lay.x * 0.31 + lay.y * 0.4) + 0.5 * lay.y) + 0.035 * sin(lay.x * 1.9 - lay.y * 1.3), cloud = textureGrad(uStone, vec3(lay * vec2(0.30, 0.60) + d.yz * 5.0, 2.0), lx * vec2(0.30, 0.60), ly * vec2(0.30, 0.60)).a - 0.62, much = clamp(0.75 + 5.0 * far_, 0.25, 1.35) * (large ? 1.0 : 0.62);
     // (All of it is white, more or less; what colour there is lies in clouds and along the years of a block. Two or three courses are of rose salt, all round the house.)
     float rosy = (large ? step(0.60, bed.x) : 0.45 * step(0.72, bed.x)) * (0.35 + 0.75 * d.x) + 0.55 * step(0.90, d.x), years = 1.0 - smoothstep(0.42, 0.66, g.a), rose = clamp((rosy * (0.62 + 3.6 * cloud) + 0.30 * rosy * years) * much, 0.0, 1.0), amber = clamp(((d.y - 0.62) * 1.5 + 3.0 * cloud + 0.35 * years) * much, 0.0, 1.0) * (1.0 - rose) * step(0.5, d.y), clear = smoothstep(0.86, 0.90, d.z) * (1.0 - 0.7 * rose), fresh = step(d.z, 0.055);
     vec3 is = mix(vec3(1.075, 1.08, 1.085), vec3(1.0, 0.985, 0.95), d.y); is *= mix(vec3(1.0), vec3(1.0, 0.86, 0.80), rose); is *= mix(vec3(1.0), vec3(1.0, 0.93, 0.80), amber * 0.8); is *= mix(1.0, 0.86, clear); colour = mix(colour, vec3(dot(colour, vec3(0.3, 0.5, 0.2))) * vec3(0.99, 1.0, 1.02), 0.62) * is; smooth_ = mix(smooth_, 0.28, clear); slope *= 1.0 - 0.45 * clear;
@@ -58,12 +58,8 @@ const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
     float joint = 1.0 - smoothstep(0.05, 0.30, g.b); shade = mix(shade, 1.0, 0.58); colour = mix(colour, vec3(0.84, 0.835, 0.82) * (0.80 + 0.4 * d.y), joint * 0.55);
     if (large) {
       float saw = sin((lay.x * (d.y - 0.5) * 0.7 + lay.y) * 260.0) * clamp(0.012 / max(length(vec2(ly.y, lx.y)), 1e-5) - 0.4, 0.0, 1.0); slope.y += saw * fresh * 0.35; colour = mix(colour, vec3(0.90, 0.90, 0.89) * (0.94 + 0.05 * saw), fresh * 0.6);
-      // Where water has run down.
-      float here = 0.5 + 0.5 * sin(lay.x * 0.61 + 2.0 * sin(lay.x * 0.23)); vec4 run = textureGrad(uStone, vec3(lay * vec2(0.50, 0.105) + 0.17, 2.0), lx * vec2(0.50, 0.105), ly * vec2(0.50, 0.105)), sheet = textureGrad(uStone, vec3(lay * vec2(0.115, 0.050) + 0.61, 2.0), lx * vec2(0.115, 0.050), ly * vec2(0.115, 0.050));
-      float edge_ = sheet.b * 0.62 + here * 0.44 + 0.8 * far_ - 0.86 + (run.b - 0.5) * 0.55 + 0.035 * vPos.y, fold = smoothstep(0.0, 0.16, edge_) * 0.62;
-      colour = mix(colour, vec3(0.915, 0.91, 0.895) * (0.70 + 0.40 * run.b), fold); slope = mix(slope, (run.rg - 0.5) * vec2(4.0, 1.2), fold * 0.8); shade = mix(shade, 1.0, fold * 0.8); passes *= 1.0 - 0.6 * fold;
       // At the foot it grows: small crystals, higher here than there.
-      vec4 grown = textureGrad(uStone, vec3(lay * vec2(0.42, 0.83) + 0.5, 3.0), lx * vec2(0.42, 0.83), ly * vec2(0.42, 0.83)); float crust_ = smoothstep(-0.04, 0.10, (0.10 + 0.34 * here * here + 1.6 * far_ - vPos.y) * 0.5 + (grown.b - 0.5) * 0.28) * step(-0.2, vPos.y); colour = mix(colour, vec3(0.93, 0.925, 0.91) * (0.66 + 0.5 * grown.b), crust_ * 0.8); slope = mix(slope, (grown.rg - 0.5) * 3.6, crust_ * 0.85); shade = mix(shade, 0.7 + 0.4 * grown.b, crust_ * 0.7); passes *= 1.0 - 0.7 * crust_;
+      if (vPos.y < 0.85 && vPos.y > -0.2) { float here = 0.5 + 0.5 * sin(lay.x * 0.61 + 2.0 * sin(lay.x * 0.23)); vec4 grown = textureGrad(uStone, vec3(lay * vec2(0.42, 0.83) + 0.5, 3.0), lx * vec2(0.42, 0.83), ly * vec2(0.42, 0.83)); float crust_ = smoothstep(-0.04, 0.10, (0.10 + 0.34 * here * here + 1.6 * far_ - vPos.y) * 0.5 + (grown.b - 0.5) * 0.28); colour = mix(colour, vec3(0.93, 0.925, 0.91) * (0.66 + 0.5 * grown.b), crust_ * 0.8); slope = mix(slope, (grown.rg - 0.5) * 3.6, crust_ * 0.85); shade = mix(shade, 0.7 + 0.4 * grown.b, crust_ * 0.7); passes *= 1.0 - 0.7 * crust_; }
     }
   }
   // (Salt that has run down and set is the whitest there is, and thin.)
