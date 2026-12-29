@@ -1,5 +1,6 @@
 // What is special about the houses in the sea for whoever draws them: old paint and limewash on the planks of ships, panes of old glass with the sea behind them, the net of light that water throws up onto a ceiling, and in the great room
 // the light of the lens.
+import { CLOUDS_GLSL } from "./clouds";
 import { Vector4, type IUniform } from "three";
 import { FIGURE, HALL, HELIX, HIGH, inBay, LENS, LIGHTS, LOOKOUT, LEAF_GAP, PLANK_DOOR, SEA, shell, SHIFT, UPPER, upTo, heightAt } from "../../inside/coast/shape";
 import { BENCH_WINDOWS, BOATS } from "../../inside/coast/boats";
@@ -23,9 +24,7 @@ vec3 lampOut(vec3 from, vec3 d, float t) {
 /** (A room without a window knows nothing of it.) */
 const NO_LAMP = "vec3 lampOut(vec3 from, vec3 d, float t) { return vec3(0.0); }\n";
 const headOf = (lamp: string): string => /* glsl */`
-float die(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float cloud(vec2 p) { vec2 i = floor(p), q = fract(p); q = q * q * (3.0 - 2.0 * q); return mix(mix(die(i), die(i + vec2(1.0, 0.0)), q.x), mix(die(i + vec2(0.0, 1.0)), die(i + 1.0), q.x), q.y); }
-${lamp}/** The sky, whitish over the water; in it the sun, or the moon. */
+${CLOUDS_GLSL}${lamp}/** The sky, whitish over the water; in it the sun, or the moon. */
 vec3 skyward(vec3 d, float sharp) {
   float up = max(d.y, 0.0), to = max(dot(d, uSunAt), 0.0), low = 1.0 - smoothstep(0.0, 0.40, up), grey = dot(uSkyTint, vec3(0.3, 0.5, 0.2)); vec3 tone = mix(uSkyTint, vec3(grey), 0.42), c = tone * mix(vec3(0.70, 0.77, 0.86), vec3(1.14, 1.12, 1.08), low * low);
   if (sharp > 0.5) { vec2 q = d.xz / (up + 0.10); float veil = cloud(q * vec2(0.55, 1.3) + 3.0) * 0.6 + cloud(q * vec2(1.3, 3.1) + 9.0) * 0.4; c *= 1.0 + 0.34 * smoothstep(0.45, 0.85, veil) * (1.0 - low * 0.6); }
@@ -166,7 +165,7 @@ const doorAt = inBay(2)(0, 1.18, shell(1.2)), HALL_STILL = STILL + /* glsl */`
 `;
 const [leafL, leafR] = [2, 14].map((k) => inBay(k)(-PLANK_DOOR.half, 0, shell(1)));
 export const COAST_HALL: Look = {
-  sun: HALL_SUN, within: `length(p.xz) < ${f(HALL.r + 0.6)}`, panes: "false", dust: 0.0042, ends: `smoothstep(0.0, 0.5, vW.y) * smoothstep(${f(HALL.r)}, ${f(HALL.r - 0.4)}, length(vW.xz))`, stones: "coast", paints: "coast",
+  sun: HALL_SUN, within: `length(p.xz) < ${f(HALL.r + 0.6)}`, panes: "false", dust: 0.0042, ends: `smoothstep(0.0, 0.5, vW.y) * smoothstep(${f(HALL.r)}, ${f(HALL.r - 0.4)}, length(vW.xz))`, stones: "coast", clouds: true, paints: "coast",
   own: { head: HALL_HEAD, stuff: STUFF, still: HALL_STILL, last: HALL_LAST, moves: { head: "uniform vec2 uLeaf; // how far the plank door stands open (radians), and which it is\n", how: `float k = floor(free) - 5.0; if (abs(k - uLeaf.y) < 0.5) { vec2 o = k < 0.5 ? vec2(${f(leafL[0])}, ${f(leafL[2])}) : vec2(${f(leafR[0])}, ${f(leafR[2])}), d = p.xz - o; float c = cos(uLeaf.x), s = sin(uLeaf.x); p.xz = o + vec2(c * d.x + s * d.y, -s * d.x + c * d.y); }
     // (On the other side, where nothing is, it fills its frame: no line may tell of a door that is none.)
     else { vec2 side_ = k < 0.5 ? vec2(${f(-Math.cos(2 * STEP))}, ${f(Math.sin(2 * STEP))}) : vec2(${f(-Math.cos(14 * STEP))}, ${f(Math.sin(14 * STEP))}); p.xz += side_ * dot(p.xz, side_) * ${f((LEAF_GAP + 0.002) / PLANK_DOOR.half)}; if (p.y > ${f(PLANK_DOOR.high - 0.02)}) p.y += ${f(LEAF_GAP + 0.002)}; else if (p.y < 0.02) p.y -= ${f(LEAF_GAP + 0.002)}; if (aTint.r > 0.85 && aHow.x < 1.5) p.xz += normalize(p.xz) * 0.025; else if (aHow.x > 12.5) p.xz += normalize(p.xz) * 0.012; }` } },
@@ -184,7 +183,7 @@ float sunlit(vec3 p) {
   if (uSunAt.y <= 0.003) return 0.0; float lit = 0.0, t;
 ${eye ? `  t = (${f(eye[1])} - p.y) / uSunAt.y; if (t > 0.03) { float d = distance(p + uSunAt * t, vec3(${eye.slice(0, 3).map(f).join(", ")})), soft = 0.010 + 0.0062 * t; lit = smoothstep(${f(eye[3])} + soft, ${f(eye[3])} - soft, d) * smoothstep(0.05, 0.25, uSunAt.y) * 0.42; }\n` : ""}${gaps.map((g) => `  if (uSunAt.${g.along} * ${f(Math.sign(g.at))} > 0.02) { t = (${f(g.at)} - p.${g.along}) / uSunAt.${g.along}; if (t > 0.02) { vec3 q = p + uSunAt * t; lit = max(lit, gap(vec2(q.${g.along === "z" ? "x" : "z"}, q.y), vec4(${[...g.u, ...g.y].map(f).join(", ")}), vec3(${(g.cell ?? [0, 0, 0]).map(f).join(", ")}), t)); } }\n`).join("")}  return lit;
 }
-`, panes: eye ? "skin == 12 && n.y < -0.5" : "false", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.008, stones: "coast", paints: "coast", own: { head: headOf(gaps.length ? lampOut(-SHIFT) : NO_LAMP), stuff: STUFF, still: STILL, last: LAST }, uniforms: () => ({ uLamp: LAMP }),
+`, panes: eye ? "skin == 12 && n.y < -0.5" : "false", ends: "smoothstep(13.97, 14.03, vW.z)", dust: 0.008, stones: "coast", clouds: true, paints: "coast", own: { head: headOf(gaps.length ? lampOut(-SHIFT) : NO_LAMP), stuff: STUFF, still: STILL, last: LAST }, uniforms: () => ({ uLamp: LAMP }),
 });
 export const COAST_REST = aside([{ along: "z", at: REST.z1 + 0.32, u: [-1.05, 1.05], y: [0.92, 1.93], cell: [-0.95, 0.82, 0.38] }], [EYE.x, REST.wall + REST.rise * (1 - (EYE.x / REST.w) ** 2), EYE.z, EYE.r]);
 export const COAST_BOATS = aside([{ along: "z", at: BOATS.z1 + 0.1, u: [-BOATS.sea.half, BOATS.sea.half], y: [BOATS.sea.sill, BOATS.sea.top] }, ...BENCH_WINDOWS.z.map((z): Gap => ({ along: "x", at: -BOATS.w - 0.3, u: [z - BENCH_WINDOWS.half, z + BENCH_WINDOWS.half], y: [BENCH_WINDOWS.sill, BENCH_WINDOWS.sill + BENCH_WINDOWS.high - 0.04], cell: [z, BENCH_WINDOWS.sill - 0.05, 0.38] }))]);

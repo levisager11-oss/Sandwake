@@ -1,5 +1,6 @@
 // The pictures all rooms share: the stone they are built of (tools/stone) and the paintings and carpets in them (tools/paint). Fetched once, and kept.
 import { ClampToEdgeWrapping, DataArrayTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBAFormat, RGFormat, SRGBColorSpace } from "three";
+import { wipe } from "./clouds";
 import { fetchBytes } from "../../audio/samples";
 
 export async function picture(name: string): Promise<ImageBitmap> {
@@ -36,4 +37,4 @@ export const quarry = (kind = "stone"): Generator<boolean, DataArrayTexture> => 
 const PAINTS: Record<string, readonly string[]> = { paint: [0, 1, 2, 3, 4, 5].map((k) => "paint-" + k), coast: [0, 1, 2, 3, 4].map((k) => "coast-paint-" + k), canyon: [0, 1, 2, 3, 4, 5, 6].map((k) => "canyon-paint-" + k), left: [...[0, 1, 2, 3].map((k) => "left-paint-" + k), "paint-0", "paint-1"], sea: ["sea-paint-0"] };
 export const paints = (kind = "paint"): Generator<boolean, DataArrayTexture> => pile(PAINTS[kind], function* (from, to, base) { const row = WIDE * 4 * 64; for (let o = 0; o < WIDE * HIGH * 4; o += row) { to.set(from.subarray(o, o + row), base + o); yield; } }, (t) => { t.colorSpace = SRGBColorSpace; t.wrapT = ClampToEdgeWrapping; t.anisotropy = 4; });
 /** Nobody is in a haven any more: the graphics card may have its room back. (The bytes stay as long as nothing else is needed: at the next haven of the kind they only have to go there again.) */
-export function putAway(): void { put = true; for (const s of piles.values()) { s.used = false; s.made?.dispose(); } }
+export function putAway(): void { put = true; wipe(); for (const s of piles.values()) { s.used = false; s.made?.dispose(); } }

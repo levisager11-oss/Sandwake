@@ -13,6 +13,8 @@ export interface Look {
   sun: string;
   /** GLSL: whether a place that is in the sun by that belongs to this room at all (`p`, in the space of the hall). Only for the hall: people walk from it into the others. */
   within?: string;
+  /** Its GLSL uses `die`, `cloud` and `clouds` (clouds.ts). */
+  clouds?: boolean;
   /** Its floor is laid in rings round the middle. */
   rings?: boolean;
   /** GLSL: how dirt colours the foot of a wall. */

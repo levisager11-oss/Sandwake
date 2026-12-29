@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { ANCHOR } from "../src/inside/iron/anchor";
-import { beamAt, BREATHS, LUNG, lungAt, newBellows, turnBellows } from "../src/inside/iron/bellows";
+import { beamAt, BREATHS, engine, LUNG, lung, lungAt, newBellows, slab, turnBellows } from "../src/inside/iron/bellows";
+import { greatLink } from "../src/inside/iron/chain";
+import { CAST, CRUST, EMBERS, MELT } from "../src/inside/iron/kit";
 import { between, NODES, WAYS } from "../src/inside/iron/folk";
 import { BED, BRIDGE, DOORS, HALL, HOLES, ironHall, LAND, LOOKOUT, LUNGS, RIVER, riverAt, roofAt, SLAB, STAIR, THINGS, WHEEL } from "../src/inside/iron/hall";
 import { HIDES, ironHouse } from "../src/inside/iron/house";
 import { outOf, seenFrom, shaftOf, stands } from "../src/inside/iron/shafts";
-import { raise, type Built } from "../src/inside/form";
+import { COURSES, raise, WORN, type Built } from "../src/inside/form";
 import type { House } from "../src/inside/house";
 import { keepOut } from "../src/inside/keep";
 import { newLife, PATIENCE, type Guest, type Life } from "../src/inside/life";
@@ -144,4 +146,10 @@ describe("walking about in the ironworks", () => {
   const FROM = [[0, 15.5, LAND.y], [4.2, 3, 0], [-4.1, -5, 0], [-4.65, -16.8, 0]] as const;
   it("never throws one to the side: at no corner, door or stair", () => { const rooms = new Set<number>(); for (const kind of VARIANTS) for (let seed = 1; seed <= 16; seed++) { const r = wander(kind, seed, 90, false, FROM[seed % 4]); r.rooms.forEach((k) => rooms.add(k)); expect(r.jump, `house ${kind}, walker ${seed}: ${r.where}`).toBeLessThan(0.11); } expect(rooms.size).toBe(5); });
   it("nobody gets into people: an arm's length stays between them, but for a blink", () => { for (const kind of VARIANTS) for (let seed = 1; seed <= 6; seed++) { const r = wander(kind, seed, 80, true, FROM[seed % 4]); expect(r.inside, `house ${kind}, walker ${seed}`).toBeLessThan(3); } });
+});
+
+describe("what moves in the ironworks", () => {
+  it("has nothing on it of what its shaders leave out (`MOVES`, iron.glsl.ts): limewash, soot, ash, sand, crusts, flowing iron", () => {
+    for (const [name, list] of Object.entries({ lung: lung(), engine: engine(), slab: slab(), link: greatLink() })) for (const { name: piece, stuff } of list) { const what = name + " " + piece; expect(stuff.size, what).toBeGreaterThanOrEqual(0); expect([COURSES, WORN], what).not.toContain(stuff.skin); expect([MELT, CAST, EMBERS, CRUST], what).not.toContain(stuff.rough); }
+  });
 });
