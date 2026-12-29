@@ -25,7 +25,8 @@ export interface Shown {
   /** `many`: so many of the same. */
   moving(surfaces: readonly Surface[], many?: number): Moving;
   /** Hangs something in the room that somebody else has made; its uniforms are at their disposal. */
-  hang(m: Mesh, order: number): void; readonly uniforms: Record<string, IUniform>; readonly sunlit: string;
+  hang(m: Mesh, order: number): void; /** The same for something made of several pieces, once all of them are there. */ late(o: Object3D): void;
+  /** What has been hung in here since the room was raised: not to be seen yet (nobody has built its shaders), until whoever asks for that lets it be seen. */ readonly fresh: Group[]; readonly uniforms: Record<string, IUniform>; readonly sunlit: string;
   dispose(): void;
 }
 /** What is worked out in small steps. `true`: it waits for a file. */
@@ -54,7 +55,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     uPool: { value: new Vector4() },
     uHoles: { value: at4(HOLES, (k) => { const h = holes[k]; return h ? [...h.at, h.r] : null; }) }, uOut: { value: at4(HOLES, (k) => { const h = holes[k]; return h ? [...h.n, 0] : null; }) }, uVeils: { value: at4(VEILS, () => null) }, ...look.uniforms?.(),
   }, group = new Group(); group.matrixAutoUpdate = false; group.matrix.copy(turned); group.matrixWorldNeedsUpdate = true;
-  const things: Mesh[] = [], add = (m: Mesh, order: number): Mesh => { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; group.add(m); things.push(m); return m; };
+  const things: Mesh[] = [], fresh: Group[] = []; let raised = false; const late = (o: Object3D): void => { if (!raised) { group.add(o); return; } const h = new Group(); h.visible = h.matrixAutoUpdate = false; h.matrixWorldNeedsUpdate = true; h.add(o); group.add(h); fresh.push(h); }, add = (m: Mesh, order: number): Mesh => { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; late(m); things.push(m); return m; };
   const points = built.position.length / 3, sun = new BufferAttribute(new Float32Array(points * 3), 3); sun.usage = 35048;
   const geometry = (b: typeof built): BufferGeometry => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(b.position, 3)); g.setAttribute("normal", new BufferAttribute(b.normal, 3)); g.setAttribute("aLight", new BufferAttribute(b.light, 2)); g.setAttribute("aLay", new BufferAttribute(b.lay, 2)); g.setAttribute("aHang", new BufferAttribute(b.hang, 1)); g.setAttribute("aTint", new BufferAttribute(b.tint, 3)); g.setAttribute("aHow", new BufferAttribute(b.how, 4)); if (b.glow) g.setAttribute("aGlow", new BufferAttribute(b.glow, 4)); g.setIndex(new BufferAttribute(b.index, 1)); return g; };
   { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: roomVertex(look), fragmentShader: roomFragment(look), side: 2, defines: built.glow ? { GLOWS: 1 } : {} })), 0); yield false; }
@@ -117,7 +118,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
       // (Directions go back from the room into the house.)
       for (const o of [3, 9]) if (here) { out[o] = p[o]; out[o + 1] = p[o + 1]; out[o + 2] = p[o + 2]; } else { const a = p[o], c = p[o + 2]; out[o] = a * c0 + c * s0; out[o + 1] = p[o + 1]; out[o + 2] = -a * s0 + c * c0; }
     },
-    uniforms: own, sunlit: look.sun, hang(m, order) { add(m, order); },
+    uniforms: own, sunlit: look.sun, hang(m, order) { add(m, order); }, late, fresh,
     moving(surfaces, many = 0) {
       const plain = geometry((() => { const w = raise({ surfaces: surfaces as Surface[] }, 256); for (;;) { const s = w.next(); if (s.done) return s.value; } })()), each = many ? new InstancedBufferAttribute(new Float32Array(many * 3), 3) : null; let g: BufferGeometry = plain; if (each) { const q = new InstancedBufferGeometry(); for (const k of Object.keys(plain.attributes)) q.setAttribute(k, plain.getAttribute(k)); q.setIndex(plain.index); q.setAttribute("aPut", each); q.instanceCount = many; each.usage = 35048; g = q; }
       const one = (more?: Record<string, IUniform>): Moving => { const probe = [0, 1, 2, 3].map(() => new Vector3()), sunny = new Vector3(), place_ = new Matrix4();
@@ -126,6 +127,6 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     },
     dispose() { for (const m of things) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } for (const m of maps) m.dispose(); group.clear(); group.removeFromParent(); },
   };
-  look.view?.(shown); return shown;
+  look.view?.(shown); raised = true; return shown;
 }
 export type { Object3D };

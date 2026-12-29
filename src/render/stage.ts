@@ -5,6 +5,7 @@ import { Matrix4, Euler, HalfFloatType, NoToneMapping, PCFShadowMap, Perspective
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
+import { createCarrier, MOST, type Piece } from "./pieces";
 import { all, drawOnce, oneByOne, overAll, type Used } from "./early";
 import { buildEach, kinds, type Built } from "./builder";
 import { createGround } from "./ground";
@@ -288,7 +289,13 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   /** What is to be used for the first time, one with each picture. */
   const soon: { mesh: Mesh; above: boolean; into: Scene; done: () => void }[] = [];
+  /** What of it is large goes to the graphics card before that, so much with each picture (pieces.ts). */
+  const carry = createCarrier(renderer, camera), pieces: (Piece & { of: Object3D; into: Scene })[] = [];
+  function carries(): boolean {
+    let much = 0, some = false; while (pieces.length && (!some || much + pieces[0].bytes <= MOST)) { const p = pieces.shift()!; if (p.bytes && sceneOf(p.of) !== p.into) continue; p.go(); much += p.bytes; some ||= p.bytes > 0; } return some;
+  }
   function useOne(): void {
+    if (carries()) return;
     let one = soon.shift(); /* (A house that has been let go of meanwhile is not taken up again.) */ while (one && !one.above && sceneOf(one.mesh) !== one.into) { one.done(); one = soon.shift(); } if (!one) return;
     const { target } = post;
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
@@ -353,7 +360,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (stage.room) {
         camera.updateMatrixWorld(); lighting.update(stage.time, false); lastHour = stage.time;
         renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(post.target); renderer.render(stage.room, camera);
-        post.show(frame++, camera, null, lighting.light, stage.mood, INDOORS); if (soon.length && !warming) useOne();
+        post.show(frame++, camera, null, lighting.light, stage.mood, INDOORS); if ((soon.length || pieces.length) && !warming) useOne();
         numbers.work = performance.now() - began; return;
       }
       scene.updateMatrixWorld();
@@ -412,7 +419,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.texture, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
-      if (soon.length && !warming) useOne();
+      if ((soon.length || pieces.length) && !warming) useOne();
       numbers.triangles = sand.triangles; numbers.lands = sand.covers.told;
       numbers.work = performance.now() - began;
     },
@@ -441,7 +448,10 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     async early(things, above = false) {
       const into = sceneOf(things);
       if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
-      else await late(things).catch(() => {});
+      else {
+        const all = carry(things).map((p) => ({ ...p, of: things, into })), there = all.length ? new Promise<void>((done) => { pieces.push(...all, { bytes: 0, go: done, of: things, into }); }) : null;
+        await late(things).catch(() => {}); await there;
+      }
       await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, done }); })));
     },
     async paint() {

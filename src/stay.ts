@@ -108,7 +108,11 @@ export function createStay(o: StayOptions): Stay {
   const was = { x: 0, z: 0 }, was0 = { x: 0, z: 0 }, now0 = { x: 0, z: 0 };
   /* (Whoever is called away with the tile in their hands has it; and nobody stays behind in the boat.) */ const goes = (): void => { if (finding && (finding.holds || finding.find.state === "goes")) { finding.find.state = "gone"; o.found(PIECES[raising!.inside!.house.kind as Kind]); } works?.rides?.home(); turns = false; if (seat?.plays) match?.sit(false); on = false; w = null; seat = null; sits = 0; rest(false); if (gazing) { gazing = false; o.gazes(false); } stage.room = null; stage.mood.eyes = 1; stage.mood.near = 0; stage.mood.cabin = 0; cam.near = near0; cam.updateProjectionMatrix(); input.walk(false); input.walk(true); o.within(false); };
   /** Built and drawn once before anybody comes in: the gate waits for it, or whoever goes in would stand in the dark. But not for ever. */
-  let owes = 0, latest = 0; function unseen(things: Object3D): void { const mine = raising; owes++; void stage.early(things).then(() => { if (raising === mine) owes--; }); }
+  let owes = 0, latest = 0; function unseen(things: Object3D): void { const mine = raising; owes++; void warm(things).then(() => { if (raising === mine) owes--; }); }
+  /** Its shaders are built and all of it has been drawn once, unseen. But nobody waits for that for ever. */
+  const warm = (things: Object3D): Promise<void> => Promise.race([stage.early(things), new Promise<void>((done) => setTimeout(done, 15000))]);
+  /** Whatever has been hung in a room since it was raised (what works there, the board, the tile): it is seen as soon as it is ready, and holds up no picture. */
+  function reveal(inside: Inside): void { for (let k = 0; k < inside.house.parts.length; k++) for (const h of inside.part(k)?.fresh.splice(0) ?? []) void warm(h).then(() => { h.visible = true; }); }
   function letGo(): void { owes = 0; o.friends.near(null); match?.dispose(); match = null; lies = false; finding?.dispose(); finding = null; gust = newGust(Math.random); crowd?.dispose(); crowd = null; peopled = false; raising?.cancel(); raising = null; of = null; spots = null; life = null; works = null; beenOut = false; laying = null; making = null; }
   function gaze(yes: boolean): void {
     if (moving) return; moving = true; const mine = ++veiling; void o.veil(1, 170, true).then(() => { if (mine !== veiling) return; moving = false; if (!on) return; gazing = yes; o.gazes(yes); if (yes) { stage.room = null; cam.near = near0; cam.updateProjectionMatrix(); bend = 0; } else { stage.room = raising?.inside?.scene ?? null; eyes = 1.6; if (w) { const { out } = spots!; w.yaw = near(w.yaw + Math.PI); w.x -= Math.sin(out) * 0.62; w.z += Math.cos(out) * 0.62; } } looks = 0; void o.veil(0, 420, true); });
@@ -119,16 +123,16 @@ export function createStay(o: StayOptions): Stay {
     near(h, hour) {
       if (!h || !("under" in h) && !roomOf(h)) { if (raising && !on && !moving) letGo(); return; }
       if (of !== h) { letGo(); of = h; laying = layRooms(kindBehind(h)); }
-      if (laying) { if (!laying.next().done) return; laying = null; const kind = Math.abs(h.i * 7 + h.j * 13), house = behind(h, kind); raising = raiseInside(house, o.skins()); spots = house.spots; life = newLife(house, kind * 31 + 17, hour); }
+      if (laying) { if (!laying.next().done) return; laying = null; const kind = Math.abs(h.i * 7 + h.j * 13), house = behind(h, kind); raising = raiseInside(house, o.skins(), true); spots = house.spots; life = newLife(house, kind * 31 + 17, hour); }
       // (A tenth of a picture's time, 2.5 ms at least: with slow pictures the gate would stay shut for a minute. The rooms round the hall are made ready while one is in there.)
-      const now = performance.now(), ms = Math.min(25, Math.max(2.5, (now - before) * 0.1)); before = now; const inside = raising!.inside; if (inside && peopled && crowd) o.friends.near({ inside, crowd });
-      if (inside && !works) { making ??= WORKS[inside.house.kind]!(inside, inside.house); const s = making.next(); if (s.done) { works = s.value; making = null; unseen(inside.part(0)!.group); } return; }
+      const now = performance.now(), ms = Math.min(25, Math.max(2.5, (now - before) * 0.1)); before = now; const inside = raising!.inside; if (inside && works) reveal(inside); if (inside && peopled && crowd) o.friends.near({ inside, crowd });
+      if (inside && !works) { making ??= WORKS[inside.house.kind]!(inside, inside.house); const s = making.next(); if (s.done) { works = s.value; making = null; /* (All of it, also what hangs in no room but goes along with the guest.) */ const all = inside.part(0)!.fresh.splice(0); owes++; const mine = raising; void warm(inside.scene).then(() => { for (const h of all) h.visible = true; if (raising === mine) owes--; }); } return; }
       // (Then the people, before anybody comes in: nobody shall see them appear. The first time they are drawn unseen, too.)
       if (inside && !peopled) { crowd ??= createDwellers(inside); if (crowd.step(ms)) { peopled = true; const { gate } = inside.house.parts[0].room; for (let i = 0; i < 6; i++) crowd.show(life!, sun, stage.light, eye.set(gate.x, 1.6, gate.z), t, 0); unseen(crowd.folk.group); latest = performance.now() + 12000; } return; }
       const den = inside ? inside.part(inside.house.tile.part) : null; if (den && !finding) { const piece = PIECES[inside!.house.kind as Kind]; finding = createFinding(den, inside!.house, piece, o.has(piece)); return; }
       // (The board comes last of all, when the room it stands in is there.)
-      const there = inside ? inside.part(inside.house.board.part) : null; if (there && !lies && raising!.done) { match ??= createMatch({ part: there, house: inside!.house, seed: h.i * 91 + h.j * 7 + 5, input, glass: o.glass, knows: o.knows, learned: o.learned, hears: (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard) }); if (match.step(ms)) { lies = true; void stage.early(there.group); } return; }
-      const part = raising!.step(ms); if (part && raising!.inside!.part(0) !== part) void stage.early(part.group);
+      const there = inside ? inside.part(inside.house.board.part) : null; if (there && !lies && raising!.done) { match ??= createMatch({ part: there, house: inside!.house, seed: h.i * 91 + h.j * 7 + 5, input, glass: o.glass, knows: o.knows, learned: o.learned, hears: (what, x, y, z, hard) => o.ear.once(what, ...from(x, y, z), hard) }); if (match.step(ms)) lies = true; reveal(inside!); return; }
+      const mine = raising!, part = mine.step(ms); if (part && mine.inside!.part(0) !== part) void warm(part.group).then(() => mine.shows(part));
     },
     enter(h) {
       const inside = raising?.inside; if (on || moving || of !== h || !inside) return; moving = true; const mine = ++veiling;

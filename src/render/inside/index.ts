@@ -27,19 +27,21 @@ export interface Raising {
   /** Goes on with what is not there yet (ms); gives back a part that has just been finished, so that it can be drawn once unseen. */
   step(ms: number): Shown | null;
   /** The hall did not come the last time it was asked for. */ readonly failed: boolean; /** Every room has been made, or could not be. */ readonly done: boolean; /** The hall is there: one may come in. */ readonly inside: Inside | null; cancel(): void;
+  /** Everything of this room has been drawn once, unseen: it may be seen. */ shows(p: Shown): void;
 }
-export function raiseInside(house: House, skins: Texture): Raising {
+/** `waits`: a room is seen only once somebody has said so (`shows`). Else it would be drawn as soon as it has been raised, and the picture would stand still until its shaders are there. */
+export function raiseInside(house: House, skins: Texture, waits = false): Raising {
   const { parts, doors } = house, shown: (Shown | null)[] = parts.map(() => null), scene = new Scene(), here = { x: 0, z: 0 }, s = new Vector3(), e = new Vector3(), others = [new Vector3(0, -99, 0), new Vector3(0, -99, 0)] as const, rust = new Color(), dim: Light = { dir: s, sun: new Color(), sky: new Color(), bounce: new Color(), direct: 1 }; scene.background = new Color(0.004, 0.003, 0.002); scene.matrixAutoUpdate = false;
-  const shut: number[] = [0, 1, 2].map((j) => doors[j] === undefined ? 0 : 1); let last = 0, over = false, at = 0, work: Steps<Shown> | null = null, tries = 0, again = 0;
+  const fit: boolean[] = parts.map(() => !waits), shut: number[] = [0, 1, 2].map((j) => doors[j] === undefined ? 0 : 1); let last = 0, over = false, at = 0, work: Steps<Shown> | null = null, tries = 0, again = 0;
   const local = (k: number, v: Vector3, out: Vector3): Vector3 => { house.into(k, v.x, v.z, here); return out.set(here.x, v.y, here.z); };
   const inside: Inside = {
-    house, scene, others, drawn: [], over: 0, ready: (k) => !!shown[k], part: (k) => shown[k],
-    open: (k) => !!shown[k] && (!doors.includes(k) || shut[doors.indexOf(k)] < 0.45),
+    house, scene, others, drawn: [], over: 0, ready: (k) => !!shown[k] && fit[k], part: (k) => shown[k],
+    open: (k) => !!shown[k] && fit[k] && (!doors.includes(k) || shut[doors.indexOf(k)] < 0.45),
     update(sun, light, eye, t, night, way) {
-      const now = house.part(eye.x, eye.z), { over } = inside, dt = Math.min(0.1, Math.max(0, t - last)); last = t; let eyes = 1;
+      const now = house.part(eye.x, eye.z), { over } = inside, dt = Math.min(0.1, Math.max(0, t - last)); last = t; let eyes = 1; if (!waits) for (const p of shown) for (const h of p?.fresh.splice(0) ?? []) h.visible = true; /* (Whoever is in it already sees it, whatever that costs.) */ if (shown[now]) fit[now] = true;
       // (As soon as a room is there its curtain is drawn aside, if somebody is in the hall to see it; at once when nobody is.)
-      inside.drawn.length = 0; for (const [j, k] of doors.entries()) { if (shown[k] && shut[j] === 1) inside.drawn.push(k); if (shown[k] && shut[j] > 0) shut[j] = Math.max(0, shut[j] - dt / 1.7); } (shown[0]!.uniforms.uShut.value as Vector3).fromArray(shut);
-      const behind = (k: number): boolean => { const m = k === 0 ? now : k; if (!way || k === now || !doors.includes(m) || now !== 0 && !doors.includes(now)) return false; house.way(m, here); return aside(here.x - eye.x, here.z - eye.z, way, 2, 1.3); }, visible = (k: number): boolean => house.seen(k, eye.x, eye.z, eye.y) && !behind(k) && (k === 0 || k === now || !doors.includes(k) || shut[doors.indexOf(k)] < 1);
+      inside.drawn.length = 0; for (const [j, k] of doors.entries()) { if (!shown[k] || !fit[k]) continue; if (shut[j] === 1) inside.drawn.push(k); if (shut[j] > 0) shut[j] = Math.max(0, shut[j] - dt / 1.7); } (shown[0]!.uniforms.uShut.value as Vector3).fromArray(shut);
+      const behind = (k: number): boolean => { const m = k === 0 ? now : k; if (!way || k === now || !doors.includes(m) || now !== 0 && !doors.includes(now)) return false; house.way(m, here); return aside(here.x - eye.x, here.z - eye.z, way, 2, 1.3); }, visible = (k: number): boolean => fit[k] && house.seen(k, eye.x, eye.z, eye.y) && !behind(k) && (k === 0 || k === now || !doors.includes(k) || shut[doors.indexOf(k)] < 1);
       // (Under a storm no sun comes through, and what comes from the sky is brown.)
       if (over > 0) { dim.dir = light.dir; dim.sun.copy(light.sun).multiplyScalar((1 - over) ** 2); const l = (light.sky.r + light.sky.g + light.sky.b) / 3; dim.sky.copy(light.sky).lerp(rust.setRGB(0.37 * l, 0.255 * l, 0.165 * l), Math.min(1, over * 1.15)); dim.bounce = light.bounce; dim.direct = light.direct; light = dim; }
       for (let k = 0; k < parts.length; k++) { const p = shown[k]; if (!p) continue; if (p.group.visible = visible(k)) for (let i = 0; i < 2; i++) local(k, others[i], (p.uniforms.uOthers.value as Vector3[])[i]); if (p.group.visible) p.uniforms.uDraught.value = 1 + 2.2 * over; if (p.group.visible) { const { turn } = parts[k], c = Math.cos(turn), n = Math.sin(turn); p.update(s.set(sun.x * c - sun.z * n, sun.y, sun.x * n + sun.z * c), light, local(k, eye, e), t, night); } }
@@ -61,6 +63,7 @@ export function raiseInside(house: House, skins: Texture): Raising {
       }
       return null;
     },
+    shows(p) { const k = shown.indexOf(p); if (k >= 0) fit[k] = true; },
     cancel() { over = true; for (const p of shown) p?.dispose(); scene.clear(); putAway(); },
   };
 }

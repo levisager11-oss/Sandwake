@@ -43,8 +43,9 @@ export interface Match {
 }
 const LINES = ["stones0", "stones1", "stones2", "stones3", "stones4"] as const, EACH_LINE = 5;
 export function createMatch(o: MatchOptions): Match {
-  const { part, house, input, glass } = o, board: BoardModel = createBoard({ uniforms: part.uniforms, sunlit: part.sunlit }), probe = new Float32Array(12), q = { x: 0, z: 0 }, from = new Vector3(), way = new Vector3(), { part: AT } = house.board, base: P3 = [house.board.x, house.board.y, house.board.z]; part.group.add(board.group); board.put(base, 0);
+  const { part, house, input, glass } = o, board: BoardModel = createBoard({ uniforms: part.uniforms, sunlit: part.sunlit }), probe = new Float32Array(12), q = { x: 0, z: 0 }, from = new Vector3(), way = new Vector3(), { part: AT } = house.board, base: P3 = [house.board.x, house.board.y, house.board.z]; board.put(base, 0);
   const duel = createDuel(); let side: Side = 0, turned = false, said: readonly [Seated | null, Seated | null] = [null, null], away = false, laying: Generator<undefined, Play> | null = null;
+  let hung = false;
   /** Whoever got up while they were being shown how it goes is shown it from the beginning when they come back: meanwhile all of it is laid out anew. */
   let anew: Generator<undefined, Play> | null = null;
   let play: Play | null = null, making: Generator<undefined, Play> | null = null, on = false, over: number | null = null, tap: number | null = null, px = 0, py = 0, there = false, tapped = false, before = 0, beat = false, turns = 0, tells = -1;
@@ -55,7 +56,7 @@ export function createMatch(o: MatchOptions): Match {
   /** Which hollow lies under the finger. */
   function under(cam: PerspectiveCamera): number | null { const r = glass.getBoundingClientRect(); way.set((px - r.left) / r.width * 2 - 1, 1 - (py - r.top) / r.height * 2, 0.5).unproject(cam); from.copy(cam.position); way.sub(from).normalize(); house.into(AT, from.x, from.z, q); from.x = q.x; from.z = q.z; const { turn } = house.parts[AT], c = Math.cos(turn), n = Math.sin(turn); way.set(way.x * c - way.z * n, way.y, way.x * n + way.z * c); return board.pick(from, way); }
   return {
-    step(ms) { const until = performance.now() + ms; if (!board.step(ms)) return false; making ??= preparePlay(o.seed, { first: o.knows() < 1 }); while (!play && performance.now() < until) { const s = making.next(); if (s.done) { play = s.value; play.put(base, 0); } } return !!play; },
+    step(ms) { const until = performance.now() + ms; if (!board.step(ms)) return false; /* (Hung up once all of it is there: so its shaders are built before anybody sees it.) */ if (!hung) { hung = true; part.late(board.group); } making ??= preparePlay(o.seed, { first: o.knows() < 1 }); while (!play && performance.now() < until) { const s = making.next(); if (s.done) { play = s.value; play.put(base, 0); } } return !!play; },
     sit(yes, at = 0) { side = at; if (yes === on) return; on = yes; if (!yes && play?.phase === "shows") anew ??= preparePlay(o.seed, { first: true }); listen(yes); before = 0; }, friends(all, gone) { said = all; away = gone; }, get told() { return duel.told; },
     handOf(who) { const at = play?.handOf(who === (turned ? 1 : 0) ? 0 : 1) ?? null; return at && back(at); },
     frame(dt, t, cam, eyes) {

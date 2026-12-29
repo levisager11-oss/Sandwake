@@ -31,7 +31,7 @@ import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
 import { createStage, type Quality } from "./render/stage";
-import { type Flown, heldBy, measure, nextFrame, STILL, type Given } from "./render/measure";
+import { DAY, type Flown, heldBy, mean, measure, nextFrame, NIGHT, SMOOTH as EVEN, STILL, type Given } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
@@ -1229,7 +1229,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Measures this device in the other lands (see render/measure.ts), by itself. */
   ui.onMeasure = async (say) => {
     const wasRunning = running !== 0, was = f;
-    halt(); sound.pause(true); measuring = true; stage.rest = stage.idle = false;
+    const wasHour = stage.time; halt(); sound.pause(true); measuring = true; stage.rest = stage.idle = false;
     const put = (at: Flight): void => { f = at; last = { ...f }; Object.assign(seen, f); chase.reset(f); };
     try {
       return await measure({
@@ -1251,8 +1251,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           }
           return { ms, work, held };
         },
+        hour(h) { const now = stage.time; if (h === null) stage.time = shownHour = settings.hour = wasHour; else stage.time = h; return now; },
         insides: () => [...BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }), UNDER],
-        async visit(h, fly) {
+        async visit(h, fly, short = false) {
           if ("under" in h) {
             // Down the stair, along the beach, and out in the boat.
             const sat = f, { x, z, heading } = beforeStair(), began = performance.now(); void stage.early(places.opens()); put({ ...begin(x, z, heading, 40, f.t), ...standing(x, z, heading) });
@@ -1269,6 +1270,14 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           // Once through the hall, then the same looking up.
           let k = 0; const round = async (seconds: number, pitch: number): Promise<Flown> => fly(seconds, () => { k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 4.4), { pitch, vx: 0, vz: 0 }); return false; });
           const walks = await round(4, 0.05), up = await round(2, 0.75), rooms: [string, Flown][] = [], { parts } = stay.house!, o = { x: 0, z: 0 };
+          { const day = stage.time; stage.time = NIGHT; await round(0.6, 0.05); rooms.push(["by night", await round(2.5, 0.05)]); stage.time = day; }
+          // Where that is not smooth: the same without one part of the picture after the other.
+          if ([walks, up, rooms[0][1]].some((q) => mean(q.ms) > EVEN)) {
+            if (mean(rooms[0][1].ms) > mean(walks.ms)) stage.time = NIGHT; const { scene } = stay.inside!, hall = stay.inside!.part(0)!.group, less = async (name: string, hide: readonly Object3D[]): Promise<void> => { const shown = hide.filter((q) => q.visible); for (const q of shown) q.visible = false; try { await round(0.4, 0.05); rooms.push([name, await round(2, 0.05)]); } finally { for (const q of shown) q.visible = true; } };
+            await less("without people", scene.children.filter((q) => !parts.some((_, i) => stay.inside!.part(i)?.group === q))); await less("walls alone", [...scene.children.filter((q) => q !== hall), ...hall.children.slice(1)]);
+            const level = stage.numbers.quality; stage.force(level > 2 ? 120 : level > 1 ? 104 : 88, 4, 0.5); try { await round(0.4, 0.05); rooms.push(["a quarter of the pixels", await round(2, 0.05)]); } finally { stage.setQuality(level); } rooms.push(["all of it again", await round(2, 0.05)]); stage.time = DAY;
+          }
+          if (short) { stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms }; }
           rooms.push(["rooms being made", await fly(25, () => { stay.near(h, stage.time); k += 1 / 60; const w = stay.walker; if (w) Object.assign(w, stay.house!.stroll(k * 3.2), { pitch: 0.05 }); return parts.every((_, i) => stay.ready(i)); })]);
           // In each of them somebody stands near its middle and looks round.
           for (const { part: i, x, z } of stay.house!.stands) if (stay.ready(i)) rooms.push([parts[i].name, await fly(2.2, () => { k += 1 / 60; const w = stay.walker; stay.house!.back(i, x, z, o); if (w) Object.assign(w, { x: o.x, z: o.z, yaw: k * 1.6, pitch: -0.05, vx: 0, vz: 0 }); return false; })]);
