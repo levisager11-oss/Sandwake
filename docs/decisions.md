@@ -511,7 +511,7 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **The lighthouse burns at night.** Clockwork turns its lens, a beam every fourteen seconds, round the room and out over the sea. It never opens the hidden door: that takes somebody at the wheel. One starts a step further in, so that the whole room is there at once.
 - **Shafts of daylight in the ironworks** are looked through in the shader of the hall, as far as one really sees, instead of being hung there as tubes. The smoke takes light from the sun on its way, too.
 - **The canyon has a ground now**: a river, fields, trees, a landing with boats, birds below one's feet. Light comes up through every gap of the floor that hangs over it.
-- **The gate has a second, finer form** within 34 m, faded in over five metres, and stands beside the bridge: on its end the welcome party had been walking through it. In an abandoned haven it is dark, with rags. (So its place is another one than in 1.2; there one could not go in yet.)
+- **The gate has a second, finer form** within 34 m, faded in over five metres, and stands beside the bridge: on its end the welcome party had been walking through it. In an abandoned haven it is dark, with rags.
 - **The blue line down to the last sea** is a course of old glazed tiles in a frame of stone, with a wave drawn through all of them.
 - **The lantern in the abandoned haven** hangs from the crook of a staff that leans into the picture.
 - **Whoever turns the wheel over the well** sees water run round it in a gutter, long before the shell comes up.
