@@ -77,6 +77,8 @@ export function newLife(house: House, seed: number, hour: number): Life {
   // In a cold haven few are left: who plays, two who know the way, and one or two more. What they do they do alone.
   if (cold) { const keep = new Set([player, ...cast.guides.filter((n) => all[n]).slice(0, 2)]), rest = all.map((_, n) => n).filter((n) => all[n] && !keep.has(n)); for (let k = night ? 1 : 2; k > 0 && rest.length; k--) keep.add(rest.splice(Math.floor(dice() * rest.length), 1)[0]); for (const n of rest) all[n] = null; }
   const talkers = cast.talkers && all[cast.talkers[0]] && all[cast.talkers[1]] ? cast.talkers : null;
+  /** Whether there is room on all sides for somebody to go by. */
+  function roomy(me: Spot & { y: number }): boolean { for (let i = 0; i < 8; i++) { const x = me.x + Math.sin(i * Math.PI / 4) * 0.95, z = me.z + Math.cos(i * Math.PI / 4) * 0.95, q = { x, z }; house.solid(q, me.y, () => true); if (Math.hypot(q.x - x, q.z - z) > 0.12) return false; } return true; }
   /** One step along their way; true once they are there. They wait for whoever stands before them, but not for long: then they go round them. */
   /** Two who meet pass each other on the right, and nobody walks through anybody. */
   function aside(p: One, dt: number): void {
@@ -133,7 +135,7 @@ export function newLife(house: House, seed: number, hour: number): Life {
     // Whoever has stood about for two minutes somewhere else in the hall does not see a hand that waves: somebody comes over to them, stops a few steps before them and beckons.
     if (stage === "comes") {
       if (since > WAITS) { stage = "goes home"; since = 0; p.path = pathTo(me, before(p.home)); return; }
-      if (far < 4.4) { me.pace += (0 - me.pace) * (1 - Math.exp(-6 * dt)); me.yaw = turn(me.yaw, face, 2.4 * dt); me.does = "beckons"; if ((stood += dt) > 2.6) { stage = "leads"; since = 0; p.path = pathTo(me, cast.last); } return; }
+      /* (Not on a narrow way, where the guest would stand before them as soon as they go on.) */ if (far < 1.9 || far < 4.4 && (stood > 0 || roomy(me))) { me.pace += (0 - me.pace) * (1 - Math.exp(-6 * dt)); me.yaw = turn(me.yaw, face, 2.4 * dt); me.does = "beckons"; if ((stood += dt) > 2.6) { stage = "leads"; since = 0; p.path = pathTo(me, cast.last); } return; }
       stood = 0; me.does = "stands"; /* (Whoever is on the way does not turn round at every step of the guest.) */ if (!p.path.length || Math.hypot(guest.x - aim.x, guest.z - aim.z) > 2) { aim.x = guest.x; aim.z = guest.z; const k = house.part(guest.x, guest.z); house.into(k, guest.x, guest.z, o); p.path = pathTo(me, { part: k, x: o.x, z: o.z, y: guest.y, yaw: 0, does: "stands" }); } walkOn(p, dt, guest); return;
     }
     if (stage === "leads") {
