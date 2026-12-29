@@ -379,20 +379,22 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   /** Only in builds for testing: the stair beside Varrak is open, though not all six tiles have been found; where one stands before it, and an aircraft at rest there. */
   let trial = false, slid = false;
+  /** On the way to the table of a haven: behind the veil the aircraft waits for it, or on a slow computer it would have flown into a wall of the canyon by then. */
+  let lands: object | null = null;
   const beforeStair = (): { x: number; z: number; heading: number } => ({ x: SPOT.x + Math.cos(SPOT.turn) * 5 - Math.sin(SPOT.turn) * 19, z: SPOT.z + Math.sin(SPOT.turn) * 5 + Math.cos(SPOT.turn) * 19, heading: SPOT.turn - 0.3 });
   const standing = (x: number, z: number, heading: number): Partial<Flight> => ({ x, z, y: height(x, z) + f.spec.stand, vx: 0, vy: 0, vz: 0, heading, pitch: 0, roll: 0, onSand: true, rest: 1 });
   /** Only in builds for testing: free flight that begins on the table of the nearest haven of a kind. */
   const openHaven = (kind: Kind): Haven | undefined => havensNear(FIRST[kind].x, FIRST[kind].z, 60).find((q) => roomOf(q) === kind);
   ui.onGuest = (kind) => {
-    if (measuring || mode === "together") return; stay.drop(); guest = null; alone(); flying = false; mode = "free"; dress();
+    if (measuring || mode === "together") return; stay.drop(); guest = null; alone(); flying = false; mode = "free"; dress(); const mine = lands = {};
     // (To the stair beside Varrak without the six tiles: nothing of it is kept.)
     trial = kind === "sea"; slid = false; if (kind === "sea") {
       void stage.early(places.opens()); const { x, z, heading } = beforeStair(); wish = false;
-      void travel(() => { change(settings.craft); return begin(x - Math.sin(heading) * 60, z + Math.cos(heading) * 60, heading, 50); }, 9.4 /* (while the sun is on it) */).then((there) => { if (!there || flying) return; Object.assign(f, standing(x, z, heading)); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true; });
+      void travel(() => { change(settings.craft); return begin(x - Math.sin(heading) * 60, z + Math.cos(heading) * 60, heading, 50); }, 9.4 /* (while the sun is on it) */).then((there) => { if (lands === mine) lands = null; if (!there || flying) return; Object.assign(f, standing(x, z, heading)); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true; });
       return;
     }
     wish = false; void travel(() => { change(settings.craft); const h = openHaven(kind); if (!h) return f; /* (Well over its table, which may stand high on stilts.) */ const x = h.x - Math.sin(h.wall) * 60, z = h.z + Math.cos(h.wall) * 60; return begin(x, z, h.wall, Math.max(60, h.table.top - height(x, z) + 45)); }, settings.free.hour).then((there) => {
-      const h = openHaven(kind); if (!there || !h || flying) return;
+      if (lands === mine) lands = null; const h = openHaven(kind); if (!there || !h || flying) return;
       Object.assign(f, { x: h.x - Math.sin(h.wall) * 5, z: h.z + Math.cos(h.wall) * 5, y: h.table.top + f.spec.stand, vx: 0, vy: 0, vz: 0, heading: h.wall + 0.7, pitch: 0, roll: 0, onSand: true, rest: 1 }); last = { ...f }; Object.assign(seen, f); chase.reset(f); flyFree(); taken = true;
     });
   };
@@ -1118,7 +1120,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
     if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); course.after(dt); }
-    while (owed >= STEP) { oneStep(); owed -= STEP; }
+    if (lands) owed = 0; while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     stride(dt); dressWounds();
     share = owed / STEP;
