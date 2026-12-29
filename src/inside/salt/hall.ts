@@ -139,7 +139,7 @@ export function saltHall(): Room {
     const s = k * 2.7, x = 2 * u - 1, h = v ** 1.1, y = (wall - 0.01) * h, side = wide * (0.90 + 0.30 * Math.exp(-h * 9) + 0.10 * Math.sin(h * 7 + s + Math.sign(x) * 1.7) + 0.07 * Math.sin(h * 19 + s * 2 + Math.sign(x)));
     // (Folds that run down and swing a little; and steps, where it has set for a while.)
     const folds = 0.5 + 0.5 * Math.cos(x * 12.5 + 0.9 * Math.sin(h * 4.1 + s) + s), step = (h * 6 + 0.45 * Math.sin(x * 5 + s) + 0.3 * k) % 1, out = Math.max(0, 1 - x ** 4) ** 0.7 * (0.018 + 0.052 * folds ** 1.5 + 0.030 * (1 - step) ** 3 + 0.15 * Math.exp(-h * 14)) - 0.008;
-    return [e * (w - out), y, zc + e * (x * side + 0.03 * Math.sin(h * 3 + s))]; }, (p) => [p[2] * 0.9 + k, p[1] * 0.45]);
+    return [e * (w - out), y, zc + e * (x * side + 0.03 * Math.sin(h * 3 + s))]; }, (p) => [p[2] * 1.1 + k, p[1] * 0.95]);
   salted(surfaces);
   // --- For whoever walks ------------------------------------------------------------------------------------------------------------------
   const boxes: [number, number, number, number, number?][] = [], ways: [number, number, number, number][] = [[-w, z0, w, z1], [-gate, z1 - 0.9, gate, z1 + deep - 0.1]], feet: [number, number, number][] = []; for (let k = 1; k < 8; k++) for (const e of [-1, 1]) feet.push([e * (w - 0.30), z0 + bay * k, 0.36]);

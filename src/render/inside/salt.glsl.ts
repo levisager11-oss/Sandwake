@@ -63,7 +63,7 @@ const SALTED = /* glsl */`  vec3 passes = vec3(0.0);
     }
   }
   // (Salt that has run down and set is the whitest there is, and thin.)
-  if (skin == 13 && vHow.z > 0.23 && vHow.z < 0.24) { colour = mix(vec3(0.95, 0.945, 0.93) * (0.62 + 0.62 * g.a), colour, 0.25); passes = vec3(0.150, 0.088, 0.042) * (0.35 + 1.1 * g.a) * smoothstep(-0.1, 0.9, 1.0 - 0.8 * abs(n.z)); }
+  if (skin == 13 && vHow.z > 0.23 && vHow.z < 0.24) { colour = mix(vec3(0.95, 0.945, 0.93) * (0.62 + 0.62 * g.a), colour, 0.25); passes = vec3(0.112, 0.072, 0.040) * (0.35 + 1.1 * g.a) * smoothstep(-0.1, 0.9, 1.0 - 0.8 * abs(n.z)); }
   if (skin == 12) shade = mix(shade, 1.0, 0.45);
 #ifdef GLOWS
   if (vGlow.w > 1.5 && vGlow.w < 2.5) { colour = vTint * (0.70 + 0.4 * g.a); slope *= 0.2; shade = 1.0; smooth_ = 0.22; }
@@ -104,7 +104,7 @@ const CRUST_LIGHT = /* glsl */`if (vGlow.w > 1.5 && vGlow.w < 2.5) { vec2 q = vP
 const comes = (up: number, night: number): [number, number, number] => { const low = Math.max(0, Math.min(1, (0.45 - up) / 0.33)) * (1 - night); return [(1 - 0.74 * low) * (1 - 0.62 * night), (1 - 0.54 * low) * (1 - 0.72 * night), 0.5 * night]; };
 /** Right beside a lump of salt with a lamp in it the wall is far brighter than anything a film can show: it would only be a patch with a hard edge. So what is bright there grows more and more slowly, and its light runs out softly; and far from all lamps it is darker than it is. */
 const DUSKY = 0.36, dusky = (l: number): number => 1.05 * l * l / (l * l + DUSKY) + 0.40;
-const SOFTLY = /* glsl */`  { float hot = dot(lamps, vec3(0.45, 0.45, 0.10)), l = lamps.g / max(uLampTint.g, 0.01); vec3 gold = vec3(min(lamps.r, lamps.g * 2.05), lamps.g, max(lamps.b, lamps.g * 0.40)); c += colour * shade * (gold * (1.05 * l * l / (l * l + ${f(DUSKY)}) + 0.40) / (1.0 + 2.8 * hot) - lamps); }
+const SOFTLY = /* glsl */`  { float hot = dot(lamps, vec3(0.45, 0.45, 0.10)), l = lamps.g / max(uLampTint.g, 0.01); vec3 gold = vec3(min(lamps.r, lamps.g * 2.35), lamps.g, max(lamps.b, lamps.g * 0.40)); c += colour * shade * (gold * (1.05 * l * l / (l * l + ${f(DUSKY)}) + 0.40) / (1.0 + 2.8 * hot) - lamps); }
 `;
 /** By night the great room is dark between its lamps, and round the pools it stands in the light that comes up through the water: that runs over walls, ribs and vault as the water moves. */
 const DEEP = 0.17, deepens = (l: number, night: number): number => 1 + (1.12 * l * l / (l * l + DEEP) + 0.05 - 1) * night;
