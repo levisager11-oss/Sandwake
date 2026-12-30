@@ -45,7 +45,7 @@ export const SWALLOWED: Motif = {
   dyes: [
     { leaves: [0.355, 0.185, 0.160], takes: 0.12, creeps: 0.35, bare: 0 },
     { leaves: [0.34, 0.20, 0.22], takes: 0.62, creeps: 0.30, bare: 0 },
-    { leaves: [0.58, 0.69, 0.77], takes: 0.10, creeps: 0.35, bare: 0 },
+    { leaves: [0.54, 0.68, 0.79], takes: 0.34, creeps: 0.35, bare: 0 },
   ],
   bleach: 0.20, hide: "#3a1c18", sleeves: ["#7d5a48", "#5b352c"], patches: ["#8f4a3a"], ribbon: ["#6b231c", "#a9c4cc"],
   *wing({ ink: g, roll }, c, side) {
@@ -55,7 +55,7 @@ export const SWALLOWED: Motif = {
     for (let k = 0; k < 8; k++) { lay(g, 0, 0.40 + 0.086 * k); shape(g, [...lip(c, side, 1 - 0.085 * k), c.at(-0.2, 1.4), c.at(-0.2, -0.4)]); } yield;
     // Three beats of a heart, that run outwards through it.
     for (const [k, share] of [0.30, 0.56, 0.79].entries()) for (let w = 0; w < 5; w++) { lay(g, 1, (0.10 + 0.085 * w) * (1 - 0.2 * k)); band(g, lip(c, side, share - 0.012 * w, 30), () => (0.26 - 0.048 * w) * c.deep * (1 - 0.22 * k)); }
-    for (let k = 0; k < 4; k++) { lay(g, 1, 0.16 + 0.14 * k); shape(g, [...lip(c, side, 0.20 - 0.045 * k, 20), c.at(-0.2, 1.4), c.at(-0.2, -0.4)]); } yield;
+    for (let k = 0; k < 4; k++) { lay(g, 1, 0.12 + 0.10 * k); shape(g, [...lip(c, side, 0.20 - 0.045 * k, 20), c.at(-0.2, 1.4), c.at(-0.2, -0.4)]); } yield;
     const veins = veinsOf(c, side); for (const [k, { line, wide }] of veins.entries()) { lay(g, 1, 0.9); band(g, line, (q) => wide * (2.6 - 1.6 * q)); if (k % 24 === 23) yield; } yield;
     // The edge: thick and dark within, and beyond it nothing for a hand's breadth but light.
     const rim = lip(c, side, 1, 60), uneven = (q: number): number => 1 + 0.5 * sin(q * 31 + side) * sin(q * 13); lay(g, 1, 0.72); band(g, lip(c, side, 0.982, 60), (q) => 0.030 * c.deep * uneven(q)); wax(g, "all", 0.02); band(g, rim.map(([x, z]): P => [x + 0.03 * c.deep, z]), (q) => 0.052 * c.deep * uneven(q + 0.3)); yield;

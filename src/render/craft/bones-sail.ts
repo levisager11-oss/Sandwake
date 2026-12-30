@@ -1,7 +1,7 @@
 // White silence: the sail of whoever has found the graveyard of whales. It has lain in the sun until nothing was left in it but white. The hull
-// is the spine: from it great ribs run out to both sides and bend back to the free edge, one behind the other. They are only sewn, a cord as
-// thick as an arm under a second cloth, and what one sees of them by day is the shade they throw. With the sun behind it they turn dark, as
-// bones do that one looks at against the light.
+// is the spine: from it great ribs run out to both sides and bend back to the free edge, one behind the other. They stand out of the cloth,
+// sewn round and drawn tight, and what one sees of them by day is the shade they throw. With the sun behind it they shine: there alone the cloth
+// has never been in any bath.
 import type { Chart, Motif } from "./chart";
 import { band, curve, lay, shape, wax } from "./dyes";
 import { trace, type Pen, type Sheets } from "./paint";
@@ -33,10 +33,9 @@ function shade(g: Pen, { line, wide, next }: Bone): void {
   wax(g, "all", 0); band(g, line, wide);
 }
 
-/** A cord under a second cloth, sewn down along both sides; with the years it has cracked along its length. */
+/** It bulges, and is sewn down along both sides; with the years it has cracked along its length. */
 function corded(s: Sheets, { line, wide }: Bone, roll: () => number): void {
   const { colour, form } = s, n = line.length - 1, beside = (at: number): P[] => line.map(([x, z], i): P => [x, z + wide(i / n) * at]);
-  form.globalCompositeOperation = "multiply"; form.fillStyle = "rgb(255,255,46)"; trace(form, [...beside(-0.46), ...beside(0.46).reverse()], true); form.fill();
   form.globalCompositeOperation = "lighten"; for (let k = 0; k < 7; k++) { const at = 0.5 - 0.066 * k; form.fillStyle = `rgb(${round(128 + 112 * sin(PI / 2 * (k + 1) / 7))},0,0)`; trace(form, [...beside(-at), ...beside(at).reverse()], true); form.fill(); }
   form.globalCompositeOperation = "source-over"; colour.lineJoin = colour.lineCap = "round";
   // Round, so darker on its lower side; and a thin dark line where it meets the cloth.
@@ -51,7 +50,7 @@ function corded(s: Sheets, { line, wide }: Bone, roll: () => number): void {
 
 export const BONES: Motif = {
   cloth: "#faf7ef", lengths: ["#fdfbf6", "#f4f0e6", "#f8f4ea"],
-  dyes: [{ leaves: [0.56, 0.555, 0.575], takes: 0.12, creeps: 0.45, bare: 0 }],
+  dyes: [{ leaves: [0.56, 0.555, 0.575], takes: 0.52, creeps: 0.45, bare: 0 }],
   bleach: 0.30, hide: "#8d8478", sleeves: ["#cfc7b8", "#bdb4a4"], patches: ["#ebe5d8"], ribbon: ["#e9e3d6", "#b9b0b4"],
   *wing({ ink: g }, c, side) {
     // The sand between them lies in half a light; towards the tip there is nothing any more.

@@ -14,6 +14,8 @@ export interface Chart {
   from: number; to: number;
   /** Its greatest depth (m): most things are as large as this lets them be. */
   deep: number;
+  /** How far the cloth reaches as one piece, as a share of the way to the tip; beyond that there are only feathers. */
+  whole: number;
   /** How far back its front edge and its free edge lie, so far out (m). */
   front(x: number): number; back(x: number): number;
   /** A place so far out (0 the body, 1 the tip) and so far back (0 the front edge, 1 the free one). */
@@ -44,7 +46,7 @@ export function chartOf({ ribs, edge, quills }: Plan, only?: readonly P[]): Char
   const read = (line: Float32Array) => (x: number): number => { const q = clamp((x - from) / (to - from) * n), i = Math.floor(q); return line[i] + (line[i + 1] - line[i]) * (q - i); };
   const front = read(fore), back = read(rear);
   let deep = 0; for (let i = 0; i <= n; i++) deep = Math.max(deep, rear[i] - fore[i]);
-  return { from, to, deep, front, back, at(t, v) { const x = from + (to - from) * t, z = front(x); return [x, z + (back(x) - z) * v]; }, shows: ([x, z], far) => !only || besides(only, x, z) < far + BROAD * deep };
+  return { from, to, deep, whole: quills.length ? (ribs[ribs.length - 1][0][0] - from) / (to - from) : 1, front, back, at(t, v) { const x = from + (to - from) * t, z = front(x); return [x, z + (back(x) - z) * v]; }, shows: ([x, z], far) => !only || besides(only, x, z) < far + BROAD * deep };
 }
 /** How broad a feather is at most, as a share of the wing's depth, to one side of its rib; and how far a place lies beside it (m). */
 const BROAD = 0.2, besides = (line: readonly P[], x: number, z: number): number => { let near = Infinity; for (const [a, b] of line) near = Math.min(near, Math.hypot(a - x, b - z)); return near; };

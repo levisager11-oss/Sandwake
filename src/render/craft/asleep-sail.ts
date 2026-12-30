@@ -9,7 +9,10 @@ import type { P } from "./sew";
 const { sin, cos, PI, min, max, atan2, hypot } = Math;
 
 interface Nest { x: number; z: number; /** Half its width, and how much longer than wide it is: it lay on its side, and stretched out where the wing is long and narrow. */ r: number; long: number }
-const nestOf = (c: Chart, side: number): Nest => { const [x, z] = c.at(side ? 0.36 : 0.39, 0.54); return { x, z, r: 0.27 * c.deep, long: min(2, max(1.2, 0.46 * (c.to - c.from) / c.deep)) }; };
+const nestOf = (c: Chart, side: number): Nest => {
+  const r = 0.27 * c.deep, span = c.to - c.from, long = min(2, max(1.2, 0.46 * span / c.deep)), [x, z] = c.at(min(0.39, c.whole - 0.85 * r * long / span) - 0.03 * side, 0.54);
+  return { x, z, r, long };
+};
 
 interface Stalk { line: P[]; wide: number; deep: number; seeds: boolean }
 /** One stalk that lies round the nest, and the farther from it the more along the wing. */
@@ -61,23 +64,23 @@ function fur({ colour }: Sheets, { x, z, r, long }: Nest, roll: () => number): v
 export const ASLEEP: Motif = {
   cloth: "#f1e9d3", lengths: ["#f6f0de", "#e9dfc5", "#efe6cf"],
   dyes: [
-    { leaves: [0.53, 0.56, 0.43], takes: 0.34, creeps: 0.35, bare: 0.05 },
-    { leaves: [0.78, 0.81, 0.72], takes: 0.10, creeps: 0.7, bare: 0 },
+    { leaves: [0.53, 0.56, 0.43], takes: 0.50, creeps: 0.35, bare: 0.05 },
+    { leaves: [0.78, 0.82, 0.73], takes: 0.36, creeps: 0.7, bare: 0 },
     { leaves: [0.90, 0.74, 0.55], takes: 0.05, creeps: 0.8, bare: 0 },
   ],
-  bleach: 0.28, hide: "#5a4a34", sleeves: ["#9a8b66", "#7f7252"], patches: ["#dcd8b4"], ribbon: ["#8a9a68", "#e8dcb8"],
+  bleach: 0.22, hide: "#5a4a34", sleeves: ["#9a8b66", "#7f7252"], patches: ["#dcd8b4"], ribbon: ["#8a9a68", "#e8dcb8"],
   *wing({ ink: g, roll }, c, side) {
     const n = nestOf(c, side); for (let k = 0; k < 6; k++) { lay(g, 1, 0.38 + 0.10 * k); shape(g, [...curve(24, (q): P => { const a = q * 2 * PI, r = n.r * (1 + 0.5 * k); return [n.x + n.long * r * cos(a), n.z + r * sin(a)]; }), [-30, n.z], [-30, 40], [40, 40], [40, -40], [-30, -40], [-30, n.z]]); } yield;
     yield* bed(g, n, c.deep, 340, 1.02, 7.5, roll, c.shows); hollow(g, n); yield; yield* bed(g, n, c.deep, 46, 0.80, 0.30, roll, c.shows);
   },
   *tail({ ink: g, roll }, long, wide) {
-    lay(g, 1, 0.75); g.fillRect(-20, -20, 60, 60); const all = reeds(long, wide, 120, roll);
+    lay(g, 1, 0.55); g.fillRect(-20, -20, 60, 60); const all = reeds(long, wide, 80, roll);
     for (const [k, s] of all.entries()) { lay(g, 0, s.deep * 0.62); band(g, s.line, (q) => s.wide * 1.25 * (1 - 0.8 * q)); if (s.seeds) ear(s.line, long, (p, a, r) => grain(g, p, a, r * 1.2)); if (k % 30 === 29) yield; }
   },
   *sewn(s, c, side, roll) { const n = nestOf(c, side); yield* print(s, n, c.deep, 90, 0.86, 0.3, roll, c.shows); yield* print(s, n, c.deep, 400, 1.1, 7.5, roll, c.shows); if (c.shows([n.x, n.z], 0)) fur(s, n, roll); },
   *sewnTail({ colour }, long, wide, roll) {
     colour.globalCompositeOperation = "multiply";
-    for (const [k, s] of reeds(long, wide, 150, roll).entries()) { colour.strokeStyle = colour.fillStyle = `rgba(86,104,56,${0.2 + 0.4 * roll()})`; colour.lineWidth = s.wide * 0.8; trace(colour, s.line); colour.stroke(); if (s.seeds) ear(s.line, long, (p, a, r) => grain(colour, p, a, r)); if (k % 30 === 29) yield; }
+    for (const [k, s] of reeds(long, wide, 130, roll).entries()) { colour.strokeStyle = colour.fillStyle = `rgba(86,104,56,${0.2 + 0.4 * roll()})`; colour.lineWidth = s.wide * 0.8; trace(colour, s.line); colour.stroke(); if (s.seeds) ear(s.line, long, (p, a, r) => grain(colour, p, a, r)); if (k % 30 === 29) yield; }
     colour.globalCompositeOperation = "source-over";
   },
 };
