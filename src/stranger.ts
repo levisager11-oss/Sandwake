@@ -90,7 +90,8 @@ export function createStrangers(o: {
   /** The seat tells where it is on the aircraft: from there into the world. */
   function settle(body: Model): boolean { if (!body.berth) return false; body.berth(berth); const e = body.group.matrixWorld; for (const v of [berth.hip, berth.eye, ...berth.grips]) { v.applyMatrix4(e); v.x += stage.origin.x; v.z += stage.origin.z; } return true; }
   function hull(f: Flight, kind: Craft, body: Model | null, taken: boolean): Hull {
-    const there = !!body && settle(body), sn = Math.sin(f.heading), cs = Math.cos(f.heading);
+    // (Whoever has just been put somewhere else has not been drawn there yet.)
+    const there = !!body && settle(body) && Math.hypot(berth.hip.x - f.x, berth.hip.z - f.z) < 5, sn = Math.sin(f.heading), cs = Math.cos(f.heading);
     return { x: f.x, z: f.z, heading: f.heading, ...footprint(kind), hip: there ? { x: berth.hip.x, z: berth.hip.z } : { x: f.x - sn * 0.6, z: f.z + cs * 0.6 }, vx: f.vx, vz: f.vz, above: f.above, climbs: wayUp(kind, there ? berth.hip.y - f.y + f.spec.stand : f.spec.stand, footprint(kind).wide).lasts, stands: f.onSand && f.rest > 0.9 && !f.crashed, taken };
   }
   const mine = (): Hull => hull(o.flight(), o.kind(), o.body(), !!o.taken?.());
@@ -203,7 +204,7 @@ export function createStrangers(o: {
       if (home) {
         const { c, by, h } = home, q = by ? others().find((p) => p.id === by) ?? null : null, body = by ? q?.body ?? null : o.body(), g = q?.f ?? f, { one, kin } = c, both = (p: { w: Walker; mood: Mood }, w: Walker): PilotPose => p.mood === "greets" && w.pace < 0.4 && Math.hypot(w.x - p.w.x, w.z - p.w.z) < 1.3 ? pose(p.w, { deed: "mend", done: 1, at: { x: w.x, y: h.table.top + 1.36, z: w.z } }) : pose(p.w, p.mood === "waves" ? { deed: "wave", done: 1 } : {});
         if (one.mood !== "gone") shown[0] = one.mood === "leaves" && body ? seated(one.w, home.dye, body, g, q?.kind ?? o.kind(), c.side, Math.max(0, Math.min(0.999, 1 - one.been / c.climbs)), true) : { colour: home.dye, pose: both(one, kin.w) };
-        if (kin.mood !== "gone") shown[1] = { colour: home.kin, pose: both(kin, one.w) };
+        if (kin.mood !== "gone") shown[1] = { colour: home.kin, bare: true, pose: both(kin, one.w) };
       }
       // The second seat folds out while somebody comes, and in again when they have gone. (A friend's seat is the crowd's business.)
       for (const body of out.keys()) if (!seats.has(body)) seats.set(body, 0);

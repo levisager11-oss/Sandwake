@@ -45,7 +45,7 @@ export const goesUp = (c: At, way: Line, f: At): boolean => along(way, c) - alon
 
 /** How a flare flies that is shot up: so high over where it was lit (m), after so many seconds; and how long it burns up there until it is out (s). It climbs like a stone thrown up and sinks under its little shroud. */
 export const SHINES = 52;
-export function flies(t: number): number { const up = 150 * (1 - Math.exp(-t / 1.5)); return Math.max(0, up - 2.7 * Math.max(0, t - 3)); }
+export function flies(t: number): number { const up = 150 * (1 - Math.exp(-t / 2.1)); return Math.max(0, up - 2.7 * Math.max(0, t - 4)); }
 
 // --- The trap -------------------------------------------------------------------------------------
 
