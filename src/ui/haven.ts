@@ -68,8 +68,8 @@ export function createHavenUi(root: HTMLElement): HavenUi {
       let lines = "", marks = "";
       list.forEach((w, i) => {
         // (Two ways to the same haven go round it on different sides.)
-        const [px, py] = spot(w), twin = list.findIndex((o) => o.to === w.to), bend = (px - mid) * 0.12 + (twin < i ? (px < mid ? 26 : -26) : 0);
-        lines += `<path class="route r${i}" d="M${mid.toFixed(1)} ${base.toFixed(1)}Q${(mid + px) / 2 + bend} ${(base + py) / 2} ${px.toFixed(1)} ${py.toFixed(1)}"/>`;
+        const [px, py] = spot(w), twin = list.findIndex((o) => o.to === w.to), bend = (px - mid) * 0.12, far = Math.hypot(px - mid, py - base) || 1, out = twin < i ? (px < mid ? 22 : -22) : 0, ox = -(py - base) / far * -out, oy = (px - mid) / far * -out;
+        lines += `<path class="route r${i}" d="M${mid.toFixed(1)} ${base.toFixed(1)}Q${((mid + px) / 2 + bend + ox).toFixed(1)} ${((base + py) / 2 + oy).toFixed(1)} ${px.toFixed(1)} ${py.toFixed(1)}"/>`;
         // Rock on the way: small teeth beside the line.
         const teeth = Math.round(w.rock * 6);
         for (let k = 0; k < teeth; k++) { const q = (k + 1.4) / (teeth + 1.6), tx = mid + (px - mid) * q + (k % 2 ? 10 : -10), ty = base + (py - base) * q; lines += `<path class="tooth" d="M${(tx - 4).toFixed(1)} ${(ty + 3).toFixed(1)}l4-9 4 9z"/>`; }

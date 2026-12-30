@@ -1,6 +1,6 @@
 // Safe, hard, crazy: how often each is survived and what it brings, in numbers alone; which way asks for what; and strong parts.
 import { describe, expect, it } from "vitest";
-import { CRAFTS, HERON, type Craft } from "../src/flight/spec";
+import { CRAFTS, HERON, SPECS, type Craft } from "../src/flight/spec";
 import { dared, DARES, hasten, STRONG, strongPart } from "../src/run/dares";
 import { darkOn, gap, haste, newJourney, offered, plainWays, wayOf, ways, type Danger, type StrongId, type Way } from "../src/run/journey";
 import { raidersOn } from "../src/run/raiders";
@@ -8,27 +8,29 @@ import { HOLDS } from "../src/run/run";
 import { askOf, ASKS, numberOf, stranded } from "../src/run/tasks";
 import { havenIn, havensNear } from "../src/world/havens";
 import { rand2 } from "../src/world/noise";
-import { PACE } from "../src/world/storm";
+import { depth, edge, PACE } from "../src/world/storm";
 import { walks } from "./ways-before";
 
 /**
  * A pilot of middling skill. What they are like was measured with two hundred real flights over these ways (30 December 2026: the practice pilot that flies low over the dunes, never quite straight on, looks the wrong way for
  * five to thirteen seconds once a minute and gets out of the way of every second dart): the metres they win in a second, and how that spreads from leg to leg; how often they fly into rock; how many darts hit them, by how many raiders wait.
+ * With these numbers and with real flights (forty legs each, with the landing) the same comes out, within some five legs in a hundred: see docs/decisions.md.
  */
-const SPEED: Record<Craft, number> = { swift: 46.5, heron: 46, lammer: 39.5, shrike: 51.5, fulmar: 45 }, SPREAD = 5.4, ROCK = (rock: number): number => 0.025 + 0.2 * Math.max(0, rock - 0.35), HITS = [[1, 1, 1], [0.71, 0.98, 1], [0.65, 0.94, 1]] as const;
-/** The last seven hundred metres and the landing (s), what a dart takes, and what flying brings for every metre. */
-const LANDS = 38, DART = 0.17, POINTS = 0.1 * 2;
+const SPEED: Record<Craft, number> = { swift: 46.5, heron: 46, lammer: 39.5, shrike: 51.5, fulmar: 45 }, SPREAD = 5.4, ROCK = (rock: number): number => 0.04 + 0.2 * Math.max(0, rock - 0.35), HITS = [[1, 1, 1], [0.71, 0.98, 1], [0.65, 0.94, 1]] as const;
+/** The last seven hundred metres and the landing (s; in the storm somewhat longer), what a dart takes, and what flying brings for every metre. */
+const LANDS = 36, DART = 0.17, POINTS = 0.1 * 2;
 /** How whole a mission arrives with them. */
 const WHOLE: Record<Way["task"]["type"], number> = { carry: 1, clock: 1, glass: 0.8, animal: 0.85, rope: 0.85, rescue: 1 };
 interface Flown { there: boolean; brought: number; flown: number }
 function flies(w: Way, leg: number, seed: number, craft: Craft, danger: Danger, won = 900): Flown {
   const luck = (k: number): number => rand2(seed, leg * 31 + k, 777), spread = Math.sqrt(-2 * Math.log(luck(1) + 1e-9)) * Math.cos(2 * Math.PI * luck(2)), v = Math.max(20, SPEED[craft] * (w.task.type === "rope" ? 0.97 : 1) + SPREAD * spread);
-  const pace = PACE * haste(leg - 1) * hasten(danger, craft, w.task.type), many = dared(raidersOn(seed, leg), danger, seed, leg), hits = HITS[many].findIndex((p) => luck(3) < p), rock = luck(4) < ROCK(w.rock) ? luck(5) : 2, tough = 1.15;
-  let ahead = gap(leg - 1, won) * DARES[danger].lead, left = w.far, hull = 1 - hits * DART, t = 0;
+  const pace = PACE * haste(leg - 1) * hasten(danger, craft, w.task.type), many = dared(raidersOn(seed, leg), danger, seed, leg), hits = HITS[many].findIndex((p) => luck(3) < p), rock = luck(4) < ROCK(w.rock) ? luck(5) : 2, tough = 1.15 * SPECS[craft].sturdy, lands = LANDS + 14 * (luck(7) + luck(8) - 1);
+  let ahead = gap(leg - 1, won) * DARES[danger].lead, left = w.far, hull = 1 - hits * DART / SPECS[craft].sturdy, t = 0;
   for (; left > 0; t++) {
     // (Seconds that are a little quicker and slower, in bends that last a quarter of a minute.)
-    const own = left > 700 ? v * (1 + 0.16 * Math.sin(t / 11 + 6 * luck(6))) : 700 / LANDS; left -= own; ahead += own - pace;
-    hull -= Math.min(1, Math.max(0, (15 - ahead) / 115)) / (HOLDS * tough);
+    // Close before the storm its bow wave carries one along, and in it, too: it only gets those who have to land.
+    const deep = depth(ahead), own = left > 700 ? v * (1 + 0.16 * Math.sin(t / 11 + 6 * luck(6))) + 13 * edge(ahead) + 15 * deep : 700 / lands / (1 + 0.18 * deep); left -= own; ahead += own - pace;
+    hull -= deep / (HOLDS * tough);
     if (hull <= 0 || 1 - left / w.far > rock) return { there: false, brought: 0, flown: (w.far - left) * POINTS };
   }
   const state = w.task.type === "clock" ? Math.max(0, 1 - t / w.task.lasts) : WHOLE[w.task.type];
@@ -58,7 +60,7 @@ describe("what one dares", () => {
     const many = (d: Danger, leg: number): number => { let n = 0; for (let s = 0; s < 1000; s++) n += Math.min(1, dared(raidersOn(s, leg), d, s, leg)) / 1000; return n; };
     for (let s = 0; s < 300; s++) for (const leg of [2, 3, 5, 8]) { expect(dared(raidersOn(s, leg), 0, s, leg)).toBe(raidersOn(s, leg)); expect(dared(raidersOn(s, leg), 2, s, leg)).toBe(leg < 4 ? Math.max(1, raidersOn(s, leg)) : 2); }
     for (const c of CRAFTS) expect(hasten(0, c)).toBe(1); expect(hasten(0, "friends")).toBe(1);
-    expect(many(1, 2)).toBeCloseTo(0.6, 1); expect(many(1, 6)).toBeCloseTo(0.6, 1); expect(many(2, 2)).toBe(1);
+    expect(many(1, 2)).toBeCloseTo(0.6, 1); expect(many(1, 6)).toBeCloseTo(0.6, 1); expect(many(2, 2)).toBeCloseTo(1, 6);
   });
 });
 

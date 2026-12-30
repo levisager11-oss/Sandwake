@@ -5,14 +5,14 @@ import type { Place } from "../flight/landing";
 import type { Craft } from "../flight/spec";
 import type { Heard } from "../hauling";
 import { nearestStone } from "../world/places";
-import { hangs, keepOff, loadStep, newLoad, type Around, type Carrier, type Load } from "./load";
+import { CAUGHT, hangs, keepOff, loadStep, newLoad, type Around, type Carrier, type Load } from "./load";
 import type { Run } from "./run";
 
 const ME = "me";
 /** So far beside the aircraft it stands at first (m). */
 const BESIDE = 12;
-/** What it stands without harm (m/s), more where it is set down; what every m/s over that costs, and at most; and for how long the same blow counts once (s). */
-const STANDS = 2.6, SETS = 5.5, COSTS = 0.03, MOST = 0.3, ONCE = 0.5;
+/** What it stands without harm (m/s), more where it is set down; what every m/s over that costs, and at most; for how long the same blow counts once (s); and what it costs to haul it over a rock. */
+const STANDS = 2.6, SETS = 5.5, COSTS = 0.03, MOST = 0.3, ONCE = 0.5, SCRAPES = 0.12;
 const quiet = (): Heard => ({ rings: 0, groans: 0, strained: 0, tore: false, others: 0, knocks: 0 });
 
 export interface Tow {
@@ -33,11 +33,12 @@ export function towStep(q: Tow, run: Run, f: Flight, dt: number): number {
   const { load, heard } = q;
   own.kind = f.spec.name.toLowerCase() as Craft; own.x = f.x; own.y = f.y; own.z = f.z; own.vx = f.vx; own.vy = f.vy; own.vz = f.vz; own.holds = !f.crashed;
   Object.assign(world, { ground: run.world.ground, wind: run.world.wind, table: run.goal, from: run.from, nearest: (x: number, y: number, z: number, out: Parameters<typeof nearestStone>[3]) => nearestStone(x, y, z, out, run.tables) });
-  const g = loadStep(load, list, ME, world, f.t, dt);
+  const was = load.caught, g = loadStep(load, list, ME, world, f.t, dt);
   heard.rings = Math.max(heard.rings, g.rings); heard.groans = Math.max(heard.groans, g.groans); heard.strained = Math.max(heard.strained, g.strained); heard.knocks = Math.max(heard.knocks, g.knocks);
   f.vx += g.ax * dt; f.vy += g.ay * dt; f.vz += g.az * dt;
   keepOff(f, load, dt); run.hangs = hangs(load, ME, f, run.goal);
   q.sore = Math.max(0, q.sore - dt); { const [rope] = load.ropes; if (!q.hung && rope.grip >= 1 && rope.out < 1 && load.rests === 0) { q.hung = true; q.sore = ONCE; } }
+  if (was <= CAUGHT && load.caught > CAUGHT && q.hung) { heard.knocks = Math.max(heard.knocks, 6); return SCRAPES; }
   const over = g.knocks - (overTable(q) ? SETS : STANDS); if (over <= 0 || q.sore > 0 || !q.hung) return 0;
   q.sore = ONCE; return Math.min(MOST, over * COSTS);
 }

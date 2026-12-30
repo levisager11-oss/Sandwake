@@ -163,7 +163,7 @@ export type Offer = [x: number, z: number, danger: Danger, ask: number];
 export function offered(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all", alone = true): Offer[] {
   const all = reachable(j, x, z, stormHeading, takes), few = three(all, takes); if (!few.length) return [];
   const safe = few.reduce((a, b) => b.rock < a.rock ? b : a), leg = j.legs + 1, from = j.at ?? { x, z, land: null };
-  const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 14000) / 6000;
+  const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 12500) / 4500;
   const rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way))).sort((a, b) => wild(b) - wild(a)).map((w) => w.way);
   const crazy = rest[0] ?? safe, hard = rest[1] ?? crazy, one = askFor(j.seed, leg, from, hard.to, 1, j.last, 0, alone), two = askFor(j.seed, leg, from, crazy.to, 2, j.last, one, alone);
   return [[safe.to.x, safe.to.z, 0, 0], [hard.to.x, hard.to.z, 1, one], [crazy.to.x, crazy.to.z, 2, two]];

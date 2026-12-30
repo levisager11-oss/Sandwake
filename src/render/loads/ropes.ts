@@ -9,7 +9,6 @@ import { Joints } from "../craft/model";
 import { within } from "../craft/shadow";
 import { FULL, Solid } from "../craft/solid";
 import type { Load, Rope } from "../../run/load";
-import { LONG } from "../../run/load";
 import { noise, rand2 } from "../../world/noise";
 
 const MOST = 4;
@@ -71,9 +70,9 @@ export function createRopes(): Ropes {
     const { at } = l; if (k >= 1) { at[0] = a.x; at[1] = a.y; at[2] = a.z; const e = (LINKS - 1) * 3; at[e] = b.x; at[e + 1] = b.y; at[e + 2] = b.z; }
     for (let i = 1; i < LINKS - 1; i++) { const u = i / (LINKS - 1), p = i * 3, sag = 4 * u * (1 - u), hum = 0.02 * k * Math.sin(t * 61 + n * 2) * sag; at[p] += (a.x + (b.x - a.x) * u + hum - at[p]) * k; at[p + 1] += (a.y + (b.y - a.y) * u - 0.16 * sag - at[p + 1]) * k; at[p + 2] += (a.z + (b.z - a.z) * u + hum - at[p + 2]) * k; }
   }
-  /** One rope on by a picture. `a`: the knot below the aircraft, `b`: the ring. */
-  function move(l: Line, n: number, rope: Rope, a: Vector3, b: { x: number; y: number; z: number }, wind: { x: number; z: number }, ground: (x: number, z: number) => number, low: boolean, let_go: boolean, t: number, dt: number): void {
-    const { at, v, ends } = l, N = LINKS, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), whole = Math.max(LONG * 0.9 + rope.out - DOWN - 0.6, 4), free = rope.holds ? -1 : l.torn;
+  /** One rope on by a picture. `long`: how long it is, `a`: the knot below the aircraft, `b`: the ring. */
+  function move(l: Line, n: number, rope: Rope, long: number, a: Vector3, b: { x: number; y: number; z: number }, wind: { x: number; z: number }, ground: (x: number, z: number) => number, low: boolean, let_go: boolean, t: number, dt: number): void {
+    const { at, v, ends } = l, N = LINKS, far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z), whole = Math.max(long * 0.9 + rope.out - DOWN - 0.6, 4), free = rope.holds ? -1 : l.torn;
     if (!l.there) {
       // It has just been laid out: straight, or in loops over the ground.
       const loose = low ? 1.3 : 0.2; for (let i = 0; i < N; i++) { const u = i / (N - 1), w = loose * Math.sin(u * Math.PI) * Math.sin(u * 15 + n * 2), dx = b.x - a.x, dz = b.z - a.z, q = Math.hypot(dx, dz) || 1; at[i * 3] = a.x + dx * u - dz / q * w; at[i * 3 + 1] = a.y + (b.y - a.y) * u; at[i * 3 + 2] = a.z + dz * u + dx / q * w; }
@@ -137,7 +136,7 @@ export function createRopes(): Ropes {
         knot.sub(mid); if (rope.holds && l.taut > 0.5) knot.set(ring.x - mid.x, ring.y - mid.y, ring.z - mid.z); const far = knot.length(); if (far > 0.5) l.way.lerp(knot.divideScalar(far), l.there ? 1 - Math.exp(-7 * dt) : 1).normalize();
         const down = h ? Math.min(DOWN, 0.55 * Math.hypot(ring.x - mid.x, ring.y - mid.y, ring.z - mid.z)) : 0; knot.copy(mid).addScaledVector(l.way, down);
         const under = ground(mid.x, mid.z), low = Math.min(mid.y, ring.y) - Math.max(under, ground(ring.x, ring.z)) < 12 + rope.out * 0.4 || !rope.holds; if (low && h) knot.y = Math.max(knot.y, ground(knot.x, knot.z) + 0.03);
-        move(l, n, rope, knot, ring, wind, ground, low, go, t, dt);
+        move(l, n, rope, load.long, knot, ring, wind, ground, low, go, t, dt);
         lay(base, LINKS, l.at, origin.x, origin.z, eye, (i) => l.torn < 0 || rope.holds ? 1 : i === l.torn || i === l.torn + 1 ? 0 : 1);
         for (let e = 0; e < 2; e++) {
           if (!h || go) { for (let j = 0; j < LEG; j++) put(base + LINKS + e * LEG + j, null); continue; }

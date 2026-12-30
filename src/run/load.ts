@@ -45,6 +45,9 @@ const BEARS = 2, MENDS = 45, ALONE = 0.9;
 const FELT = 0.42, HEAVY: Readonly<Record<Craft, number>> = { swift: 0.92, heron: 1, lammer: 2.1, shrike: 1.05, fulmar: 1.45 };
 /** One who carries something alone: it is a smaller thing, by what their wings are made for, on a shorter rope (m), and what of it is felt goes by how strong those are; and it never tears: whoever is held fast is held fast. */
 const SMALL: Readonly<Record<Craft, number>> = { swift: 0.66, heron: 0.8, lammer: 1, shrike: 0.76, fulmar: 0.66 }, PULLS: Readonly<Record<Craft, number>> = { swift: 0.18, heron: 0.21, lammer: 0.08, shrike: 0.19, fulmar: 0.08 }, SHORT = 26;
+/** Nobody waits for others then: the drum takes hold as soon as one is off the ground (m, s). And what is caught behind a rock or the rim of a table is hauled over it once the rope has been out for so long (s), harder than anything else is pulled. */
+const OFF = 3, QUICK = 0.9, HAULS = 2.6;
+export const CAUGHT = 1.2;
 /** How quickly a change of the pull is felt (1/s). */
 const SOFT = 11;
 /** How the keeper's word melts in (1/s), and beyond which it is simply somewhere else (m). */
@@ -81,6 +84,8 @@ export interface Load extends Lie {
   readonly kind: LoadKind; readonly ropes: readonly Rope[];
   /** There has only ever been one rope to it; how large it is beside a great one (1), and how long the ropes are (m). */
   readonly alone: boolean; readonly size: number; readonly long: number;
+  /** For how long it has been caught somewhere, for one alone (s): then it comes over whatever holds it. */
+  caught: number;
   /** Carried; set down on the haven's table; fallen, and lost. */
   fate: "carried" | "there" | "lost";
   /** How long it has been worked out (s), and how long it has stood still on the ground (s, 0 in the air). */
@@ -130,7 +135,7 @@ const PAIRS = [["x", "vx"], ["y", "vy"], ["z", "vz"], ["turn", "spin"], ["ux", "
 export function newLoad(kind: LoadKind, at: { x: number; y: number; z: number; vx?: number; vy?: number; vz?: number; turn?: number }, who: readonly string[], craft: Craft = "heron"): Load {
   const alone = who.length === 1, size = alone ? SMALL[craft] : 1, speed = at.vx !== undefined || at.vz !== undefined, here = Object.assign(lie(at.x, at.y + (speed ? 0 : FORMS[kind].foot * size), at.z), { vx: at.vx ?? 0, vy: at.vy ?? 0, vz: at.vz ?? 0, turn: at.turn ?? 0 });
   return {
-    ...here, kind, alone, size, long: alone ? SHORT : LONG, fate: "carried", t: 0, rests: speed ? 0 : 1, up: speed, px: 0, py: 0, pz: 0, cx: 0, cz: 0, cwx: 0, cwz: 0, real: { ...here }, off: lie(), silent: 99, was: [],
+    ...here, kind, alone, size, long: alone ? SHORT : LONG, caught: 0, fate: "carried", t: 0, rests: speed ? 0 : 1, up: speed, px: 0, py: 0, pz: 0, cx: 0, cz: 0, cwx: 0, cwz: 0, real: { ...here }, off: lie(), silent: 99, was: [],
     ropes: who.map((id) => ({ id, holds: true, out: 0, pull: 0, worn: 0, grip: speed ? 1 : 0, gone: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, seen: false, ox: NaN, oy: NaN, oz: NaN })),
   };
 }
@@ -156,7 +161,7 @@ function pull(far: number, v: number, most: number, long: number): number {
   const f = s < 1 ? FULL * (0.35 * s + 0.65 * s * s) : FULL * (1 + 1.65 * (s - 1));
   return clamp(f + CALMS * v * Math.min(1, 3 * s * s), 0, most);
 }
-const brake = (grip: number): { most: number; gives: number; room: number } => { held.most = LOOSE + (MOST - LOOSE) * grip; held.gives = LOOSE * 0.8 + (GIVES - LOOSE * 0.8) * grip; held.room = grip < 1 ? LEASH : MORE; return held; };
+const brake = (grip: number, alone = false): { most: number; gives: number; room: number } => { held.most = LOOSE + (MOST - LOOSE) * grip; held.gives = LOOSE * 0.8 + (GIVES - LOOSE * 0.8) * grip; held.room = grip < 1 && !alone ? LEASH : MORE; return held; };
 const held = { most: 0, gives: 0, room: 0 };
 /** How long it is when it pulls as hard as this. */
 const lengthAt = (f: number, long: number): number => { const q = f / FULL, s = q < 1 ? (-0.35 + Math.sqrt(0.1225 + 2.6 * q)) / 1.3 : 1 + (q - 1) / 1.65; return long * (FROM + (1 - FROM) * s); };
@@ -182,7 +187,7 @@ export function loadStep(l: Load, carriers: readonly Carrier[], own: string, w: 
     if (rope.seen && c.id !== own && c.x === rope.ox && c.y === rope.oy && c.z === rope.oz) { rope.x += c.vx * dt; rope.y += c.vy * dt; rope.z += c.vz * dt; }
     else { rope.x = rope.ox = c.x; rope.oy = c.y; rope.y = hook; rope.z = rope.oz = c.z; }
     rope.vx = c.vx; rope.vy = c.vy; rope.vz = c.vz; rope.seen = true;
-    if (rope.holds) { holding++; if (hook > r.y + 7) high++; }
+    if (rope.holds) { holding++; if (hook > r.y + (l.alone ? OFF : 7)) high++; }
   }
   const still = r.y - form.foot, home = !!w.table && Math.hypot(r.x - w.table.x, r.z - w.table.z) < w.table.r && Math.abs(still - w.table.top) < 1.5;
   // The drums are loose while it stands and waits for the others, and once it stands where it belongs; when two are up each takes hold, little by little.
@@ -190,16 +195,18 @@ export function loadStep(l: Load, carriers: readonly Carrier[], own: string, w: 
   let ax = 0, ay = 0, az = 0, mx = 0, my = 0, mz = 0, sum = 0;
   for (const rope of l.ropes) {
     if (!rope.holds || !rope.seen) continue;
-    const { most, gives, room } = brake(rope.grip);
+    const { most, gives, room } = brake(rope.grip, l.alone);
     let dx = rope.x - r.x, dy = rope.y - r.y - form.ring, dz = rope.z - r.z; const far = Math.max(0.1, Math.hypot(dx, dy, dz));
     dx /= far; dy /= far; dz /= far;
     const grows = (rope.vx - r.vx) * dx + (rope.vy - r.vy) * dy + (rope.vz - r.vz) * dz;
-    let much = pull(far - rope.out, grows, most, l.long);
+    // (Caught behind something, and nobody there to help.)
+    if (l.alone) l.caught = far > l.long + 0.8 * MORE && rope.grip >= 1 ? l.caught + dt : l.caught > CAUGHT && far > l.long + 4 ? l.caught : 0;
+    const comes = l.caught > CAUGHT; let much = comes ? HAULS * G : pull(far - rope.out, grows, most, l.long);
     // The drum gives rope, against its brake; slowly it winds it in again. (One that bears the whole of it alone has to do so under that weight.)
     if (much > gives) rope.out += (much - gives) / 1.1 * dt;
     else if (rope.out > 0 && much < (l.alone ? 0.96 : 0.75) * gives) rope.out = Math.max(0, rope.out - WINDS * dt);
     rope.out = clamp(Math.max(rope.out, far - lengthAt(most, l.long)), 0, room);
-    rope.grip = clamp(rope.grip + (waits ? -dt / 0.3 : much > 0.5 && (l.alone || rope.grip < LIFTS || l.up && rope.out < WOUND) ? dt / TAKES : 0), 0, 1);
+    rope.grip = clamp(rope.grip + (waits ? -dt / 0.3 : much > 0.5 && (l.alone || rope.grip < LIFTS || l.up && rope.out < WOUND) ? dt / (l.alone ? QUICK : TAKES) : 0), 0, 1);
     rope.pull = much; ax += dx * much; ay += dy * much; az += dz * much; mx += rope.vx * much; my += rope.vy * much; mz += rope.vz * much; sum += much;
     // What is too much for it. (Lifting it off costs less than flying apart: nobody can help that.)
     const over = rope.grip < 1 ? 0 : clamp((much - FULL) / (MOST - FULL), 0, 1), end = rope.out >= room ? 3 : 0;
@@ -230,8 +237,9 @@ export function loadStep(l: Load, carriers: readonly Carrier[], own: string, w: 
 
   // --- The ground ----------------------------------------------------------------------------
   const tall = Math.sqrt(Math.max(0, 1 - r.ux * r.ux - r.uz * r.uz)), stands = holding > 0 || l.fate === "there" || tall > 0.75, low = stands ? form.foot : form.lies;
-  let ground = floor(w, r.x, r.z, r.y), deep = ground + low - r.y;
-  if (deep > 1.4) {
+  let ground = floor(w, r.x, r.z, r.y), deep = ground + low - r.y; const over = l.caught > CAUGHT;
+  if (over && deep > 0) { r.vy = Math.max(r.vy, 6); if (deep > 1.4) deep = 1.4; }
+  else if (deep > 1.4) {
     // The edge of a table, a step in the rock: it strikes against it and does not climb it.
     const hard = Math.hypot(r.vx, r.vz); r.x = bx; r.z = bz; r.vx *= -0.2; r.vz *= -0.2; felt.knocks = Math.max(felt.knocks, hard); r.spin += (hard > 4 ? 0.4 : 0) * Math.sign(r.spin || 1);
     ground = floor(w, r.x, r.z, r.y); deep = Math.min(1.4, ground + low - r.y);
@@ -249,7 +257,7 @@ export function loadStep(l: Load, carriers: readonly Carrier[], own: string, w: 
     l.rests = v < 0.8 ? l.rests + dt : Math.max(1e-3, l.rests - 2 * dt);
     if (!stands && l.fate !== "there" && v > 1) { const k = 1.5 * dt / tallest(tall); r.wx += r.vx * k * 0.2; r.wz += r.vz * k * 0.2; }
   } else if (deep < -0.12) { l.rests = 0; if (deep < -2) l.up = true; }
-  if (w.nearest && !(Math.floor(l.t * 40) === Math.floor((l.t - dt) * 40)) && !home) {
+  if (w.nearest && !over && !(Math.floor(l.t * 40) === Math.floor((l.t - dt) * 40)) && !home) {
     w.nearest(r.x, r.y, r.z, rock);
     // (Flat tops are ground, see above.)
     if (rock.d < form.wide && rock.ny < 0.7 && !l.rests) {

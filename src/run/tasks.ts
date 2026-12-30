@@ -15,7 +15,7 @@ const LIKE: Readonly<Record<Ask, string>> = { carry: "carry", medicine: "clock",
 /** What lies on board for it, as far as it has a kind that wings and picture know. (What hangs on a rope is not on board, and an animal is no load to speak of.) */
 export const ABOARD: Readonly<Partial<Record<Ask, readonly [Lack, CargoKind]>>> = { medicine: ["medicine", "urgent"], ice: ["water", "urgent"], glass: ["glass", "fragile"], animal: ["seeds", "light"], bell: ["cloth", "light"], mast: ["cloth", "light"] };
 /** What a mission is worth over a kilometre of open sand, and so much more where all is rock. */
-export const WORTH = 130, ROCKY = 80;
+export const WORTH = 90, ROCKY = 60;
 /** Some are harder to bring home whole than others. */
 const HARDER: Readonly<Partial<Record<Ask, number>>> = { medicine: 1.45, ice: 1.45, glass: 1.05, bell: 1.2, mast: 1.2 };
 export const worthOf = (ask: Ask, far: number, rock: number): number => far / 1000 * (WORTH + ROCKY * rock) * (HARDER[ask] ?? 1);

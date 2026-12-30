@@ -1,5 +1,6 @@
 // What each danger does. A way with one claw is the game as it has always been, number for number; whoever takes one with two or three has the storm nearer behind
 // them, more raiders before them, and is paid for it. How these numbers were found stands in docs/decisions.md ("1.4: the ways"); tests/dares.test.ts goes through them.
+// (The storm has to be a good deal faster before it is a danger at all: whoever it has caught up with rides its bow wave, and only pays for that when it is time to land.)
 import type { Craft } from "../flight/spec";
 import { rand2 } from "../world/noise";
 import type { Danger, Journey, StrongId, Task } from "./journey";
@@ -14,12 +15,12 @@ export interface Dare {
 }
 export const DARES: readonly [Dare, Dare, Dare] = [
   { pays: 1, lead: 1, haste: 1, raids: null, two: Infinity },
-  { pays: 1.7, lead: 0.85, haste: 1.13, raids: 0.6, two: Infinity },
-  { pays: 3, lead: 0.65, haste: 1.28, raids: 1, two: 4 },
+  { pays: 1.7, lead: 0.85, haste: 1.3, raids: 0.6, two: Infinity },
+  { pays: 3, lead: 0.65, haste: 1.5, raids: 1, two: 4 },
 ];
 
 /** How much of that haste there is for each of them: over ten kilometres the Shrike is a quarter faster than the Lammer, and all shall have the same chance. (Measured by flying them; the slowest of all has the nearer storm, but hardly a faster one.) */
-const WINGS: Readonly<Record<Craft, number>> = { swift: 0.8, heron: 1, lammer: 0.1, shrike: 1.5, fulmar: 1 };
+const WINGS: Readonly<Record<Craft, number>> = { swift: 0.9, heron: 1, lammer: 0.45, shrike: 1.3, fulmar: 0.9 };
 /** Something on a rope holds one back; and with friends the storm is the same for all of them, also for the slowest. */
 const TOWED = 0.6, TOGETHER = 0.75;
 /** So many times its usual pace the storm keeps on a leg: for one alone, by what they fly and what hangs below; or for friends. */
