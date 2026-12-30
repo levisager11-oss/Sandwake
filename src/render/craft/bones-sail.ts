@@ -52,7 +52,7 @@ function* corded(s: Sheets, { line, wide }: Bone, roll: () => number): Generator
 
 export const BONES: Motif = {
   cloth: "#faf7ef", lengths: ["#fdfbf6", "#f4f0e6", "#f8f4ea"],
-  dyes: [{ leaves: [0.56, 0.555, 0.58], takes: 0.46, creeps: 0.3, bare: 0 }, { leaves: [0.84, 0.835, 0.85], takes: 0.34, creeps: 0.4, bare: 0 }],
+  dyes: [{ leaves: [0.60, 0.585, 0.59], takes: 0.46, creeps: 0.3, bare: 0 }, { leaves: [0.885, 0.875, 0.87], takes: 0.34, creeps: 0.4, bare: 0 }],
   bleach: 0.30, hide: "#8d8478", sleeves: ["#cfc7b8", "#bdb4a4"], patches: ["#ebe5d8"], ribbon: ["#e9e3d6", "#b9b0b4"],
   *wing({ ink: g }, c, side) {
     // The sand between them lies in half a light; towards the tip there is nothing any more.

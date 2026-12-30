@@ -1,10 +1,8 @@
 // Where a place on the wing lies, whichever aircraft it belongs to. A sail that shall fit all six is drawn once, over a wing of which one
 // knows only where its front and its free edge run. Feathers are laid out as they lie when the wing is spread, and the vanes of the tail as
 // they do in flight: so what is drawn runs on from the cloth over one feather to the next, and from one vane to the next.
-import type { Dye, Sail, Vat } from "./dyes";
-import { look } from "./dyes";
-import type { Pen, Sheets } from "./paint";
-import { dice } from "./paint";
+import { look, type Dye, type Sail, type Vat } from "./dyes";
+import { dice, type Pen, type Sheets } from "./paint";
 import type { P } from "./sew";
 import type { Plan } from "./skin";
 import type { TailPlan } from "./tail";
@@ -37,11 +35,11 @@ function heights(pts: readonly P[], from: number, to: number, n: number): Float3
 }
 
 export function chartOf({ ribs, edge, quills }: Plan, only?: readonly P[]): Chart {
-  // In front it runs along the leading edge, and from where that ends along the rib (or the feather) that leads.
-  const out = edge[edge.length - 1][0], lead = (quills.length ? quills[quills.length - 1] : ribs[ribs.length - 1]).filter(([x]) => x > out), tip = lead[lead.length - 1];
+  // In front it runs along the leading edge, and from where that ends along the rib (or the feather) that leads. (Another feather may reach farther than that.)
+  const out = edge[edge.length - 1][0], lead = (quills.length ? quills[quills.length - 1] : ribs[ribs.length - 1]).filter(([x]) => x > out), ends = [...ribs, ...quills].map((r) => r[r.length - 1]), tip = ends.reduce((a, b) => b[0] > a[0] ? b : a);
   const from = ribs[0][ribs[0].length - 1][0], to = tip[0], n = 64, clamp = (i: number): number => i < 0 ? 0 : i > n - 1e-3 ? n - 1e-3 : i;
   // (Behind from the end of one rib to the next, as if nothing were cut out between them, and round: what follows it shall not limp.)
-  const fore = heights([...edge, ...lead], from, to, n), rear = heights([...ribs, ...quills].map((r) => r[r.length - 1]), from, to, n), even = (line: Float32Array, times: number): void => { for (; times > 0; times--) for (let i = 1, was = line[0]; i < n; i++) { const now = line[i]; line[i] = 0.25 * was + 0.5 * now + 0.25 * line[i + 1]; was = now; } };
+  const fore = heights([...edge, ...lead, tip], from, to, n), rear = heights(ends, from, to, n), even = (line: Float32Array, times: number): void => { for (; times > 0; times--) for (let i = 1, was = line[0]; i < n; i++) { const now = line[i]; line[i] = 0.25 * was + 0.5 * now + 0.25 * line[i + 1]; was = now; } };
   even(fore, 6); even(rear, 40);
   const read = (line: Float32Array) => (x: number): number => { const q = clamp((x - from) / (to - from) * n), i = Math.floor(q); return line[i] + (line[i + 1] - line[i]) * (q - i); };
   const front = read(fore), back = read(rear);

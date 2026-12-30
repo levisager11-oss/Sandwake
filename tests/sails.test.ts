@@ -3,6 +3,7 @@ import { DataTexture, type Mesh, type MeshStandardMaterial } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CRAFTS, FIRST, type Craft } from "../src/flight/spec";
 import { newPose } from "../src/flight/wings";
+import { chartOf } from "../src/render/craft/chart";
 import { FULMAR_KIT } from "../src/render/craft/fulmar";
 import { KESTREL_KIT } from "../src/render/craft/kestrel";
 import { HERON_KIT } from "../src/render/craft/heron";
@@ -75,6 +76,17 @@ describe("the sails", () => {
     for (const wrong of ["swift-moth", "", null, undefined, "toString"]) expect(hasSail("heron", wrong)).toBe(false);
   });
 
+  it("that fit everybody are drawn over a wing whose edges are those of each aircraft, its feathers included", () => {
+    for (const c of CRAFTS) {
+      const { plan, geometry } = createSkin(KITS[c].skin), chart = chartOf(plan); geometry.dispose(); const ends = [...plan.ribs.slice(1), ...plan.quills].map((r) => r[r.length - 1]), tip = Math.max(...ends.map(([x]) => x));
+      expect(chart.from, c).toBeLessThan(0.7); expect(chart.to, c).toBeCloseTo(tip, 1); expect(plan.quills.length).toBe(c === "lammer" ? 6 : c === "kestrel" ? 7 : 0); expect(chart.whole < 1).toBe(plan.quills.length > 0);
+      // (Rounded off a little at both edges; the one that leads ends in front.)
+      for (const [k, [x, z]] of ends.entries()) { expect(z, c).toBeGreaterThan(chart.front(x) - 0.08 * chart.deep); if (k < ends.length - 1) expect(Math.abs(z - chart.back(x)), c).toBeLessThan(0.18 * chart.deep); }
+      for (let t = 0; t < 0.97; t += 0.05) { const [, a] = chart.at(t, 0), [, b] = chart.at(t, 1); expect(b).toBeGreaterThan(a); }
+      // What a single feather shows of it is only what lies beside it.
+      if (plan.quills.length) { const one = chartOf(plan, plan.quills[0]), [x, z] = plan.quills[0][8]; expect(one.shows([x, z], 0)).toBe(true); expect(one.shows([0.5, 0.5], 0.2)).toBe(false); expect(chart.shows([0.5, 0.5], 0)).toBe(true); }
+    }
+  });
   it.each([...all, ...CRAFTS.map((c) => [null, c] as const)])("%s is painted in small steps, on sheets as large as ever", (id, craft) => {
     const kit = KITS[craft], { plan, geometry } = createSkin(kit.skin);
     geometry.dispose();

@@ -84,8 +84,8 @@ export const ASLEEP: Motif = {
     colour.globalCompositeOperation = "source-over";
   },
 };
-/** Over the tail they lie side by side, from its root backwards. */
-const reeds = (long: number, wide: number, many: number, roll: () => number): Stalk[] => Array.from({ length: many }, () => {
+/** Over the tail they lie side by side, from its root backwards; fewer where it is narrow. */
+const reeds = (long: number, wide: number, many: number, roll: () => number): Stalk[] => Array.from({ length: Math.round(many * min(1, 0.25 + wide / long)) }, () => {
   const a = 1.25 * (roll() - 0.5), from = 0.05 + 0.55 * roll(), l = 0.25 + 0.4 * roll(), bend = 0.3 * (roll() - 0.5);
   return { line: curve(11, (q): P => { const r = long * (from + l * q), t = a + bend * q * q; return [r * sin(t) * min(1.4, wide / long / 0.62), r * cos(t)]; }), wide: long * (0.004 + 0.005 * roll()), deep: 0.45 + 0.55 * roll(), seeds: roll() < 0.35 };
 });
