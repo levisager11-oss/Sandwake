@@ -25,6 +25,7 @@ import { createTrails } from "./render/trails";
 import { wayTo } from "./run/journey";
 import { canLeave } from "./run/afoot";
 import { again, BURNS } from "./run/together";
+import type { Other } from "./stranger";
 import { called, createCrewUi, type Mate, type Row } from "./ui/crew";
 import { createSignalUi } from "./ui/signals";
 import { C, inRow } from "./ui/crew-texts";
@@ -108,6 +109,8 @@ export interface Company {
   indoors(dt: number, spot: (id: string) => { x: number; y: number; front: boolean; far: number; side: number; hidden: boolean } | null): void;
   /** The figures of the group, once there are any. */
   readonly pilots: Pilots | null;
+  /** The aircraft of the others on this leg, for whoever waits to be fetched; whether a friend sits behind oneself; and one's own place (src/stranger.ts). */
+  readonly fleet: readonly Other[]; readonly taken: boolean; readonly place: number;
   /** Everybody else, for the map. */
   readonly mates: readonly { id: string; name: string; seat: number; x: number; z: number; heading: number }[];
   setLevel(level: number): void;
@@ -161,6 +164,8 @@ export function createCompany(o: {
   /** The model of a great load; and what is heard of it in this picture: `at` where it is, `tore` one's own rope, `others` somebody else's. */
   build(kind: LoadKind): LoadModel; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
+  /** One fetches somebody who is stranded; they sit behind one. */
+  fetches(): boolean; guest(): boolean;
 }): Company {
   const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), thread = createTrails(o.stage.light), wrecks = new Map<string, Downed>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
   let crew: Crew | null = null, convoy: Convoy | null = null, code = "", note = "", opening = 0, watched: Friend | null = null, watching = "", looks = false, last = 0, asked = "", stage = "meets", plated = false, landed = 0, dressed = "";
@@ -317,6 +322,11 @@ export function createCompany(o: {
   }
 
   const it: Company = {
+    get fleet() {
+      if (!crew || !convoy?.on) return []; const n = crew.shared.leg?.n, sat = new Set<string>(); for (const p of crew.people.values()) if (p.facts.doing === "rides" && p.facts.leg === n) sat.add(p.facts.of);
+      return others().filter((p) => p.facts.leg === n && (p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived")).map((p) => ({ id: p.id, seat: p.seat, f: p.friend!.f, kind: p.friend!.kind, body: friends.flying.get(p.id)?.body ?? null, taken: sat.has(p.id), guest: !!p.facts.guest, arrived: p.facts.doing === "arrived" }));
+    },
+    get taken() { return !!convoy?.passenger; }, get place() { return crew?.people.get(crew.me)?.seat ?? 9; },
     get on() { return !!crew; }, get aloft() { return !!convoy?.on || !!watched; }, get inSight() { return friends.many; }, get watched() { return watched; }, get crew() { return crew; },
     get free() { const { leg } = crew?.shared ?? {}; return !!convoy?.on && !!leg && crew!.time(performance.now()) >= leg.began; },
     get hour() { return crew ? hourOf(crew.time(performance.now())) : 0; },
@@ -327,7 +337,7 @@ export function createCompany(o: {
       line?.ended?.((why) => { if (mine === opening) { note = why === "full" ? C.full : C.rests; o.tell(note); } });
       if (line) {
         crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, within: o.within, opens: o.opens, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
-        convoy = createConvoy({ crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, missed: o.missed, stands: () => o.walker(), onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
+        convoy = createConvoy({ fetches: o.fetches, guest: o.guest, crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, missed: o.missed, stands: () => o.walker(), onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
     },

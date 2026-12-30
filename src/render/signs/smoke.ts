@@ -9,7 +9,7 @@ import { CLEAR_GLSL } from "../sky";
 
 /** Columns at once; puffs of each, tongues of its fire; and glints at once. */
 export const COLUMNS = 4, GLINTS = 6;
-const PUFFS = 74, TONGUES = 7, EACH = PUFFS + TONGUES + 2;
+const PUFFS = 84, NEW = 24, TONGUES = 7, EACH = PUFFS + TONGUES + 2;
 /** How long a puff lives (s), and the young ones among them, that close the column near the fire. */
 const LASTS = 46, YOUNG = 9;
 
@@ -45,17 +45,17 @@ void main() {
   }
   vec4 foot = uFoot[i], how = uHow[i]; if (foot.w < 0.01) return;
   // (From kilometres away it would be a hair: it seems nearer than it is, the farther the more.)
-  float off = distance(foot.xyz, cameraPosition), grown = max(1.0, pow(off / 520.0, 0.62)) * how.y; vA = foot.w;
+  float off = distance(foot.xyz, cameraPosition), grown = max(1.0, pow(off / 520.0, 0.62)) * how.y, wide_ = max(1.0, pow(off / 420.0, 0.86)) * how.y; vA = foot.w;
   if (aKind < 0.5) {
-    bool young = aSeed.z > 0.70; float life = young ? ${YOUNG.toFixed(1)} : ${LASTS.toFixed(1)}, k = fract(aSeed.y + uTime / life), age = k * life;
+    bool young = aSeed.z > 1.0; float life = young ? ${YOUNG.toFixed(1)} : ${LASTS.toFixed(1)}, k = fract(aSeed.y + uTime / life), age = k * life;
     // It rises fast over the fire and slower above, and the wind has more and more of it; what throws one puff about throws its neighbours too.
     float y = 0.35 + 3.3 * age * (1.0 - 0.0052 * age), born = uTime - age, wild = 0.16 * pow(age, 0.9);
-    vec2 side = vec2(-uDrift.y, uDrift.x), bent = uDrift * (0.55 * age + 0.030 * age * age) + side * wild * (1.5 * sin(born * 0.31 + float(i) * 2.1) + 0.8 * sin(born * 0.83 + 1.7)) + uDrift * wild * 1.1 * sin(born * 0.47 + 4.0) + (aSeed.xz - 0.5) * 0.10 * age;
+    vec2 side = vec2(-uDrift.y, uDrift.x), bent = uDrift * (0.55 * age + 0.030 * age * age) + side * wild * (1.5 * sin(born * 0.31 + float(i) * 2.1) + 0.8 * sin(born * 0.83 + 1.7)) + uDrift * wild * 1.1 * sin(born * 0.47 + 4.0) + (vec2(aSeed.x, fract(aSeed.x * 37.3)) - 0.5) * 0.10 * age;
     vec3 p = foot.xyz + vec3(bent.x, y, bent.y) * grown;
-    float size = (0.24 + 0.15 * pow(age, 0.86)) * (0.75 + 0.5 * aSeed.x) * grown, turn = aSeed.x * 40.0 + age * (aSeed.x - 0.5) * 0.4, c = cos(turn), s = sin(turn); vec4 mv = viewMatrix * vec4(p, 1.0);
+    float size = (0.24 + 0.15 * pow(age, 0.86)) * (0.8 + 0.4 * aSeed.x) * wide_, turn = aSeed.x * 40.0 + age * (aSeed.x - 0.5) * 0.4, c = cos(turn), s = sin(turn); vec4 mv = viewMatrix * vec4(p, 1.0);
     mv.xy += mat2(c, s, -s, c) * position.xy * size; vFar = -mv.z; vec3 e = cameraPosition - p; vEye = e / max(length(e), 0.1);
     vec3 sun = mat3(viewMatrix) * uSunDir; vSun = vec3(mat2(c, -s, s, c) * sun.xy, sun.z); vHot = how.z * exp(-y / (2.0 + 6.0 * uNight)) * (0.75 + 0.25 * sin(uTime * 9.0 + float(i))); vOld = k * (young ? 0.25 : 1.0);
-    vA *= (young ? 0.30 * smoothstep(1.0, 0.45, k) : 0.34 * smoothstep(0.06, 0.16, k) * pow(1.0 - k, 1.25)) * smoothstep(0.0, 0.03, k) * mix(1.0, 0.55, step(2.0, how.y));
+    vA *= (young ? 0.34 * smoothstep(1.0, 0.45, k) : 0.42 * smoothstep(0.06, 0.16, k) * pow(1.0 - k, 1.1)) * smoothstep(0.0, 0.03, k) * mix(1.0, 0.55, step(2.0, how.y));
     vA *= unveiled(p) * smoothstep(0.35 * size + 0.3, 1.5 * size + 1.0, vFar) * pow(clear(cameraPosition.y, p.y, length(e) * 0.7).g, 0.8); vThrough = vec4(size, 0.0, 0.0, how.x);
     if (vA > 0.004) gl_Position = projectionMatrix * mv;
     return;
@@ -116,7 +116,10 @@ export function createSmokes(light: Light, soot: IUniform): Smokes {
   const geometry = new InstancedBufferGeometry(), all = COLUMNS * EACH + GLINTS, seeds = new Float32Array(all * 4), kinds = new Float32Array(all); let dice = 23;
   const roll = (): number => (dice = (dice * 48271) % 2147483647) / 2147483647;
   // (The light on the ground first, then smoke, then the flames before it.)
-  for (let i = 0, n = 0; i < COLUMNS; i++) for (let k = 0; k < EACH; k++, n++) { const kind = k === 0 ? 3 : k <= PUFFS ? 0 : k < EACH - 1 ? 1 : 2; kinds[n] = kind; seeds.set([roll(), kind ? roll() : ((k - 1) * 0.61803) % 1, roll(), i], n * 4); }
+  for (let i = 0, n = 0; i < COLUMNS; i++) for (let k = 0; k < EACH; k++, n++) { const kind = k === 0 ? 3 : k <= PUFFS ? 0 : k < EACH - 1 ? 1 : 2; kinds[n] = kind;
+    // (The young ones, whose third die is above 1, and the others each lie evenly spread over their time: else there would be gaps in the column.)
+    const born = k <= NEW; seeds.set([roll(), kind ? roll() : born ? (k - 1 + 0.3 * roll()) / NEW : (k - 1 - NEW + 0.3 * roll()) / (PUFFS - NEW), !kind && born ? 1.5 : roll(), i], n * 4);
+  }
   for (let g = 0; g < GLINTS; g++) { const n = COLUMNS * EACH + g; kinds[n] = 4; seeds.set([roll(), roll(), roll(), COLUMNS + g], n * 4); }
   geometry.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); geometry.setIndex([0, 1, 2, 0, 2, 3]);
   geometry.setAttribute("aSeed", new InstancedBufferAttribute(seeds, 4)); geometry.setAttribute("aKind", new InstancedBufferAttribute(kinds, 1)); geometry.instanceCount = all;

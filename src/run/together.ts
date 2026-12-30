@@ -38,6 +38,8 @@ export interface Facts {
   tied: boolean; ahead: number;
   /** One's own rope to the great load holds. */
   holds: boolean;
+  /** Somebody who was stranded sits behind one (src/stranger.ts). */
+  guest?: boolean;
 }
 export const fresh = (): Facts => ({ leg: 0, doing: "meets", of: "", points: 0, flare: 0, fixed: false, vote: -1, inside: false, tied: false, ahead: 9999, holds: true });
 
@@ -93,6 +95,8 @@ export interface Shared {
 export const LEADS = 750, BURNS = 90, CHOOSES = 30, STANDS = 30;
 /** For how long after somebody has climbed in the storm is still held back, so that both get off the ground (s). */
 export const LIFTS = 12;
+/** Whoever fetches somebody who is stranded says so anew all the time (s, on the group's clock): so long it holds. */
+const FETCHES = 1.5;
 /** (With practice pilots seven rescues in ten succeed like this: eight with 700 m between the storm and the wreck, four with 450.) */
 export const SLOW = 0.18;
 /** When roaming: how far behind the storm rises (m), and how far it has to be past the foremost before another one does. */
@@ -105,7 +109,7 @@ export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 10000
 
 /** Which of two states goes on from the other, or is right: above 0 if it is the first. */
 export const newer = (a: Shared, b: Shared): number => a.epoch - b.epoch || (a.seed === b.seed ? (a.leg?.n ?? 0) - (b.leg?.n ?? 0) : 0) || (Math.abs(a.age - b.age) > 1.5 ? a.age - b.age : 0);
-export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
+export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : f.doing === "lands" || f.doing === "flies" ? FETCHES : 0);
 
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null): void {
   const n = (s.leg?.n ?? 0) + 1;

@@ -603,7 +603,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (h.rings > 0) sound.strike(h.rings, far, side);
       sound.ropes(h.groans, h.strained, dt); if (h.tore) { sound.tears(0, 0); chase.jolt(0.6); } if (h.others) sound.tears(far, side);
       if (h.knocks > 2) dust.burst(at.x, at.y - 1, at.z, Math.min(14, 3 * h.knocks));
-    }, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(),
+    }, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, leave: () => toTitle(), dress: () => dress(), fetches: () => strangers.fetches, guest: () => strangers.aboard,
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 
@@ -613,6 +613,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     on: () => flying && taken && (mode === "journey" || mode === "together" && company.on && !company.roams) && !measuring, foot: () => afoot?.walker ?? null, sun: () => { sunward(); return sun; }, hour: () => stage.time,
     soil: sandsAlone, solids: [(at, y) => rock(at, y), (at, y) => wrecks(at, y)], wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     drops(q) { haul.down.push(q); const m = places.createFind(q.kind).group; m.rotation.order = "YXZ"; m.rotation.set(0, -q.turn, q.tilt); m.renderOrder = 0.14; laid.set(q, m); stage.scene.add(m); }, camp: () => places.createFind("camp"), calls: (x, z) => sound.signal(2, Math.hypot(x - f.x, z - f.z), sideOf(x, z)),
+    others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => company.place,
   });
 
   // --- From within -----------------------------------------------------------------------------

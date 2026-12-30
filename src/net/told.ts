@@ -24,7 +24,7 @@ const sums = (v: unknown, hi: number): v is Record<string, number> => typeof v =
 
 export function takeSaid(told: unknown): Said | null {
   if (typeof told !== "object" || !told) return null;
-  const { leg, doing, of, points, flare, fixed, vote, tied, ahead, holds, name, since, sign, mark, harm, spares, fix } = told as Record<string, unknown>;
+  const { leg, doing, of, points, flare, fixed, vote, tied, ahead, holds, guest, name, since, sign, mark, harm, spares, fix } = told as Record<string, unknown>;
   if (!whole(leg, 0, 1e4) || !DOINGS.includes(doing as Doing) || !id(of) || !number(points, 0, 1e7) || !number(flare, 0, 1e8) || typeof fixed !== "boolean" || !whole(vote, -1, 9) || !number(since, 0, 1e11)) return null;
   if (!Array.isArray(sign) || sign.length !== 2 || !whole(sign[0], 0, 1e6) || !whole(sign[1], 0, 9)) return null;
   if (mark !== null && (!Array.isArray(mark) || mark.length !== 3 || !mark.every((v) => number(v, -WORLD, WORLD)))) return null;
@@ -32,7 +32,7 @@ export function takeSaid(told: unknown): Said | null {
   if (!Array.isArray(harm) || harm.length > 12 || !harm.every((v) => number(v, 0, 1)) || !whole(spares, 0, 99) || !Array.isArray(fix) || fix.length !== 2 || !whole(fix[0], 0, 1e6) || !whole(fix[1], 0, 11)) return null;
   // (A name is shown as it is, on one short line.)
   const called = typeof name === "string" ? name.replace(/[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}]/gu, "").trim().slice(0, 24) : "";
-  return { leg, doing: doing as Doing, of, points, flare, fixed, vote, inside: false, tied, ahead, holds, name: called, since, sign: [sign[0], sign[1]], mark: mark && [mark[0], mark[1], mark[2]], harm: [...harm] as number[], spares, fix: [fix[0], fix[1]] };
+  return { leg, doing: doing as Doing, of, points, flare, fixed, vote, inside: false, tied, ahead, holds, guest: guest === true, name: called, since, sign: [sign[0], sign[1]], mark: mark && [mark[0], mark[1], mark[2]], harm: [...harm] as number[], spares, fix: [fix[0], fix[1]] };
 }
 
 function takeLeg(told: unknown): Leg | null {

@@ -32,8 +32,8 @@ export interface Strangers {
   show(dt: number): void;
   /** Keeps whoever walks out there out of them, and out of the fire. */
   readonly solid: Solid;
-  /** Somebody who was stranded sits behind one just now. */
-  readonly aboard: boolean;
+  /** Somebody who was stranded sits behind one just now; and one fetches them, so that the storm waits. */
+  readonly aboard: boolean; readonly fetches: boolean;
   setLevel(level: number): void;
   /** For checks: how dangerous ways are taken to be that do not say so themselves; somebody waits there from now on; what there is on this leg. */
   danger: 0 | 1 | 2; wait(camp: Camp): void; call(c: Call): void;
@@ -144,7 +144,7 @@ export function createStrangers(o: {
   }
 
   const it: Strangers = {
-    danger: 0, wait, call: begins, get aboard() { return course.guest; },
+    danger: 0, wait, call: begins, get aboard() { return course.guest; }, get fetches() { return holds(s, LIFTS) && !carrier; },
     get now() { return { stranded: s, call, trap, home: home?.c ?? null, carrier, looking: !!looking, signs: signs.numbers, figures }; },
     setLevel: signs.setLevel,
     solid(at) { const out = (x: number, z: number, r: number): void => { const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6; if (d < r) { at.x = x + dx / d * r; at.z = z + dz / d * r; } }; if (s && s.mood !== "rides" && s.mood !== "boards") out(s.w.x, s.w.z, 0.55); if (home) for (const p of [home.c.one, home.c.kin]) if (p.mood !== "gone") out(p.w.x, p.w.z, 0.55); if (fire) out(fire.x, fire.z, 0.62); },
@@ -164,7 +164,7 @@ export function createStrangers(o: {
       }
       // One is helped down to whoever waits, as to a friend; and the storm is held back while one fetches them.
       const near = s && s.mood !== "rides" && s.mood !== "sits" && !run.end && Math.hypot(s.ground.x - f.x, s.ground.z - f.z) < HELPS && !o.taken?.(); if (near) run.waits ??= s!.ground; else if (run.waits && s && run.waits === s.ground) run.waits = null;
-      run.eases = holds(s, LIFTS) && !carrier ? SLOW : undefined;
+      run.eases = it.fetches ? SLOW : undefined;
       if (fire && (!s || s.mood === "rides")) fire.left = Math.max(0, fire.left - dt);
       if (home) {
         const { h, by } = home, q = by ? others().find((p) => p.id === by) : null, g = q?.f ?? f, there = g.onSand && Math.hypot(g.x - h.x, g.z - h.z) < h.table.r + 4, at = there ? q ? hull(q.f, q.kind, q.body, true) : mine() : null;

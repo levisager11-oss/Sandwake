@@ -222,7 +222,7 @@ export function createCourse(o: {
         if (!given || !noted) for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c);
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
-      if (guest && !given) { rescued = worthOf(r.leg); saves(); }
+      if (guest) { rescued = given ? 0 : worthOf(r.leg); saves(); }
       settings.landed = true; o.onLanded();
     }
     if (given) { brings += brought; noted ||= r.end === "landed"; save(settings); return; }
@@ -232,7 +232,8 @@ export function createCourse(o: {
     if (r.end === "left") return;
     setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, beside, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: what.cargo.what, brought: brought - found, found, saved: rescued } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
   }
-  function saves(): void { if (home) return; home = true; if (given) brings += worthOf(run.leg); for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
+  /** (In a group whoever carries them earns it for all: what a leg brings is divided among them.) */
+  function saves(): void { if (home) return; home = true; if (given && guest) brings += worthOf(run.leg) * given.many; for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
   /** Somebody behind one, whoever it is, pulls at the wings. */
   function weigh(): void {
     const on = friend || guest; if (on === carries) return;

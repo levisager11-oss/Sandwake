@@ -224,11 +224,12 @@ export function createFlares(uniforms: Record<string, IUniform>): Flares {
       let whole = 1, lives = DENSE; while (lives < STAYS && i % (whole * 2) === 0) { whole *= 2; lives *= 2; }
       const { own } = s, e = age >= 0 && age < lives ? fate(s, i, k) : -1, strong = e < 0 ? 0 : own[e + 6];
       if (strong > 0.02) {
-        const j = clamp(Math.floor(born * KEPT), s.first, s.last), q = (((j % PLACES) + PLACES) % PLACES) * 3;
+        // (Each place kept is where it was at the end of its quarter of a second. Between two of them: a flare that is shot up is many metres on by then.)
+        const j = clamp(Math.floor(born * KEPT), s.first, s.last), q = (((j % PLACES) + PLACES) % PLACES) * 3, w = (((Math.max(s.first, j - 1) % PLACES) + PLACES) % PLACES) * 3, on = clamp(born * KEPT - j, 0, 1), px = s.at[w] + (s.at[q] - s.at[w]) * on, py = s.at[w + 1] + (s.at[q + 1] - s.at[w + 1]) * on, pz = s.at[w + 2] + (s.at[q + 2] - s.at[w + 2]) * on;
         // It shoots up, is slowed down, and climbs on by its warmth; the wind takes it along, more and more. Where it is thrown about, its neighbours are too.
         const early = 1 - Math.exp(-age / 1.1), up = 4.3 * age + 4.4 * early - 0.011 * age * age, off = (age - 1.5 * (1 - Math.exp(-age / 1.5))) * (0.62 + 0.0030 * up), wild = 0.42 * age ** 0.86;
         const size = (0.15 + 0.80 * age ** 0.80) * (0.82 + 0.36 * own[e]) * own[e + 7], loose = 0.34 * size, mx = wild * own[e + 3] + loose * own[e + 1], mz = wild * own[e + 4] + loose * own[e + 2];
-        const x = s.at[q] - origin.x + (blowX * off + mx) * large, y = s.at[q + 1] + (up + 0.25 * size + wild * own[e + 5]) * large, z = s.at[q + 2] - origin.z + (blowZ * off + mz) * large;
+        const x = px - origin.x + (blowX * off + mx) * large, y = py + (up + 0.25 * size + wild * own[e + 5]) * large, z = pz - origin.z + (blowZ * off + mz) * large;
         const dx = fx - x, dy = s.y - y, dz = fz - z, d = Math.max(0.05, Math.hypot(dx, dy, dz)), thin = smooth(5, 46, age);
         const fades = lives < STAYS ? 1 - smooth(0.62 * lives, lives, age) : (1 - smooth(0.4 * STAYS, STAYS, age)) ** 1.3, o = many * 11;
         puffs[o] = x; puffs[o + 1] = y; puffs[o + 2] = z; puffs[o + 3] = size * large; puffs[o + 4] = dx / d; puffs[o + 5] = dy / d; puffs[o + 6] = dz / d;
