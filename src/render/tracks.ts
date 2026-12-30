@@ -2,7 +2,8 @@
 // one draw. A print is laid over the sand like a pane of tinted glass: it knows its own shape, works out how much light
 // that catches and how much flat sand would, and lets through as much more or less. So it has the sand's own grain and
 // colour, and lies in every shade as the sand does. The ripples under it are smoothed away by the sand itself, which is told
-// where somebody has trodden. Also here: whether, and how, one's own shadow stands (see figure.ts).
+// where somebody has trodden. Also here: whether, and how, one's own shadow stands (see figure.ts); and what water does under
+// feet: the drops it throws, and the wet prints that somebody leaves on hard crust who comes out of it.
 import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, CustomBlending, DataTexture, DoubleSide, DynamicDrawUsage, GLSL3, Group, InterleavedBuffer, InterleavedBufferAttribute, LinearFilter, Mesh, OneFactor, RedFormat, ShaderMaterial, SrcAlphaFactor, UnsignedByteType, Vector2, Vector4, ZeroFactor, type IUniform, type Object3D } from "three";
 import type { Step, Walker } from "../walk/walker";
 import { groundAt, type Lie } from "../world/dunes";
@@ -15,6 +16,10 @@ export interface Tracks {
   group: Object3D;
   /** A foot has come down (see Step in src/walk/walker.ts). */
   step(s: Step): void;
+  /** A foot has come down on crust that bears it, and wets it: 1 straight out of the water, 0 not at all. */
+  wet(s: Step, much: number): void;
+  /** Throws a drop of water: from where, how fast (m/s), how large (m), and how long until it has fallen back at the latest (s). */
+  drop(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, lasts: number): void;
   /** The storm has taken them all. */
   wipe(): void;
   /** What stands on the sand with its weight (the feet of an aircraft), in the world: a soft dark ring where each one touches it. Tell it when that changes. */
@@ -27,7 +32,7 @@ export interface Tracks {
 /** An oval on the sand: its middle, which way its length points (like a heading), half its length and half its width (m). */
 export interface Rest { x: number; z: number; yaw: number; long: number; wide: number }
 
-/** The most prints and pieces of furrow, feet of something that rests, and flying grains. */
+/** The most prints and pieces of furrow, feet of something that rests, and flying grains and drops. */
 export const PRINTS = 480, RESTS = 8, GRAINS = 240;
 /** Points of a print and of a grain, and numbers for each point: place, on the shape, how it lies, its life. */
 const CORNERS = 6, STRIDE = 14, FIRST_REST = PRINTS * CORNERS, FIRST_GRAIN = FIRST_REST + RESTS * 4;
@@ -41,7 +46,7 @@ trodPicture.magFilter = trodPicture.minFilter = LinearFilter; trodPicture.wrapS 
 /** For the sand: where somebody has trodden, the middle of that picture in the scene, points of it to a metre, and whether there is anything in it. */
 export const trodUniforms: Record<string, IUniform> = { uTrod: { value: trodPicture }, uTrodAt: { value: new Vector4(0, 0, 1 / (TROD * CELL), 0) } };
 
-/** One mark: where, which way, what (0 to 2 a foot, 3 a piece of furrow), when. */
+/** One mark: where, which way, what (0 to 2 a foot, 3 a piece of furrow, from 8 on a wet foot), when. */
 interface Mark { x: number; z: number; sin: number; cos: number; shape: number; born: number; deep: number }
 
 export function createTracks(sand: Record<string, IUniform>): Tracks {
@@ -83,8 +88,8 @@ export function createTracks(sand: Record<string, IUniform>): Tracks {
     return n;
   }
   /** Throws a grain (`size` in m) or, larger, a breath of dust. `fall`: how steeply the sand falls off where it flies. */
-  function fling(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, fall: number, lasts: number): void {
-    const a = FIRST_GRAIN + grain * 4, kind = size > 0.05 ? 5 : 4, number = roll();
+  function fling(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, fall: number, lasts: number, kind = size > 0.05 ? 5 : 4): void {
+    const a = FIRST_GRAIN + grain * 4, number = roll();
     grain = (grain + 1) % GRAINS; flying = Math.max(flying, now.value + lasts);
     for (let k = 0; k < 4; k++) point(a + k, x, y, z, (k & 1) * 2 - 1, (k >> 1) * 2 - 1, kind, size, vx, vy, vz, fall, now.value, lasts, number);
     changed(a, 4);
@@ -153,6 +158,13 @@ export function createTracks(sand: Record<string, IUniform>): Tracks {
       if (run) for (let k = 0; k < 2; k++) fling(x, y + 0.04 + 0.05 * k, z, (k * 0.5 - 0.5) * Math.sin(ahead) + 0.5, 0.25 + 0.15 * k, (0.5 - k * 0.5) * Math.cos(ahead) + 0.25, 0.10 + 0.08 * k, 0, 1.3);
       if (steep > 0.3) for (let k = 0; k < 6; k++) trickle(x, y, z, gx, gz, steep);
     },
+    wet(s, much) {
+      if (!height || much < 0.02) return;
+      const paints = stale, side = s.left ? 1 : -1, ahead = s.yaw + 0.12 * side, x = s.x + Math.sin(ahead) * 0.20, z = s.z - Math.cos(ahead) * 0.20, sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), shape = 8 + (roll() < 0.5 ? 0 : 1), n = take(x, z, sin, cos, shape, 0);
+      for (let k = 0; k < CORNERS; k++) { const u = (k & 1) - 0.5, v = (k >> 1) / 2 - 0.5, a = v * ALONG, b = u * ACROSS; lie(n * CORNERS + k, x + sin * a + cos * b, z - cos * a + sin * b, u + 0.5, v + 0.5, shape, side, sin, cos, much); }
+      changed(n * CORNERS, CORNERS); stale = paints; // (no ripple is gone for it)
+    },
+    drop(x, y, z, vx, vy, vz, size, lasts) { fling(x, y, z, vx, vy, vz, size, 0, lasts, 7); },
     wipe() {
       used = next = 0; piece = -1; flying = -1e9;
       for (const m of marks) m.deep = 0;

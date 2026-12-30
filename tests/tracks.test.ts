@@ -5,6 +5,7 @@ import { figureUniforms, LIMBS, stand } from "../src/render/figure";
 import { ACROSS, ALONG, paintPrints, printAt, SHAPES, TALL, WIDE } from "../src/render/prints";
 import { boulder } from "../src/render/scatter/forms";
 import { createTracks, PRINTS, RESTS, trodUniforms, type Tracks } from "../src/render/tracks";
+import { DRIES } from "../src/render/tracks.glsl";
 import { newWalker, walk, type Legs, type Walker } from "../src/walk/walker";
 
 const flat = { ground: () => 0 }, face = { ground: (x: number) => -0.72 * x }, origin = { x: 0, z: 0 };
@@ -83,6 +84,20 @@ describe("tracks", () => {
     for (let k = 0; k < 2; k++) expect(Math.hypot(at.getX(n * 6 + k) - at.getX((n - 1) * 6 + 4 + k), at.getZ(n * 6 + k) - at.getZ((n - 1) * 6 + 4 + k))).toBeLessThan(0.02);
     expect(at.getY(n * 6)).toBeCloseTo(face.ground(at.getX(n * 6)), 3);
     t.dispose();
+  });
+});
+
+describe("water under feet", () => {
+  const life = (t: Tracks, at: number): number[] => { const a = shown(t).geometry.getAttribute("aLife"), k = shown(t).geometry.getAttribute("aShape"); return [k.getZ(at), a.getX(at), a.getY(at)]; };
+  it("a wet foot leaves a print on crust that has dried within twenty seconds, and lays no ripple flat", () => {
+    const t = createTracks({}); t.update(null, light, 0, flat.ground, origin, 1 / 60); t.wet({ x: 3, z: 4, yaw: 0, left: true, deep: 0.6 }, 0.7); t.update(null, light, 0, flat.ground, origin, 1 / 60);
+    expect(shown(t).prints).toBe(1); expect(shown(t).mesh.visible).toBe(true); const [shape, , wet] = life(t, 0); expect(shape).toBeGreaterThanOrEqual(8); expect(wet).toBeCloseTo(0.7, 5); expect((trodUniforms.uTrodAt.value as Vector4).w).toBe(0);
+    expect(DRIES).toBeLessThanOrEqual(20); expect(DRIES).toBeGreaterThan(10); t.dispose();
+  });
+  it("dry soles leave none", () => { const t = createTracks({}); t.update(null, light, 0, flat.ground, origin, 1 / 60); t.wet({ x: 3, z: 4, yaw: 0, left: true, deep: 0.6 }, 0); t.update(null, light, 0, flat.ground, origin, 1 / 60); expect(shown(t).mesh.visible).toBe(false); t.dispose(); });
+  it("drops are drawn while they fly and not after", () => {
+    const t = createTracks({}); t.update(null, light, 0, flat.ground, origin, 1 / 60); for (let i = 0; i < 500; i++) t.drop(0, 0, 0, 1, 2, 0, 0.005, 1.4); t.update(null, light, 0, flat.ground, origin, 1 / 60); expect(shown(t).mesh.visible).toBe(true);
+    for (let i = 0; i < 90; i++) t.update(null, light, 0, flat.ground, origin, 1 / 60); expect(shown(t).mesh.visible).toBe(false); t.dispose();
   });
 });
 

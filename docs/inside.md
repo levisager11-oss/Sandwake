@@ -24,7 +24,7 @@ Rooms are laid out one by one, a picture each (`layRooms`), before the house is 
 
 ## The belly of the whale, and one's own aircraft in a room
 
-A proof so far (1.4): `src/inside/whale` is a bare room, only in builds for testing (`PROOF` in `whale/proof.ts`: a release holds none of its code, only the 280 KB of its light, which nobody fetches; whoever wants to be sure builds one and looks for `whale-hall` in its `assets`). `sandwake.swallow()` in flight, `sandwake.spit()` inside.
+A proof so far (1.4): `src/inside/whale` is a bare room, only in builds for testing (`PROOF` in `whale/proof.ts`: a release holds none of its code, only the 280 KB of its light, which nobody fetches; whoever wants to be sure builds one and looks for `whale-hall` in its `assets`). In flight the button "Belly" (or B) lets one be swallowed, inside it lets one out again (`src/belly.ts`; for scripts `sandwake.belly.call()` and `.leave()`); Measure has a row for it.
 
 - **No gate** (`Swallowed` in `kinds.ts`). It is made ready in flight, 4 ms a picture as before a gate. But in flight nobody ever stands still, so nothing is drawn for the first time there (`stage.early(..., "dark")`): that happens in the whale's mouth, where one sees nothing for a second at least and nine at most, one thing with each picture (`sink` in `stay.ts`). Then one's eyes open. `leave` ends in the air (`thrown`, `src/run/thrown.ts`); so does the button in the menu.
 - **A house that says `berth`** has one's own aircraft in it (`render/inside/guests.ts`): the same model, taken out of the desert's scene and put back. Such a house keeps the walker out of its hull (`long`, `wide`: filled in when it comes) and offers no way out on foot.

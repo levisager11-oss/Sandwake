@@ -5,7 +5,8 @@ import type { Swell } from "./swell";
 /** Its length (m), so many points tell how its spine lies, and so far ahead of the crest of its wave is the tip of its nose. */
 export const LONG = 112, POINTS = 9, NOSE = 22;
 /** How it swims in the proof: the ring (m), its speed (m/s); how high its wave stands; and its leaps: every so many seconds, how long one lasts, how high it goes (m). */
-const RING = 420, SPEED = 17, HIGH = 11, EVERY = 34, LASTS = 3.4, LEAP = 34, SUNK = 6.5;
+export const RING = 420, SPEED = 17, EVERY = 34;
+const HIGH = 11, LASTS = 3.4, LEAP = 34, SUNK = 6.5;
 export interface Home { x: number; z: number }
 
 const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
