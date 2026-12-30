@@ -38,6 +38,10 @@ describe("the Kestrel stands still in the air", () => {
     fly(f, 2, { beat: 1 }); const { x, y, z } = f; let far = 0; fly(f, 6, { beat: 1 }, calm, (f) => { far = Math.max(far, Math.hypot(f.x - x, f.y - y, f.z - z)); return false; });
     expect(far).toBeLessThan(0.7); expect(f.hang).toBeGreaterThan(0.99);
   });
+  it("as fast as it cruises, too, and a little faster does not mean very much higher", () => {
+    const high = [30, 36, 42, 44, 46, 48, 50, 52].map((speed) => { const f = over(60, speed); const t = fly(f, 12, { beat: 1, y: 1 }, calm, (f) => f.hang > 0.9 && pace(f) < 3); expect(t, `${speed}`).toBeLessThan(5.5); return f.above - 60; });
+    expect(Math.max(...high)).toBeLessThan(40); for (let i = 1; i < high.length; i++) expect(Math.abs(high[i] - high[i - 1])).toBeLessThan(9);
+  });
   it("and none of the others does, whatever one tries", () => {
     for (const c of [...CRAFTS.filter((c) => c !== "kestrel").map((c) => SPECS[c]), RAIDER]) { const f = over(200, 34, c); fly(f, 12, (_f, t) => ({ beat: 1, y: t % 5 < 4 ? 1 : 0 }), calm, (f) => { expect(f.hang).toBe(0); expect(f.leaps).toBe(false); return false; }); expect(c.hangs).toBeUndefined(); }
   });

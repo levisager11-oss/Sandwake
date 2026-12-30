@@ -263,9 +263,10 @@ function hover(f: Flight, h: Hangs, hands: Controls, helped: number, dt: number)
   if (f.onSand) { if (f.hang < 0.2) f.leaps = true; }
   else if (hung) { if (y < -0.6 || !beats && f.above > h.low) f.leaps = true; else if (beats && y > -0.3) f.leaps = false; }
   else if (beats && pull > 0.55 || f.speed > 24 && y > -0.3 || f.speed > 36) f.leaps = false;
-  const rears = beats && pull > (hung ? 0.4 : 0.62) && f.speed < 45 && Math.abs(f.roll) < 0.7;
-  const on = !f.onSand && open && (f.leaps ? hung && fast < h.to : beats ? (rears || fast < (hung ? h.to : h.from)) && (hung || helped < 0.3) : f.hang > 0.15 && fast < h.to + 4);
-  f.hang = ease(f.hang, on ? 1 : 0, !on ? 4.5 : fast < h.to ? 5 : 1.8, dt); if (f.hang < 0.002) f.hang = 0;
+  // (The faster it still is the more of its way it shoots up first, as the others do.)
+  const rears = beats && pull > (hung ? 0.4 : 0.62) && Math.abs(f.roll) < 0.7 ? 1 - smooth(48, 68, f.speed) : 0;
+  const on = !f.onSand && open && (f.leaps ? hung && fast < h.to : beats ? (rears > 0 || fast < (hung ? h.to : h.from)) && (hung || helped < 0.3) : f.hang > 0.15 && fast < h.to + 4);
+  f.hang = ease(f.hang, !on ? 0 : beats && !f.leaps && fast > h.to ? rears : 1, !on ? 4.5 : fast < h.to ? 5 : 1.8, dt); if (f.hang < 0.002) f.hang = 0;
   if (!f.hang) return;
 
   const s = Math.sin(f.heading), c = Math.cos(f.heading), down = Math.max(0, -y), much = Math.abs(x);
