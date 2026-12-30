@@ -1174,7 +1174,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
     if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); course.after(dt); }
-    trader.frame(measuring && !trader.drill ? 0 : dt, { mode: flying && taken ? mode : "", afoot, roams: company.ship });
+    trader.frame(measuring && !trader.drill ? 0 : dt, { mode: flying ? mode : "", afoot, roams: company.ship });
     if (lands) owed = 0; while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     stride(dt); dressWounds();

@@ -25,7 +25,9 @@ void main() {
   } else {
     // Up a little, and then away with the air that the ship meets: a long low veil behind it.
     bool steam = aMore.z < 0.0; float a = aMore.y, h = steam ? 1.6 * a : 10.0 * pow(a, 0.6), go = (steam ? 1.5 * a * a : 46.0 * a * a) * (0.35 + uWind.z); vec3 wind = turned(vec3(uWind.x, 0.0, uWind.y)), off = cross(wind, vec3(0.0, 1.0, 0.0));
-    p += wind * go + vec3(0.0, h, 0.0) + (off * sin(go * 0.16 - uTime * 0.9) + vec3(0.0, 0.6 * sin(go * 0.11 - uTime * 0.7 + 1.0), 0.0)) * (steam ? 0.10 : 0.9) * a; vec3 along = normalize(wind * go * 2.0 + vec3(0.0, h * 0.6 + 0.01, 0.0)), side = normalize(cross(along, eye - p) + 1e-5); p += side * aMore.x * max(steam ? 0.12 + 0.4 * a : 0.22 + 2.6 * a, d * 0.0012); vOn.w = go;
+    // (From far off it is what one sees first: a long dark line in the haze, as of a steamer.)
+    float far = steam ? 0.0 : smoothstep(500.0, 2600.0, d); go *= 1.0 + 6.5 * far; h *= 1.0 + 2.2 * far;
+    p += wind * go + vec3(0.0, h, 0.0) + (off * sin(go * 0.16 - uTime * 0.9) + vec3(0.0, 0.6 * sin(go * 0.11 - uTime * 0.7 + 1.0), 0.0)) * (steam ? 0.10 : 0.9) * a; vec3 along = normalize(wind * go * 2.0 + vec3(0.0, h * 0.6 + 0.01, 0.0)), side = normalize(cross(along, eye - p) + 1e-5); p += side * aMore.x * max(steam ? 0.12 + 0.4 * a : 0.22 + (2.6 + 7.0 * far) * a, d * 0.0012); vOn.w = go;
   }
   vPos = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); vSeen = vec2(gl_Position.w, unveiled(p));
 }

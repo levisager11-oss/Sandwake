@@ -20,7 +20,8 @@ export const SEEN = 7200, APPEARS = 1500;
 /** Up to where its small things are drawn (m), for each level of quality. */
 export const SMALL_WARES: PerLevel = [90, 140, 220, 320, 520];
 /** From afar it is drawn larger than it is, by so much at most, so that one sees what it is; it still only ever grows as one comes nearer. */
-const LARGER = 0.7;
+const LARGER = 0.9;
+export const larger = (far: number): number => 1 + LARGER * smooth(500, 3200, far);
 /** Its shadow on the land is seen from so far off (m). */
 const SHADED = 3200;
 /** Room for the points and corners of the ship, and of what is on it. */
@@ -99,7 +100,7 @@ export function createTraderModel(sky: Record<string, IUniform>, o: { skins: Tex
     },
     show(s) {
       const there = !!s && !work && s.there > 0.002; group.visible = over.visible = there; numbers.triangles = numbers.calls = 0; if (!there || !s || !solid || !wares || !wings || !loose || !below) return;
-      const { at, origin } = s, far = Math.hypot(at.x - origin.x - s.eye.x, at.y - s.eye.y, at.z - origin.z - s.eye.z), by = 1 + LARGER * smooth(1500, 6500, far), dt = Math.max(0, Math.min(0.2, s.time - now)); now = s.time;
+      const { at, origin } = s, far = Math.hypot(at.x - origin.x - s.eye.x, at.y - s.eye.y, at.z - origin.z - s.eye.z), by = larger(far), dt = Math.max(0, Math.min(0.2, s.time - now)); now = s.time;
       group.position.set(at.x - origin.x, at.y, at.z - origin.z); (group.rotation as Euler).set(at.nod, -at.way, -at.roll); group.updateMatrix(); group.updateMatrixWorld(true); turn.setFromMatrix4(group.matrixWorld); place.copy(group.matrixWorld); if (by > 1) place.scale(size.setScalar(by));
       eye.copy(s.eye); (own.uShipEye.value as Vector3).copy(eye).applyMatrix4(lens.copy(place).invert()); own.uTime.value = s.time % 3600; own.uThere.value = Math.min(1, s.there) * smooth(SEEN, SEEN - APPEARS, far);
       stroke.forEach((k, i) => { strokeOf(s.t, i > 0, k); const h = 0.02; const a = k.at, b = k.bend, w = k.turn; strokeOf(s.t + h, i > 0, k); uStroke.value[i].set(a, b, w, Math.max(-1, Math.min(1, (k.at - a) / h / 0.30))); });

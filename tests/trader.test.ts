@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
 import { createFlight } from "../src/flight/flight";
+import { larger } from "../src/render/trader";
 import { brings, inShip, standsOn } from "../src/net/ondeck";
 import { sayAfoot } from "../src/net/stroller";
 import { takeSaid, takeShared } from "../src/net/told";
@@ -70,6 +71,10 @@ describe("its wings", () => {
       expect(through, `${kind} ${x} ${z} ${from}`).toBe(false);
     }
   });
+});
+
+describe("from afar", () => {
+  it("it is drawn larger, but only ever grows as one comes nearer", () => { let was = 0; for (let far = 7200; far > 20; far -= 20) { const now = larger(far) / far; expect(now).toBeGreaterThan(was); was = now; } expect(larger(400)).toBe(1); });
 });
 
 describe("its deck", () => {
