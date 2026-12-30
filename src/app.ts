@@ -1251,7 +1251,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
     birds.update(seen.x, seen.y, seen.z, Math.hypot(seen.vx, seen.vy, seen.vz), stage.origin, seen.t, stage.time, stage.dim);
     strangers.show(dt);
-    showMoor(); showRaid(dt); whales.glance(chase); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
+    showMoor(); showRaid(dt); whales.glance(chase, cockpit.inside); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
     if (trodden && !afoot && Math.hypot(f.x - trodden.x, f.z - trodden.z) > 420) { tracks.wipe(); trodden = null; }

@@ -57,7 +57,7 @@ export function createAct(dust: Billows, pours: Pours): Act {
         const much = min(1, m.high / 9), sn = sin(m.way), cs = cos(m.way), quick = min(1.6, m.speed / 20); veil += dt * (16 + 16 * quick) * dust.share * much;
         while (veil >= 1) {
           veil--; const what = random(), side = what < 0.62 ? some(-1, 1) * 15 : some(-1, 1) * (13 + 20 * random()), back = what < 0.62 ? 25 + 0.03 * side * side + some(-4, 4) : what < 0.8 ? some(8, 17) + 0.05 * side * side : some(40, 170), x = m.x - sn * back + cs * side, z = m.z + cs * back + sn * side, y = ground(x, z);
-          if (what < 0.62) dust.puff(x, y + 0.4, z, sn * m.speed * 0.25 + some(-1, 1), some(1.5, 5), -cs * m.speed * 0.25 + some(-1, 1), some(1.6, 3.2), some(7, 15), some(0.26, 0.5) * much, some(4, 9), some(0.55, 0.95));
+          if (what < 0.62) dust.puff(x, y + 0.4, z, sn * m.speed * 0.25 + some(-1, 1), some(3, 9), -cs * m.speed * 0.25 + some(-1, 1), some(2, 4), some(9, 21), some(0.28, 0.52) * much, some(5, 12), some(0.55, 0.95));
           else dust.puff(x, y + 0.3, z, sn * m.speed * (what < 0.8 ? 1.0 : 0.1), some(0.3, 1.6), -cs * m.speed * (what < 0.8 ? 1.0 : 0.1), some(2, 4), some(7, 16), some(0.14, 0.30) * much, some(6, 14), 1);
         }
       }
