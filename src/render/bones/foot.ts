@@ -11,7 +11,10 @@ const VERTEX = PLACE_GLSL + /* glsl */`
 in vec4 aAt; // x and z from the middle of the place; how far across the sheet, -1 to 1; how dark it is there
 uniform vec2 uYard; uniform float uSeen;
 out vec3 vPos; out vec3 vOn;
-void main() { vec3 p = vec3(aAt.x + uYard.x, 0.0, aAt.y + uYard.y); p.y = sandAt(p.xz); vPos = p; vOn = vec3(aAt.zw, reached(p).x); gl_Position = onGround(p); }
+void main() { vec3 p = vec3(aAt.x + uYard.x, 0.0, aAt.y + uYard.y); p.y = sandAt(p.xz); vPos = p; vOn = vec3(aAt.zw, reached(p).x); 
+  // (Between its points the sand may rise over it: so it lies a little nearer to the eye than other things that are laid on the ground.)
+  vec3 away = uEye - p; float far = length(away); vec4 at = projectionMatrix * viewMatrix * vec4(p, 1.0), near = projectionMatrix * viewMatrix * vec4(p + away / far * min(0.20 + far * 0.012, far * 0.4), 1.0); at.z = near.z / near.w * at.w; gl_Position = at;
+}
 `;
 const FRAGMENT = LIT_GLSL + TORCH_GLSL + /* glsl */`
 uniform sampler2D uVeil;
@@ -28,8 +31,8 @@ void main() {
   oColour = vec4(airLight(-to / dist) * (1.0 - left(vPos, dist)) * dark + lamp, dark);
 }
 `;
-/** `more`: where the place's middle is in the scene, how much of it is seen, and the picture of the shadows. */
-export const footMaterial = (sand: Record<string, IUniform>, more: Record<string, IUniform>): ShaderMaterial => new ShaderMaterial({ name: "bones' foot", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, depthWrite: false, transparent: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...sand, ...more } });
+/** (Not called transparent: else it would be drawn after the bones, over the foot of every one of them.) `more`: where the place's middle is in the scene, how much of it is seen, and the picture of the shadows. */
+export const footMaterial = (sand: Record<string, IUniform>, more: Record<string, IUniform>): ShaderMaterial => new ShaderMaterial({ name: "bones' foot", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: DoubleSide, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...sand, ...more } });
 
 /** In small steps. `sand`: its height round the middle of the place. */
 export function* layFeet(all: readonly Skeleton[], sand: (x: number, z: number) => number): Generator<undefined, BufferGeometry> {
@@ -43,7 +46,7 @@ export function* layFeet(all: readonly Skeleton[], sand: (x: number, z: number) 
     if (late()) yield* rest();
     for (const b of s.blocks) {
       const g = sand(b.o[0], b.o[2]);
-      if (b.shape === "skull") { const k = b.size[0], z = (v: number): [number, number] => [b.o[0] + b.z_[0] * v * k, b.o[2] + b.z_[2] * v * k], [x0, z0] = z(-6), [x1, z1] = z(HALL.z + 1.5); oval(x0, z0, b.x_[0] * 9 * k, b.x_[2] * 9 * k, b.z_[0] * 21 * k, b.z_[2] * 21 * k, 0.36, k > 0.95 ? 30 : 16, k > 0.95 ? 12 : 4); oval(x1, z1, b.x_[0] * 13.5 * k, b.x_[2] * 13.5 * k, b.z_[0] * 13 * k, b.z_[2] * 13 * k, 0.56, k > 0.95 ? 30 : 16, k > 0.95 ? 9 : 3); continue; }
+      if (b.shape === "skull") { const k = b.size[0], z = (v: number): [number, number] => [b.o[0] + b.z_[0] * v * k, b.o[2] + b.z_[2] * v * k], [x0, z0] = z(-6), [x1, z1] = z(HALL.z + 1.5); oval(x0, z0, b.x_[0] * 9 * k, b.x_[2] * 9 * k, b.z_[0] * 21 * k, b.z_[2] * 21 * k, 0.36, k > 0.95 ? 36 : 16, k > 0.95 ? 14 : 4); oval(x1, z1, b.x_[0] * 13.5 * k, b.x_[2] * 13.5 * k, b.z_[0] * 13 * k, b.z_[2] * 13 * k, 0.56, k > 0.95 ? 36 : 16, k > 0.95 ? 16 : 3); continue; }
       const r = b.size[0], h = b.o[1] - r - g; if (h > r * 2 || r < 0.8) continue; const dark = 0.62 * Math.min(1, Math.max(0, 1 - h / (r * 2)));
       oval(b.o[0], b.o[2], b.x_[0] * r * 2.4, b.x_[2] * r * 2.4, b.z_[0] * b.size[2] * 1.5, b.z_[2] * b.size[2] * 1.5, dark, 6);
     }

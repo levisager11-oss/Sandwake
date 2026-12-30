@@ -172,7 +172,7 @@ export function* build(rods: readonly Rod[], blocks: readonly Block[], ball: Sph
     skin[k * 2] = S[k * 2] * 128; skin[k * 2 + 1] = S[k * 2 + 1] * 128; how[b] = byte(H[c]); how[b + 1] = byte(H[c + 1]); how[b + 2] = byte(H[c + 3]); how[b + 3] = H[c + 4] * 32;
   }
   yield* rest();
-  const g = new BufferGeometry(), index = n > 65535 ? F.slice(0, corners) : Uint16Array.from(F.subarray(0, corners));
+  const g = new BufferGeometry(), index = n > 65535 ? F.slice(0, corners) : new Uint16Array(F.subarray(0, corners));
   g.setAttribute("aAt", new BufferAttribute(at, 4)); g.setAttribute("aNormal", new BufferAttribute(normal, 4, true)); g.setAttribute("aSkin", new BufferAttribute(skin, 2)); g.setAttribute("aHow", new BufferAttribute(how, 4, true)); g.setIndex(new BufferAttribute(index, 1));
   return { geometry: g, ball, step, triangles: corners / 3, points: n };
 }
