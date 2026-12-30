@@ -231,13 +231,13 @@ export function createCourse(o: {
         if (journey.cargo) { brought = broughtBy(way, journey.cargo, Math.max(0, won), fetched); if (brought > 0) load = journey.cargo.kind; }
         journey.cargo = null; journey.last = numberOf(way.task); eager = bold && journey.legs === 1; bold = false;
         // At the end of a crazy way there is a part that no haven offers.
-        if (way.danger === 2 && !noted) { won0 = strongPart(journey, journey.legs); if (won0) journey.strong.push(won0); }
+        if (way.danger === 2 && (!given || !noted)) { won0 = strongPart(journey, journey.legs); if (won0) journey.strong.push(won0); }
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
         if (!given || !noted) for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c);
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
-      settings.landed = true; o.onLanded(); if (!given && way) { const f = o.flight(); list = onward(f.x, f.z); }
+      settings.landed = true; o.onLanded();
     }
     else if (!given && !daily) bold = r.end !== "left" && (way?.danger === 2 || bold);
     if (given) { brings += brought; noted ||= r.end === "landed"; save(settings); return; }
@@ -399,12 +399,15 @@ export function createCourse(o: {
         stage = "gain"; legUi.hide();
         havenUi.gains(journey.at.name, choices(journey), (c) => {
           take(journey, c); stage = "way";
+          if (!list.length) list = onward(f.x, f.z);
           havenUi.ways(f.x, f.z, run.storm.heading, list, (w) => { stage = "ready"; go(w); }, eager ? 2 : undefined);
         }, o.craft().name, won0);
       } else if (havenUi.open) havenUi.steer(0);
       return false;
     },
     prepare(ms) {
+      // (Once they are known, and one stands there: which ways there are, and so what will be needed for them.)
+      if (known === run && run.end === "landed" && journey.at && !given && !list.length) { const f = o.flight(); list = onward(f.x, f.z); }
       if (known === run || roams) return;
       const x = run.goal.x, z = run.goal.z;
       if (looking !== run) { looking = run; toLook = null; counting = null; }

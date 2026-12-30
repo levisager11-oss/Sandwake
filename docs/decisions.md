@@ -576,9 +576,9 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 | Hull left | 98 % | 85 % | 55 % |
 | Points for flying, of those who landed | 1610 | 2090 | 3130 (the edge of the storm is daring) |
 | What the card promises, on average | 920 | 3080 | 4850 |
-| All in all per leg, crashes counted, missions four fifths whole | about 2300 | about 4000 | about 4300 |
+| All in all per leg, crashes counted, missions four fifths whole | 2400 | 3900 | 5200 |
 
-- In the tests two hundred legs of each go through the same in numbers alone (`tests/dares.test.ts`), for all five aircraft: safe 97 of 100, hard 85 to 95, crazy 48 to 71, and crazy brings a fifth to a half more than safe on average.
+- In the tests two hundred legs of each go through the same in numbers alone (`tests/dares.test.ts`), for all five aircraft: safe 97 of 100, hard 85 to 95, crazy 48 to 71, and crazy brings a fifth to a half more than safe on average (they do not know that the edge of the storm brings points).
 - **Every aircraft has its own storm on a dangerous way** (`WINGS`): over ten kilometres the Shrike is a quarter faster than the Lammer. The Lammer has the nearer storm, but hardly a faster one. Something on a rope, and flying with friends, take some of the haste away as well: there the slowest has to get through.
 - **What missions are worth** is worked out by the kilometre (90, and up to 60 more where all is rock), not by what plain cargo brings: then × 1.7 or × 3. A card with three claws promises four to five times what one with one claw does. The Shrike gets half, as for everything.
 - **One way of the three carries plain cargo: the safe one.** Hard and crazy always ask for something, each for something else.
