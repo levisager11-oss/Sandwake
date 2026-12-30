@@ -39,7 +39,7 @@ export const NIGHTS: Motif = {
     { leaves: [0.96, 0.83, 0.61], takes: 0.04, creeps: 0.5, bare: 0 },
     { leaves: [0.87, 0.67, 0.61], takes: 0.08, creeps: 0.5, bare: 0 },
   ],
-  bleach: 0.20, hide: "#33262f", sleeves: ["#8a6a4c", "#5a4648"], patches: ["#c99a5c"], ribbon: ["#e0a94e", "#4a3646"],
+  bleach: 0.20, hide: "#33262f", sleeves: ["#8a6a4c", "#5a4648"], patches: ["#c99a5c"], ribbon: ["#cda96c", "#4a3646"],
   *wing({ ink: g }, c, side) {
     lay(g, 1, 0.12); g.fillRect(-20, -20, 60, 60); yield;
     yield* ridges(g, RIDGES.map((_, k) => curve(90, (q) => { const t = -0.05 + 1.1 * q; return c.at(t, height(k, t, side)); })), c.deep, c.deep * 1.6);

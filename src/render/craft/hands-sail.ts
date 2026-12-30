@@ -82,7 +82,7 @@ export const HANDS: Motif = {
     { leaves: [0.90, 0.76, 0.52], takes: 0.14, creeps: 0.05, bare: 0 },
     { leaves: [0.40, 0.54, 0.68], takes: 0.48, creeps: 0.05, bare: 0 },
   ],
-  bleach: 0.20, hide: "#5b4334", sleeves: ["#a08a6b", "#85705a"], patches: ["#e9dfcb"], ribbon: ["#b9614c", "#7d93a4"],
+  bleach: 0.20, hide: "#5b4334", sleeves: ["#a08a6b", "#85705a"], patches: ["#e9dfcb"], ribbon: ["#a57565", "#7d93a4"],
   *wing({ ink: g }, c, side) { const [pieces, lies] = sheet(c, side); yield* dye(g, pieces, lies, c); },
   *tail({ ink: g }, long, wide) { const [pieces, lies] = tailSheet(long, wide); yield* dye(g, pieces, lies, null); },
   *sewn(s, c, side, roll) { const [pieces, lies] = sheet(c, side); yield* sew(s, pieces, lies, c, 0.018 * c.deep, roll); },
