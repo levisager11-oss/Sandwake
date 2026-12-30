@@ -5,13 +5,13 @@ import type { InsideName, Samples, SoundName } from "./samples";
 import { SMALL, TONGUE, type Mood, type Piece } from "./tongue";
 
 export type { Mood } from "./tongue";
-export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt";
+export type SourceKind = "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt" | "sand";
 /** `far`: metres to it, `side`: -1 left to 1 right, `much`: 0 to 1, how high the fire burns, how fast the wheel turns, how hard it boils. */
 export interface Source { kind: SourceKind; far: number; side: number; much: number }
 /** `size`: 0 a small room full of cloth, 1 the great hall of stone. */
 export interface Room { size: number; sources: readonly Source[] }
-/** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling; `breath`: a great bellows sighs, and the fire roars; `clank`: a chain runs, and a slab of iron comes to rest; `anvil`: a blow on it; `bell`: large, old and a little cracked; and at the last sea `oar`: a blade goes in, `drop`: one falls from high up, `step`: into shallow water, `shove`: a boat leaves the sand, `deep`: something very large, far below. */
-export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep" | "bell";
+/** `stone`: one is set down on the board; `lift`: some are taken out of a hollow; `catch`: a handful is won; `cloth`: pushed aside; `pour`: water from a jug; `sit`, `rise`: somebody does; `tile`: glazed clay is touched; `wood`: a knock; `dust`: it trickles from the ceiling; `breath`: a great bellows sighs, and the fire roars; `clank`: a chain runs, and a slab of iron comes to rest; `anvil`: a blow on it; `bell`: large, old and a little cracked; and at the last sea `oar`: a blade goes in, `drop`: one falls from high up, `step`: into shallow water, `shove`: a boat leaves the sand, `deep`: something very large, far below; and in the belly of the whale `heart`: it beats; `creak`: ribs, or a rope under its load; `song`: another of its kind, far off, through all the sand; `blow`: it breathes; `crunch`: salt breaks; `snap`: a spar comes loose. */
+export type Once = "stone" | "lift" | "catch" | "cloth" | "pour" | "sit" | "rise" | "tile" | "wood" | "dust" | "breath" | "clank" | "anvil" | "oar" | "drop" | "step" | "shove" | "deep" | "bell" | "heart" | "creak" | "song" | "blow" | "crunch" | "snap";
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** How much of a sound arrives straight from where it is made; `near`: up to where it is hardly lower. */
@@ -71,7 +71,7 @@ function answer(ctx: BaseAudioContext, long: number, dull: number, walls: readon
   return b;
 }
 /** Up to where each is hardly lower than close by (m), and how loud it is there. */
-const LANES: Record<SourceKind | "storm", readonly [near: number, loud: number]> = { fire: [2.4, 0.95], well: [2.6, 0.8], wheel: [3.4, 1.05], draught: [2.2, 0.8], bubbling: [1.4, 1.3], sleeper: [1.1, 1.3], drip: [1.8, 0.9], falls: [3.0, 1.0], sea: [3.2, 1.0], lens: [3.0, 0.9], loom: [2.4, 0.9], wind: [3.4, 0.8], winch: [3.0, 1.0], melt: [2.8, 1.0], storm: [1e9, 1] };
+const LANES: Record<SourceKind | "storm", readonly [near: number, loud: number]> = { fire: [2.4, 0.95], well: [2.6, 0.8], wheel: [3.4, 1.05], draught: [2.2, 0.8], bubbling: [1.4, 1.3], sleeper: [1.1, 1.3], drip: [1.8, 0.9], falls: [3.0, 1.0], sea: [3.2, 1.0], lens: [3.0, 0.9], loom: [2.4, 0.9], wind: [3.4, 0.8], winch: [3.0, 1.0], melt: [2.8, 1.0], sand: [2.2, 2.2], storm: [1e9, 1] };
 
 export interface Inside {
   /** Once a picture. `room` null: one is outside. `storm`: how much of one passes over the roof, 0 to 1. `on`: whether anybody hears it. */
@@ -102,6 +102,11 @@ export function createInside(): Inside {
     o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(end, t + len * 0.6);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g).connect(at); o.start(t); o.stop(t + len + 0.02);
+  }
+  /** A tone that comes softly, bends on its way as told (tones at even distances, Hz), and goes: a voice from far off. */
+  function calls(m: Means, at: AudioNode, vol: number, tones: readonly number[], len: number, late = 0, type: OscillatorType = "sine"): void {
+    const t = m.ctx.currentTime + 0.01 + late, o = m.ctx.createOscillator(), g = m.ctx.createGain(), step = len / (tones.length - 1); o.type = type; o.frequency.setValueAtTime(tones[0], t); for (let k = 1; k < tones.length; k++) o.frequency.linearRampToValueAtTime(tones[k], t + k * step);
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + len * 0.3); g.gain.setValueAtTime(vol, t + len * 0.55); g.gain.linearRampToValueAtTime(0.0001, t + len); o.connect(g).connect(at); o.start(t); o.stop(t + len + 0.03);
   }
   /** Something hard is struck: a few tones that do not belong together. */
   function struck(m: Means, at: AudioNode, vol: number, base: number, tones: readonly (readonly [number, number])[], len: number, late = 0): void { for (const [k, v] of tones) ping(m, at, vol * v, base * k * some(0.99, 1.01), base * k * 0.995, len / Math.sqrt(k), late, k > 2 ? "sine" : "triangle"); }
@@ -149,6 +154,7 @@ export function createInside(): Inside {
     else if (kind === "wind") { add("lowpass", 240, 0.5, 0.5); add("bandpass", 430, 1.6, 0.7); add("bandpass", 880, 2.4, 0.9); }
     else if (kind === "melt") { add("lowpass", 95, 0.6, 0.6); add("bandpass", 310, 0.7, 0.7); add("highpass", 2600, 0.4, 1); }
     else if (kind === "winch") { add("bandpass", 330, 2.2, 0.5); add("bandpass", 1250, 0.7, 0.8); }
+    else if (kind === "sand") { add("highpass", 4200, 0.4, 1); add("bandpass", 1700, 0.6, 0.8); }
     else if (kind === "loom") add("lowpass", 200, 0.5, 0.4);
     else if (kind === "lens") { add("bandpass", 210, 1.4, 0.5); add("bandpass", 3100, 22, 0.8); add("bandpass", 4650, 30, 0.8); }
     else if (kind === "drip") add("bandpass", 900, 0.8, 0.6);
@@ -201,6 +207,9 @@ export function createInside(): Inside {
       // Iron that runs: heavy and slow below, a fine hiss over it, and now and then a drop that bursts.
       const g = 0.5 + 0.5 * Math.sin(t * 0.61 + 2.1 * Math.sin(t * 0.23)); vol(0, 0.62 * v * (0.75 + 0.25 * g), 0.5); vol(1, 0.15 * v * (0.6 + 0.4 * g), 0.4); vol(2, 0.022 * v * (0.6 + 0.4 * Math.sin(t * 3.1) ** 2), 0.2);
       if (now) { l.wait = some(0.12, 0.9); const h = Math.random() ** 3; air(m, l.to, (0.05 + 0.22 * h) * v, some(1900, 5200), some(1200, 2600), 900, some(0.015, 0.05), 1.4); if (h > 0.5) ping(m, l.to, 0.12 * v, some(110, 170), 70, 0.10); }
+    } else if (kind === "sand") {
+      // It runs somewhere all the time: thin as a thread, then it stops, and begins again.
+      const g = clamp(0.55 + 0.45 * Math.sin(t * 0.37 + 2.2 * Math.sin(t * 0.11)), 0, 1); vol(0, 0.050 * v * g, 0.5); vol(1, 0.060 * v * g ** 2, 0.5); if (now) { l.wait = some(1.2, 5); air(m, l.to, 0.10 * v * g, some(2600, 3400), some(3400, 4600), 2200, some(0.5, 1.2), 0.6, 0, 0.3); }
     } else if (kind === "loom") {
       // The comb beats twice, the shuttle runs through, and after a while once more.
       vol(0, 0.03 * v, 0.4); if (now) { l.wait = some(1.7, 3.4); for (const late of [0, some(0.27, 0.34)]) { struck(m, l.to, 0.22 * v, some(118, 132), [[1, 1], [2.4, 0.5], [4.7, 0.22]], 0.11, late); air(m, l.to, 0.10 * v, 1500, 900, 500, 0.05, 0.9, late); } air(m, l.to, 0.12 * v, 700, 1900, 900, 0.32, 0.8, some(0.75, 0.95)); }
@@ -284,6 +293,22 @@ export function createInside(): Inside {
       else if (what === "deep") {
         // Hardly a sound: a long breath under the water, and in it a tone that slides down and up again.
         for (const [k, vol, late] of [[1, 0.26, 0.4], [1.004, 0.18, 0.4], [1.51, 0.09, 1.1], [0.5, 0.22, 0]] as const) { ping(m, at, vol * v, 62 * k, 47 * k, 2.6, late); ping(m, at, vol * 0.8 * v, 44 * k, 71 * k, 3.4, late + 4.2); } air(m, at, 0.20 * v, 90, 150, 70, 5.5, 0.7, 0.2);
+      } else if (what === "heart") {
+        // Twice, deep down: felt rather than heard. (Small loudspeakers have nothing so low: for them there is a little an octave higher, and the skin that gives way.)
+        const a = there(m, h, far, side, 15, 1).to; for (const [late, vol] of [[0.10, 1], [0.44, 0.62]] as const) { ping(m, a, 0.85 * vol * v, 58, 34, 0.42, late); ping(m, a, 0.26 * vol * v, 112, 70, 0.26, late); air(m, a, 0.22 * vol * v, 150, 105, 60, 0.34, 0.8, late, 0.15); }
+      } else if (what === "song") {
+        // One or two long calls, each after its own fashion, and under them the ground of the desert.
+        const a = there(m, h, 6, side, 9, 1).to; a.frequency.value = 520; const low = some(118, 150), way = oneOf<readonly number[]>("song", [[1, 1.22, 1.5, 1.42], [1.5, 1.38, 1.05, 1], [1, 1.02, 1.78, 1.6, 1.2], [1.33, 1.5, 1.33, 0.9]]), long = some(3.2, 4.6);
+        for (const [k, vol] of [[1, 0.062], [1.004, 0.038], [2, 0.014], [0.5, 0.050]] as const) calls(m, a, vol * v, way.map((q) => q * low * k), long, 0, k === 2 ? "triangle" : "sine"); if (Math.random() < 0.6) for (const [k, vol] of [[1, 0.036], [1.006, 0.024]] as const) calls(m, a, vol * v, [...way].reverse().map((q) => q * low * 1.12 * k), long * 0.8, long + some(0.8, 1.8));
+      } else if (what === "blow") {
+        const a = there(m, h, far, side, 14, 1).to; air(m, a, 0.95 * v, 95, 330, 120, 5.6, 0.5, 0.1, 0.35); air(m, a, 0.34 * v, 420, 1500, 480, 5.2, 0.55, 0.3, 0.4); air(m, a, 0.10 * v, 2200, 4200, 1800, 4.6, 0.5, 0.6, 0.4); for (let k = 0; k < 4; k++) calls(m, a, 0.10 * v, [46, 62, 55, 40].map((q) => q * (1 + 0.5 * k)), 4.8, 0.2); air(m, a, 0.40 * v, 260, 140, 80, 1.4, 0.7, 5.0, 0.1);
+      } else if (what === "creak") {
+        // It gives way in small jerks, quicker and quicker, and rests.
+        const f = some(150, 290), many = 7 + Math.round(9 * v); let late = 0; for (let k = 0; k < many; k++) { late += some(0.035, 0.12) * (1.4 - k / many); air(m, at, (0.42 + 0.92 * v) * some(0.5, 1), f * (1 + 0.03 * k), f * (1.5 + 0.05 * k), f, 0.05, 7, late, 0.1); ping(m, at, 0.10 * v, f * 1.9, f * 1.7, 0.05, late); } air(m, at, 0.66 * v, f * 1.2, f * 1.9, f * 0.9, late + 0.3, 9, 0, 0.5);
+      } else if (what === "crunch") {
+        for (let k = 0; k < 5 + 14 * v; k++) { const late = some(0, 0.25 + 0.5 * v); air(m, at, some(0.15, 0.62) * (0.4 + 0.6 * v), some(1500, 3800), some(2200, 5200), some(900, 2000), some(0.012, 0.045), 1.3, late, 0.1); if (k % 3 === 0) struck(m, at, 0.11 * v, some(900, 1700), [[1, 1], [2.4, 0.4]], 0.05, late); } air(m, at, 0.40 * v, 3000, 4200, 2200, 0.9, 0.5, 0.2, 0.2);
+      } else if (what === "snap") {
+        air(m, at, 0.65 * v, 2600, 1700, 700, 0.045, 0.7, 0, 0.05); struck(m, at, 0.42 * v, some(205, 245), [[1, 1], [2.7, 0.6], [5.2, 0.3]], 0.20); ping(m, at, 0.40 * v, 120, 60, 0.2); for (let k = 0; k < 6; k++) air(m, at, 0.22 * v, some(700, 1500), some(900, 1900), 600, 0.03, 2.5, 0.05 + 0.06 * k + 0.03 * Math.random(), 0.1);
       } else if (what === "wood") { struck(m, at, 0.14 + 0.32 * v, some(165, 230), [[1, 1], [2.76, 0.5], [5.4, 0.22]], 0.15); air(m, at, 0.10 + 0.2 * v, 900, 700, 400, 0.03, 1.1, 0, 0.1); }
       else { for (let k = 0; k < 3; k++) air(m, at, (0.16 + 0.30 * v) / (1 + 0.5 * k), some(2800, 3600), some(3600, 5200), 2400, some(0.7, 1.3), 0.5, 0.35 * k); for (let k = 0; k < 4 + 8 * v; k++) ping(m, at, some(0.015, 0.06), some(1800, 4200), 1500, 0.02, some(0.1, 1.6)); }
     },
