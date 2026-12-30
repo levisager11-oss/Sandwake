@@ -6,10 +6,10 @@ import { createFlight, type Flight } from "../src/flight/flight";
 import { SPECS, type Craft } from "../src/flight/spec";
 import type { Day } from "../src/run/day";
 import type { Choice, Journey, Takes, Way } from "../src/run/journey";
-import { gap, haste, newJourney, pays, rough, wayTo } from "../src/run/journey";
+import { gap, haste, newJourney, pays, rough } from "../src/run/journey";
 import { raidersOn } from "../src/run/raiders";
-import { advance, fresh as facts, meet, setOff, type Facts, type Shared, type Spot } from "../src/run/together";
-import { greatOn, havenAt, waysFrom } from "../src/convoy";
+import { advance, fresh as facts, meet, setOff, type Facts, type Shared } from "../src/run/together";
+import { greatOn, waysFrom } from "../src/convoy";
 import type { HavenUi } from "../src/ui/haven";
 import type { LegUi } from "../src/ui/leg";
 import { fresh } from "../src/ui/settings";
@@ -88,10 +88,8 @@ export function shared(seed: number, vote: (s: Shared) => number, legs = 7): str
     out.push([l.n, l.to.slice(0, 2).join("/"), l.gap.toFixed(3), l.haste.toFixed(4), l.heading.toFixed(5)].join(" "));
     on({ doing: "flies" }, Math.round(far / 34 * (0.86 + 0.02 * ((seed * leg) % 7)))); on({ doing: "arrived" }, 2);
     if (s.stage !== "haven") { out.push(s.stage); break; }
-    out.push(s.offers.map((o) => o.slice(0, 2).join("/") + (greatOn(s, o as Spot) ? "*" + greatOn(s, o as Spot)!.kind + greatOn(s, o as Spot)!.worth : "")).join(" "));
+    out.push(s.offers.map((o) => o.slice(0, 2).join("/") + (greatOn(s, o) ? "*" + greatOn(s, o)!.kind + greatOn(s, o)!.worth : "")).join(" "));
     on({ doing: "arrived", fixed: true, vote: vote(s) }, 4);
   }
   return out;
 }
-/** The most open of the offers of a group. */
-export const opensOf = (s: Shared): number => { const from = havenAt(s.leg!.to)!, list = s.offers.map((o) => wayTo(havenAt(o as Spot)!, from.x, from.z)); return list.indexOf(opens(list)); };

@@ -6,10 +6,10 @@ import type { Crew } from "./net/crew";
 import { createHunts } from "./pack";
 import { keepApart } from "./run/apart";
 import { comesTo } from "./run/comes";
-import { firstWay, newJourney, ways, type Choice, wayTo } from "./run/journey";
+import { firstWay, newJourney, offered, plainWays, type Choice, type Offer, wayOf, wayTo } from "./run/journey";
 import { freeRun } from "./run/run";
 import { BURNS, fresh, rove, setOff, stormOf, type Doing, type Great, type Shared, type Spot } from "./run/together";
-import { createHauling, greatOn as greatOf, type Hauling } from "./hauling";
+import { createHauling, GREAT, greatAt, greatOn as greatOf, type Hauling } from "./hauling";
 import { havensNear, type Haven } from "./world/havens";
 import { ladderOf } from "./world/ladders";
 import { wingStep } from "./run/wing";
@@ -18,14 +18,15 @@ import { before } from "./world/storm";
 import { RAGES, SHELTER, THINS } from "./run/moor";
 
 export const havenAt = (at: Spot): Haven | null => havensNear(at[0], at[1], 60)[0] ?? null;
-/** The ways on from a haven, the same for everybody, whatever they fly. */
-export function waysFrom(at: Spot, heading: number, legs: number, seed: number): Spot[] {
+/** The ways on from a haven, the same for everybody, whatever they fly: the three, and the great load as a way of its own where there is one. `last`: what the leg before asked for. */
+export function waysFrom(at: Spot, heading: number, legs: number, seed: number, last = 0): Offer[] {
   const here = havenAt(at); if (!here) return [];
-  return ways({ ...newJourney(seed, here), legs }, at[0], at[1], heading).map(({ to }) => [to.x, to.z]);
+  const j = { ...newJourney(seed, here), legs, last }, three = offered(j, at[0], at[1], heading, "all", false), great = greatAt(seed, legs + 1, plainWays(j, at[0], at[1], heading).map(({ to }) => [to.x, to.z]));
+  return great ? [...three, [great[0], great[1], 0, GREAT]] : three;
 }
 
-/** Whether the way to this haven has a great load, for the rules and for the cards. */
-export function greatOn(s: Shared, to: Spot): Great | null {
+/** Whether an offer is the great load, and which, for the rules and for the cards. */
+export function greatOn(s: Shared, to: Offer): Great | null {
   const from = s.leg && havenAt(s.leg.to); if (!from) return null;
   return greatOf(s, to, (at) => { const h = havenAt(at); return h ? wayTo(h, from.x, from.z).cargo.worth : 0; });
 }
@@ -125,7 +126,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       }
       if (!whole) course.improve({ type: "repair" });
       key = mine; going = ""; on = true; lost = fixed = wrecked = false; carrier = brought = steers = ""; swapped = false; lit = boarded = 0; voted = -1; whole = true; offers = []; it.joins = false;
-      course.join({ n: leg.n, seed: s.seed, to: to!, from, gap: leg.gap, haste: leg.haste, great: !!leg.great, x: leg.x, z: leg.z, many: s.many }, leg.n === 1 || !from);
+      course.join({ n: leg.n, seed: s.seed, to: to!, from, gap: leg.gap, haste: leg.haste, great: !!leg.great, x: leg.x, z: leg.z, many: s.many, ...(from && leg.danger ? { way: wayOf(to!, leg.pick, [leg.to[0], leg.to[1], leg.danger, leg.ask], s.seed, leg.n, from, f.spec.takes) } : {}) }, leg.n === 1 || !from);
       if (leg.great && from) haul.begin(leg.great, from, to!, leg.heading); else haul.end();
       o.onLeg?.(leg.n);
     };
@@ -234,7 +235,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     },
     step(now, dt) {
       const s = crew.shared; if (!on || !s.leg) return; // (whoever looks on or sits behind somebody has the great load going on as well)
-      course.blow(stormOf(s, crew.time(now)));
+      course.blow(stormOf(s, crew.time(now)), Math.max(0, crew.time(now) - s.leg.began));
       const f = o.flight(), { goal, from } = course.run, near = from && Math.hypot(from.x - f.x, from.z - f.z) < from.r ? from : goal;
       const flies = !carrier && !wrecked && !lost;
       if (flies) { keepApart(f, others(), dt, near); wingStep(course.run.wing, f, others(), dt); }

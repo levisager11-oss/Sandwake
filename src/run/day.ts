@@ -31,6 +31,8 @@ const turns = (round: number): FirstCraft[] => [...FIRST].sort((a, b) => rand2(r
 export const idOf = (now: Date): string => now.toISOString().slice(0, 10);
 /** From this day on one day in three begins in one of the other lands. (All days before it stay as they were dealt out.) */
 export const LANDS_FROM = "2027-01-02";
+/** From this day on one chooses how much to dare, as on every journey: three ways, their missions and what waits on them. Days before it keep the ways they were dealt out with. */
+export const WAYS_FROM = "2027-03-01";
 /** Where they can begin: x, z and heading, over ground of that land with free air ahead, some eight kilometres before one of its havens. Looking for such a place takes too long while the game loads.
  * tests/day.test.ts looks after them. Once 1.1 is out none may change any more, or a day would not be the same for everybody. */
 export const AWAY: readonly (readonly [Land, number, number, number])[] = [

@@ -1,7 +1,8 @@
 // A journey of up to four: the rules, without picture, sound or net. Every game says what is so with its own pilot (`Facts`), one of them
 // makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
 import { move, PACE, type Storm } from "../world/storm";
-import { gap, haste } from "./journey";
+import { DARES } from "./dares";
+import { darkOn, gap, haste, NIGHTFALL, type Danger, type Offer } from "./journey";
 import type { LoadKind, Told } from "./load";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
 
@@ -51,6 +52,8 @@ export interface Leg {
   /** When the storm sets out (s): on the first leg some seconds after it was decided, so that everybody is there. */
   began: number;
   great: Great | null;
+  /** Which of the haven's offers it was, how dangerous, and the number of what it asks for (see tasks.ts): with the dice every game knows the rest. */
+  pick: number; danger: Danger; ask: number;
 }
 export interface Entry { what: "rescue" | "lost" | "load"; who: string; by?: string; leg: number }
 export interface Shared {
@@ -72,8 +75,8 @@ export interface Shared {
   got: Record<string, number>;
   /** Friends whose rescue has been paid already. */
   saved: string[];
-  /** The ways on from the haven, and when the group sets out (s). 0: that is not settled, for somebody is still inside. */
-  offers: Spot[]; until: number;
+  /** The ways on from the haven, three and perhaps the great load, and when the group sets out (s). 0: that is not settled, for somebody is still inside. */
+  offers: Offer[]; until: number;
   /** How long the storm has stood over the haven (s). */
   stood: number;
   /** How long it has raged over all who sit it out together (s); and until when it is calm after that (s, 0: it is not). */
@@ -107,10 +110,11 @@ export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 10000
 export const newer = (a: Shared, b: Shared): number => a.epoch - b.epoch || (a.seed === b.seed ? (a.leg?.n ?? 0) - (b.leg?.n ?? 0) : 0) || (Math.abs(a.age - b.age) > 1.5 ? a.age - b.age : 0);
 export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
 
-function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null): void {
-  const n = (s.leg?.n ?? 0) + 1;
-  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind), haste: haste(n - 1), began: t + waits, great: great && { ...great, who: [...who] } };
+function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null, pick = 0, danger: Danger = 0, ask = 0): void {
+  const n = (s.leg?.n ?? 0) + 1, dare = DARES[danger];
+  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * dare.lead), haste: haste(n - 1) * dare.haste, began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
   Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [] } satisfies Partial<Shared>);
+  if (darkOn(s.seed, n, danger)) { s.hour = NIGHTFALL; s.dawn = t; }
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
 export function setOff(was: Shared, who: string[], at: { x: number; z: number; heading: number }, to: Spot, t: number, waits = 0): Shared { const s = { ...was, epoch: was.epoch + 1, leg: null, storms: true, tally: {}, saved: [], log: [] }; leave(s, who, at, null, to, LEADS, t, waits); return s; }
@@ -148,12 +152,12 @@ function settle(s: Shared, facts: ReadonlyMap<string, Facts>, ended: boolean): v
   s.tally = tally;
 }
 
-/** Which way it is: the most votes; of those with as many, the one that the first to land is for. */
-function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): Spot {
+/** Which way it is, as the number of the offer: the most votes; of those with as many, the one that the first to land is for. */
+function chosen(s: Shared, facts: ReadonlyMap<string, Facts>): number {
   const vote = (who: string): number => { const f = facts.get(who); return f && f.leg === s.leg!.n && Number.isInteger(f.vote) && f.vote >= 0 && f.vote < s.offers.length ? f.vote : -1; };
   const all = [...facts.keys()].map(vote).filter((v) => v >= 0), many = s.offers.map((_, i) => all.filter((v) => v === i).length), most = Math.max(0, ...many);
   const first = s.came.map(vote).find((v) => v >= 0 && many[v] === most);
-  return s.offers[first ?? Math.max(0, many.indexOf(most))];
+  return first ?? Math.max(0, many.indexOf(most));
 }
 
 /** Whether it is time to choose the way: nobody is inside of the haven (any more), or more than half of those who fly want to go on, which whoever stands outside says by having chosen. */
@@ -166,7 +170,7 @@ function goes(s: Shared, facts: ReadonlyMap<string, Facts>): boolean {
  * On to `t` (s). `facts`: what everybody says who is there; whoever is missing has left. `ways`: the havens one can fly on to. Gives back a new
  * state and leaves the old one as it is.
  */
-export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number) => Spot[], greatOn: (s: Shared, to: Spot) => Great | null = () => null): Shared {
+export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: number, ways: (at: Spot, heading: number, legs: number, seed: number, last: number) => Offer[], greatOn: (s: Shared, to: Offer) => Great | null = () => null): Shared {
   const dt = Math.min(5, Math.max(0, t - was.t)), s: Shared = { ...was, age: was.age + dt, t: Math.max(was.t, t) }, { leg } = s;
   if (!leg || s.stage !== "flies" && s.stage !== "haven" && s.stage !== "roams") return s;
   if (s.stage === "roams") {
@@ -190,7 +194,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
     // (Whoever goes in again before it is time stops the clock; it begins anew once they are out.)
     if (!goes(s, facts)) s.until = 0; else s.until ||= t + CHOOSES;
     if (s.until && here.every((who) => { const f = facts.get(who)!; return f.leg !== leg.n ? !s.crew.includes(who) : f.fixed && f.vote >= 0 && !f.inside; })) s.until = Math.min(s.until, t + SOON);
-    if (s.until && t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; const who = [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], to = chosen(was, facts); leave(s, who, { x: at[0], z: at[1] }, at, to, gap(leg.n, Math.max(0, won)), t, 0, who.length > 1 ? greatOn(was, to) : null); }
+    if (s.until && t >= s.until) { const at = leg.to, won = leg.gap + Math.hypot(at[0] - leg.x, at[1] - leg.z) - s.come; const who = [...s.crew.filter((w) => facts.has(w)), ...here.filter((w) => !s.crew.includes(w) && facts.get(w)!.fixed)], pick = chosen(was, facts), to = was.offers[pick]; leave(s, who, { x: at[0], z: at[1] }, at, [to[0], to[1]], gap(leg.n, Math.max(0, won)), t, 0, who.length > 1 ? greatOn(was, to) : null, pick, to[2], to[3]); }
     return s;
   }
 
@@ -204,7 +208,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
   s.downs = s.crew.filter((who) => doing(who) === "down");
   const news = s.crew.filter((who) => doing(who) === "arrived" && !s.came.includes(who)); if (news.length) s.came = [...s.came, ...news];
   const taken = s.crew.filter((who) => doing(who) === "lost" && !s.lost.includes(who)); if (taken.length) s.lost = [...s.lost, ...taken];
-  if (s.came.length && !s.offers.length) s.offers = ways(leg.to, leg.heading, leg.n, s.seed);
+  if (s.came.length && !s.offers.length) s.offers = ways(leg.to, leg.heading, leg.n, s.seed, leg.ask);
 
   const out = s.crew.filter((who) => doing(who) !== "arrived" && !s.lost.includes(who));
   const low = (who: string): boolean => { const d = doing(who), f = facts.get(who)!; return d === "lands" || d === "down" || d === "rides" && facts.has(f.of) && doing(f.of) === "lands"; };

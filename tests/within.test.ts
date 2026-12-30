@@ -24,7 +24,7 @@ function devices(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   for (let i = 0; i < many; i++) {
     const d = { walker: newWalker(3000 + 9 * i, -8000, 1, world), within: null, afoot: true, said: [], clock: () => now * (1 + i * 1e-5) + i * 7.7e6, hears() {} } as unknown as Device, f = createFlight(SPECS.heron, { x: 3000 + 40 * i, y: 200, z: -8000, heading: 1, speed: 0 }), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; Object.assign(f, { onSand: true, rest: 1 });
     const line: Line = { me: "p" + i, say(what) { d.said.push(what as Word); all.forEach((_, k) => { if (k !== i) post.send(now, { from: i, to: k, what }); }); }, hear(fn) { d.hears = fn; }, gone() {}, close() {} };
-    d.crew = createCrew(line, { world, clock: d.clock, ways: () => [[1, 2]], seed: 100 + i, hour: 9, name: "Pilot " + i, flight: () => ({ kind: "heron", sail: null, f, hands }), afoot: () => d.afoot ? sayAfoot(d.walker, "none", 0) : null, opens: () => d.opens, within: () => d.within }); all.push(d); run(0.5);
+    d.crew = createCrew(line, { world, clock: d.clock, ways: () => [[1, 2, 0, 0]], seed: 100 + i, hour: 9, name: "Pilot " + i, flight: () => ({ kind: "heron", sail: null, f, hands }), afoot: () => d.afoot ? sayAfoot(d.walker, "none", 0) : null, opens: () => d.opens, within: () => d.within }); all.push(d); run(0.5);
   }
   return { all, run };
 }

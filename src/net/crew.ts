@@ -74,7 +74,7 @@ export interface Crew {
 
 export function createCrew(line: Line, o: {
   world: World; clock?(): number; name?: string; seed: number; hour: number;
-  ways(at: Spot, heading: number, legs: number, seed: number): Spot[];
+  ways: Parameters<typeof advance>[3];
   flight(): { kind: Craft; sail: SailId | null; f: Flight; hands: Controls };
   /** Oneself on foot, if one is. */
   afoot?(): OnFoot | null;

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { advance, again, burning, fresh, meet, rove, setOff, stormOf, type Facts, type Great, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
+import type { Offer } from "../src/run/journey";
 import { lead, PACE } from "../src/world/storm";
 
-const TO: Spot = [0, -9500], NEXT: Spot[] = [[-4000, -17000], [1000, -19000], [6000, -18000]], ways = (): Spot[] => NEXT;
+const TO: Spot = [0, -9500], NEXT: Offer[] = [[-4000, -17000, 0, 0], [1000, -19000, 1, 3], [6000, -18000, 2, 1]], ways = (): Offer[] => NEXT, spotOf = ([x, z]: Offer): Spot => [x, z];
 /** Some who play by hand: what each says is set, and time goes on in steps of a tenth of a second. */
 function game(who: string[]) {
   const facts = new Map<string, Facts>(who.map((w) => [w, fresh()]));
@@ -23,7 +24,7 @@ describe("a journey together", () => {
     g.say("b", { doing: "arrived", points: 400 }); g.run(0.2); expect(g.s.stage).toBe("haven"); expect(g.s.tally).toEqual({ a: 700, b: 700 }); expect(g.s.until - g.t).toBeGreaterThan(29);
     const at = ahead(g.s, g.t); g.run(5); expect(ahead(g.s, g.t)).toBeCloseTo(at, 3); // (it waits, as it does alone)
     g.say("a", { fixed: true, vote: 2 }); g.run(3); expect(g.s.stage).toBe("haven"); g.say("b", { fixed: true, vote: 2 }); g.run(2);
-    expect(g.s.stage).toBe("flies"); expect(g.s.leg!.n).toBe(2); expect(g.s.leg!.to).toEqual(NEXT[2]); expect(g.s.leg!.from).toEqual(TO); expect(ahead(g.s, g.t, TO)).toBeGreaterThan(740 - 2 * PACE * 1.1); expect(g.s.came).toEqual([]);
+    expect(g.s.stage).toBe("flies"); expect(g.s.leg!.n).toBe(2); expect(g.s.leg!.to).toEqual(spotOf(NEXT[2])); expect(g.s.leg).toMatchObject({ pick: 2, danger: 2, ask: 1 }); expect(g.s.leg!.from).toEqual(TO); expect(ahead(g.s, g.t, TO)).toBeGreaterThan(740 - 2 * PACE * 1.1); expect(g.s.came).toEqual([]);
   });
 
   it("waits at the very beginning until everybody is there", () => {
@@ -73,11 +74,11 @@ describe("a journey together", () => {
 
   it("votes: the most win, in a tie whoever landed first, and nobody has to", () => {
     const go = (votes: Record<string, number>, order: string[]) => { const g = game(["a", "b", "c", "d"]); for (const w of order) { g.say(w, { doing: "arrived" }); g.run(0.5); } for (const [w, v] of Object.entries(votes)) g.say(w, { vote: v }); g.run(32); return g.s.leg!.to; };
-    expect(go({ a: 0, b: 1, c: 1, d: 2 }, ["a", "b", "c", "d"])).toEqual(NEXT[1]); expect(go({ a: 0, b: 1, c: 2, d: 2 }, ["b", "a", "c", "d"])).toEqual(NEXT[2]);
-    expect(go({ a: 0, b: 1, c: 0, d: 1 }, ["d", "a", "c", "b"])).toEqual(NEXT[1]); expect(go({ a: 0, b: 1, c: 2 }, ["d", "c", "a", "b"])).toEqual(NEXT[2]);
-    expect(NEXT).toContainEqual(go({}, ["a", "b", "c", "d"])); expect(NEXT).toContainEqual(go({ a: 9, b: -4, c: 1.5, d: NaN }, ["a", "b", "c", "d"]));
+    expect(go({ a: 0, b: 1, c: 1, d: 2 }, ["a", "b", "c", "d"])).toEqual(spotOf(NEXT[1])); expect(go({ a: 0, b: 1, c: 2, d: 2 }, ["b", "a", "c", "d"])).toEqual(spotOf(NEXT[2]));
+    expect(go({ a: 0, b: 1, c: 0, d: 1 }, ["d", "a", "c", "b"])).toEqual(spotOf(NEXT[1])); expect(go({ a: 0, b: 1, c: 2 }, ["d", "c", "a", "b"])).toEqual(spotOf(NEXT[2]));
+    expect(NEXT.map(spotOf)).toContainEqual(go({}, ["a", "b", "c", "d"])); expect(NEXT.map(spotOf)).toContainEqual(go({ a: 9, b: -4, c: 1.5, d: NaN }, ["a", "b", "c", "d"]));
     // A vote about the leg before is none.
-    const g = game(["a", "b"]); for (const w of ["a", "b"]) g.say(w, { doing: "arrived", fixed: true }); g.run(0.2); g.facts.set("a", { ...g.facts.get("a")!, leg: 0, vote: 2 }); g.say("b", { vote: 0, fixed: true }); g.run(5); expect(g.s.stage).toBe("haven"); g.run(28); expect(g.s.leg!.to).toEqual(NEXT[0]);
+    const g = game(["a", "b"]); for (const w of ["a", "b"]) g.say(w, { doing: "arrived", fixed: true }); g.run(0.2); g.facts.set("a", { ...g.facts.get("a")!, leg: 0, vote: 2 }); g.say("b", { vote: 0, fixed: true }); g.run(5); expect(g.s.stage).toBe("haven"); g.run(28); expect(g.s.leg!.to).toEqual(spotOf(NEXT[0]));
   });
 
   it("whoever leaves costs nothing, but not while they are down", () => {
@@ -104,7 +105,7 @@ describe("a journey together", () => {
   });
 
   it("the great load brings everybody the same, undivided, once it stands in the haven; and only two or more get one", () => {
-    const great = (_: Shared, to: Spot): Great | null => to[0] === 1000 ? { kind: "bell", worth: 600, who: [] } : null, table = (fate: number): number[] => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, fate, 0, 0];
+    const great = (_: Shared, to: Offer): Great | null => to[0] === 1000 ? { kind: "bell", worth: 600, who: [] } : null, table = (fate: number): number[] => [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, fate, 0, 0];
     const fly = (fate: number): Shared => {
       const facts = new Map<string, Facts>(["a", "b"].map((w) => [w, { ...fresh(), leg: 1, doing: "arrived", points: 100, fixed: true, vote: 1 }])); let s = setOff(meet(5, 9), ["a", "b"], { x: 0, z: 0, heading: 0 }, TO, 0), t = 0;
       const on = (secs: number): void => { for (let i = 0; i < secs * 10; i++) { t += 0.1; s = advance(s.leg!.great ? { ...s, load: table(fate) } : s, facts, t, ways, great); } }; on(40); expect(s.leg!.n).toBe(2); expect(s.leg!.great).toEqual({ kind: "bell", worth: 600, who: ["a", "b"] });

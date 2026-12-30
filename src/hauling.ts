@@ -4,6 +4,8 @@ import type { Craft } from "./flight/spec";
 import type { Crew } from "./net/crew";
 import { hangs, hear, keepOff, LOADS, loadStep, newLoad, ropeOf, say, type Around, type Carrier, type Felt, type Load, type Told } from "./run/load";
 import type { Run } from "./run/run";
+import type { Offer } from "./run/journey";
+import { ASKS } from "./run/tasks";
 import type { Great, Shared, Spot } from "./run/together";
 import { landAt } from "./world/lands";
 import { rand2 } from "./world/noise";
@@ -17,12 +19,18 @@ const QUIET = 4;
 /** What this way brings as an ordinary one, and that so many times. */
 const TIMES = 3;
 
-/** Whether there is a great load on the way from the haven one is at to this one. The same in every game. `worth`: what its ordinary cargo brings. (Not into the canyon and not to the coast: havens hang on walls there, and stand in the sea.) */
-export function greatOn(s: Pick<Shared, "seed" | "leg" | "offers">, to: Spot, worth: (to: Spot) => number): Great | null {
-  const n = (s.leg?.n ?? 0) + 1, fits = s.offers.filter(([x, z]) => !["canyon", "coast"].includes(landAt(x, z).land ?? ""));
-  if (n < 2 || !fits.length || n > 2 && rand2(n, 11, s.seed) > OFTEN) return null;
-  const on = fits[Math.min(fits.length - 1, Math.floor(rand2(n, 12, s.seed) * fits.length))]; if (on[0] !== to[0] || on[1] !== to[1]) return null;
-  return { kind: LOADS[Math.min(LOADS.length - 1, Math.floor(rand2(n, 13, s.seed) * LOADS.length))], worth: Math.round(TIMES * worth(to) / 10) * 10, who: [] };
+/** The number of an offer that is the great load, a way of its own beside the three. */
+export const GREAT = ASKS.indexOf("great");
+/** To which of the havens friends could carry a great load on their `n`th leg, or null: `spots` are those one could always fly on to. The same in every game. (Not into the canyon and not to the coast: havens hang on walls there, and stand in the sea.) */
+export function greatAt(seed: number, n: number, spots: readonly Spot[]): Spot | null {
+  const fits = spots.filter(([x, z]) => !["canyon", "coast"].includes(landAt(x, z).land ?? ""));
+  if (n < 2 || !fits.length || n > 2 && rand2(n, 11, seed) > OFTEN) return null;
+  return fits[Math.min(fits.length - 1, Math.floor(rand2(n, 12, seed) * fits.length))];
+}
+/** What an offer has of it, if it is that one. `worth`: what ordinary cargo brings there. */
+export function greatOn(s: Pick<Shared, "seed" | "leg">, to: Offer, worth: (to: Spot) => number): Great | null {
+  if (to[3] !== GREAT) return null; const n = (s.leg?.n ?? 0) + 1;
+  return { kind: LOADS[Math.min(LOADS.length - 1, Math.floor(rand2(n, 13, s.seed) * LOADS.length))], worth: Math.round(TIMES * worth([to[0], to[1]]) / 10) * 10, who: [] };
 }
 
 /** What was felt and heard since the last picture: the strongest of each. */
