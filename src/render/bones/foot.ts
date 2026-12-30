@@ -1,8 +1,9 @@
-// Where a bone lies on the sand or stands in it, less of the sky gets to the sand: a soft dark rim along everything that touches it, and the dusk under the oldest skull. Thin sheets on the sand, all of them drawn in one go.
+// Where a bone lies on the sand or stands in it, less of the sky gets to the sand: a soft dark rim along everything that touches it, and the dusk under the oldest skull, in which one's lamp shines. Thin sheets on the sand, all of them drawn in one go.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, GLSL3, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from "three";
 import { SIZE, type Skeleton } from "../../world/bones-form";
 import { HALL } from "../../world/bones-shape";
 import { LIT_GLSL } from "../rocks/lit.glsl";
+import { TORCH_GLSL } from "../torch";
 import { PLACE_GLSL } from "../scatter/lit.glsl";
 import { late, rest } from "../../world/steps";
 
@@ -12,16 +13,19 @@ uniform vec2 uYard; uniform float uSeen;
 out vec3 vPos; out vec3 vOn;
 void main() { vec3 p = vec3(aAt.x + uYard.x, 0.0, aAt.y + uYard.y); p.y = sandAt(p.xz); vPos = p; vOn = vec3(aAt.zw, reached(p).x); gl_Position = onGround(p); }
 `;
-const FRAGMENT = LIT_GLSL + /* glsl */`
+const FRAGMENT = LIT_GLSL + TORCH_GLSL + /* glsl */`
+uniform sampler2D uVeil;
 uniform float uSeen, uOwnSun; uniform highp sampler2D uRuinMap; uniform mat4 uRuinSun; uniform vec3 uRuinReal;
 in vec3 vPos, vOn; out vec4 oColour;
 void main() {
-  vec3 to = uEye - vPos; float dist = length(to), k = 1.0 - vOn.x * vOn.x, dark = vOn.y * k * k * uSeen * (1.0 - smoothstep(420.0, 800.0, dist)); if (dark < 0.004) discard;
+  vec3 to = uEye - vPos; float dist = length(to), k = 1.0 - vOn.x * vOn.x, dark = vOn.y * k * k * uSeen * (1.0 - smoothstep(420.0, 800.0, dist));
+  // (The lamp one carries shines on walls, but the desert's sand knows nothing of it: here it is told.)
+  vec3 lamp = SAND * torch(vPos, vec3(0.0, 1.0, 0.0)) * min(1.0, 3.0 * vOn.y * k) * (0.55 + 0.7 * texture(uVeil, vPos.xz * 0.21).y); if (dark < 0.004 && lamp.r < 0.0005) discard;
   // Only the sky is hidden here, not the sun: where that shines hardly anything is seen of it.
   float sun = reaches(vPos) * vOn.z;
   if (sun > 0.0 && uOwnSun > 0.0) { vec3 q = (uRuinSun * vec4(vPos + uLamp * 0.3, 1.0)).xyz * 0.5 + 0.5; if (all(lessThan(abs(q - 0.5), vec3(0.495)))) { float past = 0.0; for (int i = 0; i < 5; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + 0.4) / 5.0) * 0.8; past += step(q.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinReal.xy, 0.0).r); } sun *= mix(1.0, past / 5.0, uOwnSun); } }
   vec3 lit = uSunLight * max(uLamp.y, 0.0) * 0.85 * sun, sky = max(uSky0 + uSkyY, 0.0) * 0.42; dark *= (sky.r + sky.g + sky.b) / max(lit.r + lit.g + lit.b + sky.r + sky.g + sky.b, 1e-6);
-  oColour = vec4(airLight(-to / dist) * (1.0 - left(vPos, dist)) * dark, dark);
+  oColour = vec4(airLight(-to / dist) * (1.0 - left(vPos, dist)) * dark + lamp, dark);
 }
 `;
 /** `more`: where the place's middle is in the scene, how much of it is seen, and the picture of the shadows. */

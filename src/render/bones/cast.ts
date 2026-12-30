@@ -34,13 +34,13 @@ export function createCast(renderer: WebGLRenderer | null, sand: Record<string, 
   });
   const empty = fill("out vec4 oOut; void main() { oOut = vec4(1.0); }", {}), scene = new Scene(), camera = new Camera(), mesh = new Mesh(new BufferGeometry(), material);
   mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh); scene.matrixWorldAutoUpdate = false; void early;
-  let wide = WIDE[2], tall = TALL[2], target: WebGLRenderTarget | null = null, drawn = 0, key = "";
+  let wide = WIDE[2], tall = TALL[2], target: WebGLRenderTarget | null = null, drawn = 0, key = "", away = 0;
   const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), UP = new Vector3(0, 1, 0), at = new Vector3(), last = new Vector3(), inYard = material.uniforms.uView.value as Matrix4, moved = new Matrix4();
   return {
     own, get drawn() { return drawn; },
     update(solid, lamp, eye, origin, ground, strength) {
       if (!renderer || !solid || strength <= 0 || lamp.y < 0.02) { own.uOwnSun.value = 0; near.w = 0; return; }
-      const mx = MIDDLE.x - origin.x, mz = MIDDLE.z - origin.z, ex = eye.x - mx, ez = eye.z - mz, off = Math.hypot(ex, ez), high = eye.y - ground, crest = Math.hypot(ex - HERALD.x, ez - HERALD.z);
+      const mx = MIDDLE.x - origin.x, mz = MIDDLE.z - origin.z, ex = eye.x - mx, ez = eye.z - mz, off = away = Math.hypot(ex, ez), high = eye.y - ground, crest = Math.hypot(ex - HERALD.x, ez - HERALD.z);
       // As narrow as it can be. (In whole steps, so that it does not crawl with every metre one goes.)
       // (Up on the crest only that one's.)
       const up = crest < 260, in_ = Math.min(1, Math.max(0, (YARD + 60 - off) / 90)) * Math.min(1, Math.max(0, (55 - high) / 40)), step = Math.round((1 - in_) * 6), r = up ? CLOSE : CLOSE + (YARD - CLOSE) * step / 6, room = Math.max(0, YARD - r * 0.8), k = Math.min(1, room / Math.max(1, off)), q = r / 5, cx = up ? HERALD.x * 0.86 : Math.round(ex * k / q) * q, cz = up ? HERALD.z * 0.86 : Math.round(ez * k / q) * q, middle = up ? CREST : LEVEL, half = up ? 80 : HALF;
@@ -59,7 +59,8 @@ export function createCast(renderer: WebGLRenderer | null, sand: Record<string, 
       near.set(at.x + mx, at.z + mz, r + 60 / Math.max(0.12, lamp.y) * 0.5, strength);
     },
     hand() {
-      if (near.w <= 0) return;
+      // (Farther off a ruin that somebody stands before has it back. Whether there is one the stones have just said, before the picture.)
+      if (near.w <= 0 || away > 1100 && (sand.uRuinNear.value as Vector4).w > 0) return;
       sand.uRuinMap.value = own.uRuinMap.value; (sand.uRuinSun.value as Matrix4).copy(view); (sand.uRuinNear.value as Vector4).copy(near); (sand.uRuinSize.value as Vector3).set(size.x / SOFT, size.y / SOFT, size.z * DEEPER);
     },
     setSize(w, h) { if (w === wide && h === tall) return; wide = w; tall = h; target?.dispose(); target = null; key = ""; },
