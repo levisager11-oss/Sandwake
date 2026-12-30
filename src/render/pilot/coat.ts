@@ -35,7 +35,7 @@ export function hang(p: Point): void {
   }
 }
 /** (The net round the trunk is laid in one piece: what hangs on the left collar bone has to be told so.) */
-const sides = (p: Point, left: number): void => { if (p.b === COLLAR && p.x < 0) p.b = COLLAR + left; };
+export const sides = (p: Point, left: number): void => { if (p.b === COLLAR && p.x < 0) p.b = COLLAR + left; };
 const dusty = (y: number): number => 0.75 * ease(0.95, 0.42, y) + 0.22 * ease(1.36, 1.47, y);
 
 export function layCoat(cut: Cut, EACH: number): void {
@@ -81,8 +81,9 @@ export function layCoat(cut: Cut, EACH: number): void {
 /** How thick a sleeve is so far from the shoulder. */
 const SLEEVE = [[-0.085, 0.036], [-0.05, 0.046], [0.0, 0.061], [0.05, 0.068], [0.10, 0.067], [0.18, 0.063], [0.26, 0.061], [0.32, 0.060], [0.40, 0.054], [0.47, 0.043]] as const;
 const thick = [0];
-function laySleeves(cut: Cut): void {
-  cut.both((side) => cut.net([[12, 13], [6, 5], [3, 2]], COAT, (u, v, p) => {
+/** `cloth`: what they are of. */
+export function laySleeves(cut: Cut, cloth = COAT): void {
+  cut.both((side) => cut.net([[12, 13], [6, 5], [3, 2]], cloth, (u, v, p) => {
     const s = mix(-0.085, 0.465, v ** 1.2), a = u * TAU, ahead = Math.cos(a), over = Math.sin(a); // (ahead: to the front; over: to the outside)
     // Cloth is pressed together in the crook of the arm, runs round it in long folds above, and lies in rings where the glove holds it.
     const crook = bell((s - ARM) / 0.11), rings = bell((s - 0.43) / 0.07);
@@ -100,20 +101,21 @@ function laySleeves(cut: Cut): void {
 
 /** Folds of the skirts: none under the belt but its pleats, deep and slow ones at the hem. */
 const sway = (u: number, v: number, side: number): number => v ** 0.7 * 0.046 * noise(u * 0.95 + side * 9, v * 0.30, 541) + (1 - v) ** 2 * 0.009 * noise(u * 3.6 + side * 5, v * 1.4, 542) + 0.004 * noise(u * 2.2, v * 3.4 + side, 543);
-function laySkirts(cut: Cut): void {
+export function laySkirts(cut: Cut, of = COAT, pockets = true): void {
   const cols = COLS - 1, rows = ROWS - 1;
   const cloth = (u: number, v: number, side: number, off: number, p: Point): void => {
     p.a = SKIRT; p.x = u * cols; p.y = v * rows; p.z = sway(p.x, v, side) + off + (side > 0 ? 0.004 : -0.004) * bell(p.x / 1.6);
     p.u = u * 0.92 + (side > 0 ? 0 : 1.37); p.v = v * 0.61; p.shade = clamp(0.9 + 13 * p.z, 0.5, 1) * mix(0.72, 1, ease(0, 0.12, v)); p.dust = 0.10 + 0.85 * v ** 2.6;
   };
   cut.both((side) => {
-    cut.net([[16, 9], [6, 4], [4, 1]], COAT, (u, v, p) => {
+    cut.net([[16, 9], [6, 4], [4, 1]], of, (u, v, p) => {
       // (The last row is turned in: the hem has a thickness.)
       const fine = cut.form === 0, w = fine ? Math.min(1, v * 9 / 8) : v, edge = fine && v === 1;
       cloth(u, w, side, edge ? -0.009 : 0, p);
       p.wear = Math.max(0.8 * ease(0.90, 1, w), 0.7 * ease(0.05, 0, Math.min(u, 1 - u)));
     });
     // A pocket with its flap on each side.
+    if (!pockets) return;
     cut.net([[5, 4]], COAT, (u, v, p) => {
       const rim = Math.min(u, 1 - u, 1 - v) < 0.01; cloth(mix(0.30, 0.50, u), mix(0.20, 0.52, v), side, rim ? 0.001 : 0.009 + 0.004 * Math.sin(v * PI), p);
       p.u += 0.4; p.wear = rim ? 0.9 : 0.05; p.dust += 0.1; p.shade *= rim ? 0.75 : 1;

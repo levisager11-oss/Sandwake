@@ -6,7 +6,7 @@ import { help } from "../src/flight/landing";
 import { touchRock, type Nearest, type Touch } from "../src/flight/solids";
 import { CRAFTS, FULMAR, HERON, LAMMER, RAIDER, SHRIKE, SPECS, SWIFT, type Spec } from "../src/flight/spec";
 import { newPose, poseWings } from "../src/flight/wings";
-import { choices, fitted, firstWay, gap, haste, KIND, launch, newJourney, rough, take, toughness, ways, withLetters } from "../src/run/journey";
+import { choices, fitted, firstWay, gap, haste, KIND, launch, newJourney, rough, take, toughness, plainWays, withLetters } from "../src/run/journey";
 import { newRun, runStep, type Run } from "../src/run/run";
 import { count, newScore } from "../src/run/score";
 import { windAt } from "../src/world/air";
@@ -277,7 +277,7 @@ describe("a whole journey", () => {
           j.at = way.to; j.legs++; j.hull = Math.min(1, run.hull + 0.25);
           if (j.legs >= 4) break;
           const offers = choices(j); take(j, offers.find((o) => o.type === "repair") ?? offers[0]);
-          const list = ways(j, f.x, f.z, run.storm.heading, s.takes); way = list[(k + j.legs) % list.length]; j.cargo = way.cargo;
+          const list = plainWays(j, f.x, f.z, run.storm.heading, s.takes); way = list[(k + j.legs) % list.length]; j.cargo = way.cargo;
           a = Math.atan2(way.to.x - f.x, -(way.to.z - f.z)); f.spec = fitted(s, j); f.heading = launch(f.x, f.y, f.z, a);
           run = newRun(f, a, j.legs + 1, gap(j.legs, won), run.goal, j.hull, way.to.table, { tough: toughness(j), dare: 1, surf: 1, rough: rough(j.legs), haste: haste(j.legs) });
         }
@@ -293,7 +293,7 @@ describe("what they carry", () => {
   it("is light in the Swift, and heavy and well paid in the Lammer", () => {
     const heavy = { count: 0, worth: 0 }, plain = { count: 0, worth: 0 };
     for (const at of havensNear(0, 0, 30000).slice(0, 8)) for (const h of [0, 1.6, 3.1, 4.7]) {
-      const j = newJourney(3, at), of = (t: Spec["takes"]) => ways(j, at.x, at.z, h, t);
+      const j = newJourney(3, at), of = (t: Spec["takes"]) => plainWays(j, at.x, at.z, h, t);
       const s = of("light"); expect(s.length).toBeGreaterThanOrEqual(2);
       for (const w of s) expect(w.cargo.kind).toBe("light");
       expect(of("light").map((w) => w.cargo.what)).toEqual(s.map((w) => w.cargo.what));

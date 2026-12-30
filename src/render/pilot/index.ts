@@ -4,7 +4,7 @@
 //
 // A pilot's friend knows of it what src/walk/walker.ts says, and what it is doing. Everything else, where a foot comes
 // down, how the weight shifts, how the scarf blows, is made up here, the same for the same way.
-import { BufferAttribute, Color, CustomBlending, DataTexture, DynamicDrawUsage, FloatType, Float32BufferAttribute, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Int8BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ShaderMaterial, Uint8BufferAttribute, Vector4, type IUniform, type Object3D, type PerspectiveCamera } from "three";
+import { BufferAttribute, Color, CustomBlending, DataTexture, type DataArrayTexture, DynamicDrawUsage, FloatType, Float32BufferAttribute, GLSL3, Group, InstancedBufferAttribute, InstancedBufferGeometry, Int8BufferAttribute, Mesh, NearestFilter, OneFactor, OneMinusSrcAlphaFactor, RGBAFormat, ShaderMaterial, Uint8BufferAttribute, Vector4, type IUniform, type Object3D, type PerspectiveCamera } from "three";
 import type { Light } from "../api";
 import { makeBody, type Body } from "./body";
 import { bendBack, bendLimbs, FACE, hold, HIPS, HIPS_TURN, BREAST, LEGS, ARMS, LIMB, FOOT_TURN, KNEE_POINTS, newBones, newPose, NUMBERS, POINTS, turned, type Bones, type Pose } from "./bones";
@@ -14,6 +14,7 @@ import { AT_JOINTS, AT_LIMBS, AT_SKIRT, AT_TAIL, BELLY, CHEST, COLS, EACH, FINGE
 import { go, near, newGait, type Gait, type Ground } from "./gait";
 import { FRAGMENT, VERTEX } from "./pilot.glsl";
 import { paintSheet } from "./sheet";
+import { holdStaff, layStaff, newStaff, type Staff } from "./staff";
 import { newSwing, swing, tellNets, type Swing } from "./swing";
 
 export type { Deed } from "./deeds";
@@ -38,6 +39,8 @@ export interface PilotPose {
   also?: { x: number; y: number; z: number };
   /** "sit" in something that leans: how far the front of the seat has risen, and its right side gone down (radians). Of an aircraft whose nose rises by `p` and whose right wing is down by `r`, a seat that looks back leans by -p and -r. */
   up?: number; roll?: number;
+  /** Both hands are needed: whoever has a stick does not lean on it. */
+  climbs?: boolean;
 }
 export interface Shown {
   pose: PilotPose;
@@ -45,12 +48,16 @@ export interface Shown {
   colour: number;
   /** How bright the flare burns that it holds up, 0 to 1 (1 if nothing is said). */
   flare?: number;
+  /** Of people on foot: without a stick. */
+  bare?: boolean;
+  /** What it stands on, if that is not what all others stand on: the wing of an aircraft. */
+  ground?: Ground;
 }
 export interface Pilots {
   ready: Promise<void>;
   readonly group: Object3D;
   /** Every picture: all there are, each always at the same place in the list. `ground`: height of the sand or the floor. */
-  show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number): void;
+  show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number, /** A fire they stand round: where, and how bright (a flare is 1). */ fire?: { x: number; y: number; z: number; much: number } | null): void;
   /** What they are made of, for whoever draws them in another light (render/inside/visitors.ts); null until it is there. */
   readonly made: { body: Body; sheet: DataTexture } | null;
   /** For looking at one of the three forms from any distance (0 near, 1 plain, 2 a speck). */
@@ -69,8 +76,8 @@ export const PLAIN = 40, SPECK = 260, GONE = 900;
 /** How long it takes from one thing it does to the next (s): longer if it is far from there, for each metre the hips have to go. */
 const TURNS = 0.42, EACH_METRE = 0.55;
 
-interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; lasts: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; /** Where x, y and z of its own space point in the world. */ turn: Float64Array; aloft: boolean; swing: Swing; out: number; flare: number; task: Task; form: number }
-const one = (n: number): One => ({ gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, turn: new Float64Array(9), aloft: false, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, lx: 0, ly: 0, lz: 0, both: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
+interface One { gait: Gait; bones: Bones; pose: Pose; shown: Pose; off: Pose; since: number; lasts: number; deed: Deed; there: boolean; x: number; y: number; z: number; yaw: number; /** Where x, y and z of its own space point in the world. */ turn: Float64Array; aloft: boolean; swing: Swing; out: number; flare: number; task: Task; form: number; /** No pilot: it goes with a stick, unless it has left that at home. */ staff: Staff | null; bare: boolean }
+const one = (n: number, wanderer = false): One => ({ staff: wanderer ? newStaff() : null, bare: false, gait: newGait((n * 0.37 + 0.13) % 1), bones: newBones(), pose: newPose(), shown: newPose(), off: newPose(), since: 9, lasts: TURNS, deed: "none", there: false, x: 0, y: 0, z: 0, yaw: 0, turn: new Float64Array(9), aloft: false, swing: newSwing(), out: 0, flare: 0, task: { x: 0, y: 0, z: 0, given: false, lx: 0, ly: 0, lz: 0, both: false, faces: 0, seat: 0, yaw: 0, pitch: 0 }, form: 0 });
 
 /** Numbers of a pose that are places, directions, turns to the right: what has to be moved when the ground under them is another one. */
 const PLACES = [HIPS, ARMS, ARMS + LIMB, LEGS, LEGS + LIMB], WAYS = [ARMS + POINTS, ARMS + LIMB + POINTS, LEGS + KNEE_POINTS, LEGS + LIMB + KNEE_POINTS], TURNED = [HIPS_TURN, BREAST, FACE, LEGS + FOOT_TURN, LEGS + LIMB + FOOT_TURN];
@@ -82,6 +89,8 @@ const PAIRS: readonly (readonly [number, number, number, number])[] = [[UPPER, F
 /** Moves a pilot on and works out all of it. Nothing of this needs a graphics card. */
 export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: number, cloth: boolean): void {
   const { gait, bones, pose: v } = o, whole = WHOLE.has(p.deed);
+  // (Whoever has climbed onto something stands there with both feet, and not still with one of them where they came from.)
+  if (o.there && !whole && WHOLE.has(o.deed) && Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) > 0.3) gait.fresh = true;
   go(gait, { ...p, pace: whole ? 0 : p.pace }, v, bones, ground, dt, whole);
   if (whole) gait.yaw = p.deed === "sit" ? p.faces ?? p.yaw : p.deed === "board" ? gait.yaw : p.yaw;
   const yaw = gait.yaw, c = Math.cos(yaw), s = Math.sin(yaw), task = o.task, at = p.at, sits = p.deed === "sit", T = o.turn;
@@ -91,6 +100,7 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   // (However the seat leans, the eyes look where they look.)
   if (sits && (p.up || p.roll)) { const l = Math.cos(p.pitch), x = Math.sin(p.yaw) * l, y = Math.sin(p.pitch), z = -Math.cos(p.yaw) * l, a = T[0] * x + T[1] * y + T[2] * z, b = T[3] * x + T[4] * y + T[5] * z, d = T[6] * x + T[7] * y + T[8] * z; task.yaw = Math.atan2(a, -d); task.pitch = Math.asin(Math.max(-1, Math.min(1, b))); }
   if (p.deed !== "none") act(p.deed, p.done, gait, task, v, bones);
+  if (o.staff && !o.bare) holdStaff(o.staff, { deed: p.deed, done: p.done, pace: whole ? 0 : p.pace, gait: p.gait, seat: task.seat, aloft: sits && task.seat > 0.1, climbs: !!p.climbs, low: (x, z) => ground(p.x + x * c - z * s, p.z + x * s + z * c) - p.y }, v, dt);
   // From one thing to the next: what was seen last, as it lies in the new place, fades into what is wanted now.
   if (o.there && p.deed !== o.deed) {
     const turn = near(o.yaw - yaw), k = Math.cos(turn), l = Math.sin(turn), mx = (o.x - p.x) * c + (o.z - p.z) * s, mz = -(o.x - p.x) * s + (o.z - p.z) * c, my = o.y - p.y, w = o.shown;
@@ -107,7 +117,8 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   o.shown.set(v); o.x = p.x; o.y = p.y; o.z = p.z; o.yaw = yaw;
   bendBack(bones, v); bendLimbs(bones, v);
   o.out += ((p.deed === "flare" ? 1 : 0) - o.out) * (1 - Math.exp(-(p.deed === "flare" ? 9 : 16) * dt)); if (o.out < 0.02 && p.deed !== "flare") o.out = 0;
-  hold(bones, o.out); o.flare = p.deed === "flare" ? flare * Math.min(1, o.out * 1.2) : 0;
+  if (o.staff && !o.bare) layStaff(bones, o.staff); else hold(bones, o.staff ? 0 : o.out);
+  o.flare = o.staff ? 0 : p.deed === "flare" ? flare * Math.min(1, o.out * 1.2) : 0;
   o.aloft = sits && task.seat > 0.1 || p.deed === "board";
   swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, turn: T, windX: p.wind.x, windZ: p.wind.z, under: sits ? 0 : p.deed === "board" && at && p.done > 0.75 ? task.y : -0.02, floor: sits ? -task.seat : -0.02, laps: whole }, dt, cloth);
 }
@@ -141,9 +152,11 @@ export function tell(o: One, out: Float32Array, row: number, ox: number, oz: num
   tellNets(o.swing, o.x, o.y, o.z, out, at + AT_SKIRT * 4, at + AT_TAIL * 4);
 }
 
-/** `sand`: the uniforms of the sand, whose light and heights the pilots share. */
-export function createPilots(sand: Record<string, IUniform>): Pilots {
-  const group = new Group(), all = Array.from({ length: MOST }, (_, n) => one(n)), data = new Float32Array(WIDTH * MOST * 4), told = new DataTexture(data, WIDTH, MOST, RGBAFormat, FloatType);
+/** What the cloth and leather of all of them is painted with: painted once, whoever asks first. */
+let painted: Promise<DataArrayTexture> | null = null;
+/** `sand`: the uniforms of the sand, whose light and heights the pilots share. `wanderer`: not pilots but people on foot, with a hood and a stick (wanderer.ts); drawn by the same shader. */
+export function createPilots(sand: Record<string, IUniform>, wanderer = false): Pilots {
+  const group = new Group(), all = Array.from({ length: MOST }, (_, n) => one(n, wanderer)), data = new Float32Array(WIDTH * MOST * 4), told = new DataTexture(data, WIDTH, MOST, RGBAFormat, FloatType);
   told.minFilter = told.magFilter = NearestFilter; told.generateMipmaps = false; told.needsUpdate = true;
   const flares = Array.from({ length: 4 }, () => new Vector4()), sheet: IUniform = { value: null }, own: Record<string, IUniform> = { uTold: { value: told }, uSheet: sheet, uTime: { value: 0 }, uSunWide: { value: 0.006 }, uFlares: { value: flares } };
   // (The same shader for the pilots and for their shade on the sand. Both are laid on in the same way, or it would be built twice.)
@@ -167,14 +180,14 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
   add(shade(), laid, 0.16);
   const colour = new Color(), breathe = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
   async function build(): Promise<void> {
-    const steps = makeBody(), paint = paintSheet(); let from = performance.now();
-    const rest = async (): Promise<void> => { if (performance.now() - from > 5) { await breathe(); from = performance.now(); } };
+    const steps = makeBody(wanderer); let from = performance.now();
+    const rest = async (): Promise<void> => { if (performance.now() - from > (wanderer ? 3 : 5)) { await breathe(); from = performance.now(); } };
     for (;;) { const s = steps.next(); if (s.done) { dress(s.value); break; } await rest(); }
-    for (;;) { const s = paint.next(); if (s.done) { sheet.value = s.value; break; } await rest(); }
+    sheet.value = await (painted ??= (async () => { const paint = paintSheet(); for (;;) { const s = paint.next(); if (s.done) return s.value; await rest(); } })());
   }
   const model: Pilots = {
     ready: build(), group, numbers, only: null, get made() { return sewn && sheet.value ? { body: sewn, sheet: sheet.value as DataTexture } : null; },
-    show(list, origin, light, camera, ground, t, dt) {
+    show(list, origin, light, camera, ground, t, dt, fire = null) {
       if (meshes.length < 4 || !sheet.value) return;
       const began = performance.now(), counts = [0, 0, 0, 0], e = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements[5] / 1.66, flat = 1 - light.dir.y * light.dir.y;
       own.uTime.value = t % 3600; own.uSunWide.value = Math.max(0.004, (sand.uSunSoft?.value ?? 0.006) * flat);
@@ -183,7 +196,9 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
         if (!it) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
         const p = it.pose, dx = p.x - origin.x - e[12], dy = p.y + 1 - e[13], dz = p.z - origin.z - e[14], far = Math.hypot(dx, dy, dz) / lens;
         if (far > GONE * 1.1) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
-        step(o, p, it.flare ?? 1, ground, dt, far < 160);
+        // (Whoever is suddenly somewhere else altogether, as after a long gap between two pictures, does not come sliding from there.)
+        if (o.there && Math.hypot(p.x - o.x, p.z - o.z) > 60) { o.there = false; o.gait.fresh = true; o.swing.there = false; }
+        o.bare = !!it.bare; step(o, p, it.flare ?? 1, it.ground ?? ground, dt, far < 160);
         tell(o, data, n, origin.x, origin.z, colour.set(it.colour), n);
         if (o.flare > 0) { spot(o, FLARE, 0, there); flares[n].set(there.x - origin.x, there.y, there.z - origin.z, o.flare * (0.9 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17.3))); }
         // Behind the eye, or beside what it sees, nobody is drawn.
@@ -193,12 +208,13 @@ export function createPilots(sand: Record<string, IUniform>): Pilots {
         o.form = far > SPECK * (o.form === 2 ? 0.94 : 1.06) ? 2 : far > PLAIN * (o.form >= 1 ? 0.94 : 1.06) ? 1 : 0; o.form = model.only ?? o.form;
         rows[1 + o.form].setX(counts[1 + o.form]++, n); if (far < SPECK * 1.5) rows[0].setX(counts[0]++, n);
       }
+      if (fire) flares[MOST - 1].set(fire.x - origin.x, fire.y, fire.z - origin.z, fire.much * (0.85 + 0.15 * Math.sin(t * 11) * Math.sin(t * 7.3)));
       told.needsUpdate = true; numbers.calls = 0;
       meshes.forEach((m, k) => { m.geometry.instanceCount = counts[k]; m.visible = counts[k] > 0; if (counts[k]) { rows[k].needsUpdate = true; numbers.calls++; } });
       numbers.work = performance.now() - began;
     },
     flareOf(n, out) { spot(all[n], FLARE, 0, out); }, eyesOf(n, out) { spot(all[n], HEAD, 1, out); },
-    dispose() { for (const m of meshes) m.geometry.dispose(); dressed.dispose(); laid.dispose(); told.dispose(); (sheet.value as DataTexture | null)?.dispose(); group.removeFromParent(); },
+    dispose() { for (const m of meshes) m.geometry.dispose(); dressed.dispose(); laid.dispose(); told.dispose(); group.removeFromParent(); },
   };
   return model;
 }

@@ -20,11 +20,14 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.min
 /** How many are in the air at an hour. */
 export const aloft = (hour: number): number => 0.06 + 0.70 * smooth(5.2, 6.8, hour) * (1 - smooth(18.3, 19.6, hour));
 
-export function createBirds(light: Light): Birds {
-  const geometry = new InstancedBufferGeometry(), seeds = new Float32Array(MANY * BIRDS * 4);
+/** Other birds than those of the coast, drawn by the same shader: where they live, how many there are of them, and how much of the light they give back. */
+export interface Flock { near(x: number, z: number, reach: number): Colony[]; many: number; pale: number }
+export function createBirds(light: Light, flock: Flock = { near: coloniesNear, many: BIRDS, pale: 1 }): Birds {
+  const geometry = new InstancedBufferGeometry(), seeds = new Float32Array(MANY * flock.many * 4);
   let dice = 11;
   const roll = (): number => (dice = (dice * 48271) % 2147483647) / 2147483647;
-  for (let i = 0; i < MANY * BIRDS; i++) seeds.set([roll(), roll(), roll(), i % MANY], i * 4);
+  // (Only by the sea do some of them fish, low over the water: see `way`.)
+  for (let i = 0; i < MANY * flock.many; i++) { let a = roll(), b = roll(); while (flock.pale < 1 && (a * 53.7 + b * 17.1) % 1 > 0.8) { a = roll(); b = roll(); } seeds.set([a, b, roll(), i % MANY], i * 4); }
   // Beak, body and tail, and two wings of two pieces each: across, up, along (towards the tail).
   geometry.setAttribute("position", new BufferAttribute(new Float32Array([
     0, 0, -0.62, 0.13, 0, -0.12, -0.13, 0, -0.12, 0, 0, 0.42, 0.15, 0, 0.70, -0.15, 0, 0.70, 0, 0.10, -0.12,
@@ -101,7 +104,7 @@ export function createBirds(light: Light): Birds {
     mesh, amount: 1,
     update(x, y, z, speed, origin, t, hour, dim) {
       const dt = Math.min(0.1, Math.max(0, t - last)), leapt = Math.hypot(x - lastX, z - lastZ) > 400; last = t; lastX = x; lastZ = z;
-      if (leapt || Math.abs(t - looked) > 0.7) { looked = t; wanted = coloniesNear(x, z, SEEN).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, MANY); }
+      if (leapt || Math.abs(t - looked) > 0.7) { looked = t; wanted = flock.near(x, z, SEEN).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)).slice(0, MANY); }
       // Each keeps its place while it is shown, and fades before another takes it.
       for (const s of slots) if (s.of && !wanted.includes(s.of)) { s.on = leapt ? 0 : Math.max(0, s.on - dt / 1.5); if (!s.on) s.of = null; }
       for (const w of wanted) if (!slots.some((s) => s.of === w)) { const s = slots.find((q) => !q.of); if (s) { s.of = w; s.on = leapt ? 1 : 0; } }
@@ -111,8 +114,8 @@ export function createBirds(light: Light): Birds {
         colony[k].set(s.of ? s.on : 0, s.of?.round ? 1 : 0, 0, 0); any ||= s.on > 0;
         s.of?.line.forEach((p, n) => { line[k * LINE + n].set(p.x - origin.x, p.top, p.z - origin.z, 0); sits[k * LINE + n].set(p.sits.x - origin.x, p.sits.y, p.sits.z - origin.z); out[k * LINE + n].set(p.nx, p.nz); });
       });
-      mesh.visible = any; geometry.instanceCount = Math.round(BIRDS * birds.amount) * MANY;
-      uniforms.uT.value = t % 7200; uniforms.uAloft.value = aloft(hour); uniforms.uDim.value.set(dim.sun, dim.sky);
+      mesh.visible = any; geometry.instanceCount = Math.round(flock.many * birds.amount) * MANY;
+      uniforms.uT.value = t % 7200; uniforms.uAloft.value = aloft(hour); uniforms.uDim.value.set(dim.sun * flock.pale, dim.sky * flock.pale);
       uniforms.uCraft.value.set(x - origin.x, y, z - origin.z, Math.min(1, 0.25 + speed / 40));
     },
     dispose() { geometry.dispose(); material.dispose(); },

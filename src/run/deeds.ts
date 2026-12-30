@@ -19,5 +19,7 @@ function by(d: Deeds, change: () => void): Craft[] {
 export const note = (d: Deeds, haven: number, delivered: boolean): Craft[] => by(d, () => { d.farthest = Math.max(d.farthest, haven); if (delivered) d.loads++; });
 /** Notes that raiders have been shaken off. */
 export const noteShaken = (d: Deeds, many: number): Craft[] => by(d, () => { d.shaken += many; });
+/** Notes that somebody who was stranded has been brought home. */
+export const noteSaved = (d: Deeds): Craft[] => by(d, () => { d.saved++; });
 /** Notes a landing at a haven out at sea. */
 export const noteSea = (d: Deeds): Craft[] => by(d, () => { d.sea++; });

@@ -15,7 +15,7 @@ import { TRACKS_FRAGMENT, TRACKS_VERTEX } from "./tracks.glsl";
 export interface Tracks {
   group: Object3D;
   /** A foot has come down (see Step in src/walk/walker.ts). */
-  step(s: Step): void;
+  step(s: Step, /** Somebody else's than the walker's of `update`. */ by?: { yaw: number; pace: number }): void;
   /** A foot has come down on crust that bears it, and wets it: 1 straight out of the water, 0 not at all. */
   wet(s: Step, much: number): void;
   /** Throws a drop of water: from where, how fast (m/s), how large (m), and how long until it has fallen back at the latest (s). */
@@ -137,13 +137,13 @@ export function createTracks(sand: Record<string, IUniform>): Tracks {
 
   return {
     group,
-    step(s) {
+    step(s, by) {
       // (In a slide the feet do not leave the sand: the furrow is laid by `update`.)
-      if (!height || slide > 0.5) return;
+      if (!height || !by && slide > 0.5) return; const look0 = by?.yaw ?? look, pace0 = by?.pace ?? pace;
       // Whoever goes backwards or sideways still has the toes in front.
-      const off = Math.atan2(Math.sin(s.yaw - look), Math.cos(s.yaw - look)), side = s.left ? 1 : -1, ahead = s.yaw + 0.12 * side, toes = Math.abs(off) < 0.9 ? s.yaw : look - 0.12 * side;
+      const off = Math.atan2(Math.sin(s.yaw - look0), Math.cos(s.yaw - look0)), side = s.left ? 1 : -1, ahead = s.yaw + 0.12 * side, toes = Math.abs(off) < 0.9 ? s.yaw : look0 - 0.12 * side;
       // It comes down in front of one, where the shadow's foot does.
-      const x = s.x + Math.sin(ahead) * 0.20, z = s.z - Math.cos(ahead) * 0.20, sin = Math.sin(toes + 0.1 * (roll() - 0.5)), cos = Math.cos(toes), run = pace > 3.1;
+      const x = s.x + Math.sin(ahead) * 0.20, z = s.z - Math.cos(ahead) * 0.20, sin = Math.sin(toes + 0.1 * (roll() - 0.5)), cos = Math.cos(toes), run = pace0 > 3.1;
       // (On the bare floors between the dunes one sinks in less, and hardly at all where they are clay.)
       const { floor, pan } = groundAt(x, z, lies), deep = (0.62 + 0.45 * s.deep) * (1 - (0.25 + 0.42 * pan) * Math.max(0, Math.min(1, (floor - 0.4) * 2))), shape = run ? 2 : roll() < 0.5 ? 0 : 1;
       const n = take(x, z, sin, cos, shape, deep);
@@ -154,7 +154,7 @@ export function createTracks(sand: Record<string, IUniform>): Tracks {
       changed(n * CORNERS, CORNERS);
       // Running throws sand back, and a slope lets some of it trickle down.
       const y = height(x, z), e = 0.5, gx = (height(x + e, z) - height(x - e, z)) / (2 * e), gz = (height(x, z + e) - height(x, z - e)) / (2 * e), steep = Math.hypot(gx, gz);
-      if (run) for (let k = 0; k < 20; k++) { const a = ahead + Math.PI + (roll() - 0.5) * 1.3, v = 0.5 + 1.7 * roll(); fling(x, y + 0.02, z, Math.sin(a) * v + 0.25 * Math.sin(ahead) * pace, 0.5 + 1.3 * roll(), -Math.cos(a) * v - 0.25 * Math.cos(ahead) * pace, 0.0018 + 0.0045 * roll() ** 3, 0, 0.9); }
+      if (run) for (let k = 0; k < 20; k++) { const a = ahead + Math.PI + (roll() - 0.5) * 1.3, v = 0.5 + 1.7 * roll(); fling(x, y + 0.02, z, Math.sin(a) * v + 0.25 * Math.sin(ahead) * pace0, 0.5 + 1.3 * roll(), -Math.cos(a) * v - 0.25 * Math.cos(ahead) * pace0, 0.0018 + 0.0045 * roll() ** 3, 0, 0.9); }
       if (run) for (let k = 0; k < 2; k++) fling(x, y + 0.04 + 0.05 * k, z, (k * 0.5 - 0.5) * Math.sin(ahead) + 0.5, 0.25 + 0.15 * k, (0.5 - k * 0.5) * Math.cos(ahead) + 0.25, 0.10 + 0.08 * k, 0, 1.3);
       if (steep > 0.3) for (let k = 0; k < 6; k++) trickle(x, y, z, gx, gz, steep);
     },

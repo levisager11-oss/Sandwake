@@ -6,14 +6,15 @@ import { createCrew, type Crew } from "../src/net/crew";
 import type { Line } from "../src/net/line";
 import { takeShared } from "../src/net/told";
 import { say, TALK } from "../src/net/word";
-import { fresh, meet, setOff, type Spot } from "../src/run/together";
+import type { Offer } from "../src/run/journey";
+import { fresh, meet, setOff } from "../src/run/together";
 import { windAt } from "../src/world/air";
 import { height } from "../src/world/dunes";
 import { newWalker, type Walker } from "../src/walk/walker";
 import { sayAfoot } from "../src/net/stroller";
 import { createLossy } from "./lossy";
 
-const world = { ground: height, wind: windAt }, WAYS: Spot[] = [[1, 2], [3, 4], [5, 6]];
+const world = { ground: height, wind: windAt }, WAYS: Offer[] = [[1, 2, 0, 0], [3, 4, 1, 3], [5, 6, 2, 1]];
 /** Some devices whose clocks have nothing to do with each other. They come one after the other; the net can be cut between them. */
 function devices(many: number, net: Parameters<typeof createLossy>[0] = {}) {
   const post = createLossy<{ from: number; to: number; what: unknown }>(net); let now = 0, cut: (a: number, b: number) => boolean = () => false;
@@ -93,6 +94,6 @@ describe("a crew", () => {
   });
   it("believes no rubbish", () => {
     const good = JSON.parse(JSON.stringify(setOff(meet(3, 9), ["a", "b"], { x: 0, z: 0, heading: 0 }, [0, -9500], 4)));
-    expect(takeShared(good)).toEqual(good); for (const bad of [null, 1, "x", [], {}, { ...good, stage: "wins" }, { ...good, t: NaN }, { ...good, crew: "ab" }, { ...good, crew: [1] }, { ...good, leg: { n: 1 } }, { ...good, tally: { a: "9" } }, { ...good, offers: [[1]] }, { ...good, seed: null }, { ...good, log: [{ what: "wins" }] }, { ...good, crew: Array(99).fill("a") }]) expect(takeShared(bad)).toBe(null);
+    expect(takeShared(good)).toEqual(good); for (const bad of [null, 1, "x", [], {}, { ...good, stage: "wins" }, { ...good, t: NaN }, { ...good, crew: "ab" }, { ...good, crew: [1] }, { ...good, leg: { n: 1 } }, { ...good, tally: { a: "9" } }, { ...good, offers: [[1]] }, { ...good, offers: [[1, 2]] }, { ...good, offers: [[1, 2, 3, 0]] }, { ...good, offers: [[1, 2, 1, 99]] }, { ...good, leg: { ...good.leg!, danger: 4 } }, { ...good, leg: { ...good.leg!, ask: -1 } }, { ...good, leg: { ...good.leg!, pick: 0.5 } }, { ...good, seed: null }, { ...good, log: [{ what: "wins" }] }, { ...good, crew: Array(99).fill("a") }]) expect(takeShared(bad)).toBe(null);
   });
 });

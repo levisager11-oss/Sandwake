@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { advance, CHOOSES, fresh, meet, setOff, type Facts, type Spot } from "../src/run/together";
+import type { Offer } from "../src/run/journey";
 
-const TO: Spot = [0, -9500], NEXT: Spot[] = [[-4000, -17000], [1000, -19000], [6000, -18000]];
+const TO: Spot = [0, -9500], NEXT: Offer[] = [[-4000, -17000, 0, 0], [1000, -19000, 1, 3], [6000, -18000, 2, 1]];
 /** A group that has just arrived: what each says is set by hand, and time goes on in steps of a tenth of a second. */
 function haven(who: string[], inside: string[] = []) {
   const facts = new Map<string, Facts>(who.map((w) => [w, { ...fresh(), leg: 1, doing: "arrived", inside: inside.includes(w) }])); let s = setOff(meet(5, 9), who, { x: 0, z: 0, heading: 0 }, TO, 10), t = 10;

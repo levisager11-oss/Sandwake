@@ -5,6 +5,8 @@ import { havensNear, rockOn, type Haven, type Lack } from "../world/havens";
 import { rand2 } from "../world/noise";
 import { nearestStone } from "../world/places";
 import type { Near } from "../world/rocks";
+import { DARES } from "./dares";
+import { ABOARD, askFor, askOf, taskOf, worthOf } from "./tasks";
 
 export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
 export interface Cargo { what: Lack; kind: CargoKind; worth: number; /** How well it still is, 0 to 1. */ state: number }
@@ -29,7 +31,24 @@ export const GAINS: Record<GainId, { times: number; change(s: Spec): void }> = {
 
 /** One of the three things a haven offers for the aircraft. */
 export type Choice = { type: "gain"; id: GainId } | { type: "repair" };
-export interface Way { to: Haven; far: number; rock: number; cargo: Cargo; /** Something huge that friends carry together, instead of the cargo. */ great?: "bell" | "mast" | "figure" }
+/** How much one dares: safe, hard, crazy. */
+export type Danger = 0 | 1 | 2;
+export type Task =
+  | { type: "carry" } // plain cargo, as ever
+  | { type: "clock"; what: "medicine" | "ice"; lasts: number } // seconds until nothing is left
+  | { type: "glass" } | { type: "animal" }
+  | { type: "rope"; what: "bell" | "mast" }
+  | { type: "rescue"; at: { x: number; z: number }; by: "cave" | "giant" | "wreck" | "rim" | "sand" };
+export interface Way {
+  to: Haven; far: number; rock: number; cargo: Cargo; /** Something huge that friends carry together, instead of the cargo. */ great?: "bell" | "mast" | "figure";
+  danger: Danger; task: Task;
+  /** What cargo and mission are worth together, and which of the offers it is. */
+  pays: number; n: number;
+  /** One sets out at nightfall. */
+  dark?: true;
+}
+/** Parts that no haven offers, see dares.ts. */
+export type StrongId = "heart" | "feet" | "skin2" | "quiet";
 
 export interface Journey {
   seed: number;
@@ -39,14 +58,17 @@ export interface Journey {
   hull: number;
   /** Lost crates found out there, by what they will bring. */
   crates: number[];
+  /** What the crazy ways have brought, one of each at most; and what the last leg asked for (its number, see tasks.ts): that does not come twice running. */
+  strong: StrongId[]; last: number;
 }
-export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1, crates: [] });
+export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1, crates: [], strong: [], last: 0 });
 
 /** The aircraft as it is on this journey. Heavy cargo pulls at the wings, unless they are made for it. */
 export function fitted(base: Spec, j: Journey): Spec {
   const s = { ...base };
   for (const id of j.gains) GAINS[id].change(s);
   if (j.cargo?.kind === "heavy" && base.takes !== "heavy") { s.power *= 0.9; s.stall *= 1.06; s.dragLift *= 1.12; }
+  if (j.strong.includes("feet")) s.crash *= 2.4;
   return s;
 }
 const count = (j: Journey, id: GainId): number => j.gains.filter((g) => g === id).length;
@@ -97,8 +119,8 @@ export function launch(x: number, y: number, z: number, want: number): number {
   return best;
 }
 
-/** Two or three havens to go on to: not back into the storm, and different enough to choose from. */
-export function ways(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): Way[] {
+/** Every haven one could fly on to from here, the best first: not back into the storm. */
+function reachable(j: Journey, x: number, z: number, stormHeading: number, takes: Takes): { way: Way; bad: number }[] {
   const from = j.at, all: { way: Way; bad: number }[] = [];
   // (Here and there a neighbour is missing: then one has to look farther out, or the journey would end here.)
   for (const reach of [19000, 30000]) {
@@ -110,13 +132,16 @@ export function ways(j: Journey, x: number, z: number, stormHeading: number, tak
       const bad = Math.max(0, off - 1.15) + (open(to, a) ? 0 : 1.5) + (from ? Math.max(0, 1.1 - between(a, from.wall)) : 0) + Math.max(0, far - 13500) / 4000
         // Where heavy things are needed, the one that is made for them is asked for first.
         - (takes === "heavy" && KIND[to.lacks] === "heavy" ? 0.45 : 0);
-      all.push({ bad, way: { to, far, rock: rockOn(x, z, to.x, to.z), cargo: cargoFor(to, far, 0, takes) } });
+      all.push({ bad, way: plain(to, far, rockOn(x, z, to.x, to.z), takes) });
     }
     if (all.length >= 2) break;
   }
-  all.sort((a, b) => a.bad - b.bad);
+  return all.sort((a, b) => a.bad - b.bad);
+}
+const plain = (to: Haven, far: number, rock: number, takes: Takes): Way => { const cargo = cargoFor(to, far, rock, takes); return { to, far, rock, cargo, danger: 0, task: { type: "carry" }, pays: cargo.worth, n: 0 }; };
+/** Two or three of them, different enough to choose from. */
+function three(all: readonly { way: Way; bad: number }[], takes: Takes): Way[] {
   const good = all.filter((w, i) => i < 2 || w.bad < 0.7 || i < 3 && w.bad < 1.6).map((w) => w.way).sort((a, b) => a.far - b.far);
-  for (const w of good) w.cargo = cargoFor(w.to, w.far, w.rock, takes);
   if (good.length <= 3) return good;
   // The nearest, the farthest, and the one with the most rock between: three kinds of courage.
   // (The great one needs room: for it the middle way is the most open one, if possible with something heavy.)
@@ -124,25 +149,67 @@ export function ways(j: Journey, x: number, z: number, stormHeading: number, tak
   const rest = good.slice(1, -1).sort((a, b) => takes === "heavy" ? a.rock - heavy(a) - b.rock + heavy(b) : b.rock - a.rock);
   return [good[0], rest[0], good[good.length - 1]];
 }
+/** The ways as they were before one could choose how much to dare: two or three havens, plain cargo. So it still is on the days that were dealt out then. */
+export const plainWays = (j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): Way[] => three(reachable(j, x, z, stormHeading, takes), takes).map((w, n) => ({ ...w, n }));
+
+/** How wild the land about a haven is: gorges, bays, lava. (Rock on the way counts for itself.) */
+const WILD: Readonly<Record<string, number>> = { canyon: 0.6, coast: 0.4, black: 0.3 };
+/** An offer as friends tell it to each other: where to, how dangerous, and the number of what it asks for (see tasks.ts). */
+export type Offer = [x: number, z: number, danger: Danger, ask: number];
+/** Where the three lead, before anybody asks what for: the safe one, the hard one, the crazy one. */
+export function leading(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): [safe: Way, hard: Way, crazy: Way] | null {
+  const all = reachable(j, x, z, stormHeading, takes), few = three(all, takes); if (!few.length) return null;
+  const safe = few.reduce((a, b) => b.rock < a.rock ? b : a), leg = j.legs + 1;
+  const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 12500) / 4500;
+  const rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way))).sort((a, b) => wild(b) - wild(a)).map((w) => w.way), crazy = rest[0] ?? safe;
+  return [safe, rest[1] ?? crazy, crazy];
+}
+/**
+ * The three ways on from a haven, the same in every game that has the same dice: the safe one is the most open of those there have always been; the other two lead through the wildest land there is, each with a mission of its own.
+ * Where there are fewer than three havens two of them lead to the same one. `alone`: nobody flies along.
+ */
+export function offered(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all", alone = true): Offer[] {
+  const all = leading(j, x, z, stormHeading, takes); if (!all) return [];
+  const [safe, hard, crazy] = all, leg = j.legs + 1, from = j.at ?? { x, z, land: null }, one = askFor(j.seed, leg, from, hard.to, 1, j.last, 0, alone), two = askFor(j.seed, leg, from, crazy.to, 2, j.last, one, alone);
+  return [[safe.to.x, safe.to.z, 0, 0], [hard.to.x, hard.to.z, 1, one], [crazy.to.x, crazy.to.z, 2, two]];
+}
+/** How often a crazy way sets out at nightfall, and at which hour that is. */
+const NIGHTS = 0.45;
+export const NIGHTFALL = 20.2, darkOn = (seed: number, leg: number, danger: Danger): boolean => danger === 2 && rand2(seed, leg, 216) < NIGHTS;
+/** An offer worked out: `to` is its haven, `n` which one it is, `leg` the one that would be flown, `from` the haven one is in. What it pays depends on who flies it, and to the last metre on where they `stand` on its table. */
+export function wayOf(to: Haven, n: number, [, , danger, number]: Offer, seed: number, leg: number, from: { x: number; z: number }, takes: Takes = "all", stand = from): Way {
+  const w = { ...wayTo(to, stand.x, stand.z, takes), n, danger }, times = DARES[danger].pays, worth = (much: number): number => Math.round(much * times / 10) * 10; if (danger === 0) return w;
+  const task = taskOf(number, seed, leg, from, to, danger, w.far), aboard = ABOARD[askOf(number)], mission = worth(worthOf(askOf(number), w.far, w.rock) * share(takes));
+  // Whoever goes to fetch somebody has plain cargo on board as well: that is paid even if they come alone.
+  if (task.type === "carry" || !aboard) w.cargo.worth = worth(w.cargo.worth); else w.cargo = { what: aboard[0], kind: aboard[1], worth: mission, state: 1 };
+  if (darkOn(seed, leg, danger)) w.dark = true;
+  return { ...w, task, pays: w.cargo.worth + (task.type === "rescue" ? mission : 0) };
+}
+/** The three ways on, for one alone. */
+export function ways(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): Way[] {
+  const all = havensNear(x, z, 30000), at = j.at ?? { x, z };
+  return offered(j, x, z, stormHeading, takes).map((o, n) => wayOf(all.find((h) => h.x === o[0] && h.z === o[1])!, n, o, j.seed, j.legs + 1, at, takes, { x, z }));
+}
 
 /** The way to a haven as it is from here. */
 export function wayTo(to: Haven, x: number, z: number, takes: Takes = "all"): Way {
   const far = Math.hypot(to.x - x, to.z - z), rock = rockOn(x, z, to.x, to.z);
-  return { to, far, rock, cargo: cargoFor(to, far, rock, takes) };
+  return plain(to, far, rock, takes);
 }
 /** The first cargo of a journey is always a bag of letters: nobody has to learn flying with a heavy load. */
-export const withLetters = (w: Way, takes: Takes = "all"): Way => ({ ...w, cargo: { what: "letters", kind: "light", worth: Math.round(w.far / 1000 * (55 + 70 * w.rock) * 0.08 * share(takes)) * 10, state: 1 } });
+export const withLetters = (w: Way, takes: Takes = "all"): Way => paidFor({ ...w, cargo: { what: "letters", kind: "light", worth: Math.round(w.far / 1000 * (55 + 70 * w.rock) * 0.08 * share(takes)) * 10, state: 1 } });
+const paidFor = (w: Way): Way => ({ ...w, pays: w.cargo.worth });
 /** Whether a first leg to there can begin here: neither next door nor for ever, and at most `wide` (radians) off the nose. */
 export function suits(to: { x: number; z: number }, x: number, z: number, heading: number, wide = 0.7): boolean {
   const far = Math.hypot(to.x - x, to.z - z);
   return far > 5200 && far < 12500 && between(Math.atan2(to.x - x, -(to.z - z)), heading) < wide;
 }
-/** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. */
-export function firstWay(x: number, z: number, heading: number): Way | null {
-  let best: Haven | null = null, least = Infinity;
+/** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. `soon`: the nearest there is but for those next door, wherever it lies, for somebody who cannot wait to choose again. */
+export function firstWay(x: number, z: number, heading: number, soon = false): Way | null {
+  let best: Haven | null = null, least = Infinity; const [wish, least0, turns] = soon ? [3400, 2800, 400] : [8200, 5200, 1600];
   for (const to of havensNear(x, z, 19000)) {
     const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading)));
-    const bad = Math.abs(far - 8200) + 1600 * off + 12000 * Math.max(0, off - 0.65) + (far < 5200 ? 30000 : 0) + 2.5 * Math.max(0, far - 12500) + (open(to, a) ? 0 : 6000);
+    const bad = Math.abs(far - wish) + turns * off + (soon ? 0 : 12000 * Math.max(0, off - 0.65)) + (far < least0 ? 30000 : 0) + 2.5 * Math.max(0, far - 12500) + (open(to, a) ? 0 : 6000);
     if (bad < least) { least = bad; best = to; }
   }
   return best && wayTo(best, x, z);
@@ -161,5 +228,7 @@ export const rough = (legs: number): number => Math.min(2.2, 1 + 0.13 * legs);
 
 /** A hard touch or the storm at work on what is on board. */
 export function shake(c: Cargo, harm: number): void { c.state = Math.max(0, c.state - harm * (c.kind === "fragile" ? 2.2 : 0.5)); }
+/** What a way has brought: plain cargo as ever; a mission by how whole it has arrived. (What somebody who was stranded is worth is paid for them, not for what one carries besides: see `bounty` in src/course.ts.) */
+export const brings = (w: Way, c: Cargo, lead: number): number => w.task.type === "carry" || w.task.type === "rescue" ? pays(c, lead) : Math.round(c.worth * c.state);
 /** What it brings: its worth, by its state, and for urgent things by the lead before the storm (m). */
 export const pays = (c: Cargo, lead: number): number => Math.round(c.worth * c.state * (c.kind === "urgent" ? 0.5 + Math.min(1.5, lead / 1400) : 1));

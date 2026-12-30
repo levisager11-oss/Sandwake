@@ -11,7 +11,7 @@ import { takeWild } from "./wild";
 import { takeWithin, type Within } from "./within";
 
 /** Goes up by one whenever anything about a word changes, or a rule that all games have to work out alike: two versions cannot fly together. */
-export const TALK = 5;
+export const TALK = 6;
 
 export interface Word {
   /** See `TALK`. */

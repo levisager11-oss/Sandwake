@@ -28,7 +28,11 @@ export const FIRST = 9500, MORE = 900, LEAD = 750;
 export const HOLDS = 32;
 
 /** What a journey has changed about the rules: 1 each is how it is without. */
-export interface Rules { tough: number; dare: number; surf: number; rough: number; haste: number }
+export interface Rules {
+  tough: number; dare: number; surf: number; rough: number; haste: number;
+  /** What strong parts do (see dares.ts), if one has them: the share of its harm the storm still does inside, the share of the way from which one is noticed, and that no landing harms anything. */
+  skin?: number; quiet?: number; feet?: true;
+}
 export const PLAIN: Rules = { tough: 1, dare: 1, surf: 1, rough: 1, haste: 1 };
 
 /** "left": the player has had enough and went back to the title. */
@@ -81,6 +85,8 @@ export interface Run {
   hangs?: { x: number; y: number; z: number } | null;
   /** A ship that flies here, on which one can land (see run/aboard.ts). */
   ship?: Ship | null;
+  /** The share of its pace at which the storm comes on while one fetches somebody (see src/stranger.ts); left out, it comes as it does. */
+  eases?: number;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -189,14 +195,14 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   const { storm, goal } = run, tough = run.rules.tough * f.spec.sturdy, tables = run.from ? [goal, run.from] : [goal];
   mine.pulls = undefined; Object.assign(mine, hands); // (what the pilot of the last run meant is none of this one's business)
   run.time += dt; run.harm = 0;
-  weather(run, f, f, 1, dt);
+  weather(run, f, f, run.eases ?? 1, dt);
 
   if (run.inside > 0) {
     buffet(run.inside, f.t, felt);
     mine.x = clamp(mine.x + felt.x, -1, 1); mine.y = clamp(mine.y + felt.y, -1, 1);
     // Sand in every joint: the wings tire, the hull suffers.
     f.strain = Math.min(1, f.strain + 0.035 * run.inside * dt);
-    run.hull -= run.inside * dt / (HOLDS * tough);
+    run.hull -= run.inside * dt / (HOLDS * tough) * (run.rules.skin ?? 1);
     run.harm = run.inside * dt / HOLDS;
     run.caught += run.inside * dt;
   }
@@ -238,6 +244,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     const e = f.events[i];
     if (e.type !== "touch") continue;
     if (home) run.touch = Math.max(run.touch, e.hard);
+    if (run.rules.feet) continue;
     if (e.hard > 6 * f.spec.sturdy) { run.hull -= (e.hard - 6 * f.spec.sturdy) * 0.05 / tough; spoil(run.score); }
     if (e.hard > 2.5) run.harm += (e.hard - 2.5) * 0.06;
   }
@@ -264,7 +271,7 @@ export function standStep(run: Run, f: Flight, at: { x: number; y: number; z: nu
   still.ground = run.world.ground;
   if (run.ship) run.ship.step(f, idle, still, dt, true); else step(f, idle, still, dt); { const lost = flood(run, f, dt); if (lost !== "sunk") gnaw(run, f, lost); }
   // What one sees and hears of it goes by where one is oneself.
-  return weather(run, f, at, waits, dt);
+  return weather(run, f, at, Math.min(waits, run.eases ?? 1), dt);
 }
 /** The storm comes on, or it is calm for a while and then another one rises. Gives back how deep the aircraft is in it. */
 function weather(run: Run, f: Flight, at: { x: number; y: number; z: number }, pace: number, dt: number): number {
