@@ -74,7 +74,7 @@ void main() {
     float cut = 0.0, fold = 0.0, wide = uMouth.z / ${f(BILLOWS)};
     if (vMore.x != 0.0 && joint <= ${B.LOWER}) {
       // (No two are as wide as each other, and here and there one leans over its neighbour.)
-      vec4 lies = texture(uVeil, vec2(s / 310.0, vMore.x / 9.0)); float v = vMore.x + 0.62 * (lies.y - 0.5), e = min(fwidth(v), fwidth(vMore.x) * 2.0), t = abs(fract(v) - 0.5) * 2.0, w = 0.11 + 0.26 * wide + 0.12 * lies.z, soft = clamp(2.0 * e, 0.05, 1.0), there = (joint == ${B.LOWER} ? smoothstep(-1.0, 1.5, s) : vMore.z) * smoothstep(0.35, 0.9, abs(vMore.x));
+      vec4 lies = texture(uVeil, vec2(s / 190.0, vMore.x / 5.3)); float v = vMore.x + 0.75 * (lies.y - 0.5) + 0.22 * (lies.x - 0.5), e = min(fwidth(v), fwidth(vMore.x) * 2.0), t = abs(fract(v) - 0.5) * 2.0, w = 0.11 + 0.26 * wide + 0.12 * lies.z, soft = clamp(2.0 * e, 0.05, 1.0), there = (joint == ${B.LOWER} ? smoothstep(-1.0, 1.5, s) : vMore.z) * smoothstep(0.35, 0.9, abs(vMore.x));
       cut = mix(smoothstep(1.0 - w - soft, 1.0 - w + soft * 0.5, t), w, smoothstep(0.35, 1.2, e)) * there; fold = there * (1.0 - smoothstep(0.35, 1.0, e)) * smoothstep(0.25, 1.0 - w * 0.5, t);
       float side = fract(v) < 0.5 ? -1.0 : 1.0, bend = t * t * (1.0 - smoothstep(1.0 - w * 0.5, 1.0, t)); lean.y += side * bend * 1.9 * there * (1.0 - smoothstep(0.25, 0.8, e)); lean.x *= 1.0 - 0.6 * there;
     }
@@ -96,7 +96,7 @@ void main() {
       streams = smoothstep(0.98 - 0.86 * uFlow.w, 1.24 - 0.84 * uFlow.w, torn + 0.24); N = normalize(N + Ta * (two.x - one.x) * 0.7 * streams);
     }
     // (What hangs over sheds it first: there it only lies in the gaps.)
-    streams *= 0.86 * (1.0 - 0.86 * under) * (1.0 - 0.7 * fold); float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, (0.27 - 0.15 * under) * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
+    streams *= 0.74 * (1.0 - 0.86 * under) * (1.0 - 0.7 * fold); float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, (0.27 - 0.15 * under) * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
   } else if (part == ${B.FLESH}) {
     // The roof of its mouth, its tongue, its gullet: wet, dusky, and dark towards the back.
     vec4 pores = texture(uPores, vec2(s, vMore.x) / 3.1), cloud = texture(uVeil, vec2(s, vMore.x) / 13.0); float folds = joint == ${B.UPPER} ? sin(s * 2.6 + 2.2 * cloud.y) : sin(vMore.x * 2.1 + 1.6 * cloud.y);
