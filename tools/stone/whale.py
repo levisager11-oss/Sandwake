@@ -65,4 +65,5 @@ for k, make in enumerate((hide, veins, bone, salt)):
     h, t, wide = make(); mm = wide / W; sx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * mm); sy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * mm); lo, hi = np.quantile(h, 0.004), np.quantile(h, 0.998)
     rows.append((k, np.concatenate([np.clip(0.5 + small(s) / 3.0, 0, 1) for s in (sx, sy)] + [np.clip((small(h) - lo) / (hi - lo), 0, 1), np.clip(small(t), 0, 1)], 1))); print(k, make.__name__, "relief %.0f mm, steepest %.2f" % (hi - lo, np.quantile(np.abs(sy), 0.99)), "tone %.2f" % t.mean())
 if len(sys.argv) > 2: Image.fromarray((rows[0][1] * 255).round().astype(np.uint8)).save(sys.argv[2]); sys.exit()
-for k, r in rows: to = os.path.join(here, "../../public/inside/whale-%d.webp" % k); Image.fromarray(np.stack([(r * 255).round().astype(np.uint8)] * 3, -1)).save(to, quality=76, method=6); print(k, os.path.getsize(to) // 1024, "KB")
+# (Salt is all small edges, and lies on a few square metres: half as fine will do, or it would weigh as much as the three others.)
+for k, r in rows: to = os.path.join(here, "../../public/inside/whale-%d.webp" % k); Image.fromarray(np.stack([(r * 255).round().astype(np.uint8)] * 3, -1)).save(to, quality=42 if k == 3 else 76, method=6); print(k, os.path.getsize(to) // 1024, "KB")

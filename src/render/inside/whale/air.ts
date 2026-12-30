@@ -14,9 +14,9 @@ const TUBE_FRAGMENT = HEAD + /* glsl */`
 in vec3 vAt; flat in vec3 vFrom; out vec4 o;
 void main() {
   // How long one looks through it: worked out as if it were as wide everywhere as it is here, and round.
-  vec3 X = normalize(cross(FALLS, vec3(0.0, 0.0, 1.0))), Z = cross(X, FALLS), d = vAt - BLOW, v = normalize(vAt - uEyeAt); float t = -dot(d, FALLS); vec2 h = halfOf(t), p = vec2(dot(d, X), dot(d, Z)) / h, q = vec2(dot(v, X), dot(v, Z)) / h; float a = max(dot(q, q), 1e-4), b = dot(p, q), near_ = dot(p - q * b / a, p - q * b / a), deep = 2.0 * sqrt(max(1.0 - near_, 0.0) / a); deep = min(deep, 5.0) * smoothstep(0.0, 0.5, 1.0 - near_);
+  vec3 X = normalize(cross(FALLS, vec3(0.0, 0.0, 1.0))), Z = cross(X, FALLS), d = vAt - BLOW, v = normalize(vAt - uEyeAt); float t = -dot(d, FALLS); vec2 h = halfOf(t), p = vec2(dot(d, X), dot(d, Z)) / h, q = vec2(dot(v, X), dot(v, Z)) / h; float a = max(dot(q, q), 1e-4), b = dot(p, q), near_ = dot(p - q * b / a, p - q * b / a), deep = 2.0 * sqrt(max(1.0 - near_, 0.0) / a); deep = min(deep, 5.0) * smoothstep(0.0, 0.85, 1.0 - near_);
   vec2 m = p - q * b / a; float turn = turnOf(m), rays = 0.72 + 0.28 * sin(turn * 5.0 + uSeconds * 0.13) * sin(turn * 11.0 - uSeconds * 0.21 + 1.0), drift = 0.80 + 0.20 * sin(t * 1.3 + uSeconds * 0.5 + 2.0 * m.x) * sin(t * 0.7 - uSeconds * 0.31);
-  float much = deep * rays * drift * smoothstep(0.0, 0.8, t) * smoothstep(12.4, 10.2, t) * smoothstep(0.6, 2.4, distance(vAt, uEyeAt)) * (0.55 + 0.9 * pow(max(dot(v, FALLS), 0.0), 3.0)); o = vec4(uOut * vec3(1.0, 0.93, 0.82) * much * (0.060 + 0.050 * uBelly.w + 0.020 * uBelly.z) * min(1.0, uBelly.z * 7.0), 0.0);
+  float much = deep * rays * drift * smoothstep(0.0, 0.8, t) * smoothstep(12.4, 10.2, t) * smoothstep(0.6, 2.4, distance(vAt, uEyeAt)) * (0.55 + 0.9 * pow(max(dot(v, FALLS), 0.0), 3.0)); o = vec4(uOut * vec3(1.0, 0.93, 0.82) * much * mix(0.20, 0.085 + 0.030 * uBelly.w, smoothstep(0.1, 0.5, uBelly.z)) * min(1.0, uBelly.z * 7.0), 0.0);
 }`;
 const MOTE_VERTEX = HEAD + /* glsl */`
 uniform float uPixel, uBlows; in vec2 aCorner; in vec4 aSeed; out vec2 vC; out vec4 vLit;
