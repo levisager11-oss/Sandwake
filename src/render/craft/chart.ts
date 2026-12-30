@@ -18,6 +18,8 @@ export interface Chart {
   front(x: number): number; back(x: number): number;
   /** A place so far out (0 the body, 1 the tip) and so far back (0 the front edge, 1 the free one). */
   at(t: number, v: number): P;
+  /** Whether anything round this place is painted just now, so far to each side (m): a single feather shows little of the wing, and what it does not show need not be drawn. */
+  shows(p: P, far: number): boolean;
 }
 
 /** Heights of a line that runs from left to right, `n` of them between `from` and `to`. */
@@ -32,16 +34,20 @@ function heights(pts: readonly P[], from: number, to: number, n: number): Float3
   return out;
 }
 
-export function chartOf({ ribs, hems, edge, quills }: Plan): Chart {
+export function chartOf({ ribs, edge, quills }: Plan, only?: readonly P[]): Chart {
   // In front it runs along the leading edge, and from where that ends along the rib (or the feather) that leads.
   const out = edge[edge.length - 1][0], lead = (quills.length ? quills[quills.length - 1] : ribs[ribs.length - 1]).filter(([x]) => x > out), tip = lead[lead.length - 1];
   const from = ribs[0][ribs[0].length - 1][0], to = tip[0], n = 64, clamp = (i: number): number => i < 0 ? 0 : i > n - 1e-3 ? n - 1e-3 : i;
-  const fore = heights([...edge, ...lead], from, to, n), rear = heights([...hems.flat(), ...quills.map((q) => q[q.length - 1]), tip], from, to, n);
+  // (Behind from the end of one rib to the next, as if nothing were cut out between them, and round: what follows it shall not limp.)
+  const fore = heights([...edge, ...lead], from, to, n), rear = heights([...ribs, ...quills].map((r) => r[r.length - 1]), from, to, n), even = (line: Float32Array, times: number): void => { for (; times > 0; times--) for (let i = 1, was = line[0]; i < n; i++) { const now = line[i]; line[i] = 0.25 * was + 0.5 * now + 0.25 * line[i + 1]; was = now; } };
+  even(fore, 6); even(rear, 40);
   const read = (line: Float32Array) => (x: number): number => { const q = clamp((x - from) / (to - from) * n), i = Math.floor(q); return line[i] + (line[i + 1] - line[i]) * (q - i); };
   const front = read(fore), back = read(rear);
   let deep = 0; for (let i = 0; i <= n; i++) deep = Math.max(deep, rear[i] - fore[i]);
-  return { from, to, deep, front, back, at(t, v) { const x = from + (to - from) * t, z = front(x); return [x, z + (back(x) - z) * v]; } };
+  return { from, to, deep, front, back, at(t, v) { const x = from + (to - from) * t, z = front(x); return [x, z + (back(x) - z) * v]; }, shows: ([x, z], far) => !only || besides(only, x, z) < far + BROAD * deep };
 }
+/** How broad a feather is at most, as a share of the wing's depth, to one side of its rib; and how far a place lies beside it (m). */
+const BROAD = 0.2, besides = (line: readonly P[], x: number, z: number): number => { let near = Infinity; for (const [a, b] of line) near = Math.min(near, Math.hypot(a - x, b - z)); return near; };
 
 type Matrix = readonly [number, number, number, number, number, number];
 /** What turns metres of the spread wing into those of one of its feathers: x in shares of its length, y across it (m). */
@@ -79,11 +85,11 @@ export function cutFor({ fan, thread, thin }: Cut, m: Motif): Sail {
   return {
     ...m, look: look(m.bleach, thread, thin), plain: true,
     wing: ({ ink }, plan, side) => m.wing({ ink, roll: dice(401 + side) }, chartOf(plan), side),
-    vane({ ink }, k, plan) { turned(ink, plan, k); return k < fan.vanes ? m.tail({ ink, roll: dice(77) }, long, wide) : m.wing({ ink, roll: dice(401) }, chartOf(plan), 0); },
+    vane({ ink }, k, plan) { turned(ink, plan, k); return k < fan.vanes ? m.tail({ ink, roll: dice(77) }, long, wide) : m.wing({ ink, roll: dice(401) }, chartOf(plan, plan.quills[k - fan.vanes]), 0); },
     *sewn(s, plan, side, k) {
       if (k < 0) { if (sewn) yield* sewn(s, chartOf(plan), side, dice(911 + side)); return; }
       for (const g of [s.colour, s.form]) turned(g, plan, k);
-      if (k < fan.vanes) { if (sewnTail) yield* sewnTail(s, long, wide, dice(53)); } else if (sewn) yield* sewn(s, chartOf(plan), 0, dice(911));
+      if (k < fan.vanes) { if (sewnTail) yield* sewnTail(s, long, wide, dice(53)); } else if (sewn) yield* sewn(s, chartOf(plan, plan.quills[k - fan.vanes]), 0, dice(911));
     },
   };
 }
