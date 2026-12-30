@@ -545,7 +545,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
 
   /** Out of the belly of the whale: what one has taken along from in there, and a word about it; whoever gets out of it (the sail and the badge for the first time hang on this); and whoever does not: it is dark, and then the plate tells it, or, with friends, one looks on. */
   function brings(has: "part" | "load"): void { const { strong } = course.relics(); if (has === "part" && strong) { course.bears(strong); advice = T.whaleTook.replace("*", T[(strong + "Name") as "heartName"]) + ". " + T[(strong + "Text") as "heartText"]; } else advice = T.whaleTook.replace("*", T.oldLoad) + " (" + course.bears("load") + ")"; advised = 7; }
-  function escaped(): void { /* (feats.did(...): later) */ }
+  function escaped(): void { feats.did("swallowed"); }
   /** The fountain of sand it throws one out in: where it stands, and since when (s). */
   const spouts = { x: 0, z: 0, since: 99 };
   function kept(): void { ui.veil(1); root.classList.remove("dims", "glares"); if (mode === "together") { company.swallowed(); void veiled(0, 1500); return; } course.perish(); fell = 1.04; }
