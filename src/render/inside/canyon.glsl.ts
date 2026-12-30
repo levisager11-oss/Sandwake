@@ -57,11 +57,13 @@ float tower(vec3 o, vec3 d, vec4 c) {
 }
 vec3 outside(vec3 o, vec3 d, bool house) {
   vec3 sky = uSkyTint * mix(1.10, 0.70, clamp(d.y * 1.3, 0.0, 1.0)) * vec3(1.0, 1.0, 1.03), haze = hazy(d); float glare = pow(max(dot(d, uSunAt), 0.0), 90.0);
+  // (Along the canyon one sees as far as the air lets one: there is no line where the ground ends and the sky begins.)
+  if (!house) sky = mix(haze, sky, smoothstep(0.0, 0.22, d.y));
   // (Whoever looks through a doorway of the rock does not look out: there the rooms are, dim from here; only in the cave high up, once its hanging is drawn aside, there is daylight. But for the one window that looks to the table with the aircraft: from across the room it is too bright to see through.)
   if (house && o.y > 0.0 && d.x > -0.98) { float e = d.x > 0.0 ? (${f(CLEFT.east + 0.3)} - o.x) / d.x : 900.0, s = d.z > 0.0 ? (${f(CLEFT.south + 0.3)} - o.z) / d.z : d.z < 0.0 ? (${f(CLEFT.north - 0.3)} - o.z) / d.z : 900.0; vec3 q = o + d * min(e, s); if (d.z > 0.0 && s < e && abs(q.x - ${f(LOOKOUT.x)}) < 0.8 && q.y > ${f(LOOKOUT.sill - 0.4)} && q.y < ${f(LOOKOUT.sill + LOOKOUT.high + 0.4)}) return (uSkyTint * mix(1.25, 0.95, clamp(d.y, 0.0, 1.0)) * (d.y < 0.0 ? vec3(0.95, 0.82, 0.66) : vec3(1.0)) + uSunTint_ * 0.6 * pow(max(dot(d, uSunAt), 0.0), 90.0)) * 1.9 * dusk(); if (d.z < 0.0 && s < e && q.y > ${f(L3)} && abs(q.x - ${f(HATCH.x)}) < 0.9) return (uSkyTint * vec3(0.105, 0.100, 0.088) + uSunTint_ * 0.012 + uLampTint * 0.06) * (1.0 + 4.0 * uOpened * smoothstep(${f(L3 + 1.4)}, ${f(L3 - 1.0)}, o.y)) / OUT * dusk(); if (q.y > 0.0 && q.y < 13.0 && (e < s || q.x > -5.3)) return (uSkyTint * vec3(0.0085, 0.0060, 0.0038) + uLampTint * vec3(0.085, 0.048, 0.024)) * (0.6 + 0.4 * smoothstep(0.0, 0.5, abs(d.y))) / OUT; }
   float t = 900.0; vec3 n = vec3(1.0, 0.0, 0.0), p; float kind = 0.0; vec3 c = sky + uSunTint_ * 0.8 * glare, back = c; // (0 sky, 1 the wall opposite, 2 the ground, 3 the rock one hangs on, 4 a tower)
   // (Haze: the farther away and the deeper down, the more of it.)
-  #define HAZED(c, t, y) mix(c, haze, 1.0 - exp(-max(t - 6.0, 0.0) * (0.0031 + 0.0036 * smoothstep(8.0, -80.0, y))))
+  #define HAZED(c, t, y) mix(c, haze, 1.0 - exp(-max(t - 6.0, 0.0) * (0.0031 + 0.0036 * smoothstep(8.0, -80.0, y)) * (house ? 1.0 : 0.55)))
   float far = 1.0; if (d.y < -0.004) { t = (DEEP - o.y) / d.y; kind = 2.0; }
   float lean = length(d.yz);
   if (d.x < -0.012) {
@@ -72,7 +74,8 @@ vec3 outside(vec3 o, vec3 d, bool house) {
       if (far < 1.0 && d.y > -0.45) for (int i = 0; i < 2; i++) { float r = i < 1 ? (-520.0 - o.x) / d.x : (-190.0 - o.x) / d.x; vec3 w = o + d * r; float z = w.z * (i < 1 ? 0.35 : 0.8) + 40.0, top = i < 1 ? 30.0 + 22.0 * smoothstep(-0.10, 0.16, sin(z * 0.071 + 0.6)) + 9.0 * smoothstep(0.2, 0.5, sin(z * 0.19)) + 2.5 * sin(z * 0.43) : 7.0 + 14.0 * smoothstep(-0.05, 0.20, sin(z * 0.093 + 2.0)) + 5.0 * smoothstep(0.1, 0.4, sin(z * 0.23 + 1.0)) + 1.2 * sin(z * 0.61), e = smoothstep(-1.0, 1.0, (top - w.y) / (pixel_ * r)); vec4 g = textureLod(uStone, farUv(vec2(z, w.y - (i < 1 ? 40.0 : 6.0)), 2.0), 2.0); vec3 m = normalize(vec3(0.6, g.gr * 2.0 - 1.0)), dye = strata(z, w.y - (i < 1 ? 40.0 : 6.0), 3.0) * (0.3 + 1.3 * g.a); back = mix(back, mix(dye * (uSkyTint * 0.7 + uSunTint_ * 0.5 * max(dot(m, uSunAt), 0.0)), haze, i < 1 ? 0.78 : 0.52), e); } if (far <= 0.0 && d.y > -0.45) { c = back; kind = 0.0; }
     }
   }
-  if (d.x > -0.16 && d.y < 0.0) { float q = 0.0; for (int i = 0; i < 16; i++) { p = o + d * q; q += (nearAt(p.zy, max(3.2 - 0.25 * float(i), log2(max(12.8 * pixel_ * q, 1.0)))) - p.x) / (d.x + 0.85 * lean); } if (q > 0.6 && q < t) { t = q; kind = 3.0; } }
+  // (A window of a room looks past the rock it is in.)
+  if (house && d.x > -0.16 && d.y < 0.0) { float q = 0.0; for (int i = 0; i < 16; i++) { p = o + d * q; q += (nearAt(p.zy, max(3.2 - 0.25 * float(i), log2(max(12.8 * pixel_ * q, 1.0)))) - p.x) / (d.x + 0.85 * lean); } if (q > 0.6 && q < t) { t = q; kind = 3.0; } }
   if (kind > 0.5) {
     p = o + d * t; float slant = kind > 1.5 && kind < 2.5 ? abs(d.y) : abs(d.x), wide = pixel_ * t, open, lit; vec3 dye, lamps_ = vec3(0.0);
     if (kind < 1.5) {
