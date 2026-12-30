@@ -18,12 +18,16 @@ export interface Ship {
   readonly since: number;
   /** The clock that all share says something else by now: the ship is a little farther on, or not yet so far. Whoever is on it is taken along. */
   tune(since: number, f: Flight): void;
+  /** The clock of one's own flight has been set on (or back) by so much, and nothing has moved: nor does the ship. */
+  slip(by: number): void;
   /** Where it is at the moment one has last asked for: the end of the last step of the flight, or the moment a picture shows. */
   readonly at: Pose;
   /** On (or back) to another moment, by the clock of the flight. */
   to(t: number): Pose;
   /** How high the deck lies in the world for somebody whose feet are at `y`; -Infinity: it is not under them. */
   under(x: number, z: number, y: number): number;
+  /** So far to the right of the middle one is led down (m): friends may stand there already. */
+  aside: number;
   /** The landing help, before each step. Gives back how much it helped; -1: one is not near the ship, and whatever else there is may help. */
   aid(f: Flight, hands: Controls, dt: number): number;
   /** One step of the flight, near the ship or not. `still`: it only stands there, nobody holds it, and no air gets under it. */
@@ -97,11 +101,12 @@ export function createShip(line: Passage, began: number): Ship {
   };
   to(since);
   const ship: Ship = {
-    line, get since() { return since; }, at, to,
+    aside: 0, line, get since() { return since; }, at, to,
     tune(next, f) {
       if (next === since) return; to(f.t); const { x, y, z } = at, on = !f.crashed && insideRim(at, f.x - x, f.z - z) > -OUT && Math.abs(f.y - f.spec.stand - y) < 3; const w = rider?.w; let wx = 0, wz = 0, up = 0; if (w) { ship.carry(f.t); wx = w.x - x; wz = w.z - z; up = w.y - y - planeAt(at, wx, wz); }
       const was = on ? planeAt(at, f.x - x, f.z - z) : 0; since = next; to(f.t); if (on) { f.y += at.y - y; f.x += at.x - x; f.z += at.z - z; f.y += planeAt(at, f.x - at.x, f.z - at.z) - was; } if (w) { w.x = at.x + wx; w.z = at.z + wz; w.y = at.y + planeAt(at, wx, wz) + up; }
     },
+    slip(by) { since += by; if (rider) rider.t += by; },
     over: (f) => f.y - f.spec.stand - height(f.x, f.z),
     into(x, y, z, o) { const dx = x - at.x, dz = z - at.z, sn = Math.sin(at.way), cs = Math.cos(at.way); o.x = dx * cs + dz * sn; o.y = y - at.y - planeAt(at, dx, dz); o.z = dz * cs - dx * sn; return o; },
     outof(x, y, z, o) { const sn = Math.sin(at.way), cs = Math.cos(at.way), dx = x * cs - z * sn, dz = x * sn + z * cs; o.x = at.x + dx; o.y = at.y + planeAt(at, dx, dz) + y; o.z = at.z + dz; return o; },
@@ -110,7 +115,7 @@ export function createShip(line: Passage, began: number): Ship {
     aid(f, hands, dt) {
       to(f.t); const dx = f.x - at.x, dz = f.z - at.z; if (Math.hypot(dx, dz) > NEAR || f.y - f.spec.stand - at.y < UNDER) return -1;
       // The middle of the deck is free for whoever comes: the place one is led to is that part of its middle line which is nearest, as wide as the deck. Before it and behind it things stand about: over those one comes in higher.
-      const sn = Math.sin(at.way), cs = Math.cos(at.way), r = DECK.wide / 2, ahead = dx * sn - dz * cs, along = clamp(ahead, -LEADS_TO, LEADS_TO), x = sn * along, z = -cs * along, high = OVER_WARES * smooth(FREE - 2, FREE + 3.5, Math.abs(ahead)) * smooth(DECK.wide / 2 + 9, DECK.wide / 2 + 2, Math.abs(dx * cs + dz * sn));
+      const sn = Math.sin(at.way), cs = Math.cos(at.way), r = DECK.wide / 2, ahead = dx * sn - dz * cs, along = clamp(ahead, -LEADS_TO, LEADS_TO), { aside } = ship, x = sn * along + cs * aside, z = -cs * along + sn * aside, high = OVER_WARES * smooth(FREE - 2, FREE + 3.5, Math.abs(ahead)) * smooth(DECK.wide / 2 + 9, DECK.wide / 2 + 2, Math.abs(dx * cs + dz * sn));
       aboard(f); const k = help(g, { x, z, top: planeAt(at, x, z) + high, r }, hands, dt);
       if (k > 0) {
         const px = x - g.x, pz = z - g.z, far = Math.hypot(px, pz) || 1, out = k * smooth(0.3 * r, 1.4 * r, far);

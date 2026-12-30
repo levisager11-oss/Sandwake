@@ -14,7 +14,7 @@ import { HAZE_GLSL } from "../sky";
 /** All that throws a shadow lies in this box (m): aside, up and down, ahead and astern. */
 const BOX = { x: DECK.wide / 2 + 3, low: -BAG.down - BAG.r - 1.5, high: 6, z0: -DECK.long / 2 - 15, z1: FIN.z1 + 2 } as const;
 /** Texels along a side, for each level of quality. */
-export const SIZES = [512, 1024, 1024, 1536, 2048] as const;
+export const SIZES = [512, 1024, 1024, 1024, 2048] as const;
 
 export interface ShipShade {
   uniforms: Record<string, IUniform>;

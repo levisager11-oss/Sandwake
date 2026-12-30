@@ -50,6 +50,11 @@ describe("landing on a ship that flies", () => {
     for (const line of LINES) for (const from of [0, 90, 180, 270]) { const c = comes(kind, line, from), r = lands(c); told.push(`${from}°: ${r.seconds.toFixed(0)} s, touch ${r.hard.toFixed(1)}`); expect(r.ok, kind + " from " + from).toBe(true); expect(r.hull).toBe(1); expect(r.hard).toBeLessThan(5); expect(r.seconds).toBeLessThan(25); }
     console.log(kind + " " + told.join(", "));
   });
+  it("where a friend stands already one is led down beside them", () => {
+    const told: string[] = [];
+    for (const kind of CRAFTS) for (const from of [0, 90, 180, 270]) for (const aside of from === 90 ? [4] : from === 270 ? [-4] : [-4, 4]) { const c = comes(kind, LINES[0], from); c.ship.aside = aside; const r = lands(c), p = of(c.ship, c.f); told.push(`${kind} ${from}° ${p.right.toFixed(1)}`); expect(r.ok, `${kind} from ${from}, ${aside}`).toBe(true); expect(r.hull, `${kind} from ${from}, ${aside}`).toBe(1); }
+    console.log(told.join(", "));
+  }, 60000);
   it("whoever flies with a light hand comes down on it from anywhere, high or low, fast or slow, at once", () => {
     let k = 0, all = 0, whole = 0, longest = 0; const r = (): number => rand2(++k, 3, 77);
     for (const kind of CRAFTS) for (let n = 0; n < 24; n++) {

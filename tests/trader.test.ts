@@ -89,6 +89,7 @@ describe("its deck", () => {
   it("one is carried on by a clock that all share, whatever it says: nobody on the ship moves on it", () => {
     const ship = createShip({ seed: 5, x: 3000, z: -8000, way: 0.7 }, 100), f = createFlight(SPECS.heron, { x: 0, z: 0, y: 0, heading: 1, speed: 0 }), o = { x: 0, y: 0, z: 0 }, q = { x: 0, y: 0, z: 0 }; f.t = 150; ship.to(150); ship.outof(3, f.spec.stand, -5, o); Object.assign(f, { x: o.x, y: o.y, z: o.z, onSand: true, rest: 1 });
     for (const by of [0.03, -0.2, 1.5]) { ship.tune(ship.since + by, f); ship.to(f.t); ship.into(f.x, f.y - f.spec.stand, f.z, q); expect(q.x).toBeCloseTo(3, 6); expect(q.y).toBeCloseTo(0, 6); expect(q.z).toBeCloseTo(-5, 6); }
+    f.t += 0.4; ship.slip(0.4); ship.to(f.t); ship.into(f.x, f.y - f.spec.stand, f.z, q); expect(q.x).toBeCloseTo(3, 9); expect(q.z).toBeCloseTo(-5, 9); // (Nor when their own clock is set to that of the group.)
     expect(ship.over(f)).toBeGreaterThan(90);
   });
 });

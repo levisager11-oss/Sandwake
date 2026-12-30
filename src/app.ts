@@ -618,7 +618,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
     },
     told: room, feat: (id) => feats.did(id), build: (what) => places.createLoad(what),
-    hauls, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, deck: () => trader.told(afoot), ship: () => trader.ship?.at ?? null, planks: trader.under, seats: trader.seats, brings: trader.brings, leave: () => toTitle(), dress: () => dress(),
+    hauls, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, deck: () => trader.told(afoot), slips: (by) => trader.ship?.slip(by), ship: () => trader.ship?.at ?? null, planks: trader.under, seats: trader.seats, brings: trader.brings, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 
@@ -712,7 +712,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     body.gale(there ? Math.max(0, Math.hypot(air.x, air.z) - 7) : 0);
     moorings.update(body.textures, there ? moor!.ropes : null, moor?.since ?? [], moor?.pull ?? [], berths, air, sands.ground, stage.origin, seen.t);
     if (!there) { dug = null; return; }
-    if (warnedOf < 1 && afoot && run.ahead < 900) { warnedOf = 1; advice = T.tieIt; advised = 6; }
+    if (warnedOf < 1 && afoot && run.ahead < 900 && !trader.holds(f)) { warnedOf = 1; advice = T.tieIt; advised = 6; }
     // While one sees nothing the wind digs something out near by: it stands there when the dust settles.
     // And it has taken all tracks.
     if (moor!.raged > 8 && !dug && !trader.holds(f)) { dug = layBare(f.x, f.z, mode === "today" ? rand2(day.seed, ++bares, 307) : Math.random()); tracks.wipe(); } else if (run.calm > 0) dug = null;
@@ -1174,7 +1174,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
     if (eyes) { owed = 0; Object.assign(f, eyes.f); f.events = []; Object.assign(last, f); Object.assign(hands, eyes.hands); for (let left = Math.min(dt, 0.1); left > 1e-6; left -= STEP) company.step(performance.now(), Math.min(left, STEP)); Object.assign(f, last); course.after(dt); }
-    trader.frame(measuring && !trader.drill ? 0 : dt, { mode: flying ? mode : "", afoot, roams: company.ship });
+    trader.frame(measuring && !trader.drill ? 0 : dt, { mode: flying ? mode : "", afoot, roams: company.ship, decks: company.decks });
     if (lands) owed = 0; while (owed >= STEP) { oneStep(); owed -= STEP; }
 
     stride(dt); dressWounds();

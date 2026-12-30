@@ -33,6 +33,8 @@ const AHEAD = 900, AFTER = 18;
 const FAR = 280, NEAR = 130;
 /** So long it takes to come out of the air, and to be gone in it, where nobody would see it otherwise (s). */
 const COMES = 4;
+/** So far to the side one is led down where a friend stands in the middle; and so far off to the side one comes from there and not from ahead or astern (m). */
+const BESIDE = 4, SIDE = 15;
 /** Before the table one trades: so near its front (m). And so long after one has been greeted the plate comes (s). */
 const BEFORE = 1.9, GREETS = 1.2;
 /** Somebody makes a rope fast on deck in so many seconds; and from so far off the storm drives them to it (m). */
@@ -66,7 +68,7 @@ export interface Trader {
   /** What one can do where one stands: trade, or leave it. */
   offer(at: { x: number; z: number } | null): { says: string; act(): void } | null;
   /** Every picture, before anything moves: finds out whether one comes, makes it ready, and lets those on deck live. `real`: seconds, though the game may stand still. */
-  frame(dt: number, s: { mode: string; afoot: Afoot | null; roams: Roams | null }): void;
+  frame(dt: number, s: { mode: string; afoot: Afoot | null; roams: Roams | null; decks: readonly OnDeck[] }): void;
   /** The picture. */
   show(t: number, origin: { x: number; z: number }, dt: number): void;
   /** How much better one sees than others, 1 or more: with a lamp from the trader, where it is dark. */
@@ -150,7 +152,7 @@ export function createTrader(o: {
 
   const trader: Trader = {
     get ship() { return ship; }, get model() { return model; }, get life() { return life; }, drill: null,
-    told: (who) => ({ deck: standsOn(ship, o.flight()), strolls: walks(who) }), strolling: (w, who) => ship && walks(who) ? inShip(ship, w) : w,
+    told(who) { const f = o.flight(); ship?.carry(f.t); /* (All of it at one moment: the end of the last step.) */ return { deck: standsOn(ship, f), strolls: walks(who) }; }, strolling: (w, who) => ship && walks(who) ? inShip(ship, w) : w,
     seats(f, [x, z, turn]) { ship?.seats(f, x, z, turn); }, brings(who, at) { if (ship) brings(ship, who, at); },
     call(line) {
       const f = o.flight(); run = course.run;
@@ -173,17 +175,19 @@ export function createTrader(o: {
       if (!ship || !at || !life) return null; if (plate.open) return { says: T.leaveIt, act: closes }; if (greets > 0 || traded) return null;
       ship.into(at.x, ship.at.y, at.z, spot); return Math.abs(spot.x - TABLE.x) < 2.3 && spot.z > TABLE.z + 0.2 && spot.z < TABLE.z + 0.5 + BEFORE ? { says: T.trade, act: opens } : null;
     },
-    frame(dt, { mode, afoot, roams }) {
+    frame(dt, { mode, afoot, roams, decks }) {
       on = afoot; const f = o.flight(), { t } = f; if (trader.drill) { makes(1.5); return; } if (dt > 0) looksOut(mode, roams, dt, t);
       if (ship) {
         makes(there > 0.99 && !ready ? 2.2 : 1.5);
         // The clock that all share: alone it never changes. With friends it is set right a little at a time.
         if (mode === "together") { const want = t - (roams ? roams.past - (roams.ship?.began ?? 0) : course.past), off = want - ship.since; if (Math.abs(off) > 0.004) ship.tune(Math.abs(off) > 2 ? want : ship.since + Math.max(-TUNES * dt, Math.min(TUNES * dt, off)), f); }
+        // Where friends stand already one comes down beside them: on the side one comes from, for nobody stops at once.
+        if (!trader.holds(f)) { const there = decks.filter((d) => Math.abs(d[1]) < 13), free = (x: number): number => Math.min(9, ...there.map((d) => Math.abs(d[0] - x))); if (free(0) > 5) ship.aside = 0; else { ship.into(f.x, f.y, f.z, spot); ship.aside = spot.x > SIDE || spot.x > -SIDE && free(BESIDE) >= free(-BESIDE) ? BESIDE : -BESIDE; } }
         // Its line, some minutes ahead.
         const own = t - ship.since; if (!ahead && own + 240 > aheadTo) { ahead = foresee(ship.line, own - 30, aheadTo = own + 330); } if (ahead) { const until = performance.now() + 0.7; do { if (ahead.next().done) { ahead = null; break; } } while (performance.now() < until); }
         // (Whatever its shaders are still waiting for: nobody shall land on something they cannot see.)
         const far = Math.hypot(f.x - ship.at.x, f.y - ship.at.y, f.z - ship.at.z); if (!ready && far < 1200) { makes(8); if (asked) ready = true; }
-        if (!hinted && far < 1500 && !course.run.end && o.first()) { hinted = true; o.tell(T.traderComes, 6); }
+        if (!hinted && far < 1500 && there > 0.5 && course.run.inside < 0.2 && !course.run.end && o.first()) { hinted = true; o.tell(T.traderComes, 6); }
         // Those on deck.
         if (life && dt > 0 && far < 400) {
           const stands = trader.holds(f), s = o.size(); ship.into(f.x, f.y, f.z, spot); const craft: Stands | null = stands ? { x: spot.x, z: spot.z, turn: f.heading - ship.at.way, long: s.long, wide: s.wide } : null; let guest = null; if (afoot && stands) { ship.into(afoot.walker.x, afoot.walker.y, afoot.walker.z, spot); guest = { x: spot.x, z: spot.z, yaw: afoot.walker.yaw - ship.at.way }; }
