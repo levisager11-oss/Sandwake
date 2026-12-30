@@ -35,5 +35,7 @@ export function climbing(way: Way, hip: number, from: number, u: number): Climbi
   if (u < ALONG) { const t = (u - UP) / (ALONG - UP), [out, high] = onPath(way, t * t * (3 - 2 * t)); return { out, high, part: "along", done: t, to: [Math.max(0.05, out - 0.55), high + 0.62] }; }
   return { out: sb, high: sh, part: "over", done: (u - ALONG) / (1 - ALONG), to: [0, hip] };
 }
-/** How high the wing is there, for whoever puts their feet on it. */
+/** The same for the feet of somebody who stands `high`: never so much higher or lower that a step would be a leap. */
+export const foothold = (way: Way, out: number, high: number): number => Math.min(high + 0.16, Math.max(high - 0.16, slope(way, out)));
+/** How high the wing is there. */
 export function slope({ path }: Way, out: number): number { if (out >= path[0][0]) return path[0][1]; for (let i = 1; i < path.length; i++) if (out >= path[i][0]) { const [a, b] = [path[i - 1], path[i]]; return a[1] + (b[1] - a[1]) * (out - a[0]) / (b[0] - a[0]); } return path[path.length - 1][1]; }

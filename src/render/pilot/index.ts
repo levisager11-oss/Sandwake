@@ -87,6 +87,8 @@ const PAIRS: readonly (readonly [number, number, number, number])[] = [[UPPER, F
 /** Moves a pilot on and works out all of it. Nothing of this needs a graphics card. */
 export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: number, cloth: boolean): void {
   const { gait, bones, pose: v } = o, whole = WHOLE.has(p.deed);
+  // (Whoever has climbed onto something stands there with both feet, and not still with one of them where they came from.)
+  if (o.there && !whole && WHOLE.has(o.deed) && Math.hypot(p.x - o.x, p.y - o.y, p.z - o.z) > 0.3) gait.fresh = true;
   go(gait, { ...p, pace: whole ? 0 : p.pace }, v, bones, ground, dt, whole);
   if (whole) gait.yaw = p.deed === "sit" ? p.faces ?? p.yaw : p.deed === "board" ? gait.yaw : p.yaw;
   const yaw = gait.yaw, c = Math.cos(yaw), s = Math.sin(yaw), task = o.task, at = p.at, sits = p.deed === "sit", T = o.turn;

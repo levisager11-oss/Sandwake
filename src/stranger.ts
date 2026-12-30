@@ -14,7 +14,7 @@ import type { LandscapeStage } from "./render/stage";
 import type { Tracks } from "./render/tracks";
 import { calling, flies, goesUp, SHINES, trapStep, type Call, type Trap } from "./run/flares";
 import { landingBy, lineOf, lookBeside, type By, type Camp, type Line } from "./run/rescue";
-import { climbing, slope, wayUp } from "./run/climb";
+import { climbing, foothold, wayUp } from "./run/climb";
 import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
 import { LIFTS, SLOW } from "./run/together";
 import type { Solid, Walker } from "./walk/walker";
@@ -183,12 +183,12 @@ export function createStrangers(o: {
       const shown: (Shown | null)[] = [null, null, null, null], air = o.wind(f.x, f.z);
       const pose = (w: Walker, more: Partial<PilotPose> = {}): PilotPose => ({ x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: w.pitch, pace: w.pace, gait: w.gait, slide: w.slide, breath: w.breath, wind: air, deed: "none", done: 0, ...more });
       /** Climbing up (`u` 0 to 1) or down on the side `side` of somebody's aircraft (climb.ts), or sitting there. */
-      const seated = (w: Walker, colour: number, body: Model, g: Flight, k: Craft, side: number, u: number): Shown => {
+      const seated = (w: Walker, colour: number, body: Model, g: Flight, k: Craft, side: number, u: number, down = false): Shown => {
         out.set(body, u >= 1); if (!settle(body)) return { colour, pose: pose(w) }; const { hip, grips: [a, b] } = berth, faces = g.heading + Math.PI, sn = Math.sin(g.heading), cs = Math.cos(g.heading), base = g.y - g.spec.stand;
         if (u < 1) {
           const { wide } = footprint(k), up = wayUp(k, hip.y - base, wide), ahead = (hip.x - g.x) * sn - (hip.z - g.z) * cs - BEHIND, c = climbing(up, hip.y - base, wide + 0.47, u), there = (far0: number, high: number): { x: number; y: number; z: number } => ({ x: g.x + cs * far0 * side + sn * ahead, y: base + high, z: g.z + sn * far0 * side - cs * ahead });
           const on = c.part === "up" ? { x: w.x, y: w.y, z: w.z } : there(c.out, c.high), to = c.part === "over" ? { x: hip.x, y: hip.y, z: hip.z } : there(c.to[0], c.to[1]), yaw = g.heading - side * Math.PI / 2;
-          return { colour, pose: pose(w, { ...on, yaw, pitch: 0, pace: c.part === "along" ? 1.2 : 0, gait: u * 16, slide: 0, climbs: true, deed: c.part === "along" ? "mend" : "board", done: c.done, at: to, faces: c.part === "over" ? faces : yaw, seat: 0.4 }), ground: c.part === "up" ? undefined : (x, z) => base + slope(up, Math.abs((x - g.x) * cs + (z - g.z) * sn)) };
+          return { colour, pose: pose(w, { ...on, yaw, pitch: 0, pace: c.part === "along" ? 1.2 : 0, gait: (down ? 1 - u : u) * 16, slide: 0, climbs: true, deed: c.part === "along" ? "mend" : "board", done: c.done, at: to, faces: c.part === "over" ? faces : yaw, seat: 0.4 }), ground: c.part === "up" ? undefined : (x, z) => base + foothold(up, Math.abs((x - g.x) * cs + (z - g.z) * sn), c.high) };
         }
         // Both hands hold on, and the body leans against the bend; now and then they look down, or back to where they have been.
         const bend = Math.max(-0.22, Math.min(0.22, g.headingRate * 0.16)), look = 0.9 * Math.sin(t * 0.19) * Math.sin(t * 0.071 + 1);
@@ -202,7 +202,7 @@ export function createStrangers(o: {
       }
       if (home) {
         const { c, by, h } = home, q = by ? others().find((p) => p.id === by) ?? null : null, body = by ? q?.body ?? null : o.body(), g = q?.f ?? f, { one, kin } = c, both = (p: { w: Walker; mood: Mood }, w: Walker): PilotPose => p.mood === "greets" && w.pace < 0.4 && Math.hypot(w.x - p.w.x, w.z - p.w.z) < 1.3 ? pose(p.w, { deed: "mend", done: 1, at: { x: w.x, y: h.table.top + 1.36, z: w.z } }) : pose(p.w, p.mood === "waves" ? { deed: "wave", done: 1 } : {});
-        if (one.mood !== "gone") shown[0] = one.mood === "leaves" && body ? seated(one.w, home.dye, body, g, q?.kind ?? o.kind(), c.side, Math.max(0, Math.min(0.999, 1 - one.been / c.climbs))) : { colour: home.dye, pose: both(one, kin.w) };
+        if (one.mood !== "gone") shown[0] = one.mood === "leaves" && body ? seated(one.w, home.dye, body, g, q?.kind ?? o.kind(), c.side, Math.max(0, Math.min(0.999, 1 - one.been / c.climbs)), true) : { colour: home.dye, pose: both(one, kin.w) };
         if (kin.mood !== "gone") shown[1] = { colour: home.kin, pose: both(kin, one.w) };
       }
       // The second seat folds out while somebody comes, and in again when they have gone. (A friend's seat is the crowd's business.)
