@@ -80,7 +80,7 @@ export interface Run {
   /** What the salt flat does to it, the black land, and the tide in the bays of the coast. */
   salt: Salt; embers: Embers; tide: Tide;
   /** What broke it in the end was a raider's dart, not the storm. */
-  shot: boolean;
+  shot: boolean; /** The whale has kept it. */ eaten?: boolean;
   /** It goes out once more from the table it stands on: until it is in the air that is no landing. */
   leaves?: boolean;
   /** Something hangs from it on a rope: from where that stands to where its own feet are (m). The helping hand then leads that to the middle of the table, and it itself so much higher and so far beside (see run/load.ts). */
@@ -226,7 +226,8 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
   if (ship) ship.bump(f, touch); pushed(f, touch);
-  const burns = overEmbers(run.embers, f, dt);
+  // (Whoever stands on a ship is as far from the heat of the land as the ship is.)
+  const { above } = f; if (ship && ship.under(f.x, f.z, f.y - f.spec.stand) > -Infinity) f.above = ship.over(f); const burns = overEmbers(run.embers, f, dt); f.above = above;
   if (burns > 0) { run.hull -= burns / tough; run.harm += burns; }
   run.rock = touch.near; run.rockSide = touch.side;
   if (touch.harm > 0) { run.hull -= touch.harm / tough; run.harm += touch.harm; spoil(run.score); }

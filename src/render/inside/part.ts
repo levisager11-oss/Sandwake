@@ -9,7 +9,7 @@ import { clouds } from "./clouds";
 import { LOOKS, PLAIN } from "./looks";
 import { PROBE } from "./probe.glsl";
 import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, roomFragment, roomVertex, STEAM_FRAGMENT, STEAM_VERTEX, EVERYTHING, holds, type Holds, type Look } from "./room.glsl";
-import { numbersOf, paints, picture, quarry, tiled } from "./stuff";
+import { numbersGently, numbersOf, paints, picture, quarry, tiled } from "./stuff";
 
 interface Told { grid: [number, number, number]; tops: [number, number, number]; side: number; sum: number; points: number; wide: number; rows: number; sky: number; lamps: number; sun: number; /** What usually falls on a wall: daylight, light of the lamps. */ usual: [number[], number[]] }
 interface Got { told: Told; light: Uint8ClampedArray; hue: Uint8ClampedArray; ways: Uint8ClampedArray; sun: Uint8ClampedArray; places: Uint8Array }
@@ -33,6 +33,8 @@ export interface Shown {
 /** What is worked out in small steps. `true`: it waits for a file. */
 export type Steps<T> = Generator<boolean, T>;
 const HOLES = 3, VEILS = 4;
+/** Where the sun stands for a room it never gets into. */
+const NEVER = new Vector3(0, -1, 0);
 const glows = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor } as const;
 
 /** What lies in all rooms of a house that look like this one: they share a shader. */
@@ -43,7 +45,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   void (async () => {
     const told = JSON.parse(new TextDecoder().decode(await fetchBytes("inside", name + ".json"))) as Told, places = new Uint8Array(await fetchBytes("inside", name + ".bin")), [light, hue, ways, sun] = await Promise.all(["light", "hue", "ways", "sun"].map((k) => picture(name + "." + k + ".webp"))); if (over()) return;
     // (One after the other: together they would hold up a picture.)
-    const rest = (): Promise<void> => new Promise((r) => setTimeout(r, 30)), a = numbersOf(light); await rest(); const b = numbersOf(hue); await rest(); const c = numbersOf(ways); await rest(); box_.got = { told, light: a, hue: b, ways: c, sun: numbersOf(sun), places };
+    const rest = (): Promise<void> => new Promise((r) => setTimeout(r, 30)), numbers = /* (While one flies: a few rows at a time.) */ house.berth ? numbersGently : numbersOf, a = await numbers(light); await rest(); const b = await numbers(hue); await rest(); const c = await numbers(ways); await rest(); box_.got = { told, light: a, hue: b, ways: c, sun: numbersOf(sun), places };
   })().catch((e) => { failed = e ?? "no light"; });
   function* small<T>(g: Generator<unknown, T>): Steps<T> { for (;;) { const s = g.next(); if (s.done) return s.value; yield s.value === true; } }
   const built = yield* small(raise(room, SIDE)), stone = yield* quarry(look.stones), painted = yield* paints(look.paints), patches = look.clouds ? yield* small(clouds()) : null;
@@ -111,7 +113,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   const shown: Shown = {
     room, group, behind,
     update(at, light, eye, t, night) {
-      const u = own; dark = night; u.uSeconds.value = t % 3600; (u.uEyeAt.value as Vector3).copy(eye); (u.uSunAt.value as Vector3).copy(at); sunTint.copy(light.sun).multiplyScalar(at.y > 0 ? light.direct : 0); skyTint.copy(light.sky); if (look.comes) { const [a, b, pale] = look.comes(at.y, night), l = 0.3 * skyTint.r + 0.5 * skyTint.g + 0.2 * skyTint.b; skyTint.setRGB(a * (skyTint.r + (l - skyTint.r) * pale), a * (skyTint.g + (l - skyTint.g) * pale), a * (skyTint.b + (l - skyTint.b) * pale)); sunTint.multiplyScalar(b); }
+      if (room.sunless) at = NEVER; const u = own; dark = night; u.uSeconds.value = t % 3600; (u.uEyeAt.value as Vector3).copy(eye); (u.uSunAt.value as Vector3).copy(at); sunTint.copy(light.sun).multiplyScalar(at.y > 0 ? light.direct : 0); skyTint.copy(light.sky); if (look.comes) { const [a, b, pale] = look.comes(at.y, night), l = 0.3 * skyTint.r + 0.5 * skyTint.g + 0.2 * skyTint.b; skyTint.setRGB(a * (skyTint.r + (l - skyTint.r) * pale), a * (skyTint.g + (l - skyTint.g) * pale), a * (skyTint.b + (l - skyTint.b) * pale)); sunTint.multiplyScalar(b); }
       // (`uFlare`: what works in the hall may let all its fires burn brighter for a moment. By day some of the lamps are out where there is daylight, and those that burn look pale beside the sun. A fire is never still.)
       const flare = own.uFlare.value as number, flick = fires.length ? 1 + 0.07 * Math.sin(t * 9.1) * Math.sin(t * 5.3 + 1) + 0.05 * Math.sin(t * 17.7 + 2) * Math.sin(t * 2.9) : 1, gust = own.uDraught.value as number - 1, burn = (room.burn[0] + (room.burn[1] - room.burn[0]) * night) * (1 - 0.5 * (own.uCold.value as number)) * flick * flare * (1 - 0.055 * gust * (1 + Math.sin(t * 11.3) * Math.sin(t * 6.1 + 1) + 0.5 * Math.sin(t * 23))); lampTint.setRGB(burn * white[0], burn * white[1], burn * white[2]); u.uFlames.value = (0.75 + 0.25 * night) * (1 - 0.22 * (own.uCold.value as number));
       const [ds, dl] = told.usual; if (look.unlit) behind.setRGB(0, 0, 0); else behind.setRGB(0.6 * (ds[0] * skyTint.r + dl[0] * burn), 0.52 * (ds[1] * skyTint.g + dl[1] * burn), 0.4 * (ds[2] * skyTint.b + dl[2] * burn));

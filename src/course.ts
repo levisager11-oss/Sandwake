@@ -8,7 +8,7 @@ import { note, noteSaved, noteSea, noteShaken } from "./run/deeds";
 import { BEATS_AGAIN, dared, DARES, hasten, strongPart } from "./run/dares";
 import { lay, lurks, worthOf, type Trap } from "./run/flares";
 import { freightStep, kick, newFreight, type Freight } from "./run/freight";
-import { brings as broughtBy, choices, type Choice, crateWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
+import { brings as broughtBy, choices, type Choice, crateWorth, relicWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { rescueSoon } from "./run/rescue";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
@@ -16,6 +16,7 @@ import { gnaw, lose, newRun, runStep, standStep, type Rules, type Run, passBy } 
 import { follow, mend, newWounds, type Wounds } from "./run/wounds";
 import { WAYS_FROM, type Day } from "./run/day";
 import { askOf, numberOf } from "./run/tasks";
+import { HELD } from "./run/trade";
 import { newTow, stands, towStep, type Tow } from "./run/tow";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -56,6 +57,8 @@ export interface Course {
   readonly way: Way | null;
   /** What is on board. */
   readonly load: CargoKind | null;
+  /** For whoever trades on the way: the journey itself, and that something has changed about it. And the dice of this leg, the same for all who fly it, and for how long it has lasted by the clock they share (s). */
+  readonly journey: Journey; refit(): void; readonly dice: number; readonly past: number;
   /** What a mission has given one to bring, and how whole it is; null: plain cargo, or nothing. */
   readonly freight: Freight | null;
   /** What hangs from it on a rope, if it carries something alone; and what will be needed for that soon: what hangs there, or in a haven what one of the ways on asks for. */
@@ -145,6 +148,10 @@ export interface Course {
   snare(at: { x: number; z: number }): Trap;
   /** In the haven, though not by a landing of one's own. */
   arrive(): void;
+  /** One has stayed in the belly of the whale: the end of the journey, for one alone. */
+  perish(): void;
+  /** What lies in there: the strong part one still lacks, and what the old load would bring (nothing where nobody pays). And one of the two comes along. */
+  relics(): { strong: StrongId | null; load: number }; bears(what: StrongId | "load"): number;
   /** One has the stick of the aircraft that carried one: from now on it is as if it were one's own, with everything that is broken on it. */
   grasp(harm: readonly number[]): void;
 }
@@ -172,7 +179,7 @@ export function createCourse(o: {
   /** So many raiders have just been shaken off. */
   onShaken?(many: number): void;
   /** A whole new journey has begun. */
-  onJourney?(): void;
+  onJourney?(): void; /** Landed by oneself at the end of a way, with what a mission had given one to bring. */ onFlown?(danger: Danger, freight: Freight | null): void;
   /** A daily run begins anew from where it always begins: the app sees to that. */
   onRetry(): void;
 }): Course {
@@ -250,7 +257,7 @@ export function createCourse(o: {
         if (way.danger === 2 && (!given || !noted)) { won0 = strongPart(journey, journey.legs); if (won0) journey.strong.push(won0); }
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
-        if (!given || !noted) for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c);
+        if (!given || !noted) { for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c); o.onFlown?.(way.danger, freight); }
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
       if (guest) { rescued = given ? 0 : bounty(); saves(); }
@@ -286,7 +293,7 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return freight?.task.type === "rope" ? null : journey.cargo?.kind ?? null; }, get freight() { return freight; }, get tow() { return tow; }, get ropes() { return tow ? tow.load.kind as "bell" : list.reduce<"bell" | "mast" | null>((a, w) => w.task.type === "rope" ? w.task.what : a, null); }, get won() { return won0; }, get from() { return left; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return freight?.task.type === "rope" ? null : journey.cargo?.kind ?? null; }, get freight() { return freight; }, get journey() { return journey; }, /* (And whoever sits behind one is still there.) */ refit() { o.flight().spec = fitted(o.craft(), journey); carries = false; weigh(); }, get dice() { return given?.seed ?? journey.seed; }, get past() { return given ? since : run.time; }, get tow() { return tow; }, get ropes() { return tow ? tow.load.kind as "bell" : list.reduce<"bell" | "mast" | null>((a, w) => w.task.type === "rope" ? w.task.what : a, null); }, get won() { return won0; }, get from() { return left; },
     get raid() { return begun && !calm ? raid : null; },
     get expects() {
       const here = raid && !calm && (about(raid) || lurks(raid)) ? raid.raiders.length : 0, next = run.end === "landed" ? raiders(run.leg + 1, daily && daily.id < WAYS_FROM ? 0 : 2) : 0;
@@ -376,7 +383,7 @@ export function createCourse(o: {
       if (run.end) over(run);
       return caught;
     },
-    leave() { if (raid) hide(raid, o.flight()); moor ??= newMoor(leeOf(run, o.flight())); },
+    leave() { if (raid) hide(raid, o.flight()); if (!moor) { moor = newMoor(leeOf(run, o.flight())); if (journey.wares?.includes("rope")) for (let k = 0; k < HELD; k++) make(moor, k); } },
     get moor() { return moor; }, get moored() { return !!moor && tied(moor) && o.flight().onSand; },
     tie(rope) { if (moor) make(moor, rope); }, castOff() { moor = null; },
     get wounds() { return wounds; }, get spares() { return spares; }, set spares(n) { spares = n; },
@@ -480,6 +487,12 @@ export function createCourse(o: {
     snare(at) { const darts = raid?.left ?? o.craft().darts; raid = newRaid(run, o.flight(), given?.seed ?? journey.seed, 2, darts, given ?? undefined); shaken = 0; return lay(raid, at); },
     stay() { if (!given) return; guest = false; if (raid) { raid.left = raid.lock.share = 0; raid.lock.on = null; } run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = freight = null; journey.crates.length = 0; spares = 0; },
     arrive() { if (!given || !way) return; journey.at = way.to; journey.hull = 1; journey.cargo = null; bereft = false; run.soft = run.early = 0; run.end = "landed"; moor = null; spares = Math.max(1, spares); },
+    perish() { if (run.end || run.free || given) return; run.eaten = true; lose(run, o.flight()); o.flight().events.length = 0; over(run); },
+    relics: () => ({ strong: strongPart(journey, run.leg + 60), load: run.free || roams ? 0 : relicWorth(journey) }),
+    bears(what) {
+      if (what === "load") { const worth = relicWorth(journey); journey.crates.push(worth); return worth; } if (!journey.strong.includes(what)) journey.strong.push(what);
+      const f = o.flight(), { events } = f; f.spec = fitted(o.craft(), journey); f.events = events; if (carries) { carries = false; weigh(); } run.rules = { ...run.rules, ...ruled(run.rules.haste) }; return 0;
+    },
     grasp(harm) { if (!given || !bereft) return; bereft = false; run.end = null; moor = null; let sum = 0; wounds.at.forEach((_, k) => { wounds.at[k] = harm[k] ?? 0; sum += wounds.at[k]; }); run.hull = Math.max(0.35, 1 - sum / Math.max(1, wounds.at.length)); },
     reborn() { calm = true; world = { ground: run.world.ground, wind: windAt }; },
   };

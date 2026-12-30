@@ -4,6 +4,7 @@ import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { FreightEvent } from "../run/freight";
 import type { RaidEvent } from "../run/raiders";
+import { createShipSound, type ShipHeard } from "./ship";
 import { createFootsteps, drops, type Foot } from "./foot";
 import { createHaulSound, toll, type Way } from "./haul";
 import { createInside, type Mood, type Once, type Room } from "./inside";
@@ -88,6 +89,8 @@ export interface Sound {
   wash(): void;
   /** Somebody in the room says something: `voice` 0 to 5 (more people than that get one of the same, a little higher or lower), `far` away (m), -1 left to 1 right. Gives back how many seconds it lasts; 0 if it is not heard, or somebody else is speaking just now. */
   says(voice: number, mood: Mood, far: number, side: number): number;
+  /** Every picture while the trader's ship is about (null: it is not), and what somebody on it says in the open: seconds, 0 if nobody hears it. */
+  ship(s: ShipHeard | null, dt: number): void; outside(voice: number, mood: Mood, far: number, side: number): number;
   /** Something happens in the room, there. `hard`: 0 to 1. */
   once(what: Once, far: number, side: number, hard?: number): void;
   /** Outside, there: a slab of stone as heavy as a house comes to rest, and sand runs after it. */
@@ -189,8 +192,8 @@ function build(): Rig {
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0;
-  const footsteps = createFootsteps(), haul = createHaulSound(), rooms = createInside(), whale = createWhaleSound(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0, near = 1e9;
+  const trader = createShipSound(), footsteps = createFootsteps(), haul = createHaulSound(), whale = createWhaleSound(), rooms = createInside(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
@@ -346,13 +349,14 @@ export function createSound(): Sound {
     wash() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 1.1, 300, 2200, 240, 1.3, 0.35); puff(r, 0.8, 1800, 4200, 500, 1.6, 0.5, 0.15); thump(r, 0.7, 70, 26, 0.9); puff(r, 0.5, 240, 150, 90, 2.0, 0.8, 0.5); },
     crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },
     strike(hard, far, side) { const r = heard(); if (r) haul.strike(wayOf(r), hard, far, side); }, ropes(own, other, dt) { const r = heard(); if (r) haul.ropes(wayOf(r), own, other, dt); }, tears(far, side) { const r = heard(); if (r) haul.tears(wayOf(r), far, side); },
+    ship(q, dt) { near = q ? q.far : 1e9; const r = heard(); if (r && dt > 0) trader.step(q, dt, (...p) => puff(r, ...p), (...p) => thump(r, ...p), (...p) => knock(r, ...p)); }, outside(voice, mood, far, side) { const r = heard(); return r ? trader.says(r, voice, mood, far, side) : 0; },
     says(voice, mood, far, side) { const r = heard(); return r ? rooms.says(r, voice, mood, far, side) : 0; }, once(what, far, side, hard) { const r = heard(); if (r) rooms.once(r, what, far, side, hard); },
     update(f, dt, around) {
       const r = rig;
       if (!r || r.ctx.state !== "running") return;
       // Inside a haven one hears the room, and next to nothing of what is out there. What it takes is fetched as soon as one climbs out onto the table, and let go of a minute after one has left.
       const room = around.room ?? null, ahead = room ? 1e9 : around.ahead, inside = room ? 0 : around.inside;
-      if (room || around.foot && (around.hosted || around.landed && around.table < 90)) { away = 0; r.samples.within(true); } else if ((away += dt) > 60) r.samples.within(false);
+      if (room || near < 160 || around.foot && (around.hosted || around.landed && around.table < 90)) { away = 0; r.samples.within(true); } else if ((away += dt) > 60) r.samples.within(false);
       rooms.step(r, room, room ? clamp(around.inside + 0.45 * smooth(1100, 60, around.ahead), 0, 1) : 0, dt, s.on && !quiet);
       const t = r.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.06): void => { p.setTargetAtTime(v, t, time); };
       to(r.out.gain, s.on && !quiet ? 0.85 : 0, 0.08);

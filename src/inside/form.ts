@@ -56,6 +56,8 @@ export interface Room {
   eyes: readonly [number, number]; burn: readonly [number, number];
   /** Steam that rises from a pot or a pan: from where, and how wide (m). */
   steam?: { at: P3; wide: number }[];
+  /** No sun ever stands in it by itself: whatever comes in is told as the light of the sky, and its picture of the sun is empty. */
+  sunless?: boolean;
   /** So many reflections are followed when its light is worked out (4): in a white room light goes to and fro for a long time. */
   bounces?: number;
   /** Eyes get used to the colour of lamps where there is nothing else: how much of their red, green and blue is seen. */

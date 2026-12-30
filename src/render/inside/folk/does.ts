@@ -179,6 +179,9 @@ export function act(d: Doing, s: Somebody, k: number, ground: Ground, dt: number
   } else if (does === "carries") {
     tool = "jar"; const h = v[HIPS + 1] - 0.953, zz = v[HIPS + 2], bob = 0.006 * noise(t * 0.6, 3, 719); reach(0, 0.272 + v[HIPS], 1.675 + h + bob, -0.085 + zz, 0.26, 0.12, 0.25, 0.6, -0.75, 1, 0.95, 0.45, 0.15); v[ARMS + SHRUG] = 0.16; v[BREAST + 2] -= 0.045; v[HIPS] += 0.012; tilt = -0.10;
     const free = pauses(d, 9, 0.04, 0.1) * (1 - gait.going * 0.6); if (free > 0) reach(1, 0.075 + v[HIPS], 1.500 + h, -0.225 + zz, 0.30, 0.3, 0.2, 0.9, -0.3, free * 0.0); focus = 0;
+  } else if (does === "bears") {
+    // Both arms under something wide and heavy: the back leans against its weight.
+    const h = v[HIPS + 1] - 0.953, zz = v[HIPS + 2]; v[BREAST + 1] += 0.09; reach(0, 0.235 + v[HIPS], 0.985 + h, -0.330 + zz, 0.55, 0.30, -0.15, 0.35, -0.9, 1, 0.75, 0.55, 0.45); reach(1, -0.235 + v[HIPS], 0.985 + h, -0.330 + zz, 0.55, 0.30, 0.15, 0.35, -0.9, 1, 0.75, 0.55, 0.45); v[ARMS + SHRUG] = v[ARMS + LIMB + SHRUG] = 0.03; focus = 0;
   } else if (does === "studies" && !walks) {
     // Now and then a hand goes to it, follows a line for a while, and comes back.
     const T = 11 / habit.lively, q = d.t / T + habit.dice * 3, n = Math.floor(q), p = q - n, on = hasAt ? ease(0.10, 0.24, p) * (1 - ease(0.62, 0.76, p)) * (rand2(n, 3, 720) < 0.8 ? 1 : 0) : 0, slow = noise(t * 0.35, 3.1, 721), lx = ax + 0.10 * noise(t * 0.22, 1.7, 722), ly = ay + 0.09 * slow, lz = az; bends(0.05 + 0.05 * on - 0.04 * noise(t * 0.08, 6, 723));

@@ -5,18 +5,20 @@ import type { Cast, Casting } from "./life";
 import type { RoomName } from "./rooms";
 import type { Spots } from "./spots";
 import type { Kind } from "./trail";
+import type { Whaled } from "./whale/visit";
 
 /** A room in its place: turned round its own middle, and that lies at `x, z` (0, 0 if nothing is said). */
 export interface Part { name: RoomName; room: Room; turn: number; x?: number; z?: number }
 /** A place in the space of a part. */
 export interface At { part: number; x: number; y: number; z: number }
 /** Where the middle of one's own aircraft lies in a house, and which way its nose points (a heading). `long`, `wide`: half of how large it is, `back`: how far its middle lies behind the place its flight counts from (`footprint`); 0 until it is there. (m) */
-export interface Berth { x: number; z: number; yaw: number; long: number; wide: number; back: number }
+export interface Berth { x: number; z: number; yaw: number; long: number; wide: number; back: number; /** In the belly of the whale: -1, what holds it does so on the other side of it. */ hand?: number }
 /** What can be heard all the time, and from where; `works`: only as loud as whatever works there does so. */
-export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt"; much: number; works?: boolean }
+export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt" | "sand"; much: number; works?: boolean }
 export interface House {
   /** Which kind of haven; or the last sea; or the belly of the whale. */ readonly kind: Kind | "sea" | "whale"; parts: readonly Part[];
   /** One's own aircraft is in there with one, and one gets out only by flying (render/inside/guests.ts). */ readonly berth?: Berth;
+  /** The belly of the whale: how one gets on in there (whale/visit.ts). */ readonly whale?: Whaled;
   /** In which part a place lies. */
   part(x: number, z: number): number;
   /** From the house's space into that of a part, and back. */

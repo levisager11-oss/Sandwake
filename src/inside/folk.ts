@@ -3,8 +3,8 @@ import type { P3 } from "./form";
 
 /** What somebody does. "stands", "sits" (on a seat), "squats" (cross-legged on the floor), "sleeps" (lying), "stirs" (a pot before them), "kneads" (on a table before them), "sews" (cloth on their lap), "tends" (a fire, with a stick),
  *  "carries" (a jar on the shoulder; also while walking), "studies" (something on a wall, close, now and then a hand goes to it), "beckons" (come with me), "points" (at `at`), "plays" (sits before the board; a hand goes to `at`), "turns" (a crank at `at`), "weaves" (at a loom, on what is at `at`), "winds" (wool, into a ball),
- *  "rakes" (with a long iron in something that glows at `at`), "hammers" (what lies on an anvil at `at`). */
-export type Does = "stands" | "sits" | "squats" | "sleeps" | "stirs" | "kneads" | "sews" | "tends" | "carries" | "studies" | "beckons" | "points" | "plays" | "turns" | "weaves" | "winds" | "rakes" | "hammers";
+ *  "rakes" (with a long iron in something that glows at `at`), "hammers" (what lies on an anvil at `at`), "bears" (a crate in both arms; also while walking). */
+export type Does = "stands" | "sits" | "squats" | "sleeps" | "stirs" | "kneads" | "sews" | "tends" | "carries" | "studies" | "beckons" | "points" | "plays" | "turns" | "weaves" | "winds" | "rakes" | "hammers" | "bears";
 export type Mask = "leather" | "brass" | "glass" | "veil" | "green";
 export interface Somebody {
   /** Always the same for the same person: clothes, height and small habits follow from it. */

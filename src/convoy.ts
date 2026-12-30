@@ -136,7 +136,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     else if (!whole || !f.onSand || f.crashed || Math.hypot(f.x - from.table.x, f.z - from.table.z) > from.table.r) { const a = heading + Math.PI * (0.25 + 0.5 * seat); o.put({ x: from.table.x + Math.sin(a) * BERTH, z: from.table.z - Math.cos(a) * BERTH, up: 0, heading, stands: from }, there); }
     else there();
   }
-  function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed && p.facts.doing !== "rides" && p.facts.doing !== "lost" && p.facts.doing !== "down" && p.id !== steers) yield p.friend.f; }
+  function* others(): Generator<Flight> { for (const p of crew.people.values()) if (p.friend?.there && !p.friend.f.crashed && !p.facts.eaten && p.facts.doing !== "rides" && p.facts.doing !== "lost" && p.facts.doing !== "down" && p.id !== steers) yield p.friend.f; }
   /** Somebody flies the aircraft of whoever this is. */
   const held = (id: string): string => { for (const p of crew.people.values()) if (!p.me && p.facts.of === id && (p.facts.doing === "flies" || p.facts.doing === "lands") && p.facts.leg === crew.shared.leg?.n) return p.id; return ""; };
   const others0 = (id: string): boolean => { for (const p of crew.people.values()) if (!p.me && p.facts.doing === "rides" && p.facts.of === id && p.facts.leg === crew.shared.leg?.n) return true; return false; };

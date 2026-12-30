@@ -18,7 +18,7 @@ const vec3 SPOT = ${v3(SHAFT.spot)}, UP = ${v3(SHAFT.up)}; const float LONG_ = $
 vec2 inShaft(vec3 p) { vec3 d = p - SPOT; float t = dot(d, UP); d -= UP * t; float a = turnOf(d.zx), r = mix(${f(SHAFT.r0)}, ${f(SHAFT.r1)}, clamp(t / LONG_, 0.0, 1.0)) * (1.0 + 0.10 * sin(3.0 * a + 0.8) + 0.07 * sin(5.0 * a + 2.1) + 0.045 * sin(11.0 * a)); return vec2(length(d) / r, t); }
 `;
 /** Sand and dust: how both look, on slopes and on the flat. */
-const GRIT = /* glsl */`
+export const GRIT = /* glsl */`
 /** Ripples: which way they slope there (xy), and how high the place is on them (z). They wander, run together and part again. \`wide\`: how much of the way one pixel covers. */
 vec3 ripples(vec2 p, vec2 ax, vec2 ay) {
   float a1 = p.x * 0.83 + p.y * 0.47, a2 = p.y * 1.63 - p.x * 0.71, a3 = p.x * 2.9 + p.y * 1.3, w = p.x * 15.8 + p.y * 41.0 + 2.6 * sin(a1) + 1.5 * sin(a2) + 0.55 * sin(a3); vec2 g = vec2(15.8 + 2.6 * 0.83 * cos(a1) - 1.5 * 0.71 * cos(a2) + 0.55 * 2.9 * cos(a3), 41.0 + 2.6 * 0.47 * cos(a1) + 1.5 * 1.63 * cos(a2) + 0.55 * 1.3 * cos(a3));

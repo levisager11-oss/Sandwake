@@ -1,3 +1,4 @@
+import { holdAt } from "../src/inside/whale/visit";
 import { Color, Group, InstancedBufferAttribute, Mesh, PerspectiveCamera, Scene, ShaderMaterial, Vector3, Vector4, type IUniform } from "three";
 import { describe, expect, it } from "vitest";
 import type { Surface } from "../src/inside/form";
@@ -23,7 +24,9 @@ const moved = new Map<string, Set<number>>();
 describe("what works in the houses", () => {
   for (const [kind, make] of Object.entries(WORKS)) it("is made and goes, though what is hung up is not seen yet: " + kind, () => {
     moved.clear(); const house = HOUSES[kind as keyof typeof HOUSES]!(0), parts = house.parts.map((_, k) => room(house, k)), scene = new Scene(), inside = { house, scene, others: [new Vector3(), new Vector3()], part: (k: number) => parts[k] ?? null, ready: () => true, open: () => true, drawn: [], over: 0, update: () => 1, probe(_x: number, _y: number, _z: number, out: Float32Array) { out.fill(0.2); } } as unknown as Inside, g = make!(inside, house); let s = g.next(); for (let n = 0; !s.done && n < 5000; n++) s = g.next(); expect(s.done).toBe(true); if (!s.done) return;
-    const w = s.value, cam = new PerspectiveCamera(); cam.position.set(0, 1.6, 4); let t = 0; for (let i = 0; i < 240; i++) { t += 1 / 30; w.step(i > 30, 1 / 30, () => {}); w.show(t, 0, cam); } expect(parts[0].hung.length + scene.children.length).toBeGreaterThan(0); if (!w.rides) expect(w.much).toBeGreaterThan(0);
+    // (In the belly of the whale one has to stand at something: it is one's aircraft that is held.)
+    if (house.whale) { Object.assign(house.berth!, { long: 4, wide: 1.6, back: 1 }); const [x, , z] = holdAt(house.berth!, 1); house.whale.me = { x: x - 0.6, y: 0, z, yaw: Math.PI / 2 }; }
+    const w = s.value, cam = new PerspectiveCamera(); cam.position.set(0, 1.6, 4); let t = 0; for (let i = 0; i < 240; i++) { t += 1 / 30; w.step(i > 30, 1 / 30, () => {}); w.show(t, 0, cam); } expect(parts[0].hung.length + scene.children.length).toBeGreaterThan(0); if (!w.rides) expect(house.whale ? house.whale.visit.much[1] : w.much).toBeGreaterThan(0);
     // Their shaders have only this in them, and nothing that has been forgotten.
     for (const [name, skins] of moved) expect([...skins].sort((a, b) => a - b), name).toEqual([...((LOOKS[name as keyof typeof LOOKS] ?? PLAIN).moving ?? [])].sort((a, b) => a - b));
   }, 30000);

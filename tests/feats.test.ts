@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFlight } from "../src/flight/flight";
 import { CRAFTS, SPECS } from "../src/flight/spec";
-import { SAILS } from "../src/render/craft/sails";
+import { OWN, SHARED } from "../src/render/craft/sails";
 import { createFeats, FEATS, sailFor, type FeatId, type Kept } from "../src/run/feats";
 import { freeRun } from "../src/run/run";
 import { FEAT_TEXTS } from "../src/ui/feat-texts";
@@ -32,12 +32,12 @@ describe("feats", () => {
   });
   it("raiders: three on one journey, not over two", () => { const { feats, told } = begin(); feats.shook(2); feats.begin(); feats.shook(1); feats.shook(1); expect(told).toEqual([]); feats.shook(1); expect(told).toEqual(["shrike-thorn"]); });
   it("out on the last sea one earns a sail for every aircraft, and only there", () => {
-    expect(sailFor("sea")).toBe("all"); for (const c of CRAFTS) { expect(SAILS[c].at(-1)).toBe("sea"); for (const id of SAILS[c].slice(0, -1)) expect(sailFor(id)).toBe(c); }
+    expect(sailFor("sea")).toBe("all"); for (const c of CRAFTS) for (const id of OWN[c]) expect(sailFor(id)).toBe(c);
     const { feats, told } = begin(); for (const id of FEATS) if (id !== "sea") feats.did(id); expect(feats.has("sea")).toBe(false); feats.did("sea"); expect(feats.has("sea")).toBe(true); expect(told.at(-1)).toBe("sea");
   });
   it("have words in both languages that fit into Toki's list, and four times three sails", () => {
-    // (It was 30 until the Kestrel came. Whether Toki takes more than that has to be looked up before it is released.)
-    expect(FEATS.length).toBeLessThanOrEqual(31); expect(new Set(FEATS).size).toBe(FEATS.length); expect(FEATS.filter((id) => sailFor(id) !== null && sailFor(id) !== "all").length).toBe(12); expect(FEATS.filter((id) => sailFor(id) === "all")).toEqual(["sea"]);
+    // (Toki shows thirty for a game: those that came later stand at the end, see tests/worn.test.ts.)
+    expect(FEATS.length).toBe(36); expect(new Set(FEATS).size).toBe(FEATS.length); expect(FEATS.filter((id) => sailFor(id) !== null && sailFor(id) !== "all").length).toBe(12); expect(FEATS.filter((id) => sailFor(id) === "all")).toEqual([...SHARED]);
     for (const id of FEATS) for (const l of ["en", "de"] as const) { const [name, line] = FEAT_TEXTS[id][l]; expect(id.length).toBeLessThanOrEqual(32); expect(name.length, name).toBeLessThanOrEqual(40); expect(line.length, line).toBeLessThanOrEqual(120); expect(line).not.toMatch(/ß|[.]$/); }
     expect(new Set(FEATS.map((id) => FEAT_TEXTS[id].icon)).size).toBe(FEATS.length);
   });

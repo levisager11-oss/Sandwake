@@ -6,6 +6,7 @@ import { rand2 } from "../world/noise";
 import { nearestStone } from "../world/places";
 import type { Near } from "../world/rocks";
 import { DARES } from "./dares";
+import type { WareId } from "./trade";
 import { ABOARD, askFor, askOf, taskOf, worthOf } from "./tasks";
 
 export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
@@ -60,6 +61,8 @@ export interface Journey {
   crates: number[];
   /** What the crazy ways have brought, one of each at most; and what the last leg asked for (its number, see tasks.ts): that does not come twice running. */
   strong: StrongId[]; last: number;
+  /** What the flying trader has given one, and the leg for which the old chart is (see trade.ts). */
+  wares?: WareId[]; chart?: number;
 }
 export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1, crates: [], strong: [], last: 0 });
 
@@ -217,6 +220,8 @@ export function firstWay(x: number, z: number, heading: number, soon = false): W
 
 /** What a lost crate brings: about half of what an ordinary leg does, and more the farther out one is. */
 export const crateWorth = (j: Journey): number => Math.round((260 + 45 * Math.min(8, j.legs)) * (0.85 + 0.3 * rand2(j.legs, j.crates.length + 1, j.seed + 7)) / 10) * 10;
+/** What an old load brings that somebody has carried out of the belly of a whale: as much as three crates, and nothing out there is worth more. */
+export const relicWorth = (j: Journey): number => 3 * crateWorth(j);
 /** What a rare part from out there improves: one of the things a haven could have offered. None when there is nothing left. */
 export function rarePart(j: Journey): GainId | null { const c = choices({ ...j, hull: 1, legs: j.legs + 100 }).find((q) => q.type === "gain"); return c?.type === "gain" ? c.id : null; }
 /** How close the storm stands at the start of a leg (m): a little closer every time. */

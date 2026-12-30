@@ -6,10 +6,10 @@ import type { Rowed } from "../../net/within";
 import type { Inside } from "./index";
 
 /** What of it can be heard, from which place in the house, and how hard. */
-export type Hears = (what: "tile" | "pour" | "wood" | "stone" | "breath" | "clank" | "oar" | "drop" | "step" | "shove" | "deep" | "bell" | "dust", x: number, y: number, z: number, hard: number) => void;
+export type Hears = (what: "tile" | "pour" | "wood" | "stone" | "breath" | "clank" | "oar" | "drop" | "step" | "shove" | "deep" | "bell" | "dust" | "heart" | "creak" | "song" | "blow" | "crunch" | "snap", x: number, y: number, z: number, hard: number) => void;
 export interface Works {
   /** What is written on the ring while one stands at it (a key of the texts), and how far one has got with it, 0 to 1. */
-  readonly says: "turnIt" | "pullIt"; readonly much: number;
+  readonly says: "turnIt" | "pullIt" | "undoIt" | "digOut" | "takeIt"; readonly much: number;
   /** How fast it goes, 0 to 1: for whatever is heard of it all the time. */
   readonly runs: number;
   /** One step on; `held`: the guest stands at it and holds on. */

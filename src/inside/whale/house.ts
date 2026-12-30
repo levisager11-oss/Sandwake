@@ -1,21 +1,30 @@
-// The belly of the whale as a house: one room, no gate, no door, nobody who lives there. It begins when one is swallowed and ends when one is thrown out (stay.ts); what one finds in it is one's own aircraft, and whoever holds on to that for a while gets it free.
+// The belly of the whale as a house: one room, no gate, no door, nobody who lives there. It begins when one is swallowed and ends when one is thrown out (stay.ts); what one finds in it is one's own aircraft, wedged in, and what has lain there for a hundred years. How it goes on from there: visit.ts.
 import { oval } from "../../walk/walker";
 import type { Berth, House, Part } from "../house";
 import { along } from "../house";
 import { ROOMS } from "../rooms";
+import { stands } from "./finds";
 import { keepsIn } from "./hall";
-import { BERTH, floorAt } from "./shape";
+import { BERTHS, BLOW_AT, floorAt, WAKES } from "./shape";
+import { gripFrom, holdAt, lonely, type Mate, type Whaled } from "./visit";
 
 const NONE = { part: 99, x: 0, y: -99, z: 0 } as const;
-export function whaleHouse(): House {
-  const parts: Part[] = [{ name: "whale-hall", room: ROOMS["whale-hall"](), turn: 0 }], same = (_: number, x: number, z: number, out: { x: number; z: number }): void => { out.x = x; out.z = z; };
-  const berth: Berth = { ...BERTH, long: 0, wide: 0, back: 0 }, hull = (at: { x: number; z: number }, room?: number): void => { if (berth.long) oval(at, berth.x, berth.z, berth.yaw, berth.long, berth.wide, room); };
+type At = { x: number; z: number };
+/** Where a friend's aircraft lies. */
+export const berthOf = (m: Mate): Berth => ({ ...BERTHS[m.seat], ...m.prints });
+export function whaleHouse(whale: Whaled = lonely()): House {
+  const room = ROOMS["whale-hall"](), parts: Part[] = [{ name: "whale-hall", room, turn: 0 }], same = (_: number, x: number, z: number, out: At): void => { out.x = x; out.z = z; }, { seat } = whale; Object.assign(room.gate, WAKES[seat]);
+  const berth: Berth = { ...BERTHS[seat], long: 0, wide: 0, back: 0 }, others = (): { seat: number; berth: Berth; much: readonly number[] }[] => whale.mates.map((m) => ({ seat: m.seat, berth: berthOf(m), much: m.much }));
+  /** Not in any of the aircraft that lie there, nor in the spar and the anchor that hold one's own (the spar only as long as it stands). */
+  const hulls = (at: At): void => { for (const [b, much] of [[berth, whale.visit.much], ...whale.mates.map((m) => [berthOf(m), m.much] as const)] as const) { if (!b.long) continue; oval(at, b.x, b.z, b.yaw, b.long, b.wide); for (const [k, r] of [[0, 0.42], [2, 0.55]] as const) { if (k === 0 && much[0] >= 1) continue; const [x, , z] = holdAt(b, k), dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6; if (d < r) { at.x = x + dx / d * r; at.z = z + dz / d * r; } } } };
   return {
-    kind: "whale", parts, part: () => 0, into: same, back: same, opened: 1, berth, floor: (x, z) => floorAt(x, z),
+    kind: "whale", parts, part: () => 0, into: same, back: same, opened: 1, berth, whale, floor: (x, z) => floorAt(x, z),
     // (The walls have the last word: between them and the largest hull there is room for one on either side.)
-    solid(at) { hull(at); keepsIn(at); }, seen: () => true, doors: [], way(_, out) { out.x = out.z = 0; }, tile: { ...NONE }, board: { ...NONE }, cloths: [], sounds: [], echo: () => 0.6,
-    stroll: (d) => along([[-3.4, 9], [-3.6, -8], [0, -12.5], [3.9, -8], [3.9, 9], [0, 12.5]], d), stands: [],
-    spots: { seats: [], out: 0, seat: () => null, window: () => false, works(x, _y, z, yaw) { const q = { x, z }; hull(q, 1.0); /* (Within a metre of the hull, and not with one's back to it.) */ return Math.hypot(q.x - x, q.z - z) > 0.02 && Math.sin(yaw) * (berth.x - x) - Math.cos(yaw) * (berth.z - z) > 0; } },
+    solid(at) { for (let n = 0; n < 2; n++) { hulls(at); stands(at); keepsIn(at); } }, seen: () => true, doors: [], way(_, out) { out.x = out.z = 0; }, tile: { ...NONE }, board: { ...NONE }, cloths: [], echo: () => 0.8,
+    // (The wind that rises when it breathes, and sand that always runs somewhere.)
+    sounds: [{ kind: "wind", part: 0, x: BLOW_AT[0], y: 6, z: BLOW_AT[2], much: 1, works: true }, { kind: "sand", part: 0, x: BLOW_AT[0], y: 0.3, z: BLOW_AT[2], much: 0.55 }],
+    stroll: (d) => along([[-3.4, 9], [-3.6, -1], [-3.6, -8], [0, -12.5], [3.6, -9], [3.4, -0.6], [3.7, 2], [3.9, 9], [0, 12.5]], d), stands: [],
+    spots: { seats: [], out: 0, seat: () => null, window: () => false, works: (x, y, z, yaw) => gripFrom({ x, y, z, yaw }, whale.visit, seat, berth, others(), whale.may) !== null },
     cast: () => ({ player: -1, guides: [], talkers: null, last: { part: 0, x: 0, z: 0, yaw: 0, does: "stands" }, found: () => true, near: () => true, leaving: () => false, path: (_, to) => [{ x: to.x, z: to.z }] }),
   };
 }

@@ -309,6 +309,46 @@
       "description": "Dive four hundred metres in one go.",
       "description_de": "Stürz dich vierhundert Meter in einem Zug hinab.",
       "icon": "⚡"
+    },
+    {
+      "id": "bones",
+      "name": "White Silence",
+      "name_de": "Weisse Stille",
+      "description": "Find the place where the whales of the sand lie down to die.",
+      "description_de": "Finde den Ort, an dem sich die Wale des Sandes zum Sterben hinlegen.",
+      "icon": "🦴"
+    },
+    {
+      "id": "swallowed",
+      "name": "Out of the Whale",
+      "name_de": "Aus dem Wal",
+      "description": "Be swallowed by a whale, and come out again alive.",
+      "description_de": "Lass dich von einem Wal verschlucken und komm lebend wieder heraus.",
+      "icon": "🐳"
+    },
+    {
+      "id": "nights",
+      "name": "Three Nights Ahead",
+      "name_de": "Drei Nächte voraus",
+      "description": "Fly three crazy ways on one journey.",
+      "description_de": "Flieg auf einer Reise drei verrückte Wege.",
+      "icon": "🌪️"
+    },
+    {
+      "id": "hands",
+      "name": "Many Hands",
+      "name_de": "Viele Hände",
+      "description": "Bring five stranded people home: each gives a piece of their cloth.",
+      "description_de": "Bring fünf Gestrandete heim: Jeder gibt ein Stück von seinem Tuch.",
+      "icon": "🤝"
+    },
+    {
+      "id": "asleep",
+      "name": "Fast Asleep",
+      "name_de": "Tief im Schlaf",
+      "description": "Deliver a frightened animal so gently that it sleeps all the way.",
+      "description_de": "Bring ein verängstigtes Tier so sanft ans Ziel, dass es den ganzen Weg schläft.",
+      "icon": "💤"
     }
   ]
 }

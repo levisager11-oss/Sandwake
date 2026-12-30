@@ -42,7 +42,7 @@ const FLAKE = new Vector3(0.66, 0.64, 0.62);
 /** What lies on the dry ground of a land. */
 const dustOf = (floor: Floor, x: number, z: number): keyof typeof TINTS => { if (floor !== "sand") return floor; const { land, share, depth } = landAt(x, z); if (land === "black") { const f = frontAt(x, z, depth); return f.far > 100 * f.sand ? "ash" : "sand"; } return share < 0.5 ? "sand" : land === "canyon" ? "red" : "sand"; };
 
-interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number; drops: boolean }
+interface Puff { x: number; y: number; z: number; vx: number; vy: number; vz: number; age: number; life: number; size: number; grow: number; dense: number; ground: number; seed: number; sunny: number; drops: boolean; falls?: boolean }
 
 export interface Dust {
   /** What is solid (the birds), and what floats before everything (see over.ts). */
@@ -53,6 +53,8 @@ export interface Dust {
   burst(x: number, y: number, z: number, hard: number): void;
   /** A breath of spray, `size` metres wide, from a foot that cuts through shallow water (see wading.ts): it falls back like the drops it is made of. */
   spray(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number): void;
+  /** One cloud of a fountain of sand, `size` metres wide at first: it falls back, and is gone after `lasts` seconds. */
+  gush(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, lasts: number): void;
   update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number }; soot: number; numbers: { quality: number }; lit(x: number, y: number, z: number): number }, t: number, dt: number): void;
   dispose(): void;
 }
@@ -266,6 +268,7 @@ export function createDust(light: Light): Dust {
       sunny = was;
     },
     spray(x, y, z, vx, vy, vz, size) { add(x, y, z, vx, vy, vz, size * (0.7 + 0.6 * rnd()), size * 5, 0.4 + 0.4 * rnd(), 0.8 + 0.4 * rnd(), y); },
+    gush(x, y, z, vx, vy, vz, size, lasts) { const n = puffs.length; add(x, y, z, vx, vy, vz, size, size * 0.9, lasts, 0.62, -1e9); if (puffs.length > n) puffs[n].falls = true; },
 
     update(f, tips, world, stage, t, dt) {
       const { origin, camera } = stage;
@@ -318,6 +321,7 @@ export function createDust(light: Light): Dust {
         p.age += dt;
         if (p.age >= p.life) continue;
         const slow = Math.exp(-1.7 * dt), w = WIND_SPEED * 0.45 * (p.drops ? 0.3 : 1);
+        if (p.falls) p.vy -= 14 * dt;
         if (p.drops) { p.vy -= 9 * dt; p.grow *= Math.exp(-3 * dt); if (p.y < p.ground - 0.2) continue; }
         p.vx = (p.vx - WIND.x * w) * slow + WIND.x * w; p.vz = (p.vz - WIND.z * w) * slow + WIND.z * w;
         p.vy = (p.vy + 0.35) * slow - 0.35;

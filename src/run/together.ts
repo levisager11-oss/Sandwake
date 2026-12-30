@@ -2,6 +2,7 @@
 // makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
 import { move, PACE, type Storm } from "../world/storm";
 import { DARES, hasten } from "./dares";
+import type { Passage } from "../world/ship-way";
 import { darkOn, gap, haste, NIGHTFALL, type Danger, type Offer } from "./journey";
 import type { LoadKind, Told } from "./load";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
@@ -35,6 +36,8 @@ export interface Facts {
   fixed: boolean; vote: number;
   /** Has gone into a haven, and is still in there. */
   inside: boolean;
+  /** Is in the belly of the whale. (Known, as `inside` is, from where they say they are.) */
+  eaten?: boolean;
   /** One's aircraft is tied down, or one shelters beside one that is; and how far one is before the front of the storm (m), less than 0 inside. */
   tied: boolean; ahead: number;
   /** One's own rope to the great load holds. */
@@ -58,6 +61,8 @@ export interface Leg {
   pick: number; danger: Danger; ask: number;
 }
 export interface Entry { what: "rescue" | "lost" | "load"; who: string; by?: string; leg: number }
+/** The trader's ship that crosses the way of friends who roam: the how many-th it is, its line, and when its clock began (s, the group's). (On a journey every game knows that from the dice.) */
+export interface SharedShip { n: number; line: Passage; began: number }
 export interface Shared {
   /** Counts the keepers others have agreed on, and the journeys: who has the higher one is right. And for how long this has been worked out in all (s): of two that say otherwise the same it is the one that went on. */
   epoch: number; age: number;
@@ -92,6 +97,7 @@ export interface Shared {
   /** Points of each since they joined. */
   tally: Record<string, number>;
   log: Entry[];
+  ship: SharedShip | null;
 }
 
 /** Never closer behind (m); how long a flare burns and somebody has to choose (s); how long the storm stands over a haven until whoever is still out is lost (s). */
@@ -102,11 +108,13 @@ export const LIFTS = 12;
 const FETCHES = 1.5;
 /** (With practice pilots seven rescues in ten succeed like this: eight with 700 m between the storm and the wreck, four with 450.) */
 export const SLOW = 0.18;
+/** Its share of its pace while the whale has somebody. */
+export const EATEN = 0.25;
 /** When roaming: how far behind the storm rises (m), and how far it has to be past the foremost before another one does. */
 const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, age: 0, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, age: 0, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [], ship: null });
 /** The same group, another journey. */
 export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch + 1, age: s.age, t: s.t, seats: s.seats, dawn: s.t });
 
@@ -117,7 +125,7 @@ export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.f
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null, pick = 0, danger: Danger = 0, ask = 0): void {
   const n = (s.leg?.n ?? 0) + 1;
   s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * DARES[danger].lead), haste: haste(n - 1) * hasten(danger, "friends"), began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
-  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [] } satisfies Partial<Shared>);
+  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [], ship: null } satisfies Partial<Shared>);
   if (darkOn(s.seed, n, danger)) { s.hour = NIGHTFALL; s.dawn = t; }
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */
@@ -216,7 +224,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
 
   const out = s.crew.filter((who) => doing(who) !== "arrived" && !s.lost.includes(who));
   const low = (who: string): boolean => { const d = doing(who), f = facts.get(who)!; return d === "lands" || d === "down" || d === "rides" && facts.has(f.of) && doing(f.of) === "lands"; };
-  s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : 1;
+  s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : out.some((who) => facts.get(who)!.eaten) ? EATEN : 1;
   // Sitting it out: it begins to pass only once the last one who is out there is tied down, and it stands over all of them. Then it is calm, and another one rises, well behind the hindmost.
   if (s.calm > 0) {
     if (t >= s.calm) { const last = Math.min(9999, ...out.map((who) => facts.get(who)!.ahead)); s.calm = 0; s.come -= BEHIND - last; s.leg = { ...leg, haste: leg.haste * FASTER }; }

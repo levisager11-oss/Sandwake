@@ -95,7 +95,7 @@ export function think(m: Mind, all: readonly Heard[], w: Waters, hour: number, d
     return;
   }
   if (m.mood === "sleeps" || m.mood === "wakes") { dozes(m, all, dt); return; }
-  if (m.mood === "holds") { m.heat = clamp(m.heat + (loudest ? most * 0.12 : -0.05) * dt, 0, 1); return; }
+  if (m.mood === "holds") { /* Somebody is in its belly: slowly, in a wide ring, it swims on below the place where it went down. */ m.goal.x = m.x + sin(m.way + 0.6) * 200; m.goal.z = m.z - cos(m.way + 0.6) * 200; return; }
   if (m.mood === "rests") { if (m.been > 9 || loudest && m.been > 5 && !m.sated) become(m, "roams"); if (m.been > 2) naps(m, all, hour); return; }
   if (loudest && !m.sated) { m.heat = min(1, m.heat + most * RESTLESS * dt); m.hush = 0; if (m.heat > TURNS && loudest.who !== m.prey && (!prey || noise(m, prey) < 0.6 * most)) { m.prey = loudest.who; if (m.mood === "roams" || m.mood === "leads") { become(m, "comes"); m.prey = loudest.who; m.events.push("hears"); } prey = loudest; } }
   else if ((m.hush += dt) > WAITS) m.heat = max(0, m.heat - FORGETS * dt);
@@ -171,7 +171,7 @@ export function move(m: Mind, w: Waters, dt: number): void {
   if (m.mood === "sleeps") { m.speed = 0; m.high = 0; m.deep = LIES; return; }
   if (m.mood === "wakes") { m.high = ease(m.high, 2.2 * smooth(6, 11, m.been), 1); return; }
   const free = w.clear(m.x, m.z), wide = smooth(8, 90, free);
-  const wants = m.mood === "below" || m.mood === "comes" ? m.hurry : m.mood === "leads" ? LEADS : m.mood === "rests" ? 10 : ROAMS, sinks = m.deep < HIDDEN - 1.5 && m.mood === "roams" && m.been < 12;
+  const wants = m.mood === "below" || m.mood === "comes" ? m.hurry : m.mood === "leads" ? LEADS : m.mood === "rests" ? 10 : m.mood === "holds" ? 8 : ROAMS, sinks = m.deep < HIDDEN - 1.5 && m.mood === "roams" && m.been < 12;
   // (Whoever is still on its back is let down onto the sand: it goes down first, and then on.)
   m.speed = ease(m.speed, sinks ? 1.2 : wants, m.mood === "below" ? 1.4 : m.mood === "comes" ? 0.9 : 0.5);
   m.high = ease(m.high, (m.mood === "rests" ? 0 : WAVE[m.mood as "roams"]) * wide * (m.deep > LIES + 5 ? 1 : 0.35), m.mood === "rests" ? 1.2 : 0.35); if (m.high < 0.02 && m.mood === "rests") m.high = 0;

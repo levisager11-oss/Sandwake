@@ -1,5 +1,5 @@
 // What one's own aircraft and the room it stands in know of each other: its shadow on whatever lies below it, and the room as it is seen in its glass and on its plates (guests.ts works both out).
-import { Matrix4, Vector4, type Texture } from "three";
+import { Matrix4, ShaderChunk, Vector4, type Material, type Texture } from "three";
 import { HEAD } from "../passes";
 import { PROBE_GLSL } from "./probe.glsl";
 
@@ -28,3 +28,15 @@ void main() {
   oOut = vec4(max(mix(sharp, matt, uRough) - uTaken * max(dot(d, uFrom), 0.0), least) * mix(uBelow, 1.0, smoothstep(-0.95, 0.15, d.y)), 1.0);
 }
 `;
+
+/** The lamp in somebody's hand, for the aircraft it is held up to: where it is (in the room), and how much of what its one lamp gives is that (0 to 1). `uHandFar`: how far off it is from the middle of the aircraft, squared: there it is as bright as the lamp says. */
+export const handUniforms = { uHandAt: { value: new Vector4() }, uHandFar: { value: 9 } };
+/** Three.js knows only a far lamp here: it shines from one direction, and as brightly at the tail as at the bow. This makes it a near one: from where it really is, and the darker the farther away. */
+const BY_HAND = /* glsl */`
+		{ vec3 toHand_ = ( viewMatrix * vec4( uHandAt.xyz, 1.0 ) ).xyz + vViewPosition; float q_ = dot( toHand_, toHand_ ), fall_ = min( ( 0.62 + pow( uHandFar, 0.88 ) ) / ( 0.62 + pow( q_, 0.88 ) ), 2.6 ); directLight.color *= mix( 1.0, fall_, uHandAt.w ); directLight.direction = normalize( mix( directLight.direction, toHand_ / max( sqrt( q_ ), 1e-3 ), uHandAt.w ) ); }`;
+export const LIT = "getDirectionalLightInfo( directionalLight, directLight );";
+/** The same material for as long as it is in there: one's aircraft in the desert keeps its own, and pays nothing for this. */
+export function byHand<M extends Material>(m: M): M {
+  const near = m.clone() as M; near.onBeforeCompile = (shader, renderer) => { m.onBeforeCompile(shader, renderer); Object.assign(shader.uniforms, handUniforms); shader.fragmentShader = "uniform vec4 uHandAt; uniform float uHandFar;\n" + shader.fragmentShader.replace("#include <lights_fragment_begin>", ShaderChunk.lights_fragment_begin.replace(LIT, LIT + BY_HAND)); };
+  near.customProgramCacheKey = () => m.customProgramCacheKey() + " by hand"; return near;
+}

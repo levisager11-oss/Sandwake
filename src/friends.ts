@@ -13,6 +13,7 @@ export interface Friends {
   show(all: Iterable<readonly [who: string, f: Friend, harm?: readonly number[]]>, origin: { x: number; z: number }, dt: number, /** Who is still in the group, seen or not. */ stay?: ReadonlyMap<string, unknown>): void;
   /** Whose aircraft are in this picture. */
   readonly flying: ReadonlyMap<string, Flying>;
+  /** Somebody's aircraft, seen or not; null: it has not been built. */ bodyOf(who: string): Model | null;
   /** How many can be seen, and how many are still being built. */
   readonly many: number; readonly awaited: number;
   setLevel(level: number): void;
@@ -36,7 +37,7 @@ export function createFriends(scene: Scene, renderer: WebGLRenderer, level: numb
     });
   }
   return {
-    flying, get many() { return many; }, get awaited() { let n = 0; for (const o of here.values()) if (!o.body) n++; return n; },
+    flying, bodyOf: (who) => here.get(who)?.body ?? null, get many() { return many; }, get awaited() { let n = 0; for (const o of here.values()) if (!o.body) n++; return n; },
     setLevel(l) { level = l; for (const { body } of here.values()) body?.setLevel(l); },
     show(all, origin, dt, stay) {
       const now = new Set<string>(); many = 0; flying.clear();

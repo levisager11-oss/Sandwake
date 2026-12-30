@@ -3,13 +3,14 @@ import { DataTexture, type Mesh, type MeshStandardMaterial } from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CRAFTS, FIRST, type Craft } from "../src/flight/spec";
 import { newPose } from "../src/flight/wings";
+import { chartOf } from "../src/render/craft/chart";
 import { FULMAR_KIT } from "../src/render/craft/fulmar";
 import { KESTREL_KIT } from "../src/render/craft/kestrel";
 import { HERON_KIT } from "../src/render/craft/heron";
 import { LAMMER_KIT } from "../src/render/craft/lammer";
 import { makeCraft, type Craft as Craft3D, type Kit } from "../src/render/craft/model";
 import { RAIDER_KIT } from "../src/render/craft/raider";
-import { OWN, offered, SAILS, SEA, hasSail, type SailId } from "../src/render/craft/sails";
+import { OWN, offered, SAILS, SEA, SHARED, hasSail, type SailId } from "../src/render/craft/sails";
 import { CLOTH } from "../src/ui/choices";
 import { SHRIKE_KIT } from "../src/render/craft/shrike";
 import { createSkin } from "../src/render/craft/skin";
@@ -41,7 +42,7 @@ function fakeCanvas(): object {
     fill() { if (![...xs, ...ys].every(Number.isFinite)) throw new Error("a point that is nowhere"); work.points += box(round()); },
     stroke() { if (![...xs, ...ys].every(Number.isFinite)) throw new Error("a point that is nowhere"); const w = g.lineWidth * Math.hypot(m[0], m[1]); work.points += Math.min(box(round(), w / 2), long * w + w * w); },
     fillRect(x: number, y: number, w: number, h: number) { begin(); rect(x, y, w, h); g.fill(); }, strokeRect(x: number, y: number, w: number, h: number) { begin(); rect(x, y, w, h); g.stroke(); },
-    setTransform(...a: number[]) { m = a; }, getTransform: () => ({ a: m[0], d: m[3] }),
+    setTransform(...a: number[]) { m = a; }, transform(a: number, b: number, d: number, e: number, x: number, y: number) { m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * d + m[2] * e, m[1] * d + m[3] * e, m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }, getTransform: () => ({ a: m[0], d: m[3] }),
     translate(x: number, y: number) { m = [m[0], m[1], m[2], m[3], m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]]; }, scale(x: number, y: number) { m = [m[0] * x, m[1] * x, m[2] * y, m[3] * y, m[4], m[5]]; },
     createLinearGradient: () => stops, createRadialGradient: () => stops, drawImage() { work.points += box(clip); },
     getImageData(_: number, __: number, w: number, h: number) { work.points += w * h; return { data: new Uint8ClampedArray(w * h * 4), width: w, height: h }; }, putImageData(i: { width: number; height: number }) { work.points += i.width * i.height; },
@@ -63,9 +64,9 @@ describe("the sails", () => {
     for (const c of FIRST) { expect(OWN[c]).toHaveLength(3); for (const id of OWN[c]) expect(id.startsWith(c + "-")).toBe(true); }
     expect(new Set(CRAFTS.flatMap((c) => [...OWN[c]])).size).toBe(12);
   });
-  it("and one that all five can wear, last in every row: that of the last sea", () => {
-    for (const c of CRAFTS) { expect(SAILS[c]).toEqual([...OWN[c], SEA]); expect(hasSail(c, SEA)).toBe(true); } expect(new Set(all.map(([id]) => id)).size).toBe(13);
-    for (const c of CRAFTS) { expect(offered(c, () => false)).toEqual([...OWN[c]]); expect(offered(c, (id) => id === SEA)).toEqual([...OWN[c], SEA]); expect(offered(c, (id) => id !== SEA)).toEqual([...OWN[c]]); }
+  it("and six that everybody can wear, last in every row, the first of them that of the last sea", () => {
+    for (const c of CRAFTS) { expect(SAILS[c]).toEqual([...OWN[c], ...SHARED]); expect(hasSail(c, SEA)).toBe(true); } expect(new Set(all.map(([id]) => id)).size).toBe(18);
+    for (const c of CRAFTS) { expect(offered(c, () => false)).toEqual([...OWN[c]]); expect(offered(c, (id) => id === SEA)).toEqual([...OWN[c], SEA]); expect(offered(c, (id) => id !== SEA)).toEqual([...OWN[c], ...SHARED.slice(1)]); }
     // (On the title it is a round of blue cloth with a pale line in its middle.)
     const [out, , line] = CLOTH[SEA].map((k) => Number.parseInt(k.slice(1), 16)); expect(CLOTH[SEA]).toHaveLength(5); expect(out & 255).toBeGreaterThan((out >> 16) * 3); expect(line >> 8 & 255).toBeGreaterThan(200);
   });
@@ -75,6 +76,17 @@ describe("the sails", () => {
     for (const wrong of ["swift-moth", "", null, undefined, "toString"]) expect(hasSail("heron", wrong)).toBe(false);
   });
 
+  it("that fit everybody are drawn over a wing whose edges are those of each aircraft, its feathers included", () => {
+    for (const c of CRAFTS) {
+      const { plan, geometry } = createSkin(KITS[c].skin), chart = chartOf(plan); geometry.dispose(); const ends = [...plan.ribs.slice(1), ...plan.quills].map((r) => r[r.length - 1]), tip = Math.max(...ends.map(([x]) => x));
+      expect(chart.from, c).toBeLessThan(0.7); expect(chart.to, c).toBeCloseTo(tip, 1); expect(plan.quills.length).toBe(c === "lammer" ? 6 : c === "kestrel" ? 7 : 0); expect(chart.whole < 1).toBe(plan.quills.length > 0);
+      // (Rounded off a little at both edges; the one that leads ends in front.)
+      for (const [k, [x, z]] of ends.entries()) { expect(z, c).toBeGreaterThan(chart.front(x) - 0.08 * chart.deep); if (k < ends.length - 1) expect(Math.abs(z - chart.back(x)), c).toBeLessThan(0.18 * chart.deep); }
+      for (let t = 0; t < 0.97; t += 0.05) { const [, a] = chart.at(t, 0), [, b] = chart.at(t, 1); expect(b).toBeGreaterThan(a); }
+      // What a single feather shows of it is only what lies beside it.
+      if (plan.quills.length) { const one = chartOf(plan, plan.quills[0]), [x, z] = plan.quills[0][8]; expect(one.shows([x, z], 0)).toBe(true); expect(one.shows([0.5, 0.5], 0.2)).toBe(false); expect(chart.shows([0.5, 0.5], 0)).toBe(true); }
+    }
+  });
   it.each([...all, ...CRAFTS.map((c) => [null, c] as const)])("%s is painted in small steps, on sheets as large as ever", (id, craft) => {
     const kit = KITS[craft], { plan, geometry } = createSkin(kit.skin);
     geometry.dispose();
