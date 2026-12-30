@@ -43,9 +43,9 @@ function bait(seed: number, leg: number, way: Line, camp: At | null): At | null 
 /** When it goes up: as soon as somebody has come so near that they see it to one side of what lies before them. */
 export const goesUp = (c: At, way: Line, f: At): boolean => along(way, c) - along(way, f) < 1500 && Math.hypot(c.x - f.x, c.z - f.z) < 2300;
 
-/** How a flare flies that is shot up: so high over where it was lit (m), after so many seconds; and how long it burns up there until it is out (s). It climbs like a stone thrown up and sinks under its little shroud. */
+/** How a flare flies that is shot up: so high over where it was lit (m), after so many seconds; and how long it burns up there until it is out (s). It climbs as its powder burns and sinks under its little shroud. */
 export const SHINES = 52;
-export function flies(t: number): number { const up = 150 * (1 - Math.exp(-t / 2.1)); return Math.max(0, up - 2.7 * Math.max(0, t - 4)); }
+export function flies(t: number): number { const u = Math.min(1, t / 6.5); return Math.max(0, 150 * (1 - (1 - u) ** 2) - 2.7 * Math.max(0, t - 6.5)); }
 
 // --- The trap -------------------------------------------------------------------------------------
 

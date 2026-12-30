@@ -55,6 +55,12 @@ function rough(x: number, z: number, about: readonly Place[]): number {
   let free = 0; for (const [s, c] of EIGHT) if (OUT.every((d) => { const px = x + s * d, pz = z + c * d, py = sand(px, pz); return py - y < 1.5 + 0.07 * d && !beside(px, Math.max(py, y) + 5 + 0.10 * d, pz, 18); })) free++;
   return free < WAYS ? Infinity : 60 * most + 1.5 * (8 - free);
 }
+/** Whether somebody can run from one place to the other: nothing in between is too steep for sand to bear, and nothing is water. (Seen from above the foot of a wall is near its rim.) */
+function reaches(a: At, b: At): boolean {
+  const l = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(l / 2.5); let was = sand(a.x, a.z);
+  for (let k = 1; k <= n; k++) { const x = a.x + (b.x - a.x) * k / n, z = a.z + (b.z - a.z) * k / n, y = sand(x, z); if (Math.abs(y - was) > 0.42 * l / n || gives(x, z, y) || beside(x, y + 1.5, z, 1.6)) return false; was = y; }
+  return true;
+}
 /** Where one sets down to fetch somebody from there: the best ground near by. Null: there is none. */
 export function landingBy(camp: At, about: readonly Place[] = placesBy(camp, 700)): Ground | null { const key = camp.x + "," + camp.z, known = grounds.get(key); return known !== undefined ? known : through(seekLanding(camp, about)); }
 const grounds = new Map<string, Ground | null>();
@@ -63,7 +69,7 @@ function* seekLanding(camp: At, about: readonly Place[]): Generator<undefined, G
   let best: At | null = null, least = Infinity;
   for (let r = NEAR; r <= FAR; r += 12) for (let k = 0, n = Math.round(r / 4); k < n; k++) {
     yield; const a = k / n * TAU + r, x = Math.round(camp.x + Math.sin(a) * r), z = Math.round(camp.z - Math.cos(a) * r); if (0.12 * (r - NEAR) >= least) continue;
-    const bad = rough(x, z, about) + 0.12 * (r - NEAR); if (bad < least) { least = bad; best = { x, z }; }
+    const bad = rough(x, z, about) + 0.12 * (r - NEAR); if (bad < least && reaches(camp, { x, z })) { least = bad; best = { x, z }; }
   }
   const ground = best && { ...best, top: sand(best.x, best.z), r: ROOM }; if (grounds.size > 200) grounds.delete(grounds.keys().next().value!); grounds.set(key, ground); return ground;
 }

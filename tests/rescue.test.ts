@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import { CRAFTS } from "../src/flight/spec";
 import { callOn, CALLS, goesUp, TRAPPED } from "../src/run/flares";
 import { along, campAt, FAR, landingBy, lineOf, NEAR, rescueAt, right, type Camp } from "../src/run/rescue";
+import { goTo } from "../src/run/stranded";
+import { newWalker } from "../src/walk/walker";
 import { height } from "../src/world/dunes";
 import { havensNear } from "../src/world/havens";
 import { crackAt, crustAt, floorAt, landAt } from "../src/world/lands";
@@ -32,6 +34,13 @@ describe("somebody stranded beside the way", () => {
         nearestStone(x, y + 3, z, near); expect(near.d > room || Math.hypot(near.nx, near.nz) < 0.7, what + " " + near.d).toBe(true); for (const p of placesNear(x, z, 150)) if (room > 9) expect(Math.hypot(p.x - x, p.z - z), what).toBeGreaterThan(reachOf(p) + 20);
       }
     }
+  }, 120000);
+  it("can walk from the fire to where one sets down, wherever that is: no wall, no gorge and no water lies between", () => {
+    const far: string[] = []; for (const l of all) {
+      const c = campOf(l); if (!c) continue; const g = landingBy(c)!, w = newWalker(c.x, c.z, 0, { ground: height }); let t = 0, d = Infinity; for (; t < 45 && d > 1.5; t += 1 / 30) { d = goTo(w, g.x, g.z, true, { ground: height }, [], 1 / 30); w.steps.length = 0; }
+      if (d > 1.5) far.push([l.land, c.by, l.danger, c.x, c.z, "still", d.toFixed(0), "m off, camp", height(c.x, c.z).toFixed(0), "ground", g.top.toFixed(0)].join(" "));
+    }
+    expect(far).toEqual([]);
   }, 120000);
   it("can be fetched from there with every aircraft: it is helped down beside them, and gets away again", () => {
     // (All five on all 300 legs take four minutes: of 1455 such flights nine did not come to stand near by, four of them because this pilot flew into the same rock, and 23 did not get away.)

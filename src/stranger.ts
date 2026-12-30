@@ -17,8 +17,9 @@ import { landingBy, lineOf, lookBeside, type By, type Camp, type Line } from "./
 import { climbing, foothold, wayUp } from "./run/climb";
 import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
 import { LIFTS, SLOW } from "./run/together";
-import type { Solid, Walker } from "./walk/walker";
+import type { Solid, Step, Walker } from "./walk/walker";
 import type { Haven } from "./world/havens";
+import { floorAt } from "./world/lands";
 import { rand2 } from "./world/noise";
 import type { Find } from "./world/places";
 
@@ -114,10 +115,12 @@ export function createStrangers(o: {
     while (!lookBeside(leg.from, leg.to, 0.5)) yield;
     const c = yield* calling(leg.seed, leg.n, leg.from, leg.to, danger, camp); if (c && !call) { begins(c); }
   }
+  /** (Salt and wood show no prints, and water none for long.) */
+  const print = (p: Step, by: { yaw: number; pace: number }): void => { if (floorAt(p.x, p.z, o.soil(p.x, p.z)) === "sand") o.tracks.step(p, by); };
   /** Where somebody has sat for days the sand is trodden, round the fire and out to where they look about: whoever comes low sees that before they land. */
   function tread(c: Camp): void {
     trodden = true; const dice = (k: number, n: number): number => rand2(Math.round(c.x * 10) + k, Math.round(c.z * 10), 664 + n);
-    for (let k = 0; k < 90; k++) { const a = 6.283 * dice(k, 0), r = k < 56 ? 1.1 + 2.6 * dice(k, 1) : 3 + 11 * dice(k, 1) ** 1.5, yaw = a + (k % 2 ? 1.5 : -1.4) + dice(k, 2); o.tracks.step({ x: c.x + Math.sin(a) * r, z: c.z - Math.cos(a) * r, yaw, left: k % 2 === 0, deep: 0.35 + 0.4 * dice(k, 3) }, { yaw, pace: 1.6 }); }
+    for (let k = 0; k < 90; k++) { const a = 6.283 * dice(k, 0), r = k < 56 ? 1.1 + 2.6 * dice(k, 1) : 3 + 11 * dice(k, 1) ** 1.5, yaw = a + (k % 2 ? 1.5 : -1.4) + dice(k, 2); print({ x: c.x + Math.sin(a) * r, z: c.z - Math.cos(a) * r, yaw, left: k % 2 === 0, deep: 0.15 + 0.4 * dice(k, 3) }, { yaw, pace: 1.6 }); }
   }
   const lightUp = (x: number, y: number, z: number): void => { shot = { x, y, z, t: 0 }; o.calls(x, z); };
 
@@ -137,7 +140,7 @@ export function createStrangers(o: {
     if (call?.kind === "stranded" && s.mood === "sits" && near && way && goesUp(s.w, way, near.h)) { s.lit = 0; become(s, "stands"); }
     strandedStep(s, near?.h ?? null, near?.y ?? 0, world, o.solids, dt);
     if (lit < 0 && s.lit >= 0) lightUp(s.w.x, s.w.y + 2.1, s.w.z);
-    for (const p of s.w.steps) o.tracks.step(p, s.w); s.w.steps.length = 0;
+    for (const p of s.w.steps) print(p, s.w); s.w.steps.length = 0;
     if (rides(s) && !carrier) course.host(true);
   }
   const rides = (q: Stranded): boolean => q.mood === "rides";
