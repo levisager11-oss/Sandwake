@@ -11,8 +11,8 @@ import { drawInto, fill } from "../passes";
 export const WIDE: PerLevel = [768, 1024, 1280, 1280, 3072], TALL: PerLevel = [384, 512, 600, 600, 1408];
 /** Whoever stands or flies low between them sees only the shadows within so far of them, so much finer (m). Half the height of what is there, and how high its middle lies. */
 const CLOSE = 150, HALF = 26, LEVEL = 62;
-/** The sand looks for edges as if the picture were so much narrower than it is: so they come out as soft as one texel of it is wide. */
-const SOFT = 1.45;
+/** The sand looks for edges as if the picture were so much narrower than it is, and what throws a shadow so much farther off: so they come out at least as soft as one texel of it is wide. */
+const SOFT = 1.45, DEEPER = 5;
 
 export interface Cast {
   /** Before the picture is drawn: whoever looks from `eye` (in the scene). `strength`: how much of the shadows is seen, 0 to 1; at 0 the sand has its ruins back. */
@@ -59,7 +59,7 @@ export function createCast(renderer: WebGLRenderer | null, sand: Record<string, 
     },
     hand() {
       if (near.w <= 0) return;
-      sand.uRuinMap.value = own.uRuinMap.value; (sand.uRuinSun.value as Matrix4).copy(view); (sand.uRuinNear.value as Vector4).copy(near); (sand.uRuinSize.value as Vector3).set(size.x / SOFT, size.y / SOFT, size.z);
+      sand.uRuinMap.value = own.uRuinMap.value; (sand.uRuinSun.value as Matrix4).copy(view); (sand.uRuinNear.value as Vector4).copy(near); (sand.uRuinSize.value as Vector3).set(size.x / SOFT, size.y / SOFT, size.z * DEEPER);
     },
     setSize(w, h) { if (w === wide && h === tall) return; wide = w; tall = h; target?.dispose(); target = null; key = ""; },
     dispose() { target?.dispose(); material.dispose(); empty.dispose(); },

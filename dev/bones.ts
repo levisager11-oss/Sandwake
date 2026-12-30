@@ -57,7 +57,7 @@ async function shot(v: View): Promise<unknown> {
   const t = v.t ?? 20, draw = (k: number): void => { blow(v.gap, v.from ?? 180, x, y, z, Math.atan2(look[0] - x, -(look[2] - z)), t); if (all) { rocks.update(x, z, stage.origin, [], t, 1 / 60); places.update(x, z, y, stage.origin, t, k); } bones.update(x, y, z, stage.origin, k); stage.draw(t, 1 / 60); };
   stage.resize(64, 36);
   for (let i = 0; i < (fresh ? 30 : jump ? 60 : 8); i++) draw(0.1);
-  for (let i = 0; i < 400; i++) bones.update(x, y, z, stage.origin, 0.1);
+  for (let i = 0; i < 4000 && (i < 30 || bones.numbers.waiting); i++) bones.update(x, y, z, stage.origin, 0.1);
   draw(0.1); warm = true; resize(); draw(0);
   const gl = stage.renderer.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, px = new Uint8Array(W * H * 4);
   gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);

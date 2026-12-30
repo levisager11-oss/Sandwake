@@ -18,7 +18,7 @@ export const OLDEST = 180;
 /** Ribs on a side, metres from one to the next, half as wide as they stand and as far as their tips are from the backbone; how thick the joints of the back are at the loins. */
 export const RIBS = 14, STEP = 4.7, WIDE = 19.2, HIGH = 31, THICK = 2.3;
 /** How wide and how long the ribs are from the first to the last, as shares of that. */
-const WIDTHS = [0.80, 0.85, 0.90, 0.94, 0.98, 1, 1, 1, 1, 0.98, 0.95, 0.91, 0.87, 0.83], LONGS = [0.60, 0.78, 0.89, 0.96, 1, 1.02, 1, 1, 0.97, 0.93, 0.86, 0.76, 0.62, 0.46];
+const WIDTHS = [0.85, 0.89, 0.93, 0.96, 0.98, 1, 1, 1, 1, 0.99, 0.97, 0.95, 0.94, 0.93], LONGS = [0.60, 0.78, 0.89, 0.96, 1, 1.02, 1, 1, 0.97, 0.93, 0.86, 0.76, 0.62, 0.46];
 /** Joints: over the ribs, at the loins, in the tail. */
 const JOINTS = [RIBS, 7, 14] as const;
 
@@ -63,33 +63,33 @@ export const WHALES: readonly Whale[] = [
   // The oldest: one flies through its ribs from end to end.
   { long: 180, x: 20, z: -22, way: deg(209), roll: PI, up: 0.15, bend: 0.75, ribs: ["WWWWW8WWWWW7W5", "W6WWWWWW3WWWWW"], lost: [2, 26], skull: { x: -46, z: 34, way: deg(152), nose: 0.02, sunk: 0.7 }, jaws: [{ side: 19, back: 15, turn: 0.10 }, { side: -23, back: 9, turn: -0.12, stands: 0.05 }] },
   // On its belly, the backbone still aloft on its ribs; its tail has gone into the great dune.
-  { long: 140, x: -122, z: -28, way: deg(118), roll: 0, up: 21.5, level: true, bend: -0.2, ribs: ["WWWWWWWW6WW9W5", "WWW8WWWWWWWW7W"], blown: 1.4, skull: { x: -72, z: -6, way: deg(98), lean: -0.10, sunk: 1.4 }, jaws: [{ side: -18, back: 14, turn: -0.16 }] },
+  { long: 152, x: -124, z: -28, way: deg(118), roll: 0, up: 21.5, level: true, bend: -0.2, ribs: ["WWWWWWWW6WW9W5", "WWW8WWWWWWWW7W"], blown: 0.9, skull: { x: -72, z: -6, way: deg(98), lean: -0.10, sunk: 1.4 }, jaws: [{ side: -18, back: 14, turn: -0.16 }] },
   // On its back, and the southern dune has taken its tail.
-  { long: 128, x: 8, z: 146, way: deg(-14), roll: PI - 0.22, up: 0.1, bend: 0.4, ribs: 0.42, skull: { x: 0, z: 94, way: deg(-38), lean: 0.5, sunk: 2.4 }, jaws: [{ side: 22, back: 10, turn: 0.3, sunk: 0.5 }] },
+  { long: 142, x: 8, z: 150, way: deg(-14), roll: PI - 0.22, up: 0.1, bend: 0.4, ribs: 0.42, skull: { x: 0, z: 94, way: deg(-38), lean: 0.5, sunk: 2.4 }, jaws: [{ side: 22, back: 10, turn: 0.3, sunk: 0.5 }] },
   // On its side: its ribs stand in a row like the arches of a cloister.
-  { long: 120, x: -122, z: 104, way: deg(48), roll: deg(74), up: 0.8, bend: -0.5, ribs: 0.14, skull: { x: -88, z: 64, way: deg(28), lean: -0.25, sunk: 1.8 }, jaws: [{ side: 20, back: 6, turn: 0.4, sunk: 0.6 }] },
+  { long: 134, x: -124, z: 104, way: deg(48), roll: deg(74), up: 0.8, bend: -0.5, ribs: 0.14, skull: { x: -88, z: 64, way: deg(28), lean: -0.25, sunk: 1.8 }, jaws: [{ side: 20, back: 6, turn: 0.4, sunk: 0.6 }] },
   // Nearly gone: only what stood highest looks out.
-  { long: 100, x: -152, z: 40, way: deg(82), roll: deg(16), up: 3.6, bend: 0.3, ribs: 0.5, blown: 1.5 },
-  { long: 110, x: 70, z: 94, way: deg(-62), roll: PI + 0.5, up: -0.3, bend: 0.5, ribs: 0.32, skull: { x: 24, z: 70, way: deg(-84), lean: 0.12, sunk: 2.2 } },
+  { long: 118, x: -156, z: 40, way: deg(82), roll: deg(24), up: 0.85, bend: 0.3, ribs: 0.5, blown: 0.8 },
+  { long: 124, x: 72, z: 94, way: deg(-62), roll: PI + 0.5, up: -0.3, bend: 0.5, ribs: 0.32, skull: { x: 24, z: 70, way: deg(-84), lean: 0.12, sunk: 2.2 } },
   // Towards the east, where the ground rises: on its side, its back to the sun.
-  { long: 136, x: 104, z: 24, way: deg(-82), roll: deg(-76), up: 0.6, bend: -0.35, ribs: 0.2, skull: { x: 48, z: 20, way: deg(-106), lean: 0.1, sunk: 1.4 }, jaws: [{ side: -20, back: 12, turn: -0.2 }] },
-  { long: 108, x: 116, z: -138, way: deg(224), roll: PI, up: -0.5, bend: -0.6, ribs: 0.72, skull: { x: 86, z: -104, way: deg(200), lean: -0.2, sunk: 2.8 } },
-  { long: 126, x: -24, z: -140, way: deg(172), roll: deg(73), up: 0.7, bend: 0.4, ribs: 0.22, skull: { x: -32, z: -80, way: deg(188), lean: 0.2, sunk: 1.8 }, jaws: [{ side: 21, back: 13, turn: 0.15 }] },
-  { long: 86, x: 42, z: -214, way: deg(190), roll: PI - 0.3, up: -0.1, bend: 0.8, ribs: 0.35, skull: { x: 38, z: -178, way: deg(170), sunk: 1.4 } },
+  { long: 150, x: 108, z: 24, way: deg(-82), roll: deg(-76), up: 0.6, bend: -0.35, ribs: 0.2, skull: { x: 48, z: 20, way: deg(-106), lean: 0.1, sunk: 1.4 }, jaws: [{ side: -20, back: 12, turn: -0.2 }] },
+  { long: 126, x: 118, z: -138, way: deg(224), roll: PI, up: -0.5, bend: -0.6, ribs: 0.72, skull: { x: 86, z: -104, way: deg(200), lean: -0.2, sunk: 2.8 } },
+  { long: 140, x: -26, z: -144, way: deg(172), roll: deg(73), up: 0.7, bend: 0.4, ribs: 0.22, skull: { x: -32, z: -80, way: deg(188), lean: 0.2, sunk: 1.8 }, jaws: [{ side: 21, back: 13, turn: 0.15 }] },
+  { long: 104, x: 42, z: -214, way: deg(190), roll: PI - 0.3, up: -0.1, bend: 0.8, ribs: 0.35, skull: { x: 38, z: -178, way: deg(170), sunk: 1.4 } },
   // One has gone up on the crest to the south-east. Whoever comes from there sees its ribs first, against the sky.
-  { long: 120, x: 118, z: 136, way: deg(-52), roll: PI, up: -1.4, bend: -0.15, ribs: 0.4, blown: 0.5 },
+  { long: 132, x: 120, z: 136, way: deg(-52), roll: PI, up: -1.4, bend: -0.15, ribs: 0.4, blown: 0.5 },
   // In the west only the thorns of its back look out of the sand, a row of old stones.
-  { long: 100, x: -228, z: 92, way: deg(64), roll: 0.06, up: 0.4, bend: 0.5, ribs: 1, blown: 0.6, skull: { x: -196, z: 76, way: deg(70), lean: 0.3, sunk: 3.8 } },
+  { long: 112, x: -214, z: 90, way: deg(64), roll: 0.06, up: 0.4, bend: 0.5, ribs: 1, blown: 0.6, skull: { x: -196, z: 76, way: deg(70), lean: 0.3, sunk: 3.8 } },
 ];
 /** All sand that the wind has blown together: a long bank against the ribs of each, a tail behind each skull, and a bank along each tail. */
 export function driftsOf(): Drift[] {
   const out: Drift[] = [], [wx, wz] = WIND_;
   WHALES.forEach((w, n) => {
     const k = w.long / OLDEST, f = [sin(w.way), -cos(w.way)], r = [cos(w.way), sin(w.way)], side = wx * r[0] + wz * r[1] > 0 ? -1 : 1, d = (q: number): number => rand2(n, q, 922), much = w.blown ?? 1, along = atan2(f[1], f[0]), lies = abs(cos(w.roll)) < 0.5 ? 0.55 : 1, off = side * (WIDE * 0.90 * lies + 1.5) * k;
-    out.push({ x: w.x + r[0] * off + f[0] * 8 * k * (d(1) - 0.5), z: w.z + r[1] * off + f[1] * 8 * k * (d(1) - 0.5), high: 6.4 * k * much * (0.8 + 0.4 * d(2)), wide: 13 * k, before: (30 + 14 * d(3)) * k, behind: (30 + 14 * d(4)) * k, way: along });
-    out.push({ x: w.x - r[0] * off * 0.8 - f[0] * 14 * k, z: w.z - r[1] * off * 0.8 - f[1] * 14 * k, high: 3.4 * k * much, wide: 11 * k, before: 20 * k, behind: 26 * k, way: along });
-    const t = along + PI - w.bend * 0.4; if (!w.level) out.push({ x: w.x - f[0] * 56 * k + r[0] * side * 5 * k, z: w.z - f[1] * 56 * k + r[1] * side * 5 * k, high: 3.2 * k * much, wide: 10 * k, before: 24 * k, behind: 26 * k, way: t });
-    if (w.skull) out.push({ x: w.skull.x + wx * 13 * k, z: w.skull.z + wz * 13 * k, high: 3.6 * k, wide: 14 * k, before: 15 * k, behind: 40 * k });
+    out.push({ x: w.x + r[0] * off + f[0] * 8 * k * (d(1) - 0.5), z: w.z + r[1] * off + f[1] * 8 * k * (d(1) - 0.5), high: 4.3 * k * much * (0.8 + 0.4 * d(2)), wide: 17 * k, before: (30 + 14 * d(3)) * k, behind: (30 + 14 * d(4)) * k, way: along });
+    out.push({ x: w.x - r[0] * off * 0.8 - f[0] * 14 * k, z: w.z - r[1] * off * 0.8 - f[1] * 14 * k, high: 2.9 * k * much, wide: 13 * k, before: 22 * k, behind: 30 * k, way: along });
+    const t = along + PI - w.bend * 0.4; if (!w.level) out.push({ x: w.x - f[0] * 56 * k + r[0] * side * 5 * k, z: w.z - f[1] * 56 * k + r[1] * side * 5 * k, high: 2.8 * k * much, wide: 11 * k, before: 26 * k, behind: 30 * k, way: t });
+    if (w.skull) out.push({ x: w.skull.x + wx * 13 * k, z: w.skull.z + wz * 13 * k, high: 3.1 * k, wide: 15 * k, before: 15 * k, behind: 46 * k });
     out.push(...(w.drifts ?? []));
   });
   for (const s of [-1, 1]) out.push({ x: GATE.x + cos(GATE.way) * GATE.half * s + wx * 4, z: GATE.z + sin(GATE.way) * GATE.half * s + wz * 4, high: 2.2, wide: 7.5, before: 8, behind: 22 });
@@ -123,15 +123,17 @@ export function blockOf(shape: ShapeName, o: Three, x_: Three, y_: Three, z_: Th
 
 /** A rib as it grows out of the back, `t` from 0 to 1: how far it is to its side and how far towards the belly. (Out in a wide bow, then in again to its tip: two of them make a pointed arch.) */
 export function ribAt(k: number, t: number): [number, number] {
-  const w = WIDTHS[k] * WIDE, l = LONGS[k], x0 = 2.0 * THICK * 0.86, end = 6.2 + (1 - l) * 13, u = 1 - t, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+  const w = WIDTHS[k] * WIDE, l = LONGS[k], x0 = 1.58 * THICK, end = 6.2 + (1 - l) * 13, u = 1 - t, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
   return [u * u * u * x0 + b1 * w * 1.13 + b2 * w * 1.27 + b3 * end, u * u * u * 0.2 + b1 * -0.6 + b2 * HIGH * 0.74 * l + b3 * HIGH * l];
 }
 
 /** A jaw: how far it bows out of the straight line between its ends, as a share of its length; half its height and half its thickness, and the flange before its thick end. */
 const JAW = 0.262 * OLDEST;
-const jawAt = (t: number): { bow: number; a: number; b: number; c: number } => ({ bow: 0.155 * (sin(PI * min(1, t * 1.02)) ** 0.85) * (1 - 0.25 * t) + 0.02 * t, a: 1.80 - 0.45 * sin(PI * t) + 0.55 * smooth(0.10, 0, t) - 0.45 * smooth(0.86, 1, t), b: 1.15 - 0.10 * t + 0.75 * smooth(0.07, 0, t), c: 1.9 * Math.exp(-(((t - 0.17) / 0.045) ** 2)) });
+/** (Round at both ends, thickest where it turned in the skull.) */
+const jawAt = (t: number): { bow: number; a: number; b: number; c: number } => { const e = sqrt(min(1, (t + 0.0015) / 0.022)) * sqrt(min(1, (1.002 - t) / 0.03)), j = jawBare(t); return { bow: j.bow, a: j.a * e, b: j.b * e, c: j.c * e }; };
+const jawBare = (t: number): { bow: number; a: number; b: number; c: number } => ({ bow: 0.155 * (sin(PI * min(1, t * 1.02)) ** 0.85) * (1 - 0.25 * t) + 0.02 * t, a: 1.80 - 0.45 * sin(PI * t) + 0.75 * smooth(0.09, 0.02, t) - 0.45 * smooth(0.86, 1, t), b: 1.15 - 0.10 * t + 0.95 * smooth(0.08, 0.02, t), c: 1.9 * Math.exp(-(((t - 0.17) / 0.045) ** 2)) });
 /** One jaw from its thick end `o` along `f`, bowing out towards `side`, scaled by `k`. */
-const jaw = (o: Three, f: Three, side: Three, k: number, dice: number, left = 1): Rod => { const up = cross(f, side); return rodOf("jaw", 26, (s) => { const t = s * left, j = jawAt(t), l = JAW * k; return { p: add(add(o, f, t * l), side, j.bow * l), u: up, a: j.a * k, b: j.b * k * (1 + 0.05 * noise(t * 5, dice * 40, 905)), c: j.c * k }; }, left < 1 ? 2 : 0, dice); };
+const jaw = (o: Three, f: Three, side: Three, k: number, dice: number, left = 1): Rod => { const up = cross(f, side); return rodOf("jaw", 34, (s) => { const t = (s < 0.12 ? s * 0.4 : 0.048 + (s - 0.12) / 0.88 * 0.952) * left, j = jawAt(t), l = JAW * k; return { p: add(add(o, f, t * l), side, j.bow * l), u: up, a: j.a * k, b: j.b * k * (1 + 0.05 * noise(t * 5, dice * 40, 905)), c: j.c * k }; }, left < 1 ? 2 : 0, dice); };
 
 /** A harpoon that sits in something: how long, how thick (m). And its rope, what is left of it: down to the sand in a bow, and on along it. */
 function harpoon(rods: Rod[], sand: Sand, p: Three, way: Three, long: number, dice: number, rope: number): void {
@@ -180,7 +182,7 @@ export function* bonesOf(n: number, sand: Sand): Generator<undefined, Skeleton> 
     // What is wholly under the sand is not there.
     const b = blocks[blocks.length - 1], s = SHAPES[shape]; let top = -1e9;
     for (let e = 0; e < 5; e++) { const q = e < 2 ? add(b.o, b.x_, (e ? 1 : -1) * s.x * b.size[0]) : e < 4 ? add(b.o, b.y_, (e === 2 ? s.y[1] : s.y[0]) * b.size[1]) : b.o; top = max(top, q[1] - sand(q[0], q[2])); }
-    if (top < 0.15 * k && b.o[1] + r - sand(b.o[0], b.o[2]) < 0.25) blocks.pop();
+    if (top < 0.9 * k && b.o[1] + r - sand(b.o[0], b.o[2]) < 0.1) blocks.pop();
   }
   yield;
   // Its ribs.
@@ -248,7 +250,7 @@ export function gateOf(sand: Sand): Skeleton {
   for (const side of [-1, 1] as const) {
     const fx = x + right[0] * side * half, fz = z + right[2] * side * half, y0 = sand(fx, fz) - 5.5, long = high + 5.5;
     // They bow outwards, and lean in to one another above.
-    rods.push(rodOf("jaw", 28, (t) => { const j = jawAt(t * 0.985), a = (0.02 + 0.93 * t ** 0.94) * PI / 2, off = side * (2.2 + (half - 2.2) * cos(a) ** 0.80 + 3.4 * sin(PI * min(1, t * 1.9)) * (1 - t)) , aft = 1.5 * side * t * t + 0.6 * sin(t * 4); return { p: [x + right[0] * off - right[2] * aft, y0 + long * sin(a) / sin(0.95 * PI / 2) * (side > 0 ? 0.965 : 1), z + right[2] * off + right[0] * aft], u: [-right[2], 0, right[0]], a: j.a * k * 1.1, b: j.b * k * 1.2, c: j.c * k * 0.7 }; }, 0, 0.3 + 0.4 * (side > 0 ? 1 : 0)));
+    rods.push(rodOf("jaw", 28, (t) => { const j = jawAt(0.03 + t * 0.965), a = (0.02 + 0.93 * t ** 0.94) * PI / 2, off = side * (2.2 + (half - 2.2) * cos(a) ** 0.80 + 3.4 * sin(PI * min(1, t * 1.9)) * (1 - t)) , aft = 1.5 * side * t * t + 0.6 * sin(t * 4); return { p: [x + right[0] * off - right[2] * aft, y0 + long * sin(a) / sin(0.95 * PI / 2) * (side > 0 ? 0.965 : 1), z + right[2] * off + right[0] * aft], u: [-right[2], 0, right[0]], a: j.a * k * 1.1, b: j.b * k * 1.2, c: j.c * k * 0.7 }; }, 0, 0.3 + 0.4 * (side > 0 ? 1 : 0)));
   }
   // What once bound them together: turns of rope near the top, an end that hangs down, and one that reaches across no longer.
   const on = (s: number, t: number): Three => { const r = rods[s], q = t * (r.n - 1), i = min(r.n - 2, Math.floor(q)), g = q - i, a = i * SIZE, b = a + SIZE; return [r.at[a] + (r.at[b] - r.at[a]) * g, r.at[a + 1] + (r.at[b + 1] - r.at[a + 1]) * g, r.at[a + 2] + (r.at[b + 2] - r.at[a + 2]) * g]; };
@@ -256,7 +258,7 @@ export function gateOf(sand: Sand): Skeleton {
   for (const [s, t0] of [[0, 0.905], [1, 0.93], [0, 0.60]] as const) ropes.push(rodOf("rope", 40, (t) => { const c = on(s, t0 + 0.022 * t), a = t * TAU * 3.5, r = 1.02 - 0.2 * (t0 > 0.8 ? 1 : 0); return { p: [c[0] + right[0] * cos(a) * r * 1.05 - right[2] * sin(a) * r * 1.35, c[1] + 0.10 * sin(a * 2), c[2] + right[2] * cos(a) * r * 1.05 + right[0] * sin(a) * r * 1.35], u: [0, 1, 0], a: 0.085, b: 0.085 }; }, 0, 0.5));
   for (const [s, t0, long, swing] of [[0, 0.91, 13, 0.9], [1, 0.94, 6.5, -0.7], [0, 0.61, 9, 0.5]] as const) { const c = on(s, t0); ropes.push(rodOf("rope", 12, (t) => ({ p: [c[0] - right[2] * 1.2 + swing * sin(t * 2.2) * 0.8, c[1] - long * t, c[2] + right[0] * 1.2 + swing * t * t * 0.7], u: [1, 0, 0], a: 0.07, b: 0.07 }), 2, 0.7)); }
   rods.push(...ropes);
-  harpoon(rods, sand, [x + right[0] * 13, sand(x + right[0] * 13, z + right[2] * 13) - 0.8, z + right[2] * 13], [0.3, 0.9, 0.35], 7.8, 0.15, 14);
+  harpoon(rods, sand, [x + 10, sand(x + 10, z + 21) - 0.8, z + 21], [0.3, 0.9, 0.35], 7.8, 0.15, 14);
   return gather(rods, [], 170, 0.5);
 }
 export function tuskOf(sand: Sand): Skeleton {
@@ -265,4 +267,3 @@ export function tuskOf(sand: Sand): Skeleton {
 }
 /** How many skeletons there are in all. */
 export const MANY = WHALES.length + 2;
-void atan2; void sqrt;

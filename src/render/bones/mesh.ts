@@ -1,7 +1,7 @@
 // Puts a skeleton together as one mesh, from the same numbers that stop whoever flies into it: every rod as a hose of rings, every body from a skin that has been cut once. What lies under the sand is left out.
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
 import { SIZE, type Block, type Rod } from "../../world/bones-form";
-import { SHAPES, type ShapeName } from "../../world/bones-shape";
+import { brokenAt, SHAPES, type ShapeName } from "../../world/bones-shape";
 import { noise, rand2 } from "../../world/noise";
 import { late, rest } from "../../world/steps";
 import { cut, type Skin } from "./cut";
@@ -11,8 +11,8 @@ export type Level = 0 | 1 | 2 | 3;
 /** What it is made of: as the last of the four small numbers of a point (see `look.glsl.ts`). */
 export const BONE = 0, IRON = 1, ROPE = 2, BODY = 3;
 /** Side of the cubes a skin can be cut with, in the bone's own metres, how much it is fattened there (or what is thin would fall apart), and how far it hides its own sky; and how large those cubes should be in the world at each level (m). A small whale does with fewer of them. */
-const JOINTS = { cubes: [0.22, 0.31, 0.45, 0.66, 0.95], fat: [0, 0.01, 0.03, 0.07, 0.12] } as const, HEADS = { cubes: [0.50, 0.75, 1.1, 1.7, 2.8], fat: [0, 0.02, 0.07, 0.25, 0.60] } as const, SMALL = { cubes: [0.08, 0.10, 0.13, 0.24, 0.4], fat: [0, 0, 0, 0.02, 0.05] } as const;
-const REACH: Record<ShapeName, number> = { skull: 5, chest: 1.1, loin: 1.1, tail: 0.9, ear: 0.35 }, WANTED = [0.50, 1.05, 1.95, 3.2] as const;
+const JOINTS = { cubes: [0.26, 0.37, 0.52, 0.72, 0.95], fat: [0, 0.01, 0.04, 0.08, 0.12] } as const, HEADS = { cubes: [0.55, 0.82, 1.2, 1.75, 2.8], fat: [0, 0.02, 0.08, 0.26, 0.60] } as const, SMALL = { cubes: [0.08, 0.10, 0.13, 0.24, 0.4], fat: [0, 0, 0, 0.02, 0.05] } as const;
+const REACH: Record<ShapeName, number> = { skull: 5, chest: 1.1, loin: 1.1, tail: 0.9, ear: 0.35 }, WANTED = [0.62, 1.30, 2.2, 3.4] as const;
 const ladder = (shape: ShapeName): typeof JOINTS | typeof HEADS | typeof SMALL => shape === "skull" ? HEADS : shape === "ear" ? SMALL : JOINTS;
 /** Which of those cubes a bone of a size gets at a level. */
 export const stepOf = (b: Block, level: Level): number => { const { cubes } = ladder(b.shape), want = WANTED[level] / b.size[0] * (b.shape === "ear" ? 0.10 : 1) * 1.12; if (level > 1 && ladder(b.shape) === JOINTS && (level > 2 || b.size[0] < 1.7)) return PLAIN; let k = 0; while (k < 4 && cubes[k + 1] <= want) k++; return k; };
@@ -30,42 +30,28 @@ function plain(shape: ShapeName): Skin {
   return { points: at.length / 3, at: Float32Array.from(at), normal: Float32Array.from(normal), open: new Float32Array(at.length / 3).fill(0.9), faces: Uint32Array.from(faces) };
 }
 /** Rings round and along a rib, a jaw, a harpoon, a rope at each level. */
-const ROUND = { rib: [10, 6, 4, 3], jaw: [14, 8, 5, 4], chip: [6, 4, 3, 3], iron: [6, 4, 3, 3], rope: [5, 3, 3, 3] } as const, RINGS = { rib: [20, 11, 7, 4], jaw: [26, 15, 9, 6], chip: [4, 3, 2, 2], iron: [4, 2, 1, 1], rope: [1, 0.7, 0.4, 0.2] } as const;
+const ROUND = { rib: [9, 6, 4, 3], jaw: [14, 8, 5, 4], chip: [6, 4, 3, 3], iron: [6, 4, 3, 3], rope: [5, 3, 3, 3] } as const, RINGS = { rib: [18, 9, 6, 4], jaw: [28, 14, 8, 5], chip: [4, 3, 2, 2], iron: [4, 2, 1, 1], rope: [1, 0.7, 0.4, 0.2] } as const;
 
 const { abs, cos, hypot, max, min, PI, sin } = Math;
 const smooth = (a: number, b: number, x: number): number => { const t = min(1, max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** A skin with all that never changes about it: metres along the grain and across it on every side of it (a point on an edge between two sides is there twice), how thin it is there, how porous. */
-interface Coat { points: number; at: Float32Array; normal: Float32Array; how: Float32Array; skin: Float32Array; faces: Uint32Array }
+/** A skin with all that never changes about it: how open to the sky it is, how porous, how thin. */
+interface Coat { points: number; at: Float32Array; normal: Float32Array; how: Float32Array; faces: Uint32Array }
 const coats = new Map<string, Coat>();
 /** In small steps; the second time it costs nothing. */
 export function* coatOf(shape: ShapeName, fine: number): Generator<undefined, Coat> {
   const key = shape + fine, known = coats.get(key); if (known) return known;
-  const s = SHAPES[shape], big = shape === "skull", amp = big ? 0.13 : 0.022, often = big ? 0.42 : 2.1;
-  const c = fine === PLAIN ? plain(shape) : yield* cut(s, ladder(shape).cubes[fine], ladder(shape).fat[fine], REACH[shape], fine > 2 ? undefined : (x, y, z) => amp * (noise(x * often + z * 0.13 + 9, y * often, 931) + 0.6 * noise(z * often * 0.7, x * often * 1.9 + y, 932)));
-  // On which side one looks at it: the grain runs along the back, but out along the wings and up along the thorn.
-  const { faces, at, normal } = c, map = new Map<number, number>(), from: number[] = [], sides: number[] = [], out = new Uint32Array(faces.length);
-  for (let i = 0; i < faces.length; i += 3) {
-    if (i % 900 === 0 && late()) yield* rest();
-    let nx = 0, ny = 0, nz = 0, x = 0, y = 0, z = 0; for (let k = 0; k < 3; k++) { const p = faces[i + k] * 3; nx += normal[p]; ny += normal[p + 1]; nz += normal[p + 2]; x += at[p] / 3; y += at[p + 1] / 3; z += at[p + 2] / 3; }
-    const wing = big ? abs(x) > 7.4 && z > 5 : shape !== "ear" && abs(x) > 1.15 && y < 1.1, thorn = !big && shape !== "ear" && y > 2.0, ax = abs(nx), ay = abs(ny), az = abs(nz);
-    // (0 to 2: seen from the side, from above, from an end. And 4 more for each other way of the grain.)
-    const side = (ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2) + (wing ? 4 : thorn ? 8 : 0);
-    for (let k = 0; k < 3; k++) { const p = faces[i + k], q = p * 16 + side; let to = map.get(q); if (to === undefined) { to = from.length; map.set(q, to); from.push(p); sides.push(side); } out[i + k] = to; }
-  }
-  yield* rest();
-  const n = from.length, coat: Coat = { points: n, at: new Float32Array(n * 3), normal: new Float32Array(n * 3), how: new Float32Array(n * 3), skin: new Float32Array(n * 2), faces: out };
+  // (Uneven as anything that has lain outside for so long: large dents, and ridges and grooves between them.)
+  const s = SHAPES[shape], big = shape === "skull", amp = big ? 0.17 : 0.030, often = big ? 0.42 : 2.1, worn = (x: number, y: number, z: number): number => amp * (noise(x * often + z * 0.13 + 9, y * often, 931) + 0.6 * noise(z * often * 0.7, x * often * 1.9 + y, 932) + (fine < 2 ? 0.55 * (abs(noise(x * often * 2.9 + y * 0.8, z * often * 1.7 - y * 0.6, 937)) - 0.3) : 0));
+  const c = fine === PLAIN ? plain(shape) : yield* cut(s, ladder(shape).cubes[fine], ladder(shape).fat[fine], REACH[shape], fine > 2 ? undefined : worn), { at, normal, points: n } = c, how = new Float32Array(n * 3), deep = big ? 0.8 : 0.36;
   for (let k = 0; k < n; k++) {
     if (k % 60 === 0 && late()) yield* rest();
-    const p = from[k] * 3, x = at[p], y = at[p + 1], z = at[p + 2], nx = normal[p], ny = normal[p + 1], nz = normal[p + 2], side = sides[k], grain = side >> 2, plane = side & 3, deep = big ? 1.1 : 0.42;
-    coat.at.set([x, y, z], k * 3); coat.normal.set([nx, ny, nz], k * 3);
-    // How thick it is behind the surface: through a thin edge a low sun shines.
-    const thick = -s.at(x - nx * deep, y - ny * deep, z - nz * deep), end = !big && abs(nz) > 0.8 && hypot(x, y) < 1.0;
-    coat.how.set([c.open[from[k]], end ? 0.55 : big ? 0 : 0.10 * smooth(0.9, 1.0, abs(x)), smooth(deep * 0.55, -deep * 0.35, thick)], k * 3);
-    const along = grain === 1 ? x : grain === 2 ? y : z;
-    coat.skin.set(grain === 0 ? [plane === 2 ? y : along, plane === 0 ? y : x] : grain === 1 ? [along, plane === 1 ? z : plane === 2 ? y : z + y] : [along, plane === 0 ? z : plane === 2 ? x : z], k * 2);
+    const p = k * 3, x = at[p], y = at[p + 1], z = at[p + 2], nx = normal[p], ny = normal[p + 1], nz = normal[p + 2];
+    // How thick it is behind the surface: through a thin edge a low sun shines. And the faces of the drums are porous, and wherever something has broken off.
+    const thick = -s.at(x - nx * deep, y - ny * deep, z - nz * deep), porous = big ? smooth(0.75, 0.05, brokenAt(x, y, z)) : shape === "ear" ? 0 : abs(nz) > 0.7 && hypot(x, y) < 1.05 ? 0.42 : 0;
+    how[p] = c.open[k]; how[p + 1] = porous; how[p + 2] = smooth(deep * 0.45, -deep * 0.30, thick);
   }
-  coats.set(key, coat);
+  const coat: Coat = { points: n, at, normal, how, faces: c.faces }; coats.set(key, coat);
   return coat;
 }
 /** Gives back the memory of all of them. */
@@ -74,10 +60,11 @@ export const undress = (): void => coats.clear();
 /** Points are collected here and then handed on in smaller numbers. */
 const MOST = 60000, CORNERS = 330000;
 let A = new Float32Array(0), N = new Float32Array(0), S = new Float32Array(0), H = new Float32Array(0), F = new Uint32Array(0), points = 0, corners = 0;
+/** (`u`, `v`: metres along a rod and round it; or with `w` a place in a body's own space.) */
 let lost = 0;
-const point = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, open: number, porous: number, thin: number, tone: number, kind: number): number => {
+const point = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number, open: number, porous: number, thin: number, tone: number, kind: number, w = 0): number => {
   if (points >= MOST) { lost++; return MOST - 1; }
-  const k = points++, a = k * 3, b = k * 2, c = k * 5; A[a] = x; A[a + 1] = y; A[a + 2] = z; N[a] = nx; N[a + 1] = ny; N[a + 2] = nz; S[b] = u; S[b + 1] = v; H[c] = open; H[c + 1] = porous; H[c + 2] = thin; H[c + 3] = tone; H[c + 4] = kind;
+  const k = points++, a = k * 3, b = k * 2, c = k * 6; A[a] = x; A[a + 1] = y; A[a + 2] = z; N[a] = nx; N[a + 1] = ny; N[a + 2] = nz; S[b] = u; S[b + 1] = v; H[c] = open; H[c + 1] = porous; H[c + 2] = thin; H[c + 3] = tone; H[c + 4] = kind; H[c + 5] = w;
   return k;
 };
 const face = (a: number, b: number, c: number): void => { if (corners + 3 > CORNERS) { lost++; return; } F[corners++] = a; F[corners++] = b; F[corners++] = c; };
@@ -89,7 +76,7 @@ const DEEP = 0.45;
 
 /** A body: its coat, stretched, turned and put where it lies. */
 function* layBlock(b: Block, coat: Coat, sand: Sand, level: Level): Generator<undefined, void> {
-  const { o, x_, y_, z_, size } = b, n = coat.points, to = new Int32Array(n).fill(-1), over = new Float32Array(n), P = new Float32Array(n * 3), mean = b.shape === "skull" ? size[0] : (size[0] + size[2]) / 2, kind = BODY;
+  const { o, x_, y_, z_, size } = b, n = coat.points, to = new Int32Array(n).fill(-1), over = new Float32Array(n), P = new Float32Array(n * 3);
   for (let k = 0; k < n; k++) {
     if (k % 200 === 0 && late()) yield* rest();
     const x = coat.at[k * 3] * size[0], y = coat.at[k * 3 + 1] * size[1], z = coat.at[k * 3 + 2] * size[2], wx = o[0] + x_[0] * x + y_[0] * y + z_[0] * z, wy = o[1] + x_[1] * x + y_[1] * y + z_[1] * z, wz = o[2] + x_[2] * x + y_[2] * y + z_[2] * z;
@@ -101,13 +88,13 @@ function* layBlock(b: Block, coat: Coat, sand: Sand, level: Level): Generator<un
     if (i % 600 === 0 && late()) yield* rest();
     for (const k of [a, c, d]) if (to[k] < 0) {
       const nx = coat.normal[k * 3] / size[0], ny = coat.normal[k * 3 + 1] / size[1], nz = coat.normal[k * 3 + 2] / size[2], l = 1 / hypot(nx, ny, nz), X = (x_[0] * nx + y_[0] * ny + z_[0] * nz) * l, Y = (x_[1] * nx + y_[1] * ny + z_[1] * nz) * l, Z = (x_[2] * nx + y_[2] * ny + z_[2] * nz) * l;
-      to[k] = point(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], X, Y, Z, coat.skin[k * 2] * mean + b.dice * 60, coat.skin[k * 2 + 1] * mean + b.dice * 37, coat.how[k * 3] * grounded(over[k], Y), coat.how[k * 3 + 1], coat.how[k * 3 + 2] * (b.shape === "skull" ? 0.8 : 0.55), b.dice, kind);
+      to[k] = point(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], X, Y, Z, coat.at[k * 3] * size[0], coat.at[k * 3 + 1] * size[1], coat.how[k * 3] * grounded(over[k], Y), coat.how[k * 3 + 1], coat.how[k * 3 + 2] * (b.shape === "skull" ? 0.75 : 0.6), b.dice, BODY, coat.at[k * 3 + 2] * size[2]);
     }
     face(to[a], to[c], to[d]);
   }
 }
 /** How much sky the sand leaves to what stands close over it. */
-const grounded = (over: number, ny: number): number => 1 - 0.42 * (1 - smooth(-0.2, 1.6, over)) * (1 - 0.5 * max(0, ny));
+const grounded = (over: number, ny: number): number => 1 - 0.60 * (1 - smooth(-0.2, 1.5, over)) * (1 - 0.6 * max(0, ny));
 
 const P0 = [0, 0, 0], C = new Float64Array(SIZE), D = new Float64Array(3);
 /** A rod at a share of its length: all its numbers in `C` (a smooth line through its points), its direction in `D`. */
@@ -161,7 +148,7 @@ export interface Lump { geometry: BufferGeometry; ball: Sphere; /** How many met
 export function* build(rods: readonly Rod[], blocks: readonly Block[], ball: Sphere, sand: Sand, level: Level, chips: number): Generator<undefined, Lump> {
   // (What each needs is cut before anything is laid down: nobody else may use the same room meanwhile.)
   const own = new Map<Block, Coat>(); for (const b of blocks) if (!(b.shape === "ear" && level > 1)) own.set(b, yield* coatOf(b.shape, stepOf(b, level)));
-  if (!A.length) { A = new Float32Array(MOST * 3); N = new Float32Array(MOST * 3); S = new Float32Array(MOST * 2); H = new Float32Array(MOST * 5); F = new Uint32Array(CORNERS); }
+  if (!A.length) { A = new Float32Array(MOST * 3); N = new Float32Array(MOST * 3); S = new Float32Array(MOST * 2); H = new Float32Array(MOST * 6); F = new Uint32Array(CORNERS); }
   points = corners = 0; yield* rest();
   for (const b of blocks) { const coat = own.get(b); if (coat) yield* layBlock(b, coat, sand, level); }
   for (const r of rods) { if (r.part === "rope" && level > 1 || r.part === "iron" && level > 2) continue; if (late()) yield* rest(); layRod(r, sand, level); }
@@ -170,7 +157,7 @@ export function* build(rods: readonly Rod[], blocks: readonly Block[], ball: Sph
   const n = points, step = ball.radius * 1.02 / 32767, at = new Int16Array(n * 4), normal = new Int8Array(n * 4), skin = new Int16Array(n * 2), how = new Uint8Array(n * 4), { x, y, z } = ball.center, byte = (v: number): number => Math.round(255 * min(1, max(0, v)));
   for (let k = 0; k < n; k++) {
     if (k % 1500 === 1499 && late()) yield* rest();
-    const a = k * 3, b = k * 4, c = k * 5; at[b] = (A[a] - x) / step; at[b + 1] = (A[a + 1] - y) / step; at[b + 2] = (A[a + 2] - z) / step; at[b + 3] = 0; normal[b] = N[a] * 127; normal[b + 1] = N[a + 1] * 127; normal[b + 2] = N[a + 2] * 127; normal[b + 3] = 127 * min(1, max(0, H[c + 2]));
+    const a = k * 3, b = k * 4, c = k * 6; at[b] = (A[a] - x) / step; at[b + 1] = (A[a + 1] - y) / step; at[b + 2] = (A[a + 2] - z) / step; at[b + 3] = H[c + 5] * 128; normal[b] = N[a] * 127; normal[b + 1] = N[a + 1] * 127; normal[b + 2] = N[a + 2] * 127; normal[b + 3] = 127 * min(1, max(0, H[c + 2]));
     skin[k * 2] = S[k * 2] * 128; skin[k * 2 + 1] = S[k * 2 + 1] * 128; how[b] = byte(H[c]); how[b + 1] = byte(H[c + 1]); how[b + 2] = byte(H[c + 3]); how[b + 3] = H[c + 4] * 64;
   }
   yield* rest();

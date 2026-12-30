@@ -1,6 +1,6 @@
 // The graveyard of whales as one sees it. It is put together out of sight, a little in every picture, while one is still kilometres away: everything three times, for from afar, for the air and for low flight; and what one stands before
 // a fourth time, as finely as it gets, when one comes there. Whoever flies elsewhere has nothing of it: neither its shaders nor its pictures.
-import { BufferAttribute, BufferGeometry, Frustum, GLSL3, LOD, Matrix4, Mesh, ShaderMaterial, Sphere, Vector3, type IUniform, type Object3D, type PerspectiveCamera, type WebGLRenderer } from "three";
+import { BufferAttribute, BufferGeometry, Frustum, GLSL3, LOD, Matrix4, Mesh, ShaderMaterial, Sphere, Vector2, Vector3, type IUniform, type Object3D, type PerspectiveCamera, type WebGLRenderer } from "three";
 import { isBones, REACH, type BonesPlace } from "../../world/bones";
 import { MIDDLE, type Block, type Rod } from "../../world/bones-form";
 import { height } from "../../world/dunes";
@@ -8,6 +8,7 @@ import { placesNear } from "../../world/places";
 import { late, rest } from "../../world/steps";
 import type { PerLevel, Quality } from "../stage";
 import { createCast, TALL, WIDE } from "./cast";
+import { footMaterial, layFeet } from "./foot";
 import { FRAGMENT, VERTEX } from "./look.glsl";
 import { ballOf, build, undress, type Level, type Lump } from "./mesh";
 import { createSkin, type BoneSkin } from "./skin";
@@ -15,11 +16,11 @@ import { createSkin, type BoneSkin } from "./skin";
 /** From here on it is worked at, from here on it is seen (it grows out of the sand on the way between the two, while it is smaller than a point), and from here on it is forgotten again (m). */
 const AHEAD = 6800, SEEN = [4600, 5200] as const, GONE = 9500;
 /** Up to so far from a skeleton it is drawn in each of its levels, for each level of quality (m). */
-export const FINELY: PerLevel = [16, 26, 40, 52, 120], CLEARLY: PerLevel = [90, 130, 190, 240, 560], PLAINLY: PerLevel = [330, 430, 600, 740, 1700];
+export const FINELY: PerLevel = [16, 26, 40, 52, 120], CLEARLY: PerLevel = [70, 100, 140, 180, 560], PLAINLY: PerLevel = [280, 380, 520, 680, 1700];
 /** Time for all of it in one picture (ms). As many of them are there in their finest form at once. */
-const BUDGET = 1.4, FINEST = 4;
+const BUDGET = 1.4, FINEST = 3;
 /** Flakes round each. */
-const CHIPS = 46;
+const CHIPS = 40;
 
 export interface Bones {
   group: Object3D;
@@ -42,9 +43,9 @@ interface Piece { rods: Rod[]; blocks: Block[]; ball: Sphere; lumps: (Lump | nul
 /** `sand`: the sand's own uniforms. `early`: builds a shader beside the pictures before it is needed. */
 export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGLRenderer | null; early(things: Object3D): Promise<void>; level?: Quality }): Bones {
   const group = new Watcher(look), numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false, points: 0, drawn: 0 }, cast = createCast(o.renderer, o.sand);
-  let level: Quality = o.level ?? 2, place: BonesPlace | null = null, skin: BoneSkin | null = null, material: ShaderMaterial | null = null, pieces: Piece[] = [], shade: BufferGeometry | null = null;
+  let level: Quality = o.level ?? 2, place: BonesPlace | null = null, skin: BoneSkin | null = null, material: ShaderMaterial | null = null, pieces: Piece[] = [], shade: BufferGeometry | null = null, feet: Mesh<BufferGeometry, ShaderMaterial> | null = null;
   let work: Generator<undefined, void> | null = null, state: "none" | "builds" | "waits" | "there" = "none", since = 0, owed = 0, ground = 45, finer: { of: Piece; run: Generator<undefined, Lump> } | null = null;
-  const rise = { value: 0 }, fine = { value: 1 }, eye = new Vector3();
+  const rise = { value: 0 }, fine = { value: 1 }, seen = { value: 1 }, yard = { value: new Vector2() }, eye = new Vector3();
   /** Its sand, measured once: a point every four metres. */
   const N = 160, CELL = 4, net = new Float32Array((N + 1) * (N + 1)), sandAt = (x: number, z: number): number => { const u = Math.min(N - 0.001, Math.max(0, x / CELL + N / 2)), v = Math.min(N - 0.001, Math.max(0, z / CELL + N / 2)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * (N + 1) + i; return (net[k] * (1 - f) + net[k + 1] * f) * (1 - g) + (net[k + N + 1] * (1 - f) + net[k + N + 2] * f) * g; };
 
@@ -68,6 +69,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
     const at = new Float32Array(points * 3), index = new Uint32Array(corners); let a = 0, b = 0;
     for (const { lumps, ball: { center: m } } of pieces) { const { geometry: g, step } = lumps[2]!, from = g.getAttribute("aAt").array, i = g.index!.array, zero = a / 3; for (let q = 0; q < from.length; q += 4) { at[a++] = m.x + from[q] * step; at[a++] = m.y + from[q + 1] * step; at[a++] = m.z + from[q + 2] * step; } for (let q = 0; q < i.length; q++) index[b++] = i[q] + zero; if (late()) yield* rest(); }
     shade = new BufferGeometry(); shade.setAttribute("position", new BufferAttribute(at, 3)); shade.setIndex(new BufferAttribute(index, 1));
+    feet = new Mesh(yield* layFeet(all, sandAt), footMaterial(o.sand, { ...cast.own, uYard: yard, uSeen: seen })); feet.frustumCulled = false; feet.matrixAutoUpdate = false; feet.renderOrder = 0.13; feet.visible = false; group.add(feet); // (after the sand, and before what stands on it)
     for (const q of pieces) { q.mesh.geometry = q.lumps[3]!.geometry; group.add(q.mesh); }
     numbers.points = pieces.reduce((n, q) => n + q.lumps.reduce((m, l) => m + (l?.points ?? 0), 0), 0);
   }
@@ -76,7 +78,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
 
   function forget(): void {
     for (const q of pieces) { for (const l of q.lumps) l?.geometry.dispose(); group.remove(q.mesh); }
-    pieces = []; shade?.dispose(); shade = null; skin?.dispose(); skin = null; material?.dispose(); material = null; work = null; finer = null; state = "none"; place = null; undress();
+    pieces = []; shade?.dispose(); shade = null; if (feet) { group.remove(feet); feet.geometry.dispose(); feet.material.dispose(); feet = null; } skin?.dispose(); skin = null; material?.dispose(); material = null; work = null; finer = null; state = "none"; place = null; undress();
   }
   function go(until: number): boolean {
     while (work) { if (work.next().done) { work = null; if (state === "builds" && warming) state = "there"; /* (behind the loading screen the first picture may take its time) */ else if (state === "builds") { state = "waits"; void o.early(group).then(() => { if (state === "waits") { state = "there"; since = 0; } }); } } if (performance.now() >= until) return !work; }
@@ -94,7 +96,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
   function look(camera: PerspectiveCamera): void {
     if (state !== "there") return;
     eye.setFromMatrixPosition(camera.matrixWorld); cast.hand();
-    frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); numbers.triangles = numbers.calls = 0;
+    frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); numbers.triangles = feet?.visible ? feet.geometry.index!.count / 3 : 0; numbers.calls = feet?.visible ? 1 : 0;
     for (const q of pieces) { if (!q.mesh.visible) continue; ball.center.copy(q.mesh.position); ball.radius = q.ball.radius; if (frustum.intersectsSphere(ball)) { numbers.calls++; numbers.triangles += q.lumps[q.level]!.triangles; } }
   }
   let warming = false;
@@ -115,6 +117,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
           const keeps = (to: number, l: Level): boolean => q.far < to * (q.level <= l ? 1.12 : 1), to: Level = q.lumps[0] && keeps(FINELY[level], 0) ? 0 : keeps(CLEARLY[level], 1) ? 1 : keeps(PLAINLY[level], 2) ? 2 : 3;
           if (to !== q.level || q.mesh.scale.x === 1) choose(q, to); q.mesh.visible = sunk < 1;
         }
+        yard.value.set(MIDDLE.x - at.x, MIDDLE.z - at.z); seen.value = 1 - sunk; if (feet) feet.visible = sunk < 1 && far < REACH + 800;
         eye.set(x - at.x, y, z - at.z); cast.update(shade, o.sand.uLamp.value as Vector3, eye, at, ground, sunk < 1 ? 1 - sunk : 0); numbers.drawn = cast.drawn;
       }
       numbers.build = performance.now() - began; numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
@@ -129,4 +132,3 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
   model.setLevel(level);
   return model;
 }
-void REACH;

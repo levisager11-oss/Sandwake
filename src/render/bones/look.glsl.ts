@@ -6,19 +6,19 @@ import { STREWN_GLSL } from "../slim";
 import { TORCH_GLSL } from "../torch";
 
 /** Metres after which a picture is repeated: a rib's along the grain and across it, from close by and from afar; that of all else; and that of the inside. */
-const NEAR = [8.6, 3.2], WIDE = [43, 16], SHELL = [6.8, 29], COMB = 1.35;
+const NEAR = [8.6, 3.2], WIDE = [43, 16], SHELL = [6.8, 29], COMB = 0.80;
 const f = (v: number): string => v.toFixed(4);
 
 export const VERTEX = PLACE_GLSL + /* glsl */`
-in vec4 aAt, aNormal, aHow; in vec2 aSkin; // where (in steps of its own); the way out, and how thin; how open to the sky, how porous, its tone, what it is; metres along the grain and across it
+in vec4 aAt, aNormal, aHow; in vec2 aSkin; // where (in steps of its own; the fourth belongs to aSkin); the way out, and how thin; how open to the sky, how porous, its tone, what it is; of a rod: metres along the grain and round it; of a body: where in its own space
 uniform float uRise; // so far it is still under the sand (m)
-out vec3 vPos, vNormal, vLie; out vec2 vSkin; out vec4 vHow; flat out int vWhat;
+out vec3 vPos, vNormal, vLie, vSkin; out vec4 vHow; flat out int vWhat;
 void main() {
   vec3 p = (modelMatrix * vec4(aAt.xyz, 1.0)).xyz; p.y -= uRise;
   float over = p.y - sandAt(p.xz); vec4 l = textureLod(uLight, mapped(p.xz), 0.0);
   // (What stands high over the ground sees the sun over the next dune sooner than the sand below it.)
   float horizon = mix(l.x, l.y, uBlend) - max(over, 0.0) / 250.0;
-  vLie = vec3(smoothstep(-uSunSoft, uSunSoft, uSunSlope - horizon), over, aNormal.w); vPos = p; vNormal = aNormal.xyz; vSkin = aSkin / 128.0; vHow = aHow; vWhat = int(aHow.w * 4.0 + 0.1);
+  vLie = vec3(smoothstep(-uSunSoft, uSunSoft, uSunSlope - horizon), over, aNormal.w); vPos = p; vNormal = aNormal.xyz; vSkin = vec3(aSkin, aAt.w) / 128.0; vHow = aHow; vWhat = int(aHow.w * 4.0 + 0.1);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -26,7 +26,7 @@ void main() {
 export const FRAGMENT = LIT_GLSL + STREWN_GLSL + TORCH_GLSL + /* glsl */`
 uniform sampler2D uOutside, uShell, uInside; uniform highp sampler2D uRuinMap; uniform mat4 uRuinSun; uniform vec3 uRuinReal; // (the true width, height and depth of that picture, m)
 uniform float uOwnSun, uFine;
-in vec3 vPos, vNormal, vLie; in vec2 vSkin; in vec4 vHow; flat in int vWhat;
+in vec3 vPos, vNormal, vLie, vSkin; in vec4 vHow; flat in int vWhat;
 out vec4 oColour;
 // Share of the sun that gets past the other bones. "out_": so far towards the light it is asked.
 float past(vec3 p, float out_, float dice) {
@@ -39,34 +39,46 @@ float past(vec3 p, float out_, float dice) {
 }
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal), N = G; float over = vLie.y, thin = vLie.z, open = vHow.x;
-  vec3 dx = dFdx(vPos), dy = dFdy(vPos); vec2 sx = dFdx(vSkin), sy = dFdy(vSkin); vec3 c;
+  vec3 dx = dFdx(vPos), dy = dFdy(vPos), ox = dFdx(vSkin), oy = dFdy(vSkin), c; vec2 at = vSkin.xy, sx = ox.xy, sy = oy.xy;
   float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), shut = 0.0;
   if (vWhat == 1) {
     // Iron that was wrought a hundred years ago: more rust than iron.
-    vec4 a = textureGrad(uShell, vSkin * 0.9, sx * 0.9, sy * 0.9); c = mix(vec3(0.120, 0.066, 0.045), vec3(0.300, 0.155, 0.080), smoothstep(0.4, 0.8, a.w)) * (0.55 + 0.6 * a.z); thin = 0.0;
+    vec4 a = textureGrad(uShell, at * 0.9, sx * 0.9, sy * 0.9); c = mix(vec3(0.120, 0.066, 0.045), vec3(0.300, 0.155, 0.080), smoothstep(0.4, 0.8, a.w)) * (0.55 + 0.6 * a.z); thin = 0.0;
   } else if (vWhat == 2) {
     float twist = 0.5 + 0.5 * sin(vSkin.x * 42.0 + vSkin.y * 9.0); c = mix(vec3(0.20, 0.155, 0.105), vec3(0.46, 0.385, 0.285), mix(0.6, twist, smoothstep(26.0, 8.0, dist))); thin = 0.0;
   } else {
     // (Asked for with the steps worked out before: within a question no card has to know them.)
-    bool body = vWhat == 3; vec2 u = body ? vec2(${f(1 / SHELL[0])}) : vec2(${f(1 / NEAR[0])}, ${f(1 / NEAR[1])}), w = body ? vec2(${f(1 / SHELL[1])}) : vec2(${f(1 / WIDE[0])}, ${f(1 / WIDE[1])}); vec4 a, b;
-    if (body) { a = textureGrad(uShell, vSkin * u, sx * u, sy * u); b = textureGrad(uShell, vSkin * w + 0.31, sx * w, sy * w); } else { a = textureGrad(uOutside, vSkin * u, sx * u, sy * u); b = textureGrad(uOutside, vSkin * w + 0.31, sx * w, sy * w); }
-    float close = 1.0 - smoothstep(60.0, 220.0, dist), porous = vHow.y; vec2 push = (b.xy - 0.498) * 1.0 + (a.xy - 0.498) * 1.25 * close; float deep = min(1.0, mix(1.0, a.z * 1.36, close)) * min(1.0, b.z * 1.36);
-    float tone = (a.w - 0.62) * 0.9 + (b.w - 0.62) * 1.5 + (vHow.z - 0.5) * 0.30;
+    bool body = vWhat == 3; vec4 a, b; vec2 at2 = at, sx2 = sx, sy2 = sy; float other = 0.0;
+    if (body) {
+      // Laid on from the two sides it faces most. Which way that is in its own space follows from how the picture's own steps lie there.
+      vec3 n = cross(dx, dy); float q = 1.0 / max(dot(n, n), 1e-20); vec3 own = abs(ox * (dot(G, cross(dy, n)) * q) + oy * (dot(G, cross(n, dx)) * q) + cross(ox, oy) * (dot(G, n) * q));
+      own = own / max(own.x + own.y + own.z, 1e-6) + vec3(0.02, 0.01, 0.0); vec3 k = own.x > own.y ? own.x > own.z ? vec3(0.0, own.y > own.z ? 1.0 : 2.0, 0.0) : vec3(2.0, 0.0, 0.0) : own.y > own.z ? vec3(1.0, own.x > own.z ? 0.0 : 2.0, 0.0) : vec3(2.0, 1.0, 0.0);
+      float w1 = k.x < 0.5 ? own.x : k.x < 1.5 ? own.y : own.z, w2 = k.y < 0.5 ? own.x : k.y < 1.5 ? own.y : own.z; other = smoothstep(0.0, 1.0, 0.5 - (w1 - w2) * 3.2);
+      // (0: from its side, 1: from above, 2: from its end.)
+      at = k.x < 0.5 ? vSkin.zy : k.x < 1.5 ? vSkin.zx : vSkin.xy; sx = k.x < 0.5 ? ox.zy : k.x < 1.5 ? ox.zx : ox.xy; sy = k.x < 0.5 ? oy.zy : k.x < 1.5 ? oy.zx : oy.xy;
+      at2 = k.y < 0.5 ? vSkin.zy : k.y < 1.5 ? vSkin.zx : vSkin.xy; sx2 = k.y < 0.5 ? ox.zy : k.y < 1.5 ? ox.zx : ox.xy; sy2 = k.y < 0.5 ? oy.zy : k.y < 1.5 ? oy.zx : oy.xy;
+      at += vHow.z * 61.0; at2 += vHow.z * 61.0;
+      const float U = ${f(1 / SHELL[0])}, W = ${f(1 / SHELL[1])}; a = textureGrad(uShell, at * U, sx * U, sy * U); b = textureGrad(uShell, at * W + 0.31, sx * W, sy * W);
+      // (The slopes of the second lie otherwise in the picture; where both count they are halfway to nothing anyway.)
+      if (other > 0.01) { a = mix(a, textureGrad(uShell, at2 * U, sx2 * U, sy2 * U), other); b = mix(b, textureGrad(uShell, at2 * W + 0.31, sx2 * W, sy2 * W), other); }
+    } else { const vec2 U = vec2(${f(1 / NEAR[0])}, ${f(1 / NEAR[1])}), W = vec2(${f(1 / WIDE[0])}, ${f(1 / WIDE[1])}); a = textureGrad(uOutside, at * U, sx * U, sy * U); b = textureGrad(uOutside, at * W + 0.31, sx * W, sy * W); }
+    float close = 1.0 - smoothstep(60.0, 220.0, dist), porous = vHow.y; vec2 push = ((b.xy - 0.498) * 1.3 + (a.xy - 0.498) * 1.7 * close) * (1.0 - other); float deep = min(1.0, mix(1.0, a.z * 1.36, close)) * min(1.0, b.z * 1.36);
+    float tone = (a.w - 0.62) * 1.5 + (b.w - 0.62) * 2.0 + (vHow.z - 0.5) * 0.30;
     // Three ages of it: grey where the wind gets at it, bleached where the sun does, honey where neither has been for long.
     c = mix(vec3(0.640, 0.612, 0.555), vec3(0.870, 0.835, 0.760), smoothstep(-0.34, 0.16, tone + 0.18 * G.y));
     c = mix(c, vec3(0.770, 0.675, 0.535), 0.55 * smoothstep(0.15, -0.85, G.y + tone * 1.4) * (0.4 + 0.6 * open));
     // Where it comes out of the sand it has taken on its colour, as high as the sand once lay.
     float line = over - 1.7 - 7.0 * (b.w - 0.62) - 2.0 * (a.w - 0.62); c = mix(c, vec3(0.600, 0.468, 0.325), 0.66 * smoothstep(1.9, -1.6, line));
     if (porous > 0.02) {
-      vec2 k1 = vec2(${f(1 / COMB)}), k2 = vec2(${f(1 / COMB / 3.4)}); vec4 k = textureGrad(uInside, vSkin * k1, sx * k1, sy * k1), m = textureGrad(uInside, vSkin * k2 + 0.4, sx * k2, sy * k2); float shows = smoothstep(0.30, 0.70, porous + 0.7 * (0.62 - a.w) + 0.25 * (m.w - 0.45));
-      c = mix(c, mix(vec3(0.270, 0.200, 0.140), vec3(0.790, 0.710, 0.590), clamp(k.w * 1.0 + (m.w - 0.45) * 0.6 + 0.02, 0.0, 1.0)), shows); push = mix(push, (k.xy - 0.498) * 1.8 + (m.xy - 0.498) * 1.4, shows); deep = mix(deep, k.z * 0.9 + 0.2, shows);
+      vec2 k1 = vec2(${f(1 / COMB)}), k2 = vec2(${f(1 / COMB / 3.4)}); vec4 k = textureGrad(uInside, at * k1, sx * k1, sy * k1), m = textureGrad(uInside, at * k2 + 0.4, sx * k2, sy * k2); float shows = smoothstep(0.42, 0.78, porous + 1.1 * (0.62 - b.w) + 0.5 * (0.62 - a.w));
+      c = mix(c, c * mix(vec3(0.50, 0.42, 0.34), vec3(1.0, 0.97, 0.92), clamp(k.w * 1.1 + (m.w - 0.45) * 0.7 + 0.08, 0.0, 1.0)), shows); push = mix(push, ((k.xy - 0.498) * 1.3 + (m.xy - 0.498) * 1.2) * (1.0 - other), shows); deep = mix(deep, min(1.0, k.z * 0.6 + 0.52), shows);
     }
     shut = clamp((0.86 - deep) * 1.7, 0.0, 1.0); c *= mix(vec3(1.0), vec3(0.42, 0.335, 0.255), shut * 0.80);
     // The ways along the grain and across it, as they lie on the surface here.
     vec3 q = cross(dy, G), r = cross(G, dx), T = q * sx.x + r * sy.x, B = q * sx.y + r * sy.y; float l = max(dot(T, T), dot(B, B));
     if (l > 1e-12) N = normalize(G - (T * push.x + B * push.y) * inversesqrt(l) * uFine);
     // Sand lies on whatever is level, and blows about its foot.
-    float lies = smoothstep(0.86, 1.0, G.y + (0.72 - a.z) * 0.5 + (b.w - 0.62) * 1.1) * smoothstep(0.62, 0.90, G.y) + smoothstep(0.50, 0.02, over + (a.w - 0.62) * 1.6);
+    float lies = smoothstep(0.86, 1.0, G.y + (0.72 - a.z) * 0.5 + (b.w - 0.62) * 1.1) * smoothstep(0.62, 0.90, G.y) + smoothstep(0.26, 0.0, over + (a.w - 0.62) * 1.0);
     c = mix(c, SAND * vec3(1.06, 1.05, 1.04) * (0.9 + 0.35 * (a.w - 0.62)), clamp(lies, 0.0, 1.0) * 0.92); shut *= 1.0 - clamp(lies, 0.0, 1.0);
   }
   float dune = reaches(vPos) * vLie.x, turned = dot(G, uLamp), sun = dune * smoothstep(-0.03, 0.10, turned); if (sun > 0.0) sun *= shaded(vPos) * past(vPos + G * 0.32, 0.42 + 0.5 * (1.0 - max(turned, 0.0)), dice);

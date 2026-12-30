@@ -30,6 +30,10 @@ export const HALL = { y: 3.1, z: 10.6, a: 4.3, b: 5.2, c: 7.0 } as const, SLITS 
 export const beakAt = (t: number): number => 0.9 + 7.9 * (1 - (1 - t) * (1 - t));
 export const beakWide = (t: number): number => 1.35 + 8.2 * Math.pow(t, 0.78);
 const TIP = -23, BASE = 8;
+/** What has broken out of it: one temple, and a piece of the beak's edge on the other side; metres to where it is gone. */
+const stove = (x: number, y: number, z: number): number => egg(x - 6.6, y - 7.7, z - 12.6, 3.6, 1.75, 2.5) + 0.35 * sin(x * 2.1 + z * 1.3) * cos(y * 2.7 - z), bitten = (x: number, y: number, z: number): number => egg(x - 6.4, y - 5.4, z + 9.5, 2.3, 4, 3.6) + 0.30 * sin(z * 2.3) * cos(x * 1.9 + z * 0.8);
+/** How far a place on the skull is from where it has broken (m): there one sees its inside. */
+export const brokenAt = (x: number, y: number, z: number): number => x > 0 ? stove(x, y, z) : z < 0 ? bitten(-x, y, z) : 9;
 /**
  * The skull, 46 m long, as it stands on level ground with its tip in the sand: the long beak, arched so that one walks upright below it, two beams along the
  * top of it with a groove between them, that end at the blowhole; the wings over the eyes; the cheeks, that reach forward again and leave a window each; the sloping back of the
@@ -54,22 +58,22 @@ function skull(x0: number, y: number, z: number): number {
     h = both(h, rod(x, y, z, 12.0, 7.4, 8.8, 12.9, 6.0, 10.6, 1.0, 0.55), 0.8);
     h = both(h, rod(x, y, z, 5.0, 6.4, 17.6, 11.4, 4.4, 17.0, 3.0, 2.25), 1.6); // the cheek
     h = both(h, rod(x, y, z, 11.4, 4.3, 17.0, 13.2, 3.5, 10.9, 1.95, 0.85, 1.25), 0.9);
-    h = both(h, rod(x, y, z, 10.9, 3.6, 17.6, 10.7, 0.4, 17.8, 1.9, 1.5), 1.2);
+    h = both(h, rod(x, y, z, 10.9, 3.6, 17.6, 10.6, -2.6, 17.9, 1.9, 1.6), 1.2);
     h = both(h, egg(x - 1.75, y - 4.5, z - 21.9, 1.75, 2.3, 1.7), 0.7);
     h = both(h, egg(x, y - 10.6, z - 9.9, 3.1, 1.9, 2.8), 1.2);
     d = both(d, h, 1.5);
     // The two posts between which one goes in.
-    d = both(d, rod(x, y, z, 4.7, 6.6, 4.4, 4.3, -1.2, 6.0, 1.35, 1.15), 1.0);
+    d = both(d, rod(x, y, z, 4.8, 6.6, 4.4, 4.2, -4.6, 6.2, 1.30, 1.25), 1.0);
     // (Between them and the back of the head a thin wall, with a round window in it.)
-    d = both(d, only(only(abs(x - 4.95 + 0.05 * (z - 7) * (z - 7)) - 0.42, abs(z - 7.6) - 3.6, 0.3), only(y - 7.6, -(hypot(y - 3.4, (z - 7.3) * 0.9) - 1.35), 0.3), 0.3), 0.7);
+    d = both(d, only(only(abs(x - 4.95 + 0.05 * (z - 7) * (z - 7)) - 0.42, abs(z - 7.6) - 3.6, 0.3), only(only(y - 7.6, -4.4 - y, 0.3), -(hypot(y - 3.4, (z - 7.3) * 0.9) - 1.35), 0.3), 0.3), 0.7);
     d = only(d, -egg(x, y - HALL.y, z - HALL.z, HALL.a, HALL.b, HALL.c), 0.7);
     d = only(d, -egg(x - SLITS.x, y - 9.5, z - SLITS.z, SLITS.a, 5.2, SLITS.c), 0.4);
     d = only(d, -rod(x, y, z, 0, 4.9, 15, 0, 5.3, 25, 1.75, 1.45), 0.5);
     // One temple has been stove in.
-    if (x0 > 0) d = only(d, -(egg(x - 6.6, y - 7.7, z - 12.6, 3.6, 1.75, 2.5) + 0.35 * sin(x * 2.1 + z * 1.3) * cos(y * 2.7 - z)), 0.25);
+    if (x0 > 0) d = only(d, -stove(x, y, z), 0.25);
   }
   // And the edge of the beak has broken away on the other side.
-  if (x0 < 0 && z < 0) d = only(d, -(egg(x - 6.4, y - 5.4, z + 9.5, 2.3, 4, 3.6) + 0.30 * sin(z * 2.3) * cos(x * 1.9 + z * 0.8)), 0.2);
+  if (x0 < 0 && z < 0) d = only(d, -bitten(x, y, z), 0.2);
   return d;
 }
 
@@ -97,7 +101,7 @@ function ear(x: number, y: number, z: number): number {
 }
 
 export const SHAPES: Readonly<Record<ShapeName, Shape>> = {
-  skull: { x: 15.4, y: [-2.6, 14.2], z: [-24.4, 24.8], at: skull },
+  skull: { x: 15.4, y: [-4.8, 14.2], z: [-24.4, 24.8], at: skull },
   // (The first over the ribs: small wings, a tall thorn. Then the great ones of the loins. Then those of the tail, that have hardly anything but their drum.)
   chest: { x: 2.2, y: [-1.2, 4.9], z: [-1.4, 2.4], at: joint({ half: 0.80, wing: 1.85, broad: 0.50, falls: -0.25, thorn: 2.7, leans: 0.40, plate: 0.42 }) },
   loin: { x: 3.4, y: [-1.2, 5.0], z: [-1.4, 2.0], at: joint({ half: 0.86, wing: 3.05, broad: 0.72, falls: 0.35, thorn: 2.8, leans: 0.22, plate: 0.58 }) },
