@@ -1,7 +1,8 @@
 // The trader's ship in bare shapes, for the proof (testing builds only): a deck with a few battens across it, so that one sees it lie still or not, a hull, four bags of gas and two pairs of wings that beat slowly. Five draws.
 // Everything that can be touched is where src/run/aboard.ts has it; the wings are only to be seen, and never come up over the deck.
 import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, SphereGeometry, type Material } from "three";
-import { BAGS, HULL, THICK, type Ship } from "../../run/aboard";
+import type { Ship } from "../../run/aboard";
+const THICK = 0.9, HULL = { long: 72, wide: 22, deep: 7 }, BAGS = { r: 9, down: 13.5, along: 24, aside: 7.5 };
 import { DECK } from "../../world/ship-way";
 
 /** The wings: how long and how wide, how far below the deck and how far ahead or behind the middle they sit (m), seconds to a beat, and how they swing (radians). */
