@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { BufferGeometry } from "three";
-import { build, HIDE, LOWER, MOST, SHELL, TRUNK, UPPER } from "../src/render/whale/build";
+import { build, EYES, HIDE, LOWER, MOST, SHELL, TRUNK, UPPER } from "../src/render/whale/build";
 import { paintHide, paintPores } from "../src/render/whale/skin";
 import { VERTEX } from "../src/render/whale/whale.glsl";
 import { frameAt, KNOTS, newBody, newFrame } from "../src/world/whale-body";
-import { LONG, skinAt, topAt, wideAt } from "../src/world/whale-form";
+import { EYE, LONG, skinAt, topAt, wideAt } from "../src/world/whale-form";
 import { burst } from "../src/world/whale-moves";
 
 /** To its end, step by step: how many steps, and how long the longest took of the processor (ms). */
@@ -17,6 +17,7 @@ describe("the mesh of the whale", () => {
   it("is made in many small steps", () => { for (const { steps, mean } of [...made, work(paintPores(1)), work(paintHide(1))]) { expect(steps).toBeGreaterThan(400); expect(mean).toBeLessThan(2); } });
   it("looks outwards everywhere: no hole, no side turned inside out", () => { const g = made[2].got, p = list(g, "position"), w = list(g, "aWay"), q = list(g, "aWhat"), x = g.index!.array; let bad = 0, all = 0; for (let k = 0; k < x.length; k += 3) { const [a, b, c] = [x[k], x[k + 1], x[k + 2]]; if (q[a * 4] === SHELL) continue; /* (Barnacles have a hole: inside of it nothing looks outwards.) */ const at = (i: number): number[] => [-p[i * 3], p[i * 3 + 2], p[i * 3 + 1]], A = at(a), P = at(b).map((v, i) => v - A[i]), Q = at(c).map((v, i) => v - A[i]), N = [P[1] * Q[2] - P[2] * Q[1], P[2] * Q[0] - P[0] * Q[2], P[0] * Q[1] - P[1] * Q[0]]; if (Math.hypot(...N) < 1e-6) continue; all++; if (N[0] * -w[a * 4] + N[1] * w[a * 4 + 2] + N[2] * w[a * 4 + 1] <= 0) bad++; } expect(bad / all).toBeLessThan(0.004);
     const out: Record<number, [number, number]> = { [TRUNK]: [0, 0], [UPPER]: [0, 0], [LOWER]: [0, 0] }; for (let i = 0; i < p.length / 3; i++) if (q[i * 4] === HIDE && q[i * 4 + 1] <= LOWER) out[q[i * 4 + 1]][p[i * 3 + 1] * w[i * 4 + 1] + p[i * 3 + 2] * w[i * 4 + 2] >= 0 ? 0 : 1]++; for (const [yes, no] of Object.values(out)) expect(no / (yes + no)).toBeLessThan(0.08); });
+  it("has two eyes that look out of it, not into it, and their lids do as well", () => { const g = made[2].got, p = list(g, "position"), w = list(g, "aWay"), q = list(g, "aWhat"); const eyes = [0, 0]; let in_ = 0, near = 0; for (let i = 0; i < p.length / 3; i++) { const b = p[i * 3 + 1], out = Math.sign(b) * w[i * 4 + 1]; if (q[i * 4] === EYES) { eyes[b > 0 ? 1 : 0]++; if (out <= 0) in_++; } else if (q[i * 4] === HIDE && q[i * 4 + 1] === TRUNK && Math.abs(p[i * 3] - EYE.s) < 2 && Math.abs(p[i * 3 + 2] - EYE.h) < 1.6 && Math.abs(b) > 6) { near++; if (out <= 0) in_++; } } expect(eyes[0]).toBeGreaterThan(100); expect(eyes[1]).toBe(eyes[0]); expect(near).toBeGreaterThan(300); expect(in_).toBe(0); });
   it("lies where one stands on it: its back is what the feet are told", () => { const g = made[3].got, p = list(g, "position"), q = list(g, "aWhat"); let most = 0, n = 0; for (let i = 0; i < p.length / 3; i++) { const s = p[i * 3], b = p[i * 3 + 1], h = p[i * 3 + 2]; if (q[i * 4] !== HIDE || q[i * 4 + 1] !== TRUNK || h < topAt(s) * 0.45 || s < 34 || s > 100 || Math.abs(b) > wideAt(s) * 0.85) continue; n++; most = Math.max(most, Math.abs(skinAt(s, b) - h)); } expect(n).toBeGreaterThan(1500); expect(most).toBeLessThan(0.07); });
 });
 describe("the line it is bent along", () => {
