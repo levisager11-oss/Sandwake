@@ -220,7 +220,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   let shown: Object3D | null = null, looked = 0;
   const calm = createTwin(renderer, 768, 320, 6), ahead = new Vector3();
   /** So many pixels across has the mirror image of rocks and havens at most, for every level: it is as wide as the picture. A haven on thin posts falls apart into blocks if it has too few, or no smooth edges. */
-  const WIDE = touch ? [768, 768, 1024, 1280] : [768, 1024, 1536, 1920]; let across = 768;
+  const WIDE = touch ? [768, 768, 768, 1024] : [768, 1024, 1536, 1920]; let across = 768;
   const moved = new Matrix4();
   /** Dust hangs this far before the line where the storm begins (m). */
   const DUSTY = 40;
