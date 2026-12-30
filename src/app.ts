@@ -91,6 +91,7 @@ import type { CargoKind } from "./run/journey";
 import type { Raider, RaidEvent } from "./run/raiders";
 import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
+import { createCloseness, OPEN } from "./walk/close";
 import { look, sightFor } from "./walk/eyes";
 import { brink, deepIn, goesIn, newShore } from "./walk/edges";
 import { EYES, walk, type Solid, newWalker } from "./walk/walker";
@@ -958,7 +959,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- The camera ------------------------------------------------------------------------------
   const eye = new Vector3(), turn = new Quaternion(), titleEye = new Vector3(), titleTurn = new Quaternion(), m = new Matrix4(), up = new Vector3(0, 1, 0), at = new Vector3();
   /** Where the slow camera looks: across the light, or in a haven at its houses. */
-  const standEye = new Vector3(), standTurn = new Quaternion();
+  const standEye = new Vector3(), standTurn = new Quaternion(), closeness = createCloseness();
   /** 1 on the title, 0 behind the aircraft. */
   let beside = 1;
   function lookAcross(): number {
@@ -1014,11 +1015,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     cockpit.look(settings.inside && flying && !company.watched && !company.carried && share === 0 && !afoot && run.end !== "landed", body, dt || 1 / 60);
     if (cockpit.inside) fov = cockpit.place(seen, chase, aspect, settings.calm, dt, eye, turn);
     ui.within(cockpit.inside, cockpit.lid);
-    const who = afoot ?? stood;
+    const who = afoot ?? stood; let limit = OPEN;
     if (who && away > 0 && !cockpit.inside) {
       look(who.walker, run.inside, settings.calm, standEye, standTurn);
       const near0 = smooth(0, 1, away);
       eye.lerp(standEye, near0); turn.slerp(standTurn, near0); fov = mix(fov, sightFor(aspect), near0);
+      if (near0 > 0.8) limit = closeness.step(who.walker, who.solids, within("dark", who.walker) > 0.05 || within("shelter", who.walker) > 0.05, dt);
     }
     // From somebody's second seat: one looks to the rear, and leans with the aircraft.
     const rear = company.carried ? company.seat(seatEye) : null;
@@ -1033,7 +1035,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.begin(eye.x, eye.z);
     cam.position.set(eye.x - stage.origin.x, eye.y, eye.z - stage.origin.z);
     cam.quaternion.copy(turn);
-    if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== limit) { cam.fov = fov; cam.near = limit; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
   }
 

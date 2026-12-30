@@ -2,6 +2,7 @@
 import { Matrix4, type Object3D, Quaternion, Vector3, type PerspectiveCamera, type Texture } from "three";
 import { allHeard, heardFrom, type Heard } from "./inside/heard";
 import type { House } from "./inside/house";
+import { NEAR } from "./inside/clearance";
 import { keepOut } from "./inside/keep";
 import { newLife, type Guest, type Life, type Said } from "./inside/life";
 import { behind, kindBehind, type Behind } from "./inside/kinds";
@@ -147,7 +148,7 @@ export function createStay(o: StayOptions): Stay {
       const inside = raising?.inside; if (on || moving || of !== h || !inside) return; moving = true; const mine = ++veiling;
       void o.veil(1, 230).then(() => {
         if (mine !== veiling) return; moving = false; /* (Whoever could not wait: what is left of it is done now, in the dark.) */ if (owes > 0) stage.hurry(); on = fresh = true; const { house } = inside, { gate } = house.parts[0].room; w = newWalker(gate.x, gate.z, gate.yaw, { ground: (x, z) => gate.y ?? house.floor(x, z, 0) }); w.pitch = 0.05;
-        near0 = cam.near; cam.near = 0.1; eyes = 1.4; stage.room = inside.scene; input.walk(false); input.walk(true); o.within(true); void o.veil(0, 420);
+        near0 = cam.near; cam.near = NEAR; eyes = 1.4; stage.room = inside.scene; input.walk(false); input.walk(true); o.within(true); void o.veil(0, 420);
       });
     },
     get offer(): Offer | null {
@@ -195,7 +196,7 @@ export function createStay(o: StayOptions): Stay {
       look(me, 0, o.calm(), eye, turn); if (boat) { if (boat.in > 0) { const roll = boat.eyes(aim), k = smooth(boat.in); if (boat.on || k > 0.02) { eye.lerp(aim, k); if (!o.calm()) turn.multiply(about.setFromAxisAngle(aim.set(0, 0, 1), roll * k)); } } if (!boat.on && me.pace > 0.2) boat.wades(me.x, me.z); if (boat.been && !beenOut) { beenOut = true; o.beenOut(); } } const s = last ?? seat; if (seat) last = seat; if (s && sits > 0) { const k = smooth(sits); eye.set(eye.x + (s.eye[0] - eye.x) * k, eye.y + (s.eye[1] - eye.y) * k + 0.05 * Math.sin(Math.PI * k), eye.z + (s.eye[2] - eye.z) * k); } else if (!seat) last = null;
       // Over the board one looks as the game wants it, and comes there softly.
       let lens = sightFor(cam.aspect); if (match && lies) { o.friends.plays(match, life); const playing = seat?.plays ? 1 : 0; leans = clamp(leans + (playing ? dt : -dt) / 1.3, 0, 1); if (leans > 0) { const v = match.seen(cam.aspect, o.calm()), k = smooth(leans); eye.lerp(at.set(...v.eye), k); about.setFromRotationMatrix(M.lookAt(at, aim.set(...v.look), Y)); turn.slerp(about, k); lens += (v.fov - lens) * k; } match.frame(dt, t, cam, [eye.x, eye.y, eye.z]); const { other } = match; if (playing) life?.plays(other); }
-      cam.position.copy(eye); cam.quaternion.copy(turn); wide += ((rests ? 5 : 0) - wide) * (1 - Math.exp(-0.5 * dt)); const fov = lens + wide; if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== 0.1) { cam.fov = fov; cam.near = 0.1; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
+      cam.position.copy(eye); cam.quaternion.copy(turn); wide += ((rests ? 5 : 0) - wide) * (1 - Math.exp(-0.5 * dt)); const fov = lens + wide; if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== NEAR) { cam.fov = fov; cam.near = NEAR; cam.updateProjectionMatrix(); } cam.updateMatrixWorld();
       stepGust(gust, dt, Math.random); inside.over = life!.over = gust.over; works?.show(t, gust.over, cam); if (finding) { finding.borne(o.friends.bears(house)); const what = finding.frame(dt, input.holds && finding.reach(me.x, me.y, me.z, me.yaw), push > 0.35, cam, o.calm(), t); if (what === "takes") { tiles = [tiles[0] + 1, PIECES[house.kind as Kind]]; o.keeps(PIECES[house.kind as Kind]); o.ear.once("tile", 0.3, 0, 1); } else if (what === "has") o.found(PIECES[house.kind as Kind]); }
       // (Into the room's own space: its gate looks to the table, and away from the wall.)
       const { dir } = stage.light, c = Math.cos(of.wall), n = Math.sin(of.wall); sun.set(c * dir.x + n * dir.z, dir.y, -(n * dir.x - c * dir.z));
