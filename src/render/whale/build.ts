@@ -127,9 +127,9 @@ export function* build(level: number): Generator<undefined, BufferGeometry> {
   }); yield;
   // --- Its eyes: a ball behind lids; whether they are open the look of it knows (`u`, `v`: across and up, -1 to 1). Round them old folds.
   for (const side of [1, -1]) {
-    const lies = (x: number, y: number, out: number, p: Point): void => { const s = EYE.s + x, h = EYE.h + y; let lo = 0, hi = PI; for (let n = 0; n < 24; n++) { const mid = (lo + hi) / 2; trunk(s, mid, r); if (r.h > h) lo = mid; else hi = mid; } trunk(s, lo, r); p.s = s; p.b = side * (r.b + out); p.h = h; };
+    let round_ = 0; const lies = (x: number, y: number, out: number, p: Point): void => { const s = EYE.s + x, h = EYE.h + y; let lo = 0, hi = PI; for (let n = 0; n < 24; n++) { const mid = (lo + hi) / 2; trunk(s, mid, r); if (r.h > h) lo = mid; else hi = mid; } trunk(s, round_ = lo, r); p.s = s; p.b = side * (r.b + out); p.h = h; };
     yield* l.net(8, 24, EYES, TRUNK, (i, j, p) => { const t = i / 8, a = j / 24 * PI * 2, e = EYE.r * t; lies(e * cos(a) * 1.18, e * sin(a) * 0.82, 0.02 + 0.52 * sqrt(max(0, 1 - t * t * 0.96)), p); p.u = t * cos(a); p.v = t * sin(a); p.much = 0; p.more = side > 0 ? 1 : 0; p.open = 0.9; }, side > 0);
-    yield* l.net(9, 32, HIDE, TRUNK, (i, j, p) => { const t = i / 9, a = j / 32 * PI * 2, e = EYE.r * (0.94 + 1.55 * t); lies(e * cos(a) * 1.2, e * sin(a) * (0.86 + 0.1 * t), 0.02 + 0.30 * (1 - t) ** 0.7 * (0.6 + 0.4 * cos(t * 19)) + 0.12 * bell((t - 0.12) / 0.1) * (1 + 0.5 * sin(a)) - 0.12 * smooth(0.75, 1, t), p); p.u = side * 9 + e * sin(a); p.v = 0; p.much = 0; p.more = 0; p.open = 0.72 + 0.28 * t; }, side > 0); yield;
+    yield* l.net(9, 32, HIDE, TRUNK, (i, j, p) => { const t = i / 9, a = j / 32 * PI * 2, e = EYE.r * (0.94 + 1.55 * t); lies(e * cos(a) * 1.2, e * sin(a) * (0.86 + 0.1 * t), 0.02 + 0.30 * (1 - t) ** 0.7 * (0.6 + 0.4 * cos(t * 19)) + 0.12 * bell((t - 0.12) / 0.1) * (1 + 0.5 * sin(a)) - 0.16 * smooth(0.55, 1, t), p); /* (Its skin goes on where that round it ends.) */ p.u = arc(p.s, side * round_); p.v = 0; p.much = 0; p.more = 0; p.open = 0.72 + 0.28 * t; }, side > 0); yield;
   }
   // --- What has grown on it, and what has been left in it.
   yield* shells(l, SHELLS[level], r); yield* irons(l, r);
