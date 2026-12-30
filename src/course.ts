@@ -317,7 +317,7 @@ export function createCourse(o: {
         else { f.heading += Math.sign(off) * Math.min(Math.abs(off), Math.min(2.6, 0.5 + 3 * Math.abs(off)) * dt); hands.x = hands.y = hands.beat = hands.fold = 0; }
       }
       if (raid) raid.stirs = null;
-      if (freight && freight.kicks > 0) { Object.assign(jolted, hands); kick(freight, jolted); hands = jolted; }
+      if (freight && freight.kicks > 0) { Object.assign(jolted, { pulls: undefined }, hands); kick(freight, jolted); hands = jolted; }
       if (tow && freight) freight.whole = Math.max(0, freight.whole - towStep(tow, run, o.flight(), dt));
       runStep(run, o.flight(), hands, dt);
       // (A second heart: the wings do not wait until they are rested.)

@@ -20,7 +20,7 @@ export const DARES: readonly [Dare, Dare, Dare] = [
 ];
 
 /** How much of that haste there is for each of them: over ten kilometres the Shrike is a quarter faster than the Lammer, and all shall have the same chance. (Measured by flying them; the slowest of all has the nearer storm, but hardly a faster one.) */
-const WINGS: Readonly<Record<Craft, number>> = { swift: 0.75, heron: 1, lammer: 0.38, shrike: 1.05, fulmar: 0.6 };
+const WINGS: Readonly<Record<Craft, number>> = { swift: 0.82, heron: 1, lammer: 0.5, shrike: 1.05, fulmar: 0.6 };
 /** Something on a rope holds one back; and with friends the storm is the same for all of them, also for the slowest. */
 const TOWED = 0.6, TOGETHER = 0.75;
 /** So many times its usual pace the storm keeps on a leg: for one alone, by what they fly and what hangs below; or for friends. */
