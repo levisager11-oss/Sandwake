@@ -93,7 +93,7 @@ export function createStrangers(o: {
   function hull(f: Flight, kind: Craft, body: Model | null, taken: boolean): Hull {
     // (Whoever has just been put somewhere else has not been drawn there yet.)
     const there = !!body && settle(body) && Math.hypot(berth.hip.x - f.x, berth.hip.z - f.z) < 5, sn = Math.sin(f.heading), cs = Math.cos(f.heading);
-    return { x: f.x, z: f.z, heading: f.heading, ...footprint(kind), hip: there ? { x: berth.hip.x, z: berth.hip.z } : { x: f.x - sn * 0.6, z: f.z + cs * 0.6 }, vx: f.vx, vz: f.vz, above: f.above, climbs: wayUp(kind, there ? berth.hip.y - f.y + f.spec.stand : f.spec.stand, footprint(kind).wide).lasts, stands: f.onSand && f.rest > 0.9 && !f.crashed, taken };
+    return { x: f.x, z: f.z, heading: f.heading, ...footprint(kind), hip: there ? { x: berth.hip.x, z: berth.hip.z } : { x: f.x - sn * 0.6, z: f.z + cs * 0.6 }, vx: f.vx, vz: f.vz, above: f.above, climbs: wayUp(kind).lasts, stands: f.onSand && f.rest > 0.9 && !f.crashed, taken };
   }
   const mine = (): Hull => hull(o.flight(), o.kind(), o.body(), !!o.taken?.());
   /** The aircraft of whoever carries them, or the nearest one; and whose that is ("" for one's own). */
@@ -190,7 +190,7 @@ export function createStrangers(o: {
       const seated = (w: Walker, colour: number, body: Model, g: Flight, k: Craft, side: number, u: number, down = false): Shown => {
         out.set(body, u >= 1); if (!settle(body)) return { colour, pose: pose(w) }; const { hip, grips: [a, b] } = berth, faces = g.heading + Math.PI, sn = Math.sin(g.heading), cs = Math.cos(g.heading), base = g.y - g.spec.stand;
         if (u < 1) {
-          const { wide } = footprint(k), up = wayUp(k, hip.y - base, wide), ahead = (hip.x - g.x) * sn - (hip.z - g.z) * cs - BEHIND, c = climbing(up, hip.y - base, wide + 0.47, u), there = (far0: number, high: number): { x: number; y: number; z: number } => ({ x: g.x + cs * far0 * side + sn * ahead, y: base + high, z: g.z + sn * far0 * side - cs * ahead });
+          const { wide } = footprint(k), up = wayUp(k), ahead = (hip.x - g.x) * sn - (hip.z - g.z) * cs - BEHIND, c = climbing(up, hip.y - base, wide + 0.47, u), there = (far0: number, high: number): { x: number; y: number; z: number } => ({ x: g.x + cs * far0 * side + sn * ahead, y: base + high, z: g.z + sn * far0 * side - cs * ahead });
           const on = c.part === "up" ? { x: w.x, y: w.y, z: w.z } : there(c.out, c.high), to = c.part === "over" ? { x: hip.x, y: hip.y, z: hip.z } : there(c.to[0], c.to[1]), yaw = g.heading - side * Math.PI / 2;
           return { colour, pose: pose(w, { ...on, yaw, pitch: 0, pace: c.part === "along" ? 1.2 : 0, gait: (down ? 1 - u : u) * 16, slide: 0, climbs: true, deed: c.part === "along" ? "mend" : "board", done: c.done, at: to, faces: c.part === "over" ? faces : yaw, seat: 0.4 }), ground: c.part === "up" ? undefined : (x, z) => base + foothold(up, Math.abs((x - g.x) * cs + (z - g.z) * sn), c.high) };
         }
@@ -200,7 +200,7 @@ export function createStrangers(o: {
       };
       if (s) {
         const { w, mood, been } = s, q = carrier ? others().find((p) => p.id === carrier) ?? null : null, body = carrier ? q?.body ?? null : o.body(), g = q?.f ?? f;
-        if ((mood === "boards" || mood === "rides") && body) shown[0] = seated(w, dye, body, g, q?.kind ?? o.kind(), s.side, mood === "rides" ? 1 : Math.min(0.999, been / wayUp(q?.kind ?? o.kind(), 0, 0).lasts));
+        if ((mood === "boards" || mood === "rides") && body) shown[0] = seated(w, dye, body, g, q?.kind ?? o.kind(), s.side, mood === "rides" ? 1 : Math.min(0.999, been / wayUp(q?.kind ?? o.kind()).lasts));
         else if (mood === "sits") shown[0] = { colour: dye, pose: pose(w, { deed: "sit", seat: 0, faces: w.yaw, y: w.y + 0.02 }) };
         else if (far < DRAWN) { const waves = mood === "stands" && s.lit > 2 && far < WAVES && been > 1.4 && been % 8.5 < 5.6; shown[0] = { colour: dye, pose: pose(w, waves ? { deed: "wave", done: 1 } : {}) }; if (mood === "runs" && body && Math.hypot(w.x - g.x, w.z - g.z) < 14) out.set(body, false); }
       }

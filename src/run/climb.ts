@@ -5,12 +5,12 @@ import type { Craft } from "../flight/spec";
 /** Where one puts one's feet, from the edge of the wing to beside the seat: how far out, how high; and how long all of it takes (s). */
 interface Way { path: readonly (readonly [out: number, high: number])[]; lasts: number }
 /** (Measured on the models as they stand, beside the seat and a little behind it; tests/climb.test.ts holds them to it.) */
-const WAYS: Partial<Record<Craft, Way>> = {
+const WAYS: Readonly<Record<Craft, Way>> = {
   heron: { path: [[1.40, 1.30], [1.10, 1.88], [0.66, 2.32]], lasts: 3.3 }, swift: { path: [[0.88, 1.06], [0.66, 1.46], [0.52, 1.50]], lasts: 3.0 }, lammer: { path: [[2.50, 2.32], [1.75, 3.05], [1.58, 3.90], [1.28, 4.38], [0.80, 4.72]], lasts: 4.6 },
   shrike: { path: [[1.40, 1.55], [1.15, 2.05], [0.68, 2.05]], lasts: 3.2 }, fulmar: { path: [[1.10, 1.56], [0.85, 2.06], [0.62, 2.18]], lasts: 3.2 },
+  kestrel: { path: [[0.98, 1.24], [0.80, 1.52], [0.56, 1.64]], lasts: 3.0 },
 };
-/** `hip`: how high the seat is over the ground; `wide`: half of what the hull and the folded wings take up. */
-export const wayUp = (kind: Craft, hip: number, wide: number): Way => WAYS[kind] ?? { path: [[Math.max(0.7, wide - 0.25), hip * 0.48], [0.6, hip - 0.45]], lasts: 3.3 };
+export const wayUp = (kind: Craft): Way => WAYS[kind];
 /** A place on the path, `k` of all of it from its lower end. */
 function onPath({ path }: Way, k: number): [number, number] {
   let all = 0; const far = path.map((p, i) => i ? all += Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0), at = k * all; let i = 1; while (i < path.length - 1 && at > far[i]) i++;
