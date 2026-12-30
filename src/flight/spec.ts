@@ -76,6 +76,8 @@ export interface Hangs {
   sinks: number; sinksMore: number; low: number;
   /** The wind it holds out against (m/s). What is more carries it along. */
   wind: number;
+  /** How hard its claws hold on to the sand (m/s²): what has been let down on a steep face stays there. (The feet of the others hold half as well, and slide.) */
+  claws: number;
 }
 
 export const GRAVITY = 11;
@@ -264,7 +266,7 @@ export const KESTREL: Spec = {
   nimble: 1.35, plunge: 1.12, pivot: 1.25, soar: 1.05, snap: 0, restless: 1, sturdy: 0.7, approach: 0.9, braking: 1.1,
   beatTop: 0.78, beatLow: -0.42, held: 0.04,
   takes: "light", darts: 0,
-  hangs: { from: 11, to: 16, lasts: 14, rate: 6.4, aside: 3.4, ahead: 7, climbs: 3.4, turns: 1.7, sinks: 1.1, sinksMore: 0.28, low: 45, wind: 11 },
+  hangs: { from: 11, to: 16, lasts: 14, rate: 6.4, aside: 3.4, ahead: 7, climbs: 3.4, turns: 1.7, sinks: 1.1, sinksMore: 0.28, low: 45, wind: 11, claws: 9 },
 };
 
 export type Craft = "heron" | "swift" | "lammer" | "shrike" | "fulmar" | "kestrel";

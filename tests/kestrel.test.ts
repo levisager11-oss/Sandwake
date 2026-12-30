@@ -57,7 +57,7 @@ describe("the Kestrel stands still in the air", () => {
   });
   it("lets it down like a feather when the wings rest, from wherever it is low, on level ground, on a slope and on a ledge hardly wider than its wings", () => {
     for (const above of [2, 8, 20, 40]) { const f = hung(above); let hard = 0; const t = fly(f, 25, {}, calm, (f) => { for (const e of f.events) if (e.type === "touch") hard = Math.max(hard, e.hard); return f.onSand; }); expect(f.onSand, above + " m").toBe(true); expect(hard).toBeGreaterThan(0.5); expect(hard).toBeLessThan(1.9); expect(t).toBeLessThan(13); fly(f, 1); expect(f.rest).toBeGreaterThan(0.6); }
-    const slope = blows(0, 0, 0, (_x, z) => 0.45 * z), s = createFlight(KESTREL, { x: 0, y: KESTREL.stand + 12, z: 0, heading: 0, speed: 3 }); fly(s, 2, { beat: 1 }, slope); const z = s.z; fly(s, 9, {}, slope); expect(s.crashed).toBe(false); expect(s.onSand).toBe(true); expect(Math.abs(s.z - z)).toBeLessThan(3);
+    const slope = blows(0, 0, 0, (_x, z) => 0.62 * z), s = createFlight(KESTREL, { x: 0, y: KESTREL.stand + 12, z: 0, heading: 0, speed: 3 }); fly(s, 2, { beat: 1 }, slope); const z = s.z; fly(s, 9, {}, slope); expect(s.crashed).toBe(false); expect(s.onSand).toBe(true); expect(s.rest).toBeGreaterThan(1); expect(Math.abs(s.z - z)).toBeLessThan(3);
     const ledge = blows(0, 0, 0, (x, z) => Math.hypot(x, z) < 7 ? 40 : 0), l = createFlight(KESTREL, { x: 0, y: 60, z: 5, heading: 0, speed: 3 }); fly(l, 2, { beat: 1 }, ledge); fly(l, 9, (f) => ({ x: Math.max(-0.4, Math.min(0.4, -0.2 * f.x)), y: f.z > 1 ? -0.25 : 0 }), ledge); expect(l.onSand).toBe(true); expect(l.y - KESTREL.stand).toBeCloseTo(40, 1);
   });
   it("rises on the spot from the sand when the nose is up, and flies off like all the others when it is not", () => {
@@ -68,7 +68,7 @@ describe("the Kestrel stands still in the air", () => {
     const f = hung(12); let low = 99; const t = fly(f, 6, { beat: 1, y: -1 }, calm, (f) => { low = Math.min(low, f.above); return f.speed > 30; }); expect(t).toBeLessThan(4.6); expect(low).toBeGreaterThan(10); expect(f.hang).toBeLessThan(0.05);
     for (const above of [47, 120]) { const g = hung(above); let low = 999; fly(g, 7, {}, calm, (f) => { low = Math.min(low, f.above); return false; }); expect(low).toBeGreaterThan(above - 32); expect(g.speed).toBeGreaterThan(19); expect(g.stalled).toBeLessThan(0.3); }
   });
-  it("is tired after about fourteen seconds, comes down hard then but whole, and has rested in six", () => {
+  it("is tired after about fourteen seconds, sinks faster then but stays whole, and has rested in six", () => {
     const f = hung(25), t = fly(f, 30, { beat: 1 }, calm, (f) => f.seized); expect(t).toBeGreaterThan(13); expect(t).toBeLessThan(15); expect(HANGS.lasts).toBe(14);
     fly(f, 12, { beat: 1 }, calm, (f) => f.onSand); expect(f.crashed).toBe(false); expect(f.onSand).toBe(true);
     const g = over(300); g.strain = 1; expect(fly(g, 20, {}, calm, (f) => f.strain < 0.15)).toBeLessThan(7);

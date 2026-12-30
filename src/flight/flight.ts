@@ -130,7 +130,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   const ground = world.ground(f.x, f.z);
   f.above = Math.max(0, f.y - ground - s.stand);
   const near = Math.exp(-f.above / (s.span * 0.35 * f.cushion)), bears = Math.min(1, f.cushion - 1);
-  if (hangs) hover(f, hangs, hands, stood, dt);
+  if (hangs) hover(f, hangs, hands, stood, dt); else if (f.hang) f.hang = 0; // (a friend has changed over to another aircraft)
 
   // --- Turning the aircraft ----------------------------------------------------------------
   // Little air over the wings means little to turn it with.
@@ -233,7 +233,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   let strain = 0;
   if (f.power > 0.05) strain += s.strainBeat * f.power * (1 + 0.6 * slow);
   else strain -= f.onSand ? 0.25 : s.coolGlide + (s.coolFold - s.coolGlide) * f.fold;
-  if (hangs) strain = mix(strain, f.power > 0.05 ? f.power / hangs.lasts : -0.5 * s.coolGlide, f.hang);
+  if (hangs) strain = mix(strain, f.power > 0.05 ? f.power * f.burden * tune.weight / hangs.lasts : -0.5 * s.coolGlide, f.hang);
   const over = Math.abs(f.load) - s.strainLoad;
   if (over > 0) strain += 0.045 * over * over + 0.04 * over;
   if (strain > 0) strain *= s.tire * tune.strain;
@@ -272,7 +272,7 @@ function hover(f: Flight, h: Hangs, hands: Controls, helped: number, dt: number)
   const ahead = f.leaps ? 24 : h.ahead * Math.min(1, down / 0.6) * (beats ? 1 : 0.6), aside = Math.sign(x) * h.aside * (much < 0.55 ? much / 0.55 : 1 - 0.75 * (much - 0.55) / 0.45);
   // (Low over the ground it keeps a little air below its feet as long as it beats.)
   if (!beats && !f.leaps) f.settling = Math.max(f.settling, f.hang);
-  let rise = beats ? h.climbs * Math.max(0, y) - 2.4 * (1 - Math.max(f.power, clamp(hands.beat, 0, 1))) + 1.6 * Math.max(0, 1.6 - f.above)
+  let rise = beats ? h.climbs / f.burden * Math.max(0, y) - 2.4 * (1 - Math.max(f.power, clamp(hands.beat, 0, 1))) + 1.6 * Math.max(0, 1.6 - f.above)
     : f.leaps ? -Math.min(5, 0.3 * f.above) : -Math.min(6.5, h.sinks + h.sinksMore * f.above) * (f.seized ? 1.7 : 1) * (1 - 0.35 * Math.max(0, y) + down);
   // It is never quite still.
   const sway = 0.2 * Math.sin(f.t * 1.3), wx = s * ahead + c * (aside + sway), wz = -c * ahead + s * (aside + sway); if (beats) rise += 0.16 * Math.sin(f.t * 1.9 + 1);
@@ -325,7 +325,7 @@ function touchSand(f: Flight, world: World, dt: number): void {
   // Sand brakes hard, and lets go when the wings pull.
   const v = Math.hypot(f.vx, f.vy, f.vz);
   const weight = clamp(1.1 - f.power * 1.1, 0.05, 1);
-  const slow = Math.min(v, (4.5 + 0.0035 * v * v) * weight * dt);
+  const slow = Math.min(v, ((s.hangs?.claws ?? 4.5) + 0.0035 * v * v) * weight * dt);
   if (v > 1e-6) { const q = 1 - slow / v; f.vx *= q; f.vy *= q; f.vz *= q; }
   // It lies along the slope and rests level across it.
   const sh = Math.sin(f.heading), ch = Math.cos(f.heading);

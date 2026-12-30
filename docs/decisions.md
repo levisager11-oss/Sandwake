@@ -552,3 +552,18 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - The old way stays in the menu ("Mouse: points / is a stick").
 - **Extreme** is a fifth level, only on computers, only for whoever asks for it (Auto never chooses it). It draws up to 8.3 million pixels: a 4K screen point for point, and on an ordinary screen four pixels for every one it has, because that is where a strong card shows (thin ropes, far posts and the grain of the sand stand still instead of flickering). Stones, plants, rock, havens and their shadows reach farther, the storm is worked out for every point. If the memory of the card is not enough, or it forgets everything, the game goes on at Ultra. Nothing of it changes a single pixel of the other four levels.
 - **Help by itself:** a level the player holds gives way in sharpness on every screen now; where there is only one pixel to a CSS pixel, down to six tenths. The menu says it: "Ultra, a little less sharp".
+
+## 1.4, part 8: the Kestrel (from 2026-12-30)
+
+- **There is no button for standing still in the air, and nothing on the screen says how.** Whoever beats and pulls the nose well up rears against the air: from 130 km/h it hangs after some four seconds and eighty metres, ten metres higher. (All the others shoot up steeply from the same hands. A climb with the nose a little up, a short pull and a tight turn are flown as always.) Whoever gets slow with beating wings in any other way comes to hang as well.
+- **Hanging, the stick leans and no longer flies:** halfway aside it drifts (3.4 m/s), all the way it turns on the spot (a round in four seconds), nose down it goes ahead (7 m/s) and all the way down off into flight, level, however low; nose up it rises. Let go of, it stays where it is.
+- **Wings that rest let it down softly** as long as it is lower than 45 m: 6.5 m/s at first, little more than one at the end. Higher up it tips over and glides off. So nobody falls out of the sky by letting go, and to set down one only stops beating.
+- **From the ground it flies off like the others,** or nobody who only beats would ever leave a haven. With the nose up it rises on the spot.
+- **Fourteen seconds,** then its wings seize; six seconds of rest. If that happens low it sinks nearly twice as fast, but stays whole.
+- **Over the ground, not in the air:** it holds its place against up to 11 m/s of wind and leans into it. A storm carries it along by what is more.
+- **With the mouse** it goes where one points here, too: up into the sky is standing (and rising), a place on the ground within forty metres is gone over to and hung above, what is farther is flown to.
+- **The helping hand of a table lets whoever hangs there hang,** and takes them down once the wings rest. The autopilot and the good pilot's hands set off whenever they find themselves hanging.
+- **None of the other five changed by a bit:** eighty seconds with eight pairs of hands each, raider included, were written down before (`tests/flown.json`).
+- **`loud`** on every flight, 0 to 1: beating below seventy metres, the lower the louder; hard touches; hanging is a tenth of it.
+- **Its body:** shingles of steamed wood, short arms with cloth stained rust-red, seven long feathers a side that open when it hangs, a slate fan with a black bar that is broader than the body is long. **Its cabin** is a basket with an open front, for one has to see what lies below. Fourteen beads on a wire are the seconds it can still hang: the strain of the wings, read as what one wants to know.
+- **Five people brought home** earn it (`saved`). Its badge is the thirty-first; until then a test had held them to thirty for Toki's list.
