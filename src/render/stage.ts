@@ -12,7 +12,7 @@ import { buildEach, kinds, type Built } from "./builder";
 import { createGround } from "./ground";
 import { createHeaven } from "./heaven";
 import { createLighting, type Lighting } from "./light";
-import { blamed, createPacer, SCALES, stepFor, tooMuch } from "./pacer";
+import { blamed, createPacer, leastOf, SCALES, stepFor, tooMuch } from "./pacer";
 import { createLagoon } from "./lagoon";
 import { createOver, overUniforms } from "./over";
 import { createPost } from "./post";
@@ -80,6 +80,8 @@ export interface StageNumbers {
   quality: Quality;
   /** Share of the full resolution now in use. */
   scale: number;
+  /** The picture is less sharp than its level would have it, because this device cannot keep up. */
+  softer: boolean;
   width: number; height: number;
   triangles: number;
   /** Strips of ground worked out for the last picture. */
@@ -189,9 +191,6 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const gently = !touch && options.pace !== false;
   let cap = gently ? SMALL : Infinity; // the most pixels there may be
   let level: Quality = options.quality ?? (touch ? 1 : careful ? 0 : 2), held = options.quality !== undefined, best: Quality = level;
-  /** The picture never gets coarser than this (real pixels per CSS pixel). A phone has three of them, and one looks
-   * at it from close by: with less than this it is mush, and that is worse than now and then a late picture. */
-  const LEAST = touch ? 1.2 : 1;
   const setLevel = (): void => {
     sand.setSide(LEVELS[level].side);
     for (const part of [sand, smoke, scatter, heaven]) (part as { setLevel?(l: number): void }).setLevel?.(level);
@@ -271,21 +270,23 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const origin = { x: 0, z: 0 };
   let casting = false, shaded: Object3D | null = null;
   let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
-  const numbers: StageNumbers = { quality: level, scale: 1, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, fell: [], phase: "begins", used: [], card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
+  const numbers: StageNumbers = { quality: level, scale: 1, softer: false, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, fell: [], phase: "begins", used: [], card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
   let first: { what: string; ms: number; left: number } | null = null;
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
   const state = (): string => (pacer.avg * 1000).toFixed(1) + "ms " + Math.round(pacer.late * 100) + "%";
   let plain: 0 | 1 | 2 = 0;
 
-  /** Real pixels per CSS pixel at the full resolution of the level. */
-  const ratio = (): number => {
+  /** Real pixels per CSS pixel at the full resolution of the level, with so many in all at the most. */
+  const ratio = (most = cap): number => {
     const l = LEVELS[level], r = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, l.ratio);
-    return Math.min(r, Math.sqrt(Math.min(l.pixels, cap) / Math.max(1, cssW * cssH)));
+    return Math.min(r, Math.sqrt(Math.min(l.pixels, most) / Math.max(1, cssW * cssH)));
   };
-  const pacer = createPacer(() => ratio() * pacer.scale > LEAST, (frame) => blamed(frame, numbers.took), touch);
+  /** The picture never gets coarser than this. (Where no lower level can help any more sharpness is the last thing to give.) */
+  const least = (): number => leastOf(ratio(), touch, held || level === 0);
+  const pacer = createPacer(() => ratio() * pacer.scale > least(), (frame) => blamed(frame, numbers.took), touch);
 
   function fit(): void {
-    const full = ratio(), now = Math.max(Math.min(full, LEAST), full * pacer.scale);
+    const full = ratio(), now = Math.max(Math.min(full, least()), full * pacer.scale);
     // A computer's window gets every pixel it has, whatever the picture is drawn with: else the browser would stretch it, and
     // it does that worse than the last pass. (A weak one is spared that.)
     const own = touch || cap < Infinity ? full : Math.max(full, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / Math.max(1, cssW * cssH))));
@@ -293,7 +294,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     renderer.setSize(cssW, cssH, false);
     const w = Math.max(2, Math.round(cssW * now)), h = Math.max(2, Math.round(cssH * now));
     post.resize(w, h, canvas.width, canvas.height, plain > 1 ? 0 : LEVELS[level].samples);
-    numbers.scale = now / full; numbers.width = w; numbers.height = h; numbers.quality = level;
+    numbers.scale = now / full; numbers.softer = now < ratio(Infinity) * 0.99; numbers.width = w; numbers.height = h; numbers.quality = level;
   }
 
   /** What is to be used for the first time, one with each picture. */
@@ -656,7 +657,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     numbers.took = took;
     // Still too slow on the lowest level: begin with fewer pixels instead of finding out in flight.
     let step = 0;
-    while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > most && ratio() * SCALES[step] > LEAST) step++;
+    while (step < SCALES.length - 1 && took * SCALES[step] ** 2 > most && ratio() * SCALES[step] > least()) step++;
     best = level;
     pacer.restart(1.5, step);
     fit(); told("start");
