@@ -13,7 +13,7 @@ import { nearest, type Near } from "./world/rocks";
 /** How far beside each other two of them fly (m), and how long the last one can still be seen (s). */
 const APART = 48, LEAVES = 3.4;
 /** How far away the camera follows each, how quickly, and from how far one looks at it on the title. The Heron is 1. */
-export const VIEW: Record<Craft, { far: number; quick: number; title: number }> = { swift: { far: 0.74, quick: 1.25, title: 0.84 }, heron: { far: 1, quick: 1, title: 1 }, lammer: { far: 1.42, quick: 0.74, title: 1.32 }, shrike: { far: 0.88, quick: 1.12, title: 0.92 }, fulmar: { far: 1.25, quick: 0.84, title: 1.18 } };
+export const VIEW: Record<Craft, { far: number; quick: number; title: number }> = { swift: { far: 0.74, quick: 1.25, title: 0.84 }, heron: { far: 1, quick: 1, title: 1 }, lammer: { far: 1.42, quick: 0.74, title: 1.32 }, shrike: { far: 0.88, quick: 1.12, title: 0.92 }, fulmar: { far: 1.25, quick: 0.84, title: 1.18 }, kestrel: { far: 0.79, quick: 1.18, title: 0.87 } };
 const AXES = ["x", "y", "z"] as const;
 
 /** One of them in the air, with all that moves on it. */
@@ -22,8 +22,9 @@ interface Leaving extends Flown { seen: Flight; toward: number; age: number }
 
 /** How a body rides on its own wingbeats: metres up from where the flight is, and its nose (radians). */
 export function stance(s: Flight): { rise: number; pitch: number } {
-  const heave = Math.sin(s.phase * 2 * Math.PI) * Math.max(s.power, 0.7 * s.settle);
-  how.rise = -0.14 * sizeOf(s.spec) * heave; how.pitch = s.pitch + 0.02 * heave + 0.26 * s.settle;
+  // (Hanging in the air the body stands still, and only the wings go.)
+  const heave = Math.sin(s.phase * 2 * Math.PI) * Math.max(s.power, 0.7 * s.settle) * (1 - 0.93 * s.hang);
+  how.rise = -0.14 * sizeOf(s.spec) * heave; how.pitch = s.pitch + 0.02 * heave + 0.26 * s.settle * (1 - s.hang);
   return how;
 }
 const how = { rise: 0, pitch: 0 };

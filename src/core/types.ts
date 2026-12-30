@@ -7,7 +7,7 @@
 export interface Vec3 { x: number; y: number; z: number }
 
 /** What the pilot asks for. x: right is +1. y: nose up is +1. beat and fold: 0 to 1. */
-export interface Controls { x: number; y: number; beat: number; fold: number; /** Where somebody else holds the stick (the hand that flies where one points): how much the pilot means to hold the nose up, 0 to 1. */ pulls?: number }
+export interface Controls { x: number; y: number; beat: number; fold: number; /** Where somebody else holds the stick (the hand that flies where one points): how much the pilot means to hold the nose up, 0 to 1. */ pulls?: number; /** And how that hand turns one that stands still in the air on the spot, -1 to 1, without leaning. (It counts only together with `pulls`.) */ spins?: number }
 /** A direction in the world one points at. */
 export interface Aimed { yaw: number; pitch: number }
 
@@ -61,4 +61,6 @@ export interface Pose {
   headYaw: number; headPitch: number; headRoll: number;
   /** How much of the weight stands on the legs, 0 to 1. */
   stand: number;
+  /** How far the wings have gone over into the small quick beats with which it stands still in the air, 0 to 1. */
+  hang?: number;
 }

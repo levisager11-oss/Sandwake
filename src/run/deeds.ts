@@ -1,12 +1,12 @@
 // What one has to have done for the other aircraft. New things to fly, never more power.
 import { CRAFTS, type Craft } from "../flight/spec";
 
-/** Kept for good: the most havens reached on one journey, the loads delivered and the raiders shaken off in all, and how often one has landed out at sea. */
-export interface Deeds { farthest: number; loads: number; shaken: number; sea: number }
-export const THIRD = 3, LOADS = 10, SHAKEN = 3, SEA = 1;
+/** Kept for good: the most havens reached on one journey, the loads delivered and the raiders shaken off in all, how often one has landed out at sea, and how many stranded people one has brought home. */
+export interface Deeds { farthest: number; loads: number; shaken: number; sea: number; saved: number }
+export const THIRD = 3, LOADS = 10, SHAKEN = 3, SEA = 1, SAVED = 5;
 
 /** How far one is with it, and how far one has to come. */
-export const progress = (c: Craft, d: Deeds): [number, number] => c === "swift" ? [d.farthest, THIRD] : c === "lammer" ? [d.loads, LOADS] : c === "shrike" ? [d.shaken, SHAKEN] : c === "fulmar" ? [d.sea, SEA] : [0, 0];
+export const progress = (c: Craft, d: Deeds): [number, number] => c === "swift" ? [d.farthest, THIRD] : c === "lammer" ? [d.loads, LOADS] : c === "shrike" ? [d.shaken, SHAKEN] : c === "fulmar" ? [d.sea, SEA] : c === "kestrel" ? [d.saved, SAVED] : [0, 0];
 export const earned = (c: Craft, d: Deeds): boolean => { const [now, all] = progress(c, d); return now >= all; };
 
 /** Changes what is kept and gives back what has been earned by it. */

@@ -111,6 +111,14 @@
       "icon": "🌊"
     },
     {
+      "id": "kestrel",
+      "name": "Five Brought Home",
+      "name_de": "Fünf heimgebracht",
+      "description": "Bring five stranded people home: the Kestrel is yours.",
+      "description_de": "Bring fünf Gestrandete nach Hause: Der Kestrel gehört dir.",
+      "icon": "🏡"
+    },
+    {
       "id": "mended",
       "name": "Good as New",
       "name_de": "Wie neu",

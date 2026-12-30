@@ -25,6 +25,8 @@ export function autopilot(f: Flight, world: World, out: Controls, nearest?: Near
   out.x = toward === undefined ? sway : clamp(1.3 * Math.atan2(Math.sin(toward + 0.6 * sway - f.heading), Math.cos(toward + 0.6 * sway - f.heading)), -0.6, 0.6);
   out.y = clamp((34 + more - above) * 0.016 - f.vy * 0.035, -0.3, 0.45);
   out.fold = 0;
+  // Nobody who flies by themselves stands still in the air.
+  if (f.hang > 0.1) out.y = -1;
   if (nearest) for (const near0 of [1.5, 3, 5, 7.5]) {
     const look = near0 * early;
     if (nearest(f.x + f.vx * look, f.y, f.z + f.vz * look, near).d > 45 + 2.5 * wide) continue;

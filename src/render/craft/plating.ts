@@ -59,3 +59,20 @@ export function strakes(s: Solid, body: Body, z0: number, z1: number, edges: rea
       (i, j) => { const z = at(j); return (i === 0 && k ? 0.62 : i === across ? 0.45 : 1) * shade(way * angle(i, z), z); }, (i) => i === across - 1 && !last ? 0.9 : i === across - 2 && !last ? 0.55 : 0);
   }
 }
+
+/** Shingles: rows of tongues with a round end, each lying over the gap between two of the row behind it. `across` go round in a row. */
+export function shingles(s: Solid, body: Body, { from, to, rows, across }: { readonly from: number; readonly to: number; readonly rows: number; readonly across: number }, shade: Shade, raise = 0.017): void {
+  const { onHull, hullU, hullV } = body, step = (to - from) / rows, round = across * 4, deep = 0.42 * step;
+  for (let r = 0; r < rows; r++) {
+    const z1 = from + step * (r + 1), z0 = r ? z1 - step - deep - 0.015 : from, shift = r % 2 / 2;
+    // How far a tongue has drawn back at this place of its end: nothing in its middle, all of it in the gap.
+    const back = (i: number): number => { const u = (i / round * across + shift) % 1 * 2 - 1; return Math.abs(u) ** 2.6; };
+    const at = (i: number, j: number): number => z0 + (z1 - deep * back(i) - z0) * Math.min(1, j / 2);
+    s.sheet(round, 4, (i, j, out) => {
+      const a = (i / round - 0.5) * TAU, z = at(i, j);
+      if (j < 3) onHull(z, a, (r ? 0.001 : 0) + raise * (j / 2) ** 1.4 * (1 - 0.35 * back(i)), out);
+      else onHull(z + (j === 3 ? 0.007 : 0.002), a, j === 3 ? raise * 0.5 : -0.02, out);
+    }, (i, j) => [hullU(Math.min(to, at(i, j))), hullV((i / round - 0.5) * TAU)], true,
+    (i, j) => { const a = (i / round - 0.5) * TAU; return (r && !j ? 0.4 : j > 2 ? 0.5 : 1 - 0.2 * back(i) * (j ? 1 : 0)) * shade(a, z1); }, (_, j) => j > 2 ? 0.8 : j === 2 ? 0.55 : 0);
+  }
+}

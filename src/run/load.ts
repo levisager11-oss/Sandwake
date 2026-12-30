@@ -42,7 +42,7 @@ const CALMS = 1.3, RUBS = 0.07, WILD = 0.014;
 /** So long a rope bears more than it should, in all (s), and how fast it recovers (s for the whole of it); the last one bears it alone for only so long (s). */
 const BEARS = 2, MENDS = 45, ALONE = 0.9;
 /** How much of what a rope holds is felt by a Heron, by how many there are; and how heavy the others are beside it. */
-const FELT = 0.42, HEAVY: Readonly<Record<Craft, number>> = { swift: 0.92, heron: 1, lammer: 2.1, shrike: 1.05, fulmar: 1.45 };
+const FELT = 0.42, HEAVY: Readonly<Record<Craft, number>> = { swift: 0.92, heron: 1, lammer: 2.1, shrike: 1.05, fulmar: 1.45, kestrel: 0.96 };
 /** How quickly a change of the pull is felt (1/s). */
 const SOFT = 11;
 /** How the keeper's word melts in (1/s), and beyond which it is simply somewhere else (m). */

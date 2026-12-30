@@ -43,7 +43,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, music: true, trails: false, mouse: "aim", learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, stones: 0, tiles: [], stood: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0, saved: 0 }, inside: false, walked: false, stones: 0, tiles: [], stood: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
 });
 
 /** The highest level of quality there is here: the fifth is for computers. */
@@ -58,7 +58,7 @@ export function load(text: string | null = read()): Settings {
     for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0.25, 2, s.tuning[k]); // (nothing flies without weight or power)
     s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.together = num(o.together, 0, 1e7, 0); s.quality = Math.min(highest(), Math.round(num(o.quality, -1, 4, -1))); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
     if (CRAFTS.includes(o.craft as Craft)) s.craft = o.craft!;
-    s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0)); s.deeds.sea = Math.floor(num(o.deeds?.sea, 0, 1e6, 0));
+    s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0)); s.deeds.sea = Math.floor(num(o.deeds?.sea, 0, 1e6, 0)); s.deeds.saved = Math.floor(num(o.deeds?.saved, 0, 1e6, 0));
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);
     if (typeof o.day?.id === "string" && o.day.id.length === 10) s.day = { id: o.day.id, used: Math.floor(num(o.day.used, 0, 99, 0)), best: num(o.day.best, 0, 1e7, 0) };
     s.roams = o.roams === true;

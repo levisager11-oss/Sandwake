@@ -61,6 +61,21 @@ export interface Spec {
   takes: "all" | "light" | "heavy" | "half";
   /** Darts it carries, new ones at every haven. */
   darts: number;
+  /** It can stand still in the air. */
+  hangs?: Hangs;
+}
+/** How one of them stands still in the air. Slow and beating, its wings go over into quick small beats by themselves. */
+export interface Hangs {
+  /** So slow it has to be for that, and so fast until it flies on (m/s). */
+  from: number; to: number;
+  /** So long rested wings last for it (s), and how many beats a second they make then. */
+  lasts: number; rate: number;
+  /** With the stick over: how fast it drifts to the side and ahead, climbs (m/s), and turns on the spot (rad/s). */
+  aside: number; ahead: number; climbs: number; turns: number;
+  /** Wings that rest let it down softly: so fast on the last metre (m/s), and so much faster for every metre there still is; from no higher than this (m). */
+  sinks: number; sinksMore: number; low: number;
+  /** The wind it holds out against (m/s). What is more carries it along. */
+  wind: number;
 }
 
 export const GRAVITY = 11;
@@ -224,13 +239,41 @@ export const FULMAR: Spec = {
   takes: "light", darts: 0,
 };
 
-export type Craft = "heron" | "swift" | "lammer" | "shrike" | "fulmar";
+/** A small falcon that can do what none of the others can: stand still in the air. Slow and beating it hangs over one spot, turns there and sets down like a
+ * feather, and its wings are tired of it soon. Fast it is a light courier, quick round a corner and slow on long ways; it breaks easily, and a storm blows it about. */
+export const KESTREL: Spec = {
+  name: "Kestrel",
+  stand: 2.2,
+  span: 12,
+  stall: 14.5,
+  maxLoad: 6,
+  drag: 2.5e-4, dragFast: 4.6e-6,
+  dragLift: 2.6,
+  foldLift: 0.28, foldDrag: 0.45,
+  power: 215, push: 9.5, hover: 1.85,
+  rate: 2.7, rateFull: 3.7,
+  maxBank: 1.3, maxUp: 0.95, maxDown: 1.05,
+  rollQuick: 4.6, pitchQuick: 3.6,
+  follow: 0.33,
+  turn: 1.12,
+  strainBeat: 0.115, coolGlide: 0.13, coolFold: 0.2,
+  tire: 1,
+  strainLoad: 3.9,
+  crash: 8.5,
+  calmFrom: 33, calmTo: 38, calmNose: -0.066,
+  nimble: 1.35, plunge: 1.12, pivot: 1.25, soar: 1.05, snap: 0, restless: 1, sturdy: 0.7, approach: 0.9, braking: 1.1,
+  beatTop: 0.78, beatLow: -0.42, held: 0.04,
+  takes: "light", darts: 0,
+  hangs: { from: 11, to: 16, lasts: 14, rate: 6.4, aside: 3.4, ahead: 7, climbs: 3.4, turns: 1.7, sinks: 1.1, sinksMore: 0.28, low: 45, wind: 11 },
+};
+
+export type Craft = "heron" | "swift" | "lammer" | "shrike" | "fulmar" | "kestrel";
 /** The four there were when the desert was filled: whoever lies crashed in it, and the daily run, know no others. */
 export const FIRST = ["swift", "heron", "lammer", "shrike"] as const;
 export type FirstCraft = (typeof FIRST)[number];
 /** In the order in which they stand beside each other. */
-export const CRAFTS: readonly Craft[] = [...FIRST, "fulmar"];
-export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE, fulmar: FULMAR };
+export const CRAFTS: readonly Craft[] = [...FIRST, "fulmar", "kestrel"];
+export const SPECS: Record<Craft, Spec> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE, fulmar: FULMAR, kestrel: KESTREL };
 /** How large it is: 1 is the Heron. */
 export const sizeOf = (s: Spec): number => s.span / 15;
 /** The same for its body alone: what bumps against rock, how easily it is thrown about, and its feet. */

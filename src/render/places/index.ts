@@ -164,9 +164,9 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   let near: Place[] = [], beat = 0, told: readonly unknown[] = [];
   /** What long steps have taken over their time (ms): the next pictures do without until that is made up for. */
   let owed = 0;
-  /** What the fifth aircraft's wreck needs, once friends fly along: null as soon as that is there. */
+  /** What the wrecks of the fifth and the sixth aircraft need, once friends fly along: null as soon as that is there. */
   let fifth: Generator<void> | null = null, friends = false;
-  function* widen(): Generator<void> { yield* paint.need("fulmar"); yield* readied("fulmar"); }
+  function* widen(): Generator<void> { for (const k of ["fulmar", "kestrel"] as const) { yield* paint.need(k); yield* readied(k); } }
   function* build(s: Slot, p: Place): Generator<void> {
     yield* paint.need(p.craft); yield* paint.need("heron"); // (small things are cut from the Heron's leather and bronze)
     const ground = (x: number, z: number): number => { const wx = p.x + x, wz = p.z + z; if (p.under) return p.under(wx, wz); return drifted(wx, wz, height(wx, wz)) + p.mound(wx, wz); };
