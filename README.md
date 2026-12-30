@@ -11,6 +11,8 @@ Shrike (nervous, strong, armed) and the Fulmar (glides farther than all others, 
 One flies them from behind, or from a cabin with working instruments, each aircraft its own.
 Set down on the sand one can climb out: mend what is broken, search crashed couriers, tie the aircraft down and let the storm
 roll over it, or walk with a lamp into caves and into a stranded giant.
+Where a haven has a gate one can walk in: halls, people, a room to rest, a game with stones, and somewhere a tile of blue
+glaze. Six tiles make one picture, and it leads down to a sea under the desert. All of it can be flown and walked with friends.
 What the finished game will be is in the [design](docs/superpowers/specs/2026-12-23-sandwake-design.md);
 what was decided along the way is in [decisions](docs/decisions.md).
 
