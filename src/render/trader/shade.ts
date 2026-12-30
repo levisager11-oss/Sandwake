@@ -2,7 +2,7 @@
 // On the sand below: over the finished picture, wherever the light has to come through the ship on its way there. The sun is wide, and the ship is high: the edge of that shadow is soft.
 import { BoxGeometry, Camera, CustomBlending, DataTexture, GLSL3, HalfFloatType, MaxEquation, Mesh, NearestFilter, OneFactor, RedFormat, Scene, ShaderMaterial, SrcColorFactor, Vector3, Vector4, WebGLRenderTarget, ZeroFactor, type BufferGeometry, type IUniform, type WebGLRenderer } from "three";
 import { height } from "../../world/dunes";
-import { BAGCLOTH } from "./look.glsl";
+import { BORNE, MOVES_GLSL } from "./goat";
 import { PAST_GLSL } from "./look.glsl";
 import { BAG, FIN } from "../../world/trader-form";
 import { DECK } from "../../world/ship-way";
@@ -25,24 +25,24 @@ export interface ShipShade {
   setSize(level: number): void;
   dispose(): void;
 }
-export function createShipShade(): ShipShade {
+export function createShipShade(moves: Record<string, IUniform>): ShipShade {
   let size = 1024, target: WebGLRenderTarget | null = null; const X = new Vector4(), Y = new Vector4(), Z = new Vector4();
   // (Until it has been drawn for the first time there has to be something to read.)
   const none = new DataTexture(new Uint16Array([0]), 1, 1, RedFormat, HalfFloatType); none.needsUpdate = true;
   const uniforms: Record<string, IUniform> = { uShipCast: { value: none }, uShipX: { value: X }, uShipY: { value: Y }, uShipZ: { value: Z }, uShipSize: { value: [size, 0] } }, uFrom = { value: new Vector3() };
   const caster = new ShaderMaterial({
-    name: "trader cast", glslVersion: GLSL3, side: 2, depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor, uniforms: { uShipX: uniforms.uShipX, uShipY: uniforms.uShipY, uShipZ: uniforms.uShipZ, uFrom },
-    vertexShader: /* glsl */`
-uniform vec4 uShipX, uShipY, uShipZ; uniform vec3 uFrom; in vec3 aAt; in vec4 aNormal, aOn, aHow; out float vNear;
+    name: "trader cast", glslVersion: GLSL3, side: 2, depthTest: false, depthWrite: false, transparent: true, blending: CustomBlending, blendEquation: MaxEquation, blendSrc: OneFactor, blendDst: OneFactor, uniforms: { uShipX: uniforms.uShipX, uShipY: uniforms.uShipY, uShipZ: uniforms.uShipZ, uFrom, ...moves },
+    vertexShader: MOVES_GLSL + /* glsl */`
+uniform vec4 uShipX, uShipY, uShipZ; uniform vec3 uFrom; uniform float uTime; in vec3 aAt; in vec4 aNormal, aOn, aHow; out float vNear;
 void main() {
-  int stuff = int(aHow.x * 255.0 + 0.5); vec3 p = aAt; if (stuff == ${ROPE}) { vec3 side = cross(aNormal.xyz, uFrom); side = dot(side, side) > 1e-6 ? normalize(side) : vec3(1.0, 0.0, 0.0); p += side * aOn.x * max(aOn.y, 0.035); } else if (stuff == ${POLE}) p += aNormal.xyz * max(0.0, 0.05 - aOn.x);
-  vec4 q = vec4(p, 1.0); vNear = dot(q, uShipZ); gl_Position = vec4(dot(q, uShipX), dot(q, uShipY), stuff == ${LAMP} ? 9.0 : 0.0, 1.0);
+  int stuff = int(aHow.x * 255.0 + 0.5); vec3 p = aAt, n = aNormal.xyz; if (aOn.w > ${BORNE - 0.5}) moves(p, n, aOn.w, uTime); if (stuff == ${ROPE}) { vec3 side = cross(n, uFrom); side = dot(side, side) > 1e-6 ? normalize(side) : vec3(1.0, 0.0, 0.0); p += side * aOn.x * max(aOn.y, 0.035); } else if (stuff == ${POLE}) p += n * max(0.0, 0.05 - aOn.x);
+  vec4 q = vec4(p, 1.0); vNear = dot(q, uShipZ); gl_Position = vec4(dot(q, uShipX), dot(q, uShipY), stuff == ${LAMP} || aOn.w > ${BORNE - 0.5} && aOn.w < ${BORNE}.5 ? 9.0 : 0.0, 1.0);
 }
 `,
     fragmentShader: "in float vNear; out vec4 oOut; void main() { oOut = vec4(vNear, 0.0, 0.0, 1.0); }",
   });
   const empty = fill("out vec4 oOut; void main() { oOut = vec4(-1e4); }", {}), scene = new Scene(), camera = new Camera(), things = new Mesh<BufferGeometry, ShaderMaterial>(undefined, caster); things.frustumCulled = false; things.matrixAutoUpdate = false; scene.add(things); scene.matrixWorldAutoUpdate = false;
-  const ax = new Vector3(), ay = new Vector3(), up = new Vector3(0, 1, 0), v = new Vector3(); void BAGCLOTH;
+  const ax = new Vector3(), ay = new Vector3(), up = new Vector3(0, 1, 0), v = new Vector3();
   return {
     uniforms,
     draw(renderer, solid, l) {

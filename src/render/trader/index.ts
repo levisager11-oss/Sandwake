@@ -1,10 +1,13 @@
 // The trader's ship as one sees it. It is made once, out of sight and a little with every picture, long before it comes; then only its place, its wings and its light change. Everything in it lies in its own space (world/trader-form.ts).
-import { BufferAttribute, BufferGeometry, Color, Frustum, Group, Matrix3, Matrix4, Mesh, ShaderMaterial, Sphere, Vector3, Vector4, type DirectionalLight, type Euler, type IUniform, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
+import { BufferAttribute, BufferGeometry, Group, Matrix3, Matrix4, Mesh, ShaderMaterial, Vector3, Vector4, type DirectionalLight, type Euler, type IUniform, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer } from "three";
 import type { Pose } from "../../world/ship-way";
 import { WIND, WIND_SPEED } from "../../world/dunes";
 import { BODY, LOAD, strokeOf, type Stroke } from "../../world/trader-form";
 import { CLOTH, Kit, LAMP, mix, ROPE, smooth } from "../havens/kit";
 import type { PerLevel, Quality } from "../stage";
+import type { DeckLife } from "../../run/deckfolk";
+import { createDeckFolk, type DeckFolk } from "./folk";
+import { borne, goat } from "./goat";
 import { goods } from "./goods";
 import { ship } from "./hull";
 import { shipShaders, wingShaders } from "./look.glsl";
@@ -28,8 +31,10 @@ export interface TraderShown {
   at: Pose; t: number; there: number;
   /** The scene's middle in the world, the eye in the scene, and the time (s). */
   origin: { x: number; z: number }; eye: Vector3; time: number;
-  /** How strongly the sun reaches it, 0 to 1 (clouds, the storm); and how the fin stands (radians). */
+  /** How the fin stands (radians). */
   helm: number;
+  /** Who is on deck; and which way one looks (in the scene). */
+  life: DeckLife | null; looks: Vector3;
 }
 export interface TraderModel {
   readonly group: Group;
@@ -48,9 +53,9 @@ export interface TraderModel {
 }
 
 /** How open every point lies to the sky: what stands before it, along the way it faces, a little farther with every look. */
-function* openness(k: Kit): Generator<void> {
+function* openness(k: Kit, to: number): Generator<void> {
   const body = BODY.solid(), load = LOAD.solid(), LOOKS = [0.35, 1.1, 2.8, 6.5], SHARES = [0.30, 0.26, 0.24, 0.20];
-  for (let n = 0; n < k.points; n++) {
+  for (let n = 0; n < to; n++) {
     if ((n & 127) === 127) yield; const o = n * 3, q = n * 4, stuff = k.how[q]; if (stuff === ROPE || stuff === LAMP) continue; let nx = k.faces[q] / 127, ny = k.faces[q + 1] / 127, nz = k.faces[q + 2] / 127; const x = k.places[o], y = k.places[o + 1], z = k.places[o + 2]; let left = 1;
     for (let i = 0; i < 4; i++) { const d = LOOKS[i], px = x + nx * d, py = y + ny * d, pz = z + nz * d; let near = d; const a = body(px, py, pz, near); if (a) near = a.d; if (py > -0.2) { const b = load(px, py, pz, near); if (b) near = b.d; } left -= SHARES[i] * (1 - Math.max(0, near) / d) * 0.95; }
     // (Cloth is seen from both sides.)
@@ -59,26 +64,26 @@ function* openness(k: Kit): Generator<void> {
 }
 
 export function createTraderModel(sky: Record<string, IUniform>, o: { skins: Texture; renderer: WebGLRenderer; level?: Quality; lamp?: DirectionalLight }): TraderModel {
-  let level = o.level ?? 2; const group = new Group(), over = new Group(), shade = createShipShade(), eye = new Vector3(), stroke: Stroke[] = [0, 1].map(() => ({ at: 0, bend: 0, turn: 0 })); group.visible = over.visible = false; group.matrixAutoUpdate = false; group.rotation.order = "YXZ"; group.name = "trader";
+  let level = o.level ?? 2; const group = new Group(), over = new Group(), moves: Record<string, IUniform> = { uGoat: { value: new Vector4() }, uGoatWalks: { value: new Vector4() }, uBorne: { value: new Vector4(0, -1e4, 0, 0) }, uTime: { value: 0 } }, shade = createShipShade(moves), eye = new Vector3(), stroke: Stroke[] = [0, 1].map(() => ({ at: 0, bend: 0, turn: 0 })); group.visible = over.visible = false; group.matrixAutoUpdate = false; group.rotation.order = "YXZ"; group.name = "trader";
   const uStroke = { value: [new Vector4(), new Vector4()] }, place = new Matrix4(), turn = new Matrix3(), size = new Vector3(1, 1, 1), uFalls = { value: new Vector4() };
   const own: Record<string, IUniform> = {
-    uShip: { value: place }, uShipTurn: { value: turn }, uShipEye: { value: new Vector3() }, uStroke, uWind: { value: new Vector4(0, 1, 1, 0) }, uTime: { value: 0 }, uSmall: { value: 1 }, uThere: { value: 1 }, uSkins: { value: o.skins }, uLevel: { value: level as number }, uLit: { value: new Vector4(1, 0.47, 0.165, 1) },
+    uShip: { value: place }, uShipTurn: { value: turn }, uShipEye: { value: new Vector3() }, uStroke, uWind: { value: new Vector4(0, 1, 1, 0) }, ...moves, uSmall: { value: 1 }, uThere: { value: 1 }, uSkins: { value: o.skins }, uLevel: { value: level as number }, uLit: { value: new Vector4(1, 0.47, 0.165, 1) },
     uEye: { value: eye }, uKeen: { value: null }, uKeenAt: { value: new Matrix4() }, uKeenOn: { value: [0, 1 / 1024] }, ...shade.uniforms,
   };
   const shared = { ...sky, ...own }, numbers = { triangles: 0, calls: 0, steps: 0, worst: 0, built: 0 };
-  const kit = new Kit(4711, POINTS, CORNERS); let solid: Mesh<BufferGeometry, ShaderMaterial> | null = null, wings: Mesh | null = null, loose: Mesh | null = null, below: Mesh | null = null, big = 0, all = 0;
+  const kit = new Kit(4711, POINTS, CORNERS); let solid: Mesh<BufferGeometry, ShaderMaterial> | null = null, wings: Mesh | null = null, loose: Mesh | null = null, below: Mesh | null = null, folk: DeckFolk | null = null, big = 0, all = 0, moving = 0;
   function* make(): Generator<void> {
-    kit.clear(4711, level > 1 ? 2 : level > 0 ? 1 : 0); yield* ship(kit); yield* goods(kit); yield* openness(kit); yield* kit.light(); big = kit.big; all = kit.big + kit.small; kit.close(); yield;
+    kit.clear(4711, level > 1 ? 2 : level > 0 ? 1 : 0); yield* ship(kit); yield* goods(kit); { const from = kit.points; goat(kit); borne(kit); moving = from; } yield* openness(kit, moving); yield* kit.light(); big = kit.big; all = kit.big + kit.small; kit.close(); yield;
     if (kit.points >= POINTS - 1 || all >= CORNERS - 3) console.warn("the trader's ship is too large", kit.points, all);
     const g = new BufferGeometry(); g.setAttribute("aAt", new BufferAttribute(kit.places.slice(0, kit.points * 3), 3)); yield; g.setAttribute("aOn", new BufferAttribute(kit.on.slice(0, kit.points * 4), 4)); yield; g.setAttribute("aNormal", new BufferAttribute(kit.faces.slice(0, kit.points * 4), 4, true)); g.setAttribute("aHow", new BufferAttribute(kit.how.slice(0, kit.points * 4), 4, true)); g.setIndex(new BufferAttribute(kit.index.slice(0, all), 1)); yield;
     solid = new Mesh(g, new ShaderMaterial({ name: "trader", glslVersion: "300 es" as never, vertexShader: shipShaders.vertex, fragmentShader: shipShaders.fragment, uniforms: shared, side: 2 }));
     wings = new Mesh(yield* wing(level), new ShaderMaterial({ name: "trader wings", glslVersion: "300 es" as never, vertexShader: wingShaders.vertex, fragmentShader: wingShaders.fragment, uniforms: shared, side: 2 })); yield;
     loose = soft(kit, shared); below = groundShade(shade, { ...sky, ...own, uFalls });
-    for (const m of [solid, wings]) { m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); } over.add(below, loose);
+    for (const m of [solid, wings]) { m.frustumCulled = false; m.matrixAutoUpdate = false; group.add(m); } over.add(below, loose); yield; folk = createDeckFolk(sky, shared, () => kit.lamps); group.add(folk.folk.group); for (const m of folk.folk.group.children) m.matrixAutoUpdate = false; yield; while (!folk.step(1)) yield;
     // (What it was written into is not needed any more.)
     for (const name of ["places", "on", "faces", "how", "index", "holes", "holeIndex"] as const) (kit as unknown as Record<string, unknown>)[name] = kit[name].slice(0, 0);
   }
-  let work: Generator<void> | null = make(), casted = -99, now = 0; const light = new Vector3(), last = new Vector3(), lay = new Vector3(), ball = new Sphere(), frustum = new Frustum(), lens = new Matrix4(), dips = { x: 0, y: 0, z: 0, drop: -1 }; let looked = 0;
+  let work: Generator<void> | null = make(), casted = -99, now = 0; const light = new Vector3(), last = new Vector3(), lay = new Vector3(), back = new Matrix3(), lens = new Matrix4(), dips = { x: 0, y: 0, z: 0, drop: -1 }; let looked = 0;
   const own0 = (camera: PerspectiveCamera): void => { eye.setFromMatrixPosition(camera.matrixWorld); (own.uShipEye.value as Vector3).copy(eye).applyMatrix4(lens.copy(place).invert()); };
   const model: TraderModel = {
     group, over, shared, numbers,
@@ -100,17 +105,19 @@ export function createTraderModel(sky: Record<string, IUniform>, o: { skins: Tex
       // One's own aircraft throws a sharp shadow on the deck: that is the lamp's own picture of it.
       if (o.lamp) { const { shadow } = o.lamp, near = far < 160 && !!shadow.map?.depthTexture; own.uKeen.value = near ? shadow.map!.depthTexture : null; (own.uKeenOn.value as number[])[0] = near ? 0.96 * smooth(160, 120, far) : 0; (own.uKeenOn.value as number[])[1] = 1 / shadow.mapSize.x; own.uKeenAt.value = shadow.matrix; }
       // Its shadows on itself, now and then: sun and ship turn slowly against each other.
-      const L = sky.uLamp?.value as Vector3 | undefined; if (L && L.y > 0.02) { light.copy(L).applyMatrix3(new Matrix3().copy(turn).transpose()); if (s.time - casted > (far < 500 ? 1.5 : 8) || s.time < casted || last.distanceToSquared(light) > 2e-4) { casted = s.time; last.copy(light); shade.draw(o.renderer, solid.geometry, light); solid.geometry.setDrawRange(0, fine ? all : big); numbers.calls++; numbers.triangles += all / 3; } shade.strength(smooth(0.02, 0.06, L.y)); } else shade.strength(0);
+      const L = sky.uLamp?.value as Vector3 | undefined; if (L && L.y > 0.02) { light.copy(L).applyMatrix3(back.copy(turn).transpose()); if (s.time - casted > (far < 60 ? 0.4 : far < 500 ? 1.5 : 8) || s.time < casted || last.distanceToSquared(light) > 2e-4) { casted = s.time; last.copy(light); shade.draw(o.renderer, solid.geometry, light); solid.geometry.setDrawRange(0, fine ? all : big); numbers.calls++; numbers.triangles += all / 3; } shade.strength(smooth(0.02, 0.06, L.y)); } else shade.strength(0);
       numbers.triangles += (fine ? all : big) / 3 + 4 * wings.geometry.index!.count / 3 + loose.geometry.index!.count / 3; numbers.calls += 3;
       // And on the land.
       if (L && --looked < 0) { looked = 3; falls(at.x, at.y - 8, at.z, L, dips); }
       const clear = L && dips.drop > 0 ? smooth(0.10, 0.22, L.y) * (1 - smooth(0.7 * SHADED, SHADED, Math.hypot(dips.x - origin.x - s.eye.x, dips.z - origin.z - s.eye.z))) * own.uThere.value * smooth(1200, 700, dips.drop) : 0; below.visible = clear > 0.01; if (below.visible && L) {
         uFalls.value.set(dips.x - origin.x, dips.y, dips.z - origin.z, clear); const flat = Math.hypot(L.x, L.z) || 1, reach = 74 + 24 * flat / L.y; below.position.set(dips.x - origin.x, dips.y, dips.z - origin.z); below.scale.set(2 * reach, 90, 2 * reach); below.updateMatrixWorld(); numbers.calls++; numbers.triangles += 12;
       }
-      loose.visible = true; void dt; void lay; void Color; void ball; void frustum;
+      // Whoever is on it.
+      const { life } = s; if (life) { const { goat: g, borne: b } = life; (moves.uGoat.value as Vector4).set(g.x, g.z, g.yaw, g.down); (moves.uGoatWalks.value as Vector4).set(g.gait, g.pace, 0, 0); if (b) (moves.uBorne.value as Vector4).set(b.x, b.y, b.z, b.turn); else (moves.uBorne.value as Vector4).set(0, -1e4, 0, 0); }
+      if (folk) { lay.copy(s.looks).applyMatrix3(back.copy(turn).transpose()); if (!L || L.y <= 0) light.set(0, -1, 0); folk.show(life?.people ?? [], light, own.uShipEye.value as Vector3, lay, far, s.time, dt); if (folk.folk.group.visible) { numbers.triangles += folk.folk.numbers.triangles; numbers.calls += folk.folk.numbers.calls; } }
     },
     setLevel(next) { level = next; own.uLevel.value = next; shade.setSize(next); casted = -99; },
-    dispose() { for (const m of [solid, wings, loose, below] as (Mesh | null)[]) if (m) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } shade.dispose(); group.removeFromParent(); (over as Object3D).removeFromParent(); },
+    dispose() { for (const m of [solid, wings, loose, below] as (Mesh | null)[]) if (m) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } shade.dispose(); folk?.dispose(); group.removeFromParent(); (over as Object3D).removeFromParent(); },
   };
   model.setLevel(level); return model;
 }

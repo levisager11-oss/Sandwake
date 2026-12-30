@@ -44,7 +44,7 @@ export function* bags(k: Kit): Generator<void> {
 
 /** Half as wide as a hull is there, as a share of half its width, and how deep, as a share of its depth: `u` from stern (-1) to bow (1). */
 const plan = (h: Hull, u: number): number => h.sand ? Math.max(0, 1 - Math.abs(u) ** 3.4) ** 0.62 : Math.max(0, 1 - Math.abs(u) ** 2.5) ** 0.72;
-const sheer = (h: Hull, u: number): number => h.sand ? (u > 0.72 ? 3.1 * ((u - 0.72) / 0.28) ** 2 : 0) + (u < -0.86 ? 1.0 * ((-u - 0.86) / 0.14) ** 2 : 0) : 0.10 * Math.max(0, Math.abs(u) - 0.7) / 0.3;
+const sheer = (h: Hull, u: number): number => h.sand ? (u > 0.80 ? 3.6 * ((u - 0.80) / 0.20) ** 1.6 : 0) : 0.10 * Math.max(0, Math.abs(u) - 0.7) / 0.3;
 const keel = (h: Hull, u: number): number => h.sand ? 1 - 0.62 * Math.max(0, (Math.abs(u) - 0.5) / 0.5) ** 2.2 : 1 - 0.72 * Math.max(0, (Math.abs(u) - 0.42) / 0.58) ** 2;
 /** What each was painted, as a boat. */
 const PAINTS = [0, 1, 2, 5, 3, 6, 8];
@@ -58,9 +58,9 @@ export function hull(k: Kit, h: Hull, paint: number): void {
   k.use(PLANKS, PAINTS[paint], 0.1 + 0.13 * paint); let girth = 0; { let p = at(0, 0); for (let i = 1; i <= 12; i++) { const q = at(0, i / 24); girth += Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]); p = q; } }
   k.sheet(nu, nv, (u, v, p) => { const t = 1 - 2 * u, q = at(t * 0.999, v); p.x = q[0]; p.y = q[1]; p.z = q[2]; p.a = u * h.long; p.b = Math.min(v, 1 - v) * 2 * girth; p.c = q[3]; p.d = (1 - t) * half; p.open = 0.9; });
   // Stem, stern and keel, one timber after the other, and a rail along the rim.
-  k.use(WOOD, 7); const spine: P3[] = []; for (let i = 0; i <= 18; i++) { const u = 1 - i / 9, q = at(u, 0.5), rim = at(u, 0); spine.push(i === 0 || i === 18 ? [q[0], rim[1] + (h.sand ? 0.7 : 0.25), q[2]] : [q[0], q[1] - 0.08, q[2]]); }
+  k.use(WOOD, 7); const spine: P3[] = []; for (let i = 0; i <= 18; i++) { const u = 1 - i / 9, q = at(u, 0.5), rim = at(u, 0); spine.push(i === 0 || i === 18 ? [q[0], rim[1] + (h.sand && i === 0 ? 0.9 : h.sand ? -0.15 : 0.0), q[2]] : [q[0], q[1] - 0.08, q[2]]); }
   k.pole(spine, h.sand ? 0.26 : 0.14, 5, 0, true);
-  if (h.sand) for (const v of [0, 1]) { const rail: P3[] = []; for (let i = 0; i <= 8; i++) { const q = at(1 - i / 8 * 0.30, v); rail.push([q[0], q[1] + 0.04, q[2]]); } k.use(WOOD, 0); k.pole(rail, 0.13, 5); }
+  if (h.sand) for (const v of [0, 1]) { const rail: P3[] = []; for (let i = 0; i <= 8; i++) { const q = at(1 - i / 8 * 0.19, v); rail.push([q[0], q[1] + 0.04, q[2]]); } k.use(WOOD, 0); k.pole(rail, 0.13, 5); }
   for (const [v, r] of [[0.16, 0.09], [0.84, 0.09]] as const) { const run: P3[] = []; for (let i = 0; i <= 14; i++) { const q = at(0.96 - i / 14 * 1.92, v); run.push([q[0] + (v < 0.5 ? -0.04 : 0.04), q[1], q[2]]); } k.use(WOOD, 7); k.pole(run, r, 4); }
 }
 /** The runners on which the sand ship once slid, still under it, shod with iron. */
@@ -127,12 +127,12 @@ function sternpost(k: Kit): void { for (const e of [-1, 1]) { k.use(WOOD, 0); be
 
 /** The bow: the stem of the sand ship stands up before the deck, with the skull of something large bound to it, and a spar with a net under it. */
 function bow(k: Kit): void {
-  const z = -43.0, y = 1.8; k.use(WOOD, 0, 0.35); k.pole([[0, -0.4, -36.5], [0, 1.3, -44], [0.05, 2.6, -53.5]], [0.24, 0.20, 0.09], 6, 0, true);
-  for (const e of [-1, 1]) { k.use(WOOD, 0); k.rope(k.hang([0.05, 2.5, -53], [e * 5.4, -0.2, -40.2], 0.9, 8), 0.024, 0.05); k.rope(k.hang([0.02, 1.5, -46], [e * 3.0, -0.2, -40.2], 0.5, 6), 0.020, 0.04); k.rope(k.hang([0.05, 2.4, -52.5], [e * 0.4, -5.2, -39], 0.6, 8), 0.022, 0.05); }
+  const z = -47.6, y = 3.3; k.use(WOOD, 0, 0.35); k.pole([[0, -0.4, -39.5], [0, 2.4, -48], [0.05, 4.3, -58]], [0.24, 0.20, 0.09], 6, 0, true);
+  for (const e of [-1, 1]) { k.use(WOOD, 0); k.rope(k.hang([0.05, 4.2, -57.5], [e * 7.4, -0.2, -40.2], 1.0, 8), 0.024, 0.05); k.rope(k.hang([0.02, 2.9, -50.5], [e * 4.4, -0.2, -40.2], 0.5, 6), 0.020, 0.04); k.rope(k.hang([0.05, 4.1, -57], [e * 0.4, -4.6, -44.5], 0.6, 8), 0.022, 0.05); }
   // (Pale bone, two long horns that sweep back.)
   k.use(SKULL, 8, 0.8); k.sheet(8, 6, (u, v, p) => { const g = -u * TAU, r = [0.05, 0.20, 0.27, 0.36, 0.48, 0.40, 0.10][Math.round(v * 6)], l = [0, 0.25, 0.6, 1.0, 1.4, 1.75, 1.95][Math.round(v * 6)]; p.x = Math.cos(g) * r * 0.85; p.y = y - 0.55 + Math.sin(g) * r + l * 0.42; p.z = z - 2.35 + l * 0.9; p.a = u; p.b = l; p.open = 0.95; }, true);
   for (const e of [-1, 1]) { k.use(SKULL, 8, 0.7); k.pole([[e * 0.30, y + 0.12, z - 0.95], [e * 0.95, y + 0.55, z - 0.7], [e * 1.55, y + 1.15, z + 0.1], [e * 1.60, y + 1.75, z + 1.1]], [0.15, 0.13, 0.08, 0.02], 6, 0, true); }
-  k.use(WOOD, 0); k.rope([[0.02, 1.9, -48.5], [0.03, 1.25, -48.5]], 0.014); lantern(k, 0.03, 1.0, -48.5, 1.1, 6, 1.5);
+  k.use(WOOD, 0); k.rope([[0.03, 3.35, -53], [0.03, 2.65, -53]], 0.014); lantern(k, 0.03, 2.35, -53, 1.1, 6, 1.6);
 }
 const SKULL = 4; // (clay, bleached)
 

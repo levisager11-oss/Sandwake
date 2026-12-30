@@ -5,9 +5,10 @@ import { LIT_GLSL } from "../rocks/lit.glsl";
 import { GRAIN, RUST, STONE, TIMBER } from "../rocks/skins";
 import { TURN_GLSL } from "../sure.glsl";
 import { WING } from "../../world/trader-form";
+import { MOVES_GLSL, TILLS } from "./goat";
 
 /** What there is only on this ship (see havens/kit.ts for the others): the deck, the planks of its hulls, the cloth of its bags and that of its fin and wings, carpets, wicker and straw. */
-export const DECKING = 40, PLANKS = 41, BAGCLOTH = 42, SAIL = 43, CARPET = 44, WICKER = 45;
+export const DECKING = 40, PLANKS = 41, BAGCLOTH = 42, SAIL = 43, CARPET = 44, WICKER = 45, /** The coat of an animal; with a dye: its hooves, its eyes. */ COAT = 46;
 const f = (v: number): string => v.toFixed(4);
 
 /** From the ship's own space into the scene, and back for directions. */
@@ -19,8 +20,8 @@ vec3 back(vec3 p) { return p * uShipTurn; }
 /** The stroke of the two pairs of wings (see strokeOf in world/trader-form.ts): angle at the shoulder, bend, twist, and how fast they go up. */
 export const STROKE_GLSL = /* glsl */`
 uniform vec4 uStroke[2];
-float before(float s) { float q = s * s; return 3.4 + 3.4 * s - 6.0 * q - q * q * q; }
-float behind(float s) { return -(9.6 + 5.4 * s - 6.5 * s * s - 8.4 * pow(max(s, 0.0), 4.5)) * (1.0 - 0.02 * s); }
+float before(float s) { float q = s * s; return 2.6 + 9.6 * s - 15.2 * q - 4.6 * q * q * q; }
+float behind(float s) { float q = s * s; return -(10.4 + 1.6 * s + 5.6 * q - 9.8 * q * q * s); }
 `;
 /** How much of the sun gets past the ship's own things to a place in its space, along `l`. `uShipCast`: how near to the light it is there (see shade.ts). */
 export const PAST_GLSL = STROKE_GLSL + /* glsl */`
@@ -61,7 +62,7 @@ float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 4375.8545
 float line(float x, float wide) { float w = fwidth(x) * 0.75 + 0.002; return (1.0 - smoothstep(wide - w, wide + w, abs(x))) * min(1.0, wide / w); }
 
 // What one of the old sails was dyed: most are bare, some keep a colour that the sun has nearly taken.
-vec3 dyeOf(float d) { return d < 0.34 ? DYES[0] : d < 0.60 ? DYES[8] : d < 0.70 ? DYES[2] : d < 0.79 ? DYES[5] : d < 0.86 ? DYES[6] : d < 0.92 ? DYES[1] : d < 0.965 ? DYES[7] : DYES[3]; }
+vec3 dyeOf(float d) { return d < 0.42 ? DYES[0] : d < 0.70 ? DYES[8] : d < 0.79 ? DYES[2] : d < 0.87 ? DYES[5] : d < 0.925 ? DYES[6] : d < 0.955 ? DYES[1] : d < 0.98 ? DYES[7] : DYES[3]; }
 /** Signs that were painted on them once: a sun, a wave, an eye, a moon, a boat, bars. p: -1 to 1. */
 float signOn(vec2 p, float which) {
   float r = length(p), s;
@@ -79,7 +80,7 @@ vec3 sewn(vec2 c, vec2 size, float seed, float dist, out vec2 rib, out float dar
   float row = floor(c.y / size.y + 0.13 * sin(c.x * 0.21 + seed * 9.0)), y = c.y / size.y + 0.13 * sin(c.x * 0.21 + seed * 9.0) - row, r = hash(vec2(row, seed * 17.0)), wide = size.x * (0.72 + 0.62 * hash(vec2(row, seed * 5.0 + 3.0))), x0 = c.x / wide + r * 7.0 + 0.05 * sin(c.y * 1.7), id = floor(x0), x = x0 - id;
   float each = hash(vec2(id * 1.7 + seed, row * 3.1)), other = hash(vec2(id + 9.0, row * 2.3 + seed * 4.0)), ex = min(x, 1.0 - x) * wide, ey = min(y, 1.0 - y) * size.y, near = 1.0 - smoothstep(60.0, 240.0, dist);
   vec4 T = texture(uSkins, vec3(c / 13.0 + each * 7.0, ${STONE}.0)), L = texture(uSkins, vec3(c / 47.0 + seed, ${STONE}.0)), w = texture(uSkins, vec3(((each < 0.5 ? c : c.yx) * vec2(0.42, 0.21) + each * 9.0), ${TIMBER}.0));
-  vec3 dye = dyeOf(each), pale = vec3(0.565, 0.490, 0.390); float faded = clamp(0.40 + (T.a - 0.5) * 1.0 + 0.30 * other, 0.12, 0.92); vec3 colour = mix(dye, pale, faded);
+  vec3 dye = dyeOf(each), pale = vec3(0.565, 0.490, 0.390); float faded = clamp(0.56 + (T.a - 0.5) * 0.9 + 0.26 * other, 0.25, 0.95); vec3 colour = mix(dye, pale, faded);
   // Stripes it had as a sail, here and there.
   if (other > 0.80) colour = mix(colour, mix(DYES[int(each * 53.0) & 7], pale, 0.45), 0.55 * smoothstep(0.02, 0.10, abs(fract((other > 0.9 ? c.x : c.y) / 0.62) - 0.5) - 0.24) * (1.0 - smoothstep(0.3, 1.0, fwidth(c.x) + fwidth(c.y))));
   // What was painted on it.
@@ -115,18 +116,18 @@ vec3 carpet(vec2 p, vec2 half_, float d, float dist) {
   vec2 q = vec2(p.x, p.y + 0.0), cell = vec2(0.62, 0.62), k = abs(fract(q / cell + 0.5) - 0.5) * cell; float dia = k.x + k.y, fig = max(smoothstep(0.02, 0.0, abs(dia - 0.20) - 0.030), smoothstep(0.02, 0.0, dia - 0.085)); vec3 colour = mix(a, mix(b, c, 0.25), fig * 0.85 * mix(0.45, 1.0, fine));
   float mid = smoothstep(0.03, 0.0, abs(length(p / vec2(1.0, 1.35)) - 0.42) - 0.05) + smoothstep(0.03, 0.0, length(p / vec2(1.0, 1.35)) - 0.20); colour = mix(colour, c * 0.8, clamp(mid, 0.0, 1.0) * 0.8);
   if (in_ < 0.34) { float along = e.x < e.y ? p.y : p.x, tooth = abs(fract(along / 0.19) - 0.5) * 0.19; colour = in_ < 0.05 ? c * 0.75 : in_ < 0.25 ? mix(b, c * 0.85, smoothstep(0.012, 0.0, abs(in_ - 0.15) - tooth) * fine) : in_ < 0.29 ? c * 0.8 : a * 0.6; }
-  return colour * 0.92;
+  return mix(colour, vec3(dot(colour, vec3(0.30, 0.56, 0.14))) * vec3(1.10, 0.98, 0.82), 0.42) * 0.80;
 }
 `;
 
-const VERTEX = LIT_GLSL + SHIP_GLSL + STROKE_GLSL + /* glsl */`
+const VERTEX = LIT_GLSL + SHIP_GLSL + STROKE_GLSL + MOVES_GLSL + /* glsl */`
 in vec3 aAt; in vec4 aNormal, aOn, aHow;
 uniform vec4 uWind; // the air as the ship meets it, in its own space: which way (x, z), how strong, and the angle at which the fin stands
 uniform float uTime, uSmall, uThere;
 uniform vec3 uShipEye; // the eye in its own space
 out vec3 vPos, vNormal, vOwn; out vec4 vOn; out vec2 vBake; flat out ivec2 vStuff; flat out float vDice, vThere;
 void main() {
-  int stuff = int(aHow.x * 255.0 + 0.5), dye = int(aHow.w * 255.0 + 0.5); vec3 p = aAt, n = aNormal.xyz; vec2 wind = uWind.xy * uWind.z;
+  int stuff = int(aHow.x * 255.0 + 0.5), dye = int(aHow.w * 255.0 + 0.5); vec3 p = aAt, n = aNormal.xyz; vec2 wind = uWind.xy * uWind.z; float what = aOn.w; if (what > ${TILLS + 0.5}) moves(p, n, what, uTime);
   if (stuff == ${CLOTH}) {
     // Waves run down the cloth and push it out to one side, stronger in a gust.
     float amp = aOn.z, beat = uTime * 2.6 + aOn.w * 6.2832 + aOn.y * 0.62 - aOn.x * 0.35, gust = 0.55 + 0.45 * sin(uTime * 0.61 + aOn.w * 11.0 + p.x * 0.05);
@@ -139,7 +140,7 @@ void main() {
   } else if (stuff == ${POLE}) p += n * max(0.0, distance(p, uShipEye) * 0.00036 - aOn.x);
   else if (stuff == ${BAGCLOTH}) p += n * (0.10 * sin(uTime * 0.8 + p.z * 0.14 + p.x) + 0.13 * uStroke[p.z < 0.0 ? 0 : 1].w * sin(p.z * 0.35)) * aOn.z; // (gas breathes, and every beat goes through it)
   // The fin and the tiller turn together round the stern post.
-  if (p.z > 38.55 && p.y < -1.25 && abs(p.x) < 1.6 || aOn.w == 77.0 && stuff != ${ROPE}) { float c = cos(uWind.w), s = sin(uWind.w); vec2 q = vec2(p.x, p.z - 38.6); p.xz = vec2(c * q.x + s * q.y, 38.6 - s * q.x + c * q.y); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x); }
+  if (p.z > 38.55 && p.y < -1.25 && abs(p.x) < 1.6 || what > ${TILLS - 0.5} && what < ${TILLS}.5) { float c = cos(uWind.w), s = sin(uWind.w); vec2 q = vec2(p.x, p.z - 38.6); p.xz = vec2(c * q.x + s * q.y, 38.6 - s * q.x + c * q.y); n.xz = vec2(c * n.x + s * n.z, c * n.z - s * n.x); }
   vStuff = stuff == ${POLE} ? ivec2(dye, 0) : ivec2(stuff, dye); vDice = aHow.y; vOn = stuff == ${POLE} ? vec4(aOn.y, aOn.w * 6.2832 * aOn.x, p.y, 0.0) : aOn;
   bool small = aNormal.w < 0.0; vBake = vec2(small ? -aNormal.w - 0.008 : aNormal.w, aHow.z * aHow.z * 2.0); vThere = uThere * (small ? uSmall : 1.0);
   vOwn = p; vNormal = turned(n); vPos = (uShip * vec4(p, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vPos, 1.0);
@@ -200,7 +201,7 @@ void main() {
     if (vOn.w < 5.0) { vec2 e = vec2(vOn.w - 2.7, (vOn.y - 1.05) * 1.25); float r = length(e * vec2(0.72, 1.0)), w = fwidth(r) + 0.01; colour = mix(colour, mix(DYES[8] * 1.05, colour, 0.18), smoothstep(0.52 + w, 0.52 - w, r) * (0.6 + 0.4 * smoothstep(-0.4, 0.1, loose))); colour = mix(colour, vec3(0.040, 0.044, 0.060), max(smoothstep(0.24 + w, 0.24 - w, r), smoothstep(w, -w, abs(r - 0.49) - 0.035)) * 0.88); }
     colour *= mix(1.0, 0.62, smoothstep(0.50, 0.80, R.a)); open *= 1.0 - 0.45 * how.x; colour = mix(colour, SAND * 0.8, 0.25 * smoothstep(0.3, 0.0, up) * T.a);
   } else if (stuff == ${BAGCLOTH} || stuff == ${SAIL}) {
-    vec2 rib; float dark; bool bag = stuff == ${BAGCLOTH}; colour = sewn(vOn.xy, bag ? vec2(4.1, 2.7) : vec2(3.2, 2.2), vDice, dist, rib, dark); N = normalize(N + (au * rib.x + av * rib.y) * 0.42);
+    vec2 rib; float dark; bool bag = stuff == ${BAGCLOTH}; colour = sewn(vOn.xy, bag ? vec2(6.4, 2.9) : vec2(5.2, 2.6), vDice, dist, rib, dark); N = normalize(N + (au * rib.x + av * rib.y) * 0.42);
     if (bag) {
       // Drawn in under a sling it lies in folds that run out from the rope. On top the sun has bleached it and dust lies there; below, what has run down has left its streaks.
       float gathered = 1.0 - vOn.z, ph = vOn.y * 5.2 + 2.0 * T.a + vDice * 9.0; N = normalize(N + av * cos(ph) * 0.42 * gathered * (1.0 - smoothstep(160.0, 420.0, dist))); open *= 1.0 - 0.34 * gathered * (0.5 + 0.5 * sin(ph));
@@ -214,19 +215,22 @@ void main() {
       // Bands woven across it near its hem; or a few wide stripes along it.
       float v = c.y * (0.85 + 0.4 * dice(22.0)), band = style < 0.5 ? line(v - 0.55, 0.10) + line(v - 0.95, 0.045) + line(v - 1.65, 0.26) * step(0.3, dice(25.0)) : style < 0.86 ? smoothstep(0.02, 0.10, abs(fract(c.x * 0.62 + dice(26.0)) - 0.5) - 0.24) * 0.8 : 0.0; colour = mix(DYES[vStuff.y], DYES[style < 0.3 ? 0 : 8] * 0.85, clamp(band, 0.0, 1.0) * 0.6);
       float ph = c.x * (3.2 + 1.6 * dice(27.0)) + 1.5 * sin(c.y * 0.45 + vDice * 20.0) + 0.7 * sin(c.y * 1.1 + c.x), fold = (1.0 - taut) * (1.0 - smoothstep(100.0, 300.0, dist)); G = normalize(G + au * cos(ph) * 0.27 * fold); open *= 1.0 - 0.16 * fold * (0.5 - 0.5 * sin(ph));
-      float faded = clamp(0.33 + (W.a - 0.5) * 0.9 + 0.12 * dice(24.0), 0.0, 0.8); colour = mix(colour, vec3(0.52, 0.44, 0.35), faded) * (0.75 + 0.5 * w.a); N = normalize(G - (au * (w.x - 0.5) + av * (w.y - 0.5)) * 0.25); back_ = 0.62;
+      float faded = clamp(0.50 + (W.a - 0.5) * 0.9 + 0.14 * dice(24.0), 0.0, 0.88); colour = mix(colour, vec3(0.52, 0.44, 0.35), faded) * (0.75 + 0.5 * w.a); N = normalize(G - (au * (w.x - 0.5) + av * (w.y - 0.5)) * 0.25); back_ = 0.62;
       // (Here and there it has been mended.)
       vec2 g = c / 1.7 + vDice * 11.0, gi = floor(g), gf = abs((g - gi - 0.5) * 1.7) - vec2(0.13 + 0.16 * hash(gi), 0.12 + 0.12 * hash(gi + 3.0)); if (hash(gi + 7.0) > 0.80) { float in_ = -max(gf.x, gf.y), e = fwidth(in_); colour = mix(colour, mix(DYES[int(hash(gi + 5.0) * 7.9)], vec3(0.50, 0.42, 0.33), 0.5) * (0.75 + 0.5 * w.a), smoothstep(-e, e, in_)); colour *= 1.0 - 0.4 * line(in_, 0.012); }
     }
-  } else if (stuff == ${CARPET}) { colour = carpet(vOn.xy, vOn.zw, vDice, dist); vec4 w = texture(uSkins, vec3(vOn.xy / 1.7 + vDice, ${GRAIN}.0)); colour = mix(colour, vec3(0.50, 0.42, 0.32), 0.16 + 0.32 * T.a) * (0.66 + 0.68 * w.a); N = normalize(G - (au * (w.x - 0.5) + av * (w.y - 0.5)) * 0.35); }
+  } else if (stuff == ${CARPET}) { colour = carpet(vOn.xy, vOn.zw, vDice, dist); vec4 w = texture(uSkins, vec3(vOn.xy / 1.7 + vDice, ${GRAIN}.0)); colour = mix(colour, vec3(0.44, 0.365, 0.275), 0.22 + 0.42 * T.a) * (0.60 + 0.68 * w.a); N = normalize(G - (au * (w.x - 0.5) + av * (w.y - 0.5)) * 0.35); }
   else if (stuff == ${WOOD}) {
     vec4 g = texture(uSkins, vec3(vOn.x / 7.0 + vDice * 3.0, vOn.y / 2.1 + vDice, ${TIMBER}.0)); colour = mix(vec3(0.085, 0.066, 0.050), vec3(0.365, 0.305, 0.238), smoothstep(0.10, 0.92, g.a + 0.34 * (vDice - 0.5))) * mix(0.4, 1.0, clamp(g.b * 1.35, 0.0, 1.0)); if (vStuff.y > 0) colour = mix(colour, mix(DYES[vStuff.y], DYES[8], 0.18) * (0.6 + 0.5 * g.a), 0.75 * smoothstep(0.28, 0.55, T.a + 0.3 * (g.a - 0.5)));
     N = normalize(G - (tx * (g.y - 0.5) + ty * (g.x - 0.5)) * 0.9); open *= 0.9;
   } else if (stuff == ${BOARD}) { vec3 how; vec2 rib; colour = boards(vOn.xy, 0.20, vDice, T.a, dist, how, rib); if (vStuff.y > 0 && vStuff.y < 9) colour = mix(colour, mix(DYES[vStuff.y], DYES[8], 0.2) * (0.6 + 0.5 * how.z), 0.75 * smoothstep(0.32, 0.58, T.a + 0.4 * (how.z - 0.5))); N = normalize(N - (au * rib.x + av * rib.y) * 0.62); open *= 1.0 - 0.45 * how.x; }
   else if (stuff == ${IRON}) { vec4 g = texture(uSkins, vec3(q / 3.7 + vDice, ${RUST}.0)); colour = mix(vec3(0.042, 0.042, 0.046), vec3(0.165, 0.112, 0.080), smoothstep(0.30, 0.90, g.a)); if (vStuff.y == 2) colour = mix(vec3(0.420, 0.285, 0.100), vec3(0.160, 0.115, 0.060), smoothstep(0.40, 0.85, g.a)); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.8); shine = vStuff.y == 2 ? 0.22 : 0.10; }
-  else if (stuff == ${CLAY}) { vec4 g = texture(uSkins, vec3(vOn.xy / 2.7 + vDice, ${GRAIN}.0)); colour = mix(vec3(0.34, 0.185, 0.105), vec3(0.42, 0.30, 0.20), vDice) * (0.65 + 0.7 * g.a); if (vStuff.y == 4) colour = mix(colour, vec3(0.035, 0.030, 0.027), 0.72 * smoothstep(0.35, 0.65, T.a + 0.25 * own.y)); else colour = mix(colour, DYES[vDice > 0.5 ? 8 : 4], step(abs(fract(vOn.y * 1.7 + vDice) - 0.5), 0.07) * 0.5 * step(0.3, dice(3.0))); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.4); shine = 0.02; }
+  else if (stuff == ${CLAY}) { vec4 g = texture(uSkins, vec3(vOn.xy / 2.7 + vDice, ${GRAIN}.0)); colour = mix(vec3(0.34, 0.185, 0.105), vec3(0.42, 0.30, 0.20), vDice) * (0.65 + 0.7 * g.a); if (vStuff.y == 4) colour = mix(colour * 0.82, vec3(0.035, 0.030, 0.027), 0.72 * smoothstep(0.35, 0.65, T.a + 0.25 * own.y)); else if (vStuff.y == 8) colour = mix(vec3(0.36, 0.30, 0.225), vec3(0.70, 0.64, 0.54), clamp(0.45 + 0.9 * (T.a - 0.5) + 0.7 * (g.a - 0.5), 0.0, 1.0)); else colour = mix(colour, DYES[vDice > 0.5 ? 8 : 4], step(abs(fract(vOn.y * 1.7 + vDice) - 0.5), 0.07) * 0.5 * step(0.3, dice(3.0))); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.4); shine = 0.02; }
   else if (stuff == ${SACK}) { vec4 g = texture(uSkins, vec3(q / 1.3 + vDice, ${GRAIN}.0)); colour = mix(DYES[vStuff.y], DYES[0] * 0.8, 0.35) * (0.7 + 0.6 * g.a); N = normalize(G - (tx * (g.x - 0.5) + ty * (g.y - 0.5)) * 0.7); }
-  else if (stuff == ${WICKER}) {
+  else if (stuff == ${COAT}) {
+    // Long pale hair with brown over the back and the head, darker and matted below.
+    vec4 g = texture(uSkins, vec3(vOn.y * 2.1 + vDice, vOn.x * 0.9 + vOn.y * 0.7, ${TIMBER}.0)), h = texture(uSkins, vec3(vOn.xy * vec2(0.8, 1.3) + 0.3, ${STONE}.0)); colour = mix(vec3(0.62, 0.555, 0.455), vec3(0.200, 0.115, 0.062), smoothstep(0.50, 0.62, h.a + 0.16 * own.y + 0.10 * (g.a - 0.5))) * (0.50 + 0.85 * g.a); if (vStuff.y == 1) colour = vec3(0.060, 0.048, 0.040); if (vStuff.y == 2) { colour = vec3(0.09, 0.055, 0.020); shine = 0.6; } N = normalize(N + (au * (g.y - 0.5) + av * (g.x - 0.5)) * 0.9); back_ = 0.12;
+  } else if (stuff == ${WICKER}) {
     // Withies woven over and under; or, with a dye, straw and feathers.
     vec4 g = texture(uSkins, vec3(vOn.xy / 0.9 + vDice, ${TIMBER}.0)); vec2 w = vOn.xy / vec2(0.055, 0.026); float over = sin(3.14159 * (w.x + floor(w.y))), fine = 1.0 - smoothstep(0.3, 1.2, fwidth(w.y));
     if (vStuff.y > 0) { colour = (vStuff.y == 1 ? vec3(0.46, 0.36, 0.17) : vStuff.y == 2 ? vec3(0.42, 0.20, 0.09) : vStuff.y == 3 ? vec3(0.55, 0.50, 0.42) : vec3(0.42, 0.045, 0.030)) * (0.55 + 0.85 * g.a); } else { colour = mix(vec3(0.17, 0.115, 0.060), vec3(0.42, 0.315, 0.185), clamp(0.5 + 0.5 * over * fine + 0.6 * (g.a - 0.5), 0.0, 1.0)); open *= 1.0 - 0.4 * fine * (0.5 - 0.5 * over); N = normalize(N + av * cos(6.28318 * fract(w.y)) * 0.3 * fine); }
@@ -272,12 +276,12 @@ void main() {
   vec3 N = G, colour; float open = vOpen, back_ = 0.0;
   if (sail) {
     // vOn: outwards and ahead (m), how near the next rib is (0 on it, 1 half way to the next), how near the hem (m).
-    vec2 rib; float dark; colour = sewn(vOn.xy, vec2(4.4, 2.6), vDice, dist, rib, dark); N = normalize(N + (au * rib.x + av * rib.y) * 0.40); float taut = 1.0 - smoothstep(0.0, 0.55, vOn.z);
+    vec2 rib; float dark; colour = sewn(vOn.yx, vec2(6.2, 2.05), vDice, dist, rib, dark); N = normalize(N + (av * rib.x + au * rib.y) * 0.40); float taut = 1.0 - smoothstep(0.0, 0.55, vOn.z);
     // Drawn over its ribs: a bright line on each, folds that run off to both sides; seen against the light the ribs are dark in it.
     float ph = vOn.y * 3.1 + 1.6 * sin(vOn.x * 0.8 + vDice * 7.0); N = normalize(N + av * cos(ph) * 0.20 * taut * (1.0 - smoothstep(120.0, 360.0, dist))); float bone = smoothstep(0.10, 0.02, vOn.z); colour *= mix(1.0, 1.16, bone); back_ = 0.95 * (1.0 - 0.75 * bone) * (0.65 + 0.7 * smoothstep(0.2, 0.7, colour.r));
     float hem = line(vOn.w - 0.10, 0.05); colour *= 1.0 - 0.32 * hem; open *= 0.94 - 0.15 * dark;
     // At its hind edge the wind has begun to take it apart.
-    float torn = texture(uSkins, vec3(vOn.x * 0.11 + vDice * 9.0, 0.4, ${RUST}.0)).a; if (vOn.w < 0.9 * (torn - 0.42)) discard;
+    float torn = texture(uSkins, vec3(vOn.x * 0.11 + vDice * 9.0, 0.4, ${RUST}.0)).a; if (vOn.w < 0.6 * (torn - 0.46)) discard;
   } else if (stuff == ${ROPE}) colour = vec3(0.235, 0.190, 0.140);
   else if (stuff == ${IRON}) colour = vec3(0.070, 0.060, 0.054);
   else { vec4 g = texture(uSkins, vec3(vOn.x / 7.0 + vDice * 3.0, vOn.y / 2.1 + vDice, ${TIMBER}.0)); colour = mix(vec3(0.085, 0.066, 0.050), vec3(0.375, 0.312, 0.240), smoothstep(0.10, 0.92, g.a + 0.2 * (vDice - 0.5))) * mix(0.4, 1.0, clamp(g.b * 1.35, 0.0, 1.0)); N = normalize(N - (au * (g.y - 0.5) + av * (g.x - 0.5)) * 0.7); /* (lashed with rope every few metres) */ float lash = smoothstep(0.02, 0.0, abs(fract(vOn.x / 3.7) - 0.5) * 3.7 - 0.22) * step(0.5, vOn.z); colour = mix(colour, vec3(0.26, 0.21, 0.15) * (0.7 + 0.5 * sin(vOn.x * 90.0)), lash * 0.9); }

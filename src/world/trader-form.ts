@@ -13,7 +13,7 @@ export const THICK = 0.9;
 /** The old hulls under it, lashed side by side: one of a sand ship as long as the deck, and six of river boats. `z`: the middle, `long`, `wide` and `deep` (m); `y`: how high its rim lies; `turn`: nobody has laid them quite straight. */
 export interface Hull { x: number; y: number; z: number; long: number; wide: number; deep: number; turn: number; sand?: true }
 export const HULLS: readonly Hull[] = [
-  { x: 0, y: -0.9, z: -3.5, long: 78, wide: 10.4, deep: 7.4, turn: 0, sand: true },
+  { x: 0, y: -0.9, z: -8.5, long: 78, wide: 10.4, deep: 7.4, turn: 0, sand: true },
   { x: -9.3, y: -1.0, z: -25.5, long: 25, wide: 6.6, deep: 4.0, turn: 0.020 }, { x: 9.4, y: -1.0, z: -24, long: 27, wide: 6.3, deep: 3.8, turn: -0.026 },
   { x: -9.5, y: -1.0, z: 1.5, long: 24, wide: 6.4, deep: 3.7, turn: -0.014 }, { x: 9.3, y: -1.0, z: 3, long: 23, wide: 6.6, deep: 4.1, turn: 0.022 },
   { x: -9.2, y: -1.0, z: 27, long: 24, wide: 6.2, deep: 3.9, turn: 0.030 }, { x: 9.4, y: -1.0, z: 28, long: 22, wide: 6.4, deep: 3.6, turn: -0.018 },
@@ -35,8 +35,8 @@ const ROUND = -0.13, SWINGS = 0.25, DROOPS = -0.07, LAGS = 0.21, TWISTS = 0.15;
 /** Heavier down than up: so much of a beat's time is moved. */
 const SKEW = 0.32;
 /** Where the front and the hind edge of a wing are, `s` (0 to 1) of the way out, ahead of its spar (m). */
-export const before = (s: number): number => 3.4 + 3.4 * s - 6.0 * s * s - 1.0 * s ** 6;
-export const behind = (s: number): number => -(9.6 + 5.4 * s - 6.5 * s * s - 8.4 * s ** 4.5) * (1 - 0.02 * s);
+export const before = (s: number): number => 2.6 + 9.6 * s - 15.2 * s * s - 4.6 * s ** 6;
+export const behind = (s: number): number => -(10.4 + 1.6 * s + 5.6 * s * s - 9.8 * s ** 5);
 /** Which way a wing lies at a moment: the angle at its shoulder, how much of a further angle it has at the tip, and how far its front edge is turned up there. */
 export interface Stroke { at: number; bend: number; turn: number }
 export function strokeOf(t: number, after: boolean, out: Stroke): Stroke {
