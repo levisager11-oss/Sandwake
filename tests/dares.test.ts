@@ -18,13 +18,13 @@ import { walks } from "./ways-before";
  */
 const SPEED: Record<Craft, number> = { swift: 46.5, heron: 46, lammer: 39.5, shrike: 51.5, fulmar: 45 }, SPREAD = 5.4, ROCK = (rock: number): number => 0.04 + 0.2 * Math.max(0, rock - 0.35), HITS = [[1, 1, 1], [0.71, 0.98, 1], [0.65, 0.94, 1]] as const;
 /** The last seven hundred metres and the landing (s; in the storm somewhat longer), what a dart takes, and what flying brings for every metre. */
-const LANDS = 36, DART = 0.17, POINTS = 0.1 * 2;
+const LANDS: Record<Craft, number> = { swift: 33, heron: 37, lammer: 53, shrike: 36, fulmar: 37 }, DART = 0.17, POINTS = 0.1 * 2;
 /** How whole a mission arrives with them. */
 const WHOLE: Record<Way["task"]["type"], number> = { carry: 1, clock: 1, glass: 0.8, animal: 0.85, rope: 0.85, rescue: 1 };
 interface Flown { there: boolean; brought: number; flown: number }
 function flies(w: Way, leg: number, seed: number, craft: Craft, danger: Danger, won = 900): Flown {
   const luck = (k: number): number => rand2(seed, leg * 31 + k, 777), spread = Math.sqrt(-2 * Math.log(luck(1) + 1e-9)) * Math.cos(2 * Math.PI * luck(2)), v = Math.max(20, SPEED[craft] * (w.task.type === "rope" ? 0.97 : 1) + SPREAD * spread);
-  const pace = PACE * haste(leg - 1) * hasten(danger, craft, w.task.type), many = dared(raidersOn(seed, leg), danger, seed, leg), hits = HITS[many].findIndex((p) => luck(3) < p), rock = luck(4) < ROCK(w.rock) ? luck(5) : 2, tough = 1.15 * SPECS[craft].sturdy, lands = LANDS + 14 * (luck(7) + luck(8) - 1);
+  const pace = PACE * haste(leg - 1) * hasten(danger, craft, w.task.type), many = dared(raidersOn(seed, leg), danger, seed, leg), hits = HITS[many].findIndex((p) => luck(3) < p), rock = luck(4) < ROCK(w.rock) ? luck(5) : 2, tough = 1.15 * SPECS[craft].sturdy, lands = LANDS[craft] + 14 * (luck(7) + luck(8) - 1);
   let ahead = gap(leg - 1, won) * DARES[danger].lead, left = w.far, hull = 1 - hits * DART / SPECS[craft].sturdy, t = 0;
   for (; left > 0; t++) {
     // (Seconds that are a little quicker and slower, in bends that last a quarter of a minute.)
@@ -49,7 +49,7 @@ export function legs(craft: Craft): Record<Danger, { there: number; brought: num
 describe("what one dares", () => {
   it("safe is survived nine times in ten, hard eight times, crazy every second time; and crazy brings more than safe", () => {
     const { 0: safe, 1: hard, 2: crazy } = legs("heron");
-    expect(safe.there).toBeGreaterThan(0.86); expect(hard.there).toBeGreaterThan(0.72); expect(hard.there).toBeLessThan(0.87); expect(crazy.there).toBeGreaterThan(0.42); expect(crazy.there).toBeLessThan(0.6);
+    expect(safe.there).toBeGreaterThan(0.86); expect(hard.there).toBeGreaterThan(0.75); expect(hard.there).toBeLessThan(0.91); expect(crazy.there).toBeGreaterThan(0.42); expect(crazy.there).toBeLessThan(0.6);
     // (What one gets for flying is the same for all three here, and whoever crashes on the way has the points of the way so far.)
     expect(hard.all).toBeGreaterThan(1.15 * safe.all); expect(crazy.all).toBeGreaterThan(1.15 * safe.all); expect(crazy.brought).toBeGreaterThan(2 * safe.brought);
   }, 60000);
@@ -73,7 +73,7 @@ describe("the three ways", () => {
       expect(w[1].task.type).not.toBe("carry"); expect(w[2].task.type).not.toBe("carry"); if (kind(w[1].task) === kind(w[2].task)) twice++;
       const before = askOf(j.last), like = before === "ice" || before === "medicine" ? "clock" : before === "bell" || before === "mast" ? "rope" : before; for (const q of w.slice(1)) { if (q.task.type === like && like !== "carry") wrong++; seen.set(q.task.type, (seen.get(q.task.type) ?? 0) + 1); }
       w.forEach((q, i) => { rock[i] += q.rock + (q.to.land ? 0.4 : 0); }); if (w[2].dark) night++; expect(w[0].dark || w[1].dark).toBeFalsy();
-      expect(w[1].pays).toBeGreaterThan(w[0].pays); if (w[2].far > 6000) expect(w[2].pays).toBeGreaterThan(1500);
+      expect(w[1].pays / w[1].far).toBeGreaterThan(1.2 * w[0].pays / w[0].far); if (w[2].far > 6000) expect(w[2].pays).toBeGreaterThan(1500);
     }
     expect(wrong).toBe(0); expect(twice).toBe(0); expect(rock[1]).toBeGreaterThan(1.3 * rock[0]); expect(rock[2]).toBeGreaterThan(1.1 * rock[1]); expect(night / n).toBeGreaterThan(0.35); expect(night / n).toBeLessThan(0.55);
     for (const t of ["clock", "glass", "animal", "rope"]) expect(seen.get(t), t).toBeGreaterThan(0.12 * n);

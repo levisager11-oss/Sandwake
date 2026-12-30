@@ -211,7 +211,7 @@ export function createCourse(o: {
   }
 
   /** How many raiders wait on a leg: in a group the same for all, see pack.ts. */
-  const raiders = (leg: number, danger: Danger): number => given?.great ? 0 : dared(raidersOn(given?.seed ?? journey.seed, leg, settings.raiders && !daily, given?.many), danger, given?.seed ?? journey.seed, leg);
+  const raiders = (leg: number, danger: Danger): number => given?.great ? 0 : Math.max(settings.raiders && !daily ? 1 : 0, dared(raidersOn(given?.seed ?? journey.seed, leg, false, given?.many), danger, given?.seed ?? journey.seed, leg));
   /** Two new darts at every haven, for the one that carries any. */
   function prey(): void {
     const { darts } = o.craft(), many = raiders(run.leg, way?.danger ?? 0);

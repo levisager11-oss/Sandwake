@@ -552,3 +552,19 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - The old way stays in the menu ("Mouse: points / is a stick").
 - **Extreme** is a fifth level, only on computers, only for whoever asks for it (Auto never chooses it). It draws up to 8.3 million pixels: a 4K screen point for point, and on an ordinary screen four pixels for every one it has, because that is where a strong card shows (thin ropes, far posts and the grain of the sand stand still instead of flickering). Stones, plants, rock, havens and their shadows reach farther, the storm is worked out for every point. If the memory of the card is not enough, or it forgets everything, the game goes on at Ultra. Nothing of it changes a single pixel of the other four levels.
 - **Help by itself:** a level the player holds gives way in sharpness on every screen now; where there is only one pixel to a CSS pixel, down to six tenths. The menu says it: "Ultra, a little less sharp".
+
+## 1.4: the ways (from 2026-12-30)
+
+- **Before anything was changed, today's numbers were written down** (`tests/ways-before.json`): what two hundred journeys of twelve legs are offered, with storm, raiders, cargo and pay; fifteen whole journeys through the course; sixteen of friends; eight days of the daily run. The way with one claw is still that game, number for number (`tests/safe.test.ts`). Of the ways there have always been it is the most open one.
+- **The other two** lead through the wildest land in reach (rock on the way, gorges, bays, lava; a little luck, so that it is not always the same haven), never twice the same mission running. Where there is only one other haven both lead there.
+- **What makes a way dangerous is the storm, and it had to become much faster than planned.** The practice pilots showed why: whoever the storm has caught up with rides its bow wave (13 m/s) as fast as it comes, and pays for that only when it is time to land. With a storm that was 10 % faster nine crazy ways in ten were survived. The table as it is now:
+
+| | Safe | Hard | Crazy |
+|---|---|---|---|
+| Pay for cargo and mission | × 1 | × 1.7 | × 3 |
+| Lead over the storm | as ever | × 0.85 | × 0.65 (with friends never below 750 m) |
+| Pace of the storm | as ever | × 1.33 | × 1.55 |
+| Raiders | as ever | six legs in ten | always, two from the fourth leg on |
+| Besides | | | a strong part; nearly every second one at nightfall |
+
+TABLE-OF-FLIGHTS

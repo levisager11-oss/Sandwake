@@ -5,7 +5,7 @@ import { createFlight, type Flight } from "../src/flight/flight";
 import { CRAFTS, RAIDER, SPECS, type Craft } from "../src/flight/spec";
 import type { Hunter } from "../src/run/hunt";
 import { noticed } from "../src/run/hunt";
-import { launch, newJourney, ways } from "../src/run/journey";
+import { launch, newJourney, plainWays } from "../src/run/journey";
 import { letGo, newRaid, raidersOn, raidStep, release, type Mood, type Raid, type RaidEvent } from "../src/run/raiders";
 import { newRun, runStep, type Run } from "../src/run/run";
 import { fire, HIT } from "../src/run/shots";
@@ -22,7 +22,7 @@ const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - fr
 
 /** A leg from one real haven to another, with raiders beside the way. */
 function leg(craft: Craft, n: number, many = 1): { f: Flight; run: Run; raid: Raid } {
-  const all = havensNear(0, 0, 32000), from = all[n % all.length], s = SPECS[craft], list = ways(newJourney(n + 3, from), from.x, from.z, n * 1.7, s.takes), way = list[n % list.length];
+  const all = havensNear(0, 0, 32000), from = all[n % all.length], s = SPECS[craft], list = plainWays(newJourney(n + 3, from), from.x, from.z, n * 1.7, s.takes), way = list[n % list.length];
   const a = Math.atan2(way.to.x - from.x, -(way.to.z - from.z)), f = createFlight(s, { x: from.x, z: from.z, y: from.table.top + s.stand + 25, heading: launch(from.x, from.table.top, from.z, a), speed: 40 });
   const run = newRun(f, a, 4, 900, null, 1, way.to.table);
   return { f, run, raid: newRaid(run, f, n * 7 + 1, many, s.darts) };

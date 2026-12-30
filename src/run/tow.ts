@@ -9,8 +9,8 @@ import { CAUGHT, hangs, keepOff, loadStep, newLoad, type Around, type Carrier, t
 import type { Run } from "./run";
 
 const ME = "me";
-/** So far beside the aircraft it stands at first (m). */
-const BESIDE = 12;
+/** So far from the aircraft it stands at first (m): beside its nose, where one sees it. */
+const BESIDE = 13;
 /** What it stands without harm (m/s), more where it is set down; what every m/s over that costs, and at most; for how long the same blow counts once (s); and what it costs to haul it over a rock. */
 const STANDS = 2.6, SETS = 5.5, COSTS = 0.03, MOST = 0.3, ONCE = 0.5, SCRAPES = 0.12;
 const quiet = (): Heard => ({ rings: 0, groans: 0, strained: 0, tore: false, others: 0, knocks: 0 });
@@ -24,7 +24,7 @@ export interface Tow {
 }
 /** It stands on the table `from`, beside whoever stands there and means to fly towards `way` (radians). */
 export function newTow(what: "bell" | "mast", f: Flight, from: Place, to: Place, way: number): Tow {
-  const far = (a: number): number => Math.hypot(f.x + Math.sin(a) * BESIDE - from.x, f.z - Math.cos(a) * BESIDE - from.z), a = far(way + 1.75) < far(way - 1.75) ? way + 1.75 : way - 1.75;
+  const far = (a: number): number => Math.hypot(f.x + Math.sin(a) * BESIDE - from.x, f.z - Math.cos(a) * BESIDE - from.z), a = far(way + 1.15) < far(way - 1.15) ? way + 1.15 : way - 1.15;
   return { load: newLoad(what, { x: f.x + Math.sin(a) * BESIDE, y: from.top, z: f.z - Math.cos(a) * BESIDE, turn: way }, [ME], f.spec.name.toLowerCase() as Craft), to, heard: quiet(), sore: 0, hung: false };
 }
 const world = {} as Around, own = { id: ME } as { -readonly [K in keyof Carrier]: Carrier[K] }, list: Carrier[] = [own];

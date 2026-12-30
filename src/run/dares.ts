@@ -15,12 +15,12 @@ export interface Dare {
 }
 export const DARES: readonly [Dare, Dare, Dare] = [
   { pays: 1, lead: 1, haste: 1, raids: null, two: Infinity },
-  { pays: 1.7, lead: 0.85, haste: 1.3, raids: 0.6, two: Infinity },
-  { pays: 3, lead: 0.65, haste: 1.5, raids: 1, two: 4 },
+  { pays: 1.7, lead: 0.85, haste: 1.33, raids: 0.6, two: Infinity },
+  { pays: 3, lead: 0.65, haste: 1.6, raids: 1, two: 4 },
 ];
 
 /** How much of that haste there is for each of them: over ten kilometres the Shrike is a quarter faster than the Lammer, and all shall have the same chance. (Measured by flying them; the slowest of all has the nearer storm, but hardly a faster one.) */
-const WINGS: Readonly<Record<Craft, number>> = { swift: 0.9, heron: 1, lammer: 0.45, shrike: 1.3, fulmar: 0.9 };
+const WINGS: Readonly<Record<Craft, number>> = { swift: 0.75, heron: 1, lammer: 0.38, shrike: 1.05, fulmar: 0.6 };
 /** Something on a rope holds one back; and with friends the storm is the same for all of them, also for the slowest. */
 const TOWED = 0.6, TOGETHER = 0.75;
 /** So many times its usual pace the storm keeps on a leg: for one alone, by what they fly and what hangs below; or for friends. */
