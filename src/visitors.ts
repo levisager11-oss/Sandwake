@@ -28,7 +28,7 @@ export interface Visitors {
   /** The place across from the guests' one at the board. */
   readonly across: Seat | null;
   /** Once a picture while the house is there: with a friend in the group their figures are made ready, before anybody comes in. Null: the house is let go of. */
-  near(rooms: { inside: Inside; crowd: Dwellers } | null): void;
+  near(rooms: { inside: Inside; crowd: Pick<Dwellers, "lit"> } | null): void;
   /** Once a picture inside, before anybody moves. `at`: which haven it is; `seat`, `side`: where one sits oneself. */
   begin(at: string, spots: Spots, life: Life | null, me: Me, seat: Seat | null, side: 0 | 1, dt: number): void;
   /** The seat one can sit down on from there. */
@@ -61,7 +61,7 @@ export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in th
     near(rooms) {
       if (!rooms || of && of !== rooms.inside) { lamps?.dispose(); lamps = null; figures?.dispose(); figures = null; there = false; of = null; here = []; across = null; reach.clear(); asked = 0; if (!rooms) return; }
       const { inside, crowd } = rooms; if (of !== inside) { of = inside; across = acrossOf(inside.house.spots, inside.house); }
-      if (figures || !o.people()) return; const made = o.pilots()?.made; if (!made) return; const mine = figures = createVisitors({ ...made, ...crowd.lit }); light = crowd.lit.probe; if (inside.house.kind === "left") { const own = crowd.lit.probe, some = lamps = createLamps({ uEyeAt: crowd.lit.uniforms.uEyeAt, uSeconds: inside.part(0)!.uniforms.uSeconds }, eyes); mine.group.add(some.group); light = (x, y, z, out) => { own(x, y, z, out); some.shine(x, y, z, out); }; }
+      if (figures || !o.people()) return; const made = o.pilots()?.made; if (!made) return; const mine = figures = createVisitors({ ...made, ...crowd.lit }); light = crowd.lit.probe; if (inside.house.kind === "left" || inside.house.kind === "whale") { const own = crowd.lit.probe, some = lamps = createLamps({ uEyeAt: crowd.lit.uniforms.uEyeAt, uSeconds: inside.part(0)!.uniforms.uSeconds }, eyes); mine.group.add(some.group); light = (x, y, z, out) => { own(x, y, z, out); some.shine(x, y, z, out); }; }
       // (On the last sea there is hardly any light but that of the lamps in the boats, one's own among them.)
       if (inside.house.kind === "sea") { const own = crowd.lit.probe; light = (x, y, z, out) => { own(x, y, z, out); const cave = inside.part(1)?.uniforms; if (!cave || inside.house.part(x, z) !== 1) return; shine([cave.uLantern.value as Vector4, ...fleet.boats.flatMap((b) => { if (!b) return []; const [x, y, z] = outOf(b, LAMP); return [{ x, y, z, w: 0.85 }]; })], (cave.uLampTint.value as Color).r, x, y, z, out); }; } inside.scene.add(mine.group); void o.stage.early(mine.group).then(() => { if (figures === mine) there = true; });
     },
@@ -81,7 +81,7 @@ export function createVisitorsIn(o: { stage: LandscapeStage; /** Everybody in th
     show(house, inside, match, eye, way, t, dt) {
       if (!figures || !there) return; if (!here.length) { figures.show(alone, light, house.floor, eye, t, dt); lamps?.show(carried.fill(null), dt, t); return; } const list: (Visiting | null)[] = [null, null, null, null];
       for (const v of here) {
-        if (!inside.part(house.part(v.x, v.z))?.group.visible) continue; const sits = v.deed === "sit", floor = sits ? house.floor(v.x, v.z, v.y) : v.y, high = sits ? Math.max(0, v.y - (floor > -99 ? floor : v.y)) : 0;
+        if (!inside.part(house.part(v.x, v.z))?.group.visible || v.told.whale?.[6]) /* (Whoever sits in their aircraft is seen there.) */ continue; const sits = v.deed === "sit", floor = sits ? house.floor(v.x, v.z, v.y) : v.y, high = sits ? Math.max(0, v.y - (floor > -99 ? floor : v.y)) : 0;
         const boat = fleet.boats[v.colour]; if (boat?.on && v.deed === "sit") {
           // On the thwart of their boat, both hands at the oars; they lean with it.
           const [x, y, z] = outOf(boat, THWART), [r, l] = [1, 0].map((side) => { const [a, b, c] = outOf(boat, gripAt(boat, side as 0 | 1)); return { x: a, y: b, z: c }; });

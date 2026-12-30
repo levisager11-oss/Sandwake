@@ -9,7 +9,7 @@ export const RIBS = 10, BAY = 4;
 export const ribAt = (k: number): number => (RIBS / 2 - 0.5 - k) * BAY;
 
 /** How much of its width and height is left there: it grows narrow towards both ends. */
-export const left = (z: number): number => 1 - 0.60 * Math.min(1, Math.abs(z) / BELLY.half) ** 3.2;
+export const left = (z: number): number => 1 - 0.55 * Math.min(1, Math.abs(z) / BELLY.half) ** 4.5;
 /** A place on its skin: `a` from straight up to the right (radians), `out` metres beyond the ribs. (Up at the spine it comes to a point, as the arches of a great church do.) */
 export function skinAt(a: number, z: number, out = 0): P3 {
   const k = left(z), s = Math.sin(a), c = Math.cos(a), t = Math.abs(s), w = BELLY.wide * k + out, up = (BELLY.high - BELLY.middle) * k + out, down = BELLY.under * k + out;
@@ -47,7 +47,7 @@ export const BLOW_AT: P3 = skinAt(BLOW.a, BLOW.z, bulge(BLOW.z)), POOL: P3 = [DR
 /** Up along its light. */
 export const SHAFT: P3 = ((): P3 => { const d = [0, 1, 2].map((q) => BLOW_AT[q] - POOL[q]), l = Math.hypot(...d); return [d[0] / l, d[1] / l, d[2] / l]; })();
 
-/** Up to four aircraft lie in it one behind the other, all with their noses towards that light: where the middle of each lies, and which way its nose points (a heading; 0 is -z). Whoever is alone has the first. */
-export const BERTHS: readonly { x: number; z: number; yaw: number }[] = [{ x: 0.35, z: -4.9, yaw: Math.PI - 0.16 }, { x: -0.25, z: 5.1, yaw: -0.14 }, { x: 0.1, z: -14.0, yaw: Math.PI + 0.08 }, { x: -0.1, z: 14.0, yaw: 0.08 }];
+/** Up to four aircraft lie in it one behind the other, all with their noses towards that light: where the middle of each lies, and which way its nose points (a heading; 0 is -z). Whoever is alone has the first. `hand`: -1, what holds it does so from the other side. */
+export const BERTHS: readonly { x: number; z: number; yaw: number; hand: number }[] = [{ x: 0.35, z: -4.9, yaw: Math.PI - 0.16, hand: 1 }, { x: -0.25, z: 5.1, yaw: -0.14, hand: 1 }, { x: 0.35, z: -13.7, yaw: Math.PI + 0.04, hand: -1 }, { x: -0.1, z: 13.9, yaw: 0.06, hand: 1 }];
 /** Where one comes to oneself beside it, and what one sees first: one's aircraft, that light, and the length of the nave behind. */
 export const WAKES: readonly { x: number; z: number; yaw: number }[] = [{ x: -3.55, z: 4.0, yaw: 0.46 }, { x: 3.4, z: -3.7, yaw: Math.PI + 0.46 }, { x: 3.3, z: -7.4, yaw: -0.42 }, { x: -3.3, z: 7.4, yaw: Math.PI - 0.42 }];

@@ -3,7 +3,6 @@ import { Vector4 } from "three";
 import { HIDDEN } from "../../inside/dunes/hidden";
 import { SAILS } from "../../inside/dunes/loft";
 import type { RoomName } from "../../inside/rooms";
-import { PROOF } from "../../inside/whale/proof";
 import { COAST_BOATS, COAST_HALL, COAST_HIDDEN, COAST_REST } from "./coast.glsl";
 import { CELL, HALL as CANYON, TIDE } from "./canyon.glsl";
 import { showView } from "./canyon/outside";
@@ -22,7 +21,7 @@ export const LOOKS: Partial<Record<RoomName, Look>> = {
   "coast-hall": COAST_HALL, "coast-rest": COAST_REST, "coast-boats": COAST_BOATS, "coast-hidden": COAST_HIDDEN,
   "canyon-hall": CANYON, "canyon-rest": { ...CELL, view: showView }, "canyon-dye": CELL, "canyon-wool": CELL, "canyon-tide": TIDE,
   "iron-hall": IRON, "iron-rest": IRON_ROOM, "iron-forms": IRON_ROOM, "iron-forge": IRON_ROOM, "iron-anchor": IRON_ROOM,
-  "sea-stair": SEA_STAIR, "sea-cave": SEA_CAVE, ...(PROOF && { "whale-hall": WHALE_HALL }),
+  "sea-stair": SEA_STAIR, "sea-cave": SEA_CAVE, "whale-hall": WHALE_HALL,
   "left-hall": LEFT_HALL, "left-hearth": LEFT_ROOM, "left-rest": LEFT_ROOM, "left-hidden": LEFT_PAINTED,
   loft: { ...PLAIN, uniforms: () => ({ uVeils: { value: SAILS.map((s) => new Vector4(...s)) } }) },
   hidden: { ...PLAIN, uniforms: () => ({ uPool: { value: new Vector4(HIDDEN.x, HIDDEN.z, HIDDEN.r, 1) } }) },

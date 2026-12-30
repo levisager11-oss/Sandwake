@@ -35,6 +35,8 @@ export interface Facts {
   fixed: boolean; vote: number;
   /** Has gone into a haven, and is still in there. */
   inside: boolean;
+  /** Is in the belly of the whale. (Known, as `inside` is, from where they say they are.) */
+  eaten?: boolean;
   /** One's aircraft is tied down, or one shelters beside one that is; and how far one is before the front of the storm (m), less than 0 inside. */
   tied: boolean; ahead: number;
   /** One's own rope to the great load holds. */
@@ -102,6 +104,8 @@ export const LIFTS = 12;
 const FETCHES = 1.5;
 /** (With practice pilots seven rescues in ten succeed like this: eight with 700 m between the storm and the wreck, four with 450.) */
 export const SLOW = 0.18;
+/** Its share of its pace while the whale has somebody. */
+export const EATEN = 0.25;
 /** When roaming: how far behind the storm rises (m), and how far it has to be past the foremost before another one does. */
 const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
@@ -216,7 +220,7 @@ export function advance(was: Shared, facts: ReadonlyMap<string, Facts>, t: numbe
 
   const out = s.crew.filter((who) => doing(who) !== "arrived" && !s.lost.includes(who));
   const low = (who: string): boolean => { const d = doing(who), f = facts.get(who)!; return d === "lands" || d === "down" || d === "rides" && facts.has(f.of) && doing(f.of) === "lands"; };
-  s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : 1;
+  s.pace = out.some((who) => burning(facts.get(who)!, t)) || out.length && out.every(low) ? SLOW : out.some((who) => facts.get(who)!.eaten) ? EATEN : 1;
   // Sitting it out: it begins to pass only once the last one who is out there is tied down, and it stands over all of them. Then it is calm, and another one rises, well behind the hindmost.
   if (s.calm > 0) {
     if (t >= s.calm) { const last = Math.min(9999, ...out.map((who) => facts.get(who)!.ahead)); s.calm = 0; s.come -= BEHIND - last; s.leg = { ...leg, haste: leg.haste * FASTER }; }

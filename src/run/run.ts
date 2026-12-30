@@ -78,7 +78,7 @@ export interface Run {
   /** What the salt flat does to it, the black land, and the tide in the bays of the coast. */
   salt: Salt; embers: Embers; tide: Tide;
   /** What broke it in the end was a raider's dart, not the storm. */
-  shot: boolean;
+  shot: boolean; /** The whale has kept it. */ eaten?: boolean;
   /** It goes out once more from the table it stands on: until it is in the air that is no landing. */
   leaves?: boolean;
   /** Something hangs from it on a rope: from where that stands to where its own feet are (m). The helping hand then leads that to the middle of the table, and it itself so much higher and so far beside (see run/load.ts). */

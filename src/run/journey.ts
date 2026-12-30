@@ -217,6 +217,8 @@ export function firstWay(x: number, z: number, heading: number, soon = false): W
 
 /** What a lost crate brings: about half of what an ordinary leg does, and more the farther out one is. */
 export const crateWorth = (j: Journey): number => Math.round((260 + 45 * Math.min(8, j.legs)) * (0.85 + 0.3 * rand2(j.legs, j.crates.length + 1, j.seed + 7)) / 10) * 10;
+/** What an old load brings that somebody has carried out of the belly of a whale: as much as three crates, and nothing out there is worth more. */
+export const relicWorth = (j: Journey): number => 3 * crateWorth(j);
 /** What a rare part from out there improves: one of the things a haven could have offered. None when there is nothing left. */
 export function rarePart(j: Journey): GainId | null { const c = choices({ ...j, hull: 1, legs: j.legs + 100 }).find((q) => q.type === "gain"); return c?.type === "gain" ? c.id : null; }
 /** How close the storm stands at the start of a leg (m): a little closer every time. */

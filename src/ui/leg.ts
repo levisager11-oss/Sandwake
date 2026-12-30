@@ -87,7 +87,7 @@ export function createLegUi(root: HTMLElement): LegUi {
     result(run, total, best, haven, reached) {
       const row = (name: string, value: string, cls = ""): string => `<p class="${cls}"><span>${name}</span><b>${value}</b></p>`;
       const s = run.score, n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
-      plate.innerHTML = `<h2>${haven ? T.arrived + " " + haven.place : run.end === "landed" ? T.landed : run.end === "torn" ? run.shot ? T.shot : T.torn : T.crashed}</h2>${haven ? `<p class="words">${haven.words}</p>` : ""}`
+      plate.innerHTML = `<h2>${haven ? T.arrived + " " + haven.place : run.end === "landed" ? T.landed : run.end === "torn" ? run.eaten ? T.eaten : run.shot ? T.shot : T.torn : T.crashed}</h2>${haven ? `<p class="words">${haven.words}</p>` : ""}`
         + (reached ? row(T.reached, String(reached)) : "") + row(T.way, far(run.whole - run.least)) + row(T.bestTimes, "×" + s.best.toFixed(1))
         + (run.end === "landed" ? row(T.soft, "+" + run.soft) + row(T.early, "+" + run.early) : "")
         + (haven?.brought ? row(T[haven.what] + " " + T.delivered, "+" + n(haven.brought)) : "")

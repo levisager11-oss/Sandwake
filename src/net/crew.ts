@@ -56,7 +56,7 @@ export interface Crew {
   /** The group's clock (s). */
   time(now: number): number;
   /** What is so with oneself. (Whether one is inside of a haven it knows by itself.) */
-  set(facts: Omit<Facts, "inside">): void;
+  set(facts: Omit<Facts, "inside" | "eaten">): void;
   /** A signal, and where it points to. */
   sign(which: number, at?: { x: number; y: number; z: number } | null): void;
   /** Something is mended on the aircraft that carries one. */
@@ -103,7 +103,7 @@ export function createCrew(line: Line, o: {
       // (All that flies is still where it was in the last picture: it is told where it is by now.)
       const { kind, sail, f, hands } = o.flight(), late = f.onSand ? 0 : Math.min(LATE, Math.max(0, now - shown) / 1000), w = say(kind, sail, late ? { ...f, x: f.x + f.vx * late, y: f.y + f.vy * late, z: f.z + f.vz * late } : f, hands, n, now);
       // (That one is inside of a haven stands in `i` already.)
-      const { inside: _in, ...facts } = self.facts; w.p = { ...facts as Facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
+      const { inside: _in, eaten: _eaten, ...facts } = self.facts; w.p = { ...facts as Facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0 }), fix: self.fix };
       const on = o.afoot?.(), within = on && o.within?.(); if (on) w.w = on; if (within) w.i = sayWithin(within); if (o.opens?.()) w.o = 1;
       const r = crew.raids?.({ x: w.f[1], y: w.f[2], z: w.f[3] }, Math.min(LATE, Math.max(0, now - shown) / 1000)); if (r) w.r = r;
       if (keeper === self.id && known) w.g = { ...shared, ...(shared.leg?.great ? { load: o.load?.() ?? null } : {}), come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, age: Math.round(shared.age * 10) / 10, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
@@ -114,7 +114,7 @@ export function createCrew(line: Line, o: {
       const { name, since, sign, mark, harm, spares, fix, ...facts } = w.p, joined = now - ago - since; let p = people.get(from);
       if (!p) people.set(from, p = { id: from, me: false, name, seat: -1, facts, sign, mark, harm, spares, fix, friend: null, walks: null, within: null, opens: false, wild: null, joined });
       Object.assign(p, { name, facts, sign, mark, harm, spares, fix, joined: Math.min(p.joined, joined), friend: group.friends.get(from) ?? null });
-      facts.inside = !!w.i; if (!w.w || w.i) p.walks = null; else (p.walks ??= createStroller()).hear(w.w, ago, now);
+      facts.inside = !!w.i; facts.eaten = w.i?.at === "whale"; if (!w.w || w.i) p.walks = null; else (p.walks ??= createStroller()).hear(w.w, ago, now);
       // (In another house they are somebody who has just come in, wherever they stand there.)
       p.opens = w.o === 1; if (!w.w || !w.i) p.within = null; else { if (p.within?.told.at !== w.i.at) p.within = { walks: createStroller(), told: w.i }; p.within.told = w.i; p.within.walks.hear(w.w, ago, now); }
       const told = w.r ? takeWild(w.r) : null; if (told) p.wild = { told, ago, at: now, from: { x: w.f[1], y: w.f[2], z: w.f[3] } };
@@ -140,7 +140,7 @@ export function createCrew(line: Line, o: {
   }
   const crew: Crew = {
     raids: null, get me() { return self.id; }, get keeper() { return keeper; }, get shared() { return shared; }, people, numbers: group.numbers, time, get strange() { return group.strange; },
-    set(facts) { self.facts = { ...facts, inside: !!o.within?.() }; }, sign(which, at) { self.sign = [self.sign[0] + 1, which]; self.mark = at ? [Math.round(at.x), Math.round(at.y), Math.round(at.z)] : null; }, call(name) { self.name = name; }, fixed(place) { self.fix = [self.fix[0] + 1, place]; },
+    set(facts) { const within = o.within?.(); self.facts = { ...facts, inside: !!within, eaten: within?.at === "whale" }; }, sign(which, at) { self.sign = [self.sign[0] + 1, which]; self.mark = at ? [Math.round(at.x), Math.round(at.y), Math.round(at.z)] : null; }, call(name) { self.name = name; }, fixed(place) { self.fix = [self.fix[0] + 1, place]; },
     change(fn) { if (!known || keeper !== self.id) return false; shared = fn(shared, time(last), [...people.values()].filter((p) => p.seat >= 0 || p.me).sort((a, b) => a.seat - b.seat).map((p) => p.id)); return true; },
     step(now) {
       if (!self.id && line.me) { self.id = line.me; people.set(self.id, self); }

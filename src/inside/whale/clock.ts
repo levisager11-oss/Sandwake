@@ -7,8 +7,8 @@ export const LASTS = 180, DIMS = 16;
 /** How deep it swims, 0 right below the surface, 1 as deep as it goes: at first it stays near the sun, it dives, comes up once more half way, and then it goes down for good. */
 const DEEP: readonly (readonly [t: number, deep: number])[] = [[0, 0], [19, 0], [31, 0.80], [62, 0.84], [72, 0.24], [86, 0.22], [98, 0.86], [130, 0.92], [165, 0.97], [LASTS, 1]];
 export function deepAt(t: number): number { let i = 0; while (i < DEEP.length - 2 && t > DEEP[i + 1][0]) i++; const [a, p] = DEEP[i], [b, q] = DEEP[i + 1]; return mix(p, q, smooth(a, b, t)); }
-/** It breathes at these moments: the hole in its back opens, light falls in and a wind rises; so long that lasts (s). (Whoever is loud makes it come up sooner: visit.ts.) */
-export const BREATHS = [44, 74, 104, 134, 163] as const, BREATH = 6.2;
+/** It breathes now and then (when: visit.ts): the hole in its back opens, light falls in and a wind rises; so long that lasts (s). */
+export const BREATH = 6.2;
 /** How far the hole is open so long after a breath has begun, 0 to 1. */
 export const opens = (s: number): number => s < 0 || s > BREATH ? 0 : smooth(0, 1.5, s) * (1 - smooth(BREATH - 1.3, BREATH, s));
 /** At first it is not quite shut yet: a thin blade of light. */

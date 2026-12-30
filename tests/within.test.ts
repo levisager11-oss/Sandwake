@@ -64,6 +64,11 @@ describe("friends on foot and inside, as the others know them", () => {
     run(5, (d, i) => { if (i === 1) { d.walker.x += 2 / 60; d.walker.vx = 2; d.walker.y = height(d.walker.x, d.walker.z); track.push(seen(a, b).walks!.x); } });
     expect(Math.abs(seen(a, b).walks!.x - b.walker.x)).toBeLessThan(1.4); const steps = track.slice(61).map((x, k) => x - track[60 + k]); expect(Math.min(...steps)).toBeGreaterThan(0.01); expect(Math.max(...steps)).toBeLessThan(0.07); expect(Math.abs(seen(a, b).walks!.y - height(seen(a, b).walks!.x, b.walker.z))).toBeLessThan(0.05);
   });
+  it("whoever has been swallowed by the whale is known by all to be in there, how far they have got, and what they hold on to", () => {
+    const { all: [a, b], run } = devices(2), came = a.crew.time(a.clock()); b.within = { at: "whale", whale: [came, 0, 0.354, 1, 0, 4, 0] }; Object.assign(b.walker, newWalker(-3.5, 4, 0, flat)); run(1); const s = seen(a, b);
+    expect(s.facts.eaten).toBe(true); expect(s.facts.inside).toBe(true); expect(s.within!.told.whale).toEqual([expect.closeTo(came, 0), 0, 0.35, 1, 0, 4, 0]); expect(s.within!.walks.x).toBeCloseTo(-3.5, 1); expect(b.crew.people.get(b.crew.me)?.facts.eaten ?? true).toBe(true);
+    b.within = { at: "-2,14" }; run(1); expect(seen(a, b).facts.eaten).toBe(false); b.within = null; run(1); expect(seen(a, b).facts.eaten).toBe(false); expect(seen(a, b).within).toBe(null);
+  });
   it("inside one knows in which haven they are and where, up the stairs too, and on the sand they are nowhere meanwhile", () => {
     const { all: [a, b], run } = devices(2, { delay: 120, jitter: 60, loss: 0.05 }); run(1); expect(seen(a, b).walks).not.toBe(null); expect(seen(a, b).facts.inside).toBe(false);
     b.within = { at: "-2,14" }; Object.assign(b.walker, newWalker(0, 11, 0, flat)); run(1); expect(seen(a, b).walks).toBe(null); expect(seen(a, b).facts.inside).toBe(true); expect(seen(a, b).within!.told.at).toBe("-2,14"); expect(seen(a, b).within!.walks.z).toBeCloseTo(11, 1);

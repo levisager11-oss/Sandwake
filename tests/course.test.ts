@@ -11,6 +11,7 @@ import type { LegUi } from "../src/ui/leg";
 import { fresh } from "../src/ui/settings";
 import { placeAt, STARTS } from "../src/world/day";
 import { height } from "../src/world/dunes";
+import { freeRun } from "../src/run/run";
 import { havensNear } from "../src/world/havens";
 import { nearest } from "../src/world/rocks";
 
@@ -289,5 +290,18 @@ describe("things found out there", () => {
     expect(JSON.stringify([world.f.spec, course.run.rules])).not.toBe(JSON.stringify([before.spec, before.rules]));
     // (A new journey begins without any of it.)
     course.begin(); expect(course.crates).toBe(0); expect(course.run.rules.tough).toBe(1); expect(course.spares).toBe(1);
+  });
+});
+
+describe("out of the belly of the whale, or not", () => {
+  it("one thing comes along: a strong part that works at once, or an old load that the next haven pays for", () => {
+    const { course, world } = setting(15.4); course.begin(); const { strong, load } = course.relics(); expect(strong).not.toBe(null); expect(load).toBeGreaterThan(600); expect(course.relics().strong).toBe(strong); const { rules } = course.run, harm = { ...rules };
+    expect(course.bears(strong!)).toBe(0); expect(course.relics().strong).not.toBe(strong); expect(course.bears("load")).toBeGreaterThan(600); expect(course.crates).toBe(1); expect(course.run.rules.haste).toBe(harm.haste);
+    // All four of them, one after the other: then there is none left, and what each of them does is so.
+    for (let n = 0; n < 3; n++) course.bears(course.relics().strong!); expect(course.relics().strong).toBe(null); expect(course.run.rules).toMatchObject({ skin: 0.5, quiet: 0.5, feet: true }); expect(world.f.spec.crash).toBeGreaterThan(HERON.crash * 2); course.begin(); expect(course.relics().strong).not.toBe(null);
+  });
+  it("whoever stays in there: the journey is over, and what it has brought is counted; in free flight nothing happens", () => {
+    const { course, world } = setting(15.4); course.begin(); course.perish(); expect(course.run.end).toBe("torn"); expect(course.run.eaten).toBe(true); expect(world.f.crashed).toBe(true); expect(world.f.events).toEqual([]); course.reborn();
+    const other = setting(15.4); other.course.outing(freeRun(other.world.f, false), null, true); expect(other.course.relics().load).toBe(0); other.course.perish(); expect(other.course.run.end).toBe(null);
   });
 });
