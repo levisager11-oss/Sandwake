@@ -27,13 +27,18 @@ A friend of the owner and their brother: a cool game, but too easy, the missions
 
 | | Safe | Hard | Crazy |
 |---|---|---|---|
-| Pay | × 1 | × 1.7 | × 3 |
-| Lead over the storm | as today + 20 % | - 15 % | - 35 % |
+| Pay for cargo and mission | × 1 | × 1.7 | × 3 |
+| Lead over the storm | **as today** | - 15 % | - 35 % (with friends never below today's 750 m) |
 | Storm | as today | as today | 10 % faster |
-| Raiders | none | likely (0.6) | always, two from the fourth leg on |
+| Raiders | as today | likely (0.6) | always, two from the fourth leg on |
 | The way | open | through rock, gorges or bays | the same, and one of: at night, over whale ground, through a passage hardly wider than the wings |
 | Reward besides | - | a find on the way | **a strong part** for the rest of the journey |
 
+- **Safe is exactly today's game,** which gets harder leg by leg until everybody fails. Nothing becomes easier than it is.
+- **What is paid** is cargo and mission, not the points for daring flight: those are the larger part today (1,000 to 6,000 on a leg of 10 km, against 450 to 1,700 for cargo), so what a mission is worth is raised until the crazy way is worth its danger. Old records stay what they are.
+- **One cannot fly over the danger:** the task lies in it. What is to be fetched stands in the passage; whoever is stranded sits on whale ground; the rope load hangs below the rim of the gorge.
+- **Failing.** A crash ends the journey, as today. A crazy way should be flown by about half of those who have practised. After a crash on one, "Again" offers a crazy way from the first haven on for certain: one is back at it within two minutes.
+- A great load with friends stays a way of its own, without claws.
 - A raider by itself is no stronger than today (the owner: "they are not a crazy threat, but I'd leave it that way"); there are only more of them where one has asked for it.
 - Where fewer than three havens lie ahead, two ways lead to the same one with different tasks and dangers.
 - The first leg of a journey is always as it is today: whoever is new sees no difference until they have landed once.
@@ -41,11 +46,12 @@ A friend of the owner and their brother: a cool game, but too easy, the missions
 
 ## 2. What a way can ask of one
 
-From the second leg on at most one of the three ways carries plain cargo.
+From the second leg on at most one of the three ways carries plain cargo. **Every aircraft can fly every mission;** that the light ones carry light goods only holds for plain cargo, and their load on a rope is a smaller one.
 
 - **Rescue.** Somebody is stranded somewhere beside the way. No arrow: a thin column of smoke, and a flare when one is near. One sets down, they come running, get into the second seat and hold on; at the next haven they get out, are met by somebody, and wave. The place is where the hidden things are: before a cave, in the shadow of the carrier wreck, beside a crashed courier, on the rim of a gorge.
 - **Against the clock.** Medicine or ice. A small bar on the crate empties second by second, on the ground too; what is left of it is paid. A shortcut always exists, and it is always the worse way.
 - **Crazy cargo.** *A long load on a rope*, for one alone: a mast or a bell swings below, pulls in turns and must not touch rock. *Glass:* every jolt is heard, a crate clinks, one is paid for what arrives whole. *A frightened animal:* it kicks when one dives, rolls or flies through dust, and then the aircraft staggers; calm flying soothes it, one hears it breathe.
+- **Some of it leads inside:** the medicine is for somebody in the hall, whoever has been rescued wants to be brought to their people, the animal belongs into the garden. One goes in through the gate, a few steps, and passes the way to the hidden room.
 - How whole the cargo is, one sees on the cargo itself and on one small mark, not in a number.
 
 ## 3. What happens on the way by itself
@@ -70,13 +76,13 @@ Dark. A heartbeat. One stands beside one's aircraft in its belly.
 
 - **What it looks like:** ribs like a cathedral, forty metres long; skin through which the sun shines dark red when it swims near the surface; the slow heartbeat moves light and walls a little; between the ribs lies what it has swallowed in a hundred years: boats, crates, half an aircraft, a bell.
 - **What one does:** the aircraft is wedged in. Three things hold it: each is freed as things are done today, by holding on. To find them one needs the lamp, for the light goes when it dives. Then one climbs in and waits for its breath: light falls through the blowhole, a wind rises, and with beating wings one is thrown out in a fountain of sand, high above the desert.
-- **How long:** about three minutes. The heartbeat gets slower as it dives deeper. Whoever is still inside when it is all dark: on a journey that is the end; in free flight it spits one out.
+- **How long:** about three minutes. The heartbeat gets slower as it dives deeper. Whoever is still inside when it is all dark: on a journey that is the end; in free flight it spits one out. Alone, the storm stands still meanwhile. With friends it runs at a quarter of its pace while anybody is inside, and too late counts as every loss does there: a quarter of the points, and one goes on.
 - **What one takes along:** one thing from in there: a strong part or an old load worth a lot.
 - **How it is built:** as a seventh inside (`src/inside`): baked light, a third kind of place behind which something lies. It begins without a gate and ends in the air.
 
 ### Following it, and its back
 
-- Whoever glides behind its wake for some kilometres without being heard is led to **the graveyard of whales**: a hollow full of bones as large as havens, through whose ribs one can fly. There is one, always in the same place; once found it stands on the map. **(mine)** In its middle lies the largest skull, and in the skull a badge and a sail.
+- In free flight, whoever glides behind its wake for some kilometres without being heard is led to **the graveyard of whales**: a hollow full of bones as large as havens, through whose ribs one can fly. There is one, always in the same place, with whale ground all round it, a few minutes from where a free flight over the dunes begins; once found it stands on the map. (On a journey the storm leaves no time for that: there one only meets the whale.) **(mine)** In its middle lies the largest skull, and in the skull a badge and a sail.
 - At noon it sometimes **lies in the sun**, like a long grey dune that breathes. Whoever sets down on it without a sound can climb out and walk on its back: scars, shells, harpoons with torn ropes, an eye as large as a door. After a minute and a half, or if one is loud, it wakes: twelve seconds to get back into the air.
 
 ## 5. The flying trader
@@ -84,14 +90,14 @@ Dark. A heartbeat. One stands beside one's aircraft in its belly.
 An old, huge, slow ship, 80 m long, carried by gas bags under patched cloth and drawn by two pairs of great wings that beat once in six seconds. It crosses one's way on every third or fourth leg, 150 m up, always straight on; one sees it from far off and its shadow on the sand first.
 
 - **One lands on it while it flies.** The landing help works as at a haven, but everything is reckoned from the ship: beside it one is slow, whatever the desert below does.
-- **Trade without money (mine):** one gives the cargo one has and gets something for it: the hull made whole, another load, or one part of three that there are nowhere else on that day. The storm goes on meanwhile, slowly, as it does while one is on foot.
+- **Trade without money (mine):** one gives plain cargo or a crate one has found, never what a mission is about, and gets something for it: the hull made whole, another load, or one of three parts of its own, that there are nowhere else (weaker than the strong ones: *a long rope*, *a spare lamp*, *an old chart* that shows what lies hidden on the next leg). The storm goes on meanwhile, slowly, as it does while one is on foot.
 - **One climbs out** and walks on its deck: seven or eight people, a goat, crates, washing on a line, the wind, the edge without a railing (one does not fall), the desert going by below. No rooms inside.
 
 ## 6. The sixth aircraft: the Kestrel (mine)
 
-What none of the five can do: **stand still in the air.** It holds itself over one spot with quick wings, turns there, and sets down like a feather wherever there is room for it. Small, light, tires fast, slow on long ways, carries light goods only. Made for rescues, for the whale's back, for the trader's deck.
+What none of the five can do: **stand still in the air.** It holds itself over one spot with quick, soft wings that hardly anything hears, turns there, and sets down like a feather wherever there is room for it. Small, light, tires fast, slow on long ways, carries light goods only. Made for rescues, for the whale's back, for the trader's deck.
 
-**How one gets it:** whoever has brought home five stranded people. The fifth leaves theirs to one. No other way.
+**How one gets it:** whoever has brought home five stranded people. The fifth leaves theirs to one. No other way. With friends a stranger counts for everybody who lands at that haven by themselves, as every deed does.
 
 ## 7. New looks
 
@@ -106,7 +112,11 @@ Five sails, each for one thing done: the graveyard found; out of the whale; a cr
 
 ## 9. With friends
 
-Everything from the start. Whoever is swallowed is seen being swallowed; the others see the wave, and by being loud above it they bring it up to breathe sooner. If it takes several, they stand in the same belly. A stranger is brought home by whoever picks them up, and counts for all. All see the same trader at the same place, and can stand on its deck together. Ways, flares and the whale follow from the journey's own dice, so that every game reckons the same.
+Everything from the start. Whoever is swallowed is seen being swallowed; the others see the wave, and by being loud above it they bring it up to breathe sooner. If it takes several, they stand in the same belly. A stranger is brought home by whoever picks them up. All see the same trader at the same place, and can stand on its deck together. Ways, flares and the whale follow from the journey's own dice, so that every game reckons the same.
+
+## The daily run
+
+Ways, missions and flares from a date on; no whale, no belly, no trader: everybody is compared there.
 
 ## What it stands on, and what is hard
 
