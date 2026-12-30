@@ -8,6 +8,7 @@ import { swellUniforms } from "../sand";
 import { createAct } from "./act";
 import { createBillows } from "./billows";
 import { build } from "./build";
+import { createGaze } from "./gaze";
 import { createPours } from "./pours";
 import { paintHide, paintPores } from "./skin";
 import { FRAGMENT, VERTEX } from "./whale.glsl";
@@ -30,7 +31,7 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
   const group = new Group(), knots = Array.from({ length: KNOTS }, () => new Vector4()), over = Array.from({ length: KNOTS }, () => new Vector4(0, 1, 0, 0)), skull = [new Vector3(), new Vector3(), new Vector3()], blocks = Array.from({ length: 12 }, () => new Vector4());
   const own: Record<string, IUniform> = { uKnot: { value: knots }, uOver: { value: over }, uSkull: { value: skull }, uMouth: { value: new Vector4() }, uFins: { value: [new Vector4(), new Vector4()] }, uFluke: { value: [0, 0] }, uHide: { value: null }, uPores: { value: null }, uFlow: { value: new Vector4(1, 0, 0, 0) }, uGaze: { value: new Vector4() }, uBlock: { value: blocks }, uRoll: { value: 0 }, uFine: { value: 1 } };
   const material = new ShaderMaterial({ name: "whale", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...sand, ...own } });
-  const pours = createPours(sand, level0), dust = createBillows(stage.light, stage.uniforms.uSoot as IUniform, level0), act = createAct(dust, pours), floats = new Group(); group.add(pours.mesh); floats.add(dust.mesh);
+  const pours = createPours(sand, level0), dust = createBillows(stage.light, stage.uniforms.uSoot as IUniform, level0), act = createAct(dust, pours), floats = new Group(), gaze = createGaze(), watcher = { x: 0, y: 0, z: 0 }; group.add(pours.mesh); floats.add(dust.mesh);
   let level = level0, body: Mesh<BufferGeometry, ShaderMaterial> | null = null, work: Generator<undefined, void> | null = null, ready = false, ran = 0; const skins: DataTexture[] = [], f = newFrame(), numbers = { triangles: 0, points: 0, steps: 0, longest: 0, bytes: 0 };
   function* make(): Generator<undefined, void> {
     if (!skins.length) { const sharp = Math.min(8, stage.renderer.capabilities.getMaxAnisotropy()); skins.push(yield* paintPores(sharp)); own.uPores.value = skins[0]; skins.push(yield* paintHide(sharp)); own.uHide.value = skins[1]; }
@@ -53,7 +54,7 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
       for (let k = 0; k < KNOTS; k++) { const i = k * 3, x = b.at[i], y = b.at[i + 1], z = b.at[i + 2]; knots[k].set(x - origin.x, y, z - origin.z, k % 4 === 0 ? stage.lit(x, Math.max(y, ground(x, z)) + 5, z) : 0); over[k].set(b.over[i], b.over[i + 1], b.over[i + 2], ground(x, z)); }
       for (let k = 0; k < KNOTS; k++) { const a = Math.floor(k / 4) * 4, c = Math.min(KNOTS - 1, a + 4); if (k !== a) knots[k].w = knots[a].w + (knots[c].w - knots[a].w) * (k - a) / 4; }
       skull[0].set(k0.x - origin.x, k0.y, k0.z - origin.z); skull[1].set(k0.wx, k0.wy, k0.wz); skull[2].set(k0.ux, k0.uy, k0.uz);
-      const down = DROPS * b.gape, lift = LIFTS * b.gape; own.uMouth.value.set(down, lift, BILLOWS * b.pouch, 0.5 * sin(t * 1.7) * b.gape); b.fins.forEach((q, k) => own.uFins.value[k].set(q.sweep, q.raise, q.twist, 0.5 * q.raise)); own.uFluke.value[0] = b.fluke; own.uFluke.value[1] = b.lags; own.uGaze.value.set(b.eye, b.looks.x, b.looks.y, rests);
+      const down = DROPS * b.gape, lift = LIFTS * b.gape; own.uMouth.value.set(down, lift, BILLOWS * b.pouch, 0.5 * sin(t * 1.7) * b.gape); b.fins.forEach((q, k) => own.uFins.value[k].set(q.sweep, q.raise, q.twist, 0.5 * q.raise)); own.uFluke.value[0] = b.fluke; own.uFluke.value[1] = b.lags; const cam = stage.camera.position; watcher.x = cam.x + origin.x; watcher.y = cam.y; watcher.z = cam.z + origin.z; gaze.step(m, b, watcher, dt); own.uGaze.value.set(gaze.lid, gaze.x, gaze.y, rests);
       // What stands before the sun: its upper jaw, its lower jaw, its trunk.
       frameAt(b, 13, f); const w = [f.wx, f.wy, f.wz], u = [f.ux, f.uy, f.uz], a = [f.ax, f.ay, f.az], hx = f.x - f.wx * (HINGE - 13) + f.ux * CORNER, hy = f.y - f.wy * (HINGE - 13) + f.uy * CORNER, hz = f.z - f.wz * (HINGE - 13) + f.uz * CORNER;
       const jaw = (k: number, turn: number, up: number, rw: number, ra: number, ru: number): void => { const c = cos(turn), e = sin(turn), W = w.map((v, i) => v * c + u[i] * e), U = u.map((v, i) => v * c - w[i] * e); lump(k, hx - origin.x + W[0] * 14 + U[0] * up, hy + W[1] * 14 + U[1] * up, hz - origin.z + W[2] * 14 + U[2] * up, W, U, a, rw, ra, ru); };

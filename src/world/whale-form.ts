@@ -25,10 +25,10 @@ export function line(at: readonly (readonly [number, number])[]): (x: number) =>
 export const wideAt = line([[-1.6, 0.4], [0, 2.7], [3, 5.1], [8, 7.3], [15, 8.7], [22, 9.3], [28, 9.7], [36, 10.0], [46, 9.8], [58, 8.7], [70, 6.9], [82, 4.7], [92, 2.9], [100, 1.65], [105, 1.15], [110, 0.7]]);
 export const topAt = line([[-1.6, 0], [0, 0.5], [3, 1.55], [8, 2.6], [15, 3.9], [21, 5.2], [24.5, 6.5], [27, 6.8], [34, 7.5], [44, 7.9], [56, 7.5], [68, 6.3], [80, 4.8], [91, 3.4], [100, 2.35], [105, 1.6], [110, 0.7]]);
 export const deepAt = line([[-1.6, 0.9], [0, 2.0], [3, 3.6], [8, 5.6], [15, 7.4], [22, 8.4], [30, 8.9], [40, 8.9], [52, 8.1], [64, 6.8], [78, 5.0], [90, 3.5], [100, 2.3], [105, 1.5], [110, 0.6]]);
-/** The upper jaw alone: half as wide as this, and its rim, from which the baleen hangs, so high. The lower lip closes over that. */
+/** The upper jaw alone: half as wide as this, and its rim, from which the baleen hangs, so high. The lower lip closes over that, but for one place behind its chin, where it sinks. */
 export const jawAt = line([[-0.4, 0.1], [0, 1.0], [1.2, 2.5], [4, 4.3], [9, 6.1], [16, 7.6], [22, 8.6], [27, 9.62]]);
 export const rimAt = line([[0, -1.5], [3, -0.9], [9, -0.1], [16, 0.35], [22, 0.0], [27, CORNER]]);
-export const lipAt = line([[-1.6, -1.6], [0, -1.35], [3, -0.6], [9, 0.75], [16, 1.35], [22, 0.75], [27, CORNER]]);
+export const lipAt = line([[-1.6, -1.6], [0, -1.25], [2.6, -0.50], [6.2, -0.30], [9.6, -0.38], [13, 0.30], [17.5, 1.05], [21.5, 0.80], [24.8, -0.35], [27, CORNER]]);
 /** So thick is the lower lip (m). */
 export const LIP = 1.0;
 /** How boxy its cut is: 2 is an oval; its tail stock is a keel above and below. */
