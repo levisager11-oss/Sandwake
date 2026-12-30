@@ -1,7 +1,7 @@
 // The graveyard of whales as one sees it. It is put together out of sight, a little in every picture, while one is still kilometres away: everything three times, for from afar, for the air and for low flight; and what one stands before
 // a fourth time, as finely as it gets, when one comes there. Whoever flies elsewhere has nothing of it: neither its shaders nor its pictures.
 import { BufferAttribute, BufferGeometry, Frustum, GLSL3, LOD, Matrix4, Mesh, ShaderMaterial, Sphere, Vector2, Vector3, type IUniform, type Object3D, type PerspectiveCamera, type WebGLRenderer } from "three";
-import { BY, isBones, SEEN as SEEN_, YARD, type BonesPlace } from "../../world/bones";
+import { BY, isBones, SEEN as COMES, YARD, type BonesPlace } from "../../world/bones";
 import { MIDDLE, WHALES, type Block, type Rod } from "../../world/bones-form";
 import { height } from "../../world/dunes";
 import { placesNear } from "../../world/places";
@@ -135,7 +135,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
     },
     visit(at, afoot) {
       if (state === "none" || !place) return;
-      if (!told.sighted && Math.hypot(at.x - MIDDLE.x, at.z - MIDDLE.z) < SEEN_ && at.y - ground < 260) { told.sighted = true; o.sighted?.(); }
+      if (!told.sighted && Math.hypot(at.x - MIDDLE.x, at.z - MIDDLE.z) < COMES && at.y - ground < 260) { told.sighted = true; o.sighted?.(); }
       if (afoot && !told.found && Math.hypot(at.x - place.bones.mark.x, at.z - place.bones.mark.z) < BY) { told.found = true; o.found?.(); }
     },
     heard(at, yaw) {

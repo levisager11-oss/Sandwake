@@ -4,7 +4,6 @@ import { BufferGeometry, Camera, CustomBlending, DoubleSide, GLSL3, HalfFloatTyp
 import { HERALD, MIDDLE } from "../../world/bones-form";
 import { YARD } from "../../world/bones";
 import type { PerLevel } from "../stage";
-import { early } from "../early";
 import { drawInto, fill } from "../passes";
 
 /** How wide and how high that picture is, for each level of quality. */
@@ -33,7 +32,7 @@ export function createCast(renderer: WebGLRenderer | null, sand: Record<string, 
     vertexShader: "uniform mat4 uView; out float vFar; void main() { vec4 q = uView * vec4(position, 1.0); vFar = q.z * 0.5 + 0.5; gl_Position = vec4(q.xy, 0.0, 1.0); }", fragmentShader: "in float vFar; out vec4 oOut; void main() { oOut = vec4(vFar, 0.0, 0.0, 1.0); }",
   });
   const empty = fill("out vec4 oOut; void main() { oOut = vec4(1.0); }", {}), scene = new Scene(), camera = new Camera(), mesh = new Mesh(new BufferGeometry(), material);
-  mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh); scene.matrixWorldAutoUpdate = false; void early;
+  mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; scene.add(mesh); scene.matrixWorldAutoUpdate = false;
   let wide = WIDE[2], tall = TALL[2], target: WebGLRenderTarget | null = null, drawn = 0, key = "", away = 0;
   const X = new Vector3(), Y = new Vector3(), Z = new Vector3(), UP = new Vector3(0, 1, 0), at = new Vector3(), last = new Vector3(), inYard = material.uniforms.uView.value as Matrix4, moved = new Matrix4();
   return {

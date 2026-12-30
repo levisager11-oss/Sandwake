@@ -45,7 +45,7 @@ interface Whale {
   bend: number;
   /** Its ribs, left and right, from the first to the last: W whole, 1 to 9 broken after so many tenths, a point: gone. Or how worn they are, 0 to 1. */
   ribs: readonly [string, string] | number;
-  /** Its skull: where it lies from the middle of the place, which way it points, how it leans, how deep it has sunk (m). `half`: so much of its length is above the sand, the tip has gone under. */
+  /** Its skull: where it lies from the middle of the place, which way it points, how it leans, how far its beak points down, how deep it has sunk (m). */
   skull?: { x: number; z: number; way: number; lean?: number; nose?: number; sunk?: number };
   /** Its jaws, in the space of its skull (as if that were 46 m long): where the thick end lies, to its right and behind it, how far they point away from where it looks (radians), and how far they lean out of the level (1: they would stand upright on that end). What is left of one that has broken. */
   jaws?: readonly { side: number; back: number; turn: number; stands?: number; sunk?: number; left?: number }[];
@@ -170,9 +170,9 @@ export function* bonesOf(n: number, sand: Sand): Generator<undefined, Skeleton> 
   }
   yield;
   const up0: Three = [0, 1, 0], strings = typeof w.ribs === "number" ? null : w.ribs, worn = typeof w.ribs === "number" ? w.ribs : 0.1;
-  const frames = line.map(({ p, to, r }, i) => {
+  const frames = line.map(({ p, r }, i) => {
     const q = line[min(many - 1, i + 1)].p, o = line[max(0, i - 1)].p, z_ = unit([q[0] - o[0], q[1] - o[1], q[2] - o[2]]), right = unit(cross(up0, z_)), over = cross(z_, right), c = cos(w.roll), s = sin(w.roll);
-    void to; return { p, r, z_, y_: add([over[0] * c, over[1] * c, over[2] * c], right, s), x_: add([right[0] * c, right[1] * c, right[2] * c], over, -s) };
+    return { p, r, z_, y_: add([over[0] * c, over[1] * c, over[2] * c], right, s), x_: add([right[0] * c, right[1] * c, right[2] * c], over, -s) };
   });
   for (let i = 0; i < many; i++) {
     if (w.lost?.includes(i) || !w.level && i > RIBS && d(i, 1) < 0.10 * worn) continue;

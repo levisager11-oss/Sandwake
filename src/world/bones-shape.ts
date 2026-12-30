@@ -3,7 +3,7 @@
 //
 // Every one in its own space: x to its right, y to where its back is, z towards its tail. A skull as that of a whale 180 m long, a joint for a body that is 1 m thick.
 
-const { abs, cos, hypot, max, min, sin, sqrt } = Math;
+const { abs, cos, hypot, max, min, sin } = Math;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 /** The nearer of two, grown together over `k` metres; and the farther one, with an edge as round as that. */
@@ -108,4 +108,3 @@ export const SHAPES: Readonly<Record<ShapeName, Shape>> = {
   tail: { x: 1.8, y: [-1.2, 3.1], z: [-1.4, 1.6], at: joint({ half: 0.84, wing: 1.45, broad: 0.48, falls: 0.15, thorn: 0.9, leans: 0.30, plate: 0.45 }) },
   ear: { x: 0.8, y: [-0.7, 0.7], z: [-0.9, 0.9], at: ear },
 };
-void sqrt;

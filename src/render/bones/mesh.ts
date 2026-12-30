@@ -65,8 +65,8 @@ function hallLight(s: { at(x: number, y: number, z: number): number }, x: number
   }
   return all_ ? 0.10 + 0.90 * sum / all_ : 0.4;
 }
-/** Gives back the memory of all of them. */
-export const undress = (): void => coats.clear();
+/** Gives back the memory of all of them, and that in which everything is put together. */
+export function undress(): void { coats.clear(); A = new Float32Array(0); N = new Float32Array(0); S = new Float32Array(0); H = new Float32Array(0); F = new Uint32Array(0); }
 
 /** Points are collected here and then handed on in smaller numbers. */
 const MOST = 60000, CORNERS = 330000;
@@ -107,7 +107,7 @@ function* layBlock(b: Block, coat: Coat, sand: Sand, level: Level): Generator<un
 /** How much sky the sand leaves to what stands close over it. */
 const grounded = (over: number, ny: number): number => 1 - 0.60 * (1 - smooth(-0.2, 1.5, over)) * (1 - 0.6 * max(0, ny));
 
-const P0 = [0, 0, 0], C = new Float64Array(SIZE), D = new Float64Array(3);
+const C = new Float64Array(SIZE), D = new Float64Array(3);
 /** A rod at a share of its length: all its numbers in `C` (a smooth line through its points), its direction in `D`. */
 function along(r: Rod, t: number): void {
   const q = min(r.n - 1.0001, max(0, t * (r.n - 1))), i = Math.floor(q), f = q - i, { at } = r, o = i * SIZE, p = o + SIZE, a = max(0, i - 1) * SIZE, d = min(r.n - 1, i + 2) * SIZE;
@@ -181,4 +181,3 @@ export const ballOf = (list: readonly { x: number; y: number; z: number; r: numb
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9; for (const b of list) { x0 = min(x0, b.x - b.r); x1 = max(x1, b.x + b.r); y0 = min(y0, b.y - b.r); y1 = max(y1, b.y + b.r); z0 = min(z0, b.z - b.r); z1 = max(z1, b.z + b.r); }
   const c = new Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); let r = 0; for (const b of list) r = max(r, hypot(b.x - c.x, b.y - c.y, b.z - c.z) + b.r); return new Sphere(c, r);
 };
-void P0;
