@@ -26,6 +26,8 @@ const RANGE = 4300, NEAR = 9500, BESIDE = 750;
 const READY = 4600, WORKS = 3; const { atan2, cos, hypot, max, min, sin } = Math;
 /** So long one still sees how its jaws close (s). */
 const SHUTS = 0.95;
+/** So far before whom it has thrown out it lies (m): right below nobody would see it. */
+const AHEAD = 55;
 
 export type Doing = Told | "blows" | "peeks";
 /** What one hears of it all the time: how far off it is (m), on which side; how restless it is, 0 to 1; how much sand its wave moves, 0 to 1; how much of it is out of the sand and falls, 0 to 1. */
@@ -168,9 +170,9 @@ export function createWhales(o: {
     heard(at) { const m = mind; if (!m) return null; const t = m.leap ? m.been - m.leap.swells : -9, wave = m.mood === "bursts" ? 0 : m.high / 12, far = hypot(m.x - at.x, m.z - at.z); if (far > 2600) return null; return { far, side: sideOf(m.x, m.z, at), restless: m.mood === "bursts" ? 1 : m.mood === "below" ? 0.55 + 0.45 * m.heat : m.heat, wave, roars: t < -5 ? 0 : t > -0.2 && t < 0 ? -1 : t < 0 ? 0.35 * (1 + t / (m.leap?.swells ?? 1.6)) : t < FALLS ? 0.8 : max(0, 1 - (t - FALLS) / 5), asleep: m.mood === "sleeps" || m.mood === "wakes" ? 1 : 0, breath: m.t }; },
     shade(x, y, z) { if (!pict.there) return 1; const l = stage.light.dir; let free = 1; for (let k = 0; k < pict.at.length; k += 3) { const dx = pict.at[k] - x, dy = pict.at[k + 1] - y, dz = pict.at[k + 2] - z, t = dx * l.x + dy * l.y + dz * l.z; if (t <= 0) continue; const d = hypot(dx - l.x * t, dy - l.y * t, dz - l.z * t); free = min(free, max(0, min(1, (d - 6.5) / 4))); } return 0.12 + 0.88 * free; },
     threw({ x, z, heading }) {
-      const m = mind, was = inside > 0; inside = 0; held = false; if (!m || !was) return; blown = clock; model.fountain(x, o.land(x, z) + 4, z, 1, clock); o.sound("blows", 0, 0); if (!mine()) return;
+      const m = mind, was = inside > 0; inside = 0; held = false; if (!m || !was) return; blown = clock; { const a = x + sin(heading) * AHEAD, c = z - cos(heading) * AHEAD; model.fountain(a, o.land(a, c) + 4, c, 1, clock); } o.sound("blows", 0, 0); if (!mine()) return;
       // It has come up to breathe: its back lies in the sand below one, its tail that way one flies, so that one sees it before one; and it goes down as soon as one is gone.
-      if (scar) scar.t = max(scar.t, FALLS + 9); become(m, "roams"); m.way = heading + Math.PI; m.x = x + sin(m.way) * 24.5; m.z = z - cos(m.way) * 24.5; m.trail = newTrail(m.x, m.z, m.way); Object.assign(m, { bend: 0, speed: 0, deep: LIES, high: 2, sated: 90, heat: 0 });
+      if (scar) scar.t = max(scar.t, FALLS + 9); become(m, "roams"); m.way = heading + Math.PI; m.x = x + sin(heading) * AHEAD + sin(m.way) * 24.5; m.z = z - cos(heading) * AHEAD - cos(m.way) * 24.5; m.trail = newTrail(m.x, m.z, m.way); Object.assign(m, { bend: 0, speed: 0, deep: LIES - 1.5, high: 2, sated: 90, heat: 0 });
     },
     call(does = "roams") {
       const f = o.flight(), on = does === "bursts" ? 90 : 420, x = f.x + sin(f.heading) * on, z = f.z - cos(f.heading) * on; gone(); const m = begin({ x, z, far: 1500, yard: 0, sun: false }, 7 + Math.floor(clock * 10), x, z, f.heading + (does === "bursts" ? 0 : 1.5)); called = true; m.high = does === "roams" ? 9 : 4;
