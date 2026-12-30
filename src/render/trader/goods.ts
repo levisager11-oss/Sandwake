@@ -2,11 +2,19 @@
 import { DECK } from "../../world/ship-way";
 import { POLES, THINGS, type Thing } from "../../world/trader-form";
 import { BOARD, CLAY, CLOTH, INDIGO, IRON, type Kit, LAMP, LINEN, MADDER, mix, OCHRE, SACK, TAU, WOOD } from "../havens/kit";
-import { cloth, heap, jar, lantern, type P3 } from "../havens/pieces";
+import { cloth, heap, jar, type P3 } from "../havens/pieces";
 import { beam } from "../havens/timber";
 import { washing } from "../havens/life";
 import { BAGCLOTH, CARPET, WICKER } from "./look.glsl";
 
+/** A lamp as the haven people have them, a long pod of oiled skin; but here one stands right before it: it is sewn over ribs of cane, with hoops round it. */
+const POD = [[0.014, 0], [0.050, 0.03], [0.078, 0.09], [0.088, 0.17], [0.083, 0.25], [0.064, 0.34], [0.030, 0.43]] as const;
+export function lantern(k: Kit, x: number, y: number, z: number, power: number, reach: number, size: number): void {
+  const r0 = 0.24 * size, tiny = k.tiny; k.use(LAMP, 0); k.turned(x, y - r0, z, POD.map(([r, h]) => [r * size, h * size] as const), 12, 1);
+  k.use(WOOD, 0); k.turned(x, y + 0.17 * size, z, ([[0.040, 0], [0.036, 0.04], [0.008, 0.05], [0.006, 0.16]] as const).map(([r, h]) => [r * size, h * size] as const), 8, 0.9); k.turned(x, y - r0 - 0.012, z, [[0.0, 0], [0.024 * size, 0.004], [0.022 * size, 0.022]], 8, 0.8);
+  k.tiny = true; for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; k.rope(POD.map(([r, h]): [number, number, number] => [x + Math.cos(a) * (r * size + 0.001), y - r0 + h * size, z + Math.sin(a) * (r * size + 0.001)]), 0.0032 * size); }
+  for (const n of [2, 4]) { const [r, h] = POD[n]; k.turned(x, y - r0 + h * size - 0.004, z, [[r * size + 0.001, 0], [r * size + 0.005, 0.004], [r * size + 0.001, 0.008]], 12, 0.9); } k.tiny = tiny; k.lamp(x, y - 0.1, z, power, reach, power);
+}
 /** From a thing's own space onto the deck. */
 type At = (a: number, u: number, b: number) => [number, number, number];
 const own = (t: Thing): At => { const c = Math.cos(t.turn), s = Math.sin(t.turn); return (a, u, b) => [t.x + c * a + s * b, u, t.z - s * a + c * b]; };

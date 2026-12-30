@@ -2,6 +2,11 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
 import { createFlight } from "../src/flight/flight";
+import { brings, inShip, standsOn } from "../src/net/ondeck";
+import { sayAfoot } from "../src/net/stroller";
+import { takeSaid, takeShared } from "../src/net/told";
+import { newWalker } from "../src/walk/walker";
+import { fresh, meet } from "../src/run/together";
 import { CRAFTS, SPECS } from "../src/flight/spec";
 import { createShip } from "../src/run/aboard";
 import { HELM, helmOf, LOOKOUT, newDeckLife, PORTER, SLEEPER, TRADER } from "../src/run/deckfolk";
@@ -127,5 +132,24 @@ describe("life on deck", () => {
     const life = newDeckLife(1, false); let waved = false; for (let n = 0; n < 300; n++) { life.step(1 / 30, { x: 3, z: 4, yaw: 0 }, { x: 0, z: 0, turn: 0, long: 5, wide: 1.6 }); waved ||= life.people[TRADER].does === "beckons"; } expect(waved).toBe(true); expect(life.people[TRADER].looks).not.toBeNull(); expect(life.people[SLEEPER].does).toBe("sleeps"); expect(life.people[LOOKOUT].seat).toBeGreaterThan(0.3);
     expect(Math.hypot(life.people[HELM].at![0], life.people[HELM].at![2] - 33)).toBeLessThan(0.5); for (let t = 0; t < 100; t++) expect(Math.abs(helmOf(t))).toBeLessThan(0.07); expect(PACE).toBe(9);
     const at0 = { x: life.people[TRADER].x + 0.1, z: life.people[TRADER].z }; life.solid(at0); expect(Math.hypot(at0.x - life.people[TRADER].x, at0.z - life.people[TRADER].z)).toBeGreaterThan(0.7);
+  });
+});
+
+describe("friends on the ship", () => {
+  const line: Passage = { seed: 5, x: 3000, z: -8000, way: 0.7 }, said = { ...fresh(), name: "x", since: 10, sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], deck: [1.5, -3, 0.4], strolls: true }, shared = { ...meet(5, 12), ship: { n: 2, line, began: 512.3 } };
+  it("one sees them where they are on it, though their game has the ship three metres farther on", () => {
+    const theirs = createShip(line, 100), mine = createShip(line, 40), f = createFlight(SPECS.lammer, { x: 0, z: 0, y: 0, heading: 1.1, speed: 0 }), g = createFlight(SPECS.lammer, { x: 0, z: 0, y: 200, heading: 0, speed: 0 }), o = { x: 0, y: 0, z: 0 }; f.t = 250; theirs.to(250); mine.to(190.33);
+    expect(standsOn(theirs, f)).toBeNull(); theirs.outof(3, f.spec.stand, -5, o); Object.assign(f, o, { onSand: true, rest: 1 }); const at = standsOn(theirs, f)!; mine.seats(g, ...at);
+    mine.into(g.x, g.y - g.spec.stand, g.z, o); expect(o.x).toBeCloseTo(3, 1); expect(o.y).toBeCloseTo(0, 2); expect(o.z).toBeCloseTo(-5, 1); expect(Math.hypot(g.x - f.x, g.z - f.z)).toBeGreaterThan(2); expect(g.heading - mine.at.way).toBeCloseTo(f.heading - theirs.at.way, 2); expect(g.vx).toBe(mine.at.vx); expect(standsOn(mine, g)).toEqual(at);
+    // On foot, walking over it: their feet are on the deck, and they go as fast as they do there.
+    theirs.outof(-4, 0, 9, o); const w = newWalker(o.x, o.z, theirs.at.way + 0.5, { ground: () => 0 }); w.y = o.y; w.vx = Math.sin(w.yaw) * 1.5; w.vz = -Math.cos(w.yaw) * 1.5; const q = inShip(theirs, sayAfoot(w, "none", 0)), who = { x: 0, y: 0, z: 0, yaw: 0 };
+    expect(q[0]).toBeCloseTo(-4, 1); expect(q[1]).toBeCloseTo(0, 1); expect(q[2]).toBeCloseTo(9, 1); expect(Math.hypot(q[3], q[4])).toBeCloseTo(1.5, 1); expect(q[5]).toBeCloseTo(0.5, 2); expect(Math.atan2(q[3], -q[4])).toBeCloseTo(0.5, 1);
+    brings(mine, who, { x: q[0], y: q[1], z: q[2], yaw: q[5] }); mine.into(who.x, who.y, who.z, o); expect(o.x).toBeCloseTo(-4, 1); expect(o.y).toBeCloseTo(0, 1); expect(o.z).toBeCloseTo(9, 1);
+  });
+  it("what is said of it is looked at before it is believed", () => {
+    expect(takeSaid(JSON.parse(JSON.stringify(said)))).toMatchObject({ deck: [1.5, -3, 0.4], strolls: true }); expect(takeSaid({ ...said, deck: null, strolls: false })).toMatchObject({ deck: null, strolls: false });
+    for (const deck of [undefined, 1, [], [1, 2], [900, 0, 0], [0, 900, 0], [0, 0, 1e9], [NaN, 0, 0], ["1", 0, 0]]) expect(takeSaid({ ...said, deck })).toBeNull(); expect(takeSaid({ ...said, strolls: 1 })).toBeNull();
+    expect(takeShared(JSON.parse(JSON.stringify(shared)))!.ship).toEqual(shared.ship); expect(takeShared({ ...shared, ship: null })!.ship).toBeNull();
+    for (const ship of [undefined, 7, {}, { ...shared.ship, n: -1 }, { ...shared.ship, began: "x" }, { ...shared.ship, line: null }, { ...shared.ship, line: { ...line, x: 1e12 } }, { ...shared.ship, line: { ...line, way: NaN } }, { ...shared.ship, line: { ...line, seed: 0.5 } }]) expect(takeShared({ ...shared, ship })).toBeNull();
   });
 });

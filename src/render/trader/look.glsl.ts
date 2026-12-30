@@ -239,7 +239,7 @@ void main() {
   if (stuff == ${LAMP}) {
     // Oiled skin round a flame: brightest in the middle.
     float mid = pow(abs(dot(G, V)), 1.6); vec3 glow = mix(uLit.rgb, vec3(1.0, 0.93, 0.80), 0.16 * mid) * (0.30 + 1.2 * mid) * (0.12 + 2.5 * uLit.w * mix(0.25, 1.0, uNight));
-    seen = vec3(0.42, 0.35, 0.26) * (uSunLight * reaches(vPos) * 0.25 + around(G, 0.9)) * (1.0 - uNight) * 0.8 + glow * (0.45 + 0.55 * uNight);
+    seen = mix(vec3(0.40, 0.255, 0.125), vec3(0.50, 0.385, 0.235), clamp(T.a * 1.5 - 0.25, 0.0, 1.0)) * (uSunLight * reaches(vPos) * 0.25 + around(G, 0.9)) * (1.0 - uNight) * 0.8 + glow * (0.45 + 0.55 * uNight);
   } else {
     // Dust lies on whatever is flat.
     if (stuff != ${DECKING} && stuff != ${BAGCLOTH} && stuff != ${CARPET} && stuff != ${ROPE}) colour = mix(colour, SAND * 0.92, smoothstep(0.80, 0.98, own.y + (T.a - 0.5) * 0.5) * 0.36);

@@ -1,6 +1,7 @@
 // The trader's ship in the game: when it comes and where it is, what one may do on it, who lives there, what one hears of it, and the trade itself. When and along which line stands in run/passage.ts, landing and walking on it in run/aboard.ts, what is given and got in run/trade.ts,
 // how it looks in render/trader. Everybody who flies the same leg meets the same ship at the same place: it follows from the journey's dice and the clock they share.
 import { Color, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type DirectionalLight, type Object3D, type Scene, type Texture, type WebGLRenderer } from "three";
+import { brings, inShip, standsOn } from "./net/ondeck";
 import type { OnDeck } from "./net/told";
 import type { OnFoot, Stroller } from "./net/stroller";
 import type { ShipHeard } from "./audio/ship";
@@ -144,14 +145,13 @@ export function createTrader(o: {
     if (ship && now.free && mode === "free" && Math.hypot(f.x - ship.at.x, f.z - ship.at.z) > SEEN * 1.25 && t - ship.since > 200) lets();
   }
   /** One walks on its deck oneself. */
-  const walks = (who: Afoot | null): boolean => { if (!ship || !who) return false; const { x, y, z } = who.walker; return ship.under(x, z, y) > -Infinity; }, fine = (v: number, by = 100): number => Math.round(v * by) / by, turned = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
+  const walks = (who: Afoot | null): boolean => { if (!ship || !who) return false; const { x, y, z } = who.walker; return ship.under(x, z, y) > -Infinity; };
   const same = (a: Passage, b: Passage): boolean => a.seed === b.seed && a.x === b.x && a.z === b.z && a.way === b.way;
 
   const trader: Trader = {
     get ship() { return ship; }, get model() { return model; }, get life() { return life; }, drill: null,
-    told(who) { const f = o.flight(); if (!trader.holds(f)) return { deck: null, strolls: walks(who) }; ship!.into(f.x, f.y, f.z, spot); return { deck: [fine(spot.x), fine(spot.z), fine(turned(f.heading - ship!.at.way), 1000)], strolls: walks(who) }; },
-    strolling(w, who) { if (!walks(who)) return w; const s = Math.sin(ship!.at.way), c = Math.cos(ship!.at.way); ship!.into(w[0], w[1], w[2], spot); const q = [...w] as OnFoot; q[0] = fine(spot.x); q[1] = fine(spot.y); q[2] = fine(spot.z); q[3] = fine(w[3] * c + w[4] * s); q[4] = fine(w[4] * c - w[3] * s); q[5] = fine(turned(w[5] - ship!.at.way), 1000); return q; },
-    seats(f, [x, z, turn]) { ship?.seats(f, x, z, turn); }, brings(who, { x, y, z, yaw }) { if (!ship) return; ship.outof(x, y, z, spot); Object.assign(who, spot); who.yaw = turned(yaw + ship.at.way); },
+    told: (who) => ({ deck: standsOn(ship, o.flight()), strolls: walks(who) }), strolling: (w, who) => ship && walks(who) ? inShip(ship, w) : w,
+    seats(f, [x, z, turn]) { ship?.seats(f, x, z, turn); }, brings(who, at) { if (ship) brings(ship, who, at); },
     call(line) {
       const f = o.flight(); run = course.run;
       // (Of a few that could come the one that flies lowest there: beside a great rock they are far up.)
