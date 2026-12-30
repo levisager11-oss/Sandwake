@@ -544,7 +544,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, flight: () => f, walker: () => afoot?.walker ?? null, hour: () => stage.time, quiet: () => course.run.rules.quiet ?? 1, crew: () => mode === "together" ? company.crew : null, land: (x, z) => drifted(x, z, height(x, z), course.tables) + moundAt(x, z),
     where() { if (!flying || measuring || underway || course.run.end) return null; if (mode === "free" || mode === "together" && company.roams) return { sort: "free" }; const l = mode === "journey" || mode === "together" ? course.leg : null; return l && l.way.danger === 2 && !novice ? { sort: "leg", seed: l.seed, n: l.n, from: l.from, to: l.to } : null; },
     spared: () => !taken || stay.on || !!guest || fell >= 0 || !!course.run.end || course.table < 60 || indoors > 0.3 || !!company.carried || company.downed || !!company.watched, sound: (what, far, side) => sound.whale(what, far, side), jolt: (hard) => chase.jolt(hard),
-    swallowed: () => belly?.call() ?? false, taken: () => stay.on || stay.comes, dark(on) { if (stay.on || stay.comes) return; void veiled(on ? 1 : 0, on ? 420 : 900); }, spits: () => spat(),
+    swallowed: () => belly?.call() ?? false, taken: () => stay.on || stay.comes, dark(on) { if (stay.on || stay.comes) return; if (on) root.classList.add("dims"); void veiled(on ? 1 : 0, on ? 260 : 900).then(() => { if (!on) root.classList.remove("dims"); }); }, spits: () => spat(),
   });
 
   // Who flies with one.
