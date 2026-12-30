@@ -22,7 +22,7 @@ const WAVERS = 2.4, UNEVEN = 0.07;
 /** A rim lies so many widths off, and is so wide. */
 const RIM = 1.80, THIN = 0.80;
 /** No pit in the sand is round: its edge gives way here and there, and what has been thrown out lies in heaps. */
-const SLUMPS = 0.12, HEAPED = 0.36;
+const SLUMPS = 0.12, HEAPED = 0.24;
 const bell = (x: number): number => Math.exp(-x * x), smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const waved = (s: Swell, high: number, x: number, z: number): number => {
   const sn = Math.sin(s.way), cs = Math.cos(s.way), dx = x - s.x, dz = z - s.z, a = dx * sn - dz * cs, b0 = dx * cs + dz * sn;
@@ -32,7 +32,7 @@ const waved = (s: Swell, high: number, x: number, z: number): number => {
 };
 const dented = (d: Dent, deep: number, rim: number, x: number, z: number): number => {
   const sn = Math.sin(d.way), cs = Math.cos(d.way), dx = x - d.x, dz = z - d.z, a0 = dx * sn - dz * cs, a = Math.max(Math.abs(a0) - d.long, 0), b = dx * cs + dz * sn, q = Math.sqrt(a * a + b * b) / d.wide * (1 + SLUMPS * Math.sin(a0 * 0.21 + 1.1 + 1.7 * Math.sin(b * 0.17)));
-  return rim * (1 + HEAPED * Math.sin(a0 * 0.37 + 0.9) * Math.sin(b * 0.31 + 2.1)) * bell((q - RIM) / THIN) - deep * bell(q);
+  return rim * (1 + HEAPED * Math.sin(a0 * 0.23 + 0.9) * Math.sin(b * 0.19 + 2.1)) * bell((q - RIM) / THIN) - deep * bell(q);
 };
 const far = (x: number, z: number, p: { x: number; z: number }, r: number): boolean => { const dx = x - p.x, dz = z - p.z; return dx * dx + dz * dz > r * r; };
 /** How much higher the sand stands there. */
@@ -60,7 +60,7 @@ uniform highp vec4 uSwellA, uDentA[2], uDentB[2]; uniform highp vec2 uSwellB;
 float bell(float x) { return exp(-x * x); }
 float dentAt(float x, float z, vec4 A, vec4 B) {
   float dx = x - A.x, dz = z - A.y, a0 = dx * A.z - dz * A.w, a = max(abs(a0) - B.x, 0.0), b = dx * A.w + dz * A.z, q = sqrt(a * a + b * b) / B.y * (1.0 + ${f(SLUMPS)} * sin(a0 * 0.21 + 1.1 + 1.7 * sin(b * 0.17)));
-  return B.w * (1.0 + ${f(HEAPED)} * sin(a0 * 0.37 + 0.9) * sin(b * 0.31 + 2.1)) * bell((q - ${f(RIM)}) / ${f(THIN)}) - B.z * bell(q);
+  return B.w * (1.0 + ${f(HEAPED)} * sin(a0 * 0.23 + 0.9) * sin(b * 0.19 + 2.1)) * bell((q - ${f(RIM)}) / ${f(THIN)}) - B.z * bell(q);
 }
 float waveAt(float x, float z) {
   float dx = x - uSwellA.x, dz = z - uSwellA.y, a = dx * uSwellA.z - dz * uSwellA.w, b0 = dx * uSwellA.w + dz * uSwellA.z;

@@ -8,7 +8,7 @@ import { CLEAR_GLSL } from "../sky";
 import type { PerLevel } from "../stage";
 
 /** Clouds at once, for each level of quality. (They are large: where there are fewer each is a little thicker.) */
-export const CLOUDS: PerLevel = [90, 130, 190, 280, 400];
+export const CLOUDS: PerLevel = [120, 180, 250, 330, 440];
 export interface Billows {
   readonly mesh: Mesh;
   /** One cloud: where, how fast it goes (m/s), how large it is and how much larger it gets (m), how thick (0 to 1), for how long (s), how much it is held up by the air (0: it falls like sand, 1: it hangs). */
@@ -63,16 +63,16 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
         gl_FragColor = vec4(film(light) * a, a);
       }`,
   });
-  const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false; let level = level0, next = 0, began = NaN, until = 0, now = 0, base: { x: number; z: number } | null = null, dirty = false, mid = { x: 0, z: 0 }; g.instanceCount = CLOUDS[level];
+  const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false; let level = level0, began = NaN, until = 0, now = 0, base: { x: number; z: number } | null = null, dirty = false, mid = { x: 0, z: 0 }; g.instanceCount = CLOUDS[level];
   return {
     mesh, get share() { return CLOUDS[level] / most; },
     puff(x, y, z, vx, vy, vz, size, grows, thick, life, hangs) {
-      base ??= { x: mid.x, z: mid.z }; const i = next; next = (next + 1) % CLOUDS[level]; a.set([x - base.x, y, z - base.z, now], i * 4); b.set([vx, vy, vz, life], i * 4); c.set([size, grows, Math.min(1, thick * (1 + 0.45 * (1 - CLOUDS[level] / most))), Math.random() * 0.999 + Math.round(hangs * 15)], i * 4); until = Math.max(until, now + life); dirty = true;
+      base ??= { x: mid.x, z: mid.z }; /* (In place of the one that would have been gone first.) */ let i = 0, first = Infinity; for (let k = 0; k < CLOUDS[level]; k++) { const ends = a[k * 4 + 3] + b[k * 4 + 3]; if (ends < first) { first = ends; i = k; } } size *= 1 + 0.35 * (1 - CLOUDS[level] / most); grows *= 1 + 0.35 * (1 - CLOUDS[level] / most); a.set([x - base.x, y, z - base.z, now], i * 4); b.set([vx, vy, vz, life], i * 4); c.set([size, grows, Math.min(1, thick * (1 + 0.45 * (1 - CLOUDS[level] / most))), Math.random() * 0.999 + Math.round(hangs * 15)], i * 4); until = Math.max(until, now + life); dirty = true;
     },
     show(t, origin, dim) {
-      if (!(began <= t)) began = t; now = t - began; mid = origin; if (now >= until) { mesh.visible = false; base = null; began = t; now = until = 0; b.fill(0); return; }
+      if (!(began <= t)) began = t; now = t - began; mid = origin; if (now >= until) { mesh.visible = false; base = null; began = t; now = until = 0; a.fill(0); b.fill(0); return; }
       mesh.visible = true; uniforms.uNow.value = now; uniforms.uDim.value.set(dim.sun, dim.sky); if (base) uniforms.uMoved.value.set(base.x - origin.x, base.z - origin.z); if (dirty) { dirty = false; aFrom.needsUpdate = aGoes.needsUpdate = aLook.needsUpdate = true; }
     },
-    setLevel(l) { level = l; uniforms.uFine.value = l > 0 ? 1 : 0; g.instanceCount = CLOUDS[level]; next = 0; }, clear() { b.fill(0); dirty = true; until = 0; mesh.visible = false; base = null; }, dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },
+    setLevel(l) { level = l; uniforms.uFine.value = l > 0 ? 1 : 0; g.instanceCount = CLOUDS[level]; }, clear() { b.fill(0); dirty = true; until = 0; mesh.visible = false; base = null; }, dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },
   };
 }

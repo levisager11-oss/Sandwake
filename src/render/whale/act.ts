@@ -20,14 +20,14 @@ export function createAct(dust: Billows, pours: Pours): Act {
   function breaks(l: Burst, ground: Sand, t: number, origin: { x: number; z: number }): void {
     const { x, z, way } = l, y = ground(x, z), on = l.fast * 0.45; pours.bursts(x, y + 3, z, way, l.fast, 1, t, origin);
     // A crown of sand that is thrown out to all sides, and round its foot the first great billows.
-    for (let k = many(90); k > 0; k--) { const a = some(0, 2 * PI), r = some(6, 13), v = some(5, 17), up = some(12, 33); dust.puff(x + sin(a) * r, y + some(0, 3), z - cos(a) * r, sin(a) * v + sin(way) * on, up, -cos(a) * v - cos(way) * on, some(2.6, 5.5), some(6, 12), some(0.75, 1), some(3.2, 6), some(0.1, 0.35)); }
+    for (let k = many(80); k > 0; k--) { const a = some(0, 2 * PI), r = some(6, 13), v = some(5, 17), up = some(12, 33); dust.puff(x + sin(a) * r, y + some(0, 3), z - cos(a) * r, sin(a) * v + sin(way) * on, up, -cos(a) * v - cos(way) * on, some(2.6, 5.5), some(6, 12), some(0.75, 1), some(3.2, 6), some(0.1, 0.35)); }
     for (let k = many(64); k > 0; k--) { const a = some(0, 2 * PI), r = some(8, 16), v = some(9, 24); dust.puff(x + sin(a) * r, y + some(1, 4), z - cos(a) * r, sin(a) * v + sin(way) * on, some(2, 9), -cos(a) * v - cos(way) * on, some(6, 11), some(12, 20), some(0.6, 0.9), some(13, 30), some(0.7, 0.95)); }
   }
   /** Its body falls into the sand: a wall of it goes up on both sides, all along. */
   function strikes(b: Body, ground: Sand, t: number, origin: { x: number; z: number }): void {
-    for (let k = many(170); k > 0; k--) {
-      const s = some(-2, 78), side = random() < 0.5 ? -1 : 1, jet = random() < 0.34; placeOn(b, max(0, s), side * some(5, 9), 0, p); frameAt(b, max(0, s), f); const y = ground(p.x, p.z), v = jet ? some(3, 11) : some(9, 25), up = jet ? some(15, 32) * (1 - s / 130) : some(3, 12);
-      dust.puff(p.x, max(p.y, y) + some(0, 2), p.z, f.ax * side * v + f.wx * some(-3, 7), up, f.az * side * v + f.wz * some(-3, 7), jet ? some(2.6, 5) : some(6, 11), jet ? some(6, 12) : some(12, 21), jet ? some(0.75, 1) : some(0.6, 0.9), jet ? some(3, 6) : some(16, 34), jet ? some(0.1, 0.3) : some(0.7, 0.95));
+    for (let k = many(230); k > 0; k--) {
+      const s = some(-2, 78), side = random() < 0.5 ? -1 : 1, jet = random() < 0.36; placeOn(b, max(0, s), side * some(5, 9), 0, p); frameAt(b, max(0, s), f); const y = ground(p.x, p.z), v = jet ? some(4, 13) : some(10, 28), up = jet ? some(18, 40) * (1 - s / 130) : some(5, 19) * (1 - s / 160);
+      dust.puff(p.x, max(p.y, y) + some(0, 2), p.z, f.ax * side * v + f.wx * some(-3, 7), up, f.az * side * v + f.wz * some(-3, 7), jet ? some(3.4, 6.5) : some(8, 14), jet ? some(8, 15) : some(15, 28), jet ? some(0.75, 1) : some(0.7, 0.95), jet ? some(3, 6) : some(16, 34), jet ? some(0.1, 0.3) : some(0.7, 0.95));
     }
     placeOn(b, 10, 0, 0, p); pours.bursts(p.x, ground(p.x, p.z) + 1, p.z, 0, 0, 0.8, t, origin);
   }
@@ -42,9 +42,9 @@ export function createAct(dust: Billows, pours: Pours): Act {
         const { x, z, way } = l, sn = sin(way), cs = cos(way);
         if (now < 0) each(26, dt, () => { const a = some(0, 2 * PI), r = some(5, 19), px = x + sn * l.fast * now + sin(a) * r, pz = z - cs * l.fast * now - cos(a) * r; dust.puff(px, ground(px, pz) + 0.5, pz, sin(a) * 4 + sn * l.fast * 0.5, some(1, 4), -cos(a) * 4 - cs * l.fast * 0.5, some(1.5, 3), some(4, 9), some(0.18, 0.4), some(3, 7), 0.9); });
         if (was < 0 && now >= 0) breaks(l, ground, t, origin); if (was < FALLS && now >= FALLS) strikes(b, ground, t, origin);
-        if (now > 0 && now < 3.2) each(60, dt, () => { let s = 0; for (let k = 0; k < 12 && s === 0; k++) { placeOn(b, k * 9, 0, 0, p); if (p.y < ground(p.x, p.z) + 2) s = k * 9 + 1; } const a = some(0, 2 * PI), r = some(6, 12), y = ground(p.x, p.z); dust.puff(p.x + sin(a) * r, y + some(0, 4), p.z - cos(a) * r, sin(a) * some(3, 10) + sn * l.fast * 0.3, some(4, 15), -cos(a) * some(3, 10) - cs * l.fast * 0.3, some(4, 8), some(9, 16), some(0.55, 0.85), some(8, 22), some(0.6, 0.9)); });
-        if (now > 0.4 && now < FALLS) each(22, dt, () => { const s = some(2, 80), side = random() < 0.5 ? -1 : 1; placeOn(b, s, side * some(4, 9), some(-6, 2), p); if (p.y > ground(p.x, p.z) + 4) dust.puff(p.x, p.y, p.z, some(-2, 2), some(-9, -2), some(-2, 2), some(1.2, 2.4), some(5, 10), some(0.16, 0.36), some(3, 7), some(0.5, 0.9)); });
-        if (now > FALLS + 0.4 && now < GONE) each(20, dt, () => { placeOn(b, some(60, 108), some(-7, 7), 0, p); const y = ground(p.x, p.z); if (p.y > y - 3) dust.puff(p.x, max(y, min(p.y, y + 8)), p.z, some(-5, 5), some(2, 9), some(-5, 5), some(3, 5), some(9, 16), some(0.32, 0.55), some(8, 18), some(0.6, 0.9)); });
+        if (now > 0 && now < 3.2) each(36, dt, () => { let s = 0; for (let k = 0; k < 12 && s === 0; k++) { placeOn(b, k * 9, 0, 0, p); if (p.y < ground(p.x, p.z) + 2) s = k * 9 + 1; } const a = some(0, 2 * PI), r = some(6, 12), y = ground(p.x, p.z); dust.puff(p.x + sin(a) * r, y + some(0, 4), p.z - cos(a) * r, sin(a) * some(3, 10) + sn * l.fast * 0.3, some(4, 15), -cos(a) * some(3, 10) - cs * l.fast * 0.3, some(4, 8), some(9, 16), some(0.55, 0.85), some(8, 22), some(0.6, 0.9)); });
+        if (now > 0.4 && now < FALLS) each(12, dt, () => { const s = some(2, 80), side = random() < 0.5 ? -1 : 1; placeOn(b, s, side * some(4, 9), some(-6, 2), p); if (p.y > ground(p.x, p.z) + 4) dust.puff(p.x, p.y, p.z, some(-2, 2), some(-9, -2), some(-2, 2), some(1.2, 2.4), some(5, 10), some(0.16, 0.36), some(3, 7), some(0.5, 0.9)); });
+        if (now > FALLS + 0.4 && now < GONE) each(16, dt, () => { placeOn(b, some(60, 108), some(-7, 7), 0, p); const y = ground(p.x, p.z); if (p.y > y - 3) dust.puff(p.x, max(y, min(p.y, y + 8)), p.z, some(-5, 5), some(2, 9), some(-5, 5), some(3, 5), some(9, 16), some(0.32, 0.55), some(8, 18), some(0.6, 0.9)); });
         was = now; return;
       }
       if (m.mood === "sleeps" || m.mood === "wakes") {
