@@ -50,6 +50,8 @@ export const LEVELS: PerLevel<{ side: number; samples: number; ratio: number; pi
   { side: 120, samples: 4, ratio: 2.6, pixels: 5e6 },
   { side: 120, samples: 4, ratio: 3, pixels: 8.3e6 },
 ];
+/** The highest level draws at least so many pixels for every one along a side, if they are not too many in all. */
+const FINER = 2;
 /** How fine the mirror image of one's own aircraft may be on the water of the salt (pixels along a side). */
 export const FINE: Record<"touch" | "desk", PerLevel> = { touch: [384, 384, 512, 768, 768], desk: [384, 512, 1024, 1536, 2048] };
 /** So many pixels across has the mirror image of rocks and havens at most: it is as wide as the picture. A haven on thin posts falls apart into blocks if it has too few, or no smooth edges. */
@@ -287,7 +289,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   /** Real pixels per CSS pixel at the full resolution of the level, with so many in all at the most. */
   const ratio = (most = cap): number => {
-    const l = LEVELS[level], r = Math.min(typeof devicePixelRatio === "number" ? devicePixelRatio : 1, l.ratio);
+    // (The highest one draws more than the screen can show, as far as its pixels go: four for each on an ordinary screen. Thin ropes, far posts and the grain of the sand are quiet and fine then, where one sample for each would flicker.)
+    const l = LEVELS[level], own = typeof devicePixelRatio === "number" ? devicePixelRatio : 1, r = level > 3 && !touch ? Math.max(Math.min(own, l.ratio), FINER) : Math.min(own, l.ratio);
     return Math.min(r, Math.sqrt(Math.min(l.pixels, most) / Math.max(1, cssW * cssH)));
   };
   /** The picture never gets coarser than this. (Where no lower level can help any more sharpness is the last thing to give.) */
@@ -298,7 +301,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     const full = ratio(), now = Math.max(Math.min(full, least()), full * pacer.scale);
     // A computer's window gets every pixel it has, whatever the picture is drawn with: else the browser would stretch it, and
     // it does that worse than the last pass. (A weak one is spared that.)
-    const own = touch || cap < Infinity ? full : Math.max(full, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / Math.max(1, cssW * cssH))));
+    const own = touch || cap < Infinity ? full : Math.max(Math.min(full, devicePixelRatio || 1), Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / Math.max(1, cssW * cssH))));
     renderer.setPixelRatio(own);
     renderer.setSize(cssW, cssH, false);
     const w = Math.max(2, Math.round(cssW * now)), h = Math.max(2, Math.round(cssH * now));
