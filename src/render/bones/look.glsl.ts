@@ -43,7 +43,7 @@ void main() {
   float shut = 0.0;
   if (vWhat == 1) {
     // Iron that was wrought a hundred years ago: more rust than iron.
-    vec4 a = textureGrad(uShell, at * 0.9, sx * 0.9, sy * 0.9); c = mix(vec3(0.120, 0.066, 0.045), vec3(0.300, 0.155, 0.080), smoothstep(0.4, 0.8, a.w)) * (0.55 + 0.6 * a.z); thin = 0.0;
+    vec4 a = textureGrad(uShell, at * 0.9, sx * 0.9, sy * 0.9); c = mix(vec3(0.085, 0.052, 0.040), vec3(0.215, 0.112, 0.062), smoothstep(0.4, 0.8, a.w)) * (0.55 + 0.6 * a.z); thin = 0.0;
   } else if (vWhat == 2) {
     float twist = 0.5 + 0.5 * sin(vSkin.x * 42.0 + vSkin.y * 9.0); c = mix(vec3(0.20, 0.155, 0.105), vec3(0.46, 0.385, 0.285), mix(0.6, twist, smoothstep(26.0, 8.0, dist))); thin = 0.0;
   } else {
@@ -57,16 +57,17 @@ void main() {
       // (0: from its side, 1: from above, 2: from its end.)
       at = k.x < 0.5 ? vSkin.zy : k.x < 1.5 ? vSkin.zx : vSkin.xy; sx = k.x < 0.5 ? ox.zy : k.x < 1.5 ? ox.zx : ox.xy; sy = k.x < 0.5 ? oy.zy : k.x < 1.5 ? oy.zx : oy.xy;
       at2 = k.y < 0.5 ? vSkin.zy : k.y < 1.5 ? vSkin.zx : vSkin.xy; sx2 = k.y < 0.5 ? ox.zy : k.y < 1.5 ? ox.zx : ox.xy; sy2 = k.y < 0.5 ? oy.zy : k.y < 1.5 ? oy.zx : oy.xy;
-      at += vHow.z * 61.0; at2 += vHow.z * 61.0;
+      // (Its left side is not the mirror image of its right one.)
+      float left_ = vSkin.x < 0.0 ? 23.7 : 0.0; at += vHow.z * 61.0 + (k.x < 0.5 ? left_ : 0.0); at2 += vHow.z * 61.0 + (k.y < 0.5 ? left_ : 0.0);
       const float U = ${f(1 / SHELL[0])}, W = ${f(1 / SHELL[1])}; a = textureGrad(uShell, at * U, sx * U, sy * U); b = textureGrad(uShell, at * W + 0.31, sx * W, sy * W);
       // (The slopes of the second lie otherwise in the picture; where both count they are halfway to nothing anyway.)
       if (other > 0.01) { a = mix(a, textureGrad(uShell, at2 * U, sx2 * U, sy2 * U), other); b = mix(b, textureGrad(uShell, at2 * W + 0.31, sx2 * W, sy2 * W), other); }
     } else { const vec2 U = vec2(${f(1 / NEAR[0])}, ${f(1 / NEAR[1])}), W = vec2(${f(1 / WIDE[0])}, ${f(1 / WIDE[1])}); a = textureGrad(uOutside, at * U, sx * U, sy * U); b = textureGrad(uOutside, at * W + 0.31, sx * W, sy * W); }
-    float close = 1.0 - smoothstep(60.0, 220.0, dist), porous = vHow.y; vec2 push = ((b.xy - 0.498) * 1.3 + (a.xy - 0.498) * 1.7 * close) * (1.0 - other); float deep = min(1.0, mix(1.0, a.z * 1.36, close)) * min(1.0, b.z * 1.36);
+    float close = 1.0 - smoothstep(60.0, 220.0, dist), porous = vHow.y; vec2 push = ((b.xy - 0.498) * 1.6 + (a.xy - 0.498) * 1.8 * close) * (1.0 - other); float deep = min(1.0, mix(1.0, a.z * 1.36, close)) * min(1.0, b.z * 1.31);
     float tone = (a.w - 0.62) * 1.5 + (b.w - 0.62) * 2.0 + (vHow.z - 0.5) * 0.30;
     // Three ages of it: grey where the wind gets at it, bleached where the sun does, honey where neither has been for long.
-    c = mix(vec3(0.640, 0.612, 0.555), vec3(0.870, 0.835, 0.760), smoothstep(-0.34, 0.16, tone + 0.18 * G.y));
-    c = mix(c, vec3(0.770, 0.675, 0.535), 0.55 * smoothstep(0.15, -0.85, G.y + tone * 1.4) * (0.4 + 0.6 * open));
+    c = mix(vec3(0.575, 0.546, 0.490), vec3(0.795, 0.755, 0.680), smoothstep(-0.34, 0.16, tone + 0.18 * G.y));
+    c = mix(c, vec3(0.715, 0.625, 0.495), 0.55 * smoothstep(0.15, -0.85, G.y + tone * 1.4) * (0.4 + 0.6 * open));
     // Where it comes out of the sand it has taken on its colour, as high as the sand once lay.
     float line = over - 1.7 - 7.0 * (b.w - 0.62) - 2.0 * (a.w - 0.62); c = mix(c, vec3(0.600, 0.468, 0.325), 0.66 * smoothstep(1.9, -1.6, line));
     if (porous > 0.02) {
@@ -74,10 +75,11 @@ void main() {
       c = mix(c, c * mix(vec3(0.50, 0.42, 0.34), vec3(1.0, 0.97, 0.92), clamp(k.w * 1.1 + (m.w - 0.45) * 0.7 + 0.08, 0.0, 1.0)), shows); push = mix(push, ((k.xy - 0.498) * 1.3 + (m.xy - 0.498) * 1.2) * (1.0 - other), shows); deep = mix(deep, min(1.0, k.z * 0.6 + 0.52), shows);
     }
     if (vWhat == 4) {
-      // Somebody has scratched a whale into it: its back, its belly, its fluke and its eye.
-      vec2 p = vec2(vSkin.z, vSkin.x + 0.02) / 0.27, q = p - vec2(-0.05, -0.30); float back = abs(q.y - 0.62 * sqrt(max(0.0, 1.0 - q.x * q.x * 1.35)) + 0.10 * q.x), low = abs(q.y - 0.10 - 0.16 * q.x * q.x), ends = step(abs(q.x), 0.86), line_ = min(back, low) / max(ends, 0.001);
-      vec2 r = vec2(p.x - 0.80, abs(p.y + 0.02) - 0.17); line_ = min(line_, abs(r.x * 0.75 - r.y * 0.65) + 9.0 * max(0.0, length(r) - 0.24)); line_ = min(line_, abs(length(p - vec2(-0.62, 0.06)) - 0.045));
-      deep *= mix(1.0, 0.45, smoothstep(0.055, 0.020, line_) * step(0.2, dot(G, vec3(0.0, 1.0, 0.0)) + 0.55));
+      // Somebody has scratched a whale into it, as if one could see through its skin: its back, its belly, its fluke, and four of its ribs.
+      vec2 p = vec2(vSkin.z, dot(vSkin.xy, vec2(0.77, 0.64)) + 0.04) / 0.36, b0 = vec2(0.34 - 0.42 * (p.x + 0.25) * (p.x + 0.25), -0.22 + 0.36 * (p.x + 0.2) * (p.x + 0.2)); float in_ = 9.0 * max(0.0, abs(p.x + 0.2) - 0.75), line_ = min(abs(p.y - b0.x), abs(p.y - b0.y)) + in_;
+      vec2 q = vec2(p.x - 0.55, abs(p.y - 0.03)), way = vec2(0.84, 0.54); line_ = min(line_, length(q - way * clamp(dot(q, way), 0.0, 0.46)));
+      line_ = min(line_, abs(fract((p.x + 0.45) / 0.2) - 0.5) * 0.2 + 9.0 * max(0.0, abs(p.x + 0.05) - 0.40) + 9.0 * max(0.0, max(p.y - b0.x + 0.07, b0.y + 0.07 - p.y)));
+      deep *= mix(1.0, 0.40, smoothstep(0.040, 0.016, line_) * smoothstep(0.1, 0.4, G.y));
     }
     shut = clamp((0.86 - deep) * 1.7, 0.0, 1.0); c *= mix(vec3(1.0), vec3(0.42, 0.335, 0.255), shut * 0.80);
     // The ways along the grain and across it, as they lie on the surface here.

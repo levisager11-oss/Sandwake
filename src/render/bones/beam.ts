@@ -18,19 +18,21 @@ void main() {
   vec3 rim = (uSkull * vec4(aAt.z * ${SLITS.x.toFixed(2)} + aAt.x * ${(SLITS.a * 0.92).toFixed(3)}, ${TOP.toFixed(2)}, ${SLITS.z.toFixed(2)} + aAt.y * ${(SLITS.c * 0.90).toFixed(3)}, 1.0)).xyz, mid = (uSkull * vec4(aAt.z * ${SLITS.x.toFixed(2)}, ${TOP.toFixed(2)}, ${SLITS.z.toFixed(2)}, 1.0)).xyz;
   float far = min((rim.y - uFloor) / max(uLamp.y, 0.05), ${LONG.toFixed(1)}); vec3 p = rim - uLamp * far * aAt.w;
   // (Which way is out of the shaft there: across its edge, and across the light.)
-  vec3 out_ = vec3(uSkull * vec4(aAt.x / ${SLITS.a.toFixed(2)}, 0.0, aAt.y / ${SLITS.c.toFixed(2)}, 0.0)); vOut = out_ - uLamp * dot(out_, uLamp); vPos = p; vOn = vec3(aAt.w, reached(vec3(mid.x, uFloor, mid.z)).x, far);
+  vOut = cross(vec3(uSkull * vec4(-aAt.y * ${SLITS.a.toFixed(2)}, 0.0, aAt.x * ${SLITS.c.toFixed(2)}, 0.0)), uLamp); vPos = p; vOn = vec3(aAt.w, reached(vec3(mid.x, uFloor, mid.z)).x, far);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
 const FRAGMENT = LIT_GLSL + /* glsl */`
-uniform float uTime; uniform sampler2D uVeil;
+uniform float uTime, uOwnSun; uniform sampler2D uVeil; uniform highp sampler2D uRuinMap; uniform mat4 uRuinSun; uniform vec3 uRuinReal;
 in vec3 vPos, vOut, vOn; out vec4 oColour;
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 v = to / dist, n = normalize(vOut);
   // Seen across it is thickest in the middle; and it thins out where it touches the ground.
   vec3 side = normalize(v - uLamp * dot(v, uLamp)); float across = abs(dot(n, side)), thick = across * across * (3.0 - 2.0 * across), ends = smoothstep(0.0, 0.16, vOn.x) * smoothstep(1.0, 0.72, vOn.x);
   float smoke = 0.55 + 0.9 * texture(uVeil, vec2(dot(vPos, vec3(0.11, 0.05, 0.07)) + uTime * 0.004, vPos.y * 0.06 - uTime * 0.006)).y, ahead = max(dot(-v, uLamp), 0.0);
-  oColour = vec4(uSunLight * 0.038 * (0.6 + 1.6 * ahead * ahead) * thick * ends * smoke * vOn.y * reaches(vPos) * smoothstep(${NEAR.toFixed(1)}, ${(NEAR * 0.6).toFixed(1)}, dist) * smoothstep(0.4, 2.0, dist), 0.0);
+  // (And only where the sun really gets past the bone. The picture of the shadows knows it.)
+  vec3 q = (uRuinSun * vec4(vPos, 1.0)).xyz * 0.5 + 0.5; float past = 0.0; for (int i = 0; i < 6; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + 0.3) / 6.0) * 0.45; past += step(q.z - 0.3 / uRuinReal.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinReal.xy, 0.0).r) / 6.0; }
+  oColour = vec4(uSunLight * 0.034 * past * step(0.5, uOwnSun) * (0.6 + 1.6 * ahead * ahead) * thick * ends * smoke * vOn.y * reaches(vPos) * smoothstep(${NEAR.toFixed(1)}, ${(NEAR * 0.6).toFixed(1)}, dist) * smoothstep(0.4, 2.0, dist), 0.0);
 }
 `;
 

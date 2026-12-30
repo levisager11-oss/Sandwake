@@ -62,10 +62,10 @@ export const MIDDLE = { x: -3100, z: -36210 } as const;
 /** The one on the crest lies apart from the others. */
 export const HERALD = { x: -348, z: -222 } as const;
 export const WHALES: readonly Whale[] = [
-  // The oldest: one flies through its ribs from end to end.
-  { long: 180, x: 20, z: -22, way: deg(209), roll: PI, up: 0.15, bend: 0.75, ribs: ["WWWWW8WWWWW7W5", "W6WWWWWW3WWWWW"], lost: [2, 26], skull: { x: -46, z: 34, way: deg(152), nose: 0.02, sunk: 0.7 }, jaws: [{ side: 19, back: 15, turn: 0.10 }, { side: -23, back: 9, turn: -0.12, stands: 0.05 }] },
+  // The oldest: one flies through its ribs from end to end. Its skull has come off and looks to the north, from where the sun shines here at noon: so light falls through the blowhole into its hall.
+  { long: 180, x: 20, z: -22, way: deg(209), roll: PI, up: 0.15, bend: 0.75, ribs: ["WWWWW8WWWWW7W5", "W6WWWWWW3WWWWW"], lost: [2, 26], skull: { x: -56, z: 36, way: deg(8), nose: 0.02, sunk: 0.7 }, jaws: [{ side: 20, back: 16, turn: 0.04 }, { side: -23, back: 12, turn: -0.12, stands: 0.05, left: 0.56 }] },
   // On its belly, the backbone still aloft on its ribs; its tail has gone into the great dune.
-  { long: 152, x: -124, z: -28, way: deg(118), roll: 0, up: 21.5, level: true, bend: -0.2, ribs: ["WWWWWWWW6WW9W5", "WWW8WWWWWWWW7W"], blown: 0.9, skull: { x: -72, z: -6, way: deg(98), lean: -0.10, sunk: 1.4 }, jaws: [{ side: -18, back: 14, turn: -0.16 }] },
+  { long: 152, x: -124, z: -28, way: deg(118), roll: 0, up: 21.5, level: true, bend: -0.2, ribs: ["WWWWWWWW6WW9W5", "WWW8WWWWWWWW7W"], blown: 0.9, skull: { x: -80, z: -9, way: deg(98), lean: -0.10, sunk: 1.4 }, jaws: [{ side: -18, back: 14, turn: -0.16 }] },
   // On its back, and the southern dune has taken its tail.
   { long: 142, x: 8, z: 150, way: deg(-14), roll: PI - 0.22, up: 0.1, bend: 0.4, ribs: 0.42, skull: { x: 0, z: 94, way: deg(-38), lean: 0.5, sunk: 2.4 }, jaws: [{ side: 22, back: 10, turn: 0.3, sunk: 0.5 }] },
   // On its side: its ribs stand in a row like the arches of a cloister.
@@ -142,7 +142,7 @@ const jaw = (o: Three, f: Three, side: Three, k: number, dice: number, left = 1)
 /** A harpoon that sits in something: how long, how thick (m). And its rope, what is left of it: down to the sand in a bow, and on along it. */
 function harpoon(rods: Rod[], sand: Sand, p: Three, way: Three, long: number, dice: number, rope: number): void {
   const d = unit(way), u = unit(cross(d, [0.3, 0.2, 0.9])), end = add(p, d, long);
-  rods.push(rodOf("iron", 5, (t) => ({ p: add(add(p, d, long * t), [0, -1, 0], 0.012 * long * t * t), u, a: 0.085 + 0.035 * (t > 0.9 ? 1 : 0), b: 0.085 + 0.035 * (t > 0.9 ? 1 : 0) }), 0, dice));
+  rods.push(rodOf("iron", 5, (t) => ({ p: add(add(p, d, long * t), [0, -1, 0], 0.012 * long * t * t), u, a: 0.066 + 0.036 * (t > 0.9 ? 1 : 0), b: 0.066 + 0.036 * (t > 0.9 ? 1 : 0) }), 0, dice));
   if (rope <= 0) return;
   const a = dice * TAU * 7, far = rope * 0.55, low: Three = [end[0] + cos(a) * far * 0.35, 0, end[2] + sin(a) * far * 0.35];
   rods.push(rodOf("rope", 15, (t) => {

@@ -11,7 +11,7 @@ export type Level = 0 | 1 | 2 | 3;
 /** What it is made of: as the last of the four small numbers of a point (see `look.glsl.ts`). */
 export const BONE = 0, IRON = 1, ROPE = 2, BODY = 3, MARK = 4;
 /** Side of the cubes a skin can be cut with, in the bone's own metres, how much it is fattened there (or what is thin would fall apart), and how far it hides its own sky; and how large those cubes should be in the world at each level (m). A small whale does with fewer of them. */
-const JOINTS = { cubes: [0.26, 0.37, 0.52, 0.72, 0.95], fat: [0, 0.01, 0.04, 0.08, 0.12] } as const, HEADS = { cubes: [0.55, 0.82, 1.2, 1.75, 2.8], fat: [0, 0.02, 0.08, 0.26, 0.60] } as const, SMALL = { cubes: [0.08, 0.10, 0.13, 0.24, 0.4], fat: [0, 0, 0, 0.02, 0.05] } as const;
+const JOINTS = { cubes: [0.26, 0.37, 0.52, 0.72, 0.95], fat: [0, 0.01, 0.04, 0.08, 0.12] } as const, HEADS = { cubes: [0.55, 0.82, 1.2, 1.75, 2.8], fat: [0.02, 0.06, 0.14, 0.30, 0.60] } as const, SMALL = { cubes: [0.08, 0.10, 0.13, 0.24, 0.4], fat: [0, 0, 0, 0.02, 0.05] } as const;
 const REACH: Record<ShapeName, number> = { skull: 5, chest: 1.1, loin: 1.1, tail: 0.9, ear: 0.35 }, WANTED = [0.66, 1.45, 2.3, 3.4] as const;
 const ladder = (shape: ShapeName): typeof JOINTS | typeof HEADS | typeof SMALL => shape === "skull" ? HEADS : shape === "ear" ? SMALL : JOINTS;
 /** Which of those cubes a bone of a size gets at a level. */
@@ -99,7 +99,7 @@ function* layBlock(b: Block, coat: Coat, sand: Sand, level: Level): Generator<un
     if (i % 600 === 0 && late()) yield* rest();
     for (const k of [a, c, d]) if (to[k] < 0) {
       const nx = coat.normal[k * 3] / size[0], ny = coat.normal[k * 3 + 1] / size[1], nz = coat.normal[k * 3 + 2] / size[2], l = 1 / hypot(nx, ny, nz), X = (x_[0] * nx + y_[0] * ny + z_[0] * nz) * l, Y = (x_[1] * nx + y_[1] * ny + z_[1] * nz) * l, Z = (x_[2] * nx + y_[2] * ny + z_[2] * nz) * l;
-      to[k] = point(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], X, Y, Z, coat.at[k * 3] * size[0], coat.at[k * 3 + 1] * size[1], coat.how[k * 3] * grounded(over[k], Y), coat.how[k * 3 + 1], coat.how[k * 3 + 2] * (b.shape === "skull" ? 0.75 : 0.6), b.dice, b.shape === "ear" ? MARK : BODY, coat.at[k * 3 + 2] * size[2]);
+      to[k] = point(P[k * 3], P[k * 3 + 1], P[k * 3 + 2], X, Y, Z, coat.at[k * 3] * size[0], coat.at[k * 3 + 1] * size[1], coat.how[k * 3] * grounded(over[k], Y) * (b.shape === "ear" ? 0.5 : 1), coat.how[k * 3 + 1], coat.how[k * 3 + 2] * (b.shape === "skull" ? 0.75 : 0.6), b.dice, b.shape === "ear" ? MARK : BODY, coat.at[k * 3 + 2] * size[2]);
     }
     face(to[a], to[c], to[d]);
   }

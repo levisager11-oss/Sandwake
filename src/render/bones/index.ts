@@ -62,23 +62,24 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
     ground = sandAt(0, 0);
     skin = createSkin(); yield* skin.paint();
     material = new ShaderMaterial({ name: "bones", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...o.sand, ...cast.own, uOutside: { value: skin.outside }, uShell: { value: skin.shell }, uInside: { value: skin.inside }, uRise: rise, uFine: fine } });
-    const put = (rods: Rod[], blocks: Block[]): void => { const mesh = new Mesh(new BufferGeometry(), material!); mesh.visible = false; mesh.renderOrder = -1; mesh.castShadow = mesh.receiveShadow = false; pieces.push({ rods, blocks, ball: ballOf([...rods, ...blocks]), lumps: [null, null, null, null], mesh, level: 3, far: 1e9, seed: pieces.length }); };
+    const put = (rods: Rod[], blocks: Block[]): void => { const mesh = new Mesh(new BufferGeometry(), material!); mesh.visible = false; mesh.renderOrder = 0.14; mesh.castShadow = mesh.receiveShadow = false; pieces.push({ rods, blocks, ball: ballOf([...rods, ...blocks]), lumps: [null, null, null, null], mesh, level: 3, far: 1e9, seed: pieces.length }); };
     // The oldest in three parts, for one stands in it and not before it; some of the others two by two.
     const all = p.bones.skeletons, first = all[0], heads = first.blocks.filter((b) => b.shape === "skull"), jaws = first.rods.filter((r) => r.part === "jaw"), { mark, skull } = p.bones;
     const byHead = (r: { x: number; z: number }): boolean => Math.hypot(r.x - skull.o[0], r.z - skull.o[2]) < 30, small = first.rods.filter((r) => r.part === "iron" || r.part === "rope");
-    const c = Math.cos(mark.turn), s = Math.sin(mark.turn), k = 0.62, ear: Block = { shape: "ear", o: [mark.x - MIDDLE.x, mark.y + 0.30 * k, mark.z - MIDDLE.z], x_: [c * 0.94, 0.34, s * 0.94], y_: [-0.34 * c, 0.94, -0.34 * s], z_: [-s, 0, c], size: [k, k, k], dice: 0.6, x: mark.x - MIDDLE.x, y: mark.y, z: mark.z - MIDDLE.z, r: 1 };
+    const c = Math.cos(mark.turn), s = Math.sin(mark.turn), k = 0.80, ear: Block = { shape: "ear", o: [mark.x - MIDDLE.x, mark.y + 0.24 * k, mark.z - MIDDLE.z], x_: [c * 0.77, -0.64, s * 0.77], y_: [0.64 * c, 0.77, 0.64 * s], z_: [-s, 0, c], size: [k, k, k], dice: 0.6, x: mark.x - MIDDLE.x, y: mark.y, z: mark.z - MIDDLE.z, r: 1 };
     put([...jaws.filter(byHead), ...small.filter(byHead)], [...heads, ear]);
     const ribs = first.rods.filter((r) => r.part === "rib"), joints = first.blocks.filter((b) => b.shape !== "skull"), others = [...jaws, ...small].filter((r) => !byHead(r)), inFront = joints.slice(0, 7), line = inFront[6], next = joints[7], cut_ = (r: { x: number; z: number }): boolean => (r.x - (line.o[0] + next.o[0]) / 2) * (next.o[0] - line.o[0]) + (r.z - (line.o[2] + next.o[2]) / 2) * (next.o[2] - line.o[2]) < 0;
     put([...ribs, ...others].filter(cut_), inFront); put([...ribs, ...others].filter((r) => !cut_(r)), joints.slice(7));
     const pairs = [[4, 11], [5, 10], [6, 14], [9, 13]]; for (let n = 1; n < all.length; n++) { const pair = pairs.find((q) => q.includes(n)); if (!pair) put(all[n].rods, all[n].blocks); else if (pair[0] === n) put(pair.flatMap((q) => all[q].rods), pair.flatMap((q) => all[q].blocks)); }
     for (const l of [3, 2, 1] as const) for (const q of pieces) { q.lumps[l] = yield* build(q.rods, q.blocks, q.ball, sandAt, l, 0); dress(q.lumps[l]!); }
     // What throws the shadows: all of them as one, as they look from the air.
-    let points = 0, corners = 0; for (const { lumps } of pieces) { points += lumps[2]!.points; corners += lumps[2]!.triangles * 3; }
+    const plain = (q: Piece): Lump => q.lumps[q === pieces[0] ? 1 : 2]!; // (But the oldest skull more finely: light falls through its blowhole.)
+    let points = 0, corners = 0; for (const q of pieces) { points += plain(q).points; corners += plain(q).triangles * 3; }
     const at = new Float32Array(points * 3), index = new Uint32Array(corners); let a = 0, b = 0;
-    for (const { lumps, ball: { center: m } } of pieces) { const { geometry: g, step } = lumps[2]!, from = g.getAttribute("aAt").array, i = g.index!.array, zero = a / 3; for (let q = 0; q < from.length; q += 4) { at[a++] = m.x + from[q] * step; at[a++] = m.y + from[q + 1] * step; at[a++] = m.z + from[q + 2] * step; } for (let q = 0; q < i.length; q++) index[b++] = i[q] + zero; if (late()) yield* rest(); }
+    for (const p of pieces) { const { center: m } = p.ball, { geometry: g, step } = plain(p), from = g.getAttribute("aAt").array, i = g.index!.array, zero = a / 3; for (let q = 0; q < from.length; q += 4) { at[a++] = m.x + from[q] * step; at[a++] = m.y + from[q + 1] * step; at[a++] = m.z + from[q + 2] * step; } for (let q = 0; q < i.length; q++) index[b++] = i[q] + zero; if (late()) yield* rest(); }
     shade = new BufferGeometry(); shade.setAttribute("position", new BufferAttribute(at, 3)); shade.setIndex(new BufferAttribute(index, 1));
     feet = new Mesh(yield* layFeet(all, sandAt), footMaterial(o.sand, { ...cast.own, uYard: yard, uSeen: seen })); feet.frustumCulled = false; feet.matrixAutoUpdate = false; feet.renderOrder = 0.13; feet.visible = false; group.add(feet); // (after the sand, and before what stands on it)
-    beam = createBeam(o.sand, skull, mark.y); group.add(beam.mesh);
+    beam = createBeam({ ...o.sand, ...cast.own }, skull, mark.y); group.add(beam.mesh);
     for (const q of pieces) { q.mesh.geometry = q.lumps[3]!.geometry; group.add(q.mesh); }
     numbers.points = pieces.reduce((n, q) => n + q.lumps.reduce((m, l) => m + (l?.points ?? 0), 0), 0);
   }

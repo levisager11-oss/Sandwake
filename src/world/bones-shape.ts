@@ -40,7 +40,7 @@ export const brokenAt = (x: number, y: number, z: number): number => x > 0 ? sto
  * head with the two knobs on which it turned, and between them the hole of the spinal cord, a round window now.
  */
 function skull(x0: number, y: number, z: number): number {
-  const x = abs(x0), t = clamp((z - TIP) / (BASE - TIP), 0, 1), mid = beakAt(t), wide = beakWide(t), u = min(x / wide, 1.3), thick = (0.50 + 0.80 * t) * (1 - 0.74 * min(1, u * u)) + 0.13;
+  const x = abs(x0), t = clamp((z - TIP) / (BASE - TIP), 0, 1), mid = beakAt(t), wide = beakWide(t), u = min(x / wide, 1.3), thick = (0.48 + 0.78 * t) * (1 - 0.66 * min(1, u * u)) + 0.20;
   // The beak is a plate whose edges hang, with a keel below.
   let d = only(abs(y - mid + (0.35 + 2.3 * t) * u * u) - thick, only(x - wide, max(TIP - z, z - BASE - 1), 0.8), 0.45) * 0.80;
   const top = mid + thick * 0.62, side = 0.80 + 1.05 * t;
