@@ -36,10 +36,10 @@ function shade(g: Pen, { line, wide, next }: Bone): void {
 /** It bulges, and is sewn down along both sides; with the years it has cracked along its length. */
 function* corded(s: Sheets, { line, wide }: Bone, roll: () => number): Generator<void> {
   const { colour, form } = s, n = line.length - 1, beside = (at: number): P[] => line.map(([x, z], i): P => [x, z + wide(i / n) * at]);
-  form.globalCompositeOperation = "lighten"; for (let k = 0; k < 7; k++) { const at = 0.5 - 0.066 * k; form.fillStyle = `rgb(${round(128 + 112 * sin(PI / 2 * (k + 1) / 7))},0,0)`; trace(form, [...beside(-at), ...beside(at).reverse()], true); form.fill(); }
+  form.globalCompositeOperation = "lighten"; for (let k = 0; k < 7; k++) { const at = 0.5 - 0.066 * k; form.fillStyle = `rgb(${round(128 + 112 * sin(PI / 2 * (k + 1) / 7))},0,0)`; trace(form, [...beside(-at), ...beside(at).reverse()], true); form.fill(); if (k === 3) yield; }
   form.globalCompositeOperation = "source-over"; yield; colour.lineJoin = colour.lineCap = "round";
   // Round, so darker on its lower side; and a thin dark line where it meets the cloth.
-  for (let k = 0; k < 5; k++) { colour.fillStyle = "rgba(92,84,92,0.075)"; trace(colour, [...beside(0.02 + 0.09 * k), ...beside(0.5).reverse()], true); colour.fill(); }
+  for (let k = 0; k < 5; k++) { colour.fillStyle = "rgba(92,84,92,0.075)"; trace(colour, [...beside(0.02 + 0.09 * k), ...beside(0.5).reverse()], true); colour.fill(); if (k % 2) yield; }
   for (const [w, a] of [[0.045, 0.14], [0.020, 0.36]] as const) for (const at of [-0.5, 0.5]) { colour.lineWidth = w; colour.strokeStyle = `rgba(78,72,80,${a})`; trace(colour, beside(at)); colour.stroke(); }
   yield;
   for (const way of [-1, 1]) stitch(s, line.map(([x, z], i): P => [x, z + way * (wide(i / n) / 2 + 0.045)]), "rgba(104,92,88,0.65)", 0.045, 0.03);
