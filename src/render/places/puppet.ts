@@ -6,6 +6,7 @@ import type { Craft as Kind } from "../../flight/spec";
 import { CELLS } from "../craft/cells";
 import { frame, type Frame } from "../craft/frame";
 import { FULMAR_KIT } from "../craft/fulmar";
+import { KESTREL_KIT } from "../craft/kestrel";
 import { HERON_KIT } from "../craft/heron";
 import { sideJoints, sideOf } from "../craft/joints";
 import { LAMMER_KIT } from "../craft/lammer";
@@ -17,14 +18,15 @@ import { FULL, Solid, type Stop } from "../craft/solid";
 import { SWIFT_KIT } from "../craft/swift";
 import { buildLeg, buildTail } from "../craft/tail";
 import { FORM as FULMAR } from "../craft/fulmar/hull";
+import { FORM as KESTREL } from "../craft/kestrel/hull";
 import { FORM as LAMMER } from "../craft/lammer/hull";
 import { FORM as SHRIKE } from "../craft/shrike/hull";
 import { FORM as SWIFT } from "../craft/swift/hull";
 import { BODY_FORM as HERON } from "../craft/heron/hull";
 import type { Body } from "../craft/body";
 
-export const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
-export const BODIES: Record<Kind, Body> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE, fulmar: FULMAR };
+export const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT, kestrel: KESTREL_KIT };
+export const BODIES: Record<Kind, Body> = { heron: HERON, swift: SWIFT, lammer: LAMMER, shrike: SHRIKE, fulmar: FULMAR, kestrel: KESTREL };
 /** How a wreck holds itself. What is not said is slack. */
 export interface Hold { left?: Partial<WingSide>; right?: Partial<WingSide>; tail?: readonly [number, number, number]; legs?: number; head?: readonly [number, number, number]; /** A wing that has snapped at the wrist. */ snapped?: -1 | 1; /** Its canopy stands open. */ open?: boolean }
 

@@ -105,7 +105,7 @@ vec3 turned(vec3 N, vec2 lean, vec2 uv) {
 ${WORK_GLSL}${DROWNED_GLSL}
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal);
-  int stuff = vStuff.x, sheet = vStuff.y & 3, craft = vStuff.y >= ${M.FIFTH} ? 4 : sheet;
+  int stuff = vStuff.x, sheet = vStuff.y & 3, craft = vStuff.y >= ${M.FIFTH} ? vStuff.y - ${M.FIFTH - 4} : sheet;
   if (stuff == ${M.SHAFT} && sheet == ${M.SMOKE}) {
     // Grey-brown from oiled cloth, torn into wisps at its edges; the sun shines a little through it.
     float r = dot(vOn.xy, vOn.xy); vec2 u = vOn.xy * 0.16 + vec2(vHow.y * 5.0, vHow.y * 3.0 - uTime * 0.012);
@@ -183,7 +183,7 @@ void main() {
       if (worn > 0.0) { colour = mix(colour, vec3(0.115, 0.078, 0.040) * (0.55 + 0.9 * weave.a), worn); back *= 1.0 - worn; shine = 0.10 * worn; gloss = 0.35; dusty *= 1.0 - 0.6 * worn; }
     } else {
       float hard = smoothstep(0.03, 0.09, form.a); metal = smoothstep(0.6, 0.85, form.a);
-      bool hull = stuff == ${M.HULL}, planks = hull && (craft == 2 || craft == 4);
+      bool hull = stuff == ${M.HULL}, planks = hull && (craft == 2 || craft >= 4);
       N = turned(G, -(form.xy * 2.0 - 1.0) * 1.2, vOn.xy);
       // Bleached first, then flaking: from its edges, from where it was rubbed, and in maps.
       vec3 bone = vec3(0.60, 0.535, 0.43) * (0.55 + 1.1 * grey);

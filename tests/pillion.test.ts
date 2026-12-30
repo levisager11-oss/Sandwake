@@ -9,6 +9,7 @@ import { newPose, poseWings } from "../src/flight/wings";
 import { createCraft, type Berth, type Craft } from "../src/render/craft";
 import { CELLS } from "../src/render/craft/cells";
 import { FULMAR_KIT } from "../src/render/craft/fulmar";
+import { KESTREL_KIT } from "../src/render/craft/kestrel";
 import { HERON_KIT } from "../src/render/craft/heron";
 import { jointsFor, SIDES } from "../src/render/craft/joints";
 import type { Kit } from "../src/render/craft/kit";
@@ -18,7 +19,7 @@ import { SHRIKE_KIT } from "../src/render/craft/shrike";
 import { AFAR, CAST, FULL, Solid } from "../src/render/craft/solid";
 import { SWIFT_KIT } from "../src/render/craft/swift";
 
-const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT };
+const KITS: Record<Kind, Kit> = { heron: HERON_KIT, swift: SWIFT_KIT, lammer: LAMMER_KIT, shrike: SHRIKE_KIT, fulmar: FULMAR_KIT, kestrel: KESTREL_KIT };
 
 beforeAll(() => {
   // Nobody looks at the paint here: a pen that draws nothing.

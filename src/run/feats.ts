@@ -1,10 +1,10 @@
-// What one can do out there that is worth remembering: some two dozen feats. Twelve of them bring a sail for one aircraft, one a sail for all of them, four an aircraft; three can only be done with friends.
+// What one can do out there that is worth remembering: some two dozen feats. Twelve of them bring a sail for one aircraft, one a sail for all of them, five an aircraft; three can only be done with friends.
 import type { Craft } from "../flight/spec";
 import { OWN, SEA } from "../render/craft/sails";
 import type { CargoKind } from "./journey";
 import type { Run } from "./run";
 
-const ALL = ["school", "haven", "swift", "lammer", "shrike", "fulmar", "mended", "found", "fallen", "daily", "bold", "photo", "rescue", "four", "load", "tile", "tiles", SEA, ...OWN.heron, ...OWN.swift, ...OWN.lammer, ...OWN.shrike] as const;
+const ALL = ["school", "haven", "swift", "lammer", "shrike", "fulmar", "kestrel", "mended", "found", "fallen", "daily", "bold", "photo", "rescue", "four", "load", "tile", "tiles", SEA, ...OWN.heron, ...OWN.swift, ...OWN.lammer, ...OWN.shrike] as const;
 export type FeatId = (typeof ALL)[number];
 export const FEATS: readonly FeatId[] = ALL;
 /** The aircraft a feat brings a sail for, or all of them, or nothing. */

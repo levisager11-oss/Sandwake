@@ -8,6 +8,7 @@ import { drifted } from "../../world/rocks";
 import { frame, type Frame } from "../craft/frame";
 import { PLANKED, STRAKES } from "../craft/fulmar/hull";
 import { LAPS as HERON } from "../craft/heron/hull";
+import { LAPS as KESTREL } from "../craft/kestrel/hull";
 import { LAPS as LAMMER } from "../craft/lammer/hull";
 import { LAPS as SHRIKE } from "../craft/shrike/hull";
 import { AFAR, FULL } from "../craft/solid";
@@ -46,6 +47,7 @@ const BUILD: Record<Craft, Build> = {
       slid: { right: { fold: 0.04, flap: 0.96, sweep: 0.08, hand: 0.10, billow: 0.7 }, left: { fold: 0.16, flap: -0.13, sweep: -0.12, billow: 0.1 }, legs: 0.3, head: [0.10, -0.10, 0.06], tail: [0.55, 0.16, 0.12], snapped: 1 },
       rolled: { right: { fold: 0.05, flap: 0.40, sweep: 0.06, hand: 0.10, billow: 0.8 }, left: { fold: 0.55, flap: -0.20, sweep: 0.2 }, legs: 0.45, head: [0.18, -0.12, 0] },
     } },
+  kestrel: { laps: KESTREL, breaks: 1.5, tail: [-0.5, 1.9, 0.12], long: 0.42, high: 0.105, names: { slid: [[1, 0.35, 1.6], [-1, -1.1, 0.95]], rolled: [[1, 0.9, 2.15], [-1, 0.9, 0.3]] }, up: [0.72, 0.62], dug: [0.22, 0.2] },
 };
 
 /** Its pieces. A plate of the hull that carries a name is never gone. */

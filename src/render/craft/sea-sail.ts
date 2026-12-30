@@ -1,4 +1,4 @@
-// The sail of the last sea, for all five aircraft: deep blue, and across it one line of light, thin and a little uneven, as it lies on
+// The sail of the last sea, for all six aircraft: deep blue, and across it one line of light, thin and a little uneven, as it lies on
 // still water. The cloth itself is as pale as that light. All of it goes into the bath, only the line has been waxed over: so the light
 // is what the blue has left free, and the sun comes through it as it does through no other sail.
 import { band, curve, lay, look, shape, wax, type Sail } from "./dyes";

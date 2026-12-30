@@ -14,6 +14,8 @@ export function helping(f: Flight, p: Place, hands: Controls): number {
   const dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz), up = f.y - f.spec.stand - p.top;
   // Under it, between its posts or in its arches, there is only the way out.
   if (up < -2.5 && far < p.r * 1.02) return 0;
+  // Whoever hangs over it in the air and goes on beating wants to hang there.
+  if (f.hang > 0.4 && hands.beat > 0.15) return 0;
   const v = Math.hypot(f.vx, f.vz), long = f.spec.approach;
   // Close by and hardly moving it means to land, wherever it drifts.
   const towards = far < p.r ? 1 : Math.max(smooth(0.35, 0.8, (dx * f.vx + dz * f.vz) / (far * Math.max(6, v))), smooth(15, 9, v) * smooth(p.r + 70 * long, p.r + 25 * long, far));
@@ -89,6 +91,8 @@ export function alight(f: Flight, hands: Controls, world: Pick<World, "ground">,
     if (means > 0 && v > 0) { const q = Math.max(0, 1 - 7.5 * braking * means * dt / v); f.vx *= q; f.vz *= q; }
     return 0;
   }
+  // (What hangs in the air is let down by its own wings.)
+  if (f.hang > 0.15) { f.alights = 0; return 0; }
   const fits = means * smooth(34 * size, 15 * size, f.above) * smooth(54 * long, 43 * long, v) * smooth(-14, -8, f.vy);
   // It has to be meant for a moment; once begun it is not lost by a trembling hand.
   f.alights += (Math.min(fits, f.alights > 0.5 ? 1 : fits) - f.alights) * (1 - Math.exp(-(fits > f.alights ? 2.6 : 3.5) * dt));

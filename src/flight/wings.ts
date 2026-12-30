@@ -42,9 +42,21 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
   const flap = glide + (beat - glide) * w * reach;
 
   const lean = clamp(hands.x, -1, 1) * (1 - closed), turn = clamp(f.rollRate, -2, 2);
+  /** Hanging in the air: no strokes any more but a quick shallow eight that lies aslant, forward and down, back and up, the tips always a little behind. (The others know nothing of it: there it is 0.) */
+  const H = f.hang, eight = f.phase * 2 * Math.PI, swing = Math.cos(eight), across = Math.sin(eight), cross = Math.sin(2 * eight), much = 0.55 + 0.45 * w, soon = 1 + 2 * H;
   const one = (s: WingSide, sign: number): void => {
     // sign: +1 for the wing that has to rise when leaning this way.
     const give = sign * (0.09 * lean + 0.03 * turn);
+    if (H > 0) {
+      const on = (k: "flap" | "sweep" | "twist" | "fold" | "hand" | "billow", usual: number, hung: number, rate: number): void => { s[k] = near(s[k], (usual + (hung * (1 - closed) - usual) * H), rate * quick * soon, dt); };
+      on("flap", (flap + give) * (1 - closed) - 0.06 * closed, 0.15 + (0.19 * swing + 0.06 * cross) * much + 0.6 * give, 40);
+      on("sweep", (-0.07 - 0.17 * S) * (1 - closed), -0.05 + 0.19 * swing * much, 18);
+      on("twist", (0.03 * load + sign * 0.16 * lean + 0.3 * S) * (1 - closed), 0.13 + 0.22 * across * much + sign * 0.1 * lean, 24);
+      on("fold", closed, 0.03 * Math.max(0, -across), 30);
+      on("hand", 0.05 + 0.05 * load, 0.06 + 0.2 * across * much, 26);
+      on("billow", 0.28 + 0.16 * load, 0.35 + 0.5 * across * much, 22);
+      return;
+    }
     s.flap = near(s.flap, (flap + give) * (1 - closed) - 0.06 * closed, 40 * quick, dt);
     s.sweep = near(s.sweep, (-0.07 + 0.13 * lift * w - 0.12 * press * w + 0.0022 * clamp(f.speed - 40, 0, 60) - 0.1 * f.stalled - 0.17 * S) * (1 - closed), 18 * quick, dt);
     s.twist = near(s.twist, (0.03 * load - 0.24 * press * w + 0.26 * lift * w + sign * 0.16 * lean + 0.22 * f.stalled + 0.30 * S) * (1 - closed), 24 * quick, dt);
@@ -75,8 +87,14 @@ export function poseWings(f: Flight, hands: Controls, pose: Pose, dt: number): P
   pose.headPitch = near(pose.headPitch, nod * calm, 11, dt);
   pose.headRoll = near(pose.headRoll, -0.3 * clamp(f.roll, -0.9, 0.9) * calm, 9, dt);
   pose.stand = near(pose.stand, f.onSand ? 1 : 0, f.onSand ? 25 : 8, dt);
+  if (H > 0) {
+    // The tail wide open and pressed down, and the head stands still in space whatever the body does.
+    pose.tailSpread = near(pose.tailSpread, 0.3 + 0.7 * H, 7, dt); pose.tailPitch = near(pose.tailPitch, -0.3 * H - 0.12 * clamp(hands.y, -1, 1), 9, dt); pose.tailRoll = near(pose.tailRoll, H * (0.35 * clamp(f.headingRate, -1.6, 1.6) - 0.5 * f.roll), 8, dt);
+    pose.headPitch = near(pose.headPitch, -0.85 * clamp(f.pitch, -0.35, 0.4) * H, 13, dt); pose.headRoll = near(pose.headRoll, -0.85 * clamp(f.roll, -0.4, 0.4) * H, 13, dt);
+  }
+  if (f.spec.hangs) pose.hang = H;
   pose.phase = f.phase;
-  pose.power = w;
+  pose.power = w * (1 - 0.88 * H);
   pose.strain = f.strain;
   pose.shiver = near(pose.shiver, clamp(0.75 * f.stalled + (f.seized ? 0.5 : 0) + 0.4 * smooth(0.75, 1, f.strain) + 0.7 * smooth(80, 125, f.speed) + 0.35 * smooth(3.5, 6, load), 0, 1), 10, dt);
   return pose;

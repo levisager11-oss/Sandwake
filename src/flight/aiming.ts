@@ -23,4 +23,18 @@ export function steer(f: Flight, aim: Aimed, c: Controls): void {
   const nose = held - trim + (held - path) * 0.9; c.y = clamp(nose / (nose > 0 ? maxUp : maxDown), -1, 1);
   // Whoever points well above where they are going holds the nose up; that is how one says that one wants to set down. The stick says nothing about it: it is this hand's.
   c.pulls = smooth(0.12, 0.42, aim.pitch - Math.max(path, -0.22));
+  if (f.spec.hangs) hangs(f, aim, c);
+}
+
+/** So far away is what it does not hover to any more, but fly (m). */
+const NEAR = 40;
+/** One that can stand still in the air. Beating, it rears up when one points well up into the sky, and then hangs there; it turns to where one points without leaning; it goes over to what lies close by on the ground and hangs above it, and flies off to what is far away. */
+function hangs(f: Flight, aim: Aimed, c: Controls): void {
+  const { hangs: h } = f.spec;
+  if (c.beat > 0.15) c.pulls = smooth(0.4, 0.62, aim.pitch);
+  c.spins = 0; if (f.hang < 0.4) return;
+  // (From the ground up to the place one points at.)
+  const away = aim.pitch < -0.02 ? (f.above + f.spec.stand) / Math.tan(Math.min(1.5, -aim.pitch)) : Infinity;
+  c.x = 0; c.spins = clamp(turnTo(f.heading, aim.yaw) * 1.9, -1, 1);
+  c.y = aim.pitch > 0.15 ? clamp((aim.pitch - 0.38) / 0.4, 0, 1) : away < NEAR ? -0.6 * clamp((away - 3) * 0.45 / h!.ahead, 0, 1) : c.beat > 0.15 ? -1 : 0;
 }

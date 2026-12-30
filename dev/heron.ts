@@ -1,6 +1,6 @@
 // A stand for the aircraft: neutral evening light, any pose, any camera, several pictures on a sheet.
 //
-// ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?cargo=heavy loads it,
+// ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?hang=1 lets the Kestrel stand still in the air, ?cargo=heavy loads it,
 // ?sail=heron-storm puts another sail on it,
 // ?torn=1 breaks it at all five places (0.3: half mended, 0: mended), ?empty=1 opens the glass and takes the pilot out.
 // A shot with `second` has the second seat out: second: { out: 1, taken: true }; with `yaw` and `pitch` (degrees) it is seen from the eyes of
@@ -233,20 +233,20 @@ async function staged(shot: Shot & { land?: Scenery }): Promise<string> {
 }
 
 /** What the flight code asks for in steady flight, moved on for some seconds; for looking at living movement. */
-interface Ride { fps?: number; beat?: number; hz?: number; speed?: number; x?: number; y?: number; roll?: number; turn?: number; fold?: number; stalled?: number; above?: number; onSand?: boolean; load?: number }
+interface Ride { fps?: number; beat?: number; hz?: number; speed?: number; x?: number; y?: number; roll?: number; turn?: number; fold?: number; stalled?: number; above?: number; onSand?: boolean; load?: number; hang?: number; pitch?: number }
 const ride = { f: null as Flight | null, pose: newPose(), t: 0, phase: 0 };
 function live(r: Ride, seconds: number): void {
   const dt = 1 / (r.fps ?? 60), f = ride.f ??= createFlight(specOf(kind), { x: 0, z: 0, y: 200, heading: 0, speed: 40 });
   for (let i = 0; i < Math.round(seconds / dt); i++) {
     ride.t += dt; ride.phase = r.beat ? (ride.phase + (r.hz ?? 2.4) * dt) % 1 : 0;
     const p = ride.phase, w = r.beat ?? 0;
-    Object.assign(f, { t: ride.t, phase: p, power: w, speed: r.speed ?? 40, fold: r.fold ?? 0, stalled: r.stalled ?? 0, above: r.above ?? 60, onSand: r.onSand ?? false, rest: r.onSand ? ride.t : 0,
+    Object.assign(f, { t: ride.t, phase: p, power: w, speed: r.speed ?? 40, fold: r.fold ?? 0, stalled: r.stalled ?? 0, above: r.above ?? 60, onSand: r.onSand ?? false, rest: r.onSand ? ride.t : 0, hang: r.hang ?? 0, pitch: r.pitch ?? 0,
       load: r.load ?? 1 + w * (p < 0.5 ? 2.2 : -0.6) * Math.abs(Math.sin(p * 2 * Math.PI)) });
     f.roll += ((r.roll ?? 0) - f.roll) * (1 - Math.exp(-2.2 * dt)); f.rollRate = ((r.roll ?? 0) - f.roll) * 2.2; f.headingRate = r.turn ?? f.roll * 0.5;
     poseWings(f, { x: r.x ?? 0, y: r.y ?? 0, beat: w, fold: r.fold ?? 0 }, ride.pose, dt);
     heron.update(ride.pose, r.speed ?? 40, ride.t, dt);
-    const heave = Math.sin(p * 2 * Math.PI) * w;
-    heron.group.position.y = -0.14 * heave; heron.group.rotation.set(0.02 * heave, 0, -f.roll, "YXZ");
+    const heave = Math.sin(p * 2 * Math.PI) * w * (1 - 0.93 * (r.hang ?? 0));
+    heron.group.position.y = -0.14 * heave; heron.group.rotation.set(0.02 * heave + (r.pitch ?? 0), 0, -f.roll, "YXZ");
   }
 }
 
@@ -263,7 +263,7 @@ if (asked.has("turn") || asked.has("beat")) {
   let last = performance.now(), az = at;
   const tick = (now: number): void => {
     const dt = Math.min(0.05, (now - last) / 1000); last = now; az += spin * 20 * dt;
-    shoot([{ live: { beat: Number(asked.get("beat") ?? 0), hz: specOf(kind).rateFull, speed, fold: Number(asked.get("fold") ?? 0), roll: Number(asked.get("roll") ?? 0), fps: 1 / Math.max(0.004, dt) }, lead: Math.max(0.004, dt), cam: { az, el: Number(asked.get("el") ?? 15), dist: Number(asked.get("dist") ?? 1.3 * specOf(kind).span) } }], 1, w, h);
+    shoot([{ live: { beat: Number(asked.get("beat") ?? 0), hz: asked.has("hang") ? specOf(kind).hangs?.rate : specOf(kind).rateFull, hang: Number(asked.get("hang") ?? 0), pitch: 0.2 * Number(asked.get("hang") ?? 0), speed: asked.has("hang") ? 1 : speed, fold: Number(asked.get("fold") ?? 0), roll: Number(asked.get("roll") ?? 0), fps: 1 / Math.max(0.004, dt) }, lead: Math.max(0.004, dt), cam: { az, el: Number(asked.get("el") ?? 15), dist: Number(asked.get("dist") ?? 1.3 * specOf(kind).span) } }], 1, w, h);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

@@ -50,6 +50,10 @@ export const WAYS: Readonly<Record<Craft, readonly [Way, Way]>> = {
     { name: "slid", finds: { part: [-2.0, 1.6, 0.13, 0.8, 0], cargo: [-1.8, -0.8, 0.20, 0.3, 0.05] }, solids: [[0, -0.4, 0, 3.3, 0.66]], furrow: [23, 0.58, 1.8], nose: 3.0 },
     { name: "rolled", finds: { part: [1.9, -0.9, 0.13, 1.5, 0], cargo: [1.8, 1.3, 0.20, 0.7, 0.05] }, solids: [[0, -0.7, 0, 3.0, 0.70], [-0.6, 5.0, 0.6, 1.0, 0.4]], furrow: [20, 0.68, -2.4], nose: 2.8 },
   ],
+  kestrel: [
+    { name: "slid", finds: { part: [-1.7, 1.3, 0.13, 1.1, 0], cargo: [-1.6, -0.6, 0.20, 0.3, 0.04] }, solids: [[0, -0.2, 0, 2.1, 0.50]], furrow: [21, 0.46, 3.0], nose: 2.0 },
+    { name: "rolled", finds: { part: [1.6, -0.6, 0.13, 0.6, 0], cargo: [1.6, 1.2, 0.20, 0.9, 0.05] }, solids: [[0, -0.2, 0, 2.0, 0.54], [-0.5, 3.6, 0.6, 0.7, 0.3]], furrow: [18, 0.52, -3.2], nose: 1.9 },
+  ],
 };
 /** Nothing of one lies farther from its middle, its furrow included (m). */
 export const REACH = 26;

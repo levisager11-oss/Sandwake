@@ -24,7 +24,7 @@ export const BLOCKWORK = 1, COPPER = 2, CHART = 3;
 export const WEED = 1, STAR = 2, CRAB = 1, HAND = 2, GULL = 3;
 /** Added to the number of a sheet: it lies indoors, and `shade` is all the daylight that gets there, as `kept` has it. */
 export const WITHIN = 4;
-/** Instead of the number of a sheet: the paint of the fifth aircraft, which only came later. (It never lies indoors.) */
+/** Instead of the number of a sheet: the paint of the fifth aircraft, which only came later, and one more is the sixth's. (They never lie indoors.) */
 export const FIFTH = 8;
 /** The dark needs the finer steps. */
 export const kept = (light: number): number => Math.min(1, Math.max(0, light)) ** (1 / 3);

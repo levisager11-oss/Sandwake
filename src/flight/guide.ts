@@ -18,4 +18,6 @@ export function guide(e: Flight, c: Controls, low: number, to: number, slope: nu
   // It stoops with folded wings when there is height for it, and beats when it is slow or has to climb.
   c.fold = rise < -0.4 && low > 90 && v < speed + 26 ? 1 : 0;
   c.beat = !c.fold && !e.seized && e.strain < 0.9 && (v < speed || rise > 0.12 && v < speed + 8) ? 1 : 0;
+  // One that can stand still in the air is not meant to here, however steeply it climbs; and if it does, it sets off.
+  if (e.spec.hangs) { c.pulls = 0; if (e.hang > 0.1) c.y = -1; }
 }

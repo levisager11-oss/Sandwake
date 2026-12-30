@@ -1,6 +1,6 @@
 // The paint of the aircraft at half its size, for their wrecks: the same hands paint it, once, out of sight. Eight layers:
-// the hard parts of each of the first four and the cloth of each. The Fulmar's two are only there once friends fly together:
-// nobody else finds one.
+// the hard parts of each of the first four and the cloth of each. The Fulmar's two and the Kestrel's are only there once friends
+// fly together: nobody else finds one.
 import { DataArrayTexture, LinearFilter, LinearMipmapLinearFilter, NoColorSpace, RGBAFormat, SRGBColorSpace, UnsignedByteType } from "three";
 import { CRAFTS, type Craft as Kind } from "../../flight/spec";
 import { createSkin } from "../craft/skin";
@@ -11,8 +11,8 @@ import { KITS } from "./puppet";
 const N = 512;
 export const SHEETS: readonly Kind[] = ["heron", "swift", "lammer", "shrike"];
 /** The place of an aircraft among the layers, and how a point is told of it (see mould.ts). */
-const layerOf = (kind: Kind): number => { const n = SHEETS.indexOf(kind); return n < 0 ? SHEETS.length : n; };
-export const sheetOf = (kind: Kind): number => { const n = SHEETS.indexOf(kind); return n < 0 ? FIFTH : n; };
+const layerOf = (kind: Kind): number => { const n = SHEETS.indexOf(kind); return n < 0 ? CRAFTS.indexOf(kind) : n; };
+export const sheetOf = (kind: Kind): number => { const n = SHEETS.indexOf(kind); return n < 0 ? FIFTH + CRAFTS.indexOf(kind) - SHEETS.length : n; };
 export interface Paint {
   /** Colour with the grain of it; and relief (red, green), roughness (blue), metal or light that comes through (alpha). */
   map: DataArrayTexture; form: DataArrayTexture;
@@ -29,7 +29,7 @@ export function createPaint(): Paint {
     return t;
   };
   const map = make(true), form = make(false), there = new Set<Kind>(), underway = new Map<Kind, Generator<void>>();
-  /** Makes room for all five. */
+  /** Makes room for all six. */
   const widen = (): void => {
     for (const t of [map, form]) {
       const more = new Uint8Array(N * N * 4 * CRAFTS.length * 2), had = t.image.depth; more.set(t.image.data as Uint8Array);

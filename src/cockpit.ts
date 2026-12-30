@@ -101,7 +101,9 @@ export function createCockpit(renderer: WebGLRenderer): Cockpit {
       group.position.set(seat[0], seat[1], seat[2]);
       eye.set(seat[0] + head.x, seat[1] + head.y, seat[2] + head.z).applyQuaternion(body);
       eye.x += s.x; eye.y += s.y + at.rise; eye.z += s.z;
-      nod.setFromEuler(lean.set(look + chase.lookY * 1.6 + chase.shakeY * 0.7, -yaw - chase.lookX * 1.9 + chase.shakeX * 0.7, level + chase.shakeR * 0.7));
+      // (Standing still in the air the aircraft hangs with its nose up. The head does not: it looks down to where one could land.)
+      const down = s.hang * (0.9 * clamp(at.pitch, -0.1, 0.65) + 0.13);
+      nod.setFromEuler(lean.set(look - down + chase.lookY * 1.6 + chase.shakeY * 0.7, -yaw - chase.lookX * 1.9 + chase.shakeX * 0.7, level + chase.shakeR * 0.7));
       turn.copy(body).multiply(nod);
       return viewFor(s.speed, aspect);
     },
