@@ -10,7 +10,9 @@ import { section } from "./hull";
 
 type At = [number, number, number];
 const A = { foot: [0.33, 0.42], head: [0.5, 0.42] } as const, B = { foot: [0.27, 0.78], head: [0.505, 0.76] } as const;
-const STEP = { at: [0.49, 0.8], end: [0.24, 1.24], deck: (z: number): number => section(z).top + 0.05 } as const;
+/** The rest for the feet lies so high over the back (m). */
+const STAND = section(1.24).top + 0.05;
+const STEP = { at: [0.49, 0.8], end: [STAND, 1.24], deck: (z: number): number => section(z).top + 0.05 } as const;
 const g = frame();
 /** Its back seen from above: half round, open towards the tail. */
 const ring = (y: number, r: number, z: number, n = 9): At[] => Array.from({ length: n }, (_, i): At => { const a = Math.PI * (i / (n - 1)); return [Math.cos(a) * r, y, z - Math.sin(a) * r * 0.72]; });
@@ -46,9 +48,9 @@ export const PILLION: PillionPlan = {
     s.cell = cells.enamel; aim(g, -0.16, 0.945, 0.3, 0.16, 0.945, 0.3, 0, 1, 0); s.place(g).turned([{ x: 0, r: 0.02 }, { x: 0.012, r: 0.05 }, { x: 0.3, r: 0.052 }, { x: 0.32, r: 0.022 }], 9);
     s.cell = cells.leather; for (const x of [-0.09, 0.09]) { aim(g, x - 0.012, 0.945, 0.3, x + 0.012, 0.945, 0.3, 0, 1, 0); s.place(g).turned([{ x: 0, r: 0.05 }, { x: 0.004, r: 0.056 }, { x: 0.02, r: 0.056 }, { x: 0.024, r: 0.05 }], 9, false); }
     s.bone = SEAT_STEP;
-    s.cell = cells.bronze; for (const w of [1, -1]) tube(s, [[w * 0.09, 0.49, 0.8], [w * 0.13, 0.24, 1.24]], 0.0095, 0, 6);
-    tube(s, [[0.21, 0.24, 1.24], [-0.21, 0.24, 1.24]], 0.0095, 0, 6);
-    s.cell = cells.leather; for (const w of [1, -1]) tube(s, [[w * 0.1, 0.24, 1.24], [w * 0.205, 0.24, 1.24]], 0.0155);
+    s.cell = cells.bronze; for (const w of [1, -1]) tube(s, [[w * 0.09, 0.49, 0.8], [w * 0.13, STAND, 1.24]], 0.0095, 0, 6);
+    tube(s, [[0.21, STAND, 1.24], [-0.21, STAND, 1.24]], 0.0095, 0, 6);
+    s.cell = cells.leather; for (const w of [1, -1]) tube(s, [[w * 0.1, STAND, 1.24], [w * 0.205, STAND, 1.24]], 0.0155);
   },
 
   belt(s, cells, taken): void {
@@ -68,15 +70,15 @@ export const PILLION: PillionPlan = {
     s.cell = cells.bronze;
     [A, B].forEach(({ foot, head }, i) => { s.bone = SEAT_LEG + i; for (const w of [1, -1]) bar(s, [w * (0.15 - 0.02 * i), foot[0] - 0.03, foot[1]], [w * 0.14, head[0], head[1]], 0.018); });
     s.bone = SEAT_PAN; s.cell = cells.horn;
-    for (const w of [1, -1]) { bar(s, [w * 0.195, 0.515, 0.42], [w * 0.195, 0.515, 0.76], 0.022); bar(s, [w * 0.225, 0.655, 0.5], [w * 0.215, 0.66, 0.72], 0.022); bar(s, [w * 0.2, 0.52, 0.47], [w * 0.225, 0.655, 0.5], 0.018); bar(s, [w * 0.19, 0.52, 0.76], [w * 0.215, 0.66, 0.72], 0.018); }
-    for (const z of [0.46, 0.6, 0.74]) bar(s, [0.195, 0.516, z], [-0.195, 0.516, z], 0.05, 0.01);
+    for (const w of [1, -1]) { bar(s, [w * 0.195, 0.515, 0.42], [w * 0.195, 0.515, 0.76], 0.022); bar(s, [w * 0.225, 0.655, 0.5], [w * 0.215, 0.66, 0.72], 0.022); }
+    bar(s, [0.195, 0.516, 0.6], [-0.195, 0.516, 0.6], 0.05, 0.01);
     s.cell = cells.canvas; pad(s, [0, 0.524, 0.59], 0.34, 0.33, 0.036, 0, 0, 4, 4);
     s.bone = SEAT_REST; s.cell = cells.horn;
     const low = ring(0.53, 0.19, 0.47, 5), high = ring(0.9, 0.225, 0.45, 5);
-    for (let i = 0; i < 5; i++) bar(s, low[i], high[i], 0.018); for (const t of [0.3, 0.7]) for (let i = 0; i < 4; i++) { const q = (p: At, r: At): At => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t, p[2] + (r[2] - p[2]) * t]; bar(s, q(low[i], high[i]), q(low[i + 1], high[i + 1]), 0.075, 0.01); }
+    for (const i of [0, 2, 4]) bar(s, low[i], high[i], 0.018); for (const t of [0.5]) for (let i = 0; i < 4; i++) { const q = (p: At, r: At): At => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t, p[2] + (r[2] - p[2]) * t]; bar(s, q(low[i], high[i]), q(low[i + 1], high[i + 1]), 0.16, 0.01); }
     s.cell = cells.leather; for (let i = 0; i < 4; i++) bar(s, high[i], high[i + 1], 0.034);
     s.bone = SEAT_STEP;
-    s.cell = cells.bronze; for (const w of [1, -1]) bar(s, [w * 0.09, 0.49, 0.8], [w * 0.13, 0.24, 1.24], 0.016); bar(s, [0.21, 0.24, 1.24], [-0.21, 0.24, 1.24], 0.022);
+    s.cell = cells.bronze; for (const w of [1, -1]) bar(s, [w * 0.09, 0.49, 0.8], [w * 0.13, STAND, 1.24], 0.016); bar(s, [0.21, STAND, 1.24], [-0.21, STAND, 1.24], 0.022);
     s.bone = SEAT_PAN; s.cell = cells.leather;
     for (const z of [0.5, 0.7]) band(s, [[0.29, 0.34, z], [0.235, 0.7, z], [-0.235, 0.7, z], [-0.29, 0.34, z]], 0.03, 0.008, [1, 0.3, 0]);
   },

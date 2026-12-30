@@ -276,8 +276,8 @@ function hover(f: Flight, h: Hangs, hands: Controls, helped: number, dt: number)
     : f.leaps ? -Math.min(5, 0.3 * f.above) : -Math.min(6.5, h.sinks + h.sinksMore * f.above) * (f.seized ? 1.7 : 1) * (1 - 0.35 * Math.max(0, y) + down);
   // It is never quite still.
   const sway = 0.2 * Math.sin(f.t * 1.3), wx = s * ahead + c * (aside + sway), wz = -c * ahead + s * (aside + sway); if (beats) rise += 0.16 * Math.sin(f.t * 1.9 + 1);
-  // (On a landing place the helping hand leads it, and the wings only bear it.)
-  const own = beats ? 1 : 1 - helped, most = 7.5 + 0.2 * Math.max(0, v - 10);
+  // (To a landing place the helping hand leads it, and the wings only bear it: until its feet are nearly there.)
+  const own = beats ? 1 : 1 - helped * smooth(2, 6, f.above), most = 7.5 + 0.2 * Math.max(0, v - 10);
   let px = (wx - vx) * 2.2, pz = (wz - vz) * 2.2; const p = Math.hypot(px, pz); if (p > most) { px *= most / p; pz *= most / p; }
   still.x = px * own; still.z = pz * own; still.y = clamp((rise - vy) * 3.2, -9, 11) * own;
   // It leans where it is pushed, and into the wind; the body hangs a little below the wings.

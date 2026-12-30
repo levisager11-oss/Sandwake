@@ -12,7 +12,8 @@ const fly = (f: Flight, seconds: number, hands: (t: number, f: Flight) => Partia
 describe("setting off from a table", () => {
   for (const kind of CRAFTS) {
     const spec = SPECS[kind], stands = (): Flight => { const f = createFlight(spec, { x: 0, z: 10, y: TOP + spec.stand, heading: 0, speed: 0 }); return Object.assign(f, { onSand: true, rest: 1 }); };
-    for (const y of [0, 0.3, 1]) it(kind + " gets away by beating its wings alone, whatever the stick does: " + y, () => { const f = fly(stands(), 25, () => ({ beat: 1, y }), (q) => far(q) > R + 130); expect(far(f)).toBeGreaterThan(R + 130); });
+    // (With the nose well up the Kestrel rises on the spot and hangs there: that is what it is for, see kestrel.test.ts.)
+    for (const y of spec.hangs ? [0, 0.3] : [0, 0.3, 1]) it(kind + " gets away by beating its wings alone, whatever the stick does: " + y, () => { const f = fly(stands(), 25, () => ({ beat: 1, y }), (q) => far(q) > R + 130); expect(far(f)).toBeGreaterThan(R + 130); });
     it(kind + " gets away with wings that have seized on the way, gliding on", () => { const f = fly(stands(), 25, (t) => ({ beat: t < 7 ? 1 : 0 }), (q) => far(q) > R + 110); expect(f.onSand || far(f) > R + 110, "at " + far(f).toFixed(0)).toBe(true); expect(far(f)).toBeGreaterThan(R); });
     it(kind + " is helped down again when it comes back", () => { const f = createFlight(spec, { x: 0, z: 240, y: TOP + 26, heading: 0, speed: 30 }); f.departs = true; let most = 0; for (let n = 0; n < 60 * 30 && !f.onSand && !f.crashed; n++) { const c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; most = Math.max(most, help(f, place, c, DT)); step(f, c, world, DT); f.events.length = 0; } expect(most).toBeGreaterThan(0.9); expect(f.crashed).toBe(false); expect(f.onSand).toBe(true); expect(far(f)).toBeLessThan(R); });
   }

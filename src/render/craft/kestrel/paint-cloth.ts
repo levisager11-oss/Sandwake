@@ -17,8 +17,8 @@ export const SHEET: Sheet = {
 };
 export const JESS = FAN.vanes + QUILLS, TELL = JESS + 1;
 
-const LOOK: Look = { dye: [0.29, 0.32, 0.37], tint: [15, 17, 21], takes: 0.34, bleach: 0.2, thread: 0.85, thin: 0.9, lined: true, even: 0.6 };
-const RUST = ["#8f5232", "#834a2d", "#99603c", "#8a4d30"], PALE = "#dccfb4", GREY = "#838d96", HIDE = "#3b2a22", ASH = "#a08a66", BLACK = "24,23,25";
+const LOOK: Look = { dye: [0.29, 0.32, 0.37], tint: [15, 17, 21], takes: 0.34, bleach: 0.32, thread: 0.85, thin: 0.9, lined: true, even: 0.6 };
+const RUST = ["#87573d", "#7c4f37", "#926248", "#83533b"], PALE = "#dccfb4", GREY = "#838d96", HIDE = "#3b2a22", ASH = "#a08a66", BLACK = "24,23,25";
 
 /** What a vane's piece of the sheet shows: so long, and so wide (m). And that of a wing's feather, told in shares of its length. */
 const VANE = [2.42 * 1.02, 0.22 * 2.2] as const, QUILL = [1.02, 0.4 * 2.2] as const;
