@@ -1088,6 +1088,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     { const may = mayLook() && !map.isOpen && !photo.isOpen; map.offer(may); photo.offer(may && mode === "free"); }
     map.frame(real);
     { const { run } = course; ui.menu.offer(!map.isOpen && !photo.isOpen && !underway && !ui.ways.asking && !ui.sheetOpen && fell < 0); ui.menu.within(stay.on); ui.menu.where(!flying ? "title" : run.free || run.end ? "flight" : "journey"); ui.menu.frame(input.source); }
+    ui.level(stage.numbers.quality, stage.numbers.softer);
     if (map.covers && !(mode === "together" && company.aloft)) { sound.pause(true, true); return; }
     if (map.covers) draw = false; // (the others fly on, and so does one's own aircraft)
     // (Nobody can stop the time for others: together, the practice pilot flies while one is busy.)
@@ -1152,7 +1153,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     formation.show(between, stage.origin, dt); teaching.show(between, stage.origin, stage.dim, dt);
     if (mode === "together") { if (company.aloft) body.group.visible = !company.watched && !company.carried && !company.downed; body.group.updateMatrixWorld(); company.after(dt, !flying); }
     if (stage.numbers.quality !== level) {
-      ui.level(stage.numbers.quality);
       rocks.setLevel(level = stage.numbers.quality);
       havens.setLevel(level); places.setLevel(level);
       storm.setLevel(level); hangar.setLevel(level); hunters.setLevel(level); company.setLevel(level);

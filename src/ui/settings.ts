@@ -12,7 +12,7 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   begun: number[];
   /** The aircraft flown last, and what has been done for the others (see run/deeds.ts). */
   craft: Craft; deeds: Deeds;
-  /** The level of quality the player has chosen, 0 to 3, or -1 to leave it to the game. */
+  /** The level of quality the player has chosen, 0 to 4 (on a phone 3), or -1 to leave it to the game. */
   quality: number;
   /** Flown from the pilot's place. */
   inside: boolean;
@@ -46,6 +46,9 @@ export const fresh = (): Settings => ({
   craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, stones: 0, tiles: [], stood: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
 });
 
+/** The highest level of quality there is here: the fifth is for computers. */
+export const highest = (): number => globalThis.matchMedia?.("(pointer: coarse)").matches ? 3 : 4;
+
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
 
 export function load(text: string | null = read()): Settings {
@@ -53,7 +56,7 @@ export function load(text: string | null = read()): Settings {
   try {
     const o = JSON.parse(text ?? "{}") as Partial<Settings>;
     for (const k of Object.keys(s.tuning) as (keyof Tuning)[]) s.tuning[k] = num(o.tuning?.[k], 0.25, 2, s.tuning[k]); // (nothing flies without weight or power)
-    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.together = num(o.together, 0, 1e7, 0); s.quality = Math.round(num(o.quality, -1, 3, -1)); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
+    s.distance = num(o.distance, 0.6, 1.8, s.distance); s.record = num(o.record, 0, 1e7, 0); s.together = num(o.together, 0, 1e7, 0); s.quality = Math.min(highest(), Math.round(num(o.quality, -1, 4, -1))); if (Array.isArray(o.begun)) s.begun = o.begun.filter((h) => typeof h === "number").slice(-4); // The hour itself is not kept.
     if (CRAFTS.includes(o.craft as Craft)) s.craft = o.craft!;
     s.deeds.farthest = Math.floor(num(o.deeds?.farthest, 0, 1e6, 0)); s.deeds.loads = Math.floor(num(o.deeds?.loads, 0, 1e6, 0)); s.deeds.shaken = Math.floor(num(o.deeds?.shaken, 0, 1e6, 0)); s.deeds.sea = Math.floor(num(o.deeds?.sea, 0, 1e6, 0));
     if (Array.isArray(o.lessons)) s.lessons = o.lessons.filter((l) => typeof l === "string" && l.length < 20).slice(0, 20);

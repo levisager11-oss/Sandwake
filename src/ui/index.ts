@@ -38,7 +38,7 @@ export interface Ui {
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
-  level(now: number): void;
+  level(now: number, softer?: boolean): void;
   readonly sheetOpen: boolean;
   /** The aircraft or the lesson on the title, and the ways into the desert. */
   readonly chooser: Chooser;
@@ -145,7 +145,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     ready(on) { go.classList.toggle("waits", !on); },
     blind: false,
     onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onGuest: () => {}, onQuality: () => {},
-    level(now) { menu.level(now); },
+    level(now, softer) { menu.level(now, softer); },
     get sheetOpen() { return open; },
     chooser, ways, choices, menu, onTitle: () => {}, onSchool: () => {},
     got(share) { const v = share === null ? -1 : Math.round(share * 60) / 60; if (v === shownGot) return; got.classList.toggle("on", v >= 0); if (v >= 0) got.style.transform = `translateX(-50%) scaleX(${v})`; shownGot = v; },

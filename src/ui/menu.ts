@@ -1,7 +1,7 @@
 // The menu: one engraved button in the upper left corner, on the title and in every flight. Time stands still while it is open.
 // It holds what one can set, how one flies with whatever one has in hand, and the way back to the title.
-import type { Settings } from "./settings";
-import { T } from "./texts";
+import { highest, type Settings } from "./settings";
+import { T, type Texts } from "./texts";
 
 export interface Menu {
   readonly isOpen: boolean;
@@ -12,14 +12,22 @@ export interface Menu {
   where(place: "title" | "flight" | "journey"): void;
   /** One is inside a haven: from here one gets straight back to the aircraft. */
   within(on: boolean): void;
-  /** The level of quality that is drawn just now. */
-  level(now: number): void;
+  /** The level of quality that is drawn just now, and whether it is less sharp than it would be because the device cannot keep up. */
+  level(now: number, softer?: boolean): void;
   /** Once a picture, also while time stands still: the gamepad. */
   frame(source: string): void;
   onOpen: () => void; onClose: () => void; onTitle: () => void; onAboard: () => void;
 }
 
 const el = (tag: string, cls: string, text = ""): HTMLElement => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
+
+/** What stands beside "Quality": the level, whether the game has chosen it (`own` is -1 then), and whether its sharpness has given way. */
+export function wordOf(t: Texts, own: number, drawn: number, softer: boolean): string {
+  const name = [t.level0, t.level1, t.level2, t.level3, t.level4][own < 0 ? drawn : own], word = own < 0 ? t.auto + " · " + name : name;
+  return softer ? t.softer.replace("*", word) : word;
+}
+/** So long a finger rests on the highest level before it is drawn (ms): whoever only passes it on the way to another does not want all that it takes. */
+const RESTS = 600;
 
 export function createMenu(root: HTMLElement, s: Settings, on: { change(): void; quality(level: number): void }): Menu {
   const button = el("button", "menu-button") as HTMLButtonElement, veil = el("div", "menu-veil"), box = el("div", "menu");
@@ -45,10 +53,13 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
     rows.append(b); return b;
   };
   const flag = (label: string, k: "sound" | "music" | "invert" | "calm" | "trails"): HTMLElement => row(label, () => s[k] ? T.on : T.off, () => { s[k] = !s[k]; on.change(); });
-  const FAR = [0.8, 1, 1.25, 1.5], nameOf = (l: number): string => [T.level0, T.level1, T.level2, T.level3][l];
-  let drawn = 1;
+  const FAR = [0.8, 1, 1.25, 1.5];
+  let drawn = s.quality < 0 ? 1 : s.quality, softer = false, later = 0;
   flag(T.sound, "sound"); flag(T.music, "music");
-  row(T.picture, () => s.quality < 0 ? T.auto + " · " + nameOf(drawn) : nameOf(s.quality), () => { s.quality = s.quality < 0 ? 3 : s.quality - 1; on.quality(s.quality); });
+  row(T.picture, () => wordOf(T, s.quality, drawn, softer), () => {
+    s.quality = s.quality < 0 ? highest() : s.quality - 1; softer = false; clearTimeout(later);
+    if (s.quality > 3) later = window.setTimeout(() => on.quality(s.quality), RESTS); else on.quality(s.quality);
+  }).classList.add("long");
   row(T.distance, () => Math.round(s.distance * 100) + " %", () => { s.distance = FAR.find((f) => f > s.distance + 0.01) ?? FAR[0]; on.change(); });
   flag(T.invert, "invert"); flag(T.calm, "calm");
   const trails = flag(T.trails, "trails"); // (only for thumbs on glass)
@@ -101,7 +112,12 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
     offer(there) { if (button.hidden === there) button.hidden = !there; },
     where(now) { place = now; },
     within(yes) { inside = yes; },
-    level(now) { drawn = now; if (isOpen) for (const show of showing) show(); },
+    level(now, less = false) {
+      if (now === drawn && less === softer) return;
+      // (The highest level was too much for this computer. It is not tried again with every start, and the menu names what one sees.)
+      if (drawn > 3 && now < drawn && s.quality > now) { s.quality = now; on.change(); }
+      drawn = now; softer = less; if (isOpen) for (const show of showing) show();
+    },
     frame(source) {
       if (isOpen) tell(source);
       const keyed = place !== "title" && (source === "keys" || source === "mouse"); if (keyed !== shows) { shows = keyed; button.classList.toggle("keyed", keyed); }
