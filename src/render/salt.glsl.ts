@@ -176,30 +176,35 @@ void main() {
     if (uStirring.w > 0.0 && distance(vGround, uStirring.xy) < uStirring.z) { stirred = rings(vGround, px, py, foot); wave += stirred.xy; }
   }
   // Close by one sees through it: the crust goes on below, and its highest rims stand out of the water. (From farther off, and from the air, it is a mirror and nothing else.)
-  float near = water * (1.0 - hole) * (1.0 - smoothstep(22.0, 58.0, dist)), deep = smoothstep(0.0, 0.30, lies - ${WATER.toFixed(2)} + (broad.w - 0.5) * 0.25), bare = 0.0;
+  float near = water * (1.0 - hole) * (1.0 - smoothstep(16.0, 46.0, dist)), deep = smoothstep(0.0, 0.30, lies - ${WATER.toFixed(2)} + (broad.w - 0.5) * 0.25), bare = 0.0;
 
   // --- The crust: plates with raised rims, lesser ones inside of them, and grains.
   vec3 ground = vec3(0.60, 0.59, 0.57); vec2 g = vec2(0.0); float rim = 0.0, sparkle = 0.0, grain = 0.5;
   if (water < 0.996 || near > 0.0) {
-    float a = 1.0 - smoothstep(0.12, 0.70, foot), b = 1.0 - smoothstep(0.02, 0.11, foot), far = 1.0 - smoothstep(0.9, 5.0, foot);
+    // (The widest ridges, those between whole fields, are left out under water: nobody misses them there, and it is two pictures less to read.)
+    float dry = water < 0.996 ? 1.0 - smoothstep(0.90, 0.996, water) * smoothstep(58.0, 48.0, dist) : 0.0;
+    float a = 1.0 - smoothstep(0.12, 0.70, foot), b = 1.0 - smoothstep(0.02, 0.11, foot), far = (1.0 - smoothstep(0.9, 5.0, foot)) * dry;
     // (What is finer than a pixel is not even looked up. And what lies under water wavers with it, a little more than it would: that is how one sees that there is any.)
     vec2 lay = vGround - wave * 0.16 * near;
     vec4 plates = vec4(0.5, 0.5, 0.0, 0.5), wide = vec4(0.5, 0.5, 0.0, 0.5);
     if (a > 0.0) plates = anew(uCrust, lay * (23.0 / 1024.0), px * (23.0 / 1024.0), py * (23.0 / 1024.0), r, 7.0);
     if (far > 0.0) wide = anew(uCrust, q0 / 1024.0, qx / 1024.0, qy / 1024.0, r, 9.0);
-    vec4 great = textureGrad(uCrust, at.yx / 1370.0, px.yx / 1370.0, py.yx / 1370.0);
-    plates.xyz = mix(plates.xyz, vec3(0.5, 0.5, 0.0), 0.15 * near); // (salt that lies under water is worn smooth)
+    vec4 great = vec4(0.5, 0.5, 0.0, 0.5);
+    if (dry > 0.0) great = mix(great, textureGrad(uCrust, at.yx / 1370.0, px.yx / 1370.0, py.yx / 1370.0), dry);
+    // (Salt that lies under water is worn smooth, here nearly level and there hardly at all: or it would look like a floor of tiles.)
+    float worn = near * (0.10 + 0.72 * deep * smoothstep(0.46, 0.60, small.x)); plates.xyz = mix(plates.xyz, vec3(0.5, 0.5, 0.0), worn);
     rim = plates.z * a;
     // From high up one sees the pressure ridges between whole fields of them, for kilometres.
     float ridge = max(wide.z * far * (0.45 + 0.55 * small.y), great.z * (1.0 - smoothstep(4.0, 26.0, foot)));
     g = -(plates.xy - 0.5) * 1.15 * a - (wide.xy - 0.5) * 0.30 * far;
     if (b > 0.0) {
-      vec4 fine = anew(uCrust, SLANT * lay * (23.0 / 1024.0), qx * (23.0 / 1024.0), qy * (23.0 / 1024.0), r, 11.0), grit = pattern(uVeil, lay, px, py, 487.0);
-      fine.xyz = mix(fine.xyz, vec3(0.5, 0.5, 0.0), 0.6 * near);
-      g += (-(fine.xy - 0.5) * 0.60 + (grit.zw - 0.5) * 0.35 * (1.0 - 0.75 * near)) * b; rim = max(rim, fine.z * 0.6 * b); sparkle = smoothstep(0.80, 0.92, grit.w) * b * (1.0 - near); grain = mix(0.5, grit.y, b);
+      vec4 fine = anew(uCrust, SLANT * lay * (23.0 / 1024.0), qx * (23.0 / 1024.0), qy * (23.0 / 1024.0), r, 11.0), grit = vec4(0.5);
+      if (near < 0.996) grit = pattern(uVeil, vGround, px, py, 487.0); // (no single grain is seen through water)
+      grain = mix(0.5, fine.w, b); fine.xyz = mix(fine.xyz, vec3(0.5, 0.5, 0.0), 0.6 * near);
+      g += (-(fine.xy - 0.5) * 0.60 + (grit.zw - 0.5) * 0.35 * (1.0 - near)) * b; rim = max(rim, fine.z * 0.6 * b); sparkle = smoothstep(0.80, 0.92, grit.w) * b * (1.0 - near);
     }
     // (By the shore more of them, where it is deeper none.)
-    if (near > 0.0) bare = near * a * smoothstep(0.45, 0.75, max(plates.z, rim) - 0.9 * deep + (small.w - 0.5) * 0.6);
+    if (near > 0.0) bare = near * a * smoothstep(0.48, 0.78, max(plates.z, rim) - 0.95 * deep + (small.w - 0.5) * 0.6);
     // Pale as snow where it is dry, a little warmer in the hollows of the plates; the rims stand out white.
     ground = vec3(0.90, 0.89, 0.87) * (0.87 + 0.16 * (plates.w - 0.5) * a + 0.16 * (wide.w - 0.5) * far + 0.22 * (broad.z - 0.5) + 0.20 * (small.z - 0.5));
     ground = mix(ground, vec3(0.93, 0.925, 0.91), 0.60 * rim);
@@ -257,9 +262,9 @@ void main() {
     vec3 below = mix(mix(bed, ground, 0.35 * (1.0 - water)), vec3(0.11, 0.095, 0.08), hole) * (uSunLight * sunny * max(uLamp.y, 0.0) * 0.72 + open * 0.42);
     if (near > 0.0) {
       // The crust lies a finger below, wet and so a little darker, in the colour of its pool; the rings throw lines of light onto it.
-      vec3 through = mix(vec3(0.78, 0.80, 0.79), mix(vec3(0.42, 0.51, 0.50), bed * 1.12, max(rose, blue) * 0.85), (0.35 + 0.65 * deep) * (1.0 - 0.85 * smoothstep(0.16, 0.62, rim + (grain - 0.5) * 0.7)));
+      vec3 through = mix(vec3(0.70, 0.725, 0.715), mix(vec3(0.51, 0.575, 0.575), bed * 1.12, max(rose, blue) * 0.85), (0.35 + 0.65 * deep) * (1.0 - 0.82 * smoothstep(0.22, 0.78, rim + (grain - 0.5) * 0.9)));
       below = mix(below, ground * through * (uSunLight * sunny * max(dot(N, uLamp), 0.0) * clamp(1.0 + 3.2 * stirred.z, 0.5, 2.2) + open * 0.5), near);
-      mirror = mix(mirror, mix(0.12, 0.985, pow(flat_, 1.75)), near);
+      mirror = mix(mirror, mix(0.13, 0.985, pow(flat_, 1.6)), near);
     }
     colour = mix(colour, mix(below, seen, mirror), wet);
   }
