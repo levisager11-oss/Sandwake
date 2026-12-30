@@ -112,7 +112,7 @@ export function createStay(o: StayOptions): Stay {
   /** Built and drawn once before anybody comes in: the gate waits for it, or whoever goes in would stand in the dark. But not for ever. */
   let owes = 0, latest = 0; function unseen(things: Object3D): void { const mine = raising; owes++; void warm(things).then(() => { if (raising === mine) owes--; }); }
   /** Its shaders are built and all of it has been drawn once, unseen. But nobody waits for that for ever. */
-  const warm = (things: Object3D): Promise<void> => Promise.race([stage.early(things), new Promise<void>((done) => setTimeout(done, 15000))]);
+  const warm = (things: Object3D): Promise<void> => Promise.race([stage.early(things, false, true), new Promise<void>((done) => setTimeout(done, 30000))]);
   /** Whatever has been hung in a room since it was raised (what works there, the board, the tile): it is seen as soon as it is ready, and holds up no picture. */
   function reveal(inside: Inside): void { for (let k = 0; k < inside.house.parts.length; k++) for (const h of inside.part(k)?.fresh.splice(0) ?? []) void warm(h).then(() => { h.visible = true; }); }
   /** Rooms round the hall that are there, but have not been drawn yet: first comes whatever the gate waits for. */
@@ -143,7 +143,7 @@ export function createStay(o: StayOptions): Stay {
     enter(h) {
       const inside = raising?.inside; if (on || moving || of !== h || !inside) return; moving = true; const mine = ++veiling;
       void o.veil(1, 230).then(() => {
-        if (mine !== veiling) return; moving = false; on = fresh = true; const { house } = inside, { gate } = house.parts[0].room; w = newWalker(gate.x, gate.z, gate.yaw, { ground: (x, z) => gate.y ?? house.floor(x, z, 0) }); w.pitch = 0.05;
+        if (mine !== veiling) return; moving = false; /* (Whoever could not wait: what is left of it is done now, in the dark.) */ if (owes > 0) stage.hurry(); on = fresh = true; const { house } = inside, { gate } = house.parts[0].room; w = newWalker(gate.x, gate.z, gate.yaw, { ground: (x, z) => gate.y ?? house.floor(x, z, 0) }); w.pitch = 0.05;
         near0 = cam.near; cam.near = 0.1; eyes = 1.4; stage.room = inside.scene; input.walk(false); input.walk(true); o.within(true); void o.veil(0, 420);
       });
     },

@@ -1,6 +1,6 @@
 // How a room looks: stone, plaster, wood and cloth in light that has been worked out beforehand (tools/bake), with the sun's own discs of light drawn live. Everything in the space of the room.
 import { CLOTH, CURTAIN } from "../../inside/dunes/door";
-import { ASHLAR, PAINTED, WOVEN, type Room } from "../../inside/form";
+import { ASHLAR, COURSES, LIMED, PAINTED, WORN, WOVEN, type Room, type Stuff } from "../../inside/form";
 import type { IUniform } from "three";
 import type { Shown } from "./part";
 import { TURN_GLSL } from "../sure.glsl";
@@ -13,6 +13,8 @@ export interface Look {
   sun: string;
   /** GLSL: whether a place that is in the sun by that belongs to this room at all (`p`, in the space of the hall). Only for the hall: people walk from it into the others. */
   within?: string;
+  /** The stuff of all that moves in it, if somebody has looked that up (tests/works.test.ts does it again): their shader is as much shorter. */
+  moving?: readonly number[];
   /** Its GLSL uses `die`, `cloud` and `clouds` (clouds.ts). */
   clouds?: boolean;
   /** Its floor is laid in rings round the middle. */
@@ -108,8 +110,14 @@ export const ROOM_HEAD = /* glsl */`
 precision highp float; precision highp sampler2DArray;
 uniform vec3 uSunAt, uSunTint_, uSkyTint, uLampTint, uEyeAt; uniform float uSeconds, uDust;
 `;
+/** What lies in a room. Only that is in its shader: a computer's graphics card takes most of a second to finish the whole of it, and stands still meanwhile. */
+export interface Holds { /** The stuff of its surfaces. */ skins: ReadonlySet<number>; /** A floor of slabs laid in rows. */ laid: boolean; /** Still water. */ water: boolean }
+export const EVERYTHING: Holds = { skins: new Set([1, 2, 3, ASHLAR, COURSES, LIMED, WORN, PAINTED, WOVEN]), laid: true, water: true };
+export const holds = (surfaces: readonly { stuff: Stuff }[]): Holds => ({ skins: new Set(surfaces.map((s) => s.stuff.skin)), laid: surfaces.some(({ stuff: s }) => s.skin === WORN && s.shine > 0.105 && s.shine < 0.135), water: surfaces.some(({ stuff: s }) => s.shine > 0.985) });
+/** One after the other, the last of them without asking: whatever is none of the others is that. */
+const oneOf = (all: readonly (readonly [is: boolean, when: string, then: string])[]): string => { const some = all.filter(([is]) => is); return some.map(([, when, then], k) => (k < some.length - 1 ? "if (" + when + ") " : "") + "{\n" + then + "  }").join(" else ") + "\n"; };
 /** `moves`: something that moves in the room, and takes its light from the place it is at. */
-export const roomFragment = (look: Look, moves = false): string => ROOM_HEAD + /* glsl */`
+export const roomFragment = (look: Look, moves = false, { skins: has, laid, water }: Holds = EVERYTHING): string => { const blocks = [ASHLAR, COURSES, LIMED, WORN].some((k) => has.has(k)), rings = !!look.rings && !moves; return ROOM_HEAD + /* glsl */`
 uniform sampler2D uLight, uHue, uWays, uWays2; uniform sampler2DArray uSkins, uStone, uPaint; uniform vec3 uScale; // how much 1 in each map is: sky, lamps, sun
 uniform vec4 uPool; // still water in a round room with a painted wall: its middle (x, z), how far off the wall is, 1 if there is any
 ${moves ? "uniform vec3 uProbe[4]; uniform vec3 uProbeSun;\n" + PROBE_GLSL : ""}uniform float uCold; in vec3 vPos, vNormal_, vTint, vSun; in vec2 vLight, vLay; flat in vec4 vHow;
@@ -124,13 +132,12 @@ void main() {
   vec2 lay = vLay, lx = dFdx(vLay), ly = dFdy(vLay); vec3 px = dFdx(vPos), py = dFdy(vPos), cx = cross(py, n), cy = cross(n, px), T = cx * lx.x + cy * ly.x, B = cx * lx.y + cy * ly.y; float size_ = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20)); T *= size_; B *= size_;
   int skin = int(vHow.x + 0.5); vec4 g; vec2 slope; vec3 colour = vTint; float shade = 1.0, smooth_ = vHow.z, gone = 0.0;
   // Floors are laid in rings round the well, slab by slab, each of a stone of its own; no two are quite alike.
-  vec3 tilt = vec3(0.0); bool slabs = ${look.rings ? "vHow.z > 0.23 && vHow.z < 0.3 && n.y > 0.9 && vPos.y < 0.01" : "false"}, stones = !slabs && vHow.x > 12.5 && vHow.x < 13.5 && vHow.z > 0.11 && vHow.z < 0.13 && n.y > 0.9; float slab = 0.0, joint = 0.0;
+  vec3 tilt = vec3(0.0); bool slabs = ${rings ? "vHow.z > 0.23 && vHow.z < 0.3 && n.y > 0.9 && vPos.y < 0.01" : "false"}, stones = ${laid ? "!slabs && vHow.x > 12.5 && vHow.x < 13.5 && vHow.z > 0.11 && vHow.z < 0.13 && n.y > 0.9" : "false"}; float slab = 0.0, joint = 0.0;
   vec2 e_ = vec2(1.0); float r_ = length(vPos.xz), many = 1.0, u_ = 0.0, w_ = fwidth(r_) + 0.002;
-  if (slabs) { float row = floor(r_ / 1.15); many = floor(6.2831853 * (row + 0.5) * 1.15 / 1.45); u_ = (turnOf(vPos.zx) / 6.2831853 + 0.5) * many + 0.5 * mod(row, 2.0); slab = fract(sin(row * 12.99 + mod(floor(u_), many) * 78.23) * 4375.5); lay += vec2(slab * 7.0, slab * 13.0); e_ = vec2((0.5 - abs(fract(u_) - 0.5)) * 6.2831853 * r_ / many, (0.5 - abs(fract(r_ / 1.15) - 0.5)) * 1.15); }
-  // In smaller rooms they lie in rows.
-  if (stones) { float row = floor(lay.y / 0.62), len = 0.78 + 0.30 * fract(sin(row * 91.7) * 43.5); u_ = lay.x / len + fract(sin(row * 17.3) * 437.5); slab = fract(sin(row * 12.99 + floor(u_) * 78.23) * 4375.5); w_ = fwidth(lay.x) + 0.002; e_ = vec2((0.5 - abs(fract(u_) - 0.5)) * len, (0.5 - abs(fract(lay.y / 0.62) - 0.5)) * 0.62); lay += vec2(slab * 7.0, slab * 13.0); }
-  if (skin >= ${ASHLAR} && skin < ${PAINTED}) {
-    float kind = vHow.x - ${ASHLAR}.0; vec2 size = kind < 0.5 ? vec2(4.8, 2.4) : kind < 1.5 ? vec2(3.2, 1.6) : kind < 2.5 ? vec2(4.8, 2.4) : vec2(2.4, 1.2), gx = lx / size, gy = ly / size, q = lay / size;
+${rings ? `  if (slabs) { float row = floor(r_ / 1.15); many = floor(6.2831853 * (row + 0.5) * 1.15 / 1.45); u_ = (turnOf(vPos.zx) / 6.2831853 + 0.5) * many + 0.5 * mod(row, 2.0); slab = fract(sin(row * 12.99 + mod(floor(u_), many) * 78.23) * 4375.5); lay += vec2(slab * 7.0, slab * 13.0); e_ = vec2((0.5 - abs(fract(u_) - 0.5)) * 6.2831853 * r_ / many, (0.5 - abs(fract(r_ / 1.15) - 0.5)) * 1.15); }
+` : ""}  // In smaller rooms they lie in rows.
+${laid ? `  if (stones) { float row = floor(lay.y / 0.62), len = 0.78 + 0.30 * fract(sin(row * 91.7) * 43.5); u_ = lay.x / len + fract(sin(row * 17.3) * 437.5); slab = fract(sin(row * 12.99 + floor(u_) * 78.23) * 4375.5); w_ = fwidth(lay.x) + 0.002; e_ = vec2((0.5 - abs(fract(u_) - 0.5)) * len, (0.5 - abs(fract(lay.y / 0.62) - 0.5)) * 0.62); lay += vec2(slab * 7.0, slab * 13.0); }
+` : ""}  ${oneOf([[blocks, `skin >= ${ASHLAR} && skin < ${PAINTED}`, `    float kind = vHow.x - ${ASHLAR}.0; vec2 size = kind < 0.5 ? vec2(4.8, 2.4) : kind < 1.5 ? vec2(3.2, 1.6) : kind < 2.5 ? vec2(4.8, 2.4) : vec2(2.4, 1.2), gx = lx / size, gy = ly / size, q = lay / size;
     // (Every time the courses begin anew they are shifted: nobody finds the same stone twice.)
     ${look.grown ? "if (kind > 0.5 && kind < 1.5) { float w = 1.9 * q.y + 0.7 * sin(1.3 * q.x); q.x += 0.24 * sin(w); gx.x += 0.456 * cos(w) * gx.y; gy.x += 0.456 * cos(w) * gy.y; } else if (kind < 0.5) q.x += 0.381 * floor(q.y);" : "if (kind < 1.5) q.x += 0.381 * floor(q.y);"}
     // One looks into the joints: the farther a place lies back, the more it moves as one passes by.
@@ -144,7 +151,7 @@ void main() {
     // Darker stone is also redder, and over whole walls the colour drifts a little.
     tone = 0.56 + (tone - 0.56) * 0.62; colour = pow(vTint, vec3(1.0) + vec3(0.35, 0.80, 1.20) * (0.56 - tone) * 1.3) * (0.50 + 0.90 * tone) * (1.0 + vec3(0.12, 0.08, 0.03) * slow);
     shade = kind > 1.5 && kind < 2.5 ? 1.0 : kind < 2.5 ? mix(0.42, 1.0, smoothstep(0.02, 0.62, g.b)) : mix(0.75, 1.0, g.b);
-    if (kind > 1.5 && kind < 2.5) {
+${has.has(LIMED) ? `    if (kind > 1.5 && kind < 2.5) {
       // Here and there the plaster has fallen from the blocks, more of it low down where the wall is damp: what is behind lies deeper, and its edge is broken.
       float f = textureGrad(uStone, vec3(lay * vec2(0.031, 0.062) + 0.13, 2.0), gx * 0.15, gy * 0.15).a * 1.6 + textureGrad(uStone, vec3(lay * vec2(0.09, 0.18) + 0.61, 3.0), gx * 0.43, gy * 0.43).a * 0.55 + (textureGrad(uStone, vec3(lay * vec2(0.5, 1.0), 1.0), gx * 2.4, gy * 2.4).a - 0.5) * 0.10, least = ${f(1.375)} + 0.05 * smoothstep(0.3, 2.2, vPos.y), fw = fwidth(f) + 0.003, off_ = smoothstep(least - fw, least + fw, f);
       if (off_ > 0.0) {
@@ -152,29 +159,27 @@ void main() {
         colour = mix(colour * (1.0 + 0.10 * exp(-abs(f - least) * 60.0)), bare, off_); slope = mix(slope, (s.rg - 0.5) * 3.0 * vHow.w, off_); shade = mix(1.0, mix(0.42, 1.0, smoothstep(0.02, 0.62, s.b)) * (1.0 - 0.55 * edge2), off_);
       } else colour *= 1.0 + 0.10 * exp(-abs(f - least) * 40.0);
     }
-    // What is carved of one piece is still made of pieces, set end to end.
+` : ""}    // What is carved of one piece is still made of pieces, set end to end.
     if (vHow.y > 0.0) { float x = lay.x / vHow.y, d = abs(fract(x) - 0.5), wj = fwidth(x) , gap = smoothstep(0.5 - 0.005 - 1.2 * wj + 0.006 * (g.b - 0.5), 0.5 - 0.002, d) * clamp(0.02 / max(wj, 1e-4), 0.0, 1.0); colour *= (1.0 - 0.5 * gap) * (0.93 + 0.14 * fract(sin(floor(x + 0.5) * 91.7) * 437.5)); shade *= 1.0 - 0.3 * gap; }
     // Where people walk and lean the foot of a wall is dark and greasy, and sand lies in the corner.
     if (abs(n.y) < 0.5 && vPos.y < 1.2 && vPos.y > -0.5) colour *= mix(${look.foot ?? "vec3(0.66, 0.60, 0.53)"}, vec3(1.0), smoothstep(0.0, 0.55 + 1.3 * (g.a - 0.3), vPos.y));
-  } else if (skin == ${PAINTED}) {
-    // A picture on old plaster (or knotted into a carpet): its colours, and the relief of what it is painted on.
+`], [has.has(PAINTED), `skin == ${PAINTED}`, `    // A picture on old plaster (or knotted into a carpet): its colours, and the relief of what it is painted on.
     // (What lies on the floor is knotted: near by every knot has one colour, a round back and its own bath.)
     bool wool = vPos.y < 0.05 && n.y > 0.9; vec2 spot = lay; float knots = 0.0, bath = 0.5; vec2 round_ = vec2(0.0);
     if (wool) { vec2 N_ = vHow.y < 1.5 ? vec2(820.0, 610.0) : vec2(352.0, 398.0); float px = 1.0 / max(max(length(dFdx(lay * N_)), length(dFdy(lay * N_))), 1e-4); knots = smoothstep(1.6, 4.5, px); vec2 k = lay * N_, i = floor(k); round_ = fract(k) - 0.5; spot = mix(lay, (i + 0.5) / N_, knots); bath = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453); }
     colour = textureGrad(uPaint, vec3(spot, vHow.y), lx, ly).rgb * vTint; vec2 q = vPos.y > 0.05 ? vec2(vPos.x + vPos.z, vPos.y) * 0.21 : lay * 9.0; vec2 qx = dFdx(q), qy = dFdy(q);
     g = textureGrad(uStone, vec3(q * vec2(1.0, 2.0), 2.0), qx * vec2(1.0, 2.0), qy * vec2(1.0, 2.0)); slope = (g.rg - 0.5) * 1.6 * vHow.w; T = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-4, 0.0, 0.0)); B = normalize(cross(n, T)); colour *= wool ? 0.92 : 0.62 + 0.62 * g.a;
     if (wool) { slope = slope * 0.5 + round_ * 1.5 * knots; colour *= 1.0 + knots * ((bath - 0.5) * 0.34 - 0.30 * smoothstep(0.30, 0.52, max(abs(round_.x), abs(round_.y)))); }
-  } else if (skin == ${WOVEN}) {
-    // Threads across and along; near by one sees them, from farther off only that it is no smooth thing. Stripes, if it has any, are of the same wool in another bath.
+`], [has.has(WOVEN), `skin == ${WOVEN}`, `    // Threads across and along; near by one sees them, from farther off only that it is no smooth thing. Stripes, if it has any, are of the same wool in another bath.
     vec2 q = lay * 210.0; float fine = clamp(0.55 / max(max(length(lx), length(ly)) * 210.0, 1e-3) - 0.35, 0.0, 1.0); vec2 c = sin(q * 3.14159); slope = vec2(cos(q.x * 3.14159) * sign(c.y), cos(q.y * 3.14159) * sign(c.x)) * 0.35 * fine; g = textureGrad(uSkins, vec3(lay * 1.3, 1.0), lx * 1.3, ly * 1.3);
     // (Yarn spun by hand is now thick, now thin, along and across; and the dye has taken here better than there.)
     vec2 ta = lay * vec2(1.7, 23.0), tb = lay * vec2(23.0, 1.7); float yarn = textureGrad(uSkins, vec3(ta, 1.0), lx * vec2(1.7, 23.0), ly * vec2(1.7, 23.0)).a + textureGrad(uSkins, vec3(tb, 1.0), lx * vec2(23.0, 1.7), ly * vec2(23.0, 1.7)).a - 1.0, dye = textureGrad(uStone, vec3(lay * 0.43 + 0.2, 3.0), lx * 0.43, ly * 0.43).a - 0.5; colour *= (1.0 + 0.55 * yarn) * (1.0 + 0.45 * dye);
     slope += (g.rg - 0.5) * 0.7; colour *= (0.72 + 0.5 * g.a) * (1.0 - 0.22 * fine * (0.5 + 0.5 * c.x * c.y)); if (vHow.y > 0.0) { float s = lay.y / vHow.y, d = abs(fract(s) - 0.5), w2 = fwidth(s) + 0.01, thin = smoothstep(0.035 + w2, 0.035, abs(d - 0.36)), broad = smoothstep(0.16 + w2, 0.16 - w2, d); colour = mix(colour, mix(colour * 0.42, vec3(0.62, 0.55, 0.43) * (0.72 + 0.5 * g.a), step(0.10, dot(vTint, vec3(-0.5, -0.3, 0.0)) + 0.32)), max(broad * 0.85, thin)); }
-  } else { vec2 q = lay / vHow.y; g = texture(uSkins, vec3(q, vHow.x)); slope = (g.rg - 0.5) * 1.5 * vHow.w; colour *= (0.80 + 0.40 * g.a) * mix(0.78, 1.0, clamp(g.b * 1.3, 0.0, 1.0)); }
-  if (slabs || stones) { // (Their edges are broken, not drawn.)
+`], [has.has(1) || has.has(2) || has.has(3), "", `    vec2 q = lay / vHow.y; g = texture(uSkins, vec3(q, vHow.x)); slope = (g.rg - 0.5) * 1.5 * vHow.w; colour *= (0.80 + 0.40 * g.a) * mix(0.78, 1.0, clamp(g.b * 1.3, 0.0, 1.0));
+`]])}${rings || laid ? `  if (slabs || stones) { // (Their edges are broken, not drawn.)
     float ragged = 0.020 * (g.b - 0.55), d = min(e_.x, e_.y) + ragged, gap = 1.0 - smoothstep(0.006, 0.008 + 1.5 * w_, d), fade = clamp(0.03 / w_, 0.0, 1.0), rim = (1.0 - smoothstep(0.0, 0.055, d)) * fade, a = turnOf(vPos.zx);
     colour *= 1.0 - 0.55 * gap * fade; shade *= 1.0 - 0.35 * gap * fade; smooth_ *= 1.0 - gap; tilt = (e_.x < e_.y ? (stones ? vec3(1.0, 0.0, 0.0) : vec3(cos(a), 0.0, -sin(a))) * sign(fract(u_) - 0.5) : stones ? vec3(0.0, 0.0, 1.0) * sign(fract((lay.y - slab * 13.0) / 0.62) - 0.5) : vec3(sin(a), 0.0, cos(a)) * sign(fract(r_ / 1.15) - 0.5)) * rim * 0.30 + vec3(slab - 0.5, 0.0, fract(slab * 7.0) - 0.5) * 0.03; }
-${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + tilt);
+` : ""}${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + tilt);
   // What has been worked out, turned to the relief by the direction it mostly comes from.
   ${moves ? `vec3 sd = uProbe[1], ld = uProbe[3], m = N - n, sky = shone(N, uProbe[0], sd) * uSkyTint, lamps = shone(N, uProbe[2], ld) * uLampTint, sun = uProbeSun * uSunTint_ * 0.9;` : `vec2 both = texture(uLight, vLight).rg; vec4 hue = texture(uHue, vLight); hue /= max(1.0 - hue, 0.02); both *= both * uScale.xy;
   vec3 s = vec3(hue.x, 1.0, hue.y) * both.x / (0.6 + 0.3 * hue.x + 0.1 * hue.y), l = vec3(hue.z, 1.0, hue.w) * both.y / (0.6 + 0.3 * hue.z + 0.1 * hue.w), sd = texture(uWays, vLight).rgb * 2.0 - 1.0, ld = texture(uWays2, vLight).rgb * 2.0 - 1.0, m = N - n;
@@ -201,15 +206,15 @@ ${look.own?.stuff ?? ""}  vec3 N = normalize(n - (T * slope.x + B * slope.y) + t
   // Holes in dome or wall are panes of old glass before a bright sky.
   { if (${look.panes}) { vec2 h = hole(vPos); float w = 0.7 * length(fwidth(vPos)) + 0.012, in_ = smoothstep(h.y + w, h.y - w, h.x); vec3 look = -v; float glare = pow(max(dot(look, uSunAt), 0.0), 60.0);
     c = mix(c * mix(1.0, 0.55, smoothstep(h.y + 0.14, h.y, h.x)), (uSkyTint * 0.85 + uSunTint_ * 0.55 * glare) * (0.8 + 0.4 * g.a), in_); } }
-  if (vHow.z > 0.99) {
+${water ? `  if (vHow.z > 0.99) {
     // Still water: the wall and the vault stand in it upside down, and tremble a little.
     vec2 w = vPos.xz; float t = uSeconds; vec3 W = normalize(vec3(0.010 * sin(w.x * 9.0 + t * 0.9) + 0.007 * sin(w.y * 17.0 - t * 1.3 + w.x * 5.0), 1.0, 0.010 * sin(w.y * 8.0 - t * 0.8) + 0.007 * sin(w.x * 15.0 + t * 1.1))), M = reflect(-v, W); float f0 = 0.10 + 0.90 * pow(1.0 - max(dot(W, v), 0.0), 3.4); vec3 seen = (sky + lamps) * 0.55 * vec3(0.80, 0.74, 0.62);
     if (uPool.w > 0.5) { vec2 o = w - uPool.xy, d = M.xz; float A = dot(d, d) + 1e-6, B = dot(o, d), C = dot(o, o) - uPool.z * uPool.z, h = (-B + sqrt(max(B * B - A * C, 0.0))) / A; vec3 q = vPos + M * h; float turn = turnOf(vec2(q.z - uPool.y, q.x - uPool.x)), at = 1.0 - mod(turn - 3.14159265 - 0.255, 6.2831853) / (6.2831853 - 0.51); if (q.y > 0.36 && q.y < 2.76 && at > 0.0) seen = textureLod(uPaint, vec3(fract(at * 3.0), (q.y - 0.36) / 2.4, 3.0 + floor(at * 3.0)), 1.0).rgb * (sky + lamps) * 1.1; }
     c = c * (1.0 - f0) * 0.6 + seen * f0 + smooth_ * lamps * pow(max(dot(M, normalize(ld + 1e-4)), 0.0), 300.0) * 6.0;
   }
-${moves ? "" : look.own?.still ?? ""}${look.own?.last ?? ""}  oColour = vec4(max(c, 0.0), 1.0);
+` : ""}${moves ? "" : look.own?.still ?? ""}${look.own?.last ?? ""}  oColour = vec4(max(c, 0.0), 1.0);
 }
-`;
+`; };
 
 /** The same for what moves: `uPlace` puts it into the room. */
 export const movingVertex = (look: Look): string => /* glsl */`

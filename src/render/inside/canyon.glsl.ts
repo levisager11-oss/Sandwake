@@ -195,6 +195,7 @@ export const STUFF = /* glsl */`
   // (Small things take their light from the air of the room: here all of it has been thrown back by red rock.)
   if (vGlow.w > 2.5) colour *= LOOSE_;
 #endif
+#ifndef MOVES // (Rock, lime, skeins on their bars, mud: none of it is on anything that moves.)
   if (skin == 10 || skin == 13 && vHow.z > 0.0305 && vHow.z < 0.0315) {
     // (What the stone tool made is one grey rock; here every bed gets its colour, a little uneven, and the rain has drawn dark skins down over some of it.)
     // (On top of a ledge, where a picture that hangs on the wall would be drawn out into stripes, it is worn stone, seen from above.)
@@ -209,23 +210,29 @@ export const STUFF = /* glsl */`
       colour *= mix(1.0, 0.16, step(6.0, vPos.x) * smoothstep(1.05, 0.15, length((vPos.zy - vec2(HEARTH, 2.45)) * vec2(0.75, 0.9 - 0.25 * step(2.45, vPos.y))) + 0.5 * w2));
     }
 #endif
-  } else if (skin == 15 && vHow.z > 0.065 && vHow.z < 0.075) {
+  } else
+#endif
+  if (skin == 15 && vHow.z > 0.065 && vHow.z < 0.075) {
     float near = smoothstep(0.75, 0.25, px_ / vHow.y); vec4 w = withies(lay, vHow.y); slope = w.xy * near * vHow.w; colour = vTint * mix(1.0, w.w, 0.75 * near + 0.1) * (0.82 + 0.4 * g.a); shade = mix(0.62, w.z, near);
   } else if (skin == 15 && vHow.z > 0.045 && vHow.z < 0.055) {
     float s = 0.020, near = smoothstep(0.9, 0.3, px_ / s), a = lay.x / s + lay.y / 0.028, r = fract(a) - 0.5; slope = vec2(-r * 1.6, -r * 1.2) * near; colour = vTint * (0.8 + 0.4 * g.a) * mix(0.8, 0.5 + 0.6 * sqrt(max(0.0, 1.0 - 3.6 * r * r)), near);
-  } else if (skin == 15 && vHow.z > 0.085 && vHow.z < 0.095) {
+  }
+#ifndef MOVES
+  else if (skin == 15 && vHow.z > 0.085 && vHow.z < 0.095) {
     // A skein: hundreds of threads side by side, some drawn tighter than others.
     // (They lie in strands, no two of them as thick; a thread is wound round all of them, so that they stay together.)
     vec2 a = vec2(2.7, 0.19), b = vec2(8.3, 0.41); float s1 = textureGrad(uSkins, vec3(lay * a, 1.0), lx * a, ly * a).a - 0.5, s2 = textureGrad(uSkins, vec3(lay * b + 0.3, 1.0), lx * b, ly * b).a - 0.5, near = smoothstep(0.0040, 0.0012, px_), thick = smoothstep(0.020, 0.005, px_), r = sin(lay.x * 1100.0 + s1 * 14.0 + lay.y * 30.0), w = lay.x * 84.0 + s1 * 9.0 + 1.1 * sin(lay.y * 4.0 + lay.x * 3.0), cut = pow(0.5 + 0.5 * cos(w), 6.0), tie = smoothstep(0.013 + px_, 0.009, abs(lay.y - 0.585 - 0.006 * sin(lay.x * 9.0)));
     colour = vTint * (1.0 + 0.9 * s1 + 0.9 * s2 * thick) * (0.97 + 0.12 * r * near) * (1.0 - 0.50 * cut * thick); colour = mix(colour, vec3(0.70, 0.60, 0.45) * (0.8 + 0.4 * r * near + 0.6 * s2), 0.85 * tie); slope = vec2(1.2 * s1 + 1.6 * s2 * thick + 0.35 * r * near - 0.9 * cut * sin(w) * thick, 0.8 * tie * sin((lay.y - 0.585) * 200.0)); shade *= 1.0 - 0.25 * cut * thick;
-  } else if (skin == 15 && vHow.z > 0.105 && vHow.z < 0.115) {
+  }
+#endif
+  else if (skin == 15 && vHow.z > 0.105 && vHow.z < 0.115) {
     vec2 a = vec2(0.31, 5.3); float s1 = textureGrad(uSkins, vec3(lay * a, 1.0), lx * a, ly * a).a - 0.5, near = smoothstep(0.0036, 0.0012, px_), r = sin(lay.y * 900.0 + lay.x * 40.0 + s1 * 6.0), turns = lay.y * 330.0 + 3.0 * sin(lay.x * 6.0) + s1 * 5.0, thick = smoothstep(0.012, 0.004, px_); colour = vTint * (1.0 + 0.9 * s1) * (0.92 + 0.22 * r * near) * (1.0 + 0.26 * sin(turns) * thick); slope = vec2(0.0, 1.2 * s1 + 0.5 * r * near + 0.8 * cos(turns) * thick);
   } else if (skin == 14 && vHow.z < 0.001) {
     // Woven, not painted: the threads of the warp stand out as ribs, and every shoot of wool has had a bath of its own.
     float rib = 0.0052, near = smoothstep(1.1, 0.35, px_ * WIDE / rib), a = lay.x * WIDE / rib, row = lay.y * HIGH / 0.0026, bath = fract(sin(floor(row * 0.11) * 12.9898) * 43758.5453) - 0.5, spun = textureGrad(uSkins, vec3(lay * vec2(3.0, 40.0), 1.0), lx * vec2(3.0, 40.0), ly * vec2(3.0, 40.0)).a - 0.5;
     slope = slope * 0.35 + vec2(-0.75 * sin(6.2831853 * a), 0.25 * sin(6.2831853 * (row + 0.5 * floor(a)))) * near; colour *= 1.42 * (1.0 + 0.10 * bath + 0.34 * spun) * (1.0 - near * (0.34 * (0.5 - 0.5 * cos(6.2831853 * a)) + 0.12 * (0.5 - 0.5 * cos(6.2831853 * (row + 0.5 * floor(a))))));
   }
-#ifdef HURDLE
+#if defined(HURDLE) && !defined(MOVES)
   if (skin == 12) {
     // Mud on wicker: here thicker, there thinner, brown where rain has run in over a sill; and where a piece has dropped off one sees what holds it.
     vec2 a = vec2(0.23, 0.31), b = vec2(1.3, 1.9), r = vec2(0.52, 0.055), e = vec2(0.115, 0.175); float slow = textureGrad(uStone, vec3(lay * a, 3.0), lx * a, ly * a).a - 0.5, mid = textureGrad(uStone, vec3(lay * b, 3.0), lx * b, ly * b).a - 0.5, run = textureGrad(uStone, vec3(lay * r, 3.0), lx * r, ly * r).a, off_ = textureGrad(uStone, vec3(lay * e + 0.37, 3.0), lx * e, ly * e).a + 0.17 * mid + 0.10 * slow;
@@ -236,6 +243,7 @@ export const STUFF = /* glsl */`
 `;
 /** The gaps between the boards of the lowest floor, all of it that hangs in the air: they are as deep as the boards are thick, and light comes up through every one of them. Whoever looks along a gap looks down through it; aslant one sees only the edge of the next board, on which some of that light lies; where a joist lies below, nothing. (Only at one's feet: from farther off a bright line on the floor looks like a mistake.) */
 const GAPS = /* glsl */`
+#ifndef MOVES
   if (skin == 11 && n.y > 0.9 && abs(vPos.y) < 0.02 && vPos.x < 3.4 && vPos.z < ${f(CLEFT.south)}) {
     float a = lay.y / 0.2, j = floor(a + 0.5), off = (a - j) * 0.2, h = fract(sin(j * 12.9898) * 43758.5453), w = 0.0026 + 0.0026 * h + 0.0014 * sin(vPos.z * 0.8 + j * 2.4), px2 = max(gap_, 0.0005), here = clamp((w + px2 * 0.5 - abs(off)) / px2, 0.0, 1.0) * min(1.0, 2.0 * w / px2);
     if (here > 0.0) { float shift = -dot(v, normalize(B)) / max(v.y, 0.08) * 0.040, through_ = clamp(1.0 - abs(shift) / (2.0 * w), 0.0, 1.0) * smoothstep(3.2, 1.8, dist), joist = smoothstep(0.62, 0.68, abs(fract((vPos.z + 0.35) / 1.45) - 0.5) * 1.45); vec3 below = glimpse(vPos, -v) * OUT;
@@ -245,6 +253,7 @@ const GAPS = /* glsl */`
   if (skin == 10) { float in_ = atFront(vPos.xz).y, out_ = vPos.y < -0.3 ? 1.0 : step(in_, -0.45);
     vec3 q = vPos - uSunAt * vPos.y / max(uSunAt.y, 0.02), rock = mix(colour, dot(colour, vec3(0.35, 0.50, 0.15)) * vec3(1.46, 0.88, 0.62), 0.60) * (0.45 + 1.0 * g.a) * thinBeds(vPos.y + heave(vPos.xz) + 0.25 * (g.b - 0.5), bw_ * 0.8, 0.62); float free = vPos.y > -0.3 ? 1.0 : uSunAt.y > 0.0 && uSunAt.x < 0.0 ? smoothstep(0.4, -0.6, atFront(q.xz).y) : 0.0, open = vPos.y > -0.3 || in_ < 0.0 ? 1.0 : 0.16 + 0.44 * smoothstep(-1.0, -10.0, vPos.y) + 0.25 * max(n.y, 0.0);
     c = mix(c, rock * shade * (uSkyTint * (0.50 + 0.30 * N.y) * open + uSunTint_ * (0.055 * open + 0.55 * free * max(dot(N, uSunAt), 0.0))) * OUT * dusk(), out_); }
+#endif
   if (uOpened > 0.0 && atFront(vPos.xz).y > -0.2) { vec3 q = MOUTH - vPos; float e = dot(q, q); c += colour * shade * daylight() * (0.25 + 0.75 * max(dot(N, q) / sqrt(e), 0.0)) * 1.7 / (e + 1.1) * smoothstep(-0.3, 0.6, vPos.z - ${f(CLEFT.north)}); }
   c += air(uEyeAt, -v, dist);
 `;
@@ -263,13 +272,15 @@ const TIDES = /* glsl */`
 const MARKS = /* glsl */`  if (skin == 15 && vHow.z > 0.045 && vHow.z < 0.055) { bool runs = vLight.x > 0.0 && abs(vPos.z - 1.80) < 0.11 && vPos.x > ${f(WHEEL.x + WHEEL.r - 0.05)} && vPos.x < ${f(WINCH.x - 0.05)} && vPos.y > 1.05; if (runs || vLight.x == 0.0) { float m = abs(fract((lay.x + (runs ? uWound * ${f(2.9 / 1.1 / Math.PI / 2)} : 0.0)) / 1.45) - 0.5) * 1.45, e = 0.004 + px_, on = smoothstep(0.052 + e, 0.052 - e, m), t = 0.5 + 0.5 * sin(lay.x * 900.0); colour = mix(colour, vec3(0.46, 0.050, 0.030) * (0.75 + 0.5 * mix(0.5, t, smoothstep(0.004, 0.001, px_))), on); shade = mix(shade, 1.0, 0.5 * on); } }
 `;
 /** In the wall of the hall, on the way to the cave: rock that has its colour at the edge of the arch, and has lost it where the cave begins. */
-const MOUTH_ROCK = `  if (skin == 10 && vPos.y > ${f(L3 - 0.1)} && vPos.z < ${f(CLEFT.north + 0.05)} && vPos.z > ${f(CLEFT.north - 0.9)} && abs(vPos.x - ${f(HATCH.x)}) < 0.75) { float blot = textureGrad(uStone, vec3(lay * vec2(0.9, 1.7), 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a - 0.5, far_ = smoothstep(${f(CLEFT.north + 0.05)}, ${f(CLEFT.north - 0.68)}, vPos.z + 0.55 * blot); colour = mix(colour, paleRock(colour, vPos.y - ${f(L3)}, g.a), 0.90 * far_); shade = mix(shade, 1.0, 0.65 * far_); slope *= 1.0 - 0.45 * far_; }
+const MOUTH_ROCK = `#ifndef MOVES
+  if (skin == 10 && vPos.y > ${f(L3 - 0.1)} && vPos.z < ${f(CLEFT.north + 0.05)} && vPos.z > ${f(CLEFT.north - 0.9)} && abs(vPos.x - ${f(HATCH.x)}) < 0.75) { float blot = textureGrad(uStone, vec3(lay * vec2(0.9, 1.7), 3.0), lx * vec2(0.9, 1.7), ly * vec2(0.9, 1.7)).a - 0.5, far_ = smoothstep(${f(CLEFT.north + 0.05)}, ${f(CLEFT.north - 0.68)}, vPos.z + 0.55 * blot); colour = mix(colour, paleRock(colour, vPos.y - ${f(L3)}, g.a), 0.90 * far_); shade = mix(shade, 1.0, 0.65 * far_); slope *= 1.0 - 0.45 * far_; }
+#endif
 `;
 /** How things look that stand out there: for whoever draws them as forms. */
 export const CANYON_HAZE = BEDS + OPEN;
 export const CANYON_OUT = BEDS + OPEN + OUTSIDE, CANYON_AIR = SHAFTS, CANYON_SUN = SUN;
 /** `WIDE`, `HIGH`: how large the pictures hang there (m). */
-export const HALL: Look = {
+export const HALL: Look = { moving: [2, 3, 13, 14, 15],
   sun: SUN, many: MANY, uniforms: () => ({ uOpened: { value: 0 }, uWound: { value: 0 }, uHung: { value: Array.from({ length: 6 }, () => new Vector4()) } }), within: "p.x < 7.0 && p.z > -6.1 && p.z < 8.4", dust: 0.0042, ends: "smoothstep(-0.2, 0.1, vW.y)", panes: "false", stones: "canyon", paints: "canyon",
   reach: (x, y, z, _t, room) => { const [, o] = ofFront(x, z); void room; return x > 6.5 || z < -6.4 || z > 6.2 || o < 0 || Math.abs(y - L2) < 0.12 && floorAt(x, z, L2) === L2 || Math.abs(y - L3) < 0.12 && floorAt(x, z, L3) === L3; },
   own: { head: "#define LOOSE_ vec3(1.30, 1.02, 0.74)\n#define HURDLE\n#define LIME\n#define HEARTH " + f(KITCHEN.z) + "\n#define WIDE 6.4\n#define HIGH 3.2\n" + WITHIES + BEDS + PALE_ROCK + OPEN + SHAFTS + "uniform float uWound;\n", stuff: STUFF + MOUTH_ROCK + MARKS + "  float gap_ = length(vec2(lx.y, ly.y));\n", last: GAPS,

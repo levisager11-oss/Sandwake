@@ -8,7 +8,7 @@ import type { Light } from "../api";
 import { clouds } from "./clouds";
 import { LOOKS, PLAIN } from "./looks";
 import { PROBE } from "./probe.glsl";
-import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, roomFragment, roomVertex, STEAM_FRAGMENT, STEAM_VERTEX, type Look } from "./room.glsl";
+import { beamFragment, BEAM_VERTEX, FIRE_FRAGMENT, FIRE_VERTEX, FLAME_FRAGMENT, FLAME_VERTEX, movingVertex, roomFragment, roomVertex, STEAM_FRAGMENT, STEAM_VERTEX, EVERYTHING, holds, type Holds, type Look } from "./room.glsl";
 import { numbersOf, paints, picture, quarry, tiled } from "./stuff";
 
 interface Told { grid: [number, number, number]; tops: [number, number, number]; side: number; sum: number; points: number; wide: number; rows: number; sky: number; lamps: number; sun: number; /** What usually falls on a wall: daylight, light of the lamps. */ usual: [number[], number[]] }
@@ -35,6 +35,9 @@ export type Steps<T> = Generator<boolean, T>;
 const HOLES = 3, VEILS = 4;
 const glows = { transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneFactor } as const;
 
+/** What lies in all rooms of a house that look like this one: they share a shader. */
+function lies(house: House, look: Look): Holds { const mine = roomFragment(look); return holds(house.parts.filter((p) => roomFragment(LOOKS[p.name] ?? PLAIN) === mine).flatMap((p) => p.room.surfaces)); }
+
 export function* raisePart(house: House, k0: number, skins: Texture, over: () => boolean): Steps<Shown> {
   const { name, room, turn, x: x0 = 0, z: z0 = 0 } = house.parts[k0], hall = k0 === 0, look: Look = LOOKS[name] ?? PLAIN, SIDE = room.side, H = SIDE / 2; let failed: unknown = null; const box_: { got: Got | null } = { got: null };
   void (async () => {
@@ -59,7 +62,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
   const things: Mesh[] = [], fresh: Group[] = []; let raised = false; const late = (o: Object3D): void => { if (!raised) { group.add(o); return; } const h = new Group(); h.visible = h.matrixAutoUpdate = false; h.matrixWorldNeedsUpdate = true; h.add(o); group.add(h); fresh.push(h); }, add = (m: Mesh, order: number): Mesh => { m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = order; late(m); things.push(m); return m; };
   const points = built.position.length / 3, sun = new BufferAttribute(new Float32Array(points * 3), 3); sun.usage = 35048;
   const geometry = (b: typeof built): BufferGeometry => { const g = new BufferGeometry(); g.setAttribute("position", new BufferAttribute(b.position, 3)); g.setAttribute("normal", new BufferAttribute(b.normal, 3)); g.setAttribute("aLight", new BufferAttribute(b.light, 2)); g.setAttribute("aLay", new BufferAttribute(b.lay, 2)); g.setAttribute("aHang", new BufferAttribute(b.hang, 1)); g.setAttribute("aTint", new BufferAttribute(b.tint, 3)); g.setAttribute("aHow", new BufferAttribute(b.how, 4)); if (b.glow) g.setAttribute("aGlow", new BufferAttribute(b.glow, 4)); g.setIndex(new BufferAttribute(b.index, 1)); return g; };
-  { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: roomVertex(look), fragmentShader: roomFragment(look), side: 2, defines: built.glow ? { GLOWS: 1 } : {} })), 0); yield false; }
+  { const g = geometry(built); g.setAttribute("aSun", sun); add(new Mesh(g, new ShaderMaterial({ name: "room", glslVersion: GLSL3, uniforms: own, vertexShader: roomVertex(look), fragmentShader: roomFragment(look, false, lies(house, look)), side: 2, defines: built.glow ? { GLOWS: 1 } : {} })), 0); yield false; }
   // Flames of lamps, and burning wood.
   const corners = new BufferAttribute(new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), 2), quad = (list: readonly number[], wide?: readonly number[]): InstancedBufferGeometry => { const f = new InstancedBufferGeometry(); f.setAttribute("aCorner", corners); f.setIndex([0, 1, 2, 0, 2, 3]); f.setAttribute("aAt", new InstancedBufferAttribute(new Float32Array(list), 4)); if (wide) f.setAttribute("aWide", new InstancedBufferAttribute(new Float32Array(wide), 1)); f.instanceCount = list.length / 4; return f; };
   const small_ = room.lamps.filter((l) => !l.fire), fires = room.lamps.filter((l) => l.fire), head = "precision highp float; uniform mat4 viewMatrix, projectionMatrix, uRoom;\n";
@@ -123,7 +126,7 @@ export function* raisePart(house: House, k0: number, skins: Texture, over: () =>
     moving(surfaces, many = 0) {
       const plain = geometry((() => { const w = raise({ surfaces: surfaces as Surface[] }, 256); for (;;) { const s = w.next(); if (s.done) return s.value; } })()), each = many ? new InstancedBufferAttribute(new Float32Array(many * 3), 3) : null; let g: BufferGeometry = plain; if (each) { const q = new InstancedBufferGeometry(); for (const k of Object.keys(plain.attributes)) q.setAttribute(k, plain.getAttribute(k)); q.setIndex(plain.index); q.setAttribute("aPut", each); q.instanceCount = many; each.usage = 35048; g = q; }
       const one = (more?: Record<string, IUniform>): Moving => { const probe = [0, 1, 2, 3].map(() => new Vector3()), sunny = new Vector3(), place_ = new Matrix4();
-      const mesh = add(new Mesh(g, new ShaderMaterial({ name: "moves", glslVersion: GLSL3, uniforms: { ...own, ...more, uPlace: { value: place_ }, uProbe: { value: probe }, uProbeSun: { value: sunny } }, vertexShader: movingVertex(look), fragmentShader: roomFragment(look, true), side: 2, defines: { MOVES: 1, ...(many ? { MANY: 1 } : {}), ...(plain.getAttribute("aGlow") ? { GLOWS: 1 } : {}) } })), 0);
+      const mesh = add(new Mesh(g, new ShaderMaterial({ name: "moves", glslVersion: GLSL3, uniforms: { ...own, ...more, uPlace: { value: place_ }, uProbe: { value: probe }, uProbeSun: { value: sunny } }, vertexShader: movingVertex(look), fragmentShader: roomFragment(look, true, look.moving && surfaces.every((s) => look.moving!.includes(s.stuff.skin)) ? { skins: new Set(look.moving), laid: false, water: false } : EVERYTHING), side: 2, defines: { MOVES: 1, ...(many ? { MANY: 1 } : {}), ...(plain.getAttribute("aGlow") ? { GLOWS: 1 } : {}) } })), 0);
       return { mesh, each, twin: one, put(m, at) { place_.copy(m); mesh.matrix.copy(m); mesh.matrixWorldNeedsUpdate = true; const p = place(...at); for (let k = 0; k < 4; k++) probe[k].set(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]); sunny.setScalar(p[12]); } }; }; return one();
     },
     dispose() { for (const m of things) { m.geometry.dispose(); (m.material as ShaderMaterial).dispose(); } for (const m of maps) m.dispose(); group.clear(); group.removeFromParent(); },

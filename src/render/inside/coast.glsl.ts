@@ -30,22 +30,26 @@ vec3 skyward(vec3 d, float sharp) {
   if (sharp > 0.5) { vec2 q = d.xz / (up + 0.10); float veil = cloud(q * vec2(0.55, 1.3) + 3.0) * 0.6 + cloud(q * vec2(1.3, 3.1) + 9.0) * 0.4; c *= 1.0 + 0.34 * smoothstep(0.45, 0.85, veil) * (1.0 - low * 0.6); }
   return c + uSunTint_ * step(0.0, uSunAt.y) * (0.030 * low * pow(to, 5.0) + 0.050 * pow(to, 24.0) + 0.35 * pow(to, 400.0) + (uSunTint_.b > uSunTint_.r ? 0.20 * smoothstep(0.99550, 0.99575, to) * (0.75 + 0.45 * cloud(d.xy * 26.0 + d.z * 9.0)) : 9.0 * smoothstep(0.99985, 0.99995, to)) * sharp); // (the great pale moon, or the sun)
 }
-/** What one sees from a place in some direction over the sea. */
+/** What one sees from a place in some direction over the sea. (The sky stands in it only twice, for whatever is called is copied there: once for the haze, once for what is seen, over the horizon or in the water.) */
 vec3 overSea(vec3 from, vec3 d) {
-  vec3 flat_ = normalize(vec3(d.x, 0.004, d.z)), haze = skyward(flat_, 0.0); vec3 c; float off = 0.0;
-  if (d.y > -0.0012) {
-    c = skyward(d, 1.0);
-    // Far out some rocks stand in the water, paler than one would think.
-    float a = turnOf(vec2(-d.z, d.x)); vec3 at = vec3(-0.62, 0.31, 1.02), wide = vec3(0.060, 0.034, 0.085), high = vec3(0.034, 0.023, 0.041), x = (a - at) / wide, jag = 0.5 + 0.5 * sin(a * vec3(41.0, 67.0, 33.0) + vec3(1.0, 2.6, 0.4)) * sin(a * vec3(97.0, 143.0, 71.0) + 1.0), fine3 = abs(sin(a * vec3(263.0, 391.0, 217.0)) * sin(a * vec3(611.0, 503.0, 459.0) + 2.0)), top = high * (1.0 - pow(abs(x), vec3(2.6))) * (0.36 + 0.72 * jag * jag + 0.20 * fine3); float rock = smoothstep(-0.0015, 0.0015, max(top.x, max(top.y, top.z)) - d.y);
-    c = mix(c, mix(uSkyTint * vec3(0.34, 0.37, 0.42), haze, 0.52), rock);
-  } else {
-    float t = (from.y + ${f(LOW)}) / -d.y; off = t; vec2 p = from.xz + d.xz * t; float s = uSeconds, fine = exp(-t * 0.020), mid = exp(-t * 0.0045);
+  vec3 flat_ = normalize(vec3(d.x, 0.004, d.z)), haze = skyward(flat_, 0.0), c, n = vec3(0.0, 1.0, 0.0), look = d; float off = 0.0, t = 0.0, fine = 0.0, mid = 0.0, s = uSeconds; vec2 p = vec2(0.0); bool up = d.y > -0.0012;
+  if (!up) {
+    t = (from.y + ${f(LOW)}) / -d.y; off = t; p = from.xz + d.xz * t; fine = exp(-t * 0.020); mid = exp(-t * 0.0045);
     // Waves in five sizes: the farther off, the fewer of them can be told apart.
     vec2 g = 0.045 * vec2(0.31, 0.95) * cos(dot(p, vec2(0.31, 0.95)) * 0.42 + s * 0.9 + 2.0 * cloud(p * 0.06)) + 0.040 * vec2(-0.55, 0.83) * cos(dot(p, vec2(-0.55, 0.83)) * 0.93 + s * 1.35 + 3.0 * cloud(p * 0.11 + 5.0)) * mid;
     // (Their crests are longer than they are broad, and lie across the wind.)
     vec2 q = vec2(dot(p, vec2(0.92, -0.39)) * 0.42, dot(p, vec2(0.39, 0.92)) * 1.25 - s * 0.75) + 0.7 * cloud(p * 0.35); float o = cloud(q); g += ((cloud(q + vec2(0.0, 0.3)) - o) * vec2(0.39, 0.92) + (cloud(q + vec2(0.3, 0.0)) - o) * vec2(0.45, -0.19)) * 0.52 * mid; q = vec2(dot(p, vec2(0.80, 0.60)) * 1.3, dot(p, vec2(-0.60, 0.80)) * 3.6 - s * 1.5); o = cloud(q); g += (cloud(q + vec2(0.0, 0.3)) - o) * vec2(-0.60, 0.80) * 0.34 * fine;
-    vec3 n = normalize(vec3(-g.x, 1.0, -g.y)), r = reflect(d, n); r.y = abs(r.y) + 0.01; float edge = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0), rough = 0.004 + 0.034 * (1.0 - mid * 0.6 - fine * 0.3);
-    vec3 deep = uSkyTint * vec3(0.040, 0.092, 0.100) + uSunTint_ * max(uSunAt.y, 0.0) * vec3(0.0010, 0.0060, 0.0062) * (0.7 + 0.6 * cloud(p * 0.05)); c = deep * (1.0 - edge) + skyward(normalize(r), 0.0) * edge * 0.92;
+    n = normalize(vec3(-g.x, 1.0, -g.y)); look = reflect(d, n); look.y = abs(look.y) + 0.01; look = normalize(look);
+  }
+  vec3 seen = skyward(look, up ? 1.0 : 0.0);
+  if (up) {
+    c = seen;
+    // Far out some rocks stand in the water, paler than one would think.
+    float a = turnOf(vec2(-d.z, d.x)); vec3 at = vec3(-0.62, 0.31, 1.02), wide = vec3(0.060, 0.034, 0.085), high = vec3(0.034, 0.023, 0.041), x = (a - at) / wide, jag = 0.5 + 0.5 * sin(a * vec3(41.0, 67.0, 33.0) + vec3(1.0, 2.6, 0.4)) * sin(a * vec3(97.0, 143.0, 71.0) + 1.0), fine3 = abs(sin(a * vec3(263.0, 391.0, 217.0)) * sin(a * vec3(611.0, 503.0, 459.0) + 2.0)), top = high * (1.0 - pow(abs(x), vec3(2.6))) * (0.36 + 0.72 * jag * jag + 0.20 * fine3); float rock = smoothstep(-0.0015, 0.0015, max(top.x, max(top.y, top.z)) - d.y);
+    c = mix(c, mix(uSkyTint * vec3(0.34, 0.37, 0.42), haze, 0.52), rock);
+  } else {
+    float edge = 0.02 + 0.98 * pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0), rough = 0.004 + 0.034 * (1.0 - mid * 0.6 - fine * 0.3);
+    vec3 deep = uSkyTint * vec3(0.040, 0.092, 0.100) + uSunTint_ * max(uSunAt.y, 0.0) * vec3(0.0010, 0.0060, 0.0062) * (0.7 + 0.6 * cloud(p * 0.05)); c = deep * (1.0 - edge) + seen * edge * 0.92;
     // The path of the sun: far out one band of light, nearer thousands of sparks.
     vec3 h = normalize(uSunAt - d); float k = max(dot(n, h), 0.02), lean = (1.0 - k * k) / (k * k), shine = exp(-lean / rough) / (rough * 22.0) * step(0.0, uSunAt.y); float spark = cloud(p * 5.0 + s * 1.7) * cloud(p * 7.3 - s * 1.3); shine *= mix(1.0, 9.0 * spark * spark * 3.0, max(fine, 0.55 * mid)); c += uSunTint_ * min(shine, 6.0) * (0.10 + 0.9 * edge);
     float crest = smoothstep(0.70, 0.86, cloud(p * vec2(0.13, 0.34) + s * 0.05) * 0.6 + cloud(p * vec2(0.9, 2.1) + s * 0.4) * 0.4) * mid; c = mix(c, uSkyTint * 0.75 + uSunTint_ * 0.05, 0.40 * crest);
@@ -53,11 +57,11 @@ vec3 overSea(vec3 from, vec3 d) {
   }
   return c + lampOut(from, d, off);
 }
-/** A window of small panes. Each was blown by itself: it sits a little crooked, has waves in it and a tint of its own, and salt in its corners. (lay: where on the window; cell: how large a pane is.) */
-vec3 throughGlass(vec3 at, vec3 v, vec3 T, vec3 B, vec2 lay, vec2 cell, vec4 g) {
-  vec2 q = lay / cell, i = floor(q), w = q - i, e2 = min(w, 1.0 - w) * cell; float a = die(i + 3.0), b = die(i + 17.0), far = distance(at, uEyeAt), e = min(e2.x, e2.y), o = min(e, max(e2.x, e2.y) * 0.45);
-  // (Its waves bend what is behind it, the more the nearer one stands.)
-  vec2 wave = vec2(cloud(lay * vec2(7.0, 2.6) + a * 40.0) - 0.5, cloud(lay * vec2(3.1, 8.0) + b * 40.0) - 0.5) * 0.013 + (vec2(a, b) - 0.5) * 0.034 + (w - 0.5) * (die(i + 29.0) - 0.35) * 0.030; vec3 d = normalize(-v + T * wave.x + B * wave.y), c = overSea(at, d) * ${f(SEEN)};
+/** A window of small panes. Each was blown by itself: it sits a little crooked, has waves in it and a tint of its own, and salt in its corners. (lay: where on the window; cell: how large a pane is.) Its waves bend what is behind it: which way one looks through it. */
+vec3 bentBy(vec3 v, vec3 T, vec3 B, vec2 lay, vec2 cell) { vec2 q = lay / cell, i = floor(q), w = q - i; float a = die(i + 3.0), b = die(i + 17.0); vec2 wave = vec2(cloud(lay * vec2(7.0, 2.6) + a * 40.0) - 0.5, cloud(lay * vec2(3.1, 8.0) + b * 40.0) - 0.5) * 0.013 + (vec2(a, b) - 0.5) * 0.034 + (w - 0.5) * (die(i + 29.0) - 0.35) * 0.030; return normalize(-v + T * wave.x + B * wave.y); }
+/** And what becomes of that (c) on its way through the pane. */
+vec3 throughGlass(vec3 c, vec3 v, vec2 lay, vec2 cell, vec4 g) {
+  vec2 q = lay / cell, i = floor(q), w = q - i, e2 = min(w, 1.0 - w) * cell; float a = die(i + 3.0), b = die(i + 17.0), e = min(e2.x, e2.y), o = min(e, max(e2.x, e2.y) * 0.45); c *= ${f(SEEN)};
   vec3 tint = b > 0.90 ? vec3(0.80, 1.0, 0.92) : a > 0.93 ? vec3(1.0, 0.90, 0.68) : mix(vec3(0.95, 1.0, 0.98), vec3(1.0, 0.98, 0.93), a); c *= tint * (0.86 + 0.14 * b);
   float salt = clamp(0.10 + 0.75 * exp(-o * 26.0) + 0.55 * smoothstep(0.52, 0.85, cloud(lay * 3.1 + 7.0) * 0.65 + cloud(lay * 11.0) * 0.35) + 0.35 * (g.a - 0.5), 0.0, 0.9); vec3 milk = (uSkyTint * 0.62 + uSunTint_ * 0.030 * (0.4 + 1.6 * pow(max(dot(-v, uSunAt), 0.0), 3.0))) * ${f(SEEN)}; c = mix(c, milk, salt * 0.55);
   return c * mix(0.30, 1.0, smoothstep(0.004, 0.022, e));
@@ -71,6 +75,7 @@ vec3 bands(float x) { return clamp(vec3(1.5 - abs(x * 4.0 - 0.9), 1.5 - abs(x * 
 `;
 /** Once the stuff of a place is known: every plank has the paint of the ship it comes from, or what is left of it; limewash is worn off by hands and salt; pitch in the seams of the floor. */
 const STUFF = /* glsl */`
+#ifndef MOVES
   if (vHow.x > 9.5 && vHow.x < 10.5) {
     float row = floor(lay.y / 0.24), way = lay.x / 4.8 + 0.381 * floor(lay.y / 2.4) - fract(mod(row, 10.0) * 0.618 + 0.13), who = die(vec2(floor(way) * 3.0, row)), some = die(vec2(row, floor(way) + 7.0)), dark = step(vTint.r, 0.30);
     vec3 paint = who < 0.12 ? vec3(0.185, 0.270, 0.240) : who < 0.25 ? vec3(0.58, 0.565, 0.51) : who < 0.31 ? vec3(0.245, 0.100, 0.075) : who < 0.40 ? vec3(0.115, 0.170, 0.215) : vec3(0.40, 0.265, 0.115);
@@ -82,16 +87,20 @@ const STUFF = /* glsl */`
     float st = 0.56 + (s.a - 0.56) * 0.7; vec3 bare = pow(vec3(0.335, 0.262, 0.185), vec3(1.0) + vec3(0.35, 0.80, 1.20) * (0.56 - st) * 1.3) * (0.50 + 0.90 * st); colour = mix(colour, bare, off2 * 0.93); slope = mix(slope, (s.rg - 0.5) * 3.0 * vHow.w, off2); shade = mix(shade, mix(0.42, 1.0, smoothstep(0.02, 0.62, s.b)), off2 * 0.8);
     colour += vec3(0.16, 0.165, 0.16) * smoothstep(0.52, 0.75, g.a + 0.25 * smoothstep(1.0, 0.1, high) - 0.1) * smoothstep(1.2, 0.2, high);
   }
+#endif
 `;
 /** At the end: what is no wall at all: the open sea, water under the house, panes. */
 const STILL = /* glsl */`
-  if (vHow.z > 0.96 && vHow.z < 0.97) c = overSea(vPos, -v) * ${f(SEEN * 1.12)};
+  // (The open sea, a clear pane and a dull one: what is seen through all three is worked out in one place.)
+  if (vHow.z > 0.93 && vHow.z < 0.97) {
+    bool open_ = vHow.z > 0.96, dull = !open_ && vHow.z > 0.95; vec2 cell = vHow.y < 0.36 ? vec2(0.3467, 0.4357) : vec2(0.380, 0.3833), at = vLay + vec2(20.0) * cell; vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0)), ty = cross(n, tx), d = open_ || dull ? -v : bentBy(v, tx, ty, at, cell);
+    if (dull) c = (uSkyTint * mix(vec3(1.15, 1.02, 0.86), vec3(1.05), smoothstep(-0.10, 0.06, -v.y)) + uSunTint_ * 0.05 + lampOut(vPos, -v, 0.0)) * ${f(SEEN * 1.15)} * (0.75 + 0.5 * g.a); else { c = overSea(vPos, d); c = open_ ? c * ${f(SEEN * 1.12)} : throughGlass(c, v, at, cell, g); }
+  }
   else if (vHow.z > 0.97 && vHow.z < 0.98) {
     // The water under the house: dark, but for the light that comes in between the piles from the sea.
     vec2 q = vPos.xz; float s2 = uSeconds; vec2 w2 = 0.10 * vec2(cos(q.x * 2.1 + q.y * 0.7 + s2 * 1.1), cos(q.y * 2.4 - q.x * 0.6 - s2 * 0.9)) + (vec2(cloud(q * 2.7 + vec2(s2 * 0.5, 0.3)), cloud(q * 2.7 + vec2(4.0, s2 * 0.6))) - 0.5) * 0.36; vec3 W = normalize(vec3(-w2.x, 1.0, -w2.y)), M = reflect(-v, W); float f0 = 0.03 + 0.97 * pow(1.0 - max(dot(W, v), 0.0), 4.0), side = smoothstep(0.75, 0.10, M.y), lines = net(q * 0.75);
     float day = 0.25 + 0.75 * smoothstep(0.3, 0.8, cloud(q * 0.55 + 3.0)); c = (uSkyTint * vec3(0.045, 0.115, 0.110) + uSunTint_ * max(uSunAt.y, 0.0) * vec3(0.004, 0.015, 0.014)) * (0.25 + 0.75 * lines) * day * ${f(SEEN)} + uSkyTint * vec3(0.92, 1.0, 1.0) * (0.03 + 1.15 * side * side) * f0 * ${f(SEEN)} + lamps * 0.22 * f0;
   }
-  else if (vHow.z > 0.93 && vHow.z < 0.96) { vec2 cell = vHow.y < 0.36 ? vec2(0.3467, 0.4357) : vec2(0.380, 0.3833); vec3 tx = normalize(cross(vec3(0.0, 1.0, 0.0), n) + vec3(1e-5, 0.0, 0.0)), ty = cross(n, tx); if (vHow.z > 0.95) c = (uSkyTint * mix(vec3(1.15, 1.02, 0.86), vec3(1.05), smoothstep(-0.10, 0.06, -v.y)) + uSunTint_ * 0.05 + lampOut(vPos, -v, 0.0)) * ${f(SEEN * 1.15)} * (0.75 + 0.5 * g.a); else c = throughGlass(vPos, v, tx, ty, vLay + vec2(20.0) * cell, cell, g); }
 `;
 /** And brass, and balls of glass. */
 const LAST = /* glsl */`
@@ -99,12 +108,14 @@ const LAST = /* glsl */`
     // Brass: it has hardly a colour of its own, it shows what is round it: here a window, there a flame, and else the dark.
     vec3 sw = normalize(sd + vec3(0.0, 0.25, 0.0)), all = sky + lamps + sun; float k = dot(R, sw) * 0.5 + 0.5, l2 = max(dot(R, normalize(ld + 1e-4)), 0.0), rub = 0.75 + 0.5 * g.a; float streak = 0.55 + 0.9 * smoothstep(0.35, 0.75, cloud(vPos.xy * vec2(3.0, 40.0) + vPos.z * 21.0)); vec3 metal = mix(vTint, vec3(dot(vTint, vec3(0.4, 0.4, 0.2))), 0.22) * 1.25; c = metal * rub * (all * 0.20 + (sky * 5.0 + sun * 2.6) * smoothstep(0.66, 0.97, k + 0.08 * (g.a - 0.5)) * streak + lamps * (3.4 * pow(l2, 12.0) * streak + 0.35 * l2) + sky * 0.9 * smoothstep(0.1, 0.95, R.y) + uSunTint_ * lit * (0.05 + 1.3 * pow(max(dot(R, uSunAt), 0.0), 50.0))) + (sky + lamps) * edge * 0.35;
   }
+#ifndef MOVES
   else if (vHow.z > 0.605 && vHow.z < 0.62) {
     // A ball of glass: in its middle one looks through it, at its rim through a hand's breadth of it, green as the sea; and a window stands in it, small and bent.
     float rim = 1.0 - max(dot(N, v), 0.0); vec3 back = refract(-v, N, 0.72), sw = normalize(sd + vec3(1e-4, 0.12, 0.0)), sx = normalize(cross(vec3(0.0, 1.0, 0.0), sw)), sy = cross(sw, sx), glass = pow(clamp(vTint * 4.2, 0.02, 1.0), vec3(mix(0.45, 1.9, pow(rim, 1.3))));
     vec3 all = sky + lamps + sun, there = all * vec3(0.34, 0.285, 0.22) * (0.55 + 0.45 * back.y) + uSkyTint * ${f(SEEN * 0.8)} * smoothstep(0.70, 0.92, dot(back, sw)); vec2 q = vec2(dot(R, sx), dot(R, sy)) / 0.34, bars_ = abs(fract(q * 1.5) - 0.5); float win = step(0.0, dot(R, sw)) * smoothstep(1.0, 0.86, max(abs(q.x), abs(q.y))) * smoothstep(0.02, 0.09, min(bars_.x, bars_.y) );
     c = there * glass * 1.25 + glass * uSunTint_ * lit * 0.05 * (0.3 + rim) + win * (uSkyTint * ${f(SEEN * 0.34)} + all * 0.4) + lamps * 2.2 * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 120.0) + all * 0.35 * edge + uSunTint_ * lit * 1.4 * pow(max(dot(R, uSunAt), 0.0), 260.0);
   }
+#endif
 `;
 
 // --- The great room ----------------------------------------------------------------------------------------------------------------
@@ -164,7 +175,7 @@ const doorAt = inBay(2)(0, 1.18, shell(1.2)), HALL_STILL = STILL + /* glsl */`
   if (vHow.z < 0.605 || vHow.z > 0.98) c += (colour * shade + smooth_ * 0.10) * fromLens(vPos, N);
 `;
 const [leafL, leafR] = [2, 14].map((k) => inBay(k)(-PLANK_DOOR.half, 0, shell(1)));
-export const COAST_HALL: Look = {
+export const COAST_HALL: Look = { moving: [1, 13],
   sun: HALL_SUN, within: `length(p.xz) < ${f(HALL.r + 0.6)}`, panes: "false", dust: 0.0042, ends: `smoothstep(0.0, 0.5, vW.y) * smoothstep(${f(HALL.r)}, ${f(HALL.r - 0.4)}, length(vW.xz))`, stones: "coast", clouds: true, paints: "coast",
   own: { head: HALL_HEAD, stuff: STUFF, still: HALL_STILL, last: HALL_LAST, moves: { head: "uniform vec2 uLeaf; // how far the plank door stands open (radians), and which it is\n", how: `float k = floor(free) - 5.0; if (abs(k - uLeaf.y) < 0.5) { vec2 o = k < 0.5 ? vec2(${f(leafL[0])}, ${f(leafL[2])}) : vec2(${f(leafR[0])}, ${f(leafR[2])}), d = p.xz - o; float c = cos(uLeaf.x), s = sin(uLeaf.x); p.xz = o + vec2(c * d.x + s * d.y, -s * d.x + c * d.y); }
     // (On the other side, where nothing is, it fills its frame: no line may tell of a door that is none.)

@@ -149,7 +149,7 @@ const UNDER = /* glsl */`  int pool = vPos.y < 0.06 ? poolAt(vPos.xz) : -1;
     } else if (vPos.y < was) { float wet = smoothstep(0.0, 0.45, was - vPos.y + 0.12 * (g.a - 0.6)); c *= mix(1.0, 0.66, wet); c += wet * ((sky + lamps) * 0.16 * pow(1.0 - max(dot(N, v), 0.0), 3.0) + lamps * pow(max(dot(R, normalize(ld + 1e-4)), 0.0), 40.0) * 0.8); }
   }
 `;
-export const SALT_HALL: Look = {
+export const SALT_HALL: Look = { moving: [2, 3, 15],
   sun: PLAIN_SUN, within: `abs(p.x) < ${f(SALT.w + 0.1)}`, stones: "salt", foot: "vec3(0.86, 0.84, 0.81)", windows: true, dust: 0.0042, ends: `smoothstep(${f(SALT.w + 0.02)}, ${f(SALT.w - 0.1)}, abs(vW.x))`, panes: `skin == 11 && vPos.y > ${f(SALT.wall + 0.3)}`,
   reach: (x, y, _z, t) => t > 0.6 && Math.abs(x) > SALT.w || y > SALT.wall && t > 1 && (x / SALT.w) ** 2 + ((y - SALT.wall) / SALT.rise) ** 2 > 1.02,
   comes, deepens, own: { head: WATER + NET + PLATES + SALTED_HEAD, stuff: SALTED + FLOOR, glows: NIGHTLY + PANES, last: LOW_SUN(`abs(vPos.x) > ${f(SALT.w - 0.12)} || vPos.y > ${f(SALT.wall)} || abs(vPos.z) > ${f(SALT.z1 - 0.1)}`) + `#ifndef GLOWS\n${NIGHTLY}#endif\n` + UNDER }, uniforms: () => ({ uWater: { value: Float32Array.from(LEVELS) }, uRuns: { value: 0 } }),

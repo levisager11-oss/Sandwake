@@ -119,7 +119,7 @@ const DRIFTS = /* glsl */`${DRIFT_GLSL}
 /** The drift before the hidden door: \`put.x\` tells how much of it has run out. */
 void many(inout vec3 at, inout vec3 up, vec3 put) { float g = put.x, e = 0.06; at.y = drift(at.x, at.z, g); up = normalize(vec3(drift(at.x - e, at.z, g) - drift(at.x + e, at.z, g), 2.0 * e, drift(at.x, at.z - e, g) - drift(at.x, at.z + e, g))); }
 `;
-export const LEFT_HALL: Look = {
+export const LEFT_HALL: Look = { moving: [1, 2, 3, 13, 15],
   ...PLAIN, sun: NO_SUN, unlit: true, rings: true, panes: "false", dust: 0, ends: "1.0", within: "false", foot: "vec3(0.74, 0.66, 0.56)", many: DRIFTS,
   own: { head: "uniform vec4 uBell;\n" + HALL_HEAD, stuff: DUSTY(HALL_FLOOR) + GREEN, glows: "glows = vec3(0.0);\n", still: "  { vec3 lamp = transpose(mat3(uRoom)) * (uLantern.xyz - uRoom[3].xyz); dark_ = past(vPos + n * 0.03, lamp); }\n", last: HALL_LAST + "  if (broken_ < 0.0) c = chimney(vPos, -v);\n", moves: SWAYS },
   uniforms: () => ({ ...lanternUniforms }),

@@ -48,7 +48,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put_) {
   bool link = at.z < 0.036; vec3 put = along(put_.x + (link ? at.y : 0.0)); float c = cos(put.z), s = sin(put.z); if (link) at.y = 0.0; at.yz = mat2(c, -s, s, c) * at.yz + put.xy; up.yz = mat2(c, -s, s, c) * up.yz;
 }
 `;
-export const DUNES: Look = {
+export const DUNES: Look = { moving: [1, 2, 3, 13],
   sun: DUNES_SUN, within: "length(p.xz) < 13.4", rings: true, many: CHAIN, dust: 0.0055, windows: true, ends: "max(step(5.0, vW.y), smoothstep(12.62, 12.50, length(vW.xz)))",
   reach: (x, y, z, t, room) => { const r = Math.hypot(x, z); return r > 12.5 && t > 1.5 || r > 9.1 && y < 6.15 && y > 4.7 && room.floor(x, z, 5.4) > 5; },
   panes: `vPos.y > ${f(DOME.foot + 1)} && abs(dot((vPos - vec3(0.0, ${f(DOME.foot)}, 0.0)) * vec3(${f(1 / DOME.wide)}, ${f(1 / DOME.high)}, ${f(1 / DOME.wide)}), (vPos - vec3(0.0, ${f(DOME.foot)}, 0.0)) * vec3(${f(1 / DOME.wide)}, ${f(1 / DOME.high)}, ${f(1 / DOME.wide)})) - 1.0) < 0.06`,

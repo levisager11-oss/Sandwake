@@ -1,4 +1,5 @@
 // What is special about the casting hall of the ironworks for whoever draws it: where the sun falls through its smoke holes and its window, the river of iron that flows, cools and grows white with every breath of the bellows, and the smoke that glows round it.
+import { LIMED } from "../../inside/form";
 import { CLOUDS_GLSL } from "./clouds";
 import { TURN_GLSL } from "../sure.glsl";
 import { BED, BRIDGE, FURNACE, HALL, HOLES, LAND, LOOKOUT, PILLARS, RIVER, roofAt, SLAB, STAIR } from "../../inside/iron/hall";
@@ -180,7 +181,7 @@ void many(inout vec3 at, inout vec3 up, vec3 put) {
   }
 }
 `;
-export const IRON: Look = { clouds: true,
+export const IRON: Look = { clouds: true, moving: [1, 2, 3, LIMED],
   sun: SUN, within: `abs(p.x) < ${f(HALL.w + 0.3)} && p.z > ${f(HALL.back - 0.3)}`, many: MANY, own: { head: HEAD + SHAFTS + DOOR_ + `#define FOOT_ ${f(LAND.y)} // (how high the floor lies on which its limewashed walls stand)\n`, stuff: STUFF + HIGH, last: LAST }, dust: 0.0095, air: true, ends: "0.0", windows: true, stones: "iron", uniforms: () => ({ uFlare: { value: 1 }, uOpened: { value: 0 }, uShaft: { value: HOLES.map(() => new Vector4()) }, uFrom: { value: HOLES.map(() => new Vector4()) }, uFlat: { value: HOLES.map(() => new Vector4()) } }), panes: `vPos.y > 11.0 && n.y < -0.25`,
 };
 /** The rooms beside it: a few round holes at most, coals, chains. */
