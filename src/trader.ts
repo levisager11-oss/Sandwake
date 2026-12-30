@@ -68,13 +68,14 @@ export function createTrader(o: { scene: Scene; root: HTMLElement; run(): Run; w
       bare.show(ship, t, origin); const want = flying ? "" : "none"; if (button.style.display !== want) button.style.display = want;
     },
     async measured(fly, { put, f: now, out, in: back }) {
-      const line: Passage = { seed: 7, x: 3000, z: -8000, way: 0.6 }, { spec, t } = now(), s = shipAt(line, 0, where), sn = Math.sin(line.way), cs = Math.cos(line.way);
+      const line: Passage = { seed: 7, x: 3000, z: -8000, way: 0.6 }, { spec } = now(), s = shipAt(line, 0, where), sn = Math.sin(line.way), cs = Math.cos(line.way);
       let beat = 0; const hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
       try {
-        // (From behind and a little above, as one comes in.)
-        put(createFlight(spec, { x: s.x - sn * 130, z: s.z + cs * 130, y: s.y + spec.stand + 14, heading: line.way, speed: 32 })); now().t = t; trader.call(line); await ready;
+        // (Its shaders are built while one still flies about. Then from behind and a little above, as one comes in.)
+        let there = false; trader.call(line); void ready!.then(() => { there = true; }); await fly(4, () => there); const { t } = now();
+        put(createFlight(spec, { x: s.x - sn * 130, z: s.z + cs * 130, y: s.y + spec.stand + 14, heading: line.way, speed: 32 })); now().t = t; trader.call(line);
         trader.drill = (f, held, dt) => { const run = o.run(); run.ship = ship; run.who = f; Object.assign(hands, { x: 0, y: beat ? 0.15 : 0, beat }); ship!.aid(f, hands, dt); Object.assign(held, hands); ship!.step(f, hands, o.world(), dt); };
-        const lands = await fly(14, () => now().rest > 0.6), stood = now().rest > 0.6; if (!stood) return "ship: nobody landed, " + told(lands);
+        const lands = await fly(11, () => now().rest > 0.6), stood = now().rest > 0.6; if (!stood) return "ship: nobody landed, " + told(lands);
         const { walker: w } = out(); let last = performance.now();
         // Round the deck, along its edge, looking out over it and back.
         let k = 0; const walks = await fly(20, () => {

@@ -2,6 +2,7 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
+import { steer } from "../src/flight/aiming";
 import { createFlight, type Flight } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft } from "../src/flight/spec";
 import { createShip, type Ship } from "../src/run/aboard";
@@ -57,6 +58,17 @@ describe("landing on a ship that flies", () => {
     }
     console.log(`${whole} of ${all} landed, the slowest after ${longest.toFixed(0)} s`); expect(all).toBeGreaterThan(100); expect(whole).toBeGreaterThanOrEqual(all - 1);
   }, 60000);
+  it("so does whoever only points at its deck with the mouse and leaves the stick to the hand that flies there", () => {
+    for (const kind of CRAFTS) for (const from of [0, 60, 120, 180, 240, 300]) {
+      const c = comes(kind, LINES[from % 120 ? 1 : 0], from, 260, from % 90 ? -8 : 30), aim = { yaw: c.f.heading, pitch: 0 };
+      const got = lands(c, (f, ship) => {
+        const h = quiet(), p = of(ship, f), dx = ship.at.x - f.x, dz = ship.at.z - f.z, far = Math.hypot(dx, dz), yaw = Math.atan2(dx, -dz);
+        if (Math.abs(p.ahead) > DECK.long / 2 || Math.abs(p.right) > DECK.wide / 2) { aim.yaw += Math.atan2(Math.sin(yaw - aim.yaw), Math.cos(yaw - aim.yaw)) * 3 * STEP; aim.pitch += (Math.atan2(ship.at.y + f.spec.stand + 2 - f.y, far) - aim.pitch) * 3 * STEP; h.beat = p.up < far * 0.05 && !f.seized ? 1 : 0; }
+        steer(f, aim, h); return h;
+      });
+      expect(got.ok, kind + " from " + from).toBe(true); /* (Coming in too low a wing may touch the rim.) */ expect(got.hull).toBeGreaterThan(0.85); expect(got.seconds).toBeLessThan(25);
+    }
+  });
   it("nobody lands on it from below: there is a hull", () => {
     for (const kind of CRAFTS) for (const [ahead, right] of [[0, 0], [30, 8], [-24, -7], [38, 0], [10, 12]]) {
       const { ship, f, run } = stands(kind, LINES[0], ahead, right); f.y -= 45; f.onSand = false; f.rest = 0; f.vy += 30; f.pitch = 1.1; let most = -Infinity, stood = false;
