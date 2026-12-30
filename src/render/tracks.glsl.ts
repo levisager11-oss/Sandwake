@@ -103,7 +103,7 @@ void main() {
   if (vKind.x > 7.5) {
     // Water that a foot has left on the crust: it stands longest where the foot pressed hardest, and dries from the edges in. Wet salt is darker, and seen flat it shines with the sky.
     vec4 s = textureGrad(uPrints, vec2((clamp(vKind.y > 0.0 ? vAt.x : 1.0 - vAt.x, 0.004, 0.996) + vKind.x - 8.0) / ${SHAPES}.0, vAt.y), dx, dy);
-    float wet = vLit.z, held = smoothstep(0.50, 0.33, s.x), on = smoothstep(0.80 - 0.90 * wet, 1.10 - 0.90 * wet, held) * smoothstep(0.0, 0.12, wet), flat_ = 1.0 - clamp(v.y, 0.0, 1.0);
+    float wet = vLit.z, held = smoothstep(0.53, 0.37, s.x), on = smoothstep(0.55 - 0.65 * wet, 1.0 - 0.65 * wet, held) * smoothstep(0.0, 0.30, wet), flat_ = 1.0 - clamp(v.y, 0.0, 1.0);
     float sheen = on * (0.05 + 0.55 * flat_ * flat_ * flat_);
     oColour = vec4(around(normalize(vec3(-v.x, 0.35, -v.z))) * 1.6 * sheen, (1.0 - 0.46 * on) * (1.0 - sheen));
     return;

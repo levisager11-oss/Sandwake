@@ -63,7 +63,7 @@ vec3 rings(vec2 p, vec2 px, vec2 py, float foot) {
       if (abs(x) < 9.0) sum.xy += d * (0.09 * cos(x * 2.4) * exp(-x * x * 0.16) + 0.16 * cos(x * 9.0) * exp(-x * x * 0.09) * smoothstep(0.12, 0.03, foot)) * s.w * smoothstep(0.35, 0.05, foot);
     } else if (x < 1.0) {
       // Round a foot: one clear edge in front, behind it the shorter waves that do not keep up with it. (No foot is round: each ring is drawn out a little, another way each time, and stronger here than there.)
-      float a = s.x * 5.0 + s.y * 3.0, lies = dot(d, vec2(cos(a), sin(a))), big = floor(s.w * -0.25), wide = 1.0 / (1.0 + big); x = (x + 0.10 * s.z * (lies * lies - 0.5)) * wide; r *= wide;
+      float a = s.x * 5.0 + s.y * 3.0, lies = dot(d, vec2(cos(a), sin(a))), big = floor(s.w * -0.25), wide = 1.0 / (1.0 + big); x = (x + 0.05 * s.z * (lies * lies - 0.5)) * wide; r *= wide;
       // Where they come closer together than pixels can show they go flat, each part of the ring for itself.
       float k = 58.0 - 44.0 * x, turn = x * (58.0 - 22.0 * x);
       sum += vec3(d * cos(turn), sin(turn)) * ((-s.w - 4.0 * big) * (0.8 + 0.4 * lies) * exp(x > 0.0 ? -x * x * 260.0 : x * 2.3) * sqrt(0.10 / (r + 0.10)) * smoothstep(0.02, 0.22, r) * smoothstep(2.6, 0.9, (abs(dot(d, px)) + abs(dot(d, py))) * k * wide));
@@ -262,8 +262,11 @@ void main() {
     vec3 below = mix(mix(bed, ground, 0.35 * (1.0 - water)), vec3(0.11, 0.095, 0.08), hole) * (uSunLight * sunny * max(uLamp.y, 0.0) * 0.72 + open * 0.42);
     if (near > 0.0) {
       // The crust lies a finger below, wet and so a little darker, in the colour of its pool; the rings throw lines of light onto it.
-      vec3 through = mix(vec3(0.70, 0.725, 0.715), mix(vec3(0.51, 0.575, 0.575), bed * 1.12, max(rose, blue) * 0.85), (0.35 + 0.65 * deep) * (1.0 - 0.82 * smoothstep(0.22, 0.78, rim + (grain - 0.5) * 0.9)));
-      below = mix(below, ground * through * (uSunLight * sunny * max(dot(N, uLamp), 0.0) * clamp(1.0 + 3.2 * stirred.z, 0.5, 2.2) + open * 0.5), near);
+      vec3 through = mix(vec3(0.70, 0.725, 0.715), mix(vec3(0.51, 0.575, 0.575), bed * 1.12, max(rose, blue) * 0.85), (0.35 + 0.65 * deep) * (1.0 - 0.82 * smoothstep(0.26, 0.84, rim + (grain - 0.5) * 0.9)));
+      // (Water bends the light down: even a low sun shines rather steeply onto the ground below, and no rim throws hard shade there.)
+      vec3 bent = vec3(uLamp.x * 0.75, sqrt(1.0 - 0.5625 * (1.0 - uLamp.y * uLamp.y)), uLamp.z * 0.75);
+      float falls = max(uLamp.y, 0.0) / bent.y * max(dot(normalize(vec3(-0.7 * g.x, 1.0, -0.7 * g.y)), bent), 0.0);
+      below = mix(below, ground * through * (uSunLight * sunny * falls * clamp(1.0 + 3.2 * stirred.z, 0.5, 2.2) + open * 0.5), near);
       mirror = mix(mirror, mix(0.13, 0.985, pow(flat_, 1.6)), near);
     }
     colour = mix(colour, mix(below, seen, mirror), wet);

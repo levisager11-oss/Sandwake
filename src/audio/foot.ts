@@ -47,7 +47,7 @@ export function createFootsteps() {
           puff(0.13 + 0.17 * quick, 850 + 300 * Math.random(), 3000 + 900 * Math.random(), 1300, 0.17 + 0.07 * quick, 0.55, late, pan);
           puff(0.045 + 0.075 * quick, 2900, 5400, 3300, 0.15 + 0.12 * quick, 0.7, late + 0.06, pan);
           puff(0.07 + 0.07 * quick, 210 + 50 * Math.random(), 160, 100, 0.06, 1.1, 0.02, pan);
-          drops(puff, 2 + Math.round(2 * Math.random() + 3 * quick), 0.05 + 0.03 * quick, 0.30 + 0.16 * quick, pan, 0.10);
+          drops(puff, 2 + Math.round(2 * Math.random() + 3 * quick), 0.08 + 0.05 * quick, 0.30 + 0.16 * quick, pan, 0.10);
         }
         else if (floor === "salt") { if ((f.wet ?? 0) > 0.1) puff(0.13 * f.wet!, 520, 1500 + 500 * Math.random(), 640, 0.075, 1.6, 0.03, side * 0.12); for (let k = 0; k < 3; k++) puff((0.15 - 0.035 * k) * (0.8 + 0.4 * Math.random()), 2300 + 1500 * Math.random(), 1500, 900, 0.045 + 0.03 * Math.random(), 1.5, k * 0.032, side * 0.12); }
         else if (samples.has(name)) samples.play(name, vol, 0.88 + 0.2 * Math.random() + 0.02 * f.pace + 0.22 * hard, side * 0.12);
