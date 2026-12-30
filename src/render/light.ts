@@ -5,7 +5,7 @@
 //
 // One lamp lights the scene: the sun, and after dusk the big moon. They change over while the sun
 // is just below the horizon and the moon still too weak to matter, so nobody sees it happen.
-import { Color, DirectionalLight, HalfFloatType, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix3, Object3D, Sphere, Box3, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget, type IUniform, type Scene, type WebGLRenderer } from "three";
+import { Color, DirectionalLight, HalfFloatType, LinearMipmapLinearFilter, LinearSRGBColorSpace, Matrix3, Object3D, Sphere, Box3, Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget, type IUniform, type RawShaderMaterial, type Scene, type Texture, type WebGLRenderer } from "three";
 import type { Light } from "./api";
 import type { Blockers } from "./blockers";
 import { drawInto, fill } from "./passes";
@@ -103,7 +103,53 @@ void main() {
   oOut = vec4(sum / 14.0, 1.0);
 }
 `;
-const MIRROR_SIZE = 64, MIRROR_STEPS = 6;
+const MIRROR_SIZE = 64;
+export const MIRROR_STEPS = 6;
+
+// Three.js builds the shaders of an aircraft for so many lamps of one kind, for one kind of shadow, for a mirror ball of one size. Whoever lights it somewhere else than in the desert (render/inside/guests.ts) takes the same ones from here: then the shaders are the same too, and none has to be built a second time.
+/** A lamp far away that throws a sharp shadow. */
+export function farLamp(): DirectionalLight {
+  const lamp = new DirectionalLight(0xffffff, PI);
+  lamp.castShadow = true;
+  lamp.shadow.mapSize.set(1024, 1024);
+  lamp.shadow.bias = -0.0006;
+  lamp.shadow.normalBias = 0.03;
+  return lamp;
+}
+/** The surroundings as a mirror ball sees them, once sharp and then ever more blurred. */
+export function mirrorBall(): WebGLCubeRenderTarget {
+  const mirror = new WebGLCubeRenderTarget(MIRROR_SIZE, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, colorSpace: LinearSRGBColorSpace, depthBuffer: false, generateMipmaps: false });
+  for (let i = 0; i < MIRROR_STEPS; i++) mirror.texture.mipmaps.push({ width: MIRROR_SIZE >> i, height: MIRROR_SIZE >> i } as never);
+  mirror.texture.isPMREMTexture = true;
+  return mirror;
+}
+/** Draws one of its copies with a shader that knows `uFace`, `uSize` and `uRough` (0 sharp, 1 matt). */
+export function drawBall(renderer: WebGLRenderer, mirror: WebGLCubeRenderTarget, pass: RawShaderMaterial, m: number): void {
+  const n = MIRROR_SIZE >> m, { uFace, uSize, uRough } = pass.uniforms;
+  uSize.value = n;
+  uRough.value = 1 - Math.sqrt(1 - m / (MIRROR_STEPS - 1));
+  mirror.viewport.set(0, 0, n, n); mirror.scissor.set(0, 0, n, n);
+  for (let f = 0; f < 6; f++) { uFace.value = f; drawInto(renderer, mirror, pass, f, m); }
+  renderer.setRenderTarget(null);
+}
+/** The shadow of something, made soft for whoever draws the ground below it: 1 where nothing of the lamp's light comes through. */
+export interface Soft { readonly texture: Texture; /** `map`: what the lamp has seen; `wide`: how soft, as a share of the picture. */ draw(map: { readonly depthTexture: Texture | null }, wide: number): void; dispose(): void }
+export function softShadow(renderer: WebGLRenderer): Soft {
+  const blurs = [0, 1].map(() => new WebGLRenderTarget(SHADE, SHADE, { depthBuffer: false }));
+  const step = { value: [0, 0] };
+  const first = fill(BLUR, { uFrom: { value: null }, uStep: step }, { FIRST: 1 }), second = fill(BLUR, { uFrom: { value: blurs[0].texture }, uStep: step });
+  return {
+    texture: blurs[1].texture,
+    draw(map, wide) {
+      first.uniforms.uFrom.value = map.depthTexture;
+      const w = Math.max(1.2 / SHADE, wide);
+      step.value = [w, 0]; drawInto(renderer, blurs[0], first);
+      step.value = [0, w]; drawInto(renderer, blurs[1], second);
+      renderer.setRenderTarget(null);
+    },
+    dispose() { blurs.forEach((b) => b.dispose()); first.dispose(); second.dispose(); },
+  };
+}
 
 export interface Lighting {
   light: Light;
@@ -147,37 +193,21 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
     uShade: { value: null }, uShadeX: { value: [0, 0, 0, 0] }, uShadeY: { value: [0, 0, 0, 0] }, uShadeOn: { value: 0 },
   };
 
-  const lamp = new DirectionalLight(0xffffff, PI);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(1024, 1024);
-  lamp.shadow.bias = -0.0006;
-  lamp.shadow.normalBias = 0.03;
+  const lamp = farLamp();
   scene.add(lamp, lamp.target);
 
-  // The surroundings as a mirror ball sees them, once sharp and then ever more blurred.
-  const mirror = new WebGLCubeRenderTarget(MIRROR_SIZE, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, colorSpace: LinearSRGBColorSpace, depthBuffer: false, generateMipmaps: false });
-  for (let i = 0; i < MIRROR_STEPS; i++) mirror.texture.mipmaps.push({ width: MIRROR_SIZE >> i, height: MIRROR_SIZE >> i } as never);
-  mirror.texture.isPMREMTexture = true;
-  const face = { value: 0 }, size = { value: 1 }, rough = { value: 0 };
-  const mirrorPass = fill(MIRROR, { ...uniforms, uFace: face, uSize: size, uRough: rough });
+  const mirror = mirrorBall(), mirrorPass = fill(MIRROR, { ...uniforms, uFace: { value: 0 }, uSize: { value: 1 }, uRough: { value: 0 } });
   const seen = new Vector3(0, -1, 0);
   let seenExposure = 0, stale = true, mirrorStep = MIRROR_STEPS;
   /** Renews one of the copies; the rest follow, one a frame. */
   function reflect(m: number): void {
-    const n = MIRROR_SIZE >> m;
-    size.value = n;
-    rough.value = 1 - Math.sqrt(1 - m / (MIRROR_STEPS - 1));
-    mirror.viewport.set(0, 0, n, n); mirror.scissor.set(0, 0, n, n);
-    for (let f = 0; f < 6; f++) { face.value = f; drawInto(renderer, mirror, mirrorPass, f, m); }
-    renderer.setRenderTarget(null);
+    drawBall(renderer, mirror, mirrorPass, m);
     if (m === 0) { seen.copy(light.dir); seenExposure = uniforms.uExposure.value; }
     mirrorStep = m + 1;
     if (mirrorStep === MIRROR_STEPS) { scene.environment = mirror.texture; stale = false; }
   }
 
-  const blurs = [0, 1].map(() => new WebGLRenderTarget(SHADE, SHADE, { depthBuffer: false }));
-  const step = { value: [0, 0] };
-  const first = fill(BLUR, { uFrom: { value: null }, uStep: step }, { FIRST: 1 }), second = fill(BLUR, { uFrom: { value: blurs[0].texture }, uStep: step });
+  const soft = softShadow(renderer);
   let shape = false;
 
   const box = new Box3(), ball = new Sphere(), mid = v(), axisX = v(), axisY = v(), axisZ = v();
@@ -305,8 +335,8 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
         drop = t;
         if (mid.y - light.dir.y * t < height(x - light.dir.x * t, z - light.dir.z * t)) break;
       }
-      const soft = drop * wide * 1.5;
-      uniforms.uShadeOn.value = shape && drop > 0 ? 0.96 * Math.max(0, 1 - soft / radius) : 0;
+      const blur = drop * wide * 1.5;
+      uniforms.uShadeOn.value = shape && drop > 0 ? 0.96 * Math.max(0, 1 - blur / radius) : 0;
       axisZ.copy(light.dir);
       axisX.crossVectors(cam.up, axisZ).normalize(); axisY.crossVectors(axisZ, axisX);
       uniforms.uShadeX.value = [axisX.x / radius, axisX.y / radius, axisX.z / radius, -axisX.dot(mid) / radius];
@@ -317,12 +347,8 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       const map = lamp.shadow.map;
       shape = known !== null && map !== null;
       if (!shape || !map) return;
-      first.uniforms.uFrom.value = map.depthTexture;
-      const w = Math.max(1.2 / SHADE, drop * wide * 1.5 / (2 * radius) * 1.6);
-      step.value = [w, 0]; drawInto(renderer, blurs[0], first);
-      step.value = [0, w]; drawInto(renderer, blurs[1], second);
-      renderer.setRenderTarget(null);
-      uniforms.uShade.value = blurs[1].texture;
+      soft.draw(map, drop * wide * 1.5 / (2 * radius) * 1.6);
+      uniforms.uShade.value = soft.texture;
     },
     setLevel(level) {
       const size = level > 3 ? 2048 : 1024, { shadow } = lamp;
@@ -334,8 +360,7 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
     dispose() {
       scene.remove(lamp, lamp.target);
       if (scene.environment === mirror.texture) scene.environment = null;
-      lamp.dispose(); sky.dispose(); mirror.dispose(); blurs.forEach((b) => b.dispose());
-      mirrorPass.dispose(); first.dispose(); second.dispose();
+      lamp.dispose(); sky.dispose(); mirror.dispose(); soft.dispose(); mirrorPass.dispose();
     },
   };
   return lighting;
