@@ -19,7 +19,7 @@ export const SIZES = [512, 1024, 1024, 1536, 2048] as const;
 export interface ShipShade {
   uniforms: Record<string, IUniform>;
   /** Draws the ship as the light sees it now; `l`: towards the light, in the ship's own space. */
-  draw(renderer: WebGLRenderer, solid: BufferGeometry, l: Vector3): void;
+  draw(renderer: WebGLRenderer, solids: readonly BufferGeometry[], l: Vector3): void;
   /** How much of it is seen, 0 to 1. */
   strength(share: number): void;
   setSize(level: number): void;
@@ -41,16 +41,16 @@ void main() {
 `,
     fragmentShader: "in float vNear; out vec4 oOut; void main() { oOut = vec4(vNear, 0.0, 0.0, 1.0); }",
   });
-  const empty = fill("out vec4 oOut; void main() { oOut = vec4(-1e4); }", {}), scene = new Scene(), camera = new Camera(), things = new Mesh<BufferGeometry, ShaderMaterial>(undefined, caster); things.frustumCulled = false; things.matrixAutoUpdate = false; scene.add(things); scene.matrixWorldAutoUpdate = false;
+  const empty = fill("out vec4 oOut; void main() { oOut = vec4(-1e4); }", {}), scene = new Scene(), camera = new Camera(), things = [0, 1].map(() => new Mesh<BufferGeometry, ShaderMaterial>(undefined, caster)); for (const m of things) { m.frustumCulled = false; m.matrixAutoUpdate = false; scene.add(m); } scene.matrixWorldAutoUpdate = false;
   const ax = new Vector3(), ay = new Vector3(), up = new Vector3(0, 1, 0), v = new Vector3();
   return {
     uniforms,
-    draw(renderer, solid, l) {
+    draw(renderer, solids, l) {
       target ??= new WebGLRenderTarget(size, size, { type: HalfFloatType, format: RedFormat, minFilter: NearestFilter, magFilter: NearestFilter, generateMipmaps: false, depthBuffer: false });
       ax.crossVectors(up, l); if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); ax.normalize(); ay.crossVectors(l, ax); const lo = [1e9, 1e9], hi = [-1e9, -1e9];
       for (let k = 0; k < 8; k++) { v.set(k & 1 ? BOX.x : -BOX.x, k & 2 ? BOX.high : BOX.low, k & 4 ? BOX.z1 : BOX.z0); const a = v.dot(ax), b = v.dot(ay); lo[0] = Math.min(lo[0], a); hi[0] = Math.max(hi[0], a); lo[1] = Math.min(lo[1], b); hi[1] = Math.max(hi[1], b); }
       const hx = (hi[0] - lo[0]) / 2, hy = (hi[1] - lo[1]) / 2; X.set(ax.x / hx, ax.y / hx, ax.z / hx, -(lo[0] + hx) / hx); Y.set(ay.x / hy, ay.y / hy, ay.z / hy, -(lo[1] + hy) / hy); Z.set(l.x, l.y, l.z, 0); uFrom.value.copy(l);
-      const was = renderer.getRenderTarget(), clear = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate; drawInto(renderer, target, empty); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; things.geometry = solid; renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.autoClear = clear; renderer.shadowMap.autoUpdate = shadows; renderer.setRenderTarget(was);
+      const was = renderer.getRenderTarget(), clear = renderer.autoClear, shadows = renderer.shadowMap.autoUpdate; drawInto(renderer, target, empty); renderer.autoClear = false; renderer.shadowMap.autoUpdate = false; things.forEach((m, n) => { m.visible = n < solids.length; if (m.visible) m.geometry = solids[n]; }); renderer.setRenderTarget(target); renderer.render(scene, camera); renderer.autoClear = clear; renderer.shadowMap.autoUpdate = shadows; renderer.setRenderTarget(was);
       uniforms.uShipCast.value = target.texture; (uniforms.uShipSize.value as number[])[0] = size;
     },
     strength(share) { (uniforms.uShipSize.value as number[])[1] = target ? share : 0; },

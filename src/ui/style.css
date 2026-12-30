@@ -272,7 +272,7 @@
 @media (max-aspect-ratio: 5/4) { #ui.guests:not(.afoot).plated .way-out, #ui.guests:not(.afoot).choosing .way-out { bottom: calc(16px + env(safe-area-inset-bottom)); } #ui.guests .choice { bottom: calc(74px + env(safe-area-inset-bottom)); max-height: calc(100% - 92px); } }
 #ui.afoot .way-out { bottom: calc(20px + env(safe-area-inset-bottom)); }
 /* On the table of a haven the plate waits until one is back; and the gate leads into the dark. */
-#ui.afoot .plate, #ui.afoot .choice { display: none; } #ui.dims .veil { background: #0d0805; } #ui.glares .veil { background: #f6ead2; }
+#ui.afoot .plate, #ui.afoot .choice:not(.trades) { display: none; } #ui.dims .veil { background: #0d0805; } #ui.glares .veil { background: #f6ead2; }
 /* At the window of a haven one looks out of a deep arch in the wall; and whoever has sat still for a while sees nothing but the room. */
 #ui::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .15s; background: radial-gradient(ellipse 41% 74% at 50% 62%, transparent 0 96%, rgba(38, 26, 16, .55) 99%, #21160d 101%, #17100a 112%, #0c0805 150%); } #ui.gazes::before { opacity: 1; }
 @media (max-aspect-ratio: 1/1) { #ui::before { background: radial-gradient(ellipse 62% 56% at 50% 56%, transparent 0 96%, rgba(38, 26, 16, .55) 99%, #21160d 101%, #17100a 112%, #0c0805 150%); } }

@@ -37,14 +37,14 @@ const HOMES: readonly Place[] = [
   { x: -4.62, z: 23.22, yaw: -1.45, does: "sews", y: 0.42, seat: 0.42 }, { x: 10.55, z: -15.25, yaw: 2.4, does: "carries" }, { x: 6.55, z: -31.75, yaw: 1.0, does: "squats" }, { x: 3.05, z: -DECK.long / 2 + 0.24, yaw: 0.12, does: "sits", y: 0, seat: 0.46 }, { x: 9.68, z: 27.1, yaw: 0.05, does: "sleeps", y: 0.74 },
 ];
 /** Where one can walk: places and the ways between them. The middle of the deck belongs to whoever lands: one goes round it. */
-const NODES: readonly [number, number][] = [[-1.2, -24.5], [-1.0, -15.2], [-11.2, -11.4], [-11.3, 11.6], [11.2, -11.4], [11.3, 11.6], [1.0, 15.2], [1.5, 30], [2.2, -34.5], [6.0, -28.2]], EDGES: readonly [number, number][] = [[0, 1], [1, 2], [1, 4], [2, 3], [4, 5], [3, 6], [5, 6], [6, 7], [0, 8], [0, 9], [8, 9]];
+const NODES: readonly [number, number][] = [[-1.2, -24.5], [-1.0, -15.2], [-11.2, -11.4], [-11.3, 11.6], [11.2, -11.4], [11.3, 11.6], [1.0, 15.2], [1.5, 30], [2.2, -34.5], [6.0, -28.2], [4.4, -18.9], [-3.1, -20.2], [-2.6, 20.6], [-9.4, 14.6]], EDGES: readonly [number, number][] = [[0, 1], [1, 2], [1, 4], [2, 3], [4, 5], [3, 6], [5, 6], [6, 7], [0, 8], [0, 9], [8, 9], [0, 10], [1, 10], [0, 11], [1, 11], [6, 12], [7, 12], [3, 13], [6, 13]];
 /** Where the one with the water goes, and for how long they stay (s). */
 const ROUND: readonly (Place & { stays: number })[] = [
-  { x: 10.55, z: -15.25, yaw: 2.4, does: "stands", stays: 9 }, { x: 6.4, z: -19.6, yaw: 0.9, does: "carries", stays: 7 }, { x: 7.3, z: -28.9, yaw: 2.6, does: "carries", stays: 8 }, { x: -5.2, z: -19.9, yaw: -2.0, does: "stands", stays: 6 },
-  { x: -3.3, z: 21.6, yaw: -2.6, does: "carries", stays: 9 }, { x: 1.7, z: 32.3, yaw: 2.2, does: "carries", stays: 8 }, { x: -9.2, z: 14.9, yaw: 3.0, does: "stands", stays: 10 },
+  { x: 10.55, z: -15.25, yaw: 2.4, does: "stands", stays: 9 }, { x: 5.9, z: -19.1, yaw: 1.3, does: "carries", stays: 7 }, { x: 7.3, z: -28.9, yaw: 2.6, does: "carries", stays: 8 }, { x: -4.9, z: -20.0, yaw: -2.0, does: "stands", stays: 6 },
+  { x: -3.3, z: 21.6, yaw: -2.6, does: "carries", stays: 9 }, { x: 1.7, z: 32.3, yaw: 2.2, does: "carries", stays: 8 }, { x: -8.8, z: 15.6, yaw: 3.0, does: "stands", stays: 10 },
 ];
 /** Where crates come from and go to; so fast one walks, and with something in the arms; so near nobody comes to the guest by themselves (m). */
-const STACK = { x: -4.15, z: -22.3, yaw: -1.35 }, PACE = 1.12, HURRIES = 1.55, CLOSE = 0.95, STAKE = { x: 8.6, z: -30.6 };
+const STACK = { x: -4.1, z: -22.2, yaw: -1.35 }, PACE = 1.12, HURRIES = 1.55, CLOSE = 0.95, STAKE = { x: 8.6, z: -30.6 };
 
 const toward = (dx: number, dz: number): number => Math.atan2(dx, -dz), wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const turnTo = (from: number, to: number, most: number): number => from + clamp(wrap(to - from), -most, most);
@@ -55,7 +55,7 @@ export function newDeckLife(seed: number, night: boolean): DeckLife {
   const goat: Goat = { x: 9.9, z: -29.6, yaw: 0.6, down: 0, pace: 0, gait: 0 }, said: DeckLife["said"] = [], next = people.map(() => 6 + 22 * dice()), looksFor = people.map(() => 0), greeted = people.map(() => 0);
   let time = 0, landed = -1, there = 0, crate: Borne | null = null, mends = -1, warned = 0;
   // --- The one who goes about -----------------------------------------------------------------------
-  let path: [number, number][] = [], stop = 0, stays = 4, errand: { what: "goes" | "takes" | "back" | "lays" | "picks" | "brings" | "gives" | "mends"; left: number }[] = [], held = 0;
+  let nearest = Infinity, tries = 0; let path: [number, number][] = [], stop = 0, stays = 4, errand: { what: "goes" | "takes" | "back" | "lays" | "picks" | "brings" | "gives" | "mends"; left: number }[] = [], held = 0;
   const p = people[PORTER];
   /** The way from one place to another, over the nodes. */
   function way(x0: number, z0: number, x1: number, z1: number): [number, number][] {
@@ -70,7 +70,9 @@ export function newDeckLife(seed: number, night: boolean): DeckLife {
     let blocked = false; if (guest) { const gx = guest.x - p.x, gz = guest.z - p.z, g = Math.hypot(gx, gz); if (g < 1.7 && (gx * dx + gz * dz) / Math.max(g * d, 1e-6) > 0.3) { want += (gx * dz - gz * dx > 0 ? 1 : -1) * (g < 1.2 ? 1.5 : 0.8); blocked = g < CLOSE; } }
     held = blocked ? held + dt : 0; p.yaw = turnTo(p.yaw, want, 3.6 * dt); const go = blocked && held < 2 ? 0 : pace * Math.max(0, Math.cos(wrap(want - p.yaw))) * (last ? clamp(d / 0.5, 0.3, 1) : 1); p.pace += (go - p.pace) * (1 - Math.exp(-6 * dt)); const by = Math.min(d, p.pace * dt); p.x += Math.sin(p.yaw) * by; p.z -= Math.cos(p.yaw) * by;
     keepOff(p, 0.3); if (craft) outOf(p, craft, room); p.x = clamp(p.x, -DECK.wide / 2 + 0.6, DECK.wide / 2 - 0.6);
-    if (d < (last ? 0.12 : 0.6)) { path.shift(); if (!path.length) { p.pace = 0; return true; } } return false;
+    // (Where they get no nearer for some seconds they give it up, and go on from there.)
+    if (d < nearest - 0.05) { nearest = d; tries = 0; } else tries += dt;
+    if (d < (last ? 0.12 : 0.6) || tries > 4) { nearest = Infinity; tries = 0; path.shift(); if (!path.length) { p.pace = 0; return true; } } return false;
   }
   const outOf = (o: { x: number; z: number }, c: Stands, room: number): void => { const sn = Math.sin(c.turn), cs = Math.cos(c.turn), dx = o.x - c.x, dz = o.z - c.z, a = dx * sn - dz * cs, b = dx * cs + dz * sn, A = c.long + room * 0.6, B = c.wide + room, q = Math.sqrt((a / A) ** 2 + (b / B) ** 2); if (q >= 1 || q < 1e-6) return; const k = 1 / q; o.x = c.x + (a * sn + b * cs) * k; o.z = c.z + (b * sn - a * cs) * k; };
   /** Where one stands to take something out of the aircraft: on the side nearer to the table. */
@@ -79,7 +81,7 @@ export function newDeckLife(seed: number, night: boolean): DeckLife {
     const e = errand[0]; if (!e) {
       // Nothing to fetch: from place to place, with a jar on the shoulder most of the time.
       const at = ROUND[stop]; if (path.length) { p.does = "carries"; p.at = null; walks(dt, PACE, guest, craft); return; }
-      if (stays > 0) { stays -= dt; p.yaw = turnTo(p.yaw, at.yaw, 2.4 * dt); p.pace = 0; p.does = at.does; p.x += (at.x - p.x) * Math.min(1, 2 * dt); p.z += (at.z - p.z) * Math.min(1, 2 * dt); return; }
+      if (stays > 0) { stays -= dt; p.yaw = turnTo(p.yaw, at.yaw, 2.4 * dt); p.pace = 0; p.does = at.does; { const k = Math.min(1, 2 * dt), d = Math.hypot(at.x - p.x, at.z - p.z); if (d < 1) { p.x += (at.x - p.x) * k; p.z += (at.z - p.z) * k; } } return; }
       stop = (stop + 1) % ROUND.length; const to = ROUND[stop]; stays = to.stays * (0.7 + 0.6 * dice()); path = way(p.x, p.z, to.x, to.z); return;
     }
     if (!craft && e.what !== "lays" && e.what !== "back") { errand = []; crate = null; mends = -1; path = []; stays = 2; return; }
@@ -93,7 +95,7 @@ export function newDeckLife(seed: number, night: boolean): DeckLife {
       if (e.what === "lays" && was > 0.5 && e.left <= 0.5) crate = null;
       if (e.what === "gives" && was > 0.5 && e.left <= 0.5) crate = null;
       if (e.what === "mends") { p.does = "hammers"; p.at = [to.x + Math.sin(to.yaw) * 0.72, 1.05, to.z - Math.cos(to.yaw) * 0.72]; mends = clamp(1 - e.left / MENDS, 0, 1); }
-      if (e.left <= 0) { errand.shift(); if (e.what === "mends") mends = 1; if (e.what === "lays" && errand[0]?.what === "brings") crate = { x: 0, y: 0, z: 0, turn: 0, dye: 1 + Math.floor(dice() * 3) }; }
+      if (e.left <= 0) { errand.shift(); if (e.what === "mends") mends = 1; if (e.what === "lays" && errand[1]?.what === "gives") crate = { x: 0, y: 0, z: 0, turn: 0, dye: 1 + Math.floor(dice() * 3) }; }
     }
     if (!errand.length) { stays = 1.5; stop = 3; path = way(p.x, p.z, ROUND[3].x, ROUND[3].z); mends = -1; }
   }
@@ -113,7 +115,7 @@ export function newDeckLife(seed: number, night: boolean): DeckLife {
       for (const [n, q] of people.entries()) {
         q.speaks = Math.max(0, q.speaks - dt / 2.4); q.nods = Math.max(0, q.nods - dt / 0.9); if (n === SLEEPER) continue; const home = HOMES[n], far = guest ? Math.hypot(guest.x - q.x, guest.z - q.z) : 99; looksFor[n] = Math.max(0, looksFor[n] - dt);
         // An aircraft comes down among them: everybody looks. Later only at somebody who comes near, for a while, and then again at their work.
-        if (craft && landed < 7 && landed > 0.4 + 0.25 * n) q.looks = [craft.x, 1.6, craft.z]; else if (guest && far < (n === TRADER ? 16 : 5.5) && (n === TRADER || looksFor[n] > 0 || greeted[n] === 0)) { q.looks = [guest.x, 1.55, guest.z]; if (greeted[n] === 0) { greeted[n] = 1; looksFor[n] = 4 + 3 * dice(); q.nods = 1; if (far < 4.2 && n !== TRADER) { said.push({ who: n, mood: n === HELM || n === LOOKOUT ? "mutters" : "greets" }); q.speaks = 1; } } } else q.looks = null;
+        if (craft && landed < 7 && landed > 0.4 + 0.25 * n) q.looks = [craft.x, 1.6, craft.z]; else if (guest && far < (n === TRADER ? 26 : 5.5) && (n === TRADER || looksFor[n] > 0 || greeted[n] === 0)) { q.looks = [guest.x, 1.55, guest.z]; if (greeted[n] === 0) { greeted[n] = 1; looksFor[n] = 4 + 3 * dice(); q.nods = 1; if (far < 4.2 && n !== TRADER) { said.push({ who: n, mood: n === HELM || n === LOOKOUT ? "mutters" : "greets" }); q.speaks = 1; } } } else q.looks = null;
         if (far > 9 && greeted[n]) { greeted[n] = 0; looksFor[n] = 0; }
         // Now and then somebody hums, or says something to nobody.
         if ((next[n] -= dt) < 0) { next[n] = 14 + 26 * dice(); if (!q.looks || n !== TRADER) { said.push({ who: n, mood: n === COOK || n === MENDER ? (dice() < 0.6 ? "hums" : "mutters") : dice() < 0.5 ? "mutters" : "hums" }); q.speaks = 0.8; } }

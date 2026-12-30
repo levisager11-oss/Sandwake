@@ -7,10 +7,10 @@ import { STONE } from "../rocks/skins";
 import { SHIP_GLSL } from "./look.glsl";
 
 const STAR = 0, SMOKE = 1, STEPS = 16;
-export function soft(k: Kit, shared: Record<string, IUniform>): Mesh {
+export function soft(lamps: Kit["lamps"], smokes: Kit["smokes"], shared: Record<string, IUniform>): Mesh {
   const at: number[] = [], more: number[] = [], index: number[] = [], point = (x: number, y: number, z: number, a: number, b: number, c: number, d: number): number => { at.push(x, y, z); more.push(a, b, c, d); return at.length / 3 - 1; };
-  for (const l of k.lamps) if (l.star > 0) { const o = at.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) point(l.x, l.y, l.z, x, y, l.star, STAR + l.dice * 0.99); index.push(o, o + 1, o + 2, o, o + 2, o + 3); }
-  for (const q of k.smokes) { const o = at.length / 3; for (let i = 0; i <= STEPS; i++) for (const e of [-1, 1]) { point(q.x, q.y, q.z, e, i / STEPS, q.steam ? -q.strong : q.strong, SMOKE + 0.3); if (i < STEPS && e < 0) { const p = o + i * 2; index.push(p, p + 1, p + 3, p, p + 3, p + 2); } } }
+  for (const l of lamps) if (l.star > 0) { const o = at.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) point(l.x, l.y, l.z, x, y, l.star, STAR + l.dice * 0.99); index.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  for (const q of smokes) { const o = at.length / 3; for (let i = 0; i <= STEPS; i++) for (const e of [-1, 1]) { point(q.x, q.y, q.z, e, i / STEPS, q.steam ? -q.strong : q.strong, SMOKE + 0.3); if (i < STEPS && e < 0) { const p = o + i * 2; index.push(p, p + 1, p + 3, p, p + 3, p + 2); } } }
   const g = new BufferGeometry(); g.setAttribute("aAt", new Float32BufferAttribute(at, 3)); g.setAttribute("aMore", new Float32BufferAttribute(more, 4)); g.setIndex(index);
   const material = new ShaderMaterial({
     name: "trader soft", glslVersion: GLSL3, side: 2, transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms: { ...shared, ...overUniforms },
