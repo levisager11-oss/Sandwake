@@ -196,6 +196,8 @@ export function createPilots(sand: Record<string, IUniform>, wanderer = false): 
         if (!it) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
         const p = it.pose, dx = p.x - origin.x - e[12], dy = p.y + 1 - e[13], dz = p.z - origin.z - e[14], far = Math.hypot(dx, dy, dz) / lens;
         if (far > GONE * 1.1) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
+        // (Whoever is suddenly somewhere else altogether, as after a long gap between two pictures, does not come sliding from there.)
+        if (o.there && Math.hypot(p.x - o.x, p.z - o.z) > 60) { o.there = false; o.gait.fresh = true; o.swing.there = false; }
         o.bare = !!it.bare; step(o, p, it.flare ?? 1, it.ground ?? ground, dt, far < 160);
         tell(o, data, n, origin.x, origin.z, colour.set(it.colour), n);
         if (o.flare > 0) { spot(o, FLARE, 0, there); flares[n].set(there.x - origin.x, there.y, there.z - origin.z, o.flare * (0.9 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17.3))); }
