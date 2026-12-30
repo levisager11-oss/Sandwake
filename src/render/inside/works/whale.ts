@@ -1,0 +1,24 @@
+// What works in the belly of the whale: its heart, its breath, the daylight that goes when it dives; the lamp in one's hand; and one's own aircraft, which is wedged in until somebody has held on to it for a while.
+import type { Material, PerspectiveCamera } from "three";
+import { mix } from "../../../inside/form";
+import { beatAt, dayAt, push } from "../../../inside/whale/shape";
+import { createLantern } from "../lantern";
+import { beatUniforms, belly } from "../whale.glsl";
+import type { Raises } from "../works";
+
+/** So long one holds on until it is free (s); whoever lets go loses some of it again. */
+const FREES = 4;
+/** How bright one sees in there when it has dived. */
+const DARK = 4.2;
+export const whaleWorks: Raises = function* (inside, house) {
+  // (The dust that belongs to that lamp knows of the shaft of daylight in the other place, and stays there.)
+  const hall = inside.part(0)!, lantern = yield* createLantern(hall, house, (k) => inside.part(k), (m, order) => { if ((m.material as Material).name !== "dust") hall.hang(m, order); });
+  let freed = 0, since = 0; const eyes = hall.room.eyes as [number, number], bright = eyes[0]; const own = hall.probe; hall.probe = (x, y, z, out, here) => { own(x, y, z, out, here); lantern.shine(x, y, z, out); }; const still = { x: 0, z: -1 };
+  return {
+    says: "pullIt", get much() { return freed; }, runs: 0,
+    step(held, dt) { since += dt; freed = Math.max(0, Math.min(1, freed + (held ? dt : -0.4 * dt) / FREES)); },
+    show(t, _over, eye?: PerspectiveCamera) {
+      const { breath, since: s } = beatAt(t), { uBeat } = beatUniforms; uBeat.value.x = breath; uBeat.value.y = s; belly.day = dayAt(since) * (1 + 0.16 * push(s) + 0.05 * breath); /* (Eyes get used to the dark.) */ eyes[0] = mix(DARK, bright, belly.day); if (eye) lantern.show(t, eye, 1, still, 0);
+    },
+  };
+};

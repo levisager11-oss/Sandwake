@@ -10,10 +10,13 @@ import type { Kind } from "./trail";
 export interface Part { name: RoomName; room: Room; turn: number; x?: number; z?: number }
 /** A place in the space of a part. */
 export interface At { part: number; x: number; y: number; z: number }
+/** Where the middle of one's own aircraft lies in a house, and which way its nose points (a heading). `long`, `wide`: half of how large it is, `back`: how far its middle lies behind the place its flight counts from (`footprint`); 0 until it is there. (m) */
+export interface Berth { x: number; z: number; yaw: number; long: number; wide: number; back: number }
 /** What can be heard all the time, and from where; `works`: only as loud as whatever works there does so. */
 export interface Sound extends At { kind: "fire" | "well" | "wheel" | "draught" | "bubbling" | "sleeper" | "drip" | "falls" | "sea" | "lens" | "loom" | "wind" | "winch" | "melt"; much: number; works?: boolean }
 export interface House {
-  /** Which kind of haven; or the last sea. */ readonly kind: Kind | "sea"; parts: readonly Part[];
+  /** Which kind of haven; or the last sea; or the belly of the whale. */ readonly kind: Kind | "sea" | "whale"; parts: readonly Part[];
+  /** One's own aircraft is in there with one, and one gets out only by flying (render/inside/guests.ts). */ readonly berth?: Berth;
   /** In which part a place lies. */
   part(x: number, z: number): number;
   /** From the house's space into that of a part, and back. */

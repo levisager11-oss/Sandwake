@@ -29,6 +29,8 @@ import { saltRest } from "./salt/rest";
 import { saltShells } from "./salt/shells";
 import { seaCave } from "./sea/cave";
 import { stairShaft } from "./sea/stair";
+import { whaleHall } from "./whale/hall";
+import { PROOF } from "./whale/proof";
 import type { Room } from "./form";
 
 /** Every room there is, by its name: those of the dunes have none of another land before theirs. */
@@ -40,6 +42,7 @@ const MAKE = {
   "iron-hall": ironHall, "iron-rest": ironRest, "iron-forms": formsRoom, "iron-forge": forgeRoom, "iron-anchor": anchorRoom,
   "left-hall": leftHall, "left-hearth": leftHearth, "left-rest": leftRest, "left-hidden": leftHidden,
   "sea-stair": stairShaft, "sea-cave": seaCave,
+  ...(PROOF ? { "whale-hall": whaleHall } : {}) as { "whale-hall": typeof whaleHall },
 } satisfies Record<string, () => Room>;
 export type RoomName = keyof typeof MAKE;
 const made = new Map<RoomName, Room>();
