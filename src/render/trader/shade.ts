@@ -87,8 +87,8 @@ void main() {
     float s = 0.0; for (int k = 0; k < 6; k++) { float a = float(k) * 2.4 + 0.5, r = soft * sqrt((float(k) + 0.5) / 6.0); vec3 off = vec3(cos(a) * r, 0.0, sin(a) * r); s += pastThings(q + off, vec3(0.0), 0.0); }
     shut = 1.0 - s / 6.0 * pastWings(q, l, 1.0);
   }
-  // As dark as it is where only the sky shines: the share of the light that comes straight from the sun.
-  vec3 sun = uSunLight * max(uLamp.y, 0.0) * 0.9, sky = max(uSky0 + uSkyY, 0.0) * 0.5 + uBounce * 0.05, k = 1.0 - shut * uFalls.w * clear(cameraPosition.y, p.y, far) * unveiled(p) * sun / max(sun + sky, vec3(1e-6));
+  // As dark as it is where only the sky shines: the share of the light that comes straight from the sun. (A slope that is turned away from it lies in its own shade already.)
+  vec3 N = cross(dFdx(p), dFdy(p)); N *= sign(N.y) / max(length(N), 1e-6); vec3 sun = uSunLight * max(dot(N, uLamp), 0.0) * 0.9, sky = max(uSky0 + uSkyY, 0.0) * 0.5 + uBounce * 0.05, k = 1.0 - shut * uFalls.w * clear(cameraPosition.y, p.y, far) * unveiled(p) * sun / max(sun + sky, vec3(1e-6));
   vec3 was = max(texture(uScene, gl_FragCoord.xy * uOver).rgb, vec3(1e-4)); oColour = vec4(clamp(film(was * k) / max(film(was), vec3(1e-4)), 0.0, 1.0), 1.0);
 }
 `,

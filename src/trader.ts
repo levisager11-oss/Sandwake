@@ -130,6 +130,8 @@ export function createTrader(o: {
   /** Whether a leg has one: on every third or fourth, not where friends carry something great, nor where something hangs from one's own rope; never in the daily run or at school. */
   function looksOut(mode: string, roams: Roams | null, dt: number, t: number): void {
     const { run: now } = course, f = o.flight();
+    // (After a crash in free flight one flies on near by, and it is still there.)
+    if (now !== run && run?.free && now.free && ship && Math.hypot(f.x - ship.at.x, f.z - ship.at.z) < SEEN / 2) { run = now; now.ship = ship; }
     if (now !== run) { run = now; lets(); work = null; hinted = false; if (now.free) { seed = Math.floor(Math.random() * 1e6); many = 0; waits = waitsFor(seed, 0); }
       else { const { way, from } = course; if ((mode === "journey" || mode === "together") && from && way && !way.great && way.task.type !== "rope" && comesOn(course.dice, now.leg)) work = crossing(course.dice, now.leg, from, way.to); } }
     if (now.end) { if (ship && now.end !== "landed") lets(); return; }
