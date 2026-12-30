@@ -52,4 +52,11 @@ describe("the camera", () => {
     expect(calm.leant).toBe(0);
     expect(calm.shook).toBe(0);
   });
+  it("looks back at something behind and keeps one's own aircraft in the picture, and never goes into the sand for it", () => {
+    for (const world of [flat, dunes]) {
+      const f = createFlight(HERON, { x: 40, y: world.ground(40, 90) + 30, z: 90, heading: 0.6, speed: 45 }), c = createChase(); c.reset(f); let off = 0, low = Infinity, most = 0;
+      for (let i = 0; i < 300; i++) { for (let k = 0; k < 2; k++) step(f, { x: 0, y: 0.1, beat: 0.6, fold: 0 }, world, 1 / 120); c.glanceX = i < 180 ? 2.4 : 0; c.round = i < 280 ? 0.86 : 0; c.update(f, world, 16 / 9, 1 / 60); most = Math.max(most, c.lookX); low = Math.min(low, c.y - world.ground(c.x, c.z)); const to = Math.atan2(f.x - c.x, c.z - f.z); off = Math.max(off, Math.abs(Math.atan2(Math.sin(to - c.heading - c.lookX), Math.cos(to - c.heading - c.lookX)))); }
+      expect(most).toBeGreaterThan(2.3); expect(off, "radians from the middle").toBeLessThan(0.62); expect(low).toBeGreaterThanOrEqual(CLEAR - 1e-6); expect(Math.abs(c.lookX)).toBeLessThan(0.2);
+    }
+  });
 });

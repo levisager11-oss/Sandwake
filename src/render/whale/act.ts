@@ -52,8 +52,15 @@ export function createAct(dust: Billows, pours: Pours): Act {
         const n = Math.floor(m.t / BREATH - 0.44); if (breath === breath && n > breath) for (let k = many(26); k > 0; k--) { placeOn(b, 24.6, some(-0.9, 0.9), 7.0, p); const up = some(5, 13); dust.puff(p.x, p.y, p.z, some(-1.4, 1.4), up, some(-1.4, 1.4), some(0.4, 0.9), some(2.5, 6), some(0.3, 0.6), some(3, 7), some(0.5, 0.8)); } breath = n; return;
       }
       breath = NaN;
-      // Over the crest of its wave, and along the wake, fine sand hangs in the air.
-      if (m.high > 1.5) { veil += dt * 9 * dust.share * min(1, m.high / 9); while (veil >= 1) { veil--; const back = 24 + (random() < 0.6 ? some(-8, 16) : some(20, 120)), side = some(-1, 1) * (12 + back * 0.12), sn = sin(m.way), cs = cos(m.way), x = m.x - sn * back + cs * side, z = m.z + cs * back + sn * side; dust.puff(x, ground(x, z) + 0.6, z, sn * m.speed * 0.4, some(0.5, 2.6), -cs * m.speed * 0.4, some(2, 4), some(5, 12), some(0.10, 0.26) * min(1, m.high / 9), some(5, 10), 1); } }
+      // The crest of its wave smokes like that of a dune in a storm, sand runs down before it, and along the wake it hangs in the air for a while.
+      if (m.high > 1.5) {
+        const much = min(1, m.high / 9), sn = sin(m.way), cs = cos(m.way), quick = min(1.6, m.speed / 20); veil += dt * (16 + 16 * quick) * dust.share * much;
+        while (veil >= 1) {
+          veil--; const what = random(), side = what < 0.62 ? some(-1, 1) * 15 : some(-1, 1) * (13 + 20 * random()), back = what < 0.62 ? 25 + 0.03 * side * side + some(-4, 4) : what < 0.8 ? some(8, 17) + 0.05 * side * side : some(40, 170), x = m.x - sn * back + cs * side, z = m.z + cs * back + sn * side, y = ground(x, z);
+          if (what < 0.62) dust.puff(x, y + 0.4, z, sn * m.speed * 0.25 + some(-1, 1), some(1.5, 5), -cs * m.speed * 0.25 + some(-1, 1), some(1.6, 3.2), some(7, 15), some(0.26, 0.5) * much, some(4, 9), some(0.55, 0.95));
+          else dust.puff(x, y + 0.3, z, sn * m.speed * (what < 0.8 ? 1.0 : 0.1), some(0.3, 1.6), -cs * m.speed * (what < 0.8 ? 1.0 : 0.1), some(2, 4), some(7, 16), some(0.14, 0.30) * much, some(6, 14), 1);
+        }
+      }
     },
   };
 }

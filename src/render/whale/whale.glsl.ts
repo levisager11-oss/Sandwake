@@ -74,7 +74,7 @@ void main() {
     float cut = 0.0, fold = 0.0, wide = uMouth.z / ${f(BILLOWS)};
     if (vMore.x != 0.0 && joint <= ${B.LOWER}) {
       // (No two are as wide as each other, and here and there one leans over its neighbour.)
-      vec4 lies = texture(uVeil, vec2(s / 61.0, vMore.x / 13.0)); float v = vMore.x + 1.05 * (lies.y - 0.5) + 0.35 * (lies.x - 0.5), e = min(fwidth(v), fwidth(vMore.x) * 2.0), t = abs(fract(v) - 0.5) * 2.0, w = 0.12 + 0.26 * wide + 0.16 * lies.z, soft = clamp(2.0 * e, 0.05, 1.0), there = (joint == ${B.LOWER} ? smoothstep(-1.0, 1.5, s) : vMore.z) * smoothstep(0.35, 0.9, abs(vMore.x));
+      vec4 lies = texture(uVeil, vec2(s / 310.0, vMore.x / 9.0)); float v = vMore.x + 0.62 * (lies.y - 0.5), e = min(fwidth(v), fwidth(vMore.x) * 2.0), t = abs(fract(v) - 0.5) * 2.0, w = 0.11 + 0.26 * wide + 0.12 * lies.z, soft = clamp(2.0 * e, 0.05, 1.0), there = (joint == ${B.LOWER} ? smoothstep(-1.0, 1.5, s) : vMore.z) * smoothstep(0.35, 0.9, abs(vMore.x));
       cut = mix(smoothstep(1.0 - w - soft, 1.0 - w + soft * 0.5, t), w, smoothstep(0.35, 1.2, e)) * there; fold = there * (1.0 - smoothstep(0.35, 1.0, e)) * smoothstep(0.25, 1.0 - w * 0.5, t);
       float side = fract(v) < 0.5 ? -1.0 : 1.0, bend = t * t * (1.0 - smoothstep(1.0 - w * 0.5, 1.0, t)); lean.y += side * bend * 1.9 * there * (1.0 - smoothstep(0.25, 0.8, e)); lean.x *= 1.0 - 0.6 * there;
     }
