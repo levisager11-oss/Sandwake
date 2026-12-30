@@ -27,7 +27,7 @@ const READY = 4600, WORKS = 3; const { atan2, cos, hypot, max, min, sin } = Math
 /** So long one still sees how its jaws close (s). */
 const SHUTS = 0.95;
 /** So far before whom it has thrown out it lies (m): right below nobody would see it. */
-const AHEAD = 55;
+const AHEAD = 100;
 
 export type Doing = Told | "blows" | "peeks";
 /** What one hears of it all the time: how far off it is (m), on which side; how restless it is, 0 to 1; how much sand its wave moves, 0 to 1; how much of it is out of the sand and falls, 0 to 1. */
