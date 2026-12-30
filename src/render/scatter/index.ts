@@ -7,6 +7,8 @@ import { BufferAttribute, DoubleSide, DynamicDrawUsage, Frustum, GLSL3, Group, I
 import { boulder, stone, tree, type Shape } from "./forms";
 import { markMaterial, markShape } from "./marks";
 import { placesNear } from "../../world/places";
+import { YARD as BONES } from "../../world/bones";
+import { MIDDLE as YARD } from "../../world/bones-form";
 import { fillPatch, KINDS, newPatch, PATCH, RUINS, ruinIn, STRIDE, type Kind, type Patch, type Ruin } from "./place";
 import { INDEX_MOST, newHeap, POINTS_MOST, raise, settle, type Heap } from "./ruins";
 import { twigPictures } from "./shrub";
@@ -65,8 +67,9 @@ function sheets(): InstancedBufferGeometry {
   return g;
 }
 
-/** Nothing grows or lies where a cave stands, neither in its rooms nor in its walls; and none of it in the old ring beside Varrak. (Places are known long before anybody is so near.) */
+/** Nothing grows or lies where a cave stands, neither in its rooms nor in its walls; and none of it in the old ring beside Varrak. (Places are known long before anybody is so near.) Among the bones of the whales nothing grows at all. */
 function clear(p: Patch): void {
+  if (Math.hypot((p.i + 0.5) * PATCH - YARD.x, (p.j + 0.5) * PATCH - YARD.z) < BONES) p.count.shrubs = p.count.trees = 0;
   for (const c of placesNear((p.i + 0.5) * PATCH, (p.j + 0.5) * PATCH, PATCH * 0.71 + 24, true)) if (c.kind === "cave" || c.kind === "stair") for (const kind of KINDS) {
     const d = p.data[kind];
     for (let n = p.count[kind] - 1; n >= 0; n--) if (Math.hypot(d[n * STRIDE] - c.x, d[n * STRIDE + 2] - c.z) < (c.kind === "cave" ? 24 : 7)) { const last = --p.count[kind]; d.copyWithin(n * STRIDE, last * STRIDE, (last + 1) * STRIDE); }
@@ -148,7 +151,7 @@ export function createScatter(sand: Record<string, IUniform>, renderer: WebGLRen
     for (let j = j0 - 1; j <= j0 + 1; j++) for (let i = i0 - 1; i <= i0 + 1; i++) {
       const key = i + "," + j;
       let r = known.get(key);
-      if (r === undefined) { if (looked++ > 0 && !filling) continue; known.set(key, r = ruinIn(i, j)); }
+      if (r === undefined) { if (looked++ > 0 && !filling) continue; r = ruinIn(i, j); /* (Beside the whales nobody has ever built. And the picture of its shadow is needed there: see render/bones/cast.ts.) */ if (r && Math.hypot(r.x - YARD.x, r.z - YARD.z) < BONES + 500) r = null; known.set(key, r); }
       if (!r) continue;
       const d = Math.hypot(r.x - x, r.z - z);
       if (d < d1) { second = first; d2 = d1; first = r; d1 = d; } else if (d < d2) { second = r; d2 = d; }

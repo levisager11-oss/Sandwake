@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { WIDTHS } from "../src/render/clouds";
 import { SMALL, SOFT } from "../src/render/havens";
+import { CLEARLY, FINELY, FINEST, PLAINLY } from "../src/render/bones";
 import { FULLY } from "../src/render/places";
 import * as rocks from "../src/render/rocks";
 import * as scatter from "../src/render/scatter";
@@ -10,7 +11,7 @@ import { STREAKS } from "../src/render/storm/race";
 import * as veil from "../src/render/storm/veil";
 import { DESK, PHONE } from "../src/shoot";
 
-const tables = { stage: LEVELS, "aircraft in the water, phone": FINE.touch, "aircraft in the water": FINE.desk, "rocks in the water, phone": WIDE.touch, "rocks in the water": WIDE.desk, sky: WIDTHS, smoke: GRIDS, "how far stones": scatter.FAR, "how many stones": scatter.SHARE, trees: scatter.TREES, "rocks, near": rocks.FINE, "rocks, all": rocks.MOST, "wrecks, whole": rocks.WHOLE, "havens, small things": SMALL, "havens, soft light": SOFT, places: FULLY, storm: veil.LEVELS, streaks: STREAKS, "photo, phone": PHONE, "photo, computer": DESK };
+const tables = { stage: LEVELS, "aircraft in the water, phone": FINE.touch, "aircraft in the water": FINE.desk, "rocks in the water, phone": WIDE.touch, "rocks in the water": WIDE.desk, sky: WIDTHS, smoke: GRIDS, "how far stones": scatter.FAR, "how many stones": scatter.SHARE, trees: scatter.TREES, "rocks, near": rocks.FINE, "rocks, all": rocks.MOST, "wrecks, whole": rocks.WHOLE, "havens, small things": SMALL, "havens, soft light": SOFT, places: FULLY, "bones, finest": FINELY, "bones, clearly": CLEARLY, "bones, plainly": PLAINLY, "how many bones finest": FINEST, storm: veil.LEVELS, streaks: STREAKS, "photo, phone": PHONE, "photo, computer": DESK };
 
 describe("the levels of quality", () => {
   for (const [name, table] of Object.entries(tables)) it("are all in the table of: " + name, () => {

@@ -13,7 +13,7 @@ import { bird, chosen, friend, front, mark, measure, name, print, thread, unprin
 import { T } from "./texts";
 import { wishButton } from "./wish";
 
-export type GoalKind = "haven" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "stair" | "courier" | "fallen" | "friend";
+export type GoalKind = "haven" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "stair" | "bones" | "courier" | "fallen" | "friend";
 export interface Goal { x: number; z: number; /** What it is called, for the mark over it in flight. */ name: string; kind: GoalKind }
 export interface Mate { id: string; name: string; seat: number; x: number; z: number; heading: number }
 export interface Opened {
@@ -27,6 +27,8 @@ export interface Opened {
   tiles?: readonly number[];
   /** The stair beside Varrak: whoever knows of it sees its sign; and as long as the trail ends there, the wave. */
   stair?: "sign" | "wave";
+  /** Has been to the graveyard of whales: from then on it stands here, too. */
+  bones?: boolean;
 }
 export interface MapUi {
   /** Whether it can be opened now: then its button is there, and M does the same. */
@@ -156,8 +158,8 @@ export function createMap(root: HTMLElement): MapUi {
     if (!all && ++looked % 8) return;
     const known = new Set(marks.map((m) => m.goal.x + "," + m.goal.z)), add = (q: Goal, sign: MarkKind, haven?: Haven): void => { if (known.has(q.x + "," + q.z)) return; marks.push({ goal: q, sign, shown: 0, haven }); if (goal && Math.hypot(goal.x - q.x, goal.z - q.z) < 60 && !goal.name) choose(q, false); };
     for (const h of havensNear(at.x, at.z, far)) add({ x: h.x, z: h.z, name: h.name, kind: "haven" }, h.temper, h);
-    for (const p of placesNear(at.x, at.z, near, true)) if (p.kind !== "stair" || at.stair) add({ x: p.x, z: p.z, name: "name" in p && p.name ? String(p.name) : F[p.kind], kind: p.kind }, p.kind);
-    if (marks.length !== found) { found = marks.length; const rank = (m: Mark): number => ["fallen", "courier", "boat", "cave", "giant", "ship", "falls", "observatory", "village", "haven"].indexOf(m.goal.kind); marks.sort((a, b) => rank(a) - rank(b)); }
+    for (const p of placesNear(at.x, at.z, near, true)) if (p.kind === "stair" ? at.stair : p.kind !== "bones" || at.bones) add({ x: p.x, z: p.z, name: "name" in p && p.name ? String(p.name) : F[p.kind], kind: p.kind }, p.kind);
+    if (marks.length !== found) { found = marks.length; const rank = (m: Mark): number => ["fallen", "courier", "boat", "cave", "giant", "ship", "falls", "observatory", "village", "bones", "haven"].indexOf(m.goal.kind); marks.sort((a, b) => rank(a) - rank(b)); }
     if (all) sought = far;
   }
   const distance = (q: { x: number; z: number }): string => (Math.hypot(q.x - at.x, q.z - at.z) / 1000).toFixed(1) + " " + T.km;
