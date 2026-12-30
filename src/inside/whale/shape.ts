@@ -23,8 +23,8 @@ const footAt = (z: number): number => skinAt(BELLY.round, z)[1];
 
 /** Heaps of sand it has swallowed: where their middle lies, how long and how wide they are, which way they lie (radians) and how high (m). The first one lies under the hole through which it breathes. */
 export const DRIFTS: readonly (readonly [x: number, z: number, long: number, wide: number, turn: number, high: number])[] = [
-  [-0.5, 0.35, 1.9, 1.5, 0.5, 0.46], [-6.1, -5.2, 4.6, 1.7, 0.05, 0.62], [6.2, -8.6, 4.2, 1.6, -0.1, 0.55], [-6.2, 6.6, 3.6, 1.5, 0.0, 0.42], [5.9, 6.2, 3.0, 1.5, 0.1, 0.50],
-  [5.6, -1.9, 1.7, 1.3, 0.3, 0.34], [-1.7, -18.2, 3.0, 2.2, 0.4, 0.70], [3.4, 17.6, 2.8, 2.0, -0.4, 0.55], [-4.6, 14.6, 2.4, 1.5, 0.2, 0.40], [4.9, 12.6, 2.6, 1.3, 0.1, 0.34], [-5.4, -13.2, 2.8, 1.4, -0.1, 0.44], [2.1, -13.0, 2.6, 1.0, 0.9, 0.10], [-2.6, 9.6, 3.0, 1.1, 0.8, 0.10],
+  [-0.5, 0.35, 1.9, 1.5, 0.5, 0.46], [-6.5, -5.2, 4.6, 1.5, 0.05, 0.42], [6.2, -8.6, 4.2, 1.6, -0.1, 0.55], [-6.2, 6.6, 3.6, 1.5, 0.0, 0.42], [5.9, 6.2, 3.0, 1.5, 0.1, 0.50],
+  [5.6, -1.9, 1.7, 1.3, 0.3, 0.34], [-1.7, -18.2, 3.0, 2.2, 0.4, 0.70], [3.4, 17.6, 2.8, 2.0, -0.4, 0.55], [-4.6, 14.6, 2.4, 1.5, 0.2, 0.40], [4.9, 12.6, 2.6, 1.3, 0.1, 0.34], [-5.4, -13.2, 2.8, 1.4, -0.1, 0.44], [2.62, 0.18, 0.85, 0.80, 0.0, 0.26], [2.1, -13.0, 2.6, 1.0, 0.9, 0.10], [-2.6, 9.6, 3.0, 1.1, 0.8, 0.10],
 ];
 /** How high the sand lies there over the skin of its floor (m); less than nothing: how far one is from the next of it. */
 export function sandAt(x: number, z: number): number {

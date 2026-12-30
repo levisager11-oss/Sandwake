@@ -20,15 +20,18 @@ float sunlit(vec3 p) { return 0.0; }
 /** The shaft of light, for all who draw something in there: how far from its middle a place is, as a share of its width there (x), and how far down it (y, m). */
 export const SHAFT_GLSL = /* glsl */`
 const vec3 BLOW = ${v3(BLOW_AT)}, FALLS = ${v3(SHAFT)}, POOL = ${v3(POOL)};
-vec2 inShaft(vec3 p) { vec3 d = p - BLOW; float t = -dot(d, FALLS); d += FALLS * t; float a = turnOf(d.xz), r = (0.62 + 0.075 * t) * (1.0 + 0.08 * sin(3.0 * a + 0.8) + 0.05 * sin(5.0 * a + 2.1)); return vec2(length(d * vec3(1.15, 1.0, 0.86)) / r, t); }
+/** Half of how wide and how long it is, so far down (m): as the hole is open, from a blade to a pillar. */
+vec2 halfOf(float t) { return vec2(${f(BLOW.wide * 0.80)} * (0.10 + 0.90 * uBelly.z), ${f(BLOW.long * 0.72)} * (0.45 + 0.55 * min(1.0, uBelly.z * 2.0))) + 0.052 * t; }
+vec2 inShaft(vec3 p) { vec3 X = normalize(cross(FALLS, vec3(0.0, 0.0, 1.0))), Z = cross(X, FALLS), d = p - BLOW; float t = -dot(d, FALLS); vec2 q = vec2(dot(d, X), dot(d, Z)); float a = turnOf(q), r = 1.0 + 0.08 * sin(3.0 * a + 0.8) + 0.05 * sin(5.0 * a + 2.1); return vec2(length(q / halfOf(t)) / r, t); }
 `;
-const HEAD = CAGE_GLSL + UNDER_GLSL + GRIT + SHAFT_GLSL + /* glsl */`uniform vec4 uBelly; uniform vec3 uOut;
-/** What gets through skin that is so thick: thin, it is amber; thick, a red that is nearly none. */
+const HEAD = CAGE_GLSL + UNDER_GLSL + GRIT + "uniform vec4 uBelly; uniform vec3 uOut;\n" + SHAFT_GLSL + /* glsl */`/** What gets through skin that is so thick: thin, it is amber; thick, a red that is nearly none. */
 vec3 through_(float thick) { return exp(-thick * vec3(0.74, 2.45, 4.10)); }
 /** How bright it is behind the skin there: by how far round from the spine (radians), and where along it. Dunes go by above it. */
 float behind_(float a, float z) {
-  float l = 0.26 + exp(-(a - 0.62) * (a - 0.62) * 1.384) + 0.26 * exp(-(a + 0.95) * (a + 0.95) * 1.5625), p = z * 0.23 + 0.35 * a + uBelly.y, dune = 0.5 + 0.30 * sin(p) + 0.20 * sin(p * 2.3 + 1.0 + 0.6 * a) ; return l * mix(0.50, 1.18, smoothstep(0.10, 0.80, dune)) * (1.0 - 0.45 * smoothstep(15.0, 21.0, abs(z)));
+  float l = 0.26 + exp(-(a - 0.62) * (a - 0.62) * 1.384) + 0.26 * exp(-(a + 0.95) * (a + 0.95) * 1.5625), p = z * 0.23 + 0.35 * a + uBelly.y, dune = 0.5 + 0.30 * sin(p) + 0.20 * sin(p * 2.3 + 1.0 + 0.6 * a) ; return l * mix(0.50, 1.18, smoothstep(0.10, 0.80, dune)) * (1.0 - 0.35 * smoothstep(13.0, 20.5, abs(z)) + 0.75 * smoothstep(-20.9, -21.1, z));
 }
+/** Eyes that have been in red light for a while see a pale thing in it as pale again. */
+vec3 used_(vec3 l) { return mix(l, dot(l, vec3(0.46, 0.44, 0.10)) * vec3(1.24, 0.92, 0.70), 0.42); }
 /** What a ray meets that goes up from the wet floor: ribs before a glowing skin, and the hole. */
 vec3 mirrored(vec3 p, vec3 d, vec3 sky_) {
   float e = abs(p.z) / ${f(BELLY.half)}, k = 1.0 - 0.6 * e * e * e, w = ${f(BELLY.wide + 0.3)} * k, m = ${f(BELLY.middle)} * mix(0.42, 1.0, k), h = ${f(BELLY.high - BELLY.middle)} * k; vec2 o = vec2(p.x / w, (p.y - m) / h), q = vec2(d.x / w, d.y / h);
@@ -46,7 +49,10 @@ const STUFF = /* glsl */`  float code = skin == 1 ? vHow.y : 0.0, thick = 1.0, t
     vec4 ve = textureGrad(uStone, vec3(p1, 1.0), x1, y1); vec4 h = textureGrad(uStone, vec3(p0, 0.0), lx / S0, ly / S0); g = h;
     slope = (h.rg - 0.5) * 3.0; colour = vec3(0.300, 0.190, 0.150) * (0.34 + 1.30 * h.a); colour = mix(colour, vec3(0.120, 0.062, 0.062), ve.g * 0.55 + ve.r * 0.15); colour = mix(colour, vec3(0.42, 0.30, 0.24), ve.a * 0.6); shade = mix(0.55, 1.0, smoothstep(0.02, 0.55, h.b)); smooth_ = 0.30 + 0.30 * h.b;
     // (Thick where the ribs hold it, and low down; thin in the middle of a bay.)
-    float at_ = abs(vPos.z - bay * ${f(BAY)}) * ${f(2 / BAY)}, low = smoothstep(3.4, 0.3, vPos.y); thick = 0.62 + 1.25 * smoothstep(0.45, 0.98, at_) + 1.5 * low * low + (0.5 - ve.b) * 1.15 + (h.b - 0.45) * 0.85 + ve.r * 1.05 + ve.g * 0.75 - ve.a * 0.75; if (abs(vPos.z) > 21.0) thick += vPos.z > 0.0 ? 2.2 : 0.35;
+    float at_ = abs(vPos.z - bay * ${f(BAY)}) * ${f(2 / BAY)}, low = smoothstep(3.4, 0.3, vPos.y); thick = 0.62 + 1.25 * smoothstep(0.45, 0.98, at_) + 1.5 * low * low + (0.5 - ve.b) * 0.95 + (h.b - 0.45) * 0.80 + ve.r * 0.70 + ve.g * 0.42 - ve.a * 0.60;
+    if (abs(vPos.z) > 21.0) { float w = lay.y / 3.4, v_ = clamp((61.0 - abs(lay.x)) / 4.2, 0.0, 1.0), rays = cos(w * 9.0 + 1.5 * sin(w * 2.0)); thick = vPos.z > 0.0 ? thick + 2.2 : 0.55 + 0.75 * smoothstep(0.35, 1.0, rays) * smoothstep(1.0, 0.75, v_) + 1.5 * smoothstep(0.16, 0.0, v_) + 1.1 * smoothstep(0.90, 0.99, v_) + 0.5 * (h.b - 0.45) + 0.45 * ve.r; turn_ = 0.62; }
+    // (Never quite nothing: at its thinnest it is amber.)
+    thick = 0.42 + log(1.0 + exp(5.0 * (thick - 0.42))) / 5.0;
     // The hole: two soft lips that lie on each other, and part when it breathes.
     vec2 q = vec2((vPos.z - ${f(BLOW.z)}) / ${f(BLOW.long)}, distance(vPos.xy, BLOW.xy) / ${f(BLOW.wide)} * (vPos.x < BLOW.x ? -1.0 : 1.0)); float l_ = length(q * vec2(0.80, 0.72)); if (l_ < 1.5) {
       float line_ = 0.10 * sin(q.x * 5.0) + 0.04 * sin(q.x * 13.0), wide_ = uBelly.z * sqrt(max(0.0, 1.0 - q.x * q.x)), d = abs(q.y - line_ * (1.0 - uBelly.z)) - wide_, w = fwidth(q.y) + 0.01; open_ = smoothstep(w, -w, d) * step(abs(q.x), 1.0); float ring = smoothstep(1.25, 0.85, l_), lip = exp(-max(d, 0.0) * max(d, 0.0) * 22.0) * smoothstep(1.12, 0.95, abs(q.x));
@@ -55,9 +61,9 @@ const STUFF = /* glsl */`  float code = skin == 1 ? vHow.y : 0.0, thick = 1.0, t
     float amt = vTint.r / 0.320, fold = 0.0; vec2 S0 = vec2(4.8, 2.4), p0 = vPos.zx / S0 + 0.31; vec4 h = textureGrad(uStone, vec3(p0, 0.0), px.zx / S0, py.zx / S0), fine = textureGrad(uSkins, vec3(vPos.xz * 1.7, 1.0), px.xz * 1.7, py.xz * 1.7), slow = textureGrad(uStone, vec3(vPos.xz / vec2(9.6, 4.8) * 1.3, 1.0), px.xz / vec2(9.6, 4.8) * 1.3, py.xz / vec2(9.6, 4.8) * 1.3); g = h;
     // Sand: thin sheets of it reach far out, and lie in every furrow.
     float cover = smoothstep(0.80, 1.10, amt + 0.42 * (0.5 - h.b) + 0.34 * (slow.b - 0.5) + 0.10 * (fine.a - 0.5)); vec3 rip = ripples(vPos.xz * 0.9, px.xz * 0.9, py.xz * 0.9); float flat_ = smoothstep(0.86, 0.965, n.y), wind = clamp(amt - 1.0, 0.0, 1.0) * flat_;
-    vec2 s0 = (h.gr - 0.5) * 3.0, s1 = rip.xy * wind * 1.2 + (fine.rg - 0.5) * 0.42; vec3 skin_ = vec3(0.205, 0.135, 0.108) * (0.34 + 1.25 * h.a), grain = DUST * (0.80 + 0.40 * fine.a) * (1.0 + 0.35 * (slow.b - 0.5)) * (1.0 + 0.16 * (rip.z - 0.5) * wind); grain *= mix(0.50, 1.0, smoothstep(0.92, 1.45, amt)); /* (Where it runs out it is wet, and dark.) */
+    vec2 s0 = (h.gr - 0.5) * 3.0, s1 = rip.xy * wind * 0.75 + (fine.rg - 0.5) * 0.42; vec3 skin_ = vec3(0.205, 0.135, 0.108) * (0.34 + 1.25 * h.a), grain = DUST * (0.80 + 0.40 * fine.a) * (1.0 + 0.35 * (slow.b - 0.5)) * (1.0 + 0.16 * (rip.z - 0.5) * wind); grain *= mix(0.50, 1.0, smoothstep(0.92, 1.45, amt)); /* (Where it runs out it is wet, and dark.) */
     vec2 s = mix(s0, s1, cover); colour = mix(skin_, grain, cover); slope = vec2(dot(T, vec3(s.x, 0.0, s.y)), dot(B, vec3(s.x, 0.0, s.y))); shade = mix(mix(0.55, 1.0, smoothstep(0.02, 0.5, h.b)), 1.0, cover); smooth_ = mix(0.42, 0.02, cover);
-    film = (1.0 - cover) * smoothstep(0.62, 0.30, h.b + 0.55 * smoothstep(0.02, 0.40, vPos.y) + 0.35 * (slow.b - 0.5)) * smoothstep(0.93, 0.985, n.y); slope *= 1.0 - 0.9 * film; colour *= 1.0 - 0.45 * film; if (dist < 6.0) { float one = dice_(floor(vPos.xz * 190.0)); glint_ = step(0.9935, one) * cover * smoothstep(6.0, 2.0, dist) * pow(0.5 + 0.5 * sin(one * 9000.0 + dot(uEyeAt.xz, vec2(9.0, 7.0)) + dot(v.xz, vec2(14.0, 11.0))), 6.0); }
+    film = (1.0 - cover) * smoothstep(0.93, 0.985, n.y) * max(0.75 * smoothstep(0.62, 0.30, h.b + 0.55 * smoothstep(0.02, 0.40, vPos.y) + 0.35 * (slow.b - 0.5)), smoothstep(0.022, -0.012, vPos.y + 0.045 * (h.b - 0.5) + 0.03 * (slow.b - 0.5))); slope *= 1.0 - 0.9 * film; colour *= 1.0 - 0.45 * film; if (dist < 6.0) { float one = dice_(floor(vPos.xz * 190.0)); glint_ = step(0.9935, one) * cover * smoothstep(6.0, 2.0, dist) * pow(0.5 + 0.5 * sin(one * 9000.0 + dot(uEyeAt.xz, vec2(9.0, 7.0)) + dot(v.xz, vec2(14.0, 11.0))), 6.0); }
   } else if (bone) {
     vec2 S0 = vec2(3.4, 1.7); vec4 h = textureGrad(uStone, vec3(lay / S0, 2.0), lx / S0, ly / S0), big = textureGrad(uStone, vec3(lay.yx / vec2(9.6, 4.8) * 0.9, 1.0), lx.yx / vec2(9.6, 4.8) * 0.9, ly.yx / vec2(9.6, 4.8) * 0.9); g = h; float tone = h.a + 0.30 * (big.b - 0.5);
     slope = (h.rg - 0.5) * 3.0 * 1.15; colour = pow(vTint, vec3(1.0) + vec3(0.30, 0.75, 1.15) * (0.60 - tone) * 1.5) * (0.42 + 0.95 * tone); shade = mix(0.55, 1.0, smoothstep(0.05, 0.6, h.b)); smooth_ = 0.10 + 0.22 * h.b;
@@ -80,7 +86,7 @@ const STUFF = /* glsl */`  float code = skin == 1 ? vHow.y : 0.0, thick = 1.0, t
 const GLOWS = /* glsl */`glows = vec3(0.0); if (hide) glows = through_(thick) * behind_(turn_, vPos.z) * uSkyTint * 0.62;
 `;
 /** One's own lamp, as in an abandoned haven: what its light meets lies in it, what is turned away gets what the walls throw back (that has been worked out for lamps that stand everywhere, `lamps`). The shadow of the aircraft, on either of the two lights. The shaft of daylight, straight and thrown back from the sand; and the red dusk in the air between here and there. */
-const LAST = /* glsl */`  { vec2 open2 = beside(vPos); vec3 to_ = transpose(mat3(uRoom)) * (uLantern.xyz - uRoom[3].xyz) - vPos; float q = dot(to_, to_); to_ /= max(sqrt(q), 1e-3);
+const LAST = /* glsl */`  c += colour * shade * (used_(sky) - sky); { vec2 open2 = beside(vPos); vec3 to_ = transpose(mat3(uRoom)) * (uLantern.xyz - uRoom[3].xyz) - vPos; float q = dot(to_, to_); to_ /= max(sqrt(q), 1e-3);
     vec3 own_ = LAMP * uLampTint * uLantern.w * cage(-to_) / (0.62 + 0.80 * exp(-0.55 * q) + pow(q, 0.88)); float faces = smoothstep(-0.04, 0.14, dot(n, to_)), thin_ = hide ? 0.20 * exp(-thick) : 0.0;
     c += colour * shade * lamps * (LAMP * uLantern.w * 0.62 / (1.0 + 0.10 * q) - 1.0); c *= open2.x;
     c += own_ * faces * (colour * (max(dot(N, to_), 0.0) + thin_) * mix(0.55, 1.0, shade) + smooth_ * (pow(max(dot(R, to_), 0.0), 26.0) * 1.0 + pow(max(dot(R, to_), 0.0), 6.0) * 0.10) + film * pow(max(dot(reflect(-v, vec3(0.0, 1.0, 0.0)), to_), 0.0), 240.0) * 9.0 + glint_ * 3.0) * open2.y;
