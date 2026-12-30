@@ -49,6 +49,8 @@ export interface Dust {
   amount: number;
   /** A cloud where something hit the sand; `hard` is the speed into it (m/s). */
   burst(x: number, y: number, z: number, hard: number): void;
+  /** A breath of spray, `size` metres wide, from a foot that cuts through shallow water (see wading.ts): it falls back like the drops it is made of. */
+  spray(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number): void;
   update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number }; soot: number; lit(x: number, y: number, z: number): number }, t: number, dt: number): void;
   dispose(): void;
 }
@@ -73,7 +75,7 @@ export function createDust(light: Light): Dust {
     ...premultiplied, uniforms: lit,
     vertexShader: /* glsl */ `
       attribute vec4 aPlace, aLook; // place and size; density, turn, height above the sand, seed (and in whole numbers, 0 to 15, how sunny)
-      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny; varying vec3 vEye, vSun;
+      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny, vSoft; varying vec3 vEye, vSun;
       uniform vec3 uSunDir;
       ${BEFORE_GLSL}
       void main() {
@@ -85,11 +87,12 @@ export function createDust(light: Light): Dust {
         // Fade into the sand instead of being cut off by it.
         vUp = aLook.z + dot(vec3(viewMatrix[1][0], viewMatrix[1][1], viewMatrix[1][2]), vec3(mat2(c, s, -s, c) * position.xy * aPlace.w, 0.0));
         vRound = mat2(c, s, -s, c) * position.xy; vSun = (viewMatrix * vec4(uSunDir, 0.0)).xyz;
+        vSoft = min(2.6, 2.4 * aPlace.w); // (what is small lies close to what is behind it, and would be gone)
         vAt = position.xy; vFar = -mv.z; vDense = aLook.x * smoothstep(2.0, 11.0, vFar) * unveiled(p); vSeed = fract(aLook.w); vSunny = floor(aLook.w) / 15.0;
         gl_Position = vDense < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny; varying vec3 vEye, vSun;
+      varying vec2 vAt, vRound; varying float vDense, vSeed, vUp, vFar, vSunny, vSoft; varying vec3 vEye, vSun;
       ${LIT} ${OVER_GLSL}
       float h(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1)) + vSeed * 57.0) * 4371.5); }
       float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -98,7 +101,7 @@ export function createDust(light: Light): Dust {
         float r = length(vAt);
         float cloud = n(vAt * 2.1 + vSeed * 9.0) * 0.62 + n(vAt * 4.7 - vSeed * 5.0) * 0.38;
         float a = smoothstep(1.0, 0.2, r + (cloud - 0.5) * 1.0) * smoothstep(1.0, 0.72, r) * vDense * smoothstep(-2.5, 1.5, vUp);
-        a *= free(vFar, 2.6);
+        a *= free(vFar, vSoft);
         if (a < 0.004) discard;
         // Shaded like a small cloud: bright towards the sun, darker away from it.
         vec3 n3 = vec3(vRound, sqrt(max(0.0, 1.0 - min(1.0, dot(vRound, vRound)))));
@@ -258,6 +261,7 @@ export function createDust(light: Light): Dust {
       }
       sunny = was;
     },
+    spray(x, y, z, vx, vy, vz, size) { add(x, y, z, vx, vy, vz, size * (0.7 + 0.6 * rnd()), size * 5, 0.4 + 0.4 * rnd(), 0.8 + 0.4 * rnd(), y); },
 
     update(f, tips, world, stage, t, dt) {
       const { origin, camera } = stage;
@@ -269,15 +273,17 @@ export function createDust(light: Light): Dust {
         grain.uSunny.value = sunny;
       }
       // The wings press the air down: close to the sand it comes up in clouds behind them.
-      const under = over0(f.x, f.z, f.y - f.above - f.spec.stand), tint = TINTS[dustOf(under, f.x, f.z)], soot = stage.soot;
+      const under = over0(f.x, f.z, world.ground(f.x, f.z)), wades = f.onSand && under === "water", tint = TINTS[dustOf(under, f.x, f.z)], soot = stage.soot;
       lit.uDrops.value += ((floor === "water" || floor === "sea" ? 1 : 0) - lit.uDrops.value) * (1 - Math.exp(-6 * dt));
       (lit.uTint.value as Vector3).lerp(tip.set(tint[0], tint[1], tint[2]), 1 - Math.exp(-6 * dt));
       const nigh = Math.max(0, 1 - f.above / 17), close = nigh * nigh * (3 - 2 * nigh), speed = Math.hypot(f.vx, f.vy, f.vz);
       if (close > 0 && !f.crashed) {
-        const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand ? Math.min(1, speed / 14) * 1.6 : 0;
-        const fast = Math.min(1, speed / 50);
-        // (Water only flies up where the wings all but touch it, and firm crust has little to give.)
-        const gives = under === "water" || under === "sea" ? Math.max(0, 1 - f.above / 5) * 0.9 : under === "salt" ? 0.35 : 1;
+        const beat = Math.max(f.power, 0.7 * f.settle) * (f.phase < 0.5 ? 1.6 : 0.3), skid = f.onSand && !wades ? Math.min(1, speed / 14) * 1.6 : 0;
+        const fast = wades ? 0 : under === "water" ? Math.min(1, Math.max(0, speed - 12) / 38) : Math.min(1, speed / 50);
+        // (Water only flies up where the wings all but touch it, and firm crust has little to give. What feet throw up that run through water comes from them: see `spray`.)
+        const gives = wades ? 0.25 : under === "water" || under === "sea" ? Math.max(0, 1 - f.above / 5) * 0.9 : under === "salt" ? 0.35 : 1;
+        // (Beating wings alone raise no clouds from water, only a thin mist.)
+        const thin = under === "water" ? 0.45 + 0.55 * fast : 1;
         owed += dt * dust.amount * close * gives * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;
@@ -295,7 +301,7 @@ export function createDust(light: Light): Dust {
           // The wake drags it along for a moment, so that it curls up behind the wings and falls back.
           const drag = 0.62 + 0.3 * rnd();
           add(gx, g + 0.2 + rnd() * 0.6, gz, f.vx * drag + Math.cos(a) * out, 0.8 + rnd() * (2.6 + 2.2 * f.power), f.vz * drag + Math.sin(a) * out,
-            1.1 + rnd() * 1.5, 4.5 + rnd() * 7, (1.0 + rnd() * 1.7) * (1 - 0.3 * fast), (0.62 + 0.55 * rnd()) * (0.25 + close * 0.75) * (f.onSand ? 0.9 : 1), g);
+            (1.1 + rnd() * 1.5) * thin, (4.5 + rnd() * 7) * thin, (1.0 + rnd() * 1.7) * (1 - 0.3 * fast), (0.62 + 0.55 * rnd()) * (0.25 + close * 0.75) * (f.onSand ? 0.9 : 1), g);
         }
       } else owed = 0;
 
