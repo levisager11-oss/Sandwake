@@ -123,8 +123,8 @@ export async function measure({ stage, put, fly, visit, insides, hour, ship, wha
     // Whatever was not smooth is done once more: a phone that was busy with something else for a while is not a haven that costs too much.
     for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }
     // (At the very end: whatever it leaves on the graphics card can change none of the others.)
-    if (ship) { step("ship"); lines.push(await ship(fly)); }
-    if (whale) { step("whale"); lines.push(await whale(fly)); }
+    if (ship) { step("ship"); lines.push(await ship(fly).catch((e) => "ship: " + String(e).slice(0, 80))); }
+    if (whale) { step("whale"); lines.push(await whale(fly).catch((e) => "whale: " + String(e).slice(0, 80))); }
   } finally { stage.probe.pace = paced; hour(null); }
   if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));
   return lines.join("\n");
