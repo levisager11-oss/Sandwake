@@ -114,7 +114,7 @@ export function createPhoto(o: PhotoOptions): PhotoUi {
     if (e.target instanceof HTMLElement && box.contains(e.target) && (e.target.getAttribute("role") === "slider" ? e.code.startsWith("Arrow") : e.target instanceof HTMLButtonElement && (e.code === "Enter" || e.code === "Space"))) return;
     if (KEYS.has(e.code)) held.add(e.code);
     else if (e.repeat) { /* once is enough */ }
-    else if (e.code === "Escape" || e.code === "KeyP") { if (print.hidden) ui.close(); else putAway(); }
+    else if (e.code === "Escape" || e.code === "Tab" || e.code === "KeyP") { if (print.hidden) ui.close(); else putAway(); }
     else if (e.code === "Space" || e.code === "Enter") press();
     else return;
     e.preventDefault(); e.stopImmediatePropagation();

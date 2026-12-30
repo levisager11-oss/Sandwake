@@ -53,7 +53,7 @@ const en = {
   ownCloth: "Its own cloth", newSail: "A new sail for the *", newSails: "A new sail for every aircraft",
   trails: "Stick follows the thumb", menu: "Menu", sound: "Sound", music: "Music", picture: "Quality", on: "on", off: "off", done: "Done", toAircraft: "To the aircraft", stay: "Stay a while", endToTitle: "Back to the title", endSure: "End this flight? What you have counts",
   keysTouch: "Steer=Left thumb|Beat=Hold the right thumb|Fold, dive=Pull it down|Glide=Let go|Walk=Left thumb, look with the right|Work with your hands=Hold where the ring appears",
-  keysKeys: "Steer=Mouse, arrow keys or WASD|Beat=Space or left button|Fold, dive=Shift or right button|Glide=Let go|View=V|Climb out, take hold=E|Let go of a dart=F|Map, photo=M, P in free flight|Menu=Esc",
+  keysKeys: "Steer=Mouse, arrow keys or WASD|Beat=Space or left button|Fold, dive=Shift or right button|Glide=Let go|View=V|Climb out, take hold=E|Let go of a dart=F|Map, photo=M, P in free flight|Menu=Tab, Esc",
   keysPad: "Steer=Left stick|Beat=Right trigger or A|Fold, dive=Left trigger or B|Glide=Let go|View=Y|Climb out, take hold=Down on the cross|Let go of a dart=X or right shoulder|Menu=Start",
 };
 export type Texts = Record<keyof typeof en, string>;
@@ -111,7 +111,7 @@ const de: Texts = {
   ownCloth: "Sein eigenes Tuch", newSail: "Ein neues Segel für den *", newSails: "Ein neues Segel für jedes Fluggerät",
   trails: "Stick folgt dem Daumen", menu: "Menü", sound: "Ton", music: "Musik", picture: "Qualität", on: "an", off: "aus", done: "Fertig", toAircraft: "Zum Flieger", stay: "Noch bleiben", endToTitle: "Zum Titel", endSure: "Flug beenden? Was du hast, zählt",
   keysTouch: "Lenken=Linker Daumen|Schlagen=Rechten Daumen halten|Falten, stürzen=Runterziehen|Gleiten=Loslassen|Gehen=Linker Daumen, umsehen mit dem rechten|Anpacken=Halten, wo der Ring erscheint",
-  keysKeys: "Lenken=Maus, Pfeiltasten oder WASD|Schlagen=Leertaste oder linke Taste|Falten, stürzen=Umschalt oder rechte Taste|Gleiten=Loslassen|Sicht=V|Aussteigen, anpacken=E|Pfeil loslassen=F|Karte, Foto=M, P im freien Flug|Menü=Esc",
+  keysKeys: "Lenken=Maus, Pfeiltasten oder WASD|Schlagen=Leertaste oder linke Taste|Falten, stürzen=Umschalt oder rechte Taste|Gleiten=Loslassen|Sicht=V|Aussteigen, anpacken=E|Pfeil loslassen=F|Karte, Foto=M, P im freien Flug|Menü=Tab, Esc",
   keysPad: "Lenken=Linker Stick|Schlagen=Rechter Trigger oder A|Falten, stürzen=Linker Trigger oder B|Gleiten=Loslassen|Sicht=Y|Aussteigen, anpacken=Steuerkreuz runter|Pfeil loslassen=X oder rechte Schulter|Menü=Start",
 };
 export const all = { en, de };

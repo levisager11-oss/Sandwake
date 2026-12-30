@@ -279,7 +279,7 @@ export function createMap(root: HTMLElement): MapUi {
   addEventListener("keydown", (e) => {
     if (!isOpen || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.code in KEYS) held.add(e.code);
-    else if (e.code === "Escape" || e.code === "KeyM") { if (!e.repeat) ui.close(); }
+    else if (e.code === "Escape" || e.code === "Tab" || e.code === "KeyM") { if (!e.repeat) ui.close(); }
     else if (e.key === "+" || e.key === "=" || e.key === "-") zoom(e.key === "-" ? 1 / 1.25 : 1.25, wide / 2, tall / 2);
     else if ((e.code === "Enter" || e.code === "Space") && !(e.target instanceof HTMLButtonElement)) { if (!e.repeat) tap(wide / 2, tall / 2, 60); }
     else return;

@@ -23,7 +23,7 @@ const el = (tag: string, cls: string, text = ""): HTMLElement => { const e = doc
 
 export function createMenu(root: HTMLElement, s: Settings, on: { change(): void; quality(level: number): void }): Menu {
   const button = el("button", "menu-button") as HTMLButtonElement, veil = el("div", "menu-veil"), box = el("div", "menu");
-  button.type = "button"; button.setAttribute("aria-label", T.menu); button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 10H26M6 16H26M6 22H26"/></svg>`;
+  button.type = "button"; button.setAttribute("aria-label", T.menu); button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 10H26M6 16H26M6 22H26"/></svg><span class="key" aria-hidden="true">Tab</span>`;
   veil.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", T.menu);
   const act = (says: string, cls: string, then: () => void): HTMLButtonElement => { const b = el("button", "act " + cls, says) as HTMLButtonElement; b.type = "button"; b.addEventListener("click", then); return b; };
   const go = act(T.close, "strong", () => menu.close()), away = act(T.endToTitle, "", () => {
@@ -62,6 +62,7 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
   }
 
   box.append(acts, rows, keys); veil.append(box); root.append(button, veil);
+  let shows = false; // the key is written beside it: only where there are keys
   let isOpen = false, sure = false, place: "title" | "flight" | "journey" = "title", held = 0, since = 0;
   button.addEventListener("click", () => { button.blur(); if (isOpen) menu.close(); else menu.open(); });
   // A touch beside it closes it. (Not the one that has just opened it.)
@@ -73,7 +74,8 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
   const step = (by: number): void => { const list = all(), at = list.indexOf(document.activeElement as HTMLButtonElement); list[at < 0 ? 0 : (at + by + list.length) % list.length].focus(); };
   addEventListener("keydown", (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.code === "Escape" && !e.repeat && (isOpen || !button.hidden)) { e.preventDefault(); e.stopImmediatePropagation(); if (isOpen) menu.close(); else menu.open(); return; }
+    // (Esc also leaves the full screen of the page around the game, so there is a second key. On the title it goes from button to button, as everywhere.)
+    if ((e.code === "Escape" || e.code === "Tab" && place !== "title" && !e.shiftKey && !(e.target instanceof HTMLInputElement)) && !e.repeat && (isOpen || !button.hidden)) { e.preventDefault(); e.stopImmediatePropagation(); if (isOpen) menu.close(); else menu.open(); return; }
     if (!isOpen) return;
     e.stopImmediatePropagation(); // (nothing flies on)
     if (e.code === "ArrowDown" || e.code === "ArrowRight" || e.code === "KeyS") { e.preventDefault(); step(1); } else if (e.code === "ArrowUp" || e.code === "ArrowLeft" || e.code === "KeyW") { e.preventDefault(); step(-1); }
@@ -102,6 +104,7 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
     level(now) { drawn = now; if (isOpen) for (const show of showing) show(); },
     frame(source) {
       if (isOpen) tell(source);
+      const keyed = place !== "title" && (source === "keys" || source === "mouse"); if (keyed !== shows) { shows = keyed; button.classList.toggle("keyed", keyed); }
       if (typeof navigator.getGamepads !== "function") return;
       let now = 0;
       // (Inside a frame that may not see gamepads the question itself is an error.)

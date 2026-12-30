@@ -1,6 +1,6 @@
 # Sandwake 1.4: Alive
 
-Design, 2026-12-30. What the owner has answered stands in `2026-12-30-alive-answers.md`; whatever is not from there is my proposal and marked **(mine)**. Not approved yet; nothing is built before that.
+Design, 2026-12-30. What the owner has answered stands in `2026-12-30-alive-answers.md`; whatever is not from there is my proposal and marked **(mine)**. **Approved by the owner on 2026-12-30** ("Yes, start"), with these answers: a crash on a crazy way ends the journey, and "Again" offers a crazy way at once; too late in the belly ends it, too; the part for the big screen goes live by itself as soon as it is ready (1.3.2).
 
 ## What for
 
