@@ -176,7 +176,7 @@ export function createCourse(o: {
   /** So many raiders have just been shaken off. */
   onShaken?(many: number): void;
   /** A whole new journey has begun. */
-  onJourney?(): void;
+  onJourney?(): void; /** Landed by oneself at the end of a way, with what a mission had given one to bring. */ onFlown?(danger: Danger, freight: Freight | null): void;
   /** A daily run begins anew from where it always begins: the app sees to that. */
   onRetry(): void;
 }): Course {
@@ -254,7 +254,7 @@ export function createCourse(o: {
         if (way.danger === 2 && (!given || !noted)) { won0 = strongPart(journey, journey.legs); if (won0) journey.strong.push(won0); }
         for (const w of journey.crates) found += w;
         journey.crates.length = 0; brought += found;
-        if (!given || !noted) for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c);
+        if (!given || !noted) { for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c); o.onFlown?.(way.danger, freight); }
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
       if (guest) { rescued = given ? 0 : bounty(); saves(); }

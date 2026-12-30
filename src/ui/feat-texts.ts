@@ -34,6 +34,11 @@ export const FEAT_TEXTS: Record<FeatId, { icon: string; en: readonly [string, st
   "shrike-thorn": { icon: "🌵", en: ["Thorns", "Shake off three raiders on one journey"], de: ["Dornen", "Schüttle auf einer Reise drei Räuber ab"] },
   "shrike-ember": { icon: "🎯", en: ["Ember", "Bring down a raider with a dart"], de: ["Glut", "Hol einen Räuber mit einem Pfeil vom Himmel"] },
   "shrike-hawk": { icon: "⚡", en: ["Sparrowhawk", "Dive four hundred metres in one go"], de: ["Sperber", "Stürz dich vierhundert Meter in einem Zug hinab"] },
+  bones: { icon: "🦴", en: ["White Silence", "Find the place where the whales of the sand lie down to die"], de: ["Weisse Stille", "Finde den Ort, an dem sich die Wale des Sandes zum Sterben hinlegen"] },
+  swallowed: { icon: "🐳", en: ["Out of the Whale", "Be swallowed by a whale, and come out again alive"], de: ["Aus dem Wal", "Lass dich von einem Wal verschlucken und komm lebend wieder heraus"] },
+  nights: { icon: "🌪️", en: ["Three Nights Ahead", "Fly three crazy ways on one journey"], de: ["Drei Nächte voraus", "Flieg auf einer Reise drei verrückte Wege"] },
+  hands: { icon: "🤝", en: ["Many Hands", "Bring five stranded people home: each gives a piece of their cloth"], de: ["Viele Hände", "Bring fünf Gestrandete heim: Jeder gibt ein Stück von seinem Tuch"] },
+  asleep: { icon: "💤", en: ["Fast Asleep", "Deliver a frightened animal so gently that it sleeps all the way"], de: ["Tief im Schlaf", "Bring ein verängstigtes Tier so sanft ans Ziel, dass es den ganzen Weg schläft"] },
 };
 const german = (): boolean => document.documentElement.lang.startsWith("de");
 export const featName = (id: FeatId): string => FEAT_TEXTS[id][german() ? "de" : "en"][0];

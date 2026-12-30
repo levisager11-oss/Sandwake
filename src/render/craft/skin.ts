@@ -75,6 +75,8 @@ export interface Plan {
   ribs: [number, number][][];
   /** The free edge of every panel. */
   hems: [number, number][][];
+  /** The ribs beyond the last panel, each of which carries a single feather. */
+  quills: [number, number][][];
   /** The leading edge from the neck to the hand. */
   edge: [number, number][];
   elbow: [number, number]; wrist: [number, number];
@@ -428,6 +430,7 @@ export function createSkin(own: SkinPlan): Skin {
   const plan: Plan = {
     ribs: Array.from({ length: PANELS + 1 }, (_, r) => Array.from({ length: NODES }, (_, j): [number, number] => [lines[(r * NODES + j) * 6], lines[(r * NODES + j) * 6 + 2]])),
     hems: Array.from({ length: PANELS }, (_, p) => Array.from({ length: NU + 1 }, (_, i) => flat(p * PANEL + NV * (NU + 1) + i))),
+    quills: rig.ribs.slice(PANELS).map((r) => r.map((f): [number, number] => [f[9], f[11]])),
     edge: Array.from({ length: FU + 1 }, (_, i) => flat(PANELS * PANEL + i)),
     elbow: [rig.fore[9], rig.fore[11]], wrist: [rig.hand[9], rig.hand[11]],
   };

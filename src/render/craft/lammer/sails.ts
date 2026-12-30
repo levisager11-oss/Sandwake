@@ -3,7 +3,7 @@
 import { brush, creases, curve, lay, look, recut, shape, wax, type Sail, type Vat } from "../dyes";
 import { trace } from "../paint";
 import { amid, type P } from "../sew";
-import { seaSail } from "../sea-sail";
+import { forEverybody } from "../shared";
 import type { SailOf } from "../sails";
 import { PANELS, WEDGE } from "./plan";
 
@@ -145,4 +145,4 @@ const dunes: Sail = {
   },
 };
 
-export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"lammer">, Sail> = { "lammer-tide": tide, "lammer-havens": havens, "lammer-dunes": dunes, sea: seaSail({ at: [0.50, 0.58], wide: 0.115, thread: 1.2, thin: 0.95, feathers: { panels: PANELS, from: WEDGE.vanes, at: 0.40 } }) };
+export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"lammer">, Sail> = { "lammer-tide": tide, "lammer-havens": havens, "lammer-dunes": dunes, ...forEverybody({ fan: WEDGE, at: [0.50, 0.58], wide: 0.115, thread: 1.2, thin: 0.95, feathers: { panels: PANELS, from: WEDGE.vanes, at: 0.40 } }) };

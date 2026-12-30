@@ -38,6 +38,8 @@ export interface Around {
   falls?: { far: number; side: number; behind: number } | null;
   /** A bay with a village in it that the tide covers: how far its middle and its bell are (m), on which side; how the water moves (1 it comes, -1 it goes), how full the bay is (0 to 1), and how deep one stands in it (m). */
   tide?: { far: number; tower: number; side: number; comes: number; full: number; deep: number } | null;
+  /** The ribs of the great whales, through which the wind goes: how near one is to them, 0 to 1, and on which side. */
+  ribs?: { near: number; side: number } | null;
   /** The room one is in, inside a haven, and what is to be heard in it. While it is set the desert is outside: hardly heard, and without its music. Of `ahead` and `inside` one then only hears a storm that passes over the roof. */
   room?: Room | null;
   /** One has sat down in there to rest: its music comes in slowly, and goes when one gets up. */
@@ -110,6 +112,8 @@ interface Rig {
   /** Falling water: its thunder, its rush, the fine hiss of the spray, and the drops from the rock. */
   thunder: GainNode; pour: GainNode; pourTone: BiquadFilterNode; spray: GainNode; pourSide: StereoPannerNode;
   /** The surf outside of a bay, and the water that runs in its lanes. */
+  /** Two hollow tones of the wind in ribs as high as a house. */
+  ribs: GainNode; ribsTone: BiquadFilterNode; flute: GainNode; fluteTone: BiquadFilterNode;
   surf: GainNode; surfTone: BiquadFilterNode; runs: GainNode; runsTone: BiquadFilterNode;
   samples: Samples; music: Music;
   /** The music's own way out: it is also heard where the desert is quiet. */
@@ -167,6 +171,7 @@ function build(): Rig {
   const [thunder] = layer("lowpass", 130, 0.7, 0.55), [pour, pourTone] = layer("bandpass", 640, 0.35, 0.93), [spray] = layer("highpass", 2700, 0.4, 1.27), pourSide = ctx.createStereoPanner();
   for (const g of [thunder, pour, spray]) { g.disconnect(); g.connect(pourSide); } pourSide.connect(shell);
   const [surf, surfTone] = layer("lowpass", 420, 0.5, 0.7), [runs, runsTone] = layer("bandpass", 1700, 0.9, 1.17);
+  const [ribs, ribsTone] = layer("bandpass", 88, 22, 0.63), [flute, fluteTone] = layer("bandpass", 262, 30, 0.83);
   const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
   for (let side = 0; side < 2; side++) {
     const d = echo.getChannelData(side); let soft = 0;
@@ -174,7 +179,7 @@ function build(): Rig {
     for (let i = 0; i < long; i++) { const t = i / ctx.sampleRate; soft += (Math.random() * 2 - 1 - soft) * (0.08 + 0.5 * Math.exp(-6 * t)); d[i] = soft * Math.exp(-3.6 * t) * Math.min(1, t / 0.012); }
   }
   room.buffer = echo; send.gain.value = 0; send.connect(room).connect(press);
-  return { hall: { send, joined: false }, ctx, out, hiss, shell, walls, fuse, fuseTone, steam, steamTone, rumble, thunder, pour, pourTone, spray, pourSide, surf, surfTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
+  return { hall: { send, joined: false }, ctx, out, hiss, shell, walls, fuse, fuseTone, steam, steamTone, rumble, thunder, pour, pourTone, spray, pourSide, surf, surfTone, ribs, ribsTone, flute, fluteTone, runs, runsTone, air, airTone, rush, rushTone, howl, howlTone, sand, frame, wall, wallTone, grit, gritTone, samples: createSamples(ctx, out), music: createMusic(ctx, tune), tune };
 }
 
 export function createSound(): Sound {
@@ -384,6 +389,8 @@ export function createSound(): Sound {
       if (tide && tide.comes > 0.05 && tide.full < 0.62 && tolls < 0 && s.on && !quiet) { tolls = 7.5 - 3.5 * tide.full + Math.random() * 0.8; const near = 1 / (1 + (tide.tower / 26) ** 1.5), loud = 1 / (1 + (tide.tower / 130) ** 1.4); if (loud > 0.04) bell(r, 0.20 * loud, tide.side, near); }
       cries -= dt;
       if (tide && cries < 0 && tide.far < 420 && s.on && !quiet) { cries = tide.comes > 0.05 || tide.full > 0.5 ? 1.2 + 3 * Math.random() : 7 + 14 * Math.random(); if (!around.night) cry(r, 0.030 * (around.foot ? 1 : 0.5) * smooth(420, 60, tide.far) * (0.4 + 0.6 * Math.random()), Math.random() * 1.6 - 0.8); }
+      // Among the bones of the whales the wind blows on every rib as on a pipe: a low tone that comes and goes, and with a gust one over it, not quite in tune.
+      { const b = around.ribs, by = b ? b.near * (around.foot ? 1 : 0.55) : 0, blows = 0.5 + 0.5 * Math.sin(t * 0.23 + 1.4 * Math.sin(t * 0.071)); to(r.ribs.gain, by * 1.8 * (0.30 + 0.70 * gust), 0.7); to(r.ribsTone.frequency, 84 + 16 * gust + 5 * blows, 0.9); to(r.flute.gain, by * 1.6 * blows * blows * (0.2 + 0.8 * gust), 0.9); to(r.fluteTone.frequency, 251 + 34 * gust - 9 * blows, 1.1); }
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }
