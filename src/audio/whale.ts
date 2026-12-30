@@ -17,7 +17,7 @@ export function createWhaleSound(): WhaleSound {
     // The hum: tones that lie so close together that they beat against each other, slowly, like something huge that breathes; and their octaves, for loudspeakers that know nothing of the deep ones.
     const tones = ([[46.2, 1], [47.1, 0.9], [69.6, 0.55], [92.6, 0.42], [93.9, 0.34], [139.4, 0.16], [185.5, 0.07]] as const).map(([base, v]) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = base < 80 ? "sine" : "triangle"; o.frequency.value = base; g.gain.value = v; o.connect(g).connect(hum); o.start(); return { o, g, base }; });
     const layer = (type: BiquadFilterType, freq: number, q: number, rate: number): [GainNode, BiquadFilterNode] => { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = hiss; s.loop = true; s.playbackRate.value = rate; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(pan); s.start(0, Math.random() * 4); return [g, f]; };
-    const [rush, rushTone] = layer("bandpass", 480, 0.4, 0.8), [roar, roarTone] = layer("lowpass", 150, 0.7, 0.5); return { ctx, hum, tones, beats, rush, rushTone, roar, roarTone, pan };
+    const [rush, rushTone] = layer("bandpass", 480, 0.4, 1.5), [roar, roarTone] = layer("lowpass", 150, 0.7, 0.5); return { ctx, hum, tones, beats, rush, rushTone, roar, roarTone, pan };
   }
   /** A burst of noise that goes through three tones. */
   function puff({ ctx, hiss, hall }: Way, to: AudioNode, vol: number, from: number, over: number, end: number, long: number, q: number, late = 0, rises = 0.12, rate = 0.8): void {
@@ -39,10 +39,12 @@ export function createWhaleSound(): WhaleSound {
     step(w, d, dt) {
       if (!d) { if (bed) { quiet += dt; for (const g of [bed.hum, bed.rush, bed.roar]) g.gain.setTargetAtTime(0, w.ctx.currentTime, 0.4); if (quiet > 4) { for (const { o } of bed.tones) o.stop(); bed.pan.disconnect(); bed = null; } } return; }
       quiet = 0; if (bed && bed.ctx !== w.ctx) bed = null; bed ??= lay(w); t0 += dt; const t = w.ctx.currentTime, to = (p: AudioParam, v: number, time = 0.25): void => { p.setTargetAtTime(v, t, time); }, near = 1 / (1 + (d.far / 260) ** 1.5), felt = 1 / (1 + (d.far / 700) ** 2);
-      // The hum carries far through the sand, the rush of the wave only as far as one sees it.
-      to(bed.hum.gain, (0.05 * felt * d.wave + 0.34 * near * (0.25 * d.wave + 0.75 * d.restless) + 0.42 * near * d.roars) * (1 - d.asleep) + 0.05 * near * d.asleep, 0.5); to(bed.beats.gain, 0.72 + 0.28 * Math.sin(t0 * (1.1 + 1.6 * d.restless)), 0.12);
+      // It holds its breath, right before it breaks out: for a fifth of a second nothing is heard of it at all.
+      if (d.roars < 0) { for (const g of [bed.hum, bed.rush, bed.roar]) g.gain.setTargetAtTime(0, t, 0.025); return; }
+      // The hum carries far through the sand, the rush of the wave only as far as one sees it. (All that is soft: what it does has to stand out from it. Measured on dev/whale.html, `hear`.)
+      to(bed.hum.gain, (0.012 * felt * d.wave + 0.052 * near * (0.25 * d.wave + 0.75 * d.restless) + 0.055 * near * d.roars) * (1 - d.asleep) + 0.018 * near * d.asleep, d.roars > 0.5 ? 0.12 : 0.5); to(bed.beats.gain, 0.72 + 0.28 * Math.sin(t0 * (1.1 + 1.6 * d.restless)), 0.12);
       for (const { o, base } of bed.tones) to(o.frequency, base * (0.94 + 0.10 * d.restless + 0.05 * d.roars) * (1 + 0.006 * Math.sin(t0 * 0.7 + base)), 0.6);
-      to(bed.rush.gain, 0.42 * near * d.wave + 0.20 * near * d.roars, 0.3); to(bed.rushTone.frequency, 360 + 520 * near, 0.4); to(bed.roar.gain, (1.0 * d.wave * near + 2.6 * d.roars * near), 0.16); to(bed.roarTone.frequency, 90 + 130 * d.roars + 40 * near, 0.2); to(bed.pan.pan, clamp(d.side, -1, 1) * 0.6 * (1 - 0.6 * near), 0.25);
+      to(bed.rush.gain, 0.20 * near * d.wave + 0.34 * near * d.roars, 0.3); to(bed.rushTone.frequency, 520 + 1100 * near, 0.4); to(bed.roar.gain, (0.12 * d.wave * near + 0.42 * d.roars * near), 0.16); to(bed.roarTone.frequency, 90 + 130 * d.roars + 40 * near, 0.2); to(bed.pan.pan, clamp(d.side, -1, 1) * 0.6 * (1 - 0.6 * near), 0.25);
     },
     cry(w, what, far, side) {
       const { ctx, out } = w, near = 1 / (1 + (far / 230) ** 1.4), late = Math.min(4, far / 340), pan = ctx.createStereoPanner(), dull = ctx.createBiquadFilter(); pan.pan.value = clamp(side, -1, 1) * 0.6; dull.type = "lowpass"; dull.frequency.value = 500 + 9000 * near; dull.connect(pan).connect(out);
@@ -52,18 +54,19 @@ export function createWhaleSound(): WhaleSound {
       else if (what === "below") { voice(w, dull, 0.22 * (0.3 + near), [[0, 44], [1.4, 52], [3.0, 40]], 3, 150, late); }
       else if (what === "swells") {
         // The breath it takes: everything goes up, the hiss of a million tons of sand that begin to move.
-        puff(w, dull, 1.5 * near, 110, 380, 1500, 1.9, 0.5, 0, 0.86); puff(w, dull, 0.7 * near, 900, 2400, 5200, 1.7, 0.6, 0.1, 0.9); voice(w, dull, 0.42 * near, [[0, 36], [0.9, 47], [1.7, 74]], 6, 190, 0);
+        puff(w, dull, 1.1 * near, 110, 420, 1700, 1.55, 0.5, 0, 0.9); puff(w, dull, 1.6 * near, 900, 2400, 5600, 1.6, 0.6, 0, 0.93, 1.8); voice(w, dull, 0.24 * near, [[0, 36], [0.8, 47], [1.42, 74]], 6, 230, 0);
       } else if (what === "breaks") {
-        thump(w, dull, 1.5 * near + 0.15, 74, 27, 1.5, late); thump(w, dull, 1.0 * near, 120, 34, 0.7, late + 0.10); puff(w, dull, 2.4 * near + 0.1, 220, 1900, 150, 2.8, 0.35, late, 0.05); puff(w, dull, 1.3 * near, 2400, 4800, 1300, 3.4, 0.5, late + 0.05, 0.08, 1.2); puff(w, dull, 1.6 * near, 90, 240, 60, 4.2, 0.6, late, 0.1, 0.5);
+        // First the crack, and the blow; then the sand, bright as it flies up, and darker as it comes down again.
+        puff(w, dull, 14 * near, 5200, 3000, 900, 0.5, 0.3, late, 0.02, 2.6); thump(w, dull, 1.5 * near + 0.15, 74, 27, 1.5, late); thump(w, dull, 1.0 * near, 120, 34, 0.7, late + 0.10); puff(w, dull, 2.4 * near + 0.1, 220, 1900, 150, 2.8, 0.35, late, 0.05, 1.4); puff(w, dull, 5.5 * near, 2600, 5200, 1500, 3.6, 0.45, late + 0.04, 0.10, 2.2); puff(w, dull, 1.6 * near, 90, 240, 60, 4.2, 0.6, late, 0.1, 0.5);
         // And its cry, from a throat in which a house would stand.
-        voice(w, dull, 0.95 * near + 0.05, [[0, 58], [0.5, 96], [1.5, 118], [2.7, 88], [4.3, 41]], 14, 430, late + 0.12); voice(w, dull, 0.40 * near, [[0, 118], [0.7, 205], [1.8, 172], [3.2, 92]], 20, 760, late + 0.2);
+        voice(w, dull, 0.42 * near + 0.05, [[0, 58], [0.5, 96], [1.5, 118], [2.7, 88], [4.3, 41]], 14, 560, late + 0.32); voice(w, dull, 0.34 * near, [[0, 118], [0.7, 205], [1.8, 172], [3.2, 92]], 20, 1150, late + 0.4);
       } else if (what === "strikes") {
-        thump(w, dull, 1.9 * near + 0.2, 62, 22, 2.4, late); thump(w, dull, 1.2 * near, 96, 30, 1.1, late + 0.16); thump(w, dull, 0.8 * near, 80, 28, 1.3, late + 0.5); puff(w, dull, 3.0 * near + 0.15, 160, 1300, 90, 4.4, 0.3, late, 0.04, 0.7); puff(w, dull, 1.6 * near, 1800, 3600, 900, 5.5, 0.45, late + 0.1, 0.07, 1.1);
+        thump(w, dull, 1.9 * near + 0.2, 62, 22, 2.4, late); thump(w, dull, 1.2 * near, 96, 30, 1.1, late + 0.16); thump(w, dull, 0.8 * near, 80, 28, 1.3, late + 0.5); puff(w, dull, 3.0 * near + 0.15, 160, 1300, 90, 4.4, 0.3, late, 0.04, 0.7); puff(w, dull, 9 * near, 3600, 2400, 700, 0.6, 0.3, late, 0.02, 2.4); puff(w, dull, 4.5 * near, 1900, 3800, 900, 5.5, 0.45, late + 0.06, 0.06, 2.0);
         // Then it rains sand, for a long time.
-        puff(w, dull, 0.55 * near, 3800, 5200, 2600, 11, 0.4, late + 1.4, 0.12, 1.3); puff(w, dull, 0.8 * near, 210, 170, 70, 9, 0.5, late + 1.0, 0.1, 0.5);
+        puff(w, dull, 1.4 * near, 3800, 5200, 2600, 13, 0.4, late + 1.2, 0.12, 2.0); puff(w, dull, 0.8 * near, 210, 170, 70, 9, 0.5, late + 1.0, 0.1, 0.5);
       } else if (what === "gone") { puff(w, dull, 1.1 * near, 520, 760, 120, 5.0, 0.4, late, 0.2, 0.7); thump(w, dull, 0.6 * near, 58, 26, 1.8, late + 0.3); }
       else if (what === "forgets") voice(w, dull, 0.16 * (0.4 + near), [[0, 70], [1.8, 52], [3.4, 44]], 1, 170, late);
-      else if (what === "wakes") { voice(w, dull, 0.55 * near + 0.05, [[0, 34], [1.6, 46], [3.6, 58], [5.4, 38]], 5, 180, 0.2); puff(w, dull, 0.7 * near, 1500, 2600, 800, 3.2, 0.5, 0.3, 0.3); puff(w, dull, 0.9 * near, 200, 420, 120, 2.8, 0.5, 6.4, 0.3, 0.6); }
+      else if (what === "wakes") { voice(w, dull, 0.24 * near + 0.03, [[0, 34], [1.6, 46], [3.6, 58], [5.4, 38]], 5, 240, 0.2); puff(w, dull, 0.7 * near, 1500, 2600, 800, 3.2, 0.5, 0.3, 0.3); puff(w, dull, 0.9 * near, 200, 420, 120, 2.8, 0.5, 6.4, 0.3, 0.6); }
       else if (what === "dives") { puff(w, dull, 1.5 * near, 240, 900, 120, 5.5, 0.35, 0, 0.18, 0.7); thump(w, dull, 0.9 * near, 54, 24, 2.2, 0.4); voice(w, dull, 0.35 * near, [[0, 52], [2.0, 44], [4.4, 30]], 3, 160, 0.3); }
       else if (what === "shuts") { thump(w, dull, 1.7, 88, 26, 0.9); puff(w, dull, 1.6, 700, 420, 90, 1.3, 0.5, 0, 0.05, 0.6); puff(w, dull, 0.5, 2600, 1800, 600, 0.5, 0.8, 0.02, 0.1); }
       else if (what === "blows") { puff(w, dull, 1.1 * near + 0.02, 420, 1250, 300, 2.7, 0.55, late, 0.10, 0.9); puff(w, dull, 0.5 * near, 2100, 3000, 1100, 2.2, 0.6, late, 0.08, 1.1); voice(w, dull, 0.10 * near, [[0, 58], [1.2, 50], [2.2, 40]], 2, 260, late); puff(w, dull, 0.35 * near, 240, 520, 700, 1.5, 0.7, late + 3.3, 0.7); }
