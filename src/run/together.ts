@@ -2,6 +2,7 @@
 // makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
 import { move, PACE, type Storm } from "../world/storm";
 import { DARES, hasten } from "./dares";
+import type { Passage } from "../world/ship-way";
 import { darkOn, gap, haste, NIGHTFALL, type Danger, type Offer } from "./journey";
 import type { LoadKind, Told } from "./load";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
@@ -56,6 +57,8 @@ export interface Leg {
   pick: number; danger: Danger; ask: number;
 }
 export interface Entry { what: "rescue" | "lost" | "load"; who: string; by?: string; leg: number }
+/** The trader's ship that crosses the way of friends who roam: the how many-th it is, its line, and when its clock began (s, the group's). (On a journey every game knows that from the dice.) */
+export interface SharedShip { n: number; line: Passage; began: number }
 export interface Shared {
   /** Counts the keepers others have agreed on, and the journeys: who has the higher one is right. And for how long this has been worked out in all (s): of two that say otherwise the same it is the one that went on. */
   epoch: number; age: number;
@@ -90,6 +93,7 @@ export interface Shared {
   /** Points of each since they joined. */
   tally: Record<string, number>;
   log: Entry[];
+  ship: SharedShip | null;
 }
 
 /** Never closer behind (m); how long a flare burns and somebody has to choose (s); how long the storm stands over a haven until whoever is still out is lost (s). */
@@ -102,7 +106,7 @@ export const SLOW = 0.18;
 const FAR = 2000, PASSED = 3500;
 const COSTS = 0.25, RESCUE = 500, EACH = 100, SOON = 1.5;
 
-export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, age: 0, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [] });
+export const meet = (seed: number, hour: number): Shared => ({ epoch: 1, age: 0, t: 0, stage: "meets", seats: {}, seed, hour, dawn: 0, leg: null, come: 0, pace: 1, crew: [], many: 0, came: [], downs: [], lost: [], got: {}, saved: [], offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, storms: true, prey: [], tally: {}, log: [], ship: null });
 /** The same group, another journey. */
 export const again = (s: Shared): Shared => ({ ...meet((s.seed * 31 + 7) % 1000003, s.hour), epoch: s.epoch + 1, age: s.age, t: s.t, seats: s.seats, dawn: s.t });
 
@@ -113,7 +117,7 @@ export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.f
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null, pick = 0, danger: Danger = 0, ask = 0): void {
   const n = (s.leg?.n ?? 0) + 1;
   s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * DARES[danger].lead), haste: haste(n - 1) * hasten(danger, "friends"), began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
-  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [] } satisfies Partial<Shared>);
+  Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [], ship: null } satisfies Partial<Shared>);
   if (darkOn(s.seed, n, danger)) { s.hour = NIGHTFALL; s.dawn = t; }
 }
 /** The first leg begins, everybody side by side; the storm in `waits` seconds. */

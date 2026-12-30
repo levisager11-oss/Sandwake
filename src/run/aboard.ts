@@ -36,6 +36,8 @@ export interface Ship {
   over(f: Flight): number;
   /** From the world into the ship's own space (see world/trader-form.ts), and back: a place, or a direction (`way`). */
   into(x: number, y: number, z: number, out: { x: number; y: number; z: number }): typeof out; outof(x: number, y: number, z: number, out: { x: number; y: number; z: number }): typeof out;
+  /** Sets a friend's aircraft down where it stands on this deck, at the moment asked for last. `turn`: against the ship. */
+  seats(f: Flight, x: number, z: number, turn: number): void;
   /** Somebody has climbed out of an aircraft that stands on it: from now on it carries them. */
   takes(w: Walker, f: Flight): void;
   /** Takes whoever walks on it along to another moment, by the clock of the flight. Legs move them over the deck; this moves them with it. */
@@ -64,7 +66,7 @@ const REACH = 92;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
-const spot = { x: 0, z: 0 }, felt0: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, wing = { d: 0, nx: 0, ny: 0, nz: 0, rises: 0 };
+const spot = { x: 0, z: 0 }, spot3 = { x: 0, y: 0, z: 0 }, felt0: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null }, wing = { d: 0, nx: 0, ny: 0, nz: 0, rises: 0 };
 /** The nearest side of its deck, its hulls, its bags, its wings, and of what stands on it, as the flight knows rock. `t`: the ship's own clock; `bare`: without what stands on deck. Says how fast what is nearest rises or sinks (m/s): the wings do. */
 function nearest(s: Pose, t: number, bare: boolean, x: number, y: number, z: number, o: Parameters<Nearest>[3]): number {
   const sn = Math.sin(s.way), cs = Math.cos(s.way), b = x * cs + z * sn, c = z * cs - x * sn, h = y - planeAt(s, x, z); let nx = 0, ny = 1, nz = 0, rises = 0; o.d = 60; o.rock = null;
@@ -103,6 +105,7 @@ export function createShip(line: Passage, began: number): Ship {
     over: (f) => f.y - f.spec.stand - height(f.x, f.z),
     into(x, y, z, o) { const dx = x - at.x, dz = z - at.z, sn = Math.sin(at.way), cs = Math.cos(at.way); o.x = dx * cs + dz * sn; o.y = y - at.y - planeAt(at, dx, dz); o.z = dz * cs - dx * sn; return o; },
     outof(x, y, z, o) { const sn = Math.sin(at.way), cs = Math.cos(at.way), dx = x * cs - z * sn, dz = x * sn + z * cs; o.x = at.x + dx; o.y = at.y + planeAt(at, dx, dz) + y; o.z = at.z + dz; return o; },
+    seats(f, x, z, turn) { ship.outof(x, f.spec.stand, z, spot3); const way = at.way + turn, s = Math.sin(way), c = Math.cos(way), dx = spot3.x - at.x, dz = spot3.z - at.z; Object.assign(f, { x: spot3.x, y: spot3.y, z: spot3.z, vx: at.vx, vy: at.vy, vz: at.vz, heading: way, pitch: Math.atan(planeAt(at, dx + s, dz - c) - planeAt(at, dx, dz)), roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0, onSand: true, speed: 0, above: 0 }); },
     under(x, z, y) { const dx = x - at.x, dz = z - at.z; if (insideRim(at, dx, dz) < 0) return -Infinity; const top = at.y + planeAt(at, dx, dz); return y > top - BELOW ? top : -Infinity; },
     aid(f, hands, dt) {
       to(f.t); const dx = f.x - at.x, dz = f.z - at.z; if (Math.hypot(dx, dz) > NEAR || f.y - f.spec.stand - at.y < UNDER) return -1;

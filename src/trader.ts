@@ -1,9 +1,11 @@
 // The trader's ship in the game: when it comes and where it is, what one may do on it, who lives there, what one hears of it, and the trade itself. When and along which line stands in run/passage.ts, landing and walking on it in run/aboard.ts, what is given and got in run/trade.ts,
 // how it looks in render/trader. Everybody who flies the same leg meets the same ship at the same place: it follows from the journey's dice and the clock they share.
 import { Color, Mesh, MeshBasicMaterial, SphereGeometry, Vector3, type DirectionalLight, type Object3D, type Scene, type Texture, type WebGLRenderer } from "three";
+import type { OnDeck } from "./net/told";
+import type { OnFoot, Stroller } from "./net/stroller";
 import type { ShipHeard } from "./audio/ship";
 import type { Mood } from "./audio";
-import type { Controls, World } from "./core/types";
+import type { Controls } from "./core/types";
 import type { Course } from "./course";
 import { createFlight, type Flight } from "./flight/flight";
 import type { Input } from "./input";
@@ -21,7 +23,7 @@ import { bargain, givesOf, strike, type WareId } from "./run/trade";
 import { createHavenUi } from "./ui/haven";
 import { createHidden } from "./ui/hidden";
 import { T } from "./ui/texts";
-import { DECK, foresee, newShipPose, planeAt, shipAt, type Passage } from "./world/ship-way";
+import { DECK, foresee, newShipPose, shipAt, type Passage } from "./world/ship-way";
 import { TABLE } from "./world/trader-form";
 
 /** Called for testing, it crosses so far before one (m), after so many seconds. */
@@ -39,8 +41,8 @@ const BRIGHTER = 0.55;
 /** So fast the ship is moved along if the clock that all share says something else (s in a second). */
 const TUNES = 0.03;
 
-/** What a friend's game says of them on deck: where their aircraft stands, in the ship's own space, and which way it is turned; null: it is not there. And that they are there on foot. */
-export type OnDeck = readonly [x: number, z: number, turn: number];
+/** Friends who roam meet the ship their keeper says there is: that one, whether oneself is the keeper, the dice, the clock they share (s), and how one says it. */
+export interface Roams { ship: SharedShip | null; keeps: boolean; seed: number; past: number; says(s: SharedShip): void }
 
 export interface Trader {
   /** The ship that flies here now; null: none. */
@@ -63,16 +65,16 @@ export interface Trader {
   /** What one can do where one stands: trade, or leave it. */
   offer(at: { x: number; z: number } | null): { says: string; act(): void } | null;
   /** Every picture, before anything moves: finds out whether one comes, makes it ready, and lets those on deck live. `real`: seconds, though the game may stand still. */
-  frame(dt: number, real: number, s: { t: number; mode: string; afoot: Afoot | null; roams: SharedShip | null }): void;
+  frame(dt: number, s: { mode: string; afoot: Afoot | null; roams: Roams | null }): void;
   /** The picture. */
   show(t: number, origin: { x: number; z: number }, dt: number): void;
-  /** How much better one sees than others, 1 or more: with a lamp from the trader, where it is dark (0 to 1). */
-  sight(dark: number): number;
+  /** How much better one sees than others, 1 or more: with a lamp from the trader, where it is dark. */
+  sight(): number;
   setLevel(level: Quality): void;
   /** While it measures itself this flies, instead of the game: one step. */
   drill: ((f: Flight, hands: Controls, dt: number) => void) | null;
-  /** For a group that roams: the ship its keeper says there is; and the next one, once it is time and it has been worked out. */
-  readonly found: SharedShip | null; seek(seed: number, n: number, f: { x: number; z: number; heading: number }): void;
+  /** What one's own game says to friends, see `Said`; how one walks, in the ship's own space if that is where; and a friend's aircraft, or a friend on foot, put where they are on the ship as one sees it oneself. */
+  told(who: Afoot | null): { deck: OnDeck | null; strolls: boolean }; strolling(w: OnFoot, who: Afoot | null): OnFoot; seats(f: Flight, at: OnDeck): void; brings(who: Stroller, at: { x: number; y: number; z: number; yaw: number }): void;
   readonly model: TraderModel | null; readonly life: DeckLife | null;
   /** The row "ship" of the measuring run: a landing with quiet hands, twenty seconds on foot on its deck, and off again. */
   measured(fly: (seconds: number, until?: () => boolean) => Promise<Flown>, o: { put(f: Flight): void; f(): Flight; out(): Afoot; in(): void }): Promise<string>;
@@ -82,14 +84,14 @@ export function createTrader(o: {
   scene: Scene; over: Scene; root: HTMLElement; uniforms: Parameters<typeof createTraderModel>[0]; skins: Texture; renderer: WebGLRenderer; level: Quality; course: Course; input: Input;
   flight(): Flight; early(things: Object3D, over?: boolean): Promise<void>; eye(): Vector3; looks(out: Vector3): Vector3;
   /** Half as long and as wide as one's aircraft is, and where its nose is in the scene. */ size(): { long: number; wide: number }; nose(out: Vector3): void;
-  says(voice: number, mood: Mood, far: number, side: number): number; heard(s: ShipHeard | null, dt: number): void; knock(): void;
+  says(voice: number, mood: Mood, far: number, side: number): number; heard(s: ShipHeard | null, dt: number): void; knock(): void; /** How dark it is, 0 to 1. */ dark(): number;
   /** Tells the player something for some seconds. */ tell(text: string, seconds: number): void;
-  /** Nobody has told one yet that one can land there. */ first(): boolean;
+  /** Nobody has told one yet that one can land there. */ first(): boolean; stood(): void;
   /** Where something is on the screen. */ project(x: number, y: number, z: number): { x: number; y: number; front: boolean };
 }): Trader {
   const { course, input } = o, rel = {} as Flight, where = newShipPose(), plate = createHavenUi(o.root), hidden = createHidden(o.root), spot = { x: 0, y: 0, z: 0 }, looks = new Vector3(), nose = new Vector3();
   let model: TraderModel | null = null, ready = false, asked = false, ship: Ship | null = null, there = 0, gone: Ship | null = null, life: DeckLife | null = null, lit = 1, level = o.level;
-  let run: Run | null = null, work: Generator<undefined, Passage | null> | null = null, ahead: Generator<undefined, void> | null = null, aheadTo = 0, waits = 0, many = 0, seed = 0, traded = false, greets = 0, empty = 0, moved = 0, ties = 0, clock = 0, hinted = false, stormed = false, asking: { f: { x: number; z: number; heading: number }; n: number; seed: number } | null = null, found: SharedShip | null = null, agreed = "";
+  let run: Run | null = null, work: Generator<undefined, Passage | null> | null = null, ahead: Generator<undefined, void> | null = null, aheadTo = 0, waits = 0, many = 0, seed = 0, traded = false, greets = 0, empty = 0, moved = 0, ties = 0, hinted = false, stormed = false, next = 0;
   const lamp = new Mesh(new SphereGeometry(0.075, 10, 8), new MeshBasicMaterial({ color: new Color(7, 3.7, 1.25) })); lamp.visible = false; lamp.frustumCulled = false;
   const mine = (id: WareId): boolean => !!course.journey.wares?.includes(id);
 
@@ -100,8 +102,8 @@ export function createTrader(o: {
   }
   function sets(line: Passage, since: number): Ship { const s = createShip(line, since); if (ship) gone = ship; ship = s; course.run.ship = s; life = newDeckLife(line.seed, false); traded = false; stormed = false; greets = 0; ahead = null; aheadTo = 0; ties = 0; plate.hide(); return s; }
   function lets(): void { if (!ship) return; gone = ship; if (course.run.ship === ship) course.run.ship = null; ship = null; closes(); }
-  function closes(): void { if (plate.open || greets > 0) { plate.hide(); greets = 0; if (life) life.deals = false; if (o_afoot) input.walk(true); } }
-  let o_afoot: Afoot | null = null;
+  function closes(): void { if (plate.open || greets > 0) { plate.hide(); greets = 0; if (life) life.deals = false; if (on) input.walk(true); } }
+  /** Who walks there. */ let on: Afoot | null = null;
 
   /** One stands before the table and wants something. */
   function opens(): void {
@@ -112,34 +114,44 @@ export function createTrader(o: {
     const j = course.journey, { run } = course, g = givesOf(j, run.free ? null : course.way); if (!g || !life) { closes(); return; } const f = o.flight(), dice = run.free ? seed + many : course.dice;
     input.walk(false);
     plate.trades(g, bargain(j, run.hull, g, dice, run.free ? many : run.leg, f.spec.takes), (offer) => {
-      strike(j, run, g, offer); course.refit(); traded = true; plate.hide(); if (life) { life.deals = false; life.speak("agrees"); life.fetch(true, offer.type === "load" ? "load" : offer.type === "mend" ? "mend" : null); } if (o_afoot) input.walk(true); o.knock();
-      agreed = offer.type === "ware" ? T[`${offer.id}Name`] + ". " + T[`${offer.id}Text`] : offer.type === "load" ? T[offer.cargo.what] + " (" + offer.cargo.worth + ")" : T.repairText; o.tell(agreed, 5); if (offer.type === "ware") hidden.hands(offer.id);
+      strike(j, run, g, offer); course.refit(); traded = true; plate.hide(); if (life) { life.deals = false; life.speak("agrees"); life.fetch(true, offer.type === "load" ? "load" : offer.type === "mend" ? "mend" : null); } if (on) input.walk(true); o.knock();
+      o.tell(T.agreed + ". " + (offer.type === "ware" ? T[`${offer.id}Name`] + ": " + T[`${offer.id}Text`] : offer.type === "load" ? T[offer.cargo.what] + " (" + offer.cargo.worth + ")" : T.repairText), 5); if (offer.type === "ware") hidden.hands(offer.id);
     });
   }
   /** Keys and sticks move the mark and take with a beat, as in a haven. A finger or a mouse has to hit the tag. */
-  function chooses(real: number): void {
+  function chooses(dt: number): void {
     const hands = input.controls, blind = input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0; if (!blind) { empty = 0; return; }
-    const by = Math.abs(hands.x) > Math.abs(hands.y) ? hands.x : -hands.y; moved = Math.max(0, moved - real); if (Math.abs(by) > blind && moved <= 0) { plate.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < blind * 0.5) moved = 0;
-    empty = hands.beat > 0.3 ? (empty > 0.6 ? -1 : 0) : Math.max(0, empty) + real; if (empty === -1) { empty = 0; plate.steer(0); }
+    const by = Math.abs(hands.x) > Math.abs(hands.y) ? hands.x : -hands.y; moved = Math.max(0, moved - dt); if (Math.abs(by) > blind && moved <= 0) { plate.steer(by > 0 ? 1 : -1); moved = 0.32; } else if (Math.abs(by) < blind * 0.5) moved = 0;
+    empty = hands.beat > 0.3 ? (empty > 0.6 ? -1 : 0) : Math.max(0, empty) + dt; if (empty === -1) { empty = 0; plate.steer(0); }
   }
   /** Whether a leg has one: on every third or fourth, not where friends carry something great, nor where something hangs from one's own rope; never in the daily run or at school. */
-  function looksOut(mode: string, roams: SharedShip | null, dt: number, t: number): void {
+  function looksOut(mode: string, roams: Roams | null, dt: number, t: number): void {
     const { run: now } = course, f = o.flight();
-    if (now !== run) { run = now; lets(); work = null; asking = null; found = null; hinted = false; if (now.free) { seed = Math.floor(Math.random() * 1e6); many = 0; waits = waitsFor(seed, 0); }
+    if (now !== run) { run = now; lets(); work = null; hinted = false; if (now.free) { seed = Math.floor(Math.random() * 1e6); many = 0; waits = waitsFor(seed, 0); }
       else { const { way, from } = course; if ((mode === "journey" || mode === "together") && from && way && !way.great && way.task.type !== "rope" && comesOn(course.dice, now.leg)) work = crossing(course.dice, now.leg, from, way.to); } }
     if (now.end) { if (ship && now.end !== "landed") lets(); return; }
     if (now.free && mode === "free" && !ship && !work && (waits -= dt) < 0) { work = roaming(seed, many, f); }
-    // (Friends who roam: their keeper has worked it out for all of them.)
-    if (now.free && mode === "together") { if (roams && (!ship || !same(ship.line, roams.line))) sets(roams.line, t - (course.past - roams.began)); if (!roams && ship) lets(); if (asking && !work && !found) work = roaming(asking.seed, asking.n, asking.f); }
-    if (work) { const until = performance.now() + 1; do { const r = work.next(); if (r.done) { work = null; if (now.free && mode === "together") { if (r.value) found = { line: r.value, began: Math.round(course.past * 10) / 10 }; asking = null; } else if (now.free) { many++; waits = waitsFor(seed, many); if (r.value) sets(r.value, t); } else if (r.value) sets(r.value, t - course.past); break; } } while (performance.now() < until); }
+    // (Friends who roam: their keeper works it out for all of them, and says so.)
+    if (roams) {
+      const { ship: said, seed: dice, past } = roams; if (said && (!ship || !same(ship.line, said.line))) sets(said.line, t - (past - said.began)); if (!said && ship) lets();
+      next = said ? said.n + 1 : 0; if (roams.keeps && !work && past > (said ? said.began : 0) + waitsFor(dice, next)) work = roaming(dice, next, f);
+    }
+    if (work) {
+      const until = performance.now() + 1; let r; do r = work.next(); while (!r.done && performance.now() < until);
+      if (r.done) { work = null; const line = r.value; if (roams) { if (line) roams.says({ n: next, line, began: Math.round(roams.past * 10) / 10 }); } else { if (now.free) waits = waitsFor(seed, ++many); if (line) sets(line, now.free ? t : t - course.past); } }
+    }
     // Gone by, in free flight: far behind nobody sees it any more.
     if (ship && now.free && mode === "free" && Math.hypot(f.x - ship.at.x, f.z - ship.at.z) > SEEN * 1.25 && t - ship.since > 200) lets();
   }
+  /** One walks on its deck oneself. */
+  const walks = (who: Afoot | null): boolean => { if (!ship || !who) return false; const { x, y, z } = who.walker; return ship.under(x, z, y) > -Infinity; }, fine = (v: number, by = 100): number => Math.round(v * by) / by, turned = (a: number): number => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
   const same = (a: Passage, b: Passage): boolean => a.seed === b.seed && a.x === b.x && a.z === b.z && a.way === b.way;
 
   const trader: Trader = {
-    get ship() { return ship; }, get model() { return model; }, get life() { return life; }, get found() { return found; }, drill: null,
-    seek(s, n, f) { if (!asking && !work && !found) asking = { seed: s, n, f: { x: f.x, z: f.z, heading: f.heading } }; },
+    get ship() { return ship; }, get model() { return model; }, get life() { return life; }, drill: null,
+    told(who) { const f = o.flight(); if (!trader.holds(f)) return { deck: null, strolls: walks(who) }; ship!.into(f.x, f.y, f.z, spot); return { deck: [fine(spot.x), fine(spot.z), fine(turned(f.heading - ship!.at.way), 1000)], strolls: walks(who) }; },
+    strolling(w, who) { if (!walks(who)) return w; const s = Math.sin(ship!.at.way), c = Math.cos(ship!.at.way); ship!.into(w[0], w[1], w[2], spot); const q = [...w] as OnFoot; q[0] = fine(spot.x); q[1] = fine(spot.y); q[2] = fine(spot.z); q[3] = fine(w[3] * c + w[4] * s); q[4] = fine(w[4] * c - w[3] * s); q[5] = fine(turned(w[5] - ship!.at.way), 1000); return q; },
+    seats(f, [x, z, turn]) { ship?.seats(f, x, z, turn); }, brings(who, { x, y, z, yaw }) { if (!ship) return; ship.outof(x, y, z, spot); Object.assign(who, spot); who.yaw = turned(yaw + ship.at.way); },
     call(line) {
       const f = o.flight(); run = course.run;
       // (Of a few that could come the one that flies lowest there: beside a great rock they are far up.)
@@ -149,7 +161,7 @@ export function createTrader(o: {
     leave: lets,
     holds: (f) => !!ship && f.onSand && ship.under(f.x, f.z, f.y - f.spec.stand) > -Infinity,
     under: (x, z, y) => ship ? ship.under(x, z, y) : -Infinity,
-    takes(who, f) { ship!.takes(who.walker, f); who.solids.push(ship!.wares, (at) => { if (!ship || !life) return; ship.into(at.x, who.walker.y, at.z, spot); const { x, z } = spot; life.solid(spot); if (spot.x !== x || spot.z !== z) { ship.outof(spot.x, 0, spot.z, spot); at.x = spot.x; at.z = spot.z; } }, ship!.rail); },
+    takes(who, f) { ship!.takes(who.walker, f); o.stood(); who.solids.push(ship!.wares, (at) => { if (!ship || !life) return; ship.into(at.x, who.walker.y, at.z, spot); const { x, z } = spot; life.solid(spot); if (spot.x !== x || spot.z !== z) { ship.outof(spot.x, 0, spot.z, spot); at.x = spot.x; at.z = spot.z; } }, ship!.rail); },
     carry(t) { ship?.carry(t); },
     beside(seen, high = false) {
       if (!ship) return seen;
@@ -161,12 +173,12 @@ export function createTrader(o: {
       if (!ship || !at || !life) return null; if (plate.open) return { says: T.leaveIt, act: closes }; if (greets > 0 || traded) return null;
       ship.into(at.x, ship.at.y, at.z, spot); return Math.abs(spot.x - TABLE.x) < 2.3 && spot.z > TABLE.z + 0.2 && spot.z < TABLE.z + 0.5 + BEFORE ? { says: T.trade, act: opens } : null;
     },
-    frame(dt, real, { t, mode, afoot, roams }) {
-      o_afoot = afoot; if (trader.drill) { makes(1.5); return; } looksOut(mode, roams, dt, t); const f = o.flight();
+    frame(dt, { mode, afoot, roams }) {
+      on = afoot; const f = o.flight(), { t } = f; if (trader.drill) { makes(1.5); return; } if (dt > 0) looksOut(mode, roams, dt, t);
       if (ship) {
         makes(there > 0.99 && !ready ? 2.2 : 1.5);
         // The clock that all share: alone it never changes. With friends it is set right a little at a time.
-        if (mode === "together") { const want = t - (course.past - (course.run.free ? roams?.began ?? 0 : 0)), off = want - ship.since; if (Math.abs(off) > 0.004) ship.tune(Math.abs(off) > 2 ? want : ship.since + Math.max(-TUNES * dt, Math.min(TUNES * dt, off)), f); }
+        if (mode === "together") { const want = t - (roams ? roams.past - (roams.ship?.began ?? 0) : course.past), off = want - ship.since; if (Math.abs(off) > 0.004) ship.tune(Math.abs(off) > 2 ? want : ship.since + Math.max(-TUNES * dt, Math.min(TUNES * dt, off)), f); }
         // Its line, some minutes ahead.
         const own = t - ship.since; if (!ahead && own + 240 > aheadTo) { ahead = foresee(ship.line, own - 30, aheadTo = own + 330); } if (ahead) { const until = performance.now() + 0.7; do { if (ahead.next().done) { ahead = null; break; } } while (performance.now() < until); }
         const far = Math.hypot(f.x - ship.at.x, f.y - ship.at.y, f.z - ship.at.z);
@@ -178,12 +190,12 @@ export function createTrader(o: {
           // Before the storm they make fast whatever stands on their deck, one rope after the other.
           const { moor } = course; if (moor && stands && course.run.storms && course.run.ahead < STORMS) { if (!stormed && course.run.ahead < 260) { stormed = true; o.tell(T.traderStorm, 6); life.said.push({ who: 4, mood: "calls" }); } if ((ties += dt) > TIES) { ties = 0; const k = moor.ropes.findIndex((r) => r === "none"); if (k >= 0 && k < ROPES) { course.tie(k); o.knock(); } } }
         }
-        if (greets > 0 && (greets -= dt) <= 0) { greets = 0; if (afoot) deals(); } if (plate.open) { if (!afoot) closes(); else chooses(real); }
+        if (greets > 0 && (greets -= dt) <= 0) { greets = 0; if (afoot) deals(); } if (plate.open) { if (!afoot) closes(); else chooses(dt); }
         o.heard({ far, up: f.y - ship.at.y, beat: own, on: afoot || trader.holds(f) ? 1 : 0, at: ship.at }, dt);
       } else o.heard(null, dt);
       // An old chart: what lies hidden near this leg.
       hidden.frame(dt, mine("chart") && !course.run.end && (course.run.free || course.journey.chart === course.run.leg) ? f : null, o.project);
-      const dark = ((o.uniforms.uNight?.value as number) ?? 0), burns = mine("lamp") && !f.crashed && (dark > 0.05 || course.run.inside > 0.2); lamp.visible = burns; clock += dt;
+      lamp.visible = mine("lamp") && !f.crashed && (o.dark() > 0.05 || course.run.inside > 0.2);
     },
     show(t, origin, dt) {
       if (lamp.visible) { o.nose(nose); lamp.position.copy(nose); lamp.position.y -= 0.42; lamp.scale.setScalar(1 + 0.06 * Math.sin(t * 9)); lamp.updateMatrixWorld(); }
@@ -191,14 +203,14 @@ export function createTrader(o: {
       if (now !== ship) now.to(t); const e = o.eye(); looks.set(e.x - origin.x, e.y, e.z - origin.z); const eye = looks.clone();
       model.show({ at: now.at, t: t - now.since, there, origin, eye, time: t, helm: helmOf(t - now.since), life, looks: o.looks(looks) });
     },
-    sight(dark) { const want = mine("lamp") ? 1 + BRIGHTER * Math.min(1, Math.max(0, dark)) : 1; lit += (want - lit) * 0.03; return lit; },
+    sight() { const want = mine("lamp") ? 1 + BRIGHTER * Math.min(1, Math.max(0, o.dark())) : 1; lit += (want - lit) * 0.03; return lit; },
     setLevel(next) { level = next; model?.setLevel(next); },
     async measured(fly, { put, f: now, out, in: back }) {
       const line: Passage = { seed: 7, x: 3000, z: -8000, way: 0.6 }, { spec } = now(), s = shipAt(line, 0, where), sn = Math.sin(line.way), cs = Math.cos(line.way);
       let beat = 0; const hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
       try {
         // (It is made while one still flies about, a little with every picture: how long that holds up any of them is the first number. Then from behind and a little above, as one comes in.)
-        trader.drill = (f, held, dt) => { const run = course.run; run.ship = ship; run.who = f; Object.assign(hands, { x: 0, y: beat ? 0.15 : 0, beat }); ship!.aid(f, hands, dt); Object.assign(held, hands); ship!.step(f, hands, o_world(), dt); };
+        trader.drill = (f, held, dt) => { const run = course.run; run.ship = ship; run.who = f; Object.assign(hands, { x: 0, y: beat ? 0.15 : 0, beat }); ship!.aid(f, hands, dt); Object.assign(held, hands); ship!.step(f, hands, course.world, dt); };
         const cold = !ready; trader.call(line); const made = await fly(40, () => ready); there = 1; const { t } = now();
         put(createFlight(spec, { x: s.x - sn * 130, z: s.z + cs * 130, y: s.y + spec.stand + 14, heading: line.way, speed: 32 })); now().t = t; trader.call(line); there = 1;
         const lands = await fly(11, () => now().rest > 0.6), stood = now().rest > 0.6; if (!stood) return "ship: nobody landed, " + told(lands);
@@ -213,6 +225,6 @@ export function createTrader(o: {
       } finally { trader.drill = null; lets(); gone = null; there = 0; run = null; }
     },
   };
-  const o_world = (): World => course.world, crosses0 = (seed: number, f: Flight): Passage => { const way = f.heading + (seed % 2 ? -1 : 1) * (0.7 + 0.075 * (seed % 8)), back = 9 * AFTER; return { seed, x: Math.round(f.x + Math.sin(f.heading) * AHEAD - Math.sin(way) * back), z: Math.round(f.z - Math.cos(f.heading) * AHEAD + Math.cos(way) * back), way }; }; void planeAt; void clock;
+  const crosses0 = (seed: number, f: Flight): Passage => { const way = f.heading + (seed % 2 ? -1 : 1) * (0.7 + 0.075 * (seed % 8)), back = 9 * AFTER; return { seed, x: Math.round(f.x + Math.sin(f.heading) * AHEAD - Math.sin(way) * back), z: Math.round(f.z - Math.cos(f.heading) * AHEAD + Math.cos(way) * back), way }; };
   return trader;
 }
