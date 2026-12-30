@@ -54,7 +54,7 @@ export const BELOW = 4.5, REACHED = 60;
 /** After a leap it has had enough for so long (s). */
 export const SATED = 55;
 /** How fast it wanders, how fast it goes home before somebody who follows, how fast it comes, and the most it can do (m/s). */
-export const ROAMS = 14, LEADS = 25, COMES = 34, MOST = 74;
+export const ROAMS = 14, LEADS = 25, COMES = 34, MOST = 88;
 /** How high its wave is while it wanders, comes, and swims below somebody (m). */
 export const WAVE = { roams: 12.5, comes: 11, below: 4.5, leads: 11.5, holds: 8 } as const;
 /** On its back one has so long until it wakes by itself (s), and then so long until it goes down. */
@@ -102,7 +102,7 @@ export function think(m: Mind, all: readonly Heard[], w: Waters, hour: number, d
   if (m.mood === "comes" || m.mood === "below") {
     if (m.heat <= LEFT || !prey || prey.spared) { become(m, "roams"); m.events.push("forgets"); return; }
     const far = hypot(prey.x - m.x, prey.z - m.z), goes = hypot(prey.vx, prey.vz), lead = m.mood === "comes" ? clamp(far / max(COMES, m.speed), 0, 9) * 0.8 : 0.5; m.goal.x = prey.x + prey.vx * lead; m.goal.z = prey.z + prey.vz * lead;
-    m.hurry = m.mood === "comes" ? clamp(1.12 * goes, COMES, MOST) : clamp(goes + 0.45 * ((m.goal.x - m.x) * sin(m.way) - (m.goal.z - m.z) * cos(m.way)), 12, MOST);
+    m.hurry = m.mood === "comes" ? clamp(1.3 * goes, COMES, MOST) : clamp(goes + 0.45 * ((m.goal.x - m.x) * sin(m.way) - (m.goal.z - m.z) * cos(m.way)), 12, MOST);
     if (m.mood === "comes") { if (far < 150) { const { prey: who } = m; become(m, "below"); m.prey = who; m.events.push("below"); } return; }
     if (far > 520) { const { prey: who } = m; become(m, "comes"); m.prey = who; return; }
     // It has been below them for a while, and they are at it still: up.
@@ -173,7 +173,7 @@ export function move(m: Mind, w: Waters, dt: number): void {
   const free = w.clear(m.x, m.z), wide = smooth(8, 90, free);
   const wants = m.mood === "below" || m.mood === "comes" ? m.hurry : m.mood === "leads" ? LEADS : m.mood === "rests" ? 10 : ROAMS, sinks = m.deep < HIDDEN - 1.5 && m.mood === "roams" && m.been < 12;
   // (Whoever is still on its back is let down onto the sand: it goes down first, and then on.)
-  m.speed = ease(m.speed, sinks ? 1.2 : wants, m.mood === "below" ? 1.4 : 0.5);
+  m.speed = ease(m.speed, sinks ? 1.2 : wants, m.mood === "below" ? 1.4 : m.mood === "comes" ? 0.9 : 0.5);
   m.high = ease(m.high, (m.mood === "rests" ? 0 : WAVE[m.mood as "roams"]) * wide * (m.deep > LIES + 5 ? 1 : 0.35), m.mood === "rests" ? 1.2 : 0.35); if (m.high < 0.02 && m.mood === "rests") m.high = 0;
   // Now and then its back comes through the crest of the wave, for some seconds: it breathes.
   const peeks = (m.mood === "roams" || m.mood === "leads" || m.mood === "comes") && free > 90 && !m.shy ? smooth(0.78, 0.9, sin(m.t * 0.30)) : 0;

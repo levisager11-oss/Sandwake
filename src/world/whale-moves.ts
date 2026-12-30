@@ -95,7 +95,7 @@ export function burst(b: Body, p: Burst, t: number, shut: number, land: Land): v
   const sn = sin(p.way), cs = cos(p.way), u = max(0, t), down = max(0, t - FALLS), fell = min(u, FALLS);
   // Where it comes out of the sand: that goes along with it.
   const out = t < 0 ? 26 * t : of(LEAP.out, fell), on = (t < 0 ? t : of(LEAP.on, fell)) * p.fast, steep = of(LEAP.steep, fell), kx = p.x + sn * on, kz = p.z - cs * on, soft = (x: number, z: number): number => (2 * land(x, z) + land(x + sn * 9, z - cs * 9) + land(x - sn * 9, z + cs * 9)) / 4;
-  const ky = soft(kx, kz), nears = smooth(0.35 * FALLS, FALLS, u), bends = -0.10 * smooth(0, 0.8, u) + 0.40 * smooth(1.4, 3.9, u) - 0.26 * smooth(4.2, FALLS, u);
+  const ky = soft(kx, kz), nears = smooth(0.35 * FALLS, FALLS, u), bends = -0.10 * smooth(0, 0.8, u) + 0.40 * smooth(1.4, 3.9, u) - 0.26 * smooth(2.6, FALLS, u);
   const slides = 10.5 * down * exp(-0.03 * down), turned = p.side * of(LEAP.turned, fell) * (1 - smooth(0.7, 4.6, down)), dead = 1 - smooth(6.0, 7.4, down);
   for (let k = 0; k < KNOTS; k++) {
     const i = k * 3, s = k * APART, reach = out - s; let a = 0, h = 0, v = 0, pitch = steep;

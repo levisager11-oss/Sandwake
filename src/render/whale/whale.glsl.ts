@@ -1,6 +1,7 @@
 // The whale as the graphics card draws it: how each point of it is bent along the line of its body (the same as in world/whale-body.ts), and how the skin of a very old animal looks: leather with folds and pores,
 // scars, crusts of shells, a throat full of grooves, curtains of baleen, and sand that runs off it.
 import { LIT_GLSL } from "../rocks/lit.glsl";
+import { TURN_GLSL } from "../sure.glsl";
 import { APART, BILLOWS, DROPS, KNOTS, LIFTS } from "../../world/whale-body";
 import { CORNER, EYE, FIN, FLUKE, HINGE, LONG, SKULL, wideAt } from "../../world/whale-form";
 import * as B from "./build";
@@ -53,7 +54,7 @@ void main() {
 }
 `.replace("flat out ivec2 vPart;", "flat out ivec2 vPart; out vec2 vLit;");
 
-export const FRAGMENT = LIT_GLSL + /* glsl */`
+export const FRAGMENT = LIT_GLSL + TURN_GLSL + /* glsl */`
 in vec3 vPos, vNormal, vTail; in vec4 vRest, vMore; in vec2 vLit; flat in ivec2 vPart; out vec4 oColour;
 uniform sampler2D uHide, uPores, uVeil; uniform vec4 uMouth, uFlow, uGaze; // uFlow: which way sand runs off it (along it and round it), how far it has run (m), how much of it there is; uGaze: how far its eye is open, where it looks, how much sand lies on it
 uniform vec4 uBlock[12]; uniform float uRoll, uFine;
@@ -87,7 +88,7 @@ void main() {
     dull = 0.62 + 0.25 * cavity; shine = 0.045; gloss = 0.22 * (1.0 - crust);
     // Sand: fine dust in every crack; what still lies on its back; and what runs off, in strings and sheets, wherever down is.
     float up = smoothstep(0.25, 0.95, N.y), rests = uGaze.w * smoothstep(0.50, 0.80, up * 0.8 + 0.6 * (cloud.y - 0.5) + 0.5 * (0.5 - cavity) + 0.25 * crease), dusty = clamp(0.24 + 0.55 * (0.5 - cavity) + 0.30 * crease + 0.12 * up, 0.0, 1.0);
-    float a = abs(atan(sin(round_ / 9.2 + uRoll), cos(round_ / 9.2 + uRoll))) * 9.2, runs = s * uFlow.x + a * uFlow.y, across = s * uFlow.y - a * uFlow.x, streams = 0.0;
+    float q0 = round_ / 9.2 + uRoll, a = abs(q0 - 6.2832 * floor(q0 / 6.2832 + 0.5)) * 9.2, runs = s * uFlow.x + a * uFlow.y, across = s * uFlow.y - a * uFlow.x, streams = 0.0;
     if (uFlow.w > 0.01) {
       vec4 one = texture(uVeil, vec2(across / 31.0, (runs - uFlow.z) / 90.0)), two = texture(uVeil, vec2(across / 11.0 + 0.3, (runs - 1.35 * uFlow.z) / 47.0)); float torn = one.x * 0.55 + two.x * 0.25 + 0.55 * (cloud.y - 0.5) + 0.10;
       streams = smoothstep(0.98 - 0.86 * uFlow.w, 1.24 - 0.84 * uFlow.w, torn + 0.24); N = normalize(N + Ta * (two.x - one.x) * 0.7 * streams);
@@ -106,7 +107,7 @@ void main() {
   } else if (part == ${B.EYES}) {
     // An eye as large as a door. The lids close over it like leather curtains.
     vec2 e = vec2(vRest.w, vMore.x); float lid = uGaze.x, arch = 1.0 - e.x * e.x, upper = mix(-0.22, 0.66, lid) * arch + 0.10 * e.x, lower_ = mix(-0.25, -0.60, lid) * arch + 0.10 * e.x, soft = fwidth(e.y) + 0.015, seen = smoothstep(-soft, soft, upper - e.y) * smoothstep(-soft, soft, e.y - lower_) * step(0.02, lid);
-    vec4 pores = texture(uPores, e * 0.42), rays = texture(uVeil, vec2(atan(e.y - 0.1 * uGaze.z, e.x - 0.22 * uGaze.y) * 0.95, 0.31)); float line = min(abs(e.y - upper), abs(e.y - lower_));
+    vec4 pores = texture(uPores, e * 0.42), rays = texture(uVeil, vec2(turnOf(e - vec2(0.24 * uGaze.y, 0.03 + 0.10 * uGaze.z)) * 0.95, 0.31)); float line = min(abs(e.y - upper), abs(e.y - lower_));
     vec2 q = e - vec2(0.24 * uGaze.y, 0.03 + 0.10 * uGaze.z); float r = length(q), pupil = length(q * vec2(0.78, 1.5));
     vec3 iris = mix(vec3(0.030, 0.014, 0.007), mix(vec3(0.140, 0.062, 0.020), vec3(0.340, 0.190, 0.070), rays.x), smoothstep(0.16, 0.30, pupil)) * smoothstep(0.50, 0.40, r) + vec3(0.075, 0.034, 0.026) * smoothstep(0.42, 0.52, r);
     colour = mix(vec3(0.130, 0.118, 0.108) * (0.6 + 0.8 * pores.z) * (1.0 - 0.75 * smoothstep(0.10, 0.0, line)) * (0.75 + 0.25 * sin(line * 46.0)), iris, seen); N = normalize(mix(G - Ts * (pores.x - 0.5) - Ta * ((pores.y - 0.5) + 0.35 * cos(line * 46.0)), G, seen)); gloss = mix(0.15, 1.0, seen); dull = mix(0.7, 0.06, seen); open *= mix(0.8, 0.62 + 0.38 * smoothstep(0.0, 0.25, line), seen); colour = mix(colour, DUST, 0.3 * (1.0 - seen) * pores.w);
