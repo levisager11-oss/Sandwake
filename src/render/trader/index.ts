@@ -112,6 +112,7 @@ export function createTraderModel(sky: Record<string, IUniform>, o: { skins: Tex
       if (o.lamp) { const { shadow } = o.lamp, near = far < 160 && !!shadow.map?.depthTexture; own.uKeen.value = near ? shadow.map!.depthTexture : null; (own.uKeenOn.value as number[])[0] = near ? 0.96 * smooth(160, 120, far) : 0; (own.uKeenOn.value as number[])[1] = 1 / shadow.mapSize.x; own.uKeenAt.value = shadow.matrix; }
       // Its shadows on itself, now and then: sun and ship turn slowly against each other.
       const L = sky.uLamp?.value as Vector3 | undefined; if (L && L.y > 0.02) { light.copy(L).applyMatrix3(back.copy(turn).transpose()); if (s.time - casted > (far < 60 ? 0.4 : far < 500 ? 1.5 : 8) || s.time < casted || last.distanceToSquared(light) > 2e-4) { casted = s.time; last.copy(light); shade.draw(o.renderer, wares.visible ? [solid.geometry, wares.geometry] : [solid.geometry], light); numbers.calls += 2; } shade.strength(smooth(0.02, 0.06, L.y)); } else shade.strength(0);
+      loose.visible = own.uThere.value > 0.004;
       numbers.triangles += ((fine ? all[0] : big[0]) + (wares.visible ? fine ? all[1] : big[1] : 0)) / 3 + 4 * wings.geometry.index!.count / 3 + loose.geometry.index!.count / 3; numbers.calls += wares.visible ? 4 : 3;
       // And on the land.
       if (L && --looked < 0) { looked = 3; falls(at.x, at.y - 8, at.z, L, dips); }

@@ -27,7 +27,7 @@ void main() {
     bool steam = aMore.z < 0.0; float a = aMore.y, h = steam ? 1.6 * a : 10.0 * pow(a, 0.6), go = (steam ? 1.5 * a * a : 46.0 * a * a) * (0.35 + uWind.z); vec3 wind = turned(vec3(uWind.x, 0.0, uWind.y)), off = cross(wind, vec3(0.0, 1.0, 0.0));
     // (From far off it is what one sees first: a long dark line in the haze, as of a steamer.)
     float far = steam ? 0.0 : smoothstep(500.0, 2600.0, d); go *= 1.0 + 6.5 * far; h *= 1.0 + 2.2 * far;
-    p += wind * go + vec3(0.0, h, 0.0) + (off * sin(go * 0.16 - uTime * 0.9) + vec3(0.0, 0.6 * sin(go * 0.11 - uTime * 0.7 + 1.0), 0.0)) * (steam ? 0.10 : 0.9) * a; vec3 along = normalize(wind * go * 2.0 + vec3(0.0, h * 0.6 + 0.01, 0.0)), side = normalize(cross(along, eye - p) + 1e-5); p += side * aMore.x * max(steam ? 0.12 + 0.4 * a : 0.22 + (2.6 + 7.0 * far) * a, d * 0.0012); vOn.w = go;
+    p += wind * go + vec3(0.0, h, 0.0) + (off * sin(go * 0.16 - uTime * 0.9) + vec3(0.0, 0.6 * sin(go * 0.11 - uTime * 0.7 + 1.0), 0.0)) * (steam ? 0.10 : 0.9) * a; vec3 along = normalize(wind * go * 2.0 + vec3(0.0, h * 0.6 + 0.01, 0.0)), side = normalize(cross(along, eye - p) + 1e-5); p += side * aMore.x * max(steam ? 0.12 + 0.4 * a : 0.22 + (2.6 + 15.0 * far) * a, d * 0.0012); vOn.w = go;
   }
   vPos = p; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); vSeen = vec2(gl_Position.w, unveiled(p));
 }
@@ -43,7 +43,7 @@ void main() {
     c = vec4(film(uLit.rgb * q * vOn.z * slow * mix(0.04, 1.15, uNight) * mix(t, vec3(1.0), 0.3)), 0.0);
   } else {
     bool steam = vOn.z < 0.0; float y = vOn.y, n = texture(uSkins, vec3(vOn.x * 0.05 + 0.3, vOn.w * 0.018 - uTime * (steam ? 0.11 : 0.07) + y * 0.2, ${STONE}.0)).a, body = max(1.0 - vOn.x * vOn.x, 0.0);
-    float a = body * smoothstep(0.30, 0.74, n + body * 0.25) * smoothstep(0.0, 0.06, y) * pow(1.0 - y, 1.4) * (steam ? 0.40 : 0.50) * abs(vOn.z); vec3 light = (steam ? vec3(0.55, 0.53, 0.50) : vec3(0.36, 0.345, 0.33)) * (uSunLight * reaches(vPos) * 0.32 + around(vec3(0.0, 0.3, 0.0), 0.85)) + uLit.rgb * uLit.w * 0.10 * exp(-y * 9.0);
+    float a = body * body * smoothstep(0.22, 0.80, n + body * 0.35) * smoothstep(0.0, 0.03, y) * pow(1.0 - y, 1.2) * (steam ? 0.40 : 0.50) * abs(vOn.z); vec3 light = (steam ? vec3(0.55, 0.53, 0.50) : vec3(0.36, 0.345, 0.33)) * (uSunLight * reaches(vPos) * 0.32 + around(vec3(0.0, 0.3, 0.0), 0.85)) + uLit.rgb * uLit.w * 0.10 * exp(-y * 9.0);
     if (!steam) { float far = smoothstep(500.0, 2600.0, dist); a = min(0.92, a * (1.0 + 1.6 * far)); light *= 1.0 - 0.55 * far; }
     c = vec4(film(light * t + airLight(-V) * (1.0 - t)) * a, a);
   }
