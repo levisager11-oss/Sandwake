@@ -355,7 +355,7 @@ export function createCompany(o: {
   const it: Company = {
     get fleet() {
       if (!crew || !convoy?.on) return []; const n = crew.shared.leg?.n, sat = new Set<string>(); for (const p of crew.people.values()) if (p.facts.doing === "rides" && p.facts.leg === n) sat.add(p.facts.of);
-      return others().filter((p) => p.facts.leg === n && !p.facts.eaten && (p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived")).map((p) => ({ id: p.id, seat: p.seat, f: p.friend!.f, kind: p.friend!.kind, body: friends.flying.get(p.id)?.body ?? null, taken: sat.has(p.id), guest: !!p.facts.guest, arrived: p.facts.doing === "arrived" }));
+      return others().filter((p) => p.facts.leg === n && (p.facts.doing === "flies" || p.facts.doing === "lands" || p.facts.doing === "arrived")).map((p) => ({ id: p.id, seat: p.seat, f: p.friend!.f, kind: p.friend!.kind, body: friends.flying.get(p.id)?.body ?? null, taken: sat.has(p.id), guest: !!p.facts.guest, arrived: p.facts.doing === "arrived", eaten: !!p.facts.eaten }));
     },
     get taken() { return !!convoy?.passenger; }, get place() { return crew?.people.get(crew.me)?.seat ?? 9; },
     get on() { return !!crew; }, get aloft() { return !!convoy?.on || !!watched; }, get inSight() { return friends.many; }, get watched() { return watched; }, get crew() { return crew; },

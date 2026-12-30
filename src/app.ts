@@ -639,7 +639,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     on: () => flying && taken && (mode === "journey" || mode === "today" || mode === "together" && company.on && !company.roams) && !measuring, foot: () => afoot?.walker ?? null, sun: () => { sunward(); return sun; }, hour: () => stage.time,
     soil: sandsAlone, solids: [(at, y) => rock(at, y), (at, y) => wrecks(at, y)], wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; },
     drops(q) { haul.down.push(q); const m = places.createFind(q.kind).group; m.rotation.order = "YXZ"; m.rotation.set(0, -q.turn, q.tilt); m.renderOrder = 0.14; laid.set(q, m); stage.scene.add(m); }, camp: () => places.createFind("camp"), calls: (x, z) => sound.signal(2, Math.hypot(x - f.x, z - f.z), sideOf(x, z)),
-    others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => company.place,
+    others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => mode === "together" ? company.place : 9, flies: () => !(mode === "together" && (company.downed || company.carried || company.watched)),
   });
 
   // --- From within -----------------------------------------------------------------------------

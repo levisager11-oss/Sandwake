@@ -142,7 +142,7 @@ export interface Course {
   readonly leg: { seed: number; n: number; from: { x: number; z: number }; to: { x: number; z: number }; way: Way } | null;
   /** The same as `carry`, but it is somebody stranded who is brought home. They have climbed up just now: it steps round on its feet to where the air is free. */
   host(on: boolean): void; readonly guest: boolean;
-  /** Whoever was stranded is at home, and one has landed there oneself: counted once on every leg. (Alone that is so on landing with them.) */
+  /** Whoever was stranded is at home: counted once on every leg, and only if one has landed there oneself. (Alone that is so on landing with them.) */
   saves(): void;
   /** The raiders of this leg lie in wait there instead of circling over a rock. */
   snare(at: { x: number; z: number }): Trap;
@@ -260,7 +260,7 @@ export function createCourse(o: {
         if (!given || !noted) { for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c); o.onFlown?.(way.danger, freight); }
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
-      if (guest) { rescued = given ? 0 : bounty(); saves(); }
+      if (guest) { rescued = given ? 0 : bounty(); counts(); }
       settings.landed = true; o.onLanded();
     }
     else if (!given && !daily) bold = r.end !== "left" && (way?.danger === 2 || bold);
@@ -274,7 +274,7 @@ export function createCourse(o: {
   /** What it is worth to bring them home: what the way has promised, or what is paid for anybody one comes upon. */
   const bounty = (): number => way?.task.type === "rescue" ? way.pays - way.cargo.worth : worthOf(run.leg);
   /** (In a group whoever carries them earns it for all: what a leg brings is divided among them.) */
-  function saves(): void { if (home) return; home = true; if (given && guest) brings += bounty() * given.many; for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
+  function counts(): void { if (home) return; home = true; if (given && guest) brings += bounty() * given.many; for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
   /** Somebody behind one, whoever it is, pulls at the wings. */
   function weigh(): void {
     const on = friend || guest; if (on === carries) return;
@@ -483,7 +483,7 @@ export function createCourse(o: {
     },
     carry(on) { if (given) { friend = on; weigh(); } },
     get leg() { return begun && way && !run.free && !roams && !calm && !(daily && daily.id < WAYS_FROM) ? { seed: given?.seed ?? journey.seed, n: run.leg, from: start, to: { x: way.to.x, z: way.to.z }, way } : null; },
-    host(on) { if (on === guest) return; guest = on; weigh(); const f = o.flight(); if (on && f.onSand && way) facing = launch(f.x, f.y, f.z, Math.atan2(way.to.x - f.x, -(way.to.z - f.z))); }, get guest() { return guest; }, saves,
+    host(on) { if (on === guest) return; guest = on; weigh(); const f = o.flight(); if (on && f.onSand && way) facing = launch(f.x, f.y, f.z, Math.atan2(way.to.x - f.x, -(way.to.z - f.z))); }, get guest() { return guest; }, saves() { if (!given || noted) counts(); },
     snare(at) { const darts = raid?.left ?? o.craft().darts; raid = newRaid(run, o.flight(), given?.seed ?? journey.seed, 2, darts, given ?? undefined); shaken = 0; return lay(raid, at); },
     stay() { if (!given) return; guest = false; if (raid) { raid.left = raid.lock.share = 0; raid.lock.on = null; } run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = freight = null; journey.crates.length = 0; spares = 0; },
     arrive() { if (!given || !way) return; journey.at = way.to; journey.hull = 1; journey.cargo = null; bereft = false; run.soft = run.early = 0; run.end = "landed"; moor = null; spares = Math.max(1, spares); },

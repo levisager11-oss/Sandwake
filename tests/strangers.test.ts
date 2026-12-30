@@ -15,19 +15,19 @@ import { havensNear } from "../src/world/havens";
 
 const havenUi: HavenUi = { open: false, gains() {}, ways() {}, steer() {}, hide() {} }, legUi: LegUi = { frame() {}, result() {}, hide() {} };
 const stage = { scene: new Scene(), over: new Scene(), camera: new PerspectiveCamera(), origin: { x: 0, z: 0 }, dim: { sun: 1, sky: 1 }, uniforms: { uSoot: { value: null } }, early: () => Promise.resolve(), light: { dir: new Vector3(0.5, 0.6, 0.6), sun: { r: 1, g: 1, b: 1 }, sky: { r: 1, g: 1, b: 1 }, bounce: { r: 1, g: 1, b: 1 } } } as unknown as LandscapeStage;
-interface Game { id: string; seat: number; kind: Craft; f: Flight; course: Course; strangers: Strangers; settings: ReturnType<typeof fresh>; told: Other[][] }
+interface Game { id: string; seat: number; kind: Craft; f: Flight; course: Course; strangers: Strangers; settings: ReturnType<typeof fresh>; told: Other[][]; /** They have no aircraft to fly: it is lost, or they sit behind a friend. */ out?: boolean }
 /** Games that hear of each other `late` pictures later. */
 function games(kinds: readonly Craft[], late = 9): { all: Game[]; run(seconds: number, each?: (g: Game) => void): void; leg: Given } {
   const [to, from] = havensNear(304, 188, 20000), leg: Given = { n: 2, seed: 5, to, from, gap: 1400, haste: 1, x: from.x, z: from.z, many: kinds.length }, all: Game[] = [];
   kinds.forEach((kind, seat) => {
     const g = { id: "p" + seat, seat, kind, settings: fresh(), told: [] } as unknown as Game; g.f = createFlight(SPECS[kind], { x: from.x + 60 * seat, z: from.z, y: from.table.top + 60, heading: 0, speed: 40 });
     g.course = createCourse({ flight: () => g.f, craft: () => SPECS[kind], onEarned() {}, settings: g.settings, legUi, havenUi, onLanded() {}, onAgain() {}, onOut() {}, onRetry() {}, onOver: () => ({ best: 0, name: "" }) });
-    g.strangers = createStrangers({ stage, sand: {}, course: g.course, tracks: { step() {} } as never, flight: () => g.f, seen: () => g.f, body: () => ({ group: new Group() }) as never, kind: () => kind, on: () => true, foot: () => null, sun: () => new Vector3(0.6, 0.5, 0.6), hour: () => 10, soil: height, solids: [], wind: () => ({ x: 3, z: 1 }), drops() {}, camp: () => ({ group: new Group() }), calls() {}, others: () => all.filter((q) => q !== g).map((q) => q.told[0]?.[0]).filter((q): q is Other => !!q), seat: () => seat });
+    g.strangers = createStrangers({ stage, sand: {}, course: g.course, tracks: { step() {} } as never, flight: () => g.f, seen: () => g.f, body: () => ({ group: new Group() }) as never, kind: () => kind, on: () => true, foot: () => null, sun: () => new Vector3(0.6, 0.5, 0.6), hour: () => 10, soil: height, solids: [], wind: () => ({ x: 3, z: 1 }), drops() {}, camp: () => ({ group: new Group() }), calls() {}, others: () => all.filter((q) => q !== g).map((q) => q.told[0]?.[0]).filter((q): q is Other => !!q), seat: () => seat, flies: () => !g.out });
     if (kinds.length > 1) g.course.join(leg, true); else { g.course.begin(); } all.push(g);
   });
   return { all, leg, run(seconds, each) {
     for (let k = 0; k < seconds * 60; k++) {
-      for (const g of all) { g.told.push([{ id: g.id, seat: g.seat, f: { ...g.f, events: [] }, kind: g.kind, body: null, taken: false, guest: g.course.guest, arrived: g.course.run.end === "landed" }]); if (g.told.length > late) g.told.shift(); }
+      for (const g of all) { g.told.push(g.out ? [] : [{ id: g.id, seat: g.seat, f: { ...g.f, events: [] }, kind: g.kind, body: null, taken: false, guest: g.course.guest, arrived: g.course.run.end === "landed" }]); if (g.told.length > late) g.told.shift(); }
       for (const g of all) { each?.(g); g.strangers.frame(1 / 60); g.strangers.step(1 / 60); }
     }
   } };
@@ -53,6 +53,18 @@ describe("somebody who is stranded, seen by all who fly there", () => {
       stands(a, camp.x + 26, camp.z, 1); stands(b, camp.x - 27, camp.z, 2); run(40); const has = all.map((q) => q.course.guest); expect(has.filter((q) => q).length, "late " + late).toBe(1); const who = has.indexOf(true);
       expect(all[1 - who].strangers.now.carrier).toBe("p" + who); expect(all.map((q) => q.strangers.now.stranded!.mood)).toEqual(["rides", "rides"]);
     }
+  });
+  it("nobody climbs up to somebody whose aircraft is lost, though it lies right beside them", () => {
+    const { all, run } = games(["heron", "swift"]), [a, b] = all, g = landingBy(camp)!; run(0.1); for (const q of all) q.strangers.wait(camp); flies(a, camp.x + 500, camp.z); flies(b, camp.x + 1000, camp.z); run(2);
+    stands(a, g.x, g.z); a.course.stay(); a.out = true; run(25); expect(all.map((q) => [q.course.guest, q.strangers.now.stranded!.mood])).toEqual([[false, "stands"], [false, "stands"]]);
+    stands(b, g.x + 25, g.z); run(30); expect(all.map((q) => [q.course.guest, q.strangers.now.stranded!.mood, q.strangers.now.carrier])).toEqual([[false, "rides", "p1"], [true, "rides", ""]]);
+  });
+  it("whoever has them crashes: they are back by their fire in every game, and somebody else can fetch them; that counts for whoever lands at that haven, however much later, but not for whoever only comes along there", () => {
+    const { all, run } = games(["heron", "swift", "fulmar", "lammer"]), [a, b, c, d] = all, g = landingBy(camp)!; run(0.1); for (const q of all) q.strangers.wait(camp); for (const q of all) flies(q, camp.x + 700 + 100 * q.seat, camp.z); run(2);
+    stands(a, g.x, g.z); run(30); expect(a.course.guest).toBe(true); flies(a, camp.x + 4000, camp.z); run(2); a.f.crashed = true; a.course.step({ x: 0, y: 0, beat: 0, fold: 0 }, 1 / 120); expect(a.course.run.end).toBe("crashed"); a.out = true; run(1); a.course.stay(); a.f.crashed = false; stands(a, camp.x + 4000, camp.z); run(6);
+    expect(all.map((q) => q.course.guest)).toEqual([false, false, false, false]); for (const q of all) { expect(q.strangers.now.stranded, q.id).not.toBeNull(); expect(q.strangers.now.stranded!.mood, q.id).not.toBe("rides"); }
+    stands(b, g.x, g.z); run(35); expect(all.map((q) => [q.strangers.now.stranded!.mood, q.strangers.now.carrier])).toEqual([["rides", "p1"], ["rides", ""], ["rides", "p1"], ["rides", "p1"]]);
+    flies(b, camp.x + 2000, camp.z); run(1); arrives(b); run(80); a.course.arrive(); arrives(c); run(2); expect(all.map((q) => q.settings.deeds.saved)).toEqual([0, 1, 1, 0]); arrives(d); run(2); expect(all.map((q) => q.settings.deeds.saved)).toEqual([0, 1, 1, 1]);
   });
   it("alone: the storm waits while they come, and one is helped down to them", () => {
     const { all: [a], run } = games(["heron"]); run(0.1); a.strangers.wait(camp); flies(a, camp.x + 300, camp.z); run(2); expect(a.course.run.waits).toMatchObject({ r: 16 }); expect(a.course.run.eases).toBeUndefined(); const g = landingBy(camp)!; stands(a, g.x, g.z); run(2); expect(a.course.run.eases).toBeLessThan(0.3);
