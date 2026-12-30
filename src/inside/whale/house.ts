@@ -4,12 +4,12 @@ import type { Berth, House, Part } from "../house";
 import { along } from "../house";
 import { ROOMS } from "../rooms";
 import { keepsIn } from "./hall";
-import { BERTH, floorAt } from "./shape";
+import { BERTHS, floorAt } from "./shape";
 
 const NONE = { part: 99, x: 0, y: -99, z: 0 } as const;
 export function whaleHouse(): House {
   const parts: Part[] = [{ name: "whale-hall", room: ROOMS["whale-hall"](), turn: 0 }], same = (_: number, x: number, z: number, out: { x: number; z: number }): void => { out.x = x; out.z = z; };
-  const berth: Berth = { ...BERTH, long: 0, wide: 0, back: 0 }, hull = (at: { x: number; z: number }, room?: number): void => { if (berth.long) oval(at, berth.x, berth.z, berth.yaw, berth.long, berth.wide, room); };
+  const berth: Berth = { ...BERTHS[0], long: 0, wide: 0, back: 0 }, hull = (at: { x: number; z: number }, room?: number): void => { if (berth.long) oval(at, berth.x, berth.z, berth.yaw, berth.long, berth.wide, room); };
   return {
     kind: "whale", parts, part: () => 0, into: same, back: same, opened: 1, berth, floor: (x, z) => floorAt(x, z),
     // (The walls have the last word: between them and the largest hull there is room for one on either side.)
