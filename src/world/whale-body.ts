@@ -88,8 +88,15 @@ const stood: Stand = { s: 0, r: 0, y: 0 };
 const BELOW = 1.4;
 /** How high its back lies under somebody whose feet are at `y`; -Infinity: it is not under them. For everything that asks how high the ground is. */
 export function backUnder(x: number, z: number, y: number, b: Body = whale): number { if (!b.lies || !b.there || abs(x - b.at[18]) > 75 || abs(z - b.at[20]) > 75) return -Infinity; const { y: top } = standOn(b, x, z, stood); return y > top - BELOW ? top : -Infinity; }
-/** How fast it rises there (m/s), if somebody stands on it whose feet are at `y`. */
-export const backLifts = (x: number, z: number, y: number, b: Body = whale): number => backUnder(x, z, y, b) > -Infinity ? risesAt(b, stood.s) : NaN;
+/** How fast the ground rises there because of it (m/s), if somebody stands on it whose feet are at `y`: it goes up and down, and it goes on under them. NaN: it is not under them. */
+export function backLifts(x: number, z: number, y: number, b: Body = whale): number {
+  if (backUnder(x, z, y, b) === -Infinity) return NaN; const { s } = stood, up = risesAt(b, s), k = min(KNOTS - 2, Math.floor(clamp(s / APART, 0, KNOTS - 1))) * 3, vx = b.moves[k], vz = b.moves[k + 2]; if (abs(vx) + abs(vz) < 0.05) return up;
+  const e = 0.4, high = (px: number, pz: number): number => { const { y: top } = standOn(b, px, pz, stood); return top > -Infinity ? top : y; }; return clamp(up - vx * (high(x + e, z) - high(x - e, z)) / (2 * e) - vz * (high(x, z + e) - high(x, z - e)) / (2 * e), -9, 9);
+}
+
+const one: Stand = { s: 0, r: 0, y: 0 }, two: Stand = { s: 0, r: 0, y: 0 };
+/** Whoever stands on it goes up and down with its skin: from how it was to how it is now. */
+export function rides(w: { x: number; y: number; z: number }, was: Body, is: Body): void { const a = standOn(was, w.x, w.z, one).y, c = standOn(is, w.x, w.z, two).y; if (a > -Infinity && c > -Infinity && abs(w.y - a) < 0.6) w.y += c - a; }
 
 /** How far a place is from its skin (m), less than 0 inside of it; which way leads out, and how fast it moves there. Its fins do not count: they give way. */
 export interface Touching { d: number; nx: number; ny: number; nz: number; vx: number; vy: number; vz: number; s: number }

@@ -12,7 +12,7 @@ export function pushed(f: Flight, touch: Touch): void {
   if (!whale.there || f.crashed || f.onSand) return; const mid = 18; if (Math.abs(f.x - whale.at[mid]) > 110 || Math.abs(f.z - whale.at[mid + 2]) > 110) return;
   // (Over its back, where one may land, only the ground it is counts.)
   if (backUnder(f.x, f.z, f.y - f.spec.stand) > -Infinity) return;
-  const { d } = nearSkin(whale, f.x, f.y, f.z, at), room = BODY * bodyOf(f.spec); if (d >= room || d < -30) return;
+  const { d } = nearSkin(whale, f.x, f.y, f.z, at), room = BODY * bodyOf(f.spec); if (d >= room || d < -30 || whale.lies && at.ny > 0.25) return;
   const into = -((f.vx - at.vx) * at.nx + (f.vy - at.vy) * at.ny + (f.vz - at.vz) * at.nz), out = Math.min(room - d, 3); f.x += at.nx * out; f.y += at.ny * out; f.z += at.nz * out; if (into <= 0) return;
   const by = into + THROWN; f.vx += at.nx * by; f.vy += at.ny * by; f.vz += at.nz * by; const side = at.nx * Math.cos(f.heading) + at.nz * Math.sin(f.heading); f.heading += Math.sign(side) * Math.min(0.25, 0.04 + into * 0.012); f.rollRate += Math.sign(side) * 1.2 / bodyOf(f.spec);
   if (f.t - f.sore < 0.8 && f.t >= f.sore) return; f.sore = f.t; touch.harm = Math.max(touch.harm, Math.min(COSTS, 0.02 + into * 0.003)); f.events.push({ type: "scrape", hard: Math.min(14, into) });

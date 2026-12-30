@@ -33,7 +33,7 @@ export interface Mind {
   mood: Mood; /** For how long (s); and its own clock, by which it breathes and beats its fluke. */ been: number; t: number;
   /** Where its nose is, which way it goes, how fast (m/s) and in which bend (1/m); how deep its middle swims (m) and how high its wave is. */
   x: number; z: number; way: number; speed: number; bend: number; deep: number; high: number; trail: Trail;
-  /** Where it wants to go; how far it wants to turn there (radians), and until when that holds (s): it looks ahead ten times a second. */ goal: { x: number; z: number }; turns: number; looks: number; /** While it is after somebody: how fast it has to be for that (m/s). */ hurry: number;
+  /** Where it wants to go; how far it wants to turn there (radians), and until when that holds (s): it looks ahead ten times a second. */ goal: { x: number; z: number }; turns: number; looks: number; /** While it is after somebody: how fast it has to be for that (m/s). */ hurry: number; /** Somebody is so near that it stays down. */ shy: boolean;
   /** Whom it is after ("": nobody), and how much it has had of the noise: from 0 to 1. How long it has been quiet near it (s), and for how long it wants nothing more to do with anybody. */
   prey: string; heat: number; hush: number; sated: number;
   /** How it bursts out of the sand, and when it has closed its mouth on somebody (s after it has broken out; Infinity: it has not). */
@@ -67,7 +67,7 @@ export const NOON = [10.7, 14.4] as const;
 const FOLLOWS = 1000, TRUSTS = 9;
 
 export function newMind(home: Home, seed: number, x: number, z: number, way: number): Mind {
-  return { home, seed, mood: "roams", been: 0, t: rand2(seed, 1, 1104) * 100, x, z, way, speed: ROAMS, bend: 0, deep: HIDDEN, high: 0, trail: newTrail(x, z, way), goal: { x: home.x, z: home.z }, turns: 0, looks: 0, hurry: COMES, prey: "", heat: 0, hush: 0, sated: 0, leap: null, shut: Infinity, ridden: 0, stirred: 0, epoch: 1, events: [] };
+  return { home, seed, mood: "roams", been: 0, t: rand2(seed, 1, 1104) * 100, x, z, way, speed: ROAMS, bend: 0, deep: HIDDEN, high: 0, trail: newTrail(x, z, way), goal: { x: home.x, z: home.z }, turns: 0, looks: 0, hurry: COMES, shy: false, prey: "", heat: 0, hush: 0, sated: 0, leap: null, shut: Infinity, ridden: 0, stirred: 0, epoch: 1, events: [] };
 }
 export function become(m: Mind, mood: Mood): void { m.mood = mood; m.been = 0; if (mood !== "bursts") { m.leap = null; m.shut = Infinity; } if (mood === "roams" || mood === "rests") { m.prey = ""; wander(m); } m.hush = 0; }
 /** How loud somebody is to it, 0 to 1. */
@@ -83,6 +83,7 @@ function wander(m: Mind): void {
 export function think(m: Mind, all: readonly Heard[], w: Waters, hour: number, dt: number): void {
   m.sated = max(0, m.sated - dt); let loudest: Heard | null = null, most = NOISE;
   for (const h of all) { const n = noise(m, h) * (h.who === m.prey ? 1.25 : 1); if (n > most) { most = n; loudest = h; } }
+  m.shy = all.some((h) => hypot(h.x - m.x, h.z - m.z) < 230);
   let prey = all.find((h) => h.who === m.prey) ?? null;
   if (m.mood === "bursts") {
     // (Whoever flies on straight ahead is caught by their own game: see `bites`.)
@@ -166,11 +167,12 @@ export function move(m: Mind, w: Waters, dt: number): void {
   if (m.mood === "sleeps") { m.speed = 0; m.high = 0; m.deep = LIES; return; }
   if (m.mood === "wakes") { m.high = ease(m.high, 2.2 * smooth(6, 11, m.been), 1); return; }
   const free = w.clear(m.x, m.z), wide = smooth(8, 90, free);
-  const wants = m.mood === "below" || m.mood === "comes" ? m.hurry : m.mood === "leads" ? LEADS : m.mood === "rests" ? 10 : ROAMS;
-  m.speed = ease(m.speed, wants, m.mood === "below" ? 1.4 : 0.5);
+  const wants = m.mood === "below" || m.mood === "comes" ? m.hurry : m.mood === "leads" ? LEADS : m.mood === "rests" ? 10 : ROAMS, sinks = m.deep < HIDDEN - 1.5 && m.mood === "roams" && m.been < 12;
+  // (Whoever is still on its back is let down onto the sand: it goes down first, and then on.)
+  m.speed = ease(m.speed, sinks ? 1.2 : wants, m.mood === "below" ? 1.4 : 0.5);
   m.high = ease(m.high, (m.mood === "rests" ? 0 : WAVE[m.mood as "roams"]) * wide * (m.deep > LIES + 5 ? 1 : 0.35), m.mood === "rests" ? 1.2 : 0.35); if (m.high < 0.02 && m.mood === "rests") m.high = 0;
   // Now and then its back comes through the crest of the wave, for some seconds: it breathes.
-  const peeks = (m.mood === "roams" || m.mood === "leads" || m.mood === "comes") && free > 90 ? smooth(0.78, 0.9, sin(m.t * 0.30)) : 0;
+  const peeks = (m.mood === "roams" || m.mood === "leads" || m.mood === "comes") && free > 90 && !m.shy ? smooth(0.78, 0.9, sin(m.t * 0.30)) : 0;
   m.deep += clamp(HIDDEN - 6.6 * peeks - m.deep, -1.7 * dt, 2.0 * dt);
   // It looks ahead where the sand is free, and swims there in wide bends.
   if ((m.looks -= dt) <= 0) {
@@ -198,7 +200,7 @@ export function lay(m: Mind, back: number, b: Body, s: Swell, land: Land, scar: 
   wayBack(m.trail, NOSE + m.speed * back, spot); wayBack(m.trail, NOSE + 6 + m.speed * back, spot2);
   s.x = spot.x; s.z = spot.z; s.way = asleep ? m.way : atan2(spot.x - spot2.x, spot2.z - spot.z); s.bend = clamp(m.bend, -0.01, 0.01); s.speed = m.high > 0 ? m.speed : 0; s.rises = 0; s.high = m.mood === "bursts" ? 0 : m.high;
   if (m.mood === "bursts" && leap) { b.lies = false; burst(b, leap, t - leap.swells, m.shut, land); if (m.high > 0) { s.high = m.high; s.speed = 0; } return; }
-  b.sheds = max(0, smooth(6.5, 3, m.deep)) * 0.6; b.there = m.deep < 8.4 || asleep; b.lies = m.deep < 6; b.eye = m.mood === "wakes" ? smooth(0.3, 1.8, t) : asleep ? 0 : 1; b.looks.x = m.mood === "wakes" ? 0.5 * sin(t * 0.9) : 0; b.looks.y = m.mood === "wakes" ? smooth(2, 4, t) : 0;
+  b.sheds = max(0, smooth(6.5, 3, m.deep)) * 0.6; b.there = m.deep < 8.4 || asleep; b.lies = m.deep < 8.4; b.eye = m.mood === "wakes" ? smooth(0.3, 1.8, t) : asleep ? 0 : 1; b.looks.x = m.mood === "wakes" ? 0.5 * sin(t * 0.9) : 0; b.looks.y = m.mood === "wakes" ? smooth(2, 4, t) : 0;
   if (!b.there) return;
   const heave = m.mood === "wakes" ? 0.55 * smooth(0.8, 3.4, t) * (1 - smooth(4.4, 7.5, t)) + 0.05 * sin(t * 17) * smooth(0, 0.5, t) * (1 - smooth(1.2, 2.2, t)) : 0;
   swim(b, back ? shifted(m.trail, m.speed * back) : m.trail, { deep: m.deep - heave, high: m.high, t: m.t - back, beats: asleep ? 0 : smooth(LIES, 3, m.deep), breathes: asleep ? 1 : smooth(4, LIES, m.deep) }, land);

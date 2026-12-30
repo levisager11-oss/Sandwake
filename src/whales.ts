@@ -13,7 +13,7 @@ import { createWhaleModel, type WhaleModel } from "./render/whale";
 import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, think, type Heard, type Home, type Mind, type Scar, type Told, type Waters } from "./run/whale";
 import { rand2 } from "./world/noise";
 import { calmed, newSwell, swell, swellAt } from "./world/swell";
-import { newBody, standOn, whale as solid, type Body, type Stand } from "./world/whale-body";
+import { newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
 import { FALLS, throat } from "./world/whale-moves";
 import { clear, deepSand, GRAVEYARD, homeOn, known, wayKnown, YARD } from "./world/whale-way";
 import type { Walker } from "./walk/walker";
@@ -135,7 +135,7 @@ export function createWhales(o: {
       }
     },
     holds: (f) => { if (!f.onSand || !solid.lies) return false; const { y } = standOn(solid, f.x, f.z, stand); return y > -Infinity && Math.abs(f.y - f.spec.stand - y) < 0.7; },
-    carry(w, step) { if (!w || !solid.lies || w !== rode && !step) { rode = w; return; } const [from, to]: [Body, Body] = step ? [pict, solid] : [solid, pict], a = standOn(from, w.x, w.z, stand).y, c = standOn(to, w.x, w.z, two).y; if (w === rode && a > -Infinity && c > -Infinity && Math.abs(w.y - a) < 0.6) w.y += c - a; rode = w; },
+    carry(w, step) { if (w && w === rode && solid.lies) if (step) rides(w, pict, solid); else rides(w, solid, pict); rode = w; },
     picture(back) { if (mind) lay(mind, back, pict, shown, o.land, scar); else if (scar) lay(ghost, back, nobody, shown, o.land, scar); else calmed(shown); if (!mind) pict.there = false; },
     show(dt) {
       lives(); const c = o.crew(); if (c && !c.whales) c.whales = (late) => ({ told: mind && by === c.me ? sayWhale(mind, late) : null, so: inside ? 1 : o.spared() || !called && o.where() === null ? 2 : 0 }); tellSwell(shown, stage.origin);
