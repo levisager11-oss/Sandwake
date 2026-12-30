@@ -219,6 +219,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const stirs = createStirs();
   let shown: Object3D | null = null, looked = 0;
   const calm = createTwin(renderer, 768, 320, 6), ahead = new Vector3();
+  /** So many pixels across has the mirror image of rocks and havens at most, for every level: it is as wide as the picture. A haven on thin posts falls apart into blocks if it has too few, or no smooth edges. */
+  const WIDE = touch ? [768, 768, 1024, 1280] : [768, 1024, 1536, 1920]; let across = 768;
   const moved = new Matrix4();
   /** Dust hangs this far before the line where the storm begins (m). */
   const DUSTY = 40;
@@ -237,6 +239,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // (What the storm has swallowed stands in no water either.)
     const storm = lighting.uniforms.uStorm.value as Vector4, before = storm.w > 0 && (lighting.uniforms.uStormThin.value as number) > 0.5 ? storm.z - DUSTY : 1e6;
     if (before < 5) return;
+    across = Math.max(768, fineFor(numbers.width, WIDE[level], across)); calm.fit(across, Math.round(across * 5 / 12), level < 2 ? 0 : 4);
     calm.draw(scene, camera, SALT, part, before < 9000 ? { x: storm.x, z: storm.y, before } : null);
     saltUniforms.uStillOn.value = 1;
   }
@@ -252,7 +255,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     ball.x = c.position.x; ball.y = c.position.y; ball.z = c.position.z; ball.r = r;
     if (!mirrored(ball, camera, SALT, 0.008, part)) return false;
     if (shown !== c) { twin.show(c); shown = c; }
-    /* (Standing on the water one looks at it from close by: there it is as large as the aircraft itself.) */ { side = fineFor(Math.max(part.w * numbers.width, part.h * numbers.height), FINE[level], side); twin.fit(side, touch || level < 2 ? 0 : 4); }
+    /* (Standing on the water one looks at it from close by: there it is as large as the aircraft itself.) */ { side = fineFor(Math.max(part.w * numbers.width, part.h * numbers.height), FINE[level], side); twin.fit(side, side, touch || level < 2 ? 0 : 4); }
     twin.draw(scene, camera, SALT, part);
     saltUniforms.uTwinOn.value = 1;
     return crustAt(x, z).water > 0.9;

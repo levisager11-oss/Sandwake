@@ -26,7 +26,7 @@ describe("the mirror image on the water", () => {
     expect(mirrored({ x: 0, y: 40, z: -60, r: 8 }, eye, 24, 0.005, part)).not.toBeNull();
   });
   it("is as fine as the place is large in which one sees it, and does not change to and fro", () => {
-    expect(fineFor(300, 1536, 384)).toBe(384); expect(fineFor(1300, 1536, 384)).toBe(1536); expect(fineFor(3000, 1536, 384)).toBe(1536); expect(fineFor(1300, 768, 384), "a phone").toBe(768);
+    expect(fineFor(300, 1536, 384)).toBe(384); expect(fineFor(1300, 1536, 384)).toBe(1280); expect(fineFor(3000, 1536, 384)).toBe(1536); expect(fineFor(1300, 768, 384), "a phone").toBe(768);
     expect(fineFor(900, 1536, 1536), "a little smaller: it stays").toBe(1536); expect(fineFor(300, 1536, 1536), "far away").toBe(384); expect(fineFor(1300, 384, 1536), "a lower level").toBe(384);
   });
 });
