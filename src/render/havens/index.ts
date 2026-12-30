@@ -9,7 +9,11 @@ import { UNDER } from "../../world/stilts";
 import { createSkins, type Skins } from "../rocks/skins";
 import { createCast, duneShade } from "./cast";
 import { Kit, mix, POINTS, smooth } from "./kit";
+import { createDoorway, NEAR, type Doorway } from "./doorway";
+import { gate, lampsOf, placed, stoneOf } from "./gate";
+import { roomOf } from "../../inside/table";
 import { ladder } from "./ladder";
+import { outlook } from "./outlook";
 import { ALOFT } from "./birds";
 import { createPeople } from "./people";
 import { plan } from "./plan";
@@ -35,10 +39,14 @@ export interface HavensModel {
   setLevel(level: Level): void;
   /** Builds what is asked for behind the loading screen. */
   warm(goal: Haven | null, from: Haven | null, origin: { x: number; z: number }): Promise<void>;
+  /** Whether a friend is inside of a haven: then the lamps at its gate burn brighter. Null: one flies alone. */
+  inside: ((h: Haven) => boolean) | null;
   /** The compass direction from the table to the houses, once they have been measured. */
   facing(h: Haven): number;
   /** How far the houses are from the middle of the table (m). */
   across(h: Haven): number;
+  /** From where one sees one's aircraft on the table when one looks out of a window (outlook.ts), in the world. Null: it has not been built yet. */
+  outlook(h: Haven): { x: number; y: number; z: number } | null;
   readonly numbers: { triangles: number; calls: number; build: number; worst: number; waiting: boolean };
   dispose(): void;
 }
@@ -68,6 +76,8 @@ interface Slot {
   inner: Mesh<BufferGeometry, ShaderMaterial>; outer: Mesh<BufferGeometry, ShaderMaterial>; innerShape: BufferGeometry;
   /** Smoke and stars once more, where the storm stands behind them (see over.ts). */
   again: Mesh<BufferGeometry, ShaderMaterial>;
+  /** Its gate from near by, and where that stands in the world. */
+  door: Mesh<BufferGeometry, ShaderMaterial>; doorX: number; doorZ: number;
   rocks: BufferGeometry | null; own: Record<string, IUniform>;
   shown: number; far: number; cast: number;
   /** Built behind the loading screen: there at once. */
@@ -96,10 +106,10 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   for (const m of [people.meshes[0].material, people.caster]) Object.assign(m.uniforms, cast.uniforms);
   caster.uniforms.uCastX = cast.uniforms.uCastX; caster.uniforms.uCastY = cast.uniforms.uCastY; caster.uniforms.uCastZ = cast.uniforms.uCastZ;
   const shared: Record<string, IUniform> = { ...uniforms, ...cast.uniforms, uEye: eye, uTime, uLevel, uLit, uSkins: { value: options.skins ?? skins!.texture } };
-  const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false };
+  const numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false }, doorway: Doorway = createDoorway();
 
   const slot = (): Slot => {
-    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uGorge: { value: 0 }, uHearth: { value: new Vector4() } };
+    const kit = new Kit(0), own: Record<string, IUniform> = { uAt: { value: new Vector4() }, uTurn: { value: new Vector4(1, 0, 0, 0) }, uCold: { value: 0 }, uLit: { value: new Vector4() }, uSmall: { value: 1 }, uSoft: { value: 1 }, uSalt: { value: new Vector3() }, uAsh: { value: 0 }, uGorge: { value: 0 }, uHearth: { value: new Vector4() }, uCalls: { value: new Vector4(0, -999, 0, 0) }, uDoor: { value: new Vector4() }, uNear: { value: 0 }, uOld: { value: 0 }, uStone: { value: new Vector3(0.5, 0.42, 0.33) } };
     const g = new BufferGeometry(), h = new BufferGeometry(), add = (to: BufferGeometry, name: string, a: BufferAttribute): void => { a.setUsage(DynamicDrawUsage); if (name) to.setAttribute(name, a); else to.setIndex(a); };
     add(g, "aAt", new BufferAttribute(kit.places, 3)); add(g, "aOn", new BufferAttribute(kit.on, 4)); add(g, "aNormal", new BufferAttribute(kit.faces, 4, true)); add(g, "aHow", new BufferAttribute(kit.how, 4, true)); add(g, "", new BufferAttribute(kit.index, 1));
     add(h, "aAt", new BufferAttribute(kit.holes, 3)); add(h, "", new BufferAttribute(kit.holeIndex, 1));
@@ -115,13 +125,14 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     again.frustumCulled = false; again.matrixAutoUpdate = false; again.visible = false; again.renderOrder = 1.6; regain(again);
     const inner = new Mesh(innerShape, softMaterial(shared, own, true)), outer = new Mesh(soft.geometry, softMaterial(shared, own, false));
     solid.renderOrder = BUILT; inner.renderOrder = (BUILT + LID) / 2; holes.renderOrder = LID; outer.renderOrder = 1.6;
+    const door = doorway.put(shared, own); door.renderOrder = BUILT + 0.05; group.add(door);
     for (const m of [holes, solid, inner, outer]) { m.frustumCulled = false; m.matrixAutoUpdate = false; m.visible = false; group.add(m); }
-    return { haven: null, site: null, kit, soft, work: null, built: false, sent: 0, solid, holes, inner, outer, innerShape, again, rocks: null, own, shown: 0, far: 1e9, cast: 0, now: false, there: false };
+    return { haven: null, site: null, kit, soft, work: null, built: false, sent: 0, solid, holes, inner, outer, innerShape, again, door, doorX: 1e9, doorZ: 0, rocks: null, own, shown: 0, far: 1e9, cast: 0, now: false, there: false };
   };
   const slots = [slot(), slot()];
   for (const m of people.meshes) { m.renderOrder = BUILT + 0.1; group.add(m); }
   let host: Slot | null = null, since = -1, landed = -1, met = -1, calm = 15;
-  const faces = new Map<Haven, { face: number; far: number }>();
+  const faces = new Map<Haven, { face: number; far: number }>(), sights = new Map<Haven, { x: number; y: number; z: number }>();
 
   /** Everything that has to be done for a haven, in small steps. */
   function* raise(s: Slot, h: Haven): Generator<void> {
@@ -135,7 +146,12 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
     yield* s.kit.light();
     // (After all else, so that all else stays as it is.)
     { const l = yield* ladderAhead(h), first = s.kit.points; if (l) { yield* s.kit.apart(ladder(s.kit, site, l)); yield* s.kit.light(first); } }
+    if (roomOf(h)) {
+      const { kit, own } = s, first = kit.points, before = kit.big; yield* kit.apart(gate(kit, site)); yield* kit.light(first); kit.gate = kit.big - before; (own.uCalls.value as Vector4).set(...lampsOf(site), 0);
+      const { x, z, turn } = placed(site), old = h.temper === "left"; (own.uDoor.value as Vector4).set(x, site.deck, z, turn); [s.doorX, s.doorZ] = site.world(x, z); own.uOld.value = old ? 1 : 0; (own.uStone.value as Vector3).set(...stoneOf(h)); s.door.geometry = doorway.shapes[old ? 1 : 0];
+    } else { (s.own.uCalls.value as Vector4).set(0, -999, 0, 0); s.doorX = 1e9; }
     s.kit.close();
+    if (!sights.has(h) && roomOf(h)) { const [x, y, z] = yield* outlook(s.kit, site), [X, Z] = site.world(x, z); sights.set(h, { x: X, y: h.table.top + y - site.deck, z: Z }); }
     yield* s.soft.raise(s.kit, site);
     s.rocks = yield* cast.mountains(site);
     const c = Math.cos(site.face), q = Math.sin(site.face);
@@ -156,7 +172,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       if (cast.of && cast.of === s.site) cast.follow(null, s.site!);
       if (host === s) host = null;
       s.haven = h; s.built = false; s.sent = 0; s.shown = 0; s.cast = 0; s.now = s.there = false; s.site = null; s.rocks?.dispose(); s.rocks = null; s.work = raise(s, h);
-      s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
+      s.door.visible = s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
     }
   }
   /** Goes on building until a time (ms). True when nothing is left to do. */
@@ -166,7 +182,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       if (s.work.next().done) { s.work = null; s.built = true; }
       if (performance.now() >= until) return false;
     }
-    return true;
+    return doorway.build(until);
   }
   /** Sends the next points to the graphics card. */
   function send(s: Slot, most: number): void {
@@ -181,15 +197,22 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
 
   // What is not in the picture is not drawn. (While everything is made ready behind the loading screen it is.)
   const frustum = new Frustum(), lens = new Matrix4(), ball = new Sphere();
-  let cull = false;
+  let cull = false, origins = { x: 0, z: 0 };
   function look(camera: PerspectiveCamera): void {
     if (!cull) return;
     frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     for (const s of slots) {
-      if (!s.solid.visible || !s.site || !s.there) continue;
+      if (!s.solid.visible || !s.site) continue;
       // From the wall to past the table, with the smoke that stands over it.
       const at = s.own.uAt.value as Vector4, turn = s.own.uTurn.value as Vector4, half = s.site.far / 2; ball.center.set(at.x - turn.y * half, at.y + 25, at.z + turn.x * half); ball.radius = half + (s.site.forge ? 560 : s.site.hanging ? 215 : 95); // (the smoke of a great chimney drifts far, and a village in a gorge goes on across it)
-      if (frustum.intersectsSphere(ball)) continue;
+      const seen = frustum.intersectsSphere(ball); if (seen) {
+        // Whoever comes near its gate sees every stone of it: over a few metres that takes the place of the plain one, point by point of the picture, and lies on it as long as both are there.
+        const e = camera.matrixWorld.elements, far = Math.hypot(e[12] + origins.x - s.doorX, e[14] + origins.z - s.doorZ), k = !doorway.ready || !s.built ? 0 : smooth(NEAR.from, NEAR.from - NEAR.over, far) * Math.min(1, s.shown);
+        s.own.uNear.value = k; s.door.visible = k > 0;
+        if (k > 0) { numbers.triangles += s.door.geometry.index!.count / 3; numbers.calls++; }
+        if (k >= 1) { const g = s.solid.geometry, { start, count } = g.drawRange; if (start === s.kit.under) { g.setDrawRange(start + s.kit.gate, count - s.kit.gate); numbers.triangles -= s.kit.gate / 3; } }
+      }
+      if (seen || !s.there) continue;
       // (The beams of a lighthouse sweep far over whoever has it behind them.)
       const beams = s.site.light?.light.lit && ((uniforms.uNight?.value as number) ?? 0) > 0.02;
       s.solid.visible = s.holes.visible = s.inner.visible = false; if (!beams) s.outer.visible = s.again.visible = false;
@@ -202,9 +225,9 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
   // After the picture was lost and came back its shadows are empty: draw them anew at once.
   options.renderer?.domElement.addEventListener("webglcontextrestored", () => cast.follow(null, { x: 0, z: 0 }));
   const model: HavensModel = {
-    group, numbers,
+    group, numbers, inside: null,
     update(goal, from, x, z, origin, t, dt, y) {
-      const began = performance.now();
+      const began = performance.now(); origins = origin;
       uTime.value = t % 3600; clock += dt;
       choose(goal, from);
       numbers.waiting = !build(began + BUDGET);
@@ -212,7 +235,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       // The nearer one, and the other one if it is in sight at all.
       let nearest: Slot | null = null;
       for (const s of slots) {
-        s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
+        s.door.visible = s.solid.visible = s.holes.visible = s.inner.visible = s.outer.visible = s.again.visible = false;
         s.far = s.site && s.built ? Math.hypot(s.site.x - x, s.site.z - z) : 1e9;
         if (s.site && s.far < seenFrom(s.site) && (!nearest || s.far < nearest.far)) nearest = s;
       }
@@ -228,6 +251,8 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
         if (site.light) { const by = larger(site, s.far), turn = s.own.uTurn.value as Vector4; turn.x = Math.cos(site.face) * by; turn.y = Math.sin(site.face) * by; }
         const cold = s.haven!.temper === "cold", warm = s.haven!.temper === "warm";
         (s.own.uLit.value as Vector4).set(cold ? mix(1.0, 0.76, night) : 1.0, cold ? 0.92 : 0.47, cold ? mix(0.80, 1.0, night) : 0.165, mix(warm ? 0.8 : 0.5, 2.7, night));
+        // (It flares up, and then breathes a little: somebody is in there.)
+        { const w = s.own.uCalls.value as Vector4, to = model.inside?.(s.haven!) ? 0.92 + 0.08 * Math.sin(t * 1.7) : 0; w.w += (to - w.w) * (1 - Math.exp(-(to > w.w ? 2.6 : 1.1) * dt)); if (w.w < 0.002) w.w = 0; }
         // From afar neither small things nor light and shade on the ground: both have faded before they are left out.
         s.own.uSmall.value = s.far > ROCKY[0] ? smooth(ROCKY[0], ROCKY[1], s.far) : 1 - smooth(0.55 * SMALL[level], 0.97 * SMALL[level], s.far); s.own.uSoft.value = 1 - smooth(0.7 * SOFT[level], 0.99 * SOFT[level], s.far);
         const coarse = kit.core > 0 && s.far > COARSE, first = s.far > ROCKY[0] ? 0 : kit.under, corners = coarse ? kit.core : kit.big + (s.far < SMALL[level] ? kit.small : 0) - first, from = s.far < SOFT[level] ? soft.inner : soft.loose;
@@ -292,18 +317,18 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       }
       // Everything is drawn once behind the loading screen, as good as nothing of it, so that the graphics
       // card has made room for both havens. The next update decides what is really seen.
-      for (const s of slots) for (const m of [s.solid, s.holes, s.inner, s.outer]) { m.visible = true; m.geometry.setDrawRange(0, 0); }
+      for (const s of slots) { s.own.uNear.value = 0; s.door.visible = true; for (const m of [s.solid, s.holes, s.inner, s.outer]) { m.visible = true; m.geometry.setDrawRange(0, 0); } }
       for (const m of people.meshes) m.visible = true;
     },
-    facing: (h) => faces.get(h)?.face ?? h.wall, across: (h) => faces.get(h)?.far ?? 110,
+    facing: (h) => faces.get(h)?.face ?? h.wall, across: (h) => faces.get(h)?.far ?? 110, outlook: (h) => sights.get(h) ?? null,
     dispose() {
-      for (const s of slots) { s.solid.geometry.dispose(); s.solid.material.dispose(); s.holes.geometry.dispose(); s.holes.material.dispose(); s.soft.geometry.dispose(); s.innerShape.dispose(); s.again.geometry.dispose(); s.again.material.dispose(); s.again.removeFromParent(); s.inner.material.dispose(); s.outer.material.dispose(); s.rocks?.dispose(); }
+      doorway.dispose(); for (const s of slots) { s.door.material.dispose(); s.solid.geometry.dispose(); s.solid.material.dispose(); s.holes.geometry.dispose(); s.holes.material.dispose(); s.soft.geometry.dispose(); s.innerShape.dispose(); s.again.geometry.dispose(); s.again.material.dispose(); s.again.removeFromParent(); s.inner.material.dispose(); s.outer.material.dispose(); s.rocks?.dispose(); }
       cast.dispose(); caster.dispose(); people.dispose(); skins?.dispose(); group.removeFromParent();
     },
   };
   /** Looks at the camera just before the picture is drawn. */
   for (const m of people.meshes) m.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); };
-  for (const s of slots) s.holes.onBeforeRender = s.inner.onBeforeRender = s.outer.onBeforeRender = s.again.onBeforeRender = s.solid.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); if (cull && s.kit.points && s.sent >= s.kit.points) s.there = true; };
+  for (const s of slots) s.door.onBeforeRender = s.holes.onBeforeRender = s.inner.onBeforeRender = s.outer.onBeforeRender = s.again.onBeforeRender = s.solid.onBeforeRender = (_r, _s, camera) => { eye.value.setFromMatrixPosition(camera.matrixWorld); if (cull && s.kit.points && s.sent >= s.kit.points) s.there = true; };
   model.setLevel(level);
   return model;
 }

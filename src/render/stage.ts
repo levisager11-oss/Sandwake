@@ -5,6 +5,8 @@ import { Matrix4, Euler, HalfFloatType, NoToneMapping, PCFShadowMap, Perspective
 import type { Stage, Veil } from "./api";
 import type { Mood } from "./lens";
 import { createDetail } from "./detail";
+import { createCalm } from "./calm";
+import { createCarrier, deliver, type Piece } from "./pieces";
 import { all, drawOnce, oneByOne, overAll, type Used } from "./early";
 import { buildEach, kinds, type Built } from "./builder";
 import { createGround } from "./ground";
@@ -66,6 +68,9 @@ export interface StageOptions {
   /** The graphics card took everything away (true), or it is back and drawing goes on (false). */
   onLost?(lost: boolean): void;
 }
+
+/** Inside there is a glow round lamps, but no rays round the sun. */
+const INDOORS = { glow: true, rays: false };
 
 /** Parts of the work that can be left out, to find out what they cost. `pace`: resolution and level follow the device. */
 export interface Probe { pace: boolean; scene: boolean; things: boolean; shadow: boolean; ground: boolean; after: boolean; glow: boolean; rays: boolean; /** Pictures from strip to strip of the clouds; 0: never. */ dome: number | undefined }
@@ -141,7 +146,11 @@ export type LandscapeStage = Stage & {
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   /** For what only comes while the game runs: its shaders are built beside the pictures, and each is used once, one with each picture, in a single point. Then nothing stands still when
    * it is seen for the first time. `over`: it is drawn over the finished picture. (All of it has to be in its scene already, seen or not.) */
-  early(things: Object3D, over?: boolean): Promise<void>;
+  early(things: Object3D, over?: boolean, /** Large shaders only while the picture stands still (calm.ts). */ calmly?: boolean): Promise<void>;
+  /** All of that at once: nobody sees anything just now. */
+  hurry(): void;
+  /** The room somebody is in, instead of the desert; null: outside. */
+  room: Scene | null;
   /** Paints the small patterns, before anything is drawn with them: gently, a strip at a time (a phone has done it already). */
   paint(): Promise<void>;
   warm(report?: (share: number) => void): Promise<void>;
@@ -193,7 +202,9 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   const detail = createDetail(renderer, Math.min(touch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()), gently);
   swellUniforms.uChop.value = detail.chop;
   // (Built while the game runs, as if it were already part of the scene.)
-  const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, scene); renderer.setRenderTarget(was); return done; };
+  const late = (things: Object3D): Promise<unknown> => { const was = renderer.getRenderTarget(); renderer.setRenderTarget(post.target); const done = renderer.compileAsync(things, camera, sceneOf(things)); renderer.setRenderTarget(was); return done; };
+  /** Where things hang: in a room's own scene, or in the desert. (A shader only fits the lights it was built with: one made ready under the sun would be built a second time indoors, just as somebody comes in.) */
+  const sceneOf = (things: Object3D): Scene => { let top = things; while (top.parent) top = top.parent; return (top as Scene).isScene ? top as Scene : scene; };
   const heaven = createHeaven(renderer, lighting.uniforms, detail.veil), sand = createSand(ground, detail, lighting.uniforms, late, { ...heaven.sees, uLava: { value: detail.lava }, uRubble: { value: detail.rubble } });
   const lagoon = createLagoon(scene, sand.uniforms, late);
   const smoke = createSmoke(ground, detail, sand.uniforms), scatter = createScatter(sand.uniforms, renderer);
@@ -280,13 +291,22 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   }
 
   /** What is to be used for the first time, one with each picture. */
-  const soon: { mesh: Mesh; above: boolean; done: () => void }[] = [];
-  function useOne(): void {
-    const one = soon.shift(); if (!one) return;
-    const { target } = post;
+  const soon: { mesh: Mesh; above: boolean; into: Scene; /** Since when it waits for a calm moment (ms); 0: it does not. */ since: number; done: () => void }[] = [], quiet = createCalm(), used = new WeakSet<object>();
+  const large = (m: Mesh): boolean => ((m.material as { fragmentShader?: string }).fragmentShader?.length ?? 0) > 9000;
+  /** With what a thing is drawn, as soon as that has been built. */
+  const shaderOf = (m: Mesh): object | undefined => (renderer.properties.get(m.material as object) as { currentProgram?: object }).currentProgram;
+  /** What of it is large goes to the graphics card before that, so much with each picture (pieces.ts). */
+  const carry = createCarrier(renderer, camera), pieces: (Piece & { of: Object3D; into: Scene })[] = [];
+  function useOne(dark = false): void {
+    if (deliver(pieces, (p) => sceneOf(p.of) === p.into)) return;
+    // (A house that has been let go of meanwhile is not taken up again.)
+    for (let k = soon.length - 1; k >= 0; k--) if (!soon[k].above && sceneOf(soon[k].mesh) !== soon[k].into) soon.splice(k, 1)[0].done();
+    const next = soon.findIndex((q) => { const with_ = shaderOf(q.mesh); return !q.since || dark || !!with_ && used.has(with_) || quiet.may(q.since, large(q.mesh)); }); if (next < 0) return;
+    const [one] = soon.splice(next, 1), { target } = post, began = performance.now();
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
     if (one.above) { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); drawOnce(renderer, over.scene, camera, one.mesh); renderer.setScissorTest(false); }
-    else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, scene, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
+    else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, one.into, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
+    { const with_ = shaderOf(one.mesh); if (with_ && !used.has(with_)) { used.add(with_); if (one.since) { /* (Asking for a mistake waits until it is really done: else the card would only take note of it, and the next would come on top.) */ renderer.getContext().getError(); quiet.did(performance.now() - began, large(one.mesh)); } } }
     one.done();
   }
   let painted = !gently, loading = true; // the small patterns of the sand and all else; until everything is ready for the first time
@@ -341,7 +361,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
           fit(); told(how);
         }
       }
-      renderer.info.reset();
+      renderer.info.reset(); quiet.step(camera.position, camera.quaternion);
+      // Inside of a room nothing of the desert is worked out or drawn, but for the light of the day.
+      if (stage.room) {
+        camera.updateMatrixWorld(); lighting.update(stage.time, false); lastHour = stage.time;
+        renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(post.target); renderer.render(stage.room, camera);
+        post.show(frame++, camera, null, lighting.light, stage.mood, INDOORS); if ((soon.length || pieces.length) && !warming) useOne();
+        numbers.work = performance.now() - began; return;
+      }
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       const p = camera.position, x = p.x + origin.x, z = p.z + origin.z;
@@ -398,7 +425,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       post.show(frame++, camera, hung, lighting.light, stage.mood, probe);
       over.draw(renderer, camera, post.target.texture, post.target.depthTexture!, hung?.active ? hung.texture : null);
       if (hung?.active) hung.after?.(renderer, camera);
-      if (soon.length && !warming) useOne();
+      if ((soon.length || pieces.length) && !warming) useOne();
       numbers.triangles = sand.triangles; numbers.lands = sand.covers.told;
       numbers.work = performance.now() - began;
     },
@@ -415,7 +442,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       pacer.restart(3);
       fit();
     },
-    near: (x, z) => Promise.all([sand.covers.near(x, z), lagoon.near(x, z)]), rest: false, idle: false, stirs, soot: 0, still: [],
+    near: (x, z) => Promise.all([sand.covers.near(x, z), lagoon.near(x, z)]), rest: false, idle: false, stirs, soot: 0, still: [], room: null as Scene | null,
     force(side, samples, scale) {
       sand.setSide(side);
       post.resize(Math.round(cssW * ratio() * scale), Math.round(cssH * ratio() * scale), canvas.width, canvas.height, samples);
@@ -424,10 +451,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       held = own !== null;
       stage.setQuality(own ?? best);
     },
-    async early(things, above = false) {
+    hurry() { for (let k = 0; k < 400 && (soon.length || pieces.length); k++) useOne(true); },
+    async early(things, above = false, calmly = false) {
+      // (What is there now, and not what somebody hangs beside it while its shaders are being built: that would be drawn without having been brought in pieces.)
+      const into = sceneOf(things), meshes = kinds(things);
       if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
-      else await late(things).catch(() => {});
-      await Promise.all(kinds(things).map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, done }); })));
+      else {
+        const all = carry(things).map((p) => ({ ...p, of: things, into })), there = all.length ? new Promise<void>((done) => { pieces.push(...all, { bytes: 0, go: () => { done(); return false; }, of: things, into }); }) : null;
+        await late(things).catch(() => {}); await there;
+      }
+      await Promise.all(meshes.map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, since: calmly ? performance.now() : 0, done }); })));
     },
     async paint() {
       for (let go = 0; !painted && go < 3; go++) {

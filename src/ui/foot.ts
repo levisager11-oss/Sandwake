@@ -7,11 +7,12 @@ import { T } from "./texts";
 export interface FootUi {
   onButton: () => void;
   /** `can`: the button is there, and leads out or in. `keyed`: there is a keyboard, so it says which key does the same. */
-  button(can: "out" | "in" | { says: string } | null, keyed: boolean): void;
+  button(can: "out" | "in" | { says: string; /** Not yet: it only says so. */ waits?: boolean } | null, keyed: boolean): void;
   /** A second, smaller one beside it: something one can do instead. */
   other(says: string | null): void; onOther: () => void;
   /** `deed`: what lies in the ring, `done` how much of it. `spares`: bundles left to mend with. `fast`: ropes that hold already. */
-  ring(on: boolean, deed: Deed | null, done: number, spares: number, fast?: number): void;
+  /** `deed`: what one could do there; or the word for it, for all that is no work on the aircraft. */
+  ring(on: boolean, deed: Deed | string | null, done: number, spares: number, fast?: number): void;
 }
 
 const ROUND = 2 * Math.PI * 19;
@@ -29,17 +30,19 @@ export function createFootUi(root: HTMLElement): FootUi {
     onButton: () => {}, onOther: () => {},
     other(says) { if (says === said) return; said = says; second.hidden = !says; if (says) second.textContent = says; },
     button(can, keyed) {
-      const says = can ? (typeof can === "object" ? can.says : can === "out" ? T.climbOut : T.climbIn) + (keyed ? " · E" : "") : "";
+      const waits = !!can && typeof can === "object" && !!can.waits; if (waits !== way.disabled) { way.disabled = waits; way.classList.toggle("waits", waits); }
+      const says = can ? (typeof can === "object" ? can.says : can === "out" ? T.climbOut : T.climbIn) + (keyed && !waits ? " · E" : "") : "";
       if (says === now) return;
       now = says; way.hidden = !can;
       if (can) way.textContent = says;
     },
-    ring(visible, deed, done, spares, fast = 0) {
+    ring(visible, what, done, spares, fast = 0) {
+      const deed = typeof what === "string" ? null : what;
       if (visible !== on) ring.classList.toggle("on", on = visible);
       if (!visible) return;
       const mends = deed && (deed.kind === "cloth" || deed.kind === "rib" || deed.kind === "cable");
-      const text = !deed ? "" : !deed.able ? T.noSpares : word(deed.kind) + (mends && spares > 1 ? " · " + spares : deed.kind === "tie" ? ` ${Math.min(ROPES, fast + 1)}/${ROPES}` : "");
-      if (text !== shown) { line.textContent = shown = text; ring.classList.toggle("near", !!deed); ring.classList.toggle("lacks", !!deed && !deed.able); }
+      const text = typeof what === "string" ? what : !deed ? "" : !deed.able ? T.noSpares : word(deed.kind) + (mends && spares > 1 ? " · " + spares : deed.kind === "tie" ? ` ${Math.min(ROPES, fast + 1)}/${ROPES}` : "");
+      if (text !== shown) { line.textContent = shown = text; ring.classList.toggle("near", !!what); ring.classList.toggle("lacks", !!deed && !deed.able); }
       const p = Math.round(done * 100) / 100;
       if (p !== share) { share = p; full.style.strokeDasharray = `${p * ROUND} ${ROUND}`; }
     },

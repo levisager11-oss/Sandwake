@@ -44,7 +44,7 @@ export function* paintCloth(plan: Plan, share: number, smooth: number, sail: Sai
 const CUT = [["#cdbb94", "#dacfb5", "#b8936a", "#d3c7ab", "#c2ae88"], ["#d8ccae", "#b5ae9e", "#d3c29c", "#ae8059", "#cfc2a5"]];
 
 function* paintWing(s: Sheets, plan: Plan, side: number, roll: () => number, own: Sail | null): Generator<void> {
-  const { colour, wear } = s, { ribs, hems } = plan, tones = own?.patches ?? TONES, hide = own?.hide ?? HIDE, oak = own?.sleeves[0] ?? OAK;
+  const { colour, wear } = s, { ribs, hems } = plan, tones = own?.patches ?? TONES, hide = own?.hide ?? HIDE, oak = own?.sleeves[0] ?? OAK, sewn = own?.plain ? 0.3 : 1.1;
   for (let p = 0; p < PANELS; p++) {
     const a = ribs[p], b = ribs[p + 1], many = strips(p);
     if (!own) field(colour, a, b, 0, 1, 0, 1, CUT[side][p]);
@@ -53,20 +53,20 @@ function* paintWing(s: Sheets, plan: Plan, side: number, roll: () => number, own
     for (let k = 0; k < many; k++) { const t = roll() - 0.5; dim(s, a, b, k / many, (k + 1) / many, 0, 1, 0.82 + 0.34 * t); field(colour, a, b, k / many, (k + 1) / many, 0, 1, t > 0 ? `rgba(250,240,214,${t * 0.5})` : `rgba(70,50,32,${-t * 0.4})`); }
     yield settle(s);
     // Cloths replaced as they tore: across the whole width, mostly at the hem.
-    if (own) { const v = 0.3 + 0.4 * roll(); seam(s, [0, 1, 2, 3, 4].map((i) => amid(a, b, i / 4, v)), 0.11, 1.1); }
+    if (own) { const v = 0.3 + 0.4 * roll(); seam(s, [0, 1, 2, 3, 4].map((i) => amid(a, b, i / 4, v)), 0.11, sewn); }
     else for (const [v0, v1] of [[0.66 + 0.1 * roll(), 1], [0.3 + 0.1 * roll(), 0.5 + 0.1 * roll()]]) if (roll() < 0.75) {
       dim(s, a, b, 0, 1, v0, v1, 0.6 + 0.4 * roll());
       field(colour, a, b, 0, 1, v0, v1, TONES[Math.floor(roll() * TONES.length)]);
       seam(s, [0, 1, 2, 3, 4].map((i) => amid(a, b, i / 4, v0)), 0.11, 1.1);
     }
-    for (let k = 1; k < many; k++) { const down: P[] = []; for (let j = 0; j <= 10; j++) down.push(amid(a, b, k / many, j / 10)); seam(s, down, 0.09, 1.1); }
+    for (let k = 1; k < many; k++) { const down: P[] = []; for (let j = 0; j <= 10; j++) down.push(amid(a, b, k / many, j / 10)); seam(s, down, 0.09, sewn); }
     if (!own) dyed(s, a, b, [0.92, 0.92], 14, 0.16);
     yield settle(s);
     folds(s, a, b, 8, roll); folds(s, b, a, 8, roll);
     yield settle(s);
   }
   // Patches on patches; on a sail fewer of them.
-  for (let k = 0; k < (own ? 8 : 13); k++) {
+  for (let k = 0; k < (own?.plain ? 0 : own ? 8 : 13); k++) {
     const p = k % PANELS, c = amid(ribs[p], ribs[p + 1], 0.2 + roll() * 0.6, 0.15 + roll() * 0.7), w = 0.16 + roll() * 0.36, h = 0.16 + roll() * 0.4, turn = (roll() - 0.5) * 0.5;
     patch(s, c, w, h, turn, tones[Math.floor(roll() * tones.length)], roll, 0.86);
     if (roll() < 0.35) patch(s, [c[0] + w * 0.5, c[1] + h * 0.4], w * 0.5, h * 0.45, turn + 0.3, tones[Math.floor(roll() * tones.length)], roll, 0.9);

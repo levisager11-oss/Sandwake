@@ -1,6 +1,7 @@
 // A stand for the aircraft: neutral evening light, any pose, any camera, several pictures on a sheet.
 //
 // ?craft=swift chooses one, ?turn=1 turns it round slowly, ?beat=1 lets it fly on the spot, ?cargo=heavy loads it,
+// ?sail=heron-storm puts another sail on it,
 // ?torn=1 breaks it at all five places (0.3: half mended, 0: mended), ?empty=1 opens the glass and takes the pilot out.
 // A shot with `second` has the second seat out: second: { out: 1, taken: true }; with `yaw` and `pitch` (degrees) it is seen from the eyes of
 // somebody who sits there and turns the head so far to their right and up; with `sore: 2` they look at that place, which is torn then.
@@ -20,7 +21,7 @@ import type { CargoKind } from "../src/run/journey";
 import { CABINS } from "../src/render/cabin";
 import { lettersReady } from "../src/render/cabin/faces";
 import { makeCabin, type Cabin, type Readings } from "../src/render/cabin/kit";
-import { bringCraft, createCraft, timeCraft, type Berth, type Craft, type Model as Kind } from "../src/render/craft";
+import { bringCraft, createCraft, timeCraft, type Berth, type Craft, type Model as Kind, type SailId } from "../src/render/craft";
 
 export interface Cam { az?: number; el?: number; dist?: number; fov?: number; at?: [number, number, number]; sun?: [number, number]; roll?: number }
 export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number; seat?: Partial<Omit<Readings, "pull">> & { pull?: [number, number, number]; lookX?: number; lookY?: number; fov?: number }; second?: { out?: number; taken?: boolean; yaw?: number; pitch?: number; fov?: number; sore?: number } }
@@ -64,11 +65,13 @@ scene.add(sun, sun.target);
 
 const specOf = (k: Kind): Spec => k === "raider" ? RAIDER : SPECS[k];
 const asked = new URLSearchParams(location.search);
+/** The sail it wears (see render/craft/sails.ts), or the cloth it was built with. */
+const wears = asked.get("sail") as SailId | null;
 let kind = (asked.get("craft") ?? "heron") as Kind, buildMs = 0, heron: Craft;
 /** Puts another aircraft on the stand. */
 function craft(next: Kind, cargo: CargoKind | null = null, level = 2): void {
   const t0 = performance.now(), old = heron as Craft | undefined;
-  heron = createCraft(kind = next, { level });
+  heron = createCraft(kind = next, { level, sail: wears });
   buildMs = performance.now() - t0;
   heron.cargo(cargo);
   scene.add(heron.group);
@@ -196,13 +199,13 @@ async function staged(shot: Shot & { land?: Scenery }): Promise<string> {
   const l = shot.land ?? {}, { height } = await import("../src/world/dunes");
   if (land && land.kind !== kind) {
     land.stage.scene.remove(land.bird.group); land.bird.dispose();
-    land.bird = createCraft(land.kind = kind); land.stage.scene.add(land.bird.group); land.stage.caster = land.bird.group;
+    land.bird = createCraft(land.kind = kind, { sail: wears }); land.stage.scene.add(land.bird.group); land.stage.caster = land.bird.group;
   }
   if (!land) {
     const c = document.createElement("canvas");
     document.body.append(c);
     const { createStage } = await import("../src/render/stage");
-    const stage = createStage(c, { quality: l.quality ?? 1, pace: false }), bird = createCraft(kind);
+    const stage = createStage(c, { quality: l.quality ?? 1, pace: false }), bird = createCraft(kind, { sail: wears });
     stage.scene.add(bird.group);
     stage.caster = bird.group;
     land = { stage, bird, canvas: c, kind };

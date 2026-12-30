@@ -18,6 +18,12 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   inside: boolean;
   /** Has walked before: nobody has to say how. */
   walked: boolean;
+  /** What they know of the game with stones: 1, somebody has shown it; 2, they have played one to its end. */
+  stones: number;
+  /** The tiles of blue glaze one has found (inside/tiles.ts). */
+  tiles: number[];
+  /** Has stood before the open stair beside Varrak: from then on it lies still. */
+  stood: boolean;
   /** The lessons of the flying school that are done, and whether one has been asked if one wants to learn. */
   lessons: string[]; asked: boolean;
   /** What one has done in the daily run of the day one flew it last. */
@@ -37,7 +43,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, music: true, trails: false, learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0 }, inside: false, walked: false, stones: 0, tiles: [], stood: false, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
 });
 
 const num = (v: unknown, lo: number, hi: number, or: number): number => typeof v === "number" && v >= lo && v <= hi ? v : or;
@@ -54,10 +60,11 @@ export function load(text: string | null = read()): Settings {
     if (typeof o.day?.id === "string" && o.day.id.length === 10) s.day = { id: o.day.id, used: Math.floor(num(o.day.used, 0, 99, 0)), best: num(o.day.best, 0, 1e7, 0) };
     s.roams = o.roams === true;
     if (STARTS.includes(o.free?.hour as 16.6)) s.free = { hour: o.free!.hour, storm: o.free!.storm === true, land: LANDS.includes(o.free!.land as Land) ? o.free!.land as Land : null };
+    s.stones = Math.round(num(o.stones, 0, 2, 0)); if (Array.isArray(o.tiles)) s.tiles = [...new Set(o.tiles.filter((k) => Number.isInteger(k) && k >= 0 && k < 6))];
     if (Array.isArray(o.feats?.done)) s.feats.done = FEATS.filter((id) => o.feats!.done.includes(id));
     s.feats.havens = Math.floor(num(o.feats?.havens, 0, 1e6, 0));
     for (const c of CRAFTS) { const id = o.sails?.[c]; if (hasSail(c, id)) s.sails[c] = id; }
-    for (const k of ["asked", "invert", "calm", "sound", "music", "trails", "learned", "landed", "inside", "walked", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
+    for (const k of ["asked", "invert", "calm", "sound", "music", "trails", "learned", "landed", "inside", "walked", "stood", "raiders"] as const) if (typeof o[k] === "boolean") s[k] = o[k];
   } catch { /* start fresh */ }
   return s;
 }

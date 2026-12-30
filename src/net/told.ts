@@ -32,7 +32,7 @@ export function takeSaid(told: unknown): Said | null {
   if (!Array.isArray(harm) || harm.length > 12 || !harm.every((v) => number(v, 0, 1)) || !whole(spares, 0, 99) || !Array.isArray(fix) || fix.length !== 2 || !whole(fix[0], 0, 1e6) || !whole(fix[1], 0, 11)) return null;
   // (A name is shown as it is, on one short line.)
   const called = typeof name === "string" ? name.replace(/[\p{Cc}\p{Cf}\p{Co}\p{Zl}\p{Zp}]/gu, "").trim().slice(0, 24) : "";
-  return { leg, doing: doing as Doing, of, points, flare, fixed, vote, tied, ahead, holds, name: called, since, sign: [sign[0], sign[1]], mark: mark && [mark[0], mark[1], mark[2]], harm: [...harm] as number[], spares, fix: [fix[0], fix[1]] };
+  return { leg, doing: doing as Doing, of, points, flare, fixed, vote, inside: false, tied, ahead, holds, name: called, since, sign: [sign[0], sign[1]], mark: mark && [mark[0], mark[1], mark[2]], harm: [...harm] as number[], spares, fix: [fix[0], fix[1]] };
 }
 
 function takeLeg(told: unknown): Leg | null {

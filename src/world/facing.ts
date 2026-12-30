@@ -23,6 +23,8 @@ export function* seekFront(h: Haven): Generator<undefined, Front> {
   let front = known.get(h); if (!front) known.set(h, front = yield* looked(h));
   return front;
 }
+/** In which direction from its table a haven lies: straight across from there its bridge comes in. At once; it costs nothing once the haven has been built. */
+export function faceOf(h: Haven): number { if (h.land) return h.wall; const work = seekFront(h); for (;;) { const r = work.next(); if (r.done) return r.value.face; } }
 function* looked(h: Haven): Generator<undefined, Front> {
   const y = h.table.top + 2;
   let best: Front = { face: h.wall, far: 120, bad: Infinity };

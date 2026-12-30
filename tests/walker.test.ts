@@ -23,6 +23,13 @@ describe("walking on sand", () => {
       expect(Math.max(...up) - Math.min(...up)).toBeGreaterThan(0.028); expect(Math.max(...jolts)).toBeLessThan(run ? 0.2 : 0.08); // (it was 1.53 and 0.58)
     }
   });
+  it("whoever is moved out of something stands beside it, and is not thrown", () => {
+    const w = newWalker(0.1, 0, 0, { ground: () => 0 }), post = (at: { x: number; z: number }): void => { const d = Math.hypot(at.x, at.z) || 1e-6; if (d < 0.45) { at.x *= 0.45 / d; at.z *= 0.45 / d; } }; for (let i = 0; i < 120; i++) walk(w, { x: 0, y: 0, run: false, turn: 0, tilt: 0 }, { ground: () => 0, firm: () => 1 }, [post], 1 / 60); expect(Math.hypot(w.x, w.z)).toBeLessThan(0.56); expect(w.pace).toBeLessThan(0.05);
+  });
+  it("beside an edge one walks as anywhere: a drop is no slope one would have to climb", () => {
+    const pace = (firm: number, off: number): number => { const w = newWalker(0.3, 0, off, { ground: () => 5 }); for (let i = 0; i < 60; i++) walk(w, { x: 0, y: 1, run: false, turn: 0, tilt: 0 }, { ground: (x) => x < 0 ? 0 : 5, firm: () => firm }, [(at) => { at.x = Math.max(at.x, 0.3); }], 1 / 60); return w.pace; };
+    for (const off of [-0.6, -0.2, 0, 0.2]) expect(pace(1, off), String(off)).toBeGreaterThan(WALK * 0.78); expect(pace(0, 0.2)).toBeLessThan(WALK * 0.78);
+  });
   it("is slow up a slope, quicker down it, and stops when one stops", () => {
     const up = go(newWalker(0, 0, Math.PI / 2, slope(0.35)), { y: 1 }, slope(0.35), 3), down = go(newWalker(0, 0, -Math.PI / 2, slope(0.35)), { y: 1 }, slope(0.35), 3);
     expect(up.pace).toBeLessThan(WALK * 0.55); expect(up.pace).toBeGreaterThan(0.4); expect(down.pace).toBeGreaterThan(WALK * 1.05);

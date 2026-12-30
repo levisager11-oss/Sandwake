@@ -1,5 +1,7 @@
 // Everything drawn over the picture: the title, a few thin marks while flying, short hints the
 // first time, and the tuning sheet of the test builds.
+import { PIECES } from "../inside/tiles";
+import { BUILT, type Kind } from "../inside/trail";
 import { store } from "../store";
 import "@fontsource/federo/latin-400.css";
 import "@fontsource/b612/latin-400.css";
@@ -31,6 +33,8 @@ export interface Ui {
   onOpen: () => void;
   /** Asked to measure the device. `say` shows how far it is. Resolves to what came out. */
   onMeasure: (say: (text: string) => void) => Promise<string>;
+  /** Only in builds for testing: at once onto the table of a haven one can go into. */
+  onGuest(kind: Kind | "sea"): void;
   /** The player has chosen a level of quality (-1: the game may choose). */
   onQuality: (level: number) => void;
   /** Shows which level the picture is drawn at now. */
@@ -140,7 +144,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
     looks: false,
     ready(on) { go.classList.toggle("waits", !on); },
     blind: false,
-    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onQuality: () => {},
+    onStart: () => {}, onChange: () => {}, onOpen: () => {}, onMeasure: async () => "", onGuest: () => {}, onQuality: () => {},
     level(now) { menu.level(now); },
     get sheetOpen() { return open; },
     chooser, ways, choices, menu, onTitle: () => {}, onSchool: () => {},
@@ -194,6 +198,9 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
   if (TESTING) {
     const gauge = el("button", "tag gauger", T.measure), board = el("div", "gauge"), line = el("p", ""), more = el("p", "small"), again = el("button", "tag strong", T.copy);
     again.hidden = true; board.append(line, more, again); corner.append(gauge);
+    const guest = el("button", "tag guest", T.toHaven), all = el("div", "kinds"); all.hidden = true; corner.append(guest, all); guest.addEventListener("click", () => { guest.blur(); all.hidden = !all.hidden; });
+    // (One of every kind that has an inside, and the stair to the last sea, without the six tiles.)
+    for (const kind of [...BUILT, "sea"] as const) { const b = el("button", "tag", T.kinds.split("|")[kind === "sea" ? 6 : (Object.keys(PIECES) as Kind[]).indexOf(kind)]); all.append(b); b.addEventListener("click", () => { b.blur(); all.hidden = true; show(false); ui.onGuest(kind); }); }
     gauge.addEventListener("click", () => {
       root.append(board); root.classList.add("gauging"); more.textContent = T.gaugeRest;
       // A phone that is not touched goes dark: it may be asked not to.
@@ -249,7 +256,7 @@ export function createUi(root: HTMLElement, s: Settings): Ui {
 
     // One short line at a time, and only until it has been done once.
     const c = input.controls;
-    const doing = lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
+    const doing = ui.looks || input.walking ? false : lesson === 0 ? c.beat > 0 : lesson === 1 ? !c.beat && !c.fold : lesson === 2 ? c.fold > 0 : lesson === 3 ? !c.fold : false;
     held = doing ? held + dt : lesson === 1 ? held : 0;
     if (lesson < 4 && held > [1.3, 1.6, 1.1, 1.5][lesson]) { lesson++; held = 0; if (lesson === 4) { s.learned = true; ui.onChange(); } }
     const line = f.seized ? T.seized : lesson >= 4 || advice || input.walking || ui.looks ? advice : [T.hintBeat, T.hintGlide, shownSource === "touch" ? T.hintFoldTouch : T.hintFold, T.hintOpen][lesson];

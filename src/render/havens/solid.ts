@@ -96,6 +96,11 @@ uniform float uGorge; // 1: it hangs between the red walls of a gorge
 float ahead(vec3 p, vec3 eye) { return uGorge > 0.5 ? ${AHEAD.by.toFixed(1)} * smoothstep(${AHEAD.from.toFixed(1)}, ${AHEAD.to.toFixed(1)}, distance(p, eye)) : 0.0; }
 `;
 
+/** The lamps at the gate burn brighter as long as a friend is inside: all that is near them, `own` in the haven's own space. (`uCalls`: where they are, and how bright.) */
+export const CALLS_GLSL = /* glsl */`
+uniform vec4 uCalls;
+float calls(vec3 own) { vec3 d = own - uCalls.xyz; return uCalls.w * exp(-0.10 * dot(d, d)); }
+`;
 const VERTEX = PLACE_GLSL + MOVE + AHEAD_GLSL + /* glsl */`
 out vec3 vPos, vNormal, vOwn;
 out vec4 vOn;
@@ -119,7 +124,7 @@ void main() {
 }
 `;
 
-const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + TURN_GLSL + /* glsl */`
+const FRAGMENT = LIT_GLSL + PLACE_GLSL + CAST_GLSL + TURN_GLSL + CALLS_GLSL + /* glsl */`
 precision highp sampler2DArray;
 uniform sampler2DArray uSkins;
 uniform int uLevel;
@@ -249,6 +254,32 @@ vec3 room(vec3 V, vec3 n, float dist) {
   return colour;
 }
 
+// Behind a pane too, but instead of a room a stair that leads down into the rock, to where it is warm and light. (Which step a ray meets is found
+// without going down step by step: between the line along their edges and the one along their feet there are only two or three it can be.)
+const float TREAD = 0.31, RISE = 0.19, FALLS = RISE / TREAD, DEEP_ = 5.2;
+vec3 stair(vec3 V, vec3 n) {
+  vec3 right = normalize(vec3(n.z, 0.0, -n.x)), out_ = normalize(vec3(n.x, 0.0, n.z)), d = vec3(-dot(V, right), -V.y, max(dot(V, out_), 0.05)), from = vec3(vOn.xy, 0.0);
+  float tx = ((d.x > 0.0 ? vOn.z : -vOn.z) - from.x) / (d.x > 0.0 ? max(d.x, 1e-4) : min(d.x, -1e-4)), up = d.y + FALLS * d.z, tc = up > 1e-4 ? (vOn.w - from.y) / up : 1e3, tz = DEEP_ / d.z, ts = 1e3;
+  if (up < -1e-4) {
+    float i = floor(max(0.0, (RISE - from.y) / up * d.z) / TREAD), low = min(d.y, -1e-4);
+    vec3 at = (-RISE * vec3(i, i + 1.0, i + 2.0) - from.y) / low, z = at * d.z, ends = TREAD * vec3(i + 1.0, i + 2.0, i + 3.0);
+    ts = z.x < ends.x ? at.x : z.y < ends.y ? at.y : at.z;
+  }
+  float t = min(min(tx, tc), min(ts, tz)); vec3 h = from + d * t; bool tread = t == ts, side = t == tx; float below = h.y + FALLS * h.z; // how high over the slope of the stair
+  vec4 g = texture(uSkins, vec3((side ? h.zy : t == tz ? h.xy : h.xz) * 0.33 + vDice, ${STONE}.0));
+  vec3 wall = (tread ? vec3(0.50, 0.42, 0.32) : vec3(0.66, 0.57, 0.45)) * (0.70 + 0.6 * g.a) * (0.6 + 0.4 * g.b);
+  // (Worn in the middle, and its edge is brighter.)
+  if (tread) { float f = fract(h.z / TREAD); wall *= (0.72 + 0.28 * f + 0.35 * smoothstep(0.86, 0.95, f)) * (1.0 + 0.25 * exp(-9.0 * h.x * h.x)); }
+  // A lamp in a niche half way down, and the light of the hall at the end.
+  vec3 lamp = vec3(-vOn.z + 0.10, 1.55 - FALLS * 2.6, 2.6), to = lamp - h; float d2 = dot(to, to);
+  vec3 warm = uLit.rgb * max(uLit.w, 0.55) * (vStuff.y == ${K.UNLIT} ? 1.2 * calls(vOwn) : 1.0), colour = wall * warm * (0.85 / (0.12 + d2) + 2.2 * exp(-0.85 * (DEEP_ - h.z)) * (tread ? 0.6 : 1.0)) * (0.96 + 0.04 * sin(uTime * 7.0) * sin(uTime * 3.1));
+  colour += wall * around(out_, 0.16) * exp(-0.95 * h.z) * (tread ? 1.0 : 0.65) * smoothstep(-0.1, 0.5, below + 0.25);
+  // (At its end an arch, and through it the floor and the far wall of the hall.)
+  if (t == tz) { float y = below, r = length(vec2(h.x, max(0.0, y - 1.35)) / vec2(0.62, 0.66)), in_ = smoothstep(1.03, 0.97, r); colour = mix(wall * warm * (0.5 + 1.1 * exp(-3.0 * abs(r - 1.0))), warm * mix(vec3(1.5, 1.45, 1.35), vec3(0.62, 0.55, 0.48), smoothstep(0.05, 1.5, y + 0.35 * abs(h.x))) * (0.85 + 0.3 * g.a), in_); }
+  float along = dot(lamp - from, d); vec3 miss = from + d * along - lamp; colour += warm * (1.0 - smoothstep(0.03, 0.09, length(miss * vec3(1.0, 0.7, 1.0)))) * step(along, t + 0.12) * 6.0;
+  return colour;
+}
+
 // What a place looks like from right before it. (All that is asked here in more than one case is asked once for all of them, and what only one kind
 // of haven has stands behind a question about the whole haven: on Windows every function is copied to each place that calls it, and all
 // cases that hang on what a place is made of are worked out for every one.)
@@ -256,7 +287,7 @@ vec3 made(vec3 V, float dist) {
   vec3 G = normalize(vNormal);
   if (vThere < 1.0 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= vThere) discard;
   int stuff = vStuff.x;
-  if (stuff == ${K.ROOM}) return room(V, G, dist);
+  if (stuff == ${K.ROOM}) return vStuff.y >= ${K.STAIR} ? stair(V, G) * (0.62 + 1.3 * calls(vOwn)) : room(V, G, dist);
   float risen = reaches(vPos);
   if (stuff == ${K.LAMP}) {
     if (vStuff.y == ${K.LENS}) {
@@ -266,8 +297,8 @@ vec3 made(vec3 V, float dist) {
       return glass + flame * uNight * (1.1 + 3.4 * mid) * (0.85 + 0.15 * cut);
     }
     // Oiled skin round a flame: brightest in the middle.
-    float mid = pow(abs(dot(G, V)), 1.6); vec3 glow = mix(uLit.rgb, vec3(1.0, 0.93, 0.80), 0.16 * mid) * (0.30 + 1.2 * mid) * (0.5 + 2.2 * uLit.w);
-    return vec3(0.42, 0.35, 0.26) * (uSunLight * risen * 0.25 + around(G, 0.9)) * (1.0 - uNight) + glow * (0.45 + 0.55 * uNight);
+    float mid = pow(abs(dot(G, V)), 1.6); vec3 glow = mix(uLit.rgb, vec3(1.0, 0.93, 0.80), 0.16 * mid) * (0.30 + 1.2 * mid) * (0.5 + 2.2 * uLit.w); float bright = calls(vOwn);
+    return vec3(0.42, 0.35, 0.26) * (uSunLight * risen * 0.25 + around(G, 0.9)) * (1.0 - uNight) + glow * (0.45 + 0.55 * max(uNight, bright)) * (1.0 + 2.6 * bright);
   }
   if (uAsh > 0.5) { if (stuff == ${K.HOT}) {
     // What burns: vOn is where on it a place lies (m, across and up), how hot it is there, and up to where its flames reach.
@@ -514,7 +545,7 @@ vec3 made(vec3 V, float dist) {
   float sky = 1.22; if (uGorge > 0.5) { white += vec3(0.585, 0.355, 0.235) * (uSunLight * (0.10 + 0.30 * max(uLamp.y, 0.0)) * risen + max(uSky0, 0.0) * 0.55) * (0.22 + 0.50 * open); sky = 0.80; }
   vec3 lit = white + uSunLight * sunny * (rough(N, V) + back_ * max(-dot(N, uLamp), 0.0) * 0.7) + around(N, open) * sky; // (thrown back and forth between so many walls)
   float fire_ = 0.0; if (uHearth.w > 0.0) { vec3 way = uHearth.xyz - vOwn; float d = length(way); fire_ = uHearth.w * max(dot(back(N), way) / d * 0.85 + 0.15, 0.0) * (0.92 + 0.08 * sin(uTime * 6.0)) / (0.35 + d * d * 0.045) * smoothstep(34.0, 12.0, d); }
-  colour *= lit + vec3(1.0, 0.44, 0.14) * fire_ + (1.0 + 0.9 * uAsh) * uLit.rgb * uLit.w * vBake.y * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
+  colour *= lit + vec3(1.0, 0.44, 0.14) * fire_ + (1.0 + 0.9 * uAsh) * uLit.rgb * uLit.w * vBake.y * (1.0 + 2.6 * calls(vOwn)) * (0.94 + 0.06 * sin(uTime * 6.0 + vOwn.x * 0.8) * (1.0 - uCold)) * 2.0;
   if (shine > 0.0) colour += uSunLight * sunny * shine * pow(max(dot(N, normalize(uLamp + V)), 0.0), 24.0);
   return colour;
 }

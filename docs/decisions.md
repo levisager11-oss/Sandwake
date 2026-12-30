@@ -379,3 +379,157 @@ changed with a word.
   - *Looking round*: a phone tells of a finger now twice and now not at all between two pictures, and the head did just that. It follows within some 0.04 s now, and turning with the keys begins and ends softly.
   - Builds for testing now write down pictures on foot for themselves.
 - **1.2 goes live on 26 December 2026**, with the owner's yes after flying and walking with it on phone and laptop.
+
+## 1.3, part 1: a hall to walk into
+
+- **What the first part has to prove**: that a room with real light runs smoothly on phone and laptop, that going in feels right, and that the stay fits into the journey. Only the hall of the dunes, bare: no people yet, no other rooms, no sounds of its own.
+- **Light is worked out beforehand** (`tools/bake`): how daylight, lamps and sun go from wall to wall is followed ray by ray on the computer that builds the game, and comes along as four small pictures (0.55 MB for the hall). What moves is drawn live: the discs of sunlight, the beams in the dust, the flames. So the light follows the hour, and it costs a phone hardly more than a painted wall.
+- **The sun gets in through a pierced dome**, as in old bath houses. The first idea, a shaft straight up, let in no sun at all: in this desert it never stands higher than 36 degrees.
+- **Grey pictures only**: a packed picture keeps its colours by blocks, and at night one saw these blocks on the wall. Brightness, tint and direction are kept apart, each as grey values.
+- **The room stands for itself**: while one is inside, nothing of the desert is worked out or drawn but the light of the day.
+- **The gate** is a little whitewashed house with a dome on the rim of the table, on the side of the rock, clear of masts and fire. It opens once the room behind it is ready (it is fetched and built, 2.5 ms in every picture, from the moment one stands on the table); if something is missing it simply stays shut.
+- **On the table** one can walk to the rim and no further. The plate of the haven waits meanwhile, and so does the storm. Not in the daily run, not at school, and with friends only from part 6 on.
+- **Eyes get used to it**: inside one sees some ten times brighter than outside by day; coming out one is dazzled for a moment.
+- **Only in builds for testing**: a button that puts one onto such a table at once, and the measuring walks once round the hall.
+- **"Can you make the walls detailed and looks real not so flat?"** (the owner, on the first hall). The hall had been smooth plaster with a little grain. Now it is built of stone:
+  - *Forms with shadows of their own*: arches of wedge stones, a block under the spring of each arch and a broader foot, ledges at gallery, rail and dome, a stone collar round every hole, frames round doors and windows, benches along the wall, palm trunks over the arcade, coping and step at the well.
+  - *Four kinds of stone* (`tools/stone`), each a real relief: squared blocks, small courses for dome and arches (as large at the top as at the foot), old plaster, worn slabs. One looks into the joints as one passes by, and right before a wall one sees its grains. 0.9 MB for all rooms together.
+  - *No wall repeats itself*: courses are shifted wherever they begin anew, and what has fallen off the plaster is worked out for each place, more of it low down where it is damp.
+  - *Pale all the same*: stones differ only a little in colour. With the full difference the hall was orange and restless.
+
+## 1.3, part 2: sounds and voices
+
+- **A language without a single sound that bursts from the lips** (`src/audio/tongue.ts`): people speak through cloth, against the wind, and save their breath. No p, b, t, d, k, g, no r, no hard s; all languages we know of have some of these, so it should not sound like one of them. The first beat of a word is the high one, then it sinks.
+  A greeting is *nølvue*, warmth. It was given to the voices in signs for sounds, not in letters, or each would have read it in its own mother tongue's way.
+- **Was it understood?** A machine that writes down speech, and was told nothing, wrote the words of two voices almost as they were meant ("Nölvue. Menölo anve lumwesh"), took them for no language (15 % Esperanto, 31 % English) and found one real word, "me", where somebody said *hwe*. That one was cut out; the young woman still says it once.
+- **ElevenLabs:** 4,968 credits (119,705 before, 124,673 after): six voices in seven takes of 20 to 50 s 2,597, two tries for the resting music 862 each, ten short takes of fire, wheel, water, cloth and stones 126, and having two takes written down 521: a first try had cost nothing, and the price of these two was not asked for beforehand.
+- **The first resting piece was thrown away:** one chord every three seconds exactly, each 30 dB louder than the silence before it. The second begins with strings alone for 40 s, then a guitar comes in. It had a jump of 20 dB there; it was evened out afterwards (from 17 to 8 dB between its quiet and loud parts) and is as loud as all the others.
+  It has a gentle, even motion (0.75 s), which none of the others has.
+- **Files:** 114 pieces of speech in six files, one for each voice, with a table of where each begins; fire and wheel as loops; water, cloth and stones in one file. 0.92 MB, and 1.38 MB for the music. None of it comes with the game: it is fetched once somebody climbs out onto a haven's table, the music when somebody sits down, and what was unpacked is let go of a minute after one has left.
+- **Everything else is made live** (`src/audio/inside.ts`): sparks, drops in the well, the draught, a boiling pot, a sleeper's breath, steps on stone, dust, tiles, the storm over the roof. So nothing in there repeats itself, and without the recordings a haven is only without voices.
+- **Two rooms answer**, the great hall for some three seconds, a room full of cloth hardly at all, and `size` lies between them. What comes from the walls comes from both sides, wherever somebody stands.
+- **Nobody interrupts:** a sentence waits until the other one is over; one laughs, hums and nods along; never do more than two speak. A voice never says the same thing twice in a row.
+- **Listening to it:** `dev/hear.html`. Levels were balanced by numbers only (`window.hear.render`): somebody muttering beside one is as loud as a fire at the same distance, a call 8 dB louder. Nobody has heard it yet.
+
+## 1.3, part 2: the haven in the dunes, complete
+
+- **A house of parts.** Behind the three doors under the gallery lie the hearth, the loft and the room to rest, in one of three orders from haven to haven; behind the loft the hidden room. Each part has its own form, its own light and its own place in one common space; only what one can see from where one stands is drawn.
+- **Light for whatever moves.** Beside the light on the walls there is a grid of places in every part, and for each of them how bright it is there and where that comes from. So a person, a wheel or a stone on the board stands in the same light as the wall behind it.
+- **Eyes get used to lamps.** Where there is nothing but lamplight everything was yellow, and the blue of the great wave green. Now the eye takes some of that back, as real eyes do.
+- **The paintings** (`tools/paint`) are drawn in code, stroke by stroke, and then aged. The great wave tells from left to right: there was a sea; there was a wave; the sea went away, and people walked to a door in the rock. The carpets have waves in their borders and a small boat in the middle; under the soot of the hearth a frieze of waves goes round the wall, and beside the lamp somebody has wiped a place clean.
+- **The bucket wheel** is turned with a ship's wheel. The eleventh bucket brings up a shell that is at home in no desert.
+- **The window** over the gate looks out before the wall, not out of it: the houses of a haven stand in hollows of the rock, and from in there one would look against their ceilings.
+- **Whoever leads the way** steps round a guest who stands before them. They used to wait politely, for ever.
+- **The game with stones**: one sows to the right; one's own bowl takes a stone in passing; if the last one falls into an empty hollow of one's own, it is taken together with what lies across. A beginner who thinks a little wins about one game in two (53 of 100, 10 even; measured over 10,000 games); at random it is 7 in 100. Two and a half minutes. A little boat of bone in the middle turns its bow to whoever's turn it is.
+- **The people** (`src/render/inside/folk`) are one model with some sixty pieces of clothing, combined and dyed by who somebody is; nobody shows a face. All of them are drawn at once, and only those in parts of the house one can see. The discs of sunlight fall on them only in the hall. Whoever walks through a door pushes its cloth aside, not only the guest.
+- **A storm over the roof** (`src/inside/gust.ts`) comes after two to three minutes, and then every five to seven: the day turns brown, the flames cower, the cloths grow restless, sand trickles through six holes of the dome, one hears it from far above, and people look up one after the other. Nobody is in danger inside; that is the point of a roof.
+- **The tile** (`tools/paint/tiles.py`) is one of six pieces of one picture: a coast as on an old map, with every boat bound for one place. That place lies where four tiles meet, so no single tile gives it away. One holds on to the tile on its pillar, it comes up to one's eyes for five seconds, and it is kept from then on (`settings.tiles`). The marks on the map belong to part 3.
+- **Back to the aircraft.** The design said: hold *Fly on* in the menu. Nobody would find that out, so inside a haven the menu has a button of its own, *To the aircraft*, and its first button says *Stay a while*.
+- **Lamps** are made of dark brass. In light brass their own flame turned them into flat yellow patches.
+- **The board and its light.** What a probe tells already has the colour of the lamps in it; multiplied by it once more, wood and stones were orange.
+
+### After the owner's first visit (2026-12-27)
+
+They saw behind the stair, got into people, found the doors weird, did not understand the game, and were told how to flap while playing it.
+
+- **Doors are open.** The cloth in the door gave way before one's face, wrapped itself round it and tore; it had never been looked at step by step. Now all passages have one shape (`src/inside/dunes/door.ts`), the curtain is drawn aside and hangs beside the arch, and one sees into the room from across the hall. Until a room is ready its curtain covers the door, then it is drawn. What stands behind an open door is told to the light (`Room.beyond`): a dark sheet, else the sky would shine in, and the lamplight that falls out onto the floor of the hall. A sunbeam ends at the wall it falls on.
+- **Collision.** Every obstacle pushes one out by the shortest way (`ring`, `doorway` in `hall.ts`); before, corners threw one aside by up to half a metre. `tests/walkers.test.ts` sends dozens of walkers through all three houses and allows no step over 11 cm. It also found that the right side of the hidden room counted as the hall, 15 metres away.
+- **People take up room**: 86 cm, and for whoever sits their knees before them. Between somebody and a wall one simply stops (`src/inside/keep.ts`). They themselves do not come nearer than a metre.
+- **The game says how it goes.** The design had said: without words. Nobody could understand it so. Now every move that is shown has one sentence, one's own hollows have rings, dots show where the stones will fall, both scores stand beside the bowls, and *How it goes* says it once more. After one whole game the sentences stay away. Whoever sits down before the board is ready no longer waits for ever.
+
+### The standard, and part 3: the trail (2026-12-27)
+
+The owner measured (iPhone 17: 60 pictures a second in the hall, also under the storm) and said: it feels right, it is good enough as the standard, but there is still room to improve.
+
+- **What was improved at once**: the things one has before one's eyes while playing and cooking is watched. Carpets are painted with curves (`paint.py`) and get their knots from the graphics card, one colour for every knot, only as near as one can see them; pots, jars, bread and onions are curves and no longer polygons; cushions have a seam and wool is never smooth; flour lies on the table without an edge; the chest has a lid, bands and a hasp.
+- **Two mistakes found on the way**: flames were moved towards the eye so that their pots did not swallow them, which put them beside their lamps at the edge of the picture; now only their depth moves. *Measure* never had the side rooms built, so they were missing in its answer: the first numbers for them come with the next run.
+- **The trail** (`src/inside/trail.ts`): `kindOf` says which of the six insides a haven has, `BUILT` which of them exist. Gates, waves on the map and waves on the way cards all follow from these two, so nothing ever leads to a gate that is shut. As long as only the dunes are built there is no second wave to follow.
+- **The picture of six** appears when one has taken a tile, the new one slides into its place, and it stands small in a corner of the map from then on; a tap makes it large. The place all boats are bound for lies where four tiles meet.
+- Two badges: *A Piece of Blue* and *The Whole Picture*.
+- The other lands lie some fifty kilometres from the start. How one gets to hear of a haven that far away has to be decided with the next inside.
+
+### Part 4: five more insides (from 2026-12-28 on)
+
+The owner said "go on". The house behind a gate has become something every land fills in its own way (`docs/inside.md`); the dunes were compared picture by picture before and after: not one dot differs. Ironworks, canyon and coast are built side by side by helpers, the salt by the lead, the abandoned haven after them.
+
+**The salt: the long white house.**
+
+- One long hall, 34 m, under the ribs and the backbone of a whale: that the sea was here can be seen before anybody has found anything. Daylight comes only through panes of salt sawn thin, seven to a side and a round one at each end, golden when the sun stands low, blue at night.
+- Four pools in a row and a deep basin, each with the colour its brine would have. What works are the sluices: one wheel opens them, the pools run into each other, the basin runs dry, and the hatch at the bottom that the water held shut swings open. So the thing that works *is* the way to the hidden room; whoever is shown the way is led to the wheel, and then to the steps. The steps, and a hatch down there, can be seen through the water all the time.
+- The hidden room lies under the crust of the lake: a calendar of 364 shells in thirteen rings of twenty-eight, the smallest in the middle.
+- The other rooms: a boiling house; a room to rest whose light comes out of blocks of rose salt; a garden of dry boughs on which salt has grown.
+- The water does not draw the hall a second time. For every point of it a ray is followed up to walls, panes, ribs and lamps, which are known as formulas; so it is right for every pool, whatever its height, and costs one plain surface.
+
+**For all of them.** Light can come through walls (`lets`) and out of things (`gives`); in white rooms it is followed twelve times instead of four. What hangs free and is tiny takes the light of its place. A room that cannot be made no longer keeps the others waiting. The first haven of every land is known by name, so that the trail leads there: beyond the edge of the map stands a wave with an arrow and the distance.
+- **Cold havens** are the inside of their land with another mood, not another building: half the lamps, half the colour, two to five people who neither greet nor talk with each other but look at whoever comes in, for a long time. Somebody still shows the way to the hidden room after two minutes, without a word. (`House.cold`, `inside/life.ts`, `uCold`.)
+- **The last sea** (part 5). Decided while building:
+  - One sits in the boat and looks ahead, pushes the oars, and steers with the same thumb that walks: forward rows, to a side it bends, all the way to a side it turns on the spot. Between two strokes it glides. There are no hands to be seen, as everywhere else.
+  - The ceiling is full of glow-worms, some four thousand; the water shows every one of them once more. So in the middle one lies between two starry skies. That, and not the light beam, is what one shall remember.
+  - Whoever lies still out there for twelve seconds has their lamp burn low, the lights over them grow brighter, and then something very large passes below, seen only by the light it makes in the water. It does nothing, gives nothing, and is written nowhere.
+  - The same blue as that of the tiles runs as a line along the whole way: beside the stair, round the gate, down the path, into the water.
+  - The whole picture of the six tiles hangs on the beach. The traveller stands at the water and looks out; nobody else is there, and nobody says anything.
+  - Music: one piece (ElevenLabs, 825 credits), first heard after fourteen seconds on the water, then only after a long silence again.
+
+### Friends inside (2026-12-28)
+
+What the owner wanted: friends see each other in there as on the sand, find together, play against each other, and nobody is left behind when the others fly on. Decided while building:
+
+- **`TALK` is 5.** Whoever still has 1.2 open hears "another version" and does not see the others; nobody's game breaks. The server of the rooms knows nothing of all this and stays as it is.
+- **What happens to you is decided in your own game**, in there as well. Nobody can push, lock out or cheat anybody: friends who stand in each other's way move apart softly (0.9 m/s, slower than one walks), so nobody can bar a door.
+- **The thirty seconds**: they begin once everybody is out, or once more than half want to fly on. *Wants to fly on* means: stands outside and has chosen a way; whoever is inside does not count for it. If somebody goes in again before that, the clock stops. Then a horn sounds, inside too, and a line says how long there is. Just before the end the veil falls, and whoever is still inside stands beside their aircraft. A tile that is in somebody's hands at that moment is theirs.
+- **The horn** is the one of the sign "follow me", and comes from the gate. The four signs of friends are heard in there from where they stand.
+- **A tile counts for all** who are in the house or on its table. It goes from its pillar into the hands of whoever takes it, and the others see the picture of the six with it, and under it who found it.
+- **What works in there** is turned by anybody for everybody.
+- **The game with stones against a friend**: whoever wants to play stands behind the place across and looks at the board; whoever lives there gets up, stands aside and watches. Every word carries *all* moves of the game, so a lost word changes nothing, a move cannot be taken back, and one that is not allowed or out of turn is not heard at all. The two take turns at beginning. Whoever gets up has given up the game, without a word about it. If two sit down on the same seat at the same moment, the lower number in the group stays.
+- **On the last sea everybody has a boat of their own**, with a place of its own on the beach, and a lamp in its stem. Two in one boat would have had to agree on every stroke over a line that loses words, and one of them would only have been a passenger. Boats push each other aside softly. Badge and sail go only to whoever has the six tiles.
+- **The stair beside Varrak** stands open for whoever is with a friend who has the six tiles, as long as that friend stands before it or is down there. (One flag in the word; only in free flight together: on a journey nobody lands there.) On the map it is only shown to whoever has found it.
+- **In the abandoned haven** friends carry lamps too, and put them down when they sit or need both hands. Without them they would be black shapes.
+- **A mistake of 1.2, found on the way:** friends on foot on the sand stood still where they were first heard of and jumped every nine metres; nobody ever told their figures to go on (`Stroller.step`). They walk now.
+- **And one of the body of the pilot:** sleeves, the strap over the shoulder and the flare were laid inside out. In the sun one hardly saw it, in a room they were black.
+
+### Before the review (2026-12-28)
+
+- **The garden of the white house** was the weakest room: straight sticks with grey pyramids on them. Now the boughs are crooked, fork three times and stand white in front of a bright pane, and whoever looks towards the light sees it shine through them (`rods`, `crystals` in `inside/salt/kit.ts`).
+- **Triangles without any width** (where a surface runs together in one point, or many small things hang on one thread) are not drawn any more: up to a quarter fewer in every haven.
+- **People:** a satchel was a flat black plate before the belly, because its place was counted to the left of the front, where nothing is; nothing shows through a cloak any more; a strap is not worn under a head cloth, nor a scarf's end under a shoulder cloth.
+
+### After the picky player (2026-12-28)
+
+Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. What was decided while repairing them:
+
+- **The water of the last sea did not shine.** It was stamped with the clock of the stair, which stands still as soon as nobody sees the stair. Everything in a house now goes by the one clock its rooms are drawn with.
+- **The stones are shown to whoever sits there.** The showing ran on for an empty cushion and counted as seen. Now it waits for the guest; whoever gets up in the middle is shown it from the beginning the next time.
+- **Nobody stands in the way.** `tests/aisles.test.ts` walks through every house, once empty and once with everybody in it, and measures every way from the gate: people may cost a detour of two metres at most. It found three places at once (the pools of the salt, a corner of the ironworks, the narrow gallery of the canyon).
+- **After two minutes somebody comes over.** Until now they only waved when one happened to stand near them. They stop four steps before the guest and beckon; whoever does not come along is left alone from then on. Where there is no room for two they stand still and wait to be let past; nobody walks on the spot.
+- **The window looks past whatever has been built.** In the canyon houses and stairs hang across the usual line of sight. When a haven is built it now looks for the nearest place from which one's aircraft is free to be seen (`src/render/havens/outlook.ts`). Everywhere else it stays as it was.
+- **Hanging cloths** showed torn patches when one stood in them: both sides were cut into triangles the opposite way round, and came through each other where the cloth bends. They are cut alike now, and each keeps to its own side.
+- **"Go out" is only offered to whoever turns to the gate.** Else it lies over the first look into the hall.
+- **The badge for a tile comes after the picture of the six tiles**, not across its words.
+- **On climbing out one looks to the gate**, wherever the aircraft has come to stand.
+- **Not done: a hand that holds one's own stones or the lantern.** No hands of one's own are seen anywhere in the game (the owner's wish).
+- **Salt by night** is dark now: the pools glow from their ground, and a lamp stands on every second window sill. When the sun stands low the blocks themselves glow, amber and rose. The lumps of salt that serve as lamps were made anew; their hard outline came from working out their light as if each were a single point.
+- **The lighthouse burns at night.** Clockwork turns its lens, a beam every fourteen seconds, round the room and out over the sea. It never opens the hidden door: that takes somebody at the wheel. One starts a step further in, so that the whole room is there at once.
+- **Shafts of daylight in the ironworks** are looked through in the shader of the hall, as far as one really sees, instead of being hung there as tubes. The smoke takes light from the sun on its way, too.
+- **The canyon has a ground now**: a river, fields, trees, a landing with boats, birds below one's feet. Light comes up through every gap of the floor that hangs over it.
+- **The gate has a second, finer form** within 34 m, faded in over five metres, and stands beside the bridge: on its end the welcome party had been walking through it. In an abandoned haven it is dark, with rags.
+- **The blue line down to the last sea** is a course of old glazed tiles in a frame of stone, with a wave drawn through all of them.
+- **The lantern in the abandoned haven** hangs from the crook of a staff that leans into the picture.
+- **Whoever turns the wheel over the well** sees water run round it in a gutter, long before the shell comes up.
+
+### After the first measurement of all insides (iPhone 17, 2026-12-29)
+
+- **Nearly everything runs at 60.** Three things did not: half a second of standstill soon after coming in (the side rooms were drawn before their shaders were there), a third of a second while a hall is made ready (all its maps at once), the hall of the ironworks at 42 pictures a second.
+- **The ironworks and the lighthouse seen from outside were slow one after the other in time**, together with everything in between, and what came after was not. That may have been the phone and not the picture. So the measurement now does whatever was slow once more at its end, tells which part of the picture costs the time, and always measures at the same two hours: 13 o'clock and at night.
+- **Second measurement, the same day:** every hall runs at 60 by day and by night, the ironworks too, and so does the lighthouse from outside (that had been the phone). Nobody stands before a frozen picture inside any more. What was left: gates that opened up to five seconds later than before (the side rooms were made ready first; now the hall comes first), three hitches of a quarter of a second before the gate of the ironworks (its three largest shaders, about half as long to build now), its forge and its resting room at 47. Salt, black land and canyon were slower from the air than in the morning, with nothing changed about them: the measurement repeats those now as well.
+
+### The first evening on the laptop, and the owner's walk to the sea (2026-12-30)
+
+- **1.3 runs on the laptop** at the highest level, 60 nearly everywhere. But every large shader held it up at its first use, 0.2 to 1.9 seconds, five times before each gate. That is its graphics card, which finishes a shader only then, as with the lands before. So these shaders are shorter by a tenth to four tenths, and their first use waits until the picture stands still anyway. Nothing about the pictures has changed: 60 views of all houses are the same to the last point.
+- **Two measurements on the phone, one night apart, with the same version:** once 60 everywhere, once a fifth to two fifths slower. A phone that is warm or saves its strength is not a mistake of the game.
+- **The stair to the last sea** held people up: half a metre from its edge the drop into the shaft was taken for a slope. An edge is no slope any more (that goes for every gallery), stairs slow one down less, and a winding stair turns one along: forward is enough, all the way down and up, wherever one looks. The stair in the lighthouse does the same.
+- **No lights of the ceiling on the paved way:** its end lies under clear water, and their mirror image on it looked as if they shone through the stone. **What the oars stir** swells up from the blade in half a second instead of being there at once.
+- **"One moment …"** stands before a gate that is not open yet: on a slow line it can take ten seconds and more until a haven has come, and one thought one could not go in.
+- **The window of the resting room in the canyon** looked straight at the wall opposite, 60 m away and brighter than it is out there: a printed curtain behind the panes. Now it looks along the canyon, past a tower of rock and a valley, until the air swallows the cliffs. The same shader, turned.
+- **Whoever stands half in something** was moved out of it and slid on for a metre, as if it had pushed them. A wall takes speed away and never gives any.
+- **Nobody looks into a wall.** Bodies were kept out of walls, eyes were not: a rib leans in, a shelf hangs at the height of a face. A tool (`tools/clearance`) walks everywhere in every house, measures how near one's eyes come to whatever is drawn, and shuts a small round place wherever that is too near (`src/inside/tight.ts`; 0.3 % of the floor at most). A test does it again for every arrangement, and checks that every seat, window, wheel and tile can still be reached. Whoever changes a room's form runs the tool again.
+- **Out there** the camera saw from 40 cm on, and at a gate one may stand 35 cm from the wall. It now sees from 10 cm on, but only beside a wall or under a roof: everywhere else the far horizon would flicker.

@@ -10,7 +10,7 @@ import { LIT_GLSL } from "../rocks/lit.glsl";
 import { RUST, STONE } from "../rocks/skins";
 import { TAU, type Kit } from "./kit";
 import type { Site } from "./site";
-import { AHEAD_GLSL, CAST_GLSL, PLACE_GLSL } from "./solid";
+import { AHEAD_GLSL, CALLS_GLSL, CAST_GLSL, PLACE_GLSL } from "./solid";
 import { TURNS } from "./tower";
 
 const POINTS = 9000, CORNERS = 48000;
@@ -149,7 +149,7 @@ export class Soft {
 }
 
 
-const VERTEX = PLACE_GLSL + AHEAD_GLSL + /* glsl */`
+const VERTEX = PLACE_GLSL + AHEAD_GLSL + CALLS_GLSL + /* glsl */`
 uniform vec3 uEye; uniform float uNight;
 in vec3 aAt; in vec4 aMore; in vec2 aKind;
 out vec3 vPos, vNormal; out vec4 vOn; flat out float vKind; out float vRim;
@@ -169,7 +169,7 @@ void main() {
     // A star is never smaller than a point one can see.
     float size = max(0.85 * sqrt(aMore.z), d * 0.0021 * min(1.0, 0.55 + 0.45 * aMore.z));
     vec3 z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z)), y = cross(z, x);
-    p += z * min(1.0, d * 0.02) + (x * aMore.x + y * aMore.y) * size; vPos = p; vRim = d;
+    p += z * min(1.0, d * 0.02) + (x * aMore.x + y * aMore.y) * size * (1.0 + 0.5 * calls(aAt)); vPos = p; vRim = d; vNormal.x = calls(aAt);
   } else if (vKind > 7.5) {
     vec3 z = (uEye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z));
     if (vKind < 8.5) { p += x * aMore.x * aMore.z * 0.42 + vec3(0.0, 1.0, 0.0) * aMore.y * aMore.z + turned(vec3(uTurn.z, 0.0, uTurn.w)) * aMore.y * aMore.y * aMore.z * 0.35; vRim = d; }
@@ -247,7 +247,7 @@ void main() {
     float r = length(vOn.xy), slow = uCold > 0.5 ? 1.0 : 0.9 + 0.1 * sin(uTime * 5.0 + vOn.w * 40.0) * sin(uTime * 2.3 + vOn.w * 17.0);
     // Near by a faint haze round the lamp, from afar a star.
     float f = pow(max(0.0, 1.0 - r), 3.0) * 0.20 + smoothstep(0.32, 0.0, r) * mix(0.10, 1.2, smoothstep(150.0, 900.0, vRim));
-    oColour = vec4(uLit.rgb * f * vOn.z * slow * mix(0.05, 1.15, uNight) * mix(t, vec3(1.0), 0.3 * murk) * uAt.w, 0.0);
+    oColour = vec4(uLit.rgb * f * vOn.z * slow * (mix(0.05, 1.15, uNight) + 1.1 * vNormal.x) * mix(t, vec3(1.0), 0.3 * murk) * uAt.w, 0.0);
     oColour = DONE(oColour); return;
   }
   if (vKind > 5.5 && vKind < 7.5) {

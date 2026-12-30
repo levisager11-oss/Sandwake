@@ -64,11 +64,11 @@ function sheets(): InstancedBufferGeometry {
   return g;
 }
 
-/** Nothing grows or lies where a cave stands, neither in its rooms nor in its walls. (Places are known long before anybody is so near.) */
+/** Nothing grows or lies where a cave stands, neither in its rooms nor in its walls; and none of it in the old ring beside Varrak. (Places are known long before anybody is so near.) */
 function clear(p: Patch): void {
-  for (const c of placesNear((p.i + 0.5) * PATCH, (p.j + 0.5) * PATCH, PATCH * 0.71 + 24, true)) if (c.kind === "cave") for (const kind of KINDS) {
+  for (const c of placesNear((p.i + 0.5) * PATCH, (p.j + 0.5) * PATCH, PATCH * 0.71 + 24, true)) if (c.kind === "cave" || c.kind === "stair") for (const kind of KINDS) {
     const d = p.data[kind];
-    for (let n = p.count[kind] - 1; n >= 0; n--) if (Math.hypot(d[n * STRIDE] - c.x, d[n * STRIDE + 2] - c.z) < 24) { const last = --p.count[kind]; d.copyWithin(n * STRIDE, last * STRIDE, (last + 1) * STRIDE); }
+    for (let n = p.count[kind] - 1; n >= 0; n--) if (Math.hypot(d[n * STRIDE] - c.x, d[n * STRIDE + 2] - c.z) < (c.kind === "cave" ? 24 : 7)) { const last = --p.count[kind]; d.copyWithin(n * STRIDE, last * STRIDE, (last + 1) * STRIDE); }
   }
 }
 

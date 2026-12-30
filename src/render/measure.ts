@@ -2,6 +2,7 @@
 // the picture, and how long a picture takes on their borders and inside. Only in builds for testing.
 import { havensNear, type Haven } from "../world/havens";
 import { BEGINNINGS, LANDS, type Land } from "../world/lands";
+import { kindBehind, type Behind } from "../inside/kinds";
 import type { Object3D } from "three";
 import type { LandscapeStage, Quality } from "./stage";
 
@@ -23,14 +24,20 @@ export interface Subject {
   put(x: number, z: number, heading: number, up: number): void;
   /** Lets it fly by itself, drawn the way the game does it. `until`: ends early once this is so. */
   fly(seconds: number, until?: () => boolean): Promise<Flown>;
+  /** Another hour of the day; null: the one it was. Tells which that was. (At night other things are drawn than by day, and dearer ones.) */
+  hour(h: number | null): number;
+  /** One haven of every kind that has an inside. */
+  insides(): Behind[];
+  /** Into a haven and once through its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
+  visit(b: Behind, fly: Subject["fly"], /** Only the hall, and only walking about. */ short?: boolean): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown; /** The rooms round the hall, one after the other, and a storm over the roof. */ rooms: [string, Flown][] } | null>;
 }
 
-const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
+export const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
 const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * k))] ?? 0;
 /** The mean, what 99 of 100 stay under, the longest, how many came late; and the processor's part. */
 const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
 /** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
-const SMOOTH = 17.6;
+export const SMOOTH = 17.6, /** By day, and at night: both always the same, or two measurements cannot be compared. */ DAY = 13, NIGHT = 21.2;
 /** How long a land waits between being built and being drawn for the first time (s), to learn whether that makes a difference. */
 const WAITS: Record<Land, number> = { salt: 0, black: 3, canyon: 0, coast: 8 };
 /** Over the dunes between 24 and 40 km away from every other land. */
@@ -43,13 +50,13 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly }: Subject, say: (text: string) => void): Promise<string> {
-  const lines: string[] = [], paced = stage.probe.pace;
+export async function measure({ stage, put, fly, visit, insides, hour }: Subject, say: (text: string) => void): Promise<string> {
+  const lines: string[] = [], paced = stage.probe.pace, once: [string, () => Promise<string>][] = [];
   let at = 0;
-  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (3 + LANDS.length * 4) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
-    stage.probe.pace = false;
+    stage.probe.pace = false; lines.push("at " + DAY + " and " + NIGHT + " o'clock (it was " + hour(DAY).toFixed(1) + ")");
     // (At full sharpness: what a small picture takes says nothing about how sharp a land can be.)
     // (And not on the lowest level, on which a phone may just have ended: what it could do is the question.)
     const from = stage.numbers.scale, was0 = stage.numbers.quality; stage.setQuality(Math.max(1, was0) as Quality);
@@ -75,6 +82,7 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       const s = Math.sin(b.heading), c = -Math.cos(b.heading);
       put(b.x + s * 9000, b.z + c * 9000, b.heading, 120); step(land + ", inside"); await fly(2.5);
       const whole = await fly(5); out.push("inside " + told(whole));
+      if (mean(whole.ms) > SMOOTH) once.push([land + ", inside", async () => { put(b.x + s * 9000, b.z + c * 9000, b.heading, 120); await fly(2.5); return told(await fly(5)); }]);
       // Where that is not smooth the device says itself what it is: the same flight again, each time without one part of the picture.
       if (mean(whole.ms) > SMOOTH) for (const [name, part] of [["steam", [stage.over]], ["ground", [stage.parts.sand]], ["things", stage.still]] as [string, readonly Object3D[]][]) {
         step(land + ", without " + name, true); put(b.x + s * 9000, b.z + c * 9000, b.heading, 120);
@@ -90,6 +98,8 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       const heading = h.wall + (land === "canyon" ? Math.PI / 2 : 0), come = (): void => put(h.x - Math.sin(heading) * 700, h.z + Math.cos(heading) * 700, heading, land === "canyon" ? 110 : 90);
       step("haven, " + (land ?? "dunes")); come(); await fly(4); come(); await fly(1);
       const whole = await fly(5), out = [(land ?? "dunes") + " haven " + told(whole)];
+      hour(NIGHT); come(); await fly(0.7); const dark = await fly(2.5); out.push("by night " + told(dark)); hour(DAY);
+      if (mean(whole.ms) > SMOOTH || mean(dark.ms) > SMOOTH) once.push([(land ?? "dunes") + " haven", async () => { const at = mean(whole.ms) > SMOOTH ? DAY : NIGHT; hour(at); come(); await fly(3); come(); await fly(1); const f = await fly(4); hour(DAY); return told(f); }]);
       if (mean(whole.ms) > SMOOTH) {
         const hidden = stage.still.filter((o) => o.visible); for (const o of hidden) o.visible = false;
         try { come(); await fly(0.7); out.push("without things " + told(await fly(3))); } finally { for (const o of hidden) o.visible = true; }
@@ -98,8 +108,17 @@ export async function measure({ stage, put, fly }: Subject, say: (text: string) 
       }
       lines.push(out.join(", "));
     }
+    for (const b of insides()) {
+      const kind = kindBehind(b); step("inside: " + kind); const v = await visit(b, fly), slow = (f: Flown): boolean => mean(f.ms) > SMOOTH, hall = !!v && [v.walks, v.up, ...v.rooms.filter(([n]) => n === "by night").map(([, f]) => f)].some(slow);
+      // (Of the rooms round it only those that were slow are told of again.)
+      const late = v ? v.rooms.filter(([n, f]) => !n.includes(" ") && slow(f)).map(([n]) => n) : []; if (!hall && late.length) once.push([kind + " rooms", async () => { const w = await visit(b, fly); return w ? w.rooms.filter(([n]) => late.includes(n)).map(([n, f]) => n + " " + told(f)).join(", ") : "stayed shut"; }]);
+      if (hall) once.push([kind + " hall", async () => { const w = await visit(b, fly, true); return w ? told(w.walks) + w.rooms.map(([n, f]) => ", " + n + " " + told(f)).join("") : "stayed shut"; }]);
+      lines.push(v ? kind + " hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) + v.rooms.map(([n, f]) => "\n" + n + ": " + told(f)).join("") : kind + " hall: stayed shut");
+    }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
-  } finally { stage.probe.pace = paced; }
+    // Whatever was not smooth is done once more: a phone that was busy with something else for a while is not a haven that costs too much.
+    for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }
+  } finally { stage.probe.pace = paced; hour(null); }
   if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));
   return lines.join("\n");
 }

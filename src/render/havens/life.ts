@@ -1,7 +1,9 @@
 // What makes a haven lived in: people, stalls under cloth, washing on lines, things at the doors, and
 // the place on the landing table where whoever arrives is met.
 import { BEARS_BUNDLE, BEARS_LAMP, BEARS_WATER, HOPS, INDIGO, type Kit, MADDER, mix, OCHRE, type Person, RUNS, SITS, STANDS, WALKS, WAVES, WOOD } from "./kit";
+import { roomOf } from "../../inside/table";
 import type { Floor } from "./caves";
+import { placed } from "./gate";
 import type { House } from "./house";
 import { cloth, heap, jar, lantern, mast, type P3 } from "./pieces";
 import type { Site } from "./site";
@@ -126,7 +128,8 @@ export function welcome(k: Kit, s: Site, x: number, dyes: readonly number[], fir
   const Y = s.deck;
   const rim = (px: number): number => s.far - Math.sqrt(Math.max(0, 31 * 31 - px * px));
   for (const e of [-1, 1]) { const px = x + e * 1.9, z = rim(px) + 0.4, top = mast(k, px, Y, z, 5.2, 0.13, [e * 0.03, 0]); lantern(k, px + e * 0.05, Y + 2.7, z + 0.28, 1.5, 8, 1.4); cloth(k, [top[0] - 0.05, top[1] - 0.2, z + 0.08], [top[0] + 0.75, top[1] - 0.25, z + 0.08], [top[0] + 0.7, top[1] - 2.9, z + 0.08], [top[0] - 0.05, top[1] - 2.8, z + 0.08], k.pick(dyes), 0.02, [0.10, 0.95], 3, 5); }
-  const way = k.chance(0.5) ? 1 : -1, sx = x + way * k.between(6, 8.5), sz = rim(sx) + 2.6;
+  // (On the side where the gate is not, if there is one.)
+  const by = k.chance(0.5) ? 1 : -1, way = roomOf(s.haven) ? placed(s).x > x ? -1 : 1 : by, sx = x + way * k.between(6, 8.5), sz = rim(sx) + 2.6;
   if (!fires(sx, sz)) { stall(k, sx, Y + 0.02, sz, 3.6, 2.5, k.pick(dyes)); person(k, sx - way * 2.6, Y + 0.02, sz + 0.9, WAVES, 0.2 * way);
     // Something is always on the boil there.
     k.smokes.push({ x: sx + way * 0.9, y: Y + 1.0, z: sz + 0.35, strong: 0.9, steam: true }); }

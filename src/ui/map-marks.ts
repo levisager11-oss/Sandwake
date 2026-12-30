@@ -5,7 +5,7 @@ import { rand2 } from "../world/noise";
 import type { Storm } from "../world/storm";
 import { CLOTH, INK } from "./map-ink";
 
-export type MarkKind = "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "courier" | "fallen";
+export type MarkKind = "wave" | "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "stair" | "courier" | "fallen";
 /** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
 export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
 
@@ -18,6 +18,8 @@ const SPIRE = "M-9.4 3.4V-7L-5.8-17L-2.2-7V3.4Z", GABLE = "M1.8 3.4V-1.8L6.2-7L1
 const TOWER = "M-7 6L-6.4-2.6A6.4 6.4 0 0 1 6.4-2.6L7 6Z";
 interface Sign { /** Filled with cloth, drawn, and filled with ink. */ ground?: string; line: string; solid?: string; wide: number }
 const SIGNS: Readonly<Record<MarkKind, Sign>> = {
+  // The small wave beside a haven in which there is something one still lacks.
+  wave: { line: "M-9 4.5C-4.6 4.5-4-4.5 1.4-4.5C5-4.5 6.6-2 5.8.4C5.2 2.2 2.6 2 2.7.3C2.8-.6 3.6-1.1 4.3-.6M1.4 4.5H9", wide: 1.9 },
   // Havens carry a ring: with a flame, with a closed eye of a gate, or broken and full of sand.
   warm: { ground: RING, line: RING, solid: "M0-5.2C2.9-1.6 3.7 0 3.7 1.7A3.7 3.7 0 0 1-3.7 1.7C-3.7 0-2.9-1.6 0-5.2ZM0 .4C-1.2 1.6-1.5 2.4-1.5 3A1.5 1.5 0 0 0 1.5 3C1.5 2.4 1.2 1.6 0 .4Z", wide: 1.7 },
   cold: { ground: RING, line: RING + "M-5 0L0-4.4L5 0L0 4.4Z", solid: "M0-1.5L1.7 0L0 1.5L-1.7 0Z", wide: 1.7 },
@@ -35,6 +37,8 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   observatory: { ground: TOWER, line: TOWER + "M-7.8-2.6H7.8M-2.6-8.7C-2.3-6.4-2.2-4.6-2.2-2.6M1.4-8.9C1.6-6.8 1.7-4.6 1.7-2.6M-16 6H9.8C12.2 6.6 13.6 8.4 15.4 11.4", solid: "M-1.1-4.6L-9.9-14.4L-7.2-16.6L.9-6.2ZM-1.4 6V2.6A1.5 1.5 0 0 1 1.6 2.6V6Z", wide: 1.3 },
   // A spire and a gable that stand out of the waves.
   village: { ground: SPIRE + GABLE, line: "M-9.4 3V-7L-5.8-17L-2.2-7V3M-10.6-7H-1M1.8 3V-1.8L6.2-7L10.6-1.8V3M-16 5.2C-13.8 3.2-11.6 3.2-9.4 5.2S-5 7.2-2.8 5.2S1.6 3.2 3.8 5.2S8.2 7.2 10.4 5.2S14.4 3.4 16 4.6M-9.6 9.6C-7.8 8.2-6 8.2-4.2 9.6S-.6 11 1.2 9.6S4.8 8.2 6.6 9.6S9.4 10.8 10.6 10", solid: "M-7.2-1.4V-4A1.4 1.4 0 0 1-4.4-4V-1.4ZM4.9-1.6A1.3 1.3 0 1 0 7.5-1.6A1.3 1.3 0 1 0 4.9-1.6Z", wide: 1.25 },
+  // Steps that go down in the sand, between two old stones.
+  stair: { ground: "M-9 6V-5.6L-5.6-6.6V6ZM5.6 6V-6.6L9-5.6V6Z", line: "M-9 6V-5.6L-5.6-6.6V6M5.6 6V-6.6L9-5.6V6M-12.4 6H12.4", solid: "M-4.2-3.2H4.2V-1.4H-4.2ZM-3.4.2H3.4V1.8H-3.4ZM-2.6 3.4H2.6V4.8H-2.6Z", wide: 1.35 },
   // A bird like one's own, one wing torn off.
   courier: { line: "", solid: BROKEN, wide: 0.6 },
   fallen: { line: "M-4 9.4H4V13H-4Z", solid: BROKEN, wide: 1.1 },
@@ -52,12 +56,12 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
   if (kind === "bird") {
     const p = new Path2D(BIRD); g.strokeStyle = CLOTH; g.lineWidth = 4.5; g.globalAlpha = 0.9; g.stroke(p); g.globalAlpha = 1; g.fillStyle = RUST; g.fill(p); g.lineWidth = 0.8; g.strokeStyle = "#4d1a0b"; g.stroke(p);
   } else {
-    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" || kind === "village" ? 1.06 : 1.28;
+    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" || kind === "village" || kind === "stair" ? 1.06 : 1.28;
     g.scale(size, size);
     // (Round it a little bare cloth, or it would be lost among the dunes.)
     g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;
     if (s.ground) { g.fillStyle = "#e6dabf"; g.fill(new Path2D(s.ground)); }
-    g.strokeStyle = g.fillStyle = INK; g.lineWidth = s.wide; g.stroke(line);
+    g.strokeStyle = g.fillStyle = kind === "wave" ? "#1d5a86" : INK; g.lineWidth = s.wide; g.stroke(line);
     if (s.solid) g.fill(new Path2D(s.solid), "evenodd");
   }
   printed.set(key, c);

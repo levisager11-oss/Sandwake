@@ -70,7 +70,7 @@ function* undyed(s: Sheets, { ribs }: Plan, roll: () => number): Generator<void>
 }
 
 function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null): Generator<void> {
-  const { colour, form, wear } = s, { ribs, hems } = plan, n = hems.length, hide = own?.hide ?? HIDE, faint = own ? 0.45 : 1;
+  const { colour, form, wear } = s, { ribs, hems } = plan, n = hems.length, hide = own?.hide ?? HIDE, faint = own?.plain ? 0.16 : own ? 0.45 : 1, sewn = own?.plain ? 0.35 : 1;
   const line = (p: number, u: number, v0: number, v1: number): P[] => [0, 1, 2, 3, 4, 5, 6].map((j) => amid(ribs[p], ribs[p + 1], u, v0 + (v1 - v0) * j / 6));
   const over = (p: number, v: number): P[] => [0, 1, 2, 3, 4].map((i) => amid(ribs[p], ribs[p + 1], i / 4, v));
   if (!own) yield* undyed(s, plan, roll);
@@ -89,12 +89,12 @@ function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null)
   }
   // Edges of the coverts, and drumhead stitching: rows of thread that run across, close to the arm.
   for (let p = 0; p < n; p++) {
-    seam(s, over(p, 0.4), 0.05, 0.9); seam(s, over(p, 0.2), 0.045, 0.8);
+    seam(s, over(p, 0.4), 0.05, 0.9 * sewn); seam(s, over(p, 0.2), 0.045, 0.8 * sewn);
     for (const v of [0.08, 0.3]) stitch(s, over(p, v), "rgba(216,200,170,0.4)", 0.04, 0.02);
     folds(s, ribs[p], ribs[p + 1], 5, roll); folds(s, ribs[p + 1], ribs[p], 5, roll);
     if (p % 2 === 0) yield settle(s);
   }
-  for (let k = 0; k < 3; k++) { const p = k * 2; patch(s, amid(ribs[p], ribs[p + 1], 0.35 + 0.3 * roll(), 0.3 + 0.45 * roll()), 0.09 + 0.08 * roll(), 0.09 + 0.1 * roll(), (roll() - 0.5) * 0.4, (own?.patches ?? ["#8d8274", "#6d4a37", "#b5ab99"])[k], roll, 0.85); }
+  for (let k = 0; k < (own?.plain ? 0 : 3); k++) { const p = k * 2; patch(s, amid(ribs[p], ribs[p + 1], 0.35 + 0.3 * roll(), 0.3 + 0.45 * roll()), 0.09 + 0.08 * roll(), 0.09 + 0.1 * roll(), (roll() - 0.5) * 0.4, (own?.patches ?? ["#8d8274", "#6d4a37", "#b5ab99"])[k], roll, 0.85); }
   yield settle(s);
   for (let r = 0; r <= n; r++) { hollow(s, ribs[r], 0.5, 0.42, "26,22,20"); if (r % 2) yield settle(s); }
   for (const h of hems) hem(s, h, 0.11);

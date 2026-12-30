@@ -1,14 +1,15 @@
 import { Object3D } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { heldBy, measure, type Subject } from "../src/render/measure";
+import { DAY, heldBy, measure, NIGHT, type Subject } from "../src/render/measure";
 
 /** A device that needs `ms` for a picture, and `less` of that without the steam. */
-function device(ms: number, less = 0) {
-  const over = new Object3D(), sand = new Object3D(), rocks = new Object3D(), away = new Object3D(), seen: string[] = [];
+function device(ms: number, less = 0, shut = false) {
+  const over = new Object3D(), sand = new Object3D(), rocks = new Object3D(), away = new Object3D(), seen: string[] = [], hours: (number | null)[] = [];
   away.visible = false; // (what is hidden anyway stays so)
   const stage = { probe: { pace: true }, over, parts: { sand }, still: [rocks, away], rest: false, numbers: { firsts: [] as string[], quality: 1, scale: 1, width: 1500, height: 648, lands: { salt: "ready", black: "ready", canyon: "ready", coast: "ready" } }, setQuality() {}, force() { seen.push("small"); }, near: () => Promise.resolve() };
   const fly = async (): Promise<{ ms: number[]; work: number[] }> => { seen.push([over, sand, rocks].map((o) => +o.visible).join("")); return { ms: Array(20).fill(over.visible ? ms : ms - less), work: [1] }; };
-  return { subject: { stage, put() {}, fly } as unknown as Subject, parts: [over, sand, rocks], away, seen };
+  const visit = async (h: { name: string }): Promise<unknown> => { const f = await fly(); return shut ? null : { ready: 1234, making: f, walks: f, up: f, rooms: [["hearth", f], ["storm over the roof", f]], name: h.name }; };
+  return { subject: { stage, put() {}, fly, visit, hour(h: number | null) { hours.push(h); return 20.5; }, insides: () => [{ name: "Ashkeld", land: "dunes", temper: "warm" }] } as unknown as Subject, parts: [over, sand, rocks], away, seen, hours };
 }
 
 describe("a device that measures itself", () => {
@@ -22,6 +23,18 @@ describe("a device that measures itself", () => {
     for (const land of ["salt", "black", "canyon", "coast"]) expect(said.split("\n").find((l) => l.startsWith(land))).toMatch(/inside 25\.0.*without steam 16\.0.*without ground 25\.0.*without things 25\.0/);
     expect(new Set(d.seen)).toEqual(new Set(["111", "011", "101", "110", "small"])); expect(said).toMatch(/canyon haven 25\.0.*without things 25\.0.*a quarter of the pixels 25\.0/);
     expect(d.parts.every((o) => o.visible)).toBe(true); expect(d.away.visible).toBe(false);
+  });
+  it("walks through hall and rooms of a haven, and says so if its gate stays shut", async () => {
+    expect(await measure(device(16.7).subject, () => {})).toMatch(/hall: open after 1234 ms, making 16\.7.*walking 16\.7.*looking up 16\.7[^]*hearth: 16\.7[^]*storm over the roof: 16\.7/); expect(await measure(device(16.7, 0, true).subject, () => {})).toContain("hall: stayed shut");
+  });
+  it("is always done at the same two hours, and puts one's own back; whatever was slow is done once more at the end", async () => {
+    const d = device(16.7), good = await measure(d.subject, () => {}); expect(d.hours[0]).toBe(DAY); expect(d.hours.at(-1)).toBe(null); expect(d.hours).toContain(NIGHT); expect(good).toMatch(/^at 13 and 21\.2 o'clock \(it was 20\.5\)/); expect(good).toContain("coast haven 16.7/17/17 0% w1.0, by night"); expect(good).not.toContain("once more");
+    const bad = await measure(device(25).subject, () => {}); expect(bad).toMatch(/dunes at the end[^]*once more: dunes haven 25\.0[^]*once more: coast haven 25\.0[^]*once more: dunes hall 25\.0/);
+  });
+  it("does slow rooms and lands once more as well, and tells only of those", async () => {
+    const d = device(16.7), all = d.subject.visit; let goes = 0; d.subject.visit = async (...x) => { const v = (await all(...x))!; goes++; v.rooms = [["loft", { ms: Array(20).fill(23), work: [1] }], ["forge-b", v.walks]]; return v; };
+    const said = await measure(d.subject, () => {}); expect(goes).toBe(2); expect(said).toMatch(/once more: dunes rooms loft 23\.0/); expect(said.split("once more")[1]).not.toContain("forge-b"); expect(said).not.toContain("once more: dunes hall");
+    expect(await measure(device(25).subject, () => {})).toMatch(/once more: coast, inside 25\.0/);
   });
   it("says what was new in a picture that stood still, and nothing about the rest", () => {
     const was = { programs: 60, geometries: 200, textures: 40, strips: 0, work: 2 };

@@ -11,6 +11,8 @@ Shrike (nervous, strong, armed) and the Fulmar (glides farther than all others, 
 One flies them from behind, or from a cabin with working instruments, each aircraft its own.
 Set down on the sand one can climb out: mend what is broken, search crashed couriers, tie the aircraft down and let the storm
 roll over it, or walk with a lamp into caves and into a stranded giant.
+Where a haven has a gate one can walk in: halls, people, a room to rest, a game with stones, and somewhere a tile of blue
+glaze. Six tiles make one picture, and it leads down to a sea under the desert. All of it can be flown and walked with friends.
 What the finished game will be is in the [design](docs/superpowers/specs/2026-12-23-sandwake-design.md);
 what was decided along the way is in [decisions](docs/decisions.md).
 
@@ -55,6 +57,8 @@ there in test builds, and the wrecks of the daily run are invented. `?hour=20.8`
 | `src/walk` | somebody on foot: legs, eyes, footprints, without any graphics |
 | `src/world` | dunes, the four other lands, rocks, havens, crashed couriers, caves and the giant, storm, air and the hours, as plain functions of the place |
 | `src/render` | the picture: ground, sky, light, storm, rocks, havens, the aircraft and their cabins, dust, camera |
+| `src/inside` | the insides of the havens: rooms described once for drawing, walking and light; who lives there and what they do; the game with stones; the tiles. Drawn by `src/render/inside`, joined together in `src/stay.ts` |
+| `tools/bake`, `tools/stone`, `tools/paint` | what is worked out beforehand for them: the light of every room, its stone, the paintings and the six tiles. Each has a README or says at its head how it is run |
 | `src/input` | thumbs, mouse, keys and gamepad |
 | `src/audio` | sound made live, with recordings from `public/audio` laid over it, and the music |
 | `src/ui` | title, marks, plates, map, tuning sheet, English and German texts |

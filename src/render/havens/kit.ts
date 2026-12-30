@@ -12,6 +12,10 @@ export const OLD = 0, YOUNG = 1, SLAG = 2, ORE = 3, COAL = 4;
 export const FIRE = 0, RUNNING = 1, STEADY = 2;
 /** Leaves (see greens.ts). */
 export const LEAF = 24;
+/** No room behind a pane but a stair that leads down (instead of a dye of ROOM). Its places are told like those of a door: across, over the sill, half the width, height. */
+export const STAIR = 1;
+/** The same, but nobody lives there any more: no lamp burns on it. */
+export const UNLIT = 2;
 /** Boards are bare or painted in one of the dyes; these are what else lies in rows and courses: the marks of a landing table on
  * boards, reed, sheets of iron, and boards black with tar; and for those in the coast slates, slabs of stone, and the marks of a table on such. */
 export const RAW_BOARD = 9, TABLE_BOARD = 10, REED = 11, SHEET = 12, TARRED = 13, SLATE = 14, PAVED = 15, TABLE_STONE = 16;
@@ -60,11 +64,7 @@ export const POINTS = 64500, CORNERS = 285000;
 export class Kit {
   /** Of each point: its place; four numbers that mean something else for each stuff; the way it faces and
    * how open it lies to the sky (less than 0: the same, but of something small that fades early); and stuff, dice, lamplight, dye. */
-  readonly places = new Float32Array(POINTS * 3);
-  readonly on = new Float32Array(POINTS * 4);
-  readonly faces = new Int8Array(POINTS * 4);
-  readonly how = new Uint8Array(POINTS * 4);
-  readonly index = new Uint16Array(CORNERS);
+  readonly places: Float32Array<ArrayBuffer>; readonly on: Float32Array<ArrayBuffer>; readonly faces: Int8Array<ArrayBuffer>; readonly how: Uint8Array<ArrayBuffer>; readonly index: Uint16Array<ArrayBuffer>;
   points = 0;
   /** Corners of what is always drawn, filled from the front, and of small things, filled from the back. */
   big = 0; small = 0;
@@ -101,10 +101,13 @@ export class Kit {
   readonly spot: Spot = { x: 0, y: 0, z: 0, a: 0, b: 0, c: 0, d: 0, open: 1 };
   private readonly net = new Float32Array(9 * 4096);
 
-  constructor(readonly seed: number) {}
+  /** `most`, `corners`: room for so many of them (without it: for the largest haven). */
+  constructor(readonly seed: number, private readonly most = POINTS, private readonly corners = CORNERS) {
+    this.places = new Float32Array(most * 3); this.on = new Float32Array(most * 4); this.faces = new Int8Array(most * 4); this.how = new Uint8Array(most * 4); this.index = new Uint16Array(corners);
+  }
   clear(seed: number, fine: number): void {
     (this as { seed: number }).seed = seed; this.fine = fine;
-    this.points = this.big = this.small = this.core = this.under = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
+    this.gate = this.points = this.big = this.small = this.core = this.under = this.holePoints = this.holeCorners = this.at = this.shaken = this.other = 0; this.hoist = this.spin = this.wheel = this.beat = null;
     this.hearths.length = this.lamps.length = this.people.length = this.beasts.length = this.perches.length = this.smokes.length = this.flames.length = this.sparks.length = this.falls.length = this.cut.length = this.built.length = 0; this.tiny = false; this.torn = 0;
   }
   /** The next number of this haven's dice, 0 to 1. */
@@ -134,7 +137,7 @@ export class Kit {
 
   point(x: number, y: number, z: number, nx: number, ny: number, nz: number, a = 0, b = 0, c = 0, d = 0, open = 1): number {
     const n = this.points;
-    if (n >= POINTS) return n - 1;
+    if (n >= this.most) return n - 1;
     const o = n * 3, q = n * 4, l = 127 / (Math.hypot(nx, ny, nz) || 1);
     this.places[o] = x; this.places[o + 1] = y; this.places[o + 2] = z;
     this.faces[q] = nx * l; this.faces[q + 1] = ny * l; this.faces[q + 2] = nz * l; this.faces[q + 3] = this.tiny && z < this.table ? -1 - Math.round(clamp(open, 0, 1) * 127) : clamp(open, 0, 1) * 127;
@@ -152,8 +155,8 @@ export class Kit {
     return n;
   }
   corner(a: number, b: number, c: number): void {
-    if (this.big + this.small + 3 > CORNERS || a === b || b === c || a === c) return;
-    if (this.tiny && this.places[a * 3 + 2] < this.table) { const o = CORNERS - this.small - 3; this.index[o] = a; this.index[o + 1] = b; this.index[o + 2] = c; this.small += 3; }
+    if (this.big + this.small + 3 > this.corners || a === b || b === c || a === c) return;
+    if (this.tiny && this.places[a * 3 + 2] < this.table) { const o = this.corners - this.small - 3; this.index[o] = a; this.index[o + 1] = b; this.index[o + 2] = c; this.small += 3; }
     else { const o = this.big; this.index[o] = a; this.index[o + 1] = b; this.index[o + 2] = c; this.big += 3; }
   }
   /** a, b, c, d go round the piece, against the clock as seen from its front. */
@@ -262,8 +265,14 @@ export class Kit {
     this.stuff = stuff;
   }
 
-  /** Puts the small things right behind the big ones, so that both can be drawn in one go. */
-  close(): void { this.index.copyWithin(this.big, CORNERS - this.small); }
+  /** The corners of the gate on the table: they lie behind those of `under`. Whoever stands near it sees a finer one instead (doorway.ts). */
+  gate = 0;
+  /** Puts the small things right behind the big ones, so that both can be drawn in one go; and before them those of the gate, the last ones that were built. */
+  close(): void {
+    const { index, under, big, gate } = this;
+    if (gate) { const last = index.slice(big - gate, big); index.copyWithin(under + gate, under, big - gate); index.set(last, under); if (this.core) this.core += gate; }
+    index.copyWithin(big, this.corners - this.small);
+  }
 
   /** Lets the lamps shine on everything that has been built, a little at a time. `from`: only on the points from there on. */
   *light(from = 0): Generator<void> {

@@ -95,7 +95,7 @@ function laySleeves(cut: Cut): void {
     else if (s < ARM) { p.a = UPPER; p.b = ELBOW; p.w = ease(ARM - 0.09, ARM + 0.01, s); } else if (s < ARM + 0.12) { p.a = ELBOW; p.b = FORE; p.w = ease(ARM - 0.01, ARM + 0.09, s); } else { p.a = FORE; p.b = CUFF; p.w = ease(ARM + 0.14, ARM + FOREARM, s); }
     p.u = a * 0.062 + 0.3; p.v = s + side; p.shade = clamp(0.92 + 16 * fold, 0.45, 1) * mix(0.35, 1, ease(-0.055, 0.0, s)) * (1 - 0.35 * Math.max(0, -over) * ease(0.25, 0, s));
     p.dust = 0.20 * ease(0.1, -0.02, s) + 0.08; p.wear = 0.55 * crook * Math.max(0, -ahead);
-  }, { closed: true, flip: true }));
+  }, { closed: true }));
 }
 
 /** Folds of the skirts: none under the belt but its pleats, deep and slow ones at the hem. */
@@ -132,7 +132,7 @@ export function layBelt(cut: Cut): void {
     onTrunk(1.075, a, cut.form ? 0.017 : k === 0 || k === 3 ? 0.002 : 0.0085, p); p.y = y + tip; hang(p); p.u = a * 0.155; p.v = y; p.wear = k === 1 || k === 2 ? 0.55 : 0; p.shade = 0.95; p.dust = 0.12;
   }, { closed: true, flip: true, steps: true });
   // Its end hangs down beside the buckle.
-  cut.net([[2, 5]], LEATHER, (u, v, p) => { onTrunk(1.075, -0.42 - 0.5 * v ** 1.4 * 0.3, 0.013 + 0.012 * v, p); const c = (u - 0.5) * 0.038 * (v > 0.95 ? 0.4 : 1); p.x += c * 0.85; p.y = 1.075 - 0.13 * v + c * 0.35 - 0.02 * (1 - v); p.z -= 0.004 * Math.abs(c) * 20; p.a = PELVIS; p.u = v * 0.15; p.v = 0.4 + c; p.wear = u === 0.5 ? 0.1 : 0.9; }, { flip: true, steps: true });
+  cut.net([[2, 5]], LEATHER, (u, v, p) => { onTrunk(1.075, -0.42 - 0.5 * v ** 1.4 * 0.3, 0.013 + 0.012 * v, p); const c = (u - 0.5) * 0.038 * (v > 0.95 ? 0.4 : 1); p.x += c * 0.85; p.y = 1.075 - 0.13 * v + c * 0.35 - 0.02 * (1 - v); p.z -= 0.004 * Math.abs(c) * 20; p.a = PELVIS; p.u = v * 0.15; p.v = 0.4 + c; p.wear = u === 0.5 ? 0.1 : 0.9; }, { steps: true });
   const at = [0, 0, 0]; onTrunk(1.075, -0.12, 0.019, at);
   // (A square of four bars, and the tongue across it.)
   const w = 0.033, h = 0.031, nose = (x: number, y: number, out: number, p: Point): void => { p.x = at[0] + x; p.y = at[1] + y; p.z = at[2] - out + 1.2 * x * x; p.a = PELVIS; p.b = BELLY; p.w = 0.5; p.shade = 1; };
@@ -140,5 +140,5 @@ export function layBelt(cut: Cut): void {
     const k = Math.round(u * 4) % 4, q = Math.round(v * 4) % 4, x = [1, 1, -1, -1][k], y = [1, -1, -1, 1][k], d = [0.0045, 0.0045, -0.0045, -0.0045][q];
     nose(x * (w + d), y * (h + d), [0, 0.008, 0.008, 0][q], p); p.wear = q === 1 || q === 2 ? 1 : 0.2; p.u = u * 0.2; p.v = v * 0.03;
   }, { steps: true });
-  cut.net([[2, 1]], BRASS, (u, v, p) => { nose(mix(-w, w, v), (u - 0.5) * 0.008, u === 0.5 ? 0.013 : 0.007, p); p.wear = u === 0.5 ? 1 : 0; p.u = v * 0.06; p.v = u * 0.01; }, { steps: true, flip: true });
+  cut.net([[2, 1]], BRASS, (u, v, p) => { nose(mix(-w, w, v), (u - 0.5) * 0.008, u === 0.5 ? 0.013 : 0.007, p); p.wear = u === 0.5 ? 1 : 0; p.u = v * 0.06; p.v = u * 0.01; }, { steps: true });
 }

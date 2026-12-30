@@ -1,0 +1,51 @@
+// Where the sails of the aircraft are cut, sewn and dried: they hang in rows from the ceiling, and one has to find one's way between them. High in the right-hand wall are three round windows. Behind the last sail, which moves although no
+// window is near, the wall is open: that is the way to the hidden room (hidden.ts).
+import { between, clamp, mix, onFloor, TAU, type Lamp, type Opening, type P3, type Room, type Surface } from "./kit";
+import { behind, DOOR } from "./door";
+import { BLOCKS, BRASS, CARVED, CLAY, INDIGO, IRON, keepIn, LINEN, MADDER, maker, OCHRE, of, PALE_WOOD, PLASTER, SAGE, SLABS, UMBER, VAULTED, WOOD, woven } from "../things";
+import { WORN } from "../form";
+
+export const LOFT = { w: 3.6, z0: 14, z1: 21.8, high: 3.9, /** The opening in the back wall: how far to the side, half its width, its height. */ door: 2.2, half: 0.62, tall: 2.05 } as const;
+/** The sails that hang across: where, from one side to the other, how low they come. (Whoever draws the discs of sunlight has to know what stands in their way.) */
+export const SAILS = [[16.05, -3.5, 0.55, 0.42], [17.55, -0.75, 3.5, 0.30], [19.05, -3.5, 0.95, 0.36], [20.45, -0.35, 3.5, 0.28]] as const;
+export function loftRoom(): Room {
+  const surfaces: Surface[] = [], lamps: Lamp[] = [], openings: Opening[] = [], m = maker(surfaces, lamps), { w, z0, z1, high, door, half, tall } = LOFT, top = high - 0.38;
+  // (Where everybody walks the slabs are worn and pale: also on the way behind the last sail, where nobody seems to have any business.)
+  const way: readonly (readonly [number, number])[] = [[0, 13.4], [0.4, 14.8], [1.6, 16.0], [0.6, 16.9], [-1.6, 17.6], [-0.6, 18.4], [1.8, 19.1], [1.2, 19.8], [-1.3, 20.5], [0.2, 21.1], [2.0, 21.4], [2.2, 22.6]];
+  const trodden = (p: P3): number => { let d = 9; for (let i = 1; i < way.length; i++) { const [ax, az] = way[i - 1], [bx, bz] = way[i], dx = bx - ax, dz = bz - az, t = clamp(((p[0] - ax) * dx + (p[2] - az) * dz) / (dx * dx + dz * dz), 0, 1); d = Math.min(d, Math.hypot(p[0] - ax - dx * t, p[2] - az - dz * t)); } return mix(1.12, 0.78, clamp((d - 0.15) / 0.75, 0, 1)); };
+  m.add("floor", SLABS, 26, 28, (u, v) => [mix(-w, w, u), 0, mix(z1, z0, v)], onFloor); surfaces[surfaces.length - 1].soiled = trodden; m.level("threshold", SLABS, -0.95, 0.95, 13.2, z0, 0, true);
+  m.wall("door wall", PLASTER, [-w, 0, z0], [w, 0, z0], high, { ...DOOR, deep: 0.78, band: 0.26 });
+  m.wall("back wall", BLOCKS, [w, 0, z1], [-w, 0, z1], high, { half, high: tall, aside: -door, deep: 0.5, tip: 1.1 });
+  m.wall("west wall", BLOCKS, [-w, 0, z1], [-w, 0, z0], high);
+  m.wall("vault east", BLOCKS, [w, 0, z0], [w, 0, z1], high);
+  for (const [k, z] of [15.35, 18.3, 20.95].entries()) {
+    const y = 3.02, r = 0.31; openings.push({ kind: "hole", at: [w, y, z], n: [1, 0, 0], r });
+    m.add("window ring " + k, CARVED, 20, 3, (u, v) => { const a = TAU * u, q = r - 0.005 + 0.13 * v; return [w - 0.055 * Math.pow(Math.sin(Math.PI * (0.12 + 0.88 * v)), 0.6) + 0.01, y + Math.sin(a) * q, z + Math.cos(a) * q]; });
+  }
+  // Trunks of palms side by side, on two beams with a post under each.
+  { const logs = 26; for (let k = 0; k < 2; k++) m.add("ceiling " + k, WOOD, logs * 3, 5, (u, v) => { const q = (k + u) / 2 * logs, t = (q % 1) * 2 - 1; return [mix(-w, w, v), high - 0.14 * Math.sqrt(Math.max(0, 1 - t * t)) + 0.03, mix(z1, z0, (k + u) / 2)]; }, (_, u, v) => [v * 7.2 + Math.floor((k + u) / 2 * logs) * 0.43, (k + u) * 5]); }
+  for (const [k, z, x] of [[0, 16.75, -1.9], [1, 19.75, 2.35]] as const) { m.box("beam " + k, WOOD, 0, high - 0.36, z, w, 0.24, 0.13, 0, { top: null, below: true }); m.log("post " + k, WOOD, [x, 0.10, z], [x, high - 0.36, z], 0.115, 0.10, 10); m.box("post foot " + k, CARVED, x, 0, z, 0.21, 0.12, 0.21); }
+  // --- The sails ------------------------------------------------------------------------------------------------------------
+  const DYES = [woven(LINEN, 0.62), woven([0.115, 0.165, 0.30], 0.9), woven([0.60, 0.39, 0.15]), woven([0.50, 0.135, 0.085], 0.75)];
+  SAILS.forEach(([z, x0, x1, low], k) => { m.log("yard " + k, PALE_WOOD, [x0 - 0.05, top + 0.05, z], [x1 + 0.05, top + 0.05, z], 0.035); m.hung("sail " + k, DYES[k], [x0, top, z], [x1, top, z], top - low, 0.34, (x1 - x0) * 1.25); for (const x of [x0 + 0.3, (x0 + x1) / 2, x1 - 0.3]) m.log("tackle " + k + x, WOOD, [x, top + 0.05, z], [x, high - 0.05, z], 0.012, 0.012, 4); });
+  // The last one, before the opening.
+  m.log("last yard", PALE_WOOD, [door - 1.15, 2.72, z1 - 0.20], [w - 0.08, 2.72, z1 - 0.20], 0.03); m.hung("last sail", woven([0.60, 0.545, 0.44], 0.5), [w - 0.16, 2.70, z1 - 0.20], [door - 1.08, 2.70, z1 - 0.20], 2.62, 1, 4);
+  // --- The sailmaker's corner, on the left as one comes in ----------------------------------------------------------------------
+  m.rug("mat", woven([0.42, 0.33, 0.20], 0.16), -2.05, 15.0, 2.1, 1.3, 0.12); m.stool("low stool", WOOD, -2.35, 15.15, 0.19, 0.34, 0.3);
+  m.soft("cloth heap", woven(LINEN), -1.45, 0.01, 14.62, 0.42, 0.20, 0.30, 0.5); m.soft("cloth heap 2", woven([0.115, 0.165, 0.30]), -1.62, 0.17, 14.60, 0.30, 0.13, 0.22, 0.2);
+  m.box("chest", WOOD, -3.18, 0, 14.75, 0.36, 0.50, 0.55); for (const z of [14.45, 15.05]) m.box("chest band " + z, IRON, -3.18, 0.0, z, 0.367, 0.507, 0.025, 0, { worn: 0.004 });
+  for (const [k, x, z, dye] of [[0, -3.25, 14.55, MADDER], [1, -3.05, 14.72, OCHRE], [2, -3.28, 14.93, LINEN], [3, -3.06, 15.08, SAGE]] as const) { m.turned("spool " + k, woven(dye as P3), x, 0.505, z, [[0.035, 0], [0.06, 0.03], [0.066, 0.08], [0.06, 0.13], [0.035, 0.16]], { round: 10 }); }
+  m.turned("thread basket", of(WORN, UMBER, 1.6), -2.72, 0, 15.72, [[0.17, 0], [0.24, 0.11], [0.26, 0.24]], { round: 14, fine: 1 }); for (let k = 0; k < 4; k++) m.turned("ball " + k, woven(([LINEN, INDIGO, MADDER, LINEN] as P3[])[k]), -2.72 + 0.10 * Math.sin(k * 1.7), 0.12 + 0.025 * k, 15.72 + 0.10 * Math.cos(k * 1.7), [[0.01, 0], [0.075, 0.04], [0.085, 0.085], [0.05, 0.145], [0.004, 0.16]], { round: 9, fine: 1 });
+  // --- Along the walls: ribs of wings, spars, coils of rope --------------------------------------------------------------------
+  for (let k = 0; k < 7; k++) { const z = 16.55 + k * 0.17, lean = 0.42 + 0.05 * Math.sin(k * 4), up = 2.55 + 0.5 * Math.sin(k * 2.1), bow = 0.16 + 0.05 * Math.sin(k * 3); m.add("rib " + k, k % 3 ? PALE_WOOD : WOOD, 6, 9, (u, v) => { const a = TAU * u, r = mix(0.030, 0.013, v), x = -w + 0.05 + lean * (1 - v) + bow * Math.sin(Math.PI * v); return [x + Math.sin(a) * r, 0.01 + up * v, z + Math.cos(a) * r + 0.10 * v * Math.sin(k)]; }, (_, u, v) => [v * up, u * 0.2 + k * 0.3]); }
+  // The bones of a wing hang under the ceiling, half covered already.
+  { const hub: P3 = [-2.5, 3.28, 21.2], tip = (k: number): P3 => [-2.6 + 2.7 * Math.sin(0.35 + k * 0.33), 3.12 + 0.05 * k, 21.2 - 2.9 * Math.cos(0.35 + k * 0.33) * 0.55 - 0.1]; for (let k = 0; k < 5; k++) m.log("wing rib " + k, PALE_WOOD, hub, tip(k), 0.026, 0.010, 6); for (let k = 0; k < 2; k++) for (const e of [1, -1]) m.add(`wing skin ${k} ${e}`, woven([0.66, 0.58, 0.44]), 4, 6, (u, v) => { const q = e > 0 ? u : 1 - u, a = tip(k), b = tip(k + 1), t = 0.12 + 0.85 * v, s = 0.07 * Math.sin(Math.PI * q) * t; return [mix(hub[0], mix(a[0], b[0], q), t), mix(hub[1], mix(a[1], b[1], q), t) - s - e * 0.004, mix(hub[2], mix(a[2], b[2], q), t)]; }); }
+  for (const [k, x, z, s] of [[0, 3.16, 14.62, 1], [1, 3.10, 15.45, 0.86], [2, -3.12, 19.55, 1.05]] as const) for (let i = 0; i < 4; i++) m.add(`coil ${k} ${i}`, woven([0.40, 0.30, 0.175]), 18, 6, (u, v) => { const a = -TAU * u, b = TAU * v, R = (0.25 - i * 0.012) * s, r = 0.036; return [x + Math.sin(a) * (R + r * Math.cos(b)), 0.037 + i * 0.068 + r * Math.sin(b), z + Math.cos(a) * (R + r * Math.cos(b))]; }, (_, u, v) => [u * 1.6, v * 0.22]);
+  m.box("bale", woven([0.62, 0.55, 0.43], 0.3), 3.08, 0, 17.0, 0.42, 0.56, 0.36, 0.08, { worn: 0.07 }); m.box("bale 2", woven([0.115, 0.165, 0.30]), 3.12, 0.56, 16.95, 0.36, 0.40, 0.32, -0.12, { worn: 0.07 }); m.box("bale 3", woven([0.50, 0.135, 0.085]), -3.02, 0, 20.9, 0.44, 0.60, 0.40, 0.1, { worn: 0.07 });
+  m.turned("dye pot", CLAY, -3.05, 0, 18.75, [[0.22, 0], [0.34, 0.18], [0.36, 0.38], [0.30, 0.52], [0.33, 0.58]], { round: 18 }); m.turned("dye", of(WORN, [0.02, 0.03, 0.10], 0.1, 0.8), -3.05, 0.47, 18.75, [[0.31, 0], [0.15, 0.003], [0.001, 0.004]], { round: 14, fine: 1 });
+  m.box("table", PALE_WOOD, 2.35, 0.70, 14.62, 0.95, 0.05, 0.40, 0, { below: true }); for (const e of [-1, 1]) for (const f of [-1, 1]) m.box(`table leg ${e} ${f}`, WOOD, 2.35 + e * 0.85, 0, 14.62 + f * 0.32, 0.04, 0.70, 0.04, 0, { top: null }); m.soft("folded", woven(LINEN, 0.08), 2.75, 0.75, 14.60, 0.26, 0.09, 0.22, 0.05, 0.35); m.log("shears", IRON, [1.95, 0.765, 14.70], [2.22, 0.765, 14.52], 0.012, 0.005, 5); m.log("shears 2", IRON, [1.98, 0.765, 14.55], [2.20, 0.765, 14.66], 0.012, 0.005, 5); m.turned("wax", of(WORN, [0.62, 0.43, 0.14], 0.2, 0.2), 2.42, 0.75, 14.80, [[0.05, 0], [0.055, 0.035], [0.001, 0.05]], { round: 10, fine: 1 });
+  m.lamp([-1.05, 2.05, 15.05], 0.75, 1.75); m.lamp([2.75, 2.15, 18.25], 0.7, 1.65); m.lamp([-1.9, 2.05, 19.75], 0.6, 1.75); m.lamp([w - 0.20, 1.20, 21.15], 0.32); m.lamp([1.95, 0.92, 14.75], 0.5, 0, true); m.lamp([-w + 0.16, 1.95, 18.2], 0.6); m.turned("bracket", BRASS, -w + 0.10, 1.74, 18.2, [[0.012, 0], [0.05, 0.02], [0.012, 0.04]], { round: 8, fine: 1 });
+  void between; void VAULTED;
+  const keep = keepIn({ free: [[-0.85, 12.4, 0.85, 14.6], [-w, z0, w, z1], [door - half - 0.02, z1 - 0.6, door + half + 0.02, z1 + 1.2]], round: [[-2.72, 15.72, 0.24], [3.16, 14.62, 0.28], [3.10, 15.45, 0.25], [-3.12, 19.55, 0.29], [-3.05, 18.75, 0.33], [-1.9, 16.75, 0.13], [2.35, 19.75, 0.12]], boxes: [[-2.35, 15.15, 0.22, 0.20], [-1.5, 14.62, 0.36, 0.26], [-3.18, 14.75, 0.36, 0.55], [2.35, 14.62, 0.95, 0.40], [3.1, 17.0, 0.40, 0.36], [-3.02, 20.9, 0.42, 0.40], [-3.35, 17.05, 0.18, 0.60]] });
+  return { name: "loft", beyond: [behind((x, y, z) => [x, y, z], 12.95, 1, 0.22)], surfaces, lamps, openings, floor: () => 0, solid: keep, gate: { x: 0, z: 14.6, yaw: Math.PI }, side: 1024, eyes: [8.6, 6.2], burn: [0.27, 0.36], white: [0.94, 1.0, 1.14], probes: { from: [-3.2, 0.5, 13.4], to: [3.2, 3.2, 22.0], step: 0.8, up: 0.9 } };
+}
