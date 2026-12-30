@@ -648,7 +648,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   /** What is being made ready now, or what one is in: the inside of the haven on whose table one stands, or what lies under the stair. */
   const behindIt = (): Behind | null => stay.on ? guest ?? UNDER : guestAt() ?? (theStair() ? UNDER : null);
-  const mayLeave = (): boolean => !!guestAt() && taken && !afoot && !stood && fell < 0 && f.rest > 0.9 && !stay.on || !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
+  /** Under a quay nobody climbs out: there is no way out on foot either. */
+  const pent = (): boolean => { const h = havensNear(f.x, f.z, 60)[0]; return !!h && under(f, h); };
+  const mayLeave = (): boolean => !!guestAt() && taken && !afoot && !stood && fell < 0 && f.rest > 0.9 && !stay.on || !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table) && !pent();
   /** Near enough to the hull to climb in without having to look for the seat. */
   const mayBoard = (): boolean => !!afoot && !company.downed && (!course.run.end || !!guest) && Math.hypot(afoot.walker.x - f.x, afoot.walker.z - f.z) < footprint(kind).long + 1.6;
   // Four ropes: from nose, tail and both shoulders to pegs in the sand.
@@ -696,7 +698,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let tore = false, dug: ReturnType<typeof layBare> | null = null;
   function climbOut(): void {
     if (!mayLeave()) return;
-    { const h = havensNear(f.x, f.z, 60)[0]; if (h && under(f, h)) return; }
     guest = guestAt(); const steps = stepOut(f, footprint(kind), sands), w0 = steps.walker, high = guest ? -Infinity : topUnder(f.x, f.z, standsAt());
     // (On a rock one steps out where there is rock.)
     if (high > -Infinity) { const to = besideOnTop(w0, f.x, f.z, high); if (!to) return; w0.x = to.x; w0.z = to.z; w0.y = high; }
