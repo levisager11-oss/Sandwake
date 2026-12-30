@@ -221,7 +221,8 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
   if (ship) ship.bump(f, touch);
-  const burns = overEmbers(run.embers, f, dt);
+  // (Whoever stands on a ship is as far from the heat of the land as the ship is.)
+  const { above } = f; if (ship && ship.under(f.x, f.z, f.y - f.spec.stand) > -Infinity) f.above = ship.over(f); const burns = overEmbers(run.embers, f, dt); f.above = above;
   if (burns > 0) { run.hull -= burns / tough; run.harm += burns; }
   run.rock = touch.near; run.rockSide = touch.side;
   if (touch.harm > 0) { run.hull -= touch.harm / tough; run.harm += touch.harm; spoil(run.score); }

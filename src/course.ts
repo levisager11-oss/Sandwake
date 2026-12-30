@@ -16,6 +16,7 @@ import { gnaw, lose, newRun, runStep, standStep, type Rules, type Run, passBy } 
 import { follow, mend, newWounds, type Wounds } from "./run/wounds";
 import { WAYS_FROM, type Day } from "./run/day";
 import { askOf, numberOf } from "./run/tasks";
+import { HELD } from "./run/trade";
 import { newTow, stands, towStep, type Tow } from "./run/tow";
 import type { HavenUi } from "./ui/haven";
 import type { LegUi } from "./ui/leg";
@@ -56,6 +57,8 @@ export interface Course {
   readonly way: Way | null;
   /** What is on board. */
   readonly load: CargoKind | null;
+  /** For whoever trades on the way: the journey itself, and that something has changed about it. And the dice of this leg, the same for all who fly it, and for how long it has lasted by the clock they share (s). */
+  readonly journey: Journey; refit(): void; readonly dice: number; readonly past: number;
   /** What a mission has given one to bring, and how whole it is; null: plain cargo, or nothing. */
   readonly freight: Freight | null;
   /** What hangs from it on a rope, if it carries something alone; and what will be needed for that soon: what hangs there, or in a haven what one of the ways on asks for. */
@@ -286,7 +289,7 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return freight?.task.type === "rope" ? null : journey.cargo?.kind ?? null; }, get freight() { return freight; }, get tow() { return tow; }, get ropes() { return tow ? tow.load.kind as "bell" : list.reduce<"bell" | "mast" | null>((a, w) => w.task.type === "rope" ? w.task.what : a, null); }, get won() { return won0; }, get from() { return left; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return freight?.task.type === "rope" ? null : journey.cargo?.kind ?? null; }, get freight() { return freight; }, get journey() { return journey; }, /* (And whoever sits behind one is still there.) */ refit() { o.flight().spec = fitted(o.craft(), journey); carries = false; weigh(); }, get dice() { return given?.seed ?? journey.seed; }, get past() { return given ? since : run.time; }, get tow() { return tow; }, get ropes() { return tow ? tow.load.kind as "bell" : list.reduce<"bell" | "mast" | null>((a, w) => w.task.type === "rope" ? w.task.what : a, null); }, get won() { return won0; }, get from() { return left; },
     get raid() { return begun && !calm ? raid : null; },
     get expects() {
       const here = raid && !calm && (about(raid) || lurks(raid)) ? raid.raiders.length : 0, next = run.end === "landed" ? raiders(run.leg + 1, daily && daily.id < WAYS_FROM ? 0 : 2) : 0;
@@ -376,7 +379,7 @@ export function createCourse(o: {
       if (run.end) over(run);
       return caught;
     },
-    leave() { if (raid) hide(raid, o.flight()); moor ??= newMoor(leeOf(run, o.flight())); },
+    leave() { if (raid) hide(raid, o.flight()); if (!moor) { moor = newMoor(leeOf(run, o.flight())); if (journey.wares?.includes("rope")) for (let k = 0; k < HELD; k++) make(moor, k); } },
     get moor() { return moor; }, get moored() { return !!moor && tied(moor) && o.flight().onSand; },
     tie(rope) { if (moor) make(moor, rope); }, castOff() { moor = null; },
     get wounds() { return wounds; }, get spares() { return spares; }, set spares(n) { spares = n; },

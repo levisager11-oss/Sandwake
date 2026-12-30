@@ -6,6 +6,7 @@ import { rand2 } from "../world/noise";
 import { nearestStone } from "../world/places";
 import type { Near } from "../world/rocks";
 import { DARES } from "./dares";
+import type { WareId } from "./trade";
 import { ABOARD, askFor, askOf, taskOf, worthOf } from "./tasks";
 
 export type CargoKind = "light" | "heavy" | "fragile" | "urgent";
@@ -60,6 +61,8 @@ export interface Journey {
   crates: number[];
   /** What the crazy ways have brought, one of each at most; and what the last leg asked for (its number, see tasks.ts): that does not come twice running. */
   strong: StrongId[]; last: number;
+  /** What the flying trader has given one, and the leg for which the old chart is (see trade.ts). */
+  wares?: WareId[]; chart?: number;
 }
 export const newJourney = (seed: number, at: Haven | null = null): Journey => ({ seed, at, legs: 0, points: 0, cargo: null, gains: [], hull: 1, crates: [], strong: [], last: 0 });
 

@@ -82,6 +82,17 @@ describe("a way that has been chosen", () => {
     } finally { stranded.at = real; }
     expect(paid.length).toBe(2); expect(paid[1]).toBeGreaterThan(paid[0] * 1.8);
   }, 60000);
+  it("pays for whom one brings home even if the cargo has been traded away on the flying ship meanwhile, and a hull made whole there still feels their weight", () => {
+    const real = stranded.at; stranded.at = (_s, _l, a, b) => ({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, by: "sand" }); let met = false;
+    try {
+      for (let k = 0; k < 40 && !met; k++) {
+        const g = setting(null, 0.001 + k * 0.02); g.course.begin(); g.land(); g.wait(0.1, 1); g.pick(0); const i = g.list.findIndex((w) => w.task.type === "rescue"); if (i < 0) continue; met = true;
+        const w = g.list[i]; g.pick(i); g.fly(2); const light = g.f.spec.power; g.course.host(true); const heavy = g.f.spec.power; expect(heavy).toBeLessThan(light);
+        g.course.journey.cargo = null; g.course.refit(); const both = g.f.spec.power; g.course.host(false); expect(both).toBeCloseTo(0.92 * g.f.spec.power, 6); g.course.host(true); g.land(); expect(g.plate!.brought).toBe(0); expect(g.plate!.saved).toBe(w.pays - w.cargo.worth);
+      }
+    } finally { stranded.at = real; }
+    expect(met).toBe(true);
+  }, 60000);
   it("after a crash on a crazy one the next journey has its first haven nearer, and there the mark is on the crazy way again; after any other crash all is as ever", () => {
     for (const danger of [2, 1] as const) {
       const g = setting(); g.course.begin(); g.land(); g.choose(danger); g.fly(4); g.crash(); g.course.aim(g.f.x, g.f.z, 2.2); expect(g.course.way!.to).toBe(firstWay(g.f.x, g.f.z, 2.2, danger === 2)!.to);

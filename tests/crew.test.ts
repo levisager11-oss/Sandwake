@@ -44,7 +44,7 @@ describe("a crew", () => {
   it("whoever is there but does not lead any more is not waited for", () => {
     const g = devices(3); g.run(3); const [a, b] = g.all; a.crew.change((s, t, who) => setOff(s, who, { x: 0, z: 0, heading: 0 }, [0, -9500], t)); g.run(1);
     // The one who led begins anew under the same name, as somebody who knows nothing.
-    const word = { ...say("heron", null, createFlight(SPECS.heron, { x: 0, y: 200, z: 0, heading: 0, speed: 40 }), { x: 0, y: 0, beat: 0, fold: 0 }, 1e11, a.clock()), p: { ...fresh(), name: "x", since: 10, sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0] } };
+    const word = { ...say("heron", null, createFlight(SPECS.heron, { x: 0, y: 200, z: 0, heading: 0, speed: 40 }), { x: 0, y: 0, beat: 0, fold: 0 }, 1e11, a.clock()), p: { ...fresh(), name: "x", since: 10, sign: [0, 0], mark: null, harm: [], spares: 0, fix: [0, 0], deck: null, strolls: false } };
     a.asleep = true; let n = 1e11; for (let k = 0; k < 60; k++) { for (const d of g.all.slice(1)) d.hear(a.crew.me, { ...word, n: ++n, c: a.clock() }); g.run(0.1); } expect(b.crew.keeper).toBe(b.crew.me); expect(g.all[2].crew.keeper).toBe(b.crew.me);
   });
   it("back at the title: the old group is gone with all it had, and the first who begins anew leads", () => {

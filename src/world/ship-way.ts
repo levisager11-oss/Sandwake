@@ -2,14 +2,17 @@
 // order and on every device. Friends will need that. No picture in here.
 import { height } from "./dunes";
 import { rand2 } from "./noise";
-import { islandsNear } from "./rocks";
+import { CELL, islandIn, type Island } from "./rocks";
 
 /** Its deck: how long and how wide, and how high it lies over the point one reckons the ship from (m). */
 export const DECK = { long: 80, wide: 26, up: 0 };
 /** How fast it flies (m/s), how high over the land, and at least so high over the highest dune and over the highest rock beside its way (m). */
 export const PACE = 9, HIGH = 150, CLEAR = 70, OVER = 45;
 /** How far it leans to the sides and nods at the most (radians): well under one degree, and slowly. More would be felt in the legs. */
-const LEANS = 0.6 * Math.PI / 180, NODS = 0.35 * Math.PI / 180;
+const LEANS = 0.55 * Math.PI / 180, NODS = 0.27 * Math.PI / 180;
+/** Its great wings beat once in so many seconds, and with every beat it nods by so much (radians) and is lifted a little (m): one feels it, and no more. */
+export const BEAT = 6;
+const FELT = 0.115 * Math.PI / 180, LIFTED = 0.045, LATE = 2.4, OFTEN = 2 * Math.PI / BEAT;
 
 /** The line it flies along: where it is when its clock begins, and where to (like a heading). The seed says how it sways. Four numbers, to be told to whoever flies along. */
 export interface Passage { seed: number; x: number; z: number; way: number }
@@ -26,18 +29,28 @@ const CLIMBS = 75, FORESEES = 5;
 /** (Worked out once for every line, and always the same: it is asked some hundred times a second.) */
 const known = new WeakMap<Passage, { least: Map<number, number>; level: Map<number, number> }>();
 const once = (all: Map<number, number>, i: number, find: () => number): number => { let y = all.get(i); if (y === undefined) all.set(i, y = find()); return y; };
+const heights = (p: Passage): { least: Map<number, number>; level: Map<number, number> } => { let all = known.get(p); if (!all) known.set(p, all = { least: new Map(), level: new Map() }); return all; };
+const atOnce = (work: Generator<undefined, number>): number => { for (;;) { const r = work.next(); if (r.done) return r.value; } };
 function level(p: Passage, i: number): number {
-  let all = known.get(p); if (!all) known.set(p, all = { least: new Map(), level: new Map() }); const { least } = all;
-  return once(all.level, i, () => { let y = -Infinity; for (let k = -FORESEES; k <= FORESEES; k++) y = Math.max(y, once(least, i + k, () => leastAt(p, i + k)) - Math.abs(k) * CLIMBS); return y; });
+  const { least, level } = heights(p);
+  return once(level, i, () => { let y = -Infinity; for (let k = -FORESEES; k <= FORESEES; k++) y = Math.max(y, once(least, i + k, () => atOnce(leastAt(p, i + k))) - Math.abs(k) * CLIMBS); return y; });
 }
-function leastAt(p: Passage, i: number): number {
+/** How high it has to be there, at the least; in small steps. */
+function* leastAt(p: Passage, i: number): Generator<undefined, number> {
   const s = Math.sin(p.way), c = Math.cos(p.way); let sum = 0, most = -Infinity, n = 0;
-  for (let d = -EVERY; d <= EVERY; d += LOOKS) for (const a of ASIDE) { const l = i * EVERY + d, h = height(p.x + s * l + c * a, p.z - c * l + s * a); sum += h; n++; if (h > most) most = h; }
-  let y = Math.max(sum / n + HIGH, most + CLEAR);
-  const x = p.x + s * i * EVERY, z = p.z - c * i * EVERY;
-  for (const is of islandsNear(x, z, AHEAD + 900)) for (const k of is.rocks) { const dx = k.x - x, dz = k.z - z, wide = k.r * k.long + Math.hypot(k.leanX, k.leanZ); if (Math.abs(dx * s - dz * c) < AHEAD + wide && Math.abs(dx * c + dz * s) < BESIDE + wide) y = Math.max(y, k.top + OVER); }
+  for (let d = -EVERY; d <= EVERY; d += LOOKS) { for (const a of ASIDE) { const l = i * EVERY + d, h = height(p.x + s * l + c * a, p.z - c * l + s * a); sum += h; n++; if (h > most) most = h; } if (n % 12 === 0) yield; }
+  let y = Math.max(sum / n + HIGH, most + CLEAR); const x = p.x + s * i * EVERY, z = p.z - c * i * EVERY, far = AHEAD + 900, here: Island[] = [];
+  for (let a = Math.floor((x - far) / CELL); a <= Math.floor((x + far) / CELL); a++) for (let b = Math.floor((z - far) / CELL); b <= Math.floor((z + far) / CELL); b++) { const is = islandIn(a, b); if (is && Math.hypot(is.x - x, is.z - z) <= far) here.push(is); yield; }
+  for (const is of here) for (const k of is.rocks) { const dx = k.x - x, dz = k.z - z, wide = k.r * k.long + Math.hypot(k.leanX, k.leanZ); if (Math.abs(dx * s - dz * c) < AHEAD + wide && Math.abs(dx * c + dz * s) < BESIDE + wide) y = Math.max(y, k.top + OVER); }
   return y;
 }
+/** Works out beforehand, a little with every step, how high its line lies between two moments of its clock. After that nothing of it has to be worked out at once. */
+export function* foresee(p: Passage, from: number, to: number): Generator<undefined, void> {
+  const { least } = heights(p), a = Math.floor(PACE * from / EVERY) - 1 - FORESEES, b = Math.floor(PACE * to / EVERY) + 2 + FORESEES;
+  for (let i = a; i <= b; i++) if (!least.has(i)) { const y = yield* leastAt(p, i); least.set(i, y); yield; }
+}
+/** How high it flies where it is after `t` seconds, over the mean of the land there: 150 m, more where rock is near. (Asked after `foresee`.) */
+export const aloftAt = (p: Passage, t: number): number => { const i = Math.round(PACE * t / EVERY); return level(p, i); };
 
 /** Where it is `t` seconds after its clock began. */
 export function shipAt(p: Passage, t: number, out: Pose): Pose {
@@ -46,7 +59,9 @@ export function shipAt(p: Passage, t: number, out: Pose): Pose {
   out.y = (v * v * v * a + (3 * u * u * u - 6 * u * u + 4) * b + (3 * v * v * v - 6 * v * v + 4) * d + u * u * u * e) / 6;
   out.vy = (-v * v * a + (3 * u * u - 4 * u) * b + (4 * v - 3 * v * v) * d + u * u * e) / 2 * PACE / EVERY;
   const q = (k: number): number => 2 * Math.PI * rand2(p.seed, k, 611), swings = (every: number, k: number): number => Math.sin(2 * Math.PI * t / every + q(k));
-  out.roll = LEANS * (0.7 * swings(17, 1) + 0.3 * swings(11.3, 2)); out.nod = NODS * (0.65 * swings(23, 3) + 0.35 * swings(14.6, 4));
+  // (It hangs in its wings: they go down, and it is carried up; and its bow rises a little.)
+  const beat = OFTEN * t - LATE; out.y += LIFTED * Math.cos(beat); out.vy -= LIFTED * OFTEN * Math.sin(beat);
+  out.roll = LEANS * (0.7 * swings(17, 1) + 0.3 * swings(11.3, 2)); out.nod = NODS * (0.65 * swings(23, 3) + 0.35 * swings(14.6, 4)) + FELT * Math.cos(beat + 0.5);
   return out;
 }
 
