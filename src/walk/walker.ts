@@ -65,11 +65,11 @@ export function walk(w: Walker, legs: Legs, world: Underfoot, solids: readonly S
   if (w.slide > 0.01 && steep > 0.01) { const down = 2.7 * w.slide; wx = wx * (1 - 0.35 * w.slide) - gx / steep * down; wz = wz * (1 - 0.35 * w.slide) - gz / steep * down; }
   const grip = 1 - Math.exp(-(want > 0.01 || w.slide > 0.1 ? 7 : 11) * dt);
   w.vx += (wx - w.vx) * grip; w.vz += (wz - w.vz) * grip;
-  const fromX = w.x, fromZ = w.z;
+  const fromX = w.x, fromZ = w.z, had = Math.max(0.6, Math.hypot(w.vx, w.vz));
   w.x += w.vx * dt; w.z += w.vz * dt;
   for (const solid of solids) solid(w, w.y);
   // What a wall has taken from the way is gone from the speed as well.
-  if (dt > 0) { w.vx = clamp((w.x - fromX) / dt, -9, 9); w.vz = clamp((w.z - fromZ) / dt, -9, 9); }
+  if (dt > 0) { w.vx = clamp((w.x - fromX) / dt, -9, 9); w.vz = clamp((w.z - fromZ) / dt, -9, 9); /* (But it gives none: whoever is moved out of something would be thrown a metre.) */ const has = Math.hypot(w.vx, w.vz); if (has > had) { w.vx *= had / has; w.vz *= had / has; } }
   // (Eyes do not jump with every ripple.)
   const y = world.ground(w.x, w.z);
   w.y += (y - w.y) * (Math.abs(y - w.y) > 1.5 ? 1 : 1 - Math.exp(-22 * dt));
