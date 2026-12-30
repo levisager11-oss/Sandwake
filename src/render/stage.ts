@@ -292,6 +292,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   /** What is to be used for the first time, one with each picture. */
   const soon: { mesh: Mesh; above: boolean; into: Scene; /** Since when it waits for a calm moment (ms); 0: it does not. */ since: number; done: () => void }[] = [], quiet = createCalm(), used = new WeakSet<object>();
+  const large = (m: Mesh): boolean => ((m.material as { fragmentShader?: string }).fragmentShader?.length ?? 0) > 9000;
   /** With what a thing is drawn, as soon as that has been built. */
   const shaderOf = (m: Mesh): object | undefined => (renderer.properties.get(m.material as object) as { currentProgram?: object }).currentProgram;
   /** What of it is large goes to the graphics card before that, so much with each picture (pieces.ts). */
@@ -300,12 +301,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (deliver(pieces, (p) => sceneOf(p.of) === p.into)) return;
     // (A house that has been let go of meanwhile is not taken up again.)
     for (let k = soon.length - 1; k >= 0; k--) if (!soon[k].above && sceneOf(soon[k].mesh) !== soon[k].into) soon.splice(k, 1)[0].done();
-    const next = soon.findIndex((q) => { const with_ = shaderOf(q.mesh); return !q.since || dark || !!with_ && used.has(with_) || quiet.may(q.since); }); if (next < 0) return;
+    const next = soon.findIndex((q) => { const with_ = shaderOf(q.mesh); return !q.since || dark || !!with_ && used.has(with_) || quiet.may(q.since, large(q.mesh)); }); if (next < 0) return;
     const [one] = soon.splice(next, 1), { target } = post, began = performance.now();
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
     if (one.above) { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); drawOnce(renderer, over.scene, camera, one.mesh); renderer.setScissorTest(false); }
     else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, one.into, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
-    { const with_ = shaderOf(one.mesh); if (with_ && !used.has(with_)) { used.add(with_); if (one.since) { /* (Asking for a mistake waits until it is really done: else the card would only take note of it, and the next would come on top.) */ renderer.getContext().getError(); quiet.did(performance.now() - began); } } }
+    { const with_ = shaderOf(one.mesh); if (with_ && !used.has(with_)) { used.add(with_); if (one.since) { /* (Asking for a mistake waits until it is really done: else the card would only take note of it, and the next would come on top.) */ renderer.getContext().getError(); quiet.did(performance.now() - began, large(one.mesh)); } } }
     one.done();
   }
   let painted = !gently, loading = true; // the small patterns of the sand and all else; until everything is ready for the first time
