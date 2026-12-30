@@ -44,6 +44,7 @@ void main() {
   } else {
     bool steam = vOn.z < 0.0; float y = vOn.y, n = texture(uSkins, vec3(vOn.x * 0.05 + 0.3, vOn.w * 0.018 - uTime * (steam ? 0.11 : 0.07) + y * 0.2, ${STONE}.0)).a, body = max(1.0 - vOn.x * vOn.x, 0.0);
     float a = body * smoothstep(0.30, 0.74, n + body * 0.25) * smoothstep(0.0, 0.06, y) * pow(1.0 - y, 1.4) * (steam ? 0.40 : 0.50) * abs(vOn.z); vec3 light = (steam ? vec3(0.55, 0.53, 0.50) : vec3(0.36, 0.345, 0.33)) * (uSunLight * reaches(vPos) * 0.32 + around(vec3(0.0, 0.3, 0.0), 0.85)) + uLit.rgb * uLit.w * 0.10 * exp(-y * 9.0);
+    if (!steam) { float far = smoothstep(500.0, 2600.0, dist); a = min(0.92, a * (1.0 + 1.6 * far)); light *= 1.0 - 0.55 * far; }
     c = vec4(film(light * t + airLight(-V) * (1.0 - t)) * a, a);
   }
   oColour = c * seen;
