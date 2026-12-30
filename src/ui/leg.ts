@@ -18,7 +18,7 @@ export interface LegUi {
    * the mark over a goal so many metres away, chosen on the map of a free flight. */
   frame(run: Run | null, x: number, y: number, front: boolean, name?: string, alone?: number): void;
   /** `reached`: havens on the way, at the end of a journey. `haven`: where one has arrived, a few words about it, what was on board, and what it brought. */
-  result(run: Run, total: number, best: { best: number; name: string }, haven?: { place: string; words: string; what: Lack; brought: number; found: number }, reached?: number): void;
+  result(run: Run, total: number, best: { best: number; name: string }, haven?: { place: string; words: string; what: Lack | "ice" | "animal" | "bell" | "mast"; brought: number; found: number }, reached?: number): void;
   hide(): void;
 }
 

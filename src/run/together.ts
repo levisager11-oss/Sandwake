@@ -1,7 +1,7 @@
 // A journey of up to four: the rules, without picture, sound or net. Every game says what is so with its own pilot (`Facts`), one of them
 // makes of that what holds for all (`Shared`). Both are always the whole of it, so that it does no harm if a word is lost.
 import { move, PACE, type Storm } from "../world/storm";
-import { DARES } from "./dares";
+import { DARES, hasten } from "./dares";
 import { darkOn, gap, haste, NIGHTFALL, type Danger, type Offer } from "./journey";
 import type { LoadKind, Told } from "./load";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
@@ -111,8 +111,8 @@ export const newer = (a: Shared, b: Shared): number => a.epoch - b.epoch || (a.s
 export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.flare - 1 && t - f.flare < (f.doing === "down" ? BURNS : f.doing === "rides" ? LIFTS : 0);
 
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null, pick = 0, danger: Danger = 0, ask = 0): void {
-  const n = (s.leg?.n ?? 0) + 1, dare = DARES[danger];
-  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * dare.lead), haste: haste(n - 1) * dare.haste, began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
+  const n = (s.leg?.n ?? 0) + 1;
+  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * DARES[danger].lead), haste: haste(n - 1) * hasten(danger, "friends"), began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
   Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [] } satisfies Partial<Shared>);
   if (darkOn(s.seed, n, danger)) { s.hour = NIGHTFALL; s.dawn = t; }
 }

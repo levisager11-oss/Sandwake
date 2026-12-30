@@ -38,7 +38,7 @@ export function newFreight(w: Way, dice: Dice): Freight | null {
 
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** How fast one gets used to a pull (1/s); from which jolt on one hears the crate, and from which on something in it goes (times the weight): calm flying stays below the first, a dive that is caught hard is three times the second. What each jolt over that costs. */
-const USED = 2.5, HEARD = 0.6, GOES = 1.1, COSTS = 0.085;
+const USED = 2.5, HEARD = 0.6, GOES = 1.05, COSTS = 0.032;
 /** Harm to the hull does so much more to what is fragile. (The same as for plain cargo, see `shake`.) */
 const FRAGILE = 2.2, TOUGH = 0.5;
 /** An animal: from here on it kicks. So much its fear grows in a second of falling, leaning and dust, with a raider near by, and by a blow; so much calm flying takes away. */
