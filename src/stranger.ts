@@ -7,7 +7,7 @@ import type { Flight } from "./flight/flight";
 import type { Craft } from "./flight/spec";
 import { gateOf, tableSolid } from "./inside/table";
 import { footprint, type Berth, type Craft as Model } from "./render/craft";
-import { createFlares, BURNS, type Burning } from "./render/flare";
+import { createFlares, BURNS, type Burning, type Flares } from "./render/flare";
 import { createPilots, type Pilots, type PilotPose, type Shown } from "./render/pilot";
 import { createSigns, type Column } from "./render/signs";
 import type { LandscapeStage } from "./render/stage";
@@ -69,20 +69,21 @@ export function createStrangers(o: {
   /** The others of a group. */
   others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group. */ seat?(): number;
 }): Strangers {
-  const { stage, course } = o, signs = createSigns(stage), flares = createFlares(stage.uniforms), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
-  stage.over.add(flares.mesh);
+  const { stage, course } = o, signs = createSigns(stage), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
   let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false;
   /** What has gone up: from where, for how long it has been in the air (s); and a light that burns on the sand beside a lost load. */
   let shot: { x: number; y: number; z: number; t: number } | null = null, lies: { x: number; y: number; z: number; t: number } | null = null;
   /** The fire, and for how long nobody has sat there (s). */
   let fire: { x: number; y: number; z: number; left: number } | null = null;
   let home: { c: Homecoming; h: Haven; by: string; dye: number; kin: number } | null = null;
-  let figures: Pilots | null = null, fetched = false, hearth: Object3D | null = null, dye = 0;
+  let figures: Pilots | null = null, flares: Flares | null = null, fetched = false, hearth: Object3D | null = null, dye = 0;
   const seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null], world = { ground: o.soil };
   const others = (): readonly Other[] => o.others?.() ?? [];
 
+  /** (Their shaders are built while one stands in the first haven and reads: before that nobody waits anywhere. Whoever flies on at once has them a little later.) */
   function fetch(): void {
-    if (fetched) return; fetched = true; const p = createPilots(o.sand, true);
+    if (fetched) return; fetched = true; const lights = createFlares(stage.uniforms), p = createPilots(o.sand, true);
+    stage.over.add(lights.mesh); void stage.early(lights.mesh, true).then(() => { flares = lights; });
     void p.ready.then(() => { stage.scene.add(p.group); return stage.early(p.group); }).then(() => { figures = p; });
   }
   /** The seat tells where it is on the aircraft: from there into the world. */
@@ -151,7 +152,7 @@ export function createStrangers(o: {
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;
       if (run !== of || !o.on()) {
-        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; if (!o.on()) { home = null; flares.clear(); }
+        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; if (!o.on()) { home = null; flares?.clear(); }
       }
       if (looking) for (const until = performance.now() + 0.8; looking && performance.now() < until;) if (looking.next().done) looking = null;
       const f = o.flight(); if (dt <= 0) return;
@@ -177,7 +178,7 @@ export function createStrangers(o: {
     step(dt) { const { raid, run } = course; if (trap && raid && !run.end) trapStep(trap, raid, o.flight(), o.foot(), o.sun(), dt); },
     show(dt) {
       const f = o.seen(), { origin, dim, light } = stage, cam = stage.camera, t = f.t, out = new Map<Model, boolean>();
-      const far = s ? Math.hypot(s.w.x - f.x, s.w.z - f.z) : home ? 0 : Infinity; if (far < READY || course.guest) fetch();
+      const far = s ? Math.hypot(s.w.x - f.x, s.w.z - f.z) : home ? 0 : Infinity; if (far < READY || call || course.guest || o.on() && course.run.end === "landed") fetch();
       const shown: (Shown | null)[] = [null, null, null, null], air = o.wind(f.x, f.z);
       const pose = (w: Walker, more: Partial<PilotPose> = {}): PilotPose => ({ x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: w.pitch, pace: w.pace, gait: w.gait, slide: w.slide, breath: w.breath, wind: air, deed: "none", done: 0, ...more });
       /** Climbing up (`u` 0 to 1) or down, or sitting there: on whose aircraft, and where the seat is. */
@@ -212,7 +213,7 @@ export function createStrangers(o: {
       burning[0] = null; burning[1] = null;
       if (shot) { const y = shot.y + flies(shot.t), drift = 0.55 * Math.max(0, shot.t - 1.5), wx = o.wind(shot.x, shot.z), on = shot.t < SHINES && y > o.soil(shot.x, shot.z) + 0.5; burning[0] = { x: shot.x + wx.x * drift, y, z: shot.z + wx.z * drift, burns: on ? BURNS - shot.t : -1 }; }
       if (lies) burning[1] = { x: lies.x, y: lies.y, z: lies.z, burns: lies.t < BURNS ? BURNS - lies.t : -1 };
-      if (shot || lies || flares.mesh.visible) flares.show([burning[0] ?? OUT, burning[1] ?? OUT], origin, cam as never, air, dim, t, dt);
+      if (flares && (shot || lies || flares.mesh.visible)) flares.show([burning[0] ?? OUT, burning[1] ?? OUT], origin, cam as never, air, dim, t, dt);
       signs.update({ x: f.x, y: f.y, z: f.z, speed: Math.hypot(f.vx, f.vy, f.vz), t, dt, hour: o.hour(), waits: smokes });
     },
   };

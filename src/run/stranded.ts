@@ -16,7 +16,7 @@ export interface Hull { x: number; z: number; heading: number; long: number; wid
 export interface Stranded { camp: Camp; ground: Ground; w: Walker; mood: Mood; /** For how long (s). */ been: number; /** Seconds since the flare went up; -1: not yet. */ lit: number; /** On which side of the aircraft they climb up: 1 the right one. */ side: 1 | -1; /** So long nobody has been near (s). */ alone: number }
 
 /** From so near an aircraft is worth a flare, and from so near one waves (m); from so far they run to where it stands. */
-export const SEES = 1200, WAVES = 520, RUNS = 135;
+export const SEES = 1200, WAVES = 520, RUNS = 240;
 /** Climbing up or down takes so long (s), and before their own legs somebody keeps so much room (m). */
 export const CLIMBS = 2.4;
 /** Right beside the hull: so far from where it is solid (m). */
@@ -73,7 +73,7 @@ export function strandedStep(s: Stranded, h: Hull | null, y: number, world: Unde
       if (!h || !h.stands || h.taken || far > RUNS + 40) { become(s, "stands"); break; }
       const to = footOf(h, s.side); if (goTo(w, to.x, to.z, true, world, all, dt) < 0.22 && w.pace < 1.2) { become(s, "boards"); break; }
       // (Whoever has got no nearer for a while tries the other side.)
-      if (s.been > 45) { s.side = s.side > 0 ? -1 : 1; s.been = 0; } break;
+      if (s.been > 80) { s.side = s.side > 0 ? -1 : 1; s.been = 0; } break;
     }
     case "boards": if (s.been >= CLIMBS || h && !h.stands) become(s, "rides"); w.t += dt; break;
     default: w.t += dt;

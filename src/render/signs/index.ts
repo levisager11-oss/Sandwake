@@ -52,7 +52,7 @@ export interface Signs {
 }
 export function createSigns(stage: LandscapeStage): Signs {
   const { light } = stage, smokes: Smokes = createSmokes(light, stage.uniforms.uSoot as IUniform), birds: Birds = createBirds(light, { near: (x, z, reach) => placesNear(x, z, reach, true).filter((p): p is CavePlace => p.kind === "cave").map(flockOf), many: FLOCK, pale: DARK });
-  stage.over.add(smokes.mesh); stage.scene.add(birds.mesh); void stage.early(smokes.mesh, true);
+  stage.over.add(smokes.mesh); stage.scene.add(birds.mesh);
   const columns: (Column | null)[] = Array(COLUMNS).fill(null), glints: (Glint | null)[] = Array(GLINTS).fill(null), shown = new Map<Place, number>(), numbers = { columns: 0, glints: 0, birds: false }; let looked = -Infinity, about: Place[] = [], lastX = 1e9, lastZ = 0;
   return {
     numbers,
