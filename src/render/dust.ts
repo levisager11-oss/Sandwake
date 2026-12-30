@@ -15,6 +15,8 @@ import type { Light, Stage } from "./api";
 import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "./over";
 
 const PUFFS = 340, GRAINS = 900, PER_COLUMN = 54, COLUMNS = 3, BIRDS = 7;
+/** So many times as many puffs and grains on the highest level; and each puff is thinner, or nobody would see the sand they are about to land on. */
+const MORE = 2, THINNER = 0.7;
 /** Side of the box of grains that travels with the camera (m). */
 const BOX = 70;
 
@@ -49,7 +51,7 @@ export interface Dust {
   amount: number;
   /** A cloud where something hit the sand; `hard` is the speed into it (m/s). */
   burst(x: number, y: number, z: number, hard: number): void;
-  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number }; soot: number; lit(x: number, y: number, z: number): number }, t: number, dt: number): void;
+  update(f: Flight, tips: { left: Vector3; right: Vector3 }, world: World, stage: Stage & { dim: { sun: number; sky: number }; soot: number; numbers: { quality: number }; lit(x: number, y: number, z: number): number }, t: number, dt: number): void;
   dispose(): void;
 }
 
@@ -57,16 +59,17 @@ export function createDust(light: Light): Dust {
   const group = new Group(), over = new Group();
   const lit = { ...overUniforms, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uTint: { value: new Vector3(...TINTS.sand) }, uDrops: { value: 0 } };
   const throwaway: { dispose(): void }[] = [];
-  let seed = 1;
-  const rnd = (): number => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const dice = (seed: number) => (): number => (seed = (seed * 48271) % 2147483647) / 2147483647, rnd = dice(1);
+  /** 1, or as many times as that on the highest level. */
+  let times = 1;
 
   // --- Puffs ---------------------------------------------------------------------------------
   const puffs: Puff[] = [];
   const puffGeo = new InstancedBufferGeometry();
   puffGeo.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
   puffGeo.setIndex([0, 1, 2, 0, 2, 3]);
-  const aPlace = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4).setUsage(DynamicDrawUsage);
-  const aLook = new InstancedBufferAttribute(new Float32Array(PUFFS * 4), 4).setUsage(DynamicDrawUsage);
+  const aPlace = new InstancedBufferAttribute(new Float32Array(PUFFS * MORE * 4), 4).setUsage(DynamicDrawUsage);
+  const aLook = new InstancedBufferAttribute(new Float32Array(PUFFS * MORE * 4), 4).setUsage(DynamicDrawUsage);
   puffGeo.setAttribute("aPlace", aPlace); puffGeo.setAttribute("aLook", aLook);
   puffGeo.instanceCount = 0;
   const puffMat = new ShaderMaterial({
@@ -111,15 +114,16 @@ export function createDust(light: Light): Dust {
   over.add(puffMesh); throwaway.push(puffGeo, puffMat);
 
   const add = (x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grow: number, life: number, dense: number, ground: number): void => {
-    if (puffs.length >= Math.round(PUFFS * dust.amount)) return;
-    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense, ground, seed: rnd() * 0.999, sunny, drops: floor === "water" || floor === "sea" });
+    if (puffs.length >= Math.round(PUFFS * times * dust.amount)) return;
+    puffs.push({ x, y, z, vx, vy, vz, age: 0, life, size, grow, dense: times > 1 ? dense * THINNER : dense, ground, seed: rnd() * 0.999, sunny, drops: floor === "water" || floor === "sea" });
   };
 
   // --- Grains rushing past -------------------------------------------------------------------
   const grainGeo = new BufferGeometry();
-  const base = new Float32Array(GRAINS * 2 * 3), end = new Float32Array(GRAINS * 2 * 2);
-  for (let i = 0; i < GRAINS; i++) {
-    const x = rnd() * BOX, y = rnd() * BOX, z = rnd() * BOX, b = rnd();
+  const base = new Float32Array(GRAINS * MORE * 2 * 3), end = new Float32Array(GRAINS * MORE * 2 * 2), extra = dice(77);
+  for (let i = 0; i < GRAINS * MORE; i++) {
+    // (Those of the highest level have dice of their own: all that is thrown after them falls as if they were not there.)
+    const roll = i < GRAINS ? rnd : extra, x = roll() * BOX, y = roll() * BOX, z = roll() * BOX, b = roll();
     for (let k = 0; k < 2; k++) { base.set([x, y, z], (i * 2 + k) * 3); end.set([k, b], (i * 2 + k) * 2); }
   }
   grainGeo.setAttribute("position", new BufferAttribute(base, 3));
@@ -248,7 +252,7 @@ export function createDust(light: Light): Dust {
     group, over, amount: 1,
 
     burst(x, y, z, hard) {
-      const wet = over0(x, z, height(x, z)) !== "sand" && floor !== "salt", n = Math.round(Math.min(60, 8 + hard * 3.2) * (wet ? 0.7 : 1) * dust.amount);
+      const wet = over0(x, z, height(x, z)) !== "sand" && floor !== "salt", n = Math.round(Math.min(60, 8 + hard * 3.2) * (wet ? 0.7 : 1) * times * dust.amount);
       // High up on a wall of rock there is less of it, and it is darker than sand: or a white ball would hang there.
       const wall = y - height(x, z) > 6, was = sunny, thick = wall ? 0.6 : 1;
       if (wall) sunny *= 0.6;
@@ -261,6 +265,7 @@ export function createDust(light: Light): Dust {
 
     update(f, tips, world, stage, t, dt) {
       const { origin, camera } = stage;
+      times = stage.numbers.quality > 3 ? MORE : 1;
       lit.uDim.value.set(stage.dim.sun, stage.dim.sky);
       if (turn++ % 2 === 0) {
         // Low down it is the sand below that counts, higher up the aircraft itself.
@@ -278,7 +283,7 @@ export function createDust(light: Light): Dust {
         const fast = Math.min(1, speed / 50);
         // (Water only flies up where the wings all but touch it, and firm crust has little to give.)
         const gives = under === "water" || under === "sea" ? Math.max(0, 1 - f.above / 5) * 0.9 : under === "salt" ? 0.35 : 1;
-        owed += dt * dust.amount * close * gives * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
+        owed += dt * times * dust.amount * close * gives * (80 * beat + 300 * fast * (1 - 0.5 * f.fold) + 110 * skid);
         while (owed > 1) {
           owed--;
           const which = rnd(), back = rnd() * speed * dt;
@@ -334,7 +339,7 @@ export function createDust(light: Light): Dust {
       grain.uWay.value.set(f.vx - wx, f.vy + 1.3 * soot, f.vz - wz).multiplyScalar((1 + 0.9 * much) / 55);
       const low = Math.exp(-f.above / 28);
       grain.uDense.value = Math.min(0.75, 0.42 * much + 0.62 * soot + (0.1 + 0.5 * low) * Math.min(1, speed / 30) + 0.22 * Math.min(1, Math.max(0, speed - 55) / 50)) * (under === "sand" ? 1 : 0.35);
-      grainGeo.setDrawRange(0, Math.round(GRAINS * dust.amount) * 2);
+      grainGeo.setDrawRange(0, Math.round(GRAINS * times * dust.amount) * 2);
 
       // The nearest columns; looked up twice a second.
       col.uT.value = t % 3600;

@@ -1,5 +1,5 @@
 // A page for looking at the pennants of friends and at their flares, over the real sand and in the real light. From the address:
-//   quality 0 to 3, hour 0 to 24; without `bench` four aircraft fly past a flare that burns down again and again (drag to look round)
+//   quality 0 to 4, hour 0 to 24; without `bench` four aircraft fly past a flare that burns down again and again (drag to look round)
 //   bench   draws nothing by itself: `shot({ ... })` from outside takes one picture after the other, see `Shot`
 import { Vector3 } from "three";
 import { createCraft, type Craft, type Model } from "../src/render/craft";

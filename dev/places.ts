@@ -1,4 +1,4 @@
-// A page for looking at what lies in the desert, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at what lies in the desert, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.places`:
 //   of(layout, n)       places of one arrangement, the nearest first
 //   down(craft, layout, name, n, fell)   somebody who came down today, put where there is room (layout 0 slid, 1 rolled); a friend, if it is told when that was (on the clock of `t`)

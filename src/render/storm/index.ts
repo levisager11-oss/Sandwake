@@ -4,7 +4,7 @@ import { cloudUniforms } from "../clouds";
 import { Group, Vector3, Vector4, type IUniform } from "three";
 import { before, lead, type Storm } from "../../world/storm";
 import type { StormModel } from "../api";
-import type { LandscapeStage } from "../stage";
+import type { LandscapeStage, Quality } from "../stage";
 import { skyLeft, sunLeft } from "./air.glsl";
 import { createFront, FAR, outward, top } from "./front";
 import { lightning, type Flash } from "./lightning";
@@ -27,7 +27,7 @@ export type Storming = StormModel & {
   /** Hangs before the scene: give it to the stage (`stage.veil`). */
   readonly veil: CloudVeil;
   /** Coarser or finer, at once and without a hitch: nothing has to be made anew. */
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  setLevel(level: Quality): void;
   /** Share of the sky's light the storm takes at the eye's place: 0 none, about 0.7 inside. */
   readonly gloom: number;
   /** Share of the sun's (or the moon's) light that is left there: 1 all of it, 0 in the wall's shadow. */
@@ -38,7 +38,7 @@ export type Storming = StormModel & {
 
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }: { level?: 0 | 1 | 2 | 3 } = {}): Storming {
+export function createStorm(uniforms: LandscapeStage["uniforms"], { level = 1 }: { level?: Quality } = {}): Storming {
   const front = createFront(), volume = sharedVolume(), flashAt = new Vector4();
   const own: Record<string, IUniform> = { uFront: { value: front.texture }, uFrontAt: { value: 0 }, uClose: { value: 0 }, uNearly: { value: 0 }, uRacing: { value: 0 }, uShaded: { value: 0 }, uFlash: { value: flashAt }, uStormThin: stormUniforms.uStormThin, uStill: { value: 0 } };
   const veil = createVeil(uniforms, own, volume, level), race = createRace(uniforms, level), group = new Group();

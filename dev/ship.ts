@@ -1,4 +1,4 @@
-// A page for looking at the ship in the salt, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at the ship in the salt, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.ship`:
 //   shot(view)   places the eye, draws until everything is there, then resolves. view: n, which of the ships; or boat, which of the boats; on ("hold", "deck",
 //                "poop"): at and look are x, height, s on the ship, the eye `at[1]` over that floor; without it x, over the salt, z in the

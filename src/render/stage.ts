@@ -32,20 +32,28 @@ import { createStirs, type Stirs } from "./stirs";
 import { createTwin, fineFor, mirrored, type Part } from "./twin";
 import type { Rock } from "../world/rocks";
 
-export type Quality = 0 | 1 | 2 | 3;
+export type Quality = 0 | 1 | 2 | 3 | 4;
+/** One value for each level of quality. */
+export type PerLevel<T = number> = readonly [T, T, T, T, T];
 
 /** What the levels of quality mean: cells of ground along a side, samples for smooth edges, real
  * pixels per CSS pixel and in all.
  * (The net of the ground is as coarse as it can be without showing at the skyline of a dune: with four samples to a
  * pixel nothing is as dear as triangles of a few pixels, and shape and shadow come from textures anyway. And more
- * than two and a half pixels to a CSS pixel nobody sees in a moving picture on a phone.) */
+ * than two and a half pixels to a CSS pixel nobody sees in a moving picture on a phone.)
+ * The fifth is for large computers with a screen to match, as many pixels as 4K has: only whoever asks for it gets it, and never a phone. */
 // (Not more than 120 cells: the sand is shaded with the data of the next finer ring, which reaches no farther.)
-const LEVELS = [
+export const LEVELS: PerLevel<{ side: number; samples: number; ratio: number; pixels: number }> = [
   { side: 80, samples: 2, ratio: 1.5, pixels: 1.1e6 },
   { side: 88, samples: 4, ratio: 2, pixels: 2.1e6 }, // (a window as large as a common screen)
   { side: 104, samples: 4, ratio: 2.25, pixels: 2.9e6 },
   { side: 120, samples: 4, ratio: 2.6, pixels: 5e6 },
-] as const;
+  { side: 120, samples: 4, ratio: 3, pixels: 8.3e6 },
+];
+/** How fine the mirror image of one's own aircraft may be on the water of the salt (pixels along a side). */
+export const FINE: Record<"touch" | "desk", PerLevel> = { touch: [384, 384, 512, 768, 768], desk: [384, 512, 1024, 1536, 2048] };
+/** So many pixels across has the mirror image of rocks and havens at most: it is as wide as the picture. A haven on thin posts falls apart into blocks if it has too few, or no smooth edges. */
+export const WIDE: Record<"touch" | "desk", PerLevel> = { touch: [768, 768, 1024, 1280, 1280], desk: [768, 1024, 1536, 1920, 2560] };
 /** A picture may take this long on the graphics card (ms) for a level to be chosen, looking at the storm: nothing
  * else takes as long. Of the 16.7 that 60 a second allow this leaves a computer most of what it needs. */
 const ROOM = 13;
@@ -92,7 +100,7 @@ export interface StageNumbers {
   work: number;
   took: number;
   /** What it took on each level that was tried then (0: not tried), looking at the storm. */
-  tried: [number, number, number, number];
+  tried: number[];
   /** Each shader and how long it took to build (only on computers), two small pictures (ms), and the graphics card's name. */
   built: Built[]; guess: number[]; card: string; /** How often the graphics card has forgotten everything, and what was being done each time. */ lost: number; fell: string[]; /** What is being done while it loads, and how long each shader took when it was first used (only on computers). */ phase: string; used: Used[];
   /** The scene's light is held in half the memory (see slim.ts). */
@@ -190,10 +198,14 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   // And whatever it is: while all is made ready the picture is small.
   const gently = !touch && options.pace !== false;
   let cap = gently ? SMALL : Infinity; // the most pixels there may be
-  let level: Quality = options.quality ?? (touch ? 1 : careful ? 0 : 2), held = options.quality !== undefined, best: Quality = level;
+  /** The highest level is not for phones, whatever anybody has written down. */
+  const fair = (l: Quality): Quality => touch && l > 3 ? 3 : l;
+  let level: Quality = fair(options.quality ?? (touch ? 1 : careful ? 0 : 2)), held = options.quality !== undefined;
+  /** What the game itself has chosen last. (Never the highest: that is only for whoever asks for it.) */
+  let best: Quality = level > 3 ? 3 : level;
   const setLevel = (): void => {
     sand.setSide(LEVELS[level].side);
-    for (const part of [sand, smoke, scatter, heaven]) (part as { setLevel?(l: number): void }).setLevel?.(level);
+    for (const part of [sand, smoke, scatter, heaven, lighting]) (part as { setLevel?(l: number): void }).setLevel?.(level);
   };
   const lighting = createLighting(renderer, scene);
   Object.assign(lighting.uniforms, stormUniforms, slimUniforms, torchUniforms); // before anything takes them over
@@ -212,14 +224,11 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   overUniforms.uTorn.value = detail.veil; overUniforms.uFar = sand.uniforms.uFar as { value: number };
   // Over the salt one's own aircraft is seen once more, upside down.
   const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
-  /** How fine the mirror image of one's own aircraft may be, for every level. */
-  const FINE = touch ? [384, 384, 512, 768] : [384, 512, 1024, 1536]; let side = 384;
+  const fine = FINE[touch ? "touch" : "desk"], wide = WIDE[touch ? "touch" : "desk"]; let side = 384, across = 768;
   saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;
   const stirs = createStirs();
   let shown: Object3D | null = null, looked = 0;
   const calm = createTwin(renderer, 768, 320, 6), ahead = new Vector3();
-  /** So many pixels across has the mirror image of rocks and havens at most, for every level: it is as wide as the picture. A haven on thin posts falls apart into blocks if it has too few, or no smooth edges. */
-  const WIDE = touch ? [768, 768, 1024, 1280] : [768, 1024, 1536, 1920]; let across = 768;
   const moved = new Matrix4();
   /** Dust hangs this far before the line where the storm begins (m). */
   const DUSTY = 40;
@@ -238,7 +247,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // (What the storm has swallowed stands in no water either.)
     const storm = lighting.uniforms.uStorm.value as Vector4, before = storm.w > 0 && (lighting.uniforms.uStormThin.value as number) > 0.5 ? storm.z - DUSTY : 1e6;
     if (before < 5) return;
-    across = Math.max(768, fineFor(numbers.width, WIDE[level], across)); calm.fit(across, Math.round(across * 5 / 12), level < 2 ? 0 : 4);
+    across = Math.max(768, fineFor(numbers.width, wide[level], across)); calm.fit(across, Math.round(across * 5 / 12), level < 2 ? 0 : 4);
     calm.draw(scene, camera, SALT, part, before < 9000 ? { x: storm.x, z: storm.y, before } : null);
     saltUniforms.uStillOn.value = 1;
   }
@@ -254,7 +263,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     ball.x = c.position.x; ball.y = c.position.y; ball.z = c.position.z; ball.r = r;
     if (!mirrored(ball, camera, SALT, 0.008, part)) return false;
     if (shown !== c) { twin.show(c); shown = c; }
-    /* (Standing on the water one looks at it from close by: there it is as large as the aircraft itself.) */ { side = fineFor(Math.max(part.w * numbers.width, part.h * numbers.height), FINE[level], side); twin.fit(side, side, touch || level < 2 ? 0 : 4); }
+    /* (Standing on the water one looks at it from close by: there it is as large as the aircraft itself.) */ { side = fineFor(Math.max(part.w * numbers.width, part.h * numbers.height), fine[level], side); twin.fit(side, side, touch || level < 2 ? 0 : 4); }
     twin.draw(scene, camera, SALT, part);
     saltUniforms.uTwinOn.value = 1;
     return crustAt(x, z).water > 0.9;
@@ -297,6 +306,16 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     numbers.scale = now / full; numbers.softer = now < ratio(Infinity) * 0.99; numbers.width = w; numbers.height = h; numbers.quality = level;
   }
 
+  /** The highest level asks for a lot of memory, and nobody can know beforehand whether a card has it. So whenever one of its large pictures has got another size, the card is asked whether that went well
+   * (once, for asking waits for it, and with the picture after: they are only made when something is drawn into them). If it did not, or if it forgets everything, the game goes on with the level below,
+   * as if that had been chosen. */
+  let cramped = false, weighed = 0, due = false;
+  const weight = (): number => numbers.width * numbers.height + across + side + (stage.veil?.active ? (stage.veil.texture.image as { width: number }).width : 0);
+  const listen = (): void => { const gl = renderer.getContext(); for (let n = 0, e = gl.getError(); e && n < 9; n++, e = gl.getError()) if (e === gl.OUT_OF_MEMORY || e === gl.INVALID_FRAMEBUFFER_OPERATION) cramped = true; };
+  /** (What went wrong before says nothing about the highest level.) */
+  const forget = (): void => { listen(); cramped = due = false; weighed = 0; };
+  const retreat = (why: string): void => { cramped = due = false; level = 3; setLevel(); pacer.restart(3); fit(); told(why); };
+
   /** What is to be used for the first time, one with each picture. */
   const soon: { mesh: Mesh; above: boolean; into: Scene; /** Since when it waits for a calm moment (ms); 0: it does not. */ since: number; done: () => void }[] = [], quiet = createCalm(), used = new WeakSet<object>();
   const large = (m: Mesh): boolean => ((m.material as { fragmentShader?: string }).fragmentShader?.length ?? 0) > 9000;
@@ -313,7 +332,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
     if (one.above) { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); drawOnce(renderer, over.scene, camera, one.mesh); renderer.setScissorTest(false); }
     else { target.scissorTest = true; target.scissor.set(0, 0, 1, 1); renderer.setRenderTarget(target); drawOnce(renderer, one.into, camera, one.mesh); target.scissorTest = false; target.scissor.set(0, 0, target.width, target.height); renderer.setRenderTarget(null); }
-    { const with_ = shaderOf(one.mesh); if (with_ && !used.has(with_)) { used.add(with_); if (one.since) { /* (Asking for a mistake waits until it is really done: else the card would only take note of it, and the next would come on top.) */ renderer.getContext().getError(); quiet.did(performance.now() - began, large(one.mesh)); } } }
+    { const with_ = shaderOf(one.mesh); if (with_ && !used.has(with_)) { used.add(with_); if (one.since) { /* (Asking for a mistake waits until it is really done: else the card would only take note of it, and the next would come on top.) */ listen(); quiet.did(performance.now() - began, large(one.mesh)); } } }
     one.done();
   }
   let painted = !gently, loading = true; // the small patterns of the sand and all else; until everything is ready for the first time
@@ -325,6 +344,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   };
   const onBack = (): void => {
     lost = false;
+    if (level > 3) retreat("lost");
     ground.lost(); if (gently) painted = false; else detail.paint(); heaven.paint(); lighting.lost();
     const all = waits; waits = [];
     if (warming || loading) { for (const f of all) f(); return; }
@@ -354,6 +374,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       if (lost) return;
       const began = performance.now(), real = (began - before) / 1000;
       before = began;
+      if (due) { due = false; listen(); if (cramped && level > 3) retreat("no room"); } else if (level > 3 && weight() !== weighed) { weighed = weight(); due = true; }
       // How long the first picture with a new shader stood still. (It shows one, two or three pictures later.)
       if (first) { first.ms = Math.max(first.ms, real * 1000); if (--first.left < 0) { numbers.firsts.push(first.what + " " + first.ms.toFixed(0) + "ms"); first = null; } }
       if (options.pace !== false && probe.pace && touched && !warming && real < 0.5) {
@@ -444,7 +465,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       fit();
     },
     setQuality(next) {
-      level = next;
+      if (next > 3) forget();
+      level = fair(next);
       setLevel();
       pacer.restart(3);
       fit();
@@ -665,6 +687,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     stage.draw(0, 0); wait();
   }
 
+  if (level > 3) forget();
   stage.resize(canvas.clientWidth || 300, canvas.clientHeight || 150);
   // As soon as everybody has put their things into the scene: it goes on while the processor paints the rocks.
   void Promise.resolve().then(buildAll);

@@ -1,5 +1,5 @@
 // A page for looking at the havens, in the real landscape. From the address:
-//   quality   0 to 3        haven   which one ("1,0"), or a temper ("warm"): the nearest of that kind; "salt" or
+//   quality   0 to 4        haven   which one ("1,0"), or a temper ("warm"): the nearest of that kind; "salt" or
 //                                   "salt-left": the first one on stilts, or a plan of theirs ("rookery"); "coast", "gables-left";
 //                                   "black", "black-cold", "crane", "bell-left"; "canyon", "palace-warm"
 //   hour      0 to 24       view    "land" (as after a landing), "come" (on the approach), or metres away

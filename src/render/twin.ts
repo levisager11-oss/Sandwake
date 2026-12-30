@@ -36,7 +36,7 @@ const at = new Vector3(), crop = new Matrix4(), over = new Matrix4(), turn = new
 
 /** How fine that picture has to be: as many pixels as it covers on the screen, and never more than `most`. Coarser again only when it has become much smaller. */
 export function fineFor(covers: number, most: number, now: number): number { const want = Math.min(most, SIDES.find((s) => s >= covers * 0.96) ?? SIDES[SIDES.length - 1]); return want > now || want * 2.5 < now || now > most ? want : now; }
-const SIDES = [384, 512, 768, 1024, 1280, 1536, 1920, 2560];
+const SIDES = [384, 512, 768, 1024, 1280, 1536, 1920, 2048, 2560];
 
 export function createTwin(renderer: WebGLRenderer, width: number, height: number, layer: number): Twin {
   const target = new WebGLRenderTarget(width, height, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });

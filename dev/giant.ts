@@ -1,4 +1,4 @@
-// A page for looking at the stranded giant, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at the stranded giant, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.giant`:
 //   of(n)        the giants round about, the nearest first
 //   shot(view)   places the eye, draws until everything is there, then resolves. view: n; half ("bow" or "stern"): at and look are

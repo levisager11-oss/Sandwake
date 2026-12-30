@@ -19,13 +19,13 @@ import { createPeople } from "./people";
 import { plan } from "./plan";
 import { BUILT, LID, portalMaterial } from "./portal";
 import { regain } from "../over";
+import type { PerLevel, Quality } from "../stage";
 import { survey, type Site } from "./site";
 import { Soft, softMaterial } from "./soft";
 import { casterMaterial, solidMaterial } from "./solid";
 
-export type Level = 0 | 1 | 2 | 3;
 export interface HavenOptions {
-  level?: Level;
+  level?: Quality;
   /** Draws the shadows. Without it there are none. */
   renderer?: WebGLRenderer;
   /** The skins of the rocks, if somebody has them already; otherwise they are painted once more. */
@@ -36,7 +36,7 @@ export interface HavensModel {
   /** Once a picture, before it is drawn. x, z: the aircraft in the world, y its height; dt in seconds. */
   update(goal: Haven | null, from: Haven | null, x: number, z: number, origin: { x: number; z: number }, t: number, dt: number, y?: number): void;
   /** At once for light, shadows and what is left out; how finely things are built counts from the next haven on. */
-  setLevel(level: Level): void;
+  setLevel(level: Quality): void;
   /** Builds what is asked for behind the loading screen. */
   warm(goal: Haven | null, from: Haven | null, origin: { x: number; z: number }): Promise<void>;
   /** Whether a friend is inside of a haven: then the lamps at its gate burn brighter. Null: one flies alone. */
@@ -51,8 +51,10 @@ export interface HavensModel {
   dispose(): void;
 }
 
-/** Seen from here on (m), and over what way it appears. Small things are left out farther away. */
-const SEEN = 6800, APPEARS = 900, SMALL = [70, 100, 180, 240] as const, SOFT = [300, 900, 1600, 2400] as const;
+/** Seen from here on (m), and over what way it appears. */
+const SEEN = 6800, APPEARS = 900;
+/** Small things are left out farther away than this (m), and light and shade on the ground, for each level of quality. */
+export const SMALL: PerLevel = [70, 100, 180, 240, 400], SOFT: PerLevel = [300, 900, 1600, 2400, 2600];
 /** A lighthouse is seen from much farther away, and from here on (m) no more of it than one can make out. */
 const TALL = 12500, COARSE = 4200;
 /** Over this way the ground becomes too coarse for a stack in the sea, and the haven brings its own rock (see `stack` in masonry.ts). */
@@ -305,7 +307,7 @@ export function createHavens(uniforms: Record<string, IUniform>, options: HavenO
       numbers.build = performance.now() - began;
       numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
-    setLevel(next) { level = next; uLevel.value = next; cast.setSize(next < 1 ? 512 : next < 2 ? 1024 : 1536); },
+    setLevel(next) { level = next; uLevel.value = next; cast.setSize(next < 1 ? 512 : next < 2 ? 1024 : next < 4 ? 1536 : 2048); },
     async warm(goal, from, origin) {
       cull = false;
       choose(goal, from);

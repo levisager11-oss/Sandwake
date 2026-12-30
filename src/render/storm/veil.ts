@@ -5,6 +5,7 @@ import { HalfFloatType, LinearFilter, Matrix3, Matrix4, NearestFilter, RGBAForma
 import type { Veil } from "../api";
 import { drawInto, fill } from "../passes";
 import { HAZE_GLSL } from "../sky";
+import type { PerLevel, Quality } from "../stage";
 import { SHADED } from "./air.glsl";
 import { CLOUD_GLSL, MEAN, THICK } from "./cloud.glsl";
 import { FAR } from "./front";
@@ -12,7 +13,9 @@ import { SIDE, type Volume } from "./volume";
 
 /** What the levels mean: pixels of the picture for one of the veil (along a side), looks along a ray, and how far
  * apart they are (1: as far as can be without missing a billow). */
-export const LEVELS = [{ coarse: 5, steps: 30, stride: 1 }, { coarse: 4, steps: 38, stride: 1 }, { coarse: 3, steps: 60, stride: 0.8 }, { coarse: 2, steps: 84, stride: 0.62 }] as const;
+export const LEVELS: PerLevel<{ coarse: number; steps: number; stride: number }> = [{ coarse: 5, steps: 30, stride: 1 }, { coarse: 4, steps: 38, stride: 1 }, { coarse: 3, steps: 60, stride: 0.8 }, { coarse: 2, steps: 84, stride: 0.62 }, { coarse: 1, steps: 110, stride: 0.5 }];
+/** But never more pixels than this, as many as a screen of 2560 by 1440 has: each of them takes 48 bytes and all those looks, and a storm has no finer edges to show. (Only the highest level gets so far.) */
+const ROOM = 3.7e6;
 /** Things nearer than this (m) are left out: the cloud behind the aircraft stays known while it moves. */
 const NEAR = 42;
 /** Size of the block of noise as it is laid into the cloud for the great shapes, and for the frayed edges (m). */
@@ -247,14 +250,14 @@ export interface Clouding {
 export interface CloudVeil extends Veil {
   active: boolean;
   place(now: Clouding): void;
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  setLevel(level: Quality): void;
   /** Pixels of the picture for one of the veil, along a side. */
   coarse: number;
   readonly numbers: { width: number; height: number };
   dispose(): void;
 }
 
-export function createVeil(uniforms: Record<string, IUniform>, own: Record<string, IUniform>, volume: Volume, level: 0 | 1 | 2 | 3): CloudVeil {
+export function createVeil(uniforms: Record<string, IUniform>, own: Record<string, IUniform>, volume: Volume, level: Quality): CloudVeil {
   const make = (): WebGLRenderTarget => new WebGLRenderTarget(4, 4, { count: 2, type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
   const fresh = make(), kept = [make(), make()];
   fresh.textures.forEach((t) => { t.minFilter = t.magFilter = NearestFilter; });
@@ -295,7 +298,7 @@ export function createVeil(uniforms: Record<string, IUniform>, own: Record<strin
       }
       if ((now.ahead > 400 && back < -0.45) || (back < 0 && !now.within(now.lead, left, right))) { veil.active = false; return; }
       most.value = now.most;
-      const w = Math.max(8, Math.round(scene.width / veil.coarse)), h = Math.max(8, Math.round(scene.height / veil.coarse));
+      const coarse = Math.max(veil.coarse, Math.sqrt(scene.width * scene.height / ROOM)), w = Math.max(8, Math.round(scene.width / coarse)), h = Math.max(8, Math.round(scene.height / coarse));
       let follows = frame === lastFrame + 1 && before.hx === now.heading.x && before.hz === now.heading.z && Math.abs(now.gone - before.gone) < 30 && Math.hypot(now.ex - before.ex, now.ez - before.ez) < 60;
       if (w !== fresh.width || h !== fresh.height) { fresh.setSize(w, h); kept[0].setSize(w, h); kept[1].setSize(w, h); follows = false; }
       veil.numbers.width = w; veil.numbers.height = h;

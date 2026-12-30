@@ -1,4 +1,4 @@
-// A page for looking at the caves, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at the caves, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.caves`:
 //   of(layout, n)   caves of one arrangement, the nearest first
 //   shot(view)      places the eye, draws until everything is there, then resolves. view: cave (from `of`), at and look: x, over the

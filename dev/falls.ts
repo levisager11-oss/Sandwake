@@ -1,4 +1,4 @@
-// A page for looking at a waterfall of the canyon and at the cave behind it, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at a waterfall of the canyon and at the cave behind it, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.falls`:
 //   shot(view)   places the eye, draws until everything is there, then resolves. view: n, which of them, the nearest to where one comes out of the
 //                dunes first; at and look are x, height over the ledge, z in the fall's own space; stand: the eye is `at[1]` over what one stands

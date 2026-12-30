@@ -1,14 +1,14 @@
 // The shutter: draws the picture once larger and finer than the screen shows it, takes it as a file, and gives it to whoever
 // pressed. Afterwards everything is as it was.
 import type { Mesh, ShaderMaterial } from "three";
-import { noCard, type LandscapeStage } from "./render/stage";
+import { noCard, type LandscapeStage, type PerLevel, type Quality } from "./render/stage";
 
 /** As many pixels as a device can surely draw once (its graphics memory holds some forty to sixty bytes for each of them): phones by
  * the level they keep up, computers likewise. A weak one gets what it draws all the time. */
-const PHONE = [1.9e6, 2.8e6, 3.3e6, 3.3e6], DESK = [2.1e6, 4.2e6, 8.2944e6, 8.2944e6];
+export const PHONE: PerLevel = [1.9e6, 2.8e6, 3.3e6, 3.3e6, 3.3e6], DESK: PerLevel = [2.1e6, 4.2e6, 8.2944e6, 8.2944e6, 8.2944e6];
 
 /** How large the picture is to be. `now`: the size at which the canvas is drawn. */
-export function sizeFor(now: { w: number; h: number }, touch: boolean, level: number, weak: boolean, most: number): { w: number; h: number } {
+export function sizeFor(now: { w: number; h: number }, touch: boolean, level: Quality, weak: boolean, most: number): { w: number; h: number } {
   const room = weak ? now.w * now.h : Math.max(now.w * now.h, (touch ? PHONE : DESK)[level]), k = Math.min(Math.sqrt(room / (now.w * now.h)), most / Math.max(now.w, now.h), 4);
   // (Whole pairs of pixels: some programmes for films want that.)
   return { w: Math.round(now.w * k / 2) * 2, h: Math.round(now.h * k / 2) * 2 };
