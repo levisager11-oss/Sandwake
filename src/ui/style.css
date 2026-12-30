@@ -84,6 +84,9 @@
 .pull.folded circle { fill: var(--press); } .pull.folded path { opacity: 0; }
 .aim::before { content: ""; position: absolute; left: -5px; top: -5px; width: 8px; height: 8px; border: 1.5px solid var(--mark); border-radius: 50%; }
 #ui[data-source="touch"] .aim { display: none; }
+/* Where one points: a ring that lies on the world; the dot is the nose, on its way there. */
+.nose { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; will-change: transform; transition: opacity .25s; } .nose.on { opacity: .55; } .nose::before { content: ""; position: absolute; left: -2px; top: -2px; width: 4px; height: 4px; border-radius: 50%; background: var(--mark); }
+.aim.far::before { left: -11px; top: -11px; width: 20px; height: 20px; } #ui.plated .nose, #ui.afoot .nose { opacity: 0; }
 
 .corner { position: absolute; left: calc(10px + env(safe-area-inset-left)); top: calc(10px + env(safe-area-inset-top)); display: flex; flex-wrap: wrap; gap: 8px; }
 /* The menu: always in the same corner. */

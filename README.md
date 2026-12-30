@@ -21,7 +21,7 @@ what was decided along the way is in [decisions](docs/decisions.md).
 | | Steer | Beat | Fold and dive | Glide |
 |---|---|---|---|---|
 | Phone | left thumb, anywhere on the left half | hold the right thumb | pull it down | let go |
-| Mouse | move | hold left | hold right | let go |
+| Mouse | point: the aircraft flies there | hold left | hold right | let go |
 | Keyboard | arrows or WASD | Space | Shift | let go |
 | Gamepad | left stick | right trigger or A | left trigger or B | let go |
 

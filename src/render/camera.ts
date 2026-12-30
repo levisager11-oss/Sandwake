@@ -26,6 +26,8 @@ export interface Chase extends Shake {
   /** How deep in the storm it is, 0 to 1: it is shaken there. */
   storm: number;
   /** Where the pilot's head would turn to (radians to the right and up from straight on), and how far it has turned. */
+  /** Where the pilot points with the mouse; null: it follows the flight. */
+  aim: { yaw: number; pitch: number } | null;
   glanceX: number; glanceY: number; lookX: number; lookY: number;
   /** No leaning and no shaking, for those who get sick from it. */
   calm: boolean;
@@ -58,7 +60,7 @@ export function createChase(): Chase {
   };
 
   const c: Chase = {
-    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0,
+    x: 0, y: 0, z: 0, heading: 0, pitch: 0, roll: 0, look: 0, fov: 62, distance: 1, quick: 1, calm: false, storm: 0, glass: 0, hangs: 0, aim: null, glanceX: 0, glanceY: 0, lookX: 0, lookY: 0,
     shakeX: 0, shakeY: 0, shakeR: 0,
 
     jolt(hard) { blow = Math.min(1.4, blow + hard); },
@@ -86,8 +88,9 @@ export function createChase(): Chase {
 
       // Late into the turn, but looking where it leads.
       const late = (5.2 - 1.6 * smooth(40, 110, speed)) * c.quick;
-      c.heading += (f.heading + f.headingRate * 0.26 - c.heading) * ease(late);
-      c.pitch += (aimPitch(f) - c.pitch) * ease(3.4 * c.quick);
+      // (Where somebody points with the mouse one looks along, a little less far than they point; the aircraft swings there before one's eyes.)
+      if (c.aim) { const off = Math.atan2(Math.sin(c.aim.yaw - c.heading), Math.cos(c.aim.yaw - c.heading)), way = Math.atan2(Math.sin(f.heading - c.aim.yaw), Math.cos(f.heading - c.aim.yaw)); c.heading += (off + way * 0.16) * ease(11); c.pitch += (c.aim.pitch * 0.86 + aimPitch(f) * 0.14 - c.pitch) * ease(11); }
+      else { c.heading += Math.atan2(Math.sin(f.heading + f.headingRate * 0.26 - c.heading), Math.cos(f.heading + f.headingRate * 0.26 - c.heading)) * ease(late); c.pitch += (aimPitch(f) - c.pitch) * ease(3.4 * c.quick); }
       c.roll += ((c.calm ? 0 : 0.34 * f.roll) - c.roll) * ease(4 * c.quick);
 
       skims += (c.glass * smooth(34, 10, f.above) * smooth(18, 30, speed) - skims) * ease(1.6);

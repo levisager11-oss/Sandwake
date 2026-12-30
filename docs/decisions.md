@@ -542,3 +542,11 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **Under the quay of a lighthouse** one can shoot through the arches, but not start again. Whoever comes to rest in there is let out after two seconds: darkness, then the air before it. It costs nothing; it is no place anybody goes to on purpose.
 - **The mirror images on the salt** are as fine as they are large on the screen. One's own aircraft: up to 1536 pixels on a computer and 768 on a phone, it was always 384. Rocks and havens, which one really sees when one has landed: up to 1920 across (1024 on a phone) with smooth edges, they were always 768 with none, and a haven on thin posts fell apart into blocks.
 - **Tab opens the menu, too** (owner: Esc also leaves the full screen on Toki). It is written under the three lines wherever somebody plays with keys or a mouse, and it closes the map and the photo as well. On the title Tab goes from button to button, as everywhere. Esc keeps working.
+
+## 1.3.2: the big screen (from 2026-12-30)
+
+- **One flies where the mouse points.** What the mouse moves is added up to a direction in the world; it does not matter where it stands. A hand of its own flies there (`src/flight/aiming.ts`): from full bank to straight on without swinging, tried out on all five aircraft against what they can do with the stick held over. The camera looks along, 16 % less far than one points, so that one sees where the nose still has to go: the ring is the aim, the dot the nose.
+- Beating and folding stay with the pilot. Space and Shift take nothing away from the mouse; arrows and WASD do take the stick, and while they have it the aim stays where one flies, so nothing jumps when the mouse has it again.
+- **Setting down** is still "nose up, slow and low": now that means pointing well above where one is going.
+- The mouse is caught with the first press in flight and let go for everything that needs a cursor. Where a page does not allow that (Toki may not), it works all the same: at the rim of the window it goes on turning, and stops when the mouse has left. Esc lets go of a caught mouse before anybody hears of the key: that opens the menu, as always.
+- The old way stays in the menu ("Mouse: points / is a stick").

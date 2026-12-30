@@ -92,6 +92,7 @@ import type { CargoKind } from "./run/journey";
 import type { Raider, RaidEvent } from "./run/raiders";
 import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
+import { steer } from "./flight/aiming";
 import { createCloseness, OPEN } from "./walk/close";
 import { besideOnTop, rim, topUnder } from "./walk/tops";
 import { look, sightFor } from "./walk/eyes";
@@ -196,7 +197,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Camera and sound suit the size of what is flown. */
   const fit = (): void => { chase.distance = settings.distance * VIEW[kind].far; chase.quick = VIEW[kind].quick; sound.size = Math.sqrt(sizeOf(SPECS[kind]) * bodyOf(SPECS[kind])); }; // (long wings on a slim body: neither as deep as the one nor as light as the other)
   const apply = (): void => {
-    fit(); chase.calm = settings.calm; input.invert = settings.invert; input.trails = settings.trails;
+    fit(); chase.calm = settings.calm; input.invert = settings.invert; input.trails = settings.trails; input.mouse = settings.mouse;
     sound.on = settings.sound; sound.music = settings.music;
     if (settings.hour !== shownHour) stage.time = shownHour = settings.hour; // only when it was moved
     save(settings);
@@ -304,6 +305,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (mode === "together") return; if (mode === "free") toFree(); else if (mode === "today") visit(() => { change(day.craft); return dawn(); }, day.hour); else if (mode === "school") yard(); else home();
   };
   ui.menu.onAboard = () => stay.leave(() => climbIn());
+  // (Esc lets go of a mouse that was caught, before anybody hears of the key. It means the menu, as always.)
+  input.onLost = () => { if (!ui.menu.isOpen && !map.isOpen && !photo.isOpen) ui.menu.open(); };
   ui.menu.onOpen = () => { input.clear(); ui.chooser.on = false; if (document.pointerLockElement) document.exitPointerLock(); };
   ui.menu.onClose = () => { ui.chooser.on = !flying; awake = flying ? 0 : awake; input.clear(); };
   function toTitle(): void {
@@ -692,6 +695,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (dug) for (const until = performance.now() + 0.6; performance.now() < until;) if (dug.next().done) break;
     if (tore) { tore = false; sound.crack(); chase.jolt(0.3); if (warnedOf < 2) { warnedOf = 2; advice = T.tornLoose; advised = 5; } }
   }
+  const pointed = new Vector3(), looks = new Vector3();
   let bares = 0; // so often on this day
   /** So long (s) one has been stuck under a quay; and one is just being let out. */
   let stuck = 0, letting = false;
@@ -930,7 +934,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
-    else if (taken && !(mode === "together" && (ui.menu.isOpen || map.isOpen))) Object.assign(hands, input.controls); else Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward));
+    else if (taken && !(mode === "together" && (ui.menu.isOpen || map.isOpen))) { Object.assign(hands, input.controls); hands.pulls = undefined; if (input.aiming) steer(f, input.aim, hands); } else { hands.pulls = undefined; Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward)); }
     if (mode === "together") company.step(performance.now(), STEP);
     if (afoot && !run.end) { afoot.caught = course.stand(afoot.walker, afoot.caught, stay.on || indoors > 0.5 || mode === "together" && company.sheltered(afoot.walker), STEP); tore ||= (course.moor?.torn ?? -1) >= 0; }
     // Sitting in it while the ropes hold: the storm rolls over, until the wings beat.
@@ -1094,7 +1098,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const still = !(mode === "together" && company.aloft) && (ui.sheetOpen || map.isOpen || photo.isOpen || flying && ui.menu.isOpen);
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
-    input.busy = flying; if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
+    // (The mouse points while the aircraft is in one's own hands. Before that, and while the keys steer, it points where one flies.)
+    input.busy = flying; input.aims = flying && taken && !still && !afoot && !stay.on && fell < 0 && !course.run.end && !ui.sheetOpen && !company.carried && !company.watched && !letting;
+    if (!input.aiming) { const v = Math.hypot(f.vx, f.vz); input.aim.reset(f.heading, f.onSand || v < 6 ? 0 : Math.atan2(f.vy, v)); } else if (cockpit.inside) input.aim.within(f.heading, 0.7);
+    chase.aim = input.aiming && !cockpit.inside ? input.aim : null;
+    if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
     if (!measuring) stay.near(behindIt(), stage.time); if (!stay.on) stay.blink(dt);
@@ -1147,6 +1155,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (dt > 0) poseWings(seen, hands, pose, dt);
 
     placeCamera(dt, w / h, real);
+    // Where one points, and where the nose points: both lie on the world, not on the glass.
+    if (input.aiming) { const c = stage.camera, on = (yaw: number, pitch: number): { x: number; y: number } | null => { pointed.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); if (pointed.dot(c.getWorldDirection(looks)) < 0.1) return null; pointed.multiplyScalar(4000).add(c.position).project(c); return { x: pointed.x, y: pointed.y }; }; ui.points(on(input.aim.yaw, input.aim.pitch), on(seen.heading, seen.pitch)); } else ui.points(null, null);
     const { run, world, tables, calm } = course;
     put(body, seen, pose, stage.origin, dt);
     formation.show(between, stage.origin, dt); teaching.show(between, stage.origin, stage.dim, dt);

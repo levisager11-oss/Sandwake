@@ -17,7 +17,7 @@ export function helping(f: Flight, p: Place, hands: Controls): number {
   const v = Math.hypot(f.vx, f.vz), long = f.spec.approach;
   // Close by and hardly moving it means to land, wherever it drifts.
   const towards = far < p.r ? 1 : Math.max(smooth(0.35, 0.8, (dx * f.vx + dz * f.vz) / (far * Math.max(6, v))), smooth(15, 9, v) * smooth(p.r + 70 * long, p.r + 25 * long, far));
-  return smooth(p.r + 210 * long, p.r + 40 * long, far) * smooth(75 * long, 30 * long, up) * smooth(-30, -16, up) * towards * (1 - 0.85 * hands.fold) * (1 - smooth(0.6, 1, hands.beat) * smooth(0.35, 0.8, hands.y));
+  return smooth(p.r + 210 * long, p.r + 40 * long, far) * smooth(75 * long, 30 * long, up) * smooth(-30, -16, up) * towards * (1 - 0.85 * hands.fold) * (1 - smooth(0.6, 1, hands.beat) * smooth(0.35, 0.8, hands.pulls ?? hands.y));
 }
 
 /** On the place itself the feet hold it back before the rim, unless the wings are beating. */
@@ -82,7 +82,7 @@ export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
  * the slope below and settles; on its feet it holds on. A pull at the end of a dive, a hop over a crest or a beat is none of that.
  */
 export function alight(f: Flight, hands: Controls, world: Pick<World, "ground">, dt: number): number {
-  const size = sizeOf(f.spec), { approach: long, braking } = f.spec, v = Math.hypot(f.vx, f.vz), means = smooth(0.3, 0.55, hands.y) * (1 - smooth(0.1, 0.4, hands.beat)) * (1 - f.fold);
+  const size = sizeOf(f.spec), { approach: long, braking } = f.spec, v = Math.hypot(f.vx, f.vz), means = smooth(0.3, 0.55, hands.pulls ?? hands.y) * (1 - smooth(0.1, 0.4, hands.beat)) * (1 - f.fold);
   if (f.onSand) {
     f.alights = means;
     // Feet dug in, wings against the air. (On a steep face they hold it where it would slide.)

@@ -52,13 +52,14 @@ export function createMenu(root: HTMLElement, s: Settings, on: { change(): void;
   row(T.distance, () => Math.round(s.distance * 100) + " %", () => { s.distance = FAR.find((f) => f > s.distance + 0.01) ?? FAR[0]; on.change(); });
   flag(T.invert, "invert"); flag(T.calm, "calm");
   const trails = flag(T.trails, "trails"); // (only for thumbs on glass)
+  const mouse = row(T.mouse, () => s.mouse === "aim" ? T.mouseAim : T.mouseStick, () => { s.mouse = s.mouse === "aim" ? "stick" : "aim"; on.change(); }); // (only where there is one)
 
   // --- How one flies -------------------------------------------------------------------------------
   let told = "";
   function tell(source: string): void {
     const which = source === "pad" ? T.keysPad : source === "touch" ? T.keysTouch : T.keysKeys;
     if (which === told) return;
-    told = which; trails.hidden = source !== "touch"; keys.replaceChildren(...which.split("|").flatMap((line) => { const [what, how] = line.split("="); return [el("dt", "", what), el("dd", "", how)]; }));
+    told = which; trails.hidden = source !== "touch"; mouse.hidden = source === "touch" || source === "pad"; keys.replaceChildren(...which.split("|").flatMap((line) => { const [what, how] = line.split("="); return [el("dt", "", what), el("dd", "", how)]; }));
   }
 
   box.append(acts, rows, keys); veil.append(box); root.append(button, veil);
