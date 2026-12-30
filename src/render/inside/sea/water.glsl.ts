@@ -75,9 +75,10 @@ float dots(vec2 w, float t) { float s = 0.0; for (int k = 0; k < 2; k++) { vec2 
 export const GLOW_FRAGMENT = /* glsl */`precision highp float; uniform float uSeconds; in vec2 vC, vW; flat in vec4 vHow; flat in float vAge; out vec4 o;
 ${DOTS}${HULL}
 void main() {
-  float d = length(vC), edge = smoothstep(1.0, 0.55, d) * dry(vW); if (edge <= 0.0) { o = vec4(0.0); return; } // (Nothing is there from one moment to the next: a cloud swells up, a ring a little faster.)
+  // (Many clouds lie over each other in the way of a blade: each is thin, and has no edge.)
+  float d = length(vC), edge = (vHow.y < 0.01 ? smoothstep(1.0, 0.55, d) : smoothstep(1.0, 0.0, d)) * dry(vW); if (edge <= 0.0) { o = vec4(0.0); return; } // (Nothing is there from one moment to the next: a cloud swells up, a ring a little faster.)
   float comes = smoothstep(0.0, vHow.y < 0.01 ? 0.22 : 0.60, vAge) * smoothstep(7.0, 5.0, vAge), fade = exp(-max(vAge - 0.25, 0.0) * 0.85) * comes, turn = 1.6 * soft(vW * 1.7 + vAge * 0.10); vec2 w = vW + 0.22 * vec2(sin(turn * 4.0 + vW.y * 3.0), cos(turn * 4.0 - vW.x * 3.0));
-  float cloud = soft(w * 3.1 + 5.0) * 0.6 + soft(w * 7.3 - 2.0) * 0.4, swirl = smoothstep(0.30, 0.85, cloud);
+  float cloud = soft(w * 3.1 + 5.0) * 0.6 + soft(w * 7.3 - 2.0) * 0.4, swirl = smoothstep(0.34, 0.92, cloud); swirl *= 0.45 + 0.55 * swirl;
   // A drop makes rings that run outwards; a blade and a boat leave a cloud behind.
   float ring = vHow.y < 0.01 ? exp(-pow((d - 0.08 - 0.80 * (1.0 - exp(-vAge * 0.75))) / (0.045 + 0.02 * vAge), 2.0)) + 0.45 * exp(-pow((d - 0.50 * (1.0 - exp(-vAge * 0.75))) / 0.06, 2.0)) : 0.0;
   float much = vHow.x * edge * fade * (vHow.y < 0.01 ? 0.75 * ring + 0.20 * swirl * exp(-d * 3.0) : swirl * (0.35 + 0.65 * edge)), stars = vHow.x * edge * comes * exp(-vAge * 0.50) * dots(vW, uSeconds) * (0.3 + swirl);

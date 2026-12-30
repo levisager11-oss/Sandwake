@@ -51,7 +51,7 @@ export const seaWorks: Raises = function* (inside, house) {
   }
   let glowing: InstancedBufferAttribute | null = null, glowingOn: InstancedBufferGeometry | null = null; const light = new Color(1, 1, 1); void light;
 
-  let trail = 0; const strikes = (b: Ferry, what: "in" | "out", side: 0 | 1, hard: number, tell: Hears): void => { const [x, z] = bladeAt(b, side); if (what === "in") { shines(x, z, 0.70, 0.70 * hard, 0.5, b.yaw); tell("oar", x, LAKE.water, z, hard); } else shines(x, z, 0.8, 0.45 * hard); };
+  let trail = 0; const strikes = (b: Ferry, what: "in" | "out", side: 0 | 1, hard: number, tell: Hears): void => { const [x, z] = bladeAt(b, side); if (what === "in") { shines(x, z, 0.75, 0.55 * hard, 0.5, b.yaw); tell("oar", x, LAKE.water, z, hard); } else shines(x, z, 0.8, 0.45 * hard); };
   const rides: Rides = {
     get on() { return f.on; }, get in() { return f.aboard; }, get yaw() { return f.yaw; }, get speed() { return f.speed; }, get been() { return f.been; }, get x() { return f.x; }, get z() { return f.z; },
     reaches: (x, y, z) => done && y < 2 && reaches(f, x, z), board() { pushOff(f); hears?.("shove", f.x, LAKE.water, f.z, 1); },
@@ -60,12 +60,12 @@ export const seaWorks: Raises = function* (inside, house) {
     among(mine, all, here, dt, tell) {
       // (As long as nobody has touched it, it lies where one's own seat says.)
       if (mine !== seat) { const was = BERTHS[seat] ?? BERTHS[0]; seat = mine; if (!f.on && Math.hypot(f.x - was.x, f.z - was.z) < 0.6) rides.home(); } fleet = all; all.step(here, dt, (b, what, side, hard) => strikes(b, what, side, hard, tell));
-      trail -= dt; const now_ = trail < 0; if (now_) trail = 0.16; for (const b of all.boats) if (b?.on && now_) for (const side of [0, 1] as const) { const hard = Math.abs(b.oars[side]); if (hard < 0.15) continue; const [x, z] = bladeAt(b, side); if (b.stroke < DRIVE) shines(x, z, 0.55, 0.60 * hard, 0.4, b.yaw); } clear(f, all.boats, dt);
+      trail -= dt; const now_ = trail < 0; if (now_) trail = 0.16; for (const b of all.boats) if (b?.on && now_) for (const side of [0, 1] as const) { const hard = Math.abs(b.oars[side]); if (hard < 0.15) continue; const [x, z] = bladeAt(b, side); if (b.stroke < DRIVE) shines(x, z, 0.62, 0.42 * hard, 0.4, b.yaw); } clear(f, all.boats, dt);
     },
     row(push, dt, tell) {
       hears = tell; row(f, push, dt, (what, side, hard) => strikes(f, what, side, hard, tell));
       // While a blade is in the water it leaves a trail; out of it, it drips.
-      if ((blades -= dt) < 0) { blades = f.stroke < DRIVE ? 0.10 : 0.21; for (const side of [0, 1] as const) { const hard = Math.abs(f.oars[side]); if (hard < 0.15) continue; const [x, z] = bladeAt(f, side); if (f.stroke < DRIVE) shines(x, z, 0.55, 0.60 * hard, 0.4, f.yaw); else if (f.stroke < 0.80) shines(x + 0.2 * Math.sin(now * 31), z + 0.2 * Math.cos(now * 37), 0.34, 0.45 * hard); } }
+      if ((blades -= dt) < 0) { blades = f.stroke < DRIVE ? 0.10 : 0.21; for (const side of [0, 1] as const) { const hard = Math.abs(f.oars[side]); if (hard < 0.15) continue; const [x, z] = bladeAt(f, side); if (f.stroke < DRIVE) shines(x, z, 0.62, 0.32 * hard, 0.4, f.yaw); else if (f.stroke < 0.80) shines(x + 0.2 * Math.sin(now * 31), z + 0.2 * Math.cos(now * 37), 0.34, 0.45 * hard); } }
       const gone = Math.hypot(f.x - last.x, f.z - last.z); if (gone > 0.62) { last = { x: f.x, z: f.z }; const s = Math.sin(f.yaw), c = Math.cos(f.yaw), much = Math.min(1, Math.abs(f.speed) / 1.7); turns++; shines(f.x - s * 2.5, f.z + c * 2.5, 0.85, 0.42 * much, 0.9, f.yaw); const e = turns % 2 ? 1 : -1; shines(f.x + s * 1.7 + c * e * 0.75, f.z - c * 1.7 + s * e * 0.75, 0.5, 0.34 * much, 1.4, f.yaw + e * 0.25); }
     },
     wades(x, z) { const d = depthAt(x, z); if (d < 0.015 || Math.hypot(x - waded.x, z - waded.z) < 0.55) return; waded = { x, z }; shines(x, z, 0.75, 0.6); shines(x, z, 0.45, 0.6, 0.2, now); hears?.("step", x, LAKE.water, z, Math.min(1, d * 4)); },
