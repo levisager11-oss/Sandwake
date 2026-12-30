@@ -1,6 +1,7 @@
 // Between two legs: three tags to choose one from, first for the aircraft, then for the way. A tap,
 // an arrow key or the stick picks one; nobody has to read more than a few words.
 import type { Choice, StrongId, Way } from "../run/journey";
+import type { Gives, Offer } from "../run/trade";
 import { C } from "./crew-texts";
 import { claws, LAND_SIGNS, MOON, sign, signOf } from "./signs";
 import { T } from "./texts";
@@ -18,6 +19,9 @@ export interface HavenUi {
   hide(): void;
 }
 
+/** The same plate on the ship of the flying trader: what one gives, and the things one can have for it. */
+export interface TradeUi extends HavenUi { trades(gives: Gives, list: Offer[], pick: (o: Offer) => void): void }
+
 const text = (s: string): string => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 const n = (v: number): string => Math.round(v).toLocaleString("en").replace(/,/g, "’");
 /** In a few words what there is to bring. */
@@ -26,7 +30,7 @@ const km = (m: number): string => (m / 1000).toFixed(1) + " " + T.km;
 
 /** The small wave that leads to the next tile (inside/trail.ts). */
 export const WAVE = `<svg class="wavelet" viewBox="0 0 24 14" role="img" aria-label="${T.tileHere}"><path d="M1 12C6 12 7 2 13 2c4 0 6 3 5 6-1 2-4 2-4 0 0-1 1-2 2-1M13 12h10"/></svg>`;
-export function createHavenUi(root: HTMLElement): HavenUi {
+export function createHavenUi(root: HTMLElement): TradeUi {
   const box = document.createElement("div");
   box.className = "choice"; box.hidden = true;
   root.append(box);
@@ -47,7 +51,7 @@ export function createHavenUi(root: HTMLElement): HavenUi {
     requestAnimationFrame(() => box.classList.add("on"));
   }
 
-  const ui: HavenUi = {
+  const ui: TradeUi = {
     leads: () => false,
     get open() { return open; },
     gains(place, list, pick, craft, won) {
@@ -81,6 +85,10 @@ export function createHavenUi(root: HTMLElement): HavenUi {
       const picture = `<svg class="chart" viewBox="0 0 300 140" aria-hidden="true">${dunes}<g class="front">${hatch}<path d="M0 126q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0"/></g>${lines}<path class="here" d="M${(mid - 9).toFixed(1)} ${(base - 2).toFixed(1)}c4-5 7-4 9 0 2-4 5-5 9 0"/>${marks}</svg>`;
       onMark = (i) => { box.querySelectorAll(".route, .town").forEach((e) => e.classList.toggle("lit", e.classList.contains("r" + i) || e.classList.contains("t" + i))); };
       show(T.chooseWay, picture, list, (w) => `<span class="top">${sign(w.great ?? signOf(w.task, w.cargo.what))}${w.dark ? MOON : ""}${w.great ? "" : claws(w.danger + 1, T[`danger${w.danger}`])}</span><span><b>${text(w.to.name)}${ui.leads?.(w.to) ? WAVE : ""}</b><i>${km(w.far)}, ${w.to.land ? T[(w.to.land + "Way") as "saltWay"] : w.rock < 0.12 ? T.openSand : w.rock < 0.4 ? T.someRock : T.muchRock}</i><i>${w.great ? `<em>${C[w.great]}</em>` : asks(w)}</i><b class="pays">${n(w.pays)}</b></span>`, pick, on);
+    },
+    trades(g, list, pick) {
+      box.className = "choice trades"; onMark = () => {};
+      show(T.tradeFor, `<p class="where">${text(T.youGive.replace("*", g.what === "crate" ? T.foundCrate : T[g.cargo.what]))}</p>`, list, (o) => o.type === "load" ? `${sign(o.cargo.what)}<span><b>${T[o.cargo.what]}</b><i>${T[o.cargo.kind]}, ${n(g.what === "crate" ? g.worth : g.cargo.worth)} → ${n(o.cargo.worth)}</i></span>` : `${sign(o.type === "ware" ? o.id : "repair")}<span><b>${o.type === "ware" ? T[`${o.id}Name`] : T.repairName}</b><i>${o.type === "ware" ? T[`${o.id}Text`] : T.repairText}</i></span>`, pick);
     },
     steer(by) { if (!open) return; if (by) mark(at + by); else buttons[at]?.click(); },
     hide() { open = false; box.classList.remove("on"); box.hidden = true; root.classList.remove("choosing"); },

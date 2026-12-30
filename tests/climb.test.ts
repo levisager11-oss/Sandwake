@@ -21,7 +21,7 @@ describe("the way up to the second seat", () => {
   for (const kind of CRAFTS) it("of the " + kind + " goes over the folded wing: feet on it, not in it", () => {
     const m = createCraft(kind, { level: 2 }), spec = SPECS[kind], f = createFlight(spec, { x: 0, z: 0, y: spec.stand, heading: 0, speed: 0 }), pose = newPose(); Object.assign(f, { onSand: true, rest: 9, above: 0, speed: 0 }); m.seat!(1, true);
     for (let i = 0; i < 300; i++) { f.t += 1 / 60; poseWings(f, { x: 0, y: 0, beat: 0, fold: 0 }, pose, 1 / 60); m.update(pose, 0, i / 60, 1 / 60); }
-    const at: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 }; m.berth!(at); const hip = at.hip.y + spec.stand, { wide } = footprint(kind), way = wayUp(kind, hip, wide);
+    const at: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 }; m.berth!(at); const hip = at.hip.y + spec.stand, { wide } = footprint(kind), way = wayUp(kind);
     // The highest thing at every distance from the middle, beside the seat and a little behind it.
     const top = new Float64Array(40).fill(-9); corners(m, (x, y, z) => { if (z < at.hip.z - 0.15 || z > at.hip.z + 0.75) return; const k = Math.round(Math.abs(x) * 10); if (k < 40) top[k] = Math.max(top[k], y + spec.stand); });
     // (Where the wing has a step the foot may be on either side of it.)
@@ -35,8 +35,8 @@ describe("the way up to the second seat", () => {
     const last = climbing(way, hip, wide + 0.47, 1); expect(last.part).toBe("over"); expect(last.done).toBe(1); expect(hip - last.high).toBeGreaterThan(0.25); expect(hip - last.high).toBeLessThan(0.75);
   });
   it("is one movement, up as well as down: nobody leaps", () => {
-    for (const [kind, hip] of [["heron", 2.89], ["swift", 1.97], ["lammer", 5.12], ["shrike", 2.65], ["fulmar", 2.49]] as const) for (const down of [false, true]) {
-      const o = newOne(0, true), { wide } = footprint(kind), way = wayUp(kind, hip, wide), from = wide + 0.47; let was: number[] | null = null, most = 0;
+    for (const [kind, hip] of [["heron", 2.89], ["swift", 1.97], ["lammer", 5.12], ["shrike", 2.65], ["fulmar", 2.49], ["kestrel", 2.14]] as const) for (const down of [false, true]) {
+      const o = newOne(0, true), { wide } = footprint(kind), way = wayUp(kind), from = wide + 0.47; let was: number[] | null = null, most = 0;
       for (let i = 0; i < way.lasts * 60; i++) {
         const t = i / 60 / way.lasts, u = Math.min(0.999, down ? 1 - t : t), c = climbing(way, hip, from, u), up = c.part === "up", over = c.part === "over";
         step(o, { x: up ? from : c.out, y: up ? 0 : c.high, z: 0, yaw: -Math.PI / 2, pitch: 0, pace: c.part === "along" ? 1.2 : 0, gait: t * 16, slide: 0, wind: { x: 0, z: 0 }, climbs: true, deed: c.part === "along" ? "mend" : "board", done: c.done, at: over ? { x: 0, y: hip, z: -0.3 } : { x: c.to[0], y: c.to[1], z: 0 }, faces: over ? Math.PI : -Math.PI / 2, seat: 0.4 }, 1, (x) => up ? 0 : foothold(way, Math.abs(x), c.high), 1 / 60, false);

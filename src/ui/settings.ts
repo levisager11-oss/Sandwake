@@ -18,6 +18,8 @@ export interface Settings { tuning: Tuning; distance: number; hour: number; inve
   inside: boolean;
   /** Has walked before: nobody has to say how. */
   walked: boolean;
+  /** Has stood on the trader's ship: nobody has to say that one can. */
+  aboard: boolean;
   /** What they know of the game with stones: 1, somebody has shown it; 2, they have played one to its end. */
   stones: number;
   /** The tiles of blue glaze one has found (inside/tiles.ts). */
@@ -45,7 +47,7 @@ const KEY = "sandwake.settings.2";
 export const fresh = (): Settings => ({
   tuning: { ...NEUTRAL }, distance: 1, hour: STARTS[0], begun: [], invert: false,
   calm: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false, sound: true, music: true, trails: false, mouse: "aim", learned: false, landed: false, record: 0, quality: -1,
-  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0, saved: 0 }, inside: false, walked: false, stones: 0, tiles: [], stood: false, bones: 0, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
+  craft: "heron", deeds: { farthest: 0, loads: 0, shaken: 0, sea: 0, saved: 0 }, inside: false, walked: false, aboard: false, stones: 0, tiles: [], stood: false, bones: 0, lessons: [], asked: false, day: null, free: { hour: 16.6, storm: false, land: null }, roams: false, feats: { done: [], havens: 0 }, sails: {}, raiders: false, together: 0,
 });
 
 /** The highest level of quality there is here: the fifth is for computers. */

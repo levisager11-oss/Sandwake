@@ -274,7 +274,7 @@
 @media (max-aspect-ratio: 5/4) { #ui.guests:not(.afoot).plated .way-out, #ui.guests:not(.afoot).choosing .way-out { bottom: calc(16px + env(safe-area-inset-bottom)); } #ui.guests .choice { bottom: calc(74px + env(safe-area-inset-bottom)); max-height: calc(100% - 92px); } }
 #ui.afoot .way-out { bottom: calc(20px + env(safe-area-inset-bottom)); }
 /* On the table of a haven the plate waits until one is back; and the gate leads into the dark. */
-#ui.afoot .plate, #ui.afoot .choice { display: none; } #ui.dims .veil { background: #0d0805; } #ui.glares .veil { background: #f6ead2; }
+#ui.afoot .plate, #ui.afoot .choice:not(.trades) { display: none; } #ui.dims .veil { background: #0d0805; } #ui.glares .veil { background: #f6ead2; }
 /* At the window of a haven one looks out of a deep arch in the wall; and whoever has sat still for a while sees nothing but the room. */
 #ui::before { content: ""; position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity .15s; background: radial-gradient(ellipse 41% 74% at 50% 62%, transparent 0 96%, rgba(38, 26, 16, .55) 99%, #21160d 101%, #17100a 112%, #0c0805 150%); } #ui.gazes::before { opacity: 1; }
 @media (max-aspect-ratio: 1/1) { #ui::before { background: radial-gradient(ellipse 62% 56% at 50% 56%, transparent 0 96%, rgba(38, 26, 16, .55) 99%, #21160d 101%, #17100a 112%, #0c0805 150%); } }
@@ -382,3 +382,8 @@
 #ui .tiles.small { inset: auto; z-index: 1; left: calc(12px + env(safe-area-inset-left)); bottom: calc(46px + env(safe-area-inset-bottom)); min-height: 0; background: none; cursor: pointer; } .tiles.small .six { --side: 26px; background: rgba(51, 33, 26, .88); transition: none; } .tiles.small p { display: none; } #ui .tiles.small.large { inset: 0; z-index: 3; background: rgba(35, 24, 16, .55); } .tiles.small.large .six { --side: min(24vw, 27vh); } .tiles.small.large p { display: block; }
 .wavelet { width: 22px; height: 13px; margin-left: 7px; fill: none; stroke: #1d5a86; stroke-width: 2; stroke-linecap: round; vertical-align: 0; }
 @media (prefers-reduced-motion: reduce) { .tiles.on .fresh { animation: none; } }
+/* What the flying trader hands over comes up before one's eyes for a moment; and what an old chart knows of: a small cross, as if drawn with ink. */
+.gift { position: absolute; left: 50%; top: 46%; width: 92px; height: 92px; margin: -46px 0 0 -46px; box-sizing: border-box; padding: 16px; border-radius: 50%; background: rgba(220, 208, 183, .94); color: #2c1f15; box-shadow: 0 2px 14px rgba(20, 12, 8, .35); pointer-events: none; opacity: 0; } .gift[hidden] { display: none; } .gift svg { width: 100%; height: 100%; display: block; }
+.gift.on { animation: hands 2.6s ease-out both; } @keyframes hands { 0% { opacity: 0; transform: translateY(46px) scale(.8); } 16%, 62% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(70px) scale(.7); } } @media (prefers-reduced-motion: reduce) { .gift.on { animation-name: fadegift; } @keyframes fadegift { 0%, 100% { opacity: 0; } 16%, 70% { opacity: 1; } } }
+.hides { position: absolute; left: 0; top: 0; display: grid; justify-items: center; gap: 1px; margin: -11px 0 0 -20px; width: 40px; color: var(--mark); font-size: 12px; opacity: .8; pointer-events: none; text-shadow: 0 0 3px var(--halo), 0 0 9px var(--halo); } .hides[hidden] { display: none; } .hides svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; filter: drop-shadow(0 0 3px var(--halo)); }
+#ui.afoot .hides, #ui.sheeted .hides, #ui.plated .hides { opacity: 0; }

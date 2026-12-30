@@ -17,7 +17,12 @@ import { createFriends } from "./friends";
 import { createCrew, type Crew, type Person } from "./net/crew";
 import type { Friend } from "./net/friend";
 import type { Line, Refused } from "./net/line";
-import type { OnFoot } from "./net/stroller";
+import type { OnFoot, Stroller } from "./net/stroller";
+import type { OnDeck } from "./net/told";
+import type { SharedShip } from "./run/together";
+import type { Roams } from "./trader";
+import { fromShip } from "./net/ondeck";
+import type { Pose } from "./world/ship-way";
 import type { Fellow } from "./belly";
 import { footprint, type Craft as Model } from "./render/craft";
 import type { Own } from "./render/inside/guests";
@@ -104,6 +109,10 @@ export interface Company {
   readonly load: Load | null; readonly tows: boolean;
   /** The group roams; and to somebody, wherever they are. */
   readonly roams: boolean; visit(who: string): void;
+  /** What friends who roam need for the trader's ship; null: they do not roam. */
+  readonly ship: Roams | null;
+  /** Where friends' aircraft stand on it. */
+  readonly decks: readonly OnDeck[];
   /** One may be a guest in the haven on whose table one stands; and it is time to go back to one's aircraft from there, for all fly on. */
   readonly hosted: boolean; readonly calls: boolean;
   /** Seconds until all fly on, if that is settled; and who of the others is inside of that haven (see `nameAt`). */
@@ -170,6 +179,10 @@ export function createCompany(o: {
   feat(id: "rescue" | "four" | "load"): void;
   /** The model of a great load; and what is heard of it in this picture: `at` where it is, `tore` one's own rope, `others` somebody else's. */
   build(kind: LoadKind): LoadModel; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void;
+  /** What one says of the trader's ship: whether one's aircraft stands on it, and whether one walks there; and a friend's aircraft, or a friend on foot, brought to where they are on it as one sees it oneself. */
+  deck(): { deck: OnDeck | null; strolls: boolean }; seats(f: Flight, at: OnDeck): void; brings(who: Stroller, at: { x: number; y: number; z: number; yaw: number }): void;
+  /** One's flight clock has been set to the group's by so much more (s). */ slips(by: number): void;
+  /** Where that ship is, how high its deck lies there, and nothing of it if there is none. */ ship(): Pose | null; planks(x: number, z: number, y: number): number;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
   /** One fetches somebody who is stranded; they sit behind one. */
   fetches(): boolean; guest(): boolean;
@@ -182,13 +195,22 @@ export function createCompany(o: {
   let since = 0; // seconds until one may signal again: a horn needs its breath
   let until = 1; // when all fly on, as it was in the last picture (0: that waited for somebody)
   const name = (p: Person | undefined): string => p ? called(p.name, p.seat) : "";
+  /** Whoever is on the trader's ship is where it is in this picture. `heard`: they have just been moved on, those on foot in its own space. */
+  const strolls = new Map<string, { x: number; y: number; z: number; yaw: number }>();
+  let figures: Pilots | null = null; // who has been told of the ship
+  function onDeck(heard: boolean): void {
+    for (const p of crew!.people.values()) { if (p.me) continue; if (p.deck && p.friend) o.seats(p.friend.f, p.deck); if (!p.strolls || !p.walks) { strolls.delete(p.id); continue; } if (heard) { const { x, y, z, yaw } = p.walks; strolls.set(p.id, { x, y, z, yaw }); } const at = strolls.get(p.id); if (at) o.brings(p.walks, at); }
+    if (strolls.size && crowd?.pilots && crowd.pilots !== figures) { figures = crowd.pilots; fromShip(figures, () => strolls.size ? o.ship() : null); }
+  }
+  /** (It sets one's flight clock to that of the group, and the ship must not run away under one.) */
+  function convoyOn(now: number): void { const { f } = o.own(), { t } = f; convoy?.frame(now); if (o.own().f === f && f.t !== t) o.slips(f.t - t); }
   const keeper = (): boolean => !!crew && crew.keeper === crew.me && !!crew.me;
   const others = (): Person[] => crew ? [...crew.people.values()].filter((p) => !p.me && p.friend?.there) : [];
 
   // (Whoever closes the page is gone; whoever only puts it away is not.)
   addEventListener("pagehide", () => crew?.bye());
   // (Pictures stop while one travels or the page is hidden. As long as somebody looks, the others go on hearing of one.)
-  setInterval(() => { const now = performance.now(); if (crew && !document.hidden && now - last > 180) { crew.step(now); convoy?.frame(now); } }, 100);
+  setInterval(() => { const now = performance.now(); if (crew && !document.hidden && now - last > 180) { crew.step(now); onDeck(true); convoyOn(now); } }, 100);
 
   let crowd: Crowd | null = null; // (its shaders are nobody's business who flies alone)
   let clock = 0, origin = { x: 0, z: 0 }, list: (readonly [string, Friend])[] = [], carried: Friend | null = null; // the time of this picture (ms); where the scene's middle was when the others were placed; who they are; whose seat one has
@@ -345,7 +367,7 @@ export function createCompany(o: {
       note = got === "full" ? C.full : got === "rests" ? C.rests : line ? "" : C.unreachable;
       line?.ended?.((why) => { if (mine === opening) { note = why === "full" ? C.full : C.rests; o.tell(note); } });
       if (line) {
-        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, within: o.within, opens: o.opens, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares) }) });
+        crew = createCrew(line, { world: o.world, name: o.name(), seed: 1 + Math.floor(Math.random() * 1e6), hour: o.hour(), ways: waysFrom, greatOn, load: () => convoy?.haul.told() ?? null, heard: (load, ago) => convoy?.haul.hear(load, ago), flight: o.own, afoot: o.afoot, within: o.within, opens: o.opens, state: () => ({ harm: o.course.wounds.at.map((v) => Math.round(v * 50) / 50), spares: Math.max(0, o.course.spares), ...o.deck() }) });
         convoy = createConvoy({ fetches: o.fetches, guest: o.guest, crew, course: o.course, flight: () => o.own().f, put, fell: (at) => roams() ? behind() : strand(at, false), sits: () => { o.mount(true); o.tell(C.toldBack); }, missed: o.missed, stands: () => o.walker(), onLeg: () => { fate = ""; tore = false; if (crew!.shared.leg?.great) o.tell(C.toldLoad); asked = ""; landed = 0; looks = false; look(null); } }); o.told(code);
       }
       dressed = ""; o.dress();
@@ -388,7 +410,7 @@ export function createCompany(o: {
       if (!convoy) return null;
       if (convoy.doing === "down" && convoy.flare < BURNS - 12) return { says: C.skip, act: () => { convoy!.giveIn(); choose(); } };
       // (Not on the table of a haven: there is nowhere to stand there.)
-      if (convoy.doing === "rides" && carried?.f.onSand && !(roams() && !canLeave(carried.f, o.course.table))) return { says: C.dismount, act: () => { const { x, z, heading } = carried!.f; convoy!.alight(); const cs = Math.cos(heading), sn = Math.sin(heading), by = roams() ? 24 : 0; o.strand({ x: x + 5 * cs, z: z + 5 * sn }, { x: x + by * cs, z: z + by * sn, turn: heading }); } };
+      if (convoy.doing === "rides" && carried?.f.onSand && !crew!.people.get(convoy.carrier ?? "")?.deck && !(roams() && !canLeave(carried.f, o.course.table))) return { says: C.dismount, act: () => { const { x, z, heading } = carried!.f; convoy!.alight(); const cs = Math.cos(heading), sn = Math.sin(heading), by = roams() ? 24 : 0; o.strand({ x: x + 5 * cs, z: z + 5 * sn }, { x: x + by * cs, z: z + by * sn, turn: heading }); } };
       return null;
     },
     out() { if (convoy?.doing === "arrived" && crew!.shared.stage === "flies" && convoy.fixed && convoy.voted >= 0) o.course.resume(); },
@@ -399,7 +421,7 @@ export function createCompany(o: {
     },
     get load() { return convoy?.haul.load ?? null; },
     get tows() { const l = convoy?.haul.load; return !!l && l.fate === "carried" && l.up && convoy!.haul.holds && !carried && !watched; },
-    get leads() { return !!crew && keeper() && (crew.shared.stage === "meets" || crew.shared.stage === "over"); }, get roams() { return roams(); }, visit: behind,
+    get leads() { return !!crew && keeper() && (crew.shared.stage === "meets" || crew.shared.stage === "over"); }, get roams() { return roams(); }, get decks() { return others().flatMap((p) => p.deck ? [p.deck] : []); }, get ship(): Roams | null { return crew && roams() ? { ship: crew.shared.ship, keeps: keeper(), seed: crew.shared.seed, past: crew.time(performance.now()) - (crew.shared.leg?.began ?? 0), says(ship: SharedShip) { crew!.change((s) => ({ ...s, ship })); } } : null; }, visit: behind,
     get mates() { return others().filter((p) => p.facts.doing !== "meets").map((p) => { const at = p.facts.doing === "down" && p.walks?.there ? p.walks : p.friend!.f; return { id: p.id, name: called(p.name, p.seat), seat: p.seat, x: at.x, z: at.z, heading: p.friend!.f.heading }; }); },
     setLevel: friends.setLevel, get pilots() { return crowd?.pilots ?? null; },
     get hosted() { return !!convoy?.on && !watched && !carried && (roams() || convoy.doing === "arrived"); },
@@ -419,7 +441,7 @@ export function createCompany(o: {
     begin(now) {
       clock = last = now; if (!crew || !convoy) return;
       const past = Math.min(1, Math.max(0, (now - was0) / 1000)); was0 = now;
-      crew.step(now); convoy.frame(now);
+      crew.step(now); onDeck(true); convoyOn(now);
       // (Pressed while nobody knew who leads, as after a break: done as soon as that is settled.)
       if (wished > 0 && (wished -= past) > 0 && crew.people.has(crew.keeper)) { wished = 0; it.press(); }
       // (Who has fetched whom is written down when all fly on.)
@@ -453,7 +475,7 @@ export function createCompany(o: {
         const p = it.plate(), key0 = p.line + p.go; if (key0 !== dressed) { dressed = key0; o.dress(); }
         return;
       }
-      meeting.show(null);
+      meeting.show(null); onDeck(false);
       const away = new Set(["lost", "rides", "meets", "down"]);
       const held = new Set([convoy.steers]); for (const p of crew.people.values()) if (p.facts.doing === "flies" || p.facts.doing === "lands") held.add(p.facts.of); // (one that somebody else flies now is not there twice)
       list = others().filter((p) => !p.facts.eaten && !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
@@ -474,7 +496,7 @@ export function createCompany(o: {
       if (!title) for (const p of crew.people.values()) if (p.facts.doing === "rides" && p.facts.leg === n) riders.set(p.id, p.facts.of);
       if (convoy.carrier) riders.set(crew.me, convoy.carrier);
       crowd!.show({
-        people: crew.people.values(), flying, riders, me: mine && { ...mine, id: crew.me }, wind: o.wind(f.x, f.z), ground: o.world.ground, t, dt,
+        people: crew.people.values(), flying, riders, me: mine && { ...mine, id: crew.me }, wind: o.wind(f.x, f.z), ground: strolls.size ? (x, z) => { const top = o.planks(x, z, o.ship()?.y ?? 0); return top > -Infinity ? top : o.world.ground(x, z); } : o.world.ground, t, dt,
         burns: (p) => title || p.facts.leg !== n ? -1 : p.me ? convoy!.flare < BURNS ? convoy!.flare || -1 : -1 : p.facts.doing === "down" && p.facts.flare > 0 && t - p.facts.flare < BURNS ? BURNS - (t - p.facts.flare) : -1,
       });
       names(list, title, dt); streaks(f, f.t, title ? 0 : dt); carry(flying, f, t, dt);
