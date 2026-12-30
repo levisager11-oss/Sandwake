@@ -14,7 +14,7 @@ import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, su
 import { rand2 } from "./world/noise";
 import { calmed, newSwell, swell, swellAt } from "./world/swell";
 import { DROPS, keepsOut, newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
-import { FALLS, throat, turnTo } from "./world/whale-moves";
+import { FALLS, LIES, throat, turnTo } from "./world/whale-moves";
 import { BEFORE, clear, deepSand, GRAVEYARD, homeOn, known, wayKnown, YARD } from "./world/whale-way";
 import type { Walker } from "./walk/walker";
 
@@ -172,10 +172,10 @@ export function createWhales(o: {
     threw(f) {
       const m = mind, was = inside > 0, own = !!m && mine(); inside = 0; held = false; if (!m || !was) return; o.dark(false);
       // It has come up to breathe: its back lies in the sand below one, and goes down when one is gone.
-      if (own) { if (m.mood === "bursts" && m.leap) { surfaces(m, m.leap); if (scar) scar.t = max(scar.t, FALLS + 9); } if (m.mood !== "roams") { become(m, "roams"); m.deep = 0.5; m.high = 2; m.speed = 0; } m.sated = 90; m.shut = Infinity; }
-      const x = m.x - sin(m.way) * 24.5, z = m.z + cos(m.way) * 24.5, { heading } = o.flight(); blown = clock; model.fountain(x, o.land(x, z) + 5, z, 1, clock); o.sound("blows", 0, 0);
+      if (own) { if (m.mood === "bursts" && m.leap) { surfaces(m, m.leap); if (scar) scar.t = max(scar.t, FALLS + 9); } if (m.mood !== "roams") { become(m, "roams"); m.deep = LIES; m.high = 2; m.speed = 0; } m.sated = 90; m.shut = Infinity; }
+      const x = m.x - sin(m.way) * 24.5, z = m.z + cos(m.way) * 24.5, { heading } = o.flight(); blown = clock; model.fountain(x, o.land(x, z) + 5, z, 1.7, clock); o.sound("blows", 0, 0);
       // (High up, and a little before it: so one flies over its back and through what it has blown, and sees what that was.)
-      f.x = x - sin(heading) * 80; f.z = z + cos(heading) * 80;
+      f.x = x - sin(heading) * 140; f.z = z + cos(heading) * 140;
     },
     call(does = "roams") {
       const f = o.flight(), on = does === "bursts" ? 90 : 420, x = f.x + sin(f.heading) * on, z = f.z - cos(f.heading) * on; gone(); const m = begin({ x, z, far: 1500, yard: 0, sun: false }, 7 + Math.floor(clock * 10), x, z, f.heading + (does === "bursts" ? 0 : 1.5)); called = true; m.high = does === "roams" ? 9 : 4;

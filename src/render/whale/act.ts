@@ -10,7 +10,7 @@ export type Sand = (x: number, z: number) => number;
 export interface Act {
   /** On to this moment. `far`: how far off one is (m): from afar only what is large is let go. */
   step(m: Mind, b: Body, t: number, dt: number, origin: { x: number; z: number }, ground: Sand): void;
-  /** It breathes out with all its might: a fountain of sand, there. `hard`: 0 to 1. */
+  /** It breathes out with all its might: a fountain of sand, there. `hard`: 0 to 1, and more if it throws somebody out with it. */
   fountain(x: number, y: number, z: number, hard: number, t: number, origin: { x: number; z: number }): void;
 }
 export function createAct(dust: Billows, pours: Pours): Act {
@@ -32,7 +32,7 @@ export function createAct(dust: Billows, pours: Pours): Act {
     placeOn(b, 10, 0, 0, p); pours.bursts(p.x, ground(p.x, p.z) + 1, p.z, 0, 0, 0.8, t, origin);
   }
   return {
-    fountain(x, y, z, hard, t, origin) { pours.bursts(x, y, z, 0, 0, 0.5 + 0.7 * hard, t, origin); for (let k = many(80 * hard + 20); k > 0; k--) { const a = some(0, 2 * PI), v = some(0, 5), up = some(10, 42) * (0.4 + 0.6 * hard); dust.puff(x + some(-2, 2), y + some(0, 2), z + some(-2, 2), sin(a) * v, up, -cos(a) * v, some(1, 2.5), some(6, 15), some(0.5, 0.9), some(4, 14), some(0.2, 0.7)); } },
+    fountain(x, y, z, hard, t, origin) { pours.bursts(x, y, z, 0, 0, 0.5 + 0.7 * hard, t, origin); for (let k = many(80 * hard + 20); k > 0; k--) { const a = some(0, 2 * PI), v = some(0, 5) * max(1, hard), up = some(10, 42) * (0.4 + 0.6 * hard); dust.puff(x + some(-2, 2), y + some(0, 2), z + some(-2, 2), sin(a) * v, up, -cos(a) * v, some(1, 2.5), some(6, 15), some(0.5, 0.9), some(4, 14), some(0.2, 0.7)); } },
     step(m, b, t, dt, origin, ground) {
       const l = m.leap, now = m.been - (l?.swells ?? 0); if (mood !== m.mood) { mood = m.mood; was = now; owed = 0; up = false; } if (dt <= 0) return;
       // Birds sit on the warm side of the dunes. They feel it sooner than anybody else: whoever sees them go up looks at the sand below them.
