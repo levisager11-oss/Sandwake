@@ -89,7 +89,7 @@ void main() {
     if (joint == ${B.TAIL} || joint == ${B.RIGHT} || joint == ${B.LEFT}) { colour = mix(colour, vec3(0.44, 0.415, 0.38) * (0.55 + 0.7 * tone), 0.55 * vMore.w); thin = 0.25 * smoothstep(0.2, 1.0, vMore.z); }
     dull = 0.62 + 0.25 * cavity; shine = 0.045; gloss = 0.22 * (1.0 - crust);
     // Sand: fine dust in every crack; what still lies on its back; and what runs off, in strings and sheets, wherever down is.
-    float up = smoothstep(0.25, 0.95, N.y), rests = uGaze.w * smoothstep(0.50, 0.80, up * 0.8 + 0.6 * (cloud.y - 0.5) + 0.5 * (0.5 - cavity) + 0.25 * crease), dusty = clamp(0.24 + 0.55 * (0.5 - cavity) + 0.30 * crease + 0.12 * up, 0.0, 1.0);
+    float up = smoothstep(0.25, 0.95, N.y), rests = min(uGaze.w * 1.2, 1.0) * smoothstep(0.80, 1.04, up * 0.8 + 0.9 * (cloud.y - 0.5) + 0.7 * (0.5 - cavity) + 0.35 * crease), dusty = clamp(0.24 + 0.55 * (0.5 - cavity) + 0.30 * crease + 0.12 * up, 0.0, 1.0);
     float q0 = round_ / 9.2 + uRoll, a = abs(q0 - 6.2832 * floor(q0 / 6.2832 + 0.5)) * 9.2, runs = s * uFlow.x + a * uFlow.y, across = s * uFlow.y - a * uFlow.x, streams = 0.0;
     if (uFlow.w > 0.01) {
       vec4 one = texture(uVeil, vec2(across / 31.0, (runs - uFlow.z) / 90.0)), two = texture(uVeil, vec2(across / 11.0 + 0.3, (runs - 1.35 * uFlow.z) / 47.0)); float torn = one.x * 0.55 + two.x * 0.25 + 0.55 * (cloud.y - 0.5) + 0.10;

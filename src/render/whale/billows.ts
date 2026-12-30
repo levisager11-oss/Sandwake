@@ -54,12 +54,14 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
         float r = length(vAt); if (r > 0.99) discard;
         // Billows upon billows: large ones, and smaller ones on them; sharp while it is young, drawn out and torn when it is old.
         vec2 at = vAt * (1.55 + 0.6 * vSeed) * mix(vec2(1.0), vec2(1.45, 0.80), vStretch) + vSeed * vec2(311.0, 177.0) + vec2(vOld * 1.1, 0.0); float young = smoothstep(0.30, 0.0, vOld), large = puffs(at), mid_ = puffs(at * 2.3 + 17.0), small = uFine > 0.5 ? puffs(at * 5.1 + 41.0) : 0.5, cloud = large * 0.54 + mid_ * 0.29 + small * 0.17;
+        // (What has hung in the air for a while has no edges any more, and from afar one sees no heads on the heads.)
+        float calm = max(smoothstep(0.06, 0.45, vOld), 0.7 * smoothstep(140.0, 520.0, vFar)); cloud = mix(cloud, 0.47 + 0.34 * (grain(at * 0.8 + 5.0) - 0.5), calm * 0.86); large = mix(large, 0.5, calm * 0.7); mid_ = mix(mid_, 0.5, calm * 0.9);
         float inner = 1.0 - r * r, thick = inner * (0.50 + 1.9 * (cloud - 0.40)) - 0.10 * r, a = smoothstep(0.02, mix(0.62, 0.26 + 0.34 * vStretch, young), thick) * vA; if (a < 0.004) discard; a *= free(vFar, 7.0);
         // Which side of a head is lit is asked a little towards the sun: what stands there keeps the light off.
-        vec2 to = vSun.xy * 0.34; float before = puffs(at + to) * 0.55 + puffs(at * 2.3 + 17.0 + to * 1.6) * 0.45, relief = clamp(0.5 + 1.15 * (large * 0.55 + mid_ * 0.45 - before), 0.0, 1.0);
+        vec2 to = vSun.xy * 0.34; float before = puffs(at + to) * 0.55 + puffs(at * 2.3 + 17.0 + to * 1.6) * 0.45, relief = clamp(0.5 + 1.15 * (1.0 - 0.8 * calm) * (large * 0.55 + mid_ * 0.45 - before), 0.0, 1.0);
         float side = clamp(0.40 * relief + 0.42 * (0.5 + 0.5 * dot(vec3(vAt, sqrt(inner)), vSun)) + 0.42 * cloud, 0.03, 1.3), ahead = max(dot(-vEye, uSunDir), 0.0), glow = 0.16 / pow(max(1.32 - 1.20 * ahead, 0.05), 1.5);
         // Sand in the air: bright towards the sun, brown on its other side, and lit through at its thin edges when the sun stands behind it.
-        vec3 light = vec3(0.800, 0.665, 0.500) * vTone * (uSun * uDim.x * (0.02 + 0.46 * side + glow * (1.0 - 0.8 * a) * 0.85) + (uSky * (0.32 + 0.18 * vUp) + uBounce * (0.16 - 0.12 * vUp)) * uDim.y * (0.40 + 0.95 * cloud));
+        vec3 light = vec3(0.800, 0.690, 0.550) * vTone * (uSun * uDim.x * (0.02 + 0.46 * side + glow * (1.0 - 0.8 * a) * 0.85) + (uSky * (0.32 + 0.18 * vUp) + uBounce * (0.16 - 0.12 * vUp)) * uDim.y * (0.40 + 0.95 * cloud));
         gl_FragColor = vec4(film(light) * a, a);
       }`,
   });
