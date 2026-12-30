@@ -32,6 +32,7 @@ import { createBridges } from "./render/bridges";
 import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
+import { createWading, type Foot as Footing } from "./render/wading";
 import { createStage, type Quality } from "./render/stage";
 import { DAY, type Flown, heldBy, mean, measure, nextFrame, NIGHT, SMOOTH as EVEN, STILL, type Given } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
@@ -152,7 +153,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const storm = createStorm(stage.uniforms, { level: stage.numbers.quality });
   stage.veil = storm.veil;
   const bridges = createBridges(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
-  const places = createPlaces(stage.uniforms, { level: stage.numbers.quality, skins: rocks.skins }), arms = createArms(places.createFind), torch = createTorch(), tracks = createTracks(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
+  const places = createPlaces(stage.uniforms, { level: stage.numbers.quality, skins: rocks.skins }), arms = createArms(places.createFind), torch = createTorch(), tracks = createTracks(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms), splashes = createWading(stage.stirs, tracks, dust);
   let indoors = 0; // how far inside of something the walker is
   /** Whoever has found the six tiles finds the stair beside Varrak open. */
   const allSix = (): boolean => settings.tiles.length === PLACES.length;
@@ -822,9 +823,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Whoever comes to the open stair for the first time hears the slab come to rest, and sees the sand still run.
     if (allSix() ? !settings.stood : trial && !slid) { const door = theStair()?.stair.door, dx = door ? door.x - w.x : 0, dz = door ? door.z - w.z : 0, far = Math.hypot(dx, dz); if (door && far < HEARS) { if (allSix()) { settings.stood = true; save(settings); } slid = true; places.trickles(); sound.rests(far, (dx * Math.cos(w.yaw) + dz * Math.sin(w.yaw)) / Math.max(4, far)); } }
     tread.floor = floorAt(w.x, w.z, w.y); tread.hard = sands.firm(w.x, w.z);
-    // (Firm crust and wood show no prints, and water none for long.)
-    for (const p of w.steps) if (sands.firm(p.x, p.z) >= 0.5) trodden = { x: f.x, z: f.z }; else if (tread.floor === "water") stage.stirs.stir(p.x, p.z, 0.22 + 0.1 * w.pace / 5); else if (tread.floor === "sand") { tracks.step(p); trodden = { x: f.x, z: f.z }; }
-    tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0;
+    // (Firm crust and wood show no prints but wet ones, and water none at all.)
+    for (const p of w.steps) if (sands.firm(p.x, p.z) >= 0.5) trodden = { x: f.x, z: f.z }; else { splashes.step(p, w.pace, tread.floor, w.y + depthAt(w.x, w.y, w.z)); if (tread.floor === "sand") { tracks.step(p); trodden = { x: f.x, z: f.z }; } }
+    tread.indoors = indoors; tread.pace = w.pace; tread.breath = w.breath; tread.slide = w.slide; tread.steps = w.steps.length; tread.deep = w.steps.at(-1)?.deep ?? 0; tread.wet = splashes.soles;
     tread.works = afoot && input.holds && afoot.deed?.able ? afoot.deed.kind : null;
     w.steps.length = 0;
   }
@@ -956,7 +957,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if (flying || e.type === "beat") sound.happen(e);
       if (e.type === "crash") { fell = 0; dust.burst(f.x, f.y, f.z, e.hard); }
       else if (e.type === "scrape") dust.burst(f.x, f.y + 1.5, f.z, e.hard * 0.4);
-      else if (e.type === "touch") { if (e.hard > 1.5) dust.burst(f.x, f.y, f.z, e.hard * 0.6); if (sound.floor === "water") stage.stirs.stir(f.x, f.z, 1.6); }
+      else if (e.type === "touch") { if (e.hard > 1.5) dust.burst(f.x, f.y, f.z, e.hard * 0.6); if (sound.floor === "water") { stage.stirs.stir(f.x, f.z, 1.6); splashes.lands(feet(), f.vx, f.vz, e.hard, sizeOf(f.spec)); } }
       else if (e.type === "breaks") {
         chase.jolt(0.9); dust.burst(f.x, f.y, f.z, 8); advice = T.broken; advised = 8;
         stage.stirs.breaks({ x: f.x, z: f.z, wide: 2.6 * sizeOf(f.spec) + 1.4 }); hole = { x: f.x, z: f.z };
@@ -1067,6 +1068,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- One picture -----------------------------------------------------------------------------
   let width = 0, tall = 0, share = 0, shownAt = 0; // (when this picture is due, by the clock of the browser; 0: nobody has said)
   /** What the salt shows of a flight: rings on the water under the wings, and an aircraft that sits in a hole. */
+  /** Where the two feet of the aircraft are in the world. */
+  const feet = (): Footing[] => { const y = f.y - f.spec.stand, top = y + depthAt(f.x, y, f.z); return ([0, 1] as const).map((k) => { body.foot(k, hitch); return { x: hitch.x + stage.origin.x, y: top, z: hitch.z + stage.origin.z }; }); };
   let onDark = false, swayed = 0; // what the letters stand before, and for how long that has been something else
   let hole: { x: number; z: number } | null = null, ringed = 0;
   function wade(dt: number): void {
@@ -1074,7 +1077,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chase.glass = flying && !course.run.end ? salt.glass : 0; ui.blind = chase.glass > 0.5 && !f.onSand;
     if (hole && Math.hypot(f.x - hole.x, f.z - hole.z) > 700) { hole = null; stage.stirs.breaks(null); }
     if (!flying || dt <= 0) return;
-    sound.floor = floorAt(f.x, f.z, f.y - f.above - f.spec.stand);
+    sound.floor = floorAt(f.x, f.z, course.world.ground(f.x, f.z)); // (not from how high it flies: that is a step old, and in a steep climb water would be taken for sand)
+    if (f.onSand && !f.crashed && sound.floor === "water") splashes.runs(feet(), f.vx, f.vz, big, dt);
     if (salt.bog) {
       const tug = hands.beat > 0.3 && !afoot ? 0.02 * Math.sin(seen.t * 21) : 0;
       seen.y -= 0.62 * big * salt.bog.sunk; seen.roll += (0.075 + tug) * salt.bog.sunk; seen.pitch -= (0.05 - tug) * salt.bog.sunk;
@@ -1084,7 +1088,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       if ((ringed -= dt) < 0) { ringed = 1.1; stage.stirs.stir(f.x + Math.sin(t * 3) * big, f.z + Math.cos(t * 2) * big, 0.5); }
     } else if (sound.floor === "water" && f.above < 12 * big && (ringed -= dt) < 0) {
       ringed = 0.17; const low = 1 - f.above / (12 * big), fast = Math.hypot(f.vx, f.vz);
-      if (fast > 3 || hands.beat > 0.3) stage.stirs.stir(f.x + f.vx * 0.05, f.z + f.vz * 0.05, low * low * (0.35 + 0.5 * f.power));
+      if (fast > 3 && !f.onSand || hands.beat > 0.3) stage.stirs.stir(f.x + f.vx * 0.05, f.z + f.vz * 0.05, low * low * (0.35 + 0.5 * f.power));
     }
   }
   /** The moment between two steps that this picture shows. */

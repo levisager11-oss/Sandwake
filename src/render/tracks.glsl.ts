@@ -7,9 +7,11 @@ import { STORM_AIR_GLSL } from "./storm/air.glsl";
 
 /** Prints are lost to the eye at this distance (m). */
 const FAR = 80;
+/** After so many seconds a wet print has dried. */
+export const DRIES = 20;
 
 export const TRACKS_VERTEX = PLACE_GLSL + STORM_AIR_GLSL + RUIN_SUN_GLSL + /* glsl */`
-in vec4 aShape; // where on its shape (xy); which one, 4 a grain, 5 a breath of dust, 6 where something stands; 1 or -1 for a left or right foot, or the grain's size (m)
+in vec4 aShape; // where on its shape (xy); which one, 4 a grain, 5 a breath of dust, 6 where something stands, 7 a drop of water, from 8 on a wet foot; 1 or -1 for a left or right foot, or the grain's size (m)
 in vec4 aLie;   // a print: its direction (sin, cos), the slope of the sand; a grain: its speed (m/s), and how the sand falls off below it
 in vec3 aLife;  // when it came to be; how deep it is or how long it lasts (s); the grain's own number
 uniform float uNow, uShadeOn;
@@ -39,6 +41,22 @@ void main() {
     vPos = at;
     // Its place is that of the sand, only its depth is drawn towards the eye: it neither flickers nor sinks in.
     gl_Position = vLit.z <= 0.0 && aShape.z < 2.5 || age > ${LASTS.toFixed(1)} ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(at);
+    return;
+  }
+  if (aShape.z > 7.5) {
+    // (How wet it still is. It dries at first quickly and then for long.)
+    float left = 1.0 - age / ${DRIES.toFixed(1)}; vPos = at;
+    vLit.z = aLife.y * left * (1.0 - smoothstep(18.0, 40.0, distance(at, uEye)));
+    gl_Position = left <= 0.0 || vLit.z <= 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : onGround(at);
+    return;
+  }
+  if (aShape.z > 6.5) {
+    // A drop flies its bow and is gone in the water. A camera sees it as a short streak, drawn out along its way.
+    vec3 v = vec3(aLie.x, aLie.y - 9.8 * age, aLie.z), p = at + vec3(aLie.x, aLie.y - 4.9 * age, aLie.z) * age; vec4 seen = viewMatrix * vec4(p, 1.0);
+    vec2 goes = (viewMatrix * vec4(v, 0.0)).xy / 110.0; float far = max(length(goes), 1e-4), least = -seen.z * 0.0009, size = aShape.w * 0.5, wide = max(size, least);
+    goes /= far; seen.xy += goes * aShape.y * (wide + 0.5 * far) + vec2(-goes.y, goes.x) * aShape.x * wide;
+    vLit.z = min(1.0, size / least) * (0.55 + 0.45 * size / (size + 0.5 * far)); vPos = p; vLie.x = aLife.z;
+    gl_Position = age < 0.0 || age > aLife.y || p.y < at.y - 0.05 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * seen;
     return;
   }
   if (aShape.z > 5.5) {
@@ -82,6 +100,21 @@ void main() {
   vec3 v = normalize(uEye - vPos);
   vec2 dx = dFdx(vAt) * vec2(${1 / SHAPES}, 1.0), dy = dFdy(vAt) * vec2(${1 / SHAPES}, 1.0);
   float sun = vLit.x * uDirect * figureSun(vPos);
+  if (vKind.x > 7.5) {
+    // Water that a foot has left on the crust: it stands longest where the foot pressed hardest, and dries from the edges in. Wet salt is darker, and seen flat it shines with the sky.
+    vec4 s = textureGrad(uPrints, vec2((clamp(vKind.y > 0.0 ? vAt.x : 1.0 - vAt.x, 0.004, 0.996) + vKind.x - 8.0) / ${SHAPES}.0, vAt.y), dx, dy);
+    float wet = vLit.z, held = smoothstep(0.53, 0.37, s.x), on = smoothstep(0.55 - 0.65 * wet, 1.0 - 0.65 * wet, held) * smoothstep(0.0, 0.30, wet), flat_ = 1.0 - clamp(v.y, 0.0, 1.0);
+    float sheen = on * (0.05 + 0.55 * flat_ * flat_ * flat_);
+    oColour = vec4(around(normalize(vec3(-v.x, 0.35, -v.z))) * 1.6 * sheen, (1.0 - 0.46 * on) * (1.0 - sheen));
+    return;
+  }
+  if (vKind.x > 6.5) {
+    // Drops: clear, so they show the sky and the bright ground upside down, and glitter where the sun stands behind them.
+    float r = dot(vAt, vAt), a = vLit.z * smoothstep(1.0, 0.35, r);
+    float behind = max(dot(-v, uLamp), 0.0), glints = pow(behind, 6.0) * 2.2 + 0.55 * step(0.62, vLie.x) + 0.10;
+    oColour = vec4((around(vec3(0.0, 1.0, 0.0)) * (0.9 + 0.8 * vLie.x) + uSunLight * sun * glints) * a, 1.0 - 0.75 * a);
+    return;
+  }
   if (vKind.x > 5.5) {
     // Hardly any light gets in between the sand and what stands on it.
     oColour = vec4(0.0, 0.0, 0.0, 1.0 - 0.72 * vLit.z * (1.0 - smoothstep(0.30, 1.0, length(vAt))));
