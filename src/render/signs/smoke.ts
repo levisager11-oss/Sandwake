@@ -9,7 +9,7 @@ import { CLEAR_GLSL } from "../sky";
 
 /** Columns at once; puffs of each, tongues of its fire; and glints at once. */
 export const COLUMNS = 4, GLINTS = 6;
-const PUFFS = 84, NEW = 24, TONGUES = 7, EACH = PUFFS + TONGUES + 2;
+const PUFFS = 96, NEW = 40, TONGUES = 8, EACH = PUFFS + TONGUES + 2;
 /** How long a puff lives (s), and the young ones among them, that close the column near the fire. */
 const LASTS = 46, YOUNG = 9;
 
@@ -49,13 +49,13 @@ void main() {
   if (aKind < 0.5) {
     bool young = aSeed.z > 1.0; float life = young ? ${YOUNG.toFixed(1)} : ${LASTS.toFixed(1)}, k = fract(aSeed.y + uTime / life), age = k * life;
     // It rises fast over the fire and slower above, and the wind has more and more of it; what throws one puff about throws its neighbours too.
-    float y = 0.35 + 3.3 * age * (1.0 - 0.0052 * age), born = uTime - age, wild = 0.16 * pow(age, 0.9);
+    float y = 0.75 + (2.9 * age + 0.9 * (1.0 - exp(-age))) * (1.0 - 0.0048 * age), born = uTime - age, wild = 0.16 * pow(age, 0.9);
     vec2 side = vec2(-uDrift.y, uDrift.x), bent = uDrift * (0.55 * age + 0.030 * age * age) + side * wild * (1.5 * sin(born * 0.31 + float(i) * 2.1) + 0.8 * sin(born * 0.83 + 1.7)) + uDrift * wild * 1.1 * sin(born * 0.47 + 4.0) + (vec2(aSeed.x, fract(aSeed.x * 37.3)) - 0.5) * 0.22 * age;
     vec3 p = foot.xyz + vec3(bent.x, y, bent.y) * grown;
-    float size = (0.26 + 0.24 * pow(age, 0.92)) * (0.8 + 0.4 * aSeed.x) * wide_, turn = aSeed.x * 40.0 + age * (aSeed.x - 0.5) * 0.4, c = cos(turn), s = sin(turn); vec4 mv = viewMatrix * vec4(p, 1.0);
+    float size = (0.22 + 0.34 * pow(age, 0.84)) * (0.8 + 0.4 * aSeed.x) * wide_, turn = aSeed.x * 40.0 + age * (aSeed.x - 0.5) * 0.4, c = cos(turn), s = sin(turn); vec4 mv = viewMatrix * vec4(p, 1.0);
     mv.xy += mat2(c, s, -s, c) * position.xy * size; vFar = -mv.z; vec3 e = cameraPosition - p; vEye = e / max(length(e), 0.1);
     vec3 sun = mat3(viewMatrix) * uSunDir; vSun = vec3(mat2(c, -s, s, c) * sun.xy, sun.z); vHot = how.z * exp(-y / (2.0 + 6.0 * uNight)) * (0.75 + 0.25 * sin(uTime * 9.0 + float(i))); vOld = k * (young ? 0.25 : 1.0);
-    vA *= (young ? 0.34 * smoothstep(1.0, 0.45, k) : 0.36 * smoothstep(0.05, 0.15, k) * pow(1.0 - k, 1.2)) * smoothstep(0.0, 0.03, k) * mix(1.0, 0.55, step(2.0, how.y));
+    vA *= (young ? 0.24 * smoothstep(1.0, 0.45, k) * smoothstep(0.0, 1.2, age) : 0.36 * smoothstep(0.05, 0.15, k) * pow(1.0 - k, 1.2)) * smoothstep(0.0, 0.03, k) * mix(1.0, 0.55, step(2.0, how.y));
     vA *= unveiled(p) * smoothstep(0.35 * size + 0.3, 1.5 * size + 1.0, vFar) * pow(clear(cameraPosition.y, p.y, length(e) * 0.7).g, 0.8); vThrough = vec4(size, 0.0, 0.0, how.x);
     if (vA > 0.004) gl_Position = projectionMatrix * mv;
     return;
@@ -63,9 +63,9 @@ void main() {
   vA *= how.z * unveiled(foot.xyz); if (vA < 0.01) return;
   if (aKind < 1.5) {
     // Tongues that shoot up and tear off, never two alike.
-    float beat = uTime * (1.7 + 1.1 * aSeed.x) + aSeed.y * 7.0, k = fract(beat), n = floor(beat), a = 6.2832 * fract(n * 0.618 + aSeed.x), high = (0.42 + 0.5 * fract(n * 0.377 + aSeed.y)) * (0.55 + 0.45 * sin(k * 3.14159));
-    vec3 p = foot.xyz + vec3(cos(a) * 0.13, 0.05 + 0.24 * k + high * 0.5, sin(a) * 0.13); p.xz += uDrift * high * 0.22 * (position.y + 1.0);
-    vec4 mv = viewMatrix * vec4(p, 1.0); mv.x += position.x * (0.17 + 0.10 * aSeed.z); mv.y += position.y * high * 0.62; vFar = -mv.z; vHot = 1.0 - k; if (off > 260.0) return; gl_Position = projectionMatrix * mv; vA *= 1.0 - 0.6 * k * k; return;
+    float beat = uTime * (1.7 + 1.1 * aSeed.x) + aSeed.y * 7.0, k = fract(beat), n = floor(beat), a = 6.2832 * fract(n * 0.618 + aSeed.x), high = (0.24 + 0.40 * fract(n * 0.377 + aSeed.y)) * (0.45 + 0.55 * sin(k * 3.14159));
+    vec3 p = foot.xyz + vec3(cos(a) * 0.15, 0.04 + 0.16 * k + high * 0.5, sin(a) * 0.15); p.xz += uDrift * high * 0.22 * (position.y + 1.0);
+    vec4 mv = viewMatrix * vec4(p, 1.0); mv.x += position.x * (0.12 + 0.09 * aSeed.z); mv.y += position.y * high * 0.62; vFar = -mv.z; vHot = 1.0 - k; if (off > 260.0) return; gl_Position = projectionMatrix * mv; vA *= (1.0 - 0.7 * k * k) * mix(0.42, 0.85, uNight); return;
   }
   vec4 mv = viewMatrix * vec4(foot.xyz + vec3(0.0, 0.5, 0.0), 1.0); float flicker = 0.84 + 0.10 * sin(uTime * 11.0 + float(i) * 3.0) + 0.08 * sin(uTime * 23.7);
   if (aKind < 2.5) { float wide = max(0.9 + 1.6 * uNight, off * (0.0030 + 0.0125 * uNight)); mv.xy += position.xy * wide; vFar = -mv.z; vA *= flicker * mix(0.16, 0.62, uNight); gl_Position = projectionMatrix * mv; return; }

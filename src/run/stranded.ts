@@ -12,15 +12,17 @@ export type Mood =
   /** At the haven: down again, over to whoever comes to meet them, before them, a wave to the pilot, and in. */
   | "leaves" | "goes" | "greets" | "waves" | "home" | "gone";
 /** The aircraft one is fetched with, as it is just now: where its zero point is, the oval it takes up on the sand, and the middle of its second seat, all in the world. */
-export interface Hull { x: number; z: number; heading: number; long: number; wide: number; back: number; hip: { x: number; z: number }; vx: number; vz: number; above: number; /** It stands still on its feet. */ stands: boolean; /** Somebody sits there already. */ taken?: boolean }
+export interface Hull { x: number; z: number; heading: number; long: number; wide: number; back: number; hip: { x: number; z: number }; vx: number; vz: number; above: number; /** It stands still on its feet. */ stands: boolean; /** Somebody sits there already. */ taken?: boolean; /** How long it takes to climb up to that seat (s), see climb.ts. */ climbs?: number }
+/** (Where nobody says how long.) */
+export const CLIMBS = 3.3;
 export interface Stranded { camp: Camp; ground: Ground; w: Walker; mood: Mood; /** For how long (s). */ been: number; /** Seconds since the flare went up; -1: not yet. */ lit: number; /** On which side of the aircraft they climb up: 1 the right one. */ side: 1 | -1; /** So long nobody has been near (s). */ alone: number }
 
 /** From so near an aircraft is worth a flare, and from so near one waves (m); from so far they run to where it stands. */
 export const SEES = 1200, WAVES = 520, RUNS = 240;
-/** Climbing up or down takes so long (s), and before their own legs somebody keeps so much room (m). */
-export const CLIMBS = 2.4;
 /** Right beside the hull: so far from where it is solid (m). */
 const BESIDE = 0.12, ROOM = 0.35;
+/** They climb up a little behind the seat (m): there the wing lies lower. */
+export const BEHIND = 0.3;
 /** From the fire they sit so far away (m), with the wind at their back. */
 const FIRE = 1.45;
 
@@ -35,7 +37,7 @@ export const become = (s: { mood: Mood; been: number }, mood: Mood): void => { i
 
 /** Where one stands to climb up on one side of it: right beside the hull, level with the seat. */
 export function footOf(h: Hull, side: number): { x: number; z: number } {
-  const s = Math.sin(h.heading), c = Math.cos(h.heading), a = (h.hip.x - h.x) * s - (h.hip.z - h.z) * c, far = clamp((a + h.back) / (h.long + ROOM), -0.9, 0.9), out = (h.wide + ROOM) * Math.sqrt(1 - far * far) + BESIDE;
+  const s = Math.sin(h.heading), c = Math.cos(h.heading), a = (h.hip.x - h.x) * s - (h.hip.z - h.z) * c - BEHIND, far = clamp((a + h.back) / (h.long + ROOM), -0.9, 0.9), out = (h.wide + ROOM) * Math.sqrt(1 - far * far) + BESIDE;
   return { x: h.x + s * a + c * out * side, z: h.z - c * a + s * out * side };
 }
 /** The aircraft itself as something nobody walks through. */
@@ -75,7 +77,7 @@ export function strandedStep(s: Stranded, h: Hull | null, y: number, world: Unde
       // (Whoever has got no nearer for a while tries the other side.)
       if (s.been > 80) { s.side = s.side > 0 ? -1 : 1; s.been = 0; } break;
     }
-    case "boards": if (s.been >= CLIMBS || h && !h.stands) become(s, "rides"); w.t += dt; break;
+    case "boards": if (s.been >= (h?.climbs ?? CLIMBS) || h && !h.stands) become(s, "rides"); w.t += dt; break;
     default: w.t += dt;
   }
 }
@@ -92,13 +94,13 @@ export const holds = (s: Stranded | null, after: number): boolean => !!s && (s.m
 // --- At the haven ---------------------------------------------------------------------------------
 
 /** One who is brought home, and one of their own who comes out to meet them. `on`: which aircraft stands there; `gate`: the middle of the gate, and the place before it. */
-export interface Homecoming { one: { w: Walker; mood: Mood; been: number }; kin: { w: Walker; mood: Mood; been: number }; side: 1 | -1; meet: { x: number; z: number }; gate: { x: number; z: number; atX: number; atZ: number } }
+export interface Homecoming { /** How long they take to climb down (s). */ climbs: number; one: { w: Walker; mood: Mood; been: number }; kin: { w: Walker; mood: Mood; been: number }; side: 1 | -1; meet: { x: number; z: number }; gate: { x: number; z: number; atX: number; atZ: number } }
 /** `table`: the middle of the table. */
 export function comesHome(h: Hull, gate: Homecoming["gate"], world: Pick<Underfoot, "ground">): Homecoming {
   // On the side of the gate, and half way there; but never so near the hull that a wing hangs over them.
   const g = (gate.x - h.x) * Math.cos(h.heading) + (gate.z - h.z) * Math.sin(h.heading), side = g >= 0 ? 1 : -1, foot = footOf(h, side), l = Math.hypot(gate.x - foot.x, gate.z - foot.z) || 1, u = clamp(0.45, Math.min(0.8, 4.5 / l), 0.8);
   const one = newWalker(foot.x, foot.z, h.heading + (side > 0 ? -Math.PI / 2 : Math.PI / 2), world), kin = newWalker(gate.atX, gate.atZ, Math.atan2(gate.x - gate.atX, -(gate.z - gate.atZ)), world);
-  return { one: { w: one, mood: "leaves", been: 0 }, kin: { w: kin, mood: "goes", been: 0 }, side, meet: { x: foot.x + (gate.x - foot.x) * u, z: foot.z + (gate.z - foot.z) * u }, gate };
+  return { climbs: h.climbs ?? CLIMBS, one: { w: one, mood: "leaves", been: 0 }, kin: { w: kin, mood: "goes", been: 0 }, side, meet: { x: foot.x + (gate.x - foot.x) * u, z: foot.z + (gate.z - foot.z) * u }, gate };
 }
 const GREETS = 3.4, FAREWELL = 4.2, APART = 0.42;
 /** One step of it. `h`: the aircraft that has brought them, for as long as it stands there. */
@@ -110,7 +112,7 @@ export function homeStep(c: Homecoming, h: Hull | null, eyes: { x: number; y: nu
     const { w } = p, in0 = Math.hypot(w.x - gate.x, w.z - gate.z) < 0.9 || Math.hypot(w.x - gate.atX, w.z - gate.atZ) < 2.4;
     if (goTo(w, in0 ? gate.atX : gate.x - az * aside, in0 ? gate.atZ : gate.z + ax * aside, false, world, in0 ? [] : solids, dt) < 0.6 && in0) become(p, "gone");
   };
-  if (one.mood === "leaves") { one.w.t += dt; if (one.been >= CLIMBS) become(one, "goes"); }
+  if (one.mood === "leaves") { one.w.t += dt; if (one.been >= c.climbs) become(one, "goes"); }
   else if (one.mood === "goes") { if (goTo(one.w, meet.x - ax * APART, meet.z - az * APART, false, world, solids, dt) < 0.3) { if (kin.mood === "greets") become(one, "greets"); else look(one.w, kin.w.x, kin.w.y + 1.6, kin.w.z, world, solids, 0); } }
   else if (one.mood === "greets") { look(one.w, kin.w.x, kin.w.y + 1.6, kin.w.z, world, solids, dt); if (one.been > GREETS) become(one, "waves"); }
   else if (one.mood === "waves") { look(one.w, eyes.x, eyes.y, eyes.z, world, solids, dt, 3.2); if (one.been > FAREWELL) become(one, "home"); }

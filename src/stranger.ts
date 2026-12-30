@@ -14,7 +14,8 @@ import type { LandscapeStage } from "./render/stage";
 import type { Tracks } from "./render/tracks";
 import { calling, flies, goesUp, SHINES, trapStep, type Call, type Trap } from "./run/flares";
 import { landingBy, lineOf, lookBeside, type By, type Camp, type Line } from "./run/rescue";
-import { become, CLIMBS, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
+import { climbing, slope, wayUp } from "./run/climb";
+import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
 import { LIFTS, SLOW } from "./run/together";
 import type { Solid, Walker } from "./walk/walker";
 import type { Haven } from "./world/havens";
@@ -90,7 +91,7 @@ export function createStrangers(o: {
   function settle(body: Model): boolean { if (!body.berth) return false; body.berth(berth); const e = body.group.matrixWorld; for (const v of [berth.hip, berth.eye, ...berth.grips]) { v.applyMatrix4(e); v.x += stage.origin.x; v.z += stage.origin.z; } return true; }
   function hull(f: Flight, kind: Craft, body: Model | null, taken: boolean): Hull {
     const there = !!body && settle(body), sn = Math.sin(f.heading), cs = Math.cos(f.heading);
-    return { x: f.x, z: f.z, heading: f.heading, ...footprint(kind), hip: there ? { x: berth.hip.x, z: berth.hip.z } : { x: f.x - sn * 0.6, z: f.z + cs * 0.6 }, vx: f.vx, vz: f.vz, above: f.above, stands: f.onSand && f.rest > 0.9 && !f.crashed, taken };
+    return { x: f.x, z: f.z, heading: f.heading, ...footprint(kind), hip: there ? { x: berth.hip.x, z: berth.hip.z } : { x: f.x - sn * 0.6, z: f.z + cs * 0.6 }, vx: f.vx, vz: f.vz, above: f.above, climbs: wayUp(kind, there ? berth.hip.y - f.y + f.spec.stand : f.spec.stand, footprint(kind).wide).lasts, stands: f.onSand && f.rest > 0.9 && !f.crashed, taken };
   }
   const mine = (): Hull => hull(o.flight(), o.kind(), o.body(), !!o.taken?.());
   /** The aircraft of whoever carries them, or the nearest one; and whose that is ("" for one's own). */
@@ -181,23 +182,27 @@ export function createStrangers(o: {
       const far = s ? Math.hypot(s.w.x - f.x, s.w.z - f.z) : home ? 0 : Infinity; if (far < READY || call || course.guest || o.on() && course.run.end === "landed") fetch();
       const shown: (Shown | null)[] = [null, null, null, null], air = o.wind(f.x, f.z);
       const pose = (w: Walker, more: Partial<PilotPose> = {}): PilotPose => ({ x: w.x, y: w.y, z: w.z, yaw: w.yaw, pitch: w.pitch, pace: w.pace, gait: w.gait, slide: w.slide, breath: w.breath, wind: air, deed: "none", done: 0, ...more });
-      /** Climbing up (`u` 0 to 1) or down, or sitting there: on whose aircraft, and where the seat is. */
-      const seated = (w: Walker, body: Model, g: Flight, u: number): PilotPose => {
-        out.set(body, u >= 1); if (!settle(body)) return pose(w); const { hip, grips: [a, b] } = berth, faces = g.heading + Math.PI;
-        if (u < 1) return pose(w, { pace: 0, deed: "board", done: u, at: { x: hip.x, y: hip.y, z: hip.z }, faces, seat: 0.4 });
+      /** Climbing up (`u` 0 to 1) or down on the side `side` of somebody's aircraft (climb.ts), or sitting there. */
+      const seated = (w: Walker, colour: number, body: Model, g: Flight, k: Craft, side: number, u: number): Shown => {
+        out.set(body, u >= 1); if (!settle(body)) return { colour, pose: pose(w) }; const { hip, grips: [a, b] } = berth, faces = g.heading + Math.PI, sn = Math.sin(g.heading), cs = Math.cos(g.heading), base = g.y - g.spec.stand;
+        if (u < 1) {
+          const { wide } = footprint(k), up = wayUp(k, hip.y - base, wide), ahead = (hip.x - g.x) * sn - (hip.z - g.z) * cs - BEHIND, c = climbing(up, hip.y - base, wide + 0.47, u), there = (far0: number, high: number): { x: number; y: number; z: number } => ({ x: g.x + cs * far0 * side + sn * ahead, y: base + high, z: g.z + sn * far0 * side - cs * ahead });
+          const on = c.part === "up" ? { x: w.x, y: w.y, z: w.z } : there(c.out, c.high), to = c.part === "over" ? { x: hip.x, y: hip.y, z: hip.z } : there(c.to[0], c.to[1]), yaw = g.heading - side * Math.PI / 2;
+          return { colour, pose: pose(w, { ...on, yaw, pitch: 0, pace: c.part === "along" ? 1.2 : 0, gait: u * 16, slide: 0, climbs: true, deed: c.part === "along" ? "mend" : "board", done: c.done, at: to, faces: c.part === "over" ? faces : yaw, seat: 0.4 }), ground: c.part === "up" ? undefined : (x, z) => base + slope(up, Math.abs((x - g.x) * cs + (z - g.z) * sn)) };
+        }
         // Both hands hold on, and the body leans against the bend; now and then they look down, or back to where they have been.
         const bend = Math.max(-0.22, Math.min(0.22, g.headingRate * 0.16)), look = 0.9 * Math.sin(t * 0.19) * Math.sin(t * 0.071 + 1);
-        return pose(w, { x: hip.x, y: hip.y, z: hip.z, yaw: faces + look, pitch: -0.12 + 0.1 * Math.sin(t * 0.13), pace: 0, gait: 0, slide: 0, wind: { x: air.x - g.vx, z: air.z - g.vz }, deed: "sit", done: g.onSand && g.rest > 0.9 ? 0.35 : 1, faces, seat: 0.4, up: -g.pitch, roll: -g.roll + bend, at: { x: a.x, y: a.y, z: a.z }, also: { x: b.x, y: b.y, z: b.z } });
+        return { colour, pose: pose(w, { x: hip.x, y: hip.y, z: hip.z, yaw: faces + look, pitch: -0.12 + 0.1 * Math.sin(t * 0.13), pace: 0, gait: 0, slide: 0, wind: { x: air.x - g.vx, z: air.z - g.vz }, deed: "sit", done: g.onSand && g.rest > 0.9 ? 0.35 : 1, faces, seat: 0.4, up: -g.pitch, roll: -g.roll + bend, at: { x: a.x, y: a.y, z: a.z }, also: { x: b.x, y: b.y, z: b.z } }) };
       };
       if (s) {
         const { w, mood, been } = s, q = carrier ? others().find((p) => p.id === carrier) ?? null : null, body = carrier ? q?.body ?? null : o.body(), g = q?.f ?? f;
-        if ((mood === "boards" || mood === "rides") && body) shown[0] = { colour: dye, pose: seated(w, body, g, mood === "rides" ? 1 : Math.min(0.999, been / CLIMBS)) };
+        if ((mood === "boards" || mood === "rides") && body) shown[0] = seated(w, dye, body, g, q?.kind ?? o.kind(), s.side, mood === "rides" ? 1 : Math.min(0.999, been / wayUp(q?.kind ?? o.kind(), 0, 0).lasts));
         else if (mood === "sits") shown[0] = { colour: dye, pose: pose(w, { deed: "sit", seat: 0, faces: w.yaw, y: w.y + 0.02 }) };
         else if (far < DRAWN) { const waves = mood === "stands" && s.lit > 2 && far < WAVES && been > 1.4 && been % 8.5 < 5.6; shown[0] = { colour: dye, pose: pose(w, waves ? { deed: "wave", done: 1 } : {}) }; if (mood === "runs" && body && Math.hypot(w.x - g.x, w.z - g.z) < 14) out.set(body, false); }
       }
       if (home) {
         const { c, by, h } = home, q = by ? others().find((p) => p.id === by) ?? null : null, body = by ? q?.body ?? null : o.body(), g = q?.f ?? f, { one, kin } = c, both = (p: { w: Walker; mood: Mood }, w: Walker): PilotPose => p.mood === "greets" && w.pace < 0.4 && Math.hypot(w.x - p.w.x, w.z - p.w.z) < 1.3 ? pose(p.w, { deed: "mend", done: 1, at: { x: w.x, y: h.table.top + 1.36, z: w.z } }) : pose(p.w, p.mood === "waves" ? { deed: "wave", done: 1 } : {});
-        if (one.mood !== "gone") shown[0] = { colour: home.dye, pose: one.mood === "leaves" && body ? seated(one.w, body, g, Math.max(0, Math.min(0.999, 1 - one.been / CLIMBS))) : both(one, kin.w) };
+        if (one.mood !== "gone") shown[0] = one.mood === "leaves" && body ? seated(one.w, home.dye, body, g, q?.kind ?? o.kind(), c.side, Math.max(0, Math.min(0.999, 1 - one.been / c.climbs))) : { colour: home.dye, pose: both(one, kin.w) };
         if (kin.mood !== "gone") shown[1] = { colour: home.kin, pose: both(kin, one.w) };
       }
       // The second seat folds out while somebody comes, and in again when they have gone. (A friend's seat is the crowd's business.)

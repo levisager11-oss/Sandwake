@@ -7,7 +7,7 @@ import { DOWN } from "./wanderer";
 
 export interface Staff { /** Which way it points, up from the fist, in the space of whoever holds it; and that is where it has got to. */ x: number; y: number; z: number; /** 1: it does not lie in the fist but where `at` is. */ free: number; at: [number, number, number]; there: boolean }
 export const newStaff = (): Staff => ({ x: 0, y: 1, z: 0, free: 0, at: [0, 0, 0], there: false });
-interface Doing { deed: Deed; done: number; pace: number; gait: number; seat: number; aloft: boolean; /** How high the ground is at a place of its own space, over where it stands (m). */ low(x: number, z: number): number }
+interface Doing { deed: Deed; done: number; pace: number; gait: number; seat: number; aloft: boolean; climbs: boolean; /** How high the ground is at a place of its own space, over where it stands (m). */ low(x: number, z: number): number }
 
 const want = [0, 1, 0], o = ARMS + LIMB;
 /** Towards where it is to point, and the left hand with it. */
@@ -16,9 +16,9 @@ export function holdStaff(s: Staff, w: Doing, v: Pose, dt: number): void {
   if (w.deed === "sit" && w.aloft) {
     // Behind a pilot: upright beside the left knee, its foot on the rest, clear of the hands that hold on.
     want[0] = -0.10; want[1] = 1; want[2] = 0.30; free = 1; s.at[0] = -0.255; s.at[1] = DOWN * 0.62 - w.seat + 0.03; s.at[2] = -0.20;
-  } else if (w.deed === "board") {
-    // Up with it first, over the rim, and then down beside the seat.
-    const u = clamp(w.done, 0, 1); want[0] = -0.25; want[1] = 1; want[2] = -0.5 + 0.8 * u; free = 0;
+  } else if (w.deed === "board" || w.climbs) {
+    // It goes up in the hand that holds on, slanting, clear of the head, and at last down beside the seat.
+    const u = w.climbs ? 0 : clamp(w.done, 0, 1); want[0] = -0.55; want[1] = 1; want[2] = -0.35 + 0.65 * u; free = 0;
   } else if (w.deed === "sit") {
     // By the fire: its foot in the sand before them, its head beside the left shoulder.
     const tx = 0.12, tz = -0.52, ty = w.low(tx, tz); want[0] = v[o] + 0.02 - tx; want[1] = v[o + 1] + 0.02 - ty; want[2] = v[o + 2] - 0.04 - tz;

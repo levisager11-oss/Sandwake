@@ -39,6 +39,8 @@ export interface PilotPose {
   also?: { x: number; y: number; z: number };
   /** "sit" in something that leans: how far the front of the seat has risen, and its right side gone down (radians). Of an aircraft whose nose rises by `p` and whose right wing is down by `r`, a seat that looks back leans by -p and -r. */
   up?: number; roll?: number;
+  /** Both hands are needed: whoever has a stick does not lean on it. */
+  climbs?: boolean;
 }
 export interface Shown {
   pose: PilotPose;
@@ -46,6 +48,8 @@ export interface Shown {
   colour: number;
   /** How bright the flare burns that it holds up, 0 to 1 (1 if nothing is said). */
   flare?: number;
+  /** What it stands on, if that is not what all others stand on: the wing of an aircraft. */
+  ground?: Ground;
 }
 export interface Pilots {
   ready: Promise<void>;
@@ -92,7 +96,7 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   // (However the seat leans, the eyes look where they look.)
   if (sits && (p.up || p.roll)) { const l = Math.cos(p.pitch), x = Math.sin(p.yaw) * l, y = Math.sin(p.pitch), z = -Math.cos(p.yaw) * l, a = T[0] * x + T[1] * y + T[2] * z, b = T[3] * x + T[4] * y + T[5] * z, d = T[6] * x + T[7] * y + T[8] * z; task.yaw = Math.atan2(a, -d); task.pitch = Math.asin(Math.max(-1, Math.min(1, b))); }
   if (p.deed !== "none") act(p.deed, p.done, gait, task, v, bones);
-  if (o.staff) holdStaff(o.staff, { deed: p.deed, done: p.done, pace: whole ? 0 : p.pace, gait: p.gait, seat: task.seat, aloft: sits && task.seat > 0.1, low: (x, z) => ground(p.x + x * c - z * s, p.z + x * s + z * c) - p.y }, v, dt);
+  if (o.staff) holdStaff(o.staff, { deed: p.deed, done: p.done, pace: whole ? 0 : p.pace, gait: p.gait, seat: task.seat, aloft: sits && task.seat > 0.1, climbs: !!p.climbs, low: (x, z) => ground(p.x + x * c - z * s, p.z + x * s + z * c) - p.y }, v, dt);
   // From one thing to the next: what was seen last, as it lies in the new place, fades into what is wanted now.
   if (o.there && p.deed !== o.deed) {
     const turn = near(o.yaw - yaw), k = Math.cos(turn), l = Math.sin(turn), mx = (o.x - p.x) * c + (o.z - p.z) * s, mz = -(o.x - p.x) * s + (o.z - p.z) * c, my = o.y - p.y, w = o.shown;
@@ -188,7 +192,7 @@ export function createPilots(sand: Record<string, IUniform>, wanderer = false): 
         if (!it) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
         const p = it.pose, dx = p.x - origin.x - e[12], dy = p.y + 1 - e[13], dz = p.z - origin.z - e[14], far = Math.hypot(dx, dy, dz) / lens;
         if (far > GONE * 1.1) { o.there = false; o.gait.fresh = true; o.swing.there = false; continue; }
-        step(o, p, it.flare ?? 1, ground, dt, far < 160);
+        step(o, p, it.flare ?? 1, it.ground ?? ground, dt, far < 160);
         tell(o, data, n, origin.x, origin.z, colour.set(it.colour), n);
         if (o.flare > 0) { spot(o, FLARE, 0, there); flares[n].set(there.x - origin.x, there.y, there.z - origin.z, o.flare * (0.9 + 0.2 * Math.sin(t * 31) * Math.sin(t * 17.3))); }
         // Behind the eye, or beside what it sees, nobody is drawn.

@@ -75,7 +75,7 @@ export function createSigns(stage: LandscapeStage): Signs {
         const at = out(p, 0, -1.2), gy = height(at.x, at.z) + moundAt(at.x, at.z) + 1.25, ex = cam.x + origin.x - at.x, ey = cam.y - gy, ez = cam.z + origin.z - at.z, l = Math.hypot(ex, ey, ez), much = glintOf(p, sun, ex / l, ey / l, ez / l) * smooth(GLINT, GLINT - 900, far) * smooth(60, 160, far); if (much > 0.01) glints[n++] = { x: at.x, y: gy, z: at.z, much };
       }
       // How much a flame counts beside the light there is.
-      const { sun: s, sky: q } = light, there = (0.3 * s.r + 0.59 * s.g + 0.11 * s.b) * Math.max(0.05, sun.y) * dim.sun + (0.3 * q.r + 0.59 * q.g + 0.11 * q.b) * dim.sky, night = 1 - smooth(0.04, 0.9, there);
+      const { sun: s, sky: q } = light, there = (0.3 * s.r + 0.59 * s.g + 0.11 * s.b) * Math.max(0.05, sun.y) * dim.sun + (0.3 * q.r + 0.59 * q.g + 0.11 * q.b) * dim.sky, night = Math.max(stage.uniforms.uNight.value as number, 1 - smooth(0.25, 1.7, there)); // (as for the flares)
       smokes.show(columns, glints, origin, t, dim, night); birds.update(x, y, z, speed, origin, t, hour, dim);
       numbers.columns = columns.filter((c) => c && c.much > 0.01).length; numbers.glints = n; numbers.birds = birds.mesh.visible;
     },
