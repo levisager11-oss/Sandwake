@@ -18,7 +18,7 @@ export const SHEET: Sheet = {
 export const JESS = FAN.vanes + QUILLS, TELL = JESS + 1;
 
 const LOOK: Look = { dye: [0.29, 0.32, 0.37], tint: [15, 17, 21], takes: 0.34, bleach: 0.2, thread: 0.85, thin: 0.9, lined: true, even: 0.6 };
-const RUST = ["#a9613c", "#9c5636", "#b46d45", "#a35c3b"], PALE = "#dccfb4", GREY = "#838d96", HIDE = "#3b2a22", ASH = "#a08a66", BLACK = "24,23,25";
+const RUST = ["#8f5232", "#834a2d", "#99603c", "#8a4d30"], PALE = "#dccfb4", GREY = "#838d96", HIDE = "#3b2a22", ASH = "#a08a66", BLACK = "24,23,25";
 
 /** What a vane's piece of the sheet shows: so long, and so wide (m). And that of a wing's feather, told in shares of its length. */
 const VANE = [2.42 * 1.02, 0.22 * 2.2] as const, QUILL = [1.02, 0.4 * 2.2] as const;
@@ -39,10 +39,13 @@ export function* paintCloth(plan: Plan, share: number, smooth: number, sail: Sai
   } finally { letGo(s); }
 }
 
-/** One dark drop, its point to the front. */
-function drop(s: Sheets, [x, z]: P, r: number, deep: number): void {
-  const pts: P[] = Array.from({ length: 14 }, (_, i) => { const a = i / 14 * 2 * Math.PI, c = Math.cos(a); return [x + Math.sin(a) * r * (0.62 + 0.3 * c), z + c * r * (c < 0 ? 1.7 : 0.95)]; });
-  trace(s.colour, pts, true); s.colour.fillStyle = `rgba(${BLACK},${deep})`; s.colour.fill();
+/** One dark mark, as a finger leaves it: broad behind, drawn out to the front, and no two alike. In three coats, so that it has run a little into the cloth. */
+function drop(s: Sheets, [x, z]: P, r: number, deep: number, roll: () => number): void {
+  const lean = 0.5 * (roll() - 0.5), long = 1.7 + 1.3 * roll(), blunt = 0.55 + 0.35 * roll(), dents = Array.from({ length: 12 }, () => 0.8 + 0.35 * roll());
+  for (const [k, share] of [[1.3, 0.22], [1.12, 0.36], [0.9, 0.7]] as const) {
+    const pts: P[] = dents.map((d, i) => { const a = i / 12 * 2 * Math.PI, c = Math.cos(a), far = c * r * k * (c < 0 ? long : blunt); return [x + Math.sin(a) * r * k * d * (0.62 + 0.3 * c) + lean * far, z + far]; });
+    trace(s.colour, pts, true); s.colour.fillStyle = `rgba(${BLACK},${deep * share})`; s.colour.fill();
+  }
 }
 
 function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null): Generator<void> {
@@ -58,7 +61,7 @@ function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null)
     }
     yield settle(s);
     // Drops in rows, each row between two of the last.
-    if (!own) for (let r = 0; r < 7; r++) { const many = 4 - (p === 1 ? 1 : 0); for (let k = 0; k < many; k++) if (roll() > 0.06) drop(s, amid(a, b, Math.min(0.97, (k + 0.25 + (r % 2) * 0.5 + 0.12 * (roll() - 0.5)) / many), 0.13 + 0.118 * r + 0.02 * (roll() - 0.5)), 0.036 + 0.012 * roll() + 0.0035 * r, 0.72 + 0.2 * roll()); }
+    if (!own) for (let r = 0; r < 8; r++) { const many = 5 - (p === 1 ? 1 : 0); for (let k = 0; k < many; k++) if (roll() > 0.14) drop(s, amid(a, b, Math.min(0.96, (k + 0.25 + (r % 2) * 0.5 + 0.34 * (roll() - 0.5)) / many), 0.12 + 0.104 * r + 0.045 * (roll() - 0.5)), 0.021 + 0.013 * roll() + 0.0022 * r, 0.7 + 0.3 * roll(), roll); }
     yield settle(s);
     // Two lengths side by side, and the edge of the shorter coverts across them.
     seam(s, [0, 1, 2, 3, 4, 5, 6].map((j) => amid(a, b, 0.5, j / 6)), 0.036, sewn);
@@ -67,7 +70,7 @@ function* paintWing(s: Sheets, plan: Plan, roll: () => number, own: Sail | null)
     yield settle(s);
   }
   // The strip before the arm: rust as well, with small drops.
-  if (!own) for (let k = 0; k < 13; k++) { const t = (k + 0.5) / 13, i = Math.min(plan.edge.length - 2, Math.floor(t * 10)), e = plan.edge[i], x = e[0]; drop(s, [x + 0.08, e[1] + 0.16 + 0.05 * (k % 2)], 0.024, 0.7); }
+  if (!own) for (let k = 0; k < 13; k++) { const t = (k + 0.5) / 13, i = Math.min(plan.edge.length - 2, Math.floor(t * 10)), e = plan.edge[i], x = e[0]; drop(s, [x + 0.08, e[1] + 0.16 + 0.05 * (k % 2)], 0.017, 0.7, roll); }
   if (!own?.plain) for (const [p, tone] of [[0, "#8c4a30"], [2, "#c9b48f"]] as const) patch(s, amid(ribs[p], ribs[p + 1], 0.35 + 0.3 * roll(), 0.35 + 0.35 * roll()), 0.07 + 0.05 * roll(), 0.08 + 0.05 * roll(), (roll() - 0.5) * 0.4, own?.patches[0] ?? tone, roll, 0.85);
   yield settle(s);
   for (let r = 0; r <= PANELS; r++) hollow(s, ribs[r], 0.34, 0.44, "36,22,16");
@@ -112,7 +115,7 @@ function* paintFeathers(s: Sheets, share: number, roll: () => number, own: Sail 
           const f = colour.createLinearGradient(0, -half, 0, half); f.addColorStop(i > 5 ? 1 : 0, "rgba(40,42,48,0.42)"); f.addColorStop(i > 5 ? 0.35 : 0.65, "rgba(40,42,48,0)"); if (i !== 5) { colour.fillStyle = f; colour.fillRect(0, -1, 4, 2); }
           const bar = L - 0.47, end = L - 0.1, wavy = (x: number): P[] => Array.from({ length: 9 }, (_, k): P => [x + 0.018 * Math.sin(k * 2.1 + i) + 0.03 * Math.abs(k / 4 - 1), (k / 4 - 1) * half * 1.2]);
           for (const [x, a] of [[bar - 0.05, 0.3], [bar - 0.02, 0.45], [bar, 0.92]] as const) { trace(colour, [...wavy(x), ...wavy(end).reverse()], true); colour.fillStyle = `rgba(${BLACK},${a})`; colour.fill(); }
-          trace(colour, [...wavy(end), [L + 0.3, half * 1.2], [L + 0.3, -half * 1.2]], true); colour.fillStyle = "#ddd6c6"; colour.fill();
+          trace(colour, [...wavy(end), [L + 0.3, half * 1.2], [L + 0.3, -half * 1.2]], true); colour.fillStyle = "#c9c1af"; colour.fill();
           // The outer ones are barred thinly as well.
           if (i < 2 || i > tail - 3) for (let x = 0.5; x < bar - 0.15; x += 0.2) { colour.fillStyle = `rgba(${BLACK},0.4)`; colour.fillRect(x, i < 2 ? -half : 0, 0.05, half); }
         }

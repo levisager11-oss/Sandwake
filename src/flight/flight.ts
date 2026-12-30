@@ -282,7 +282,7 @@ function hover(f: Flight, h: Hangs, hands: Controls, helped: number, dt: number)
   still.x = px * own; still.z = pz * own; still.y = clamp((rise - vy) * 3.2, -9, 11) * own;
   // It leans where it is pushed, and into the wind; the body hangs a little below the wings.
   const fore = still.x * s - still.z * c, over = still.x * c + still.z * s, wf = wind.x * s - wind.z * c, wo = wind.x * c + wind.z * s;
-  still.pitch = 0.2 - 0.05 * fore + 0.012 * clamp(wf, -h.wind, h.wind); still.roll = 0.045 * over + 0.14 * (x + spins) - 0.012 * clamp(wo, -h.wind, h.wind);
+  still.pitch = 0.27 - 0.05 * fore + 0.012 * clamp(wf, -h.wind, h.wind); still.roll = 0.045 * over + 0.14 * (x + spins) - 0.012 * clamp(wo, -h.wind, h.wind);
   still.turn = h.turns * (Math.sign(x) * Math.max(0, (much - 0.35) / 0.65) ** 1.3 + spins);
 }
 

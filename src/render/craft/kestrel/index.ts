@@ -23,7 +23,7 @@ export const KESTREL_KIT: Kit = {
   skin: {
     wing: WING, tail: FAN, sheet: SHEET, lacing,
     nose: onHull(-0.86, 74 * Math.PI / 180, 0.015, [0, 0, 0]), front: [0.17, -0.1],
-    panels: PANELS, scallop: [0.04, 0.045, 0.05], belly: [0.06, 0.07, 0.065],
+    panels: PANELS, scallop: [0.022, 0.024, 0.026], belly: [0.06, 0.07, 0.065],
     across: 7, along: 12, leads: 0, feather: FEATHER, ribbons: RIBBONS, floor: (z) => section(Math.min(2.15, z)).belt - 0.25,
     tears: [{ on: { panel: 1, side: 0 }, cells: [1, 6, 3, 9], at: [3.4, 6], wide: 0.3, long: 0.38, corner: -1, stitch: 0.046 }],
   },

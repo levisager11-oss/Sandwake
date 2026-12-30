@@ -9,10 +9,10 @@ import type { Solid } from "../solid";
 
 const LINES: Lines = [
   // The bill: short, and bent down to a point from its root on.
-  [-2.68, 0.01, -0.6, -0.592, -0.608, 2, 2],
-  [-2.665, 0.034, -0.5, -0.4, -0.6, 2, 2],
-  [-2.6, 0.062, -0.4, -0.27, -0.5, 2, 2],
-  [-2.48, 0.092, -0.34, -0.17, -0.455, 2, 2],
+  [-2.66, 0.01, -0.565, -0.557, -0.573, 2, 2],
+  [-2.645, 0.032, -0.48, -0.385, -0.565, 2, 2],
+  [-2.58, 0.06, -0.39, -0.262, -0.478, 2, 2],
+  [-2.46, 0.093, -0.338, -0.17, -0.452, 2, 2],
   [-2.32, 0.14, -0.31, -0.1, -0.465, 2.1, 2],
   [-2.14, 0.245, -0.27, -0.02, -0.52, 2.2, 2],
   [-1.86, 0.36, -0.22, 0.07, -0.61, 2.3, 2],
@@ -29,7 +29,7 @@ const LINES: Lines = [
 export const FORM = createBody(LINES, -2.74, 2.36);
 export const { section, onHull } = FORM;
 /** The bill and its collar; then rows of shingles as far as the waist; then cloth over laths. */
-export const LAPS = [-2.68, -2.27, -2.1] as const, SHINGLED = { from: -2.1, to: 1.16, rows: 11, across: 13 } as const, BOOM = { from: 1.1, to: 2.16, stringers: 9 } as const;
+export const LAPS = [-2.66, -2.27, -2.1] as const, SHINGLED = { from: -2.1, to: 1.16, rows: 11, across: 13 } as const, BOOM = { from: 1.1, to: 2.16, stringers: 9 } as const;
 
 export function lacing(t: number, out: number[]): number[] { return onHull(-0.12 + 1.42 * t, (74 + 9 * t) * Math.PI / 180, 0.02, out); }
 

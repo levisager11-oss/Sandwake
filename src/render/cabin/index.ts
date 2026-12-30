@@ -4,6 +4,7 @@ import type { Craft } from "../../flight/spec";
 import { lettersReady } from "./faces";
 import { FULMAR_CABIN } from "./fulmar";
 import { HERON_CABIN } from "./heron";
+import { KESTREL_CABIN } from "./kestrel";
 import { makeCabin, type Cabin, type CabinPlan } from "./kit";
 import { LAMMER_CABIN } from "./lammer";
 import { SHRIKE_CABIN } from "./shrike";
@@ -11,7 +12,7 @@ import { SWIFT_CABIN } from "./swift";
 
 export type { Cabin, Readings } from "./kit";
 
-export const CABINS: Partial<Record<Craft, CabinPlan>> = { heron: HERON_CABIN, swift: SWIFT_CABIN, lammer: LAMMER_CABIN, shrike: SHRIKE_CABIN, fulmar: FULMAR_CABIN };
+export const CABINS: Partial<Record<Craft, CabinPlan>> = { heron: HERON_CABIN, swift: SWIFT_CABIN, lammer: LAMMER_CABIN, shrike: SHRIKE_CABIN, fulmar: FULMAR_CABIN, kestrel: KESTREL_CABIN };
 
 export interface ComingCabin { readonly ready: Promise<Cabin | null>; cancel(): void }
 
