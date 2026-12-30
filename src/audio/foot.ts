@@ -9,12 +9,18 @@ export interface Foot {
   steps: number; deep: number;
   /** What one walks on. */
   floor: Floor;
+  /** How wet the soles still are on dry ground, 0 to 1. */
+  wet?: number;
   /** What the hands are busy with, while they are. */
   works: DeedKind | null;
   /** 1 where one walks on wood or hard salt, 0 on sand. */
   hard?: number;
   /** How far inside of a hull or a cave one is, 0 to 1: every step comes back from the walls, and the wind stays outside. */
   indoors: number;
+}
+/** Drops that fall back into water a finger deep: each a short clear tone that slides up, as small bubbles sing, never two alike, and strewn over `long` seconds. */
+export function drops(puff: Puff, many: number, vol: number, long: number, side: number, delay = 0): void {
+  for (let k = 0; k < many; k++) { const tone = 1500 + 2900 * Math.random() ** 1.6; puff(vol * (0.35 + 0.65 * Math.random()), tone, tone * 1.22, tone * 1.4, 0.022 + 0.028 * Math.random(), 13, delay + long * Math.random() ** 1.4, side + 0.5 * (Math.random() - 0.5)); }
 }
 /** A burst of noise, as createSound makes them: volume, three tones it passes through, length, sharpness, delay, side. */
 export type Puff = (vol: number, from: number, over: number, to: number, len: number, q: number, delay?: number, side?: number) => void;
@@ -34,9 +40,16 @@ export function createFootsteps() {
         // Never the same one twice in a row.
         last = (last + 1 + Math.floor(Math.random() * 4)) % 5;
         const hard = f.hard ?? 0, floor = hard > 0.5 ? "sand" : f.floor, vol = (0.16 + 0.2 * f.deep) * (1 - 0.55 * hard), name = `step-${last + 1}` as "step-1";
-        // Water a finger deep; or crust that crunches like old snow.
-        if (floor === "water") { puff(0.20 + 0.03 * f.pace, 1100 + 500 * Math.random(), 3600, 800, 0.17, 0.6, 0, side * 0.14); puff(0.09, 2600, 5200, 3000, 0.10, 0.8, 0.07, side * 0.14); }
-        else if (floor === "salt") for (let k = 0; k < 3; k++) puff((0.15 - 0.035 * k) * (0.8 + 0.4 * Math.random()), 2300 + 1500 * Math.random(), 1500, 900, 0.045 + 0.03 * Math.random(), 1.5, k * 0.032, side * 0.12);
+        // Water a finger deep: the sole claps onto it, pushes it aside with a short bright rush, stands on the firm ground below, and then the drops fall back. Or crust that crunches like old snow.
+        if (floor === "water") {
+          const quick = Math.min(1, f.pace / 5), pan = side * 0.14, late = 0.012 + 0.01 * Math.random();
+          puff(0.13 + 0.16 * quick, 1700 + 700 * Math.random(), 1250, 620, 0.05, 0.7, 0, pan);
+          puff(0.13 + 0.17 * quick, 850 + 300 * Math.random(), 3000 + 900 * Math.random(), 1300, 0.17 + 0.07 * quick, 0.55, late, pan);
+          puff(0.045 + 0.075 * quick, 2900, 5400, 3300, 0.15 + 0.12 * quick, 0.7, late + 0.06, pan);
+          puff(0.07 + 0.07 * quick, 210 + 50 * Math.random(), 160, 100, 0.06, 1.1, 0.02, pan);
+          drops(puff, 2 + Math.round(2 * Math.random() + 3 * quick), 0.05 + 0.03 * quick, 0.30 + 0.16 * quick, pan, 0.10);
+        }
+        else if (floor === "salt") { if ((f.wet ?? 0) > 0.1) puff(0.13 * f.wet!, 520, 1500 + 500 * Math.random(), 640, 0.075, 1.6, 0.03, side * 0.12); for (let k = 0; k < 3; k++) puff((0.15 - 0.035 * k) * (0.8 + 0.4 * Math.random()), 2300 + 1500 * Math.random(), 1500, 900, 0.045 + 0.03 * Math.random(), 1.5, k * 0.032, side * 0.12); }
         else if (samples.has(name)) samples.play(name, vol, 0.88 + 0.2 * Math.random() + 0.02 * f.pace + 0.22 * hard, side * 0.12);
         else puff(vol * 0.8, 900, 420, 260, 0.16, 0.7, 0, side * 0.12);
         // Under it a dull knock, never quite the same.

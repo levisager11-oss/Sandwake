@@ -3,7 +3,7 @@
 import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
 import type { RaidEvent } from "../run/raiders";
-import { createFootsteps, type Foot } from "./foot";
+import { createFootsteps, drops, type Foot } from "./foot";
 import { createHaulSound, toll, type Way } from "./haul";
 import { createInside, type Mood, type Once, type Room } from "./inside";
 import type { Floor, Land } from "../world/lands";
@@ -176,7 +176,7 @@ function build(): Rig {
 
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
-  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0;
+  let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0;
   const footsteps = createFootsteps(), haul = createHaulSound(), rooms = createInside(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
@@ -297,7 +297,11 @@ export function createSound(): Sound {
       else if (e.type === "free") { knock(r, 0.09, 210, 0.16); knock(r, 0.07, 280, 0.14, 0.09); }
       else if (e.type === "touch") {
         const v = clamp(e.hard / 8, 0.1, 1);
-        if (s.floor === "water" && !onTable) { puff(r, 0.95 * v, 700, 3600, 420, 0.75, 0.35); puff(r, 0.5 * v, 2200, 5200, 1400, 0.9, 0.5, 0.12); thump(r, 0.5 * v, 70, 34, 0.24); return; }
+        if (s.floor === "water" && !onTable) {
+          // (A clap, for the ground lies right below; then the water that has been thrown up comes down, near by and farther off.)
+          puff(r, 0.8 * v, 1500, 1100, 380, 0.09, 0.5); puff(r, 0.95 * v, 700, 3600, 420, 0.75, 0.35); puff(r, 0.5 * v, 2200, 5200, 1400, 0.9, 0.5, 0.12); puff(r, 0.24 * v, 3400, 4800, 2400, 1.1, 0.4, 0.4); thump(r, 0.6 * v, 84, 34, 0.24);
+          drops((...p) => puff(r, ...p), 6 + Math.round(8 * v), 0.05 + 0.08 * v, 1.0, 0, 0.35); return;
+        }
         if (onTable) r.samples.play(e.hard > 3 ? "land-1" : "land-2", 0.35 + 0.6 * v, between(0.94, 1.04));
         thump(r, 0.8 * v, 88, 30, 0.3); puff(r, 0.7 * v, 1500, 700, 300, 0.5, 0.4); knock(r, 0.07 * v, 120, 0.2, 0.02); }
       else if (e.type === "scrape") { const v = clamp(e.hard / 12, 0.25, 1); puff(r, 0.9 * v, 900, 2600, 700, 0.34, 1.6); thump(r, 0.7 * v, 130, 42, 0.22); for (let i = 0; i < 4; i++) knock(r, 0.12 * v, 160 + Math.random() * 420, 0.22, i * 0.045 + Math.random() * 0.02); }
@@ -347,6 +351,9 @@ export function createSound(): Sound {
       to(r.howl.gain, 0.24 * dive + 0.05 * pull * smooth(50, 90, v));
       to(r.howlTone.frequency, (260 + 5.2 * v) * tone);
       to(r.sand.gain, (0.34 * Math.exp(-f.above / 5) * Math.min(1, v / 45) + (f.onSand ? 0.3 * Math.min(1, v / 12) : 0)) * (f.crashed ? 0 : 1));
+      // Through shallow water its feet cut with a rush that comes in gusts, higher the faster it goes.
+      const runs = Math.hypot(f.vx, f.vz);
+      if (runs > 1 && f.onSand && s.floor === "water" && !f.crashed && !onTable && s.on && !quiet && (rushes -= dt) < 0) { const q = Math.min(1, runs / 14); rushes = 0.10 + 0.05 * Math.random(); puff(r, (0.12 + 0.42 * q) * between(0.8, 1.1), 700 + 700 * q, 1700 + 2200 * q, 800, 0.32, 0.5, 0, between(-0.3, 0.3)); }
       const vent = around.vent, by = vent ? 1 / (1 + (vent.far / 260) ** 1.6) : 0;
       to(r.steam.gain, vent ? 1.5 * vent.blows * by : 0, 0.12); to(r.steamTone.frequency, 300 + 900 * (vent ? vent.blows * by : 0), 0.2);
       to(r.rumble.gain, vent ? (2.4 * vent.swells + 1.1 * vent.blows) * by : 0, 0.16);
