@@ -1,5 +1,5 @@
 // A page for looking at the storm in the real landscape. From the address:
-//   quality     0 to 3          storm    level of the storm, otherwise the same
+//   quality     0 to 4          storm    level of the storm, otherwise the same
 //   coarse      pixels of the picture for one of the storm, to see on a small canvas what a phone shows
 // and from outside through `window.storm.shot(view)`, which places everything, draws and answers with a picture.
 //   ahead       metres from the eye to the wall        up       height over the sand, or y (absolute)

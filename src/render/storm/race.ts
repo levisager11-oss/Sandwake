@@ -4,9 +4,10 @@ import { CustomBlending, DoubleSide, Float32BufferAttribute, GLSL3, InstancedBuf
 import { early } from "../early";
 import { HEAD } from "../passes";
 import { FILM_GLSL } from "../post";
+import type { PerLevel, Quality } from "../stage";
 
 /** How many for each level, and the side of the box that travels with the eye (m). */
-export const STREAKS = [350, 650, 1000, 1300] as const;
+export const STREAKS: PerLevel = [350, 650, 1000, 1300, 2500];
 const BOX = 56;
 
 const VERTEX = HEAD + /* glsl */`
@@ -41,12 +42,12 @@ export interface Race {
   /** `x, y, z`: the eye in the world. `dense`: 0 none, 1 deep inside. */
   update(heading: { x: number; z: number }, x: number, y: number, z: number, t: number, dt: number, dense: number): void;
   draw(renderer: WebGLRenderer, camera: PerspectiveCamera): void;
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  setLevel(level: Quality): void;
   dispose(): void;
 }
 
-export function createRace(uniforms: Record<string, IUniform>, level: 0 | 1 | 2 | 3): Race {
-  const most = STREAKS[3], g = new InstancedBufferGeometry(), seeds = new Float32Array(most * 4);
+export function createRace(uniforms: Record<string, IUniform>, level: Quality): Race {
+  const most = STREAKS[4], g = new InstancedBufferGeometry(), seeds = new Float32Array(most * 4);
   let seed = 77;
   for (let i = 0; i < seeds.length; i++) seeds[i] = (seed = (seed * 48271) % 2147483647) / 2147483647;
   g.setAttribute("position", new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);

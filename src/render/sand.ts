@@ -15,6 +15,7 @@ import { saltUniforms } from "./salt.glsl";
 import { FRAGMENT, SKIMS } from "./sand.glsl";
 import { CRESTS, tideUniforms } from "./strand.glsl";
 import { sunUniforms } from "./scatter/sun";
+import type { Quality } from "./stage";
 import { trodUniforms } from "./tracks";
 import { height, slopeAt, WIND } from "../world/dunes";
 import { depthOf, HOME, LANDS } from "../world/lands";
@@ -203,7 +204,7 @@ export interface Sand {
   /** Cells along each side of the net: how fine the shape is drawn. */
   setSide(side: number): void;
   /** How much close-up detail: 0 none, 1 and more all of it. */
-  setLevel(level: 0 | 1 | 2 | 3): void;
+  setLevel(level: Quality): void;
   /** Something flies at this world place. Where it passes low over a slip face, sand breaks loose. */
   skim(x: number, y: number, z: number, origin: { x: number; z: number }, t: number): void;
   /** Chooses what to draw for this picture. `floor` is the height of the sand under the eye. */

@@ -6,6 +6,7 @@ import { BufferAttribute, BufferGeometry, GLSL3, LessEqualDepth, Mesh, ShaderMat
 import { createMoons } from "./moons";
 import { HAZE_GLSL } from "./sky";
 import { STREWN_GLSL } from "./slim";
+import type { Quality } from "./stage";
 
 const VERTEX = /* glsl */`
 out vec3 vDir;
@@ -25,7 +26,7 @@ void main() {
 }
 `;
 
-export function createHeaven(renderer: WebGLRenderer, shared: Record<string, IUniform>, veil: Texture): { mesh: Mesh; dome: Dome; /** What a mirror needs besides the common light. */ sees: Record<string, IUniform>; paint(): void; setLevel(level: number): void; dispose(): void } {
+export function createHeaven(renderer: WebGLRenderer, shared: Record<string, IUniform>, veil: Texture): { mesh: Mesh; dome: Dome; /** What a mirror needs besides the common light. */ sees: Record<string, IUniform>; paint(): void; setLevel(level: Quality): void; dispose(): void } {
   const g = new BufferGeometry(), moons = createMoons(renderer);
   g.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
   const dome = createDome(shared, veil);

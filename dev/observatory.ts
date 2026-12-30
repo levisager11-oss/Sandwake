@@ -1,4 +1,4 @@
-// A page for looking at the observatory on the volcano, in the real landscape. From the address: quality (0 to 3), hour.
+// A page for looking at the observatory on the volcano, in the real landscape. From the address: quality (0 to 4), hour.
 // From outside through `window.observatory`:
 //   shot(view)   places the eye, draws until everything is there, then resolves. view: at and look are x, y, z in its own space (y up from
 //                the levelled ground; `foot`: y over whatever floor is there, looked for from `foot` metres up on); or `house`: x, y, z as the

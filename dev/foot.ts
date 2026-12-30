@@ -1,6 +1,6 @@
 // A page for looking at the sand from a walker's eyes: nothing but the landscape, somebody who walks on it and the
 // tracks behind. WASD or arrows, Shift to run, the mouse (held down) to look round. From the address:
-//   x, z, yaw (degrees)   where one stands and looks     hour   0 to 24     quality   0 to 3
+//   x, z, yaw (degrees)   where one stands and looks     hour   0 to 24     quality   0 to 4
 //   bench                 draws nothing by itself: `shot({ ... })` from outside takes one picture after the other
 import type { Mesh, ShaderMaterial } from "three";
 import { createStage, type Quality } from "../src/render/stage";

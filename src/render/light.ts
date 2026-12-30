@@ -10,6 +10,7 @@ import type { Light } from "./api";
 import type { Blockers } from "./blockers";
 import { drawInto, fill } from "./passes";
 import { createSky, HAZE_GLSL, type Sky } from "./sky";
+import type { Quality } from "./stage";
 import { height } from "../world/dunes";
 
 const PI = Math.PI, DEG = PI / 180;
@@ -128,6 +129,8 @@ export interface Lighting {
   after(): void;
   /** How far the caster reaches from its middle (m). */
   readonly reach: number;
+  /** How fine the caster's shadow on itself is. */
+  setLevel(level: Quality): void;
   lost(): void;
   dispose(): void;
 }
@@ -320,6 +323,12 @@ export function createLighting(renderer: WebGLRenderer, scene: Scene): Lighting 
       step.value = [0, w]; drawInto(renderer, blurs[1], second);
       renderer.setRenderTarget(null);
       uniforms.uShade.value = blurs[1].texture;
+    },
+    setLevel(level) {
+      const size = level > 3 ? 2048 : 1024, { shadow } = lamp;
+      if (shadow.mapSize.x === size) return;
+      // (Three.js makes the new one with the next picture.)
+      shadow.mapSize.set(size, size); shadow.map?.depthTexture?.dispose(); shadow.map?.dispose(); shadow.map = null; shape = false; uniforms.uShadeOn.value = 0;
     },
     lost() { stale = true; shape = false; uniforms.uShadeOn.value = 0; },
     dispose() {
