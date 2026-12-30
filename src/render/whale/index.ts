@@ -46,7 +46,7 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
       const until = performance.now() + ms; do { const from = performance.now(), r = work.next(), took = performance.now() - from; numbers.steps++; if (took > numbers.longest) numbers.longest = took; if (r.done) { work = null; break; } } while (performance.now() < until); return false;
     },
     setLevel(next) { if (next === level) return; level = next; pours.setLevel(level); dust.setLevel(level); own.uFine.value = level > 0 ? 1 : 0; work = null; ready = false; if (body) { group.remove(body); body.geometry.dispose(); body = null; } },
-    goOn(t, dt) { void dt; dust.show(t, stage.origin, stage.dim); }, fountain(x, y, z, hard, t) { act.fountain(x, y, z, hard, t, stage.origin); },
+    goOn(t) { dust.show(t, stage.origin, stage.dim); }, fountain(x, y, z, hard, t) { act.fountain(x, y, z, hard, t, stage.origin); },
     show(m, b, { t, dt, rests = m.mood === "sleeps" || m.mood === "wakes" ? 0.9 : 0.5 * b.sheds, ground }) {
       if (ready) { dust.show(t, stage.origin, stage.dim); pours.step(b, t, dt, stage.origin, ground); act.step(m, b, t, dt, stage.origin, ground); }
       if (!body || !ready || !b.there) { model.hide(); return; } const { origin } = stage, k0 = b.skull; ran += dt * 10;

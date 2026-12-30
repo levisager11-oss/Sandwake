@@ -161,7 +161,7 @@ export function createWhales(o: {
     async measured(fly, put) {
       const { spec } = o.flight(), x = -4700, z = -33300, there = (dx: number, dz: number, up: number, heading: number, speed = 34): void => { const { t } = o.flight(); put(createFlight(spec, { x: x + dx, z: z + dz, y: o.land(x + dx, z + dz) + spec.stand + up, heading, speed })); o.flight().t = t; };
       try {
-        there(0, 260, 40, 0); const m = whales.call("roams"), making = await fly(14, () => model.ready); const { longest, steps, triangles } = model.numbers; m.home.sun; there(70, 0, 24, 0); m.sated = 999; Object.assign(m, { x, z, way: 0 }); const beside = await fly(6);
+        there(0, 260, 40, 0); const m = whales.call("roams"), making = await fly(14, () => model.ready); const { longest, steps, triangles } = model.numbers; there(70, 0, 24, 0); m.sated = 999; Object.assign(m, { x, z, way: 0 }); const beside = await fly(6);
         there(34, 100, 22, 0); m.sated = 999; m.leap = { x, z, way: 0, fast: 26, side: 1, swells: 1.6 }; become(m, "bursts"); m.leap = { x, z, way: 0, fast: 26, side: 1, swells: 1.6 }; const leaps = await fly(8.5), dusty = await fly(6);
         lieDown(m, { x, z, way: 0 }); there(-4, 190, 22, 0, 26); const over = await fly(6); return "whale: " + (triangles / 1000).toFixed(0) + "k, ready in " + steps + " steps, longest " + longest.toFixed(1) + " ms, " + told(making) + ", beside its wave " + told(beside) + ", its leap " + told(leaps) + ", its dust " + told(dusty) + ", over its back " + told(over);
       } finally { whales.leave(); }

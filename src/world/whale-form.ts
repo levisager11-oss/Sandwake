@@ -1,7 +1,7 @@
 // The body of the whale at rest, stretched out straight, as numbers: how wide, how high and how deep it is at every place along it, how its two jaws are cut, where its fins grow and where its eye sits. The picture is
 // made of this (src/render/whale/build.ts), and so is what one lands, stands and runs into (whale-body.ts). Metres: `s` from the tip of its nose towards its tail, `b` to its right, `h` up from the middle of it.
 
-const { abs, cos, hypot, max, min, PI, sin, sign } = Math;
+const { abs, cos, max, min, PI, sin, sign } = Math;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k, bell = (x: number): number => Math.exp(-x * x);

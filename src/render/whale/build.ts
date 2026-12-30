@@ -1,7 +1,7 @@
 // The mesh of the whale: everything of it in one list of points, stretched out straight as whale-form.ts has it. The graphics card bends it (whale.glsl.ts). Built a little at a time while one flies.
 import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from "three";
 import type { PerLevel } from "../stage";
-import { deepAt, EYE, FIN, FLUKE, HINGE, jawAt, LIP, lipAt, lower, MOUTH, rimAt, SKULL, topAt, trunk, upper, wideAt } from "../../world/whale-form";
+import { deepAt, EYE, FIN, FLUKE, HINGE, jawAt, LIP, lipAt, lower, MOUTH, rimAt, topAt, trunk, upper, wideAt } from "../../world/whale-form";
 
 /** What a part is made of, and what it hangs on. */
 export const HIDE = 0, FLESH = 1, BALEEN = 2, EYES = 3, SHELL = 4, IRON = 5, ROPE = 6, WOOD = 7;
@@ -11,7 +11,7 @@ export const ALONG: PerLevel = [74, 100, 132, 170, 200], ROUND: PerLevel = [44, 
 /** No more triangles than this. */
 export const MOST = 90000;
 
-const { abs, atan2, cos, floor, hypot, max, min, PI, sin, sign, sqrt } = Math;
+const { abs, cos, floor, hypot, max, min, PI, sin, sign, sqrt } = Math;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k, bell = (x: number): number => Math.exp(-x * x);
@@ -127,7 +127,7 @@ export function* build(level: number): Generator<undefined, BufferGeometry> {
   }); yield;
   // --- Its eyes: a ball behind lids; whether they are open the look of it knows (`u`, `v`: across and up, -1 to 1). Round them old folds.
   for (const side of [1, -1]) {
-    const lies = (x: number, y: number, out: number, p: Point): void => { const s = EYE.s + x, h = EYE.h + y, c = clamp((h / (h > 0 ? topAt(s) : deepAt(s))), -1, 1); let lo = 0, hi = PI; for (let n = 0; n < 24; n++) { const mid = (lo + hi) / 2; trunk(s, mid, r); if (r.h > h) lo = mid; else hi = mid; } trunk(s, lo, r); void c; p.s = s; p.b = side * (r.b + out); p.h = h; };
+    const lies = (x: number, y: number, out: number, p: Point): void => { const s = EYE.s + x, h = EYE.h + y; let lo = 0, hi = PI; for (let n = 0; n < 24; n++) { const mid = (lo + hi) / 2; trunk(s, mid, r); if (r.h > h) lo = mid; else hi = mid; } trunk(s, lo, r); p.s = s; p.b = side * (r.b + out); p.h = h; };
     yield* l.net(8, 24, EYES, TRUNK, (i, j, p) => { const t = i / 8, a = j / 24 * PI * 2, e = EYE.r * t; lies(e * cos(a) * 1.18, e * sin(a) * 0.82, 0.02 + 0.52 * sqrt(max(0, 1 - t * t * 0.96)), p); p.u = t * cos(a); p.v = t * sin(a); p.much = 0; p.more = side > 0 ? 1 : 0; p.open = 0.9; }, side < 0);
     yield* l.net(9, 32, HIDE, TRUNK, (i, j, p) => { const t = i / 9, a = j / 32 * PI * 2, e = EYE.r * (0.94 + 1.55 * t); lies(e * cos(a) * 1.2, e * sin(a) * (0.86 + 0.1 * t), 0.02 + 0.30 * (1 - t) ** 0.7 * (0.6 + 0.4 * cos(t * 19)) + 0.12 * bell((t - 0.12) / 0.1) * (1 + 0.5 * sin(a)) - 0.12 * smooth(0.75, 1, t), p); p.u = side * 9 + e * sin(a); p.v = 0; p.much = 0; p.more = 0; p.open = 0.72 + 0.28 * t; }, side < 0); yield;
   }
@@ -176,4 +176,3 @@ function* irons(l: List, r: { b: number; h: number }): Generator<undefined, void
     rod(line, (k) => k > line.length - 3 ? 0.03 : 0.062, ROPE, 5); yield;
   }
 }
-void atan2; void SKULL;

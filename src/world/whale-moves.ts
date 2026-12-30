@@ -3,7 +3,7 @@ import { APART, KNOTS, settle, type Body } from "./whale-body";
 import { LONG } from "./whale-form";
 import type { Dent, Swell } from "./swell";
 
-const { abs, atan2, cos, exp, hypot, max, min, PI, sin } = Math;
+const { atan2, cos, exp, hypot, max, min, PI, sin } = Math;
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const mix = (a: number, b: number, k: number): number => a + (b - a) * k, bell = (x: number): number => exp(-x * x);
@@ -118,7 +118,7 @@ export function burst(b: Body, p: Burst, t: number, shut: number, land: Land): v
   b.fluke = 0.5 * sin(u * 1.6) * (1 - smooth(0, 1, down)) - 0.55 * bell((down - 2.2) / 0.9) + 0.85 * bell((down - 4.0) / 1.1); b.lags = -0.6 * bell((down - 2.4) / 0.9) + 0.7 * bell((down - 4.4) / 1.0); b.eye = 1; b.looks.x = 0; b.looks.y = 0.4 * smooth(0.5, 2, u); b.sheds = t < 0 ? 0 : exp(-u / 4.2); b.there = t > -0.1 && dead > 0; settle(b);
 }
 /** What the sand does meanwhile, in two dents: where it comes out and where it falls. `t` as in `burst`; `dt`: how fast all that changes is what it does within so long. */
-export function heaved(s: Swell, p: Burst, t: number, land: Land, dt = 1 / 120): void { void land; dent(s.dents[0], p, t, 0); dent(s.dents[1], p, t, 1); for (const k of [0, 1] as const) { const now = s.dents[k], was = dent(before, p, t - dt, k); now.sinks = (now.deep - was.deep) / dt; now.grows = (now.rim - was.rim) / dt; now.goes = hypot(now.x - was.x, now.z - was.z) / dt; } }
+export function heaved(s: Swell, p: Burst, t: number, dt = 1 / 120): void { dent(s.dents[0], p, t, 0); dent(s.dents[1], p, t, 1); for (const k of [0, 1] as const) { const now = s.dents[k], was = dent(before, p, t - dt, k); now.sinks = (now.deep - was.deep) / dt; now.grows = (now.rim - was.rim) / dt; now.goes = hypot(now.x - was.x, now.z - was.z) / dt; } }
 const before: Dent = { x: 0, z: 0, way: 0, long: 0, wide: 1, deep: 0, rim: 0, goes: 0, sinks: 0, grows: 0 };
 /** So high the sand swells (m), so wide. */
 export const DOME = 10.5, BROAD = 17;
@@ -136,4 +136,3 @@ function dent(d: Dent, p: Burst, t: number, which: 0 | 1): Dent {
 /** Where the place between its jaws is that swallows, `t` seconds after it has broken out: before its throat, along its nose. */
 export const throat = (b: Body, o: { x: number; y: number; z: number }): void => { const k = b.skull, far = 12, down = 3.5; o.x = k.x + k.wx * far - k.ux * down; o.y = k.y + k.wy * far - k.uy * down; o.z = k.z + k.wz * far - k.uz * down; };
 export const turnTo = (from: number, to: number): number => atan2(sin(to - from), cos(to - from));
-void abs;

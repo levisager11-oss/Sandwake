@@ -3,11 +3,11 @@ import type { Controls } from "../src/core/types";
 import { createFlight, type Flight } from "../src/flight/flight";
 import { CRAFTS, SPECS, type Craft } from "../src/flight/spec";
 import { freeRun, runStep, standStep, type Run } from "../src/run/run";
-import { bites, HEARS, lay, lieDown, move, newMind, PATIENT, seekBed, think, WAKES, type Bed, type Heard, type Mind, type Waters } from "../src/run/whale";
+import { bites, lay, lieDown, move, newMind, PATIENT, seekBed, think, WAKES, type Bed, type Heard, type Mind, type Waters } from "../src/run/whale";
 import { newWalker, walk } from "../src/walk/walker";
 import { height } from "../src/world/dunes";
 import { calmed, swell, swellAt } from "../src/world/swell";
-import { backUnder, newBody, placeOn, rides, risesAt, standOn, whale as solid } from "../src/world/whale-body";
+import { backUnder, newBody, placeOn, rides, standOn, whale as solid } from "../src/world/whale-body";
 import { skinAt, wideAt } from "../src/world/whale-form";
 import { clear, deepSand, known } from "../src/world/whale-way";
 
@@ -21,7 +21,7 @@ function lying(kind: Craft, s = 46, r = 0): { m: Mind; f: Flight; run: Run; step
 }
 describe("where it lies in the sun", () => {
   it("is free deep sand, as straight as a body can lie, and its back stands out of it as high as a house", () => {
-    expect(bed).toBeTruthy(); expect(clear(bed.x, bed.z)).toBeGreaterThan(100); const { m } = lying("heron"); void m; let least = Infinity, most = 0; for (let s = 28; s < 72; s += 4) { const p = { x: 0, y: 0, z: 0 }; placeOn(solid, s, 0, skinAt(s, 0), p); const up = p.y - height(p.x, p.z) - swellAt(p.x, p.z); least = Math.min(least, up); most = Math.max(most, up); } expect(least).toBeGreaterThan(3.5); expect(most).toBeLessThan(12.5);
+    expect(bed).toBeTruthy(); expect(clear(bed.x, bed.z)).toBeGreaterThan(100); lying("heron"); let least = Infinity, most = 0; for (let s = 28; s < 72; s += 4) { const p = { x: 0, y: 0, z: 0 }; placeOn(solid, s, 0, skinAt(s, 0), p); const up = p.y - height(p.x, p.z) - swellAt(p.x, p.z); least = Math.min(least, up); most = Math.max(most, up); } expect(least).toBeGreaterThan(3.5); expect(most).toBeLessThan(12.5);
   });
   it("tells to a millimetre how high its skin is under somebody", () => { lying("heron"); const p = { x: 0, y: 0, z: 0 }; for (const s of [6, 14, 22, 30, 41, 55, 66, 78, 92]) for (const q of [-0.7, -0.3, 0, 0.2, 0.6]) { const r = q * wideAt(s); placeOn(solid, s, r, skinAt(s, r), p); const on = standOn(solid, p.x, p.z, { s: 0, r: 0, y: 0 }); if (!(Math.abs(on.s - s) < 0.05)) continue; /* (Where it bends one place can lie over two.) */ expect(Math.abs(on.y - p.y), s + " " + r).toBeLessThan(1e-3); } });
 });
@@ -49,4 +49,3 @@ describe("on its back", () => {
   });
   it("lets whoever stays there down onto the sand when it dives, without harm", () => { const { m, f, run, step } = lying("heron"); for (let n = 0; n < 200; n++) step(still); m.ridden = PATIENT + 1; for (let t = 0; t < WAKES + 16; t += DT) step(still); expect(m.mood).not.toBe("wakes"); expect(f.crashed).toBe(false); expect(run.hull).toBeGreaterThan(0.95); expect(Math.abs(f.y - f.spec.stand - height(f.x, f.z) - swellAt(f.x, f.z))).toBeLessThan(0.6); });
 });
-void HEARS; void risesAt;

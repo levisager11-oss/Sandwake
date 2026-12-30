@@ -2,8 +2,8 @@
 // scars, crusts of shells, a throat full of grooves, curtains of baleen, and sand that runs off it.
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { TURN_GLSL } from "../sure.glsl";
-import { APART, BILLOWS, DROPS, KNOTS, LIFTS } from "../../world/whale-body";
-import { CORNER, EYE, FIN, FLUKE, HINGE, LONG, SKULL, wideAt } from "../../world/whale-form";
+import { APART, BILLOWS, DROPS, KNOTS } from "../../world/whale-body";
+import { CORNER, FIN, FLUKE, HINGE, LONG, SKULL, wideAt } from "../../world/whale-form";
 import * as B from "./build";
 
 const f = (v: number): string => v.toFixed(4);
@@ -131,4 +131,4 @@ void main() {
   oColour = vec4(through(all, vPos, V, dist), 1.0);
 }
 `;
-void EYE; void LIFTS;
+ 

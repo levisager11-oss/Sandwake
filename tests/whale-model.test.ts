@@ -3,7 +3,7 @@ import type { BufferGeometry } from "three";
 import { build, HIDE, LOWER, MOST, TRUNK, UPPER } from "../src/render/whale/build";
 import { paintHide, paintPores } from "../src/render/whale/skin";
 import { VERTEX } from "../src/render/whale/whale.glsl";
-import { DROPS, frameAt, KNOTS, newBody, newFrame, placeOn, settle, standOn } from "../src/world/whale-body";
+import { frameAt, KNOTS, newBody, newFrame } from "../src/world/whale-body";
 import { LONG, skinAt, topAt, wideAt } from "../src/world/whale-form";
 import { burst } from "../src/world/whale-moves";
 
@@ -31,5 +31,4 @@ describe("the line it is bent along", () => {
       for (let s = -1; s <= 111; s += 3.7) { const [P, W, U] = frame(K, O, S, s, n, each) as number[][]; frameAt(b, s, F); expect(Math.hypot(P[0] - F.x, P[1] - F.y, P[2] - F.z)).toBeLessThan(1e-6); expect(Math.hypot(W[0] - F.wx, W[1] - F.wy, W[2] - F.wz)).toBeLessThan(1e-6); expect(Math.hypot(U[0] - F.ux, U[1] - F.uy, U[2] - F.uz)).toBeLessThan(1e-6); } }
   });
   it("never tears: from one moment to the next no part of it leaps, and it stays as long as it is", () => { const b = newBody(), last = new Float64Array(KNOTS * 3), p = { x: 1, z: 2, way: 0.7, fast: 30, side: -1, swells: 1.6 }, land = (x: number, z: number): number => 20 + 8 * Math.sin(x / 90) + 5 * Math.sin(z / 70); for (let t = -1.6; t < 11.5; t += 1 / 60) { burst(b, p, t, 2.2, land); for (let k = 0; k < KNOTS; k++) { if (t > -1.58) expect(Math.hypot(b.at[k * 3] - last[k * 3], b.at[k * 3 + 1] - last[k * 3 + 1], b.at[k * 3 + 2] - last[k * 3 + 2]) * 60, "m/s at " + t.toFixed(2) + " of " + k).toBeLessThan(75); if (k) { const l = Math.hypot(b.at[k * 3] - b.at[k * 3 - 3], b.at[k * 3 + 1] - b.at[k * 3 - 2], b.at[k * 3 + 2] - b.at[k * 3 - 1]) / (LONG / (KNOTS - 1)); expect(l, "stretched at " + t.toFixed(2) + " of " + k).toBeGreaterThan(0.72); expect(l, "stretched at " + t.toFixed(2) + " of " + k).toBeLessThan(1.35); } } last.set(b.at); } });
-  void DROPS; void placeOn; void settle; void standOn;
 });

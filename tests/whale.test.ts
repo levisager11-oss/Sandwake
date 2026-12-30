@@ -1,12 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
 import { createFlight, step, type Flight } from "../src/flight/flight";
-import { autopilot } from "../src/flight/autopilot";
 import { CRAFTS, SPECS, type Craft } from "../src/flight/spec";
-import { bites, HEARS, lay, move, newMind, REACHED, think, type Heard, type Home, type Mind, type Mood, type Scar, type Told, type Waters } from "../src/run/whale";
-import { calmed, newSwell, swellAt } from "../src/world/swell";
+import { bites, HEARS, lay, move, newMind, think, type Heard, type Home, type Mind, type Mood, type Scar, type Told, type Waters } from "../src/run/whale";
+import { newSwell, swellAt } from "../src/world/swell";
 import { newBody } from "../src/world/whale-body";
-import { FALLS, GONE, SWELLS } from "../src/world/whale-moves";
+import { GONE, SWELLS } from "../src/world/whale-moves";
 
 /** Wide low dunes without anything in them. */
 const land = (x: number, z: number): number => 40 + 9 * Math.sin(x / 210) + 6 * Math.sin(z / 170 + 1), open: Waters = { land, clear: () => 400, deep: () => true }, home: Home = { x: 0, z: 0, far: 4000, yard: 0, sun: false };

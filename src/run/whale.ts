@@ -1,8 +1,8 @@
 // What goes on in the whale: it wanders, it listens, it comes nearer, swims below somebody for a while, and bursts out of the dune; it forgets whoever is quiet, leads whoever follows it without a sound to the graveyard of its kind, and
 // lies in the sun at noon. One game thinks for it (whoever it is after, or whoever has thought for it last), all others only move it on from what they are told (src/net/whale.ts). No picture and no sound in here.
 import { rand2 } from "../world/noise";
-import { calmed, newSwell, type Swell } from "../world/swell";
-import { APART, frameAt, inMouth, newBody, newFrame, standOn, whale as solid, type Body, type Stand } from "../world/whale-body";
+import { calmed, type Swell } from "../world/swell";
+import { frameAt, inMouth, newFrame, standOn, whale as solid, type Body, type Stand } from "../world/whale-body";
 import { LONG } from "../world/whale-form";
 import { ahead, burst, FALLS, GONE, goOn, heaved, HEALS, HIDDEN, HIGHEST, LIES, newTrail, NOSE, reaches, STANDING, swim, SWELLS, turnTo, wayBack, type Burst, type Land, type Trail } from "../world/whale-moves";
 
@@ -91,7 +91,7 @@ export function think(m: Mind, all: readonly Heard[], w: Waters, hour: number, d
   let prey = all.find((h) => h.who === m.prey) ?? null;
   if (m.mood === "bursts") {
     // (Whoever flies on straight ahead is caught by their own game: see `bites`.)
-    if (m.been > m.leap!.swells + GONE) { m.sated = SATED; m.heat = 0; become(m, m.shut < 90 ? "holds" : "rests"); m.events.push("gone"); }
+    if (m.been > m.leap!.swells + GONE) { surfaces(m, m.leap!); m.sated = SATED; m.heat = 0; become(m, m.shut < 90 ? "holds" : "rests"); m.events.push("gone"); }
     return;
   }
   if (m.mood === "sleeps" || m.mood === "wakes") { dozes(m, all, dt); return; }
@@ -155,7 +155,7 @@ const on: Stand = { s: 0, r: 0, y: 0 };
 /** Lying there it hears only what is close by. */
 function dozes(m: Mind, all: readonly Heard[], dt: number): void {
   let rides = false, loud = 0; for (const h of all) { const d = hypot(h.x - m.x + sin(m.way) * LONG / 2, h.z - m.z - cos(m.way) * LONG / 2); if (d > BESIDE + 60) continue; loud = max(loud, (h.loud - DISTURBS) * (1.3 - d / (BESIDE + 60)) * (h.quiet < 1 ? 0.6 : 1)); if (h.sort !== "flies" && d < BESIDE && standOn(solid, h.x, h.z, on).s === on.s && abs(h.y - on.y) < 6) rides = true; }
-  if (m.mood === "wakes") { if (m.been > WAKES) { const who = all.filter((h) => !h.spared).sort((a, b) => hypot(a.x - m.x, a.z - m.z) - hypot(b.x - m.x, b.z - m.z))[0]; become(m, "roams"); m.heat = 0.25; m.sated = 6; m.prey = ""; void who; m.events.push("dives"); } return; }
+  if (m.mood === "wakes") { if (m.been > WAKES) { become(m, "roams"); m.heat = 0.25; m.sated = 6; m.prey = ""; m.events.push("dives"); } return; }
   if (rides) m.ridden += dt; m.stirred = max(0, m.stirred + (loud > 0 ? loud : -0.04) * dt);
   if (m.ridden > PATIENT || m.stirred > STIRS * 0.36) { become(m, "wakes"); m.stirred = 0; m.events.push("wakes"); }
 }
@@ -199,7 +199,7 @@ const spot = { x: 0, z: 0 }, spot2 = { x: 0, z: 0 };
 export interface Scar { leap: Burst; t: number }
 /** Lays its body and its wave as they are `back` seconds before now. */
 export function lay(m: Mind, back: number, b: Body, s: Swell, land: Land, scar: Scar | null): void {
-  const { leap } = m, t = m.been - back; if (!scar) calmed(s); else { for (const d of s.dents) d.deep = d.rim = d.goes = d.sinks = d.grows = 0; heaved(s, scar.leap, scar.t - back, land); }
+  const { leap } = m, t = m.been - back; if (!scar) calmed(s); else { for (const d of s.dents) d.deep = d.rim = d.goes = d.sinks = d.grows = 0; heaved(s, scar.leap, scar.t - back); }
   const asleep = m.mood === "sleeps" || m.mood === "wakes";
   wayBack(m.trail, NOSE + m.speed * back, spot); wayBack(m.trail, NOSE + 6 + m.speed * back, spot2);
   s.x = spot.x; s.z = spot.z; s.way = asleep ? m.way : atan2(spot.x - spot2.x, spot2.z - spot.z); s.bend = clamp(m.bend, -0.01, 0.01); s.speed = m.high > 0 ? m.speed : 0; s.rises = 0; s.high = m.mood === "bursts" ? 0 : m.high;
@@ -209,7 +209,7 @@ export function lay(m: Mind, back: number, b: Body, s: Swell, land: Land, scar: 
   const heave = m.mood === "wakes" ? 0.55 * smooth(0.8, 3.4, t) * (1 - smooth(4.4, 7.5, t)) + 0.05 * sin(t * 17) * smooth(0, 0.5, t) * (1 - smooth(1.2, 2.2, t)) : 0;
   swim(b, back ? shifted(m.trail, m.speed * back) : m.trail, { deep: m.deep - heave, high: m.high, t: m.t - back, beats: asleep ? 0 : smooth(LIES, 3, m.deep), breathes: asleep ? 1 : smooth(4, LIES, m.deep) }, land);
   // Sand has blown up against its flanks.
-  const lies = smooth(3.5, LIES, m.deep); if (lies > 0 && !scar) { const d = s.dents[0], sn = sin(m.way), cs = cos(m.way); wayBack(m.trail, 62, spot); d.x = spot.x; d.z = spot.z; d.way = m.way; d.long = 33; d.wide = 15; d.deep = -2.3 * lies; d.rim = 0; void sn; void cs; }
+  const lies = smooth(3.5, LIES, m.deep); if (lies > 0 && !scar) { const d = s.dents[0]; wayBack(m.trail, 62, spot); d.x = spot.x; d.z = spot.z; d.way = m.way; d.long = 33; d.wide = 15; d.deep = -2.3 * lies; d.rim = 0; }
   if (m.mood === "wakes") { b.fluke = 0.5 * smooth(3, 4.4, t) * (1 - smooth(4.8, 5.3, t)) + 0.4 * smooth(7, 8.2, t) * (1 - smooth(8.6, 9.1, t)); }
 }
 /** The same way, seen from a little farther back. */
@@ -221,4 +221,3 @@ export const bites = (m: Mind, b: Body, h: { x: number; y: number; z: number }, 
 const f = newFrame();
 export function blowhole(b: Body, o: { x: number; y: number; z: number }): void { frameAt(b, 24.5, f); o.x = f.x + f.ux * 7; o.y = f.y + f.uy * 7; o.z = f.z + f.uz * 7; }
 export const OVER = HEALS;
-export { newBody, newSwell, APART, SWELLS, GONE };
