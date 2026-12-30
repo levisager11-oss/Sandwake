@@ -1,4 +1,4 @@
-// The Fulmar has no sail of its own so far: only that of the last sea, over which it would like to fly best of all.
+// The Fulmar has no sail of its own so far: only those that fit everybody, among them that of the last sea, over which it would like to fly best of all.
 import type { Sail } from "../dyes";
 import { forEverybody } from "../shared";
 import type { SailOf } from "../sails";

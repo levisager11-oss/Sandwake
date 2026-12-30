@@ -1,4 +1,4 @@
-// The Kestrel has no sail of its own so far: only that of the last sea. Its line of light runs over the cloth and on from feather to feather.
+// The Kestrel has no sail of its own so far: only those that fit everybody. The line of light of the last sea runs over the cloth and on from feather to feather.
 import type { Sail } from "../dyes";
 import { forEverybody } from "../shared";
 import type { SailOf } from "../sails";
