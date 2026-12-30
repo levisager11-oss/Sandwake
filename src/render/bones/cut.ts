@@ -29,7 +29,9 @@ export function* cut(s: Shape, cube: number, fat: number, reach: number, rough: 
     if (late()) yield* rest();
     for (let j = near[n + 1]; j <= near[n + 1] + PER; j++) for (let i = near[n]; i <= near[n] + PER; i++) { const o = (k * H + j) * W + i; if (!done[o]) { done[o] = 1; values[o] = f(x0 + i * cube, y0 + j * cube, z0 + k * cube) || 1e-6; } }
   }
-  const at: number[] = [], normal: number[] = [], open: number[] = [], faces: number[] = [], corner = [0, 0, 0, 0, 0, 0, 0, 0], X = [1, W, W * H];
+  // (Kept in numbers of a fixed size from the beginning: turning a long list into them afterwards would be one long step.)
+  let at = new Float32Array(9000), normal = new Float32Array(9000), open = new Float32Array(3000), faces = new Uint32Array(36000), points = 0, corners = 0; const more = <T extends Float32Array | Uint32Array>(a: T): T => { const b = new (a.constructor as new (n: number) => T)(a.length * 2); b.set(a); return b; };
+  const corner = [0, 0, 0, 0, 0, 0, 0, 0], X = [1, W, W * H];
   for (let n = 0; n < near.length; n += 3) for (let k = near[n + 2]; k < near[n + 2] + PER; k++) for (let j = near[n + 1]; j < near[n + 1] + PER; j++) for (let i = near[n]; i < near[n] + PER; i++) {
     const o = (k * H + j) * W + i; let under = 0;
     for (let q = 0; q < 8; q++) if ((corner[q] = values[o + (q & 1) + (q >> 1 & 1) * W + (q >> 2) * W * H]) < 0) under++;
@@ -46,7 +48,8 @@ export function* cut(s: Shape, cube: number, fat: number, reach: number, rough: 
     }
     // How much of it is hidden by the bone itself: looked at along the way out, nearer and farther.
     let shut = 0; for (const h of [0.12, 0.3, 0.62, 1]) shut += Math.max(0, 1 - s.at(px + nx * h * reach, py + ny * h * reach, pz + nz * h * reach) / (h * reach)) * 0.25;
-    cells[o] = at.length / 3; at.push(px, py, pz); normal.push(nx, ny, nz); open.push(Math.max(0, 1 - shut * 1.15));
+    if (points * 3 + 3 > at.length) { at = more(at); normal = more(normal); open = more(open); }
+    const q = points * 3; at[q] = px; at[q + 1] = py; at[q + 2] = pz; normal[q] = nx; normal[q + 1] = ny; normal[q + 2] = nz; open[points] = Math.max(0, 1 - shut * 1.15); cells[o] = points++;
   }
   const far = (p: number, q: number): number => (at[p * 3] - at[q * 3]) ** 2 + (at[p * 3 + 1] - at[q * 3 + 1]) ** 2 + (at[p * 3 + 2] - at[q * 3 + 2]) ** 2;
   for (let n = 0; n < near.length; n += 3) for (let k = near[n + 2]; k < near[n + 2] + PER; k++) for (let j = near[n + 1]; j < near[n + 1] + PER; j++) for (let i = near[n]; i < near[n] + PER; i++) {
@@ -56,9 +59,11 @@ export function* cut(s: Shape, cube: number, fat: number, reach: number, rough: 
       const m1 = (m + 1) % 3, m2 = (m + 2) % 3; if (!w[m1] || !w[m2]) continue;
       if (p < 0 === values[o + X[m]] < 0) continue;
       const a = cells[o], b = cells[o - X[m1]], c = cells[o - X[m1] - X[m2]], d = cells[o - X[m2]]; if (b < 0 || c < 0 || d < 0) continue;
-      const put = (r: number, q: number, t: number): void => { if (p < 0) faces.push(r, q, t); else faces.push(r, t, q); };
+      if (corners + 6 > faces.length) faces = more(faces);
+      const put = (r: number, q: number, t: number): void => { faces[corners] = r; faces[corners + 1] = p < 0 ? q : t; faces[corners + 2] = p < 0 ? t : q; corners += 3; };
       if (far(a, c) <= far(b, d)) { put(a, b, c); put(a, c, d); } else { put(a, b, d); put(b, c, d); }
     }
   }
-  return { points: at.length / 3, at: Float32Array.from(at), normal: Float32Array.from(normal), open: Float32Array.from(open), faces: Uint32Array.from(faces) };
+  yield* rest();
+  return { points, at: at.slice(0, points * 3), normal: normal.slice(0, points * 3), open: open.slice(0, points), faces: faces.slice(0, corners) };
 }

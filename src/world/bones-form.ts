@@ -83,7 +83,7 @@ export const WHALES: readonly Whale[] = [
   // In the west only the thorns of its back look out of the sand, a row of old stones.
   { long: 112, x: -214, z: 90, way: deg(64), roll: 0.06, up: 0.4, bend: 0.5, ribs: 1, blown: 0.6, skull: { x: -196, z: 76, way: deg(70), lean: 0.3, sunk: 3.8 } },
   // And one lies on the highest crest of all, over the slope that falls down to the others. Its ribs one sees from kilometres away, from every side, a few pale strokes against the sky; and whoever comes over that crest sees all the rest below at once.
-  { long: 156, x: HERALD.x, z: HERALD.z, way: deg(12), roll: PI + 0.06, up: -0.5, bend: 0.25, ribs: ["8W.WWWW6WWWW.4", "WWW7WWWW.WWW63"], blown: 0.45 },
+  { long: 156, x: HERALD.x, z: HERALD.z, way: deg(12), roll: PI + 0.06, up: 0.1, bend: 0.25, ribs: ["8W.WWWW6WWWW.4", "WWW7WWWW.WWW63"], blown: 0.45 },
 ];
 /** All sand that the wind has blown together: a long bank against the ribs of each, a tail behind each skull, and a bank along each tail. */
 export function driftsOf(): Drift[] {

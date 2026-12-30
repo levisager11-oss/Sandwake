@@ -8,6 +8,7 @@ import { placesNear } from "../../world/places";
 import { late, rest } from "../../world/steps";
 import type { PerLevel, Quality } from "../stage";
 import { createCast, TALL, WIDE } from "./cast";
+import { createBeam, type Beam } from "./beam";
 import { footMaterial, layFeet } from "./foot";
 import { FRAGMENT, VERTEX } from "./look.glsl";
 import { ballOf, build, undress, type Level, type Lump } from "./mesh";
@@ -49,7 +50,7 @@ interface Piece { rods: Rod[]; blocks: Block[]; ball: Sphere; lumps: (Lump | nul
 /** `sand`: the sand's own uniforms. `early`: builds a shader beside the pictures before it is needed. */
 export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGLRenderer | null; early(things: Object3D): Promise<void>; level?: Quality; /** One has come to the graveyard; one stands before what lies in the oldest skull. Told once for each time one comes. */ sighted?(): void; found?(): void }): Bones {
   const group = new Watcher(look), numbers = { triangles: 0, calls: 0, build: 0, worst: 0, waiting: false, points: 0, drawn: 0 }, cast = createCast(o.renderer, o.sand);
-  let level: Quality = o.level ?? 2, place: BonesPlace | null = null, skin: BoneSkin | null = null, material: ShaderMaterial | null = null, pieces: Piece[] = [], shade: BufferGeometry | null = null, feet: Mesh<BufferGeometry, ShaderMaterial> | null = null;
+  let level: Quality = o.level ?? 2, place: BonesPlace | null = null, skin: BoneSkin | null = null, material: ShaderMaterial | null = null, pieces: Piece[] = [], shade: BufferGeometry | null = null, feet: Mesh<BufferGeometry, ShaderMaterial> | null = null, beam: Beam | null = null;
   let work: Generator<undefined, void> | null = null, state: "none" | "builds" | "waits" | "there" = "none", since = 0, owed = 0, ground = 45, finer: { of: Piece; run: Generator<undefined, Lump> } | null = null;
   const told = { sighted: false, found: false };
   const rise = { value: 0 }, fine = { value: 1 }, seen = { value: 1 }, yard = { value: new Vector2() }, eye = new Vector3();
@@ -77,6 +78,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
     for (const { lumps, ball: { center: m } } of pieces) { const { geometry: g, step } = lumps[2]!, from = g.getAttribute("aAt").array, i = g.index!.array, zero = a / 3; for (let q = 0; q < from.length; q += 4) { at[a++] = m.x + from[q] * step; at[a++] = m.y + from[q + 1] * step; at[a++] = m.z + from[q + 2] * step; } for (let q = 0; q < i.length; q++) index[b++] = i[q] + zero; if (late()) yield* rest(); }
     shade = new BufferGeometry(); shade.setAttribute("position", new BufferAttribute(at, 3)); shade.setIndex(new BufferAttribute(index, 1));
     feet = new Mesh(yield* layFeet(all, sandAt), footMaterial(o.sand, { ...cast.own, uYard: yard, uSeen: seen })); feet.frustumCulled = false; feet.matrixAutoUpdate = false; feet.renderOrder = 0.13; feet.visible = false; group.add(feet); // (after the sand, and before what stands on it)
+    beam = createBeam(o.sand, skull, mark.y); group.add(beam.mesh);
     for (const q of pieces) { q.mesh.geometry = q.lumps[3]!.geometry; group.add(q.mesh); }
     numbers.points = pieces.reduce((n, q) => n + q.lumps.reduce((m, l) => m + (l?.points ?? 0), 0), 0);
   }
@@ -85,7 +87,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
 
   function forget(): void {
     for (const q of pieces) { for (const l of q.lumps) l?.geometry.dispose(); group.remove(q.mesh); }
-    pieces = []; shade?.dispose(); shade = null; if (feet) { group.remove(feet); feet.geometry.dispose(); feet.material.dispose(); feet = null; } skin?.dispose(); skin = null; material?.dispose(); material = null; work = null; finer = null; state = "none"; place = null; told.sighted = told.found = false; undress();
+    pieces = []; shade?.dispose(); shade = null; if (feet) { group.remove(feet); feet.geometry.dispose(); feet.material.dispose(); feet = null; } if (beam) { group.remove(beam.mesh); beam.dispose(); beam = null; } skin?.dispose(); skin = null; material?.dispose(); material = null; work = null; finer = null; state = "none"; place = null; told.sighted = told.found = false; undress();
   }
   function go(until: number): boolean {
     while (work) { if (work.next().done) { work = null; if (state === "builds" && warming) state = "there"; /* (behind the loading screen the first picture may take its time) */ else if (state === "builds") { state = "waits"; void o.early(group).then(() => { if (state === "waits") { state = "there"; since = 0; } }); } } if (performance.now() >= until) return !work; }
@@ -103,7 +105,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
   function look(camera: PerspectiveCamera): void {
     if (state !== "there") return;
     eye.setFromMatrixPosition(camera.matrixWorld); cast.hand();
-    frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); numbers.triangles = feet?.visible ? feet.geometry.index!.count / 3 : 0; numbers.calls = feet?.visible ? 1 : 0;
+    frustum.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); numbers.triangles = feet?.visible ? feet.geometry.index!.count / 3 : 0; numbers.calls = (feet?.visible ? 1 : 0) + (beam?.mesh.visible ? 1 : 0);
     for (const q of pieces) { if (!q.mesh.visible) continue; ball.center.copy(q.mesh.position); ball.radius = q.ball.radius; if (frustum.intersectsSphere(ball)) { numbers.calls++; numbers.triangles += q.lumps[q.level]!.triangles; } }
   }
   let warming = false;
@@ -124,6 +126,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
           const keeps = (to: number, l: Level): boolean => q.far < to * (q.level <= l ? 1.12 : 1), to: Level = q.lumps[0] && keeps(FINELY[level], 0) ? 0 : keeps(CLEARLY[level], 1) ? 1 : keeps(PLAINLY[level], 2) ? 2 : 3;
           if (to !== q.level || q.mesh.scale.x === 1) choose(q, to); q.mesh.visible = sunk < 1;
         }
+        beam?.show(Math.hypot(x - place!.bones.mark.x, z - place!.bones.mark.z, y - place!.bones.mark.y), o.sand.uLamp.value as Vector3, at);
         yard.value.set(MIDDLE.x - at.x, MIDDLE.z - at.z); seen.value = 1 - sunk; if (feet) feet.visible = sunk < 1 && far < YARD + 900;
         eye.set(x - at.x, y, z - at.z); cast.update(shade, o.sand.uLamp.value as Vector3, eye, at, ground, sunk < 1 ? 1 - sunk : 0); numbers.drawn = cast.drawn;
       }

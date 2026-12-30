@@ -18,7 +18,7 @@ void main() {
   float over = p.y - sandAt(p.xz); vec4 l = textureLod(uLight, mapped(p.xz), 0.0);
   // (What stands high over the ground sees the sun over the next dune sooner than the sand below it.)
   float horizon = mix(l.x, l.y, uBlend) - max(over, 0.0) / 250.0;
-  vLie = vec3(smoothstep(-uSunSoft, uSunSoft, uSunSlope - horizon), over, aNormal.w); vPos = p; vNormal = aNormal.xyz; vSkin = vec3(aSkin, aAt.w) / 128.0; vHow = aHow; vWhat = int(aHow.w * 4.0 + 0.1);
+  vLie = vec3(smoothstep(-uSunSoft, uSunSoft, uSunSlope - horizon), over, aNormal.w); vPos = p; vNormal = aNormal.xyz; vSkin = vec3(aSkin, aAt.w) / 128.0; vHow = aHow; vWhat = int(aHow.w * 7.97 + 0.1);
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
 }
 `;
@@ -29,18 +29,18 @@ uniform float uOwnSun, uFine;
 in vec3 vPos, vNormal, vLie, vSkin; in vec4 vHow; flat in int vWhat;
 out vec4 oColour;
 // Share of the sun that gets past the other bones. "out_": so far towards the light it is asked.
-float past(vec3 p, float out_, float dice) {
+float past(vec3 p, float out_) {
   if (uOwnSun <= 0.0) return 1.0;
   vec3 q = (uRuinSun * vec4(p + uLamp * out_, 1.0)).xyz * 0.5 + 0.5;
   if (any(greaterThan(abs(q - 0.5), vec3(0.497)))) return 1.0;
   float sun = 0.0;
-  for (int i = 0; i < 6; i++) { float a = (float(i) + dice) * 2.399963, r = sqrt((float(i) + 0.5) / 6.0) * 0.50; sun += step(q.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinReal.xy, 0.0).r); }
-  return mix(1.0, sun / 6.0, uOwnSun);
+  for (int i = 0; i < 9; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + 0.3) / 9.0) * 0.52; sun += step(q.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinReal.xy, 0.0).r); }
+  return mix(1.0, sun / 9.0, uOwnSun);
 }
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal), N = G; float over = vLie.y, thin = vLie.z, open = vHow.x;
   vec3 dx = dFdx(vPos), dy = dFdy(vPos), ox = dFdx(vSkin), oy = dFdy(vSkin), c; vec2 at = vSkin.xy, sx = ox.xy, sy = oy.xy;
-  float dice = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), shut = 0.0;
+  float shut = 0.0;
   if (vWhat == 1) {
     // Iron that was wrought a hundred years ago: more rust than iron.
     vec4 a = textureGrad(uShell, at * 0.9, sx * 0.9, sy * 0.9); c = mix(vec3(0.120, 0.066, 0.045), vec3(0.300, 0.155, 0.080), smoothstep(0.4, 0.8, a.w)) * (0.55 + 0.6 * a.z); thin = 0.0;
@@ -48,7 +48,7 @@ void main() {
     float twist = 0.5 + 0.5 * sin(vSkin.x * 42.0 + vSkin.y * 9.0); c = mix(vec3(0.20, 0.155, 0.105), vec3(0.46, 0.385, 0.285), mix(0.6, twist, smoothstep(26.0, 8.0, dist))); thin = 0.0;
   } else {
     // (Asked for with the steps worked out before: within a question no card has to know them.)
-    bool body = vWhat == 3; vec4 a, b; vec2 at2 = at, sx2 = sx, sy2 = sy; float other = 0.0;
+    bool body = vWhat >= 3; vec4 a, b; vec2 at2 = at, sx2 = sx, sy2 = sy; float other = 0.0;
     if (body) {
       // Laid on from the two sides it faces most. Which way that is in its own space follows from how the picture's own steps lie there.
       vec3 n = cross(dx, dy); float q = 1.0 / max(dot(n, n), 1e-20); vec3 own = abs(ox * (dot(G, cross(dy, n)) * q) + oy * (dot(G, cross(n, dx)) * q) + cross(ox, oy) * (dot(G, n) * q));
@@ -73,6 +73,12 @@ void main() {
       vec2 k1 = vec2(${f(1 / COMB)}), k2 = vec2(${f(1 / COMB / 3.4)}); vec4 k = textureGrad(uInside, at * k1, sx * k1, sy * k1), m = textureGrad(uInside, at * k2 + 0.4, sx * k2, sy * k2); float shows = smoothstep(0.42, 0.78, porous + 1.1 * (0.62 - b.w) + 0.5 * (0.62 - a.w));
       c = mix(c, c * mix(vec3(0.50, 0.42, 0.34), vec3(1.0, 0.97, 0.92), clamp(k.w * 1.1 + (m.w - 0.45) * 0.7 + 0.08, 0.0, 1.0)), shows); push = mix(push, ((k.xy - 0.498) * 1.3 + (m.xy - 0.498) * 1.2) * (1.0 - other), shows); deep = mix(deep, min(1.0, k.z * 0.6 + 0.52), shows);
     }
+    if (vWhat == 4) {
+      // Somebody has scratched a whale into it: its back, its belly, its fluke and its eye.
+      vec2 p = vec2(vSkin.z, vSkin.x + 0.02) / 0.27, q = p - vec2(-0.05, -0.30); float back = abs(q.y - 0.62 * sqrt(max(0.0, 1.0 - q.x * q.x * 1.35)) + 0.10 * q.x), low = abs(q.y - 0.10 - 0.16 * q.x * q.x), ends = step(abs(q.x), 0.86), line_ = min(back, low) / max(ends, 0.001);
+      vec2 r = vec2(p.x - 0.80, abs(p.y + 0.02) - 0.17); line_ = min(line_, abs(r.x * 0.75 - r.y * 0.65) + 9.0 * max(0.0, length(r) - 0.24)); line_ = min(line_, abs(length(p - vec2(-0.62, 0.06)) - 0.045));
+      deep *= mix(1.0, 0.45, smoothstep(0.055, 0.020, line_) * step(0.2, dot(G, vec3(0.0, 1.0, 0.0)) + 0.55));
+    }
     shut = clamp((0.86 - deep) * 1.7, 0.0, 1.0); c *= mix(vec3(1.0), vec3(0.42, 0.335, 0.255), shut * 0.80);
     // The ways along the grain and across it, as they lie on the surface here.
     vec3 q = cross(dy, G), r = cross(G, dx), T = q * sx.x + r * sy.x, B = q * sx.y + r * sy.y; float l = max(dot(T, T), dot(B, B));
@@ -81,12 +87,12 @@ void main() {
     float lies = smoothstep(0.86, 1.0, G.y + (0.72 - a.z) * 0.5 + (b.w - 0.62) * 1.1) * smoothstep(0.62, 0.90, G.y) + smoothstep(0.26, 0.0, over + (a.w - 0.62) * 1.0);
     c = mix(c, SAND * vec3(1.06, 1.05, 1.04) * (0.9 + 0.35 * (a.w - 0.62)), clamp(lies, 0.0, 1.0) * 0.92); shut *= 1.0 - clamp(lies, 0.0, 1.0);
   }
-  float dune = reaches(vPos) * vLie.x, turned = dot(G, uLamp), sun = dune * smoothstep(-0.03, 0.10, turned); if (sun > 0.0) sun *= shaded(vPos) * past(vPos + G * 0.32, 0.42 + 0.5 * (1.0 - max(turned, 0.0)), dice);
+  float dune = reaches(vPos) * vLie.x, turned = dot(G, uLamp), sun = dune * smoothstep(-0.03, 0.10, turned); if (sun > 0.0) sun *= shaded(vPos) * past(vPos + G * 0.32, 0.42 + 0.5 * (1.0 - max(turned, 0.0)));
   vec3 light = uSunLight * sun * rough(N, V) * (1.0 - 0.5 * shut) + around(N, open * (1.0 - 0.55 * shut)) + torch(vPos, N);
   // Through a thin edge it glows, wherever nothing else stands in the light behind it.
-  if (thin > 0.02 && dune > 0.0) { float behind = smoothstep(0.25, -0.65, turned) * thin; if (behind > 0.01) light += uSunLight * vec3(0.95, 0.66, 0.42) * 0.17 * behind * dune * past(vPos, 2.4, dice) * (1.0 - 0.7 * shut); }
+  if (thin > 0.02 && dune > 0.0) { float behind = smoothstep(0.25, -0.65, turned) * thin; if (behind > 0.01) light += uSunLight * vec3(0.95, 0.66, 0.42) * 0.17 * behind * dune * past(vPos, 2.4) * (1.0 - 0.7 * shut); }
   // (What has been polished by blown sand shines a little.)
-  { vec3 H = normalize(uLamp + V); light += uSunLight * sun * (vWhat == 0 || vWhat == 3 ? 0.07 : 0.03) * pow(max(dot(N, H), 0.0), 22.0) * (1.0 - shut); }
+  { vec3 H = normalize(uLamp + V); light += uSunLight * sun * (vWhat == 0 || vWhat >= 3 ? 0.07 : 0.03) * pow(max(dot(N, H), 0.0), 22.0) * (1.0 - shut); }
   oColour = vec4(strewn(through(c * light, vPos, V, dist)), 1.0);
 }
 `;

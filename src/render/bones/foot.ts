@@ -36,19 +36,19 @@ export function* layFeet(all: readonly Skeleton[], sand: (x: number, z: number) 
     if (late()) yield* rest();
     for (const b of s.blocks) {
       const g = sand(b.o[0], b.o[2]);
-      if (b.shape === "skull") { const k = b.size[0], z = (v: number): [number, number] => [b.o[0] + b.z_[0] * v * k, b.o[2] + b.z_[2] * v * k], [x0, z0] = z(-6), [x1, z1] = z(HALL.z + 1.5); oval(x0, z0, b.x_[0] * 9 * k, b.x_[2] * 9 * k, b.z_[0] * 21 * k, b.z_[2] * 21 * k, 0.52, 18); oval(x1, z1, b.x_[0] * 13.5 * k, b.x_[2] * 13.5 * k, b.z_[0] * 13 * k, b.z_[2] * 13 * k, 0.80, 18); continue; }
-      const r = b.size[0], h = b.o[1] - r - g; if (h > r * 2 || r < 0.5) continue; const dark = 0.62 * Math.min(1, Math.max(0, 1 - h / (r * 2)));
-      oval(b.o[0], b.o[2], b.x_[0] * r * 2.4, b.x_[2] * r * 2.4, b.z_[0] * b.size[2] * 1.5, b.z_[2] * b.size[2] * 1.5, dark, 8);
+      if (b.shape === "skull") { const k = b.size[0], z = (v: number): [number, number] => [b.o[0] + b.z_[0] * v * k, b.o[2] + b.z_[2] * v * k], [x0, z0] = z(-6), [x1, z1] = z(HALL.z + 1.5); oval(x0, z0, b.x_[0] * 9 * k, b.x_[2] * 9 * k, b.z_[0] * 21 * k, b.z_[2] * 21 * k, 0.36, 18); oval(x1, z1, b.x_[0] * 13.5 * k, b.x_[2] * 13.5 * k, b.z_[0] * 13 * k, b.z_[2] * 13 * k, 0.56, 18); continue; }
+      const r = b.size[0], h = b.o[1] - r - g; if (h > r * 2 || r < 0.8) continue; const dark = 0.62 * Math.min(1, Math.max(0, 1 - h / (r * 2)));
+      oval(b.o[0], b.o[2], b.x_[0] * r * 2.4, b.x_[2] * r * 2.4, b.z_[0] * b.size[2] * 1.5, b.z_[2] * b.size[2] * 1.5, dark, 6);
     }
     for (const r of s.rods) {
       if (r.part === "rope" || r.part === "iron") continue; let before = -1;
-      const every = r.part === "jaw" ? 2 : 1;
+      const every = r.part === "jaw" ? 3 : 2;
       for (let k = 0; k < r.n; k += every) {
-        const o = k * SIZE, x = r.at[o], z = r.at[o + 2], b = Math.max(r.at[o + 6], r.at[o + 7]), g = sand(x, z), low = r.at[o + 1] - b - g, high = r.at[o + 1] + b - g; if (low > 3.2 || high < -0.2) { before = -1; continue; }
+        const o = k * SIZE, x = r.at[o], z = r.at[o + 2], b = Math.max(r.at[o + 6], r.at[o + 7]), g = sand(x, z), low = r.at[o + 1] - b - g, high = r.at[o + 1] + b - g; if (low > 2.6 || high < -0.2) { before = -1; continue; }
         const q = Math.min(r.n - 1, k + 1) * SIZE, p = Math.max(0, k - 1) * SIZE, dx = r.at[q] - r.at[p], dz = r.at[q + 2] - r.at[p + 2], l = Math.hypot(dx, dz) || 1, wide = b + 0.9 + Math.max(0, low) * 0.5, dark = 0.66 * Math.max(0, 1 - Math.max(0, low) / 3.2) * Math.min(1, Math.max(0, (high + 0.2) / 0.5)), a = put(x - dz / l * wide, z + dx / l * wide, -1, dark); put(x, z, 0, dark); put(x + dz / l * wide, z - dx / l * wide, 1, dark);
         if (before >= 0) index.push(before, a, before + 1, before + 1, a, a + 1, before + 1, a + 1, before + 2, before + 2, a + 1, a + 2);
         // (Something that stands steeply in the sand has a rim all round.)
-        else if (Math.abs(r.at[q + 1] - r.at[p + 1]) > l) oval(x, z, wide * 1.3, 0, 0, wide * 1.3, dark, 8);
+        else if (Math.abs(r.at[q + 1] - r.at[p + 1]) > l) oval(x, z, wide * 1.3, 0, 0, wide * 1.3, dark, 6);
         before = a;
       }
     }

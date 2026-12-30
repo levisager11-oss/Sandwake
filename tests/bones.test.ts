@@ -7,9 +7,10 @@ import { createBones, CLEARLY, FINELY, FINEST, PLAINLY } from "../src/render/bon
 import { TALL, WIDE } from "../src/render/bones/cast";
 import { ballOf, build, missed, type Level } from "../src/render/bones/mesh";
 import { freeRun, runStep } from "../src/run/run";
+import { load } from "../src/ui/settings";
 import { newWalker, walk, type Legs } from "../src/walk/walker";
 import { BY, fromBones, fromBlock, isBones, outOf, raiseBones, REACH, SEEN, YARD, type BonesPlace } from "../src/world/bones";
-import { bonesOf, driftsOf, GATE, MANY, MIDDLE, OLDEST, SIZE, WHALES, type Rod } from "../src/world/bones-form";
+import { driftsOf, GATE, MANY, MIDDLE, OLDEST, SIZE, WHALES, type Rod } from "../src/world/bones-form";
 import { placeAt } from "../src/world/day";
 import { height, WIND, WIND_SPEED } from "../src/world/dunes";
 import { havensNear } from "../src/world/havens";
@@ -76,7 +77,7 @@ describe("every bone", () => {
       const s = skeletons[n], ball = ballOf([...s.rods, ...s.blocks]);
       for (const level of [0, 1] as const) {
         const l = all(build(s.rods, s.blocks, ball, own, level, 0)), at = l.geometry.getAttribute("aAt").array, how = l.geometry.getAttribute("aHow").array; let off = 0, far = 0, many = 0;
-        for (let k = 0; k < l.points; k += 7) { const what = Math.floor(how[k * 4 + 3] / 64); if (what === 2) continue; const d = Math.abs(fromBones([s], ball.center.x + at[k * 4] * l.step, ball.center.y + at[k * 4 + 1] * l.step, ball.center.z + at[k * 4 + 2] * l.step)); off += d; if (d > (level ? 0.9 : 0.6)) far++; many++; }
+        for (let k = 0; k < l.points; k += 7) { const what = Math.floor(how[k * 4 + 3] / 32); if (what === 2) continue; const d = Math.abs(fromBones([s], ball.center.x + at[k * 4] * l.step, ball.center.y + at[k * 4 + 1] * l.step, ball.center.z + at[k * 4 + 2] * l.step)); off += d; if (d > (level ? 0.9 : 0.6)) far++; many++; }
         expect(off / many, `${n} level ${level}`).toBeLessThan(level ? 0.22 : 0.16); expect(far / many, `${n} level ${level}`).toBeLessThan(0.05);
       }
     }
@@ -158,6 +159,18 @@ describe("the sand among the bones", () => {
   });
 });
 
+describe("who has been there", () => {
+  it("is told once when they come near, and once when they stand before what lies in the skull; it is remembered", () => {
+    let sighted = 0, found = 0; const model = createBones({ sand: { uLamp: { value: new Vector3(0, 1, 0) } }, renderer: null, early: async () => {}, sighted: () => { sighted++; }, found: () => { found++; } }), from = (x: number, z: number, y = 60): void => { model.update(x, y, z, { x: MIDDLE.x, z: MIDDLE.z }, 1 / 60); model.visit({ x, y, z }, false); };
+    from(MIDDLE.x + 2000, MIDDLE.z); expect(sighted).toBe(0); expect(model.heard({ x: MIDDLE.x + 2000, y: 60, z: MIDDLE.z }, 0)).toBeNull();
+    from(MIDDLE.x + SEEN - 20, MIDDLE.z); from(MIDDLE.x, MIDDLE.z); expect(sighted).toBe(1); expect(found).toBe(0);
+    from(mark.x, mark.z, mark.y + 20); expect(found).toBe(0); model.visit({ x: mark.x + 1.5, y: mark.y, z: mark.z }, true); model.visit({ x: mark.x, y: mark.y, z: mark.z }, true); expect(found).toBe(1);
+    // The wind is heard in the ribs, loudest between them, and from the side on which they are.
+    const line_ = line(0, 0), in_ = model.heard({ x: line_.x, y: floor + 2, z: line_.z }, 0)!, by = model.heard({ x: line_.x - 70, y: floor + 2, z: line_.z }, 0)!; expect(in_.near).toBeGreaterThan(0.8); expect(by.near).toBeLessThan(in_.near); expect(by.side).toBeGreaterThan(0.2); model.dispose();
+    expect(load('{"bones":1}').bones).toBe(1); expect(load('{"bones":7}').bones).toBe(0); expect(load("{}").bones).toBe(0);
+  });
+});
+
 describe("the picture of it", () => {
   const uniforms = { uLamp: { value: new Vector3(0.5, 0.5, 0.2).normalize() }, uRuinMap: { value: null }, uRuinSun: { value: new Matrix4() }, uRuinNear: { value: new Vector4() }, uRuinSize: { value: new Vector3() } };
   it("costs no more than it may: triangles, draw calls, points, pictures", () => {
@@ -178,4 +191,3 @@ describe("the picture of it", () => {
     from(12000); expect(model.group.children).toHaveLength(0); model.dispose();
   });
 });
-void bonesOf; void SEEN;
