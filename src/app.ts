@@ -86,12 +86,14 @@ import { createMap } from "./ui/map";
 import { createPhoto } from "./ui/photo";
 import { createRaidUi, type Spot } from "./ui/raid";
 import { earned } from "./run/deeds";
+import { isStuck, letOut, stuckFor, under } from "./run/pier";
 import { backFrom, keepsOut, lidAt } from "./run/again";
 import type { CargoKind } from "./run/journey";
 import type { Raider, RaidEvent } from "./run/raiders";
 import { anyStart, later, nextStart, placeAt, STARTS } from "./world/day";
 import { drifted, nearest, type Near } from "./world/rocks";
 import { createCloseness, OPEN } from "./walk/close";
+import { besideOnTop, rim, topUnder } from "./walk/tops";
 import { look, sightFor } from "./walk/eyes";
 import { brink, deepIn, goesIn, newShore } from "./walk/edges";
 import { EYES, walk, type Solid, newWalker } from "./walk/walker";
@@ -521,7 +523,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function strand(at: { x: number; z: number }, wreck: { x: number; z: number; turn: number }): void {
     stranded = at; const spec = SPECS[kind]; f = createFlight(spec, { x: wreck.x, z: wreck.z, y: height(wreck.x, wreck.z) + spec.stand, heading: wreck.turn, speed: 0 }); Object.assign(f, { t: seen.t, onSand: true, rest: 1 }); last = { ...f }; Object.assign(seen, f);
     const back = course.run.storm.heading + Math.PI, aside = Math.atan2(wreck.x - at.x, at.z - wreck.z) - back; // (the storm before one's eyes, and the wreck beside it)
-    afoot = { walker: newWalker(at.x, at.z, back + 0.45 * Math.atan2(Math.sin(aside), Math.cos(aside)), sands), deed: null, done: 0, solids: [rock, wrecks, edge], caught: 0 }; stood = null; away = 1; shore.in = false; haul.arms = null;
+    afoot = { walker: newWalker(at.x, at.z, back + 0.45 * Math.atan2(Math.sin(aside), Math.cos(aside)), sands), deed: null, done: 0, solids: [rock, wrecks, edge, rim], caught: 0 }; stood = null; away = 1; shore.in = false; haul.arms = null;
     input.walk(false); input.walk(true); root.classList.add("afoot"); root.classList.remove("riding"); body.group.visible = false; flying = taken = true;
     if (fell < 1.05) { fell = 1.05; ui.veil(1); }
   }
@@ -617,10 +619,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
   /** The sand alone: no tops of rocks, no tables. */
   const soil = (x: number, z: number): number => drifted(x, z, height(x, z), course.tables) + moundAt(x, z), edge = brink(soil), shore = newShore();
+  /** How high somebody stands who is on foot, or would be if they climbed out now. */
+  const standsAt = (): number => afoot ? afoot.walker.y : f.y - f.spec.stand;
   const sands = {
     // (Where floors lie one over the other, that one counts on which the walker is.)
-    ground: (x: number, z: number): number => { if (guest && onTable(guest, x, z)) return guest.table.top; let y = soil(x, z); y -= deepIn(shore, x, y, z); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
-    firm: (x: number, z: number): number => { if (guest) return 1; for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
+    ground: (x: number, z: number): number => { if (guest && onTable(guest, x, z)) return guest.table.top; let y = soil(x, z); y -= deepIn(shore, x, y, z); y = Math.max(y, topUnder(x, z, standsAt())); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
+    firm: (x: number, z: number): number => { if (guest || topUnder(x, z, standsAt()) > -Infinity) return 1; for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
   };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */
   const within = (what: "dark" | "shelter", { x, y, z }: { x: number; y: number; z: number }): number => { let most = 0; for (const p of places.near) if (p[what] && Math.hypot(p.x - x, p.z - z) < reachOf(p)) most = Math.max(most, p[what](x, z, y)); return most; };
@@ -644,7 +648,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   };
   /** What is being made ready now, or what one is in: the inside of the haven on whose table one stands, or what lies under the stair. */
   const behindIt = (): Behind | null => stay.on ? guest ?? UNDER : guestAt() ?? (theStair() ? UNDER : null);
-  const mayLeave = (): boolean => !!guestAt() && taken && !afoot && !stood && fell < 0 && f.rest > 0.9 && !stay.on || !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table);
+  /** Under a quay nobody climbs out: there is no way out on foot either. */
+  const pent = (): boolean => { const h = havensNear(f.x, f.z, 60)[0]; return !!h && under(f, h); };
+  const mayLeave = (): boolean => !!guestAt() && taken && !afoot && !stood && fell < 0 && f.rest > 0.9 && !stay.on || !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table) && !pent();
   /** Near enough to the hull to climb in without having to look for the seat. */
   const mayBoard = (): boolean => !!afoot && !company.downed && (!course.run.end || !!guest) && Math.hypot(afoot.walker.x - f.x, afoot.walker.z - f.z) < footprint(kind).long + 1.6;
   // Four ropes: from nose, tail and both shoulders to pegs in the sand.
@@ -687,11 +693,16 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (tore) { tore = false; sound.crack(); chase.jolt(0.3); if (warnedOf < 2) { warnedOf = 2; advice = T.tornLoose; advised = 5; } }
   }
   let bares = 0; // so often on this day
+  /** So long (s) one has been stuck under a quay; and one is just being let out. */
+  let stuck = 0, letting = false;
   let tore = false, dug: ReturnType<typeof layBare> | null = null;
   function climbOut(): void {
     if (!mayLeave()) return;
-    guest = guestAt(); afoot = stepOut(f, footprint(kind), sands); shore.in = false;
-    if (guest) { const stands = tableSolid(guest), w = afoot.walker; stands(w, w.y); afoot.solids.push(stands); /* (One looks to where one can go in: on some tables that would lie behind one's back.) */ if (roomOf(guest)) { const g = gateOf(guest); w.yaw = Math.atan2(g.x - w.x, -(g.z - w.z)); } } else afoot.solids.push(rock, wrecks, edge);
+    guest = guestAt(); const steps = stepOut(f, footprint(kind), sands), w0 = steps.walker, high = guest ? -Infinity : topUnder(f.x, f.z, standsAt());
+    // (On a rock one steps out where there is rock.)
+    if (high > -Infinity) { const to = besideOnTop(w0, f.x, f.z, high); if (!to) return; w0.x = to.x; w0.z = to.z; w0.y = high; }
+    afoot = steps; shore.in = false;
+    if (guest) { const stands = tableSolid(guest), w = afoot.walker; stands(w, w.y); afoot.solids.push(stands); /* (One looks to where one can go in: on some tables that would lie behind one's back.) */ if (roomOf(guest)) { const g = gateOf(guest); w.yaw = Math.atan2(g.x - w.x, -(g.z - w.z)); } } else afoot.solids.push(rock, wrecks, edge, rim);
     input.walk(true); body.vacant(true); if (!guest) course.leave(); root.classList.add("afoot");
     if (course.raid?.raiders.some((r) => r.mood === "searches")) { advice = T.keepStill; advised = 6; }
     else if (!settings.walked) { advice = input.source === "touch" ? T.footTouch : T.footMouse; advised = 7; settings.walked = true; save(settings); }
@@ -1083,7 +1094,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const still = !(mode === "together" && company.aloft) && (ui.sheetOpen || map.isOpen || photo.isOpen || flying && ui.menu.isOpen);
     awake = Math.min(1, awake + real / 0.9);
     const dt = still ? 0 : Math.min(real, LONGEST) * awake;
-    if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
+    input.busy = flying; if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
     if (!measuring) stay.near(behindIt(), stage.time); if (!stay.on) stay.blink(dt);
@@ -1101,6 +1112,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (mode === "together") company.begin(shownAt || performance.now());
     const eyes = mode === "together" ? company.watched ?? company.carried : null; if (mode === "together" && company.aloft && !eyes) taken = company.free;
     if (fell < 0 && course.run.end !== "landed" && !(flying && taken)) toward = course.idle(dt);
+    // (Under a quay nobody gets out again by flying.)
+    if (flying && taken && !afoot && fell < 0 && !still) { const h = havensNear(f.x, f.z, 60)[0] ?? null; stuck = letting ? 0 : stuckFor(stuck, f, h, dt); if (h && isStuck(stuck)) { stuck = 0; letting = true; void veiled(1, 420).then(() => { if (flying && !afoot && !f.crashed && under(f, h)) { const o = letOut(h), n = createFlight(f.spec, { ...o, speed: 34 }); Object.assign(f, { x: n.x, y: n.y, z: n.z, vx: n.vx, vy: n.vy, vz: n.vz, heading: n.heading, pitch: n.pitch, roll: 0, rollRate: 0, headingRate: 0, onSand: false, rest: 0, departs: false }); last = { ...f }; Object.assign(seen, f); chase.reset(f); } void veiled(0, 900).then(() => { letting = false; }); }); } }
     course.prepare(1); if (flying && !still) course.roam(dt);
     if (fell >= 0) {
       const before = fell;

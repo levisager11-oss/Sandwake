@@ -10,6 +10,8 @@ export interface Twin {
   texture: Texture;
   /** How a place in the view (-1 to 1) finds its place in the picture: scale (xy) and offset (zw). */
   at: number[];
+  /** As fine as the place is large in which it is seen: its pixels, and samples for smooth edges. */
+  fit(width: number, height: number, samples: number): void;
   /** Marks what this one is to show. */
   show(o: Object3D): void;
   /** Draws it. `level`: the height of the water. `upTo`: an upright wall, nothing beyond it is drawn: the way towards the eye from there, and how far before it the eye is (m). */
@@ -32,6 +34,10 @@ export function mirrored(ball: { x: number; y: number; z: number; r: number }, e
 }
 const at = new Vector3(), crop = new Matrix4(), over = new Matrix4(), turn = new Matrix4().makeScale(1, -1, 1), clear = new Color(0, 0, 0), was = new Color();
 
+/** How fine that picture has to be: as many pixels as it covers on the screen, and never more than `most`. Coarser again only when it has become much smaller. */
+export function fineFor(covers: number, most: number, now: number): number { const want = Math.min(most, SIDES.find((s) => s >= covers * 0.96) ?? SIDES[SIDES.length - 1]); return want > now || want * 2.5 < now || now > most ? want : now; }
+const SIDES = [384, 512, 768, 1024, 1280, 1536, 1920, 2560];
+
 export function createTwin(renderer: WebGLRenderer, width: number, height: number, layer: number): Twin {
   const target = new WebGLRenderTarget(width, height, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
   const below = new PerspectiveCamera();
@@ -40,6 +46,7 @@ export function createTwin(renderer: WebGLRenderer, width: number, height: numbe
   let lights: Light[] = [];
   const twin: Twin = {
     texture: target.texture, at: [0, 0, 0, 0],
+    fit(w, h, samples) { if (target.width === w && target.height === h && target.samples === samples) return; target.dispose(); target.samples = samples; target.setSize(w, h); },
     show(o) { o.traverse((c) => { if (!c.layers.isEnabled(layer)) c.layers.enable(layer); }); },
     draw(scene, eye, level, { x, y, w, h }, upTo = null) {
       if (!lights.length) { scene.traverse((o) => { if ((o as Light).isLight) lights.push(o as Light); }); for (const l of lights) l.layers.enable(layer); }

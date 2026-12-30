@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Quaternion, Euler, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { mirrored, type Part } from "../src/render/twin";
+import { fineFor, mirrored, type Part } from "../src/render/twin";
 
 const eyeAt = (x: number, y: number, z: number, pitch: number, turn: number): PerspectiveCamera => { const c = new PerspectiveCamera(64, 2, 0.4, 40000); c.position.set(x, y, z); c.quaternion.copy(new Quaternion().setFromEuler(new Euler(pitch, turn, 0, "YXZ"))); c.updateMatrixWorld(); c.updateProjectionMatrix(); return c; };
 const part: Part = { x: 0, y: 0, w: 0, h: 0 };
@@ -24,5 +24,9 @@ describe("the mirror image on the water", () => {
     expect(mirrored({ x: 900, y: 40, z: -60, r: 8 }, eye, 24, 0.005, part)).toBeNull();
     expect(mirrored({ x: 0, y: 40, z: -6000, r: 8 }, eye, 24, 0.008, part)).toBeNull();
     expect(mirrored({ x: 0, y: 40, z: -60, r: 8 }, eye, 24, 0.005, part)).not.toBeNull();
+  });
+  it("is as fine as the place is large in which one sees it, and does not change to and fro", () => {
+    expect(fineFor(300, 1536, 384)).toBe(384); expect(fineFor(1300, 1536, 384)).toBe(1280); expect(fineFor(3000, 1536, 384)).toBe(1536); expect(fineFor(1300, 768, 384), "a phone").toBe(768);
+    expect(fineFor(900, 1536, 1536), "a little smaller: it stays").toBe(1536); expect(fineFor(300, 1536, 1536), "far away").toBe(384); expect(fineFor(1300, 384, 1536), "a lower level").toBe(384);
   });
 });

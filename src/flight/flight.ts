@@ -34,6 +34,8 @@ export interface Flight {
   held: number;
   /** How surely the pilot means to set down on the open sand here, 0 to 1. */
   alights: number;
+  /** It has set off from a place and wants to get away from it; and how long its wings have rested since (s). */
+  departs: boolean; idle: number;
   /** When rock last did it harm (s): one touch counts once, however long it scrapes along. */
   sore: number;
   /** Speed through the air, how fast it climbs, height above the sand, pull in times its weight. */
@@ -65,7 +67,7 @@ export function createFlight(spec: Spec, at: Start): Flight {
     x: at.x, y: at.y, z: at.z,
     vx: Math.sin(at.heading) * c, vy: at.speed ? Math.sin(p) * at.speed : 0, vz: -Math.cos(at.heading) * c,
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
-    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, alights: 0, sore: -9,
+    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, alights: 0, departs: false, idle: 0, sore: -9,
     speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, dropped: 0, lift: 0,
     onSand: false, rest: 0, cushion: 1, burden: 1, crashed: false, events: [],
   };
