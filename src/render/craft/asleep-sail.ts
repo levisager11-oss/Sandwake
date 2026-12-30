@@ -2,23 +2,21 @@
 // garden it was brought to. It lay so still that every stalk has left its mark in the cloth, green, and round the place where it was
 // they have bent as they do round a hare's form; there it is as pale as ever, and warm.
 import type { Chart, Motif } from "./chart";
-import { band, curve, disc, lay, shape, wax } from "./dyes";
+import { band, curve, lay, shape, wax } from "./dyes";
 import { trace, type Pen, type Sheets } from "./paint";
 import type { P } from "./sew";
 
 const { sin, cos, PI, min, max, atan2, hypot } = Math;
 
-interface Nest { x: number; z: number; r: number }
-const nestOf = (c: Chart, side: number): Nest => { const [x, z] = c.at(side ? 0.36 : 0.39, 0.54); return { x, z, r: 0.27 * c.deep }; };
-/** It lay on its side, so its bed is a little longer than wide. */
-const LONG = 1.22;
+interface Nest { x: number; z: number; /** Half its width, and how much longer than wide it is: it lay on its side, and stretched out where the wing is long and narrow. */ r: number; long: number }
+const nestOf = (c: Chart, side: number): Nest => { const [x, z] = c.at(side ? 0.36 : 0.39, 0.54); return { x, z, r: 0.27 * c.deep, long: min(2, max(1.2, 0.46 * (c.to - c.from) / c.deep)) }; };
 
 interface Stalk { line: P[]; wide: number; deep: number; seeds: boolean }
 /** One stalk that lies round the nest, and the farther from it the more along the wing. */
 function stalk(n: Nest, unit: number, far: number, a0: number, roll: () => number): Stalk {
-  const out = far, x0 = n.x + n.r * out * LONG * cos(a0), z0 = n.z + n.r * out * sin(a0), line: P[] = [[x0, z0]], step = unit * (0.045 + 0.05 * roll()), drift = 0.22 * (roll() - 0.25), sway = 0.10 * (roll() - 0.5); let x = x0, z = z0;
+  const out = far, x0 = n.x + n.r * out * n.long * cos(a0), z0 = n.z + n.r * out * sin(a0), line: P[] = [[x0, z0]], step = unit * (0.045 + 0.05 * roll()), drift = 0.22 * (roll() - 0.25), sway = 0.10 * (roll() - 0.5); let x = x0, z = z0;
   for (let i = 0; i < 11; i++) {
-    const dx = (x - n.x) / LONG, dz = z - n.z, d = hypot(dx, dz) / n.r, round = atan2(dz, dx) + PI / 2 - drift, along = dx > 0 ? 0.10 : PI + 0.10, k = min(1, max(0, (d - 1.5) / 2.2));
+    const dx = (x - n.x) / n.long, dz = z - n.z, d = hypot(dx, dz) / n.r, round = atan2(dz, dx) + PI / 2 - drift, along = dx > 0 ? 0.10 : PI + 0.10, k = min(1, max(0, (d - 1.5) / 2.2));
     // (Mixed as directions, not as angles: there is no jump then.)
     const a = atan2(sin(round) * (1 - k) + sin(along) * k * 1.4, cos(round) * (1 - k) + cos(along) * k * 1.4) + sway * i * 0.35; x += step * cos(a); z += step * sin(a); line.push([x, z]);
   }
@@ -49,27 +47,27 @@ function* print({ colour, form }: Sheets, n: Nest, unit: number, many: number, f
 }
 
 /** The place where it was: pale, never quite round, soft at its edge, and a little warmer where it lay deepest. */
-function hollow(g: Pen, { x, z, r }: Nest): void {
-  const ring = (k: number, dx = 0, dz = 0): P[] => curve(40, (q): P => { const a = q * 2 * PI, w = r * k * (1 + 0.05 * sin(2 * a + 1) + 0.03 * sin(3 * a + x) + 0.012 * sin(7 * a)); return [x + dx * r + LONG * w * cos(a), z + dz * r + w * sin(a)]; });
+function hollow(g: Pen, { x, z, r, long }: Nest): void {
+  const ring = (k: number, dx = 0, dz = 0): P[] => curve(40, (q): P => { const a = q * 2 * PI, w = r * k * (1 + 0.05 * sin(2 * a + 1) + 0.03 * sin(3 * a + x) + 0.012 * sin(7 * a)); return [x + dx * r + long * w * cos(a), z + dz * r + w * sin(a)]; });
   for (let k = 0; k < 9; k++) { wax(g, "all", 0.80 - 0.03 * k); shape(g, ring(1.22 - 0.05 * k)); } wax(g, "all", 0); shape(g, ring(0.74));
   for (let k = 0; k < 8; k++) { lay(g, 2, 0.05 + 0.045 * k); shape(g, ring(0.86 - 0.075 * k, -0.10 - 0.015 * k, 0.09 + 0.012 * k)); }
 }
 /** Hairs it has left there. */
-function fur({ colour }: Sheets, { x, z, r }: Nest, roll: () => number): void {
+function fur({ colour }: Sheets, { x, z, r, long }: Nest, roll: () => number): void {
   colour.lineCap = "round";
-  for (let k = 0; k < 260; k++) { const a = roll() * 2 * PI, d = r * 0.80 * roll() ** 0.6, px = x + LONG * d * cos(a), pz = z + d * sin(a), l = r * (0.05 + 0.08 * roll()), t = a + PI / 2 + 0.5 * (roll() - 0.5); colour.lineWidth = 0.004 + 0.005 * roll(); colour.strokeStyle = `rgba(${roll() < 0.6 ? "168,124,84" : "250,244,230"},${0.25 + 0.4 * roll()})`; trace(colour, [[px, pz], [px + l * cos(t), pz + l * sin(t)], [px + l * 1.8 * cos(t + 0.3), pz + l * 1.8 * sin(t + 0.3)]]); colour.stroke(); }
+  for (let k = 0; k < 260; k++) { const a = roll() * 2 * PI, d = r * 0.80 * roll() ** 0.6, px = x + long * d * cos(a), pz = z + d * sin(a), l = r * (0.05 + 0.08 * roll()), t = a + PI / 2 + 0.5 * (roll() - 0.5); colour.lineWidth = 0.004 + 0.005 * roll(); colour.strokeStyle = `rgba(${roll() < 0.6 ? "168,124,84" : "250,244,230"},${0.25 + 0.4 * roll()})`; trace(colour, [[px, pz], [px + l * cos(t), pz + l * sin(t)], [px + l * 1.8 * cos(t + 0.3), pz + l * 1.8 * sin(t + 0.3)]]); colour.stroke(); }
 }
 
 export const ASLEEP: Motif = {
   cloth: "#f1e9d3", lengths: ["#f6f0de", "#e9dfc5", "#efe6cf"],
   dyes: [
-    { leaves: [0.50, 0.55, 0.38], takes: 0.34, creeps: 0.35, bare: 0.05 },
-    { leaves: [0.70, 0.76, 0.62], takes: 0.10, creeps: 0.7, bare: 0 },
+    { leaves: [0.53, 0.56, 0.43], takes: 0.34, creeps: 0.35, bare: 0.05 },
+    { leaves: [0.78, 0.81, 0.72], takes: 0.10, creeps: 0.7, bare: 0 },
     { leaves: [0.90, 0.74, 0.55], takes: 0.05, creeps: 0.8, bare: 0 },
   ],
-  bleach: 0.12, hide: "#5a4a34", sleeves: ["#9a8b66", "#7f7252"], patches: ["#dcd8b4"], ribbon: ["#8a9a68", "#e8dcb8"],
+  bleach: 0.28, hide: "#5a4a34", sleeves: ["#9a8b66", "#7f7252"], patches: ["#dcd8b4"], ribbon: ["#8a9a68", "#e8dcb8"],
   *wing({ ink: g, roll }, c, side) {
-    const n = nestOf(c, side); for (let k = 0; k < 6; k++) { lay(g, 1, 0.38 + 0.10 * k); shape(g, [...curve(24, (q): P => { const a = q * 2 * PI, r = n.r * (1 + 0.5 * k); return [n.x + LONG * r * cos(a), n.z + r * sin(a)]; }), [-30, n.z], [-30, 40], [40, 40], [40, -40], [-30, -40], [-30, n.z]]); } yield;
+    const n = nestOf(c, side); for (let k = 0; k < 6; k++) { lay(g, 1, 0.38 + 0.10 * k); shape(g, [...curve(24, (q): P => { const a = q * 2 * PI, r = n.r * (1 + 0.5 * k); return [n.x + n.long * r * cos(a), n.z + r * sin(a)]; }), [-30, n.z], [-30, 40], [40, 40], [40, -40], [-30, -40], [-30, n.z]]); } yield;
     yield* bed(g, n, c.deep, 340, 1.02, 7.5, roll, c.shows); hollow(g, n); yield; yield* bed(g, n, c.deep, 46, 0.80, 0.30, roll, c.shows);
   },
   *tail({ ink: g, roll }, long, wide) {
@@ -88,4 +86,3 @@ const reeds = (long: number, wide: number, many: number, roll: () => number): St
   const a = 1.25 * (roll() - 0.5), from = 0.05 + 0.55 * roll(), l = 0.25 + 0.4 * roll(), bend = 0.3 * (roll() - 0.5);
   return { line: curve(11, (q): P => { const r = long * (from + l * q), t = a + bend * q * q; return [r * sin(t) * min(1.4, wide / long / 0.62), r * cos(t)]; }), wide: long * (0.004 + 0.005 * roll()), deep: 0.45 + 0.55 * roll(), seeds: roll() < 0.35 };
 });
-void disc;

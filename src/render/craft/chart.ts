@@ -79,7 +79,7 @@ export interface Motif extends Pick<Sail, "cloth" | "lengths" | "hide" | "sleeve
 }
 
 export function cutFor({ fan, thread, thin }: Cut, m: Motif): Sail {
-  const middle = (fan.vanes - 1) / 2, long = fan.length(middle), wide = fan.length(0) * Math.sin(fan.wide[0] + (fan.wide[1] - fan.wide[0]) * SPREAD) + fan.apart;
+  const long = Math.max(...Array.from({ length: fan.vanes }, (_, k) => fan.length(k))), wide = fan.length(0) * Math.sin(fan.wide[0] + (fan.wide[1] - fan.wide[0]) * SPREAD) + fan.apart;
   const turned = (g: Pen, plan: Plan, k: number): void => g.transform(...(k < fan.vanes ? onVane(fan, k) : onQuill(plan.quills[k - fan.vanes])));
   const { sewn, sewnTail } = m;
   return {

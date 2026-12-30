@@ -6,7 +6,7 @@ import { curve, lay, shape } from "./dyes";
 import { dice, trace, type Pen, type Sheets } from "./paint";
 import type { P } from "./sew";
 
-const { sin, cos, abs, min, max } = Math;
+const { sin, cos, min, max } = Math;
 
 /** One of the five: how deep the three dyes lie in what they gave (brick, straw, blue), and the thread they had. */
 const FIVE = [
@@ -76,16 +76,15 @@ function* sew({ colour, form }: Sheets, pieces: readonly Piece[], lies: Lies, c:
 }
 
 export const HANDS: Motif = {
-  cloth: "#f0e8d8", lengths: ["#f5eee0", "#e9dfcb", "#efe6d4"],
+  cloth: "#f3ecde", lengths: ["#f8f2e6", "#ece3d2", "#f2ead9"],
   dyes: [
-    { leaves: [0.78, 0.42, 0.34], takes: 0.16, creeps: 0.05, bare: 0 },
+    { leaves: [0.68, 0.39, 0.33], takes: 0.18, creeps: 0.05, bare: 0 },
     { leaves: [0.90, 0.72, 0.42], takes: 0.06, creeps: 0.05, bare: 0 },
     { leaves: [0.40, 0.53, 0.66], takes: 0.26, creeps: 0.05, bare: 0 },
   ],
-  bleach: 0.12, hide: "#5b4334", sleeves: ["#a08a6b", "#85705a"], patches: ["#e9dfcb"], ribbon: ["#b9614c", "#7d93a4"],
+  bleach: 0.30, hide: "#5b4334", sleeves: ["#a08a6b", "#85705a"], patches: ["#e9dfcb"], ribbon: ["#b9614c", "#7d93a4"],
   *wing({ ink: g }, c, side) { const [pieces, lies] = sheet(c, side); yield* dye(g, pieces, lies, c); },
   *tail({ ink: g }, long, wide) { const [pieces, lies] = tailSheet(long, wide); yield* dye(g, pieces, lies, null); },
   *sewn(s, c, side, roll) { const [pieces, lies] = sheet(c, side); yield* sew(s, pieces, lies, c, 0.018 * c.deep, roll); },
   *sewnTail(s, long, wide, roll) { const [pieces, lies] = tailSheet(long, wide); yield* sew(s, pieces, lies, null, 0.018 * long, roll); },
 };
-void abs;

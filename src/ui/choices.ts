@@ -19,6 +19,8 @@ export const CLOTH: Record<Craft | SailId, readonly string[]> = {
   bones: ["#f4f0e6", "#cfc9cb", "#f4f0e6"], swallowed: ["#5a1f1a", "#9c4636", "#a9c4cc"], nights: ["#e6bd72", "#8a5a62", "#33263c"], hands: ["#b9614c", "#ece2cf", "#6f8799", "#d2ab62"], asleep: ["#a9b48a", "#f0e6cc", "#7f9264"],
   "shrike-thorn": ["#1f1b1b", "#e3dac8", "#9c3527"], "shrike-ember": ["#1d1b1b", "#c2482a"], "shrike-hawk": ["#a9784f", "#241d1a"],
 };
+/** From more rounds than these on they move closer together: whoever has earned everything has ten. */
+const MANY = 6;
 export interface Choices { show(list: readonly Choice[]): void }
 
 export function createChoices(title: HTMLElement): Choices {
@@ -27,14 +29,17 @@ export function createChoices(title: HTMLElement): Choices {
   return {
     show(list) {
       row.hidden = !list.length; title.classList.toggle("choosing", !row.hidden);
-      row.replaceChildren(...list.map((c) => {
+      const button = (c: Choice): HTMLButtonElement => {
         const b = document.createElement("button"); b.type = "button";
         if (c.cloth) { const i = document.createElement("i"); const m = c.cloth.length; // (dyed, so without a sharp edge, and with threads in it)
           i.style.background = `repeating-linear-gradient(28deg, #0000 0 1.5px, #0002 1.5px 2px), linear-gradient(115deg, ${c.cloth.map((k, n) => `${k} ${n / m * 100 + (n ? 7 : 0)}% ${(n + 1) / m * 100 - (n < m - 1 ? 7 : 0)}%`).join(", ")})`; b.append(i); b.className = "cloth"; b.setAttribute("aria-label", c.text); b.title = c.text; } else b.textContent = c.text;
         b.classList.toggle("here", !!c.here); b.classList.toggle("locked", !!c.locked);
         b.addEventListener("click", () => { b.blur(); c.pick(); });
         return b;
-      }));
+      };
+      // The rounds stay together and so do the words: where there is no room for all in one line, no word is left among the cloths.
+      const cloths = list.filter((c) => c.cloth), words = list.filter((c) => !c.cloth);
+      row.replaceChildren(...([["cloths" + (cloths.length > MANY ? " many" : ""), cloths], ["words", words]] as const).flatMap(([name, part]) => { if (!part.length) return []; const s = document.createElement("span"); s.className = name; s.append(...part.map(button)); return [s]; }));
     },
   };
 }

@@ -29,17 +29,17 @@ function* ridges(g: Pen, lines: readonly (readonly P[])[], deep: number, below: 
   }
 }
 
-/** A rent from here to there, drawn together again: a dark line, and stitches across it that pull the cloth. */
-const rents = (c: Chart): P[][] => [0, 1, 2].map((k) => curve(24, (q) => { const [x, z] = c.at(0.235 + 0.075 * k + (0.115 + 0.012 * k) * q + 0.012 * sin(PI * q), 0.23 + 0.06 * k + (0.60 - 0.05 * k) * q); return [x, z]; }));
+/** Three rents beside each other, that come together a little towards the free edge. */
+const rents = (c: Chart): P[][] => [0, 1, 2].map((k) => curve(24, (q) => c.at(0.215 + 0.085 * k + (0.150 - 0.012 * k) * q + 0.014 * sin(PI * q), [0.30, 0.22, 0.33][k] + [0.50, 0.66, 0.42][k] * q)));
 
 export const NIGHTS: Motif = {
   cloth: "#efe3c8", lengths: ["#f5ebd4", "#e8d9b8", "#eee0c2"],
   dyes: [
     { leaves: [0.23, 0.19, 0.28], takes: 0.55, creeps: 0.12, bare: 0 },
-    { leaves: [0.96, 0.78, 0.50], takes: 0.04, creeps: 0.5, bare: 0 },
+    { leaves: [0.96, 0.81, 0.57], takes: 0.04, creeps: 0.5, bare: 0 },
     { leaves: [0.88, 0.62, 0.54], takes: 0.08, creeps: 0.5, bare: 0 },
   ],
-  bleach: 0.10, hide: "#33262f", sleeves: ["#8a6a4c", "#5a4648"], patches: ["#c99a5c"], ribbon: ["#e0a94e", "#4a3646"],
+  bleach: 0.20, hide: "#33262f", sleeves: ["#8a6a4c", "#5a4648"], patches: ["#c99a5c"], ribbon: ["#e0a94e", "#4a3646"],
   *wing({ ink: g }, c, side) {
     lay(g, 1, 0.12); g.fillRect(-20, -20, 60, 60); yield;
     yield* ridges(g, RIDGES.map((_, k) => curve(90, (q) => { const t = -0.05 + 1.1 * q; return c.at(t, height(k, t, side)); })), c.deep, c.deep * 1.6);
@@ -54,11 +54,11 @@ export const NIGHTS: Motif = {
       const n = line.length - 1; colour.lineCap = form.lineCap = "round";
       form.lineWidth = 0.09; form.strokeStyle = "rgba(96,205,150,0.55)"; trace(form, line); form.stroke(); form.lineWidth = 0.03; form.strokeStyle = "rgb(70,210,60)"; trace(form, line); form.stroke();
       for (const [w, a] of [[0.10, 0.12], [0.055, 0.22], [0.022, 0.7]] as const) { colour.lineWidth = w; colour.strokeStyle = `rgba(28,18,22,${a})`; trace(colour, line); colour.stroke(); }
-      const long = line.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0, 0), many = Math.round(long / 0.085);
+      const long = line.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - line[i - 1][0], p[1] - line[i - 1][1]) : 0, 0), many = Math.round(long / 0.105);
       for (let k = 1; k < many; k++) {
-        const v = k / many, a = on(line, v), b = on(line, min(1, v + 0.5 / n)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (0.055 + 0.03 * roll()) * min(1, 6 * v, 6 * (1 - v)) + 0.015, s = 0.028 * (roll() - 0.2), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
+        const v = k / many, a = on(line, v), b = on(line, min(1, v + 0.5 / n)), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, w = (0.034 + 0.040 * roll() ** 1.5) * min(1, 5 * v, 5 * (1 - v)) + 0.014, s = 0.045 * (roll() - 0.15), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
         const across: P[] = [[a[0] - dz * w - dx * s, a[1] + dx * w - dz * s], [a[0] + dz * w + dx * s, a[1] - dx * w + dz * s]];
-        form.lineWidth = 0.026; form.strokeStyle = "rgb(222,190,60)"; trace(form, across); form.stroke(); colour.lineWidth = 0.030; colour.strokeStyle = "rgba(30,20,20,0.45)"; trace(colour, across.map(([x, z]): P => [x + 0.006, z + 0.010])); colour.stroke(); colour.lineWidth = 0.021; colour.strokeStyle = roll() < 0.2 ? "#cdb488" : "#efe0bd"; trace(colour, across); colour.stroke();
+        form.lineWidth = 0.026; form.strokeStyle = "rgb(222,190,60)"; trace(form, across); form.stroke(); colour.lineWidth = 0.030; colour.strokeStyle = "rgba(30,20,20,0.45)"; trace(colour, across.map(([x, z]): P => [x + 0.006, z + 0.010])); colour.stroke(); colour.lineWidth = 0.017; colour.strokeStyle = roll() < 0.35 ? "#a98d62" : "#d2bb8f"; trace(colour, across); colour.stroke();
       }
       yield;
     }

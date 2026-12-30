@@ -256,7 +256,7 @@ craft(kind, asked.get("cargo") as CargoKind | null);
 if (asked.has("torn")) heron!.sores.forEach((_, i) => { heron.harm(i, 1); heron.harm(i, Number(asked.get("torn"))); });
 if (asked.has("empty")) heron!.vacant(true);
 Object.assign(window, { live, cabin, shoot, staged, measure, craft, times: timeCraft, bring: (k: Kind) => bringCraft(k, renderer).ready });
-Object.defineProperty(window, "heron", { get: () => heron });
+Object.defineProperty(window, "heron", { get: () => heron }); Object.defineProperty(window, "__bird", { get: () => land?.bird });
 shoot([{ pose: read("pose"), cam: read("cam"), mode: (q.get("mode") as Shot["mode"]) ?? "full", t: read("t"), ground: read("ground") }], 1, Number(q.get("w") ?? 960), Number(q.get("h") ?? 540));
 if (asked.has("turn") || asked.has("beat")) {
   const w = innerWidth, h = innerHeight, at = Number(asked.get("az") ?? 0), speed = Number(asked.get("speed") ?? 40), spin = Number(asked.get("turn") ?? 0);

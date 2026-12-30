@@ -43,11 +43,13 @@
 /* Small choices under the plate: words, or rounds of cloth. */
 /* (On low screens they stand where the way to fly is explained: the aircraft has to stay free.) */
 @media (max-height: 480px) { .title.choosing .how { display: none; } }
-/* (And where there is no room for both, the words are what a free flight needs.) */
-@media (max-width: 520px) { .choices:has(button:not(.cloth)) .cloth { display: none; } }
-.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px clamp(6px, 1.6vw, 18px); margin-top: -4px; } .choices[hidden] { display: none; }
+.choices, .choices span { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 clamp(6px, 1.6vw, 18px); } .choices { row-gap: 4px; margin-top: -4px; } .choices[hidden] { display: none; }
 #ui .choices button { min-height: 40px; padding: 0 10px 2px; font-size: clamp(15px, 2.9vh, 19px); text-shadow: 0 0 3px var(--halo), 0 0 10px var(--halo); }
 #ui .choices .cloth { min-width: 44px; min-height: 44px; padding: 0; display: grid; place-items: center; }
+/* Many rounds: on a phone held upright five in a row, on one that lies all of them beside the words. (Where there is no room for both, the words are what a free flight needs; the sail is chosen for a journey as well.) */
+@media (max-width: 520px) { .choices .many { max-width: 262px; } }
+@media (max-height: 480px) { .choices .many { column-gap: 2px; } #ui .choices .many .cloth { min-width: 40px; } }
+@media (max-width: 520px) and (max-height: 720px), (max-width: 760px) and (max-height: 480px) { .choices:has(.words :nth-child(2)) .many { display: none; } }
 .choices .cloth i { width: 24px; height: 24px; border-radius: 50%; border: 1.6px solid var(--mark); box-sizing: border-box; transition: transform .25s, box-shadow .25s; } .choices .cloth.here i { transform: scale(1.18); box-shadow: 0 0 0 3px var(--press), 0 0 0 4.4px var(--mark); } .choices .cloth.locked i { background: none !important; border-style: dashed; opacity: .75; }
 .first { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-bottom: clamp(0px, 4vh, 40px); } .first[hidden] { display: none; }
 #ui .first .go { font-size: clamp(20px, 5vh, 30px); min-width: min(11.5em, 84vw); }

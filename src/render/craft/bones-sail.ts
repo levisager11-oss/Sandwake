@@ -28,7 +28,7 @@ const pairs = (long: number, wide: number): Bone[] => [0, 1, 2, 3].flatMap((k) =
 /** The shade a rib throws on what lies behind it: deep where it stands, gone before the next one. */
 function shade(g: Pen, { line, wide, next }: Bone): void {
   const n = line.length - 1, fades = (i: number): number => min(1, 3.2 * (1 - i / n)) ** 0.8;
-  for (let k = 0; k < 7; k++) { const far = next * (0.62 - 0.088 * k); lay(g, 0, 0.34 + 0.10 * k); shape(g, [...line, ...line.map(([x, z], i): P => [x - 0.10 * far * fades(i), z + wide(i / n) * 0.4 + far * fades(i)]).reverse()]); }
+  for (let k = 0; k < 7; k++) { const far = next * (0.62 - 0.088 * k); lay(g, 0, 0.24 + 0.115 * k); shape(g, [...line, ...line.map(([x, z], i): P => [x - 0.10 * far * fades(i), z + wide(i / n) * 0.4 + far * fades(i)]).reverse()]); }
   // The bone itself is as white as the cloth was.
   wax(g, "all", 0); band(g, line, wide);
 }
@@ -50,15 +50,15 @@ function corded(s: Sheets, { line, wide }: Bone, roll: () => number): void {
 }
 
 export const BONES: Motif = {
-  cloth: "#f4f0e7", lengths: ["#f8f5ee", "#efeae0", "#f3eee4"],
-  dyes: [{ leaves: [0.50, 0.49, 0.55], takes: 0.12, creeps: 0.45, bare: 0 }],
-  bleach: 0.10, hide: "#8d8478", sleeves: ["#cfc7b8", "#bdb4a4"], patches: ["#ebe5d8"], ribbon: ["#e9e3d6", "#b9b0b4"],
+  cloth: "#faf7ef", lengths: ["#fdfbf6", "#f4f0e6", "#f8f4ea"],
+  dyes: [{ leaves: [0.56, 0.555, 0.575], takes: 0.12, creeps: 0.45, bare: 0 }],
+  bleach: 0.30, hide: "#8d8478", sleeves: ["#cfc7b8", "#bdb4a4"], patches: ["#ebe5d8"], ribbon: ["#e9e3d6", "#b9b0b4"],
   *wing({ ink: g }, c, side) {
     // The sand between them lies in half a light; towards the tip there is nothing any more.
-    for (let k = 0; k < 6; k++) { lay(g, 0, 0.05 + 0.055 * k); shape(g, [c.at(-0.1, -0.4), ...curve(12, (q) => c.at(1.02 - 0.09 * k - 0.26 * q ** 2, 1.3 * q - 0.1)), c.at(-0.1, 1.4)]); } yield;
+    for (let k = 0; k < 6; k++) { lay(g, 0, 0.04 + 0.036 * k); shape(g, [c.at(-0.1, -0.4), ...curve(12, (q) => c.at(1.02 - 0.09 * k - 0.26 * q ** 2, 1.3 * q - 0.1)), c.at(-0.1, 1.4)]); } yield;
     for (const b of ribsOf(c, side)) { shade(g, b); yield; }
   },
-  *tail({ ink: g }, long, wide) { lay(g, 0, 0.22); g.fillRect(-20, -20, 60, 60); for (const [k, b] of pairs(long, wide).entries()) { shade(g, b); if (k % 2) yield; } },
+  *tail({ ink: g }, long, wide) { lay(g, 0, 0.14); g.fillRect(-20, -20, 60, 60); for (const [k, b] of pairs(long, wide).entries()) { shade(g, b); if (k % 2) yield; } },
   *sewn(s, c, side, roll) { for (const b of ribsOf(c, side)) { corded(s, b, roll); yield; } },
   *sewnTail(s, long, wide, roll) { for (const b of pairs(long, wide)) { corded(s, b, roll); yield; } },
 };
