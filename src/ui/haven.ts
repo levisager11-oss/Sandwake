@@ -34,7 +34,7 @@ export function createHavenUi(root: HTMLElement): HavenUi {
 
   const mark = (i: number): void => { at = Math.max(0, Math.min(buttons.length - 1, i)); buttons.forEach((b, k) => b.classList.toggle("marked", k === at)); onMark(at); };
   function show<X>(head: string, picture: string, list: X[], tag: (x: X) => string, pick: (x: X) => void, on = 1): void {
-    box.innerHTML = `<h2>${text(head)}</h2>${picture}<div class="tags" style="--n:${list.length > 3 ? 2 : list.length}">${list.map((x) => `<button type="button" class="offer">${tag(x)}</button>`).join("")}</div>`;
+    box.innerHTML = `<h2>${text(head)}</h2>${picture}<div class="tags" style="--n:${list.length}">${list.map((x) => `<button type="button" class="offer">${tag(x)}</button>`).join("")}</div>`;
     buttons = [...box.querySelectorAll<HTMLButtonElement>(".offer")];
     // A finger that was still beating the wings must not choose by accident.
     const since = performance.now();
@@ -59,7 +59,7 @@ export function createHavenUi(root: HTMLElement): HavenUi {
       }, pick);
     },
     ways(x, z, storm, list, pick, on) {
-      box.className = "choice map";
+      box.className = list.length > 3 ? "choice map four" : "choice map";
       // The storm comes from below, so up is away from it.
       const s = Math.sin(storm), c = Math.cos(storm), side = (w: Way): number => (w.to.x - x) * c + (w.to.z - z) * s, ahead = (w: Way): number => (w.to.x - x) * s - (w.to.z - z) * c;
       // As large as the plate allows, the same scale in both directions; where one stands moves to make room.

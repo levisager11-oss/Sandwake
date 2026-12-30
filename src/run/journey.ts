@@ -199,12 +199,12 @@ export function suits(to: { x: number; z: number }, x: number, z: number, headin
   const far = Math.hypot(to.x - x, to.z - z);
   return far > 5200 && far < 12500 && between(Math.atan2(to.x - x, -(to.z - z)), heading) < wide;
 }
-/** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. `soon`: the nearest there is, for somebody who cannot wait to choose again. */
+/** The first leg of a journey: a haven about eight kilometres away, as straight ahead as can be. `soon`: the nearest there is but for those next door, wherever it lies, for somebody who cannot wait to choose again. */
 export function firstWay(x: number, z: number, heading: number, soon = false): Way | null {
-  let best: Haven | null = null, least = Infinity; const wish = soon ? 5400 : 8200;
+  let best: Haven | null = null, least = Infinity; const [wish, least0, turns] = soon ? [3400, 2800, 400] : [8200, 5200, 1600];
   for (const to of havensNear(x, z, 19000)) {
     const far = Math.hypot(to.x - x, to.z - z), a = Math.atan2(to.x - x, -(to.z - z)), off = Math.abs(Math.atan2(Math.sin(a - heading), Math.cos(a - heading)));
-    const bad = Math.abs(far - wish) + 1600 * off + 12000 * Math.max(0, off - 0.65) + (far < 5200 ? 30000 : 0) + 2.5 * Math.max(0, far - 12500) + (open(to, a) ? 0 : 6000);
+    const bad = Math.abs(far - wish) + turns * off + (soon ? 0 : 12000 * Math.max(0, off - 0.65)) + (far < least0 ? 30000 : 0) + 2.5 * Math.max(0, far - 12500) + (open(to, a) ? 0 : 6000);
     if (bad < least) { least = bad; best = to; }
   }
   return best && wayTo(best, x, z);
