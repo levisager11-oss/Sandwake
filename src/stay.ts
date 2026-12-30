@@ -63,6 +63,8 @@ export interface Stay {
   ready(k: number): boolean;
   /** The room of this haven is ready to be walked into. */
   open(h: Behind): boolean;
+  /** It is being made ready: whoever stands before its gate has to wait a moment. */
+  readies(h: Behind): boolean;
   /** Once a picture while one stands on the table of a haven, or null: the rooms behind its gate are made ready, a little at a time. */
   near(h: Behind | null, hour: number): void;
   enter(h: Behind): void;
@@ -124,6 +126,7 @@ export function createStay(o: StayOptions): Stay {
   const stay: Stay = {
     get on() { return on; }, get gazing() { return gazing; }, get walker() { return w; }, get life() { return life; }, get house() { return raising?.inside?.house ?? null; }, ready: (k) => !!raising?.inside?.ready(k), get dazzled() { return dazzled; },
     open(h) { return of === h && !!raising?.inside && peopled && !moving && (owes <= 0 || performance.now() > latest); },
+    readies(h) { return of === h && !on && !moving && (!!laying || !!raising); },
     near(h, hour) {
       if (!h || !("under" in h) && !roomOf(h)) { if (raising && !on && !moving) letGo(); return; }
       if (of !== h) { letGo(); of = h; before = performance.now(); laying = layRooms(kindBehind(h)); }

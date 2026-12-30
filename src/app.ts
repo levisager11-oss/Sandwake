@@ -721,10 +721,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   footUi.onOther = () => { const { also } = stay; if (also) also.act(); else company.else()?.act(); };
   /** Before the gate one goes in, and from inside out. */
-  const through = (): { says: string; act(): void } | null => {
+  const NOT_YET = { says: T.opensSoon, act: () => {}, waits: true }; /** Somebody stands before a gate that is not open yet, and since when (ms). */ let stands = 0; const soon = (): typeof NOT_YET | null => { const now = performance.now(); if (!stands) stands = now; return now - stands > 900 ? NOT_YET : null; };
+  const through = (): { says: string; act(): void; waits?: boolean } | null => {
     if (stay.on) { const { offer } = stay; return offer && { says: T[offer.says], act: offer.act }; } if (!afoot) return null;
-    if (!guest) { const door = theStair()?.stair.door; return door && Math.hypot(door.x - afoot.walker.x, door.z - afoot.walker.z) < BEFORE && stay.open(UNDER) ? { says: T.goDown, act: () => stay.enter(UNDER) } : null; }
-    const g = gateOf(guest), h = guest; return Math.hypot(g.x - afoot.walker.x, g.z - afoot.walker.z) < 2.9 && stay.open(h) ? { says: T.goIn, act: () => stay.enter(h) } : null;
+    if (!guest) { const door = theStair()?.stair.door; return door && Math.hypot(door.x - afoot.walker.x, door.z - afoot.walker.z) < BEFORE ? stay.open(UNDER) ? (stands = 0, { says: T.goDown, act: () => stay.enter(UNDER) }) : stay.readies(UNDER) ? soon() : null : (stands = 0, null); }
+    const g = gateOf(guest), h = guest; return Math.hypot(g.x - afoot.walker.x, g.z - afoot.walker.z) < 2.9 ? stay.open(h) ? (stands = 0, { says: T.goIn, act: () => stay.enter(h) }) : stay.readies(h) ? soon() : null : (stands = 0, null);
   };
   footUi.onButton = () => { const way = through(); if (way) { way.act(); return; } if (stay.on) return; const may = mode === "together" ? company.can(afoot?.walker ?? null) : null; if (may) { may.act(); return; } if (afoot) { if (mayBoard()) climbIn(); } else climbOut(); };
   // (A key that holds on to something does not climb in at the same time.)

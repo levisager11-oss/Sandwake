@@ -251,7 +251,7 @@
 .ring.near .dot { opacity: 0; } .ring.near .round { opacity: .85; transform: none; } .ring.lacks .round { opacity: .4; stroke-dasharray: 4 5; }
 .ring span { position: absolute; top: 28px; left: -120px; width: 240px; font-size: 17px; color: var(--bone); text-shadow: 0 0 3px rgba(20, 12, 7, .9), 0 0 8px rgba(20, 12, 7, .6); }
 #ui .way-out { position: absolute; left: 50%; bottom: calc(62px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-height: 44px; padding: 0 22px 2px; font-size: 19px; border: 1.5px solid var(--mark); border-radius: 3px; background: var(--press); }
-#ui .way-out[hidden] { display: none; } #ui.plated .way-out, #ui.sheeted .way-out { visibility: hidden; }
+#ui .way-out[hidden] { display: none; } #ui .way-out.waits { border-color: transparent; background: none; opacity: .8; pointer-events: none; } #ui.plated .way-out, #ui.sheeted .way-out { visibility: hidden; }
 /* On the table of a haven one may also climb out: beside the plate on a wide screen, below it on a tall one. */
 #ui.guests:not(.sheeted) .way-out { visibility: visible; } #ui.guests:not(.afoot).plated .marks { opacity: 0; } #ui.guests:not(.afoot) .way-out { --left: 0px; left: calc((100% - var(--left)) / 2); }
 @media (min-aspect-ratio: 5/4) { #ui.guests:not(.afoot).plated .way-out, #ui.guests:not(.afoot).choosing .way-out { bottom: calc(16px + env(safe-area-inset-bottom)); } #ui.guests:not(.afoot).plated .news, #ui.guests:not(.afoot).choosing .news { bottom: calc(74px + env(safe-area-inset-bottom)); } #ui.guests:not(.afoot).plated .way-out { --left: calc(min(310px, 46vw) + 14px); } #ui.guests:not(.afoot).choosing .way-out { --left: calc(min(372px, 52vw) + 14px); } }
