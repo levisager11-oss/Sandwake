@@ -22,16 +22,27 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 
 Rooms are laid out one by one, a picture each (`layRooms`), before the house is built of them: no single room may take longer than some 15 ms on a phone.
 
-## The belly of the whale, and one's own aircraft in a room
+## The belly of the whale, and aircraft in a room
 
-A proof so far (1.4): `src/inside/whale` is a bare room, only in builds for testing (`PROOF` in `whale/proof.ts`: a release holds none of its code, only the 280 KB of its light, which nobody fetches; whoever wants to be sure builds one and looks for `whale-hall` in its `assets`). In flight the button "Belly" (or B) lets one be swallowed, inside it lets one out again (`src/belly.ts`; for scripts `sandwake.belly.call()` and `.leave()`); Measure has a row for it.
+`src/inside/whale` is a house (kind `whale`) without a gate, a door or anybody who lives there. It begins in the air and ends there. Who has to do with it:
 
-- **No gate** (`Swallowed` in `kinds.ts`). It is made ready in flight, 4 ms a picture as before a gate. But in flight nobody ever stands still, so nothing is drawn for the first time there (`stage.early(..., "dark")`): that happens in the whale's mouth, where one sees nothing for a second at least and nine at most, one thing with each picture (`sink` in `stay.ts`). Then one's eyes open. `leave` ends in the air (`thrown`, `src/run/thrown.ts`); so does the button in the menu.
-- **A house that says `berth`** has one's own aircraft in it (`render/inside/guests.ts`): the same model, taken out of the desert's scene and put back. Such a house keeps the walker out of its hull (`long`, `wide`: filled in when it comes) and offers no way out on foot.
-- **Its light.** An aircraft is of Three.js' own stuff and wants a lamp and a mirror ball; its shaders are built for one far lamp with a sharp shadow and a ball of one size. The room gets just those (`farLamp`, `mirrorBall` in `light.ts`: whoever changes them changes both), so the same shaders fit and none is built or finished a second time. What both tell comes from the probes of the room, as for people: the lamp takes four fifths of what comes from one side, the ball has the rest (`lampOf`, and `BALL` in `guests.glsl.ts`).
+| File | What it says |
+|---|---|
+| `shape.ts` | How wide and high it is, its ribs (every 4 m), its floor and the sand on it, the hole it breathes through and where its light falls, four places for aircraft, where one wakes up beside each. |
+| `clock.ts` | The three minutes, as functions of the seconds since the whale swallowed somebody last: depth, daylight, breath, heart, how low the lamp burns. The same for the picture, for the ear and for everybody who is in there. |
+| `visit.ts` | How a visit goes, without a picture: three things hold one's aircraft, one thing may be taken along, one climbs in, it breathes, one beats and is thrown out; or it is too late. `Whaled` is what a visit is for all who have to do with it. |
+| `hall.ts`, `finds.ts`, `holds.ts` | The room; what it has swallowed, and what of it one cannot walk through; what holds an aircraft, and the two things one can take (these move). |
+| `render/inside/whale.glsl.ts`, `whale/air.ts`, `works/whale.ts` | Skin with the sun behind it, the wet floor, the shaft of light, sand in the air; and all that moves and is heard. |
+| `src/belly.ts` | The game's side: who is swallowed, whose clock counts, what is said, how it ends. |
+
+- **Being swallowed.** `belly.ready(true)` while the whale is near: its belly is made ready in flight, 4 ms a picture. `belly.swallow()` when its mouth shuts: it is dark at once, whatever is ready by then; what is missing is made in the dark, faster. In flight nobody ever stands still, so nothing is drawn for the first time there (`stage.early(..., "dark")`): that happens in the dark, one thing with each picture (`sink` in `stay.ts`), a second at least and nine at most. If nothing of it ever comes over the net one is let go after sixteen. `belly.onOut` says where one has been thrown out. For scripts: `sandwake.belly.call()` and `.leave()`; Measure has a row for it.
+- **A house that says `berth`** has one's own aircraft in it (`render/inside/guests.ts`): the same model, taken out of the desert's scene and put back; those of friends as well (`among`). Such a house keeps the walker out of its hull (`long`, `wide`: filled in when it comes) and offers no way out on foot.
+- **Its light.** An aircraft is of Three.js' own stuff and wants a lamp and a mirror ball; its shaders are built for one far lamp with a sharp shadow and a ball of one size. The room gets just those (`farLamp`, `mirrorBall` in `light.ts`: whoever changes them changes both). What both tell comes from the probes of the room, as for people: the lamp takes four fifths of what comes from one side, the ball has the rest (`lampOf`, and `BALL` in `guests.glsl.ts`). In there its two large materials are changed for copies whose lamp is a near one (`byHand`): brighter at the bow, if one stands there, and dark at the tail. In the desert it wears its own, and pays nothing for that. There is one lamp for all the aircraft in there: it belongs to the one that whoever carries the light stands closest to (`goes`), so one sees what one does at a friend's as well.
 - **Its shadows** are two soft pictures any `Look` can ask for (`UNDER_GLSL`, `underUniforms`): the dark place under it, taken once from straight above, and the one that the lamp in somebody's hand throws, which goes about.
-- **What breathes** says `hangs: 5` and moves in `own.moves`. The floor does not: somebody stands on it. How far, and when, is worked out from the clock alone (`beatAt` in `whale/shape.ts`), the same for the picture and for whoever will make it heard.
-- `stones: "none"`, `paints: "none"`: a room of nothing but the skins of the rocks need not fetch 45 MB of maps.
+- **What breathes** says `hangs: 5` and moves in `own.moves`. The floor does not: somebody stands on it.
+- **Its skin** is worked out as something thin with the sun behind it: `thick` (veins, folds, ribs, clouds in it) goes through `through_`, so thin places are amber and thick ones a red that is nearly none. The light that falls into the room was worked out for the mean of that (`lets`).
+- `sunless: true`: no sun gets into a room by itself; its picture of the sun is empty and never looked into.
+- **Its stone** (`tools/stone/whale.py`: hide, veins, bone, salt) is unpacked a few rows at a time (`GENTLY` in `stuff.ts`), and so is its light: each of them at once took nine milliseconds, and somebody is flying. Its room is laid out in steps for the same reason (`whaleHallSteps`).
 
 ## Friends inside
 
@@ -42,6 +53,7 @@ Everybody has the house to themselves: rooms, people, what works, the tile and t
 - **The board**: `House.board` gives the place before it, `acrossOf` in `spots.ts` works out the one across from there. A house needs 1.5 m of free floor on the far side.
 - **What works** is `much` (0 to 1) and `House.opened`: whoever comes later has it turned on, unheard, until it is as far as the others have it. So `Works.step` must reach the same state from the same steps.
 - **Lamps in hands** (abandoned haven, `render/inside/lamps.ts`): the nearest friend's falls on walls and floor, only in the room they are in, for no shader there knows of walls.
+- **In the belly of the whale** each has a place for their aircraft, by their seat in the group, and everybody's game draws all of them. What is said (`Swam` in `net/within.ts`): when one was swallowed, when it breathed last, how far one has got with what holds one's aircraft, what one holds on to (one's own or a friend's: then it goes twice as fast), whether one sits in it. The clock is that of the group, counted from whoever was swallowed last: to swallow somebody the whale has to come up.
 - **Boats** (`inside/sea/others.ts`): each seat of the group has a boat and a place on the beach (`BERTHS`).
 
 ## Rooms
