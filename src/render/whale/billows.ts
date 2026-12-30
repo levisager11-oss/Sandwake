@@ -35,11 +35,11 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
         float hangs = floor(aLook.w) / 15.0, c = mix(0.45, 1.5, hangs), slow = (1.0 - exp(-c * age)) / c; vec3 p = aFrom.xyz + vec3(uMoved.x, 0.0, uMoved.y) + aGoes.xyz * slow;
         p.y -= mix(11.0 * (age - slow) / c, 0.32 * age, smoothstep(0.0, 0.5, hangs)); p.xz += uDrift * max(age - (1.0 - exp(-0.35 * age)) / 0.35, 0.0) * (0.5 + 0.7 * vSeed);
         float size = aLook.x + aLook.y * (1.0 - exp(-age / (0.16 * aGoes.w + 0.4))) + 0.12 * aLook.y * k, turn = vSeed * 40.0 + age * (vSeed - 0.5) * 0.22, co = cos(turn), si = sin(turn);
-        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(co, si, -si, co) * position.xy * size; vFar = -mv.z; float far = distance(p, cameraPosition); vEye = (cameraPosition - p) / max(far, 0.1);
+        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(co, si, -si, co) * (position.xy * vec2(1.22, 0.86)) * size; vFar = -mv.z; float far = distance(p, cameraPosition); vEye = (cameraPosition - p) / max(far, 0.1);
         vSun = vec3(mat2(co, -si, si, co) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z); vUp = mat2(co, si, -si, co)[0].y * position.x + mat2(co, si, -si, co)[1].y * position.y;
         // (Nobody sees much of a cloud they are in: it thins out right before the eye.)
         vA = aLook.z * smoothstep(0.0, 0.03, k) * pow(1.0 - k, 1.4) * unveiled(p) * smoothstep(0.15 * size, 1.5 * size + 4.0, far) * pow(clear(cameraPosition.y, p.y, far).g, 0.7);
-        gl_Position = vA < 0.006 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+        gl_Position = vA < 0.012 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */`
       uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim; uniform sampler2D uTorn;
@@ -47,12 +47,12 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
       ${OVER_GLSL}
       void main() {
         float r = length(vAt); if (r > 0.99) discard;
-        // Billows upon billows: one look at a soft pattern, another at a finer one, drawn out as it gets old.
-        vec4 one = texture2D(uTorn, vAt * (0.13 + 0.05 * vSeed) + vSeed * vec2(9.1, 5.3)), two = texture2D(uTorn, vAt * 0.31 - vSeed * vec2(3.7, 8.9) + vOld * 0.05); float cloud = clamp(0.5 + 2.1 * (one.y * 0.45 + one.z * 0.25 + two.z * 0.30 - 0.5), 0.0, 1.0);
-        float a = smoothstep(1.0, 0.18, r + (cloud - 0.5) * (1.15 + 0.5 * vOld)) * smoothstep(1.0, 0.70, r) * vA; if (a < 0.004) discard; a *= free(vFar, 7.0);
-        vec3 round_ = normalize(vec3(vAt + (one.xz - 0.5) * 0.9, sqrt(max(0.05, 1.0 - min(1.0, r * r))))); float side = clamp(0.5 + 0.60 * dot(round_, vSun) + 0.75 * (cloud - 0.5), 0.04, 1.25), ahead = max(dot(-vEye, uSunDir), 0.0), glow = 0.16 / pow(max(1.32 - 1.20 * ahead, 0.05), 1.5);
+        // Billows upon billows: a soft pattern, and a finer one; sharp and full of knots while it is young, drawn out and torn when it is old.
+        vec4 one = texture2D(uTorn, vAt * (0.12 + 0.05 * vSeed) + vSeed * vec2(9.1, 5.3)), two = texture2D(uTorn, vAt * 0.055 - vSeed * vec2(3.7, 8.9) + vOld * 0.03); float young = smoothstep(0.35, 0.0, vOld), cloud = clamp(0.5 + 2.5 * (one.y * 0.38 + one.z * 0.20 + two.z * 0.42 - 0.5), 0.0, 1.0);
+        float inner = 1.0 - r * r, thick = inner * (0.42 + (cloud - 0.5) * (1.7 + 0.6 * vOld)), a = smoothstep(0.05, mix(0.62, 0.36, young), thick) * vA; if (a < 0.004) discard; a *= free(vFar, 7.0);
+        vec3 round_ = normalize(vec3(vAt * 0.45 + (vec2(one.y, two.z) - 0.5) * vec2(2.4, 2.6), 0.75)); float side = clamp(0.46 + 0.62 * dot(round_, vSun) + 0.95 * (cloud - 0.5), 0.03, 1.3), ahead = max(dot(-vEye, uSunDir), 0.0), glow = 0.16 / pow(max(1.32 - 1.20 * ahead, 0.05), 1.5);
         // Sand in the air: bright towards the sun, brown on its other side, and lit through at its thin edges when the sun stands behind it.
-        vec3 light = vec3(0.800, 0.665, 0.500) * (uSun * uDim.x * (0.07 + 0.34 * side + glow * (1.0 - 0.75 * a) * 0.85) + uSky * uDim.y * (0.34 + 0.16 * vUp) + uBounce * uDim.y * (0.17 - 0.10 * vUp));
+        vec3 light = vec3(0.800, 0.665, 0.500) * (uSun * uDim.x * (0.05 + 0.38 * side + glow * (1.0 - 0.75 * a) * 0.85) + (uSky * (0.32 + 0.18 * vUp) + uBounce * (0.16 - 0.12 * vUp)) * uDim.y * (0.55 + 0.75 * cloud));
         gl_FragColor = vec4(film(light) * a, a);
       }`,
   });

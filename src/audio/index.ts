@@ -10,6 +10,7 @@ import { createInside, type Mood, type Once, type Room } from "./inside";
 import type { Floor, Land } from "../world/lands";
 import { createMusic, type Music } from "./music";
 import { createSamples, type Loop, type Samples, type SoundName } from "./samples";
+import { createWhaleSound, type Deep, type WhaleCry } from "./whale";
 
 export type { Mood, Once, Room, Source, SourceKind } from "./inside";
 
@@ -38,6 +39,8 @@ export interface Around {
   falls?: { far: number; side: number; behind: number } | null;
   /** A bay with a village in it that the tide covers: how far its middle and its bell are (m), on which side; how the water moves (1 it comes, -1 it goes), how full the bay is (0 to 1), and how deep one stands in it (m). */
   tide?: { far: number; tower: number; side: number; comes: number; full: number; deep: number } | null;
+  /** The whale of the sand, if one is near. */
+  whale?: Deep | null;
   /** The room one is in, inside a haven, and what is to be heard in it. While it is set the desert is outside: hardly heard, and without its music. Of `ahead` and `inside` one then only hears a storm that passes over the roof. */
   room?: Room | null;
   /** One has sat down in there to rest: its music comes in slowly, and goes when one gets up. */
@@ -65,6 +68,8 @@ export interface Sound {
   raid(e: RaidEvent, far: number, side: number): void;
   /** A friend gives a signal (0 follow me, 1 danger, 2 I need help, 3 thanks), `far` away (m), or one does it oneself (0 m). */
   signal(which: number, far: number, side: number): void;
+  /** The whale: what it has just done, `far` away (m). */
+  whale(what: WhaleCry, far: number, side: number): void;
   /** Something is picked up (what), or set down (null). */
   take(what: FindKind | null): void;
   /** A rope tears. */
@@ -180,7 +185,7 @@ function build(): Rig {
 export function createSound(): Sound {
   const homes: Partial<Record<"warm" | "cold" | "left", Loop | null>> = {};
   let rig: Rig | null = null, quiet = false, creak = 0, lastWing = 0, thunder = 0, onTable = false, lastRock = 999, passed = 0, rushes = 0, lastPhase = 0, gust = 0.5, drip = 0, away = 0;
-  const footsteps = createFootsteps(), haul = createHaulSound(), rooms = createInside(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
+  const footsteps = createFootsteps(), haul = createHaulSound(), rooms = createInside(), whale = createWhaleSound(), wayOf = (r: Rig): Way => ({ ctx: r.ctx, out: r.out, hiss: r.hiss, hall: r.hall.joined ? r.hall.send : null }), heard = (): Rig | null => rig && s.on && !quiet && rig.ctx.state === "running" ? rig : null;
   const between = (a: number, b: number): number => a + Math.random() * (b - a);
 
   /** A burst of filtered noise: from, over, to are the tones it passes through. */
@@ -313,6 +318,7 @@ export function createSound(): Sound {
       else if (s.floor === "sea" && !onTable) { thump(r, 1, 80, 22, 0.9); puff(r, 1.3, 600, 3200, 260, 1.5, 0.3); puff(r, 0.9, 2400, 5600, 900, 2.2, 0.4, 0.2); puff(r, 0.6, 300, 160, 90, 2.4, 0.8, 0.5); }
       else { r.samples.play("crash", 0.95); thump(r, 1, 120, 24, 0.9); puff(r, 1, 1800, 500, 120, 1.4, 0.3); for (let i = 0; i < 7; i++) knock(r, 0.16 - i * 0.015, 90 + Math.random() * 260, 0.3, 0.03 + i * 0.07 + Math.random() * 0.05); }
     },
+    whale(what, far, side) { const r = heard(); if (r && far < 3200) whale.cry(wayOf(r), what, far, side); },
     take(what) { const r = rig; if (!r || !s.on || quiet) return; const heavy = what !== "part"; puff(r, heavy ? 0.34 : 0.2, 420, what ? 900 : 240, 200, 0.16, 0.9); thump(r, what ? 0.12 : heavy ? 0.4 : 0.2, what ? 190 : 120, 60, 0.12); },
     lamp(on) { const r = rig; if (!r || !s.on || quiet) return; knock(r, 0.05, on ? 1250 : 980, 0.05); if (on) puff(r, 0.13, 1800, 900, 380, 0.34, 0.8, 0.09); else puff(r, 0.07, 700, 1500, 500, 0.2, 0.9, 0.04); },
     rests(far, side) {
@@ -348,6 +354,7 @@ export function createSound(): Sound {
       // The wind sings higher round small wings and rumbles in great ones.
       const tone = s.size ** -0.4, body = s.size ** 0.35;
       footsteps.step(quiet || !s.on ? null : around.foot, r.samples, (...p) => puff(r, ...p), to, dt, room ? (f, side) => rooms.tread(r, f, side) : null);
+      whale.step(wayOf(r), room ? null : around.whale ?? null, dt);
       // On foot one hears the desert itself: wind that comes and goes at the ear.
       gust += (0.5 + 0.5 * Math.sin(t * 0.37) * Math.sin(t * 0.13 + 1) - gust) * Math.min(1, dt);
       const v = f.crashed ? 0 : around.foot ? 13 + 12 * gust + 3 * around.foot.pace : f.speed, k = v / 60, dive = f.fold * smooth(45, 105, v), pull = smooth(2.4, 6, Math.abs(f.load));

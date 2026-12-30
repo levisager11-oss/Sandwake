@@ -78,7 +78,7 @@ void main() {
     }
     N = normalize(G - Ts * lean.x - Ta * lean.y);
     float tone = hide.z + 0.5 * (cloud.y - 0.5) + 0.35 * (cloud.z - 0.5) + 0.30 * (pores.w - 0.5);
-    colour = mix(vec3(0.118, 0.112, 0.106), vec3(0.330, 0.308, 0.280), smoothstep(0.05, 0.95, tone)); colour = mix(colour, vec3(0.400, 0.362, 0.325) * (0.75 + 0.5 * tone), 0.62 * under);
+    colour = mix(vec3(0.108, 0.108, 0.109), vec3(0.318, 0.306, 0.290), smoothstep(0.05, 0.95, tone)); colour = mix(colour, vec3(0.408, 0.388, 0.366) * (0.75 + 0.5 * tone), 0.66 * under);
     // Leather that has been rubbed for a hundred years: pale on every little hill, dark in every crack.
     colour *= mix(0.52, 1.16, smoothstep(0.12, 0.62, cavity)); colour *= 1.0 - 0.62 * crease; open *= 1.0 - 0.45 * crease;
     colour = mix(colour, mix(vec3(0.290, 0.240, 0.165), vec3(0.420, 0.385, 0.320), pores.w) * (0.6 + 0.7 * cavity), 0.72 * crust);
@@ -92,7 +92,7 @@ void main() {
       vec4 one = texture(uVeil, vec2(across / 31.0, (runs - uFlow.z) / 90.0)), two = texture(uVeil, vec2(across / 11.0 + 0.3, (runs - 1.35 * uFlow.z) / 47.0)); float torn = one.x * 0.55 + two.x * 0.25 + 0.55 * (cloud.y - 0.5) + 0.10;
       streams = smoothstep(0.98 - 0.86 * uFlow.w, 1.24 - 0.84 * uFlow.w, torn + 0.24); N = normalize(N + Ta * (two.x - one.x) * 0.7 * streams);
     }
-    float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, 0.42 * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
+    streams *= 0.86 * (1.0 - 0.45 * under); float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, (0.40 - 0.20 * under) * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
   } else if (part == ${B.FLESH}) {
     // The roof of its mouth, its tongue, its gullet: wet, dusky, and dark towards the back.
     vec4 pores = texture(uPores, vec2(s, vMore.x) / 3.1), cloud = texture(uVeil, vec2(s, vMore.x) / 13.0); float folds = joint == ${B.UPPER} ? sin(s * 2.6 + 2.2 * cloud.y) : sin(vMore.x * 2.1 + 1.6 * cloud.y);

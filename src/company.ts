@@ -446,7 +446,7 @@ export function createCompany(o: {
       meeting.show(null);
       const away = new Set(["lost", "rides", "meets", "down"]);
       const held = new Set([convoy.steers]); for (const p of crew.people.values()) if (p.facts.doing === "flies" || p.facts.doing === "lands") held.add(p.facts.of); // (one that somebody else flies now is not there twice)
-      list = others().filter((p) => !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
+      list = others().filter((p) => !held.has(p.id) && !away.has(p.facts.doing) && !(p.swallowed && now - p.swallowed > 650) /* (its jaws have closed over them) */ || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
       if (stage === "over") { if (!plated && !(o.own().f.crashed) && !o.walker()) finish(); ui.rows(null); return; }
       if (!s.leg || !me) return;
       landed = convoy.doing === "arrived" || stage === "haven" ? landed + dt : 0;

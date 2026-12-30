@@ -8,6 +8,7 @@ import type { Shared } from "../run/together";
 import { takeSaid, takeShared, type Said } from "./told";
 import { takeAfoot, type OnFoot } from "./stroller";
 import { takeWild } from "./wild";
+import { takeWhale, type Whaling } from "./whale";
 import { takeWithin, type Within } from "./within";
 
 /** Goes up by one whenever anything about a word changes, or a rule that all games have to work out alike: two versions cannot fly together. */
@@ -38,6 +39,8 @@ export interface Word {
   o?: 1;
   /** The raiders this game moves, and the darts, see `Wild`. */
   r?: string;
+  /** The whale, if this game thinks for it, see net/whale.ts; and how it is between it and whoever says this: 1, it has swallowed them; 2, it leaves them in peace (their first journey, or they are inside of something). */
+  q?: Whaling; j?: 1 | 2;
 }
 
 const TURN = 2 * Math.PI;
@@ -63,7 +66,7 @@ export const foreign = (told: unknown): boolean => typeof told === "object" && !
 /** What was heard, if it makes sense. */
 export function take(told: unknown): Word | null {
   if (typeof told !== "object" || !told) return null;
-  const { v, n, c, k, s, f, h, e, p, g, w, i, r } = told as Record<string, unknown>;
+  const { v, n, c, k, s, f, h, e, p, g, w, i, r, q } = told as Record<string, unknown>;
   if (v !== TALK) return null;
   if (!number(n, 0, 1e12) || !number(c, -1e15, 1e15) || !CRAFTS.includes(k as Craft)) return null;
   if (!Array.isArray(f) || f.length !== FIELDS.length + 1 || !FIELDS.every(([, , lo, hi], i) => number(f[i], lo, hi)) || !number(f[FIELDS.length], 0, 31)) return null;
@@ -77,6 +80,7 @@ export function take(told: unknown): Word | null {
   // (Somebody inside who does not say where they stand is nowhere; and where that is means nothing without the house.)
   if (afoot && (within || i === undefined)) word.w = afoot; if (afoot && within) word.i = within;
   if (r !== undefined && takeWild(r)) word.r = r as string;
+  const whale = q === undefined ? null : takeWhale(q); if (whale) word.q = whale; { const { j } = told as { j?: unknown }; if (j === 1 || j === 2) word.j = j; }
   if ((told as { b?: unknown }).b === 1) word.b = 1; if ((told as { o?: unknown }).o === 1) word.o = 1;
   const said = p === undefined ? null : takeSaid(p), shared = g === undefined ? null : takeShared(g);
   if (said) word.p = said;

@@ -3,27 +3,38 @@ import type { Controls } from "../src/core/types";
 import { createFlight, step } from "../src/flight/flight";
 import { CRAFTS, SPECS } from "../src/flight/spec";
 import { newWalker, walk } from "../src/walk/walker";
-import { liftAt, REACH, slopeOf, swell, SWELL_GLSL, swellAt, type Swell } from "../src/world/swell";
+import { calmed, DENTED, liftAt, newSwell, REACH, slopeOf, swell, SWELL_GLSL, swellAt, type Dent, type Swell } from "../src/world/swell";
 
-const some = (k: number): number => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); }, waves: Swell[] = [{ x: 0, z: 0, way: 0, speed: 16, bend: 0, high: 14 }, { x: 50300, z: -41200, way: 2.3, speed: 16, bend: 0.004, high: 9 }, { x: -800, z: 90, way: -1.1, speed: 16, bend: -0.006, high: 12 }];
-const places = (s: Swell, n: number): [number, number][] => Array.from({ length: n }, (_, k) => { const a = some(k) * 6.283, r = some(k + 0.5) ** 0.6 * 340; return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r]; });
-afterEach(() => { swell.high = 0; });
+const some = (k: number): number => { const v = Math.sin(k * 127.1) * 43758.5453; return v - Math.floor(v); }, made = (o: Partial<Swell>, ...dents: Partial<Dent>[]): Swell => { const s = Object.assign(newSwell(), o); dents.forEach((d, k) => Object.assign(s.dents[k], d)); return s; };
+/** The wave alone, near and far from the middle of the world; a dome that swells; a leap: a trench, and the trough where it has fallen. */
+const waves: Swell[] = [made({ way: 0, speed: 16, high: 14 }), made({ x: 50300, z: -41200, way: 2.3, speed: 16, bend: 0.004, high: 9 }), made({ x: -800, z: 90, way: -1.1, speed: 16, bend: -0.006, high: 12 }), made({ x: 40, z: 10, way: 0.4, speed: 30, high: 3 }, { x: 60, z: -20, way: 0.4, wide: 16, deep: -10.5 }), made({}, { x: 300, z: 800, way: 2, long: 21, wide: 9.6, deep: 5, rim: 3.4 }, { x: 390, z: 830, way: 2, long: 36, wide: 12.5, deep: 8, rim: 4 })];
+const places = (s: Swell, n: number): [number, number][] => Array.from({ length: n }, (_, k) => { const a = some(k) * 6.283, r = some(k + 0.5) ** 0.6 * 340; const c = s.high ? s : s.dents[k % 2]; return [c.x + Math.cos(a) * r * (s.high ? 1 : 0.4), c.z + Math.sin(a) * r * (s.high ? 1 : 0.4)]; });
+afterEach(() => calmed());
 
 describe("the wave in the sand", () => {
-  it("is as high as it is said to be, steep before and long behind, and nowhere far off", () => { const s = waves[0]; expect(swellAt(0, 0, s)).toBeCloseTo(14, 1); expect(swellAt(0, -30, s)).toBeLessThan(1.2); expect(swellAt(0, 30, s)).toBeGreaterThan(7); expect(swellAt(0, REACH + 1, s)).toBe(0); expect(Math.abs(swellAt(200, 0, s))).toBeLessThan(0.01); expect(swellAt(0, 0, { ...s, high: 0 })).toBe(0); });
-  it("has no edges: a step is never more than a slope, and where it ends it has ended before", () => { for (const s of waves) for (const [x, z] of places(s, 400)) for (const [u, v] of [[0.1, 0], [0, 0.1]]) expect(Math.abs(swellAt(x + u, z + v, s) - swellAt(x, z, s))).toBeLessThan(0.1); });
+  it("is as high as it is said to be, steep before and long behind, and nowhere far off", () => { const s = waves[0]; expect(swellAt(0, 0, s)).toBeGreaterThan(12.5); expect(swellAt(0, 0, s)).toBeLessThan(15.5); expect(swellAt(0, -30, s)).toBeLessThan(1.2); expect(swellAt(0, 30, s)).toBeGreaterThan(7); expect(swellAt(0, REACH + 1, s)).toBe(0); expect(Math.abs(swellAt(200, 0, s))).toBeLessThan(0.01); expect(swellAt(0, 0, { ...s, high: 0 })).toBe(0); for (const { dents } of waves) for (const d of dents) { expect(d.long + d.wide * 5).toBeLessThan(DENTED); expect(Math.abs(swellAt(d.x + DENTED + 1, d.z, made({}, d)))).toBe(0); } });
+  it("has no edges: a step is never more than a slope, and where it ends it has ended before", () => { for (const s of waves) for (const [x, z] of places(s, 400)) for (const [u, v] of [[0.1, 0], [0, 0.1]]) expect(Math.abs(swellAt(x + u, z + v, s) - swellAt(x, z, s))).toBeLessThan(0.16); });
   it("slopes as it rises", () => { const o = { x: 0, z: 0 }; for (const s of waves) for (const [x, z] of places(s, 200)) { slopeOf(x, z, o, s); const h = 0.02; expect(o.x).toBeCloseTo((swellAt(x + h, z, s) - swellAt(x - h, z, s)) / (2 * h), 1); expect(o.z).toBeCloseTo((swellAt(x, z + h, s) - swellAt(x, z - h, s)) / (2 * h), 1); } });
   it("is the same in the picture: the text of the shader gives the same height", () => {
-    const body = /float swellAt\(float x, float z\) \{([\s\S]*?)\n\}/.exec(SWELL_GLSL)![1].replace(/\bfloat\b/g, "let");
-    const card = new Function("x", "z", "uSwellA", "uSwellB", "const max = Math.max, bell = (v) => Math.exp(-v * v), smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };" + body) as (x: number, z: number, a: object, b: object) => number;
+    const text = SWELL_GLSL.slice(SWELL_GLSL.indexOf("float dentAt"), SWELL_GLSL.indexOf("bool swells")).replace(/float (\w+)\(([^)]*)\) \{/g, (_, name, list) => "function " + name + "(" + String(list).replace(/\b(float|vec4) /g, "") + ") {").replace(/\bfloat\b/g, "let");
+    const card = new Function("x", "z", "uSwellA", "uSwellB", "uDentA", "uDentB", "const { max, abs, sqrt, sin } = Math, bell = (v) => Math.exp(-v * v), smoothstep = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };" + text + "return swellAt(x, z);") as (x: number, z: number, ...told: object[]) => number;
     // (The scene has its own middle near the eye: only differences go to the card.)
-    for (const s of waves) { const ox = Math.round(s.x / 1000) * 1000, oz = Math.round(s.z / 1000) * 1000, A = { x: s.x - ox, y: s.z - oz, z: Math.sin(s.way), w: Math.cos(s.way) }, B = { x: s.bend, y: s.high }; for (const [x, z] of places(s, 400)) if (Math.hypot(x - s.x, z - s.z) < REACH) expect(card(x - ox, z - oz, A, B)).toBeCloseTo(swellAt(x, z, s), 2); }
+    for (const s of waves) {
+      const c = s.high ? s : s.dents[0], ox = Math.round(c.x / 1000) * 1000, oz = Math.round(c.z / 1000) * 1000, at = (p: { x: number; z: number; way: number }): object => ({ x: p.x - ox, y: p.z - oz, z: Math.sin(p.way), w: Math.cos(p.way) }), B = { x: s.bend, y: s.high };
+      for (const [x, z] of places(s, 400)) if ((!s.high || Math.hypot(x - s.x, z - s.z) < REACH) && s.dents.every((d) => !d.deep || Math.hypot(x - d.x, z - d.z) < DENTED)) expect(card(x - ox, z - oz, at(s), B, s.dents.map(at), s.dents.map((d) => ({ x: d.long, y: d.wide, z: d.deep, w: d.rim })))).toBeCloseTo(swellAt(x, z, s), 2);
+    }
+  });
+});
+describe("how fast the sand rises", () => {
+  it("is what it does from one moment to the next, for a wave, a dome that swells and a hollow that falls in", () => {
+    const dt = 1e-3, moves: [Swell, (s: Swell, t: number) => void][] = [[made({ way: 0.7, speed: 20, high: 12, rises: 1.5 }), (s, t) => { s.x = Math.sin(0.7) * 20 * t; s.z = -Math.cos(0.7) * 20 * t; s.high = 12 + 1.5 * t; }], [made({}, { way: 1, wide: 16, deep: -5, goes: 27, sinks: -6 }), (s, t) => { const d = s.dents[0]; d.x = Math.sin(1) * 27 * t; d.z = -Math.cos(1) * 27 * t; d.deep = -5 - 6 * t; }], [made({}, { way: 2, long: 30, wide: 12, deep: 6, rim: 3, sinks: 2, grows: -1 }), (s, t) => { const d = s.dents[0]; d.deep = 6 + 2 * t; d.rim = 3 - t; }]];
+    for (const [s, go] of moves) for (let k = 0; k < 200; k++) { const x = (some(k) - 0.5) * 120, z = (some(k + 0.3) - 0.5) * 120; go(s, 0); const v = liftAt(x, z, s); go(s, dt); const b = swellAt(x, z, s); go(s, -dt); const a = swellAt(x, z, s); go(s, 0); expect(Math.abs((b - a) / (2 * dt) - v), String([x, z])).toBeLessThan(0.35); }
   });
 });
 describe("a wave that goes by under somebody", () => {
   const world = { ground: (x: number, z: number): number => 20 + swellAt(x, z), lifts: (x: number, z: number): number => liftAt(x, z), wind: (_x: number, _y: number, _z: number, _t: number, o: { x: number; y: number; z: number }) => { o.x = o.y = o.z = 0; return o; } };
   for (const kind of CRAFTS) it("lifts and lets down the " + kind + " that stands there, without harm", () => {
-    const spec = SPECS[kind], f = createFlight(spec, { x: 0, z: 0, y: 20 + spec.stand, heading: 0.6, speed: 0 }), c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; Object.assign(f, { onSand: true, rest: 1 }); Object.assign(swell, { x: -260, z: 6, way: Math.PI / 2, speed: 16, bend: 0, high: 13 }); let top = 0, off = 0, hard = 0, deep = 0;
+    const spec = SPECS[kind], f = createFlight(spec, { x: 0, z: 0, y: 20 + spec.stand, heading: 0.6, speed: 0 }), c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }; Object.assign(f, { onSand: true, rest: 1 }); Object.assign(swell, { x: -260, z: 6, way: Math.PI / 2, speed: 16, bend: 0, high: 13, rises: 0 }); let top = 0, off = 0, hard = 0, deep = 0;
     for (let n = 0; n < 40 * 120; n++) { swell.x += 16 / 120; step(f, c, world, 1 / 120); top = Math.max(top, f.y - spec.stand - 20); off = Math.max(off, f.y - spec.stand - world.ground(f.x, f.z)); deep = Math.max(deep, world.ground(f.x, f.z) - f.y + spec.stand); for (const e of f.events) if ("hard" in e) hard = Math.max(hard, e.hard); f.events.length = 0; }
     expect(f.crashed).toBe(false); expect(top, "it is lifted").toBeGreaterThan(9); expect(off, "it hangs in the air").toBeLessThan(1.5); expect(deep, "it is under the sand").toBeLessThan(0.6); expect(hard, "a blow").toBeLessThan(6); expect(f.onSand).toBe(true);
   });

@@ -127,11 +127,11 @@ function dent(d: Dent, p: Burst, t: number, which: 0 | 1): Dent {
   if (which === 0) {
     if (t < 0) { const u = clamp(1 + t / p.swells, 0, 1); d.x = p.x + sn * p.fast * t; d.z = p.z - cs * p.fast * t; d.long = 0; d.wide = BROAD - 3 * (1 - u); d.deep = -DOME * smooth(0, 1, u) ** (p.swells > 3 ? 2.2 : 1.15); d.rim = 0; return d; }
     // The dome bursts, and the body ploughs on through the sand and pushes it up to both sides.
-    const k = smooth(0, 0.45, t), on = of(LEAP.on, min(t, FALLS)) * p.fast; d.x = p.x + sn * on / 2; d.z = p.z - cs * on / 2; d.long = on / 2; d.wide = mix(BROAD, 9.6, k); d.deep = mix(-DOME, 4.6, k) * heals + 2.6 * smooth(FALLS + 4, FALLS + 8, t) * heals; d.rim = 4.4 * smooth(0.02, 0.5, t) * heals; return d;
+    const k = smooth(0, 0.45, t), on = of(LEAP.on, min(t, FALLS)) * p.fast; d.x = p.x + sn * on / 2; d.z = p.z - cs * on / 2; d.long = on / 2; d.wide = mix(BROAD, 9.6, k); d.deep = mix(-DOME, 4.6, k) * heals + 2.6 * smooth(FALLS + 4, FALLS + 8, t) * heals; d.rim = 3.4 * smooth(0.02, 0.5, t) * heals; return d;
   }
   const k = max(0, t - FALLS), on = of(LEAP.on, FALLS) * p.fast + 44; d.x = p.x + sn * on; d.z = p.z - cs * on; d.long = 36; d.wide = 12.5; if (k <= 0) { d.deep = d.rim = 0; return d; }
   // It falls into the sand as into water: a trough, and a wave of sand to both sides. As soon as nothing holds it up any more that caves in.
-  d.deep = (6.0 * (1 - exp(-k / 0.28)) + 3.4 * smooth(4.2, 8, k)) * heals; d.rim = 5.2 * smooth(0, 0.55, k) * mix(1, 0.62, smooth(0.6, 7, k)) * heals; return d;
+  d.deep = (6.0 * (1 - exp(-k / 0.28)) + 3.4 * smooth(4.2, 8, k)) * heals; d.rim = 4.2 * smooth(0, 0.55, k) * mix(1, 0.62, smooth(0.6, 7, k)) * heals; return d;
 }
 /** Where the place between its jaws is that swallows, `t` seconds after it has broken out: before its throat, along its nose. */
 export const throat = (b: Body, o: { x: number; y: number; z: number }): void => { const k = b.skull, far = 12, down = 3.5; o.x = k.x + k.wx * far - k.ux * down; o.y = k.y + k.wy * far - k.uy * down; o.z = k.z + k.wz * far - k.uz * down; };

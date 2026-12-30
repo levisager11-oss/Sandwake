@@ -20,7 +20,7 @@ const WIDE = 22, BROW = 18, TAIL = 46, APART = 12, PARTS = 0.32, RIDGE = 7, TROU
 /** Its crest is no line drawn with a ruler: it wavers so far to the sides (m), and is so much higher and lower in places. */
 const WAVERS = 2.4, UNEVEN = 0.07;
 /** A rim lies so many widths off, and is so wide. */
-const RIM = 1.75, THIN = 0.62;
+const RIM = 1.80, THIN = 0.80;
 /** No pit in the sand is round: its edge gives way here and there, and what has been thrown out lies in heaps. */
 const SLUMPS = 0.12, HEAPED = 0.36;
 const bell = (x: number): number => Math.exp(-x * x), smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

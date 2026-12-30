@@ -8,8 +8,8 @@ export const KNOTS = 13, APART = LONG / (KNOTS - 1);
 export const DROPS = 1.02, LIFTS = 0.24, BILLOWS = 3.1;
 export interface Fin { /** Back against its flank (1.45) or straight out (0), up or down, and turned about itself (radians). */ sweep: number; raise: number; twist: number }
 export interface Body {
-  /** Some of it is above the sand: one can see it, and run into it. */
-  there: boolean;
+  /** Some of it is above the sand: one can see it, and run into it. And it lies there level: one can stand on it. */
+  there: boolean; lies: boolean;
   /** Its points from the nose to the tail, which way is up for each (unit length), and how fast each moves (m/s). */
   readonly at: Float64Array; readonly over: Float64Array; readonly moves: Float64Array;
   /** How wide its mouth is open, how much its throat is blown up, how far its eye is open: 0 to 1 each; and where it looks: ahead and up, -1 to 1. */
@@ -23,7 +23,7 @@ export interface Body {
   readonly skull: { x: number; y: number; z: number; wx: number; wy: number; wz: number; ux: number; uy: number; uz: number };
 }
 const fin = (): Fin => ({ sweep: 1.35, raise: -0.25, twist: 0 });
-export const newBody = (): Body => ({ there: false, at: new Float64Array(KNOTS * 3), over: new Float64Array(KNOTS * 3).map((_, k) => k % 3 === 1 ? 1 : 0), moves: new Float64Array(KNOTS * 3), gape: 0, pouch: 0, eye: 0, looks: { x: 0, y: 0 }, fins: [fin(), fin()], fluke: 0, lags: 0, sheds: 0, skull: { x: 0, y: 0, z: 0, wx: 0, wy: 0, wz: -1, ux: 0, uy: 1, uz: 0 } });
+export const newBody = (): Body => ({ there: false, lies: false, at: new Float64Array(KNOTS * 3), over: new Float64Array(KNOTS * 3).map((_, k) => k % 3 === 1 ? 1 : 0), moves: new Float64Array(KNOTS * 3), gape: 0, pouch: 0, eye: 0, looks: { x: 0, y: 0 }, fins: [fin(), fin()], fluke: 0, lags: 0, sheds: 0, skull: { x: 0, y: 0, z: 0, wx: 0, wy: 0, wz: -1, ux: 0, uy: 1, uz: 0 } });
 /** The one there is, for whoever stands on it or flies into it. */
 export const whale: Body = newBody();
 
@@ -82,6 +82,14 @@ export function standOn(b: Body, x: number, z: number, o: Stand): Stand {
 }
 /** How fast its skin rises there (m/s). */
 export function risesAt(b: Body, s: number): number { const x = clamp(s / APART, 0, KNOTS - 1), k = min(KNOTS - 2, Math.floor(x)), t = x - k; return b.moves[k * 3 + 1] * (1 - t) + b.moves[k * 3 + 4] * t; }
+
+const stood: Stand = { s: 0, r: 0, y: 0 };
+/** So much lower than its back feet may be and still come to stand on it (m): nothing falls as far in one step. */
+const BELOW = 1.4;
+/** How high its back lies under somebody whose feet are at `y`; -Infinity: it is not under them. For everything that asks how high the ground is. */
+export function backUnder(x: number, z: number, y: number, b: Body = whale): number { if (!b.lies || !b.there || abs(x - b.at[18]) > 75 || abs(z - b.at[20]) > 75) return -Infinity; const { y: top } = standOn(b, x, z, stood); return y > top - BELOW ? top : -Infinity; }
+/** How fast it rises there (m/s), if somebody stands on it whose feet are at `y`. */
+export const backLifts = (x: number, z: number, y: number, b: Body = whale): number => backUnder(x, z, y, b) > -Infinity ? risesAt(b, stood.s) : NaN;
 
 /** How far a place is from its skin (m), less than 0 inside of it; which way leads out, and how fast it moves there. Its fins do not count: they give way. */
 export interface Touching { d: number; nx: number; ny: number; nz: number; vx: number; vy: number; vz: number; s: number }

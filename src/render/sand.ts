@@ -255,9 +255,9 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   };
   // Two of them: one for flying, and one that also knows what sand is like from a walker's eyes. Behind mere questions all
   // that would still make the first one longer, and some cards work out both sides of a question.
-  // (The whale is only in the testing build as yet: elsewhere the shaders stay what they are.)
-  const swells: Record<string, string> = import.meta.env.MODE === "release" ? {} : { SWELLS: "" }; if ("SWELLS" in swells) Object.assign(uniforms, swellUniforms);
-  const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { ...swells, ...defines } });
+  // (Both know of the whale; the other lands do not, for it never swims there.)
+  Object.assign(uniforms, swellUniforms);
+  const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { SWELLS: "", ...defines } });
   const material = make({}), fine = make({ CLOSE_BY: "" });
   const own = createPieces(material, MAX_BLOCKS), { mesh } = own, covers = createCovers(VERTEX, uniforms, MAX_BLOCKS, RINGS - 1, build);
   let side = 0;

@@ -197,8 +197,8 @@ export function lay(m: Mind, back: number, b: Body, s: Swell, land: Land, scar: 
   const asleep = m.mood === "sleeps" || m.mood === "wakes";
   wayBack(m.trail, NOSE + m.speed * back, spot); wayBack(m.trail, NOSE + 6 + m.speed * back, spot2);
   s.x = spot.x; s.z = spot.z; s.way = asleep ? m.way : atan2(spot.x - spot2.x, spot2.z - spot.z); s.bend = clamp(m.bend, -0.01, 0.01); s.speed = m.high > 0 ? m.speed : 0; s.rises = 0; s.high = m.mood === "bursts" ? 0 : m.high;
-  if (m.mood === "bursts" && leap) { burst(b, leap, t - leap.swells, m.shut, land); if (m.high > 0) { s.high = m.high; s.speed = 0; } return; }
-  b.sheds = max(0, smooth(6.5, 3, m.deep)) * 0.6; b.there = m.deep < 8.4 || asleep; b.eye = m.mood === "wakes" ? smooth(0.3, 1.8, t) : asleep ? 0 : 1; b.looks.x = m.mood === "wakes" ? 0.5 * sin(t * 0.9) : 0; b.looks.y = m.mood === "wakes" ? smooth(2, 4, t) : 0;
+  if (m.mood === "bursts" && leap) { b.lies = false; burst(b, leap, t - leap.swells, m.shut, land); if (m.high > 0) { s.high = m.high; s.speed = 0; } return; }
+  b.sheds = max(0, smooth(6.5, 3, m.deep)) * 0.6; b.there = m.deep < 8.4 || asleep; b.lies = m.deep < 6; b.eye = m.mood === "wakes" ? smooth(0.3, 1.8, t) : asleep ? 0 : 1; b.looks.x = m.mood === "wakes" ? 0.5 * sin(t * 0.9) : 0; b.looks.y = m.mood === "wakes" ? smooth(2, 4, t) : 0;
   if (!b.there) return;
   const heave = m.mood === "wakes" ? 0.55 * smooth(0.8, 3.4, t) * (1 - smooth(4.4, 7.5, t)) + 0.05 * sin(t * 17) * smooth(0, 0.5, t) * (1 - smooth(1.2, 2.2, t)) : 0;
   swim(b, back ? shifted(m.trail, m.speed * back) : m.trail, { deep: m.deep - heave, high: m.high, t: m.t - back, beats: asleep ? 0 : smooth(LIES, 3, m.deep), breathes: asleep ? 1 : smooth(4, LIES, m.deep) }, land);

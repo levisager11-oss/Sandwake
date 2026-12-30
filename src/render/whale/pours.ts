@@ -14,9 +14,9 @@ interface Edge { on: "trunk" | "jaw" | "fin" | "fluke"; s: number; b: number; h:
 const LINES: Edge[][] = (() => {
   const p = { b: 0, h: 0 }, out: Edge[][] = [], round = (a: number, from: number, to: number, n: number, much: number): Edge[] => Array.from({ length: n }, (_, k) => { const s = from + (to - from) * k / (n - 1); trunk(s, a, p); return { on: "trunk", s, b: p.b, h: p.h, much: much * min(1, 0.3 + k * 0.4, 0.3 + (n - 1 - k) * 0.4) }; });
   out.push(round(PI * 0.55, 26, 104, 30, 1), round(-PI * 0.55, 26, 104, 30, 1), round(PI * 0.96, 30, 98, 20, 0.7));
-  out.push(Array.from({ length: 27 }, (_, k) => { const t = k / 13 - 1, s = max(-1.5, 25 - 26.5 * (1 - Math.abs(t)) ** 0.75), w = s < 0 ? 0.6 + 2.2 * (s + 1.5) / 1.5 : wideAt(s); return { on: "jaw", s, b: (t < 0 ? -1 : 1) * w * min(1, Math.abs(t) * 6), h: lipAt(s) - 0.4, much: 1 }; }));
-  for (const side of [1, -1]) out.push(Array.from({ length: 13 }, (_, k) => { const t = 0.08 + 0.9 * k / 12; return { on: "fin", s: FIN.long * t, b: side, h: -3.0 * (1 - 0.55 * t), much: 0.9 }; }));
-  out.push(Array.from({ length: 15 }, (_, k) => ({ on: "fluke", s: 8.5 + 3 * Math.abs(k / 7 - 1) ** 2, b: FLUKE.wide * 0.94 * (k / 7 - 1), h: 0, much: 1 })));
+  out.push(Array.from({ length: 27 }, (_, k) => { const t = k / 13 - 1, s = max(-1.5, 25 - 26.5 * (1 - Math.abs(t)) ** 0.75), w = s < 0 ? 0.6 + 2.2 * (s + 1.5) / 1.5 : wideAt(s); return { on: "jaw", s, b: (t < 0 ? -1 : 1) * w * min(1, Math.abs(t) * 6), h: lipAt(s) - 0.4, much: min(1, (1 - Math.abs(t)) * 5) }; }));
+  for (const side of [1, -1]) out.push(Array.from({ length: 13 }, (_, k) => { const t = 0.08 + 0.9 * k / 12; return { on: "fin", s: FIN.long * t, b: side, h: -3.0 * (1 - 0.55 * t), much: 0.85 * min(1, 0.1 + k * 0.4, (12 - k) * 0.35) }; }));
+  out.push(Array.from({ length: 15 }, (_, k) => ({ on: "fluke", s: 8.5 + 3 * Math.abs(k / 7 - 1) ** 2, b: FLUKE.wide * 0.94 * (k / 7 - 1), h: 0, much: min(1, k * 0.4, (14 - k) * 0.4) })));
   return out;
 })();
 const MANY = LINES.reduce((n, l) => n + l.length, 0);
@@ -52,8 +52,8 @@ void main() {
   if (vHow.w < 0.0) { float r = length(vAt) * (0.8 + 0.5 * texture(uVeil, vAt * 0.11 + vHow.y * 0.01).z); a = smoothstep(1.0, 0.80, r) * vHow.x; side = 0.55 + 0.5 * vAt.y; }
   else {
     // It leaves the edge as a sheet, falls apart into strings, and what is left of those is dust.
-    vec4 one = texture(uVeil, vec2(vHow.z / 19.0, (vHow.w - 3.0 * uNow) / 120.0)), two = texture(uVeil, vec2(vHow.z / 6.1 + 0.4, vHow.w / 46.0 - uNow * 0.21)); float torn = one.x * 0.55 + two.x * 0.35 + 0.25 * one.y, old = vHow.y / ${(ROWS * EVERY).toFixed(2)};
-    a = smoothstep(0.30 + 0.42 * old, 0.62 + 0.36 * old, torn + 0.55 * (vHow.x - 0.45)) * vHow.x * mix(0.92, 0.30, smoothstep(0.1, 1.0, old)); side = 0.72 + 0.5 * (two.x - 0.35);
+    vec4 one = texture(uVeil, vec2(vHow.z / 47.0, (vHow.w - 4.0 * uNow) / 150.0)), two = texture(uVeil, vec2(vHow.z / 17.0 + 0.4, vHow.w / 60.0 - uNow * 0.17)), wide = texture(uVeil, vec2(vHow.z / 90.0 + uNow * 0.013, vHow.w / 85.0 - uNow * 0.09)); float old = vHow.y / ${(ROWS * EVERY).toFixed(2)}, torn = one.x * 0.38 + two.x * 0.24 + 0.55 * wide.y + 0.18 * (wide.z - 0.5);
+    a = smoothstep(0.50 + 0.30 * old, 0.86 + 0.20 * old, torn + 0.42 * (vHow.x - 0.55)) * smoothstep(0.0, 0.35, vHow.x) * mix(0.80, 0.22, smoothstep(0.0, 0.85, old)) * (1.0 - smoothstep(0.75, 1.0, old)); side = 0.60 + 0.9 * (two.x - 0.35) + 0.5 * (wide.y - 0.5);
   }
   a *= smoothstep(1.0, 6.0, dist); if (a < 0.004) { oColour = vec4(0.0); return; }
   float ahead = max(dot(-V, uLamp), 0.0), sun = reaches(vPos); vec3 colour = vec3(0.660, 0.560, 0.430) * (uSunLight * sun * (0.40 * side + 0.75 * ahead * ahead * ahead) + around(vec3(0.0, 0.35, 0.0), 0.9) * 0.95);
@@ -77,7 +77,7 @@ export function createPours(sand: Record<string, IUniform>, level0: number): Pou
   const g = new BufferGeometry(), aFrom = new BufferAttribute(from, 4).setUsage(DynamicDrawUsage), aGoes = new BufferAttribute(goes, 4).setUsage(DynamicDrawUsage), aSide = new BufferAttribute(side, 3), aFloor = new BufferAttribute(floor, 1).setUsage(DynamicDrawUsage); g.setAttribute("position", aSide); g.setAttribute("aFrom", aFrom); g.setAttribute("aGoes", aGoes); g.setAttribute("aSide", aSide); g.setAttribute("aFloor", aFloor); g.setIndex(index);
   const uniforms = { uNow: { value: 0 }, uMoved: { value: [0, 0] }, uDrift: { value: [2.6, 1.4] } }, material = new ShaderMaterial({ name: "whale's sand", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...sand, ...uniforms }, side: 2, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2.5; mesh.visible = false;
-  let head = 0, next = 0, began = 0, until = 0, lumps = LUMPS[level0], base: { x: number; z: number } | null = null, thrown = 0; const held = new Float32Array(MANY), last = new Float64Array(MANY * 3).fill(NaN), p = { x: 0, y: 0, z: 0 }, speed = new Float64Array(MANY * 3);
+  let head = 0, next = 0, began = 0, until = 0, lumps = LUMPS[level0], base: { x: number; z: number } | null = null, thrown = 0; const held = new Float32Array(MANY), last = new Float64Array(MANY * 3).fill(NaN), p = { x: 0, y: 0, z: 0 }, speed = new Float64Array(MANY * 3), stray = new Float64Array(MANY * 3);
   /** (Numbers stay small: what falls is told from where the scene's middle was when it began.) */
   const from0 = (origin: { x: number; z: number }): { x: number; z: number } => base ??= { x: origin.x, z: origin.z };
   const clear = (): void => { goes.fill(0); aGoes.needsUpdate = true; held.fill(0); last.fill(NaN); base = null; until = 0; mesh.visible = false; };
@@ -90,8 +90,8 @@ export function createPours(sand: Record<string, IUniform>, level0: number): Pou
       if (b.there) for (const l of LINES) for (const e of l) {
         where(b, e, p); const y = ground(p.x, p.z), i = head * MANY + k, q = k * 3; if (last[q] === last[q]) for (const [c, v] of [[0, p.x], [1, p.y], [2, p.z]] as const) { const u = (v - last[q + c]) / dt; speed[q + c] += (max(-45, min(45, u)) - speed[q + c]) * min(1, dt * 14); } else speed[q] = speed[q + 1] = speed[q + 2] = 0; last[q] = p.x; last[q + 1] = p.y; last[q + 2] = p.z;
         // (Under the sand it takes up as much as it can carry, and out of it that is gone within some seconds.)
-        const over = p.y - y; if (over < 0.5) held[k] = min(1, held[k] + dt * 6); else held[k] *= exp(-dt / 2.4); const much = over > 0 ? held[k] * e.much * b.sheds ** 0.25 : 0; any ||= much > 0.02;
-        from[i * 4] = p.x - z0.x; from[i * 4 + 1] = p.y; from[i * 4 + 2] = p.z - z0.z; from[i * 4 + 3] = now; goes[i * 4] = speed[q] * 0.72; goes[i * 4 + 1] = speed[q + 1] * 0.60; goes[i * 4 + 2] = speed[q + 2] * 0.72; goes[i * 4 + 3] = b.sheds > 0.01 ? much : 0; floor[i] = y; k++;
+        const over = p.y - y; if (over < 0.5) held[k] = min(1, held[k] + dt * 6); else held[k] *= exp(-dt / 2.4); /* (The faster an edge goes the thinner is what hangs behind it.) */ const thin = 1 + (hypot(speed[q], speed[q + 1], speed[q + 2]) * EVERY / 2.1) ** 1.6, much = over > 0 ? held[k] * e.much * b.sheds ** 0.25 / thin : 0; any ||= much > 0.02;
+        from[i * 4] = p.x - z0.x; from[i * 4 + 1] = p.y; from[i * 4 + 2] = p.z - z0.z; from[i * 4 + 3] = now; if (lets) { stray[q] = 5 * (random() - 0.5); stray[q + 1] = 4 * (random() - 0.6); stray[q + 2] = 5 * (random() - 0.5); } goes[i * 4] = speed[q] * 0.36 + stray[q]; goes[i * 4 + 1] = speed[q + 1] * 0.36 + stray[q + 1]; goes[i * 4 + 2] = speed[q + 2] * 0.36 + stray[q + 2]; goes[i * 4 + 3] = b.sheds > 0.01 ? much : 0; floor[i] = y; k++;
       } else { for (let i = head * MANY; i < (head + 1) * MANY; i++) goes[i * 4 + 3] = 0; held.fill(0); last.fill(NaN); any = false; if (now < until || mesh.visible) aGoes.needsUpdate = true; }
       if (any) until = max(until, now + ROWS * EVERY); if (any || b.there && mesh.visible) { for (const a of [aFrom, aGoes, aFloor] as const) { a.clearUpdateRanges(); if (!thrown) a.addUpdateRange(head * MANY * a.itemSize, MANY * a.itemSize); a.needsUpdate = true; } thrown = 0; }
       mesh.visible = now < until; if (!mesh.visible && !b.there) { base = null; began = t; next = 0; until = 0; }
