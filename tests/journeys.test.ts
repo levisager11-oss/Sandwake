@@ -91,6 +91,8 @@ const same = (g: ReturnType<typeof games>): void => {
 describe("whole journeys together", () => {
   it("two fly three legs: the same havens, the same storm, the same points", () => {
     const g = games(2, { delay: 90, jitter: 40, loss: 0.05 }), [a, b] = g.all; g.run(2);
+    // (Three legs in a row: on the safe way, for that is what practice pilots survive.)
+    g.choose = (q) => { if (!q.convoy.fixed) q.convoy.improve(q.convoy.offers[0]); q.convoy.vote(0); };
     expect(b.convoy.begin({ ...g.start, heading: 1 })).toBe(false); expect(a.convoy.begin({ ...g.start, heading: 1 })).toBe(true);
     let far = 0, legs = 0;
     for (let k = 0; k < 900 && a.crew.shared.stage !== "over" && (a.crew.shared.leg?.n ?? 0) < 4; k++) {
