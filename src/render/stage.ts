@@ -278,7 +278,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
 
   const origin = { x: 0, z: 0 };
   let casting = false, shaded: Object3D | null = null;
-  let cssW = 300, cssH = 150, lost = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
+  let cssW = 300, cssH = 150, lost = false, slept = false, frame = 0, before = 0, warming = false, lastX = Infinity, lastZ = 0, lastHour = NaN, hurry = 0;
   const numbers: StageNumbers = { quality: level, scale: 1, softer: false, width: 0, height: 0, triangles: 0, strips: 0, complete: false, work: 0, took: 0, tried: [0, 0, 0, 0], built: [], guess: [], lost: 0, fell: [], phase: "begins", used: [], card: cardOf(renderer), slim: slimUniforms.uStep.value.x > 0, plain: 0, firsts: [], story: [], lands: sand.covers.told, aiming: false };
   let first: { what: string; ms: number; left: number } | null = null;
   const told = (why: string): void => { numbers.story.push(Math.round(performance.now() / 1000) + "s L" + level + "×" + (pacer.scale).toFixed(2) + " " + why); if (numbers.story.length > 9) numbers.story.splice(1, 1); };
@@ -339,12 +339,12 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   /** Who waits for the graphics card to be there again. */
   let waits: (() => void)[] = [];
   const onLost = (e: Event): void => {
-    e.preventDefault(); lost = true; numbers.lost++; numbers.fell.push(Math.round(performance.now() / 1000) + "s " + numbers.phase + " " + ((e as WebGLContextEvent).statusMessage || ""));
+    e.preventDefault(); lost = true; slept = document.hidden; numbers.lost++; numbers.fell.push(Math.round(performance.now() / 1000) + "s " + numbers.phase + " " + ((e as WebGLContextEvent).statusMessage || ""));
     if (!warming && !loading) options.onLost?.(true); // (else it is seen to there)
   };
   const onBack = (): void => {
     lost = false;
-    if (level > 3) retreat("lost");
+    if (level > 3 && !slept) retreat("lost"); // (a computer that has slept forgets everything, too; that says nothing about the level)
     ground.lost(); if (gently) painted = false; else detail.paint(); heaven.paint(); lighting.lost();
     const all = waits; waits = [];
     if (warming || loading) { for (const f of all) f(); return; }
