@@ -13,7 +13,7 @@ export function steer(f: Flight, aim: Aimed, c: Controls): void {
   const v = Math.max(12, Math.hypot(f.vx, f.vy, f.vz)), path = Math.asin(clamp(f.vy / v, -1, 1)), flat = Math.hypot(f.vx, f.vz);
   // In a wind from the side one does not fly where the nose points: it has to be held into the wind as much as one drifts. (In a bend the way always lags behind the nose; that is no drift.
   // So it is found out slowly, and only while one flies nearly straight on.)
-  let d = drifts.get(f); if (!d) drifts.set(f, d = { t: f.t, by: 0 }); const dt = clamp(f.t - d.t, 0, 0.1); d.t = f.t; if (flat > 8) d.by += (clamp(turnTo(Math.atan2(f.vx, -f.vz), f.heading), -0.5, 0.5) - d.by) * (1 - Math.exp(-0.9 * dt)) * (1 - smooth(0.03, 0.16, Math.abs(f.headingRate)));
+  let d = drifts.get(f); if (!d) drifts.set(f, d = { t: f.t, by: 0 }); const dt = clamp(f.t - d.t, 0, 0.1); d.t = f.t; if (f.onSand) d.by = 0; else if (flat > 8) d.by += (clamp(turnTo(Math.atan2(f.vx, -f.vz), f.heading), -0.5, 0.5) - d.by) * (1 - Math.exp(-0.9 * dt)) * (1 - smooth(0.03, 0.16, Math.abs(f.headingRate)));
   const off = turnTo(f.heading, aim.yaw) + d.by;
   c.x = clamp(off * 3.2 - f.headingRate * 1.1, -1, 1); // (tried out on all five: quicker than the raiders' hand, and it still does not swing)
   // Fast, the nose wants up by itself, slow it wants down, and beating lifts it: a pilot knows that (see guide.ts).
