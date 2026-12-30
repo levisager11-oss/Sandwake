@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { CRAFTS, HERON, SPECS, type Craft } from "../src/flight/spec";
 import { dared, DARES, hasten, STRONG, strongPart } from "../src/run/dares";
-import { darkOn, gap, haste, newJourney, offered, plainWays, wayOf, ways, type Danger, type StrongId, type Way } from "../src/run/journey";
+import { darkOn, gap, haste, newJourney, type Journey, offered, plainWays, wayOf, ways, type Danger, type StrongId, type Way } from "../src/run/journey";
 import { raidersOn } from "../src/run/raiders";
 import { HOLDS } from "../src/run/run";
 import { askOf, ASKS, numberOf, stranded } from "../src/run/tasks";
@@ -37,11 +37,13 @@ function flies(w: Way, leg: number, seed: number, craft: Craft, danger: Danger, 
   const state = w.task.type === "clock" ? Math.max(0, 1 - t / w.task.lasts) : WHOLE[w.task.type];
   return { there: true, brought: w.task.type === "carry" ? w.cargo.worth : w.pays * state, flown: w.far * POINTS };
 }
+const N = 200, dealt: { j: Journey; list: Way[] }[] = [];
 /** Two hundred legs of each danger, the second to the seventh of a journey. */
 function legs(craft: Craft): Record<Danger, { there: number; brought: number; all: number }> {
-  const out = { 0: { there: 0, brought: 0, all: 0 }, 1: { there: 0, brought: 0, all: 0 }, 2: { there: 0, brought: 0, all: 0 } }, N = 200, all = havensNear(0, 0, 42000);
-  for (let k = 0; k < N; k++) {
-    const j = newJourney(1000 + k * 37, all[k * 7 % all.length]); j.legs = 1 + k % 6; const list = ways(j, j.at!.x, j.at!.z, k * 1.7);
+  const out = { 0: { there: 0, brought: 0, all: 0 }, 1: { there: 0, brought: 0, all: 0 }, 2: { there: 0, brought: 0, all: 0 } };
+  // (The same for every aircraft, and looking for whoever is stranded takes a while: so once is enough.)
+  if (!dealt.length) { const all = havensNear(0, 0, 42000); for (let k = 0; k < N; k++) { const j = newJourney(1000 + k * 37, all[k * 7 % all.length]); j.legs = 1 + k % 6; dealt.push({ j, list: ways(j, j.at!.x, j.at!.z, k * 1.7) }); } }
+  for (const { j, list } of dealt) {
     for (const w of list) { const o = out[w.danger], f = flies(w, j.legs + 1, j.seed, craft, w.danger); o.there += f.there ? 1 / N : 0; o.brought += f.brought / N; o.all += (f.brought + f.flown) / N; }
   }
   return out;
