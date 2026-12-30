@@ -1032,7 +1032,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chase.update(trader?.beside(seen) ?? seen, world, aspect, dt);
     // Never inside a rock.
     if (nearestStone(chase.x, chase.y, chase.z, near, tables).d < 2.5) { const out = 2.5 - near.d; chase.x += near.nx * out; chase.y += near.ny * out; chase.z += near.nz * out; }
-    const cam = stage.camera;
+    whales.gullet(chase); const cam = stage.camera;
     eye.set(chase.x, chase.y, chase.z);
     cam.rotation.order = "YXZ";
     cam.rotation.set(chase.look + chase.lookY + chase.shakeY, -chase.heading - chase.lookX + chase.shakeX, -chase.roll + chase.shakeR);

@@ -13,7 +13,7 @@ import { createWhaleModel, type WhaleModel } from "./render/whale";
 import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, surfaces, think, type Heard, type Home, type Mind, type Scar, type Told, type Waters } from "./run/whale";
 import { rand2 } from "./world/noise";
 import { calmed, newSwell, swell, swellAt } from "./world/swell";
-import { keepsOut, newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
+import { DROPS, keepsOut, newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
 import { FALLS, throat, turnTo } from "./world/whale-moves";
 import { BEFORE, clear, deepSand, GRAVEYARD, homeOn, known, wayKnown, YARD } from "./world/whale-way";
 import type { Walker } from "./walk/walker";
@@ -26,7 +26,7 @@ const RANGE = 4300, NEAR = 9500, BESIDE = 750;
 const READY = 4600, WORKS = 3; const { atan2, cos, hypot, max, min, sin } = Math;
 /** Nothing heard of whoever thinks for it for so long (ms): somebody else begins to. */
 /** So long nobody has come to fetch whom it has swallowed (s): it spits them out. */
-const HOLDS = 16, SHUTS = 0.5;
+const HOLDS = 16, SHUTS = 0.95;
 
 export type Doing = Told | "blows" | "peeks";
 /** What one hears of it all the time: how far off it is (m), on which side; how restless it is, 0 to 1; how much sand its wave moves, 0 to 1; how much of it is out of the sand and falls, 0 to 1. */
@@ -40,6 +40,7 @@ export interface Whales {
   /** Somebody has climbed out onto it, or walks about there: with the step that has just been made (true), and then to the moment the picture shows. */ carry(w: Walker | null, step: boolean): void;
   /** The moment this picture shows; and, once the camera has its place, the picture. */ picture(back: number): void; show(dt: number): void;
   /** Whether one can walk on it there: 1, one does not slide; 0: it is not under one's feet. */ firm(x: number, z: number, y: number): number;
+  /** It has closed its mouth on one: from in there one looks out, as long as there is anything to be seen. After the camera has found its place, before that is used. */ gullet(chase: { x: number; y: number; z: number; heading: number; look: number; roll: number; lookX: number; lookY: number }): void;
   /** The view goes a little after it. */ glance(chase: { x: number; y: number; z: number; heading: number; look: number; glanceX: number; glanceY: number; lookX: number; round: number }, cabin: boolean): void;
   /** What is heard of it; null: nothing. */ heard(at: { x: number; y: number; z: number; heading: number }): WhaleHeard | null;
   /** Share of the sun's light that gets past it to an aircraft. */ shade(x: number, y: number, z: number): number;
@@ -145,10 +146,10 @@ export function createWhales(o: {
     glance(chase, cabin) {
       const m = mind, l = m?.leap, f = o.flight(), out = clock - blown < 3.4, t = m && l && m.mood === "bursts" ? m.been - l.swells : 99; if (!m || !out && (!l || t > FALLS + 1.8) || inside) { chase.round *= Math.abs(chase.lookX) < 0.02 ? 0 : 1; swung = missed = 0; return; }
       // (Whoever has just been blown out looks down at what has let go of them.)
-      if (out || !l) { blowhole(pict, p); p.y = min(p.y, o.land(p.x, p.z) + 8); missed = 1; } else if (t < 0) { p.x = l.x + sin(l.way) * l.fast * t; p.z = l.z - cos(l.way) * l.fast * t; p.y = o.land(p.x, p.z) + 4; } else {
+      if (out || !l) { blowhole(pict, p); p.y = min(p.y, o.land(p.x, p.z) + 8); missed = 0; } else if (t < 0) { p.x = l.x + sin(l.way) * l.fast * t; p.z = l.z - cos(l.way) * l.fast * t; p.y = o.land(p.x, p.z) + 4; } else {
         // (It has missed one once its mouth is that far off and one gets away from it.)
         throat(pict, p); const now = hypot(p.x - f.x, p.y - f.y, p.z - f.z); if (t > 0.25 && now > away && now > 21) missed = min(1, missed + 0.15); away = now; if (t > 2.1) missed = 1; if (t > 1.2) { /* (Of what is that large one looks at the middle.) */ p.x = (p.x + pict.at[12]) / 2; p.y = (p.y + pict.at[13]) / 2; p.z = (p.z + pict.at[14]) / 2; } }
-      const dx = p.x - chase.x, dz = p.z - chase.z, far = hypot(dx, dz), aside = out ? 1.9 : turnTo(chase.heading, atan2(p.x - f.x, f.z - p.z)), clampTo = (v: number, a: number): number => max(-a, min(a, v)), near = max(0, min(1, (420 - far) / 160));
+      const dx = p.x - chase.x, dz = p.z - chase.z, far = hypot(dx, dz), aside = turnTo(chase.heading, atan2(p.x - f.x, f.z - p.z)), clampTo = (v: number, a: number): number => max(-a, min(a, v)), near = max(0, min(1, (420 - far) / 160));
       if (cabin) {
         // (From the seat it is one's head that turns: not farther than over one's shoulder, and up to it, for it stands over one like a tower. src/cockpit.ts turns it 1.9 times as far to the side as it is told here, and 1.6 times as far up.)
         const sh = sin(f.heading), ch = cos(f.heading), sp = sin(f.pitch), cp = cos(f.pitch), sr = sin(f.roll), cr = cos(f.roll), ex = p.x - f.x, ey = p.y + (t > 0.3 ? 6 : 0) - f.y, ez = p.z - f.z, on = ex * sh * cp + ey * sp - ez * ch * cp, r0 = ex * ch + ez * sh, u0 = -ex * sh * sp + ey * cp + ez * ch * sp, right = r0 * cr - u0 * sr, up = u0 * cr + r0 * sr, yaw = atan2(right, on), most = t < 0 ? 0.3 : 0.65 + 0.75 * missed, seen = near * max(0, min(1, (2.6 - Math.abs(yaw)) / 0.6));
@@ -157,7 +158,14 @@ export function createWhales(o: {
       // As long as it can still catch one the view only goes a little after it: one has to see where one flies. As soon as it has missed, and nothing is in one's way for the next seconds, one looks back at it past one's own aircraft.
       let free = 99; for (const s of [0.6, 1.2, 1.9, 2.7]) free = min(free, f.y - f.spec.stand + min(0, f.vy) * s - o.land(f.x + f.vx * s, f.z + f.vz * s)); const back = missed * max(0, min(1, (free - 4) / 5)) * (f.crashed || f.onSand ? 0 : 1);
       if (!swung || Math.abs(aside) < 2.3) swung = aside < 0 ? -1 : 1; const wide = swung * (Math.abs(aside) > 2.3 && aside * swung < 0 ? 2 * Math.PI - Math.abs(aside) : Math.abs(aside)), first = clampTo(aside * 0.6, 0.5) * max(0, min(1, (2.3 - Math.abs(aside)) / 0.5)) * (t < 0 ? 0.35 + 0.4 * max(0, 1 + t) : 1);
-      chase.glanceX = (first + (clampTo(wide * 0.92, 2.45) - first) * back) * near; chase.round = max(chase.round, 0.86 * back); const down = atan2(p.y - chase.y, max(25, far)) - chase.look; chase.glanceY = max(out ? -1 : -0.26 - 0.34 * back, min(0.26, down * (0.55 + 0.25 * back))) * near;
+      if (out) { chase.glanceX = 0; chase.glanceY = max(-0.6, min(0, atan2(p.y - chase.y, max(25, far)) - chase.look)) * min(1, (3.4 - clock + blown) / 0.8); return; }
+      chase.glanceX = (first + (clampTo(wide * 0.92, 2.45) - first) * back) * near; chase.round = max(chase.round, 0.86 * back); const down = atan2(p.y - chase.y, max(25, far)) - chase.look; chase.glanceY = max(-0.26 - 0.34 * back, min(0.26, down * (0.55 + 0.25 * back))) * near;
+    },
+    gullet(chase) {
+      if (!inside || !held || !pict.there) return; const { skull: k } = pict, down = -0.5 * DROPS * pict.gape, c = cos(down), n = sin(down), s = 5.2, h = -2.6;
+      // From where its throat begins one looks out between its jaws: at one's own aircraft before the light, and that closes.
+      const dx = k.wx * c + k.ux * n, dy = k.wy * c + k.uy * n, dz = k.wz * c + k.uz * n, flat = max(1e-3, hypot(dx, dz)); chase.x = k.x + k.wx * s + k.ux * h; chase.y = k.y + k.wy * s + k.uy * h; chase.z = k.z + k.wz * s + k.uz * h; chase.heading = atan2(dx, -dz); chase.look = atan2(dy, flat); chase.lookX = chase.lookY = 0;
+      const rx = -dz / flat, rz = dx / flat, ux = -rz * dy, uy = flat, uz = rx * dy; chase.roll = atan2(k.ux * rx + k.uz * rz, k.ux * ux + k.uy * uy + k.uz * uz);
     },
     heard(at) { const m = mind; if (!m) return null; const t = m.leap ? m.been - m.leap.swells : -9, wave = m.mood === "bursts" ? 0 : m.high / 12, far = hypot(m.x - at.x, m.z - at.z); if (far > 2600) return null; return { far, side: sideOf(m.x, m.z, at), restless: m.mood === "bursts" ? 1 : m.mood === "below" ? 0.55 + 0.45 * m.heat : m.heat, wave, roars: t < -5 ? 0 : t < 0 ? 0.35 * (1 + t / (m.leap?.swells ?? 1.6)) : t < FALLS ? 0.8 : max(0, 1 - (t - FALLS) / 5), asleep: m.mood === "sleeps" || m.mood === "wakes" ? 1 : 0, breath: m.t }; },
     shade(x, y, z) { if (!pict.there) return 1; const l = stage.light.dir; let free = 1; for (let k = 0; k < pict.at.length; k += 3) { const dx = pict.at[k] - x, dy = pict.at[k + 1] - y, dz = pict.at[k + 2] - z, t = dx * l.x + dy * l.y + dz * l.z; if (t <= 0) continue; const d = hypot(dx - l.x * t, dy - l.y * t, dz - l.z * t); free = min(free, max(0, min(1, (d - 6.5) / 4))); } return 0.12 + 0.88 * free; },
@@ -165,7 +173,9 @@ export function createWhales(o: {
       const m = mind, was = inside > 0, own = !!m && mine(); inside = 0; held = false; if (!m || !was) return; o.dark(false);
       // It has come up to breathe: its back lies in the sand below one, and goes down when one is gone.
       if (own) { if (m.mood === "bursts" && m.leap) { surfaces(m, m.leap); if (scar) scar.t = max(scar.t, FALLS + 9); } if (m.mood !== "roams") { become(m, "roams"); m.deep = 0.5; m.high = 2; m.speed = 0; } m.sated = 90; m.shut = Infinity; }
-      f.x = m.x - sin(m.way) * 24.5; f.z = m.z + cos(m.way) * 24.5; blown = clock; model.fountain(f.x, o.land(f.x, f.z) + 5, f.z, 1, clock); o.sound("blows", 0, 0);
+      const x = m.x - sin(m.way) * 24.5, z = m.z + cos(m.way) * 24.5, { heading } = o.flight(); blown = clock; model.fountain(x, o.land(x, z) + 5, z, 1, clock); o.sound("blows", 0, 0);
+      // (High up, and a little before it: so one flies over its back and through what it has blown, and sees what that was.)
+      f.x = x - sin(heading) * 80; f.z = z + cos(heading) * 80;
     },
     call(does = "roams") {
       const f = o.flight(), on = does === "bursts" ? 90 : 420, x = f.x + sin(f.heading) * on, z = f.z - cos(f.heading) * on; gone(); const m = begin({ x, z, far: 1500, yard: 0, sun: false }, 7 + Math.floor(clock * 10), x, z, f.heading + (does === "bursts" ? 0 : 1.5)); called = true; m.high = does === "roams" ? 9 : 4;
