@@ -29,7 +29,8 @@ export function holdStaff(s: Staff, w: Doing, v: Pose, dt: number): void {
     // The hand stays nearly level before the shoulder and gives to and fro with it.
     const hx = mix(-0.345, -0.33, goes), hz = -mix(0.27, 0.24 + 0.32 * ahead, goes), dx = hx - tx, dz = hz - tz, hy = ty + Math.sqrt(Math.max(0.3, DOWN * DOWN - dx * dx - dz * dz)) - 0.03;
     want[0] = dx; want[1] = hy - ty; want[2] = dz;
-    if (runs > 0) { want[0] = mix(want[0], -0.05, runs); want[1] = mix(want[1], 0.16, runs); want[2] = mix(want[2], -1, runs); }
+    // Running, it is held by its middle, level, beside the hip, and goes to and fro with the arm; its foot trails a little outside.
+    if (runs > 0) { want[0] = mix(want[0], 0.10, runs); want[1] = mix(want[1], 0.20, runs); want[2] = mix(want[2], -1, runs); v[o] = mix(v[o], -0.345, runs); v[o + 1] = mix(v[o + 1], 0.60 * v[o + 1] + 0.40 * 0.98, runs); v[o + 2] = mix(v[o + 2], 0.65 * v[o + 2] - 0.02, runs); }
     const arm = 1 - runs; if (arm > 0) { const put = (i: number, n: number): void => { v[o + i] += (n - v[o + i]) * arm; }; put(0, hx - 0.012); put(1, hy + 0.012); put(2, hz + 0.090); put(POINTS, -0.75); put(POINTS + 1, -0.75); put(POINTS + 2, 0.55); put(TWIST, 0.05); put(BEND, 0.05); put(SHRUG, 0.02); }
   }
   const l = Math.hypot(want[0], want[1], want[2]) || 1, near = s.there ? 1 - Math.exp(-(w.deed === "none" || w.deed === "wave" ? 22 : 9) * dt) : 1; s.there = true;
