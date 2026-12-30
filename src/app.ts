@@ -163,7 +163,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const bridges = createBridges(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
   const places = createPlaces(stage.uniforms, { level: stage.numbers.quality, skins: rocks.skins }), arms = createArms(places.createFind), torch = createTorch(), tracks = createTracks(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms), splashes = createWading(stage.stirs, tracks, dust);
   /** The graveyard of whales. Whoever has been there finds it on the map from then on (`sighted`). What lies in the oldest skull, the first time somebody stands before it (`found`): the badge and the sail belong here. */
-  const bones = createBones({ sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, renderer: stage.renderer, level: stage.numbers.quality, early: (things) => stage.early(things, false, true), sighted: () => { if (!settings.bones) { settings.bones = 1; save(settings); } }, found: () => { if (settings.bones < 2) { settings.bones = 2; save(settings); } } });
+  const bones = createBones({ sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, renderer: stage.renderer, level: stage.numbers.quality, early: (things) => stage.early(things, false, true), sighted: () => { if (!settings.bones) { settings.bones = 1; save(settings); } }, found: () => { feats.did("bones"); if (settings.bones < 2) { settings.bones = 2; save(settings); } } });
   let indoors = 0; // how far inside of something the walker is
   /** Whoever has found the six tiles finds the stair beside Varrak open. */
   const allSix = (): boolean => settings.tiles.length === PLACES.length;
