@@ -10,6 +10,8 @@ export const WALK = 2.1, RUN = 4.9;
 const SLIPS = 0.56;
 /** On wood and on hard salt nobody slides, however steep: stairs are steeper than any sand holds. */
 export interface Underfoot { ground: World["ground"]; /** 0 on sand, 1 on what does not give way. */ firm?(x: number, z: number): number }
+/** Firm ground that lies more than this higher or lower half a metre away (m) is no slope but an edge: beside a gallery one walks as elsewhere. (Measured as a slope it would stop whoever comes near.) */
+const EDGE = 0.75;
 /** Steps to a metre when walking slowly, and what running adds to their length (m). */
 const STRIDE = 0.74, LONGER = 0.17;
 
@@ -44,9 +46,9 @@ export function newWalker(x: number, z: number, yaw: number, world: Pick<World, 
 export function walk(w: Walker, legs: Legs, world: Underfoot, solids: readonly Solid[], dt: number): void {
   w.t += dt;
   w.yaw += legs.turn; w.pitch = clamp(w.pitch + legs.tilt, -1.25, 1.2);
-  const e = 0.5, gx = (world.ground(w.x + e, w.z) - world.ground(w.x - e, w.z)) / (2 * e), gz = (world.ground(w.x, w.z + e) - world.ground(w.x, w.z - e)) / (2 * e);
+  const firm = world.firm?.(w.x, w.z) ?? 0, e = 0.5, here = world.ground(w.x, w.z), high = (x: number, z: number): number => { const y = world.ground(w.x + x, w.z + z); return firm > 0.5 && Math.abs(y - here) > EDGE ? here : y; };
+  const gx = (high(e, 0) - high(-e, 0)) / (2 * e), gz = (high(0, e) - high(0, -e)) / (2 * e);
   const steep = Math.min(1.2, Math.hypot(gx, gz)), s = Math.sin(w.yaw), c = Math.cos(w.yaw);
-  const firm = world.firm?.(w.x, w.z) ?? 0;
   let ax = legs.x, ay = legs.y;
   const push = Math.hypot(ax, ay);
   if (push > 1) { ax /= push; ay /= push; }
@@ -55,7 +57,7 @@ export function walk(w: Walker, legs: Legs, world: Underfoot, solids: readonly S
   let wx = (c * ax + s * ay) * most, wz = (s * ax - c * ay) * most;
   if (want > 0.01) {
     // Up a slope the sand takes back half of every step; down it one is carried a little.
-    const rise = (gx * wx + gz * wz) / Math.max(0.01, Math.hypot(wx, wz)), sand = rise > 0 ? Math.max(0.24, 1 - 1.5 * rise) : Math.min(1.2, 1 - 0.45 * rise), help = sand + (1 / (1 + 1.5 * rise * rise) - sand) * firm;
+    const rise = (gx * wx + gz * wz) / Math.max(0.01, Math.hypot(wx, wz)), sand = rise > 0 ? Math.max(0.24, 1 - 1.5 * rise) : Math.min(1.2, 1 - 0.45 * rise), help = sand + (1 / (1 + (rise > 0 ? 1.0 : 0.5) * rise * rise) - sand) * firm; // (stairs: up them a little slower, down them hardly)
     wx *= help; wz *= help;
   }
   const gives = clamp((steep - SLIPS) / 0.14, 0, 1) * (1 - firm);

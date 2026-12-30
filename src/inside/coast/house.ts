@@ -6,7 +6,7 @@ import { BOATS } from "./boats";
 import { coastFolk } from "./folk";
 import { CABIN, tableAt } from "./hidden";
 import { REST } from "./rest";
-import { DOORS, HALL, LENS, PLANK_DOOR, SECRET, shell, SHIFT } from "./shape";
+import { DOORS, HALL, HELIX, LENS, PLANK_DOOR, SECRET, shell, SHIFT } from "./shape";
 import { coastSpots } from "./spots";
 
 /** Which room lies behind which door, and in which place the hidden one: behind the first door (on the right as one comes in), behind the second, and beside the gate. */
@@ -24,6 +24,7 @@ export function coastHouse(kind: number): House {
   const house: House = {
     // (The plank door is shut, but gives way to whoever comes near it. Once the lens has shown where it is it stands ajar.)
     kind: "coast", ...space, opened: 0,
+    winds: (x, z, y) => { const r = Math.hypot(x, z); return r < HELIX.r1 + 0.05 && y > 0.12 && y < HALL.deck - 0.1 ? Math.PI / 2 - Math.atan2(x, z) : null; },
     floor(x, z, y) { const k = part(x, z); into(k, x, z, q); return k ? parts[k].room.floor(q.x, q.z, y) : parts[0].room.floor(x, z, y); },
     solid(at, y, open) {
       const k = part(at.x, at.z); if (k) { into(k, at.x, at.z, q); parts[k].room.solid(q, y); back(k, q.x, q.z, at); return; }

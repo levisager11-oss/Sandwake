@@ -1,5 +1,6 @@
 // The water of the last sea and what is to be seen in it: dark, still, and so clear that it throws back every light over it; the lights of the ceiling and their mirror image; what glows where something moves; the beam that falls from the hole far out.
 import { MINE } from "../../../inside/sea/boats";
+import { PATH } from "../../../inside/sea/cave";
 import { LAKE, LIGHT } from "../../../inside/sea/plan";
 
 const f = (v: number): string => v.toFixed(3);
@@ -52,17 +53,19 @@ void main() {
   if (uMirror > 0.5) {
     // Where the line from the eye to the light that hangs upside down under the water goes through its surface: there it is seen, and there it lies for whatever is in front of it.
     vec3 q = vec3(p.x, ${f(2 * LAKE.water)} - p.y, p.z); float k = (${f(LAKE.water)} - uEyeAt.y) / (q.y - uEyeAt.y); vec3 w = uEyeAt + (q - uEyeAt) * k; vec2 s = leans(w.xz, distance(w, uEyeAt)); q.xz -= s * 2.0 * (p.y - w.y); w = uEyeAt + (q - uEyeAt) * ((${f(LAKE.water)} - uEyeAt.y) / (q.y - uEyeAt.y));
-    float c = clamp((uEyeAt.y - w.y) / max(distance(uEyeAt, w), 0.01), 0.0, 1.0); much *= (0.10 + 0.95 * pow(1.0 - c, 2.6)) * dry(w.xz); at = projectionMatrix * viewMatrix * uRoom * vec4(w + normalize(uEyeAt - w) * 0.012, 1.0);
+    float c = clamp((uEyeAt.y - w.y) / max(distance(uEyeAt, w), 0.01), 0.0, 1.0); much *= (0.10 + 0.95 * pow(1.0 - c, 2.6)) * dry(w.xz);
+    // (The end of the paved way lies under a hand's breadth of clear water, in the light of a lamp: there one sees the stones and not the water, and lights on them would seem to shine through them.)
+    much *= 1.0 - step(abs(w.x - ${f(PATH.x)}), ${f(PATH.half + 0.06)}) * step(${f(PATH.to - 0.06)}, w.z); at = projectionMatrix * viewMatrix * uRoom * vec4(w + normalize(uEyeAt - w) * 0.012, 1.0);
   } else at = projectionMatrix * viewMatrix * uRoom * vec4(p, 1.0);
   // (However far away: never smaller than one can see it, but then so much weaker.)
   float size = uHigh * (0.10 + 0.12 * aDice.x) / max(far, 1.0), small = max(size, 2.4); vMuch = much * min(1.0, 0.35 + 0.65 * size / small) * 3.1; gl_PointSize = min(small, 14.0); gl_Position = at;
 }`;
 export const WORM_FRAGMENT = /* glsl */`precision highp float; in float vMuch; out vec4 o;
 void main() { vec2 q = gl_PointCoord * 2.0 - 1.0; float d = dot(q, q), g = exp(-d * 3.4) - 0.033; o = vec4(vec3(0.16, 0.72, 0.86) * max(g, 0.0) * vMuch + vec3(0.30, 0.42, 0.42) * exp(-d * 16.0) * vMuch, 0.0); }`;
-/** Whatever stirs the water makes it shine: a flat piece for every blade, drop and wake. aSpot: x, z, how large, when; aHow: how much, how it is drawn out and which way (0: a ring), a number of its own. */
+/** Whatever stirs the water makes it shine: a flat piece for every blade, drop and wake. It begins small, where the blade is, and spreads. aSpot: x, z, how large, when; aHow: how much, how it is drawn out and which way (0: a ring), a number of its own. */
 export const GLOW_VERTEX = /* glsl */`precision highp float;
 uniform mat4 viewMatrix, projectionMatrix, uRoom; uniform float uSeconds; in vec2 aCorner; in vec4 aSpot, aHow; out vec2 vC, vW; flat out vec4 vHow; flat out float vAge;
-void main() { vAge = uSeconds - aSpot.w; float on = step(0.001, aHow.x) * step(0.0, vAge) * step(vAge, 7.0), r = aSpot.z * on, c = cos(aHow.z), s = sin(aHow.z); vec2 q = aCorner * vec2(1.0, 1.0 + aHow.y) * r; vW = aSpot.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c); vC = aCorner; vHow = aHow; gl_Position = projectionMatrix * viewMatrix * uRoom * vec4(vW.x, ${f(LAKE.water + 0.006)}, vW.y, 1.0); }`;
+void main() { vAge = uSeconds - aSpot.w; float on = step(0.001, aHow.x) * step(0.0, vAge) * step(vAge, 7.0), r = aSpot.z * on * (aHow.y < 0.01 ? 1.0 : 1.12 - 0.80 * exp(-vAge * 1.7)), c = cos(aHow.z), s = sin(aHow.z); vec2 q = aCorner * vec2(1.0, 1.0 + aHow.y) * r; vW = aSpot.xy + vec2(q.x * c - q.y * s, q.x * s + q.y * c); vC = aCorner; vHow = aHow; gl_Position = projectionMatrix * viewMatrix * uRoom * vec4(vW.x, ${f(LAKE.water + 0.006)}, vW.y, 1.0); }`;
 const DOTS = /* glsl */`
 float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float soft(vec2 p) { vec2 i = floor(p), k = fract(p); k = k * k * (3.0 - 2.0 * k); return mix(mix(dice(i), dice(i + vec2(1.0, 0.0)), k.x), mix(dice(i + vec2(0.0, 1.0)), dice(i + vec2(1.0, 1.0)), k.x), k.y); }
@@ -72,11 +75,12 @@ float dots(vec2 w, float t) { float s = 0.0; for (int k = 0; k < 2; k++) { vec2 
 export const GLOW_FRAGMENT = /* glsl */`precision highp float; uniform float uSeconds; in vec2 vC, vW; flat in vec4 vHow; flat in float vAge; out vec4 o;
 ${DOTS}${HULL}
 void main() {
-  float d = length(vC), edge = smoothstep(1.0, 0.55, d) * dry(vW); if (edge <= 0.0) { o = vec4(0.0); return; } float fade = exp(-vAge * 0.85) * smoothstep(0.0, 0.10, vAge), turn = 1.6 * soft(vW * 1.7 + vAge * 0.10); vec2 w = vW + 0.22 * vec2(sin(turn * 4.0 + vW.y * 3.0), cos(turn * 4.0 - vW.x * 3.0));
+  float d = length(vC), edge = smoothstep(1.0, 0.55, d) * dry(vW); if (edge <= 0.0) { o = vec4(0.0); return; } // (Nothing is there from one moment to the next: a cloud swells up, a ring a little faster.)
+  float comes = smoothstep(0.0, vHow.y < 0.01 ? 0.22 : 0.60, vAge) * smoothstep(7.0, 5.0, vAge), fade = exp(-max(vAge - 0.25, 0.0) * 0.85) * comes, turn = 1.6 * soft(vW * 1.7 + vAge * 0.10); vec2 w = vW + 0.22 * vec2(sin(turn * 4.0 + vW.y * 3.0), cos(turn * 4.0 - vW.x * 3.0));
   float cloud = soft(w * 3.1 + 5.0) * 0.6 + soft(w * 7.3 - 2.0) * 0.4, swirl = smoothstep(0.30, 0.85, cloud);
   // A drop makes rings that run outwards; a blade and a boat leave a cloud behind.
   float ring = vHow.y < 0.01 ? exp(-pow((d - 0.08 - 0.80 * (1.0 - exp(-vAge * 0.75))) / (0.045 + 0.02 * vAge), 2.0)) + 0.45 * exp(-pow((d - 0.50 * (1.0 - exp(-vAge * 0.75))) / 0.06, 2.0)) : 0.0;
-  float much = vHow.x * edge * fade * (vHow.y < 0.01 ? 0.75 * ring + 0.20 * swirl * exp(-d * 3.0) : swirl * (0.35 + 0.65 * edge)), stars = vHow.x * edge * exp(-vAge * 0.50) * dots(vW, uSeconds) * (0.3 + swirl);
+  float much = vHow.x * edge * fade * (vHow.y < 0.01 ? 0.75 * ring + 0.20 * swirl * exp(-d * 3.0) : swirl * (0.35 + 0.65 * edge)), stars = vHow.x * edge * comes * exp(-vAge * 0.50) * dots(vW, uSeconds) * (0.3 + swirl);
   o = vec4(vec3(0.014, 0.50, 0.70) * much + vec3(0.12, 0.90, 1.00) * (stars * 0.75 + much * much * 0.50), 0.0);
 }`;
 /** Something very large goes by below: one sees nothing of it but the light it makes with its sides. In its own space it swims to +y, 1 is half its length. */

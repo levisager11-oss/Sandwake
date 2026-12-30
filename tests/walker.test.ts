@@ -23,6 +23,10 @@ describe("walking on sand", () => {
       expect(Math.max(...up) - Math.min(...up)).toBeGreaterThan(0.028); expect(Math.max(...jolts)).toBeLessThan(run ? 0.2 : 0.08); // (it was 1.53 and 0.58)
     }
   });
+  it("beside an edge one walks as anywhere: a drop is no slope one would have to climb", () => {
+    const pace = (firm: number, off: number): number => { const w = newWalker(0.3, 0, off, { ground: () => 5 }); for (let i = 0; i < 60; i++) walk(w, { x: 0, y: 1, run: false, turn: 0, tilt: 0 }, { ground: (x) => x < 0 ? 0 : 5, firm: () => firm }, [(at) => { at.x = Math.max(at.x, 0.3); }], 1 / 60); return w.pace; };
+    for (const off of [-0.6, -0.2, 0, 0.2]) expect(pace(1, off), String(off)).toBeGreaterThan(WALK * 0.78); expect(pace(0, 0.2)).toBeLessThan(WALK * 0.78);
+  });
   it("is slow up a slope, quicker down it, and stops when one stops", () => {
     const up = go(newWalker(0, 0, Math.PI / 2, slope(0.35)), { y: 1 }, slope(0.35), 3), down = go(newWalker(0, 0, -Math.PI / 2, slope(0.35)), { y: 1 }, slope(0.35), 3);
     expect(up.pace).toBeLessThan(WALK * 0.55); expect(up.pace).toBeGreaterThan(0.4); expect(down.pace).toBeGreaterThan(WALK * 1.05);

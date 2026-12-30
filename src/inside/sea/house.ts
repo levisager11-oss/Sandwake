@@ -3,8 +3,8 @@ import type { House, Part } from "../house";
 import { along } from "../house";
 import { ROOMS } from "../rooms";
 import { floorAt, PATH, seaCaveSolid } from "./cave";
-import { LAKE, shoreAt } from "./plan";
-import { SEAM } from "./stair";
+import { LAKE, SHAFT, shoreAt, STAIR, stairAt } from "./plan";
+import { SEAM, turnAt } from "./stair";
 
 /** Neither here nor anywhere: for what a haven has and this place has not. */
 const NONE = { part: 99, x: 0, y: -99, z: 0 } as const;
@@ -14,6 +14,7 @@ export function seaHouse(): House {
   return {
     kind: "sea", parts, part, into: same, back: same, opened: 1,
     floor: (x, z, y) => part(x, z) ? floorAt(x, z) : parts[0].room.floor(x, z, y), solid(at, y) { if (part(at.x, at.z)) seaCaveSolid(at, y); else parts[0].room.solid(at, y); },
+    winds: (x, z, y) => { if (part(x, z) || Math.hypot(x, z) < SHAFT.in_ - 0.05) return null; const a = Math.atan2(x, z), q = turnAt(a, y); return q > STAIR.from && Math.abs(stairAt(q) - y) < 0.7 && y > 0.12 ? Math.PI / 2 - a : null; },
     // (The way bends: from the stair one sees nothing of the cave until one is at its foot, and from the beach nothing of the shaft.)
     seen: (k, x, z, y = 0) => { const now = part(x, z); return k === now || (now === 0 ? y < 4.5 : z > -42 && Math.abs(x - PATH.x) < 9); },
     doors: [], way(_, out) { out.x = 0; out.z = SEAM; }, tile: { ...NONE }, board: { ...NONE }, cloths: [],

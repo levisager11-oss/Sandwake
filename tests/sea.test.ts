@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { normalOf } from "../src/inside/form";
 import { landing, moor, newFerry, pushOff, reaches, row, under, type Ferry } from "../src/inside/sea/ferry";
+import { seaHouse } from "../src/inside/sea/house";
 import { BERTH, floorAt, PATH, seaCave } from "../src/inside/sea/cave";
-import { LAKE, LIGHT, MIDDLE, PILLARS, roomFor, SHAFT } from "../src/inside/sea/plan";
+import { LAKE, LIGHT, MIDDLE, PILLARS, roomFor, SHAFT, STAIR, stairAt } from "../src/inside/sea/plan";
 import { stairShaft } from "../src/inside/sea/stair";
 import { newWalker, walk, type Legs } from "../src/walk/walker";
 
@@ -10,6 +11,13 @@ const DT = 1 / 60, none = (): void => {}, legs = (x: number, y: number): Legs =>
 const rows = (f: Ferry, x: number, y: number, seconds: number, each?: () => void): void => { for (let i = 0; i < seconds / DT; i++) { row(f, { x, y }, DT, none); each?.(); } };
 describe("the last sea", () => {
   it("whatever one walks on looks up", () => { for (const room of [stairShaft(), seaCave()]) for (const s of room.surfaces) if (/^(sand|path|foot|landing$|way floor|gate floor|blue path)/.test(s.name)) { let up = 0; for (const u of [0.25, 0.5, 0.75]) for (const v of [0.25, 0.5, 0.75]) up += normalOf(s, u, v)[1]; expect(up, room.name + ": " + s.name).toBeGreaterThan(3); } });
+  it("whoever only walks on gets all the way down the stair and up it again, wherever they look, and is held up nowhere: the stair turns them", () => {
+    const house = seaHouse(), near = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), go = (a: number, d: number, off: number, down: boolean): { s: number; held: number } => {
+      const w = newWalker(Math.sin(a) * d, Math.cos(a) * d, (down ? 1 : -1) * Math.PI / 2 - a + off, { ground: () => stairAt(a) }); let i = 0, held = 0, most = 0; for (; i < 7200 && (down ? w.y > 0.1 : w.y < SHAFT.top - 0.15); i++) {
+        const x = w.x, z = w.z; walk(w, { x: 0, y: 1, run: false, turn: 0, tilt: 0 }, { ground: (p, q) => { const y = house.floor(p, q, w.y); return y === -Infinity ? w.y : y; }, firm: () => 1 }, [(p, y) => house.solid(p, y, () => true)], 1 / 60); const b = house.winds!(x, z, w.y), c = house.winds!(w.x, w.z, w.y); if (b !== null && c !== null) w.yaw += near(c - b); held = w.pace < 0.4 ? held + 1 : 0; most = Math.max(most, held); } return { s: i / 60, held: most / 60 }; };
+    for (const off of [-0.8, -0.3, 0, 0.3, 0.8]) for (const d of [SHAFT.in_ + 0.45, 3.75, SHAFT.r - 0.4]) { const down = go(STAIR.from + 0.15, d, off, true), up = go(STAIR.to - 0.12, d, off, false), what = off + " " + d + " " + JSON.stringify([down, up]); expect(down.s, what).toBeLessThan(50); expect(up.s, what).toBeLessThan(55); expect(Math.max(down.held, up.held), what).toBeLessThan(0.25); }
+    expect(house.winds!(0, 3.75, 31)).toBe(null); expect(house.winds!(0, -20, 0)).toBe(null); expect(house.winds!(0, 0, 0)).toBe(null);
+  });
   it("one gets down the stair and up again, and never falls into the shaft", () => {
     const room = stairShaft(), w = newWalker(room.gate.x, room.gate.z, 0, { ground: () => room.gate.y! }); w.y = room.gate.y!; const at = { ground: (x: number, z: number) => { const y = room.floor(x, z, w.y); return y === -Infinity ? w.y : y; }, firm: () => 1 };
     let least = 99, most = 0; const go = (to: (a: number) => number, until: () => boolean, seconds: number): boolean => { for (let i = 0; i < seconds / DT; i++) { const a = Math.atan2(w.x, w.z); w.yaw = to(a); const y0 = w.y; walk(w, legs(0, 1), at, [(p, y) => room.solid(p, y)], DT); most = Math.max(most, Math.abs(w.y - y0)); least = Math.min(least, w.y); if (until()) return true; } return false; };

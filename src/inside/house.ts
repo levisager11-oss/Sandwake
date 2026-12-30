@@ -19,6 +19,8 @@ export interface House {
   /** From the house's space into that of a part, and back. */
   into(k: number, x: number, z: number, out: { x: number; z: number }): void; back(k: number, x: number, z: number, out: { x: number; z: number }): void;
   floor(x: number, z: number, y: number): number;
+  /** Where one walks on a stair that winds: which way it runs there (radians, as one looks). Whoever goes along it turns with it, or they would have to turn all the way down. null: elsewhere. */
+  winds?(x: number, z: number, y: number): number | null;
   /** `open(k)`: the part is there already; else its door stays shut. */
   solid(at: { x: number; z: number }, y: number, open: (k: number) => boolean): void;
   /** Whether anything of a part can be seen by somebody who stands there; `y`: how high up their eyes are, for houses with more than one floor. */
