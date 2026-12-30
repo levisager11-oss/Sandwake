@@ -6,6 +6,7 @@ import { RINGS, POINTS } from "./clipmap";
 import { RUIN_SUN_GLSL } from "./scatter/sun";
 import { HAZE_GLSL } from "./sky";
 import { STREWN_GLSL } from "./slim";
+import { SWELL_GLSL } from "../world/swell";
 import { STORM_AIR_GLSL } from "./storm/air.glsl";
 
 /** How many places of loose sand are remembered. */
@@ -99,6 +100,8 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
 `;
 
 export const FRAGMENT = GROUND_GLSL + /* glsl */`
+#if defined(SWELLS) && !defined(LAND)
+${SWELL_GLSL}#endif
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);
@@ -111,6 +114,10 @@ void main() {
     s.slope = mix(s.slope, b.slope, vMorph); s.horizon = mix(s.horizon, b.horizon, vMorph);
     s.sky = mix(s.sky, b.sky, vMorph); s.near = mix(s.near, b.near, vMorph); s.edge = mix(s.edge, b.edge, vMorph);
   }
+
+#if defined(SWELLS) && !defined(LAND)
+  if (swells(vPos.xz)) s.slope += swellSlope(vPos.xz);
+#endif
 
   // Into the wind's own directions: x across, y along.
   vec2 w = vec2(vPos.z * uWind.x - vPos.x * uWind.y, dot(vPos.xz, uWind));

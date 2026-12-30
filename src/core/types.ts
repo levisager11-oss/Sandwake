@@ -15,6 +15,8 @@ export interface Aimed { yaw: number; pitch: number }
 export interface World {
   /** Height of the sand (m). */
   ground(x: number, z: number): number;
+  /** How fast the ground itself rises there (m/s): a wave goes through it. */
+  lifts?(x: number, z: number): number;
   /** The moving air (m/s) at a place and time, written into `out`. */
   wind(x: number, y: number, z: number, t: number, out: Vec3): Vec3;
 }

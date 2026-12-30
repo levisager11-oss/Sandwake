@@ -1,4 +1,6 @@
 // The game's clockwork: hands to flight, flight to picture and sound, sixty times a second.
+import { swellUniforms } from "./render/sand";
+import { swell, swellAt } from "./world/swell";
 import { Euler, Matrix4, Quaternion, Vector3, type Mesh, type Object3D, type ShaderMaterial } from "three";
 import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
@@ -621,7 +623,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Somebody walks out there; and how far the view is with them: 0 at the aircraft, 1 in their eyes. */
   let afoot: Afoot | null = null, stood: Afoot | null = null, away = 0;
   /** The sand alone: no tops of rocks, no tables. */
-  const soil = (x: number, z: number): number => drifted(x, z, height(x, z), course.tables) + moundAt(x, z), edge = brink(soil), shore = newShore();
+  const soil = (x: number, z: number): number => drifted(x, z, height(x, z), course.tables) + moundAt(x, z) + swellAt(x, z), edge = brink(soil), shore = newShore();
   /** How high somebody stands who is on foot, or would be if they climbed out now. */
   const standsAt = (): number => afoot ? afoot.walker.y : f.y - f.spec.stand;
   const sands = {
@@ -929,8 +931,15 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Flying by itself it stays over the gorges. */
   const lidded: World = { ground: (x, z) => lidAt(x, z, course.world.ground(x, z)), wind: (x, y, z, t, o) => course.world.wind(x, y, z, t, o) };
   let toward: number | undefined;
+  // The whale as a bare shape (only in the testing build, until it has been measured).
+  let whale: { home: { x: number; z: number }; bare: import("./render/whale/bare").BareWhale; swims: typeof import("./world/whale-way").swimAt } | null = null;
+  async function whales(on: boolean): Promise<void> {
+    if (!TESTING) return; if (!on) { whale?.bare.dispose(); whale = null; swell.high = 0; return; } if (whale) return;
+    const [{ createBareWhale }, { swimAt }] = await Promise.all([import("./render/whale/bare"), import("./world/whale-way")]), bare = createBareWhale(); stage.scene.add(bare.group); whale = { home: { x: f.x + Math.sin(f.heading) * 700, z: f.z - Math.cos(f.heading) * 700 }, bare, swims: swimAt };
+  }
   function oneStep(): void {
     Object.assign(last, f);
+    if (whale) whale.swims(whale.home, f.t, swell);
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
@@ -1149,6 +1158,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stride(dt); dressWounds();
     share = owed / STEP;
     between(seen, last, f); wade(dt);
+    if (whale) { whale.swims(whale.home, seen.t, swell); whale.bare.frame(whale.home, seen.t, stage.origin); } if (TESTING) { swellUniforms.uSwellA.value.set(swell.x - stage.origin.x, swell.z - stage.origin.z, Math.sin(swell.way), Math.cos(swell.way)); swellUniforms.uSwellB.value.set(swell.bend, swell.high); }
     if (mode === "together") company.frame(shownAt || performance.now(), dt, { view: titleView, title: !flying });
     if (company.carried) mendBehind(dt);
     if (company.carried) { const { legs } = input; gaze.yaw = clamp(gaze.yaw + legs.turn, -1.9, 1.9); gaze.pitch = clamp(gaze.pitch + legs.tilt, -0.9, 0.8); }
@@ -1355,7 +1365,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       await stage.warm((share) => report(0.4 + 0.6 * share));
     },
     go, halt, frame, input, stage, ui, settings, sound,
-    get flight() { return f; },
+    whales, get whale() { return whale; }, get flight() { return f; },
     get run() { return course.run; },
     course, map, photo, get chosen() { return chosen; },
     rocks,

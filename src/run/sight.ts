@@ -1,6 +1,7 @@
 // What somebody else than the courier has round it: the rocks near by, the sand, and whether it can see from one
 // place to another. The world keeps the squares round the last place asked for; if raiders asked there too, those
 // would be looked up anew in every step. So each has its own.
+import { swellAt } from "../world/swell";
 import type { World } from "../core/types";
 import type { Nearest } from "../flight/solids";
 import { bridgesUnder, bridgeShuts, nearBridge } from "../world/bridges";
@@ -51,7 +52,7 @@ export function createEyes(storm: Storm): Eyes {
       ground(x, z) {
         let up = 0;
         for (const is of islands) if (Math.hypot(is.x - x, is.z - z) < is.size + 500) for (const k of is.rocks) up = Math.max(up, heapAt(k, x - k.x, z - k.z));
-        return height(x, z) + up;
+        return height(x, z) + up + swellAt(x, z);
       },
       wind(x, y, z, t, o) {
         o.x = WIND.x * WIND_SPEED; o.y = 0; o.z = WIND.z * WIND_SPEED;

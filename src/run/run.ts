@@ -1,5 +1,6 @@
 // One flight from a landing place to the next with the storm behind: what the world is made of on
 // the way, what has been reached, and how it ends. No picture and no sound.
+import { liftAt, swellAt } from "../world/swell";
 import type { Controls, World } from "../core/types";
 import { step, type Flight } from "../flight/flight";
 import { alight, help, type Place } from "../flight/landing";
@@ -115,11 +116,12 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
     who: f, tables, leg, goal, from, storm, score: newScore(), hull, left: whole, whole, least: whole, ahead: gap, inside: 0, thin: 1, calm: 0, free: false, storms: true, waits: null, wing: newWing(), helped: 0, rock: 999, rockSide: 0, time: 0, caught: 0, end: null, soft: 0, early: 0, touch: 0, rules, harm: 0, shot: false, salt: newSalt(), embers: newEmbers(), tide: newTide(),
     world: {
       ground(x, z) {
-        let y = drifted(x, z, height(x, z), tables) + moundAt(x, z);
+        let y = drifted(x, z, height(x, z), tables) + moundAt(x, z) + swellAt(x, z);
         const near = nearRockTop(x, z, tables, run.who.y);
         if (near > y) y = near;
         return bears(run.who, x, z, y);
       },
+      lifts: (x, z) => liftAt(x, z),
       wind(x, y, z, t, o) {
         windAt(x, y, z, t, o);
         const { rules } = run; // (a rare part can change them on the way)

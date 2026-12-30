@@ -1,5 +1,5 @@
 // Draws the dune sea: a net of points over every ring, and the look of the sand on it.
-import { BufferGeometry, Float32BufferAttribute, Frustum, GLSL3, Matrix4, Mesh, ShaderMaterial, type Object3D, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
+import { BufferGeometry, Float32BufferAttribute, Frustum, GLSL3, Matrix4, Mesh, ShaderMaterial, type Object3D, Vector2, Vector3, Vector4, type IUniform, type PerspectiveCamera } from "three";
 import { CELLS, cellOf, FINE, POINTS, RINGS, STEP } from "./clipmap";
 import { GRIT, PEBBLES } from "./close";
 import { CLAY, type Detail } from "./detail";
@@ -18,6 +18,7 @@ import { sunUniforms } from "./scatter/sun";
 import { trodUniforms } from "./tracks";
 import { height, slopeAt, WIND } from "../world/dunes";
 import { depthOf, HOME, LANDS } from "../world/lands";
+import { SWELL_GLSL } from "../world/swell";
 
 const NET = /* glsl */`
 const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
@@ -109,6 +110,8 @@ uniform vec4 uTide;
 // The hole in the middle follows the ring inside it, which moves in smaller steps: so now and then a ring has to lie a cell further on, and all of it does. Only its outermost row stays, two cells wide then on
 // one side and nothing on the other: there every point has slid onto one of the next ring anyway. (Were only the edge of the hole moved, the squares along it would be two cells wide. In the middle of such a one
 // lies a data point that knows of no edge, see \`other\` in ground.ts: a rim that passes by there would have a row of teeth, one for each square.)
+#if defined(SWELLS) && !defined(LAND)
+${SWELL_GLSL}#endif
 int moved(int i, int off, int end) { return i == 0 || i == end ? i : clamp(i + off, 0, end); }
 ivec2 fitted(ivec2 i, int ring) { return ring > uInner ? ivec2(moved(i.x, uStart[ring].z, int(uSide)), moved(i.y, uStart[ring].w, int(uSide))) : i; }
 
@@ -158,6 +161,9 @@ void main() {
   if (vLay.y < ${CRESTS.toFixed(1)} && vLay.x < 900.0) p.y += max(uTide.x - 0.12 - p.y, 0.0) * smoothstep(uTide.z, uTide.z + uTide.w, distance(p, uEye));
 #endif
 #endif
+#if defined(SWELLS) && !defined(LAND)
+  if (swells(p.xz)) p.y += swellAt(p.x, p.z);
+#endif
   // It is shaded with what the next finer ring knows, which reaches as far as this one is drawn: what comes into the
   // picture anew is then twice as far away. (The finest that is ready serves two rings, and between them nothing changes.)
   int fine = max(ring - 1, uReady);
@@ -182,6 +188,9 @@ void main() {
 #endif
 }
 `;
+
+/** The wave that goes through the sand (src/world/swell.ts), in the scene's own metres. */
+export const swellUniforms = { uSwellA: { value: new Vector4() }, uSwellB: { value: new Vector2() } };
 
 export interface Sand {
   mesh: Mesh;
@@ -239,7 +248,9 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   };
   // Two of them: one for flying, and one that also knows what sand is like from a walker's eyes. Behind mere questions all
   // that would still make the first one longer, and some cards work out both sides of a question.
-  const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines });
+  // (The whale is only in the testing build as yet: elsewhere the shaders stay what they are.)
+  const swells: Record<string, string> = import.meta.env.MODE === "release" ? {} : { SWELLS: "" }; if ("SWELLS" in swells) Object.assign(uniforms, swellUniforms);
+  const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { ...swells, ...defines } });
   const material = make({}), fine = make({ CLOSE_BY: "" });
   const own = createPieces(material, MAX_BLOCKS), { mesh } = own, covers = createCovers(VERTEX, uniforms, MAX_BLOCKS, RINGS - 1, build);
   let side = 0;

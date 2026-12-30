@@ -244,6 +244,8 @@ function touchSand(f: Flight, world: World, dt: number): void {
   const n = Math.hypot(nx, ny, nz);
   nx /= n; ny /= n; nz /= n;
   f.y = ground + s.stand;
+  // (Where the ground itself rises or sinks, everything is felt against that.)
+  const lifts = world.lifts?.(f.x, f.z) ?? 0; f.vy -= lifts;
   const into = -(f.vx * nx + f.vy * ny + f.vz * nz);
   if (into > 0) {
     // Folded wings and a wingtip in the sand forgive less.
@@ -273,4 +275,5 @@ function touchSand(f: Flight, world: World, dt: number): void {
     f.roll = ease(f.roll, -slopeAcross, 5, dt); f.rollRate = 0;
   }
   if (v < 0.6 && f.power < 0.1) { f.vx = f.vy = f.vz = 0; f.rest += dt; } else f.rest = 0;
+  f.vy += lifts;
 }
