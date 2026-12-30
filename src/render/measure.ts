@@ -30,6 +30,8 @@ export interface Subject {
   insides(): Behind[];
   /** Into a haven and once through its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
   visit(b: Behind, fly: Subject["fly"], /** Only the hall, and only walking about. */ short?: boolean): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown; /** The rooms round the hall, one after the other, and a storm over the roof. */ rooms: [string, Flown][] } | null>;
+  /** Swallowed by the whale, once round on one's heel, and out again: after how long (ms) its belly was ready in flight, and what the longest piece of that took; the pictures meanwhile; how long it was dark, and the pictures then; turning round; and coming out. null: it was not ready in time. */
+  belly?(fly: Subject["fly"]): Promise<{ ready: number; step: number; making: Flown; sinks: number; dark: Flown; turns: Flown; out: Flown } | null>;
 }
 
 export const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
@@ -50,7 +52,7 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly, visit, insides, hour }: Subject, say: (text: string) => void): Promise<string> {
+export async function measure({ stage, put, fly, visit, insides, hour, belly }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace, once: [string, () => Promise<string>][] = [];
   let at = 0;
   const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4) + "  " + name);
@@ -115,6 +117,7 @@ export async function measure({ stage, put, fly, visit, insides, hour }: Subject
       if (hall) once.push([kind + " hall", async () => { const w = await visit(b, fly, true); return w ? told(w.walks) + w.rooms.map(([n, f]) => ", " + n + " " + told(f)).join("") : "stayed shut"; }]);
       lines.push(v ? kind + " hall: open after " + v.ready.toFixed(0) + " ms, making " + told(v.making) + ", walking " + told(v.walks) + ", looking up " + told(v.up) + v.rooms.map(([n, f]) => "\n" + n + ": " + told(f)).join("") : kind + " hall: stayed shut");
     }
+    if (belly) { put(HOME.x, HOME.z, 0.6, 150); step("belly"); await fly(1); const b = await belly(fly); lines.push(b ? "belly: ready after " + b.ready.toFixed(0) + " ms, longest step " + b.step.toFixed(1) + " ms, making " + told(b.making) + ", dark for " + b.sinks.toFixed(0) + " ms " + told(b.dark) + ", turning round " + told(b.turns) + ", coming out " + told(b.out) : "belly: not ready in time"); }
     put(HOME.x, HOME.z, 0.6, 150); step("dunes again"); await fly(2.5); lines.push("dunes at the end " + told(await fly(6)));
     // Whatever was not smooth is done once more: a phone that was busy with something else for a while is not a haven that costs too much.
     for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }

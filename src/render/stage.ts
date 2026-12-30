@@ -156,7 +156,7 @@ export type LandscapeStage = Stage & {
    * can keep up. Place the camera first. Resolves when the next picture will be a smooth one. */
   /** For what only comes while the game runs: its shaders are built beside the pictures, and each is used once, one with each picture, in a single point. Then nothing stands still when
    * it is seen for the first time. `over`: it is drawn over the finished picture. (All of it has to be in its scene already, seen or not.) */
-  early(things: Object3D, over?: boolean, /** Large shaders only while the picture stands still (calm.ts). */ calmly?: boolean): Promise<void>;
+  early(things: Object3D, over?: boolean, /** Large shaders only while the picture stands still (calm.ts); "dark": never while it moves, however long that takes. */ calmly?: boolean | "dark"): Promise<void>;
   /** All of that at once: nobody sees anything just now. */
   hurry(): void;
   /** The room somebody is in, instead of the desert; null: outside. */
@@ -327,7 +327,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     if (deliver(pieces, (p) => sceneOf(p.of) === p.into)) return;
     // (A house that has been let go of meanwhile is not taken up again.)
     for (let k = soon.length - 1; k >= 0; k--) if (!soon[k].above && sceneOf(soon[k].mesh) !== soon[k].into) soon.splice(k, 1)[0].done();
-    const next = soon.findIndex((q) => { const with_ = shaderOf(q.mesh); return !q.since || dark || !!with_ && used.has(with_) || quiet.may(q.since, large(q.mesh)); }); if (next < 0) return;
+    const next = soon.findIndex((q) => { const with_ = shaderOf(q.mesh); return !q.since || dark || !!with_ && used.has(with_) || quiet.may(q.since, large(q.mesh) || q.since === Infinity); }); if (next < 0) return;
     const [one] = soon.splice(next, 1), { target } = post, began = performance.now();
     // (Onto the screen only together with a picture: alone, the browser would show nothing but this one point.)
     if (one.above) { renderer.setRenderTarget(null); renderer.setScissorTest(true); renderer.setScissor(0, 0, 1, 1); drawOnce(renderer, over.scene, camera, one.mesh); renderer.setScissorTest(false); }
@@ -481,7 +481,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
       stage.setQuality(own ?? best);
     },
     hurry() { for (let k = 0; k < 400 && (soon.length || pieces.length); k++) useOne(true); },
-    async early(things, above = false, calmly = false) {
+    async early(things, above = false, calmly: boolean | "dark" = false) {
       // (What is there now, and not what somebody hangs beside it while its shaders are being built: that would be drawn without having been brought in pieces.)
       const into = sceneOf(things), meshes = kinds(things);
       if (above) { const was = renderer.getRenderTarget(); renderer.setRenderTarget(null); const done = renderer.compileAsync(things, camera, over.scene); renderer.setRenderTarget(was); await done.catch(() => {}); }
@@ -489,7 +489,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
         const all = carry(things).map((p) => ({ ...p, of: things, into })), there = all.length ? new Promise<void>((done) => { pieces.push(...all, { bytes: 0, go: () => { done(); return false; }, of: things, into }); }) : null;
         await late(things).catch(() => {}); await there;
       }
-      await Promise.all(meshes.map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, since: calmly ? performance.now() : 0, done }); })));
+      await Promise.all(meshes.map((mesh) => new Promise<void>((done) => { soon.push({ mesh, above, into, since: calmly === "dark" ? Infinity : calmly ? performance.now() : 0, done }); })));
     },
     async paint() {
       for (let go = 0; !painted && go < 3; go++) {

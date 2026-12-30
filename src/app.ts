@@ -55,7 +55,8 @@ import { gateOf, onTable, roomOf, tableSolid } from "./inside/table";
 import { heardFrom } from "./inside/heard";
 import { BUILT, FIRST, type Kind } from "./inside/trail";
 import { PIECES } from "./inside/tiles";
-import type { Behind } from "./inside/kinds";
+import type { Into, Swallowed } from "./inside/kinds";
+import { throwOut } from "./run/thrown";
 import { isStair, PLACES, SPOT, UNDER, type StairPlace } from "./world/stair";
 import { createStay } from "./stay";
 import { createVisitorsIn } from "./visitors";
@@ -616,7 +617,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   function earns(): void { if (settings.tiles.length) feats.did("tile"); if (allSix()) feats.did("tiles"); }
   let taken0 = -1, badge = false; const bags = (k: number): void => { if (!settings.tiles.includes(k)) { taken0 = k; settings.tiles = [...settings.tiles, k]; save(settings); } };
   function gains(k: number, by?: string): void { bags(k); if (taken0 === k) { taken0 = -1; badge = true; if (allSix()) void stage.early(places.opens()); } clearTimeout(sixth); const shows = (): void => { six.show(settings.tiles, k, moreTiles(settings.tiles), by); sixth = window.setTimeout(() => { six.hide(); /* (The badge comes when the picture of the tiles has gone: its card would lie over the words.) */ if (badge) { badge = false; earns(); } }, 7500); }; /* (First one sees how the friend holds it.) */ if (by && stay.on) sixth = window.setTimeout(shows, 2400); else shows(); }
-  const stay = createStay({ friends: friendsIn, beenOut: () => outAtSea(), stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h), from: havens.outlook(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), keeps: bags, found: gains, within(on) { root.classList.toggle("housed", on); if (!on) root.classList.toggle("called", calls = false); if (on) raidUi.frame(null, spotOf, 0); /* (Whoever goes down the stair stands before it when they come up again, with their back to it.) */ const stair = on && !guest && afoot && theStair(); if (stair) Object.assign(afoot!.walker, { x: stair.stair.door.x, z: stair.stair.door.z, yaw: stair.stair.door.yaw + Math.PI, pitch: 0.03, vx: 0, vz: 0, pace: 0 }); } });
+  const stay = createStay({ friends: friendsIn, beenOut: () => outAtSea(), stage, input, skins: () => rocks.skins, calm: () => settings.calm, veil: (to, ms, bright) => { const how = bright ? "glares" : "dims"; root.classList.add(how); return veiled(to, ms).then(() => { if (to === 0) root.classList.remove(how); }); }, gazes(on) { root.classList.toggle("gazes", on); }, rests(on) { root.classList.toggle("rests", on); }, wall: (h) => ({ face: havens.facing(h), far: havens.across(h), from: havens.outlook(h) }), ear: { says: (...p) => sound.says(...p), once: (...p) => sound.once(...p) }, glass: canvas, knows: () => settings.stones, learned: (much) => { if (settings.stones < much) { settings.stones = much; save(settings); } }, has: (k) => settings.tiles.includes(k), keeps: bags, found: gains, own: () => { cockpit.look(false, body, 1); return { body, f, prints: footprint(kind) }; }, thrown: () => thrown(), within(on) { if (TESTING && gulps) root.classList.toggle("afoot", on); root.classList.toggle("housed", on); if (!on) root.classList.toggle("called", calls = false); if (on) raidUi.frame(null, spotOf, 0); /* (Whoever goes down the stair stands before it when they come up again, with their back to it.) */ const stair = on && !guest && afoot && theStair(); if (stair) Object.assign(afoot!.walker, { x: stair.stair.door.x, z: stair.stair.door.z, yaw: stair.stair.door.yaw + Math.PI, pitch: 0.03, vx: 0, vz: 0, pace: 0 }); } });
   /** As near as this to the stair one has to walk, or to land, before what lies under it is made ready (m); so near one stands before it, and so near one hears it for the first time. */
   const WALKS = 90, STANDS = 170, BEFORE = 2.3, HEARS = 11;
   const footUi = createFootUi(root), chances: Chance[] = [], found: Near = { d: 0, nx: 0, ny: 0, nz: 0, rock: null };
@@ -652,7 +653,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     return places.near.find((p): p is StairPlace => isStair(p) && p.stair.open) ?? null;
   };
   /** What is being made ready now, or what one is in: the inside of the haven on whose table one stands, or what lies under the stair. */
-  const behindIt = (): Behind | null => stay.on ? guest ?? UNDER : guestAt() ?? (theStair() ? UNDER : null);
+  const behindIt = (): Into | null => TESTING && gulps ? BELLY : stay.on ? guest ?? UNDER : guestAt() ?? (theStair() ? UNDER : null);
   /** Under a quay nobody climbs out: there is no way out on foot either. */
   const pent = (): boolean => { const h = havensNear(f.x, f.z, 60)[0]; return !!h && under(f, h); };
   const mayLeave = (): boolean => !!guestAt() && taken && !afoot && !stood && fell < 0 && f.rest > 0.9 && !stay.on || !company.carried && !company.watched && course.run.tide.deep < 0.9 && !(teaching.now && teaching.now.id !== "storm") && flying && taken && !afoot && !stood && !course.run.end && fell < 0 && canLeave(f, course.table) && !pent();
@@ -937,6 +938,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (!TESTING) return; if (!on) { whale?.bare.dispose(); whale = null; swell.high = 0; return; } if (whale) return;
     const [{ createBareWhale }, { swimAt }] = await Promise.all([import("./render/whale/bare"), import("./world/whale-way")]), bare = createBareWhale(); stage.scene.add(bare.group); whale = { home: { x: f.x + Math.sin(f.heading) * 700, z: f.z - Math.cos(f.heading) * 700 }, bare, swims: swimAt };
   }
+  // Its belly as a bare room (only in the testing build, too): from the moment one is to be swallowed it is made ready in flight, and as soon as it is there one is in it. Whoever comes out is thrown high into the air over the same place.
+  const BELLY: Swallowed = { whale: true, i: 0, j: 0, wall: 0 }; let gulps = false;
+  const eatable = (): boolean => flying && taken && mode !== "together" && !afoot && !stood && fell < 0 && !course.run.end && !guestAt();
+  function swallow(): boolean { if (!TESTING || stay.on || !eatable()) return false; BELLY.wall = f.heading; return gulps = true; }
+  function gulp(): void { if (stay.on || stay.comes) return; if (!eatable()) gulps = false; else if (stay.open(BELLY)) stay.enter(BELLY); }
+  function thrown(): void { gulps = false; footed = null; input.walk(false); root.classList.remove("afoot"); throwOut(f, course.world.ground(f.x, f.z)); last = { ...f }; Object.assign(seen, f); trails.clear(); chase.reset(f); /* (Whoever steers with the mouse points ahead again, and not at the sky.) */ input.aim.reset(f.heading, 0); }
   function oneStep(): void {
     Object.assign(last, f);
     if (whale) whale.swims(whale.home, f.t, swell);
@@ -1115,7 +1122,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (!photo.isOpen && !map.isOpen && !ui.menu.isOpen) input.update(Math.min(real, LONGEST));
     if (flying) since += dt;
     if (course.run.end && !guest && fell < 0 && since > 1 && !still && course.wait(input.controls, dt, input.source === "keys" ? 0.08 : input.source === "pad" ? 0.55 : 0)) company.out();
-    if (!measuring) stay.near(behindIt(), stage.time); if (!stay.on) stay.blink(dt);
+    if (!measuring) stay.near(behindIt(), stage.time); if (TESTING && gulps) gulp(); if (!stay.on) stay.blink(dt);
     shares(); if (mode === "together" && guest && company.calls) back(); if (stay.on && !stay.gazing && mode === "together") beyond(dt);
     if (stay.on && !stay.gazing) {
       stage.time = mode === "together" && company.on ? company.hour : later(stage.time, dt); footUi.button(through(), input.source === "keys" || input.source === "mouse"); footUi.other(stay.also ? T[stay.also.says] : null); { const { clasp } = stay; footUi.ring(!!clasp, clasp && T[clasp.says], clasp?.much ?? 0, 0); } stay.frame(dt, stage.time);
@@ -1320,6 +1327,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           if (roomOf(h) === "dunes") { stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(4, 0.1)]); }
           stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms };
         },
+        belly: TESTING ? async (fly) => {
+          const sat = f, began = performance.now(), slow = { ms: 0 }, near = (): void => { const from = performance.now(); stay.near(BELLY, stage.time); slow.ms = Math.max(slow.ms, performance.now() - from); }; BELLY.wall = f.heading;
+          const making = await fly(14, () => { near(); return stay.open(BELLY); }), ready = performance.now() - began, step = slow.ms; if (!stay.open(BELLY)) { stay.drop(); stay.near(null, stage.time); return null; }
+          stay.enter(BELLY); const from = performance.now(), dark = await fly(11, () => { near(); return !!stay.walker && !stay.dark; }), sinks = performance.now() - from, at = performance.now();
+          const turns = await fly(10, () => { near(); const w = stay.walker; if (w) Object.assign(w, { yaw: (performance.now() - at) / 1000 * 0.63, pitch: 0.05, vx: 0, vz: 0 }); return false; });
+          stay.leave(); const out = await fly(1.6); stay.drop(); stay.near(null, stage.time); put(sat); return { ready, step, making, sinks, dark, turns, out };
+        } : undefined,
       }, say) + "\n" + facts();
     } finally { measuring = false; put(was); if (wasRunning) go(); }
   };
@@ -1365,7 +1379,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       await stage.warm((share) => report(0.4 + 0.6 * share));
     },
     go, halt, frame, input, stage, ui, settings, sound,
-    whales, get whale() { return whale; }, get flight() { return f; },
+    whales, get whale() { return whale; }, /** For checks: into the belly of the whale, and out of it again. */ swallow, spit: () => stay.leave(), get flight() { return f; },
     get run() { return course.run; },
     course, map, photo, get chosen() { return chosen; },
     rocks,

@@ -22,6 +22,17 @@ It becomes known in: `src/inside/rooms.ts` (names of the rooms are the same ever
 
 Rooms are laid out one by one, a picture each (`layRooms`), before the house is built of them: no single room may take longer than some 15 ms on a phone.
 
+## The belly of the whale, and one's own aircraft in a room
+
+A proof so far (1.4): `src/inside/whale` is a bare room, only in builds for testing (`PROOF` in `whale/proof.ts`: a release holds none of its code, only the 280 KB of its light, which nobody fetches; whoever wants to be sure builds one and looks for `whale-hall` in its `assets`). `sandwake.swallow()` in flight, `sandwake.spit()` inside.
+
+- **No gate** (`Swallowed` in `kinds.ts`). It is made ready in flight, 4 ms a picture as before a gate. But in flight nobody ever stands still, so nothing is drawn for the first time there (`stage.early(..., "dark")`): that happens in the whale's mouth, where one sees nothing for a second at least and nine at most, one thing with each picture (`sink` in `stay.ts`). Then one's eyes open. `leave` ends in the air (`thrown`, `src/run/thrown.ts`); so does the button in the menu.
+- **A house that says `berth`** has one's own aircraft in it (`render/inside/guests.ts`): the same model, taken out of the desert's scene and put back. Such a house keeps the walker out of its hull (`long`, `wide`: filled in when it comes) and offers no way out on foot.
+- **Its light.** An aircraft is of Three.js' own stuff and wants a lamp and a mirror ball; its shaders are built for one far lamp with a sharp shadow and a ball of one size. The room gets just those (`farLamp`, `mirrorBall` in `light.ts`: whoever changes them changes both), so the same shaders fit and none is built or finished a second time. What both tell comes from the probes of the room, as for people: the lamp takes four fifths of what comes from one side, the ball has the rest (`lampOf`, and `BALL` in `guests.glsl.ts`).
+- **Its shadows** are two soft pictures any `Look` can ask for (`UNDER_GLSL`, `underUniforms`): the dark place under it, taken once from straight above, and the one that the lamp in somebody's hand throws, which goes about.
+- **What breathes** says `hangs: 5` and moves in `own.moves`. The floor does not: somebody stands on it. How far, and when, is worked out from the clock alone (`beatAt` in `whale/shape.ts`), the same for the picture and for whoever will make it heard.
+- `stones: "none"`, `paints: "none"`: a room of nothing but the skins of the rocks need not fetch 45 MB of maps.
+
 ## Friends inside
 
 Everybody has the house to themselves: rooms, people, what works, the tile and the board are made and moved by one's own game, and of friends only what they *say* is taken over. So nothing has to be agreed upon over a line that loses words, and nothing in a new kind of house has to know of friends. What has to hold for them:
