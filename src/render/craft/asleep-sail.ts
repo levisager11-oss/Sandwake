@@ -36,13 +36,13 @@ function grain(g: Pen, [x, z]: P, a: number, r: number): void { g.beginPath(); g
 
 function* bed(g: Pen, n: Nest, unit: number, many: number, from: number, reach: number, roll: () => number, shows: Chart["shows"]): Generator<void> {
   let k = 0;
-  for (const s of stalks(n, unit, many, from, reach, roll)) { if (++k % 30 === 0) yield; if (!shows(s.line[5], unit * 0.5)) continue; lay(g, 0, s.deep * 0.62); band(g, s.line, (q) => s.wide * 1.25 * (1 - 0.8 * q)); if (s.seeds) ear(s.line, unit, (p, a, r) => grain(g, p, a, r * 1.2)); }
+  for (const s of stalks(n, unit, many, from, reach, roll)) { if (++k % 30 === 0) yield; if (!shows(s.line[5], unit * 0.5)) continue; lay(g, 0, s.deep * 0.52); band(g, s.line, (q) => s.wide * 1.25 * (1 - 0.8 * q)); if (s.seeds) ear(s.line, unit, (p, a, r) => grain(g, p, a, r * 1.2)); }
 }
 /** The same again, as finely as grass is: a mark with a pale vein, and here and there one that lies on top. */
 function* print({ colour, form }: Sheets, n: Nest, unit: number, many: number, from: number, reach: number, roll: () => number, shows: Chart["shows"]): Generator<void> {
   let k = 0; colour.lineCap = form.lineCap = "round";
   for (const s of stalks(n, unit, many, from, reach, roll)) {
-    if (++k % 24 === 0) yield; const tone = roll(), dark = 0.22 + 0.4 * roll(); if (!shows(s.line[5], unit * 0.5)) continue;
+    if (++k % 10 === 0) yield; const tone = roll(), dark = 0.22 + 0.4 * roll(); if (!shows(s.line[5], unit * 0.5)) continue;
     colour.globalCompositeOperation = "multiply"; colour.fillStyle = colour.strokeStyle = tone < 0.75 ? `rgba(86,104,56,${dark})` : `rgba(150,112,58,${dark})`; const side = (way: number): P[] => s.line.map(([x, z], i): P => { const w = s.wide * 0.55 * (1 - i / 11.5) * way; return [x + w * 0.5, z + w]; });
     trace(colour, [...side(-1), ...side(1).reverse()], true); colour.fill(); if (s.seeds) ear(s.line, unit, (p, a, r) => grain(colour, p, a, r)); colour.globalCompositeOperation = "source-over";
     if (k % 2) { form.lineWidth = s.wide * 0.9; form.strokeStyle = "rgba(100,205,210,0.4)"; trace(form, s.line); form.stroke(); }
@@ -53,19 +53,19 @@ function* print({ colour, form }: Sheets, n: Nest, unit: number, many: number, f
 function hollow(g: Pen, { x, z, r, long }: Nest): void {
   const ring = (k: number, dx = 0, dz = 0): P[] => curve(40, (q): P => { const a = q * 2 * PI, w = r * k * (1 + 0.05 * sin(2 * a + 1) + 0.03 * sin(3 * a + x) + 0.012 * sin(7 * a)); return [x + dx * r + long * w * cos(a), z + dz * r + w * sin(a)]; });
   for (let k = 0; k < 9; k++) { wax(g, "all", 0.80 - 0.03 * k); shape(g, ring(1.22 - 0.05 * k)); } wax(g, "all", 0); shape(g, ring(0.74));
-  for (let k = 0; k < 8; k++) { lay(g, 2, 0.05 + 0.045 * k); shape(g, ring(0.86 - 0.075 * k, -0.10 - 0.015 * k, 0.09 + 0.012 * k)); }
+  for (let k = 0; k < 8; k++) { lay(g, 2, 0.05 + 0.030 * k); shape(g, ring(0.86 - 0.075 * k, -0.10 - 0.015 * k, 0.09 + 0.012 * k)); }
 }
 /** Hairs it has left there. */
-function fur({ colour }: Sheets, { x, z, r, long }: Nest, roll: () => number): void {
+function* fur({ colour }: Sheets, { x, z, r, long }: Nest, roll: () => number): Generator<void> {
   colour.lineCap = "round";
-  for (let k = 0; k < 260; k++) { const a = roll() * 2 * PI, d = r * 0.80 * roll() ** 0.6, px = x + long * d * cos(a), pz = z + d * sin(a), l = r * (0.05 + 0.08 * roll()), t = a + PI / 2 + 0.5 * (roll() - 0.5); colour.lineWidth = 0.004 + 0.005 * roll(); colour.strokeStyle = `rgba(${roll() < 0.6 ? "168,124,84" : "250,244,230"},${0.25 + 0.4 * roll()})`; trace(colour, [[px, pz], [px + l * cos(t), pz + l * sin(t)], [px + l * 1.8 * cos(t + 0.3), pz + l * 1.8 * sin(t + 0.3)]]); colour.stroke(); }
+  for (let k = 0; k < 260; k++) { if (k % 50 === 49) yield; const a = roll() * 2 * PI, d = r * 0.80 * roll() ** 0.6, px = x + long * d * cos(a), pz = z + d * sin(a), l = r * (0.05 + 0.08 * roll()), t = a + PI / 2 + 0.5 * (roll() - 0.5); colour.lineWidth = 0.004 + 0.005 * roll(); colour.strokeStyle = `rgba(${roll() < 0.6 ? "168,124,84" : "250,244,230"},${0.25 + 0.4 * roll()})`; trace(colour, [[px, pz], [px + l * cos(t), pz + l * sin(t)], [px + l * 1.8 * cos(t + 0.3), pz + l * 1.8 * sin(t + 0.3)]]); colour.stroke(); }
 }
 
 export const ASLEEP: Motif = {
   cloth: "#f1e9d3", lengths: ["#f6f0de", "#e9dfc5", "#efe6cf"],
   dyes: [
     { leaves: [0.53, 0.56, 0.43], takes: 0.50, creeps: 0.35, bare: 0.05 },
-    { leaves: [0.78, 0.82, 0.73], takes: 0.36, creeps: 0.7, bare: 0 },
+    { leaves: [0.71, 0.78, 0.65], takes: 0.36, creeps: 0.7, bare: 0 },
     { leaves: [0.90, 0.74, 0.55], takes: 0.05, creeps: 0.8, bare: 0 },
   ],
   bleach: 0.22, hide: "#5a4a34", sleeves: ["#9a8b66", "#7f7252"], patches: ["#dcd8b4"], ribbon: ["#8a9a68", "#e8dcb8"],
@@ -77,7 +77,7 @@ export const ASLEEP: Motif = {
     lay(g, 1, 0.55); g.fillRect(-20, -20, 60, 60); const all = reeds(long, wide, 80, roll);
     for (const [k, s] of all.entries()) { lay(g, 0, s.deep * 0.62); band(g, s.line, (q) => s.wide * 1.25 * (1 - 0.8 * q)); if (s.seeds) ear(s.line, long, (p, a, r) => grain(g, p, a, r * 1.2)); if (k % 30 === 29) yield; }
   },
-  *sewn(s, c, side, roll) { const n = nestOf(c, side); yield* print(s, n, c.deep, 90, 0.86, 0.3, roll, c.shows); yield* print(s, n, c.deep, 400, 1.1, 7.5, roll, c.shows); if (c.shows([n.x, n.z], 0)) fur(s, n, roll); },
+  *sewn(s, c, side, roll) { const n = nestOf(c, side); yield* print(s, n, c.deep, 90, 0.86, 0.3, roll, c.shows); yield* print(s, n, c.deep, 400, 1.1, 7.5, roll, c.shows); if (c.shows([n.x, n.z], 0)) yield* fur(s, n, roll); },
   *sewnTail({ colour }, long, wide, roll) {
     colour.globalCompositeOperation = "multiply";
     for (const [k, s] of reeds(long, wide, 130, roll).entries()) { colour.strokeStyle = colour.fillStyle = `rgba(86,104,56,${0.2 + 0.4 * roll()})`; colour.lineWidth = s.wide * 0.8; trace(colour, s.line); colour.stroke(); if (s.seeds) ear(s.line, long, (p, a, r) => grain(colour, p, a, r)); if (k % 30 === 29) yield; }

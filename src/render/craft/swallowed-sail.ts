@@ -21,15 +21,15 @@ function veinsOf(c: Chart, side: number): Vein[] {
       bend = 0.7 * bend + 0.34 * (roll() - 0.5); turn += bend; const v = (z - c.front(x)) / (c.back(x) - c.front(x)), t = (x - c.from) / span;
       turn += v < 0.08 ? 0.14 : v > 0.93 ? -0.14 : -0.05 * sin(turn); x += step * cos(turn); z += step * sin(turn); line.push([x, z]); wide *= 0.965;
       if (wide < 0.0022 * c.deep || t > mouth(v, side) * 0.985) break;
-      if (depth < 4 && i > 2 && roll() < 0.17 - 0.02 * depth) { const way = roll() < 0.5 ? -1 : 1; grow(x, z, turn + way * (0.45 + 0.4 * roll()), wide * (0.55 + 0.25 * roll()), depth + 1); turn -= way * 0.16; }
+      if (depth < 3 && i > 2 && roll() < 0.20 - 0.045 * depth) { const way = roll() < 0.5 ? -1 : 1; grow(x, z, turn + way * (0.45 + 0.4 * roll()), wide * (0.55 + 0.25 * roll()), depth + 1); turn -= way * 0.16; }
     }
     if (line.length > 3) out.push({ line, wide });
   };
   for (const [v, w] of [[0.12, 0.018], [0.34, 0.032], [0.58, 0.024], [0.82, 0.020]] as const) { const [x, z] = c.at(-0.03, v); grow(x, z, 0.12 * (roll() - 0.5), w * c.deep, 0); }
   return out;
 }
-/** Sand that flies out of it: thin trails that spread and end in grains. `off` is the way there (m), from the lip outwards. */
-function* spray(g: Pen, from: (q: number) => P, to: P, long: number, many: number, fine: number, roll: () => number, shows: Chart["shows"] = () => true): Generator<void> {
+/** Sand that flies out of it: thin trails from its edge towards a place far out, that spread and end in grains. */
+function* spray(g: Pen, from: (q: number) => P, to: P, long: number, many: number, fine: number, roll: () => number, shows: Chart["shows"]): Generator<void> {
   for (let k = 0; k < many; k++) {
     const [x, z] = from(roll()), l = long * (0.12 + 0.88 * roll() ** 2.2), a = Math.atan2(to[1] - z, to[0] - x) + 0.5 * (roll() - 0.5), w = fine * (0.35 + 1.1 * roll() ** 2), fall = 0.10 * l * (roll() - 0.3), left = 0.12 + 0.5 * roll(), n = 2 + Math.floor(5 * roll()), grains = Array.from({ length: n }, () => [roll(), roll() - 0.5, roll()] as const);
     if (!shows([x + cos(a) * l / 2, z + sin(a) * l / 2], l * 0.7)) continue;
@@ -50,7 +50,7 @@ export const SWALLOWED: Motif = {
   bleach: 0.20, hide: "#3a1c18", sleeves: ["#7d5a48", "#5b352c"], patches: ["#8f4a3a"], ribbon: ["#6b231c", "#a9c4cc"],
   *wing({ ink: g, roll }, c, side) {
     // The sky, deeper the farther out.
-    for (let k = 0; k < 6; k++) { lay(g, 2, 0.22 + 0.15 * k); shape(g, [...lip(c, side, 1 + 0.15 * k), c.at(1.3, 1.4), c.at(1.3, -0.4)]); } yield;
+    for (let k = 0; k < 6; k++) { lay(g, 2, 0.46 + 0.108 * k); shape(g, [...lip(c, side, 1 + 0.15 * k), c.at(1.3, 1.4), c.at(1.3, -0.4)]); } yield;
     // The dark, deeper the farther in.
     for (let k = 0; k < 8; k++) { lay(g, 0, 0.40 + 0.086 * k); shape(g, [...lip(c, side, 1 - 0.085 * k), c.at(-0.2, 1.4), c.at(-0.2, -0.4)]); } yield;
     // Three beats of a heart, that run outwards through it.
@@ -64,7 +64,7 @@ export const SWALLOWED: Motif = {
   *tail({ ink: g, roll }, long, wide) {
     const edge = (share: number): P[] => curve(30, (q) => { const x = (2 * q - 1) * wide * 1.3; return [x, long * share * (0.52 + 0.03 * sin(x / wide * 9 + 1) + 0.02 * sin(x / wide * 23)) - 0.16 * long * (x / wide) ** 2 * share]; });
     const back: P[] = [[wide * 1.5, long * 1.3], [-wide * 1.5, long * 1.3]], front: P[] = [[wide * 1.5, -long], [-wide * 1.5, -long]];
-    for (let k = 0; k < 5; k++) { lay(g, 2, 0.24 + 0.17 * k); shape(g, [...edge(1 + 0.14 * k), ...back]); } for (let k = 0; k < 6; k++) { lay(g, 0, 0.42 + 0.11 * k); shape(g, [...edge(1 - 0.11 * k), ...front]); } for (let k = 0; k < 4; k++) { lay(g, 1, 0.14 + 0.13 * k); shape(g, [...edge(0.62 - 0.12 * k), ...front]); } yield;
+    for (let k = 0; k < 5; k++) { lay(g, 2, 0.48 + 0.13 * k); shape(g, [...edge(1 + 0.14 * k), ...back]); } for (let k = 0; k < 6; k++) { lay(g, 0, 0.42 + 0.11 * k); shape(g, [...edge(1 - 0.11 * k), ...front]); } for (let k = 0; k < 4; k++) { lay(g, 1, 0.14 + 0.13 * k); shape(g, [...edge(0.62 - 0.12 * k), ...front]); } yield;
     lay(g, 1, 0.8); for (let k = 0; k < 11; k++) { const a = (k - 5) * 0.155, l = long * (0.34 + 0.14 * roll()), w = long * 0.011; band(g, curve(12, (q) => [sin(a) * l * q + 0.03 * long * sin(q * 5 + k) * q, cos(a) * l * q + 0.03]), (q) => w * (1.2 - q)); }
     lay(g, 1, 0.7); band(g, edge(0.97), (q) => 0.022 * long * (1 + 0.5 * sin(q * 40))); wax(g, "all", 0.02); band(g, edge(1.04), (q) => 0.035 * long * (1 + 0.4 * sin(q * 29 + 1))); yield;
     for (let k = 0; k < 44; k++) { const x = wide * (2 * roll() - 1), z = long * 0.53 - 0.16 * long * (x / wide) ** 2, l = long * (0.08 + 0.34 * roll() ** 2), w = long * (0.004 + 0.008 * roll()), a = x / long * 0.9; wax(g, "all", 0.15 + 0.4 * roll()); band(g, curve(6, (q) => [x + a * l * q, z + l * q]), (q) => w * (1 - q)); disc(g, [x + a * l * 1.2, z + l * 1.2], w * 0.5); }
@@ -74,13 +74,13 @@ export const SWALLOWED: Motif = {
     colour.globalCompositeOperation = "multiply";
     const veins = veinsOf(c, side);
     for (const [k, { line, wide }] of veins.entries()) {
-      if (k % 12 === 11) yield; const mid = line[line.length >> 1]; if (!c.shows(mid, 0.03 * c.deep * line.length)) continue;
-      form.lineWidth = wide * 2.2; form.strokeStyle = "rgba(176,190,190,0.5)"; trace(form, line); form.stroke(); form.lineWidth = wide; form.strokeStyle = "rgba(206,170,170,0.6)"; trace(form, line); form.stroke();
+      if (k % 5 === 4) yield; const mid = line[line.length >> 1]; if (!c.shows(mid, 0.03 * c.deep * line.length)) continue;
+      form.lineWidth = wide * 2.2; form.strokeStyle = "rgba(166,190,190,0.32)"; trace(form, line); form.stroke(); form.lineWidth = wide; form.strokeStyle = "rgba(196,170,170,0.38)"; trace(form, line); form.stroke();
       colour.lineWidth = wide * 1.1; colour.strokeStyle = "rgba(120,44,44,0.55)"; trace(colour, line); colour.stroke();
     }
-    for (let k = 0; k < 340; k++) {
+    for (let k = 0; k < 260; k++) {
       const { line } = veins[Math.floor(roll() * veins.length)], [x0, z0] = line[Math.floor(roll() * line.length)]; let x = x0, z = z0, a = (roll() - 0.5) * 3.6; const pts: P[] = [[x, z]], l = 0.012 * c.deep; for (let i = 0; i < 9; i++) { a += (roll() - 0.5) * 1.1; x += l * cos(a); z += l * sin(a); if ((x - c.from) / (c.to - c.from) > 0.97 * mouth((z - c.front(x)) / (c.back(x) - c.front(x)), side)) break; pts.push([x, z]); }
-      const w = 0.004 + 0.006 * roll(), dark = 0.3 + 0.4 * roll(); if (k % 60 === 59) yield; if (pts.length < 3 || !c.shows([x0, z0], 0.1 * c.deep)) continue;
+      const w = 0.004 + 0.006 * roll(), dark = 0.3 + 0.4 * roll(); if (k % 40 === 39) yield; if (pts.length < 3 || !c.shows([x0, z0], 0.1 * c.deep)) continue;
       colour.lineWidth = w; colour.strokeStyle = `rgba(110,34,34,${dark})`; trace(colour, pts); colour.stroke();
     }
     colour.globalCompositeOperation = "source-over";

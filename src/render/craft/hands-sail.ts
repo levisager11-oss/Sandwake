@@ -60,11 +60,11 @@ function* sew({ colour, form }: Sheets, pieces: readonly Piece[], lies: Lies, c:
     if (whose === 3) { colour.setLineDash([]); form.setLineDash([]); } else { colour.setLineDash([0.034, 0.026]); form.setLineDash([0.034, 0.026]); }
     const all = WAYS[whose](x1 - x0, z1 - z0, step).map((l) => l.map(([x, z]) => lies(x0 + x, z0 + z)));
     form.lineWidth = 0.022; form.strokeStyle = "rgba(92,205,200,0.55)"; for (const l of all) { trace(form, l); form.stroke(); } colour.lineWidth = 0.0125; colour.strokeStyle = FIVE[whose].thread; for (const l of all) { trace(colour, l); colour.stroke(); }
-    colour.setLineDash([]); form.setLineDash([]); if (k % 3 === 2) yield;
+    colour.setLineDash([]); form.setLineDash([]); yield;
   }
   // The seams last: two edges turned in and laid over each other, four times as thick as the cloth, sewn down on both sides.
   for (const [k, p] of pieces.entries()) {
-    if (k % 5 === 4) yield; if (!seen(c, lies, p)) continue;
+    if (k % 3 === 2) yield; if (!seen(c, lies, p)) continue;
     const { x0, x1, z0, z1, whose } = p; colour.lineCap = form.lineCap = "butt";
     for (const [a, b, dx, dz] of [[[x0, z0], [x1, z0], 0, 1], [[x0, z0], [x0, z1], 1, 0]] as const) {
       const l = edge(lies, a, b), beside = (by: number): P[] => edge(lies, [a[0] + dx * by, a[1] + dz * by], [b[0] + dx * by, b[1] + dz * by]);

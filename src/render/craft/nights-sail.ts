@@ -22,9 +22,9 @@ function* ridges(g: Pen, lines: readonly (readonly P[])[], deep: number, below: 
   for (const [k, line] of lines.entries()) {
     const { dark } = RIDGES[k];
     // Before it the dust glows, most where it touches the ridge.
-    dusk(g, 1, line, -0.20 * deep, 0.20, 0.62 + 0.16 * k, 5); dusk(g, 2, line, -0.075 * deep, 0.10, 0.30 + 0.16 * k, 4); yield;
+    dusk(g, 1, line, -0.20 * deep, 0.20, 0.55 + 0.10 * k, 5); dusk(g, 2, line, -0.075 * deep, 0.14, 0.26 + 0.12 * k, 4); yield;
     // Behind it the land lies in the dark, and fades into the dust of the next.
-    const land = [...line, ...line.map(([x, z]): P => [x, z + below]).reverse()]; wax(g, 0, 0.12); shape(g, land); wax(g, 1, 0.45); shape(g, land); wax(g, 2, 0.2); shape(g, land);
+    const land = [...line, ...line.map(([x, z]): P => [x, z + below]).reverse()]; wax(g, 0, 0.12); shape(g, land); wax(g, 1, 0.25); shape(g, land); wax(g, 2, 0.2); shape(g, land);
     lay(g, 0, dark * 0.30); shape(g, land); dusk(g, 0, line, 0.27 * deep, dark * 0.36, dark, 8); yield;
   }
 }
@@ -35,9 +35,9 @@ const rents = (c: Chart): P[][] => [0, 1, 2].map((k) => curve(24, (q) => c.at(0.
 export const NIGHTS: Motif = {
   cloth: "#efe3c8", lengths: ["#f5ebd4", "#e8d9b8", "#eee0c2"],
   dyes: [
-    { leaves: [0.23, 0.19, 0.28], takes: 0.55, creeps: 0.12, bare: 0 },
-    { leaves: [0.96, 0.81, 0.57], takes: 0.04, creeps: 0.5, bare: 0 },
-    { leaves: [0.88, 0.62, 0.54], takes: 0.08, creeps: 0.5, bare: 0 },
+    { leaves: [0.205, 0.185, 0.30], takes: 0.55, creeps: 0.12, bare: 0 },
+    { leaves: [0.96, 0.83, 0.61], takes: 0.04, creeps: 0.5, bare: 0 },
+    { leaves: [0.87, 0.67, 0.61], takes: 0.08, creeps: 0.5, bare: 0 },
   ],
   bleach: 0.20, hide: "#33262f", sleeves: ["#8a6a4c", "#5a4648"], patches: ["#c99a5c"], ribbon: ["#e0a94e", "#4a3646"],
   *wing({ ink: g }, c, side) {
