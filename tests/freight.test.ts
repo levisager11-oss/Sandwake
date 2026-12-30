@@ -19,7 +19,7 @@ const FROM = havenIn(0, 0)!, TO = havenIn(1, 0)!, DT = 1 / 120;
 const wayFor = (ask: Ask, danger: 1 | 2 = 1): Way => wayOf(TO, danger, [TO.x, TO.z, danger, ASKS.indexOf(ask)], 5, 3, FROM);
 interface Trip { f: Flight; run: Run; q: Freight; way: Way; seen: Record<string, number>; times: { type: string; t: number }[] }
 /** Flies for so long over the dunes, as the autopilot does, or as `how` wants it. */
-export function trip(ask: Ask, seconds: number, how: (f: Flight, c: Controls, t: number) => void = () => {}, craft: Craft = "heron", each: (q: Trip) => void = () => {}, raid: Raid | null = null): Trip {
+function trip(ask: Ask, seconds: number, how: (f: Flight, c: Controls, t: number) => void = () => {}, craft: Craft = "heron", each: (q: Trip) => void = () => {}, raid: Raid | null = null): Trip {
   const way = wayFor(ask), f = createFlight(SPECS[craft], { x: 0, z: 0, y: height(0, 0) + 90, heading: 1, speed: 42 }), run = newRun(f, 1, 3, 1e5), q = newFreight(way, { seed: 5, leg: 3 })!, c: Controls = { x: 0, y: 0, beat: 0, fold: 0 }, o: Trip = { f, run, q, way, seen: {}, times: [] };
   for (let i = 0; i < seconds * 120 && !run.end; i++) {
     autopilot(f, run.world, c, nearestStone, 1); how(f, c, i * DT); kick(q, c); runStep(run, f, c, DT); freightStep(q, run, f, raid, run.time, DT); f.events.length = 0;
@@ -27,8 +27,8 @@ export function trip(ask: Ask, seconds: number, how: (f: Flight, c: Controls, t:
   }
   return o;
 }
-export const wild = (f: Flight, c: Controls, t: number): void => { c.x = Math.sign(Math.sin(t * 1.1)); c.y = f.above < 40 ? 0.6 : 0.3 * Math.sin(t); c.beat = f.strain < 0.8 ? 1 : 0; };
-export const dives = (f: Flight, c: Controls, t: number): void => { if (t % 16 < 8) { c.beat = f.strain < 0.85 ? 1 : 0; c.y = 0.7; } else if (f.above > 90 && f.vy > -45) { c.fold = 1; c.beat = 0; c.y = -0.6; } else { c.fold = 0; c.y = 1; } };
+const wild = (f: Flight, c: Controls, t: number): void => { c.x = Math.sign(Math.sin(t * 1.1)); c.y = f.above < 40 ? 0.6 : 0.3 * Math.sin(t); c.beat = f.strain < 0.8 ? 1 : 0; };
+const dives = (f: Flight, c: Controls, t: number): void => { if (t % 16 < 8) { c.beat = f.strain < 0.85 ? 1 : 0; c.y = 0.7; } else if (f.above > 90 && f.vy > -45) { c.fold = 1; c.beat = 0; c.y = -0.6; } else { c.fold = 0; c.y = 1; } };
 
 describe("against the clock", () => {
   it("melts second by second, on the ground too, and is gone in the end; whoever is quick has more of it left", () => {

@@ -4,7 +4,7 @@ import { sign, signOf } from "./signs";
 
 export interface FreightUi { /** Every picture; null: nothing on board that minds. */ frame(q: Freight | null): void }
 export function createFreightUi(root: HTMLElement): FreightUi {
-  const box = document.createElement("div"), pic = document.createElement("span"), left = document.createElement("i"), bed = document.createElement("i"); box.className = "freight"; bed.className = "bed"; bed.append(left); box.append(pic, bed); box.setAttribute("aria-hidden", "true"); root.append(box);
+  const box = document.createElement("div"), pic = document.createElement("span"), left = document.createElement("i"), bed = document.createElement("i"); box.className = "freight"; bed.className = "whole"; bed.append(left); box.append(pic, bed); box.setAttribute("aria-hidden", "true"); root.append(box);
   let shown = "", much = -1, state = "";
   return {
     frame(q) {
