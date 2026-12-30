@@ -158,7 +158,7 @@ export function createWhales(o: {
     spout(q) { const m = mind; if (!m) return; q.x = m.x - sin(m.way) * 24; q.z = m.z + cos(m.way) * 24; q.y = o.land(q.x, q.z); },
     call(does = "roams") {
       const f = o.flight(), on = does === "bursts" ? 90 : 420, x = f.x + sin(f.heading) * on, z = f.z - cos(f.heading) * on; gone(); const m = begin({ x, z, far: 1500, yard: 0, sun: false }, 7 + Math.floor(clock * 10), x, z, f.heading + (does === "bursts" ? 0 : 1.5)); called = true; m.high = does === "roams" ? 9 : 4;
-      if (does === "sleeps") lieDown(m, { x, z, way: f.heading + 1.2 }); else if (does === "bursts") { become(m, "below"); m.prey = me(); m.heat = 1; m.been = 3; } return m;
+      if (does === "sleeps") { let bed = null; for (let k = 0; k < 400 && !bed; k++) bed = seekBed(m, waters); lieDown(m, bed ?? { x, z, way: f.heading + 1.2 }); } else if (does === "bursts") { become(m, "below"); m.prey = me(); m.heat = 1; m.been = 3; } return m;
     },
     leave() { gone(); scar = null; }, setLevel(level) { model.setLevel(level); },
     async measured(fly, put) {

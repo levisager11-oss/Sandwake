@@ -73,6 +73,6 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
       if (!(began <= t)) began = t; now = t - began; mid = origin; if (now >= until) { mesh.visible = false; base = null; began = t; now = until = 0; a.fill(0); b.fill(0); return; }
       mesh.visible = true; uniforms.uNow.value = now; uniforms.uDim.value.set(dim.sun, dim.sky); if (base) uniforms.uMoved.value.set(base.x - origin.x, base.z - origin.z); if (dirty) { dirty = false; aFrom.needsUpdate = aGoes.needsUpdate = aLook.needsUpdate = true; }
     },
-    setLevel(l) { level = l; uniforms.uFine.value = l > 0 ? 1 : 0; g.instanceCount = CLOUDS[level]; }, clear() { b.fill(0); dirty = true; until = 0; mesh.visible = false; base = null; }, dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },
+    setLevel(l) { level = l; uniforms.uFine.value = l > 0 ? 1 : 0; g.instanceCount = CLOUDS[level]; }, clear() { a.fill(0); b.fill(0); dirty = true; until = 0; mesh.visible = false; base = null; }, dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },
   };
 }

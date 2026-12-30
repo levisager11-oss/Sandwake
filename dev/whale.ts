@@ -8,6 +8,7 @@ import { createCraft, type Craft } from "../src/render/craft";
 import { tellSwell } from "../src/render/sand";
 import { createStage, type Quality } from "../src/render/stage";
 import { createWhaleModel } from "../src/render/whale";
+import { createWhaleSound, type Deep, type WhaleCry } from "../src/audio/whale";
 import { lay, lieDown, newMind, type Mind, type Scar } from "../src/run/whale";
 import { height } from "../src/world/dunes";
 import { newSwell, swellAt } from "../src/world/swell";
@@ -39,4 +40,13 @@ async function shot(s: Shot): Promise<string> {
   clock += n / 30 + 60;
   tellSwell(swell, stage.origin); stage.draw(20, 1 / 60); stage.resize(W, H); view(); stage.draw(20, 1 / 60); return canvas.toDataURL("image/jpeg", 0.92);
 }
+/** What a meeting sounds like, for nobody, as fast as it can be worked out: how loud every half second is (dB), its peak, and how much of it lies below 100 Hz, below 400 Hz and above 2 kHz (%). `cries`: what it does when; `bed`: what is heard all the time, by the second. */
+async function hear(seconds: number, cries: readonly (readonly [number, WhaleCry, number])[], bed: (t: number) => Deep | null): Promise<string[]> {
+  // (The same way out as in src/audio/index.ts: nothing below 42 Hz, pressed, and never louder than full.)
+  const ctx = new OfflineAudioContext(2, seconds * 24000, 24000), low = ctx.createBiquadFilter(), press = ctx.createDynamicsCompressor(), brim = ctx.createDynamicsCompressor(), end = ctx.createGain(); low.type = "highpass"; low.frequency.value = 42; low.Q.value = 0.6; press.threshold.value = -16; press.ratio.value = 5; press.attack.value = 0.004; press.release.value = 0.22; brim.threshold.value = -7; brim.knee.value = 0; brim.ratio.value = 20; brim.attack.value = 0.001; brim.release.value = 0.09; end.gain.value = 0.72; low.connect(press).connect(brim).connect(end).connect(ctx.destination);
+  const hiss = ctx.createBuffer(1, 24000 * 5, 24000), d = hiss.getChannelData(0), sound = createWhaleSound(), way = { ctx, out: low as AudioNode, hiss, hall: null } as unknown as Parameters<typeof sound.step>[0]; const left = [...cries]; { let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = 0.997 * a + 0.029 * w; b = 0.985 * b + 0.032 * w; c = 0.95 * c + 0.048 * w; d[i] = (a + b + c + w * 0.05) * 1.6; } }
+  for (let t = 0; t < seconds; t += 0.1) void ctx.suspend(t).then(() => { sound.step(way, bed(t), 0.1); while (left.length && left[0][0] <= t) { const [, what, far] = left.shift()!; sound.cry(way, what, far, 0); } void ctx.resume(); });
+  const b = await ctx.startRendering(), l = b.getChannelData(0), out: string[] = [], band = [100, 400, 2000].map((f) => 1 - Math.exp(-2 * Math.PI * f / 24000)), y = [0, 0, 0]; for (let k = 0; k < seconds * 2; k++) { let all = 0, peak = 0; const e = [0, 0, 0]; for (let i = k * 12000; i < (k + 1) * 12000; i++) { const v = l[i]; all += v * v; peak = Math.max(peak, Math.abs(v)); band.forEach((c, j) => { y[j] += (v - y[j]) * c; e[j] += j === 2 ? (v - y[j]) ** 2 : y[j] ** 2; }); } out.push(`${(k / 2).toFixed(1)} s: ${(10 * Math.log10(all / 12000 + 1e-12)).toFixed(0)} dB, peak ${peak.toFixed(2)}, ${e.map((v) => (100 * v / (all + 1e-12)).toFixed(0)).join(" / ")}`); } return out;
+}
+Object.assign(window, { hear });
 void (async () => { stage.resize(64, 36); stage.begin(at.x, at.z); stage.camera.position.set(0, height(at.x, at.z) + 60, 0); await stage.paint(); while (!model.ready) { model.prepare(30); stage.draw(1, 1 / 60); await new Promise((r) => setTimeout(r, 0)); } Object.assign(window, { shot, stage, model, __ready: true }); })();
