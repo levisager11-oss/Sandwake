@@ -5,7 +5,7 @@ import { BRASS, FLAME, LEATHER, STICK, type Cut, type Point } from "./cut";
 
 const PI = Math.PI, TAU = 2 * PI;
 /** A thing with round edges, sewn from leather, with a flap: `w` wide, `h` high, `d` deep. It hangs at the angle `a` with its back to the coat. */
-function pouch(cut: Cut, a: number, y: number, w: number, h: number, d: number, off: number, big = false): void {
+export function pouch(cut: Cut, a: number, y: number, w: number, h: number, d: number, off: number, big = false): void {
   const at = [0, 0, 0], out = [0, 0, 0]; onTrunk(Math.max(1.0, y), a, off, at); onTrunk(Math.max(1.0, y), a, off + 1, out);
   const l = Math.hypot(out[0] - at[0], out[2] - at[2]), nx = (out[0] - at[0]) / l, nz = (out[2] - at[2]) / l, lay = (x: number, up: number, deep: number, p: Point): void => { p.x = at[0] - nz * x + nx * deep; p.y = y + up; p.z = at[2] + nx * x + nz * deep; p.a = PELVIS; };
   const q = (t: number, n: number): number => Math.sign(t) * Math.abs(t) ** n;

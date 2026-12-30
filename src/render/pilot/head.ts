@@ -8,7 +8,7 @@ const PI = Math.PI, TAU = 2 * PI;
 /** The middle of the skull, half as wide, how high its crown is over that, and how far it reaches forward and back. */
 const MID = 1.668, WIDE = 0.081, HIGH = 0.106, LOW = 0.118, FRONT = 0.094, BACK = 0.104, Z = 0.004;
 /** A place on the head, `off` away from it: seen from its middle at the angle `a` (0 in front, a quarter turn to the right) at height y. */
-function onHead(y: number, a: number, off: number, p: Point): void {
+export function onHead(y: number, a: number, off: number, p: Point): void {
   const h = y - MID, t = clamp(h > 0 ? h / HIGH : h / LOW, -1, 1), q = h > 0 ? Math.sqrt(Math.max(0, 1 - t ** 2.25)) : 1 - 0.30 * t * t, s = Math.sin(a), c = Math.cos(a);
   const dx = s * WIDE * q, dz = -c * (c > 0 ? FRONT : BACK) * q, l = Math.hypot(s, c), up = h > 0 ? t : 0;
   p.x = dx + s / l * off * (1 - up * 0.6); p.y = y + off * up; p.z = Z + dz - c / l * off * (1 - up * 0.6); p.a = HEAD;
@@ -73,7 +73,7 @@ function layGoggles(cut: Cut): void {
 
 /** How high the scarf lies round the neck: its upper edge, and its lower one, which hangs down over the breast in front. */
 const upper = (a: number): number => mix(1.590, 1.578, (1 - Math.cos(a)) / 2) + 0.005 * Math.sin(a * 2 + 1), lower = (a: number): number => mix(1.418, 1.486, ((1 - Math.cos(a)) / 2) ** 0.6) + 0.006 * Math.sin(a * 3 + 2);
-function layScarf(cut: Cut): void {
+export function layScarf(cut: Cut): void {
   // Over the nose: drawn tight over the bridge of it, in slanting folds over the cheeks, tucked in below.
   cut.net([[12, 6], [6, 3], [2, 1]], SCARF, (u, v, p) => {
     const a = mix(-1.55, 1.55, u), top = mix(1.647, 1.626, Math.abs(u * 2 - 1) ** 1.5), edge = v === 0 && !cut.form, t = cut.form ? v : Math.max(0, (v * 6 - 1) / 5), y = mix(top, 1.530, t);

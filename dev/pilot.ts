@@ -1,6 +1,7 @@
 // A page for looking at the pilots as others see them, on real sand in the real light. From the address:
 //   hour, quality     as in foot.ts        x, z   where they stand
 //   (nothing else)    one of them walks round; keys: 1 to 8 what it does, W to walk, Shift to run, the mouse (held down) goes round it
+//   wanderer          not a pilot but somebody who goes on foot, with a hood and a stick
 //   bench             draws nothing by itself: `shot({ ... })` from outside takes one picture after the other (see Shot)
 import { AdditiveBlending, RingGeometry, GLSL3, Mesh, ShaderMaterial, Vector3, Vector4 } from "three";
 import { bringCraft, createCraft, type Craft } from "../src/render/craft";
@@ -32,7 +33,7 @@ let pilots: Pilots, module: typeof import("../src/render/pilot");
 /** Takes the figure as it is written now. (For whoever works on it: the page with all its sand stays.) */
 async function renew(v = ""): Promise<string> {
   const old = pilots as Pilots | undefined;
-  module = await import(/* @vite-ignore */ "/src/render/pilot/index.ts" + v); const next = module.createPilots(sand); await next.ready;
+  module = await import(/* @vite-ignore */ "/src/render/pilot/index.ts" + v); const next = module.createPilots(sand, q.has("wanderer")); await next.ready;
   old?.dispose(); pilots = next; stage.scene.add(pilots.group);
   return JSON.stringify(pilots.numbers);
 }
