@@ -6,7 +6,7 @@ import { rand2 } from "../world/noise";
 import type { Near } from "../world/rocks";
 import { become, tell, type Hunter } from "./hunt";
 import type { Raid, Raider } from "./raiders";
-import { along, campAt, lineOf, placesAlong, right, type By, type Line } from "./rescue";
+import { along, lineOf, placesAlong, right, seeking, type By, type Line } from "./rescue";
 
 export interface Call {
   kind: "stranded" | "load" | "trap";
@@ -22,12 +22,14 @@ export const TRAPPED = 4;
 export const OFF = [450, 1500] as const;
 
 /** What calls one aside on a leg, or null. `camp`: where somebody waits already whom one has set out to fetch: one has only one seat, so nobody else is stranded then. */
-export function callOn(seed: number, leg: number, from: At, to: At, danger: 0 | 1 | 2, camp: At | null = null): Call | null {
+export function callOn(...told: Parameters<typeof calling>): Call | null { const work = calling(...told); for (;;) { const r = work.next(); if (r.done) return r.value; } }
+/** The same in small steps. (What lies beside the way has to be known already: see `lookBeside`.) */
+export function* calling(seed: number, leg: number, from: At, to: At, danger: 0 | 1 | 2, camp: At | null = null): Generator<undefined, Call | null> {
   // (The first leg of a journey is as it always was.)
   if (leg < 2 || rand2(seed, leg, 651) >= CALLS) return null;
   const luck = rand2(seed, leg, 652), way = lineOf(from, to);
   if (danger > 0 && leg >= TRAPPED && luck < TRAPS) { const t = bait(seed, leg, way, camp); if (t) return { kind: "trap", by: "wreck", ...t }; }
-  const c = campAt(seed, leg, from, to, danger, OFF, 1, camp); if (!c) return null;
+  const c = yield* seeking(seed, leg, from, to, danger, OFF, 1, camp); if (!c) return null;
   return { kind: camp || luck > 1 - LOADS ? "load" : "stranded", ...c };
 }
 /** A trap needs a wreck that lies there anyhow: a crashed courier, which nobody has come down with today. */

@@ -56,13 +56,16 @@ function rough(x: number, z: number, about: readonly Place[]): number {
   return free < WAYS ? Infinity : 60 * most + 1.5 * (8 - free);
 }
 /** Where one sets down to fetch somebody from there: the best ground near by. Null: there is none. */
-export function landingBy(camp: At, about: readonly Place[] = placesBy(camp, 700)): Ground | null {
+export function landingBy(camp: At, about: readonly Place[] = placesBy(camp, 700)): Ground | null { const key = camp.x + "," + camp.z, known = grounds.get(key); return known !== undefined ? known : through(seekLanding(camp, about)); }
+const grounds = new Map<string, Ground | null>();
+function* seekLanding(camp: At, about: readonly Place[]): Generator<undefined, Ground | null> {
+  const key = camp.x + "," + camp.z, known = grounds.get(key); if (known !== undefined) return known;
   let best: At | null = null, least = Infinity;
   for (let r = NEAR; r <= FAR; r += 12) for (let k = 0, n = Math.round(r / 4); k < n; k++) {
-    const a = k / n * TAU + r, x = Math.round(camp.x + Math.sin(a) * r), z = Math.round(camp.z - Math.cos(a) * r); if (0.12 * (r - NEAR) >= least) continue;
+    yield; const a = k / n * TAU + r, x = Math.round(camp.x + Math.sin(a) * r), z = Math.round(camp.z - Math.cos(a) * r); if (0.12 * (r - NEAR) >= least) continue;
     const bad = rough(x, z, about) + 0.12 * (r - NEAR); if (bad < least) { least = bad; best = { x, z }; }
   }
-  return best && { ...best, top: sand(best.x, best.z), r: ROOM };
+  const ground = best && { ...best, top: sand(best.x, best.z), r: ROOM }; if (grounds.size > 200) grounds.delete(grounds.keys().next().value!); grounds.set(key, ground); return ground;
 }
 
 /** The places of the desert's own net round here (nothing that has fallen or been blown free since), always in the same order. */
@@ -86,7 +89,7 @@ export function placesAlong(w: Line, far: number): Place[] {
 /** Works for about `ms` on what lies beside a way, long before anybody asks for it. True once all of it is known: then `rescueAt` takes a moment, else as long as it takes. */
 export function lookBeside(from: At, to: At, ms: number): boolean {
   const w = lineOf(from, to), until = performance.now() + ms;
-  for (let u = 0; u <= w.l; u += NET / 2) { const p = at(w, u, 0); if (!lookAhead(p.x, p.z, ASIDE[1] + NET / 2, Math.max(0, until - performance.now()))) return false; }
+  for (let u = 0; u <= w.l; u += NET / 2) { const p = at(w, u, 0); if (!lookAhead(p.x, p.z, WIDER[1] + 200 + NET / 2, Math.max(0, until - performance.now()))) return false; }
   return true;
 }
 
@@ -110,43 +113,56 @@ function edge(x: number, z: number): { s: number; c: number; far: number } | nul
 
 const KINDS: Partial<Record<Place["kind"], By>> = { cave: "cave", giant: "giant", courier: "wreck", boat: "wreck" };
 const kept = new Map<string, Camp | null>();
-/**
- * Where somebody is stranded on a leg from one haven to the next, or null: there is nowhere one could fetch them. Always the same for the same numbers.
- * (It wants to know what lies beside the way: see `lookBeside`.)
- */
-export function rescueAt(seed: number, leg: number, from: At, to: At, danger: Danger): Camp | null { return campAt(seed, leg, from, to, danger, ASIDE, 0) ?? campAt(seed, leg, from, to, danger, WIDER, 2); }
-/** The same `far` aside, for whoever calls from farther off; `which`: another one than the first. `not`: too near to that one. */
-export function campAt(seed: number, leg: number, from: At, to: At, danger: Danger, far: readonly [number, number], which: number, not: At | null = null): Camp | null {
-  const key = [seed, leg, from.x, from.z, to.x, to.z, danger, which, not?.x].join(), known = kept.get(key); if (known !== undefined) return known;
-  const camp = seek(seed, leg, lineOf(from, to), danger, far, which, not);
+const keyOf = (seed: number, leg: number, from: At, to: At, danger: Danger, which: number, not: At | null): string => [seed, leg, from.x, from.z, to.x, to.z, danger, which, not?.x].join();
+/** The same in small steps, for whoever flies meanwhile: runs until it is known, and `campAt` with the same numbers then knows it at once. (What lies beside the way has to be known already: see `lookBeside`.) */
+export function* seeking(seed: number, leg: number, from: At, to: At, danger: Danger, far: readonly [number, number], which: number, not: At | null = null): Generator<undefined, Camp | null> {
+  const key = keyOf(seed, leg, from, to, danger, which, not), known = kept.get(key); if (known !== undefined) return known;
+  const camp = yield* seek(seed, leg, lineOf(from, to), danger, far, which, not);
   if (kept.size > 60) kept.delete(kept.keys().next().value!); kept.set(key, camp); return camp;
 }
-function seek(seed: number, leg: number, w: Line, danger: Danger, [least, most]: readonly [number, number], which: number, not: At | null): Camp | null {
+const through = <T>(work: Generator<undefined, T>): T => { for (;;) { const r = work.next(); if (r.done) return r.value; } };
+/**
+ * Where somebody is stranded on a leg from one haven to the next, or null: there is nowhere one could fetch them. Always the same for the same numbers.
+ * (All of the work at once, unless `rescueSoon` has done it before.)
+ */
+export function rescueAt(seed: number, leg: number, from: At, to: At, danger: Danger): Camp | null { return through(rescuing(seed, leg, from, to, danger)); }
+function* rescuing(seed: number, leg: number, from: At, to: At, danger: Danger): Generator<undefined, Camp | null> { return (yield* seeking(seed, leg, from, to, danger, ASIDE, 0)) ?? (yield* seeking(seed, leg, from, to, danger, WIDER, 2)); }
+let soon: { key: string; work: Generator<undefined, Camp | null> } | null = null;
+/** Works on that for about `ms`, long before it is asked for: true once it is known. One after the other, always the same until it is done. */
+export function rescueSoon(seed: number, leg: number, from: At, to: At, danger: Danger, ms: number): boolean {
+  const until = performance.now() + ms, key = keyOf(seed, leg, from, to, danger, 0, null); if (kept.get(key)) return true;
+  if (soon?.key !== key) { if (!lookBeside(from, to, ms)) return false; soon = { key, work: rescuing(seed, leg, from, to, danger) }; }
+  while (performance.now() < until) if (soon.work.next().done) { soon = null; return true; }
+  return false;
+}
+/** The same `far` aside, for whoever calls from farther off; `which`: another one than the first. `not`: too near to that one. */
+export function campAt(seed: number, leg: number, from: At, to: At, danger: Danger, far: readonly [number, number], which: number, not: At | null = null): Camp | null { return through(seeking(seed, leg, from, to, danger, far, which, not)); }
+function* seek(seed: number, leg: number, w: Line, danger: Danger, [least, most]: readonly [number, number], which: number, not: At | null): Generator<undefined, Camp | null> {
   let n = 0; const luck = (): number => rand2(seed + 97 * which, leg * 512 + danger * 128 + n++, 641), first = Math.max(CLEAR, w.l * ALONG[0]), last = Math.min(w.l - CLEAR, w.l * ALONG[1]); if (last <= first) return null;
   const all = placesAlong(w, most + 200);
   /** Whether it may be there: beside the way, away from the havens, and with ground to set down on. */
-  const good = (p: At, by: By): Camp | null => {
+  function* good(p: At, by: By): Generator<undefined, Camp | null> {
     const x = Math.round(p.x * 10) / 10, z = Math.round(p.z * 10) / 10, u = along(w, { x, z }), off = Math.abs(right(w, { x, z })); if (u < first || u > last || off < least || off > most || not && Math.hypot(not.x - x, not.z - z) < CLEAR) return null;
-    return sits(x, z) && !havensNear(x, z, CLEAR * 0.8).length && landingBy({ x, z }, all) ? { x, z, by } : null;
-  };
+    return sits(x, z) && !havensNear(x, z, CLEAR * 0.8).length && (yield* seekLanding({ x, z }, all)) ? { x, z, by } : null;
+  }
   // What is hidden comes first, each as likely as the other; but now and then the rim or the open sand, for whoever thinks to know where to look.
   const hidden = all.filter((p) => KINDS[p.kind]).map((p) => ({ p, d: luck() })).sort((a, b) => a.d - b.d), wild = luck(), dice = luck();
-  const byHidden = (): Camp | null => { for (const { p } of hidden) for (const q of bySomething(p, dice)) { const c = good(q, KINDS[p.kind]!); if (c) return c; } return null; };
+  function* byHidden(): Generator<undefined, Camp | null> { for (const { p } of hidden) for (const q of bySomething(p, dice)) { yield; const c = yield* good(q, KINDS[p.kind]!); if (c) return c; } return null; }
   // The rim of a gorge; on a crazy way as near to it as one can sit, else some steps back.
-  const byRim = (): Camp | null => {
-    for (let k = 0; k < 90; k++) { const p = at(w, first + (last - first) * luck(), (luck() < 0.5 ? -1 : 1) * (least + (most - least) * luck())), e = edge(p.x, p.z); if (!e) continue; const back = e.far - (danger > 1 ? 9 : 16), c = good({ x: p.x + e.s * back, z: p.z + e.c * back }, "rim"); if (c) return c; }
+  function* byRim(): Generator<undefined, Camp | null> {
+    for (let k = 0; k < 90; k++) { yield; const p = at(w, first + (last - first) * luck(), (luck() < 0.5 ? -1 : 1) * (least + (most - least) * luck())), e = edge(p.x, p.z); if (!e) continue; const back = e.far - (danger > 1 ? 9 : 16), c = yield* good({ x: p.x + e.s * back, z: p.z + e.c * back }, "rim"); if (c) return c; }
     return null;
-  };
+  }
   // The open sand; on a crazy way where rock stands close by.
-  const bySand = (): Camp | null => {
+  function* bySand(): Generator<undefined, Camp | null> {
     let best: Camp | null = null, bad = Infinity;
     for (let k = 0; k < (best ? 60 : 260) && bad > 0; k++) {
-      const p = at(w, first + (last - first) * luck(), (luck() < 0.5 ? -1 : 1) * (least + (most - least) * luck())), y = sand(p.x, p.z), rock = danger > 1 ? Math.max(0, nearestStone(p.x, y + 6, p.z, near).d - 95) : 0; if (rock >= bad) continue;
-      const c = good(p, "sand"); if (c) { bad = rock; best = c; }
+      yield; const p = at(w, first + (last - first) * luck(), (luck() < 0.5 ? -1 : 1) * (least + (most - least) * luck())), y = sand(p.x, p.z), rock = danger > 1 ? Math.max(0, nearestStone(p.x, y + 6, p.z, near).d - 95) : 0; if (rock >= bad) continue;
+      const c = yield* good(p, "sand"); if (c) { bad = rock; best = c; }
     }
     return best;
-  };
+  }
   const cut = landAt(w.from.x + w.ux * w.l / 2, w.from.z + w.uz * w.l / 2).land, rims = cut === "canyon" || cut === "coast", order = wild < 0.86 ? [byHidden, byRim, bySand] : rims ? [byRim, byHidden, bySand] : [bySand, byHidden];
-  for (const look of order) { const c = (look === byRim && !rims) ? null : look(); if (c) return c; }
+  for (const look of order) { const c = look === byRim && !rims ? null : yield* look(); if (c) return c; }
   return null;
 }
