@@ -2,6 +2,8 @@
 // the same net and has one line in KINDS.
 import type { Craft } from "../flight/spec";
 import { raiseBoat, REACH as BOAT } from "./boat";
+import { raiseBones, REACH as BONES, type BonesPlace } from "./bones";
+import { MIDDLE as YARD } from "./bones-form";
 import { lookAhead as bridgesAhead, nearBridge } from "./bridges";
 import { CAVES, layCave } from "./caves";
 import { LAYOUTS, raiseCourier } from "./couriers";
@@ -21,7 +23,7 @@ import { raiseStair, REACH as STAIR, SPOT, type StairPlace } from "./stair";
 import { bayIn, raiseVillage, REACH as VILLAGE } from "./village";
 import { CELL as ROCKS, drifted, islandIn, nearest, type Near, type Rock } from "./rocks";
 
-export type PlaceKind = "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory" | "falls" | "village" | "stair";
+export type PlaceKind = "bones" | "courier" | "giant" | "cave" | "fallen" | "ship" | "boat" | "observatory" | "falls" | "village" | "stair";
 export type FindKind = "part" | "cargo" | "rare";
 /** A thing to take: where its middle lies in the world, and how it lies there. */
 export interface Find { x: number; y: number; z: number; kind: FindKind; turn: number; tilt: number }
@@ -85,7 +87,7 @@ const KINDS: readonly Kind[] = [
   { kind: "courier", often: 1, turn: 0, layouts: LAYOUTS.length, reach: 16, level: { r: 9, slope: 0.16, off: 0.7 }, land: 88, raise: raiseCourier },
 ];
 /** How far from its middle anything of a place can lie (m). */
-export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : p.kind === "falls" ? FALLS : p.kind === "village" ? VILLAGE : p.kind === "stair" ? STAIR : KINDS.find((k) => k.kind === p.kind)!.reach;
+export const reachOf = (p: Place): number => p.kind === "fallen" ? FALLEN : p.kind === "ship" ? SHIP : p.kind === "boat" ? BOAT : p.kind === "observatory" ? OBSERVATORY : p.kind === "falls" ? FALLS : p.kind === "village" ? VILLAGE : p.kind === "stair" ? STAIR : p.kind === "bones" ? BONES : KINDS.find((k) => k.kind === p.kind)!.reach;
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 const TAU = Math.PI * 2;
 /** The sand without the places. */
@@ -205,9 +207,14 @@ export const landmark = (x: number, z: number): Place | null => Math.hypot(LOOKO
 let stair: StairPlace | null = null, opened = false;
 export function stairOpens(yes: boolean): void { if (yes === opened) return; opened = yes; if (stair) stair = raiseStair(yes, sand); }
 const byStair = (x: number, z: number, far: number): boolean => Math.abs(SPOT.x - x) < far && Math.abs(SPOT.z - z) < far;
+/** The graveyard of whales stands in no square either: it is larger than what the net has room for, and lies where the net has nothing near. There is only the one, and from the air it is seen from afar: so it is worked out from so far off (m). */
+const FAR_BONES = 7500, byBones = (x: number, z: number, far: number): boolean => Math.abs(YARD.x - x) < far && Math.abs(YARD.z - z) < far;
+let bones: BonesPlace | null = null, digs: Generator<undefined, BonesPlace> | null = null;
+function dig(): void { const r = (digs ??= raiseBones(sand)).next(); if (r.done) { bones = r.value; digs = null; } }
 /** One small step on those of the net. False if all are known. */
 function lookOn(x: number, z: number, far: number): boolean {
   if (!stair && byStair(x, z, far)) { stair = raiseStair(opened, sand); return true; }
+  if (!bones && byBones(x, z, Math.max(far, FAR_BONES))) { dig(); return true; }
   if (!begun && !kept.has(MARK.key) && Math.hypot(LOOKOUT.x - x, LOOKOUT.z - z) < MARK.far) begun = { key: MARK.key, work: build(MARK.i, MARK.j) };
   if (!begun) {
     let least = Infinity, key = "", at: [number, number] | null = null;
@@ -308,6 +315,8 @@ export function placesNear(x: number, z: number, far: number, known = false): Pl
   squares(x, z, far, (i, j) => { const p = known ? kept.get(i + "," + j) : placeIn(i, j); if (p && Math.hypot(p.x - x, p.z - z) <= far) out.push(p); });
   if (!known && !stair && byStair(x, z, far)) stair = raiseStair(opened, sand);
   if (stair && Math.hypot(stair.x - x, stair.z - z) <= far) out.push(stair);
+  if (!known && byBones(x, z, far)) while (!bones) dig();
+  if (bones && Math.hypot(YARD.x - x, YARD.z - z) <= far) out.push(bones);
   for (const p of bared) if (Math.hypot(p.x - x, p.z - z) <= far) out.push(p);
   for (const p of down) if (Math.hypot(p.x - x, p.z - z) <= far) out.push(p);
   return out.sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z));
@@ -323,13 +332,17 @@ export function nearestStone(x: number, y: number, z: number, out: Near, extra: 
   // They think of the land behind them as rock up to the height of their rim. But in many places it lies some metres lower, and what is over the ground is air: there is no wall there, however "deep inside" one is.
   if ((wallNear(x, y, z, wall) || shoreNear(x, y, z, wall)) && wall.d < out.d && (wall.d > INSIDE || y < height(x, z))) Object.assign(out, wall);
   nearBridge(x, y, z, out);
+  if (bones && byBones(x, z, BONES + 60)) against(bones, x, y, z, out);
   const beside = stair && byStair(x, z, STAIR + 60), p = beside ? stair : squareOf(x, z);
-  if (!p?.stone || !beside && Math.hypot(x - p.x, z - p.z) > far + 60) return out;
-  const d = p.stone(x, y, z);
+  return !p?.stone || !beside && Math.hypot(x - p.x, z - p.z) > far + 60 ? out : against(p, x, y, z, out);
+}
+/** What is solid of one place, if that is nearer than what is known already. */
+function against(p: Place, x: number, y: number, z: number, out: Near): Near {
+  const d = p.stone!(x, y, z);
   if (d >= out.d) return out;
   out.d = d; out.rock = null;
   // Which way it faces only matters close by; from farther off it is simply away from its middle.
-  const e = 0.35, near = d < 7, nx = near ? p.stone(x + e, y, z) - p.stone(x - e, y, z) : x - p.x, ny = near ? p.stone(x, y + e, z) - p.stone(x, y - e, z) : 0, nz = near ? p.stone(x, y, z + e) - p.stone(x, y, z - e) : z - p.z, l = Math.hypot(nx, ny, nz);
+  const e = 0.35, near = d < 7, nx = near ? p.stone!(x + e, y, z) - p.stone!(x - e, y, z) : x - p.x, ny = near ? p.stone!(x, y + e, z) - p.stone!(x, y - e, z) : 0, nz = near ? p.stone!(x, y, z + e) - p.stone!(x, y, z - e) : z - p.z, l = Math.hypot(nx, ny, nz);
   if (l > 1e-6) { out.nx = nx / l; out.ny = ny / l; out.nz = nz / l; } else { out.nx = out.nz = 0; out.ny = 1; }
   return out;
 }
@@ -348,6 +361,7 @@ export function moundAt(x: number, z: number): number {
   // (No place lies so near the edge of its square that its sand would reach into the next one.)
   let up = here && Math.abs(x - here.x) < far && Math.abs(z - here.z) < far ? here.mound(x, z) : 0;
   if (stair && byStair(x, z, STAIR)) up = Math.max(up, stair.mound(x, z));
+  if (bones && byBones(x, z, BONES)) up = Math.max(up, bones.mound(x, z));
   for (const p of bared) if (Math.abs(x - p.x) < 16 && Math.abs(z - p.z) < 16) up = Math.max(up, p.mound(x, z));
   for (const p of down) if (Math.abs(x - p.x) < FALLEN && Math.abs(z - p.z) < FALLEN) up = Math.max(up, p.mound(x, z));
   return up;

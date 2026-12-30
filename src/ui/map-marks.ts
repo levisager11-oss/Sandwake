@@ -5,7 +5,7 @@ import { rand2 } from "../world/noise";
 import type { Storm } from "../world/storm";
 import { CLOTH, INK } from "./map-ink";
 
-export type MarkKind = "wave" | "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "stair" | "courier" | "fallen";
+export type MarkKind = "wave" | "warm" | "cold" | "left" | "cave" | "giant" | "ship" | "falls" | "boat" | "observatory" | "village" | "stair" | "bones" | "courier" | "fallen";
 /** Where the world lies on the canvas (device pixels): x on it is ox + x * k. */
 export interface View { ox: number; oz: number; k: number; d: number; w: number; h: number }
 
@@ -39,6 +39,8 @@ const SIGNS: Readonly<Record<MarkKind, Sign>> = {
   village: { ground: SPIRE + GABLE, line: "M-9.4 3V-7L-5.8-17L-2.2-7V3M-10.6-7H-1M1.8 3V-1.8L6.2-7L10.6-1.8V3M-16 5.2C-13.8 3.2-11.6 3.2-9.4 5.2S-5 7.2-2.8 5.2S1.6 3.2 3.8 5.2S8.2 7.2 10.4 5.2S14.4 3.4 16 4.6M-9.6 9.6C-7.8 8.2-6 8.2-4.2 9.6S-.6 11 1.2 9.6S4.8 8.2 6.6 9.6S9.4 10.8 10.6 10", solid: "M-7.2-1.4V-4A1.4 1.4 0 0 1-4.4-4V-1.4ZM4.9-1.6A1.3 1.3 0 1 0 7.5-1.6A1.3 1.3 0 1 0 4.9-1.6Z", wide: 1.25 },
   // Steps that go down in the sand, between two old stones.
   stair: { ground: "M-9 6V-5.6L-5.6-6.6V6ZM5.6 6V-6.6L9-5.6V6Z", line: "M-9 6V-5.6L-5.6-6.6V6M5.6 6V-6.6L9-5.6V6M-12.4 6H12.4", solid: "M-4.2-3.2H4.2V-1.4H-4.2ZM-3.4.2H3.4V1.8H-3.4ZM-2.6 3.4H2.6V4.8H-2.6Z", wide: 1.35 },
+  // What one sees who flies into the ribs: one arch behind the other, open at the top.
+  bones: { line: "M-10.4 5.4C-13-3.4-10-12-2.6-16.2M10.4 5.4C13-3.4 10-12 2.6-16.2M-6.4 5.4C-8.2-1-6.4-7.2-1.9-10.4M6.4 5.4C8.2-1 6.4-7.2 1.9-10.4M-3 5.4C-3.9 1.6-3-2.2-1-4.6M3 5.4C3.9 1.6 3-2.2 1-4.6M-16.4 5.6H16.4", wide: 1.45 },
   // A bird like one's own, one wing torn off.
   courier: { line: "", solid: BROKEN, wide: 0.6 },
   fallen: { line: "M-4 9.4H4V13H-4Z", solid: BROKEN, wide: 1.1 },
@@ -56,7 +58,7 @@ function sign(kind: MarkKind | "bird", d: number): HTMLCanvasElement {
   if (kind === "bird") {
     const p = new Path2D(BIRD); g.strokeStyle = CLOTH; g.lineWidth = 4.5; g.globalAlpha = 0.9; g.stroke(p); g.globalAlpha = 1; g.fillStyle = RUST; g.fill(p); g.lineWidth = 0.8; g.strokeStyle = "#4d1a0b"; g.stroke(p);
   } else {
-    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" || kind === "village" || kind === "stair" ? 1.06 : 1.28;
+    const s = SIGNS[kind], line = new Path2D(s.line), size = kind === "courier" || kind === "fallen" || kind === "boat" ? 0.86 : kind === "cave" || kind === "giant" || kind === "ship" || kind === "falls" || kind === "observatory" || kind === "village" || kind === "stair" || kind === "bones" ? 1.06 : 1.28;
     g.scale(size, size);
     // (Round it a little bare cloth, or it would be lost among the dunes.)
     g.strokeStyle = CLOTH; g.globalAlpha = 0.86; g.lineWidth = s.wide + 4.2; g.stroke(line); if (s.solid && !s.ground) g.stroke(new Path2D(s.solid)); g.globalAlpha = 1;

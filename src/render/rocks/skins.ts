@@ -16,7 +16,7 @@ const N = SKIN, TAU = Math.PI * 2;
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** Smooth noise that repeats after nx by ny cells; x and y from 0 to 1. About -1 to 1. */
-function cells(nx: number, ny: number, seed: number): (x: number, y: number) => number {
+export function cells(nx: number, ny: number, seed: number): (x: number, y: number) => number {
   const gx = new Float32Array(nx * ny), gy = new Float32Array(nx * ny);
   for (let i = 0; i < nx * ny; i++) { const a = rand2(i, 3, seed) * TAU; gx[i] = Math.cos(a) * 1.5; gy[i] = Math.sin(a) * 1.5; }
   return (x, y) => {
