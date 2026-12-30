@@ -27,8 +27,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
 export interface Ui {
   /** Called once the player wants to fly. */
   onStart: () => void;
-  /** Where the mouse points in the world and where the nose does, as the picture shows it (-1 to 1 from the middle, y up); null: nowhere, or behind one. */
-  points(aim: { x: number; y: number } | null, nose: { x: number; y: number } | null): void;
+  /** Where the mouse points in the world and where one is flying, as the picture shows it (-1 to 1 from the middle, y up); null: nowhere, or behind one. */
+  points(aim: { x: number; y: number } | null, way: { x: number; y: number } | null): void;
   /** Something on the tuning sheet changed. */
   onChange: () => void;
   /** The tuning sheet is about to show what is set. */

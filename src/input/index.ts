@@ -135,7 +135,7 @@ export function createInput(el: HTMLElement): Input {
     pointer.x = x / d; pointer.y = y / d;
   }
   // Over the title and the buttons the mouse is followed too, so that it is known when the flight begins.
-  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && e.target !== el) { point(e); buttons = 0; } }, opts);
+  addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && e.target !== el && !locked()) { point(e); buttons = 0; if (points()) aim.move(leap(e.movementX), leap(e.movementY), PER); /* (over a button, too: one does not know where they lie) */ } }, opts);
   document.documentElement.addEventListener("mouseleave", () => { pointer.on = false; }, opts);
 
   addEventListener("keydown", (e) => {

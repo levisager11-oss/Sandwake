@@ -6,12 +6,21 @@ import { turnTo } from "./guide";
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 const smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+/** How far every one of them is held into the wind (radians). */
+const drifts = new WeakMap<Flight, { t: number; by: number }>();
+
 export function steer(f: Flight, aim: Aimed, c: Controls): void {
-  const v = Math.max(12, Math.hypot(f.vx, f.vy, f.vz)), path = Math.asin(clamp(f.vy / v, -1, 1)), off = turnTo(f.heading, aim.yaw);
+  const v = Math.max(12, Math.hypot(f.vx, f.vy, f.vz)), path = Math.asin(clamp(f.vy / v, -1, 1)), flat = Math.hypot(f.vx, f.vz);
+  // In a wind from the side one does not fly where the nose points: it has to be held into the wind as much as one drifts. (In a bend the way always lags behind the nose; that is no drift.
+  // So it is found out slowly, and only while one flies nearly straight on.)
+  let d = drifts.get(f); if (!d) drifts.set(f, d = { t: f.t, by: 0 }); const dt = clamp(f.t - d.t, 0, 0.1); d.t = f.t; if (flat > 8) d.by += (clamp(turnTo(Math.atan2(f.vx, -f.vz), f.heading), -0.5, 0.5) - d.by) * (1 - Math.exp(-0.9 * dt)) * (1 - smooth(0.03, 0.16, Math.abs(f.headingRate)));
+  const off = turnTo(f.heading, aim.yaw) + d.by;
   c.x = clamp(off * 3.2 - f.headingRate * 1.1, -1, 1); // (tried out on all five: quicker than the raiders' hand, and it still does not swing)
   // Fast, the nose wants up by itself, slow it wants down, and beating lifts it: a pilot knows that (see guide.ts).
   const { calmNose, calmFrom, calmTo, maxUp, maxDown } = f.spec, trim = (calmNose - clamp((calmFrom - v) * 0.012, 0, 0.3) + clamp((v - calmTo) * 0.0135, 0, 0.45)) * (1 - 0.6 * f.power) + 0.24 * f.power;
-  const nose = aim.pitch - trim + (aim.pitch - path) * 0.9; c.y = clamp(nose / (nose > 0 ? maxUp : maxDown), -1, 1);
+  // It holds nobody so steeply that the wings let go: the slower, the flatter. (Close to the ground it is left to the pilot, that is how one sets down.)
+  const { stall } = f.spec, held = f.above < 30 ? aim.pitch : Math.min(aim.pitch, -0.12 + 1.4 * smooth(stall * 1.12, stall * 2.1, v));
+  const nose = held - trim + (held - path) * 0.9; c.y = clamp(nose / (nose > 0 ? maxUp : maxDown), -1, 1);
   // Whoever points well above where they are going holds the nose up; that is how one says that one wants to set down. The stick says nothing about it: it is this hand's.
   c.pulls = smooth(0.12, 0.42, aim.pitch - Math.max(path, -0.22));
 }
