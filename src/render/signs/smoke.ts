@@ -41,7 +41,8 @@ void main() {
   if (aKind > 3.5) {
     vec4 g = uGlint[i - ${COLUMNS}]; if (g.w < 0.01) return;
     vec4 mv = viewMatrix * vec4(g.xyz, 1.0); vFar = -mv.z; vA = g.w * unveiled(g.xyz) * clear(cameraPosition.y, g.y, length(mv.xyz)).g;
-    mv.xy += position.xy * max(0.5, vFar * 0.011) * (0.35 + 0.65 * g.w); gl_Position = projectionMatrix * mv; return;
+    // (It stands a few metres before the wreck, or the sand behind it would eat half of it.)
+    mv.xyz *= 1.0 - min(6.0 / vFar, 0.3); vFar = -mv.z; mv.xy += position.xy * max(0.8, vFar * 0.026) * (0.35 + 0.65 * g.w); gl_Position = projectionMatrix * mv; return;
   }
   vec4 foot = uFoot[i], how = uHow[i]; if (foot.w < 0.01) return;
   // (From kilometres away it would be a hair: it seems nearer than it is, the farther the more.)
@@ -100,7 +101,7 @@ void main() {
   if (vKind > 3.5) {
     // A spark with four thin rays: what the sun does on a curved piece of glass.
     float r = length(vAt), core = smoothstep(0.24, 0.0, r), rays = (exp(-abs(vAt.x) * 30.0) + exp(-abs(vAt.y) * 30.0)) * pow(max(1.0 - r, 0.0), 2.0), haze = pow(max(1.0 - r, 0.0), 4.0) * 0.25;
-    gl_FragColor = vec4(vec3(1.0, 0.93, 0.80) * min(core * 1.3 + rays * 0.65 + haze, 1.4) * vA * free(vFar, 3.0) * uDim.x, 0.0); return;
+    gl_FragColor = vec4(vec3(1.0, 0.93, 0.80) * min(core * 2.6 + rays * 0.9 + haze, 3.0) * vA * free(vFar, 2.0) * uDim.x, 0.0); return;
   }
   vec2 size = vec2(textureSize(uDepth, 0)); ivec2 at = ivec2(gl_FragCoord.xy * uOver * size), least = ivec2(0), most = ivec2(size) - 1; float near = uNearFar.x, far = uNearFar.y;
   #define STANDS(o) (vec3(((vec2(clamp(at + o, least, most)) + 0.5) / size * 2.0 - 1.0) * vThrough.xy, -1.0) * (near * far / (far - texelFetch(uDepth, clamp(at + o, least, most), 0).r * (far - near))))

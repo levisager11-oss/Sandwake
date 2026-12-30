@@ -157,7 +157,7 @@ export function createStrangers(o: {
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;
       if (run !== of || !o.on()) {
-        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; if (!o.on()) { home = null; flares?.clear(); }
+        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; flares?.clear(); if (!o.on()) home = null;
       }
       if (looking) for (const until = performance.now() + 0.8; looking && performance.now() < until;) if (looking.next().done) looking = null;
       const f = o.flight(); if (dt <= 0) return;
