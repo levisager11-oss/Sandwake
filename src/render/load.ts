@@ -71,10 +71,10 @@ export function createLoadModel(kind: LoadKind, material: ShaderMaterial, shared
       const began = performance.now(); group.visible = !!mesh; if (!mesh || !shade || !parts) return;
       // Its ring points along `u`; round that it is turned as its front tells.
       const up = Math.sqrt(Math.max(0.02, 1 - l.ux * l.ux - l.uz * l.uz)), n = Math.hypot(l.ux, up, l.uz), ux = l.ux / n, uy = up / n, uz = l.uz / n, sx = Math.sin(l.turn), cz = -Math.cos(l.turn), d = sx * ux + cz * uz; let fx = sx - ux * d, fy = -uy * d, fz = cz - uz * d; const q = Math.hypot(fx, fy, fz) || 1; fx /= q; fy /= q; fz /= q;
-      const rx = fy * uz - fz * uy, ry = fz * ux - fx * uz, rz = fx * uy - fy * ux, e = at.elements as unknown as number[];
-      e[0] = rx; e[1] = ry; e[2] = rz; e[4] = ux; e[5] = uy; e[6] = uz; e[8] = -fx; e[9] = -fy; e[10] = -fz; e[12] = l.x - origin.x; e[13] = l.y; e[14] = l.z - origin.z;
+      const rx = fy * uz - fz * uy, ry = fz * ux - fx * uz, rz = fx * uy - fy * ux, e = at.elements as unknown as number[], big = l.size;
+      e[0] = rx * big; e[1] = ry * big; e[2] = rz * big; e[4] = ux * big; e[5] = uy * big; e[6] = uz * big; e[8] = -fx * big; e[9] = -fy * big; e[10] = -fz * big; e[12] = l.x - origin.x; e[13] = l.y; e[14] = l.z - origin.z;
       mesh.matrix.copy(at); mesh.matrixWorldNeedsUpdate = true;
-      const high = FORMS[kind].ring; ring.set(l.x + ux * high, l.y + uy * high, l.z + uz * high);
+      const high = FORMS[kind].ring * big; ring.set(l.x + ux * high, l.y + uy * high, l.z + uz * high);
       // (The change waits for a clear step either way.)
       const far = Math.hypot(l.x - from.x, l.y - from.y, l.z - from.z) / lens; plain = model.only !== null ? model.only === 1 : far > PLAIN * (plain ? 0.94 : 1.06); const [a, b] = plain ? parts.plain : parts.near; mesh.geometry.setDrawRange(a, b - a);
       if (still && !plain) {
@@ -86,7 +86,7 @@ export function createLoadModel(kind: LoadKind, material: ShaderMaterial, shared
       if (!(Math.hypot(l.x - litX, l.z - litZ) < 6) || lay.distanceToSquared(light) > 1e-5) { litX = l.x; litZ = l.z; lay.copy(light); lit[0] = duneShade(l.x, l.z, light); lit[1] = 0.35 + Math.min(3, Math.abs(lit[0] - duneShade(l.x + 4, l.z, light)) * 0.5); }
       let turned = false; if (++beat % 3 === 0) for (let k = 0, j = 0; k < 11; k++) { if (k % 4 === 3) continue; if (Math.abs(e[k] - last[j]) > (l.rests ? 0.01 : 0.03)) turned = true; j++; }
       if (turned || beat < 3) for (let k = 0, j = 0; k < 11; k++) if (k % 4 !== 3) last[j++] = e[k];
-      if (far < 900) shade.show(e, l.x, l.y, l.z, REACH[kind], light, origin, ground, lit, turned || beat < 3); else shade.mesh.visible = false;
+      if (far < 900) shade.show(e, l.x, l.y, l.z, REACH[kind] * big, light, origin, ground, lit, turned || beat < 3); else shade.mesh.visible = false;
       if (dress) { ropes.show(l, hooks, ring, dress, from, origin, wind, ground, t, dt); if (ropes.mesh && !ropes.mesh.parent) group.add(ropes.mesh); }
       numbers.work = performance.now() - began;
     },

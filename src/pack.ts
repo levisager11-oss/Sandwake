@@ -9,6 +9,7 @@ import { createShade, type Shade } from "./net/shade";
 import { LEGS, sayRaider, sayWild, type Flying } from "./net/wild";
 import { become, down, fall, leave, PATIENCE, tell, type Hunter } from "./run/hunt";
 import { HOME, sight, whom, type Quarry } from "./run/prey";
+import { dared } from "./run/dares";
 import { DARTS, raidersOn, type Dart, type Pack, type Raid } from "./run/raiders";
 import { before, depth } from "./world/storm";
 
@@ -45,7 +46,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     r.pack = pack; pack.patience = PATIENCE + MORE * (Math.min(4, crew.shared.many) - 1); for (const q of r.raiders) { q.told = q.other = true; (q as Hunter).loose = true; }
     shades = r.raiders.map((q) => createShade(q as Hunter));
     // (So many darts are meant for each of them on this leg, by all raiders together: as many as if they flew alone.)
-    meant = raidersOn(crew.shared.seed, crew.shared.leg!.n) > 1 ? 2 * (DARTS - 1) : DARTS;
+    { const { seed, leg } = crew.shared; meant = dared(raidersOn(seed, leg!.n), leg!.danger, seed, leg!.n) > 1 ? 2 * (DARTS - 1) : DARTS; }
   }
   const leg = (): number => crew.shared.leg!.n, prey = (i: number): string => crew.shared.prey[i] ?? "", mover = (i: number): string => prey(i) || crew.keeper;
   const flightOf = (p: Person): Flight | null => p.me ? o.flight() : p.friend?.there ? p.friend.f : null;

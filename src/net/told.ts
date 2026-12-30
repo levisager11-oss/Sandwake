@@ -1,4 +1,6 @@
 // What comes over the net may be anything. Here everything that is told about a pilot and about the journey is looked at before it is believed.
+import type { Offer } from "../run/journey";
+import { ASKS } from "../run/tasks";
 import type { Doing, Entry, Facts, Leg, Shared, Spot } from "../run/together";
 import { LOADS, take as takeLoad, type LoadKind } from "../run/load";
 
@@ -20,6 +22,8 @@ const whole = (v: unknown, lo: number, hi: number): v is number => number(v, lo,
 const id = (v: unknown): v is string => typeof v === "string" && v.length < 65;
 const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= MOST && v.every(id);
 const spot = (v: unknown): v is Spot => Array.isArray(v) && v.length === 2 && number(v[0], -WORLD, WORLD) && number(v[1], -WORLD, WORLD);
+/** A way to a haven, how dangerous, and the number of what it asks for. */
+const offer = (v: unknown): v is Offer => Array.isArray(v) && v.length === 4 && spot([v[0], v[1]]) && whole(v[2], 0, 2) && whole(v[3], 0, ASKS.length - 1);
 const sums = (v: unknown, hi: number): v is Record<string, number> => typeof v === "object" && !!v && !Array.isArray(v) && Object.keys(v).length <= 2 * MOST && Object.entries(v).every(([k, n]) => id(k) && number(n, 0, hi));
 
 export function takeSaid(told: unknown): Said | null {
@@ -37,10 +41,10 @@ export function takeSaid(told: unknown): Said | null {
 
 function takeLeg(told: unknown): Leg | null {
   if (typeof told !== "object" || !told) return null;
-  const { n, to, from, x, z, heading, gap, haste, began, great } = told as Record<string, unknown>;
-  if (!whole(n, 1, 1e4) || !spot(to) || !(from === null || spot(from)) || !number(x, -WORLD, WORLD) || !number(z, -WORLD, WORLD) || !number(heading, -7, 7) || !number(gap, 0, 1e5) || !number(haste, 0.1, 9) || !number(began, 0, 1e8)) return null;
+  const { n, to, from, x, z, heading, gap, haste, began, great, pick, danger, ask } = told as Record<string, unknown>;
+  if (!whole(n, 1, 1e4) || !spot(to) || !(from === null || spot(from)) || !number(x, -WORLD, WORLD) || !number(z, -WORLD, WORLD) || !number(heading, -7, 7) || !number(gap, 0, 1e5) || !number(haste, 0.1, 9) || !number(began, 0, 1e8) || !whole(pick, 0, 4) || !whole(danger, 0, 2) || !whole(ask, 0, ASKS.length - 1)) return null;
   const g = great as Record<string, unknown> | null; if (g !== null && (typeof g !== "object" || !LOADS.includes(g.kind as LoadKind) || !number(g.worth, 0, 1e5) || !ids(g.who) || !(g.who as string[]).length)) return null;
-  return { n, to, from, x, z, heading, gap, haste, began, great: g && { kind: g.kind as LoadKind, worth: g.worth as number, who: [...g.who as string[]] } };
+  return { n, to, from, x, z, heading, gap, haste, began, great: g && { kind: g.kind as LoadKind, worth: g.worth as number, who: [...g.who as string[]] }, pick, danger: danger as Leg["danger"], ask };
 }
 const entry = (v: unknown): v is Entry => { if (typeof v !== "object" || !v) return false; const { what, who, by, leg } = v as Record<string, unknown>; return (what === "rescue" || what === "lost" || what === "load") && id(who) && (by === undefined || id(by)) && whole(leg, 1, 1e4); };
 
@@ -49,7 +53,7 @@ export function takeShared(told: unknown): Shared | null {
   const s = told as Record<string, unknown>, leg = s.leg === null ? null : takeLeg(s.leg);
   if (s.leg !== null && !leg || !whole(s.epoch, 1, 1e6) || !number(s.age, 0, 1e8) || !number(s.t, 0, 1e8) || !STAGES.includes(s.stage as Shared["stage"]) || !whole(s.seed, 0, 1e9) || !number(s.hour, 0, 24) || !number(s.dawn, 0, 1e8)) return null;
   if (!number(s.come, -1e5, 1e7) || !number(s.pace, 0, 1) || !whole(s.many, 0, MOST) || !number(s.until, 0, 1e8) || !number(s.stood, 0, 1e8) || typeof s.storms !== "boolean" || !number(s.raged, 0, 1e8) || !number(s.calm, 0, 1e8)) return null;
-  if (!ids(s.crew) || !ids(s.came) || !ids(s.downs) || !ids(s.lost) || !Array.isArray(s.saved) || s.saved.length > 64 || !s.saved.every(id) || !Array.isArray(s.offers) || s.offers.length > 5 || !s.offers.every(spot) || !ids(s.prey) || s.prey.length > 2) return null;
+  if (!ids(s.crew) || !ids(s.came) || !ids(s.downs) || !ids(s.lost) || !Array.isArray(s.saved) || s.saved.length > 64 || !s.saved.every(id) || !Array.isArray(s.offers) || s.offers.length > 5 || !s.offers.every(offer) || !ids(s.prey) || s.prey.length > 2) return null;
   if (!sums(s.got, 1e7) || !sums(s.tally, 1e8) || !sums(s.seats, 9) || !Array.isArray(s.log) || s.log.length > 12 || !s.log.every(entry)) return null;
   const load = s.load === null ? null : takeLoad(s.load); if (s.load !== null && !load || typeof s.home !== "boolean") return null;
   if (!leg && (s.stage === "flies" || s.stage === "haven")) return null;

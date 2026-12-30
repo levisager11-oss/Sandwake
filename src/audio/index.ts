@@ -2,6 +2,7 @@
 // wingbeat is exactly the one you see.
 import type { FindKind } from "../world/places";
 import type { Flight, Happening } from "../flight/flight";
+import type { FreightEvent } from "../run/freight";
 import type { RaidEvent } from "../run/raiders";
 import { createFootsteps, drops, type Foot } from "./foot";
 import { createHaulSound, toll, type Way } from "./haul";
@@ -74,6 +75,8 @@ export interface Sound {
   ropes(own: number, other: number, dt: number): void;
   /** One of those ropes tears; `far` 0: one's own. */
   tears(far: number, side: number): void;
+  /** What is on board stirs: glass clinks or breaks, an animal breathes, snorts, kicks. */
+  freight(e: FreightEvent): void;
   /** The sea closes over one's head. */
   wash(): void;
   /** Somebody in the room says something: `voice` 0 to 5 (more people than that get one of the same, a little higher or lower), `far` away (m), -1 left to 1 right. Gives back how many seconds it lasts; 0 if it is not heard, or somebody else is speaking just now. */
@@ -318,6 +321,16 @@ export function createSound(): Sound {
       puff(r, 0.85 * near, 95, 190, 70, 1.7, 0.8, 0, to0); puff(r, 0.30 * near, 420, 700, 260, 1.5, 0.9, 0.05, to0); for (let k = 0; k < 7; k++) knock(r, between(0.012, 0.035) * near, between(120, 190), 0.10, 0.12 + 0.19 * k + between(0, 0.09));
       thump(r, 1.1 * near, 62, 27, 1.5, 1.42); thump(r, 0.5 * near, 39, 24, 2.6, 1.46); knock(r, 0.09 * near, 88, 0.5, 1.42);
       for (let k = 0; k < 6; k++) puff(r, 0.075 * near / (1 + 0.35 * k), between(2600, 3400), between(4200, 5600), 2300, between(0.8, 1.5), 0.6, 1.6 + 0.62 * k, to0);
+    },
+    freight({ type, hard }) {
+      const r = heard(); if (!r) return;
+      // Thin glass in straw: a few high tones, never the same. What breaks falls apart after the blow.
+      if (type === "clinks") { for (let i = 0; i < 2 + Math.round(3 * hard); i++) knock(r, (0.012 + 0.045 * hard) / (1 + 0.4 * i), between(1900, 3700), between(0.10, 0.24), i * between(0.03, 0.07)); knock(r, 0.02 + 0.03 * hard, between(240, 330), 0.05); }
+      else if (type === "breaks") { puff(r, 0.35 + 0.5 * hard, 5200, 7800, 2600, 0.16, 0.8); for (let i = 0; i < 6 + Math.round(5 * hard); i++) knock(r, (0.05 + 0.05 * hard) / (1 + 0.25 * i), between(2100, 5200), between(0.08, 0.2), 0.02 + i * between(0.025, 0.06)); }
+      // Air through a large nose, in and out, quicker and higher the more it is frightened.
+      else if (type === "breathes") { const v = 0.05 + 0.20 * hard, len = 0.75 - 0.35 * hard; puff(r, v * 0.7, 420 + 260 * hard, 700 + 380 * hard, 360, len * 0.8, 1.1); puff(r, v, 330 + 160 * hard, 250, 150, len, 0.9, len * 0.9); }
+      else if (type === "stirs") { for (let i = 0; i < 2; i++) puff(r, 0.5 + 0.3 * hard, 900, 1500, 260, 0.22, 0.8, i * 0.27); for (let i = 0; i < 4; i++) { knock(r, 0.08, between(150, 230), 0.09, 0.1 + i * 0.14); puff(r, 0.16, 700, 1200, 500, 0.08, 1.2, 0.1 + i * 0.14); } }
+      else { thump(r, 0.55 + 0.4 * hard, 130, 44, 0.24); for (let i = 0; i < 4; i++) knock(r, 0.15 - 0.025 * i, between(170, 330), 0.14, i * 0.035); }
     },
     wash() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 1.1, 300, 2200, 240, 1.3, 0.35); puff(r, 0.8, 1800, 4200, 500, 1.6, 0.5, 0.15); thump(r, 0.7, 70, 26, 0.9); puff(r, 0.5, 240, 150, 90, 2.0, 0.8, 0.5); },
     crack() { const r = rig; if (!r || !s.on || quiet) return; puff(r, 0.95, 2600, 5200, 900, 0.07, 0.8); puff(r, 0.4, 700, 300, 160, 0.5, 1.2, 0.03); thump(r, 0.5, 170, 52, 0.16); },

@@ -21,6 +21,8 @@ import { ladderOf } from "../src/world/ladders";
 import { nearestStone } from "../src/world/places";
 import type { Near } from "../src/world/rocks";
 import { lead } from "../src/world/storm";
+import { hasten } from "../src/run/dares";
+import { darkOn, haste, NIGHTFALL } from "../src/run/journey";
 import { SLOW } from "../src/run/together";
 import { createLossy } from "./lossy";
 
@@ -89,6 +91,8 @@ const same = (g: ReturnType<typeof games>): void => {
 describe("whole journeys together", () => {
   it("two fly three legs: the same havens, the same storm, the same points", () => {
     const g = games(2, { delay: 90, jitter: 40, loss: 0.05 }), [a, b] = g.all; g.run(2);
+    // (Three legs in a row: on the safe way, for that is what practice pilots survive.)
+    g.choose = (q) => { if (!q.convoy.fixed) q.convoy.improve(q.convoy.offers[0]); q.convoy.vote(0); };
     expect(b.convoy.begin({ ...g.start, heading: 1 })).toBe(false); expect(a.convoy.begin({ ...g.start, heading: 1 })).toBe(true);
     let far = 0, legs = 0;
     for (let k = 0; k < 900 && a.crew.shared.stage !== "over" && (a.crew.shared.leg?.n ?? 0) < 4; k++) {
@@ -119,6 +123,21 @@ describe("whole journeys together", () => {
     const g = games(3), [a, b, c] = g.all; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.run(20); for (let i = 0; i < 3; i++) g.instead.set(i, () => ({ x: 0.2, y: -1, beat: 0, fold: 1 }));
     g.run(60, () => g.all.every((q) => q.crew.shared.stage === "over")); for (const q of [a, b, c]) { expect(q.crew.shared.stage).toBe("over"); expect(q.crew.shared.log).toEqual([]); } g.run(1); same(g);
   }, 60000);
+
+  it("four take a crazy way: the same storm, never nearer than today, the same raiders, mission, clock and night in all four games; each their own strong part", () => {
+    const g = games(4, { delay: 110, jitter: 60, loss: 0.07 }), [a] = g.all; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); let pick = -1;
+    g.choose = (q) => { if (!q.convoy.fixed) q.convoy.improve(q.convoy.offers[0]); pick = q.crew.shared.offers.findIndex((o) => o[2] === 2); q.convoy.vote(pick); };
+    g.run(420, () => a.crew.shared.leg!.n === 2); g.run(3); const leg = a.crew.shared.leg!; expect(leg).toMatchObject({ n: 2, danger: 2, pick }); expect(leg.gap).toBeGreaterThanOrEqual(750); expect(leg.haste).toBeCloseTo(haste(1) * hasten(2, "friends"), 6);
+    const dark = darkOn(a.crew.shared.seed, 2, 2); if (dark) { expect(a.crew.shared.hour).toBe(NIGHTFALL); expect(a.crew.shared.dawn).toBeGreaterThan(100); }
+    g.run(40); expect(g.all.map((q) => q.course.way!.task)).toEqual(g.all.map(() => a.course.way!.task)); expect(a.course.way!.task.type).not.toBe("carry"); expect(a.course.way!.task.type).not.toBe("rope");
+    for (const q of g.all) {
+      expect(q.course.way!.danger).toBe(2); expect(!!q.course.way!.dark).toBe(dark); expect(q.course.run.rules.haste).toBeCloseTo(leg.haste, 6); expect(q.course.raid!.raiders.length).toBe(1); expect(Math.abs(q.course.freight!.since - a.course.freight!.since)).toBeLessThan(0.2);
+      const at = q.course.run.goal, s = lead(q.course.run.storm, at.x, at.z), t = lead(a.course.run.storm, at.x, at.z); expect(Math.abs(s - t)).toBeLessThan(8);
+    }
+    // (Whoever comes down on the table by themselves gets something for it, and that is theirs.)
+    g.all.forEach((q, i) => g.instead.set(i, () => { const r = q.course.run; Object.assign(q.f, { x: r.goal.x + 9 * i - 13, z: r.goal.z, y: r.goal.top + q.f.spec.stand + 0.2, vx: 0, vy: 0, vz: 0, roll: 0, pitch: 0 }); return { x: 0, y: 0, beat: 0, fold: 0 }; })); g.run(4);
+    for (const q of g.all) { expect(q.convoy.doing).toBe("arrived"); expect(q.course.won).toBe(a.course.won); expect(q.course.won).not.toBe(null); expect(q.course.earned).toBeGreaterThan(500); }
+  }, 120000);
 
   it("whoever stands in the haven can fly out again, and lands again for the same points", () => {
     const g = games(2), [a, b] = g.all; g.run(2); a.convoy.begin({ ...g.start, heading: 1 }); g.instead.set(1, (q) => q.f.above > 200 ? null : { x: 0.6, y: 0.2, beat: 1, fold: 0 });

@@ -112,7 +112,7 @@ export function fall(raid: Raid, h: Hunter): void {
 function lookOut(raid: Raid, h: Hunter, run: Run, f: Flight): void {
   const e = h.f, { eyes } = h;
   eyes.follow(e.x, e.z);
-  const range = noticed(f, run.rock), hidden = run.inside > 0.12 && h.far > 90;
+  const range = noticed(f, run.rock) * (run.rules.quiet ?? 1), hidden = run.inside > 0.12 && h.far > 90;
   h.sees = !run.end && !hidden && h.far < range && eyes.free(e.x, e.y, e.z, f.x, f.y + 1, f.z);
   // A folded aircraft on the sand is a rock among rocks, and somebody who keeps still beside it is nothing at all.
   if (raid.stirs !== null && (raid.stirs < 0.5 || h.far > 420 || raid.pack)) h.sees = false;

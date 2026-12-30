@@ -22,12 +22,13 @@ import type { Craft as Model } from "./render/craft";
 import type { SailId } from "./render/craft/sails";
 import type { LandscapeStage } from "./render/stage";
 import { createTrails } from "./render/trails";
-import { wayTo } from "./run/journey";
+import { wayOf, type Offer, type Way } from "./run/journey";
 import { canLeave } from "./run/afoot";
 import { again, BURNS } from "./run/together";
 import { called, createCrewUi, type Mate, type Row } from "./ui/crew";
 import { createSignalUi } from "./ui/signals";
 import { C, inRow } from "./ui/crew-texts";
+import { T } from "./ui/texts";
 import type { HavenUi } from "./ui/haven";
 import { createMeeting } from "./ui/meeting";
 import { later } from "./world/day";
@@ -272,16 +273,18 @@ export function createCompany(o: {
   function ask(): void {
     const s = crew!.shared, v = convoy!, { f } = o.own(), key = s.seed + "/" + s.leg!.n, here = havenAt(s.leg!.to);
     if (!here || o.havenUi.open) return;
-    if (!v.fixed) { if (asked !== key + "a" && v.offers.length) { asked = key + "a"; o.havenUi.gains(here.name, v.offers, (c) => { v.improve(c); }, SPECS[o.own().kind].name); } }
+    if (!v.fixed) { if (asked !== key + "a" && v.offers.length) { asked = key + "a"; o.havenUi.gains(here.name, v.offers, (c) => { v.improve(c); }, SPECS[o.own().kind].name, o.course.won); } }
     else if (v.voted < 0 && s.offers.length && asked !== key + "b") {
-      asked = key + "b"; const list = s.offers.map((at) => havenAt(at)).filter((h) => !!h).map((h) => { const w = wayTo(h, here.x, here.z, f.spec.takes), g = crew!.people.size > 1 ? greatOn(s, [h.x, h.z]) : null; return g ? { ...w, great: g.kind } : w; });
-      o.havenUi.ways(here.x, here.z, s.leg!.heading, list, (w) => { v.vote(list.indexOf(w)); });
+      asked = key + "b"; const list = s.offers.flatMap((at, n): Way[] => { const h = havenAt([at[0], at[1]]), g = greatOn(s, at); if (!h || g && crew!.people.size < 2) return []; const w = wayOf(h, n, at, s.seed, s.leg!.n + 1, here, f.spec.takes); return [g ? { ...w, great: g.kind, pays: g.worth } : w]; });
+      o.havenUi.ways(here.x, here.z, s.leg!.heading, list, (w) => { v.vote(w.n); });
     }
   }
+  /** What somebody is for, in two words: two ways may lead to the same haven. */
+  const voted = ([x, z, danger]: Offer): string | undefined => { const h = havenAt([x, z]); return h ? h.name + (danger ? ", " + T[`danger${danger}`] : "") : undefined; };
   function rows(): Row[] {
     const s = crew!.shared, haven = s.stage === "haven";
     return [...crew!.people.values()].filter((p) => p.seat >= 0).sort((a, b) => a.seat - b.seat).map((p) => {
-      const d = p.facts.leg === s.leg!.n ? p.facts.doing : "flies", choice = p.facts.leg === s.leg!.n && s.offers[p.facts.vote] ? havenAt(s.offers[p.facts.vote])?.name : undefined;
+      const d = p.facts.leg === s.leg!.n ? p.facts.doing : "flies", choice = p.facts.leg === s.leg!.n && s.offers[p.facts.vote] ? voted(s.offers[p.facts.vote]) : undefined;
       return { name: p.name, seat: p.seat, done: !p.facts.inside && (haven ? p.facts.fixed && !!choice : d === "arrived"), state: p.facts.inside ? C.inside : choice ?? (haven && p.facts.fixed ? C.whither : d === "arrived" || haven ? C.arrived : d === "lost" ? C.lost : d === "down" ? C.down : d === "rides" ? C.rides.replace("*", name(crew!.people.get(p.facts.of))) : C.flies) };
     });
   }

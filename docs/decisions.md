@@ -569,3 +569,45 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **`loud`** on every flight, 0 to 1: beating below seventy metres, the lower the louder; hard touches; hanging is a tenth of it.
 - **Its body:** shingles of steamed wood, short arms with cloth stained rust-red, seven long feathers a side that open when it hangs, a slate fan with a black bar that is broader than the body is long. **Its cabin** is a basket with an open front, for one has to see what lies below. Fourteen beads on a wire are the seconds it can still hang: the strain of the wings, read as what one wants to know.
 - **Five people brought home** earn it (`saved`). Its badge is the thirty-first; until then a test had held them to thirty for Toki's list.
+
+
+## 1.4: the ways (from 2026-12-30)
+
+- **Before anything was changed, today's numbers were written down** (`tests/ways-before.json`): what two hundred journeys of twelve legs are offered, with storm, raiders, cargo and pay; fifteen whole journeys through the course; sixteen of friends; eight days of the daily run. The way with one claw is still that game, number for number (`tests/safe.test.ts`). Of the ways there have always been it is the most open one.
+- **The other two** lead through the wildest land in reach (rock on the way, gorges, bays, lava; a little luck, so that it is not always the same haven), never twice the same mission running. Where there is only one other haven both lead there.
+- **What makes a way dangerous is the storm, and it had to become much faster than planned.** The practice pilots showed why: whoever the storm has caught up with rides its bow wave (13 m/s) as fast as it comes, and pays for that only when it is time to land. With a storm that was 10 % faster, nine crazy ways in ten were survived. The table as it is now (`src/run/dares.ts`):
+
+| | Safe | Hard | Crazy |
+|---|---|---|---|
+| Pay for cargo and mission | × 1 | × 1.7 | × 3 |
+| Lead over the storm | as ever | × 0.85 | × 0.65 (with friends never below 750 m) |
+| Pace of the storm | as ever | × 1.33 (planned: as ever) | × 1.6 (planned: × 1.1) |
+| Raiders | as ever | six legs in ten | always, two from the fourth leg on |
+| Besides | | | a strong part; nearly every second one at nightfall |
+
+- **A hundred real flights of each danger** (`tests/waygames.ts`: the Heron, second to seventh leg, the practice pilot made a little careless: never quite straight on, looks the wrong way for some seconds once a minute, gets out of the way of every second dart), with the landing:
+
+| | Safe | Hard | Crazy |
+|---|---|---|---|
+| Landed | 93 of 100 | 83 | 51 |
+| Lead over the storm on landing, on average | 2960 m | 630 m | 400 m inside it |
+| Hull left | 98 % | 85 % | 55 % |
+| Points for flying, of those who landed | 1610 | 2090 | 3130 (the edge of the storm is daring) |
+| What the card promises, on average | 920 | 3080 | 4850 |
+| All in all per leg, crashes counted, missions four fifths whole | 2400 | 3900 | 5200 |
+
+- In the tests two hundred legs of each go through the same in numbers alone (`tests/dares.test.ts`), for all five aircraft: safe 97 of 100, hard 85 to 95, crazy 48 to 71, and crazy brings a fifth to a half more than safe on average (they do not know that the edge of the storm brings points).
+- **Every aircraft has its own storm on a dangerous way** (`WINGS`): over ten kilometres the Shrike is a quarter faster than the Lammer. The Lammer has the nearer storm, but only half as much of its haste. Forty real flights each on crazy ways: Lammer 53 of 100 landed, Shrike 53, Fulmar 62, the Swift 44 and 68 on either side of its number. Something on a rope, and flying with friends, take some of the haste away as well: there the slowest has to get through.
+- **What missions are worth** is worked out by the kilometre (90, and up to 60 more where all is rock), not by what plain cargo brings: then × 1.7 or × 3. A card with three claws promises four to five times what one with one claw does. The Shrike gets half, as for everything.
+- **One way of the three carries plain cargo: the safe one.** Hard and crazy always ask for something, each for something else.
+- **Medicine and ice** lose their worth evenly, second by second, on the ground too. At an ordinary pace (42 m/s) 55 % arrive on a hard way, 50 % on a crazy one; whoever is quick has more. With friends it goes by the clock of all. Ice is a cargo of its own on the card and the plate, though it hangs under the wings like anything urgent.
+- **Glass** minds jolts, not speed: what presses one down changes by more than its weight within a moment. Calm flying never breaks any, with any of the five; a dive that is caught hard costs a tenth to a third. From six tenths on one hears it clink.
+- **The animal** is frightened by falling faster than 13 m/s, by leaning farther than 43 degrees, by dust and ash, by a raider within 700 m and by every blow, and grows calm again in some twenty seconds. From 0.6 on it kicks: it scrapes and snorts, 0.8 s later the stick is pushed for less than half a second, never lower than 12 m and never while one is helped down.
+- **A load on a rope for one alone** (`src/run/tow.ts`, on top of `load.ts`): a smaller bell or mast on 26 m of rope. It stands beside the nose on the table and comes along as soon as one is up. The drum gives rope but never tears. What is caught behind a rock for more than a second is hauled over it, and that costs an eighth of its worth: otherwise somebody who turned round the haven's own rock hung there for good. What it strikes costs worth from 2.6 m/s on, on the haven's table from 5.5 m/s on; if one stands on the table while it hangs over the rim, half is paid. Not to or from the canyon and the coast, as with the great load.
+- **With friends nobody has a load on a rope of their own:** they have the great load, which has become a fourth card, without claws. It leads where it always did, and brings what it always did.
+- **How whole a mission is** shows as its sign beside the marks with a short line under it, also from the cabin. On the crates under the wings nothing is seen: that belongs to the aircraft's models.
+- **At nightfall:** the picture goes black for a moment and it is 20:12. With friends that is the group's hour from then on.
+- **After a crash on a crazy way** the next journey has its first haven nearer (3 to 6 km instead of 8, wherever it lies), and there the mark is on the crazy way already.
+- **Strong parts** are drawn by the journey's dice, shown above the three things one can choose from in the haven. *Cat's feet:* whoever lands at up to 26 m/s stands. *Storm skin* also counts while one is tied down. *Quiet wings* halve the distance from which one is noticed (`run.rules.quiet`: the whale can ask for the same number).
+- **The daily run** has all of it from 1 March 2027 on (`WAYS_FROM` in `src/run/day.ts`). What a way asks for goes by the haven, not by where one stands on its table: so it is the same for all.
+- **Left out:** a passage hardly wider than the wings (there is nothing yet that shows one where it is, or makes one fly through it), and the find on hard ways (the lost loads beside the flares will be that).

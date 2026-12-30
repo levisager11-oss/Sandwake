@@ -28,7 +28,11 @@ export const FIRST = 9500, MORE = 900, LEAD = 750;
 export const HOLDS = 32;
 
 /** What a journey has changed about the rules: 1 each is how it is without. */
-export interface Rules { tough: number; dare: number; surf: number; rough: number; haste: number }
+export interface Rules {
+  tough: number; dare: number; surf: number; rough: number; haste: number;
+  /** What strong parts do (see dares.ts), if one has them: the share of its harm the storm still does inside, the share of the way from which one is noticed, and that no landing harms anything. */
+  skin?: number; quiet?: number; feet?: true;
+}
 export const PLAIN: Rules = { tough: 1, dare: 1, surf: 1, rough: 1, haste: 1 };
 
 /** "left": the player has had enough and went back to the title. */
@@ -196,7 +200,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     mine.x = clamp(mine.x + felt.x, -1, 1); mine.y = clamp(mine.y + felt.y, -1, 1);
     // Sand in every joint: the wings tire, the hull suffers.
     f.strain = Math.min(1, f.strain + 0.035 * run.inside * dt);
-    run.hull -= run.inside * dt / (HOLDS * tough);
+    run.hull -= run.inside * dt / (HOLDS * tough) * (run.rules.skin ?? 1);
     run.harm = run.inside * dt / HOLDS;
     run.caught += run.inside * dt;
   }
@@ -238,6 +242,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
     const e = f.events[i];
     if (e.type !== "touch") continue;
     if (home) run.touch = Math.max(run.touch, e.hard);
+    if (run.rules.feet) continue;
     if (e.hard > 6 * f.spec.sturdy) { run.hull -= (e.hard - 6 * f.spec.sturdy) * 0.05 / tough; spoil(run.score); }
     if (e.hard > 2.5) run.harm += (e.hard - 2.5) * 0.06;
   }
