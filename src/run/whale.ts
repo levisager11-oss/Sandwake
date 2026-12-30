@@ -33,7 +33,7 @@ export interface Mind {
   mood: Mood; /** For how long (s); and its own clock, by which it breathes and beats its fluke. */ been: number; t: number;
   /** Where its nose is, which way it goes, how fast (m/s) and in which bend (1/m); how deep its middle swims (m) and how high its wave is. */
   x: number; z: number; way: number; speed: number; bend: number; deep: number; high: number; trail: Trail;
-  /** Where it wants to go; how far it wants to turn there (radians), and until when that holds (s): it looks ahead ten times a second. */ goal: { x: number; z: number }; turns: number; looks: number; /** While it is after somebody: how fast it has to be for that (m/s). */ hurry: number; /** Somebody is so near that it stays down. */ shy: boolean;
+  /** Where it wants to go; how far it wants to turn there (radians), and until when that holds (s): it looks ahead ten times a second. */ goal: { x: number; z: number }; turns: number; looks: number; /** While it is after somebody: how fast it has to be for that (m/s). */ hurry: number; /** Somebody is so near that it stays down. */ shy: boolean; /** For how long it has been on its way to its goal (s). */ lost: number;
   /** Whom it is after ("": nobody), and how much it has had of the noise: from 0 to 1. How long it has been quiet near it (s), and for how long it wants nothing more to do with anybody. */
   prey: string; heat: number; hush: number; sated: number;
   /** How it bursts out of the sand, and when it has closed its mouth on somebody (s after it has broken out; Infinity: it has not). */
@@ -67,15 +67,19 @@ export const NOON = [10.7, 14.4] as const;
 const FOLLOWS = 1000, TRUSTS = 9;
 
 export function newMind(home: Home, seed: number, x: number, z: number, way: number): Mind {
-  return { home, seed, mood: "roams", been: 0, t: rand2(seed, 1, 1104) * 100, x, z, way, speed: ROAMS, bend: 0, deep: HIDDEN, high: 0, trail: newTrail(x, z, way), goal: { x: home.x, z: home.z }, turns: 0, looks: 0, hurry: COMES, shy: false, prey: "", heat: 0, hush: 0, sated: 0, leap: null, shut: Infinity, ridden: 0, stirred: 0, epoch: 1, events: [] };
+  return { home, seed, mood: "roams", been: 0, t: rand2(seed, 1, 1104) * 100, x, z, way, speed: ROAMS, bend: 0, deep: HIDDEN, high: 0, trail: newTrail(x, z, way), goal: { x: home.x, z: home.z }, turns: 0, looks: 0, hurry: COMES, shy: false, lost: 1e9, prey: "", heat: 0, hush: 0, sated: 0, leap: null, shut: Infinity, ridden: 0, stirred: 0, epoch: 1, events: [] };
 }
 export function become(m: Mind, mood: Mood): void { m.mood = mood; m.been = 0; if (mood !== "bursts") { m.leap = null; m.shut = Infinity; } if (mood === "roams" || mood === "rests") { m.prey = ""; wander(m); } m.hush = 0; }
 /** How loud somebody is to it, 0 to 1. */
 export function noise(m: Mind, h: Heard): number { return h.spared ? 0 : h.loud * max(0, 1 - hypot(h.x - m.x, h.z - m.z) / (HEARS * h.quiet)) ** 0.8; }
 
-/** Where to next: always somewhere else round where it lives. */
-function wander(m: Mind): void {
-  const { home: { x, z, far, yard } } = m, n = Math.floor(m.t * 1000) % 100003, from = atan2(m.x - x, z - m.z), a = from + (rand2(m.seed, n, 1105) < 0.5 ? -1 : 1) * (0.5 + 0.9 * rand2(m.seed, n, 1106)), r = yard + 260 + (far - yard - 260) * rand2(m.seed, n, 1107); m.goal.x = x + sin(a) * r; m.goal.z = z - cos(a) * r;
+/** Where to next: always somewhere else round where it lives, not straight through what stands in the way. (`w` left out: as soon as it thinks again.) */
+function wander(m: Mind, w?: Waters): void {
+  const { home: { x, z, far, yard } } = m; if (!w) { m.lost = 1e9; return; } m.lost = 0; let most = -Infinity;
+  for (let k = 0; k < 14; k++) {
+    const n = Math.floor(m.t * 1000) % 100003 + k * 7, from = atan2(m.x - x, z - m.z), a = from + (rand2(m.seed, n, 1105) < 0.5 ? -1 : 1) * (0.3 + 1.0 * rand2(m.seed, n, 1106)), r = yard + 260 + (far - yard - 260) * rand2(m.seed, n, 1107), gx = x + sin(a) * r, gz = z - cos(a) * r, l = hypot(gx - m.x, gz - m.z); let free = min(200, w.clear(gx, gz)); for (const u of [0.25, 0.5, 0.75]) free = min(free, w.clear(m.x + (gx - m.x) * u, m.z + (gz - m.z) * u) + 90);
+    const good = free + min(l, 1800) * 0.04 - k * 2; if (good > most) { most = good; m.goal.x = gx; m.goal.z = gz; }
+  }
 }
 
 // --- Thinking -----------------------------------------------------------------------------------------
@@ -106,8 +110,8 @@ export function think(m: Mind, all: readonly Heard[], w: Waters, hour: number, d
     const p = aim(m, prey, w); if (p) { m.leap = p; const { prey: who } = m; become(m, "bursts"); m.leap = p; m.prey = who; m.events.push("swells"); }
     return;
   }
-  follows(m, all, dt); naps(m, all, hour);
-  if (hypot(m.goal.x - m.x, m.goal.z - m.z) < (m.mood === "leads" ? hypot((m.home.gate ?? m.home).x - m.goal.x, (m.home.gate ?? m.home).z - m.goal.z) < 1 ? 80 : 0 : 170)) { if (m.mood === "leads") { /* There it turns away: they have to go on by themselves. */ become(m, "roams"); m.sated = 40; const { home: h } = m, a = atan2(m.goal.x - h.x, h.z - m.goal.z) + 0.9; m.goal.x = h.x + sin(a) * (h.yard + 1500); m.goal.z = h.z - cos(a) * (h.yard + 1500); m.events.push("home"); } else wander(m); }
+  follows(m, all, dt); naps(m, all, hour); if (m.mood === "roams" && (m.lost += dt) > 150) wander(m, w);
+  if (hypot(m.goal.x - m.x, m.goal.z - m.z) < (m.mood === "leads" ? hypot((m.home.gate ?? m.home).x - m.goal.x, (m.home.gate ?? m.home).z - m.goal.z) < 1 ? 80 : 0 : 170)) { if (m.mood === "leads") { /* There it turns away: they have to go on by themselves. */ become(m, "roams"); m.sated = 40; const { home: h } = m, a = atan2(m.goal.x - h.x, h.z - m.goal.z) + (turnTo(m.way, atan2(m.goal.x - h.x, h.z - m.goal.z) + 0.9) > 0 ? 0.9 : -0.9); m.goal.x = h.x + sin(a) * (h.yard + 1500); m.goal.z = h.z - cos(a) * (h.yard + 1500); m.lost = 60; m.events.push("home"); } else wander(m, w); }
 }
 /** Where and how it has to break out to have somebody between its jaws who flies straight on; null: not here. */
 export function aim(m: Mind, h: Heard, w: Waters): Burst | null {
@@ -124,7 +128,7 @@ function follows(m: Mind, all: readonly Heard[], dt: number): void {
   if (!m.home.yard) return; const sn = sin(m.way), cs = cos(m.way), after = all.some((h) => { if (h.spared || h.sort !== "flies" || noise(m, h) > NOISE) return false; const dx = h.x - m.x, dz = h.z - m.z, a = dx * sn - dz * cs; return a < 120 && a > -FOLLOWS && abs(dx * cs + dz * sn) < 380 && h.above < 420; });
   if (m.mood === "roams") { m.stirred = after ? m.stirred + dt : max(0, m.stirred - 2 * dt); if (m.stirred > TRUSTS && !m.sated && hypot(m.home.x - m.x, m.home.z - m.z) > m.home.yard + 700) { become(m, "leads"); m.stirred = 0; m.events.push("leads"); } }
   else if (m.mood === "leads") { if (after || all.some((h) => hypot(h.x - m.x, h.z - m.z) < 1700)) m.stirred = 0; else if ((m.stirred += dt) > 22) { m.stirred = 0; become(m, "roams"); } }
-  if (m.mood === "leads") { const { home: h } = m, to = h.gate ?? h, a = atan2(m.x - h.x, h.z - m.z), g = atan2(to.x - h.x, h.z - to.z), off = turnTo(a, g); /* (Round the hollow, not through it.) */ if (abs(off) > 0.5 && hypot(m.x - h.x, m.z - h.z) < h.yard + 700 || abs(off) > 1.5) { const n = a + Math.sign(off) * 0.5, r = h.yard + 330; m.goal.x = h.x + sin(n) * r; m.goal.z = h.z - cos(n) * r; } else { m.goal.x = to.x; m.goal.z = to.z; } }
+  if (m.mood === "leads") { const { home: h } = m, to = h.gate ?? h, a = atan2(m.x - h.x, h.z - m.z), g = atan2(to.x - h.x, h.z - to.z), off = turnTo(a, g); /* (Round the hollow, not through it.) */ if (abs(off) > 0.5 && hypot(m.x - h.x, m.z - h.z) < h.yard + 700 || abs(off) > 1.5) { const n = a + Math.sign(off) * 0.5, r = h.yard + 260; m.goal.x = h.x + sin(n) * r; m.goal.z = h.z - cos(n) * r; } else { m.goal.x = to.x; m.goal.z = to.z; } }
 }
 /** At noon, while nobody is near enough to see how it gets there, it lies down in the sun. */
 function naps(m: Mind, all: readonly Heard[], hour: number): void {

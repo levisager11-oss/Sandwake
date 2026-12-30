@@ -9,9 +9,9 @@ import { placesNear, reachOf } from "./places";
 import { islandsNear } from "./rocks";
 
 /** The graveyard of whales; so near to its middle a living one swims round it, and nothing of its wave comes near enough to shake the bones (m); and as near as this to the one that lies apart from the others, on the crest. */
-export const GRAVEYARD = MIDDLE, YARD = 425; const APART = { x: MIDDLE.x + HERALD.x, z: MIDDLE.z + HERALD.z, r: 125 };
+export const GRAVEYARD = MIDDLE, YARD = 500; const APART = { x: MIDDLE.x + HERALD.x, z: MIDDLE.z + HERALD.z, r: 125 };
 /** Before the gate of jaws in the north: up to here it leads whoever follows it, and there it turns away. */
-export const BEFORE = ((): { x: number; z: number } => { const far = Math.hypot(GATE.x, GATE.z), k = (YARD + 95) / far; return { x: MIDDLE.x + GATE.x * k, z: MIDDLE.z + GATE.z * k }; })();
+export const BEFORE = ((): { x: number; z: number } => { const far = Math.hypot(GATE.x, GATE.z), k = (YARD + 80) / far; return { x: MIDDLE.x + GATE.x * k, z: MIDDLE.z + GATE.z * k }; })();
 /** So far from a haven's table it stays (m), so far from the foot of a rock, from anything else that lies in the sand, and from where the dunes end. */
 const HAVEN = 2600, ROCK = 45, THING = 40, BORDER = 450;
 /** As far as this it matters how far off something is (m). */
