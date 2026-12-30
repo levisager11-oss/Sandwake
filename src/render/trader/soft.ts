@@ -21,7 +21,7 @@ void main() {
   vec3 p = (uShip * vec4(aAt, 1.0)).xyz, eye = cameraPosition; float d = distance(p, eye); vKind = aMore.w; vOn = aMore;
   if (vKind < 1.0) {
     // A star is never smaller than a point one can see.
-    float size = max(0.80 * sqrt(aMore.z), d * 0.0021 * min(1.0, 0.55 + 0.45 * aMore.z)); vec3 z = (eye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z)), y = cross(z, x); p += z * min(0.6, d * 0.02) + (x * aMore.x + y * aMore.y) * size; vOn.w = d;
+    float size = max(0.80 * sqrt(aMore.z), d * 0.0030 * min(1.0, 0.55 + 0.45 * aMore.z)); vec3 z = (eye - p) / d, x = normalize(cross(vec3(0.0, 1.0, 0.0), z)), y = cross(z, x); p += z * min(0.6, d * 0.02) + (x * aMore.x + y * aMore.y) * size; vOn.w = d;
   } else {
     // Up a little, and then away with the air that the ship meets: a long low veil behind it.
     bool steam = aMore.z < 0.0; float a = aMore.y, h = steam ? 1.6 * a : 10.0 * pow(a, 0.6), go = (steam ? 1.5 * a * a : 46.0 * a * a) * (0.35 + uWind.z); vec3 wind = turned(vec3(uWind.x, 0.0, uWind.y)), off = cross(wind, vec3(0.0, 1.0, 0.0));

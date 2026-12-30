@@ -231,7 +231,7 @@ export function createCourse(o: {
         journey.at = way.to; if (!given) journey.legs++; else if (!noted) own++; journey.hull = Math.min(1, r.hull + 0.25);
         // (What still hangs over the rim when one stands has to be pulled up by all who are there.)
         if (journey.cargo && tow && !stands(tow)) journey.cargo.state *= 0.5;
-        if (journey.cargo) { brought = broughtBy(way, journey.cargo, Math.max(0, won), fetched); if (brought > 0) load = journey.cargo.kind; }
+        /* (Whoever has given their cargo to the trader is still paid for whom they have fetched.) */ const c = journey.cargo ?? (fetched ? { ...way.cargo, worth: 0 } : null); if (c) { brought = broughtBy(way, c, Math.max(0, won), fetched); if (brought > 0 && journey.cargo) load = journey.cargo.kind; }
         journey.cargo = null; journey.last = numberOf(way.task); eager = bold && journey.legs === 1; bold = false;
         // At the end of a crazy way there is a part that no haven offers.
         if (way.danger === 2 && (!given || !noted)) { won0 = strongPart(journey, journey.legs); if (won0) journey.strong.push(won0); }

@@ -12,7 +12,7 @@ import { fresh, meet } from "../src/run/together";
 import { CRAFTS, SPECS } from "../src/flight/spec";
 import { createShip } from "../src/run/aboard";
 import { HELM, helmOf, LOOKOUT, newDeckLife, PORTER, SLEEPER, TRADER } from "../src/run/deckfolk";
-import { newJourney, offered, wayOf, type Cargo, type Journey, type Way } from "../src/run/journey";
+import { brings as journeyBrings, newJourney, offered, wayOf, type Cargo, type Journey, type Way } from "../src/run/journey";
 import { comesOn, crossing, roaming, waitsFor } from "../src/run/passage";
 import { freeRun, runStep } from "../src/run/run";
 import { bargain, givesOf, strike, WARES } from "../src/run/trade";
@@ -110,6 +110,7 @@ describe("the trade", () => {
       expect(had.length).toBeLessThanOrEqual(WARES.length);
     }
   });
+  it("whoever has traded their cargo away is still paid for the one they have fetched, and for nothing else", () => { const w = { task: { type: "rescue" }, cargo: cargo("cloth", 400), pays: 1500 } as unknown as Way; expect(journeyBrings(w, { ...w.cargo, worth: 0 }, 900, true)).toBe(1100); expect(journeyBrings(w, { ...w.cargo, worth: 0 }, 900, false)).toBe(0); });
   it("on a real journey somebody who takes the safe way always has something to give", () => { const h = havensNear(0, 0, 30000)[0], j = with_({ at: h, legs: 3 }), [o] = offered(j, h.x, h.z, 0), w = wayOf(havensNear(o[0], o[1], 10)[0], 0, o, j.seed, 4, h); j.cargo = w.cargo; expect(givesOf(j, w)?.what).toBe("cargo"); });
 });
 
