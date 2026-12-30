@@ -5,7 +5,7 @@ import { bodyOf } from "./flight/spec";
 import type { Flight } from "./flight/flight";
 import { createFlight } from "./flight/flight";
 import type { Crew, Person } from "./net/crew";
-import { hearWhale, sayWhale } from "./net/whale";
+import { falls, hearWhale, heeds, SILENT, sayWhale } from "./net/whale";
 import { type Flown, told } from "./render/measure";
 import { tellSwell } from "./render/sand";
 import type { LandscapeStage } from "./render/stage";
@@ -25,7 +25,6 @@ const RANGE = 4300, NEAR = 9500, BESIDE = 750;
 /** As near as this its body is made ready (m), so much with each picture (ms); and farther off than that nobody sees it. */
 const READY = 4600, WORKS = 3; const { atan2, cos, hypot, max, min, sin } = Math;
 /** Nothing heard of whoever thinks for it for so long (ms): somebody else begins to. */
-const SILENT = 2200;
 /** So long nobody has come to fetch whom it has swallowed (s): it spits them out. */
 const HOLDS = 16;
 
@@ -60,7 +59,7 @@ export function createWhales(o: {
   /** It has closed its mouth on one. `false`: nobody can take one in just now, and it spits one out at once. */ swallowed(): boolean; /** Whoever has taken one in has done so. */ taken(): boolean; dark(on: boolean): void; /** Nobody has taken one in: back into the air by itself. */ spits(): void;
 }): Whales {
   const { stage } = o, model = createWhaleModel(stage, o.sand, stage.numbers.quality), pict = newBody(), shown = newSwell(), was = new Float64Array(solid.at.length), waters: Waters = { land: o.land, clear, deep: deepSand }; stage.scene.add(model.group); stage.over.add(model.over);
-  let mind: Mind | null = null, scar: Scar | null = null, called = false, by = "", spoke = -Infinity, leg = "", met = -1, asks: Where | null = null, inside = 0, held = false, clock = 0, rode: Walker | null = null, breath = 0, peeked = false, said = 0, swung = 0; const stand: Stand = { s: 0, r: 0, y: 0 }, two: Stand = { s: 0, r: 0, y: 0 }, p = { x: 0, y: 0, z: 0 }, own: Heard = { who: "me", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, above: 0, loud: 0, quiet: 1, sort: "flies" }, ears: Heard[] = [];
+  let mind: Mind | null = null, scar: Scar | null = null, called = false, by = "", spoke = -Infinity, leg = "", met = -1, asks: Where | null = null, inside = 0, held = false, clock = 0, rode: Walker | null = null, breath = 0, peeked = false, said = 0, swung = 0, missed = 0, away = 0; const stand: Stand = { s: 0, r: 0, y: 0 }, two: Stand = { s: 0, r: 0, y: 0 }, p = { x: 0, y: 0, z: 0 }, own: Heard = { who: "me", x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, above: 0, loud: 0, quiet: 1, sort: "flies" }, ears: Heard[] = [];
   const me = (): string => o.crew()?.me || "me", mine = (): boolean => { const c = o.crew(); return !c || !c.me || by === c.me || c.people.size < 2; };
 
   /** Everybody it might hear. */
@@ -98,17 +97,16 @@ export function createWhales(o: {
   }
   /** Who thinks for it: whoever it is after; if they are not heard of any more, the one whose word holds. */
   function minds(now: number): void {
-    const c = o.crew(); if (!c || !c.me) { by = "me"; return; } const listens = o.where() !== null || called;
+    const c = o.crew(); if (!c || !c.me) { by = "me"; return; } if (by === "me") { /* (One has been alone until now: whoever is there already is right.) */ by = ""; if (mind) mind.epoch = 0; } const listens = o.where() !== null || called;
     for (const q of c.people.values()) { if (q.me || !q.whale || q.whale.at <= (heardAt.get(q.id) ?? -Infinity)) continue; heardAt.set(q.id, q.whale.at); if (listens) hears(q, now); }
-    if (mind && by !== c.me) { if (mind.prey === c.me || now - spoke > SILENT && c.keeper === c.me) takes(); }
+    if (mind && falls(mind, by, c.me, c.keeper === c.me, now - spoke)) takes();
     if (mind && by === c.me && !c.people.has(c.me)) by = c.me;
   }
   const heardAt = new Map<string, number>();
   function takes(): void { by = me(); mind!.epoch++; mind!.sated = min(mind!.sated, 55); }
   function hears(q: Person, now: number): void {
     const { told: w, ago, at } = q.whale!; if (now - at > SILENT) return;
-    // The latest who has begun to think for it is right; and of two at once the one with the lower name.
-    if (mind && (w.e < mind.epoch || w.e === mind.epoch && q.id !== by && (by === me() ? me() < q.id : by < q.id))) return;
+    if (!heeds(mind, w, q.id, by)) return;
     const leapt = mind?.leap, m = hearWhale(mind, w, (ago + now - at) / 1000); if (m !== mind) { mind = m; } by = q.id; spoke = now; if (inside && m.shut >= 90 && m.leap === leapt) m.shut = 0.5;
   }
 
@@ -144,11 +142,13 @@ export function createWhales(o: {
     },
     firm(x, z, y) { if (!solid.lies) return 0; const { y: top } = standOn(solid, x, z, stand); if (!(y > top - 1.4)) return 0; const e = 0.5, a = standOn(solid, x + e, z, two).y, b = standOn(solid, x - e, z, two).y, c = standOn(solid, x, z + e, two).y, d = standOn(solid, x, z - e, two).y; return hypot(a - b, c - d) < 0.95 ? 1 : 0; },
     glance(chase) {
-      const m = mind, l = m?.leap, f = o.flight(), t = m && l && m.mood === "bursts" ? m.been - l.swells : 99; if (!m || !l || t > FALLS + 2.4 || inside) { chase.round *= Math.abs(chase.lookX) < 0.02 ? 0 : 1; swung = 0; return; }
-      if (t < 0) { p.x = l.x + sin(l.way) * l.fast * t; p.z = l.z - cos(l.way) * l.fast * t; p.y = o.land(p.x, p.z) + 4; } else { throat(pict, p); if (t > 1.2) { /* (Of what is that large one looks at the middle.) */ p.x = (p.x + pict.at[12]) / 2; p.y = (p.y + pict.at[13]) / 2; p.z = (p.z + pict.at[14]) / 2; } }
+      const m = mind, l = m?.leap, f = o.flight(), t = m && l && m.mood === "bursts" ? m.been - l.swells : 99; if (!m || !l || t > FALLS + 1.8 || inside) { chase.round *= Math.abs(chase.lookX) < 0.02 ? 0 : 1; swung = missed = 0; return; }
+      if (t < 0) { p.x = l.x + sin(l.way) * l.fast * t; p.z = l.z - cos(l.way) * l.fast * t; p.y = o.land(p.x, p.z) + 4; } else {
+        // (It has missed one once its mouth is that far off and one gets away from it.)
+        throat(pict, p); const now = hypot(p.x - f.x, p.y - f.y, p.z - f.z); if (t > 0.25 && now > away && now > 26) missed = min(1, missed + 0.08); away = now; if (t > 2.1) missed = 1; if (t > 1.2) { /* (Of what is that large one looks at the middle.) */ p.x = (p.x + pict.at[12]) / 2; p.y = (p.y + pict.at[13]) / 2; p.z = (p.z + pict.at[14]) / 2; } }
       const dx = p.x - chase.x, dz = p.z - chase.z, far = hypot(dx, dz), aside = turnTo(chase.heading, atan2(p.x - f.x, f.z - p.z)), clampTo = (v: number, a: number): number => max(-a, min(a, v)), near = max(0, min(1, (420 - far) / 160));
       // As long as it can still catch one the view only goes a little after it: one has to see where one flies. As soon as it has missed, and nothing is in one's way for the next seconds, one looks back at it past one's own aircraft.
-      let free = 99; for (const s of [0.6, 1.2, 1.9, 2.7]) free = min(free, f.y - f.spec.stand + min(0, f.vy) * s - o.land(f.x + f.vx * s, f.z + f.vz * s)); const back = max(0, min(1, (t - 2.0) / 0.4)) * max(0, min(1, (free - 4) / 5)) * (f.crashed || f.onSand ? 0 : 1);
+      let free = 99; for (const s of [0.6, 1.2, 1.9, 2.7]) free = min(free, f.y - f.spec.stand + min(0, f.vy) * s - o.land(f.x + f.vx * s, f.z + f.vz * s)); const back = missed * max(0, min(1, (free - 4) / 5)) * (f.crashed || f.onSand ? 0 : 1);
       if (!swung || Math.abs(aside) < 2.3) swung = aside < 0 ? -1 : 1; const wide = swung * (Math.abs(aside) > 2.3 && aside * swung < 0 ? 2 * Math.PI - Math.abs(aside) : Math.abs(aside)), first = clampTo(aside * 0.6, 0.5) * max(0, min(1, (2.3 - Math.abs(aside)) / 0.5)) * (t < 0 ? 0.35 + 0.4 * max(0, 1 + t) : 1);
       chase.glanceX = (first + (clampTo(wide * 0.92, 2.45) - first) * back) * near; chase.round = max(chase.round, 0.86 * back); chase.glanceY = clampTo((atan2(p.y - chase.y, max(25, far)) - chase.look) * 0.55, 0.26) * near;
     },

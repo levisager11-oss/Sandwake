@@ -42,5 +42,10 @@ export function hearWhale(m: Mind | null, w: Whaling, ago: number): Mind {
   const off = Math.hypot(x - it.x, z - it.z), lies = mood === "sleeps" || mood === "wakes"; if (anew || off > LEAPT || was === "bursts" || lies && (off > 0 || it.way !== v.way)) { it.x = x; it.z = z; it.way = v.way; it.trail = newTrail(x, z, v.way, v.bend); it.deep = v.deep; it.high = v.high; } else if (mood !== "bursts") { it.x += (x - it.x) * MELTS; it.z += (z - it.z) * MELTS; it.way += Math.atan2(Math.sin(v.way - it.way), Math.cos(v.way - it.way)) * MELTS; it.deep += (v.deep - it.deep) * MELTS; it.high += (v.high - it.high) * MELTS; }
   it.speed = v.speed; it.bend = v.bend; it.hurry = v.hurry; it.heat = v.heat; it.sated = v.sated; it.ridden = v.ridden; it.stirred = v.stirred; it.goal.x = w.n[FIELDS.length]; it.goal.z = w.n[FIELDS.length + 1]; it.prey = w.p ?? ""; it.epoch = w.e; return it;
 }
+/** Whether a word counts: the latest who has begun to think for it is right, and of two at once the one with the lower name. `by`: whose word has held until now. */
+export const heeds = (m: Mind | null, w: Whaling, from: string, by: string): boolean => !m || w.e > m.epoch || w.e === m.epoch && from <= by;
+/** Whether it falls to me to think for it now: I am the one it is after, or nobody has been heard of who does and I am the group's keeper. `silent`: for how long that has been so (ms). */
+export const falls = (m: Mind, by: string, me: string, keeper: boolean, silent: number): boolean => by !== me && (m.prey === me || keeper && silent > SILENT);
+export const SILENT = 2200;
 /** What has happened when it is suddenly in another mood. */
 const TOLD: Partial<Record<Mood, readonly Mind["events"][number][]>> = { comes: ["hears"], below: ["below"], bursts: ["swells"], leads: ["leads"], sleeps: ["lies"], wakes: ["wakes"], rests: ["gone"], holds: ["gone"] };
