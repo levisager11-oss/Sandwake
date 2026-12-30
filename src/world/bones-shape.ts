@@ -24,8 +24,8 @@ export interface Shape {
   at(x: number, y: number, z: number): number;
 }
 
-/** The hall in the skull: its middle and its half lengths; and where the two slits of the blowhole open over it. */
-export const HALL = { y: 3.1, z: 10.6, a: 4.3, b: 5.2, c: 7.0 } as const, SLITS = { x: 1.02, z: 6.0, a: 0.80, c: 3.5 } as const;
+/** The hall in the skull: its middle and its half lengths; and where the two slits of the blowhole open over it: so far before it that at noon, when the sun stands 36 degrees high, its light falls into the middle of the hall. */
+export const HALL = { y: 3.1, z: 10.6, a: 4.3, b: 5.2, c: 7.0 } as const, SLITS = { x: 1.12, z: 3.3, a: 0.94, c: 3.5 } as const;
 /** How high the beak's middle line lies over the ground on its way from the tip (0) to where it grows out of the skull (1), and half its width there. */
 export const beakAt = (t: number): number => 0.9 + 7.9 * (1 - (1 - t) * (1 - t));
 export const beakWide = (t: number): number => 1.35 + 8.2 * Math.pow(t, 0.78);

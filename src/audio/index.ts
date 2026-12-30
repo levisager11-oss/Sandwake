@@ -168,7 +168,7 @@ function build(): Rig {
   const [thunder] = layer("lowpass", 130, 0.7, 0.55), [pour, pourTone] = layer("bandpass", 640, 0.35, 0.93), [spray] = layer("highpass", 2700, 0.4, 1.27), pourSide = ctx.createStereoPanner();
   for (const g of [thunder, pour, spray]) { g.disconnect(); g.connect(pourSide); } pourSide.connect(shell);
   const [surf, surfTone] = layer("lowpass", 420, 0.5, 0.7), [runs, runsTone] = layer("bandpass", 1700, 0.9, 1.17);
-  const [ribs, ribsTone] = layer("bandpass", 88, 22, 0.63), [flute, fluteTone] = layer("bandpass", 176, 34, 0.83);
+  const [ribs, ribsTone] = layer("bandpass", 88, 22, 0.63), [flute, fluteTone] = layer("bandpass", 262, 30, 0.83);
   const send = ctx.createGain(), room = ctx.createConvolver(), long = Math.floor(ctx.sampleRate * 1.7), echo = ctx.createBuffer(2, long, ctx.sampleRate);
   for (let side = 0; side < 2; side++) {
     const d = echo.getChannelData(side); let soft = 0;
@@ -377,7 +377,7 @@ export function createSound(): Sound {
       cries -= dt;
       if (tide && cries < 0 && tide.far < 420 && s.on && !quiet) { cries = tide.comes > 0.05 || tide.full > 0.5 ? 1.2 + 3 * Math.random() : 7 + 14 * Math.random(); if (!around.night) cry(r, 0.030 * (around.foot ? 1 : 0.5) * smooth(420, 60, tide.far) * (0.4 + 0.6 * Math.random()), Math.random() * 1.6 - 0.8); }
       // Among the bones of the whales the wind blows on every rib as on a pipe: a low tone that comes and goes, and with a gust one over it, not quite in tune.
-      { const b = around.ribs, by = b ? b.near * (around.foot ? 1 : 0.55) : 0, blows = 0.5 + 0.5 * Math.sin(t * 0.23 + 1.4 * Math.sin(t * 0.071)); to(r.ribs.gain, by * 2.6 * (0.30 + 0.70 * gust), 0.7); to(r.ribsTone.frequency, 80 + 15 * gust + 5 * blows, 0.9); to(r.flute.gain, by * 1.9 * blows * blows * gust, 0.9); to(r.fluteTone.frequency, 168 + 26 * gust - 7 * blows, 1.1); }
+      { const b = around.ribs, by = b ? b.near * (around.foot ? 1 : 0.55) : 0, blows = 0.5 + 0.5 * Math.sin(t * 0.23 + 1.4 * Math.sin(t * 0.071)); to(r.ribs.gain, by * 1.8 * (0.30 + 0.70 * gust), 0.7); to(r.ribsTone.frequency, 84 + 16 * gust + 5 * blows, 0.9); to(r.flute.gain, by * 1.6 * blows * blows * (0.2 + 0.8 * gust), 0.9); to(r.fluteTone.frequency, 251 + 34 * gust - 9 * blows, 1.1); }
       const close = smooth(2600, 60, ahead), wall = r.samples.loop("wall"), gale = r.samples.loop("inside"), groan = r.samples.loop("creak"), place = r.samples.loop("table");
       to(r.wall.gain, (wall ? 0.022 : 0.95) * close * close + (gale ? 0.012 : 0.35) * inside, 0.25);
       if (wall) { to(wall.gain.gain, 2.6 * close * close * (1 - 0.55 * inside), 0.3); to(wall.pan.pan, around.stormSide * 0.8 * (1 - inside), 0.3); }

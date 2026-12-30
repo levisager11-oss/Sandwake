@@ -30,13 +30,16 @@ export const footMaterial = (sand: Record<string, IUniform>, more: Record<string
 /** In small steps. `sand`: its height round the middle of the place. */
 export function* layFeet(all: readonly Skeleton[], sand: (x: number, z: number) => number): Generator<undefined, BufferGeometry> {
   const at: number[] = [], index: number[] = [], put = (x: number, z: number, across: number, dark: number): number => { at.push(x, z, across, dark); return at.length / 4 - 1; };
-  /** An oval sheet: its middle, its two half ways on the ground. */
-  const oval = (x: number, z: number, ax: number, az: number, bx: number, bz: number, dark: number, sides = 10): void => { const m = put(x, z, 0, dark); for (let k = 0; k <= sides; k++) { const a = k / sides * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = put(x + ax * c + bx * s, z + az * c + bz * s, 1, dark); if (k) index.push(m, p - 1, p); } };
+  /** An oval sheet: its middle, its two half ways on the ground, how dark it is in the middle. */
+  const oval = (x: number, z: number, ax: number, az: number, bx: number, bz: number, dark: number, sides = 10, rings = 1): void => {
+    // (In rings: a large one has to follow the sand, or that hides it where it rises.)
+    const m = put(x, z, 0, dark); for (let j = 1; j <= rings; j++) for (let k = 0; k <= sides; k++) { const a = k / sides * Math.PI * 2, c = Math.cos(a) * j / rings, s = Math.sin(a) * j / rings, p = put(x + ax * c + bx * s, z + az * c + bz * s, j / rings, dark), q = p - sides - 1; if (k && j === 1) index.push(m, p - 1, p); else if (k) index.push(q - 1, p - 1, q, q, p - 1, p); }
+  };
   for (const s of all) {
     if (late()) yield* rest();
     for (const b of s.blocks) {
       const g = sand(b.o[0], b.o[2]);
-      if (b.shape === "skull") { const k = b.size[0], z = (v: number): [number, number] => [b.o[0] + b.z_[0] * v * k, b.o[2] + b.z_[2] * v * k], [x0, z0] = z(-6), [x1, z1] = z(HALL.z + 1.5); oval(x0, z0, b.x_[0] * 9 * k, b.x_[2] * 9 * k, b.z_[0] * 21 * k, b.z_[2] * 21 * k, 0.36, 18); oval(x1, z1, b.x_[0] * 13.5 * k, b.x_[2] * 13.5 * k, b.z_[0] * 13 * k, b.z_[2] * 13 * k, 0.56, 18); continue; }
+      if (b.shape === "skull") { const k = b.size[0], z = (v: number): [number, number] => [b.o[0] + b.z_[0] * v * k, b.o[2] + b.z_[2] * v * k], [x0, z0] = z(-6), [x1, z1] = z(HALL.z + 1.5); oval(x0, z0, b.x_[0] * 9 * k, b.x_[2] * 9 * k, b.z_[0] * 21 * k, b.z_[2] * 21 * k, 0.36, k > 0.95 ? 30 : 16, k > 0.95 ? 12 : 4); oval(x1, z1, b.x_[0] * 13.5 * k, b.x_[2] * 13.5 * k, b.z_[0] * 13 * k, b.z_[2] * 13 * k, 0.56, k > 0.95 ? 30 : 16, k > 0.95 ? 9 : 3); continue; }
       const r = b.size[0], h = b.o[1] - r - g; if (h > r * 2 || r < 0.8) continue; const dark = 0.62 * Math.min(1, Math.max(0, 1 - h / (r * 2)));
       oval(b.o[0], b.o[2], b.x_[0] * r * 2.4, b.x_[2] * r * 2.4, b.z_[0] * b.size[2] * 1.5, b.z_[2] * b.size[2] * 1.5, dark, 6);
     }

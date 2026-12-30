@@ -67,7 +67,7 @@ void main() {
     float tone = (a.w - 0.62) * 1.5 + (b.w - 0.62) * 2.0 + (vHow.z - 0.5) * 0.30;
     // Three ages of it: grey where the wind gets at it, bleached where the sun does, honey where neither has been for long.
     c = mix(vec3(0.575, 0.546, 0.490), vec3(0.795, 0.755, 0.680), smoothstep(-0.34, 0.16, tone + 0.18 * G.y));
-    c = mix(c, vec3(0.715, 0.625, 0.495), 0.55 * smoothstep(0.15, -0.85, G.y + tone * 1.4) * (0.4 + 0.6 * open));
+    c = mix(c, vec3(0.720, 0.650, 0.540), 0.45 * smoothstep(0.15, -0.85, G.y + tone * 1.4) * (0.4 + 0.6 * open));
     // Where it comes out of the sand it has taken on its colour, as high as the sand once lay.
     float line = over - 1.7 - 7.0 * (b.w - 0.62) - 2.0 * (a.w - 0.62); c = mix(c, vec3(0.600, 0.468, 0.325), 0.66 * smoothstep(1.9, -1.6, line));
     if (porous > 0.02) {
@@ -89,10 +89,12 @@ void main() {
     float lies = smoothstep(0.86, 1.0, G.y + (0.72 - a.z) * 0.5 + (b.w - 0.62) * 1.1) * smoothstep(0.62, 0.90, G.y) + smoothstep(0.26, 0.0, over + (a.w - 0.62) * 1.0);
     c = mix(c, SAND * vec3(1.06, 1.05, 1.04) * (0.9 + 0.35 * (a.w - 0.62)), clamp(lies, 0.0, 1.0) * 0.92); shut *= 1.0 - clamp(lies, 0.0, 1.0);
   }
-  float dune = reaches(vPos) * vLie.x, turned = dot(G, uLamp), sun = dune * smoothstep(-0.03, 0.10, turned); if (sun > 0.0) sun *= shaded(vPos) * past(vPos + G * 0.32, 0.42 + 0.5 * (1.0 - max(turned, 0.0)));
+  float dune = reaches(vPos) * vLie.x, turned = dot(G, uLamp), sun = dune * smoothstep(-0.03, 0.10, turned); 
+  // (What returns in several places stands on a line of its own, or a compiler on Windows gives up: see docs/decisions.md, "What it was".)
+  if (sun > 0.0) { float own = shaded(vPos); vec3 p = vPos + G * 0.32; float others = past(p, 0.42 + 0.5 * (1.0 - max(turned, 0.0))); sun *= own * others; }
   vec3 light = uSunLight * sun * rough(N, V) * (1.0 - 0.5 * shut) + around(N, open * (1.0 - 0.55 * shut)) + torch(vPos, N);
   // Through a thin edge it glows, wherever nothing else stands in the light behind it.
-  if (thin > 0.02 && dune > 0.0) { float behind = smoothstep(0.25, -0.65, turned) * thin; if (behind > 0.01) light += uSunLight * vec3(0.95, 0.66, 0.42) * 0.17 * behind * dune * past(vPos, 2.4) * (1.0 - 0.7 * shut); }
+  if (thin > 0.02 && dune > 0.0) { float behind = smoothstep(0.25, -0.65, turned) * thin; if (behind > 0.01) { float others = past(vPos, 2.4); light += uSunLight * vec3(0.95, 0.66, 0.42) * 0.17 * behind * dune * others * (1.0 - 0.7 * shut); } }
   // (What has been polished by blown sand shines a little.)
   { vec3 H = normalize(uLamp + V); light += uSunLight * sun * (vWhat == 0 || vWhat >= 3 ? 0.07 : 0.03) * pow(max(dot(N, H), 0.0), 22.0) * (1.0 - shut); }
   oColour = vec4(strewn(through(c * light, vPos, V, dist)), 1.0);

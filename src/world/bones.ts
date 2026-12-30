@@ -78,7 +78,7 @@ export function* raiseBones(ground: Sand): Generator<undefined, BonesPlace> {
   const sand: Sand = (a, b) => ground(x + a, z + b) + mound(x + a, z + b), skeletons: Skeleton[] = [];
   for (let n = 0; n < WHALES.length; n++) skeletons.push(yield* bonesOf(n, sand));
   skeletons.push(gateOf(sand)); yield; skeletons.push(tuskOf(sand));
-  const skull = skeletons[0].blocks.find((b) => b.shape === "skull")!, [mx, , mz] = outOf(skull, 0.3, 0, HALL.z + 3.2);
+  const skull = skeletons[0].blocks.find((b) => b.shape === "skull")!, [mx, , mz] = outOf(skull, 0.3, 0, HALL.z + 3.9);
   const mark = { x: x + mx, y: sand(mx, mz), z: z + mz, turn: WHALES[0].skull!.way + 0.5 };
   /** How deep in the hall a place is, 0 (outside) to 1. */
   const deep = (wx: number, wz: number, y: number): number => { const [p, q, r] = ownOf(skull, wx - x, y - 0, wz - z); return smooth(1.06, 0.72, hypot(p / HALL.a, max(0, q - HALL.y) / HALL.b, (r - HALL.z) / HALL.c)); };
