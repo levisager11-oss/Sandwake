@@ -29,6 +29,7 @@ import { createHavens } from "./render/havens";
 import { createMoorings, type Berth } from "./render/moorings";
 import { createPlaces } from "./render/places";
 import { createBridges } from "./render/bridges";
+import { createBones } from "./render/bones";
 import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
@@ -156,11 +157,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   stage.veil = storm.veil;
   const bridges = createBridges(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms);
   const places = createPlaces(stage.uniforms, { level: stage.numbers.quality, skins: rocks.skins }), arms = createArms(places.createFind), torch = createTorch(), tracks = createTracks(((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms), splashes = createWading(stage.stirs, tracks, dust);
+  /** The graveyard of whales. Whoever has been there finds it on the map from then on (`sighted`). What lies in the oldest skull, the first time somebody stands before it (`found`): the badge and the sail belong here. */
+  const bones = createBones({ sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, renderer: stage.renderer, level: stage.numbers.quality, early: (things) => stage.early(things, false, true), sighted: () => { if (!settings.bones) { settings.bones = 1; save(settings); } }, found: () => { if (settings.bones < 2) { settings.bones = 2; save(settings); } } });
   let indoors = 0; // how far inside of something the walker is
   /** Whoever has found the six tiles finds the stair beside Varrak open. */
   const allSix = (): boolean => settings.tiles.length === PLACES.length;
   if (allSix()) places.opens();
-  stage.scene.add(dust.group, rocks.group, bridges.group, havens.group, places.group, arms.group, tracks.group, storm.group);
+  stage.scene.add(dust.group, rocks.group, bridges.group, havens.group, places.group, bones.group, arms.group, tracks.group, storm.group);
   let mode: Mode = "journey", lessonAt = 0;
   /** In builds for testing everything has been earned; with ?deeds it has to be there too. */
   const given = TESTING && !new URLSearchParams(location.search).has("deeds");
@@ -340,7 +343,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stage.time = settings.hour = shownHour = hour;
     course.aim(f.x, f.z, f.heading); formation.reset(); chase.reset(f); titleView = sunward() + ACROSS;
     frame(0, false);
-    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await bridges.warm(f.x, f.z); await stage.near(f.x, f.z);
+    await rocks.warm(f.x, f.z, course.tables); await havens.warm(course.way?.to ?? null, null, stage.origin); await places.warm(f.x, f.z); await bridges.warm(f.x, f.z); await bones.warm(f.x, f.z); await stage.near(f.x, f.z);
     if (mine0 !== travels) return false;
     go();
     // (The sand and its light take a few pictures.)
@@ -921,7 +924,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- The map and the photo mode ---------------------------------------------------------------
   const map = createMap(root), photo = createPhoto({ root, stage, ground: (x, z) => course.world.ground(x, z), stone: (x, y, z, out) => nearestStone(x, y, z, out, course.tables), clock: () => seen.t });
   // (Inside of a haven there is neither: the map knows no walls, and the lens looks at the desert.)
-  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, tiles: settings.tiles, stair: allSix() ? feats.has("sea") ? "sign" : "wave" : undefined, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
+  map.onWish = () => { if (stay.on) return; input.clear(); map.open({ x: seen.x, z: seen.z, heading: seen.heading, storm: course.run.calm > 0 || !course.run.storms ? null : course.run.storm, t: seen.t, goal: chosen, tiles: settings.tiles, stair: allSix() ? feats.has("sea") ? "sign" : "wave" : undefined, bones: settings.bones > 0, friends: mode === "together" ? () => company.mates : undefined, me: () => seen }); };
   map.onFriend = (who) => { map.close(); company.visit(who); };
   map.onGoal = (g) => { chosen = g && { x: g.x, z: g.z, y: g.kind === "haven" ? havensNear(g.x, g.z, 60)[0]?.table.top ?? height(g.x, g.z) : height(g.x, g.z), name: g.name }; };
   photo.onWish = () => {
@@ -1184,7 +1187,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (mode === "together") { if (company.aloft) body.group.visible = !company.watched && !company.carried && !company.downed; body.group.updateMatrixWorld(); company.after(dt, !flying); }
     if (stage.numbers.quality !== level) {
       rocks.setLevel(level = stage.numbers.quality);
-      havens.setLevel(level); places.setLevel(level);
+      havens.setLevel(level); places.setLevel(level); bones.setLevel(level);
       storm.setLevel(level); hangar.setLevel(level); hunters.setLevel(level); company.setLevel(level);
     }
     const load = flying ? course.load : null;
@@ -1204,6 +1207,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     bridges.update(seen.x, seen.z, stage.origin, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
     places.update(cam.x + stage.origin.x, cam.z + stage.origin.z, cam.y, stage.origin, seen.t, dt);
+    bones.update(cam.x + stage.origin.x, cam.y, cam.z + stage.origin.z, stage.origin, dt); if (flying && !f.crashed) bones.visit(afoot?.walker ?? seen, !!afoot);
     indoors = afoot ? within("shelter", afoot.walker) : 0;
     torch.update(afoot && away > 0.5 ? afoot.walker : null, gloom, stage.origin, dt);
     mood.near = clamp(mood.near + (flying && f.onSand && !f.crashed && speed < 4 ? dt : -dt) / 0.8, 0, 1);
@@ -1236,6 +1240,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // (It is heard from where the water strikes the pool.)
     for (const p of places.near) if (isFalls(p)) { const w = afoot?.walker ?? seen, [x, z] = worldOf(p.fall, 0, POOL.z), dx = x - w.x, dz = z - w.z, far = Math.hypot(dx, dz, w.y - FLOOR), yaw = afoot?.walker.yaw ?? seen.heading; if (far < 1600) around.falls = { far: Math.max(0, far - 8), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; break; }
     { const p = places.near.find(isVillage), far = p ? Math.hypot(p.x - seen.x, p.z - seen.z) : 1e9, at = afoot?.walker ?? seen; around.tide = p && far < 1400 ? { far: Math.hypot(p.x - at.x, p.z - at.z), tower: p.bell(at.x, at.y, at.z), side: ((p.x - seen.x) * cs + (p.z - seen.z) * ss) / Math.max(40, far), comes: turnsAt(stage.time), full: (levelNow() + 1.6) / (HIGH + 1.6), deep: afoot ? depthAt(afoot.walker.x, afoot.walker.y, afoot.walker.z) : 0 } : null; }
+    around.ribs = bones.heard(afoot?.walker ?? seen, afoot?.walker.yaw ?? seen.heading);
     around.room = stay.room; around.rest = false;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
@@ -1368,7 +1373,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       report(0.05);
       await rocks.warm(f.x, f.z, course.tables);
       await havens.warm(course.way?.to ?? null, null, stage.origin);
-      await places.warm(f.x, f.z); await bridges.warm(f.x, f.z);
+      await places.warm(f.x, f.z); await bridges.warm(f.x, f.z); await bones.warm(f.x, f.z);
       // (The other aircraft are built on the title, a little in each picture: it would be a second more to wait for each here.)
       report(0.4);
       // The storm once, close enough to need all of it: its first sight must not stutter, and the

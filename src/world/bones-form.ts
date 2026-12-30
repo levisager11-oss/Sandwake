@@ -59,6 +59,8 @@ const deg = (a: number): number => a * PI / 180;
 /** They lie in a hollow among high dunes, some eight kilometres from where the evening's free flight begins. The oldest lies in the middle on its back; the others have come to it and lie round it, their heads towards its own.
  * (tests/bones.test.ts asks the world whether all of that ground is still what it was, and far from everything else.) */
 export const MIDDLE = { x: -3100, z: -36210 } as const;
+/** The one on the crest lies apart from the others. */
+export const HERALD = { x: -348, z: -222 } as const;
 export const WHALES: readonly Whale[] = [
   // The oldest: one flies through its ribs from end to end.
   { long: 180, x: 20, z: -22, way: deg(209), roll: PI, up: 0.15, bend: 0.75, ribs: ["WWWWW8WWWWW7W5", "W6WWWWWW3WWWWW"], lost: [2, 26], skull: { x: -46, z: 34, way: deg(152), nose: 0.02, sunk: 0.7 }, jaws: [{ side: 19, back: 15, turn: 0.10 }, { side: -23, back: 9, turn: -0.12, stands: 0.05 }] },
@@ -77,9 +79,11 @@ export const WHALES: readonly Whale[] = [
   { long: 140, x: -26, z: -144, way: deg(172), roll: deg(73), up: 0.7, bend: 0.4, ribs: 0.22, skull: { x: -32, z: -80, way: deg(188), lean: 0.2, sunk: 1.8 }, jaws: [{ side: 21, back: 13, turn: 0.15 }] },
   { long: 104, x: 42, z: -214, way: deg(190), roll: PI - 0.3, up: -0.1, bend: 0.8, ribs: 0.35, skull: { x: 38, z: -178, way: deg(170), sunk: 1.4 } },
   // One has gone up on the crest to the south-east. Whoever comes from there sees its ribs first, against the sky.
-  { long: 132, x: 120, z: 136, way: deg(-52), roll: PI, up: -1.4, bend: -0.15, ribs: 0.4, blown: 0.5 },
+  { long: 132, x: 120, z: 136, way: deg(-52), roll: PI, up: -0.9, bend: -0.15, ribs: 0.3, blown: 0.5 },
   // In the west only the thorns of its back look out of the sand, a row of old stones.
   { long: 112, x: -214, z: 90, way: deg(64), roll: 0.06, up: 0.4, bend: 0.5, ribs: 1, blown: 0.6, skull: { x: -196, z: 76, way: deg(70), lean: 0.3, sunk: 3.8 } },
+  // And one lies on the highest crest of all, over the slope that falls down to the others. Its ribs one sees from kilometres away, from every side, a few pale strokes against the sky; and whoever comes over that crest sees all the rest below at once.
+  { long: 156, x: HERALD.x, z: HERALD.z, way: deg(12), roll: PI + 0.06, up: -0.5, bend: 0.25, ribs: ["8W.WWWW6WWWW.4", "WWW7WWWW.WWW63"], blown: 0.45 },
 ];
 /** All sand that the wind has blown together: a long bank against the ribs of each, a tail behind each skull, and a bank along each tail. */
 export function driftsOf(): Drift[] {

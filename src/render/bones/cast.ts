@@ -1,16 +1,16 @@
 // The shadows of the bones: all of them as the sun or the moon sees them, a picture of nothing but distances, drawn anew whenever the light has moved a little. The sand has long known how to look into such a picture (scatter/sun.ts: that of
 // the nearest ruin). There are no ruins here; so near the graveyard the sand is given this one instead, and draws the shadows with its own light and its own grain. The bones look into it as well.
 import { BufferGeometry, Camera, CustomBlending, DoubleSide, GLSL3, HalfFloatType, LinearFilter, Matrix4, Mesh, MinEquation, OneFactor, RedFormat, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer } from "three";
-import { MIDDLE } from "../../world/bones-form";
-import { REACH } from "../../world/bones";
+import { HERALD, MIDDLE } from "../../world/bones-form";
+import { YARD } from "../../world/bones";
 import type { PerLevel } from "../stage";
 import { early } from "../early";
 import { drawInto, fill } from "../passes";
 
 /** How wide and how high that picture is, for each level of quality. */
 export const WIDE: PerLevel = [768, 1024, 1280, 1280, 3072], TALL: PerLevel = [384, 512, 600, 600, 1408];
-/** Whoever stands or flies low between them sees only the shadows within so far of them, so much finer (m). Half the height of what is there, and how high its middle lies. */
-const CLOSE = 150, HALF = 26, LEVEL = 62;
+/** Whoever stands or flies low between them sees only the shadows within so far of them, so much finer (m). Half the height of what is there, and how high its middle lies; and that middle for the one on the crest. */
+const CLOSE = 150, HALF = 26, LEVEL = 62, CREST = 130;
 /** The sand looks for edges as if the picture were so much narrower than it is, and what throws a shadow so much farther off: so they come out at least as soft as one texel of it is wide. */
 const SOFT = 1.45, DEEPER = 5;
 
@@ -40,13 +40,14 @@ export function createCast(renderer: WebGLRenderer | null, sand: Record<string, 
     own, get drawn() { return drawn; },
     update(solid, lamp, eye, origin, ground, strength) {
       if (!renderer || !solid || strength <= 0 || lamp.y < 0.02) { own.uOwnSun.value = 0; near.w = 0; return; }
-      const mx = MIDDLE.x - origin.x, mz = MIDDLE.z - origin.z, ex = eye.x - mx, ez = eye.z - mz, off = Math.hypot(ex, ez), high = eye.y - ground;
+      const mx = MIDDLE.x - origin.x, mz = MIDDLE.z - origin.z, ex = eye.x - mx, ez = eye.z - mz, off = Math.hypot(ex, ez), high = eye.y - ground, crest = Math.hypot(ex - HERALD.x, ez - HERALD.z);
       // As narrow as it can be. (In whole steps, so that it does not crawl with every metre one goes.)
-      const in_ = Math.min(1, Math.max(0, (REACH + 60 - off) / 90)) * Math.min(1, Math.max(0, (55 - high) / 40)), step = Math.round((1 - in_) * 6), r = CLOSE + (REACH - CLOSE) * step / 6, room = Math.max(0, REACH - r * 0.8), k = Math.min(1, room / Math.max(1, off)), q = r / 5, cx = Math.round(ex * k / q) * q, cz = Math.round(ez * k / q) * q;
+      // (Up on the crest only that one's.)
+      const up = crest < 260, in_ = Math.min(1, Math.max(0, (YARD + 60 - off) / 90)) * Math.min(1, Math.max(0, (55 - high) / 40)), step = Math.round((1 - in_) * 6), r = up ? CLOSE : CLOSE + (YARD - CLOSE) * step / 6, room = Math.max(0, YARD - r * 0.8), k = Math.min(1, room / Math.max(1, off)), q = r / 5, cx = up ? HERALD.x * 0.86 : Math.round(ex * k / q) * q, cz = up ? HERALD.z * 0.86 : Math.round(ez * k / q) * q, middle = up ? CREST : LEVEL, half = up ? 80 : HALF;
       const now = r + "," + cx + "," + cz + "," + wide;
       if (now !== key || last.angleTo(lamp) > 0.0007 || drawn === 0) {
         key = now; last.copy(lamp); Z.copy(lamp); X.crossVectors(UP, Z).normalize(); Y.crossVectors(Z, X);
-        const flat = Math.hypot(Z.x, Z.z), hx = r, hy = r * Z.y + HALF * flat + 2, hz = r * flat + HALF * Z.y + 90; at.set(cx, LEVEL, cz); size.set(2 * hx, 2 * hy, 2 * hz);
+        const flat = Math.hypot(Z.x, Z.z), hx = r, hy = r * Z.y + half * flat + 2, hz = r * flat + half * Z.y + 90; at.set(cx, middle, cz); size.set(2 * hx, 2 * hy, 2 * hz);
         inYard.set(X.x / hx, X.y / hx, X.z / hx, -X.dot(at) / hx, Y.x / hy, Y.y / hy, Y.z / hy, -Y.dot(at) / hy, -Z.x / hz, -Z.y / hz, -Z.z / hz, Z.dot(at) / hz, 0, 0, 0, 1);
         target ??= new WebGLRenderTarget(wide, tall, { type: HalfFloatType, format: RedFormat, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
         mesh.geometry = solid;

@@ -20,8 +20,8 @@ export interface Graveyard {
 }
 export interface BonesPlace extends Place { bones: Graveyard }
 export const isBones = (p: Place): p is BonesPlace => p.kind === "bones";
-/** Nothing of it lies farther from its middle, its sand included (m). */
-export const REACH = 300;
+/** Nothing of it lies farther from its middle, its sand included (m); and all but the one on the crest lies as near as this. */
+export const REACH = 460, YARD = 300;
 /** Whoever comes as near as this to its middle has found it: from then on it stands on the map (m). And whoever stands as near as that to what lies in the skull has found that. */
 export const SEEN = 330, BY = 2.6;
 

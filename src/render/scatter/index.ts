@@ -7,7 +7,7 @@ import { BufferAttribute, DoubleSide, DynamicDrawUsage, Frustum, GLSL3, Group, I
 import { boulder, stone, tree, type Shape } from "./forms";
 import { markMaterial, markShape } from "./marks";
 import { placesNear } from "../../world/places";
-import { REACH as BONES } from "../../world/bones";
+import { YARD as BONES } from "../../world/bones";
 import { MIDDLE as YARD } from "../../world/bones-form";
 import { fillPatch, KINDS, newPatch, PATCH, RUINS, ruinIn, STRIDE, type Kind, type Patch, type Ruin } from "./place";
 import { INDEX_MOST, newHeap, POINTS_MOST, raise, settle, type Heap } from "./ruins";
