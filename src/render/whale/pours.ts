@@ -1,13 +1,16 @@
-// The sand that runs off the whale when it comes up: curtains that hang from its flanks, its jaw and its fins and tear as they fall, and the lumps that fly when the dune bursts. A curtain is made of threads: every so often each
+// The sand that runs off the whale when it comes up: curtains that hang from its flanks, its jaw and its fins and tear as they fall, the lumps that fly when the dune bursts, and the birds that sat on the sand and are up before it comes. A curtain is made of threads: every so often each
 // place along its edges lets go of some sand, and from then on that only falls. So it hangs behind wherever the body has gone, as water does behind a whale.
 import { AddEquation, BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, GLSL3, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from "three";
 import { CORNER, FIN, FLUKE, HINGE, lipAt, trunk, wideAt } from "../../world/whale-form";
 import { DROPS, frameAt, newFrame, type Body } from "../../world/whale-body";
 import { LIT_GLSL } from "../rocks/lit.glsl";
+import { TURN_GLSL } from "../sure.glsl";
 import type { PerLevel } from "../stage";
 
 /** Threads fall for so many rows; a new row every so often (s). And lumps, for each level of quality. */
 const ROWS = 24, EVERY = 0.11; export const LUMPS: PerLevel = [60, 100, 160, 220, 320];
+/** So many birds at once, and for so long one sees them (s). */
+const BIRDS = 44, FLY = 17;
 const { cos, exp, hypot, max, min, PI, random, sin } = Math;
 interface Edge { on: "trunk" | "jaw" | "fin" | "fluke"; s: number; b: number; h: number; much: number }
 /** Along these edges it lets go of the sand. */
@@ -31,11 +34,21 @@ function where(b: Body, e: Edge, o: { x: number; y: number; z: number }): void {
   frameAt(b, at, f); const on = at - s; o.x = f.x + f.wx * on + f.ax * r + f.ux * h; o.y = f.y + f.wy * on + f.ay * r + f.uy * h; o.z = f.z + f.wz * on + f.az * r + f.uz * h;
 }
 
-const VERTEX = /* glsl */`
-in vec4 aFrom, aGoes; in vec3 aSide; in float aFloor; // where it was let go, and when; how fast it went, and how much of it there is; for a lump: its corner and its size
+const VERTEX = TURN_GLSL + /* glsl */`
+in vec4 aFrom, aGoes; in vec3 aSide; in float aFloor; // where it was let go, and when; how fast it went, and how much of it there is; for a lump: its corner and its size; for a bird that size is less than 0
 uniform float uNow; uniform vec2 uDrift, uMoved; uniform vec3 uEye;
 out vec3 vPos; out vec4 vHow; out vec2 vAt; // how much, how old, how far along the edge, how far it has fallen
+// Two wings that fold along its back. It is up in a moment, and then away in wide bends with the others.
+void bird() {
+  float age = uNow - aFrom.w, own = aGoes.w, v = length(aGoes.xz), way = turnOf(vec2(aGoes.z, aGoes.x)) + 0.75 * sin(age * 0.33 + aGoes.y * 0.3) * min(age * 0.2, 1.0) + 0.10 * sin(age * 1.7 + own * 40.0), quick = smoothstep(0.0, 1.6, age), size = -aSide.z * smoothstep(0.0, 0.25, age) * smoothstep(${FLY.toFixed(1)}, ${(FLY - 4).toFixed(1)}, age);
+  vec3 F = vec3(sin(way), 0.0, cos(way)), R = vec3(F.z, 0.0, -F.x), p = aFrom.xyz + vec3(uMoved.x, 0.0, uMoved.y) + vec3(aGoes.x, 0.0, aGoes.z) * (age - 0.9 * (1.0 - exp(-age / 0.9))) + R * (4.0 * sin(age * 0.5 + own * 20.0) * quick); p.y += aGoes.y * (1.0 - exp(-age * 0.42)) + 0.8 * sin(age * 2.1 + own * 30.0);
+  // (It beats hard as it rises, and later sails between two beats.)
+  float beat = sin(age * mix(23.0, 15.0, quick) + own * 50.0) * mix(1.0, 0.35 + 0.65 * smoothstep(-0.2, 0.4, sin(age * 0.9 + own * 12.0)), smoothstep(3.0, 6.0, age)); vec3 lean = normalize(F + vec3(0.0, 0.55 * exp(-age * 0.42), 0.0));
+  p += (R * aSide.x * (1.0 - 0.25 * abs(beat)) + lean * aSide.y * 0.62 + vec3(0.0, 1.0, 0.0) * abs(aSide.x) * (0.10 + 0.62 * beat)) * size;
+  vPos = p; vHow = vec4(1.0, age, beat, -2.0); vAt = aSide.xy; gl_Position = age < 0.0 || age > ${FLY.toFixed(1)} || own <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(p, 1.0);
+}
 void main() {
+  if (aSide.z < 0.0) { bird(); return; }
   float age = max(uNow - aFrom.w, 0.0), lump = step(0.001, aSide.z), c = mix(0.62, 0.12, lump), slow = (1.0 - exp(-c * age)) / c; vec3 p = aFrom.xyz + vec3(uMoved.x, 0.0, uMoved.y);
   p += aGoes.xyz * slow; float fell = 11.0 * (age - slow) / c; p.y -= fell; p.xz += uDrift * max(age - slow, 0.0) * mix(0.8, 0.1, lump);
   float life = mix(${(ROWS * EVERY - 0.35).toFixed(2)}, 7.0, lump); vHow = vec4(aGoes.w * step(age, life), age, mix(aSide.x, 0.0, lump), fell); vAt = aSide.xy;
@@ -49,7 +62,10 @@ const FRAGMENT = LIT_GLSL + /* glsl */`
 in vec3 vPos; in vec4 vHow; in vec2 vAt; out vec4 oColour; uniform sampler2D uVeil; uniform float uNow;
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist; float a, side = 1.0;
-  if (vHow.w < 0.0) { float r = length(vAt) * (0.8 + 0.5 * texture(uVeil, vAt * 0.11 + vHow.y * 0.01).z); a = smoothstep(1.0, 0.80, r) * vHow.x; side = 0.55 + 0.5 * vAt.y; }
+  // (A bird: pale below, dark above and at the ends of its wings, and far off no more than a fleck.)
+  if (vHow.w < -1.5) { vec3 n = normalize(cross(dFdx(vPos), dFdy(vPos))); if (n.y < 0.0) n = -n; float under = step(V.y, 0.0); vec3 own = mix(vec3(0.115, 0.088, 0.062), vec3(0.42, 0.37, 0.30), 0.65 * under) * (1.0 - 0.65 * smoothstep(0.55, 0.95, abs(vAt.x))); vec3 seen = own * (uSunLight * reaches(vPos) * max(dot(n, uLamp) * (1.0 - 2.0 * under), 0.12) + around(vec3(0.0, 1.0 - 1.6 * under, 0.0), 1.0)); oColour = vec4(through(seen, vPos, V, dist), 1.0); return; }
+  if (vHow.w < 0.0) { // (Loose sand that still holds together: ragged, and it crumbles. One that flies past one's eyes is let go.)
+    vec4 torn = texture(uVeil, vAt * 0.21 + vHow.y * 0.013 + vPos.xz * 0.0003); float r = length(vAt) * (0.62 + 0.55 * torn.y + 0.45 * torn.x) + 0.05 * vHow.y; a = smoothstep(0.95, 0.55, r) * vHow.x * smoothstep(9.0, 26.0, dist); side = 0.40 + 0.5 * vAt.y + 0.5 * torn.x; }
   else {
     // It leaves the edge as a sheet, falls apart into strings, and what is left of those is dust.
     vec4 one = texture(uVeil, vec2(vHow.z / 47.0, (vHow.w - 4.0 * uNow) / 150.0)), two = texture(uVeil, vec2(vHow.z / 17.0 + 0.4, vHow.w / 60.0 - uNow * 0.17)), wide = texture(uVeil, vec2(vHow.z / 90.0 + uNow * 0.013, vHow.w / 85.0 - uNow * 0.09)); float old = vHow.y / ${(ROWS * EVERY).toFixed(2)}, torn = one.x * 0.38 + two.x * 0.24 + 0.55 * wide.y + 0.18 * (wide.z - 0.5);
@@ -65,22 +81,26 @@ export interface Pours {
   readonly mesh: Mesh;
   /** On by `dt`: what its edges let go of. `ground`: how high the sand lies there. */
   step(b: Body, t: number, dt: number, origin: { x: number; z: number }, ground: (x: number, z: number) => number): void;
+  /** Birds go up there, away towards `way`. */
+  flock(x: number, z: number, way: number, t: number, origin: { x: number; z: number }, ground: (x: number, z: number) => number): void;
   /** The dune bursts there: lumps fly. */
   bursts(x: number, y: number, z: number, way: number, fast: number, hard: number, t: number, origin: { x: number; z: number }): void;
   setLevel(level: number): void; clear(): void; dispose(): void;
 }
 export function createPours(sand: Record<string, IUniform>, level0: number): Pours {
-  const most = LUMPS[4], points = MANY * ROWS + most * 4, from = new Float32Array(points * 4), goes = new Float32Array(points * 4), side = new Float32Array(points * 3), floor = new Float32Array(points), index: number[] = [];
+  const most = LUMPS[4], points = MANY * ROWS + (most + BIRDS) * 4, from = new Float32Array(points * 4), goes = new Float32Array(points * 4), side = new Float32Array(points * 3), floor = new Float32Array(points), index: number[] = [];
   let first = 0; for (const l of LINES) { for (let k = 0; k + 1 < l.length; k++) for (let r = 0; r < ROWS; r++) { const a = r * MANY + first + k, b = (r + 1) % ROWS * MANY + first + k; index.push(a, b, a + 1, a + 1, b, b + 1); } first += l.length; }
   { let on = 0, last: Edge | null = null, n = 0; for (const l of LINES) { last = null; on += 7; for (const e of l) { if (last) on += hypot(e.s - last.s, e.b - last.b, e.h - last.h); last = e; for (let r = 0; r < ROWS; r++) { side[(r * MANY + n) * 3] = on; } n++; } } }
   const at0 = MANY * ROWS; for (let k = 0; k < most; k++) { for (let c = 0; c < 4; c++) { const i = at0 + k * 4 + c; side[i * 3] = c === 0 || c === 3 ? -1 : 1; side[i * 3 + 1] = c < 2 ? -1 : 1; side[i * 3 + 2] = 0; } index.push(at0 + k * 4, at0 + k * 4 + 1, at0 + k * 4 + 2, at0 + k * 4, at0 + k * 4 + 2, at0 + k * 4 + 3); }
+  // (Nose, one wing, tail, the other wing: it folds from nose to tail.)
+  const at1 = at0 + most * 4; for (let k = 0; k < BIRDS; k++) { [[0, 1], [-1, -0.25], [0, -0.75], [1, -0.25]].forEach(([x, y], c) => { const i = (at1 + k * 4 + c) * 3; side[i] = x; side[i + 1] = y; side[i + 2] = -0.62 - 0.25 * random(); if (c) side[i + 2] = side[i - 1]; }); index.push(at1 + k * 4, at1 + k * 4 + 1, at1 + k * 4 + 2, at1 + k * 4, at1 + k * 4 + 2, at1 + k * 4 + 3); }
   const g = new BufferGeometry(), aFrom = new BufferAttribute(from, 4).setUsage(DynamicDrawUsage), aGoes = new BufferAttribute(goes, 4).setUsage(DynamicDrawUsage), aSide = new BufferAttribute(side, 3), aFloor = new BufferAttribute(floor, 1).setUsage(DynamicDrawUsage); g.setAttribute("position", aSide); g.setAttribute("aFrom", aFrom); g.setAttribute("aGoes", aGoes); g.setAttribute("aSide", aSide); g.setAttribute("aFloor", aFloor); g.setIndex(index);
   const uniforms = { uNow: { value: 0 }, uMoved: { value: [0, 0] }, uDrift: { value: [2.6, 1.4] } }, material = new ShaderMaterial({ name: "whale's sand", glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { ...sand, ...uniforms }, side: 2, transparent: true, depthWrite: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor });
   const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.renderOrder = 2.5; mesh.visible = false;
-  let head = 0, next = 0, began = 0, until = 0, lumps = LUMPS[level0], base: { x: number; z: number } | null = null, thrown = 0; const held = new Float32Array(MANY), last = new Float64Array(MANY * 3).fill(NaN), p = { x: 0, y: 0, z: 0 }, speed = new Float64Array(MANY * 3), stray = new Float64Array(MANY * 3);
+  let head = 0, next = 0, began = 0, until = 0, lumps = LUMPS[level0], base: { x: number; z: number } | null = null, thrown = 0, bird = 0; const held = new Float32Array(MANY), last = new Float64Array(MANY * 3).fill(NaN), p = { x: 0, y: 0, z: 0 }, speed = new Float64Array(MANY * 3), stray = new Float64Array(MANY * 3);
   /** (Numbers stay small: what falls is told from where the scene's middle was when it began.) */
   const from0 = (origin: { x: number; z: number }): { x: number; z: number } => base ??= { x: origin.x, z: origin.z };
-  const clear = (): void => { goes.fill(0); aGoes.needsUpdate = true; held.fill(0); last.fill(NaN); base = null; until = 0; mesh.visible = false; };
+  const clear = (): void => { goes.fill(0); aGoes.clearUpdateRanges(); aGoes.needsUpdate = true; held.fill(0); last.fill(NaN); base = null; until = 0; mesh.visible = false; };
   return {
     mesh, clear,
     step(b, t, dt, origin, ground) {
@@ -95,6 +115,14 @@ export function createPours(sand: Record<string, IUniform>, level0: number): Pou
       } else { for (let i = head * MANY; i < (head + 1) * MANY; i++) goes[i * 4 + 3] = 0; held.fill(0); last.fill(NaN); any = false; if (now < until || mesh.visible) aGoes.needsUpdate = true; }
       if (any) until = max(until, now + ROWS * EVERY); if (any || b.there && mesh.visible) { for (const a of [aFrom, aGoes, aFloor] as const) { a.clearUpdateRanges(); if (!thrown) a.addUpdateRange(head * MANY * a.itemSize, MANY * a.itemSize); a.needsUpdate = true; } thrown = 0; }
       mesh.visible = now < until; if (!mesh.visible && !b.there) { base = null; began = t; next = 0; until = 0; }
+    },
+    flock(x, z, way, t, origin, ground) {
+      const z0 = from0(origin); if (!mesh.visible) began = min(began, t); const now = t - began, n = 11 + Math.floor(random() * 10);
+      for (let k = 0; k < n; k++) {
+        const at = at1 + (bird = (bird + 1) % BIRDS) * 4, px = x + (random() - 0.5) * 26, pz = z + (random() - 0.5) * 26, y = ground(px, pz) + 0.3, a = way + (random() - 0.5) * 0.7, v = 11 + 5 * random(), up = 16 + 15 * random(), late = random() ** 2 * 1.1, own = 0.05 + 0.95 * random();
+        for (let i = at; i < at + 4; i++) { from[i * 4] = px - z0.x; from[i * 4 + 1] = y; from[i * 4 + 2] = pz - z0.z; from[i * 4 + 3] = now + late; goes[i * 4] = sin(a) * v; goes[i * 4 + 1] = up; goes[i * 4 + 2] = -cos(a) * v; goes[i * 4 + 3] = own; }
+      }
+      thrown = 1; for (const a of [aFrom, aGoes]) { a.clearUpdateRanges(); a.needsUpdate = true; } until = max(until, now + FLY + 1.2); mesh.visible = true;
     },
     bursts(x, y, z, way, fast, hard, t, origin) {
       const z0 = from0(origin), now = t - began, n = Math.round(lumps); for (let k = 0; k < n; k++) {

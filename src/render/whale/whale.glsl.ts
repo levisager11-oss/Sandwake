@@ -70,20 +70,22 @@ void main() {
     vec4 fine = uFine > 0.5 && dist < 90.0 ? texture(uPores, at.yx / 1.19 + 0.37) : vec4(0.5); float close = uFine * smoothstep(90.0, 45.0, dist);
     vec2 lean = (hide.xy - 0.5) * 2.6 + (pores.xy - 0.5) * 1.5 + (fine.xy - 0.5) * 0.9 * close;
     float cavity = pores.z * 0.65 + 0.35 * mix(0.5, fine.z, close), crease = smoothstep(0.42, 0.05, hide.w), crust = smoothstep(0.58, 0.95, hide.w), under = smoothstep(1.0, -5.5, vRest.z + 2.5 * (cloud.y - 0.5));
-    // Its throat: some fifty long folds that lie close together, and part when it blows it up.
-    float cut = 0.0, wide = uMouth.z / ${f(BILLOWS)};
+    // Its throat: some thirty long folds that lie close together, and part when it blows it up.
+    float cut = 0.0, fold = 0.0, wide = uMouth.z / ${f(BILLOWS)};
     if (vMore.x != 0.0 && joint <= ${B.LOWER}) {
-      float e = fwidth(vMore.x), t = abs(fract(vMore.x) - 0.5) * 2.0, w = 0.13 + 0.30 * wide, soft = clamp(2.0 * e, 0.05, 1.0), there = (joint == ${B.LOWER} ? smoothstep(-1.0, 1.5, s) : vMore.z) * smoothstep(0.35, 0.9, abs(vMore.x));
-      cut = mix(smoothstep(1.0 - w - soft, 1.0 - w + soft * 0.5, t), w, smoothstep(0.35, 1.2, e)) * there;
-      float side = fract(vMore.x) < 0.5 ? -1.0 : 1.0, bend = t * t * (1.0 - smoothstep(1.0 - w * 0.5, 1.0, t)); lean.y += side * bend * 1.5 * there * (1.0 - smoothstep(0.25, 0.8, e)) * (round_ < 0.0 ? 1.0 : 1.0); lean.x *= 1.0 - 0.6 * there;
+      // (No two are as wide as each other, and here and there one leans over its neighbour.)
+      vec4 lies = texture(uVeil, vec2(s / 61.0, vMore.x / 13.0)); float v = vMore.x + 1.05 * (lies.y - 0.5) + 0.35 * (lies.x - 0.5), e = min(fwidth(v), fwidth(vMore.x) * 2.0), t = abs(fract(v) - 0.5) * 2.0, w = 0.12 + 0.26 * wide + 0.16 * lies.z, soft = clamp(2.0 * e, 0.05, 1.0), there = (joint == ${B.LOWER} ? smoothstep(-1.0, 1.5, s) : vMore.z) * smoothstep(0.35, 0.9, abs(vMore.x));
+      cut = mix(smoothstep(1.0 - w - soft, 1.0 - w + soft * 0.5, t), w, smoothstep(0.35, 1.2, e)) * there; fold = there * (1.0 - smoothstep(0.35, 1.0, e)) * smoothstep(0.25, 1.0 - w * 0.5, t);
+      float side = fract(v) < 0.5 ? -1.0 : 1.0, bend = t * t * (1.0 - smoothstep(1.0 - w * 0.5, 1.0, t)); lean.y += side * bend * 1.9 * there * (1.0 - smoothstep(0.25, 0.8, e)); lean.x *= 1.0 - 0.6 * there;
     }
     N = normalize(G - Ts * lean.x - Ta * lean.y);
     float tone = hide.z + 0.5 * (cloud.y - 0.5) + 0.35 * (cloud.z - 0.5) + 0.30 * (pores.w - 0.5);
-    colour = mix(vec3(0.108, 0.108, 0.109), vec3(0.318, 0.306, 0.290), smoothstep(0.05, 0.95, tone)); colour = mix(colour, vec3(0.408, 0.388, 0.366) * (0.75 + 0.5 * tone), 0.66 * under);
+    colour = mix(vec3(0.094, 0.102, 0.110), vec3(0.292, 0.298, 0.302), smoothstep(0.05, 0.95, tone)); colour = mix(colour, vec3(0.392, 0.392, 0.388) * (0.75 + 0.5 * tone), 0.62 * under);
     // Leather that has been rubbed for a hundred years: pale on every little hill, dark in every crack.
     colour *= mix(0.52, 1.16, smoothstep(0.12, 0.62, cavity)); colour *= 1.0 - 0.62 * crease; open *= 1.0 - 0.45 * crease;
     colour = mix(colour, mix(vec3(0.290, 0.240, 0.165), vec3(0.420, 0.385, 0.320), pores.w) * (0.6 + 0.7 * cavity), 0.72 * crust);
-    colour = mix(colour, mix(vec3(0.085, 0.066, 0.060), vec3(0.345, 0.215, 0.190), wide) * (0.8 + 0.4 * tone), cut * 0.86); open *= 1.0 - 0.55 * cut * (1.0 - 0.6 * wide);
+    // (Between the folds the skin is thin and dusky; what lies deeper sees less of the sky, on either side of the gap too.)
+    colour = mix(colour, mix(vec3(0.050, 0.044, 0.042), vec3(0.165, 0.118, 0.108), wide) * (0.8 + 0.4 * tone), cut * 0.94); open *= (1.0 - 0.62 * cut * (1.0 - 0.4 * wide)) * (1.0 - 0.42 * fold); colour *= 1.0 - 0.30 * fold * (1.0 - cut);
     if (joint == ${B.TAIL} || joint == ${B.RIGHT} || joint == ${B.LEFT}) { colour = mix(colour, vec3(0.44, 0.415, 0.38) * (0.55 + 0.7 * tone), 0.55 * vMore.w); thin = 0.25 * smoothstep(0.2, 1.0, vMore.z); }
     dull = 0.62 + 0.25 * cavity; shine = 0.045; gloss = 0.22 * (1.0 - crust);
     // Sand: fine dust in every crack; what still lies on its back; and what runs off, in strings and sheets, wherever down is.
@@ -93,12 +95,13 @@ void main() {
       vec4 one = texture(uVeil, vec2(across / 31.0, (runs - uFlow.z) / 90.0)), two = texture(uVeil, vec2(across / 11.0 + 0.3, (runs - 1.35 * uFlow.z) / 47.0)); float torn = one.x * 0.55 + two.x * 0.25 + 0.55 * (cloud.y - 0.5) + 0.10;
       streams = smoothstep(0.98 - 0.86 * uFlow.w, 1.24 - 0.84 * uFlow.w, torn + 0.24); N = normalize(N + Ta * (two.x - one.x) * 0.7 * streams);
     }
-    streams *= 0.86 * (1.0 - 0.45 * under); float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, (0.40 - 0.20 * under) * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
+    // (What hangs over sheds it first: there it only lies in the gaps.)
+    streams *= 0.86 * (1.0 - 0.86 * under) * (1.0 - 0.7 * fold); float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, (0.27 - 0.15 * under) * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
   } else if (part == ${B.FLESH}) {
     // The roof of its mouth, its tongue, its gullet: wet, dusky, and dark towards the back.
     vec4 pores = texture(uPores, vec2(s, vMore.x) / 3.1), cloud = texture(uVeil, vec2(s, vMore.x) / 13.0); float folds = joint == ${B.UPPER} ? sin(s * 2.6 + 2.2 * cloud.y) : sin(vMore.x * 2.1 + 1.6 * cloud.y);
     N = normalize(G - Ts * ((pores.x - 0.5) * 0.9 + (joint == ${B.UPPER} ? folds * 0.22 : 0.0)) - Ta * ((pores.y - 0.5) * 0.9 + (joint == ${B.UPPER} ? 0.0 : folds * 0.20)));
-    colour = mix(vec3(0.120, 0.066, 0.060), vec3(0.305, 0.205, 0.182), smoothstep(0.3, 0.75, cloud.y + 0.25 * folds)) * (0.75 + 0.5 * pores.z); colour = mix(colour, vec3(0.150, 0.130, 0.122), smoothstep(0.75, 1.0, open)); 
+    colour = mix(vec3(0.105, 0.070, 0.066), vec3(0.232, 0.176, 0.164), smoothstep(0.2, 0.9, cloud.y + 0.16 * folds)) * (0.75 + 0.5 * pores.z); colour = mix(colour, vec3(0.150, 0.130, 0.122), smoothstep(0.75, 1.0, open)); 
     float gape = clamp(uMouth.x / ${f(DROPS)}, 0.0, 1.0); open *= gape * smoothstep(${f(HINGE + 8)}, ${f(HINGE - 9)}, s); colour = mix(colour, DUST, 0.38 * smoothstep(0.5, 0.8, cloud.z + 0.3 * G.y) * (1.0 - smoothstep(18.0, 26.0, s))); dull = 0.36; shine = 0.05; gloss = 0.75 * (1.0 - smoothstep(0.55, 0.95, vMore.y)); sun *= smoothstep(${f(HINGE + 3)}, ${f(HINGE - 4)}, s);
   } else if (part == ${B.BALEEN}) {
     // Horn, in plates that fray into bristles: black at the gum, straw at the ends, and the sun shines through where they are thin.

@@ -14,7 +14,7 @@ export interface Act {
   fountain(x: number, y: number, z: number, hard: number, t: number, origin: { x: number; z: number }): void;
 }
 export function createAct(dust: Billows, pours: Pours): Act {
-  let mood = "", was = 0, owed = 0, veil = 0, breath = NaN; const p = { x: 0, y: 0, z: 0 }, f = newFrame();
+  let mood = "", was = 0, owed = 0, veil = 0, breath = NaN, birds = 4, up = false; const p = { x: 0, y: 0, z: 0 }, f = newFrame();
   /** As many as this device can have, of so many. */
   const many = (n: number): number => Math.max(1, Math.round(n * dust.share)), each = (rate: number, dt: number, go: () => void): void => { owed += rate * dust.share * dt; while (owed >= 1) { owed--; go(); } };
   function breaks(l: Burst, ground: Sand, t: number, origin: { x: number; z: number }): void {
@@ -34,8 +34,11 @@ export function createAct(dust: Billows, pours: Pours): Act {
   return {
     fountain(x, y, z, hard, t, origin) { pours.bursts(x, y, z, 0, 0, 0.5 + 0.7 * hard, t, origin); for (let k = many(80 * hard + 20); k > 0; k--) { const a = some(0, 2 * PI), v = some(0, 5), up = some(10, 42) * (0.4 + 0.6 * hard); dust.puff(x + some(-2, 2), y + some(0, 2), z + some(-2, 2), sin(a) * v, up, -cos(a) * v, some(1, 2.5), some(6, 15), some(0.5, 0.9), some(4, 14), some(0.2, 0.7)); } },
     step(m, b, t, dt, origin, ground) {
-      const l = m.leap, now = m.been - (l?.swells ?? 0); if (mood !== m.mood) { mood = m.mood; was = now; owed = 0; } if (dt <= 0) return;
+      const l = m.leap, now = m.been - (l?.swells ?? 0); if (mood !== m.mood) { mood = m.mood; was = now; owed = 0; up = false; } if (dt <= 0) return;
+      // Birds sit on the warm side of the dunes. They feel it sooner than anybody else: whoever sees them go up looks at the sand below them.
+      if (m.high > 5 && m.mood !== "rests" && (birds -= dt * (m.speed > 20 ? 1.6 : 1)) < 0) { birds = some(13, 30); const on = some(45, 100), side = some(-45, 45), x = m.x + sin(m.way) * on + cos(m.way) * side, z = m.z - cos(m.way) * on + sin(m.way) * side; pours.flock(x, z, m.way + Math.sign(side) * some(0.3, 1.2), t, origin, ground); }
       if (m.mood === "bursts" && l) {
+        if (now < 0 && now + l.swells < 0.4 && !up) { up = true; pours.flock(l.x + sin(l.way) * some(10, 30), l.z - cos(l.way) * some(10, 30), l.way + (random() < 0.5 ? -1 : 1) * some(0.6, 1.3), t, origin, ground); }
         const { x, z, way } = l, sn = sin(way), cs = cos(way);
         if (now < 0) each(26, dt, () => { const a = some(0, 2 * PI), r = some(5, 19), px = x + sn * l.fast * now + sin(a) * r, pz = z - cs * l.fast * now - cos(a) * r; dust.puff(px, ground(px, pz) + 0.5, pz, sin(a) * 4 + sn * l.fast * 0.5, some(1, 4), -cos(a) * 4 - cs * l.fast * 0.5, some(1.5, 3), some(4, 9), some(0.18, 0.4), some(3, 7), 0.9); });
         if (was < 0 && now >= 0) breaks(l, ground, t, origin); if (was < FALLS && now >= FALLS) strikes(b, ground, t, origin);

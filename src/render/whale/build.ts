@@ -61,7 +61,7 @@ function arc(s: number, a: number): number {
   const x = min(TURNS - 1e-6, abs(a) / PI * TURNS), k = floor(x); return sign(a) * (r[k] + (r[k + 1] - r[k]) * (x - k));
 }
 /** Grooves of its throat between the corners of its mouth: how many; and how strongly they are cut there, 0 to 1. */
-export const GROOVES = 46;
+export const GROOVES = 34;
 const grooved = (s: number, a: number): number => smooth(63, 50, s + 9 * bell((abs(a) - 2.0) / 0.35)) * smooth(1.72, 1.92, abs(a)) * smooth(-1.0, 1.0, s);
 /** How much its throat blows up there, 0 to 1. */
 const blown = (s: number, a: number): number => smooth(1, 14, s) * smooth(64, 36, s) * smooth(1.45, 2.3, abs(a));
