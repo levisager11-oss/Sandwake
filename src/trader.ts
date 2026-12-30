@@ -181,7 +181,8 @@ export function createTrader(o: {
         if (mode === "together") { const want = t - (roams ? roams.past - (roams.ship?.began ?? 0) : course.past), off = want - ship.since; if (Math.abs(off) > 0.004) ship.tune(Math.abs(off) > 2 ? want : ship.since + Math.max(-TUNES * dt, Math.min(TUNES * dt, off)), f); }
         // Its line, some minutes ahead.
         const own = t - ship.since; if (!ahead && own + 240 > aheadTo) { ahead = foresee(ship.line, own - 30, aheadTo = own + 330); } if (ahead) { const until = performance.now() + 0.7; do { if (ahead.next().done) { ahead = null; break; } } while (performance.now() < until); }
-        const far = Math.hypot(f.x - ship.at.x, f.y - ship.at.y, f.z - ship.at.z);
+        // (Whatever its shaders are still waiting for: nobody shall land on something they cannot see.)
+        const far = Math.hypot(f.x - ship.at.x, f.y - ship.at.y, f.z - ship.at.z); if (!ready && far < 1200) { makes(8); if (asked) ready = true; }
         if (!hinted && far < 1500 && !course.run.end && o.first()) { hinted = true; o.tell(T.traderComes, 6); }
         // Those on deck.
         if (life && dt > 0 && far < 400) {

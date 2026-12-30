@@ -2,8 +2,9 @@
 import { describe, expect, it } from "vitest";
 import type { Controls } from "../src/core/types";
 import { createFlight } from "../src/flight/flight";
+import { newOne, step as figure, type Pilots, type Shown } from "../src/render/pilot";
 import { larger } from "../src/render/trader";
-import { brings, inShip, standsOn } from "../src/net/ondeck";
+import { brings, fromShip, inShip, standsOn } from "../src/net/ondeck";
 import { sayAfoot } from "../src/net/stroller";
 import { takeSaid, takeShared } from "../src/net/told";
 import { newWalker } from "../src/walk/walker";
@@ -150,6 +151,12 @@ describe("friends on the ship", () => {
     theirs.outof(-4, 0, 9, o); const w = newWalker(o.x, o.z, theirs.at.way + 0.5, { ground: () => 0 }); w.y = o.y; w.vx = Math.sin(w.yaw) * 1.5; w.vz = -Math.cos(w.yaw) * 1.5; const q = inShip(theirs, sayAfoot(w, "none", 0)), who = { x: 0, y: 0, z: 0, yaw: 0 };
     expect(q[0]).toBeCloseTo(-4, 1); expect(q[1]).toBeCloseTo(0, 1); expect(q[2]).toBeCloseTo(9, 1); expect(Math.hypot(q[3], q[4])).toBeCloseTo(1.5, 1); expect(q[5]).toBeCloseTo(0.5, 2); expect(Math.atan2(q[3], -q[4])).toBeCloseTo(0.5, 1);
     brings(mine, who, { x: q[0], y: q[1], z: q[2], yaw: q[5] }); mine.into(who.x, who.y, who.z, o); expect(o.x).toBeCloseTo(-4, 1); expect(o.y).toBeCloseTo(0, 1); expect(o.z).toBeCloseTo(9, 1);
+  });
+  it("their feet stay where they were set on the deck, although it flies on under the open sky", () => {
+    const ship = createShip(line, 0), one = newOne(1), o = { x: 0, y: 0, z: 0 }; let ox = 0, moved = 0, last: number[] | null = null, calls = 0;
+    const pilots = { show(all: readonly (Shown | null)[], origin: { x: number; z: number }, _l: unknown, _c: unknown, ground: (x: number, z: number) => number, _t: number, dt: number) { calls++; const q = all[0]; if (!q) { one.there = false; one.gait.fresh = true; one.swing.there = false; return; } ox = q.pose.x - origin.x; figure(one, q.pose, 1, ground, dt, true); }, flareOf() {} } as unknown as Pilots; fromShip(pilots, () => ship.at);
+    for (let n = 0; n < 600; n++) { ship.to(200 + n / 60); ship.outof(4, 0, 6, o); const { at } = ship; pilots.show([{ colour: 0, pose: { ...o, yaw: 1, pitch: 0, pace: 0, gait: 0, slide: 0, wind: { x: at.vx, z: at.vz }, deed: "none", done: 0 } }], { x: 2900, z: -8100 }, null as never, null as never, (x, z) => ship.under(x, z, at.y + 1), n / 60, 1 / 60); expect(ox).toBeCloseTo(o.x - 2900, 6); const f = one.gait.feet.flatMap((q) => [q.x, q.z]); if (last) moved = Math.max(moved, Math.hypot(...f.map((v, i) => v - last![i]))); last = f; }
+    expect(calls).toBe(601); expect(moved).toBeLessThan(0.2); expect(Math.hypot(ship.at.vx, ship.at.vz)).toBeCloseTo(9, 1);
   });
   it("what is said of it is looked at before it is believed", () => {
     expect(takeSaid(JSON.parse(JSON.stringify(said)))).toMatchObject({ deck: [1.5, -3, 0.4], strolls: true }); expect(takeSaid({ ...said, deck: null, strolls: false })).toMatchObject({ deck: null, strolls: false });

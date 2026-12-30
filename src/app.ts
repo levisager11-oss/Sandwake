@@ -618,7 +618,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       return { x: eye.x + ahead0.x * far, y: eye.y + ahead0.y * far, z: eye.z + ahead0.z * far };
     },
     told: room, feat: (id) => feats.did(id), build: (what) => places.createLoad(what),
-    hauls, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, deck: () => trader.told(afoot), seats: trader.seats, brings: trader.brings, leave: () => toTitle(), dress: () => dress(),
+    hauls, over(points) { if (points > 0 && company.crew!.people.size > 1) score(points, "together"); settings.together = Math.max(settings.together, points); save(settings); return settings.together; }, deck: () => trader.told(afoot), ship: () => trader.ship?.at ?? null, planks: trader.under, seats: trader.seats, brings: trader.brings, leave: () => toTitle(), dress: () => dress(),
     copy: async (code) => { try { await navigator.clipboard.writeText(location.origin + location.pathname + "?room=" + code); return true; } catch { return false; } },
   });
 

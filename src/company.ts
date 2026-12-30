@@ -21,6 +21,8 @@ import type { OnFoot, Stroller } from "./net/stroller";
 import type { OnDeck } from "./net/told";
 import type { SharedShip } from "./run/together";
 import type { Roams } from "./trader";
+import { fromShip } from "./net/ondeck";
+import type { Pose } from "./world/ship-way";
 import type { Craft as Model } from "./render/craft";
 import type { SailId } from "./render/craft/sails";
 import type { LandscapeStage } from "./render/stage";
@@ -168,6 +170,7 @@ export function createCompany(o: {
   build(kind: LoadKind): LoadModel; hauls(at: { x: number; y: number; z: number }, h: Heard, dt: number): void;
   /** What one says of the trader's ship: whether one's aircraft stands on it, and whether one walks there; and a friend's aircraft, or a friend on foot, brought to where they are on it as one sees it oneself. */
   deck(): { deck: OnDeck | null; strolls: boolean }; seats(f: Flight, at: OnDeck): void; brings(who: Stroller, at: { x: number; y: number; z: number; yaw: number }): void;
+  /** Where that ship is, how high its deck lies there, and nothing of it if there is none. */ ship(): Pose | null; planks(x: number, z: number, y: number): number;
   leave(): void; dress(): void; copy(code: string): Promise<boolean>;
 }): Company {
   const friends = createFriends(o.stage.scene, o.stage.renderer, o.stage.numbers.quality), thread = createTrails(o.stage.light), wrecks = new Map<string, Downed>(), ui = createCrewUi(o.root), meeting = createMeeting(o.title);
@@ -180,8 +183,10 @@ export function createCompany(o: {
   const name = (p: Person | undefined): string => p ? called(p.name, p.seat) : "";
   /** Whoever is on the trader's ship is where it is in this picture. `heard`: they have just been moved on, those on foot in its own space. */
   const strolls = new Map<string, { x: number; y: number; z: number; yaw: number }>();
+  let figures: Pilots | null = null; // who has been told of the ship
   function onDeck(heard: boolean): void {
     for (const p of crew!.people.values()) { if (p.me) continue; if (p.deck && p.friend) o.seats(p.friend.f, p.deck); if (!p.strolls || !p.walks) { strolls.delete(p.id); continue; } if (heard) { const { x, y, z, yaw } = p.walks; strolls.set(p.id, { x, y, z, yaw }); } const at = strolls.get(p.id); if (at) o.brings(p.walks, at); }
+    if (strolls.size && crowd?.pilots && crowd.pilots !== figures) { figures = crowd.pilots; fromShip(figures, () => strolls.size ? o.ship() : null); }
   }
   const keeper = (): boolean => !!crew && crew.keeper === crew.me && !!crew.me;
   const others = (): Person[] => crew ? [...crew.people.values()].filter((p) => !p.me && p.friend?.there) : [];
@@ -466,7 +471,7 @@ export function createCompany(o: {
       if (!title) for (const p of crew.people.values()) if (p.facts.doing === "rides" && p.facts.leg === n) riders.set(p.id, p.facts.of);
       if (convoy.carrier) riders.set(crew.me, convoy.carrier);
       crowd!.show({
-        people: crew.people.values(), flying, riders, me: mine && { ...mine, id: crew.me }, wind: o.wind(f.x, f.z), ground: o.world.ground, t, dt,
+        people: crew.people.values(), flying, riders, me: mine && { ...mine, id: crew.me }, wind: o.wind(f.x, f.z), ground: strolls.size ? (x, z) => { const top = o.planks(x, z, o.ship()?.y ?? 0); return top > -Infinity ? top : o.world.ground(x, z); } : o.world.ground, t, dt,
         burns: (p) => title || p.facts.leg !== n ? -1 : p.me ? convoy!.flare < BURNS ? convoy!.flare || -1 : -1 : p.facts.doing === "down" && p.facts.flare > 0 && t - p.facts.flare < BURNS ? BURNS - (t - p.facts.flare) : -1,
       });
       names(list, title, dt); streaks(f, f.t, title ? 0 : dt); carry(flying, f, t, dt);
