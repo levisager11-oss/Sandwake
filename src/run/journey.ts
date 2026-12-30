@@ -156,16 +156,21 @@ export const plainWays = (j: Journey, x: number, z: number, stormHeading: number
 const WILD: Readonly<Record<string, number>> = { canyon: 0.6, coast: 0.4, black: 0.3 };
 /** An offer as friends tell it to each other: where to, how dangerous, and the number of what it asks for (see tasks.ts). */
 export type Offer = [x: number, z: number, danger: Danger, ask: number];
+/** Where the three lead, before anybody asks what for: the safe one, the hard one, the crazy one. */
+export function leading(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all"): [safe: Way, hard: Way, crazy: Way] | null {
+  const all = reachable(j, x, z, stormHeading, takes), few = three(all, takes); if (!few.length) return null;
+  const safe = few.reduce((a, b) => b.rock < a.rock ? b : a), leg = j.legs + 1;
+  const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 12500) / 4500;
+  const rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way))).sort((a, b) => wild(b) - wild(a)).map((w) => w.way), crazy = rest[0] ?? safe;
+  return [safe, rest[1] ?? crazy, crazy];
+}
 /**
  * The three ways on from a haven, the same in every game that has the same dice: the safe one is the most open of those there have always been; the other two lead through the wildest land there is, each with a mission of its own.
  * Where there are fewer than three havens two of them lead to the same one. `alone`: nobody flies along.
  */
 export function offered(j: Journey, x: number, z: number, stormHeading: number, takes: Takes = "all", alone = true): Offer[] {
-  const all = reachable(j, x, z, stormHeading, takes), few = three(all, takes); if (!few.length) return [];
-  const safe = few.reduce((a, b) => b.rock < a.rock ? b : a), leg = j.legs + 1, from = j.at ?? { x, z, land: null };
-  const wild = ({ way: { to, rock, far }, bad }: { way: Way; bad: number }): number => rock + (to.land ? WILD[to.land] ?? 0 : 0) + 0.35 * rand2(j.seed + leg, to.i * 131 + to.j, 215) - 0.4 * Math.max(0, bad - 0.7) - Math.max(0, far - 12500) / 4500;
-  const rest = all.filter((w) => w.way !== safe && (w.bad < 1.6 || few.includes(w.way))).sort((a, b) => wild(b) - wild(a)).map((w) => w.way);
-  const crazy = rest[0] ?? safe, hard = rest[1] ?? crazy, one = askFor(j.seed, leg, from, hard.to, 1, j.last, 0, alone), two = askFor(j.seed, leg, from, crazy.to, 2, j.last, one, alone);
+  const all = leading(j, x, z, stormHeading, takes); if (!all) return [];
+  const [safe, hard, crazy] = all, leg = j.legs + 1, from = j.at ?? { x, z, land: null }, one = askFor(j.seed, leg, from, hard.to, 1, j.last, 0, alone), two = askFor(j.seed, leg, from, crazy.to, 2, j.last, one, alone);
   return [[safe.to.x, safe.to.z, 0, 0], [hard.to.x, hard.to.z, 1, one], [crazy.to.x, crazy.to.z, 2, two]];
 }
 /** How often a crazy way sets out at nightfall, and at which hour that is. */
@@ -223,7 +228,7 @@ export const rough = (legs: number): number => Math.min(2.2, 1 + 0.13 * legs);
 
 /** A hard touch or the storm at work on what is on board. */
 export function shake(c: Cargo, harm: number): void { c.state = Math.max(0, c.state - harm * (c.kind === "fragile" ? 2.2 : 0.5)); }
-/** What a way has brought: plain cargo as ever; a mission by how whole it has arrived, and for somebody who has been fetched the rest of it. */
-export const brings = (w: Way, c: Cargo, lead: number, fetched: boolean): number => w.task.type === "carry" || w.task.type === "rescue" ? pays(c, lead) + (fetched && w.task.type === "rescue" ? w.pays - w.cargo.worth : 0) : Math.round(c.worth * c.state);
+/** What a way has brought: plain cargo as ever; a mission by how whole it has arrived. (What somebody who was stranded is worth is paid for them, not for what one carries besides: see `bounty` in src/course.ts.) */
+export const brings = (w: Way, c: Cargo, lead: number): number => w.task.type === "carry" || w.task.type === "rescue" ? pays(c, lead) : Math.round(c.worth * c.state);
 /** What it brings: its worth, by its state, and for urgent things by the lead before the storm (m). */
 export const pays = (c: Cargo, lead: number): number => Math.round(c.worth * c.state * (c.kind === "urgent" ? 0.5 + Math.min(1.5, lead / 1400) : 1));

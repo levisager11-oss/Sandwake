@@ -89,7 +89,7 @@ export const WAITS = 6;
 
 /** `put`: brings one's aircraft to a place and calls `there` when it stands or flies there (that can take a while). */
 /** `fell`: one is on foot all of a sudden, though one has not crashed: whoever carried one has, or has left. */
-export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; fell?(at: { x: number; z: number } | null): void; /** One was away, and whoever sat behind one flies one's aircraft: one sits there oneself now. */ sits?(): void; /** One's pictures stood still for so long (s), while one was in the air: fly on by so much. */ missed?(seconds: number): void; /** Where one stands on foot. */ stands?(): { x: number; z: number } | null; put(at: Place, there: () => void): void; onLeg?(n: number): void }): Convoy {
+export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; fell?(at: { x: number; z: number } | null): void; /** One fetches somebody who is stranded, and the storm waits; and they sit behind one. */ fetches?(): boolean; guest?(): boolean; /** One was away, and whoever sat behind one flies one's aircraft: one sits there oneself now. */ sits?(): void; /** One's pictures stood still for so long (s), while one was in the air: fly on by so much. */ missed?(seconds: number): void; /** Where one stands on foot. */ stands?(): { x: number; z: number } | null; put(at: Place, there: () => void): void; onLeg?(n: number): void }): Convoy {
   const { crew, course } = o, hunts = createHunts(o);
   let at0 = 0; // one's own time in the last picture (ms)
   let boarded = 0; // when one first climbed onto somebody's seat on this leg
@@ -176,7 +176,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     fall: down, light() { if (wrecked && !carrier && !lit) lit = Math.max(0.1, crew.time(at0)); },
     seat({ x, z }) {
       let best: string | null = null, least = REACH;
-      if ((wrecked || crew.shared.stage === "roams") && !carrier) for (const p of crew.people.values()) { const f = p.friend?.f; if (!f || p.facts.doing !== "lands" || p.facts.leg !== crew.shared.leg?.n || others0(p.id)) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < least) { least = d; best = p.id; } }
+      if ((wrecked || crew.shared.stage === "roams") && !carrier) for (const p of crew.people.values()) { const f = p.friend?.f; if (!f || p.facts.doing !== "lands" || p.facts.leg !== crew.shared.leg?.n || p.facts.guest || others0(p.id)) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < least) { least = d; best = p.id; } }
       return best;
     },
     ride(who) { if (!wrecked && crew.shared.stage !== "roams") return; carrier = who; boarded ||= crew.time(at0); }, alight() { carrier = ""; swapped = false; },
@@ -230,7 +230,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
       // (For whom it is over, it is over: nothing on this leg counts for them any more.)
       if (lost) { whole = false; course.giveUp(); }
       if (doing === "arrived" || s.stage === "haven") { if (!offers.length) offers = course.offers(); } else if (offers.length && !fixed) offers = [];
-      crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought || steers : steers, points: Math.max(0, course.earned), flare: doing === "down" ? lit : doing === "rides" ? boarded : 0, fixed, vote: voted, holds: haul.holds, tied: course.moored || doing === "rides" && !!crew.people.get(carrier)?.facts.tied || doing === "down" && it.sheltered(o.stands?.() ?? f), ahead: Math.round(Math.max(-9999, Math.min(9999, before(stormOf(s, t), f.x, f.y, f.z, f.t)))) });
+      crew.set({ leg: leg!.n, doing, of: doing === "rides" ? carrier : doing === "arrived" ? brought || steers : steers, points: Math.max(0, course.earned), flare: doing === "down" ? lit : doing === "rides" ? boarded : (doing === "lands" || doing === "flies") && o.fetches?.() ? t : 0, guest: !!o.guest?.(), fixed, vote: voted, holds: haul.holds, tied: course.moored || doing === "rides" && !!crew.people.get(carrier)?.facts.tied || doing === "down" && it.sheltered(o.stands?.() ?? f), ahead: Math.round(Math.max(-9999, Math.min(9999, before(stormOf(s, t), f.x, f.y, f.z, f.t)))) });
       hunts.frame(now, true, carrier);
     },
     step(now, dt) {

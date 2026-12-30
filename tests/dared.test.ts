@@ -15,7 +15,7 @@ import { height } from "../src/world/dunes";
 import { havensNear } from "../src/world/havens";
 
 const NONE: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
-interface Plate { brought: number; what: string }
+interface Plate { brought: number; what: string; saved: number }
 /** A journey from beside the first haven on, with hands that take what a test wants. */
 function setting(day: Day | null = null, chance = 0.4) {
   const at = day ?? { ...havensNear(0, 0, 20000)[2], heading: 1 }, start = day ? at : { x: at.x + 700, z: at.z + 700, heading: 1 };
@@ -24,7 +24,7 @@ function setting(day: Day | null = null, chance = 0.4) {
     get open() { return !!o.open; }, steer() {}, hide() { o.open = ""; },
     gains(_p, list, pick, _c, won) { o.open = "gains"; o.won = won ?? null; o.pick = (k) => { o.open = ""; pick(list[k]); }; },
     ways(_x, _z, _s, list, pick, on) { o.open = "ways"; o.list = list; o.on = on; o.pick = (k) => { o.open = ""; pick(list[k]); }; },
-  }, legUi: LegUi = { frame() {}, hide() {}, result(_r, _t, _b, haven) { o.plate = haven ? { brought: haven.brought, what: haven.what } : null; } };
+  }, legUi: LegUi = { frame() {}, hide() {}, result(_r, _t, _b, haven) { o.plate = haven ? { brought: haven.brought, what: haven.what, saved: haven.saved ?? 0 } : null; } };
   vi.spyOn(Math, "random").mockReturnValue(chance);
   const course = createCourse({ flight: () => o.f, craft: () => HERON, onEarned() {}, settings: fresh(), legUi, havenUi, onLanded() {}, onAgain() {}, onOut(dark) { o.dark = dark; }, onRetry() { o.retried++; }, onOver: () => ({ best: 0, name: "" }) });
   const wait = (seconds: number, beat = 0): void => { for (let i = 0; i < seconds * 60; i++) { course.wait({ ...NONE, beat }, 1 / 60, 0.08); vi.advanceTimersByTime(1000 / 60); } };
@@ -74,7 +74,7 @@ describe("a way that has been chosen", () => {
     try {
       for (const fetched of [false, true]) for (let k = 0; k < 40; k++) {
         const g = setting(null, 0.001 + k * 0.02); g.course.begin(); g.land(); g.wait(0.1, 1); g.pick(0); const i = g.list.findIndex((w) => w.task.type === "rescue"); if (i < 0) continue;
-        const w = g.list[i]; g.pick(i); expect(g.course.fetched).toBe(false); expect(g.course.freight).toBe(null); g.fly(2); g.course.fetched = fetched; g.land(); expect(g.plate!.brought).toBeGreaterThan(0.3 * (fetched ? w.pays : w.cargo.worth)); if (!fetched) expect(g.plate!.brought).toBeLessThan(1.6 * w.cargo.worth); paid.push(g.plate!.brought); break;
+        const w = g.list[i]; g.pick(i); expect(g.course.guest).toBe(false); expect(g.course.freight).toBe(null); g.fly(2); g.course.host(fetched); g.land(); const all = g.plate!.brought + g.plate!.saved; expect(g.plate!.saved).toBe(fetched ? w.pays - w.cargo.worth : 0); expect(all).toBeGreaterThan(0.3 * (fetched ? w.pays : w.cargo.worth)); if (!fetched) expect(all).toBeLessThan(1.6 * w.cargo.worth); paid.push(all); break;
       }
     } finally { stranded.at = real; }
     expect(paid.length).toBe(2); expect(paid[1]).toBeGreaterThan(paid[0] * 1.8);

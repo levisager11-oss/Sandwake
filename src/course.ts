@@ -4,11 +4,13 @@ import type { Controls, World } from "./core/types";
 import type { Flight } from "./flight/flight";
 import type { Craft, Spec } from "./flight/spec";
 import { LASTS, WAITS } from "./run/afoot";
-import { note, noteSea, noteShaken } from "./run/deeds";
+import { note, noteSaved, noteSea, noteShaken } from "./run/deeds";
 import { BEATS_AGAIN, dared, DARES, hasten, strongPart } from "./run/dares";
+import { lay, lurks, worthOf, type Trap } from "./run/flares";
 import { freightStep, kick, newFreight, type Freight } from "./run/freight";
-import { brings as broughtBy, choices, type Choice, crateWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
+import { brings as broughtBy, choices, type Choice, crateWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
+import { rescueSoon } from "./run/rescue";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
 import { gnaw, lose, newRun, runStep, standStep, type Rules, type Run, passBy } from "./run/run";
 import { follow, mend, newWounds, type Wounds } from "./run/wounds";
@@ -56,8 +58,6 @@ export interface Course {
   readonly load: CargoKind | null;
   /** What a mission has given one to bring, and how whole it is; null: plain cargo, or nothing. */
   readonly freight: Freight | null;
-  /** Whoever was to be brought home on this leg sits on the second seat: without them only the cargo is paid. (Set by whoever lets them climb in; false again with every new leg.) */
-  fetched: boolean;
   /** What hangs from it on a rope, if it carries something alone; and what will be needed for that soon: what hangs there, or in a haven what one of the ways on asks for. */
   readonly tow: Tow | null; readonly ropes: "bell" | "mast" | null;
   /** The strong part the last crazy way has brought, until one flies on. */
@@ -135,6 +135,14 @@ export interface Course {
   stay(): void;
   /** Somebody sits on one's second seat: it flies as with heavy cargo. */
   carry(on: boolean): void;
+  /** The leg one is on, for whoever waits beside it (src/stranger.ts): from haven to haven, the same for everybody who flies it. Null where nobody can be fetched. */
+  readonly leg: { seed: number; n: number; from: { x: number; z: number }; to: { x: number; z: number }; way: Way } | null;
+  /** The same as `carry`, but it is somebody stranded who is brought home. They have climbed up just now: it steps round on its feet to where the air is free. */
+  host(on: boolean): void; readonly guest: boolean;
+  /** Whoever was stranded is at home, and one has landed there oneself: counted once on every leg. (Alone that is so on landing with them.) */
+  saves(): void;
+  /** The raiders of this leg lie in wait there instead of circling over a rock. */
+  snare(at: { x: number; z: number }): Trap;
   /** In the haven, though not by a landing of one's own. */
   arrive(): void;
   /** One has the stick of the aircraft that carried one: from now on it is as if it were one's own, with everything that is broken on it. */
@@ -183,11 +191,19 @@ export function createCourse(o: {
   let empty = 0, stage: "result" | "gain" | "way" | "ready" = "result", moved = 0, plated = false, checked = 0, begun = false;
   let wounds = newWounds(1), spares = 1, moor: Moor | null = null;
   let raid: Raid | null = null, shaken = 0; // and how many of those shaken off have been noted
-  let freight: Freight | null = null, tow: Tow | null = null, list: Way[] = [] /* the ways on from the haven one is in */, fetched = false, won0: StrongId | null = null, stuck = 0; // seconds for which the wings have been seized
+  let freight: Freight | null = null, tow: Tow | null = null, list: Way[] = [] /* the ways on from the haven one is in */, won0: StrongId | null = null, stuck = 0; // seconds for which the wings have been seized
   let bold = false, eager = false; // a crazy way was the end of the last journey: the next one has its first haven as near as can be, and there the mark is on the crazy way again
   /** The ways on from a haven; on the days that were dealt out before there were dangers those of then. */
   const onward = (x: number, z: number): Way[] => (daily && daily.id < WAYS_FROM ? plainWays : ways)(journey, x, z, run.storm.heading, o.craft().takes);
   let given: Given | null = null, brings = 0, own = 0, noted = false, bereft = false, carries = false, since = 0; // flying in a group: what the load of this leg has brought, havens one has landed at oneself, whether this one is among them, whether one's aircraft lies out there, and for how long the leg has lasted by the clock of all (s)
+  let start = { x: 0, z: 0 }, friend = false, guest = false, home = false; // where the leg begins for everybody; who sits behind one: a friend, or somebody who was stranded; and whether that has been counted
+
+  let sought: Run | null = null, stood = false, toFind: ((ms: number) => boolean)[] = [];
+  /** What has to be looked for beside the dangerous ways on from a haven, seen from where one stands there. */
+  function beside(at: Haven, from: { x: number; z: number }): typeof toFind {
+    const seed = given?.seed ?? journey.seed, on = leading({ ...journey, seed, at, legs: run.leg }, from.x, from.z, run.storm.heading, given ? "all" : o.craft().takes);
+    return on ? ([1, 2] as const).map((danger) => (ms) => rescueSoon(seed, run.leg + 1, at, on[danger].to, danger, ms)) : [];
+  }
 
   /** The goal in sight while it still suits, or another one. */
   function keep(f: Flight, wide: number): Rock | null {
@@ -217,10 +233,10 @@ export function createCourse(o: {
     const { darts } = o.craft(), many = raiders(run.leg, way?.danger ?? 0);
     raid = many || darts ? newRaid(run, o.flight(), given?.seed ?? journey.seed, many, darts, given ?? undefined) : null; shaken = 0;
   }
-  function setOut(next: Run): void { moor = null; run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); prey(); fetched = false; won0 = null; stuck = 0; freight = journey.cargo && way && !next.free ? newFreight(way, { seed: given?.seed ?? journey.seed, leg: next.leg }) : null; list = [];
-    tow = freight?.task.type === "rope" && run.from ? newTow(freight.task.what, o.flight(), run.from, run.goal, facing ?? run.storm.heading) : null; }
+  function setOut(next: Run): void { moor = null; run = next; world = run.world; calm = false; tables = run.from ? [run.goal, run.from] : [run.goal]; empty = 0; stage = "result"; plated = false; legUi.hide(); havenUi.hide(); prey(); won0 = null; stuck = 0; freight = journey.cargo && way && !next.free ? newFreight(way, { seed: given?.seed ?? journey.seed, leg: next.leg }) : null; list = [];
+    tow = freight?.task.type === "rope" && run.from ? newTow(freight.task.what, o.flight(), run.from, run.goal, facing ?? run.storm.heading) : null; const at = given ?? left ?? o.flight(); start = { x: at.x, z: at.z }; friend = guest = carries = home = false; }
   function over(r: Run): void {
-    let brought = 0, found = 0, load: CargoKind | null = null;
+    let brought = 0, found = 0, load: CargoKind | null = null, rescued = 0;
     if (raid && !given) letGo(raid); // (they may still be after somebody else)
     if (r.end === "landed") {
       won = lead(r.storm, o.flight().x, o.flight().z);
@@ -228,7 +244,7 @@ export function createCourse(o: {
         journey.at = way.to; if (!given) journey.legs++; else if (!noted) own++; journey.hull = Math.min(1, r.hull + 0.25);
         // (What still hangs over the rim when one stands has to be pulled up by all who are there.)
         if (journey.cargo && tow && !stands(tow)) journey.cargo.state *= 0.5;
-        if (journey.cargo) { brought = broughtBy(way, journey.cargo, Math.max(0, won), fetched); if (brought > 0) load = journey.cargo.kind; }
+        if (journey.cargo) { brought = broughtBy(way, journey.cargo, Math.max(0, won)); if (brought > 0) load = journey.cargo.kind; }
         journey.cargo = null; journey.last = numberOf(way.task); eager = bold && journey.legs === 1; bold = false;
         // At the end of a crazy way there is a part that no haven offers.
         if (way.danger === 2 && (!given || !noted)) { won0 = strongPart(journey, journey.legs); if (won0) journey.strong.push(won0); }
@@ -237,15 +253,25 @@ export function createCourse(o: {
         if (!given || !noted) for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c);
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
+      if (guest) { rescued = given ? 0 : bounty(); saves(); }
       settings.landed = true; o.onLanded();
     }
     else if (!given && !daily) bold = r.end !== "left" && (way?.danger === 2 || bold);
     if (given) { brings += brought; noted ||= r.end === "landed"; save(settings); return; }
-    total += r.score.points + brought;
+    total += r.score.points + brought + rescued;
     if (!daily) settings.record = Math.max(settings.record, Math.round(total));
     const what = way, legs = journey.legs, beside = o.onOver(Math.round(total), legs, load); save(settings);
     if (r.end === "left") return;
-    setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, beside, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: aboutOf(what), brought: brought - found, found } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
+    setTimeout(() => { if (run !== r) return; plated = true; legUi.result(r, total, beside, what && r.end === "landed" ? { place: what.to.name, words: wordsOf(what.to), what: aboutOf(what), brought: brought - found, found, saved: rescued } : undefined, r.end === "landed" ? 0 : legs); }, r.end === "landed" ? 700 : 1500);
+  }
+  /** What it is worth to bring them home: what the way has promised, or what is paid for anybody one comes upon. */
+  const bounty = (): number => way?.task.type === "rescue" ? way.pays - way.cargo.worth : worthOf(run.leg);
+  /** (In a group whoever carries them earns it for all: what a leg brings is divided among them.) */
+  function saves(): void { if (home) return; home = true; if (given && guest) brings += bounty() * given.many; for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
+  /** Somebody behind one, whoever it is, pulls at the wings. */
+  function weigh(): void {
+    const on = friend || guest; if (on === carries) return;
+    carries = on; const f = o.flight(), s = f.spec = fitted(o.craft(), journey); if (on) { s.power *= 0.92; s.stall *= 1.05; s.dragLift *= 1.1; }
   }
   /** What the aircraft and its pilot have learned on this journey, `quick`: the storm's pace on this leg. */
   const ruled = (quick: number): Rules => ({ tough: toughness(journey), dare: daring(journey), surf: surfing(journey), rough: rough(journey.legs), haste: quick, ...(has("skin2") ? { skin: 0.5 } : {}), ...(has("quiet") ? { quiet: 0.5 } : {}), ...(has("feet") ? { feet: true } : {}) });
@@ -260,10 +286,10 @@ export function createCourse(o: {
   }
 
   return {
-    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return freight?.task.type === "rope" ? null : journey.cargo?.kind ?? null; }, get freight() { return freight; }, get tow() { return tow; }, get ropes() { return tow ? tow.load.kind as "bell" : list.reduce<"bell" | "mast" | null>((a, w) => w.task.type === "rope" ? w.task.what : a, null); }, get fetched() { return fetched; }, set fetched(on) { fetched = on; }, get won() { return won0; }, get from() { return left; },
+    get run() { return run; }, get world() { return world; }, get tables() { return tables; }, get calm() { return calm; }, get waits() { return plated; }, get way() { return way; }, get load() { return freight?.task.type === "rope" ? null : journey.cargo?.kind ?? null; }, get freight() { return freight; }, get tow() { return tow; }, get ropes() { return tow ? tow.load.kind as "bell" : list.reduce<"bell" | "mast" | null>((a, w) => w.task.type === "rope" ? w.task.what : a, null); }, get won() { return won0; }, get from() { return left; },
     get raid() { return begun && !calm ? raid : null; },
     get expects() {
-      const here = raid && !calm && about(raid) ? raid.raiders.length : 0, next = run.end === "landed" ? raiders(run.leg + 1, daily && daily.id < WAYS_FROM ? 0 : 2) : 0;
+      const here = raid && !calm && (about(raid) || lurks(raid)) ? raid.raiders.length : 0, next = run.end === "landed" ? raiders(run.leg + 1, daily && daily.id < WAYS_FROM ? 0 : 2) : 0;
       return Math.max(here, next, begun && settings.raiders ? 1 : 0);
     },
     release() { return !!raid && !run.end && release(raid, o.flight()); },
@@ -406,9 +432,16 @@ export function createCourse(o: {
       return false;
     },
     prepare(ms) {
-      // (Once they are known, and one stands there: which ways there are, and so what will be needed for them.)
-      if (known === run && run.end === "landed" && journey.at && !given && !list.length) { const f = o.flight(); list = onward(f.x, f.z); }
-      if (known === run || roams) return;
+      if (roams) return;
+      if (known === run) {
+        // Beside each of the dangerous ways on somebody may have to be found who is stranded there. That takes longest of all, so it is done while one still flies; and once more from where one stands, in case that leads elsewhere.
+        const there = run.end === "landed", f = o.flight(); if (run.free || run.end && !there) return;
+        if (sought !== run || stood !== there) { sought = run; stood = there; toFind = way && !(daily && daily.id < WAYS_FROM) ? beside(way.to, there && !given ? f : way.to) : []; }
+        while (toFind.length) { if (!toFind[0](ms)) return; toFind.shift(); }
+        // (Then it is known which ways there are, and so what will be needed for them.)
+        if (there && journey.at && !given && !list.length) list = onward(f.x, f.z);
+        return;
+      }
       const x = run.goal.x, z = run.goal.z;
       if (looking !== run) { looking = run; toLook = null; counting = null; }
       if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, 19000); return; }
@@ -441,12 +474,11 @@ export function createCourse(o: {
       // (What the landing was worth is counted when it is the last one.)
       run.score.points -= run.soft + run.early; run.soft = run.early = run.touch = 0; run.end = null; run.leaves = true; moor = null; freight = null;
     },
-    carry(on) {
-      if (on === carries || !given) return;
-      carries = on; const f = o.flight(), s = f.spec = fitted(o.craft(), journey);
-      if (on) { s.power *= 0.92; s.stall *= 1.05; s.dragLift *= 1.1; }
-    },
-    stay() { if (!given) return; if (raid) { raid.left = raid.lock.share = 0; raid.lock.on = null; } run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = freight = null; journey.crates.length = 0; spares = 0; },
+    carry(on) { if (given) { friend = on; weigh(); } },
+    get leg() { return begun && way && !run.free && !roams && !calm && !(daily && daily.id < WAYS_FROM) ? { seed: given?.seed ?? journey.seed, n: run.leg, from: start, to: { x: way.to.x, z: way.to.z }, way } : null; },
+    host(on) { if (on === guest) return; guest = on; weigh(); const f = o.flight(); if (on && f.onSand && way) facing = launch(f.x, f.y, f.z, Math.atan2(way.to.x - f.x, -(way.to.z - f.z))); }, get guest() { return guest; }, saves,
+    snare(at) { const darts = raid?.left ?? o.craft().darts; raid = newRaid(run, o.flight(), given?.seed ?? journey.seed, 2, darts, given ?? undefined); shaken = 0; return lay(raid, at); },
+    stay() { if (!given) return; guest = false; if (raid) { raid.left = raid.lock.share = 0; raid.lock.on = null; } run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = freight = null; journey.crates.length = 0; spares = 0; },
     arrive() { if (!given || !way) return; journey.at = way.to; journey.hull = 1; journey.cargo = null; bereft = false; run.soft = run.early = 0; run.end = "landed"; moor = null; spares = Math.max(1, spares); },
     grasp(harm) { if (!given || !bereft) return; bereft = false; run.end = null; moor = null; let sum = 0; wounds.at.forEach((_, k) => { wounds.at[k] = harm[k] ?? 0; sum += wounds.at[k]; }); run.hull = Math.max(0.35, 1 - sum / Math.max(1, wounds.at.length)); },
     reborn() { calm = true; world = { ground: run.world.ground, wind: windAt }; },

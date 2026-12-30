@@ -11,8 +11,17 @@ import { at, coil, crate, hard, heart, roll, strapped } from "./things";
 /** Half its height as it lies: so far its middle is over the sand (m). */
 export const HALF: Record<FindKind, number> = { cargo: 0.21, part: 0.13, rare: 0.075 };
 
-function build(kind: FindKind, m: Mould): void {
+/** What is only looked at and never taken: the fire of somebody who is stranded, and what they have with them. Its zero is on the sand under the flames. */
+export type Thing = FindKind | "camp";
+function build(kind: Thing, m: Mould): void {
   m.age = 0.12; m.sheet = 0;
+  if (kind === "camp") {
+    // Ribs and slats of a wreck, broken over the knee: they stand against each other, black at the top, and some lie ready beside them.
+    m.age = 0.9; hard(m, at(0, 0, 0), "horn", (s) => { for (let k = 0; k < 9; k++) { const a = k * 2.4, r = 0.26 + 0.09 * Math.sin(k * 3.1), lean = 0.05 + 0.03 * Math.sin(k * 5); bar(s, [Math.cos(a) * r, 0.0, Math.sin(a) * r], [Math.cos(a + 2.6) * lean, 0.20 + 0.07 * Math.sin(k * 1.7), Math.sin(a + 2.6) * lean], 0.011 + 0.004 * Math.sin(k * 2.3)); } }, 0.9);
+    m.age = 0.45; hard(m, at(0, 0, 0), "horn", (s) => { for (let k = 0; k < 5; k++) bar(s, [0.62 + 0.05 * k, 0.018 + 0.022 * (k % 2), 0.42 - 0.02 * k], [0.98 + 0.03 * k, 0.020 + 0.018 * ((k + 1) % 2), -0.02 + 0.04 * k], 0.013); }, 0.7);
+    // A blanket in its straps, and a coil of rope on it.
+    m.age = 0.3; roll(m, at(-0.75, 0.115, 0.72, 0.5), 0.72, 0.115, 0.31, 0.6); for (const x of [-0.18, 0.18]) strapped(m, at(-0.75, 0.115, 0.72, 0.5), x, 0.125, 0.125, 0); coil(m, at(-0.70, 0.245, 0.70, 0.3, 0.05, 0.04), 0.115, 0.0085, 5, "canvas", 0); return;
+  }
   if (kind === "cargo") { m.age = 0.2; for (const _ of crate(m, at(0, -0.01, 0), 0.31)) { /* all in one */ } return; }
   if (kind === "part") {
     // Rolled cloth, two ribs beside it, a coil of cable on top, and straps round all of it.
@@ -37,10 +46,10 @@ function build(kind: FindKind, m: Mould): void {
   hard(m, at(0.02, -0.056, 0.0), "canvas", (s) => { const p: number[][] = [[0.17, 0.01, -0.17], [0.2, 0.005, -0.05], [0.18, 0.012, 0.08], [0.21, 0.004, 0.2], [0.13, -0.005, 0.26], [0.02, -0.01, 0.27]]; for (let k = 1; k < p.length; k++) bar(s, p[k - 1], p[k], 0.008); });
 }
 
-export interface Finds { mesh(kind: FindKind): Mesh; /** The same as numbers, for the shadow. */ shape(kind: FindKind): BufferGeometry; dispose(): void }
+export interface Finds { mesh(kind: Thing): Mesh; /** The same as numbers, for the shadow. */ shape(kind: Thing): BufferGeometry; dispose(): void }
 export function createFinds(material: Material): Finds {
-  const made = new Map<FindKind, BufferGeometry>();
-  const shape = (kind: FindKind): BufferGeometry => {
+  const made = new Map<Thing, BufferGeometry>();
+  const shape = (kind: Thing): BufferGeometry => {
     let g = made.get(kind);
     if (!g) {
       const m = new Mould(9000, 40000);
@@ -55,7 +64,7 @@ export function createFinds(material: Material): Finds {
     }
     return g;
   };
-  // (All of them at once, behind the loading screen.)
+  // (All of them at once, behind the loading screen; the camp only when somebody waits out there.)
   for (const kind of ["cargo", "part", "rare"] as const) shape(kind);
   return { shape, mesh: (kind) => new Mesh(shape(kind), material), dispose() { for (const g of made.values()) g.dispose(); } };
 }

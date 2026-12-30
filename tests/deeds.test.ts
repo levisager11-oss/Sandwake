@@ -30,9 +30,9 @@ describe("what is earned", () => {
 describe("what is kept of it", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
   it("comes back as it was", () => {
-    const s = fresh(); s.deeds = { farthest: 4, loads: 12, shaken: 2, sea: 1, saved: 0 }; s.craft = "swift"; s.raiders = true;
+    const s = fresh(); s.deeds = { farthest: 4, loads: 12, shaken: 2, sea: 1, saved: 3 }; s.craft = "swift"; s.raiders = true;
     const back = load(JSON.stringify(s));
-    expect(back.deeds).toEqual({ farthest: 4, loads: 12, shaken: 2, sea: 1, saved: 0 }); expect(back.craft).toBe("swift"); expect(back.raiders).toBe(true);
+    expect(back.deeds).toEqual({ farthest: 4, loads: 12, shaken: 2, sea: 1, saved: 3 }); expect(back.craft).toBe("swift"); expect(back.raiders).toBe(true);
   });
   it("survives what older visits or a broken store left behind", () => {
     for (const text of [null, "", "{", "null", "[]", '{"record":300}', '{"deeds":null,"craft":7}', '{"deeds":{"farthest":"3","loads":-2},"craft":"dragon"}', '{"deeds":{"farthest":1e99,"loads":null}}']) {

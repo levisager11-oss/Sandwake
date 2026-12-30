@@ -14,7 +14,7 @@ import { daylight, raiseCave } from "./cave";
 import { createInside } from "./cave-inside";
 import { raiseBoat } from "./boat";
 import { raiseDown } from "./fallen";
-import { createFinds } from "./finds";
+import { createFinds, type Thing } from "./finds";
 import { kept, Mould, POINTS, WITHIN, type Parts } from "./mould";
 import { createPast, type Caster } from "./past";
 import * as falls from "./falls";
@@ -68,7 +68,7 @@ export interface PlacesModel {
   /** Everything that was taken lies where it lay. */
   renew(): void;
   /** One of them on its own, as large as life, round its middle: for the hands. (In the dark, tell it: see `lightOf`.) */
-  createFind(kind: FindKind): { group: Object3D };
+  createFind(kind: Thing): { group: Object3D };
   /** The great load that friends carry between them (see render/load.ts): it wears what the places wear. */
   createLoad(kind: LoadKind): LoadModel;
   setLevel(level: Quality): void;
