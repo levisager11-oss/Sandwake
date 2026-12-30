@@ -1,23 +1,44 @@
-// Where the whale of the sand is, at every moment: a pure function of where it lives and of the time, so that everybody sees it at the same place. For the proof it only goes round in a wide ring, half out of the sand, and leaps out of it now and then.
-import { height } from "./dunes";
-import type { Swell } from "./swell";
+// Where the whale of the sand may swim: over deep, wide dunes, far from every haven, and never under rock, water, lava, a crust of salt or anything that stands in the sand. And where one lives: round the graveyard of
+// its kind, or, on a journey, beside a crazy way that leads through such dunes. No picture in here.
+import { groundAt, type Lie } from "./dunes";
+import { havensNear, lookAhead } from "./havens";
+import { atHome } from "./lands";
+import { rand2 } from "./noise";
+import { placesNear, reachOf } from "./places";
+import { islandsNear } from "./rocks";
 
-/** Its length (m), so many points tell how its spine lies, and so far ahead of the crest of its wave is the tip of its nose. */
-export const LONG = 112, POINTS = 9, NOSE = 22;
-/** How it swims in the proof: the ring (m), its speed (m/s); how high its wave stands; and its leaps: every so many seconds, how long one lasts, how high it goes (m). */
-export const RING = 420, SPEED = 17, EVERY = 34;
-const HIGH = 11, LASTS = 3.4, LEAP = 34, SUNK = 6.5;
-export interface Home { x: number; z: number }
+/** The graveyard of whales. (Its place belongs to whoever builds it: this one number is all that is known of it here.) And so near to its middle a whale swims round it, not through it (m). */
+export const GRAVEYARD = { x: -3100, z: -36210 } as const, YARD = 520;
+/** So far from a haven's table it stays (m), so far from the foot of a rock, from anything else that lies in the sand, and from where the dunes end. */
+const HAVEN = 2600, ROCK = 45, THING = 40, BORDER = 450;
+/** As far as this it matters how far off something is (m). */
+const LOOKS = 420;
+/** Metres of free sand round a place, less than 0 where no whale can be. The same for everybody as long as `things` is false: those are only known to whoever has come near them. (The havens have to be known already, see `known`.) */
+export function clear(x: number, z: number, things = true): number {
+  if (!atHome(x, z, BORDER)) return -1; let d = LOOKS;
+  for (const is of islandsNear(x, z, LOOKS + 1100)) d = Math.min(d, Math.hypot(is.x - x, is.z - z) - is.size - ROCK);
+  for (const h of havensNear(x, z, HAVEN + LOOKS)) d = Math.min(d, Math.hypot(h.x - x, h.z - z) - HAVEN);
+  if (things) for (const p of placesNear(x, z, LOOKS + 120, true)) if (Math.hypot(p.x - GRAVEYARD.x, p.z - GRAVEYARD.z) > 1) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - reachOf(p) - THING);
+  return d;
+}
+/** Works a little on what has to be known for that, `far` metres round a place. True once it is. */
+export const known = (x: number, z: number, far: number, ms: number): boolean => lookAhead(x, z, far + HAVEN + LOOKS, ms);
+const lie: Lie = { y: 0, floor: 0, pan: 0 };
+/** Whether sand lies there deep enough for it to come up through: not on the bare floor between two dunes. */
+export const deepSand = (x: number, z: number): boolean => groundAt(x, z, lie).floor < 0.45;
 
-const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-/** How far it is out of the sand at a time (m), beyond swimming half in it: 0 but for the leap. */
-const leap = (t: number): number => { const u = (((t % EVERY) + EVERY) % EVERY) / LASTS; return u >= 1 ? 0 : LEAP * 4 * u * (1 - u); };
-export function swimAt(home: Home, t: number, s: Swell): void {
-  const a = t * SPEED / RING; s.x = home.x + Math.cos(a) * RING; s.z = home.z + Math.sin(a) * RING; s.way = a + Math.PI; s.bend = 1 / RING; s.speed = SPEED;
-  // (While it is in the air there is no wave: it falls in where the whale has left the sand, and rises again where it comes down.)
-  const u = ((t % EVERY) + EVERY) % EVERY; s.high = HIGH * (1 - 0.85 * smooth(0.3, 1.4, u) * (1 - smooth(3.6, 6.4, u)));
+/** How often a crazy way leads through the ground of a whale, if there is any on it. */
+export const MEETS = 0.55;
+/** Beside which stretch of a way it lives, and how far off it at the most (m). */
+const STRETCH = [0.30, 0.70] as const, ASIDE = 750, ROOM = 230;
+/** Where on this leg a whale lives, if one does: from the journey's own dice, the same for everybody who flies it. (`known` has to be true along all of it.) */
+export function homeOn(seed: number, leg: number, from: { x: number; z: number }, to: { x: number; z: number }): { x: number; z: number } | null {
+  if (rand2(seed, leg, 1101) >= MEETS) return null; const dx = to.x - from.x, dz = to.z - from.z, l = Math.hypot(dx, dz) || 1; let best: { x: number; z: number } | null = null, most = ROOM;
+  for (let k = 0; k < 40; k++) {
+    const u = STRETCH[0] + (STRETCH[1] - STRETCH[0]) * rand2(seed, leg * 64 + k, 1102), off = (2 * rand2(seed, leg * 64 + k, 1103) - 1) * ASIDE, x = Math.round(from.x + dx * u - dz / l * off), z = Math.round(from.z + dz * u + dx / l * off), free = clear(x, z, false) - 0.12 * Math.abs(off);
+    if (free > most) { most = free; best = { x, z }; }
+  }
+  return best;
 }
-/** The spine, from the nose to the tail: x, y, z for each of its points. Every part of it goes the way the nose has gone, a little later. */
-export function spineAt(home: Home, t: number, out: Float64Array): void {
-  for (let k = 0; k < POINTS; k++) { const back = k / (POINTS - 1) * LONG - NOSE, q = t - back / SPEED, a = q * SPEED / RING, sway = Math.sin(q * 1.3) * 2.4 * (k / (POINTS - 1)) ** 2, r = RING + sway, x = home.x + Math.cos(a) * r, z = home.z + Math.sin(a) * r; out[k * 3] = x; out[k * 3 + 1] = height(x, z) - SUNK + 0.45 * HIGH + leap(q) + Math.sin(q * 1.7) * 0.8 * (k / (POINTS - 1)); out[k * 3 + 2] = z; }
-}
+/** On a way as this none of the havens near it may be unknown when that is asked. */
+export const wayKnown = (from: { x: number; z: number }, to: { x: number; z: number }, ms: number): boolean => known((from.x + to.x) / 2, (from.z + to.z) / 2, Math.hypot(to.x - from.x, to.z - from.z) / 2, ms);
