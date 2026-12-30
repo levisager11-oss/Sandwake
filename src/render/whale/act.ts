@@ -49,7 +49,7 @@ export function createAct(dust: Billows, pours: Pours): Act {
       }
       if (m.mood === "sleeps" || m.mood === "wakes") {
         // Every breath blows a little sand into the light.
-        const n = Math.floor(m.t / BREATH - 0.44); if (breath === breath && n > breath) for (let k = many(26); k > 0; k--) { placeOn(b, 24.6, some(-0.9, 0.9), 7.0, p); const up = some(5, 13); dust.puff(p.x, p.y, p.z, some(-1.4, 1.4), up, some(-1.4, 1.4), some(0.4, 0.9), some(2.5, 6), some(0.3, 0.6), some(3, 7), some(0.5, 0.8)); } breath = n; return;
+        const n = Math.floor(m.t / BREATH - 0.44); if (breath === breath && n > breath) for (let k = many(26); k > 0; k--) { placeOn(b, 24.6, some(-0.9, 0.9), 7.0, p); const up = some(3, 15); dust.puff(p.x, p.y, p.z, some(-1.2, 1.2), up, some(-1.2, 1.2), some(0.4, 0.9), some(1.8, 4.5), some(0.12, 0.30), some(2.5, 6), some(0.35, 0.75)); } breath = n; return;
       }
       breath = NaN;
       // The crest of its wave smokes like that of a dune in a storm, sand runs down before it, and along the wake it hangs in the air for a while.

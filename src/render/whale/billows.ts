@@ -55,7 +55,7 @@ export function createBillows(light: Light, soot: IUniform, level0: number): Bil
         // Billows upon billows: large ones, and smaller ones on them; sharp while it is young, drawn out and torn when it is old.
         vec2 at = vAt * (1.55 + 0.6 * vSeed) * mix(vec2(1.0), vec2(1.45, 0.80), vStretch) + vSeed * vec2(311.0, 177.0) + vec2(vOld * 1.1, 0.0); float young = smoothstep(0.30, 0.0, vOld), large = puffs(at), mid_ = puffs(at * 2.3 + 17.0), small = uFine > 0.5 ? puffs(at * 5.1 + 41.0) : 0.5, cloud = large * 0.54 + mid_ * 0.29 + small * 0.17;
         // (What has hung in the air for a while has no edges any more, and from afar one sees no heads on the heads.)
-        float calm = max(smoothstep(0.06, 0.45, vOld), 0.7 * smoothstep(140.0, 520.0, vFar)); cloud = mix(cloud, 0.47 + 0.34 * (grain(at * 0.8 + 5.0) - 0.5), calm * 0.86); large = mix(large, 0.5, calm * 0.7); mid_ = mix(mid_, 0.5, calm * 0.9);
+        float calm = max(smoothstep(0.06, 0.45, vOld), 0.7 * smoothstep(140.0, 520.0, vFar)); cloud = mix(cloud, 0.47 + 0.42 * (grain(at * 0.8 + 5.0) + 0.6 * grain(at * 1.7 + 23.0) - 0.8), calm * 0.86); large = mix(large, 0.5, calm * 0.7); mid_ = mix(mid_, 0.5, calm * 0.9);
         float inner = 1.0 - r * r, thick = inner * (0.50 + 1.9 * (cloud - 0.40)) - 0.10 * r, a = smoothstep(0.02, mix(0.62, 0.26 + 0.34 * vStretch, young), thick) * vA; if (a < 0.004) discard; a *= free(vFar, 7.0);
         // Which side of a head is lit is asked a little towards the sun: what stands there keeps the light off.
         vec2 to = vSun.xy * 0.34; float before = puffs(at + to) * 0.55 + puffs(at * 2.3 + 17.0 + to * 1.6) * 0.45, relief = clamp(0.5 + 1.15 * (1.0 - 0.8 * calm) * (large * 0.55 + mid_ * 0.45 - before), 0.0, 1.0);

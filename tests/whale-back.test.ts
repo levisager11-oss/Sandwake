@@ -7,7 +7,7 @@ import { bites, lay, lieDown, move, newMind, PATIENT, seekBed, think, WAKES, typ
 import { newWalker, walk } from "../src/walk/walker";
 import { height } from "../src/world/dunes";
 import { calmed, swell, swellAt } from "../src/world/swell";
-import { backUnder, newBody, placeOn, rides, standOn, whale as solid } from "../src/world/whale-body";
+import { backUnder, keepsOut, newBody, placeOn, rides, standOn, whale as solid } from "../src/world/whale-body";
 import { skinAt, wideAt } from "../src/world/whale-form";
 import { clear, deepSand, known } from "../src/world/whale-way";
 
@@ -37,6 +37,10 @@ describe("on its back", () => {
       expect(off).toBeLessThan(1e-3); expect(far).toBeLessThan(1e-6);
       Object.assign(legs, { y: 1 }); const from = standOn(solid, w.x, w.z, { s: 0, r: 0, y: 0 }).s; for (let n = 0; n < 60 * 8; n++) { move(m, waters, 1 / 60); lay(m, 0, solid, swell, height, null); rides(w, pict, solid); walk(w, legs, { ground, firm: () => 1 }, [], 1 / 60); lay(m, 0, pict, swell, height, null); } const to = standOn(solid, w.x, w.z, { s: 0, r: 0, y: 0 }); expect(from - to.s, "towards its head").toBeGreaterThan(9); expect(Math.abs(w.y - to.y)).toBeLessThan(0.12);
     }
+  });
+  it("cannot be walked into from the sand beside it, from either side, at any place, and one can walk along its flank", () => {
+    for (const from of [4, 14, 24, 40, 58, 72]) for (const side of [1, -1]) { lying("heron"); const p = { x: 0, y: 0, z: 0 }; placeOn(solid, from, side * (wideAt(from) + 6), 0, p); const ground = (x: number, z: number): number => { const y = backUnder(x, z, w.y); return y > -Infinity ? y : height(x, z) + swellAt(x, z); }; let w = { x: p.x, y: height(p.x, p.z), z: p.z } as ReturnType<typeof newWalker>; w = newWalker(p.x, p.z, bed.way - side * Math.PI / 2 + 0.25, { ground }); let deep = Infinity, jump = 0;
+      for (let n = 0; n < 60 * 9; n++) { const { x, z } = w; keepsOut(w, solid); jump = Math.max(jump, Math.hypot(w.x - x, w.z - z)); walk(w, { x: 0, y: 1, run: false, turn: 0, tilt: 0 }, { ground, firm: () => 0 }, [], 1 / 60); const q = standOn(solid, w.x, w.z, { s: 0, r: 0, y: 0 }); if (q.y > w.y + 0.7 && q.s > 1) deep = Math.min(deep, wideAt(q.s) - Math.abs(q.r)); } expect(deep === Infinity ? 0 : deep, "in its flank at " + from).toBeLessThan(0.05); expect(jump).toBeLessThan(0.12); }
   });
   it("wakes by itself after a minute and a half, at once if somebody beats on it, and not when somebody sets down softly", () => {
     const a = lying("heron"); let t = 0; for (; t < PATIENT + 20 && a.m.mood === "sleeps"; t += DT) a.step(still); expect(t).toBeGreaterThan(PATIENT - 1); expect(t).toBeLessThan(PATIENT + 3);

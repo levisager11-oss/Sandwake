@@ -10,10 +10,10 @@ import { type Flown, told } from "./render/measure";
 import { tellSwell } from "./render/sand";
 import type { LandscapeStage } from "./render/stage";
 import { createWhaleModel, type WhaleModel } from "./render/whale";
-import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, think, type Heard, type Home, type Mind, type Scar, type Told, type Waters } from "./run/whale";
+import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, surfaces, think, type Heard, type Home, type Mind, type Scar, type Told, type Waters } from "./run/whale";
 import { rand2 } from "./world/noise";
 import { calmed, newSwell, swell, swellAt } from "./world/swell";
-import { newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
+import { keepsOut, newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
 import { FALLS, throat, turnTo } from "./world/whale-moves";
 import { BEFORE, clear, deepSand, GRAVEYARD, homeOn, known, wayKnown, YARD } from "./world/whale-way";
 import type { Walker } from "./walk/walker";
@@ -43,9 +43,8 @@ export interface Whales {
   /** The view goes a little after it. */ glance(chase: { x: number; y: number; z: number; heading: number; look: number; glanceX: number; glanceY: number; lookX: number; round: number }): void;
   /** What is heard of it; null: nothing. */ heard(at: { x: number; y: number; z: number; heading: number }): WhaleHeard | null;
   /** Share of the sun's light that gets past it to an aircraft. */ shade(x: number, y: number, z: number): number;
-  /** One has been thrown out again, or has got out in some other way: it blows, there. */ threw(at?: { x: number; y: number; z: number }): void;
+  /** One is thrown out again: it comes up to breathe, and one is put over the place where it blows (`f`: x and z). To be called before one's aircraft is thrown into the air there. */ threw(f: { x: number; z: number }): void;
   /** How much friends call it up by being loud over it while somebody is in its belly, 0 to 1. */ readonly urged: number;
-  /** Where one would be thrown out just now. */ spout(o: { x: number; y: number; z: number }): void;
   /** For checks: one comes to where one flies, or does something at once; and it is gone. */ call(does?: "roams" | "bursts" | "sleeps"): Mind; leave(): void;
   setLevel(level: number): void;
   /** Along beside its wave, through its leap, and over its back: its row. */ measured(fly: (seconds: number, until?: () => boolean) => Promise<Flown>, put: (f: Flight) => void): Promise<string>;
@@ -129,11 +128,11 @@ export function createWhales(o: {
       if (inside) {
         inside += dt; if (held && o.taken()) held = false;
         // Until somebody has taken one in one lies between its jaws, and goes where it goes.
-        if (held) { throat(solid, p); if (solid.there) Object.assign(f, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, onSand: false, rest: 0, power: 0 }); if (inside > HOLDS) { o.spits(); whales.threw({ ...o.flight() }); } }
+        if (held) { throat(solid, p); if (solid.there) Object.assign(f, { x: p.x, y: p.y, z: p.z, vx: 0, vy: 0, vz: 0, onSand: false, rest: 0, power: 0 }); if (inside > HOLDS) { whales.threw(o.flight()); o.spits(); } }
       }
     },
     holds: (f) => { if (!f.onSand || !solid.lies) return false; const { y } = standOn(solid, f.x, f.z, stand); return y > -Infinity && Math.abs(f.y - f.spec.stand - y) < 0.7; },
-    carry(w, step) { if (w && w === rode && solid.lies) if (step) rides(w, pict, solid); else rides(w, solid, pict); rode = w; },
+    carry(w, step) { if (w && w === rode && solid.lies) if (step) rides(w, pict, solid); else rides(w, solid, pict); if (w && step) keepsOut(w, solid); rode = w; },
     picture(back) { if (mind) lay(mind, back, pict, shown, o.land, scar); else if (scar) lay(ghost, back, nobody, shown, o.land, scar); else calmed(shown); if (!mind) pict.there = false; },
     show(dt) {
       lives(); const c = o.crew(); if (c && !c.whales) c.whales = (late) => ({ told: mind && by === c.me ? sayWhale(mind, late) : null, so: inside ? 1 : o.spared() || !called && o.where() === null ? 2 : 0 }); tellSwell(shown, stage.origin);
@@ -154,8 +153,12 @@ export function createWhales(o: {
     },
     heard(at) { const m = mind; if (!m) return null; const t = m.leap ? m.been - m.leap.swells : -9, wave = m.mood === "bursts" ? 0 : m.high / 12, far = hypot(m.x - at.x, m.z - at.z); if (far > 2600) return null; return { far, side: sideOf(m.x, m.z, at), restless: m.mood === "bursts" ? 1 : m.mood === "below" ? 0.55 + 0.45 * m.heat : m.heat, wave, roars: t < -5 ? 0 : t < 0 ? 0.35 * (1 + t / (m.leap?.swells ?? 1.6)) : t < FALLS ? 0.8 : max(0, 1 - (t - FALLS) / 5), asleep: m.mood === "sleeps" || m.mood === "wakes" ? 1 : 0, breath: m.t }; },
     shade(x, y, z) { if (!pict.there) return 1; const l = stage.light.dir; let free = 1; for (let k = 0; k < pict.at.length; k += 3) { const dx = pict.at[k] - x, dy = pict.at[k + 1] - y, dz = pict.at[k + 2] - z, t = dx * l.x + dy * l.y + dz * l.z; if (t <= 0) continue; const d = hypot(dx - l.x * t, dy - l.y * t, dz - l.z * t); free = min(free, max(0, min(1, (d - 6.5) / 4))); } return 0.12 + 0.88 * free; },
-    threw(at) { const m = mind, there = at ?? (blowhole(solid, p), p); inside = 0; held = false; o.dark(false); if (!m) return; model.fountain(there.x, o.land(there.x, there.z) + 1, there.z, 1, clock); o.sound("blows", 0, 0); if (m.mood === "holds" || m.mood === "rests" || m.mood === "bursts") { if (mine()) { become(m, "roams"); m.sated = 90; } } },
-    spout(q) { const m = mind; if (!m) return; q.x = m.x - sin(m.way) * 24; q.z = m.z + cos(m.way) * 24; q.y = o.land(q.x, q.z); },
+    threw(f) {
+      const m = mind, was = inside > 0, own = !!m && mine(); inside = 0; held = false; if (!m || !was) return; o.dark(false);
+      // It has come up to breathe: its back lies in the sand below one, and goes down when one is gone.
+      if (own) { if (m.mood === "bursts" && m.leap) { surfaces(m, m.leap); if (scar) scar.t = max(scar.t, FALLS + 9); } if (m.mood !== "roams") { become(m, "roams"); m.deep = 0.5; m.high = 2; m.speed = 0; } m.sated = 90; m.shut = Infinity; }
+      f.x = m.x - sin(m.way) * 24.5; f.z = m.z + cos(m.way) * 24.5; model.fountain(f.x, o.land(f.x, f.z) + 5, f.z, 1, clock); o.sound("blows", 0, 0);
+    },
     call(does = "roams") {
       const f = o.flight(), on = does === "bursts" ? 90 : 420, x = f.x + sin(f.heading) * on, z = f.z - cos(f.heading) * on; gone(); const m = begin({ x, z, far: 1500, yard: 0, sun: false }, 7 + Math.floor(clock * 10), x, z, f.heading + (does === "bursts" ? 0 : 1.5)); called = true; m.high = does === "roams" ? 9 : 4;
       if (does === "sleeps") { let bed = null; for (let k = 0; k < 400 && !bed; k++) bed = seekBed(m, waters); lieDown(m, bed ?? { x, z, way: f.heading + 1.2 }); } else if (does === "bursts") { become(m, "below"); m.prey = me(); m.heat = 1; m.been = 3; } return m;

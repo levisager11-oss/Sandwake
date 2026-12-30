@@ -80,6 +80,13 @@ export function standOn(b: Body, x: number, z: number, o: Stand): Stand {
   }
   const h = skinAt(s, r); if (h === -Infinity) return o; const f = frameAt(b, s, F); o.s = s; o.r = r; o.y = f.y + f.ay * r + f.uy * h; return o;
 }
+/** Whoever walks on the sand beside it does not get into it: `room` before its flank they stand still. Whoever is on its back walks on. */
+export function keepsOut(w: { x: number; y: number; z: number }, b: Body, room = 0.45): void {
+  if (!b.there || !b.lies) return; let least = Infinity, s = 0, off = 0; const { at } = b;
+  for (let k = 0; k + 1 < KNOTS; k++) { const i = k * 3, ex = at[i + 3] - at[i], ez = at[i + 5] - at[i + 2], ee = ex * ex + ez * ez || 1, dx = w.x - at[i], dz = w.z - at[i + 2], u = (dx * ex + dz * ez) / ee, t = clamp(u, 0, 1), d = hypot(dx - ex * t, dz - ez * t); if (d >= least) continue; least = d; s = (k + (k ? t : min(u, 1))) * APART; off = d; }
+  if (s < -room || off > 12) return; const wide = wideAt(clamp(s, 0, LONG)); if (wide < 0.3 || off >= wide + room) return; const f = frameAt(b, clamp(s, 0, LONG), F), right = f.ax * (w.x - f.x) + f.az * (w.z - f.z) < 0 ? -1 : 1, edge = 0.8 * wide * right, top = skinAt(clamp(s, 0, LONG), edge); if (!(f.y + f.ay * edge + f.uy * top > w.y + 0.7)) return;
+  const by = wide + room - off; w.x += f.ax * right * by; w.z += f.az * right * by;
+}
 /** How fast its skin rises there (m/s). */
 export function risesAt(b: Body, s: number): number { const x = clamp(s / APART, 0, KNOTS - 1), k = min(KNOTS - 2, Math.floor(x)), t = x - k; return b.moves[k * 3 + 1] * (1 - t) + b.moves[k * 3 + 4] * t; }
 

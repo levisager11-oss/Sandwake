@@ -116,7 +116,7 @@ void main() {
     colour = mix(vec3(0.130, 0.118, 0.108) * (0.6 + 0.8 * pores.z) * (1.0 - 0.75 * smoothstep(0.10, 0.0, line)) * (0.75 + 0.25 * sin(line * 46.0)), iris, seen); N = normalize(mix(G - Ts * (pores.x - 0.5) - Ta * ((pores.y - 0.5) + 0.35 * cos(line * 46.0)), G, seen)); gloss = mix(0.15, 1.0, seen); dull = mix(0.7, 0.06, seen); open *= mix(0.8, 0.62 + 0.38 * smoothstep(0.0, 0.25, line), seen); colour = mix(colour, DUST, 0.3 * (1.0 - seen) * pores.w);
   } else {
     vec4 pores = texture(uPores, vec2(vRest.w * 3.0 + vRest.x, vRest.y + vRest.z) / 1.7);
-    if (part == ${B.SHELL}) { colour = mix(vec3(0.340, 0.300, 0.245), vec3(0.640, 0.590, 0.505), vRest.w) * (0.35 + 0.75 * smoothstep(0.0, 0.75, vMore.x)) * (0.7 + 0.5 * pores.w); open *= 0.6 + 0.4 * smoothstep(0.0, 0.5, vMore.x); }
+    if (part == ${B.SHELL}) { colour = mix(vec3(0.340, 0.300, 0.245), vec3(0.640, 0.590, 0.505), vRest.w) * (0.35 + 0.75 * smoothstep(0.0, 0.75, vMore.x)) * (0.7 + 0.5 * pores.w); colour *= mix(0.10, 1.0, smoothstep(0.10, 0.75, vMore.y)); open *= 0.6 + 0.4 * smoothstep(0.0, 0.5, vMore.x); }
     else if (part == ${B.IRON}) { colour = mix(vec3(0.055, 0.028, 0.018), vec3(0.265, 0.118, 0.050), pores.w) * (0.7 + 0.6 * pores.z); gloss = 0.12; dull = 0.7; }
     else if (part == ${B.WOOD}) { float grain = texture(uVeil, vec2(vMore.x * 1.6, vRest.w * 0.10)).x; colour = mix(vec3(0.130, 0.105, 0.080), vec3(0.370, 0.330, 0.275), grain); N = normalize(G + Ta * (grain - 0.5) * 0.6); }
     else { float lay = sin((vMore.x * 3.0 + vRest.w * 5.2) * 6.2832); colour = mix(vec3(0.120, 0.092, 0.060), vec3(0.400, 0.330, 0.228), 0.5 + 0.5 * lay) * (0.75 + 0.5 * pores.w); N = normalize(G + Ts * lay * 0.35); }
