@@ -3,6 +3,7 @@ import { HERON } from "../src/flight/spec";
 import { Vector3 } from "three";
 import { paleAt, sunAt } from "../src/render/light";
 import { choices, firstWay, fitted, GAINS, gap, newJourney, pays, plainWays, shake, take, ways } from "../src/run/journey";
+import { DARES } from "../src/run/dares";
 import { placeAt, STARTS } from "../src/world/day";
 import { height } from "../src/world/dunes";
 import { havenIn, havensNear } from "../src/world/havens";
@@ -97,7 +98,8 @@ describe("a journey", () => {
   it("pays whoever carries everything with darts on board half as much", () => {
     const at = havensNear(0, 0, 20000)[0], j = newJourney(4, at), all = ways(j, at.x, at.z, 0.4, "all"), half = ways(j, at.x, at.z, 0.4, "half");
     expect(half.map((w) => w.cargo.what)).toEqual(all.map((w) => w.cargo.what));
-    half.forEach((w, i) => expect(Math.abs(w.cargo.worth - all[i].cargo.worth / 2)).toBeLessThan(6));
+    // (All is paid in tens, and what a dangerous way brings is a multiple of that.)
+    half.forEach((w, i) => expect(Math.abs(w.cargo.worth - all[i].cargo.worth / 2)).toBeLessThan(5 * DARES[w.danger].pays + 8));
   });
 
   it("brings the storm closer at every start, but never on top of one", () => {

@@ -24,8 +24,8 @@ export interface Heard {
 }
 /** What the world is to it. */
 export interface Waters { land: Land; /** Free sand round a place (m), and whether it is deep there. */ clear(x: number, z: number): number; deep(x: number, z: number): boolean }
-/** Where it belongs: it stays so near to a place; `yard`: that is the graveyard of its kind, and it keeps so far off its middle (m); `sun`: here it lies down at noon. */
-export interface Home { x: number; z: number; far: number; yard: number; sun: boolean }
+/** Where it belongs: it stays so near to a place; `yard`: that is the graveyard of its kind, and it keeps so far off its middle (m; 0: it is not); `gate`: up to there it leads whoever follows it; `sun`: here it lies down at noon. */
+export interface Home { x: number; z: number; far: number; yard: number; gate?: { x: number; z: number }; sun: boolean }
 export type Told = "hears" | "forgets" | "below" | "swells" | "breaks" | "strikes" | "gone" | "leads" | "home" | "lies" | "wakes" | "dives" | "shuts";
 
 export interface Mind {
@@ -107,7 +107,7 @@ export function think(m: Mind, all: readonly Heard[], w: Waters, hour: number, d
     return;
   }
   follows(m, all, dt); naps(m, all, hour);
-  if (hypot(m.goal.x - m.x, m.goal.z - m.z) < 170) { if (m.mood === "leads") { become(m, "rests"); m.sated = 25; m.events.push("home"); } else wander(m); }
+  if (hypot(m.goal.x - m.x, m.goal.z - m.z) < (m.mood === "leads" ? hypot((m.home.gate ?? m.home).x - m.goal.x, (m.home.gate ?? m.home).z - m.goal.z) < 1 ? 80 : 0 : 170)) { if (m.mood === "leads") { /* There it turns away: they have to go on by themselves. */ become(m, "roams"); m.sated = 40; const { home: h } = m, a = atan2(m.goal.x - h.x, h.z - m.goal.z) + 0.9; m.goal.x = h.x + sin(a) * (h.yard + 1500); m.goal.z = h.z - cos(a) * (h.yard + 1500); m.events.push("home"); } else wander(m); }
 }
 /** Where and how it has to break out to have somebody between its jaws who flies straight on; null: not here. */
 export function aim(m: Mind, h: Heard, w: Waters): Burst | null {
@@ -122,9 +122,9 @@ export function aim(m: Mind, h: Heard, w: Waters): Burst | null {
 /** Somebody glides along behind its wake, and it does not hear them: it goes home, to where the bones of its kind lie. */
 function follows(m: Mind, all: readonly Heard[], dt: number): void {
   if (!m.home.yard) return; const sn = sin(m.way), cs = cos(m.way), after = all.some((h) => { if (h.spared || h.sort !== "flies" || noise(m, h) > NOISE) return false; const dx = h.x - m.x, dz = h.z - m.z, a = dx * sn - dz * cs; return a < 120 && a > -FOLLOWS && abs(dx * cs + dz * sn) < 380 && h.above < 420; });
-  if (m.mood === "roams") { m.stirred = after ? m.stirred + dt : max(0, m.stirred - 2 * dt); if (m.stirred > TRUSTS && hypot(m.home.x - m.x, m.home.z - m.z) > m.home.yard + 500) { become(m, "leads"); m.stirred = 0; m.events.push("leads"); } }
+  if (m.mood === "roams") { m.stirred = after ? m.stirred + dt : max(0, m.stirred - 2 * dt); if (m.stirred > TRUSTS && !m.sated && hypot(m.home.x - m.x, m.home.z - m.z) > m.home.yard + 700) { become(m, "leads"); m.stirred = 0; m.events.push("leads"); } }
   else if (m.mood === "leads") { if (after || all.some((h) => hypot(h.x - m.x, h.z - m.z) < 1700)) m.stirred = 0; else if ((m.stirred += dt) > 22) { m.stirred = 0; become(m, "roams"); } }
-  if (m.mood === "leads") { const a = atan2(m.x - m.home.x, m.home.z - m.z), r = m.home.yard * 0.8; m.goal.x = m.home.x + sin(a) * r; m.goal.z = m.home.z - cos(a) * r; }
+  if (m.mood === "leads") { const { home: h } = m, to = h.gate ?? h, a = atan2(m.x - h.x, h.z - m.z), g = atan2(to.x - h.x, h.z - to.z), off = turnTo(a, g); /* (Round the hollow, not through it.) */ if (abs(off) > 0.5 && hypot(m.x - h.x, m.z - h.z) < h.yard + 700 || abs(off) > 1.5) { const n = a + Math.sign(off) * 0.5, r = h.yard + 330; m.goal.x = h.x + sin(n) * r; m.goal.z = h.z - cos(n) * r; } else { m.goal.x = to.x; m.goal.z = to.z; } }
 }
 /** At noon, while nobody is near enough to see how it gets there, it lies down in the sun. */
 function naps(m: Mind, all: readonly Heard[], hour: number): void {

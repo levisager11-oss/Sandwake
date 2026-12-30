@@ -98,7 +98,9 @@ describe("the three ways", () => {
   }, 60000);
   it("ask the Shrike for the same things for half the pay, and everybody for every mission", () => {
     const at = havenIn(0, 0)!, j = newJourney(77, at); j.legs = 3; const all = ways(j, at.x, at.z, 1), half = ways(j, at.x, at.z, 1, "half"), light = ways(j, at.x, at.z, 1, "light");
-    expect(half.map((w) => w.task)).toEqual(all.map((w) => w.task)); half.forEach((w, i) => expect(Math.abs(w.pays - all[i].pays / 2)).toBeLessThan(11)); expect(light.map((w) => w.task)).toEqual(all.map((w) => w.task)); expect(light[2].pays).toBe(all[2].pays);
+    expect(half.map((w) => w.task)).toEqual(all.map((w) => w.task)); half.forEach((w, i) => expect(Math.abs(w.pays - all[i].pays / 2)).toBeLessThan(5 * DARES[w.danger].pays + 16)); expect(light.map((w) => w.task)).toEqual(all.map((w) => w.task)); 
+    // (Whoever sets out for somebody has plain cargo on board as well, and that is what their wings can carry: what is paid for them is the same.)
+    const asked = (w: Way): number => w.task.type === "rescue" ? w.pays - w.cargo.worth : w.pays; expect(asked(light[2])).toBe(asked(all[2]));
   });
 });
 

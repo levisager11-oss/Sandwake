@@ -203,8 +203,8 @@ export function createPlaces(uniforms: Record<string, IUniform>, options: Places
   function choose(x: number, z: number): void {
     near = placesNear(x, z, KNOWN * 1.1, true);
     { const it = landmark(x, z); if (it && !near.includes(it)) near.push(it); }
-    // (How far beyond the distance at which it has to be there; whoever has a slot keeps it for a while.)
-    const beyond = (p: Place): number => Math.hypot(p.x - x, p.z - z) - seenFrom(p) - AHEAD - (isFriend(p) ? SOONER : 0), want = near.filter((p) => beyond(p) < 0).sort((a, b) => beyond(a) - beyond(b)).slice(0, slots.length);
+    // (How far beyond the distance at which it has to be there; whoever has a slot keeps it for a while. The graveyard of whales is far too large for one: see render/bones.)
+    const beyond = (p: Place): number => Math.hypot(p.x - x, p.z - z) - seenFrom(p) - AHEAD - (isFriend(p) ? SOONER : 0), want = near.filter((p) => KINDS[p.kind] && beyond(p) < 0).sort((a, b) => beyond(a) - beyond(b)).slice(0, slots.length);
     // (And what is no longer in the world at all goes at once.)
     for (const s of slots) if (s.place && !near.includes(s.place) && Math.hypot(s.place.x - x, s.place.z - z) < KNOWN) clear(s); else if (s.place && !want.includes(s.place) && beyond(s.place) > (want.length === slots.length ? beyond(want[1]) : 0) + 250) clear(s);
     // (A friend's wreck does not wait until one of the others is far enough away.)

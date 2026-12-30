@@ -15,7 +15,7 @@ import { rand2 } from "./world/noise";
 import { calmed, newSwell, swell, swellAt } from "./world/swell";
 import { newBody, rides, standOn, whale as solid, type Stand } from "./world/whale-body";
 import { FALLS, throat } from "./world/whale-moves";
-import { clear, deepSand, GRAVEYARD, homeOn, known, wayKnown, YARD } from "./world/whale-way";
+import { BEFORE, clear, deepSand, GRAVEYARD, homeOn, known, wayKnown, YARD } from "./world/whale-way";
 import type { Walker } from "./walk/walker";
 
 /** Where one is, as far as a whale is concerned: somewhere in a free flight, or on a crazy way of a journey. */
@@ -94,7 +94,7 @@ export function createWhales(o: {
     // There always is one: somewhere on the way there, not too near, where the sand is free.
     const seed = 1 + Math.floor(o.hour() * 40) % 9973, dx = GRAVEYARD.x - f.x, dz = GRAVEYARD.z - f.z, l = max(1, far); let best: { x: number; z: number } | null = null, most = 60;
     for (let k = 0; k < 60; k++) { const on = 1500 + 2600 * rand2(seed, k, 1112), off = (rand2(seed, k, 1113) - 0.5) * 2600, x = f.x + dx / l * on - dz / l * off, z = f.z + dz / l * on + dx / l * off, r = hypot(x - GRAVEYARD.x, z - GRAVEYARD.z); if (r < YARD + 300 || r > RANGE + 2500) continue; const free = clear(x, z) - 0.02 * Math.abs(on - 2300); if (free > most) { most = free; best = { x, z }; } }
-    if (!best) return; const m = begin({ ...GRAVEYARD, far: RANGE, yard: YARD, sun: true }, seed, best.x, best.z, atan2(dx, -dz) + (rand2(seed, 1, 1114) - 0.5) * 2); m.high = 9;
+    if (!best) return; const m = begin({ x: GRAVEYARD.x, z: GRAVEYARD.z, far: RANGE, yard: YARD, gate: BEFORE, sun: true }, seed, best.x, best.z, atan2(dx, -dz) + (rand2(seed, 1, 1114) - 0.5) * 2); m.high = 9;
   }
   /** Who thinks for it: whoever it is after; if they are not heard of any more, the one whose word holds. */
   function minds(now: number): void {

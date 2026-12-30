@@ -2,6 +2,7 @@
 // the same place. Whoever it is after thinks for it: then nobody is caught by something they see too late. And what one makes of what one hears: it may be anything.
 import { become, MOODS, newMind, type Mind, type Mood } from "../run/whale";
 import { newTrail, type Burst } from "../world/whale-moves";
+import { BEFORE } from "../world/whale-way";
 
 /** One number after the other, how finely each is told, and between what it has to lie. */
 const FIELDS = [
@@ -34,7 +35,7 @@ const LEAPT = 60, MELTS = 0.22;
 /** Puts what was heard, `ago` seconds old, into the whale one sees; gives back that one, or a new one if there was none. */
 export function hearWhale(m: Mind | null, w: Whaling, ago: number): Mind {
   const v = Object.fromEntries(FIELDS.map(([k], i) => [k, w.n[i]])) as Record<(typeof FIELDS)[number][0], number>, mood = MOODS[w.m] as Mood, x = v.x + Math.sin(v.way) * v.speed * ago, z = v.z - Math.cos(v.way) * v.speed * ago, [hx, hz, far, yard, sun, seed] = w.h;
-  const anew = !m || m.seed !== seed || m.home.x !== hx || m.home.z !== hz; if (anew) m = newMind({ x: hx, z: hz, far, yard, sun: sun === 1 }, seed, x, z, v.way); const it = m!;
+  const anew = !m || m.seed !== seed || m.home.x !== hx || m.home.z !== hz; if (anew) m = newMind({ x: hx, z: hz, far, yard, sun: sun === 1, ...(yard ? { gate: BEFORE } : {}) }, seed, x, z, v.way); const it = m!;
   if (it.mood !== mood || anew) { const was = it.mood; become(it, mood); it.been = v.been + ago; if (!anew) it.events.push(...TOLD[mood] ?? (was === "comes" || was === "below" ? ["forgets" as const] : [])); }
   it.been += Math.max(-0.02, Math.min(0.02, (v.been + ago - it.been) * 0.3)); if (Math.abs(v.been + ago - it.been) > 0.5) it.been = v.been + ago; const lag = v.t + ago - it.t; it.t += Math.abs(lag) > 0.6 ? lag : lag * 0.1;
   if (w.l && mood === "bursts") { const [lx, lz, way, fast, side, swells, shut] = w.l; if (!it.leap || it.leap.x !== lx || it.leap.z !== lz) it.leap = { x: lx, z: lz, way, fast, side, swells }; it.shut = shut < 0 ? Infinity : shut; }

@@ -1,5 +1,6 @@
 // Where the whale of the sand may swim: over deep, wide dunes, far from every haven, and never under rock, water, lava, a crust of salt or anything that stands in the sand. And where one lives: round the graveyard of
 // its kind, or, on a journey, beside a crazy way that leads through such dunes. No picture in here.
+import { GATE, HERALD, MIDDLE } from "./bones-form";
 import { groundAt, type Lie } from "./dunes";
 import { havensNear, lookAhead } from "./havens";
 import { atHome } from "./lands";
@@ -7,15 +8,17 @@ import { rand2 } from "./noise";
 import { placesNear, reachOf } from "./places";
 import { islandsNear } from "./rocks";
 
-/** The graveyard of whales. (Its place belongs to whoever builds it: this one number is all that is known of it here.) And so near to its middle a whale swims round it, not through it (m). */
-export const GRAVEYARD = { x: -3100, z: -36210 } as const, YARD = 520;
+/** The graveyard of whales; so near to its middle a living one swims round it, and nothing of its wave comes near enough to shake the bones (m); and as near as this to the one that lies apart from the others, on the crest. */
+export const GRAVEYARD = MIDDLE, YARD = 425; const APART = { x: MIDDLE.x + HERALD.x, z: MIDDLE.z + HERALD.z, r: 125 };
+/** Before the gate of jaws in the north: up to here it leads whoever follows it, and there it turns away. */
+export const BEFORE = ((): { x: number; z: number } => { const far = Math.hypot(GATE.x, GATE.z), k = (YARD + 95) / far; return { x: MIDDLE.x + GATE.x * k, z: MIDDLE.z + GATE.z * k }; })();
 /** So far from a haven's table it stays (m), so far from the foot of a rock, from anything else that lies in the sand, and from where the dunes end. */
 const HAVEN = 2600, ROCK = 45, THING = 40, BORDER = 450;
 /** As far as this it matters how far off something is (m). */
 const LOOKS = 420;
 /** Metres of free sand round a place, less than 0 where no whale can be. The same for everybody as long as `things` is false: those are only known to whoever has come near them. (The havens have to be known already, see `known`.) */
 export function clear(x: number, z: number, things = true): number {
-  if (!atHome(x, z, BORDER)) return -1; let d = LOOKS;
+  if (!atHome(x, z, BORDER)) return -1; let d = Math.min(LOOKS, Math.hypot(x - MIDDLE.x, z - MIDDLE.z) - YARD, Math.hypot(x - APART.x, z - APART.z) - APART.r);
   for (const is of islandsNear(x, z, LOOKS + 1100)) d = Math.min(d, Math.hypot(is.x - x, is.z - z) - is.size - ROCK);
   for (const h of havensNear(x, z, HAVEN + LOOKS)) d = Math.min(d, Math.hypot(h.x - x, h.z - z) - HAVEN);
   if (things) for (const p of placesNear(x, z, LOOKS + 120, true)) if (Math.hypot(p.x - GRAVEYARD.x, p.z - GRAVEYARD.z) > 1) d = Math.min(d, Math.hypot(p.x - x, p.z - z) - reachOf(p) - THING);
