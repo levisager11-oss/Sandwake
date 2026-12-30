@@ -187,7 +187,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   if (run.end) return;
   run.who = f;
   const { storm, goal } = run, tough = run.rules.tough * f.spec.sturdy, tables = run.from ? [goal, run.from] : [goal];
-  Object.assign(mine, hands);
+  mine.pulls = undefined; Object.assign(mine, hands); // (what the pilot of the last run meant is none of this one's business)
   run.time += dt; run.harm = 0;
   weather(run, f, f, 1, dt);
 
