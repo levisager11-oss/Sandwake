@@ -81,6 +81,8 @@ export interface Run {
   hangs?: { x: number; y: number; z: number } | null;
   /** A ship that flies here, on which one can land (see run/aboard.ts). */
   ship?: Ship | null;
+  /** The share of its pace at which the storm comes on while one fetches somebody (see src/stranger.ts); left out, it comes as it does. */
+  eases?: number;
 }
 
 /** A place for the next table: open sand, about `far` away in a direction, not in the way of rock. */
@@ -189,7 +191,7 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   const { storm, goal } = run, tough = run.rules.tough * f.spec.sturdy, tables = run.from ? [goal, run.from] : [goal];
   Object.assign(mine, hands);
   run.time += dt; run.harm = 0;
-  weather(run, f, f, 1, dt);
+  weather(run, f, f, run.eases ?? 1, dt);
 
   if (run.inside > 0) {
     buffet(run.inside, f.t, felt);
@@ -264,7 +266,7 @@ export function standStep(run: Run, f: Flight, at: { x: number; y: number; z: nu
   still.ground = run.world.ground;
   if (run.ship) run.ship.step(f, idle, still, dt, true); else step(f, idle, still, dt); { const lost = flood(run, f, dt); if (lost !== "sunk") gnaw(run, f, lost); }
   // What one sees and hears of it goes by where one is oneself.
-  return weather(run, f, at, waits, dt);
+  return weather(run, f, at, Math.min(waits, run.eases ?? 1), dt);
 }
 /** The storm comes on, or it is calm for a while and then another one rises. Gives back how deep the aircraft is in it. */
 function weather(run: Run, f: Flight, at: { x: number; y: number; z: number }, pace: number, dt: number): number {

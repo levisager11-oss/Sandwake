@@ -51,7 +51,7 @@ export interface Pilots {
   ready: Promise<void>;
   readonly group: Object3D;
   /** Every picture: all there are, each always at the same place in the list. `ground`: height of the sand or the floor. */
-  show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number): void;
+  show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number, /** A fire they stand round: where, and how bright (a flare is 1). */ fire?: { x: number; y: number; z: number; much: number } | null): void;
   /** What they are made of, for whoever draws them in another light (render/inside/visitors.ts); null until it is there. */
   readonly made: { body: Body; sheet: DataTexture } | null;
   /** For looking at one of the three forms from any distance (0 near, 1 plain, 2 a speck). */
@@ -179,7 +179,7 @@ export function createPilots(sand: Record<string, IUniform>, wanderer = false): 
   }
   const model: Pilots = {
     ready: build(), group, numbers, only: null, get made() { return sewn && sheet.value ? { body: sewn, sheet: sheet.value as DataTexture } : null; },
-    show(list, origin, light, camera, ground, t, dt) {
+    show(list, origin, light, camera, ground, t, dt, fire = null) {
       if (meshes.length < 4 || !sheet.value) return;
       const began = performance.now(), counts = [0, 0, 0, 0], e = camera.matrixWorld.elements, lens = camera.projectionMatrix.elements[5] / 1.66, flat = 1 - light.dir.y * light.dir.y;
       own.uTime.value = t % 3600; own.uSunWide.value = Math.max(0.004, (sand.uSunSoft?.value ?? 0.006) * flat);
@@ -198,6 +198,7 @@ export function createPilots(sand: Record<string, IUniform>, wanderer = false): 
         o.form = far > SPECK * (o.form === 2 ? 0.94 : 1.06) ? 2 : far > PLAIN * (o.form >= 1 ? 0.94 : 1.06) ? 1 : 0; o.form = model.only ?? o.form;
         rows[1 + o.form].setX(counts[1 + o.form]++, n); if (far < SPECK * 1.5) rows[0].setX(counts[0]++, n);
       }
+      if (fire) flares[MOST - 1].set(fire.x - origin.x, fire.y, fire.z - origin.z, fire.much * (0.85 + 0.15 * Math.sin(t * 11) * Math.sin(t * 7.3)));
       told.needsUpdate = true; numbers.calls = 0;
       meshes.forEach((m, k) => { m.geometry.instanceCount = counts[k]; m.visible = counts[k] > 0; if (counts[k]) { rows[k].needsUpdate = true; numbers.calls++; } });
       numbers.work = performance.now() - began;

@@ -21,6 +21,9 @@ export const TRAPPED = 4;
 /** So far aside it can be (m). */
 export const OFF = [450, 1500] as const;
 
+/** What somebody is worth who is brought home, more the farther out one is. (Where the way itself is about them, it says so itself.) */
+export const worthOf = (leg: number): number => 300 + 60 * Math.min(12, leg);
+
 /** What calls one aside on a leg, or null. `camp`: where somebody waits already whom one has set out to fetch: one has only one seat, so nobody else is stranded then. */
 export function callOn(...told: Parameters<typeof calling>): Call | null { const work = calling(...told); for (;;) { const r = work.next(); if (r.done) return r.value; } }
 /** The same in small steps. (What lies beside the way has to be known already: see `lookBeside`.) */

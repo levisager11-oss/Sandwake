@@ -1,8 +1,8 @@
 // What one has to have done for the other aircraft. New things to fly, never more power.
 import { CRAFTS, type Craft } from "../flight/spec";
 
-/** Kept for good: the most havens reached on one journey, the loads delivered and the raiders shaken off in all, and how often one has landed out at sea. */
-export interface Deeds { farthest: number; loads: number; shaken: number; sea: number }
+/** Kept for good: the most havens reached on one journey, the loads delivered and the raiders shaken off in all, how often one has landed out at sea, and the stranded people brought home. */
+export interface Deeds { farthest: number; loads: number; shaken: number; sea: number; saved: number }
 export const THIRD = 3, LOADS = 10, SHAKEN = 3, SEA = 1;
 
 /** How far one is with it, and how far one has to come. */
@@ -19,5 +19,7 @@ function by(d: Deeds, change: () => void): Craft[] {
 export const note = (d: Deeds, haven: number, delivered: boolean): Craft[] => by(d, () => { d.farthest = Math.max(d.farthest, haven); if (delivered) d.loads++; });
 /** Notes that raiders have been shaken off. */
 export const noteShaken = (d: Deeds, many: number): Craft[] => by(d, () => { d.shaken += many; });
+/** Notes that somebody who was stranded has been brought home. */
+export const noteSaved = (d: Deeds): Craft[] => by(d, () => { d.saved++; });
 /** Notes a landing at a haven out at sea. */
 export const noteSea = (d: Deeds): Craft[] => by(d, () => { d.sea++; });
