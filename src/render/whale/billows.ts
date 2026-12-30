@@ -1,0 +1,71 @@
+// The dust round the whale: what is blown up as the dune bursts and as its body falls into the sand again, and hangs in the light for half a minute; the thin veil over its wave; its breath. Each cloud is let go once, with all it has
+// to know, and the graphics card does the rest.
+import { AddEquation, BufferAttribute, CustomBlending, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, Vector2, type IUniform } from "three";
+import { WIND, WIND_SPEED } from "../../world/dunes";
+import type { Light } from "../api";
+import { BEFORE_GLSL, OVER_GLSL, overUniforms } from "../over";
+import { CLEAR_GLSL } from "../sky";
+import type { PerLevel } from "../stage";
+
+/** Clouds at once, for each level of quality. (They are large: where there are fewer each is a little thicker.) */
+export const CLOUDS: PerLevel = [90, 130, 190, 280, 400];
+export interface Billows {
+  readonly mesh: Mesh;
+  /** One cloud: where, how fast it goes (m/s), how large it is and how much larger it gets (m), how thick (0 to 1), for how long (s), how much it is held up by the air (0: it falls like sand, 1: it hangs). */
+  puff(x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, grows: number, thick: number, life: number, light: number): void;
+  show(t: number, origin: { x: number; z: number }, dim: { sun: number; sky: number }): void;
+  /** So many of them it can have on this device, as a share of the most. */ readonly share: number;
+  setLevel(level: number): void; clear(): void; dispose(): void;
+}
+export function createBillows(light: Light, soot: IUniform, level0: number): Billows {
+  const most = CLOUDS[4], g = new InstancedBufferGeometry(), a = new Float32Array(most * 4), b = new Float32Array(most * 4), c = new Float32Array(most * 4); g.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+  const aFrom = new InstancedBufferAttribute(a, 4).setUsage(DynamicDrawUsage), aGoes = new InstancedBufferAttribute(b, 4).setUsage(DynamicDrawUsage), aLook = new InstancedBufferAttribute(c, 4).setUsage(DynamicDrawUsage); g.setAttribute("aFrom", aFrom); g.setAttribute("aGoes", aGoes); g.setAttribute("aLook", aLook);
+  const uniforms = { ...overUniforms, uSoot: soot, uSunDir: { value: light.dir }, uSun: { value: light.sun }, uSky: { value: light.sky }, uBounce: { value: light.bounce }, uDim: { value: new Vector2(1, 1) }, uNow: { value: 0 }, uMoved: { value: new Vector2() }, uDrift: { value: new Vector2(WIND.x * WIND_SPEED * 0.55, WIND.z * WIND_SPEED * 0.55) } };
+  const material = new ShaderMaterial({
+    name: "whale's dust", transparent: true, depthWrite: false, depthTest: false, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, uniforms,
+    vertexShader: /* glsl */`
+      attribute vec4 aFrom, aGoes, aLook; // where, and when; how fast, and for how long; its size, how much it grows, how thick; how it is turned, and in whole numbers how much it hangs, 0 to 15
+      uniform float uNow; uniform vec2 uMoved, uDrift; uniform vec3 uSunDir;
+      varying vec2 vAt; varying float vA, vFar, vSeed, vOld, vUp; varying vec3 vEye, vSun;
+      ${BEFORE_GLSL}${CLEAR_GLSL}
+      void main() {
+        float age = uNow - aFrom.w, k = age / max(aGoes.w, 0.01); vAt = position.xy; vA = 0.0; vFar = 1.0; vSeed = fract(aLook.w); vOld = k; vEye = vec3(0.0, 1.0, 0.0); vSun = vec3(0.0); vUp = 0.0;
+        if (k < 0.0 || k >= 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+        // What is thrown up is soon as slow as the air round it, sinks a little, and goes with the wind.
+        float hangs = floor(aLook.w) / 15.0, c = mix(0.45, 1.5, hangs), slow = (1.0 - exp(-c * age)) / c; vec3 p = aFrom.xyz + vec3(uMoved.x, 0.0, uMoved.y) + aGoes.xyz * slow;
+        p.y -= mix(11.0 * (age - slow) / c, 0.32 * age, smoothstep(0.0, 0.5, hangs)); p.xz += uDrift * max(age - (1.0 - exp(-0.35 * age)) / 0.35, 0.0) * (0.5 + 0.7 * vSeed);
+        float size = aLook.x + aLook.y * (1.0 - exp(-age / (0.16 * aGoes.w + 0.4))) + 0.12 * aLook.y * k, turn = vSeed * 40.0 + age * (vSeed - 0.5) * 0.22, co = cos(turn), si = sin(turn);
+        vec4 mv = viewMatrix * vec4(p, 1.0); mv.xy += mat2(co, si, -si, co) * position.xy * size; vFar = -mv.z; float far = distance(p, cameraPosition); vEye = (cameraPosition - p) / max(far, 0.1);
+        vSun = vec3(mat2(co, -si, si, co) * (viewMatrix * vec4(uSunDir, 0.0)).xy, (viewMatrix * vec4(uSunDir, 0.0)).z); vUp = mat2(co, si, -si, co)[0].y * position.x + mat2(co, si, -si, co)[1].y * position.y;
+        // (Nobody sees much of a cloud they are in: it thins out right before the eye.)
+        vA = aLook.z * smoothstep(0.0, 0.03, k) * pow(1.0 - k, 1.4) * unveiled(p) * smoothstep(0.15 * size, 1.5 * size + 4.0, far) * pow(clear(cameraPosition.y, p.y, far).g, 0.7);
+        gl_Position = vA < 0.006 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uSunDir, uSun, uSky, uBounce; uniform vec2 uDim; uniform sampler2D uTorn;
+      varying vec2 vAt; varying float vA, vFar, vSeed, vOld, vUp; varying vec3 vEye, vSun;
+      ${OVER_GLSL}
+      void main() {
+        float r = length(vAt); if (r > 0.99) discard;
+        // Billows upon billows: one look at a soft pattern, another at a finer one, drawn out as it gets old.
+        vec4 one = texture2D(uTorn, vAt * (0.13 + 0.05 * vSeed) + vSeed * vec2(9.1, 5.3)), two = texture2D(uTorn, vAt * 0.31 - vSeed * vec2(3.7, 8.9) + vOld * 0.05); float cloud = clamp(0.5 + 2.1 * (one.y * 0.45 + one.z * 0.25 + two.z * 0.30 - 0.5), 0.0, 1.0);
+        float a = smoothstep(1.0, 0.18, r + (cloud - 0.5) * (1.15 + 0.5 * vOld)) * smoothstep(1.0, 0.70, r) * vA; if (a < 0.004) discard; a *= free(vFar, 7.0);
+        vec3 round_ = normalize(vec3(vAt + (one.xz - 0.5) * 0.9, sqrt(max(0.05, 1.0 - min(1.0, r * r))))); float side = clamp(0.5 + 0.60 * dot(round_, vSun) + 0.75 * (cloud - 0.5), 0.04, 1.25), ahead = max(dot(-vEye, uSunDir), 0.0), glow = 0.16 / pow(max(1.32 - 1.20 * ahead, 0.05), 1.5);
+        // Sand in the air: bright towards the sun, brown on its other side, and lit through at its thin edges when the sun stands behind it.
+        vec3 light = vec3(0.800, 0.665, 0.500) * (uSun * uDim.x * (0.07 + 0.34 * side + glow * (1.0 - 0.75 * a) * 0.85) + uSky * uDim.y * (0.34 + 0.16 * vUp) + uBounce * uDim.y * (0.17 - 0.10 * vUp));
+        gl_FragColor = vec4(film(light) * a, a);
+      }`,
+  });
+  const mesh = new Mesh(g, material); mesh.frustumCulled = false; mesh.renderOrder = 5.5; mesh.visible = false; let level = level0, next = 0, began = NaN, until = 0, now = 0, base: { x: number; z: number } | null = null, dirty = false, mid = { x: 0, z: 0 }; g.instanceCount = CLOUDS[level];
+  return {
+    mesh, get share() { return CLOUDS[level] / most; },
+    puff(x, y, z, vx, vy, vz, size, grows, thick, life, hangs) {
+      base ??= { x: mid.x, z: mid.z }; const i = next; next = (next + 1) % CLOUDS[level]; a.set([x - base.x, y, z - base.z, now], i * 4); b.set([vx, vy, vz, life], i * 4); c.set([size, grows, Math.min(1, thick * (1 + 0.45 * (1 - CLOUDS[level] / most))), Math.random() * 0.999 + Math.round(hangs * 15)], i * 4); until = Math.max(until, now + life); dirty = true;
+    },
+    show(t, origin, dim) {
+      if (!(began <= t)) began = t; now = t - began; mid = origin; if (now >= until) { mesh.visible = false; base = null; began = t; now = until = 0; b.fill(0); return; }
+      mesh.visible = true; uniforms.uNow.value = now; uniforms.uDim.value.set(dim.sun, dim.sky); if (base) uniforms.uMoved.value.set(base.x - origin.x, base.z - origin.z); if (dirty) { dirty = false; aFrom.needsUpdate = aGoes.needsUpdate = aLook.needsUpdate = true; }
+    },
+    setLevel(l) { level = l; g.instanceCount = CLOUDS[level]; next = 0; }, clear() { b.fill(0); dirty = true; until = 0; mesh.visible = false; base = null; }, dispose() { g.dispose(); material.dispose(); mesh.removeFromParent(); },
+  };
+}

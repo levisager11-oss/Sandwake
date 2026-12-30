@@ -89,16 +89,16 @@ void main() {
     float up = smoothstep(0.25, 0.95, N.y), rests = uGaze.w * smoothstep(0.50, 0.80, up * 0.8 + 0.6 * (cloud.y - 0.5) + 0.5 * (0.5 - cavity) + 0.25 * crease), dusty = clamp(0.24 + 0.55 * (0.5 - cavity) + 0.30 * crease + 0.12 * up, 0.0, 1.0);
     float a = abs(atan(sin(round_ / 9.2 + uRoll), cos(round_ / 9.2 + uRoll))) * 9.2, runs = s * uFlow.x + a * uFlow.y, across = s * uFlow.y - a * uFlow.x, streams = 0.0;
     if (uFlow.w > 0.01) {
-      vec4 one = texture(uVeil, vec2(across / 11.0, (runs - uFlow.z) / 70.0)), two = texture(uVeil, vec2(across / 3.7 + 0.3, (runs - 1.35 * uFlow.z) / 31.0)); float torn = one.x * 0.6 + two.x * 0.4 + 0.20 * (one.y - 0.5);
-      streams = smoothstep(1.02 - 0.80 * uFlow.w, 1.20 - 0.72 * uFlow.w, torn + 0.22); N = normalize(N + Ta * (two.x - one.x) * 0.9 * streams);
+      vec4 one = texture(uVeil, vec2(across / 31.0, (runs - uFlow.z) / 90.0)), two = texture(uVeil, vec2(across / 11.0 + 0.3, (runs - 1.35 * uFlow.z) / 47.0)); float torn = one.x * 0.55 + two.x * 0.25 + 0.55 * (cloud.y - 0.5) + 0.10;
+      streams = smoothstep(0.98 - 0.86 * uFlow.w, 1.24 - 0.84 * uFlow.w, torn + 0.24); N = normalize(N + Ta * (two.x - one.x) * 0.7 * streams);
     }
     float sand = max(max(rests, streams), smoothstep(1.6, -0.2, low + 2.6 * (cloud.y - 0.5)) * 0.9); colour = mix(colour, DUST, 0.42 * dusty); colour = mix(colour, DUST * (0.92 + 0.35 * pores.w), sand); N = normalize(mix(N, G, 0.6 * sand)); gloss *= 1.0 - sand; dull = mix(dull, 1.0, sand);
   } else if (part == ${B.FLESH}) {
     // The roof of its mouth, its tongue, its gullet: wet, dusky, and dark towards the back.
     vec4 pores = texture(uPores, vec2(s, vMore.x) / 3.1), cloud = texture(uVeil, vec2(s, vMore.x) / 13.0); float folds = joint == ${B.UPPER} ? sin(s * 2.6 + 2.2 * cloud.y) : sin(vMore.x * 2.1 + 1.6 * cloud.y);
     N = normalize(G - Ts * ((pores.x - 0.5) * 0.9 + (joint == ${B.UPPER} ? folds * 0.22 : 0.0)) - Ta * ((pores.y - 0.5) * 0.9 + (joint == ${B.UPPER} ? 0.0 : folds * 0.20)));
-    colour = mix(vec3(0.230, 0.110, 0.098), vec3(0.420, 0.268, 0.240), smoothstep(0.3, 0.75, cloud.y + 0.25 * folds)) * (0.75 + 0.5 * pores.z); colour = mix(colour, vec3(0.150, 0.130, 0.122), smoothstep(0.75, 1.0, open)); 
-    float gape = clamp(uMouth.x / ${f(DROPS)}, 0.0, 1.0); open *= gape * smoothstep(${f(HINGE + 8)}, ${f(HINGE - 9)}, s); colour = mix(colour, DUST, 0.38 * smoothstep(0.5, 0.8, cloud.z + 0.3 * G.y) * (1.0 - smoothstep(18.0, 26.0, s))); dull = 0.34; shine = 0.05; gloss = 0.9; sun *= smoothstep(${f(HINGE + 3)}, ${f(HINGE - 4)}, s);
+    colour = mix(vec3(0.120, 0.066, 0.060), vec3(0.305, 0.205, 0.182), smoothstep(0.3, 0.75, cloud.y + 0.25 * folds)) * (0.75 + 0.5 * pores.z); colour = mix(colour, vec3(0.150, 0.130, 0.122), smoothstep(0.75, 1.0, open)); 
+    float gape = clamp(uMouth.x / ${f(DROPS)}, 0.0, 1.0); open *= gape * smoothstep(${f(HINGE + 8)}, ${f(HINGE - 9)}, s); colour = mix(colour, DUST, 0.38 * smoothstep(0.5, 0.8, cloud.z + 0.3 * G.y) * (1.0 - smoothstep(18.0, 26.0, s))); dull = 0.36; shine = 0.05; gloss = 0.75 * (1.0 - smoothstep(0.55, 0.95, vMore.y)); sun *= smoothstep(${f(HINGE + 3)}, ${f(HINGE - 4)}, s);
   } else if (part == ${B.BALEEN}) {
     // Horn, in plates that fray into bristles: black at the gum, straw at the ends, and the sun shines through where they are thin.
     float t = vMore.x; vec4 hair = texture(uVeil, vec2(vRest.y * 0.9 + vRest.x * 1.7, vRest.z * 0.045)); N = normalize(G + Ts * (hair.x - 0.5) * 0.9); colour = mix(vec3(0.040, 0.036, 0.033), vec3(0.330, 0.262, 0.165), smoothstep(0.10, 1.0, t + 0.5 * (hair.x - 0.5) + 0.35 * (vMore.w - 0.5))) * (0.55 + 0.9 * hair.x);
