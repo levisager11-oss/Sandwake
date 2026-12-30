@@ -29,7 +29,7 @@ import { crustAt, depthOf, SALT } from "../world/lands";
 import { levelAt, wetAt } from "../world/tide";
 import { saltUniforms } from "./salt.glsl";
 import { createStirs, type Stirs } from "./stirs";
-import { createTwin, mirrored, type Part } from "./twin";
+import { createTwin, fineFor, mirrored, type Part } from "./twin";
 import type { Rock } from "../world/rocks";
 
 export type Quality = 0 | 1 | 2 | 3;
@@ -213,6 +213,8 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
   overUniforms.uTorn.value = detail.veil; overUniforms.uFar = sand.uniforms.uFar as { value: number };
   // Over the salt one's own aircraft is seen once more, upside down.
   const twin = createTwin(renderer, 384, 384, 5), part: Part = { x: 0, y: 0, w: 1, h: 1 }, ball = { x: 0, y: 0, z: 0, r: 0 };
+  /** How fine the mirror image of one's own aircraft may be, for every level. */
+  const FINE = touch ? [384, 384, 512, 768] : [384, 512, 1024, 1536]; let side = 384;
   saltUniforms.uTwin.value = twin.texture; saltUniforms.uTwinAt.value = twin.at;
   const stirs = createStirs();
   let shown: Object3D | null = null, looked = 0;
@@ -250,6 +252,7 @@ export function createStage(canvas: HTMLCanvasElement, options: StageOptions = {
     ball.x = c.position.x; ball.y = c.position.y; ball.z = c.position.z; ball.r = r;
     if (!mirrored(ball, camera, SALT, 0.008, part)) return false;
     if (shown !== c) { twin.show(c); shown = c; }
+    /* (Standing on the water one looks at it from close by: there it is as large as the aircraft itself.) */ { side = fineFor(Math.max(part.w * numbers.width, part.h * numbers.height), FINE[level], side); twin.fit(side, touch || level < 2 ? 0 : 4); }
     twin.draw(scene, camera, SALT, part);
     saltUniforms.uTwinOn.value = 1;
     return crustAt(x, z).water > 0.9;

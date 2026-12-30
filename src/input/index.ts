@@ -11,6 +11,8 @@ export interface Input {
   readonly touch: Touch;
   /** Where the mouse points, -1 to 1 from the middle, for its mark. */
   readonly pointer: { x: number; y: number; on: boolean };
+  /** One flies or walks: then the keys belong to the game, even if somebody has just pressed a button of the page around it. */
+  busy: boolean;
   /** Nose down when pulling up, for those who learned it that way. */
   invert: boolean;
   /** On glass the middle of the stick comes along with a thumb that wanders too far; otherwise it stays where it was first touched. */
@@ -66,6 +68,12 @@ export function createInput(el: HTMLElement): Input {
   const use = (s: Source): void => { source = s; untouched = false; input.onUse?.(s); };
   const any = (list: string[]): number => list.some((k) => held.has(k)) ? 1 : 0;
 
+  // On Toki the game is a page inside a page. Whoever presses a button of the outer one takes the keys away from here, and gets them back only when this one asks: a click on the picture does not do it, because the picture keeps its clicks for itself.
+  const asks = (): void => { if (!document.hasFocus()) try { window.focus(); } catch { /* the page around it does not want that */ } };
+  addEventListener("pointerdown", asks, { ...opts, capture: true });
+  // (In flight it is enough to come back to the picture with the mouse. Not on the title: somebody may be writing something out there.)
+  addEventListener("pointermove", (e) => { if (input.busy && e.pointerType === "mouse") asks(); }, { ...opts, capture: true });
+  addEventListener("resize", () => { if (input.busy) asks(); }, opts); // (full screen, on or off)
   document.addEventListener("pointerlockchange", () => { caught = performance.now(); dx = dy = 0; }, opts);
   el.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -205,7 +213,7 @@ export function createInput(el: HTMLElement): Input {
   }
 
   const input: Input = {
-    controls, touch, pointer, invert: false,
+    controls, touch, pointer, invert: false, busy: false,
     get trails() { return touch.trails; }, set trails(on) { touch.trails = stroll.trails = on; }, onUse: null, onSign: null, onRelease: null, onView: null, onFoot: null,
     legs, get holds() { return holds; }, get walking() { return walking; }, get stick() { return walking ? stroll.steer : touch.steer; },
     walk(on) { if (on === walking) return; clear(); walking = on; gazed = 0; if (on) lock(); else if (locked()) document.exitPointerLock(); },

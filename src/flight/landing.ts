@@ -12,6 +12,8 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 export function helping(f: Flight, p: Place, hands: Controls): number {
   if (f.onSand || f.crashed) return 0;
   const dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz), up = f.y - f.spec.stand - p.top;
+  // Under it, between its posts or in its arches, there is only the way out.
+  if (up < -2.5 && far < p.r * 1.02) return 0;
   const v = Math.hypot(f.vx, f.vz), long = f.spec.approach;
   // Close by and hardly moving it means to land, wherever it drifts.
   const towards = far < p.r ? 1 : Math.max(smooth(0.35, 0.8, (dx * f.vx + dz * f.vz) / (far * Math.max(6, v))), smooth(15, 9, v) * smooth(p.r + 70 * long, p.r + 25 * long, far));
@@ -26,9 +28,22 @@ function grip(f: Flight, p: Place, hands: Controls): void {
   if (v > most) { f.vx *= most / v; f.vz *= most / v; }
 }
 
+/** Whoever has set off from a place wants to get away from it. One is slow there, close by and right over it, just as in landing: helped down by it, nobody who only beats the wings ever got off a table again. So it lets go
+ * until they are well away, or until they rest their wings for a moment and come back towards it. (A hop on landing is no setting off: there the wings do not beat.) */
+const AWAY = 90, RESTS = 1.1;
+function leaves(f: Flight, p: Place, hands: Controls, dt: number): boolean {
+  const dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz);
+  if (f.onSand) { f.departs = hands.beat > 0.3 && far < p.r * 1.2; f.idle = 0; return f.departs; }
+  if (!f.departs) return false;
+  f.idle = hands.beat > 0.3 ? 0 : f.idle + dt;
+  if (far > p.r + AWAY * f.spec.approach || f.idle > RESTS && dx * f.vx + dz * f.vz > 0.35 * far * Math.hypot(f.vx, f.vz)) f.departs = false;
+  return f.departs;
+}
+
 /** Changes the hands and the speed a little. Call before each step; gives back how much it helped. */
 export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   if (f.onSand) grip(f, p, hands);
+  if (leaves(f, p, hands, dt)) return 0;
   const k = helping(f, p, hands);
   f.held = k;
   if (k <= 0) return 0;
