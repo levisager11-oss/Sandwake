@@ -32,6 +32,8 @@ export interface Subject {
   visit(b: Behind, fly: Subject["fly"], /** Only the hall, and only walking about. */ short?: boolean): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown; /** The rooms round the hall, one after the other, and a storm over the roof. */ rooms: [string, Flown][] } | null>;
   /** Onto the ship that flies, about on it and off again, some 35 seconds: its row. */
   ship?(fly: Subject["fly"]): Promise<string>;
+  /** Past the whale, some 25 seconds: its row. */
+  whale?(fly: Subject["fly"]): Promise<string>;
 }
 
 export const mean = (l: number[]): number => l.reduce((a, b) => a + b, 0) / Math.max(1, l.length);
@@ -52,10 +54,10 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly, visit, insides, hour, ship }: Subject, say: (text: string) => void): Promise<string> {
+export async function measure({ stage, put, fly, visit, insides, hour, ship, whale }: Subject, say: (text: string) => void): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace, once: [string, () => Promise<string>][] = [];
   let at = 0;
-  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4 + (ship ? 1 : 0)) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4 + (ship ? 1 : 0) + (whale ? 1 : 0)) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false; lines.push("at " + DAY + " and " + NIGHT + " o'clock (it was " + hour(DAY).toFixed(1) + ")");
@@ -122,6 +124,7 @@ export async function measure({ stage, put, fly, visit, insides, hour, ship }: S
     for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }
     // (At the very end: whatever it leaves on the graphics card can change none of the others.)
     if (ship) { step("ship"); lines.push(await ship(fly)); }
+    if (whale) { step("whale"); lines.push(await whale(fly)); }
   } finally { stage.probe.pace = paced; hour(null); }
   if (stage.numbers.firsts.length) lines.push("first pictures: " + stage.numbers.firsts.join(", "));
   return lines.join("\n");

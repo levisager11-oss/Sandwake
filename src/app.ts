@@ -110,6 +110,7 @@ import { CHEST, depthAt, RUNS, wading } from "./run/tide";
 import { flow, HIGH, level as levelNow, turnsAt, waterAt } from "./world/tide";
 import { isVillage } from "./world/village";
 import { createTrader } from "./trader";
+import { createWhales } from "./whales";
 
 /** Can friends meet at all? */
 const MEETS = TESTING || ROOMS !== null;
@@ -523,6 +524,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   });
 
   /** Only in builds for testing: a bare ship on whose deck one can land while it flies (see run/aboard.ts). */
+  const whales = TESTING ? createWhales({ scene: stage.scene, root, flight: () => f, early: (things) => stage.early(things) }) : null;
   const trader = TESTING ? createTrader({ scene: stage.scene, root, run: () => course.run, world: () => course.world, flight: () => f, early: (things) => stage.early(things) }) : null;
 
   // Who flies with one.
@@ -936,15 +938,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** Flying by itself it stays over the gorges. */
   const lidded: World = { ground: (x, z) => lidAt(x, z, course.world.ground(x, z)), wind: (x, y, z, t, o) => course.world.wind(x, y, z, t, o) };
   let toward: number | undefined;
-  // The whale as a bare shape (only in the testing build, until it has been measured).
-  let whale: { home: { x: number; z: number }; bare: import("./render/whale/bare").BareWhale; swims: typeof import("./world/whale-way").swimAt } | null = null;
-  async function whales(on: boolean): Promise<void> {
-    if (!TESTING) return; if (!on) { whale?.bare.dispose(); whale = null; swell.high = 0; return; } if (whale) return;
-    const [{ createBareWhale }, { swimAt }] = await Promise.all([import("./render/whale/bare"), import("./world/whale-way")]), bare = createBareWhale(); stage.scene.add(bare.group); whale = { home: { x: f.x + Math.sin(f.heading) * 700, z: f.z - Math.cos(f.heading) * 700 }, bare, swims: swimAt };
-  }
   function oneStep(): void {
     Object.assign(last, f); if (trader?.drill) { trader.drill(f, hands, STEP); f.events.length = 0; return; }
-    if (whale) whale.swims(whale.home, f.t, swell);
+    whales?.swim(f.t);
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
@@ -1164,7 +1160,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stride(dt); dressWounds();
     share = owed / STEP;
     between(seen, last, f); trader?.carry(seen.t); wade(dt);
-    if (whale) { whale.swims(whale.home, seen.t, swell); whale.bare.frame(whale.home, seen.t, stage.origin); } if (TESTING) { swellUniforms.uSwellA.value.set(swell.x - stage.origin.x, swell.z - stage.origin.z, Math.sin(swell.way), Math.cos(swell.way)); swellUniforms.uSwellB.value.set(swell.bend, swell.high); }
+    if (whales) { whales.swim(seen.t); whales.show(seen.t, stage.origin, flying && taken && !afoot && !course.run.end); swellUniforms.uSwellA.value.set(swell.x - stage.origin.x, swell.z - stage.origin.z, Math.sin(swell.way), Math.cos(swell.way)); swellUniforms.uSwellB.value.set(swell.bend, swell.high); }
     if (mode === "together") company.frame(shownAt || performance.now(), dt, { view: titleView, title: !flying });
     if (company.carried) mendBehind(dt);
     if (company.carried) { const { legs } = input; gaze.yaw = clamp(gaze.yaw + legs.turn, -1.9, 1.9); gaze.pitch = clamp(gaze.pitch + legs.tilt, -0.9, 0.8); }
@@ -1293,6 +1289,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           return { ms, work, held };
         },
         hour(h) { const now = stage.time; if (h === null) stage.time = shownHour = settings.hour = wasHour; else stage.time = h; return now; },
+        whale: whales ? (fly) => whales.measured(fly, put, () => f) : undefined,
         ship: trader ? (fly) => trader.measured(fly, { put, f: () => f, out() { afoot = stepOut(f, footprint(kind), sands); trader.takes(afoot, f); input.walk(true); body.vacant(true); return afoot; }, in() { climbIn(); stood = null; away = 0; } }) : undefined,
         insides: () => [...BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }), UNDER],
         async visit(h, fly, short = false) {
@@ -1371,7 +1368,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       await stage.warm((share) => report(0.4 + 0.6 * share));
     },
     go, halt, frame, input, stage, ui, settings, sound,
-    whales, get whale() { return whale; }, get flight() { return f; },
+    whales, get flight() { return f; },
     get run() { return course.run; },
     course, map, photo, get chosen() { return chosen; },
     rocks,
