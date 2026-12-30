@@ -1,7 +1,7 @@
 // The Kestrel has no sail of its own so far: only that of the last sea. Its line of light runs over the cloth and on from feather to feather.
 import type { Sail } from "../dyes";
-import { seaSail } from "../sea-sail";
+import { forEverybody } from "../shared";
 import type { SailOf } from "../sails";
 import { FAN, PANELS } from "./plan";
 
-export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"kestrel">, Sail> = { sea: seaSail({ at: [0.46, 0.44], wide: 0.075, thread: 0.7, thin: 0.95, feathers: { panels: PANELS, from: FAN.vanes, at: 0.36 } }) };
+export const SAILS: Record<string, Sail | undefined> & Record<SailOf<"kestrel">, Sail> = { ...forEverybody({ fan: FAN, at: [0.46, 0.44], wide: 0.075, thread: 0.7, thin: 0.95, feathers: { panels: PANELS, from: FAN.vanes, at: 0.36 } }) };

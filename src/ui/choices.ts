@@ -16,6 +16,7 @@ export const CLOTH: Record<Craft | SailId, readonly string[]> = {
   "swift-flock": ["#d9ab98", "#33334e"], "swift-moth": ["#e0cda4", "#8a5a32", "#33302a"], "swift-courier": ["#ece4d4", "#2b2a30", "#c98a2e"],
   "lammer-tide": ["#8a5a36", "#d3c0a0"], "lammer-havens": ["#8c3f30", "#e2cfb4"], "lammer-dunes": ["#e6dbc4", "#6f7d8c", "#c79a5e"],
   sea: ["#0f2246", "#13294f", "#a4ead8", "#13294f", "#0f2246"],
+  bones: ["#f4f0e6", "#cfc9cb", "#f4f0e6"], swallowed: ["#5a1f1a", "#9c4636", "#a9c4cc"], nights: ["#e6bd72", "#8a5a62", "#33263c"], hands: ["#b9614c", "#ece2cf", "#6f8799", "#d2ab62"], asleep: ["#a9b48a", "#f0e6cc", "#7f9264"],
   "shrike-thorn": ["#1f1b1b", "#e3dac8", "#9c3527"], "shrike-ember": ["#1d1b1b", "#c2482a"], "shrike-hawk": ["#a9784f", "#241d1a"],
 };
 export interface Choices { show(list: readonly Choice[]): void }

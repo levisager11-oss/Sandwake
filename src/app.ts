@@ -516,7 +516,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
     flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi,
-    onShaken: (many) => feats.shook(many), onJourney: () => feats.begin(),
+    onShaken: (many) => feats.shook(many), onJourney: () => feats.begin(), onFlown: (danger, freight) => feats.flown(danger, freight),
     onEarned(c) { if (c !== "heron") feats.did(c); if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut(dark) { input.center(); if (mode === "today") strew(); if (dark) { ui.veil(1); if (mode !== "together") stage.time = NIGHTFALL; void veiled(0, 1500); } },
     onRetry() { if (!underway) void flyToday(); },

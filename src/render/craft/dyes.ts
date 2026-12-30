@@ -4,7 +4,7 @@
 // it the cloth is steeped: dye gathers at its edges and creeps on into the threads, a printing block leaves bare spots.
 // So the small sheet may be coarse; what one sees from close by comes from the steeping.
 import { CLOTH_SIZE, type Sheet } from "./sheet";
-import { TILE, noiseLayers, pen, stretch, trace, type Pen, type Sheets } from "./paint";
+import { TILE, noiseLayers, pen, settle, stretch, trace, type Pen, type Sheets } from "./paint";
 import { dim, field, onWing, type Look, type P } from "./sew";
 import type { Plan } from "./skin";
 
@@ -35,8 +35,10 @@ export interface Sail {
   dyes: readonly Dye[];
   look: Look;
   wing(v: Vat, plan: Plan, side: number): Generator<void>;
-  /** A vane of the tail or a single feather of the wing, as they are counted on the sheet. x runs from its root to its end, y across (m). */
-  vane(v: Vat, k: number): void;
+  /** A vane of the tail or a single feather of the wing, as they are counted on the sheet. x runs from its root to its end, y across (m). Where it takes long it may pause. */
+  vane(v: Vat, k: number, plan: Plan): Generator<void> | void;
+  /** What is drawn and sewn on the cloth after its bath, as finely as the full sheets allow: on a wing (`k` -1), then on each vane and feather. */
+  sewn?(s: Sheets, plan: Plan, side: number, k: number): Generator<void>;
   /** Sewn so finely that hardly anything of it shows, and never mended: nothing shall be seen on it but its pattern. */
   plain?: true;
   /** Leather; sleeves over the ribs, the leading one last; patches; the two ends of its ribbons. */
@@ -150,11 +152,20 @@ export function* dyeCloth(s: Sheets, sheet: Sheet, share: number, plan: Plan, sa
       const [long, wide] = vane(k), { x, y, w, h } = sheet.pieces[k];
       g.save(); g.beginPath(); g.rect(x * small, y * small, w * small, h * small); g.clip();
       g.setTransform(w / long * small, 0, 0, h / wide * small, x * small, (y + h / 2) * small);
-      sail.vane(v, k);
+      for (const _ of sail.vane(v, k, plan) ?? []) { g.getImageData(0, 0, 1, 1); yield; }
       g.restore(); g.getImageData(0, 0, 1, 1); yield;
     }
     yield* steep(s, share, yield* soak(g, sail.dyes), sail.dyes);
   } finally { g.canvas.width = 0; }
+  if (!sail.sewn) return;
+  for (let side = 0; side < 2; side++) yield* onWing(s, sheet, share, side, function* () { for (const _ of sail.sewn!(s, plan, side, -1)) yield settle(s); });
+  for (let k = 0; k < vanes; k++) {
+    const [long, wide] = vane(k), { x, y, w, h } = sheet.pieces[k], both = [s.colour, s.form];
+    for (const g of both) { g.save(); g.beginPath(); g.rect(x * share, y * share, w * share, h * share); g.clip(); g.setTransform(w / long * share, 0, 0, h / wide * share, x * share, (y + h / 2) * share); g.lineCap = g.lineJoin = "round"; }
+    for (const _ of sail.sewn(s, plan, 0, k)) yield settle(s);
+    for (const g of both) g.restore();
+    yield settle(s);
+  }
 }
 
 /** Gives back at once what the sheets take up: whoever tries on one sail after the other would soon have a dozen of them. */
