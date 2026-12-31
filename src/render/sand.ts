@@ -20,7 +20,7 @@ import { trodUniforms } from "./tracks";
 import { RODS } from "./whale/shade.glsl";
 import { height, slopeAt, WIND } from "../world/dunes";
 import { depthOf, HOME, LANDS } from "../world/lands";
-import { SWELL_GLSL, type Swell } from "../world/swell";
+import { newSwell, SWELL_GLSL, type Swell } from "../world/swell";
 
 const NET = /* glsl */`
 const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
@@ -205,8 +205,11 @@ void main() {
 /** The wave that goes through the sand (src/world/swell.ts), in the scene's own metres. */
 export const swellUniforms = { uSwellA: { value: new Vector4() }, uSwellB: { value: new Vector2() }, uDentA: { value: [new Vector4(), new Vector4()] }, uDentB: { value: [new Vector4(), new Vector4()] },
   /** And its body, as rods: see whale/shade.glsl.ts. */ uRodA: { value: Array.from({ length: RODS }, () => new Vector4()) }, uRodB: { value: Array.from({ length: RODS }, () => new Vector4()) }, uRodG: { value: Array.from({ length: RODS / 4 }, () => new Vector4()) }, uWhaleAt: { value: new Vector4() } };
+/** For the measurement alone: what of the whale the sand is not told, to learn what it costs. */
+export const left = { wave: false, rods: false }; const CALM = newSwell();
 /** Tells the sand how the wave stands now, `origin`: the middle of the scene in the world. */
-export function tellSwell(s: Swell, origin: { x: number; z: number }): void {
+export function tellSwell(s0: Swell, origin: { x: number; z: number }): void {
+  const s = left.wave ? CALM : s0;
   const u = swellUniforms; u.uSwellA.value.set(s.x - origin.x, s.z - origin.z, Math.sin(s.way), Math.cos(s.way)); u.uSwellB.value.set(s.bend, s.high); s.dents.forEach((d, k) => { u.uDentA.value[k].set(d.x - origin.x, d.z - origin.z, Math.sin(d.way), Math.cos(d.way)); u.uDentB.value[k].set(d.long, d.wide, d.deep, d.rim); });
 }
 

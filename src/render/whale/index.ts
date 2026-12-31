@@ -4,7 +4,7 @@ import type { Mind } from "../../run/whale";
 import { APART, BILLOWS, DROPS, frameAt, KNOTS, LIFTS, newFrame, type Body } from "../../world/whale-body";
 import { CORNER, FIN, FLUKE, HINGE, thickAt, wideAt } from "../../world/whale-form";
 import type { LandscapeStage } from "../stage";
-import { swellUniforms } from "../sand";
+import { left, swellUniforms } from "../sand";
 import { createAct } from "./act";
 import { createBillows } from "./billows";
 import { build } from "./build";
@@ -72,7 +72,7 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
       { const c = cos(down), e = sin(down), ox = hx - origin.x, oz = hz - origin.z; rod(AT[12], ox, hy, oz, 5.5, ox + (w[0] * c - u[0] * e) * 22, hy + (w[1] * c - u[1] * e) * 22, oz + (w[2] * c - u[2] * e) * 22, 4.2); }
       frameAt(b, FIN.s, f); b.fins.forEach((q, k) => { const side = k ? -1 : 1, back = sin(q.sweep), out = cos(q.sweep), a0 = side * wideAt(FIN.s) * 0.8, l = FIN.long * 0.92, up = q.raise * 1.15, at = (s: number, r: number, h: number): [number, number, number] => [f.x - f.wx * s + f.ax * r + f.ux * h - origin.x, f.y - f.wy * s + f.ay * r + f.uy * h, f.z - f.wz * s + f.az * r + f.uz * h - origin.z]; rod(AT[13 + k], ...at(2, a0, FIN.h), 2.9, ...at(2 + back * cos(up) * l, a0 + side * out * cos(up) * l, FIN.h + sin(up) * l), 1.4); });
       frameAt(b, FLUKE.s + 5, f); rod(AT[15], f.x - f.ax * 14 - origin.x, f.y - f.ay * 14, f.z - f.az * 14 - origin.z, 1.9, f.x + f.ax * 14 - origin.x, f.y + f.ay * 14, f.z + f.az * 14 - origin.z, 1.9);
-      const mid = knots[6]; uWhaleAt.value.set(mid.x, mid.y, mid.z, 72); uRodG.value.forEach((ball, g) => ballOf(A.value, B.value, g, ball));
+      const mid = knots[6]; uWhaleAt.value.set(mid.x, mid.y, mid.z, left.rods ? 0 : 72); uRodG.value.forEach((ball, g) => ballOf(A.value, B.value, g, ball));
     },
     hide() { swellUniforms.uWhaleAt.value.w = 0; if (body) body.visible = false; },
     dispose() { body?.geometry.dispose(); material.dispose(); pours.dispose(); dust.dispose(); floats.removeFromParent(); for (const s of skins) s.dispose(); group.removeFromParent(); },

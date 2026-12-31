@@ -11,7 +11,7 @@ import type { Course } from "./course";
 import { createFlight, type Flight } from "./flight/flight";
 import type { Input } from "./input";
 import type { SharedShip } from "./run/together";
-import { type Flown, told } from "./render/measure";
+import { blames, type Flown, type Less, told, without } from "./render/measure";
 import type { Quality } from "./render/stage";
 import { createTraderModel, SEEN, type TraderModel } from "./render/trader";
 import type { Afoot } from "./run/afoot";
@@ -80,7 +80,7 @@ export interface Trader {
   told(who: Afoot | null): { deck: OnDeck | null; strolls: boolean }; strolling(w: OnFoot, who: Afoot | null): OnFoot; seats(f: Flight, at: OnDeck): void; brings(who: Stroller, at: { x: number; y: number; z: number; yaw: number }): void;
   readonly model: TraderModel | null; readonly life: DeckLife | null;
   /** The row "ship" of the measuring run: a landing with quiet hands, twenty seconds on foot on its deck, and off again. */
-  measured(fly: (seconds: number, until?: () => boolean) => Promise<Flown>, o: { put(f: Flight): void; f(): Flight; out(): Afoot; in(): void }): Promise<string>;
+  measured(fly: (seconds: number, until?: () => boolean) => Promise<Flown>, o: { put(f: Flight): void; f(): Flight; out(): Afoot; in(): void; /** What else can be left out of the picture, to learn what it costs. */ parts: readonly Less[] }): Promise<string>;
 }
 
 export function createTrader(o: {
@@ -213,7 +213,7 @@ export function createTrader(o: {
     },
     sight() { const want = mine("lamp") ? 1 + BRIGHTER * Math.min(1, Math.max(0, o.dark())) : 1; lit += (want - lit) * 0.03; return lit; },
     setLevel(next) { level = next; model?.setLevel(next); },
-    async measured(fly, { put, f: now, out, in: back }) {
+    async measured(fly, { put, f: now, out, in: back, parts }) {
       const line: Passage = { seed: 7, x: 3000, z: -8000, way: 0.6 }, { spec } = now(), s = shipAt(line, 0, where), sn = Math.sin(line.way), cs = Math.cos(line.way);
       let beat = 0; const hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
       try {
@@ -228,8 +228,10 @@ export function createTrader(o: {
           const is = performance.now(), dt = Math.min(0.1, (is - last) / 1000), { at } = ship!; last = is; k += dt; life?.step(dt, null, null); const dx = w.x - at.x, dz = w.z - at.z, a = Math.atan2(dx * cs + dz * sn, (dx * sn - dz * cs) * 0.34) + 0.35;
           const x = sn * Math.cos(a) * 34 + cs * Math.sin(a) * 11.5 - dx, z = -cs * Math.cos(a) * 34 + sn * Math.sin(a) * 11.5 - dz, far = Math.hypot(x, z) || 1, by = Math.min(far, 2.1 * dt); w.x += x / far * by; w.z += z / far * by; w.yaw += Math.sin(k * 0.5) * 0.9 * dt; w.pitch = -0.25 + 0.2 * Math.sin(k * 0.7); return false;
         });
+        // (Then somebody stands there and looks over the length of the deck.)
+        { const { at } = ship!; w.x = at.x + cs * 6.5 - sn * 14; w.z = at.z + sn * 6.5 + cs * 14; w.yaw = line.way + 0.25; w.pitch = -0.2; } const all = model!, why = await blames((seconds) => fly(seconds, () => { life?.step(1 / 60, null, null); return false; }), [...["hull", "wares", "wings", "people"].map((name, k) => without(name, () => [all.group.children[k]])), without("smoke", () => [all.over]), ...parts]);
         back(); beat = 1; const off = await fly(5), n = model!.numbers;
-        return "ship: " + (cold ? "making it " + told(made) + " (" + n.steps + " steps, the longest " + n.worst.toFixed(1) + " ms), " : "") + "landing " + told(lands) + ", on foot " + told(walks) + ", setting off " + told(off) + "; " + Math.round(n.triangles / 1000) + "k triangles, " + n.calls + " calls";
+        return "ship: " + (cold ? "making it " + told(made) + " (" + n.steps + " steps, the longest " + n.worst.toFixed(1) + " ms), " : "") + "landing " + told(lands) + ", on foot " + told(walks) + ", " + why + ", setting off " + told(off) + "; " + Math.round(n.triangles / 1000) + "k triangles, " + n.calls + " calls";
       } finally { trader.drill = null; lets(); gone = null; there = 0; run = null; }
     },
   };

@@ -1,6 +1,6 @@
 import { Object3D } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { DAY, heldBy, measure, NIGHT, type Subject } from "../src/render/measure";
+import { blames, DAY, heldBy, measure, NIGHT, type Subject, without } from "../src/render/measure";
 
 /** A device that needs `ms` for a picture, and `less` of that without the steam. */
 function device(ms: number, less = 0, shut = false) {
@@ -23,6 +23,13 @@ describe("a device that measures itself", () => {
     for (const land of ["salt", "black", "canyon", "coast"]) expect(said.split("\n").find((l) => l.startsWith(land))).toMatch(/inside 25\.0.*without steam 16\.0.*without ground 25\.0.*without things 25\.0/);
     expect(new Set(d.seen)).toEqual(new Set(["111", "011", "101", "110", "small"])); expect(said).toMatch(/canyon haven 25\.0.*without things 25\.0.*a quarter of the pixels 25\.0/);
     expect(d.parts.every((o) => o.visible)).toBe(true); expect(d.away.visible).toBe(false);
+  });
+  it("learns what a slow place costs from one still picture, without each of its parts by turns, and leaves everything as it was", async () => {
+    const heap = new Object3D(), grain = new Object3D(), rest = new Object3D(); heap.add(grain); grain.layers.set(3); let warm = 0; const seen = (o: Object3D): boolean => o.layers.mask !== 0;
+    // (It grows warmer all the while, as a phone does; and what is set visible anew with every picture stays left out.)
+    const hold = async (): Promise<{ ms: number[]; work: number[] }> => { heap.visible = grain.visible = true; warm += 0.05; return { ms: Array(9).fill(20 + warm + (seen(heap) && seen(grain) ? 14 : 0)), work: [1] }; };
+    const said = await blames(hold, [without("heap", () => [heap, null]), without("rest", () => [rest])]); expect(said).toMatch(/^held still 34\.1, between 34\.1 and 34\.5; without heap 20\.2, rest 34\.4$/); expect([heap.layers.mask, grain.layers.mask, rest.layers.mask]).toEqual([1, 8, 1]);
+    expect(await blames(async () => ({ ms: [16.7], work: [1] }), [without("heap", () => { throw new Error("nobody asks where it is smooth"); })])).toBe("held still 16.7");
   });
   it("walks through hall and rooms of a haven, and says so if its gate stays shut", async () => {
     expect(await measure(device(16.7).subject, () => {})).toMatch(/hall: open after 1234 ms, making 16\.7.*walking 16\.7.*looking up 16\.7[^]*hearth: 16\.7[^]*storm over the roof: 16\.7/); expect(await measure(device(16.7, 0, true).subject, () => {})).toContain("hall: stayed shut");

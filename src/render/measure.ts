@@ -46,6 +46,22 @@ const share = (l: number[], k: number): number => [...l].sort((a, b) => a - b)[M
 export const told = (f: Flown): string => mean(f.ms).toFixed(1) + "/" + share(f.ms, 0.99).toFixed(0) + "/" + Math.max(0, ...f.ms).toFixed(0) + " " + Math.round(100 * f.ms.filter((ms) => ms > 24).length / Math.max(1, f.ms.length)) + "% w" + mean(f.work).toFixed(1) + (f.held?.length ? " [held " + f.held.join("; ") + "]" : "");
 /** A picture that takes longer than this on the average (ms) does not come 60 times a second. */
 export const SMOOTH = 17.6, /** By day, and at night: both always the same, or two measurements cannot be compared. */ DAY = 13, NIGHT = 21.2;
+/** Something of a picture that can be left out for a while; `off` gives back what puts it in again. */
+export interface Less { name: string; off(): () => void }
+/** Things that are not drawn meanwhile, whatever is set for them with every picture. */
+export const without = (name: string, things: () => readonly (Object3D | null | undefined)[]): Less => ({ name, off() { const was = new Map<Object3D, number>(); for (const t of things()) t?.traverse((o) => { if (!was.has(o)) { was.set(o, o.layers.mask); o.layers.mask = 0; } }); return () => { for (const [o, mask] of was) o.layers.mask = mask; }; } });
+/** What every picture out there is made of. */
+export const usual = (stage: LandscapeStage): Less[] => [without("sand", () => [stage.parts.sand]), without("sky", () => [stage.parts.sky]), without("stones", () => [stage.parts.stones]), without("far things", () => stage.still), without("aircraft", () => [stage.caster]),
+  ...(["shadow", "glow", "rays"] as const).map((k): Less => ({ name: k, off() { stage.probe[k] = false; return () => { stage.probe[k] = true; }; } })), { name: "three quarters of the pixels", off() { const level = stage.numbers.quality; stage.force(level > 2 ? 120 : level > 1 ? 104 : 88, 4, 0.5); return () => stage.setQuality(level); } }];
+/**
+ * What a place costs that is not smooth, asked of the device itself: one and the same picture, held still, without one part of it after the other, and whole again in between (a phone grows warm meanwhile). Says nothing more where it is smooth.
+ * (No computer without that graphics card can tell: drawn by a processor every branch of a shader is worked out, also those a card leaves out, and what saves a phone half its work looked dearer there than before.)
+ */
+export async function blames(hold: (seconds: number) => Promise<Flown>, parts: readonly Less[]): Promise<string> {
+  await hold(0.3); const first = mean((await hold(0.9)).ms); if (first <= SMOOTH) return "held still " + first.toFixed(1); const whole = [first], out: string[] = [];
+  for (const p of parts) { const on = p.off(); let less = 0; try { await hold(0.25); less = mean((await hold(0.8)).ms); } finally { on(); } await hold(0.25); whole.push(mean((await hold(0.6)).ms)); out.push(p.name + " " + less.toFixed(1)); }
+  return "held still " + first.toFixed(1) + ", between " + Math.min(...whole).toFixed(1) + " and " + Math.max(...whole).toFixed(1) + "; without " + out.join(", ");
+}
 /** How long a land waits between being built and being drawn for the first time (s), to learn whether that makes a difference. */
 const WAITS: Record<Land, number> = { salt: 0, black: 3, canyon: 0, coast: 8 };
 /** Over the dunes between 24 and 40 km away from every other land. */

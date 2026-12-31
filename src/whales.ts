@@ -6,8 +6,8 @@ import type { Flight } from "./flight/flight";
 import { createFlight } from "./flight/flight";
 import type { Crew, Person } from "./net/crew";
 import { falls, hearWhale, heeds, SILENT, sayWhale } from "./net/whale";
-import { type Flown, told } from "./render/measure";
-import { tellSwell } from "./render/sand";
+import { blames, type Flown, told, usual, without } from "./render/measure";
+import { left, tellSwell } from "./render/sand";
 import type { LandscapeStage } from "./render/stage";
 import { createWhaleModel, type WhaleModel } from "./render/whale";
 import { become, bites, blowhole, lay, lieDown, move, newMind, OVER, seekBed, think, type Heard, type Home, type Mind, type Scar, type Told, type Waters } from "./run/whale";
@@ -194,7 +194,7 @@ export function createWhales(o: {
       still = true; try {
         there(0, 260, 40, 0); const m = whales.call("roams"), making = await fly(14, () => model.ready); const { longest, steps, triangles } = model.numbers; there(70, 0, 24, 0); m.sated = 999; Object.assign(m, { x, z, way: 0 }); const beside = await fly(6);
         there(34, 100, 22, 0); m.sated = 999; m.leap = { x, z, way: 0, fast: 26, side: 1, swells: 1.6 }; become(m, "bursts"); m.leap = { x, z, way: 0, fast: 26, side: 1, swells: 1.6 }; const leaps = await fly(8.5), dusty = await fly(6);
-        lieDown(m, { x, z, way: 0 }); there(-4, 190, 22, 0, 26); const over = await fly(6); return "whale: " + (triangles / 1000).toFixed(0) + "k, ready in " + steps + " steps, longest " + longest.toFixed(1) + " ms, " + told(making) + ", beside its wave " + told(beside) + ", its leap " + told(leaps) + ", its dust " + told(dusty) + ", over its back " + told(over);
+        lieDown(m, { x, z, way: 0 }); there(-4, 190, 22, 0, 26); const over = await fly(6), why = await blames((seconds) => fly(seconds, () => { there(-4, 62, 22, 0, 0.01); return false; }), [without("whale", () => [model.group]), without("dust", () => [model.over]), ...(["rods", "wave"] as const).map((k) => ({ name: k, off() { left[k] = true; return () => { left[k] = false; }; } })), ...usual(stage)]); return "whale: " + (triangles / 1000).toFixed(0) + "k, ready in " + steps + " steps, longest " + longest.toFixed(1) + " ms, " + told(making) + ", beside its wave " + told(beside) + ", its leap " + told(leaps) + ", its dust " + told(dusty) + ", over its back " + told(over) + ", " + why;
       } finally { still = false; whales.leave(); }
     },
   };
