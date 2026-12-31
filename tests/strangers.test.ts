@@ -56,6 +56,10 @@ describe("somebody who is stranded, seen by all who fly there", () => {
       expect(all[1 - who].strangers.now.carrier).toBe("p" + who); expect(all.map((q) => q.strangers.now.stranded!.mood)).toEqual(["rides", "rides"]);
     }
   });
+  it("one is helped down beside a lost load as beside somebody who waits, until one has stood there once", () => {
+    const { all: [a], run } = games(["heron"]), g = landingBy(camp)!; run(0.1); a.strangers.call({ kind: "load", ...camp }); flies(a, camp.x + 900, camp.z); run(1); expect(a.course.run.waits ?? null).toBeNull();
+    flies(a, camp.x + 250, camp.z); run(0.1); expect(a.course.run.waits).toMatchObject({ x: g.x, z: g.z }); stands(a, g.x + 8, g.z); run(1); expect(a.course.run.waits).toBeNull(); flies(a, camp.x + 250, camp.z); run(0.5); expect(a.course.run.waits).toBeNull();
+  });
   it("nobody climbs up to somebody whose aircraft is lost, though it lies right beside them", () => {
     const { all, run } = games(["heron", "swift"]), [a, b] = all, g = landingBy(camp)!; run(0.1); for (const q of all) q.strangers.wait(camp); flies(a, camp.x + 500, camp.z); flies(b, camp.x + 1000, camp.z); run(2);
     stands(a, g.x, g.z); a.course.stay(); a.out = true; run(25); expect(all.map((q) => [q.course.guest, q.strangers.now.stranded!.mood])).toEqual([[false, "stands"], [false, "stands"]]);

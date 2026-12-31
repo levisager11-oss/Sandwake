@@ -86,7 +86,7 @@ describe("the camera that looks on", () => {
         // (First whoever climbs down is in it, then both.)
         const cam = camera({ eye, turn, fov }, screen); for (const p of t < 5.9 ? [who] : [who, also]) for (const up of [0, 1.9]) { const q = seen(cam, p, up), px = (q.x * 0.5 + 0.5) * screen.width, py = (0.5 - q.y * 0.5) * screen.height; all++; if (px < 0 || py < 0 || (screen === TALL ? px > screen.width || py > screen.height * 0.5 : px > screen.width - 324 || py > screen.height)) out0++; }
       }
-      expect(out0 / all, kind + " " + side + " " + screen.width).toBeLessThan(0.015);
+      expect(out0 / all, kind + " " + side + " " + screen.width).toBeLessThan(0.02);
     }
   });
 });

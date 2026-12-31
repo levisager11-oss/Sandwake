@@ -77,7 +77,7 @@ export function createStrangers(o: {
   others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group (9: there is none). */ seat?(): number; /** One sits at one's own stick: one's aircraft is not lost, and one is not on a friend's second seat. */ flies?(): boolean;
 }): Strangers {
   const { stage, course } = o, signs = createSigns(stage), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
-  let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false, brought = false;
+  let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false, brought = false, stood: Call | null = null;
   /** What has gone up: from where, for how long it has been in the air (s); and a light that burns on the sand beside a lost load. */
   let shot: { x: number; y: number; z: number; t: number } | null = null, lies: { x: number; y: number; z: number; t: number } | null = null;
   /** The fire, and for how long nobody has sat there (s). */
@@ -185,8 +185,9 @@ export function createStrangers(o: {
         const y = o.soil(call.x, call.z); lightUp(call.x, y + 1.5, call.z);
         if (call.kind === "load") { lies = { x: call.x + 1.6, y: y + 0.35, z: call.z + 0.9, t: 0 }; o.drops({ x: call.x, y: y + 0.21, z: call.z, kind: "cargo", turn: rand2(Math.round(call.x), Math.round(call.z), 663) * 6.28, tilt: 0.07 }); }
       }
-      // One is helped down to whoever waits, as to a friend; and the storm is held back while one fetches them.
-      const near = s && s.mood !== "rides" && s.mood !== "sits" && !run.end && Math.hypot(s.ground.x - f.x, s.ground.z - f.z) < HELPS && !o.taken?.(); if (near) run.waits ??= s!.ground; else if (run.waits && s && run.waits === s.ground) run.waits = null;
+      // One is helped down to whoever waits, as to a friend, and to a load that lies there, until one has stood beside it; and the storm is held back while one fetches somebody.
+      const load = lies && call?.kind === "load" ? landingBy(call) : null; if (load && f.onSand && f.rest > 0.9 && Math.hypot(load.x - f.x, load.z - f.z) < 140) stood = call;
+      const to = s ? s.mood !== "rides" && s.mood !== "sits" ? s.ground : null : load && stood !== call ? load : null, near = to && !run.end && Math.hypot(to.x - f.x, to.z - f.z) < HELPS && !o.taken?.(); if (near) run.waits ??= to; else if (run.waits && (run.waits === s?.ground || run.waits === load)) run.waits = null;
       run.eases = it.fetches ? SLOW : undefined;
       if (fire && (!s || s.mood === "rides")) fire.left = Math.max(0, fire.left - dt);
       // (Whoever lands there by themselves has brought them home too, whoever carried them, and also if that was long before.)
