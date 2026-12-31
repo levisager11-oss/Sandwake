@@ -32,12 +32,12 @@ export function* eyes(l: List, level: number): Generator<undefined, void> {
       const upper = smooth(-0.12, 0.30, e), under = smooth(0.12, -0.30, e), near = 0.34 + 0.66 * abs(e) ** 0.75, wave = 0.045 * sin(3 * a + 0.7) + 0.03 * sin(7 * a + 2) + 0.018 * sin(13 * a + 1); let z = 0, deep = 0;
       const crease = (at: number, much: number, wide: number, share: number): void => { const q = (d - (at + wave * (0.5 + at)) * near) / wide, g = bell(q) * share * smooth(0.02, 0.10, d); z -= much * g; z += much * 0.42 * bell((abs(q) - 1.9) / 0.8) * share; deep += g * min_(1, much / 0.08); };
       crease(0.20, 0.110, 0.062, upper); crease(0.52, 0.105, 0.080, upper); crease(0.92, 0.075, 0.100, upper); crease(1.36, 0.050, 0.110, upper * (0.6 + 0.4 * sin(2.3 * a)));
-      crease(0.18, 0.072, 0.058, under); crease(0.45, 0.084, 0.078, under); crease(0.82, 0.050, 0.100, under * (0.65 + 0.35 * cos(1.7 * a)));
+      crease(0.18, 0.066, 0.068, under); crease(0.45, 0.084, 0.078, under); crease(0.82, 0.050, 0.100, under * (0.65 + 0.35 * cos(1.7 * a)));
       // (The first fold above hangs over the lid, and below there is a bag.)
       z += 0.085 * upper * bell((d - 0.35 * near) / 0.11) + 0.070 * under * bell((d - 0.30 * near) / 0.10);
       // At both corners small ones run out like the feet of a crow.
       const rear = a > PI ? a - 2 * PI : a, front = a - PI, feet = bell(rear / 0.62) * max(0, cos(rear * 19 + 2.2 * sin(d * 2.6))) ** 5 + 0.8 * bell(front / 0.5) * max(0, cos(front * 21 + 1.8 * sin(d * 3.1))) ** 5, f = feet * smooth(0.08, 0.35, d) * smooth(1.9, 0.9, d); z -= 0.062 * f; deep += 0.8 * f;
-      /* (No fold is so deep that the skull shows in it.) */ { const deepest = 0.60 * max(z0, 0.02); if (z < 0) z = -deepest * (1 - exp(z / deepest)); } z = (z + z0) * smooth(1.0, 0.45, t) - 0.07 * smooth(0.80, 1, t); if (i < 1) z = mix(ball - 0.05, z, i); const w = d > 0 ? bell(d / 0.36) : 1;
+      /* (No fold is so deep that the skull shows in it.) */ { const deepest = 0.60 * max(z0, 0.02); if (z < 0) z = -deepest * (1 - exp(z / deepest)); } z = (z + z0) * smooth(1.0, 0.45, t) - 0.07 * smooth(0.80, 1, t); if (i < 1) z = ball - 0.18; const w = d > 0 ? bell(d / 0.36) : 1;
       put(p, x, y, z, smooth(0.05, 0.6, t)); /* (Never lower than the skin of the head, or that would look through.) */ const least = look(x, y, 0) + 0.045 * (1 - smooth(0.78, 1, t)) - 0.09 * smooth(0.86, 1, t); if (i >= 2 && side * p.b < least) p.b = side * least; p.u = arc(p.s, side * look(x, y, 1)); /* (How far it slides when the lids shut.) */ p.v = (my - shut(mx)) * w; p.much = i < 1 ? 0 : smooth(0.0, 0.16, d); p.more = clamp(deep, 0, 1); p.open = clamp((i < 1 ? 0.25 + 0.4 * i : 0.95) - 0.5 * clamp(deep, 0, 1), 0, 1);
     }, side > 0); yield;
   }
