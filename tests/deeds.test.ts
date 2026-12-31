@@ -29,6 +29,9 @@ describe("what is earned", () => {
 
 describe("what is kept of it", () => {
   afterEach(() => { vi.unstubAllGlobals(); });
+  it("nothing that is only yes or no is forgotten", () => {
+    for (const [k, v] of Object.entries(fresh())) if (typeof v === "boolean") expect((load(JSON.stringify({ ...fresh(), [k]: !v })) as unknown as Record<string, unknown>)[k], k).toBe(!v);
+  });
   it("comes back as it was", () => {
     const s = fresh(); s.deeds = { farthest: 4, loads: 12, shaken: 2, sea: 1, saved: 3 }; s.craft = "swift"; s.raiders = true;
     const back = load(JSON.stringify(s));
