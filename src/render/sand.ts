@@ -17,9 +17,10 @@ import { CRESTS, tideUniforms } from "./strand.glsl";
 import { sunUniforms } from "./scatter/sun";
 import type { Quality } from "./stage";
 import { trodUniforms } from "./tracks";
+import { RODS } from "./whale/shade.glsl";
 import { height, slopeAt, WIND } from "../world/dunes";
 import { depthOf, HOME, LANDS } from "../world/lands";
-import { SWELL_GLSL } from "../world/swell";
+import { SWELL_GLSL, type Swell } from "../world/swell";
 
 const NET = /* glsl */`
 const int POINTS = ${POINTS}, FINE = ${FINE}, RINGS = ${RINGS};
@@ -191,7 +192,12 @@ void main() {
 `;
 
 /** The wave that goes through the sand (src/world/swell.ts), in the scene's own metres. */
-export const swellUniforms = { uSwellA: { value: new Vector4() }, uSwellB: { value: new Vector2() } };
+export const swellUniforms = { uSwellA: { value: new Vector4() }, uSwellB: { value: new Vector2() }, uDentA: { value: [new Vector4(), new Vector4()] }, uDentB: { value: [new Vector4(), new Vector4()] },
+  /** And its body, as rods: see whale/shade.glsl.ts. */ uRodA: { value: Array.from({ length: RODS }, () => new Vector4()) }, uRodB: { value: Array.from({ length: RODS }, () => new Vector4()) }, uWhaleAt: { value: new Vector4() } };
+/** Tells the sand how the wave stands now, `origin`: the middle of the scene in the world. */
+export function tellSwell(s: Swell, origin: { x: number; z: number }): void {
+  const u = swellUniforms; u.uSwellA.value.set(s.x - origin.x, s.z - origin.z, Math.sin(s.way), Math.cos(s.way)); u.uSwellB.value.set(s.bend, s.high); s.dents.forEach((d, k) => { u.uDentA.value[k].set(d.x - origin.x, d.z - origin.z, Math.sin(d.way), Math.cos(d.way)); u.uDentB.value[k].set(d.long, d.wide, d.deep, d.rim); });
+}
 
 export interface Sand {
   mesh: Mesh;
@@ -249,9 +255,9 @@ export function createSand(ground: Ground, detail: Detail, shared: Record<string
   };
   // Two of them: one for flying, and one that also knows what sand is like from a walker's eyes. Behind mere questions all
   // that would still make the first one longer, and some cards work out both sides of a question.
-  // (The whale is only in the testing build as yet: elsewhere the shaders stay what they are.)
-  const swells: Record<string, string> = import.meta.env.MODE === "release" ? {} : { SWELLS: "" }; if ("SWELLS" in swells) Object.assign(uniforms, swellUniforms);
-  const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { ...swells, ...defines } });
+  // (Both know of the whale; the other lands do not, for it never swims there.)
+  Object.assign(uniforms, swellUniforms);
+  const make = (defines: Record<string, string>): ShaderMaterial => new ShaderMaterial({ glslVersion: GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, defines: { SWELLS: "", ...defines } });
   const material = make({}), fine = make({ CLOSE_BY: "" });
   const own = createPieces(material, MAX_BLOCKS), { mesh } = own, covers = createCovers(VERTEX, uniforms, MAX_BLOCKS, RINGS - 1, build);
   let side = 0;

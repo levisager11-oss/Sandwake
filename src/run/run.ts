@@ -1,6 +1,8 @@
 // One flight from a landing place to the next with the storm behind: what the world is made of on
 // the way, what has been reached, and how it ends. No picture and no sound.
 import { liftAt, swellAt } from "../world/swell";
+import { backLifts, backUnder } from "../world/whale-body";
+import { pushed } from "./whale-touch";
 import type { Controls, World } from "../core/types";
 import { step, type Flight } from "../flight/flight";
 import { alight, help, type Place } from "../flight/landing";
@@ -129,9 +131,10 @@ export function newRun(f: Flight, heading: number, leg = 1, gap = LEAD, from: Ro
         const near = nearRockTop(x, z, tables, run.who.y);
         if (near > y) y = near;
         if (run.ship) y = Math.max(y, run.ship.under(x, z, run.who.y - run.who.spec.stand));
+        y = Math.max(y, backUnder(x, z, run.who.y - run.who.spec.stand));
         return bears(run.who, x, z, y);
       },
-      lifts: (x, z) => liftAt(x, z),
+      lifts: (x, z) => { const v = backLifts(x, z, run.who.y - run.who.spec.stand); return v === v ? v : liftAt(x, z); },
       wind(x, y, z, t, o) {
         windAt(x, y, z, t, o);
         const { rules } = run; // (a rare part can change them on the way)
@@ -213,14 +216,16 @@ export function runStep(run: Run, f: Flight, hands: Controls, dt: number): void 
   const first = f.events.length, { salt } = run, tried = mine.beat > 0.3;
   overSalt(salt, f, f.y - f.above - f.spec.stand, dt);
   if (salt.bog) mine.x = mine.y = mine.beat = mine.fold = 0;
-  const tired = f.strain;
+  const tired = f.strain, stood = f.onSand && f.rest > 0, x0 = f.x, z0 = f.z;
   if (ship) ship.step(f, mine, run.world, dt); else step(f, mine, run.world, dt);
+  // (On the back of something that lives one holds on, or the wind would creep off with whatever stands there.)
+  if (stood && f.rest > 0 && backUnder(x0, z0, f.y - f.spec.stand) > -Infinity) { f.x = x0; f.z = z0; }
   if (run.wing.carries > 0) spare(run.wing, f, tired);
   feel.wing = run.wing.carries;
   if ((f.onSand || salt.bog) && crackle(salt, f, run.world.ground(f.x, f.z), tried, dt)) { f.events.push({ type: "breaks" }); run.hull -= 0.03 / tough; run.harm += 0.03; }
   else if (salt.bedded && f.above > 2.5) salt.bedded = false;
   touchRock(f, (x, y, z, o) => nearestStone(x, y, z, o, tables), touch);
-  if (ship) ship.bump(f, touch);
+  if (ship) ship.bump(f, touch); pushed(f, touch);
   // (Whoever stands on a ship is as far from the heat of the land as the ship is.)
   const { above } = f; if (ship && ship.under(f.x, f.z, f.y - f.spec.stand) > -Infinity) f.above = ship.over(f); const burns = overEmbers(run.embers, f, dt); f.above = above;
   if (burns > 0) { run.hull -= burns / tough; run.harm += burns; }

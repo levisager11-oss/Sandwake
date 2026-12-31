@@ -11,9 +11,12 @@ import { GRIDS } from "../src/render/smoke";
 import { FINE, LEVELS, WIDE } from "../src/render/stage";
 import { STREAKS } from "../src/render/storm/race";
 import * as veil from "../src/render/storm/veil";
+import { CLOUDS } from "../src/render/whale/billows";
+import { ALONG, PLATES, ROUND, SHELLS as BARNACLES } from "../src/render/whale/build";
+import { LUMPS } from "../src/render/whale/pours";
 import { DESK, PHONE } from "../src/shoot";
 
-const tables = { stage: LEVELS, "aircraft in the water, phone": FINE.touch, "aircraft in the water": FINE.desk, "rocks in the water, phone": WIDE.touch, "rocks in the water": WIDE.desk, sky: WIDTHS, "the trader's small wares": SMALL_WARES, "the trader's wares": WARES_SEEN, "the shadows on the trader's ship": SIZES, smoke: GRIDS, "how far stones": scatter.FAR, "how many stones": scatter.SHARE, trees: scatter.TREES, "rocks, near": rocks.FINE, "rocks, all": rocks.MOST, "wrecks, whole": rocks.WHOLE, "havens, small things": SMALL, "havens, soft light": SOFT, places: FULLY, "bones, finest": FINELY, "bones, clearly": CLEARLY, "bones, plainly": PLAINLY, "how many bones finest": FINEST, storm: veil.LEVELS, streaks: STREAKS, "photo, phone": PHONE, "photo, computer": DESK };
+const tables = { stage: LEVELS, "aircraft in the water, phone": FINE.touch, "aircraft in the water": FINE.desk, "rocks in the water, phone": WIDE.touch, "rocks in the water": WIDE.desk, sky: WIDTHS, "the trader's small wares": SMALL_WARES, "the trader's wares": WARES_SEEN, "the shadows on the trader's ship": SIZES, smoke: GRIDS, "how far stones": scatter.FAR, "how many stones": scatter.SHARE, trees: scatter.TREES, "rocks, near": rocks.FINE, "rocks, all": rocks.MOST, "wrecks, whole": rocks.WHOLE, "havens, small things": SMALL, "havens, soft light": SOFT, places: FULLY, "bones, finest": FINELY, "bones, clearly": CLEARLY, "bones, plainly": PLAINLY, "how many bones finest": FINEST, storm: veil.LEVELS, streaks: STREAKS, "the whale, along it": ALONG, "the whale, round it": ROUND, "its baleen": PLATES, "what has grown on it": BARNACLES, "sand it throws up": LUMPS, "dust round it": CLOUDS, "photo, phone": PHONE, "photo, computer": DESK };
 
 describe("the levels of quality", () => {
   for (const [name, table] of Object.entries(tables)) it("are all in the table of: " + name, () => {
@@ -21,7 +24,7 @@ describe("the levels of quality", () => {
     for (const v of table) if (typeof v === "number") expect(v).toBeGreaterThan(0);
   });
   it("never show less on the fifth than on the fourth, and on a phone the same", () => {
-    for (const t of [WIDTHS, GRIDS, scatter.FAR, scatter.SHARE, scatter.TREES, rocks.FINE, rocks.MOST, rocks.WHOLE, SMALL, SOFT, FULLY, STREAKS, SMALL_WARES, WARES_SEEN, SIZES, DESK, FINE.desk, WIDE.desk]) expect(t[4]).toBeGreaterThanOrEqual(t[3]);
+    for (const t of [WIDTHS, GRIDS, scatter.FAR, scatter.SHARE, scatter.TREES, rocks.FINE, rocks.MOST, rocks.WHOLE, SMALL, SOFT, FULLY, STREAKS, ALONG, ROUND, PLATES, BARNACLES, LUMPS, CLOUDS, SMALL_WARES, WARES_SEEN, SIZES, DESK, FINE.desk, WIDE.desk]) expect(t[4]).toBeGreaterThanOrEqual(t[3]);
     expect(FINE.touch[4]).toBe(FINE.touch[3]); expect(WIDE.touch[4]).toBe(WIDE.touch[3]); expect(PHONE[4]).toBe(PHONE[3]);
     // (A picture of a 4K screen, point for point.)
     expect(LEVELS[4].pixels).toBeGreaterThanOrEqual(3840 * 2160);

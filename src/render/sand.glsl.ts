@@ -8,6 +8,7 @@ import { HAZE_GLSL } from "./sky";
 import { STREWN_GLSL } from "./slim";
 import { SWELL_GLSL } from "../world/swell";
 import { STORM_AIR_GLSL } from "./storm/air.glsl";
+import { SHADE_GLSL } from "./whale/shade.glsl";
 
 /** How many places of loose sand are remembered. */
 export const SKIMS = 6;
@@ -101,7 +102,7 @@ Spot spot(int ring, vec2 uv, vec2 px, vec2 py, vec3 V) {
 
 export const FRAGMENT = GROUND_GLSL + /* glsl */`
 #if defined(SWELLS) && !defined(LAND)
-${SWELL_GLSL}#endif
+${SWELL_GLSL}${SHADE_GLSL}#endif
 void main() {
   vec3 toEye = uEye - vPos;
   float dist = length(toEye);
@@ -116,7 +117,10 @@ void main() {
   }
 
 #if defined(SWELLS) && !defined(LAND)
-  if (swells(vPos.xz)) s.slope += swellSlope(vPos.xz);
+  // The whale: its wave leans, throws a shadow of its own, and shakes loose what lies on the slopes round it.
+  float waved = 1.0, shaken = 0.0; vec2 past_ = pastWhale(vPos);
+  if (swells(vPos.xz)) { waved = pastWave(vPos.xz, s.slope); s.slope += swellSlope(vPos.xz); vec2 off = vPos.xz - uSwellA.xy; shaken = smoothstep(0.0, 6.0, uSwellB.y) * exp(-dot(off, off) / 14000.0); }
+  s.sky *= past_.y;
 #endif
 
   // Into the wind's own directions: x across, y along.
@@ -273,6 +277,9 @@ void main() {
   // itself, here and there under the crest where the wind drops new sand over the edge.
   float loose = 0.0;
   float fresh = slides && uLevel > 0 && dist < 420.0 ? smoothstep(34.0, 6.0, abs(s.near)) * step(0.0, s.near) * smoothstep(0.53, 0.60, textureLod(uVeil, vec2(w.x / 210.0 + uTile[4].x, uTime * 0.0047), 0.0).y) * smoothstep(420.0, 160.0, dist) : 0.0;
+#if defined(SWELLS) && !defined(LAND)
+  if (slides) fresh = max(fresh, 1.9 * shaken);
+#endif
   if (fresh > 0.0 || slides && uSkimming > 0.0) {
     loose = 0.38 * fresh;
     if (uSkimming > 0.0) for (int i = 0; i < SKIMS; i++) {
@@ -340,6 +347,9 @@ void main() {
 #ifdef CLOSE_BY
   // (The walker's shadow bends over the ripples as well.)
   if (uFigure > 0.0) sunny *= figureSun(vPos + vec3(0.0, raised * near, 0.0));
+#endif
+#if defined(SWELLS) && !defined(LAND)
+  sunny *= waved * past_.x;
 #endif
   sunny *= stormSun(vPos, uEye, uLamp) * ruinSun(vPos, 0.10, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))));
   // Rough sand is flatter than chalk: it throws light back to where it came from (after Oren and Nayar).

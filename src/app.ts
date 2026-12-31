@@ -1,6 +1,6 @@
 // The game's clockwork: hands to flight, flight to picture and sound, sixty times a second.
-import { swellUniforms } from "./render/sand";
-import { swell, swellAt } from "./world/swell";
+import { swellAt } from "./world/swell";
+import { backUnder } from "./world/whale-body";
 import { Euler, Matrix4, Quaternion, Vector3, type Mesh, type Object3D, type ShaderMaterial } from "three";
 import type { Controls, World } from "./core/types";
 import { createSound, type Around } from "./audio";
@@ -525,7 +525,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   // --- Legs ------------------------------------------------------------------------------------
   const course = createCourse({
     flight: () => f, craft: () => SPECS[kind], settings, legUi, havenUi,
-    onShaken: (many) => feats.shook(many), onJourney: () => feats.begin(), onFlown: (danger, freight) => feats.flown(danger, freight),
+    onShaken: (many) => feats.shook(many), onJourney() { feats.begin(); novice = settings.record <= 0 && settings.together <= 0; }, onFlown: (danger, freight) => feats.flown(danger, freight),
     onEarned(c) { if (c !== "heron") feats.did(c); if (!given) ui.tell(T.isYours.replace("*", SPECS[c].name), T.waits); },
     onLanded() { titleView = course.way ? lookAcross() : chase.heading + 0.5; }, onAgain() { taken = true; }, onOut(dark) { input.center(); if (mode === "today") strew(); if (dark) { ui.veil(1); if (mode !== "together") stage.time = NIGHTFALL; void veiled(0, 1500); } },
     onRetry() { if (!underway) void flyToday(); },
@@ -540,7 +540,6 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     },
   });
 
-  const whales = TESTING ? createWhales({ scene: stage.scene, root, flight: () => f, early: (things) => stage.early(things) }) : null;
   /** The ship of the flying trader: one can land on it while it flies. */
   const trader = createTrader({ scene: stage.scene, over: stage.over, root, uniforms: stage.uniforms, skins: rocks.skins, renderer: stage.renderer, level: stage.numbers.quality, course, input, flight: () => f, early: (things, over) => stage.early(things, over), eye: () => eye, looks: (out) => stage.camera.getWorldDirection(out), size: () => ({ long: footprint(kind).long, wide: footprint(kind).wide }), nose: (out) => { body.hitch(0, out); },
     says: (voice, mood, far, side) => sound.outside(voice, mood, far, side), heard: (s, dt) => sound.ship(s, dt), knock: () => sound.take(null), dark: () => Math.max(1 - smooth(5.9, 7, stage.time) * smooth(18.2, 17.1, stage.time), storm.gloom), tell(text, seconds) { advice = text; advised = seconds; }, first: () => !settings.aboard, stood() { if (!settings.aboard) { settings.aboard = true; save(settings); } },
@@ -548,6 +547,16 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   /** One flies by oneself, on a journey, freely or with others, and may be swallowed: not with a friend on one's second seat, for they would have no aircraft in there. */
   const eatable = (): boolean => flying && taken && mode !== "today" && mode !== "school" && !(mode === "together" && (!company.aloft || company.carried || company.watched || company.taken)) && !afoot && !stood && fell < 0 && !course.run.end && !guestAt() && !trader.holds(f);
   const belly = createBelly({ stay: () => stay, flight: () => f, hour: () => stage.time, may: eatable, free: () => course.run.free, beat: () => input.controls.beat, finds: () => { const { strong, load } = course.relics(); return { strong, load, names: { part: strong ? T[(strong + "Name") as "heartName"] : "", load: T.oldLoad } }; }, group: () => { const { crew } = company; return mode === "together" && crew ? { time: crew.time(performance.now()), seat: company.place, ...company.eaten } : null; } });
+
+  /** The whale of the sand (src/whales.ts): round the graveyard in a free flight, on a journey beside crazy ways; never at school, on the day's run, or on anybody's first journey. */
+  let novice = true; const whales = createWhales({
+    stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, flight: () => f, walker: () => afoot?.walker ?? null, hour: () => stage.time, quiet: () => course.run.rules.quiet ?? 1, crew: () => mode === "together" ? company.crew : null, land: (x, z) => drifted(x, z, height(x, z), course.tables) + moundAt(x, z),
+    where() { if (!flying || measuring || underway || course.run.end) return null; if (mode === "free" || mode === "together" && company.roams) return { sort: "free" }; const l = mode === "journey" || mode === "together" ? course.leg : null; return l && l.way.danger === 2 && !novice ? { sort: "leg", seed: l.seed, n: l.n, from: l.from, to: l.to } : null; },
+    // (On foot on its back one is heard as well, though nobody is swallowed there.)
+    spared: () => !(belly.may || afoot && taken && !guest) || course.table < 60 || indoors > 0.3 || company.downed, sound: (what, far, side) => sound.whale(what, far, side), jolt: (hard) => chase.jolt(hard),
+    nears: (on) => belly.ready(on), swallow: () => belly.swallow(), keeps: () => belly.on, dark(on) { if (on) root.classList.add("dims"); void veiled(on ? 1 : 0, on ? 260 : 900).then(() => { if (!on) root.classList.remove("dims"); }); },
+  });
+  belly.onOut = (out) => whales.threw(out);
 
   /** Out of the belly of the whale: what one has taken along from in there, and a word about it; whoever gets out of it (the sail and the badge for the first time hang on this); and whoever does not: it is dark, and then the plate tells it, or, with friends, one looks on. */
   function brings(has: "part" | "load"): void { const { strong } = course.relics(); if (has === "part" && strong) { course.bears(strong); advice = T.whaleTook.replace("*", T[(strong + "Name") as "heartName"]) + ". " + T[(strong + "Text") as "heartText"]; } else advice = T.whaleTook.replace("*", T.oldLoad) + " (" + course.bears("load") + ")"; advised = 7; }
@@ -676,8 +685,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   const standsAt = (): number => afoot ? afoot.walker.y : f.y - f.spec.stand;
   const sands = {
     // (Where floors lie one over the other, that one counts on which the walker is.)
-    ground: (x: number, z: number): number => { if (guest && onTable(guest, x, z)) return guest.table.top; const deck = trader.under(x, z, standsAt()); if (deck > -Infinity) return deck; let y = soil(x, z); y -= deepIn(shore, x, y, z); y = Math.max(y, topUnder(x, z, standsAt())); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
-    firm: (x: number, z: number): number => { if (guest || topUnder(x, z, standsAt()) > -Infinity || trader.under(x, z, standsAt()) > -Infinity) return 1; for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
+    ground: (x: number, z: number): number => { if (guest && onTable(guest, x, z)) return guest.table.top; const deck = trader.under(x, z, standsAt()); if (deck > -Infinity) return deck; const back = backUnder(x, z, standsAt()); if (back > -Infinity) return back; let y = soil(x, z); y -= deepIn(shore, x, y, z); y = Math.max(y, topUnder(x, z, standsAt())); for (const p of places.near) if (p.floor && Math.hypot(p.x - x, p.z - z) < reachOf(p)) { const on = p.floor(x, z, afoot?.walker.y); y = p.under && on > -Infinity ? on : Math.max(y, on); } return y; },
+    firm: (x: number, z: number): number => { if (guest || topUnder(x, z, standsAt()) > -Infinity || trader.under(x, z, standsAt()) > -Infinity || whales.firm(x, z, standsAt()) > 0) return 1; for (const p of places.near) if (p.firm && Math.hypot(p.x - x, p.z - z) < reachOf(p)) return p.firm(x, z, afoot?.walker.y); return 0; },
   };
   /** How dark it is where somebody walks, and how well they are out of the storm: only inside of something is it either. */
   const within = (what: "dark" | "shelter", { x, y, z }: { x: number; y: number; z: number }): number => { let most = 0; for (const p of places.near) if (p[what] && Math.hypot(p.x - x, p.z - z) < reachOf(p)) most = Math.max(most, p[what](x, z, y)); return most; };
@@ -725,7 +734,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let pressed = false, footed: CraftModel | null = null; // whose feet know where the sand is
   function showMoor(): void {
     // Where it stands the sand is dark round its feet; and that goes as soon as it flies.
-    const stands = flying && f.onSand && f.rest > 0.6 && !f.crashed && sound.floor === "sand" && !trader.holds(f);
+    const stands = flying && f.onSand && f.rest > 0.6 && !f.crashed && sound.floor === "sand" && !trader.holds(f) && !whales.holds(f);
     if (stands !== pressed) {
       pressed = stands;
       const big = bodyOf(SPECS[kind]);
@@ -757,7 +766,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     if (high > -Infinity) { const to = besideOnTop(w0, f.x, f.z, high); if (!to) return; w0.x = to.x; w0.z = to.z; w0.y = high; }
     afoot = steps; shore.in = false;
     if (guest) { const stands = tableSolid(guest), w = afoot.walker; stands(w, w.y); afoot.solids.push(stands); /* (One looks to where one can go in: on some tables that would lie behind one's back.) */ if (roomOf(guest)) { const g = gateOf(guest); w.yaw = Math.atan2(g.x - w.x, -(g.z - w.z)); } } else if (aloft) trader.takes(afoot, f); else afoot.solids.push(rock, wrecks, edge, rim); if (!aloft) afoot.solids.push(strangers.solid);
-    input.walk(true); body.vacant(true); if (!guest) course.leave(); root.classList.add("afoot");
+    input.walk(true); body.vacant(true); if (!guest && !whales.holds(f)) course.leave(); root.classList.add("afoot");
     if (course.raid?.raiders.some((r) => r.mood === "searches")) { advice = T.keepStill; advised = 6; }
     else if (!settings.walked) { advice = input.source === "touch" ? T.footTouch : T.footMouse; advised = 7; settings.walked = true; save(settings); }
   }
@@ -772,7 +781,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   /** Together nobody can stop the time for others: while one is inside, all that happens outside goes on, unseen. */
   function beyond(dt: number): void {
-    company.begin(shownAt || performance.now()); if (belly.on) { /* (One's aircraft stands in there: only the storm and the others go on, and raiders that nobody else moves.) */ company.step(performance.now(), 0); strangers.step(dt); course.after(dt, true); return; } if (company.aloft) taken = company.free; course.prepare(1); owed += dt; while (owed >= STEP) { oneStep(); owed -= STEP; } share = owed / STEP; between(seen, last, f);
+    company.begin(shownAt || performance.now()); if (belly.on) { /* (One's aircraft stands in there: only the storm and the others go on, and raiders that nobody else moves.) */ whales.step(dt); company.step(performance.now(), 0); strangers.step(dt); course.after(dt, true); return; } if (company.aloft) taken = company.free; course.prepare(1); owed += dt; while (owed >= STEP) { oneStep(); owed -= STEP; } share = owed / STEP; between(seen, last, f);
   }
   /** Somebody who is in the same house: where on the screen, and from where one hears them. */
   const spotIn = (id: string): ReturnType<Parameters<typeof company.indoors>[1]> => {
@@ -829,7 +838,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     footUi.ring(!!on && (away > 0.9 || on === behind), on?.deed ?? null, on?.done ?? 0, on === behind ? 1 : course.spares, course.moor ? fast(course.moor) : 0);
     if (!afoot || dt <= 0 || carried) return;
     trader.carry(f.t); // (the deck has flown on with the aircraft)
-    const w = afoot.walker, air = course.world.wind(w.x, w.y + 1.5, w.z, f.t, gust);
+    whales.carry(afoot.walker, true); const w = afoot.walker, air = course.world.wind(w.x, w.y + 1.5, w.z, f.t, gust);
     const legs = input.legs, { arms: held } = haul;
     if (held) { legs.burden = BURDEN[held].pace; legs.run &&= BURDEN[held].runs; } else legs.burden = 1;
     goesIn(shore, w.x, w.y, w.z);
@@ -982,7 +991,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   let toward: number | undefined;
   function oneStep(): void {
     strangers.step(STEP); Object.assign(last, f); if (trader.drill) { trader.drill(f, hands, STEP); f.events.length = 0; return; }
-    whales?.swim(f.t);
+    whales.step(STEP);
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
@@ -1040,7 +1049,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     chase.update(trader.beside(seen), world, aspect, dt);
     // Never inside a rock.
     if (nearestStone(chase.x, chase.y, chase.z, near, tables).d < 2.5) { const out = 2.5 - near.d; chase.x += near.nx * out; chase.y += near.ny * out; chase.z += near.nz * out; }
-    const cam = stage.camera;
+    whales.gullet(chase); const cam = stage.camera;
     eye.set(chase.x, chase.y, chase.z);
     cam.rotation.order = "YXZ";
     cam.rotation.set(chase.look + chase.lookY + chase.shakeY, -chase.heading - chase.lookX + chase.shakeX, -chase.roll + chase.shakeR);
@@ -1207,7 +1216,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     stride(dt); dressWounds();
     share = owed / STEP;
     between(seen, last, f); trader.carry(seen.t); wade(dt);
-    if (whales) { whales.swim(seen.t); whales.show(seen.t, stage.origin, flying && taken && !afoot && !course.run.end); swellUniforms.uSwellA.value.set(swell.x - stage.origin.x, swell.z - stage.origin.z, Math.sin(swell.way), Math.cos(swell.way)); swellUniforms.uSwellB.value.set(swell.bend, swell.high); }
+    whales.picture(f.t - seen.t); whales.carry(afoot?.walker ?? null, false);
     if (mode === "together") company.frame(shownAt || performance.now(), dt, { view: titleView, title: !flying });
     if (company.carried) mendBehind(dt);
     if (company.carried) { const { legs } = input; gaze.yaw = clamp(gaze.yaw + legs.turn, -1.9, 1.9); gaze.pitch = clamp(gaze.pitch + legs.tilt, -0.9, 0.8); }
@@ -1217,13 +1226,13 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Where one points, and where one is flying: both lie on the world, not on the glass.
     if (input.aiming) { const c = stage.camera, on = (yaw: number, pitch: number): { x: number; y: number } | null => { pointed.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)); if (pointed.dot(c.getWorldDirection(looks)) < 0.1) return null; pointed.multiplyScalar(4000).add(c.position).project(c); return { x: pointed.x, y: pointed.y }; }; ui.points(on(input.aim.yaw, input.aim.pitch), Math.hypot(seen.vx, seen.vz) > 6 ? on(Math.atan2(seen.vx, -seen.vz), Math.atan2(seen.vy, Math.hypot(seen.vx, seen.vz))) : on(seen.heading, seen.pitch)); } else ui.points(null, null);
     const { run, world, tables, calm } = course;
-    put(body, seen, pose, stage.origin, dt); trader.show(seen.t, stage.origin, dt);
+    put(body, seen, pose, stage.origin, dt); whales.show(dt); trader.show(seen.t, stage.origin, dt);
     formation.show(between, stage.origin, dt); teaching.show(between, stage.origin, stage.dim, dt);
     if (mode === "together") { if (company.aloft) body.group.visible = !company.watched && !company.carried && !company.downed; body.group.updateMatrixWorld(); company.after(dt, !flying); }
     if (stage.numbers.quality !== level) {
       rocks.setLevel(level = stage.numbers.quality);
       havens.setLevel(level); places.setLevel(level); bones.setLevel(level);
-      storm.setLevel(level); hangar.setLevel(level); hunters.setLevel(level); company.setLevel(level); strangers.setLevel(level); trader.setLevel(level);
+      storm.setLevel(level); hangar.setLevel(level); hunters.setLevel(level); company.setLevel(level); strangers.setLevel(level); trader.setLevel(level); whales.setLevel(level);
     }
     const load = flying ? course.load : null;
     if (load !== loaded || body !== laden) (laden = body).cargo(loaded = load);
@@ -1237,7 +1246,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     mood.heat = 0.35 * high + 0.65 * high * high; mood.time = seen.t; mood.cabin = cockpit.inside || away > 0 ? 1 : 0;
     // (After the storm fine dust hangs in the air for a while, and every ray of the sun shows in it.)
     mood.dust = flying && !calm && !run.end ? Math.max(0.25 * smooth(2500, 300, run.ahead), run.inside, 0.75 * run.calm / CALM) * (1 - 0.85 * gloom) : 0;
-    stage.dim.sun = storm.sun; stage.dim.sky = 1 - storm.gloom;
+    stage.dim.sun = storm.sun * whales.shade(seen.x, seen.y, seen.z); stage.dim.sky = 1 - storm.gloom;
     rocks.update(seen.x, seen.z, stage.origin, tables, seen.t, dt);
     bridges.update(seen.x, seen.z, stage.origin, dt);
     havens.update(course.way?.to ?? null, course.from, seen.x, seen.z, stage.origin, seen.t, dt, seen.y);
@@ -1261,7 +1270,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
     birds.update(seen.x, seen.y, seen.z, Math.hypot(seen.vx, seen.vy, seen.vz), stage.origin, seen.t, stage.time, stage.dim);
     strangers.show(dt);
-    showMoor(); showRaid(dt); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
+    showMoor(); showRaid(dt); whales.glance(chase, cockpit.inside); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
     if (trodden && !afoot && Math.hypot(f.x - trodden.x, f.z - trodden.z) > 420) { tracks.wipe(); trodden = null; }
@@ -1278,7 +1287,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     for (const p of places.near) if (isFalls(p)) { const w = afoot?.walker ?? seen, [x, z] = worldOf(p.fall, 0, POOL.z), dx = x - w.x, dz = z - w.z, far = Math.hypot(dx, dz, w.y - FLOOR), yaw = afoot?.walker.yaw ?? seen.heading; if (far < 1600) around.falls = { far: Math.max(0, far - 8), side: (dx * Math.cos(yaw) + dz * Math.sin(yaw)) / Math.max(25, far), behind: indoors }; break; }
     { const p = places.near.find(isVillage), far = p ? Math.hypot(p.x - seen.x, p.z - seen.z) : 1e9, at = afoot?.walker ?? seen; around.tide = p && far < 1400 ? { far: Math.hypot(p.x - at.x, p.z - at.z), tower: p.bell(at.x, at.y, at.z), side: ((p.x - seen.x) * cs + (p.z - seen.z) * ss) / Math.max(40, far), comes: turnsAt(stage.time), full: (levelNow() + 1.6) / (HIGH + 1.6), deep: afoot ? depthAt(afoot.walker.x, afoot.walker.y, afoot.walker.z) : 0 } : null; }
     around.ribs = bones.heard(afoot?.walker ?? seen, afoot?.walker.yaw ?? seen.heading);
-    around.room = stay.room; around.rest = false;
+    around.room = stay.room; around.rest = false; around.whale = flying ? whales.heard(afoot ? { ...afoot.walker, heading: afoot.walker.yaw } : seen) : null;
     around.rock = run.end ? 999 : run.rock; around.rockSide = run.rockSide;
     sound.update(seen, dt, around);
     if (flying) {
@@ -1341,7 +1350,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
         },
         hour(h) { const now = stage.time; if (h === null) stage.time = shownHour = settings.hour = wasHour; else stage.time = h; return now; },
         belly: (fly) => belly.measured(fly, put),
-        whale: whales ? (fly) => whales.measured(fly, put, () => f) : undefined,
+        whale: (fly) => whales.measured(fly, put),
         ship: (fly) => trader.measured(fly, { put, f: () => f, out() { afoot = stepOut(f, footprint(kind), sands); trader.takes(afoot, f); input.walk(true); body.vacant(true); return afoot; }, in() { climbIn(); stood = null; away = 0; } }),
         insides: () => [...BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }), UNDER],
         async visit(h, fly, short = false) {
@@ -1420,7 +1429,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       await stage.warm((share) => report(0.4 + 0.6 * share));
     },
     go, halt, frame, input, stage, ui, settings, sound,
-    whales, belly, get flight() { return f; },
+    whales, whale: whales, belly, get flight() { return f; },
     get run() { return course.run; },
     course, map, photo, get chosen() { return chosen; },
     rocks,
