@@ -108,7 +108,7 @@ export function createInput(el: HTMLElement): Input {
       t.move(e.pointerId, e.clientX - r.left, e.clientY - r.top);
     }
   }, opts);
-  const lift = (e: PointerEvent): void => { if (e.pointerType === "mouse") buttons = e.type === "pointerup" ? e.buttons : 0; else { touch.up(e.pointerId); stroll.up(e.pointerId); } };
+  const lift = (e: PointerEvent): void => { if (e.pointerType === "mouse") buttons = e.type === "pointerup" ? e.buttons : /* (Catching the mouse also takes it from whoever held it: the button is still down.) */ locked() ? buttons : 0; else { touch.up(e.pointerId); stroll.up(e.pointerId); } };
   el.addEventListener("pointerup", lift, opts);
   el.addEventListener("pointercancel", lift, opts);
   el.addEventListener("lostpointercapture", lift, opts);
