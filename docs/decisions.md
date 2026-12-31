@@ -664,3 +664,19 @@ Somebody who knew nothing of 1.3 played all of it and wrote down thirty faults. 
 - **Too late:** alone it ends the journey ("The whale has kept you"), as a loss; the storm had stood still. With friends one is lost until the next haven, as after every loss. In free flight, and when roaming with friends, it spits one out.
 - **With friends** there is one belly with one clock. Whoever is swallowed later begins it anew for all, for the whale has to come up to swallow: so nobody comes in for the last ten seconds. Whoever has a friend on the second seat is not swallowed: that friend would have no aircraft in there.
 - **Its three large pictures are its own** (1 MB, `tools/stone/whale.py`): the halls' stone would have been the wrong thing, and nothing the game had looks like hide from inside.
+
+## 1.4: with friends (from 2026-12-31)
+
+Two real pages, later three, flew all of it together, over a net that was sixty to a hundred milliseconds late and lost three words in a hundred. What did not hold:
+
+- **Nobody climbs up to a wreck.** Whoever had crashed beside somebody who is stranded had them on board in all games, for a wreck stands on the sand like any aircraft; and whoever sat on a friend's second seat had them too. Now only somebody who sits at their own stick can fetch anybody.
+- **If whoever has them crashes, they are by their fire again**, in every game after some seconds, and can be fetched once more. (Alone they are gone with one, for there the journey is over.) The same if the carrier leaves the group or stays in the whale. While the whale only has them, they are in there with their pilot.
+- **Brought home, they count for everybody who lands at that haven by themselves on this leg**, before or after, however long after. Not for whoever comes up the ladder or on a second seat, as with every other deed.
+- **Whoever is swallowed is gone for all in that moment.** Before, their aircraft stood in the air for the eight seconds it is dark, and trembled; and the storm went on at its full pace so long. A raider that is after somebody who is swallowed looks for somebody else.
+- **On the trader's deck a friend's aircraft stands with folded wings.** Their game knows of the ship, but the friend one flies on by oneself had only sand under it, far below, and spread its wings to fall.
+- **Whoever comes too late, or comes back with a new page, leaves the title** and looks on through a friend's eyes, as was meant from the start: they sat before the title with the word "Join" on it until the next haven, and after that as well if the friend stood on the table. Now this leg's haven, storm, ship and raiders are before them, and on the next leg they have an aircraft at a berth of their own.
+- **Whoever looks on presses nobody aside.** Their aircraft is where the friend's is, and the air between two friends pushes them apart: the friend could not land any more, and hung over the table.
+- **A trap also shuts when the one whose game moves the raiders has landed,** sits behind somebody or is in the whale.
+- **The ship stays for whoever has crashed on this leg,** for they may see friends on it.
+- **The list in the haven says who is in the whale.** Whoever looks on chooses the eyes of somebody who is not.
+- **A lost load lies there for each of them,** as everything does that one finds on the way: whoever goes there has one. What a leg brings is divided among them anyhow.
