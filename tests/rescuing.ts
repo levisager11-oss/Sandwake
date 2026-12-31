@@ -45,6 +45,8 @@ export function comesIn(seed: number, quick = false): (f: Flight, r: Run, to: { 
     const path = Math.atan2(f.vy, Math.max(10, v)), want = Math.atan2(3 + 0.05 * far - up, Math.max(30, far)), late = 1 - Math.exp(-4 * DT);
     sx += (clamp(1.5 * off, -1, 1) + 0.12 * Math.sin(f.t * 1.7 + seed) - sx) * late; sy += (clamp((want - path) * 1.6 + (far < 140 && v > 26 && up < 25 ? 0.45 : 0), -0.7, 0.6) - sy) * late;
     c.x = clamp(sx, -1, 1); c.y = f.onSand ? 0 : clamp(sy, -1, 1); c.fold = 0; c.beat = !f.onSand && !f.seized && far > 60 && (f.above < 9 || up < -2) ? 1 : 0;
+    // (Over the dune that lies before the place.)
+    const high = Math.max(...[0.7, 1.5, 2.4].map((q) => height(f.x + f.vx * q, f.z + f.vz * q))); if (!f.onSand && far > 90 && f.y - f.spec.stand - high < 9) { c.y = Math.max(c.y, 0.45); c.beat = f.seized ? 0 : 1; }
     // (Round whatever stands before them, as everywhere.)
     if (far > 90 && [1, 2, 3.2].some((q) => nearestStone(f.x + f.vx * q, f.y + Math.min(0, f.vy * q), f.z + f.vz * q, at).d < 20)) { const { y } = c; autopilot(f, r.world, c, nearestStone, f.heading + off); c.y = Math.max(y, 0.1); if (f.strain > 0.8 || v > 24) c.beat = 0; }
     return c;
@@ -52,6 +54,11 @@ export function comesIn(seed: number, quick = false): (f: Flight, r: Run, to: { 
   return Object.assign(fly, { it });
 }
 
+/** Where to one takes off with somebody behind one: as nearly towards the haven as there is neither rock nor a dune in the way. */
+function off(f: Flight, to: number): number {
+  let best = to, least = Infinity; for (let k = 0; k < 16; k++) { const a = to + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8; let bad = Math.ceil(k / 2) * 0.5; for (const d of [40, 80, 130, 190, 260]) { const x = f.x + Math.sin(a) * d, z = f.z - Math.cos(a) * d, y = f.y + 4 + 0.05 * d; bad += 0.25 * Math.max(0, height(x, z) + 5 - y) + 0.1 * Math.max(0, 32 - nearestStone(x, y, z, at).d); } if (bad < least) { least = bad; best = a; } }
+  return best;
+}
 /** How it went: with them at the haven; without them; or not at the haven at all: lost before they sat behind one and it was in the air, or after that. */
 export type Fate = "home" | "without" | "coming" | "later";
 export interface Rescue { fate: Fate; end: Run["end"]; way: Way; leg: number; /** In the storm when it ended, or into rock and sand. */ storm: boolean;
@@ -72,7 +79,7 @@ export function flyRescue(k: number, danger: Danger, kind: Craft = "heron", o: {
   const want = Math.atan2(way.to.x - from.x, -(way.to.z - from.z)), a = launch(from.x, from.table.top + 3, from.z, want), spec = { ...SPECS[kind] }, f = createFlight(spec, { x: from.x + Math.sin(a) * 50, z: from.z - Math.cos(a) * 50, y: from.table.top + 14, heading: a, speed: 34 });
   const run = newRun(f, want, leg, (gap(leg - 1, 900) + (o.lead ?? 0)) * DARES[danger].lead, from.table, 1, way.to.table, { tough: 1.15, dare: 1, surf: 1, rough: rough(leg - 1), haste: haste(leg - 1) * (o.eased === undefined ? hasten(danger, kind, o.chance ? "carry" : "rescue") : 1 + (hasten(danger, kind) - 1) * o.eased) }), raid = newRaid(run, f, seed, dared(raidersOn(seed, leg), danger, seed, leg), 0);
   const fly = middling(seed), lands = comesIn(seed, o.quick) as ReturnType<typeof comesIn> & { it: { tries: number } }, line = lineOf(from, way.to), world = { ground: height, firm: () => 1 }, s = strandedAt(camp, ground, world), c: Controls = { x: 0, y: 0, beat: 0, fold: 0 };
-  const out: Rescue = { fate: "coming", end: null, way, leg, storm: false, near: -1, stands: -1, has: -1, away: -1, tries: 1, cost: 0, hits: 0, hull: 1, time: 0, leads: [0, 0, 0, 0], lead: 0, held: 0 }; let turned = false, up = false, rests = false, off0 = 0, whole = 1, sat = 0, weighs = false, down = false;
+  const out: Rescue = { fate: "coming", end: null, way, leg, storm: false, near: -1, stands: -1, has: -1, away: -1, tries: 1, cost: 0, hits: 0, hull: 1, time: 0, leads: [0, 0, 0, 0], lead: 0, held: 0 }; let turned = false, up = false, rests = false, off0: number | null = null, whole = 1, sat = 0, weighs = false, down = false;
   const camp3 = { x: o.aim === "ground" ? ground.x : camp.x, z: o.aim === "ground" ? ground.z : camp.z, top: ground.top };
   for (let i = 0; i < 900 / DT && !run.end; i++) {
     const far = Math.hypot(ground.x - f.x, ground.z - f.z), t = run.time;
@@ -92,8 +99,8 @@ export function flyRescue(k: number, danger: Danger, kind: Craft = "heron", o: {
       } else { if (f.onSand && sat > 2) { c.x = 0; c.y = 0.2; c.beat = 1; c.fold = 0; if (f.above > 3) sat = 0; } else { sat = f.above > 6 ? 0 : sat; h = lands(f, run, camp3); } }
     } else if (s.mood === "rides" && !(out.away >= 0)) {
       // A breath, then round on its feet to where the air is free, and up by beating alone; the wings rest when they have to.
-      const to = Math.atan2(way.to.x - f.x, -(way.to.z - f.z)); if (!up) off0 = launch(f.x, f.y, f.z, to); c.x = c.y = c.beat = c.fold = 0;
-      if (s.been > 1.2) { const off = turnTo(f.heading, off0); up ||= Math.abs(off) < 0.06; if (!up) f.heading += Math.sign(off) * Math.min(Math.abs(off), 1.2 * DT); else c.beat = 1; }
+      const to = Math.atan2(way.to.x - f.x, -(way.to.z - f.z)); if (!up) off0 ??= off(f, to); c.x = c.y = c.beat = c.fold = 0;
+      if (s.been > 1.2) { const turn = turnTo(f.heading, off0!); up ||= Math.abs(turn) < 0.06; if (!up) f.heading += Math.sign(turn) * Math.min(Math.abs(turn), 1.2 * DT); else c.beat = 1; }
       if (f.strain > 0.86) rests = true; else if (f.strain < 0.3) rests = false;
       if (up && f.above > 22) { autopilot(f, run.world, c, nearestStone, to); if (rests && f.speed > 27) c.beat = 0; } else if (rests && f.above > 8) c.beat = 0;
       if (up && f.above > 18 && Math.hypot(f.x - ground.x, f.z - ground.z) > 350) { out.away = t; out.leads[3] = run.ahead; }

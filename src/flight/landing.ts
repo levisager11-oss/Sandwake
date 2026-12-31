@@ -54,9 +54,9 @@ function rushing(f: Flight, p: Place, hands: Controls, far: number, up: number, 
   let q = rushes.get(f); if (!q) rushes.set(f, q = { ...calm, t: f.t, x: p.x, z: p.z });
   // (Of two places near each other it is the one that it has been sure of first.)
   const other = q.x !== p.x || q.z !== p.z; if (other && q.sure > 0 && Math.abs(f.t - q.t) < 0.3) return calm; if (other || Math.abs(f.t - q.t) > 0.3) { q.x = p.x; q.z = p.z; q.sure = q.came = q.rests = 0; } q.rests = hands.beat > 0.1 ? 0 : q.rests + dt;
-  const v = Math.hypot(f.vx, f.vz), on = ((p.x - f.x) * f.vx + (p.z - f.z) * f.vz) / (Math.max(1, far) * Math.max(6, v)), pull = hands.pulls ?? hands.y, slope = f.vy / Math.max(12, v), side = ((p.x - f.x) * Math.cos(f.heading) + (p.z - f.z) * Math.sin(f.heading)) / Math.max(12, far);
-  const goes = hands.beat > 0.3 || room > 40 && hands.x * side < -0.12 || pull > 0.45 && v > 30 || f.vy > 9 || room > 40 && (on < 0.2 || far * Math.sqrt(Math.max(0, 1 - on * on)) > p.r + 60 + 0.25 * room) || up < -4;
-  const comes = goes ? 0 : smooth(0.45, 0.9, q.rests) * (1 - smooth(0.6, 0.95, hands.fold)) * smooth(45, 51, v) * smooth(0.8, 0.92, on) * smooth(7, 14, up) * (1 - smooth(1, 4, f.vy)) * Math.max(smooth(68, 52, up), smooth(-0.05, -0.11, slope) * smooth(80, 50, up + slope * Math.max(0, room)));
+  const v = Math.hypot(f.vx, f.vz), on = ((p.x - f.x) * f.vx + (p.z - f.z) * f.vz) / (Math.max(1, far) * Math.max(6, v)), pull = hands.pulls ?? hands.y, slope = f.vy / Math.max(12, v), side = ((p.x - f.x) * Math.cos(f.heading) + (p.z - f.z) * Math.sin(f.heading)) / Math.max(12, far), miss = far * Math.sqrt(Math.max(0, 1 - on * on)) - p.r;
+  const goes = hands.beat > 0.3 || room > 40 && hands.x * side < -0.12 || pull > 0.45 && v > 30 || f.vy > 9 || room > 40 && (on < 0.2 || miss > 60 + 0.25 * room) || up < -4;
+  const comes = goes ? 0 : smooth(0.45, 0.9, q.rests) * (1 - smooth(0.6, 0.95, hands.fold)) * smooth(45, 51, v) * smooth(0.8, 0.92, on) * smooth(60 + 0.2 * room, 20 + 0.15 * room, miss) * smooth(9, 16, up) * (1 - smooth(1, 4, f.vy)) * Math.max(smooth(68, 52, up), smooth(-0.05, -0.11, slope) * smooth(80, 50, up + slope * Math.max(0, room)));
   q.t = f.t; q.came = Math.max(q.came, smooth(40, 46, v)); q.sure = goes ? Math.max(0, q.sure - 3 * dt) : Math.min(1, q.sure + 2.5 * (q.sure > 0.6 ? 1 : comes) * dt); return q;
 }
 

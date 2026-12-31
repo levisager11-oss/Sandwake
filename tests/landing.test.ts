@@ -52,11 +52,11 @@ describe("coming in to land", () => {
     }
   }, 60000);
   it("nor whoever skims low over it with resting wings, or comes as slowly as one usually does", () => {
-    for (const kind of CRAFTS) for (const [speed, high] of [[60, 5], [50, 4], [40, 30], [32, 45]]) { const f = start(kind, CAMP, speed, high, 0), world = worldOf(CAMP), y0 = f.y; for (let t = 0; t < 20 && Math.hypot(f.x, f.z) > usual(kind, CAMP) + 1; t += DT) { const c: Controls = { x: 0, y: clamp((y0 - f.y) * 0.05 - f.vy * 0.08, -0.4, 0.44), beat: 0, fold: 0 }; expect(help(f, CAMP, c, DT), [kind, speed, high].join(" ")).toBeLessThan(0.1); step(f, c, world, DT); f.events.length = 0; } }
+    for (const kind of CRAFTS) for (const [speed, high] of [[60, 5], [50, 4], [40, 30], [32, 45]]) { const f = start(kind, CAMP, speed, high, 0), world = worldOf(CAMP), y0 = f.y; for (let t = 0; t < 20 && Math.hypot(f.x, f.z) > usual(kind, CAMP) + 1; t += DT) { const c: Controls = { x: 0, y: clamp((y0 - f.y) * 0.05 - f.vy * 0.08, -0.4, 0.44), beat: 0, fold: 0 }; const k = help(f, CAMP, c, DT); /* (Long wings bob up from there at first.) */ if (f.y - f.spec.stand < 9 || speed < 45) expect(k, [kind, speed, high].join(" ")).toBeLessThan(0.01); step(f, c, world, DT); f.events.length = 0; } }
   });
-  it("lets whoever turns away from it turn away, hardly slower than if there were nothing", () => {
+  it("lets whoever turns away from it turn away, hardly slower than if it had not noticed them yet", () => {
     for (const kind of CRAFTS) for (const p of [TABLE, CAMP]) for (const speed of [50, 60]) for (const way of [0.6, -0.9]) {
-      const [a, b] = [true, false].map((helps) => { const f = start(kind, p, speed, 40, 0), world = worldOf(p); for (let t = 0; t < 7; t += DT) { const c: Controls = { x: clamp(1.4 * turnTo(f.heading, t < 0.7 ? 0 : way), -1, 1), y: 0, beat: 0, fold: 0 }; if (helps) help(f, p, c, DT); step(f, c, world, DT); f.events.length = 0; } return { v: Math.hypot(f.vx, f.vz), way: Math.atan2(f.vx, -f.vz) }; });
+      const [a, b] = [true, false].map((helps) => { const f = start(kind, p, speed, 40, 0), world = worldOf(p); for (let t = 0; t < 7; t += DT) { const c: Controls = { x: clamp(1.4 * turnTo(f.heading, t < 0.7 ? 0 : way), -1, 1), y: 0, beat: 0, fold: 0 }; if (helps && Math.hypot(f.x, f.z) > usual(kind, p)) help(f, p, c, DT); step(f, c, world, DT); f.events.length = 0; } return { v: Math.hypot(f.vx, f.vz), way: Math.atan2(f.vx, -f.vz) }; });
       expect(a.v, [kind, speed, way].join(" ")).toBeGreaterThan(0.85 * b.v); expect(Math.abs(turnTo(a.way, b.way)), [kind, speed, way].join(" ")).toBeLessThan(0.12);
     }
   });

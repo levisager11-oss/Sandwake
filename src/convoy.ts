@@ -97,10 +97,10 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
   let wrecked = false, carrier = "", brought = "", lit = 0; // one's aircraft is lost; on whose seat one is; who has brought one here; when the flare was lit
   let key = "", on = false, lost = false, fixed = false, voted = -1, doing: Doing = "meets", offers: Choice[] = [], whole = true;
 
-  /** Where somebody stood who had just come down: the ground there is good to land on. */
+  /** Where somebody stood who had just come down: the ground there is good to land on. (Looked for from as far off as whoever comes in fast needs it.) */
   const spots = new Map<string, Ground>();
   function waiting(f: Flight): Ground | null {
-    let best: Ground | null = null, least = 400; const n = crew.shared.leg?.n;
+    let best: Ground | null = null, least = 560; const n = crew.shared.leg?.n;
     for (const p of crew.people.values()) {
       const key = p.id + "/" + crew.shared.seed + "/" + n;
       if (p.me || p.facts.doing !== "down" || p.facts.leg !== n) { spots.delete(key); continue; }
