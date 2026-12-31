@@ -102,6 +102,8 @@ describe("what one does in there", () => {
     for (const c of CRAFTS) {
       const whale = lonely({ seat }), { visit } = whale, h = with_(whaleHouse(whale), c), w = newWalker(WAKES[seat].x, WAKES[seat].z, WAKES[seat].yaw, { ground: h.floor.bind(h) as never }); let t = 0;
       for (const k of [0, 1, 2]) { const s = goes(h, w, (q) => { const g = gripFrom(q, visit, seat, h.berth!, [], () => false); return !!g && "hold" in g && g.hold === k; }); expect(s, `${c}: nobody gets to ${k}`).toBeGreaterThanOrEqual(0); t += s + FREES; visit.much[k] = 1; expect(h.spots.works(w.x, w.y, w.z, w.yaw)).toBe(gripFrom(w, visit, seat, h.berth!, [], () => true) !== null); }
+      // (Whoever sits in it reaches nothing any more: no word flashes up as they climb in.)
+      { const v = visit.much; visit.much = [0, 0, 0]; goes(h, w, (q) => gripFrom(q, visit, seat, h.berth!, [], () => false) !== null); expect(h.spots.works(w.x, w.y, w.z, w.yaw)).toBe(true); visit.seated = true; expect(h.spots.works(w.x, w.y, w.z, w.yaw)).toBe(false); visit.seated = false; visit.much = v; }
       const s = goes(h, w, (q) => mayBoard(q, visit, h.berth!)); expect(s, c).toBeGreaterThanOrEqual(0); t += s; expect(t, c + ": it takes too long").toBeLessThan(50); expect(mayBoard({ ...w, yaw: 0 }, newVisit(), h.berth!)).toBe(false);
       for (const thing of [PART, LOAD]) expect(goes(h, w, (q) => { const g = gripFrom(q, visit, seat, h.berth!, [], (x) => x === thing); return !!g; }), `${c}: nobody gets to the ${thing}`).toBeGreaterThanOrEqual(0);
       // What holds it lies outside of its hull, on the floor and off the walls; and so are the eyes that look at it from behind.

@@ -24,7 +24,7 @@ export function whaleHouse(whale: Whaled = lonely()): House {
     // (The wind that rises when it breathes, and sand that always runs somewhere.)
     sounds: [{ kind: "wind", part: 0, x: BLOW_AT[0], y: 6, z: BLOW_AT[2], much: 1, works: true }, { kind: "sand", part: 0, x: BLOW_AT[0], y: 0.3, z: BLOW_AT[2], much: 0.55 }],
     stroll: (d) => along([[-3.4, 9], [-3.6, -1], [-3.6, -8], [0, -12.5], [3.6, -9], [3.4, -0.6], [3.7, 2], [3.9, 9], [0, 12.5]], d), stands: [],
-    spots: { seats: [], out: 0, seat: () => null, window: () => false, works: (x, y, z, yaw) => gripFrom({ x, y, z, yaw }, whale.visit, seat, berth, others(), whale.may) !== null },
+    spots: { seats: [], out: 0, seat: () => null, window: () => false, /* (Whoever sits in their aircraft reaches nothing any more: else a word flashes up as one climbs in.) */ works: (x, y, z, yaw) => !whale.visit.seated && gripFrom({ x, y, z, yaw }, whale.visit, seat, berth, others(), whale.may) !== null },
     cast: () => ({ player: -1, guides: [], talkers: null, last: { part: 0, x: 0, z: 0, yaw: 0, does: "stands" }, found: () => true, near: () => true, leaving: () => false, path: (_, to) => [{ x: to.x, z: to.z }] }),
   };
 }
