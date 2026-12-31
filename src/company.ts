@@ -293,9 +293,9 @@ export function createCompany(o: {
     const f = who?.friend ?? null, was = watched; watching = who?.id ?? ""; watched = f;
     if (!!f !== !!was) o.watch(!!f);
   }
-  /** Whoever flies is the best to look at, then who has come down somewhere, then who is in the haven. */
+  /** Whoever flies is the best to look at, then who has come down somewhere, then who is in the haven; and last of all whoever is in the belly of the whale: there one only sees where it went down. */
   function choose(): void {
-    const now = crew!.people.get(watching), good = (p: Person): number => ({ flies: 3, lands: 2, arrived: 1 } as Record<string, number>)[p.facts.doing] ?? 0;
+    const now = crew!.people.get(watching), good = (p: Person): number => (({ flies: 3, lands: 2, arrived: 1 } as Record<string, number>)[p.facts.doing] ?? 0) * (p.facts.eaten ? 0.1 : 1);
     if (now?.friend && good(now) === 3) { watched = now.friend; return; }
     const best = others().filter((p) => good(p) > 0).sort((a, b) => good(b) - good(a) || (a.id === watching ? -1 : b.id === watching ? 1 : 0))[0] ?? null;
     if (best?.id !== watching || !watched) look(best); else watched = best.friend;
@@ -426,7 +426,7 @@ export function createCompany(o: {
     get hosted() { return !!convoy?.on && !watched && !carried && (roams() || convoy.doing === "arrived"); },
     get soon() { const s = crew?.shared; return s?.stage === "haven" && s.until > 0 ? Math.max(0, s.until - crew!.time(performance.now())) : null; },
     get calls() { return !!crew && !roams() && ((it.soon ?? 9) < BACK || !it.hosted); }, opened: () => !!crew && [...crew.people.values()].some((p) => !p.me && p.opens), get eaten() {
-      const fellows: Fellow[] = []; let loud = 0; const { f } = o.own(); for (const p of others()) { const w = p.within?.told, g = p.friend!; if (w?.whale && p.seat >= 0) fellows.push({ seat: p.seat, prints: footprint(g.kind), told: w.whale }); else if (!w && !g.f.onSand && !g.f.crashed) { const near = 1 - Math.min(1, Math.hypot(g.f.x - f.x, g.f.z - f.z) / LOUD), low = g.f.y - o.world.ground(g.f.x, g.f.z) < 60 ? 1 : 0; loud = Math.max(loud, Math.min(1, 2 * near) * low * Math.min(1, g.hands.beat * 1.5)); } } return { fellows, loud };
+      const fellows: Fellow[] = []; let loud = 0; const { f } = o.own(); for (const p of others()) { const w = p.within?.told, g = p.friend!; if (w?.whale && p.seat >= 0) fellows.push({ seat: p.seat, prints: footprint(g.kind), told: w.whale }); else if (!w && !p.facts.eaten && !g.f.onSand && !g.f.crashed) { const near = 1 - Math.min(1, Math.hypot(g.f.x - f.x, g.f.z - f.z) / LOUD), low = g.f.y - o.world.ground(g.f.x, g.f.z) < 60 ? 1 : 0; loud = Math.max(loud, Math.min(1, 2 * near) * low * Math.min(1, g.hands.beat * 1.5)); } } return { fellows, loud };
     },
     eatenBy(seat) { const p = others().find((q) => q.seat === seat), body = p && friends.bodyOf(p.id); return body ? { body, f: p.friend!.f, prints: footprint(p.friend!.kind) } : null; }, swallowed() { convoy?.giveIn(); choose(); },
     inside: (at) => !!crew && [...crew.people.values()].some((p) => !p.me && p.within?.told.at === at),
@@ -477,7 +477,7 @@ export function createCompany(o: {
       meeting.show(null); onDeck(false);
       const away = new Set(["lost", "rides", "meets", "down"]);
       const held = new Set([convoy.steers]); for (const p of crew.people.values()) if (p.facts.doing === "flies" || p.facts.doing === "lands") held.add(p.facts.of); // (one that somebody else flies now is not there twice)
-      list = others().filter((p) => !p.facts.eaten && !held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
+      list = others().filter((p) => !p.facts.eaten && (!held.has(p.id) && !away.has(p.facts.doing) || p.friend === watched)).map((p) => [p.id, p.friend!] as const); friends.show(list.map(([id, f]) => [id, f, crew!.people.get(id)?.harm] as const), origin, dt, crew.people);
       if (stage === "over") { if (!plated && !(o.own().f.crashed) && !o.walker()) finish(); ui.rows(null); return; }
       if (!s.leg || !me) return;
       landed = convoy.doing === "arrived" || stage === "haven" ? landed + dt : 0;

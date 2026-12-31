@@ -188,7 +188,7 @@ export function createConvoy(o: { crew: Crew; course: Course; flight(): Flight; 
     fall: down, light() { if (wrecked && !carrier && !lit) lit = Math.max(0.1, crew.time(at0)); },
     seat({ x, z }) {
       let best: string | null = null, least = REACH;
-      if ((wrecked || crew.shared.stage === "roams") && !carrier) for (const p of crew.people.values()) { const f = p.friend?.f; if (!f || p.facts.doing !== "lands" || p.facts.leg !== crew.shared.leg?.n || p.facts.guest || others0(p.id)) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < least) { least = d; best = p.id; } }
+      if ((wrecked || crew.shared.stage === "roams") && !carrier) for (const p of crew.people.values()) { const f = p.friend?.f; if (!f || p.facts.doing !== "lands" || p.facts.leg !== crew.shared.leg?.n || p.facts.guest || p.facts.eaten || others0(p.id)) continue; const d = Math.hypot(f.x - x, f.z - z); if (d < least) { least = d; best = p.id; } }
       return best;
     },
     ride(who) { if (!wrecked && crew.shared.stage !== "roams") return; carrier = who; boarded ||= crew.time(at0); }, alight() { carrier = ""; swapped = false; },

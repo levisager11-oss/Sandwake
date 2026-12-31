@@ -623,7 +623,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       const { hour, land, storm } = settings.free, at = placeAt(hour), there = land && BEGINNINGS[land];
       return { x: there ? there.x : at.x, z: there ? there.z : at.z, heading: there ? there.heading : sunwardAt(hour) + ACROSS + ASIDE, storm, hour };
     },
-    within: () => { const told = stay.told?.within ?? null; return told && belly.told ? { ...told, whale: belly.told } : told; }, opens: () => allSix() && (stay.on ? !guest : !!theStair()), horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
+    within: () => { const told = stay.told?.within ?? null; return told && belly.told ? { ...told, whale: belly.told } : told ?? (belly.on ? { at: "whale" } : null); /* (Swallowed is swallowed, from the first moment in the dark on.) */ }, opens: () => allSix() && (stay.on ? !guest : !!theStair()), horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
     afoot: () => stay.told ? stay.told.foot : afoot ? trader.strolling(sayAfoot(afoot.walker, afoot.deed && afoot.done > 0 ? "mend" : "none", afoot.done), afoot)
       : company.carried ? sayAfoot({ ...seated, x: f.x, y: f.y, z: f.z, yaw: f.heading + Math.PI + gaze.yaw, pitch: gaze.pitch }, "sit", 1) : null, take: (at, hour, far, there) => void take(at, hour, far, there),
     watch(on) { if (on) { fell = -1; ui.veil(0); alone(); } body.group.visible = !on; chase.reset(f); if (on && !flying) late(); },
@@ -772,7 +772,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
   /** Together nobody can stop the time for others: while one is inside, all that happens outside goes on, unseen. */
   function beyond(dt: number): void {
-    company.begin(shownAt || performance.now()); if (belly.on) { /* (One's aircraft stands in there: only the storm and the others go on.) */ company.step(performance.now(), 0); return; } if (company.aloft) taken = company.free; course.prepare(1); owed += dt; while (owed >= STEP) { oneStep(); owed -= STEP; } share = owed / STEP; between(seen, last, f);
+    company.begin(shownAt || performance.now()); if (belly.on) { /* (One's aircraft stands in there: only the storm and the others go on, and raiders that nobody else moves.) */ company.step(performance.now(), 0); course.after(dt, true); return; } if (company.aloft) taken = company.free; course.prepare(1); owed += dt; while (owed >= STEP) { oneStep(); owed -= STEP; } share = owed / STEP; between(seen, last, f);
   }
   /** Somebody who is in the same house: where on the screen, and from where one hears them. */
   const spotIn = (id: string): ReturnType<Parameters<typeof company.indoors>[1]> => {

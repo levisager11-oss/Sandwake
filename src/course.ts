@@ -112,8 +112,8 @@ export interface Course {
   readonly crates: number;
   /** Metres to the nearest landing table. */
   readonly table: number;
-  /** Every step after the end of a leg: raiders that are still about fly off. In a group also for a whole picture, while one looks on or sits behind somebody: one may have to move those that are after nobody. */
-  after(dt: number): void;
+  /** Every step after the end of a leg: raiders that are still about fly off. In a group also for a whole picture, while one looks on or sits behind somebody: one may have to move those that are after nobody; and while one is in the belly of the whale (`gone`). */
+  after(dt: number, gone?: boolean): void;
   /**
    * After a leg, every picture: waits for the next beat or the next choice. `blind`: how far keys or a
    * stick must be pushed to move the mark; 0 for a finger or a mouse, which can point at a tag. True: in the haven of a group
@@ -400,7 +400,7 @@ export function createCourse(o: {
     },
     get crates() { return journey.crates.length; },
     get table() { const f = o.flight(); let near = Infinity; for (const k of tables) near = Math.min(near, Math.hypot(k.x - f.x, k.z - f.z) - k.r); return near; },
-    after(dt) { if (raid && (run.end || bereft)) for (; dt > 1e-6; dt -= STEP) raidStep(raid, run, o.flight(), run.world, Math.min(dt, STEP)); },
+    after(dt, gone = false) { if (raid && (gone || run.end || bereft)) for (; dt > 1e-6; dt -= STEP) raidStep(raid, run, o.flight(), run.world, Math.min(dt, STEP)); },
     wait(hands, dt, blind) {
       if (run.end === "landed" && journey.at && !given) {
         // It does not stop while one reads and chooses: it comes on until it stands where the next leg begins.

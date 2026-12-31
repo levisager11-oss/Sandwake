@@ -57,7 +57,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
     for (const p of crew.people.values()) {
       const f = flightOf(p), { doing } = p.facts, low = doing === "lands";
       if (p.me ? h.enough : p.wild && p.wild.told.leg === leg() % LEGS && p.wild.told.enough >> i & 1) continue;
-      if (!f || p.facts.leg !== leg() || doing !== "flies" && !low || f.crashed || !p.me && p.friend!.silent > SILENT || Math.hypot(run.goal.x - f.x, run.goal.z - f.z) < HOME) continue;
+      if (!f || p.facts.eaten || p.facts.leg !== leg() || doing !== "flies" && !low || f.crashed || !p.me && p.friend!.silent > SILENT || Math.hypot(run.goal.x - f.x, run.goal.z - f.z) < HOME) continue;
       const inside = p.me ? run.inside : run.storms && run.calm <= 0 ? depth(before(run.storm, f.x, f.y, f.z, f.t)) * run.thin : 0;
       all.push({ who: p.id, sees: sight(h, f, inside), far: Math.hypot(f.x - h.f.x, f.y - h.f.y, f.z - h.f.z), low, taken: raid!.raiders.some((r, k) => k !== i && !r.done && prey(k) === p.id && r.mood !== "circles" && r.mood !== "leaves" && r.mood !== "falls") });
     }
@@ -137,7 +137,7 @@ export function createHunts(o: { crew: Crew; course: Course; flight(): Flight })
       if (next !== raid) begin(next);
       if (!raid || !crew.shared.leg) return;
       const f = o.flight();
-      pack.others = [...crew.people.values()].filter((p) => !p.me && p.friend?.there && p.facts.leg === leg() && p.facts.doing !== "meets").map((p) => p.friend!.f);
+      pack.others = [...crew.people.values()].filter((p) => !p.me && p.friend?.there && p.facts.leg === leg() && p.facts.doing !== "meets" && !p.facts.eaten).map((p) => p.friend!.f);
       count(); choose(now);
       raid.raiders.forEach((r, i) => { if (crew.me && mover(i) === crew.me) mine(r as Hunter, i, !prey(i)); });
       for (const p of crew.people.values()) if (!p.me && p.wild && p.wild.at !== taken.get(p.id)) hear(p, now);

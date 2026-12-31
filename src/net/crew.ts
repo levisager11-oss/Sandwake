@@ -105,7 +105,7 @@ export function createCrew(line: Line, o: {
       const { kind, sail, f, hands } = o.flight(), late = f.onSand ? 0 : Math.min(LATE, Math.max(0, now - shown) / 1000), w = say(kind, sail, late ? { ...f, x: f.x + f.vx * late, y: f.y + f.vy * late, z: f.z + f.vz * late } : f, hands, n, now);
       // (That one is inside of a haven stands in `i` already.)
       const { inside: _in, eaten: _eaten, ...facts } = self.facts; w.p = { ...facts as Facts, points: Math.round(self.facts.points), flare: Math.round(self.facts.flare * 10) / 10, name: self.name, since: Math.round(now - began), sign: self.sign, mark: self.mark, ...(o.state?.() ?? { harm: [], spares: 0, deck: null, strolls: false }), fix: self.fix };
-      const on = o.afoot?.(), within = on && o.within?.(); if (on) w.w = on; if (within) w.i = sayWithin(within); if (o.opens?.()) w.o = 1;
+      const on = o.afoot?.(), within = o.within?.(); if (on) w.w = on; if (within && (on || within.at === "whale")) w.i = sayWithin(within); if (o.opens?.()) w.o = 1;
       const r = crew.raids?.({ x: w.f[1], y: w.f[2], z: w.f[3] }, Math.min(LATE, Math.max(0, now - shown) / 1000)); if (r) w.r = r;
       if (keeper === self.id && known) w.g = { ...shared, ...(shared.leg?.great ? { load: o.load?.() ?? null } : {}), come: Math.round(shared.come * 10) / 10, t: Math.round(shared.t * 1000) / 1000, age: Math.round(shared.age * 10) / 10, stood: Math.round(shared.stood * 10) / 10, raged: Math.round(shared.raged * 10) / 10 };
       return w;

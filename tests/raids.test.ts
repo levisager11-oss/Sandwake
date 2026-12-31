@@ -104,6 +104,12 @@ describe("raiders after a group", () => {
     let mine = 0; g.run(20, () => { if (after(g) === "p0") mine++; const r = g.raider(a, 0); if (!r.told && AWAKE.includes(r.mood)) mine++; }); expect(mine).toBe(0); expect(a.told.slice(fired).filter((e) => e.type === "hits" || e.type === "passes")).toEqual([]);
     expect(b.course.run.hull).toBeGreaterThan(0); expect(["p1", ""]).toContain(after(g)); expect(a.course.raid!.shaken).toBe(0);
   }, 120000);
+  it("the one it is after is swallowed by the whale, the keeper at that: it looks for somebody else or turns away, and stands still in nobody's game", () => {
+    for (const k of [6, 8]) {
+      const g = games(["heron", "swift"], 1, k, [(x) => cruise(x, 170), beside(60, -120, 10)]), [a, b] = g.all; hunted(g, "p0", ["hunts"]); expect(a.crew.keeper).toBe("p0"); a.eaten = true; g.run(1.5); expect(b.crew.people.get("p0")!.facts.eaten).toBe(true); expect(after(g)).not.toBe("p0");
+      const r = g.raider(b, 0); let { x, z } = r.f, still = 0, mine = 0; g.run(14, () => { if (!r.done && Math.hypot(r.f.x - x, r.f.z - z) < 0.2) still++; ({ x, z } = r.f); if (after(g) === "p0") mine++; }); expect(still).toBe(0); expect(mine).toBe(0); expect(a.told.filter((e) => e.type === "hits")).toEqual([]);
+    }
+  }, 120000);
   it("somebody on a second seat is not hunted, but whoever carries them; and they feel what the pilot feels", () => {
     const g = games(["heron", "swift"], 1, 9, [(x) => cruise(x, 150), () => ({ x: 0.2, y: -1, beat: 0, fold: 1 })]), [a, b] = g.all; g.run(60, () => b.convoy.doing === "down"); expect(b.convoy.doing).toBe("down");
     a.f = createFlight(SPECS.heron, { x: b.f.x + 5, z: b.f.z, y: height(b.f.x + 5, b.f.z) + SPECS.heron.stand, heading: 0, speed: 0 }); a.f.onSand = true; a.f.rest = 1; g.pilots[0] = () => ({ x: 0, y: 0, beat: 0, fold: 0 }); g.run(1.5); b.convoy.ride("p0"); g.run(1); expect(b.convoy.doing).toBe("rides");
