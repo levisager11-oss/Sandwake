@@ -69,6 +69,12 @@ describe("friends on foot and inside, as the others know them", () => {
     expect(s.facts.eaten).toBe(true); expect(s.facts.inside).toBe(true); expect(s.within!.told.whale).toEqual([expect.closeTo(came, 0), 0, 0.35, 1, 0, 4, 0]); expect(s.within!.walks.x).toBeCloseTo(-3.5, 1); expect(b.crew.people.get(b.crew.me)?.facts.eaten ?? true).toBe(true);
     b.within = { at: "-2,14" }; run(1); expect(seen(a, b).facts.eaten).toBe(false); b.within = null; run(1); expect(seen(a, b).facts.eaten).toBe(false); expect(seen(a, b).within).toBe(null);
   });
+  it("whoever is swallowed is gone for all in that moment, though it is dark for some seconds before they wake up in there and stand anywhere", () => {
+    const { all: [a, b], run } = devices(2); run(1); b.afoot = false; run(1); expect(seen(a, b).facts.eaten).toBe(false); b.within = { at: "whale" }; run(0.4); expect(seen(a, b).facts.eaten).toBe(true); expect(seen(a, b).facts.inside).toBe(true); expect(seen(a, b).within).toBe(null);
+    b.afoot = true; b.within = { at: "whale", whale: [a.crew.time(a.clock()), 0, 0, 0, 0, -1, 0] }; Object.assign(b.walker, newWalker(-3.5, 4, 0, flat)); run(1); expect(seen(a, b).facts.eaten).toBe(true); expect(seen(a, b).within!.walks.x).toBeCloseTo(-3.5, 1); b.afoot = false; b.within = null; run(0.4); expect(seen(a, b).facts.eaten).toBe(false); expect(seen(a, b).facts.inside).toBe(false);
+    // (In a haven whoever does not say where they stand is nowhere, as ever.)
+    b.within = { at: "3,4" }; run(0.4); expect(seen(a, b).facts.inside).toBe(false);
+  });
   it("inside one knows in which haven they are and where, up the stairs too, and on the sand they are nowhere meanwhile", () => {
     const { all: [a, b], run } = devices(2, { delay: 120, jitter: 60, loss: 0.05 }); run(1); expect(seen(a, b).walks).not.toBe(null); expect(seen(a, b).facts.inside).toBe(false);
     b.within = { at: "-2,14" }; Object.assign(b.walker, newWalker(0, 11, 0, flat)); run(1); expect(seen(a, b).walks).toBe(null); expect(seen(a, b).facts.inside).toBe(true); expect(seen(a, b).within!.told.at).toBe("-2,14"); expect(seen(a, b).within!.walks.z).toBeCloseTo(11, 1);

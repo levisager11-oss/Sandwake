@@ -58,6 +58,8 @@ export interface Pilots {
   readonly group: Object3D;
   /** Every picture: all there are, each always at the same place in the list. `ground`: height of the sand or the floor. */
   show(all: readonly (Shown | null)[], origin: { x: number; z: number }, light: Light, camera: PerspectiveCamera, ground: Ground, t: number, dt: number, /** A fire they stand round: where, and how bright (a flare is 1). */ fire?: { x: number; y: number; z: number; much: number } | null): void;
+  /** What bears one of them has risen by so much (m) since the last picture, as a deck does: whatever of them stands in the world, planted feet and hanging cloth, goes along. */
+  lift(n: number, by: number): void;
   /** What they are made of, for whoever draws them in another light (render/inside/visitors.ts); null until it is there. */
   readonly made: { body: Body; sheet: DataTexture } | null;
   /** For looking at one of the three forms from any distance (0 near, 1 plain, 2 a speck). */
@@ -122,6 +124,9 @@ export function step(o: One, p: PilotPose, flare: number, ground: Ground, dt: nu
   o.aloft = sits && task.seat > 0.1 || p.deed === "board";
   swing(o.swing, bones, { x: p.x, y: p.y, z: p.z, turn: T, windX: p.wind.x, windZ: p.wind.z, under: sits ? 0 : p.deed === "board" && at && p.done > 0.75 ? task.y : -0.02, floor: sits ? -task.seat : -0.02, laps: whole }, dt, cloth);
 }
+
+/** See `lift` in `Pilots`. */
+export function lifted(o: One, by: number): void { o.y += by; for (const f of o.gait.feet) f.y += by; const { swing: s } = o; s.y += by; for (let k = 1; k < s.at.length; k += 3) { s.at[k] += by; s.was[k] += by; } }
 
 /** Writes its row of numbers. `zero`: the place the numbers count from, in the world. */
 export function tell(o: One, out: Float32Array, row: number, ox: number, oz: number, dye: Color, n: number): void {
@@ -213,6 +218,7 @@ export function createPilots(sand: Record<string, IUniform>, wanderer = false): 
       meshes.forEach((m, k) => { m.geometry.instanceCount = counts[k]; m.visible = counts[k] > 0; if (counts[k]) { rows[k].needsUpdate = true; numbers.calls++; } });
       numbers.work = performance.now() - began;
     },
+    lift(n, by) { if (all[n].there) lifted(all[n], by); },
     flareOf(n, out) { spot(all[n], FLARE, 0, out); }, eyesOf(n, out) { spot(all[n], HEAD, 1, out); },
     dispose() { for (const m of meshes) m.geometry.dispose(); dressed.dispose(); laid.dispose(); told.dispose(); group.removeFromParent(); },
   };

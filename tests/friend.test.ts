@@ -23,8 +23,8 @@ function restless(seed: number): (f: Flight, hands: Controls) => void {
 }
 interface Seen { t: number; far: number; x: number; y: number; z: number; tx: number; ty: number; tz: number }
 /** One flies, the other looks: what is seen in every picture, and where the first really was in that moment. */
-function watch(kind: Craft, net: Parameters<typeof createLossy>[0], seconds = 60, each?: (t: number, f: Flight, friend: Friend) => boolean | void) {
-  const f = createFlight(SPECS[kind], { x: 3000, y: height(3000, -8000) + 160, z: -8000, heading: 1, speed: 40 }), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 }, pilot = restless(7), post = createLossy<{ w: Word; at: number }>(net), friend = createFriend(world), seen: Seen[] = [];
+function watch(kind: Craft, net: Parameters<typeof createLossy>[0], seconds = 60, each?: (t: number, f: Flight, friend: Friend) => boolean | void, pilot: ReturnType<typeof restless> = restless(7)) {
+  const f = createFlight(SPECS[kind], { x: 3000, y: height(3000, -8000) + 160, z: -8000, heading: 1, speed: 40 }), hands: Controls = { x: 0, y: 0, beat: 0, fold: 0 }, post = createLossy<{ w: Word; at: number }>(net), friend = createFriend(world), seen: Seen[] = [];
   for (let i = 0, n = 0; i < seconds * 120; i++) {
     const t = (i + 1) * 1000 / 120;
     pilot(f, hands); step(f, hands, world, 1 / 120); f.events.length = 0;
@@ -81,6 +81,15 @@ describe("a friend as one sees them", () => {
     friend.hear(say("heron", null, f, hands, 1, 0), 50, 50); friend.step(50); expect(friend.jumped).toBe(true); friend.step(66); expect(friend.jumped).toBe(false);
     f.x += 5000; friend.hear(say("heron", null, f, hands, 2, 100), 50, 150); friend.step(150);
     expect(friend.jumped).toBe(true); expect(Math.abs(friend.f.x - f.x)).toBeLessThan(6);
+  });
+  it("a Kestrel that stands still in the air stands still there as well, over an ordinary net and a bad one, drifts and turns as it does, and sinks as softly", () => {
+    // (Rears up, hangs, drifts aside, hangs, turns on the spot, hangs; then the wings rest.)
+    const does = (t: number): Partial<Controls> => t < 4 ? { y: 0.8, beat: 1 } : t < 6.5 ? { beat: 1 } : t < 8 ? { beat: 1, x: 0.5 } : t < 9 ? { beat: 1 } : t < 10.5 ? { beat: 1, x: 1 } : t < 12 ? { beat: 1 } : {};
+    for (const [net, far] of [[{ delay: 90, jitter: 40, loss: 0.05 }, 0.6], [{ delay: 220, jitter: 120, loss: 0.1 }, 1.6]] as const) {
+      const hung: number[] = [], agrees: boolean[] = []; const { seen } = watch("kestrel", net, 14, (t, f, friend) => { if (t > 5000 && t < 12000) { hung.push(f.speed); agrees.push(friend.f.hang > 0.5); } }, (f, hands) => { Object.assign(hands, { x: 0, y: 0, beat: 0, fold: 0 }, does(f.t)); });
+      expect(Math.max(...hung)).toBeLessThan(9); expect(agrees.every((q) => q)).toBe(true); const still = seen.filter((q) => q.t > 5000 && q.t < 12000), rest = seen.filter((q) => q.t > 5200 && q.t < 6500);
+      expect(share(still.map((q) => q.far), 0.95), JSON.stringify(net)).toBeLessThan(far); expect(Math.max(...pulls(still.map((q) => [q.x, q.y, q.z] as const)))).toBeLessThan(40); expect(Math.hypot(rest.at(-1)!.x - rest[0].x, rest.at(-1)!.z - rest[0].z)).toBeLessThan(1.5);
+    }
   });
   it("can change the aircraft", () => {
     const hands = { x: 0, y: 0, beat: 0, fold: 0 }, friend = createFriend(world), at = { x: 0, y: height(0, 0) + 100, z: 0, heading: 1, speed: 40 };

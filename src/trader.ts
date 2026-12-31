@@ -134,7 +134,8 @@ export function createTrader(o: {
     if (now !== run && run?.free && now.free && ship && Math.hypot(f.x - ship.at.x, f.z - ship.at.z) < SEEN / 2) { run = now; now.ship = ship; }
     if (now !== run) { run = now; lets(); work = null; hinted = false; if (now.free) { seed = Math.floor(Math.random() * 1e6); many = 0; waits = waitsFor(seed, 0); }
       else { const { way, from } = course; if ((mode === "journey" || mode === "together") && from && way && !way.great && way.task.type !== "rope" && comesOn(course.dice, now.leg)) work = crossing(course.dice, now.leg, from, way.to); } }
-    if (now.end) { if (ship && now.end !== "landed") lets(); return; }
+    // (With friends a leg goes on after one's own crash, and also for whoever only looks on: they see the ship as long as the others do.)
+    if (now.end && mode !== "together") { if (ship && now.end !== "landed") lets(); return; }
     if (now.free && mode === "free" && !ship && !work && (waits -= dt) < 0) { work = roaming(seed, many, f); }
     // (Friends who roam: their keeper works it out for all of them, and says so.)
     if (roams) {
