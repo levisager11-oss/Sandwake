@@ -207,6 +207,15 @@ describe("being swallowed", () => {
     // (It would come up by itself in a while; whoever beats has it sooner.)
     hands.beat = 1; let n = 0; for (; n < 60 * 40 && !g.thrown.mock.calls.length; n++) await g.picture(); hands.beat = 0; expect(visit.over).toBe("thrown"); expect(n).toBeLessThan(60 * 38); expect(g.thrown).toHaveBeenCalledTimes(1); expect(g.body.group.parent).toBe(g.desert); expect(g.body.vacant).toHaveBeenLastCalledWith(false);
   });
+  it("whoever stands before something they can take, their aircraft free beside them, takes it: the same key would let them climb in", async () => {
+    const g = await game(), { stay } = g; await inside(g); const { visit } = WHALE.visit, { berth } = stay.house!, w = stay.walker!; visit.much = [1, 1, 1];
+    // (Between the two, near enough to climb in.)
+    let met = 0; for (const thing of [PART, LOAD]) for (let a = 0; a < 6.28; a += 0.2) for (const r of [0.9, 1.05, 1.15, 1.23]) {
+      const [x, , z] = THINGS[thing].at; Object.assign(w, { x: x + Math.sin(a) * r, z: z - Math.cos(a) * r, yaw: a + Math.PI, vx: 0, vz: 0 }); if (!mayBoard(w, visit, berth!)) continue; await g.picture(); if (!stay.clasp || !mayBoard(w, visit, berth!)) continue;
+      met++; expect(stay.offer).toBe(null); w.yaw = a; await g.picture(); if (!stay.clasp && mayBoard(w, visit, berth!)) expect(stay.offer!.says).toBe("climbIn");
+    }
+    expect(met).toBeGreaterThan(0);
+  });
   it("whoever is still in there when all is dark goes no farther, and it stays dark until somebody else says so", async () => { const g = await game(), { stay } = g; await inside(g); WHALE.visit.visit.t = LASTS - 0.2; for (let i = 0; i < 40; i++) await g.picture(); expect(WHALE.visit.visit.over).toBe("late"); expect(g.thrown).toHaveBeenCalledTimes(1); expect(stay.on).toBe(false); expect(g.covered).toBe(1); expect(g.body.group.parent).toBe(g.desert); });
   it("whoever is swallowed before it was made ready waits in the dark, and if nothing of it ever comes they are let go", async () => {
     const g = await game(), { stay } = g; stay.enter(WHALE); await g.picture(); expect(stay.on).toBe(true); expect(stay.dark).toBe(true); expect(g.covered).toBe(1); for (let i = 0; i < 400 && stay.dark; i++) { for (const w of g.waits.splice(0)) w(); await g.picture(); } expect(stay.walker).not.toBe(null); stay.leave(); await g.picture(false); expect(g.thrown).toHaveBeenCalledTimes(1);

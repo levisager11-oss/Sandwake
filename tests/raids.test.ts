@@ -4,7 +4,8 @@ import type { Controls } from "../src/core/types";
 import { createFlight } from "../src/flight/flight";
 import { guide } from "../src/flight/guide";
 import { SPECS, type Craft } from "../src/flight/spec";
-import type { Hunter } from "../src/run/hunt";
+import { trapStep } from "../src/run/flares";
+import { down, type Hunter } from "../src/run/hunt";
 import { raidersOn } from "../src/run/raiders";
 import { height } from "../src/world/dunes";
 import { havensNear } from "../src/world/havens";
@@ -17,6 +18,8 @@ function games(crafts: Craft[], two: number, k: number, pilots: (Pilot | undefin
   const h = HAVENS[k % HAVENS.length]; return raidGames({ crafts, seed, leg, start: { x: h.x, z: h.z, heading: k * 1.7 }, net: BAD, pilots });
 }
 type Games = ReturnType<typeof raidGames>;
+/** Longer than one that is gone is told of (s). */
+const GONE_AFTER = 4;
 const AWAKE = ["comes", "hunts", "aims"], after = (g: Games, i = 0): string => g.all.find((x) => x.open)!.crew.shared.prey[i] ?? "", there = (g: Games): boolean => g.all.every((x) => !x.open || x.convoy.doing === "arrived" || x.convoy.doing === "lost" || x.convoy.doing === "down");
 /** Until one of them is after somebody (or somebody in particular). */
 const hunted = (g: Games, who = "", mood = AWAKE): void => { g.run(260, () => mood.includes(g.raider(g.all.find((x) => x.open)!, 0).mood) && (who ? after(g) === who : !!after(g))); expect(who ? after(g) : after(g).slice(0, 1)).toBe(who || "p"); };
@@ -103,6 +106,18 @@ describe("raiders after a group", () => {
     const g = games(["heron", "swift"], 1, 8, [dive, beside(50, -140, 10)]), [a, b] = g.all; hunted(g, "p0", ["hunts"]); dives = true; g.run(40, () => a.convoy.doing === "down"); expect(a.convoy.doing).toBe("down"); g.run(1); a.convoy.light(); const fired = a.told.length; expect(after(g)).not.toBe("p0");
     let mine = 0; g.run(20, () => { if (after(g) === "p0") mine++; const r = g.raider(a, 0); if (!r.told && AWAKE.includes(r.mood)) mine++; }); expect(mine).toBe(0); expect(a.told.slice(fired).filter((e) => e.type === "hits" || e.type === "passes")).toEqual([]);
     expect(b.course.run.hull).toBeGreaterThan(0); expect(["p1", ""]).toContain(after(g)); expect(a.course.raid!.shaken).toBe(0);
+  }, 120000);
+  it("the one it is after is swallowed by the whale, the keeper at that: it looks for somebody else or turns away, and stands still in nobody's game", () => {
+    for (const k of [6, 8]) {
+      const g = games(["heron", "swift"], 1, k, [(x) => cruise(x, 170), beside(60, -120, 10)]), [a, b] = g.all; hunted(g, "p0", ["hunts"]); expect(a.crew.keeper).toBe("p0"); a.eaten = true; g.run(1.5); expect(b.crew.people.get("p0")!.facts.eaten).toBe(true); expect(after(g)).not.toBe("p0");
+      const r = g.raider(b, 0); let { x, z } = r.f, still = 0, mine = 0; g.run(14, () => { if (!r.done && Math.hypot(r.f.x - x, r.f.z - z) < 0.2) still++; ({ x, z } = r.f); if (after(g) === "p0") mine++; }); expect(still).toBe(0); expect(mine).toBe(0); expect(a.told.filter((e) => e.type === "hits")).toEqual([]);
+    }
+  }, 120000);
+  it("those who have lain in wait come out of the sun in both games, and if one falls it falls in both, and does not hang in the air for whoever only hears of it", () => {
+    const g = games(["heron", "swift"], 1, 6, [(x) => cruise(x, 120), beside(60, -120, 10)]), [a, b] = g.all; g.run(1); const at = { x: a.f.x + Math.sin(a.f.heading) * 900, z: a.f.z - Math.cos(a.f.heading) * 900 }, traps = g.all.map((x) => x.course.snare(at)); g.run(2); for (const x of g.all) expect(x.course.raid!.raiders.map((r) => r.done)).toEqual([true, true]);
+    const low = (x: Game): void => { Object.assign(x.f, { x: at.x + 40, z: at.z, y: height(at.x + 40, at.z) + 25, above: 23 }); }; low(a); low(b); g.run(1.2, () => { g.all.forEach((x, i) => trapStep(traps[i], x.course.raid!, x.f, null, { x: 0.6, y: 0.5, z: 0.6 }, 1 / 60)); });
+    for (const x of g.all) expect(x.course.raid!.raiders.some((r) => !r.done), x.me).toBe(true); const own = g.all.find((x) => !g.raider(x, 0).told)!, other = g.all.find((x) => x !== own)!; expect(g.raider(other, 0).told).toBe(true); g.run(GONE_AFTER); { const r = g.raider(own, 0); r.mood = "falls"; down(own.course.raid!, r); } g.run(6); // (Straight into a dune.)
+    expect(g.raider(own, 0).done).toBe(true); expect(g.raider(other, 0).done).toBe(true);
   }, 120000);
   it("somebody on a second seat is not hunted, but whoever carries them; and they feel what the pilot feels", () => {
     const g = games(["heron", "swift"], 1, 9, [(x) => cruise(x, 150), () => ({ x: 0.2, y: -1, beat: 0, fold: 1 })]), [a, b] = g.all; g.run(60, () => b.convoy.doing === "down"); expect(b.convoy.doing).toBe("down");

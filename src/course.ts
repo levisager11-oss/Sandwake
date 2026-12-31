@@ -8,7 +8,7 @@ import { note, noteSaved, noteSea, noteShaken } from "./run/deeds";
 import { BEATS_AGAIN, dared, DARES, hasten, strongPart } from "./run/dares";
 import { lay, lurks, worthOf, type Trap } from "./run/flares";
 import { freightStep, kick, newFreight, type Freight } from "./run/freight";
-import { brings as broughtBy, choices, type Choice, crateWorth, relicWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way } from "./run/journey";
+import { brings as broughtBy, choices, type Choice, crateWorth, relicWorth, type Danger, daring, firstWay, fitted, gap, haste, launch, leading, newJourney, plainWays, rarePart, rough, shake, type StrongId, surfing, take, toughness, suits, ways, wayTo, withLetters, type CargoKind, type GainId, type Journey, type Way, WIDER } from "./run/journey";
 import { hide, letGo, newRaid, raidersOn, raidStep, release, type Raid } from "./run/raiders";
 import { rescueSoon } from "./run/rescue";
 import { CALM, fast, left as lingers, make, moorStep, newMoor, SHELTER, tied, type Moor } from "./run/moor";
@@ -75,6 +75,8 @@ export interface Course {
   readonly from: Haven | null;
   /** A new journey from here: gives back the direction to its first haven, or the one it was given. */
   aim(x: number, z: number, heading: number): number;
+  /** The last journey has ended on a crazy way: whoever wants to go on does not want to wait for the next one. */
+  readonly hurries: boolean;
   /** While it flies by itself: where to, so that there is always a goal before the nose when the player begins. */
   idle(dt: number): number | undefined;
   /** The player has begun. `day`: the daily run, which is the same for everybody; it does not touch the player's own record. */
@@ -112,8 +114,8 @@ export interface Course {
   readonly crates: number;
   /** Metres to the nearest landing table. */
   readonly table: number;
-  /** Every step after the end of a leg: raiders that are still about fly off. In a group also for a whole picture, while one looks on or sits behind somebody: one may have to move those that are after nobody. */
-  after(dt: number): void;
+  /** Every step after the end of a leg: raiders that are still about fly off. In a group also for a whole picture, while one looks on or sits behind somebody: one may have to move those that are after nobody; and while one is in the belly of the whale (`gone`). */
+  after(dt: number, gone?: boolean): void;
   /**
    * After a leg, every picture: waits for the next beat or the next choice. `blind`: how far keys or a
    * stick must be pushed to move the mark; 0 for a finger or a mouse, which can point at a tag. True: in the haven of a group
@@ -142,7 +144,7 @@ export interface Course {
   readonly leg: { seed: number; n: number; from: { x: number; z: number }; to: { x: number; z: number }; way: Way } | null;
   /** The same as `carry`, but it is somebody stranded who is brought home. They have climbed up just now: it steps round on its feet to where the air is free. */
   host(on: boolean): void; readonly guest: boolean;
-  /** Whoever was stranded is at home, and one has landed there oneself: counted once on every leg. (Alone that is so on landing with them.) */
+  /** Whoever was stranded is at home: counted once on every leg, and only if one has landed there oneself. (Alone that is so on landing with them.) */
   saves(): void;
   /** The raiders of this leg lie in wait there instead of circling over a rock. */
   snare(at: { x: number; z: number }): Trap;
@@ -212,9 +214,13 @@ export function createCourse(o: {
     return on ? ([1, 2] as const).map((danger) => (ms) => rescueSoon(seed, run.leg + 1, at, on[danger].to, danger, ms)) : [];
   }
 
-  /** The goal in sight while it still suits, or another one. */
+  /** The last journey has ended on a crazy way, and the haven that is to be the next one's first is waiting. */
+  const hurries = (): boolean => bold && !daily && !given;
+  /** How far it is to the haven one waits before (m), or none: one does not wait, or it is out of reach. */
+  const waitsBefore = (f: Flight): number => { const d = hurries() && way ? Math.hypot(way.to.x - f.x, way.to.z - f.z) : Infinity; return d > 900 && d < 5600 ? d : Infinity; };
+  /** The goal in sight while it still suits, or another one. (Whoever waits before one may be nearer to it than a journey would begin otherwise.) */
   function keep(f: Flight, wide: number): Rock | null {
-    way = way && suits(way.to, f.x, f.z, f.heading, wide) ? wayTo(way.to, f.x, f.z) : first(f);
+    way = way && (waitsBefore(f) < Infinity || suits(way.to, f.x, f.z, f.heading, wide)) ? wayTo(way.to, f.x, f.z) : first(f);
     if (way) way = withLetters(way, o.craft().takes);
     return way?.to.table ?? null;
   }
@@ -229,7 +235,8 @@ export function createCourse(o: {
     const day = daily; let n = 0; luck = day ? () => rand2(day.seed, n++, 306) : Math.random;
     f.spec = fitted(o.craft(), journey);
     wounds = newWounds(journey.seed + 1); spares = 1;
-    setOut(newRun(f, f.heading, 1, undefined, still(old, goal), 1, goal));
+    // (The storm stands behind whoever flies to the haven, not behind where they have just been looking.)
+    setOut(newRun(f, way && waitsBefore(f) < Infinity ? Math.atan2(way.to.x - f.x, -(way.to.z - f.z)) : f.heading, 1, undefined, still(old, goal), 1, goal));
     begun = true;
   }
 
@@ -260,7 +267,7 @@ export function createCourse(o: {
         if (!given || !noted) { for (const c of note(settings.deeds, given ? own : journey.legs, brought > 0)) o.onEarned(c); o.onFlown?.(way.danger, freight); }
         if (way.to.sea && !noted) for (const c of noteSea(settings.deeds)) o.onEarned(c);
       }
-      if (guest) { rescued = given ? 0 : bounty(); saves(); }
+      if (guest) { rescued = given ? 0 : bounty(); counts(); }
       settings.landed = true; o.onLanded();
     }
     else if (!given && !daily) bold = r.end !== "left" && (way?.danger === 2 || bold);
@@ -274,7 +281,7 @@ export function createCourse(o: {
   /** What it is worth to bring them home: what the way has promised, or what is paid for anybody one comes upon. */
   const bounty = (): number => way?.task.type === "rescue" ? way.pays - way.cargo.worth : worthOf(run.leg);
   /** (In a group whoever carries them earns it for all: what a leg brings is divided among them.) */
-  function saves(): void { if (home) return; home = true; if (given && guest) brings += bounty() * given.many; for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
+  function counts(): void { if (home) return; home = true; if (given && guest) brings += bounty() * given.many; for (const c of noteSaved(settings.deeds)) o.onEarned(c); save(settings); }
   /** Somebody behind one, whoever it is, pulls at the wings. */
   function weigh(): void {
     const on = friend || guest; if (on === carries) return;
@@ -300,6 +307,7 @@ export function createCourse(o: {
       return Math.max(here, next, begun && settings.raiders ? 1 : 0);
     },
     release() { return !!raid && !run.end && release(raid, o.flight()); },
+    get hurries() { return hurries(); },
     aim(x, z, heading) {
       left = way?.to ?? left; // the one it was flying to does not vanish
       way = first({ x, z, heading });
@@ -316,7 +324,9 @@ export function createCourse(o: {
         if (!run.end && goal !== run.goal) { run = newRun(f, f.heading, 1, undefined, still(run.goal, goal), 1, goal); world = run.world; tables = run.from ? [run.goal, run.from] : [run.goal]; }
       }
       const to = run.end ? way?.to : run.goal;
-      return to && Math.atan2(to.x - f.x, -(to.z - f.z));
+      if (!to) return to; const a = Math.atan2(to.x - f.x, -(to.z - f.z)), far = run.end ? waitsBefore(f) : Infinity; if (far > 3600) return a;
+      // (However long somebody reads what has become of their journey: it goes round the haven until they want to go on.)
+      return a + (Math.sin(f.heading - a) < 0 ? -1 : 1) * (1.57 + clamp((2900 - far) / 1200, -0.6, 0.6));
     },
     get legs() { return journey.legs; },
     begin(day = null) { daily = day; anew(); },
@@ -400,7 +410,7 @@ export function createCourse(o: {
     },
     get crates() { return journey.crates.length; },
     get table() { const f = o.flight(); let near = Infinity; for (const k of tables) near = Math.min(near, Math.hypot(k.x - f.x, k.z - f.z) - k.r); return near; },
-    after(dt) { if (raid && (run.end || bereft)) for (; dt > 1e-6; dt -= STEP) raidStep(raid, run, o.flight(), run.world, Math.min(dt, STEP)); },
+    after(dt, gone = false) { if (raid && (gone || run.end || bereft)) for (; dt > 1e-6; dt -= STEP) raidStep(raid, run, o.flight(), run.world, Math.min(dt, STEP)); },
     wait(hands, dt, blind) {
       if (run.end === "landed" && journey.at && !given) {
         // It does not stop while one reads and chooses: it comes on until it stands where the next leg begins.
@@ -451,7 +461,7 @@ export function createCourse(o: {
       }
       const x = run.goal.x, z = run.goal.z;
       if (looking !== run) { looking = run; toLook = null; counting = null; }
-      if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, 19000); return; }
+      if (!toLook) { if (lookAhead(x, z, 30000, ms)) toLook = havensNear(x, z, WIDER); return; }
       // Then the rocks along each of the ways, a square at a time: the map must open at once.
       const until = performance.now() + ms;
       do {
@@ -483,7 +493,7 @@ export function createCourse(o: {
     },
     carry(on) { if (given) { friend = on; weigh(); } },
     get leg() { return begun && way && !run.free && !roams && !calm && !(daily && daily.id < WAYS_FROM) ? { seed: given?.seed ?? journey.seed, n: run.leg, from: start, to: { x: way.to.x, z: way.to.z }, way } : null; },
-    host(on) { if (on === guest) return; guest = on; weigh(); const f = o.flight(); if (on && f.onSand && way) facing = launch(f.x, f.y, f.z, Math.atan2(way.to.x - f.x, -(way.to.z - f.z))); }, get guest() { return guest; }, saves,
+    host(on) { if (on === guest) return; guest = on; weigh(); const f = o.flight(); if (on && f.onSand && way) facing = launch(f.x, f.y, f.z, Math.atan2(way.to.x - f.x, -(way.to.z - f.z))); }, get guest() { return guest; }, saves() { if (!given || noted) counts(); },
     snare(at) { const darts = raid?.left ?? o.craft().darts; raid = newRaid(run, o.flight(), given?.seed ?? journey.seed, 2, darts, given ?? undefined); shaken = 0; return lay(raid, at); },
     stay() { if (!given) return; guest = false; if (raid) { raid.left = raid.lock.share = 0; raid.lock.on = null; } run.end = null; run.hull = 1; bereft = true; moor = null; journey.cargo = freight = null; journey.crates.length = 0; spares = 0; },
     arrive() { if (!given || !way) return; journey.at = way.to; journey.hull = 1; journey.cargo = null; bereft = false; run.soft = run.early = 0; run.end = "landed"; moor = null; spares = Math.max(1, spares); },

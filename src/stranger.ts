@@ -24,7 +24,7 @@ import { rand2 } from "./world/noise";
 import type { Find } from "./world/places";
 
 /** Somebody else's aircraft in a group, as far as whoever waits has to do with it. */
-export interface Other { id: string; /** Which place of the group it is: of two who say they have them, the lower one is right. */ seat: number; f: Flight; kind: Craft; body: Model | null; /** Somebody sits on the second seat; the stranded one does, as that game says; and it stands in the haven. */ taken: boolean; guest: boolean; arrived: boolean }
+export interface Other { id: string; /** Which place of the group it is: of two who say they have them, the lower one is right. */ seat: number; f: Flight; kind: Craft; body: Model | null; /** Somebody sits on the second seat; the stranded one does, as that game says; and it stands in the haven. */ taken: boolean; guest: boolean; arrived: boolean; /** The whale has it: nobody can get in there, but whoever sits in it still does. */ eaten?: boolean }
 export interface Strangers {
   /** Once a picture, before the steps of the flight. */
   frame(dt: number): void;
@@ -69,10 +69,10 @@ export function createStrangers(o: {
   /** They call: so far away (m), on that side. */
   calls(x: number, z: number): void;
   /** The others of a group. */
-  others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group. */ seat?(): number;
+  others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group (9: there is none). */ seat?(): number; /** One sits at one's own stick: one's aircraft is not lost, and one is not on a friend's second seat. */ flies?(): boolean;
 }): Strangers {
   const { stage, course } = o, signs = createSigns(stage), berth: Berth = { hip: new Vector3(), eye: new Vector3(), boots: [new Vector3(), new Vector3()], grips: [new Vector3(), new Vector3()], lean: 0 };
-  let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false;
+  let of: object | null = null, looking: Generator<undefined, void> | null = null, way: Line | null = null, s: Stranded | null = null, call: Call | null = null, trap: Trap | null = null, carrier = "", doubt = 0, trodden = false, brought = false;
   /** What has gone up: from where, for how long it has been in the air (s); and a light that burns on the sand beside a lost load. */
   let shot: { x: number; y: number; z: number; t: number } | null = null, lies: { x: number; y: number; z: number; t: number } | null = null;
   /** The fire, and for how long nobody has sat there (s). */
@@ -80,7 +80,7 @@ export function createStrangers(o: {
   let home: { c: Homecoming; h: Haven; by: string; dye: number; kin: number } | null = null;
   let figures: Pilots | null = null, flares: Flares | null = null, fetched = false, hearth: Object3D | null = null, dye = 0;
   const seats = new Map<Model, number>(), burning: (Burning | null)[] = [null, null], world = { ground: o.soil };
-  const others = (): readonly Other[] => o.others?.() ?? [];
+  const others = (): readonly Other[] => o.others?.() ?? [], grouped = (): boolean => (o.seat?.() ?? 9) < 9;
 
   /** (Their shaders are built while one stands in the first haven and reads: before that nobody waits anywhere. Whoever flies on at once has them a little later.) */
   function fetch(): void {
@@ -98,8 +98,8 @@ export function createStrangers(o: {
   const mine = (): Hull => hull(o.flight(), o.kind(), o.body(), !!o.taken?.());
   /** The aircraft of whoever carries them, or the nearest one; and whose that is ("" for one's own). */
   function nearest(x: number, z: number): { h: Hull; y: number; who: string } | null {
-    const f = o.flight(); let best: { f: Flight; q: Other | null } | null = f.crashed || course.run.end ? null : { f, q: null }, least = best ? Math.hypot(f.x - x, f.z - z) - (o.taken?.() ? -1e5 : 0) : Infinity;
-    for (const q of others()) { const d = Math.hypot(q.f.x - x, q.f.z - z) + (q.taken ? 1e5 : 0); if (!q.f.crashed && !q.arrived && d < least) { least = d; best = { f: q.f, q }; } }
+    const f = o.flight(); let best: { f: Flight; q: Other | null } | null = f.crashed || course.run.end || o.flies?.() === false ? null : { f, q: null }, least = best ? Math.hypot(f.x - x, f.z - z) - (o.taken?.() ? -1e5 : 0) : Infinity;
+    for (const q of others()) { const d = Math.hypot(q.f.x - x, q.f.z - z) + (q.taken ? 1e5 : 0); if (!q.f.crashed && !q.arrived && !q.eaten && d < least) { least = d; best = { f: q.f, q }; } }
     return best && { h: best.q ? hull(best.f, best.q.kind, best.q.body, best.q.taken) : mine(), y: best.f.y, who: best.q?.id ?? "" };
   }
 
@@ -129,10 +129,12 @@ export function createStrangers(o: {
     const { run } = course; if (!s) return;
     const all = others(), says = all.filter((q) => q.guest).sort((a, b) => a.seat - b.seat)[0], me = course.guest;
     if (says && (!me || says.seat < (o.seat?.() ?? 9))) { if (me) course.host(false); if (carrier !== says.id || s.mood !== "rides") { carrier = says.id; become(s, "rides"); } doubt = 0; }
-    else if (s.mood === "rides" && carrier && (doubt += dt) > DOUBTS) { const at = strandedAt(s.camp, s.ground, world); Object.assign(s, { w: at.w, mood: "stands", been: 0 }); carrier = ""; doubt = 0; }
+    else if (s.mood === "rides" && carrier && (doubt += dt) > DOUBTS) returns(s);
     if (s.mood === "rides") {
       const q = carrier ? all.find((p) => p.id === carrier) : null, f = q?.f ?? o.seen(), landed = q ? q.arrived : run.end === "landed"; s.been += dt; if (carrier && !q) return;
-      if (landed && course.way && f.onSand) arrives(q ?? null); else if (!q && run.end) s = null; // (whoever has them is down, and they with them)
+      if (landed && course.way && f.onSand) arrives(q ?? null);
+      // (Whoever has them is down, and they with them: alone that is the end of it. In a group they are by their fire again, as in every other game, which only hears that nobody has them any more.)
+      else if (!q && run.end) { if (grouped()) { course.host(false); returns(s); } else s = null; }
       return;
     }
     const near = nearest(s.w.x, s.w.z), had = s.mood, lit = s.lit; if (near && carrier !== near.who && had !== "boards") carrier = near.who;
@@ -143,10 +145,12 @@ export function createStrangers(o: {
     for (const p of s.w.steps) print(p, s.w); s.w.steps.length = 0;
     if (rides(s) && !carrier) course.host(true);
   }
+  /** Nobody has them any more: they stand by their fire again, and can be fetched once more. */
+  function returns(q: Stranded): void { const at = strandedAt(q.camp, q.ground, world); Object.assign(q, { w: at.w, mood: "stands", been: 0 }); if (fire) fire.left = DIES; carrier = ""; doubt = 0; }
   const rides = (q: Stranded): boolean => q.mood === "rides";
   function arrives(q: Other | null): void {
     const { to: h } = course.way!, g = gateOf(h), at = q ? hull(q.f, q.kind, q.body, true) : mine(), { seed, n } = course.leg ?? { seed: 1, n: 1 };
-    home = { c: comesHome(at, { x: g.x, z: g.z, atX: g.at.x, atZ: g.at.z }, { ground: () => h.table.top }), h, by: q?.id ?? "", dye, kin: DYES[Math.floor(rand2(seed, n, 662) * DYES.length)] }; if (home.kin === dye) home.kin = DYES[(DYES.indexOf(dye as never) + 2) % DYES.length]; s = null;
+    home = { c: comesHome(at, { x: g.x, z: g.z, atX: g.at.x, atZ: g.at.z }, { ground: () => h.table.top }), h, by: q?.id ?? "", dye, kin: DYES[Math.floor(rand2(seed, n, 662) * DYES.length)] }; if (home.kin === dye) home.kin = DYES[(DYES.indexOf(dye as never) + 2) % DYES.length]; s = null; brought = true; if (!q && grouped()) course.host(false); // (whoever flies out again has a seat for a friend)
   }
 
   const it: Strangers = {
@@ -157,7 +161,7 @@ export function createStrangers(o: {
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;
       if (run !== of || !o.on()) {
-        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; flares?.clear(); if (!o.on()) home = null;
+        of = o.on() ? run : null; s = null; call = trap = shot = lies = fire = null; carrier = ""; brought = false; way = leg && lineOf(leg.from, leg.to); looking = leg ? look(leg) : null; flares?.clear(); if (!o.on()) home = null;
       }
       if (looking) for (const until = performance.now() + 0.8; looking && performance.now() < until;) if (looking.next().done) looking = null;
       const f = o.flight(); if (dt <= 0) return;
@@ -172,15 +176,16 @@ export function createStrangers(o: {
       const near = s && s.mood !== "rides" && s.mood !== "sits" && !run.end && Math.hypot(s.ground.x - f.x, s.ground.z - f.z) < HELPS && !o.taken?.(); if (near) run.waits ??= s!.ground; else if (run.waits && s && run.waits === s.ground) run.waits = null;
       run.eases = it.fetches ? SLOW : undefined;
       if (fire && (!s || s.mood === "rides")) fire.left = Math.max(0, fire.left - dt);
+      // (Whoever lands there by themselves has brought them home too, whoever carried them, and also if that was long before.)
+      if (brought && run.end === "landed") course.saves();
       if (home) {
         const { h, by } = home, q = by ? others().find((p) => p.id === by) : null, g = q?.f ?? f, there = g.onSand && Math.hypot(g.x - h.x, g.z - h.z) < h.table.r + 4, at = there ? q ? hull(q.f, q.kind, q.body, true) : mine() : null;
         homeStep(home.c, at, g, { ground: () => h.table.top, firm: () => 1 }, [tableSolid(h)], dt); home.c.one.w.steps.length = home.c.kin.w.steps.length = 0;
-        // (Who has landed there by themselves has brought them home too, whoever carried them.)
-        if (run.end === "landed" && course.way?.to === h) course.saves();
         if (home.c.one.mood === "gone" && home.c.kin.mood === "gone" || Math.hypot(f.x - h.x, f.z - h.z) > DRAWN) home = null;
       }
     },
-    step(dt) { const { raid, run } = course; if (trap && raid && !run.end) trapStep(trap, raid, o.flight(), o.foot(), o.sun(), dt); },
+    // (In a group it lies in wait for the others still when one has landed oneself, or whoever moves the raiders would keep it open.)
+    step(dt) { const { raid, run } = course; if (trap && raid && (!run.end || grouped())) trapStep(trap, raid, o.flight(), o.foot(), o.sun(), dt); },
     show(dt) {
       const f = o.seen(), { origin, dim, light } = stage, cam = stage.camera, t = f.t, out = new Map<Model, boolean>();
       const far = s ? Math.hypot(s.w.x - f.x, s.w.z - f.z) : home ? 0 : Infinity; if (far < READY || call || course.guest || o.on() && course.run.end === "landed") fetch();
@@ -200,7 +205,7 @@ export function createStrangers(o: {
       };
       if (s) {
         const { w, mood, been } = s, q = carrier ? others().find((p) => p.id === carrier) ?? null : null, body = carrier ? q?.body ?? null : o.body(), g = q?.f ?? f;
-        if ((mood === "boards" || mood === "rides") && body) shown[0] = seated(w, dye, body, g, q?.kind ?? o.kind(), s.side, mood === "rides" ? 1 : Math.min(0.999, been / wayUp(q?.kind ?? o.kind()).lasts));
+        if (mood === "boards" || mood === "rides") { if (body) shown[0] = seated(w, dye, body, g, q?.kind ?? o.kind(), s.side, mood === "rides" ? 1 : Math.min(0.999, been / wayUp(q?.kind ?? o.kind()).lasts)); } // (an aircraft that is not to be seen has them out of sight as well)
         else if (mood === "sits") shown[0] = { colour: dye, pose: pose(w, { deed: "sit", seat: 0, faces: w.yaw, y: w.y + 0.02 }) };
         else if (far < DRAWN) { const waves = mood === "stands" && s.lit > 2 && far < WAVES && been > 1.4 && been % 8.5 < 5.6; shown[0] = { colour: dye, pose: pose(w, waves ? { deed: "wave", done: 1 } : {}) }; if (mood === "runs" && body && Math.hypot(w.x - g.x, w.z - g.z) < 14) out.set(body, false); }
       }
