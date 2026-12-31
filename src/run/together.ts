@@ -7,7 +7,6 @@ import { darkOn, gap, haste, NIGHTFALL, type Danger, type Offer } from "./journe
 import type { LoadKind, Told } from "./load";
 import { askOf } from "./tasks";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
-import { askOf } from "./tasks";
 
 /** A haven is known by where it stands. */
 export type Spot = [x: number, z: number];
