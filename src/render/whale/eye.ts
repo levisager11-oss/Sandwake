@@ -27,8 +27,8 @@ export function* eyes(l: List, level: number): Generator<undefined, void> {
     yield* l.net(M, N, LID, TRUNK, (i, j, p) => {
       const a = j / N * PI * 2, c = cos(a), e = sin(a), mx = LIDS.half * c, my = e >= 0 ? upperLid(mx) : lowerLid(mx), ox = 2.55 * c - 0.1, oy = (e > 0 ? 1.95 : 1.5) * e + 0.12, l0 = hypot(ox - mx, oy - my);
       // First the wall of the lid, that lies on the ball; then its edge, as thick as an arm; then the folds.
-      const t = i < 1 ? -0.10 * (1 - i) : i < 2 ? 0.02 * (i - 1) : 0.02 + 0.98 * ((i - 2) / (M - 2)) ** 1.5, x = mx + (ox - mx) * t, y = my + (oy - my) * t, d = l0 * max(0, t), ball = before(x, y);
-      const mound = 0.40 * exp(-(((x - 0.05) / 1.6) ** 2) - ((y - 0.08) / 1.15) ** 2) + 0.12 * exp(-((x / 2.3) ** 2) - ((y - 0.6) / 1.2) ** 2), thick = 0.115, z0 = 0.07 * log(exp((ball + thick) / 0.07) + exp(mound / 0.07));
+      const t = i < 1 ? -0.022 * (1 - i) : i < 2 ? 0.02 * (i - 1) : 0.02 + 0.98 * ((i - 2) / (M - 2)) ** 1.5, x = mx + (ox - mx) * t, y = my + (oy - my) * t, d = l0 * max(0, t), ball = before(x, y);
+      const mound = 0.40 * exp(-(((x - 0.05) / 1.6) ** 2) - ((y - 0.08) / 1.15) ** 2) + 0.12 * exp(-((x / 2.3) ** 2) - ((y - 0.6) / 1.2) ** 2), thick = 0.085, z0 = 0.07 * log(exp((ball + thick) / 0.07) + exp(mound / 0.07));
       const upper = smooth(-0.12, 0.30, e), under = smooth(0.12, -0.30, e), near = 0.34 + 0.66 * abs(e) ** 0.75, wave = 0.045 * sin(3 * a + 0.7) + 0.03 * sin(7 * a + 2) + 0.018 * sin(13 * a + 1); let z = 0, deep = 0;
       const crease = (at: number, much: number, wide: number, share: number): void => { const q = (d - (at + wave * (0.5 + at)) * near) / wide, g = bell(q) * share * smooth(0.02, 0.10, d); z -= much * g; z += much * 0.42 * bell((abs(q) - 1.9) / 0.8) * share; deep += g * min_(1, much / 0.08); };
       crease(0.20, 0.110, 0.062, upper); crease(0.52, 0.105, 0.080, upper); crease(0.92, 0.075, 0.100, upper); crease(1.36, 0.050, 0.110, upper * (0.6 + 0.4 * sin(2.3 * a)));
@@ -37,7 +37,7 @@ export function* eyes(l: List, level: number): Generator<undefined, void> {
       z += 0.085 * upper * bell((d - 0.35 * near) / 0.11) + 0.070 * under * bell((d - 0.30 * near) / 0.10);
       // At both corners small ones run out like the feet of a crow.
       const rear = a > PI ? a - 2 * PI : a, front = a - PI, feet = bell(rear / 0.62) * max(0, cos(rear * 19 + 2.2 * sin(d * 2.6))) ** 5 + 0.8 * bell(front / 0.5) * max(0, cos(front * 21 + 1.8 * sin(d * 3.1))) ** 5, f = feet * smooth(0.08, 0.35, d) * smooth(1.9, 0.9, d); z -= 0.062 * f; deep += 0.8 * f;
-      z = (z + z0) * smooth(1.0, 0.45, t) - 0.07 * smooth(0.80, 1, t); if (i < 1) z = mix(ball - 0.06, z, i); const w = d > 0 ? bell(d / 0.36) : 1;
+      /* (No fold is so deep that the skull shows in it.) */ z = (z < 0 ? -0.13 * (1 - exp(z / 0.13)) : z); z = (z + z0) * smooth(1.0, 0.45, t) - 0.07 * smooth(0.80, 1, t); if (i < 1) z = mix(ball - 0.05, z, i); const w = d > 0 ? bell(d / 0.36) : 1;
       put(p, x, y, z, smooth(0.1, 0.8, t)); p.u = arc(p.s, side * look(x, y, 1)); /* (How far it slides when the lids shut.) */ p.v = (my - shut(mx)) * w; p.much = i < 1 ? 0 : smooth(0.0, 0.16, d); p.more = clamp(deep, 0, 1); p.open = clamp((i < 1 ? 0.25 + 0.4 * i : 0.95) - 0.5 * clamp(deep, 0, 1), 0, 1);
     }, side > 0); yield;
   }

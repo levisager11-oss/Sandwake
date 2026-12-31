@@ -16,7 +16,7 @@ export function* lips(l: List, level: number): Generator<undefined, void> {
       const t = 2 * i / N - 1, q = line(t), a = line(t - 0.004), c = line(t + 0.004), l0 = hypot(c.s - a.s, c.b - a.b) || 1, os = (c.b - a.b) / l0 * -1, ob = (c.s - a.s) / l0; // (Away from its mouth, level.)
       const s = q.s, ends = smooth(HINGE + 0.3, HINGE - 2.4, s), knots = 0.05 * sin(s * 1.9 + 3 * sign(t)) + 0.035 * sin(s * 4.3 + sign(t)), big = (low ? 0.40 + 0.20 * smooth(3, 14, s) : 0.17 + 0.07 * smooth(3, 14, s)) * (1 + knots) * (0.25 + 0.75 * ends), k = j / M;
       // Round it: from its outside, a little below, over the top to the inside. (The upper one is turned the other way up.)
-      const w = mix(-0.75, PI * 1.12, k), aside = big * (cos(w) - 0.72), up = (low ? 1 : -1) * (big * 0.92 * sin(w) - big * (low ? 0.35 : 0.1)); p.s = s + os * aside; p.b = q.b + ob * aside; p.h = q.h + up; p.u = arc(max(0, s), sign(t) * MOUTH) + sign(t) * (k - 0.3) * big * 3; p.v = k; p.much = goes(s); p.more = low ? blown(s, MOUTH) : 0; p.open = low ? 1 - 0.55 * smooth(0.62, 1, k) : 0.85 - 0.5 * smooth(0.5, 1, k);
+      const w = mix(-1.15, PI * 1.12, k), aside = big * (cos(w) - 0.72), up = (low ? 1 : -1) * (big * 0.92 * sin(w) - big * (low ? 0.35 : 0.1)); p.s = s + os * aside; p.b = q.b + ob * aside; p.h = q.h + up; p.u = arc(max(0, s), sign(t) * MOUTH) + sign(t) * (k - 0.3) * big * 3; p.v = k; p.much = goes(s); p.more = low ? blown(s, MOUTH) : 0; p.open = low ? 1 - 0.55 * smooth(0.62, 1, k) : 0.85 - 0.5 * smooth(0.5, 1, k);
     }, !low); yield;
   }
   // The fold of its cheek: from the corner of its mouth backwards and down, until the skin has swallowed it.

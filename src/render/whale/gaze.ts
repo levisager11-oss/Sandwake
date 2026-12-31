@@ -8,7 +8,7 @@ const { abs, exp, hypot, max, min, sin } = Math, clamp = (v: number, a: number, 
 const SEES = 70, FEELS = 17, WATCHES = 13;
 export interface Gaze { /** 0: shut, 1: as far open as it ever is. */ lid: number; /** Towards its tail, and up, as shares of the ball. */ x: number; y: number; step(m: Mind, b: Body, eye: { x: number; y: number; z: number }, dt: number): void }
 export function createGaze(): Gaze {
-  const f = newFrame(); let t = 0, next = 3, blink = 9, opens = 0, peeks = 0, bored = false, aside = 0, up = 0;
+  const f = newFrame(); let t = 0, next = 3, blink = 9, opens = 0, peeks = 0, bored = false, aside = -0.1, up = 0;
   const g: Gaze = {
     lid: 1, x: -0.1, y: 0,
     step(m, b, eye, dt) {

@@ -111,7 +111,7 @@ void main() {
     if (part == ${B.LID}) {
       float x = s - ${f(EYE.s)}, y = vRest.z - ${f(EYE.h)}, here = smoothstep(1.0, 0.45, length(vec2(x / 2.5, y / 1.7))), rim = 1.0 - smoothstep(0.08, 0.62, vMore.z), deep = vMore.w, tears = smoothstep(0.20, 0.03, abs(x + 0.80 - 0.22 * y + 0.05 * sin(y * 7.0))) * smoothstep(0.0, -0.25, y) * smoothstep(-1.9, -0.5, y);
       colour = mix(colour, vec3(0.105, 0.098, 0.093) * (0.55 + 0.7 * cavity) * (0.8 + 0.4 * tone), 0.62 * here); colour *= 1.0 - here * (0.10 + 0.42 * deep); colour *= 1.0 - 0.50 * tears;
-      colour = mix(colour, mix(vec3(0.096, 0.071, 0.064), vec3(0.246, 0.216, 0.200), smoothstep(0.0, 0.30, vMore.z)) * (0.70 + 0.5 * cavity), 0.88 * rim); gloss = mix(gloss, 0.75, max(rim, 0.7 * tears)); dull = mix(dull, 0.36, max(rim, 0.7 * tears));
+      colour = mix(colour, mix(vec3(0.048, 0.039, 0.036), vec3(0.205, 0.188, 0.176), smoothstep(0.02, 0.30, vMore.z)) * (0.70 + 0.5 * cavity), 0.88 * rim); gloss = mix(gloss, 0.75, max(rim, 0.7 * tears)); dull = mix(dull, 0.36, max(rim, 0.7 * tears));
     }
   } else if (part == ${B.FLESH}) {
     // The roof of its mouth, its tongue, its gullet: wet, dusky, and dark towards the back.
@@ -122,16 +122,16 @@ void main() {
   } else if (part == ${B.BALEEN}) {
     // Horn, in plates that fray into bristles: black at the gum, straw at the ends, and the sun shines through where they are thin.
     float t = vMore.x; vec4 hair = texture(uVeil, vec2(vRest.y * 0.9 + vRest.x * 1.7, vRest.z * 0.045)); N = normalize(G + Ts * (hair.x - 0.5) * 0.9); colour = mix(vec3(0.040, 0.036, 0.033), vec3(0.330, 0.262, 0.165), smoothstep(0.10, 1.0, t + 0.5 * (hair.x - 0.5) + 0.35 * (vMore.w - 0.5))) * (0.55 + 0.9 * hair.x);
-    float gape = clamp(uMouth.x / ${f(DROPS)}, 0.0, 1.0); open *= max(gape, 0.60 * smoothstep(0.42, 0.04, t)) * (0.45 + 0.55 * t); thin = 0.65 * smoothstep(0.15, 1.0, t); dull = 0.5; gloss = 0.35; shine = 0.045; colour = mix(colour, DUST, 0.22 * smoothstep(0.55, 0.8, hair.y));
+    float gape = clamp(uMouth.x / ${f(DROPS)}, 0.0, 1.0); open *= max(gape, 0.95 * smoothstep(0.50, 0.04, t)) * (0.45 + 0.55 * t); thin = 0.65 * smoothstep(0.15, 1.0, t); dull = 0.5; gloss = 0.35; shine = 0.045; colour = mix(colour, DUST, 0.22 * smoothstep(0.55, 0.8, hair.y));
   } else if (part == ${B.EYES}) {
     // Dark as a well, and wet. Only where the sun falls through it does one see that there is something brown in there; and its pupil lies across, like that of everything that has looked up through water.
     vec2 e = vec2(vRest.w, vMore.x), lids = lidsAt(e.x, uGaze.x), q = e - uGaze.yz; vec3 toward = Ts * q.x + Ta * (vMore.w > 0.5 ? -q.y : q.y); float r = length(q), in_ = smoothstep(0.60, 0.50, r), over = lids.x - e.y, below = e.y - lids.y;
     vec4 rays = texture(uVeil, vec2(turnOf(q) * 0.95, 0.31 + r * 0.22)), veins = texture(uVeil, e * vec2(0.55, 1.3) + 0.2);
     float falls = clamp(2.2 * dot(G, uLamp) * sun, 0.0, 1.0), cup = smoothstep(-0.25, 0.75, -dot(toward, uLamp) / max(r, 0.12)) * smoothstep(0.10, 0.34, r), pupil = smoothstep(1.18, 0.72, length(vec2(q.x / 0.250, (q.y + 0.55 * q.x * q.x) / 0.098)));
-    vec3 iris = mix(vec3(0.0150, 0.0105, 0.0080), vec3(0.044, 0.029, 0.019) * (0.75 + 0.45 * rays.x), cup * falls) * smoothstep(0.62, 0.45, r) + vec3(0.0045, 0.0052, 0.0060), white = mix(vec3(0.034, 0.027, 0.024), vec3(0.092, 0.066, 0.058), smoothstep(0.55, 0.92, abs(e.x))) * (0.65 + 0.7 * veins.y);
+    vec3 iris = mix(vec3(0.0150, 0.0105, 0.0080), vec3(0.034, 0.0235, 0.0165) * (0.88 + 0.24 * rays.x), cup * falls) * smoothstep(0.62, 0.45, r) + vec3(0.0045, 0.0052, 0.0060), white = mix(vec3(0.034, 0.027, 0.024), vec3(0.092, 0.066, 0.058), smoothstep(0.55, 0.92, abs(e.x))) * (0.65 + 0.7 * veins.y);
     colour = mix(mix(white, iris, in_), vec3(0.0026, 0.0024, 0.0024), pupil * in_);
     // Its lids keep the light off it; where the lower one touches it stands water, and in the corner before it sand.
-    float grit = smoothstep(0.50, 0.68, veins.z + 0.85 * smoothstep(-0.58, -0.88, e.x) - 0.22), brink = smoothstep(0.050, 0.012, below); open *= (0.22 + 0.78 * smoothstep(-0.02, 0.36, over)) * smoothstep(-0.06, 0.12, below); sun *= smoothstep(0.00, 0.10 + 0.12 * max(uLamp.y, 0.0), over);
+    float grit = smoothstep(0.50, 0.68, 0.45 * veins.z + 0.75 * smoothstep(-0.60, -0.90, e.x) - 0.12), brink = smoothstep(0.050, 0.012, below); open *= (0.22 + 0.78 * smoothstep(-0.02, 0.36, over)) * smoothstep(-0.06, 0.12, below); sun *= smoothstep(0.00, 0.10 + 0.12 * max(uLamp.y, 0.0), over);
     colour = mix(colour, vec3(0.150, 0.128, 0.118), 0.7 * brink); colour = mix(colour, DUST, 0.75 * grit); N = normalize(G + toward * 0.60 * smoothstep(0.66, 0.40, r) + (vec3(veins.x, rays.y, veins.z) - 0.5) * (0.03 + 0.5 * grit)); gloss = 1.0 - 0.85 * grit; dull = mix(0.055, 0.8, grit); shine = 0.045;
   } else {
     vec4 pores = texture(uPores, vec2((part == ${B.SHELL} ? 0.0 : vRest.w * 3.0) + vRest.x, vRest.y + vRest.z) / 1.7);

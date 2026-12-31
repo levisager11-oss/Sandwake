@@ -5,7 +5,7 @@ import { arc, dice, goes, LEFT, LOWER, point, RIGHT, SHELL, TAIL, TRUNK, UPPER, 
 import type { PerLevel } from "../stage";
 
 /** So many large ones; of the small ones there are more than twice as many. */
-export const SHELLS: PerLevel = [38, 64, 104, 156, 204]; const SMALL = 2.5;
+export const SHELLS: PerLevel = [36, 60, 98, 146, 184]; const SMALL = 2.5;
 const { abs, cos, hypot, max, min, PI, sign, sin, sqrt } = Math, bell = (x: number): number => Math.exp(-x * x);
 
 /** One of them: what it hangs on, where, which way it looks there, how large and how tall it is (m); and where that is on the painted skin. */
@@ -49,7 +49,7 @@ export function crusts(level: number): readonly Shell[] {
 export function* shells(l: List, level: number): Generator<undefined, void> {
   const p = point(); let n = 0;
   for (const c of crusts(level)) {
-    const { size, tall, n: [ns, nb, nh] } = c, some = dice(9001 + 37 * n), large = size > 0.13, sides = large ? 9 : 5, ribs = large ? 9 + Math.floor(some() * 5) : 7, who = n * 32; n++;
+    const { size, tall, n: [ns, nb, nh] } = c, some = dice(9001 + 37 * n), large = size > 0.13, sides = size > 0.21 ? 13 : large ? 9 : 6, ribs = large ? 9 + Math.floor(some() * 5) : 7, who = n * 32; n++;
     let ts = 1, tb = 0, th = 0; if (abs(ns) > 0.8) { ts = 0; tb = 1; } const d = ts * ns + tb * nb + th * nh; ts -= ns * d; tb -= nb * d; th -= nh * d; const m = hypot(ts, tb, th); ts /= m; tb /= m; th /= m; const us = nb * th - nh * tb, ub = nh * ts - ns * th, uh = ns * tb - nb * ts, wry = some() * 6;
     const ring = (radius: number, up: number, tilt: number, v: number, open: number): number => { const first = l.many; for (let k = 0; k <= sides; k++) { const a = k / sides * PI * 2, w = size * radius * (1 + 0.13 * sin(a * 2 + wry) + 0.07 * sin(a * 3 + 2 * wry)), x = cos(a), y = sin(a), xs = ts * x + us * y, xb = tb * x + ub * y, xh = th * x + uh * y, on = up * (1 + (v > 0.9 ? 0.14 * sin(a * 3 + wry) : 0)); p.s = c.s + xs * w + ns * on; p.b = c.b + xb * w + nb * on; p.h = c.h + xh * w + nh * on; p.u = who + 1 + a / (PI * 2) * ribs; p.v = v; p.much = c.much; p.more = 0; p.open = open; const x0 = ns * (1 - abs(tilt)) + xs * tilt, y0 = nb * (1 - abs(tilt)) + xb * tilt, z0 = nh * (1 - abs(tilt)) + xh * tilt, q0 = hypot(x0, y0, z0); l.add(p, x0 / q0, y0 / q0, z0 / q0, SHELL, c.joint); } return first; };
     const join = (a: number, b: number): void => { for (let k = 0; k < sides; k++) l.two(a + k, a + k + 1, b + k, b + k, a + k + 1, b + k + 1); }, cap = (a: number, up: number, v: number, open: number): void => { p.s = c.s + ns * up; p.b = c.b + nb * up; p.h = c.h + nh * up; p.u = who + 1; p.v = v; p.much = c.much; p.more = 0; p.open = open; const o = l.add(p, ns, nb, nh, SHELL, c.joint); for (let k = 0; k < sides; k++) l.tri(a + k, a + k + 1, o); };
