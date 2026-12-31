@@ -421,7 +421,7 @@ function assemble(kit: Kit, stock: Stock, level: number): Craft {
     gale(speed) { rest.gale = speed; },
     underfoot(sand) { ground = sand; },
     vacant(on) { if (on !== empty) { empty = on; seen.close.value = on ? 1 : 0; dress(); } },
-    inside(on, apart = 0) { within0 = on; skin.plumes = !on; seen.bare.value = on ? sideJoints(RIBS) : 0; seen.apart.value = on ? apart : 0; seen.behind.value.set(...(kit.behind ?? [0, 99])); if (canopy) canopy.visible = !on; },
+    inside(on, apart = 0) { within0 = on; skin.plumes = !on; seen.bare.value = on ? sideJoints(RIBS) : 0; seen.apart.value = on ? apart : 0; seen.wings.value.set(...skin.wings); seen.behind.value.set(...(kit.behind ?? [0, 99])); if (canopy) canopy.visible = !on; },
     setLevel(l) { weave(l); full = l > 2; if (full) off = false; },
     textures: [metal.map, metal.form, linen.map, linen.form],
     ...(pillion ? { seat, berth } : {}), ...(darts ? { setDarts } : {}), ...(lamp ? { setLamp } : {}), broken, sail,

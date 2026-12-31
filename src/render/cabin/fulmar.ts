@@ -46,7 +46,7 @@ const HOOK: Point = [0.528, 0.24, -1.15];
 function* build(s: Solid, c: Cells): Generator<void> {
   s.home(); s.bone = 0; s.shade = 1;
   for (const way of [1, -1]) { hull(s, way); yield; }
-  timbers(s, c); rear(s);
+  timbers(s, c); rear(s, c);
   yield;
   rig(s, c);
   yield;
@@ -61,8 +61,10 @@ function* build(s: Solid, c: Cells): Generator<void> {
 }
 
 /** The transom behind the seat, and the short deck that runs from it to the tail. */
-function rear(s: Solid): void {
-  stern(s, { edge: [0, 0.18, 0.36, 0.56, 0.78, 1].map((w): Point => plank(1, w, 0.012)), deep: 0.30, to: [-0.52, 1.12, 0.2], wall: OWN.lead, rim: OWN.cedar, deck: OWN.lead, r: 0.026 });
+function rear(s: Solid, c: Cells): void {
+  stern(s, { edge: [0, 0.18, 0.36, 0.56, 0.78, 1].map((w): Point => { const p = plank(1, w, -0.006); return [p[0], p[1], p[2] - 0.06]; }), deep: 0.36, to: [-0.52, 1.12, 0.2], wall: OWN.lead, rim: OWN.cedar, deck: OWN.lead, r: 0.027 });
+  // (Where the rail of the side ends and that of the transom begins a band of copper holds both.)
+  s.cell = c.bronze; if (s.detail !== CAST) { const [x, h0, z] = along(RAIL, 1); for (const way of [1, -1]) s.place(place(frame(), way * x, h0, z)).block(0.076, 0.046, 0.030, 0.004); }
 }
 
 /** Six planks a side, each with its upper edge inside the one above it. */

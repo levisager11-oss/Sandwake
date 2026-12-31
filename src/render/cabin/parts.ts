@@ -178,10 +178,13 @@ export function hang(f: Frame, x: number, y: number, z: number, d: { x: number; 
 /** What lies behind the seat, for whoever looks back over their shoulder as far as a head can turn: the wall goes on round behind the pilot, its rim with it, and from the rim a deck runs down to where the aircraft's own hull begins again (`behind` of its kit) or its tail does.
  * `edge`: the wall on the right where it ended so far, from the rim down; if its last place lies in the middle (x 0), that closes the bottom. `deep`: how far back it goes from there; `dips`: how much lower the rim lies behind. `over`: the rim before that, if it stops sooner than the wall. `to`: how high and how far back that hull begins, and how thick it is there. */
 export function stern(s: Solid, o: { edge: readonly Point[]; deep: number; dips?: number; over?: readonly Point[]; to: readonly [y: number, z: number, r: number]; wall: Cell; rim: Cell; deck: Cell; r: number; round?: number; down?: number; sides?: number }): void {
-  const n = o.round ?? 16, top = o.edge[0], ways = Array.from({ length: n + 1 }, (_, i) => { const a = i / n * Math.PI, c = Math.cos(a), d = Math.sin(a); return [Math.sign(c) * Math.abs(c) ** 0.62, d ** 0.72] as const; });
+  const n = o.round ?? 16, top = o.edge[0], [y, z, r] = o.to, rows = o.down ?? 4;
+  /** Round the seat from the right (0) over the back to the left (1), as wide apart everywhere: how far aside, how far back. */
+  const line = Array.from({ length: 97 }, (_, i) => { const a = i / 96 * Math.PI, c = Math.cos(a); return [Math.sign(c) * Math.abs(c) ** 0.62, Math.sin(a) ** 0.72] as const; }), far = [0];
+  for (let i = 1; i <= 96; i++) far.push(far[i - 1] + Math.hypot((line[i][0] - line[i - 1][0]) * top[0], (line[i][1] - line[i - 1][1]) * o.deep));
+  const ways = Array.from({ length: n + 1 }, (_, i) => { const q = i / n * far[96]; let k = 1; while (k < 96 && far[k] < q) k++; const t = (q - far[k - 1]) / (far[k] - far[k - 1]); return [line[k - 1][0] + (line[k][0] - line[k - 1][0]) * t, line[k - 1][1] + (line[k][1] - line[k - 1][1]) * t] as const; });
   const at = (p: Point, [c, d]: readonly [number, number], out = 0): Point => [(p[0] + out) * c, p[1] - (o.dips ?? 0) * d * Math.max(0, 1 - (top[1] - p[1]) / 0.6), p[2] + (o.deep * (0.5 + 0.5 * p[0] / Math.max(1e-3, top[0])) + out) * d];
-  s.cell = o.wall; skin(s, o.edge.map((p) => ways.map((w) => at(p, w))), 1.1, 0.7, true, (_, j) => 1 - 0.4 * j / (o.edge.length - 1));
-  const [y, z, r] = o.to, rows = o.down ?? 4;
-  s.cell = o.deck; skin(s, Array.from({ length: rows + 1 }, (_, j) => ways.map((w, i): Point => { const t = j / rows, a = i / n * Math.PI, p = at(top, w, 0.4 * o.r), e = t * t * (3 - 2 * t); return [p[0] + (r * Math.cos(a) - p[0]) * e, p[1] + (y + r * Math.sin(a) - p[1]) * e, p[2] + (z - p[2]) * t]; })), 1.2, 0.8);
-  s.cell = o.rim; tube(s, [...(o.over ?? []), ...ways.map((w) => at(top, w)), ...(o.over ?? []).map(([x, h0, q]): Point => [-x, h0, q]).reverse()], o.r, o.sides ?? 8, 0.6);
+  s.cell = o.wall; skin(s, ways.map((w) => o.edge.map((p) => at(p, w))), far[96], 0.9, false, (i) => 1 - 0.4 * i / (o.edge.length - 1));
+  s.cell = o.deck; skin(s, Array.from({ length: rows + 1 }, (_, j) => ways.map((w): Point => { const t = j / rows, a = Math.atan2(w[1], w[0]), p = at(top, w, 0.4 * o.r), e = t * t * (3 - 2 * t); return [p[0] + (r * Math.cos(a) - p[0]) * e, p[1] + (y + r * Math.sin(a) - p[1]) * e, p[2] + (z - p[2]) * t]; })), z - top[2], far[96] * 0.7);
+  s.cell = o.rim; tube(s, [...(o.over ?? []), ...ways.map((w) => at(top, w)), ...(o.over ?? []).map(([x, h0, q]): Point => [-x, h0, q]).reverse()], o.r, o.sides ?? 8, 1.4);
 }

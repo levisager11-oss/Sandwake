@@ -106,7 +106,7 @@ function hull(s: Solid, c: Cells): void {
   s.shade = 1;
   for (const z of [-1.0, -0.4, 0.2]) timber(s, [-1.17, -0.6, 0, 0.6, 1.17].map((x): Point => [x, TOP + 0.075 + 0.02 * (1 - (x / 1.17) ** 2), z]), 0.09, 0.07, [0, 1, 0]);
   // Aft the boards go round behind the helm, the rail over them, and two posts carry the end of the deck overhead.
-  stern(s, { edge: [[1.06, -0.4, 0.3], [1.03, -0.7, 0.3], [0.99, -1.0, 0.3], [0.95, -1.31, 0.3], [0, -1.32, 0.3]], deep: 0.72, over: [[0.99, -0.37, 0.2]], to: [-0.95, 2.0, 0.5], wall: OWN.plank, rim: OWN.rail, deck: OWN.plank, r: 0.036, sides: 10 });
+  stern(s, { edge: [[0.99, -0.37, -0.04], [0.985, -0.7, -0.04], [0.965, -1.0, -0.04], [0.94, -1.31, -0.04], [0, -1.32, -0.04]], deep: 1.06, to: [-0.95, 2.0, 0.5], wall: OWN.plank, rim: OWN.rail, deck: OWN.plank, r: 0.036, sides: 10 });
   s.cell = OWN.plank; for (const way of [1, -1]) timber(s, [[way * 0.98, -0.42, 0.52], [way * 0.98, TOP + 0.09, 0.42]], 0.07, 0.07, [0, 0, 1]); timber(s, [[-1.17, TOP + 0.09, 0.42], [0, TOP + 0.115, 0.42], [1.17, TOP + 0.09, 0.42]], 0.09, 0.08, [0, 1, 0]);
   // The rail in lengths, with bronze over every joint.
   const cuts = [0, 6, 12, 17, 23, 28, 34, 40];

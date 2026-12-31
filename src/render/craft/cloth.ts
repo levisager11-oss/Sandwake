@@ -39,9 +39,9 @@ export function clothMaterial(paint: { map: DataTexture; form: DataTexture }, sh
     map: paint.map, normalMap: paint.form, metalness: 0, side: DoubleSide, normalScale: new Vector2(1.15, 1.15),
   });
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uWeave = weave; shader.uniforms.uGleam = gleam; shader.uniforms.uFine = fine; shader.uniforms.uClose = seen.close; shader.uniforms.uApart = seen.apart;
+    shader.uniforms.uWeave = weave; shader.uniforms.uGleam = gleam; shader.uniforms.uFine = fine; shader.uniforms.uClose = seen.close; shader.uniforms.uApart = seen.apart; shader.uniforms.uWings = seen.wings;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;\nuniform float uApart;")
+      .replace("#include <common>", "#include <common>\nattribute float slack;\nvarying float vSlack;\nuniform float uApart; uniform vec2 uWings;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSlack = slack;\n" + APART)
       .replace("#include <shadowmap_vertex>", shadowSide);
     shader.fragmentShader = shader.fragmentShader

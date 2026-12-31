@@ -103,6 +103,8 @@ export interface Skin {
   tear(n: number, much: number, ever: boolean): void;
   /** To be called when all of it is shaped. */
   done(): void;
+  /** So many of its first points belong to the two wings; and where, behind those of the tail, its ribbons begin. */
+  readonly wings: readonly [number, number];
   /** The ribbons at the nape are shown. */
   plumes: boolean;
   /** How far these are tied up, 0 to 1: they would beat whoever sits behind the pilot about the ears. */
@@ -524,7 +526,7 @@ export function createSkin(own: SkinPlan): Skin {
 
   return {
     get plumes() { return plumes; }, set plumes(on) { plumes = on; }, get tied() { return tied; }, set tied(much) { tied = much; },
-    geometry, plan, edges, wing, tail, ribbons, tears, cloth,
+    geometry, wings: [2 * WING, 2 * WING + VANES * VANE], plan, edges, wing, tail, ribbons, tears, cloth,
     tear(n, much, ever) {
       if (!tears[n].set(much, ever)) return;
       shown = index.length; harmed = false;

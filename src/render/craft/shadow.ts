@@ -6,18 +6,18 @@ import { MeshDepthMaterial, Vector2, type Material, type Mesh, type WebGLProgram
 /** Seen from the cabin an aircraft shows its wings only, and the cabin itself lies before all else. Both are asked for by numbers, so
  * that no other shader is needed. `bare`: joints of a side while only the wings are shown, 0 otherwise. `apart`: how far each wing
  * then stands farther out (m), for they would beat through the cabin. `behind`: how high and how far back its hull begins again, for whoever looks back over
- * their shoulder: what lies before that is drawn together into this one point, and so closes it as a lid does. `cabin`: 1 for a cabin. `close`: 1 while somebody walks round it. */
-export interface Within { bare: { value: number }; apart: { value: number }; behind: { value: Vector2 }; cabin: { value: number }; close: { value: number } }
-export const within = (cabin = 0): Within => ({ bare: { value: 0 }, apart: { value: 0 }, behind: { value: new Vector2(0, 99) }, cabin: { value: cabin }, close: { value: 0 } });
+ * their shoulder: what lies before that is drawn together into this one point, and so closes it as a lid does. `wings`: so many of the first points of the cloth belong to the wings, and from there on it is ribbons (between them lies the tail). `cabin`: 1 for a cabin. `close`: 1 while somebody walks round it. */
+export interface Within { bare: { value: number }; apart: { value: number }; behind: { value: Vector2 }; wings: { value: Vector2 }; cabin: { value: number }; close: { value: number } }
+export const within = (cabin = 0): Within => ({ bare: { value: 0 }, apart: { value: 0 }, behind: { value: new Vector2(0, 99) }, wings: { value: new Vector2() }, cabin: { value: cabin }, close: { value: 0 } });
 
-/** The same for cloth, which hangs on no joints: the wings, not the tail. */
-export const APART = /* glsl */`transformed.x += uApart * sign( transformed.x ) * step( 0.2, abs( transformed.x ) ) * step( transformed.z, 2.9 );`;
+/** The same for cloth, which hangs on no joints: the wings (its first points, `uWings.x` of them) and the ribbons at their ribs (those from `uWings.y` on that are not in the middle), but neither the tail nor what is tied to the body. */
+export const APART = /* glsl */`if ( uApart > 0.0 && ( float( gl_VertexID ) < uWings.x || float( gl_VertexID ) >= uWings.y && abs( transformed.x ) > 0.5 && transformed.z < 2.9 ) ) transformed.x += transformed.x > 0.0 ? uApart : - uApart;`;
 
 /** Three.js looks up four joints for every point, sixteen reads of a texture; ours never hang on more than two. */
 export function twoJoints(shader: WebGLProgramParametersWithUniforms, seen: Within): void {
-  shader.uniforms.uBare = seen.bare; shader.uniforms.uApart = seen.apart; shader.uniforms.uBehind = seen.behind; shader.uniforms.uCabin = seen.cabin;
+  shader.uniforms.uBare = seen.bare; shader.uniforms.uApart = seen.apart; shader.uniforms.uBehind = seen.behind; shader.uniforms.uWings = seen.wings; shader.uniforms.uCabin = seen.cabin;
   shader.vertexShader = shader.vertexShader
-    .replace("#include <common>", "#include <common>\nuniform float uBare, uApart, uCabin; uniform vec2 uBehind;")
+    .replace("#include <common>", "#include <common>\nuniform float uBare, uApart, uCabin; uniform vec2 uBehind, uWings;")
     .replace("#include <project_vertex>", /* glsl */`#include <project_vertex>
       #ifdef USE_SKINNING
         // Neither the front of the body and whoever sits in it, nor what hangs below; and of each side not the legs, the vents and the plate over the shoulder.
