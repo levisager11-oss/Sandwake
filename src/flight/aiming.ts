@@ -9,6 +9,9 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 /** How far every one of them is held into the wind (radians). */
 const drifts = new WeakMap<Flight, { t: number; by: number }>();
 
+/** So far to the side of where one flies its nose is held just now (radians). In the picture it would lie crooked by as much: see `lies` of the camera. (One that hangs in the air flies nowhere.) */
+export const drift = (f: Flight): number => (drifts.get(f)?.by ?? 0) * smooth(8, 18, Math.hypot(f.vx, f.vz));
+
 /** `eye`: from where one points, for what lies close by lies elsewhere for the camera than for the aircraft; and how high the ground is. (Only one that can stand still in the air wants to know that.) */
 export function steer(f: Flight, aim: Aimed, c: Controls, eye?: Vec3, ground?: (x: number, z: number) => number): void {
   const v = Math.max(12, Math.hypot(f.vx, f.vy, f.vz)), path = Math.asin(clamp(f.vy / v, -1, 1)), flat = Math.hypot(f.vx, f.vz);
