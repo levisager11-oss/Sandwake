@@ -15,10 +15,14 @@ export type Mood =
 export interface Hull { x: number; z: number; heading: number; long: number; wide: number; back: number; hip: { x: number; z: number }; vx: number; vz: number; above: number; /** It stands still on its feet. */ stands: boolean; /** Somebody sits there already. */ taken?: boolean; /** How long it takes to climb up to that seat (s), see climb.ts. */ climbs?: number }
 /** (Where nobody says how long.) */
 export const CLIMBS = 3.3;
-export interface Stranded { camp: Camp; ground: Ground; w: Walker; mood: Mood; /** For how long (s). */ been: number; /** Seconds since the flare went up; -1: not yet. */ lit: number; /** On which side of the aircraft they climb up: 1 the right one. */ side: 1 | -1; /** So long nobody has been near (s). */ alone: number }
+export interface Stranded { camp: Camp; ground: Ground; w: Walker; mood: Mood; /** For how long (s). */ been: number; /** Seconds since the flare went up; -1: not yet. */ lit: number; /** On which side of the aircraft they climb up: 1 the right one. */ side: 1 | -1; /** So long nobody has been near (s). */ alone: number; /** Somebody comes in to land beside them; and so long the storm has waited on their account (s). */ comes: boolean; waited: number }
 
 /** From so near an aircraft is worth a flare, and from so near one waves (m); from so far they run to where it stands. */
 export const SEES = 1200, WAVES = 520, RUNS = 240;
+/** So near and so low (m), and on the way there or this slow (m/s): then one comes in to land beside them. (Whoever has overshot is slow, and turns round; whoever only flies past is not.) */
+export const COMES = 450; const LOW = 120, SLOWLY = 38;
+/** So long the storm waits for the sake of one of them at the most, in however many pieces (s): that is enough to come in twice and for all that follows. Nobody parks it by flying round a fire. */
+export const PATIENCE = 75;
 /** Right beside the hull: so far from where it is solid (m). */
 const BESIDE = 0.12, ROOM = 0.35;
 /** They climb up a little behind the seat (m): there the wing lies lower. */
@@ -31,7 +35,7 @@ const turnTo = (from: number, to: number): number => Math.atan2(Math.sin(to - fr
 
 export function strandedAt(camp: Camp, ground: Ground, world: Pick<Underfoot, "ground">): Stranded {
   const w = newWalker(camp.x - WIND.x * FIRE, camp.z - WIND.z * FIRE, Math.atan2(WIND.x, -WIND.z), world);
-  return { camp, ground, w, mood: "sits", been: 0, lit: -1, side: 1, alone: 0 };
+  return { camp, ground, w, mood: "sits", been: 0, lit: -1, side: 1, alone: 0, comes: false, waited: 0 };
 }
 export const become = (s: { mood: Mood; been: number }, mood: Mood): void => { if (s.mood !== mood) { s.mood = mood; s.been = 0; } };
 
@@ -58,6 +62,7 @@ export function look(w: Walker, x: number, y: number, z: number, world: Underfoo
 /** One step out there. `h`: the nearest aircraft that could fetch them, `y`: how high it is; null: nobody is about. */
 export function strandedStep(s: Stranded, h: Hull | null, y: number, world: Underfoot, solids: readonly Solid[], dt: number): void {
   const { w } = s, far = h ? Math.hypot(h.x - w.x, h.z - w.z) : Infinity, all = h ? [...solids, hullSolid(h)] : solids; s.been += dt; if (s.lit >= 0) s.lit += dt;
+  s.comes = !!h && !h.taken && far < COMES && h.above < LOW && ((w.x - h.x) * h.vx + (w.z - h.z) * h.vz > 0 || Math.hypot(h.vx, h.vz) < SLOWLY);
   switch (s.mood) {
     case "sits": if (far < SEES) { s.lit = Math.max(0, s.lit); s.alone = 0; become(s, "stands"); } else w.t += dt; break;
     case "stands": {
@@ -88,8 +93,8 @@ function comesAt(w: Walker, h: Hull): boolean {
   if (h.stands || h.above > 9) return false; const v = Math.hypot(h.vx, h.vz), dx = w.x - h.x, dz = w.z - h.z, far = Math.hypot(dx, dz); if (far > 14 + v * 1.6 || v < 1 && far > 11) return false;
   return far < 9 || Math.abs(dx * h.vz - dz * h.vx) / Math.max(1, v) < 10 && dx * h.vx + dz * h.vz > 0;
 }
-/** Whoever fetches somebody has the storm held back: from the moment they run until some seconds after they have climbed up. */
-export const holds = (s: Stranded | null, after: number): boolean => !!s && (s.mood === "runs" || s.mood === "boards" || s.mood === "rides" && s.been < after);
+/** Whoever fetches somebody has the storm held back: while they come in to them, while those run and climb up, and until some seconds after that. But only for so long in all. */
+export const holds = (s: Stranded | null, after: number): boolean => !!s && s.waited < PATIENCE && (s.mood === "runs" || s.mood === "boards" || (s.mood === "rides" ? s.been < after : s.comes));
 
 // --- At the haven ---------------------------------------------------------------------------------
 

@@ -20,6 +20,7 @@ import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, W
 import { LIFTS, SLOW } from "./run/together";
 import type { Solid, Step, Walker } from "./walk/walker";
 import type { Animal } from "./animal";
+import { T } from "./ui/texts";
 import { createWitness, type View } from "./witness";
 import type { Haven } from "./world/havens";
 import { floorAt } from "./world/lands";
@@ -51,8 +52,8 @@ export interface Strangers {
 const DYES = [0xcfc2a6, 0x8f6a4e, 0x6b7078, 0xa89468, 0x7a4a3c] as const;
 /** So near they are drawn at all, and so near everything is made ready for them (m). */
 const DRAWN = 900, READY = 4200;
-/** From so near one is helped down to them (m). */
-const HELPS = 420;
+/** From so near one is helped down to them (m): from farther off than that nobody is, however fast they come. */
+const HELPS = 560;
 /** So long the fire still smokes after they have gone (s); and so long the word of another game may be missing before one no longer believes that they sit there (s). */
 const DIES = 45, DOUBTS = 4;
 
@@ -73,6 +74,7 @@ export function createStrangers(o: {
   drops(q: Find): void; camp(): { group: Object3D };
   /** They call: so far away (m), on that side. */
   calls(x: number, z: number): void;
+  /** One line for whoever has never brought anybody home: how one gets to them. */ tell?(text: string, seconds: number): void; first?(): boolean;
   /** The hands of the pilot: whoever wants to fly on does not have to look. */ input?: Parameters<typeof createWitness>[0]["input"];
   /** The others of a group. */
   others?(): readonly Other[]; /** A friend sits behind oneself. */ taken?(): boolean; /** One's own place in the group (9: there is none). */ seat?(): number; /** One sits at one's own stick: one's aircraft is not lost, and one is not on a friend's second seat. */ flies?(): boolean;
@@ -148,7 +150,7 @@ export function createStrangers(o: {
     // (Whoever calls from far aside is seen from farther off than somebody one has set out to fetch.)
     if (call?.kind === "stranded" && s.mood === "sits" && near && way && goesUp(s.w, way, near.h)) { s.lit = 0; become(s, "stands"); }
     strandedStep(s, near?.h ?? null, near?.y ?? 0, world, o.solids, dt);
-    if (lit < 0 && s.lit >= 0) lightUp(0, s.w.x, s.w.y + 2.1, s.w.z);
+    if (lit < 0 && s.lit >= 0) { lightUp(0, s.w.x, s.w.y + 2.1, s.w.z); if (o.first?.()) o.tell?.(T.landThere, 8); }
     for (const p of s.w.steps) print(p, s.w); s.w.steps.length = 0;
     if (rides(s) && !carrier) course.host(true);
   }
@@ -182,6 +184,8 @@ export function createStrangers(o: {
       const f = o.flight(); if (dt <= 0) return;
       for (const q of shots) if (q) q.t += dt; if (lies) lies.t += dt;
       waits(dt);
+      // (Every game counts how long the storm has waited, whoever it is that fetches them.)
+      if (holds(s, LIFTS)) s!.waited += dt;
       // A flare goes up over a load that somebody has lost, and over a wreck where nobody is.
       if (call && way && !shots[1] && call.kind !== "stranded" && [f, ...others().map((q) => q.f)].some((q) => !q.crashed && goesUp(call!, way!, q))) {
         const y = o.soil(call.x, call.z); lightUp(1, call.x, y + 1.5, call.z);

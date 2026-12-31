@@ -42,19 +42,39 @@ function leaves(f: Flight, p: Place, hands: Controls, dt: number): boolean {
   return f.departs;
 }
 
+/** Whoever comes in fast, or from high up, needs that hand sooner: at sixty metres a second it began when it was too late, braked as no body can bear, and one flew over the place all the same, turned round and tried once more. So it reaches out farther for whoever clearly wants to set
+ * down there: the wings rest, the way leads to the place and down, and it is faster than one usually comes. Once it is sure of that it stays so, however slow it is by then, until the wings beat, or the nose is pulled up while it is still fast, or the stick leans away from there, or it is past. (Low and level over a place one
+ * may as well want to skim it: there it begins no sooner than ever.) `came`: how fast it has come in, 0 as one usually does. */
+interface Rush { t: number; x: number; z: number; sure: number; came: number; /** For how long the wings have rested (s): between two beats they do so as well. */ rests: number }
+const rushes = new WeakMap<Flight, Rush>(), calm: Readonly<Rush> = { t: 0, x: 0, z: 0, sure: 0, came: 0, rests: 0 };
+/** From so far before the rim it looks at that (m). So hard it brakes at the most, for a body can bear that, and so hard it means to (m/s²); so fast one may still be so far before the rim, for the rest is as ever (m/s, m). */
+const SEES = 460, HARDEST = 14, BRAKES = 9, THERE = 20, BEFORE = 45;
+function rushing(f: Flight, p: Place, hands: Controls, far: number, up: number, dt: number): Readonly<Rush> {
+  const room = far - p.r; if (room > SEES || f.onSand) return calm;
+  let q = rushes.get(f); if (!q) rushes.set(f, q = { ...calm, t: f.t, x: p.x, z: p.z });
+  // (Of two places near each other it is the one that it has been sure of first.)
+  const other = q.x !== p.x || q.z !== p.z; if (other && q.sure > 0 && Math.abs(f.t - q.t) < 0.3) return calm; if (other || Math.abs(f.t - q.t) > 0.3) { q.x = p.x; q.z = p.z; q.sure = q.came = q.rests = 0; } q.rests = hands.beat > 0.1 ? 0 : q.rests + dt;
+  const v = Math.hypot(f.vx, f.vz), on = ((p.x - f.x) * f.vx + (p.z - f.z) * f.vz) / (Math.max(1, far) * Math.max(6, v)), pull = hands.pulls ?? hands.y, slope = f.vy / Math.max(12, v), side = ((p.x - f.x) * Math.cos(f.heading) + (p.z - f.z) * Math.sin(f.heading)) / Math.max(12, far);
+  const goes = hands.beat > 0.3 || room > 40 && hands.x * side < -0.12 || pull > 0.45 && v > 30 || f.vy > 9 || room > 40 && (on < 0.2 || far * Math.sqrt(Math.max(0, 1 - on * on)) > p.r + 60 + 0.25 * room) || up < -4;
+  const comes = goes ? 0 : smooth(0.45, 0.9, q.rests) * (1 - smooth(0.6, 0.95, hands.fold)) * smooth(45, 51, v) * smooth(0.8, 0.92, on) * smooth(7, 14, up) * (1 - smooth(1, 4, f.vy)) * Math.max(smooth(68, 52, up), smooth(-0.05, -0.11, slope) * smooth(80, 50, up + slope * Math.max(0, room)));
+  q.t = f.t; q.came = Math.max(q.came, smooth(40, 46, v)); q.sure = goes ? Math.max(0, q.sure - 3 * dt) : Math.min(1, q.sure + 2.5 * (q.sure > 0.6 ? 1 : comes) * dt); return q;
+}
+
 /** Changes the hands and the speed a little. Call before each step; gives back how much it helped. */
 export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   if (f.onSand) grip(f, p, hands);
   if (leaves(f, p, hands, dt)) return 0;
-  const k = helping(f, p, hands);
+  const near = helping(f, p, hands), dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz), up = f.y - f.spec.stand - p.top, { sure, came } = rushing(f, p, hands, far, up, dt), most = 40 + 0.28 * Math.max(0, far - p.r - 60);
+  const rush = sure > 0 ? smooth(0, 1, sure) * smooth(p.r + 440, p.r + 330, far) * smooth(most + 45, most, up) * smooth(-30, -16, up) * Math.max(smooth(p.r + 80, p.r + 40, far), smooth(0.2, 0.6, (dx * f.vx + dz * f.vz) / (Math.max(1, far) * Math.max(6, Math.hypot(f.vx, f.vz))))) * (1 - 0.85 * f.fold) : 0, k = Math.max(near, rush);
   f.held = k;
   if (k <= 0) return 0;
-  const dx = p.x - f.x, dz = p.z - f.z, far = Math.hypot(dx, dz), up = f.y - f.spec.stand - p.top;
   const s = Math.sin(f.heading), c = Math.cos(f.heading), { approach: long, braking } = f.spec, size = sizeOf(f.spec);
   // Towards the middle, unless that lies behind.
   const side = (dx * c + dz * s) / Math.max(12, far), front = dx * s - dz * c;
   if (front > 0) hands.x = clamp(hands.x * (1 - 0.45 * k) + side * 1.1 * k * smooth(4, 30, far), -1, 1);
   else hands.x *= 1 - 0.5 * k;
+  // (Whoever has come in fast often still leans hard to turn back there: a wingtip must not be what touches first.)
+  if (rush > 0) hands.x *= 1 - 0.85 * rush * smooth(18, 7, up);
   // Hanging beside it, slow and helpless: it turns towards the place and is drawn in, once it is above the rim.
   const lost = k * smooth(11, 5, Math.hypot(f.vx, f.vz)) * smooth(p.r * 0.75, p.r * 1.05, far) * (1 - f.fold);
   if (lost > 0) {
@@ -69,9 +89,11 @@ export function help(f: Flight, p: Place, hands: Controls, dt: number): number {
   // Past the middle and still in the air it waits, rather than drifting out over the far rim.
   const past = smooth(0, -0.55 * p.r, front) * smooth(0.4, 2.5, up);
   const want = (9 + 0.17 * Math.max(0, far - p.r * 0.5)) * (1 - 0.75 * under * smooth(p.r + 90, p.r + 15, far)) * (1 - 0.8 * past), v = Math.hypot(f.vx, f.vz);
-  if (v > want) { const q = Math.exp(-(0.95 + 1.4 * under + 1.6 * past) * k * clamp((v - want) / 10, 0, 1) * braking * dt); f.vx *= q; f.vz *= q; }
+  // (Never harder than a body can bear, but before the rim it would strike.)
+  const firm = Math.max(near, rush * past) * clamp((v - want) / 10, 0, 1) * braking, by = (0.95 + 1.4 * under + 1.6 * past) * firm, soon = rush > 0 ? rush * clamp(2.2 * (v - Math.sqrt(THERE * THERE + 2 * BRAKES * Math.max(0, far - p.r - BEFORE))), 0, HARDEST) : 0;
+  const hardest = HARDEST + 60 * (1 - came), brakes = Math.max(by * v > hardest ? Math.max(hardest / v, 1.4 * under * firm) : by, soon / Math.max(1, v)); if (brakes > 0) { const q = Math.exp(-brakes * dt); f.vx *= q; f.vz *= q; }
   // Down a soft slope that ends on the place, never harder than it can bear.
-  const over = Math.max(0, far - p.r * 0.7), path = 1.2 + over * 0.13, high = up - path, sink = clamp((path + 3 * under - up) * 0.55, -4.2 - 5.5 * smooth(5, 24, high), 3.2 + 7 * under);
+  const over = Math.max(0, far - p.r * 0.7), path = 1.2 + over * 0.13, high = up - path, sink = clamp((path + 3 * under - up) * 0.55, -4.2 - 5.5 * smooth(5, 24, high) - 5 * rush * smooth(24, 50, high), 3.2 + 7 * under);
   f.vy += clamp(sink - f.vy, -9, 16) * (1 - Math.exp(-2.4 * k * dt));
   hands.y = clamp(hands.y * (1 - 0.5 * k) + 0.18 * k, -1, 1);
   // The slower and lower, the more it lands like a bird.
