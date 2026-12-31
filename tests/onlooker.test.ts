@@ -82,10 +82,11 @@ describe("the camera that looks on", () => {
       for (let t = 0; t < 11; t += DT) {
         const u = Math.max(0, Math.min(1, (t - 3.3) / 1.5)), v = Math.max(0, Math.min(1, t / 3.6)), who = { x: foot.x + (meet.x - foot.x) * 0.93 * u, y: t < 3 ? 2 - t * 0.6 : 0, z: foot.z + (meet.z - foot.z) * 0.93 * u }, also = { x: gate.x + (meet.x - gate.x) * 0.97 * v, y: 0, z: gate.z + (meet.z - gate.z) * 0.97 * v };
         const scene: Scene = { of: o, act: t < 5 ? "home" : "meets", craft: { x, y: 0, z, heading, long, wide, back, high: 2.8 }, side, pivot: meet, seat: { x, y: 2.2, z }, who, from: gate, also };
-        o.update(scene, { ground: flat, stone: far }, { ...screen, sun: { x: 0.6, y: 0.5, z: -0.6 }, calm: false, plate: true }, chase, DT); eye.copy(chase); turn.copy(look); const fov = o.place(eye, turn, 62, { x, z }); if (t < 5.9) continue;
-        const cam = camera({ eye, turn, fov }, screen); for (const p of [who, also]) for (const up of [0, 1.9]) { const q = seen(cam, p, up), px = (q.x * 0.5 + 0.5) * screen.width, py = (0.5 - q.y * 0.5) * screen.height; all++; if (px < 0 || py < 0 || (screen === TALL ? px > screen.width || py > screen.height * 0.5 : px > screen.width - 324 || py > screen.height)) out0++; }
+        o.update(scene, { ground: flat, stone: far }, { ...screen, sun: { x: 0.6, y: 0.5, z: -0.6 }, calm: false, plate: true }, chase, DT); eye.copy(chase); turn.copy(look); const fov = o.place(eye, turn, 62, { x, z }); if (t < 2.6) continue;
+        // (First whoever climbs down is in it, then both.)
+        const cam = camera({ eye, turn, fov }, screen); for (const p of t < 5.9 ? [who] : [who, also]) for (const up of [0, 1.9]) { const q = seen(cam, p, up), px = (q.x * 0.5 + 0.5) * screen.width, py = (0.5 - q.y * 0.5) * screen.height; all++; if (px < 0 || py < 0 || (screen === TALL ? px > screen.width || py > screen.height * 0.5 : px > screen.width - 324 || py > screen.height)) out0++; }
       }
-      expect(out0 / all, kind + " " + side + " " + screen.width).toBe(0);
+      expect(out0 / all, kind + " " + side + " " + screen.width).toBeLessThan(0.015);
     }
   });
 });

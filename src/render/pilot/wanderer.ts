@@ -76,18 +76,18 @@ function layFace(cut: Cut): void {
   // A band of undyed wool, wound over the forehead: the last turn lies slanting over the one before.
   cut.net([[18, 5], [8, 1], [4, 1]], WRAP, (u, v, p) => {
     const a = mix(-1.55, 1.55, u), low = 1.6865 + 0.006 * Math.sin(a * 1.3 + 0.5) + 0.004 * Math.abs(a), y = mix(1.750, low, v), roll = Math.sin(PI * ((v * 2.0 + a * 0.16 + 1) % 1)) ** 0.6, rim = v === 1 && !cut.form;
-    onHead(y, a, rim ? 0.004 : 0.0085 + 0.0055 * roll + 0.0015 * noise(a * 5, v * 6, 731), p); p.u = a * 0.36; p.v = y; p.shade = mix(0.45, 0.85, v) * (0.75 + 0.25 * roll) * (rim ? 0.6 : 1); p.wear = 0.4 * roll; p.dust = 0.12;
+    onHead(y, a, rim ? 0.004 : 0.0085 + 0.0055 * roll + 0.0015 * noise(a * 5, v * 6, 731), p); p.u = a * 0.36; p.v = y; p.shade = mix(0.55, 0.95, v) * (0.75 + 0.25 * roll) * (rim ? 0.6 : 1); p.wear = 0.4 * roll; p.dust = 0.12;
   }, { flip: true });
   // The skin round the eyes: how far it stands out over the head at a place.
   const skin = (a: number, y: number): number => { const s = Math.abs(a); return 0.0050 + 0.0060 * bell((y - 1.6860) / 0.016) * bell((s - 0.36) / 0.45) + 0.0165 * bell(s / 0.24) * mix(1, 0.62, ease(1.640, 1.690, y)) - 0.0060 * bell((s - 0.37) / 0.26) * bell((y - EYE.y) / 0.019) + 0.0040 * bell((s - 0.58) / 0.35) * bell((y - 1.640) / 0.020); };
   cut.net([[24, 7], [8, 2], [4, 1]], GLOVE, (u, v, p) => {
     const a = mix(-1.18, 1.18, u), y = mix(1.7000, 1.6240, v), s = Math.abs(a); onHead(y, a, skin(a, y), p); p.u = a * 0.09 + 0.4; p.v = y;
-    p.shade = mix(0.42, 0.72, ease(1.690, 1.640, y)) * (1 - 0.45 * bell((s - 0.37) / 0.24) * bell((y - EYE.y - 0.004) / 0.016)); p.wear = 0.55 * bell(s / 0.13) * ease(1.690, 1.655, y); p.dust = 0.10;
+    p.shade = mix(0.60, 0.95, ease(1.690, 1.640, y)) * (1 - 0.45 * bell((s - 0.37) / 0.24) * bell((y - EYE.y - 0.004) / 0.016)); p.wear = 0.55 * bell(s / 0.13) * ease(1.690, 1.655, y); p.dust = 0.10;
   }, { flip: true });
   if (cut.form < 2) cut.both(() => {
     // An almond of white, not white at all out here; the dark of the eye before it, wet; and a lid that hangs over both.
     const at = (x: number, y: number, off: number, p: Point): void => { const a = Math.asin(clamp((EYE.x + x) / 0.0815, -1, 1)); onHead(EYE.y + y, a, 0.0015 + off, p); };
-    if (!cut.form) cut.net([[10, 1]], FLEECE, (u, v, p) => { const b = u * TAU, x = Math.cos(b) * (1 - v), y = Math.sin(b) * (1 - v); at(x * EYE.wide, y * EYE.high * (1 - 0.35 * x * x), 0.0030 * (1 - x * x) + 0.0012 * v, p); p.u = x * 0.01; p.v = y * 0.01; p.shade = 0.62 - 0.25 * Math.max(0, y); }, { closed: true, flip: true, steps: true });
+    if (!cut.form) cut.net([[10, 1]], FLEECE, (u, v, p) => { const b = u * TAU, x = Math.cos(b) * (1 - v), y = Math.sin(b) * (1 - v); at(x * EYE.wide, y * EYE.high * (1 - 0.35 * x * x), 0.0030 * (1 - x * x) + 0.0012 * v, p); p.u = x * 0.01; p.v = y * 0.01; p.shade = 0.50 - 0.20 * Math.max(0, y); }, { closed: true, flip: true, steps: true });
     cut.net([[8, 2], [5, 1]], GLASS, (u, v, p) => { const b = u * TAU, k = cut.form ? 1.25 : 1, x = Math.cos(b) * (1 - v) * 0.0068 * k, y = Math.sin(b) * (1 - v) * 0.0060 * k; at(x, y - 0.0002, 0.0044 + 0.0016 * (1 - (1 - v) ** 2), p); p.shade = 0.8; }, { closed: true, flip: true });
     if (!cut.form) for (const up of [1, -1]) cut.net([[7, 2]], GLOVE, (u, v, p) => { const x = mix(-1.15, 1.15, u), y = up * EYE.high * (1 - 0.35 * x * x) * mix(up > 0 ? 0.62 : 0.86, 2.0, v) * (Math.abs(x) > 1 ? 0.4 : 1); at(x * EYE.wide, y, v === 0 ? 0.0036 : v < 1 ? 0.0058 : 0.0020, p); p.u = x * 0.015; p.v = y; p.shade = up > 0 ? mix(0.25, 0.5, v) : mix(0.35, 0.6, v); }, { flip: up < 0, steps: true });
   });

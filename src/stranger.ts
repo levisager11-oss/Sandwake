@@ -13,7 +13,7 @@ import { createSigns, type Column } from "./render/signs";
 import type { Chase } from "./render/camera";
 import type { LandscapeStage } from "./render/stage";
 import type { Tracks } from "./render/tracks";
-import { calling, flies, goesUp, SHINES, trapStep, type Call, type Trap } from "./run/flares";
+import { calling, flies, goesUp, SHINES, STARTLES, trapStep, type Call, type Trap } from "./run/flares";
 import { landingBy, lineOf, lookBeside, type By, type Camp, type Line } from "./run/rescue";
 import { climbing, foothold, wayUp } from "./run/climb";
 import { become, BEHIND, comesHome, holds, homeStep, strandedAt, strandedStep, WAVES, type Homecoming, type Hull, type Mood, type Stranded } from "./run/stranded";
@@ -161,7 +161,14 @@ export function createStrangers(o: {
   const it: Strangers = {
     danger: 0, wait, call: begins, get aboard() { return course.guest; }, get fetches() { return holds(s, LIFTS) && !carrier; },
     get now() { return { stranded: s, call, trap, home: home?.c ?? null, carrier, looking: !!looking, signs: signs.numbers, figures }; },
-    setLevel: signs.setLevel, glance: witness.glance, get filmed() { return witness.on; },
+    setLevel: signs.setLevel,
+    glance(chase, inside) {
+      witness.glance(chase, inside); const r = trap && trap.shut >= 0 && trap.shut < STARTLES && !o.foot() && !course.run.end ? course.raid?.raiders.find((q) => !q.done) : null; if (!r) return;
+      // The trap shuts: one looks to where they come from, out of the sun, and knows it before they are there. (Whoever stands looks round at them past their own aircraft; whoever flies only a little: they have to see where they fly.)
+      const f = o.seen(), dx = r.f.x - f.x, dz = r.f.z - f.z, to = Math.atan2(dx, -dz) - (inside ? f.heading : chase.heading), aside = Math.atan2(Math.sin(to), Math.cos(to)), stands = f.onSand && f.rest > 0.3, most = chase.calm ? 0.5 : stands ? inside ? 2.05 : 2.6 : 0.42, up = Math.atan2(r.f.y - f.y, Math.hypot(dx, dz)) - (inside ? 0 : chase.look);
+      chase.gentle = chase.calm; chase.glanceX = Math.max(-most, Math.min(most, aside * (stands ? 1 : 0.6))) / (inside ? 1.9 : 1); chase.glanceY = Math.max(-0.2, Math.min(0.32, up)) * (stands ? 1 : 0.4) / (inside ? 1.6 : 1); if (stands && !inside) chase.round = 0.88;
+    },
+    get filmed() { return witness.on; },
     films: (v) => witness.films(v, { s: carrier ? null : s, home: home && !home.by ? home : null, hull: mine, seat: () => Math.abs(berth.hip.y - o.seen().y) < 4 ? berth.hip.y : o.seen().y, figure: o.seen().t - climbs.at < 0.2 ? climbs : null }),
     solid(at) { const out = (x: number, z: number, r: number): void => { const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6; if (d < r) { at.x = x + dx / d * r; at.z = z + dz / d * r; } }; if (s && s.mood !== "rides" && s.mood !== "boards") out(s.w.x, s.w.z, 0.55); if (home) for (const p of [home.c.one, home.c.kin]) if (p.mood !== "gone") out(p.w.x, p.w.z, 0.55); if (fire) out(fire.x, fire.z, 0.62); },
     frame(dt) {

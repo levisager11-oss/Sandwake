@@ -103,7 +103,7 @@ export function comesHome(h: Hull, gate: Homecoming["gate"], world: Pick<Underfo
   return { climbs: h.climbs ?? CLIMBS, one: { w: one, mood: "leaves", been: 0 }, kin: { w: kin, mood: "goes", been: 0 }, side, meet: { x: foot.x + (gate.x - foot.x) * u, z: foot.z + (gate.z - foot.z) * u }, gate };
 }
 /** So long they hold each other, and so long they wave (s); and half as far apart as they stand then (m). */
-const GREETS = 2.7, FAREWELL = 3.6, APART = 0.21;
+const GREETS = 2.7, FAREWELL = 3.6, APART = 0.21, BESIDES = 0.40;
 /** The last hand's breadth, without a step. */
 const stay = (w: Walker, x: number, z: number, dt: number): void => { const k = Math.min(1, 4 * dt); w.x += (x - w.x) * k; w.z += (z - w.z) * k; };
 /** One step of it. `h`: the aircraft that has brought them, for as long as it stands there. */
@@ -118,10 +118,10 @@ export function homeStep(c: Homecoming, h: Hull | null, eyes: { x: number; y: nu
   if (one.mood === "leaves") { one.w.t += dt; if (one.been >= c.climbs) become(one, "goes"); }
   else if (one.mood === "goes") { if (goTo(one.w, meet.x - ax * APART, meet.z - az * APART, true, world, solids, dt) < 0.12) { if (kin.mood === "greets") become(one, "greets"); else look(one.w, kin.w.x, kin.w.y + 1.6, kin.w.z, world, solids, 0); } }
   else if (one.mood === "greets") { stay(one.w, meet.x - ax * APART, meet.z - az * APART, dt); look(one.w, kin.w.x, kin.w.y + 1.6, kin.w.z, world, solids, dt); if (one.been > GREETS) become(one, "waves"); }
-  else if (one.mood === "waves") { look(one.w, eyes.x, eyes.y, eyes.z, world, solids, dt, 3.2); if (one.been > FAREWELL) become(one, "home"); }
+  else if (one.mood === "waves") { stay(one.w, meet.x - ax * BESIDES, meet.z - az * BESIDES, dt * 0.5); look(one.w, eyes.x, eyes.y, eyes.z, world, solids, dt, 3.2); if (one.been > FAREWELL) become(one, "home"); }
   else if (one.mood === "home") home(one, 0.5);
   if (kin.mood === "goes") { if (goTo(kin.w, meet.x + ax * APART, meet.z + az * APART, kin.been > 0.3, world, kin.been < 1.6 ? [] : solids, dt) < 0.12) become(kin, "greets"); }
   else if (kin.mood === "greets") { stay(kin.w, meet.x + ax * APART, meet.z + az * APART, dt); look(kin.w, one.w.x, one.w.y + 1.6, one.w.z, world, solids, dt); if (one.mood === "waves" && one.been > 0.5) become(kin, "waves"); }
-  else if (kin.mood === "waves") { look(kin.w, eyes.x, eyes.y, eyes.z, world, solids, dt); if (one.mood === "home" && one.been > 0.7) become(kin, "home"); }
+  else if (kin.mood === "waves") { stay(kin.w, meet.x + ax * BESIDES, meet.z + az * BESIDES, dt * 0.5); look(kin.w, eyes.x, eyes.y, eyes.z, world, solids, dt); if (one.mood === "home" && one.been > 0.7) become(kin, "home"); }
   else if (kin.mood === "home") home(kin, -0.5);
 }

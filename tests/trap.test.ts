@@ -35,6 +35,15 @@ describe("a trap", () => {
     for (const r of s.raid.raiders) { expect(r.done).toBe(false); const dx = r.f.x - s.x, dz = r.f.z - s.z, l = Math.hypot(dx, dz); expect(l).toBeGreaterThan(1000); expect((dx * SUN.x + dz * SUN.z) / l / Math.hypot(SUN.x, SUN.z)).toBeGreaterThan(0.97); expect(r.f.y - height(r.f.x, r.f.z)).toBeGreaterThan(120); }
     expect(s.raid.events.some((e) => e.type === "seen")).toBe(true); let least = Infinity; for (let t = 0; t < 30; t += STEP) { runStep(s.run, s.f, { ...still, beat: s.f.above < 30 ? 1 : 0, y: 0.1 }, STEP); s.f.events.length = 0; trapStep(s.trap, s.raid, s.f, null, SUN, STEP); raidStep(s.raid, s.run, s.f, s.run.world, STEP); s.raid.events.length = 0; for (const r of s.raid.raiders) least = Math.min(least, r.far); } expect(least).toBeLessThan(140);
   });
+  it("is heard at once, twice, near enough to start at; and nobody shoots before one has had time to get away", () => {
+    for (const [up, off, stands] of [[25, 120, false], [0, 40, true]] as const) {
+      const s = scene(up, off, stands), horns: number[] = []; let first = -1, shut = -1; for (let t = 0; t < 30 && first < 0; t += STEP) {
+        if (trapStep(s.trap, s.raid, s.f, null, SUN, STEP)) shut = t; if (stands) standStep(s.run, s.f, s.f, 0.2, STEP); else { runStep(s.run, s.f, { ...still, beat: s.f.above < 30 ? 1 : 0, y: 0.1 }, STEP); s.f.events.length = 0; } raidStep(s.raid, s.run, s.f, s.run.world, STEP);
+        for (const e of s.raid.events) if (e.type === "seen" || e.type === "horn") { horns.push(t - shut); expect(Math.hypot(e.x - s.f.x, e.z - s.f.z)).toBeLessThan(260); expect((e.x - s.f.x) * SUN.x + (e.z - s.f.z) * SUN.z).toBeGreaterThan(0); } else if (e.type === "fires") first = t - shut; s.raid.events.length = 0;
+      }
+      expect(horns.length).toBeGreaterThanOrEqual(2); expect(horns[0]).toBeLessThan(0.05); expect(horns[1]).toBeGreaterThan(0.4); expect(horns[1]).toBeLessThan(1); expect(first < 0 || first > 8, "the first dart after " + first.toFixed(1) + " s").toBe(true);
+    }
+  });
   it("shuts as well when one has set down farther off, climbed out and walks up to the wreck, though climbing out sends all others away", () => {
     const s = scene(0, 330, true); expect(waits(s, 3).shut).toBe(-1); hide(s.raid, s.f); expect(waits(s, 3, { x: s.x + 320, z: s.z }).shut).toBe(-1); expect(s.raid.raiders.every((r) => r.done)).toBe(true);
     const q = waits(s, 30, { x: s.x + 60, z: s.z }, 1); expect(q.shut).toBeGreaterThanOrEqual(0); expect(q.least).toBeLessThan(420); expect(s.raid.raiders.some((r) => !r.done)).toBe(true);

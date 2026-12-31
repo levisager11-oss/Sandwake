@@ -36,7 +36,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = clamp((x
 const wrap = (a: number): number => atan2(sin(a), cos(a)), RAD = PI / 180;
 
 /** So long it takes to get there and back again, longer the farther it is round the aircraft: never faster than this (m/s); and back when somebody wants to fly (s). */
-const GOES = [2.2, 3.8] as const, COMES = [1.7, 3.0] as const, PACE = 15, HURRIES = 1.3;
+const GOES = [2.2, 3.8] as const, ARRIVES = 2.5 /* (at the haven: they climb down meanwhile) */, COMES = [1.7, 3.0] as const, PACE = 15, HURRIES = 1.3;
 /** Its eye over the sand (m): as low as can be; higher only where a dune lies before them. */
 const LIFTS = [1.35, 2.5, 4.2] as const;
 /** So far it keeps from the hull, from rock, and from the sand when it goes round (m). */
@@ -125,9 +125,11 @@ export function createOnlooker(): Onlooker {
     const f = free(), aspect = screen.width / screen.height, ref = atan2(who[0].x - e.x, e.z - who[0].z), box = [9, -9, 9, -9], all = [9, -9, 9, -9];
     const put = (b: number[], p: Spot): void => { const yaw = wrap(atan2(p.x - e.x, e.z - p.z) - ref), up = atan2(p.y - e.y, max(0.3, hypot(p.x - e.x, p.z - e.z))); b[0] = min(b[0], yaw); b[1] = max(b[1], yaw); b[2] = min(b[2], up); b[3] = max(b[3], up); };
     for (const p of who) { put(box, p); put(all, p); } for (const p of more) put(all, p);
-    const need = (b: number[]): number => max(tan(min(1.35, (b[1] - b[0]) / 2)) / (f.w * aspect), tan(min(1.35, (b[3] - b[2]) / 2)) / f.h), top = max(tan(RAD * most / 2), need(box)), t = clamp(need(all), tan(RAD * least / 2), top);
-    const aside = max(0, arc(f.w * aspect * t) - (box[1] - box[0]) / 2), over = max(0, arc(f.h * t) - (box[3] - box[2]) / 2), mx = (box[0] + box[1]) / 2, my = (box[2] + box[3]) / 2;
-    out.fov = 2 * arc(t) / RAD; out.yaw = ref + mx + clamp((all[0] + all[1]) / 2 - mx, -aside, aside) - arc(f.x * aspect * t); out.pitch = my + clamp((all[2] + all[3]) / 2 - my, -over, over) - arc(f.y * t);
+    // How wide the lens has to be for that (the tangent of half its angle, up and down): what lies far aside in a picture takes up less of an angle there than in its middle.
+    const span = (at: number, half: number, t: number): number => arc((at + half) * t) - arc((at - half) * t), holds = (b: number[], t: number): boolean => span(f.x, f.w, aspect * t) >= b[1] - b[0] && span(f.y, f.h, t) >= b[3] - b[2];
+    const need = (b: number[], low: number, high: number): number => { if (holds(b, low)) return low; for (let k = 0; k < 12; k++) { const t = (low + high) / 2; if (holds(b, t)) high = t; else low = t; } return high; };
+    const from = tan(RAD * least / 2), top = need(box, tan(RAD * most / 2), 3), t = need(all, from, top), turn = (at: number, half: number, wide: number, lo: number, hi: number, low: number, high: number): number => { const a = arc((at - half) * wide), b = arc((at + half) * wide); return clamp((low + high - a - b) / 2, min(hi - b, lo - a), max(hi - b, lo - a)); };
+    out.fov = 2 * arc(t) / RAD; out.yaw = ref + turn(f.x, f.w, aspect * t, box[0], box[1], all[0], all[1]); out.pitch = turn(f.y, f.h, t, box[2], box[3], all[2], all[3]);
   }
   const one = { yaw: 0, pitch: 0, fov: 0 }, two = { yaw: 0, pitch: 0, fov: 0 }, up = (p: Spot, y: number): Spot => ({ x: p.x, y: p.y + y, z: p.z });
   function shows(s: Scene, e: Spot): void {
@@ -145,7 +147,7 @@ export function createOnlooker(): Onlooker {
       if (scene && (wants || u > 0)) { const other = !now || now.of !== scene.of; if (other && u > 0 && now) { /* (First it goes back; then it can go to somebody else.) */ u = max(0, u - dt / COMES[0]); return; } now = scene; if (other) { stand = null; close = scene.act === "climbs" ? 1 : 0; view.fresh = true; round = turned = NaN; turns = 0; hurried = false; stand = look(scene, chase); if (stand) { const c = scene.craft, a = eyeAt(scene, stand, 0, at); takes = 1.875 * hypot(wrap(atan2(a.x - c.x, c.z - a.z) - atan2(chase.x - c.x, c.z - chase.z)) * (hypot(a.x - c.x, a.z - c.z) + hypot(chase.x - c.x, chase.z - c.z)) / 2, hypot(a.x - c.x, a.z - c.z) - hypot(chase.x - c.x, chase.z - c.z), a.y - chase.y) / PACE; } if (!stand && !screen.calm) { /* (There is nowhere it could stand.) */ left = scene.of; } } }
       if (now) { const to = now.act === "climbs" || now.act === "meets" ? 1 : now.act === "comes" && stand ? nears(stand, hypot(now.who.x - now.pivot.x, now.who.z - now.pivot.z)) : 0; close += clamp(to - close, -0.7 * dt, 0.7 * dt); }
       if (now && stand) eyeAt(now, stand, soft(clamp(close, 0, 1)), at);
-      u = clamp(u + (wants && (stand || screen.calm) ? dt / clamp(takes, ...GOES) : -dt / (hurried ? HURRIES : clamp(takes, ...COMES))), 0, 1); if (u === 0 && !scene && abs(turns) < 1e-4) { now = null; stand = null; }
+      u = clamp(u + (wants && (stand || screen.calm) ? dt / clamp(takes, GOES[0], now && (now.act === "home" || now.act === "meets") ? ARRIVES : GOES[1]) : -dt / (hurried ? HURRIES : clamp(takes, ...COMES))), 0, 1); if (u === 0 && !scene && abs(turns) < 1e-4) { now = null; stand = null; }
     },
     place(eye, turn, fov, middle) {
       if (!now) return fov; euler.setFromQuaternion(turn, "YXZ"); const yaw = -euler.y;
