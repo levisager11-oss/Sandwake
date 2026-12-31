@@ -5,8 +5,12 @@ import { createFlight } from "../src/flight/flight";
 import { newOne, step as figure, type Pilots, type Shown } from "../src/render/pilot";
 import { larger } from "../src/render/trader";
 import { brings, fromShip, inShip, standsOn } from "../src/net/ondeck";
+import { newPose, poseWings } from "../src/flight/wings";
+import { createFriend } from "../src/net/friend";
 import { sayAfoot } from "../src/net/stroller";
-import { takeSaid, takeShared } from "../src/net/told";
+import { takeSaid, takeShared, type Said } from "../src/net/told";
+import { say } from "../src/net/word";
+import { windAt } from "../src/world/air";
 import { newWalker } from "../src/walk/walker";
 import { fresh, meet } from "../src/run/together";
 import { CRAFTS, SPECS } from "../src/flight/spec";
@@ -152,6 +156,13 @@ describe("friends on the ship", () => {
     theirs.outof(-4, 0, 9, o); const w = newWalker(o.x, o.z, theirs.at.way + 0.5, { ground: () => 0 }); w.y = o.y; w.vx = Math.sin(w.yaw) * 1.5; w.vz = -Math.cos(w.yaw) * 1.5; const q = inShip(theirs, sayAfoot(w, "none", 0)), who = { x: 0, y: 0, z: 0, yaw: 0 };
     expect(q[0]).toBeCloseTo(-4, 1); expect(q[1]).toBeCloseTo(0, 1); expect(q[2]).toBeCloseTo(9, 1); expect(Math.hypot(q[3], q[4])).toBeCloseTo(1.5, 1); expect(q[5]).toBeCloseTo(0.5, 2); expect(Math.atan2(q[3], -q[4])).toBeCloseTo(0.5, 1);
     brings(mine, who, { x: q[0], y: q[1], z: q[2], yaw: q[5] }); mine.into(who.x, who.y, who.z, o); expect(o.x).toBeCloseTo(-4, 1); expect(o.y).toBeCloseTo(0, 1); expect(o.z).toBeCloseTo(9, 1);
+  });
+  it("their aircraft stands there with folded wings, as in their own game: nothing falls through a deck that only stands in for sand where they are", () => {
+    const friend = createFriend({ ground: height, wind: windAt }), f = createFlight(SPECS.heron, { x: 3000, z: -8000, y: height(3000, -8000) + 150, heading: 1.1, speed: 0 }), hands = { x: 0, y: 0, beat: 0, fold: 0 }; Object.assign(f, { onSand: true, rest: 4, vx: 6, vz: -7 });
+    for (let n = 0; n < 60; n++) { const now = n * 100; f.rest += 0.1; f.t += 0.1; friend.hear({ ...say("heron", null, f, hands, n + 1, now), p: said as unknown as Said }, 30, now); for (let k = 1; k < 6; k++) { friend.step(now + k * 100 / 6); expect(friend.f.onSand).toBe(true); expect(friend.f.rest).toBeGreaterThan(3.9); } }
+    expect(poseWings(friend.f, friend.hands, newPose(), 5).left.fold).toBeGreaterThan(0.8); expect(friend.f.t).toBeCloseTo(f.t, 0);
+    // (And as soon as they fly off they fly.)
+    f.onSand = false; f.rest = 0; hands.beat = 1; friend.hear({ ...say("heron", null, f, hands, 100, 6000), p: { ...said, deck: null } as unknown as Said }, 30, 6000); friend.step(6100); expect(friend.f.onSand).toBe(false); expect(friend.f.power).toBeGreaterThan(0.1);
   });
   it("their feet stay where they were set on the deck, although it flies on under the open sky", () => {
     const ship = createShip(line, 0), one = newOne(1), o = { x: 0, y: 0, z: 0 }; let ox = 0, moved = 0, last: number[] | null = null, calls = 0;
