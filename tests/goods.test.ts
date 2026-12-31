@@ -151,7 +151,7 @@ describe("the ship that a way has promised", () => {
   it("takes what one has brought at the trader's table, pays there and then, and once: not again on deck, nor at the haven; and the aircraft is lighter from then on", () => {
     for (const kind of ["heron", "shrike"] as const) {
       const g = game(kind), { way, journey } = g.course, before = g.settings.deeds.loads; g.run(1, { beat: 1, y: 0.2 }); g.lands(); expect(g.course.run.eases).toBe(EASES); expect(g.trader.leads(g.f, null)!.name).toBe(T.toTable);
-      const w = g.out(); g.run(0.2); expect(g.trader.offer(w)).toBeNull(); expect(g.trader.leads(g.f, w)!.far).toBeGreaterThan(8); g.atTable(); g.run(0.1); expect(g.trader.leads(g.f, w)!.far).toBeLessThan(2.5);
+      const w = g.out(); g.run(0.2); expect(g.trader.offer(w)).toBeNull(); expect(g.trader.leads(g.f, w)!.far).toBeGreaterThan(8); g.atTable(); g.run(0.1); expect(g.trader.leads(g.f, w)).toBeNull();
       const may = g.trader.offer(w)!; expect(may.says).toBe(T.handOver); const much = onDeck(journey.cargo!); expect(much).toBeGreaterThan(0.9 * way!.pays); may.act();
       expect(journey.cargo).toBeNull(); expect(g.course.freight).toBeNull(); expect(g.course.load).toBeNull(); expect(g.f.spec).toEqual(fitted(SPECS[kind], journey)); expect(g.paid).toEqual([Math.round(g.before + much)]); expect(g.settings.record).toBe(Math.round(g.before + much)); expect(g.settings.deeds.loads).toBe(before + 1); expect(g.told.at(-1)).toContain(T.shipPaid.split("*")[0]);
       may.act(); g.run(0.2); expect(g.paid).toEqual([Math.round(g.before + much)]); /* (Nothing left to give: nobody is asked for more.) */ expect(g.trader.offer(w)).toBeNull(); expect(g.trader.leads(g.f, w)).toBeNull();

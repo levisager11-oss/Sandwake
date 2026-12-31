@@ -42,8 +42,8 @@ const BEFORE = 1.9, GREETS = 1.2;
 const TIES = 2.4, STORMS = 1500;
 /** How much better one sees with a spare lamp, where it is dark. */
 const BRIGHTER = 0.55;
-/** With goods for it: so long after the leg has begun one is told what to do, and so long after they have been handed over the storm still holds back, so that one gets off the deck (s). The mark over its deck, and over the trader's table, is so high (m). */
-const TOLD = 2.5, LIFTS = 20, MARK = 14, OVER = 3.4;
+/** With goods for it: so long after the leg has begun one is told what to do, and so long after they have been handed over the storm still holds back, so that one gets off the deck (s). The mark over its deck, and over the trader's table, is so high (m), and whoever stands so near the table needs none (m). */
+const TOLD = 2.5, LIFTS = 20, MARK = 14, OVER = 3.4, AT = 2.6;
 /** So fast the ship is moved along if the clock that all share says something else (s in a second). */
 const TUNES = 0.03;
 
@@ -199,7 +199,7 @@ export function createTrader(o: {
     get fetches() { return eases; },
     leads(seen, on) {
       if (!ship || !errand || errand.missed || !goods()) return null; const { goal } = course.run, { at: q } = ship;
-      if (trader.holds(seen)) { ship.outof(TABLE.x, 0, TABLE.z, spot); led.x = spot.x; led.y = spot.y + OVER; led.z = spot.z; led.name = T.toTable; const at = on ?? seen; led.far = Math.hypot(led.x - at.x, led.z - at.z); }
+      if (trader.holds(seen)) { ship.outof(TABLE.x, 0, TABLE.z, spot); led.x = spot.x; led.y = spot.y + OVER; led.z = spot.z; led.name = T.toTable; const at = on ?? seen; led.far = Math.hypot(led.x - at.x, led.z - at.z); if (on && led.far < AT) return null; }
       // (To the ship itself, and not to where one will meet it: that is two seconds in a hundred quicker, but then the mark hangs in the empty air beside a ship that one sees from five kilometres off.)
       else { led.x = q.x; led.y = q.y + MARK; led.z = q.z; led.name = T.theShip; led.far = Math.hypot(led.x - seen.x, led.z - seen.z); }
       led.left = Math.hypot(led.x - goal.x, led.z - goal.z); return led;

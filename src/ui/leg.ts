@@ -13,6 +13,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = "
 const clamp = (v: number, a: number, b: number): number => v < a ? a : v > b ? b : v;
 /** So near what one is led to before the haven there is no need of a mark over it any more (m). */
 const SEEN = 200;
+/** After that the haven's name stands over its mark for so much longer than at the beginning (s). */
+const AGAIN = 16;
 const far = (m: number): string => m >= 1000 ? (m / 1000).toFixed(1) + " " + T.km : Math.round(m / 10) * 10 + " " + T.m;
 
 export interface LegUi {
@@ -37,7 +39,7 @@ export function createLegUi(root: HTMLElement): LegUi {
   // The outline of the wings in the middle of the marks: it breaks up as the aircraft does.
   const beds = [...root.querySelectorAll<SVGPathElement>(".bed")];
   for (const b of beds) b.setAttribute("pathLength", "100");
-  let shownTimes = "", shownFar = "", shownHull = 1, leads = false, since = 0;
+  let shownTimes = "", shownFar = "", shownHull = 1, leads = false, since = 0, of: Run | null = null;
   // A browser lays the page out anew when `left` or `width` changes, and paints what has a shadow once more, in every
   // picture: on a warm phone that took longer than the desert. So everything here has a layer of its own and is only
   // moved, by whole quarters of a pixel, and what has not moved is not touched.
@@ -77,7 +79,8 @@ export function createLegUi(root: HTMLElement): LegUi {
       put(way, `translate3d(${quarter(at * wide)}, 0, 0) scaleX(${(1 - at).toFixed(3)})`);
       line.classList.toggle("near", run.ahead < 260);
       if (first) put(before, `translate3d(${quarter(clamp((run.whole - first.left + 1500) / all, 0, 1) * wide)}, 0, 0)`);
-      if (!!first !== leads) { line.classList.toggle("leads", leads = !!first); since = run.time; } if (run.time < since) since = 0;
+      // (From the ship on one is led to the haven: its name is there until one is in the air again.)
+      if (run !== of) { of = run; since = 0; line.classList.toggle("leads", leads = !!first); } else if (!!first !== leads) { line.classList.toggle("leads", leads = !!first); since = run.time + AGAIN; }
 
       place(x, y, front);
       // Its name for the first moments, and again when one sees it. (What one is led to before the haven always says what it is.)
