@@ -31,7 +31,7 @@ export const SHRIKE_KIT: Kit = {
   },
   soft: SOFT, legs: LEG, rams: RAMS,
   tendons: { arm: [0.26, 0.18], elbow: 0.23, hand: [0.1, 0.11], apart: 0.08 },
-  neck: NECK, jaw: JAW, seat: [0, 0.03, -1.45], nape: [0, 0.35, -1.53],
+  neck: NECK, jaw: JAW, seat: [0, 0.03, -1.45], nape: [0, 0.35, -1.53], behind: [-0.05, 2.4],
   gills: [], gape: 0, blade: [0.22, 0.44], heave: 1.1,
   loads: [{ at: [0, -0.62, 1.2], free: 0.1 }], ropes: [], darts: DARTS,
   *build(s, cells, joint) {

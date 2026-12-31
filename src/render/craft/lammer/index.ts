@@ -31,7 +31,7 @@ export const LAMMER_KIT: Kit = {
   },
   soft: SOFT, legs: LEG, rams: RAMS,
   tendons: { arm: [0.5, 0.29], elbow: 0.34, hand: [0.17, 0.17], apart: 0.12 },
-  neck: NECK, jaw: JAW, seat: [0, 0.15, -2.5], nape: [0, 0.47, -2.58],
+  neck: NECK, jaw: JAW, seat: [0, 0.15, -2.5], nape: [0, 0.47, -2.58], behind: [-0.15, 4.95],
   gills: [], gape: 0, blade: [0.34, 0.58], heave: 0.8, loads: LOADS, ropes: ROPES,
   *build(s, cells, joint) {
     buildHull(s, cells, joint);

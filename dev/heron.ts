@@ -24,7 +24,7 @@ import { makeCabin, type Cabin, type Readings } from "../src/render/cabin/kit";
 import { bringCraft, createCraft, timeCraft, type Berth, type Craft, type Model as Kind, type SailId } from "../src/render/craft";
 
 export interface Cam { az?: number; el?: number; dist?: number; fov?: number; at?: [number, number, number]; sun?: [number, number]; roll?: number }
-export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number; seat?: Partial<Omit<Readings, "pull">> & { pull?: [number, number, number]; lookX?: number; lookY?: number; fov?: number }; second?: { out?: number; taken?: boolean; yaw?: number; pitch?: number; fov?: number; sore?: number } }
+export interface Shot { pose?: Partial<WingSide> & Partial<Pose>; cam?: Cam; mode?: "full" | "shape" | "clay"; t?: number; speed?: number; ground?: number; live?: Ride; lead?: number; seat?: Partial<Omit<Readings, "pull">> & { pull?: [number, number, number]; lookX?: number; lookY?: number; /** Leaning out over the edge, -1 to 1. */ leans?: number; fov?: number }; second?: { out?: number; taken?: boolean; yaw?: number; pitch?: number; fov?: number; sore?: number } }
 
 const canvas = document.getElementById("view") as HTMLCanvasElement;
 const renderer = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -124,7 +124,7 @@ function sit(s: NonNullable<Shot["seat"]>, aspect: number): void {
   const { cabin: c } = seat!, r: Readings = { speed: 45, high: 60, strain: 0.2, seized: false, ahead: 1400, inside: 0, goal: 0.3, way: 3000, lock: 0, darts: 2, x: 0, y: 0, beat: 0, fold: 0, power: 0, phase: 0, dark: 0, tremble: 0.1, t: 1.3, ...s, pull: new Vector3(...(s.pull ?? [0, -1, 0])) };
   heron.group.add(c.group); heron.inside(true, c.apart); c.group.position.set(...c.at);
   for (let i = 0; i < 240; i++) { r.t += 1 / 60; c.update(r, 1 / 60); }
-  camera.position.set(...c.at); camera.up.set(0, 1, 0); camera.rotation.set(c.look + (s.lookY ?? 0), -(s.lookX ?? 0), 0, "YXZ");
+  camera.position.set(c.at[0] + 0.20 * (s.leans ?? 0), c.at[1] + 0.17 * Math.abs(s.leans ?? 0), c.at[2]); camera.up.set(0, 1, 0); camera.rotation.set(c.look + (s.lookY ?? 0), -(s.lookX ?? 0), 0, "YXZ");
   camera.near = 0.04; camera.fov = s.fov ?? Math.max(60, 2 * Math.atan(0.56 / aspect) * 180 / Math.PI); camera.aspect = aspect; camera.updateProjectionMatrix();
 }
 

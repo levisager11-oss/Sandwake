@@ -7,7 +7,7 @@ import { aim, frame, place, type Frame } from "../craft/frame";
 import { CAST, type Cell, type Solid } from "../craft/solid";
 import { RAMS } from "../craft/swift/wings";
 import { hanging, scale, swing, type CabinPlan, type Put, type Readings } from "./kit";
-import { bearings, clock, cut, deepOf, dial, face, facing, hang, on, round, smooth, strut, tube, whip, type Point, type Rect } from "./parts";
+import { bearings, clock, cut, deepOf, dial, face, facing, hang, on, round, smooth, stern, strut, tube, whip, type Point, type Rect } from "./parts";
 import { draw, FACE, reach, ROOT, SCALES, SPAN, TAIL, thick, VEINS } from "./swift-faces";
 
 /** A place seen under the slopes `x` (to the right) and `y` (up), `d` metres ahead. */
@@ -75,6 +75,8 @@ function* build(s: Solid, c: Cells): Generator<void> {
     for (const t of VEINS) tube(s, Array.from({ length: 9 }, (_, i) => { const p = sail(t, i / 8, 0); return other(way, [p[0] - 0.004, p[1], p[2]]); }), 0.0027, 6);
     yield;
   }
+  // Behind the seat the silk goes round over the last rib.
+  if (s.detail !== CAST) stern(s, { edge: [[0.43, -0.18, 0.39], [0.425, -0.34, 0.39], [0.4, -0.5, 0.39], [0.25, -0.61, 0.39], [0.02, -0.655, 0.39]], deep: 0.24, to: [-0.27, 0.98, 0.1], wall: { ...cellOf(FACE.silk), metres: 0.5 }, rim: c.enamel, deck: { ...cellOf(FACE.silk), metres: 0.5 }, r: 0.0072, sides: 7 });
   s.cell = c.enamel; tube(s, KEEL, (t) => 0.004 + 0.008 * Math.min(1, t * 2), 8, 0.6);
   s.cell = c.bronze; tube(s, [[0, -0.427, -1.8], [0, -0.43, -1.9], [0, -0.436, -2.02], [0, -0.45, -2.2]], (t) => [0.011, 0.012, 0.008, 0.0006][Math.round(t * 3)], 10);
   s.cell = c.canvas; whip(s, [0, -0.424, -1.72], [0, -0.427, -1.8], 0.0145, 7);

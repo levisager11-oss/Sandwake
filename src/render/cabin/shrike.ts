@@ -4,7 +4,7 @@ import { frame, lift, pitch, place, walk, type Frame } from "../craft/frame";
 import { SHEET_SIZE, type Cells } from "../craft/cells";
 import { CAST, type Solid, type Stop } from "../craft/solid";
 import { hanging, scale, swing, type CabinPlan, type Put, type Readings } from "./kit";
-import { bearings, clock, cut, dial, deepOf, facing, hand, hang, label, on, round, skin, smooth, strut, tube, whip, type Point, type Rect } from "./parts";
+import { bearings, clock, cut, dial, deepOf, facing, hand, hang, label, on, round, skin, smooth, stern, strut, tube, whip, type Point, type Rect } from "./parts";
 import { BONE, draw, HOT, kmh, metres, near, PIECE, slot, tired } from "./shrike-faces";
 
 const DEG = Math.PI / 180, { sin, cos, tan } = Math;
@@ -92,6 +92,8 @@ function* build(s: Solid, c: Cells): Generator<void> {
     for (let i = 0; i < 5; i++) for (const v of [0.034, 0.255]) rivet(s, cheek(a0 + (a1 - a0) * (0.08 + 0.21 * i), v, out));
     for (let i = 1; i < 4; i++) rivet(s, cheek(k > 0 ? a1 - 1.9 : a0 + 1.9, 0.3 + 0.13 * i, out + 0.009));
   }
+  // Behind the seat a last row of plates, cut lower, for the back has to see as well.
+  { const q = PIECE.plain, plain = { u: q.x / SHEET_SIZE, v: q.y / SHEET_SIZE, w: q.w / SHEET_SIZE, h: q.h / SHEET_SIZE, metres: 0.6 }; stern(s, { edge: [...[0, 0.2, 0.45, 0.7, 1].map((v) => cheek(99, v, 0.02)), [0, -0.79, 0.07]], deep: 0.50, dips: 0.24, to: [-0.18, 1.0, 0.2], wall: plain, rim: c.steel, deck: plain, r: 0.013 }); }
   s.cell = c.dark; s.shade = 0.5; s.glow = 0;
   skin(s, [0.5, -0.8].map((z) => [-0.5, 0, 0.5].map((x): Point => [x, -0.8, z])), 1.2, 0.8);
   s.shade = 1;

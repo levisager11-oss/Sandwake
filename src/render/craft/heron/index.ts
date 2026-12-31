@@ -34,7 +34,7 @@ export const HERON_KIT: Kit = {
   },
   soft: SOFT, legs: LEG, rams: RAMS,
   tendons: { arm: [0.3, 0.17], elbow: 0.21, hand: [0.1, 0.1], apart: 0.075 },
-  neck: [NECK.x, NECK.y, NECK.z], jaw: [JAW.x, JAW.y, JAW.z], seat: [0, 0.02, -1.45], nape: [0, 0.34, -1.53],
+  neck: [NECK.x, NECK.y, NECK.z], jaw: [JAW.x, JAW.y, JAW.z], seat: [0, 0.02, -1.45], nape: [0, 0.34, -1.53], behind: [-0.05, 2.45],
   gills: Array.from({ length: GILLS }, (_, g) => {
     const { z, angle } = gillAt(g), p = onHull(z, angle, 0.02, [0, 0, 0]), q = onHull(z, angle + 0.05, 0.02, [0, 0, 0]);
     const l = Math.hypot(q[0] - p[0], q[1] - p[1]);

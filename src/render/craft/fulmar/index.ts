@@ -31,7 +31,7 @@ export const FULMAR_KIT: Kit = {
   },
   soft: SOFT, legs: LEG, rams: RAMS,
   tendons: { arm: [0.3, 0.17], elbow: 0.2, hand: [0.08, 0.1], apart: 0.07 },
-  neck: NECK, jaw: JAW, seat: [0, 0.04, -1.4], nape: [0, 0.36, -1.48],
+  neck: NECK, jaw: JAW, seat: [0, 0.04, -1.4], nape: [0, 0.36, -1.48], behind: [-0.1, 2.95],
   gills: [], gape: 0, blade: [0.2, 0.32], heave: 0.7,
   loads: [{ at: [0, -0.62, 1.55], free: 0.1 }], ropes: [],
   *build(s, cells, joint) {

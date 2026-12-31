@@ -6,7 +6,7 @@ import { dice, type Sheets } from "../craft/paint";
 import { CAST, type Solid } from "../craft/solid";
 import { age, band, blank, degrees, marks, sign, word, type Dress, type Scale } from "./faces";
 import { hanging, scale, swing, type CabinPlan, type Put, type Readings } from "./kit";
-import { bearings, clock, cut, dial, deepOf, facing, hand, hang, label, on, round, screw, skin, smooth, strut, tube, whip, type Point, type Rect } from "./parts";
+import { bearings, clock, cut, dial, deepOf, facing, hand, hang, label, on, round, screw, skin, smooth, stern, strut, tube, whip, type Point, type Rect } from "./parts";
 
 // --- What can be read ------------------------------------------------------------------------------
 const FACE: Record<"speed" | "high" | "strain" | "way" | "storm" | "letter" | "plate", Rect> = {
@@ -121,6 +121,8 @@ function* build(s: Solid, c: Cells): Generator<void> {
     s.cell = c.bronze;
     for (const j of [1.2, 4, 6.8]) { const z = -0.72 + 0.14 * j, w = 0.4 + 0.05 * Math.min(1, j / 5); tube(s, Array.from({ length: 9 }, (_, i): Point => { const t = i / 8; return [way * (w - 0.008 + 0.035 * Math.sin(t * Math.PI) - 0.24 * t ** 4), -0.24 + 0.04 * j / 8 - 0.62 * t, z]; }), 0.0085, 8); }
   }
+  // Behind the seat the canvas goes round, and the roll of leather with it.
+  stern(s, { edge: [...Array.from({ length: 6 }, (_, i): Point => { const t = i / 5; return [0.45 + 0.035 * Math.sin(t * Math.PI) - 0.24 * t ** 4, -0.2 - 0.62 * t, 0.39]; }), [0, -0.83, 0.39]], deep: 0.34, over: [[0.46, -0.185, 0.2]], to: [-0.1, 1.12, 0.24], wall: c.canvas, rim: c.leather, deck: c.canvas, r: 0.024 });
   // The wings turn in bearings beside the cage.
   for (const way of [1, -1]) bearings(s, c, [way * (0.6 + APART), 0 - AT[1], 0 - AT[2]], 1, 0.44, [[0.4, 0.045, -0.63], [0.4, -0.235, -0.64]]);
   // Held upright, a phone shows what is below as well: boards to stand on, a wall behind the instruments, two stirrups for the feet.

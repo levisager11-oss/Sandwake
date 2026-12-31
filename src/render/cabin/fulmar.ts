@@ -9,7 +9,7 @@ import { CAST, type Solid } from "../craft/solid";
 import { draw, FACE, kmh, metres, OWN, SHELL, SHOWN, weather } from "./fulmar-faces";
 import { hanging, swing, type CabinPlan, type Put, type Readings } from "./kit";
 import { rope, sheet, timber } from "./lammer-tools";
-import { bearings, clock, facing, hang, label, on, round, smooth, strut, tube, whip, type Point, type Rect } from "./parts";
+import { bearings, clock, facing, hang, label, on, round, smooth, stern, strut, tube, whip, type Point, type Rect } from "./parts";
 
 /** The eye in the aircraft's space, behind the shoulders and over the rail; and how far out the wings stand. */
 const AT: Point = [0, 0.42, 1.9], APART = 0.8;
@@ -46,7 +46,7 @@ const HOOK: Point = [0.528, 0.24, -1.15];
 function* build(s: Solid, c: Cells): Generator<void> {
   s.home(); s.bone = 0; s.shade = 1;
   for (const way of [1, -1]) { hull(s, way); yield; }
-  timbers(s, c);
+  timbers(s, c); rear(s);
   yield;
   rig(s, c);
   yield;
@@ -58,6 +58,11 @@ function* build(s: Solid, c: Cells): Generator<void> {
   if (s.detail !== CAST) belongings(s, c);
   s.bone = 0;
   if (s.detail === CAST) { s.cell = c.dark; tube(s, [[0, -0.75, -0.9], [0, -0.7, -1.8], [0, -0.62, -2.9]], (t) => 0.4 - 0.33 * t, 8); tube(s, [[0, -0.6, 0.2], [0, -0.5, 1.4], [0, -0.35, 2.9]], (t) => 0.45 - 0.33 * t, 8); }
+}
+
+/** The transom behind the seat, and the short deck that runs from it to the tail. */
+function rear(s: Solid): void {
+  stern(s, { edge: [0, 0.18, 0.36, 0.56, 0.78, 1].map((w): Point => plank(1, w, 0.012)), deep: 0.30, to: [-0.52, 1.12, 0.2], wall: OWN.lead, rim: OWN.cedar, deck: OWN.lead, r: 0.026 });
 }
 
 /** Six planks a side, each with its upper edge inside the one above it. */

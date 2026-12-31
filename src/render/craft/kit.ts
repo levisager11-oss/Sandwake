@@ -62,6 +62,8 @@ export interface Kit {
   sores?: readonly SorePlan[]; lid?: Point;
   /** How far the floor of the cockpit lies under the hull that covers it while the glass is shut (m). */
   deep?: number;
+  /** Seen from its cabin: how high and how far back its hull begins again behind the seat (m). */
+  behind?: readonly [number, number];
   /** Rings to tie it down by: nose, tail, right and left flank. */
   hitches?: readonly Hitch[];
   /** The second seat. */

@@ -11,7 +11,7 @@ import { KESTREL } from "../../flight/spec";
 import { draw, FACE, FAN, kmh, lid, metres, OWN, RING } from "./kestrel-faces";
 import { rope } from "./lammer-tools";
 import { hanging, swing, type CabinPlan, type Put, type Readings } from "./kit";
-import { bearings, clock, cut, face, facing, hang, label, on, round, screw, skin, smooth, strut, tube, whip, type Point } from "./parts";
+import { bearings, clock, cut, face, facing, hang, label, on, round, screw, skin, smooth, stern, strut, tube, whip, type Point } from "./parts";
 
 /** The eye in the aircraft's space, and how far out the wings stand. */
 const AT: Point = [0, 0.16, 1.5], APART = 0.62;
@@ -84,6 +84,8 @@ function* basket(s: Solid, c: Cells): Generator<void> {
     yield;
   }
   if (s.detail === CAST) return;
+  // Behind the seat it is woven round in one piece.
+  stern(s, { edge: [wall(1, 0), wall(1, 0.3), wall(1, 0.8), [0, -0.97, 0.5]].map(([x, y, z]): Point => [x, y, z - 0.04]), deep: 0.26, to: [-0.24, 1.0, 0.13], wall: { u: q.x / SHEET_SIZE, v: q.y / SHEET_SIZE, w: q.w / SHEET_SIZE, h: q.h / SHEET_SIZE, metres: 0.6 }, rim: c.horn, deck: c.canvas, r: 0.025, round: 10, down: 2, sides: 5 });
   // Its front edge, and the bottom: boards for the feet, two stirrups of bent ash.
   for (const way of [1, -1]) braid(s, Array.from({ length: 11 }, (_, i): Point => other(way, wall(0, i / 10))), 0.02);
   s.cell = c.horn; s.shade = 0.75;

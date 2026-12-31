@@ -81,4 +81,11 @@ for (const [kind, plan] of Object.entries(CABINS)) describe("the cabin of the " 
       move(r, (j, f) => { put.add(j); expect(j).toBeGreaterThan(0); expect(j).toBeLessThan(plan.joints); expect(f.every(Number.isFinite)).toBe(true); }, dt);
     expect(put.size).toBe(plan.joints - 1);
   });
+  it("has no end behind one's shoulder: as far as a head turns to look back at the whale, below the rim one sees its wall", () => {
+    const g = full.geometry(), p = g.getAttribute("position").array, ix = g.index!.array, open: string[] = [];
+    // (Leaning out over the edge as src/cockpit.ts does it. Only what faces one is drawn.)
+    const seen = (o: Vector3, d: Vector3): boolean => { for (let i = 0; i < g.drawRange.count; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => new Vector3().fromArray(p, ix[i + k] * 3)), e1 = b.sub(a), e2 = c.sub(a), n = new Vector3().crossVectors(e1, e2), k = -d.dot(n); if (k < 1e-9) continue; const ao = o.clone().sub(a), t = ao.dot(n) / k, q = new Vector3().crossVectors(ao, d), u = e2.dot(q) / k, v = -e1.dot(q) / k; if (t > 0 && t < 3 && u >= -1e-3 && v >= -1e-3 && u + v <= 1.001) return true; } return false; };
+    for (const way of [1, -1]) for (const yaw of [100, 120, 140, 160, 175]) for (const down of [...(yaw > 150 ? [40] : []), ...(kind === "swift" ? [] : [52, 66])]) { /* (The Swift is open below, in front as well.) */ const a = yaw * Math.PI / 180, b = down * Math.PI / 180; if (!seen(new Vector3(0.2 * way, 0.17, 0), new Vector3(way * Math.sin(a) * Math.cos(b), -Math.sin(b), -Math.cos(a) * Math.cos(b)))) open.push(`${way * yaw}/${down}`); }
+    expect(open).toEqual([]);
+  });
 });
