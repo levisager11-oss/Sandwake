@@ -6,6 +6,7 @@ import type { Passage } from "../world/ship-way";
 import { darkOn, gap, haste, NIGHTFALL, type Danger, type Offer } from "./journey";
 import type { LoadKind, Told } from "./load";
 import { BEHIND, CALM, FASTER, RAGES, THINS } from "./moor";
+import { askOf } from "./tasks";
 
 /** A haven is known by where it stands. */
 export type Spot = [x: number, z: number];
@@ -124,7 +125,7 @@ export const burning = (f: Facts, t: number): boolean => f.flare > 0 && t >= f.f
 
 function leave(s: Shared, who: string[], at: { x: number; z: number }, from: Spot | null, to: Spot, behind: number, t: number, waits = 0, great: Great | null = null, pick = 0, danger: Danger = 0, ask = 0): void {
   const n = (s.leg?.n ?? 0) + 1;
-  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * DARES[danger].lead), haste: haste(n - 1) * hasten(danger, "friends"), began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
+  s.leg = { n, to, from, x: at.x, z: at.z, heading: Math.atan2(to[0] - at.x, -(to[1] - at.z)), gap: Math.max(LEADS, behind * DARES[danger].lead), haste: haste(n - 1) * hasten(danger, "friends", askOf(ask) === "rescue" ? "rescue" : "carry"), began: t + waits, great: great && { ...great, who: [...who] }, pick, danger, ask };
   Object.assign(s, { t, stage: "flies", come: 0, pace: 1, crew: [...who], many: who.length, came: [], downs: [], lost: [], got: {}, offers: [], until: 0, stood: 0, raged: 0, calm: 0, load: null, home: false, prey: [], ship: null } satisfies Partial<Shared>);
   if (darkOn(s.seed, n, danger)) { s.hour = NIGHTFALL; s.dawn = t; }
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CRAFTS, type Craft } from "../src/flight/spec";
 import { gateOf, tableSolid } from "../src/inside/table";
 import { footprint } from "../src/render/craft";
-import { comesHome, footOf, holds, homeStep, hullSolid, strandedAt, strandedStep, type Hull, type Mood, type Stranded } from "../src/run/stranded";
+import { comesHome, footOf, holds, homeStep, hullSolid, PATIENCE, strandedAt, strandedStep, type Hull, type Mood, type Stranded } from "../src/run/stranded";
 import { height } from "../src/world/dunes";
 import { havensNear } from "../src/world/havens";
 
@@ -29,8 +29,13 @@ describe("somebody who is fetched", () => {
     const s = waits(900, 300), told: Mood[] = [], go = (h: Hull | null, seconds: number): void => { for (let t = 0; t < seconds; t += STEP) { strandedStep(s, h, 60, world, [], STEP); if (told.at(-1) !== s.mood) told.push(s.mood); } };
     go(null, 5); expect(s.lit).toBe(-1); go(hull("heron", 3000, 300, 0, { stands: false, above: 60 }), 3); expect(told).toEqual(["sits"]);
     go(hull("heron", 1500, 300, 0, { stands: false, above: 60 }), 3); expect(told).toEqual(["sits", "stands"]); expect(s.lit).toBeGreaterThan(2); const lit = s.lit;
-    go(hull("heron", 960, 300, 0), 3); expect(s.mood).toBe("runs"); expect(holds(s, 12)).toBe(true); go(hull("heron", 980, 300, 0, { stands: false, above: 5, vx: 20 }), 2); expect(s.mood).toBe("stands"); expect(holds(s, 12)).toBe(false); expect(s.lit).toBeGreaterThan(lit);
+    go(hull("heron", 960, 300, 0), 3); expect(s.mood).toBe("runs"); expect(holds(s, 12)).toBe(true); go(hull("heron", 980, 300, 0, { stands: false, above: 5, vx: 42 }), 2); expect(s.mood).toBe("stands"); expect(holds(s, 12)).toBe(false); expect(s.lit).toBeGreaterThan(lit);
     go(hull("heron", 960, 300, 0, { taken: true }), 4); expect(s.mood).toBe("stands"); go(hull("heron", 960, 300, 0), 30); expect(s.mood).toBe("rides"); expect(holds(s, 12)).toBe(false);
+  });
+  it("the storm waits for whoever comes in to them, also while they turn round, but not for whoever flies past, far off or high over them", () => {
+    const s = waits(900, 300), on = (x: number, more: Partial<Hull>): boolean => { strandedStep(s, hull("heron", x, 300, 0, { stands: false, above: 50, ...more }), 60, world, [], STEP); return holds(s, 12); };
+    on(1700, { vx: -45 }); expect(on(1450, { vx: -45 })).toBe(false); expect(on(1300, { vx: -45 })).toBe(true); expect(on(1000, { vx: -60 })).toBe(true); expect(on(800, { vx: -45 })).toBe(false); expect(on(700, { vx: -30 })).toBe(true); expect(on(300, { vx: -30 })).toBe(false);
+    expect(on(1100, { vx: -45, above: 200 })).toBe(false); expect(on(1100, { vx: -45, taken: true })).toBe(false); s.waited = PATIENCE; expect(on(1100, { vx: -45 })).toBe(false);
   });
   it("gets out of the way of an aircraft that comes down right on top of them", () => {
     for (const kind of CRAFTS) for (let k = 0; k < 8; k++) {

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { advance, again, burning, fresh, meet, rove, setOff, stormOf, type Facts, type Great, type Shared, type Spot, LIFTS, SLOW } from "../src/run/together";
-import type { Offer } from "../src/run/journey";
+import { hasten } from "../src/run/dares";
+import { haste, type Offer } from "../src/run/journey";
+import { ASKS } from "../src/run/tasks";
 import { lead, PACE } from "../src/world/storm";
 
 const TO: Spot = [0, -9500], NEXT: Offer[] = [[-4000, -17000, 0, 0], [1000, -19000, 1, 3], [6000, -18000, 2, 1]], ways = (): Offer[] => NEXT, spotOf = ([x, z]: Offer): Spot => [x, z];
@@ -25,6 +27,11 @@ describe("a journey together", () => {
     const at = ahead(g.s, g.t); g.run(5); expect(ahead(g.s, g.t)).toBeCloseTo(at, 3); // (it waits, as it does alone)
     g.say("a", { fixed: true, vote: 2 }); g.run(3); expect(g.s.stage).toBe("haven"); g.say("b", { fixed: true, vote: 2 }); g.run(2);
     expect(g.s.stage).toBe("flies"); expect(g.s.leg!.n).toBe(2); expect(g.s.leg!.to).toEqual(spotOf(NEXT[2])); expect(g.s.leg).toMatchObject({ pick: 2, danger: 2, ask: 1 }); expect(g.s.leg!.from).toEqual(TO); expect(ahead(g.s, g.t, TO)).toBeGreaterThan(740 - 2 * PACE * 1.1); expect(g.s.came).toEqual([]);
+  });
+
+  it("on a way that asks for somebody who is stranded the storm comes more gently, for all of them, by what the keeper says of the leg", () => {
+    const paced = (ask: number): number => { const g = game(["a", "b"]), to: Offer[] = [NEXT[0], NEXT[1], [6000, -18000, 2, ask]]; g.run(5); for (const w of ["a", "b"]) g.say(w, { doing: "arrived", fixed: true, vote: 2 }); for (let i = 0; i < 40; i++) g.s = advance(g.s, g.facts, g.s.t + 0.1, () => to); expect(g.s.leg).toMatchObject({ n: 2, danger: 2, ask }); return g.s.leg!.haste; };
+    expect(paced(ASKS.indexOf("rescue"))).toBeCloseTo(haste(1) * hasten(2, "friends", "rescue"), 6); expect(paced(ASKS.indexOf("glass"))).toBeCloseTo(haste(1) * hasten(2, "friends"), 6); expect(paced(ASKS.indexOf("rescue"))).toBeLessThan(paced(ASKS.indexOf("glass")) - 0.1);
   });
 
   it("waits at the very beginning until everybody is there", () => {
