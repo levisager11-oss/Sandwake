@@ -153,16 +153,19 @@ export function createWhales(o: {
         // (It has missed one once its mouth is that far off and one gets away from it.)
         throat(pict, p); const now = hypot(p.x - f.x, p.y - f.y, p.z - f.z); if (t > 0.25 && now > away && now > 21) missed = min(1, missed + 0.15); away = now; if (t > 2.1) missed = 1; if (t > 1.2) { /* (Of what is that large one looks at the middle.) */ p.x = (p.x + pict.at[12]) / 2; p.y = (p.y + pict.at[13]) / 2; p.z = (p.z + pict.at[14]) / 2; } }
       const dx = p.x - chase.x, dz = p.z - chase.z, far = hypot(dx, dz), aside = turnTo(chase.heading, atan2(p.x - f.x, f.z - p.z)), clampTo = (v: number, a: number): number => max(-a, min(a, v)), near = max(0, min(1, (420 - far) / 160));
+      let free = 99; for (const s of [0.6, 1.2, 1.9, 2.7]) free = min(free, f.y - f.spec.stand + min(0, f.vy) * s - o.land(f.x + f.vx * s, f.z + f.vz * s));
+      const safe = max(0, min(1, (free - 4) / 5)) * (f.crashed || f.onSand ? 0 : 1);
       if (cabin) {
         // (From the seat it is one's head that turns: not farther than over one's shoulder, and up to it, for it stands over one like a tower. src/cockpit.ts turns it 1.9 times as far to the side as it is told here, and 1.6 times as far up.)
-        const sh = sin(f.heading), ch = cos(f.heading), sp = sin(f.pitch), cp = cos(f.pitch), sr = sin(f.roll), cr = cos(f.roll), ex = p.x - f.x, ey = p.y + (t > 0.3 ? 6 : 0) - f.y, ez = p.z - f.z, on = ex * sh * cp + ey * sp - ez * ch * cp, r0 = ex * ch + ez * sh, u0 = -ex * sh * sp + ey * cp + ez * ch * sp, right = r0 * cr - u0 * sr, up = u0 * cr + r0 * sr, yaw = atan2(right, on), most = t < 0 ? 0.3 : 0.65 + 1.05 * missed, seen = near * max(0, min(1, (2.9 - Math.abs(yaw)) / 0.6));
-        const high = atan2(up, hypot(on, right)), under = max(0, min(1, (0.12 - high) / 0.35)) * missed * max(0, min(1, (Math.abs(yaw) - 0.25) / 0.4));
-        // (Whoever has got away has it below them, behind the wall of the cabin: so they lean out over the edge, on the side on which it is.)
-        chase.leans = Math.sign(yaw) * under * seen; chase.glanceX = clampTo(yaw, most) / 1.9 * seen; chase.glanceY = max(-0.22 - 0.62 * under, min(0.55, high)) / 1.6 * seen; chase.round = 0; return;
+        const sh = sin(f.heading), ch = cos(f.heading), sp = sin(f.pitch), cp = cos(f.pitch), sr = sin(f.roll), cr = cos(f.roll), ex = p.x - f.x, ey = p.y + (t > 0.3 ? 6 : 0) - f.y, ez = p.z - f.z, on = ex * sh * cp + ey * sp - ez * ch * cp, r0 = ex * ch + ez * sh, u0 = -ex * sh * sp + ey * cp + ez * ch * sp, right = r0 * cr - u0 * sr, up = u0 * cr + r0 * sr, yaw = atan2(right, on), high = atan2(up, hypot(on, right)), gone = missed * safe;
+        // (Straight behind one there is no right or left: one goes on looking over the shoulder over which one has begun.)
+        if (!swung || Math.abs(yaw) < 2.4) swung = yaw < 0 ? -1 : 1; const about = Math.sign(yaw) === swung ? Math.abs(yaw) : 2 * Math.PI - Math.abs(yaw), most = t < 0 ? 0.3 : 0.65 + 1.45 * gone, over = gone * max(0, min(1, (about - 0.5) / 0.7));
+        // Whoever has got away has it below them and then behind, where the wall of the cabin is: so they lean out over the edge and look back along the hull.
+        chase.leans = swung * over * near; chase.glanceX = swung * min(about, most) / 1.9 * near * (t < 0.6 || gone > 0.05 ? 1 : 0.5); chase.glanceY = max(-0.22 - 0.30 * over, min(0.55, high)) / 1.6 * near; chase.round = 0; return;
       }
       chase.leans = 0;
       // As long as it can still catch one the view only goes a little after it: one has to see where one flies. As soon as it has missed, and nothing is in one's way for the next seconds, one looks back at it past one's own aircraft.
-      let free = 99; for (const s of [0.6, 1.2, 1.9, 2.7]) free = min(free, f.y - f.spec.stand + min(0, f.vy) * s - o.land(f.x + f.vx * s, f.z + f.vz * s)); const back = missed * max(0, min(1, (free - 4) / 5)) * (f.crashed || f.onSand ? 0 : 1);
+      const back = missed * safe;
       if (!swung || Math.abs(aside) < 2.3) swung = aside < 0 ? -1 : 1; const wide = swung * (Math.abs(aside) > 2.3 && aside * swung < 0 ? 2 * Math.PI - Math.abs(aside) : Math.abs(aside)), first = clampTo(aside * 0.6, 0.5) * max(0, min(1, (2.3 - Math.abs(aside)) / 0.5)) * (t < 0 ? 0.35 + 0.4 * max(0, 1 + t) : 1);
       if (out) { chase.glanceX = 0; chase.glanceY = max(-0.6, min(0, atan2(p.y - chase.y, max(25, far)) - chase.look)) * min(1, (3.4 - clock + blown) / 0.8); return; }
       chase.glanceX = (first + (clampTo(wide * 0.92, 2.45) - first) * back) * near; chase.round = max(chase.round, 0.86 * back); const down = atan2(p.y - chase.y, max(25, far)) - chase.look; chase.glanceY = max(-0.26 - 0.34 * back, min(0.26, down * (0.55 + 0.25 * back))) * near;

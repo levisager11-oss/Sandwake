@@ -101,7 +101,7 @@ export function createCockpit(renderer: WebGLRenderer): Cockpit {
       leans += ((calm ? 0 : chase.leans) - leans) * (1 - Math.exp(-(Math.abs(chase.leans) > Math.abs(leans) ? 3.4 : 1.8) * dt));
       const { at: seat, look, group } = cabin!;
       group.position.set(seat[0], seat[1], seat[2]);
-      eye.set(seat[0] + head.x + 0.44 * leans, seat[1] + head.y + 0.13 * Math.abs(leans), seat[2] + head.z - 0.05 * Math.abs(leans)).applyQuaternion(body);
+      eye.set(seat[0] + head.x + 0.20 * leans, seat[1] + head.y + 0.17 * Math.abs(leans), seat[2] + head.z).applyQuaternion(body);
       eye.x += s.x; eye.y += s.y + at.rise; eye.z += s.z;
       // (Standing still in the air the aircraft hangs with its nose up. The head does not: it looks down to where one could land.)
       const down = s.hang * (0.9 * clamp(at.pitch, -0.1, 0.65) + 0.13);
