@@ -30,6 +30,8 @@ export interface Subject {
   insides(): Behind[];
   /** Into a haven and once through its hall: after how long (ms) the way in was open, the pictures while it was made ready, walking about, and looking up. null: it stays shut. */
   visit(b: Behind, fly: Subject["fly"], /** Only the hall, and only walking about. */ short?: boolean): Promise<{ ready: number; making: Flown; walks: Flown; up: Flown; /** The rooms round the hall, one after the other, and a storm over the roof. */ rooms: [string, Flown][] } | null>;
+  /** Towards the graveyard of whales, over it and low between the bones, some 25 seconds: its row. */
+  yard?(fly: Subject["fly"]): Promise<string>;
   /** Onto the ship that flies, about on it and off again, some 35 seconds: its row. */
   ship?(fly: Subject["fly"]): Promise<string>;
   /** Past the whale, some 25 seconds: its row. */
@@ -56,10 +58,11 @@ function nearestWarm(land: Land | null, x: number, z: number): Haven | null {
   return null;
 }
 
-export async function measure({ stage, put, fly, visit, insides, hour, ship, whale, belly }: Subject, say: (text: string) => void): Promise<string> {
+/** `brief`: only the dunes and what is new, which takes some three minutes instead of ten. */
+export async function measure({ stage, put, fly, visit, insides, hour, yard, ship, whale, belly }: Subject, say: (text: string) => void, brief = false): Promise<string> {
   const lines: string[] = [], paced = stage.probe.pace, once: [string, () => Promise<string>][] = [];
   let at = 0;
-  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + (4 + LANDS.length * 4 + (ship ? 1 : 0) + (whale ? 1 : 0) + (belly ? 1 : 0)) + "  " + name);
+  const step = (name: string, more = false): void => say((more ? at : ++at) + " / " + ((brief ? 2 : 4 + LANDS.length * 4) + (yard ? 1 : 0) + (ship ? 1 : 0) + (whale ? 1 : 0) + (belly ? 1 : 0)) + "  " + name);
   const state = (l: Land): string => stage.numbers.lands[l];
   try {
     stage.probe.pace = false; lines.push("at " + DAY + " and " + NIGHT + " o'clock (it was " + hour(DAY).toFixed(1) + ")");
@@ -69,7 +72,7 @@ export async function measure({ stage, put, fly, visit, insides, hour, ship, wha
     put(HOME.x, HOME.z, 0.6, 150);
     step("dunes"); await fly(4);
     lines.push("L" + stage.numbers.quality + " " + stage.numbers.width + "×" + stage.numbers.height + " (it was L" + was0 + "×" + from.toFixed(2) + "), dunes " + told(await fly(8)));
-    for (const land of LANDS) {
+    for (const land of brief ? [] : LANDS) {
       const b = BEGINNINGS[land], was = state(land), out: string[] = [];
       put(HOME.x, HOME.z, 0.6 + LANDS.indexOf(land), 150); await fly(2.5);
       step(land + ", building");
@@ -98,7 +101,7 @@ export async function measure({ stage, put, fly, visit, insides, hour, ship, wha
       lines.push(land + ": " + out.join(", "));
     }
     // Past a haven of each kind, the nearest one people live in.
-    for (const land of [null, ...LANDS]) {
+    for (const land of brief ? [] : [null, ...LANDS]) {
       const c = land ? BEGINNINGS[land] : HOME, h = nearestWarm(land, c.x, c.z); if (!h) continue;
       // (Along the gorge where it hangs over one, and else straight on to the houses.)
       const heading = h.wall + (land === "canyon" ? Math.PI / 2 : 0), come = (): void => put(h.x - Math.sin(heading) * 700, h.z + Math.cos(heading) * 700, heading, land === "canyon" ? 110 : 90);
@@ -114,7 +117,7 @@ export async function measure({ stage, put, fly, visit, insides, hour, ship, wha
       }
       lines.push(out.join(", "));
     }
-    for (const b of insides()) {
+    for (const b of brief ? [] : insides()) {
       const kind = kindBehind(b); step("inside: " + kind); const v = await visit(b, fly), slow = (f: Flown): boolean => mean(f.ms) > SMOOTH, hall = !!v && [v.walks, v.up, ...v.rooms.filter(([n]) => n === "by night").map(([, f]) => f)].some(slow);
       // (Of the rooms round it only those that were slow are told of again.)
       const late = v ? v.rooms.filter(([n, f]) => !n.includes(" ") && slow(f)).map(([n]) => n) : []; if (!hall && late.length) once.push([kind + " rooms", async () => { const w = await visit(b, fly); return w ? w.rooms.filter(([n]) => late.includes(n)).map(([n, f]) => n + " " + told(f)).join(", ") : "stayed shut"; }]);
@@ -125,6 +128,7 @@ export async function measure({ stage, put, fly, visit, insides, hour, ship, wha
     // Whatever was not smooth is done once more: a phone that was busy with something else for a while is not a haven that costs too much.
     for (const [name, f] of once) { step("once more: " + name); lines.push("once more: " + name + " " + await f()); }
     // (At the very end: whatever it leaves on the graphics card can change none of the others.)
+    if (yard) { step("bones"); lines.push(await yard(fly).catch((e) => "bones: " + String(e).slice(0, 80))); }
     if (ship) { step("ship"); lines.push(await ship(fly).catch((e) => "ship: " + String(e).slice(0, 80))); }
     if (whale) { step("whale"); lines.push(await whale(fly).catch((e) => "whale: " + String(e).slice(0, 80))); }
     if (belly) { put(HOME.x, HOME.z, 0.6, 150); step("belly"); await fly(1); lines.push(await belly(fly).catch((e) => "belly: " + String(e).slice(0, 80))); }

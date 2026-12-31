@@ -30,12 +30,13 @@ import { createMoorings, type Berth } from "./render/moorings";
 import { createPlaces } from "./render/places";
 import { createBridges } from "./render/bridges";
 import { createBones } from "./render/bones";
+import { MIDDLE as BONEYARD } from "./world/bones-form";
 import { createRocks } from "./render/rocks";
 import { createTorch } from "./render/torch";
 import { createTracks } from "./render/tracks";
 import { createWading, type Foot as Footing } from "./render/wading";
 import { createStage, type Quality } from "./render/stage";
-import { DAY, type Flown, heldBy, mean, measure, nextFrame, NIGHT, SMOOTH as EVEN, STILL, type Given } from "./render/measure";
+import { DAY, type Flown, heldBy, mean, measure, told, nextFrame, NIGHT, SMOOTH as EVEN, STILL, type Given } from "./render/measure";
 import { BUSY, createRecorder } from "./render/record";
 import { createStorm } from "./render/storm";
 import { createTrails } from "./render/trails";
@@ -1333,7 +1334,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
   }
 
   /** Measures this device in the other lands (see render/measure.ts), by itself. */
-  ui.onMeasure = async (say) => {
+  ui.onMeasure = async (say, brief) => {
     const wasRunning = running !== 0, was = f;
     const wasHour = stage.time; halt(); sound.pause(true); measuring = true; stage.rest = stage.idle = false;
     const put = (at: Flight): void => { f = at; last = { ...f }; Object.assign(seen, f); chase.reset(f); };
@@ -1359,6 +1360,11 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
         },
         hour(h) { const now = stage.time; if (h === null) stage.time = shownHour = settings.hour = wasHour; else stage.time = h; return now; },
         belly: (fly) => belly.measured(fly, put),
+        async yard(fly) {
+          const { x, z } = BONEYARD, from = performance.now(), come = (far: number, up: number): void => { put(begin(x, z + far, 0, up, f.t)); course.aim(x, z, 0); };
+          come(2600, 90); await fly(0.5); const making = await fly(20, () => !bones.numbers.waiting && bones.numbers.points > 0 && performance.now() - from > 4000), ready = performance.now() - from; come(620, 70); await fly(1); const over = await fly(6), n = { ...bones.numbers }; come(260, 26); await fly(0.6); const low = await fly(5);
+          return "bones: " + (Math.max(n.triangles, bones.numbers.triangles) / 1000).toFixed(0) + "k in " + n.calls + " calls, there after " + ready.toFixed(0) + " ms, longest step " + n.worst.toFixed(1) + " ms, making " + told(making) + ", over them " + told(over) + ", low between them " + told(low);
+        },
         whale: (fly) => whales.measured(fly, put),
         ship: (fly) => trader.measured(fly, { put, f: () => f, out() { afoot = stepOut(f, footprint(kind), sands); trader.takes(afoot, f); input.walk(true); body.vacant(true); return afoot; }, in() { climbIn(); stood = null; away = 0; } }),
         insides: () => [...BUILT.flatMap((k) => { const h = openHaven(k); return h ? [h] : []; }), UNDER],
@@ -1393,7 +1399,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
           if (roomOf(h) === "dunes") { stay.gust.next = -16; stay.gust.lasts = 60; rooms.push(["storm over the roof", await round(4, 0.1)]); }
           stay.drop(); guest = null; put(sat); return { ready, making, walks, up, rooms };
         },
-      }, say) + "\n" + facts();
+      }, say, brief) + "\n" + facts();
     } finally { measuring = false; put(was); if (wasRunning) go(); }
   };
 
