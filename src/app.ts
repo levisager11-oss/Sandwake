@@ -444,6 +444,12 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     there();
   }
 
+  /** Whoever comes while the others are on their way leaves the title for where the friend is whose eyes they have until the next haven. */
+  function late(): void {
+    ui.ways.ask(null); ui.start(); input.center(); legUi.hide(); flying = true; taken = false; since = 0; beside = 0;
+    void travel(() => { const { x, z, heading, above } = company.watched?.f ?? f; return begin(x, z, heading, Math.max(45, above), f.t); }, company.hour);
+  }
+
   // --- The daily run -------------------------------------------------------------------------------
   let day = dayOf(idOf(new Date())), sites: Fallen[] = [], counting = false, tried = false; // whether this try will count, and whether it does already
   /** Is it still that day? If not, it is the new one's desert from now on; and who has come down there meanwhile. */
@@ -620,7 +626,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     within: () => { const told = stay.told?.within ?? null; return told && belly.told ? { ...told, whale: belly.told } : told; }, opens: () => allSix() && (stay.on ? !guest : !!theStair()), horn: () => { const { house, walker: w } = stay; if (!stay.on || !house || !w) { sound.signal(0, 30, 0); return; } /* (It comes in by the gate.) */ const { gate } = house.parts[0].room, { far, side } = heardFrom(house, w, gate.x, gate.y ?? 0, gate.z); sound.signal(0, 60 + 6 * far, side); }, heard: (which, far, side) => sound.signal(which, far, side),
     afoot: () => stay.told ? stay.told.foot : afoot ? trader.strolling(sayAfoot(afoot.walker, afoot.deed && afoot.done > 0 ? "mend" : "none", afoot.done), afoot)
       : company.carried ? sayAfoot({ ...seated, x: f.x, y: f.y, z: f.z, yaw: f.heading + Math.PI + gaze.yaw, pitch: gaze.pitch }, "sit", 1) : null, take: (at, hour, far, there) => void take(at, hour, far, there),
-    watch(on) { if (on) { fell = -1; ui.veil(0); alone(); } body.group.visible = !on; chase.reset(f); },
+    watch(on) { if (on) { fell = -1; ui.veil(0); alone(); } body.group.visible = !on; chase.reset(f); if (on && !flying) late(); },
     project(x, y, z) { spot3.set(x - stage.origin.x, y, z - stage.origin.z).applyMatrix4(stage.camera.matrixWorldInverse); const front = spot3.z < 0; spot3.applyMatrix4(stage.camera.projectionMatrix); return { x: spot3.x * 0.5 + 0.5, y: 0.5 - spot3.y * 0.5, front }; },
     sound(which, at) { if (at) sound.signal(which, Math.hypot(at.x - f.x, at.y - f.y, at.z - f.z), sideOf(at.x, at.z)); else sound.signal(which, 0, 0); },
     looks() {

@@ -290,9 +290,8 @@ export function createCompany(o: {
   }
   /** Through somebody's eyes, or through one's own again. */
   function look(who: Person | null): void {
-    const f = who?.friend ?? null; watching = who?.id ?? "";
-    if (!!f !== !!watched) o.watch(!!f);
-    watched = f;
+    const f = who?.friend ?? null, was = watched; watching = who?.id ?? ""; watched = f;
+    if (!!f !== !!was) o.watch(!!f);
   }
   /** Whoever flies is the best to look at, then who has come down somewhere, then who is in the haven. */
   function choose(): void {
@@ -377,7 +376,7 @@ export function createCompany(o: {
       const all = others(), busy = !!crew && crew.shared.stage !== "meets" && crew.shared.stage !== "over";
       return { line: !crew ? note : crew.strange && !all.length ? C.old : all.length ? C.with.replace("*", inRow(all.map(name))) : C.nobody, go: busy ? C.join : keeper() ? C.setOff : crew?.people.has(crew.keeper) && all.length ? C.waits.replace("*", name(crew.people.get(crew.keeper))) : "…", ready: !!crew && (busy || keeper()) };
     },
-    press() { if (!crew || !convoy) return; if (!crew.people.has(crew.keeper)) { wished = 3; return; } if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); const free = o.free(); if (free) convoy.rove(free, free.storm, free.hour); else convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else looks = true; },
+    press() { if (!crew || !convoy) return; if (!crew.people.has(crew.keeper)) { wished = 3; return; } if (crew.shared.stage === "meets" || crew.shared.stage === "over") { if (keeper()) { const { f } = o.own(); if (crew.shared.stage === "over") crew.change((q) => again(q)); const free = o.free(); if (free) convoy.rove(free, free.storm, free.hour); else convoy.begin({ x: f.x, z: f.z, heading: f.heading }); } } else if (!crew.shared.crew.includes(crew.me)) looks = true; /* (Whoever has just set out and presses once more is on their way already, and has nothing to look on at.) */ },
     step(now, dt) { convoy?.step(now, dt); },
     fallen() {
       if (!crew || !convoy) return false;
