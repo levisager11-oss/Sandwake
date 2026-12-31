@@ -10,6 +10,7 @@ import { createBillows } from "./billows";
 import { build } from "./build";
 import { createGaze } from "./gaze";
 import { createPours } from "./pours";
+import { ballOf } from "./shade.glsl";
 import { paintHide, paintPores } from "./skin";
 import { FRAGMENT, VERTEX } from "./whale.glsl";
 
@@ -27,6 +28,8 @@ export interface WhaleModel {
   readonly numbers: { triangles: number; points: number; steps: number; longest: number; bytes: number };
 }
 const { cos, sin, sqrt } = Math;
+/** Which of the rods is where in their list: four that lie side by side in each ball (see shade.glsl.ts). The head with its jaw, the breast with the fins, the belly, the tail with its fluke. */
+const AT = [0, 1, 2, 4, 5, 8, 9, 10, 11, 12, 13, 14, 3, 6, 7, 15];
 
 export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUniform>, level0: number): WhaleModel {
   const group = new Group(), knots = Array.from({ length: KNOTS }, () => new Vector4()), over = Array.from({ length: KNOTS }, () => new Vector4(0, 1, 0, 0)), skull = [new Vector3(), new Vector3(), new Vector3()], blocks = Array.from({ length: 12 }, () => new Vector4());
@@ -64,12 +67,12 @@ export function createWhaleModel(stage: LandscapeStage, sand: Record<string, IUn
       // Down, along its skin: towards its tail where its nose points up, and to both sides from where its highest line is.
       { const steep = Math.max(0, f.wy), round = sqrt(1 - steep * steep), q = round * (0.3 + 0.7 * round), l = Math.hypot(steep, q); own.uFlow.value.set(steep / l, q / l, ran, b.sheds); } own.uRoll.value = -Math.atan2(f.ay, f.uy); body.visible = true;
       // The rods that keep the light off the sand: along its line, the lower jaw, the fins, the fluke.
-      const { uRodA: A, uRodB: B, uWhaleAt } = swellUniforms, rod = (k: number, ax: number, ay: number, az: number, ra: number, bx: number, by: number, bz: number, rb: number): void => { A.value[k].set(ax, ay, az, ra); B.value[k].set(bx, by, bz, rb); }, thin = 1 - 0.55 * b.gape;
-      for (let k = 0; k + 1 < KNOTS; k++) { const p = knots[k], n = knots[k + 1]; rod(k, p.x, p.y, p.z, thickAt(k * APART) * (k < 3 ? thin : 1), n.x, n.y, n.z, thickAt((k + 1) * APART) * (k < 2 ? thin : 1)); }
-      { const c = cos(down), e = sin(down), ox = hx - origin.x, oz = hz - origin.z; rod(12, ox, hy, oz, 5.5, ox + (w[0] * c - u[0] * e) * 22, hy + (w[1] * c - u[1] * e) * 22, oz + (w[2] * c - u[2] * e) * 22, 4.2); }
-      frameAt(b, FIN.s, f); b.fins.forEach((q, k) => { const side = k ? -1 : 1, back = sin(q.sweep), out = cos(q.sweep), a0 = side * wideAt(FIN.s) * 0.8, l = FIN.long * 0.92, up = q.raise * 1.15, at = (s: number, r: number, h: number): [number, number, number] => [f.x - f.wx * s + f.ax * r + f.ux * h - origin.x, f.y - f.wy * s + f.ay * r + f.uy * h, f.z - f.wz * s + f.az * r + f.uz * h - origin.z]; rod(13 + k, ...at(2, a0, FIN.h), 2.9, ...at(2 + back * cos(up) * l, a0 + side * out * cos(up) * l, FIN.h + sin(up) * l), 1.4); });
-      frameAt(b, FLUKE.s + 5, f); rod(15, f.x - f.ax * 14 - origin.x, f.y - f.ay * 14, f.z - f.az * 14 - origin.z, 1.9, f.x + f.ax * 14 - origin.x, f.y + f.ay * 14, f.z + f.az * 14 - origin.z, 1.9);
-      const mid = knots[6]; uWhaleAt.value.set(mid.x, mid.y, mid.z, 72);
+      const { uRodA: A, uRodB: B, uRodG, uWhaleAt } = swellUniforms, rod = (k: number, ax: number, ay: number, az: number, ra: number, bx: number, by: number, bz: number, rb: number): void => { A.value[k].set(ax, ay, az, ra); B.value[k].set(bx, by, bz, rb); }, thin = 1 - 0.55 * b.gape;
+      for (let k = 0; k + 1 < KNOTS; k++) { const p = knots[k], n = knots[k + 1]; rod(AT[k], p.x, p.y, p.z, thickAt(k * APART) * (k < 3 ? thin : 1), n.x, n.y, n.z, thickAt((k + 1) * APART) * (k < 2 ? thin : 1)); }
+      { const c = cos(down), e = sin(down), ox = hx - origin.x, oz = hz - origin.z; rod(AT[12], ox, hy, oz, 5.5, ox + (w[0] * c - u[0] * e) * 22, hy + (w[1] * c - u[1] * e) * 22, oz + (w[2] * c - u[2] * e) * 22, 4.2); }
+      frameAt(b, FIN.s, f); b.fins.forEach((q, k) => { const side = k ? -1 : 1, back = sin(q.sweep), out = cos(q.sweep), a0 = side * wideAt(FIN.s) * 0.8, l = FIN.long * 0.92, up = q.raise * 1.15, at = (s: number, r: number, h: number): [number, number, number] => [f.x - f.wx * s + f.ax * r + f.ux * h - origin.x, f.y - f.wy * s + f.ay * r + f.uy * h, f.z - f.wz * s + f.az * r + f.uz * h - origin.z]; rod(AT[13 + k], ...at(2, a0, FIN.h), 2.9, ...at(2 + back * cos(up) * l, a0 + side * out * cos(up) * l, FIN.h + sin(up) * l), 1.4); });
+      frameAt(b, FLUKE.s + 5, f); rod(AT[15], f.x - f.ax * 14 - origin.x, f.y - f.ay * 14, f.z - f.az * 14 - origin.z, 1.9, f.x + f.ax * 14 - origin.x, f.y + f.ay * 14, f.z + f.az * 14 - origin.z, 1.9);
+      const mid = knots[6]; uWhaleAt.value.set(mid.x, mid.y, mid.z, 72); uRodG.value.forEach((ball, g) => ballOf(A.value, B.value, g, ball));
     },
     hide() { swellUniforms.uWhaleAt.value.w = 0; if (body) body.visible = false; },
     dispose() { body?.geometry.dispose(); material.dispose(); pours.dispose(); dust.dispose(); floats.removeFromParent(); for (const s of skins) s.dispose(); group.removeFromParent(); },

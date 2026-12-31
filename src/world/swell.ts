@@ -53,18 +53,23 @@ export function liftAt(x: number, z: number, s: Swell = swell): number {
   return v;
 }
 
-const f = (v: number): string => v.toFixed(3);
+const f = (v: number): string => v.toFixed(3), f6 = (v: number): string => v.toFixed(6);
+/** So many widths off nothing of a dent is left (less than a millimetre). And how steep a metre of the wave is at the most, and a metre of rim over a metre of width (tests/swell.test.ts looks for steeper places). */
+const NOTHING = 4.9, STEEP_WAVE = 0.075, STEEP_RIM = 1.6;
 /** The same for the graphics card, in the scene's own metres. `uSwellA`: where it is (xy), sine and cosine of its way; `uSwellB`: bend, height; of each dent `uDentA`: the same as of the wave, `uDentB`: how long, how wide, how deep, its rim. */
 export const SWELL_GLSL = /* glsl */`
 uniform highp vec4 uSwellA, uDentA[2], uDentB[2]; uniform highp vec2 uSwellB;
 float bell(float x) { return exp(-x * x); }
 float dentAt(float x, float z, vec4 A, vec4 B) {
-  float dx = x - A.x, dz = z - A.y, a0 = dx * A.z - dz * A.w, a = max(abs(a0) - B.x, 0.0), b = dx * A.w + dz * A.z, q = sqrt(a * a + b * b) / B.y * (1.0 + ${f(SLUMPS)} * sin(a0 * 0.21 + 1.1 + 1.7 * sin(b * 0.17)));
+  float dx = x - A.x, dz = z - A.y, a0 = dx * A.z - dz * A.w, a = max(abs(a0) - B.x, 0.0), b = dx * A.w + dz * A.z;
+  if (a * a + b * b > ${f(NOTHING * NOTHING)} * B.y * B.y) return 0.0;
+  float q = sqrt(a * a + b * b) / B.y * (1.0 + ${f(SLUMPS)} * sin(a0 * 0.21 + 1.1 + 1.7 * sin(b * 0.17)));
   return B.w * (1.0 + ${f(HEAPED)} * sin(a0 * 0.23 + 0.9) * sin(b * 0.19 + 2.1)) * bell((q - ${f(RIM)}) / ${f(THIN)}) - B.z * bell(q);
 }
 float waveAt(float x, float z) {
-  float dx = x - uSwellA.x, dz = z - uSwellA.y, a = dx * uSwellA.z - dz * uSwellA.w, b0 = dx * uSwellA.w + dz * uSwellA.z;
-  float t = max(-a, 0.0), b = b0 - uSwellB.x * t * t * 0.5, back = bell((b + ${f(WAVERS)} * sin(a * 0.093 + 0.7)) / ${f(WIDE)}) * bell(a / (a > 0.0 ? ${f(BROW)} : ${f(TAIL)})) * (1.0 + ${f(UNEVEN)} * sin(b * 0.33 + 1.3 * sin(a * 0.19))), fades = smoothstep(${f(WAKE[0])}, ${f(WAKE[1])}, t) * (1.0 - smoothstep(${f(WAKE[2])}, ${f(WAKE[3])}, t)), c = ${f(APART)} + ${f(PARTS)} * t;
+  float dx = x - uSwellA.x, dz = z - uSwellA.y, a = dx * uSwellA.z - dz * uSwellA.w, b0 = dx * uSwellA.w + dz * uSwellA.z, t = max(-a, 0.0), b = b0 - uSwellB.x * t * t * 0.5;
+  if (a > ${f(3.3 * BROW)} || abs(b) > ${f(3.3 * WIDE)} + 0.18 * t) return 0.0;
+  float back = bell((b + ${f(WAVERS)} * sin(a * 0.093 + 0.7)) / ${f(WIDE)}) * bell(a / (a > 0.0 ? ${f(BROW)} : ${f(TAIL)})) * (1.0 + ${f(UNEVEN)} * sin(b * 0.33 + 1.3 * sin(a * 0.19))), fades = smoothstep(${f(WAKE[0])}, ${f(WAKE[1])}, t) * (1.0 - smoothstep(${f(WAKE[2])}, ${f(WAKE[3])}, t)), c = ${f(APART)} + ${f(PARTS)} * t;
   return uSwellB.y * (back + fades * (${f(RISES)} * (bell((b - c) / ${f(RIDGE)}) + bell((b + c) / ${f(RIDGE)})) - ${f(SINKS)} * bell(b / ${f(TROUGH)})));
 }
 float swellAt(float x, float z) {
@@ -73,6 +78,35 @@ float swellAt(float x, float z) {
   if (uDentB[1].z != 0.0 || uDentB[1].w != 0.0) y += dentAt(x, z, uDentA[1], uDentB[1]);
   return y;
 }
+// How it slopes there, worked out in one go: every point of the sand near the whale asks for it, and four heights for one slope were half of what that sand cost.
+vec2 dentSlope(float x, float z, vec4 A, vec4 B) {
+  float dx = x - A.x, dz = z - A.y, a0 = dx * A.z - dz * A.w, a = max(abs(a0) - B.x, 0.0), b = dx * A.w + dz * A.z;
+  if (a * a + b * b > ${f(NOTHING * NOTHING)} * B.y * B.y) return vec2(0.0, 0.0);
+  float r = sqrt(a * a + b * b), away = 1.0 / max(r, 0.001), at = a0 * 0.21 + 1.1 + 1.7 * sin(b * 0.17), wide = 1.0 + ${f(SLUMPS)} * sin(at), gives = r * ${f(SLUMPS)} * cos(at);
+  float q = r / B.y * wide, qa = ((a0 < 0.0 ? -a : a) * away * wide + gives * 0.21) / B.y, qb = (b * away * wide + gives * 0.289 * cos(b * 0.17)) / B.y;
+  float u = a0 * 0.23 + 0.9, v = b * 0.19 + 2.1, heaps = 1.0 + ${f(HEAPED)} * sin(u) * sin(v), g = (q - ${f(RIM)}) / ${f(THIN)}, rim = B.w * bell(g), pit = 2.0 * B.z * q * bell(q) - ${f(2 / THIN)} * g * heaps * rim;
+  float sa = pit * qa + rim * ${f(HEAPED * 0.23)} * cos(u) * sin(v), sb = pit * qb + rim * ${f(HEAPED * 0.19)} * sin(u) * cos(v);
+  return vec2(sa * A.z + sb * A.w, sb * A.z - sa * A.w);
+}
+vec2 waveSlope(float x, float z) {
+  float dx = x - uSwellA.x, dz = z - uSwellA.y, a = dx * uSwellA.z - dz * uSwellA.w, b0 = dx * uSwellA.w + dz * uSwellA.z, t = max(-a, 0.0), b = b0 - uSwellB.x * t * t * 0.5, bt = uSwellB.x * t;
+  if (a > ${f(3.3 * BROW)} || abs(b) > ${f(3.3 * WIDE)} + 0.18 * t) return vec2(0.0, 0.0);
+  float l = a > 0.0 ? ${f6(1 / BROW)} : ${f6(1 / TAIL)}, u = (b + ${f(WAVERS)} * sin(a * 0.093 + 0.7)) / ${f(WIDE)}, ua = (bt + ${f6(WAVERS * 0.093)} * cos(a * 0.093 + 0.7)) / ${f(WIDE)}, p = b * 0.33 + 1.3 * sin(a * 0.19), n = 1.0 + ${f(UNEVEN)} * sin(p), m = ${f(UNEVEN)} * cos(p), e = bell(u) * bell(a * l);
+  float sa = e * (m * (0.33 * bt + 0.247 * cos(a * 0.19)) - 2.0 * n * (u * ua + a * l * l)), sb = e * (m * 0.33 - ${f6(2 / WIDE)} * n * u);
+  if (t > ${f(WAKE[0])}) {
+    float c = ${f(APART)} + ${f(PARTS)} * t, r1 = (b - c) / ${f(RIDGE)}, r2 = (b + c) / ${f(RIDGE)}, r3 = b / ${f(TROUGH)}, e1 = ${f(RISES)} * bell(r1), e2 = ${f(RISES)} * bell(r2), e3 = ${f(SINKS)} * bell(r3), k1 = ${f6(2 / RIDGE)} * r1 * e1, k2 = ${f6(2 / RIDGE)} * r2 * e2, k3 = ${f6(2 / TROUGH)} * r3 * e3;
+    float i = clamp((t - ${f(WAKE[0])}) / ${f(WAKE[1] - WAKE[0])}, 0.0, 1.0), o = clamp((t - ${f(WAKE[2])}) / ${f(WAKE[3] - WAKE[2])}, 0.0, 1.0), si = i * i * (3.0 - 2.0 * i), so = 1.0 - o * o * (3.0 - 2.0 * o), fades = si * so, slower = 6.0 * i * (1.0 - i) / ${f(WAKE[1] - WAKE[0])} * so - 6.0 * o * (1.0 - o) / ${f(WAKE[3] - WAKE[2])} * si;
+    sa += fades * (k3 * bt - k1 * (bt + ${f(PARTS)}) - k2 * (bt - ${f(PARTS)})) - slower * (e1 + e2 - e3); sb += fades * (k3 - k1 - k2);
+  }
+  return vec2(uSwellB.y * (sa * uSwellA.z + sb * uSwellA.w), uSwellB.y * (sb * uSwellA.z - sa * uSwellA.w));
+}
+// How steep all of it can be at the most: where the sun stands higher than that nothing of it throws a shadow.
+float steepest() { return uSwellB.y * ${f(STEEP_WAVE)} + (abs(uDentB[0].z) + ${f(STEEP_RIM)} * uDentB[0].w) / max(uDentB[0].y, 1.0) + (abs(uDentB[1].z) + ${f(STEEP_RIM)} * uDentB[1].w) / max(uDentB[1].y, 1.0); }
 bool swells(vec2 p) { vec2 d = p - uSwellA.xy, e = p - uDentA[0].xy, g = p - uDentA[1].xy; return uSwellB.y > 0.0 && dot(d, d) < ${f(REACH * REACH)} || uDentB[0].z * uDentB[0].z + uDentB[0].w > 0.0 && dot(e, e) < ${f(DENTED * DENTED)} || uDentB[1].z * uDentB[1].z + uDentB[1].w > 0.0 && dot(g, g) < ${f(DENTED * DENTED)}; }
-vec2 swellSlope(vec2 p) { return vec2(swellAt(p.x + 0.5, p.y) - swellAt(p.x - 0.5, p.y), swellAt(p.x, p.y + 0.5) - swellAt(p.x, p.y - 0.5)); }
+vec2 swellSlope(vec2 p) {
+  vec2 s = uSwellB.y > 0.0 ? waveSlope(p.x, p.y) : vec2(0.0);
+  if (uDentB[0].z != 0.0 || uDentB[0].w != 0.0) s += dentSlope(p.x, p.y, uDentA[0], uDentB[0]);
+  if (uDentB[1].z != 0.0 || uDentB[1].w != 0.0) s += dentSlope(p.x, p.y, uDentA[1], uDentB[1]);
+  return s;
+}
 `;

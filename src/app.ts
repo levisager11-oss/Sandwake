@@ -1267,7 +1267,8 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     bones.update(cam.x + stage.origin.x, cam.y, cam.z + stage.origin.z, stage.origin, dt); if (flying && !f.crashed) bones.visit(afoot?.walker ?? seen, !!afoot);
     indoors = afoot ? within("shelter", afoot.walker) : 0;
     torch.update(afoot && away > 0.5 ? afoot.walker : null, gloom, stage.origin, dt);
-    mood.near = clamp(mood.near + (flying && f.onSand && !f.crashed && speed < 4 ? dt : -dt) / 0.8, 0, 1);
+    // (Whoever stands on the deck of a ship has no sand before their feet, and shall not pay for it.)
+    mood.near = clamp(mood.near + (flying && f.onSand && !f.crashed && speed < 4 && !trader.holds(f) ? dt : -dt) / 0.8, 0, 1);
     mood.eyes = (1 + (torch.eyes - 1) * away) * stay.dazzled * trader.sight();
     if (torch.turned) sound.lamp(torch.turned > 0);
     arms.update(haul.arms, afoot?.walker ?? null, cam, stage.camera.quaternion, run.inside, gloom, dt);

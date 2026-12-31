@@ -5,19 +5,34 @@ import { APART, BROW, PARTS, TAIL, WIDE } from "../../world/swell";
 const f = (v: number): string => v.toFixed(4);
 /** So many rods stand for its body: twelve along its line, its lower jaw, its two fins and its fluke. */
 export const RODS = 16;
+/** They take of the sky only so near (m): four and a half times as far as the thickest of them is thick. And the ball four of them lie in. */
+const NEARS = 42;
+export function ballOf(A: readonly V4[], B: readonly V4[], g: number, out: V4): void {
+  let x = 0, y = 0, z = 0, r = 0; for (let i = g * 4; i < g * 4 + 4; i++) { x += (A[i].x + B[i].x) / 8; y += (A[i].y + B[i].y) / 8; z += (A[i].z + B[i].z) / 8; }
+  for (let i = g * 4; i < g * 4 + 4; i++) for (const q of [A[i], B[i]]) r = Math.max(r, Math.hypot(q.x - x, q.y - y, q.z - z) + q.w); out.x = x; out.y = y; out.z = z; out.w = r;
+}
+interface V4 { x: number; y: number; z: number; w: number }
 export const SHADE_GLSL = /* glsl */`
-uniform highp vec4 uRodA[${RODS}], uRodB[${RODS}], uWhaleAt; // both ends of each and how thick it is there; the middle of all, and how far it reaches (0: it is not there)
+uniform highp vec4 uRodA[${RODS}], uRodB[${RODS}], uRodG[${RODS / 4}], uWhaleAt; // both ends of each and how thick it is there; the ball four of them lie in; the middle of all, and how far it reaches (0: it is not there)
 // Share of the lamp's light (x) and of the sky's (y) that gets past it.
 vec2 pastWhale(vec3 p) {
   vec3 to = uWhaleAt.xyz - p; float on = dot(to, uLamp), off = length(to - uLamp * max(on, 0.0)); vec2 left_ = vec2(1.0);
   if (uWhaleAt.w <= 0.0 || (off > uWhaleAt.w + 12.0 && dot(to, to) > (uWhaleAt.w + 45.0) * (uWhaleAt.w + 45.0))) return left_;
   float dark = 0.0;
-  for (int i = 0; i < ${RODS}; i++) {
-    vec4 A = uRodA[i], B = uRodB[i]; vec3 e = B.xyz - A.xyz, q = A.xyz - p; float el = dot(e, uLamp), ee = max(dot(e, e), 1e-3);
-    float u = clamp((el * dot(q, uLamp) - dot(q, e)) / max(ee - el * el, 1e-3), 0.0, 1.0), r = mix(A.w, B.w, u); vec3 c = q + e * u; float t = dot(c, uLamp), soft = 0.30 + 0.011 * max(t, 0.0);
-    // (Only what stands towards the lamp: on its sunny side the sand is as bright as elsewhere, right up to its skin.)
-    left_.x = min(left_.x, mix(1.0, smoothstep(-soft, soft, length(c - uLamp * t) - r), smoothstep(-0.10 * r, 0.22 * r, t)));
-    float v = clamp(-dot(q, e) / ee, 0.0, 1.0); c = q + e * v; r = mix(A.w, B.w, v); float d = max(length(c), 0.1); dark = max(dark, min(r * r / (d * d), 1.0) * clamp(0.40 + 0.60 * c.y / d, 0.0, 1.0));
+  // (Four rods at a time lie in one ball: most of the sand has nothing to do with most of them, and asked every one all the same.)
+  for (int g = 0; g < ${RODS / 4}; g++) {
+    vec4 ball = uRodG[g]; vec3 c0 = ball.xyz - p; float far2 = dot(c0, c0), ahead = dot(c0, uLamp), r0 = ball.w + 0.4 + 0.011 * max(ahead + ball.w, 0.0);
+    bool sun = ahead > -ball.w && far2 - ahead * ahead < r0 * r0, sky = far2 < (ball.w + ${f(NEARS)}) * (ball.w + ${f(NEARS)});
+    if (sun || sky) for (int i = g * 4; i < g * 4 + 4; i++) {
+      vec4 A = uRodA[i], B = uRodB[i]; vec3 e = B.xyz - A.xyz, q = A.xyz - p; float ee = max(dot(e, e), 1e-3), qe = dot(q, e);
+      if (sun) {
+        float el = dot(e, uLamp), u = clamp((el * dot(q, uLamp) - qe) / max(ee - el * el, 1e-3), 0.0, 1.0), r = mix(A.w, B.w, u); vec3 c = q + e * u; float t = dot(c, uLamp), soft = 0.30 + 0.011 * max(t, 0.0);
+        // (Only what stands towards the lamp: on its sunny side the sand is as bright as elsewhere, right up to its skin.)
+        left_.x = min(left_.x, mix(1.0, smoothstep(-soft, soft, length(c - uLamp * t) - r), smoothstep(-0.10 * r, 0.22 * r, t)));
+      }
+      // (Four and a half times its own thickness off one no longer sees that it takes any of the sky.)
+      if (sky) { float v = clamp(-qe / ee, 0.0, 1.0), r = mix(A.w, B.w, v); vec3 c = q + e * v; float d2 = max(dot(c, c), 0.01); if (d2 < 20.25 * r * r) dark = max(dark, (min(r * r / d2, 1.0) - 0.0494) * 1.052 * clamp(0.40 + 0.60 * c.y / sqrt(d2), 0.0, 1.0)); }
+    }
   }
   left_.y = 1.0 - 0.80 * dark; return left_;
 }
@@ -37,7 +52,10 @@ vec2 turnedAt(vec2 p, float torn) {
 }
 // Whether the wave stands between a place and the lamp. lean: how the dune itself slopes there.
 float pastWave(vec2 p, vec2 lean) {
-  float flat_ = max(length(uLamp.xz), 1e-3), rise = uLamp.y / flat_, here = swellAt(p.x, p.y), free = 1.0, d = 5.0; vec2 to = uLamp.xz / flat_; float slope = dot(lean, to);
+  float flat_ = max(length(uLamp.xz), 1e-3), rise = uLamp.y / flat_; vec2 to = uLamp.xz / flat_; float slope = dot(lean, to);
+  // (Nothing here is as steep as the sun stands high, for most of the day: then there is no shadow to look for.)
+  if (rise > max(slope, 0.0) + steepest() + 0.09) return 1.0;
+  float here = swellAt(p.x, p.y), free = 1.0, d = 5.0;
   for (int i = 0; i < 6; i++) { vec2 q = p + to * d; float over = swellAt(q.x, q.y) - here + slope * d * exp(-d / 45.0) - rise * d; free = min(free, 0.5 - over / (0.7 + 0.035 * d)); d *= 1.75; }
   return clamp(free, 0.0, 1.0);
 }
