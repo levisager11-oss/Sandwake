@@ -37,7 +37,7 @@ export function chartOf(x: number, z: number, storm: number, list: readonly Way[
   const low = Math.min(1, high / 140), foot = 28 * Math.max(0.6, low), lo = Math.min(0, ...list.map(side)), hi = Math.max(0, ...list.map(side)), top = Math.max(4000, ...list.map(ahead)), back = Math.min(0, ...list.map(ahead)), most = (wide - 90) / Math.max(1, hi - lo);
   const size = Math.min((high - foot - 8 - 12 * low) / (top - back), most), aside = Math.min(size * (1 + 1.6 * (1 - low)), most), base = high - foot + back * size, mid = wide / 2 - (lo + hi) / 2 * aside;
   // (What already lies there and how much it minds a name on it: left, top, right, bottom.)
-  type Box = readonly [number, number, number, number]; const taken: { box: Box; minds: number; of?: Way["to"] }[] = [{ box: [mid - 10, base - 7, mid + 10, base + 3], minds: 1 }], about = (x0: number, y0: number, r: number, minds: number, of?: Way["to"]): void => { taken.push({ box: [x0 - r, y0 - r, x0 + r, y0 + r], minds, of }); };
+  type Box = readonly [number, number, number, number]; const taken: { box: Box; minds: number; of?: Way["to"] }[] = [{ box: [mid - 10, base - 7, mid + 10, base + 3], minds: 1 }, /* (the storm) */ { box: [0, high - foot * 0.8, wide, high], minds: 0.35 }], about = (x0: number, y0: number, r: number, minds: number, of?: Way["to"]): void => { taken.push({ box: [x0 - r, y0 - r, x0 + r, y0 + r], minds, of }); };
   const towns = list.map((w) => ({ w, px: mid + side(w) * aside, py: base - ahead(w) * size, twin: list.findIndex((o) => o.to === w.to) })); let lines = "", marks = "";
   towns.forEach(({ w, px, py, twin }, i) => {
     // (Two ways to the same haven go round it on different sides.)

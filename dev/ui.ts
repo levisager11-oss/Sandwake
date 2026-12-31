@@ -3,18 +3,21 @@
 import { createFootUi } from "../src/ui/foot";
 import { createHavenUi } from "../src/ui/haven";
 import { createCrewUi } from "../src/ui/crew";
+import { featLine, featName } from "../src/ui/feat-texts";
+import { createFreightUi } from "../src/ui/freight";
 import { createLegUi } from "../src/ui/leg";
 import { createUi } from "../src/ui";
 import { fresh } from "../src/ui/settings";
 import { lang, T } from "../src/ui/texts";
 import { C } from "../src/ui/crew-texts";
 import type { Choice, Danger, GainId, StrongId, Task, Way } from "../src/run/journey";
+import type { Freight } from "../src/run/freight";
 import type { Run } from "../src/run/run";
 import type { Offer, WareId } from "../src/run/trade";
 import type { Lack } from "../src/world/havens";
 import type { Land } from "../src/world/lands";
 
-const root = document.querySelector<HTMLElement>("#ui")!, ui = createUi(root, { ...fresh(), learned: true }), leg = createLegUi(root), haven = createHavenUi(root), crew = createCrewUi(root), foot = createFootUi(root);
+const root = document.querySelector<HTMLElement>("#ui")!, ui = createUi(root, { ...fresh(), learned: true }), leg = createLegUi(root), haven = createHavenUi(root), crew = createCrewUi(root), foot = createFootUi(root), freight = createFreightUi(root), hint = root.querySelector<HTMLElement>(".hint")!, news = root.querySelector<HTMLElement>(".news")!;
 document.documentElement.lang = lang; ui.start(); root.classList.add("day"); ui.ink(true);
 /** The longest first, as they are on this screen. */
 const longest = <K extends string>(of: readonly K[], text: (k: K) => string): K[] => [...of].sort((a, b) => text(b).length - text(a).length);
@@ -39,15 +42,28 @@ export const PLATES: { name: string; show(): void }[] = [
   { name: "landed", show() { leg.result(run, 115422, { best: 118900, name: longest(["record", "dayBest"] as const, (k) => T[k]).map((k) => T[k])[0] }, { place: NAMES[0], words: T[words], what: brought, brought: 12181, found: 2140, saved: 2800 }); } },
   { name: "crashed", show() { leg.result({ ...run, end: "torn", eaten: true } as Run, 115422, { best: 118900, name: T.dayBest }, undefined, 6); } },
   { name: "all down", show() { crew.plate({ head: C.over, havens: 6, points: 112800, best: 118900, log: [C.rescue.replace("*", "Violet").replace("#", "Yellow"), C.lostOne.replace("*", "Yellow"), C.rescue.replace("*", "Red").replace("#", "Violet")], again: () => {}, waits: "", leave() {} }); } },
+  { name: "in flight, out of the whale", show() { flies(T.whaleTook.replace("*", T[`${strong}Name`]) + ". " + T[`${strong}Text`], featName("swallowed"), T.newSails); } },
+  { name: "in flight, with an animal", show() { flies(T.animalFears, featName("asleep"), featLine("asleep")); freight.frame({ task: ANIMAL, cargo: { what: "seeds", kind: "light", worth: 900, state: 0.7 }, mood: 0.8, warns: 0, kicks: 0 } as Freight); } },
 ];
+/** What there is in flight: a line that says something, and a card for what one has earned. */
+function flies(line: string, head: string, more: string): void {
+  hint.textContent = line; hint.classList.add("on"); [...news.children].forEach((e, k) => { e.textContent = [head, more][k]; }); news.classList.add("on");
+}
 let at = 0;
-const clear = (): void => { haven.hide(); leg.hide(); crew.plate(null); foot.button(null, false); };
+const clear = (): void => { hint.classList.remove("on"); news.classList.remove("on"); freight.frame(null); haven.hide(); leg.hide(); crew.plate(null); foot.button(null, false); };
 /** `guests`: it is a haven one could climb out into, so the button for that has to have its place as well. */
-export function show(n: number, guests = false): void { clear(); at = (n + PLATES.length) % PLATES.length; root.classList.toggle("guests", guests); if (guests) foot.button("out", false); PLATES[at].show(); }
+export function show(n: number, guests = false): void { clear(); at = (n + PLATES.length) % PLATES.length; root.classList.toggle("guests", guests); if (guests) foot.button("out", false); root.classList.toggle("afoot", PLATES[at].name === "trade"); /* (One trades on foot.) */ PLATES[at].show(); }
 
+/** In flight: what lies over something else, or leaves the screen. */
+function crowded(): string[] {
+  const all = [...root.querySelectorAll<HTMLElement>(".news, .hint, .num, .wings, .freight, .leash, .corner .tag, .menu-button, .way-out, .view")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden" && Number(getComputedStyle(e).opacity) > 0.05), out: string[] = [];
+  const says = (e: HTMLElement): string => (e.textContent ?? "").trim().slice(0, 30) || "." + e.classList[0];
+  all.forEach((a, i) => { const r = a.getBoundingClientRect(); if (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight) out.push(`"${says(a)}" leaves the screen`); for (const b of all.slice(i + 1)) { const q = b.getBoundingClientRect(); if (!a.contains(b) && !b.contains(a) && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1) out.push(`"${says(a)}" lies over "${says(b)}"`); } });
+  return out;
+}
 /** What of the plate that is there cannot be read, in words; nothing: all of it can. */
 export function faults(): string[] {
-  const out: string[] = [], box = [...root.querySelectorAll<HTMLElement>(".choice, .plate")].find((e) => !e.hidden && e.offsetParent); if (!box) return ["no plate"];
+  const out: string[] = [], box = [...root.querySelectorAll<HTMLElement>(".choice, .plate")].find((e) => !e.hidden && e.offsetParent); if (!box) return news.classList.contains("on") ? crowded() : ["no plate"];
   const R = box.getBoundingClientRect(), says = (e: Element): string => `"${(e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`, px = (v: number): string => v.toFixed(0) + " px";
   const pad = getComputedStyle(root), safe = { l: parseFloat(pad.paddingLeft), r: innerWidth - parseFloat(pad.paddingRight), t: parseFloat(pad.paddingTop), b: innerHeight - parseFloat(pad.paddingBottom) };
   if (R.left < safe.l || R.right > safe.r || R.top < safe.t || R.bottom > safe.b) out.push(`the plate leaves the screen: ${[R.left, R.top, R.right, R.bottom].map(px)} of ${[safe.l, safe.t, safe.r, safe.b].map(px)}`);

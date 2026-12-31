@@ -41,4 +41,6 @@ export const RIB = BLADE + 1;
 export const sideJoints = (ribs: number): number => RIB + ribs * RIB_JOINTS;
 /** First joint of a side: 0 is right, 1 is left. */
 export const sideOf = (side: number, ribs: number): number => SIDES + side * (RIB + ribs * RIB_JOINTS);
-export const jointsFor = (ribs: number): number => SIDES + 2 * (RIB + ribs * RIB_JOINTS);
+export const jointsFor = (ribs: number, ropes = 0): number => SIDES + 2 * (RIB + ribs * RIB_JOINTS) + (ropes ? PETS : 0);
+/** The basket on its back, and the calf in it: its belly, its neck, its head, its ears, and its hind legs (pet.ts). They are numbered with one byte, and the Fulmar has two left: so they stand where there are no ropes, and with the Lammer, that has some, at the very end. */
+export const PETS = 6, petAt = (ribs: number, ropes: number): number => ropes ? jointsFor(ribs) : ROPE;

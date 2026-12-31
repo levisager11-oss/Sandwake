@@ -116,6 +116,7 @@ import { dig, FREES } from "./run/salt";
 import { CHEST, depthAt, RUNS, wading } from "./run/tide";
 import { flow, HIGH, level as levelNow, turnsAt, waterAt } from "./world/tide";
 import { isVillage } from "./world/village";
+import { createAnimal } from "./animal";
 import { createStrangers } from "./stranger";
 import { createTrader } from "./trader";
 import { createWhales } from "./whales";
@@ -276,9 +277,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     ui.ways.set(mode);
     const on = formation.awaited ?? kind, wears = worn(on);
     // (Whoever has never landed is told how to fly there instead. Those that have not been earned are there as well: a touch says what one has to do for them. But of the last sea nobody hears before they have been there.)
-    const cloths: Choice[] = (mode === "journey" || mode === "together" || mode === "free") && mine(on) && (given || settings.landed || settings.feats.done.length > 0) ? [null, ...offered(on, owns)].map((id) => ({ text: id ? featName(id) : T.ownCloth, cloth: CLOTH[id ?? on], here: id === wears, locked: !!id && !owns(id), pick() {
+    const cloths: Choice[] = (mode === "journey" || mode === "together" || mode === "free") && mine(on) && (given || settings.landed || settings.feats.done.length > 0) ? [null, ...offered(on, owns)].map((id) => ({ text: id ? featName(id) : T.ownCloth, says: id ? featLine(id) : "", cloth: CLOTH[id ?? on], here: id === wears, locked: !!id && !owns(id), pick() {
       asks = id;
-      if (!id || owns(id)) { if (id) settings.sails[on] = id; else delete settings.sails[on]; save(settings); hangar.rig(on); }
+      if (!id || owns(id)) { if (id) settings.sails[on] = id; else delete settings.sails[on]; save(settings); hangar.rig(on, true); }
       dress();
     } })) : [];
     // (With friends the one who opened the group says whether it is a journey or a free flight.)
@@ -611,7 +612,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     sound.ropes(h.groans, h.strained, dt); if (h.tore) { sound.tears(0, 0); chase.jolt(0.6); } if (h.others) sound.tears(far, side);
     if (h.knocks > 2) dust.burst(at.x, at.y - 1, at.z, Math.min(14, 3 * h.knocks));
   }
-  const towed = createTowed({ stage, course, build: (what) => places.createLoad(what), hauls, wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; } });
+  const towed = createTowed({ stage, course, build: (what) => places.createLoad(what), hauls, tell(text, seconds) { advice = text; advised = seconds; }, wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; } });
   const company = createCompany({
     root, title: root.querySelector<HTMLElement>(".title")!, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, havenUi, body: () => body, seen: () => seen,
     strand, mount, missed, ends, ready: (to) => hangar.fetch(to), grab: seize, wrecks: fallenHere, dark(then) { void veiled(1, 500).then(() => { then(); void veiled(0, 900); }); }, walker: () => afoot?.walker ?? null, tell(text) { advice = text; advised = 5.5; },
@@ -650,6 +651,9 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     drops(q) { haul.down.push(q); const m = places.createFind(q.kind).group; m.rotation.order = "YXZ"; m.rotation.set(0, -q.turn, q.tilt); m.renderOrder = 0.14; laid.set(q, m); stage.scene.add(m); }, camp: () => places.createFind("camp"), calls: (x, z) => sound.signal(2, Math.hypot(x - f.x, z - f.z), sideOf(x, z)),
     others: () => mode === "together" ? company.fleet : [], taken: () => mode === "together" && company.taken, seat: () => company.place,
   });
+
+  /** The frightened animal in its basket, and who waits for it (src/animal.ts). */
+  const animal = createAnimal({ on: () => flying, stage, sand: ((stage.parts.sand as Mesh).material as ShaderMaterial).uniforms, course, seen: () => seen, body: () => body, kind: () => kind, wind(x, z) { course.world.wind(x, height(x, z) + 2, z, seen.t, breeze); return breeze; }, tell(text, seconds) { advice = text; advised = seconds; } });
 
   // --- From within -----------------------------------------------------------------------------
   const otherView = (): void => { if (flying && !afoot && !ui.sheetOpen && cockpit.has(kind)) { settings.inside = !settings.inside; save(settings); } };
@@ -1198,7 +1202,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     const dim0 = around.land === "black" ? seen.above < 900 : around.land === "canyon" ? deepAt(seen.x, seen.y, seen.z) > 0.12 : around.land === "coast" && floorAt(seen.x, seen.z, seen.y - seen.above - seen.spec.stand) === "sea";
     if (dim0 !== onDark) { swayed += dt; if (swayed > 0.8) { onDark = dim0; swayed = 0; } } else swayed = 0;
     ui.ink(stage.time > 6.4 && stage.time < 17.9 && storm.gloom < 0.42 && !onDark);
-    chase.hangs = mode === "together" && company.tows || course.tow?.load.up && !course.run.end ? 1 : 0;
+    chase.hangs = mode === "together" && company.tows || course.tow?.load.up && course.tow.load.fate === "carried" && !course.run.end ? 1 : 0; chase.tows = chase.hangs && !cockpit.inside ? course.tow?.load ?? company.load : null;
     chase.storm = flying && !course.run.end && !afoot ? course.run.inside : 0;
     owed += dt;
     // Through a friend's eyes: one's own aircraft goes where theirs is.
@@ -1263,7 +1267,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     dust.update(trader.beside(seen, true), body.tips, world, stage, seen.t, dt);
     vents.update(seen.x, seen.z, stage.origin, seen.t, stage.dim);
     birds.update(seen.x, seen.y, seen.z, Math.hypot(seen.vx, seen.vy, seen.vz), stage.origin, seen.t, stage.time, stage.dim);
-    strangers.show(dt);
+    strangers.show(dt); animal.show(dt);
     showMoor(); showRaid(dt); whales.glance(chase, cockpit.inside); { const q = flying && !run.end ? course.freight : null; freightUi.frame(q); if (q) { for (const e of q.events) { sound.freight(e); if (e.type === "kicks") chase.jolt(0.35 * e.hard); } q.events.length = 0; } }
     { const w = afoot?.walker; tracks.update(w ?? null, stage.light, w ? stage.lit(w.x, w.y + 1, w.z) * (1 - indoors) : 0, sands.ground, stage.origin, dt); }
     // Far behind nobody will ever see them again.
@@ -1293,7 +1297,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
       goal.applyMatrix4(stage.camera.projectionMatrix);
       legUi.frame(run.free ? null : run, goal.x * 0.5 + 0.5, 0.5 - goal.y * 0.5, front, mark ? mark.name : course.way?.to.name, mark ? Math.hypot(mark.x - (up ? afoot!.walker : seen).x, mark.z - (up ? afoot!.walker : seen).z) : undefined);
     }
-    ui.looks = !!company.watched; if (atBoard) { atBoard = false; root.classList.remove("playing"); stonesUi.show(null); }
+    ui.looks = !!company.watched || !!course.freight; /* (Whoever has something on board that minds is not taught how to fly.) */ if (atBoard) { atBoard = false; root.classList.remove("playing"); stonesUi.show(null); }
     ui.frame(seen, input, dt || real, still ? facts() : "", flying && !run.end ? teaching.now && !(afoot && advised > 0) ? teaching.line(input.source) : advised > 0 ? advice : !settings.landed && run.left < 1100 ? T.hintLand : "" : "");
     ui.got(flying ? teaching.got : null);
     if (flying) dayOn();
@@ -1431,7 +1435,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     /** For checks: looks at another aircraft, as a swipe does. */
     choose: formation.choose,
     cockpit,
-    company, visitors: friendsIn, trader, strangers,
+    company, visitors: friendsIn, trader, strangers, animal,
     get teaching() { return teaching.now; }, darts, get mode() { return mode; }, travel, pickWay, teach, get afoot() { return afoot; }, berths, get body() { return body; }, climbOut, climbIn, stay, onGuest: (kind: Kind = "dunes") => ui.onGuest(kind), get guest() { return guest; }, guestAt, gateOf, havens: havensNear, places, bones, placeIn, get arms() { return haul.arms; }, lift(k: "part" | "cargo" | "rare" | null): void { haul.arms = k; },
     /** For checks: the hands of the pilot who flies the title, on the way to the goal. */
     steer(): void { const g = course.run.goal; autopilot(f, course.world, input.controls, nearest, Math.atan2(g.x - f.x, -(g.z - f.z))); },
