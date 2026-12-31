@@ -989,7 +989,7 @@ export function createApp(canvas: HTMLCanvasElement, root: HTMLElement) {
     // Between two legs nobody steers: it stands on its table, or flies by itself.
     const { run, world } = course;
     if (run.end === "landed") hands.x = hands.y = hands.beat = hands.fold = 0;
-    else if (taken && !(mode === "together" && (ui.menu.isOpen || map.isOpen))) { Object.assign(hands, input.controls); hands.pulls = undefined; if (input.aiming) steer(trader.beside(f), input.aim, hands); if (afoot) hands.x = hands.y = hands.beat = hands.fold = 0; } else { hands.pulls = undefined; Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward)); }
+    else if (taken && !(mode === "together" && (ui.menu.isOpen || map.isOpen))) { Object.assign(hands, input.controls); hands.pulls = undefined; if (input.aiming) steer(trader.beside(f), input.aim, hands, eye, world.ground); if (afoot) hands.x = hands.y = hands.beat = hands.fold = 0; } else { hands.pulls = undefined; Object.assign(hands, autopilot(f, keepsOut(f) ? lidded : world, auto, nearestStone, toward)); }
     if (mode === "together") company.step(performance.now(), STEP);
     if (afoot && !run.end) { afoot.caught = course.stand(afoot.walker, afoot.caught, stay.on || indoors > 0.5 || mode === "together" && company.sheltered(afoot.walker), STEP); tore ||= (course.moor?.torn ?? -1) >= 0; }
     // Sitting in it while the ropes hold: the storm rolls over, until the wings beat.

@@ -125,7 +125,7 @@ export function createShip(line: Passage, began: number): Ship {
         const least = 5 * smooth(0.9 * r, 1.4 * r, far); if (on < least) { const q = (least - on) * (1 - Math.exp(-2.5 * out * dt)); g.vx += px / far * q; g.vz += pz / far * q; }
         hands.x = clamp(hands.x - 1.2 * out * Math.atan2(off, Math.max(6, on)), -1, 1);
         // Slow beside a ship is often slower than wings can carry, most of all from ahead: its braking beats hold it up until the deck is under it.
-        g.vy += HOLDS * GRAVITY * Math.max(f.stalled, 1 - (f.speed / f.spec.stall) ** 2) * out * dt;
+        g.vy += HOLDS * GRAVITY * Math.max(f.stalled, 1 - (f.speed / f.spec.stall) ** 2) * out * (1 - f.hang) * dt; // (one that stands still in the air is held by its own wings)
       }
       // (Whoever is not helped stays, to the last digit, where they are.)
       if (k > 0 || f.onSand) back(f); else { f.departs = g.departs; f.idle = g.idle; f.held = g.held; }

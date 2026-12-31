@@ -18,6 +18,15 @@ function hurt(f: Flight, harm: number): number {
   return harm;
 }
 
+/** One that stands still in the air touches a wall as a falcon does its ledge: with claws and wingtips, and pushes itself off. So gentle that must be (m/s: faster than it is let down it is no more than that), and so quick it moves away (m/s); and from a tip on which it cannot stand it slips down to one side. */
+const GENTLE = 7.5, OFF = 1.3, SLIPS = 3;
+function pushOff(f: Flight, into: number): void {
+  const more = into + OFF; f.vx += at.nx * more; f.vy += at.ny * more; f.vz += at.nz * more; f.strayX = f.strayY = f.strayZ = 0;
+  if (at.ny > 0.5) { const l = Math.hypot(at.nx, at.nz), flat = l < 0.05; f.vx += SLIPS * (flat ? Math.sin(f.heading) : at.nx / l); f.vz += SLIPS * (flat ? -Math.cos(f.heading) : at.nz / l); }
+  const v = Math.hypot(f.vx, f.vy, f.vz), q = Math.min(1, 4 / Math.max(v, 1e-6)); f.vx *= q; f.vy *= q; f.vz *= q; // (between two walls each would throw it at the other)
+  if (hurt(f, 1)) f.events.push({ type: "scrape", hard: 0.5 + 0.3 * into });
+}
+
 export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
   const { sturdy } = f.spec, body = BODY * bodyOf(f.spec);
   out.harm = 0;
@@ -25,8 +34,9 @@ export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
   out.side = -(at.nx * Math.cos(f.heading) + at.nz * Math.sin(f.heading));
   if (f.crashed || out.near > f.spec.span) return out;
   if (at.d < body) {
-    const into = -(f.vx * at.nx + f.vy * at.ny + f.vz * at.nz), push = body - at.d;
+    const into = -(f.vx * at.nx + f.vy * at.ny + f.vz * at.nz), hung = f.hang > 0.5 && into < GENTLE, push = hung ? Math.min(0.5, body - at.d) : body - at.d;
     f.x += at.nx * push; f.y += at.ny * push; f.z += at.nz * push;
+    if (hung) { if (into > 0) pushOff(f, into); return out; }
     if (into > 13 * sturdy) {
       f.crashed = true; f.vx = f.vy = f.vz = 0;
       f.events.push({ type: "crash", hard: into });
@@ -48,7 +58,7 @@ export function touchRock(f: Flight, nearest: Nearest, out: Touch): Touch {
   for (const side of [-1, 1]) {
     nearest(f.x + rx * reach * side, f.y + ry * reach * side, f.z + rz * reach * side, at);
     if (at.d >= 0) continue;
-    const v = f.speed;
+    const v = f.speed, into = -(f.vx * at.nx + f.vy * at.ny + f.vz * at.nz); if (f.hang > 0.5 && into < GENTLE) { const by = Math.min(0.5, -at.d); f.x += at.nx * by; f.y += at.ny * by; f.z += at.nz * by; if (into > 0) pushOff(f, into); break; }
     f.x -= rx * at.d * -side; f.z -= rz * at.d * -side;
     // (A light one is thrown about by it, a heavy one hardly.)
     const thrown = 1 / bodyOf(f.spec);

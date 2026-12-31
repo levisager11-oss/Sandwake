@@ -7,7 +7,8 @@ import type { Controls, Vec3, World } from "../core/types";
 import { GRAVITY as G, NEUTRAL, sizeOf, type Hangs, type Spec, type Tuning } from "./spec";
 
 export type Happening =
-  | { type: "beat"; power: number }
+  /** `still`: how far the wings that beat have gone over into the small quick beats of one that stands still in the air (0 to 1). */
+  | { type: "beat"; power: number; still?: number }
   | { type: "seize" } | { type: "free" }
   | { type: "touch"; hard: number }
   | { type: "scrape"; hard: number }
@@ -38,6 +39,8 @@ export interface Flight {
   departs: boolean; idle: number;
   /** How far its wings have gone over into the small quick beats that hold it on the spot, 0 to 1: only where the spec knows of that. And it has just left the ground, to fly off and not to hang there. */
   hang: number; leaps: boolean;
+  /** Standing still in the air: how far it has been carried away from the spot where it stands (m). It goes back there. */
+  strayX: number; strayY: number; strayZ: number;
   /** How far one hears it, 0 to 1: beating low over the ground is loud, gliding is not, and hanging hardly is. */
   loud: number;
   /** When rock last did it harm (s): one touch counts once, however long it scrapes along. */
@@ -71,7 +74,7 @@ export function createFlight(spec: Spec, at: Start): Flight {
     x: at.x, y: at.y, z: at.z,
     vx: Math.sin(at.heading) * c, vy: at.speed ? Math.sin(p) * at.speed : 0, vz: -Math.cos(at.heading) * c,
     heading: at.heading, pitch: at.speed ? p : 0, roll: 0, headingRate: 0, pitchRate: 0, rollRate: 0,
-    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, alights: 0, departs: false, idle: 0, hang: 0, leaps: false, loud: 0, sore: -9,
+    power: 0, fold: 0, phase: 0, strain: 0, seized: false, settle: 0, settling: 0, held: 0, alights: 0, departs: false, idle: 0, hang: 0, leaps: false, strayX: 0, strayY: 0, strayZ: 0, loud: 0, sore: -9,
     speed: at.speed, climb: 0, above: 100, load: 1, stalled: 0, dropped: 0, lift: 0,
     onSand: false, rest: 0, cushion: 1, burden: 1, crashed: false, events: [],
   };
@@ -92,7 +95,8 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   if (f.crashed) return;
   const s = f.spec, tune = f.tuning, told = f.events.length;
   f.t += dt;
-  const x = clamp(hands.x, -1, 1), y = clamp(hands.y, -1, 1);
+  // (Out of standing still it sets off level, however far down the stick is: that has only said that it shall go.)
+  const x = clamp(hands.x, -1, 1), y = clamp(hands.y, s.hangs && f.leaps && !f.onSand ? 0 : -1, 1);
   world.wind(f.x, f.y, f.z, f.t, wind);
   // Long wings catch rising air from far and wide. (Only so much of it: the storm would throw them out of the picture.)
   if (wind.y > 0) wind.y += (s.soar - 1) * Math.min(wind.y, 11);
@@ -101,7 +105,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   f.lift = wind.y;
 
   // --- The wings ---------------------------------------------------------------------------
-  const wantFold = clamp(hands.fold, 0, 1);
+  const wantFold = s.hangs && f.hang > 0.4 && f.above < s.hangs.room ? 0 : clamp(hands.fold, 0, 1); // (low down one that stands still would fall like a stone: folding, it only comes down faster)
   // They close in a third of a second and open a little slower: the air has to catch them.
   f.fold = ease(f.fold, wantFold, (wantFold > f.fold ? 9 : 6) * s.nimble, dt);
   const wantPower = f.seized ? 0 : clamp(hands.beat, 0, 1) * (1 - wantFold);
@@ -116,7 +120,7 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   if (work > 0) {
     const before = f.phase;
     f.phase += dt * (hangs ? mix(s.rate + (s.rateFull - s.rate) * work, hangs.rate, f.hang) : s.rate + (s.rateFull - s.rate) * work);
-    if (f.phase >= 1) { f.phase -= 1; if (work > 0.1) f.events.push({ type: "beat", power: work * (1 - 0.8 * f.hang) }); }
+    if (f.phase >= 1) { f.phase -= 1; if (work > 0.1) f.events.push(f.hang > 0 ? { type: "beat", power: work * (1 - 0.8 * f.hang), still: f.hang } : { type: "beat", power: work }); }
     else if (before < 0.5 && f.phase >= 0.5 && f.power < 0.1) f.power = 0;
   }
   const spread = 1 - f.fold;
@@ -163,7 +167,6 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   const carry = V * V * area / (s.stall * s.stall) + f.power * s.hover * (1 - smooth(12, 30, V));
   f.stalled = ease(f.stalled, f.onSand ? 0 : (1 - smooth(0.75, 1.25, carry)) * (1 - f.fold) * (1 - f.hang), 6, dt);
   nose = Math.min(nose, 0.9 - (1.5 + 0.4 * snap) * f.stalled);
-  // (Out of standing still it sets off level, however far down the stick is.)
   if (hangs) { if (f.leaps && f.power > 0.3) nose = Math.max(nose, 0); nose = mix(nose, still.pitch, f.hang); }
 
   // Close to the sand a light hand helps over the next slope, unless the pilot means to go down.
@@ -247,43 +250,51 @@ export function step(f: Flight, hands: Controls, world: World, dt: number): void
   for (let i = told; i < f.events.length; i++) { const e = f.events[i]; if (e.type === "touch" || e.type === "scrape" || e.type === "crash") f.loud = Math.max(f.loud, clamp(e.hard / 9, 0, 1)); }
 }
 
+/** A thumb that rests on the stick trembles, and means nothing by it. */
+const leans = (v: number): number => Math.abs(v) < 0.06 ? 0 : clamp(v, -1, 1);
 /** What the wings of one that hangs in the air make of the stick: the push on it (m/s²), how it is held (radians), and how it turns (rad/s). */
 const still = { x: 0, y: 0, z: 0, roll: 0, pitch: 0, turn: 0 };
 /**
  * Standing still in the air, as a falcon does in the wind. There is no button for it: whoever is slow and beats comes to hang, and whoever holds the nose well up while the wings beat
- * rears up against the air until they are slow. Then the stick no longer flies but leans: aside it drifts, farther over it turns; nose down it goes ahead, and all the way down off into
- * flight; nose up it rises. Wings that rest let it down like a feather as long as it is low; higher up it tips over and glides away. `helped`: how firmly the helping hand of a landing place has it.
+ * rears up against the air until they are slow; begun in earnest, it goes on to its end by itself. Then the stick no longer flies but leans: aside it drifts, farther over it turns; nose
+ * down it goes ahead, nose up it rises, and with nothing but the beat it stands where it is, on the very spot. Only two things take it off into flight: the nose all the way down, and
+ * folded wings where there is room to fall. Wings that rest let it down like a feather, from wherever it hangs. `helped`: how firmly the helping hand of a landing place has it.
  */
 function hover(f: Flight, h: Hangs, hands: Controls, helped: number, dt: number): void {
-  const x = clamp(hands.x, -1, 1), y = clamp(hands.y, -1, 1), pull = hands.pulls ?? y, spins = hands.pulls === undefined ? 0 : hands.spins ?? 0, open = hands.fold < 0.3, beats = hands.beat > 0.15 && open && !f.seized;
+  const x = leans(hands.x), y = leans(hands.y), pull = hands.pulls ?? y, spins = hands.pulls === undefined ? 0 : hands.spins ?? 0, hung = f.hang > 0.4, folds = hands.fold >= 0.3, open = !folds || hung && f.above < h.room, beats = hands.beat > 0.15 && !folds && !f.seized;
   // The wind it can hold out against is as good as none; it goes along with the rest.
   const blows = Math.hypot(wind.x, wind.z), rest = blows > h.wind ? 1 - h.wind / blows : 0, up = Math.max(0, Math.abs(wind.y) - 0.5 * h.wind) * Math.sign(wind.y);
-  const vx = f.vx - wind.x * rest, vy = f.vy - up, vz = f.vz - wind.z * rest, v = Math.hypot(vx, vz), fast = Math.hypot(v, 0.7 * vy), hung = f.hang > 0.4;
-  // It is on its way off: from the ground by beating alone, or out of the air with the nose down, or let go of high up.
+  const vx = f.vx - wind.x * rest, vy = f.vy - up, vz = f.vz - wind.z * rest, v = Math.hypot(vx, vz), fast = Math.hypot(v, 0.7 * vy);
+  // It is on its way off: from the ground by beating alone, or out of the air with the nose all the way down. (Without a beat only where there is some air below it, or it would not get far.)
   if (f.onSand) { if (f.hang < 0.2) f.leaps = true; }
-  else if (hung) { if (y < -0.6 || !beats && f.above > h.low) f.leaps = true; else if (beats && y > -0.3) f.leaps = false; }
+  else if (hung) { if (y < -0.6 && (beats || f.above > h.off)) f.leaps = true; else if (y > -0.3 && (fast < 9 || beats && pull > 0.4)) f.leaps = false; } // (once it has gathered way only the nose up holds it back)
   else if (beats && pull > 0.55 || f.speed > 24 && y > -0.3 || f.speed > 36) f.leaps = false;
   // (The faster it still is the more of its way it shoots up first, as the others do.)
-  const rears = beats && pull > (hung ? 0.4 : 0.62) && Math.abs(f.roll) < 0.7 ? 1 - smooth(48, 68, f.speed) : 0;
-  const on = !f.onSand && open && (f.leaps ? hung && fast < h.to : beats ? (rears > 0 || fast < (hung ? h.to : h.from)) && (hung || helped < 0.3) : f.hang > 0.15 && fast < h.to + 4);
+  const rears = beats && (pull > (hung ? 0.4 : 0.62) || f.hang > 0.9) && Math.abs(f.roll) < 0.7 ? 1 - smooth(48, 68, f.speed) : 0;
+  const on = !f.onSand && open && (f.leaps ? hung && fast < (beats ? h.to : 22) : beats ? (rears > 0 || fast < (hung ? h.to : h.from)) && (hung || helped < 0.3) : f.hang > 0.15 && fast < h.to + 4);
   f.hang = ease(f.hang, !on ? 0 : beats && !f.leaps && fast > h.to ? rears : 1, !on ? 4.5 : fast < h.to ? 5 : 1.8, dt); if (f.hang < 0.002) f.hang = 0;
-  if (!f.hang) return;
+  if (!f.hang) { f.strayX = f.strayY = f.strayZ = 0; return; }
 
   const s = Math.sin(f.heading), c = Math.cos(f.heading), down = Math.max(0, -y), much = Math.abs(x);
-  const ahead = f.leaps ? 24 : h.ahead * Math.min(1, down / 0.6) * (beats ? 1 : 0.6), aside = Math.sign(x) * h.aside * (much < 0.55 ? much / 0.55 : 1 - 0.75 * (much - 0.55) / 0.45);
+  // (Let down, it goes nowhere fast any more on the last metres: its feet shall not strike a slope.)
+  const slowly = beats ? 1 : 0.3 + 0.7 * smooth(0.5, 5, f.above), ahead = f.leaps ? 24 : h.ahead * Math.min(1, down / 0.6) * (beats ? 1 : 0.6) * slowly, aside = Math.sign(x) * h.aside * slowly * (much < 0.55 ? much / 0.55 : 1 - 0.75 * (much - 0.55) / 0.45);
+  // Nobody holds the stick: here it stands. Whatever carries it off it goes back from. (While it is still coming to a stop, or is thrown aside by a blow, there is no such place yet; and none in a storm.)
+  const stands = hung && !f.leaps && !rest, stays = stands && aside === 0 && ahead === 0 && v < 1.6, lazy = 1 - Math.max(f.power, clamp(hands.beat, 0, 1)), level = stands && beats && lazy < 0.03 && y >= 0 && y < 0.02 && Math.abs(vy) < 1.6;
+  if (stays) { f.strayX += f.vx * dt; f.strayZ += f.vz * dt; } else f.strayX = f.strayZ = 0;
+  if (level) f.strayY += f.vy * dt; else f.strayY = 0;
   // (Low over the ground it keeps a little air below its feet as long as it beats.)
   if (!beats && !f.leaps) f.settling = Math.max(f.settling, f.hang);
-  let rise = beats ? h.climbs / f.burden * Math.max(0, y) - 2.4 * (1 - Math.max(f.power, clamp(hands.beat, 0, 1))) + 1.6 * Math.max(0, 1.6 - f.above)
-    : f.leaps ? -Math.min(5, 0.3 * f.above) : -Math.min(6.5, h.sinks + h.sinksMore * f.above) * (f.seized ? 1.7 : 1) * (1 - 0.35 * Math.max(0, y) + down);
+  let rise = beats ? h.climbs / f.burden * Math.max(0, y) - 2.4 * lazy + 1.6 * Math.max(0, 1.6 - f.above) - 1.4 * f.strayY
+    : f.leaps ? -Math.min(5, 0.2 * Math.max(0, f.above - 12)) : -Math.min(6.5, (h.sinks + h.sinksMore * f.above) * (f.seized ? 1.7 : folds ? 1.5 : 1) * (1 - 0.35 * Math.max(0, y) + (hands.pulls === undefined ? 0.4 * down : -2 * down))); // (whom the mouse leads to a place comes down more slowly meanwhile, to be there when its feet are)
   // It is never quite still.
-  const sway = 0.2 * Math.sin(f.t * 1.3), wx = s * ahead + c * (aside + sway), wz = -c * ahead + s * (aside + sway); if (beats) rise += 0.16 * Math.sin(f.t * 1.9 + 1);
+  const sway = 0.07 * Math.sin(f.t * 1.3), wx = s * ahead + c * (aside + sway) - 1.4 * f.strayX, wz = -c * ahead + s * (aside + sway) - 1.4 * f.strayZ; if (beats) rise += 0.08 * Math.sin(f.t * 1.9 + 1);
   // (To a landing place the helping hand leads it, and the wings only bear it: until its feet are nearly there.)
-  const own = beats ? 1 : 1 - helped * smooth(2, 6, f.above), most = 7.5 + 0.2 * Math.max(0, v - 10);
-  let px = (wx - vx) * 2.2, pz = (wz - vz) * 2.2; const p = Math.hypot(px, pz); if (p > most) { px *= most / p; pz *= most / p; }
+  const own = beats ? 1 : 1 - helped * smooth(2, 6, f.above), most = 11 + 0.25 * Math.max(0, v - 10);
+  let px = (wx - vx) * 2.6, pz = (wz - vz) * 2.6; const p = Math.hypot(px, pz); if (p > most) { px *= most / p; pz *= most / p; }
   still.x = px * own; still.z = pz * own; still.y = clamp((rise - vy) * 3.2, -9, 11) * own;
   // It leans where it is pushed, and into the wind; the body hangs a little below the wings.
   const fore = still.x * s - still.z * c, over = still.x * c + still.z * s, wf = wind.x * s - wind.z * c, wo = wind.x * c + wind.z * s;
-  still.pitch = 0.27 - 0.05 * fore + 0.012 * clamp(wf, -h.wind, h.wind); still.roll = 0.045 * over + 0.14 * (x + spins) - 0.012 * clamp(wo, -h.wind, h.wind);
+  still.pitch = 0.27 - 0.05 * clamp(fore, -13, 13) + 0.012 * clamp(wf, -h.wind, h.wind); still.roll = 0.045 * over + 0.14 * (x + spins) - 0.012 * clamp(wo, -h.wind, h.wind);
   still.turn = h.turns * (Math.sign(x) * Math.max(0, (much - 0.35) / 0.65) ** 1.3 + spins);
 }
 
