@@ -50,6 +50,14 @@ describe("landing on a ship that flies", () => {
     for (const line of LINES) for (const from of [0, 90, 180, 270]) { const c = comes(kind, line, from), r = lands(c); told.push(`${from}°: ${r.seconds.toFixed(0)} s, touch ${r.hard.toFixed(1)}`); expect(r.ok, kind + " from " + from).toBe(true); expect(r.hull).toBe(1); expect(r.hard).toBeLessThan(5); expect(r.seconds).toBeLessThan(25); }
     console.log(kind + " " + told.join(", "));
   });
+  it("whoever pulls the nose up and turns over the deck, as many do, comes down on it whole, too: what a wingtip touches at a walking pace costs nothing", () => {
+    // Keys, and no more sense than anybody has who sees it for the first time: towards it, nose up from forty metres on, and a beat when it falls.
+    let sum = 0; const told: string[] = []; for (const kind of CRAFTS) for (const from of [0, 90, 180, 270]) for (const off of [-12, 0, 12]) {
+      const c = comes(kind, LINES[0], from, 240, 26, 32, 40, off), r = lands(c, (f, ship) => { const h = quiet(), s = ship.at, dx = s.x + s.vx - f.x, dz = s.z + s.vz - f.z, far = Math.hypot(dx, dz), turn = Math.atan2(Math.sin(Math.atan2(dx, -dz) - f.heading), Math.cos(Math.atan2(dx, -dz) - f.heading)), up = of(ship, f).up, roll = clamp(turn * 1.8 - f.headingRate * 0.4, -0.7, 0.7); h.x = f.roll < roll - 0.07 ? 1 : f.roll > roll + 0.07 ? -1 : 0; if (far < 38) { h.y = 1; if (up < 1.5 && f.climb < -3) h.beat = 1; } else { const want = 4 + 0.1 * far; if ((want - up) * 0.25 > f.vy + 0.6) h.y = 1; else if ((want - up) * 0.25 < f.vy - 2.5) h.y = -1; if (up < want - 1 || f.speed < 17) h.beat = f.strain < 0.95 ? 1 : 0; } return h; });
+      told.push(`${kind} ${from} ${off}: ${r.seconds.toFixed(0)} s, touch ${r.hard.toFixed(1)}, hull ${r.hull.toFixed(2)}`); expect(r.ok, told.at(-1)).toBe(true); expect(r.hull, told.at(-1)).toBeGreaterThan(0.75); sum += r.hull;
+    }
+    expect(sum / told.length, "on average: before it was 0.88, and 0.30 at the worst").toBeGreaterThan(0.95);
+  }, 60000);
   it("where a friend stands already one is led down beside them", () => {
     const told: string[] = [];
     for (const kind of CRAFTS) for (const from of [0, 90, 180, 270]) for (const aside of from === 90 ? [4] : from === 270 ? [-4] : [-4, 4]) { const c = comes(kind, LINES[0], from); c.ship.aside = aside; const r = lands(c), p = of(c.ship, c.f); told.push(`${kind} ${from}° ${p.right.toFixed(1)}`); expect(r.ok, `${kind} from ${from}, ${aside}`).toBe(true); expect(r.hull, `${kind} from ${from}, ${aside}`).toBe(1); }

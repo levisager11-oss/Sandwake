@@ -64,6 +64,8 @@ const OVER = 40;
 const AWAY = 0.45;
 /** One is led to the middle of the deck, which is kept free, so far ahead or astern of the very middle at the most; and over what stands before and behind it one comes in higher by so much (m). */
 const LEADS_TO = 0.5, OVER_WARES = 2;
+/** Whoever is no faster than this against the ship (m/s) is about to set their feet on its deck: a wingtip that touches a crate or a rail then costs nothing, and does not throw anybody up again. */
+const STEPS = 6;
 /** From so far off all that sticks out from the deck is asked for: the wings above all (m). */
 const REACH = 92;
 
@@ -145,7 +147,7 @@ export function createShip(line: Passage, began: number): Ship {
     bump(f, touch) {
       to(f.t); if (f.crashed || Math.hypot(f.x - at.x, f.z - at.z) > REACH || Math.abs(f.y - at.y) > 60) return;
       // (Whoever stands there stands there, whatever may lie under a wing. And a wing that comes up to meet one strikes harder than one that gives way.)
-      aboard(f); bare = f.onSand && f.rest > 0; const { x, y, z } = g; hull(x, y, z, felt0); const by = felt0.d < f.spec.span ? rises : 0; g.vy -= by; const { vx, vy, vz } = g; touchRock(g, hull, felt); bare = false;
+      aboard(f); bare = f.onSand && f.rest > 0; const { x, y, z } = g; hull(x, y, z, felt0); const by = felt0.d < f.spec.span ? rises : 0; g.vy -= by; const { vx, vy, vz } = g; touchRock(g, hull, felt, Math.hypot(vx, vy, vz) < STEPS ? STEPS : undefined); bare = false;
       if (g.x === x && g.y === y && g.z === z && g.vx === vx && g.vy === vy && g.vz === vz) return; g.vy += by; back(f);
       touch.harm = Math.max(touch.harm, felt.harm); if (f.crashed) f.vx = f.vy = f.vz = 0;
     },
