@@ -169,7 +169,7 @@ export function createStrangers(o: {
       chase.gentle = chase.calm; chase.glanceX = Math.max(-most, Math.min(most, aside * (stands ? 1 : 0.6))) / (inside ? 1.9 : 1); chase.glanceY = Math.max(-0.2, Math.min(0.32, up)) * (stands ? 1 : 0.4) / (inside ? 1.6 : 1); if (stands && !inside) chase.round = 0.88;
     },
     get filmed() { return witness.on; },
-    films: (v) => witness.films(v, { s: carrier ? null : s, home: home && !home.by ? home : null, hull: mine, seat: () => Math.abs(berth.hip.y - o.seen().y) < 4 ? berth.hip.y : o.seen().y, figure: o.seen().t - climbs.at < 0.2 ? climbs : null }),
+    /* (Nobody looks at where somebody would be who is not made yet.) */ films: (v) => witness.films(v, { s: carrier || !figures ? null : s, home: home && !home.by && figures ? home : null, hull: mine, seat: () => Math.abs(berth.hip.y - o.seen().y) < 4 ? berth.hip.y : o.seen().y, figure: o.seen().t - climbs.at < 0.2 ? climbs : null }),
     solid(at) { const out = (x: number, z: number, r: number): void => { const dx = at.x - x, dz = at.z - z, d = Math.hypot(dx, dz) || 1e-6; if (d < r) { at.x = x + dx / d * r; at.z = z + dz / d * r; } }; if (s && s.mood !== "rides" && s.mood !== "boards") out(s.w.x, s.w.z, 0.55); if (home) for (const p of [home.c.one, home.c.kin]) if (p.mood !== "gone") out(p.w.x, p.w.z, 0.55); if (fire) out(fire.x, fire.z, 0.62); },
     frame(dt) {
       const { run } = course, leg = o.on() ? course.leg : null;
