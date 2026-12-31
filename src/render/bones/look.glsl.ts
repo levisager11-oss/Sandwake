@@ -4,6 +4,7 @@ import { LIT_GLSL } from "../rocks/lit.glsl";
 import { PLACE_GLSL } from "../scatter/lit.glsl";
 import { STREWN_GLSL } from "../slim";
 import { TORCH_GLSL } from "../torch";
+import { PAST_GLSL } from "./hall.glsl";
 
 /** Metres after which a picture is repeated: a rib's along the grain and across it, from close by and from afar; that of all else; and that of the inside. */
 const NEAR = [8.6, 3.2], WIDE = [43, 16], SHELL = [6.8, 29], COMB = 0.80;
@@ -23,20 +24,11 @@ void main() {
 }
 `;
 
-export const FRAGMENT = LIT_GLSL + STREWN_GLSL + TORCH_GLSL + /* glsl */`
-uniform sampler2D uOutside, uShell, uInside; uniform highp sampler2D uRuinMap; uniform mat4 uRuinSun; uniform vec3 uRuinReal; // (the true width, height and depth of that picture, m)
-uniform float uOwnSun, uFine;
+export const FRAGMENT = LIT_GLSL + STREWN_GLSL + TORCH_GLSL + PAST_GLSL + /* glsl */`
+uniform sampler2D uOutside, uShell, uInside;
+uniform float uFine;
 in vec3 vPos, vNormal, vLie, vSkin; in vec4 vHow; flat in int vWhat;
 out vec4 oColour;
-// Share of the sun that gets past the other bones. "out_": so far towards the light it is asked.
-float past(vec3 p, float out_) {
-  if (uOwnSun <= 0.0) return 1.0;
-  vec3 q = (uRuinSun * vec4(p + uLamp * out_, 1.0)).xyz * 0.5 + 0.5;
-  if (any(greaterThan(abs(q - 0.5), vec3(0.497)))) return 1.0;
-  float sun = 0.0;
-  for (int i = 0; i < 9; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + 0.3) / 9.0) * 0.52; sun += step(q.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinReal.xy, 0.0).r); }
-  return mix(1.0, sun / 9.0, uOwnSun);
-}
 void main() {
   vec3 to = uEye - vPos; float dist = length(to); vec3 V = to / dist, G = normalize(vNormal), N = G; float over = vLie.y, thin = vLie.z, open = vHow.x;
   vec3 dx = dFdx(vPos), dy = dFdy(vPos), ox = dFdx(vSkin), oy = dFdy(vSkin), c; vec2 at = vSkin.xy, sx = ox.xy, sy = oy.xy;

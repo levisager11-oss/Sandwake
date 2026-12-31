@@ -2,6 +2,7 @@
 // stones themselves know what lies in shadow. The sand draws those shadows with its own light, so they
 // have the colour and the grain of all others. They are sharp at the foot of a stone and soft at its top.
 import { DepthTexture, DoubleSide, GLSL3, Matrix4, Mesh, NearestFilter, Camera, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type BufferGeometry, type IUniform, type WebGLRenderer } from "three";
+import { HALL_GLSL } from "../bones/hall.glsl";
 import { early } from "../early";
 import type { Heap } from "./ruins";
 
@@ -10,19 +11,20 @@ const WIDE = 1024, TALL = 512;
 const FAR = 760;
 
 /** What the sand and the ruin share. */
-export const sunUniforms = (): Record<string, IUniform> => ({ uRuinMap: { value: null }, uRuinSun: { value: new Matrix4() }, uRuinNear: { value: new Vector4() }, uRuinSize: { value: new Vector3(1, 1, 1) } });
+export const sunUniforms = (): Record<string, IUniform> => ({ uRuinMap: { value: null }, uRuinSun: { value: new Matrix4() }, uRuinNear: { value: new Vector4() }, uRuinSize: { value: new Vector3(1, 1, 1) }, uRuinPart: { value: new Vector2(1, 0) }, uHall: { value: new Matrix4() }, uHallEar: { value: new Vector4(9, 9, 9, 1) }, uHallPart: { value: new Vector2() } });
 
 export const RUIN_SUN_GLSL = /* glsl */`
 uniform highp sampler2D uRuinMap;
 uniform mat4 uRuinSun;  // from the scene into the sun's picture
 uniform vec4 uRuinNear; // middle of the ruin in the scene (xz), how far its shadow can reach (m), how strong it is
 uniform vec3 uRuinSize; // width, height and depth of the picture (m)
-// Share of the sun that gets past the ruin. off: how far in front of the surface to look (m), dice: 0 to 1.
-float ruinSun(vec3 p, float off, float dice) {
+uniform vec2 uRuinPart; // how much of its texture it takes up in height, and from where on
+${HALL_GLSL}
+float ruinPast(vec3 p, float off, float dice) {
   if (uRuinNear.w <= 0.0 || distance(p.xz, uRuinNear.xy) > uRuinNear.z) return 1.0;
   vec3 q = (uRuinSun * vec4(p, 1.0)).xyz * 0.5 + 0.5;
-  if (any(greaterThan(abs(q - 0.5), vec3(0.5)))) return 1.0;
-  q.z -= off / uRuinSize.z;
+  if (any(greaterThan(abs(q - 0.5), vec3(0.5, 0.497, 0.5)))) return 1.0;
+  q.z -= off / uRuinSize.z; q.y = q.y * uRuinPart.x + uRuinPart.y;
   float gap = 0.0, found = 0.0, sun = 0.0;
   for (int i = 0; i < 5; i++) {
     float a = (float(i) + dice) * 2.399963, r = sqrt((float(i) + 0.4) / 5.0) * 0.55;
@@ -36,6 +38,12 @@ float ruinSun(vec3 p, float off, float dice) {
     sun += step(q.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinSize.xy, 0.0).r);
   }
   return mix(1.0, sun / 9.0, uRuinNear.w);
+}
+// Share of the sun that gets past the ruin. off: how far in front of the surface to look (m), dice: 0 to 1. (In the hall of the oldest skull it has a picture of its own.)
+float ruinSun(vec3 p, float off, float dice) {
+  float sun = ruinPast(p, off, dice);
+  if (uHallPart.x > 0.0) { vec2 hall = hallSun(p); sun = mix(sun, mix(1.0, hall.x, uRuinNear.w), hall.y); }
+  return sun;
 }
 `;
 

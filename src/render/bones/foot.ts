@@ -5,6 +5,7 @@ import { HALL } from "../../world/bones-shape";
 import { LIT_GLSL } from "../rocks/lit.glsl";
 import { TORCH_GLSL } from "../torch";
 import { PLACE_GLSL } from "../scatter/lit.glsl";
+import { PAST_GLSL } from "./hall.glsl";
 import { late, rest } from "../../world/steps";
 
 const VERTEX = PLACE_GLSL + /* glsl */`
@@ -16,9 +17,9 @@ void main() { vec3 p = vec3(aAt.x + uYard.x, 0.0, aAt.y + uYard.y); p.y = sandAt
   vec3 away = uEye - p; float far = length(away); vec4 at = projectionMatrix * viewMatrix * vec4(p, 1.0), near = projectionMatrix * viewMatrix * vec4(p + away / far * min(0.20 + far * 0.012, far * 0.4), 1.0); at.z = near.z / near.w * at.w; gl_Position = at;
 }
 `;
-const FRAGMENT = LIT_GLSL + TORCH_GLSL + /* glsl */`
+const FRAGMENT = LIT_GLSL + TORCH_GLSL + PAST_GLSL + /* glsl */`
 uniform sampler2D uVeil;
-uniform float uSeen, uOwnSun; uniform highp sampler2D uRuinMap; uniform mat4 uRuinSun; uniform vec3 uRuinReal;
+uniform float uSeen;
 in vec3 vPos, vOn; out vec4 oColour;
 void main() {
   vec3 to = uEye - vPos; float dist = length(to), k = 1.0 - vOn.x * vOn.x, dark = vOn.y * k * k * uSeen * (1.0 - smoothstep(420.0, 800.0, dist));
@@ -26,7 +27,7 @@ void main() {
   vec3 lamp = SAND * torch(vPos, vec3(0.0, 1.0, 0.0)) * min(1.0, 3.0 * vOn.y * k) * (0.55 + 0.7 * texture(uVeil, vPos.xz * 0.21).y); if (dark < 0.004 && lamp.r < 0.0005) discard;
   // Only the sky is hidden here, not the sun: where that shines hardly anything is seen of it.
   float sun = reaches(vPos) * vOn.z;
-  if (sun > 0.0 && uOwnSun > 0.0) { vec3 q = (uRuinSun * vec4(vPos + uLamp * 0.3, 1.0)).xyz * 0.5 + 0.5; if (all(lessThan(abs(q - 0.5), vec3(0.495)))) { float past = 0.0; for (int i = 0; i < 5; i++) { float a = float(i) * 2.399963, r = sqrt((float(i) + 0.4) / 5.0) * 0.8; past += step(q.z, textureLod(uRuinMap, q.xy + vec2(cos(a), sin(a)) * r / uRuinReal.xy, 0.0).r); } sun *= mix(1.0, past / 5.0, uOwnSun); } }
+  if (sun > 0.0) { float others = past(vPos, 0.3); sun *= others; }
   vec3 lit = uSunLight * max(uLamp.y, 0.0) * 0.85 * sun, sky = max(uSky0 + uSkyY, 0.0) * 0.42; dark *= (sky.r + sky.g + sky.b) / max(lit.r + lit.g + lit.b + sky.r + sky.g + sky.b, 1e-6);
   oColour = vec4(airLight(-to / dist) * (1.0 - left(vPos, dist)) * dark + lamp, dark);
 }

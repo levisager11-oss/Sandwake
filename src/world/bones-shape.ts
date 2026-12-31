@@ -26,6 +26,8 @@ export interface Shape {
 
 /** The hall in the skull: its middle and its half lengths; and where the two slits of the blowhole open over it: so far before it that at noon, when the sun stands 36 degrees high, its light falls into the middle of the hall. */
 export const HALL = { y: 3.1, z: 10.6, a: 4.3, b: 5.2, c: 7.0 } as const, SLITS = { x: 1.12, z: 3.3, a: 0.94, c: 3.5 } as const;
+/** The round windows in the thin walls beside the posts: where, and how large. */
+export const WINDOWS = { x: 4.95, y: 3.4, z: 7.3, r: 1.35 } as const;
 /** How high the beak's middle line lies over the ground on its way from the tip (0) to where it grows out of the skull (1), and half its width there. */
 export const beakAt = (t: number): number => 0.9 + 7.9 * (1 - (1 - t) * (1 - t));
 export const beakWide = (t: number): number => 1.35 + 8.2 * Math.pow(t, 0.78);
@@ -65,7 +67,7 @@ function skull(x0: number, y: number, z: number): number {
     // The two posts between which one goes in.
     d = both(d, rod(x, y, z, 4.8, 6.6, 4.4, 4.2, -4.6, 6.2, 1.30, 1.25), 1.0);
     // (Between them and the back of the head a thin wall, with a round window in it.)
-    d = both(d, only(only(abs(x - 4.95 + 0.05 * (z - 7) * (z - 7)) - 0.42, abs(z - 7.6) - 3.6, 0.3), only(only(y - 7.6, -4.4 - y, 0.3), -(hypot(y - 3.4, (z - 7.3) * 0.9) - 1.35), 0.3), 0.3), 0.7);
+    d = both(d, only(only(abs(x - WINDOWS.x + 0.05 * (z - 7) * (z - 7)) - 0.42, abs(z - 7.6) - 3.6, 0.3), only(only(y - 7.6, -4.4 - y, 0.3), -(hypot(y - WINDOWS.y, (z - WINDOWS.z) * 0.9) - WINDOWS.r), 0.3), 0.3), 0.7);
     d = only(d, -egg(x, y - HALL.y, z - HALL.z, HALL.a, HALL.b, HALL.c), 0.7);
     d = only(d, -egg(x - SLITS.x, y - 9.5, z - SLITS.z, SLITS.a, 5.2, SLITS.c), 0.4);
     d = only(d, -rod(x, y, z, 0, 4.9, 15, 0, 5.3, 25, 1.75, 1.45), 0.5);

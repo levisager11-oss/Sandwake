@@ -53,7 +53,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
   let level: Quality = o.level ?? 2, place: BonesPlace | null = null, skin: BoneSkin | null = null, material: ShaderMaterial | null = null, pieces: Piece[] = [], shade: BufferGeometry | null = null, feet: Mesh<BufferGeometry, ShaderMaterial> | null = null, beam: Beam | null = null;
   let work: Generator<undefined, void> | null = null, state: "none" | "builds" | "waits" | "there" = "none", since = 0, owed = 0, ground = 45, finer: { of: Piece; run: Generator<undefined, Lump> } | null = null;
   const told = { sighted: false, found: false };
-  const rise = { value: 0 }, fine = { value: 1 }, seen = { value: 1 }, yard = { value: new Vector2() }, eye = new Vector3();
+  const rise = { value: 0 }, fine = { value: 1 }, seen = { value: 1 }, yard = { value: new Vector2() }, eye = new Vector3(), ear = new Vector3();
   /** Its sand, measured once: a point every five metres. */
   const N = 184, CELL = 5, net = new Float32Array((N + 1) * (N + 1)), sandAt = (x: number, z: number): number => { const u = Math.min(N - 0.001, Math.max(0, x / CELL + N / 2)), v = Math.min(N - 0.001, Math.max(0, z / CELL + N / 2)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * (N + 1) + i; return (net[k] * (1 - f) + net[k + 1] * f) * (1 - g) + (net[k + N + 1] * (1 - f) + net[k + N + 2] * f) * g; };
 
@@ -66,8 +66,8 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
     // The oldest in three parts, for one stands in it and not before it; some of the others two by two.
     const all = p.bones.skeletons, first = all[0], heads = first.blocks.filter((b) => b.shape === "skull"), jaws = first.rods.filter((r) => r.part === "jaw"), { mark, skull } = p.bones;
     const byHead = (r: { x: number; z: number }): boolean => Math.hypot(r.x - skull.o[0], r.z - skull.o[2]) < 30, small = first.rods.filter((r) => r.part === "iron" || r.part === "rope");
-    const c = Math.cos(mark.turn), s = Math.sin(mark.turn), k = 0.80, ear: Block = { shape: "ear", o: [mark.x - MIDDLE.x, mark.y + 0.24 * k, mark.z - MIDDLE.z], x_: [c * 0.77, -0.64, s * 0.77], y_: [0.64 * c, 0.77, 0.64 * s], z_: [-s, 0, c], size: [k, k, k], dice: 0.6, x: mark.x - MIDDLE.x, y: mark.y, z: mark.z - MIDDLE.z, r: 1 };
-    put([...jaws.filter(byHead), ...small.filter(byHead)], [...heads, ear]);
+    const c = Math.cos(mark.turn), s = Math.sin(mark.turn), k = 0.80, shell: Block = { shape: "ear", o: [mark.x - MIDDLE.x, mark.y + 0.24 * k, mark.z - MIDDLE.z], x_: [c * 0.77, -0.64, s * 0.77], y_: [0.64 * c, 0.77, 0.64 * s], z_: [-s, 0, c], size: [k, k, k], dice: 0.6, x: mark.x - MIDDLE.x, y: mark.y, z: mark.z - MIDDLE.z, r: 1 };
+    put([...jaws.filter(byHead), ...small.filter(byHead)], [...heads, shell]); ear.set(...shell.o);
     const ribs = first.rods.filter((r) => r.part === "rib"), joints = first.blocks.filter((b) => b.shape !== "skull"), others = [...jaws, ...small].filter((r) => !byHead(r)), inFront = joints.slice(0, 7), line = inFront[6], next = joints[7], cut_ = (r: { x: number; z: number }): boolean => (r.x - (line.o[0] + next.o[0]) / 2) * (next.o[0] - line.o[0]) + (r.z - (line.o[2] + next.o[2]) / 2) * (next.o[2] - line.o[2]) < 0;
     put([...ribs, ...others].filter(cut_), inFront); put([...ribs, ...others].filter((r) => !cut_(r)), joints.slice(7));
     const pairs = [[4, 11], [5, 10], [6, 14], [9, 13]]; for (let n = 1; n < all.length; n++) { const pair = pairs.find((q) => q.includes(n)); if (!pair) put(all[n].rods, all[n].blocks); else if (pair[0] === n) put(pair.flatMap((q) => all[q].rods), pair.flatMap((q) => all[q].blocks)); }
@@ -129,7 +129,7 @@ export function createBones(o: { sand: Record<string, IUniform>; renderer: WebGL
         }
         beam?.show(Math.hypot(x - place!.bones.mark.x, z - place!.bones.mark.z, y - place!.bones.mark.y), o.sand.uLamp.value as Vector3, at);
         yard.value.set(MIDDLE.x - at.x, MIDDLE.z - at.z); seen.value = 1 - sunk; if (feet) feet.visible = sunk < 1 && far < YARD + 900;
-        eye.set(x - at.x, y, z - at.z); cast.update(shade, o.sand.uLamp.value as Vector3, eye, at, ground, sunk < 1 ? 1 - sunk : 0); numbers.drawn = cast.drawn;
+        eye.set(x - at.x, y, z - at.z); cast.update(shade, o.sand.uLamp.value as Vector3, eye, at, ground, sunk < 1 ? 1 - sunk : 0, place!.bones.skull, ear); numbers.drawn = cast.drawn;
       }
       numbers.build = performance.now() - began; numbers.worst = Math.max(numbers.worst * 0.995, numbers.build);
     },
